@@ -80,12 +80,17 @@ export class WaterFoam {
       uniforms: { ...this.cUni, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) }, fog: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide,
       vertexShader: `attribute float aEnd; varying vec2 vUv; varying float vEnd; varying vec2 vW;
         #include <fog_pars_vertex>
+        #include <common>
+#include <logdepthbuf_pars_vertex>
         void main(){ vUv = uv; vEnd = aEnd; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
         #include <fog_vertex>
         }`,
       fragmentShader: `uniform float uT; uniform float uK; uniform float uDir; uniform float uSlide; uniform vec3 uLight; uniform sampler2D uMap; uniform float uOn; varying vec2 vUv; varying float vEnd; varying vec2 vW;
         #include <fog_pars_fragment>
+        #include <logdepthbuf_pars_fragment>
         void main(){
+          #include <logdepthbuf_fragment>
           float lead = clamp(vEnd * uDir, 0.0, 1.0), trail = clamp(-vEnd * uDir, 0.0, 1.0);
           // foam streams from the leading end back along the sides as fast as you're going
           vec2 st = vec2(vUv.x * uDir - uT * (0.25 + uK * 2.2), vUv.y * 0.9 + uT * 0.05);
