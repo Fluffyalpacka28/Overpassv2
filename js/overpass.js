@@ -20813,7 +20813,7 @@ var GarageSystem = class {
       return;
     }
     if (c.score() < cost) {
-      c.toast(`The ${big ? "big" : "small"} house costs ${cost.toLocaleString()}. You have ${c.score().toLocaleString()}.`, 3e3);
+      c.toast(`The ${big ? "big" : "small"} house costs $${cost.toLocaleString()}. You have $${c.score().toLocaleString()} (cash + CashYou).`, 3e3);
       c.audio && c.audio.beep && c.audio.beep(false);
       return;
     }
@@ -20965,8 +20965,9 @@ var GarageSystem = class {
       ${hz === 2 ? "" : `<div class="gx">${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" ${!can || pts < HOUSE_SMALL ? "disabled" : ""}>Small house · ${HOUSE_SMALL.toLocaleString()}</button>`}<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="1" ${!can || pts < HOUSE_BIG ? "disabled" : ""}>${hz ? "Swap for a big house" : "Big house"} · ${HOUSE_BIG.toLocaleString()}</button></div>`}</div></div>`;
     const mbox = `<div class="cl-card gcard"><div class="ic">📬</div><div class="tx"><b>Mailbox</b><small>${g.m ? "At the kerb. Things you order online (guns from Blick's website) are delivered here: the red flag goes up, walk over and open it" : `At the kerb${g.h ? " in front of the house" : ""}. Things you order online get delivered to it · ${MAILBOX_COST.toLocaleString()}`}</small>
       ${g.m ? "" : `<div class="gx"><button class="ghost sm" data-gar-mbox="${esc2(g.i)}" ${!can || pts < MAILBOX_COST ? "disabled" : ""}>Put up a mailbox · ${MAILBOX_COST.toLocaleString()}</button></div>`}</div></div>`;
+    const payNote = `<p class="note">You have $${Math.floor(pts).toLocaleString()} to spend: the cash on you plus your CashYou balance. You don't need it in hand: whatever your cash doesn't cover comes straight out of CashYou.</p>`;
     return `<div class="gsec"><h4>Floors <small>${floorsOf(g)} of ${FLOORS_MAX}</small></h4><div class="cl-card gcard"><div class="ic">+</div><div class="tx"><b>${esc2(g.n)}</b>${this.floorsHtml(g)}</div></div>
-      <p class="note">Each floor you add grows the building one storey upwards, and everyone in your session sees it.</p></div><div class="gsec"><h4>House &amp; mailbox</h4>${house}${mbox}</div>` + this.wallsHtml();
+      <p class="note">Each floor you add grows the building one storey upwards, and everyone in your session sees it.</p></div><div class="gsec"><h4>House &amp; mailbox</h4>${payNote}${house}${mbox}</div>` + this.wallsHtml();
   }
   rename(id, name) {
     const g = this.mine.find((x) => x.i === id);
@@ -43804,7 +43805,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07k";
+var GAME_VER = "2026.12.07l";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
