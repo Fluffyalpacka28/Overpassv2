@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { addBuilding, newBuilders, buildingMaterials, setRoadCheck, setRegion } from './buildings.js';
+import { addBuilding, newBuilders, buildingMaterials, setRoadCheck } from './buildings.js';
+import * as BLDS from './buildings.js';
+const setRegion = BLDS.setRegion || (() => null); // (an older buildings.js just means no regional looks, not a game that won't start)
 import { WaterIndex, WATER_TAGS, assembleRings, waterMaterial } from './water.js';
 import { Elevation, terrainGeometry, GS } from './terrain.js';
 import { terrainMaterial, paintVerge, buildRocks, INTERIOR, INTERIOR_DECL, INTERIOR_CUT } from './terrainmat.js';

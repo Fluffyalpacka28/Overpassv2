@@ -26,6 +26,62 @@ const COMM = new Set(['commercial', 'office', 'retail', 'hotel', 'civic', 'publi
 const IND = new Set(['industrial', 'warehouse', 'factory', 'manufacture', 'hangar', 'storage_tank', 'service', 'transportation']);
 const SMALL = new Set(['garage', 'garages', 'shed', 'carport', 'kiosk', 'toilets', 'hut']);
 
+// ---------- regional looks ----------
+// Buildings are themed by where in the world the tile is, so a Polish town looks Polish (rendered houses with steep red-tile roofs,
+// pastel tenements with pitched roofs in the old towns, 4-5 and 10-11 storey blocks of flats) and a Vermont town looks like
+// Vermont (white clapboard houses, steep gables, dark shingle or metal roofs, red-brick main streets, white church steeples).
+// Each region only changes the odds and the palettes; anything the map actually says (colours, materials, levels, roof shape)
+// still wins. Places that aren't listed keep the general mix.
+// style lists are [style, weight]; categories: house, apt (blocks of flats), low (other low/mid-rise), civic
+const REGIONS = [
+  { id: 'pl', box: [49.0, 54.9, 14.1, 24.2],
+    house: [['stucco', 0.82], ['brick', 0.1], ['res', 0.08]], apt: [['res', 0.72], ['stucco', 0.18], ['brick', 0.1]], low: [['stucco', 0.55], ['res', 0.2], ['modern', 0.15], ['brick', 0.1]], civic: [['brick', 0.45], ['stucco', 0.45], ['stone', 0.1]],
+    walls: { stucco: ['#f1ead8', '#efe2bf', '#e8d9b0', '#f3f0ea', '#d9d4c8', '#e9d3b8', '#f0dca0', '#cfd8c4', '#e8c8a8', '#dcdcd2', '#e6c9a0', '#d8c3a5'], res: ['#e8e4d8', '#d8dce0', '#efe2b4', '#d6e3cc', '#f1d2b8', '#cfdbe6', '#e9e6df', '#e8d8a8', '#dfe8d0'], brick: ['#9c4a36', '#8e4532', '#a65a40', '#8a3f2e'] },
+    roofTile: ['#a8452f', '#9a3e2c', '#b5533a', '#7a3a2e', '#8c3b2b', '#a44a32', '#4a4a4e', '#5b4a42', '#3c3d42'], roofMetal: ['#3c3d42', '#5a2f28', '#7a3a2e', '#4b4f55', '#6b2a22'], metalP: 0.35,
+    houseShape: [['gabled', 0.55], ['hipped', 0.3], ['pyramidal', 0.15]], sqPyr: 0.6, pitch: [36, 48], aptLv: r => r < 0.42 ? 5 : r < 0.72 ? 4 : r < 0.9 ? 11 : 10, midPitch: 0.45, midDeg: [34, 44] },
+  { id: 'nl', box: [50.75, 53.55, 3.35, 7.2],
+    house: [['brick', 0.85], ['stucco', 0.1], ['res', 0.05]], apt: [['brick', 0.6], ['res', 0.3], ['modern', 0.1]], low: [['brick', 0.6], ['modern', 0.25], ['res', 0.15]], civic: [['brick', 0.8], ['stone', 0.2]],
+    walls: { brick: ['#8a4b38', '#7a3f30', '#9a5a44', '#6e3a2c', '#a0624a', '#5e3328', '#8f5a42'] },
+    roofTile: ['#3a3b3e', '#2f3033', '#a24a30', '#b0583a', '#4a3f3a'], metalP: 0.05, houseShape: [['gabled', 0.85], ['hipped', 0.15]], sqPyr: 0.1, pitch: [40, 52], aptLv: r => 3 + Math.floor(r * 3), midPitch: 0.4, midDeg: [40, 50] },
+  { id: 'uk', box: [49.9, 60.9, -10.6, 1.8],
+    house: [['brick', 0.6], ['stucco', 0.3], ['stone', 0.1]], apt: [['brick', 0.6], ['res', 0.3], ['modern', 0.1]], low: [['brick', 0.55], ['stone', 0.2], ['stucco', 0.15], ['modern', 0.1]], civic: [['stone', 0.6], ['brick', 0.4]],
+    walls: { stucco: ['#ece8df', '#e3ddd0', '#d9d5cb', '#efe6cf', '#f2efe8'], brick: ['#9a5a44', '#8c4a36', '#a66a50', '#7d4a3a', '#b07858'], stone: ['#c9bfa8', '#d6ccb4', '#b8ae98'] },
+    roofTile: ['#4a4e55', '#55595f', '#3f4349', '#5e6166', '#6b5348', '#8a4a3a'], metalP: 0.03, houseShape: [['gabled', 0.65], ['hipped', 0.35]], sqPyr: 0.2, pitch: [32, 42], aptLv: r => 3 + Math.floor(r * 3), midPitch: 0.4, midDeg: [30, 40] },
+  { id: 'nordic', box: [55.0, 71.5, 4.5, 32],
+    house: [['siding', 0.85], ['stucco', 0.1], ['brick', 0.05]], apt: [['res', 0.5], ['stucco', 0.3], ['brick', 0.2]], low: [['stucco', 0.4], ['siding', 0.3], ['brick', 0.3]], civic: [['stucco', 0.5], ['brick', 0.3], ['stone', 0.2]],
+    walls: { siding: ['#8e2f25', '#9b3a2c', '#8e2f25', '#e8c86a', '#f2efe6', '#d9a85a', '#c9ccc8', '#3e3f3d', '#f2efe6', '#a8b8a0'], stucco: ['#f0e6d0', '#e8d4a8', '#efe9de', '#d9c39a', '#e6d0c0'] },
+    roofTile: ['#2f3133', '#3b3d40', '#8a3b2c', '#5a5c5e', '#2a2b2d'], roofMetal: ['#2f3133', '#3b3d40', '#7a2c24', '#4b4f55'], metalP: 0.35, houseShape: [['gabled', 0.88], ['hipped', 0.12]], sqPyr: 0.1, pitch: [30, 40], aptLv: r => 3 + Math.floor(r * 4), midPitch: 0.3, midDeg: [28, 38] },
+  { id: 'med', box: [35.0, 44.5, -9.6, 20.0], box2: [34.8, 41.8, 19.3, 28.3],
+    house: [['stucco', 0.9], ['stone', 0.1]], apt: [['stucco', 0.65], ['res', 0.35]], low: [['stucco', 0.7], ['res', 0.15], ['modern', 0.15]], civic: [['stone', 0.6], ['stucco', 0.4]],
+    walls: { stucco: ['#f4efe6', '#f0e2c4', '#e8c79a', '#e3b48a', '#f2d6b3', '#d9a27a', '#f6f2ea', '#e9cba8', '#f6f2ea', '#efd9a8'], res: ['#f2ece0', '#e9dcc4', '#efe6d2'] },
+    roofTile: ['#b8613f', '#c2704a', '#a9573a', '#9e4e35', '#b56a48'], metalP: 0.02, houseShape: [['hipped', 0.6], ['gabled', 0.4]], sqPyr: 0.4, pitch: [18, 26], aptLv: r => 5 + Math.floor(r * 4), midPitch: 0.45, midDeg: [17, 25] },
+  { id: 'ce', box: [45.4, 55.1, 5.8, 23.0],
+    house: [['stucco', 0.85], ['brick', 0.08], ['siding', 0.07]], apt: [['stucco', 0.5], ['res', 0.4], ['brick', 0.1]], low: [['stucco', 0.6], ['modern', 0.2], ['res', 0.1], ['brick', 0.1]], civic: [['stone', 0.45], ['stucco', 0.4], ['brick', 0.15]],
+    walls: { stucco: ['#f3efe6', '#efe6cf', '#f1e4c2', '#e9e4da', '#f0dfc8', '#e6dcc4', '#efe8d8', '#e8d8b0', '#dfe3d8'] },
+    roofTile: ['#a8452f', '#9a3e2c', '#3c3d42', '#4a4a4e', '#b5533a', '#7a3a2e', '#2f3033'], roofMetal: ['#3c3d42', '#4b4f55', '#5a2f28'], metalP: 0.12, houseShape: [['gabled', 0.7], ['hipped', 0.3]], sqPyr: 0.3, pitch: [38, 50], aptLv: r => 4 + Math.floor(r * 3), midPitch: 0.5, midDeg: [36, 46] },
+  { id: 'fr', box: [42.3, 51.1, -4.8, 8.2],
+    house: [['stucco', 0.8], ['stone', 0.15], ['brick', 0.05]], apt: [['stone', 0.45], ['stucco', 0.45], ['res', 0.1]], low: [['stone', 0.4], ['stucco', 0.45], ['modern', 0.15]], civic: [['stone', 0.8], ['stucco', 0.2]],
+    walls: { stucco: ['#efe8da', '#e9dfc8', '#f2ecdf', '#e6d8bc', '#ddd3c0'], stone: ['#e6dcc6', '#ddd0b4', '#efe6d2'] },
+    roofTile: ['#4a5058', '#3f454d', '#55595f', '#b0583a', '#a24a30'], metalP: 0.05, houseShape: [['gabled', 0.55], ['hipped', 0.45]], sqPyr: 0.3, pitch: [35, 48], aptLv: r => 5 + Math.floor(r * 3), midPitch: 0.55, midDeg: [38, 50] },
+  { id: 'ne_us', box: [40.9, 47.5, -73.75, -66.9],
+    house: [['siding', 0.9], ['brick', 0.07], ['house', 0.03]], apt: [['brick', 0.5], ['siding', 0.4], ['res', 0.1]], low: [['brick', 0.55], ['siding', 0.35], ['res', 0.1]], civic: [['brick', 0.5], ['siding', 0.4], ['stone', 0.1]],
+    walls: { siding: ['#f5f4ef', '#f5f4ef', '#f2f1ea', '#f5f4ef', '#efe9d6', '#e9e2c8', '#cfd5d8', '#b7bfbf', '#8f3b2f', '#7d8b7a', '#e8dcb5', '#3f4f45', '#f5f4ef', '#dfe3e3', '#a3332a'], brick: ['#9a4a36', '#8c3f2e', '#a65640', '#7e3a2c'] },
+    roofTile: ['#3b3d40', '#4a4b4d', '#2f3033', '#5b5450', '#55585c', '#6b5a4e'], roofMetal: ['#2f5a45', '#7e2d26', '#5a6066', '#3b3d40', '#8a8f93', '#2b3f5a'], metalP: 0.3,
+    houseShape: [['gabled', 0.8], ['hipped', 0.12], ['gambrel', 0.08]], sqPyr: 0.12, pitch: [36, 46], aptLv: r => 2 + Math.floor(r * 3), midPitch: 0.3, midDeg: [30, 40], steeple: true, barn: '#9a2f26' },
+  { id: 'us_sw', box: [31.0, 37.5, -121, -103],
+    house: [['stucco', 0.85], ['siding', 0.1], ['brick', 0.05]], apt: [['stucco', 0.8], ['res', 0.2]], low: [['stucco', 0.6], ['modern', 0.3], ['res', 0.1]], civic: [['stucco', 0.7], ['stone', 0.3]],
+    walls: { stucco: ['#e9d8b8', '#e2c9a0', '#efe2c8', '#d9b88f', '#e8d2b0', '#d4c0a0', '#efe6d4'] },
+    roofTile: ['#b8613f', '#a9573a', '#6b5a4e', '#5b5450', '#9e4e35'], metalP: 0.03, houseShape: [['hipped', 0.6], ['gabled', 0.4]], sqPyr: 0.3, pitch: [18, 26], aptLv: r => 2 + Math.floor(r * 2), midPitch: 0.15, midDeg: [16, 24] },
+  { id: 'jp', box: [24.0, 46.0, 123.0, 146.0],
+    house: [['siding', 0.5], ['house', 0.3], ['res', 0.2]], apt: [['res', 0.8], ['modern', 0.2]], low: [['res', 0.4], ['modern', 0.4], ['glass', 0.2]], civic: [['modern', 0.6], ['res', 0.4]],
+    walls: { siding: ['#e6e2d8', '#d8d4ca', '#c8c6c0', '#efe9dc', '#bfc4c6', '#d9cfbf'], res: ['#efece4', '#e4e0d6', '#f2efe8', '#d9d6cc'] },
+    roofTile: ['#3d4651', '#2f3640', '#4f565e', '#5b4a40', '#344a5e'], roofMetal: ['#3d4651', '#5a6066', '#7a3a2e'], metalP: 0.4, houseShape: [['gabled', 0.55], ['hipped', 0.45]], sqPyr: 0.3, pitch: [22, 30], aptLv: r => 4 + Math.floor(r * 7), midPitch: 0.08, midDeg: [20, 28] },
+];
+let REGION = null;
+const inBox = (b, la, lo) => b && la >= b[0] && la <= b[1] && lo >= b[2] && lo <= b[3];
+// which look the buildings about to be made should have (called with the tile's centre before its buildings are built)
+export function setRegion(lat, lon) { REGION = REGIONS.find(R => inBox(R.box, lat, lon) || inBox(R.box2, lat, lon)) || null; return REGION ? REGION.id : null; }
+const wpick = (list, r) => { let t = 0; for (const [, w] of list) t += w; let x = r * t; for (const [k, w] of list) { x -= w; if (x <= 0) return k; } return list[list.length - 1][0]; };
 function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
@@ -368,7 +424,8 @@ export function addBuilding(Bs, poly, tags, id) {
   const minH = parseFloat(tags.min_height) || (tags['building:min_level'] ? parseFloat(tags['building:min_level']) * FLOOR : 0);
   const isHouse = HOUSE.has(type) || (type === 'yes' && area < 160 && !tags.shop && !tags.amenity && (!levels || levels <= 2) && r() < 0.6);
   const small = SMALL.has(type);
-  if (!h) h = small ? 2.8 : isHouse ? 6 + r() * 2 : 7 + r() * r() * 22;
+  const RG = REGION, flats = type === 'apartments' || type === 'residential' || type === 'dormitory';
+  if (!h) h = small ? 2.8 : isHouse ? 6 + r() * 2 : (RG && RG.aptLv && flats && area > 120) ? RG.aptLv(r()) * FLOOR + 1 : 7 + r() * r() * 22;
   h = Math.min(h, 400);
   const tall = h > 28, civic = CIVIC.has(type) || CIVIC.has(tags.amenity) || tags.amenity === 'place_of_worship';
   // facade style
@@ -382,7 +439,11 @@ export function addBuilding(Bs, poly, tags, id) {
   if (small) style = 'ind';
   const mat = tags['building:material'] || tags['building:facade:material'];
   if (mat === 'brick') style = 'brick'; else if (mat === 'glass') style = 'glass'; else if (mat === 'stone' || mat === 'sandstone' || mat === 'limestone') style = 'stone'; else if (mat === 'plaster') style = 'stucco'; else if (mat === 'wood') style = isHouse ? 'siding' : style; else if (mat === 'concrete') style = 'modern';
-  const wallC = color(tags['building:colour'], pick(WALLS[style], r()));
+  if (RG && !mat && !small) { const cat = isHouse ? 'house' : IND.has(type) ? null : civic ? 'civic' : flats ? 'apt' : tall ? null : 'low'; if (cat && RG[cat]) style = wpick(RG[cat], r()); }
+  const meeting = RG && RG.steeple && !tall && area < 2500 && (type === 'church' || type === 'chapel' || tags.amenity === 'place_of_worship'); // (a white New England meeting house)
+  if (meeting && !mat) style = 'siding';
+  const barnish = RG && RG.barn && (type === 'barn' || type === 'farm_auxiliary' || type === 'stable');
+  const wallC = color(tags['building:colour'], meeting ? '#f5f4ef' : barnish ? RG.barn : pick((RG && RG.walls && RG.walls[style]) || WALLS[style], r()));
   const shopFloor = !isHouse && !small && style !== 'ind' && style !== 'stone' && h >= 8 && (tags.shop || COMM.has(type) || r() < 0.45) && minH === 0;
   const y0 = minH;
   let yWall = y0;
@@ -393,29 +454,39 @@ export function addBuilding(Bs, poly, tags, id) {
 
   // ---- roof shape ----
   const o = obb(poly), rect = o ? area / o.A : 0;
+  // a New England church: a white steeple at one end (tower, belfry, spire)
+  if (RG && RG.steeple && o && (type === 'church' || type === 'chapel' || (tags.amenity === 'place_of_worship' && !tall)) && o.L > 8 && area < 2500) {
+    const U = o.cu + o.L / 2 - Math.min(3, o.W * 0.25), V = o.cv, x = U * o.dx - V * o.dz, z = U * o.dz + V * o.dx, yaw = Math.atan2(o.dz, o.dx), s = Math.min(2.2, o.W * 0.2), W = new THREE.Color('#f5f4ef');
+    box(Bs.trim, x, z, s, s, 0, h + 4, W, yaw); box(Bs.trim, x, z, s * 0.82, s * 0.82, h + 4, 3.2, W.clone().multiplyScalar(0.96), yaw); box(Bs.trim, x, z, s * 0.88, s * 0.88, h + 7.2, 0.35, W, yaw);
+    for (let k = 0; k < 5; k++) box(Bs.trim, x, z, s * (0.62 - k * 0.12), s * (0.62 - k * 0.12), h + 7.55 + k * 1.6, 1.6, new THREE.Color(k % 2 ? '#e9e7e0' : '#f5f4ef'), yaw);
+    box(Bs.trim, x, z, 0.05, 0.05, h + 15.5, 1.4, new THREE.Color('#c9a54c'), yaw);
+  }
   const tagShape = { hipped: 'hipped', 'half-hipped': 'hipped', mansard: 'hipped', gabled: 'gabled', saltbox: 'gabled', round: 'gabled', pyramidal: 'pyramidal', skillion: 'skillion', lean_to: 'skillion', gambrel: 'gambrel', sawtooth: 'sawtooth', flat: 'flat' }[tags['roof:shape']];
-  let shape = tagShape || null;
+  let shape = tagShape || null, midP = false;
   if (!shape) {
     const sq = o && o.L / Math.max(0.1, o.W) < 1.25;
     if (type === 'barn' || type === 'farm_auxiliary' || type === 'stable') shape = 'gambrel';
+    else if (meeting) shape = 'gabled';
+    else if (isHouse && RG && RG.houseShape) shape = sq && r() < (RG.sqPyr ?? 0.5) ? 'pyramidal' : wpick(RG.houseShape, r());
     else if (isHouse) shape = sq ? (r() < 0.55 ? 'pyramidal' : 'hipped') : (r() < 0.5 ? 'hipped' : 'gabled');
     else if (small) shape = r() < 0.55 ? 'skillion' : 'gabled';
     else if (style === 'ind' && area > 500 && r() < 0.3) shape = 'sawtooth';
     else if (style === 'ind' && area < 2500 && h < 12 && r() < 0.35) shape = 'gabled';
     else if (!tall && h < 13 && area < 500 && style !== 'glass' && style !== 'modern' && r() < 0.3) shape = r() < 0.5 ? 'hipped' : 'gabled';
+    else if (RG && RG.midPitch && !tall && h < 24 && area < 1600 && style !== 'glass' && style !== 'modern' && style !== 'ind' && r() < RG.midPitch) { shape = r() < 0.5 ? 'hipped' : 'gabled'; midP = true; } // (old-town tenements and the like)
     else shape = 'flat';
   }
   const fitsRect = o && rect > 0.8 && o.W > 2.2 && (o.W < 32 || tagShape);
-  if (shape !== 'flat' && (fitsRect || isHouse)) {
-    const roofMetal = shape === 'sawtooth' || shape === 'skillion' || shape === 'gambrel' && r() < 0.6 || style === 'ind' || (!isHouse && r() < 0.35) || (isHouse && r() < 0.15);
-    const rc = color(tags['roof:colour'], pick(roofMetal ? ROOFS_METAL : ROOFS_TILE, r()));
+  if (shape !== 'flat' && (fitsRect || isHouse || midP)) {
+    const roofMetal = shape === 'sawtooth' || shape === 'skillion' || shape === 'gambrel' && r() < 0.6 || style === 'ind' || (!isHouse && r() < (RG ? (RG.metalP ?? 0.15) : 0.35)) || (isHouse && r() < (RG ? (RG.metalP ?? 0.15) : 0.15));
+    const rc = color(tags['roof:colour'], pick(roofMetal ? ((RG && RG.roofMetal) || ROOFS_METAL) : ((RG && RG.roofTile) || ROOFS_TILE), r()));
     const RB = roofMetal ? Bs.metal : Bs.tiles;
     if (fitsRect) {
       const b = o.W / 2, ang = parseFloat(tags['roof:angle']);
       let rh = parseFloat(tags['roof:height']);
       if (!(rh > 0)) rh = ang > 0 ? b * Math.tan(Math.min(70, ang) * Math.PI / 180)
         : shape === 'gambrel' ? b * 1.0 : shape === 'skillion' ? Math.min(2.6, o.W * 0.16) : shape === 'sawtooth' ? Math.min(2.6, 1.4 + o.W * 0.01)
-        : b * Math.tan((isHouse ? 30 + r() * 12 : 20 + r() * 8) * Math.PI / 180);
+        : b * Math.tan((isHouse ? (RG && RG.pitch ? RG.pitch[0] + r() * (RG.pitch[1] - RG.pitch[0]) : 30 + r() * 12) : midP && RG.midDeg ? RG.midDeg[0] + r() * (RG.midDeg[1] - RG.midDeg[0]) : 20 + r() * 8) * Math.PI / 180);
       rh = Math.max(0.6, Math.min(shape === 'gambrel' ? 9 : 7, rh));
       walls(B, poly, yWall, h, wallC, wallOpts(yWall));
       pitchedRoof(Bs, RB, o, shape, h, rh, shape === 'sawtooth' ? 0 : small ? 0.25 : 0.45, rc, wallC, id);

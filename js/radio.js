@@ -83,11 +83,12 @@ export class Radio {
     } catch { }
   }
   // every frame: signal strength from where you are; volume and static follow it; lose the station when it's gone for a while
-  update(dt, lat, lon, muted) {
+  // near: 0..1, how close you are to the car the radio's in (on foot it fades as you walk away)
+  update(dt, lat, lon, muted, near = 1) {
     if (!this.cur) return;
     const s = this.signal(this.cur, lat, lon), crackle = s < 1 ? (Math.random() < dt * 6 ? Math.random() * 0.4 : 0) : 0;
     this.sig += (s - this.sig) * Math.min(1, dt * 2);
-    const v = muted ? 0 : this.vol;
+    this.near = (this.near ?? near) + (near - (this.near ?? near)) * Math.min(1, dt * 4); const v = muted ? 0 : this.vol * this.near;
     try { this.audio.volume = Math.max(0, Math.min(1, v * Math.max(0, Math.min(1, this.sig * 1.3 - crackle)))); } catch { }
     if (this.st) { try { if (this.st.C.state === 'suspended') this.st.C.resume(); this.st.g.gain.value = v * 0.22 * Math.pow(1 - this.sig, 1.4) + (s < 1 ? crackle * v * 0.08 : 0); } catch { } }
     if (s <= 0.01) { this.lostT += dt; if (this.lostT > 4) { const lost = this.cur; this.stop(); try { this.onLost && this.onLost(lost); } catch { } } } else this.lostT = 0;
