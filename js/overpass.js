@@ -19477,7 +19477,7 @@ function houseLayout(rec) {
   if (HCACHE.has(key)) return HCACHE.get(key);
   const sd = rec.h, W3 = HOUSE_W[hs], x0 = sd < 0 ? -PW / 2 - W3 : PW / 2, x1 = x0 + W3, z0 = ZB0, z1 = ZF, fy = 0.15, wt = 0.2, S1 = 3.2;
   const up = hs === 2 ? fy + S1 + 0.2 : null, H2 = hs === 2 ? up + S1 : fy + S1, cx = (x0 + x1) / 2, doorX = hs === 2 ? x0 + W3 * 0.36 : cx, dw = 1.2;
-  const L = { hs, sd, W: W3, x0, x1, z0, z1, fy, wt, H: H2, up, cx, doorX, walls: [], props: [], lamps: [], stairs: null };
+  const L = { hs, sd, W: W3, x0, x1, z0, z1, fy, wt, H: H2, up, cx, doorX, walls: [], props: [], lamps: [], stairs: null, baths: [], closets: [] };
   const wl = (a0, a1, b0, b1, y0, y1, kind = "int") => L.walls.push({ x0: Math.min(a0, a1), x1: Math.max(a0, a1), z0: Math.min(b0, b1), z1: Math.max(b0, b1), y0, y1, kind });
   const pr = (k, a0, a1, b0, b1, y0, y1, solid = false, extra = {}) => L.props.push({ k, x0: Math.min(a0, a1), x1: Math.max(a0, a1), z0: Math.min(b0, b1), z1: Math.max(b0, b1), y0, y1, solid, ...extra });
   wl(x0, x1, z0, z0 + wt, 0, H2, "ext");
@@ -19496,7 +19496,7 @@ function houseLayout(rec) {
     wl(px, px + 0.12, z0 + wt, pz, 0, T1);
     pr("bed", x0 + 1.4, x0 + 3.1, z0 + wt, z0 + wt + 2.1, F2, F2 + 0.6, true);
     pr("stand", x0 + 3.2, x0 + 3.7, z0 + wt, z0 + wt + 0.45, F2, F2 + 0.55);
-    pr("wardrobe", x0 + wt, x0 + wt + 0.6, z0 + 0.5, z0 + 1.9, F2, F2 + 2, true);
+    pr("closet", x0 + wt, x0 + wt + 0.62, z0 + 0.45, z0 + 1.95, F2, F2 + 2.2, true);
     pr("tub", x1 - wt - 1.7, x1 - wt, z0 + wt, z0 + wt + 0.8, F2, F2 + 0.55, true);
     pr("toilet", px + 0.25, px + 0.75, z0 + 1.7, z0 + 2.3, F2, F2 + 0.45);
     pr("sink", x1 - wt - 0.5, x1 - wt, z0 + 2.4, z0 + 3, F2, F2 + 0.85);
@@ -19510,6 +19510,12 @@ function houseLayout(rec) {
     pr("tv", x1 - 3.3, x1 - 1.7, z1 - wt - 0.45, z1 - wt, F2, F2 + 1.35, true);
     pr("rug", x1 - 3.9, x1 - 1.1, pz + 1.2, z1 - 0.8, F2, F2 + 0.01);
     pr("lamp", x1 - wt - 0.4, x1 - wt - 0.1, pz + 0.3, pz + 0.6, F2, F2 + 1.6);
+    pr("shelf", x1 - wt - 0.36, x1 - wt, pz + 1.3, pz + 2.3, F2, F2 + 1.9, true, { face: -1, along: "z" });
+    pr("plant", x1 - wt - 0.55, x1 - wt - 0.1, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.1);
+    pr("plant", x0 + 3.85, x0 + 4.3, z0 + wt + 0.05, z0 + wt + 0.5, F2, F2 + 0.9);
+    pr("rug", x0 + 1.25, x0 + 3.25, z0 + 2.35, z0 + 3.55, F2, F2 + 0.01, false, { tone: 1 });
+    L.baths.push({ x0: px + 0.12, x1: x1 - wt, z0: z0 + wt, z1: pz, y: F2 });
+    L.closets.push(L.props.find((q) => q.k === "closet"));
     L.lamps.push([x0 + 2.5, T1, z0 + 2.1], [x1 - 2, T1, z0 + 2.1], [x0 + 2.5, T1, pz + 2.8], [x1 - 2.5, T1, pz + 2.8]);
   } else {
     const sx0 = x0 + wt + 0.2, run = 4.4, sz0 = z0 + wt, sz1 = sz0 + 1.15;
@@ -19542,13 +19548,19 @@ function houseLayout(rec) {
     wu(mx, mx + 0.12, hz, z1 - wt);
     pr("rail", sx0, sx0 + run - 0.2, sz1 + 0.02, sz1 + 0.1, U3, U3 + 0.95, true, { bot: U3 });
     pr("bed", x0 + 2.4, x0 + 4.4, z1 - wt - 2.2, z1 - wt, U3, U3 + 0.6, true, { bot: U3, head: "front" });
-    pr("wardrobe", x0 + wt, x0 + wt + 0.6, hz + 0.6, hz + 2.4, U3, U3 + 2, true, { bot: U3 });
+    pr("closet", x0 + wt, x0 + wt + 0.62, hz + 0.6, hz + 2.4, U3, U3 + 2.2, true, { bot: U3 });
+    L.closets.push(L.props[L.props.length - 1]);
     pr("bed", x1 - wt - 2.2, x1 - wt, z0 + wt + 0.4, z0 + wt + 2, U3, U3 + 0.6, true, { bot: U3, head: "side" });
     pr("stand", x1 - wt - 0.5, x1 - wt, z0 + wt + 2.1, z0 + wt + 2.6, U3, U3 + 0.55);
     pr("tub", mx + 0.3, x1 - wt, z1 - wt - 0.85, z1 - wt, U3, U3 + 0.55, true, { bot: U3 });
     pr("toilet", x1 - wt - 0.7, x1 - wt - 0.2, hz + 0.5, hz + 1.1, U3, U3 + 0.45);
     pr("sink", mx + 0.12, mx + 0.62, hz + 0.6, hz + 1.2, U3, U3 + 0.85);
     L.lamps.push([x0 + 3.2, U1, z1 - 2.6], [x1 - 2.6, U1, z1 - 2.4], [x1 - 4, U1, z0 + 2.4], [x0 + 3, U1, z0 + 2.8]);
+    pr("shelf", x1 - 4.6, x1 - 3.5, z1 - wt - 0.36, z1 - wt, F2, F2 + 1.9, true, { face: -1, along: "x" });
+    pr("plant", x0 + 3.45, x0 + 3.9, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.2);
+    pr("plant", x1 - wt - 0.55, x1 - wt - 0.1, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.1);
+    pr("rug", x0 + 1.9, x0 + 4.9, z1 - wt - 2.6, z1 - wt - 0.9, U3, U3 + 0.01, false, { tone: 1, bot: U3 });
+    L.baths.push({ x0: bx + 0.12, x1: x1 - wt, z0: z0 + wt, z1: bz, y: F2 }, { x0: mx + 0.12, x1: x1 - wt, z0: hz + 0.12, z1: z1 - wt, y: U3 });
   }
   HCACHE.set(key, L);
   return L;
@@ -19563,11 +19575,51 @@ function houseFloor(L, lx, lz, ry) {
   if (L.up && ry > L.fy + 1.6) return L.up;
   return L.fy;
 }
+var mulberry = (a) => () => {
+  a |= 0;
+  a = a + 1831565813 | 0;
+  let t2 = Math.imul(a ^ a >>> 15, 1 | a);
+  t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+  return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+};
+var BOOKS = ["#8c2f2f", "#2f4f7a", "#d9c27a", "#3c6b4a", "#6b3a5a", "#e0dccf", "#1f2a36", "#b5643c", "#4a6b8c", "#7a6a3a"];
 function buildHouse(g, L, rec, put, S2, M2) {
+  M2 = /* @__PURE__ */ ((f, cache2) => (c, o = {}) => {
+    const k = c + JSON.stringify(o);
+    if (!cache2.has(k)) cache2.set(k, f(c, o));
+    return cache2.get(k);
+  })(M2, /* @__PURE__ */ new Map());
   const sideM = M2(L.hs === 2 ? "#dfe3e6" : "#e9e2d0"), inM = M2("#f2ede4"), floorM = M2("#a3784d", { roughness: 0.7 }), tileM = M2("#d9dcdf", { roughness: 0.4 }), roofM = M2("#4a3f3a", { roughness: 0.9 }), trimM = M2("#f7f4ee");
   const doorM = M2(rec.c || "#7a2a22", { roughness: 0.5 }), brick = M2("#9b4b3c"), wood = M2("#6b4a2e"), dark = M2("#1c1d22"), white = M2("#f7f7f5"), counterTop = M2("#3b3f46", { roughness: 0.35 }), cab = M2("#f4f1ea");
+  const closetM = M2("#e9e1d2", { roughness: 0.6 }), doorPanel = M2("#f1ebdf", { roughness: 0.55 }), rug2M = M2("#c9b79a", { roughness: 1 });
   const fabric = M2("#56688a", { roughness: 0.95 }), sheet = M2("#ece8df"), blanket = M2(rec.c || "#7a2a22", { roughness: 0.9 }), rugM = M2("#8a5a4a", { roughness: 1 }), screen2 = M2("#0c0e14", { roughness: 0.15, metalness: 0.4, emissive: "#16203a", emissiveIntensity: 0.6 });
-  const B2 = (m, a0, a1, y0, y1, b0, b1, sh2 = true) => put(S2.box, m, (a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2, Math.max(0.01, a1 - a0), Math.max(0.01, y1 - y0), Math.max(0.01, b1 - b0), sh2);
+  const acc = /* @__PURE__ */ new Map(), _mt = new THREE8.Matrix4();
+  const B2 = (m, a0, a1, y0, y1, b0, b1, sh2 = true) => {
+    const k = m.uuid + (sh2 ? "s" : "");
+    let e = acc.get(k);
+    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
+    const gm = S2.box.clone();
+    _mt.makeScale(Math.max(5e-3, a1 - a0), Math.max(5e-3, y1 - y0), Math.max(5e-3, b1 - b0)).setPosition((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2);
+    gm.applyMatrix4(_mt);
+    e.list.push(gm);
+  };
+  const Cy = (m, x, y0, y1, z, r0, r1 = r0, sh2 = true, n = 10) => {
+    const k = m.uuid + (sh2 ? "s" : "");
+    let e = acc.get(k);
+    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
+    const gm = new THREE8.CylinderGeometry(r1, r0, y1 - y0, n);
+    gm.translate(x, (y0 + y1) / 2, z);
+    e.list.push(gm.index ? gm : gm);
+  };
+  const Sp = (m, x, y, z, r, sy = 1, sh2 = true) => {
+    const k = m.uuid + (sh2 ? "s" : "");
+    let e = acc.get(k);
+    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
+    const gm = new THREE8.IcosahedronGeometry(r, 1);
+    gm.scale(1, sy, 1);
+    gm.translate(x, y, z);
+    e.list.push(gm);
+  };
   const { x0, x1, z0, z1, fy, wt, H: H2, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0;
   B2(M2("#a9a39a"), x0 - 0.15, x1 + 0.15, -2, 0.05, z0 - 0.15, z1 + 0.15);
   B2(floorM, x0 + wt, x1 - wt, 0.05, fy, z0 + wt, z1 - wt, false);
@@ -19626,6 +19678,53 @@ function buildHouse(g, L, rec, put, S2, M2) {
     } else if (p.k === "wardrobe") {
       B2(wood, a0, a1, y0, y1, b0, b1);
       B2(dark, a1, a1 + 0.01, y0 + 0.1, y1 - 0.1, mz - 0.01, mz + 0.01, false);
+    } else if (p.k === "closet") {
+      B2(closetM, a0, a1, y0, y1, b0, b1);
+      B2(trimM, a0, a1 + 0.05, y1, y1 + 0.08, b0 - 0.03, b1 + 0.03);
+      B2(trimM, a0, a1 + 0.03, y0, y0 + 0.1, b0, b1);
+      B2(doorPanel, a1, a1 + 0.025, y0 + 0.12, y1 - 0.06, mz + 0.01, b1 - 0.04);
+      B2(dark, a1 + 0.025, a1 + 0.05, y0 + 0.95, y0 + 1.2, mz + 0.06, mz + 0.08, false);
+      B2(dark, a1, a1 + 4e-3, y0 + 0.12, y1 - 0.06, mz - 5e-3, mz + 5e-3, false);
+      B2(dark, a0 + 0.06, a1 - 0.02, y0 + 0.12, y1 - 0.08, b0 + 0.04, mz - 0.02, false);
+      B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a0 + 0.3, a0 + 0.32, y1 - 0.45, y1 - 0.42, b0 + 0.05, mz - 0.05, false);
+      ["#c8253a", "#2f5d8c", "#e8e2d0", "#3c6b3a", "#1c1d22"].forEach((c, i) => {
+        const zz = b0 + 0.12 + i * ((mz - b0 - 0.2) / 5);
+        B2(M2(c, { roughness: 0.95 }), a0 + 0.12, a0 + 0.5, y1 - 1.25, y1 - 0.45, zz, zz + 0.07, false);
+      });
+      {
+        const ang = 0.45, dw = mz - b0 - 0.04, cx = a1 + Math.sin(ang) * dw / 2, cz = b0 + 0.02 + Math.cos(ang) * dw / 2;
+        const d = put(S2.box, doorPanel, cx, (y0 + y1) / 2, cz, 0.025, y1 - y0 - 0.18, dw);
+        d.rotation.y = -ang;
+      }
+      B2(M2("#bfe0ef", { roughness: 0.05, metalness: 0.6 }), a1 + 0.026, a1 + 0.03, y0 + 0.55, y1 - 0.35, mz + 0.12, b1 - 0.16, false);
+    } else if (p.k === "shelf") {
+      const fx = p.along === "x", out = p.face;
+      B2(wood, a0, a1, y0, y1, b0, b1);
+      const back = fx ? out < 0 ? b1 : b0 : out < 0 ? a1 : a0, bw = fx ? a1 - a0 : b1 - b0, n = 4;
+      for (let r = 0; r < n; r++) {
+        const yb = y0 + 0.12 + r * (y1 - y0 - 0.15) / n;
+        let u = 0.06;
+        const rnd11 = mulberry(r * 31 + Math.round(a0 * 7));
+        while (u < bw - 0.12) {
+          const w2 = 0.03 + rnd11() * 0.04, h = 0.2 + rnd11() * 0.16, col3 = BOOKS[rnd11() * BOOKS.length | 0];
+          if (rnd11() < 0.12) {
+            u += 0.12;
+            continue;
+          }
+          if (fx) B2(M2(col3), a0 + u, a0 + u + w2, yb, yb + h, Math.min(b0, b1) + 0.04, Math.max(b0, b1) - 0.04, false);
+          else B2(M2(col3), Math.min(a0, a1) + 0.04, Math.max(a0, a1) - 0.04, yb, yb + h, b0 + u, b0 + u + w2, false);
+          u += w2 + 5e-3;
+        }
+      }
+      void back;
+    } else if (p.k === "plant") {
+      Cy(M2("#b5643c", { roughness: 0.9 }), mx, y0, y0 + 0.35, mz, 0.13, 0.17);
+      Cy(M2("#3b2a1e"), mx, y0 + 0.33, y0 + 0.36, mz, 0.155, 0.155, false);
+      Cy(M2("#4e3a24"), mx, y0 + 0.35, y1 - 0.35, mz, 0.015, 0.02, false);
+      const leaf2 = M2("#3e7d3a", { roughness: 0.85 });
+      Sp(leaf2, mx, y1 - 0.3, mz, 0.26, 1.1);
+      Sp(leaf2, mx + 0.12, y1 - 0.48, mz - 0.05, 0.17);
+      Sp(leaf2, mx - 0.1, y1 - 0.42, mz + 0.08, 0.18);
     } else if (p.k === "tub") {
       B2(white, a0, a1, y0, y1, b0, b1);
       B2(M2("#9fc7d9", { roughness: 0.1, metalness: 0.2 }), a0 + 0.08, a1 - 0.08, y1 - 0.12, y1 - 0.06, b0 + 0.08, b1 - 0.08, false);
@@ -19683,7 +19782,7 @@ function buildHouse(g, L, rec, put, S2, M2) {
         B2(screen2, a0, a1, y0 + 0.55, y1, mz - 0.03, mz + 0.03);
       }
     } else if (p.k === "rug") {
-      const r = new THREE8.Mesh(S2.plane, rugM);
+      const r = new THREE8.Mesh(S2.plane, p.tone ? rug2M : rugM);
       r.rotation.x = -Math.PI / 2;
       r.position.set(mx, y0 + 0.012, mz);
       r.scale.set(a1 - a0, b1 - b0, 1);
@@ -19715,6 +19814,183 @@ function buildHouse(g, L, rec, put, S2, M2) {
       B2(glass, inX - o * 0.02, inX, y0, y1, wz - 0.75, wz + 0.75, false);
     }
   }
+  const skirt = M2("#f7f4ee", { roughness: 0.5 });
+  const shut = M2("#2f4a3c", { roughness: 0.7 }), curt = M2(L.hs === 2 ? "#c9b79a" : "#9c6b5a", { roughness: 0.95, side: THREE8.DoubleSide }), rod = M2("#3b3f46", { metalness: 0.6, roughness: 0.4 });
+  const blocked = (u0, u1, y0, onBack) => L.props.some((q) => (q.k === "counter" || q.k === "fridge" || q.k === "shelf") && q.y0 <= y0 + 1 && q.y1 > y0 - 0.5 && q.x1 > u0 && q.x0 < u1 && (onBack ? q.z0 < z0 + 1.2 : q.z1 > z1 - 1.2));
+  for (const [y0, y1] of rows) {
+    for (const wx of L.hs === 2 ? [x0 + 1.6, x0 + 8.4, x0 + 11.5] : [x0 + 1.6, x1 - 1.6]) {
+      if (Math.abs(wx - L.doorX) <= 1.4) continue;
+      B2(trimM, wx - 0.9, wx + 0.9, y0 - 0.14, y0 - 0.06, z1, z1 + 0.14);
+      B2(trimM, wx - 0.025, wx + 0.025, y0, y1, z1 + 0.08, z1 + 0.095, false);
+      B2(trimM, wx - 0.75, wx + 0.75, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, z1 + 0.08, z1 + 0.095, false);
+      B2(shut, wx - 1.28, wx - 0.9, y0 - 0.05, y1 + 0.05, z1 + 0.02, z1 + 0.06);
+      B2(shut, wx + 0.9, wx + 1.28, y0 - 0.05, y1 + 0.05, z1 + 0.02, z1 + 0.06);
+      B2(skirt, wx - 0.85, wx + 0.85, y0 - 0.05, y0, z1 - wt - 0.12, z1 - wt, false);
+      if (!blocked(wx - 1.1, wx + 1.1, y0, false)) {
+        B2(curt, wx - 1.1, wx - 0.72, y0 - 0.25, y1 + 0.3, z1 - wt - 0.09, z1 - wt - 0.05, false);
+        B2(curt, wx + 0.72, wx + 1.1, y0 - 0.25, y1 + 0.3, z1 - wt - 0.09, z1 - wt - 0.05, false);
+        B2(rod, wx - 1.18, wx + 1.18, y1 + 0.3, y1 + 0.33, z1 - wt - 0.11, z1 - wt - 0.08, false);
+      }
+    }
+    for (const wx of L.hs === 2 ? [x0 + 7.5, x0 + 11] : [x0 + 2.5]) {
+      B2(trimM, wx - 0.8, wx + 0.8, y0 - 0.14, y0 - 0.06, z0 - 0.14, z0, false);
+      B2(trimM, wx - 0.025, wx + 0.025, y0, y1, z0 - 0.095, z0 - 0.08, false);
+      if (!blocked(wx - 1, wx + 1, y0, true)) {
+        B2(skirt, wx - 0.8, wx + 0.8, y0 - 0.05, y0, z0 + wt, z0 + wt + 0.12, false);
+        B2(curt, wx - 1.05, wx - 0.68, y0 - 0.25, y1 + 0.3, z0 + wt + 0.05, z0 + wt + 0.09, false);
+        B2(curt, wx + 0.68, wx + 1.05, y0 - 0.25, y1 + 0.3, z0 + wt + 0.05, z0 + wt + 0.09, false);
+        B2(rod, wx - 1.12, wx + 1.12, y1 + 0.3, y1 + 0.33, z0 + wt + 0.08, z0 + wt + 0.11, false);
+      }
+    }
+    const outerX = L.sd < 0 ? x0 : x1, inX = L.sd < 0 ? x0 + wt : x1 - wt, o = L.sd < 0 ? -1 : 1;
+    for (const wz of [z0 + 2.5, z1 - 2.5]) {
+      const a = Math.min(outerX, outerX + o * 0.14), b2 = Math.max(outerX, outerX + o * 0.14);
+      B2(trimM, a, b2, y0 - 0.14, y0 - 0.06, wz - 0.8, wz + 0.8, false);
+      B2(trimM, Math.min(outerX + o * 0.08, outerX + o * 0.095), Math.max(outerX + o * 0.08, outerX + o * 0.095), y0, y1, wz - 0.025, wz + 0.025, false);
+      const ci = inX - o * 0.07;
+      B2(curt, Math.min(ci, ci - o * 0.04), Math.max(ci, ci - o * 0.04), y0 - 0.25, y1 + 0.3, wz - 1.05, wz - 0.68, false);
+      B2(curt, Math.min(ci, ci - o * 0.04), Math.max(ci, ci - o * 0.04), y0 - 0.25, y1 + 0.3, wz + 0.68, wz + 1.05, false);
+    }
+  }
+  const levels = L.up ? [[fy, L.up - 0.2], [L.up, H2]] : [[fy, H2]];
+  for (const w2 of L.walls) for (const [F2, C2] of levels) {
+    if (w2.y0 > F2 + 0.3 || w2.y1 < F2 + 0.5) continue;
+    const alongX = w2.x1 - w2.x0 > w2.z1 - w2.z0, ext = w2.kind === "ext";
+    const faces = alongX ? [[w2.z0 - 0.02, w2.z0, -1], [w2.z1, w2.z1 + 0.02, 1]] : [[w2.x0 - 0.02, w2.x0, -1], [w2.x1, w2.x1 + 0.02, 1]];
+    for (const [f0, f1, dir] of faces) {
+      if (ext) {
+        const inward = alongX ? (w2.z0 + w2.z1) / 2 > (z0 + z1) / 2 ? -1 : 1 : (w2.x0 + w2.x1) / 2 > (x0 + x1) / 2 ? -1 : 1;
+        if (dir !== inward) continue;
+      }
+      if (alongX) {
+        B2(skirt, w2.x0, w2.x1, F2, F2 + 0.1, f0, f1, false);
+        if (w2.y1 >= C2 - 0.05) B2(skirt, w2.x0, w2.x1, C2 - 0.1, C2 - 0.02, f0 - 0.01 * dir, f1 + 0.01 * dir, false);
+      } else {
+        B2(skirt, f0, f1, F2, F2 + 0.1, w2.z0, w2.z1, false);
+        if (w2.y1 >= C2 - 0.05) B2(skirt, f0 - 0.01 * dir, f1 + 0.01 * dir, C2 - 0.1, C2 - 0.02, w2.z0, w2.z1, false);
+      }
+    }
+  }
+  const tile = M2("#e6e9ec", { roughness: 0.35 }), grout = M2("#b9bec4", { roughness: 0.6 });
+  for (const b of L.baths) {
+    B2(tile, b.x0, b.x1, b.y, b.y + 0.012, b.z0, b.z1, false);
+    for (let u = b.x0 + 0.3; u < b.x1; u += 0.3) B2(grout, u - 5e-3, u + 5e-3, b.y + 0.012, b.y + 0.014, b.z0, b.z1, false);
+    for (let v = b.z0 + 0.3; v < b.z1; v += 0.3) B2(grout, b.x0, b.x1, b.y + 0.012, b.y + 0.014, v - 5e-3, v + 5e-3, false);
+  }
+  for (const p of L.props) {
+    const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2;
+    if (p.k === "tub") {
+      const chrome = M2("#c9ccd0", { metalness: 0.85, roughness: 0.25 });
+      B2(chrome, a0, a1, y0 + 1.95, y0 + 1.98, b1 - 0.02, b1 + 0.01, false);
+      B2(M2("#dfeef5", { roughness: 0.9, side: THREE8.DoubleSide }), a0 + 0.3, a1, y0 + 0.4, y0 + 1.95, b1 - 0.01, b1, false);
+      B2(chrome, mx - 0.04, mx + 0.04, y1 + 0.02, y1 + 0.3, b0 + 0.01, b0 + 0.05, false);
+      B2(M2("#7fb3c9", { roughness: 1 }), a0 + 0.2, a0 + 0.9, y0 + 3e-3, y0 + 0.015, b1 + 0.05, b1 + 0.55, false);
+      B2(chrome, a0 - 0.02, a0 + 0.01, y0 + 1.2, y0 + 1.23, b0 + 0.1, b0 + 0.7, false);
+      B2(M2("#f2c84b", { roughness: 1 }), a0 - 0.05, a0 + 0.04, y0 + 0.7, y0 + 1.22, b0 + 0.15, b0 + 0.65, false);
+    } else if (p.k === "toilet") B2(M2("#f7f7f5"), a0 - 0.12, a0 - 0.02, y0 + 0.7, y0 + 0.8, b0 + 0.25, b0 + 0.35, false);
+    else if (p.k === "counter") {
+      const ax = p.along === "x", fr = ax ? b1 : a1, n = Math.max(2, Math.round((ax ? a1 - a0 : b1 - b0) / 0.6)), seam = M2("#c9c2b4"), handle = M2("#3b3f46", { metalness: 0.7, roughness: 0.3 });
+      for (let i = 0; i <= n; i++) {
+        const t2 = i / n;
+        if (ax) {
+          const u = a0 + (a1 - a0) * t2;
+          B2(seam, u - 4e-3, u + 4e-3, y0 + 0.08, y1 - 0.08, fr, fr + 6e-3, false);
+          if (i < n) B2(handle, u + 0.25, u + 0.33, y1 - 0.2, y1 - 0.17, fr + 6e-3, fr + 0.03, false);
+        } else {
+          const v = b0 + (b1 - b0) * t2;
+          B2(seam, fr, fr + 6e-3, y0 + 0.08, y1 - 0.08, v - 4e-3, v + 4e-3, false);
+          if (i < n) B2(handle, fr + 6e-3, fr + 0.03, y1 - 0.2, y1 - 0.17, v + 0.25, v + 0.33, false);
+        }
+      }
+      if (ax) B2(M2("#d8e3e8", { roughness: 0.3 }), a0, a1, y1, y1 + 0.6, b0 - 0.02, b0 + 0.01, false);
+      else B2(M2("#d8e3e8", { roughness: 0.3 }), a0 - 0.02, a0 + 0.01, y1, y1 + 0.6, b0, b1, false);
+      const at = (t2) => ax ? [a0 + (a1 - a0) * t2, mz] : [mx, b0 + (b1 - b0) * t2], [sx, sz] = at(p.stove), steel = M2("#a7adb3", { metalness: 0.85, roughness: 0.3 });
+      if (ax) {
+        B2(dark, sx - 0.3, sx + 0.3, y0 + 0.12, y1 - 0.12, fr, fr + 0.01, false);
+        B2(steel, sx - 0.25, sx + 0.25, y1 - 0.2, y1 - 0.17, fr + 0.01, fr + 0.04, false);
+        B2(steel, sx - 0.35, sx + 0.35, y0 + 1.55, y0 + 1.75, b0, b0 + 0.5);
+        B2(steel, sx - 0.12, sx + 0.12, y0 + 1.75, y0 + 2.4, b0, b0 + 0.25);
+      } else {
+        B2(dark, fr, fr + 0.01, y0 + 0.12, y1 - 0.12, sz - 0.3, sz + 0.3, false);
+        B2(steel, fr + 0.01, fr + 0.04, y1 - 0.2, y1 - 0.17, sz - 0.25, sz + 0.25, false);
+        B2(steel, a0, a0 + 0.5, y0 + 1.55, y0 + 1.75, sz - 0.35, sz + 0.35);
+        B2(steel, a0, a0 + 0.25, y0 + 1.75, y0 + 2.4, sz - 0.12, sz + 0.12);
+      }
+      for (const [dxk, dzk] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) Cy(M2("#2a2c31"), sx + (ax ? dxk : dzk), y1 + 0.02, y1 + 0.03, sz + (ax ? dzk : dxk), 0.08, 0.08, false, 14);
+      const [mwx, mwz] = at(0.12);
+      if (ax) {
+        B2(M2("#e9e9e6"), mwx - 0.25, mwx + 0.25, y1, y1 + 0.3, b0 + 0.05, b0 + 0.42);
+        B2(dark, mwx - 0.2, mwx + 0.08, y1 + 0.05, y1 + 0.25, b0 + 0.42, b0 + 0.43, false);
+      } else {
+        B2(M2("#e9e9e6"), a0 + 0.05, a0 + 0.42, y1, y1 + 0.3, mwz - 0.25, mwz + 0.25);
+        B2(dark, a0 + 0.42, a0 + 0.43, y1 + 0.05, y1 + 0.25, mwz - 0.2, mwz + 0.08, false);
+      }
+      const [kx2, kz2] = at(0.92);
+      Cy(M2("#c8253a", { roughness: 0.4 }), kx2, y1, y1 + 0.2, kz2, 0.08, 0.06, true, 12);
+      Cy(dark, kx2, y1 + 0.2, y1 + 0.23, kz2, 0.04, 0.04, false, 8);
+      for (let i = 0; i <= n; i++) {
+        const t2 = i / n;
+        if (ax) {
+          const u = a0 + (a1 - a0) * t2;
+          B2(seam, u - 4e-3, u + 4e-3, y0 + 1.52, y0 + 2.18, b0 + 0.35, b0 + 0.356, false);
+        } else {
+          const v = b0 + (b1 - b0) * t2;
+          B2(seam, a0 + 0.35, a0 + 0.356, y0 + 1.52, y0 + 2.18, v - 4e-3, v + 4e-3, false);
+        }
+      }
+    } else if (p.k === "fridge") {
+      const steel = M2("#c9ccd0", { metalness: 0.6, roughness: 0.35 }), fz2 = Math.abs(b1 - z0) < Math.abs(a1 - x0) ? "z" : "x";
+      if (fz2 === "z") {
+        B2(dark, a0, a1, y0 + 1.25, y0 + 1.26, b1, b1 + 5e-3, false);
+        B2(steel, a1 - 0.12, a1 - 0.08, y0 + 0.5, y0 + 1.15, b1, b1 + 0.04, false);
+        B2(steel, a1 - 0.12, a1 - 0.08, y0 + 1.35, y0 + 1.7, b1, b1 + 0.04, false);
+      } else {
+        B2(dark, a1, a1 + 5e-3, y0 + 1.25, y0 + 1.26, b0, b1, false);
+        B2(steel, a1, a1 + 0.04, y0 + 0.5, y0 + 1.15, b1 - 0.12, b1 - 0.08, false);
+        B2(steel, a1, a1 + 0.04, y0 + 1.35, y0 + 1.7, b1 - 0.12, b1 - 0.08, false);
+      }
+      B2(M2("#f2c84b"), mx - 0.06, mx + 0.02, y0 + 1.5, y0 + 1.58, fz2 === "z" ? b1 + 4e-3 : b0 + 0.3, fz2 === "z" ? b1 + 8e-3 : b0 + 0.36, false);
+    } else if (p.k === "table") {
+      const pl = M2("#f7f7f5", { roughness: 0.4 }), mat5 = M2("#b9a27a", { roughness: 0.95 }), sx2 = a1 - a0 > b1 - b0;
+      for (const t2 of sx2 ? [0.25, 0.75] : [0.5]) for (const side of [-1, 1]) {
+        const px = sx2 ? a0 + (a1 - a0) * t2 : mx + side * (a1 - a0) * 0.28, pz2 = sx2 ? mz + side * (b1 - b0) * 0.28 : b0 + (b1 - b0) * t2;
+        B2(mat5, px - 0.18, px + 0.18, y1, y1 + 4e-3, pz2 - 0.13, pz2 + 0.13, false);
+        Cy(pl, px, y1 + 4e-3, y1 + 0.02, pz2, 0.1, 0.12, false, 14);
+      }
+      Cy(M2("#3f6f8f", { roughness: 0.2 }), mx, y1, y1 + 0.2, mz, 0.05, 0.035, true, 10);
+      for (const [u, v, c] of [[0, 0, "#e8484f"], [0.04, 0.02, "#ffd34d"], [-0.03, 0.03, "#f7f7f5"], [0.02, -0.04, "#ff8ab8"]]) Sp(M2(c, { roughness: 0.9 }), mx + u, y1 + 0.27, mz + v, 0.04, 1, false);
+    } else if (p.k === "sofa") {
+      const cush = M2("#6b7fa3", { roughness: 0.95 }), pil = [M2("#e8b04a", { roughness: 0.95 }), M2("#e9e2d0", { roughness: 0.95 })];
+      if (p.face === "x") {
+        const n = 3, w2 = (b1 - b0 - 0.4) / n;
+        for (let i = 0; i < n; i++) B2(cush, a0 + 0.27, a1 - 0.04, y0 + 0.45, y0 + 0.55, b0 + 0.2 + i * w2 + 0.02, b0 + 0.2 + (i + 1) * w2 - 0.02);
+        B2(pil[0], a0 + 0.25, a0 + 0.38, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.6, false);
+        B2(pil[1], a0 + 0.25, a0 + 0.38, y0 + 0.55, y0 + 0.85, b1 - 0.6, b1 - 0.25, false);
+      } else {
+        const n = 2, w2 = (a1 - a0 - 0.4) / n;
+        for (let i = 0; i < n; i++) B2(cush, a0 + 0.2 + i * w2 + 0.02, a0 + 0.2 + (i + 1) * w2 - 0.02, y0 + 0.45, y0 + 0.55, b0 + 0.27, b1 - 0.04);
+        B2(pil[0], a0 + 0.25, a0 + 0.6, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.38, false);
+        B2(pil[1], a1 - 0.6, a1 - 0.25, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.38, false);
+      }
+    } else if (p.k === "coffee") {
+      B2(M2("#2a2c31"), mx - 0.12, mx + 0.12, y1, y1 + 0.03, mz - 0.08, mz + 0.08, false);
+      Cy(M2("#f7f7f5"), mx + 0.2, y1, y1 + 0.09, mz + 0.05, 0.04, 0.04, false, 10);
+    } else if (p.k === "bed") {
+      const pic = M2("#d9c27a", { roughness: 0.6 }), art2 = M2(rec.c || "#7a2a22", { roughness: 0.8 });
+      if (p.head === "side") {
+        B2(pic, a1 - 0.02, a1, y0 + 1.25, y0 + 1.85, mz - 0.45, mz + 0.45, false);
+        B2(art2, a1 - 0.03, a1 - 0.02, y0 + 1.3, y0 + 1.8, mz - 0.4, mz + 0.4, false);
+      } else if (p.head === "front") {
+        B2(pic, mx - 0.45, mx + 0.45, y0 + 1.25, y0 + 1.85, b1 - 0.02, b1, false);
+        B2(art2, mx - 0.4, mx + 0.4, y0 + 1.3, y0 + 1.8, b1 - 0.03, b1 - 0.02, false);
+      } else {
+        B2(pic, mx - 0.45, mx + 0.45, y0 + 1.25, y0 + 1.85, b0, b0 + 0.02, false);
+        B2(art2, mx - 0.4, mx + 0.4, y0 + 1.3, y0 + 1.8, b0 + 0.02, b0 + 0.03, false);
+      }
+    } else if (p.k === "tv" && y0 < fy + 0.5) {
+      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.18, mx + 0.18, y0 + 0.5, y0 + 0.56, mz - 0.12, mz + 0.12, false);
+    }
+  }
   const sh = new THREE8.Shape();
   sh.moveTo(-D / 2 - 0.4, 0);
   sh.lineTo(D / 2 + 0.4, 0);
@@ -19729,7 +20005,7 @@ function buildHouse(g, L, rec, put, S2, M2) {
   g.add(roof);
   g.userData.houseGeo = rg;
   B2(brick, cxH + L.sd * (L.W / 2 - 1.6) - 0.4, cxH + L.sd * (L.W / 2 - 1.6) + 0.4, H2, H2 + (L.hs === 2 ? 3.4 : 2.9), czH - 2.2, czH - 1.4);
-  const dx = L.doorX, door = B2(doorM, dx - 0.55, dx + 0.55, fy, 2.3, z1 - wt - 0.04, z1 - wt);
+  const dx = L.doorX, door = put(S2.box, doorM, dx, (fy + 2.3) / 2, z1 - wt - 0.02, 1.1, 2.3 - fy, 0.04);
   door.position.x = dx - 0.55 + 0.03;
   door.position.z = z1 - wt - 0.55;
   door.scale.set(0.05, 2.15, 1.1);
@@ -19751,6 +20027,45 @@ function buildHouse(g, L, rec, put, S2, M2) {
   path.position.set(dx, 0.03, (z1 + 2.5 + PD / 2) / 2);
   path.scale.set(1.3, PD / 2 - z1 - 2.5 + 0.4, 1);
   g.add(path);
+  {
+    const soil = M2("#4a3527", { roughness: 1 }), hedge = M2("#3d6b34", { roughness: 0.95 }), FL = ["#e8484f", "#ffd34d", "#f7f7f5", "#ff8ab8", "#a98bff"].map((c) => M2(c, { roughness: 0.9 })), rnd11 = mulberry(L.hs * 17 + 3);
+    for (const [u0, u1] of [[x0 + 0.25, L.doorX - 1.85], [L.doorX + 1.85, x1 - 0.25]]) {
+      if (u1 - u0 < 0.6) continue;
+      B2(soil, u0, u1, 0, 0.16, z1 + 0.08, z1 + 0.62);
+      for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) {
+        Sp(hedge, u, 0.3, z1 + 0.34, 0.2, 0.8);
+        Sp(FL[rnd11() * FL.length | 0], u + 0.1, 0.42 + rnd11() * 0.06, z1 + 0.5, 0.06, 1, false);
+        Sp(FL[rnd11() * FL.length | 0], u - 0.08, 0.4 + rnd11() * 0.06, z1 + 0.52, 0.055, 1, false);
+      }
+    }
+    B2(M2("#6b4a2e", { roughness: 1 }), L.doorX - 0.45, L.doorX + 0.45, 0.24, 0.255, z1 + 0.06, z1 + 0.66, false);
+    B2(M2("#1c1d22"), L.doorX + 0.78, L.doorX + 1.08, 1.85, 2.08, z1 + 0.05, z1 + 0.07, false);
+    B2(M2("#d9b77a", { metalness: 0.7, roughness: 0.3 }), L.doorX + 0.82, L.doorX + 1.04, 1.9, 2.03, z1 + 0.07, z1 + 0.075, false);
+    const gut = M2("#e9e9e6", { roughness: 0.5 });
+    for (const zz of [z1 + 0.42, z0 - 0.42]) B2(gut, x0 - 0.3, x1 + 0.3, H2 - 0.02, H2 + 0.1, Math.min(zz, zz + 0.1), Math.max(zz, zz + 0.1));
+    for (const xx of [x0 - 0.22, x1 + 0.22]) B2(gut, xx - 0.05, xx + 0.05, 0.05, H2, z1 + 0.42, z1 + 0.5);
+    const chx = cxH + L.sd * (L.W / 2 - 1.6), chTop = H2 + (L.hs === 2 ? 3.4 : 2.9);
+    B2(M2("#5c5a58"), chx - 0.48, chx + 0.48, chTop, chTop + 0.1, czH - 2.28, czH - 1.32);
+    Cy(M2("#3b3836"), chx, chTop + 0.1, chTop + 0.35, czH - 1.8, 0.1, 0.1, true, 8);
+  }
+  {
+    const hg = g.userData.houseGeos = [];
+    for (const e of acc.values()) {
+      const list = e.list.map((x) => {
+        if (!x.index) return x;
+        const n = x.toNonIndexed();
+        x.dispose();
+        return n;
+      });
+      const mg = mergeGeometries(list, false);
+      list.forEach((x) => x.dispose());
+      if (!mg) continue;
+      const mesh = new THREE8.Mesh(mg, e.m);
+      mesh.castShadow = e.sh;
+      g.add(mesh);
+      hg.push(mg);
+    }
+  }
 }
 var WT = /* @__PURE__ */ new Map();
 function wallTex(a) {
@@ -19918,6 +20233,7 @@ function buildExterior(rec, ownerName, pics = null) {
     };
     buildHouse(g, houseLayout(rec), rec, put, S2, own2);
     if (g.userData.houseGeo) geos3.push(g.userData.houseGeo);
+    if (g.userData.houseGeos) geos3.push(...g.userData.houseGeos);
   }
   if (rec.m) {
     const [mx, mz] = mailboxAt(rec), MB = new THREE8.Group();
@@ -20096,7 +20412,7 @@ var GarageSystem = class {
         const L = houseLayout(rec);
         if (!L) return [];
         const out = [];
-        for (const w2 of L.walls) out.push({ poly: rect(w2.x0, w2.z0, w2.x1, w2.z1), top: w2.y1, bot: w2.bot ?? null });
+        for (const w2 of L.walls) out.push({ poly: rect(w2.x0, w2.z0, w2.x1, w2.z1), top: w2.y1, bot: w2.bot ?? (w2.y0 > 0.5 ? w2.y0 : null) });
         for (const p of L.props) if (p.solid) out.push({ poly: rect(p.x0, p.z0, p.x1, p.z1), top: p.y1, bot: p.bot });
         for (const px2 of [-1.5, 1.5]) out.push({ poly: rect(L.doorX + px2 - 0.1, ZF + 1.75, L.doorX + px2 + 0.1, ZF + 1.95), top: 2.8 });
         return out;
@@ -20235,6 +20551,15 @@ var GarageSystem = class {
         this.addObj(k, r, false, r.on || "", fresh);
       } else if (o.sigName !== sg) this.rebuildLook(o, r, r.on || "");
     }
+  }
+  // standing in front of the closet in one of your houses (walk up to it to change how you look)
+  closetNear(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec), [lx, lz] = this.toLocal(o, x, z);
+      for (const c of L.closets || []) if (c && lx > c.x1 - 0.1 && lx < c.x1 + 1.1 && lz > c.z0 - 0.25 && lz < c.z1 + 0.25 && Math.abs(y - (o.y + c.y0)) < 1) return { o, c };
+    }
+    return null;
   }
   // standing in one of the houses (yours or a friend's): the floor under you (both storeys and the stairs), or null
   floorAt(x, z, y) {
@@ -43865,7 +44190,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07m";
+var GAME_VER = "2026.12.07n";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -46972,9 +47297,9 @@ function driverPreview(el) {
       whl2.rotation.x = -0.42;
       drvPrev = { r, sc: sc2, cam, whl: whl2, d: null, sig: "", t: 0, raf: 0 };
     }
-    const P = drvPrev, whl = P.whl;
+    const P = drvPrev, whl = P.whl, stand = !!host.closest("#closet");
     const rebuild = () => {
-      const lk = drvEdit || myDriver.look, fast = !!drvEdit, sig = JSON.stringify(lk) + fast;
+      const lk = drvEdit || myDriver.look, fast = !!drvEdit, sig = JSON.stringify(lk) + fast + stand;
       if (P.sig === sig) return;
       const now = performance.now();
       if (fast && now - (P.bt || 0) < 90) return;
@@ -46987,9 +47312,12 @@ function driverPreview(el) {
         } catch {
         }
       }
-      P.d = buildDriver(lk, { fast });
-      P.d.setArms([new THREE65.Vector3(-0.149, -0.226, 0.367), new THREE65.Vector3(0.149, -0.226, 0.367)]);
-      P.d.g.add(whl);
+      P.d = buildDriver(lk, { fast, stand });
+      if (stand) P.d.setArms([new THREE65.Vector3(-0.21, -0.74, 0.02), new THREE65.Vector3(0.21, -0.74, 0.02)]);
+      else {
+        P.d.setArms([new THREE65.Vector3(-0.149, -0.226, 0.367), new THREE65.Vector3(0.149, -0.226, 0.367)]);
+        P.d.g.add(whl);
+      }
       P.sc.add(P.d.g);
       P.sig = sig;
     };
@@ -47018,8 +47346,14 @@ function driverPreview(el) {
       P.d.setParts(myParts);
       zk += ((drvZoom ? 1 : 0) - zk) * Math.min(1, dt * 6);
       P.d.g.rotation.y = Math.sin(P.t * 0.5) * (0.45 - 0.2 * zk);
-      P.cam.position.set(1.05 - 0.83 * zk, -0.02 + 0.05 * zk, 1.3 - 0.72 * zk);
-      P.cam.lookAt(0, -0.3 + 0.32 * zk, 0.08 - 0.05 * zk);
+      if (stand) {
+        const sh = P.d.standH || 1.6;
+        P.cam.position.set(1 - 0.78 * zk, -sh * 0.38 + (sh * 0.38 + 0.03) * zk, 3 - 2.42 * zk);
+        P.cam.lookAt(0, -sh * 0.5 + (sh * 0.5 + 0.02) * zk, 0.03);
+      } else {
+        P.cam.position.set(1.05 - 0.83 * zk, -0.02 + 0.05 * zk, 1.3 - 0.72 * zk);
+        P.cam.lookAt(0, -0.3 + 0.32 * zk, 0.08 - 0.05 * zk);
+      }
       P.r.render(P.sc, P.cam);
       P.raf = requestAnimationFrame(loop);
     };
@@ -51174,7 +51508,7 @@ function renderGarage() {
   $$("[data-garage]").forEach((el) => {
     const variant = el.dataset.variant || (el.closest("#pause") ? "pause" : "menu"), tab2 = garage && garage.shop && garage.shop.tab || "lights";
     const sFrame = S.model === "custom" ? frameHtml() : "";
-    el.innerHTML = variant === "workshop" ? tab2 === "car" ? sCar + sPaint : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver + sCar + sFrame + sPaint + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver + sCar + sFrame + sPaint + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
+    el.innerHTML = variant === "closet" ? driverHtml() : variant === "workshop" ? tab2 === "car" ? sCar + sPaint : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver + sCar + sFrame + sPaint + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver + sCar + sFrame + sPaint + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
     el.querySelectorAll("[data-paint]").forEach((b) => b.onclick = () => {
       S.paint = +b.dataset.paint;
       setPaint(player.mesh, PAINTS[S.paint].color);
@@ -53244,6 +53578,10 @@ addEventListener("keydown", (e) => {
   keys[e.code] = true;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) e.preventDefault();
   if (mode === "menu") return;
+  if (closetEl && !closetEl.hidden && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP")) {
+    closetClose();
+    return;
+  }
   if (garage?.busy && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP")) {
     garage.cancel();
     return;
@@ -57689,6 +58027,7 @@ function shopOpen() {
     }
   }
   if (foot && !orderSpot() && !tillSpot()) {
+    if (closetHere()) return closetOpen();
     const a = atmNear();
     if (a) return atmStart(a);
     const mb = mailboxNear();
@@ -57890,11 +58229,11 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.textContent !== ic) {
         bb.textContent = ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "👕" ? "Open your closet" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -58396,6 +58735,53 @@ function bungleStep() {
     for (let i = bungleOrders.length - 1; i >= 0; i--) if (bungleOrders[i].done) bungleOrders.splice(i, 1);
     saveBungle();
   }
+}
+var closetHere = () => !!(foot && !foot.anim && !foot.room && garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y));
+var closetEl = null;
+function closetOpen() {
+  if (vr.presenting) {
+    hudMsg("👕 YOUR CLOSET · TAKE THE HEADSET OFF TO CHANGE YOUR LOOK", 2600);
+    return true;
+  }
+  if (!closetEl) {
+    closetEl = document.createElement("div");
+    closetEl.id = "closet";
+    closetEl.className = "closet-ui";
+    closetEl.hidden = true;
+    closetEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b>👕 Your closet</b><small>Change how you look: style, build, body, face, hair, clothes. Everyone sees it.</small></div><button class="primary" data-closet-done>Done</button></div><div class="closet-body" data-garage data-variant="closet"></div></div>';
+    document.body.appendChild(closetEl);
+    for (const ev of ["pointerdown", "touchstart", "wheel"]) closetEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    closetEl.querySelector("[data-closet-done]").onclick = () => {
+      Audio2.click();
+      closetClose();
+    };
+  }
+  closetEl.hidden = false;
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  try {
+    phoneScr && phoneScr.open_ && phoneScr.close();
+  } catch {
+  }
+  renderGarage();
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function closetClose() {
+  if (!closetEl || closetEl.hidden) return;
+  closetEl.hidden = true;
+  paused = false;
+  const fl = document.getElementById("drvFloat");
+  if (fl) fl.hidden = true;
+  try {
+    renderGarage();
+  } catch {
+  }
+  hudMsg("👕 LOOKING GOOD", 1200);
 }
 BS("69 the phone in your hand on foot");
 function phonePose(d, k) {
