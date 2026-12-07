@@ -852,6 +852,15 @@ body.on-foot .hud-br .speedo{display:none}
 .touch .fbtns .fb-eat[hidden]{display:none}
 .touch .fbtns .fb-buy{position:absolute;right:calc(100% + 12px);bottom:0;width:62px;height:62px;font-size:1.7rem;background:rgba(107,58,31,.9);border-color:#e8b04a}
 .touch .fbtns .fb-buy[hidden]{display:none}
+.touch .fbtns .fb-pocket{position:absolute;right:calc(100% + 12px);bottom:74px;width:56px;height:56px;font-size:1.5rem;background:rgba(74,51,36,.9);border-color:#c9a27a}
+.touch .fbtns .fb-pocket[hidden]{display:none}
+.touch .fbtns .fb-pocket small{position:absolute;right:-4px;top:-4px;font-size:.7rem;font-weight:800;background:#d62828;color:#fff;border-radius:9px;padding:1px 5px;line-height:1.3}
+.touch .fbtns .fb-pocket small.in{background:#2e7dd8;font-size:.85rem}
+.pocket-pick{position:fixed;right:max(96px,calc(env(safe-area-inset-right) + 96px));bottom:220px;z-index:40;background:rgba(20,18,26,.94);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:200px;color:#fff;font:600 14px/1.2 system-ui,sans-serif}
+.pocket-pick[hidden]{display:none}
+.pocket-pick b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;padding:2px 4px}
+.pocket-pick button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:0;border-radius:12px;padding:10px 12px;color:#fff;font:inherit;text-align:left}
+.pocket-pick button i{font-style:normal;font-size:20px}.pocket-pick button span{flex:1}.pocket-pick button small{opacity:.7}
 .touch .fbtns .fb-eat small{position:absolute;right:-4px;top:-4px;font-size:.7rem;font-weight:800;background:#d62828;color:#fff;border-radius:9px;padding:1px 5px;line-height:1.3}
 .touch .fbtns .fb-eat.on{animation:hhPulse .8s ease-in-out infinite}
 .touch .fbtns .fb-hand.ask{animation:hhPulse 1s ease-in-out infinite;background:rgba(255,120,170,.85)}
