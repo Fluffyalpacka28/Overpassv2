@@ -7,7 +7,9 @@ import { FlyClouds } from './flycloud.js';
 import { SongPlayer } from './songs.js';
 import { Car, PAINTS, MODELS, modelById, isBike, setPaint, nameTag, setCarEnv, setCarEnvLevel, trackCarMat, FRAMES, MPG_MAX, CUSTOM_LEVELS, CUSTOM_UPGRADES, CUSTOM_KITS, setCustomBuild, setFloaties, setDamage, buildCarMesh } from './car.js';
 import { updateWater, waterAmbient, setWaterIce, setDryCabin, waveAt, setWaveScale } from './water.js';
-import { THEMES, LEVELS, MICHIGAN_START, RIVAL_COLORS, trackPoints, trackInfo, DIFFICULTY, Track, Race } from './story.js';
+import { THEMES, LEVELS, RIVAL_COLORS, trackPoints, trackInfo, DIFFICULTY, Track, Race } from './story.js';
+import * as STORY from './story.js';
+const MICHIGAN_START = STORY.MICHIGAN_START || { lat: 42.7337, lon: -84.5555, name: 'Lansing, Michigan' }; // fallback keeps an older story.js from breaking the boot
 import { updateLava } from './storyland.js';
 import { World } from './world.js';
 import { UiLayout } from './uilayout.js';
@@ -75,7 +77,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = t => { if (!isFinite(t) || t <= 0) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 // shown at the bottom of Settings, so you can tell whether the newest upload has loaded (or an old copy is cached)
-const GAME_VER = '2026.12.07f';
+const GAME_VER = '2026.12.07g';
 const touchDevice = matchMedia('(pointer:coarse)').matches;
 
 // ---------- settings & progress (in-memory only) ----------
