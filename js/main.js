@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const BS = s => { if (window.__bootOk) return; if (s === 'ok') window.__bootOk = true; try { window.__bootStage = s; localStorage.setItem('osm.bootStage', s); } catch { } }; BS('0 modules loaded'); // boot progress, shown on the loading screen (and remembered, in case the page freezes)
 import { Audio } from './audio.js';
 import { createRide, seatEye, capacity } from './ride.js';
 import { GarageSystem, GARAGE_COST } from './garage.js';
@@ -26,6 +27,7 @@ import { Lobby } from './lobby.js';
 // Visual extras (water spray, nitro flames, clouds, day/night, headlights, lit windows, street lamps / signals). They load defensively: if one of these files is
 // missing, out of date or broken, that one effect switches itself off (see the browser console) and the game itself keeps running.
 const optional = async f => { try { return await import(f); } catch (e) { console.warn('[overpass] optional module', f, 'not loaded:', e); return {}; } };
+BS('0 optional modules');
 const [SPRAY, FX, DNM, BLD, CLD, LTS, PPL] = await Promise.all([optional('./spray.js'), optional('./fx.js'), optional('./daynight.js'), optional('./buildings.js'), optional('./clouds.js'), optional('./lights.js'), optional('./people.js?v=direct-hit-audio-1')]);
 const [GRS, RNG, BTS, WPN, POL, BUOY, SBK, PLN, BAL, WNG, WTH, DEER] = await Promise.all([optional('./grass.js'), optional('./rings.js'), optional('./boats.js'), optional('./weapons.js'), optional('./police.js'), optional('./buoys.js'), optional('./scrapbook.js'), optional('./planes.js'), optional('./balloons.js'), optional('./wings.js'), optional('./weather.js'), optional('./deer.js')]); // grass tufts, sky rings, boats, car weapons
 const WMS = await optional('./windmills.js'); // wind turbines + windmills to crash into / shoot down
@@ -77,9 +79,10 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = t => { if (!isFinite(t) || t <= 0) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 // shown at the bottom of Settings, so you can tell whether the newest upload has loaded (or an old copy is cached)
-const GAME_VER = '2026.12.07g';
+const GAME_VER = '2026.12.07h';
 const touchDevice = matchMedia('(pointer:coarse)').matches;
 
+BS('1 settings & progress');
 // ---------- settings & progress (in-memory only) ----------
 const S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: 'kmh', cam: 0, quality: touchDevice ? 'low' : 'high', unlockAll: false, infNitro: false, autoCruise: false, steerUi: 'buttons', trees: 'all', winds: 'all', style: 'normal', viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: 'game', headlights: 'auto', handling3: 'weighty', assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: '', model: 'coupe', avatar: null, avatarNet: null };
 // every setting is remembered on this device: loaded here (before anything reads them), saved whenever one changes
@@ -113,6 +116,7 @@ const PRESETS = [
 ];
 let chosenLoc = { ...PRESETS[0] };
 
+BS('2 renderer / scene');
 // ---------- renderer / scene ----------
 const canvas = $('#gl');
 // logarithmic depth keeps roads from flickering into the terrain far away (z-fighting)
@@ -210,6 +214,7 @@ function applyQuality() {
   if (msChanged && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } // (only rebuilt when its size changes)
   resize();
 }
+BS('3 auto graphics');
 // ---------- auto graphics: guess what this device can handle, then keep it smooth as it warms up ----------
 // Ladder of looks, best first. Detection picks where to start (and the ceiling); while you drive, if frames stay slow for a few
 // seconds (a phone heating up on a long session) it steps down one rung, and after a long smooth stretch it steps back up.
@@ -271,6 +276,7 @@ function housekeeping(now) {
 function resize() { if (vr.presenting) return; const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
+BS('4 game objects');
 // ---------- game objects ----------
 // your driver profile (name, picture, paint and car) is remembered on this device
 const PROFILE_KEY = 'osm.profile.v1', AVATAR_KEY = 'osm.avatar.v1';
@@ -329,6 +335,7 @@ const fed = (() => { try { return new Federation(scene, world, {
   onClose: () => syncFedUi(),
 }); } catch (e) { console.warn('[overpass] federation off:', e); return null; } })();
 function syncFedUi() { const el = $('#fedCount'); if (el && fed) el.textContent = fed.count ? `${fed.count} ${fed.count === 1 ? 'town' : 'towns'} liberated` : 'Free towns from the Federation'; }
+BS('5 Federation over open water');
 // ---- Federation over open water: the Great Lakes, the oceans and Europe's seas and big lakes ----
 // Named by rough boxes (first match wins, so small lakes and seas come before the oceans); anything unnamed is "the waters off <town>".
 const SEAS = [ // [lat0, lat1, lon0, lon1, name]
@@ -466,6 +473,7 @@ spray.onBig = (x, wy, z, k) => {
   try { if (lens && !vr.presenting && !(W.camUnderD > 0)) { const d = Math.hypot(camera.position.x - x, camera.position.y - wy, camera.position.z - z); if (d < 24) lens.splash(Math.min(1, k * (1.1 - d / 24) + 0.1)); } } catch { }
 };
 const nitroFx = safeNew(FX.NitroFlames), speedFx = safeNew(FX.SpeedLines, document.getElementById('hud'));
+BS('6 ambient traffic');
 // ---------- ambient traffic ----------
 // AI cars drive along the real mapped roads, but only exist around the players:
 //  - they appear out of sight: never close to any player, never in front of one, and they fade in so nothing pops
@@ -589,6 +597,7 @@ function trafficNext(a) {
   for (const p of opts) { r -= p.w; if (r <= 0) return p; }
   return opts[opts.length - 1];
 }
+BS('7 hitting traffic');
 // ---- hitting traffic: the car takes damage, pulls over onto the shoulder, stops and flashes its hazards ----
 const NPC_HP = 60;
 // a driver shrugs off a knock or two and carries on; the third hit (or one really big one) and they pull over
@@ -690,6 +699,7 @@ let vdEff = S.viewDist; // draw distance in use right now (the Auto setting can 
 let camShake = 0, camAngle = 0, finishTimer = 0, lastCount = -1, goTimer = 0;
 const W = { lamp: 0, spawning: false, spawnT: 0, score: 0, dist: 0, orbs: [], streetT: 0, street: '', remotes: new Map(), traffic: [], trafficSpawn: 0, combo: 0, comboT: 0 };
 
+BS('8 screens');
 // ---------- screens ----------
 function show(id) {
   if (id === 'levels' && W.hubBrief) { W.hubBrief = false; paused = false; id = 'none'; } // (back out of a race you drove up to)
@@ -704,6 +714,7 @@ function show(id) {
 let screen = 'menu';
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { Audio.click(); show(b.dataset.go); }));
 
+BS('9 toasts / messages');
 // ---------- toasts / messages ----------
 function toast(msg, ms = 2600, cls = '') {
   try { if (phoneOS && !/^💬/.test(msg)) phoneOS.notify(msg, false); } catch { } if (vr.presenting && performance.now() > vrMsg.until) { vrMsg.text = msg.toUpperCase().slice(0, 40); vrMsg.until = performance.now() + Math.min(ms, 2500); } const t = document.createElement('div'); t.className = 'toast' + (cls ? ' ' + cls : ''); t.textContent = msg; $('#toasts').append(t); setTimeout(() => t.remove(), ms); }
@@ -711,7 +722,9 @@ let msgTimer = 0;
 const vrMsg = { text: '', until: 0 };
 function hudMsg(text, ms = 1600) { vrMsg.text = text; vrMsg.until = performance.now() + ms; const m = $('#hMsg'); m.textContent = text; m.classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), ms); }
 
+BS('10 garage / settings / controls');
 // ---------- garage / settings / controls (rendered in menu + pause) ----------
+BS('11 custom looks');
 // ---------- custom looks: your own 3D model + picture paint (kept for this visit, shared in multiplayer) ----------
 const looks = { glb: null, skin: null, wheel: null };
 // custom wheels: your own wheel model on all four (free; set up in Garage > Custom)
@@ -719,6 +732,7 @@ idbGet('wheel').then(a => { if (a && a.data) { looks.wheel = a; net.setAsset('wh
 const cleanWheelM = m => ({ ...m, sz: Math.max(0.5, Math.min(1.8, +m.sz || 1)), wd: Math.max(0.4, Math.min(2.5, +m.wd || 1)), axle: ['auto', 'x', 'y', 'z'].includes(m.axle) ? m.axle : 'auto', flip: !!m.flip });
 Promise.all([idbGet('glb'), idbGet('skin')]).then(([g, k]) => { if (g && g.data) looks.glb = g; if (k && k.data) looks.skin = k; net.mine.glb = looks.glb; net.mine.skin = looks.skin; renderGarage(); });
 const fmtBytes = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+BS('12 car lights editor');
 // ---------- car lights editor (headlights, taillights, underglow) ----------
 // the underglow's ground pool sits on whatever the car is on: the road's raised surface, a bridge deck or the water
 setGlowSurface((x, z, y) => {
@@ -738,6 +752,7 @@ const LT_ROWS = {
   u: [['a', 'Brightness', 0.1, 0.2, 2, v => v.toFixed(1) + '×'], ['s', 'Size', 0.1, 0.5, 1.6, v => v.toFixed(1) + '×']],
 };
 const LT_NAMES = { h: ['Headlights', 'H'], t: ['Taillights', 'T'], u: ['Underglow', 'U'] };
+BS('13 nitrous');
 // ---------- nitrous: flame colour + power upgrades, bought in your garage workshop ----------
 const NITRO_KEY = 'osm.nitro.v1', NITRO_MAX = 5, nitroCost = l => 2500 * (l + 1);
 const nitroTopOf = l => 1.28 + 0.07 * l, nitroPushOf = l => 1.6 + 0.15 * l;
@@ -787,6 +802,7 @@ function bindNitro(el) {
     r.oninput = () => { const k = r.dataset.b2, v = +r.value; myNitro.b2[k] = v; saveNitro(); const lb = el.querySelector(`[data-b2l="${k}"]`); if (lb) lb.textContent = k === 'tilt' ? v + '°' : k === 's' ? v.toFixed(2) + '×' : (v >= 0 ? '+' : '') + v.toFixed(2) + ' m'; fire(); };
   });
 }
+BS('14 fold-out wings');
 // ---------- fold-out wings: bought in your garage, they swing out when you switch flight mode on ----------
 const WINGS_KEY = 'osm.wings.v1', WINGS_COST = 8000, WING_MAX = 3, wingLiftCost = l => 2000 * (l + 1), wingAirCost = l => 2500 * (l + 1);
 function cleanWings(v) { v = v && typeof v === 'object' ? v : {}; const styles = (WNG.WING_STYLES || [['jet']]).map(s => s[0]), cols = (WNG.WING_COLORS || [['paint']]).map(c => c[0]); return { own: !!v.own, on: v.on !== false, style: styles.includes(v.style) ? v.style : 'jet', color: cols.includes(v.color) ? v.color : 'paint', lift: Math.max(0, Math.min(WING_MAX, v.lift | 0)), air: Math.max(0, Math.min(WING_MAX, v.air | 0)), hover: !!v.hover, custom: cleanWingModel(v.custom) }; }
@@ -816,6 +832,7 @@ function setFlight(on, who) {
   if (on && who !== 'quiet' && !W.flightTip) { W.flightTip = 1; toast('Get up to speed, then pull up (K, Num 2, ⇧ or tilt the wheel back in VR) to take off', 3600); }
   return true;
 }
+BS('15 your own wing model');
 // ---- your own wing model: upload ONE wing (the right-hand one); it's mirrored for the left and folds like the built-in ones ----
 let wingTpl = null;
 (async () => { try { const c = myWings.custom; if (c && c.h) { const d = await idbGet('wingm:' + c.h); if (d) wingTpl = await modelTemplate({ h: 'wing' + c.h, ext: c.ext, data: d }); } } catch (e) { console.warn('[overpass] wing model:', e); } })();
@@ -897,6 +914,7 @@ function bindWings(el) {
     pay(cost); myWings[k] = l + 1; saveWings(); Audio.chime(5); hudMsg(`${k === 'lift' ? 'LIFT' : 'AIR SPEED'} LEVEL ${myWings[k]} · −${cost.toLocaleString()}`, 1800); renderGarage();
   });
 }
+BS('16 stunts');
 // ---------- stunts: the barrel roll (bought in the garage). On the ground the car hops and flips right over sideways; in the air it rolls ----------
 // jump height levels: [metres, price of that level] (level 0 comes with the jump kit)
 const JUMP_LV = [[2.5, 0], [4, 1500], [6, 2500], [9, 4000], [13, 6000]];
@@ -1027,6 +1045,7 @@ function bindStunt(el) {
     pay(T.cost); myStunt[kind] = true; saveStunt(); Audio.chime(6); hudMsg(`${T.msg} FITTED · −${T.cost.toLocaleString()}`, 2000); renderGarage();
   });
 }
+BS('17 the points bank');
 // ---------- the points bank (a cash machine on the side of each of your garages) ----------
 // Points you're carrying are lost when you close the game; points in the bank stay on this device for next time.
 const BANK_KEY = 'osm.bank.v1';
@@ -1060,6 +1079,7 @@ function bankUi() {
     <div class="bk-row"><span>Cash on you</span><b>$${Math.floor(W.score).toLocaleString()}</b></div><div class="bk-row"><span>CashYou balance</span><b>$${bankPts.toLocaleString()}</b></div>
     <div class="bk-btns"><button data-bank="in:all">Deposit all</button><button data-bank="in:1000">Deposit 1,000</button><button data-bank="out:1000">Withdraw 1,000</button><button data-bank="out:all">Withdraw all</button></div>`;
 }
+BS('18 your driver');
 // ---------- your driver: the person in your seat (Garage > Workshop > Driver) ----------
 // Passengers riding with you and other players see the whole person; from your own seat you see your body and arms on the wheel
 // (in VR your real hands take over from the arms). The formula car and the bike keep their own helmeted rider.
@@ -1104,11 +1124,13 @@ function driverArms(d, steer) { // hands at ten and two on the wheel, turning wi
   if (d.steer !== null && Math.abs(d.steer - steer) < 0.004) return; d.steer = steer;
   _eyeV.set(...d.cfg.eye); const gr = wheelGrips(d.cfg, steer); _gripA.length = 0; for (const v of gr) { v.sub(_eyeV); if (d.cfg.lean) v.applyAxisAngle(_xAx, -d.cfg.lean); _gripA.push(v); } d.setArms(_gripA);
 }
+BS('19 the front passenger');
 // ---------- the front passenger: a dog (billboard) or your own model (companion.js) ----------
 const PET_KEY = 'osm.pet.v1';
 const cleanPetM = m => { const n = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d); m = m || {}; return { name: String(m.name || 'Model').slice(0, 24), ext: PART_EXTS.includes(m.ext) ? m.ext : 'glb', size: +m.size || 0, x: n(m.x, -1, 1, 0), y: n(m.y, -1, 1, 0), z: n(m.z, -1, 1, 0), s: n(m.s, 0.2, 3, 1), yaw: n(m.yaw, -180, 180, 0) }; };
 let myPet = (() => { try { const v = JSON.parse(localStorage.getItem(PET_KEY) || 'null') || {}; return { kind: ['none', 'dog', 'cat', 'model'].includes(v.kind) ? v.kind : 'dog', coat: DOG_COATS.some(c => c[0] === v.coat) ? v.coat : 'golden', catCoat: CAT_COATS.some(c => c[0] === v.catCoat) ? v.catCoat : 'orange', h: v.h ? String(v.h) : '', m: cleanPetM(v.m), data: null }; } catch { return { kind: 'dog', coat: 'golden', catCoat: 'orange', h: '', m: cleanPetM(null), data: null }; } })();
 const savePet = () => { try { localStorage.setItem(PET_KEY, JSON.stringify({ kind: myPet.kind, coat: myPet.coat, catCoat: myPet.catCoat, h: myPet.h, m: myPet.m })); } catch { } saveDriver(true); };
+BS('20 Store32 scratch-offs');
 // ---------- Store32 scratch-offs (scratch.js) ----------
 const TICKET_KEY = 'osm.tickets.v1';
 let myTickets = (() => { try { const a = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]'); return Array.isArray(a) ? a.filter(t => t && t.id && Array.isArray(t.cells) && t.cells.length === 6).slice(0, 60) : []; } catch { return []; } })();
@@ -1122,11 +1144,13 @@ const s32 = new ScratchShop({
   sound: k => { try { if (k === 'scratch') Audio.scratch(); else if (k === 'buy') Audio.chime(4); else Audio.click(); } catch { } }, toast: (m, ms) => toast(m, ms),
 });
 const vrShop = (() => { try { return new VrShop(); } catch { return null; } })();
+BS('21 your own songs');
 // ---- your own songs (Music Streamed on the phone): play in the background through the music volume; the game's own music
 // steps aside while one is playing ----
 const songs = (() => { try { return new SongPlayer(Audio, { onChange: () => { try { if (phoneOS) phoneOS.dirty = true; } catch { } }, duck: on => { try { Audio.setMusic(S.music); } catch { } }, vol: () => S.master * S.musicVol }); } catch (e) { console.warn('[songs]', e); return null; } })();
 { const setM = Audio.setMusic.bind(Audio); Audio.setMusic = on => setM(!!on && !(songs && songs.playing)); }
 function setMusicVol(v) { S.musicVol = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100; try { Audio.setVolume('music', S.musicVol); } catch { } try { songs && songs.syncVol(S.master * S.musicVol); } catch { } try { saveSettings(); } catch { } }
+BS('22 phone cases');
 // ---- phone cases (Store32, 30 points each): tint the phone's body, on screen and in VR ----
 const CASE_KEY = 'osm.phone.case.v1', CASE_COST = 30;
 const CASES = [
@@ -1223,6 +1247,7 @@ function petRemote(r, dl, id, dt) {
   r.pet.update(dt, { mesh: r.car.mesh, eye: seatEye(base, 0, dl.pseat && dl.pseat[0]), kind: pet === 'model' ? (a ? 'model' : 'none') : pet.startsWith('cat:') ? 'cat' : 'dog', coat: pet.slice(4), model: a, speed: r._petSp, under: false, air: (r.alt || 0) > 3, blocked: 0, cam: camera, ckpt: false });
 }
 let drvNetSent = false;
+BS('23 wristwatches');
 // ---- wristwatches (watch.js): bought on the Bespoke Watches site, worn and styled in Garage › Driver ----
 const WATCH_KEY = 'osm.watch.v1';
 function cleanMyWatch(v) {
@@ -1620,6 +1645,7 @@ drvFile.addEventListener('change', async e => {
     Audio.chime(4); toast('Your model is on your driver. Nudge it into place with the + / − buttons', 3600); renderGarage();
   } catch (err) { console.warn(err); toast(ext === 'gltf' ? 'Could not read that file. GLTF files need their textures embedded, so a single .glb usually works better.' : 'Could not read that model: ' + (err && err.message || err), 4500); }
 });
+BS('24 custom cockpit interiors');
 // ---------- custom cockpit interiors (garage › Cockpit): colours, finishes, your own pictures and seat models ----------
 const INT_KEY = 'osm.interior.v1', INT_COLORS = ['#ffffff', '#111215', '#2a2b30', '#55575e', '#9a9da5', '#e9e6df', '#c9b38c', '#7a4a2a', '#3b2218', '#8e1b1b', '#d6402f', '#e07a1f', '#e8c02a', '#2f8a4c', '#1f5f9e', '#3a2f8a', '#b04fa8', '#0e6b6b'];
 const INT_TILES = [[0.25, 'Small'], [0.55, 'Medium'], [1.3, 'Large']];
@@ -1656,6 +1682,7 @@ function panelHtml() {
     <div class="dseg"><button data-int-padj="z:0.02">Forward</button><button data-int-padj="z:-0.02">Back</button><button data-int-padj="tilt:-10">Tilt toward you</button><button data-int-padj="tilt:10">Tilt away</button><button data-int-preset>Reset</button></div>
     <p class="note">Hold a button to keep moving it. Switch to <b>Look inside</b> below to watch it move; it's the same panel in VR.</p>`;
 }
+BS('25 things hanging off the rear-view mirror');
 // ---- things hanging off the rear-view mirror (hang.js): bought on Bungle, hung in Garage › Interior ----
 const HANG_KEY = 'osm.hang.v1';
 function cleanHang(v) {
@@ -1803,11 +1830,13 @@ function bindInterior(el) {
   el.querySelectorAll('[data-int-view]').forEach(b => b.onclick = () => { if (S.cam === 3) S.cam = W.intPrevCam ?? 0; else { W.intPrevCam = S.cam; S.cam = 3; } Audio.click(); renderSettings(); renderGarage(); });
   el.querySelectorAll('[data-int-reset]').forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to reset'; return; } const sm = interior.seatModel; interior = sm ? { seatModel: sm } : {}; Audio.click(); interiorChanged(); });
 }
+BS('26 the custom frame');
 // ---------- the custom frame (car.js): its own car slot, built up with points ----------
 const BUILD_KEY = 'osm.custom.v1';
 let myBuild = (() => { try { return setCustomBuild(JSON.parse(localStorage.getItem(BUILD_KEY) || 'null')); } catch { return setCustomBuild(null); } })();
 const saveBuild = () => { myBuild = setCustomBuild(myBuild); try { localStorage.setItem(BUILD_KEY, JSON.stringify(myBuild)); } catch { } };
 const netModel = () => (S.model === 'custom' ? (myBuild.frame || 'coupe') : S.model) + (floatOn() ? '+f' : '') + (subOn() ? '+s' : ''); // friends see your custom car built on your frame size (and your floaties)
+BS('27 submarine kit');
 // ---------- submarine kit: dive under any water in World Drive ----------
 const SUB_KEY = 'osm.sub.v1', SUB_COST = 9000;
 // propulsion upgrades: each one faster (top speed), punchier (acceleration) and quicker up and down
@@ -1968,6 +1997,7 @@ const iceCut = (() => { try { return new IceCutter(scene, world, {
     else { try { spray.bigSplash({ x: h.x, z: h.z, vx: 0, vz: 0 }, h.y, 0.45); } catch { } hudMsg(waterOK() ? 'HOLE CUT · DIVE IN!' : 'HOLE CUT · GLUG…', 1600); }
   },
 }); } catch (e) { console.warn('[overpass] laser cutter off:', e); return null; } })();
+BS('28 sea mines');
 // ---------- sea mines (mines.js): moored in the water, set off by a shot, a blast or a bump ----------
 let seaMines = null; try { seaMines = new SeaMines(scene); seaMines.onBoom = (m, cause) => seaMineBoom(m, cause); } catch (e) { console.warn('[overpass] sea mines off:', e); }
 let mineRefreshT = 0;
@@ -2022,6 +2052,7 @@ function underwaterStep(dt) {
   if (post) post.under += ((under ? 1 : 0) - post.under) * Math.min(1, dt * 4);
   W.camUnderD = cd;
 }
+BS('29 floaties');
 // ---------- floaties: life-ring wheels that float your car on water ----------
 const FLOAT_KEY = 'osm.floaties.v1', FLOAT_COST = 5000;
 const FLOAT_ROWS = [['s', 'Size', 0.05, 0.5, 2, v => `${Math.round(v * 100)}%`], ['out', 'In · out', 0.02, -0.3, 0.6, v => `${Math.round(v * 100)} cm`], ['up', 'Down · up', 0.02, -0.3, 0.5, v => `${Math.round(v * 100)} cm`], ['spread', 'Closer · further apart', 0.05, -0.6, 1, v => `${Math.round(v * 100)} cm`]];
@@ -2126,6 +2157,7 @@ function bindFrame(el) {
   el.querySelectorAll('[data-cb-up]').forEach(b => b.onclick = () => { const k = b.dataset.cbUp, u = CUSTOM_UPGRADES[k], l = myBuild.lv[k]; if (l >= CUSTOM_LEVELS) return; buy(u.cost(l), `${u.name.toUpperCase()} LEVEL ${l + 1}`, () => { myBuild.lv[k] = l + 1; }); });
   el.querySelectorAll('[data-cb-kit]').forEach(b => b.onclick = () => { const k = b.dataset.cbKit, u = CUSTOM_KITS[k]; if (myBuild.kits[k]) return; buy(u.cost, u.name.toUpperCase(), () => { myBuild.kits[k] = true; }); });
 }
+BS('30 car weapons');
 // ---------- car weapons (Blick's Shooting Goods) ----------
 let arsenal = WPN.loadArsenal ? WPN.loadArsenal() : { own: [], cfg: { w: '', m: 'roof', dx: 0, dy: 0, dz: 0, s: 1 } };
 const myWeaponRaw = () => (WPN.weaponById && arsenal.cfg.w && arsenal.own.includes(arsenal.cfg.w)) ? WPN.weaponById(arsenal.cfg.w) : null;
@@ -2270,6 +2302,7 @@ function blast(x, y, z, size = 4) {
   const near = Math.hypot(player.x - x, player.z - z); if (near < 40) camShake = Math.max(camShake, 0.45 * (1 - near / 40));
 }
 const _blastP = new THREE.Vector3();
+BS('31 police');
 // ---------- police (police.js): five-star wanted level ----------
 const _frus = new THREE.Frustum(), _frusM = new THREE.Matrix4(), _frusP = new THREE.Vector3(); let frusF = -1;
 function camSees(x, y, z) {
@@ -2323,6 +2356,7 @@ function updateWanted() {
   wantedEl.hidden = !n; wantedEl.classList.toggle('srch', srch);
   wantedEl.innerHTML = n ? `<div class="stars" aria-label="Wanted level ${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div>${bk > 0 ? `<div class="bust"><b style="width:${Math.round(bk * 100)}%"></b>PULL AWAY OR GET BUSTED</div>` : ''}` : '';
 }
+BS('32 gamepad');
 // ---------- gamepad (standard layout: Xbox / PlayStation / handhelds like the AYN Thor, Odin, Retroid, Steam Deck…) ----------
 // driving: left stick steer · RT gas · LT brake · A nitrous · B handbrake · X fire · Y camera (hold: headlights) · Start pause · View map
 //          LB barrel roll · RB front flip · L3 jump · R3 two-wheeler · D-pad ↑ horn / Store 32 · ↓ dive · ← reset car · → flight
@@ -2335,6 +2369,7 @@ addEventListener('gamepaddisconnected', () => { toast('🎮 Gamepad disconnected
 // a finger on the screen brings the touch controls back
 addEventListener('touchstart', () => { if (document.body.classList.contains('pad')) document.body.classList.remove('pad'); }, { passive: true });
 function uiActive() { return mode === 'menu' || paused || (s32 && s32.open) || !!(garage && garage.shop); }
+BS('33 moving around menus with the D-pad');
 // ---- moving around menus with the D-pad: jump to the nearest button in that direction ----
 function padTargets() {
   const out = [], vw = innerWidth, vh = innerHeight;
@@ -2414,6 +2449,7 @@ function readPad() {
   if (P.any() || rt > 0.3 || lt > 0.3) { W.padUsed = true; if (!document.body.classList.contains('pad')) document.body.classList.add('pad'); }
   padGuide(play && document.body.classList.contains('pad'));
 }
+BS('34 on-screen button guide');
 // ---- on-screen button guide (shown while you're playing with a gamepad) ----
 let padGuideOn = (() => { try { return localStorage.getItem('osm.pad.guide') !== '0'; } catch { return true; } })(), padGuideEl = null, padHintEl = null, padGuideKey = '';
 function padGuide(show) {
@@ -2585,6 +2621,7 @@ function weaponStep(dt, live) {
   if (w.id === 'mg' || w.id === 'shot') camShake = Math.max(camShake, w.id === 'shot' ? 0.18 : 0.05);
   if (net.active) { const [la, lo] = world.unproj(shot.x, shot.z); net.sendShot({ w: shot.w, la, lo, y: shot.y, dx: shot.dx, dy: shot.dy, dz: shot.dz, vx: shot.vx, vz: shot.vz, n: shot.n, k: shot.k }); }
 }
+BS('35 tap to target');
 // ---------- tap to target: tap a balloon, person, deer, car, police car, plane, boat or player to lock your weapon onto it ----------
 // Tap empty space (or the same target again) to let go, and the gun goes back to aiming ahead.
 const lockKey = t => t.ref || ('id:' + t.id);
@@ -2794,6 +2831,7 @@ function customHtml() {
   </div><p class="note">Your model is fitted to the size of the vehicle you pick above and drives like it (pick the Custom frame to choose its size and build its stats yourself). If it faces the wrong way, press Turn 90°. Multiplayer friends see your model and paint too.</p></div>
   <div class="gsec"><h4>My custom cars <small>${lib.length} of ${MAX_LIBRARY} saved</small></h4>${rows || '<p class="note">Upload a 3D model above, give it a name, and it is saved here on this device. Switch between your cars any time, even after you reload the page.</p>'}</div>`;
 }
+BS('36 ornaments');
 // ---------- ornaments: your own little 3D models bolted anywhere on the car (ornaments.js) ----------
 // placements live in localStorage, the model files in IndexedDB ('orn:<hash>'); friends get them like your custom car model
 const ORN_KEY = 'osm.orn.v1';
@@ -3147,6 +3185,7 @@ function renderControls() {
   $$('[data-controls]').forEach(el => el.innerHTML = html);
 }
 
+BS('37 location picker');
 // ---------- location picker ----------
 function renderLocPickers() {
   $$('[data-locpick]').forEach(el => {
@@ -3179,6 +3218,7 @@ function renderLocPickers() {
 function setLoc(l) { chosenLoc = l; Audio.click(); renderLocPickers(); }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+BS('38 level select');
 // ---------- level select ----------
 function thumb(cv, lv, locked) {
   const th = THEMES[lv.theme], x = cv.getContext('2d'), w = cv.width, h = cv.height;
@@ -3226,6 +3266,7 @@ function openBrief(i) {
 }
 $('#bStart').onclick = () => { Audio.init(); Audio.setMusic(S.music); startStoryLoading(level); };
 
+BS('39 mode management');
 // ---------- mode management ----------
 // how boxed-in the engine sounds: walls of buildings close by, or a bridge deck overhead (checked twice a second)
 function enclosure(dt) {
@@ -3252,6 +3293,7 @@ function enclosure(dt) {
   } catch { }
   return (W.enc = k);
 }
+BS('40 tyre marks, smoke, dust and spray');
 // ---------- tyre marks, smoke, dust and spray (skids.js) ----------
 let tyres = null; try { tyres = new TyreFX(scene); } catch (e) { console.warn('[overpass] tyre effects off:', e); }
 // burnouts: a message when you start one, and +25 for every full donut
@@ -3359,6 +3401,7 @@ function setHud(kind) {
   updateMpBadge();
 }
 
+BS('41 Story mode');
 // ---------- Story mode: Michigan ----------
 // Story mode is an open Michigan now. You start in Lansing (or wherever you last were) with the real map all around, and the twelve
 // races are scattered across the state at real places: each one has a start gate on a road there, with a tall light beam you can see
@@ -3463,6 +3506,7 @@ function hubPanel() {
   p.querySelectorAll('[data-hgps]').forEach(b => b.onclick = () => { const lv = LEVELS[+b.dataset.hgps]; setGps([lv.lat, lv.lon], `Race ${+b.dataset.hgps + 1}: ${lv.name}`); p.hidden = true; hudMsg(`GPS · RACE ${+b.dataset.hgps + 1} · ${lv.name.toUpperCase()}`, 2200); });
   p.querySelectorAll('[data-hgo]').forEach(b => b.onclick = () => { const i = +b.dataset.hgo, lv = LEVELS[i]; p.hidden = true; startMichigan({ lat: lv.lat, lon: lv.lon, name: lv.place }); });
 }
+BS('42 results');
 // ---------- results ----------
 function showResults() {
   if (level.custom) return showCustomResults();
@@ -3498,6 +3542,7 @@ $('#rRetry').onclick = () => startStoryLoading(level);
 $('#rLevels').onclick = () => { const c = level && level.custom; if (!c) { startMichigan(); return; } startMenu(); show('maps'); };
 $('#rNext').onclick = () => { if (level && level.custom) { const m = loadMaps().find(x => x.id === level.map.id) || level.map; startMenu(); openEditor(m); return; } const nx = LEVELS[level.id + 1]; if (nx) startMichigan({ lat: nx.lat, lon: nx.lon, name: nx.place }); };
 
+BS('43 car health & damage');
 // ---------- car health & damage ----------
 const HP_MAX = 100; player.hp = HP_MAX;
 const invincible = () => S.infHealth || (net.role === 'guest' && net.hostInv);
@@ -3616,6 +3661,7 @@ function updateHealthHud() {
   $('#hurtFlash').style.opacity = hurtFlash > 0.01 ? String(Math.min(0.85, hurtFlash)) : '0';
 }
 
+BS('44 world');
 // ---------- world: orbs, remotes ----------
 const orbGeo = new THREE.OctahedronGeometry(1, 0), orbMat = new THREE.MeshStandardMaterial({ color: '#ffcf5a', emissive: '#ff9a2a', emissiveIntensity: 1.4, flatShading: true });
 const ringGeo = new THREE.TorusGeometry(1.7, 0.08, 6, 24), ringMat = new THREE.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0.7 });
@@ -3685,6 +3731,7 @@ function updateRemotes(dt) {
   }
   for (const [id, r] of W.remotes) if (!net.players.has(id)) { scene.remove(r.car.mesh); W.remotes.delete(id); }
 }
+BS('45 terrain driving');
 // ---------- terrain driving ----------
 // guard rail hit: slide along it, lose a little speed; thud, shake and (lighter) damage only for real impacts
 let railT = 0;
@@ -3738,6 +3785,7 @@ function terrainStep(dt) {
   } else if (W.float) W.float = null;
   p.sync(0);
 }
+BS('46 drive on water');
 // ---------- drive on water ----------
 function waterDriveChanged() {
   if (!S.waterDrive) { W.onWater = false; } else if (W.sink) endSink();
@@ -3748,6 +3796,7 @@ function waterDriveChanged() {
 function toggleWaterDrive() { S.waterDrive = !S.waterDrive; Audio.click(); waterDriveChanged(); }
 function placeW(x, z, yaw) { player.fly = null; player.place(x, z, yaw, world.groundY(x, z)); player.pitch = player.roll = 0; player.sync(0); }
 
+BS('47 drowning');
 // ---------- drowning ----------
 const splashGeo = new THREE.SphereGeometry(0.35, 6, 4), splashMat = new THREE.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.9, depthWrite: false });
 const splashRingGeo = new THREE.RingGeometry(0.8, 1.2, 32); splashRingGeo.rotateX(-Math.PI / 2);
@@ -3788,6 +3837,7 @@ function endSink() {
 }
 function tileReadyAt(x, z) { const t = world.tiles.get(Math.floor(x / 320) + ',' + Math.floor(z / 320)); return t && t.state === 'ready'; }
 
+BS('48 input');
 // ---------- input ----------
 const keys = {}; const touchKeys = {};
 addEventListener('keydown', e => {
@@ -3859,6 +3909,7 @@ $$('#touch [data-k]').forEach(b => {
   const off = e => { e.preventDefault(); touchKeys[b.dataset.k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
 });
+BS('49 touch steering wheel');
 // ---- touch steering wheel (Settings > Touch steering) ----
 // Chase / far / hood cameras: a wheel on screen where the ◀ ▶ buttons were; grab it anywhere and turn. In the cockpit there's no
 // on-screen wheel: put your finger on the car's own steering wheel and turn that. Either way it springs back to centre when you let go.
@@ -3919,6 +3970,7 @@ function readInput() {
   else if (foot) footFlat(vrDt);
   if (mode === 'world' && autoDrive) updateAutoDriveInput();
 }
+BS('50 VR');
 // ---------- VR: getting out and walking ----------
 // Hold Y (left controller) to get out of a stopped car; a short press still recenters the view. On foot: left stick walks the
 // way you're looking (hold the left trigger to jog), right stick turns. Walk back to the car and hold Y again to get in.
@@ -3950,6 +4002,7 @@ function footToggle() {
   hudMsg(vr.presenting ? 'ON FOOT · LEFT STICK WALK · RIGHT STICK TURN · HOLD Y TO GET IN' : matchMedia('(pointer:coarse)').matches ? 'ON FOOT · JOYSTICK TO WALK · DRAG TO LOOK · 🚗 TO GET IN' : 'ON FOOT · WASD WALK · SHIFT RUN · SPACE JUMP · J ATTACK · I GET IN', 4000);
 }
 function cn(a) { return Math.cos(a); }
+BS('51 getting in and out');
 // ---------- getting in and out: the door swings open, you climb out (or in), and it shuts behind you ----------
 // The car models have no separate doors, so a door panel (in the car's paint, with its window) is fitted over the driver's
 // door for the moment it's open: found by casting a ray at the car's side next to the driver's seat.
@@ -4060,6 +4113,7 @@ function carAnimStep(dt) {
   foot.sp = t < 0.4 ? 0.9 : 0; foot.ph += foot.sp * dt * 3.2;
   if (t >= 0.62) { foot.anim = null; foot.crouch = 0; footEnter(true, false); }
 }
+BS('52 stealing NPC cars');
 // ---------- stealing NPC cars ----------
 // You can take any traffic car you walk up to (🚗 / I / hold Y next to it). Its driver bails out, you get a wanted star, and
 // your own car stays parked where you left it (with a 🚗 marker on the map) until you walk back and get in it again.
@@ -4098,6 +4152,7 @@ function restoreOwnCar() {
   const o = ownCar; ownCar = null; takeMesh(o.mesh, o.model, o.x, o.z, o.y, o.yaw); player.hp = o.hp ?? HP_MAX;
   hudMsg('BACK IN YOUR OWN CAR', 1400);
 }
+BS('53 the driver you took the car from');
 // ---------- the driver you took the car from ----------
 // They bail out next to the car and either run for it (arms up, panicking), or come at you: if you sit there instead of driving off
 // they reach the door and drag you out, then get back in their car and drive away. Drive off and they give up (thumbs down).
@@ -4304,6 +4359,7 @@ function footCarHit(cx, cz, cy, yaw, sp, hw, hl, onHit) {
   }
   return true;
 }
+BS('54 car radio');
 // ---------- car radio (radio.js): real stations from radio-browser.info, on the air around where you are ----------
 const radio = (() => { try { if (!RDO.Radio) return null; const r = new RDO.Radio(); r.vol = S.radioVol ?? 0.7; return r; } catch (e) { console.warn('[overpass] radio off', e); return null; } })();
 const escR = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4361,6 +4417,7 @@ async function radioTune(dir) {
   } else radio.step(dir);
   if (radio.cur) hudMsg(`📻 ${radio.cur.name.toUpperCase()}`, 1600);
 }
+BS('55 holding hands');
 // ---------- holding hands (on foot, with a friend who's on foot too) ----------
 // Either of you reaches out (🤝 / H, or in VR squeeze your grip near their hand); once you've both reached for each other you're
 // holding hands: your hands meet between you and you can't drift more than a stride apart (pulling each other along).
@@ -4412,6 +4469,7 @@ function vrHoldStep() {
   if (took && holdId !== took) { holdId = took; holdVR = true; try { vr.pulse(0.6, 80); } catch { } }
   if (!squeezing && holdVR) { holdId = ''; holdVR = false; }
 }
+BS('56 the weapon box');
 // ---------- the weapon box (top right, like GTA): what you're holding, and the reload filling back up. Tap it on foot to switch ----------
 function wpnHudStep() {
   const el = $('#wpnHud'); if (!el) return;
@@ -4422,6 +4480,7 @@ function wpnHudStep() {
   const k = w && w.cd && wfx ? 1 - Math.max(0, Math.min(1, (wfx.cd || 0) / w.cd)) : 1;
   el.querySelector('u').style.width = Math.round(k * 100) + '%'; el.classList.toggle('cycle', !!foot && pack.own.length > 0);
 }
+BS('57 gas station mini-marts');
 // ---------- gas station mini-marts: walk in, and (if you like) rob the till ----------
 // Every generated gas station shop is hollow with a door. Walk up to the till and press attack (👊 / J) to rob it: the cashier
 // puts their hands up and empties the till into your points, and the police get a call (one star). Each till takes a while to refill.
@@ -4437,6 +4496,7 @@ function shopAt(x, z, pad = 0) {
   }
   return null;
 }
+BS('58 CashYou ATMs');
 // ---------- CashYou ATMs: put your card in, deposit or withdraw, take your card back ----------
 // On a screen: 💳 (or B) at the machine: your person turns to it, takes the card from their pocket and slides it into the slot, the
 // cash machine's screen opens (deposit / withdraw), and when you're done the card comes back out and goes back in the pocket.
@@ -4521,6 +4581,7 @@ function vrAtmStep(dt) {
   atmCard.visible = k < 0.98 && !!hp; if (hp) { atmCard.position.copy(hp).lerp(sw, _ease(k)); atmCard.rotation.set(0, A.a.yaw, 0); }
   if (A.ph === 'out' && A.t >= 0.5) { vrAtm = null; atmCard.visible = false; }
 }
+BS('59 dumpsters behind buildings');
 // ---------- dumpsters behind buildings ----------
 // Each one is empty, or has a few rubbish bags in it; now and then there's a gun under the bags.
 // Screen: 🗑️ (or B): your person lifts the lid; empty: a look in; bags: a rummage (sometimes something small turns up); a gun: they
@@ -4662,6 +4723,7 @@ function vrDumpStep(dt) {
     if (st.gun && st.bags.some(b => !b.out) && L.y < 1.2 && Math.abs(L.x) < 1 && Math.abs(L.z) < 0.6) hudMsg('🗑️ SOMETHING HARD UNDER THE BAGS · PULL THEM OUT', 1600);
   });
 }
+BS('60 white vans running cocaine');
 // ---------- white vans running cocaine ----------
 // Now and then a plain white van in the traffic is carrying bricks of cocaine. Catch one stopped (lights, or knock it into pulling
 // over), walk round the back and take the bricks: on a screen (🎒 / B) your person opens the rear doors and loads them one by one
@@ -4834,6 +4896,7 @@ function vanCargoStep(dt) {
   else if (duffel.mesh && duffel.mesh.parent) duffel.mesh.parent.remove(duffel.mesh);
   policeDropStep(dt);
 }
+BS('61 the vans fight back');
 // ---------- the vans fight back ----------
 // A cocaine van doesn't stop for you: it runs red lights, and when you hit it (ram it, shoot it) it speeds up. Do it enough damage and
 // it's disabled: it limps to the kerb, hazards on, and the two or three people inside pile out with guns and shoot at you. They're
@@ -4912,6 +4975,7 @@ function guardsStep(dt) {
   }
 }
 function guardTargets(out) { for (const g of guards) if (g.st !== 'down') out.push({ id: '', npc: 'guard', ref: g, x: g.x, y: g.y + 0.2, z: g.z, r: 0.9 }); }
+BS('62 what people drop');
 // ---------- what people drop ----------
 // Anyone you kill drops cash (a little from people in the street, more from the van gunmen and the police); walk over it, or drive
 // over it, to pick it up. The gunmen drop their gun too: walk over it to pick it up. It goes into your weapons with the rest
@@ -4955,6 +5019,7 @@ function dropsStep(dt) {
     }
   }
 }
+BS('63 police stations');
 // ---------- police stations: the GPS to the nearest, and handing the stuff in ----------
 let copGpsBusy = false;
 async function policeGps() {
@@ -4994,6 +5059,7 @@ function handIn(p, vanC) {
   hudMsg(`🚓 HANDED IN ${what.join(' + ')} · +$${pay.toLocaleString()}${vanC ? ' · YOUR CAR WAS BROUGHT ROUND' : ''}`, 3600);
   try { phoneOS && phoneOS.notify(`🚓 The police paid you $${pay.toLocaleString()} for the cocaine`, true); } catch { }
 }
+BS('64 your stash');
 // ---------- your stash: cocaine kept at your garages, and buyers to sell it to ----------
 // When you get hold of some (bricks in your bag, or a van full), you choose: the police station, or your garage. At a garage it goes
 // on a pallet at the back (you can see the pile grow). Later: take it out in your bag and hand it to the police, or find a buyer on
@@ -5070,6 +5136,7 @@ function stashVisStep() {
     stashVis.set(g.i, { g: grp, n });
   }
 }
+BS('65 buyers');
 // ---------- buyers ----------
 function dealSpot() { // a kerb on a loaded road, 300-900 m away
   const cand = []; for (const segs of world.roadCells.values()) for (const s of segs) { if (s.walk || s.type === 'track' || s.type === 'service' || s.bridge) continue; const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = Math.hypot(mx - player.x, mz - player.z); if (d > 300 && d < 900 && Math.hypot(s.x1 - s.x0, s.z1 - s.z0) > 10 && !world.water.inside(mx, mz)) cand.push(s); }
@@ -5143,6 +5210,7 @@ function stashInfo() {
     here: h ? { name: h.g.n || 'your garage', n: stash[h.g.i] | 0 } : null,
     deal: deal ? { name: deal.name, price: deal.price, dist: d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km', left: Math.ceil(left / 60000) + ' min left' } : null };
 }
+BS('66 your mailbox');
 // ---------- your mailbox: online orders (guns from Blick's website) are delivered to it ----------
 const MAIL_KEY = 'osm.mail.v1', MAIL_DELAY = 45000;
 const mailOrders = (() => { try { const v = JSON.parse(localStorage.getItem(MAIL_KEY) || 'null'); return { list: Array.isArray(v && v.list) ? v.list.filter(o => o && WPN.handById && WPN.handById(o.id)) : [] }; } catch { return { list: [] }; } })();
@@ -5189,6 +5257,7 @@ function mailStep(dt) {
   if (mailParcel.visible) { const ah = myWalker && !vr.presenting ? myWalker.d.g.localToWorld(_fk2.set(-0.2, -0.45, 0.3)) : camera.getWorldPosition(_fk2).add(new THREE.Vector3(0, -0.45, 0)); const box = _atmV.set(mb.x, mb.y + 1.18, mb.z), k = Math.min(1, (t - 0.7) / 0.35); mailParcel.position.copy(box.lerp(ah, _ease(k))); mailParcel.rotation.y = mb.yaw; }
   if (t >= 1.95) foot.mbx = null;
 }
+BS('67 Båbka');
 // ---------- Båbka: step through the shop door into the shop ----------
 // The shop room is its own space (see world.babkaInside): walking into the door from the street fades you through to the inside
 // of the door, and walking back out of it takes you out to the street again.
@@ -5429,6 +5498,7 @@ function footBody(dt) {
   if (dn > 0) { foot.roll = (foot.roll || 0) + (foot.jy > 0.05 ? (foot.spin || 0) * dt : 0); d.g.rotation.set(-lie * Math.PI / 2 * 0.95, h + (foot.roll || 0), 0, 'YXZ'); d.g.position.y = foot.y + foot.jy + (d.standH || 1.64) * (1 - lie) + 0.18 * lie; }
   else foot.roll = 0;
 }
+BS('68 Wicdonalds');
 // ---------- Wicdonald's: walk in, order at the counter or a kiosk (in the Wic's phone app), then eat and drink ----------
 // Counter: the cashier hands it straight over (you reach across for it). Kiosk: you tap your order in, then collect it at the
 // counter. Food goes in your bag; the one in your hand shows. Eat / drink with 🍔 (or E); in VR lift it to your mouth.
@@ -5642,6 +5712,7 @@ function vrFoodStep(dt) {
   if (vrFood.position.distanceTo(_fk) < 0.17) { food.eat.near += dt; if (food.eat.near > (it.kind === 'drink' ? 1.1 : isSmoke(it) ? 0.9 : 0.7)) { food.eat.near = 0; food.eat.n++; biteDone(it, nb); try { vr.pulse(0.5, 50); } catch { } if (isSmoke(it)) { food.vrPuff = 0.55; food.vrPuffBig = it.kind === 'vape'; } vrFood.scale.multiplyScalar(it.kind === 'drink' || isSmoke(it) ? 1 : 0.8); if (food.eat.n >= nb) { finishFood(); scene.remove(vrFood); vrFood = null; } } }
   else food.eat.near = Math.max(0, food.eat.near - dt * 0.5);
 }
+BS('69 the phone in your hand on foot');
 // ---------- the phone in your hand on foot: reach to the pocket, bring it up to look at, put it away again ----------
 // k 0..1: 0 = in the pocket, ~0.35 = just pulled out at the hip, 1 = held up in front of the face. Right hand (_wa[0]).
 function phonePose(d, k) {
@@ -5781,6 +5852,7 @@ function posePassengers(dt) {
     else if (dm.vpS) { dm.vpS = null; dm.p.head.rotation.set(0, 0, 0); dm.p.setArms(null); }
   }
 }
+BS('70 VR input + cockpit');
 // ---------- VR input + cockpit ----------
 let cockpit = null, gaugeT = 0, vrDt = 0, offPulseT = 0;
 const cockpitView = () => (vr.presenting || S.cam === 3) && (mode === 'world' || mode === 'story') && !ride?.riding && !foot;
@@ -5912,9 +5984,12 @@ function updateCockpit(dt) {
   drawGauges(cockpit, { speed: toUnits(player.speed), unit, fuel: mode === 'world' ? (S.infGas ? -1 : player.fuel ?? 1) : null, electric: player.stats.electric, boost: player.boost, inf: player.infBoost, boosting: player.boosting, line1, line2, msg });
   if (cockpit.group.userData.miniTex) cockpit.group.userData.miniTex.needsUpdate = true;
 }
+BS('71 unlimited nitrous');
 // ---------- unlimited nitrous ----------
 function updateNitroHud(kind = mode) { const on = S.infNitro && kind === 'world'; player.infBoost = on; if (on) player.boost = 1; $('#hBoost').parentElement.classList.toggle('inf', on); }
+BS('72 gas stations & Wicdonalds');
 // ---------- gas stations & Wicdonald's ----------
+BS('73 gas');
 // ---------- gas ----------
 const fuelOn = () => mode === 'world' && !S.infGas;
 function nearestFuel() { let best = null, bd = Infinity; for (const p of world.pois) if (p.kind === 'fuel') { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } } return best ? { p: best, d: bd } : null; }
@@ -5991,6 +6066,7 @@ function s32Btn() {
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); openStore32(); });
   document.body.appendChild(b); _s32b = b; return b;
 }
+BS('74 GPS');
 // ---------- GPS ----------
 const POI_ICON = { repair: ['#123f8c', '#ffd23f', '🔧'], store32: ['#14305f', '#ff8a1f', '3'], fuel: ['#12704a', '#fff', 'G'], wic: ['#c8261d', '#ffc72c', 'W'], bq: ['#1f5fa8', '#ffb43b', 'Q'], pizza: ['#0e7c47', '#fff', 'S'], babka: ['#6b3a1f', '#f3e6cf', 'B'] };
 const gps = new Gps(scene, world);
@@ -6140,6 +6216,7 @@ function streetSignClass() {
   if (SS_BLUE.has(cc)) return 'ss-blue'; if (SS_WHITE.has(cc)) return 'ss-white';
   return 'ss-us';
 }
+BS('75 the GPS panel as a real road sign');
 // ---------- the GPS panel as a real road sign: the local country's colours, typeface and route-number badges ----------
 const SIGN_GREEN_ALL = new Set(['us', 'ca', 'mx', 'au', 'nz', 'br', 'in', 'za', 'ph', 'cl', 'ar', 'co', 'pe', 'my', 'th', 'id', 'sg', 'ae', 'sa', 'il', 'tr', 'ru', 'kz']);
 const SIGN_MOTOR_BLUE_ELSE_GREEN = new Set(['gb', 'ie', 'im', 'fr', 'gr']);
@@ -6247,6 +6324,7 @@ function startDelivery(p) {
   setGps(world.unproj(tx, tz), 'Pizza delivery');
 }
 
+BS('76 flying cars cheat');
 // ---------- flying cars cheat (San Andreas style) ----------
 const flyOn = () => mode === 'world' && canFly() && flightMode();
 function pitchInput() { // + = pull the nose up
@@ -6393,6 +6471,7 @@ function flyStep(dt) {
   p.sync(dt, vf, 0);
   W.dist += sp * dt;
 }
+BS('77 bridge building');
 // ---------- bridge building ----------
 const BRIDGE_COST = 250;
 // the button asks first: a little card beside it says what you'd get, then Build / Cancel
@@ -6443,6 +6522,7 @@ $('#tFloat')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopP
 $('#tDive')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); toggleDive(); });
 $('#tWings')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); setFlight(!flyOn()); });
 $('#bridgeBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); if (bridgeAsk) closeBridgeAsk(); else askBridge(); });
+BS('78 BBB roadside assistance');
 // ---------- BBB roadside assistance (call from the phone): a truck drives up, two billboard mechanics fix the car ----------
 const ROADSIDE_FEE = 150, _rsV = new THREE.Vector3();
 let roadside = null;
@@ -6524,6 +6604,7 @@ function resetCar() {
 }
 document.addEventListener('pointerdown', () => { try { songs && songs.resume(); } catch { } if (!Audio.ready) { Audio.init(); Audio.setVolume('master', S.master); Audio.setVolume('music', S.musicVol); Audio.setVolume('sfx', S.sfx); Audio.setVolume('wind', S.windVol); Audio.setVolume('water', S.waterVol); Audio.setVolume('rain', S.rainVol); Audio.setMusic(S.music); } }, { capture: true });
 
+BS('79 world setup / multiplayer setup');
 // ---------- world setup / multiplayer setup ----------
 $('#wGo').onclick = () => { Audio.init(); startWorld(chosenLoc.lat, chosenLoc.lon, chosenLoc.name); };
 function myInfo() { return { name: (S.name || 'Driver').slice(0, 16), color: PAINTS[S.paint].color, model: netModel(), av: S.avatarNet }; }
@@ -6568,6 +6649,7 @@ $('#mpHost').onclick = () => {
   if (W.mpKind === 'map') { const m = loadMaps().find(x => x.id === $('#mpMapSel').value); if (!m) { const st = $('#mpStatus'); st.className = 'status err'; st.textContent = 'Make or import a track first.'; return; } doHost($('#mpStatus'), false, m); }
   else doHost($('#mpStatus'));
 };
+BS('80 open games');
 // ---- open games (lobby.js) ----
 const lobby = new Lobby();
 const MODE_NAME = { story: 'Story · Michigan', world: 'Real world', map: 'Custom track', model: '3D map' };
@@ -6592,6 +6674,7 @@ function syncLobby() {
   } catch (e) { console.warn('[overpass] lobby:', e); }
 }
 setInterval(syncLobby, 4000);
+BS('81 relay');
 // ---- relay (TURN) settings ----
 function fillRelay() { const r = relaySettings(); if ($('#rlApp')) { $('#rlApp').value = r.own ? (r.app || '') : ''; $('#rlKey').value = r.own ? (r.key || '') : ''; $('#rlApp').placeholder = !r.own && r.app ? `using the game's relay (${r.app})` : 'yourapp (from yourapp.metered.live)'; } }
 async function testRelay(st) {
@@ -6621,6 +6704,7 @@ function startCustomMp(m) {
   startStoryLoading(lv, () => { W.mpMap = m; });
 }
 net.mapFn = () => (W.mpMap && mode === 'story' ? W.mpMap : W.modelMap && mode === 'world' ? W.modelMap : null);
+BS('82 3D model maps');
 // ---------- 3D model maps: your own model as a driveable world (modelworld.js), inside World Drive ----------
 let modelWorld = null;
 const modelMapData = m => idbGet('mapm:' + m.h).then(d => (typeof d === 'string' ? d : null)).catch(() => null);
@@ -6704,6 +6788,7 @@ net.onEvent = (type, data) => {
 };
 function updateMpBadge() { const b = $('#hMp'); b.hidden = !net.active; if (net.active) b.textContent = `${net.role === 'host' ? 'HOST' : 'GUEST'} · ${net.code} · ${net.count} online`; }
 
+BS('83 ride-along');
 // ---------- ride-along ----------
 ride = createRide({
   net, scene, camera, player: () => player, remotes: () => W.remotes, mode: () => mode, paused: () => paused, toast, cam: () => S.cam, toUnits: v => toUnits(v), unit: () => S.units === 'kmh' ? 'km/h' : 'mph',
@@ -6712,6 +6797,7 @@ ride = createRide({
   onChange: () => { if (!$('#pause').hidden && net.active) renderMpTab(); }, // keep the open multiplayer tab in step with ride requests
 });
 
+BS('84 player garages');
 // ---------- player garages ----------
 garage = new GarageSystem({
   scene, camera, canvas, world, net: () => net, toast, hudMsg, audio: Audio,
@@ -6724,6 +6810,7 @@ garage = new GarageSystem({
 
 // the main menu's Story Mode line, counted from the actual races
 try { $('#storyTag').textContent = `Michigan · ${LEVELS.length} races across the state`; } catch { }
+BS('85 custom tracks');
 // ---------- custom tracks: list, editor, import / export ----------
 const THEME_NAMES = { dunes: 'Sand dunes', summer: 'Summer lakeshore', cliffs: 'Lakeshore cliffs at sunset', straits: 'Straits at night', irish: 'Irish Hills afternoon', lakeside: 'Lakeside evening', desert: 'Desert day', neon: 'Neon city night', alpine: 'Snowy alpine', coast: 'Sunny coast', volcano: 'Volcano night', forest: 'Autumn forest', dusk: 'Desert sunset', harbor: 'Harbor at night', glacier: 'Arctic twilight', downtown: 'City at dusk', ash: 'Volcano by day' };
 const themeName = k => THEME_NAMES[k] || k;
@@ -6802,6 +6889,7 @@ $('#edExport').onclick = () => { const m = edSave(); if (m) exportMap(m); };
 $('#edTest').onclick = () => { const m = edSave(); if (!m) return; Audio.init(); Audio.setMusic(S.music); startStoryLoading(mapLevel(m)); };
 $('#edBack').onclick = () => { edSave(); show('maps'); };
 
+BS('86 loading screens');
 // ---------- loading screens: a preview, the name, and a tip while things load ----------
 const TIPS = [
   '<b>Nitro</b> refills slowly on its own. Save it for long straights.',
@@ -6842,6 +6930,7 @@ function startStoryLoading(lv, after) {
   requestAnimationFrame(() => requestAnimationFrame(() => { try { startStory(lv); if (after) after(); } finally { setTimeout(hideLoading, 250); } }));
 }
 
+BS('87 photo mode');
 // ---------- photo mode: freeze, fly the camera around your car, pick a look, save a picture ----------
 function enterPhoto() {
   if (mode !== 'story' && mode !== 'world') return;
@@ -6888,6 +6977,7 @@ function photoSave() {
   window.addEventListener('keydown', e => { if (W.photo && e.key === 'Escape') { e.stopImmediatePropagation(); exitPhoto(); } }, true);
 }
 
+BS('88 pause panel');
 // ---------- pause panel ----------
 let leafGps = null, leafGpsV = -1;
 let leafCar = null;
@@ -7025,6 +7115,7 @@ function renderMpTab() {
   $('#pmLeave').onclick = () => { net.leave(); toast('Left the session'); updateMpBadge(); renderMpTab(); };
 }
 
+BS('89 minimap');
 // ---------- minimap ----------
 const mini = $('#mini'), mctx = mini.getContext('2d');
 function drawMini() {
@@ -7087,6 +7178,7 @@ function drawMini() {
   c.restore();
 }
 
+BS('90 camera');
 // ---------- camera ----------
 const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(), _qCock = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.08, Math.PI, 0, 'YXZ')), _camW = new THREE.Vector3();
 const ckLook = { yaw: 0, pitch: 0, held: false, idle: 0 }, _ckE = new THREE.Euler(0, 0, 0, 'YXZ'), _ckQ = new THREE.Quaternion();
@@ -7168,6 +7260,7 @@ function updateCamera0(dt, car, cinematic) {
   W.blur = Math.max(0, Math.min(1, (sp - 26) / 40)) * 0.75 + (car.boosting ? 0.35 : 0);
 }
 
+BS('91 HUD');
 // ---------- HUD ----------
 const toUnits = v => Math.round(Math.abs(v) * (S.units === 'kmh' ? 3.6 : 2.237));
 function updateHud(dt) {
@@ -7203,6 +7296,7 @@ function updateHud(dt) {
   }
 }
 
+BS('92 main loop');
 // ---------- main loop ----------
 let last = performance.now(), t = 0, miniT = 0, sendT = 0;
 function frame(now) {
@@ -7509,6 +7603,7 @@ function frame(now) {
 }
 let post = null; try { post = new Post(renderer); } catch (e) { console.warn('[overpass] visual filter unavailable:', e); }
 let probe = null; const _probeP = new THREE.Vector3(), _sunP = new THREE.Vector3(); try { probe = new EnvProbe(renderer, 128); } catch (e) { console.warn('[overpass] live reflections unavailable:', e); }
+BS('93 the working rear-view mirror');
 // ---------- the working rear-view mirror: a small camera renders what's behind you into the mirror glass ----------
 let mirrorRT = null, mirrorCam = null;
 function mirrorInit() { // made on first use; mirrored left to right like a real mirror
@@ -7543,6 +7638,7 @@ function mirrorStep(dt) {
   finally { renderer.setRenderTarget(prev); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = su; glass.visible = true; }
 }
 
+BS('94 floating points on the water');
 // ---------- floating points on the water: while you're on the water, glowing rings bob up nearby to collect ----------
 const WATER_PTS = { list: [], t: 4, geo: null, mat: null };
 function makeSprite(text, col) {
@@ -7599,6 +7695,7 @@ async function routeToShop(kind) {
   }
   hudMsg('GPS · NO SIGNAL', 1400); return "Couldn't search right now";
 }
+BS('95 the phone');
 // ---------- the phone (phone.js): an OS on a canvas, popped up on screens, a real handset in VR ----------
 const BONUS_KEY = 'osm.bank.bonus', BONUS = 250;
 const phoneApi = {
@@ -7728,9 +7825,10 @@ function phoneStep(dt) {
   if (showing || (vrOn && phoneOS.dirty)) phoneOS.update(dt); else phoneOS.t += dt;
   const pb = $('#phoneBtn'); if (pb) { const on = playing && !vr.presenting; if (pb.hidden === on) pb.hidden = !on; }
 }
+BS('96 boot');
 // ---------- boot ----------
-renderGarage(); renderSettings(); renderControls(); renderLocPickers();
-applyQuality(); startMenu();
+BS('boot garage'); renderGarage(); BS('boot settings'); renderSettings(); BS('boot controls'); renderControls(); BS('boot locations'); renderLocPickers();
+BS('boot quality'); applyQuality(); BS('boot menu track'); startMenu(); BS('boot loop');
 // an error in one frame must never stop the game loop (three.js only asks for the next frame after this one returns)
 let frameErrs = 0;
 let lastDraw = 0, gfxFr = 0, gfxT0 = performance.now();
@@ -7741,9 +7839,10 @@ function safeFrame(now, xr) {
   gfxFr++; if (now - gfxT0 >= 1000) { W.realFps = gfxFr * 1000 / (now - gfxT0); gfxFr = 0; gfxT0 = now; try { gfxGovern(); } catch { } try { housekeeping(now); } catch { } }
   try { frame(now, xr); } catch (e) { if (frameErrs++ < 5) console.error('[overpass] frame error (the game keeps running):', e); } }
 last = performance.now(); renderer.setAnimationLoop(safeFrame); // setAnimationLoop also drives the headset in VR
-setTimeout(() => { const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 500); }, 250);
+BS('ok'); setTimeout(() => { const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 500); }, 250);
 window.__game = { startMichigan: a => startMichigan(a), raceMarks, get screen() { return screen; }, get pedestrians() { return pedestrians; }, get puppets() { return puppets; }, renderer, scene, winds, get garage() { return garage; }, orderToMailbox: id => orderToMailbox(id), mailOrders, get bankPts() { return bankPts; }, get uiLay() { return uiLay; }, editLayout: () => editLayout(), get radio() { return radio; }, get phoneScr() { return phoneScr; }, openPause: t => openPause(t), get police() { return police; }, vrTest: { drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: a => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() { return deal; }, stashOp: o => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: r => vanNear(r), vanStart: c => vanStart(c), policeGps: () => policeGps(), get ownCar() { return ownCar; }, stealCar: a => stealCar(a), trafficFadePrep: c => trafficFadePrep(c), food, carDoor, dumpState, dumpGet: d => dumpGet(d), dumpStart: d => dumpStart(d), get pack() { return pack; }, get myWalker() { return myWalker; }, wicBuy: id => wicBuy(id), footEat: () => footEat(), orderSpot: () => orderSpot(), tryOrder: () => tryOrder(), get phoneOS() { return phoneOS; }, get holdId() { return holdId; }, handToggle: () => handToggle(), standPose: (...a) => standPose(...a), buildDriver: (...a) => buildDriver(...a), get ownCar() { return ownCar; }, footJoy, footCam, footJump: () => footJump(), footAttack: () => footAttack(), footToggle: () => footToggle(), footEnter: f => footEnter(f), footStep: (dt, v) => footStep(dt, v), get foot() { return foot; }, vrNet: () => vrNet() }, get net() { return net; }, useModel: (id, r) => useModel(id, r), get post() { return post; }, get skyPlanes() { return skyPlanes; }, mail, foam, get wfx() { return wfx; }, get ride() { return ride; }, flyClouds, roadsideStep, get roadside() { return roadside; }, applyPanel, depthButton, get ckLook() { return ckLook; }, get cockpit() { return cockpit; }, get phoneOS() { return phoneOS; }, get phoneVR() { return phoneVR; }, get net() { return net; }, get iceCut() { return iceCut; }, get myCutter() { return myCutter; }, get fed() { return fed; }, get pad() { return pad; }, get lens() { return lens; }, toggleDive, subStep, underwaterStep, get seaMines() { return seaMines; }, get birds() { return birds; }, get squirrels() { return squirrels; }, get seaLife() { return seaLife; }, get companion() { return myCompanion; }, looks, spray, useModel: (...a) => useModel(...a), startModelWorld, importModelMaps, get modelWorld() { return modelWorld; }, s32, vrShop, get tickets() { return myTickets; }, subEng: () => subEng(), get mySub() { return mySub; }, get underwater() { return underwater; }, looks, S, police, scrapbook, get garage() { return garage; }, myNitro, renderGarage, get myWings() { return myWings; }, get myOrn() { return myOrn; }, get myFloat() { return myFloat; }, get myStunt() { return myStunt; }, doFlip, doSide, doJump, get bank() { return bankPts; }, sideStep, get daynight() { return daynight; }, get skyMat() { return skyMat; }, driverHtml, bindDriver, get myDriver() { return myDriver; }, get myParts() { return myParts; }, doRoll, rollStep, get player() { return player; }, floatHtml, setFlight, flyOn, wings, get cockpit() { return cockpit; }, switchStep, driverSwitch, doHost: () => doHost($('#mpStatus')), doJoin: c => doJoin(c, $('#mpStatus')), useGasCan, camera, buildBridge, get W() { return W; }, showResults: () => showResults(), player, world, net, lights, get race() { return race; }, get mode() { return mode; }, startWorld, startStory: i => startStory(LEVELS[i]), keys, gps, setGps, takeOff, openMap: () => openPause("map") };
 
+BS('97 your own screen layout');
 // ---- your own screen layout (Settings › Screen layout) ----
 setInterval(() => { try { if (!uiLay.on) uiLay.apply(); } catch { } }, 1500); // (picks up controls that are made later, like the steering wheel)
 function editLayout() {
@@ -7753,6 +7852,7 @@ function editLayout() {
   uiLay.edit(() => { paused = false; try { renderSettings(); } catch { } });
 }
 
+BS('98 HUD declutter');
 // ---- HUD declutter: nothing on screen sits on top of anything else ----
 // Phones (portrait or landscape) and small tablets run out of room once the objective, GPS, messages, wanted stars and the
 // touch pedals are all up at once. Four times a second this measures the HUD and nudges the floating pieces (objective bar, GPS
