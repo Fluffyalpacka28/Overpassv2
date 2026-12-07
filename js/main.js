@@ -75,7 +75,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = t => { if (!isFinite(t) || t <= 0) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 // shown at the bottom of Settings, so you can tell whether the newest upload has loaded (or an old copy is cached)
-const GAME_VER = '2026.12.07e';
+const GAME_VER = '2026.12.07f';
 const touchDevice = matchMedia('(pointer:coarse)').matches;
 
 // ---------- settings & progress (in-memory only) ----------

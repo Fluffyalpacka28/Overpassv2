@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { buildDriver, SKINS, HAIRS, HAIR_COLORS, BEARDS, HATS, TOP_COLORS, PANTS_COLORS } from './avatar.js';
 import { FACE_SLIDERS, BODY_SLIDERS, ZERO_ONE } from './face.js';
-import { buildDog, randomBreed } from './dogs.js';
+// the dogs are loaded on the side: if dogs.js is missing or fails, people still work (just without dogs) instead of the whole game
+// failing to start (this file is imported by the race tracks and the boats too)
+let DOGS = null; import('./dogs.js').then(m => { DOGS = m; }).catch(e => console.warn('[overpass] dogs off:', e));
+const randomBreed = () => (DOGS ? DOGS.randomBreed() : null), buildDog = b => DOGS.buildDog(b);
 
 const MAX_PEOPLE = 28, MIN_PEOPLE = 7, MAX_PUDDLES = 40;
 const SPAWN_NEAR = 35, SPAWN_FAR = 220, DESPAWN = 280;
@@ -275,7 +278,7 @@ export class PedestrianSystem {
   // their 3D body (and dog) on / off
   _build3D(p) {
     try { const d = buildDriver(p.look, { stand: true }); d.g.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.scene.add(d.g); p.d3 = d; } catch (e) { console.warn('[overpass] 3D person', e); p.look.style = 's'; return; }
-    if (p.dog && !p.dog.o) { const D = buildDog(p.dog.breed); this.scene.add(D.g); p.dog.o = D; p.dog.x = p.x; p.dog.z = p.z;
+    if (p.dog && !p.dog.o && DOGS) { const D = buildDog(p.dog.breed); this.scene.add(D.g); p.dog.o = D; p.dog.x = p.x; p.dog.z = p.z;
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3)); p.dog.line = new THREE.Line(lg, leashMat || (leashMat = new THREE.LineBasicMaterial({ color: '#7a1f1f' }))); p.dog.line.frustumCulled = false; this.scene.add(p.dog.line); }
   }
   _drop3D(p, keepDog = false) {
@@ -348,7 +351,7 @@ export class PedestrianSystem {
       sprite.scale.set(scale * design.width, scale, 1); sprite.position.set(x, y + lift, z); sprite.renderOrder = 2;
       this.scene.add(sprite);
       this.people.push({ sprite, mat, design, look, lift, frame: 0, frameT: Math.random(), x, z, y, seg: s, t, side, d3: null, ph: Math.random() * 6,
-        dog: Math.random() < DOG_P ? { breed: randomBreed(), o: null, x, z, yaw: 0, line: null } : null,
+        dog: DOGS && Math.random() < DOG_P ? { breed: randomBreed(), o: null, x, z, yaw: 0, line: null } : null,
         dir: Math.random() < .5 ? 1 : -1, speed: WALK_SPEED * (.75 + Math.random() * .5), bobPhase: Math.random() * Math.PI * 2 });
       return;
     }
