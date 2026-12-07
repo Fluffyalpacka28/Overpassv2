@@ -988,3 +988,13 @@ body.uiedit #toasts{z-index:66}
 .hub-row button+button{background:#2f9e6a}
 .hub-note{opacity:.6;font-size:11px;margin:8px 2px 0}
 .hub-mp{display:flex;align-items:center;gap:8px;padding:6px 4px 10px}.hub-mp span{flex:1;font-size:13px}
+
+/* your closet (in your house): the driver look editor as a sheet over the game */
+.closet-ui{position:fixed;inset:0;z-index:60;background:rgba(10,8,18,.55);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.closet-ui[hidden]{display:none}
+.closet-box{width:min(720px,100%);max-height:min(92vh,900px);display:flex;flex-direction:column;background:var(--bg,#14121c);border:1px solid rgba(255,255,255,.12);border-radius:20px 20px 0 0;overflow:hidden}
+@media (min-width:760px){.closet-ui{align-items:center}.closet-box{border-radius:20px}}
+.closet-h{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.closet-h>div{flex:1;display:flex;flex-direction:column;gap:2px}.closet-h b{font-size:1.1rem}.closet-h small{opacity:.7;font-size:.8rem}
+.closet-body{overflow:auto;padding:6px 14px 18px;-webkit-overflow-scrolling:touch}
+.closet-h [data-closet-done]{background:var(--accent,#ff5a3c);color:#fff;border:0;border-radius:999px;padding:10px 22px;font-weight:800;font-size:1rem}
