@@ -998,3 +998,20 @@ body.uiedit #toasts{z-index:66}
 .closet-h>div{flex:1;display:flex;flex-direction:column;gap:2px}.closet-h b{font-size:1.1rem}.closet-h small{opacity:.7;font-size:.8rem}
 .closet-body{overflow:auto;padding:6px 14px 18px;-webkit-overflow-scrolling:touch}
 .closet-h [data-closet-done]{background:var(--accent,#ff5a3c);color:#fff;border:0;border-radius:999px;padding:10px 22px;font-weight:800;font-size:1rem}
+/* Case Craze: the custom phone case studio (mall kiosk) */
+.cs-body{display:flex;gap:16px;align-items:flex-start}
+.cs-prev{position:sticky;top:0;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:8px}
+.cs-prev canvas{width:120px;height:240px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+.cs-prev small{opacity:.6;font-size:.75rem}
+.cs-opts{flex:1;min-width:0}
+.cs-sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cs-sw button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);padding:0;cursor:pointer}
+.cs-sw button.on{outline:3px solid #fff;outline-offset:2px}
+.cs-pick{display:flex;align-items:center;gap:6px;font-size:.8rem;opacity:.85}
+.cs-pick input{width:36px;height:30px;border:0;padding:0;background:none}
+.cs-buy{display:flex;flex-direction:column;gap:6px;margin:14px 0 4px}
+.cs-buy .primary{background:linear-gradient(90deg,#ff4fa3,#7a5cff);color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:800;font-size:1.05rem}
+.cs-buy small{opacity:.7}
+.closet-h .cs-x{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700}
+@media (max-width:520px){.cs-body{flex-direction:column;align-items:stretch}.cs-prev{position:static}}
+.ph-body.cased.custom{background-size:cover;background-position:center}
