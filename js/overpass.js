@@ -20980,6 +20980,7 @@ var GarageSystem = class {
     if (this.t2 <= 0) {
       this.t2 = 2;
       for (const o2 of this.objs.values()) {
+        if (o2.flat && w2.elev.enabled && w2.flats && !w2.flats.has(o2.key)) o2.flat = false;
         if (!o2.flat) {
           const fl = this.flatOf(o2.key, o2.x, o2.z, o2.yaw, o2.rec);
           if (fl) {
@@ -27715,7 +27716,7 @@ var World = class {
     return { ready, nodes, h: Math.round(sum / n1 * 100) / 100, min, max };
   }
   flattenPad(id, cx, cz, yaw, w2, d) {
-    if (!this.elev.enabled) return { ok: true, y: 0 };
+    if (!this.elev.enabled) return this.elev.state === "off" ? { ok: true, y: 0 } : null;
     const z = this.flatZone(cx, cz, yaw, w2, d);
     if (!z.ready) return null;
     if (this.flats.has(id)) this.unflattenPad(id, true);
@@ -44768,7 +44769,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07r";
+var GAME_VER = "2026.12.07s";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
