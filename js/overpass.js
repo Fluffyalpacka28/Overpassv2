@@ -20769,10 +20769,18 @@ var GarageSystem = class {
       // the whole levelled area: no trees on it
     };
   }
+  // the ground levelled for a garage: its pad, and with a house the house, its lawn and path too (so the ground meets it all, no step)
+  flatOf(key, x, z, yaw, rec) {
+    const w2 = this.c.world;
+    if (!rec || !rec.h) return w2.flattenPad(key, x, z, yaw, PW, PD);
+    const L = houseLayout(rec), lx0 = Math.min(-PW / 2, L.x0 - 1.2), lx1 = Math.max(PW / 2, L.x1 + 1.2), lz0 = Math.min(-PD / 2, L.z0 - 1.2), lz1 = PD / 2;
+    const [cx, cz] = this.toWorld({ x, z, yaw }, (lx0 + lx1) / 2, (lz0 + lz1) / 2);
+    return w2.flattenPad(key, cx, cz, yaw, lx1 - lx0, lz1 - lz0);
+  }
   addObj(key, rec, own, ownerName, anim = false) {
     this.removeObj(key);
     const w2 = this.c.world, [x, z] = this.pos(rec), yaw = rec.y || 0, g = buildExterior(rec, ownerName, this.texOf(rec, own));
-    const fl = w2.flattenPad(key, x, z, yaw, PW, PD), y = fl ? fl.y : this.baseY(x, z, yaw);
+    const fl = this.flatOf(key, x, z, yaw, rec), y = fl ? fl.y : this.baseY(x, z, yaw);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     if (anim) g.scale.y = 0.02;
@@ -20973,7 +20981,7 @@ var GarageSystem = class {
       this.t2 = 2;
       for (const o2 of this.objs.values()) {
         if (!o2.flat) {
-          const fl = w2.flattenPad(o2.key, o2.x, o2.z, o2.yaw, PW, PD);
+          const fl = this.flatOf(o2.key, o2.x, o2.z, o2.yaw, o2.rec);
           if (fl) {
             o2.flat = true;
             w2.pruneTreesIn(this.polys(o2.x, o2.z, o2.yaw).pad);
@@ -44750,7 +44758,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07p";
+var GAME_VER = "2026.12.07q";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
