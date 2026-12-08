@@ -6341,7 +6341,7 @@ function crowdAtlas() {
   tex4.minFilter = THREE18.LinearFilter;
   return CROWD = { tex: tex4, designs: designs2, cols, rows, canvas: c };
 }
-var DOGS, randomBreed2, buildDog2, MAX_PEOPLE, MIN_PEOPLE, MAX_PUDDLES, SPAWN_NEAR, SPAWN_FAR, DESPAWN, WALK_SPEED, HIT_RADIUS, R3D, CAP3D, DOG_P, _wa, _hp, _cp, LOCAL_ROADS, pick2, audioContext, noiseBuffer, audioListenersAdded, designs, puddle, leashMat, PedestrianSystem, CROWD_POSES, CROWD;
+var DOGS, randomBreed2, buildDog2, MAX_PEOPLE, MIN_PEOPLE, MAX_PUDDLES, SPAWN_NEAR, SPAWN_FAR, DESPAWN, WALK_SPEED, HIT_RADIUS, seeded, PID, R3D, CAP3D, DOG_P, _wa, _hp, _cp, LOCAL_ROADS, pick2, audioContext, noiseBuffer, audioListenersAdded, designs, puddle, leashMat, PedestrianSystem, CROWD_POSES, CROWD, BREED_IDX;
 var init_people = __esm({
   "js/people.js"() {
     init_avatar();
@@ -6360,6 +6360,13 @@ var init_people = __esm({
     DESPAWN = 280;
     WALK_SPEED = 1.15;
     HIT_RADIUS = 1.85;
+    seeded = (a) => () => {
+      a = a + 1831565813 | 0;
+      let t2 = Math.imul(a ^ a >>> 15, 1 | a);
+      t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+      return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+    };
+    PID = 1;
     R3D = 60;
     CAP3D = 10;
     DOG_P = 0.22;
@@ -6489,8 +6496,9 @@ var init_people = __esm({
         this._capV = Math.round(MIN_PEOPLE + (MAX_PEOPLE - MIN_PEOPLE) * busy);
         return this._capV;
       }
-      _spawn(player2) {
-        if (this.people.length >= this._cap(player2)) return;
+      _spawn(player0) {
+        const C2 = this.centers && this.centers.length ? this.centers : [player0], player2 = C2[Math.floor(Math.random() * C2.length)];
+        if (this.people.length >= this._cap(player0) * Math.min(2, C2.length)) return;
         const cells = this.world.roadCells;
         if (!cells || !cells.size) return;
         const ci = Math.floor(player2.x / 24), cj = Math.floor(player2.z / 24);
@@ -6520,12 +6528,12 @@ var init_people = __esm({
           const side = (Math.random() < 0.5 ? 1 : -1) * (s.walk ? Math.min(0.6, hw * 0.35) : hw + 0.85);
           const x = s.x0 + (s.x1 - s.x0) * t2 + dz * side, z = s.z0 + (s.z1 - s.z0) * t2 - dx * side;
           const dist = Math.hypot(x - player2.x, z - player2.z);
-          if (dist < SPAWN_NEAR || dist > SPAWN_FAR) continue;
+          if (dist < SPAWN_NEAR || dist > SPAWN_FAR || C2.some((c) => Math.hypot(x - c.x, z - c.z) < SPAWN_NEAR)) continue;
           if (this.people.some((p) => Math.hypot(p.x - x, p.z - z) < 3.5)) continue;
           if (!s.bridge && this.world.water && typeof this.world.water.inside === "function" && this.world.water.inside(x, z)) continue;
           const y = this._height(s, t2, x, z);
           if (!Number.isFinite(y)) continue;
-          const look = randomLook(), design = designFromLook(look);
+          const seed2 = Math.random() * 2147483647 | 0, look = randomLook(seeded(seed2)), design = designFromLook(look);
           design.frames = personFrames(design);
           const mat5 = new THREE18.SpriteMaterial({ map: design.frames[0], transparent: true, depthWrite: false, alphaTest: 0.25, fog: true });
           const sprite = new THREE18.Sprite(mat5), scale = design.height / (163 / 192), lift = scale * (181 / 192 - 0.5);
@@ -6534,6 +6542,8 @@ var init_people = __esm({
           sprite.renderOrder = 2;
           this.scene.add(sprite);
           this.people.push({
+            id: PID++,
+            seed: seed2,
             sprite,
             mat: mat5,
             design,
@@ -6574,7 +6584,11 @@ var init_people = __esm({
           this.loose.push({ o: D.o, x: D.x, z: D.z, y: p.y, t: 0, ax: D.x - (player2 ? player2.x : p.x), az: D.z - (player2 ? player2.z : p.z) });
         }
         this._removePerson(p, true);
-        if (typeof this.onHit === "function") {
+        if (p.mid != null && typeof this.onMirrorKill === "function") try {
+          this.onMirrorKill(p.mid);
+        } catch (e) {
+        }
+        if (typeof this.onHit === "function" && !p.quiet) {
           try {
             this.onHit(p.x, p.z);
           } catch (e) {
@@ -6589,6 +6603,124 @@ var init_people = __esm({
         this._hit(p, null);
         this.people.splice(i, 1);
         return true;
+      }
+      // ---- multiplayer: everyone sees the same people ----
+      // The host's game walks them; a friend nearby shows the host's people (snapshot(): [id, seed, x, z, heading, speed, dog, height above
+      // the ground]) instead of their own, moving smoothly between updates.
+      snapshot() {
+        return this.people.map((p) => {
+          const s = p.seg, len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1;
+          return [p.id, p.seed | 0, p.x, p.z, Math.atan2((s.x1 - s.x0) / len * p.dir, (s.z1 - s.z0) / len * p.dir), p.speed, p.dog ? BREED_IDX(p.dog.breed) : -1];
+        });
+      }
+      kill(id) {
+        const i = this.people.findIndex((p2) => p2.id === id);
+        if (i < 0) return false;
+        const p = this.people[i];
+        p.quiet = true;
+        this._hit(p, null);
+        this.people.splice(i, 1);
+        return true;
+      }
+      mirror(list, dt, player2) {
+        dt = Math.min(dt, 0.05);
+        const want = /* @__PURE__ */ new Map();
+        for (const e of list) want.set(e[0], e);
+        for (let i = this.people.length - 1; i >= 0; i--) {
+          const p = this.people[i];
+          if (p.mid == null || !want.has(p.mid)) {
+            this._removePerson(p);
+            this.people.splice(i, 1);
+          }
+        }
+        const have = new Map(this.people.map((p) => [p.mid, p])), speed = Math.hypot(player2.vx || 0, player2.vz || 0), py = player2.y || 0;
+        for (const [id, e] of want) {
+          let p = have.get(id);
+          const [, seed2, x, z, yaw, sp, dog] = e;
+          if (!p) {
+            const look = randomLook(seeded(seed2)), design = designFromLook(look);
+            design.frames = personFrames(design);
+            const mat5 = new THREE18.SpriteMaterial({ map: design.frames[0], transparent: true, depthWrite: false, alphaTest: 0.25, fog: true }), sprite = new THREE18.Sprite(mat5), scale = design.height / (163 / 192), lift = scale * (181 / 192 - 0.5);
+            sprite.scale.set(scale * design.width, scale, 1);
+            this.scene.add(sprite);
+            const y2 = this.world.heightAt ? this.world.heightAt(x, z) : 0;
+            p = {
+              mid: id,
+              id: -id,
+              seed: seed2,
+              sprite,
+              mat: mat5,
+              design,
+              look,
+              lift,
+              frame: 0,
+              frameT: 0,
+              x,
+              z,
+              y: Number.isFinite(y2) ? y2 : 0,
+              t: 0.5,
+              side: 0,
+              d3: null,
+              ph: 0,
+              dir: 1,
+              speed: sp,
+              bobPhase: 0,
+              dog: DOGS && dog >= 0 ? { breed: DOGS.BREED_LIST[dog] || DOGS.BREED_LIST[0], o: null, x, z, yaw: 0, line: null } : null,
+              seg: { x0: x, z0: z, x1: x, z1: z + 1 },
+              tx: x,
+              tz: z,
+              yaw
+            };
+            this.people.push(p);
+          }
+          if (e._new) {
+            p.tx = x;
+            p.tz = z;
+            p.yaw = yaw;
+            p.speed = sp;
+            e._new = false;
+          }
+          p.tx += Math.sin(p.yaw) * p.speed * dt;
+          p.tz += Math.cos(p.yaw) * p.speed * dt;
+          if (Math.hypot(p.tx - p.x, p.tz - p.z) > 12) {
+            p.x = p.tx;
+            p.z = p.tz;
+          } else {
+            const k = Math.min(1, dt * 5);
+            p.x += (p.tx - p.x) * k;
+            p.z += (p.tz - p.z) * k;
+          }
+          p.seg = { x0: p.x - Math.sin(p.yaw), z0: p.z - Math.cos(p.yaw), x1: p.x + Math.sin(p.yaw), z1: p.z + Math.cos(p.yaw) };
+          let y = this.world.heightAt ? this.world.heightAt(p.x, p.z) : p.y;
+          if (Number.isFinite(y)) p.y = y + (this.world.surfaceLift ? this.world.surfaceLift(p.x, p.z) : 0);
+          p.bobPhase += dt * 8;
+          p.sprite.position.set(p.x, p.y + p.lift + Math.sin(p.bobPhase) * 0.025, p.z);
+          if (p.d3) this._pose(p, dt, p.seg, 2);
+          p.frameT += dt * p.speed / WALK_SPEED * 5.5;
+          while (p.frameT >= 1) {
+            p.frameT--;
+            p.frame = (p.frame + 1) % 4;
+            p.mat.map = p.design.frames[p.frame];
+          }
+          if (Math.hypot(p.x - player2.x, p.z - player2.z) < HIT_RADIUS && Math.abs(py - p.y) < 2.2 && speed > 1.5) {
+            this._hit(p, player2);
+            this.people.splice(this.people.indexOf(p), 1);
+          }
+        }
+        this._lod(player2);
+        this._loose(dt, player2);
+        for (let i = this.puddles.length - 1; i >= 0; i--) {
+          const d = this.puddles[i];
+          d.age += dt;
+          if (d.age > d.life) {
+            d.fade += dt * 0.35;
+            d.mat.opacity = Math.max(0, 0.92 * (1 - d.fade));
+            if (d.fade >= 1) {
+              this._removePuddle(d);
+              this.puddles.splice(i, 1);
+            }
+          }
+        }
       }
       update(dt, player2) {
         if (!this.enabled || !player2 || !Number.isFinite(dt) || dt <= 0) return;
@@ -6615,7 +6747,7 @@ var init_people = __esm({
         const speed = Math.hypot(player2.vx || 0, player2.vz || 0), py = player2.y || 0;
         for (let i = this.people.length - 1; i >= 0; i--) {
           const p = this.people[i];
-          if (Math.hypot(p.x - player2.x, p.z - player2.z) > DESPAWN) {
+          if ((this.centers && this.centers.length ? this.centers : [player2]).every((c) => Math.hypot(p.x - c.x, p.z - c.z) > DESPAWN)) {
             this._removePerson(p);
             this.people.splice(i, 1);
             continue;
@@ -6741,6 +6873,7 @@ var init_people = __esm({
     };
     CROWD_POSES = 8;
     CROWD = null;
+    BREED_IDX = (b) => DOGS ? Math.max(0, DOGS.BREED_LIST.indexOf(b)) : -1;
   }
 });
 
@@ -31957,7 +32090,7 @@ var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp",
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 14, 400);
-var cleanFw = (a) => cleanNums(a, 3, 400);
+var cleanFw = (a) => cleanNums(a, 4, 400);
 var rnd2 = (a, d) => a ? a.map((v) => +v.toFixed(d)) : 0;
 var Net = class {
   constructor() {
@@ -32136,6 +32269,9 @@ var Net = class {
           pl.av = typeof d.av === "string" && d.av.length < 2e4 && /^data:image\/(jpeg|png|webp);base64,/.test(d.av) ? d.av : null;
           this.sendAvatars();
         }
+      } else if (d.t === "ne" && this.players.has(c.peer) && d.e && typeof d.e === "object") {
+        const e = d.e;
+        if ((e.k === "car" || e.k === "ped") && Number.isFinite(+e.id)) this.onEvent("npcev", { k: e.k, id: +e.id, c: Math.max(0, Math.min(60, +e.c || 0)), from: c.peer });
       } else if (d.t === "chat") {
         const from = this.players.get(c.peer)?.name, msg = String(d.msg).slice(0, 120);
         this.broadcast({ t: "chat", from, msg });
@@ -32276,6 +32412,7 @@ var Net = class {
         openAssets();
       } else if (d.t === "states") {
         const seen = /* @__PURE__ */ new Set();
+        if (Array.isArray(d.p) && d.p[0] && typeof d.p[0].id === "string") this.hostId = d.p[0].id;
         for (const s of d.p) {
           if (s.id === this.myId) continue;
           seen.add(s.id);
@@ -32302,6 +32439,8 @@ var Net = class {
           this.players.delete(d.id);
           this.onEvent("leave", pl.name);
         }
+      } else if (d.t === "npc" && Array.isArray(d.c) && Array.isArray(d.p) && d.c.length <= 80 && d.p.length <= 120) {
+        this.npcIn = { c: d.c, p: d.p, at: performance.now() };
       } else if (d.t === "chat") this.onEvent("chat", d.from + ": " + d.msg);
       else if (d.t === "gars" && Array.isArray(d.all)) {
         const inn = [], lts = /* @__PURE__ */ new Map(), wps = /* @__PURE__ */ new Map(), drs = /* @__PURE__ */ new Map();
@@ -32648,6 +32787,16 @@ var Net = class {
       if (this.seenMsgs.size > 300) this.seenMsgs.delete(this.seenMsgs.values().next().value);
     }
     this.onEvent("ride", { from, m });
+  }
+  // the people and traffic everyone sees: the host sends what its game is running, a few times a second; friends send back what they hit
+  sendNpcs(c, p) {
+    if (this.role === "host" && this.conns.size) this.broadcast({ t: "npc", c, p });
+  }
+  npcEvent(e) {
+    if (this.role === "guest" && this.host?.open) try {
+      this.host.send({ t: "ne", e });
+    } catch {
+    }
   }
   broadcast(m) {
     for (const c of this.conns.values()) if (c.open) try {
@@ -44799,7 +44948,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07t";
+var GAME_VER = "2026.12.08a";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -45795,6 +45944,11 @@ function updatePedestrians(dt) {
   if (pedestriansFailed || mode !== "world" || paused || W2.spawning || W2.sink || player.fly || ride?.riding) return;
   if (!tileReadyAt(player.x, player.z)) return;
   try {
+    if (W2.mirror) {
+      pedestrians.mirror(W2.mirrorPeds || [], dt, player);
+      return;
+    }
+    pedestrians.centers = net.role === "host" ? shareCentres() : null;
     pedestrians.update(dt, player);
   } catch (e) {
     pedestriansFailed = true;
@@ -45983,14 +46137,14 @@ function clearTraffic() {
   while (W2.traffic.length) removeTraffic(W2.traffic.length - 1);
   W2.trafficSpawn = 0;
 }
-function spawnTraffic(pl) {
-  if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW)) return;
-  const ci = Math.floor(player.x / 24), cj = Math.floor(player.z / 24), n = Math.ceil(TRAFFIC_SPAWN_MAX / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
+function spawnTraffic(pl, ctr = player, cap2 = 1) {
+  if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * cap2) return;
+  const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), n = Math.ceil(TRAFFIC_SPAWN_MAX / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
   for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(i + "," + j) || []) {
     if (seen.has(s)) continue;
     seen.add(s);
     if (!trafficRoad(s) || Math.hypot(s.x1 - s.x0, s.z1 - s.z0) < 4) continue;
-    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = Math.hypot(mx - player.x, mz - player.z);
+    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = Math.hypot(mx - ctr.x, mz - ctr.z);
     if (d < TRAFFIC_NEAR - 30 || d > TRAFFIC_SPAWN_MAX + 30) continue;
     if (!s.bridge && world.water.inside(mx, mz)) continue;
     cand.push(s);
@@ -46000,25 +46154,25 @@ function spawnTraffic(pl) {
     let d0 = len * (0.1 + Math.random() * 0.8);
     let dir = Math.random() < 0.5 ? 1 : -1;
     const k = dir > 0 ? d0 / len : 1 - d0 / len, x = seg.x0 + (seg.x1 - seg.x0) * k, z = seg.z0 + (seg.z1 - seg.z0) * k;
-    const dp = Math.hypot(x - player.x, z - player.z);
+    const dp = Math.hypot(x - ctr.x, z - ctr.z);
     if (dp > TRAFFIC_SPAWN_MAX || !tileReadyAt(x, z)) continue;
     if (!trafficSafeSpot(x, z, pl)) continue;
     if (W2.traffic.some((t2) => Math.hypot(t2.car.x - x, t2.car.z - z) < 28)) continue;
     if (dp < 260) {
       const tx2 = (seg.x1 - seg.x0) / len * dir, tz = (seg.z1 - seg.z0) / len * dir;
-      if (tx2 * (player.x - x) + tz * (player.z - z) > 0.7 * dp) {
+      if (tx2 * (ctr.x - x) + tz * (ctr.z - z) > 0.7 * dp) {
         dir = -dir;
         d0 = len - d0;
       }
     }
     const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), model = drug ? "van" : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
     const cols = model === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
-    const car = new Car(drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], model);
+    const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model);
     const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4)) : null;
     trafficFadePrep(car);
     trafficDriver(car);
     car.lamps = addLampGlows2(car);
-    const a = { car, d: d0, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0 };
+    const a = { car, d: d0, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: TRAFFIC_MODELS.indexOf(model), ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
     setTrafficSeg(a, seg, dir);
     if (cargo) {
       a.drug = cargo;
@@ -46064,6 +46218,191 @@ function trafficNext(a) {
   }
   return opts[opts.length - 1];
 }
+var SHARE_R = 450;
+function shareCentres() {
+  const C2 = [player];
+  if (net.role === "host") for (const [id, r] of W2.remotes) {
+    if (net.players.get(id)?.rd) continue;
+    const x = r.walker ? r.walker.x : r.x, z = r.walker ? r.walker.z : r.z;
+    if (Math.hypot(x - player.x, z - player.z) < SHARE_R + 150) C2.push({ x, z, yaw: r.yaw || 0, vx: 0, vz: 0 });
+  }
+  return C2;
+}
+var q6 = (v) => Math.round(v * 1e6) / 1e6;
+var q2 = (v) => Math.round(v * 100) / 100;
+function hostNpcSend(dt) {
+  if (net.role !== "host" || mode !== "world" || !W2.remotes.size) return;
+  if ((W2.npcSendT = (W2.npcSendT || 0) - dt) > 0) return;
+  W2.npcSendT = 0.25;
+  const far = (x, z) => {
+    for (const [, r] of W2.remotes) {
+      const rx = r.walker ? r.walker.x : r.x, rz = r.walker ? r.walker.z : r.z;
+      if (Math.hypot(rx - x, rz - z) < 340) return false;
+    }
+    return true;
+  };
+  const c = [], p = [];
+  for (const a of W2.traffic) {
+    const k = a.car;
+    if (a.alpha < 0.05 || far(k.x, k.z) || c.length >= 70) continue;
+    const [la, lo] = world.unproj(k.x, k.z), gy = world.heightAt(k.x, k.z);
+    c.push([a.nid, a.mi, a.ci, q6(la), q6(lo), q2(k.yaw), Math.round(a.speed * 10) / 10, (a.drug ? 1 : 0) | (a.pull ? 2 : 0) | (a.fade < 0 ? 4 : 0), Math.round(((k.y || 0) - (Number.isFinite(gy) ? gy : k.y || 0)) * 10) / 10]);
+  }
+  try {
+    for (const e of pedestrians.snapshot ? pedestrians.snapshot() : []) {
+      if (far(e[2], e[3]) || p.length >= 110) continue;
+      const [la, lo] = world.unproj(e[2], e[3]);
+      p.push([e[0], e[1], q6(la), q6(lo), q2(e[4]), Math.round(e[5] * 100) / 100, e[6]]);
+    }
+  } catch {
+  }
+  net.sendNpcs(c, p);
+}
+var mcars = /* @__PURE__ */ new Map();
+function guestNpcStep(dt) {
+  const inn = net.npcIn, host = net.role === "guest" && mode === "world" && inn && performance.now() - inn.at < 3e3 ? hostPos() : null;
+  const me = foot || player, hx = host ? host.walker ? host.walker.x : host.x : 0, hz = host ? host.walker ? host.walker.z : host.z : 0;
+  const want = !!host && Math.hypot(hx - me.x, hz - me.z) < (W2.mirror ? SHARE_R + 120 : SHARE_R) && !W2.mpMap;
+  if (want && !W2.mirror) {
+    W2.mirror = true;
+    clearTraffic();
+    try {
+      pedestrians.clear();
+    } catch {
+    }
+    W2.npcSeen = 0;
+  } else if (!want && W2.mirror) {
+    if ((W2.mirrorOff = (W2.mirrorOff || 0) + dt) >= 2) {
+      W2.mirror = false;
+      W2.mirrorOff = 0;
+      for (const id of [...mcars.keys()]) mcarDrop(id);
+      try {
+        pedestrians.clear();
+      } catch {
+      }
+      W2.mirrorPeds = [];
+      return;
+    }
+  } else W2.mirrorOff = 0;
+  if (!W2.mirror) return;
+  if (inn && inn.at !== W2.npcSeen) {
+    W2.npcSeen = inn.at;
+    const seen = /* @__PURE__ */ new Set();
+    for (const e of inn.c) {
+      if (!Array.isArray(e) || e.length < 9) continue;
+      const [id, mi, ci, la, lo, yaw, sp, fl, dy] = e;
+      if (![la, lo, yaw, sp].every(Number.isFinite)) continue;
+      seen.add(id);
+      const [x, z] = world.proj(la, lo);
+      let m = mcars.get(id);
+      if (!m) {
+        const model = TRAFFIC_MODELS[mi] || "coupe", car = new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model);
+        trafficFadePrep(car);
+        trafficDriver(car);
+        car.lamps = addLampGlows2(car);
+        if (fl & 1) try {
+          vanCargo(car.mesh, 5);
+        } catch {
+        }
+        car.x = x;
+        car.z = z;
+        car.yaw = yaw;
+        car.pitch = 0;
+        car.roll = 0;
+        car.y = world.heightAt(x, z) + (+dy || 0);
+        car.sync(0);
+        trafficSetAlpha(car, 0);
+        scene.add(car.mesh);
+        m = { car, alpha: 0, hazMats: car.fadeMats.filter((q) => q.emissive && q.emissive.r > 0.5 && q.emissive.g < 0.3 && q.emissive.b < 0.3), hazT: 0 };
+        mcars.set(id, m);
+      }
+      Object.assign(m, { tx: x, tz: z, tyaw: yaw, sp: +sp || 0, fl: fl | 0, dy: +dy || 0, gone: false });
+    }
+    for (const [id, m] of mcars) if (!seen.has(id)) m.gone = true;
+    W2.mirrorPeds = [];
+    for (const e of inn.p) {
+      if (!Array.isArray(e) || e.length < 7 || !Number.isFinite(e[2]) || !Number.isFinite(e[3])) continue;
+      const [x, z] = world.proj(e[2], e[3]);
+      const q = [e[0], e[1] | 0, x, z, +e[4] || 0, Math.max(0, Math.min(4, +e[5] || 0)), e[6] | 0];
+      q._new = true;
+      W2.mirrorPeds.push(q);
+    }
+  }
+  for (const [id, m] of mcars) {
+    const car = m.car;
+    m.alpha = Math.max(0, Math.min(1, m.alpha + (m.gone || m.fl & 4 ? -dt / TRAFFIC_FADE_OUT : dt / TRAFFIC_FADE_IN)));
+    if (m.gone && m.alpha <= 0) {
+      mcarDrop(id);
+      continue;
+    }
+    trafficSetAlpha(car, m.alpha);
+    car.lamps.visible = (W2.lamp || 0) > 0.05 && m.alpha > 0.6;
+    m.tx += Math.sin(m.tyaw) * m.sp * dt;
+    m.tz += Math.cos(m.tyaw) * m.sp * dt;
+    const k = Math.min(1, dt * 5);
+    if (Math.hypot(m.tx - car.x, m.tz - car.z) > 20) {
+      car.x = m.tx;
+      car.z = m.tz;
+    } else {
+      car.x += (m.tx - car.x) * k;
+      car.z += (m.tz - car.z) * k;
+    }
+    const dyaw = wrapA2(m.tyaw - car.yaw);
+    car.yaw += dyaw * Math.min(1, dt * 6);
+    car.steer += (Math.max(-0.6, Math.min(0.6, dyaw * 2)) - car.steer) * Math.min(1, dt * 8);
+    const gy = world.heightAt(car.x, car.z);
+    car.y = (Number.isFinite(gy) ? gy : car.y || 0) + m.dy;
+    car.vx = Math.sin(car.yaw) * m.sp;
+    car.vz = Math.cos(car.yaw) * m.sp;
+    car.sync(dt, m.sp, 0);
+    if (m.fl & 2) {
+      m.hazT += dt;
+      const on = m.hazT * 2.6 % 1 < 0.5;
+      for (const q of m.hazMats) q.emissiveIntensity = on ? 2.8 : 0.15;
+    }
+    const x = car.x, z = car.z, y = car.y || 0, px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
+    if (!foot && !ride?.riding && pd < 3.2 && pd > 0.01 && (player.y || 0) - y < 1.55 && (player.y || 0) - y > -2.5) {
+      const nx = px / pd, nz = pz / pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
+      player.x += nx * (3.2 - pd);
+      player.z += nz * (3.2 - pd);
+      const hit = player.bump(nx, nz, 0.3);
+      if (hit > 3) {
+        Audio2.thud(hit / 8);
+        camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
+      }
+      crashDamage(Math.max(0, closing), 0.8);
+      if (closing > 1.5 && performance.now() - (m.sentAt || 0) > 600) {
+        m.sentAt = performance.now();
+        net.npcEvent({ k: "car", id, c: Math.round(closing * 10) / 10 });
+      }
+      if (closing > 6 && !m.crimed) {
+        m.crimed = true;
+        police.crime("ram");
+      }
+      player.sync(0);
+    }
+    if (foot) footCarHit(x, z, y, car.yaw, m.sp, 1.15, 2.45, () => {
+    });
+  }
+}
+function mcarDrop(id) {
+  const m = mcars.get(id);
+  if (!m) return;
+  scene.remove(m.car.mesh);
+  if (m.car.drvMap) m.car.drvMap.dispose();
+  m.car.mesh.traverse((o) => {
+    if (o.isMesh && o.geometry) o.geometry.dispose();
+  });
+  for (const q of m.car.fadeMats || []) q.dispose();
+  mcars.delete(id);
+}
+function hostPos() {
+  return net.hostId ? W2.remotes.get(net.hostId) || null : null;
+}
+try {
+  pedestrians.onMirrorKill = (id) => net.npcEvent({ k: "ped", id });
+} catch {
+}
 BS("7 hitting traffic");
 var NPC_HP = 60;
 function npcHit(a, closing) {
@@ -46095,9 +46434,11 @@ function updateTraffic(dt) {
   dt = Math.min(dt, 0.05);
   const pl = trafficPlayers();
   W2.trafficSpawn -= dt;
+  if (W2.mirror) return;
   if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt(player.x, player.z)) {
     W2.trafficSpawn = 0.7;
-    spawnTraffic(pl);
+    const C2 = shareCentres();
+    spawnTraffic(pl, C2[Math.floor(Math.random() * C2.length)], Math.min(2, C2.length));
   }
   for (let i = W2.traffic.length - 1; i >= 0; i--) {
     const a = W2.traffic[i], car = a.car;
@@ -46245,7 +46586,7 @@ var camAngle = 0;
 var finishTimer = 0;
 var lastCount = -1;
 var goTimer = 0;
-var W2 = { lamp: 0, spawning: false, spawnT: 0, score: 0, dist: 0, orbs: [], streetT: 0, street: "", remotes: /* @__PURE__ */ new Map(), traffic: [], trafficSpawn: 0, combo: 0, comboT: 0 };
+var W2 = { npcId: 0, lamp: 0, spawning: false, spawnT: 0, score: 0, dist: 0, orbs: [], streetT: 0, street: "", remotes: /* @__PURE__ */ new Map(), traffic: [], trafficSpawn: 0, combo: 0, comboT: 0 };
 BS("8 screens");
 function show(id) {
   if (id === "levels" && W2.hubBrief) {
@@ -58365,8 +58706,7 @@ function tryRob() {
   return true;
 }
 function clerkStep(dt) {
-  const ref = foot || player, A = PPL.crowdAtlas && PPL.crowdAtlas();
-  if (!A) return;
+  const ref = foot || player;
   for (const p of world.pois) {
     const SH7 = p.kind === "blicks" || p.kind === "kclennys" ? p.desk : p.shop;
     if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "babka" && p.kind !== "blicks" && p.kind !== "kclennys" || !SH7 || !SH7.clerk) continue;
@@ -58375,33 +58715,29 @@ function clerkStep(dt) {
       const key = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
       let ck = clerks.get(key);
       if (near && !ck) {
-        const n = PPL.CROWD_POSES || 8, d = (p.x * 7 + p.z * 3 | 0) % A.designs.length + si * 5, mk = (pose) => {
-          const t3 = A.tex.clone();
-          t3.repeat.set(1 / A.cols, 1 / A.rows);
-          const k = Math.abs(d) * n + pose;
-          t3.offset.set(k % A.cols / A.cols, 1 - (Math.floor(k / A.cols) + 1) / A.rows);
-          t3.needsUpdate = true;
-          return t3;
-        };
-        const calm = mk(p.kind === "fuel" ? 3 : 0), up = mk(n - 1), m = new THREE65.SpriteMaterial({ map: calm, alphaTest: 0.5, fog: true }), sp = new THREE65.Sprite(m), H2 = 1.9;
-        sp.center.set(0.5, 0.04);
-        sp.scale.set(H2, H2, 1);
-        const [x, z] = shopW(p, spots2[si][0], spots2[si][1]);
-        sp.position.set(x, SH7.y + 0.08, z);
-        scene.add(sp);
-        ck = { sp, calm, up, p, scared: 0 };
+        const seed2 = (p.x * 7 + p.z * 3 | 0) + si * 7919, o = ownerSprite(seed2);
+        if (!o) continue;
+        const sp = o.sp, [x, z] = shopW(p, spots2[si][0], spots2[si][1]);
+        sp.position.set(x, SH7.y + 0.04, z);
+        const tl = SH7.till ? Array.isArray(SH7.till[0]) ? SH7.till[Math.min(si, SH7.till.length - 1)] : SH7.till : null;
+        if (sp.userData.pu) {
+          if (tl && (si === 0 || Array.isArray(SH7.till[0]))) {
+            const [tx2, tz] = shopW(p, tl[0], tl[1]);
+            sp.userData.pu.face = sp.userData.pu.yaw = Math.atan2(tx2 - x, tz - z);
+          }
+          sp.userData.pu.first = true;
+        }
+        ck = { sp, T: o.T, p, scared: 0 };
         clerks.set(key, ck);
       } else if (!near && ck) {
         scene.remove(ck.sp);
         ck.sp.material.dispose();
-        ck.calm.dispose();
-        ck.up.dispose();
         clerks.delete(key);
         continue;
       }
       if (!ck) continue;
       if (ck.scared > 0) ck.scared -= dt;
-      const want = ck.scared > 0 ? ck.up : ck.calm;
+      const want = ck.scared > 0 ? ck.T.panic : ck.T.stand;
       if (ck.sp.material.map !== want) {
         ck.sp.material.map = want;
         ck.sp.material.needsUpdate = true;
@@ -60127,7 +60463,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel, run = Math.max(0, Math.min(1, (foot.sp - 2.2) / 3.5));
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.jy] };
+    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.jy, foot.room ? 1 : 0] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -60143,7 +60479,7 @@ function vrNet() {
     const loc2 = (p) => p ? [(p.x - _vpH.x) * c - (p.z - _vpH.z) * sn, p.y - _vpH.y, (p.x - _vpH.x) * sn + (p.z - _vpH.z) * c] : [0, -9, 0];
     const [la, lo] = world.unproj(_vpH.x, _vpH.z);
     const fi = food.held ? ITEMS.findIndex((m) => m.id === food.held) + 1 : 0, gi = handIdx();
-    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo] };
+    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, 0, foot.room ? 1 : 0] };
   }
   const mesh = vr.rig.parent;
   if (!mesh || mesh === scene) return {};
@@ -60178,6 +60514,22 @@ function poseVR(d, mesh, vp, st, dt) {
   d.steer = null;
   d.setArms(T3[0] || T3[1] ? T3 : null);
 }
+function roomAt(x, z) {
+  for (const p of world.pois) {
+    const R4 = p.shop;
+    if (!R4 || !R4.room || Math.abs(p.x - x) > 80 || Math.abs(p.z - z) > 80) continue;
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    if (Math.abs(lx - R4.x) < R4.w / 2 + 1.5 && Math.abs(lz - R4.z) < R4.d / 2 + 1.5) return p;
+  }
+  return null;
+}
+function walkerGround(x, z, fw, y) {
+  if (fw && fw[3]) {
+    const p = roomAt(x, z);
+    if (p) return p.shop.y;
+  }
+  return groundAt(x, z, y == null ? void 0 : y + 0.7);
+}
 function walkerStep(r, id, look, vp, fw, dt) {
   if (!look || !vp || !fw) {
     if (r.walker) {
@@ -60206,7 +60558,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     });
     scene.add(d2.g);
     const [x, z] = projLL(fw[0], fw[1]);
-    r.walker = { d: d2, sig, x, z, y: groundAt(x, z), h: vp[1], ph: 0, sp: 0, st: {} };
+    r.walker = { d: d2, sig, x, z, y: walkerGround(x, z, fw, null), h: vp[1], ph: 0, sp: 0, st: {} };
   }
   const W22 = r.walker, d = W22.d, [tx2, tz] = projLL(fw[0], fw[1]), k = 1 - Math.exp(-dt * 8);
   const ox = W22.x, oz = W22.z;
@@ -60221,8 +60573,11 @@ function walkerStep(r, id, look, vp, fw, dt) {
   W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
   W22.ph += W22.sp * dt * 3.2;
   W22.h += wrapA2(vp[1] - W22.h) * k;
-  const gy = groundAt(W22.x, W22.z, W22.y + 0.7);
-  if (Number.isFinite(gy)) W22.y += (gy - W22.y) * Math.min(1, dt * 10);
+  const gy = walkerGround(W22.x, W22.z, fw, W22.y);
+  if (Number.isFinite(gy)) {
+    if (Math.abs(gy - W22.y) > 8) W22.y = gy;
+    else W22.y += (gy - W22.y) * Math.min(1, dt * 10);
+  }
   const eye2 = Math.max(0.9, Math.min(1.9, vp[3] || 1.62));
   d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(4, fw[2] || 0)), W22.z);
   d.g.rotation.set(0, W22.h, 0);
@@ -62197,6 +62552,16 @@ net.onEvent = (type, data) => {
     Audio2.chime(9);
     return;
   }
+  if (type === "npcev") {
+    try {
+      if (data.k === "car") {
+        const a = W2.traffic.find((t2) => t2.nid === data.id);
+        if (a) npcHit(a, data.c);
+      } else if (data.k === "ped") pedestrians.kill && pedestrians.kill(data.id);
+    } catch {
+    }
+    return;
+  }
   if (type === "shot") {
     try {
       if (mode === "world" && wfx) {
@@ -63856,6 +64221,15 @@ function frame(now) {
     world.buildBudget = W2.spawning ? 40 : vr.presenting ? 4 : 7;
     world.update(player.x, player.z, player.vx || 0, player.vz || 0);
     updateTraffic(dt);
+    try {
+      hostNpcSend(dt);
+      guestNpcStep(dt);
+    } catch (e) {
+      if (!W2.npcErr) {
+        W2.npcErr = 1;
+        console.warn("[overpass] shared npcs:", e);
+      }
+    }
     try {
       if (paused || W2.spawning || W2.sink) Audio2.siren && Audio2.siren(0);
       else police.update(dt, !!S.police && !ride?.riding && !garage?.busy);
