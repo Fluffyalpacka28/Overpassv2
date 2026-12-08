@@ -19532,6 +19532,86 @@ function deptSign(acc, M2, i, x, y, z) {
     push(acc, "kclDept", g, "#ffffff", M2, x, y, z + (ry ? -0.01 : 0.01), 0, ry);
   }
 }
+var BARN = { W: 14, D: 20, door: 5.2, H: 5, car: [0, -1.5], pallet: [-3.2, -4.6], silo: [10, -5] };
+function barnLayout() {
+  const { W: W3, D, door } = BARN, T3 = 0.3, F2 = D / 2;
+  return { walls: [[0, -F2 + T3 / 2, W3, T3], [-W3 / 2 + T3 / 2, 0, T3, D], [W3 / 2 - T3 / 2, 0, T3, D], [-(W3 / 2 + door / 2) / 2, F2 - T3 / 2, W3 / 2 - door / 2, T3], [(W3 / 2 + door / 2) / 2, F2 - T3 / 2, W3 / 2 - door / 2, T3], [BARN.silo[0], BARN.silo[1], 3.6, 3.6], [-W3 / 2 + 1.4, -F2 + 2.2, 2.2, 3.2]] };
+}
+function barnModel(acc, M2) {
+  const { W: W3, D, door, H: H2 } = BARN, F2 = D / 2, red = "#a5302a", white = "#f1ece2", roof = "#4b4643", wood = "#7a5232", hay = "#d8b75a";
+  for (const [x, z, w2, d] of barnLayout().walls.slice(0, 5)) B(acc, "solid", M2, w2, H2, d, x, H2 / 2, z, red);
+  B(acc, "solid", M2, door, 1, 0.3, 0, H2 - 0.5, F2 - 0.15, red);
+  const r1 = 2.4, r2 = 2, half = W3 / 2;
+  for (const s of [-1, 1]) {
+    B(acc, "solid", M2, 3.9, 0.18, D + 0.8, s * (half - 1.45), H2 + 1.15, 0, roof, 0, s * -1);
+    B(acc, "solid", M2, 4.6, 0.18, D + 0.8, s * (half - 4.9), H2 + r1 + 0.7, 0, roof, 0, s * -0.32);
+  }
+  for (const z of [-F2 + 0.15, F2 - 0.15]) {
+    B(acc, "solid", M2, W3 - 1.4, r1, 0.3, 0, H2 + r1 / 2, z, red);
+    B(acc, "solid", M2, W3 - 6.2, r2, 0.3, 0, H2 + r1 + r2 / 2 - 0.2, z, red);
+    B(acc, "solid", M2, 2.2, 0.8, 0.32, 0, H2 + r1 + 0.4, z, white);
+  }
+  for (const z of [-F2, F2]) {
+    B(acc, "solid", M2, W3 + 0.1, 0.2, 0.34, 0, H2 - 0.05, z, white);
+    for (const x of [-half, half]) B(acc, "solid", M2, 0.22, H2, 0.34, x, H2 / 2, z, white);
+  }
+  for (const s of [-1, 1]) {
+    const cx = s * (door / 2 + 1.35);
+    B(acc, "solid", M2, 2.6, H2 - 1.1, 0.12, cx, (H2 - 1.1) / 2, F2 + 0.12, red);
+    B(acc, "solid", M2, 2.6, 0.14, 0.14, cx, 0.2, F2 + 0.2, white);
+    B(acc, "solid", M2, 2.6, 0.14, 0.14, cx, H2 - 1.25, F2 + 0.2, white);
+    B(acc, "solid", M2, 3.6, 0.14, 0.14, cx, (H2 - 1.1) / 2, F2 + 0.2, white, 0, 0.82 * s);
+    B(acc, "solid", M2, 3.6, 0.14, 0.14, cx, (H2 - 1.1) / 2, F2 + 0.2, white, 0, -0.82 * s);
+  }
+  B(acc, "glow", M2, W3 - 0.6, 0.06, D - 0.6, 0, 0.03, 0, "#6e5c3e");
+  B(acc, "glow", M2, W3 - 0.7, H2 - 0.1, 0.04, 0, H2 / 2, -F2 + 0.34, "#5a3e2c");
+  for (const sx of [-1, 1]) B(acc, "glow", M2, 0.04, H2 - 0.1, D - 0.7, sx * (W3 / 2 - 0.34), H2 / 2, 0, "#5a3e2c");
+  for (const sx of [-1, 1]) B(acc, "glow", M2, (W3 - door) / 2 - 0.5, H2 - 0.1, 0.04, sx * (door / 2 + ((W3 - door) / 2 - 0.5) / 2 + 0.1), H2 / 2, F2 - 0.34, "#5a3e2c");
+  B(acc, "glow", M2, W3 - 0.7, 0.04, D - 0.7, 0, H2 - 0.05, 0, "#4a3324");
+  for (const z of [-4, 2, 7]) {
+    B(acc, "solid", M2, 0.02, 0.8, 0.02, 0, H2 - 0.45, z, "#1c1d22");
+    B(acc, "glow", M2, 0.18, 0.22, 0.18, 0, H2 - 0.95, z, "#ffe9a8");
+  }
+  B(acc, "solid", M2, W3 - 0.6, 0.2, 6, 0, H2 - 1.6, -F2 + 3.3, wood);
+  for (let i = 0; i < 6; i++) B(acc, "solid", M2, 0.1, 0.1, 1, -W3 / 2 + 0.9 + i * 0.03, 0.5 + i * 0.55, -F2 + 6.5, wood);
+  for (let i = 0; i < 9; i++) {
+    const x = -W3 / 2 + 1.2 + i % 6 * 1.25, y = H2 - 1.5 + 0.35 + Math.floor(i / 6) * 0.5;
+    B(acc, "solid", M2, 1.1, 0.5, 0.6, x, y, -F2 + 1.2 + i % 2 * 0.7, hay);
+  }
+  for (const [x, z, n] of [[-W3 / 2 + 1.4, -F2 + 1.4, 3], [-W3 / 2 + 1.4, -F2 + 3, 2]]) for (let k = 0; k < n; k++) B(acc, "solid", M2, 2.2, 0.55, 1.1, x, 0.28 + k * 0.55, z, hay);
+  B(acc, "solid", M2, 0.7, 0.9, 3.2, W3 / 2 - 0.7, 0.45, -2, wood);
+  B(acc, "solid", M2, 0.4, 0.5, 0.3, W3 / 2 - 0.7, 1.15, -2.6, "#5a5d62");
+  {
+    const [sx, sz] = BARN.silo, g = new THREE7.CylinderGeometry(1.8, 1.8, 11, 18);
+    push(acc, "solid", g, "#c9c6bd", M2, sx, 5.5, sz);
+    const d2 = new THREE7.SphereGeometry(1.85, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    push(acc, "solid", d2, "#8a9096", M2, sx, 11, sz);
+    for (let y = 1.5; y < 11; y += 1.6) push(acc, "solid", new THREE7.CylinderGeometry(1.83, 1.83, 0.08, 18), "#9a978f", M2, sx, y, sz);
+  }
+  {
+    const tx2 = -W3 / 2 - 3.2, tz = F2 - 3, G3 = "#2f7d32";
+    B(acc, "solid", M2, 1.4, 1, 2.6, tx2, 1.2, tz, G3);
+    B(acc, "solid", M2, 1.2, 1.1, 1.1, tx2, 2.2, tz - 0.6, "#2a2c30");
+    B(acc, "solid", M2, 1.3, 0.08, 1.3, tx2, 2.8, tz - 0.6, G3);
+    B(acc, "solid", M2, 0.1, 0.9, 0.1, tx2 + 0.3, 2.2, tz + 0.9, "#3b3f46");
+    for (const s of [-1, 1]) {
+      B(acc, "solid", M2, 0.45, 1.5, 1.5, tx2 + s * 0.95, 0.75, tz - 0.7, "#1c1d22");
+      B(acc, "solid", M2, 0.3, 0.9, 0.9, tx2 + s * 0.8, 0.45, tz + 1.1, "#1c1d22");
+      B(acc, "solid", M2, 0.46, 0.55, 0.55, tx2 + s * 0.96, 0.75, tz - 0.7, "#e8c547");
+    }
+  }
+}
+function cornRows(acc, M2, rows, ground2) {
+  let k = 0;
+  for (const [x0, x1, z] of rows) {
+    for (let x = x0; x < x1 - 0.5; x += 3) {
+      const w2 = Math.min(3, x1 - x), h = 2 + k++ * 7919 % 5 * 0.1, y = ground2(x + w2 / 2, z), cx = x + w2 / 2;
+      B(acc, "solid", M2, w2, 0.95, 0.55, cx, y + 0.48, z, "#4f7f2c");
+      B(acc, "solid", M2, w2, h - 0.9, 0.24, cx, y + 0.9 + (h - 0.9) / 2, z, "#6f9a3a");
+      B(acc, "solid", M2, w2, 0.18, 0.12, cx, y + h + 0.05, z, "#d9c26a");
+    }
+  }
+}
 
 // js/garage.js
 var GARAGE_COST = 1e4;
@@ -26089,6 +26169,7 @@ var World = class {
     this.interiors = [];
     this.dumpsters = [];
     this.police = [];
+    this.farms = [];
     this.flats = /* @__PURE__ */ new Map();
     this.flatOrig = /* @__PURE__ */ new Map();
     this.pavedPads = [];
@@ -26402,6 +26483,7 @@ var World = class {
     this.interiors = [];
     this.dumpsters = [];
     this.police = [];
+    this.farms = [];
     INTERIOR.uInN.value = 0;
     this.roadCells.clear();
     this.railCells.clear();
@@ -26503,6 +26585,7 @@ var World = class {
     this.clearZones = this.clearZones.filter((z) => z.tile !== t2.key);
     this.interiors = this.interiors.filter((r) => r.tile !== t2.key);
     this.dumpsters = this.dumpsters.filter((d) => d.tile !== t2.key);
+    this.farms = (this.farms || []).filter((f) => f.tile !== t2.key);
     for (const d of this.police) if (d.tile === t2.key) this.removePaved(d.key);
     this.police = this.police.filter((d) => d.tile !== t2.key);
     if (this.bougies) {
@@ -26821,7 +26904,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -26846,7 +26929,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green/.test(t2.landuse || "") || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(t2.highway || t2.building || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -27292,7 +27375,13 @@ var World = class {
     } catch (e) {
       console.warn("[overpass] parks", e);
     }
-    if (pois.length || ways.atms && ways.atms.length || dumps.length || ways.police && ways.police.length || boug.length) {
+    let farms = [];
+    try {
+      farms = partial ? [] : this.farmSpots(t2, ways);
+    } catch (e) {
+      console.warn("[overpass] farms", e);
+    }
+    if (pois.length || ways.atms && ways.atms.length || dumps.length || ways.police && ways.police.length || boug.length || farms.length) {
       const acc = {};
       for (const p of pois) {
         if (p.kind === "traffic_light" || p.kind === "road_sign") continue;
@@ -27316,6 +27405,11 @@ var World = class {
         if (boug.length) this.placeBougie(t2, boug, bougBld, acc);
       } catch (e) {
         console.warn("[overpass] bougie", e);
+      }
+      for (const f of farms) try {
+        this.placeFarm(t2, f, acc);
+      } catch (e) {
+        console.warn("[overpass] farm", e);
       }
       for (const d of dumps) {
         if (this.collide(d.x, d.z, 0.9)) continue;
@@ -28462,6 +28556,113 @@ var World = class {
       desk: { clerk: L.clerks, till: L.till, w: L.counter[2], y: base },
       kcl: { fit: L.fit, kiosks: L.kiosks, y: base, s0: L.s0, s1: L.s1, W: L.W }
     });
+  }
+  // farms: every farmyard gets a barn at its back (away from the road) with corn fields behind; big fields with no farmyard mapped
+  // near them get one too, at the field's road edge. At most three a tile.
+  farmSpots(t2, ways) {
+    const x0 = t2.i * TILE, z0 = t2.j * TILE, out = [], yards = [];
+    const polyOf = (w2) => w2.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
+    const cen = (P) => {
+      let a = 0, b = 0;
+      for (const [x, z] of P) {
+        a += x;
+        b += z;
+      }
+      return [a / P.length, b / P.length];
+    };
+    for (const w2 of ways) {
+      if (w2.tags.landuse !== "farmyard" || !w2.geom || w2.geom.length < 4) continue;
+      const P = polyOf(w2), [cx, cz] = cen(P);
+      yards.push([cx, cz]);
+      if (cx < x0 || cx >= x0 + TILE || cz < z0 || cz >= z0 + TILE) continue;
+      if (Math.abs(polyArea2(P)) < 600) continue;
+      out.push({ id: w2.id, P, cx, cz, yard: true });
+    }
+    for (const w2 of ways) {
+      if (w2.tags.landuse !== "farmland" || !w2.geom || w2.geom.length < 4) continue;
+      const P = polyOf(w2), [cx, cz] = cen(P);
+      if (cx < x0 || cx >= x0 + TILE || cz < z0 || cz >= z0 + TILE) continue;
+      if (Math.abs(polyArea2(P)) < 25e3) continue;
+      if (yards.some(([a, b]) => Math.hypot(a - cx, b - cz) < 400)) continue;
+      out.push({ id: w2.id, P, cx, cz, yard: false });
+    }
+    const res = [];
+    for (const f of out) {
+      if (res.length >= 3) break;
+      if (this.farms.some((o) => o.key === "farm:" + f.id)) continue;
+      const nr = this.nearRoad(f.cx, f.cz, 12);
+      let bx = 0, bz = 1;
+      if (nr) {
+        const dx = f.cx - nr.px, dz = f.cz - nr.pz, L = Math.hypot(dx, dz);
+        if (L > 1) {
+          bx = dx / L;
+          bz = dz / L;
+        }
+      }
+      let ext = 0;
+      for (const [x, z] of f.P) ext = Math.max(ext, (x - f.cx) * bx + (z - f.cz) * bz);
+      const yaw = Math.atan2(-bx, -bz), roadD = nr ? Math.hypot(f.cx - nr.px, f.cz - nr.pz) - nr.seg.hw : 40;
+      const along = f.yard ? Math.max(0, Math.min(ext - BARN.D / 2 - 2, 30)) : -Math.max(0, Math.min(60, roadD - 24));
+      let spot2 = null;
+      for (const sd of [0, 18, -18, 36, -36]) {
+        const x = f.cx + bx * along + bz * sd, z = f.cz + bz * along - bx * sd;
+        if (this.farmFree(x, z, yaw)) {
+          spot2 = { x, z };
+          break;
+        }
+      }
+      if (spot2) res.push({ ...f, x: spot2.x, z: spot2.z, yaw });
+    }
+    return res;
+  }
+  farmFree(cx, cz, yaw) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), w2 = BARN.W + 18, d = BARN.D + 6;
+    for (let lx = -w2 / 2 + 2; lx <= w2 / 2; lx += 2.5) for (let lz = -d / 2; lz <= d / 2; lz += 2.5) {
+      const x = cx + (lx + 2) * c + lz * s, z = cz - (lx + 2) * s + lz * c;
+      if (this.water.inside(x, z) || this.onRoad(x, z, 1.5) || this.inBuilding(x, z)) return false;
+    }
+    return true;
+  }
+  placeFarm(t2, f, acc) {
+    const key = "farm:" + f.id, c = Math.cos(f.yaw), s = Math.sin(f.yaw), toW = (lx, lz) => [f.x + lx * c + lz * s, f.z - lx * s + lz * c];
+    let fl = null;
+    try {
+      fl = this.flattenPad(key, f.x, f.z, f.yaw, BARN.W + 2, BARN.D + 2);
+    } catch (e) {
+    }
+    const base = fl ? fl.y : this.elev.at(f.x, f.z);
+    const M2 = new THREE24.Matrix4().makeRotationY(f.yaw).setPosition(f.x, base, f.z);
+    barnModel(acc, M2);
+    for (const [x, z, w2, d] of barnLayout().walls) {
+      const poly = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => toW(x + a, z + b)), bb = bbOf(poly);
+      this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: base + 12, tile: t2.key }, t2);
+    }
+    this.addPaved(key, f.x, f.z, f.yaw, BARN.W, BARN.D);
+    this.pruneTreesIn([toW(-BARN.W / 2 - 6, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, BARN.D / 2 + 4), toW(-BARN.W / 2 - 6, BARN.D / 2 + 4)]);
+    const rows = [], FW2 = 56, FD2 = 44, fz0 = -BARN.D / 2 - 4;
+    for (let z = fz0; z > fz0 - FD2; z -= 1.25) {
+      let run = null;
+      for (let x = -FW2 / 2; x <= FW2 / 2; x += 3) {
+        const [wx, wz] = toW(x, z), ok = !this.onRoad(wx, wz, 1.2) && !this.water.inside(wx, wz) && !this.inBuilding(wx, wz);
+        if (ok) {
+          if (!run) run = [x, x];
+          run[1] = x + 3;
+        } else if (run) {
+          rows.push([run[0], run[1], z]);
+          run = null;
+        }
+      }
+      if (run) rows.push([run[0], run[1], z]);
+    }
+    cornRows(acc, M2, rows, (lx, lz) => {
+      const [wx, wz] = toW(lx, lz);
+      return this.elev.at(wx, wz) - base;
+    });
+    this.pruneTreesIn([toW(-FW2 / 2, fz0), toW(FW2 / 2, fz0), toW(FW2 / 2, fz0 - FD2), toW(-FW2 / 2, fz0 - FD2)]);
+    let h = f.id * 2654435761 >>> 0;
+    h = (h ^ h >>> 13) >>> 0;
+    const [cx, cz] = toW(BARN.car[0], BARN.car[1]), [px, pz] = toW(BARN.pallet[0], BARN.pallet[1]);
+    this.farms.push({ key, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, pallet: { x: px, z: pz } });
   }
   renderWater(t2) {
     if (t2.waterMesh) {
@@ -36229,7 +36430,7 @@ var PhoneOS = class {
     };
     this.card(20, y, 500, 150, 0.7);
     this.txt("🎒 In your bag", 44, y + 44, 24, "rgba(255,255,255,.75)", 300, "left", 700);
-    this.txt(String(S2.bag), 496, y + 46, 30, "#fff", 120, "right", 800);
+    this.txt(S2.weed ? `${S2.bag} (${S2.weed} 🌿)` : String(S2.bag), 496, y + 46, 30, "#fff", 200, "right", 800);
     this.txt("🚐 In this van", 44, y + 88, 24, "rgba(255,255,255,.75)", 300, "left", 700);
     this.txt(S2.van == null ? "–" : String(S2.van), 496, y + 90, 30, "#fff", 120, "right", 800);
     this.txt("🏠 At your garages", 44, y + 132, 24, "rgba(255,255,255,.75)", 300, "left", 700);
@@ -36250,7 +36451,7 @@ var PhoneOS = class {
         y += 22;
       }
     }
-    this.btn(20, y, 500, 70, `🚓 GPS · Police station · $${S2.police}/brick`, op("police"), "#2b4fa8", 24, S2.carry > 0);
+    this.btn(20, y, 500, 70, `🚓 Police · $${S2.police}/brick${S2.weedPay ? ` · $${S2.weedPay}/🌿` : ""}`, op("police"), "#2b4fa8", 24, S2.carry > 0);
     y += 82;
     this.btn(20, y, 500, 70, S2.garages ? "🏠 GPS · Stash it at my garage" : "🏠 Build a garage to stash it", op("garage"), "#5a4bb0", 24, S2.garages > 0 && S2.carry > 0);
     y += 92;
@@ -44549,7 +44750,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07o";
+var GAME_VER = "2026.12.07p";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -55220,6 +55421,11 @@ function footEnter(force, anim = !force) {
       restoreOwnCar();
       return footEnter(true, true);
     }
+    const bc = barnCarNear(4.2);
+    if (bc) {
+      takeBarnCar(bc);
+      return footEnter(true, true);
+    }
     const a = nearNpcCar(4.2);
     if (a) {
       if (a.drug && !a.disabled) {
@@ -56450,8 +56656,10 @@ var DRUG_VAN_P = 0.1;
 var BRICK_PAY = 400;
 var VAN_PAY = 2500;
 var VAN_DOOR_OPEN = 2.5;
+var WEED_PAY = 140;
+var WEED_K = 0.35;
 var VAN_SLOTS = [[-0.36, -2.32, 0], [0, -2.32, 0], [0.36, -2.32, 0], [-0.18, -2.02, 0], [0.18, -2.02, 0], [-0.18, -2.32, 1], [0.18, -2.32, 1]];
-var duffel = { n: 0, mesh: null };
+var duffel = { n: 0, w: 0, mesh: null };
 var vanCargos = /* @__PURE__ */ new Set();
 var brickTex = null;
 function brickTexture() {
@@ -56491,6 +56699,55 @@ function brickTexture() {
   brickTex.anisotropy = 4;
   return brickTex;
 }
+var leafTex = null;
+function leafTexture() {
+  if (leafTex) return leafTex;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const x = c.getContext("2d");
+  x.fillStyle = "#4f7d3a";
+  x.fillRect(0, 0, 256, 192);
+  x.globalAlpha = 0.18;
+  for (let i = 0; i < 40; i++) {
+    x.fillStyle = i % 2 ? "#bfe3a5" : "#24401a";
+    x.fillRect(Math.random() * 256, Math.random() * 192, 30 + Math.random() * 60, 2 + Math.random() * 3);
+  }
+  x.globalAlpha = 1;
+  x.fillStyle = "#f4f1e6";
+  x.fillRect(14, 24, 228, 144);
+  x.strokeStyle = "#2f6b2a";
+  x.lineWidth = 6;
+  x.strokeRect(17, 27, 222, 138);
+  x.save();
+  x.translate(64, 96);
+  x.fillStyle = "#2f8a3a";
+  for (let k = -3; k <= 3; k++) {
+    x.save();
+    x.rotate(k * 0.42);
+    x.beginPath();
+    x.ellipse(0, -30 + Math.abs(k) * 5, 7 - Math.abs(k), 34 - Math.abs(k) * 6, 0, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
+  }
+  x.fillRect(-2, 0, 4, 30);
+  x.restore();
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#2f6b2a";
+  x.font = "900 30px Arial, sans-serif";
+  x.fillText("ILLICIT", 170, 64, 140);
+  x.font = "900 24px Arial, sans-serif";
+  x.fillText("SUBSTANCE", 170, 96, 140);
+  x.fillStyle = "#111";
+  x.font = "900 20px Arial, sans-serif";
+  x.fillText("(GREEN LEAF)", 170, 128, 140);
+  leafTex = new THREE65.CanvasTexture(c);
+  leafTex.colorSpace = THREE65.SRGBColorSpace;
+  leafTex.anisotropy = 4;
+  return leafTex;
+}
+var pkgWord = (n, w2) => [n ? `${n} BRICK${n > 1 ? "S" : ""}` : "", w2 ? `${w2} GREEN LEAF` : ""].filter(Boolean).join(" + ");
 function vanCargo(mesh, n) {
   const body = mesh.userData.body, white = new THREE65.MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.45, metalness: 0.15 }), dark = new THREE65.MeshStandardMaterial({ color: "#2a2c30", roughness: 0.9 }), glass = new THREE65.MeshStandardMaterial({ color: "#16222e", roughness: 0.05, metalness: 0.7 });
   const g = new THREE65.Group();
@@ -56880,7 +57137,7 @@ function vanCargoStep(dt) {
       hudMsg(`🚐 A WHITE VAN · ${c.a.disabled ? "GO ROUND THE BACK" + (vr.presenting ? " AND OPEN IT" : matchMedia("(pointer:coarse)").matches ? " · 🎒" : " · B") : "RAM IT OR SHOOT IT TILL IT STOPS"}`, 2400);
     }
   }
-  const want = !!(foot && myWalker && (duffel.n > 0 || foot.van || vr.presenting && vrVan[0].c));
+  const want = !!(foot && myWalker && (duffel.n + duffel.w > 0 || foot.van || vr.presenting && vrVan[0].c));
   if (want) {
     const m = duffelMesh();
     if (m.parent !== myWalker.d.g) {
@@ -57278,7 +57535,7 @@ function inBay(p, x, z) {
 }
 function policeDropStep(dt) {
   if (mode !== "world" || !world.police || !world.police.length) return;
-  const vanC = !foot && player.mesh.userData.drug && player.mesh.userData.drug.n > 0 ? player.mesh.userData.drug : null, carry = duffel.n + (vanC ? vanC.n : 0);
+  const vanC = !foot && player.mesh.userData.drug && player.mesh.userData.drug.n > 0 ? player.mesh.userData.drug : null, carry = duffel.n + duffel.w + (vanC ? vanC.n : 0);
   if (!carry) return;
   const x = foot ? foot.x : player.x, z = foot ? foot.z : player.z;
   for (const p of world.police) {
@@ -57307,6 +57564,11 @@ function handIn(p, vanC) {
     pay2 += duffel.n * BRICK_PAY;
     what.push(`${duffel.n} BRICK${duffel.n > 1 ? "S" : ""}`);
     duffel.n = 0;
+  }
+  if (duffel.w) {
+    pay2 += duffel.w * WEED_PAY;
+    what.push(`${duffel.w} GREEN LEAF`);
+    duffel.w = 0;
   }
   if (vanC) {
     pay2 += VAN_PAY + vanC.n * BRICK_PAY;
@@ -57350,7 +57612,7 @@ function handIn(p, vanC) {
   camShake = Math.max(camShake, 0.15);
   hudMsg(`🚓 HANDED IN ${what.join(" + ")} · +$${pay2.toLocaleString()}${vanC ? " · YOUR CAR WAS BROUGHT ROUND" : ""}`, 3600);
   try {
-    phoneOS && phoneOS.notify(`🚓 The police paid you $${pay2.toLocaleString()} for the cocaine`, true);
+    phoneOS && phoneOS.notify(`🚓 The police paid you $${pay2.toLocaleString()} for the stuff`, true);
   } catch {
   }
 }
@@ -57367,31 +57629,42 @@ var stash = (() => {
     return {};
   }
 })();
+var stashW = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem("osm.stashw.v1") || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+})();
 var saveStash = () => {
   try {
     localStorage.setItem(STASH_KEY, JSON.stringify(stash));
+    localStorage.setItem("osm.stashw.v1", JSON.stringify(stashW));
   } catch {
   }
 };
 try {
   duffel.n = Math.max(0, Math.min(99, +localStorage.getItem(DUFFEL_KEY) || 0));
+  duffel.w = Math.max(0, Math.min(99, +localStorage.getItem("osm.duffelw.v1") || 0));
 } catch {
 }
 var saveDuffel = () => {
   try {
     localStorage.setItem(DUFFEL_KEY, String(duffel.n));
+    localStorage.setItem("osm.duffelw.v1", String(duffel.w));
   } catch {
   }
 };
 var deal = null;
-var stashTotal = () => Object.entries(stash).reduce((a, [id, n]) => a + (garage && garage.mine.some((g) => g.i === id) ? n | 0 : 0), 0);
+var stashTotal = () => [stash, stashW].reduce((t2, S2) => t2 + Object.entries(S2).reduce((a, [id, n]) => a + (garage && garage.mine.some((g) => g.i === id) ? n | 0 : 0), 0), 0);
 function myVanCargo() {
   const c = player.mesh && player.mesh.userData.drug;
   return c && ownCar ? c : null;
 }
 function carrying() {
   const c = !foot ? myVanCargo() : null;
-  return duffel.n + (c ? c.n : 0);
+  return duffel.n + duffel.w + (c ? c.n : 0);
 }
 function garageHere(pad3 = 4) {
   if (!garage) return null;
@@ -57463,11 +57736,13 @@ async function garageGps() {
   hudMsg(`🏠 GPS · ${(best.n || "YOUR GARAGE").toUpperCase()} · ${bd < 1e3 ? Math.round(bd) + " M" : (bd / 1e3).toFixed(1) + " KM"} · DRIVE OR WALK IN TO STASH IT`, 3e3);
 }
 function stashStore(h) {
-  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0);
-  if (!n) return "Nothing to stash";
+  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0), w2 = duffel.w;
+  if (!n && !w2) return "Nothing to stash";
   stash[h.g.i] = (stash[h.g.i] | 0) + n;
+  stashW[h.g.i] = (stashW[h.g.i] | 0) + w2;
   saveStash();
   duffel.n = 0;
+  duffel.w = 0;
   saveDuffel();
   if (c && c.n) {
     let k = c.n;
@@ -57487,24 +57762,26 @@ function stashStore(h) {
     Audio2.chime(7);
   } catch {
   }
-  const m = `🏠 STASHED ${n} BRICK${n > 1 ? "S" : ""} AT ${(h.g.n || "YOUR GARAGE").toUpperCase()} · ${stash[h.g.i]} THERE NOW`;
+  const m = `🏠 STASHED ${pkgWord(n, w2)} AT ${(h.g.n || "YOUR GARAGE").toUpperCase()} · ${(stash[h.g.i] | 0) + (stashW[h.g.i] | 0)} THERE NOW`;
   hudMsg(m, 2800);
-  return `Stashed ${n} · ${stash[h.g.i]} here now`;
+  return `Stashed ${n + w2} · ${(stash[h.g.i] | 0) + (stashW[h.g.i] | 0)} here now`;
 }
 function stashTake(h) {
   if (!foot) return "Get out of the car first";
-  const n = stash[h.g.i] | 0;
-  if (!n) return "Nothing stashed here";
+  const n = stash[h.g.i] | 0, w2 = stashW[h.g.i] | 0;
+  if (!n && !w2) return "Nothing stashed here";
   stash[h.g.i] = 0;
+  stashW[h.g.i] = 0;
   saveStash();
   duffel.n += n;
+  duffel.w += w2;
   saveDuffel();
   try {
     Audio2.thud && Audio2.thud(0.15);
   } catch {
   }
-  hudMsg(`🎒 ${n} BRICK${n > 1 ? "S" : ""} INTO YOUR BAG · ${duffel.n} IN IT`, 2200);
-  return `${n} into your bag`;
+  hudMsg(`🎒 ${pkgWord(n, w2)} INTO YOUR BAG · ${duffel.n + duffel.w} IN IT`, 2200);
+  return `${n + w2} into your bag`;
 }
 function pileNear() {
   if (!foot || foot.anim || !garage) return null;
@@ -57512,12 +57789,12 @@ function pileNear() {
     const o = garage.objs.get("me:" + g.i);
     if (!o) continue;
     const [px, pz] = garage.toWorld(o, -3.3, -6.05);
-    if (Math.hypot(foot.x - px, foot.z - pz) < 1.9 && (duffel.n || stash[g.i])) return { g, o };
+    if (Math.hypot(foot.x - px, foot.z - pz) < 1.9 && (duffel.n || duffel.w || stash[g.i] || stashW[g.i])) return { g, o };
   }
   return null;
 }
 function pileUse(h) {
-  if (duffel.n) stashStore(h);
+  if (duffel.n || duffel.w) stashStore(h);
   else stashTake(h);
   return true;
 }
@@ -57525,7 +57802,7 @@ var stashVis = /* @__PURE__ */ new Map();
 function stashVisStep() {
   if (!garage) return;
   for (const g of garage.mine) {
-    const o = garage.objs.get("me:" + g.i), n = Math.min(45, stash[g.i] | 0), v = stashVis.get(g.i);
+    const o = garage.objs.get("me:" + g.i), nc = Math.min(45, stash[g.i] | 0), nw = Math.min(45 - nc, stashW[g.i] | 0), n = nc + nw, v = stashVis.get(g.i);
     if (!o) {
       if (v) {
         v.g.parent && v.g.parent.remove(v.g);
@@ -57533,7 +57810,7 @@ function stashVisStep() {
       }
       continue;
     }
-    if (v && v.n === n && v.g.parent === o.g) continue;
+    if (v && v.n === n && v.nw === nw && v.g.parent === o.g) continue;
     if (v) {
       v.g.parent && v.g.parent.remove(v.g);
       v.g.traverse((m) => {
@@ -57554,18 +57831,24 @@ function stashVisStep() {
     }
     if (n) {
       const tx2 = brickTexture(), side = new THREE65.MeshStandardMaterial({ color: "#e2dccb", roughness: 0.6 }), top = new THREE65.MeshStandardMaterial({ map: tx2, roughness: 0.7 }), geo3 = new THREE65.BoxGeometry(0.34, 0.11, 0.255);
-      const im = new THREE65.InstancedMesh(geo3, [side, side, top, side, side, side], n), M2 = new THREE65.Matrix4(), q = new THREE65.Quaternion(), e = new THREE65.Euler();
+      const sideW = new THREE65.MeshStandardMaterial({ color: "#4f7d3a", roughness: 0.5 }), topW = new THREE65.MeshStandardMaterial({ map: leafTexture(), roughness: 0.6 });
+      const im = new THREE65.InstancedMesh(geo3, [side, side, top, side, side, side], Math.max(1, nc)), imW = new THREE65.InstancedMesh(geo3, [sideW, sideW, topW, sideW, sideW, sideW], Math.max(1, nw)), M2 = new THREE65.Matrix4(), q = new THREE65.Quaternion(), e = new THREE65.Euler();
+      im.count = nc;
+      imW.count = nw;
+      imW.castShadow = true;
+      grp.add(imW);
       for (let i = 0; i < n; i++) {
         const l = Math.floor(i / 9), r = i % 9;
         e.set(0, (l % 2 ? Math.PI / 2 : 0) + (i * 37 % 7 - 3) * 0.02, 0);
         q.setFromEuler(e);
         M2.compose(new THREE65.Vector3(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, new THREE65.Vector3(1, 1, 1));
-        im.setMatrixAt(i, M2);
+        if (i < nc) im.setMatrixAt(i, M2);
+        else imW.setMatrixAt(i - nc, M2);
       }
       im.castShadow = true;
       grp.add(im);
     }
-    stashVis.set(g.i, { g: grp, n });
+    stashVis.set(g.i, { g: grp, n, nw });
   }
 }
 BS("65 buyers");
@@ -57588,7 +57871,7 @@ function dealSpot() {
 }
 function findBuyer() {
   if (deal) return `${deal.name} is already waiting`;
-  if (!duffel.n && !stashTotal() && !(myVanCargo() && myVanCargo().n)) return "You have nothing to sell";
+  if (!duffel.n && !duffel.w && !stashTotal() && !(myVanCargo() && myVanCargo().n)) return "You have nothing to sell";
   const sp = dealSpot();
   if (!sp) return "No buyers around here (no roads loaded)";
   const name = BUYERS[Math.floor(Math.random() * BUYERS.length)], price = 50 * Math.round((850 + Math.random() * 450) / 50);
@@ -57624,7 +57907,7 @@ function findBuyer() {
     deal.bz = sp.z;
   }
   try {
-    phoneOS.notify(`💬 ${name}: I'll take all you've got, $${price} a brick. ${sp.street ? "On " + sp.street + ". " : ""}Come alone.`, true);
+    phoneOS.notify(`💬 ${name}: I'll take all you've got, $${price} a brick, $${Math.round(price * WEED_K)} for green. ${sp.street ? "On " + sp.street + ". " : ""}Come alone.`, true);
   } catch {
   }
   setGps([la, lo], `Meet ${name}`);
@@ -57663,24 +57946,25 @@ function dealStep(dt) {
     deal.sp.material.map = deal.T.stand;
   }
   const x = foot ? foot.x : player.x, z = foot ? foot.z : player.z, d = Math.hypot(x - deal.bx, z - deal.bz);
-  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0);
+  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0), nw = duffel.w;
   if (d > (foot ? 2.6 : 8) || !foot && Math.abs(player.speed || 0) > 3) {
     if (d < 25 && !deal.hinted) {
       deal.hinted = true;
-      hudMsg(n ? `💬 ${deal.name.toUpperCase()} · ${foot ? "WALK UP TO THEM" : "PULL UP AND STOP"}` : `💬 ${deal.name.toUpperCase()}: WHERE'S THE PRODUCT? (IT'S STILL IN YOUR STASH)`, 2400);
+      hudMsg(n + nw ? `💬 ${deal.name.toUpperCase()} · ${foot ? "WALK UP TO THEM" : "PULL UP AND STOP"}` : `💬 ${deal.name.toUpperCase()}: WHERE'S THE PRODUCT? (IT'S STILL IN YOUR STASH)`, 2400);
     }
     return;
   }
-  if (!n) {
+  if (!n && !nw) {
     if ((W2.dealT = (W2.dealT || 0) - dt) <= 0) {
       W2.dealT = 3;
       hudMsg(`💬 ${deal.name.toUpperCase()}: WHERE'S THE PRODUCT?`, 1800);
     }
     return;
   }
-  const pay2 = n * deal.price;
+  const pay2 = n * deal.price + nw * Math.round(deal.price * WEED_K);
   W2.score += pay2;
   duffel.n = 0;
+  duffel.w = 0;
   saveDuffel();
   if (c && c.n) {
     c.bricks.forEach((b) => {
@@ -57698,7 +57982,7 @@ function dealStep(dt) {
   } catch {
   }
   const watched = Math.random() < 0.2;
-  hudMsg(`💵 SOLD ${n} BRICK${n > 1 ? "S" : ""} TO ${deal.name.toUpperCase()} · +$${pay2.toLocaleString()}${watched ? " · THE POLICE WERE WATCHING! ★★" : ""}`, 3400);
+  hudMsg(`💵 SOLD ${pkgWord(n, nw)} TO ${deal.name.toUpperCase()} · +$${pay2.toLocaleString()}${watched ? " · THE POLICE WERE WATCHING! ★★" : ""}`, 3400);
   if (watched) try {
     police.crime("rob", 2.2);
   } catch {
@@ -57717,7 +58001,7 @@ function stashStep(dt) {
     if (o && garage.insideOf(o, foot ? foot.x : player.x, foot ? foot.z : player.z) && (foot || Math.abs(player.speed || 0) < 3)) stashStore({ g, o });
   }
   {
-    const t2 = duffel.n;
+    const t2 = duffel.n * 1e3 + duffel.w;
     if (t2 !== duffel.saved) {
       duffel.saved = t2;
       saveDuffel();
@@ -57759,7 +58043,9 @@ function stashOp(op) {
 function stashInfo() {
   const h = garageHere(), c = myVanCargo(), d = deal ? Math.hypot(deal.x - player.x, deal.z - player.z) : 0, left = deal ? Math.max(0, deal.until - Date.now()) : 0;
   return {
-    bag: duffel.n,
+    bag: duffel.n + duffel.w,
+    weed: duffel.w,
+    weedPay: WEED_PAY,
     van: c && !foot ? c.n : null,
     stored: stashTotal(),
     carry: carrying(),
@@ -57767,7 +58053,7 @@ function stashInfo() {
     garages: garage ? garage.mine.length : 0,
     police: BRICK_PAY,
     onFoot: !!foot,
-    here: h ? { name: h.g.n || "your garage", n: stash[h.g.i] | 0 } : null,
+    here: h ? { name: h.g.n || "your garage", n: (stash[h.g.i] | 0) + (stashW[h.g.i] | 0) } : null,
     deal: deal ? { name: deal.name, price: deal.price, dist: d < 1e3 ? Math.round(d) + " m" : (d / 1e3).toFixed(1) + " km", left: Math.ceil(left / 6e4) + " min left" } : null
   };
 }
@@ -58581,6 +58867,8 @@ function shopOpen() {
     if (vn) return vanStart(vn);
     const pn = pileNear();
     if (pn) return pileUse(pn);
+    const bp = barnPileNear();
+    if (bp) return barnPileTake(bp);
   }
   if (!foot || !orderSpot() && !tillSpot()) return false;
   if (vr.presenting) {
@@ -58772,7 +59060,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.textContent !== ic) {
         bb.textContent = ic;
@@ -59490,6 +59778,214 @@ function studioBuy() {
   hudMsg(`📱 CUSTOM CASE · −$${CASE_CUSTOM_COST.toLocaleString()} · ON YOUR PHONE`, 2600);
   toast('"Pleasure doing business. No refunds."', 2600);
   studioClose();
+}
+var FARM_KEY = "osm.farms.v1";
+var FARM_REFILL = 30 * 6e4;
+var FARM_COLS = ["#7a1f1f", "#1f3a6b", "#2a2c30", "#e8c547", "#f1f1ee", "#2f6b3a"];
+var farmTaken = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(FARM_KEY) || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+})();
+var saveFarms = () => {
+  try {
+    localStorage.setItem(FARM_KEY, JSON.stringify(farmTaken));
+  } catch {
+  }
+};
+var farmState = /* @__PURE__ */ new Map();
+function farmWhat(f) {
+  const taken = farmTaken[f.key] && Date.now() - farmTaken[f.key] < FARM_REFILL;
+  if (taken) return { kind: "empty" };
+  const r = f.seed % 100, locked = MODELS.filter((m) => m.unlock && carLocked(m.id));
+  if (r < 30 && locked.length) return { kind: "car", model: locked[(f.seed >>> 8) % locked.length].id, col: FARM_COLS[(f.seed >>> 5) % FARM_COLS.length] };
+  if (r < 72) return { kind: "drugs", weed: (f.seed >>> 4) % 10 < 6, n: 3 + (f.seed >>> 12) % 6 };
+  return { kind: "empty" };
+}
+function farmDrop(st) {
+  if (st.car && !st.taken) {
+    scene.remove(st.car.mesh);
+    dumpMesh({ mesh: st.car.mesh, mats: null });
+  }
+  if (st.pile) {
+    scene.remove(st.pile);
+    st.pile.traverse((o) => {
+      if (o.isMesh) o.geometry.dispose();
+    });
+  }
+}
+function farmStep() {
+  if (mode !== "world" || !world.farms) {
+    if (farmState.size) {
+      for (const st of farmState.values()) farmDrop(st);
+      farmState.clear();
+    }
+    return;
+  }
+  const ref = foot || player;
+  for (const f of world.farms) {
+    const d = Math.hypot(f.x - ref.x, f.z - ref.z);
+    let st = farmState.get(f.key);
+    if (d < 160 && !st) {
+      st = { f, ...farmWhat(f) };
+      farmState.set(f.key, st);
+      if (st.kind === "car") {
+        try {
+          const car = new Car(st.col, st.model);
+          car.mesh.traverse((o) => {
+            if (o.isMesh) o.castShadow = true;
+          });
+          car.place(f.car.x, f.car.z, f.car.yaw, f.y);
+          car.sync(0);
+          scene.add(car.mesh);
+          st.car = car;
+        } catch (e) {
+          console.warn("[overpass] barn car", e);
+          st.kind = "empty";
+        }
+      }
+      if (st.kind === "drugs") {
+        const g = new THREE65.Group(), wood = new THREE65.MeshStandardMaterial({ color: "#9b7650", roughness: 0.9 });
+        for (let k = 0; k < 3; k++) {
+          const sl = new THREE65.Mesh(new THREE65.BoxGeometry(1.2, 0.04, 0.22), wood);
+          sl.position.set(0, 0.13, -0.38 + k * 0.38);
+          g.add(sl);
+          const b = new THREE65.Mesh(new THREE65.BoxGeometry(0.1, 0.1, 1), wood);
+          b.position.set(-0.5 + k * 0.5, 0.05, 0);
+          g.add(b);
+        }
+        const side = new THREE65.MeshStandardMaterial({ color: st.weed ? "#4f7d3a" : "#e2dccb", roughness: 0.6 }), top = new THREE65.MeshStandardMaterial({ map: st.weed ? leafTexture() : brickTexture(), roughness: 0.7 }), geo3 = new THREE65.BoxGeometry(0.34, 0.11, 0.255);
+        for (let i = 0; i < st.n; i++) {
+          const m = new THREE65.Mesh(geo3, [side, side, top, side, side, side]), l = Math.floor(i / 9), r = i % 9;
+          m.position.set(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27);
+          m.rotation.y = (i * 37 % 7 - 3) * 0.03;
+          m.castShadow = true;
+          g.add(m);
+        }
+        const tarp = new THREE65.Mesh(new THREE65.BoxGeometry(0.55, 0.02, 0.45), new THREE65.MeshStandardMaterial({ color: "#3a5f8a", roughness: 0.8 }));
+        tarp.position.set(0.35, 0.21 + Math.ceil(st.n / 9) * 0.111 + 0.01, 0.3);
+        tarp.rotation.z = 0.08;
+        g.add(tarp);
+        g.position.set(f.pallet.x, f.y, f.pallet.z);
+        g.rotation.y = f.yaw;
+        scene.add(g);
+        st.pile = g;
+      }
+    } else if (st && d > 220) {
+      farmDrop(st);
+      farmState.delete(f.key);
+    }
+  }
+  for (const [k, st] of farmState) if (!world.farms.includes(st.f)) {
+    farmDrop(st);
+    farmState.delete(k);
+  }
+  if (foot) for (const st of farmState.values()) {
+    const d = Math.hypot(st.f.x - foot.x, st.f.z - foot.z);
+    if (d < 14 && W2.barnHint !== st.f.key) {
+      W2.barnHint = st.f.key;
+      hudMsg(st.kind === "car" ? `🚜 THERE'S A ${(modelById(st.model).name || "CAR").toUpperCase()} SITTING IN THE BARN… GET IN` : st.kind === "drugs" ? "🚜 THERE'S A PALLET IN THE BACK OF THE BARN…" : "🚜 JUST HAY IN THIS ONE", 2600);
+    }
+  }
+  if (vr.presenting && foot) {
+    const st = barnPileNear();
+    if (st) for (const h of vr.hands) {
+      const p = vr.palmPos(h, new THREE65.Vector3());
+      if (Math.hypot(p.x - st.f.pallet.x, p.z - st.f.pallet.z) < 0.7 && p.y < st.f.y + 0.9) {
+        barnPileTake(st);
+        try {
+          vr.pulse(0.7, 80);
+        } catch {
+        }
+        break;
+      }
+    }
+  }
+  const bf = !foot && player.mesh && player.mesh.userData.barnFind;
+  if (bf && garage && garage.mine.length) {
+    const h = garageHere(0);
+    if (h && garage.insideOf(h.o, player.x, player.z) && Math.abs(player.speed || 0) < 4) {
+      player.mesh.userData.barnFind = null;
+      unlocked[bf] = true;
+      try {
+        localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocked));
+      } catch {
+      }
+      const m = modelById(bf);
+      try {
+        Audio2.chime(12);
+      } catch {
+      }
+      camShake = Math.max(camShake, 0.2);
+      hudMsg(`🔓 ${(m.name || "CAR").toUpperCase()} UNLOCKED FOR GOOD · PICK IT ANY TIME IN GARAGE › CAR`, 4200);
+      try {
+        phoneOS && phoneOS.notify(`🔓 The ${m.name} is yours now. It's in your garage list.`, true);
+      } catch {
+      }
+      try {
+        renderGarage();
+      } catch {
+      }
+      try {
+        if (gps.active) clearGps(false);
+      } catch {
+      }
+    }
+  }
+}
+function barnCarNear(r) {
+  if (!foot) return null;
+  for (const st of farmState.values()) if (st.kind === "car" && st.car && !st.taken && Math.hypot(st.car.x - foot.x, st.car.z - foot.z) < r) return st;
+  return null;
+}
+function takeBarnCar(st) {
+  try {
+    syncDriver(player.mesh, player.model, null);
+  } catch {
+  }
+  if (!ownCar) ownCar = carSnap();
+  else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
+  const car = st.car;
+  st.taken = true;
+  farmTaken[st.f.key] = Date.now();
+  saveFarms();
+  takeMesh(car.mesh, car.model, car.x, car.z, car.y || st.f.y, car.yaw);
+  player.hp = HP_MAX;
+  player.mesh.userData.barnFind = car.model;
+  const m = modelById(car.model);
+  hudMsg(`🚜 BARN FIND! A ${(m.name || "CAR").toUpperCase()} · DRIVE IT INTO ONE OF YOUR GARAGES TO KEEP IT`, 4e3);
+  if (garage && garage.mine.length) setTimeout(() => {
+    try {
+      garageGps();
+      W2.stashRun = null;
+    } catch {
+    }
+  }, 1200);
+  else setTimeout(() => hudMsg("BUILD A GARAGE (10,000) AND DRIVE IT IN TO KEEP IT", 3e3), 4200);
+}
+function barnPileNear() {
+  if (!foot || foot.anim) return null;
+  for (const st of farmState.values()) if (st.kind === "drugs" && st.pile && st.pile.visible && Math.hypot(st.f.pallet.x - foot.x, st.f.pallet.z - foot.z) < 1.9) return st;
+  return null;
+}
+function barnPileTake(st) {
+  st.pile.visible = false;
+  st.kind = "empty";
+  farmTaken[st.f.key] = Date.now();
+  saveFarms();
+  if (st.weed) duffel.w += st.n;
+  else duffel.n += st.n;
+  saveDuffel();
+  try {
+    Audio2.thud && Audio2.thud(0.2);
+  } catch {
+  }
+  hudMsg(`🎒 ${st.weed ? pkgWord(0, st.n) : pkgWord(st.n, 0)} INTO YOUR BAG`, 2400);
+  setTimeout(() => contrabandChoice(), 900);
+  return true;
 }
 BS("69 the phone in your hand on foot");
 function phonePose(d, k) {
@@ -63621,6 +64117,14 @@ function frame(now) {
       }
     }
     try {
+      farmStep();
+    } catch (e) {
+      if (!W2.farmErr) {
+        W2.farmErr = 1;
+        console.warn("[overpass] farms:", e);
+      }
+    }
+    try {
       pocketUiStep();
       vrPocketStep(dt);
       bungleStep();
@@ -65236,6 +65740,12 @@ window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, get screen(
   return garage;
 }, orderToMailbox: (id) => orderToMailbox(id), mailOrders, get bankPts() {
   return bankPts;
+}, get farmState() {
+  return farmState;
+}, get duffel() {
+  return duffel;
+}, get unlocked() {
+  return unlocked;
 }, get bungleOrders() {
   return bungleOrders;
 }, mailOpenNear: () => {
