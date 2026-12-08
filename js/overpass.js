@@ -27060,6 +27060,33 @@ var World = class {
     }
     return [];
   }
+  // The game's landmarks (gas, Wicdonald's, Store 32, Båbka, Blick's, KC Lenny's, Burger Queen, Slice Street, mechanics, police)
+  // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
+  async findPlaces(s, w2, n, e) {
+    const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F2 = "(" + bb + ")";
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F2};nwr["shop"]["brand:wikidata"="Q5272601"]${F2};nwr["shop"]["name"~"Dick's Sporting",i]${F2};nwr["shop"]["brand:wikidata"="Q920037"]${F2};nwr["shop"]["name"~"Penney",i]${F2};nwr["shop"~"^(car_repair|tyres)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F2};nwr["shop"]["name"~"Domino",i]${F2};nwr["shop"]["brand:wikidata"="Q2589061"]${F2};nwr["shop"]["brand"~"abka",i]${F2};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F2};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F2};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F2};nwr["amenity"="police"]${F2};);out center tags 4000;`;
+    for (const url of OVERPASS) {
+      try {
+        const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
+        clearTimeout(to);
+        if (!res.ok) continue;
+        const j = await res.json(), out = [];
+        for (const el of j.elements || []) {
+          const t2 = el.tags;
+          if (!t2) continue;
+          const kind = t2.amenity === "police" ? "police" : poiKind(t2);
+          if (!kind || kind === "bougie") continue;
+          const ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
+          if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
+          out.push({ key: el.type[0] + el.id, kind, la: ll[0], lo: ll[1], name: t2.name || t2.brand || "" });
+        }
+        return out;
+      } catch (e2) {
+      }
+    }
+    return null;
+  }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
     const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
@@ -44948,7 +44975,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.08a";
+var GAME_VER = "2026.12.08b";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -46191,6 +46218,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     trafficSetAlpha(car, 0);
     scene.add(car.mesh);
     W2.traffic.push(a);
+    if (a.drug) vanAlert();
     return;
   }
 }
@@ -46300,9 +46328,12 @@ function guestNpcStep(dt) {
         trafficFadePrep(car);
         trafficDriver(car);
         car.lamps = addLampGlows2(car);
-        if (fl & 1) try {
-          vanCargo(car.mesh, 5);
-        } catch {
+        if (fl & 1) {
+          try {
+            vanCargo(car.mesh, 5);
+          } catch {
+          }
+          vanAlert();
         }
         car.x = x;
         car.z = z;
@@ -61047,7 +61078,7 @@ function updatePois() {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"] };
+var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], police: ["#1b2f6b", "#fff", "P"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -63295,7 +63326,17 @@ function openMap() {
       L.popup().setLatLng(e.latlng).setContent(box5).openOn(leaf);
     });
     $("#mapCenter").onclick = () => leaf.setView(myLatLon(), Math.max(leaf.getZoom(), 16));
+    leaf.on("moveend", () => {
+      if (mode === "world") placesMoved();
+    });
+    const pb = $("#mapPlaces");
+    if (pb) pb.onclick = () => {
+      if (!PLACE_KINDS.some(([k]) => placeF[k])) for (const [k, , on] of PLACE_KINDS) placeF[k] = !!on;
+      renderPlaceBar();
+      leaf.setView(myLatLon(), 12);
+    };
   }
+  renderPlaceBar();
   if (leafTrack) {
     leafTrack.remove();
     leafTrack = null;
@@ -63321,6 +63362,10 @@ function openMap() {
     }, 30);
   }
   updateMapMarkers();
+  setTimeout(() => {
+    renderPlaces();
+    if (mode === "world") fetchPlaces();
+  }, 60);
 }
 function updateMapMarkers() {
   const L = window.L;
@@ -63352,6 +63397,11 @@ function updateMapMarkers() {
       leafCar = null;
     }
   }
+  if (mode === "world") vanMarkers();
+  else for (const [id, m] of leafVans) {
+    m.remove();
+    leafVans.delete(id);
+  }
   const others = /* @__PURE__ */ new Map();
   if (mode === "story" && race) race.racers.forEach((r, i) => {
     if (r.ai) others.set("ai" + i, { ll: storyToLatLon(r.car.x, r.car.z), color: r.car.mesh.userData.paint.color.getStyle(), yaw: r.car.yaw, name: r.name });
@@ -63372,6 +63422,277 @@ function updateMapMarkers() {
       m.setLatLng(o.ll);
       m.setIcon(pinIcon(o.color, bearingOf(o.yaw)));
     }
+  }
+}
+function drugVans() {
+  const out = [];
+  if (mode !== "world") return out;
+  for (const a of W2.traffic) if (a.drug && !a.blown && a.drug.n > 0 && a.car && a.car.mesh !== player.mesh) out.push({ id: "v" + a.nid, x: a.car.x, z: a.car.z });
+  if (W2.mirror) {
+    for (const [id, m] of mcars) if (m.fl & 1 && !m.gone && m.car) out.push({ id: "m" + id, x: m.car.x, z: m.car.z });
+  }
+  return out;
+}
+function vanAlert() {
+  if (mode !== "world") return;
+  const now = performance.now();
+  if (now - (W2.vanAlertT || -1e9) < 25e3) return;
+  W2.vanAlertT = now;
+  setTimeout(() => {
+    if (mode === "world" && drugVans().length) hudMsg("🚐 A COCAINE VAN IS ON THE ROAD · FOLLOW THE RED VAN ON YOUR MAP", 3600);
+  }, 600);
+}
+var PLACE_KINDS = [
+  ["garage", "Garages", 1],
+  ["van", "Coke vans", 1],
+  ["fuel", "Gas", 1],
+  ["blicks", "Blick's", 1],
+  ["store32", "Store 32", 1],
+  ["babka", "Båbka", 1],
+  ["kclennys", "KC Lenny's", 1],
+  ["wic", "Wicdonald's", 1],
+  ["bq", "Burger Queen", 0],
+  ["pizza", "Slice Street", 0],
+  ["repair", "Mechanics", 0],
+  ["police", "Police", 0]
+];
+var PLACE_OK = new Set(PLACE_KINDS.map((k) => k[0]));
+var PLACE_CELL = 0.2;
+var PLACE_MAX = 7e3;
+var PLACE_STALE = 21 * 864e5;
+var placeF = (() => {
+  const d = {};
+  for (const [k, , on] of PLACE_KINDS) d[k] = !!on;
+  try {
+    const j = JSON.parse(localStorage.getItem("osm.mapPlaces") || "null");
+    if (j && typeof j === "object") {
+      for (const k in d) if (typeof j[k] === "boolean") d[k] = j[k];
+    }
+  } catch {
+  }
+  return d;
+})();
+var placeCache = /* @__PURE__ */ new Map();
+var placeCells = /* @__PURE__ */ new Map();
+try {
+  const j = JSON.parse(localStorage.getItem("osm.placeCache") || "null");
+  if (j && Array.isArray(j.p)) {
+    for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
+  }
+  if (j && j.c && typeof j.c === "object") {
+    for (const k in j.c) if (Number.isFinite(j.c[k])) placeCells.set(k, j.c[k]);
+  }
+} catch {
+}
+var placeSaveT = 0;
+var placeBusy = false;
+var leafPlaces = null;
+var leafVans = /* @__PURE__ */ new Map();
+var placeStat = "";
+var leafPlaceMk = /* @__PURE__ */ new Map();
+function placeSave() {
+  clearTimeout(placeSaveT);
+  placeSaveT = setTimeout(() => {
+    while (placeCache.size > PLACE_MAX) placeCache.delete(placeCache.keys().next().value);
+    const c = {};
+    for (const [k, t2] of placeCells) if (Date.now() - t2 < PLACE_STALE) c[k] = t2;
+    try {
+      localStorage.setItem("osm.placeCache", JSON.stringify({ p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
+    } catch {
+    }
+  }, 800);
+}
+function placeNote(key, kind, la, lo, name) {
+  if (!PLACE_OK.has(kind) || !Number.isFinite(la) || !Number.isFinite(lo)) return false;
+  const o = placeCache.get(key);
+  if (o && o.kind === kind && Math.abs(o.la - la) < 2e-5 && Math.abs(o.lo - lo) < 2e-5) return false;
+  placeCache.delete(key);
+  placeCache.set(key, { kind, la, lo, name: String(name || "").slice(0, 40) });
+  return true;
+}
+function placesFromWorld() {
+  if (mode !== "world") return;
+  let ch = false;
+  for (const p of world.pois) if (p.key && PLACE_OK.has(p.kind)) {
+    const [la, lo] = world.unproj(p.x, p.z);
+    ch = placeNote(p.key, p.kind, la, lo, p.name) || ch;
+  }
+  for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
+  if (ch) placeSave();
+}
+var placeName = { fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeIcons = /* @__PURE__ */ new Map();
+function placeIcon(kind) {
+  let ic = placeIcons.get(kind);
+  if (ic) return ic;
+  const L = window.L, c = kind === "van" ? ["#fff", "#e0102a", "🚐"] : POI_ICON[kind] || POI_ICON.fuel;
+  ic = L.divIcon({ className: "place-pin", iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="pp${kind === "van" ? " pp-van" : ""}${kind === "garage" ? " pp-gar" : ""}" style="background:${c[0]};color:${c[1]}">${c[2]}</div>` });
+  placeIcons.set(kind, ic);
+  return ic;
+}
+function placeLabel(kind, name) {
+  const t2 = placeName[kind] || kind;
+  return name && kind !== "fuel" && kind !== "repair" && kind !== "police" ? escapeHtml(t2) : escapeHtml(name ? `${t2} · ${name}` : t2);
+}
+function renderPlaces() {
+  const L = window.L;
+  if (!leaf || !L) return;
+  if (!leafPlaces) leafPlaces = L.layerGroup().addTo(leaf);
+  const want = /* @__PURE__ */ new Map();
+  if (mode === "world") {
+    placesFromWorld();
+    const b = leaf.getBounds().pad(0.2), add2 = (key, kind, la, lo, name) => {
+      if (placeF[kind] && Number.isFinite(la) && b.contains([la, lo])) want.set(key, { kind, la, lo, name });
+    };
+    for (const [k, p] of placeCache) add2(k, p.kind, p.la, p.lo, p.name);
+    if (garage) {
+      for (const r of garage.mine || []) add2("g:" + r.i, "garage", r.la, r.lo, r.n || "My Garage");
+      for (const o of garage.objs.values()) if (!o.own && o.rec && Number.isFinite(o.rec.la)) add2("g:" + o.key, "garage", o.rec.la, o.rec.lo, (o.rec.n || "Garage") + (o.ownerName ? ` (${o.ownerName})` : ""));
+    }
+  }
+  if (want.size > 1500) {
+    const cc = leaf.getCenter(), arr = [...want].sort((p, q) => (p[1].kind === "garage" ? -1 : 0) - (q[1].kind === "garage" ? -1 : 0) || (p[1].la - cc.lat) ** 2 + (p[1].lo - cc.lng) ** 2 - ((q[1].la - cc.lat) ** 2 + (q[1].lo - cc.lng) ** 2));
+    want.clear();
+    for (const [k, v] of arr.slice(0, 1500)) want.set(k, v);
+  }
+  for (const [k, m] of leafPlaceMk) if (!want.has(k) || m._kind !== want.get(k).kind) {
+    leafPlaces.removeLayer(m);
+    leafPlaceMk.delete(k);
+  }
+  for (const [k, p] of want) if (!leafPlaceMk.has(k)) {
+    const m = L.marker([p.la, p.lo], { icon: placeIcon(p.kind), zIndexOffset: p.kind === "garage" ? 600 : 0, keyboard: false }).bindTooltip(p.kind === "garage" ? "🏠 " + escapeHtml(p.name) : placeLabel(p.kind, p.name), { direction: "top", offset: [0, -10] });
+    m._kind = p.kind;
+    m.on("click", () => placePopup(p));
+    leafPlaces.addLayer(m);
+    leafPlaceMk.set(k, m);
+  }
+  const z = leaf.getZoom(), el = $("#leaf");
+  if (el) {
+    el.classList.toggle("far", z <= 12);
+    el.classList.toggle("vfar", z <= 10);
+  }
+}
+function placePopup(p) {
+  const L = window.L, box5 = document.createElement("div");
+  box5.className = "mappop";
+  const h = document.createElement("b");
+  h.textContent = p.kind === "garage" ? p.name : (placeName[p.kind] || "") + (p.name && !["wic", "store32", "babka", "blicks", "kclennys", "bq", "pizza"].includes(p.kind) ? ` · ${p.name}` : "");
+  h.className = "pp-title";
+  box5.appendChild(h);
+  const mk = (txt, cls, fn) => {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.textContent = txt;
+    b.onclick = fn;
+    box5.appendChild(b);
+  };
+  if (mode === "world") {
+    mk("GPS route here", "cta gpsb", () => {
+      leaf.closePopup();
+      setGps([p.la, p.lo], h.textContent);
+      resume();
+    });
+    mk(tpLabel().replace("Teleport", "Teleport here"), "cta", () => {
+      leaf.closePopup();
+      teleport(p.la, p.lo, h.textContent);
+    });
+  }
+  L.popup({ offset: [0, -6] }).setLatLng([p.la, p.lo]).setContent(box5).openOn(leaf);
+}
+function placeStatus(t2) {
+  placeStat = t2;
+  const e = $("#mapPlStat");
+  if (e) {
+    e.textContent = t2;
+    e.hidden = !t2;
+  }
+}
+async function fetchPlaces() {
+  if (!leaf || mode !== "world" || placeBusy) return;
+  if (!PLACE_KINDS.some(([k]) => k !== "garage" && k !== "van" && placeF[k])) {
+    placeStatus("");
+    return;
+  }
+  const b = leaf.getBounds(), z = leaf.getZoom(), cell = (v) => Math.floor(v / PLACE_CELL);
+  const i0 = cell(b.getSouth()), i1 = cell(b.getNorth()), j0 = cell(b.getWest()), j1 = cell(b.getEast()), n = (i1 - i0 + 1) * (j1 - j0 + 1);
+  if (z < 9 || n > 16) {
+    placeStatus("Zoom in a bit to look up more places here · places you've already found still show");
+    return;
+  }
+  const cc = leaf.getCenter(), todo = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const k = i + "," + j, t2 = placeCells.get(k);
+    if (!t2 || Date.now() - t2 > PLACE_STALE) todo.push([i, j, k]);
+  }
+  if (!todo.length) {
+    placeStatus("");
+    return;
+  }
+  todo.sort((p, q) => Math.hypot((p[0] + 0.5) * PLACE_CELL - cc.lat, (p[1] + 0.5) * PLACE_CELL - cc.lng) - Math.hypot((q[0] + 0.5) * PLACE_CELL - cc.lat, (q[1] + 0.5) * PLACE_CELL - cc.lng));
+  placeBusy = true;
+  let fails = 0;
+  try {
+    for (let q = 0; q < todo.length; q++) {
+      if (!paused || tab !== "map") break;
+      placeStatus(`Finding places… ${todo.length - q} area${todo.length - q > 1 ? "s" : ""} left`);
+      const [i, j, k] = todo[q], r = await world.findPlaces(i * PLACE_CELL, j * PLACE_CELL, (i + 1) * PLACE_CELL, (j + 1) * PLACE_CELL);
+      if (!r) {
+        if (++fails >= 2) break;
+        continue;
+      }
+      for (const p of r) placeNote(p.key, p.kind, p.la, p.lo, p.name);
+      placeCells.set(k, Date.now());
+      placeSave();
+      renderPlaces();
+    }
+  } finally {
+    placeBusy = false;
+  }
+  placeStatus(fails ? "Couldn't reach the map server for some areas · showing the places you've already found" : "");
+  if (!fails && paused && tab === "map") setTimeout(fetchPlaces, 50);
+}
+var placeMoveT = 0;
+function placesMoved() {
+  renderPlaces();
+  clearTimeout(placeMoveT);
+  placeMoveT = setTimeout(fetchPlaces, 700);
+}
+function renderPlaceBar() {
+  const bar2 = $("#mapF");
+  if (!bar2) return;
+  const wrap2 = $("#mapBar");
+  if (wrap2) wrap2.hidden = mode !== "world";
+  bar2.innerHTML = PLACE_KINDS.map(([k, lab]) => {
+    const c = k === "van" ? ["#fff", "#e0102a", "🚐"] : POI_ICON[k];
+    return `<button class="mf${placeF[k] ? " on" : ""}" data-k="${k}"><i style="background:${c[0]};color:${c[1]}">${c[2]}</i>${escapeHtml(lab)}</button>`;
+  }).join("");
+  bar2.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.k;
+    placeF[k] = !placeF[k];
+    try {
+      localStorage.setItem("osm.mapPlaces", JSON.stringify(placeF));
+    } catch {
+    }
+    b.classList.toggle("on", placeF[k]);
+    renderPlaces();
+    updateMapMarkers();
+    fetchPlaces();
+  });
+  placeStatus(placeStat);
+}
+function vanMarkers() {
+  const L = window.L, want = /* @__PURE__ */ new Map();
+  if (placeF.van) for (const v of drugVans()) want.set(v.id, world.unproj(v.x, v.z));
+  for (const [id, m] of leafVans) if (!want.has(id)) {
+    m.remove();
+    leafVans.delete(id);
+  }
+  for (const [id, ll] of want) {
+    let m = leafVans.get(id);
+    if (!m) {
+      m = L.marker(ll, { icon: placeIcon("van"), zIndexOffset: 900 }).addTo(leaf).bindTooltip("🚐 Cocaine van · wreck it to stop it");
+      leafVans.set(id, m);
+    } else m.setLatLng(ll);
   }
 }
 function renderMpTab() {
@@ -63577,6 +63898,52 @@ function drawMini() {
       c.stroke();
       c.fillStyle = ic[1];
       c.fillText(ic[2], a, b + 0.5);
+    }
+    if (garage) for (const o of garage.objs.values()) {
+      if (Math.abs(o.x - PC.x) > R4 * 1.5 || Math.abs(o.z - PC.z) > R4 * 1.5) continue;
+      const [a, b] = P(o.x, o.z), ic = POI_ICON.garage;
+      c.fillStyle = ic[0];
+      c.beginPath();
+      c.arc(a, b, 7, 0, 7);
+      c.fill();
+      c.strokeStyle = o.own ? "#ffd34a" : "#fff";
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.fillStyle = ic[1];
+      c.font = "9px system-ui";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(ic[2], a, b + 0.5);
+    }
+    c.font = "800 9px Satoshi, Arial";
+    {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+      for (const v of drugVans()) {
+        let [a, b] = P(v.x, v.z);
+        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 12, edge = dd > lim;
+        if (edge) {
+          a = w2 / 2 + (a - w2 / 2) * lim / dd;
+          b = h / 2 + (b - h / 2) * lim / dd;
+        }
+        c.save();
+        c.translate(a, b);
+        c.fillStyle = `rgba(255,40,60,${0.25 + 0.3 * pulse})`;
+        c.beginPath();
+        c.arc(0, 0, 13 + 3 * pulse, 0, 7);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.strokeStyle = "#e0102a";
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(0, 0, 10, 0, 7);
+        c.fill();
+        c.stroke();
+        c.font = "12px system-ui";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("🚐", 0, 1);
+        c.restore();
+      }
     }
     for (const r of W2.remotes.values()) {
       let [a, b] = P(r.x, r.z);
