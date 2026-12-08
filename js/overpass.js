@@ -20787,7 +20787,7 @@ var GarageSystem = class {
     this.c.scene.add(g);
     const P = this.polys(x, z, yaw, rec), ids = [], hh = heightOf(floorsOf(rec)) + 0.6;
     P.house.forEach((h, i) => {
-      w2.addExtra({ id: `${key}:h${i}`, poly: h.poly, top: y + h.top, ...h.bot != null ? { bot: y + h.bot } : {} });
+      w2.addExtra({ id: `${key}:h${i}`, poly: h.poly, top: y + h.top, rt: h.top, ...h.bot != null ? { bot: y + h.bot, rb: h.bot } : {} });
       ids.push(`${key}:h${i}`);
     });
     {
@@ -20798,15 +20798,15 @@ var GarageSystem = class {
       }
     }
     P.mbox.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:m${i}`, poly, top: y + 1.4 });
+      w2.addExtra({ id: `${key}:m${i}`, poly, top: y + 1.4, rt: 1.4 });
       ids.push(`${key}:m${i}`);
     });
     P.walls.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:w${i}`, poly, top: y + hh });
+      w2.addExtra({ id: `${key}:w${i}`, poly, top: y + hh, rt: hh });
       ids.push(`${key}:w${i}`);
     });
     P.props.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:p${i}`, poly, top: y + 1.7 });
+      w2.addExtra({ id: `${key}:p${i}`, poly, top: y + 1.7, rt: 1.7 });
       ids.push(`${key}:p${i}`);
     });
     w2.addExtra({ id: key + ":pad", poly: P.pad, noCollide: true });
@@ -20994,7 +20994,17 @@ var GarageSystem = class {
           if (o2.atm) o2.atm.y = y;
           for (const id of o2.ids) {
             const ex = w2.extraById.get(id);
-            if (ex && !ex.noCollide) ex.top = y + (id.includes(":p") ? 1.7 : o2.hh);
+            if (ex && !ex.noCollide) {
+              ex.top = y + (ex.rt ?? o2.hh);
+              if (ex.rb != null) ex.bot = y + ex.rb;
+            }
+          }
+          {
+            const L = houseLayout(o2.rec);
+            if (L && w2.addInteriorK) {
+              const [hx, hz] = this.toWorld(o2, (L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2);
+              w2.addInteriorK(o2.key + ":house", hx, hz, o2.yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
+            }
           }
         }
       }
@@ -44758,7 +44768,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07q";
+var GAME_VER = "2026.12.07r";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
