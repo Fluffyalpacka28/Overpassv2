@@ -193,6 +193,22 @@ kbd{display:inline-block;min-width:28px;text-align:center;padding:4px 8px;margin
 .tab[data-pane=map]{gap:12px}
 .maphead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 #leaf{flex:1;min-height:260px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.leafwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:260px}
+.mapstat{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:500;max-width:90%;padding:6px 12px;border-radius:999px;background:rgba(14,12,28,.88);color:#fff;font-size:12px;font-weight:600;text-align:center;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.mapbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mapbar{margin:-4px 0 0}
+.mapf{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.mapf .mf{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:600 12px/1 var(--body,inherit);opacity:.5;cursor:pointer}
+.mapf .mf.on{opacity:1;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35)}
+.mapf .mf i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;border:1.5px solid #fff}
+.place-pin{background:none;border:none}
+.place-pin .pp{width:22px;height:22px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font:800 11px/1 Satoshi,Arial,sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.55);transition:transform .15s}
+.place-pin .pp.pp-gar{width:26px;height:26px;margin:-2px;border-color:#ffd34a;font-size:14px}
+.place-pin .pp.pp-van{border-color:#e0102a;font-size:13px;animation:ppPulse 1s ease-in-out infinite}
+#leaf.far .place-pin .pp:not(.pp-gar):not(.pp-van){transform:scale(.78)}
+#leaf.vfar .place-pin .pp:not(.pp-gar):not(.pp-van){transform:scale(.6)}
+@keyframes ppPulse{0%,100%{box-shadow:0 0 0 0 rgba(224,16,42,.7)}50%{box-shadow:0 0 0 8px rgba(224,16,42,0)}}
+.mappop .pp-title{display:block;margin:0 0 8px;font-size:14px}
 .leaflet-container{background:#cfd8dc;font-family:var(--body)}
 .car-pin{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);position:relative}
 .car-pin::after{content:'';position:absolute;left:50%;top:-11px;transform:translateX(-50%);border:6px solid transparent;border-bottom:9px solid #fff}
