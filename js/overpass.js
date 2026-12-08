@@ -20770,12 +20770,12 @@ var GarageSystem = class {
     };
   }
   // the ground levelled for a garage: its pad, and with a house the house, its lawn and path too (so the ground meets it all, no step)
-  flatOf(key, x, z, yaw, rec) {
+  flatOf(key, x, z, yaw, rec, force = false) {
     const w2 = this.c.world;
-    if (!rec || !rec.h) return w2.flattenPad(key, x, z, yaw, PW, PD);
+    if (!rec || !rec.h) return w2.flattenPad(key, x, z, yaw, PW, PD, force);
     const L = houseLayout(rec), lx0 = Math.min(-PW / 2, L.x0 - 1.2), lx1 = Math.max(PW / 2, L.x1 + 1.2), lz0 = Math.min(-PD / 2, L.z0 - 1.2), lz1 = PD / 2;
     const [cx, cz] = this.toWorld({ x, z, yaw }, (lx0 + lx1) / 2, (lz0 + lz1) / 2);
-    return w2.flattenPad(key, cx, cz, yaw, lx1 - lx0, lz1 - lz0);
+    return w2.flattenPad(key, cx, cz, yaw, lx1 - lx0, lz1 - lz0, force);
   }
   addObj(key, rec, own, ownerName, anim = false) {
     this.removeObj(key);
@@ -20980,11 +20980,17 @@ var GarageSystem = class {
     if (this.t2 <= 0) {
       this.t2 = 2;
       for (const o2 of this.objs.values()) {
-        if (o2.flat && w2.elev.enabled && w2.flats && !w2.flats.has(o2.key)) o2.flat = false;
-        if (!o2.flat) {
+        if (o2.flat && o2.flatPartial) {
           const fl = this.flatOf(o2.key, o2.x, o2.z, o2.yaw, o2.rec);
+          if (fl && !fl.partial) o2.flatPartial = false;
+        }
+        if (o2.flat && w2.elev.enabled && w2.flats && !(w2.flatIntact ? w2.flatIntact(o2.key) : w2.flats.has(o2.key))) o2.flat = false;
+        if (!o2.flat) {
+          o2.flatTries = (o2.flatTries || 0) + 1;
+          const fl = this.flatOf(o2.key, o2.x, o2.z, o2.yaw, o2.rec, o2.flatTries > 6 && w2.elev.enabled);
           if (fl) {
             o2.flat = true;
+            o2.flatPartial = !!fl.partial;
             w2.pruneTreesIn(this.polys(o2.x, o2.z, o2.yaw).pad);
           }
         }
@@ -27715,18 +27721,26 @@ var World = class {
     if (!n1) return { ready: false, nodes, h: 0, min: 0, max: 0 };
     return { ready, nodes, h: Math.round(sum / n1 * 100) / 100, min, max };
   }
-  flattenPad(id, cx, cz, yaw, w2, d) {
+  flattenPad(id, cx, cz, yaw, w2, d, force = false) {
     if (!this.elev.enabled) return this.elev.state === "off" ? { ok: true, y: 0 } : null;
     const z = this.flatZone(cx, cz, yaw, w2, d);
-    if (!z.ready) return null;
+    if (!z.ready) {
+      const R4 = Math.hypot(w2, d) / 2 + GS * 3;
+      try {
+        this.elev.ensure(cx - R4, cz - R4, cx + R4, cz + R4);
+      } catch (e) {
+      }
+      if (!force || !z.nodes.some((n) => n.w >= 1)) return null;
+    }
     if (this.flats.has(id)) this.unflattenPad(id, true);
     const rec = { nodes: [], bb: { x0: 1e18, x1: -1e18, z0: 1e18, z1: -1e18 } };
     for (const n of z.nodes) {
       if (n.w < 1 && this.onRoad(n.x, n.z, 2)) continue;
       const k = this.elev.key(n.i, n.j);
       if (!this.flatOrig.has(k)) this.flatOrig.set(k, n.nat);
-      this.elev.setNode(n.i, n.j, n.nat + (z.h - n.nat) * n.w);
-      rec.nodes.push([n.i, n.j]);
+      const v = n.nat + (z.h - n.nat) * n.w;
+      this.elev.setNode(n.i, n.j, v);
+      rec.nodes.push([n.i, n.j, v]);
       rec.bb.x0 = Math.min(rec.bb.x0, n.x);
       rec.bb.x1 = Math.max(rec.bb.x1, n.x);
       rec.bb.z0 = Math.min(rec.bb.z0, n.z);
@@ -27734,14 +27748,30 @@ var World = class {
     }
     this.flats.set(id, rec);
     this.refreshChunks({ x0: rec.bb.x0 - GS, x1: rec.bb.x1 + GS, z0: rec.bb.z0 - GS, z1: rec.bb.z1 + GS });
-    return { ok: true, y: z.h };
+    return { ok: true, y: z.h, partial: !z.ready };
+  }
+  flatIntact(id) {
+    const rec = this.flats.get(id);
+    if (!rec) return false;
+    for (const [i, j] of rec.nodes) {
+      const k = this.elev.key(i, j);
+      if (!this.flatOrig.has(k) || !this.elev.nodes.has(k)) return false;
+    }
+    return true;
   }
   unflattenPad(id, quiet = false) {
     const rec = this.flats.get(id);
     if (!rec) return;
     this.flats.delete(id);
+    const other = /* @__PURE__ */ new Map();
+    for (const r of this.flats.values()) for (const [i, j, v] of r.nodes) other.set(this.elev.key(i, j), v);
     for (const [i, j] of rec.nodes) {
-      const k = this.elev.key(i, j), o = this.flatOrig.get(k);
+      const k = this.elev.key(i, j);
+      if (other.has(k)) {
+        this.elev.setNode(i, j, other.get(k));
+        continue;
+      }
+      const o = this.flatOrig.get(k);
       if (o !== void 0) {
         this.elev.setNode(i, j, o);
         this.flatOrig.delete(k);
@@ -44769,7 +44799,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07s";
+var GAME_VER = "2026.12.07t";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
