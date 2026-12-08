@@ -18160,6 +18160,7 @@ function poiKind(t2) {
   if (t2.amenity === "fuel") return "fuel";
   if (/designer\s*outlet\s*krak/i.test((t2.name || "") + " " + (t2["name:en"] || "") + " " + (t2.brand || "")) && !(t2.shop && !/^(mall|outlet|department_store)$/.test(t2.shop)) && !t2.amenity) return "bougie";
   if (t2["brand:wikidata"] === "Q5272601" || /dick'?s\s+sporting/i.test((t2.brand || "") + " " + (t2.name || ""))) return "blicks";
+  if (t2["brand:wikidata"] === "Q920037" || /j\.?\s*c\.?\s*penney/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "kclennys";
   if (t2.shop === "car_repair" || t2.shop === "tyres" || t2.craft === "mechanic" || t2.amenity === "car_repair") return "repair";
   if (t2.shop && /price\s*chopper|market\s*32/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "store32";
   if (t2.shop && (t2["brand:wikidata"] === "Q2589061" || /[żz]abka/i.test((t2.brand || "") + " " + (t2.name || "")))) return "babka";
@@ -18599,7 +18600,103 @@ function poiMaterials() {
       x.fillText(n, cx + cw2 / 2, cy + ch / 2 + 2, cw2 - 50);
     });
   }, 1024, 768);
+  const kclLogo = (x, cx, cy, s) => {
+    x.fillStyle = "#d2232a";
+    x.fillRect(cx - s / 2, cy - s / 2, s, s);
+    x.fillStyle = "#fff";
+    x.font = `800 ${s * 0.46}px "Helvetica Neue", Arial, sans-serif`;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("kcl", cx, cy + s * 0.04, s * 0.9);
+  };
+  const kcl = signTexture((x, w2, h) => {
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, w2, h);
+    kclLogo(x, h * 0.55, h / 2, h * 0.78);
+    x.fillStyle = "#1c1d22";
+    x.font = '700 150px "Helvetica Neue", Arial, sans-serif';
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("kc lenny's", h * 1.05, h / 2 + 6, w2 - h * 1.1);
+  }, 1024, 256);
+  const kclSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, w2, h);
+    kclLogo(x, w2 / 2, h * 0.42, w2 * 0.6);
+    x.fillStyle = "#1c1d22";
+    x.font = '700 40px "Helvetica Neue", Arial, sans-serif';
+    x.textAlign = "center";
+    x.fillText("kc lenny's", w2 / 2, h * 0.88, w2 - 20);
+  }, 256, 256);
+  const mall = signTexture((x, w2, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#2b3a55");
+    g.addColorStop(1, "#1b2538");
+    x.fillStyle = g;
+    x.fillRect(0, 0, w2, h);
+    x.strokeStyle = "#e9c46a";
+    x.lineWidth = 8;
+    x.strokeRect(12, 12, w2 - 24, h - 24);
+    x.fillStyle = "#f6efe0";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = '800 120px "Helvetica Neue", Arial, sans-serif';
+    x.fillText("THE MALL", w2 / 2, h * 0.42, w2 - 80);
+    x.fillStyle = "#e9c46a";
+    x.font = '600 44px "Helvetica Neue", Arial, sans-serif';
+    x.fillText("SHOPS  ·  PRETZELS  ·  KC LENNY'S", w2 / 2, h * 0.78, w2 - 80);
+  }, 1024, 256);
+  const caseK = signTexture((x, w2, h) => {
+    const g = x.createLinearGradient(0, 0, w2, 0);
+    g.addColorStop(0, "#ff4fa3");
+    g.addColorStop(0.5, "#7a5cff");
+    g.addColorStop(1, "#22d3d8");
+    x.fillStyle = g;
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#fff";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = 'italic 900 92px "Helvetica Neue", Arial, sans-serif';
+    x.fillText("CASE CRAZE", w2 / 2, h * 0.42, w2 - 40);
+    x.font = '700 34px "Helvetica Neue", Arial, sans-serif';
+    x.fillText("CUSTOM PHONE CASES · MADE WHILE YOU WAIT", w2 / 2, h * 0.8, w2 - 40);
+  }, 1024, 256);
+  const MSHOP = ["PRETZEL PALACE", "SOCK EMPORIUM", "CANDLE CAVE", "SNEAKER STACK", "LUKEWARM TOPIC", "TOY BARN", "TEEN JEANS", "CINNAMON SWIRL"];
+  const MCOL = [["#c98a2b", "#fff8e8"], ["#2f6f9f", "#ffffff"], ["#4a2d5a", "#f3d9ff"], ["#111114", "#ffcf3a"], ["#1c1c20", "#ff5a5a"], ["#e8484f", "#ffffff"], ["#22406b", "#cfe3ff"], ["#7a3b1f", "#ffe2c4"]];
+  const mallShops = signTexture((x, w2, h) => {
+    const cw2 = w2 / 2, ch = h / 4;
+    MSHOP.forEach((n, i) => {
+      const cx = i % 2 * cw2, cy = Math.floor(i / 2) * ch, [bg, fg] = MCOL[i];
+      x.fillStyle = bg;
+      x.fillRect(cx, cy, cw2, ch);
+      x.fillStyle = fg;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.font = (i % 2 ? "800 " : "italic 800 ") + (n.length > 12 ? 52 : 62) + 'px "Helvetica Neue", Arial, sans-serif';
+      x.fillText(n, cx + cw2 / 2, cy + ch / 2, cw2 - 40);
+    });
+  }, 1024, 512);
+  const kclDept = signTexture((x, w2, h) => {
+    ["WOMEN", "MEN", "KIDS", "HOME"].forEach((n, i) => {
+      const cx = i % 2 * w2 / 2, cy = Math.floor(i / 2) * h / 2;
+      x.fillStyle = "#ffffff";
+      x.fillRect(cx, cy, w2 / 2, h / 2);
+      x.fillStyle = "#d2232a";
+      x.fillRect(cx, cy + h / 2 - 14, w2 / 2, 14);
+      x.fillStyle = "#1c1d22";
+      x.font = '700 64px "Helvetica Neue", Arial, sans-serif';
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(n, cx + w2 / 4, cy + h / 4 - 4, w2 / 2 - 30);
+    });
+  }, 512, 256);
   MATS = {
+    kcl: new THREE7.MeshBasicMaterial({ map: kcl, side: THREE7.DoubleSide }),
+    kclSq: new THREE7.MeshBasicMaterial({ map: kclSq, side: THREE7.DoubleSide }),
+    mall: new THREE7.MeshBasicMaterial({ map: mall, side: THREE7.DoubleSide }),
+    caseK: new THREE7.MeshBasicMaterial({ map: caseK, side: THREE7.DoubleSide }),
+    mallShops: new THREE7.MeshBasicMaterial({ map: mallShops }),
+    kclDept: new THREE7.MeshBasicMaterial({ map: kclDept, side: THREE7.DoubleSide }),
     bougie: new THREE7.MeshBasicMaterial({ map: bougie, side: THREE7.DoubleSide }),
     bougieShops: new THREE7.MeshBasicMaterial({ map: bougieShops }),
     police: new THREE7.MeshBasicMaterial({ map: police2, side: THREE7.DoubleSide }),
@@ -19267,6 +19364,173 @@ function blicksStore(acc, M2, W0 = 50, D0 = 40) {
   B(acc, "solid", M2, cw2, 1.1, cd, cx, 0.55, cz, "#2b2d31");
   B(acc, "solid", M2, cw2 + 0.2, 0.08, cd + 0.2, cx, 1.14, cz, trim);
   PL(acc, "blicks", M2, 9, 1.5, 0, 4.2, -F2 + 0.3);
+}
+function kclLayout(W3, D, mall) {
+  W3 = mall ? Math.max(60, Math.min(110, W3)) : Math.max(46, Math.min(84, W3));
+  D = mall ? Math.max(50, Math.min(84, D)) : Math.max(40, Math.min(70, D));
+  const step = W3 > 90 ? 8 : 6;
+  const T3 = 0.5, H2 = mall ? 8 : 7, dw = mall ? 8 : 7, F2 = D / 2;
+  const walls2 = [[0, -F2 + T3 / 2, W3, T3], [-W3 / 2 + T3 / 2, 0, T3, D], [W3 / 2 - T3 / 2, 0, T3, D], [-(W3 / 2 + dw / 2) / 2, F2 - T3 / 2, W3 / 2 - dw / 2, T3], [(W3 / 2 + dw / 2) / 2, F2 - T3 / 2, W3 / 2 - dw / 2, T3]];
+  const zc = mall ? F2 - 16 : null, pw = 12;
+  if (mall) walls2.push([-(W3 / 2 + pw / 2) / 2, zc, W3 / 2 - pw / 2, T3], [(W3 / 2 + pw / 2) / 2, zc, W3 / 2 - pw / 2, T3]);
+  const s0 = -F2 + T3, s1 = mall ? zc - T3 / 2 : F2 - T3;
+  const solids = [], racks = [], tables = [];
+  const counter = [W3 / 2 - 7, -F2 + 4.2, 7, 1.2];
+  solids.push(counter);
+  const fit = [];
+  for (let i = 0; i < 3; i++) fit.push([-W3 / 2 + 2.3 + i * 2.1, -F2 + 1.55]);
+  for (let i = 0; i <= 3; i++) solids.push([-W3 / 2 + 1.25 + i * 2.1, -F2 + 1.55, 0.12, 2.1]);
+  let ix = 0;
+  for (let x = -W3 / 2 + 6; x <= W3 / 2 - 6; x += step, ix++) {
+    let iz = 0;
+    for (let z = s0 + 8.5; z <= s1 - 5; z += step, iz++) {
+      if (Math.abs(x) < 6 && z > s1 - 10) continue;
+      const tb = (ix + iz) % 3 === 0;
+      (tb ? tables : racks).push([x, z, tb ? 2.2 : 1.3, tb ? 1.2 : 1.3]);
+    }
+  }
+  solids.push(...racks, ...tables);
+  const kiosks = mall ? [[-W3 / 4, zc + 8.5], [W3 / 4, zc + 8.5]] : [];
+  if (mall) {
+    for (const [kx2, kz] of kiosks) solids.push([kx2, kz, 2.8, 1.6]);
+    solids.push([0, zc + 9, 3.2, 3.2]);
+  }
+  const clerks2 = [[counter[0], counter[1] - 1.2], ...kiosks.map(([kx2, kz]) => [kx2 + 2.1, kz - 0.4])];
+  return { W: W3, D, H: H2, T: T3, dw, F: F2, mall, zc, pw, s0, s1, walls: walls2, solids, racks, tables, counter, fit, kiosks, clerks: clerks2, till: [counter[0], counter[1] + 1.6] };
+}
+function kclStore(acc, M2, L) {
+  const { W: W3, D, H: H2, T: T3, dw, F: F2, mall, zc, pw, s0, s1 } = L, red = "#d2232a", wallC = mall ? "#d9cfbf" : "#eeeae3", dh = 4.2;
+  for (const [x, z, w2, d] of L.walls) {
+    const div = mall && Math.abs(z - zc) < 0.01;
+    B(acc, "solid", M2, w2, div ? H2 - 0.4 : H2, d, x, (div ? H2 - 0.4 : H2) / 2, z, div ? "#f2ede4" : wallC);
+  }
+  B(acc, "solid", M2, dw, H2 - dh, T3, 0, dh + (H2 - dh) / 2, F2 - T3 / 2, wallC);
+  if (mall) B(acc, "solid", M2, pw, H2 - 0.4 - 4.6, T3, 0, 4.6 + (H2 - 5) / 2, zc, "#f2ede4");
+  B(acc, "solid", M2, W3 + 0.6, 0.5, D + 0.6, 0, H2 + 0.25, 0, "#3a3c40");
+  B(acc, "glow", M2, W3 - 1, 0.05, D - 1, 0, H2 - 0.03, 0, "#bdb8ae");
+  B(acc, "solid", M2, W3 - 1, 0.1, s1 - s0, 0, 0.05, (s0 + s1) / 2, "#d8d2c8");
+  for (let x = -W3 / 2 + 1; x < W3 / 2 - 1; x += 4) B(acc, "solid", M2, 2.4, 0.012, s1 - s0 - 2, x + 1.2, 0.106, (s0 + s1) / 2, "#cfc6b8");
+  if (mall) {
+    B(acc, "solid", M2, W3 - 1, 0.1, F2 - zc - 0.8, 0, 0.05, (zc + F2) / 2, "#e6e1d7");
+    for (let x = -W3 / 2 + 1.5; x < W3 / 2; x += 3) B(acc, "solid", M2, 0.05, 0.012, F2 - zc - 1, x, 0.106, (zc + F2) / 2, "#cbc4b6");
+    for (let z = zc + 1.5; z < F2; z += 3) B(acc, "solid", M2, W3 - 2, 0.012, 0.05, 0, 0.106, z, "#cbc4b6");
+  }
+  B(acc, "solid", M2, dw + 2, 0.5, 2.6, 0, dh + 0.25, F2 + 1.3, mall ? "#2b3a55" : red);
+  for (const sx of [-1, 1]) B(acc, "solid", M2, 0.3, dh, 0.3, sx * (dw / 2 + 0.8), dh / 2, F2 + 2.4, "#c9ccd0");
+  for (const sx of [-1, 1]) {
+    B(acc, "solid", M2, 0.15, dh, 0.6, sx * (dw / 2 + 0.07), dh / 2, F2 - 0.2, "#c9ccd0");
+  }
+  if (mall) {
+    PL(acc, "mall", M2, Math.min(16, W3 * 0.3), Math.min(4, W3 * 0.075), 0, H2 - 1.6, F2 + 0.07);
+    PL(acc, "kcl", M2, Math.min(20, W3 * 0.34), Math.min(5, W3 * 0.085), W3 / 4 + 2, H2 - 2, F2 + 0.07);
+  } else PL(acc, "kcl", M2, Math.min(22, W3 * 0.42), Math.min(5.5, W3 * 0.105), 0, H2 - 1.6, F2 + 0.07);
+  for (const sx of [-1, 1]) for (let x = dw / 2 + 3; x < W3 / 2 - 3; x += 5) {
+    B(acc, "glow", M2, 4.2, 3, 0.06, sx * x, 1.9, F2 + 0.03, mall ? "#33485f" : "#3a3f4a");
+    B(acc, "solid", M2, 4.4, 0.15, 0.2, sx * x, 0.35, F2 + 0.1, "#c9ccd0");
+    if (!mall) {
+      B(acc, "solid", M2, 0.32, 1.7, 0.25, sx * x - 0.9, 0.85 + 0.15, F2 - 0.7, "#f2ede4");
+      B(acc, "solid", M2, 0.34, 0.75, 0.3, sx * x - 0.9, 1.3, F2 - 0.7, ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a"][Math.abs(Math.round(x)) % 4]);
+      B(acc, "solid", M2, 0.2, 0.22, 0.2, sx * x - 0.9, 2, F2 - 0.7, "#f2ede4");
+    }
+  }
+  B(acc, "solid", M2, 0.5, 7, 0.5, W3 / 2 + 3, 3.5, F2 + 4, "#26272b");
+  PL(acc, "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 4.27);
+  PL(acc, "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 3.73, Math.PI);
+  for (let x = -W3 / 2 + 4; x < W3 / 2 - 2; x += 6) for (let z = s0 + 3; z < s1 - 1; z += 6) B(acc, "glow", M2, 2.4, 0.08, 0.9, x, H2 - 0.3, z, "#fff6e6");
+  const CL = ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#1c1d22", "#ff8ab8", "#7a5cff", "#8a5a3c", "#22a3a8"];
+  let k = 0;
+  for (const [x, z] of L.racks) {
+    B(acc, "solid", M2, 0.08, 1.4, 0.08, x, 0.7, z, "#9aa3ab");
+    B(acc, "solid", M2, 1.3, 0.04, 1.3, x, 1.38, z, "#9aa3ab");
+    for (let a = 0; a < 10; a++) {
+      const an = a / 10 * Math.PI * 2, r = 0.55;
+      B(acc, "solid", M2, 0.32, 0.8, 0.05, x + Math.cos(an) * r, 0.95, z + Math.sin(an) * r, CL[(k + a) % CL.length], -an);
+    }
+    k += 3;
+  }
+  for (const [x, z, w2, d] of L.tables) {
+    B(acc, "solid", M2, w2, 0.8, d, x, 0.4, z, "#e9e1d2");
+    for (let i = 0; i < 6; i++) B(acc, "solid", M2, 0.5, 0.06 + i % 3 * 0.05, 0.35, x - 0.75 + i % 3 * 0.75, 0.84 + i % 3 * 0.02, z + (i < 3 ? -0.25 : 0.25), CL[(i + k++) % CL.length]);
+  }
+  for (const sx of [-1, 1]) for (let z = s0 + 7; z < s1 - 2; z += 3) {
+    B(acc, "solid", M2, 0.5, 2.2, 2.8, sx * (W3 / 2 - 0.75), 1.1, z, "#efe9de");
+    for (let y = 0.4; y < 2.1; y += 0.45) for (let j = 0; j < 4; j++) B(acc, "solid", M2, 0.4, 0.12, 0.5, sx * (W3 / 2 - 0.8), y + 0.08, z - 1 + j * 0.65, CL[(j * 3 + Math.round(y * 10) + Math.round(z)) % CL.length]);
+  }
+  for (const sx of [-1, 1]) for (const dx2 of [2.2, 4]) {
+    const x = sx * (dw / 2 + dx2), z = s1 - 2.6;
+    B(acc, "solid", M2, 0.6, 0.06, 0.6, x, 0.03, z, "#9aa3ab");
+    B(acc, "solid", M2, 0.05, 0.9, 0.05, x, 0.5, z, "#9aa3ab");
+    B(acc, "solid", M2, 0.42, 0.75, 0.26, x, 1.3, z, CL[(Math.round(x) + 20) % CL.length]);
+    B(acc, "solid", M2, 0.36, 0.55, 0.22, x, 0.85, z, "#2b2f35");
+    B(acc, "solid", M2, 0.2, 0.26, 0.2, x, 1.85, z, "#f2ede4");
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = -W3 / 2 + W3 * (i + 0.5) / 4, z = (s0 + s1) / 2;
+    deptSign(acc, M2, i, x, H2 - 1.6, z);
+    B(acc, "solid", M2, 0.03, 1.1, 0.03, x, H2 - 0.75, z, "#9aa3ab");
+  }
+  {
+    const [cx, cz, cw2, cd] = L.counter;
+    B(acc, "solid", M2, cw2, 1.05, cd, cx, 0.52, cz, "#2b2d31");
+    B(acc, "solid", M2, cw2 + 0.2, 0.06, cd + 0.2, cx, 1.08, cz, "#f2ede4");
+    B(acc, "solid", M2, 0.4, 0.35, 0.3, cx - 1.5, 1.28, cz, "#1c1d22");
+    B(acc, "solid", M2, 0.4, 0.35, 0.3, cx + 1.5, 1.28, cz, "#1c1d22");
+    PL(acc, "kcl", M2, 6, 1.5, cx, 3.4, -F2 + T3 + 0.02);
+  }
+  for (let i = 0; i <= 3; i++) B(acc, "solid", M2, 0.12, 2.4, 2.1, -W3 / 2 + 1.25 + i * 2.1, 1.2, -F2 + 1.55, "#e9e1d2");
+  for (const [fx2, fz2] of L.fit) {
+    B(acc, "solid", M2, 1.9, 0.04, 0.04, fx2, 2.35, fz2 + 1.05, "#9aa3ab");
+    B(acc, "solid", M2, 0.5, 2, 0.05, fx2 - 0.7, 1.3, fz2 + 1.03, "#7a2a3a");
+    B(acc, "glow", M2, 0.6, 1.5, 0.02, fx2, 1.3, -F2 + T3 + 0.6, "#cfe6ee");
+    B(acc, "solid", M2, 1.9, 0.3, 0.04, fx2, 2.6, fz2 + 1.05, "#f2ede4");
+  }
+  if (!mall) return;
+  for (const sx of [-1, 1]) {
+    const segW = W3 / 2 - pw / 2, n = Math.max(1, Math.floor(segW / 9)), uw = segW / n;
+    for (let i = 0; i < n; i++) {
+      const x = sx * (pw / 2 + uw * (i + 0.5)), idx = (sx < 0 ? 0 : 4) + i;
+      B(acc, "glow", M2, uw - 1.2, 3, 0.05, x, 1.9, zc + T3 / 2 + 0.04, ["#3b4f6b", "#4a3d5c", "#3d5a4a", "#5c4a3d"][idx % 4]);
+      B(acc, "solid", M2, uw - 0.4, 0.25, 0.3, x, 3.55, zc + T3 / 2 + 0.15, "#c9ccd0");
+      mallSign(acc, M2, idx, uw - 1.6, 1, x, 4.3, zc + T3 / 2 + 0.06);
+      for (const ex of [-1, 1]) B(acc, "solid", M2, 0.3, 3.4, 0.3, x + ex * (uw / 2 - 0.3), 1.7, zc + T3 / 2 + 0.15, "#c9ccd0");
+    }
+  }
+  PL(acc, "kcl", M2, 9, 2.25, 0, 6, zc + T3 / 2 + 0.06);
+  for (const [kx2, kz] of L.kiosks) {
+    B(acc, "solid", M2, 2.8, 1, 1.6, kx2, 0.5, kz, "#f4f1ea");
+    B(acc, "solid", M2, 2.9, 0.06, 1.7, kx2, 1.03, kz, "#1c1d22");
+    B(acc, "glow", M2, 2.6, 0.02, 1.4, kx2, 1.07, kz, "#cfe6ee");
+    for (let i = 0; i < 12; i++) B(acc, "glow", M2, 0.18, 0.32, 0.03, kx2 - 1.1 + i % 6 * 0.44, 1.35 + Math.floor(i / 6) * 0.42, kz, ["#ff4fa3", "#7a5cff", "#22d3d8", "#ffd34d", "#3fd6a0", "#ff7a2a"][i % 6]);
+    B(acc, "solid", M2, 2.7, 0.04, 0.06, kx2, 1.15, kz, "#c9ccd0");
+    B(acc, "solid", M2, 0.08, 1.9, 0.08, kx2, 2, kz, "#c9ccd0");
+    PL(acc, "caseK", M2, 2.4, 0.6, kx2, 3.2, kz + 0.05);
+    PL(acc, "caseK", M2, 2.4, 0.6, kx2, 3.2, kz - 0.05, Math.PI);
+  }
+  {
+    const pz = zc + 9;
+    B(acc, "solid", M2, 3.2, 0.6, 3.2, 0, 0.3, pz, "#b9ab95");
+    B(acc, "solid", M2, 2.9, 0.1, 2.9, 0, 0.62, pz, "#4a3527");
+    B(acc, "solid", M2, 0.25, 2.6, 0.25, 0, 1.9, pz, "#6b4a2e");
+    for (const [dx3, dy, dz3, s2] of [[0, 3.6, 0, 1.6], [0.6, 3.1, 0.4, 1.1], [-0.6, 3.2, -0.4, 1.1], [0.3, 4.2, -0.3, 0.9]]) B(acc, "solid", M2, s2, s2 * 0.8, s2, dx3, dy, pz + dz3, "#3e7d3a");
+    for (const sx of [-1, 1]) {
+      B(acc, "solid", M2, 2.2, 0.08, 0.6, sx * 4.2, 0.46, pz, "#8a5a3c");
+      B(acc, "solid", M2, 2.2, 0.5, 0.08, sx * 4.2, 0.75, pz - 0.28, "#8a5a3c");
+      for (const e of [-1, 1]) B(acc, "solid", M2, 0.08, 0.45, 0.5, sx * 4.2 + e * 1, 0.22, pz, "#3b3f46");
+    }
+  }
+  for (let x = -W3 / 2 + 6; x < W3 / 2 - 4; x += 8) B(acc, "glow", M2, 5, 0.06, 4, x, H2 - 0.25, (zc + F2) / 2, "#e8f4ff");
+}
+function mallSign(acc, M2, idx, w2, h, x, y, z) {
+  const g = new THREE7.PlaneGeometry(w2, h), uv = g.attributes.uv, i = (idx % 8 + 8) % 8, u0 = i % 2 / 2, v1 = 1 - Math.floor(i / 2) / 4, v0 = v1 - 1 / 4;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) * 0.5, v0 + uv.getY(k) * (v1 - v0));
+  push(acc, "mallShops", g, "#ffffff", M2, x, y, z, 0, 0);
+}
+function deptSign(acc, M2, i, x, y, z) {
+  for (const ry of [0, Math.PI]) {
+    const g = new THREE7.PlaneGeometry(2.4, 1.2), uv = g.attributes.uv, u0 = i % 2 / 2, v1 = 1 - Math.floor(i / 2) / 2, v0 = v1 - 0.5;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) * 0.5, v0 + uv.getY(k) * 0.5);
+    push(acc, "kclDept", g, "#ffffff", M2, x, y, z + (ry ? -0.01 : 0.01), 0, ry);
+  }
 }
 
 // js/garage.js
@@ -26557,7 +26821,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -26921,7 +27185,7 @@ var World = class {
             for (const v of fit) poly.push(v);
           }
         }
-        if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "blicks" || poiBld.get(wy.id).replace)) continue;
+        if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "blicks" || poiBld.get(wy.id).kind === "kclennys" || poiBld.get(wy.id).replace)) continue;
         if (this.clearZones.length && !poiBld.has(wy.id)) {
           const b = bbOf(poly);
           let hit = false;
@@ -27655,11 +27919,11 @@ var World = class {
       }
       if (bw) {
         const poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1), area = Math.abs(polyArea2(poly));
-        const cap2 = p.kind === "store32" ? 24e3 : p.kind === "blicks" ? 4e4 : 1800;
+        const cap2 = p.kind === "store32" ? 24e3 : p.kind === "blicks" ? 4e4 : p.kind === "kclennys" ? 6e4 : 1800;
         if (p.kind === "babka") {
         } else if (p.wayId == null && area > cap2) {
           if (p.kind === "fuel") bw = null;
-          else if (p.kind === "blicks" || p.kind === "wic" || p.kind === "bq" || p.kind === "pizza" || p.kind === "store32") {
+          else if (p.kind === "blicks" || p.kind === "kclennys" || p.kind === "wic" || p.kind === "bq" || p.kind === "pizza" || p.kind === "store32") {
             p.mallLevels = +(bw.tags["building:levels"] || 1);
             bw = null;
             p.inMall = true;
@@ -27679,6 +27943,22 @@ var World = class {
           (t2.claims = t2.claims || []).push(bw.id);
         }
         if (p.kind === "fuel" && !p.decorOnly && Math.abs(polyArea2(poly)) < 900) p.replace = true;
+      }
+      if (p.kind === "kclennys") {
+        p.mall = !!p.inMall || p.wayId == null && !!bw && (bw.tags.shop === "mall" || Math.abs(polyArea2(p.poly)) > 6e3);
+        const near = (la, lo, pad3) => {
+          const [x2, z2] = this.proj(la, lo);
+          return Math.abs(x2 - p.x) < pad3 && Math.abs(z2 - p.z) < pad3;
+        };
+        for (const w2 of ways) {
+          if (p.mall) break;
+          if (!w2.geom || w2.geom.length < 4 || w2.id === p.bwId) continue;
+          const isMall = w2.tags.shop === "mall" || /mall|galleria|plaza|town cent(er|re)|shopping cent(er|re)/i.test(w2.tags.name || "");
+          if (!isMall && !w2.tags.building) continue;
+          if (!w2.geom.some(([la, lo]) => near(la, lo, isMall ? 260 : 140))) continue;
+          const poly = w2.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1), area = Math.abs(polyArea2(poly));
+          if (isMall ? area > 4e3 : area > 15e3 && w2.tags.building !== "house") p.mall = true;
+        }
       }
       this.poiKeys.add(p.key);
       (t2.poiKeys = t2.poiKeys || []).push(p.key);
@@ -27876,6 +28156,7 @@ var World = class {
       const [fn, D, Wd] = pick5;
       yaw = Math.atan2(fn[0], fn[1]);
       if (p.kind === "blicks") return this.placeBlicks(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
+      if (p.kind === "kclennys") return this.placeKcl(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (FOOD.has(p.kind)) {
         const base = baseAt(P) - 0.3, roofY = Math.max(4, (p.levels || 1) * 3.2), cap2 = p.kind === "store32" ? 140 : 60, Wc = Math.min(cap2, Math.max(p.kind === "store32" ? 20 : 6, Wd)), Dc = Math.min(cap2, Math.max(p.kind === "store32" ? 16 : 6, D));
         const shopOnly = p.kind === "babka" && p.decorOnly;
@@ -27934,7 +28215,7 @@ var World = class {
         }
         vx /= L;
         vz /= L;
-        const need = near.seg.hw + (p.kind === "blicks" ? 27 : p.kind === "store32" ? 28 : FOOD.has(p.kind) ? 12 : 10.5);
+        const need = near.seg.hw + (p.kind === "blicks" || p.kind === "kclennys" ? 30 : p.kind === "store32" ? 28 : FOOD.has(p.kind) ? 12 : 10.5);
         if (near.d < need) {
           cx = near.px + vx * need;
           cz = near.pz + vz * need;
@@ -27946,6 +28227,26 @@ var World = class {
         yaw = Math.atan2(-vx, -vz);
       } else if (this.onRoad(cx, cz, 1)) {
         return;
+      }
+      if (p.kind === "kclennys") {
+        const Wk = p.mall ? 64 : 56, Dk = p.mall ? 52 : 44, ok = (x, z, yw) => {
+          const c = Math.cos(yw), s2 = Math.sin(yw);
+          return ![[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0], [0, 1.25]].some(([a, b]) => {
+            const X = x + a * Wk / 2 * c + b * Dk / 2 * s2, Z2 = z - a * Wk / 2 * s2 + b * Dk / 2 * c;
+            return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1.5) || this.water.inside(X, Z2);
+          });
+        };
+        if (!ok(cx, cz, yaw)) {
+          let found = null;
+          for (let rr3 = 40; rr3 <= 300 && !found; rr3 += 15) for (let k = 0; k < 18 && !found; k++) {
+            const a = k / 18 * Math.PI * 2, x = p.x + Math.cos(a) * rr3, z = p.z + Math.sin(a) * rr3, nr = this.nearRoad(x, z);
+            if (!nr || nr.d > 60 || nr.d < nr.seg.hw + Dk / 2 + 4) continue;
+            const yw = Math.atan2(nr.px - x, nr.pz - z);
+            if (ok(x, z, yw)) found = [x, z, yw];
+          }
+          if (found) [cx, cz, yaw] = found;
+        }
+        return this.placeKcl(t2, p, acc, cx, cz, yaw, Wk, Dk, rectCell);
       }
       if (p.kind === "blicks") {
         const fits = (x, z, yw) => {
@@ -28126,6 +28427,40 @@ var World = class {
       name: p.name,
       shop: L.shop,
       desk: { clerk: [[L.counter[0], L.counter[1] - 1.4]], till: [L.counter[0], L.counter[1] + L.counter[3] / 2 + 1], w: L.counter[2], y: base }
+    });
+  }
+  // KC Lenny's (with its mall around it when it's in one): level floor, solid walls, racks, counters and kiosks; the doors are open to walk (or drive) in
+  placeKcl(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
+    const L = kclLayout(W0, D0, !!p.mall), M2 = new THREE24.Matrix4(), key = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + a * L.W / 2 * c + b * L.D / 2 * s, cz - a * L.W / 2 * s + b * L.D / 2 * c]);
+    let base = 1e9;
+    for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
+    let fl = null;
+    try {
+      fl = this.flattenPad(key, cx, cz, yaw, L.W + 2, L.D + 10);
+    } catch (e) {
+    }
+    if (fl) base = fl.y;
+    M2.makeRotationY(yaw).setPosition(cx, base, cz);
+    kclStore(acc, M2, L);
+    for (const [x, z, w2, d] of [...L.walls, ...L.solids]) rectCell(cx, cz, yaw, x, z, w2, d);
+    rectCell(cx, cz, yaw, L.W / 2 + 3, L.D / 2 + 4, 0.7, 0.7);
+    for (const sx of [-1, 1]) rectCell(cx, cz, yaw, sx * (L.dw / 2 + 0.8), L.D / 2 + 2.4, 0.3, 0.3);
+    this.addPaved(key, cx, cz, yaw, L.W, L.D + 8);
+    this.addInterior(t2, cx, cz, yaw, L.W - 0.6, L.D - 0.6, base);
+    const name = p.mall ? "KC Lenny's · The Mall" : "KC Lenny's";
+    this.pois.push({
+      key: p.key,
+      kind: "kclennys",
+      x: cx,
+      z: cz,
+      yaw,
+      r: Math.hypot(L.W, L.D) / 2 + 4,
+      tile: t2.key,
+      name,
+      mall: !!p.mall,
+      desk: { clerk: L.clerks, till: L.till, w: L.counter[2], y: base },
+      kcl: { fit: L.fit, kiosks: L.kiosks, y: base, s0: L.s0, s1: L.s1, W: L.W }
     });
   }
   renderWater(t2) {
@@ -34881,7 +35216,7 @@ var PhoneOS = class {
     im.onload = () => {
       this.dirty = true;
     };
-    im.src = BASE2 + name;
+    im.src = BASE2 + name + (name === "stash.png" ? "?v=2" : "");
     return this.imgs[name] = im;
   }
   open(app) {
@@ -36216,14 +36551,38 @@ var PhoneVR = class {
         }
       });
       this.ready = true;
-      if (this.caseCol !== void 0) this.setCase(this.caseCol, this.caseClear);
+      if (this.caseCol !== void 0) this.setCase(this.caseCol, this.caseClear, this.caseArt, this.caseFin);
     }).catch((e) => console.warn("[phone] model:", e));
   }
   // a phone case: tint the body (col '' = no case)
-  setCase(col3, clear) {
+  setCase(col3, clear, art2 = null, fin = "gloss") {
     this.caseCol = col3;
     this.caseClear = clear;
+    this.caseArt = art2;
+    this.caseFin = fin;
     if (!this.caseMats) return;
+    if (this.artPlate) {
+      this.artPlate.visible = false;
+      if (this.artPlate.material.map) this.artPlate.material.map.dispose();
+      this.artPlate.material.map = null;
+    }
+    if (art2 && this.model) {
+      if (!this.artPlate) {
+        this.artPlate = new THREE32.Mesh(new THREE32.PlaneGeometry(1.63, 3.17), new THREE32.MeshStandardMaterial({ transparent: true, alphaTest: 0.5 }));
+        this.artPlate.position.set(0.016, -3e-3, -0.141);
+        this.artPlate.rotation.y = Math.PI;
+        this.model.add(this.artPlate);
+      }
+      const t2 = new THREE32.CanvasTexture(art2);
+      t2.colorSpace = THREE32.SRGBColorSpace;
+      t2.anisotropy = 4;
+      const m = this.artPlate.material;
+      m.map = t2;
+      m.roughness = fin === "matte" ? 0.85 : fin === "chrome" ? 0.12 : 0.3;
+      m.metalness = fin === "chrome" ? 0.75 : 0.05;
+      m.needsUpdate = true;
+      this.artPlate.visible = true;
+    }
     for (const c of this.caseMats) {
       if (!col3) {
         c.m.color.copy(c.base);
@@ -44190,7 +44549,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.07n";
+var GAME_VER = "2026.12.07o";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -46817,14 +47176,155 @@ var CASES = [
   ["snow", "Snow", "#eef1f5"],
   ["clear", "Clear", "#bfe6ff"]
 ];
+var cleanCustomCase = (c) => {
+  if (!c || typeof c !== "object") return null;
+  const col3 = (v) => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+  return { c1: col3(c.c1) || "#7a5cff", c2: col3(c.c2) || "#22d3d8", pat: CASE_PATS.some((p) => p[0] === c.pat) ? c.pat : "solid", fin: CASE_FINS.some((p) => p[0] === c.fin) ? c.fin : "gloss", txt: String(c.txt || "").slice(0, 6), img: typeof c.img === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(c.img) && c.img.length < 4e5 ? c.img : "" };
+};
+var CASE_PATS = [["solid", "Solid"], ["fade", "Fade"], ["stripes", "Stripes"], ["dots", "Polka dots"], ["checker", "Checkers"], ["camo", "Camo"], ["glitter", "Glitter"], ["marble", "Marble"], ["photo", "Your photo"]];
+var CASE_FINS = [["gloss", "Glossy"], ["matte", "Matte"], ["chrome", "Chrome"]];
 var myCase = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(CASE_KEY) || "null") || {};
-    return { own: Array.isArray(v.own) ? v.own.filter((k) => CASES.some((c) => c[0] === k)) : [], on: v.on || "" };
+    const custom = cleanCustomCase(v.custom);
+    return { own: Array.isArray(v.own) ? v.own.filter((k) => CASES.some((c) => c[0] === k)) : [], on: v.on === "custom" && !custom ? "" : v.on || "", custom };
   } catch {
-    return { own: [], on: "" };
+    return { own: [], on: "", custom: null };
   }
 })();
+var caseImgs = /* @__PURE__ */ new Map();
+function caseCanvas(cu, W3 = 256, H2 = 512) {
+  const cv = document.createElement("canvas");
+  cv.width = W3;
+  cv.height = H2;
+  const x = cv.getContext("2d"), r = 46;
+  x.beginPath();
+  x.moveTo(r, 0);
+  x.arcTo(W3, 0, W3, H2, r);
+  x.arcTo(W3, H2, 0, H2, r);
+  x.arcTo(0, H2, 0, 0, r);
+  x.arcTo(0, 0, W3, 0, r);
+  x.closePath();
+  x.save();
+  x.clip();
+  x.fillStyle = cu.c1;
+  x.fillRect(0, 0, W3, H2);
+  let rnd11 = 1;
+  const rr3 = () => {
+    rnd11 = rnd11 * 16807 % 2147483647;
+    return rnd11 / 2147483647;
+  };
+  if (cu.pat === "fade") {
+    const g = x.createLinearGradient(0, 0, W3 * 0.4, H2);
+    g.addColorStop(0, cu.c1);
+    g.addColorStop(1, cu.c2);
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H2);
+  } else if (cu.pat === "stripes") {
+    x.fillStyle = cu.c2;
+    for (let k = -H2; k < W3 + H2; k += 44) {
+      x.beginPath();
+      x.moveTo(k, 0);
+      x.lineTo(k + 22, 0);
+      x.lineTo(k + 22 - H2 * 0.6, H2);
+      x.lineTo(k - H2 * 0.6, H2);
+      x.fill();
+    }
+  } else if (cu.pat === "dots") {
+    x.fillStyle = cu.c2;
+    for (let yy = 16, row = 0; yy < H2; yy += 32, row++) for (let xx = row % 2 ? 32 : 16; xx < W3; xx += 32) {
+      x.beginPath();
+      x.arc(xx, yy, 8, 0, 7);
+      x.fill();
+    }
+  } else if (cu.pat === "checker") {
+    x.fillStyle = cu.c2;
+    for (let yy = 0; yy < H2; yy += 32) for (let xx = yy / 32 % 2 ? 32 : 0; xx < W3; xx += 64) x.fillRect(xx, yy, 32, 32);
+  } else if (cu.pat === "camo") {
+    const mix2 = (a, b, t2) => {
+      const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), A = p(a), B2 = p(b);
+      return `rgb(${A.map((v, i) => Math.round(v + (B2[i] - v) * t2)).join(",")})`;
+    };
+    for (let i = 0; i < 70; i++) {
+      x.fillStyle = [cu.c2, mix2(cu.c1, "#000000", 0.35), mix2(cu.c2, "#ffffff", 0.3)][i % 3];
+      x.beginPath();
+      const cx = rr3() * W3, cy = rr3() * H2;
+      for (let a = 0; a < 7; a++) {
+        const an = a / 7 * 6.283, rad = 18 + rr3() * 26;
+        x[a ? "lineTo" : "moveTo"](cx + Math.cos(an) * rad, cy + Math.sin(an) * rad * 0.7);
+      }
+      x.fill();
+    }
+  } else if (cu.pat === "glitter") {
+    for (let i = 0; i < 1400; i++) {
+      x.fillStyle = i % 3 ? cu.c2 : "#ffffff";
+      x.globalAlpha = 0.35 + rr3() * 0.65;
+      const s2 = 1 + rr3() * 2.5;
+      x.fillRect(rr3() * W3, rr3() * H2, s2, s2);
+    }
+    x.globalAlpha = 1;
+  } else if (cu.pat === "marble") {
+    x.strokeStyle = cu.c2;
+    for (let i = 0; i < 14; i++) {
+      x.globalAlpha = 0.25 + rr3() * 0.5;
+      x.lineWidth = 1 + rr3() * 5;
+      x.beginPath();
+      let px = rr3() * W3, py = 0;
+      x.moveTo(px, py);
+      while (py < H2) {
+        px += (rr3() - 0.5) * 60;
+        py += 20 + rr3() * 30;
+        x.lineTo(px, py);
+      }
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+  } else if (cu.pat === "photo" && cu.img) {
+    const im = caseImgs.get(cu.img);
+    if (im && im.complete && im.naturalWidth) {
+      const k = Math.max(W3 / im.naturalWidth, H2 / im.naturalHeight);
+      x.drawImage(im, (W3 - im.naturalWidth * k) / 2, (H2 - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+    }
+  }
+  if (cu.fin === "chrome") {
+    const g = x.createLinearGradient(0, 0, W3, H2);
+    g.addColorStop(0, "rgba(255,255,255,.55)");
+    g.addColorStop(0.35, "rgba(255,255,255,0)");
+    g.addColorStop(0.55, "rgba(255,255,255,.35)");
+    g.addColorStop(1, "rgba(0,0,0,.25)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H2);
+  }
+  if (cu.txt) {
+    x.font = `900 ${cu.txt.length > 3 ? 52 : 70}px "Helvetica Neue", Arial, sans-serif`;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.lineWidth = 8;
+    x.strokeStyle = "rgba(0,0,0,.35)";
+    x.strokeText(cu.txt.toUpperCase(), W3 / 2, H2 * 0.78);
+    x.fillStyle = cu.pat === "solid" || cu.pat === "photo" ? cu.c2 : "#ffffff";
+    x.fillText(cu.txt.toUpperCase(), W3 / 2, H2 * 0.78);
+  }
+  x.restore();
+  x.fillStyle = "#121317";
+  x.beginPath();
+  x.roundRect ? x.roundRect(22, 22, 98, 110, 26) : x.rect(22, 22, 98, 110);
+  x.fill();
+  x.fillStyle = "#2a2d35";
+  for (const [cx, cy] of [[50, 52], [92, 52], [50, 102]]) {
+    x.beginPath();
+    x.arc(cx, cy, 17, 0, 7);
+    x.fill();
+  }
+  return cv;
+}
+var caseImgReady = (cu) => new Promise((res) => {
+  if (!cu || !cu.img || caseImgs.has(cu.img) && caseImgs.get(cu.img).complete) return res();
+  const im = new Image();
+  im.onload = im.onerror = () => res();
+  im.src = cu.img;
+  caseImgs.set(cu.img, im);
+});
 var saveCase = () => {
   try {
     localStorage.setItem(CASE_KEY, JSON.stringify(myCase));
@@ -46832,10 +47332,34 @@ var saveCase = () => {
   }
 };
 function applyPhoneCase() {
+  if (myCase.on === "custom" && myCase.custom) {
+    const cu = myCase.custom;
+    caseImgReady(cu).then(() => {
+      if (myCase.on !== "custom") return;
+      const cv = caseCanvas(cu), url = cv.toDataURL("image/png");
+      try {
+        const b = document.querySelector(".ph-body");
+        if (b) {
+          b.style.setProperty("--case", cu.c1);
+          b.classList.add("cased", "custom");
+          b.classList.remove("clear");
+          b.style.backgroundImage = `url(${url})`;
+        }
+      } catch {
+      }
+      try {
+        if (phoneVR && phoneVR.setCase) phoneVR.setCase(cu.c1, false, cv, cu.fin);
+      } catch {
+      }
+    });
+    return;
+  }
   const c = CASES.find((k) => k[0] === myCase.on), col3 = c ? c[2] : "";
   try {
     const b = document.querySelector(".ph-body");
     if (b) {
+      b.classList.remove("custom");
+      b.style.backgroundImage = "";
       if (col3) {
         b.style.setProperty("--case", col3);
         b.classList.add("cased");
@@ -46848,11 +47372,25 @@ function applyPhoneCase() {
   } catch {
   }
   try {
-    if (phoneVR && phoneVR.setCase) phoneVR.setCase(col3, c && c[0] === "clear");
+    if (phoneVR && phoneVR.setCase) phoneVR.setCase(col3, c && c[0] === "clear", null);
   } catch {
   }
 }
 function caseOp(id) {
+  if (id === "custom") {
+    if (!myCase.custom) return;
+    if (myCase.on === "custom") {
+      myCase.on = "";
+      saveCase();
+      applyPhoneCase();
+      return "off";
+    }
+    myCase.on = "custom";
+    saveCase();
+    applyPhoneCase();
+    Audio2.click();
+    return "on";
+  }
   const c = CASES.find((k) => k[0] === id);
   if (!c && id) return;
   if (!id || myCase.on === id) {
@@ -53582,6 +54120,10 @@ addEventListener("keydown", (e) => {
     closetClose();
     return;
   }
+  if (studioEl && !studioEl.hidden && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP")) {
+    studioClose();
+    return;
+  }
   if (garage?.busy && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP")) {
     garage.cancel();
     return;
@@ -57491,8 +58033,8 @@ function clerkStep(dt) {
   const ref = foot || player, A = PPL.crowdAtlas && PPL.crowdAtlas();
   if (!A) return;
   for (const p of world.pois) {
-    const SH7 = p.kind === "blicks" ? p.desk : p.shop;
-    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "babka" && p.kind !== "blicks" || !SH7 || !SH7.clerk) continue;
+    const SH7 = p.kind === "blicks" || p.kind === "kclennys" ? p.desk : p.shop;
+    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "babka" && p.kind !== "blicks" && p.kind !== "kclennys" || !SH7 || !SH7.clerk) continue;
     const spots2 = Array.isArray(SH7.clerk[0]) ? SH7.clerk : [SH7.clerk];
     for (let si = 0; si < spots2.length; si++) {
       const key = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
@@ -58028,6 +58570,7 @@ function shopOpen() {
   }
   if (foot && !orderSpot() && !tillSpot()) {
     if (closetHere()) return closetOpen();
+    if (kioskNear()) return caseStudioOpen();
     const a = atmNear();
     if (a) return atmStart(a);
     const mb = mailboxNear();
@@ -58229,11 +58772,11 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.textContent !== ic) {
         bb.textContent = ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "👕" ? "Open your closet" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -58736,7 +59279,25 @@ function bungleStep() {
     saveBungle();
   }
 }
-var closetHere = () => !!(foot && !foot.anim && !foot.room && garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y));
+var kclNear = (test) => {
+  if (!foot || foot.anim || foot.room) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "kclennys" || !p.kcl || Math.abs(p.x - foot.x) > 60 || Math.abs(p.z - foot.z) > 60 || Math.abs(foot.y - p.kcl.y) > 1.5) continue;
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = foot.x - p.x, dz = foot.z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    const r = test(p, lx, lz);
+    if (r) return r;
+  }
+  return null;
+};
+var fittingHere = () => kclNear((p, lx, lz) => p.kcl.fit.some(([fx, fz]) => Math.abs(lx - fx) < 0.95 && Math.abs(lz - fz) < 1.05) ? p : null);
+var kioskNear = () => kclNear((p, lx, lz) => {
+  for (let i = 0; i < p.kcl.kiosks.length; i++) {
+    const [kx2, kz] = p.kcl.kiosks[i];
+    if (Math.abs(lx - kx2) < 3 && Math.abs(lz - kz) < 2.4) return { p, i };
+  }
+  return null;
+});
+var closetHere = () => !!(foot && !foot.anim && !foot.room && (garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y) || fittingHere()));
 var closetEl = null;
 function closetOpen() {
   if (vr.presenting) {
@@ -58748,7 +59309,7 @@ function closetOpen() {
     closetEl.id = "closet";
     closetEl.className = "closet-ui";
     closetEl.hidden = true;
-    closetEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b>👕 Your closet</b><small>Change how you look: style, build, body, face, hair, clothes. Everyone sees it.</small></div><button class="primary" data-closet-done>Done</button></div><div class="closet-body" data-garage data-variant="closet"></div></div>';
+    closetEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-closet-title>👕 Your closet</b><small>Change how you look: style, build, body, face, hair, clothes. Everyone sees it.</small></div><button class="primary" data-closet-done>Done</button></div><div class="closet-body" data-garage data-variant="closet"></div></div>';
     document.body.appendChild(closetEl);
     for (const ev of ["pointerdown", "touchstart", "wheel"]) closetEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     closetEl.querySelector("[data-closet-done]").onclick = () => {
@@ -58756,6 +59317,7 @@ function closetOpen() {
       closetClose();
     };
   }
+  closetEl.querySelector("[data-closet-title]").textContent = fittingHere() ? "👕 KC Lenny's fitting room" : "👕 Your closet";
   closetEl.hidden = false;
   paused = true;
   for (const k in keys) keys[k] = false;
@@ -58782,6 +59344,152 @@ function closetClose() {
   } catch {
   }
   hudMsg("👕 LOOKING GOOD", 1200);
+}
+var CASE_CUSTOM_COST = 4999;
+var CASE_PITCH = ["It's military grade, bro.", "Drop it off a building. Go ahead.", "Every case is hand-crafted. By me. Right now.", "Honestly? You can't put a price on protection. But I did.", "Free screen protector! (It is $300.)", "Celebrities buy these. Probably."];
+var studioEl = null;
+var studioDraft = null;
+function caseStudioOpen() {
+  if (vr.presenting) {
+    hudMsg("📱 CASE CRAZE · TAKE THE HEADSET OFF TO DESIGN A CASE", 2600);
+    return true;
+  }
+  studioDraft = cleanCustomCase(myCase.custom || { c1: "#7a5cff", c2: "#22d3d8", pat: "fade", fin: "gloss", txt: (S.name || "").slice(0, 3) });
+  if (!studioEl) {
+    studioEl = document.createElement("div");
+    studioEl.id = "caseStudio";
+    studioEl.className = "closet-ui";
+    studioEl.hidden = true;
+    document.body.appendChild(studioEl);
+    for (const ev of ["pointerdown", "touchstart", "wheel"]) studioEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    studioEl.addEventListener("keydown", (e) => e.stopPropagation());
+    studioEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cs]");
+      if (!b) return;
+      const [k, v] = b.dataset.cs.split(":");
+      if (k === "done") {
+        studioClose();
+        return;
+      }
+      if (k === "buy") {
+        studioBuy();
+        return;
+      }
+      if (k === "photo") {
+        studioPhoto();
+        return;
+      }
+      if (k === "c1" || k === "c2") studioDraft[k] = v;
+      else if (k === "pat") studioDraft.pat = v;
+      else if (k === "fin") studioDraft.fin = v;
+      try {
+        Audio2.click();
+      } catch {
+      }
+      studioRender();
+    });
+    studioEl.addEventListener("input", (e) => {
+      const t2 = e.target;
+      if (t2.dataset.csc) {
+        studioDraft[t2.dataset.csc] = t2.value;
+        studioPreview();
+      } else if (t2.dataset.cstxt != null) {
+        studioDraft.txt = t2.value.replace(/[^\w&!?♥★.-]/g, "").slice(0, 6);
+        studioPreview();
+      }
+    });
+  }
+  studioEl.hidden = false;
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  try {
+    phoneScr && phoneScr.open_ && phoneScr.close();
+  } catch {
+  }
+  studioRender();
+  hudMsg("📱 " + CASE_PITCH[Math.random() * CASE_PITCH.length | 0].toUpperCase(), 2600);
+  return true;
+}
+function studioClose() {
+  if (!studioEl || studioEl.hidden) return;
+  studioEl.hidden = true;
+  paused = false;
+}
+function studioRender() {
+  const d = studioDraft, SW4 = ["#1c1d22", "#f7f7f5", "#c8253a", "#ff7a2a", "#f4d03a", "#3fd6a0", "#2f7a46", "#3aa6ff", "#1f3a8c", "#7a5cff", "#ff7ab8", "#d8a84a", "#8a5a3c", "#22d3d8"];
+  const sw = (k) => `<div class="cs-sw">${SW4.map((c) => `<button data-cs="${k}:${c}" class="${d[k] === c ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("")}<label class="cs-pick"><input type="color" data-csc="${k}" value="${d[k]}"><span>Any colour</span></label></div>`;
+  studioEl.innerHTML = `<div class="closet-box"><div class="closet-h"><div><b>📱 Case Craze</b><small>Custom phone cases · made while you wait · ${CASE_PITCH[Math.random() * CASE_PITCH.length | 0]}</small></div><button data-cs="done" class="cs-x">Close</button></div>
+    <div class="closet-body cs-body"><div class="cs-prev"><canvas width="256" height="512"></canvas><small>The back of your phone</small></div><div class="cs-opts">
+      <div class="gsec"><h4>Pattern</h4><div class="dseg">${CASE_PATS.map(([id, n]) => `<button data-cs="pat:${id}" class="${d.pat === id ? "on" : ""}">${n}</button>`).join("")}</div>${d.pat === "photo" ? `<div class="av-actions"><button class="ghost sm" data-cs="photo">${d.img ? "Change photo" : "Upload a photo"}</button></div>` : ""}</div>
+      <div class="gsec"><h4>Main colour</h4>${sw("c1")}</div>
+      <div class="gsec"><h4>Second colour <small>${d.pat === "solid" ? "your initials" : "the pattern"}</small></h4>${sw("c2")}</div>
+      <div class="gsec"><h4>Finish</h4><div class="dseg">${CASE_FINS.map(([id, n]) => `<button data-cs="fin:${id}" class="${d.fin === id ? "on" : ""}">${n}</button>`).join("")}</div></div>
+      <div class="gsec"><h4>Initials <small>up to 6</small></h4><label class="field"><input data-cstxt maxlength="6" value="${escapeHtml(d.txt)}" placeholder="ABC" autocomplete="off"></label></div>
+      <div class="cs-buy"><button class="primary" data-cs="buy">Make it · $${CASE_CUSTOM_COST.toLocaleString()}</button><small>You have $${Math.floor(wallet()).toLocaleString()} (cash + CashYou). Goes straight on your phone, on screen and in VR.${myCase.custom ? " Replaces your last custom case." : ""}</small></div>
+    </div></div></div>`;
+  studioPreview();
+}
+function studioPreview() {
+  const cv = studioEl && studioEl.querySelector(".cs-prev canvas");
+  if (!cv) return;
+  caseImgReady(studioDraft).then(() => {
+    const src = caseCanvas(studioDraft), x = cv.getContext("2d");
+    x.clearRect(0, 0, 256, 512);
+    x.drawImage(src, 0, 0);
+  });
+}
+function studioPhoto() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/*";
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const im = new Image(), url = URL.createObjectURL(f);
+    im.onload = () => {
+      const cv = document.createElement("canvas"), k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
+      cv.width = Math.round(im.naturalWidth * k);
+      cv.height = Math.round(im.naturalHeight * k);
+      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      studioDraft.img = cv.toDataURL("image/jpeg", 0.82);
+      studioDraft.pat = "photo";
+      studioRender();
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast("That picture didn't open");
+    };
+    im.src = url;
+  };
+  inp.click();
+}
+function studioBuy() {
+  if (studioDraft.pat === "photo" && !studioDraft.img) {
+    toast("Upload a photo first (or pick another pattern)");
+    return;
+  }
+  if (wallet() < CASE_CUSTOM_COST) {
+    try {
+      Audio2.beep && Audio2.beep(false);
+    } catch {
+    }
+    toast(`A custom case is $${CASE_CUSTOM_COST.toLocaleString()}. You have $${Math.floor(wallet()).toLocaleString()}. "We do payment plans." (They don't.)`, 3200);
+    return;
+  }
+  pay(CASE_CUSTOM_COST);
+  myCase.custom = cleanCustomCase(studioDraft);
+  myCase.on = "custom";
+  saveCase();
+  applyPhoneCase();
+  try {
+    Audio2.chime(7);
+  } catch {
+  }
+  hudMsg(`📱 CUSTOM CASE · −$${CASE_CUSTOM_COST.toLocaleString()} · ON YOUR PHONE`, 2600);
+  toast('"Pleasure doing business. No refunds."', 2600);
+  studioClose();
 }
 BS("69 the phone in your hand on foot");
 function phonePose(d, k) {
@@ -64328,7 +65036,7 @@ var phoneApi = {
   buyWeapon: (id) => buyWeaponOnline(id),
   bungle: () => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat })), mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
   bungleBuy: (id) => bungleBuy(id),
-  cases: () => CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id })),
+  cases: () => [...myCase.custom ? [{ id: "custom", name: "Your custom case", col: myCase.custom.c1, own: true, on: myCase.on === "custom" }] : [], ...CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id }))],
   caseCost: () => CASE_COST,
   caseOp: (id) => caseOp(id),
   watches: () => WATCHES.map((w2) => ({ id: w2.id, name: w2.name, desc: w2.desc, price: w2.price, style: w2.style, c: myWatch.cols[w2.id] ? [myWatch.cols[w2.id].cs, myWatch.cols[w2.id].st, myWatch.cols[w2.id].dl, myWatch.cols[w2.id].ac] : w2.c, own: myWatch.own.includes(w2.id), on: myWatch.wear === w2.id, fr: myWatch.cols[w2.id].fr === "stock" ? stockFrame(w2.style) : myWatch.cols[w2.id].fr })),
