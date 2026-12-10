@@ -49602,7 +49602,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10n";
+var GAME_VER = "2026.12.10o";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -49712,6 +49712,7 @@ var sun = new THREE67.DirectionalLight("#fff", 1.6);
 sun.castShadow = true;
 scene.add(sun, sun.target);
 var _shF = new THREE67.Vector3();
+var _shK = { f: new THREE67.Vector3(), r: new THREE67.Vector3(), u: new THREE67.Vector3(0, 1, 0), v: new THREE67.Vector3(), p: new THREE67.Vector3() };
 var sc = sun.shadow.camera;
 sc.left = -70;
 sc.right = 70;
@@ -73754,7 +73755,15 @@ function frame(now) {
         oz = _shF.z / l * ah;
       }
     }
-    const tx2 = player.x + ox, tz = player.z + oz, ty = player.y || 0;
+    let tx2 = player.x + ox, tz = player.z + oz, ty = player.y || 0;
+    {
+      const tex4 = (sc.right - sc.left) / (sun.shadow.mapSize.x || 1024), F2 = _shK.f.copy(sunOff).normalize().negate(), R4 = (_shK.r.crossVectors(F2, _shK.u).lengthSq() < 1e-6 ? _shK.r.set(1, 0, 0) : _shK.r).normalize(), U3 = _shK.v.crossVectors(R4, F2);
+      const p = _shK.p.set(tx2, ty, tz), a = Math.round(p.dot(R4) / tex4) * tex4, b = Math.round(p.dot(U3) / tex4) * tex4, c = p.dot(F2);
+      p.copy(R4).multiplyScalar(a).addScaledVector(U3, b).addScaledVector(F2, c);
+      tx2 = p.x;
+      ty = p.y;
+      tz = p.z;
+    }
     sun.position.set(tx2 + sunOff.x, ty + sunOff.y, tz + sunOff.z);
     sun.target.position.set(tx2, ty, tz);
   }
@@ -74158,14 +74167,7 @@ function frame(now) {
   const styled = S.style && S.style !== "normal" && STYLES2.some((x) => x[0] === S.style);
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
-  {
-    const half = !renderer.xr.isPresenting && mode === "world" && (S.gfxLvl >= 2 || (W2.realFps || 60) < (S.fpsCap || 60) * 0.8);
-    if (renderer.shadowMap.autoUpdate === half) renderer.shadowMap.autoUpdate = !half;
-    if (half) {
-      W2.shF = (W2.shF || 0) + 1;
-      if ((W2.shF & 1) === 0) renderer.shadowMap.needsUpdate = true;
-    }
-  }
+  if (!renderer.shadowMap.autoUpdate && !W2.shadowHold) renderer.shadowMap.autoUpdate = true;
   if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
