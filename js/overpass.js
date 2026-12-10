@@ -29969,6 +29969,11 @@ var World = class {
       } catch (e) {
         console.warn("[overpass] trailers", e);
       }
+      try {
+        this.poiDumps(t2, dumps);
+      } catch (e) {
+        console.warn("[overpass] poi dumpsters", e);
+      }
       for (const d of dumps) {
         if (this.collide(d.x, d.z, 0.9)) continue;
         const M3 = new THREE25.Matrix4().makeRotationY(d.yaw).setPosition(d.x, d.y, d.z);
@@ -30703,9 +30708,10 @@ var World = class {
     if (/^(house|detached|semidetached_house|bungalow|garage|garages|shed|hut|cabin|roof|carport|terrace|static_caravan)$/.test(kind)) return null;
     let h = wy.id * 2654435761 >>> 0;
     h = (h ^ h >>> 15) >>> 0;
-    if (h % 9 !== 0) return null;
     const area = Math.abs(polyArea2(poly));
-    if (area < 120 || area > 12e3) return null;
+    const biz = /^(retail|commercial|industrial|office|warehouse|supermarket|kiosk|hotel|restaurant|fast_food|cafe|bar|pub|service|factory|manufacture|garage_commercial|store|shop|bank)$/.test(kind) || !!(tg.shop || tg.office || tg.craft || /^(restaurant|fast_food|cafe|bar|pub|bank|pharmacy|fuel|car_wash|cinema|nightclub|marketplace|post_office|veterinary|clinic|dentist)$/.test(tg.amenity || "") || tg.tourism === "hotel") || (kind === "yes" && area >= 400 && !tg["building:levels"] || kind === "yes" && area >= 900);
+    if (!biz && h % 9 !== 0) return null;
+    if (area < (biz ? 50 : 120) || area > (biz ? 4e4 : 12e3)) return null;
     let cx = 0, cz = 0;
     for (const [x2, z2] of poly) {
       cx += x2;
@@ -30739,6 +30745,33 @@ var World = class {
     const x = best.mx + best.nx * 0.95, z = best.mz + best.nz * 0.95;
     if (this.onRoad(x, z, 2.5) || this.water.inside(x, z)) return null;
     return { x, z, y: this.elev.at(x, z), yaw: Math.atan2(best.nx, best.nz), wid: wy.id, h: h % 7 };
+  }
+  // our own businesses (Store 32, Båbka, the gas station shops, the burger and pizza places, banks, Blick's, KC Lenny's...): a dumpster
+  // round the back of each, found by walking back from the middle until you're out the far side of the building
+  poiDumps(t2, dumps) {
+    for (const p of this.pois) {
+      if (p.tile !== t2.key || p.dumpDone || /^(traffic_light|road_sign|police|den|atm|bougie)$/.test(p.kind) || p.x == null) continue;
+      p.dumpDone = true;
+      const fx = Math.sin(p.yaw || 0), fz = Math.cos(p.yaw || 0), rx = fz, rz = -fx;
+      let seen = false, spot2 = null;
+      for (const side of [0.35, -0.35, 0]) {
+        seen = false;
+        for (let d = 0; d < (p.r || 20) + 14; d += 0.5) {
+          const w2 = (p.r || 20) * side * 0.5, x = p.x - fx * d + rx * w2, z = p.z - fz * d + rz * w2, c = this.collide(x, z, 1.15);
+          if (c) seen = true;
+          else if (seen) {
+            const x2 = x - fx * 0.5, z2 = z - fz * 0.5;
+            if (!this.collide(x2, z2, 1.15) && !this.onRoad(x2, z2, 2.5) && !this.water.inside(x2, z2)) spot2 = { x: x2, z: z2 };
+            break;
+          }
+        }
+        if (spot2) break;
+      }
+      if (!spot2) continue;
+      let h = 7;
+      for (const ch of String(p.key)) h = h * 31 + ch.charCodeAt(0) >>> 0;
+      dumps.push({ x: spot2.x, z: spot2.z, y: this.elev.at(spot2.x, spot2.z), yaw: Math.atan2(-fx, -fz), wid: "p" + p.key, h: h % 7 });
+    }
   }
   // where a stand-alone Store32 (no mapped building) goes: back from the road far enough for its car park, facing it (as placePoi does)
   bigSpot(p) {
@@ -30877,6 +30910,7 @@ var World = class {
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -15), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -15), toW(cx, cz, yaw, -9, 6)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
+        this._fb = base;
         const gs = gasStation(acc, M2, true);
         for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
         gasShop = { ...gs.shop, y: base };
@@ -30887,6 +30921,7 @@ var World = class {
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -7, -4), toW(cx, cz, yaw, 7, 4), toW(cx, cz, yaw, 7, -4), toW(cx, cz, yaw, -7, 4)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
+        this._fb = base;
         gasStation(acc, M2, false);
         r = 8;
       }
@@ -31060,6 +31095,7 @@ var World = class {
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -12), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -12), toW(cx, cz, yaw, -9, 6)]) - 0.05;
         const shopFree = true;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
+        this._fb = base;
         const gs = gasStation(acc, M2, shopFree);
         if (shopFree) {
           for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
@@ -31073,7 +31109,8 @@ var World = class {
       const c = Math.cos(yaw), sn = Math.sin(yaw);
       this.addInterior(t2, cx + gasShop.x * c + gasShop.z * sn, cz - gasShop.x * sn + gasShop.z * c, yaw, gasShop.w, gasShop.d, gasShop.y);
     }
-    this.pois.push({ key: p.key, kind: p.kind, x: cx, z: cz, yaw, r, tile: t2.key, name: p.name, ...gasShop ? { shop: gasShop } : {} });
+    this.pois.push({ key: p.key, kind: p.kind, x: cx, z: cz, yaw, r, tile: t2.key, name: p.name, ...gasShop ? { shop: gasShop } : {}, ...p.kind === "fuel" && Number.isFinite(this._fb) ? { y: this._fb } : {} });
+    this._fb = NaN;
     if (p.kind === "pizza") console.info("[overpass] Slice Street Pizza placed", p.key, p.poly ? p.decorOnly ? "shop front on a mapped building" : "replacing its mapped building" : p.inMall ? "beside its plaza" : "on its own", Math.round(cx), Math.round(cz));
   }
   // A Båbka's shop room. The shop door is at (dx, fz) in the shop's frame (cx, cz, yaw), facing +Z; walking into it takes you through
@@ -49107,7 +49144,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10f";
+var GAME_VER = "2026.12.10g";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -67980,22 +68017,8 @@ function updatePois() {
     if (p.kind === "store32" && d < p.r + 30) s32Near = p;
     if (d > p.r + (p.kind === "store32" ? 12 : 4)) continue;
     const last2 = W2.poiT.get(p.key) || -1e9;
-    if (p.kind === "fuel" && d < 7.5) {
-      const need = (player.fuel ?? 1) < 0.97 || player.boost < 0.97, el = player.stats.electric;
-      player.fuel = 1;
-      player.boost = 1;
-      player.power = 1;
-      W2.fuelWarn = 0;
-      if (now - last2 < 25e3) {
-        if (need) {
-          hudMsg(el ? "CHARGED · NITROUS FULL" : "TANK FULL · NITROUS FULL", 1200);
-          Audio2.chime(3);
-        }
-        continue;
-      }
-      W2.poiT.set(p.key, now);
-      Audio2.chime(6);
-      hudMsg(el ? "CHARGED UP · NITROUS FULL" : "FILLED UP · GAS + NITROUS FULL", 1800);
+    if (p.kind === "fuel") {
+      continue;
     } else if (p.kind === "repair" && d < p.r && Math.abs(player.speed) < 16) {
       const hurt2 = (player.hp ?? HP_MAX) < HP_MAX && !(W2.wreck > 0);
       if (hurt2) {
@@ -68029,6 +68052,254 @@ function updatePois() {
     }
   }
   if (_s32b && !_s32b.hidden) _s32b.hidden = true;
+}
+var GAS_GAL = 14;
+var GAS_USD = 3.49;
+var EV_KWH = 75;
+var KWH_USD = 0.32;
+var NOS_USD = 18;
+var REPAIR_USD = 380;
+var PUMPS = [[-3.6, -1.6], [-3.6, 1.6], [3.6, -1.6], [3.6, 1.6]];
+function pumpQuote() {
+  const el = !!player.stats.electric, gas = fuelOn() ? Math.max(0, 1 - (player.fuel ?? 1)) : 0, nos = Math.max(0, 1 - (player.boost ?? 1));
+  const fill = gas < 0.01 && nos < 0.02 ? 0 : Math.max(1, Math.ceil(gas * (el ? EV_KWH * KWH_USD : GAS_GAL * GAS_USD) + nos * NOS_USD));
+  const dmg = W2.wreck > 0 ? 0 : Math.max(0, 1 - (player.hp ?? HP_MAX) / HP_MAX), fix = dmg < 5e-3 ? 0 : Math.max(15, Math.ceil(dmg * REPAIR_USD));
+  return { el, gas, nos, fill, fix, dmg };
+}
+function pumpCarOk() {
+  const P = W2.pumpAt;
+  return !!P && (!foot || Math.hypot(player.x - P.p.x, player.z - P.p.z) < 13);
+}
+function pumpFill() {
+  if (!pumpCarOk()) {
+    hudMsg("PARK YOUR CAR BY THE PUMP FIRST", 1500);
+    Audio2.beep(false);
+    return;
+  }
+  const q = pumpQuote();
+  if (!q.fill) {
+    hudMsg(q.el ? "ALREADY FULLY CHARGED" : "THE TANK IS ALREADY FULL", 1300);
+    return;
+  }
+  const have = wallet();
+  if (have < 1) {
+    hudMsg(`NO MONEY · A FILL-UP IS $${q.fill}`, 1600);
+    Audio2.beep(false);
+    return;
+  }
+  const cost = Math.min(have, q.fill), k = cost / q.fill;
+  pay(cost);
+  if (fuelOn()) player.fuel = Math.min(1, (player.fuel ?? 1) + q.gas * k);
+  player.boost = Math.min(1, (player.boost ?? 1) + q.nos * k);
+  player.power = 1;
+  W2.fuelWarn = 0;
+  Audio2.chime(6);
+  hudMsg(`${k < 0.999 ? `PUT IN WHAT $${cost} BUYS` : q.el ? "CHARGED UP" : "FILLED UP"} · −$${cost}`, 1900);
+  W2.pumpSig = "";
+}
+function pumpFix() {
+  if (!pumpCarOk()) {
+    hudMsg("PARK YOUR CAR BY THE PUMP FIRST", 1500);
+    Audio2.beep(false);
+    return;
+  }
+  if (W2.wreck > 0) {
+    hudMsg("WAIT FOR THE TOW", 1300);
+    return;
+  }
+  const q = pumpQuote();
+  if (!q.fix) {
+    hudMsg("THE CAR'S IN PERFECT SHAPE", 1300);
+    return;
+  }
+  if (wallet() < q.fix) {
+    hudMsg(`A REPAIR COSTS $${q.fix} · YOU HAVE $${wallet()}`, 1800);
+    Audio2.beep(false);
+    return;
+  }
+  pay(q.fix);
+  player.hp = HP_MAX;
+  hurtFlash = 0;
+  Audio2.chime(5);
+  hudMsg(`CAR REPAIRED · −$${q.fix}`, 1900);
+  W2.pumpSig = "";
+}
+function pumpFind() {
+  const me = foot || player;
+  let best = null;
+  for (const p of world.pois) {
+    if (p.kind !== "fuel" || Math.abs(p.x - me.x) > 30 || Math.abs(p.z - me.z) > 30) continue;
+    if (!foot) {
+      if (Math.hypot(p.x - player.x, p.z - player.z) < 8 && Math.abs(player.speed || 0) < 1.5 && !player.fly) return { p, i: -1 };
+      continue;
+    }
+    if (foot.room || foot.tram) continue;
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = foot.x - p.x, dz = foot.z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    PUMPS.forEach(([ix, pz], i) => {
+      const d = Math.hypot(Math.max(0, Math.abs(lx - ix) - 0.45), Math.max(0, Math.abs(lz - pz) - 0.28));
+      if (d < 1.3 && (!best || d < best.d)) best = { p, i, d };
+    });
+  }
+  return best;
+}
+var pumpVis = null;
+var _pv3 = new THREE67.Vector3();
+var _pvTips = [new THREE67.Vector3(), new THREE67.Vector3()];
+function pumpVisFor(p) {
+  if (pumpVis && pumpVis.p === p) return pumpVis;
+  pumpVisDrop();
+  const cv = document.createElement("canvas");
+  cv.width = 320;
+  cv.height = 256;
+  const tex4 = new THREE67.CanvasTexture(cv);
+  tex4.colorSpace = THREE67.SRGBColorSpace;
+  const mat5 = new THREE67.MeshBasicMaterial({ map: tex4, toneMapped: false }), geo3 = new THREE67.PlaneGeometry(0.5, 0.4), g = new THREE67.Group();
+  g.position.set(p.x, Number.isFinite(p.y) ? p.y : world.groundY(p.x, p.z), p.z);
+  g.rotation.y = p.yaw;
+  const screens = [];
+  PUMPS.forEach(([ix, pz], i) => {
+    for (const sx of [-1, 1]) {
+      const m = new THREE67.Mesh(geo3, mat5);
+      m.position.set(ix + sx * 0.463, 1.45, pz);
+      m.rotation.y = sx * Math.PI / 2;
+      m.userData.pump = i;
+      g.add(m);
+      screens.push(m);
+    }
+  });
+  scene.add(g);
+  pumpVis = { p, g, cv, tex: tex4, mat: mat5, geo: geo3, screens, sig: "", hot: -1, hotT: 0, held: [false, false] };
+  return pumpVis;
+}
+function pumpVisDrop() {
+  if (!pumpVis) return;
+  scene.remove(pumpVis.g);
+  pumpVis.tex.dispose();
+  pumpVis.mat.dispose();
+  pumpVis.geo.dispose();
+  pumpVis = null;
+}
+function pumpDraw(V, q, carOk) {
+  const sig = [q.fill, q.fix, carOk, V.hot, Math.round((player.fuel ?? 1) * 100), q.el, wallet()].join("|");
+  if (sig === V.sig) return;
+  V.sig = sig;
+  const x = V.cv.getContext("2d"), W22 = 320;
+  x.fillStyle = "#06231a";
+  x.fillRect(0, 0, W22, 256);
+  x.fillStyle = "#12704a";
+  x.fillRect(0, 0, W22, 54);
+  x.fillStyle = "#fff";
+  x.font = "bold 26px sans-serif";
+  x.textBaseline = "middle";
+  x.fillText(q.el ? "⚡ CHARGE & SERVICE" : "⛽ GAS & SERVICE", 12, 22);
+  x.font = "15px sans-serif";
+  x.fillStyle = "#c9ffe6";
+  x.fillText(q.el ? `$${KWH_USD.toFixed(2)} / kWh · ${Math.round((player.fuel ?? 1) * 100)}% charged` : `$${GAS_USD.toFixed(2)} / gal · tank ${Math.round((player.fuel ?? 1) * 100)}%`, 12, 44);
+  const btn = (y, k, label2, val, on) => {
+    x.fillStyle = V.hot === k ? "#ffd23f" : on ? "#1c8a5a" : "#24302c";
+    x.fillRect(10, y, W22 - 20, 80);
+    x.strokeStyle = on ? "#7dffbf" : "#4a5a54";
+    x.lineWidth = 3;
+    x.strokeRect(10, y, W22 - 20, 80);
+    x.fillStyle = V.hot === k ? "#1b1b1b" : on ? "#fff" : "#8a9a94";
+    x.font = "bold 30px sans-serif";
+    x.fillText(label2, 24, y + 30);
+    x.font = "bold 22px sans-serif";
+    x.fillText(val, 24, y + 60);
+  };
+  if (!carOk) {
+    x.fillStyle = "#ffd23f";
+    x.font = "bold 22px sans-serif";
+    x.fillText("Park your car by the pump", 20, 150);
+  } else {
+    btn(66, 0, q.el ? "CHARGE UP" : "FILL UP", q.fill ? `$${q.fill}${wallet() < q.fill ? ` (you have $${wallet()})` : ""}` : "Full", q.fill > 0);
+    btn(164, 1, "REPAIR", W2.wreck > 0 ? "Wait for the tow" : q.fix ? `$${q.fix} · ${Math.round(q.dmg * 100)}% damage` : "No damage", q.fix > 0);
+  }
+  V.tex.needsUpdate = true;
+}
+var pumpEl = null;
+function pumpStep(dt) {
+  const at = mode === "world" && !paused && !W2.spawning ? pumpFind() : null;
+  W2.pumpAt = at;
+  const me = foot || player;
+  let near = null;
+  for (const p of world.pois) if (p.kind === "fuel" && Math.abs(p.x - me.x) < 45 && Math.abs(p.z - me.z) < 45) {
+    near = p;
+    break;
+  }
+  if (mode !== "world" || !near) pumpVisDrop();
+  const q = pumpQuote(), carOk = at ? pumpCarOk() : near ? Math.hypot(player.x - near.x, player.z - near.z) < 13 : false;
+  if (near) {
+    const V = pumpVisFor(near);
+    V.hotT -= dt;
+    if (V.hotT <= 0) V.hot = -1;
+    pumpDraw(V, q, carOk);
+    if (vr.presenting && foot && at) {
+      let hi = 0;
+      for (const h of vr.hands || []) {
+        if (!h.src) continue;
+        const n = vr.tips ? vr.tips(h, _pvTips) : 0, pts = n ? _pvTips.slice(0, n) : [vr.palmPos(h, _pvTips[0])];
+        let touch = -1, away = true;
+        for (const sc2 of V.screens) {
+          if (sc2.userData.pump !== at.i) continue;
+          sc2.updateMatrixWorld();
+          for (const t2 of pts) {
+            const L = sc2.worldToLocal(_pv3.copy(t2));
+            if (Math.abs(L.x) < 0.25 && Math.abs(L.y) < 0.2 && L.z < 0.1) away = false;
+            if (Math.abs(L.x) < 0.24 && L.z < 0.035 && L.z > -0.08) {
+              if (L.y < 0.096 && L.y > -0.034) touch = 0;
+              else if (L.y < -0.058 && L.y > -0.19) touch = 1;
+            }
+          }
+        }
+        if (touch >= 0 && !V.held[hi]) {
+          V.held[hi] = true;
+          V.hot = touch;
+          V.hotT = 0.35;
+          try {
+            vr.pulse(0.5, 40);
+          } catch {
+          }
+          try {
+            Audio2.click();
+          } catch {
+          }
+          if (touch === 0) pumpFill();
+          else pumpFix();
+        } else if (away) V.held[hi] = false;
+        hi++;
+      }
+    }
+  }
+  const show2 = !!at && !vr.presenting;
+  if (!pumpEl) {
+    if (!show2) return;
+    pumpEl = document.createElement("div");
+    pumpEl.id = "pumpUI";
+    pumpEl.className = "bank-ui pump-ui";
+    document.body.appendChild(pumpEl);
+    pumpEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    pumpEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pump]");
+      if (!b || b.disabled) return;
+      try {
+        Audio2.click();
+      } catch {
+      }
+      if (b.dataset.pump === "fill") pumpFill();
+      else pumpFix();
+    });
+  }
+  if (pumpEl.hidden === show2) pumpEl.hidden = !show2;
+  if (!show2) return;
+  const sig = [q.fill, q.fix, carOk, wallet(), Math.round((player.fuel ?? 1) * 100), q.el, W2.wreck > 0].join("|");
+  if (sig === W2.pumpSig) return;
+  W2.pumpSig = sig;
+  pumpEl.innerHTML = `<div class="bk-h"><b>${q.el ? "⚡ CHARGING" : "⛽ GAS PUMP"}</b><small>${q.el ? `$${KWH_USD.toFixed(2)} a kWh` : `$${GAS_USD.toFixed(2)} a gallon`} · you have $${wallet().toLocaleString()}</small></div>
+    <div class="bk-row"><span>${q.el ? "Battery" : "Tank"}</span><b>${Math.round((player.fuel ?? 1) * 100)}%${q.nos > 0.02 ? " · nitrous " + Math.round((player.boost ?? 1) * 100) + "%" : ""}</b></div>
+    <div class="bk-row"><span>Damage</span><b>${W2.wreck > 0 ? "wrecked" : Math.round(q.dmg * 100) + "%"}</b></div>
+    ${carOk ? "" : '<div class="bk-row"><span>Park your car by the pump to use it</span></div>'}
+    <div class="bk-btns"><button data-pump="fill" ${carOk && q.fill ? "" : "disabled"}>${q.fill ? `${q.el ? "CHARGE" : "FILL UP"} · $${q.fill}` : "FULL"}</button><button data-pump="fix" ${carOk && q.fix ? "" : "disabled"}>${q.fix ? `REPAIR · $${q.fix}` : "NO DAMAGE"}</button></div>`;
 }
 var _s32b = null;
 BS("74 GPS");
@@ -72129,6 +72400,14 @@ function frame(now) {
     if (!W2.bankErr) {
       W2.bankErr = 1;
       console.warn("[overpass] bank", e);
+    }
+  }
+  try {
+    pumpStep(dt);
+  } catch (e) {
+    if (!W2.pumpErr) {
+      W2.pumpErr = 1;
+      console.warn("[overpass] pump", e);
     }
   }
   updateCockpit(dt);
