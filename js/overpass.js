@@ -40040,7 +40040,7 @@ var PhoneOS = class {
     const reading = this.app === "msg" && this.thread === t2;
     if (!m.me && !reading) t2.unread++;
     if (banner && !m.me && !reading) {
-      this.toastMsg = (t2.sys ? "" : t2.name + ": ") + m.text;
+      this.toastMsg = (t2.sys && !t2.biz ? "" : t2.name + ": ") + m.text;
       this.toastTo = t2;
       this.toastT = 3.2;
     }
@@ -40049,6 +40049,15 @@ var PhoneOS = class {
   // game news goes in the Overpass thread (quietly)
   notify(text, banner = true) {
     this.push(this.threads.get("overpass"), { text: String(text).slice(0, 160), t: Date.now() }, banner);
+  }
+  // a message from a business (insurance, the body shop...): its own thread; act = { label, fn } adds a button under it (fn returns a reply)
+  biz(id, name, text, act) {
+    let t2 = this.threads.get(id);
+    if (!t2) {
+      t2 = { name, msgs: [], unread: 0, sys: true, biz: true };
+      this.threads.set(id, t2);
+    }
+    this.push(t2, { text: String(text).slice(0, 300), t: Date.now(), act }, true);
   }
   // a message from another driver, to this phone only
   dm(id, name, text) {
@@ -40459,14 +40468,30 @@ var PhoneOS = class {
     for (let i = t2.msgs.length - 1; i >= 0; i--) {
       const m = t2.msgs[i];
       g.font = `500 23px ${FONT2}`;
-      const tw = g.measureText(m.text).width, w2 = Math.min(420, tw + 36), lines = Math.min(3, Math.ceil(tw / 384)), h = 22 + lines * 28;
-      y -= h + 10;
+      const tw = g.measureText(m.text).width, maxL = t2.biz ? 8 : 3, w2 = Math.min(420, tw + 36), lines = Math.min(maxL, Math.ceil(tw / 330)), h = 22 + lines * 28, bh = m.act ? 66 : 0;
+      y -= h + 10 + bh;
       if (y < 160) break;
       const x = m.me ? 500 - w2 : 40;
       this.rr(x, y, w2, h, 20);
       g.fillStyle = m.me ? "#3d7bff" : t2.sys ? "rgba(255,255,255,.14)" : "#2f9e6a";
       g.fill();
-      this.wrap(m.text, x + 18, y + 32, w2 - 30, 23, "#fff", 1.2, 3);
+      this.wrap(m.text, x + 18, y + 32, w2 - 30, 23, "#fff", 1.2, maxL);
+      if (m.act) {
+        const a = m.act, done = !!a.done;
+        this.btn(x, y + h + 8, 360, 54, done ? a.doneLabel || "Done ✓" : a.label, () => {
+          if (a.done) return;
+          let r = "";
+          try {
+            r = a.fn();
+          } catch {
+          }
+          if (r === true || r && r.ok) {
+            a.done = true;
+            r = r.text || "";
+          }
+          if (r) this.push(t2, { text: String(r).slice(0, 300), t: Date.now() });
+        }, done ? "#4a5568" : "#2fbf5b", 22, !done);
+      }
     }
     if (!t2.msgs.length) this.wrap(t2.sys ? "Game news shows up here." : `Messages to ${t2.name} only go to their phone.`, 50, 200, 440, 24, "rgba(255,255,255,.75)");
     if (t2.sys) return;
@@ -40528,7 +40553,15 @@ var PhoneOS = class {
       this.row(y, "Tow Truck", "Puts your car back on its wheels", "Call", () => this.dial("Tow Truck", () => A.tow()));
       y += 104;
     }
-    if (y < 900 && A.roadside) this.row(y, "BBB Roadside", "A crew drives out and repairs your car", "Call", () => this.dial("BBB Roadside", () => A.roadside()), "#1a5fc0");
+    if (y < 900 && A.roadside) {
+      this.row(y, "BBB Roadside", "A crew drives out and repairs your car", "Call", () => this.dial("BBB Roadside", () => A.roadside()), "#1a5fc0");
+      y += 104;
+    }
+    if (y < 900 && A.rex) {
+      this.row(y, "Rex's Collision & Tow", "Rebuilds burnt-out and wrecked cars, for a price", "Call", () => this.dial("Rex's Collision", () => A.rex()), "#b3261e");
+      y += 104;
+    }
+    if (y < 900 && A.insure) this.row(y, "SafeLane Insurance", A.insured && A.insured() ? "You're covered" : "Cover your car against wrecks", "Call", () => this.dial("SafeLane Insurance", () => A.insure()), "#6b46c1");
   }
   // the keypad: a T9 dial pad (letters under the numbers), the number you've typed, delete, and the green call button
   keypad() {
@@ -49339,7 +49372,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10i";
+var GAME_VER = "2026.12.10j";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -58493,6 +58526,10 @@ function startWorld(lat, lon, name = "") {
     fed && fed.clear();
   } catch {
   }
+  try {
+    clearCarFire();
+  } catch {
+  }
   W2.score = 0;
   W2.dist = 0;
   W2.combo = 0;
@@ -59166,6 +59203,10 @@ function fallDamage(impact, pitch = 0) {
 }
 function wreckCar() {
   if (W2.wreck > 0) return;
+  if (mode === "world" && !W2.spawning) {
+    carFire();
+    return;
+  }
   W2.wreck = 3;
   W2.combo = 0;
   camShake = 0.7;
@@ -59182,7 +59223,312 @@ function wreckCar() {
   hudMsg((wanted ? "WASTED" : "WRECKED") + (fine ? ` · −${fine.toLocaleString()}` : ""), 2800);
   if (autoDrive) setAutoDrive(false, true);
 }
+var FIRE_T = 30;
+var INS_PRICE = 600;
+var INS_DEDUCT = 100;
+var REBUILD_USD = 1800;
+var insured = false;
+try {
+  insured = localStorage.getItem("osm.insured.v1") === "1";
+} catch {
+}
+function setInsured(v) {
+  insured = !!v;
+  try {
+    localStorage.setItem("osm.insured.v1", v ? "1" : "0");
+  } catch {
+  }
+}
+var fireTex = null;
+function fireTexture() {
+  if (fireTex) return fireTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 128;
+  const x = c.getContext("2d");
+  const g = x.createRadialGradient(32, 92, 2, 32, 80, 60);
+  g.addColorStop(0, "rgba(255,250,200,1)");
+  g.addColorStop(0.25, "rgba(255,190,60,.95)");
+  g.addColorStop(0.55, "rgba(255,90,20,.6)");
+  g.addColorStop(1, "rgba(200,30,0,0)");
+  x.fillStyle = g;
+  x.beginPath();
+  x.moveTo(32, 2);
+  x.bezierCurveTo(60, 50, 64, 90, 32, 126);
+  x.bezierCurveTo(0, 90, 4, 50, 32, 2);
+  x.fill();
+  fireTex = new THREE67.CanvasTexture(c);
+  fireTex.colorSpace = THREE67.SRGBColorSpace;
+  return fireTex;
+}
+var carFires = [];
+function carFire() {
+  const mesh = player.mesh, U3 = mesh.userData;
+  if (U3.fire || U3.burnt) return;
+  W2.wreck = 1e6;
+  W2.combo = 0;
+  camShake = 0.5;
+  try {
+    Audio2.thud(2);
+  } catch {
+  }
+  const wanted = police.stars > 0;
+  if (wanted) police.reset();
+  const fine = S.policePenalty ? Math.min(W2.score, 1e3) : 0;
+  W2.score -= fine;
+  const grp = new THREE67.Group();
+  grp.name = "car-fire";
+  mesh.add(grp);
+  const sprites = [];
+  const mat5 = new THREE67.SpriteMaterial({ map: fireTexture(), blending: THREE67.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+  for (let i = 0; i < 14; i++) {
+    const s = new THREE67.Sprite(mat5);
+    const front = i < 7;
+    s.userData = { x: (Math.random() - 0.5) * 1.5, z: front ? 1 + Math.random() * 1.1 : -1.4 + Math.random() * 2.2, y: front ? 0.75 : 1, s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, on: front ? i * 0.6 : 6 + (i - 7) * 2.2 };
+    s.visible = false;
+    grp.add(s);
+    sprites.push(s);
+  }
+  const F2 = { mesh, t: 0, grp, mat: mat5, sprites, boomed: false, smoulder: 0, mine: true };
+  U3.fire = F2;
+  carFires.push(F2);
+  hudMsg(`🔥 YOUR CAR'S ON FIRE · GET OUT AND RUN!${fine ? ` · −${fine.toLocaleString()}` : ""}`, 3200);
+  try {
+    if (vr.presenting) vr.pulse(1, 300);
+  } catch {
+  }
+  if (autoDrive) setAutoDrive(false, true);
+}
+function carFireStep(dt) {
+  for (let i = carFires.length - 1; i >= 0; i--) {
+    const F2 = carFires[i], m = F2.mesh;
+    F2.t += dt;
+    const pre = !F2.boomed, k = pre ? Math.min(1, F2.t / FIRE_T) : Math.max(0, 1 - F2.smoulder / 45);
+    if (!m.parent) {
+      m.remove(F2.grp);
+      F2.mat.dispose();
+      carFires.splice(i, 1);
+      continue;
+    }
+    for (const s of F2.sprites) {
+      const u = s.userData, on = pre ? F2.t > u.on : u.s > 0.9 && F2.smoulder < 45;
+      s.visible = on;
+      if (!on) continue;
+      const fl = 0.75 + 0.25 * Math.sin(F2.t * 13 + u.ph) * Math.sin(F2.t * 7.3 + u.ph * 2), sz = u.s * (0.6 + 1.1 * k) * fl * (pre ? 1 : 0.6);
+      s.scale.set(sz * 0.7, sz * 1.5, 1);
+      s.position.set(u.x, u.y + sz * 0.55, u.z);
+    }
+    if ((F2.smokeT = (F2.smokeT || 0) - dt) <= 0 && (pre || F2.smoulder < 70)) {
+      F2.smokeT = pre ? 0.22 - k * 0.12 : 0.35;
+      m.updateMatrixWorld();
+      const p = _fireV.set(Math.random() - 0.5, 1.4, pre && F2.t < 8 ? 1.4 : 0).applyMatrix4(m.matrixWorld);
+      smokePuff(p.x, p.y, p.z, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, k > 0.3 || !pre ? "#141414" : "#3a3a3a");
+    }
+    if (pre && F2.mine && m === player.mesh) {
+      const left = Math.ceil(FIRE_T - F2.t);
+      if (left !== F2.shown) {
+        F2.shown = left;
+        if (left <= 10 || left % 5 === 0) hudMsg(`🔥 CAR ON FIRE · ${foot ? "KEEP CLEAR" : "GET OUT"} · ${left}`, 1100);
+        if (left <= 5) try {
+          Audio2.beep && Audio2.beep(false);
+        } catch {
+        }
+      }
+    }
+    if (pre && F2.t >= FIRE_T) carBoom(F2);
+    if (!pre) {
+      F2.smoulder += dt;
+      if (F2.smoulder > 75) {
+        m.remove(F2.grp);
+        F2.mat.dispose();
+        carFires.splice(i, 1);
+      }
+    }
+  }
+}
+var _fireV = new THREE67.Vector3();
+function carBoom(F2) {
+  F2.boomed = true;
+  F2.smoulder = 0;
+  const m = F2.mesh;
+  m.updateMatrixWorld();
+  const p = new THREE67.Vector3(0, 1, 0).applyMatrix4(m.matrixWorld);
+  try {
+    wfx && wfx.boom(p.clone(), 7);
+  } catch {
+  }
+  try {
+    Audio2.boom && Audio2.boom(2.4, 1);
+  } catch {
+  }
+  blast(p.x, p.y, p.z, 10);
+  try {
+    gunNoise(p.x, p.z);
+  } catch {
+  }
+  m.userData.fire = null;
+  m.userData.burnt = true;
+  m.userData.insuredAtLoss = insured;
+  charCar(m, true);
+  if (m === player.mesh) {
+    player.hp = 0;
+    player.vx = player.vz = 0;
+  }
+  const inCar = !foot && m === player.mesh;
+  if (inCar) {
+    try {
+      footToggle();
+    } catch {
+    }
+    if (foot) {
+      foot.kvx = (Math.random() - 0.5) * 8;
+      foot.kvz = (Math.random() - 0.5) * 8;
+      foot.jv = 6;
+      foot.jy = 0.01;
+      foot.down = 2.5;
+    }
+    const was = meCd;
+    meCd = 0;
+    meHurt(75);
+    meCd = was;
+    hudMsg("💥 YOU WERE STILL IN IT", 2600);
+  } else if (foot) {
+    const d = Math.hypot(foot.x - p.x, foot.z - p.z);
+    if (d < 12) {
+      const was = meCd;
+      meCd = 0;
+      meHurt(Math.round(70 * (1 - d / 12)));
+      meCd = was;
+      const a = Math.atan2(foot.x - p.x, foot.z - p.z);
+      foot.kvx = Math.sin(a) * (12 - d);
+      foot.kvz = Math.cos(a) * (12 - d);
+      foot.jv = Math.max(foot.jv || 0, 4 * (1 - d / 12));
+      foot.jy = Math.max(foot.jy, 0.01);
+      foot.down = 1.5;
+    }
+    hudMsg("💥 YOUR CAR BLEW UP", 2400);
+  }
+  camShake = Math.max(camShake, 0.9);
+  try {
+    if (vr.presenting) vr.pulse(1, 600);
+  } catch {
+  }
+  try {
+    pedestrians.scare && pedestrians.scare(p.x, p.z, 60);
+  } catch {
+  }
+  if (F2.mine) setTimeout(() => insuranceText(), 4e3);
+}
+function clearCarFire() {
+  for (const F2 of carFires.splice(0)) {
+    F2.mesh.remove(F2.grp);
+    F2.mat.dispose();
+    F2.mesh.userData.fire = null;
+  }
+  const U3 = player.mesh.userData;
+  U3.burnt = false;
+  charCar(player.mesh, false);
+  if (ownCar) {
+    ownCar.mesh.userData.burnt = false;
+    charCar(ownCar.mesh, false);
+  }
+}
+function charCar(mesh, on) {
+  const U3 = mesh.userData, list = [U3.paint, ...U3.dmgGlass ? U3.dmgGlass.values() : [], ...U3.customMats || []].filter((m) => m && m.color);
+  if (on) {
+    U3.charCols = U3.charCols || /* @__PURE__ */ new Map();
+    for (const m of list) {
+      if (!U3.charCols.has(m)) U3.charCols.set(m, m.color.clone());
+      m.color.copy(U3.charCols.get(m)).multiplyScalar(0.07);
+    }
+  } else if (U3.charCols) {
+    for (const [m, c] of U3.charCols) m.color.copy(c);
+    U3.charCols = null;
+  }
+}
+function insuranceText() {
+  if (!phoneOS) return;
+  if (insured) phoneOS.biz("ins", "SafeLane Insurance", `So sorry about your car! You're covered: call Rex's Collision & Tow (Phone → Services) and it's rebuilt for your $${INS_DEDUCT} deductible.`);
+  else phoneOS.biz(
+    "ins",
+    "SafeLane Insurance",
+    `We heard your car was destroyed. You aren't insured, so a rebuild at Rex's Collision & Tow is the full $${REBUILD_USD.toLocaleString()}. Get covered now: $${INS_PRICE} once, and every wreck after this is rebuilt for a $${INS_DEDUCT} deductible.`,
+    { label: `Buy coverage · $${INS_PRICE}`, doneLabel: "Covered ✓", fn: () => buyInsurance() }
+  );
+}
+function buyInsurance() {
+  if (insured) return { ok: true, text: "You're already covered with SafeLane." };
+  if (wallet() < INS_PRICE) return `Coverage is $${INS_PRICE}. You have $${wallet().toLocaleString()}.`;
+  pay(INS_PRICE);
+  setInsured(true);
+  try {
+    Audio2.chime(5);
+  } catch {
+  }
+  hudMsg(`🛡️ INSURED · −$${INS_PRICE}`, 1800);
+  return { ok: true, text: `Welcome to SafeLane! From your next wreck on, Rex's rebuilds your car for $${INS_DEDUCT}. (This policy can't cover a car that's already destroyed.)` };
+}
+function callRex() {
+  if (mode !== "world" || W2.spawning) return "No signal out here";
+  if (roadside) return "Rex: We're already on our way!";
+  const burnt = player.mesh.userData.burnt, burning = player.mesh.userData.fire, own = ownCar && ownCar.mesh.userData.burnt ? ownCar : null, cov = !!(burnt ? player.mesh.userData.insuredAtLoss : own && own.mesh.userData.insuredAtLoss);
+  if (burning) return "Rex: It's still on fire! Get well clear and call us once it's out.";
+  if (!burnt && own) {
+    const cost2 = cov ? INS_DEDUCT : REBUILD_USD;
+    if (wallet() < cost2) return `Rex: A rebuild's $${cost2.toLocaleString()}. You've only got $${wallet().toLocaleString()}.`;
+    pay(cost2);
+    setTimeout(() => {
+      own.mesh.userData.burnt = false;
+      charCar(own.mesh, false);
+      own.hp = HP_MAX;
+      try {
+        phoneOS && phoneOS.biz("rex", "Rex's Collision & Tow", "Your car's rebuilt and parked right back where you left it. Drive safe!");
+      } catch {
+      }
+    }, 15e3);
+    return `Rex: Towing it in now, $${cost2.toLocaleString()}${cov ? " (your deductible)" : ""}. It'll be back where you left it in a few.`;
+  }
+  if (burnt) {
+    const cost2 = cov ? INS_DEDUCT : REBUILD_USD;
+    if (wallet() < cost2) return `Rex: Rebuilding that's $${cost2.toLocaleString()}${cov ? " (your deductible)" : ""}. You've only got $${wallet().toLocaleString()}.`;
+    pay(cost2);
+    const r2 = callRoadside("rex");
+    if (!roadside) {
+      W2.score += cost2;
+      return r2;
+    }
+    roadside.paid = cost2;
+    return `Rex: Truck's on the way to your car, $${cost2.toLocaleString()}${cov ? " (your deductible)" : ""}. We'll have it running like new.`;
+  }
+  const dmg = W2.wreck > 0 ? 0 : 1 - (player.hp ?? HP_MAX) / HP_MAX;
+  if (dmg < 0.01) return "Rex: Your car's fine! Give us a call if it gets wrecked.";
+  const cost = Math.ceil(dmg * REPAIR_USD * 1.2);
+  if (wallet() < cost) return `Rex: Fixing that's $${cost}. You've only got $${wallet()}.`;
+  pay(cost);
+  const r = callRoadside("rex");
+  if (!roadside) {
+    W2.score += cost;
+    return r;
+  }
+  roadside.paid = cost;
+  return `Rex: Truck's coming to fix it up, $${cost}.`;
+}
 function updateHealth(dt) {
+  try {
+    carFireStep(dt);
+  } catch (e) {
+    if (!W2.fireErr) {
+      W2.fireErr = 1;
+      console.warn("[overpass] car fire", e);
+    }
+  }
+  {
+    const U3 = player.mesh.userData;
+    if (mode === "world" && (U3.fire || U3.burnt)) {
+      W2.wreck = Math.max(W2.wreck || 0, 1e6);
+      player.hp = 0;
+    } else if (W2.wreck > 1e5) W2.wreck = 0;
+  }
   if (mode !== "world" || (player.hp ?? HP_MAX) >= HP_MAX - 0.01) {
     W2.dmgF = W2.dmgR = 0;
     W2.steerPull = 0;
@@ -59198,7 +59544,7 @@ function updateHealth(dt) {
   hurtCd -= dt;
   hurtFlash = Math.max(0, hurtFlash - dt * 1.6);
   if (mode !== "world") W2.wreck = 0;
-  if (W2.wreck > 0 && !paused) {
+  if (W2.wreck > 0 && W2.wreck < 1e5 && !paused) {
     W2.wreck -= dt;
     if (W2.wreck <= 0) {
       W2.wreck = 0;
@@ -60820,8 +61166,16 @@ function footEnter(force, anim = !force) {
   if (foot.room) foot.room = null;
   if (foot.anim) return;
   const d = Math.hypot(foot.x - player.x, foot.z - player.z);
+  if (!force && d <= 4.5 && (player.mesh.userData.burnt || player.mesh.userData.fire)) {
+    hudMsg(player.mesh.userData.fire ? "IT'S ON FIRE! GET AWAY FROM IT" : "IT'S BURNT OUT · CALL REX'S COLLISION ON YOUR PHONE", 2e3);
+    return;
+  }
   if (!force && d > 4.5) {
     if (ownCar && Math.hypot(foot.x - ownCar.x, foot.z - ownCar.z) < 4.5) {
+      if (ownCar.mesh.userData.burnt || ownCar.mesh.userData.fire) {
+        hudMsg("YOUR CAR'S BURNT OUT · CALL REX'S COLLISION ON YOUR PHONE", 2e3);
+        return;
+      }
       restoreOwnCar();
       return footEnter(true, true);
     }
@@ -68341,7 +68695,7 @@ function pumpFix() {
     return;
   }
   if (W2.wreck > 0) {
-    hudMsg("WAIT FOR THE TOW", 1300);
+    hudMsg(player.mesh.userData.burnt || player.mesh.userData.fire ? "IT'S BURNT OUT · CALL REX'S COLLISION ON YOUR PHONE" : "WAIT FOR THE TOW", 1600);
     return;
   }
   const q = pumpQuote();
@@ -68450,7 +68804,7 @@ function pumpDraw(V, q, carOk) {
     x.fillText("Park your car by the pump", 20, 150);
   } else {
     btn(66, 0, q.el ? "CHARGE UP" : "FILL UP", q.fill ? `$${q.fill}${wallet() < q.fill ? ` (you have $${wallet()})` : ""}` : "Full", q.fill > 0);
-    btn(164, 1, "REPAIR", W2.wreck > 0 ? "Wait for the tow" : q.fix ? `$${q.fix} · ${Math.round(q.dmg * 100)}% damage` : "No damage", q.fix > 0);
+    btn(164, 1, "REPAIR", W2.wreck > 0 ? player.mesh.userData.burnt ? "Burnt out: call Rex's" : "Wait for the tow" : q.fix ? `$${q.fix} · ${Math.round(q.dmg * 100)}% damage` : "No damage", q.fix > 0);
   }
   V.tex.needsUpdate = true;
 }
@@ -69400,11 +69754,13 @@ function crewSprite(pose, design) {
   sp2.userData.set = set;
   return sp2;
 }
-function callRoadside() {
+function callRoadside(kind = "bbb") {
+  const rex = kind === "rex";
   if (mode !== "world" || W2.spawning) return "No signal out here";
   if (ride?.riding) return "You're a passenger: the driver has to call";
   if (roadside) return "Your truck is already on the way!";
-  if ((player.hp ?? HP_MAX) >= HP_MAX && !(W2.wreck > 0)) return "Your car's in perfect shape. No repair needed!";
+  if (!rex && (player.mesh.userData.burnt || player.mesh.userData.fire)) return "That car's burnt out. BBB can't fix it: call Rex's Collision & Tow.";
+  if (!rex && (player.hp ?? HP_MAX) >= HP_MAX && !(W2.wreck > 0)) return "Your car's in perfect shape. No repair needed!";
   if (W2.dive || W2.onWater) return "We can't reach you on the water. Get back on land first!";
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   let sx = player.x + fx * 30, sz = player.z + fz * 30;
@@ -69417,12 +69773,12 @@ function callRoadside() {
     sx = player.x + fx * 11;
     sz = player.z + fz * 11;
   }
-  const mesh = buildCarMesh("#f2b705", "pickup");
+  const mesh = buildCarMesh(rex ? "#b3261e" : "#f2b705", "pickup");
   mesh.name = "roadside";
   const bar2 = new THREE67.Mesh(new THREE67.BoxGeometry(1.3, 0.14, 0.26), new THREE67.MeshBasicMaterial({ color: "#ff9a1f", toneMapped: false }));
   bar2.position.set(0, 1.75, -0.1);
   mesh.add(bar2);
-  const tag = makeSprite("BBB", "#ffe680");
+  const tag = makeSprite(rex ? "REX'S" : "BBB", rex ? "#ffb3a8" : "#ffe680");
   tag.scale.set(2.4, 0.9, 1);
   tag.position.set(0, 2.6, 0);
   mesh.add(tag);
@@ -69434,9 +69790,10 @@ function callRoadside() {
     mesh.add(drv);
   }
   scene.add(mesh);
-  roadside = { mesh, bar: bar2, x: sx, z: sz, yaw: Math.atan2(player.x - sx, player.z - sz), st: "drive", t: 0, crew: [], spd: 0 };
+  roadside = { mesh, bar: bar2, x: sx, z: sz, yaw: Math.atan2(player.x - sx, player.z - sz), st: "drive", t: 0, crew: [], spd: 0, rex };
   roadside.mesh.position.set(sx, world.heightAt(sx, sz), sz);
-  hudMsg("BBB ROADSIDE · TRUCK ON THE WAY", 1800);
+  hudMsg(rex ? "REX'S COLLISION · TRUCK ON THE WAY" : "BBB ROADSIDE · TRUCK ON THE WAY", 1800);
+  if (rex) return "";
   return `A BBB truck is on its way! Stay put. (${ROADSIDE_FEE} point deductible)`;
 }
 function roadsideStep(dt) {
@@ -69484,7 +69841,8 @@ function roadsideStep(dt) {
       }
     }
     if (R4.t > 30) {
-      toast("The BBB truck couldn't find you. Try calling again.", 2600);
+      toast(R4.rex ? "Rex's truck couldn't get to your car. You've been refunded." : "The BBB truck couldn't find you. Try calling again.", 2600);
+      if (R4.rex) W2.score += R4.paid || 0;
       done();
       return;
     }
@@ -69508,31 +69866,49 @@ function roadsideStep(dt) {
       if (R4.st === "walk" && (there >= R4.crew.length || R4.t > 6)) {
         R4.st = "work";
         R4.t = 0;
-        hudMsg("BBB CREW · REPAIRING", 1400);
+        hudMsg(R4.rex ? player.mesh.userData.burnt ? "REX'S CREW · REBUILDING YOUR CAR" : "REX'S CREW · REPAIRING" : "BBB CREW · REPAIRING", 1400);
       }
       if (R4.st === "work") {
-        const k = Math.min(1, R4.t / 5);
-        R4.crew.forEach((c, i) => c.userData.set((R4.t * 2.5 + i | 0) % 2 ? 2 : 0));
-        if ((R4.t * 3 | 0) !== R4.tick) {
-          R4.tick = R4.t * 3 | 0;
-          try {
-            Audio2.click();
-            if (R4.tick % 3 === 0) Audio2.thud(0.15);
-          } catch {
-          }
-        }
-        if ((player.hp ?? HP_MAX) < HP_MAX) player.hp = Math.min(HP_MAX, player.hp + dt * 22);
-        if (k >= 1) {
-          const fee = Math.min(ROADSIDE_FEE, Math.max(0, Math.floor(W2.score)));
-          W2.score -= fee;
-          player.hp = HP_MAX;
+        const k = Math.min(1, R4.t / (R4.rex && player.mesh.userData.burnt ? 12 : 5));
+        if (R4.rex && k >= 1) {
+          const U3 = player.mesh.userData;
+          U3.burnt = false;
+          charCar(player.mesh, false);
           W2.wreck = 0;
+          player.hp = HP_MAX;
           hurtFlash = 0;
           Audio2.chime(5);
-          hudMsg(`CAR REPAIRED · BBB ROADSIDE${fee ? ` · −${fee}` : ""}`, 2200);
+          hudMsg("CAR REBUILT · REX'S COLLISION", 2200);
           R4.crew.forEach((c) => c.userData.set(1));
           R4.st = "back";
           R4.t = 0;
+          try {
+            phoneOS && phoneOS.biz("rex", "Rex's Collision & Tow", "All done: your car runs like new. Thanks for choosing Rex's!");
+          } catch {
+          }
+        } else {
+          R4.crew.forEach((c, i) => c.userData.set((R4.t * 2.5 + i | 0) % 2 ? 2 : 0));
+          if ((R4.t * 3 | 0) !== R4.tick) {
+            R4.tick = R4.t * 3 | 0;
+            try {
+              Audio2.click();
+              if (R4.tick % 3 === 0) Audio2.thud(0.15);
+            } catch {
+            }
+          }
+          if ((player.hp ?? HP_MAX) < HP_MAX) player.hp = Math.min(HP_MAX, player.hp + dt * 22);
+          if (k >= 1) {
+            const fee = Math.min(ROADSIDE_FEE, Math.max(0, Math.floor(W2.score)));
+            W2.score -= fee;
+            player.hp = HP_MAX;
+            W2.wreck = 0;
+            hurtFlash = 0;
+            Audio2.chime(5);
+            hudMsg(`CAR REPAIRED · BBB ROADSIDE${fee ? ` · −${fee}` : ""}`, 2200);
+            R4.crew.forEach((c) => c.userData.set(1));
+            R4.st = "back";
+            R4.t = 0;
+          }
         }
       }
     }
@@ -69886,6 +70262,10 @@ async function startModelWorld(m, data = null) {
   }
   try {
     fed && fed.clear();
+  } catch {
+  }
+  try {
+    clearCarFire();
   } catch {
   }
   W2.score = 0;
@@ -72224,7 +72604,8 @@ function frame(now) {
           }
         } else if (player.fly) flyStep(dt);
         else {
-          if (W2.wreck > 0) Object.assign(player.input, { throttle: 0, brake: 0.6, steer: 0, handbrake: false, boost: false });
+          if (W2.wreck > 1e5) Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
+          else if (W2.wreck > 0) Object.assign(player.input, { throttle: 0, brake: 0.6, steer: 0, handbrake: false, boost: false });
           const px0 = player.x, pz0 = player.z;
           const onIce = !!world.frozen && loaded && world.water.inside(player.x, player.z) && !world.onRoad(player.x, player.z, 0.8);
           player.sim = S.handling3 === "classic" ? "classic" : "real";
@@ -73697,9 +74078,13 @@ var phoneApi = {
   setMusicVol: (v) => setMusicVol(v),
   tow: () => {
     if (mode !== "world" && mode !== "story") return "No signal";
+    if (player.mesh.userData.burnt || player.mesh.userData.fire) return "That one's burnt out. Call Rex's Collision & Tow.";
     resetCar();
     return "Back on your wheels!";
   },
+  rex: () => callRex(),
+  insure: () => insured ? "SafeLane: You're covered! Wrecks are rebuilt at Rex's for a $" + INS_DEDUCT + " deductible." : ((r) => typeof r === "string" ? "SafeLane: " + r : "SafeLane: " + r.text)(buyInsurance()),
+  insured: () => insured,
   carrier: () => {
     try {
       let b = null;
@@ -74127,7 +74512,13 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { get weather() {
+window.__game = { fireTest: { wreck: () => wreckCar(), get fires() {
+  return carFires;
+}, rex: () => callRex(), buy: () => buyInsurance(), get phone() {
+  return phoneOS;
+}, get roadside() {
+  return roadside;
+} }, get weather() {
   return weather;
 }, get clouds() {
   return clouds;
