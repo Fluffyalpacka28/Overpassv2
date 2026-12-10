@@ -18999,7 +18999,7 @@ function logo(acc, M2, kind, x, y, z, s) {
 function restaurant(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY = 6) {
   const b = BRANDS[kind] || BRANDS.wic, sign = BRANDS[kind] ? kind : "wic", sq = sign + "Sq", H2 = 4.2;
   let inside = null;
-  if (full && kind === "wic" && W3 >= 10 && D >= 8) inside = wicInterior(acc, M2, b, sq, W3, D, H2);
+  if (full && (kind === "wic" || kind === "pizza") && W3 >= 10 && D >= 8) inside = wicInterior(acc, M2, b, sq, W3, D, H2, kind);
   else if (full) {
     B(acc, "solid", M2, W3, H2, D, 0, H2 / 2, 0, b.wall);
   }
@@ -19047,7 +19047,7 @@ function restaurant(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY =
   logo(acc, M2, kind, px, 12.4, pz, 1);
   return inside;
 }
-function wicInterior(acc, M2, b, sq, W3, D, H2) {
+function wicInterior(acc, M2, b, sq, W3, D, H2, kind = "wic") {
   const T3 = 0.25, fy = 0.3, dc = W3 * 0.32, dw = 1.7, walls2 = [], fz = D / 2, bz = -D / 2;
   const wall = (w2, d, x, z, col3 = b.wall) => {
     B(acc, "solid", M2, w2, H2, d, x, H2 / 2, z, col3);
@@ -19075,7 +19075,16 @@ function wicInterior(acc, M2, b, sq, W3, D, H2) {
   }
   B(acc, "solid", M2, 1.6, 0.06, 0.6, cx1 - 0.9, fy + 1.4, cz, "#c9ced6");
   B(acc, "glow", M2, 1.4, 0.05, 0.3, cx1 - 0.9, fy + 1.95, cz, "#ffb060");
-  B(acc, "solid", M2, cw2 * 0.9, 1.6, 0.4, ccx, fy + 1.8, bz + 0.45, "#b8bec6");
+  if (kind === "pizza") {
+    for (const k of [-1, 1]) {
+      const ox = ccx + k * cw2 * 0.25;
+      B(acc, "solid", M2, 1.6, 1.6, 0.9, ox, fy + 1.4, bz + 0.7, "#8a3b22");
+      push(acc, "glow", new THREE7.CylinderGeometry(0.45, 0.45, 0.05, 16, 1, false, 0, Math.PI), "#ff7a1a", M2, ox, fy + 1.15, bz + 1.16, Math.PI / 2, 0, 0);
+      B(acc, "solid", M2, 0.4, 0.8, 0.4, ox, fy + 2.6, bz + 0.6, "#5a5a5a");
+    }
+    B(acc, "solid", M2, cw2 * 0.3, 0.9, 0.6, ccx, fy + 0.45, bz + 1, "#c9ced6");
+    push(acc, "solid", new THREE7.CylinderGeometry(0.3, 0.3, 0.03, 16), "#f2c14e", M2, ccx, fy + 0.93, bz + 1);
+  } else B(acc, "solid", M2, cw2 * 0.9, 1.6, 0.4, ccx, fy + 1.8, bz + 0.45, "#b8bec6");
   for (let k = 0; k < 3; k++) PL(acc, sq, M2, 1.3, 1.3, ccx + (k - 1) * 1.9, fy + 2.9, bz + T3 + 0.02);
   const kz = [0.2, 1.6], kx2 = -W3 / 2 + T3 + 0.3;
   for (const z of kz) {
@@ -19113,6 +19122,135 @@ function storefront(acc, M2, kind, x0, fz, uw = 9, H2 = 4) {
     }
     PL(acc, "pizzaSq", M2, 1.2, 1.2, x0 - uw * 0.3, 1.5, fz + 0.1);
   } else AW(acc, M2, uw, 0.22, 1.2, x0, sy - 1.05, fz + 0.6, b.band);
+}
+function pizzaRoom(acc, M2, W3 = 9, D = 7, H2 = 3.2) {
+  const b = BRANDS.pizza, walls2 = [], T3 = 0.2, fz = D / 2, bz = -D / 2;
+  B(acc, "solid", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, -0.1, 0, "#e8e2d6");
+  for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) if (i + j & 1) B(acc, "solid", M2, W3 / 9, 4e-3, D / 7, i * W3 / 9, 3e-3, j * D / 7, "#2f2f33");
+  B(acc, "glow", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, H2 + 0.1, 0, "#d8d2c6");
+  for (const x of [-W3 / 4, W3 / 4]) for (const z of [-D / 5, D / 5]) B(acc, "glow", M2, 1.3, 0.04, 0.35, x, H2 - 0.03, z, "#fff3dc");
+  B(acc, "solid", M2, W3 + 2 * T3, H2, T3, 0, H2 / 2, bz - T3 / 2, "#f4f1ea");
+  B(acc, "solid", M2, T3, H2, D, -W3 / 2 - T3 / 2, H2 / 2, 0, b.band);
+  B(acc, "solid", M2, T3, H2, D, W3 / 2 + T3 / 2, H2 / 2, 0, "#f4f1ea");
+  B(acc, "solid", M2, W3, 0.9, 0.05, 0, 0.45, bz + 0.03, b.band);
+  const dw = 1.2;
+  B(acc, "solid", M2, (W3 - dw) / 2, H2, T3, -(W3 + dw) / 4, H2 / 2, fz + T3 / 2, b.band);
+  B(acc, "solid", M2, (W3 - dw) / 2, H2, T3, (W3 + dw) / 4, H2 / 2, fz + T3 / 2, b.band);
+  for (const sx of [-1, 1]) B(acc, "glow", M2, (W3 - dw) / 2 - 0.6, 1.7, 0.03, sx * (W3 + dw) / 4, 1.45, fz - 0.01, "#dfe9f2");
+  B(acc, "solid", M2, dw, H2 - 2.3, T3, 0, (H2 + 2.3) / 2, fz + T3 / 2, b.band);
+  B(acc, "glow", M2, dw - 0.14, 2.2, 0.03, 0, 1.12, fz - 0.01, "#eef4fa");
+  const cz = bz + 2, cw2 = W3 - 2.2, ccx = -0.6;
+  B(acc, "solid", M2, cw2, 1.05, 0.7, ccx, 0.52, cz, b.trim);
+  B(acc, "solid", M2, cw2 + 0.08, 0.06, 0.8, ccx, 1.07, cz, "#f4f1ea");
+  walls2.push([ccx, cz, cw2, 0.7]);
+  const tills = [ccx - cw2 * 0.25, ccx + cw2 * 0.2];
+  for (const tx2 of tills) {
+    B(acc, "solid", M2, 0.42, 0.26, 0.34, tx2, 1.23, cz - 0.1, "#1d2029");
+    B(acc, "glow", M2, 0.34, 0.2, 0.02, tx2, 1.32, cz + 0.08, "#8fe3ff");
+  }
+  for (const k of [-1, 1]) {
+    const ox = ccx + k * cw2 * 0.28;
+    B(acc, "solid", M2, 1.6, 1.5, 0.8, ox, 1.2, bz + 0.45, "#8a3b22");
+    push(acc, "glow", new THREE7.CylinderGeometry(0.42, 0.42, 0.05, 16, 1, false, 0, Math.PI), "#ff7a1a", M2, ox, 0.95, bz + 0.86, Math.PI / 2, 0, 0);
+  }
+  for (let k = 0; k < 3; k++) PL(acc, "pizzaSq", M2, 1, 1, ccx + (k - 1) * 1.6, 2.55, bz + 0.02);
+  B(acc, "solid", M2, 1.2, 0.06, 0.5, ccx + cw2 / 2 - 0.7, 1.35, cz, "#c9ced6");
+  B(acc, "glow", M2, 1, 0.05, 0.3, ccx + cw2 / 2 - 0.7, 1.85, cz, "#ffb060");
+  for (let k = 0; k < 3; k++) {
+    const bx = ccx + cw2 / 2 - 0.7, by = 1.43 + k * 0.09;
+    B(acc, "solid", M2, 0.5, 0.06, 0.5, bx, by, cz, "#f4f1ea");
+  }
+  for (const [x, z] of [[-W3 / 2 + 1.4, fz - 1.4], [W3 / 2 - 1.4, fz - 1.4]]) {
+    push(acc, "solid", new THREE7.CylinderGeometry(0.45, 0.45, 0.05, 16), "#f4f1ea", M2, x, 0.75, z);
+    push(acc, "solid", new THREE7.CylinderGeometry(0.06, 0.08, 0.75, 8), "#666", M2, x, 0.37, z);
+    walls2.push([x, z, 0.8, 0.8]);
+    for (const sd of [-1, 1]) push(acc, "solid", new THREE7.CylinderGeometry(0.2, 0.2, 0.06, 12), b.trim, M2, x + sd * 0.75, 0.48, z);
+  }
+  return { walls: walls2, till: tills.map((tx2) => [tx2, cz + 1]), clerk: tills.map((tx2) => [tx2, cz - 0.75]), door: [0, fz], pickup: [ccx + cw2 / 2 - 0.7, cz + 1] };
+}
+var TRAILER_COL = ["#e9e4d6", "#d8dfe3", "#efe3c2", "#cfd9c4", "#e3d0c8", "#c9d4e2", "#f1efe8", "#dccfb0"];
+function trailerHome(acc, M2, L = 16, W3 = 4.2, seed2 = 0, den = false) {
+  const r = (k) => {
+    let h = seed2 * 2654435761 + k * 40503 >>> 0;
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822519) >>> 0;
+    return (h >>> 8) / 16777216;
+  };
+  const body = den ? ["#8b8a7c", "#9a8f7a", "#7f8a86"][Math.floor(r(1) * 3)] : TRAILER_COL[Math.floor(r(1) * TRAILER_COL.length)], trim = den ? "#4a4038" : ["#5b6b78", "#7a4a3a", "#3f5a3f", "#6a6a6a"][Math.floor(r(2) * 4)];
+  const H2 = 2.6, y0 = 0.75;
+  B(acc, "solid", M2, W3 - 0.1, y0, L - 0.1, 0, y0 / 2, 0, den ? "#3d3a33" : "#6d6a62");
+  for (let z = -L / 2 + 0.6; z < L / 2; z += 0.6) B(acc, "solid", M2, W3 + 0.01, y0 - 0.1, 0.05, 0, y0 / 2, z, den ? "#2a2824" : "#57544d");
+  B(acc, "solid", M2, W3, H2, L, 0, y0 + H2 / 2, 0, body);
+  for (let y = y0 + 0.3; y < y0 + H2 - 0.1; y += 0.3) B(acc, "solid", M2, W3 + 0.02, 0.025, L + 0.02, 0, y, 0, den ? "#6b6a5e" : "#c9c4b6");
+  if (den) for (let k = 0; k < 6; k++) B(acc, "solid", M2, W3 + 0.03, 0.4 + r(10 + k) * 0.6, 0.6 + r(20 + k) * 1.2, 0, y0 + 0.3 + r(30 + k) * 1.8, -L / 2 + 1 + r(40 + k) * (L - 2), "#6e4a2e");
+  B(acc, "solid", M2, W3 + 0.3, 0.12, L + 0.3, 0, y0 + H2 + 0.06, 0, trim);
+  B(acc, "solid", M2, W3 * 0.7, 0.18, L, 0, y0 + H2 + 0.2, 0, den ? "#5a564c" : "#a9a69e");
+  B(acc, "solid", M2, 0.08, 0.2, L + 0.3, W3 / 2 + 0.14, y0 + H2 - 0.05, 0, trim);
+  B(acc, "solid", M2, 0.08, 0.2, L + 0.3, -W3 / 2 - 0.14, y0 + H2 - 0.05, 0, trim);
+  const win = (x, z, side) => {
+    const w2 = 1.1, h = 0.9, y = y0 + 1.55;
+    if (den) {
+      B(acc, "solid", M2, 0.06, h + 0.2, w2 + 0.2, x + side * 0.03, y, z, "#b58b57");
+      B(acc, "solid", M2, 0.08, 0.08, w2 + 0.3, x + side * 0.06, y + 0.2, z, "#7a5a34");
+      B(acc, "solid", M2, 0.08, 0.08, w2 + 0.3, x + side * 0.06, y - 0.25, z, "#7a5a34");
+    } else {
+      B(acc, "solid", M2, 0.05, h, w2, x + side * 0.02, y, z, "#1d2733");
+      B(acc, "solid", M2, 0.07, h + 0.12, 0.08, x + side * 0.03, y, z - w2 / 2, trim);
+      B(acc, "solid", M2, 0.07, h + 0.12, 0.08, x + side * 0.03, y, z + w2 / 2, trim);
+      if (r(z * 7) > 0.6) B(acc, "glow", M2, 0.04, h * 0.7, w2 * 0.8, x + side * 0.035, y, z, "#ffe2a8");
+    }
+  };
+  for (const sd of [1, -1]) for (let z = -L / 2 + 2; z < L / 2 - 1; z += 3.2) if (!(sd > 0 && Math.abs(z - L * 0.15) < 1.4)) win(sd * W3 / 2, z, sd);
+  {
+    const z = L / 2, y = y0 + 1.55;
+    if (den) B(acc, "solid", M2, 1.4, 1.1, 0.06, 0, y, z + 0.03, "#b58b57");
+    else B(acc, "solid", M2, 1.2, 0.9, 0.05, 0, y, z + 0.02, "#1d2733");
+  }
+  const dz = L * 0.15;
+  B(acc, "solid", M2, 0.06, 2, 0.95, W3 / 2 + 0.03, y0 + 1, dz, den ? "#3a2f28" : trim);
+  B(acc, "solid", M2, 0.06, 0.06, 0.12, W3 / 2 + 0.08, y0 + 1, dz - 0.3, "#c9c9c9");
+  if (!den && r(3) > 0.45) {
+    B(acc, "solid", M2, 2.2, 0.12, 3, W3 / 2 + 1.1, y0 - 0.06, dz, "#8a6a48");
+    for (const q of [-1.4, 1.4]) B(acc, "solid", M2, 2.2, 0.8, 0.06, W3 / 2 + 1.1, y0 + 0.4, dz + q, "#8a6a48");
+    B(acc, "solid", M2, 0.06, 0.8, 3, W3 / 2 + 2.2, y0 + 0.4, dz, "#8a6a48");
+    for (let k = 0; k < 3; k++) B(acc, "solid", M2, 0.5, 0.06 + k * 0.25, 1, W3 / 2 + 2.45 + (2 - k) * 0.3, 0.03 + k * 0.125, dz, "#7a5a3a");
+  } else for (let k = 0; k < 3; k++) B(acc, "solid", M2, 0.32, 0.25 * (k + 1), 1, W3 / 2 + 0.95 - k * 0.32, 0.125 * (k + 1), dz, den ? "#5a4a3a" : "#9a9a96");
+  push(acc, "solid", new THREE7.CylinderGeometry(0.38, 0.38, 1.2, 14), den ? "#c9c2a2" : "#f0efe8", M2, -W3 * 0.15, 0.6, -L / 2 - 0.75);
+  push(acc, "solid", new THREE7.SphereGeometry(0.38, 12, 8), den ? "#c9c2a2" : "#f0efe8", M2, -W3 * 0.15, 1.2, -L / 2 - 0.75);
+  push(acc, "solid", new THREE7.SphereGeometry(0.38, 12, 8), den ? "#c9c2a2" : "#f0efe8", M2, -W3 * 0.15, 0, -L / 2 - 0.75);
+  B(acc, "solid", M2, 0.08, 0.12, 0.08, -W3 * 0.15, 1.62, -L / 2 - 0.75, "#888");
+  B(acc, "solid", M2, 0.8, 0.7, 0.8, -W3 / 2 - 0.5, 0.35, -L * 0.2, "#b9bbbd");
+  B(acc, "solid", M2, 0.82, 0.05, 0.82, -W3 / 2 - 0.5, 0.72, -L * 0.2, "#6d6f72");
+  if (r(4) > 0.5) {
+    push(acc, "solid", new THREE7.SphereGeometry(0.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#e8e8e8", M2, W3 / 2 - 0.4, y0 + H2 + 0.55, -L * 0.3, -Math.PI / 2.4);
+    B(acc, "solid", M2, 0.05, 0.5, 0.05, W3 / 2 - 0.4, y0 + H2 + 0.3, -L * 0.3, "#888");
+  }
+  if (den) {
+    for (let k = 0; k < 5; k++) push(acc, "solid", new THREE7.SphereGeometry(0.32 + r(50 + k) * 0.12, 8, 6), "#141414", M2, W3 / 2 + 0.6 + r(60 + k) * 1.4, 0.28, -L / 2 + 1 + r(70 + k) * 3.5);
+    B(acc, "solid", M2, W3 * 0.8, 0.05, L * 0.35, 0, y0 + H2 + 0.32, -L * 0.1, "#1f5fa8");
+    B(acc, "solid", M2, 0.06, 1.4, 0.06, W3 / 2 + 3.2, 0.7, dz + 2.2, "#5a4a3a");
+    B(acc, "solid", M2, 0.04, 0.5, 0.8, W3 / 2 + 3.2, 1.35, dz + 2.2, "#d6c84a");
+    B(acc, "solid", M2, 0.045, 0.12, 0.6, W3 / 2 + 3.2, 1.38, dz + 2.2, "#1a1a1a");
+    push(acc, "solid", new THREE7.CylinderGeometry(0.32, 0.3, 0.9, 12), "#4a3a30", M2, W3 / 2 + 2.4, 0.45, -L / 2 + 0.8);
+    push(acc, "glow", new THREE7.CylinderGeometry(0.26, 0.26, 0.04, 10), "#ff6a1a", M2, W3 / 2 + 2.4, 0.86, -L / 2 + 0.8);
+  } else if (r(5) > 0.55) {
+    B(acc, "solid", M2, 0.55, 0.06, 0.55, W3 / 2 + 1.5, 0.42, -L * 0.1, "#2a7fb8");
+    B(acc, "solid", M2, 0.55, 0.6, 0.06, W3 / 2 + 1.5, 0.72, -L * 0.1 - 0.28, "#2a7fb8");
+    push(acc, "solid", new THREE7.SphereGeometry(0.16, 8, 6), "#ff5fa2", M2, W3 / 2 + 2.2, 0.75, L * 0.35);
+    B(acc, "solid", M2, 0.03, 0.6, 0.03, W3 / 2 + 2.2, 0.3, L * 0.35, "#ff5fa2");
+  }
+  return { door: [W3 / 2 + 0.2, dz], porch: [W3 / 2 + 1.6, dz], tank: [-W3 * 0.15, -L / 2 - 0.75] };
+}
+function burntTrailer(acc, M2, L = 16, W3 = 4.2) {
+  B(acc, "solid", M2, W3 + 4, 0.03, L + 4, 0, 0.02, 0, "#1b1916");
+  B(acc, "solid", M2, W3, 0.3, L, 0, 0.6, 0, "#26221e");
+  for (const sx of [-1, 1]) for (let z = -L / 2; z <= L / 2; z += L / 5) B(acc, "solid", M2, 0.12, 1.4 + z * 13 % 1 * 1.2, 0.12, sx * (W3 / 2 - 0.1), 1.3, z, "#151311");
+  B(acc, "solid", M2, 0.12, 0.12, L * 0.6, W3 / 2 - 0.1, 2.5, -L * 0.15, "#151311");
+  for (let k = 0; k < 14; k++) {
+    const a = k * 2.4, d = k % 5 / 5;
+    B(acc, "solid", M2, 0.4 + d, 0.15 + d * 0.3, 0.6 + k % 3 * 0.4, Math.cos(a) * W3 * 0.35, 0.9, -L / 2 + k * 7 % 11 / 11 * L, k % 2 ? "#2e2a25" : "#3a332b");
+  }
+  push(acc, "solid", new THREE7.CylinderGeometry(0.4, 0.4, 0.5, 10), "#1f1d1a", M2, 0, 0.25, -L / 2 - 1.4, 0.6, 0, 1.2);
 }
 var BANKS = [
   { name: "A.C. Brennan", bg: "#0f3a73", fg: "#ffffff", ac: "#8fc1ff" },
@@ -26611,6 +26749,7 @@ var World = class {
     this.queue = [];
     this.loading = null;
     this.wayIds = /* @__PURE__ */ new Set();
+    this.parkIds = /* @__PURE__ */ new Set();
     this.trackLines = /* @__PURE__ */ new Map();
     this.trackNodes = /* @__PURE__ */ new Map();
     this.trackIds = /* @__PURE__ */ new Set();
@@ -26943,6 +27082,7 @@ var World = class {
     this.dumpsters = [];
     this.police = [];
     this.farms = [];
+    this.parkIds.clear();
     this.trackLines.clear();
     this.trackNodes.clear();
     this.trackIds.clear();
@@ -27059,6 +27199,10 @@ var World = class {
     for (const id of t2.ids) {
       const sp = this.bldSpans.get(id);
       if (sp && sp.tile === t2.key) this.bldSpans.delete(id);
+    }
+    if (t2.parks) {
+      for (const id of t2.parks) this.parkIds.delete(id);
+      t2.parks = null;
     }
     if (t2.tracks) {
       for (const id of t2.tracks) this.dropTrack(id);
@@ -27405,7 +27549,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -27430,7 +27574,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(t2.highway || t2.building || t2.residential === "trailer_park" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -27562,6 +27706,7 @@ var World = class {
     } catch {
     }
     const boug = partial ? [] : this.bougieZones(ways), bougBld = [];
+    const parks = partial ? [] : this.trailerParks(ways), trailerBlds = [];
     const pois = this.preparePois(t2, ways), poiBld = /* @__PURE__ */ new Map();
     for (const p of pois) if (p.bwId != null && !p.decorOnly) poiBld.set(p.bwId, p);
     const clear = [];
@@ -27769,6 +27914,23 @@ var World = class {
             for (const v of fit) poly.push(v);
           }
         }
+        if (!partial && !poiBld.has(wy.id)) {
+          const ar = Math.abs(polyArea2(poly)), ttag = /^(static_caravan|mobile_home|trailer|caravan)$/.test(tg.building);
+          if (ttag && ar < 400 || parks.length && ar < 260 && ar > 18) {
+            let cx = 0, cz = 0;
+            for (const [x, z] of poly) {
+              cx += x;
+              cz += z;
+            }
+            cx /= poly.length;
+            cz /= poly.length;
+            const pk = parks.find((q) => pip3(cx, cz, q.P));
+            if (ttag || pk) {
+              trailerBlds.push({ id: wy.id, poly: poly.slice(), park: pk ? pk.id : null });
+              continue;
+            }
+          }
+        }
         if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "blicks" || poiBld.get(wy.id).kind === "kclennys" || poiBld.get(wy.id).kind === "bank" || poiBld.get(wy.id).replace)) continue;
         if (this.clearZones.length && !poiBld.has(wy.id)) {
           const b = bbOf(poly);
@@ -27783,7 +27945,7 @@ var World = class {
           }
           if (hit) continue;
         }
-        if (poiBld.has(wy.id) && poiBld.get(wy.id).kind === "wic") continue;
+        if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "wic" || poiBld.get(wy.id).kind === "pizza" && !poiBld.get(wy.id).decorOnly)) continue;
         if (poiBld.has(wy.id) && FOOD.has(poiBld.get(wy.id).kind)) {
           const b = bbOf(poly);
           this.addCell(this.bldCells, b.x0, b.z0, b.x1, b.z1, { poly, ...b, tile: t2.key }, t2);
@@ -27882,7 +28044,7 @@ var World = class {
     } catch (e) {
       console.warn("[overpass] farms", e);
     }
-    if (pois.length || ways.atms && ways.atms.length || dumps.length || ways.police && ways.police.length || boug.length || farms.length) {
+    if (pois.length || ways.atms && ways.atms.length || dumps.length || ways.police && ways.police.length || boug.length || farms.length || parks.length || trailerBlds.length) {
       const acc = {};
       for (const p of pois) {
         if (p.kind === "traffic_light" || p.kind === "road_sign") continue;
@@ -27911,6 +28073,11 @@ var World = class {
         this.placeFarm(t2, f, acc);
       } catch (e) {
         console.warn("[overpass] farm", e);
+      }
+      try {
+        this.placeTrailers(t2, parks, trailerBlds, acc);
+      } catch (e) {
+        console.warn("[overpass] trailers", e);
       }
       for (const d of dumps) {
         if (this.collide(d.x, d.z, 0.9)) continue;
@@ -28793,7 +28960,7 @@ var World = class {
         const shopOnly = p.kind === "babka" && p.decorOnly;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         const bi = shopOnly ? null : brandBuilding(acc, M2, p.kind, Wc, Dc, !p.decorOnly, roofY);
-        if (p.kind === "wic" && !p.decorOnly) {
+        if ((p.kind === "wic" || p.kind === "pizza") && !p.decorOnly) {
           if (bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: base + bi.shop.fy };
@@ -28808,6 +28975,7 @@ var World = class {
           const lx = p.wayId != null ? 0 : Math.max(-half, Math.min(half, (p.x - cx) * Math.cos(yaw) - (p.z - cz) * Math.sin(yaw)));
           storefront(acc, M2, p.kind, half > 0 ? lx : 0, D / 2 + 0.02, uw, roofY);
           if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, (half > 0 ? lx : 0) + uw * 0.3, D / 2);
+          if (p.kind === "pizza") gasShop = this.babkaInside(acc, cx, cz, yaw, (half > 0 ? lx : 0) + uw * 0.3, D / 2, "pizza");
         }
         if (!shopOnly) {
           const [qx, qz] = toW(cx, cz, yaw, Wc / 2 + 2, Dc / 2 + 3.5);
@@ -28957,7 +29125,7 @@ var World = class {
           const by = baseAt(foot2) - 0.3;
           M2.makeRotationY(yaw).setPosition(cx, by, cz);
           const bi = brandBuilding(acc, M2, p.kind, W3, D, true);
-          if (p.kind === "wic" && bi && bi.walls) {
+          if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: by + bi.shop.fy };
           } else rectCell(cx, cz, yaw, 0, 0, W3, D);
@@ -28982,7 +29150,7 @@ var World = class {
         const by = baseAt(foot2) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
         const bi = brandBuilding(acc, M2, p.kind, W3, D, true);
-        if (p.kind === "wic" && bi && bi.walls) {
+        if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
           for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
           gasShop = { ...bi.shop, y: by + bi.shop.fy };
         } else rectCell(cx, cz, yaw, 0, 0, W3, D);
@@ -29022,9 +29190,9 @@ var World = class {
   // to the room (built well below the street, out of sight, so it never has to fit inside the block of flats it's in).
   babkaInside(acc, cx, cz, yaw, dx, fz, kind = "babka") {
     const c = Math.cos(yaw), s = Math.sin(yaw), W3 = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c], big = kind === "store32";
-    const R4 = big ? { w: 36, d: 26, h: 5, dx: -36 / 2 + 4 } : { w: 8, d: 6.5, h: 3, dx: 0 };
+    const R4 = big ? { w: 36, d: 26, h: 5, dx: -36 / 2 + 4 } : kind === "pizza" ? { w: 9, d: 7, h: 3.2, dx: 0 } : { w: 8, d: 6.5, h: 3, dx: 0 };
     const [ox, oz] = W3(dx, fz + 0.8), gy = this.elev.at(ox, oz), fy = gy - (big ? 70 : 40), rlx = dx - R4.dx, rlz = fz - R4.d / 2 - 0.5;
-    const [rx, rz] = W3(rlx, rlz), M2 = new THREE24.Matrix4().makeRotationY(yaw).setPosition(rx, fy, rz), L = big ? store32Room(acc, M2, R4.w, R4.d, R4.h) : babkaRoom(acc, M2, R4.w, R4.d, R4.h);
+    const [rx, rz] = W3(rlx, rlz), M2 = new THREE24.Matrix4().makeRotationY(yaw).setPosition(rx, fy, rz), L = big ? store32Room(acc, M2, R4.w, R4.d, R4.h) : kind === "pizza" ? pizzaRoom(acc, M2, R4.w, R4.d, R4.h) : babkaRoom(acc, M2, R4.w, R4.d, R4.h);
     if (big) {
       const [ex, ez] = W3(dx, fz);
       store32Entrance(acc, new THREE24.Matrix4().makeRotationY(yaw).setPosition(ex, gy - 0.02, ez));
@@ -29044,6 +29212,8 @@ var World = class {
       y: fy,
       till: many ? L.till.map(P2) : P2(L.till),
       clerk: many ? L.clerk.map(P2) : P2(L.clerk),
+      pickup: L.pickup ? P2(L.pickup) : void 0,
+      kiosks: [],
       walls: L.walls.map(([x, z, w2, d]) => [rlx + x, rlz + z, w2, d]),
       doorIn: [rlx + L.door[0], rlz + L.door[1]],
       doorOut: [dx, fz + 0.8],
@@ -29080,6 +29250,164 @@ var World = class {
       shop: L.shop,
       desk: { clerk: [[L.counter[0], L.counter[1] - 1.4]], till: [L.counter[0], L.counter[1] + L.counter[3] / 2 + 1], w: L.counter[2], y: base }
     });
+  }
+  // ---------- trailer parks: every mapped trailer becomes a trailer home; a park with few mapped is filled in along its lanes ----------
+  trailerParks(ways) {
+    const out = [];
+    for (const w2 of ways) {
+      const tg = w2.tags;
+      if (!w2.geom || w2.geom.length < 4) continue;
+      if (!(tg.residential === "trailer_park" || tg.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(tg.name || ""))) continue;
+      const P = w2.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
+      if (P.length < 3) continue;
+      const ar = Math.abs(polyArea2(P));
+      if (ar < 1500 || ar > 6e5) continue;
+      let cx = 0, cz = 0;
+      for (const [x, z] of P) {
+        cx += x;
+        cz += z;
+      }
+      out.push({ id: w2.id, P, cx: cx / P.length, cz: cz / P.length, area: ar, name: tg.name || "" });
+    }
+    return out;
+  }
+  placeTrailers(t2, parks, blds, acc) {
+    const x0 = t2.i * TILE, z0 = t2.j * TILE, homes = [], hsh = (a, b) => {
+      let h = a * 374761393 + b * 668265263 | 0;
+      h = Math.imul(h ^ h >>> 13, 1274126177);
+      return ((h ^ h >>> 16) >>> 0) / 4294967296;
+    };
+    for (const b of blds) {
+      const P = b.poly;
+      let best = 0, ang = 0;
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], c = P[(i + 1) % P.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (l > best) {
+          best = l;
+          ang = Math.atan2(c[0] - a[0], c[1] - a[1]);
+        }
+      }
+      let cx = 0, cz = 0;
+      for (const [x, z] of P) {
+        cx += x;
+        cz += z;
+      }
+      cx /= P.length;
+      cz /= P.length;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      let l0 = 1e9, l1 = -1e9, w0 = 1e9, w1 = -1e9;
+      for (const [x, z] of P) {
+        const dx = x - cx, dz = z - cz, u = dx * sa + dz * ca, v = dx * ca - dz * sa;
+        l0 = Math.min(l0, u);
+        l1 = Math.max(l1, u);
+        w0 = Math.min(w0, v);
+        w1 = Math.max(w1, v);
+      }
+      homes.push({ id: b.id, x: cx, z: cz, yaw: ang, L: Math.max(9, Math.min(22, l1 - l0)), W: Math.max(3.4, Math.min(5, w1 - w0)), park: b.park, mapped: true });
+    }
+    for (const pk of parks) {
+      if (pk.cx < x0 || pk.cx >= x0 + TILE || pk.cz < z0 || pk.cz >= z0 + TILE || this.parkIds.has(pk.id)) continue;
+      this.parkIds.add(pk.id);
+      (t2.parks = t2.parks || []).push(pk.id);
+      const have = homes.filter((h) => h.park === pk.id).length;
+      if (have >= pk.area / 900) continue;
+      let best = 0, ang = 0;
+      for (let i = 0; i < pk.P.length; i++) {
+        const a = pk.P[i], c = pk.P[(i + 1) % pk.P.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (l > best) {
+          best = l;
+          ang = Math.atan2(c[0] - a[0], c[1] - a[1]);
+        }
+      }
+      const yaw0 = ang + Math.PI / 2, Ax = Math.sin(yaw0), Az = Math.cos(yaw0), Bx = Math.cos(yaw0), Bz = -Math.sin(yaw0), b = bbOf(pk.P), R4 = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 10, Lh = 16, Wh = 4.3;
+      let n = 0, row = 0;
+      for (let v = -R4; v <= R4 && n < 90; v += 21, row++) for (let u = -R4; u <= R4 && n < 90; u += 11) {
+        const x = pk.cx + u * Bx + v * Ax, z = pk.cz + u * Bz + v * Az;
+        if (!pip3(x, z, pk.P)) continue;
+        const yaw = yaw0 + (row & 1 ? Math.PI : 0), c = Math.cos(yaw), s = Math.sin(yaw);
+        const pts = [[-Wh / 2 - 1, -Lh / 2 - 1.5], [Wh / 2 + 2.6, -Lh / 2 - 1.5], [Wh / 2 + 2.6, Lh / 2 + 1], [-Wh / 2 - 1, Lh / 2 + 1], [0, 0], [Wh / 2 + 1, 0], [0, -Lh / 4], [0, Lh / 4]].map(([a, q]) => [x + a * c + q * s, z - a * s + q * c]);
+        if (pts.some(([px, pz]) => !pip3(px, pz, pk.P) || this.onRoad(px, pz, 0.8) || this.water.inside(px, pz) || this.collide(px, pz, 0.6))) continue;
+        if (homes.some((h) => Math.hypot(h.x - x, h.z - z) < 10)) continue;
+        homes.push({ id: pk.id * 1e3 + n, x, z, yaw, L: Lh - (hsh(pk.id, n) < 0.3 ? 3 : 0), W: Wh, park: pk.id });
+        n++;
+      }
+    }
+    const byPark = /* @__PURE__ */ new Map();
+    for (const h of homes) if (h.park != null) {
+      if (!byPark.has(h.park)) byPark.set(h.park, []);
+      byPark.get(h.park).push(h);
+    }
+    for (const [pid, list] of byPark) {
+      if (list.length < 4) continue;
+      const nd = Math.max(1, Math.round(list.length / 12));
+      const sorted = [...list].sort((a, b) => hsh(pid, a.id % 9973) - hsh(pid, b.id % 9973));
+      for (let k = 0; k < nd; k++) sorted[k].den = true;
+    }
+    for (const h of homes) if (h.park == null && hsh(h.id, 7) < 0.04) h.den = true;
+    const PM2 = poiMaterials(), toGroup = (A) => {
+      const g = new THREE24.Group();
+      for (const k in A) {
+        const geo3 = mergeGeometries7(A[k], false);
+        A[k].forEach((x) => x.dispose());
+        if (!geo3) continue;
+        const m = new THREE24.Mesh(geo3, PM2[k] || PM2.solid);
+        m.castShadow = k === "solid";
+        m.receiveShadow = true;
+        g.add(m);
+      }
+      return g;
+    };
+    const trailerPolys = [];
+    for (const h of homes) {
+      const y = this.elev.at(h.x, h.z) - 0.05, M2 = new THREE24.Matrix4().makeRotationY(h.yaw).setPosition(h.x, y, h.z), seed2 = Math.abs(h.id) % 1e5;
+      const c = Math.cos(h.yaw), s = Math.sin(h.yaw), poly = [[-h.W / 2, -h.L / 2], [h.W / 2, -h.L / 2], [h.W / 2, h.L / 2], [-h.W / 2, h.L / 2]].map(([a, q]) => [h.x + a * c + q * s, h.z - a * s + q * c]), bb = bbOf(poly);
+      this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: y + 3.6, tile: t2.key }, t2);
+      trailerPolys.push(poly);
+      if (!h.den) {
+        trailerHome(acc, M2, h.L, h.W, seed2, false);
+        continue;
+      }
+      const A = {}, spots2 = trailerHome(A, M2, h.L, h.W, seed2, true), Bt = {};
+      burntTrailer(Bt, M2, h.L, h.W);
+      const intact = toGroup(A), burnt = toGroup(Bt);
+      burnt.visible = false;
+      this.group.add(intact);
+      this.group.add(burnt);
+      t2.meshes.push(intact, burnt);
+      const key = "den:" + h.id;
+      this.pois.push({
+        key,
+        kind: "den",
+        x: h.x,
+        z: h.z,
+        yaw: h.yaw,
+        y,
+        r: 10,
+        tile: t2.key,
+        name: "Drug den",
+        L: h.L,
+        W: h.W,
+        spots: spots2,
+        intact,
+        burnt,
+        cell: poly,
+        desk: { clerk: [[spots2.porch[0] + 0.4, spots2.porch[1] + 1.1]], till: [[spots2.porch[0] + 3, spots2.porch[1] + 1.1]], y }
+      });
+    }
+    if (trailerPolys.length) {
+      const go = () => {
+        for (const q of trailerPolys) try {
+          this.pruneTreesIn(q.map(([x, z], i) => {
+            const c0 = q[(i + 2) % 4];
+            return [x + Math.sign(x - c0[0]) * 1.5, z + Math.sign(z - c0[1]) * 1.5];
+          }));
+        } catch (e) {
+        }
+      };
+      go();
+      setTimeout(go, 1500);
+      setTimeout(go, 5e3);
+    }
   }
   // ---------- railways: ballast, sleepers and rails along the real lines; trams set into the street; the network the trains run on ----------
   buildTrack(t2, ways, G3) {
@@ -46201,7 +46529,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09a";
+var GAME_VER = "2026.12.09b";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -53323,9 +53651,19 @@ function weaponHit(from, d) {
     hurtFlash = Math.max(hurtFlash, 0.2);
     return;
   }
+  if (foot) {
+    meHurt(d);
+    camShake = Math.max(camShake, Math.min(0.5, d / 60));
+    if (W2.me <= 0) {
+      hudMsg(`KNOCKED OUT BY ${who.toUpperCase()}`, 2600);
+      net.sendTo(from, { k: "ko" });
+    }
+    return;
+  }
   player.hp = Math.max(0, (player.hp ?? HP_MAX) - d);
   hurtFlash = Math.max(hurtFlash, Math.min(0.9, d / 25));
   camShake = Math.max(camShake, Math.min(0.5, d / 60));
+  if (d >= 12) meHurt((d - 8) * 0.3);
   if (player.hp <= 0) {
     wreckCar();
     hudMsg(`KNOCKED OUT BY ${who.toUpperCase()}`, 2600);
@@ -54983,6 +55321,8 @@ function startWorld(lat, lon, name = "") {
   W2.dist = 0;
   W2.combo = 0;
   player.hp = HP_MAX;
+  W2.me = ME_MAX;
+  W2.downT = 0;
   W2.wreck = 0;
   hurtFlash = 0;
   player.fuel = 1;
@@ -55412,11 +55752,64 @@ player.hp = HP_MAX;
 var invincible = () => S.infHealth || net.role === "guest" && net.hostInv;
 var hurtFlash = 0;
 var hurtCd = 0;
-function hurt(amount) {
-  if (mode !== "world" || W2.spawning || paused || W2.wreck > 0 || amount < 0.5 || ride?.riding) return;
+var ME_MAX = 100;
+W2.me = ME_MAX;
+var meCd = 0;
+var meCalm = 0;
+function meHurt(amount) {
+  if (mode !== "world" || W2.spawning || paused || amount < 0.5 || ride?.riding || W2.downT > 0) return;
   if (invincible()) {
     hurtFlash = Math.max(hurtFlash, 0.15);
     return;
+  }
+  if (meCd > 0) return;
+  meCd = 0.2;
+  meCalm = 0;
+  W2.me = Math.max(0, (W2.me ?? ME_MAX) - amount);
+  hurtFlash = Math.max(hurtFlash, Math.min(0.9, amount / 25));
+  if (W2.me <= 0) meDown();
+  else if (amount >= 14 && W2.me < 30) hudMsg("YOU'RE BADLY HURT · EAT SOMETHING", 1200);
+}
+function meDown() {
+  if (W2.downT > 0) return;
+  W2.downT = 4;
+  W2.me = 0;
+  camShake = Math.max(camShake, 0.5);
+  try {
+    Audio2.thud(1.2);
+  } catch {
+  }
+  const wanted = police.stars > 0;
+  if (wanted) police.reset();
+  const fine = Math.min(Math.floor(W2.score * 0.1), 2500);
+  W2.score -= fine;
+  if (foot) {
+    foot.down = 4;
+    foot.jv = 1.5;
+    foot.jy = Math.max(foot.jy || 0, 0.01);
+  } else {
+    player.vx *= 0.3;
+    player.vz *= 0.3;
+  }
+  if (autoDrive) setAutoDrive(false, true);
+  hudMsg("💀 WASTED" + (fine ? ` · −$${fine.toLocaleString()}` : ""), 3200);
+}
+function hurt(amount) {
+  if (mode !== "world" || W2.spawning || paused || amount < 0.5 || ride?.riding) return;
+  if (foot) {
+    meHurt(amount);
+    return;
+  }
+  if (W2.wreck > 0) return;
+  if (invincible()) {
+    hurtFlash = Math.max(hurtFlash, 0.15);
+    return;
+  }
+  if (amount >= 12) {
+    const was = meCd;
+    meCd = 0;
+    meHurt((amount - 8) * 0.3);
+    if (was > 0) meCd = was;
   }
   if (hurtCd > 0) return;
   hurtCd = 0.25;
@@ -55600,7 +55993,20 @@ function updateHealth(dt) {
       Audio2.chime(3);
     }
   }
-  if (invincible()) player.hp = HP_MAX;
+  if (invincible()) {
+    player.hp = HP_MAX;
+    W2.me = ME_MAX;
+  }
+  meCd -= dt;
+  meCalm += dt;
+  if (W2.downT > 0 && !paused) {
+    W2.downT -= dt;
+    if (W2.downT <= 0) {
+      W2.downT = 0;
+      W2.me = 45;
+      hudMsg("YOU PULL YOURSELF TOGETHER · GO EAT SOMETHING", 2400);
+    }
+  } else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8) W2.me = Math.min(50, W2.me + dt * 1);
 }
 var smoke = { parts: [], t: 0, geo: new THREE66.SphereGeometry(0.5, 6, 5) };
 function smokeStep(dt) {
@@ -55640,6 +56046,17 @@ function smokePuff(x, y, z, vx, vz, col3) {
   smoke.parts.push({ m, age: 0, vx, vz });
 }
 function updateHealthHud() {
+  {
+    const w3 = $("#hMeW"), on2 = mode === "world";
+    if (w3) {
+      if (w3.hidden === on2) w3.hidden = !on2;
+      const f2 = Math.max(0, Math.min(1, (W2.me ?? ME_MAX) / ME_MAX)), inf2 = invincible();
+      $("#hMe").style.transform = `scaleX(${inf2 ? 1 : f2})`;
+      w3.classList.toggle("inf", inf2);
+      w3.classList.toggle("low", !inf2 && f2 < 0.25);
+      w3.classList.toggle("mid", !inf2 && f2 >= 0.25 && f2 < 0.5);
+    }
+  }
   const w2 = $("#hHpW"), on = mode === "world";
   if (w2.hidden === on) w2.hidden = !on;
   const f = on ? Math.max(0, Math.min(1, (player.hp ?? HP_MAX) / HP_MAX)) : 1, inf = invincible();
@@ -58129,7 +58546,7 @@ function dumpRummageLoot(st) {
     food.bag.push(id);
   }, R4 = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   if (r < 0.04) {
-    player.hp = Math.max(1, (player.hp || 0) - 6);
+    W2.me = Math.max(1, (W2.me ?? ME_MAX) - 6);
     hudMsg("🦝 A RACCOON! IT HISSES AND SCRATCHES YOU", 2e3);
     try {
       Audio2.thud && Audio2.thud(0.4);
@@ -59990,7 +60407,7 @@ function roomStep(dt) {
   }
   if (!moving) return;
   for (const p of world.pois) {
-    if (p.kind !== "babka" && p.kind !== "store32" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
+    if (p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     if (Math.hypot(foot.x - dx, foot.z - dz) < 0.85 && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
       portalCd = 1;
@@ -60051,6 +60468,176 @@ function tryRob() {
     ck.scared = 6;
   }
   return true;
+}
+var DEN_KEY = "osm.den.v1";
+var DEN_ROB = 3 * 6e4;
+var DEN_BACK = 30 * 6e4;
+var FUSE_T = 5;
+var denState = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DEN_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+})();
+function denSave() {
+  try {
+    sessionStorage.setItem(DEN_KEY, JSON.stringify(denState));
+  } catch {
+  }
+}
+function denOf(k) {
+  const d = denState[k] || (denState[k] = {});
+  if (d.boom && Date.now() - d.boom > DEN_BACK) {
+    d.boom = 0;
+    d.rob = 0;
+  }
+  return d;
+}
+function denSpot() {
+  if (!foot || foot.room || foot.down > 0) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "den" || Math.abs(p.x - foot.x) > 20 || Math.abs(p.z - foot.z) > 20) continue;
+    const st = denOf(p.key);
+    if (st.boom || W2.fuse && W2.fuse.p === p) continue;
+    const [lx, lz] = bankL(p, foot.x, foot.z);
+    if (Math.hypot(lx - p.spots.porch[0], lz - p.spots.porch[1]) < 2.2) return { p, kind: "rob" };
+    if (Math.hypot(lx - p.spots.tank[0], lz - p.spots.tank[1]) < 1.9) return { p, kind: "bomb" };
+  }
+  return null;
+}
+function tryDen() {
+  const d = denSpot();
+  if (!d) return false;
+  const p = d.p, st = denOf(p.key), now = Date.now();
+  if (d.kind === "rob") {
+    if (st.rob && now - st.rob < DEN_ROB) {
+      hudMsg(`NOTHING LEFT · THEY'LL RESTOCK IN ${Math.ceil((DEN_ROB - (now - st.rob)) / 6e4)} MIN`, 1800);
+      return true;
+    }
+    st.rob = now;
+    denSave();
+    const cash = 300 + Math.round(Math.random() * 16) * 50 + (footWeapon() ? 400 : 0);
+    W2.score += cash;
+    let extra = "";
+    const r = Math.random();
+    if (r < 0.35) {
+      duffel.n += 1;
+      extra = " · +1 BRICK";
+    } else if (r < 0.7) {
+      duffel.w += 2;
+      extra = " · +2 GREEN";
+    }
+    if (extra) saveDuffel();
+    const ck = clerks.get(p.key + "#0");
+    if (ck) ck.scared = 8;
+    try {
+      Audio2.chime(6);
+    } catch {
+    }
+    if (Math.random() < (footWeapon() ? 0.15 : 0.4)) {
+      setTimeout(() => {
+        if (foot) {
+          meHurt(10 + Math.random() * 12);
+          camShake = Math.max(camShake, 0.3);
+          try {
+            Audio2.thud(0.6);
+          } catch {
+          }
+          hudMsg("THE DEALER SWINGS AT YOU!", 1400);
+        }
+      }, 500);
+    }
+    police.crime("rob", 1.2);
+    hudMsg(`🏚️ DRUG DEN ROBBED · +$${cash.toLocaleString()}${extra}`, 2600);
+    return true;
+  }
+  if (d.kind === "bomb") {
+    W2.fuse = { p, t: FUSE_T, beep: 0 };
+    hudMsg("💣 THE TANK IS HISSING · RUN!", 1800);
+    try {
+      Audio2.beep(true);
+    } catch {
+    }
+    const ck = clerks.get(p.key + "#0");
+    if (ck) ck.scared = 10;
+    return true;
+  }
+  return false;
+}
+function denBoom(p) {
+  const st = denOf(p.key);
+  st.boom = Date.now();
+  st.smoke = Date.now();
+  denSave();
+  const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), pos = new THREE66.Vector3(p.x, p.y + 1.6, p.z);
+  try {
+    Audio2.boom(2.4, 1);
+  } catch {
+  }
+  try {
+    wfx && wfx.boom(pos, 9);
+    setTimeout(() => wfx && wfx.boom(new THREE66.Vector3(p.x - sn * 4, p.y + 2, p.z - c * 4), 6), 180);
+  } catch {
+  }
+  const me = foot ? { x: foot.x, z: foot.z } : { x: player.x, z: player.z }, d = Math.hypot(me.x - p.x, me.z - p.z);
+  camShake = Math.max(camShake, Math.max(0.2, 1 - d / 60));
+  try {
+    if (vr.presenting) vr.pulse(1, 400);
+  } catch {
+  }
+  if (d < 16) {
+    const k = 1 - d / 16;
+    if (foot) {
+      meHurt(75 * k);
+      foot.down = Math.max(foot.down || 0, 1.5 * k);
+      foot.kvx = (me.x - p.x) / (d || 1) * 9 * k;
+      foot.kvz = (me.z - p.z) / (d || 1) * 9 * k;
+      foot.jv = 5 * k;
+      foot.jy = Math.max(foot.jy || 0, 0.01);
+    } else hurt(60 * k);
+  }
+  const total = 1500 + Math.round(Math.random() * 25) * 100, n = 5 + Math.floor(Math.random() * 3);
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 6;
+    try {
+      dropCash(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, Math.round(total / n));
+    } catch {
+    }
+  }
+  police.crime("rob", 5);
+  hudMsg("💥 DRUG DEN BLOWN UP · GRAB THE CASH AND GO", 3e3);
+}
+function denStep(dt) {
+  const F2 = W2.fuse;
+  if (F2) {
+    if (!world.pois.includes(F2.p)) W2.fuse = null;
+    else {
+      F2.t -= dt;
+      F2.beep -= dt;
+      if (F2.beep <= 0) {
+        F2.beep = Math.max(0.12, F2.t / 8);
+        try {
+          Audio2.beep(F2.t < 1.5);
+        } catch {
+        }
+      }
+      if (F2.t <= 0) {
+        W2.fuse = null;
+        denBoom(F2.p);
+      }
+    }
+  }
+  for (const p of world.pois) {
+    if (p.kind !== "den") continue;
+    const st = denState[p.key], blown = !!(st && st.boom && Date.now() - st.boom < DEN_BACK);
+    if (p.intact.visible === blown) {
+      p.intact.visible = !blown;
+      p.burnt.visible = blown;
+      p.desk.clerk = blown ? [] : [[p.spots.porch[0] + 0.4, p.spots.porch[1] + 1.1]];
+    }
+    if (blown && st.smoke && Date.now() - st.smoke < 9e4 && Math.abs(p.x - player.x) < 300 && Math.abs(p.z - player.z) < 300 && Math.random() < dt * 6) smokePuff(p.x + (Math.random() - 0.5) * 3, p.y + 1.5, p.z + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, Math.random() < 0.5 ? "#1e1e1e" : "#4a4a4a");
+  }
 }
 var HEIST_KEY = "osm.bank.v1";
 var TELLER_REFILL = 8 * 6e4;
@@ -60213,8 +60800,8 @@ function bankStep(dt) {
 function clerkStep(dt) {
   const ref = foot || player;
   for (const p of world.pois) {
-    const SH7 = p.kind === "blicks" || p.kind === "kclennys" || p.kind === "bank" ? p.desk : p.shop;
-    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "babka" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" || !SH7 || !SH7.clerk) continue;
+    const SH7 = p.kind === "blicks" || p.kind === "kclennys" || p.kind === "bank" || p.kind === "den" ? p.desk : p.shop;
+    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "babka" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH7 || !SH7.clerk) continue;
     const spots2 = Array.isArray(SH7.clerk[0]) ? SH7.clerk : [SH7.clerk];
     for (let si = 0; si < spots2.length; si++) {
       const key = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
@@ -60254,9 +60841,9 @@ function clerkStep(dt) {
     ck.sp.material.dispose();
     clerks.delete(k);
   }
-  const b = $("#fAtk"), t2 = foot && (atTill() || bankSpot()), os = foot && !t2 && orderSpot();
+  const dn = foot && denSpot(), b = $("#fAtk"), t2 = foot && (atTill() || bankSpot() || (dn && dn.kind === "rob" ? dn : null)), os = foot && !t2 && orderSpot();
   if (b) {
-    const r = !!t2, fw = foot && footWeapon(), ic = r ? "💰" : os ? "🍔" : fw ? WICON[fw.id] || "🔫" : "👊";
+    const r = !!t2, fw = foot && footWeapon(), ic = dn && dn.kind === "bomb" ? "💣" : r ? "💰" : os ? os.s.p.kind === "pizza" ? "🍕" : "🍔" : fw ? WICON[fw.id] || "🔫" : "👊";
     b.classList.toggle("rob", r);
     const pic = ic === "👊" ? "ico-punch" : ic === "💰" ? "ico-cash" : "";
     b.classList.toggle("ico", !!pic);
@@ -60264,9 +60851,14 @@ function clerkStep(dt) {
     b.classList.toggle("ico-cash", pic === "ico-cash");
     if (b.textContent !== ic) b.textContent = ic;
   }
-  if (t2 && !W2.robHintT) {
+  const tch = matchMedia("(pointer:coarse)").matches;
+  if (dn && W2.denHint !== dn.p.key + dn.kind) {
+    W2.denHint = dn.p.key + dn.kind;
+    hudMsg(dn.kind === "bomb" ? tch ? "THE PROPANE TANK · 💣 TO LIGHT IT AND RUN" : "THE PROPANE TANK · J TO LIGHT IT AND RUN" : tch ? "A DRUG DEN · 💰 TO ROB IT" : "A DRUG DEN · J TO ROB IT", 2200);
+  } else if (!dn) W2.denHint = "";
+  if (t2 && !dn && !W2.robHintT) {
     W2.robHintT = 1;
-    hudMsg(matchMedia("(pointer:coarse)").matches ? "AT THE TILL · 💰 TO ROB IT" : "AT THE TILL · J TO ROB IT", 2e3);
+    hudMsg(tch ? "AT THE TILL · 💰 TO ROB IT" : "AT THE TILL · J TO ROB IT", 2e3);
   } else if (!t2) W2.robHintT = 0;
 }
 function footJump() {
@@ -60370,7 +60962,7 @@ var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross"
 function footAttack() {
   if (foot && foot.anim) return;
   if (!foot || paused || foot.down > 0) return;
-  if (tryRob() || tryBank()) return;
+  if (tryRob() || tryBank() || tryDen()) return;
   if (tryOrder()) return;
   const h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h), w2 = footWeapon();
   if (w2 && wfx && !w2.melee) {
@@ -60671,7 +61263,15 @@ var ONLINE_MENU = [
   { id: "whiskey", name: "Octane Whiskey", price: 80, kind: "drink", drunk: 70, icon: "🥃", desc: "A hip flask of the strong stuff" },
   { id: "seltzer", name: "Nitro Seltzer", price: 45, kind: "drink", drunk: 30, boost: 0.2, icon: "🍹", desc: "Fizzy, fruity, a little nitrous" }
 ];
-var ITEMS = [...WIC_MENU, ...SHOP_MENU, ...ONLINE_MENU];
+var PIZZA_MENU = [
+  { id: "slice", name: "Pepperoni Slice", price: 90, kind: "food", hp: 18, icon: "🍕", desc: "+18 health" },
+  { id: "cslice", name: "Cheese Slice", price: 75, kind: "food", hp: 15, icon: "🍕", desc: "+15 health" },
+  { id: "pie", name: "Whole Pizza", price: 480, kind: "food", hp: 80, bites: 8, icon: "🍕", desc: "Eight slices · +80 health" },
+  { id: "knots", name: "Garlic Knots", price: 110, kind: "food", hp: 16, bites: 4, icon: "🧄", desc: "+16 health" },
+  { id: "wings", name: "Hot Wings (8)", price: 240, kind: "food", hp: 35, bites: 4, icon: "🍗", desc: "+35 health" },
+  { id: "pcola", name: "Fountain Soda", price: 60, kind: "drink", boost: 0.4, icon: "🥤", desc: "Refills some nitrous" }
+];
+var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...SHOP_MENU, ...ONLINE_MENU];
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
 var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape");
 var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
@@ -60690,7 +61290,8 @@ var savePocket = () => {
 };
 function wicAt(x, z, pad3 = 0) {
   for (const p of world.pois) {
-    if (p.kind !== "wic" || !p.shop || Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30) continue;
+    if (p.kind !== "wic" && p.kind !== "pizza" || !p.shop || !p.shop.room && (Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30)) continue;
+    if (p.shop.room && (!foot || foot.room !== p)) continue;
     const sh = p.shop, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     if (Math.abs(lx - sh.x) < sh.w / 2 - pad3 && Math.abs(lz - sh.z) < sh.d / 2 - pad3) return { p, sh, lx, lz };
   }
@@ -60704,11 +61305,11 @@ function orderSpot() {
     const [tx2, tz] = shopW(s.p, s.sh.till[i][0], s.sh.till[i][1]);
     if (Math.hypot(foot.x - tx2, foot.z - tz) < 1.5) return { type: "counter", s, i };
   }
-  {
+  if (s.sh.pickup) {
     const [tx2, tz] = shopW(s.p, s.sh.pickup[0], s.sh.pickup[1]);
     if (Math.hypot(foot.x - tx2, foot.z - tz) < 1.4) return { type: "counter", s, i: -1 };
   }
-  for (let i = 0; i < s.sh.kiosks.length; i++) {
+  for (let i = 0; i < (s.sh.kiosks || []).length; i++) {
     const [tx2, tz] = shopW(s.p, s.sh.kiosks[i][0], s.sh.kiosks[i][1]);
     if (Math.hypot(foot.x - tx2, foot.z - tz) < 1.25) return { type: "kiosk", s, i };
   }
@@ -60821,7 +61422,8 @@ function wicBuy(id) {
   if (SHOP_MENU.some((m) => m.id === id)) return shopBuy(id);
   const it = wicItem(id), o = orderSpot();
   if (!it) return "Not on the menu";
-  if (!o) return "Walk up to the counter or a kiosk inside a Wicdonald's to order";
+  if (!o) return "Walk up to the counter or a kiosk inside a Wicdonald's or a Slice Street to order";
+  if (o.s.p.kind === "pizza" !== PIZZA_MENU.some((m) => m.id === id)) return o.s.p.kind === "pizza" ? "Slice Street only does pizza" : "Not on the Wicdonald's menu";
   if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
   pay(it.price);
   try {
@@ -60885,7 +61487,7 @@ function footEat() {
   food.eat = { t: 0, n: 0, nb: eatPlan(it).nb, it };
 }
 function biteDone(it, nb) {
-  if (it.hp) player.hp = Math.min(HP_MAX, (player.hp || 0) + it.hp / nb);
+  if (it.hp && !(W2.downT > 0)) W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + it.hp / nb);
   if (it.boost) player.boost = Math.min(1, (player.boost || 0) + it.boost / nb);
   if (it.speed) food.caffeine = Math.max(food.caffeine, it.speed);
   if (it.drunk) W2.drunk = Math.min(180, (W2.drunk || 0) + it.drunk / nb);
@@ -60929,7 +61531,7 @@ function foodStep(dt) {
   if (k !== food.spotWas) {
     food.spotWas = k;
     if (o) {
-      hudMsg(o.type === "kiosk" ? "ORDER KIOSK · " + (vr.presenting ? "GRAB YOUR PHONE" : matchMedia("(pointer:coarse)").matches ? "TAP 🍔 TO ORDER" : "J TO ORDER") : "AT THE COUNTER · " + (vr.presenting ? "GRAB YOUR PHONE TO ORDER" : matchMedia("(pointer:coarse)").matches ? "TAP 🍔 TO ORDER" : "J TO ORDER"), 1800);
+      hudMsg(o.type === "kiosk" ? "ORDER KIOSK · " + (vr.presenting ? "GRAB YOUR PHONE" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : "🍔") + " TO ORDER" : "J TO ORDER") : "AT THE COUNTER · " + (vr.presenting ? "GRAB YOUR PHONE TO ORDER" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : "🍔") + " TO ORDER" : "J TO ORDER"), 1800);
       if (vr.presenting) try {
         if (phoneOS.app === "home") phoneOS.open("wics");
       } catch {
@@ -61045,6 +61647,23 @@ function foodProp(id) {
     add2(cyl2(0.027, 0.027, 0.14, 16), "#ff6fae", 0, 0, 0);
     add2(cyl2(0.025, 0.027, 8e-3, 16), "#c9ccd2", 0, 0.073, 0);
     add2(cyl2(0.0275, 0.0275, 0.04, 16), "#ffe36e", 0, -0.01, 0);
+  } else if (id === "slice" || id === "cslice") {
+    const w2 = add2(new THREE66.CylinderGeometry(0.13, 0.13, 0.012, 1, 1, false, -0.3, 0.6), "#f2c14e", 0, 0, -0.06);
+    w2.rotation.y = Math.PI;
+    add2(new THREE66.BoxGeometry(0.085, 0.022, 0.02), "#c98a45", 0, 4e-3, 0.065);
+    if (id === "slice") for (const [x, z] of [[0, 0.02], [-0.015, -0.025], [0.016, -0.01]]) add2(cyl2(0.011, 0.011, 4e-3, 10), "#b3261e", x, 8e-3, z);
+  } else if (id === "pie") {
+    add2(new THREE66.BoxGeometry(0.2, 0.02, 0.2), "#f4f1ea", 0, 0);
+    const lid = add2(new THREE66.BoxGeometry(0.2, 4e-3, 0.2), "#f4f1ea", 0, 0.09, -0.1);
+    lid.rotation.x = -1.3;
+    add2(cyl2(0.088, 0.088, 0.012, 20), "#f2c14e", 0, 0.015);
+    for (let k = 0; k < 7; k++) add2(cyl2(0.01, 0.01, 4e-3, 8), "#b3261e", Math.cos(k * 0.9) * 0.05, 0.022, Math.sin(k * 0.9) * 0.05);
+  } else if (id === "knots" || id === "wings") {
+    add2(new THREE66.BoxGeometry(0.1, 0.035, 0.07), id === "knots" ? "#f4f1ea" : "#0e7c47", 0, 0);
+    for (let i = 0; i < 5; i++) {
+      const m = add2(new THREE66.SphereGeometry(0.016, 8, 6), id === "knots" ? "#e3b66a" : "#a83a16", -0.03 + i % 3 * 0.03, 0.028, -0.012 + Math.floor(i / 3) * 0.024);
+      if (id === "wings") m.scale.set(1.5, 0.8, 0.9);
+    }
   } else {
     const col3 = id === "cola" ? "#d62828" : id === "shake" ? "#f7a8c4" : "#6b3a1f";
     add2(cyl2(0.036, 0.029, id === "coffee" ? 0.1 : 0.13), col3, 0, 0);
@@ -61408,7 +62027,7 @@ var saveBungle = () => {
   } catch {
   }
 };
-var BUNGLE_ITEMS = () => [...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" }))];
+var BUNGLE_ITEMS = () => [...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" }))];
 function bungleBuy(id) {
   const it = BUNGLE_ITEMS().find((m) => m.id === id);
   if (!it) return "Not sold on Bungle";
@@ -62552,7 +63171,7 @@ function updatePois() {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -63904,6 +64523,8 @@ async function startModelWorld(m, data = null) {
   W2.dist = 0;
   W2.combo = 0;
   player.hp = HP_MAX;
+  W2.me = ME_MAX;
+  W2.downT = 0;
   W2.wreck = 0;
   hurtFlash = 0;
   player.fuel = 1;
@@ -64926,6 +65547,7 @@ var PLACE_KINDS = [
   ["kclennys", "KC Lenny's", 1],
   ["wic", "Wicdonald's", 1],
   ["bank", "Banks", 1],
+  ["den", "Drug dens", 1],
   ["bq", "Burger Queen", 0],
   ["pizza", "Slice Street", 0],
   ["repair", "Mechanics", 0],
@@ -64995,7 +65617,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -66485,6 +67107,14 @@ function frame(now) {
       }
     }
     try {
+      if (mode === "world") denStep(dt);
+    } catch (e) {
+      if (!W2.denErr) {
+        W2.denErr = 1;
+        console.warn("[overpass] dens:", e);
+      }
+    }
+    try {
       if (mode === "world") bankStep(dt);
     } catch (e) {
       if (!W2.bankErr) {
@@ -67785,6 +68415,7 @@ var phoneApi = {
       menu: [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
     };
     if (k) return { title: k === "babka" ? "Båbka" : "Gas station shop", color: k === "babka" ? "#6b3a1f" : "#1f5fa8", logo: k === "babka" ? "B" : "⛽", logoCol: "#f3e6cf", shop: true, where: t2 ? "till" : null, score: Math.floor(wallet()), menu: SHOP_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: 0, serving: !!food.serve };
+    if (o && o.s.p.kind === "pizza") return { title: "Slice Street Pizza", color: "#0e7c47", logo: "🍕", logoCol: "#ffffff", where: o.type, score: Math.floor(wallet()), menu: PIZZA_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
     return { where: o ? o.type : null, score: Math.floor(wallet()), menu: WIC_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
   },
   wicBuy: (id) => wicBuy(id),
