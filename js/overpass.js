@@ -32860,7 +32860,7 @@ var SCHEME_TRAM = [["#f4f4f0", "#d0202a"], ["#f4f4f0", "#1f5fa8"], ["#ffd23f", "
 var FREIGHT_COL = ["#7a2e1f", "#5a3b2a", "#2f4f6b", "#3f5f3a", "#8c8c86", "#24272b", "#a3662a", "#6b1f2a"];
 var BOX_COL = ["#b33a2a", "#2d6aa3", "#3f7f3a", "#d7a21e", "#8a8f96", "#e8e8e2", "#5a2a7a", "#1f6f73"];
 function builder() {
-  const parts = [], glow = [];
+  const parts = [], glow = [], glass = [];
   const add2 = (arr, g, col3, x, y, z, rx = 0, ry = 0, rz = 0) => {
     g = g.index ? g.toNonIndexed() : g;
     const c = new THREE26.Color(col3), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -32879,7 +32879,9 @@ function builder() {
     box: (w2, h, d, x, y, z, c, rx, ry, rz) => add2(parts, new THREE26.BoxGeometry(w2, h, d), c, x, y, z, rx, ry, rz),
     cyl: (r, len, x, y, z, c, seg = 14, axis = "z") => add2(parts, new THREE26.CylinderGeometry(r, r, len, seg), c, x, y, z, axis === "z" ? Math.PI / 2 : 0, 0, axis === "x" ? Math.PI / 2 : 0),
     lit: (w2, h, d, x, y, z, c) => add2(glow, new THREE26.BoxGeometry(w2, h, d), c, x, y, z),
-    done: () => ({ geo: mergeGeometries8(parts, false), glow: glow.length ? mergeGeometries8(glow, false) : null })
+    pane: (w2, h, d, x, y, z, c = "#cfe3ee") => add2(glass, new THREE26.BoxGeometry(w2, h, d), c, x, y, z),
+    pole: (r, h, x, y, z, c) => add2(parts, new THREE26.CylinderGeometry(r, r, h, 8), c, x, y, z),
+    done: () => ({ geo: mergeGeometries8(parts, false), glow: glow.length ? mergeGeometries8(glow, false) : null, glass: glass.length ? mergeGeometries8(glass, false) : null })
   };
 }
 function truck(b, z, gauge = 1.435) {
@@ -32891,7 +32893,7 @@ var MODELS2 = /* @__PURE__ */ new Map();
 function model(type, sch) {
   const k = type + "|" + sch.join(",");
   if (MODELS2.has(k)) return MODELS2.get(k);
-  const b = builder(), [c1, c2] = sch;
+  const b = builder(), [c1, c2] = sch, extra = {};
   let len = 17, bog = 2.6;
   const glass = "#1b2733", dark = "#232425";
   if (type === "loco") {
@@ -32981,35 +32983,99 @@ function model(type, sch) {
       for (const sx of [-1, 1]) b.lit(0.3, 0.2, 0.06, sx * 0.9, 1.85, 12.76, "#fff4cf");
     } else for (const sx of [-1, 1]) b.lit(0.16, 0.16, 0.04, sx * 1.1, 4, -12.52, "#ff2a2a");
   } else if (type === "tram" || type === "tramMid" || type === "lrv") {
-    const big = type === "lrv", L0 = big ? 14 : type === "tramMid" ? 8.6 : 10.2, hgt = big ? 3 : 2.75, wd = big ? 2.65 : 2.5, y0 = big ? 0.9 : 0.45;
+    const big = type === "lrv", mid = type === "tramMid", L0 = big ? 14 : mid ? 8.6 : 10.2, hgt = big ? 3 : 2.75, wd = big ? 2.65 : 2.5, y0 = big ? 0.9 : 0.45, T3 = 0.07;
     len = L0;
-    bog = big ? 2.4 : type === "tramMid" ? 4.3 : 2.4;
-    b.box(wd, hgt, L0 - (type === "tramMid" ? 0.4 : 1.1), 0, y0 + hgt / 2, type === "tramMid" ? 0 : -0.55, c1);
-    b.box(wd + 0.02, hgt * 0.45, L0 - (type === "tramMid" ? 0.6 : 1.6), 0, y0 + hgt * 0.62, type === "tramMid" ? 0 : -0.6, glass);
-    b.box(wd + 0.03, 0.28, L0 - (type === "tramMid" ? 0.4 : 1.1), 0, y0 + 0.35, type === "tramMid" ? 0 : -0.55, c2);
-    b.box(wd * 0.75, 0.32, L0 * 0.45, 0, y0 + hgt + 0.16, 0, "#9a9da1");
-    if (type !== "tramMid") {
+    bog = big ? 2.4 : mid ? 4.3 : 2.4;
+    const bl = mid ? L0 - 0.4 : L0 - 1.1, bz = mid ? 0 : -0.55, zA = bz - bl / 2, zB = bz + bl / 2, wy0 = y0 + hgt * 0.4, wy1 = y0 + hgt * 0.84, top = y0 + hgt, dTop = y0 + 2.1;
+    const doors2 = mid ? [bz] : big ? [zA + 2.6, zB - 3] : [zA + 1.9, zB - 2.3], DW = 1.3;
+    extra.doors = doors2;
+    extra.inner = { x: wd / 2 - T3 - 0.3, z0: zA + 0.35, z1: zB - 0.3, fy: y0 + 0.16 };
+    extra.wd = wd;
+    extra.hgt = hgt;
+    extra.y0 = y0;
+    extra.dTop = dTop;
+    b.box(wd, 0.14, bl, 0, y0 + 0.07, bz, dark);
+    b.box(wd - 0.1, 0.02, bl - 0.08, 0, y0 + 0.15, bz, "#4a4d52");
+    b.box(wd, 0.1, bl, 0, top - 0.05, bz, c1);
+    b.box(wd - 0.16, 0.02, bl - 0.1, 0, top - 0.11, bz, "#ecebe6");
+    const runs = [];
+    {
+      let z = zA;
+      for (const d of doors2) {
+        runs.push([z, d - DW / 2]);
+        z = d + DW / 2;
+      }
+      runs.push([z, zB]);
+    }
+    for (const sx of [-1, 1]) {
+      const x = sx * (wd / 2 - T3 / 2);
+      for (const [r0, r1] of runs) {
+        const rl = r1 - r0, rm = (r0 + r1) / 2;
+        if (rl < 0.05) continue;
+        b.box(T3, wy0 - y0 - 0.14, rl, x, (y0 + 0.14 + wy0) / 2, rm, c1);
+        b.box(T3, top - 0.1 - wy1, rl, x, (wy1 + top - 0.1) / 2, rm, c1);
+        const n = Math.max(1, Math.round(rl / 1.6));
+        for (let i = 0; i <= n; i++) b.box(T3 + 0.01, wy1 - wy0, 0.12, x, (wy0 + wy1) / 2, r0 + rl * i / n, c1);
+        b.pane(0.02, wy1 - wy0, rl, x, (wy0 + wy1) / 2, rm);
+        b.box(0.02, 0.26, rl, sx * (wd / 2 + 0.01), y0 + 0.38, rm, c2);
+        b.box(0.02, wy0 - y0 - 0.3, rl - 0.1, sx * (wd / 2 - T3 - 0.01), (y0 + 0.2 + wy0) / 2, rm, "#d6d8da");
+      }
+      for (const d of doors2) {
+        b.box(T3, top - 0.1 - dTop, DW, x, (dTop + top - 0.1) / 2, d, c1);
+        b.box(0.03, 0.06, DW, sx * (wd / 2 + 0.01), y0 + 0.12, d, "#ffd200");
+        b.lit(0.03, 0.05, 0.3, sx * (wd / 2 + 0.02), dTop + 0.12, d, "#7dff9a");
+      }
+    }
+    for (const zE of mid ? [zA, zB] : [zA]) {
+      b.box(wd, wy0 - y0, T3, 0, (y0 + wy0) / 2, zE, c1);
+      b.box(wd, top - wy1, T3, 0, (wy1 + top) / 2, zE, c1);
+      for (const sx of [-1, 1]) b.box(0.5, wy1 - wy0, T3, sx * (wd / 2 - 0.25), (wy0 + wy1) / 2, zE, c1);
+      b.pane(wd - 1, wy1 - wy0, 0.02, 0, (wy0 + wy1) / 2, zE);
+    }
+    if (!mid) {
       const nz = L0 / 2 - 0.55;
       b.box(wd - 0.1, hgt - 0.1, 1.1, 0, y0 + hgt / 2 - 0.05, nz + 0.1, c1);
-      b.box(wd - 0.4, hgt * 0.5, 0.06, 0, y0 + hgt * 0.62, nz + 0.66, glass);
+      b.pane(wd - 0.4, hgt * 0.5, 0.04, 0, y0 + hgt * 0.62, nz + 0.66);
       b.box(wd - 0.3, 0.3, 0.3, 0, y0 + 0.45, nz + 0.6, c2);
       for (const sx of [-1, 1]) b.lit(0.28, 0.16, 0.05, sx * (wd / 2 - 0.35), y0 + 0.75, nz + 0.68, "#fff4cf");
       b.lit(0.9, 0.18, 0.05, 0, y0 + hgt - 0.2, nz + 0.66, "#ffb12a");
+      b.box(wd - 0.3, 1, 0.04, 0, y0 + 1.4, nz - 0.47, "#3a3d42");
+      b.lit(0.7, 0.18, 0.02, 0, y0 + hgt - 0.45, nz - 0.5, "#ffb12a");
       b.box(wd, 0.5, 2.6, 0, y0 - 0.05, -L0 / 2 + 2.5, dark);
       b.box(wd, 0.5, 2.6, 0, y0 - 0.05, L0 / 2 - 2.6, dark);
     } else {
       b.box(wd, 0.5, 2.4, 0, y0 - 0.05, 0, dark);
-      const py = y0 + hgt + 0.35;
+      const py = top + 0.35;
       b.box(0.08, 0.08, 1.6, 0, py + 0.55, -0.4, "#303030", 0.7);
       b.box(0.08, 0.08, 1.6, 0, py + 0.55, 0.4, "#303030", -0.7);
       b.box(1.6, 0.06, 0.12, 0, py + 1.1, 0, "#303030");
     }
+    b.box(wd * 0.75, 0.32, L0 * 0.45, 0, top + 0.16, 0, "#9a9da1");
     if (big) {
       b.box(wd, 0.8, 2.6, 0, 0.5, -L0 / 2 + 2.4, dark);
       b.box(wd, 0.8, 2.6, 0, 0.5, L0 / 2 - 2.4, dark);
     }
+    const sx0 = wd / 2 - T3 - 0.3, seat = c2 === "#2b2b2b" ? "#3a5a8c" : c2;
+    for (const sx of [-1, 1]) for (let z = zA + 0.7; z < zB - 0.5; z += 0.85) {
+      if (doors2.some((d) => Math.abs(z - d) < DW / 2 + 0.45)) continue;
+      const x = sx * sx0;
+      b.box(0.5, 0.1, 0.44, x, y0 + 0.6, z, seat);
+      b.box(0.5, 0.56, 0.08, x, y0 + 0.92, z - 0.2, seat);
+      b.box(0.06, 0.45, 0.06, x, y0 + 0.37, z, "#8a8f96");
+    }
+    for (const d of doors2) for (const sx of [-1, 1]) for (const e of [-1, 1]) b.pole(0.022, hgt - 0.3, sx * (wd / 2 - 0.25), y0 + 0.15 + (hgt - 0.3) / 2, d + e * (DW / 2 + 0.05), "#ffcc00");
+    for (let z = zA + 1.2; z < zB - 0.6; z += 2.2) if (!doors2.some((d) => Math.abs(z - d) < 1)) b.pole(0.022, hgt - 0.3, 0, y0 + 0.15 + (hgt - 0.3) / 2, z, "#ffcc00");
+    for (const sx of [-1, 1]) {
+      b.cyl(0.018, bl - 0.4, sx * 0.55, top - 0.35, bz, "#c9ccd2", 8, "z");
+      b.lit(0.14, 0.03, bl - 0.6, sx * 0.85, top - 0.14, bz, "#fffbe8");
+    }
+    const lb = builder();
+    lb.box(0.035, dTop - y0 - 0.16, DW / 2 - 0.02, 0, 0, 0, c1);
+    lb.box(0.04, (dTop - y0) * 0.5, DW / 2 - 0.16, 0, 0.18, 0, "#24303a");
+    lb.box(0.045, 0.05, 0.05, 0, -0.1, 0, "#d0d0d0");
+    extra.leaf = lb.done().geo;
   }
-  const m = { ...b.done(), len, bog };
+  const m = { ...b.done(), len, bog, ...extra };
   MODELS2.set(k, m);
   return m;
 }
@@ -33024,6 +33090,9 @@ var Trains = class {
     this.t = 0;
     this.mat = new THREE26.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, flatShading: true });
     this.glowMat = new THREE26.MeshBasicMaterial({ vertexColors: true });
+    this.glassMat = new THREE26.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.28, depthWrite: false, side: THREE26.DoubleSide });
+    this.nidC = 0;
+    this.mirror = false;
     this.cars = [];
     this.enabled = true;
   }
@@ -33133,6 +33202,29 @@ var Trains = class {
     if (r(13) < 0.3) cars.push(["loco", lc, true]);
     return { cruise: 17, acc: 0.4, brk: 0.8, freight: true, cars };
   }
+  // the meshes of one car: body, lights, glass and (trams) door leaves that slide open at stops
+  mkCar(type, sch, flip) {
+    const m = model(type, sch), obj = new THREE26.Mesh(m.geo, this.mat);
+    if (m.glow) obj.add(new THREE26.Mesh(m.glow, this.glowMat));
+    if (m.glass) {
+      const g = new THREE26.Mesh(m.glass, this.glassMat);
+      g.renderOrder = 2;
+      obj.add(g);
+    }
+    const leaves = [];
+    if (m.leaf) {
+      const hy = m.y0 + 0.16 + (m.dTop - m.y0 - 0.16) / 2;
+      for (const d of m.doors) for (const sx of [-1, 1]) for (const e of [-1, 1]) {
+        const q = new THREE26.Mesh(m.leaf, this.mat);
+        q.position.set(sx * (m.wd / 2 + 0.03), hy, d + e * 0.33);
+        obj.add(q);
+        leaves.push({ q, z0: d + e * 0.33, e });
+      }
+    }
+    obj.castShadow = true;
+    obj.matrixAutoUpdate = true;
+    return { m, obj, flip: !!flip, len: m.len, leaves, door: 0 };
+  }
   spawn(px, pz) {
     const W3 = this.world, cand = [], tmp3 = {};
     for (const L of W3.trackLines.values()) {
@@ -33152,13 +33244,7 @@ var Trains = class {
       if (d < 220 || d > 800) continue;
       if (this.list.some((t2) => Math.hypot(t2.head.x - tmp3.x, t2.head.z - tmp3.z) < (!!t2.tram === isTram ? 450 : 60))) continue;
       const seed2 = this.seed++ * 7919 + (Math.random() * 1e6 | 0) | 0, C2 = this.consist(L.kind, seed2);
-      const cars = C2.cars.map(([type, sch, flip]) => {
-        const m = model(type, sch), obj = new THREE26.Mesh(m.geo, this.mat);
-        if (m.glow) obj.add(new THREE26.Mesh(m.glow, this.glowMat));
-        obj.castShadow = true;
-        obj.matrixAutoUpdate = true;
-        return { m, obj, flip: !!flip, len: m.len };
-      });
+      const cars = C2.cars.map(([type, sch, flip]) => this.mkCar(type, sch, flip));
       const total = cars.reduce((a, c) => a + c.len + 0.9, 0);
       const dir = Math.random() < 0.5 ? 1 : -1, back = { id: L.id, s, dir: -dir }, trail = [];
       let ok = true;
@@ -33173,7 +33259,7 @@ var Trains = class {
       }
       if (!ok) continue;
       trail.reverse();
-      const tr = { ...C2, seed: seed2, head: { id: L.id, s, dir, x: trail[trail.length - 1].x, y: trail[trail.length - 1].y, z: trail[trail.length - 1].z }, trail, cars, total, v: C2.cruise * 0.8, wait: 0, probeT: 0, target: C2.cruise, odo: 0, nextStop: C2.tram ? 250 + Math.random() * 300 : 1e12, hornT: 0, bellT: 0, stuckT: 0 };
+      const tr = { ...C2, seed: seed2, nid: this.nidC++ % 398 + 1, kind: L.kind, rev: 0, head: { id: L.id, s, dir, x: trail[trail.length - 1].x, y: trail[trail.length - 1].y, z: trail[trail.length - 1].z }, trail, cars, total, v: C2.cruise * 0.8, wait: 0, probeT: 0, target: C2.cruise, odo: 0, nextStop: C2.tram ? 250 + Math.random() * 300 : 1e12, hornT: 0, bellT: 0, stuckT: 0 };
       for (const c of cars) this.scene.add(c.obj);
       this.list.push(tr);
       return true;
@@ -33224,6 +33310,7 @@ var Trains = class {
     tr.cars.reverse();
     for (const c of tr.cars) c.flip = !c.flip;
     tr.v = 0;
+    tr.rev = (tr.rev || 0) + 1;
   }
   // ---- every frame ----
   update(dt, P) {
@@ -33233,13 +33320,21 @@ var Trains = class {
     dt = Math.min(dt, 0.06);
     const W3 = this.world, tmp3 = {}, tmp22 = {};
     this.spawnT -= dt;
+    if (this.mirror) this.spawnT = 2;
     if (this.spawnT <= 0) {
       this.spawnT = 3 + Math.random() * 3;
       if (W3.trackLines.size) this.spawn(P.x, P.z);
     }
     for (let n = this.list.length - 1; n >= 0; n--) {
       const tr = this.list[n];
-      if (Math.hypot(tr.head.x - P.x, tr.head.z - P.z) > 1500 || !this.line(tr.head.id)) {
+      if (tr.m) {
+        if (!this.mirrorStep(tr, dt)) {
+          this.drop(tr);
+          this.list.splice(n, 1);
+        }
+        continue;
+      }
+      if (P.players.every((q) => Math.hypot(tr.head.x - q.x, tr.head.z - q.z) > 1500) || !this.line(tr.head.id)) {
         this.drop(tr);
         this.list.splice(n, 1);
         continue;
@@ -33257,6 +33352,12 @@ var Trains = class {
           }
           const L = this.line(st.id);
           this.at(L, st.s, tmp3);
+          if (tr.tram && !tr.m) {
+            for (const p of P.players) if (p.f && Math.abs(p.x - tmp3.x) < 6 && Math.abs(p.z - tmp3.z) < 6 && Math.hypot(p.x - tmp3.x, p.z - tmp3.z) < 5.5) {
+              const at = d + ((p.x - tmp3.x) * tmp3.tx + (p.z - tmp3.z) * tmp3.tz) * st.dir + 5.4;
+              if (tr.nextStop - tr.odo > at) tr.nextStop = tr.odo + at;
+            }
+          }
           for (const p of P.players) if (Math.abs(p.x - tmp3.x) < 3 && Math.abs(p.z - tmp3.z) < 3 && Math.abs((p.y || 0) - tmp3.y) < 4 && Math.hypot(p.x - tmp3.x, p.z - tmp3.z) < 2.6) see = Math.min(see, d);
           for (const o of this.list) if (o !== tr) {
             for (const c of o.cars) if (c.vis !== void 0 && Math.abs(c.x - tmp3.x) < c.len && Math.abs(c.z - tmp3.z) < c.len && Math.hypot(c.x - tmp3.x, c.z - tmp3.z) < c.len / 2 + 2) stopAt = Math.min(stopAt, d - 10);
@@ -33369,12 +33470,14 @@ var Trains = class {
           fx = (a.x - b.x) / hz;
           fz = (a.z - b.z) / hz;
         }
-        if (o.visible) this.cars.push({ x: o.position.x, y: o.position.y, z: o.position.z, yaw: Math.atan2(a.x - b.x, a.z - b.z), hw: 1.5, hl: c.len / 2, len: c.len, v: tr.v, fx, fz, tr });
+        if (o.visible) this.cars.push({ x: o.position.x, y: o.position.y, z: o.position.z, yaw: Math.atan2(a.x - b.x, a.z - b.z), hw: 1.5, hl: c.len / 2, len: c.len, v: tr.v, fx, fz, tr, car: c });
         c.x = o.position.x;
         c.z = o.position.z;
         c.vis = o.visible;
         off += c.len + 0.9;
       }
+      tr.open = tr.tram && tr.v < 0.3 && tr.wait > 1.2;
+      this.doors(tr, dt);
     }
     for (const c of W3.crossings) {
       let on = false;
@@ -33399,6 +33502,106 @@ var Trains = class {
       const k = on ? Math.min(1, Math.max(0, (c.down - 0.12) / 0.88)) : c.down;
       for (const a of c.arms) a.rotation.x = -Math.PI / 2 * (1 - k);
     }
+  }
+  doors(tr, dt) {
+    tr.doorK = Math.max(0, Math.min(1, (tr.doorK || 0) + (tr.open ? dt / 1.1 : -dt / 1.3)));
+    const k = tr.doorK * tr.doorK * (3 - 2 * tr.doorK);
+    for (const c of tr.cars) if (c.leaves.length && c.door !== k) {
+      c.door = k;
+      for (const l of c.leaves) l.q.position.z = l.z0 + l.e * 0.6 * k;
+    }
+  }
+  isOpen(tr) {
+    return (tr.doorK || 0) > 0.85;
+  }
+  find(nid) {
+    for (const tr of this.list) if (tr.nid === nid && (tr.m || !this.mirror)) return tr;
+    return null;
+  }
+  // ---- a friend near the host: the host's trams and trains, as they come in ----
+  setMirror(on) {
+    if (on === this.mirror) return;
+    this.mirror = on;
+    this.clear();
+  }
+  // snaps: [{ id, k, s, r, v, w, c: [[x, y, z, yaw, pitch] per car] }] in local metres
+  feed(snaps, now) {
+    if (!this.mirror) return;
+    for (const S2 of snaps) {
+      let tr = this.list.find((t2) => t2.m && t2.nid === S2.id);
+      if (!tr || tr.seed !== S2.s || tr.cars.length !== S2.c.length) {
+        if (tr) {
+          this.drop(tr);
+          this.list.splice(this.list.indexOf(tr), 1);
+        }
+        const C2 = this.consist(S2.k, S2.s);
+        if (C2.cars.length !== S2.c.length) continue;
+        let defs = C2.cars.map(([t2, sch, f]) => [t2, sch, !!f]);
+        if (S2.r) defs = defs.reverse().map(([t2, sch, f]) => [t2, sch, !f]);
+        tr = { ...C2, m: true, nid: S2.id, seed: S2.s, kind: S2.k, rev: S2.r, cars: defs.map((d) => this.mkCar(...d)), buf: [], v: S2.v, wait: 0, head: { id: -1, s: 0, dir: 1, x: S2.c[0][0], y: S2.c[0][1], z: S2.c[0][2] } };
+        for (const c of tr.cars) this.scene.add(c.obj);
+        this.list.push(tr);
+      }
+      if (tr.rev !== S2.r) {
+        tr.rev = S2.r;
+        tr.cars.reverse();
+        for (const c of tr.cars) c.flip = !c.flip;
+        tr.buf.length = 0;
+      }
+      tr.buf.push({ t: now, c: S2.c, v: S2.v, w: S2.w });
+      if (tr.buf.length > 12) tr.buf.shift();
+      tr.seen = now;
+    }
+  }
+  mirrorStep(tr, dt) {
+    const now = performance.now();
+    if (now - (tr.seen || 0) > 3e3 || !tr.buf.length) return false;
+    const B2 = tr.buf, rt = now - 320;
+    let a = B2[0], b = B2[0];
+    for (let i = 0; i < B2.length; i++) {
+      if (B2[i].t <= rt) a = B2[i];
+      if (B2[i].t >= rt) {
+        b = B2[i];
+        break;
+      }
+      b = B2[i];
+    }
+    const k = b.t > a.t ? Math.max(0, Math.min(1.25, (rt - a.t) / (b.t - a.t))) : 0, L = (p, q) => p + (q - p) * k, LA = (p, q) => p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k;
+    tr.v = L(a.v, b.v);
+    tr.open = !!(k < 0.5 ? a.w : b.w);
+    tr.wait = tr.open ? 5 : 0;
+    tr.cars.forEach((c, i) => {
+      const p = a.c[i], q = b.c[i];
+      if (!p || !q) return;
+      const o = c.obj;
+      o.rotation.order = "YXZ";
+      o.position.set(L(p[0], q[0]), L(p[1], q[1]), L(p[2], q[2]));
+      o.rotation.set(LA(p[4], q[4]), LA(p[3], q[3]), 0);
+      const yaw = o.rotation.y + (c.flip ? Math.PI : 0), fx = Math.sin(yaw), fz = Math.cos(yaw);
+      c.x = o.position.x;
+      c.z = o.position.z;
+      c.vis = true;
+      this.cars.push({ x: c.x, y: o.position.y, z: c.z, yaw, hw: 1.5, hl: c.len / 2, len: c.len, v: tr.v, fx, fz, tr, car: c });
+      if (i === 0) {
+        tr.head.x = c.x;
+        tr.head.y = o.position.y;
+        tr.head.z = c.z;
+      }
+    });
+    this.doors(tr, dt);
+    return true;
+  }
+  // what the host sends: the trams and trains near (x, z) points
+  snapshot(near) {
+    const out = [];
+    for (const tr of this.list) {
+      if (tr.m || !near(tr.head.x, tr.head.z)) continue;
+      out.push({ id: tr.nid, k: tr.kind, s: tr.seed, r: (tr.rev || 0) & 1, v: Math.round(tr.v * 10) / 10, w: tr.open ? 1 : 0, c: tr.cars.map((c) => {
+        const o = c.obj;
+        return [o.position.x, o.position.y, o.position.z, o.rotation.y, o.rotation.x];
+      }) });
+    }
+    return out;
   }
   // the nearest train you can hear (for the rumble): distance and speed
   nearest(x, z) {
@@ -36034,7 +36237,7 @@ var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp",
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 14, 400);
-var cleanFw = (a) => cleanNums(a, 4, 400);
+var cleanFw = (a) => cleanNums(a, 9, 400);
 var rnd2 = (a, d) => a ? a.map((v) => +v.toFixed(d)) : 0;
 var Net = class {
   constructor() {
@@ -36384,7 +36587,7 @@ var Net = class {
           this.onEvent("leave", pl.name);
         }
       } else if (d.t === "npc" && Array.isArray(d.c) && Array.isArray(d.p) && d.c.length <= 80 && d.p.length <= 120) {
-        this.npcIn = { c: d.c, p: d.p, at: performance.now() };
+        this.npcIn = { c: d.c, p: d.p, tr: Array.isArray(d.tr) && d.tr.length <= 8 ? d.tr.filter((q) => q && Array.isArray(q.c) && q.c.length <= 8) : null, at: performance.now() };
       } else if (d.t === "chat") this.onEvent("chat", d.from + ": " + d.msg);
       else if (d.t === "gars" && Array.isArray(d.all)) {
         const inn = [], lts = /* @__PURE__ */ new Map(), wps = /* @__PURE__ */ new Map(), drs = /* @__PURE__ */ new Map();
@@ -36733,8 +36936,8 @@ var Net = class {
     this.onEvent("ride", { from, m });
   }
   // the people and traffic everyone sees: the host sends what its game is running, a few times a second; friends send back what they hit
-  sendNpcs(c, p) {
-    if (this.role === "host" && this.conns.size) this.broadcast({ t: "npc", c, p });
+  sendNpcs(c, p, tr) {
+    if (this.role === "host" && this.conns.size) this.broadcast(tr && tr.length ? { t: "npc", c, p, tr } : { t: "npc", c, p });
   }
   npcEvent(e) {
     if (this.role === "guest" && this.host?.open) try {
@@ -48904,7 +49107,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10e";
+var GAME_VER = "2026.12.10f";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -50155,9 +50358,15 @@ function trainStep(dt) {
     Audio2.trainRumble(0);
     return;
   }
-  const me = foot ? { x: foot.x, z: foot.z, y: foot.y || 0 } : { x: player.x, z: player.z, y: player.y || 0 }, pl = [me];
-  for (const r of W2.remotes.values()) if (r.car) pl.push({ x: r.car.x, z: r.car.z, y: r.car.y || 0 });
+  const me = foot ? { x: foot.x, z: foot.z, y: foot.y || 0, f: !foot.tram && !foot.room } : { x: player.x, z: player.z, y: player.y || 0 }, pl = [me];
+  for (const r of W2.remotes.values()) {
+    if (r.walker) pl.push({ x: r.walker.x, z: r.walker.z, y: r.walker.y || 0, f: !r.walker.tram });
+    else if (r.car) pl.push({ x: r.car.x, z: r.car.z, y: r.car.y || 0 });
+  }
+  trains.setMirror(!!W2.mirror && net.role === "guest");
   trains.update(dt, { x: me.x, z: me.z, players: pl });
+  tramFollow();
+  tramBoard();
   const nr = trains.nearest(me.x, me.z);
   Audio2.trainRumble(nr.d < 160 ? Math.max(0, 1 - nr.d / 160) ** 1.5 * Math.min(1, 0.25 + nr.v / 14) : 0);
   xingBellT -= dt;
@@ -50172,7 +50381,7 @@ function trainStep(dt) {
   for (const c of trains.cars) {
     if (Math.abs(c.x - me.x) > c.hl + 5 || Math.abs(c.z - me.z) > c.hl + 5) continue;
     if (foot) {
-      footCarHit(c.x, c.z, c.y - 0.4, c.yaw, c.v, c.hw, c.hl, () => {
+      if (!foot.tram) footCarHit(c.x, c.z, c.y - 0.4, c.yaw, c.v, c.hw, c.hl, () => {
         hudMsg(c.v > 6 ? "HIT BY A TRAIN!" : "KNOCKED DOWN BY A TRAM!", 1600);
       });
       continue;
@@ -50215,6 +50424,185 @@ function trainStep(dt) {
     }
     player.sync(0);
   }
+}
+var _tv = new THREE67.Vector3();
+var _tv2 = new THREE67.Vector3();
+var tramOf = (c) => c && c.m && c.m.inner ? c.m : null;
+function tramHints() {
+  if (!foot || foot.room) return;
+  const R4 = foot.tram;
+  if (R4) {
+    const o = trains.isOpen(R4.tr);
+    if (o && !W2.tramOpenSaid) hudMsg("🚋 DOORS OPEN · WALK OUT TO GET OFF", 2e3);
+    W2.tramOpenSaid = o;
+    return;
+  }
+  if ((W2.tramHintT = (W2.tramHintT || 0) - 1 / 60) > 0) return;
+  for (const k of trains.cars) {
+    if (!k.tr.tram || Math.abs(k.x - foot.x) > 14 || Math.abs(k.z - foot.z) > 14) continue;
+    if (trains.isOpen(k.tr)) {
+      W2.tramHintT = 20;
+      hudMsg("🚋 WALK IN THROUGH THE OPEN DOORS TO RIDE", 2200);
+      return;
+    }
+  }
+}
+function tramBoard() {
+  tramHints();
+  if (!foot || foot.tram || foot.room || foot.anim || foot.atm || foot.dump || foot.van || foot.mbx || foot.down > 0 || !(foot.sp > 0.25) || foot.dir == null) return;
+  for (const k of trains.cars) {
+    const M2 = tramOf(k.car);
+    if (!M2 || !trains.isOpen(k.tr)) continue;
+    if (Math.abs(k.x - foot.x) > k.hl + 3 || Math.abs(k.z - foot.z) > k.hl + 3) continue;
+    const o = k.car.obj;
+    o.updateMatrixWorld();
+    const L = o.worldToLocal(_tv.set(foot.x, foot.y + 0.3, foot.z));
+    if (Math.abs(L.x) > M2.wd / 2 + 0.75 || Math.abs(L.y - M2.inner.fy) > 1.6) continue;
+    const dz = M2.doors.find((z) => Math.abs(L.z - z) < 0.6);
+    if (dz == null) continue;
+    const sx = Math.sign(L.x || 1), yw = o.rotation.y, ix = -sx * Math.cos(yw), iz = sx * Math.sin(yw);
+    if (Math.sin(foot.dir) * ix + Math.cos(foot.dir) * iz < 0.35) continue;
+    foot.tram = { tr: k.tr, c: k.car, lx: sx * (M2.wd / 2 - 0.35), lz: dz, yaw: null, sit: 0 };
+    foot.kvx = foot.kvz = 0;
+    foot.jy = foot.jv = 0;
+    W2.snapCam = true;
+    hudMsg(k.tr.tram ? "🚋 ON THE TRAM · WALK OUT AT A STOP" : "ON BOARD", 1800);
+    try {
+      Audio2.click();
+    } catch {
+    }
+    tramFollow();
+    return;
+  }
+}
+function tramFollow() {
+  const R4 = foot && foot.tram;
+  if (!R4) return;
+  if (!trains.list.includes(R4.tr) || !R4.tr.cars.includes(R4.c)) {
+    tramOff(true);
+    return;
+  }
+  const o = R4.c.obj;
+  o.updateMatrixWorld();
+  const p = o.localToWorld(_tv.set(R4.lx, R4.c.m.inner.fy, R4.lz));
+  foot.x = p.x;
+  foot.z = p.z;
+  foot.y = p.y;
+  const yw = o.rotation.y;
+  if (R4.yaw != null) {
+    const d = wrapA2(yw - R4.yaw);
+    if (d) {
+      foot.yaw += d;
+      if (foot.body != null) foot.body += d;
+      if (foot.dir != null) foot.dir += d;
+      footCam.yaw += d;
+    }
+  }
+  R4.yaw = yw;
+}
+function tramWalk(dt, mx, my, h, top) {
+  const R4 = foot.tram, M2 = R4.c.m, I = M2.inner, o = R4.c.obj;
+  if (foot.down > 0) {
+    foot.down -= dt;
+    mx = my = 0;
+  }
+  foot.kvx = foot.kvz = 0;
+  const m = Math.min(1, Math.hypot(mx, my));
+  let sp2 = 0;
+  if (m > 0.02) {
+    sp2 = m * Math.min(top, 3.4);
+    const k = sp2 * dt / Math.hypot(mx, my), dx = (Math.sin(h) * my - Math.cos(h) * mx) * k, dz = (Math.cos(h) * my + Math.sin(h) * mx) * k;
+    foot.dir = Math.atan2(dx, dz);
+    const yw = o.rotation.y, c = Math.cos(yw), sn = Math.sin(yw), ldx = dx * c - dz * sn, ldz = dx * sn + dz * c;
+    let nx = R4.lx + ldx, nz = Math.max(I.z0, Math.min(I.z1, R4.lz + ldz));
+    const door = M2.doors.find((z) => Math.abs(nz - z) < 0.5), aisle = I.x - 0.38, wall = M2.wd / 2 - 0.3;
+    if (door != null && Math.abs(nx) > wall && Math.sign(ldx) === Math.sign(nx)) {
+      if (trains.isOpen(R4.tr)) {
+        R4.lz = door;
+        tramOff(false, Math.sign(nx));
+        return;
+      }
+      if ((W2.tramDoorT = (W2.tramDoorT || 0) - dt) <= 0) {
+        W2.tramDoorT = 2.5;
+        hudMsg("THE DOORS OPEN AT THE NEXT STOP", 1400);
+      }
+    }
+    if (door == null && Math.abs(R4.lx) <= aisle + 0.01) nx = Math.max(-aisle, Math.min(aisle, nx));
+    else if (door == null) {
+      nz = R4.lz;
+      nx = Math.max(-wall, Math.min(wall, nx));
+    }
+    nx = Math.max(-wall, Math.min(wall, nx));
+    R4.lx = nx;
+    R4.lz = nz;
+  }
+  foot.sp += (sp2 - foot.sp) * Math.min(1, dt * 8);
+  foot.ph += foot.sp * dt * 3.2;
+  if (foot.dir != null && foot.sp > 0.3) foot.body = (foot.body ?? foot.yaw) + wrapA2(foot.dir - (foot.body ?? foot.yaw)) * Math.min(1, dt * 10);
+  {
+    const v = R4.tr.v || 0, a = (v - (R4.v0 ?? v)) / Math.max(1e-3, dt);
+    R4.v0 = v;
+    R4.sway = (R4.sway || 0) + (Math.max(-1, Math.min(1, -a * 0.25)) - (R4.sway || 0)) * Math.min(1, dt * 3);
+  }
+  tramFollow();
+  if (!foot.tram) return;
+  if (foot.atkT > 0) foot.atkT -= dt;
+  try {
+    meleeStep(dt);
+  } catch {
+  }
+  if (foot.sp > 0.5) {
+    const st = Math.floor(foot.ph / Math.PI);
+    if (st !== foot.step) {
+      foot.step = st;
+      try {
+        if (vr.presenting) vr.pulse(0.06, 15);
+      } catch {
+      }
+    }
+  }
+}
+function tramOff(lost, sx) {
+  const R4 = foot && foot.tram;
+  if (!R4) return;
+  foot.tram = null;
+  W2.tramCam = null;
+  if (!lost) {
+    const M2 = R4.c.m, o = R4.c.obj;
+    o.updateMatrixWorld();
+    const p = o.localToWorld(_tv.set(sx * (M2.wd / 2 + 0.85), M2.inner.fy, R4.lz));
+    foot.x = p.x;
+    foot.z = p.z;
+  }
+  const gy = world.groundY(foot.x, foot.z, foot.y + 0.7);
+  if (Number.isFinite(gy)) foot.y = gy;
+  foot.sp = 0;
+  W2.snapCam = true;
+  if (Math.hypot(foot.x - player.x, foot.z - player.z) > FOOT_LEASH - 50 && !ride?.riding) {
+    const rp = world.nearestRoadPoint(foot.x, foot.z, 260);
+    if (rp) {
+      const sx2 = Math.cos(rp.yaw), sz2 = -Math.sin(rp.yaw);
+      placeW(rp.x + sx2 * 2.6, rp.z + sz2 * 2.6, rp.yaw);
+      player.vx = player.vz = 0;
+      player.speed = 0;
+      setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 900);
+    }
+  }
+  if (!lost) hudMsg("OFF THE TRAM", 1e3);
+}
+function tramCam(dt, want, tx2, ty, tz) {
+  const R4 = foot.tram, M2 = R4.c.m, I = M2.inner, o = R4.c.obj;
+  o.updateMatrixWorld();
+  const L = o.worldToLocal(_tv2.copy(want));
+  L.x = Math.max(-(M2.wd / 2 - 0.22), Math.min(M2.wd / 2 - 0.22, L.x));
+  L.z = Math.max(I.z0 - 0.2, Math.min(I.z1 + 0.15, L.z));
+  L.y = Math.max(I.fy + 0.5, Math.min(I.fy + M2.hgt - 0.55, L.y));
+  if (!W2.tramCam || W2.snapCam) {
+    W2.tramCam = L.clone();
+    W2.snapCam = false;
+  } else W2.tramCam.lerp(L, 1 - Math.exp(-dt * 10));
+  camera.position.copy(o.localToWorld(_tv2.copy(W2.tramCam)));
+  camera.lookAt(tx2, ty, tz);
 }
 function clearTraffic() {
   while (W2.traffic.length) removeTraffic(W2.traffic.length - 1);
@@ -50340,13 +50728,31 @@ function hostNpcSend(dt) {
     }
   } catch {
   }
-  net.sendNpcs(c, p);
+  const farT = (x, z) => {
+    for (const [, r] of W2.remotes) {
+      const rx = r.walker ? r.walker.x : r.x, rz = r.walker ? r.walker.z : r.z;
+      if (Math.hypot(rx - x, rz - z) < 700) return false;
+    }
+    return true;
+  };
+  const t2 = [];
+  try {
+    for (const S2 of trains.snapshot((x, z) => !farT(x, z))) {
+      if (t2.length >= 6) break;
+      t2.push({ ...S2, c: S2.c.map(([x, y, z, yw, pt]) => {
+        const [la, lo] = world.unproj(x, z), gy = world.heightAt(x, z);
+        return [+la.toFixed(7), +lo.toFixed(7), Math.round((y - (Number.isFinite(gy) ? gy : 0)) * 100) / 100, Math.round(yw * 1e3) / 1e3, Math.round(pt * 1e3) / 1e3];
+      }) });
+    }
+  } catch {
+  }
+  net.sendNpcs(c, p, t2);
 }
 var mcars = /* @__PURE__ */ new Map();
 function guestNpcStep(dt) {
   const inn = net.npcIn, host = net.role === "guest" && mode === "world" && inn && performance.now() - inn.at < 3e3 ? hostPos() : null;
   const me = foot || player, hx = host ? host.walker ? host.walker.x : host.x : 0, hz = host ? host.walker ? host.walker.z : host.z : 0;
-  const want = !!host && Math.hypot(hx - me.x, hz - me.z) < (W2.mirror ? SHARE_R + 120 : SHARE_R) && !W2.mpMap;
+  const want = !!host && (Math.hypot(hx - me.x, hz - me.z) < (W2.mirror ? SHARE_R + 120 : SHARE_R) || !!(W2.mirror && foot && foot.tram && foot.tram.tr.m)) && !W2.mpMap;
   if (want && !W2.mirror) {
     W2.mirror = true;
     clearTraffic();
@@ -50406,6 +50812,24 @@ function guestNpcStep(dt) {
       Object.assign(m, { tx: x, tz: z, tyaw: yaw, sp: +sp2 || 0, fl: fl | 0, dy: +dy || 0, gone: false });
     }
     for (const [id, m] of mcars) if (!seen.has(id)) m.gone = true;
+    if (Array.isArray(inn.tr)) {
+      const now = performance.now(), T3 = [];
+      for (const S2 of inn.tr) {
+        if (!S2 || !Array.isArray(S2.c) || !(S2.id > 0) || typeof S2.k !== "string") continue;
+        const c = [];
+        for (const q of S2.c) {
+          if (!Array.isArray(q) || q.length < 5 || !q.every(Number.isFinite)) {
+            c.length = 0;
+            break;
+          }
+          const [x, z] = world.proj(q[0], q[1]), gy = world.heightAt(x, z);
+          c.push([x, (Number.isFinite(gy) ? gy : 0) + q[2], z, q[3], q[4]]);
+        }
+        if (c.length) T3.push({ id: S2.id | 0, k: S2.k.slice(0, 16), s: S2.s | 0, r: S2.r ? 1 : 0, v: +S2.v || 0, w: !!S2.w, c });
+      }
+      trains.setMirror(true);
+      trains.feed(T3, now);
+    }
     W2.mirrorPeds = [];
     for (const e of inn.p) {
       if (!Array.isArray(e) || e.length < 7 || !Number.isFinite(e[2]) || !Number.isFinite(e[3])) continue;
@@ -60115,6 +60539,13 @@ function parkedStep() {
 }
 function footEnter(force, anim = !force) {
   if (!foot) return;
+  if (foot.tram) {
+    if (!force) {
+      hudMsg("GET OFF THE TRAM FIRST", 1400);
+      return;
+    }
+    tramOff(true);
+  }
   if (foot.room && !force) {
     hudMsg("GO BACK OUTSIDE FIRST", 1400);
     return;
@@ -60211,6 +60642,10 @@ function footStep(dt, v) {
 function footMove(dt, mx, my, h, top) {
   const fpx = foot.x, fpz = foot.z;
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+  if (foot.tram) {
+    tramWalk(dt, mx, my, h, top);
+    return;
+  }
   if (foot.hitCd > 0) foot.hitCd -= dt;
   if (foot.kvx || foot.kvz) {
     foot.x += foot.kvx * dt;
@@ -64952,8 +65387,20 @@ function footFlat(dt) {
 }
 function footCamStep(dt) {
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && foot.room.kind === "den" ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
-  const dist = inside ? Math.min(footCam.dist, 2.6) : footCam.dist;
+  const dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, 2.6) : footCam.dist;
   const want = _fd.set(tx2 - Math.sin(footCam.yaw) * dist * cp, ty + Math.sin(footCam.pitch) * dist, tz - Math.cos(footCam.yaw) * dist * cp);
+  if (foot.tram) {
+    tramCam(dt, want, tx2, ty, tz);
+    if (camera.fov !== 62) {
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+    }
+    if (camera.near !== 0.1) {
+      camera.near = 0.1;
+      camera.updateProjectionMatrix();
+    }
+    return;
+  }
   if (!(inside && inside.sh.room) && !(world.tunnelCam && world.tunnelCam(foot.x, foot.y, foot.z, want))) {
     const gy = world.heightAt(want.x, want.z);
     if (Number.isFinite(gy)) want.y = Math.max(want.y, gy + 0.5);
@@ -66954,6 +67401,16 @@ function footKey(e) {
   else if (e.code === "KeyJ" || e.code === "Enter") footAttack();
   return !["Escape", "Tab", "KeyP", "KeyM", "Backquote"].includes(e.code);
 }
+function tramNet(x, z, h) {
+  const R4 = foot && foot.tram;
+  if (!R4 || !(R4.tr.m || net.role === "host")) return [];
+  const ci = R4.tr.cars.indexOf(R4.c);
+  if (ci < 0) return [];
+  const o = R4.c.obj;
+  o.updateMatrixWorld();
+  const L = o.worldToLocal(_tv.set(x, 0, z));
+  return [R4.tr.nid, ci, +L.x.toFixed(2), +L.z.toFixed(2), +wrapA2(h - o.rotation.y).toFixed(3)];
+}
 var _vpH = new THREE67.Vector3();
 var _vpD = new THREE67.Vector3();
 var _vpQ = new THREE67.Quaternion();
@@ -66962,7 +67419,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel, run = Math.max(0, Math.min(1, (foot.sp - 2.2) / 3.5));
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.jy, foot.room ? 1 : 0] };
+    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -66978,7 +67435,7 @@ function vrNet() {
     const loc2 = (p) => p ? [(p.x - _vpH.x) * c - (p.z - _vpH.z) * sn, p.y - _vpH.y, (p.x - _vpH.x) * sn + (p.z - _vpH.z) * c] : [0, -9, 0];
     const [la, lo] = world.unproj(_vpH.x, _vpH.z);
     const fi = food.held ? ITEMS.findIndex((m) => m.id === food.held) + 1 : 0, gi = handIdx();
-    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, 0, foot.room ? 1 : 0] };
+    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
   }
   const mesh = vr.rig.parent;
   if (!mesh || mesh === scene) return {};
@@ -67060,22 +67517,51 @@ function walkerStep(r, id, look, vp, fw, dt) {
     r.walker = { d: d2, sig, x, z, y: walkerGround(x, z, fw, null), h: vp[1], ph: 0, sp: 0, st: {} };
   }
   const W22 = r.walker, d = W22.d, [tx2, tz] = projLL(fw[0], fw[1]), k = 1 - Math.exp(-dt * 8);
-  const ox = W22.x, oz = W22.z;
-  if (Math.hypot(tx2 - W22.x, tz - W22.z) > 40) {
-    W22.x = tx2;
-    W22.z = tz;
+  const tc = fw.length >= 9 && fw[4] > 0 && (net.role === "host" || trains.mirror) ? (() => {
+    const tr = trains.find(fw[4] | 0), c = tr && tr.cars[fw[5] | 0];
+    return c && tramOf(c) ? c : null;
+  })() : null;
+  if (tc) {
+    const o = tc.obj, M2 = tc.m;
+    o.updateMatrixWorld();
+    const T4 = W22.tram && W22.tram.c === tc ? W22.tram : W22.tram = { c: tc, lx: fw[6], lz: fw[7], rh: fw[8] };
+    const olx = T4.lx, olz = T4.lz;
+    T4.lx += (fw[6] - T4.lx) * k;
+    T4.lz += (fw[7] - T4.lz) * k;
+    T4.rh += wrapA2(fw[8] - T4.rh) * k;
+    const p = o.localToWorld(_tv.set(T4.lx, M2.inner.fy, T4.lz));
+    W22.x = p.x;
+    W22.z = p.z;
+    W22.y = p.y;
+    W22.h = o.rotation.y + T4.rh;
+    const v = Math.hypot(T4.lx - olx, T4.lz - olz) / Math.max(1e-3, dt);
+    W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
+    W22.ph += W22.sp * dt * 3.2;
   } else {
-    W22.x += (tx2 - W22.x) * k;
-    W22.z += (tz - W22.z) * k;
-  }
-  const v = Math.hypot(W22.x - ox, W22.z - oz) / Math.max(1e-3, dt);
-  W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
-  W22.ph += W22.sp * dt * 3.2;
-  W22.h += wrapA2(vp[1] - W22.h) * k;
-  const gy = walkerGround(W22.x, W22.z, fw, W22.y);
-  if (Number.isFinite(gy)) {
-    if (Math.abs(gy - W22.y) > 8) W22.y = gy;
-    else W22.y += (gy - W22.y) * Math.min(1, dt * 10);
+    if (W22.tram) {
+      W22.tram = null;
+      const gy2 = walkerGround(tx2, tz, fw, null);
+      W22.x = tx2;
+      W22.z = tz;
+      if (Number.isFinite(gy2)) W22.y = gy2;
+    }
+    const ox = W22.x, oz = W22.z;
+    if (Math.hypot(tx2 - W22.x, tz - W22.z) > 40) {
+      W22.x = tx2;
+      W22.z = tz;
+    } else {
+      W22.x += (tx2 - W22.x) * k;
+      W22.z += (tz - W22.z) * k;
+    }
+    const v = Math.hypot(W22.x - ox, W22.z - oz) / Math.max(1e-3, dt);
+    W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
+    W22.ph += W22.sp * dt * 3.2;
+    W22.h += wrapA2(vp[1] - W22.h) * k;
+    const gy = walkerGround(W22.x, W22.z, fw, W22.y);
+    if (Number.isFinite(gy)) {
+      if (Math.abs(gy - W22.y) > 8) W22.y = gy;
+      else W22.y += (gy - W22.y) * Math.min(1, dt * 10);
+    }
   }
   const eye2 = Math.max(0.9, Math.min(1.9, vp[3] || 1.62));
   d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(4, fw[2] || 0)), W22.z);
@@ -71099,7 +71585,11 @@ function frame(now) {
     updateHud(dt);
   } else if (mode === "world") {
     world.buildBudget = W2.spawning ? 40 : vr.presenting ? 4 : 7;
-    world.update(player.x, player.z, player.vx || 0, player.vz || 0);
+    {
+      const wc = foot && (foot.tram || Math.hypot(foot.x - player.x, foot.z - player.z) > 150) ? foot : null;
+      if (wc) world.update(wc.x, wc.z, foot.tram ? Math.sin(foot.tram.c.obj.rotation.y) * (foot.tram.tr.v || 0) : 0, foot.tram ? Math.cos(foot.tram.c.obj.rotation.y) * (foot.tram.tr.v || 0) : 0);
+      else world.update(player.x, player.z, player.vx || 0, player.vz || 0);
+    }
     updateTraffic(dt);
     try {
       trainStep(dt);
