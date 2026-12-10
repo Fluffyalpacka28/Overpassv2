@@ -1033,3 +1033,8 @@ body.uiedit #toasts{z-index:66}
 .closet-h .cs-x{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700}
 @media (max-width:520px){.cs-body{flex-direction:column;align-items:stretch}.cs-prev{position:static}}
 .ph-body.cased.custom{background-size:cover;background-position:center}
+
+/* sticky bomb detonator (on foot or in the car) */
+.boom-btn{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom));z-index:40;width:62px;height:62px;border-radius:50%;border:3px solid #ffcf3a;background:radial-gradient(circle at 40% 35%,#ff5a3a,#b3120e);color:#fff;font-size:28px;box-shadow:0 0 0 0 rgba(255,80,40,.6),0 4px 14px rgba(0,0,0,.5);animation:boomPulse 1s ease-in-out infinite;touch-action:none;cursor:pointer}
+@keyframes boomPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,80,40,.6),0 4px 14px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 10px rgba(255,80,40,0),0 4px 14px rgba(0,0,0,.5)}}
+#hScore .bagc{display:block;margin-top:1px;color:#9cff7a;font-weight:800;letter-spacing:.02em}
