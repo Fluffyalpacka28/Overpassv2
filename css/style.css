@@ -350,6 +350,8 @@ kbd{display:inline-block;min-width:28px;text-align:center;padding:4px 8px;margin
 .hp span{font-family:var(--display);font-size:10px;letter-spacing:.12em;opacity:.8;min-width:26px}
 .hp i{flex:1;height:8px;border-radius:8px;background:rgba(0,0,0,.4);overflow:hidden}
 .hp b{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4fd18b,#b6f36c);transform-origin:left;transition:transform .15s}
+.hp.car b{background:linear-gradient(90deg,#3f8cff,#8fd3ff)}
+.hp.car{margin-top:4px}
 .hp.mid b{background:linear-gradient(90deg,#ffc531,#ffe27a)}
 .hp.low b{background:linear-gradient(90deg,#ff3b2f,#ff8a5c);animation:lowf 0.5s ease-in-out infinite alternate}
 .hp.inf b{background:linear-gradient(90deg,#4fd18b,#7cf3ff,#4fd18b);background-size:200% 100%;animation:infn 1.4s linear infinite}
