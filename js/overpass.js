@@ -7250,6 +7250,23 @@ void main() {
           );
         }
       }
+      // the sub's prop and rudder on the surface: a rooster tail of water thrown up and back, a churning boil, mist off the top.
+      // (x, z) = the prop, (bx, bz) = straight back, sp = speed (m/s), side = the rudder's sideways kick (-1..1)
+      rooster(x, z, wy, bx, bz, sp, dt, side = 0) {
+        const R4 = Math.random, k = Math.min(1, Math.abs(sp) / 22), rx = bz, rz = -bx, dir = sp >= 0 ? 1 : -1;
+        let n = (30 + 140 * k) * dt;
+        for (; n > 0; n -= 1) {
+          if (R4() >= n) break;
+          const out = (1.5 + R4() * 3) * (0.4 + k) * dir, lat = (R4() - 0.5) * 1.6 + side * 2.2;
+          this._spawn(x + bx * 0.3 + (R4() - 0.5) * 0.3, wy + 0.05, z + bz * 0.3 + (R4() - 0.5) * 0.3, bx * out + rx * lat, (2 + R4() * 3.5) * (0.35 + k), bz * out + rz * lat, 0.5 + R4() * 0.5, 0.05 + R4() * 0.09 + k * 0.05, 0.9, wy - 0.05, false);
+        }
+        let m = (6 + 30 * k) * dt;
+        for (; m > 0; m -= 1) {
+          if (R4() >= m) break;
+          const r = R4() * 0.8;
+          this._spawn(x + bx * (0.6 + R4() * 1.5) + rx * (R4() - 0.5) * 1.2, wy + 0.05 + R4() * 0.15, z + bz * (0.6 + R4() * 1.5) + rz * (R4() - 0.5) * 1.2, bx * r * dir, 0.6 + R4() * 1.4, bz * r * dir, 0.7 + R4() * 0.6, 0.3 + R4() * 0.4 + k * 0.4, 0.45, wy - 0.05, true);
+        }
+      }
       burst(car, wy) {
         const k = Math.min(1, Math.abs(car.speed) / 35), R4 = Math.random, sh = this.splashShape(car, k, R4), n = Math.round((60 + 90 * k) * (0.7 + R4() * 0.6));
         for (let i = 0; i < n; i++) {
@@ -23451,9 +23468,15 @@ function waveAt(x, z, amp = 1) {
 function setWaveScale(v) {
   U.uWave.value = v;
 }
+var roughK = 1;
+function setWaterWind(chop, white) {
+  roughK = chop;
+  U.uWhite.value = white;
+}
 var U = {
   uWave: { value: 1 },
   uClear: { value: 1 },
+  uWhite: { value: 0 },
   uTime: { value: 0 },
   uNorm: { value: null },
   uCrack: { value: null },
@@ -23597,7 +23620,7 @@ void main() {
   #include <fog_vertex>
 }`;
 var FRAG = `
-uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave; uniform sampler2D uNorm, uCrack; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
+uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhite; uniform sampler2D uNorm, uCrack; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
 uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol, uAmb, uDeep, uShallow;
 varying float vShore; varying vec3 vW;
 #include <common>
@@ -23677,6 +23700,12 @@ void main() {
   float lap = 0.5 + 0.5 * sin(vShore * 2.4 - t * 1.6 + fn * 4.0);
   float foam = band * smoothstep(0.38, 0.72, fn * 0.65 + lap * 0.55) + (1.0 - smoothstep(0.0, 0.9, vShore)) * 0.65;
   col = mix(col, vec3(0.93, 0.96, 0.97) * (uAmb * 0.85 + 0.08), clamp(foam, 0.0, 0.9));
+  // whitecaps: in a strong wind the crests of the swell break into foam (streaky, drifting, thinning out far away)
+  if (uWhite > 0.01 && uIce < 0.5) {
+    float crest = swell(p, t).x / 0.39, wn = texture2D(uNorm, p / 6.1 + vec2(t * 0.05, t * 0.03)).a, wn2 = texture2D(uNorm, p / 2.3 - vec2(t * 0.08, -t * 0.02)).a;
+    float cap = smoothstep(0.35, 0.85, crest * 0.75 + wn * 0.55 + wn2 * 0.25 - (1.0 - uWhite) * 0.6) * smoothstep(2.0, 12.0, vShore) * (1.0 - smoothstep(250.0, 900.0, dist));
+    col = mix(col, vec3(0.92, 0.95, 0.97) * (uAmb * 0.85 + 0.1), clamp(cap * uWhite * 0.85, 0.0, 0.8));
+  }
   // frozen: a thick sheet of ice. Clear black ice where it froze still (you see down into it: cracks and bubbles at different
   // depths shift as you move), white frosted patches, glossy reflections with frost sparkles, snow drifts when there's snow about
   if (uIce > 0.001) {
@@ -23749,7 +23778,7 @@ var _a3 = new THREE13.Color();
 var _d = new THREE13.Vector3();
 function updateWater(dt, { sun: sun2, hemi: hemi2, skyTop, skyBottom, calm = false } = {}) {
   U.uTime.value = (U.uTime.value + dt) % 3600;
-  U.uRough.value = calm ? 0.7 : 1;
+  U.uRough.value = (calm ? 0.7 : 1) * roughK;
   if (skyTop) U.uSkyTop.value.copy(_sky.copy(skyTop).convertSRGBToLinear());
   if (skyBottom) U.uSkyHor.value.copy(_sky.copy(skyBottom).convertSRGBToLinear());
   if (sun2) {
@@ -32839,15 +32868,69 @@ void main() {
     if (this.kelp.instanceColor) this.kelp.instanceColor.needsUpdate = true;
     this.rocks.instanceMatrix.needsUpdate = true;
   }
-  bubble(x, y, z, top, spread = 0.2) {
+  bubble(x, y, z, top, spread = 0.2, vx = 0, vz = 0, rise = 0) {
     const i = this.bi;
     this.bi = (this.bi + 1) % BUBBLES;
+    const D = this.bubD || (this.bubD = new Float32Array(BUBBLES * 2));
+    D[i * 2] = vx;
+    D[i * 2 + 1] = vz;
     this.bub[i * 3] = x + (Math.random() - 0.5) * spread;
     this.bub[i * 3 + 1] = y;
     this.bub[i * 3 + 2] = z + (Math.random() - 0.5) * spread;
     this.bubV[i * 2] = Math.random() * 6.28;
-    this.bubV[i * 2 + 1] = 0.9 + Math.random() * 0.9;
+    this.bubV[i * 2 + 1] = rise || 0.9 + Math.random() * 0.9;
     this.bubTop[i] = top;
+  }
+  // silt kicked up off the bed: soft brown puffs that swell and settle
+  silt(x, y, z, vx, vz, scene2) {
+    if (!this.siltPool) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0, "rgba(255,255,255,0.9)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      const tex4 = new THREE29.CanvasTexture(c);
+      this.siltPool = [];
+      this.siltI = 0;
+      for (let i = 0; i < 40; i++) {
+        const sp = new THREE29.Sprite(new THREE29.SpriteMaterial({ map: tex4, color: "#8a7a5a", transparent: true, opacity: 0, depthWrite: false, fog: true }));
+        sp.visible = false;
+        scene2.add(sp);
+        this.siltPool.push({ sp, t: 0, life: 0, vx: 0, vz: 0 });
+      }
+    }
+    const S2 = this.siltPool[this.siltI];
+    this.siltI = (this.siltI + 1) % this.siltPool.length;
+    S2.sp.position.set(x, y, z);
+    S2.t = 0;
+    S2.life = 2.5 + Math.random() * 2;
+    S2.vx = vx + (Math.random() - 0.5) * 0.6;
+    S2.vz = vz + (Math.random() - 0.5) * 0.6;
+    S2.sp.visible = true;
+    S2.s0 = 0.6 + Math.random() * 0.5;
+  }
+  siltStep(dt) {
+    if (!this.siltPool) return;
+    for (const S2 of this.siltPool) {
+      if (!S2.sp.visible) continue;
+      S2.t += dt;
+      const k = S2.t / S2.life;
+      if (k >= 1 || !this.on) {
+        S2.sp.visible = false;
+        continue;
+      }
+      const f = Math.exp(-dt * 0.9);
+      S2.vx *= f;
+      S2.vz *= f;
+      S2.sp.position.x += S2.vx * dt;
+      S2.sp.position.z += S2.vz * dt;
+      S2.sp.position.y += dt * 0.12 * (1 - k);
+      const sc2 = S2.s0 + k * 2.4;
+      S2.sp.scale.set(sc2, sc2 * 0.7, 1);
+      S2.sp.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.55;
+    }
   }
   // ctx: { world, scene, camera, active (diving or camera under water), under (camera below the surface), camDepth, player, prop (world pos of the prop), speed, light (ambient colour) }
   update(dt, ctx) {
@@ -32913,9 +32996,21 @@ void main() {
     this.fishFA.needsUpdate = true;
     if (ctx.light) this.fishMat.uniforms.uLight.value.copy(ctx.light);
     if (ctx.prop && ctx.diving) {
-      const n = Math.min(4, Math.abs(ctx.speed) * dt * 3 + (Math.random() < dt * 2 ? 1 : 0));
-      for (let q = 0; q < n; q++) this.bubble(ctx.prop.x, ctx.prop.y, ctx.prop.z, W3.heightAt(ctx.prop.x, ctx.prop.z) - 0.3, 0.3);
+      const sp = Math.abs(ctx.speed), top = W3.heightAt(ctx.prop.x, ctx.prop.z) - 0.3, B2 = ctx.back || { x: 0, z: 0 }, sx = B2.z, sz = -B2.x;
+      let n = Math.min(18, sp * dt * 14 + (Math.random() < dt * 2.5 ? 1 : 0));
+      this.swirl = (this.swirl || 0) + dt * (6 + sp * 2.2);
+      for (let q = 0; q < n; q++) {
+        const a = this.swirl + q * 2.4 + Math.random() * 0.6, r = 0.14 + Math.random() * 0.16 + sp * 6e-3, c = Math.cos(a) * r, s2 = Math.sin(a) * r, push2 = 0.8 + sp * 0.45;
+        this.bubble(ctx.prop.x + B2.x * 0.3 + sx * c, ctx.prop.y + s2, ctx.prop.z + B2.z * 0.3 + sz * c, top, 0.06, B2.x * push2 + sx * c * 2, B2.z * push2 + sz * c * 2, 0.35 + Math.random() * 0.5);
+      }
+      if (sp > 3 && Math.random() < dt * sp * 0.6) {
+        const d = 0.8 + Math.random() * 1.5;
+        for (let q = 0; q < 6; q++) this.bubble(ctx.prop.x + B2.x * d, ctx.prop.y + (Math.random() - 0.5) * 0.4, ctx.prop.z + B2.z * d, top, 0.5, B2.x * sp * 0.25, B2.z * sp * 0.25, 0.6 + Math.random() * 0.8);
+      }
+      const bed = W3.terrainY(ctx.prop.x, ctx.prop.z), gap = ctx.prop.y - bed;
+      if (gap < 2.2 && sp > 1 && Math.random() < dt * (2 + sp) * (1 - gap / 2.2)) this.silt(ctx.prop.x + B2.x * 1.2 + (Math.random() - 0.5), bed + 0.15, ctx.prop.z + B2.z * 1.2 + (Math.random() - 0.5), B2.x * sp * 0.15, B2.z * sp * 0.15, ctx.scene);
     }
+    this.siltStep(dt);
     if (Math.random() < dt * 3) {
       const a = Math.random() * 6.28, d = 4 + Math.random() * 25, bx = P.x + Math.cos(a) * d, bz = P.z + Math.sin(a) * d;
       if (W3.water.inside(bx, bz)) for (let q = 0; q < 3; q++) this.bubble(bx, W3.terrainY(bx, bz) + 0.1, bz, W3.heightAt(bx, bz) - 0.3, 0.15);
@@ -32923,9 +33018,17 @@ void main() {
     for (let i = 0; i < BUBBLES; i++) {
       const y = this.bub[i * 3 + 1];
       if (y < -1e4) continue;
-      const ph = this.bubV[i * 2] += dt * 4;
+      const ph = this.bubV[i * 2] += dt * 4, D = this.bubD;
       this.bub[i * 3] += Math.sin(ph) * dt * 0.25;
       this.bub[i * 3 + 2] += Math.cos(ph * 0.8) * dt * 0.25;
+      if (D && (D[i * 2] || D[i * 2 + 1])) {
+        this.bub[i * 3] += D[i * 2] * dt;
+        this.bub[i * 3 + 2] += D[i * 2 + 1] * dt;
+        const f = Math.exp(-dt * 1.4);
+        D[i * 2] *= f;
+        D[i * 2 + 1] *= f;
+        if (this.bubV[i * 2 + 1] < 1.4) this.bubV[i * 2 + 1] += dt * 0.5;
+      }
       this.bub[i * 3 + 1] = y + this.bubV[i * 2 + 1] * dt;
       if (this.bub[i * 3 + 1] > this.bubTop[i]) this.bub[i * 3 + 1] = -1e5;
     }
@@ -46667,7 +46770,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09e";
+var GAME_VER = "2026.12.09g";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -51978,7 +52081,7 @@ function underwaterStep(dt) {
       uwLat = world.unproj(player.x, player.z)[0];
     } catch {
     }
-    underwater.update(dt, { world, scene, camera, lat: uwLat, active: mode === "world" && (!!W2.dive || under), under, camDepth: cd, player, prop: pr ? _propW : null, diving: !!W2.dive, speed: W2.dive ? W2.dive.sp : 0, light: _uwL.setScalar(Math.min(1.15, 0.3 + (hemi ? hemi.intensity : 1) * 0.6)), day: 1 - (W2.nightK || 0) * 0.85 });
+    underwater.update(dt, { world, scene, camera, lat: uwLat, active: mode === "world" && (!!W2.dive || under), under, camDepth: cd, player, prop: pr ? _propW : null, back: { x: -Math.sin(player.yaw), z: -Math.cos(player.yaw) }, diving: !!W2.dive, speed: W2.dive ? W2.dive.sp : 0, light: _uwL.setScalar(Math.min(1.15, 0.3 + (hemi ? hemi.intensity : 1) * 0.6)), day: 1 - (W2.nightK || 0) * 0.85 });
   } catch (e) {
     if (!W2.uwFail) {
       W2.uwFail = 1;
@@ -56722,6 +56825,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyF" && mode === "world" && !paused) useGasCan();
   if (e.code === "KeyX" && mode === "world" && gps.active) clearGps(true);
   if (e.code === "Digit5" && mode === "world" && !paused && !e.repeat) detonate();
+  if ((e.code === "ControlLeft" || e.code === "ControlRight") && foot && !paused && !e.repeat) setSneak(!foot.sneak);
   if (e.code === "KeyN" && mode === "world") {
     S.infNitro = !S.infNitro;
     renderSettings();
@@ -56804,6 +56908,15 @@ addEventListener("blur", () => {
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) run.addEventListener(ev, () => {
       run.classList.remove("on");
       touchKeys.fRun = false;
+    });
+  }
+  {
+    const cb = $("#fCrouch");
+    if (cb) cb.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      Audio2.init();
+      if (foot) setSneak(!foot.sneak);
     });
   }
   {
@@ -57086,6 +57199,10 @@ function footToggle() {
     z = player.z - cn(player.yaw) * 3.6;
   }
   foot = { x, z, y: world.groundY(x, z, player.y || 0), yaw: player.yaw, body: player.yaw, ph: 0, sp: 0, jy: 0, jv: 0, atkT: 0 };
+  {
+    const cb = $("#fCrouch");
+    if (cb) cb.classList.remove("on");
+  }
   footCam.yaw = player.yaw;
   footCam.pitch = 0.28;
   document.body.classList.add("on-foot");
@@ -59615,7 +59732,7 @@ function guardHit(g, dmg) {
       console.warn("[overpass] drop", e);
     }
     const left = guards.filter((x) => x.st !== "down").length;
-    hudMsg(left ? `ONE DOWN · ${left} LEFT` : "🚐 THEY'RE ALL DOWN · THE VAN'S YOURS", 1800);
+    hudMsg(g.den ? "🏚️ THE LOOKOUT IS DOWN" : left ? `ONE DOWN · ${left} LEFT` : "🚐 THEY'RE ALL DOWN · THE VAN'S YOURS", 1800);
     if (!left) try {
       Audio2.chime(6);
     } catch {
@@ -61069,11 +61186,121 @@ function heistStep(dt) {
   threatStep(dt, now);
   stickyStep(dt);
   denOccStep(dt);
+  stealthStep(dt);
   const bb = $("#boomBtn");
   if (bb) {
     const on = !!(W2.stickies && W2.stickies.length) && mode === "world";
     if (bb.hidden === on) bb.hidden = !on;
   }
+}
+var LOOKOUT_BACK = 10 * 6e4;
+function setSneak(on) {
+  if (!foot) return;
+  foot.sneak = !!on;
+  const b = $("#fCrouch");
+  if (b) b.classList.toggle("on", foot.sneak);
+  if (on && !W2.sneakHint) {
+    W2.sneakHint = 1;
+    hudMsg("🧎 CROUCHED · SLOW AND QUIET · HARDER TO SPOT", 1800);
+  }
+}
+function lineOfSight(ax, az, bx, bz, y) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.8);
+  for (let i = 1; i < n; i++) {
+    const k = i / n, x = ax + (bx - ax) * k, z = az + (bz - az) * k;
+    if (world.collide(x, z, 0.05, y)) return false;
+  }
+  return true;
+}
+function stealthStep(dt) {
+  const el = $("#detMeter");
+  let show2 = 0, worst = null;
+  if (foot && !foot.room && mode === "world") {
+    const night = daynight && daynight.th ? daynight.th.dark || 0 : 0, shot = W2.footShotAt && performance.now() - W2.footShotAt < 150;
+    for (const p of world.pois) {
+      if (p.kind !== "den" || Math.abs(p.x - foot.x) > 60 || Math.abs(p.z - foot.z) > 60) continue;
+      const ck = clerks.get(p.key + "#0");
+      if (!ck || !ck.sp.userData.pu) continue;
+      const P = ck.sp.userData.pu, sp = ck.sp.position;
+      ck.det = ck.det || 0;
+      ck.watch = (ck.watch || 0) + dt;
+      const out = p.yaw + Math.PI / 2, dx = foot.x - sp.x, dz = foot.z - sp.z, d = Math.hypot(dx, dz);
+      if (ck.scared > 0 || ck.fight) {
+        ck.det = 0;
+        continue;
+      }
+      const sweep = out + Math.sin(ck.watch * 0.45 + (p.seed || 0)) * 1.05;
+      let look = ck.det > 0.5 ? Math.atan2(dx, dz) : sweep;
+      P.face = look;
+      const facing = P.yaw ?? look;
+      let da = Math.atan2(dx, dz) - facing;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      const range = (foot.sneak ? 15 : 28) * (1 - night * 0.45), inCone = Math.abs(da) < 0.95 && d < range;
+      let gain = 0;
+      if (inCone && lineOfSight(sp.x, sp.z, foot.x, foot.z, (foot.y || 0) + 1)) gain += (0.25 + 1.1 * (1 - d / range)) * (1 - Math.abs(da) / 0.95 * 0.5) * (foot.sneak ? 0.35 : 1) * (foot.loud === 2 ? 1.6 : 1) * (1 - night * 0.4);
+      if (foot.loud && d < (foot.loud === 2 ? 14 : 6)) gain += (foot.loud === 2 ? 0.7 : 0.25) * (1 - d / (foot.loud === 2 ? 14 : 6));
+      if (shot && d < 45) gain += 5;
+      ck.det = gain > 0 ? Math.min(1, ck.det + gain * dt) : Math.max(0, ck.det - dt * 0.18);
+      if (ck.det > 0.5 && !ck.sus) {
+        ck.sus = true;
+        hudMsg("❓ THE LOOKOUT HEARD SOMETHING", 1400);
+      } else if (ck.det < 0.2) ck.sus = false;
+      if (!ck.mark && ck.det > 0.02) ck.mark = zzSprite("❓");
+      if (ck.mark) {
+        ck.mark.position.set(sp.x, sp.y + 2.35, sp.z);
+        ck.mark.material.opacity = Math.min(1, ck.det * 3);
+        ck.mark.material.color.setRGB(1, 1 - ck.det * 0.7, 1 - ck.det);
+        if (ck.det <= 0.01) {
+          scene.remove(ck.mark);
+          ck.mark.material.dispose();
+          ck.mark = null;
+        }
+      }
+      if (ck.det >= 1) {
+        lookoutAlert(p, ck);
+        continue;
+      }
+      if (d < 40 && (!worst || ck.det > worst)) worst = ck.det;
+    }
+    if (worst != null && (worst > 0.01 || foot.sneak)) show2 = 1;
+  }
+  if (el) {
+    if (el.hidden === !!show2) el.hidden = !show2;
+    if (show2) {
+      const f = el.querySelector("span"), v = worst || 0;
+      f.style.transform = `scaleX(${v})`;
+      el.classList.toggle("sus", v > 0.5);
+      el.querySelector("i").textContent = v > 0.5 ? "👁️" : foot && foot.sneak ? "🧎" : "👁️";
+    }
+  }
+}
+function lookoutAlert(p, ck) {
+  const key = p.key + "#0";
+  if (ck.mark) {
+    scene.remove(ck.mark);
+    ck.mark.material.dispose();
+    ck.mark = null;
+  }
+  clerks.delete(key);
+  const st = denOf(p.key);
+  st.look = Date.now();
+  st.alert = Date.now();
+  denSave();
+  p.desk.clerk = [];
+  const sp = ck.sp, gun = WPN.handGunModel ? WPN.handGunModel(Math.random() < 0.6 ? "pistol" : "uzi") : new THREE66.Group();
+  scene.add(gun);
+  if (sp.userData.pu) {
+    sp.userData.pu.gun = true;
+    sp.userData.pu.face = null;
+  }
+  const x = sp.position.x, z = sp.position.z;
+  guards.push({ sp, T: ck.T, gun, id: gun.userData.id || "pistol", x, z, y: sp.position.y, tx: x, tz: z, hp: 30, t: 0, cd: 0.5, burst: 0, st: "fight", ph: Math.random() * 6, sx: Math.random() < 0.5 ? 1 : -1, den: p.key });
+  hudMsg("❗ THE LOOKOUT SPOTTED YOU · HE'S SHOOTING!", 2e3);
+  try {
+    Audio2.beep(true);
+  } catch {
+  }
+  heat("rob", 1);
 }
 var zzTex = {};
 function zzSprite(txt) {
@@ -61150,6 +61377,23 @@ function denEnter(p) {
   scene.add(g);
   g.visible = !(st.rob && Date.now() - st.rob < DEN_ROB);
   W2.denOcc = { p, list, stash: g, mats: [bt, lf] };
+  if (st.alert && Date.now() - st.alert < 12e4) for (const o of list) {
+    if (o.st === "sleep" && Math.random() < 0.6) {
+      o.st = "idle";
+      o.kind = Math.random() < 0.5 ? "hostile" : "tweaker";
+    }
+    if (o.kind === "hostile") {
+      o.notice = 0.3;
+      if (!o.gun) {
+        const g2 = WPN.handGunModel ? WPN.handGunModel("pistol") : new THREE66.Group();
+        g2.visible = false;
+        scene.add(g2);
+        o.gun = g2;
+        o.id = "pistol";
+      }
+      if (o.lie) denOccStand(o);
+    }
+  }
   const awake = list.filter((o) => o.st === "idle").length;
   hudMsg(`🏚️ INSIDE THE DEN · ${awake ? awake + " AWAKE · AIM AT THEM" : "NOBODY SEEMS AWAKE"}${footWeapon() && !footWeapon().melee ? "" : " · YOU'RE NOT HOLDING A GUN"}`, 2600);
 }
@@ -61500,12 +61744,12 @@ function denStep(dt) {
   }
   for (const p of world.pois) {
     if (p.kind !== "den") continue;
-    const st = denState[p.key], blown = !!(st && st.boom && Date.now() - st.boom < DEN_BACK);
+    const st = denState[p.key], blown = !!(st && st.boom && Date.now() - st.boom < DEN_BACK), gone = blown || !!(st && st.look && Date.now() - st.look < LOOKOUT_BACK);
     if (p.intact.visible === blown) {
       p.intact.visible = !blown;
       p.burnt.visible = blown;
-      p.desk.clerk = blown ? [] : [[p.spots.porch[0] + 0.4, p.spots.porch[1] + 1.1]];
     }
+    if (p.desk.clerk.length === 0 !== gone) p.desk.clerk = gone ? [] : [[p.spots.porch[0] + 0.4, p.spots.porch[1] + 1.1]];
     if (blown && st.smoke && Date.now() - st.smoke < 9e4 && Math.abs(p.x - player.x) < 300 && Math.abs(p.z - player.z) < 300 && Math.random() < dt * 6) smokePuff(p.x + (Math.random() - 0.5) * 3, p.y + 1.5, p.z + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, Math.random() < 0.5 ? "#1e1e1e" : "#4a4a4a");
   }
 }
@@ -61991,8 +62235,14 @@ function footFlat(dt) {
   if (k.KeyD || k.ArrowRight) mx = 1;
   const kb = k.KeyW || k.KeyS || k.KeyA || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight;
   const m = Math.hypot(mx, my), sprint = !!(touchKeys.fRun || k.ShiftLeft || k.ShiftRight), jog = !kb && m > 0.85;
+  if (sprint && foot.sneak) setSneak(false);
+  if (!foot.anim && !foot.dump && !foot.van && !foot.atm && !foot.mbx && !(foot.down > 0)) {
+    const want = foot.sneak ? 0.32 : 0;
+    if (foot.sneak || foot.crouch) foot.crouch = (foot.crouch || 0) + Math.sign(want - (foot.crouch || 0)) * Math.min(Math.abs(want - (foot.crouch || 0)), dt * 1.6);
+  }
   const caf = food.caffeine > 0 ? 1.25 : 1;
-  footMove(dt, mx, my, footCam.yaw, (sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
+  footMove(dt, mx, my, footCam.yaw, (foot.sneak ? 1.15 : sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
+  foot.loud = foot.sneak ? 0 : sprint && m > 0.2 ? 2 : m > 0.2 ? 1 : 0;
   if (touchKeys.fAtk && (foot.atkHeld = (foot.atkHeld || 0) + dt) > 0.18 && footWeapon() && footWeapon().auto) footAttack();
   if (!touchKeys.fAtk) foot.atkHeld = 0;
   if (!footJoy.look && foot.sp > 0.6 && foot.body != null) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 0.9);
@@ -63002,6 +63252,11 @@ var kioskNear = () => kclNear((p, lx, lz) => {
   }
   return null;
 });
+function windKmh() {
+  const m = S.weather, n = weather && weather.now;
+  if (m === "real" && n && Number.isFinite(n.wind)) return n.wind;
+  return m === "storm" ? 55 : m === "rain" ? 24 : m === "snow" ? 18 : m === "fog" ? 4 : m === "clear" ? 9 : 12;
+}
 var bedHere = () => {
   if (!foot || foot.anim || foot.room || foot.down > 0 || !garage || !garage.bedNear) return null;
   const b = garage.bedNear(foot.x, foot.z, foot.y);
@@ -67945,6 +68200,16 @@ function frame(now) {
             spray.emit(player, dt, wy);
             wake.emit(player, dt, wy);
             if (foam) foam.emit(player, dt, wy, wake.o);
+            {
+              const pr = player.mesh.userData.subProp;
+              if (pr && Math.abs(player.speed) > 1.2) {
+                pr.getWorldPosition(_propW);
+                try {
+                  spray.rooster(_propW.x, _propW.z, wy, -Math.sin(player.yaw), -Math.cos(player.yaw), player.speed, dt, -(player.steer || 0));
+                } catch {
+                }
+              }
+            }
             W2.dripT = 3.5;
             W2.dripY = wy;
             if (Math.abs(player.speed) < 5) {
@@ -68290,8 +68555,13 @@ function frame(now) {
         W2.wx = wx;
         if (wx.flash > 0) envT = 0;
         try {
-          W2.waveK = (W2.waveK ?? 1) + (1 + Math.min(1.4, (wx.rain || 0) * 1.6 + (wx.flash > 0 ? 0.4 : 0)) - (W2.waveK ?? 1)) * Math.min(1, dt * 0.2);
+          const ws = windKmh();
+          W2.windKmh = ws;
+          const tgt = 0.3 + Math.pow(Math.min(ws, 70) / 40, 1.3) * 2.3 + Math.min(1.2, (wx.rain || 0) * 0.8 + (wx.flash > 0 ? 0.5 : 0));
+          W2.waveK = (W2.waveK ?? 1) + (Math.min(4, tgt) - (W2.waveK ?? 1)) * Math.min(1, dt * 0.2);
           setWaveScale(W2.waveK);
+          W2.chopK = (W2.chopK ?? 1) + (0.5 + Math.min(1.6, ws / 28) - (W2.chopK ?? 1)) * Math.min(1, dt * 0.3);
+          setWaterWind(W2.chopK, Math.max(0, Math.min(1, (ws - 18) / 28)));
         } catch {
         }
         W2.wetK = Math.min(1, (W2.wetK || 0) + (wx.rain > 0.1 ? dt / 40 : -dt / 300));
@@ -69685,7 +69955,9 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, roomTo: (p, i) => roomTo(p, i), get denOcc() {
+window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, get clerks() {
+  return clerks;
+}, roomTo: (p, i) => roomTo(p, i), get denOcc() {
   return W2.denOcc;
 }, REG, detonate: () => detonate(), get pack() {
   return pack;
