@@ -20613,6 +20613,33 @@ function houseLayout(rec) {
     pr("plant", x0 + 3.45, x0 + 3.9, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.2);
     pr("plant", x1 - wt - 0.55, x1 - wt - 0.1, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.1);
     pr("rug", x0 + 1.9, x0 + 4.9, z1 - wt - 2.6, z1 - wt - 0.9, U3, U3 + 0.01, false, { tone: 1, bot: U3 });
+    const ub = { bot: U3 };
+    pr("shelf", x0 + wt, x0 + wt + 0.36, sz1 + 0.75, sz1 + 1.95, U3, U3 + 1.9, true, { face: 1, along: "z", ...ub });
+    pr("armchair", x0 + wt + 0.15, x0 + wt + 0.95, hz - 1.15, hz - 0.3, U3, U3 + 0.95, true, { face: "x", ...ub });
+    pr("lamp", x0 + wt + 1.05, x0 + wt + 1.35, hz - 0.5, hz - 0.2, U3, U3 + 1.6, false, ub);
+    pr("rug", x0 + 2, hx - 0.25, sz1 + 0.5, hz - 0.35, U3, U3 + 0.01, false, { tone: 2, ...ub });
+    pr("console", hx - 0.45, hx - 0.05, sz1 + 0.75, sz1 + 1.75, U3, U3 + 0.8, true, { along: "z", ...ub });
+    pr("pic", x0 + wt, x0 + wt + 0.03, hz - 1, hz - 0.3, U3 + 1.4, U3 + 2, false, { face: 1, along: "z", col: "#3d6f8c", ...ub });
+    pr("pic", hx - 0.03, hx, z0 + 2.2, z0 + 2.9, U3 + 1.3, U3 + 1.9, false, { face: -1, along: "z", col: "#b5643c", ...ub });
+    pr("desk", x0 + 6.8, x0 + 8.3, z0 + wt, z0 + wt + 0.65, U3, U3 + 0.76, true, { along: "x", ...ub });
+    pr("chair", x0 + 7.35, x0 + 7.75, z0 + wt + 0.8, z0 + wt + 1.2, U3, U3 + 0.9, false, { back: "front", ...ub });
+    pr("dresser", x1 - wt - 2.6, x1 - wt - 1.4, hz - 0.5, hz - 0.02, U3, U3 + 0.95, true, { along: "x", face: -1, ...ub });
+    pr("rug", x1 - 4.4, x1 - 2, z0 + 1, z0 + 3.4, U3, U3 + 0.01, false, { ...ub });
+    pr("pic", x1 - wt - 0.03, x1 - wt, z0 + 2.9, z0 + 3.9, U3 + 1.3, U3 + 2, false, { face: -1, along: "z", col: "#6b8c3c", ...ub });
+    pr("plant", hx + 0.25, hx + 0.7, z0 + wt + 0.1, z0 + wt + 0.55, U3, U3 + 1, false, ub);
+    pr("stand", x0 + 1.8, x0 + 2.3, z1 - wt - 0.5, z1 - wt, U3, U3 + 0.55, false, ub);
+    pr("stand", x0 + 4.5, x0 + 5, z1 - wt - 0.5, z1 - wt, U3, U3 + 0.55, false, ub);
+    pr("bench", x0 + 2.6, x0 + 4.2, z1 - wt - 2.75, z1 - wt - 2.35, U3, U3 + 0.45, true, ub);
+    pr("dresser", x0 + 5.6, x0 + 7.4, hz + 0.12, hz + 0.6, U3, U3 + 0.95, true, { along: "x", face: 1, mirror: 1, ...ub });
+    pr("armchair", mx - 1, mx - 0.15, z1 - wt - 1.1, z1 - wt - 0.25, U3, U3 + 0.95, true, { face: "z", ...ub });
+    pr("lamp", mx - 0.45, mx - 0.15, z1 - wt - 1.5, z1 - wt - 1.2, U3, U3 + 1.6, false, ub);
+    pr("pic", x0 + 2.4, x0 + 4.4, z1 - wt - 0.03, z1 - wt, U3 + 1.55, U3 + 2.25, false, { face: -1, along: "x", col: "#8a5a7a", wide: 1, ...ub });
+    pr("bathcab", mx + 0.12, mx + 0.5, hz + 1.4, hz + 2.4, U3, U3 + 0.9, true, { along: "z", ...ub });
+    pr("towel", x1 - wt - 0.06, x1 - wt, hz + 1.5, hz + 2.3, U3 + 0.9, U3 + 1.6, false, { along: "z", ...ub });
+    pr("mat", mx + 1.2, mx + 2.4, z1 - wt - 1.45, z1 - wt - 0.9, U3, U3 + 0.01, false, ub);
+    pr("curtain", mx + 0.3, x1 - wt, z1 - wt - 0.9, z1 - wt - 0.86, U3 + 0.55, U3 + 2.6, false, ub);
+    pr("hamper", x1 - wt - 0.5, x1 - wt - 0.05, hz + 2.6, hz + 3.05, U3, U3 + 0.6, false, ub);
+    pr("pantry", x0 + 10.65, x0 + 11.15, z0 + wt, z0 + wt + 0.62, F2, F2 + 2.1, true);
     L.baths.push({ x0: bx + 0.12, x1: x1 - wt, z0: z0 + wt, z1: bz, y: F2 }, { x0: mx + 0.12, x1: x1 - wt, z0: hz + 0.12, z1: z1 - wt, y: U3 });
   }
   HCACHE.set(key, L);
@@ -20813,7 +20840,8 @@ function buildHouse(g, L, rec, put, S2, M2) {
       for (const [u, v] of [[a0 + 0.05, b0 + 0.05], [a1 - 0.1, b0 + 0.05], [a0 + 0.05, b1 - 0.1], [a1 - 0.1, b1 - 0.1]]) B2(wood, u, u + 0.05, y0, y1 - 0.05, v, v + 0.05);
     } else if (p.k === "chair") {
       B2(wood, a0, a1, y0 + 0.42, y0 + 0.47, b0, b1);
-      B2(wood, a0, a1, y0 + 0.47, y1, b0, b0 + 0.05);
+      if (p.back === "front") B2(wood, a0, a1, y0 + 0.47, y1, b1 - 0.05, b1);
+      else B2(wood, a0, a1, y0 + 0.47, y1, b0, b0 + 0.05);
       for (const [u, v] of [[a0, b0], [a1 - 0.04, b0], [a0, b1 - 0.04], [a1 - 0.04, b1 - 0.04]]) B2(wood, u, u + 0.04, y0, y0 + 0.42, v, v + 0.04, false);
     } else if (p.k === "sofa") {
       if (p.face === "x") {
@@ -20843,6 +20871,112 @@ function buildHouse(g, L, rec, put, S2, M2) {
     } else if (p.k === "lamp") {
       B2(dark, mx - 0.03, mx + 0.03, y0, y1 - 0.3, mz - 0.03, mz + 0.03, false);
       B2(S2.lamp, mx - 0.15, mx + 0.15, y1 - 0.3, y1, mz - 0.15, mz + 0.15, false);
+    } else if (p.k === "armchair") {
+      const arm = M2("#7a4a3a", { roughness: 0.95 });
+      if (p.face === "x") {
+        B2(arm, a0, a1, y0 + 0.12, y0 + 0.45, b0, b1);
+        B2(arm, a0, a0 + 0.2, y0 + 0.12, y1, b0, b1);
+        B2(arm, a0, a1, y0 + 0.12, y0 + 0.65, b0, b0 + 0.14);
+        B2(arm, a0, a1, y0 + 0.12, y0 + 0.65, b1 - 0.14, b1);
+        B2(fabric, a0 + 0.2, a1 - 0.05, y0 + 0.45, y0 + 0.52, b0 + 0.14, b1 - 0.14, false);
+      } else {
+        B2(arm, a0, a1, y0 + 0.12, y0 + 0.45, b0, b1);
+        B2(arm, a0, a1, y0 + 0.12, y1, b1 - 0.2, b1);
+        B2(arm, a0, a0 + 0.14, y0 + 0.12, y0 + 0.65, b0, b1);
+        B2(arm, a1 - 0.14, a1, y0 + 0.12, y0 + 0.65, b0, b1);
+        B2(fabric, a0 + 0.14, a1 - 0.14, y0 + 0.45, y0 + 0.52, b0 + 0.05, b1 - 0.2, false);
+      }
+      for (const [u, v] of [[a0 + 0.04, b0 + 0.04], [a1 - 0.08, b0 + 0.04], [a0 + 0.04, b1 - 0.08], [a1 - 0.08, b1 - 0.08]]) B2(dark, u, u + 0.04, y0, y0 + 0.12, v, v + 0.04, false);
+    } else if (p.k === "console") {
+      B2(wood, a0, a1, y1 - 0.05, y1, b0, b1);
+      B2(wood, a0, a1, y0 + 0.15, y0 + 0.19, b0 + 0.04, b1 - 0.04, false);
+      for (const v of [b0 + 0.02, b1 - 0.06]) for (const u of [a0 + 0.02, a1 - 0.06]) B2(wood, u, u + 0.04, y0, y1 - 0.05, v, v + 0.04, false);
+      Cy(M2("#2f6b8c", { roughness: 0.3 }), mx, y1, y1 + 0.28, mz - 0.15, 0.07, 0.04);
+      Sp(M2("#e8d24a"), mx, y1 + 0.36, mz - 0.15, 0.09, 1, false);
+      B2(M2("#d9d3c4"), mx - 0.08, mx + 0.08, y1, y1 + 0.04, mz + 0.12, mz + 0.32, false);
+    } else if (p.k === "pic") {
+      const fr = M2("#2b2420"), art2 = M2(p.col || "#3d6f8c", { roughness: 0.8 }), art22 = M2("#e9dcc0", { roughness: 0.8 }), o = p.face > 0 ? 1 : -1;
+      if (p.along === "z") {
+        const xa = o > 0 ? a0 : a1 - 0.03;
+        B2(fr, Math.min(xa, xa + o * 0.03), Math.max(xa, xa + o * 0.03), y0, y1, b0, b1, false);
+        const xi = xa + o * 0.03;
+        B2(art22, Math.min(xi, xi + o * 5e-3), Math.max(xi, xi + o * 5e-3), y0 + 0.05, y1 - 0.05, b0 + 0.05, b1 - 0.05, false);
+        B2(art2, Math.min(xi, xi + o * 8e-3), Math.max(xi, xi + o * 8e-3), y0 + 0.08, (y0 + y1) / 2, b0 + 0.08, b1 - 0.08, false);
+        Sp(M2("#f2c14e"), xi + o * 0.01, y1 - 0.18, b1 - 0.18, 0.05, 1, false);
+      } else {
+        const za = o > 0 ? b0 : b1 - 0.03;
+        B2(fr, a0, a1, y0, y1, Math.min(za, za + o * 0.03), Math.max(za, za + o * 0.03), false);
+        const zi = o > 0 ? za + 0.03 : za;
+        B2(art22, a0 + 0.05, a1 - 0.05, y0 + 0.05, y1 - 0.05, Math.min(zi, zi + o * 5e-3), Math.max(zi, zi + o * 5e-3), false);
+        B2(art2, a0 + 0.08, a1 - 0.08, y0 + 0.08, (y0 + y1) / 2 + 0.05, Math.min(zi, zi + o * 8e-3), Math.max(zi, zi + o * 8e-3), false);
+        if (p.wide) B2(M2("#3e7d3a"), a0 + 0.08, (a0 + a1) / 2, y0 + 0.08, y0 + 0.3, Math.min(zi, zi + o * 0.01), Math.max(zi, zi + o * 0.01), false);
+      }
+    } else if (p.k === "desk") {
+      B2(wood, a0, a1, y1 - 0.04, y1, b0, b1);
+      B2(wood, a0, a0 + 0.04, y0, y1 - 0.04, b0, b1);
+      B2(cab, a1 - 0.45, a1, y0, y1 - 0.04, b0, b1);
+      for (let i = 0; i < 3; i++) B2(dark, a1 - 0.3, a1 - 0.15, y0 + 0.15 + i * 0.22, y0 + 0.17 + i * 0.22, b1, b1 + 0.015, false);
+      B2(dark, mx - 0.32, mx + 0.32, y1 + 0.12, y1 + 0.5, b0 + 0.12, b0 + 0.16);
+      B2(screen2, mx - 0.29, mx + 0.29, y1 + 0.15, y1 + 0.47, b0 + 0.16, b0 + 0.165, false);
+      B2(dark, mx - 0.03, mx + 0.03, y1, y1 + 0.12, b0 + 0.12, b0 + 0.16, false);
+      B2(dark, mx - 0.12, mx + 0.12, y1, y1 + 0.012, b0 + 0.08, b0 + 0.22, false);
+      B2(M2("#2b2f3a"), mx - 0.22, mx + 0.22, y1, y1 + 0.02, b0 + 0.32, b0 + 0.46, false);
+      B2(M2("#2b2f3a"), mx + 0.3, mx + 0.36, y1, y1 + 0.03, b0 + 0.35, b0 + 0.45, false);
+      Cy(M2("#c8253a"), a0 + 0.2, y1, y1 + 0.1, b0 + 0.35, 0.04, 0.04, false);
+    } else if (p.k === "dresser") {
+      B2(wood, a0, a1, y0 + 0.06, y1, b0, b1);
+      B2(dark, a0 + 0.03, a1 - 0.03, y0, y0 + 0.06, b0 + 0.03, b1 - 0.03, false);
+      const fz = p.face > 0 ? b1 : b0 - 0.012;
+      for (let r = 0; r < 3; r++) for (let c2 = 0; c2 < 2; c2++) {
+        const u0 = a0 + 0.05 + c2 * (a1 - a0 - 0.1) / 2, u1 = u0 + (a1 - a0 - 0.1) / 2 - 0.03, v0 = y0 + 0.12 + r * 0.27;
+        B2(cab, u0, u1, v0, v0 + 0.24, fz, fz + 0.012, false);
+        B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), (u0 + u1) / 2 - 0.06, (u0 + u1) / 2 + 0.06, v0 + 0.11, v0 + 0.13, p.face > 0 ? fz + 0.012 : fz - 0.012, p.face > 0 ? fz + 0.03 : fz, false);
+      }
+      if (p.mirror) {
+        const zb = p.face > 0 ? b0 : b1 - 0.04;
+        B2(wood, a0 + 0.2, a1 - 0.2, y1, y1 + 0.95, zb, zb + 0.04);
+        B2(M2("#bfe0ef", { roughness: 0.05, metalness: 0.6 }), a0 + 0.28, a1 - 0.28, y1 + 0.08, y1 + 0.87, p.face > 0 ? zb + 0.04 : zb - 5e-3, p.face > 0 ? zb + 0.045 : zb, false);
+      } else {
+        B2(dark, mx - 0.35, mx + 0.35, y1, y1 + 0.42, mz - 0.03, mz + 0.03);
+        B2(screen2, mx - 0.33, mx + 0.33, y1 + 0.02, y1 + 0.4, p.face > 0 ? mz + 0.03 : mz - 0.035, p.face > 0 ? mz + 0.035 : mz - 0.03, false);
+      }
+      Sp(M2("#f7f4ee"), a0 + 0.15, y1 + 0.06, mz, 0.06, 1, false);
+    } else if (p.k === "bench") {
+      B2(M2("#56688a", { roughness: 0.95 }), a0, a1, y0 + 0.32, y1, b0, b1);
+      for (const u of [a0 + 0.04, a1 - 0.08]) for (const v of [b0 + 0.04, b1 - 0.08]) B2(wood, u, u + 0.04, y0, y0 + 0.32, v, v + 0.04, false);
+    } else if (p.k === "bathcab") {
+      B2(white, a0, a1, y0 + 0.08, y1 - 0.04, b0, b1);
+      B2(counterTop, a0, a1 + 0.02, y1 - 0.04, y1, b0 - 0.02, b1 + 0.02);
+      B2(dark, a0 + 0.02, a1 - 0.02, y0, y0 + 0.08, b0 + 0.02, b1 - 0.02, false);
+      B2(dark, a1, a1 + 4e-3, y0 + 0.12, y1 - 0.08, mz - 3e-3, mz + 3e-3, false);
+      for (const v of [mz - 0.08, mz + 0.06]) B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a1, a1 + 0.02, y1 - 0.25, y1 - 0.12, v, v + 0.02, false);
+      Cy(M2("#7fb8d9"), mx, y1, y1 + 0.18, b0 + 0.2, 0.035, 0.035, false);
+      Cy(M2("#f2a0b8"), mx, y1, y1 + 0.13, b0 + 0.32, 0.03, 0.03, false);
+      B2(M2("#f7f4ee"), mx - 0.08, mx + 0.08, y1, y1 + 0.1, b1 - 0.3, b1 - 0.12, false);
+    } else if (p.k === "towel") {
+      const rod2 = M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 });
+      B2(rod2, a0 - 0.08, a0, y1 - 0.04, y1, b0, b1, false);
+      B2(M2("#5aa0a8", { roughness: 1 }), a0 - 0.1, a0 - 0.06, y0, y1 - 0.02, b0 + 0.06, mz - 0.02, false);
+      B2(M2("#f7f4ee", { roughness: 1 }), a0 - 0.1, a0 - 0.06, y0 + 0.15, y1 - 0.02, mz + 0.02, b1 - 0.06, false);
+    } else if (p.k === "mat") {
+      const r = new THREE8.Mesh(S2.plane, M2("#5aa0a8", { roughness: 1 }));
+      r.rotation.x = -Math.PI / 2;
+      r.position.set(mx, y0 + 0.012, mz);
+      r.scale.set(a1 - a0, b1 - b0, 1);
+      g.add(r);
+    } else if (p.k === "curtain") {
+      B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a0, a1, y1 - 0.03, y1, b0 - 0.01, b1 + 0.01, false);
+      B2(M2("#e8eef2", { roughness: 0.9, side: THREE8.DoubleSide, transparent: true, opacity: 0.85 }), a1 - 1, a1, y0, y1 - 0.06, b0, b1, false);
+      for (let k = 0; k < 4; k++) B2(M2("#b8c8d2"), a1 - 1 + k * 0.25, a1 - 0.98 + k * 0.25, y0, y1 - 0.06, b0 - 5e-3, b1 + 5e-3, false);
+    } else if (p.k === "hamper") {
+      Cy(M2("#b89a6a", { roughness: 1 }), mx, y0, y1 - 0.05, mz, 0.2, 0.22);
+      Cy(M2("#8a6f48"), mx, y1 - 0.05, y1, mz, 0.23, 0.23, false);
+      B2(M2("#c8253a", { roughness: 1 }), mx - 0.1, mx + 0.05, y1 - 0.02, y1 + 0.05, mz - 0.05, mz + 0.1, false);
+    } else if (p.k === "pantry") {
+      B2(cab, a0, a1, y0, y1, b0, b1);
+      B2(trimM, a0 - 0.02, a1 + 0.02, y1, y1 + 0.06, b0, b1 + 0.03);
+      B2(dark, mx - 3e-3, mx + 3e-3, y0 + 0.1, y1 - 0.05, b1, b1 + 4e-3, false);
+      for (const u of [mx - 0.06, mx + 0.04]) B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), u, u + 0.02, y0 + 0.95, y0 + 1.2, b1, b1 + 0.02, false);
     } else if (p.k === "fire") {
       B2(brick, a0, a1, y0, y1, b0, b1);
       B2(dark, a0 - 0.01, a0 + 0.3, y0 + 0.1, y0 + 0.7, b0 + 0.35, b1 - 0.35, false);
@@ -21630,6 +21764,33 @@ var GarageSystem = class {
       for (const c of L.closets || []) if (c && lx > c.x1 - 0.1 && lx < c.x1 + 1.1 && lz > c.z0 - 0.25 && lz < c.z1 + 0.25 && Math.abs(y - (o.y + c.y0)) < 1) return { o, c };
     }
     return null;
+  }
+  // standing at one of the places groceries are kept in your house: the fridge (fridge + freezer), the kitchen counter / island
+  // (pantry cupboards, the fruit bowl, under the sink) or a bathroom cabinet. { o, gid, spot, cx, cz, top } or null
+  storeNear(x, z, y) {
+    let best = null, bd = 1e9;
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec), [lx, lz] = this.toLocal(o, x, z);
+      for (const b of L.props) {
+        const spot2 = b.k === "fridge" ? "fridge" : b.k === "counter" || b.k === "island" || b.k === "pantry" ? "kitchen" : b.k === "bathcab" || b.k === "sink" ? "bath" : null;
+        if (!spot2) continue;
+        const ex = 0.85, dx = Math.max(b.x0 - ex - lx, 0, lx - b.x1 - ex), dz = Math.max(b.z0 - ex - lz, 0, lz - b.z1 - ex);
+        if (dx > 0 || dz > 0 || Math.abs(y - (o.y + b.y0)) > 1) continue;
+        const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, d = Math.hypot(lx - cx, lz - cz);
+        if (d < bd) {
+          bd = d;
+          const s = Math.sin(o.yaw), c = Math.cos(o.yaw);
+          best = { o, gid: o.rec.i, spot: spot2, x: o.x + cx * c + cz * s, z: o.z - cx * s + cz * c, top: o.y + b.y1 };
+        }
+      }
+    }
+    return best;
+  }
+  // inside one of your own houses (to put the shopping away): the house, or null
+  myHouseAt(x, z, y) {
+    const f = this.floorAt(x, z, y);
+    return f && f.o.own ? f.o : null;
   }
   // standing in one of the houses (yours or a friend's): the floor under you (both storeys and the stairs), or null
   floorAt(x, z, y) {
@@ -46774,6 +46935,11 @@ var ScratchShop = class {
     const saved = this.api.tickets().length;
     this.el.hidden = false;
     this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo">3</b><div><h3>Store32</h3><small>Checkout · you have ${fmt(this.api.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
+      ${this.api.groceries ? (() => {
+      const B2 = this.api.bagInfo();
+      return `<h4 class="s32-h">Groceries <small>${B2.items ? `${B2.items} item${B2.items > 1 ? "s" : ""} in ${B2.bags} bag${B2.bags > 1 ? "s" : ""} · ` : ""}bagged as you buy · carry them to your car's trunk, then put them away at home${B2.trunk ? ` · ${B2.trunk} bag${B2.trunk > 1 ? "s" : ""} already in your trunk` : ""}</small></h4>
+      <div class="s32-goods s32-groc">${this.api.groceries().map((g) => `<button class="s32-good" data-s32-groc="${g.id}" ${this.api.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>Goes in: ${g.where}</small><em>Add · ${fmt(g.price)}</em></button>`).join("")}</div>`;
+    })() : ""}
       <div class="s32-tiers">${TIERS.map((T3) => `<div class="s32-tier" style="--a:${T3.bg[0]};--b:${T3.bg[1]};--ink:${T3.ink}"><div class="s32-art"><b>${T3.name}</b><small>Top prize ${fmt(T3.prizes[T3.prizes.length - 1])}</small></div>
         <p>Match 3 amounts to win ${T3.prizes.map(fmt).join(" · ")} points.</p><button class="primary" data-s32-buy="${T3.id}" ${this.api.score() < T3.cost ? "disabled" : ""}>Buy · ${fmt(T3.cost)} pts</button></div>`).join("")}</div>
       <p class="note">${saved ? `You have ${saved} unscratched ticket${saved > 1 ? "s" : ""} saved in your garage. ` : ""}Most tickets don't win. Play for fun!</p>
@@ -46789,6 +46955,13 @@ var ScratchShop = class {
       const r = this.api.buyGood(b.dataset.s32Good);
       if (r) this.api.toast(r, 1800);
       if (/thanks/i.test(r || "")) this.close();
+    });
+    this.el.querySelectorAll("[data-s32-groc]").forEach((b) => b.onclick = () => {
+      const r = this.api.buyGrocery(b.dataset.s32Groc);
+      if (r) this.api.toast(r, 1600);
+      const sc2 = this.el.querySelector(".s32-box").scrollTop;
+      this.shop();
+      this.el.querySelector(".s32-box").scrollTop = sc2;
     });
     this.el.querySelectorAll("[data-s32-case]").forEach((b) => b.onclick = () => {
       const r = this.api.caseOp(b.dataset.s32Case);
@@ -47244,7 +47417,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09i";
+var GAME_VER = "2026.12.10a";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -50072,6 +50245,9 @@ var s32 = new ScratchShop({
   },
   goods: () => SHOP_MENU.map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc })),
   buyGood: (id) => shopBuy(id),
+  groceries: () => GROCERIES.map((g) => ({ id: g.id, name: g.name, price: g.price, icon: g.icon, where: GPLACE[g.place][1] })),
+  buyGrocery: (id) => grocBuy(id),
+  bagInfo: () => ({ items: bagCount(groc.hand), bags: groc.hand.length, trunk: groc.trunk.length }),
   cases: () => CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id })),
   get caseCost() {
     return CASE_COST;
@@ -57240,6 +57416,10 @@ addEventListener("keydown", (e) => {
     closetClose();
     return;
   }
+  if (grocEl && !grocEl.hidden && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP" || e.code === "KeyB")) {
+    grocClose();
+    return;
+  }
   if (studioEl && !studioEl.hidden && (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP")) {
     studioClose();
     return;
@@ -58407,6 +58587,13 @@ function footEnter(force, anim = !force) {
   if (foot.van) {
     vanDone(foot.van.c);
     foot.van = null;
+  }
+  if (groc.hand.length) {
+    const nb = groc.hand.length;
+    groc.trunk.push(...groc.hand);
+    groc.hand = [];
+    saveGroc();
+    setTimeout(() => hudMsg(`🛍️ ${nb} BAG${nb > 1 ? "S" : ""} PUT IN THE TRUNK`, 1800), 1100);
   }
   foot = null;
   try {
@@ -62909,7 +63096,38 @@ var PIZZA_MENU = [
   { id: "wings", name: "Hot Wings (8)", price: 240, kind: "food", hp: 35, bites: 4, icon: "🍗", desc: "+35 health" },
   { id: "pcola", name: "Fountain Soda", price: 60, kind: "drink", boost: 0.4, icon: "🥤", desc: "Refills some nitrous" }
 ];
-var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...SHOP_MENU, ...ONLINE_MENU];
+var GROCERIES = [
+  { id: "milk", name: "Milk", price: 45, kind: "drink", hp: 8, icon: "🥛", place: "fridge", shape: "carton", col: "#f4f6f8", col2: "#2f6fd1", desc: "+8 health" },
+  { id: "ojuice", name: "Orange Juice", price: 50, kind: "drink", hp: 6, boost: 0.15, icon: "🧃", place: "fridge", shape: "carton", col: "#ff9f1c", col2: "#2e8b3a", desc: "+6 health, a little nitrous" },
+  { id: "eggs", name: "Eggs (dozen)", price: 40, kind: "food", hp: 14, bites: 3, icon: "🥚", place: "fridge", shape: "eggs", col: "#e9dcc0", desc: "+14 health" },
+  { id: "cheddar", name: "Cheddar", price: 55, kind: "food", hp: 10, icon: "🧀", place: "fridge", shape: "block", col: "#f2b632", desc: "+10 health" },
+  { id: "yogurt", name: "Yogurt", price: 30, kind: "food", hp: 8, icon: "🍶", place: "fridge", shape: "tub", col: "#f7f2fa", col2: "#c33c8a", desc: "+8 health" },
+  { id: "deli", name: "Deli Sandwich", price: 70, kind: "food", hp: 22, bites: 4, icon: "🥪", place: "fridge", shape: "sandwich", col: "#e3b66a", desc: "+22 health" },
+  { id: "icecream", name: "Ice Cream", price: 65, kind: "food", hp: 10, bites: 4, icon: "🍨", place: "freezer", shape: "tub", col: "#fbe6ef", col2: "#7a3a22", desc: "+10 health" },
+  { id: "fpizza", name: "Frozen Pizza", price: 85, kind: "food", hp: 30, bites: 6, icon: "🍕", place: "freezer", shape: "flat", col: "#c8253a", desc: "+30 health" },
+  { id: "fnugs", name: "Frozen Nuggets", price: 70, kind: "food", hp: 20, bites: 4, icon: "🍗", place: "freezer", shape: "bag", col: "#2f5d8c", desc: "+20 health" },
+  { id: "cereal", name: "Cereal", price: 50, kind: "food", hp: 12, bites: 4, icon: "🥣", place: "pantry", shape: "box", col: "#e8c547", col2: "#c8253a", desc: "+12 health" },
+  { id: "pasta", name: "Pasta", price: 40, kind: "food", hp: 18, bites: 4, icon: "🍝", place: "pantry", shape: "box", col: "#1f5fa8", col2: "#f2c14e", desc: "+18 health" },
+  { id: "bread", name: "Bread", price: 35, kind: "food", hp: 10, bites: 3, icon: "🍞", place: "pantry", shape: "loaf", col: "#c98a45", desc: "+10 health" },
+  { id: "soup", name: "Canned Soup", price: 30, kind: "food", hp: 14, icon: "🥫", place: "pantry", shape: "can", col: "#c8253a", col2: "#f4f1ea", desc: "+14 health" },
+  { id: "pbutter", name: "Peanut Butter", price: 45, kind: "food", hp: 12, icon: "🥜", place: "pantry", shape: "jar", col: "#a86a2e", col2: "#c8253a", desc: "+12 health" },
+  { id: "apple", name: "Apple", price: 15, kind: "food", hp: 6, icon: "🍎", place: "fruit", shape: "round", col: "#c8253a", desc: "+6 health" },
+  { id: "banana", name: "Bananas", price: 20, kind: "food", hp: 8, icon: "🍌", place: "fruit", shape: "banana", col: "#f2d43a", desc: "+8 health" },
+  { id: "orange", name: "Orange", price: 15, kind: "food", hp: 6, icon: "🍊", place: "fruit", shape: "round", col: "#ff8a1f", desc: "+6 health" },
+  { id: "grapes", name: "Grapes", price: 35, kind: "food", hp: 8, bites: 4, icon: "🍇", place: "fruit", shape: "grapes", col: "#6b3a8c", desc: "+8 health" },
+  { id: "tp", name: "Toilet Paper", price: 40, kind: "use", icon: "🧻", place: "bath", shape: "roll", col: "#f7f7f5", use: "Bathroom stocked up" },
+  { id: "shampoo", name: "Shampoo", price: 45, kind: "use", icon: "🧴", place: "bath", shape: "bottle", col: "#7fb8d9", use: "Fresh, shiny hair" },
+  { id: "toothpaste", name: "Toothpaste", price: 25, kind: "use", icon: "🪥", place: "bath", shape: "tube", col: "#f4f6f8", col2: "#2f6fd1", use: "Minty fresh" },
+  { id: "soap", name: "Bar Soap", price: 15, kind: "use", icon: "🧼", place: "bath", shape: "block", col: "#f2a0b8", use: "Squeaky clean" },
+  { id: "detergent", name: "Laundry Detergent", price: 60, kind: "use", icon: "🧺", place: "clean", shape: "jug", col: "#ff8a1f", col2: "#1f5fa8", use: "A load of laundry done" },
+  { id: "dishsoap", name: "Dish Soap", price: 25, kind: "use", icon: "🫧", place: "clean", shape: "bottle", col: "#4caf3a", use: "The dishes are done" },
+  { id: "ptowels", name: "Paper Towels", price: 30, kind: "use", icon: "🧻", place: "clean", shape: "roll", col: "#f7f7f5", use: "Wiped everything down" },
+  { id: "sponge", name: "Sponges", price: 15, kind: "use", icon: "🧽", place: "clean", shape: "block", col: "#f2d43a", col2: "#3c8a3a", use: "Scrubbed the sink" }
+];
+var GROC_BY = Object.fromEntries(GROCERIES.map((g) => [g.id, g]));
+var GPLACE = { fridge: ["🧊", "Fridge"], freezer: ["❄️", "Freezer"], pantry: ["🥫", "Pantry"], fruit: ["🍎", "Fruit bowl"], bath: ["🧴", "Bathroom cabinet"], clean: ["🧽", "Under the sink"] };
+var GSPOT = { fridge: ["fridge", "freezer"], kitchen: ["pantry", "fruit", "clean"], bath: ["bath"] };
+var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...SHOP_MENU, ...ONLINE_MENU, ...GROCERIES.filter((g) => g.kind !== "use")];
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
 var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape");
 var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
@@ -62926,6 +63144,384 @@ var savePocket = () => {
   } catch {
   }
 };
+var GROC_KEY = "osm.groc.v1";
+var BAG_CAP = 8;
+var BAGS_MAX = 6;
+var groc = { hand: [], trunk: [], homes: {}, fx: [] };
+try {
+  const o = JSON.parse(localStorage.getItem(GROC_KEY) || "null");
+  if (o) {
+    const ok = (b) => Array.isArray(b) && b.every((id) => GROC_BY[id]);
+    groc.hand = (o.hand || []).filter(ok).slice(0, BAGS_MAX);
+    groc.trunk = (o.trunk || []).filter(ok).slice(0, 30);
+    groc.homes = o.homes && typeof o.homes === "object" ? o.homes : {};
+  }
+} catch {
+}
+var saveGroc = () => {
+  try {
+    localStorage.setItem(GROC_KEY, JSON.stringify({ hand: groc.hand, trunk: groc.trunk, homes: groc.homes }));
+  } catch {
+  }
+};
+var bagCount = (bags) => bags.reduce((n, b) => n + b.length, 0);
+function grocBuy(id) {
+  const g = GROC_BY[id], s = tillSpot();
+  if (!g) return "Not sold here";
+  if (!s || s.p.kind !== "store32") return "Walk up to one of the checkouts at a Store 32";
+  let bag = groc.hand[groc.hand.length - 1];
+  if (!bag || bag.length >= BAG_CAP) {
+    if (groc.hand.length >= BAGS_MAX) return `Your hands are full (${BAGS_MAX} bags) · take them out to your car first`;
+    groc.hand.push(bag = []);
+  }
+  if (wallet() < g.price) return `Not enough points (${g.price} needed)`;
+  pay(g.price);
+  bag.push(id);
+  saveGroc();
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return `${g.icon} ${g.name} bagged · ${bagCount(groc.hand)} item${bagCount(groc.hand) > 1 ? "s" : ""} in ${groc.hand.length} bag${groc.hand.length > 1 ? "s" : ""}`;
+}
+function trunkNear() {
+  if (!foot || foot.room || foot.anim || mode !== "world" || !player || !player.mesh || W2.dive || player.fly) return null;
+  const hl = player.hl || 2.4, bx = player.x - Math.sin(player.yaw) * (hl + 0.55), bz = player.z - Math.cos(player.yaw) * (hl + 0.55);
+  if (Math.hypot(foot.x - bx, foot.z - bz) > 1.7 || Math.abs(foot.y - (player.y || 0)) > 1.6) return null;
+  return { x: bx, z: bz, y: (player.y || 0) + 0.95 };
+}
+var homeOf = (gid) => groc.homes[gid] || (groc.homes[gid] = {});
+var homeLook = () => foot && !foot.room && garage && garage.myHouseAt ? garage.myHouseAt(foot.x, foot.z, foot.y) : null;
+var storeLook = () => foot && !foot.room && garage && garage.storeNear ? garage.storeNear(foot.x, foot.z, foot.y) : null;
+function grocAction() {
+  if (!foot || foot.anim || foot.down > 0 || foot.atm || foot.mbx || foot.dump || foot.van) return "";
+  const t2 = trunkNear();
+  if (t2 && (groc.hand.length || groc.trunk.length)) return groc.hand.length ? "load" : "unload";
+  if (groc.hand.length && homeLook()) return "putaway";
+  if (storeLook()) return "store";
+  return "";
+}
+var grocIcon = (a) => a === "load" || a === "unload" || a === "putaway" ? "🛍️" : a === "store" ? { fridge: "🧊", kitchen: "🥫", bath: "🧴" }[(storeLook() || {}).spot] || "🥫" : "";
+function grocAct() {
+  const a = grocAction();
+  if (!a) return false;
+  const tap = matchMedia("(pointer:coarse)").matches;
+  if (a === "load") {
+    const t2 = trunkNear(), n = bagCount(groc.hand), nb = groc.hand.length;
+    for (const b of groc.hand) grocFly(b[0], null, t2, true);
+    groc.trunk.push(...groc.hand);
+    groc.hand = [];
+    saveGroc();
+    try {
+      Audio2.door && Audio2.door(true);
+      setTimeout(() => {
+        try {
+          Audio2.door(false);
+        } catch {
+        }
+      }, 650);
+    } catch {
+    }
+    hudMsg(`🛍️ ${nb} BAG${nb > 1 ? "S" : ""} IN THE TRUNK · ${n} ITEMS · DRIVE HOME AND TAKE THEM OUT`, 2400);
+    return true;
+  }
+  if (a === "unload") {
+    const t2 = trunkNear(), take = groc.trunk.splice(0, BAGS_MAX);
+    groc.hand.push(...take);
+    saveGroc();
+    for (const b of take) grocFly(b[0], t2, null, false);
+    try {
+      Audio2.door && Audio2.door(true);
+      setTimeout(() => {
+        try {
+          Audio2.door(false);
+        } catch {
+        }
+      }, 650);
+    } catch {
+    }
+    hudMsg(`🛍️ GOT ${take.length} BAG${take.length > 1 ? "S" : ""} OUT OF THE TRUNK${groc.trunk.length ? ` · ${groc.trunk.length} STILL IN THERE` : ""} · ${homeLook() ? "PUT THEM AWAY" : "CARRY THEM INSIDE YOUR HOUSE"}`, 2600);
+    return true;
+  }
+  if (a === "putaway") {
+    const o = homeLook();
+    return grocPutAway(o.rec.i);
+  }
+  if (a === "store") {
+    const s = storeLook();
+    if (s) return grocPanel(s);
+  }
+  return false;
+}
+function grocPutAway(gid) {
+  const H2 = homeOf(gid), got = {};
+  let n = 0;
+  for (const b of groc.hand) for (const id of b) {
+    const g = GROC_BY[id];
+    if (!g) continue;
+    const P = H2[g.place] || (H2[g.place] = {});
+    P[id] = (P[id] || 0) + 1;
+    got[g.place] = (got[g.place] || 0) + 1;
+    n++;
+  }
+  groc.hand = [];
+  saveGroc();
+  try {
+    Audio2.chime(5);
+  } catch {
+  }
+  const parts = Object.keys(GPLACE).filter((k) => got[k]).map((k) => `${GPLACE[k][0]} ${GPLACE[k][1].toUpperCase()} +${got[k]}`);
+  hudMsg(`PUT AWAY ${n} ITEM${n > 1 ? "S" : ""} · ${parts.join(" · ")}`, 3200);
+  return true;
+}
+function grocFly(id, from, to, load2) {
+  if (!foot || !myWalker) return;
+  const m = grocBagMesh();
+  scene.add(m);
+  const hand = () => myWalker.d.g.localToWorld(new THREE66.Vector3(-0.3, -0.55, 0.15));
+  groc.fx.push({ m, t: -Math.random() * 0.12, a: from ? new THREE66.Vector3(from.x, from.y, from.z) : hand(), b: to ? new THREE66.Vector3(to.x, to.y, to.z) : null, load: load2 });
+}
+function grocBagMesh() {
+  const g = new THREE66.Group(), paper = FD.gbag || (FD.gbag = new THREE66.MeshStandardMaterial({ color: "#b88a55", roughness: 0.95 })), top = FD.gbag2 || (FD.gbag2 = new THREE66.MeshStandardMaterial({ color: "#4caf3a", roughness: 0.8 })), bread = FD.gbag3 || (FD.gbag3 = new THREE66.MeshStandardMaterial({ color: "#e8c547", roughness: 0.8 }));
+  const b = new THREE66.Mesh(new THREE66.BoxGeometry(0.3, 0.36, 0.18), paper);
+  b.position.y = -0.18;
+  g.add(b);
+  const l = new THREE66.Mesh(new THREE66.BoxGeometry(0.08, 0.12, 0.06), top);
+  l.position.set(-0.06, 0.03, 0);
+  l.rotation.z = 0.2;
+  g.add(l);
+  const c = new THREE66.Mesh(new THREE66.BoxGeometry(0.1, 0.1, 0.07), bread);
+  c.position.set(0.07, 0.01, 0.02);
+  g.add(c);
+  const o = new THREE66.Mesh(new THREE66.BoxGeometry(0.31, 0.03, 0.185), FD.gbag4 || (FD.gbag4 = new THREE66.MeshStandardMaterial({ color: "#c8253a", roughness: 0.9 })));
+  o.position.y = -0.1;
+  g.add(o);
+  g.traverse((q) => {
+    if (q.isMesh) q.castShadow = true;
+  });
+  return g;
+}
+function grocStep(dt) {
+  for (let i = groc.fx.length - 1; i >= 0; i--) {
+    const f = groc.fx[i];
+    f.t += dt;
+    const k2 = Math.max(0, Math.min(1, f.t / 0.45)), e = k2 * k2 * (3 - 2 * k2);
+    const b = f.b || (myWalker ? myWalker.d.g.localToWorld(new THREE66.Vector3(-0.3, -0.55, 0.15)) : f.a);
+    f.m.position.lerpVectors(f.a, b, e);
+    f.m.position.y += Math.sin(Math.PI * e) * 0.35;
+    f.m.rotation.y += dt * 3;
+    if (f.t >= 0.45) {
+      scene.remove(f.m);
+      groc.fx.splice(i, 1);
+    }
+  }
+  const n = foot && myWalker && !vr.presenting ? groc.hand.length : 0;
+  if (!groc.held) groc.held = [];
+  while (groc.held.length < Math.min(2, n)) groc.held.push(grocBagMesh());
+  groc.held.forEach((m, i) => {
+    const want = i < n && !(i === 1 && duffel.mesh && duffel.mesh.parent);
+    if (!want) {
+      if (m.parent) m.parent.remove(m);
+      return;
+    }
+    if (m.parent !== myWalker.d.g) myWalker.d.g.add(m);
+    m.position.set(i ? 0.34 : -0.34, -0.6, 0.06);
+    m.rotation.set(0, 0, i ? -0.06 : 0.06);
+    m.scale.setScalar(n > 2 && i === 0 ? 1.25 : 1);
+  });
+  const a = grocAction(), k = a + (a === "store" ? (storeLook() || {}).spot : "");
+  if (k !== groc.was) {
+    groc.was = k;
+    const tap = matchMedia("(pointer:coarse)").matches, btn = tap ? "TAP " + (grocIcon(a) || "🛍️") : "PRESS B";
+    if (a === "load") hudMsg(`🚗 THE TRUNK · ${btn} TO PUT YOUR BAGS IN`, 2e3);
+    else if (a === "unload") hudMsg(`🚗 THE TRUNK · ${groc.trunk.length} BAG${groc.trunk.length > 1 ? "S" : ""} · ${btn} TO TAKE THEM OUT`, 2e3);
+    else if (a === "putaway") hudMsg(`🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
+    else if (a === "store") {
+      const s = storeLook();
+      if (s) hudMsg(`${GSPOT[s.spot].map((p) => GPLACE[p][0] + " " + GPLACE[p][1].toUpperCase()).join(" · ")} · ${btn} TO OPEN`, 1800);
+    }
+  }
+}
+var grocEl = null;
+var grocAt = null;
+function grocPanel(s) {
+  if (vr.presenting) {
+    hudMsg("TAKE THE HEADSET OFF TO LOOK IN THERE", 2e3);
+    return true;
+  }
+  grocAt = s;
+  if (!grocEl) {
+    grocEl = document.createElement("div");
+    grocEl.id = "grocUi";
+    grocEl.className = "closet-ui";
+    grocEl.hidden = true;
+    grocEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-gr-title></b><small data-gr-sub></small></div><button class="primary" data-closet-done>Close</button></div><div class="closet-body gr-body"></div></div>';
+    document.body.appendChild(grocEl);
+    for (const ev of ["pointerdown", "touchstart", "wheel"]) grocEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    grocEl.querySelector("[data-closet-done]").onclick = () => {
+      Audio2.click();
+      grocClose();
+    };
+    grocEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-gr]");
+      if (!b || !grocAt) return;
+      const [op, place, id] = b.dataset.gr.split(":");
+      grocTake(op, place, id);
+    });
+  }
+  grocRender();
+  grocEl.hidden = false;
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  try {
+    phoneScr && phoneScr.open_ && phoneScr.close();
+  } catch {
+  }
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function grocRender() {
+  const s = grocAt, H2 = homeOf(s.gid), places = GSPOT[s.spot], title = { fridge: "🧊 The fridge", kitchen: "🥫 Kitchen cupboards", bath: "🧴 Bathroom cabinet" }[s.spot];
+  grocEl.querySelector("[data-gr-title]").textContent = title;
+  const tot = places.reduce((n, p) => n + Object.values(H2[p] || {}).reduce((a, b) => a + b, 0), 0);
+  grocEl.querySelector("[data-gr-sub]").textContent = tot ? `${tot} thing${tot > 1 ? "s" : ""} in here · food goes in your hand to eat, or in your pocket for later` : "Empty · buy groceries at a Store 32, bring them home in the trunk and put them away";
+  grocEl.querySelector(".gr-body").innerHTML = places.map((p) => {
+    const P = H2[p] || {}, ids = GROCERIES.filter((g) => P[g.id] > 0);
+    return `<h4 class="gr-h">${GPLACE[p][0]} ${GPLACE[p][1]} <small>${ids.length ? ids.reduce((n, g) => n + P[g.id], 0) + " items" : "empty"}</small></h4><div class="gr-shelf${ids.length ? "" : " empty"}">${ids.length ? ids.map((g) => `<div class="gr-item"><i>${g.icon}</i><b>${g.name}<small>×${P[g.id]}${g.desc ? " · " + g.desc : ""}</small></b><span>${g.kind === "use" ? `<button class="primary" data-gr="use:${p}:${g.id}">Use</button>` : `<button class="primary" data-gr="eat:${p}:${g.id}">${g.kind === "drink" ? "Drink" : "Eat"}</button><button class="ghost sm" data-gr="pocket:${p}:${g.id}">Pocket</button>`}</span></div>`).join("") : '<p class="note">Nothing in here yet.</p>'}</div>`;
+  }).join("");
+}
+function grocTake(op, place, id) {
+  const H2 = homeOf(grocAt.gid), P = H2[place], g = GROC_BY[id];
+  if (!P || !(P[id] > 0) || !g) return;
+  P[id]--;
+  if (!P[id]) delete P[id];
+  saveGroc();
+  if (op === "use") {
+    try {
+      Audio2.chime(3);
+    } catch {
+    }
+    if (g.id === "shampoo" || g.id === "soap") W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + 3);
+    toast(`${g.icon} ${g.use}`, 1600);
+    grocRender();
+    return;
+  }
+  if (op === "pocket") {
+    food.pocket.push(id);
+    savePocket();
+    try {
+      Audio2.click();
+    } catch {
+    }
+    toast(`${g.icon} ${g.name} in your pocket`, 1400);
+    grocRender();
+    return;
+  }
+  if (food.held) food.bag.unshift(food.held);
+  food.held = id;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  grocClose();
+  hudMsg(`${g.icon} ${g.name.toUpperCase()} · ${matchMedia("(pointer:coarse)").matches ? "TAP " + g.icon : "PRESS E"} TO ${g.kind === "drink" ? "DRINK" : "EAT"}`, 2e3);
+}
+function grocClose() {
+  if (!grocEl || grocEl.hidden) return;
+  grocEl.hidden = true;
+  paused = false;
+}
+function grocShape(add2, cyl2, g) {
+  const c = g.col, c2 = g.col2 || "#ffffff";
+  switch (g.shape) {
+    case "carton":
+      add2(new THREE66.BoxGeometry(0.07, 0.17, 0.07), c, 0, 0);
+      add2(new THREE66.BoxGeometry(0.072, 0.05, 0.072), c2, 0, 0.01);
+      add2(new THREE66.BoxGeometry(0.07, 0.03, 4e-3), c, 0, 0.1).rotation.x = 0;
+      add2(cyl2(0.012, 0.012, 0.015, 8), c2, 0.015, 0.095, 0.02);
+      break;
+    case "eggs":
+      add2(new THREE66.BoxGeometry(0.3, 0.06, 0.1), "#c9b38a", 0, 0);
+      for (let i = 0; i < 6; i++) add2(new THREE66.SphereGeometry(0.02, 8, 6), c, -0.11 + i * 0.044, 0.04, 0).scale.set(1, 1.25, 1);
+      break;
+    case "block":
+      add2(new THREE66.BoxGeometry(0.1, 0.05, 0.07), c, 0, 0);
+      if (g.col2) add2(new THREE66.BoxGeometry(0.1, 0.02, 0.071), g.col2, 0, 0.032);
+      break;
+    case "tub":
+      add2(cyl2(0.05, 0.042, 0.08, 16), c, 0, 0);
+      add2(cyl2(0.052, 0.052, 0.01, 16), c2, 0, 0.045);
+      break;
+    case "sandwich": {
+      const w2 = add2(new THREE66.BoxGeometry(0.11, 0.015, 0.11), c, 0, -0.02);
+      w2.rotation.y = 0.785;
+      add2(new THREE66.BoxGeometry(0.112, 0.012, 0.112), "#4caf3a", 0, -6e-3).rotation.y = 0.785;
+      add2(new THREE66.BoxGeometry(0.11, 0.015, 0.11), c, 0, 8e-3).rotation.y = 0.785;
+      break;
+    }
+    case "flat":
+      add2(new THREE66.BoxGeometry(0.22, 0.03, 0.22), c, 0, 0);
+      add2(cyl2(0.08, 0.08, 4e-3, 18), "#f2c14e", 0, 0.017);
+      break;
+    case "bag":
+      add2(new THREE66.BoxGeometry(0.16, 0.2, 0.05), c, 0, 0);
+      add2(new THREE66.BoxGeometry(0.1, 0.06, 0.052), "#d9962f", 0, -0.02);
+      break;
+    case "box":
+      add2(new THREE66.BoxGeometry(0.14, 0.2, 0.05), c, 0, 0);
+      add2(new THREE66.BoxGeometry(0.1, 0.06, 0.052), c2, 0, 0.03);
+      break;
+    case "loaf":
+      add2(new THREE66.BoxGeometry(0.11, 0.09, 0.2), c, 0, 0);
+      add2(new THREE66.BoxGeometry(0.112, 0.03, 0.04), "#1f5fa8", 0, 0.03, 0.09);
+      break;
+    case "can":
+      add2(cyl2(0.035, 0.035, 0.1, 14), c, 0, 0);
+      add2(cyl2(0.0355, 0.0355, 0.04, 14), c2, 0, 0);
+      break;
+    case "jar":
+      add2(cyl2(0.04, 0.04, 0.1, 14), c, 0, 0);
+      add2(cyl2(0.042, 0.042, 0.025, 14), c2, 0, 0.06);
+      break;
+    case "round":
+      add2(new THREE66.SphereGeometry(0.04, 12, 10), c, 0, 0);
+      add2(cyl2(3e-3, 3e-3, 0.02, 5), "#4e3a24", 0, 0.045);
+      break;
+    case "banana":
+      for (let i = 0; i < 3; i++) {
+        const m = add2(cyl2(0.012, 0.012, 0.16, 8), c, -0.02 + i * 0.02, 0, 0);
+        m.rotation.z = 0.5 - i * 0.15;
+      }
+      break;
+    case "grapes":
+      for (let i = 0; i < 10; i++) add2(new THREE66.SphereGeometry(0.016, 8, 6), c, (i * 37 % 5 - 2) * 0.014, 0.04 - Math.floor(i / 3) * 0.022, (i * 13 % 3 - 1) * 0.012);
+      break;
+    case "roll":
+      add2(cyl2(0.05, 0.05, 0.1, 16), c, 0, 0);
+      break;
+    case "bottle":
+      add2(cyl2(0.03, 0.03, 0.15, 12), c, 0, 0);
+      add2(cyl2(0.012, 0.012, 0.03, 8), "#f4f1ea", 0, 0.09);
+      break;
+    case "tube": {
+      const m = add2(new THREE66.BoxGeometry(0.04, 0.16, 0.025), c, 0, 0);
+      add2(cyl2(0.012, 0.012, 0.02, 8), c2, 0, 0.09);
+      void m;
+      break;
+    }
+    case "jug":
+      add2(new THREE66.BoxGeometry(0.12, 0.2, 0.08), c, 0, 0);
+      add2(cyl2(0.02, 0.02, 0.03, 8), c2, 0.03, 0.115);
+      add2(new THREE66.BoxGeometry(0.124, 0.07, 0.082), c2, 0, -0.01);
+      break;
+    default:
+      add2(new THREE66.BoxGeometry(0.1, 0.1, 0.1), c, 0, 0);
+  }
+}
 function wicAt(x, z, pad3 = 0) {
   for (const p of world.pois) {
     if (p.kind !== "wic" && p.kind !== "pizza" || !p.shop || !p.shop.room && (Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30)) continue;
@@ -62983,6 +63579,7 @@ function shopOpen() {
       return true;
     }
   }
+  if (foot && !orderSpot() && !tillSpot() && grocAct()) return true;
   if (foot && !orderSpot() && !tillSpot()) {
     if (bedHere()) return sleepStart();
     if (closetHere()) return closetOpen();
@@ -63191,11 +63788,11 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.textContent !== ic) {
         bb.textContent = ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -63233,7 +63830,8 @@ function foodProp(id) {
     return m;
   };
   const cyl2 = (r0, r1, h, n = 14) => new THREE66.CylinderGeometry(r0, r1, h, n);
-  if (id === "burger" || id === "cheese") {
+  if (GROC_BY[id]) grocShape(add2, cyl2, GROC_BY[id]);
+  else if (id === "burger" || id === "cheese") {
     add2(cyl2(0.052, 0.05, 0.022), "#d9a05b", 0, -0.025);
     add2(cyl2(0.054, 0.054, 0.016), "#5a3220", 0, -6e-3);
     if (id === "cheese") {
@@ -68816,6 +69414,14 @@ function frame(now) {
       }
     }
     try {
+      grocStep(dt);
+    } catch (e) {
+      if (!W2.grocErr) {
+        W2.grocErr = 1;
+        console.error("[overpass] groceries:", e);
+      }
+    }
+    try {
       foodStep(dt);
       vrFoodStep(dt);
       puffStep(dt);
@@ -70457,7 +71063,9 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, get clerks() {
+window.__game = { grocTest: { groc, trunk: () => trunkNear(), buy: (id) => grocBuy(id), act: () => grocAct(), action: () => grocAction(), get el() {
+  return grocEl;
+}, shop: () => s32.shop(), putAway: (gid) => grocPutAway(gid) }, startMichigan: (a) => startMichigan(a), raceMarks, trains, get clerks() {
   return clerks;
 }, roomTo: (p, i) => roomTo(p, i), get denOcc() {
   return W2.denOcc;
