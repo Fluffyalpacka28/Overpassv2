@@ -1058,3 +1058,18 @@ body.uiedit #toasts{z-index:66}
 .gr-item span{display:flex;gap:6px}.gr-item button{min-height:38px;padding:6px 14px;border-radius:999px;font-weight:800;border:0;cursor:pointer;touch-action:manipulation}
 .gr-item .primary{background:var(--accent,#ff5a3c);color:#fff}.gr-item .ghost{background:rgba(255,255,255,.12);color:#fff}
 .s32-groc .s32-good small{opacity:.7}
+/* cracking a bank vault: the wheel you spin */
+#crackUi{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:min(300px,78vw);padding:10px 12px 12px;border-radius:20px;background:rgba(14,14,20,.82);border:1px solid rgba(255,255,255,.14);color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;backdrop-filter:blur(6px);user-select:none;-webkit-user-select:none}
+#crackUi[hidden]{display:none}
+#crackUi .ch{display:flex;align-items:center;justify-content:space-between;width:100%}#crackUi .ch b{font-size:.95rem;letter-spacing:.04em}
+#crackUi .cx{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:999px;width:34px;height:34px;font-size:1rem;cursor:pointer}
+#crackUi .cwrap{position:relative;width:min(190px,48vw);aspect-ratio:1;touch-action:none;cursor:grab}
+#crackUi .cw{width:100%;height:100%;transition:transform .03s linear;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+#crackUi .rim0{fill:#5d6268;stroke:#2c2f33;stroke-width:4}#crackUi .rim{fill:none;stroke:#c9a24a;stroke-width:10}#crackUi .sp line{stroke:#c9a24a;stroke-width:9;stroke-linecap:round}#crackUi .kn circle{fill:#e0bd62;stroke:#8a6a24;stroke-width:3}#crackUi .hub{fill:#c9a24a;stroke:#8a6a24;stroke-width:4}#crackUi .hub2{fill:#6b5220}
+#crackUi .cp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:900;font-size:1rem;color:#1c1d22;pointer-events:none}
+#crackUi .cdir{position:absolute;right:-6px;top:-4px;font-style:normal;font-size:1.6rem;color:#ffd34d;pointer-events:none;animation:cdir 1.2s ease-in-out infinite}
+@keyframes cdir{50%{transform:rotate(40deg)}}
+#crackUi .cb{position:relative;width:100%;height:10px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}#crackUi .cb i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffd34d,#3fd6a0);border-radius:99px}#crackUi .cb s{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.5)}
+#crackUi .cn{opacity:.75;font-size:.72rem;text-align:center}
+#crackUi.hit .cwrap{animation:chit .12s ease-out}@keyframes chit{50%{transform:scale(.96)}}
+#crackUi.slip .cb i{background:linear-gradient(90deg,#ff6a3a,#ff3b30)}#crackUi.slip .cn{color:#ff8a6a;opacity:1}
