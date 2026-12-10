@@ -10753,9 +10753,9 @@ function loadPack() {
   try {
     const v = JSON.parse(localStorage.getItem(PACK) || "null") || {};
     const own = Array.isArray(v.own) ? v.own.filter(handById) : [];
-    return { own, eq: own.includes(v.eq) ? v.eq : "" };
+    return { own, eq: own.includes(v.eq) ? v.eq : "", bombs: Math.max(0, Math.min(99, v.bombs | 0)) };
   } catch {
-    return { own: [], eq: "" };
+    return { own: [], eq: "", bombs: 0 };
   }
 }
 function savePack(p) {
@@ -10819,6 +10819,65 @@ function handGunModel(id) {
     box5(0.022, 0.15, 0.03, M2.dark, 0, -0.06, 0.08);
     cyl2(0.016, 0.12, M2.steel, 0, 0.03, 0.2);
     for (let k = 0; k < 4; k++) box5(0.034, 6e-3, 0.012, M2.hole, 0, 0.047, 0.16 + k * 0.025);
+  } else if (id === "knife") {
+    box5(0.025, 0.1, 0.03, M2.dark, 0, -0.02, 0);
+    box5(6e-3, 0.03, 0.14, M2.steel, 0, 0.02, 0.08);
+  } else if (id === "machete") {
+    box5(0.028, 0.11, 0.032, M2.dark, 0, -0.02, 0);
+    box5(6e-3, 0.07, 0.46, M2.steel, 0, 0.03, 0.26);
+  } else if (id === "revolver" || id === "deagle") {
+    box5(0.03, 0.1, 0.035, id === "revolver" ? M2.wood || (M2.wood = new THREE56.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark, 0, -0.04, -0.01);
+    cyl2(0.022, 0.05, M2.steel, 0, 0.025, 0.04, 8);
+    box5(0.028, 0.03, 0.2, id === "revolver" ? M2.steel : M2.dark, 0, 0.035, 0.11);
+    cyl2(8e-3, 0.02, M2.hole, 0, 0.035, 0.21);
+  } else if (id === "sawnoff") {
+    box5(0.035, 0.09, 0.03, M2.wood || (M2.wood = new THREE56.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })), 0, -0.035, -0.02);
+    cyl2(0.013, 0.28, M2.steel, -0.012, 0.03, 0.15);
+    cyl2(0.013, 0.28, M2.steel, 0.012, 0.03, 0.15);
+  } else if (id === "auto12") {
+    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box5(0.05, 0.07, 0.36, M2.dark, 0, 0.02, 0.06);
+    cyl2(0.04, 0.09, M2.dark, 0, -0.04, 0.12, 12);
+    cyl2(0.014, 0.3, M2.steel, 0, 0.04, 0.38);
+    box5(0.04, 0.06, 0.22, M2.dark, 0, -5e-3, -0.2);
+  } else if (id === "carbine" || id === "kalash") {
+    const m = id === "kalash" ? M2.wood || (M2.wood = new THREE56.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark;
+    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box5(0.045, 0.065, 0.36, M2.dark, 0, 0.02, 0.06);
+    box5(0.03, 0.14, 0.04, M2.dark, 0, -0.06, 0.12).rotation.x = id === "kalash" ? -0.35 : 0;
+    cyl2(8e-3, 0.3, M2.steel, 0, 0.035, 0.38);
+    box5(0.04, 0.07, 0.24, m, 0, -5e-3, -0.2);
+    box5(0.04, 0.05, 0.16, m, 0, 5e-3, 0.24);
+  } else if (id === "lmg" || id === "minigun") {
+    if (id === "minigun") {
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * Math.PI * 2;
+        cyl2(9e-3, 0.62, M2.steel, Math.cos(a) * 0.03, 0.06 + Math.sin(a) * 0.03, 0.42);
+      }
+      cyl2(0.06, 0.2, M2.dark, 0, 0.06, 0.08, 12);
+      box5(0.12, 0.12, 0.14, M2.olive, 0.08, -0.03, -0.05);
+    } else {
+      box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+      box5(0.06, 0.08, 0.42, M2.dark, 0, 0.025, 0.08);
+      box5(0.08, 0.09, 0.1, M2.olive, 0.05, -0.02, 0.1);
+      cyl2(0.012, 0.4, M2.steel, 0, 0.04, 0.48);
+      box5(0.04, 0.07, 0.24, M2.dark, 0, -5e-3, -0.22);
+    }
+  } else if (id === "sniper") {
+    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box5(0.05, 0.065, 0.5, M2.dark, 0, 0.02, 0.08);
+    cyl2(0.011, 0.6, M2.steel, 0, 0.035, 0.62);
+    cyl2(0.026, 0.26, M2.dark, 0, 0.1, 0.1);
+    box5(0.045, 0.08, 0.3, M2.dark, 0, -5e-3, -0.28);
+  } else if (id === "gl") {
+    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    cyl2(0.05, 0.12, M2.dark, 0, 0.03, 0.08, 10);
+    cyl2(0.028, 0.34, M2.olive, 0, 0.04, 0.3);
+    box5(0.04, 0.06, 0.24, M2.dark, 0, -5e-3, -0.18);
+  } else if (id === "sticky") {
+    box5(0.09, 0.05, 0.06, M2.olive, 0, 0, 0.05);
+    const l = box5(0.015, 0.015, 0.015, M2.red || (M2.red = new THREE56.MeshBasicMaterial({ color: "#ff2020" })), 0, 0.03, 0.06);
+    l.castShadow = false;
   } else if (id === "rpg") {
     cyl2(0.06, 1, M2.olive, 0, 0.12, 0.12, 14);
     cyl2(0.064, 0.12, M2.dark, 0, 0.12, 0.6, 14);
@@ -10976,12 +11035,25 @@ var init_weapons = __esm({
       { id: "pump", name: "Pump Shotgun", price: 2800, fx: "shot", cd: 0.95, dmg: 5, pellets: 8, speed: 220, life: 0.3, spread: 0.08, desc: "Devastating close up" },
       { id: "rifle", name: "Marksman Rifle", price: 4200, fx: "mg", cd: 1, dmg: 30, speed: 560, life: 1.3, spread: 15e-4, desc: "Slow, precise, hits hard far away" },
       { id: "rpg", name: "Rocket Launcher", price: 7e3, fx: "rocket", cd: 1.8, dmg: 34, splash: 7, speed: 80, life: 3.2, desc: "On your shoulder. Big bang" },
+      { id: "knife", name: "Switchblade", price: 250, melee: true, mult: 1.45, reach: 0.25, desc: "Quick and quiet" },
+      { id: "machete", name: "Machete", price: 700, melee: true, mult: 2.3, reach: 0.55, desc: "Big swings, big hits" },
+      { id: "revolver", name: "Heavy Revolver", price: 1600, fx: "mg", cd: 0.62, dmg: 19, speed: 320, life: 0.9, spread: 4e-3, desc: "Six heavy rounds, slow to fire" },
+      { id: "deagle", name: "Desert Hawk .50", price: 2400, fx: "mg", cd: 0.42, dmg: 15, speed: 330, life: 0.9, spread: 6e-3, desc: "A hand cannon" },
+      { id: "sawnoff", name: "Sawed-Off Shotgun", price: 1800, fx: "shot", cd: 0.8, dmg: 5, pellets: 10, speed: 200, life: 0.22, spread: 0.12, desc: "Point-blank only, and nasty with it" },
+      { id: "auto12", name: "Assault Shotgun", price: 5200, fx: "shot", cd: 0.32, dmg: 4.5, pellets: 7, speed: 220, life: 0.3, spread: 0.075, auto: true, desc: "Hold to keep pumping out buckshot" },
+      { id: "carbine", name: "Carbine Rifle", price: 4800, fx: "mg", cd: 0.11, dmg: 6.5, speed: 420, life: 1, spread: 0.012, auto: true, desc: "Accurate automatic rifle" },
+      { id: "kalash", name: "Kalash Assault Rifle", price: 4400, fx: "mg", cd: 0.1, dmg: 7, speed: 400, life: 1, spread: 0.02, auto: true, desc: "Kicks hard, hits hard" },
+      { id: "lmg", name: "Combat MG", price: 8500, fx: "mg", cd: 0.075, dmg: 5.5, speed: 400, life: 1, spread: 0.03, auto: true, desc: "A belt of ammo that never ends" },
+      { id: "sniper", name: "Heavy Sniper", price: 9e3, fx: "mg", cd: 1.6, dmg: 62, speed: 850, life: 1.6, spread: 5e-4, desc: "One shot, one car" },
+      { id: "gl", name: "Grenade Launcher", price: 9500, fx: "rocket", cd: 1.1, dmg: 26, splash: 6, speed: 55, life: 2.2, desc: "Lobs grenades that go off on impact" },
+      { id: "minigun", name: "Minigun", price: 25e3, fx: "mg", cd: 0.04, dmg: 3.6, speed: 380, life: 0.9, spread: 0.035, auto: true, desc: "Absurd. Hold to shred" },
+      { id: "sticky", name: "Sticky Bombs", price: 2500, bomb: true, desc: "A pack of five · throw them, they stick to whatever they hit, then set them all off with 💥" },
       // not sold anywhere: only ever turn up in dumpsters
       { id: "uzi", name: "Uzi", price: 0, loot: true, fx: "mg", cd: 0.075, dmg: 3.5, speed: 270, life: 0.65, spread: 0.04, auto: true, desc: "Found in a dumpster · hold to spray" },
       { id: "tec9", name: "TEC-9", price: 0, loot: true, fx: "mg", cd: 0.11, dmg: 4.5, speed: 270, life: 0.7, spread: 0.035, auto: true, desc: "Found in a dumpster · hold to fire" }
     ];
     handById = (id) => HAND_WEAPONS.find((w2) => w2.id === id) || null;
-    weaponById = (id) => WEAPONS.find((w2) => w2.id === id) || HAND_WEAPONS.find((w2) => w2.id === id && !w2.melee) || null;
+    weaponById = (id) => WEAPONS.find((w2) => w2.id === id) || HAND_WEAPONS.find((w2) => w2.id === id && !w2.melee && !w2.bomb) || null;
     PACK = "osm.pack.v1";
     MOUNTS = [["roof", "Roof"], ["hood", "Hood"], ["twin", "Twin sides"]];
     num3 = (v, a, b, d) => {
@@ -46529,7 +46601,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09b";
+var GAME_VER = "2026.12.09c";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -52266,6 +52338,22 @@ function blicksCounter() {
 function handBuy(id) {
   const w2 = WPN.handById && WPN.handById(id);
   if (!w2) return "Not sold here";
+  if (w2.bomb) {
+    if (!blicksCounter()) return "Walk up to the counter at the back of a Blick's";
+    if (wallet() < w2.price) return `Not enough points (${w2.price.toLocaleString()} needed)`;
+    pay(w2.price);
+    if (!pack.own.includes(w2.id)) pack.own.push(w2.id);
+    pack.bombs = Math.min(99, (pack.bombs | 0) + 5);
+    pack.eq = w2.id;
+    WPN.savePack(pack);
+    try {
+      Audio2.chime(6);
+      renderBlicks();
+    } catch {
+    }
+    hudMsg(`🧨 +5 STICKY BOMBS · ${pack.bombs} IN YOUR POCKET · −${w2.price.toLocaleString()}`, 2200);
+    return `${pack.bombs} sticky bombs`;
+  }
   if (pack.own.includes(w2.id)) {
     pack.eq = pack.eq === w2.id ? "" : w2.id;
     WPN.savePack(pack);
@@ -52294,6 +52382,8 @@ function handHtml() {
   const list = (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot || pack.own.includes(w2.id)), st = (w2) => w2.melee ? `${Math.round(w2.mult * 100)}% punch damage · longer reach` : `${w2.pellets ? w2.pellets + " × " : ""}${w2.dmg} dmg${w2.splash ? " · blast" : ""} · ${w2.auto ? "automatic" : w2.cd < 0.5 ? "semi-auto" : (1 / w2.cd).toFixed(1) + "/s"}`;
   const rows = list.map((w2) => {
     const own = pack.own.includes(w2.id), on = pack.eq === w2.id;
+    if (w2.bomb) return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic">🧨</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${pack.bombs | 0} in your pocket</small>
+      <div class="av-actions">${own && pack.bombs > 0 ? `<button class="${on ? "cta" : "ghost"} sm" data-hw-eq="${w2.id}">${on ? "In your hand" : "Hold"}</button>` : ""}<button class="cta sm" data-hw-buy="${w2.id}" ${wallet() < w2.price ? "disabled" : ""}>Buy 5 · ${w2.price.toLocaleString()}</button></div></div></div>`;
     return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic">${WICON[w2.id] || "🔫"}</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${st(w2)}</small>
       <div class="av-actions">${own ? `<button class="${on ? "cta" : "ghost"} sm" data-hw-eq="${w2.id}">${on ? "In your hand" : "Hold"}</button>` : `<button class="cta sm" data-hw-buy="${w2.id}" ${wallet() < w2.price ? "disabled" : ""}>Buy · ${w2.price.toLocaleString()}</button>`}</div></div></div>`;
   }).join("");
@@ -52302,7 +52392,7 @@ function handHtml() {
 function bindHand(el) {
   el.querySelectorAll("[data-hw-buy]").forEach((b) => b.onclick = () => {
     const r = handBuy(b.dataset.hwBuy);
-    if (/Not enough/.test(r)) toast(r, 2e3);
+    if (/Not enough|Walk up/.test(r)) toast(r, 2e3);
   });
   el.querySelectorAll("[data-hw-eq]").forEach((b) => b.onclick = () => {
     pack.eq = pack.eq === b.dataset.hwEq ? "" : b.dataset.hwEq;
@@ -52699,7 +52789,12 @@ var police = (() => {
         W2.score -= fine;
         W2.combo = 0;
         player.vx = player.vz = 0;
-        hudMsg(fine ? `BUSTED · −${fine}` : "BUSTED", 2600);
+        const lost = Math.floor(duffel.c || 0);
+        if (lost) {
+          duffel.c = 0;
+          saveDuffel();
+        }
+        hudMsg((fine ? `BUSTED · −${fine}` : "BUSTED") + (lost ? ` · THEY TOOK THE $${lost.toLocaleString()} IN YOUR BAG` : ""), 2600);
         Audio2.beep && Audio2.beep(false);
         camShake = 0.2;
         if (autoDrive) setAutoDrive(false, true);
@@ -55792,7 +55887,11 @@ function meDown() {
     player.vz *= 0.3;
   }
   if (autoDrive) setAutoDrive(false, true);
-  hudMsg("💀 WASTED" + (fine ? ` · −$${fine.toLocaleString()}` : ""), 3200);
+  hudMsg("💀 WASTED" + (fine ? ` · −$${fine.toLocaleString()}` : "") + (duffel.c > 0 ? ` · THE BAG'S $${Math.floor(duffel.c).toLocaleString()} IS GONE` : ""), 3200);
+  if (duffel.c > 0) {
+    duffel.c = 0;
+    saveDuffel();
+  }
 }
 function hurt(amount) {
   if (mode !== "world" || W2.spawning || paused || amount < 0.5 || ride?.riding) return;
@@ -56534,6 +56633,7 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyF" && mode === "world" && !paused) useGasCan();
   if (e.code === "KeyX" && mode === "world" && gps.active) clearGps(true);
+  if (e.code === "Digit5" && mode === "world" && !paused && !e.repeat) detonate();
   if (e.code === "KeyN" && mode === "world") {
     S.infNitro = !S.infNitro;
     renderSettings();
@@ -56616,6 +56716,15 @@ addEventListener("blur", () => {
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) run.addEventListener(ev, () => {
       run.classList.remove("on");
       touchKeys.fRun = false;
+    });
+  }
+  {
+    const bb = $("#boomBtn");
+    if (bb) bb.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      Audio2.init();
+      detonate();
     });
   }
   const atk = $("#fAtk");
@@ -58813,7 +58922,7 @@ var VAN_DOOR_OPEN = 2.5;
 var WEED_PAY = 140;
 var WEED_K = 0.35;
 var VAN_SLOTS = [[-0.36, -2.32, 0], [0, -2.32, 0], [0.36, -2.32, 0], [-0.18, -2.02, 0], [0.18, -2.02, 0], [-0.18, -2.32, 1], [0.18, -2.32, 1]];
-var duffel = { n: 0, w: 0, mesh: null };
+var duffel = { n: 0, w: 0, c: 0, mesh: null };
 var vanCargos = /* @__PURE__ */ new Set();
 var brickTex = null;
 function brickTexture() {
@@ -59291,7 +59400,7 @@ function vanCargoStep(dt) {
       hudMsg(`🚐 A WHITE VAN · ${c.a.disabled ? "GO ROUND THE BACK" + (vr.presenting ? " AND OPEN IT" : matchMedia("(pointer:coarse)").matches ? " · 🎒" : " · B") : "RAM IT OR SHOOT IT TILL IT STOPS"}`, 2400);
     }
   }
-  const want = !!(foot && myWalker && (duffel.n + duffel.w > 0 || foot.van || vr.presenting && vrVan[0].c));
+  const want = !!(foot && myWalker && (duffel.n + duffel.w > 0 || duffel.c > 0 || foot.van || vr.presenting && vrVan[0].c));
   if (want) {
     const m = duffelMesh();
     if (m.parent !== myWalker.d.g) {
@@ -59801,12 +59910,14 @@ var saveStash = () => {
 try {
   duffel.n = Math.max(0, Math.min(99, +localStorage.getItem(DUFFEL_KEY) || 0));
   duffel.w = Math.max(0, Math.min(99, +localStorage.getItem("osm.duffelw.v1") || 0));
+  duffel.c = Math.max(0, Math.min(1e6, +localStorage.getItem("osm.duffelc.v1") || 0));
 } catch {
 }
 var saveDuffel = () => {
   try {
     localStorage.setItem(DUFFEL_KEY, String(duffel.n));
     localStorage.setItem("osm.duffelw.v1", String(duffel.w));
+    localStorage.setItem("osm.duffelc.v1", String(duffel.c | 0));
   } catch {
   }
 };
@@ -60150,6 +60261,13 @@ function dealStep(dt) {
 function stashStep(dt) {
   stashVisStep();
   dealStep(dt);
+  if (duffel.c > 0 && garage) for (const g of garage.mine) {
+    const o = garage.objs.get("me:" + g.i);
+    if (o && garage.insideOf(o, foot ? foot.x : player.x, foot ? foot.z : player.z)) {
+      bankBag("garage");
+      break;
+    }
+  }
   if (W2.stashRun && garage && carrying()) {
     const g = garage.mine.find((x) => x.i === W2.stashRun), o = g && garage.objs.get("me:" + g.i);
     if (o && garage.insideOf(o, foot ? foot.x : player.x, foot ? foot.z : player.z) && (foot || Math.abs(player.speed || 0) < 3)) stashStore({ g, o });
@@ -60434,19 +60552,19 @@ function roomClamp() {
 }
 var shopW = (p, a, b) => [p.x + a * Math.cos(p.yaw) + b * Math.sin(p.yaw), p.z - a * Math.sin(p.yaw) + b * Math.cos(p.yaw)];
 function atTill() {
-  if (!foot || !S.police) return null;
+  if (!foot) return null;
   const s = shopAt(foot.x, foot.z, 0.2);
   if (!s || s.p.kind === "store32") return null;
   const [tx2, tz] = shopW(s.p, s.sh.till[0], s.sh.till[1]);
   return Math.hypot(foot.x - tx2, foot.z - tz) < 2.2 ? s : null;
 }
 function tryRob() {
-  if (!S.police) return false;
   const s = atTill();
   if (!s) return false;
-  const k = s.p.key, now = Date.now();
+  const k = s.p.key, now = Date.now(), r = REG.get(k);
+  if (r && r.cash > 0) return bagGrab(r, "THE REGISTER");
   if (robbed[k] && now - robbed[k] < ROB_REFILL) {
-    hudMsg(`THE TILL'S EMPTY · BACK IN ${Math.ceil((ROB_REFILL - (now - robbed[k])) / 6e4)} MIN`, 1800);
+    hudMsg(`THE REGISTER'S EMPTY · BACK IN ${Math.ceil((ROB_REFILL - (now - robbed[k])) / 6e4)} MIN`, 1800);
     return true;
   }
   robbed[k] = now;
@@ -60454,20 +60572,410 @@ function tryRob() {
     sessionStorage.setItem(ROB_KEY, JSON.stringify(robbed));
   } catch {
   }
-  const take = 300 + Math.round(Math.random() * 9) * 100 + (footWeapon() ? 300 : 0);
-  W2.score += take;
-  police.crime("rob");
+  const cash = 300 + Math.round(Math.random() * 9) * 100 + (footWeapon() ? 300 : 0);
+  const ck = clerks.get(k + "#0");
+  if (ck) ck.scared = Math.max(ck.scared, 9);
+  regOpen(k, s.p, s.sh, 0, cash);
+  heat("rob");
   try {
-    Audio2.chime(7);
+    Audio2.chime(5);
   } catch {
   }
-  camShake = Math.max(camShake, 0.15);
-  hudMsg(`TILL ROBBED · +${take} · ★ THE POLICE HAVE BEEN CALLED`, 2800);
-  const ck = clerks.get(k + "#0");
-  if (ck) {
-    ck.scared = 6;
+  camShake = Math.max(camShake, 0.12);
+  hudMsg(`💰 THE CLERK POPS THE REGISTER OPEN · ${matchMedia("(pointer:coarse)").matches ? "💰" : "J"} AGAIN TO BAG THE CASH${S.police ? " · ★" : ""}`, 2800);
+  return true;
+}
+var BAG_MAX = 6e4;
+var STICKY_MAX = 5;
+var REG = /* @__PURE__ */ new Map();
+var heat = (kind, k) => {
+  if (S.police) try {
+    police.crime(kind, k);
+  } catch {
+  }
+};
+var regM = null;
+var regMats = () => regM || (regM = {
+  tray: new THREE66.MeshStandardMaterial({ color: "#2a2c30", metalness: 0.5, roughness: 0.5 }),
+  bill: new THREE66.MeshStandardMaterial({ color: "#6f9a5a", roughness: 0.85 }),
+  band: new THREE66.MeshStandardMaterial({ color: "#efe6c8", roughness: 0.7 }),
+  coin: new THREE66.MeshStandardMaterial({ color: "#c9a24a", metalness: 0.8, roughness: 0.3 }),
+  wrap: new THREE66.MeshStandardMaterial({ color: "#7ea86a", roughness: 0.35, metalness: 0.1 }),
+  steel: new THREE66.MeshStandardMaterial({ color: "#9aa1a8", metalness: 0.8, roughness: 0.35 }),
+  bomb: new THREE66.MeshStandardMaterial({ color: "#4a5240", roughness: 0.7 }),
+  led: new THREE66.MeshBasicMaterial({ color: "#ff1a1a" })
+});
+function regOpen(key, p, SH7, idx, cash, bank = false) {
+  const old = REG.get(key);
+  if (old) {
+    scene.remove(old.g);
+    REG.delete(key);
+  }
+  const cl3 = Array.isArray(SH7.clerk[0]) ? SH7.clerk[Math.min(idx, SH7.clerk.length - 1)] : SH7.clerk, tl = Array.isArray(SH7.till[0]) ? SH7.till[Math.min(idx, SH7.till.length - 1)] : SH7.till;
+  const [cx, cz] = shopW(p, cl3[0], cl3[1]), [tx2, tz] = shopW(p, tl[0], tl[1]), k = bank ? 0.4 : 0.42, x = cx + (tx2 - cx) * k, z = cz + (tz - cz) * k, M2 = regMats();
+  const g = new THREE66.Group(), drawer = new THREE66.Group();
+  g.add(drawer);
+  g.position.set(x, (SH7.y || 0) + (bank ? 1.22 : 1.14), z);
+  g.rotation.y = Math.atan2(tx2 - cx, tz - cz);
+  const tray = new THREE66.Mesh(new THREE66.BoxGeometry(0.44, 0.07, 0.36), M2.tray);
+  drawer.add(tray);
+  const n = Math.max(2, Math.min(8, Math.round(cash / (bank ? 500 : 180)))), bundles = [];
+  for (let i = 0; i < n; i++) {
+    const b = new THREE66.Mesh(new THREE66.BoxGeometry(0.075, 0.025, 0.16), M2.bill);
+    b.position.set(-0.15 + i % 4 * 0.1, 0.048 + Math.floor(i / 4) * 0.026, 0.06);
+    drawer.add(b);
+    const band = new THREE66.Mesh(new THREE66.BoxGeometry(0.078, 0.027, 0.03), M2.band);
+    band.position.copy(b.position);
+    drawer.add(band);
+    bundles.push(b, band);
+  }
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE66.Mesh(new THREE66.CylinderGeometry(0.03, 0.03, 0.03, 10), M2.coin);
+    c.position.set(-0.15 + i * 0.1, 0.035, -0.12);
+    drawer.add(c);
+  }
+  scene.add(g);
+  REG.set(key, { key, p, g, drawer, bundles, cash, t: 0, emptyT: 0 });
+}
+function bagGrab(r, what) {
+  if (duffel.c >= BAG_MAX) {
+    hudMsg(`👜 THE BAG'S FULL ($${BAG_MAX.toLocaleString()}) · GET AWAY WITH IT`, 2e3);
+    return true;
+  }
+  const take = Math.min(r.cash, BAG_MAX - duffel.c);
+  r.cash -= take;
+  duffel.c += take;
+  saveDuffel();
+  W2.lastHeist = { x: r.g.position.x, z: r.g.position.z };
+  W2.bagT = 0;
+  if (r.cash <= 0) {
+    for (const b of r.bundles) b.visible = false;
+    r.emptyT = 25;
+  }
+  try {
+    Audio2.chime(8);
+  } catch {
+  }
+  try {
+    if (vr.presenting) vr.pulse(0.5, 60);
+  } catch {
+  }
+  hudMsg(`👜 +$${take.toLocaleString()} FROM ${what} · $${Math.floor(duffel.c).toLocaleString()} IN THE BAG · ${S.police ? "LOSE THE COPS TO KEEP IT" : "GET CLEAR TO KEEP IT"}`, 2800);
+  return true;
+}
+function bankBag(where) {
+  const c = Math.floor(duffel.c);
+  if (c <= 0) return;
+  W2.score += c;
+  duffel.c = 0;
+  saveDuffel();
+  W2.bagT = 0;
+  try {
+    Audio2.chime(12);
+    setTimeout(() => Audio2.chime(14), 160);
+  } catch {
+  }
+  hudMsg(where === "garage" ? `🏠 COUNTED IT AT YOUR GARAGE · +$${c.toLocaleString()}` : `💵 YOU GOT AWAY WITH IT · +$${c.toLocaleString()}`, 3e3);
+}
+function vaultCart(p, st) {
+  if (p._cart) return p._cart;
+  if (!st.open || !p.L) return null;
+  const M2 = regMats(), g = new THREE66.Group(), [x, z] = shopW(p, p.L.loot[0], p.L.loot[1] + 0.4);
+  g.position.set(x, p.y || 0, z);
+  g.rotation.y = p.yaw;
+  const top = new THREE66.Mesh(new THREE66.BoxGeometry(1.6, 0.05, 0.9), M2.steel);
+  top.position.y = 0.85;
+  g.add(top);
+  const shelf = new THREE66.Mesh(new THREE66.BoxGeometry(1.5, 0.04, 0.8), M2.steel);
+  shelf.position.y = 0.25;
+  g.add(shelf);
+  for (const [sx, sz] of [[-0.75, -0.4], [0.75, -0.4], [-0.75, 0.4], [0.75, 0.4]]) {
+    const l = new THREE66.Mesh(new THREE66.CylinderGeometry(0.025, 0.025, 0.85, 6), M2.steel);
+    l.position.set(sx, 0.43, sz);
+    g.add(l);
+  }
+  const left = st.left ?? 6, meshes = [], stacks = [];
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE66.Mesh(new THREE66.BoxGeometry(0.46, 0.22, 0.34), M2.wrap);
+    m.position.set(-0.5 + i % 3 * 0.5, 0.99 + Math.floor(i / 3) * 0.23, i % 2 ? 0.12 : -0.12);
+    m.visible = i < left;
+    g.add(m);
+    meshes.push(m);
+    const band = new THREE66.Mesh(new THREE66.BoxGeometry(0.47, 0.225, 0.06), M2.band);
+    m.add(band);
+    stacks.push(4e3 + ((p.x * 13 + p.z * 7 + i * 977 | 0) % 9 + 9) % 9 * 500);
+  }
+  scene.add(g);
+  return p._cart = { g, meshes, stacks, left };
+}
+function threatStep(dt, now) {
+  const w2 = foot && footWeapon(), gun = w2 && !w2.melee && !w2.bomb && !foot.down;
+  for (const ck of clerks.values()) {
+    if (ck.fight) {
+      ck.fight.t -= dt;
+      if (ck.fight.t <= 0) {
+        ck.fight.t = 0.75 + Math.random() * 0.3;
+        ck.fight.n--;
+        const sp2 = ck.sp.position, me = foot || player, d2 = Math.hypot(me.x - sp2.x, me.z - sp2.z);
+        try {
+          const mz = new THREE66.Vector3(sp2.x, sp2.y + 1.3, sp2.z), dir = new THREE66.Vector3(me.x - sp2.x, (me.y || 0) + 1.2 - mz.y, me.z - sp2.z).normalize();
+          wfx && wfx.spawn({ w: "pump", x: mz.x, y: mz.y, z: mz.z, dx: dir.x, dy: dir.y, dz: dir.z, vx: 0, vz: 0, n: Math.random() * 1e9 | 0, k: 1 }, false, [mz], 0);
+        } catch {
+        }
+        if (d2 < 18 && Math.random() < 0.7) {
+          if (foot) meHurt(8 + Math.random() * 8);
+          else hurt(6);
+          camShake = Math.max(camShake, 0.2);
+        }
+        if (ck.fight.n <= 0) {
+          ck.fight = null;
+          ck.scared = 10;
+          hudMsg("🙌 THEY'RE OUT OF SHELLS · HANDS UP NOW", 1600);
+        }
+      }
+      continue;
+    }
+    if (!gun) continue;
+    const sp = ck.sp.position, dx = sp.x - foot.x, dz = sp.z - foot.z, d = Math.hypot(dx, dz);
+    if (d > 11 || d < 0.3 || Math.abs(sp.y - (foot.y || 0)) > 3) continue;
+    if (ck.p.shop && ck.p.shop.room && foot.room !== ck.p) continue;
+    let da = Math.atan2(dx, dz) - (foot.body ?? foot.yaw);
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) > (d < 3 ? 0.7 : 0.4)) continue;
+    if (ck.scared > 0 && ck.reactAt && now - ck.reactAt < 25e3) {
+      ck.scared = Math.max(ck.scared, 4);
+      continue;
+    }
+    ck.reactAt = now;
+    const r = Math.random(), den = ck.p.kind === "den";
+    if (r < (den ? 0.62 : 0.8)) {
+      ck.scared = 10;
+      hudMsg(den ? "🙌 THE DEALER PUTS HIS HANDS UP" : "🙌 THE CLERK PUTS THEIR HANDS UP", 1500);
+    } else if (r < (den ? 0.7 : 0.9)) {
+      ck.scared = 10;
+      heat("rob", 2);
+      hudMsg(S.police ? "🚨 HANDS UP, BUT THEY HIT THE SILENT ALARM · ★" : "🙌 HANDS UP (THEY TRIED THE ALARM)", 1800);
+      try {
+        Audio2.beep(true);
+      } catch {
+      }
+    } else {
+      ck.scared = 0;
+      ck.fight = { n: 2 + Math.floor(Math.random() * 2), t: 0.7 };
+      hudMsg(den ? "🔫 THE DEALER PULLS A SHOTGUN!" : "🔫 THE CLERK PULLS A SHOTGUN FROM UNDER THE COUNTER!", 1800);
+    }
+  }
+}
+var stickyGeo = null;
+function throwSticky(o, dir) {
+  if ((pack.bombs | 0) <= 0) {
+    hudMsg("OUT OF STICKY BOMBS · BUY MORE AT BLICK'S", 1800);
+    return;
+  }
+  W2.stickies = W2.stickies || [];
+  if (W2.stickies.length >= STICKY_MAX) {
+    hudMsg(`${STICKY_MAX} ARE ALREADY OUT · 💥 TO SET THEM OFF`, 1800);
+    return;
+  }
+  if (!o) {
+    const h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h);
+    o = new THREE66.Vector3(foot.x + fx * 0.45, (foot.y || 0) + (foot.jy || 0) + 1.45, foot.z + fz * 0.45);
+    dir = new THREE66.Vector3(fx, 0.38, fz);
+    const aim = lockAim();
+    if (aim) {
+      const d = aim.p.clone().sub(o), L = Math.hypot(d.x, d.z);
+      if (L < 30) {
+        dir.set(d.x / L, 0.18 + L * 0.012, d.z / L);
+        foot.body = Math.atan2(d.x, d.z);
+      }
+    }
+  }
+  dir.normalize();
+  const sp = 12, M2 = regMats();
+  stickyGeo = stickyGeo || { b: new THREE66.BoxGeometry(0.2, 0.09, 0.14), l: new THREE66.BoxGeometry(0.035, 0.035, 0.035) };
+  const g = new THREE66.Group(), b = new THREE66.Mesh(stickyGeo.b, M2.bomb), l = new THREE66.Mesh(stickyGeo.l, M2.led);
+  l.position.set(0.05, 0.055, 0);
+  g.add(b, l);
+  g.position.copy(o);
+  scene.add(g);
+  W2.stickies.push({ g, l, x: o.x, y: o.y, z: o.z, vx: dir.x * sp, vy: dir.y * sp, vz: dir.z * sp, stuck: null, t: 0 });
+  pack.bombs--;
+  WPN.savePack(pack);
+  foot.gunT = 0.4;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  hudMsg(`🧨 STICKY BOMB OUT · ${W2.stickies.length} PLACED · ${pack.bombs} LEFT · ${matchMedia("(pointer:coarse)").matches ? "💥" : "5"} TO DETONATE`, 1800);
+}
+function stickyStep(dt) {
+  const L = W2.stickies;
+  if (!L || !L.length) return;
+  for (const s of L) {
+    s.t += dt;
+    s.l.visible = s.t * 2.5 % 1 < 0.35;
+    if (!s.stuck) {
+      s.vy -= 12 * dt;
+      const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, nz = s.z + s.vz * dt;
+      let car = null, a = null;
+      const tryCar = (c, ref) => {
+        if (!car && c && Math.abs(c.x - nx) < 2.6 && Math.abs(c.z - nz) < 2.6 && Math.hypot(c.x - nx, c.z - nz) < 2.1 && ny > (c.y || 0) - 0.2 && ny < (c.y || 0) + 1.9) {
+          car = c;
+          a = ref;
+        }
+      };
+      for (const t2 of W2.traffic) tryCar(t2.car, t2);
+      for (const c of police.cops || []) tryCar(c.car, null);
+      if (foot) tryCar(player, null);
+      if (car) {
+        const cs = Math.cos(car.yaw), sn = Math.sin(car.yaw), dx = nx - car.x, dz = nz - car.z;
+        s.stuck = { car, a, lx: dx * cs - dz * sn, lz: dx * sn + dz * cs, ly: Math.min(1.6, Math.max(0.5, ny - (car.y || 0))) };
+        try {
+          Audio2.click();
+        } catch {
+        }
+      } else if (world.collide(nx, nz, 0.12, ny)) {
+        s.stuck = "wall";
+        s.vx = s.vy = s.vz = 0;
+        try {
+          Audio2.click();
+        } catch {
+        }
+      } else {
+        const gy = world.heightAt(nx, nz);
+        if (ny <= gy + 0.06) {
+          s.x = nx;
+          s.z = nz;
+          s.y = gy + 0.06;
+          s.stuck = "ground";
+        } else {
+          s.x = nx;
+          s.y = ny;
+          s.z = nz;
+        }
+      }
+    } else if (s.stuck.car) {
+      const c = s.stuck.car;
+      if (s.stuck.a && !W2.traffic.includes(s.stuck.a)) {
+        s.stuck = null;
+        s.vx = s.vy = s.vz = 0;
+      } else {
+        const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+        s.x = c.x + s.stuck.lx * cs + s.stuck.lz * sn;
+        s.z = c.z - s.stuck.lx * sn + s.stuck.lz * cs;
+        s.y = (c.y || 0) + s.stuck.ly;
+        s.g.rotation.y = c.yaw;
+      }
+    }
+    s.g.position.set(s.x, s.y, s.z);
+  }
+  const far = foot || player;
+  for (let i = L.length - 1; i >= 0; i--) if (Math.hypot(L[i].x - far.x, L[i].z - far.z) > 900) {
+    scene.remove(L[i].g);
+    L.splice(i, 1);
+  }
+}
+function detonate() {
+  const L = W2.stickies;
+  if (!L || !L.length || mode !== "world" || paused) return false;
+  W2.stickies = [];
+  L.forEach((s, i) => {
+    setTimeout(() => {
+      scene.remove(s.g);
+      stickyBoom(s);
+    }, i * 90);
+  });
+  try {
+    Audio2.beep(true);
+  } catch {
   }
   return true;
+}
+function stickyBoom(s) {
+  const { x, y, z } = s;
+  try {
+    wfx && wfx.splash(x, y + 0.3, z, { id: "rpg", dmg: 85, splash: 9 }, true);
+  } catch {
+  }
+  blast(x, y, z, 6);
+  if (s.stuck && s.stuck.a) try {
+    shootNpc(s.stuck.a, 999);
+  } catch {
+  }
+  if (s.stuck && s.stuck.car === player && !foot) hurt(90);
+  const me = foot || player, d = Math.hypot(me.x - x, me.z - z, (me.y || 0) + 1 - y);
+  if (d < 9) {
+    const k = 1 - d / 9;
+    if (foot) {
+      meHurt(85 * k);
+      foot.down = Math.max(foot.down || 0, 1.2 * k);
+      foot.kvx = (me.x - x) / (d || 1) * 8 * k;
+      foot.kvz = (me.z - z) / (d || 1) * 8 * k;
+      foot.jv = 5 * k;
+      foot.jy = Math.max(foot.jy || 0, 0.01);
+    } else if (!(s.stuck && s.stuck.car === player)) {
+      hurt(70 * k);
+      player.vx += (player.x - x) / (d || 1) * 10 * k;
+      player.vz += (player.z - z) / (d || 1) * 10 * k;
+    }
+  }
+  for (const p of world.pois) {
+    if (Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30) continue;
+    if (p.kind === "den" && Math.hypot(p.x - x, p.z - z) < Math.max(p.L || 16, 10) / 2 + 6) {
+      const st = denOf(p.key);
+      if (!st.boom) denBoom(p);
+    }
+    if (p.kind === "bank" && p.door) {
+      const st = bankOf(p.key);
+      if (!st.open && Math.hypot(p.door.position.x - x, p.door.position.z - z) < 4.5) {
+        st.open = Date.now();
+        st.loot = 0;
+        st.left = null;
+        st.alarm = 0;
+        bankSave();
+        W2.crack = null;
+        heat("rob", 4);
+        hudMsg("💥 YOU BLEW THE VAULT DOOR · GRAB THE CASH", 2600);
+      }
+    }
+  }
+  heat("shotCar");
+}
+function heistStep(dt) {
+  const now = Date.now();
+  for (const [k, r] of REG) {
+    r.t += dt;
+    r.drawer.position.z = Math.min(0.28, r.t * 0.7);
+    if (r.emptyT > 0 && (r.emptyT -= dt) <= 0 || !world.pois.includes(r.p) || Math.hypot(r.g.position.x - player.x, r.g.position.z - player.z) > 200 && !foot) {
+      scene.remove(r.g);
+      r.g.traverse((o) => {
+        if (o.isMesh) o.geometry.dispose();
+      });
+      REG.delete(k);
+    }
+  }
+  for (const p of world.pois) if (p.kind === "bank") {
+    const st = bankState[p.key], open = !!(st && st.open && now - st.open < VAULT_REFILL);
+    if (open && !p._cart && Math.abs(p.x - player.x) < 150 && Math.abs(p.z - player.z) < 150) vaultCart(p, st);
+    if (!open && p._cart) {
+      scene.remove(p._cart.g);
+      p._cart = null;
+    }
+  }
+  if (duffel.c > 0 && !W2.crack) {
+    const me = foot || player, away = !W2.lastHeist || Math.hypot(me.x - W2.lastHeist.x, me.z - W2.lastHeist.z) > 60;
+    if ((!S.police || police.stars === 0) && away) {
+      W2.bagT = (W2.bagT || 0) + dt;
+      if (W2.bagT > 12) bankBag("away");
+    } else W2.bagT = 0;
+  }
+  threatStep(dt, now);
+  stickyStep(dt);
+  const bb = $("#boomBtn");
+  if (bb) {
+    const on = !!(W2.stickies && W2.stickies.length) && mode === "world";
+    if (bb.hidden === on) bb.hidden = !on;
+  }
 }
 var DEN_KEY = "osm.den.v1";
 var DEN_ROB = 3 * 6e4;
@@ -60548,7 +61056,7 @@ function tryDen() {
         }
       }, 500);
     }
-    police.crime("rob", 1.2);
+    heat("rob", 1.2);
     hudMsg(`🏚️ DRUG DEN ROBBED · +$${cash.toLocaleString()}${extra}`, 2600);
     return true;
   }
@@ -60605,7 +61113,7 @@ function denBoom(p) {
     } catch {
     }
   }
-  police.crime("rob", 5);
+  heat("rob", 5);
   hudMsg("💥 DRUG DEN BLOWN UP · GRAB THE CASH AND GO", 3e3);
 }
 function denStep(dt) {
@@ -60661,6 +61169,8 @@ function bankOf(k) {
   if (b.open && Date.now() - b.open > VAULT_REFILL) {
     b.open = 0;
     b.loot = 0;
+    b.left = null;
+    b.alarm = 0;
   }
   return b;
 }
@@ -60669,7 +61179,7 @@ var bankL = (p, x, z) => {
   return [dx * c - dz * sn, dx * sn + dz * c];
 };
 function bankSpot() {
-  if (!foot || !S.police) return null;
+  if (!foot) return null;
   for (const p of world.pois) {
     if (p.kind !== "bank" || !p.L || Math.abs(p.x - foot.x) > 30 || Math.abs(p.z - foot.z) > 30) continue;
     const [lx, lz] = bankL(p, foot.x, foot.z), L = p.L, st = bankOf(p.key);
@@ -60678,43 +61188,44 @@ function bankSpot() {
       if (Math.hypot(lx - tx2, lz - tz) < 1.35) return { p, kind: "till", k };
     }
     if (!st.open && Math.hypot(lx - L.vaultStand[0], lz - L.vaultStand[1]) < 1.9) return { p, kind: "vault" };
-    if (st.open && Math.hypot(lx - L.loot[0], lz - L.loot[1]) < 2.4) return { p, kind: "loot" };
+    if (st.open && Math.hypot(lx - L.loot[0], lz - L.loot[1]) < 2.6) return { p, kind: "loot" };
   }
   return null;
 }
 function tryBank() {
-  if (!S.police) return false;
   const b = bankSpot();
   if (!b) return false;
   const p = b.p, st = bankOf(p.key), now = Date.now(), nm = (BANKS[p.bb] || BANKS[0]).name;
   if (b.kind === "till") {
+    const rk = p.key + "#t" + b.k, r = REG.get(rk);
+    if (r && r.cash > 0) return bagGrab(r, "THE TELLER'S DRAWER");
     if (st.t[b.k] && now - st.t[b.k] < TELLER_REFILL) {
       hudMsg(`THIS DRAWER'S EMPTY · TRY ANOTHER TELLER`, 1800);
       return true;
     }
     st.t[b.k] = now;
     bankSave();
-    const take = 1500 + Math.round(Math.random() * 25) * 100 + (footWeapon() ? 1e3 : 0);
-    W2.score += take;
-    police.crime("rob", 3.1);
+    const cash = 1500 + Math.round(Math.random() * 25) * 100 + (footWeapon() ? 1e3 : 0);
+    heat("rob", 3.1);
     try {
-      Audio2.chime(7);
+      Audio2.chime(5);
     } catch {
     }
     camShake = Math.max(camShake, 0.15);
     const ck = clerks.get(p.key + "#" + b.k);
-    if (ck) ck.scared = 10;
+    if (ck) ck.scared = 12;
     for (let k = 0; k < 3; k++) {
       const o = clerks.get(p.key + "#" + k);
-      if (o) o.scared = Math.max(o.scared, 6);
+      if (o) o.scared = Math.max(o.scared, 8);
     }
-    hudMsg(`${nm.toUpperCase()} TELLER ROBBED · +$${take.toLocaleString()} · ★★ SILENT ALARM`, 3e3);
+    regOpen(rk, p, p.desk, b.k, cash, true);
+    hudMsg(`💰 ${nm.toUpperCase()} · THE TELLER OPENS THE DRAWER · AGAIN TO BAG IT${S.police ? " · ★★ SILENT ALARM" : ""}`, 3e3);
     return true;
   }
   if (b.kind === "vault") {
     if (W2.crack && W2.crack.p === p) return true;
     W2.crack = { p, t: 0, beep: 0 };
-    police.crime("rob", 4);
+    heat("rob", 4);
     for (let k = 0; k < 3; k++) {
       const o = clerks.get(p.key + "#" + k);
       if (o) o.scared = 30;
@@ -60727,26 +61238,37 @@ function tryBank() {
     return true;
   }
   if (b.kind === "loot") {
-    if (st.loot) {
+    const v = vaultCart(p, st);
+    if (!v || v.left <= 0) {
       hudMsg("THE VAULT IS CLEANED OUT · IT REFILLS IN " + Math.ceil((VAULT_REFILL - (now - st.open)) / 6e4) + " MIN", 2200);
       return true;
     }
-    st.loot = now;
+    if (duffel.c >= BAG_MAX) {
+      hudMsg(`👜 THE BAG'S FULL ($${BAG_MAX.toLocaleString()}) · GET OUT AND LOSE THE COPS`, 2200);
+      return true;
+    }
+    const take = Math.min(v.stacks[v.left - 1], BAG_MAX - duffel.c);
+    v.left--;
+    v.meshes[v.left].visible = false;
+    st.left = v.left;
+    if (!v.left) st.loot = now;
     bankSave();
-    const take = 18e3 + Math.round(Math.random() * 27) * 1e3;
-    W2.score += take;
-    police.crime("rob", 10);
+    duffel.c += take;
+    saveDuffel();
+    if (!st.alarm) {
+      st.alarm = 1;
+      heat("rob", 10);
+    } else heat("rob", 1);
     try {
-      Audio2.chime(12);
-      setTimeout(() => Audio2.chime(14), 180);
+      Audio2.chime(10 + Math.min(4, 6 - v.left));
     } catch {
     }
-    camShake = Math.max(camShake, 0.3);
+    camShake = Math.max(camShake, 0.12);
     try {
-      if (vr.presenting) vr.pulse(0.8, 120);
+      if (vr.presenting) vr.pulse(0.6, 90);
     } catch {
     }
-    hudMsg(`💰 VAULT LOOTED · +$${take.toLocaleString()} · ★★★★ GET OUT OF THERE`, 3600);
+    hudMsg(`👜 +$${take.toLocaleString()} IN THE BAG · $${Math.floor(duffel.c).toLocaleString()} · ${v.left ? v.left + " STACK" + (v.left > 1 ? "S" : "") + " LEFT" : "THAT'S THE LOT · GET OUT"}`, 2600);
     return true;
   }
   return false;
@@ -60775,8 +61297,10 @@ function bankStep(dt) {
         const st = bankOf(p.key);
         st.open = Date.now();
         st.loot = 0;
+        st.left = null;
+        st.alarm = 0;
         bankSave();
-        police.crime("rob", 3);
+        heat("rob", 3);
         try {
           Audio2.thud(1.4);
           Audio2.chime(9);
@@ -60868,7 +61392,7 @@ function footJump() {
 }
 var pack = WPN.loadPack ? WPN.loadPack() : { own: [], eq: "" };
 var footWeapon = () => pack.eq && pack.own.includes(pack.eq) && WPN.handById ? WPN.handById(pack.eq) : null;
-var WICON = { mg: "🔫", shot: "💥", rocket: "🚀", rail: "⚡", mine: "💣", bat: "🏏", pistol: "🔫", smg: "🔫", pump: "💥", rifle: "🎯", rpg: "🚀", uzi: "🔫", tec9: "🔫" };
+var WICON = { mg: "🔫", shot: "💥", rocket: "🚀", rail: "⚡", mine: "💣", bat: "🏏", pistol: "🔫", smg: "🔫", pump: "💥", rifle: "🎯", rpg: "🚀", uzi: "🔫", tec9: "🔫", knife: "🔪", machete: "🗡️", revolver: "🔫", deagle: "🔫", sawnoff: "💥", auto12: "💥", carbine: "🔫", kalash: "🔫", lmg: "🔫", sniper: "🎯", gl: "💣", minigun: "🔫", sticky: "🧨" };
 function cycleFootWeapon() {
   const list = ["", ...pack.own], cur = pack.eq || "", i = list.indexOf(cur);
   pack.eq = list[(i + 1) % list.length];
@@ -60932,6 +61456,15 @@ function vrGunStep(dt, v) {
   vrGun.quaternion.copy(_vgQ).multiply(_vgF);
   if (vr.palmPos) vr.palmPos(h, vrGun.position);
   else h.grip.getWorldPosition(vrGun.position);
+  if (w2.bomb) {
+    const pull2 = (v && v.trigR || 0) > 0.6;
+    if (pull2 && !foot.trigWas) {
+      _vgD.set(0, 0, 1).applyQuaternion(vrGun.quaternion).normalize();
+      throwSticky(vrGun.position.clone(), _vgD.clone());
+    }
+    foot.trigWas = pull2;
+    return;
+  }
   if (w2.melee) return;
   const pull = (v && v.trigR || 0) > 0.6;
   if (pull && (w2.auto || !foot.trigWas)) {
@@ -60962,9 +61495,20 @@ var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross"
 function footAttack() {
   if (foot && foot.anim) return;
   if (!foot || paused || foot.down > 0) return;
+  {
+    const bw = footWeapon();
+    if (bw && bw.bomb && (pack.bombs | 0) > 0) {
+      throwSticky();
+      return;
+    }
+  }
   if (tryRob() || tryBank() || tryDen()) return;
   if (tryOrder()) return;
   const h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h), w2 = footWeapon();
+  if (w2 && w2.bomb) {
+    throwSticky();
+    return;
+  }
   if (w2 && wfx && !w2.melee) {
     if (wfx.cd > 0) return;
     const o = new THREE66.Vector3(foot.x + fx * 0.55 - fz * -0.22, foot.y + foot.jy + (w2.id === "rpg" ? 1.55 : 1.35), foot.z + fz * 0.55 + fx * -0.22);
@@ -66521,7 +67065,7 @@ function updateHud(dt) {
     $("#hTimes").innerHTML = `<div><small>TIME</small>${fmt2(race.time)}</div><div><small>LAST</small>${fmt2(r.lastLap)}</div><div><small>BEST</small>${fmt2(r.bestLap)}</div>`;
     $("#wrong").hidden = !(r.wrongWay > 1.2 && race.started && !r.finished);
   } else if (mode === "world") {
-    $("#hScore").innerHTML = `<small>CASH</small><b>$${Math.floor(W2.score).toLocaleString()}</b>`;
+    $("#hScore").innerHTML = `<small>CASH</small><b>$${Math.floor(W2.score).toLocaleString()}</b>${duffel.c > 0 ? `<small class="bagc">👜 $${Math.floor(duffel.c).toLocaleString()}</small>` : ""}`;
     $("#hDist").innerHTML = `<small>DIST</small><b>${S.units === "kmh" ? (W2.dist / 1e3).toFixed(1) + " km" : (W2.dist / 1609).toFixed(1) + " mi"}</b>`;
     const [la, lo] = world.unproj(player.x, player.z);
     if (world.mw) $("#hTimes").innerHTML = `<div><small>MAP</small>${escapeHtml((W2.modelMap && W2.modelMap.name || "3D map").slice(0, 18))}</div><div><small>X · Z</small>${Math.round(player.x)} · ${Math.round(player.z)}</div>`;
@@ -67104,6 +67648,14 @@ function frame(now) {
       if (!W2.holdErr) {
         W2.holdErr = 1;
         console.warn("[overpass] hold hands:", e);
+      }
+    }
+    try {
+      if (mode === "world") heistStep(dt);
+    } catch (e) {
+      if (!W2.heistErr) {
+        W2.heistErr = 1;
+        console.warn("[overpass] heists:", e);
       }
     }
     try {
@@ -68679,7 +69231,9 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, get screen() {
+window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, REG, detonate: () => detonate(), get pack() {
+  return pack;
+}, duffel, get screen() {
   return screen;
 }, get pedestrians() {
   return pedestrians;
