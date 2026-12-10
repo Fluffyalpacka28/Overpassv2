@@ -21596,6 +21596,15 @@ var GarageSystem = class {
       } else if (o.sigName !== sg) this.rebuildLook(o, r, r.on || "");
     }
   }
+  // standing next to a bed in one of your houses (to sleep in it)
+  bedNear(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec), [lx, lz] = this.toLocal(o, x, z);
+      for (const b of L.props) if (b.k === "bed" && lx > b.x0 - 0.9 && lx < b.x1 + 0.9 && lz > b.z0 - 0.9 && lz < b.z1 + 0.9 && Math.abs(y - (o.y + b.y0)) < 1) return { o, b, cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, top: o.y + b.y1 };
+    }
+    return null;
+  }
   // standing in front of the closet in one of your houses (walk up to it to change how you look)
   closetNear(x, z, y) {
     for (const o of this.objs.values()) {
@@ -46658,7 +46667,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09d";
+var GAME_VER = "2026.12.09e";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -62244,6 +62253,7 @@ function shopOpen() {
     }
   }
   if (foot && !orderSpot() && !tillSpot()) {
+    if (bedHere()) return sleepStart();
     if (closetHere()) return closetOpen();
     if (kioskNear()) return caseStudioOpen();
     const a = atmNear();
@@ -62450,11 +62460,11 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const a = !t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : "", show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.textContent !== ic) {
         bb.textContent = ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -62992,6 +63002,89 @@ var kioskNear = () => kclNear((p, lx, lz) => {
   }
   return null;
 });
+var bedHere = () => {
+  if (!foot || foot.anim || foot.room || foot.down > 0 || !garage || !garage.bedNear) return null;
+  const b = garage.bedNear(foot.x, foot.z, foot.y);
+  if (b && !W2.bedHint) {
+    W2.bedHint = 1;
+    hudMsg(matchMedia("(pointer:coarse)").matches ? "YOUR BED · 🛏️ TO SLEEP" : "YOUR BED · B TO SLEEP", 1800);
+  } else if (!b) W2.bedHint = 0;
+  return b;
+};
+function sleepStart() {
+  const b = bedHere();
+  if (!b || W2.sleep) return false;
+  if (S.timeMode === "real") {
+    hudMsg('THE CLOCK IS ON REAL TIME · SWITCH TIME OF DAY TO "10 MIN DAY/NIGHT" IN SETTINGS TO SLEEP', 3200);
+    return true;
+  }
+  if (police.stars > 0) {
+    hudMsg("YOU CAN'T SLEEP WITH THE COPS AFTER YOU", 1800);
+    return true;
+  }
+  const h = daynight.hour, night = h >= 19 || h < 6, target = night ? 7 / 24 : (h + 4) % 24 / 24, gap = ((target - daynight.t % 1) % 1 + 1) % 1;
+  const [x, z] = garage.toWorld(b.o, b.cx, b.cz);
+  foot.x = x;
+  foot.z = z;
+  foot.sp = 0;
+  foot.jy = 0;
+  foot.y = b.top - 0.1;
+  foot.down = 99;
+  foot.kvx = foot.kvz = 0;
+  let ov = document.getElementById("sleepOv");
+  if (!ov) {
+    ov = document.createElement("div");
+    ov.id = "sleepOv";
+    ov.style.cssText = "position:fixed;inset:0;z-index:31;background:#05060c;opacity:0;pointer-events:none;transition:opacity 1.1s ease;display:grid;place-items:center;color:#cfd6ff;font:700 22px/1.4 Satoshi,system-ui,sans-serif;text-align:center;letter-spacing:.04em";
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div><div style="font-size:54px">💤</div><div id="sleepClock">${clockText2(daynight.t)}</div><small style="opacity:.6;font-size:13px">${night ? "SLEEPING THROUGH THE NIGHT" : "TAKING A NAP"}</small></div>`;
+  requestAnimationFrame(() => {
+    ov.style.opacity = "1";
+  });
+  W2.sleep = { t: 0, gap, left: gap, night, ov };
+  try {
+    Audio2.chime(3);
+  } catch {
+  }
+  return true;
+}
+function sleepStep(dt) {
+  const Z2 = W2.sleep;
+  if (!Z2) return;
+  Z2.t += dt;
+  if (!foot || mode !== "world") {
+    sleepEnd(true);
+    return;
+  }
+  foot.down = 99;
+  foot.sp = 0;
+  if (Z2.t > 1.2 && Z2.left > 0) {
+    const step = Math.min(Z2.left, dt * Z2.gap / 2.6);
+    Z2.left -= step;
+    daynight.t = (daynight.t + step) % 1;
+    const c = document.getElementById("sleepClock");
+    if (c) c.textContent = clockText2(daynight.t);
+  }
+  if (Z2.left <= 0 && Z2.t > 4) sleepEnd(false);
+}
+function sleepEnd(quiet) {
+  const Z2 = W2.sleep;
+  if (!Z2) return;
+  W2.sleep = null;
+  if (Z2.ov) Z2.ov.style.opacity = "0";
+  if (foot) {
+    foot.down = 0.6;
+    W2.me = ME_MAX;
+  }
+  if (!quiet) {
+    hudMsg(Z2.night ? `☀️ GOOD MORNING · ${clockText2(daynight.t)} · FULLY RESTED` : `😴 GOOD NAP · ${clockText2(daynight.t)} · FULLY RESTED`, 3e3);
+    try {
+      Audio2.chime(9);
+    } catch {
+    }
+  }
+}
 var closetHere = () => !!(foot && !foot.anim && !foot.room && (garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y) || fittingHere()));
 var closetEl = null;
 function closetOpen() {
@@ -68177,7 +68270,14 @@ function frame(now) {
   try {
     let lampOn = 0, nightFlash = false;
     if (mode === "world" && daynight) {
-      if (!paused) daynight.update(dt, S.timeMode);
+      if (!paused) {
+        daynight.update(dt, S.timeMode);
+        try {
+          sleepStep(dt);
+        } catch (e) {
+          W2.sleep = null;
+        }
+      }
       const th = daynight.th;
       envT -= dt;
       if (weather && !paused) {
