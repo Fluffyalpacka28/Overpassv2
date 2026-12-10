@@ -26914,6 +26914,8 @@ var World = class {
     this.loading = null;
     this.wayIds = /* @__PURE__ */ new Set();
     this.parkIds = /* @__PURE__ */ new Set();
+    this.portalPending = [];
+    this.portals = [];
     this.trackLines = /* @__PURE__ */ new Map();
     this.trackNodes = /* @__PURE__ */ new Map();
     this.trackIds = /* @__PURE__ */ new Set();
@@ -27247,6 +27249,8 @@ var World = class {
     this.police = [];
     this.farms = [];
     this.parkIds.clear();
+    this.portalPending = [];
+    this.portals = [];
     this.trackLines.clear();
     this.trackNodes.clear();
     this.trackIds.clear();
@@ -27368,6 +27372,8 @@ var World = class {
       for (const id of t2.parks) this.parkIds.delete(id);
       t2.parks = null;
     }
+    this.portalPending = this.portalPending.filter((q) => q.tile !== t2.key);
+    this.portals = this.portals.filter((q) => q.tile !== t2.key);
     if (t2.tracks) {
       for (const id of t2.tracks) this.dropTrack(id);
       t2.tracks = null;
@@ -27421,6 +27427,15 @@ var World = class {
     if (this.mw) {
       this.stepFades();
       return;
+    }
+    if (this.portalPending.length && performance.now() > (this._portalAt || 0)) {
+      this._portalAt = performance.now() + 700;
+      try {
+        this.buildPortals();
+      } catch (e) {
+        console.warn("[overpass] portals", e);
+        this.portalPending = [];
+      }
     }
     this.ground.position.set(x, this.minH - 2.5, z);
     if (this.interiors.length) {
@@ -29576,6 +29591,96 @@ var World = class {
       setTimeout(go, 5e3);
     }
   }
+  // ---------- tunnel portals: where a tunnel's track meets track out in the open, a concrete mouth set into an earth bank ----------
+  // (an end that joins another stretch of tunnel gets none; ends whose neighbours haven't loaded yet wait, then get one anyway)
+  buildPortals() {
+    const now = performance.now(), keep = [], ready = [];
+    for (const q of this.portalPending) {
+      const L = this.trackLines.get(q.id);
+      if (!L) continue;
+      const list = this.trackNodes.get(q.key) || [];
+      let open = false, tun = false;
+      for (const e of list) {
+        if (e.id === q.id) continue;
+        const o = this.trackLines.get(e.id);
+        if (!o) continue;
+        if (o.tunnel) tun = true;
+        else open = true;
+      }
+      if (tun && !open) continue;
+      if (open || now - q.t0 > 8e3) ready.push(q);
+      else keep.push(q);
+    }
+    this.portalPending = keep;
+    const used = /* @__PURE__ */ new Set();
+    for (let i = 0; i < ready.length; i++) {
+      if (used.has(i)) continue;
+      const g = [ready[i]];
+      used.add(i);
+      for (let j = i + 1; j < ready.length; j++) if (!used.has(j) && Math.hypot(ready[j].x - ready[i].x, ready[j].z - ready[i].z) < 11 && ready[j].dx * ready[i].dx + ready[j].dz * ready[i].dz > 0.8) {
+        g.push(ready[j]);
+        used.add(j);
+      }
+      if (this.portals.some((p) => Math.hypot(p.x - ready[i].x, p.z - ready[i].z) < 11)) continue;
+      this.makePortal(g);
+    }
+  }
+  makePortal(g) {
+    const q0 = g[0], t2 = this.tiles.get(q0.tile);
+    if (!t2) return;
+    let cx = 0, cz = 0, cy = 1e9;
+    for (const q of g) {
+      cx += q.x;
+      cz += q.z;
+      cy = Math.min(cy, q.y);
+    }
+    cx /= g.length;
+    cz /= g.length;
+    const dx = q0.dx, dz = q0.dz, rx = dz, rz = -dx;
+    let span = 0;
+    for (const q of g) span = Math.max(span, Math.abs((q.x - cx) * rx + (q.z - cz) * rz));
+    const w2 = 5.6 + span * 2, H2 = 6.4, D = Math.max(16, Math.min(55, (q0.len || 120) / 2 - 2)), wall = 0.9, bank = 4.5, yaw = Math.atan2(dx, dz), M2 = new THREE24.Matrix4().makeRotationY(yaw).setPosition(cx, cy, cz);
+    const pos = [], col3 = [], C2 = new THREE24.Color(), box5 = (x0, x1, y0, y1, z0, z1, c) => {
+      const b = new THREE24.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed();
+      b.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      b.applyMatrix4(M2);
+      const a = b.attributes.position.array;
+      C2.set(c);
+      for (let i = 0; i < a.length; i++) pos.push(a[i]);
+      for (let i = 0; i < a.length / 3; i++) col3.push(C2.r, C2.g, C2.b);
+      b.dispose();
+    };
+    const conc = "#a7a29a", dark = "#151617", earth = "#5f7a3c", soil = "#6b5a40";
+    box5(-w2 / 2 - wall, -w2 / 2, -0.6, H2, 0, D, dark);
+    box5(w2 / 2, w2 / 2 + wall, -0.6, H2, 0, D, dark);
+    box5(-w2 / 2, w2 / 2, H2, H2 + 0.8, 0, D, dark);
+    box5(-w2 / 2, w2 / 2, -8, H2, D, D + 0.4, "#050505");
+    box5(-w2 / 2 - wall - 0.6, w2 / 2 + wall + 0.6, H2, H2 + 2.2, -0.4, 0.4, conc);
+    for (const s2 of [-1, 1]) box5(s2 > 0 ? w2 / 2 : -w2 / 2 - wall - 0.6, s2 > 0 ? w2 / 2 + wall + 0.6 : -w2 / 2, -0.6, H2, -0.4, 0.4, conc);
+    box5(-w2 / 2 - 0.2, w2 / 2 + 0.2, H2 - 0.35, H2, -0.5, 0.5, "#8c877f");
+    for (const s2 of [-1, 1]) {
+      const x0 = s2 * (w2 / 2 + wall + 0.6);
+      for (let k = 0; k < 4; k++) box5(Math.min(x0, x0 + s2 * (1.6 + k * 1.6)), Math.max(x0, x0 + s2 * (1.6 + k * 1.6)), -0.6, Math.max(0.6, H2 - 1.6 * (k + 1)), -0.3 - k * 0.05, 0.3, conc);
+    }
+    for (const s2 of [-1, 1]) box5(s2 > 0 ? w2 / 2 + wall : -w2 / 2 - wall - bank, s2 > 0 ? w2 / 2 + wall + bank : -w2 / 2 - wall, -0.6, H2 + 0.6, 0.4, D, earth);
+    box5(-w2 / 2 - wall - bank, w2 / 2 + wall + bank, H2 + 0.8, H2 + 2, 0.4, D, earth);
+    box5(-w2 / 2 - wall - bank, w2 / 2 + wall + bank, H2 + 2, H2 + 2.2, 0.4, D - 2, soil);
+    const geo3 = new THREE24.BufferGeometry();
+    geo3.setAttribute("position", new THREE24.Float32BufferAttribute(pos, 3));
+    geo3.setAttribute("color", new THREE24.Float32BufferAttribute(col3, 3));
+    geo3.computeVertexNormals();
+    const m = new THREE24.Mesh(geo3, this.tieMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    this.group.add(m);
+    t2.meshes.push(m);
+    const toW = (lx, lz) => [cx + lx * Math.cos(yaw) + lz * Math.sin(yaw), cz - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+    for (const [x0, x1, z0, z1] of [[-w2 / 2 - wall - bank, -w2 / 2, 0, D], [w2 / 2, w2 / 2 + wall + bank, 0, D], [-w2 / 2, w2 / 2, D - 6, D + 0.4]]) {
+      const poly = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => toW(a, b)), bb = bbOf(poly);
+      this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: cy + H2 + 2.2, tile: t2.key }, t2);
+    }
+    this.portals.push({ x: cx, z: cz, y: cy, tile: t2.key });
+  }
   // ---------- railways: ballast, sleepers and rails along the real lines; trams set into the street; the network the trains run on ----------
   buildTrack(t2, ways, G3) {
     const KINDS3 = /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/;
@@ -29583,7 +29688,8 @@ var World = class {
       const tg = wy.tags;
       if (!tg.railway || !KINDS3.test(tg.railway) || !wy.geom || wy.geom.length < 2 || this.trackIds.has(wy.id)) continue;
       if (tg.highway || tg.area === "yes") continue;
-      const kind = tg.railway, tunnel = tg.tunnel && tg.tunnel !== "no" || kind === "subway" && tg.tunnel !== "no" && !(tg.bridge && tg.bridge !== "no") || tg.location === "underground" || +(tg.layer || 0) < 0;
+      const kind = tg.railway;
+      let tunnel = tg.tunnel && tg.tunnel !== "no" || kind === "subway" && tg.tunnel !== "no" && !(tg.bridge && tg.bridge !== "no") || tg.location === "underground" || +(tg.layer || 0) < 0;
       const bridge = !tunnel && !!(tg.bridge && tg.bridge !== "no"), layer = +(tg.layer || 0), svc = /^(yard|siding|spur|crossover)$/.test(tg.service || "");
       const P = wy.geom.map(([la, lo]) => this.proj(la, lo)), dp = [P[0]], orig = [0];
       for (let i = 1; i < P.length; i++) {
@@ -29602,8 +29708,25 @@ var World = class {
         for (let i = 0; i < dp.length; i += 2) if (this.onRoad(dp[i][0], dp[i][1], 0)) onR++;
       }
       const street = !tunnel && !bridge && onR > dp.length / 4;
-      let hs;
-      if (bridge) {
+      let hs, short = false;
+      if (tunnel && L < 60) {
+        tunnel = false;
+        short = true;
+      }
+      if (tunnel) {
+        const ha = this.elev.at(dp[0][0], dp[0][1]), hb = this.elev.at(dp[dp.length - 1][0], dp[dp.length - 1][1]), ramp = Math.min(70, L / 2);
+        hs = dp.map((p, i) => {
+          const k = cum[i] / L, lin = ha + (hb - ha) * k, e = Math.min(cum[i], L - cum[i]), r = e >= ramp ? 1 : (1 - Math.cos(Math.PI * e / ramp)) / 2;
+          return Math.min(lin, this.elev.at(p[0], p[1]) - 7.5 * r);
+        });
+        for (let it = 0; it < 6; it++) for (let i = 1; i < hs.length - 1; i++) hs[i] = Math.min(hs[i], (hs[i - 1] + hs[i] * 2 + hs[i + 1]) / 4);
+        hs[0] = ha;
+        hs[hs.length - 1] = hb;
+        for (const [end, dir] of [[0, 1], [dp.length - 1, -1]]) {
+          const j = Math.max(0, Math.min(dp.length - 1, end + dir * 2)), dx = dp[j][0] - dp[end][0], dz = dp[j][1] - dp[end][1], l = Math.hypot(dx, dz) || 1;
+          this.portalPending.push({ id: wy.id, tile: t2.key, len: L, x: dp[end][0], z: dp[end][1], y: hs[end], dx: dx / l, dz: dz / l, key: trackKey(dp[end][0], dp[end][1]), t0: performance.now() });
+        }
+      } else if (bridge) {
         const ha = this.elev.at(dp[0][0], dp[0][1]), hb = this.elev.at(dp[dp.length - 1][0], dp[dp.length - 1][1]), hump = layer >= 1 ? Math.min(6.5, L * 0.1) : Math.min(1.5, L * 0.03);
         hs = dp.map((p, i) => {
           const k = cum[i] / L;
@@ -29611,7 +29734,14 @@ var World = class {
         });
       } else hs = dp.map((p) => this.elev.at(p[0], p[1]));
       const gauge = kind === "narrow_gauge" ? 1 : 1.435, top = street ? 0.19 : 0.42;
-      if (!tunnel) {
+      if (tunnel) {
+        for (const [a, b] of [[0, Math.min(dp.length, cum.findIndex((c) => c > 60) + 1 || dp.length)], [Math.max(0, cum.findIndex((c) => c > L - 60) - 1), dp.length]]) {
+          if (b - a < 2) continue;
+          const sd = dp.slice(a, b), sh = hs.slice(a, b), sc2 = cum.slice(a, b).map((c) => c - cum[a]);
+          G3.tie.push(trackTies(sd, sc2, sh, gauge, top, true, true));
+          G3.rail.push(trackRails(sd, sh, top, gauge, false));
+        }
+      } else {
         if (street) G3.rail.push(trackRails(dp, hs, top, gauge, true));
         else {
           if (bridge) {
@@ -29631,7 +29761,7 @@ var World = class {
         if (!l) this.trackNodes.set(k, l = []);
         l.push({ id: wy.id, i });
       }
-      if (!tunnel && !bridge && !street && !svc) try {
+      if (!tunnel && !bridge && !street && !svc && !short) try {
         this.levelCrossings(t2, line2);
       } catch (e) {
         console.warn("[overpass] crossing", e);
@@ -31241,8 +31371,7 @@ var Trains = class {
         o.rotation.order = "YXZ";
         o.rotation.y = Math.atan2(dx, dz);
         o.rotation.x = -Math.atan2(dy, hz);
-        const L = this.line(a.id), Lb = this.line(b.id);
-        o.visible = !(L && L.tunnel) || !(Lb && Lb.tunnel);
+        o.visible = true;
         if (!fx) {
           fx = (a.x - b.x) / hz;
           fz = (a.z - b.z) / hz;
@@ -46770,7 +46899,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09g";
+var GAME_VER = "2026.12.09h";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
