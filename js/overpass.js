@@ -1823,6 +1823,37 @@ function buildDriver(look, opts = {}) {
       setLeg(L2, w2, bend);
     }
   }
+  const _ik = new THREE5.Vector3(), _kn = new THREE5.Vector3(), _dr = new THREE5.Vector3();
+  function crouchLegs(ph, amt, drop, lean, bob = 0) {
+    const c = Math.cos(lean), sl = Math.sin(lean), a = Math.min(1, amt);
+    for (const L2 of legRig) {
+      const p = ph + (L2.s > 0 ? Math.PI : 0), swing = Math.cos(p) > 0, stride = Math.sin(p) * 0.2 * a, lift = swing ? Math.cos(p) * 0.075 * a : 0;
+      const oy = (L2.hip.y - 2 * L1) * HT + 0.045 * fK * HT * 0 + drop - bob + lift, oz = L2.hip.z * HT + stride + 0.07, ox = L2.hip.x * HT * 1.45;
+      _ik.set(ox / HT, (oy * c + oz * sl) / HT, (-oy * sl + oz * c) / HT);
+      _dr.subVectors(_ik, L2.hip);
+      let D = _dr.length();
+      const mx = 2 * L1 * 0.995;
+      if (D > mx) {
+        _dr.multiplyScalar(mx / D);
+        D = mx;
+        _ik.copy(L2.hip).add(_dr);
+      }
+      _dr.divideScalar(D || 1);
+      const h = Math.sqrt(Math.max(0, L1 * L1 - D / 2 * (D / 2)));
+      let px = 0, py = _dr.z, pz = -_dr.y;
+      const pl = Math.hypot(py, pz) || 1;
+      py /= pl;
+      pz /= pl;
+      _kn.copy(L2.hip).addScaledVector(_dr, D / 2);
+      _kn.x += L2.s * 0.035 + px;
+      _kn.y += py * h;
+      _kn.z += pz * h;
+      aim(L2.th, L2.hip, _kn);
+      aim(L2.sh, _kn, _ik);
+      L2.ft.position.set(_ik.x, _ik.y - 0.04 * fK, _ik.z + 0.05 * fK);
+      L2.ft.rotation.set(Math.PI / 2 - lean - (swing ? Math.sin(p) * 0.25 * a : 0), 0, 0);
+    }
+  }
   function leg(i, w2, bend) {
     const L2 = legRig[i];
     if (L2) setLeg(L2, w2, bend);
@@ -1985,6 +2016,7 @@ function buildDriver(look, opts = {}) {
     setArms,
     walk,
     leg,
+    crouchLegs,
     standH,
     // own view from the driver's seat: hide your own head (the camera is inside it) and, with real VR hands, the arms
     view(ownSeat, vrHands) {
@@ -47417,7 +47449,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10a";
+var GAME_VER = "2026.12.10b";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -48718,7 +48750,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), model2 = drug ? "van" : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
     const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model2);
-    const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4)) : null;
+    const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4), W2.npcId + 1) : null;
     trafficFadePrep(car);
     trafficDriver(car);
     car.lamps = addLampGlows2(car);
@@ -48853,7 +48885,7 @@ function guestNpcStep(dt) {
         car.lamps = addLampGlows2(car);
         if (fl & 1) {
           try {
-            vanCargo(car.mesh, 5);
+            vanCargo(car.mesh, 5, typeof id === "number" ? id : [...String(id)].reduce((h, ch) => h * 31 + ch.charCodeAt(0) | 0, 7));
           } catch {
           }
           vanAlert();
@@ -58165,7 +58197,7 @@ function stealCar(a) {
     cg.want = 0;
     if (cg.n > 0) setTimeout(() => {
       if (player.mesh !== car.mesh || cg.n <= 0) return;
-      hudMsg(`🚐 THIS VAN'S FULL OF COCAINE · ${cg.n} BRICKS`, 3200);
+      hudMsg(`🚐 THIS VAN'S LOADED · ${pkgOf(vanLeft(cg))}`, 3200);
       contrabandChoice();
     }, 2700);
   }
@@ -59795,7 +59827,40 @@ var VAN_DOOR_OPEN = 2.5;
 var WEED_PAY = 140;
 var WEED_K = 0.35;
 var VAN_SLOTS = [[-0.36, -2.32, 0], [0, -2.32, 0], [0.36, -2.32, 0], [-0.18, -2.02, 0], [0.18, -2.02, 0], [-0.18, -2.32, 1], [0.18, -2.32, 1]];
-var duffel = { n: 0, w: 0, c: 0, mesh: null };
+var duffel = { n: 0, w: 0, p: 0, m: 0, c: 0, mesh: null };
+var PILL_PAY = 330;
+var METH_PAY = 450;
+var mulberry32 = (a) => () => {
+  a |= 0;
+  a = a + 1831565813 | 0;
+  let t2 = Math.imul(a ^ a >>> 15, 1 | a);
+  t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+  return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+};
+var DRUGS = {
+  n: { name: "cocaine", pay: BRICK_PAY, word: (k) => `${k} BRICK${k > 1 ? "S" : ""}`, side: "#e2dccb" },
+  m: { name: "meth", pay: METH_PAY, word: (k) => `${k} METH`, side: "#cfe9f2" },
+  p: { name: "pills", pay: PILL_PAY, word: (k) => `${k} PILL PACK${k > 1 ? "S" : ""}`, side: "#eef1f6" },
+  w: { name: "green leaf", pay: WEED_PAY, word: (k) => `${k} GREEN LEAF`, side: "#4f7d3a" }
+};
+var DK = ["n", "m", "p", "w"];
+var bagN = () => duffel.n + duffel.w + duffel.p + duffel.m;
+var bagPay = (o, rate = 1) => DK.reduce((t2, k) => t2 + (o[k] | 0) * Math.round(DRUGS[k].pay * rate), 0);
+function vanLeft(c) {
+  const o = { n: 0, w: 0, p: 0, m: 0 };
+  if (c) {
+    for (const b of c.bricks) if (!b.userData.gone) o[b.userData.kind || "n"]++;
+  }
+  return o;
+}
+function vanEmpty(c) {
+  if (!c) return;
+  c.bricks.forEach((b) => {
+    b.visible = false;
+    b.userData.gone = true;
+  });
+  c.n = 0;
+}
 var vanCargos = /* @__PURE__ */ new Set();
 var brickTex = null;
 function brickTexture() {
@@ -59883,8 +59948,167 @@ function leafTexture() {
   leafTex.anisotropy = 4;
   return leafTex;
 }
-var pkgWord = (n, w2) => [n ? `${n} BRICK${n > 1 ? "S" : ""}` : "", w2 ? `${w2} GREEN LEAF` : ""].filter(Boolean).join(" + ");
-function vanCargo(mesh, n) {
+var pillTex = null;
+var methTex = null;
+function pillTexture() {
+  if (pillTex) return pillTex;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const x = c.getContext("2d");
+  x.fillStyle = "#eef1f6";
+  x.fillRect(0, 0, 256, 192);
+  for (let i = 0; i < 70; i++) {
+    const px = Math.random() * 256, py = Math.random() * 192, r = 5 + Math.random() * 4;
+    x.fillStyle = ["#ffffff", "#7fb3e8", "#f2a0b8", "#ffd84a", "#9be3a0"][i % 5];
+    x.beginPath();
+    x.ellipse(px, py, r * 1.6, r, Math.random() * 3, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = "rgba(0,0,0,.15)";
+    x.lineWidth = 1;
+    x.stroke();
+  }
+  x.fillStyle = "rgba(255,255,255,.92)";
+  x.fillRect(22, 40, 212, 112);
+  x.strokeStyle = "#3a5bd1";
+  x.lineWidth = 6;
+  x.strokeRect(25, 43, 206, 106);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#3a5bd1";
+  x.font = "900 34px Arial, sans-serif";
+  x.fillText("ILLICIT", 128, 72, 200);
+  x.font = "900 26px Arial, sans-serif";
+  x.fillText("SUBSTANCE", 128, 102, 200);
+  x.fillStyle = "#111";
+  x.font = "900 24px Arial, sans-serif";
+  x.fillText("(PILLS)", 128, 130, 200);
+  pillTex = new THREE66.CanvasTexture(c);
+  pillTex.colorSpace = THREE66.SRGBColorSpace;
+  pillTex.anisotropy = 4;
+  return pillTex;
+}
+function methTexture() {
+  if (methTex) return methTex;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const x = c.getContext("2d");
+  const gr = x.createLinearGradient(0, 0, 256, 192);
+  gr.addColorStop(0, "#d9f1f8");
+  gr.addColorStop(1, "#9fd2e6");
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 256, 192);
+  for (let i = 0; i < 90; i++) {
+    const px = Math.random() * 256, py = Math.random() * 192, r = 4 + Math.random() * 10;
+    x.fillStyle = `rgba(${200 + Math.random() * 55 | 0},${235 + Math.random() * 20 | 0},255,${0.5 + Math.random() * 0.5})`;
+    x.beginPath();
+    x.moveTo(px, py - r);
+    x.lineTo(px + r * 0.6, py);
+    x.lineTo(px, py + r * 0.8);
+    x.lineTo(px - r * 0.5, py + r * 0.1);
+    x.closePath();
+    x.fill();
+  }
+  x.fillStyle = "rgba(255,255,255,.9)";
+  x.fillRect(22, 40, 212, 112);
+  x.strokeStyle = "#1b7f9c";
+  x.lineWidth = 6;
+  x.strokeRect(25, 43, 206, 106);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#1b7f9c";
+  x.font = "900 34px Arial, sans-serif";
+  x.fillText("ILLICIT", 128, 72, 200);
+  x.font = "900 26px Arial, sans-serif";
+  x.fillText("SUBSTANCE", 128, 102, 200);
+  x.fillStyle = "#111";
+  x.font = "900 22px Arial, sans-serif";
+  x.fillText("(CRYSTAL METH)", 128, 130, 200);
+  methTex = new THREE66.CanvasTexture(c);
+  methTex.colorSpace = THREE66.SRGBColorSpace;
+  methTex.anisotropy = 4;
+  return methTex;
+}
+var drugTex = (k) => k === "w" ? leafTexture() : k === "p" ? pillTexture() : k === "m" ? methTexture() : brickTexture();
+var _pkgMats = {};
+function pkgMats(k) {
+  if (_pkgMats[k]) return _pkgMats[k];
+  const side = new THREE66.MeshStandardMaterial({ color: DRUGS[k].side, roughness: k === "m" ? 0.25 : 0.6, metalness: k === "m" ? 0.1 : 0 }), top = new THREE66.MeshStandardMaterial({ map: drugTex(k), roughness: k === "m" ? 0.3 : 0.7 });
+  return _pkgMats[k] = [side, side, top, side, side, side];
+}
+var VAN_DECALS = [[39e-4, 0.6767, 0.4922, 0.3133, 1.241], [0.5039, 0.6698, 0.4912, 0.3272, 1.186], [39e-4, 0.3974, 0.4922, 0.2052, 1.895], [0.5039, 0.3974, 0.4922, 0.206, 1.888], [39e-4, 0.044, 0.4922, 0.2461, 1.58], [0.5039, 0.0563, 0.4922, 0.2215, 1.756]];
+var decalAtlas = null;
+var decalWait = [];
+function decalTex(i, meshes) {
+  const apply = () => {
+    const r = VAN_DECALS[i], t2 = decalAtlas.clone();
+    t2.offset.set(r[0], r[1]);
+    t2.repeat.set(r[2], r[3]);
+    t2.needsUpdate = true;
+    for (const mat5 of new Set(meshes.map((m) => m.material))) {
+      mat5.map = t2;
+      mat5.visible = true;
+      mat5.needsUpdate = true;
+    }
+  };
+  if (decalAtlas && decalAtlas.userData.ok) {
+    apply();
+    return;
+  }
+  decalWait.push(apply);
+  if (!decalAtlas) {
+    decalAtlas = new THREE66.TextureLoader().load("icons/van_decals.webp", (tx2) => {
+      tx2.userData.ok = true;
+      for (const f of decalWait.splice(0)) try {
+        f();
+      } catch {
+      }
+    }, void 0, () => {
+      decalWait.length = 0;
+    });
+    decalAtlas.colorSpace = THREE66.SRGBColorSpace;
+    decalAtlas.anisotropy = 4;
+  }
+}
+function vanDecal(body, shell, i) {
+  let hw = 1, y0 = 0.7, y1 = 2.5;
+  try {
+    const g = shell && shell.geometry;
+    if (g) {
+      g.computeBoundingBox();
+      const b = g.boundingBox.clone().applyMatrix4(shell.matrix);
+      hw = Math.max(Math.abs(b.min.x), Math.abs(b.max.x));
+      y0 = b.min.y;
+      y1 = b.max.y;
+    }
+  } catch {
+  }
+  const r = VAN_DECALS[i], hgt = Math.min(1.25, (y1 - y0) * 0.55), w2 = Math.min(2.6, hgt * r[4]), h = w2 / r[4], yc = y0 + (y1 - y0) * 0.55;
+  const mat5 = new THREE66.MeshStandardMaterial({ transparent: true, alphaTest: 0.08, depthWrite: false, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  mat5.visible = false;
+  const ms = [];
+  for (const sd of [-1, 1]) {
+    const m = new THREE66.Mesh(new THREE66.PlaneGeometry(w2, h), mat5);
+    m.position.set(sd * (hw + 0.012), yc, -1.05);
+    m.rotation.y = sd * Math.PI / 2;
+    m.renderOrder = 2;
+    m.name = "van-decal";
+    body.add(m);
+    ms.push(m);
+  }
+  decalTex(i, ms);
+}
+var pkgWord = (n, w2, p = 0, m = 0) => {
+  const o = { n, w: w2, p, m };
+  return DK.filter((k) => o[k]).map((k) => DRUGS[k].word(o[k])).join(" + ");
+};
+var pkgOf = (o) => pkgWord(o.n | 0, o.w | 0, o.p | 0, o.m | 0);
+function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
+  const rnd11 = mulberry32(seed2), pick5 = () => {
+    const r = rnd11();
+    return r < 0.35 ? "n" : r < 0.58 ? "p" : r < 0.78 ? "m" : "w";
+  }, main = pick5(), decal = Math.floor(rnd11() * VAN_DECALS.length);
   const body = mesh.userData.body, white = new THREE66.MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.45, metalness: 0.15 }), dark = new THREE66.MeshStandardMaterial({ color: "#2a2c30", roughness: 0.9 }), glass = new THREE66.MeshStandardMaterial({ color: "#16222e", roughness: 0.05, metalness: 0.7 });
   const g = new THREE66.Group();
   g.name = "van-cargo";
@@ -59928,8 +60152,9 @@ function vanCargo(mesh, n) {
     return p;
   });
   const bricks = VAN_SLOTS.slice(0, n).map(([x, z, l]) => {
-    const tx2 = brickTexture(), side = new THREE66.MeshStandardMaterial({ color: "#e2dccb", roughness: 0.6 }), top = new THREE66.MeshStandardMaterial({ map: tx2, roughness: 0.7 });
-    const o = new THREE66.Mesh(new THREE66.BoxGeometry(0.34, 0.11, 0.255), [side, side, top, side, side, side]);
+    const kind = rnd11() < 0.62 ? main : pick5();
+    const o = new THREE66.Mesh(new THREE66.BoxGeometry(0.34, 0.11, 0.255), pkgMats(kind).map((m) => m.clone()));
+    o.userData.kind = kind;
     o.position.set(x, 0.935 + l * 0.111, z);
     o.rotation.y = Math.PI + (Math.random() - 0.5) * 0.2;
     o.castShadow = true;
@@ -59938,6 +60163,11 @@ function vanCargo(mesh, n) {
     return o;
   });
   const shell = body.children.find((o) => o.isMesh && o.geometry && o.geometry.type === "ExtrudeGeometry");
+  try {
+    vanDecal(body, shell, decal);
+  } catch (e) {
+    console.warn("[overpass] van decal", e);
+  }
   const cargo = { mesh, body, g, doors: doors2, bricks, n, door: [0, 0], want: 0, held: [null, null], hold: null, plane: new THREE66.Plane(), shell };
   mesh.userData.drug = cargo;
   vanCargos.add(cargo);
@@ -60034,12 +60264,13 @@ function vanBrickIn(c, i) {
   b.visible = false;
   b.userData.gone = true;
   c.n = Math.max(0, c.n - 1);
-  duffel.n++;
+  const k = b.userData.kind || "n";
+  duffel[k]++;
   try {
     Audio2.thud && Audio2.thud(0.1);
   } catch {
   }
-  hudMsg(`🎒 ${duffel.n} BRICK${duffel.n > 1 ? "S" : ""} IN THE BAG · $${(duffel.n * BRICK_PAY).toLocaleString()} AT THE POLICE`, 1800);
+  hudMsg(`🎒 +1 ${DRUGS[k].name.toUpperCase()} · ${pkgOf(duffel)} IN THE BAG · $${bagPay(duffel).toLocaleString()} AT THE POLICE`, 1800);
   if (!c.chose) {
     c.chose = true;
     contrabandChoice();
@@ -60273,7 +60504,7 @@ function vanCargoStep(dt) {
       hudMsg(`🚐 A WHITE VAN · ${c.a.disabled ? "GO ROUND THE BACK" + (vr.presenting ? " AND OPEN IT" : matchMedia("(pointer:coarse)").matches ? " · 🎒" : " · B") : "RAM IT OR SHOOT IT TILL IT STOPS"}`, 2400);
     }
   }
-  const want = !!(foot && myWalker && (duffel.n + duffel.w > 0 || duffel.c > 0 || foot.van || vr.presenting && vrVan[0].c));
+  const want = !!(foot && myWalker && (bagN() > 0 || duffel.c > 0 || foot.van || vr.presenting && vrVan[0].c));
   if (want) {
     const m = duffelMesh();
     if (m.parent !== myWalker.d.g) {
@@ -60671,7 +60902,7 @@ function inBay(p, x, z) {
 }
 function policeDropStep(dt) {
   if (mode !== "world" || !world.police || !world.police.length) return;
-  const vanC = !foot && player.mesh.userData.drug && player.mesh.userData.drug.n > 0 ? player.mesh.userData.drug : null, carry = duffel.n + duffel.w + (vanC ? vanC.n : 0);
+  const vanC = !foot && player.mesh.userData.drug && player.mesh.userData.drug.n > 0 ? player.mesh.userData.drug : null, carry = bagN() + (vanC ? vanC.n : 0);
   if (!carry) return;
   const x = foot ? foot.x : player.x, z = foot ? foot.z : player.z;
   for (const p of world.police) {
@@ -60696,24 +60927,16 @@ function policeDropStep(dt) {
 }
 function handIn(p, vanC) {
   let pay2 = 0, what = [];
-  if (duffel.n) {
-    pay2 += duffel.n * BRICK_PAY;
-    what.push(`${duffel.n} BRICK${duffel.n > 1 ? "S" : ""}`);
-    duffel.n = 0;
-  }
-  if (duffel.w) {
-    pay2 += duffel.w * WEED_PAY;
-    what.push(`${duffel.w} GREEN LEAF`);
-    duffel.w = 0;
+  if (bagN()) {
+    pay2 += bagPay(duffel);
+    what.push(pkgOf(duffel));
+    for (const k of DK) duffel[k] = 0;
   }
   if (vanC) {
-    pay2 += VAN_PAY + vanC.n * BRICK_PAY;
-    what.push(`THE VAN (${vanC.n} BRICKS)`);
-    vanC.n = 0;
-    vanC.bricks.forEach((b) => {
-      b.visible = false;
-      b.userData.gone = true;
-    });
+    const L = vanLeft(vanC);
+    pay2 += VAN_PAY + bagPay(L);
+    what.push(`THE VAN (${pkgOf(L)})`);
+    vanEmpty(vanC);
     const m = player.mesh, mats7 = m.userData.stolenMats || null, o = ownCar;
     if (o) {
       ownCar = null;
@@ -60773,10 +60996,25 @@ var stashW = (() => {
     return {};
   }
 })();
+var ldS = (k) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(k) || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+};
+var stashP = ldS("osm.stashp.v1");
+var stashM = ldS("osm.stashm.v1");
+var STASHES = { n: stash, w: stashW, p: stashP, m: stashM };
+var stashAt = (id) => ({ n: stash[id] | 0, w: stashW[id] | 0, p: stashP[id] | 0, m: stashM[id] | 0 });
+var stashN = (id) => DK.reduce((t2, k) => t2 + (STASHES[k][id] | 0), 0);
 var saveStash = () => {
   try {
     localStorage.setItem(STASH_KEY, JSON.stringify(stash));
     localStorage.setItem("osm.stashw.v1", JSON.stringify(stashW));
+    localStorage.setItem("osm.stashp.v1", JSON.stringify(stashP));
+    localStorage.setItem("osm.stashm.v1", JSON.stringify(stashM));
   } catch {
   }
 };
@@ -60784,6 +61022,8 @@ try {
   duffel.n = Math.max(0, Math.min(99, +localStorage.getItem(DUFFEL_KEY) || 0));
   duffel.w = Math.max(0, Math.min(99, +localStorage.getItem("osm.duffelw.v1") || 0));
   duffel.c = Math.max(0, Math.min(1e6, +localStorage.getItem("osm.duffelc.v1") || 0));
+  duffel.p = Math.max(0, Math.min(99, +localStorage.getItem("osm.duffelp.v1") || 0));
+  duffel.m = Math.max(0, Math.min(99, +localStorage.getItem("osm.duffelm.v1") || 0));
 } catch {
 }
 var saveDuffel = () => {
@@ -60791,18 +61031,20 @@ var saveDuffel = () => {
     localStorage.setItem(DUFFEL_KEY, String(duffel.n));
     localStorage.setItem("osm.duffelw.v1", String(duffel.w));
     localStorage.setItem("osm.duffelc.v1", String(duffel.c | 0));
+    localStorage.setItem("osm.duffelp.v1", String(duffel.p));
+    localStorage.setItem("osm.duffelm.v1", String(duffel.m));
   } catch {
   }
 };
 var deal = null;
-var stashTotal = () => [stash, stashW].reduce((t2, S2) => t2 + Object.entries(S2).reduce((a, [id, n]) => a + (garage && garage.mine.some((g) => g.i === id) ? n | 0 : 0), 0), 0);
+var stashTotal = () => [stash, stashW, stashP, stashM].reduce((t2, S2) => t2 + Object.entries(S2).reduce((a, [id, n]) => a + (garage && garage.mine.some((g) => g.i === id) ? n | 0 : 0), 0), 0);
 function myVanCargo() {
   const c = player.mesh && player.mesh.userData.drug;
   return c && ownCar ? c : null;
 }
 function carrying() {
   const c = !foot ? myVanCargo() : null;
-  return duffel.n + duffel.w + (c ? c.n : 0);
+  return bagN() + (c ? c.n : 0);
 }
 function garageHere(pad3 = 4) {
   if (!garage) return null;
@@ -60874,23 +61116,18 @@ async function garageGps() {
   hudMsg(`🏠 GPS · ${(best.n || "YOUR GARAGE").toUpperCase()} · ${bd < 1e3 ? Math.round(bd) + " M" : (bd / 1e3).toFixed(1) + " KM"} · DRIVE OR WALK IN TO STASH IT`, 3e3);
 }
 function stashStore(h) {
-  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0), w2 = duffel.w;
-  if (!n && !w2) return "Nothing to stash";
-  stash[h.g.i] = (stash[h.g.i] | 0) + n;
-  stashW[h.g.i] = (stashW[h.g.i] | 0) + w2;
-  saveStash();
-  duffel.n = 0;
-  duffel.w = 0;
-  saveDuffel();
-  if (c && c.n) {
-    let k = c.n;
-    for (let i = c.bricks.length - 1; i >= 0 && k > 0; i--) if (!c.bricks[i].userData.gone) {
-      c.bricks[i].visible = false;
-      c.bricks[i].userData.gone = true;
-      k--;
-    }
-    c.n = 0;
+  const c = !foot ? myVanCargo() : null, L = vanLeft(c), add2 = {};
+  for (const k of DK) add2[k] = duffel[k] + (L[k] | 0);
+  const tot = DK.reduce((t2, k) => t2 + add2[k], 0);
+  if (!tot) return "Nothing to stash";
+  for (const k of DK) {
+    STASHES[k][h.g.i] = (STASHES[k][h.g.i] | 0) + add2[k];
+    duffel[k] = 0;
   }
+  saveStash();
+  saveDuffel();
+  if (c && c.n) vanEmpty(c);
+  const n = tot, w2 = 0;
   W2.stashRun = null;
   try {
     if (gps.active) clearGps(false);
@@ -60900,26 +61137,26 @@ function stashStore(h) {
     Audio2.chime(7);
   } catch {
   }
-  const m = `🏠 STASHED ${pkgWord(n, w2)} AT ${(h.g.n || "YOUR GARAGE").toUpperCase()} · ${(stash[h.g.i] | 0) + (stashW[h.g.i] | 0)} THERE NOW`;
+  const m = `🏠 STASHED ${pkgOf(add2)} AT ${(h.g.n || "YOUR GARAGE").toUpperCase()} · ${stashN(h.g.i)} THERE NOW`;
   hudMsg(m, 2800);
-  return `Stashed ${n + w2} · ${(stash[h.g.i] | 0) + (stashW[h.g.i] | 0)} here now`;
+  return `Stashed ${n + w2} · ${stashN(h.g.i)} here now`;
 }
 function stashTake(h) {
   if (!foot) return "Get out of the car first";
-  const n = stash[h.g.i] | 0, w2 = stashW[h.g.i] | 0;
-  if (!n && !w2) return "Nothing stashed here";
-  stash[h.g.i] = 0;
-  stashW[h.g.i] = 0;
+  const got = stashAt(h.g.i), tot = stashN(h.g.i);
+  if (!tot) return "Nothing stashed here";
+  for (const k of DK) {
+    STASHES[k][h.g.i] = 0;
+    duffel[k] += got[k];
+  }
   saveStash();
-  duffel.n += n;
-  duffel.w += w2;
   saveDuffel();
   try {
     Audio2.thud && Audio2.thud(0.15);
   } catch {
   }
-  hudMsg(`🎒 ${pkgWord(n, w2)} INTO YOUR BAG · ${duffel.n + duffel.w} IN IT`, 2200);
-  return `${n + w2} into your bag`;
+  hudMsg(`🎒 ${pkgOf(got)} INTO YOUR BAG · ${bagN()} IN IT`, 2200);
+  return `${tot} into your bag`;
 }
 function pileNear() {
   if (!foot || foot.anim || !garage) return null;
@@ -60927,12 +61164,12 @@ function pileNear() {
     const o = garage.objs.get("me:" + g.i);
     if (!o) continue;
     const [px, pz] = garage.toWorld(o, -3.3, -6.05);
-    if (Math.hypot(foot.x - px, foot.z - pz) < 1.9 && (duffel.n || duffel.w || stash[g.i] || stashW[g.i])) return { g, o };
+    if (Math.hypot(foot.x - px, foot.z - pz) < 1.9 && (bagN() || stashN(g.i))) return { g, o };
   }
   return null;
 }
 function pileUse(h) {
-  if (duffel.n || duffel.w) stashStore(h);
+  if (bagN()) stashStore(h);
   else stashTake(h);
   return true;
 }
@@ -60940,7 +61177,13 @@ var stashVis = /* @__PURE__ */ new Map();
 function stashVisStep() {
   if (!garage) return;
   for (const g of garage.mine) {
-    const o = garage.objs.get("me:" + g.i), nc = Math.min(45, stash[g.i] | 0), nw = Math.min(45 - nc, stashW[g.i] | 0), n = nc + nw, v = stashVis.get(g.i);
+    const o = garage.objs.get("me:" + g.i), A = stashAt(g.i), cnt = {};
+    let n = 0;
+    for (const k of DK) {
+      cnt[k] = Math.min(45 - n, A[k]);
+      n += cnt[k];
+    }
+    const sig = DK.map((k) => cnt[k]).join(","), v = stashVis.get(g.i);
     if (!o) {
       if (v) {
         v.g.parent && v.g.parent.remove(v.g);
@@ -60948,7 +61191,7 @@ function stashVisStep() {
       }
       continue;
     }
-    if (v && v.n === n && v.nw === nw && v.g.parent === o.g) continue;
+    if (v && v.sig === sig && v.g.parent === o.g) continue;
     if (v) {
       v.g.parent && v.g.parent.remove(v.g);
       v.g.traverse((m) => {
@@ -60968,25 +61211,23 @@ function stashVisStep() {
       grp.add(b);
     }
     if (n) {
-      const tx2 = brickTexture(), side = new THREE66.MeshStandardMaterial({ color: "#e2dccb", roughness: 0.6 }), top = new THREE66.MeshStandardMaterial({ map: tx2, roughness: 0.7 }), geo3 = new THREE66.BoxGeometry(0.34, 0.11, 0.255);
-      const sideW = new THREE66.MeshStandardMaterial({ color: "#4f7d3a", roughness: 0.5 }), topW = new THREE66.MeshStandardMaterial({ map: leafTexture(), roughness: 0.6 });
-      const im = new THREE66.InstancedMesh(geo3, [side, side, top, side, side, side], Math.max(1, nc)), imW = new THREE66.InstancedMesh(geo3, [sideW, sideW, topW, sideW, sideW, sideW], Math.max(1, nw)), M2 = new THREE66.Matrix4(), q = new THREE66.Quaternion(), e = new THREE66.Euler();
-      im.count = nc;
-      imW.count = nw;
-      imW.castShadow = true;
-      grp.add(imW);
-      for (let i = 0; i < n; i++) {
-        const l = Math.floor(i / 9), r = i % 9;
-        e.set(0, (l % 2 ? Math.PI / 2 : 0) + (i * 37 % 7 - 3) * 0.02, 0);
-        q.setFromEuler(e);
-        M2.compose(new THREE66.Vector3(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, new THREE66.Vector3(1, 1, 1));
-        if (i < nc) im.setMatrixAt(i, M2);
-        else imW.setMatrixAt(i - nc, M2);
+      const geo3 = new THREE66.BoxGeometry(0.34, 0.11, 0.255), M2 = new THREE66.Matrix4(), q = new THREE66.Quaternion(), e = new THREE66.Euler();
+      let i = 0;
+      for (const k of DK) {
+        if (!cnt[k]) continue;
+        const im = new THREE66.InstancedMesh(geo3, pkgMats(k), cnt[k]);
+        im.castShadow = true;
+        grp.add(im);
+        for (let j = 0; j < cnt[k]; j++, i++) {
+          const l = Math.floor(i / 9), r = i % 9;
+          e.set(0, (l % 2 ? Math.PI / 2 : 0) + (i * 37 % 7 - 3) * 0.02, 0);
+          q.setFromEuler(e);
+          M2.compose(new THREE66.Vector3(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, new THREE66.Vector3(1, 1, 1));
+          im.setMatrixAt(j, M2);
+        }
       }
-      im.castShadow = true;
-      grp.add(im);
     }
-    stashVis.set(g.i, { g: grp, n, nw });
+    stashVis.set(g.i, { g: grp, n, sig });
   }
 }
 BS("65 buyers");
@@ -61009,7 +61250,7 @@ function dealSpot() {
 }
 function findBuyer() {
   if (deal) return `${deal.name} is already waiting`;
-  if (!duffel.n && !duffel.w && !stashTotal() && !(myVanCargo() && myVanCargo().n)) return "You have nothing to sell";
+  if (!bagN() && !stashTotal() && !(myVanCargo() && myVanCargo().n)) return "You have nothing to sell";
   const sp = dealSpot();
   if (!sp) return "No buyers around here (no roads loaded)";
   const name = BUYERS[Math.floor(Math.random() * BUYERS.length)], price = 50 * Math.round((850 + Math.random() * 450) / 50);
@@ -61045,7 +61286,7 @@ function findBuyer() {
     deal.bz = sp.z;
   }
   try {
-    phoneOS.notify(`💬 ${name}: I'll take all you've got, $${price} a brick, $${Math.round(price * WEED_K)} for green. ${sp.street ? "On " + sp.street + ". " : ""}Come alone.`, true);
+    phoneOS.notify(`💬 ${name}: I'll take all you've got. $${price} a brick, $${Math.round(price * METH_PAY / BRICK_PAY)} for meth, $${Math.round(price * PILL_PAY / BRICK_PAY)} a pack of pills, $${Math.round(price * WEED_K)} for green. ${sp.street ? "On " + sp.street + ". " : ""}Come alone.`, true);
   } catch {
   }
   setGps([la, lo], `Meet ${name}`);
@@ -61084,7 +61325,9 @@ function dealStep(dt) {
     deal.sp.material.map = deal.T.stand;
   }
   const x = foot ? foot.x : player.x, z = foot ? foot.z : player.z, d = Math.hypot(x - deal.bx, z - deal.bz);
-  const c = !foot ? myVanCargo() : null, n = duffel.n + (c ? c.n : 0), nw = duffel.w;
+  const c = !foot ? myVanCargo() : null, L = vanLeft(c), have = {};
+  for (const k of DK) have[k] = duffel[k] + (L[k] | 0);
+  const n = DK.reduce((t2, k) => t2 + have[k], 0), nw = 0;
   if (d > (foot ? 2.6 : 8) || !foot && Math.abs(player.speed || 0) > 3) {
     if (d < 25 && !deal.hinted) {
       deal.hinted = true;
@@ -61099,18 +61342,11 @@ function dealStep(dt) {
     }
     return;
   }
-  const pay2 = n * deal.price + nw * Math.round(deal.price * WEED_K);
+  const pay2 = bagPay(have, deal.price / BRICK_PAY);
   W2.score += pay2;
-  duffel.n = 0;
-  duffel.w = 0;
+  for (const k of DK) duffel[k] = 0;
   saveDuffel();
-  if (c && c.n) {
-    c.bricks.forEach((b) => {
-      b.visible = false;
-      b.userData.gone = true;
-    });
-    c.n = 0;
-  }
+  if (c && c.n) vanEmpty(c);
   try {
     Audio2.chime(10);
   } catch {
@@ -61120,7 +61356,7 @@ function dealStep(dt) {
   } catch {
   }
   const watched = Math.random() < 0.2;
-  hudMsg(`💵 SOLD ${pkgWord(n, nw)} TO ${deal.name.toUpperCase()} · +$${pay2.toLocaleString()}${watched ? " · THE POLICE WERE WATCHING! ★★" : ""}`, 3400);
+  hudMsg(`💵 SOLD ${pkgOf(have)} TO ${deal.name.toUpperCase()} · +$${pay2.toLocaleString()}${watched ? " · THE POLICE WERE WATCHING! ★★" : ""}`, 3400);
   if (watched) try {
     police.crime("rob", 2.2);
   } catch {
@@ -61146,7 +61382,7 @@ function stashStep(dt) {
     if (o && garage.insideOf(o, foot ? foot.x : player.x, foot ? foot.z : player.z) && (foot || Math.abs(player.speed || 0) < 3)) stashStore({ g, o });
   }
   {
-    const t2 = duffel.n * 1e3 + duffel.w;
+    const t2 = duffel.n * 1e6 + duffel.w * 1e4 + duffel.p * 100 + duffel.m;
     if (t2 !== duffel.saved) {
       duffel.saved = t2;
       saveDuffel();
@@ -61188,7 +61424,7 @@ function stashOp(op) {
 function stashInfo() {
   const h = garageHere(), c = myVanCargo(), d = deal ? Math.hypot(deal.x - player.x, deal.z - player.z) : 0, left = deal ? Math.max(0, deal.until - Date.now()) : 0;
   return {
-    bag: duffel.n + duffel.w,
+    bag: bagN(),
     weed: duffel.w,
     weedPay: WEED_PAY,
     van: c && !foot ? c.n : null,
@@ -61198,7 +61434,7 @@ function stashInfo() {
     garages: garage ? garage.mine.length : 0,
     police: BRICK_PAY,
     onFoot: !!foot,
-    here: h ? { name: h.g.n || "your garage", n: (stash[h.g.i] | 0) + (stashW[h.g.i] | 0) } : null,
+    here: h ? { name: h.g.n || "your garage", n: stashN(h.g.i) } : null,
     deal: deal ? { name: deal.name, price: deal.price, dist: d < 1e3 ? Math.round(d) + " m" : (d / 1e3).toFixed(1) + " km", left: Math.ceil(left / 6e4) + " min left" } : null
   };
 }
@@ -62905,7 +63141,7 @@ function footFlat(dt) {
   const m = Math.hypot(mx, my), sprint = !!(touchKeys.fRun || k.ShiftLeft || k.ShiftRight), jog = !kb && m > 0.85;
   if (sprint && foot.sneak) setSneak(false);
   if (!foot.anim && !foot.dump && !foot.van && !foot.atm && !foot.mbx && !(foot.down > 0)) {
-    const want = foot.sneak ? 0.32 : 0;
+    const want = foot.sneak ? 0.42 : 0;
     if (foot.sneak || foot.crouch) foot.crouch = (foot.crouch || 0) + Math.sign(want - (foot.crouch || 0)) * Math.min(Math.abs(want - (foot.crouch || 0)), dt * 1.6);
   }
   const caf = food.caffeine > 0 ? 1.25 : 1;
@@ -63016,6 +63252,12 @@ function footBody(dt) {
   }
   const h = foot.body ?? foot.yaw;
   const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, !!footWeapon() && foot.gunT > 0);
+  if (foot.sneak && !foot.mel && !(footWeapon() && foot.gunT > 0) && (foot.crouch || 0) > 0.05) {
+    const k = Math.min(1, foot.crouch / 0.42), a = Math.sin(foot.ph) * 0.07 * Math.min(1, foot.sp / 1.1);
+    _wa2[0].lerp(_fk2.set(-0.26, -0.62, 0.3 - a), k);
+    _wa2[1].lerp(_fk2.set(0.26, -0.62, 0.3 + a), k);
+    d.setArms(_wa2);
+  }
   const FP = foodPose(d, dt);
   {
     const want2 = phoneScr && phoneScr.open_ && !foot.mel && !FP.ordering ? 1 : 0;
@@ -63057,8 +63299,13 @@ function footBody(dt) {
   }
   (foot.armsNet || (foot.armsNet = [new THREE66.Vector3(), new THREE66.Vector3()]))[0].copy(_wa2[0]);
   foot.armsNet[1].copy(_wa2[1]);
-  d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + P.bob - (foot.crouch || 0), foot.z);
-  d.g.rotation.set(P.lean + (foot.crouch ? Math.min(0.25, foot.crouch * 0.4) : 0), h, 0, "YXZ");
+  {
+    const cr = foot.crouch || 0, sn = foot.sneak && !foot.anim, legsOk = cr > 0.02 && !foot.anim && !(foot.jy > 0.05) && d.crouchLegs;
+    const cLean = sn ? Math.min(0.55, cr * 1.3) : Math.min(0.25, cr * 0.4), bob = sn ? Math.abs(Math.sin(foot.ph)) * 0.018 * Math.min(1, foot.sp / 1.1) : P.bob, lean = (sn ? Math.min(P.lean, 0.05) : P.lean) + cLean;
+    if (legsOk) d.crouchLegs(foot.ph, foot.sp / 1.15, cr, lean, bob);
+    d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + bob - cr, foot.z);
+    d.g.rotation.set(lean, h, 0, "YXZ");
+  }
   const dn = Math.max(0, foot.down || 0), lie = Math.min(1, dn / 0.5) * (foot.jy > 0.05 ? 0.8 : 1);
   if (dn > 0) {
     foot.roll = (foot.roll || 0) + (foot.jy > 0.05 ? (foot.spin || 0) * dt : 0);
@@ -67859,12 +68106,12 @@ function vanAlert() {
   if (now - (W2.vanAlertT || -1e9) < 25e3) return;
   W2.vanAlertT = now;
   setTimeout(() => {
-    if (mode === "world" && drugVans().length) hudMsg("🚐 A COCAINE VAN IS ON THE ROAD · FOLLOW THE RED VAN ON YOUR MAP", 3600);
+    if (mode === "world" && drugVans().length) hudMsg("🚐 A DRUG VAN IS ON THE ROAD · FOLLOW THE RED VAN ON YOUR MAP", 3600);
   }, 600);
 }
 var PLACE_KINDS = [
   ["garage", "Garages", 1],
-  ["van", "Coke vans", 1],
+  ["van", "Drug vans", 1],
   ["fuel", "Gas", 1],
   ["blicks", "Blick's", 1],
   ["store32", "Store 32", 1],
