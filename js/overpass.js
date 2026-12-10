@@ -49372,7 +49372,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10j";
+var GAME_VER = "2026.12.10k";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -51146,7 +51146,7 @@ function guestNpcStep(dt) {
         Audio2.thud(hit / 8);
         camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
       }
-      crashDamage(Math.max(0, closing), 0.8);
+      crashDamage(Math.max(0, closing), m.fl & 1 ? 0.3 : 0.8);
       if (closing > 1.5 && performance.now() - (m.sentAt || 0) > 600) {
         m.sentAt = performance.now();
         net.npcEvent({ k: "car", id, c: Math.round(closing * 10) / 10 });
@@ -51194,6 +51194,7 @@ function npcHit(a, closing) {
   a.hp = (a.hp ?? NPC_HP) - Math.max(2, Math.min(50, (closing - 3) * 1.6));
   if (a.drug) {
     vanHurt(a);
+    if (a.hp <= VAN_BLOW_HP) vanBurn(a);
     return;
   }
   if (!a.pull && a.hits < 3 && a.hp > NPC_HP * 0.35) {
@@ -51208,6 +51209,14 @@ function npcHit(a, closing) {
 }
 function updateTraffic(dt) {
   if (mode !== "world" || paused || W2.spawning || player.fly) return;
+  try {
+    vanBurnStep(Math.min(dt, 0.05));
+  } catch (e) {
+    if (!W2.vbErr) {
+      W2.vbErr = 1;
+      console.warn("[overpass] van fire", e);
+    }
+  }
   dt = Math.min(dt, 0.05);
   const pl = trafficPlayers();
   W2.stillT = !foot && Math.abs(player.speed || 0) < 0.4 ? (W2.stillT || 0) + dt : 0;
@@ -51373,7 +51382,7 @@ function updateTraffic(dt) {
         Audio2.thud(hit / 8);
         camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
       }
-      crashDamage(Math.max(0, closing), 0.8);
+      crashDamage(Math.max(0, closing), a.drug ? 0.3 : 0.8);
       if (closing > 1.5) npcHit(a, closing);
       if (closing > 6 && !a.crimed) {
         a.crimed = true;
@@ -55774,7 +55783,11 @@ function shootNpc(a, dmg) {
     a.shotCrime = true;
     police.crime("shotCar");
   }
-  if (a.hp <= (a.drug ? VAN_BLOW_HP : 0)) {
+  if (a.drug && a.hp <= VAN_BLOW_HP) {
+    vanBurn(a);
+    return;
+  }
+  if (!a.drug && a.hp <= 0) {
     a.blown = true;
     police.crime("killCar");
     blast(a.car.x, (a.car.y || 0) + 1, a.car.z, 4.5);
@@ -63184,6 +63197,91 @@ var VAN_STOP_HP = 55;
 var VAN_BLOW_HP = -80;
 var GUARD_HP = 26;
 var guards = [];
+var VAN_FIRE_T = 120;
+function vanBurn(a) {
+  if (a.burn || a.blown) return;
+  if (!a.disabled) {
+    a.hp = VAN_STOP_HP;
+    vanHurt(a);
+    a.hp = VAN_BLOW_HP;
+  }
+  const grp = new THREE67.Group(), mat5 = new THREE67.SpriteMaterial({ map: fireTexture(), blending: THREE67.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }), sprites = [];
+  for (let i = 0; i < 7; i++) {
+    const sp2 = new THREE67.Sprite(mat5);
+    sp2.userData = { x: (Math.random() - 0.5) * 1.3, z: 1.5 + Math.random() * 0.9, y: 1.15, s: 0.7 + Math.random() * 0.7, ph: Math.random() * 6.28 };
+    grp.add(sp2);
+    sprites.push(sp2);
+  }
+  a.car.mesh.add(grp);
+  a.burn = { t: 0, grp, mat: mat5, sprites, said: -1 };
+  hudMsg("🔥 THE VAN'S ENGINE IS ON FIRE · 2 MINUTES TILL IT BLOWS · LOOT THE BACK", 3200);
+}
+function vanBurnStep(dt) {
+  for (const a of W2.traffic) {
+    const B2 = a.burn;
+    if (!B2 || a.blown) continue;
+    B2.t += dt;
+    const car = a.car, k = Math.min(1, B2.t / VAN_FIRE_T);
+    for (const sp2 of B2.sprites) {
+      const u = sp2.userData, fl = 0.75 + 0.25 * Math.sin(B2.t * 13 + u.ph) * Math.sin(B2.t * 7.3 + u.ph * 2), sz = u.s * (0.9 + 1.1 * k) * fl;
+      sp2.scale.set(sz * 0.75, sz * 1.6, 1);
+      sp2.position.set(u.x, u.y + sz * 0.55, u.z);
+    }
+    if ((B2.smokeT = (B2.smokeT || 0) - dt) <= 0) {
+      B2.smokeT = 0.25 - k * 0.12;
+      smokePuff(car.x + Math.sin(car.yaw) * 2, (car.y || 0) + 1.6, car.z + Math.cos(car.yaw) * 2, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, k > 0.5 ? "#141414" : "#333");
+    }
+    const me = foot || player, near = Math.hypot(me.x - car.x, me.z - car.z) < 60, left = Math.ceil(VAN_FIRE_T - B2.t);
+    if (near && left !== B2.said && (left % 30 === 0 || left <= 10)) {
+      B2.said = left;
+      hudMsg(`🔥 VAN ON FIRE · ${left >= 60 ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : left + " S"}${left <= 10 ? " · GET CLEAR!" : ""}`, 1200);
+    }
+    if (B2.t >= VAN_FIRE_T) vanBoom(a);
+  }
+}
+function vanBoom(a) {
+  const car = a.car, p = new THREE67.Vector3(car.x, (car.y || 0) + 1, car.z);
+  a.blown = true;
+  if (a.burn) {
+    car.mesh.remove(a.burn.grp);
+    a.burn.mat.dispose();
+    a.burn = null;
+  }
+  blast(p.x, p.y, p.z, 7);
+  try {
+    wfx.boom(p, 6);
+  } catch {
+  }
+  try {
+    gunNoise(p.x, p.z);
+  } catch {
+  }
+  if (foot) {
+    const d = Math.hypot(foot.x - p.x, foot.z - p.z);
+    if (d < 11) {
+      const was = meCd;
+      meCd = 0;
+      meHurt(Math.round(60 * (1 - d / 11)));
+      meCd = was;
+      const an = Math.atan2(foot.x - p.x, foot.z - p.z);
+      foot.kvx = Math.sin(an) * (11 - d);
+      foot.kvz = Math.cos(an) * (11 - d);
+      foot.jv = 4;
+      foot.jy = Math.max(foot.jy, 0.01);
+      foot.down = 1.4;
+    }
+  } else {
+    const d = Math.hypot(player.x - p.x, player.z - p.z);
+    if (d < 9) hurt(Math.round(40 * (1 - d / 9)));
+  }
+  if (foot && foot.van && foot.van.c === a.drug) {
+    vanDone(a.drug);
+    foot.van = null;
+  }
+  hudMsg("💥 THE VAN BLEW UP", 2e3);
+  const i = W2.traffic.indexOf(a);
+  if (i >= 0) removeTraffic(i);
+}
 function vanHurt(a) {
   if (!a.drug || a.disabled || a.blown) return;
   const left = Math.max(0, Math.round((a.hp - VAN_STOP_HP) / (VAN_HP - VAN_STOP_HP) * 100));
