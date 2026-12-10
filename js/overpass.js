@@ -3872,6 +3872,14 @@ var init_watch = __esm({
 
 // js/avatar.js
 import * as THREE7 from "three";
+function cleanWear(w2) {
+  const o = {};
+  if (w2 && typeof w2 === "object") for (const [k] of WEAR_SLOTS) {
+    const c = CLOTH_BY[w2[k]];
+    if (c && c.slot === k) o[k] = c.id;
+  }
+  return o;
+}
 function cleanPart(m) {
   m = m && typeof m === "object" ? m : {};
   return {
@@ -4041,7 +4049,41 @@ function defaultDriver(build = "m") {
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...v.hide ? { hide: 1 } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...v.hide ? { hide: 1 } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+}
+function clothMat(c) {
+  if (c.type !== "flannel" && c.type !== "jersey") return mat3(c.col, { roughness: c.type === "puffer" ? 0.45 : c.type === "blazer" ? 0.7 : 0.85 });
+  const k = "cloth|" + c.id;
+  let m = mats3.get(k);
+  if (m) return m;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const x = cv.getContext("2d");
+  x.fillStyle = c.col;
+  x.fillRect(0, 0, 128, 128);
+  if (c.type === "flannel") {
+    x.fillStyle = "rgba(20,20,20,.45)";
+    for (let i = 0; i < 128; i += 32) {
+      x.fillRect(i, 0, 12, 128);
+      x.fillRect(0, i, 128, 12);
+    }
+    x.fillStyle = "rgba(255,255,255,.25)";
+    for (let i = 16; i < 128; i += 32) {
+      x.fillRect(i, 0, 3, 128);
+      x.fillRect(0, i, 128, 3);
+    }
+  } else {
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 50, 128, 10);
+    x.fillRect(0, 68, 128, 4);
+  }
+  const t2 = new THREE7.CanvasTexture(cv);
+  t2.colorSpace = THREE7.SRGBColorSpace;
+  t2.wrapS = t2.wrapT = THREE7.RepeatWrapping;
+  t2.repeat.set(c.type === "flannel" ? 3 : 1, c.type === "flannel" ? 3 : 1);
+  m = new THREE7.MeshStandardMaterial({ map: t2, roughness: 0.85 });
+  mats3.set(k, m);
+  return m;
 }
 function torsoGeo(f) {
   return geo("torso" + f, () => {
@@ -4096,8 +4138,11 @@ function shoeGroup(shoe, sole, lace) {
 }
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F2 = L.b === "f";
-  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = mat3(L.top, { roughness: 0.85 }), pants = mat3(L.pants, { roughness: 0.9 });
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = mat3("#1a1a1c", { roughness: 0.6 }), sole = mat3("#e9e6df", { roughness: 0.8 }), lace = mat3("#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  const WR = {};
+  for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
+  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
+  const outerM = WR.outer ? clothMat(WR.outer) : null;
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = mat3("#e9e6df", { roughness: 0.8 }), lace = mat3("#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE7.Color(skinC).lerp(new THREE7.Color(F2 ? "#b8424f" : "#9a5a50"), F2 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE7.Group();
   g.name = "driver";
@@ -4175,7 +4220,7 @@ function buildDriver(look, opts = {}) {
     m.scale.set(0.9 * hs * r, 1.1 * hs * r, 1 * hs * r);
     return m;
   };
-  const hatOn = L.hat !== "none";
+  const hatOn = L.hat !== "none" || !!WR.hat;
   if (real) {
     try {
       buildRealHair(head, L, real, L.hc, hatOn);
@@ -4224,18 +4269,18 @@ function buildDriver(look, opts = {}) {
       m.scale.set(0.8, 1.15, 0.8);
     }
   }
-  if (L.hat === "cap") {
+  if (L.hat === "cap" && !WR.hat) {
     const c = add2(geo("hatcap", () => new THREE7.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), top, 0, 0.03, -4e-3, hairG);
     c.scale.set(1.04 * hs, 1.1 * hs, 1.12 * hs);
     const brim = add2(geo("brim", () => new THREE7.CylinderGeometry(0.075, 0.075, 8e-3, 18, 1, false, -Math.PI / 2, Math.PI)), top, 0, 0.04, 0.07, hairG);
     brim.scale.set(1, 1, 1.1);
   }
-  if (L.hat === "beanie") {
+  if (L.hat === "beanie" && !WR.hat) {
     const c = add2(geo("beanie", () => new THREE7.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), top, 0, 0.026, -6e-3, hairG);
     c.scale.set(1.04 * hs, 1.2 * hs, 1.12 * hs);
     add2(sphere(0.022), white, 0, 0.16 * hs, -0.01, hairG);
   }
-  if (L.glasses) {
+  if (L.glasses && !WR.eyes) {
     const gl2 = mat3("#111", { roughness: 0.2, metalness: 0.4 });
     for (const s of [-1, 1]) {
       const l = add2(geo("lens", () => new THREE7.CylinderGeometry(0.02, 0.02, 6e-3, 16)), gl2, s * 0.035, 0.018, 0.098, hairG);
@@ -4243,6 +4288,54 @@ function buildDriver(look, opts = {}) {
       l.scale.set(1.15, 1, 0.85);
     }
     add2(geo("bridge", () => new THREE7.BoxGeometry(0.075, 5e-3, 5e-3)), gl2, 0, 0.024, 0.098, hairG);
+  }
+  if (WR.hat) {
+    const H2 = WR.hat, hm = mat3(H2.col, { roughness: 0.75 }), band = mat3("#1b1b1b", { roughness: 0.6 }), cyl2 = (r0, r1, h, n = 22) => new THREE7.CylinderGeometry(r0, r1, h, n);
+    if (H2.type === "fedora") {
+      add2(geo("fedC", () => cyl2(0.082, 0.098, 0.09)), hm, 0, 0.115 * hs, -4e-3, hairG);
+      add2(geo("fedB", () => cyl2(0.155, 0.155, 8e-3, 28)), hm, 0, 0.072 * hs, -4e-3, hairG).scale.set(1, 1, 1.1);
+      add2(geo("fedR", () => cyl2(0.099, 0.099, 0.018)), band, 0, 0.083 * hs, -4e-3, hairG);
+      const d = add2(sphere(0.06, 14, 8), hm, 0, 0.16 * hs, -4e-3, hairG);
+      d.scale.set(1.2, 0.3, 1.4);
+    }
+    if (H2.type === "cowboy") {
+      add2(geo("cowC", () => cyl2(0.085, 0.1, 0.11)), hm, 0, 0.12 * hs, -4e-3, hairG);
+      const b = add2(geo("cowB", () => {
+        const gg = new THREE7.CylinderGeometry(0.21, 0.21, 0.01, 32);
+        const P = gg.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i);
+          P.setY(i, P.getY(i) + Math.pow(Math.abs(x) / 0.21, 3) * 0.06);
+        }
+        gg.computeVertexNormals();
+        return gg;
+      }), hm, 0, 0.07 * hs, -4e-3, hairG);
+      b.scale.set(1, 1, 1.15);
+      add2(geo("cowR", () => cyl2(0.101, 0.101, 0.016)), band, 0, 0.08 * hs, -4e-3, hairG);
+    }
+    if (H2.type === "bucket") {
+      add2(geo("bucC", () => cyl2(0.088, 0.104, 0.09)), hm, 0, 0.11 * hs, -4e-3, hairG);
+      add2(geo("bucB", () => cyl2(0.11, 0.15, 0.045, 28, 1, true)), hm, 0, 0.055 * hs, -4e-3, hairG).material = mat3(H2.col, { roughness: 0.8, side: THREE7.DoubleSide });
+    }
+    if (H2.type === "beret") {
+      const b = add2(sphere(0.11, 20, 12), hm, 0.02, 0.1 * hs, -0.01, hairG);
+      b.scale.set(1.08, 0.32, 1.08);
+      b.rotation.z = -0.18;
+      add2(sphere(0.012), hm, 0.02, 0.137 * hs, -0.01, hairG);
+    }
+  }
+  if (WR.eyes) {
+    const sh = mat3("#0b0b0d", { roughness: 0.1, metalness: 0.6 });
+    for (const s of [-1, 1]) {
+      const l = add2(geo("shade", () => new THREE7.CylinderGeometry(0.024, 0.024, 6e-3, 16)), sh, s * 0.036, 0.018, 0.099, hairG);
+      l.rotation.x = Math.PI / 2;
+      l.scale.set(1.25, 1, 0.9);
+    }
+    add2(geo("shbr", () => new THREE7.BoxGeometry(0.03, 6e-3, 6e-3)), sh, 0, 0.024, 0.1, hairG);
+    for (const s of [-1, 1]) {
+      const a = add2(geo("sharm", () => new THREE7.BoxGeometry(5e-3, 5e-3, 0.1)), sh, s * 0.07, 0.022, 0.05, hairG);
+      a.rotation.y = s * 0.12;
+    }
   }
   const nk = real ? F2 ? [0.047, 0.055] : [0.057, 0.066] : F2 ? [0.045, 0.054] : [0.056, 0.067];
   const neck = add2(geo("neck" + nk, () => new THREE7.CylinderGeometry(nk[0], nk[1], 0.1, 18)), skin, 0, -0.12, -0.045);
@@ -4279,15 +4372,86 @@ function buildDriver(look, opts = {}) {
   belt.rotation.x = Math.PI / 2;
   belt.scale.set(tsx * (F2 ? 0.98 : 0.98), 0.6 * tsz, 1);
   pantParts.push(belt);
+  const tRot = torso.rotation.x, frontZ2 = -0.06 + 0.125 * tsz;
+  if (WR.outer) {
+    const O = WR.outer, puff = O.type === "puffer", k = puff ? 1.14 : 1.06;
+    const j = add2(torsoGeo(F2), outerM, 0, -0.2, -0.06);
+    j.rotation.x = tRot;
+    j.scale.set(tsx * k, tsy * (puff ? 1 : 1.01), tsz * (puff ? 1.22 : 1.1));
+    topParts.push(j);
+    const strip3 = add2(geo("jstrip", () => new THREE7.BoxGeometry(1, 1, 0.01)), top, 0, -0.2 - 0.2 * tsy, frontZ2 + (puff ? 0.04 : 0.018));
+    strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, 0.34 * tsy, 1);
+    strip3.rotation.x = tRot;
+    topParts.push(strip3);
+    if (O.type === "blazer") for (const s2 of [-1, 1]) {
+      const lp = add2(geo("lapel", () => new THREE7.BoxGeometry(0.035, 0.16, 0.012)), outerM, s2 * 0.045, -0.24, frontZ2 + 0.026);
+      lp.rotation.set(tRot, 0, s2 * 0.35);
+      topParts.push(lp);
+    }
+    if (puff) for (let i = 0; i < 4; i++) {
+      const r = add2(geo("puffR", () => new THREE7.TorusGeometry(0.15, 0.016, 6, 28)), outerM, 0, -0.27 - i * 0.085 * tsy, -0.055);
+      r.rotation.x = Math.PI / 2 + tRot;
+      r.scale.set(tsx * 1.15, 0.62 * tsz * 1.28, 1);
+      topParts.push(r);
+    }
+    const cl3 = add2(geo("jcol", () => new THREE7.TorusGeometry(0.06, 0.018, 6, 18)), outerM, 0, -0.17, -0.05);
+    cl3.rotation.x = Math.PI / 2 + 0.25;
+    topParts.push(cl3);
+  }
+  if (WR.top && WR.top.type === "hoodie") {
+    const hd = add2(sphere(0.09, 16, 10), top, 0, -0.14, -0.15);
+    hd.scale.set(1.25, 0.7, 0.6);
+    topParts.push(hd);
+    if (!WR.outer) {
+      const pk = add2(geo("hpock", () => new THREE7.BoxGeometry(0.17, 0.08, 0.02)), top, 0, -0.2 - 0.38 * tsy, frontZ2 - 0.01);
+      pk.rotation.x = tRot;
+      topParts.push(pk);
+      for (const s2 of [-1, 1]) {
+        const st2 = add2(geo("hstr", () => new THREE7.CylinderGeometry(4e-3, 4e-3, 0.1, 5)), white, s2 * 0.025, -0.24, frontZ2 + 0.012);
+        topParts.push(st2);
+      }
+    }
+  }
+  if (WR.acc) {
+    const A = WR.acc, am = mat3(A.col, { roughness: A.type === "chain" ? 0.25 : 0.85, metalness: A.type === "chain" ? 0.9 : 0 });
+    if (A.type === "chain") {
+      const c = add2(geo("chain", () => new THREE7.TorusGeometry(0.075, 6e-3, 6, 28)), am, 0, -0.2, 0);
+      c.rotation.x = Math.PI / 2 - 0.9;
+      c.scale.set(1, 1.15, 1);
+      add2(sphere(0.014), am, 0, -0.265, frontZ2 + 5e-3);
+    }
+    if (A.type === "scarf") {
+      const c = add2(geo("scarf", () => new THREE7.TorusGeometry(0.062, 0.026, 8, 20)), am, 0, -0.165, -0.045);
+      c.rotation.x = Math.PI / 2;
+      const t2 = add2(geo("scarfT", () => new THREE7.BoxGeometry(0.05, 0.2, 0.02)), am, 0.04, -0.26, frontZ2 + 0.02);
+      t2.rotation.set(tRot, 0, 0.08);
+      topParts.push(t2);
+    }
+    if (A.type === "backpack") {
+      const b = add2(geo("bpack", () => new THREE7.BoxGeometry(0.26, 0.32, 0.13)), am, 0, -0.34, -0.06 - 0.135 * tsz - 0.06);
+      b.rotation.x = tRot;
+      const pk = add2(geo("bpk", () => new THREE7.BoxGeometry(0.18, 0.1, 0.04)), mat3("#1f1f1f"), 0, -0.42, -0.06 - 0.135 * tsz - 0.14);
+      pk.rotation.x = tRot;
+      for (const s2 of [-1, 1]) {
+        const st2 = add2(geo("bstrap", () => new THREE7.BoxGeometry(0.03, 0.3, 0.012)), mat3("#1f1f1f"), s2 * 0.08, -0.3, frontZ2 + 6e-3);
+        st2.rotation.x = tRot;
+      }
+    }
+  }
+  if (WR.bottom && WR.bottom.type === "skirt") {
+    const sk = add2(geo("skirt", () => new THREE7.CylinderGeometry(0.15, 0.24, 0.3, 24, 1, true)), mat3(WR.bottom.col, { roughness: 0.85, side: THREE7.DoubleSide }), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
+    sk.scale.set(tsx, 1, 0.75 * tsz);
+    pantParts.push(sk);
+  }
   const hipY = -0.2 - 0.52 * tsy, hipW = (F2 ? 0.095 : 0.09) * (1 + 0.22 * bv("hipW") + 0.12 * BK), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
   const legs = [];
   for (const s of [-1, 1]) {
     const B2 = !!opts.bike, hip = new THREE7.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE7.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE7.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE7.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE7.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const th = add2(limbGeo("thigh"), pants, 0, 0, 0);
+    const bt = WR.bottom && WR.bottom.type, th = add2(limbGeo("thigh"), bt === "skirt" ? skin : pants, 0, 0, 0);
     limbT(th, hip, knee, (F2 ? 0.092 : 0.088) * legR, 0.95);
-    const sh = add2(limbGeo("shin"), pants, 0, 0, 0);
+    const sh = add2(limbGeo("shin"), bt === "skirt" || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbT(sh, knee, ankle, 0.064 * legR);
     const ft = shoeGroup(shoe, sole, lace);
     g.add(ft);
@@ -4371,7 +4535,8 @@ function buildDriver(look, opts = {}) {
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
     const sh = new THREE7.Vector3(s * sw, -0.235, -0.05);
-    const up = add2(limbGeo("upper"), skin, 0, 0, 0), fo = add2(limbGeo("fore"), skin, 0, 0, 0), sl = add2(limbGeo("sleeve"), top, 0, 0, 0);
+    const tt = WR.top && WR.top.type, longM = outerM || (tt === "hoodie" || tt === "flannel" || tt === "sweater" ? top : null);
+    const up = add2(limbGeo("upper"), longM || skin, 0, 0, 0), fo = add2(limbGeo("fore"), longM || skin, 0, 0, 0), sl = add2(limbGeo("sleeve"), tt === "tank" && !outerM ? skin : longM || top, 0, 0, 0);
     topParts.push(sl);
     const hand = new THREE7.Group();
     g.add(hand);
@@ -4542,7 +4707,7 @@ function wheelGrips(cfg, steer = 0) {
   }
   return out.sort((a, b) => a.x - b.x);
 }
-var SKINS, HAIRS, HAIR_COLORS, BEARDS, HATS, TOP_COLORS, PANTS_COLORS, PART_SLOTS, PART_EXTS, MAX_PART_BYTES, clp, _fa, _fb, _fc, _fn, _fm, pickOf, col, mats3, mat3, geos, geo, sphere, PROF, limbGeo, _lt, _a, _b, _up, _a2;
+var SKINS, HAIRS, HAIR_COLORS, BEARDS, HATS, TOP_COLORS, PANTS_COLORS, CLOTHES, CLOTH_BY, WEAR_SLOTS, PART_SLOTS, PART_EXTS, MAX_PART_BYTES, clp, _fa, _fb, _fc, _fn, _fm, pickOf, col, mats3, mat3, geos, geo, sphere, PROF, limbGeo, _lt, _a, _b, _up, _a2;
 var init_avatar = __esm({
   "js/avatar.js"() {
     init_custom();
@@ -4555,6 +4720,36 @@ var init_avatar = __esm({
     HATS = [["none", "None"], ["cap", "Cap"], ["beanie", "Beanie"]];
     TOP_COLORS = ["#e8e6e1", "#1d1f24", "#c43b2f", "#2f6fd1", "#2f9e5a", "#e0a020", "#7a4fc9", "#e86fb1", "#6b7280", "#0f766e"];
     PANTS_COLORS = ["#2b3442", "#1b1c20", "#4a5a78", "#6b5a43", "#c9c2b0", "#3f4a2e"];
+    CLOTHES = [
+      // KC Lenny's: the department store
+      { id: "kc_denim", store: "kcl", slot: "outer", type: "jacket", col: "#3d5a80", name: "Denim jacket", price: 85 },
+      { id: "kc_blazer", store: "kcl", slot: "outer", type: "blazer", col: "#1f2a44", name: "Navy blazer", price: 140 },
+      { id: "kc_hoodie", store: "kcl", slot: "top", type: "hoodie", col: "#8a8f98", name: "Grey hoodie", price: 60 },
+      { id: "kc_flannel", store: "kcl", slot: "top", type: "flannel", col: "#b3332b", name: "Red flannel shirt", price: 55 },
+      { id: "kc_sweater", store: "kcl", slot: "top", type: "sweater", col: "#e8dcc3", name: "Cream knit sweater", price: 70 },
+      { id: "kc_skirt", store: "kcl", slot: "bottom", type: "skirt", col: "#2c2f4a", name: "Pleated skirt", price: 50 },
+      { id: "kc_chinos", store: "kcl", slot: "bottom", type: "pants", col: "#b8a27a", name: "Khaki chinos", price: 45 },
+      { id: "kc_fedora", store: "kcl", slot: "hat", type: "fedora", col: "#3a3a3a", name: "Fedora", price: 45 },
+      { id: "kc_beret", store: "kcl", slot: "hat", type: "beret", col: "#8b1e2b", name: "Wool beret", price: 35 },
+      { id: "kc_scarf", store: "kcl", slot: "acc", type: "scarf", col: "#c9a227", name: "Mustard scarf", price: 30 },
+      { id: "kc_chain", store: "kcl", slot: "acc", type: "chain", col: "#e3b341", name: "Gold chain", price: 120 },
+      { id: "kc_loafers", store: "kcl", slot: "shoes", type: "shoes", col: "#5a3a22", name: "Leather loafers", price: 65 },
+      // Mall Mart: the big-box store (cheap)
+      { id: "mm_tank", store: "mm", slot: "top", type: "tank", col: "#f2f2f2", name: "White tank top", price: 8 },
+      { id: "mm_jersey", store: "mm", slot: "top", type: "jersey", col: "#1d4ed8", name: "Sports jersey", price: 25 },
+      { id: "mm_tee", store: "mm", slot: "top", type: "tee", col: "#16a34a", name: "Green tee", price: 6 },
+      { id: "mm_puffer", store: "mm", slot: "outer", type: "puffer", col: "#111827", name: "Puffer jacket", price: 45 },
+      { id: "mm_wind", store: "mm", slot: "outer", type: "jacket", col: "#0f766e", name: "Windbreaker", price: 30 },
+      { id: "mm_shorts", store: "mm", slot: "bottom", type: "shorts", col: "#8a7a5a", name: "Cargo shorts", price: 15 },
+      { id: "mm_joggers", store: "mm", slot: "bottom", type: "pants", col: "#6b7280", name: "Grey joggers", price: 18 },
+      { id: "mm_bucket", store: "mm", slot: "hat", type: "bucket", col: "#d4c4a0", name: "Bucket hat", price: 10 },
+      { id: "mm_cowboy", store: "mm", slot: "hat", type: "cowboy", col: "#8b5a2b", name: "Cowboy hat", price: 22 },
+      { id: "mm_shades", store: "mm", slot: "eyes", type: "shades", col: "#111111", name: "Sunglasses", price: 9 },
+      { id: "mm_backpack", store: "mm", slot: "acc", type: "backpack", col: "#b91c1c", name: "Backpack", price: 20 },
+      { id: "mm_sneakers", store: "mm", slot: "shoes", type: "shoes", col: "#f4f4f4", name: "White sneakers", price: 20 }
+    ];
+    CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
+    WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl"];
     MAX_PART_BYTES = 6 * 1024 * 1024;
@@ -19957,6 +20152,7 @@ function poiKind(t2) {
   if (t2.amenity === "fuel") return "fuel";
   if (/designer\s*outlet\s*krak/i.test((t2.name || "") + " " + (t2["name:en"] || "") + " " + (t2.brand || "")) && !(t2.shop && !/^(mall|outlet|department_store)$/.test(t2.shop)) && !t2.amenity) return "bougie";
   if (t2["brand:wikidata"] === "Q5272601" || /dick'?s\s+sporting/i.test((t2.brand || "") + " " + (t2.name || ""))) return "blicks";
+  if (t2["brand:wikidata"] === "Q483551" || /wal-?\s*mart/i.test((t2.brand || "") + " " + (t2.name || ""))) return "mallmart";
   if (t2["brand:wikidata"] === "Q920037" || /j\.?\s*c\.?\s*penney/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "kclennys";
   if (t2.amenity === "bank") return "bank";
   if (t2.shop === "car_repair" || t2.shop === "tyres" || t2.craft === "mechanic" || t2.amenity === "car_repair") return "repair";
@@ -20426,6 +20622,38 @@ function poiMaterials() {
     x.textAlign = "center";
     x.fillText("kc lenny's", w2 / 2, h * 0.88, w2 - 20);
   }, 256, 256);
+  const mmLogo = (x, cx, cy2, s) => {
+    x.fillStyle = "#ffc220";
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      x.save();
+      x.translate(cx, cy2);
+      x.rotate(a);
+      x.beginPath();
+      x.ellipse(0, -s * 0.28, s * 0.07, s * 0.17, 0, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+    }
+  };
+  const mmart = signTexture((x, w2, h) => {
+    x.fillStyle = "#0071ce";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#ffffff";
+    x.font = '800 150px "Helvetica Neue", Arial, sans-serif';
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("Mall Mart", 40, h / 2 + 6, w2 - h - 60);
+    mmLogo(x, w2 - h * 0.6, h / 2, h * 0.9);
+  }, 1024, 256);
+  const mmSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#0071ce";
+    x.fillRect(0, 0, w2, h);
+    mmLogo(x, w2 / 2, h * 0.4, w2 * 0.7);
+    x.fillStyle = "#fff";
+    x.font = '800 40px "Helvetica Neue", Arial, sans-serif';
+    x.textAlign = "center";
+    x.fillText("Mall Mart", w2 / 2, h * 0.88, w2 - 20);
+  }, 256, 256);
   const mall = signTexture((x, w2, h) => {
     const g = x.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#2b3a55");
@@ -20490,6 +20718,8 @@ function poiMaterials() {
   }, 512, 256);
   MATS = {
     kcl: new THREE10.MeshBasicMaterial({ map: kcl, side: THREE10.DoubleSide }),
+    mmart: new THREE10.MeshBasicMaterial({ map: mmart, side: THREE10.DoubleSide }),
+    mmSq: new THREE10.MeshBasicMaterial({ map: mmSq, side: THREE10.DoubleSide }),
     kclSq: new THREE10.MeshBasicMaterial({ map: kclSq, side: THREE10.DoubleSide }),
     mall: new THREE10.MeshBasicMaterial({ map: mall, side: THREE10.DoubleSide }),
     caseK: new THREE10.MeshBasicMaterial({ map: caseK, side: THREE10.DoubleSide }),
@@ -21251,20 +21481,6 @@ function store32Door(W3, D, full) {
   const tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6);
   return [tx2, D / 2 + 3.45];
 }
-function dumpsterModel(acc, M2, h = 0) {
-  const G3 = ["#2e6b3a", "#1f5b8f", "#3a3d44"][h % 3], D = "#1b1e22", T3 = 0.05;
-  B(acc, "solid", M2, 1.9, 0.08, 1.1, 0, 0.12, 0, "#141517");
-  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, 0.55 - T3 / 2, G3);
-  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, -0.55 + T3 / 2, G3);
-  B(acc, "solid", M2, T3, 1.05, 1.1, -0.95 + T3 / 2, 0.62, 0, G3);
-  B(acc, "solid", M2, T3, 1.05, 1.1, 0.95 - T3 / 2, 0.62, 0, G3);
-  for (const [w2, d, x, z] of [[1.98, 0.08, 0, 0.55], [1.98, 0.08, 0, -0.55], [0.08, 1.18, -0.99, 0], [0.08, 1.18, 0.99, 0]]) B(acc, "solid", M2, w2, 0.08, d, x, 1.17, z, D);
-  B(acc, "solid", M2, 0.08, 0.5, 1.12, -1.03, 0.75, 0, D);
-  B(acc, "solid", M2, 0.08, 0.5, 1.12, 1.03, 0.75, 0, D);
-  B(acc, "solid", M2, 1.9, 0.1, 0.1, 0, 1.17, -0.6, D);
-  for (const x of [-0.8, 0.8]) for (const z of [-0.4, 0.4]) push2(acc, "solid", new THREE10.CylinderGeometry(0.07, 0.07, 0.06, 10), "#111", M2, x, 0.07, z, 0, 0, Math.PI / 2);
-  B(acc, "solid", M2, 1.4, 0.18, 0.02, 0, 0.75, 0.56, "#e8e2d0");
-}
 function policeStation(acc, M2, W3 = 16, D = 11) {
   const H2 = 6.6, BL = "#123a8c", WH = "#e9ecef";
   B(acc, "solid", M2, W3, H2, D, 0, H2 / 2, 0, WH);
@@ -21669,8 +21885,8 @@ function kclLayout(W3, D, mall) {
   L.extra = extrasOf(detailKcl, L);
   return L;
 }
-function kclStore(acc, M2, L) {
-  const { W: W3, D, H: H2, T: T3, dw, F: F2, mall, zc, pw, s0, s1 } = L, red = "#d2232a", wallC = mall ? "#d9cfbf" : "#eeeae3", dh = 4.2;
+function kclStore(acc, M2, L, mm = false) {
+  const { W: W3, D, H: H2, T: T3, dw, F: F2, mall, zc, pw, s0, s1 } = L, red = mm ? "#0071ce" : "#d2232a", wallC = mall ? "#d9cfbf" : "#eeeae3", dh = 4.2;
   for (const [x, z, w2, d] of L.walls) {
     const div = mall && Math.abs(z - zc) < 0.01;
     B(acc, "solid", M2, w2, div ? H2 - 0.4 : H2, d, x, (div ? H2 - 0.4 : H2) / 2, z, div ? "#f2ede4" : wallC);
@@ -21693,8 +21909,8 @@ function kclStore(acc, M2, L) {
   }
   if (mall) {
     PL(acc, "mall", M2, Math.min(16, W3 * 0.3), Math.min(4, W3 * 0.075), 0, H2 - 1.6, F2 + 0.07);
-    PL(acc, "kcl", M2, Math.min(20, W3 * 0.34), Math.min(5, W3 * 0.085), W3 / 4 + 2, H2 - 2, F2 + 0.07);
-  } else PL(acc, "kcl", M2, Math.min(22, W3 * 0.42), Math.min(5.5, W3 * 0.105), 0, H2 - 1.6, F2 + 0.07);
+    PL(acc, mm ? "mmart" : "kcl", M2, Math.min(20, W3 * 0.34), Math.min(5, W3 * 0.085), W3 / 4 + 2, H2 - 2, F2 + 0.07);
+  } else PL(acc, mm ? "mmart" : "kcl", M2, Math.min(22, W3 * 0.42), Math.min(5.5, W3 * 0.105), 0, H2 - 1.6, F2 + 0.07);
   for (const sx of [-1, 1]) for (let x = dw / 2 + 3; x < W3 / 2 - 3; x += 5) {
     B(acc, "glow", M2, 4.2, 3, 0.06, sx * x, 1.9, F2 + 0.03, mall ? "#33485f" : "#3a3f4a");
     B(acc, "solid", M2, 4.4, 0.15, 0.2, sx * x, 0.35, F2 + 0.1, "#c9ccd0");
@@ -21705,8 +21921,8 @@ function kclStore(acc, M2, L) {
     }
   }
   B(acc, "solid", M2, 0.5, 7, 0.5, W3 / 2 + 3, 3.5, F2 + 4, "#26272b");
-  PL(acc, "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 4.27);
-  PL(acc, "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 3.73, Math.PI);
+  PL(acc, mm ? "mmSq" : "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 4.27);
+  PL(acc, mm ? "mmSq" : "kclSq", M2, 3.4, 3.4, W3 / 2 + 3, 7.4, F2 + 3.73, Math.PI);
   for (let x = -W3 / 2 + 4; x < W3 / 2 - 2; x += 6) for (let z = s0 + 3; z < s1 - 1; z += 6) B(acc, "glow", M2, 2.4, 0.08, 0.9, x, H2 - 0.3, z, "#fff6e6");
   const CL = ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#1c1d22", "#ff8ab8", "#7a5cff", "#8a5a3c", "#22a3a8"];
   let k = 0;
@@ -21746,7 +21962,7 @@ function kclStore(acc, M2, L) {
     B(acc, "solid", M2, cw2 + 0.2, 0.06, cd + 0.2, cx, 1.08, cz, "#f2ede4");
     B(acc, "solid", M2, 0.4, 0.35, 0.3, cx - 1.5, 1.28, cz, "#1c1d22");
     B(acc, "solid", M2, 0.4, 0.35, 0.3, cx + 1.5, 1.28, cz, "#1c1d22");
-    PL(acc, "kcl", M2, 6, 1.5, cx, 3.4, -F2 + T3 + 0.02);
+    PL(acc, mm ? "mmart" : "kcl", M2, 6, 1.5, cx, 3.4, -F2 + T3 + 0.02);
   }
   try {
     detailKcl(acc, M2, L);
@@ -21771,7 +21987,7 @@ function kclStore(acc, M2, L) {
       for (const ex of [-1, 1]) B(acc, "solid", M2, 0.3, 3.4, 0.3, x + ex * (uw / 2 - 0.3), 1.7, zc + T3 / 2 + 0.15, "#c9ccd0");
     }
   }
-  PL(acc, "kcl", M2, 9, 2.25, 0, 6, zc + T3 / 2 + 0.06);
+  PL(acc, mm ? "mmart" : "kcl", M2, 9, 2.25, 0, 6, zc + T3 / 2 + 0.06);
   for (const [kx2, kz] of L.kiosks) {
     B(acc, "solid", M2, 2.8, 1, 1.6, kx2, 0.5, kz, "#f4f1ea");
     B(acc, "solid", M2, 2.9, 0.06, 1.7, kx2, 1.03, kz, "#1c1d22");
@@ -28701,7 +28917,8 @@ function collectPois(els, center) {
     seen.add(key);
     const decor = el.tags.highway === "traffic_signals" ? "traffic_light" : el.tags.traffic_sign || el.tags.highway === "stop" || el.tags.highway === "give_way" ? "road_sign" : null;
     if (!kind && !decor) continue;
-    out.push({ key, kind: kind || decor, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
+    const mm = kind === "mallmart";
+    out.push({ key, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
   }
   return out;
 }
@@ -29534,7 +29751,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F2 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F2};nwr["shop"]["brand:wikidata"="Q5272601"]${F2};nwr["shop"]["name"~"Dick's Sporting",i]${F2};nwr["shop"]["brand:wikidata"="Q920037"]${F2};nwr["shop"]["name"~"Penney",i]${F2};nwr["shop"~"^(car_repair|tyres)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F2};nwr["shop"]["name"~"Domino",i]${F2};nwr["shop"]["brand:wikidata"="Q2589061"]${F2};nwr["shop"]["brand"~"abka",i]${F2};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F2};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F2};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F2};nwr["amenity"="police"]${F2};nwr["amenity"="bank"]${F2};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F2};nwr["shop"]["brand:wikidata"="Q5272601"]${F2};nwr["shop"]["name"~"Dick's Sporting",i]${F2};nwr["shop"]["brand:wikidata"="Q920037"]${F2};nwr["shop"]["brand:wikidata"="Q483551"]${F2};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F2};nwr["shop"]["name"~"Penney",i]${F2};nwr["shop"~"^(car_repair|tyres)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F2};nwr["shop"]["name"~"Domino",i]${F2};nwr["shop"]["brand:wikidata"="Q2589061"]${F2};nwr["shop"]["brand"~"abka",i]${F2};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F2};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F2};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F2};nwr["amenity"="police"]${F2};nwr["amenity"="bank"]${F2};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -29559,7 +29776,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -30133,10 +30350,18 @@ var World = class {
       } catch (e) {
         console.warn("[overpass] poi dumpsters", e);
       }
+      const inShop = (x, z) => {
+        if (this.interiorAt(x, z, -1.8)) return true;
+        for (const p of this.pois) {
+          const S2 = p.shop;
+          if (!S2 || p.x == null || Math.abs(p.x - x) > 80 || Math.abs(p.z - z) > 80 || !Number.isFinite(S2.w)) continue;
+          const c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+          if (Math.abs(lx - (S2.x || 0)) < S2.w / 2 + 1.8 && Math.abs(lz - (S2.z || 0)) < S2.d / 2 + 1.8) return true;
+        }
+        return false;
+      };
       for (const d of dumps) {
-        if (this.collide(d.x, d.z, 0.9)) continue;
-        const M3 = new THREE25.Matrix4().makeRotationY(d.yaw).setPosition(d.x, d.y, d.z);
-        dumpsterModel(acc, M3, d.h);
+        if (this.collide(d.x, d.z, 0.9) || inShop(d.x, d.z)) continue;
         const c = Math.cos(d.yaw), sn = Math.sin(d.yaw), poly = [[-1, -0.6], [1, -0.6], [1, 0.6], [-1, 0.6]].map(([a, b]) => [d.x + a * c + b * sn, d.z - a * sn + b * c]);
         const bb = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
         for (const [x, z] of poly) {
@@ -30831,7 +31056,8 @@ var World = class {
         }
         if (p.kind === "fuel" && !p.decorOnly && Math.abs(polyArea2(poly)) < 900) p.replace = true;
       }
-      if (p.kind === "kclennys") {
+      if (p.kind === "kclennys" && p.mm) p.mall = false;
+      else if (p.kind === "kclennys") {
         p.mall = !!p.inMall || p.wayId == null && !!bw && (bw.tags.shop === "mall" || Math.abs(polyArea2(p.poly)) > 6e3);
         const near = (la, lo, pad3) => {
           const [x2, z2] = this.proj(la, lo);
@@ -32143,16 +32369,17 @@ var World = class {
     }
     if (fl) base = fl.y;
     M2.makeRotationY(yaw).setPosition(cx, base, cz);
-    kclStore(acc, M2, L);
+    kclStore(acc, M2, L, !!p.mm);
     for (const [x, z, w2, d] of [...L.walls, ...L.solids, ...L.extra || []]) rectCell(cx, cz, yaw, x, z, w2, d);
     rectCell(cx, cz, yaw, L.W / 2 + 3, L.D / 2 + 4, 0.7, 0.7);
     for (const sx of [-1, 1]) rectCell(cx, cz, yaw, sx * (L.dw / 2 + 0.8), L.D / 2 + 2.4, 0.3, 0.3);
     this.addPaved(key, cx, cz, yaw, L.W, L.D + 8);
     this.addInterior(t2, cx, cz, yaw, L.W - 0.6, L.D - 0.6, base);
-    const name = p.mall ? "KC Lenny's · The Mall" : "KC Lenny's";
+    const name = p.mm ? "Mall Mart" : p.mall ? "KC Lenny's · The Mall" : "KC Lenny's";
     this.pois.push({
       key: p.key,
       kind: "kclennys",
+      mm: !!p.mm,
       x: cx,
       z: cz,
       yaw,
@@ -39326,6 +39553,9 @@ var PhoneWeb = class {
       sec("FOOD & DRINK · FROM WICDONALD'S", "food", "#fde3d6");
       sec("SNACKS & SMOKES", "snacks", "#fde3d6");
       sec("DRINKS TO GO", "drinks", "#f6e2c4");
+      sec("CLOTHES · FROM KC LENNY'S (+5%)", "cl_kcl", "#f3dede");
+      sec("CLOTHES · FROM MALL MART (+5%)", "cl_mm", "#dbe8f7");
+      if (BG.items.some((m) => m.cat === "cl_kcl")) B2.push(this.bP(BG.mailbox ? "👕 Clothes come to your mailbox: collect them and carry the bag inside to your closet to put them away." : "👕 Clothes need a house with a mailbox to be delivered to.", S2, 18));
       const CS3 = A.cases ? A.cases() : [];
       if (CS3.length) {
         const cost = A.caseCost ? A.caseCost() : 30;
@@ -49372,7 +49602,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10k";
+var GAME_VER = "2026.12.10l";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -53600,6 +53830,13 @@ function driverHtml() {
     <div class="gsec"><h4>Hat &amp; glasses</h4>${seg("hat", HATS, L.hat)}${seg("glasses", [[0, "No glasses"], [1, "Sunglasses"]], L.glasses)}</div>
     <div class="gsec"><h4>Top</h4>${dots("top", TOP_COLORS, L.top)}</div>
     <div class="gsec"><h4>Trousers</h4>${dots("pants", PANTS_COLORS, L.pants)}</div>
+    <div class="gsec"><h4>Your wardrobe <small>${wardrobe.size} item${wardrobe.size === 1 ? "" : "s"}</small></h4>
+      ${wardrobe.size ? WEAR_SLOTS.map(([k, n]) => {
+    const own = CLOTHES.filter((c) => c.slot === k && wardrobe.has(c.id));
+    if (!own.length) return "";
+    const cur = (L.wear || {})[k] || "";
+    return `<h5 class="orn-h">${n}</h5><div class="dseg"><button class="${cur ? "" : "on"}" data-wear="${k}:">None</button>${own.map((c) => `<button class="${cur === c.id ? "on" : ""}" data-wear="${k}:${c.id}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c.col};margin-right:5px"></i>${escapeHtml(c.name)}</button>`).join("")}</div>`;
+  }).join("") : `<p class="note">Clothes you buy at KC Lenny's or Mall Mart (or on Bungle) show up here once you've brought them home and put them away at your closet.</p>`}</div>
     ${watchHtml()}
     <div class="gsec"><h4>Your own models <small>head · top · pants</small></h4>
     <p class="note">Wear your own 3D models as the head, top or trousers. Arms and legs always stay on, so tops and pants work like layers: size and nudge them to fit over the body. Friends in multiplayer see them too (big files take a while to reach them).</p>
@@ -53706,6 +53943,16 @@ function bindDriver(el) {
   el.querySelectorAll("[data-drv]").forEach((b) => b.onclick = () => {
     const i = b.dataset.drv.indexOf(":"), k = b.dataset.drv.slice(0, i), v = b.dataset.drv.slice(i + 1);
     myDriver.look = cleanDriver({ ...myDriver.look, [k]: k === "glasses" ? +v : v });
+    drvEdit = null;
+    saveDriver();
+    Audio2.click();
+    renderGarage();
+  });
+  el.querySelectorAll("[data-wear]").forEach((b) => b.onclick = () => {
+    const [k, id] = b.dataset.wear.split(":"), w2 = { ...myDriver.look.wear || {} };
+    if (id && wardrobe.has(id)) w2[k] = id;
+    else delete w2[k];
+    myDriver.look = cleanDriver({ ...myDriver.look, wear: w2 });
     drvEdit = null;
     saveDriver();
     Audio2.click();
@@ -64298,14 +64545,19 @@ function mailStep(dt) {
     }
     if (bung.length) {
       for (const o of bung) {
-        food.pocket.push(...o.ids);
+        const cl3 = o.ids.filter(isCloth);
+        food.pocket.push(...o.ids.filter((id) => !isCloth(id)));
+        if (cl3.length && !toBags(cl3)) {
+          for (const id of cl3) wardrobe.add(id);
+          saveWardrobe();
+        }
         const i = bungleOrders.indexOf(o);
         if (i >= 0) bungleOrders.splice(i, 1);
       }
       savePocket();
       saveBungle();
     }
-    const names = [...got.map((o) => (WPN.handById(o.id) || {}).name), ...bung.map((o) => itemName(o.ids[0]) + (o.ids.length > 1 ? " ×" + o.ids.length : "") + " (in your pocket)")].filter(Boolean);
+    const names = [...got.map((o) => (WPN.handById(o.id) || {}).name), ...bung.map((o) => itemName(o.ids[0]) + (o.ids.length > 1 ? " ×" + o.ids.length : "") + (isCloth(o.ids[0]) ? " (in a bag · take it to your closet)" : " (in your pocket)"))].filter(Boolean);
     hudMsg(`📦 ${names.join(" · ").toUpperCase()} · FROM YOUR MAILBOX`, 2400);
     try {
       Audio2.chime(6);
@@ -64593,21 +64845,47 @@ function vaultCart(p, st) {
   scene.add(g);
   return p._cart = { g, meshes, stacks, left };
 }
+var _aimV = new THREE67.Vector3();
+function aimYaw() {
+  try {
+    if (vr.presenting && vrGun && W2.vrGunDir) return Math.atan2(W2.vrGunDir.x, W2.vrGunDir.z);
+  } catch {
+  }
+  return foot.body ?? foot.yaw;
+}
 function threatStep(dt, now) {
   const w2 = foot && footWeapon(), gun = w2 && !w2.melee && !w2.bomb && !foot.down;
+  let aimed = null, best = 0.75;
+  if (gun) {
+    const h = aimYaw();
+    for (const ck of clerks.values()) {
+      if (ck.fight) continue;
+      const sp2 = ck.sp.position, dx = sp2.x - foot.x, dz = sp2.z - foot.z, d = Math.hypot(dx, dz);
+      if (d > 11 || d < 0.3 || Math.abs(sp2.y - (foot.y || 0)) > 3) continue;
+      if (ck.p.shop && ck.p.shop.room && foot.room !== ck.p) continue;
+      let da = Math.atan2(dx, dz) - h;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > 1.2) continue;
+      const side = Math.abs(Math.sin(da)) * d;
+      if (side < best) {
+        best = side;
+        aimed = ck;
+      }
+    }
+  }
   for (const ck of clerks.values()) {
     if (ck.fight) {
       ck.fight.t -= dt;
       if (ck.fight.t <= 0) {
         ck.fight.t = 0.75 + Math.random() * 0.3;
         ck.fight.n--;
-        const sp3 = ck.sp.position, me = foot || player, d2 = Math.hypot(me.x - sp3.x, me.z - sp3.z);
+        const sp2 = ck.sp.position, me = foot || player, d = Math.hypot(me.x - sp2.x, me.z - sp2.z);
         try {
-          const mz = new THREE67.Vector3(sp3.x, sp3.y + 1.3, sp3.z), dir = new THREE67.Vector3(me.x - sp3.x, (me.y || 0) + 1.2 - mz.y, me.z - sp3.z).normalize();
+          const mz = new THREE67.Vector3(sp2.x, sp2.y + 1.3, sp2.z), dir = new THREE67.Vector3(me.x - sp2.x, (me.y || 0) + 1.2 - mz.y, me.z - sp2.z).normalize();
           wfx && wfx.spawn({ w: "pump", x: mz.x, y: mz.y, z: mz.z, dx: dir.x, dy: dir.y, dz: dir.z, vx: 0, vz: 0, n: Math.random() * 1e9 | 0, k: 1 }, false, [mz], 0);
         } catch {
         }
-        if (d2 < 18 && Math.random() < 0.7) {
+        if (d < 18 && Math.random() < 0.7) {
           if (foot) meHurt(8 + Math.random() * 8);
           else hurt(6);
           camShake = Math.max(camShake, 0.2);
@@ -64620,13 +64898,7 @@ function threatStep(dt, now) {
       }
       continue;
     }
-    if (!gun) continue;
-    const sp2 = ck.sp.position, dx = sp2.x - foot.x, dz = sp2.z - foot.z, d = Math.hypot(dx, dz);
-    if (d > 11 || d < 0.3 || Math.abs(sp2.y - (foot.y || 0)) > 3) continue;
-    if (ck.p.shop && ck.p.shop.room && foot.room !== ck.p) continue;
-    let da = Math.atan2(dx, dz) - (foot.body ?? foot.yaw);
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) > (d < 3 ? 0.7 : 0.4)) continue;
+    if (!gun || ck !== aimed) continue;
     if (ck.scared > 0 && ck.reactAt && now - ck.reactAt < 25e3) {
       ck.scared = Math.max(ck.scared, 4);
       continue;
@@ -65674,12 +65946,6 @@ function tryBank() {
     } catch {
     }
     camShake = Math.max(camShake, 0.15);
-    const ck = clerks.get(p.key + "#" + b.k);
-    if (ck) ck.scared = 12;
-    for (let k = 0; k < 3; k++) {
-      const o = clerks.get(p.key + "#" + k);
-      if (o) o.scared = Math.max(o.scared, 8);
-    }
     regOpen(rk, p, p.desk, b.k, cash, true);
     hudMsg(`💰 ${nm.toUpperCase()} · THE TELLER OPENS THE DRAWER · AGAIN TO BAG IT${S.police ? " · ★★ SILENT ALARM" : ""}`, 3e3);
     return true;
@@ -65691,10 +65957,6 @@ function tryBank() {
     }
     W2.crack = { p, t: 0, beep: 0, ang: 0, vel: 0, prog: 0, still: 0, bolts: 0, tick: 0, need: (vr.presenting ? CRACK_TURNS_VR : CRACK_TURNS) * Math.PI * 2 };
     heat("rob", 4);
-    for (let k = 0; k < 3; k++) {
-      const o = clerks.get(p.key + "#" + k);
-      if (o) o.scared = 30;
-    }
     crackUi(true);
     hudMsg(vr.presenting ? "🔓 GRAB THE WHEEL AND CRANK IT ROUND ↻" : matchMedia("(pointer:coarse)").matches ? "🔓 TAP THE WHEEL FAST TO SPIN IT (OR DRAG IT ROUND)" : "🔓 SPIN THE WHEEL · TAP SPACE FAST, OR DRAG IT ROUND", 2600);
     try {
@@ -65928,6 +66190,7 @@ function vrGunStep(dt, v) {
     foot.trigWas = pull2;
     return;
   }
+  W2.vrGunDir = (W2.vrGunDir || new THREE67.Vector3()).set(0, 0, 1).applyQuaternion(vrGun.quaternion);
   if (w2.melee) return;
   const pull = (v && v.trigR || 0) > 0.6;
   if (pull && (w2.auto || !foot.trigWas)) {
@@ -66337,6 +66600,34 @@ var GROCERIES = [
   { id: "sponge", name: "Sponges", price: 15, kind: "use", icon: "🧽", place: "clean", shape: "block", col: "#f2d43a", col2: "#3c8a3a", use: "Scrubbed the sink" }
 ];
 var GROC_BY = Object.fromEntries(GROCERIES.map((g) => [g.id, g]));
+for (const c of CLOTHES) GROC_BY[c.id] = { id: c.id, name: c.name, icon: "👕", price: c.price, place: "wardrobe", cloth: c };
+var WARD_KEY = "osm.wardrobe.v1";
+var wardrobe = /* @__PURE__ */ new Set();
+try {
+  for (const id of JSON.parse(localStorage.getItem(WARD_KEY) || "[]")) if (CLOTH_BY[id]) wardrobe.add(id);
+} catch {
+}
+var saveWardrobe = () => {
+  try {
+    localStorage.setItem(WARD_KEY, JSON.stringify([...wardrobe]));
+  } catch {
+  }
+};
+var isCloth = (id) => !!CLOTH_BY[id];
+var bagged = (id) => groc.hand.some((b) => b.includes(id)) || groc.trunk.some((b) => b.includes(id));
+function toBags(ids) {
+  for (const id of ids) {
+    let bag = groc.hand[groc.hand.length - 1];
+    if (!bag || bag.length >= BAG_CAP) {
+      if (groc.hand.length >= BAGS_MAX) return false;
+      groc.hand.push(bag = []);
+    }
+    bag.push(id);
+  }
+  saveGroc();
+  return true;
+}
+var atMyCloset = () => !!(foot && !foot.anim && !foot.room && garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y));
 var GPLACE = { fridge: ["🧊", "Fridge"], freezer: ["❄️", "Freezer"], pantry: ["🥫", "Pantry"], fruit: ["🍎", "Fruit bowl"], bath: ["🧴", "Bathroom cabinet"], clean: ["🧽", "Under the sink"] };
 var GSPOT = { fridge: ["fridge", "freezer"], kitchen: ["pantry", "fruit", "clean"], bath: ["bath"] };
 var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...SHOP_MENU, ...ONLINE_MENU, ...GROCERIES.filter((g) => g.kind !== "use")];
@@ -66409,11 +66700,15 @@ function grocAction() {
   if (!foot || foot.anim || foot.down > 0 || foot.atm || foot.mbx || foot.dump || foot.van) return "";
   const t2 = trunkNear();
   if (t2 && (groc.hand.length || groc.trunk.length)) return groc.hand.length ? "load" : "unload";
-  if (groc.hand.length && homeLook()) return "putaway";
+  if (groc.hand.length && homeLook()) {
+    const food2 = groc.hand.some((b) => b.some((id) => !isCloth(id))), cl3 = groc.hand.some((b) => b.some(isCloth));
+    if (food2 || cl3 && atMyCloset()) return "putaway";
+  }
+  if (clothShopHere()) return "cloth";
   if (storeLook()) return "store";
   return "";
 }
-var grocIcon = (a) => a === "load" || a === "unload" || a === "putaway" ? "🛍️" : a === "store" ? { fridge: "🧊", kitchen: "🥫", bath: "🧴" }[(storeLook() || {}).spot] || "🥫" : "";
+var grocIcon = (a) => a === "cloth" ? "🏷️" : a === "load" || a === "unload" || a === "putaway" ? "🛍️" : a === "store" ? { fridge: "🧊", kitchen: "🥫", bath: "🧴" }[(storeLook() || {}).spot] || "🥫" : "";
 function grocAct() {
   const a = grocAction();
   if (!a) return false;
@@ -66459,6 +66754,10 @@ function grocAct() {
     const o = homeLook();
     return grocPutAway(o.rec.i);
   }
+  if (a === "cloth") {
+    const p = clothShopHere();
+    if (p) return clothShopOpen(p);
+  }
   if (a === "store") {
     const s = storeLook();
     if (s) return grocPanel(s);
@@ -66466,24 +66765,34 @@ function grocAct() {
   return false;
 }
 function grocPutAway(gid) {
-  const H2 = homeOf(gid), got = {};
-  let n = 0;
+  const H2 = homeOf(gid), got = {}, closet = atMyCloset(), keep = [];
+  let n = 0, nc = 0;
   for (const b of groc.hand) for (const id of b) {
     const g = GROC_BY[id];
     if (!g) continue;
+    if (g.cloth) {
+      if (closet) {
+        wardrobe.add(id);
+        nc++;
+      } else keep.push(id);
+      continue;
+    }
     const P = H2[g.place] || (H2[g.place] = {});
     P[id] = (P[id] || 0) + 1;
     got[g.place] = (got[g.place] || 0) + 1;
     n++;
   }
   groc.hand = [];
+  toBags(keep);
   saveGroc();
+  if (nc) saveWardrobe();
   try {
     Audio2.chime(5);
   } catch {
   }
   const parts = Object.keys(GPLACE).filter((k) => got[k]).map((k) => `${GPLACE[k][0]} ${GPLACE[k][1].toUpperCase()} +${got[k]}`);
-  hudMsg(`PUT AWAY ${n} ITEM${n > 1 ? "S" : ""} · ${parts.join(" · ")}`, 3200);
+  if (nc) parts.push(`👕 WARDROBE +${nc}`);
+  hudMsg(`PUT AWAY ${n + nc} ITEM${n + nc > 1 ? "S" : ""} · ${parts.join(" · ")}${keep.length ? " · 👕 TAKE THE CLOTHES TO YOUR CLOSET" : nc ? " · WEAR THEM FROM YOUR CLOSET" : ""}`, 3400);
   return true;
 }
 function grocFly(id, from, to, load2) {
@@ -66547,12 +66856,89 @@ function grocStep(dt) {
     const tap = matchMedia("(pointer:coarse)").matches, btn = tap ? "TAP " + (grocIcon(a) || "🛍️") : "PRESS B";
     if (a === "load") hudMsg(`🚗 THE TRUNK · ${btn} TO PUT YOUR BAGS IN`, 2e3);
     else if (a === "unload") hudMsg(`🚗 THE TRUNK · ${groc.trunk.length} BAG${groc.trunk.length > 1 ? "S" : ""} · ${btn} TO TAKE THEM OUT`, 2e3);
-    else if (a === "putaway") hudMsg(`🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
+    else if (a === "putaway") hudMsg(atMyCloset() && !groc.hand.some((b) => b.some((id) => !isCloth(id))) ? `👕 YOUR CLOSET · ${btn} TO PUT THE CLOTHES AWAY` : `🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
+    else if (a === "cloth") hudMsg(`🏷️ THE CHECKOUT · ${btn} TO BROWSE THE CLOTHES`, 2e3);
+    else if (!a && groc.hand.some((b) => b.some(isCloth)) && homeLook()) hudMsg("👕 CARRY THE CLOTHES TO YOUR CLOSET TO PUT THEM AWAY", 2200);
     else if (a === "store") {
       const s = storeLook();
       if (s) hudMsg(`${GSPOT[s.spot].map((p) => GPLACE[p][0] + " " + GPLACE[p][1].toUpperCase()).join(" · ")} · ${btn} TO OPEN`, 1800);
     }
   }
+}
+function clothShopHere() {
+  if (!foot || foot.anim || foot.room) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "kclennys" || !p.desk || Math.abs(p.x - foot.x) > 80 || Math.abs(p.z - foot.z) > 80 || Math.abs(foot.y - p.desk.y) > 1.5) continue;
+    const [tx2, tz] = shopW(p, p.desk.till[0], p.desk.till[1]);
+    if (Math.hypot(foot.x - tx2, foot.z - tz) < 2.4) return p;
+  }
+  return null;
+}
+var clothEl = null;
+var clothAt = null;
+function clothShopOpen(p) {
+  if (vr.presenting) {
+    hudMsg("TAKE THE HEADSET OFF TO BROWSE THE CLOTHES", 2e3);
+    return true;
+  }
+  clothAt = p;
+  if (!clothEl) {
+    clothEl = document.createElement("div");
+    clothEl.id = "clothUi";
+    clothEl.className = "closet-ui";
+    clothEl.hidden = true;
+    clothEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-cl-title></b><small data-cl-sub></small></div><button class="primary" data-closet-done>Close</button></div><div class="closet-body gr-body"></div></div>';
+    document.body.appendChild(clothEl);
+    for (const ev of ["pointerdown", "touchstart", "wheel"]) clothEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    clothEl.querySelector("[data-closet-done]").onclick = () => {
+      Audio2.click();
+      clothClose();
+    };
+    clothEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cl-buy]");
+      if (!b) return;
+      toast(clothBuy(b.dataset.clBuy), 2200);
+      clothRender();
+    });
+  }
+  clothRender();
+  clothEl.hidden = false;
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function clothRender() {
+  const p = clothAt, store = p.mm ? "mm" : "kcl", list = CLOTHES.filter((c) => c.store === store);
+  clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Clothing" : "🏷️ KC Lenny's · Apparel";
+  clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
+  const slotN = Object.fromEntries(WEAR_SLOTS);
+  clothEl.querySelector(".gr-body").innerHTML = `<div class="gr-shelf">${list.map((c) => {
+    const own = wardrobe.has(c.id), bag = bagged(c.id);
+    return `<div class="gr-item"><i style="background:${c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+  }).join("")}</div>`;
+}
+function clothBuy(id) {
+  const c = CLOTH_BY[id];
+  if (!c) return "Not sold here";
+  if (wardrobe.has(id) || bagged(id)) return `You've already got the ${c.name}`;
+  if (wallet() < c.price) return `The ${c.name} is $${c.price}. You have $${wallet().toLocaleString()}.`;
+  if (!toBags([id])) return `Your hands are full (${BAGS_MAX} bags) · take them out to your car first`;
+  pay(c.price);
+  try {
+    Audio2.chime(4);
+  } catch {
+  }
+  return `👕 ${c.name} bagged · take it home to your closet`;
+}
+function clothClose() {
+  if (!clothEl || clothEl.hidden) return;
+  clothEl.hidden = true;
+  paused = false;
 }
 var grocEl = null;
 var grocAt = null;
@@ -67289,6 +67675,7 @@ function vrFoodStep(dt) {
   } else food.eat.near = Math.max(0, food.eat.near - dt * 0.5);
 }
 var itemName = (id) => {
+  if (CLOTH_BY[id]) return CLOTH_BY[id].name;
   const it = wicItem(id);
   return it ? it.name.replace(/\s*\(\d+\)$/, "") : "it";
 };
@@ -67465,7 +67852,7 @@ var BUNGLE_DELAY = 4e4;
 var bungleOrders = (() => {
   try {
     const a = JSON.parse(localStorage.getItem(BUNGLE_KEY) || "[]");
-    return Array.isArray(a) ? a.filter((o) => o && Array.isArray(o.ids) && o.ids.every((id) => wicItem(id))) : [];
+    return Array.isArray(a) ? a.filter((o) => o && Array.isArray(o.ids) && o.ids.every((id) => wicItem(id) || CLOTH_BY[id])) : [];
   } catch {
     return [];
   }
@@ -67476,13 +67863,16 @@ var saveBungle = () => {
   } catch {
   }
 };
-var BUNGLE_ITEMS = () => [...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" }))];
+var BUNGLE_ITEMS = () => [...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: "👕", desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true }))];
 function bungleBuy(id) {
   const it = BUNGLE_ITEMS().find((m) => m.id === id);
   if (!it) return "Not sold on Bungle";
   if (wallet() < it.price) return `${it.name} is $${it.price.toLocaleString()}. You have $${wallet().toLocaleString()}.`;
+  const g0 = garage && garage.hasMailbox() ? garage.mine.find((x) => x.m) : null;
+  if (it.cloth && !g0) return "Clothes are delivered to your mailbox: get a house with a mailbox first";
+  if (it.cloth && (wardrobe.has(id) || bagged(id) || bungleOrders.some((o) => o.ids.includes(id)))) return `You've already got the ${it.name}`;
   pay(it.price);
-  const g = garage && garage.hasMailbox() ? garage.mine.find((x) => x.m) : null;
+  const g = g0;
   bungleOrders.push({ ids: Array(it.give || 1).fill(id), at: Date.now() + BUNGLE_DELAY, to: g ? g.i : null });
   saveBungle();
   try {
@@ -67510,7 +67900,14 @@ function bungleStep() {
       }
       continue;
     }
-    food.pocket.push(...o.ids);
+    {
+      const cl3 = o.ids.filter(isCloth), fd = o.ids.filter((id) => !isCloth(id));
+      food.pocket.push(...fd);
+      if (cl3.length && !toBags(cl3)) {
+        for (const id of cl3) wardrobe.add(id);
+        saveWardrobe();
+      }
+    }
     o.done = 1;
     ch = true;
     savePocket();
@@ -68992,7 +69389,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -71392,6 +71789,7 @@ var PLACE_KINDS = [
   ["store32", "Store 32", 1],
   ["babka", "Båbka", 1],
   ["kclennys", "KC Lenny's", 1],
+  ["mallmart", "Mall Mart", 1],
   ["wic", "Wicdonald's", 1],
   ["bank", "Banks", 1],
   ["den", "Drug dens", 1],
@@ -71464,7 +71862,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -71475,6 +71873,7 @@ function placeIcon(kind) {
   return ic;
 }
 function placeLabel(kind, name) {
+  if (kind === "mallmart" || name === "Mall Mart") return "Mall Mart";
   const t2 = placeName[kind] || kind;
   return name && kind !== "fuel" && kind !== "repair" && kind !== "police" && kind !== "bank" ? escapeHtml(t2) : escapeHtml(name ? `${t2} · ${name}` : t2);
 }
@@ -71869,7 +72268,7 @@ function drawMini() {
     for (const p of world.pois) {
       if (Math.abs(p.x - PC.x) > R4 * 1.5 || Math.abs(p.z - PC.z) > R4 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.mm ? "mallmart" : p.kind] || POI_ICON.fuel;
       c.fillStyle = ic[0];
       c.beginPath();
       c.arc(a, b, 6.5, 0, 7);
@@ -74610,7 +75009,11 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { fireTest: { wreck: () => wreckCar(), get fires() {
+window.__game = { clothTest: { wardrobe, bungleBuy: (id) => bungleBuy(id), get orders() {
+  return bungleOrders;
+}, mailOpen: (mb) => mailOpen(mb), act: () => grocAct(), action: () => grocAction(), get look() {
+  return myDriver.look;
+} }, fireTest: { wreck: () => wreckCar(), get fires() {
   return carFires;
 }, rex: () => callRex(), buy: () => buyInsurance(), get phone() {
   return phoneOS;
