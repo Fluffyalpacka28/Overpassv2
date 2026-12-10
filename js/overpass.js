@@ -49602,10 +49602,10 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10m";
+var GAME_VER = "2026.12.10n";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
-var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -57031,6 +57031,7 @@ function tapTarget(cx, cy2) {
 {
   let down = null;
   const inCk = () => !vr.presenting && !W2.photo && (mode === "world" || mode === "story") && S.cam === 3 && (!!ride?.riding || cockpitView() && !!cockpit);
+  const inLook = () => inCk() || !vr.presenting && !W2.photo && !foot && !garage?.busy && (mode === "world" || mode === "story") && (S.cam === 0 || S.cam === 1 || S.cam === 2);
   canvas4.addEventListener("pointerdown", (e) => {
     if (!TW.on) {
       const h = twCockpitHit(e.clientX, e.clientY);
@@ -57060,7 +57061,7 @@ function tapTarget(cx, cy2) {
   });
   canvas4.addEventListener("pointermove", (e) => {
     const d = down;
-    if (!d || d.id !== e.pointerId || !inCk()) return;
+    if (!d || d.id !== e.pointerId || !inLook()) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
     d.moved = true;
     const k = 2.6 / Math.max(320, Math.min(innerWidth, innerHeight * 1.6));
@@ -57077,6 +57078,16 @@ function tapTarget(cx, cy2) {
     down = null;
     ckLook.held = false;
     if (d.moved || performance.now() - d.t > 350 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+    if (S.lookRecenter === false && inLook() && (Math.abs(ckLook.yaw) > 0.01 || Math.abs(ckLook.pitch) > 0.01)) {
+      const now = performance.now();
+      if (now - (W2.lookTap || 0) < 330) {
+        ckLook.yaw = ckLook.pitch = 0;
+        W2.lookTap = 0;
+        hudMsg("VIEW CENTRED", 700);
+        return;
+      }
+      W2.lookTap = now;
+    }
     if (inCk() && tapSwitch(e.clientX, e.clientY)) return;
     tapTarget(e.clientX, e.clientY);
   });
@@ -58031,7 +58042,7 @@ function renderSettings() {
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("flyCars", "Cheat: flying cars (World Drive and multiplayer)") + tog("waterDrive", "Cheat: drive on water (World Drive and multiplayer)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("flyCars", "Cheat: flying cars (World Drive and multiplayer)") + tog("waterDrive", "Cheat: drive on water (World Drive and multiplayer)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -72530,8 +72541,18 @@ var _camW = new THREE67.Vector3();
 var ckLook = { yaw: 0, pitch: 0, held: false, idle: 0 };
 var _ckE = new THREE67.Euler(0, 0, 0, "YXZ");
 var _ckQ = new THREE67.Quaternion();
+function lookDecay(dt) {
+  if (!ckLook.held && S.lookRecenter !== false) {
+    ckLook.idle += dt;
+    if (ckLook.idle > 1.4) {
+      const k = 1 - Math.exp(-dt * 2.5);
+      ckLook.yaw -= ckLook.yaw * k;
+      ckLook.pitch -= ckLook.pitch * k;
+    }
+  }
+}
 function cockpitLook(dt) {
-  if (!ckLook.held) {
+  if (!ckLook.held && S.lookRecenter !== false) {
     ckLook.idle += dt;
     if (ckLook.idle > 1.4) {
       const k = 1 - Math.exp(-dt * 2.5);
@@ -72641,6 +72662,15 @@ function updateCamera0(dt, car, cinematic) {
   if (camera.near !== 0.3) camera.near = 0.3;
   const sp2 = Math.abs(car.speed), cam = S.cam, cy2 = car.y || 0;
   let dist = cam === 1 ? 13 : 8.2, hgt = cam === 1 ? 5.5 : 3.3;
+  if (cam !== 2) {
+    lookDecay(dt);
+    if (ckLook.yaw || ckLook.pitch) {
+      const a = car.yaw + ckLook.yaw;
+      f[0] = Math.sin(a);
+      f[1] = Math.cos(a);
+      hgt = Math.max(0.9, hgt - ckLook.pitch * dist * 0.9);
+    }
+  }
   if (cam === 2) {
     camPos.set(car.x + f[0] * 0.3, cy2 + 1.55, car.z + f[1] * 0.3);
     camera.position.copy(camPos);
@@ -72689,6 +72719,7 @@ function updateCamera0(dt, car, cinematic) {
     }
   }
   camera.lookAt(camTarget);
+  if (cam === 2) cockpitLook(dt);
   const fov = 62 + Math.min(sp2, 70) * 0.22 + (car.boosting ? 6 : 0) + (W2.fovKick || 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * ((W2.fovKick || 0) > 0 ? 9 : 4));
   camera.updateProjectionMatrix();
@@ -74127,6 +74158,14 @@ function frame(now) {
   const styled = S.style && S.style !== "normal" && STYLES2.some((x) => x[0] === S.style);
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
+  {
+    const half = !renderer.xr.isPresenting && mode === "world" && (S.gfxLvl >= 2 || (W2.realFps || 60) < (S.fpsCap || 60) * 0.8);
+    if (renderer.shadowMap.autoUpdate === half) renderer.shadowMap.autoUpdate = !half;
+    if (half) {
+      W2.shF = (W2.shF || 0) + 1;
+      if ((W2.shF & 1) === 0) renderer.shadowMap.needsUpdate = true;
+    }
+  }
   if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
