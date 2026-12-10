@@ -1038,3 +1038,15 @@ body.uiedit #toasts{z-index:66}
 .boom-btn{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom));z-index:40;width:62px;height:62px;border-radius:50%;border:3px solid #ffcf3a;background:radial-gradient(circle at 40% 35%,#ff5a3a,#b3120e);color:#fff;font-size:28px;box-shadow:0 0 0 0 rgba(255,80,40,.6),0 4px 14px rgba(0,0,0,.5);animation:boomPulse 1s ease-in-out infinite;touch-action:none;cursor:pointer}
 @keyframes boomPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,80,40,.6),0 4px 14px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 10px rgba(255,80,40,0),0 4px 14px rgba(0,0,0,.5)}}
 #hScore .bagc{display:block;margin-top:1px;color:#9cff7a;font-weight:800;letter-spacing:.02em}
+
+/* crouch / sneak (on foot) */
+.touch .fbtns .fb-crouch{position:absolute;right:calc(100% + 12px);bottom:76px;width:56px;height:56px;font-size:1.5rem}
+.touch .fbtns .fb-crouch.on{background:rgba(120,90,220,.88);border-color:#cbb8ff}
+.fbtns .fb-crouch{display:none}.touch .fbtns .fb-crouch{display:grid;place-items:center}
+/* the lookout's detection meter */
+.det-meter{position:fixed;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(10,10,16,.72);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+.det-meter i{font-style:normal;font-size:18px;line-height:1}
+.det-meter b{display:block;width:130px;height:8px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}
+.det-meter span{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#f5f5f5,#ffd23f 55%,#ff3b3b);transition:transform .1s linear}
+.det-meter.sus{box-shadow:0 0 0 2px rgba(255,80,60,.7),0 2px 10px rgba(0,0,0,.4);animation:detPulse .6s ease-in-out infinite}
+@keyframes detPulse{50%{transform:translateX(-50%) scale(1.06)}}
