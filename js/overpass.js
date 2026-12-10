@@ -48904,7 +48904,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10d";
+var GAME_VER = "2026.12.10e";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -64273,7 +64273,192 @@ function denStep(dt) {
 var HEIST_KEY = "osm.bank.v1";
 var TELLER_REFILL = 8 * 6e4;
 var VAULT_REFILL = 20 * 6e4;
-var CRACK_T = 14;
+var CRACK_TURNS = 9;
+var CRACK_TURNS_VR = 4;
+function crackTap() {
+  const C2 = W2.crack;
+  if (!C2 || vr.presenting) return;
+  C2.vel = Math.min(9, C2.vel + 1.6);
+  C2.still = 0;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  const el = $("#crackUi");
+  if (el) {
+    el.classList.remove("hit");
+    void el.offsetWidth;
+    el.classList.add("hit");
+  }
+}
+function crackAdd(C2, d) {
+  if (d > 0) {
+    C2.prog += d;
+    C2.still = 0;
+  }
+  C2.ang += d;
+  C2.tick += Math.abs(d);
+  if (C2.tick > 0.52) {
+    C2.tick = 0;
+    try {
+      Audio2.click();
+    } catch {
+    }
+  }
+  const b = Math.min(3, Math.floor(C2.prog / C2.need * 4));
+  if (b > C2.bolts) {
+    C2.bolts = b;
+    try {
+      Audio2.thud(0.5);
+      Audio2.chime(6 + b);
+    } catch {
+    }
+    camShake = Math.max(camShake, 0.08);
+    try {
+      vr.presenting && vr.pulse(0.9, 120);
+    } catch {
+    }
+    hudMsg(`🔓 CLUNK · BOLT ${b} OF 3 IS BACK${b < 3 ? " · KEEP GOING" : " · NEARLY THERE"}`, 1500);
+  }
+}
+function crackStep(C2, dt) {
+  const p = C2.p, wheel = p.door && p.door.userData.wheel;
+  if (vr.presenting) crackVR(C2, wheel);
+  else {
+    if (C2.vel > 0) {
+      crackAdd(C2, C2.vel * dt);
+      C2.vel *= Math.exp(-2.2 * dt);
+      if (C2.vel < 0.05) C2.vel = 0;
+    }
+  }
+  C2.still += dt;
+  if (C2.still > 1.3 && !C2.held) {
+    const floor = C2.bolts * C2.need / 4, back = Math.min(C2.prog - floor, 1.1 * dt);
+    if (back > 0) {
+      C2.prog -= back;
+      C2.ang -= back;
+    }
+  }
+  if (wheel) wheel.rotation.z = -C2.ang;
+  C2.beep -= dt;
+  if (C2.beep <= 0) {
+    C2.beep = 0.6;
+    try {
+      Audio2.beep(C2.prog > C2.need * 0.75);
+    } catch {
+    }
+  }
+  const el = $("#crackUi");
+  if (el && !el.hidden) {
+    const k = Math.min(1, C2.prog / C2.need);
+    el.querySelector(".cw").style.transform = `rotate(${C2.ang}rad)`;
+    el.querySelector(".cb i").style.width = (k * 100).toFixed(1) + "%";
+    el.querySelector(".cp").textContent = Math.floor(k * 100) + "%";
+    el.classList.toggle("slip", C2.still > 1.3 && C2.prog > C2.bolts * C2.need / 4 + 0.01);
+  }
+  if (vr.presenting && (C2.hint = (C2.hint || 0) - dt) <= 0) {
+    C2.hint = 1.2;
+    hudMsg(`🔓 ${C2.held ? "CRANK IT ↻" : "GRAB THE WHEEL ↻"} · ${Math.floor(Math.min(1, C2.prog / C2.need) * 100)}%`, 1300);
+  }
+}
+var _ck = new THREE67.Vector3();
+function crackVR(C2, wheel) {
+  if (!wheel) return;
+  const g = wheel.parent;
+  g.updateMatrixWorld(true);
+  C2.held = false;
+  (vr.hands || []).forEach((h, hi) => {
+    if (!h.src) return;
+    const H2 = C2.hands || (C2.hands = [{}, {}]), S2 = H2[hi], sq = vr.squeezing(h), down = sq && !S2.sq;
+    S2.sq = sq;
+    const pw = vr.palmPos ? vr.palmPos(h, _ck) : h.grip.getWorldPosition(_ck), l = g.worldToLocal(pw.clone()), dx = l.x - wheel.position.x, dy = l.y - wheel.position.y, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    if (down && r < 0.8 && r > 0.12 && Math.abs(l.z - wheel.position.z) < 0.45) {
+      S2.on = true;
+      S2.a = a;
+      try {
+        vr.pulse(0.5, 40, h.src.handedness);
+      } catch {
+      }
+    }
+    if (S2.on && (!sq || r > 1.1)) S2.on = false;
+    if (S2.on) {
+      C2.held = true;
+      let d = a - S2.a;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      S2.a = a;
+      crackAdd(C2, -d);
+      if (Math.abs(d) > 0.02) try {
+        vr.pulse(Math.min(0.6, Math.abs(d) * 4), 15, h.src.handedness);
+      } catch {
+      }
+    }
+  });
+}
+var crackDrag = null;
+function crackUi(on) {
+  let el = $("#crackUi");
+  if (!on) {
+    if (el) el.hidden = true;
+    crackDrag = null;
+    return;
+  }
+  if (vr.presenting) return;
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "crackUi";
+    el.hidden = true;
+    const spokes = Array.from({ length: 6 }, (_, i) => `<line x1="100" y1="100" x2="${100 + Math.cos(i * Math.PI / 3) * 78}" y2="${100 + Math.sin(i * Math.PI / 3) * 78}"/>`).join("");
+    const knobs = Array.from({ length: 6 }, (_, i) => `<circle cx="${100 + Math.cos(i * Math.PI / 3) * 86}" cy="${100 + Math.sin(i * Math.PI / 3) * 86}" r="9"/>`).join("");
+    el.innerHTML = `<div class="ch"><b>🔓 CRACK THE VAULT</b><button class="cx" aria-label="Stop cracking">✕</button></div>
+      <div class="cwrap"><svg class="cw" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" class="rim0"/><circle cx="100" cy="100" r="80" class="rim"/><g class="sp">${spokes}</g><g class="kn">${knobs}</g><circle cx="100" cy="100" r="22" class="hub"/><circle cx="100" cy="100" r="8" class="hub2"/></svg><span class="cp">0%</span><em class="cdir">↻</em></div>
+      <div class="cb"><i></i><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div>
+      <small class="cn">${matchMedia("(pointer:coarse)").matches ? "Tap the wheel fast, or drag it round clockwise" : "Tap Space / click the wheel fast, or drag it round clockwise"} · don't stop or it slips back</small>`;
+    document.body.appendChild(el);
+    const wrap2 = el.querySelector(".cwrap"), ctr = () => {
+      const r = wrap2.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    };
+    wrap2.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        wrap2.setPointerCapture(e.pointerId);
+      } catch {
+      }
+      const [cx, cy2] = ctr();
+      crackDrag = { id: e.pointerId, a: Math.atan2(e.clientY - cy2, e.clientX - cx), moved: 0, t: performance.now() };
+    });
+    wrap2.addEventListener("pointermove", (e) => {
+      const D = crackDrag, C2 = W2.crack;
+      if (!D || D.id !== e.pointerId || !C2) return;
+      const [cx, cy2] = ctr(), a = Math.atan2(e.clientY - cy2, e.clientX - cx);
+      let d = a - D.a;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      D.a = a;
+      D.moved += Math.abs(d);
+      if (d > 0) {
+        crackAdd(C2, d * 0.9);
+        C2.vel = Math.max(C2.vel * 0.5, 0);
+      }
+    });
+    const up = (e) => {
+      const D = crackDrag;
+      if (!D || D.id !== e.pointerId) return;
+      crackDrag = null;
+      if (D.moved < 0.25) crackTap();
+    };
+    wrap2.addEventListener("pointerup", up);
+    wrap2.addEventListener("pointercancel", up);
+    el.querySelector(".cx").addEventListener("click", (e) => {
+      e.stopPropagation();
+      W2.crack = null;
+      crackUi(false);
+      hudMsg("VAULT CRACK ABANDONED", 1400);
+    });
+    for (const ev of ["touchstart", "wheel"]) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  }
+  el.hidden = false;
+}
 var bankState = (() => {
   try {
     return JSON.parse(sessionStorage.getItem(HEIST_KEY) || "{}") || {};
@@ -64346,14 +64531,18 @@ function tryBank() {
     return true;
   }
   if (b.kind === "vault") {
-    if (W2.crack && W2.crack.p === p) return true;
-    W2.crack = { p, t: 0, beep: 0 };
+    if (W2.crack && W2.crack.p === p) {
+      crackTap();
+      return true;
+    }
+    W2.crack = { p, t: 0, beep: 0, ang: 0, vel: 0, prog: 0, still: 0, bolts: 0, tick: 0, need: (vr.presenting ? CRACK_TURNS_VR : CRACK_TURNS) * Math.PI * 2 };
     heat("rob", 4);
     for (let k = 0; k < 3; k++) {
       const o = clerks.get(p.key + "#" + k);
       if (o) o.scared = 30;
     }
-    hudMsg("🔓 CRACKING THE VAULT · STAY CLOSE", 2200);
+    crackUi(true);
+    hudMsg(vr.presenting ? "🔓 GRAB THE WHEEL AND CRANK IT ROUND ↻" : matchMedia("(pointer:coarse)").matches ? "🔓 TAP THE WHEEL FAST TO SPIN IT (OR DRAG IT ROUND)" : "🔓 SPIN THE WHEEL · TAP SPACE FAST, OR DRAG IT ROUND", 2600);
     try {
       Audio2.beep(true);
     } catch {
@@ -64398,25 +64587,22 @@ function tryBank() {
 }
 function bankStep(dt) {
   const C2 = W2.crack;
+  if (!C2) {
+    const el = $("#crackUi");
+    if (el && !el.hidden) crackUi(false);
+  }
   if (C2) {
     const p = C2.p, [lx, lz] = foot && world.pois.includes(p) ? bankL(p, foot.x, foot.z) : [1e9, 1e9];
     if (!foot || Math.hypot(lx - p.L.vaultStand[0], lz - p.L.vaultStand[1]) > 3.2) {
       W2.crack = null;
+      crackUi(false);
       hudMsg("VAULT CRACK ABANDONED", 1600);
     } else {
       C2.t += dt;
-      C2.beep -= dt;
-      if (C2.beep <= 0) {
-        C2.beep = 0.5;
-        try {
-          Audio2.beep(C2.t > CRACK_T * 0.8);
-        } catch {
-        }
-        hudMsg(`🔓 CRACKING THE VAULT · ${Math.min(99, Math.floor(C2.t / CRACK_T * 100))}%`, 700);
-      }
-      if (p.door && p.door.userData.wheel) p.door.userData.wheel.rotation.z += dt * 3;
-      if (C2.t >= CRACK_T) {
+      crackStep(C2, dt);
+      if (C2.prog >= C2.need) {
         W2.crack = null;
+        crackUi(false);
         const st = bankOf(p.key);
         st.open = Date.now();
         st.loot = 0;
@@ -66750,6 +66936,10 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn) {
   return { lean, bob, kick };
 }
 function footKey(e) {
+  if (W2.crack && !vr.presenting && (e.code === "Space" || e.code === "KeyB" || e.code === "KeyJ" || e.code === "Enter")) {
+    if (!e.repeat) crackTap();
+    return true;
+  }
   if (e.code === "KeyI") {
     if (!e.repeat) footToggle();
     return true;
