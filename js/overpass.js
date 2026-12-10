@@ -15801,7 +15801,7 @@ var Audio2 = (() => {
     }
   }
   const has = (n) => !!BUF[n];
-  const pick5 = (base, n = 3) => {
+  const pick6 = (base, n = 3) => {
     const ok = [];
     for (let i = 0; i < 6; i++) if (BUF[base + i]) ok.push(base + i);
     return ok.length ? ok[Math.random() * ok.length | 0] : null;
@@ -16322,14 +16322,14 @@ var Audio2 = (() => {
     thud(power = 1) {
       if (!ctx) return;
       const p = Math.max(0.2, power), r = 0.9 + Math.random() * 0.2;
-      if (p < 0.8) play(pick5("metal_light_"), 0.35 + p * 0.4, r, 0.1);
+      if (p < 0.8) play(pick6("metal_light_"), 0.35 + p * 0.4, r, 0.1);
       else if (p < 1.6) {
-        play(pick5("metal_medium_"), 0.55, r, 0.15);
-        play(pick5("crash_"), 0.35 * p, r * 1.05, 0.12);
+        play(pick6("metal_medium_"), 0.55, r, 0.15);
+        play(pick6("crash_"), 0.35 * p, r * 1.05, 0.12);
       } else {
-        play(pick5("metal_heavy_"), 0.75, r * 0.9, 0.2);
-        play(pick5("crash_"), Math.min(1, 0.4 + p * 0.2), r * 0.92, 0.2);
-        if (p > 2.3) play(pick5("glass_"), 0.45, r, 0.25, sfxBus, 0.04);
+        play(pick6("metal_heavy_"), 0.75, r * 0.9, 0.2);
+        play(pick6("crash_"), Math.min(1, 0.4 + p * 0.2), r * 0.92, 0.2);
+        if (p > 2.3) play(pick6("glass_"), 0.45, r, 0.25, sfxBus, 0.04);
       }
       const t2 = ctx.currentTime + 0.01, g = ctx.createGain();
       g.gain.setValueAtTime(Math.min(0.25, 0.06 * power), t2);
@@ -16566,7 +16566,7 @@ var Audio2 = (() => {
     // a dull hit against a boat hull or a soft thing
     bonk(v = 1) {
       if (!ctx) return;
-      play(pick5("plate_"), 0.6 * v, 0.85 + Math.random() * 0.2, 0.15) || play(pick5("soft_"), 0.6 * v, 1, 0.1);
+      play(pick6("plate_"), 0.6 * v, 0.85 + Math.random() * 0.2, 0.15) || play(pick6("soft_"), 0.6 * v, 1, 0.1);
     },
     // scratching a lottery ticket: a short dry scrape
     // the flame cutter: a roaring hiss that sweeps for dur seconds
@@ -19767,8 +19767,9 @@ function detailStore32(acc, M2, o) {
     bx(acc, M2, gw + 0.1, 0.4, 0.1, gx, 1.75, ez + 0.2, "#ff8a1f");
     walls2.push([gx, ez, gw, 0.6]);
   });
-  for (let r = 0; r < 4; r++) shelfRun(acc, M2, r % 2 ? "bottles" : "cans", W3 - 3.2, 0.38, 0, 0.5 + r * 0.45, bz + 0.94, 0);
-  for (let x = -W3 / 2 + 1.5; x < W3 / 2 - 1.5; x += (W3 - 3) / 11) bx(acc, M2, 0.03, 0.6, 0.04, x + 0.15, 1.2, bz + 0.97, "#c9ccd2");
+  const OX = W3 / 2 - 5.5, fw2 = OX - (-W3 / 2 + 1) - 0.4;
+  for (let r = 0; r < 4; r++) shelfRun(acc, M2, r % 2 ? "bottles" : "cans", fw2, 0.38, (-W3 / 2 + 1 + OX) / 2, 0.5 + r * 0.45, bz + 0.94, 0);
+  for (let x = -W3 / 2 + 1.5; x < OX - 0.5; x += (W3 - 3) / 11) bx(acc, M2, 0.03, 0.6, 0.04, x + 0.15, 1.2, bz + 0.97, "#c9ccd2");
   dec(acc, M2, "aisle1", 2.4, 1.2, -W3 / 4, H2 - 1.6, bz + 0.1, 0, true);
   dec(acc, M2, "aisle3", 2.4, 1.2, W3 / 4, H2 - 1.6, bz + 0.1, 0, true);
   {
@@ -21481,6 +21482,20 @@ function store32Door(W3, D, full) {
   const tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6);
   return [tx2, D / 2 + 3.45];
 }
+function dumpsterModel(acc, M2, h = 0) {
+  const G3 = ["#2e6b3a", "#1f5b8f", "#3a3d44"][h % 3], D = "#1b1e22", T3 = 0.05;
+  B(acc, "solid", M2, 1.9, 0.08, 1.1, 0, 0.12, 0, "#141517");
+  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, 0.55 - T3 / 2, G3);
+  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, -0.55 + T3 / 2, G3);
+  B(acc, "solid", M2, T3, 1.05, 1.1, -0.95 + T3 / 2, 0.62, 0, G3);
+  B(acc, "solid", M2, T3, 1.05, 1.1, 0.95 - T3 / 2, 0.62, 0, G3);
+  for (const [w2, d, x, z] of [[1.98, 0.08, 0, 0.55], [1.98, 0.08, 0, -0.55], [0.08, 1.18, -0.99, 0], [0.08, 1.18, 0.99, 0]]) B(acc, "solid", M2, w2, 0.08, d, x, 1.17, z, D);
+  B(acc, "solid", M2, 0.08, 0.5, 1.12, -1.03, 0.75, 0, D);
+  B(acc, "solid", M2, 0.08, 0.5, 1.12, 1.03, 0.75, 0, D);
+  B(acc, "solid", M2, 1.9, 0.1, 0.1, 0, 1.17, -0.6, D);
+  for (const x of [-0.8, 0.8]) for (const z of [-0.4, 0.4]) push2(acc, "solid", new THREE10.CylinderGeometry(0.07, 0.07, 0.06, 10), "#111", M2, x, 0.07, z, 0, 0, Math.PI / 2);
+  B(acc, "solid", M2, 1.4, 0.18, 0.02, 0, 0.75, 0.56, "#e8e2d0");
+}
 function policeStation(acc, M2, W3 = 16, D = 11) {
   const H2 = 6.6, BL = "#123a8c", WH = "#e9ecef";
   B(acc, "solid", M2, W3, H2, D, 0, H2 / 2, 0, WH);
@@ -21606,9 +21621,37 @@ function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5) {
   }
   B(acc, "glow", M2, dw - 0.2, 2.6, 0.03, DX, 1.32, fz - 0.01, "#eef4fa");
   B(acc, "solid", M2, 0.06, 2.7, 0.08, DX, 1.35, fz - 0.03, "#c9c9c9");
-  B(acc, "solid", M2, W3 - 2, 2.3, 0.9, 0, 1.15, bz + 0.45, "#dde2e7");
-  walls2.push([0, bz + 0.45, W3 - 2, 0.9]);
-  for (let k = 0; k < 11; k++) B(acc, "glow", M2, (W3 - 3) / 11 - 0.15, 1.9, 0.03, -W3 / 2 + 1.5 + (k + 0.5) * (W3 - 3) / 11, 1.2, bz + 0.92, k % 3 === 0 ? "#e6f6ff" : k % 3 === 1 ? "#fff6e0" : "#dff7ec");
+  const OX = W3 / 2 - 5.5, OD = 2.4, fw2 = OX - (-W3 / 2 + 1);
+  B(acc, "solid", M2, fw2, 2.3, 0.9, (-W3 / 2 + 1 + OX) / 2, 1.15, bz + 0.45, "#dde2e7");
+  walls2.push([(-W3 / 2 + 1 + OX) / 2, bz + 0.45, fw2, 0.9]);
+  for (let k = 0; k < 9; k++) B(acc, "glow", M2, fw2 / 9 - 0.15, 1.9, 0.03, -W3 / 2 + 1 + (k + 0.5) * fw2 / 9, 1.2, bz + 0.92, k % 3 === 0 ? "#e6f6ff" : k % 3 === 1 ? "#fff6e0" : "#dff7ec");
+  const oz = bz + OD, odx = W3 / 2 - 3.6, odw = 1.2, wallC = "#d8d3c8";
+  B(acc, "solid", M2, odx - odw / 2 - OX, 2.6, 0.12, (OX + odx - odw / 2) / 2, 1.3, oz, wallC);
+  walls2.push([(OX + odx - odw / 2) / 2, oz, odx - odw / 2 - OX, 0.14]);
+  B(acc, "solid", M2, W3 / 2 - (odx + odw / 2), 2.6, 0.12, (W3 / 2 + odx + odw / 2) / 2, 1.3, oz, wallC);
+  walls2.push([(W3 / 2 + odx + odw / 2) / 2, oz, W3 / 2 - (odx + odw / 2), 0.14]);
+  B(acc, "solid", M2, odw, 0.5, 0.12, odx, 2.35, oz, wallC);
+  B(acc, "solid", M2, 0.12, 2.6, OD, OX, 1.3, bz + OD / 2, wallC);
+  walls2.push([OX, bz + OD / 2, 0.14, OD]);
+  B(acc, "solid", M2, 0.05, 2.1, 0.7, odx - odw / 2 + 0.03, 1.05, oz + 0.35, "#8a7a62");
+  B(acc, "solid", M2, 1.2, 0.1, 0.12, odx, 2.45, oz + 0.07, "#1c2733");
+  B(acc, "glow", M2, 0.9, 0.06, 0.02, odx, 2.45, oz + 0.14, "#ffffff");
+  const dkx = OX + 1.3, dkz = bz + 0.75;
+  B(acc, "solid", M2, 1.6, 0.06, 0.7, dkx, 0.76, dkz, "#6b5440");
+  for (const sx of [-0.7, 0.7]) B(acc, "solid", M2, 0.06, 0.74, 0.6, dkx + sx, 0.37, dkz, "#4a3a2c");
+  walls2.push([dkx, dkz, 1.6, 0.7]);
+  for (const [mx, my] of [[-0.45, 1.05], [0.05, 1.05], [-0.2, 1.42]]) {
+    B(acc, "solid", M2, 0.48, 0.32, 0.05, dkx + mx, my, dkz - 0.2, "#15171b");
+    B(acc, "glow", M2, 0.43, 0.27, 0.01, dkx + mx, my, dkz - 0.17, "#5a7a6a");
+  }
+  B(acc, "solid", M2, 0.4, 0.02, 0.14, dkx + 0.4, 0.8, dkz + 0.12, "#222");
+  B(acc, "solid", M2, 0.45, 0.45, 0.45, dkx, 0.45, dkz + 0.75, "#2b2b30");
+  B(acc, "solid", M2, 0.5, 1.3, 0.6, OX + 3.2, 0.65, bz + 0.35, "#8a8f96");
+  walls2.push([OX + 3.2, bz + 0.35, 0.5, 0.6]);
+  const bdx = W3 / 2 - 1;
+  B(acc, "solid", M2, 1, 2.1, 0.08, bdx, 1.05, bz + 0.05, "#7d858f");
+  B(acc, "solid", M2, 0.7, 0.06, 0.1, bdx, 1, bz + 0.12, "#c9ced4");
+  B(acc, "glow", M2, 0.5, 0.18, 0.03, bdx, 2.3, bz + 0.07, "#22c55e");
   const pal = ["#d62828", "#f77f00", "#fcbf49", "#2a9d8f", "#1f5fa8", "#7bc043", "#8e44ad", "#f4f1ea", "#e76f51", "#264653"], z0 = bz + 2.6, z1 = 3.2, L = z1 - z0, zc = (z0 + z1) / 2, aisles = [];
   for (let k = 0; k < 10; k++) {
     const x = -W3 / 2 + 1 + k * (W3 - 2) / 9, gw = k === 0 || k === 9 ? 0.6 : 1.1, gx = k === 0 ? x - 0.25 : k === 9 ? x + 0.25 : x;
@@ -21652,7 +21695,7 @@ function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5) {
   } catch (e) {
     console.warn("[overpass] interior detail", e);
   }
-  return { walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H2, dx: DX };
+  return { walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H2, dx: DX, office: [dkx, dkz + 0.75], officeIn: [odx, oz], back: [bdx, bz + 0.5] };
 }
 function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8) {
   const H2 = 7.5, NAVY = "#14305f", ORG = "#ff8a1f", tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6), sw = tw - 1.4;
@@ -30351,17 +30394,19 @@ var World = class {
         console.warn("[overpass] poi dumpsters", e);
       }
       const inShop = (x, z) => {
-        if (this.interiorAt(x, z, -1.8)) return true;
+        if (this.interiorAt(x, z, -0.9)) return true;
         for (const p of this.pois) {
           const S2 = p.shop;
           if (!S2 || p.x == null || Math.abs(p.x - x) > 80 || Math.abs(p.z - z) > 80 || !Number.isFinite(S2.w)) continue;
           const c = Math.cos(p.yaw || 0), sn = Math.sin(p.yaw || 0), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
-          if (Math.abs(lx - (S2.x || 0)) < S2.w / 2 + 1.8 && Math.abs(lz - (S2.z || 0)) < S2.d / 2 + 1.8) return true;
+          if (!S2.room && Math.abs(lx - (S2.x || 0)) < S2.w / 2 + 0.9 && Math.abs(lz - (S2.z || 0)) < S2.d / 2 + 0.9) return true;
         }
         return false;
       };
       for (const d of dumps) {
         if (this.collide(d.x, d.z, 0.9) || inShop(d.x, d.z)) continue;
+        const M3 = new THREE25.Matrix4().makeRotationY(d.yaw).setPosition(d.x, d.y, d.z);
+        dumpsterModel(acc, M3, d.h);
         const c = Math.cos(d.yaw), sn = Math.sin(d.yaw), poly = [[-1, -0.6], [1, -0.6], [1, 0.6], [-1, 0.6]].map(([a, b]) => [d.x + a * c + b * sn, d.z - a * sn + b * c]);
         const bb = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
         for (const [x, z] of poly) {
@@ -31178,10 +31223,10 @@ var World = class {
       for (const side of [0.35, -0.35, 0]) {
         seen = false;
         for (let d = 0; d < (p.r || 20) + 14; d += 0.5) {
-          const w2 = (p.r || 20) * side * 0.5, x = p.x - fx * d + rx * w2, z = p.z - fz * d + rz * w2, c = this.collide(x, z, 1.15);
+          const w2 = (p.r || 20) * side * 0.5, x = p.x - fx * d + rx * w2, z = p.z - fz * d + rz * w2, c = this.collide(x, z, 1.15) || this.interiorAt(x, z, -0.8);
           if (c) seen = true;
           else if (seen) {
-            const x2 = x - fx * 0.5, z2 = z - fz * 0.5;
+            const x2 = x - fx * 1.6, z2 = z - fz * 1.6;
             if (!this.collide(x2, z2, 1.15) && !this.onRoad(x2, z2, 2.5) && !this.water.inside(x2, z2)) spot2 = { x: x2, z: z2 };
             break;
           }
@@ -31286,15 +31331,15 @@ var World = class {
       cz = u[1] * um + v[1] * vm;
       const tx2 = near ? near.px - cx : 0, tz = near ? near.pz - cz : 1;
       const cands = [[u, u1 - u0, v1 - v0], [[-u[0], -u[1]], u1 - u0, v1 - v0], [v, v1 - v0, u1 - u0], [[-v[0], -v[1]], v1 - v0, u1 - u0]];
-      let pick5 = cands[2], pd = -1e9;
+      let pick6 = cands[2], pd = -1e9;
       for (const c of cands) {
         const dd = c[0][0] * tx2 + c[0][1] * tz;
         if (dd > pd) {
           pd = dd;
-          pick5 = c;
+          pick6 = c;
         }
       }
-      const [fn, D, Wd] = pick5;
+      const [fn, D, Wd] = pick6;
       yaw = Math.atan2(fn[0], fn[1]);
       if (p.kind === "blicks") return this.placeBlicks(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (p.kind === "bank") return this.placeBank(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
@@ -31565,7 +31610,8 @@ var World = class {
       walls: L.walls.map(([x, z, w2, d]) => [rlx + x, rlz + z, w2, d]),
       doorIn: [rlx + L.door[0], rlz + L.door[1]],
       doorOut: [dx, fz + 0.8],
-      doorY: gy
+      doorY: gy,
+      ...L.office ? { office: P2(L.office), back: P2(L.back) } : {}
     };
   }
   // Blick's Shooting Goods: level, paved floor; walls, racks and counter are solid, the 10 m doorway is open so you can drive in
@@ -33638,25 +33684,25 @@ var Trains = class {
   }
   // ---- making a train ----
   consist(kind, seed2) {
-    const r = (k) => hash5(seed2, k), pick5 = (a, k) => a[Math.floor(r(k) * a.length) % a.length];
+    const r = (k) => hash5(seed2, k), pick6 = (a, k) => a[Math.floor(r(k) * a.length) % a.length];
     if (kind === "tram") {
-      const s = pick5(SCHEME_TRAM, 1);
+      const s = pick6(SCHEME_TRAM, 1);
       return { cruise: 11, acc: 1.1, brk: 1.8, tram: true, cars: r(2) < 0.5 ? [["tram", s], ["tramMid", s], ["tram", s, true]] : [["tram", s], ["tram", s, true]] };
     }
     if (kind === "light_rail" || kind === "subway" || kind === "monorail") {
-      const s = pick5(SCHEME_TRAM, 3);
+      const s = pick6(SCHEME_TRAM, 3);
       return { cruise: 15, acc: 1, brk: 1.6, tram: true, cars: r(4) < 0.5 ? [["lrv", s], ["lrv", s, true]] : [["lrv", s], ["lrv", s, true], ["lrv", s], ["lrv", s, true]] };
     }
     if (r(5) < 0.4 || kind === "narrow_gauge" || kind === "preserved") {
-      const lc2 = pick5(SCHEME_LOCO, 6), st = pick5(SCHEME_PAX, 7), n2 = kind === "narrow_gauge" || kind === "preserved" ? 2 : 3 + Math.floor(r(8) * 3);
+      const lc2 = pick6(SCHEME_LOCO, 6), st = pick6(SCHEME_PAX, 7), n2 = kind === "narrow_gauge" || kind === "preserved" ? 2 : 3 + Math.floor(r(8) * 3);
       return { cruise: kind === "narrow_gauge" ? 9 : 24, acc: 0.55, brk: 0.9, cars: [["loco", lc2], ...Array.from({ length: n2 }, () => ["coach", [st, st]]), ["cabcar", [st, st], true]] };
     }
-    const lc = pick5(SCHEME_LOCO, 9), nl = r(10) < 0.5 ? 2 : 1, n = 8 + Math.floor(r(11) * 14), cars = [];
+    const lc = pick6(SCHEME_LOCO, 9), nl = r(10) < 0.5 ? 2 : 1, n = 8 + Math.floor(r(11) * 14), cars = [];
     for (let k = 0; k < nl; k++) cars.push(["loco", lc]);
-    const block = pick5(["box", "tank", "hopper", "flat", "mixed"], 12);
+    const block = pick6(["box", "tank", "hopper", "flat", "mixed"], 12);
     for (let k = 0; k < n; k++) {
-      const t2 = block === "mixed" ? pick5(["box", "tank", "hopper", "flat"], 20 + k) : block;
-      cars.push([t2, t2 === "flat" ? [pick5(BOX_COL, 40 + k), pick5(BOX_COL, 60 + k)] : [pick5(FREIGHT_COL, 30 + (block === "mixed" ? k : 0)), "#222"]]);
+      const t2 = block === "mixed" ? pick6(["box", "tank", "hopper", "flat"], 20 + k) : block;
+      cars.push([t2, t2 === "flat" ? [pick6(BOX_COL, 40 + k), pick6(BOX_COL, 60 + k)] : [pick6(FREIGHT_COL, 30 + (block === "mixed" ? k : 0)), "#222"]]);
     }
     if (r(13) < 0.3) cars.push(["loco", lc, true]);
     return { cruise: 17, acc: 0.4, brk: 0.8, freight: true, cars };
@@ -42770,15 +42816,15 @@ var FedForces = class {
     }
     let tot = 0;
     for (const p of opts) tot += p.w;
-    let r = Math.random() * tot, pick5 = opts[opts.length - 1];
+    let r = Math.random() * tot, pick6 = opts[opts.length - 1];
     for (const p of opts) {
       r -= p.w;
       if (r <= 0) {
-        pick5 = p;
+        pick6 = p;
         break;
       }
     }
-    this.carSeg(u, pick5.o, pick5.nd, 0);
+    this.carSeg(u, pick6.o, pick6.nd, 0);
   }
   car(u, dt, me, d, ctx) {
     if (u.state === "dying") {
@@ -44111,7 +44157,7 @@ var Federation = class {
       c.burst = 0;
       return;
     }
-    const pick5 = () => {
+    const pick6 = () => {
       let b = null, bd = 1e9;
       for (const t2 of c.turrets) {
         t2.getWorldPosition(this._w);
@@ -44131,7 +44177,7 @@ var Federation = class {
     if (c.burst > 0 && (c.burstT -= dt) <= 0) {
       c.burst--;
       c.burstT = 0.11;
-      const o = pick5(), tgt = new THREE37.Vector3(me.x + (me.vx || 0) * 0.5, (me.y || 0) + 0.7, me.z + (me.vz || 0) * 0.5), dir = tgt.sub(o).normalize();
+      const o = pick6(), tgt = new THREE37.Vector3(me.x + (me.vx || 0) * 0.5, (me.y || 0) + 0.7, me.z + (me.vz || 0) * 0.5), dir = tgt.sub(o).normalize();
       o.addScaledVector(dir, 6);
       try {
         this.o.shoot(o, dir, "mg");
@@ -44140,7 +44186,7 @@ var Federation = class {
     }
     if ((c.rocketT -= dt) <= 0) {
       c.rocketT = 7 + Math.random() * 5;
-      const o = pick5(), dir = new THREE37.Vector3(me.x, (me.y || 0) + 0.5, me.z).sub(o).normalize();
+      const o = pick6(), dir = new THREE37.Vector3(me.x, (me.y || 0) + 0.5, me.z).sub(o).normalize();
       o.addScaledVector(dir, 6);
       try {
         this.o.shoot(o, dir, "rocket");
@@ -49602,7 +49648,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10o";
+var GAME_VER = "2026.12.10p";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -54099,9 +54145,9 @@ function bindDriver(el) {
     renderGarage();
   });
   el.querySelectorAll("[data-drv-rand]").forEach((b) => b.onclick = () => {
-    const pick5 = (a) => a[Math.floor(Math.random() * a.length)], id = (x) => Array.isArray(x) ? x[0] : x, f = Math.random() < 0.5;
-    const hair = pick5(f ? ["long", "pony", "bun", "bob", "curly", "short"] : ["short", "buzz", "curly", "bald", "short", "pony"]);
-    myDriver.look = cleanDriver({ b: f ? "f" : "m", skin: id(pick5(SKINS)), hair, hc: pick5(HAIR_COLORS.slice(0, 7)), beard: f ? "none" : pick5(["none", "none", "stubble", "beard", "mustache"]), hat: pick5(["none", "none", "none", "cap", "beanie"]), glasses: Math.random() < 0.25 ? 1 : 0, top: pick5(TOP_COLORS), pants: pick5(PANTS_COLORS), style: myDriver.look.style, face: randomFace(f), body: myDriver.look.body });
+    const pick6 = (a) => a[Math.floor(Math.random() * a.length)], id = (x) => Array.isArray(x) ? x[0] : x, f = Math.random() < 0.5;
+    const hair = pick6(f ? ["long", "pony", "bun", "bob", "curly", "short"] : ["short", "buzz", "curly", "bald", "short", "pony"]);
+    myDriver.look = cleanDriver({ b: f ? "f" : "m", skin: id(pick6(SKINS)), hair, hc: pick6(HAIR_COLORS.slice(0, 7)), beard: f ? "none" : pick6(["none", "none", "stubble", "beard", "mustache"]), hat: pick6(["none", "none", "none", "cap", "beanie"]), glasses: Math.random() < 0.25 ? 1 : 0, top: pick6(TOP_COLORS), pants: pick6(PANTS_COLORS), style: myDriver.look.style, face: randomFace(f), body: myDriver.look.body });
     saveDriver();
     Audio2.click();
     renderGarage();
@@ -62984,10 +63030,10 @@ var pkgWord = (n, w2, p = 0, m = 0) => {
 };
 var pkgOf = (o) => pkgWord(o.n | 0, o.w | 0, o.p | 0, o.m | 0);
 function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
-  const rnd11 = mulberry32(seed2), pick5 = () => {
+  const rnd11 = mulberry32(seed2), pick6 = () => {
     const r = rnd11();
     return r < 0.35 ? "n" : r < 0.58 ? "p" : r < 0.78 ? "m" : "w";
-  }, main = pick5(), decal = Math.floor(rnd11() * VAN_DECALS.length);
+  }, main = pick6(), decal = Math.floor(rnd11() * VAN_DECALS.length);
   const body = mesh.userData.body, white = new THREE67.MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.45, metalness: 0.15 }), dark = new THREE67.MeshStandardMaterial({ color: "#2a2c30", roughness: 0.9 }), glass = new THREE67.MeshStandardMaterial({ color: "#16222e", roughness: 0.05, metalness: 0.7 });
   const g = new THREE67.Group();
   g.name = "van-cargo";
@@ -63031,7 +63077,7 @@ function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
     return p;
   });
   const bricks = VAN_SLOTS.slice(0, n).map(([x, z, l]) => {
-    const kind = rnd11() < 0.62 ? main : pick5();
+    const kind = rnd11() < 0.62 ? main : pick6();
     const o = new THREE67.Mesh(new THREE67.BoxGeometry(0.34, 0.11, 0.255), pkgMats(kind).map((m) => m.clone()));
     o.userData.kind = kind;
     o.position.set(x, 0.935 + l * 0.111, z);
@@ -64618,6 +64664,260 @@ function fadeSwap(fn) {
     }, 70);
   }, 170);
 }
+var S32_OPEN = 7;
+var S32_CLOSE = 23;
+var s32Unlocked = /* @__PURE__ */ new Set();
+function s32IsOpen() {
+  const h = daynight && daynight.hour != null ? daynight.hour : 12;
+  return h >= S32_OPEN && h < S32_CLOSE;
+}
+function s32DoorNear() {
+  if (!foot || foot.room || foot.anim || s32IsOpen()) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "store32" || !p.shop || !p.shop.room || s32Unlocked.has(p.key) || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
+    const [dx, dz] = shopW(p, p.shop.doorOut[0], p.shop.doorOut[1]);
+    if (Math.hypot(foot.x - dx, foot.z - dz) < 2 && Math.abs(foot.y - p.shop.doorY) < 2) return p;
+  }
+  return null;
+}
+var pick5 = null;
+var pickEl = null;
+var pickVR = null;
+function lockpickStart(p) {
+  if (pick5) return true;
+  pick5 = { p, pin: 0, pins: 3, x: 0, v: 1, zone: 0.3 + Math.random() * 0.45, w: 0.16, t: 0, flash: 0, fail: 0 };
+  if (!vr.presenting) {
+    if (!pickEl) {
+      pickEl = document.createElement("div");
+      pickEl.id = "pickUi";
+      pickEl.style.cssText = "position:fixed;left:50%;top:58%;transform:translate(-50%,-50%);z-index:40;width:min(420px,86vw);padding:14px 16px 16px;border-radius:16px;background:rgba(12,16,24,.92);border:1px solid #ffd23f;color:#fff;font:600 14px system-ui,sans-serif;text-align:center;touch-action:none;user-select:none";
+      pickEl.innerHTML = '<div data-pk-t style="margin-bottom:8px;letter-spacing:.05em">🔓 PICK THE LOCK</div><div style="position:relative;height:34px;border-radius:10px;background:#2a2f3a;overflow:hidden"><i data-pk-z style="position:absolute;top:0;bottom:0;background:#22c55e;opacity:.85"></i><i data-pk-m style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#ffd23f;border-radius:3px;box-shadow:0 0 8px #ffd23f"></i></div><div data-pk-p style="margin-top:8px;font-size:18px">○ ○ ○</div><small style="opacity:.75">Tap (or Space) when the pick is in the green</small><div style="margin-top:8px"><button data-pk-x class="ghost sm">Give up</button></div>';
+      document.body.appendChild(pickEl);
+      pickEl.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (e.target.closest("[data-pk-x]")) {
+          lockpickEnd(false, true);
+          return;
+        }
+        lockpickSet();
+      });
+    }
+    pickEl.hidden = false;
+  }
+  hudMsg(vr.presenting ? "🔓 PICK THE LOCK · PULL THE TRIGGER WHEN THE PICK IS IN THE GREEN" : "🔓 PICK THE LOCK · TAP WHEN THE PICK IS IN THE GREEN", 2200);
+  return true;
+}
+function lockpickSet() {
+  const P = pick5;
+  if (!P || P.flash > 0) return;
+  if (Math.abs(P.x - P.zone) <= P.w / 2) {
+    P.pin++;
+    P.flash = 0.25;
+    try {
+      Audio2.click();
+    } catch {
+    }
+    try {
+      if (vr.presenting) vr.pulse(0.6, 40);
+    } catch {
+    }
+    if (P.pin >= P.pins) {
+      lockpickEnd(true);
+      return;
+    }
+    P.zone = 0.15 + Math.random() * 0.7;
+    P.w = Math.max(0.09, P.w - 0.03);
+  } else {
+    try {
+      Audio2.thud && Audio2.thud(0.15);
+    } catch {
+    }
+    try {
+      if (vr.presenting) vr.pulse(1, 120);
+    } catch {
+    }
+    lockpickEnd(false);
+  }
+}
+function lockpickEnd(ok, quit) {
+  const P = pick5;
+  pick5 = null;
+  if (pickEl) pickEl.hidden = true;
+  if (pickVR) pickVR.visible = false;
+  if (!P) return;
+  if (ok) {
+    s32Unlocked.add(P.p.key);
+    try {
+      Audio2.chime(6);
+    } catch {
+    }
+    hudMsg("🔓 CLICK · THE DOOR'S OPEN · WALK IN", 2200);
+  } else if (!quit) hudMsg("THE PICK SLIPPED · THE DOOR'S STILL LOCKED · TRY AGAIN", 2e3);
+}
+var _pkV = new THREE67.Vector3();
+function lockpickStep(dt) {
+  const P = pick5;
+  if (!P) return;
+  if (!foot || foot.room || mode !== "world" || !s32DoorNear()) {
+    lockpickEnd(false, true);
+    return;
+  }
+  P.t += dt;
+  if (P.flash > 0) P.flash -= dt;
+  const sp2 = 0.55 + P.pin * 0.25;
+  P.x += P.v * sp2 * dt;
+  if (P.x > 1) {
+    P.x = 1;
+    P.v = -1;
+  }
+  if (P.x < 0) {
+    P.x = 0;
+    P.v = 1;
+  }
+  if (!vr.presenting && pickEl) {
+    pickEl.querySelector("[data-pk-z]").style.cssText += `;left:${(P.zone - P.w / 2) * 100}%;width:${P.w * 100}%`;
+    pickEl.querySelector("[data-pk-m]").style.left = P.x * 100 + "%";
+    pickEl.querySelector("[data-pk-p]").textContent = Array.from({ length: P.pins }, (_, i) => i < P.pin ? "●" : "○").join(" ");
+  }
+  if (vr.presenting) {
+    if (!pickVR) {
+      const cv = document.createElement("canvas");
+      cv.width = 512;
+      cv.height = 128;
+      const tex4 = new THREE67.CanvasTexture(cv);
+      pickVR = new THREE67.Mesh(new THREE67.PlaneGeometry(0.8, 0.2), new THREE67.MeshBasicMaterial({ map: tex4, transparent: true, toneMapped: false }));
+      pickVR.userData = { cv, tex: tex4 };
+      scene.add(pickVR);
+    }
+    const p = P.p, [dx, dz] = shopW(p, p.shop.doorOut[0], p.shop.doorOut[1]), yaw = p.yaw + (p.shop.doorDir || 0);
+    pickVR.visible = true;
+    pickVR.position.set(dx + Math.sin(yaw) * 0.35, p.shop.doorY + 1.35, dz + Math.cos(yaw) * 0.35);
+    pickVR.rotation.set(0, yaw, 0);
+    const x = pickVR.userData.cv.getContext("2d");
+    x.clearRect(0, 0, 512, 128);
+    x.fillStyle = "rgba(12,16,24,.9)";
+    x.fillRect(0, 0, 512, 128);
+    x.fillStyle = "#2a2f3a";
+    x.fillRect(16, 50, 480, 44);
+    x.fillStyle = "#22c55e";
+    x.fillRect(16 + (P.zone - P.w / 2) * 480, 50, P.w * 480, 44);
+    x.fillStyle = "#ffd23f";
+    x.fillRect(16 + P.x * 480 - 4, 44, 8, 56);
+    x.fillStyle = "#fff";
+    x.font = "600 28px sans-serif";
+    x.fillText("PICK THE LOCK  " + Array.from({ length: P.pins }, (_, i) => i < P.pin ? "●" : "○").join(" "), 16, 34);
+    pickVR.userData.tex.needsUpdate = true;
+    const trig = vr.hands.some((h) => h.src && h.src.gamepad && h.src.gamepad.buttons[0] && h.src.gamepad.buttons[0].pressed);
+    if (trig && !P.trigWas) lockpickSet();
+    if (pick5) pick5.trigWas = trig;
+  }
+}
+function heistStart(p) {
+  if (W2.heist && W2.heist.p === p) return;
+  W2.heist = { p, t: 60, del: false, said: -1 };
+  hudMsg("📹 THE CAMERAS ARE ROLLING · 1 MINUTE TO WIPE THE FOOTAGE IN THE BACK OFFICE", 3200);
+  try {
+    Audio2.beep(true);
+  } catch {
+  }
+}
+function officeNear() {
+  const H2 = W2.heist;
+  if (!H2 || !foot || foot.room !== H2.p || !H2.p.shop.office) return false;
+  const [ox, oz] = shopW(H2.p, H2.p.shop.office[0], H2.p.shop.office[1]);
+  return Math.hypot(foot.x - ox, foot.z - oz) < 1.3;
+}
+function footageWipe() {
+  const H2 = W2.heist;
+  if (!H2 || H2.del || H2.wipe != null) return false;
+  H2.wipe = 0;
+  foot.sp = 0;
+  hudMsg("🖥️ WIPING THE CAMERA FOOTAGE…", 1600);
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function s32HeistStep(dt) {
+  if (s32IsOpen() && s32Unlocked.size) s32Unlocked.clear();
+  const H2 = W2.heist;
+  if (!H2) return;
+  if (!world.pois.includes(H2.p) || mode !== "world") {
+    W2.heist = null;
+    return;
+  }
+  if (H2.wipe != null && !H2.del) {
+    if (!officeNear()) {
+      H2.wipe = null;
+      hudMsg("YOU WALKED AWAY · THE WIPE STOPPED", 1400);
+    } else {
+      H2.wipe += dt;
+      if ((H2.wipe * 4 | 0) !== H2.wt) {
+        H2.wt = H2.wipe * 4 | 0;
+        try {
+          Audio2.click();
+        } catch {
+        }
+      }
+      if (H2.wipe >= 3) {
+        H2.del = true;
+        try {
+          Audio2.chime(6);
+        } catch {
+        }
+        hudMsg("✅ FOOTAGE DELETED · NOBODY SAW A THING · SLIP OUT THE BACK DOOR", 3e3);
+      }
+    }
+  }
+  if (H2.del) {
+    if (!foot || foot.room !== H2.p) W2.heist = null;
+    return;
+  }
+  H2.t -= dt;
+  const left = Math.ceil(H2.t);
+  if (left !== H2.said && (left % 15 === 0 || left <= 10) && left > 0) {
+    H2.said = left;
+    hudMsg(`📹 ${left} S TO WIPE THE FOOTAGE · BACK OFFICE`, 1100);
+  }
+  if (H2.t <= 0) {
+    W2.heist = null;
+    heat("rob", 3);
+    hudMsg(S.police ? "🚨 THE CAMERAS SENT THE FOOTAGE · THE POLICE ARE ON THEIR WAY · ★★★" : "📹 THE CAMERAS GOT YOU ON TAPE", 2800);
+    try {
+      Audio2.beep(true);
+    } catch {
+    }
+  }
+}
+function backDoorOut(p) {
+  const fwd = p.yaw + (p.shop.doorDir || 0), fx = Math.sin(fwd), fz = Math.cos(fwd), [ox, oz] = shopW(p, p.shop.doorOut[0], p.shop.doorOut[1]);
+  let x = ox, z = oz, seen = false;
+  for (let d = 0; d < 140; d += 0.5) {
+    const px = ox - fx * d, pz = oz - fz * d, c = world.collide(px, pz, 0.6);
+    if (c) seen = true;
+    else if (seen) {
+      x = px - fx * 1.2;
+      z = pz - fz * 1.2;
+      break;
+    }
+  }
+  foot.room = null;
+  foot.x = x;
+  foot.z = z;
+  foot.y = world.groundY(x, z, (p.shop.doorY || 0) + 2) ?? p.shop.doorY;
+  foot.body = foot.yaw = fwd + Math.PI;
+  foot.dir = foot.body;
+  foot.sp = 0;
+  footCam.yaw = foot.body;
+  W2.snapCam = true;
+  try {
+    Audio2.door && Audio2.door(false);
+  } catch {
+  }
+  hudMsg(W2.heist && !W2.heist.del ? "🚪 OUT THE BACK · THE CAMERAS STILL HAVE YOU ON TAPE" : "🚪 OUT THE BACK DOOR", 2e3);
+}
 function roomTo(p, inside) {
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
@@ -64669,6 +64969,15 @@ function roomStep(dt) {
         if (foot && foot.room === p) roomTo(p, false);
       });
     }
+    if (moving && sh.back) {
+      const [bx2, bz] = shopW(p, sh.back[0], sh.back[1]);
+      if (Math.hypot(foot.x - bx2, foot.z - bz) < 0.8 && -(mx * fx + mz * fz) > 0.3) {
+        portalCd = 1;
+        fadeSwap(() => {
+          if (foot && foot.room === p) backDoorOut(p);
+        });
+      }
+    }
     return;
   }
   if (!moving) return;
@@ -64677,9 +64986,17 @@ function roomStep(dt) {
     if (p.kind === "den" && (denState[p.key] || {}).boom) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
     if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" ? 1.3 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
+      if (p.kind === "store32" && !s32IsOpen() && !s32Unlocked.has(p.key)) {
+        portalCd = 1.5;
+        hudMsg(`🔒 STORE 32 IS CLOSED · OPENS AT ${S32_OPEN} AM · ${matchMedia("(pointer:coarse)").matches ? "🔓" : "B"} TO PICK THE LOCK`, 2200);
+        return;
+      }
       portalCd = 1;
       fadeSwap(() => {
-        if (foot && !foot.room) roomTo(p, true);
+        if (foot && !foot.room) {
+          roomTo(p, true);
+          if (p.kind === "store32" && !s32IsOpen()) heistStart(p);
+        }
       });
       return;
     }
@@ -64703,13 +65020,41 @@ var shopW = (p, a, b) => [p.x + a * Math.cos(p.yaw) + b * Math.sin(p.yaw), p.z -
 function atTill() {
   if (!foot) return null;
   const s = shopAt(foot.x, foot.z, 0.2);
-  if (!s || s.p.kind === "store32") return null;
+  if (!s) return null;
+  if (s.p.kind === "store32") {
+    if (s32IsOpen() || !W2.heist || W2.heist.p !== s.p) return null;
+    for (let i = 0; i < s.sh.till.length; i++) {
+      const [tx3, tz2] = shopW(s.p, s.sh.till[i][0], s.sh.till[i][1]);
+      if (Math.hypot(foot.x - tx3, foot.z - tz2) < 1.4) return { ...s, lane: i };
+    }
+    return null;
+  }
   const [tx2, tz] = shopW(s.p, s.sh.till[0], s.sh.till[1]);
   return Math.hypot(foot.x - tx2, foot.z - tz) < 2.2 ? s : null;
 }
 function tryRob() {
   const s = atTill();
   if (!s) return false;
+  if (s.lane != null) {
+    const k2 = s.p.key + "#l" + s.lane, now2 = Date.now(), r2 = REG.get(k2);
+    if (r2 && r2.cash > 0) return bagGrab(r2, "THE TILL");
+    if (robbed[k2] && now2 - robbed[k2] < ROB_REFILL) {
+      hudMsg("THIS TILL'S EMPTY · TRY ANOTHER LANE", 1600);
+      return true;
+    }
+    robbed[k2] = now2;
+    try {
+      sessionStorage.setItem(ROB_KEY, JSON.stringify(robbed));
+    } catch {
+    }
+    regOpen(k2, s.p, s.sh, s.lane, 250 + Math.round(Math.random() * 6) * 100);
+    try {
+      Audio2.thud && Audio2.thud(0.3);
+    } catch {
+    }
+    hudMsg(`💰 YOU PRISE THE TILL OPEN · ${matchMedia("(pointer:coarse)").matches ? "💰" : "J"} AGAIN TO BAG IT`, 2200);
+    return true;
+  }
   const k = s.p.key, now = Date.now(), r = REG.get(k);
   if (r && r.cash > 0) return bagGrab(r, "THE REGISTER");
   if (robbed[k] && now - robbed[k] < ROB_REFILL) {
@@ -66063,7 +66408,18 @@ function clerkStep(dt) {
   const ref = foot || player;
   for (const p of world.pois) {
     const SH7 = p.kind === "blicks" || p.kind === "kclennys" || p.kind === "bank" || p.kind === "den" ? p.desk : p.shop;
-    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "babka" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH7 || !SH7.clerk) continue;
+    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH7 || !SH7.clerk) continue;
+    if (p.kind === "store32" && !s32IsOpen()) {
+      for (let si = 0; si < 5; si++) {
+        const ck = clerks.get(p.key + "#" + si);
+        if (ck) {
+          scene.remove(ck.sp);
+          ck.sp.material.dispose();
+          clerks.delete(p.key + "#" + si);
+        }
+      }
+      continue;
+    }
     const spots2 = Array.isArray(SH7.clerk[0]) ? SH7.clerk : [SH7.clerk];
     for (let si = 0; si < spots2.length; si++) {
       const key = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
@@ -66718,10 +67074,12 @@ function grocAction() {
     if (food2 || cl3 && atMyCloset()) return "putaway";
   }
   if (clothShopHere()) return "cloth";
+  if (s32DoorNear() && !pick5) return "pick";
+  if (officeNear() && !W2.heist.del && W2.heist.wipe == null) return "wipe";
   if (storeLook()) return "store";
   return "";
 }
-var grocIcon = (a) => a === "cloth" ? "🏷️" : a === "load" || a === "unload" || a === "putaway" ? "🛍️" : a === "store" ? { fridge: "🧊", kitchen: "🥫", bath: "🧴" }[(storeLook() || {}).spot] || "🥫" : "";
+var grocIcon = (a) => a === "pick" ? "🔓" : a === "wipe" ? "🖥️" : a === "cloth" ? "🏷️" : a === "load" || a === "unload" || a === "putaway" ? "🛍️" : a === "store" ? { fridge: "🧊", kitchen: "🥫", bath: "🧴" }[(storeLook() || {}).spot] || "🥫" : "";
 function grocAct() {
   const a = grocAction();
   if (!a) return false;
@@ -66771,6 +67129,11 @@ function grocAct() {
     const p = clothShopHere();
     if (p) return clothShopOpen(p);
   }
+  if (a === "pick") {
+    const p = s32DoorNear();
+    if (p) return lockpickStart(p);
+  }
+  if (a === "wipe") return footageWipe();
   if (a === "store") {
     const s = storeLook();
     if (s) return grocPanel(s);
@@ -66871,6 +67234,7 @@ function grocStep(dt) {
     else if (a === "unload") hudMsg(`🚗 THE TRUNK · ${groc.trunk.length} BAG${groc.trunk.length > 1 ? "S" : ""} · ${btn} TO TAKE THEM OUT`, 2e3);
     else if (a === "putaway") hudMsg(atMyCloset() && !groc.hand.some((b) => b.some((id) => !isCloth(id))) ? `👕 YOUR CLOSET · ${btn} TO PUT THE CLOTHES AWAY` : `🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
     else if (a === "cloth") hudMsg(`🏷️ THE CHECKOUT · ${btn} TO BROWSE THE CLOTHES`, 2e3);
+    else if (a === "wipe") hudMsg(`🖥️ THE SECURITY COMPUTER · ${btn} TO WIPE THE FOOTAGE`, 2e3);
     else if (!a && groc.hand.some((b) => b.some(isCloth)) && homeLook()) hudMsg("👕 CARRY THE CLOTHES TO YOUR CLOSET TO PUT THEM AWAY", 2200);
     else if (a === "store") {
       const s = storeLook();
@@ -67164,6 +67528,7 @@ function tillSpot() {
   if (!foot) return null;
   const s = shopAt(foot.x, foot.z, 0.2);
   if (!s || s.p.kind !== "fuel" && s.p.kind !== "babka" && s.p.kind !== "store32") return null;
+  if (s.p.kind === "store32" && !s32IsOpen()) return null;
   for (const t2 of Array.isArray(s.sh.till[0]) ? s.sh.till : [s.sh.till]) {
     const [tx2, tz] = shopW(s.p, t2[0], t2[1]);
     if (Math.hypot(foot.x - tx2, foot.z - tz) < (s.p.kind === "store32" ? 1.4 : 2.2)) return s;
@@ -68514,6 +68879,10 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn) {
 function footKey(e) {
   if (W2.crack && !vr.presenting && (e.code === "Space" || e.code === "KeyB" || e.code === "KeyJ" || e.code === "Enter")) {
     if (!e.repeat) crackTap();
+    return true;
+  }
+  if (pick5 && !vr.presenting && (e.code === "Space" || e.code === "KeyB" || e.code === "KeyJ" || e.code === "Enter")) {
+    if (!e.repeat) lockpickSet();
     return true;
   }
   if (e.code === "KeyI") {
@@ -73392,6 +73761,15 @@ function frame(now) {
       vrFoodStep(dt);
       puffStep(dt);
       roomStep(dt);
+      try {
+        lockpickStep(dt);
+        s32HeistStep(dt);
+      } catch (e) {
+        if (!W2.heistErr) {
+          W2.heistErr = 1;
+          console.warn("[overpass] store 32 break-in", e);
+        }
+      }
       mailStep(dt);
       vrAtmStep(dt);
       dumpVisStep(dt);
@@ -75051,7 +75429,13 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { clothTest: { wardrobe, bungleBuy: (id) => bungleBuy(id), get orders() {
+window.__game = { heistTest: { get clerks() {
+  return clerks;
+}, s32IsOpen: () => s32IsOpen(), get pick() {
+  return pick5;
+}, set: () => lockpickSet(), get heist() {
+  return W2.heist;
+}, unlocked: s32Unlocked, wipe: () => footageWipe(), back: (p) => backDoorOut(p), roomTo: (p, i) => roomTo(p, i), heistStart: (p) => heistStart(p) }, clothTest: { wardrobe, bungleBuy: (id) => bungleBuy(id), get orders() {
   return bungleOrders;
 }, mailOpen: (mb) => mailOpen(mb), act: () => grocAct(), action: () => grocAction(), get look() {
   return myDriver.look;
