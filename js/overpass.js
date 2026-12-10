@@ -960,28 +960,29 @@ function makePaint(color2) {
   damageShader(m, "paint");
   return m;
 }
-function damageShader(m, kind, loc = null) {
+function dmgUniforms() {
+  return { inv: { value: new THREE3.Matrix4() }, fr: { value: new THREE3.Vector2() } };
+}
+function damageShader(m, kind, CU = null) {
   const U3 = m.userData.dmg = { value: 0 };
+  CU = CU || m.userData.dmgU || dmgUniforms();
+  m.userData.dmgU = CU;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uDmg = U3;
-    if (loc) {
-      sh.uniforms.uM = { value: loc.M };
-      sh.uniforms.uS = { value: loc.s };
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vDP; uniform mat4 uM; uniform float uS; uniform float uDmg;\n" + DMG_NOISE.replace("uniform float uDmg; varying vec3 vDP;", "")).replace("#include <begin_vertex>", `#include <begin_vertex>
-  vDP = (uM * vec4(position, 1.0)).xyz;
-  if (uDmg > 0.01) { float ends = smoothstep(0.9, 2.1, abs(vDP.z)), sides = smoothstep(0.5, 0.95, abs(vDP.x)) * 0.5;
-    float dent = uDmg * (0.02 + 0.11 * ends + 0.05 * sides) * smoothstep(0.35, 0.85, dN(vDP * 1.4 + 3.0)); vec3 inw = -normalize(vDP * vec3(1.0, 0.35, 0.45) + vec3(0.0, -0.4, 0.0)); transformed += inverse(mat3(uM)) * (inw * dent); }`);
-    } else
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vDP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvDP = position;");
+    sh.uniforms.uInv = CU.inv;
+    sh.uniforms.uFR = CU.fr;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vDP; uniform mat4 uInv; uniform vec2 uFR; uniform float uDmg;\n" + DMG_NOISE.replace("uniform float uDmg; varying vec3 vDP;", "")).replace("#include <begin_vertex>", `#include <begin_vertex>
+  vDP = (uInv * modelMatrix * vec4(position, 1.0)).xyz;
+`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + DMG_NOISE);
     if (kind === "paint") {
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   float dk = 0.0, sc = 0.0;
   if (uDmg > 0.01) {
     // dents: patches where the surface normal is pushed around, so light and reflections ripple over them
-    vec3 q = vDP * 2.6; float e = 0.06, n0 = dN(q), dPatch = smoothstep(1.0 - uDmg * 0.9, 1.05 - uDmg * 0.6, dN(vDP * 0.9 + 7.0));
+    vec3 q = vDP * 2.6; float e = 0.06, n0 = dN(q), dPatch = smoothstep(1.0 - uDmg * 1.1, 1.05 - uDmg * 0.75, dN(vDP * 0.9 + 7.0));
     vec3 gr = vec3(dN(q + vec3(e, 0, 0)) - n0, dN(q + vec3(0, e, 0)) - n0, dN(q + vec3(0, 0, e)) - n0) / e;
-    normal = normalize(normal - (mat3(viewMatrix) * gr) * dPatch * 0.55 * uDmg);
+    normal = normalize(normal - (mat3(viewMatrix) * gr) * dPatch * 1.15 * uDmg);
     // scratches: thin streaks along the body, then soot and grime
     float st = abs(fract(vDP.z * 9.0 + dN(vDP * vec3(1.5, 6.0, 0.6)) * 3.0) - 0.5);
     sc = smoothstep(0.035, 0.0, st) * smoothstep(1.0 - uDmg * 0.75, 1.0, dN(vDP * 1.7 + 3.0));
@@ -1000,37 +1001,130 @@ function damageShader(m, kind, loc = null) {
   }`);
     }
   };
-  m.customProgramCacheKey = () => "car-dmg-" + kind + (loc ? "-glb" : "");
+  m.customProgramCacheKey = () => "car-dmg2-" + kind;
   return m;
+}
+function carDmgU(carMesh) {
+  const ud = carMesh.userData;
+  return ud.dmgU || (ud.dmgU = ud.paint && ud.paint.userData.dmgU || dmgUniforms());
+}
+function hookDmg(carMesh, o) {
+  if (o.onBeforeRender !== THREE3.Object3D.prototype.onBeforeRender && !o.userData.dmgHook) return;
+  o.userData.dmgHook = true;
+  const U3 = carDmgU(carMesh), body = carMesh.userData.body || carMesh;
+  o.onBeforeRender = () => {
+    U3.inv.value.copy(body.matrixWorld).invert();
+  };
+}
+function dNj(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  let fx = x - ix, fy = y - iy, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  fz = fz * fz * (3 - 2 * fz);
+  const l = (a, b, t2) => a + (b - a) * t2, h = (a, b, c) => dHj(ix + a, iy + b, iz + c);
+  return l(l(l(h(0, 0, 0), h(1, 0, 0), fx), l(h(0, 1, 0), h(1, 1, 0), fx), fy), l(l(h(0, 0, 1), h(1, 0, 1), fx), l(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
+}
+function crumple(carMesh, d, F2, R4) {
+  const ud = carMesh.userData, body = ud.body;
+  if (!body) return;
+  const C2 = ud.crumple || (ud.crumple = { list: [], key: "", ck: null });
+  const key = d < 0.02 ? "0" : [Math.round(d * 20), Math.round(F2 * 20), Math.round(R4 * 20)].join(","), ck = (ud.customKey || "") + "|" + (ud.model || "");
+  if (key === C2.key && ck === C2.ck) return;
+  if (ck !== C2.ck || key === "0") {
+    for (const e of C2.list) {
+      if (e.o.geometry === e.g) {
+        e.o.geometry = e.g0;
+        e.g.dispose();
+      }
+    }
+    C2.list = [];
+  }
+  C2.key = key;
+  C2.ck = ck;
+  if (key === "0") return;
+  if (!C2.list.length) {
+    body.updateMatrixWorld(true);
+    const inv = new THREE3.Matrix4().copy(body.matrixWorld).invert();
+    body.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || o.name === "ornaments" || o.parent && o.parent.name === "ornaments") return;
+      let vis = true;
+      for (let q = o; q && q !== body; q = q.parent) if (!q.visible) {
+        vis = false;
+        break;
+      }
+      if (!vis) return;
+      const M2 = new THREE3.Matrix4().multiplyMatrices(inv, o.matrixWorld), g0 = o.geometry, g = g0.clone();
+      o.geometry = g;
+      C2.list.push({ o, g0, g, M: M2, Mi: new THREE3.Matrix3().setFromMatrix4(M2).invert(), base: g0.attributes.position.array.slice() });
+    });
+  }
+  for (const e of C2.list) {
+    const P = e.g.attributes.position, A = P.array, B2 = e.base;
+    for (let i = 0; i < A.length; i += 3) {
+      const v = _cv.set(B2[i], B2[i + 1], B2[i + 2]).applyMatrix4(e.M), x = v.x, y = v.y, z = v.z;
+      const sm = (a, b, t2) => {
+        const k = Math.max(0, Math.min(1, (t2 - a) / (b - a)));
+        return k * k * (3 - 2 * k);
+      };
+      const fz = sm(0.3, 2.3, z), rz = sm(0.3, 2.3, -z), sides = sm(0.45, 0.95, Math.abs(x)), Ff = Math.max(F2, d * 0.35), Rr = Math.max(R4, d * 0.35), ends = fz * Ff + rz * Rr;
+      const n1 = dNj(x * 1.5 + 3, y * 1.5 + 3, z * 1.5 + 3), n2 = dNj(x * 4.2 + 9, y * 4.2 + 9, z * 4.2 + 9), mask = sm(0.2, 0.75, n1) * 0.75 + n2 * 0.35;
+      const dent = (0.05 * d + 0.38 * ends + 0.14 * sides * d) * mask, w2 = Math.min(1, fz + rz);
+      _cd.set(-x * 0.9 * (1 - w2) + -x * 0.3 * w2, -0.35 * (1 - w2) + (-0.25 - n2 * 0.4) * w2, -z * 0.15 * (1 - w2) - Math.sign(z) * w2).normalize().multiplyScalar(dent).applyMatrix3(e.Mi);
+      A[i] = B2[i] + _cd.x;
+      A[i + 1] = B2[i + 1] + _cd.y;
+      A[i + 2] = B2[i + 2] + _cd.z;
+    }
+    P.needsUpdate = true;
+    e.g.computeBoundingSphere();
+  }
 }
 function glbDamage(carMesh, holder) {
   const ud = carMesh.userData, body = ud.body || carMesh, out = [];
   body.updateMatrixWorld(true);
   holder.updateMatrixWorld(true);
-  const inv = new THREE3.Matrix4().copy(body.matrixWorld).invert(), seen = /* @__PURE__ */ new Map();
+  const seen = /* @__PURE__ */ new Map();
   holder.traverse((o) => {
     if (!o.isMesh || !o.material || o.isSkinnedMesh || o.isInstancedMesh) return;
-    const M2 = new THREE3.Matrix4().multiplyMatrices(inv, o.matrixWorld), s = M2.getMaxScaleOnAxis() || 1;
     const one = (mt) => {
       if (!mt || mt.isMeshBasicMaterial || mt.isShaderMaterial || mt.isRawShaderMaterial || mt.onBeforeCompile !== THREE3.Material.prototype.onBeforeCompile) return mt;
       const glass = mt.transparent && mt.opacity < 0.9 || mt.transmission > 0.2 || /glass|window|windshield|windscreen/i.test((mt.name || "") + " " + (o.name || ""));
       const c = mt.clone();
       c.userData = { ...mt.userData };
-      damageShader(c, glass ? "glass" : "paint", { M: M2, s });
+      damageShader(c, glass ? "glass" : "paint", carDmgU(carMesh));
       c.userData.dmg.value = ud.dmgLv || 0;
       out.push(c.userData.dmg);
       seen.set(c, 1);
       return c;
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+    hookDmg(carMesh, o);
   });
   ud.customDmg = out;
   ud.customMats = [...seen.keys()];
   return out;
 }
-function setDamage(car, d) {
+function setDamage(car, d, front = 0, rear = 0) {
   const ud = car.mesh.userData;
   d = Math.max(0, Math.min(1, d));
+  if (!ud.dmgHooked) {
+    ud.dmgHooked = true;
+    ud.body.traverse((o) => {
+      if (o.isMesh) hookDmg(car.mesh, o);
+    });
+  }
+  {
+    const fr2 = carDmgU(car.mesh).fr.value;
+    fr2.set(Math.max(0, Math.min(1, front)), Math.max(0, Math.min(1, rear)));
+  }
+  try {
+    crumple(car.mesh, d, front, rear);
+  } catch (e) {
+    if (!ud.crErr) {
+      ud.crErr = 1;
+      console.warn("[overpass] crumple", e);
+    }
+  }
   if (Math.abs((ud.dmgLv ?? -1) - d) < 0.01) return;
   ud.dmgLv = d;
   if (ud.paint && ud.paint.userData.dmg) ud.paint.userData.dmg.value = d;
@@ -1043,7 +1137,7 @@ function setDamage(car, d) {
         if (!c) {
           c = o.material.clone();
           c.userData = { ...o.material.userData };
-          damageShader(c, "glass");
+          damageShader(c, "glass", carDmgU(car.mesh));
           trackCarMat(c);
           ud.dmgGlass.set(o.material, c);
         }
@@ -1574,7 +1668,7 @@ function nameTag(text, color2 = "#ffffff", img = null, hp = null) {
   s.renderOrder = 10;
   return s;
 }
-var PAINTS, ENV, ENV_LEVEL, mats2, liveMats, envOf, DMG_NOISE, geoCache, MODELS, MPG, FRAMES, MPG_MAX, CUSTOM_LEVELS, CUSTOM_UPGRADES, CUSTOM_KITS, isBike, isHover, HOVER_H, HOVER_GLOW, modelById, CUR, BODYD, BODYO, CABD, CABO, ss, WSTYLE, BUILDERS, DOORS, MIRRORS, GRILLE, EXHAUST, SKIRT, NOPLATE, NOLIP, CONTACT, tyre, DRIVE, Car;
+var PAINTS, ENV, ENV_LEVEL, mats2, liveMats, envOf, DMG_NOISE, fr, dHj, _cv, _cd, geoCache, MODELS, MPG, FRAMES, MPG_MAX, CUSTOM_LEVELS, CUSTOM_UPGRADES, CUSTOM_KITS, isBike, isHover, HOVER_H, HOVER_GLOW, modelById, CUR, BODYD, BODYO, CABD, CABO, ss, WSTYLE, BUILDERS, DOORS, MIRRORS, GRILLE, EXHAUST, SKIRT, NOPLATE, NOLIP, CONTACT, tyre, DRIVE, Car;
 var init_car = __esm({
   "js/car.js"() {
     init_x9models();
@@ -1598,6 +1692,10 @@ float dH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.54
 float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(dH(i), dH(i + vec3(1, 0, 0)), f.x), mix(dH(i + vec3(0, 1, 0)), dH(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(dH(i + vec3(0, 0, 1)), dH(i + vec3(1, 0, 1)), f.x), mix(dH(i + vec3(0, 1, 1)), dH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+    fr = (x) => x - Math.floor(x);
+    dHj = (x, y, z) => fr(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453);
+    _cv = new THREE3.Vector3();
+    _cd = new THREE3.Vector3();
     geoCache = /* @__PURE__ */ new Map();
     MODELS = [
       { id: "coupe", name: "Vesper GT", kind: "Sport coupe", top: 1, accel: 1, grip: 1 },
@@ -2390,6 +2488,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       }
       bump(nx, nz, restitution = 0.35) {
         const vn = this.vx * nx + this.vz * nz;
+        if (vn < 0) this.lastBump = { nx, nz, t: performance.now() };
         if (vn < 0) {
           this.vx -= (1 + restitution) * vn * nx;
           this.vz -= (1 + restitution) * vn * nz;
@@ -3586,20 +3685,20 @@ function buildWatch(look, opts = {}) {
   }
   strapT.repeat.set(4, 1);
   const cr = st === "rugged" ? 0.026 : st === "dress" ? 0.019 : st === "field" ? 0.02 : st === "diver" ? 0.0215 : 0.02, ch = st === "rugged" ? 0.016 : st === "dress" ? 7e-3 : 0.012;
-  const fr = L.fr === "stock" ? stockFrame(st) : L.fr, sq = fr === "square" || fr === "cushion" || fr === "tonneau";
+  const fr2 = L.fr === "stock" ? stockFrame(st) : L.fr, sq = fr2 === "square" || fr2 === "cushion" || fr2 === "tonneau";
   let caseMesh, caseW = cr;
-  if (fr === "round" || fr === "octagon" || fr === "hexagon") {
-    const n = fr === "round" ? 40 : fr === "octagon" ? 8 : 6, cg = new THREE6.CylinderGeometry(cr, cr * 1.03, ch, n);
+  if (fr2 === "round" || fr2 === "octagon" || fr2 === "hexagon") {
+    const n = fr2 === "round" ? 40 : fr2 === "octagon" ? 8 : 6, cg = new THREE6.CylinderGeometry(cr, cr * 1.03, ch, n);
     caseMesh = new THREE6.Mesh(cg, caseM);
     caseMesh.rotation.y = Math.PI / n;
     caseMesh.position.y = ch / 2 + 1e-3;
-  } else if (fr === "square") {
+  } else if (fr2 === "square") {
     caseMesh = new THREE6.Mesh(new THREE6.BoxGeometry(cr * 1.8, ch, cr * 1.8), caseM);
     caseMesh.position.y = ch / 2 + 1e-3;
     caseW = cr * 0.9;
   } else {
-    const sh = new THREE6.Shape(), a = fr === "tonneau" ? cr * 1.15 : cr * 0.95, b = fr === "tonneau" ? cr * 0.8 : cr * 0.95, rr3 = fr === "tonneau" ? cr * 0.3 : cr * 0.45;
-    if (fr === "tonneau") {
+    const sh = new THREE6.Shape(), a = fr2 === "tonneau" ? cr * 1.15 : cr * 0.95, b = fr2 === "tonneau" ? cr * 0.8 : cr * 0.95, rr3 = fr2 === "tonneau" ? cr * 0.3 : cr * 0.45;
+    if (fr2 === "tonneau") {
       sh.moveTo(-a, -b * 0.8);
       sh.quadraticCurveTo(0, -b * 1.35, a, -b * 0.8);
       sh.quadraticCurveTo(a * 1.08, 0, a, b * 0.8);
@@ -3628,14 +3727,14 @@ function buildWatch(look, opts = {}) {
     l.position.set(sx * (caseW + 2e-3), ch * 0.35, 0);
     g.add(l);
   }
-  if (st === "diver" && fr === "round") {
+  if (st === "diver" && fr2 === "round") {
     const b = new THREE6.Mesh(new THREE6.TorusGeometry(cr * 0.93, 22e-4, 8, 40), accM);
     b.rotation.x = Math.PI / 2;
     b.position.y = ch + 1e-3;
     g.add(b);
   }
   if (st === "rugged") {
-    if (fr === "octagon") {
+    if (fr2 === "octagon") {
       const b = new THREE6.Mesh(new THREE6.TorusGeometry(cr * 0.82, 35e-4, 6, 8), caseM);
       b.rotation.set(Math.PI / 2, 0, Math.PI / 8);
       b.position.y = ch + 5e-4;
@@ -3671,8 +3770,8 @@ function buildWatch(look, opts = {}) {
   const dialM = new THREE6.MeshBasicMaterial({ map: tex4, toneMapped: st !== "smart" });
   own.push(dialM);
   tex4.userData = { own: 1 };
-  const dr = cr * (st === "rugged" ? 0.7 : 0.86), dsq = sq ? cr * (fr === "tonneau" ? 1.5 : 1.45) : 0;
-  const dial2 = sq ? new THREE6.Mesh(new THREE6.PlaneGeometry(dsq, fr === "tonneau" ? dsq * 0.85 : dsq), dialM) : new THREE6.Mesh(new THREE6.CircleGeometry(dr, 40), dialM);
+  const dr = cr * (st === "rugged" ? 0.7 : 0.86), dsq = sq ? cr * (fr2 === "tonneau" ? 1.5 : 1.45) : 0;
+  const dial2 = sq ? new THREE6.Mesh(new THREE6.PlaneGeometry(dsq, fr2 === "tonneau" ? dsq * 0.85 : dsq), dialM) : new THREE6.Mesh(new THREE6.CircleGeometry(dr, 40), dialM);
   dial2.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
   dial2.position.y = ch + 12e-4;
   g.add(dial2);
@@ -22363,17 +22462,17 @@ function buildHouse(g, L, rec, put, S2, M2) {
       Sp(M2("#e8d24a"), mx, y1 + 0.36, mz - 0.15, 0.09, 1, false);
       B2(M2("#d9d3c4"), mx - 0.08, mx + 0.08, y1, y1 + 0.04, mz + 0.12, mz + 0.32, false);
     } else if (p.k === "pic") {
-      const fr = M2("#2b2420"), art2 = M2(p.col || "#3d6f8c", { roughness: 0.8 }), art22 = M2("#e9dcc0", { roughness: 0.8 }), o = p.face > 0 ? 1 : -1;
+      const fr2 = M2("#2b2420"), art2 = M2(p.col || "#3d6f8c", { roughness: 0.8 }), art22 = M2("#e9dcc0", { roughness: 0.8 }), o = p.face > 0 ? 1 : -1;
       if (p.along === "z") {
         const xa = o > 0 ? a0 : a1 - 0.03;
-        B2(fr, Math.min(xa, xa + o * 0.03), Math.max(xa, xa + o * 0.03), y0, y1, b0, b1, false);
+        B2(fr2, Math.min(xa, xa + o * 0.03), Math.max(xa, xa + o * 0.03), y0, y1, b0, b1, false);
         const xi = xa + o * 0.03;
         B2(art22, Math.min(xi, xi + o * 5e-3), Math.max(xi, xi + o * 5e-3), y0 + 0.05, y1 - 0.05, b0 + 0.05, b1 - 0.05, false);
         B2(art2, Math.min(xi, xi + o * 8e-3), Math.max(xi, xi + o * 8e-3), y0 + 0.08, (y0 + y1) / 2, b0 + 0.08, b1 - 0.08, false);
         Sp(M2("#f2c14e"), xi + o * 0.01, y1 - 0.18, b1 - 0.18, 0.05, 1, false);
       } else {
         const za = o > 0 ? b0 : b1 - 0.03;
-        B2(fr, a0, a1, y0, y1, Math.min(za, za + o * 0.03), Math.max(za, za + o * 0.03), false);
+        B2(fr2, a0, a1, y0, y1, Math.min(za, za + o * 0.03), Math.max(za, za + o * 0.03), false);
         const zi = o > 0 ? za + 0.03 : za;
         B2(art22, a0 + 0.05, a1 - 0.05, y0 + 0.05, y1 - 0.05, Math.min(zi, zi + o * 5e-3), Math.max(zi, zi + o * 5e-3), false);
         B2(art2, a0 + 0.08, a1 - 0.08, y0 + 0.08, (y0 + y1) / 2 + 0.05, Math.min(zi, zi + o * 8e-3), Math.max(zi, zi + o * 8e-3), false);
@@ -22544,30 +22643,30 @@ function buildHouse(g, L, rec, put, S2, M2) {
       B2(M2("#f2c84b", { roughness: 1 }), a0 - 0.05, a0 + 0.04, y0 + 0.7, y0 + 1.22, b0 + 0.15, b0 + 0.65, false);
     } else if (p.k === "toilet") B2(M2("#f7f7f5"), a0 - 0.12, a0 - 0.02, y0 + 0.7, y0 + 0.8, b0 + 0.25, b0 + 0.35, false);
     else if (p.k === "counter") {
-      const ax = p.along === "x", fr = ax ? b1 : a1, n = Math.max(2, Math.round((ax ? a1 - a0 : b1 - b0) / 0.6)), seam = M2("#c9c2b4"), handle = M2("#3b3f46", { metalness: 0.7, roughness: 0.3 });
+      const ax = p.along === "x", fr2 = ax ? b1 : a1, n = Math.max(2, Math.round((ax ? a1 - a0 : b1 - b0) / 0.6)), seam = M2("#c9c2b4"), handle = M2("#3b3f46", { metalness: 0.7, roughness: 0.3 });
       for (let i = 0; i <= n; i++) {
         const t2 = i / n;
         if (ax) {
           const u = a0 + (a1 - a0) * t2;
-          B2(seam, u - 4e-3, u + 4e-3, y0 + 0.08, y1 - 0.08, fr, fr + 6e-3, false);
-          if (i < n) B2(handle, u + 0.25, u + 0.33, y1 - 0.2, y1 - 0.17, fr + 6e-3, fr + 0.03, false);
+          B2(seam, u - 4e-3, u + 4e-3, y0 + 0.08, y1 - 0.08, fr2, fr2 + 6e-3, false);
+          if (i < n) B2(handle, u + 0.25, u + 0.33, y1 - 0.2, y1 - 0.17, fr2 + 6e-3, fr2 + 0.03, false);
         } else {
           const v = b0 + (b1 - b0) * t2;
-          B2(seam, fr, fr + 6e-3, y0 + 0.08, y1 - 0.08, v - 4e-3, v + 4e-3, false);
-          if (i < n) B2(handle, fr + 6e-3, fr + 0.03, y1 - 0.2, y1 - 0.17, v + 0.25, v + 0.33, false);
+          B2(seam, fr2, fr2 + 6e-3, y0 + 0.08, y1 - 0.08, v - 4e-3, v + 4e-3, false);
+          if (i < n) B2(handle, fr2 + 6e-3, fr2 + 0.03, y1 - 0.2, y1 - 0.17, v + 0.25, v + 0.33, false);
         }
       }
       if (ax) B2(M2("#d8e3e8", { roughness: 0.3 }), a0, a1, y1, y1 + 0.6, b0 - 0.02, b0 + 0.01, false);
       else B2(M2("#d8e3e8", { roughness: 0.3 }), a0 - 0.02, a0 + 0.01, y1, y1 + 0.6, b0, b1, false);
       const at = (t2) => ax ? [a0 + (a1 - a0) * t2, mz] : [mx, b0 + (b1 - b0) * t2], [sx, sz] = at(p.stove), steel = M2("#a7adb3", { metalness: 0.85, roughness: 0.3 });
       if (ax) {
-        B2(dark, sx - 0.3, sx + 0.3, y0 + 0.12, y1 - 0.12, fr, fr + 0.01, false);
-        B2(steel, sx - 0.25, sx + 0.25, y1 - 0.2, y1 - 0.17, fr + 0.01, fr + 0.04, false);
+        B2(dark, sx - 0.3, sx + 0.3, y0 + 0.12, y1 - 0.12, fr2, fr2 + 0.01, false);
+        B2(steel, sx - 0.25, sx + 0.25, y1 - 0.2, y1 - 0.17, fr2 + 0.01, fr2 + 0.04, false);
         B2(steel, sx - 0.35, sx + 0.35, y0 + 1.55, y0 + 1.75, b0, b0 + 0.5);
         B2(steel, sx - 0.12, sx + 0.12, y0 + 1.75, y0 + 2.4, b0, b0 + 0.25);
       } else {
-        B2(dark, fr, fr + 0.01, y0 + 0.12, y1 - 0.12, sz - 0.3, sz + 0.3, false);
-        B2(steel, fr + 0.01, fr + 0.04, y1 - 0.2, y1 - 0.17, sz - 0.25, sz + 0.25, false);
+        B2(dark, fr2, fr2 + 0.01, y0 + 0.12, y1 - 0.12, sz - 0.3, sz + 0.3, false);
+        B2(steel, fr2 + 0.01, fr2 + 0.04, y1 - 0.2, y1 - 0.17, sz - 0.25, sz + 0.25, false);
         B2(steel, a0, a0 + 0.5, y0 + 1.55, y0 + 1.75, sz - 0.35, sz + 0.35);
         B2(steel, a0, a0 + 0.25, y0 + 1.75, y0 + 2.4, sz - 0.12, sz + 0.12);
       }
@@ -24429,11 +24528,11 @@ function applyCarLights(mesh, cfg) {
       st.position.set(cx + s * W3 * 0.41, bb.min.y + 0.08, cz);
       ug.add(st);
     }
-    const fr = new THREE12.Mesh(BOX, sm);
-    fr.scale.set(W3 * 0.5 * c.u.s, 0.05, 0.06);
-    fr.position.set(cx, bb.min.y + 0.08, bb.max.z - 0.5);
-    ug.add(fr);
-    const rr3 = fr.clone();
+    const fr2 = new THREE12.Mesh(BOX, sm);
+    fr2.scale.set(W3 * 0.5 * c.u.s, 0.05, 0.06);
+    fr2.position.set(cx, bb.min.y + 0.08, bb.max.z - 0.5);
+    ug.add(fr2);
+    const rr3 = fr2.clone();
     rr3.position.z = bb.min.z + 0.5;
     ug.add(rr3);
     body.add(ug);
@@ -25070,20 +25169,20 @@ var WaterIndex = class {
           return n > 1 ? [Math.max(a, m[0]), Math.min(b, m[1])] : m;
         };
         const [aA, bA] = own(mA), [aB, bB] = own(mB);
-        const w2 = Math.max(bA - aA, bB - aB, b - a), fr = [0];
+        const w2 = Math.max(bA - aA, bB - aB, b - a), fr2 = [0];
         if (w2 > 7) {
-          fr.push(2.5 / w2);
+          fr2.push(2.5 / w2);
           const n = Math.max(1, Math.ceil((w2 - 5) / STEP3));
-          for (let k = 1; k < n; k++) fr.push((2.5 + (w2 - 5) * k / n) / w2);
-          fr.push(1 - 2.5 / w2);
+          for (let k = 1; k < n; k++) fr2.push((2.5 + (w2 - 5) * k / n) / w2);
+          fr2.push(1 - 2.5 / w2);
         } else {
           const n = Math.max(1, Math.ceil(w2 / STEP3));
-          for (let k = 1; k < n; k++) fr.push(k / n);
+          for (let k = 1; k < n; k++) fr2.push(k / n);
         }
-        fr.push(1);
-        const XA = fr.map((t2) => aA + (bA - aA) * t2), XB = fr.map((t2) => aB + (bB - aB) * t2);
+        fr2.push(1);
+        const XA = fr2.map((t2) => aA + (bA - aA) * t2), XB = fr2.map((t2) => aB + (bB - aB) * t2);
         const SA = XA.map((x) => shore(x, za)), SB = XB.map((x) => shore(x, zb)), YA = XA.map((x) => Y2(x, za)), YB = XB.map((x) => Y2(x, zb));
-        for (let k = 0; k + 1 < fr.length; k++) {
+        for (let k = 0; k + 1 < fr2.length; k++) {
           const p1 = [XA[k], YA[k], za], p2 = [XB[k], YB[k], zb], p3 = [XB[k + 1], YB[k + 1], zb], p4 = [XA[k + 1], YA[k + 1], za];
           const deg1 = Math.abs(p2[0] - p3[0]) < 1e-4, deg2 = Math.abs(p1[0] - p4[0]) < 1e-4;
           if (!deg1) {
@@ -26148,7 +26247,7 @@ function props() {
       x += Math.sin(k * 0.045) * 1.35 + 0.08;
       y += 1.3;
     }
-    const fr = [];
+    const fr2 = [];
     for (let k = 0; k < 8; k++) {
       const f = new THREE20.ConeGeometry(0.5, 3.6, 4, 1);
       f.scale(1, 1, 0.18);
@@ -26156,12 +26255,12 @@ function props() {
       f.translate(1.6, -0.35, 0);
       f.rotateY(k / 8 * Math.PI * 2);
       f.translate(x, y + 0.2, 0);
-      fr.push(NI3(f));
+      fr2.push(NI3(f));
     }
     const nut = new THREE20.IcosahedronGeometry(0.42, 0);
     nut.translate(x, y, 0);
-    fr.push(NI3(nut));
-    return [mergeGeometries4(segs), mergeGeometries4(fr)];
+    fr2.push(NI3(nut));
+    return [mergeGeometries4(segs), mergeGeometries4(fr2)];
   };
   const saguaro = () => {
     const p = [], cyl2 = (r, h, x, y, z, rz = 0) => {
@@ -28295,7 +28394,7 @@ var SPECIES = {
       x += Math.sin(k * 0.05) * 1.4 + 0.07;
       y += 1.36;
     }
-    const fr = [];
+    const fr2 = [];
     for (let k = 0; k < 9; k++) {
       const f = new THREE24.ConeGeometry(0.55, 3.9, 4, 1);
       f.scale(1, 1, 0.18);
@@ -28303,10 +28402,10 @@ var SPECIES = {
       f.translate(1.75, -0.4, 0);
       f.rotateY(k / 9 * Math.PI * 2);
       f.translate(x, y + 0.2, 0);
-      fr.push(f);
+      fr2.push(f);
     }
-    fr.push(blob(0.45, x, y, 0, 1, 1, 1, 0));
-    return two(t2, fr);
+    fr2.push(blob(0.45, x, y, 0, 1, 1, 1, 0));
+    return two(t2, fr2);
   }, bark: "palm", leaf: ["#4f9a44", "#79ad4a"] },
   fruit: { geo: () => two([cyl(0.18, 0.26, 1.6, 0.8), ...branches(1.5, 2.6, 6, 1.45, 0.85, 0.1, 13)], [blob(1.6, 0, 2.7, 0, 1.1, 0.85, 1.1), blob(1, 0.8, 2.4, 0.4)]), bark: "brown", leaf: ["#5e9a3c", "#7aa846"] },
   bush: { geo: () => two([cyl(0.08, 0.12, 0.4, 0.2)], [blob(1, 0, 0.75, 0, 1.25, 0.8, 1.1, 1), blob(0.7, 0.8, 0.55, 0.3, 1, 0.8, 1, 1), blob(0.65, -0.7, 0.55, -0.3, 1, 0.8, 1, 1)]), bark: "brown", leaf: ["#4f7f3a", "#6f8a3e"] }
@@ -34060,14 +34159,14 @@ var UiLayout = class {
     this.o.querySelectorAll(".ue-seg button").forEach((b) => b.classList.toggle("on", b.dataset.ue === this.group));
   }
   drawFrames() {
-    const list = this.items(), fr = this.frames;
-    while (fr.children.length < list.length) {
+    const list = this.items(), fr2 = this.frames;
+    while (fr2.children.length < list.length) {
       const d = document.createElement("div");
       d.className = "ue-f";
       d.appendChild(document.createElement("span"));
-      fr.appendChild(d);
+      fr2.appendChild(d);
     }
-    [...fr.children].forEach((d, i) => {
+    [...fr2.children].forEach((d, i) => {
       const x = list[i];
       if (!x) {
         d.hidden = true;
@@ -39047,17 +39146,17 @@ var PhoneWeb = class {
     for (let i = -70; i < 84; i += 18) g.fillRect(cx - 24, cy2 + i, 48, 4);
     g.fillStyle = cs;
     g.beginPath();
-    const fr = w2.fr || "round";
-    if (fr === "octagon" || fr === "hexagon") {
-      const n = fr === "octagon" ? 8 : 6;
+    const fr2 = w2.fr || "round";
+    if (fr2 === "octagon" || fr2 === "hexagon") {
+      const n = fr2 === "octagon" ? 8 : 6;
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2 + Math.PI / n;
         g.lineTo(cx + Math.cos(a) * r, cy2 + Math.sin(a) * r);
       }
-    } else if (fr === "square") g.rect(cx - r * 0.9, cy2 - r * 0.9, r * 1.8, r * 1.8);
-    else if (fr === "cushion") {
+    } else if (fr2 === "square") g.rect(cx - r * 0.9, cy2 - r * 0.9, r * 1.8, r * 1.8);
+    else if (fr2 === "cushion") {
       g.roundRect ? g.roundRect(cx - r * 0.92, cy2 - r * 0.92, r * 1.84, r * 1.84, r * 0.4) : g.rect(cx - r * 0.9, cy2 - r * 0.9, r * 1.8, r * 1.8);
-    } else if (fr === "tonneau") g.ellipse(cx, cy2, r * 0.82, r * 1.08, 0, 0, Math.PI * 2);
+    } else if (fr2 === "tonneau") g.ellipse(cx, cy2, r * 0.82, r * 1.08, 0, 0, Math.PI * 2);
     else g.arc(cx, cy2, r, 0, Math.PI * 2);
     g.fill();
     g.lineWidth = 3;
@@ -45023,17 +45122,17 @@ var Birds = class {
         b.z = f.z - ox * sy + oz * cy2;
         b.y = f.y + b.oy + Math.sin(this.t * 1.6 + b.ph) * 0.35;
         const glide = !climbing && f.swoop <= 0 && Math.sin(this.t * 0.45 + b.ph) > 0.35;
-        let fr = 4;
+        let fr2 = 4;
         if (!glide) {
           b.k = (b.k + dt * b.rate * (climbing ? 1.4 : 1)) % 1;
-          fr = Math.floor(b.k * 4);
+          fr2 = Math.floor(b.k * 4);
         }
         if (camR) {
           const side = sy * camR.x + cy2 * camR.z;
           if (Math.abs(side) > 0.1) b.flip = side < 0;
         }
         b.mat.map.repeat.x = b.flip ? -fw : fw;
-        b.mat.map.offset.x = b.flip ? (fr + 1) * fw : fr * fw;
+        b.mat.map.offset.x = b.flip ? (fr2 + 1) * fw : fr2 * fw;
         b.sprite.position.set(b.x, b.y, b.z);
         const dx = b.x - P.x, dy = b.y - py, dz = b.z - P.z;
         if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && Math.hypot(dx, dy, dz) < HIT_R) {
@@ -46650,8 +46749,8 @@ var SeaLife = class {
         }
         const g = this.world.heightAt(a.x, a.z);
         if (Number.isFinite(g)) a.y = g + (a.standing ? 0 : a.len * 0.12);
-        let fr = a.standing ? a.flee > 0 ? Math.floor(this.t * 6) & 1 : 0 : 4;
-        this._frame(a, fr, camR);
+        let fr2 = a.standing ? a.flee > 0 ? Math.floor(this.t * 6) & 1 : 0 : 4;
+        this._frame(a, fr2, camR);
         a.sprite.position.set(a.x, a.y, a.z);
       } else {
         if ((a.turnT -= dt) <= 0) {
@@ -48544,9 +48643,9 @@ var Companion = class {
       this.dog.position.set(side * Math.min(D.hw, Math.abs(ex) + 0.4), D.belt - h * (128 - 92) / 128 + bob, ez + 0.12 + sway);
     } else this.dog.position.set(ex, ey - 0.52 + bob, ez + 0.05);
     this.dog.scale.set(h, h, 1);
-    const fw = 1 / this.nf, fr = 1 / GEARS;
-    this.mat.map.repeat.set(this.flip ? -fw : fw, fr);
-    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr);
+    const fw = 1 / this.nf, fr2 = 1 / GEARS;
+    this.mat.map.repeat.set(this.flip ? -fw : fw, fr2);
+    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr2);
     this.woof.visible = barking;
     if (barking) this.woof.position.set(this.dog.position.x + side * 0.25, this.dog.position.y + h + 0.12, this.dog.position.z);
     return ev;
@@ -48614,9 +48713,9 @@ var Companion = class {
     this.flip = this.mood === "play" && side < 0;
     this.dog.position.set(ex, ey - 0.52 + bob, ez + 0.05);
     this.dog.scale.set(h, h, 1);
-    const fw = 1 / CAT_FRAMES, fr = 1 / GEARS;
-    this.mat.map.repeat.set(this.flip ? -fw : fw, fr);
-    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr);
+    const fw = 1 / CAT_FRAMES, fr2 = 1 / GEARS;
+    this.mat.map.repeat.set(this.flip ? -fw : fw, fr2);
+    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr2);
     this.woof.visible = meowing;
     if (meowing) this.woof.position.set(this.dog.position.x + side * 0.22, this.dog.position.y + h + 0.06, this.dog.position.z);
     return ev;
@@ -49240,7 +49339,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10h";
+var GAME_VER = "2026.12.10i";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -58875,6 +58974,33 @@ function meDown() {
     saveDuffel();
   }
 }
+function dmgWhere(amount) {
+  const b = player.lastBump, k = amount / HP_MAX * 1.9;
+  let f = 0.35, r = 0.35;
+  if (b && performance.now() - b.t < 400) {
+    const d = b.nx * Math.sin(player.yaw) + b.nz * Math.cos(player.yaw);
+    f = d < -0.35 ? 1 : d > 0.35 ? 0 : 0.45;
+    r = d > 0.35 ? 1 : d < -0.35 ? 0 : 0.45;
+  }
+  W2.dmgF = Math.min(1, (W2.dmgF || 0) + k * f);
+  W2.dmgR = Math.min(1, (W2.dmgR || 0) + k * r);
+  if (f > 0.5 && !W2.steerPull) W2.steerPull = Math.random() < 0.5 ? -1 : 1;
+}
+function dmgHandling(dt) {
+  const F2 = W2.dmgF || 0, R4 = W2.dmgR || 0;
+  if (F2 < 0.04 && R4 < 0.04) return;
+  const inp = player.input, sp2 = Math.abs(player.speed || 0), t2 = performance.now() / 1e3;
+  if (F2 >= 0.04) {
+    const pull = (W2.steerPull || 1) * F2 * 0.28 * Math.min(1, sp2 / 6), shim = Math.sin(t2 * 11.3) * Math.sin(t2 * 2.7) * 0.1 * F2 * Math.min(1, sp2 / 25);
+    inp.steer = Math.max(-1, Math.min(1, inp.steer * (1 - 0.45 * F2) + pull + shim));
+  }
+  if (R4 >= 0.04) {
+    const wob = (Math.sin(t2 * 3.1) * 0.6 + Math.sin(t2 * 7.7 + 1.3) * 0.4) * R4 * Math.min(1, sp2 / 18);
+    player.yaw += wob * 0.35 * dt;
+    if (player.yawRate != null) player.yawRate += wob * 0.6 * dt;
+    inp.throttle = (inp.throttle || 0) * (1 - 0.3 * R4);
+  }
+}
 function hurt(amount) {
   if (mode !== "world" || W2.spawning || paused || amount < 0.5 || ride?.riding) return;
   if (foot) {
@@ -58895,6 +59021,10 @@ function hurt(amount) {
   if (hurtCd > 0) return;
   hurtCd = 0.25;
   amount *= player.stats && player.stats.armor || 1;
+  try {
+    dmgWhere(amount);
+  } catch {
+  }
   player.hp = Math.max(0, (player.hp ?? HP_MAX) - amount);
   hurtFlash = Math.max(hurtFlash, Math.min(0.9, amount / 30));
   if (player.hp <= 0) wreckCar();
@@ -59053,8 +59183,12 @@ function wreckCar() {
   if (autoDrive) setAutoDrive(false, true);
 }
 function updateHealth(dt) {
+  if (mode !== "world" || (player.hp ?? HP_MAX) >= HP_MAX - 0.01) {
+    W2.dmgF = W2.dmgR = 0;
+    W2.steerPull = 0;
+  }
   try {
-    setDamage(player, mode === "world" ? W2.wreck > 0 ? 1 : 1 - (player.hp ?? HP_MAX) / HP_MAX : 0);
+    setDamage(player, mode === "world" ? W2.wreck > 0 ? 1 : 1 - (player.hp ?? HP_MAX) / HP_MAX : 0, W2.wreck > 0 ? 1 : W2.dmgF || 0, W2.wreck > 0 ? 1 : W2.dmgR || 0);
   } catch (e) {
     if (!W2.dmgFail) {
       W2.dmgFail = true;
@@ -61060,8 +61194,8 @@ function radioStep(dt) {
     const b = el.querySelector(".rt-mid b"), sm = el.querySelector(".rt-mid small");
     const ab = on ? a.ab : "📻 " + a.ab;
     if (b.textContent !== ab) b.textContent = ab;
-    const fr = on ? a.freq || (radio.cur.place || "").split(",")[0] : a.freq;
-    if (sm.textContent !== fr) sm.textContent = fr;
+    const fr2 = on ? a.freq || (radio.cur.place || "").split(",")[0] : a.freq;
+    if (sm.textContent !== fr2) sm.textContent = fr2;
     if (on) {
       const k = radio.sig;
       el.querySelectorAll(".rt-mid i u").forEach((u, i) => u.classList.toggle("on", k > [0.15, 0.4, 0.65, 0.85][i]));
@@ -68666,8 +68800,8 @@ function signDist(m, st) {
   if (st.imperial) {
     const mi = m / 1609.34;
     if (mi < 0.19) return st.cc === "gb" ? Math.max(50, Math.round(m * 1.0936 / 50) * 50) + " yds" : Math.max(100, Math.round(m * 3.281 / 100) * 100) + " FT";
-    const q = Math.round(mi * 4) / 4, w2 = Math.floor(q), f = q - w2, fr = f === 0.25 ? "¼" : f === 0.5 ? "½" : f === 0.75 ? "¾" : "";
-    const n = (w2 ? String(w2) : "") + fr;
+    const q = Math.round(mi * 4) / 4, w2 = Math.floor(q), f = q - w2, fr2 = f === 0.25 ? "¼" : f === 0.5 ? "½" : f === 0.75 ? "¾" : "";
+    const n = (w2 ? String(w2) : "") + fr2;
     return st.cc === "gb" ? `${n} ${q > 1 ? "miles" : "mile"}` : `${n} ${q > 1 ? "MILES" : "MILE"}`;
   }
   return m < 1e3 ? Math.max(50, Math.round(m / 50) * 50) + " m" : (m / 1e3).toFixed(m < 1e4 ? 1 : 0) + " km";
@@ -72105,7 +72239,14 @@ function frame(now) {
             player.bowUp = 0;
             player.heel = 0;
           }
+          const rawIn = [player.input.steer, player.input.throttle];
+          try {
+            dmgHandling(dt);
+          } catch {
+          }
           player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
+          player.input.steer = rawIn[0];
+          player.input.throttle = rawIn[1];
           if (player.tripped) {
             const T3 = player.tripped;
             player.tripped = null;
