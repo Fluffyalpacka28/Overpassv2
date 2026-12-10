@@ -49602,7 +49602,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10l";
+var GAME_VER = "2026.12.10m";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -64856,7 +64856,8 @@ function aimYaw() {
 function threatStep(dt, now) {
   const w2 = foot && footWeapon(), gun = w2 && !w2.melee && !w2.bomb && !foot.down;
   let aimed = null, best = 0.75;
-  if (gun) {
+  const aiming = gun && (vr.presenting ? !!(vrGun && W2.vrGunDir && Math.abs(W2.vrGunDir.y) < 0.6 && vrGun.position.y > (foot.y || 0) + 1) : !!(touchKeys.fAtk || keys.KeyJ || keys.Enter || performance.now() - (W2.footShotAt || 0) < 3500));
+  if (aiming) {
     const h = aimYaw();
     for (const ck of clerks.values()) {
       if (ck.fight) continue;
