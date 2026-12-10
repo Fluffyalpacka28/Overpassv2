@@ -19313,6 +19313,60 @@ function trailerHome(acc, M2, L = 16, W3 = 4.2, seed2 = 0, den = false) {
   }
   return { door: [W3 / 2 + 0.2, dz], porch: [W3 / 2 + 1.6, dz], tank: [-W3 * 0.15, -L / 2 - 0.75] };
 }
+function denRoom(acc, M2, W3 = 4.2, L = 16, dz = 2.4) {
+  const H2 = 2.4, T3 = 0.12, walls2 = [], panel = "#7d6f58", dark = "#4a3f33";
+  B(acc, "solid", M2, W3 + 2 * T3, 0.1, L + 2 * T3, 0, -0.05, 0, "#5a4a3a");
+  for (let k = 0; k < 7; k++) B(acc, "solid", M2, 0.6 + k % 3 * 0.4, 4e-3, 0.5 + k % 2 * 0.6, -W3 / 2 + 0.6 + k * 1.7 % (W3 - 1.2), 3e-3, -L / 2 + 1 + k * (L - 2) / 7, "#3b2f24");
+  B(acc, "solid", M2, W3 + 2 * T3, 0.08, L + 2 * T3, 0, H2 + 0.04, 0, "#a59a84");
+  B(acc, "solid", M2, T3, H2, L, -W3 / 2 - T3 / 2, H2 / 2, 0, panel);
+  B(acc, "solid", M2, W3, H2, T3, 0, H2 / 2, -L / 2 - T3 / 2, panel);
+  B(acc, "solid", M2, W3, H2, T3, 0, H2 / 2, L / 2 + T3 / 2, panel);
+  const dw = 0.95;
+  B(acc, "solid", M2, T3, H2, dz - dw / 2 + L / 2, W3 / 2 + T3 / 2, H2 / 2, (-L / 2 + dz - dw / 2) / 2, panel);
+  B(acc, "solid", M2, T3, H2, L / 2 - dz - dw / 2, W3 / 2 + T3 / 2, H2 / 2, (L / 2 + dz + dw / 2) / 2, panel);
+  B(acc, "solid", M2, T3, H2 - 2, dw, W3 / 2 + T3 / 2, 2 + (H2 - 2) / 2, dz, panel);
+  B(acc, "glow", M2, 0.02, 1.95, dw - 0.1, W3 / 2 + 0.01, 0.98, dz, "#c9b98a");
+  for (let z = -L / 2 + 1; z < L / 2; z += 1.2) B(acc, "solid", M2, 0.02, H2, 0.03, -W3 / 2 + 0.01, H2 / 2, z, dark);
+  for (const [x, z, ry] of [[-W3 / 2 + 0.03, -L * 0.3, 0], [-W3 / 2 + 0.03, L * 0.3, 0], [W3 / 2 - 0.03, -L * 0.3, 0], [0, -L / 2 + 0.03, 1]]) {
+    const w2 = 1.1, h = 0.9;
+    if (ry) B(acc, "solid", M2, w2 + 0.2, h + 0.2, 0.05, x, 1.5, z, "#b58b57");
+    else B(acc, "solid", M2, 0.05, h + 0.2, w2 + 0.2, x, 1.5, z, "#b58b57");
+  }
+  B(acc, "glow", M2, 0.12, 0.16, 0.12, 0, H2 - 0.25, 0, "#ffd27a");
+  B(acc, "glow", M2, 0.1, 0.14, 0.1, 0, H2 - 0.25, -L * 0.33, "#ffb35a");
+  B(acc, "solid", M2, 0.02, 0.2, 0.02, 0, H2 - 0.1, 0, "#222");
+  const cz = L * 0.03;
+  B(acc, "solid", M2, 0.9, 0.45, 2.5, -W3 / 2 + 0.5, 0.22, cz, "#5b4f3c");
+  B(acc, "solid", M2, 0.25, 0.85, 2.5, -W3 / 2 + 0.18, 0.42, cz, "#4f4533");
+  for (const e of [-1, 1]) B(acc, "solid", M2, 0.9, 0.55, 0.2, -W3 / 2 + 0.5, 0.27, cz + e * 1.25, "#4f4533");
+  walls2.push([-W3 / 2 + 0.5, cz, 0.95, 2.7]);
+  const tx2 = -W3 / 2 + 1.5;
+  B(acc, "solid", M2, 0.6, 0.06, 1.1, tx2, 0.45, cz, "#6b4a2e");
+  for (const [a, b] of [[-0.25, -0.5], [0.25, -0.5], [-0.25, 0.5], [0.25, 0.5]]) B(acc, "solid", M2, 0.05, 0.43, 0.05, tx2 + a, 0.21, cz + b, "#3a2a1a");
+  walls2.push([tx2, cz, 0.65, 1.15]);
+  B(acc, "solid", M2, 0.4, 0.5, 1.2, W3 / 2 - 0.3, 0.25, cz - 0.6, "#2b2b2b");
+  B(acc, "solid", M2, 0.08, 0.55, 0.9, W3 / 2 - 0.3, 0.8, cz - 0.6, "#151515");
+  B(acc, "glow", M2, 0.02, 0.45, 0.8, W3 / 2 - 0.36, 0.8, cz - 0.6, "#6a8cff");
+  walls2.push([W3 / 2 - 0.3, cz - 0.6, 0.45, 1.25]);
+  const mz = -L / 2 + 1.4;
+  B(acc, "solid", M2, 1.6, 0.22, 2, -0.35, 0.11, mz, "#cfc5a8");
+  B(acc, "solid", M2, 0.5, 0.1, 0.35, -0.35, 0.27, mz - 0.75, "#e8e2d0");
+  walls2.push([-0.35, mz, 1.65, 2.05]);
+  for (let k = 0; k < 4; k++) B(acc, "solid", M2, 0.4, 0.06, 0.3, 0.9 + k % 2 * 0.3, 0.03, mz + 0.5 + k * 0.35, ["#2a4a7a", "#7a2a2a", "#333", "#5a6a3a"][k]);
+  const kz = L / 2 - 1.6;
+  B(acc, "solid", M2, 0.65, 0.92, 2.6, -W3 / 2 + 0.35, 0.46, kz, "#8a7a5a");
+  B(acc, "solid", M2, 0.7, 0.04, 2.65, -W3 / 2 + 0.36, 0.94, kz, "#c9c2a8");
+  walls2.push([-W3 / 2 + 0.35, kz, 0.7, 2.7]);
+  B(acc, "solid", M2, 0.7, 1.75, 0.75, -W3 / 2 + 0.38, 0.88, L / 2 - 0.42, "#d8d4c8");
+  walls2.push([-W3 / 2 + 0.38, L / 2 - 0.42, 0.75, 0.8]);
+  for (let k = 0; k < 6; k++) push(acc, "solid", new THREE7.CylinderGeometry(0.035, 0.035, 0.24, 8), k % 2 ? "#3d6b2a" : "#6b4a1a", M2, -W3 / 2 + 0.3 + k % 2 * 0.15, 1.08, kz - 1 + k * 0.32);
+  for (let k = 0; k < 3; k++) B(acc, "solid", M2, 0.45, 0.05, 0.45, W3 / 2 - 0.5, 0.025 + k * 0.05, L / 2 - 0.6, "#e8e2d0");
+  for (let k = 0; k < 4; k++) push(acc, "solid", new THREE7.SphereGeometry(0.3, 8, 6), "#141414", M2, W3 / 2 - 0.45, 0.25, -L * 0.15 - k * 0.6);
+  B(acc, "solid", M2, 0.5, 0.06, 0.5, W3 / 2 - 0.9, 0.45, -L * 0.2, "#6b4a2e");
+  B(acc, "solid", M2, 0.5, 0.55, 0.06, W3 / 2 - 0.9, 0.72, -L * 0.2 - 0.25, "#6b4a2e");
+  const spots2 = [[-W3 / 2 + 0.55, cz, 1, 0.5], [-0.35, mz + 0.1, 1, 0.24], [0.6, -L * 0.08, 1, 0.02], [W3 / 2 - 0.9, -L * 0.2 + 0.5, 0, 0], [-W3 / 2 + 1.25, kz - 0.2, 0, 0], [0.4, L * 0.25, 0, 0], [0.6, cz - 1.8, 0, 0]];
+  return { walls: walls2, spots: spots2, stash: [tx2 + 0.75, cz], table: [tx2, cz, 0.48], door: [W3 / 2, dz], H: H2 };
+}
 function burntTrailer(acc, M2, L = 16, W3 = 4.2) {
   B(acc, "solid", M2, W3 + 4, 0.03, L + 4, 0, 0.02, 0, "#1b1916");
   B(acc, "solid", M2, W3, 0.3, L, 0, 0.6, 0, "#26221e");
@@ -29446,7 +29500,8 @@ var World = class {
       this.group.add(intact);
       this.group.add(burnt);
       t2.meshes.push(intact, burnt);
-      const key = "den:" + h.id;
+      const key = "den:" + h.id, dz = spots2.door[1], fy = y - 40, RL = denRoom(acc, new THREE24.Matrix4().makeRotationY(h.yaw).setPosition(h.x, fy, h.z), h.W - 0.3, h.L - 0.3, dz);
+      const shop = { room: true, x: 0, z: 0, w: h.W - 0.3, d: h.L - 0.3, h: RL.H, y: fy, walls: RL.walls, doorIn: [h.W / 2 - 0.55, dz], doorOut: [h.W / 2 + 1.5, dz], doorY: y + 0.05, doorDir: Math.PI / 2, spots: RL.spots, stash: RL.stash, table: RL.table, till: RL.stash, clerk: RL.stash };
       this.pois.push({
         key,
         kind: "den",
@@ -29463,6 +29518,8 @@ var World = class {
         intact,
         burnt,
         cell: poly,
+        shop,
+        seed: seed2,
         desk: { clerk: [[spots2.porch[0] + 0.4, spots2.porch[1] + 1.1]], till: [[spots2.porch[0] + 3, spots2.porch[1] + 1.1]], y }
       });
     }
@@ -46601,7 +46658,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.09c";
+var GAME_VER = "2026.12.09d";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -52486,7 +52543,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       return null;
     }
   },
-  groundAt: (x, z) => W2.dive ? world.terrainY(x, z) : world.heightAt(x, z),
+  groundAt: (x, z) => foot && foot.room && foot.room.shop ? foot.room.shop.y : W2.dive ? world.terrainY(x, z) : world.heightAt(x, z),
   solid: (x, y, z, w2) => {
     try {
       if (mail && mode === "world" && mail.shoot(x, y, z)) return true;
@@ -52543,6 +52600,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       }
       try {
         guardTargets(out);
+      } catch {
+      }
+      try {
+        denTargets(out);
       } catch {
       }
     }
@@ -52638,6 +52699,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     }
     if (t2 && t2.npc === "guard") {
       guardHit(t2.ref, dmg);
+      return;
+    }
+    if (t2 && t2.npc === "denp") {
+      denOccHit(t2.ref, dmg);
       return;
     }
     if (t2 && t2.npc === "car") return shootNpc(t2.ref, dmg);
@@ -52816,6 +52881,20 @@ function copHurt(dmg) {
   if (invincible()) {
     hurtFlash = Math.max(hurtFlash, 0.15);
     return;
+  }
+  if (foot) {
+    const was = meCd;
+    meCd = 0;
+    meHurt(dmg);
+    if (was > 0) meCd = Math.max(meCd, was);
+    camShake = Math.max(camShake, Math.min(0.4, dmg / 60));
+    return;
+  }
+  if (dmg >= 12) {
+    const was = meCd;
+    meCd = 0;
+    meHurt((dmg - 8) * 0.3);
+    if (was > 0) meCd = was;
   }
   player.hp = Math.max(0, (player.hp ?? HP_MAX) - dmg);
   hurtFlash = Math.max(hurtFlash, Math.min(0.9, dmg / 25));
@@ -60479,21 +60558,28 @@ function fadeSwap(fn) {
   }, 170);
 }
 function roomTo(p, inside) {
-  const sh = p.shop, fwd = p.yaw;
+  const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
-    const [x, z] = shopW(p, sh.doorIn[0], sh.doorIn[1] - 0.5);
+    const [x, z] = shopW(p, sh.doorIn[0] - ox * 0.5, sh.doorIn[1] - oz * 0.5);
     foot.room = p;
     foot.x = x;
     foot.z = z;
     foot.y = sh.y;
     foot.body = foot.yaw = fwd + Math.PI;
   } else {
-    const [x, z] = shopW(p, sh.doorOut[0], sh.doorOut[1] + 1.2);
+    const [x, z] = shopW(p, sh.doorOut[0] + ox * 1.2, sh.doorOut[1] + oz * 1.2);
     foot.room = null;
     foot.x = x;
     foot.z = z;
     foot.y = sh.doorY;
     foot.body = foot.yaw = fwd;
+  }
+  if (p.kind === "den") {
+    try {
+      inside ? denEnter(p) : denLeave();
+    } catch (e) {
+      console.warn("[overpass] den", e);
+    }
   }
   foot.dir = foot.body;
   foot.sp = 0;
@@ -60502,7 +60588,8 @@ function roomTo(p, inside) {
     Audio2.chime(inside ? 9 : 5);
   } catch {
   }
-  if (inside) hudMsg(p.kind === "store32" ? "STORE 32 · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
+  if (inside && p.kind === "den") {
+  } else if (inside) hudMsg(p.kind === "store32" ? "STORE 32 · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
 }
 function roomStep(dt) {
   if (portalCd > 0) portalCd -= dt;
@@ -60514,7 +60601,7 @@ function roomStep(dt) {
       foot.room = null;
       return;
     }
-    const sh = p.shop, [dx, dz] = shopW(p, sh.doorIn[0], sh.doorIn[1]), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    const sh = p.shop, [dx, dz] = shopW(p, sh.doorIn[0], sh.doorIn[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
     if (moving && Math.hypot(foot.x - dx, foot.z - dz) < 0.75 && mx * fx + mz * fz > 0.3) {
       portalCd = 1;
       fadeSwap(() => {
@@ -60525,9 +60612,10 @@ function roomStep(dt) {
   }
   if (!moving) return;
   for (const p of world.pois) {
-    if (p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
-    const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
-    if (Math.hypot(foot.x - dx, foot.z - dz) < 0.85 && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
+    if (p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "den" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
+    if (p.kind === "den" && (denState[p.key] || {}).boom) continue;
+    const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
+    if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" ? 1.3 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
       portalCd = 1;
       fadeSwap(() => {
         if (foot && !foot.room) roomTo(p, true);
@@ -60971,10 +61059,269 @@ function heistStep(dt) {
   }
   threatStep(dt, now);
   stickyStep(dt);
+  denOccStep(dt);
   const bb = $("#boomBtn");
   if (bb) {
     const on = !!(W2.stickies && W2.stickies.length) && mode === "world";
     if (bb.hidden === on) bb.hidden = !on;
+  }
+}
+var zzTex = {};
+function zzSprite(txt) {
+  if (!zzTex[txt]) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    x.font = '84px system-ui, "Apple Color Emoji", "Noto Color Emoji"';
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText(txt, 64, 70);
+    zzTex[txt] = new THREE66.CanvasTexture(c);
+    zzTex[txt].colorSpace = THREE66.SRGBColorSpace;
+  }
+  const sp = new THREE66.Sprite(new THREE66.SpriteMaterial({ map: zzTex[txt], transparent: true, depthWrite: false }));
+  sp.scale.set(0.45, 0.45, 1);
+  scene.add(sp);
+  return sp;
+}
+function denEnter(p) {
+  denLeave();
+  const sh = p.shop, st = denOf(p.key), visit = st.v = (st.v || 0) + 1;
+  denSave();
+  let a = (p.seed || 7) * 7919 + visit * 104729 + (Date.now() / 6e4 | 0) >>> 0;
+  const r = () => {
+    a = a + 1831565813 | 0;
+    let t2 = Math.imul(a ^ a >>> 15, 1 | a);
+    t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+  };
+  const lying = sh.spots.filter((q) => q[2]), standing = sh.spots.filter((q) => !q[2]), n = 2 + Math.floor(r() * 3), list = [];
+  for (let i = 0; i < n; i++) {
+    const q = r();
+    let kind = q < 0.36 ? "hostile" : q < 0.62 ? "sleep" : q < 0.82 ? "coma" : "tweaker";
+    let pool = kind === "sleep" || kind === "coma" ? lying : standing;
+    if (!pool.length) {
+      pool = lying.length ? lying : standing;
+      kind = pool === lying ? "sleep" : "tweaker";
+    }
+    if (!pool.length) break;
+    const sp0 = pool.splice(Math.floor(r() * pool.length), 1)[0], o = ownerSprite((p.seed || 1) * 13 + visit * 31 + i * 7);
+    if (!o) continue;
+    const [x, z] = shopW(p, sp0[0], sp0[1]), down = !!sp0[2], P = o.sp.userData.pu;
+    const occ = { ...o, kind, st: kind === "sleep" ? "sleep" : kind === "coma" ? "coma" : "idle", x, z, y: sh.y + (down ? sp0[3] : 0), floorY: sh.y, lie: down, hp: kind === "hostile" ? 34 : 24, face: p.yaw + (down ? 0 : Math.PI), notice: 0.9 + r() * 1.6, cd: 0.6, burst: 0, rolled: false, t: 0, p };
+    if (kind === "hostile") {
+      const gid = ["pistol", "pistol", "uzi", "sawnoff"][Math.floor(r() * 4)], g2 = WPN.handGunModel ? WPN.handGunModel(gid) : new THREE66.Group();
+      g2.visible = false;
+      scene.add(g2);
+      occ.gun = g2;
+      occ.id = gid === "uzi" ? "uzi" : gid === "sawnoff" ? "pump" : "pistol";
+    }
+    if (down) {
+      o.sp.material.rotation = Math.PI / 2;
+      if (P) P.face = p.yaw;
+      occ.zz = zzSprite(kind === "sleep" ? "💤" : "😵");
+    } else if (P) P.face = null;
+    list.push(occ);
+  }
+  const M2 = regMats(), g = new THREE66.Group(), [tx2, tz] = shopW(p, sh.table[0], sh.table[1]);
+  g.position.set(tx2, sh.y + sh.table[2] + 0.03, tz);
+  g.rotation.y = p.yaw;
+  for (let k = 0; k < 4; k++) {
+    const b = new THREE66.Mesh(new THREE66.BoxGeometry(0.16, 0.05, 0.08), M2.bill);
+    b.position.set(-0.12 + k % 2 * 0.2, 0.025 + Math.floor(k / 2) * 0.05, -0.3);
+    g.add(b);
+  }
+  const bt = new THREE66.MeshStandardMaterial({ map: brickTexture(), roughness: 0.6 }), lf = new THREE66.MeshStandardMaterial({ map: leafTexture(), roughness: 0.6 });
+  for (let k = 0; k < 2; k++) {
+    const b = new THREE66.Mesh(new THREE66.BoxGeometry(0.24, 0.07, 0.17), k ? lf : bt);
+    b.position.set(0, 0.035, 0.05 + k * 0.25);
+    b.rotation.y = k * 0.4;
+    g.add(b);
+  }
+  scene.add(g);
+  g.visible = !(st.rob && Date.now() - st.rob < DEN_ROB);
+  W2.denOcc = { p, list, stash: g, mats: [bt, lf] };
+  const awake = list.filter((o) => o.st === "idle").length;
+  hudMsg(`🏚️ INSIDE THE DEN · ${awake ? awake + " AWAKE · AIM AT THEM" : "NOBODY SEEMS AWAKE"}${footWeapon() && !footWeapon().melee ? "" : " · YOU'RE NOT HOLDING A GUN"}`, 2600);
+}
+function hideStash(p, hide) {
+  const D = W2.denOcc;
+  if (D && D.p === p && D.stash) D.stash.visible = !hide;
+}
+function denLeave() {
+  const D = W2.denOcc;
+  if (!D) return;
+  W2.denOcc = null;
+  for (const o of D.list) {
+    scene.remove(o.sp);
+    try {
+      o.sp.material.dispose();
+    } catch {
+    }
+    if (o.gun) {
+      scene.remove(o.gun);
+      o.gun.traverse((m) => {
+        if (m.isMesh) m.geometry.dispose();
+      });
+    }
+    if (o.zz) {
+      scene.remove(o.zz);
+      o.zz.material.dispose();
+    }
+  }
+  if (D.stash) {
+    scene.remove(D.stash);
+    D.stash.traverse((m) => {
+      if (m.isMesh) m.geometry.dispose();
+    });
+  }
+  for (const m of D.mats || []) m.dispose();
+}
+function denOccFight(o) {
+  if (o.st === "down" || o.st === "fight") return;
+  if (o.kind !== "hostile") {
+    o.st = "hands";
+    return;
+  }
+  o.st = "fight";
+  o.cd = 0.5 + Math.random() * 0.4;
+  o.burst = 0;
+  if (o.lie) denOccStand(o);
+  hudMsg("🔫 THEY'RE GOING FOR THEIR GUN!", 1200);
+}
+function denOccStand(o) {
+  o.lie = false;
+  o.y = o.floorY;
+  o.sp.material.rotation = 0;
+  if (o.zz) {
+    scene.remove(o.zz);
+    o.zz.material.dispose();
+    o.zz = null;
+  }
+}
+function denOccWake(o) {
+  if (o.st !== "sleep") return;
+  denOccStand(o);
+  if (Math.random() < 0.45) {
+    o.kind = "hostile";
+    if (!o.gun) {
+      const g = WPN.handGunModel ? WPN.handGunModel("pistol") : new THREE66.Group();
+      scene.add(g);
+      o.gun = g;
+      o.id = "pistol";
+    }
+    denOccFight(o);
+    hudMsg("😠 SOMEONE WOKE UP SWINGING A GUN!", 1400);
+  } else {
+    o.kind = "tweaker";
+    o.st = "hands";
+    hudMsg("😨 SOMEONE WOKE UP · HANDS UP", 1200);
+  }
+}
+function denOccHit(o, dmg) {
+  if (o.st === "down") return;
+  o.hp -= dmg;
+  W2.hitMark = 0.18;
+  o.flinch = 0.25;
+  if (o.hp <= 0) {
+    o.st = "down";
+    o.sp.material.map = o.T.panic;
+    o.sp.material.rotation = Math.PI / 2;
+    o.y = o.floorY;
+    if (o.gun) o.gun.visible = false;
+    if (o.zz) {
+      scene.remove(o.zz);
+      o.zz.material.dispose();
+      o.zz = null;
+    }
+    try {
+      Audio2.thud(0.3);
+    } catch {
+    }
+    return;
+  }
+  if (o.st === "sleep") denOccWake(o);
+  else if (o.st === "idle" || o.st === "hands") {
+    if (o.kind === "hostile" && Math.random() < 0.6) denOccFight(o);
+    else o.st = "hands";
+  }
+}
+function denTargets(out) {
+  const D = W2.denOcc;
+  if (!D) return;
+  for (const o of D.list) if (o.st !== "down") out.push({ id: "", npc: "denp", ref: o, x: o.x, y: o.lie ? o.y - 0.55 : o.y + 0.2, z: o.z, r: 0.9 });
+}
+function denOccStep(dt) {
+  const D = W2.denOcc;
+  if (!D) return;
+  if (!foot || foot.room !== D.p || !world.pois.includes(D.p)) {
+    denLeave();
+    return;
+  }
+  const w2 = footWeapon(), gun = !!(w2 && !w2.melee && !w2.bomb), now = performance.now(), noise = W2.footShotAt && now - W2.footShotAt < 120 && D.noiseAt !== W2.footShotAt;
+  if (noise) {
+    D.noiseAt = W2.footShotAt;
+    for (const o of D.list) {
+      if (o.st === "sleep" && Math.random() < 0.85) denOccWake(o);
+      else if (o.st === "idle" && o.kind === "hostile") denOccFight(o);
+      else if (o.st === "idle") o.st = "hands";
+    }
+  }
+  for (const o of D.list) {
+    o.t += dt;
+    const P = o.sp.userData.pu, dx = foot.x - o.x, dz = foot.z - o.z, d = Math.hypot(dx, dz);
+    let da = Math.atan2(-dx, -dz) - (foot.body ?? foot.yaw);
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    const aimed = gun && d < 12 && Math.abs(da) < (d < 3 ? 0.7 : 0.42);
+    if (o.st === "idle") {
+      if (aimed && !o.rolled) {
+        o.rolled = true;
+        if (o.kind === "hostile" && Math.random() < 0.42) denOccFight(o);
+        else {
+          o.st = "hands";
+          o.handsT = 0;
+          hudMsg(o.kind === "hostile" ? "🙌 YOU GOT THE DROP ON HIM · HANDS UP" : "🙌 HANDS UP · DON'T SHOOT", 1300);
+        }
+      } else if (o.kind === "hostile" && (o.notice -= dt) <= 0) denOccFight(o);
+    } else if (o.st === "hands") {
+      o.handsT = aimed ? 0 : (o.handsT || 0) + dt;
+      if (o.kind === "hostile" && o.handsT > 5) {
+        o.handsT = -999;
+        if (Math.random() < 0.4) denOccFight(o);
+      }
+    } else if (o.st === "fight") {
+      o.face = Math.atan2(dx, dz);
+      if (P) P.face = o.face;
+      o.cd -= dt;
+      if (o.cd <= 0 && d < 30) {
+        if (o.burst <= 0) o.burst = o.id === "uzi" ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2);
+        try {
+          guardFire(o, d);
+        } catch {
+        }
+        o.burst--;
+        o.cd = o.burst > 0 ? o.id === "uzi" ? 0.11 : 0.4 : 0.8 + Math.random() * 1.2;
+      }
+    }
+    o.flinch = Math.max(0, (o.flinch || 0) - dt);
+    const map = o.st === "down" || o.st === "hands" || o.flinch > 0 ? o.T.panic : o.st === "fight" ? o.T.angry : o.T.stand;
+    if (o.sp.material.map !== map) {
+      o.sp.material.map = map;
+      o.sp.material.needsUpdate = true;
+    }
+    if (P) {
+      P.gun = o.st === "fight";
+      if (o.st === "hands" || o.st === "idle") P.face = o.lie ? D.p.yaw : Math.atan2(dx, dz);
+    }
+    o.sp.position.set(o.x, o.y, o.z);
+    if (o.gun) {
+      o.gun.visible = o.st === "fight";
+      if (o.gun.visible) {
+        if (o.sp.userData.hand) o.sp.userData.hand(o.gun.position);
+        o.gun.lookAt(foot.x, foot.y + 1.1, foot.z);
+      }
+    }
+    if (o.zz) o.zz.position.set(o.x, o.y + 0.7 + Math.sin(o.t * 2) * 0.06, o.z);
   }
 }
 var DEN_KEY = "osm.den.v1";
@@ -61003,13 +61350,18 @@ function denOf(k) {
   return d;
 }
 function denSpot() {
-  if (!foot || foot.room || foot.down > 0) return null;
+  if (!foot || foot.down > 0) return null;
   for (const p of world.pois) {
     if (p.kind !== "den" || Math.abs(p.x - foot.x) > 20 || Math.abs(p.z - foot.z) > 20) continue;
     const st = denOf(p.key);
     if (st.boom || W2.fuse && W2.fuse.p === p) continue;
     const [lx, lz] = bankL(p, foot.x, foot.z);
-    if (Math.hypot(lx - p.spots.porch[0], lz - p.spots.porch[1]) < 2.2) return { p, kind: "rob" };
+    if (foot.room === p) {
+      if (Math.hypot(lx - p.shop.stash[0], lz - p.shop.stash[1]) < 1.3) return { p, kind: "rob" };
+      continue;
+    }
+    if (foot.room) continue;
+    if (Math.hypot(lx - p.spots.porch[0], lz - p.spots.porch[1]) < 2.2) return { p, kind: "door" };
     if (Math.hypot(lx - p.spots.tank[0], lz - p.spots.tank[1]) < 1.9) return { p, kind: "bomb" };
   }
   return null;
@@ -61018,46 +61370,47 @@ function tryDen() {
   const d = denSpot();
   if (!d) return false;
   const p = d.p, st = denOf(p.key), now = Date.now();
+  if (d.kind === "door") {
+    hudMsg("WALK IN THROUGH THE DOOR", 1200);
+    return true;
+  }
   if (d.kind === "rob") {
     if (st.rob && now - st.rob < DEN_ROB) {
-      hudMsg(`NOTHING LEFT · THEY'LL RESTOCK IN ${Math.ceil((DEN_ROB - (now - st.rob)) / 6e4)} MIN`, 1800);
+      hudMsg(`THE TABLE'S BARE · THEY'LL RESTOCK IN ${Math.ceil((DEN_ROB - (now - st.rob)) / 6e4)} MIN`, 1800);
+      return true;
+    }
+    const awake = (W2.denOcc && W2.denOcc.p === p ? W2.denOcc.list : []).filter((o) => o.st === "idle" || o.st === "fight");
+    if (awake.length) {
+      const o = awake[0];
+      hudMsg(o.st === "fight" ? "SOMEBODY'S STILL SHOOTING AT YOU" : "👀 THEY'RE WATCHING YOU · AIM AT THEM FIRST", 1600);
+      if (o.st === "idle" && o.kind === "hostile") denOccFight(o);
       return true;
     }
     st.rob = now;
     denSave();
-    const cash = 300 + Math.round(Math.random() * 16) * 50 + (footWeapon() ? 400 : 0);
-    W2.score += cash;
+    const cash = 600 + Math.round(Math.random() * 30) * 50;
+    duffel.c = Math.min(BAG_MAX, duffel.c + cash);
+    W2.lastHeist = { x: p.x, z: p.z };
+    W2.bagT = 0;
     let extra = "";
     const r = Math.random();
-    if (r < 0.35) {
-      duffel.n += 1;
-      extra = " · +1 BRICK";
-    } else if (r < 0.7) {
-      duffel.w += 2;
-      extra = " · +2 GREEN";
+    if (r < 0.45) {
+      duffel.n += 1 + (Math.random() < 0.3 ? 1 : 0);
+      extra = " · + BRICKS";
+    } else if (r < 0.85) {
+      duffel.w += 2 + Math.floor(Math.random() * 3);
+      extra = " · + GREEN";
     }
-    if (extra) saveDuffel();
-    const ck = clerks.get(p.key + "#0");
-    if (ck) ck.scared = 8;
+    saveDuffel();
+    if (W2.denOcc && W2.denOcc.p === p) {
+      for (const o of W2.denOcc.list) if (o.st === "sleep" && Math.random() < 0.3) denOccWake(o);
+    }
     try {
-      Audio2.chime(6);
+      Audio2.chime(8);
     } catch {
     }
-    if (Math.random() < (footWeapon() ? 0.15 : 0.4)) {
-      setTimeout(() => {
-        if (foot) {
-          meHurt(10 + Math.random() * 12);
-          camShake = Math.max(camShake, 0.3);
-          try {
-            Audio2.thud(0.6);
-          } catch {
-          }
-          hudMsg("THE DEALER SWINGS AT YOU!", 1400);
-        }
-      }, 500);
-    }
-    heat("rob", 1.2);
-    hudMsg(`🏚️ DRUG DEN ROBBED · +$${cash.toLocaleString()}${extra}`, 2600);
+    hideStash(p, true);
+    hudMsg(`👜 STASH BAGGED · +$${cash.toLocaleString()}${extra} · ${S.police ? "GET OUT" : "GET CLEAR TO KEEP IT"}`, 2600);
     return true;
   }
   if (d.kind === "bomb") {
@@ -61378,7 +61731,7 @@ function clerkStep(dt) {
   const tch = matchMedia("(pointer:coarse)").matches;
   if (dn && W2.denHint !== dn.p.key + dn.kind) {
     W2.denHint = dn.p.key + dn.kind;
-    hudMsg(dn.kind === "bomb" ? tch ? "THE PROPANE TANK · 💣 TO LIGHT IT AND RUN" : "THE PROPANE TANK · J TO LIGHT IT AND RUN" : tch ? "A DRUG DEN · 💰 TO ROB IT" : "A DRUG DEN · J TO ROB IT", 2200);
+    hudMsg(dn.kind === "bomb" ? tch ? "THE PROPANE TANK · 💣 TO LIGHT IT AND RUN" : "THE PROPANE TANK · J TO LIGHT IT AND RUN" : dn.kind === "door" ? "A DRUG DEN · WALK IN THROUGH THE DOOR · GUN OUT" : tch ? "THE STASH · 💰 TO BAG IT" : "THE STASH · J TO BAG IT", 2200);
   } else if (!dn) W2.denHint = "";
   if (t2 && !dn && !W2.robHintT) {
     W2.robHintT = 1;
@@ -61482,6 +61835,7 @@ function footFire(w2, o, dir) {
   if (!wfx || wfx.cd > 0) return false;
   wfx.cd = w2.cd;
   foot.gunT = 0.6;
+  W2.footShotAt = performance.now();
   const shot = { w: w2.id, x: o.x, y: o.y, z: o.z, dx: dir.x, dy: dir.y, dz: dir.z, vx: 0, vz: 0, n: Math.random() * 1e9 | 0, k: 1 };
   wfx.spawn(shot, true, [o]);
   camShake = Math.max(camShake, w2.fx === "shot" || w2.id === "rpg" ? 0.14 : w2.id === "rifle" ? 0.1 : 0.03);
@@ -61635,7 +61989,7 @@ function footFlat(dt) {
   if (!footJoy.look && foot.sp > 0.6 && foot.body != null) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 0.9);
 }
 function footCamStep(dt) {
-  const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
+  const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && foot.room.kind === "den" ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
   const dist = inside ? Math.min(footCam.dist, 2.6) : footCam.dist;
   const want = _fd.set(tx2 - Math.sin(footCam.yaw) * dist * cp, ty + Math.sin(footCam.pitch) * dist, tz - Math.cos(footCam.yaw) * dist * cp);
   if (!(inside && inside.sh.room)) {
@@ -69231,7 +69585,9 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, REG, detonate: () => detonate(), get pack() {
+window.__game = { startMichigan: (a) => startMichigan(a), raceMarks, trains, roomTo: (p, i) => roomTo(p, i), get denOcc() {
+  return W2.denOcc;
+}, REG, detonate: () => detonate(), get pack() {
   return pack;
 }, duffel, get screen() {
   return screen;
