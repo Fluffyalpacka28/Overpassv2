@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.10k">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.10l">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -268,7 +268,7 @@
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.10k', t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.10l', t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.createElement('div'); st.style.cssText = 'font:12px/1.4 system-ui,sans-serif;opacity:.6;text-align:center;min-height:1.4em'; boot.appendChild(st);
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -279,7 +279,7 @@
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's · ' + (window.__bootStage || 'downloading game code…');
   }, 400);
-  var sizes = {"js/overpass.js":3207144};
+  var sizes = {"js/overpass.js":3228539};
   function check(head, red) {
     if (shown) return; shown = true; var files = Object.keys(sizes), bad = [], left = files.length;
     say(head + '\n\nChecking files…', red);
@@ -295,7 +295,7 @@
   setTimeout(function () { if (document.getElementById('boot')) check('Still loading after 20 seconds…', false); }, 20000);
 })();
 </script>
-<script type="module">import('./js/overpass.js?v=2026.12.10k').catch(function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">import('./js/overpass.js?v=2026.12.10l').catch(function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 <script data-pplx-inline-edit>
 (function () {
   if (window === window.top) return;
