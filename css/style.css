@@ -431,6 +431,7 @@ kbd{display:inline-block;min-width:28px;text-align:center;padding:4px 8px;margin
 /* points bank panel (shows while you're parked beside one of your garages' cash machines) */
 .bank-ui{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 120px);transform:translateX(-50%);z-index:60;width:min(340px,86vw);padding:12px 14px;border-radius:16px;background:rgba(10,40,28,.92);border:1px solid #3fd68f;box-shadow:0 10px 30px rgba(0,0,0,.45);color:#eafff3}
 .bank-ui[hidden]{display:none}
+.pump-ui{background:rgba(6,35,26,.94);border-color:#ffd23f}.pump-ui .bk-h b{color:#ffd23f}.pump-ui button[disabled]{opacity:.45;background:#24302c;border-color:#4a5a54}
 .bank-ui .bk-h{display:flex;flex-direction:column;margin-bottom:8px}.bank-ui .bk-h b{font-size:1rem;letter-spacing:.06em;color:#7dffbf}.bank-ui .bk-h small{opacity:.75;font-size:.72rem}
 .bank-ui .bk-row{display:flex;justify-content:space-between;font-size:.86rem;padding:3px 0}.bank-ui .bk-row b{font-variant-numeric:tabular-nums}
 .bank-ui .bk-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
