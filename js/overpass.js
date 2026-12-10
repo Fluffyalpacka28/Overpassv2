@@ -6599,6 +6599,26 @@ var init_people = __esm({
           return;
         }
       }
+      // gunfire at (x, z): everyone within r runs for it, away from the shots along their path (some of them screaming)
+      scare(x, z, r = 70) {
+        let yelled = 0;
+        for (const p of this.people) {
+          const d = Math.hypot(p.x - x, p.z - z);
+          if (d > r) continue;
+          if (!p.panic) p.base = p.speed;
+          p.panic = 6 + Math.random() * 6;
+          p.speed = WALK_SPEED * (2.7 + Math.random() * 0.9);
+          const s = p.seg;
+          p.dir = (p.x - x) * (s.x1 - s.x0) + (p.z - z) * (s.z1 - s.z0) >= 0 ? 1 : -1;
+          if (yelled < 2 && d < 45 && Math.random() < 0.5 && typeof this.voice === "function") {
+            yelled++;
+            try {
+              this.voice(p.design ? p.design.gender : "m", Math.max(0.3, 1 - d / 45));
+            } catch (_) {
+            }
+          }
+        }
+      }
       _hit(p, player2) {
         playImpact(this, p);
         if (!puddle) puddle = puddleTexture();
@@ -6787,11 +6807,26 @@ var init_people = __esm({
           const s = p.seg, len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1;
           p.t += p.speed * p.dir * dt / len;
           if (p.t > 0.92 || p.t < 0.08) {
-            p.dir *= -1;
+            if (p.panic > 0) p.speed = 0;
+            else p.dir *= -1;
             p.t = Math.max(0.08, Math.min(0.92, p.t));
           }
           p.x = s.x0 + (s.x1 - s.x0) * p.t + (s.z1 - s.z0) / len * p.side;
           p.z = s.z0 + (s.z1 - s.z0) * p.t - (s.x1 - s.x0) / len * p.side;
+          if (p.panic > 0) {
+            p.panic -= dt;
+            if (p.panic <= 0) {
+              p.panic = 0;
+              p.speed = p.base || WALK_SPEED;
+            }
+          }
+          if (this.block) {
+            const q = this.block(p.x, p.z, 0.35);
+            if (q) {
+              p.x = q[0];
+              p.z = q[1];
+            }
+          }
           const y = this._height(s, p.t, p.x, p.z);
           if (Number.isFinite(y)) p.y = y + (!s.bridge && this.world.surfaceLift ? this.world.surfaceLift(p.x, p.z) : 0);
           p.bobPhase += dt * 8;
@@ -6855,6 +6890,10 @@ var init_people = __esm({
       _wa[0].set(-0.24, -0.72, -a * sw + 0.02);
       _wa[1].set(0.24, -0.72, a * sw + 0.02);
       if (p.dog) _wa[1].set(0.26, -0.6, 0.2);
+      if (p.panic > 0) {
+        _wa[0].set(-0.16, -0.02 + a * 0.04, 0.02);
+        _wa[1].set(0.16, -0.02 - a * 0.04, 0.02);
+      }
       d.setArms(_wa);
       d.g.position.set(p.x, p.y + d.standH + Math.abs(Math.sin(p.ph)) * 0.025, p.z);
       d.g.rotation.set(0, yaw, 0);
@@ -47449,7 +47488,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10b";
+var GAME_VER = "2026.12.10c";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -48603,10 +48642,44 @@ function trafficSetAlpha(car, al) {
   car.mesh.visible = al > 0.01;
 }
 function trafficDriver(car) {
+  const model2 = car.mesh.userData.model || car.model, cfg = cockpitFor(model2);
+  if (cfg && !NO_DRIVER.has(model2)) try {
+    const d = buildDriver(PPL.randomLook(), {});
+    d.g.name = "npc-driver";
+    d.g.position.set(...cfg.eye);
+    d.g.rotation.x = cfg.lean || 0;
+    d.cfg = cfg;
+    d.steer = null;
+    car.mesh.add(d.g);
+    driverArms(d, 0);
+    const map = /* @__PURE__ */ new Map();
+    d.g.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = false;
+      const swap = (m) => {
+        let c = map.get(m);
+        if (!c) {
+          c = m.clone();
+          c.userData.opq = m.opacity;
+          c.userData.tr = m.transparent;
+          c.transparent = true;
+          c.opacity = car.fadeAlpha || 0;
+          map.set(m, c);
+        }
+        return c;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    car.fadeMats.push(...map.values());
+    car.drv3 = d;
+    return;
+  } catch (e) {
+    console.warn("[overpass] 3D traffic driver", e);
+  }
   try {
     const A = PPL.crowdAtlas && PPL.crowdAtlas();
     if (!A) return;
-    const cfg = cockpitFor(car.mesh.userData.model), n = PPL.CROWD_POSES || 8, k = (Math.random() * A.designs.length | 0) * n + 3;
+    const n = PPL.CROWD_POSES || 8, k = (Math.random() * A.designs.length | 0) * n + 3;
     const map = A.tex.clone();
     map.repeat.set(1 / A.cols, 1 / A.rows);
     map.offset.set(k % A.cols / A.cols, 1 - (Math.floor(k / A.cols) + 1) / A.rows);
@@ -48625,9 +48698,21 @@ function trafficDriver(car) {
   } catch {
   }
 }
+function dropTrafficDriver(car) {
+  const g = car.mesh.getObjectByName("npc-driver");
+  if (g && g.parent) g.parent.remove(g);
+  if (car.drv3) {
+    try {
+      car.drv3.dispose();
+    } catch {
+    }
+    car.drv3 = null;
+  }
+}
 function removeTraffic(i) {
   const a = W2.traffic[i];
   scene.remove(a.car.mesh);
+  dropTrafficDriver(a.car);
   if (a.car.drvMap) a.car.drvMap.dispose();
   a.car.mesh.traverse((o) => {
     if (o.isMesh && o.geometry) o.geometry.dispose();
@@ -48975,6 +49060,7 @@ function mcarDrop(id) {
   const m = mcars.get(id);
   if (!m) return;
   scene.remove(m.car.mesh);
+  dropTrafficDriver(m.car);
   if (m.car.drvMap) m.car.drvMap.dispose();
   m.car.mesh.traverse((o) => {
     if (o.isMesh && o.geometry) o.geometry.dispose();
@@ -49019,6 +49105,7 @@ function updateTraffic(dt) {
   if (mode !== "world" || paused || W2.spawning || player.fly) return;
   dt = Math.min(dt, 0.05);
   const pl = trafficPlayers();
+  W2.stillT = !foot && Math.abs(player.speed || 0) < 0.4 ? (W2.stillT || 0) + dt : 0;
   W2.trafficSpawn -= dt;
   if (W2.mirror) return;
   if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt(player.x, player.z)) {
@@ -49042,21 +49129,68 @@ function updateTraffic(dt) {
     car.lamps.visible = (W2.lamp || 0) > 0.05 && a.alpha > 0.6;
     let target = a.cruise;
     const reach = 10 + a.speed * 0.9;
-    const look = (ox, oz, oy, latMax = 2.4) => {
+    if (a.scared > 0) {
+      a.scared -= dt;
+      target = Math.max(a.cruise * 1.45, 17);
+    }
+    let blk = null;
+    const look = (ox, oz, oy, latMax = 2.4, park = false) => {
       const rx = ox - car.x, rz = oz - car.z, f = rx * a.dx + rz * a.dz, lat = Math.abs(rx * a.dz - rz * a.dx);
-      if (f > 0.3 && f < reach && lat < latMax && Math.abs(oy - car.y) < 3) target = Math.min(target, f < 6.5 ? 0 : (f - 6.5) / (reach - 6.5) * a.cruise);
+      if (f > 0.3 && f < reach && lat < latMax && Math.abs(oy - car.y) < 3) {
+        if (park && a.pass) return;
+        const t2 = f < 6.5 ? 0 : (f - 6.5) / (reach - 6.5) * a.cruise;
+        if (t2 < target) {
+          target = t2;
+          blk = park ? { x: ox, z: oz } : null;
+        }
+      }
     };
-    for (const p of pl) look(p.x, p.z, p.y);
+    const meParked = !!foot || (W2.stillT || 0) > 5;
+    pl.forEach((p, k2) => look(p.x, p.z, p.y, 2.4, k2 === 0 && meParked));
     for (const xc of world.crossings) if (xc.on && Math.abs(xc.x - car.x) < 60 && Math.abs(xc.z - car.z) < 60) look(xc.x, xc.z, xc.y, 7);
-    if (foot) look(foot.x, foot.z, foot.y, 3.4);
-    if (ownCar) look(ownCar.x, ownCar.z, ownCar.y);
-    for (const d of dumped) look(d.x, d.z, d.y);
+    if (foot) look(foot.x, foot.z, foot.y, a.pass ? 1.45 : 3.4);
+    if (ownCar) look(ownCar.x, ownCar.z, ownCar.y, 2.4, true);
+    for (const d of dumped) look(d.x, d.z, d.y, 2.4, true);
     for (const [, r] of W2.remotes) if (r.walker) look(r.walker.x, r.walker.z, r.walker.y, 3.4);
-    for (const b of W2.traffic) if (b !== a && b.dx * a.dx + b.dz * a.dz > 0.3) look(b.car.x, b.car.z, b.car.y, b.pull ? 1.3 : 2.4);
+    for (const b of W2.traffic) if (b !== a && b.dx * a.dx + b.dz * a.dz > 0.3) look(b.car.x, b.car.z, b.car.y, b.pull ? 1.3 : 2.4, (b.pull || b.hold || b.disabled || a.scared > 0 && b.speed < 0.5) && b.speed < 0.5);
     try {
-      const stopD = a.drug ? null : lights2.signalStop && lights2.signalStop(car.x, car.z, a.dx, a.dz, reach + 8, a.speed);
+      const stopD = a.drug || a.scared > 0 ? null : lights2.signalStop && lights2.signalStop(car.x, car.z, a.dx, a.dz, reach + 8, a.speed);
       if (stopD != null) target = Math.min(target, stopD < 6.5 ? 0 : (stopD - 6.5) / Math.max(0.01, reach - 6.5) * a.cruise);
     } catch (_) {
+    }
+    if (a.imp == null) {
+      a.imp = Math.random() < 0.55;
+      a.impD = Math.random() * 2.5;
+    }
+    if (!a.pass && blk && a.speed < 2.2 && !a.pull && !a.hold && !(a.yieldT > 0) && !a.disabled) {
+      a.waitT = (a.waitT || 0) + dt;
+      const need = a.scared > 0 ? 0.3 : a.imp ? 1.4 + a.impD : 1e9;
+      if (a.waitT > 2.6 + a.impD && !a.honked && Math.hypot(car.x - player.x, car.z - player.z) < 70) {
+        a.honked = true;
+        try {
+          Audio2.horn(a.nid || 0, 0.7);
+        } catch {
+        }
+      }
+      const clear = a.scared > 0 || !W2.traffic.some((b) => b !== a && b.dx * a.dx + b.dz * a.dz < -0.3 && (() => {
+        const rx = b.car.x - car.x, rz = b.car.z - car.z, f = rx * a.dx + rz * a.dz;
+        return f > -4 && f < 45 && Math.abs(rx * a.dz - rz * a.dx) < 8;
+      })());
+      if (a.waitT > need && clear) {
+        const s0 = a.seg, sx0 = a.dir > 0 ? s0.x0 : s0.x1, sz0 = a.dir > 0 ? s0.z0 : s0.z1, sd0 = W2.lht ? -1 : 1, lo = ((blk.x - sx0) * -a.dz + (blk.z - sz0) * a.dx) * sd0;
+        a.pass = { x: blk.x, z: blk.z, t: 0, lane: Math.min(a.lane, lo) - 3.1 };
+        a.waitT = 0;
+      }
+    } else if (!blk) {
+      a.waitT = 0;
+      a.honked = false;
+    }
+    if (a.pass) {
+      const P = a.pass;
+      P.t += dt;
+      const f = (P.x - car.x) * a.dx + (P.z - car.z) * a.dz;
+      if (f < -5.5 || P.t > 14) a.pass = null;
+      else target = Math.min(target, P.t < 1.1 ? 2.2 : a.scared > 0 ? 13 : 7.5);
     }
     if (a.pull) {
       target = 0;
@@ -49102,12 +49236,12 @@ function updateTraffic(dt) {
       }
     }
     const s = a.seg, sx = a.dir > 0 ? s.x0 : s.x1, sz = a.dir > 0 ? s.z0 : s.z1;
-    const laneT = a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
-    a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : 3));
+    const laneT = a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
+    a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
     const sd = W2.lht ? -1 : 1, lc = a.laneCur * sd;
     const x = sx + a.dx * a.d - a.dz * lc, z = sz + a.dz * a.d + a.dx * lc, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
     const y = s.bridge ? s.y0 + (s.y1 - s.y0) * k : world.heightAt(x, z);
-    const ty = Math.atan2(a.dx, a.dz) - sd * (a.pull ? Math.max(-0.3, Math.min(0.3, (laneT - a.laneCur) * 0.18)) * Math.min(1, a.speed / 4) : 0);
+    const ty = Math.atan2(a.dx, a.dz) - sd * (a.pull || a.pass ? Math.max(-0.3, Math.min(0.3, (laneT - a.laneCur) * 0.18)) * Math.min(1, a.speed / 4) : 0);
     let diff = ty - car.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     car.yaw += diff * Math.min(1, dt * 6);
@@ -49123,6 +49257,7 @@ function updateTraffic(dt) {
     car.vx = Math.sin(car.yaw) * a.speed;
     car.vz = Math.cos(car.yaw) * a.speed;
     car.sync(dt, a.speed, 0);
+    if (car.drv3 && near < 90) driverArms(car.drv3, car.steer || 0);
     const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
     if (!ride?.riding && pd < 3.2 && pd > 0.01 && (player.y || 0) - y < 1.55 && (player.y || 0) - y > -2.5) {
       const nx = px / pd, nz = pz / pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
@@ -60517,6 +60652,61 @@ function vanCargoStep(dt) {
   policeDropStep(dt);
 }
 BS("61 the vans fight back");
+var GUN_SCARE_R = 85;
+function gunNoise(x, z) {
+  if (mode !== "world" || !Number.isFinite(x) || !Number.isFinite(z)) return;
+  const now = performance.now();
+  if (W2.noiseAt && now - W2.noiseAt < 250 && Math.hypot(x - W2.noiseX, z - W2.noiseZ) < 20) return;
+  W2.noiseAt = now;
+  W2.noiseX = x;
+  W2.noiseZ = z;
+  for (const a of W2.traffic) {
+    if (a.hold || a.disabled || Math.hypot(a.car.x - x, a.car.z - z) > GUN_SCARE_R) continue;
+    a.scared = 6 + Math.random() * 5;
+    a.shaken = 0;
+    a.yieldT = 0;
+  }
+  try {
+    pedestrians.scare && pedestrians.scare(x, z, GUN_SCARE_R * 0.8);
+  } catch {
+  }
+}
+if (wfx && wfx.spawn) {
+  const sp0 = wfx.spawn.bind(wfx);
+  wfx.spawn = (sh, ...r) => {
+    try {
+      if (sh) gunNoise(sh.x, sh.z);
+    } catch {
+    }
+    return sp0(sh, ...r);
+  };
+}
+function carBlock(x, z, r = 0.35) {
+  let out = null;
+  const test = (car, yaw, cx, cz, model2) => {
+    const dx = x - cx, dz = z - cz;
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return;
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    const hw = (model2 === "van" ? 1.12 : 1) + r, hl = (model2 === "van" ? 2.75 : 2.35) + r;
+    if (Math.abs(lx) >= hw || Math.abs(lz) >= hl) return;
+    if (hw - Math.abs(lx) < hl - Math.abs(lz)) lx = Math.sign(lx || 1) * hw;
+    else lz = Math.sign(lz || 1) * hl;
+    x = cx + lx * c + lz * sn;
+    z = cz - lx * sn + lz * c;
+    out = [x, z];
+  };
+  for (const a of W2.traffic) if (a.alpha > 0.5) test(a.car, a.car.yaw, a.car.x, a.car.z, a.car.mesh.userData.model);
+  for (const [, m] of mcars) if (m.car && m.alpha > 0.5) test(m.car, m.car.yaw, m.car.x, m.car.z, m.car.mesh.userData.model);
+  if (player.mesh && player.mesh.parent) test(player, player.yaw, player.x, player.z, player.model);
+  if (ownCar) test(ownCar, ownCar.yaw, ownCar.x, ownCar.z, ownCar.model);
+  for (const d of dumped) test(d, d.yaw, d.x, d.z, d.mesh && d.mesh.userData.model);
+  return out;
+}
+try {
+  pedestrians.block = (x, z, r) => carBlock(x, z, r);
+} catch {
+}
 var VAN_HP = 130;
 var VAN_STOP_HP = 55;
 var VAN_BLOW_HP = -80;
@@ -60710,6 +60900,13 @@ function guardsStep(dt) {
     if (!world.collide(nx, nz, 0.35) && !world.water.inside(nx, nz)) {
       g.x = nx;
       g.z = nz;
+    }
+    {
+      const q = carBlock(g.x, g.z, 0.35);
+      if (q) {
+        g.x = q[0];
+        g.z = q[1];
+      }
     }
     g.y = world.heightAt(g.x, g.z);
     const bob = mx || mz ? Math.abs(Math.sin(g.ph)) * 0.06 : 0;
@@ -71310,7 +71507,9 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { grocTest: { groc, trunk: () => trunkNear(), buy: (id) => grocBuy(id), act: () => grocAct(), action: () => grocAction(), get el() {
+window.__game = { gunNoise: (x, z) => gunNoise(x, z), carBlock: (x, z) => carBlock(x, z), get peds() {
+  return pedestrians;
+}, grocTest: { groc, trunk: () => trunkNear(), buy: (id) => grocBuy(id), act: () => grocAct(), action: () => grocAction(), get el() {
   return grocEl;
 }, shop: () => s32.shop(), putAway: (gid) => grocPutAway(gid) }, startMichigan: (a) => startMichigan(a), raceMarks, trains, get clerks() {
   return clerks;
