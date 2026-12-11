@@ -26095,6 +26095,38 @@ function barkTexture() {
   }
   return cache.bark = finish2(c);
 }
+function birchTexture() {
+  if (cache.birch) return cache.birch;
+  const S2 = 128, [c, x] = canvas(S2), r = rng(83);
+  noiseFill(x, S2, 0.92, 0.08, 23, [1, 0.99, 0.95]);
+  for (let i = 0; i < 18; i++) {
+    const px = r() * S2;
+    x.strokeStyle = `rgba(120,115,105,${0.08 + r() * 0.12})`;
+    x.lineWidth = 2 + r() * 5;
+    x.beginPath();
+    x.moveTo(px, 0);
+    x.lineTo(px + (r() - 0.5) * 8, S2);
+    x.stroke();
+  }
+  for (let i = 0; i < 55; i++) {
+    const py = r() * S2, px = r() * S2, w2 = 6 + r() * 26, h = 1 + r() * 2.5;
+    x.fillStyle = `rgba(28,24,20,${0.45 + r() * 0.45})`;
+    x.fillRect(px, py, w2, h);
+    if (px + w2 > S2) x.fillRect(px - S2, py, w2, h);
+  }
+  for (let i = 0; i < 6; i++) {
+    const px = r() * S2, py = r() * S2, w2 = 4 + r() * 6;
+    x.fillStyle = "rgba(18,15,12,0.85)";
+    x.beginPath();
+    x.moveTo(px - w2, py);
+    x.lineTo(px, py - w2 * 0.6);
+    x.lineTo(px + w2, py);
+    x.lineTo(px, py + w2 * 0.4);
+    x.closePath();
+    x.fill();
+  }
+  return cache.birch = finish2(c);
+}
 function planarUV(g, scale) {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
@@ -29118,7 +29150,7 @@ function treeMaterials() {
   const bark = {
     brown: new THREE25.MeshStandardMaterial({ color: "#8a6a4c", map: bt, roughness: 1 }),
     grey: new THREE25.MeshStandardMaterial({ color: "#8d8a84", map: bt, roughness: 1 }),
-    white: new THREE25.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.9 }),
+    white: new THREE25.MeshStandardMaterial({ color: "#ffffff", map: birchTexture(), roughness: 0.9 }),
     palm: new THREE25.MeshStandardMaterial({ color: "#9c8160", map: bt, roughness: 1 })
   };
   for (const k in bark) {
@@ -29224,10 +29256,16 @@ function buildTreeMeshes(trees, hash12) {
     L.forEach((t2, i) => {
       o.position.set(t2.x, t2.y - 0.2, t2.z);
       const s = t2.s;
+      const MAXS2 = sp2 === "bush" ? 1.5 : 2.6;
       if (t2.h || t2.cw) {
-        const D = dims()[sp2] || [8, 5], sy = t2.h ? Math.max(0.3, Math.min(4, t2.h / D[0])) : s, sx = t2.cw ? Math.max(0.3, Math.min(4, t2.cw / D[1])) : t2.h ? sy : s;
+        const D = dims()[sp2] || [8, 5], sy = t2.h ? Math.max(0.3, Math.min(MAXS2, t2.h / D[0])) : Math.min(MAXS2, s);
+        let sx = t2.cw ? Math.max(0.3, Math.min(MAXS2, t2.cw / D[1])) : t2.h ? sy : Math.min(MAXS2, s);
+        sx = Math.min(sx, sy * 1.6, MAXS2);
         o.scale.set(sx, sy, sx);
-      } else o.scale.set(s, s * (0.88 + hash12(i * 7 + 3) * 0.3), s);
+      } else {
+        const ss2 = Math.min(MAXS2, s);
+        o.scale.set(ss2, ss2 * (0.88 + hash12(i * 7 + 3) * 0.3), ss2);
+      }
       o.rotation.set(0, t2.r * 6.28, 0);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
@@ -31044,7 +31082,10 @@ var World = class {
       } else if (trees.length >= MAXT || this.treeBlocked(x, z) || real.length && nearReal(x, z, 5)) return;
       const c = { lat, ...ctx };
       if (c.place === "park" || c.place === "garden" || c.place === "residential") c.nearWater = this.water.inside(x + 14, z) || this.water.inside(x - 14, z) || this.water.inside(x, z + 14) || this.water.inside(x, z - 14);
-      const sp2 = pickSpecies(c, hash4(Math.floor(x * 3.1) ^ Math.floor(z * 5.7) ^ 99));
+      const pr = hash4(Math.floor(x * 3.1) ^ Math.floor(z * 5.7) ^ 99);
+      let sp2 = pickSpecies(c, pr);
+      if (sp2 === "bush" && ((ctx.h || 0) > 2.5 || (ctx.cw || 0) > 4.5)) sp2 = Math.abs(lat) > 52 ? pr < 0.5 ? "spruce" : "birch" : Math.abs(lat) < 30 ? pr < 0.5 ? "oak" : "cypress" : pr < 0.33 ? "maple" : pr < 0.66 ? "oak" : "spruce";
+      else if (ctx.chm && ctx.h && ctx.h < 2.5 && !EVERGREEN.has(sp2)) sp2 = "bush";
       trees.push({ x, z, r, sp: sp2, s: sp2 === "bush" ? 0.7 + r * 0.6 : s, ...ctx.h ? { h: ctx.h } : {}, ...ctx.cw ? { cw: ctx.cw } : {} });
     };
     for (const [la, lo, genus, h, cw2] of ways.trees || []) {
@@ -50132,7 +50173,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10r";
+var GAME_VER = "2026.12.10s";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
