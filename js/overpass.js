@@ -22370,7 +22370,8 @@ var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
 var heightOf = (f) => BH + 0.3 + (f - 1) * (FH + 0.3);
 var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0 });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
-var mailboxAt = (rec) => rec.h ? [rec.h * (PW / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW / 2 + 0.7, PD / 2 - 0.35];
+var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
+var mailboxAt = (rec) => rec.h && rec.h !== 2 ? [rec.h * (PW / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW / 2 + 0.7, PD / 2 - 0.35];
 var KEY = "osm.garages.v1";
 var KEY_STORY = "osm.garages.story.v1";
 var OK = "#35d07f";
@@ -22545,6 +22546,8 @@ function shared() {
 }
 var HOUSE_SMALL = 5e3;
 var HOUSE_BIG = 25e3;
+var HOUSE_ABOVE = 12500;
+var SPI = { cx: 0, cz: ZF + 1.15, r: 1.05, rise: 0.21, per: 14, top: -Math.PI / 2 };
 var HOUSE_W = { 1: 9, 2: 14 };
 var houseSize = (rec) => rec && rec.h ? rec.hs === 2 ? 2 : 1 : 0;
 var houseW = (rec) => HOUSE_W[houseSize(rec)] || 0;
@@ -22552,27 +22555,30 @@ var HCACHE = /* @__PURE__ */ new Map();
 function houseLayout(rec) {
   const hs = houseSize(rec);
   if (!hs) return null;
-  const key2 = rec.h + ":" + hs;
+  const sd = rec.h, E = sd === 2 ? heightOf(floorsOf(rec)) : 0;
+  const key2 = rec.h + ":" + hs + ":" + E;
   if (HCACHE.has(key2)) return HCACHE.get(key2);
-  const sd = rec.h, W3 = HOUSE_W[hs], x0 = sd < 0 ? -PW / 2 - W3 : PW / 2, x1 = x0 + W3, z0 = ZB0, z1 = ZF, fy = 0.15, wt = 0.2, S1 = 3.2;
+  const W3 = HOUSE_W[hs], x0 = sd === 2 ? -W3 / 2 : sd < 0 ? -PW / 2 - W3 : PW / 2, x1 = x0 + W3, z0 = ZB0, z1 = sd === 2 ? ZF - 1.6 : ZF, fy = E + 0.15, wt = 0.2, S1 = 3.2;
   const up = hs === 2 ? fy + S1 + 0.2 : null, H2 = hs === 2 ? up + S1 : fy + S1, cx = (x0 + x1) / 2, doorX = hs === 2 ? x0 + W3 * 0.36 : cx, dw = 1.2;
-  const L = { hs, sd, W: W3, x0, x1, z0, z1, fy, wt, H: H2, up, cx, doorX, walls: [], props: [], lamps: [], stairs: null, baths: [], closets: [] };
+  const L = { hs, sd, W: W3, x0, x1, z0, z1, fy, wt, H: H2, up, cx, doorX, walls: [], props: [], lamps: [], stairs: null, baths: [], closets: [], elev: E };
   const wl = (a0, a1, b0, b1, y0, y1, kind = "int") => L.walls.push({ x0: Math.min(a0, a1), x1: Math.max(a0, a1), z0: Math.min(b0, b1), z1: Math.max(b0, b1), y0, y1, kind });
-  const pr = (k, a0, a1, b0, b1, y0, y1, solid = false, extra = {}) => L.props.push({ k, x0: Math.min(a0, a1), x1: Math.max(a0, a1), z0: Math.min(b0, b1), z1: Math.max(b0, b1), y0, y1, solid, ...extra });
-  wl(x0, x1, z0, z0 + wt, 0, H2, "ext");
-  wl(x0, x0 + wt, z0, z1, 0, H2, "ext");
-  wl(x1 - wt, x1, z0, z1, 0, H2, "ext");
-  wl(x0, doorX - dw / 2, z1 - wt, z1, 0, H2, "ext");
-  wl(doorX + dw / 2, x1, z1 - wt, z1, 0, H2, "ext");
-  wl(doorX - dw / 2, doorX + dw / 2, z1 - wt, z1, 2.35, hs === 2 ? up : H2, "ext");
+  const pr = (k, a0, a1, b0, b1, y0, y1, solid = false, extra = {}) => L.props.push({ k, x0: Math.min(a0, a1), x1: Math.max(a0, a1), z0: Math.min(b0, b1), z1: Math.max(b0, b1), y0, y1, solid, ...E ? { bot: E } : {}, ...extra });
+  wl(x0, x1, z0, z0 + wt, E, H2, "ext");
+  wl(x0, x0 + wt, z0, z1, E, H2, "ext");
+  wl(x1 - wt, x1, z0, z1, E, H2, "ext");
+  wl(x0, doorX - dw / 2, z1 - wt, z1, E, H2, "ext");
+  wl(doorX + dw / 2, x1, z1 - wt, z1, E, H2, "ext");
+  wl(doorX - dw / 2, doorX + dw / 2, z1 - wt, z1, E + 2.35, hs === 2 ? up : H2, "ext");
   if (hs === 2) wl(doorX - dw / 2, doorX + dw / 2, z1 - wt, z1, up, H2, "ext");
   const F2 = fy, T1 = fy + S1;
   if (hs === 1) {
     const pz = z0 + 4.2, px = x0 + 5;
-    wl(x0 + wt, x0 + 1.7, pz, pz + 0.12, 0, T1);
-    wl(x0 + 2.7, x1 - 2.7, pz, pz + 0.12, 0, T1);
-    wl(x1 - 1.7, x1 - wt, pz, pz + 0.12, 0, T1);
-    wl(px, px + 0.12, z0 + wt, pz, 0, T1);
+    wl(x0 + wt, x0 + 1.7, pz, pz + 0.12, E, T1);
+    wl(x0 + 2.7, x1 - 2.7, pz, pz + 0.12, E, T1);
+    wl(x1 - 1.7, x1 - wt, pz, pz + 0.12, E, T1);
+    wl(px, px + 0.12, z0 + wt, pz, E, T1);
+    pr("desk", x0 + 2.8, x0 + 4.3, pz - 0.65, pz, F2, F2 + 0.76, true, { along: "x", face: -1, pc: 1 });
+    pr("chair", x0 + 3.35, x0 + 3.75, pz - 1.25, pz - 0.85, F2, F2 + 0.9);
     pr("bed", x0 + 1.4, x0 + 3.1, z0 + wt, z0 + wt + 2.1, F2, F2 + 0.6, true);
     pr("stand", x0 + 3.2, x0 + 3.7, z0 + wt, z0 + wt + 0.45, F2, F2 + 0.55);
     pr("closet", x0 + wt, x0 + wt + 0.62, z0 + 0.45, z0 + 1.95, F2, F2 + 2.2, true);
@@ -22647,7 +22653,7 @@ function houseLayout(rec) {
     pr("console", hx - 0.45, hx - 0.05, sz1 + 0.75, sz1 + 1.75, U3, U3 + 0.8, true, { along: "z", ...ub });
     pr("pic", x0 + wt, x0 + wt + 0.03, hz - 1, hz - 0.3, U3 + 1.4, U3 + 2, false, { face: 1, along: "z", col: "#3d6f8c", ...ub });
     pr("pic", hx - 0.03, hx, z0 + 2.2, z0 + 2.9, U3 + 1.3, U3 + 1.9, false, { face: -1, along: "z", col: "#b5643c", ...ub });
-    pr("desk", x0 + 6.8, x0 + 8.3, z0 + wt, z0 + wt + 0.65, U3, U3 + 0.76, true, { along: "x", ...ub });
+    pr("desk", x0 + 6.8, x0 + 8.3, z0 + wt, z0 + wt + 0.65, U3, U3 + 0.76, true, { along: "x", pc: 1, ...ub });
     pr("chair", x0 + 7.35, x0 + 7.75, z0 + wt + 0.8, z0 + wt + 1.2, U3, U3 + 0.9, false, { back: "front", ...ub });
     pr("dresser", x1 - wt - 2.6, x1 - wt - 1.4, hz - 0.5, hz - 0.02, U3, U3 + 0.95, true, { along: "x", face: -1, ...ub });
     pr("rug", x1 - 4.4, x1 - 2, z0 + 1, z0 + 3.4, U3, U3 + 0.01, false, { ...ub });
@@ -22668,10 +22674,19 @@ function houseLayout(rec) {
     pr("pantry", x0 + 10.65, x0 + 11.15, z0 + wt, z0 + wt + 0.62, F2, F2 + 2.1, true);
     L.baths.push({ x0: bx2 + 0.12, x1: x1 - wt, z0: z0 + wt, z1: bz, y: F2 }, { x0: mx + 0.12, x1: x1 - wt, z0: hz + 0.12, z1: z1 - wt, y: U3 });
   }
+  for (const p of L.props) if (p.pc) {
+    const d = p.face < 0 ? -1 : 1, back = d < 0 ? p.z1 : p.z0;
+    p.scr = { x: (p.x0 + p.x1) / 2, y: p.y1 + 0.49, z: back + d * 0.167, w: 0.34, h: 0.66, d, back };
+  }
+  if (sd === 2) {
+    const n = Math.max(4, Math.round(E / SPI.rise));
+    L.spiral = { ...SPI, n, rise: E / n, turn: SPI.per * (E / n) };
+  }
   HCACHE.set(key2, L);
   return L;
 }
 function houseFloor(L, lx, lz, ry) {
+  if (L && L.elev) return roofFloor(L, lx, lz, ry);
   if (!L || lx < L.x0 + 0.05 || lx > L.x1 - 0.05 || lz < L.z0 + 0.05 || lz > L.z1 - 0.02) return null;
   const S2 = L.stairs;
   if (S2 && lx > S2.x0 - 0.1 && lx < S2.x1 + 0.25 && lz > S2.z0 && lz < S2.z1) {
@@ -22680,6 +22695,58 @@ function houseFloor(L, lx, lz, ry) {
   }
   if (L.up && ry > L.fy + 1.6) return L.up;
   return L.fy;
+}
+function roofStairs(L, B2, M2, Cy, R5) {
+  const S2 = L.spiral, E = L.elev, steel = M2("#5d636b", { metalness: 0.65, roughness: 0.4 }), tread = M2("#7b828b", { metalness: 0.55, roughness: 0.55 }), dt = 2 * Math.PI / S2.per;
+  Cy(steel, S2.cx, 0, E + 1.05, S2.cz, 0.09, 0.09, true, 12);
+  Cy(steel, S2.cx, 0, 0.05, S2.cz, 0.3, 0.3, false, 14);
+  for (let i = 1; i <= S2.n; i++) {
+    const a = S2.top - (S2.n - i) * dt, y = i * S2.rise, ca = Math.cos(a), sa = Math.sin(a), rm = (S2.r + 0.1) / 2;
+    R5(tread, S2.cx + ca * rm, y - 0.025, S2.cz + sa * rm, S2.r - 0.1, 0.05, 0.5, -a);
+    const px = S2.cx + Math.cos(a) * (S2.r - 0.03), pz = S2.cz + Math.sin(a) * (S2.r - 0.03);
+    Cy(steel, px, y, y + 0.92, pz, 0.016, 0.016, false, 5);
+    const a2 = a + dt, qx = S2.cx + Math.cos(a - dt / 2) * (S2.r - 0.03), qz = S2.cz + Math.sin(a - dt / 2) * (S2.r - 0.03), seg = 2 * Math.sin(dt / 2) * (S2.r - 0.03) + 0.04;
+    void a2;
+    R5(steel, qx, y + 0.92 - S2.rise / 2, qz, 0.035, 0.035, seg, -(a - dt / 2));
+  }
+  B2(tread, S2.cx - 1.15, S2.cx + 1.15, E - 0.06, E - 0.01, ZF - 0.05, ZF + 0.22);
+  for (const sx of [-1, 1]) {
+    B2(steel, S2.cx + sx * 1.15 - 0.025, S2.cx + sx * 1.15 + 0.025, E, E + 1, ZF + 0.05, ZF + 0.22, false);
+  }
+  const rail = (x0, x1, z0, z1) => {
+    const ax = x1 - x0 > z1 - z0;
+    B2(steel, x0, x1, E + 0.98, E + 1.03, z0, z1);
+    B2(steel, x0, x1, E + 0.5, E + 0.53, z0, z1, false);
+    const len = ax ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 1.4));
+    for (let i = 0; i <= n; i++) {
+      const u = (ax ? x0 : z0) + len * i / n;
+      if (ax) B2(steel, u - 0.025, u + 0.025, E, E + 1, z0, z1, false);
+      else B2(steel, x0, x1, E, E + 1, u - 0.025, u + 0.025, false);
+    }
+  };
+  const hx = PW / 2 - 0.04;
+  rail(-hx, S2.cx - 1.15, ZF - 0.05, ZF);
+  rail(S2.cx + 1.15, hx, ZF - 0.05, ZF);
+  rail(-hx, hx, ZB0, ZB0 + 0.05);
+  rail(-hx - 0.05, -hx, ZB0, ZF);
+  rail(hx, hx + 0.05, ZB0, ZF);
+}
+function roofFloor(L, lx, lz, ry) {
+  const E = L.elev, up = ry > E - 1.1;
+  if (up && lx > L.x0 + 0.05 && lx < L.x1 - 0.05 && lz > L.z0 + 0.05 && lz < L.z1 - 0.02) return L.fy;
+  if (up && Math.abs(lx) < PW / 2 - 0.12 && lz > ZB0 + 0.12 && lz < ZF + 0.05) return E;
+  if (up && Math.abs(lx - SPI.cx) < 1.15 && lz > ZF - 0.2 && lz < ZF + 0.22) return E;
+  const S2 = L.spiral;
+  if (!S2) return null;
+  const dx = lx - S2.cx, dz = lz - S2.cz, rad = Math.hypot(dx, dz);
+  if (rad > S2.r + 0.05) return null;
+  let a = Math.atan2(dz, dx) - S2.top;
+  a = (a % (2 * Math.PI) - 2 * Math.PI) % (2 * Math.PI);
+  const base = E + a / (2 * Math.PI / S2.per) * S2.rise;
+  let best = null;
+  for (let h = base; h > -0.35; h -= S2.turn) if (best == null || Math.abs(h - ry) < Math.abs(best - ry)) best = h;
+  if (best == null || Math.abs(best - ry) > 0.8) return null;
+  return Math.max(0, best);
 }
 var mulberry = (a) => () => {
   a |= 0;
@@ -22717,6 +22784,14 @@ function buildHouse(g, L, rec, put, S2, M2) {
     gm.translate(x, (y0 + y1) / 2, z);
     e.list.push(gm.index ? gm : gm);
   };
+  const R5 = (m, x, y, z, sx, sy, sz, ry, sh2 = true) => {
+    const k = m.uuid + (sh2 ? "s" : "");
+    let e = acc.get(k);
+    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
+    const gm = S2.box.clone();
+    gm.applyMatrix4(new THREE11.Matrix4().compose(new THREE11.Vector3(x, y, z), new THREE11.Quaternion().setFromAxisAngle(new THREE11.Vector3(0, 1, 0), ry), new THREE11.Vector3(sx, sy, sz)));
+    e.list.push(gm);
+  };
   const Sp = (m, x, y, z, r, sy = 1, sh2 = true) => {
     const k = m.uuid + (sh2 ? "s" : "");
     let e = acc.get(k);
@@ -22726,9 +22801,9 @@ function buildHouse(g, L, rec, put, S2, M2) {
     gm.translate(x, y, z);
     e.list.push(gm);
   };
-  const { x0, x1, z0, z1, fy, wt, H: H2, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0;
-  B2(M2("#a9a39a"), x0 - 0.15, x1 + 0.15, -2, 0.05, z0 - 0.15, z1 + 0.15);
-  B2(floorM, x0 + wt, x1 - wt, 0.05, fy, z0 + wt, z1 - wt, false);
+  const { x0, x1, z0, z1, fy, wt, H: H2, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0, E = L.elev || 0;
+  B2(M2("#a9a39a"), x0 - 0.15, x1 + 0.15, E ? E : -2, E + 0.05, z0 - 0.15, z1 + 0.15);
+  B2(floorM, x0 + wt, x1 - wt, E + 0.05, fy, z0 + wt, z1 - wt, false);
   for (const w2 of L.walls) {
     if (w2.kind !== "ext") {
       B2(inM, w2.x0, w2.x1, w2.y0 + (w2.bot != null ? 0 : 0), w2.y1, w2.z0, w2.z1);
@@ -22938,17 +23013,23 @@ function buildHouse(g, L, rec, put, S2, M2) {
         if (p.wide) B2(M2("#3e7d3a"), a0 + 0.08, (a0 + a1) / 2, y0 + 0.08, y0 + 0.3, Math.min(zi, zi + o * 0.01), Math.max(zi, zi + o * 0.01), false);
       }
     } else if (p.k === "desk") {
+      const d = p.face < 0 ? -1 : 1, bk = d < 0 ? b1 : b0, fr2 = d < 0 ? b0 : b1, Zr = (u, v) => [Math.min(bk + d * u, bk + d * v), Math.max(bk + d * u, bk + d * v)], ZB = (m, xa, xb, ya, yb, u, v, sh2) => {
+        const [za, zb] = Zr(u, v);
+        B2(m, xa, xb, ya, yb, za, zb, sh2);
+      };
       B2(wood, a0, a1, y1 - 0.04, y1, b0, b1);
       B2(wood, a0, a0 + 0.04, y0, y1 - 0.04, b0, b1);
       B2(cab, a1 - 0.45, a1, y0, y1 - 0.04, b0, b1);
-      for (let i = 0; i < 3; i++) B2(dark, a1 - 0.3, a1 - 0.15, y0 + 0.15 + i * 0.22, y0 + 0.17 + i * 0.22, b1, b1 + 0.015, false);
-      B2(dark, mx - 0.32, mx + 0.32, y1 + 0.12, y1 + 0.5, b0 + 0.12, b0 + 0.16);
-      B2(screen2, mx - 0.29, mx + 0.29, y1 + 0.15, y1 + 0.47, b0 + 0.16, b0 + 0.165, false);
-      B2(dark, mx - 0.03, mx + 0.03, y1, y1 + 0.12, b0 + 0.12, b0 + 0.16, false);
-      B2(dark, mx - 0.12, mx + 0.12, y1, y1 + 0.012, b0 + 0.08, b0 + 0.22, false);
-      B2(M2("#2b2f3a"), mx - 0.22, mx + 0.22, y1, y1 + 0.02, b0 + 0.32, b0 + 0.46, false);
-      B2(M2("#2b2f3a"), mx + 0.3, mx + 0.36, y1, y1 + 0.03, b0 + 0.35, b0 + 0.45, false);
-      Cy(M2("#c8253a"), a0 + 0.2, y1, y1 + 0.1, b0 + 0.35, 0.04, 0.04, false);
+      for (let i = 0; i < 3; i++) B2(dark, a1 - 0.3, a1 - 0.15, y0 + 0.15 + i * 0.22, y0 + 0.17 + i * 0.22, Math.min(fr2, fr2 + d * 0.015), Math.max(fr2, fr2 + d * 0.015), false);
+      const bez = M2("#23262d", { roughness: 0.4, metalness: 0.3 });
+      ZB(bez, mx - 0.12, mx + 0.12, y1, y1 + 0.015, 0.06, 0.24, false);
+      ZB(bez, mx - 0.03, mx + 0.03, y1, y1 + 0.16, 0.1, 0.14, false);
+      ZB(bez, mx - 0.19, mx + 0.19, y1 + 0.14, y1 + 0.84, 0.12, 0.165);
+      ZB(screen2, mx - 0.17, mx + 0.17, y1 + 0.16, y1 + 0.82, 0.165, 0.168, false);
+      ZB(M2("#2b2f3a"), mx - 0.22, mx + 0.22, y1, y1 + 0.02, 0.32, 0.46, false);
+      ZB(M2("#2b2f3a"), mx + 0.3, mx + 0.36, y1, y1 + 0.03, 0.35, 0.45, false);
+      const [mz0, mz1] = Zr(0.3, 0.4);
+      Cy(M2("#c8253a"), a0 + 0.2, y1, y1 + 0.1, (mz0 + mz1) / 2, 0.04, 0.04, false);
     } else if (p.k === "dresser") {
       B2(wood, a0, a1, y0 + 0.06, y1, b0, b1);
       B2(dark, a0 + 0.03, a1 - 0.03, y0, y0 + 0.06, b0 + 0.03, b1 - 0.03, false);
@@ -23010,7 +23091,7 @@ function buildHouse(g, L, rec, put, S2, M2) {
       B2(wood, a0 - 0.1, a1, y1, y1 + 0.08, b0 - 0.1, b1 + 0.1);
     }
   }
-  const glass = S2.glass, rows = L.up ? [[1, 2.2], [L.up + 0.9, L.up + 2.1]] : [[1, 2.2]];
+  const glass = S2.glass, rows = L.up ? [[1, 2.2], [L.up + 0.9, L.up + 2.1]] : [[E + 1, E + 2.2]];
   for (const [y0, y1] of rows) {
     for (const wx of L.hs === 2 ? [x0 + 1.6, x0 + 8.4, x0 + 11.5] : [x0 + 1.6, x1 - 1.6]) if (Math.abs(wx - L.doorX) > 1.4) {
       B2(trimM, wx - 0.85, wx + 0.85, y0 - 0.08, y1 + 0.08, z1 - 5e-3, z1 + 0.06, false);
@@ -23290,31 +23371,38 @@ function buildHouse(g, L, rec, put, S2, M2) {
   g.add(roof);
   g.userData.houseGeo = rg;
   B2(brick, cxH + L.sd * (L.W / 2 - 1.6) - 0.4, cxH + L.sd * (L.W / 2 - 1.6) + 0.4, H2, H2 + (L.hs === 2 ? 3.4 : 2.9), czH - 2.2, czH - 1.4);
-  const dx = L.doorX, door = put(S2.box, doorM, dx, (fy + 2.3) / 2, z1 - wt - 0.02, 1.1, 2.3 - fy, 0.04);
+  const dx = L.doorX, door = put(S2.box, doorM, dx, (fy + E + 2.3) / 2, z1 - wt - 0.02, 1.1, 2.3 - fy, 0.04);
+  door.position.y = E + 2.3 / 2 + 0.07;
   door.position.x = dx - 0.55 + 0.03;
   door.position.z = z1 - wt - 0.55;
   door.scale.set(0.05, 2.15, 1.1);
-  B2(trimM, dx - 0.68, dx - 0.6, 0, 2.4, z1 - 0.02, z1 + 0.05, false);
-  B2(trimM, dx + 0.6, dx + 0.68, 0, 2.4, z1 - 0.02, z1 + 0.05, false);
-  B2(trimM, dx - 0.68, dx + 0.68, 2.33, 2.45, z1 - 0.02, z1 + 0.05, false);
-  B2(M2("#b9b2a6"), dx - 1.7, dx + 1.7, 0, 0.24, z1, z1 + 2);
-  B2(M2("#b9b2a6"), dx - 0.8, dx + 0.8, 0, 0.1, z1 + 2, z1 + 2.5);
-  for (const px of [-1.5, 1.5]) B2(trimM, dx + px - 0.07, dx + px + 0.07, 0.24, 2.75, z1 + 1.78, z1 + 1.92);
-  B2(roofM, dx - 1.9, dx + 1.9, 2.75, 2.89, z1 - 0.1, z1 + 2.2);
-  B2(S2.lamp, dx - 1.05, dx - 0.87, 2, 2.3, z1 + 0.06, z1 + 0.16, false);
-  const lawn = new THREE11.Mesh(S2.plane, M2("#5f8f3e", { roughness: 1 }));
-  lawn.rotation.x = -Math.PI / 2;
-  lawn.position.set(cxH, 0.02, (z1 + PD / 2) / 2 + 0.4);
-  lawn.scale.set(L.W, PD / 2 - z1 + 0.8, 1);
-  g.add(lawn);
-  const path = new THREE11.Mesh(S2.plane, M2("#c9c2b4"));
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(dx, 0.03, (z1 + 2.5 + PD / 2) / 2);
-  path.scale.set(1.3, PD / 2 - z1 - 2.5 + 0.4, 1);
-  g.add(path);
+  B2(trimM, dx - 0.68, dx - 0.6, E, E + 2.4, z1 - 0.02, z1 + 0.05, false);
+  B2(trimM, dx + 0.6, dx + 0.68, E, E + 2.4, z1 - 0.02, z1 + 0.05, false);
+  B2(trimM, dx - 0.68, dx + 0.68, E + 2.33, E + 2.45, z1 - 0.02, z1 + 0.05, false);
+  if (E) {
+    B2(S2.lamp, dx - 1.05, dx - 0.87, E + 2, E + 2.3, z1 + 0.06, z1 + 0.16, false);
+    B2(M2("#6b4a2e", { roughness: 1 }), dx - 0.45, dx + 0.45, E + 5e-3, E + 0.02, z1 + 0.06, z1 + 0.66, false);
+    roofStairs(L, B2, M2, Cy, R5);
+  } else {
+    B2(M2("#b9b2a6"), dx - 1.7, dx + 1.7, 0, 0.24, z1, z1 + 2);
+    B2(M2("#b9b2a6"), dx - 0.8, dx + 0.8, 0, 0.1, z1 + 2, z1 + 2.5);
+    for (const px of [-1.5, 1.5]) B2(trimM, dx + px - 0.07, dx + px + 0.07, 0.24, 2.75, z1 + 1.78, z1 + 1.92);
+    B2(roofM, dx - 1.9, dx + 1.9, 2.75, 2.89, z1 - 0.1, z1 + 2.2);
+    B2(S2.lamp, dx - 1.05, dx - 0.87, 2, 2.3, z1 + 0.06, z1 + 0.16, false);
+    const lawn = new THREE11.Mesh(S2.plane, M2("#5f8f3e", { roughness: 1 }));
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(cxH, 0.02, (z1 + PD / 2) / 2 + 0.4);
+    lawn.scale.set(L.W, PD / 2 - z1 + 0.8, 1);
+    g.add(lawn);
+    const path = new THREE11.Mesh(S2.plane, M2("#c9c2b4"));
+    path.rotation.x = -Math.PI / 2;
+    path.position.set(dx, 0.03, (z1 + 2.5 + PD / 2) / 2);
+    path.scale.set(1.3, PD / 2 - z1 - 2.5 + 0.4, 1);
+    g.add(path);
+  }
   {
     const soil = M2("#4a3527", { roughness: 1 }), hedge = M2("#3d6b34", { roughness: 0.95 }), FL = ["#e8484f", "#ffd34d", "#f7f7f5", "#ff8ab8", "#a98bff"].map((c) => M2(c, { roughness: 0.9 })), rnd11 = mulberry(L.hs * 17 + 3);
-    for (const [u0, u1] of [[x0 + 0.25, L.doorX - 1.85], [L.doorX + 1.85, x1 - 0.25]]) {
+    if (!E) for (const [u0, u1] of [[x0 + 0.25, L.doorX - 1.85], [L.doorX + 1.85, x1 - 0.25]]) {
       if (u1 - u0 < 0.6) continue;
       B2(soil, u0, u1, 0, 0.16, z1 + 0.08, z1 + 0.62);
       for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) {
@@ -23323,12 +23411,12 @@ function buildHouse(g, L, rec, put, S2, M2) {
         Sp(FL[rnd11() * FL.length | 0], u - 0.08, 0.4 + rnd11() * 0.06, z1 + 0.52, 0.055, 1, false);
       }
     }
-    B2(M2("#6b4a2e", { roughness: 1 }), L.doorX - 0.45, L.doorX + 0.45, 0.24, 0.255, z1 + 0.06, z1 + 0.66, false);
-    B2(M2("#1c1d22"), L.doorX + 0.78, L.doorX + 1.08, 1.85, 2.08, z1 + 0.05, z1 + 0.07, false);
-    B2(M2("#d9b77a", { metalness: 0.7, roughness: 0.3 }), L.doorX + 0.82, L.doorX + 1.04, 1.9, 2.03, z1 + 0.07, z1 + 0.075, false);
+    if (!E) B2(M2("#6b4a2e", { roughness: 1 }), L.doorX - 0.45, L.doorX + 0.45, 0.24, 0.255, z1 + 0.06, z1 + 0.66, false);
+    B2(M2("#1c1d22"), L.doorX + 0.78, L.doorX + 1.08, E + 1.85, E + 2.08, z1 + 0.05, z1 + 0.07, false);
+    B2(M2("#d9b77a", { metalness: 0.7, roughness: 0.3 }), L.doorX + 0.82, L.doorX + 1.04, E + 1.9, E + 2.03, z1 + 0.07, z1 + 0.075, false);
     const gut = M2("#e9e9e6", { roughness: 0.5 });
     for (const zz of [z1 + 0.42, z0 - 0.42]) B2(gut, x0 - 0.3, x1 + 0.3, H2 - 0.02, H2 + 0.1, Math.min(zz, zz + 0.1), Math.max(zz, zz + 0.1));
-    for (const xx of [x0 - 0.22, x1 + 0.22]) B2(gut, xx - 0.05, xx + 0.05, 0.05, H2, z1 + 0.42, z1 + 0.5);
+    for (const xx of [x0 - 0.22, x1 + 0.22]) B2(gut, xx - 0.05, xx + 0.05, E + 0.05, H2, z1 + 0.42, z1 + 0.5);
     const chx = cxH + L.sd * (L.W / 2 - 1.6), chTop = H2 + (L.hs === 2 ? 3.4 : 2.9);
     B2(M2("#5c5a58"), chx - 0.48, chx + 0.48, chTop, chTop + 0.1, czH - 2.28, czH - 1.32);
     Cy(M2("#3b3836"), chx, chTop + 0.1, chTop + 0.35, czH - 1.8, 0.1, 0.1, true, 8);
@@ -23465,8 +23553,11 @@ function buildExterior(rec, ownerName, pics = null) {
   wall(-PW / 2 - 0.1, PW / 2 + 0.1, ZB0 - 0.1, ZB0 + 0.1, HT, HT + 0.5);
   wall(-PW / 2 - 0.1, -PW / 2 + 0.1, ZB0, ZF, HT, HT + 0.5);
   wall(PW / 2 - 0.1, PW / 2 + 0.1, ZB0, ZF, HT, HT + 0.5);
-  put(S2.box, S2.metal, 5.2, HT + 0.45, ZBC - 2, 1.8, 0.9, 1.3);
-  put(S2.box, S2.dark, 5.2, HT + 0.93, ZBC - 2, 1.2, 0.06, 0.9);
+  {
+    const ax = rec.h === 2 ? 6.6 : 5.2, sw = rec.h === 2 ? 0.55 : 1;
+    put(S2.box, S2.metal, ax, HT + 0.45, ZBC - 2, 1.8 * sw, 0.9, 1.3);
+    put(S2.box, S2.dark, ax, HT + 0.93, ZBC - 2, 1.2 * sw, 0.06, 0.9);
+  }
   for (let k = 1; k < F2; k++) {
     const y0 = BH + 0.3 + (k - 1) * (FH + 0.3), y1 = y0 + FH, ym = (y0 + y1) / 2;
     wall(-PW / 2, PW / 2, ZB0, ZB0 + T, y0, y1, S2.wall, "b");
@@ -23568,12 +23659,22 @@ function buildExterior(rec, ownerName, pics = null) {
   }
   const tex4 = signTexture2(rec.n, ownerName, rec.c || "#ff5a3c");
   const face2 = new THREE11.MeshStandardMaterial({ map: tex4, emissiveMap: tex4, emissive: "#ffffff", emissiveIntensity: 0.5, roughness: 0.6 });
-  for (const sx of [-4.6, 4.6]) put(S2.box, S2.dark, sx, HT + 0.7, ZF - 0.6, 0.18, 1.4, 0.18);
-  const sign = new THREE11.Mesh(S2.box, [S2.dark, S2.dark, S2.dark, S2.dark, face2, S2.dark]);
-  sign.position.set(0, HT + 1.9, ZF - 0.6);
-  sign.scale.set(11, 2, 0.26);
-  sign.castShadow = true;
-  g.add(sign);
+  if (rec.h === 2) {
+    const L = houseLayout(rec), ry = L.H + 0.08 + 2.3, cz = (L.z0 + L.z1) / 2;
+    for (const sx of [-2.6, 2.6]) put(S2.box, S2.dark, sx, ry + 0.25, cz, 0.12, 0.7, 0.12);
+    const sign = new THREE11.Mesh(S2.box, [S2.dark, S2.dark, S2.dark, S2.dark, face2, S2.dark]);
+    sign.position.set(0, ry + 1.25, cz);
+    sign.scale.set(7.2, 1.3, 0.2);
+    sign.castShadow = true;
+    g.add(sign);
+  } else {
+    for (const sx of [-4.6, 4.6]) put(S2.box, S2.dark, sx, HT + 0.7, ZF - 0.6, 0.18, 1.4, 0.18);
+    const sign = new THREE11.Mesh(S2.box, [S2.dark, S2.dark, S2.dark, S2.dark, face2, S2.dark]);
+    sign.position.set(0, HT + 1.9, ZF - 0.6);
+    sign.scale.set(11, 2, 0.26);
+    sign.castShadow = true;
+    g.add(sign);
+  }
   for (const [x, z] of [[-7.2, ZF + 1.4], [7.2, ZF + 1.4], [-1.2, ZF + 3.2]]) put(S2.cone, S2.cone2, x, 0.4, z, 1, 1, 1);
   put(S2.drum, S2.drumA, -7.2, 0.5, ZF + 2.6, 1, 1, 1);
   put(S2.drum, S2.drumB, -6.3, 0.5, ZF + 2.8, 1, 1, 1);
@@ -23699,7 +23800,12 @@ var GarageSystem = class {
         const out = [];
         for (const w2 of L.walls) out.push({ poly: rect(w2.x0, w2.z0, w2.x1, w2.z1), top: w2.y1, bot: w2.bot ?? (w2.y0 > 0.5 ? w2.y0 : null) });
         for (const p of L.props) if (p.solid) out.push({ poly: rect(p.x0, p.z0, p.x1, p.z1), top: p.y1, bot: p.bot });
-        for (const px2 of [-1.5, 1.5]) out.push({ poly: rect(L.doorX + px2 - 0.1, ZF + 1.75, L.doorX + px2 + 0.1, ZF + 1.95), top: 2.8 });
+        if (!L.elev) for (const px2 of [-1.5, 1.5]) out.push({ poly: rect(L.doorX + px2 - 0.1, ZF + 1.75, L.doorX + px2 + 0.1, ZF + 1.95), top: 2.8 });
+        else {
+          const E = L.elev, S2 = L.spiral, hx = PW / 2 - 0.02;
+          out.push({ poly: rect(S2.cx - 0.12, S2.cz - 0.12, S2.cx + 0.12, S2.cz + 0.12), top: E + 1.05 });
+          for (const [a, b, c2, d] of [[-hx, ZF - 0.12, S2.cx - 1.15, ZF + 0.02], [S2.cx + 1.15, ZF - 0.12, hx, ZF + 0.02], [-hx, ZB0 - 0.05, hx, ZB0 + 0.1], [-hx - 0.1, ZB0, -hx + 0.05, ZF], [hx - 0.05, ZB0, hx + 0.1, ZF], [S2.cx - 1.2, ZF, S2.cx - 1.1, ZF + 0.25], [S2.cx + 1.1, ZF, S2.cx + 1.2, ZF + 0.25]]) out.push({ poly: rect(a, b, c2, d), top: E + 1.05, bot: E - 0.3 });
+        }
         return out;
       })(),
       mbox: rec && rec.m ? (() => {
@@ -23713,7 +23819,7 @@ var GarageSystem = class {
   // the ground levelled for a garage: its pad, and with a house the house, its lawn and path too (so the ground meets it all, no step)
   flatOf(key2, x, z, yaw, rec, force = false) {
     const w2 = this.c.world;
-    if (!rec || !rec.h) return w2.flattenPad(key2, x, z, yaw, PW, PD, force);
+    if (!rec || !rec.h || rec.h === 2) return w2.flattenPad(key2, x, z, yaw, PW, PD, force);
     const L = houseLayout(rec), lx0 = Math.min(-PW / 2, L.x0 - 1.2), lx1 = Math.max(PW / 2, L.x1 + 1.2), lz0 = Math.min(-PD / 2, L.z0 - 1.2), lz1 = PD / 2;
     const [cx, cz] = this.toWorld({ x, z, yaw }, (lx0 + lx1) / 2, (lz0 + lz1) / 2);
     return w2.flattenPad(key2, cx, cz, yaw, lx1 - lx0, lz1 - lz0, force);
@@ -23726,14 +23832,14 @@ var GarageSystem = class {
     g.rotation.y = yaw;
     if (anim) g.scale.y = 0.02;
     this.c.scene.add(g);
-    const P = this.polys(x, z, yaw, rec), ids = [], hh = heightOf(floorsOf(rec)) + 0.6;
+    const P = this.polys(x, z, yaw, rec), ids = [], hh = hhOf(rec);
     P.house.forEach((h, i) => {
       w2.addExtra({ id: `${key2}:h${i}`, poly: h.poly, top: y + h.top, rt: h.top, ...h.bot != null ? { bot: y + h.bot, rb: h.bot } : {} });
       ids.push(`${key2}:h${i}`);
     });
     {
       const L = houseLayout(rec);
-      if (L && w2.addInteriorK) {
+      if (L && !L.elev && w2.addInteriorK) {
         const [hx, hz] = this.toWorld({ x, z, yaw }, (L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2);
         w2.addInteriorK(key2 + ":house", hx, hz, yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
       }
@@ -23772,7 +23878,7 @@ var GarageSystem = class {
   }
   // a look change (name, colour, floors, wall pictures): swap the building's model, leave the ground and colliders alone
   rebuildLook(o, rec, ownerName) {
-    if ((o.rec.h | 0) !== (rec.h | 0) || houseSize(o.rec) !== houseSize(rec) || !o.rec.m !== !rec.m) {
+    if ((o.rec.h | 0) !== (rec.h | 0) || houseSize(o.rec) !== houseSize(rec) || !o.rec.m !== !rec.m || rec.h === 2 && floorsOf(o.rec) !== floorsOf(rec)) {
       const k = o.key, own = o.own;
       this.removeObj(k);
       this.addObj(k, rec, own, ownerName);
@@ -23789,7 +23895,7 @@ var GarageSystem = class {
     o.g = g;
     o.rec = rec;
     o.ownerName = ownerName;
-    o.hh = heightOf(floorsOf(rec)) + 0.6;
+    o.hh = hhOf(rec);
     o.sigName = this.sigOf(rec, ownerName, o.own);
     for (const id of o.ids) {
       const ex = w2.extraById.get(id);
@@ -23884,6 +23990,22 @@ var GarageSystem = class {
       }
     }
     return best;
+  }
+  // standing at the desk with the computer in one of your houses: { o, p, x, y, z, yaw, w, h } (the screen in the world, facing you) or null
+  pcNear(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec), [lx, lz] = this.toLocal(o, x, z);
+      for (const p of L.props) {
+        if (!p.pc || !p.scr) continue;
+        const S2 = p.scr, dep = (lz - S2.back) * S2.d;
+        if (Math.abs(lx - S2.x) < 0.95 && dep > 0.4 && dep < 1.7 && Math.abs(y - (o.y + p.y0)) < 1) {
+          const [wx, wz] = this.toWorld(o, S2.x, S2.z + S2.d * 4e-3);
+          return { o, p, x: wx, y: o.y + S2.y, z: wz, yaw: o.yaw + (S2.d < 0 ? Math.PI : 0), w: S2.w, h: S2.h };
+        }
+      }
+    }
+    return null;
   }
   // inside one of your own houses (to put the shopping away): the house, or null
   myHouseAt(x, z, y) {
@@ -23985,7 +24107,7 @@ var GarageSystem = class {
           }
           {
             const L = houseLayout(o2.rec);
-            if (L && w2.addInteriorK) {
+            if (L && !L.elev && w2.addInteriorK) {
               const [hx, hz] = this.toWorld(o2, (L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2);
               w2.addInteriorK(o2.key + ":house", hx, hz, o2.yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
             }
@@ -24472,8 +24594,13 @@ var GarageSystem = class {
   // the house on the side of the garage: small (5k, one storey) or big (25k, two storeys); left if there's room, otherwise right.
   // A small one can be swapped for a big one later (it's rebuilt bigger on the same side, if there's room).
   addHouse(id, big = false) {
+    if (big === "above") return this.addFlat(id);
     const g = this.mine.find((x) => x.i === id), c = this.c, o = this.objs.get("me:" + id);
     if (!g || !o) return;
+    if (g.h === 2) {
+      c.toast(`${g.n} already has a flat on the roof`);
+      return;
+    }
     const size = big ? 2 : 1, cost = big ? HOUSE_BIG : HOUSE_SMALL, W3 = HOUSE_W[size];
     if (g.h && houseSize(g) >= size) {
       c.toast(`${g.n} already has ${houseSize(g) === 2 ? "a big" : "a"} house`);
@@ -24517,6 +24644,35 @@ var GarageSystem = class {
     c.shake && c.shake(0.3);
     c.hudMsg && c.hudMsg(`${big ? "BIG HOUSE" : "HOUSE"} BUILT · −${cost.toLocaleString()}`, 2200);
     c.toast(`Your ${big ? "two-storey " : ""}house is up on the ${side < 0 ? "left" : "right"} of ${g.n} · walk in the front door`, 3200);
+    c.renderGarage && c.renderGarage();
+  }
+  // a flat on the garage roof, up a metal spiral staircase from the forecourt: for a garage squeezed in where there's no room beside it
+  addFlat(id) {
+    const g = this.mine.find((x) => x.i === id), c = this.c;
+    if (!g) return;
+    if (g.h) {
+      c.toast(g.h === 2 ? `${g.n} already has a flat on the roof` : `${g.n} already has a house beside it`);
+      return;
+    }
+    if (c.mode() !== "world" || c.spawning()) {
+      c.toast("Drive to your garage to build the flat");
+      return;
+    }
+    if (c.score() < HOUSE_ABOVE) {
+      c.toast(`The flat above the garage costs $${HOUSE_ABOVE.toLocaleString()}. You have $${Math.floor(c.score()).toLocaleString()} (cash + CashYou).`, 3e3);
+      c.audio && c.audio.beep && c.audio.beep(false);
+      return;
+    }
+    c.spend(HOUSE_ABOVE);
+    g.h = 2;
+    g.hs = 1;
+    this.save();
+    this.removeObj("me:" + id);
+    this.syncMine();
+    c.audio && c.audio.chime && c.audio.chime(7);
+    c.shake && c.shake(0.3);
+    c.hudMsg && c.hudMsg(`FLAT BUILT ON THE ROOF · −${HOUSE_ABOVE.toLocaleString()}`, 2200);
+    c.toast(`Your flat is up on the roof of ${g.n} · take the spiral stairs in front of the doors`, 3400);
     c.renderGarage && c.renderGarage();
   }
   addMailbox(id) {
@@ -24632,8 +24788,8 @@ var GarageSystem = class {
     const g = this.shop && this.mine.find((x) => "me:" + x.i === this.shop.id);
     if (!g) return '<p class="note">Drive into your garage to change the building.</p>';
     const can = this.c.mode() === "world" && !this.c.spawning(), pts = this.c.score();
-    const hz = houseSize(g), house = `<div class="cl-card gcard"><div class="ic">⌂</div><div class="tx"><b>House</b><small>${hz === 2 ? `A big two-storey house on the ${g.h < 0 ? "left" : "right"}: open-plan kitchen, dining and living room with a fireplace, stairs up to two bedrooms and a bathroom. Walk in the front door.` : hz === 1 ? `A small house on the ${g.h < 0 ? "left" : "right"}: kitchen, living room, bedroom and bathroom. Walk in the front door.` : `Built onto the side of the garage (left, or right if there's no room), and you can walk around inside. Small: one storey, kitchen, living room, bedroom, bathroom. Big: two storeys with stairs, open-plan downstairs, two bedrooms and a bathroom up.`}</small>
-      ${hz === 2 ? "" : `<div class="gx">${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" ${!can || pts < HOUSE_SMALL ? "disabled" : ""}>Small house · ${HOUSE_SMALL.toLocaleString()}</button>`}<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="1" ${!can || pts < HOUSE_BIG ? "disabled" : ""}>${hz ? "Swap for a big house" : "Big house"} · ${HOUSE_BIG.toLocaleString()}</button></div>`}</div></div>`;
+    const hz = houseSize(g), above = g.h === 2, house = `<div class="cl-card gcard"><div class="ic">⌂</div><div class="tx"><b>House</b><small>${above ? "A flat on the garage roof, up the metal spiral staircase in front of the doors: kitchen, living room, a bedroom with a desk and computer, and a bathroom, with a railed roof terrace round it." : hz === 2 ? `A big two-storey house on the ${g.h < 0 ? "left" : "right"}: open-plan kitchen, dining and living room with a fireplace, stairs up to two bedrooms (one with a desk and computer) and a bathroom. Walk in the front door.` : hz === 1 ? `A small house on the ${g.h < 0 ? "left" : "right"}: kitchen, living room, a bedroom with a desk and computer, and a bathroom. Walk in the front door.` : `Built onto the side of the garage (left, or right if there's no room), and you can walk around inside. Small: one storey, kitchen, living room, bedroom, bathroom. Big: two storeys with stairs, open-plan downstairs, two bedrooms and a bathroom up. Squeezed in? Build a flat on the roof instead, up a metal spiral staircase: it needs no room beside the garage.`}</small>
+      ${hz === 2 || above ? "" : `<div class="gx">${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" ${!can || pts < HOUSE_SMALL ? "disabled" : ""}>Small house · ${HOUSE_SMALL.toLocaleString()}</button>`}<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="1" ${!can || pts < HOUSE_BIG ? "disabled" : ""}>${hz ? "Swap for a big house" : "Big house"} · ${HOUSE_BIG.toLocaleString()}</button>${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="above" ${!can || pts < HOUSE_ABOVE ? "disabled" : ""}>Above the garage · ${HOUSE_ABOVE.toLocaleString()}</button>`}</div>`}</div></div>`;
     const mbox = `<div class="cl-card gcard"><div class="ic">📬</div><div class="tx"><b>Mailbox</b><small>${g.m ? "At the kerb. Things you order online (guns from Blick's website) are delivered here: the red flag goes up, walk over and open it" : `At the kerb${g.h ? " in front of the house" : ""}. Things you order online get delivered to it · ${MAILBOX_COST.toLocaleString()}`}</small>
       ${g.m ? "" : `<div class="gx"><button class="ghost sm" data-gar-mbox="${esc2(g.i)}" ${!can || pts < MAILBOX_COST ? "disabled" : ""}>Put up a mailbox · ${MAILBOX_COST.toLocaleString()}</button></div>`}</div></div>`;
     const payNote = `<p class="note">You have $${Math.floor(pts).toLocaleString()} to spend: the cash on you plus your CashYou balance. You don't need it in hand: whatever your cash doesn't cover comes straight out of CashYou.</p>`;
@@ -24809,7 +24965,7 @@ var GarageSystem = class {
   bindPanel(el, rerender) {
     el.querySelectorAll("[data-gar-build]").forEach((b) => b.onclick = () => this.start());
     el.querySelectorAll("[data-gar-floor]").forEach((b) => b.onclick = () => this.addFloor(b.dataset.garFloor));
-    el.querySelectorAll("[data-gar-house]").forEach((b) => b.onclick = () => this.addHouse(b.dataset.garHouse, b.dataset.big === "1"));
+    el.querySelectorAll("[data-gar-house]").forEach((b) => b.onclick = () => this.addHouse(b.dataset.garHouse, b.dataset.big === "above" ? "above" : b.dataset.big === "1"));
     el.querySelectorAll("[data-gar-mbox]").forEach((b) => b.onclick = () => this.addMailbox(b.dataset.garMbox));
     el.querySelectorAll("[data-gar-wall]").forEach((b) => b.onclick = () => {
       this.wallPick = b.dataset.garWall;
@@ -51095,7 +51251,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11h";
+var GAME_VER = "2026.12.11i";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -69704,6 +69860,7 @@ function shopOpen() {
   }
   if (foot && !orderSpot() && !tillSpot() && grocAct()) return true;
   if (foot && !orderSpot() && !tillSpot()) {
+    if (!vr.presenting && pcHere()) return pcOpen();
     if (bedHere()) return sleepStart();
     if (closetHere()) return closetOpen();
     if (kioskNear()) return caseStudioOpen();
@@ -69911,15 +70068,16 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? !vr.presenting && pcHere() ? "🖥️" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
-        const duf = ic === "🎒";
-        bb.classList.toggle("ico", duf);
+        const duf = ic === "🎒", pci = ic === "🖥️";
+        bb.classList.toggle("ico", duf || pci);
         bb.classList.toggle("ico-bag", duf);
-        bb.textContent = duf ? "" : ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.classList.toggle("ico-pc", pci);
+        bb.textContent = duf || pci ? "" : ic;
+        bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -77759,6 +77917,86 @@ addEventListener("keydown", (e) => {
     phoneScr.toggle();
   }
 });
+var pcHere = () => foot && !foot.anim && !foot.room && garage && garage.pcNear ? garage.pcNear(foot.x, foot.z, foot.y) : null;
+function pcOpen() {
+  if (!phoneOS || !phoneScr) return false;
+  try {
+    phoneScr.el.classList.add("pc");
+    if (phoneOS.app === "home" || phoneOS.app !== "travel") phoneOS.open("travel");
+    phoneScr.open();
+    Audio2.click();
+  } catch {
+  }
+  hudMsg("🖥️ YOUR COMPUTER", 1200);
+  return true;
+}
+var pcScr = null;
+var pcWas = false;
+var pcDown = false;
+function pcVRStep(dt, vrOn) {
+  const pc = vrOn && mode === "world" && pcHere();
+  if (!pc) {
+    if (pcScr) pcScr.visible = false;
+    if (pcWas) {
+      pcWas = false;
+      if (pcDown) {
+        pcDown = false;
+        phoneOS.up(-1, -1);
+      }
+    }
+    return false;
+  }
+  if (!pcScr) {
+    pcScr = new THREE69.Mesh(new THREE69.PlaneGeometry(1, 1), new THREE69.MeshBasicMaterial({ map: phoneOS.tex, toneMapped: false }));
+    pcScr.renderOrder = 2;
+    scene.add(pcScr);
+  }
+  pcScr.visible = true;
+  pcScr.position.set(pc.x, pc.y, pc.z);
+  pcScr.rotation.set(0, pc.yaw, 0);
+  pcScr.scale.set(pc.w, pc.h, 1);
+  pcScr.updateMatrixWorld(true);
+  if (!pcWas) {
+    pcWas = true;
+    try {
+      if (phoneOS.app !== "travel") phoneOS.open("travel");
+      Audio2.click();
+      vr.pulse(0.3, 30);
+    } catch {
+    }
+    hudMsg("🖥️ YOUR COMPUTER · TOUCH THE SCREEN", 2e3);
+  }
+  let best = null;
+  const v = new THREE69.Vector3();
+  for (const h of vr.hands || []) {
+    if (!h.src || h.phone) continue;
+    const tip = vr.poke ? vr.poke(h, v.clone()) : h.grip.getWorldPosition(v.clone());
+    const l = pcScr.worldToLocal(tip.clone());
+    if (Math.abs(l.x) > 0.56 || Math.abs(l.y) > 0.56 || l.z > 0.08 || l.z < -0.05) continue;
+    if (!best || l.z < best.l.z) best = { h, l };
+  }
+  const SWp = phoneOS.c.width, SHp = phoneOS.c.height;
+  if (!best) {
+    if (pcDown) {
+      pcDown = false;
+      phoneOS.up(-1, -1);
+    }
+    return true;
+  }
+  const x = (best.l.x + 0.5) * SWp, y = (0.5 - best.l.y) * SHp, pressed = pcDown ? best.l.z < 0.025 : best.l.z < 0.012;
+  phoneOS.cursor = { x, y, down: pressed };
+  phoneOS.dirty = true;
+  if (pressed && !pcDown) {
+    phoneOS.down(x, y);
+    try {
+      vr.pulse(0.35, 18, best.h.src.handedness);
+    } catch {
+    }
+  } else if (pressed) phoneOS.move(x, y);
+  else if (pcDown) phoneOS.up(x, y);
+  pcDown = pressed;
+  return true;
+}
 function phoneStep(dt) {
   if (!phoneOS) return;
   const playing = mode === "world" || mode === "story";
@@ -77772,7 +78010,9 @@ function phoneStep(dt) {
       console.warn("[overpass] VR phone:", e);
     }
   }
-  const showing = phoneScr && phoneScr.open_ || vrOn && phoneVR && phoneVR.state !== "hip";
+  const pcOn = pcVRStep(dt, vrOn);
+  const showing = phoneScr && phoneScr.open_ || vrOn && phoneVR && phoneVR.state !== "hip" || pcOn;
+  if (phoneScr && !phoneScr.open_ && phoneScr.el.classList.contains("pc")) phoneScr.el.classList.remove("pc");
   if (showing || vrOn && phoneOS.dirty) phoneOS.update(dt);
   else phoneOS.t += dt;
   const pb = $("#phoneBtn");
@@ -77908,7 +78148,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, vrTest: { pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
