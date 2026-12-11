@@ -51095,7 +51095,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11g";
+var GAME_VER = "2026.12.11h";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -69913,8 +69913,12 @@ function foodStep(dt) {
     if (bb) {
       const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
-      if (show2 && bb.textContent !== ic) {
-        bb.textContent = ic;
+      if (show2 && bb.dataset.ic !== ic) {
+        bb.dataset.ic = ic;
+        const duf = ic === "🎒";
+        bb.classList.toggle("ico", duf);
+        bb.classList.toggle("ico-bag", duf);
+        bb.textContent = duf ? "" : ic;
         bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
