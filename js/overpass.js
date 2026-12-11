@@ -11170,12 +11170,14 @@ var weapons_exports = {};
 __export(weapons_exports, {
   HAND_WEAPONS: () => HAND_WEAPONS,
   HOLD: () => HOLD,
+  ICON_IDS: () => ICON_IDS,
   MOUNTS: () => MOUNTS,
   WEAPONS: () => WEAPONS,
   WeaponFX: () => WeaponFX,
   cleanWeaponCfg: () => cleanWeaponCfg,
   handById: () => handById,
   handGunModel: () => handGunModel,
+  iconUrl: () => iconUrl,
   loadArsenal: () => loadArsenal,
   loadPack: () => loadPack,
   saveArsenal: () => saveArsenal,
@@ -11452,7 +11454,7 @@ function rng7(seed2) {
   let s = seed2 >>> 0 || 1;
   return () => (s = s * 16807 % 2147483647) / 2147483647;
 }
-var WEAPONS, HAND_WEAPONS, handById, weaponById, PACK, HOLD, MOUNTS, num3, KEY7, MAT4, mats6, _b3, _m42, _inv, BMAX, WeaponFX;
+var WEAPONS, HAND_WEAPONS, ICON_IDS, iconUrl, handById, weaponById, PACK, HOLD, MOUNTS, num3, KEY7, MAT4, mats6, _b3, _m42, _inv, BMAX, WeaponFX;
 var init_weapons = __esm({
   "js/weapons.js"() {
     init_fxpool();
@@ -11487,6 +11489,8 @@ var init_weapons = __esm({
       { id: "uzi", name: "Uzi", price: 0, loot: true, fx: "mg", cd: 0.075, dmg: 3.5, speed: 270, life: 0.65, spread: 0.04, auto: true, desc: "Found in a dumpster · hold to spray" },
       { id: "tec9", name: "TEC-9", price: 0, loot: true, fx: "mg", cd: 0.11, dmg: 4.5, speed: 270, life: 0.7, spread: 0.035, auto: true, desc: "Found in a dumpster · hold to fire" }
     ];
+    ICON_IDS = /* @__PURE__ */ new Set(["revolver", "deagle", "pump", "kalash", "tec9", "bat", "sawnoff", "rpg"]);
+    iconUrl = (id) => ICON_IDS.has(id) ? `icons/weapons/${id}.png` : "";
     handById = (id) => HAND_WEAPONS.find((w2) => w2.id === id) || null;
     weaponById = (id) => WEAPONS.find((w2) => w2.id === id) || HAND_WEAPONS.find((w2) => w2.id === id && !w2.melee && !w2.bomb) || null;
     PACK = "osm.pack.v1";
@@ -40391,7 +40395,7 @@ var PhoneWeb = class {
         B2.push({ h: h + 12, hits: [[30, 0, 480, h, fn]], draw: (y) => {
           this.rr(30, y, 480, h, 18, S2.card);
           this.rr(46, y + 16, 60, 60, 14, "#2a2a30");
-          this.t(w2.icon, 76, y + 58, 30, "#fff", 56, "center", 400);
+          if (!(this.os.picDraw && this.os.picDraw(w2.pic, 76, y + 46, 54))) this.t(w2.icon, 76, y + 58, 30, "#fff", 56, "center", 400);
           this.t(w2.name, 122, y + 40, 24, S2.ink, 370, "left", 800);
           this.t(w2.desc, 122, y + 66, 17, S2.sub, 370, "left", 500);
           const lab = w2.own ? "Yours ✓" : w2.coming ? "On its way to your mailbox 📬" : conf ? "Tap again to order" : `Order · ${w2.price.toLocaleString()}`;
@@ -41832,7 +41836,7 @@ var PhoneOS = class {
     for (const m of W3.menu) {
       const can = m.own || !!W3.where && W3.score >= m.price;
       this.card(20, y, 500, 88, 0.5);
-      this.txt(m.icon, 54, y + 58, 38, "#fff", 60, "center", 400);
+      if (!this.picDraw(m.pic, 54, y + 44, 64)) this.txt(m.icon, 54, y + 58, 38, "#fff", 60, "center", 400);
       this.txt(m.name, 92, y + 38, 23, "#fff", 260, "left", 800);
       this.txt(m.desc, 92, y + 68, 17, "rgba(255,255,255,.6)", 260, "left", 600);
       this.btn(372, y + 14, 134, 60, m.own ? m.on ? "Put away" : "Hold" : `${m.price}`, () => {
@@ -41841,6 +41845,25 @@ var PhoneOS = class {
       }, bc, 24, can);
       y += 96;
     }
+  }
+  // a picture (by url) centred on cx, cy, fitted in a size x size box; false while it's loading or if there isn't one
+  picDraw(url, cx, cy2, size) {
+    if (!url) return false;
+    const C2 = this._pics || (this._pics = /* @__PURE__ */ new Map());
+    let p = C2.get(url);
+    if (!p) {
+      p = { im: new Image(), ok: false };
+      C2.set(url, p);
+      p.im.onload = () => {
+        p.ok = true;
+        this.dirty = true;
+      };
+      p.im.src = url;
+    }
+    if (!p.ok) return false;
+    const k = size / Math.max(p.im.width, p.im.height), w2 = p.im.width * k, h = p.im.height * k;
+    this.g.drawImage(p.im, cx - w2 / 2, cy2 - h / 2, w2, h);
+    return true;
   }
   // Stash: the cocaine you've taken. Where it is (your bag, the van you're in, your garages), the GPS to the police or your garage,
   // stashing it at / taking it out of a garage you're standing at, and a buyer to sell it to (better money than the police pay)
@@ -50189,7 +50212,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10t";
+var GAME_VER = "2026.12.10u";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -56320,7 +56343,7 @@ function handHtml() {
     const own = pack.own.includes(w2.id), on = pack.eq === w2.id;
     if (w2.bomb) return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic">🧨</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${pack.bombs | 0} in your pocket</small>
       <div class="av-actions">${own && pack.bombs > 0 ? `<button class="${on ? "cta" : "ghost"} sm" data-hw-eq="${w2.id}">${on ? "In your hand" : "Hold"}</button>` : ""}<button class="cta sm" data-hw-buy="${w2.id}" ${wallet() < w2.price ? "disabled" : ""}>Buy 5 · ${w2.price.toLocaleString()}</button></div></div></div>`;
-    return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic">${WICON[w2.id] || "🔫"}</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${st(w2)}</small>
+    return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic">${wIcoHtml(w2.id)}</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${st(w2)}</small>
       <div class="av-actions">${own ? `<button class="${on ? "cta" : "ghost"} sm" data-hw-eq="${w2.id}">${on ? "In your hand" : "Hold"}</button>` : `<button class="cta sm" data-hw-buy="${w2.id}" ${wallet() < w2.price ? "disabled" : ""}>Buy · ${w2.price.toLocaleString()}</button>`}</div></div></div>`;
   }).join("");
   return `<div class="blk-head"><b>BLICK'S</b><span>THE COUNTER</span></div><p class="note">You have <b>$${wallet().toLocaleString()}</b> (cash, then CashYou). These are for carrying on foot (your car's guns stay on the car). ${matchMedia("(pointer:coarse)").matches ? "The attack button" : "Attack (<kbd>J</kbd>)"} fires or swings; tap the weapon box at the top to switch${vr.presenting ? "; in VR, the right trigger fires where your hand points" : ""}.</p><div class="gsec">${rows}</div>`;
@@ -62587,7 +62610,7 @@ function wpnHudStep() {
   const id = w2 ? w2.id : "fists", icon = w2 ? WICON[w2.id] || "🔫" : "👊", name = w2 ? w2.name : "Fists";
   if (el.dataset.w !== id) {
     el.dataset.w = id;
-    el.querySelector("b").textContent = icon;
+    el.querySelector("b").innerHTML = w2 ? wIcoHtml(w2.id) : icon;
     el.querySelector("small").textContent = name.toUpperCase();
     el.classList.toggle("fists", !w2);
   }
@@ -67008,7 +67031,14 @@ function clerkStep(dt) {
     b.classList.toggle("ico", !!pic);
     b.classList.toggle("ico-punch", pic === "ico-punch");
     b.classList.toggle("ico-cash", pic === "ico-cash");
-    if (b.textContent !== ic) b.textContent = ic;
+    const wimg = !r && !os && !(dn && dn.kind === "bomb") && fw && WPN.iconUrl ? WPN.iconUrl(fw.id) : "";
+    const key = wimg || ic;
+    if (b.dataset.ic !== key) {
+      b.dataset.ic = key;
+      if (wimg) b.innerHTML = wIcoHtml(fw.id);
+      else b.textContent = ic;
+    }
+    b.classList.toggle("wpn-pic", !!wimg);
   }
   const tch = matchMedia("(pointer:coarse)").matches;
   if (dn && W2.denHint !== dn.p.key + dn.kind) {
@@ -67028,6 +67058,10 @@ function footJump() {
 var pack = WPN.loadPack ? WPN.loadPack() : { own: [], eq: "" };
 var footWeapon = () => pack.eq && pack.own.includes(pack.eq) && WPN.handById ? WPN.handById(pack.eq) : null;
 var WICON = { mg: "🔫", shot: "💥", rocket: "🚀", rail: "⚡", mine: "💣", bat: "🏏", pistol: "🔫", smg: "🔫", pump: "💥", rifle: "🎯", rpg: "🚀", uzi: "🔫", tec9: "🔫", knife: "🔪", machete: "🗡️", revolver: "🔫", deagle: "🔫", sawnoff: "💥", auto12: "💥", carbine: "🔫", kalash: "🔫", lmg: "🔫", sniper: "🎯", gl: "💣", minigun: "🔫", sticky: "🧨" };
+var wIcoHtml = (id) => {
+  const u = WPN.iconUrl && WPN.iconUrl(id);
+  return u ? `<img class="wpn-img" src="${u}" alt="" draggable="false">` : WICON[id] || "🔫";
+};
 function cycleFootWeapon() {
   const list = ["", ...pack.own], cur = pack.eq || "", i = list.indexOf(cur);
   pack.eq = list[(i + 1) % list.length];
@@ -75631,7 +75665,7 @@ var phoneApi = {
   score: () => wallet(),
   cash: () => Math.floor(W2.score || 0),
   atAtm: () => atmCanWithdraw(),
-  handWeapons: () => (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, icon: WICON[w2.id] || "🔫", own: pack.own.includes(w2.id), coming: mailOrders.list.some((o) => o.id === w2.id) })),
+  handWeapons: () => (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, icon: WICON[w2.id] || "🔫", pic: WPN.iconUrl ? WPN.iconUrl(w2.id) : "", own: pack.own.includes(w2.id), coming: mailOrders.list.some((o) => o.id === w2.id) })),
   orderHand: (id) => orderToMailbox(id),
   hasMailbox: () => !!(garage && garage.hasMailbox()),
   settings: () => [
@@ -75726,7 +75760,7 @@ var phoneApi = {
       bag: 0,
       pending: 0,
       serving: false,
-      menu: (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot || pack.own.includes(w2.id)).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, icon: WICON[w2.id] || "🔫", own: pack.own.includes(w2.id), on: pack.eq === w2.id, desc: pack.own.includes(w2.id) ? pack.eq === w2.id ? "In your hand · tap to put away" : "Yours · tap to hold" : w2.desc }))
+      menu: (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot || pack.own.includes(w2.id)).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, icon: WICON[w2.id] || "🔫", pic: WPN.iconUrl ? WPN.iconUrl(w2.id) : "", own: pack.own.includes(w2.id), on: pack.eq === w2.id, desc: pack.own.includes(w2.id) ? pack.eq === w2.id ? "In your hand · tap to put away" : "Yours · tap to hold" : w2.desc }))
     };
     const o = orderSpot(), t2 = !o && tillSpot(), sp2 = !o && foot ? shopAt(foot.x, foot.z, 0.2) : null, k = sp2 && (sp2.p.kind === "babka" || sp2.p.kind === "fuel") ? sp2.p.kind : null;
     if (sp2 && sp2.p.kind === "store32") return {
