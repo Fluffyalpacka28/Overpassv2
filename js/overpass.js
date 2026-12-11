@@ -11489,7 +11489,7 @@ var init_weapons = __esm({
       { id: "uzi", name: "Uzi", price: 0, loot: true, fx: "mg", cd: 0.075, dmg: 3.5, speed: 270, life: 0.65, spread: 0.04, auto: true, desc: "Found in a dumpster · hold to spray" },
       { id: "tec9", name: "TEC-9", price: 0, loot: true, fx: "mg", cd: 0.11, dmg: 4.5, speed: 270, life: 0.7, spread: 0.035, auto: true, desc: "Found in a dumpster · hold to fire" }
     ];
-    ICON_IDS = /* @__PURE__ */ new Set(["revolver", "deagle", "pump", "kalash", "tec9", "bat", "sawnoff", "rpg"]);
+    ICON_IDS = /* @__PURE__ */ new Set(["revolver", "deagle", "pump", "kalash", "tec9", "bat", "sawnoff", "rpg", "uzi", "pistol"]);
     iconUrl = (id) => ICON_IDS.has(id) ? `icons/weapons/${id}.png` : "";
     handById = (id) => HAND_WEAPONS.find((w2) => w2.id === id) || null;
     weaponById = (id) => WEAPONS.find((w2) => w2.id === id) || HAND_WEAPONS.find((w2) => w2.id === id && !w2.melee && !w2.bomb) || null;
@@ -50212,7 +50212,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10u";
+var GAME_VER = "2026.12.10v";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
