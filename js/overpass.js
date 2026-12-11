@@ -51095,7 +51095,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11f";
+var GAME_VER = "2026.12.11g";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -70287,7 +70287,7 @@ function pocketUiStep() {
     if (pocketEl && !pocketEl.hidden) pocketPick(false);
     return;
   }
-  const lab = food.held ? '🎒<small class="in">⤵</small>' : `🎒<small>${food.pocket.length}</small>`;
+  const lab = food.held ? '<small class="in">⤵</small>' : `<small>${food.pocket.length}</small>`;
   if (b.dataset.l !== lab) {
     b.dataset.l = lab;
     b.innerHTML = lab;
@@ -77826,7 +77826,7 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { mpTest: { payPlayer, payMsg, boomMsg, tellerMsg, tellerHit, tellerTargets, remoteFireSync, railSchedule, friendSpot, railRoutes, railByWay, clerks, get bank() {
+window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMsg, tellerMsg, tellerHit, tellerTargets, remoteFireSync, railSchedule, friendSpot, railRoutes, railByWay, clerks, get bank() {
   return bankPts;
 }, set bank(v) {
   bankPts = v;
