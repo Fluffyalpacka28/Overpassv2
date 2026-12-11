@@ -11169,6 +11169,7 @@ void main(){
 var weapons_exports = {};
 __export(weapons_exports, {
   HAND_WEAPONS: () => HAND_WEAPONS,
+  HOLD: () => HOLD,
   MOUNTS: () => MOUNTS,
   WEAPONS: () => WEAPONS,
   WeaponFX: () => WeaponFX,
@@ -11451,7 +11452,7 @@ function rng7(seed2) {
   let s = seed2 >>> 0 || 1;
   return () => (s = s * 16807 % 2147483647) / 2147483647;
 }
-var WEAPONS, HAND_WEAPONS, handById, weaponById, PACK, MOUNTS, num3, KEY7, MAT4, mats6, _b3, _m42, _inv, BMAX, WeaponFX;
+var WEAPONS, HAND_WEAPONS, handById, weaponById, PACK, HOLD, MOUNTS, num3, KEY7, MAT4, mats6, _b3, _m42, _inv, BMAX, WeaponFX;
 var init_weapons = __esm({
   "js/weapons.js"() {
     init_fxpool();
@@ -11489,6 +11490,21 @@ var init_weapons = __esm({
     handById = (id) => HAND_WEAPONS.find((w2) => w2.id === id) || null;
     weaponById = (id) => WEAPONS.find((w2) => w2.id === id) || HAND_WEAPONS.find((w2) => w2.id === id && !w2.melee && !w2.bomb) || null;
     PACK = "osm.pack.v1";
+    HOLD = {
+      smg: { fg: 0.14 },
+      pump: { fg: 0.32 },
+      rifle: { fg: 0.26 },
+      rpg: { fg: 0.3, shoulder: 1 },
+      sawnoff: { fg: 0.15 },
+      auto12: { fg: 0.3 },
+      carbine: { fg: 0.24 },
+      kalash: { fg: 0.24 },
+      lmg: { fg: 0.3 },
+      minigun: { fg: 0.1 },
+      sniper: { fg: 0.3 },
+      gl: { fg: 0.3 },
+      tec9: { fg: 0.08 }
+    };
     MOUNTS = [["roof", "Roof"], ["hood", "Hood"], ["twin", "Twin sides"]];
     num3 = (v, a, b, d) => {
       v = +v;
@@ -50173,7 +50189,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10s";
+var GAME_VER = "2026.12.10t";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -67035,16 +67051,44 @@ function dropGun(d) {
   });
   d.gunProp = null;
 }
-function holdGun(d, id, hp) {
+function holdGun(d, id, hp, aim, hp2) {
   if (d.gunProp && d.gunProp.userData.id !== id) dropGun(d);
   if (!id || !WPN.handGunModel) return;
-  if (!d.gunProp) {
-    d.gunProp = WPN.handGunModel(id);
-    d.g.children[0].add(d.gunProp);
+  if (!d.gunProp) d.gunProp = WPN.handGunModel(id);
+  const w2 = WPN.handById ? WPN.handById(id) : null, ranged = !!w2 && !w2.melee && !w2.bomb, hand = d.arms && d.arms[0] && d.arms[0].hand, g = d.gunProp;
+  if (aim === void 0) aim = !!(hp && hp2 && hp.y > -0.42 && hp2.y > -0.42 && hp.z > 0.1 && hp2.z > 0.1);
+  if (ranged && aim || !hand) {
+    const body = d.g.children[0], sc2 = body.scale.x || 1;
+    if (g.parent !== body) body.add(g);
+    g.position.copy(hp).multiplyScalar(1 / sc2);
+    g.rotation.set(0, 0, 0);
+    g.scale.setScalar(1);
+  } else {
+    if (g.parent !== hand) hand.add(g);
+    const hs = hand.scale.x || 1;
+    g.scale.setScalar(1 / hs);
+    g.position.set(0, 0.03, -0.01);
+    const H2 = WPN.HOLD && WPN.HOLD[id] || null;
+    g.rotation.set(id === "bat" ? 0.6 : H2 && H2.shoulder ? -1.15 : H2 ? -0.75 : ranged ? -0.25 : 0, 0, 0);
   }
-  const sc2 = d.g.children[0].scale.x || 1;
-  d.gunProp.position.copy(hp).multiplyScalar(1 / sc2);
 }
+function aimHands(id, T3) {
+  const H2 = WPN.HOLD && WPN.HOLD[id] || null;
+  if (H2 && H2.shoulder) {
+    T3[0].set(-0.15, -0.31, 0.1);
+    T3[1].set(-0.13, -0.3, Math.min(0.42, 0.1 + H2.fg));
+  } else if (H2) {
+    T3[0].set(-0.1, -0.3, 0.22);
+    T3[1].set(-0.085, -0.335, Math.min(0.44, 0.22 + H2.fg));
+  } else {
+    T3[0].set(-0.07, -0.26, 0.5);
+    T3[1].set(-0.045, -0.3, 0.46);
+  }
+}
+var footAiming = () => {
+  const w2 = footWeapon();
+  return !!(w2 && !w2.melee && (foot.gunT > 0 || !w2.bomb && !vr.presenting && (touchKeys.fAtk || keys.KeyJ || keys.Enter || performance.now() - (W2.footShotAt || 0) < 3500)));
+};
 var vrGun = null;
 var _vgQ = new THREE68.Quaternion();
 var _vgF = new THREE68.Quaternion().setFromAxisAngle(new THREE68.Vector3(0, 1, 0), Math.PI);
@@ -67373,8 +67417,8 @@ function footBody(dt) {
     d.view(false, false);
   }
   const h = foot.body ?? foot.yaw;
-  const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, !!footWeapon() && foot.gunT > 0);
-  if (foot.sneak && !foot.mel && !(footWeapon() && foot.gunT > 0) && (foot.crouch || 0) > 0.05) {
+  const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, footAiming() ? footWeapon().id : false);
+  if (foot.sneak && !foot.mel && !footAiming() && (foot.crouch || 0) > 0.05) {
     const k = Math.min(1, foot.crouch / 0.42), a = Math.sin(foot.ph) * 0.07 * Math.min(1, foot.sp / 1.1);
     _wa2[0].lerp(_fk2.set(-0.26, -0.62, 0.3 - a), k);
     _wa2[1].lerp(_fk2.set(0.26, -0.62, 0.3 + a), k);
@@ -67399,7 +67443,7 @@ function footBody(dt) {
   }
   {
     const hw = footWeapon();
-    holdGun(d, hw && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0]);
+    holdGun(d, hw && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], footAiming() && !foot.mel);
   }
   if (foot.atm) {
     holdGun(d, null, _wa2[0]);
@@ -69390,8 +69434,7 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn) {
       lean = -0.12 * ext;
     }
   } else if (gun) {
-    _wa2[0].set(-0.08, -0.25, 0.55);
-    _wa2[1].set(0.02, -0.27, 0.45);
+    aimHands(typeof gun === "string" ? gun : "pistol", _wa2);
     lean = Math.min(lean, 0.06);
   }
   if (kick > 0) {
@@ -69607,7 +69650,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
     if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2));
     const gi = vp[14] | 0, hw = gi > 0 && !it && WPN.HAND_WEAPONS ? WPN.HAND_WEAPONS[gi - 1] : null;
-    if (hw || d.gunProp) holdGun(d, hw ? hw.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2));
+    if (hw || d.gunProp) holdGun(d, hw ? hw.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2), void 0, T3[1]);
   }
   {
     const pk = vp[12] || 0;
