@@ -110,8 +110,8 @@ function mergeStatic(root) {
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE2.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute("uv", new THREE2.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    const key = o.material;
-    (groups.get(key) || groups.set(key, []).get(key)).push({ g, tag: o.userData.tag });
+    const key2 = o.material;
+    (groups.get(key2) || groups.set(key2, []).get(key2)).push({ g, tag: o.userData.tag });
     drop.push(o);
   });
   for (const o of drop) o.parent.remove(o);
@@ -948,12 +948,12 @@ function trackCarMat(m) {
   return reg(m, m.userData.envK ?? 1);
 }
 function mat(color2, opts = {}) {
-  const key = color2 + JSON.stringify(opts);
-  if (!mats2[key]) {
+  const key2 = color2 + JSON.stringify(opts);
+  if (!mats2[key2]) {
     const { envK = 0.6, ...o } = opts;
-    mats2[key] = reg(new THREE3.MeshStandardMaterial({ color: color2, roughness: 0.55, metalness: 0.1, ...o }), envK);
+    mats2[key2] = reg(new THREE3.MeshStandardMaterial({ color: color2, roughness: 0.55, metalness: 0.1, ...o }), envK);
   }
-  return mats2[key];
+  return mats2[key2];
 }
 function makePaint(color2) {
   const m = reg(new THREE3.MeshPhysicalMaterial({ color: color2, roughness: 0.3, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }), 1);
@@ -1029,9 +1029,9 @@ function crumple(carMesh, d, F2, R5) {
   const ud = carMesh.userData, body = ud.body;
   if (!body) return;
   const C2 = ud.crumple || (ud.crumple = { list: [], key: "", ck: null });
-  const key = d < 0.02 ? "0" : [Math.round(d * 20), Math.round(F2 * 20), Math.round(R5 * 20)].join(","), ck = (ud.customKey || "") + "|" + (ud.model || "");
-  if (key === C2.key && ck === C2.ck) return;
-  if (ck !== C2.ck || key === "0") {
+  const key2 = d < 0.02 ? "0" : [Math.round(d * 20), Math.round(F2 * 20), Math.round(R5 * 20)].join(","), ck = (ud.customKey || "") + "|" + (ud.model || "");
+  if (key2 === C2.key && ck === C2.ck) return;
+  if (ck !== C2.ck || key2 === "0") {
     for (const e of C2.list) {
       if (e.o.geometry === e.g) {
         e.o.geometry = e.g0;
@@ -1040,9 +1040,9 @@ function crumple(carMesh, d, F2, R5) {
     }
     C2.list = [];
   }
-  C2.key = key;
+  C2.key = key2;
   C2.ck = ck;
-  if (key === "0") return;
+  if (key2 === "0") return;
   if (!C2.list.length) {
     body.updateMatrixWorld(true);
     const inv = new THREE3.Matrix4().copy(body.matrixWorld).invert();
@@ -1167,11 +1167,11 @@ function setDamage(car, d, front = 0, rear = 0) {
     b.o.position.y = b.y - sag * 0.12;
   }
 }
-function cached(key, fn) {
-  let g = geoCache.get(key);
+function cached(key2, fn) {
+  let g = geoCache.get(key2);
   if (!g) {
     g = fn();
-    geoCache.set(key, g);
+    geoCache.set(key2, g);
   }
   return g;
 }
@@ -1263,8 +1263,8 @@ function densify(pts, maxL) {
 }
 function extrudeSide(pts, width, material, bevel = 0.08, opts = {}) {
   const o = { ...material.userData.glass ? CABO[CUR] || CABD : BODYO[CUR] || BODYD, ...opts };
-  const key = JSON.stringify([pts, width, bevel, o, !!material.userData.glass]);
-  const geo3 = cached("body" + key, () => {
+  const key2 = JSON.stringify([pts, width, bevel, o, !!material.userData.glass]);
+  const geo3 = cached("body" + key2, () => {
     let p = o.smooth ? chaikin(pts, o.smooth) : pts.slice();
     p = densify(p, 0.4);
     const sh = new THREE3.Shape();
@@ -2653,7 +2653,7 @@ async function testModel(ext, buf) {
   if (!n) throw new Error("No meshes found in that file");
   return n;
 }
-function applyModel(carMesh, tpl, rot = 0, key = "") {
+function applyModel(carMesh, tpl, rot = 0, key2 = "") {
   clearModel(carMesh);
   const ud = carMesh.userData, body = ud.body;
   carMesh.updateMatrixWorld(true);
@@ -2693,7 +2693,7 @@ function applyModel(carMesh, tpl, rot = 0, key = "") {
     ud.hiddenStock.push(ch);
   });
   body.add(holder);
-  ud.customKey = key;
+  ud.customKey = key2;
   ud.customHolder = holder;
   try {
     glbDamage(carMesh, holder);
@@ -2714,7 +2714,7 @@ function clearModel(carMesh) {
   ud.customHolder = null;
   ud.customKey = "";
 }
-function applyWheels(carMesh, tpl, m, key) {
+function applyWheels(carMesh, tpl, m, key2) {
   const ud = carMesh.userData;
   clearWheels(carMesh);
   if (!ud.wheels) return;
@@ -2753,7 +2753,7 @@ function applyWheels(carMesh, tpl, m, key) {
     w2.spin.add(g);
     ud.wheelG.push(g);
   }
-  ud.wheelKey = key;
+  ud.wheelKey = key2;
 }
 function clearWheels(carMesh) {
   const ud = carMesh.userData;
@@ -2787,7 +2787,7 @@ function skinTexture(h, dataUrl) {
   skinTex.set(h, t2);
   return t2;
 }
-function applySkin(carMesh, tex4, scale = 1, key = "") {
+function applySkin(carMesh, tex4, scale = 1, key2 = "") {
   const p = carMesh.userData.paint;
   if (!p) return;
   if (!carMesh.userData.baseColor) carMesh.userData.baseColor = p.color.getStyle();
@@ -2803,7 +2803,7 @@ function applySkin(carMesh, tex4, scale = 1, key = "") {
   p.color.set("#ffffff");
   p.flatShading = false;
   p.needsUpdate = true;
-  carMesh.userData.skinKey = key;
+  carMesh.userData.skinKey = key2;
 }
 function clearSkin(carMesh, color2) {
   const p = carMesh.userData.paint;
@@ -3104,13 +3104,13 @@ function irisTexture(hex2) {
   return t2;
 }
 function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
-  const P = faceParams(look), key = JSON.stringify([look.b, look.face || {}, fast]);
+  const P = faceParams(look), key2 = JSON.stringify([look.b, look.face || {}, fast]);
   const own = [], O = (x) => {
     x.userData.own = true;
     own.push(x);
     return x;
   };
-  let geo3 = fast ? null : geoCache2.get(key);
+  let geo3 = fast ? null : geoCache2.get(key2);
   if (!geo3) {
     geo3 = fast ? new THREE5.SphereGeometry(1, 80, 60) : new THREE5.SphereGeometry(1, 128, 96);
     const pos = geo3.attributes.position, o = {};
@@ -3122,10 +3122,10 @@ function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
     if (fast) O(geo3);
     else {
       if (geoCache2.size > 24) geoCache2.clear();
-      geoCache2.set(key, geo3);
+      geoCache2.set(key2, geo3);
     }
   }
-  const tkey = key + skinHex + hairHex + look.beard;
+  const tkey = key2 + skinHex + hairHex + look.beard;
   let tex4 = fast ? null : texCache.get(tkey);
   if (!tex4) {
     tex4 = skinTexture2(P, skinHex, hairHex, look, fast);
@@ -3190,8 +3190,8 @@ function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
   return { own, fast, P, C: C2, scale: [P.Rx / 0.09 * 1.05, P.Ry / 0.11 * 1.02, P.Rz / 0.1 * 1.09], mouthZ: frontZ(0, P.my + 9e-3, P), mouthY: C2 + P.my + 9e-3 };
 }
 function strandTextures(hex2, kind) {
-  const key = hex2 + kind;
-  let t2 = hairTexCache.get(key);
+  const key2 = hex2 + kind;
+  let t2 = hairTexCache.get(key2);
   if (t2) return t2;
   const W3 = 256, H2 = 256, base = new THREE5.Color().setHex(parseInt(hex2.slice(1), 16), THREE5.LinearSRGBColorSpace);
   const cc = document.createElement("canvas"), ca = document.createElement("canvas");
@@ -3226,7 +3226,7 @@ function strandTextures(hex2, kind) {
   }
   t2 = { map, alpha };
   if (hairTexCache.size > 24) hairTexCache.clear();
-  hairTexCache.set(key, t2);
+  hairTexCache.set(key2, t2);
   return t2;
 }
 function growth(x, y, z, P, b, jit) {
@@ -4595,11 +4595,11 @@ function buildDriver(look, opts = {}) {
   function syncParts(list) {
     let changed = false;
     for (const [id, , big, anchor] of PART_SLOTS) {
-      const a = list[id], ok = a && typeof a.data === "string" && a.h, key = ok ? String(a.h) + ":" + (a.m && a.m.ext || "") + (id === "head" ? ":" + cleanPart(a.m).fit : "") : "";
+      const a = list[id], ok = a && typeof a.data === "string" && a.h, key2 = ok ? String(a.h) + ":" + (a.m && a.m.ext || "") + (id === "head" ? ":" + cleanPart(a.m).fit : "") : "";
       let c = custom[id];
-      if (!c || c.key !== key) {
+      if (!c || c.key !== key2) {
         if (c && c.g) g.remove(c.g);
-        c = custom[id] = { key, g: null, on: 0 };
+        c = custom[id] = { key: key2, g: null, on: 0 };
         changed = true;
         if (ok) {
           const me = c, m0 = cleanPart(a.m);
@@ -4805,7 +4805,7 @@ var init_avatar = __esm({
 });
 
 // js/season.js
-function snowify(m, key, opts = {}) {
+function snowify(m, key2, opts = {}) {
   if (!m || m.userData.snowy) return m;
   const up = opts.up || [0.5, 0.8], grassy = !!opts.grassy, amt = opts.amt == null ? 1 : opts.amt;
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
@@ -4817,7 +4817,7 @@ function snowify(m, key, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + SNOW_VERT_DECL).replace("#include <project_vertex>", "#include <project_vertex>\n" + SNOW_VERT);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + SNOW_FRAG_DECL).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + snowFrag(up[0], up[1], grassy, amt));
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|snow-" + key;
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|snow-" + key2;
   m.needsUpdate = true;
   return m;
 }
@@ -4952,7 +4952,7 @@ float snNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
           else if (this.temp != null && this.temp > 2.5) this.acc = Math.max(0, this.acc - dt * Math.min(1, (this.temp - 2) / 8) / 300);
         }
         const T3 = on ? this.target(mode2) : NEUTRAL, k = 1 - Math.exp(-dt / 2.5), c = this.cur;
-        for (const key in c) c[key] += (T3[key] - c[key]) * k;
+        for (const key2 in c) c[key2] += (T3[key2] - c[key2]) * k;
         SEASON.uSnow.value = c.snow;
         SEASON.uBare.value = c.bare;
         SEASON.uAutumn.value = c.autumn;
@@ -11421,9 +11421,9 @@ function bounds2(mesh) {
   return box5;
 }
 function syncWeapon(mesh, cfg) {
-  const ud = mesh.userData, c = cleanWeaponCfg(cfg), key = JSON.stringify(c) + "|" + (ud.customKey || "") + "|" + (ud.model || "");
-  if (ud.weaponKey === key) return ud.weaponGroup || null;
-  ud.weaponKey = key;
+  const ud = mesh.userData, c = cleanWeaponCfg(cfg), key2 = JSON.stringify(c) + "|" + (ud.customKey || "") + "|" + (ud.model || "");
+  if (ud.weaponKey === key2) return ud.weaponGroup || null;
+  ud.weaponKey = key2;
   if (ud.weaponGroup) {
     ud.weaponGroup.parent && ud.weaponGroup.parent.remove(ud.weaponGroup);
     ud.weaponGroup.traverse((o) => o.geometry && o.geometry.dispose());
@@ -12325,8 +12325,8 @@ var init_police = __esm({
       // which road to take at the end of this one: the one whose far end gets closest to the target (with a little memory so they don't loop)
       pick(c, T3) {
         const s = c.seg, ex = c.dir > 0 ? s.x1 : s.x0, ez = c.dir > 0 ? s.z1 : s.z0, w2 = this.c.world, opts = [];
-        const key = Math.round(ex) + "," + Math.round(ez);
-        c.visited.set(key, this.t);
+        const key2 = Math.round(ex) + "," + Math.round(ez);
+        c.visited.set(key2, this.t);
         if (c.visited.size > 60) c.visited.clear();
         for (const o of w2.nearbySegs(ex, ez)) {
           if (o === s || !this.c.roadOk(o)) continue;
@@ -13019,14 +13019,14 @@ var init_scrapbook = __esm({
           if (!name) return;
           const region = a.state || a.region || a.province || a.county || "", country = a.country || "", cc = (a.country_code || "").toLowerCase();
           this.here = { cc, region, country, name };
-          const key = `${name}|${region}|${cc}`.toLowerCase();
+          const key2 = `${name}|${region}|${cc}`.toLowerCase();
           try {
-            this.o.onHere && this.o.onHere({ ...this.here, key, lat: +j.lat, lon: +j.lon });
+            this.o.onHere && this.o.onHere({ ...this.here, key: key2, lat: +j.lat, lon: +j.lon });
           } catch {
           }
-          if (this.cur === key) return;
-          this.cur = key;
-          let e = this.list.find((x) => x.key === key);
+          if (this.cur === key2) return;
+          this.cur = key2;
+          let e = this.list.find((x) => x.key === key2);
           if (e) {
             e.visits = (e.visits || 1) + 1;
             e.lastT = Date.now();
@@ -13034,7 +13034,7 @@ var init_scrapbook = __esm({
             this.render();
             return;
           }
-          e = { key, name, region, country, cc, lat: +lat.toFixed(4), lon: +lon.toFixed(4), t: Date.now(), lastT: Date.now(), visits: 1, img: "", desc: "", url: "" };
+          e = { key: key2, name, region, country, cc, lat: +lat.toFixed(4), lon: +lon.toFixed(4), t: Date.now(), lastT: Date.now(), visits: 1, img: "", desc: "", url: "" };
           this.list.unshift(e);
           this.save();
           await this.picture(e, j.extratags && j.extratags.wikipedia || "");
@@ -13102,8 +13102,8 @@ var init_scrapbook = __esm({
           this.refilling = false;
         }
       }
-      remove(key) {
-        this.list = this.list.filter((e) => e.key !== key);
+      remove(key2) {
+        this.list = this.list.filter((e) => e.key !== key2);
         this.save();
         this.render();
       }
@@ -13603,9 +13603,9 @@ var init_planes = __esm({
           p.mesh.rotation.z = Math.sin(this.t * 0.3 + p.x * 1e-3) * 0.04;
           p.flash = Math.max(0, (p.flash || 0) - dt);
           p.mesh.material = p.flash > 0 ? this.flashMat : this.mats;
-          const dKm = haversine(P.lat, P.lon, p.lat, p.lon), key = p.taggedPass ? "T" + Math.round(dKm / 5) : Math.round(dKm / 5) + "|" + Math.round(p.hp / 30);
-          if (key !== p.tagKey) {
-            p.tagKey = key;
+          const dKm = haversine(P.lat, P.lon, p.lat, p.lon), key2 = p.taggedPass ? "T" + Math.round(dKm / 5) : Math.round(dKm / 5) + "|" + Math.round(p.hp / 30);
+          if (key2 !== p.tagKey) {
+            p.tagKey = key2;
             const where = p.npc ? "NPC flight" : `real: ${dKm < 10 ? dKm.toFixed(1) : Math.round(dKm).toLocaleString()} km ${dirName(bearing(P.lat, P.lon, p.lat, p.lon))}`;
             drawTag(p.tag, p.taggedPass ? `${p.desc} · TAGGED` : p.desc, `${where}${p.taggedPass ? "" : ` · ${Math.max(0, Math.round(p.hp / HP * 100))}%`}`, p.taggedPass);
           }
@@ -14232,7 +14232,7 @@ void main() {
       update(dt, th, cam, mode2, on, inside) {
         this.t = (this.t + dt) % 900;
         const i = on ? this.info(mode2) : null, T3 = i || { rain: 0, snow: 0, cloud: 0, fog: 0, storm: 0 }, cur = this.cur, k = 1 - Math.exp(-dt / 6);
-        for (const key of ["rain", "snow", "cloud", "fog", "storm"]) cur[key] += (T3[key] - cur[key]) * k;
+        for (const key2 of ["rain", "snow", "cloud", "fog", "storm"]) cur[key2] += (T3[key2] - cur[key2]) * k;
         const n = this.now, ws = i && !i.forced && n ? Math.min(14, n.wind) : 3, b = ((i && !i.forced && n ? n.dir : 250) + 180) * Math.PI / 180;
         this.wind.lerp(new THREE65.Vector2(Math.sin(b) * ws * 0.5, -Math.cos(b) * ws * 0.5), k);
         const g = this.gloom = cl012(Math.max(cur.cloud * 0.5, cur.rain * 0.9, cur.snow * 0.6, cur.fog * 0.7, cur.storm));
@@ -14874,13 +14874,13 @@ var init_windmills = __esm({
         this.tiles.set(t2.key, rec);
       }
       build(s) {
-        const S2 = shared7(), W3 = this.world, y = W3.elev.at(s.x, s.z), key = Math.round(s.x) + "," + Math.round(s.z);
+        const S2 = shared7(), W3 = this.world, y = W3.elev.at(s.x, s.z), key2 = Math.round(s.x) + "," + Math.round(s.z);
         const root = new THREE67.Group();
         root.position.set(s.x, y, s.z);
         root.rotation.y = WIND_YAW;
         const body = new THREE67.Group();
         root.add(body);
-        const m = { x: s.x, y, z: s.z, kind: s.kind, key, root, body, hp: HP2, dead: false, ang: 0, spin: hash11(s.x, s.z) * 6.28, real: !!s.real };
+        const m = { x: s.x, y, z: s.z, kind: s.kind, key: key2, root, body, hp: HP2, dead: false, ang: 0, spin: hash11(s.x, s.z) * 6.28, real: !!s.real };
         if (s.kind === "turbine") {
           const hub = Math.max(30, Math.min(140, s.hub || 62 + hash11(s.z, s.x) * 22)), rd = Math.max(20, Math.min(170, s.rd || hub * 0.95));
           const t2 = new THREE67.Mesh(S2.tower, S2.white);
@@ -14926,7 +14926,7 @@ var init_windmills = __esm({
           m.hub = 12.6;
           m.barY = 17;
         }
-        if (this.dead.has(key)) {
+        if (this.dead.has(key2)) {
           m.dead = true;
           m.hp = 0;
           m.ang = Math.PI / 2 - 0.04;
@@ -17569,9 +17569,9 @@ function arrowLabel(dir) {
 }
 function drawSpeedPanel(sp2, setText, unit, active) {
   if (!sp2) return;
-  const key = setText + unit + active;
-  if (sp2.last === key) return;
-  sp2.last = key;
+  const key2 = setText + unit + active;
+  if (sp2.last === key2) return;
+  sp2.last = key2;
   const x = sp2.canvas.getContext("2d");
   x.fillStyle = "#05080c";
   x.fillRect(0, 0, 128, 64);
@@ -17587,8 +17587,8 @@ function drawSpeedPanel(sp2, setText, unit, active) {
 }
 var labels = {};
 function label(text, w2, h, color2 = "#e8ecf2") {
-  const key = text + color2;
-  let mat5 = labels[key];
+  const key2 = text + color2;
+  let mat5 = labels[key2];
   if (!mat5) {
     const c = document.createElement("canvas");
     c.width = 256;
@@ -17602,7 +17602,7 @@ function label(text, w2, h, color2 = "#e8ecf2") {
     const t2 = new THREE.CanvasTexture(c);
     t2.colorSpace = THREE.SRGBColorSpace;
     t2.anisotropy = 4;
-    mat5 = labels[key] = new THREE.MeshBasicMaterial({ map: t2, transparent: true, toneMapped: false, depthWrite: false });
+    mat5 = labels[key2] = new THREE.MeshBasicMaterial({ map: t2, transparent: true, toneMapped: false, depthWrite: false });
   }
   return new THREE.Mesh(new THREE.PlaneGeometry(w2, h), mat5);
 }
@@ -18426,8 +18426,8 @@ function applyInterior(ck, look) {
     if (!v || !v.f || v.f === "car") return orig;
     const tex4 = v.f === "plain" ? null : v.f === "pic" ? v.tex : finishTexture(v.f);
     if (v.f === "pic" && !tex4) return orig;
-    const [r, mt] = FIN[v.f] || FIN.plain, key = slot + (slot === "cabin" ? orig.uuid : "");
-    return made[key] || (made[key] = skinMat(v.c || "#ffffff", tex4, r, mt, v.s || 0.5));
+    const [r, mt] = FIN[v.f] || FIN.plain, key2 = slot + (slot === "cabin" ? orig.uuid : "");
+    return made[key2] || (made[key2] = skinMat(v.c || "#ffffff", tex4, r, mt, v.s || 0.5));
   };
   ck.group.traverse((o) => {
     if (!o.isMesh || o.userData.noSkin) return;
@@ -19650,7 +19650,7 @@ function extrasOf(fn, L) {
     DRY = false;
   }
 }
-function push(acc, key, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
+function push(acc, key2, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
   if (DRY) {
     geo3.dispose();
     return;
@@ -19672,15 +19672,15 @@ function push(acc, key, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
   _m.compose(_p, _q, _s2);
   g.applyMatrix4(_m);
   g.applyMatrix4(M2);
-  (acc[key] = acc[key] || []).push(g);
+  (acc[key2] = acc[key2] || []).push(g);
 }
-var bx = (acc, M2, w2, h, d, x, y, z, col3, ry = 0, key = "solid") => push(acc, key, new THREE9.BoxGeometry(w2, h, d), col3, M2, x, y, z, 0, ry, 0);
+var bx = (acc, M2, w2, h, d, x, y, z, col3, ry = 0, key2 = "solid") => push(acc, key2, new THREE9.BoxGeometry(w2, h, d), col3, M2, x, y, z, 0, ry, 0);
 var gl = (acc, M2, w2, h, d, x, y, z, col3, ry = 0) => push(acc, "glow", new THREE9.BoxGeometry(w2, h, d), col3, M2, x, y, z, 0, ry, 0);
-var cy = (acc, M2, r0, r1, h, x, y, z, col3, n = 10, key = "solid", rx = 0, rz = 0) => push(acc, key, new THREE9.CylinderGeometry(r1, r0, h, n), col3, M2, x, y, z, rx, 0, rz);
-var sp = (acc, M2, r, x, y, z, col3, key = "solid", sy = 1) => {
+var cy = (acc, M2, r0, r1, h, x, y, z, col3, n = 10, key2 = "solid", rx = 0, rz = 0) => push(acc, key2, new THREE9.CylinderGeometry(r1, r0, h, n), col3, M2, x, y, z, rx, 0, rz);
+var sp = (acc, M2, r, x, y, z, col3, key2 = "solid", sy = 1) => {
   const g = new THREE9.IcosahedronGeometry(r, 1);
   g.scale(1, sy, 1);
-  push(acc, key, g, col3, M2, x, y, z);
+  push(acc, key2, g, col3, M2, x, y, z);
 };
 function dec(acc, M2, k, w2, h, x, y, z, ry = 0, glow = false, u0 = 0, u1 = 1) {
   const r = DECOR[k];
@@ -20958,7 +20958,7 @@ var _q2 = new THREE10.Quaternion();
 var _e2 = new THREE10.Euler();
 var _s3 = new THREE10.Vector3(1, 1, 1);
 var _p2 = new THREE10.Vector3();
-function push2(acc, key, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
+function push2(acc, key2, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
   let g = geo3.index ? geo3.toNonIndexed() : geo3.clone();
   if (geo3.index) geo3.dispose();
   if (!g.attributes.uv) g.setAttribute("uv", new THREE10.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -20976,25 +20976,25 @@ function push2(acc, key, geo3, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
   _m2.compose(_p2, _q2, _s3);
   g.applyMatrix4(_m2);
   g.applyMatrix4(M2);
-  (acc[key] = acc[key] || []).push(g);
+  (acc[key2] = acc[key2] || []).push(g);
 }
-var B = (acc, key, M2, w2, h, d, x, y, z, color2, ry = 0, rz = 0) => push2(acc, key, new THREE10.BoxGeometry(w2, h, d), color2, M2, x, y, z, 0, ry, rz);
+var B = (acc, key2, M2, w2, h, d, x, y, z, color2, ry = 0, rz = 0) => push2(acc, key2, new THREE10.BoxGeometry(w2, h, d), color2, M2, x, y, z, 0, ry, rz);
 var AW2 = (acc, M2, w2, h, d, x, y, z, color2) => push2(acc, "solid", new THREE10.BoxGeometry(w2, h, d), color2, M2, x, y, z, 0.35, 0, 0);
-var PL = (acc, key, M2, w2, h, x, y, z, ry = 0, rx = 0) => push2(acc, key, new THREE10.PlaneGeometry(w2, h), "#ffffff", M2, x, y, z, rx, ry);
-function wLogo(acc, key, M2, cx, cy2, cz, s, color2, ry = 0) {
+var PL = (acc, key2, M2, w2, h, x, y, z, ry = 0, rx = 0) => push2(acc, key2, new THREE10.PlaneGeometry(w2, h), "#ffffff", M2, x, y, z, rx, ry);
+function wLogo(acc, key2, M2, cx, cy2, cz, s, color2, ry = 0) {
   const pts = [[-1, 0.8], [-0.5, -0.8], [0, 0.35], [0.5, -0.8], [1, 0.8]];
   for (let i = 0; i < 4; i++) {
     const [ax, ay] = pts[i], [bx2, by] = pts[i + 1], L = Math.hypot(bx2 - ax, by - ay) * s, ang = Math.atan2(by - ay, bx2 - ax);
     const mx = (ax + bx2) / 2 * s, my = (ay + by) / 2 * s, ox = Math.cos(ry) * mx, oz = -Math.sin(ry) * mx;
-    push2(acc, key, new THREE10.BoxGeometry(L + s * 0.22, s * 0.32, s * 0.3), color2, M2, cx + ox, cy2 + my, cz + oz, 0, ry, ang);
+    push2(acc, key2, new THREE10.BoxGeometry(L + s * 0.22, s * 0.32, s * 0.3), color2, M2, cx + ox, cy2 + my, cz + oz, 0, ry, ang);
   }
 }
-function crownLogo(acc, key, M2, cx, cy2, cz, s, color2, ry = 0) {
+function crownLogo(acc, key2, M2, cx, cy2, cz, s, color2, ry = 0) {
   const ox = (k) => [Math.cos(ry) * k, -Math.sin(ry) * k];
-  push2(acc, key, new THREE10.BoxGeometry(s * 2, s * 0.5, s * 0.3), color2, M2, cx, cy2, cz, 0, ry, 0);
+  push2(acc, key2, new THREE10.BoxGeometry(s * 2, s * 0.5, s * 0.3), color2, M2, cx, cy2, cz, 0, ry, 0);
   [-0.8, 0, 0.8].forEach((k, i) => {
     const [dx, dz] = ox(k * s);
-    push2(acc, key, new THREE10.BoxGeometry(s * 0.55, s * 0.55, s * 0.28), color2, M2, cx + dx, cy2 + s * (i === 1 ? 0.55 : 0.4), cz + dz, 0, ry, Math.PI / 4);
+    push2(acc, key2, new THREE10.BoxGeometry(s * 0.55, s * 0.55, s * 0.28), color2, M2, cx + dx, cy2 + s * (i === 1 ? 0.55 : 0.4), cz + dz, 0, ry, Math.PI / 4);
   });
 }
 function sliceLogo(acc, M2, cx, cy2, cz, s, ry = 0) {
@@ -22552,8 +22552,8 @@ var HCACHE = /* @__PURE__ */ new Map();
 function houseLayout(rec) {
   const hs = houseSize(rec);
   if (!hs) return null;
-  const key = rec.h + ":" + hs;
-  if (HCACHE.has(key)) return HCACHE.get(key);
+  const key2 = rec.h + ":" + hs;
+  if (HCACHE.has(key2)) return HCACHE.get(key2);
   const sd = rec.h, W3 = HOUSE_W[hs], x0 = sd < 0 ? -PW / 2 - W3 : PW / 2, x1 = x0 + W3, z0 = ZB0, z1 = ZF, fy = 0.15, wt = 0.2, S1 = 3.2;
   const up = hs === 2 ? fy + S1 + 0.2 : null, H2 = hs === 2 ? up + S1 : fy + S1, cx = (x0 + x1) / 2, doorX = hs === 2 ? x0 + W3 * 0.36 : cx, dw = 1.2;
   const L = { hs, sd, W: W3, x0, x1, z0, z1, fy, wt, H: H2, up, cx, doorX, walls: [], props: [], lamps: [], stairs: null, baths: [], closets: [] };
@@ -22668,7 +22668,7 @@ function houseLayout(rec) {
     pr("pantry", x0 + 10.65, x0 + 11.15, z0 + wt, z0 + wt + 0.62, F2, F2 + 2.1, true);
     L.baths.push({ x0: bx2 + 0.12, x1: x1 - wt, z0: z0 + wt, z1: bz, y: F2 }, { x0: mx + 0.12, x1: x1 - wt, z0: hz + 0.12, z1: z1 - wt, y: U3 });
   }
-  HCACHE.set(key, L);
+  HCACHE.set(key2, L);
   return L;
 }
 function houseFloor(L, lx, lz, ry) {
@@ -23711,51 +23711,51 @@ var GarageSystem = class {
     };
   }
   // the ground levelled for a garage: its pad, and with a house the house, its lawn and path too (so the ground meets it all, no step)
-  flatOf(key, x, z, yaw, rec, force = false) {
+  flatOf(key2, x, z, yaw, rec, force = false) {
     const w2 = this.c.world;
-    if (!rec || !rec.h) return w2.flattenPad(key, x, z, yaw, PW, PD, force);
+    if (!rec || !rec.h) return w2.flattenPad(key2, x, z, yaw, PW, PD, force);
     const L = houseLayout(rec), lx0 = Math.min(-PW / 2, L.x0 - 1.2), lx1 = Math.max(PW / 2, L.x1 + 1.2), lz0 = Math.min(-PD / 2, L.z0 - 1.2), lz1 = PD / 2;
     const [cx, cz] = this.toWorld({ x, z, yaw }, (lx0 + lx1) / 2, (lz0 + lz1) / 2);
-    return w2.flattenPad(key, cx, cz, yaw, lx1 - lx0, lz1 - lz0, force);
+    return w2.flattenPad(key2, cx, cz, yaw, lx1 - lx0, lz1 - lz0, force);
   }
-  addObj(key, rec, own, ownerName, anim = false) {
-    this.removeObj(key);
+  addObj(key2, rec, own, ownerName, anim = false) {
+    this.removeObj(key2);
     const w2 = this.c.world, [x, z] = this.pos(rec), yaw = rec.y || 0, g = buildExterior(rec, ownerName, this.texOf(rec, own));
-    const fl = this.flatOf(key, x, z, yaw, rec), y = fl ? fl.y : this.baseY(x, z, yaw);
+    const fl = this.flatOf(key2, x, z, yaw, rec), y = fl ? fl.y : this.baseY(x, z, yaw);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     if (anim) g.scale.y = 0.02;
     this.c.scene.add(g);
     const P = this.polys(x, z, yaw, rec), ids = [], hh = heightOf(floorsOf(rec)) + 0.6;
     P.house.forEach((h, i) => {
-      w2.addExtra({ id: `${key}:h${i}`, poly: h.poly, top: y + h.top, rt: h.top, ...h.bot != null ? { bot: y + h.bot, rb: h.bot } : {} });
-      ids.push(`${key}:h${i}`);
+      w2.addExtra({ id: `${key2}:h${i}`, poly: h.poly, top: y + h.top, rt: h.top, ...h.bot != null ? { bot: y + h.bot, rb: h.bot } : {} });
+      ids.push(`${key2}:h${i}`);
     });
     {
       const L = houseLayout(rec);
       if (L && w2.addInteriorK) {
         const [hx, hz] = this.toWorld({ x, z, yaw }, (L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2);
-        w2.addInteriorK(key + ":house", hx, hz, yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
+        w2.addInteriorK(key2 + ":house", hx, hz, yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
       }
     }
     P.mbox.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:m${i}`, poly, top: y + 1.4, rt: 1.4 });
-      ids.push(`${key}:m${i}`);
+      w2.addExtra({ id: `${key2}:m${i}`, poly, top: y + 1.4, rt: 1.4 });
+      ids.push(`${key2}:m${i}`);
     });
     P.walls.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:w${i}`, poly, top: y + hh, rt: hh });
-      ids.push(`${key}:w${i}`);
+      w2.addExtra({ id: `${key2}:w${i}`, poly, top: y + hh, rt: hh });
+      ids.push(`${key2}:w${i}`);
     });
     P.props.forEach((poly, i) => {
-      w2.addExtra({ id: `${key}:p${i}`, poly, top: y + 1.7, rt: 1.7 });
-      ids.push(`${key}:p${i}`);
+      w2.addExtra({ id: `${key2}:p${i}`, poly, top: y + 1.7, rt: 1.7 });
+      ids.push(`${key2}:p${i}`);
     });
-    w2.addExtra({ id: key + ":pad", poly: P.pad, noCollide: true });
-    ids.push(key + ":pad");
-    w2.addPaved(key, x, z, yaw, PW, PD);
+    w2.addExtra({ id: key2 + ":pad", poly: P.pad, noCollide: true });
+    ids.push(key2 + ":pad");
+    w2.addPaved(key2, x, z, yaw, PW, PD);
     w2.pruneTreesIn(P.pad);
-    const atm = this.addAtm(key, rec, x, z, y, yaw);
-    this.objs.set(key, { key, rec, own, ownerName, g, x, z, y, yaw, hh, flat: !!fl, ids, atm, anim: anim ? 0 : 1, sigName: this.sigOf(rec, ownerName, own) });
+    const atm = this.addAtm(key2, rec, x, z, y, yaw);
+    this.objs.set(key2, { key: key2, rec, own, ownerName, g, x, z, y, yaw, hh, flat: !!fl, ids, atm, anim: anim ? 0 : 1, sigName: this.sigOf(rec, ownerName, own) });
   }
   // pictures on the walls: mine come from this device, other players' arrive over the asset channel
   texOf(rec, own) {
@@ -23797,26 +23797,26 @@ var GarageSystem = class {
     }
   }
   // your own garages' cash machines join the town's ATMs (same card-in-the-slot walk-up, on a screen or in VR)
-  addAtm(key, rec, x, z, y, yaw) {
+  addAtm(key2, rec, x, z, y, yaw) {
     const w2 = this.c.world;
     if (!w2.atms) return null;
     const [ax, az] = this.toWorld({ x, z, yaw }, ATM_X(rec), ATM_Z);
-    const a = { key: "atm:garage:" + key, tile: null, garage: true, x: ax, z: az, y, yaw: yaw + Math.PI / 2, L: atmParts().L };
+    const a = { key: "atm:garage:" + key2, tile: null, garage: true, x: ax, z: az, y, yaw: yaw + Math.PI / 2, L: atmParts().L };
     w2.atms = w2.atms.filter((b) => b.key !== a.key);
     w2.atms.push(a);
     return a;
   }
-  removeObj(key) {
-    const o = this.objs.get(key);
+  removeObj(key2) {
+    const o = this.objs.get(key2);
     if (!o) return;
-    this.objs.delete(key);
+    this.objs.delete(key2);
     if (o.atm && this.c.world.atms) this.c.world.atms = this.c.world.atms.filter((b) => b !== o.atm);
     this.c.scene.remove(o.g);
     o.g.userData.dispose && o.g.userData.dispose();
     for (const id of o.ids) this.c.world.removeExtra(id);
-    this.c.world.removePaved(key);
-    this.c.world.unflattenPad(key);
-    if (this.c.world.removeInteriorK) this.c.world.removeInteriorK(key + ":house");
+    this.c.world.removePaved(key2);
+    this.c.world.unflattenPad(key2);
+    if (this.c.world.removeInteriorK) this.c.world.removeInteriorK(key2 + ":house");
   }
   rebuildAll() {
     for (const k of [...this.objs.keys()]) this.removeObj(k);
@@ -24172,8 +24172,8 @@ var GarageSystem = class {
     return true;
   }
   // ---------- the workshop (inside your garage) ----------
-  enter(key) {
-    const o = this.objs.get(key || this.insideId || this.nearO && this.nearO.key), c = this.c;
+  enter(key2) {
+    const o = this.objs.get(key2 || this.insideId || this.nearO && this.nearO.key), c = this.c;
     if (!o || !o.own) {
       c.toast("Drive to your garage first");
       return;
@@ -25033,13 +25033,13 @@ function applyCarLights(mesh, cfg) {
 }
 function syncCarLights(mesh, cfg) {
   if (cfg) cfg = cleanLights(cfg);
-  const ud = mesh.userData, key = cfgKey(cfg) + "|" + (ud.customKey || "") + "|" + (ud.model || "");
-  if (ud.lightKey === key) return;
+  const ud = mesh.userData, key2 = cfgKey(cfg) + "|" + (ud.customKey || "") + "|" + (ud.model || "");
+  if (ud.lightKey === key2) return;
   if (ud.lightKey === void 0 && !anyOn(cfg)) {
-    ud.lightKey = key;
+    ud.lightKey = key2;
     return;
   }
-  ud.lightKey = key;
+  ud.lightKey = key2;
   applyCarLights(mesh, cfg);
 }
 
@@ -25184,8 +25184,8 @@ var FlyClouds = class {
       for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
         const field = vnoise2(i * 0.22, j * 0.22, 5);
         if (hash2(i, j, 41) > cover * (0.35 + 1.3 * field)) continue;
-        const key = i + "," + j;
-        let C2 = this.cache.get(key);
+        const key2 = i + "," + j;
+        let C2 = this.cache.get(key2);
         if (!C2) {
           const bx2 = (i + 0.5 + (hash2(i, j, 42) - 0.5) * 0.7) * CELL, bz = (j + 0.5 + (hash2(i, j, 43) - 0.5) * 0.7) * CELL, k2 = 7 + (hash2(i, j, 44) * 9 | 0), sz = 0.7 + hash2(i, j, 45) * 0.8, puffs = [];
           for (let p = 0; p < k2; p++) {
@@ -25193,7 +25193,7 @@ var FlyClouds = class {
             puffs.push([Math.cos(a) * r, (hash2(i + p, j - p, 48) - 0.35) * 40 * sz, Math.sin(a) * r * 0.75, (60 + hash2(p, i + j, 49) * 70) * sz * (1 - r / (200 * sz) * 0.4), hash2(i - p, j + p, 50) * 6.283]);
           }
           C2 = { bx: bx2, bz, puffs, y: null };
-          this.cache.set(key, C2);
+          this.cache.set(key2, C2);
         }
         const wx = C2.bx + this.ox, wz = C2.bz + this.oz;
         if (C2.y == null || C2.yT == null || this.t - C2.yT > 3) {
@@ -25487,13 +25487,13 @@ var WaterIndex = class {
     this.relPending.clear();
     this.groups = 0;
   }
-  has(key) {
-    return this.ids.has(key);
+  has(key2) {
+    return this.ids.has(key2);
   }
   // rings: array of [[x,z],...] (closed or not). Returns bbox of what was added.
-  addGroup(key, rings) {
-    if (this.ids.has(key)) return null;
-    this.ids.add(key);
+  addGroup(key2, rings) {
+    if (this.ids.has(key2)) return null;
+    this.ids.add(key2);
     const g = this.groups++;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
     for (const r of rings) {
@@ -27291,24 +27291,24 @@ var Landscape = class {
         tags["building:material"] = r() < 0.5 ? "wood" : "stone";
       }
       const before = {};
-      for (const key in Bs) before[key] = Bs[key].pos.length;
+      for (const key2 in Bs) before[key2] = Bs[key2].pos.length;
       try {
         addBuilding(Bs, poly, tags, 1e3 + made * 7919 + this.seed);
       } catch {
         continue;
       }
-      for (const key in Bs) {
-        const P = Bs[key].pos;
-        for (let i = before[key] + 1; i < P.length; i += 3) P[i] += hmin - 0.4;
+      for (const key2 in Bs) {
+        const P = Bs[key2].pos;
+        for (let i = before[key2] + 1; i < P.length; i += 3) P[i] += hmin - 0.4;
       }
       this.lots.push({ x, z, r: rad + 2, yaw, b: true });
       made++;
     }
     const M2 = buildingMaterials();
-    for (const key in Bs) {
-      const g = Bs[key].geometry();
+    for (const key2 in Bs) {
+      const g = Bs[key2].geometry();
       if (!g) continue;
-      this.add(new THREE20.Mesh(g, M2[key]), key !== "flat", true);
+      this.add(new THREE20.Mesh(g, M2[key2]), key2 !== "flat", true);
     }
   }
   // seating and a crowd beside the start straight. Facing the track, placed where its whole footprint clears the barriers.
@@ -27686,8 +27686,8 @@ function trackShape(level2) {
 }
 var INFO = /* @__PURE__ */ new Map();
 function trackInfo(level2) {
-  const key = level2.id + "|" + (level2.rev || "");
-  if (INFO.has(key)) return INFO.get(key);
+  const key2 = level2.id + "|" + (level2.rev || "");
+  if (INFO.has(key2)) return INFO.get(key2);
   const S2 = trackShape(level2), N = S2.N;
   const k = new Float32Array(N);
   for (let i = 0; i < N; i++) {
@@ -27724,7 +27724,7 @@ function trackInfo(level2) {
     } else run = 0;
   }
   const info = { length: S2.len, corners: Math.max(corners, 1), hairpins, minRadius: tight > 0 ? 1 / tight : Infinity, relief: hi - lo, climb, straight: Math.min(straight, S2.len) };
-  INFO.set(key, info);
+  INFO.set(key2, info);
   return info;
 }
 function stripeTex(draw, w2 = 128, h = 512, repeat = true) {
@@ -28347,12 +28347,12 @@ var Elevation = class {
   // elevation tiles load a few at a time (a headset on Wi-Fi chokes on dozens at once and they all time out),
   // and a tile that fails is tried again later instead of leaving that ground flat for good
   loadTile(tx2, ty) {
-    const key = tx2 + "," + ty;
-    let t2 = this.tiles.get(key);
+    const key2 = tx2 + "," + ty;
+    let t2 = this.tiles.get(key2);
     if (t2 && !(t2.failed && performance.now() > t2.retryAt)) return t2.p;
     const tries = t2 ? (t2.tries || 0) + 1 : 0;
     t2 = { data: null, failed: false, tries };
-    this.tiles.set(key, t2);
+    this.tiles.set(key2, t2);
     t2.p = new Promise((res) => {
       const run = () => {
         this.busy = (this.busy || 0) + 1;
@@ -28758,8 +28758,8 @@ var Cog = class {
     }
   }
   async block(d, bx2, by, signal) {
-    const key = d.w + ":" + bx2 + ":" + by;
-    if (this.blocks.has(key)) return this.blocks.get(key);
+    const key2 = d.w + ":" + bx2 + ":" + by;
+    if (this.blocks.has(key2)) return this.blocks.get(key2);
     const p = (async () => {
       const i = by * Math.ceil(d.w / d.tw) + bx2;
       if (!d.offL) {
@@ -28779,12 +28779,12 @@ var Cog = class {
       if (d.pred === 2 && d.bps === 8) for (let y = 0; y < d.th; y++) for (let x = d.spp; x < d.tw * d.spp; x++) out[y * d.tw * d.spp + x] = out[y * d.tw * d.spp + x] + out[y * d.tw * d.spp + x - d.spp] & 255;
       return out;
     })();
-    this.blocks.set(key, p);
+    this.blocks.set(key2, p);
     if (this.blocks.size > 48) this.blocks.delete(this.blocks.keys().next().value);
     try {
       return await p;
     } catch (e) {
-      this.blocks.delete(key);
+      this.blocks.delete(key2);
       throw e;
     }
   }
@@ -29003,6 +29003,181 @@ var SatColour = class {
     return [t2.px[i] / 255, t2.px[i + 1] / 255, t2.px[i + 2] / 255];
   }
 };
+
+// js/levels.js
+var LV = { CLEAR: 6.4, DIG: 6.6, UP: 0.065, DN: 0.075, CELL: 64 };
+var key = (x, z) => Math.round(x * 2) + "," + Math.round(z * 2);
+var Levels = class _Levels {
+  constructor() {
+    this.clear();
+  }
+  clear() {
+    this.ways = /* @__PURE__ */ new Map();
+    this.grid = /* @__PURE__ */ new Map();
+    this.ends = /* @__PURE__ */ new Map();
+    this.dirty = /* @__PURE__ */ new Set();
+  }
+  // which level a road is on: its layer tag, a bridge at least 1, a tunnel at most -1
+  static layerOf(tg) {
+    let L = parseInt(tg.layer, 10);
+    if (!Number.isFinite(L)) L = 0;
+    L = Math.max(-5, Math.min(5, L));
+    if (tg.bridge && tg.bridge !== "no") L = Math.max(L, 1);
+    if (tg.tunnel && tg.tunnel !== "no" && tg.tunnel !== "building_passage" || tg.location === "underground") L = Math.min(L, -1);
+    return L;
+  }
+  // add a batch of ways (one tile's map data): finds every new crossing and spreads its lift / dig. ok(wy): is it a road we track;
+  // tun(wy): is it tagged as a tunnel (a long one, or one joined to more tunnel, is dug by the tunnel builder itself: left alone)
+  register(ways, proj, ok, tun) {
+    const fresh = [];
+    for (const wy of ways) {
+      if (this.ways.has(wy.id) || !ok(wy)) continue;
+      const pts = wy.geom.map(([la, lo]) => proj(la, lo)), cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const L = cum[cum.length - 1];
+      if (L < 1) continue;
+      const tg = wy.tags, R5 = {
+        id: wy.id,
+        pts,
+        cum,
+        L,
+        layer: _Levels.layerOf(tg),
+        tun: !!tun(wy),
+        bridge: !!(tg.bridge && tg.bridge !== "no"),
+        w: wy._w || 7,
+        ends: [key(...pts[0]), key(...pts[pts.length - 1])],
+        inf: [],
+        over: [],
+        tile: null
+      };
+      this.ways.set(wy.id, R5);
+      fresh.push(R5);
+      for (const k of R5.ends) {
+        let s = this.ends.get(k);
+        if (!s) this.ends.set(k, s = /* @__PURE__ */ new Set());
+        s.add(R5.id);
+      }
+    }
+    for (const R5 of fresh) {
+      for (let i = 0; i < R5.pts.length - 1; i++) {
+        const a = R5.pts[i], b = R5.pts[i + 1];
+        for (const c of this.cells(a, b)) for (const e of this.grid.get(c) || []) {
+          const O = e.R;
+          if (O === R5 || e.done === R5.id) continue;
+          const p = a, q = b, r = O.pts[e.i], s2 = O.pts[e.i + 1], hit = inter(p, q, r, s2);
+          if (!hit) continue;
+          const [t1, t2] = hit, x = p[0] + (q[0] - p[0]) * t1, z = p[1] + (q[1] - p[1]) * t1;
+          if (nearVert(R5.pts, x, z) && nearVert(O.pts, x, z)) continue;
+          this.cross(R5, R5.cum[i] + (R5.cum[i + 1] - R5.cum[i]) * t1, O, O.cum[e.i] + (O.cum[e.i + 1] - O.cum[e.i]) * t2);
+        }
+      }
+      for (let i = 0; i < R5.pts.length - 1; i++) for (const c of this.cells(R5.pts[i], R5.pts[i + 1])) {
+        let l = this.grid.get(c);
+        if (!l) this.grid.set(c, l = []);
+        l.push({ R: R5, i });
+      }
+      for (const [es, k] of [[0, R5.ends[0]], [R5.L, R5.ends[1]]]) for (const oid of this.ends.get(k) || []) {
+        if (oid === R5.id) continue;
+        const O = this.ways.get(oid);
+        if (!O) continue;
+        const os = O.ends[0] === k ? 0 : O.L;
+        for (const dn of [false, true]) {
+          const v = this.val(O, os, dn);
+          if (v > 0.2) this.spread(R5, es, v, dn, 0, 0);
+        }
+      }
+    }
+    return fresh.length;
+  }
+  // a real tunnel (long, or joined end to end with more tunnel): the tunnel builder digs it, so lift / dig never touch it
+  isLong(R5) {
+    if (!R5.tun) return false;
+    if (R5.L >= 60) return true;
+    for (const k of R5.ends) for (const id of this.ends.get(k) || []) {
+      const O = this.ways.get(id);
+      if (O && O !== R5 && O.tun) return true;
+    }
+    return false;
+  }
+  cells(a, b) {
+    const C2 = LV.CELL, out = [], x0 = Math.floor(Math.min(a[0], b[0]) / C2), x1 = Math.floor(Math.max(a[0], b[0]) / C2), z0 = Math.floor(Math.min(a[1], b[1]) / C2), z1 = Math.floor(Math.max(a[1], b[1]) / C2);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) out.push(i + "," + j);
+    return out;
+  }
+  // a crossing between R (at sR along it) and O (at sO): who goes over, and by how much
+  cross(R5, sR, O, sO) {
+    if (R5.layer === O.layer) return;
+    const [U3, sU, D, sD] = R5.layer > O.layer ? [R5, sR, O, sO] : [O, sO, R5, sR];
+    if (this.isLong(U3) || U3.layer < 0 && D.layer < 0) return;
+    const half = Math.max(3, D.w / 2 + 2.5), halfU = Math.max(3, U3.w / 2 + 2.5);
+    if (D.layer < 0) {
+      U3.over.push({ s: sU, half });
+      this.dirty.add(U3.id);
+      D.under = D.under || [];
+      D.under.push({ s: sD, half: halfU });
+      if (!this.isLong(D)) this.spread(D, sD, LV.DIG, true, 0, halfU, U3.id);
+    } else this.spread(U3, sU, LV.CLEAR, false, 0, half, D.id);
+  }
+  // how far up (dn false) or down (dn true) a road is lifted / dug at s along it
+  val(R5, s, dn) {
+    let v = 0;
+    for (const e of R5.inf) if (e.dn === dn) v = Math.max(v, e.v - (dn ? LV.DN : LV.UP) * Math.max(0, Math.abs(s - e.s) - e.h));
+    return v;
+  }
+  off(R5, s) {
+    return this.val(R5, s, false) - this.val(R5, s, true);
+  }
+  // lift (or dig) R by v at s (flat for h either side), and carry what's left of it on round its ends into the connected roads
+  spread(R5, s, v, dn, depth, h, excl = null) {
+    if (v < 0.2 || depth > 16 || R5.id === excl || this.isLong(R5)) return;
+    const sl = dn ? LV.DN : LV.UP;
+    for (const e of R5.inf) if (e.dn === dn && e.v - sl * Math.max(0, Math.abs(e.s - s) - e.h) >= v - 0.01 && e.h >= h - 0.01) return;
+    R5.inf.push({ s, v, dn, h });
+    this.dirty.add(R5.id);
+    for (const [es, k] of [[0, R5.ends[0]], [R5.L, R5.ends[1]]]) {
+      const rem = v - sl * Math.max(0, Math.abs(es - s) - h);
+      if (rem < 0.2) continue;
+      for (const oid of this.ends.get(k) || []) {
+        if (oid === R5.id) continue;
+        const O = this.ways.get(oid);
+        if (!O) continue;
+        this.spread(O, O.ends[0] === k ? 0 : O.L, rem, dn, depth + 1, 0, excl);
+      }
+    }
+  }
+  // forget roads far from (x, z) (a long drive), keeping the grid and the joins in step
+  prune(x, z, r) {
+    if (this.ways.size < 15e3) return;
+    for (const [id, R5] of this.ways) {
+      const p = R5.pts[0];
+      if (Math.abs(p[0] - x) > r || Math.abs(p[1] - z) > r) {
+        this.ways.delete(id);
+        for (const k of R5.ends) {
+          const s = this.ends.get(k);
+          if (s) {
+            s.delete(id);
+            if (!s.size) this.ends.delete(k);
+          }
+        }
+      }
+    }
+    for (const [c, l] of this.grid) {
+      const k = l.filter((e) => this.ways.has(e.R.id));
+      if (k.length) this.grid.set(c, k);
+      else this.grid.delete(c);
+    }
+  }
+};
+function inter(p, q, r, s) {
+  const d1x = q[0] - p[0], d1z = q[1] - p[1], d2x = s[0] - r[0], d2z = s[1] - r[1], den = d1x * d2z - d1z * d2x;
+  if (Math.abs(den) < 1e-9) return null;
+  const ex = r[0] - p[0], ez = r[1] - p[1], t2 = (ex * d2z - ez * d2x) / den, u = (ex * d1z - ez * d1x) / den;
+  return t2 > 1e-4 && t2 < 1 - 1e-4 && u > 1e-4 && u < 1 - 1e-4 ? [t2, u] : t2 >= -1e-4 && t2 <= 1 + 1e-4 && u >= -1e-4 && u <= 1 + 1e-4 ? [Math.max(0, Math.min(1, t2)), Math.max(0, Math.min(1, u))] : null;
+}
+function nearVert(pts, x, z) {
+  for (const p of pts) if (Math.abs(p[0] - x) < 0.3 && Math.abs(p[1] - z) < 0.3) return true;
+  return false;
+}
 
 // js/tilecache.js
 var MAX_MEM = 160;
@@ -29664,15 +29839,15 @@ function collectPois(els, center) {
     if (!el.tags) continue;
     const kind = poiKind(el.tags);
     if (el.type === "relation" && kind !== "bougie") continue;
-    const key = el.type[0] + el.id;
-    if (seen.has(key)) continue;
+    const key2 = el.type[0] + el.id;
+    if (seen.has(key2)) continue;
     const c = center(el);
     if (!c) continue;
-    seen.add(key);
+    seen.add(key2);
     const decor = el.tags.highway === "traffic_signals" ? "traffic_light" : el.tags.traffic_sign || el.tags.highway === "stop" || el.tags.highway === "give_way" ? "road_sign" : null;
     if (!kind && !decor) continue;
     const mm = kind === "mallmart";
-    out.push({ key, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
+    out.push({ key: key2, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
   }
   return out;
 }
@@ -29691,6 +29866,7 @@ var World = class {
     this.tunEnds = /* @__PURE__ */ new Map();
     this.cuts = [];
     this._tunPrune = [];
+    this.lv = new Levels();
     this.trackLines = /* @__PURE__ */ new Map();
     this.trackNodes = /* @__PURE__ */ new Map();
     this.trackIds = /* @__PURE__ */ new Set();
@@ -29750,14 +29926,14 @@ var World = class {
     this.railMat = new THREE26.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55, side: THREE26.DoubleSide });
     this.areaMat = snowify(new THREE26.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "area", { grassy: true, up: [0.6, 0.85] });
     {
-      const am = this.areaMat, prev = am.onBeforeCompile, key = am.customProgramCacheKey;
+      const am = this.areaMat, prev = am.onBeforeCompile, key2 = am.customProgramCacheKey;
       am.onBeforeCompile = (sh, r) => {
         if (prev) prev.call(am, sh, r);
         Object.assign(sh.uniforms, INTERIOR);
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vInW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvInW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vInW;\n" + INTERIOR_DECL).replace("void main() {", "void main() {\n" + INTERIOR_CUT.replace(/WPOS/g, "vInW"));
       };
-      am.customProgramCacheKey = () => (key ? key.call(am) : "") + "-cut1";
+      am.customProgramCacheKey = () => (key2 ? key2.call(am) : "") + "-cut1";
     }
     this.treeMat = [new THREE26.MeshStandardMaterial({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), new THREE26.MeshStandardMaterial({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
     this.treeGeo = makeTreeGeo();
@@ -29839,7 +30015,13 @@ var World = class {
     let h = this.elev.at(x, z);
     if (this.tunnels.length) {
       const tn = this.tunnelAt(x, z, 0.4);
-      if (tn && (!tn.covered || curY != null && curY < tn.floor + tn.H - 0.3)) return tn.floor;
+      if (tn && (!tn.covered || curY != null && curY < tn.floor + tn.H - 0.3)) {
+        if (curY != null && curY > tn.floor + 2.5) {
+          const rt = this.roadTop(x, z, curY);
+          if (rt != null) return rt;
+        }
+        return tn.floor;
+      }
     }
     for (const s of this.nearbySegs(x, z)) {
       if (!s.bridge) continue;
@@ -29851,6 +30033,20 @@ var World = class {
       if (by > h && (curY == null || by < curY + 2.2)) h = by;
     }
     return h;
+  }
+  // the surface of a road at (x, z) that a car at curY is driving on (a deck, or a road at ground level over a cutting), or null
+  roadTop(x, z, curY) {
+    let best = null;
+    for (const s of this.nearbySegs(x, z)) {
+      if (s.walk || s.dug) continue;
+      const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez || 1;
+      let k = ((x - s.x0) * ex + (z - s.z0) * ez) / l2;
+      k = Math.max(0, Math.min(1, k));
+      if (Math.hypot(x - (s.x0 + ex * k), z - (s.z0 + ez * k)) > s.hw + 0.6) continue;
+      const by = s.bridge ? s.y0 + (s.y1 - s.y0) * k : this.elev.at(x, z);
+      if (by <= curY + 2.2 && by >= curY - 2.6 && (best == null || by > best)) best = by;
+    }
+    return best;
   }
   colorAt(x, z, c) {
     if (this.water.inside(x, z)) {
@@ -30079,6 +30275,7 @@ var World = class {
     this.inflight.clear();
     this.loading = null;
     this.gen = (this.gen || 0) + 1;
+    if (this.lv) this.lv.clear();
   }
   setVisible(v) {
     this.group.visible = v;
@@ -30131,8 +30328,8 @@ var World = class {
       if (ch.rocks) ch.rocks.visible = v && Math.hypot((ch.i + 0.5) * TILE - x, (ch.j + 0.5) * TILE - z) <= Math.min(lim, 700);
     }
     const L = this.lights;
-    if (L && L.tiles) for (const [key, rec] of L.tiles) {
-      const [i, j] = key.split(",").map(Number), v = near(i, j);
+    if (L && L.tiles) for (const [key2, rec] of L.tiles) {
+      const [i, j] = key2.split(",").map(Number), v = near(i, j);
       rec._far = !v;
       for (const m of rec.meshes) m.visible = v && (m !== rec.pool && !(rec.pools && rec.pools.includes(m)) || L.k > 0.02);
     }
@@ -30281,20 +30478,20 @@ var World = class {
     {
       const ti2 = Math.floor(x / TILE), tj2 = Math.floor(z / TILE), R6 = Math.ceil(this.rTerr / TILE), gen = this.gen;
       for (let i = ti2 - R6; i <= ti2 + R6; i++) for (let j = tj2 - R6; j <= tj2 + R6; j++) {
-        const key = i + "," + j;
-        if (this.chunks.has(key)) continue;
+        const key2 = i + "," + j;
+        if (this.chunks.has(key2)) continue;
         if (Math.hypot((i + 0.5) * TILE - x, (j + 0.5) * TILE - z) > this.rTerr) continue;
-        const ch = { i, j, key, state: "loading", mesh: null };
-        this.chunks.set(key, ch);
+        const ch = { i, j, key: key2, state: "loading", mesh: null };
+        this.chunks.set(key2, ch);
         this.elev.ensure(i * TILE - GS, j * TILE - GS, (i + 1) * TILE + GS, (j + 1) * TILE + GS).then(() => {
-          if (gen !== this.gen || this.chunks.get(key) !== ch) return;
+          if (gen !== this.gen || this.chunks.get(key2) !== ch) return;
           ch.state = "ready";
           this.wantBuild(ch);
         });
       }
-      for (const [key, ch] of this.chunks) if (Math.hypot((ch.i + 0.5) * TILE - x, (ch.j + 0.5) * TILE - z) > this.rTerrUnload) {
+      for (const [key2, ch] of this.chunks) if (Math.hypot((ch.i + 0.5) * TILE - x, (ch.j + 0.5) * TILE - z) > this.rTerrUnload) {
         this.dropChunk(ch);
-        this.chunks.delete(key);
+        this.chunks.delete(key2);
       }
       const now = performance.now();
       if ((this.elev.version || 0) !== this._ev) {
@@ -30319,7 +30516,6 @@ var World = class {
             t2.elevVer = this.elev.version || 0;
             if (++t2.rebuilds > 3) {
               t2.elevPartial = false;
-              t2.ways = null;
               continue;
             }
             try {
@@ -30327,7 +30523,6 @@ var World = class {
             } catch (e) {
               console.warn("[overpass] rebuild tile", e);
               t2.elevPartial = false;
-              t2.ways = null;
             }
             break;
           }
@@ -30339,8 +30534,35 @@ var World = class {
           }
         }
       }
+      if (this.lv && this.lv.dirty.size && now > (this._lvAt || 0)) {
+        this._lvAt = now + 1200;
+        const want = /* @__PURE__ */ new Set();
+        for (const id of this.lv.dirty) {
+          const R7 = this.lv.ways.get(id);
+          if (R7 && R7.tile && R7.drawnVer !== R7.inf.length + R7.over.length * 100) want.add(R7.tile);
+        }
+        this.lv.dirty.clear();
+        for (const k of want) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(k);
+      }
+      if (this._lvQ && this._lvQ.size && now > (this._lvRb || 0)) {
+        this._lvRb = now + 1200;
+        const k = this._lvQ.values().next().value;
+        this._lvQ.delete(k);
+        const t2 = this.tiles.get(k);
+        if (t2 && t2.state === "ready" && t2.ways) {
+          try {
+            this.rebuildTile(t2);
+          } catch (e) {
+            console.warn("[overpass] levels rebuild", e);
+          }
+        }
+      }
       if (now > (this._pruneAt || 0)) {
         this._pruneAt = now + 2e4;
+        try {
+          this.lv && this.lv.prune(x, z, 4500);
+        } catch {
+        }
         try {
           this.elev.prune(x, z, this.rTerrUnload + 600, this.flatOrig);
         } catch {
@@ -30351,17 +30573,17 @@ var World = class {
     const ti = Math.floor(x / TILE), tj = Math.floor(z / TILE), R5 = Math.ceil(this.rLoad / TILE);
     for (let i = ti - R5; i <= ti + R5; i++) for (let j = tj - R5; j <= tj + R5; j++) {
       const cx = (i + 0.5) * TILE, cz = (j + 0.5) * TILE, d = Math.hypot(cx - x, cz - z);
-      const key = i + "," + j;
-      if (d < this.rLoad && !this.tiles.has(key)) {
-        const t2 = { key, i, j, state: "queued", meshes: [], ids: [], cells: [] };
-        this.tiles.set(key, t2);
+      const key2 = i + "," + j;
+      if (d < this.rLoad && !this.tiles.has(key2)) {
+        const t2 = { key: key2, i, j, state: "queued", meshes: [], ids: [], cells: [] };
+        this.tiles.set(key2, t2);
         this.queue.push(t2);
       }
     }
-    for (const [key, t2] of this.tiles) {
+    for (const [key2, t2] of this.tiles) {
       const d = Math.hypot((t2.i + 0.5) * TILE - x, (t2.j + 0.5) * TILE - z);
       if (d > this.rUnload && t2.state !== "loading") {
-        this.tiles.delete(key);
+        this.tiles.delete(key2);
         this.disposeTile(t2, true);
         const qi = this.queue.indexOf(t2);
         if (qi >= 0) this.queue.splice(qi, 1);
@@ -30422,12 +30644,17 @@ var World = class {
     t2.chm = chmP ? await chmP : null;
     if (!this.tiles.has(t2.key) || gen !== this.gen) return;
     t2.raw = ways.filter((w3) => w3.tags.highway || w3.tags.building || !WATER_TAGS(w3.tags));
+    try {
+      this.lvRegister(ways);
+    } catch (e2) {
+      console.warn("[overpass] road levels", e2);
+    }
     {
       const m0 = this.elev.misses || 0;
       this.buildTile(t2, ways);
+      t2.ways = ways;
       if ((this.elev.misses || 0) > m0) {
         t2.elevPartial = true;
-        t2.ways = ways;
         t2.elevVer = this.elev.version || 0;
         t2.rebuilds = 0;
       }
@@ -30471,6 +30698,61 @@ var World = class {
     if (this.elev.state !== "off") await this.elev.ensureLL(ps);
     return ps;
   }
+  // a road that goes over or under others: split into runs (at ground / lifted / dug), each drawn its own way
+  drawLevelled(t2, wy, dp, hs0, L, o) {
+    const { w: w2, y, type, soft, bike, bridge, name } = o, n = dp.length, E = (x, z) => this.elev.at(x, z), col3 = roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft);
+    const hs = hs0.map((h, i) => {
+      const v = L.off[i];
+      return v > 0.05 ? Math.max(h, E(dp[i][0], dp[i][1]) + v) : v < -0.25 ? E(dp[i][0], dp[i][1]) + v : h;
+    });
+    const kind = (i) => L.off[i] < -0.25 ? "d" : L.off[i] > 0.15 || bridge ? "b" : L.deck[i] ? "k" : "n";
+    const runs = [];
+    for (let i = 0; i < n; i++) {
+      const k = kind(i);
+      if (runs.length && runs[runs.length - 1].k === k) runs[runs.length - 1].i1 = i;
+      else runs.push({ k, i0: runs.length ? runs[runs.length - 1].i1 : i, i1: i });
+    }
+    const raised = (i) => L.off[i] > 0.15 || bridge;
+    for (const r of runs) {
+      const i0 = r.i0, i1 = Math.max(r.i1, Math.min(n - 1, r.i0 + 1));
+      if (i1 <= i0) continue;
+      const sd = dp.slice(i0, i1 + 1), sh = hs.slice(i0, i1 + 1), Hi = (x, z, k) => sh[k];
+      if (r.k === "d") {
+        const c0 = L.cum[i0], sc2 = L.cum.slice(i0, i1 + 1).map((q) => q - c0), wT = w2 + 2 * 0.95 + 0.4, LR = this.lv.ways.get(wy.id);
+        const under = (LR && LR.under || []).map((u) => ({ s: u.s - c0, half: u.half })).filter((u) => u.s > -u.half && u.s < sc2[sc2.length - 1] + u.half);
+        this.buildTunnel(t2, sd, sc2, { kind: "road", w: wT, H: 5.6, depth: LV.DIG, ramp: 1, joinA: false, joinB: false, id: wy.id, name, type, hs: sh, open: true, under });
+        o.roadGeos.push(planarUV(ribbon(sd, w2, y, col3, Hi), 9));
+        o.roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", Hi), 9));
+      } else if (r.k === "b" || r.k === "k") {
+        (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hi, true), soft ? 4 : 9));
+        o.sideGeos.push(wallUV(bridgeSides(sd, w2, sh, y), 4));
+      } else {
+        const Hg = (x, z) => E(x, z);
+        (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hg, false), soft ? 4 : 9));
+        if (!soft) o.shoulderGeos.push(planarUV(ribbon(sd, w2 + (MAJOR.has(type) ? 4.4 : bike ? 1.2 : 3.4), 0.07, "#a39b8e", Hg), 7));
+      }
+      if (MAJOR.has(type) && sd.length > 1) {
+        o.lineGeos.push(dashes(sd, y + 0.02, sh));
+        if (w2 >= 8) o.edgeGeos.push(edgeLines(sd, w2 / 2 - 0.45, y + 0.02, sh));
+      }
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const own = raised(i) || raised(i + 1) || L.off[i] < -0.25 || L.off[i + 1] < -0.25 || L.deck[i] || L.deck[i + 1];
+      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: L.off[i] < -0.25 || L.off[i + 1] < -0.25, y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id };
+      this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
+    }
+  }
+  // every road in a newly loaded batch of map data goes into the road network, which works out which roads cross over / under
+  lvRegister(ways) {
+    const ok = (wy) => {
+      const tg = wy.tags, ty = tg.highway;
+      if (!ty || !ROAD_W[ty] || tg.area === "yes" || !wy.geom || wy.geom.length < 2) return false;
+      if (WALK.has(ty) && !(tg.bridge && tg.bridge !== "no")) return false;
+      wy._w = ROAD_W[ty] * (tg.lanes ? Math.min(1.6, Math.max(0.8, +tg.lanes / 2)) : 1);
+      return true;
+    };
+    this.lv.register(ways, (la, lo) => this.proj(la, lo), ok, (wy) => this.tunWay(wy.tags, "road"));
+  }
   // a tile that had to be built while some of its heights were still missing: once they've all arrived, build it again
   rebuildTile(t2) {
     const ways = t2.ways;
@@ -30481,7 +30763,6 @@ var World = class {
     const m0 = this.elev.misses || 0;
     this.buildTile(t2, ways);
     t2.elevPartial = (this.elev.misses || 0) > m0;
-    if (!t2.elevPartial) t2.ways = null;
     this.fadeIn(t2.meshes);
     {
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
@@ -30720,14 +31001,14 @@ var World = class {
     this.interiors.push({ tile: t2.key, x: cx, z: cz, c: Math.cos(yaw), s: Math.sin(yaw), hw: w2 / 2, hd: d / 2, y, r: Math.hypot(w2, d) / 2 });
   }
   // an interior that isn't part of a map tile (a house you built): removed by its key
-  addInteriorK(key, cx, cz, yaw, w2, d, y) {
-    this.removeInteriorK(key);
+  addInteriorK(key2, cx, cz, yaw, w2, d, y) {
+    this.removeInteriorK(key2);
     this.interiorVer = (this.interiorVer || 0) + 1;
-    this.interiors.push({ tile: "#" + key, x: cx, z: cz, c: Math.cos(yaw), s: Math.sin(yaw), hw: w2 / 2, hd: d / 2, y, r: Math.hypot(w2, d) / 2 });
+    this.interiors.push({ tile: "#" + key2, x: cx, z: cz, c: Math.cos(yaw), s: Math.sin(yaw), hw: w2 / 2, hd: d / 2, y, r: Math.hypot(w2, d) / 2 });
   }
-  removeInteriorK(key) {
+  removeInteriorK(key2) {
     const n = this.interiors.length;
-    this.interiors = this.interiors.filter((r) => r.tile !== "#" + key);
+    this.interiors = this.interiors.filter((r) => r.tile !== "#" + key2);
     if (this.interiors.length !== n) this.interiorVer = (this.interiorVer || 0) + 1;
   }
   interiorAt(x, z, pad3 = 0) {
@@ -30896,8 +31177,18 @@ var World = class {
           const w2 = ROAD_W[type] * (tg.lanes ? Math.min(1.6, Math.max(0.8, +tg.lanes / 2)) : 1);
           const dp = densify2(wy.geom.map(([la, lo]) => this.proj(la, lo)), 4);
           if (dp.length < 2) continue;
-          const hs = dp.map((p) => this.elev.at(p[0], p[1]));
-          const rg = this.buildRails(t2, dp, w2, hs, wy.id, type, own);
+          const LR = this.lv && this.lv.ways.get(wy.id);
+          let lift = null;
+          if (LR && LR.inf.length) {
+            lift = [];
+            let c = 0;
+            for (let i = 0; i < dp.length; i++) {
+              if (i) c += Math.hypot(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]);
+              lift.push(this.lv.off(LR, c));
+            }
+          }
+          const hs = dp.map((p, i) => this.elev.at(p[0], p[1]) + (lift && lift[i] > 0.15 ? lift[i] : 0));
+          const rg = this.buildRails(t2, dp, w2, hs, wy.id, type, own, lift);
           if (rg) railGeos.push(rg);
         } catch (e) {
           console.warn("guard rail", wy.id, e);
@@ -30980,17 +31271,35 @@ var World = class {
           H2 = (x, z) => this.elev.at(x, z);
         }
         const soft = WALK.has(type) && !bike || type === "track";
-        (soft ? pathGeos : roadGeos).push(planarUV(ribbon(dp, w2, y, roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft), H2, bridge), soft ? 4 : 9));
-        if (!soft && !bridge) shoulderGeos.push(planarUV(ribbon(dp, w2 + (MAJOR.has(type) ? 4.4 : bike ? 1.2 : 3.4), 0.07, "#a39b8e", H2), 7));
-        if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y), 4));
-        if (MAJOR.has(type) && dp.length > 1) {
-          lineGeos.push(dashes(dp, y + 0.02, hs));
-          if (w2 >= 8) edgeGeos.push(edgeLines(dp, w2 / 2 - 0.45, y + 0.02, hs));
-        }
         const name = tg.name || tg.ref || "";
-        for (let i = 0; i < dp.length - 1; i++) {
-          const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id };
-          this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
+        const LR = this.lv ? this.lv.ways.get(wy.id) : null;
+        let lvl = null;
+        if (LR) {
+          LR.tile = t2.key;
+          LR.drawnVer = LR.inf.length + LR.over.length * 100;
+          if (LR.inf.length || LR.over.length || LR.under && LR.under.length) {
+            const cum = [0];
+            for (let i = 1; i < dp.length; i++) cum.push(cum[i - 1] + Math.hypot(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]));
+            const off = cum.map((q) => this.lv.off(LR, q)), deck = cum.map((q) => LR.over.some((o) => Math.abs(q - o.s) <= o.half + 2));
+            if (off.some((v) => v > 0.05 || v < -0.25) || deck.some(Boolean)) lvl = { cum, off, deck };
+          }
+        }
+        if (!lvl) {
+          (soft ? pathGeos : roadGeos).push(planarUV(ribbon(dp, w2, y, roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft), H2, bridge), soft ? 4 : 9));
+          if (!soft && !bridge) shoulderGeos.push(planarUV(ribbon(dp, w2 + (MAJOR.has(type) ? 4.4 : bike ? 1.2 : 3.4), 0.07, "#a39b8e", H2), 7));
+          if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y), 4));
+          if (MAJOR.has(type) && dp.length > 1) {
+            lineGeos.push(dashes(dp, y + 0.02, hs));
+            if (w2 >= 8) edgeGeos.push(edgeLines(dp, w2 / 2 - 0.45, y + 0.02, hs));
+          }
+          for (let i = 0; i < dp.length - 1; i++) {
+            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id };
+            this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
+          }
+        } else try {
+          this.drawLevelled(t2, wy, dp, hs, lvl, { w: w2, y, type, soft, bike, bridge, name, roadGeos, pathGeos, shoulderGeos, sideGeos, lineGeos, edgeGeos });
+        } catch (e) {
+          console.warn("[overpass] levelled road", wy.id, e);
         }
       } else if (tg.building && pts.length >= 4) {
         this.wayIds.add(wy.id);
@@ -31785,8 +32094,8 @@ var World = class {
   placePolice(t2, list, acc) {
     const x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const [la, lo, id, name] of list) {
-      const key = "pol:" + id;
-      if (this.police.some((a) => a.key === key)) continue;
+      const key2 = "pol:" + id;
+      if (this.police.some((a) => a.key === key2)) continue;
       const [px, pz] = this.proj(la, lo);
       if (px < x0 || px >= x0 + TILE || pz < z0 || pz >= z0 + TILE) continue;
       const nr = this.nearRoad(px, pz, 5);
@@ -31826,16 +32135,16 @@ var World = class {
           this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: sy + 7, tile: t2.key }, t2);
         }
       }
-      this.police.push({ key, tile: t2.key, x: bx2, z: bz, y: by, yaw, name, la, lo });
-      this.addPaved(key, bx2, bz, yaw, 8.6, 5.6);
+      this.police.push({ key: key2, tile: t2.key, x: bx2, z: bz, y: by, yaw, name, la, lo });
+      this.addPaved(key2, bx2, bz, yaw, 8.6, 5.6);
       this.interiorVer = (this.interiorVer || 0) + 1;
     }
   }
   placeAtms(t2, list, acc) {
     const x0 = t2.i * TILE, z0 = t2.j * TILE, M2 = new THREE26.Matrix4();
     for (const [la, lo, id] of list) {
-      const key = "atm:" + id;
-      if (this.atms.some((a) => a.key === key)) continue;
+      const key2 = "atm:" + id;
+      if (this.atms.some((a) => a.key === key2)) continue;
       let [x, z] = this.proj(la, lo);
       if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
       let nx = 0, nz = 0;
@@ -31857,7 +32166,7 @@ var World = class {
       const y = this.elev.at(x, z);
       M2.makeRotationY(yaw).setPosition(x, y, z);
       const L = atmModel(acc, M2);
-      this.atms.push({ key, tile: t2.key, x, z, y, yaw, L });
+      this.atms.push({ key: key2, tile: t2.key, x, z, y, yaw, L });
       const poly = [[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]];
       this.addCell(this.bldCells, x - 0.4, z - 0.4, x + 0.4, z + 0.4, { poly, x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4, top: y + 2, tile: t2.key }, t2);
     }
@@ -32434,13 +32743,13 @@ var World = class {
   }
   // Blick's Shooting Goods: level, paved floor; walls, racks and counter are solid, the 10 m doorway is open so you can drive in
   placeBlicks(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
-    const L = blicksLayout(W0, D0), M2 = new THREE26.Matrix4(), key = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
+    const L = blicksLayout(W0, D0), M2 = new THREE26.Matrix4(), key2 = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + a * L.W / 2 * c + b * L.D / 2 * s, cz - a * L.W / 2 * s + b * L.D / 2 * c]);
     let base = 1e9;
     for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
     let fl = null;
     try {
-      fl = this.flattenPad(key, cx, cz, yaw, L.W + 2, L.D + 2);
+      fl = this.flattenPad(key2, cx, cz, yaw, L.W + 2, L.D + 2);
     } catch (e) {
     }
     if (fl) base = fl.y;
@@ -32448,7 +32757,7 @@ var World = class {
     blicksStore(acc, M2, L.W, L.D);
     for (const [x, z, w2, d] of [...L.walls, ...L.racks, L.counter, ...L.extra || []]) rectCell(cx, cz, yaw, x, z, w2, d);
     rectCell(cx, cz, yaw, L.W / 2 + 3, L.D / 2 + 4, 0.7, 0.7);
-    this.addPaved(key, cx, cz, yaw, L.W, L.D);
+    this.addPaved(key2, cx, cz, yaw, L.W, L.D);
     this.addInterior(t2, cx, cz, yaw, L.W - 0.6, L.D - 0.6, base);
     this.pois.push({
       key: p.key,
@@ -32586,10 +32895,10 @@ var World = class {
       this.group.add(intact);
       this.group.add(burnt);
       t2.meshes.push(intact, burnt);
-      const key = "den:" + h.id, dz = spots2.door[1], fy = y - 40, RL = denRoom(acc, new THREE26.Matrix4().makeRotationY(h.yaw).setPosition(h.x, fy, h.z), h.W - 0.3, h.L - 0.3, dz);
+      const key2 = "den:" + h.id, dz = spots2.door[1], fy = y - 40, RL = denRoom(acc, new THREE26.Matrix4().makeRotationY(h.yaw).setPosition(h.x, fy, h.z), h.W - 0.3, h.L - 0.3, dz);
       const shop = { room: true, x: 0, z: 0, w: h.W - 0.3, d: h.L - 0.3, h: RL.H, y: fy, walls: RL.walls, doorIn: [h.W / 2 - 0.55, dz], doorOut: [h.W / 2 + 1.5, dz], doorY: y + 0.05, doorDir: Math.PI / 2, spots: RL.spots, stash: RL.stash, table: RL.table, till: RL.stash, clerk: RL.stash };
       this.pois.push({
-        key,
+        key: key2,
         kind: "den",
         x: h.x,
         z: h.z,
@@ -32657,13 +32966,15 @@ var World = class {
   buildTunnel(t2, dp, cum, o) {
     const L = cum[cum.length - 1], { w: w2, H: H2, depth } = o, n = dp.length, E = (x, z) => this.elev.at(x, z);
     const ea = E(dp[0][0], dp[0][1]), eb = E(dp[n - 1][0], dp[n - 1][1]), ha = o.joinA ? ea - depth : ea, hb = o.joinB ? eb - depth : eb, ramp = Math.min(o.ramp, L / 2);
-    const hs = dp.map((p, i) => {
+    const hs = o.hs ? o.hs.slice() : dp.map((p, i) => {
       const k = cum[i] / L, lin = ha + (hb - ha) * k, e = Math.min(o.joinA ? 1e9 : cum[i], o.joinB ? 1e9 : L - cum[i]), r = e >= ramp ? 1 : (1 - Math.cos(Math.PI * e / ramp)) / 2;
       return Math.min(lin, E(p[0], p[1]) - depth * r);
     });
-    for (let it = 0; it < 8; it++) for (let i = 1; i < n - 1; i++) hs[i] = Math.min(hs[i], (hs[i - 1] + hs[i] * 2 + hs[i + 1]) / 4);
-    hs[0] = ha;
-    hs[n - 1] = hb;
+    if (!o.hs) {
+      for (let it = 0; it < 8; it++) for (let i = 1; i < n - 1; i++) hs[i] = Math.min(hs[i], (hs[i - 1] + hs[i] * 2 + hs[i + 1]) / 4);
+      hs[0] = ha;
+      hs[n - 1] = hb;
+    }
     const tan = (i) => {
       const a = dp[Math.max(0, i - 1)], b = dp[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
@@ -32687,6 +32998,7 @@ var World = class {
       sA = 0;
       sB = L;
     }
+    if (o.open) sA = sB = L / 2;
     const st = [], N = Math.max(2, Math.ceil(L / 2));
     let j = 0;
     for (let q = 0; q <= N; q++) {
@@ -32808,15 +33120,16 @@ var World = class {
       for (let q = 0; q < st.length - 1; q++) {
         const a = st[q], b = st[q + 1];
         if (b.s <= s0 || a.s >= s1) continue;
+        const ud = (c) => (o.under || []).some((u) => Math.abs(c.s - u.s) <= u.half);
         for (const sd of [-1, 1]) {
-          const ti = (c) => Math.max(c.y + 0.9, E(c.x + c.nx * sd * (hw + WT2), c.z + c.nz * sd * (hw + WT2)) + 0.45), ta = ti(a), tb = ti(b);
+          const ti = (c) => ud(c) ? Math.max(c.y + 0.9, E(c.x + c.nx * sd * (hw + WT2), c.z + c.nz * sd * (hw + WT2)) - 0.15) : Math.max(c.y + 0.9, E(c.x + c.nx * sd * (hw + WT2), c.z + c.nz * sd * (hw + WT2)) + 0.45), ta = ti(a), tb = ti(b);
           oquad(P(a, sd * hw, -0.4), P(b, sd * hw, -0.4), [b.x + b.nx * sd * hw, tb, b.z + b.nz * sd * hw], [a.x + a.nx * sd * hw, ta, a.z + a.nz * sd * hw], "#a29d94");
           oquad([a.x + a.nx * sd * hw, ta, a.z + a.nz * sd * hw], [b.x + b.nx * sd * hw, tb, b.z + b.nz * sd * hw], [b.x + b.nx * sd * (hw + WT2), tb, b.z + b.nz * sd * (hw + WT2)], [a.x + a.nx * sd * (hw + WT2), ta, a.z + a.nz * sd * (hw + WT2)], "#b8b3a8");
           oquad([a.x + a.nx * sd * (hw + WT2), ta, a.z + a.nz * sd * (hw + WT2)], [b.x + b.nx * sd * (hw + WT2), tb, b.z + b.nz * sd * (hw + WT2)], [b.x + b.nx * sd * (hw + WT2), tb - 3, b.z + b.nz * sd * (hw + WT2)], [a.x + a.nx * sd * (hw + WT2), ta - 3, a.z + a.nz * sd * (hw + WT2)], "#8f8a80");
           const seg = { ax: a.x + a.nx * sd * (hw - (road ? 0.7 : 0.25)), az: a.z + a.nz * sd * (hw - (road ? 0.7 : 0.25)), bx: b.x + b.nx * sd * (hw - (road ? 0.7 : 0.25)), bz: b.z + b.nz * sd * (hw - (road ? 0.7 : 0.25)), nx: -a.nx * sd, nz: -a.nz * sd, y: (a.y + b.y) / 2 + 1, tile: t2.key, tun: true };
           this.addCell(this.railCells, Math.min(seg.ax, seg.bx) - 1.5, Math.min(seg.az, seg.bz) - 1.5, Math.max(seg.ax, seg.bx) + 1.5, Math.max(seg.az, seg.bz) + 1.5, seg, t2);
-          if ((ta + tb) / 2 - (a.y + b.y) / 2 > 1.6) {
-            const s2 = { ax: a.x + a.nx * sd * (hw + WT2), az: a.z + a.nz * sd * (hw + WT2), bx: b.x + b.nx * sd * (hw + WT2), bz: b.z + b.nz * sd * (hw + WT2), nx: a.nx * sd, nz: a.nz * sd, y: (ta + tb) / 2 - 0.3, tile: t2.key, tun: true };
+          if ((ta + tb) / 2 - (a.y + b.y) / 2 > 1.6 && !ud(a) && !ud(b)) {
+            const s2 = { ax: a.x + a.nx * sd * (hw + WT2), az: a.z + a.nz * sd * (hw + WT2), bx: b.x + b.nx * sd * (hw + WT2), bz: b.z + b.nz * sd * (hw + WT2), nx: a.nx * sd, nz: a.nz * sd, y: (ta + tb) / 2 - 0.3, tile: t2.key, tun: true, lip: true };
             this.addCell(this.railCells, Math.min(s2.ax, s2.bx) - 1.5, Math.min(s2.az, s2.bz) - 1.5, Math.max(s2.ax, s2.bx) + 1.5, Math.max(s2.az, s2.bz) + 1.5, s2, t2);
           }
         }
@@ -33178,13 +33491,13 @@ var World = class {
   }
   // a parody bank: level floor, solid walls, counter and vault wall; the vault's doorway is blocked until it's been cracked (see main.js)
   placeBank(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
-    const L = bankLayout(W0, D0), M2 = new THREE26.Matrix4(), key = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw), b = p.bb ?? 0;
+    const L = bankLayout(W0, D0), M2 = new THREE26.Matrix4(), key2 = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw), b = p.bb ?? 0;
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, q]) => [cx + a * L.W / 2 * c + q * L.D / 2 * s, cz - a * L.W / 2 * s + q * L.D / 2 * c]);
     let base = 1e9;
     for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
     let fl = null;
     try {
-      fl = this.flattenPad(key, cx, cz, yaw, L.W + 2, L.D + 8);
+      fl = this.flattenPad(key2, cx, cz, yaw, L.W + 2, L.D + 8);
     } catch (e) {
     }
     if (fl) base = fl.y;
@@ -33201,7 +33514,7 @@ var World = class {
     door.userData.yaw = yaw;
     this.group.add(door);
     t2.meshes.push(door);
-    this.addPaved(key, cx, cz, yaw, L.W, L.D);
+    this.addPaved(key2, cx, cz, yaw, L.W, L.D);
     this.addInterior(t2, cx, cz, yaw, L.W - 0.6, L.D - 0.6, base);
     this.pois.push({
       key: p.key,
@@ -33222,13 +33535,13 @@ var World = class {
   }
   // KC Lenny's (with its mall around it when it's in one): level floor, solid walls, racks, counters and kiosks; the doors are open to walk (or drive) in
   placeKcl(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
-    const L = kclLayout(W0, D0, !!p.mall), M2 = new THREE26.Matrix4(), key = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
+    const L = kclLayout(W0, D0, !!p.mall), M2 = new THREE26.Matrix4(), key2 = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + a * L.W / 2 * c + b * L.D / 2 * s, cz - a * L.W / 2 * s + b * L.D / 2 * c]);
     let base = 1e9;
     for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
     let fl = null;
     try {
-      fl = this.flattenPad(key, cx, cz, yaw, L.W + 2, L.D + 10);
+      fl = this.flattenPad(key2, cx, cz, yaw, L.W + 2, L.D + 10);
     } catch (e) {
     }
     if (fl) base = fl.y;
@@ -33237,7 +33550,7 @@ var World = class {
     for (const [x, z, w2, d] of [...L.walls, ...L.solids, ...L.extra || []]) rectCell(cx, cz, yaw, x, z, w2, d);
     rectCell(cx, cz, yaw, L.W / 2 + 3, L.D / 2 + 4, 0.7, 0.7);
     for (const sx of [-1, 1]) rectCell(cx, cz, yaw, sx * (L.dw / 2 + 0.8), L.D / 2 + 2.4, 0.3, 0.3);
-    this.addPaved(key, cx, cz, yaw, L.W, L.D + 8);
+    this.addPaved(key2, cx, cz, yaw, L.W, L.D + 8);
     this.addInterior(t2, cx, cz, yaw, L.W - 0.6, L.D - 0.6, base);
     const name = p.mm ? "Mall Mart" : p.mall ? "KC Lenny's · The Mall" : "KC Lenny's";
     this.pois.push({
@@ -33322,10 +33635,10 @@ var World = class {
     return true;
   }
   placeFarm(t2, f, acc) {
-    const key = "farm:" + f.id, c = Math.cos(f.yaw), s = Math.sin(f.yaw), toW = (lx, lz) => [f.x + lx * c + lz * s, f.z - lx * s + lz * c];
+    const key2 = "farm:" + f.id, c = Math.cos(f.yaw), s = Math.sin(f.yaw), toW = (lx, lz) => [f.x + lx * c + lz * s, f.z - lx * s + lz * c];
     let fl = null;
     try {
-      fl = this.flattenPad(key, f.x, f.z, f.yaw, BARN.W + 2, BARN.D + 2);
+      fl = this.flattenPad(key2, f.x, f.z, f.yaw, BARN.W + 2, BARN.D + 2);
     } catch (e) {
     }
     const base = fl ? fl.y : this.elev.at(f.x, f.z);
@@ -33335,7 +33648,7 @@ var World = class {
       const poly = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => toW(x + a, z + b)), bb = bbOf(poly);
       this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: base + 12, tile: t2.key }, t2);
     }
-    this.addPaved(key, f.x, f.z, f.yaw, BARN.W, BARN.D);
+    this.addPaved(key2, f.x, f.z, f.yaw, BARN.W, BARN.D);
     this.pruneTreesIn([toW(-BARN.W / 2 - 6, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, BARN.D / 2 + 4), toW(-BARN.W / 2 - 6, BARN.D / 2 + 4)]);
     const rows = [], FW2 = 56, FD2 = 44, fz0 = -BARN.D / 2 - 4;
     for (let z = fz0; z > fz0 - FD2; z -= 1.25) {
@@ -33360,7 +33673,7 @@ var World = class {
     let h = f.id * 2654435761 >>> 0;
     h = (h ^ h >>> 13) >>> 0;
     const [cx, cz] = toW(BARN.car[0], BARN.car[1]), [px, pz] = toW(BARN.pallet[0], BARN.pallet[1]);
-    this.farms.push({ key, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, pallet: { x: px, z: pz } });
+    this.farms.push({ key: key2, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, pallet: { x: px, z: pz } });
   }
   renderWater(t2) {
     if (t2.waterMesh) {
@@ -33671,7 +33984,7 @@ var World = class {
     return false;
   }
   // corrugated W-beam rail on posts along both edges of a highway. Returns one merged geometry and registers solid rail segments.
-  buildRails(t2, dp, w2, hs, wid, type, own = null) {
+  buildRails(t2, dp, w2, hs, wid, type, own = null, lift = null) {
     const n = dp.length, off = w2 / 2 + 0.8, P = [], N = [], C2 = [];
     const beam = new THREE26.Color("#c9ced4"), beamHi = new THREE26.Color("#e3e7ec"), post2 = new THREE26.Color("#5d636b"), refl = new THREE26.Color("#ffd98a");
     const tri2 = (a, b, c, col3) => {
@@ -33718,8 +34031,8 @@ var World = class {
     for (const sd of [1, -1]) {
       let prev = null;
       for (let i = 0; i < n; i++) {
-        const s = st[i], px = s.x + s.nx * off * sd, pz = s.z + s.nz * off * sd, base = this.elev.at(px, pz) + 0.05, oy = hs[i];
-        if (!clear(px, pz, oy)) {
+        const s = st[i], px = s.x + s.nx * off * sd, pz = s.z + s.nz * off * sd, up = lift && lift[i] > 0.15, base = up ? hs[i] + 0.05 : this.elev.at(px, pz) + 0.05, oy = hs[i];
+        if (lift && lift[i] < -0.25 || !clear(px, pz, oy)) {
           prev = null;
           continue;
         }
@@ -33761,6 +34074,7 @@ var World = class {
     for (const r of list) {
       if (tunOnly && !r.tun) continue;
       if (y != null && (y > r.y + 0.9 || y < r.y - 2.2)) continue;
+      if (r.lip && y != null && this.roadTop(x, z, y) != null) continue;
       const ex = r.bx - r.ax, ez = r.bz - r.az, l2 = ex * ex + ez * ez || 1;
       let k = ((x - r.ax) * ex + (z - r.az) * ez) / l2;
       const kc = Math.max(0, Math.min(1, k)), qx = r.ax + ex * kc, qz = r.az + ez * kc, d = Math.hypot(x - qx, z - qz);
@@ -34119,7 +34433,7 @@ function ribbon(pts, w2, y, color2, H2 = () => 0, solidEdge = false) {
 var RAG_GLSL = `
 float rgH(vec2 p) { p = mod(p, 997.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float rgN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rgH(i), rgH(i + vec2(1.0, 0.0)), f.x), mix(rgH(i + vec2(0.0, 1.0)), rgH(i + vec2(1.0, 1.0)), f.x), f.y); }`;
-function raggedEdges(mat5, rag, key, shoulder = false) {
+function raggedEdges(mat5, rag, key2, shoulder = false) {
   mat5.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float edgeM; varying float vEdgeM; varying vec3 vRW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdgeM = edgeM; vRW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vEdgeM; varying vec3 vRW;" + RAG_GLSL).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
@@ -34128,7 +34442,7 @@ function raggedEdges(mat5, rag, key, shoulder = false) {
   { float k = smoothstep(0.3, 2.0, vEdgeM); diffuseColor.rgb *= mix(vec3(1.08, 1.04, 0.95), vec3(0.72, 0.71, 0.7), k) * (0.88 + 0.24 * rgN(vRW.xz * 0.9)); }` : `#include <color_fragment>
   diffuseColor.rgb *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.5, vEdgeM)) * rgn;`);
   };
-  mat5.customProgramCacheKey = () => key;
+  mat5.customProgramCacheKey = () => key2;
   return mat5;
 }
 function dashes(pts, y, hs) {
@@ -34450,7 +34764,7 @@ var Trains = class {
   }
   // where a train goes on from the end of a line: the straightest way on (never doubling back), a little personal choice at real junctions
   next(L, atEnd, dir, salt) {
-    const i = atEnd ? L.pts.length - 1 : 0, p = L.pts[i], key = tKey(p[0], p[2]), list = this.world.trackNodes.get(key);
+    const i = atEnd ? L.pts.length - 1 : 0, p = L.pts[i], key2 = tKey(p[0], p[2]), list = this.world.trackNodes.get(key2);
     if (!list) return null;
     const j = atEnd ? Math.max(0, i - 1) : Math.min(L.pts.length - 1, 1), q = L.pts[j];
     let hx = p[0] - q[0], hz = p[2] - q[2];
@@ -37675,16 +37989,16 @@ var Net = class {
     this.rconns = /* @__PURE__ */ new Map();
     link.subscribe(RT + code + "/h", (m) => {
       if (!m || typeof m !== "object" || typeof m.f !== "string" || !/^[a-z0-9-]{4,40}$/i.test(m.f)) return;
-      const k = m.k === "a" ? "a" : "g", key = m.f + "|" + k;
-      let c = this.rconns.get(key);
+      const k = m.k === "a" ? "a" : "g", key2 = m.f + "|" + k;
+      let c = this.rconns.get(key2);
       if (m.t === "o") {
         if (!c) {
           c = new RelayConn(link, m.f, k, RT + code + "/g/" + m.f, this.myId);
-          this.rconns.set(key, c);
+          this.rconns.set(key2, c);
           if (k === "a") this.acceptAssets(c);
           else this.acceptGuest(c);
           c.on("close", () => {
-            if (this.rconns && this.rconns.get(key) === c) this.rconns.delete(key);
+            if (this.rconns && this.rconns.get(key2) === c) this.rconns.delete(key2);
           });
           c.setOpen();
         }
@@ -38021,8 +38335,8 @@ var Net = class {
     c.on("open", () => {
       this.aconns.set(c.peer, c);
       for (const k of ASSET_KEYS) if (this.mine[k]) this.pushAsset(c, this.myId, k, this.mine[k]);
-      for (const [key, a] of this.assets) {
-        const [o, k] = key.split("|");
+      for (const [key2, a] of this.assets) {
+        const [o, k] = key2.split("|");
         if (o !== c.peer) this.pushAsset(c, o, k, a);
       }
     });
@@ -38036,15 +38350,15 @@ var Net = class {
     if (!d || typeof d !== "object" || !ASSET_KEYS.includes(d.k)) return;
     const o = from || String(d.o || "");
     if (!o || o === this.myId) return;
-    const key = o + "|" + d.k, m = d.m && typeof d.m === "object" ? d.m : {};
+    const key2 = o + "|" + d.k, m = d.m && typeof d.m === "object" ? d.m : {};
     if (d.t === "ax") {
-      this.assets.delete(key);
+      this.assets.delete(key2);
       this.onEvent("asset", { o, k: d.k });
       if (from) this.relay({ t: "ax", o, k: d.k }, from);
       return;
     }
     if (d.t === "am") {
-      const a2 = this.assets.get(key);
+      const a2 = this.assets.get(key2);
       if (a2 && a2.h === d.h) {
         a2.m = m;
         this.onEvent("asset", { o, k: d.k });
@@ -38053,7 +38367,7 @@ var Net = class {
       return;
     }
     if (d.t !== "ac" || typeof d.d !== "string") return;
-    const n = Math.min(1e3, d.n | 0), pk = key + "|" + d.h;
+    const n = Math.min(1e3, d.n | 0), pk = key2 + "|" + d.h;
     if (n < 1 || (d.k === "wo" || d.k === "wi") && n > 40) return;
     let pt = this.partial.get(pk);
     if (!pt) {
@@ -38067,7 +38381,7 @@ var Net = class {
     if (pt.got < pt.n) return;
     this.partial.delete(pk);
     const a = { h: String(d.h), m, data: pt.parts.join("") };
-    this.assets.set(key, a);
+    this.assets.set(key2, a);
     this.onEvent("asset", { o, k: d.k });
     if (from) {
       for (const [id, c] of this.aconns) if (id !== from && c.open) this.pushAsset(c, o, d.k, a);
@@ -38304,11 +38618,11 @@ var Net = class {
     }
   }
   // the line doesn't keep messages in order: an older position arriving late is ignored (a big drop back = they rejoined: start over)
-  newer(o, q, key = "q") {
+  newer(o, q, key2 = "q") {
     if (!Number.isFinite(q)) return true;
-    const last2 = o[key];
+    const last2 = o[key2];
     if (last2 != null && q <= last2 && last2 - q < 300) return false;
-    o[key] = q;
+    o[key2] = q;
     return true;
   }
   leave() {
@@ -39434,10 +39748,10 @@ var SeaMines = class {
     }
     for (let i = ci - RAD2; i <= ci + RAD2 && out.length < MAX; i++) for (let j = cj - RAD2; j <= cj + RAD2 && out.length < MAX; j++) {
       if (hash7(i, j, 501) > PROB) continue;
-      const key = i + "," + j, g = this.gone.get(key);
+      const key2 = i + "," + j, g = this.gone.get(key2);
       if (g && now - g < RESPAWN) continue;
-      if (old.has(key)) {
-        out.push(old.get(key));
+      if (old.has(key2)) {
+        out.push(old.get(key2));
         continue;
       }
       const px = (i + (hash7(i, j, 502) - 0.5) * 0.8) * CELL4, pz = (j + (hash7(i, j, 503) - 0.5) * 0.8) * CELL4;
@@ -39451,7 +39765,7 @@ var SeaMines = class {
       if (!(depth >= 3)) continue;
       const surf2 = world2.heightAt(px, pz) - 0.25, bed = world2.terrainY(px, pz), float = hash7(i, j, 504) < 0.3;
       const lo = bed + 1.5, hi = surf2 - 1.5, y = float ? surf2 - 0.2 : lo + (hi - lo) * (0.15 + hash7(i, j, 505) * 0.85);
-      out.push({ key, x: px, z: pz, y0: y, y, bed, surf: surf2, float, live: true, ph: hash7(i, j, 506) * 6.28, spin: hash7(i, j, 507) * 6.28 });
+      out.push({ key: key2, x: px, z: pz, y0: y, y, bed, surf: surf2, float, live: true, ph: hash7(i, j, 506) * 6.28, spin: hash7(i, j, 507) * 6.28 });
     }
     this.list = out;
   }
@@ -44053,8 +44367,8 @@ var Federation = class {
     } catch {
     }
   }
-  isFree(key) {
-    return this.list.some((e) => e.key === key);
+  isFree(key2) {
+    return this.list.some((e) => e.key === key2);
   }
   // wipe the Liberation Log: every town gets its carrier back
   resetProgress() {
@@ -44071,18 +44385,18 @@ var Federation = class {
   // the scrapbook tells us where we are
   setTown(here) {
     if (!this.enabled || !here || !here.name || !isFinite(here.lat) || !isFinite(here.lon)) return;
-    const key = here.key || `${here.name}|${here.region}|${here.cc}`.toLowerCase();
-    if (this.town && this.town.key === key) return;
-    this.town = { ...here, key };
-    if (this.isFree(key) || this.carriers.some((c) => c.key === key) || this.pending === key) return;
-    this.pending = key;
+    const key2 = here.key || `${here.name}|${here.region}|${here.cc}`.toLowerCase();
+    if (this.town && this.town.key === key2) return;
+    this.town = { ...here, key: key2 };
+    if (this.isFree(key2) || this.carriers.some((c) => c.key === key2) || this.pending === key2) return;
+    this.pending = key2;
     const town = this.town;
     Promise.all([loadTemplate(), this.findHall(town)]).then(([, hall]) => {
-      if (this.pending === key) this.pending = null;
-      if (!this.town || this.town.key !== key || this.carriers.some((c) => c.key === key)) return;
+      if (this.pending === key2) this.pending = null;
+      if (!this.town || this.town.key !== key2 || this.carriers.some((c) => c.key === key2)) return;
       this.spawn(town, hall);
     }).catch((e) => {
-      if (this.pending === key) this.pending = null;
+      if (this.pending === key2) this.pending = null;
       console.warn("[federation]", e);
     });
   }
@@ -44090,17 +44404,17 @@ var Federation = class {
   // the water; the carrier hovers over it and its shield pylons float on pontoons round it. Liberated per ~25 km stretch.
   setSea(sea) {
     if (!this.enabled || !sea || !isFinite(sea.lat)) return;
-    const key = sea.key;
-    if (this.isFree(key) || this.carriers.some((c) => c.key === key) || this.pending === key) return;
-    const town = { name: sea.name, region: sea.region || "", cc: sea.cc || "", lat: sea.lat, lon: sea.lon, key, sea: true };
-    this.pending = key;
+    const key2 = sea.key;
+    if (this.isFree(key2) || this.carriers.some((c) => c.key === key2) || this.pending === key2) return;
+    const town = { name: sea.name, region: sea.region || "", cc: sea.cc || "", lat: sea.lat, lon: sea.lon, key: key2, sea: true };
+    this.pending = key2;
     loadTemplate().then(() => {
-      if (this.pending === key) this.pending = null;
-      if (this.carriers.some((c2) => c2.key === key)) return;
+      if (this.pending === key2) this.pending = null;
+      if (this.carriers.some((c2) => c2.key === key2)) return;
       const c = this.spawn(town, { lat: sea.lat, lon: sea.lon, name: sea.name });
       if (c) c.sea = true;
     }).catch((e) => {
-      if (this.pending === key) this.pending = null;
+      if (this.pending === key2) this.pending = null;
       console.warn("[federation]", e);
     });
   }
@@ -47008,9 +47322,9 @@ var WaterFoam = class {
   }
   // build the collar for this hull size: a band round a rounded rectangle, wider at the ends
   makeCollar(back, half) {
-    const key = back.toFixed(2) + half.toFixed(2);
-    if (key === this.cKey && this.collar) return;
-    this.cKey = key;
+    const key2 = back.toFixed(2) + half.toFixed(2);
+    if (key2 === this.cKey && this.collar) return;
+    this.cKey = key2;
     if (this.collar) {
       this.scene.remove(this.collar);
       this.collar.geometry.dispose();
@@ -47308,9 +47622,9 @@ var MirrorHang = class {
   }
   // cfg: { id, color, len (string scale), custom } and tpl = your model's template (for 'custom')
   set(cfg, tpl) {
-    const key = cfg ? JSON.stringify(cfg) + (tpl ? tpl.uuid : "") : "";
-    if (key === this.key) return;
-    this.key = key;
+    const key2 = cfg ? JSON.stringify(cfg) + (tpl ? tpl.uuid : "") : "";
+    if (key2 === this.key) return;
+    this.key = key2;
     for (const p of this.P) this.g.remove(p.anchor);
     this.P = [];
     if (!cfg) return;
@@ -49657,8 +49971,8 @@ function atlas(coat) {
   return t2;
 }
 function catAtlas(coat) {
-  const key = "cat:" + coat;
-  let t2 = atlases.get(key);
+  const key2 = "cat:" + coat;
+  let t2 = atlases.get(key2);
   if (t2) return t2;
   const C2 = CATS[coat] || CATS.orange, c = document.createElement("canvas");
   c.width = F * CAT_FRAMES;
@@ -49677,7 +49991,7 @@ function catAtlas(coat) {
   t2 = new THREE47.CanvasTexture(c);
   t2.colorSpace = THREE47.SRGBColorSpace;
   t2.anisotropy = 4;
-  atlases.set(key, t2);
+  atlases.set(key2, t2);
   return t2;
 }
 var MEOW = null;
@@ -49777,8 +50091,8 @@ var Companion = class {
   }
   // the car's half-width and window line (the top of the doors), measured once per car body
   _dims(mesh, ey) {
-    const key = mesh.uuid + ":" + mesh.children.length;
-    if (this._dk === key) return this._d;
+    const key2 = mesh.uuid + ":" + mesh.children.length;
+    if (this._dk === key2) return this._d;
     let hw = 0.9, top = ey + 0.4;
     try {
       const had = this.g.parent === mesh;
@@ -49809,7 +50123,7 @@ var Companion = class {
     } catch {
     }
     const belt = Math.max(ey - 0.42, Math.min(ey - 0.3, top - 0.38));
-    this._dk = key;
+    this._dk = key2;
     this._d = { hw, belt };
     return this._d;
   }
@@ -49819,10 +50133,10 @@ var Companion = class {
     this.mat.dispose();
   }
   setCoat(coat, cat2 = false) {
-    const key = (cat2 ? "cat:" : "") + coat;
-    if (key === this.coatKey) return;
+    const key2 = (cat2 ? "cat:" : "") + coat;
+    if (key2 === this.coatKey) return;
     if (cat2 ? !CATS[coat] : !COATS[coat]) return;
-    this.coatKey = key;
+    this.coatKey = key2;
     this.coat = coat;
     this.nf = cat2 ? CAT_FRAMES : FRAMES3;
     this.mat.map.dispose();
@@ -49831,14 +50145,14 @@ var Companion = class {
     this.mat.needsUpdate = true;
   }
   _model(a) {
-    const key = a && a.data ? a.h : "";
-    if (key === this.modelKey) return;
-    this.modelKey = key;
+    const key2 = a && a.data ? a.h : "";
+    if (key2 === this.modelKey) return;
+    this.modelKey = key2;
     this.modelG.clear();
     this.modelInner = null;
-    if (!key) return;
+    if (!key2) return;
     modelTemplate({ h: a.h, ext: a.m.ext, data: a.data }).then((tpl) => {
-      if (this.modelKey !== key) return;
+      if (this.modelKey !== key2) return;
       const inner = tpl.clone(true);
       inner.updateMatrixWorld(true);
       const box5 = new THREE47.Box3().setFromObject(inner), size = box5.getSize(new THREE47.Vector3()), mx = Math.max(size.x, size.y, size.z), c = box5.getCenter(new THREE47.Vector3());
@@ -50488,8 +50802,8 @@ function cleanPlace(m) {
   };
 }
 function carBox(mesh) {
-  const ud = mesh.userData, key = (ud.model || "") + "|" + (ud.customKey || "");
-  if (ud.ornBox && ud.ornBoxKey === key) return ud.ornBox;
+  const ud = mesh.userData, key2 = (ud.model || "") + "|" + (ud.customKey || "");
+  if (ud.ornBox && ud.ornBoxKey === key2) return ud.ornBox;
   mesh.updateMatrixWorld(true);
   const inv = new THREE49.Matrix4().copy(mesh.matrixWorld).invert(), bb = new THREE49.Box3(), tmp3 = new THREE49.Box3(), rel = new THREE49.Matrix4(), root = ud.body || mesh;
   root.traverseVisible((o) => {
@@ -50501,7 +50815,7 @@ function carBox(mesh) {
   });
   if (bb.isEmpty() || bb.max.z - bb.min.z > 12) bb.set(new THREE49.Vector3(-0.9, 0, -2.2), new THREE49.Vector3(0.9, 1.4, 2.2));
   ud.ornBox = bb;
-  ud.ornBoxKey = key;
+  ud.ornBoxKey = key2;
   return bb;
 }
 var SPOTS = [["roof", "Roof"], ["hood", "Hood"], ["trunk", "Trunk"], ["front", "Front"], ["back", "Back"], ["left", "Left side"], ["right", "Right side"]];
@@ -50527,11 +50841,11 @@ function syncOrnaments(mesh, list, dt = 0) {
   }
   const slots = ud.ornSlots;
   for (let i = 0; i < ORN_SLOTS; i++) {
-    const a = list[i], ok = a && typeof a.data === "string" && a.h, key = ok ? String(a.h) + ":" + (a.m?.ext || "") : "";
+    const a = list[i], ok = a && typeof a.data === "string" && a.h, key2 = ok ? String(a.h) + ":" + (a.m?.ext || "") : "";
     let s = slots[i];
-    if (!s || s.key !== key) {
+    if (!s || s.key !== key2) {
       if (s && s.g) root.remove(s.g);
-      s = slots[i] = { key, g: null, inner: null, err: false, t: 0 };
+      s = slots[i] = { key: key2, g: null, inner: null, err: false, t: 0 };
       if (ok) {
         const me = s, m = cleanPlace(a.m);
         modelTemplate({ h: a.h, ext: m.ext, data: a.data }).then((tpl) => {
@@ -50654,7 +50968,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11b";
+var GAME_VER = "2026.12.11c";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -51370,9 +51684,9 @@ function seaScan(dt) {
     const an = a * Math.PI / 6 + r * 3e-3, x = player.x + Math.cos(an) * r, z = player.z + Math.sin(an) * r;
     if (!openWater(x, z)) continue;
     const [lat, lon] = world.unproj(x, z), cell = `${Math.floor(lat / 0.25)}:${Math.floor(lon / 0.35)}`;
-    const nm = seaName(lat, lon) || `the waters off ${fed.town ? fed.town.name : "the coast"}`, key = `sea|${nm}|${cell}`.toLowerCase();
-    if (fed.carriers.some((c) => c.key === key)) return;
-    fed.setSea({ name: nm.replace(/^the /, (m) => m), key, lat, lon, region: fed.town ? fed.town.region : "", cc: fed.town ? fed.town.cc : "" });
+    const nm = seaName(lat, lon) || `the waters off ${fed.town ? fed.town.name : "the coast"}`, key2 = `sea|${nm}|${cell}`.toLowerCase();
+    if (fed.carriers.some((c) => c.key === key2)) return;
+    fed.setSea({ name: nm.replace(/^the /, (m) => m), key: key2, lat, lon, region: fed.town ? fed.town.region : "", cc: fed.town ? fed.town.cc : "" });
     return;
   }
 }
@@ -54543,8 +54857,8 @@ watchFile.addEventListener("change", async (e) => {
   }
 });
 function wearWatch(slot, parent, look, base) {
-  const custom = look && look.id === "custom", key = !look || !parent ? "" : custom ? watchTpl ? "c" + watchTpl.uuid + JSON.stringify(myWatch.custom) : "" : JSON.stringify([look.id, look.fr, look.cs, look.st, look.dl, look.ac, look.pat, base.rx, base.ry]);
-  if (slot.key !== key) {
+  const custom = look && look.id === "custom", key2 = !look || !parent ? "" : custom ? watchTpl ? "c" + watchTpl.uuid + JSON.stringify(myWatch.custom) : "" : JSON.stringify([look.id, look.fr, look.cs, look.st, look.dl, look.ac, look.pat, base.rx, base.ry]);
+  if (slot.key !== key2) {
     if (slot.w) {
       if (slot.w.g.parent) slot.w.g.parent.remove(slot.w.g);
       try {
@@ -54553,8 +54867,8 @@ function wearWatch(slot, parent, look, base) {
       }
     }
     slot.w = null;
-    slot.key = key;
-    if (key) slot.w = custom ? buildCustomWatch(watchTpl, myWatch.custom, { size: myWatch.custom.sz, sink: base.ry * 0.3 }) : buildWatch(look, { rx: base.rx, ry: base.ry });
+    slot.key = key2;
+    if (key2) slot.w = custom ? buildCustomWatch(watchTpl, myWatch.custom, { size: myWatch.custom.sz, sink: base.ry * 0.3 }) : buildWatch(look, { rx: base.rx, ry: base.ry });
   }
   const w2 = slot.w;
   if (!w2) return null;
@@ -54775,13 +55089,13 @@ function seatGhosts() {
     }
     return;
   }
-  const base = carBase(), cfg = cockpitFor(base), n = 1 + capacity(base), key = base + n;
-  if (!seatGhostG || seatGhostG.parent !== player.mesh || seatGhostG.userData.key !== key) {
+  const base = carBase(), cfg = cockpitFor(base), n = 1 + capacity(base), key2 = base + n;
+  if (!seatGhostG || seatGhostG.parent !== player.mesh || seatGhostG.userData.key !== key2) {
     if (seatGhostG && seatGhostG.parent) seatGhostG.parent.remove(seatGhostG);
     seatGhostG = new THREE69.Group();
     seatGhostG.name = "seat-ghosts";
     seatGhostG.userData.cockpit = true;
-    seatGhostG.userData.key = key;
+    seatGhostG.userData.key = key2;
     seatGhostG.userData.list = [];
     for (let i = 0; i < n; i++) {
       const d = buildDriver(defaultDriver(i % 2 ? "f" : "m"));
@@ -57396,9 +57710,9 @@ function copHurt(dmg) {
 var wantedEl = null;
 var wantedKey = "";
 function updateWanted() {
-  const on = mode === "world" && !W2.spawning, n = on ? police.stars : 0, srch = police.searching, bk = police.bustK, key = n + "|" + srch + "|" + (bk > 0 ? Math.round(bk * 20) : 0);
-  if (key === wantedKey) return;
-  wantedKey = key;
+  const on = mode === "world" && !W2.spawning, n = on ? police.stars : 0, srch = police.searching, bk = police.bustK, key2 = n + "|" + srch + "|" + (bk > 0 ? Math.round(bk * 20) : 0);
+  if (key2 === wantedKey) return;
+  wantedKey = key2;
   if (!wantedEl) {
     wantedEl = document.createElement("div");
     wantedEl.id = "hWanted";
@@ -57551,10 +57865,10 @@ function readPad() {
   }
   if (uiActive()) {
     padGuide(false);
-    const now2 = performance.now(), dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key = dirX + "," + dirY;
-    if (key !== "0,0") {
-      if (W2.padNavKey !== key) {
-        W2.padNavKey = key;
+    const now2 = performance.now(), dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key2 = dirX + "," + dirY;
+    if (key2 !== "0,0") {
+      if (W2.padNavKey !== key2) {
+        W2.padNavKey = key2;
         W2.padNavT = now2 + 380;
         padMove(dirX, dirY);
       } else if (now2 > W2.padNavT) {
@@ -57661,9 +57975,9 @@ function padGuide(show2) {
   const on = !!show2 && padGuideOn;
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
-  const key = [on, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
-  if (on && key !== padGuideKey) {
-    padGuideKey = key;
+  const key2 = [on, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  if (on && key2 !== padGuideKey) {
+    padGuideKey = key2;
     padGuideEl.innerHTML = row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
@@ -63684,14 +63998,14 @@ function dumpVisMake(d, st) {
   dumpVis.set(d.key, v);
   return v;
 }
-function dumpVisDrop(key) {
-  const v = dumpVis.get(key);
+function dumpVisDrop(key2) {
+  const v = dumpVis.get(key2);
   if (!v) return;
   scene.remove(v.g);
   v.g.traverse((o) => {
     if (o.isMesh && o.geometry && !Object.values(dumpRes || {}).includes(o.geometry)) o.geometry.dispose();
   });
-  dumpVis.delete(key);
+  dumpVis.delete(key2);
 }
 var _dv = new THREE69.Vector3();
 var _dv2 = new THREE69.Vector3();
@@ -66407,11 +66721,11 @@ var regMats = () => regM || (regM = {
   bomb: new THREE69.MeshStandardMaterial({ color: "#4a5240", roughness: 0.7 }),
   led: new THREE69.MeshBasicMaterial({ color: "#ff1a1a" })
 });
-function regOpen(key, p, SH8, idx, cash, bank = false) {
-  const old = REG.get(key);
+function regOpen(key2, p, SH8, idx, cash, bank = false) {
+  const old = REG.get(key2);
   if (old) {
     scene.remove(old.g);
-    REG.delete(key);
+    REG.delete(key2);
   }
   const cl3 = Array.isArray(SH8.clerk[0]) ? SH8.clerk[Math.min(idx, SH8.clerk.length - 1)] : SH8.clerk, tl = Array.isArray(SH8.till[0]) ? SH8.till[Math.min(idx, SH8.till.length - 1)] : SH8.till;
   const [cx, cz] = shopW(p, cl3[0], cl3[1]), [tx2, tz] = shopW(p, tl[0], tl[1]), k = bank ? 0.4 : 0.42, x = cx + (tx2 - cx) * k, z = cz + (tz - cz) * k, M2 = regMats();
@@ -66437,7 +66751,7 @@ function regOpen(key, p, SH8, idx, cash, bank = false) {
     drawer.add(c);
   }
   scene.add(g);
-  REG.set(key, { key, p, g, drawer, bundles, cash, t: 0, emptyT: 0 });
+  REG.set(key2, { key: key2, p, g, drawer, bundles, cash, t: 0, emptyT: 0 });
 }
 function bagGrab(r, what) {
   if (duffel.c >= BAG_MAX) {
@@ -66884,13 +67198,13 @@ function stealthStep(dt) {
   }
 }
 function lookoutAlert(p, ck) {
-  const key = p.key + "#0";
+  const key2 = p.key + "#0";
   if (ck.mark) {
     scene.remove(ck.mark);
     ck.mark.material.dispose();
     ck.mark = null;
   }
-  clerks.delete(key);
+  clerks.delete(key2);
   const st = denOf(p.key);
   st.look = Date.now();
   st.alert = Date.now();
@@ -67730,8 +68044,8 @@ function clerkStep(dt) {
     }
     const spots2 = Array.isArray(SH8.clerk[0]) ? SH8.clerk : [SH8.clerk];
     for (let si = 0; si < spots2.length; si++) {
-      const key = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
-      let ck = clerks.get(key);
+      const key2 = p.key + "#" + si, near = Math.hypot(p.x - ref.x, p.z - ref.z) < 90;
+      let ck = clerks.get(key2);
       if (near && !ck) {
         const seed2 = (p.x * 7 + p.z * 3 | 0) + si * 7919, o = ownerSprite(seed2);
         if (!o) continue;
@@ -67746,11 +68060,11 @@ function clerkStep(dt) {
           sp2.userData.pu.first = true;
         }
         ck = { sp: sp2, T: o.T, p, scared: 0 };
-        clerks.set(key, ck);
+        clerks.set(key2, ck);
       } else if (!near && ck) {
         scene.remove(ck.sp);
         ck.sp.material.dispose();
-        clerks.delete(key);
+        clerks.delete(key2);
         continue;
       }
       if (!ck) continue;
@@ -67776,9 +68090,9 @@ function clerkStep(dt) {
     b.classList.toggle("ico-punch", pic === "ico-punch");
     b.classList.toggle("ico-cash", pic === "ico-cash");
     const wimg = !r && !os && !(dn && dn.kind === "bomb") && fw && WPN.iconUrl ? WPN.iconUrl(fw.id) : "";
-    const key = wimg || ic;
-    if (b.dataset.ic !== key) {
-      b.dataset.ic = key;
+    const key2 = wimg || ic;
+    if (b.dataset.ic !== key2) {
+      b.dataset.ic = key2;
       if (wimg) b.innerHTML = wIcoHtml(fw.id);
       else b.textContent = ic;
     }
@@ -73599,12 +73913,12 @@ function placeSave() {
     }
   }, 800);
 }
-function placeNote(key, kind, la, lo, name) {
+function placeNote(key2, kind, la, lo, name) {
   if (!PLACE_OK.has(kind) || !Number.isFinite(la) || !Number.isFinite(lo)) return false;
-  const o = placeCache.get(key);
+  const o = placeCache.get(key2);
   if (o && o.kind === kind && Math.abs(o.la - la) < 2e-5 && Math.abs(o.lo - lo) < 2e-5) return false;
-  placeCache.delete(key);
-  placeCache.set(key, { kind, la, lo, name: String(name || "").slice(0, 40) });
+  placeCache.delete(key2);
+  placeCache.set(key2, { kind, la, lo, name: String(name || "").slice(0, 40) });
   return true;
 }
 function placesFromWorld() {
@@ -73639,8 +73953,8 @@ function renderPlaces() {
   const want = /* @__PURE__ */ new Map();
   if (mode === "world") {
     placesFromWorld();
-    const b = leaf.getBounds().pad(0.2), add2 = (key, kind, la, lo, name) => {
-      if (placeF[kind] && Number.isFinite(la) && b.contains([la, lo])) want.set(key, { kind, la, lo, name });
+    const b = leaf.getBounds().pad(0.2), add2 = (key2, kind, la, lo, name) => {
+      if (placeF[kind] && Number.isFinite(la) && b.contains([la, lo])) want.set(key2, { kind, la, lo, name });
     };
     for (const [k, p] of placeCache) add2(k, p.kind, p.la, p.lo, p.name);
     if (garage) {
