@@ -30853,6 +30853,28 @@ var World = class {
       throw new Error("all map sources failed");
     }
   }
+  // Train / tram / subway routes in a lat/lon box, from Overpass: their number, name, colour, how often they run (interval) and when
+  // (opening_hours), and which track ways they use. Resolves to [{ id, mode, ref, name, colour, interval, intervalC, hours, ways: [id] }], or null.
+  async findRoutes(s, w2, n, e) {
+    const q = `[out:json][timeout:25];rel["route"~"^(train|tram|light_rail|subway|monorail)$"](${s.toFixed(4)},${w2.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)});out body;`;
+    for (const url of OVERPASS) {
+      try {
+        const c = new AbortController(), to = setTimeout(() => c.abort(), 25e3);
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
+        clearTimeout(to);
+        if (!res.ok) continue;
+        const j = await res.json(), out = [];
+        for (const el of j.elements || []) {
+          if (el.type !== "relation" || !el.tags) continue;
+          const t2 = el.tags;
+          out.push({ id: el.id, mode: t2.route, ref: t2.ref || "", name: t2.name || "", colour: t2.colour || "", interval: t2.interval || "", intervalC: t2["interval:conditional"] || "", hours: t2.opening_hours || "", ways: (el.members || []).filter((m) => m.type === "way" && (!m.role || m.role === "forward" || m.role === "backward")).map((m) => m.ref) });
+        }
+        return out;
+      } catch (e2) {
+      }
+    }
+    return null;
+  }
   // Police stations within r metres of (lat, lon), straight from Overpass (for the GPS when the nearest one isn't loaded yet).
   // Resolves to [[lat, lon, id, name], ...]; [] when every server fails.
   async findPolice(lat, lon, r = 15e3) {
@@ -34725,6 +34747,7 @@ var Trains = class {
     this.spawnT = 4;
     this.seed = 1;
     this.t = 0;
+    this.lastDep = /* @__PURE__ */ new Map();
     this.mat = new THREE27.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, flatShading: true });
     this.glowMat = new THREE27.MeshBasicMaterial({ vertexColors: true });
     this.glassMat = new THREE27.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.28, depthWrite: false, side: THREE27.DoubleSide });
@@ -34875,13 +34898,18 @@ var Trains = class {
     for (let tries = 0; tries < 12; tries++) {
       const L = cand[Math.floor(Math.random() * cand.length)], isTram = /^(tram|light_rail|subway|monorail)$/.test(L.kind);
       if (isTram ? trams >= 3 : trains2 >= 2) continue;
+      const sch = this.h.schedule ? this.h.schedule(L) : null;
+      if (sch) {
+        if (!sch.open) continue;
+        if (this.t - (this.lastDep.get(sch.key) ?? -1e9) < sch.gap) continue;
+      }
       const s = Math.random() * L.L;
       this.at(L, s, tmp3);
       const d = Math.hypot(tmp3.x - px, tmp3.z - pz);
       if (d < 220 || d > 800) continue;
       if (this.list.some((t2) => Math.hypot(t2.head.x - tmp3.x, t2.head.z - tmp3.z) < (!!t2.tram === isTram ? 450 : 60))) continue;
       const seed2 = this.seed++ * 7919 + (Math.random() * 1e6 | 0) | 0, C2 = this.consist(L.kind, seed2);
-      const cars = C2.cars.map(([type, sch, flip]) => this.mkCar(type, sch, flip));
+      const cars = C2.cars.map(([type, sch2, flip]) => this.mkCar(type, sch2, flip));
       const total = cars.reduce((a, c) => a + c.len + 0.9, 0);
       const dir = Math.random() < 0.5 ? 1 : -1, back = { id: L.id, s, dir: -dir }, trail = [];
       let ok = true;
@@ -34898,6 +34926,10 @@ var Trains = class {
       trail.reverse();
       const tr = { ...C2, seed: seed2, nid: this.nidC++ % 398 + 1, kind: L.kind, rev: 0, head: { id: L.id, s, dir, x: trail[trail.length - 1].x, y: trail[trail.length - 1].y, z: trail[trail.length - 1].z }, trail, cars, total, v: C2.cruise * 0.8, wait: 0, probeT: 0, target: C2.cruise, odo: 0, nextStop: C2.tram ? 250 + Math.random() * 300 : 1e12, hornT: 0, bellT: 0, stuckT: 0 };
       for (const c of cars) this.scene.add(c.obj);
+      if (sch) {
+        this.lastDep.set(sch.key, this.t);
+        tr.route = sch.route || null;
+      }
       this.list.push(tr);
       return true;
     }
@@ -38051,7 +38083,7 @@ var Net = class {
       } else if (d.t === "s") {
         const pl = this.players.get(c.peer);
         if (pl && this.newer(pl, d.q)) {
-          Object.assign(pl, { ts: (d.ts | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
+          Object.assign(pl, { ts: (d.ts | 0) & 3, fs: (d.fs | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
           if (d.n) pl.name = String(d.n).slice(0, 16);
           if (d.c) pl.color = String(d.c).slice(0, 9);
           if (d.m) pl.model = String(d.m).slice(0, 40);
@@ -38204,13 +38236,17 @@ var Net = class {
         this.onEvent("status", "Connected · " + code);
         openAssets();
       } else if (d.t === "states" && this.newer(this, d.q, "statesQ")) {
+        if (Number.isFinite(d.tod) && d.tod >= 0 && d.tod <= 1) {
+          this.hostTod = d.tod;
+          this.hostTodAt = performance.now();
+        }
         const seen = /* @__PURE__ */ new Set();
         if (Array.isArray(d.p) && d.p[0] && typeof d.p[0].id === "string") this.hostId = d.p[0].id;
         for (const s of d.p) {
           if (s.id === this.myId) continue;
           seen.add(s.id);
           const pl = this.players.get(s.id) || {};
-          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", t: performance.now() }));
+          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, fs: (s.fs | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", t: performance.now() }));
         }
         this.hostInv = !!d.ih;
         for (const id of [...this.players.keys()]) if (!seen.has(id)) {
@@ -38289,17 +38325,13 @@ var Net = class {
     }
     const r = (v) => Math.round(v * 1e7) / 1e7;
     if (this.role === "guest") {
-      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
+      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
     } else {
       this.avT += 1 / 15;
       if (this.avT > 6) this.sendAvatars();
-      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
-      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
-      const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0 };
-      for (const c of this.conns.values()) if (c.open && this.fresh(c)) try {
-        c.send(msg);
-      } catch {
-      }
+      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
+      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
+      const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0, tod: Number.isFinite(mine.tod) ? Math.round(mine.tod * 1e5) / 1e5 : void 0 };
     }
   }
   // avatars travel separately from the 15Hz state stream; host relays the full list now and then
@@ -38629,6 +38661,7 @@ var Net = class {
     if (this.role === "host") this.broadcast({ t: "bye" });
     this.seenMsgs.clear();
     this.statesQ = null;
+    this.hostTod = null;
     this.sq = 0;
     this.garagesBy.clear();
     this.garagesIn = [];
@@ -41569,6 +41602,10 @@ var PhoneOS = class {
     return this.imgs[name] = im;
   }
   open(app) {
+    if (app !== this.app) {
+      this.payTo = void 0;
+      this.payConf = null;
+    }
     if (app === "maps" && !this.api.vr() && this.api.openMap) {
       try {
         this.api.sound("click");
@@ -42077,13 +42114,19 @@ var PhoneOS = class {
   }
   app_call() {
     if (this.view === "keypad") return this.keypad();
+    if (this.view === "contacts") return this.contactsView();
     this.header("Phone");
     const A = this.api, g = this.g;
     let y = 150;
-    this.btn(20, y, 500, 68, "⌨  Keypad", () => {
+    const nC = A.contacts ? A.contacts().length : 0;
+    this.btn(20, y, 244, 68, "⌨  Keypad", () => {
       this.view = "keypad";
       this.dialNum = this.dialNum || "";
     }, "#2f9e6a", 26);
+    this.btn(276, y, 244, 68, `👤 Contacts${nC ? " (" + nC + ")" : ""}`, () => {
+      this.view = "contacts";
+      this.dirty = true;
+    }, "#3d7bff", 24);
     y += 82;
     const pl = A.players();
     this.txt(pl.length ? "Drivers in your game" : "Your game", 40, y + 30, 24, "rgba(255,255,255,.7)", 460, "left", 700);
@@ -42133,6 +42176,25 @@ var PhoneOS = class {
       y += 104;
     }
     if (y < 900 && A.insure) this.row(y, "SafeLane Insurance", A.insured && A.insured() ? "You're covered" : "Cover your car against wrecks", "Call", () => this.dial("SafeLane Insurance", () => A.insure()), "#6b46c1");
+  }
+  // your saved contacts (the numbers you've found that do something): tap Call to ring one again
+  contactsView() {
+    this.header("Contacts");
+    const A = this.api, list = A.contacts ? A.contacts() : [];
+    let y = 150;
+    this.btn(20, y, 150, 60, "‹ Back", () => {
+      this.view = null;
+      this.dirty = true;
+    }, "#3a3f4f", 24);
+    y += 84;
+    if (!list.length) {
+      this.wrap("No contacts yet. Numbers you dial that get through are saved here, so you can call them again.", 40, y + 24, 460, 24, "rgba(255,255,255,.7)");
+      return;
+    }
+    for (const c of list.slice(0, 7)) {
+      this.row(y, c.name, c.num, "Call", () => this.dial(c.name, () => A.dialNumber ? A.dialNumber(c.n) : "No answer"), "#2f9e6a");
+      y += 104;
+    }
   }
   // the keypad: a T9 dial pad (letters under the numbers), the number you've typed, delete, and the green call button
   keypad() {
@@ -42677,6 +42739,7 @@ var PhoneOS = class {
     this.wrap("Buyers pay far more than the police, but someone may be watching. The police pay less, and they clear your wanted level.", 30, y + 22, 480, 19, "rgba(255,255,255,.55)", 1.3, 3);
   }
   app_bank() {
+    if (this.payTo !== void 0) return this.bankSend();
     this.header("CashYou");
     const A = this.api, g = this.g;
     let y = 150;
@@ -42701,6 +42764,14 @@ var PhoneOS = class {
       this.btn(278, y, 242, 74, atm ? "Withdraw $1,000" : "at a cash machine", op("out", 1e3), "#3a6fc4", atm ? 25 : 22, bank > 0 && atm);
       y += 96;
     }
+    if (A.payPlayer) {
+      const n = A.players().length;
+      this.btn(20, y, 500, 76, n ? `💸 Send money to a player (${n} here)` : "💸 Send money · nobody else in your game", n ? () => {
+        this.payTo = null;
+        this.dirty = true;
+      } : null, "#7a3fd1", 26, !!n);
+      y += 90;
+    }
     const b = A.bonus();
     this.btn(20, y, 500, 76, b.ready ? `Collect daily bonus +${b.amount}` : `Daily bonus collected · back ${b.when}`, b.ready ? () => A.collectBonus() : null, "#2f9e6a", 28, b.ready);
     y += 110;
@@ -42708,6 +42779,62 @@ var PhoneOS = class {
     y += 104;
     this.row(y, "Teleport fee", A.tpCost() ? `${A.tpCost().toLocaleString()} per trip` : "Free");
     y += 104;
+  }
+  // CashYou someone: pick a player in your game, pick an amount, tap again to confirm. It comes out of your CashYou balance and lands
+  // in theirs (if it doesn't get to them, it comes back to you)
+  bankSend() {
+    this.header("Send money");
+    const A = this.api, bank = A.banked ? A.banked() : 0, pl = A.players();
+    let y = 150;
+    this.btn(20, y, 150, 60, "‹ Back", () => {
+      this.payTo = void 0;
+      this.payConf = null;
+      this.dirty = true;
+    }, "#3a3f4f", 24);
+    this.txt("Balance $" + Math.floor(bank).toLocaleString(), 510, y + 40, 26, "#8fe3b0", 330, "right", 800);
+    y += 84;
+    const who = pl.find((p) => p.id === this.payTo);
+    if (!who) {
+      this.txt("Who to?", 40, y + 30, 28, "#fff", 460, "left", 800);
+      y += 50;
+      if (!pl.length) {
+        this.wrap("Nobody else is in your game right now.", 40, y + 20, 460, 24, "rgba(255,255,255,.7)");
+        return;
+      }
+      for (const p of pl.slice(0, 6)) {
+        this.row(y, p.name, p.d != null ? `${Math.round(p.d) < 1e3 ? Math.round(p.d) + " m" : (p.d / 1e3).toFixed(1) + " km"} away` : "In your game", "Pick", () => {
+          this.payTo = p.id;
+          this.payConf = null;
+          this.dirty = true;
+        }, "#7a3fd1");
+        y += 104;
+      }
+      return;
+    }
+    this.txt("To " + who.name, 40, y + 30, 30, "#fff", 460, "left", 800);
+    y += 60;
+    const amts = [100, 500, 1e3, 5e3, 1e4, 5e4];
+    amts.forEach((a, i) => {
+      const x = 20 + i % 2 * 258, yy = y + Math.floor(i / 2) * 86, conf = this.payConf && this.payConf.a === a && this.os_t() < this.payConf.until, ok = bank >= a;
+      this.btn(x, yy, 242, 74, conf ? "Tap to send" : "$" + a.toLocaleString(), ok ? () => {
+        if (!conf) {
+          this.payConf = { a, until: this.os_t() + 3 };
+          this.dirty = true;
+          return;
+        }
+        this.payConf = null;
+        const r = A.payPlayer(who.id, a);
+        this.toastMsg = r;
+        this.toastT = this.os_t() + 3;
+        this.dirty = true;
+      } : null, conf ? "#e0a020" : "#7a3fd1", 28, ok);
+    });
+    y += 270;
+    if (this.toastMsg && this.os_t() < (this.toastT || 0)) this.wrap(this.toastMsg, 40, y + 20, 460, 24, "#8fe3b0");
+    else this.wrap("Comes out of your CashYou balance (deposit cash at an ATM or from the main CashYou screen first).", 40, y + 20, 460, 22, "rgba(255,255,255,.6)");
+  }
+  os_t() {
+    return performance.now() / 1e3;
   }
   // a real map you can pan (drag) and zoom; tap a spot to drop a pin, then route there
   app_maps() {
@@ -50968,7 +51095,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11c";
+var GAME_VER = "2026.12.11e";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -52096,6 +52223,23 @@ function signalStep(dt) {
     if (!sg && !a.car.mesh.userData.blink) continue;
     setBlinkers(blinkFor(a.car), sg, blinkLit(t2, (a.nid || 0) * 0.37 % 1));
   }
+  for (const m of mcars.values()) {
+    if (!m.car || !m.car.mesh) continue;
+    const U3 = m.car.mesh.userData;
+    if (m.fl & 32) {
+      if (!U3.fire) {
+        const F2 = fireFx(m.car.mesh, false, 6);
+        F2.remote = true;
+      }
+    } else if (U3.fire && U3.fire.remote) {
+      const F2 = U3.fire;
+      m.car.mesh.remove(F2.grp);
+      F2.mat.dispose();
+      const i = carFires.indexOf(F2);
+      if (i >= 0) carFires.splice(i, 1);
+      U3.fire = null;
+    }
+  }
   for (const [id, m] of mcars) {
     const sg = m.fl & 8 ? -1 : m.fl & 16 ? 1 : 0;
     if (!m.car || !sg && !m.car.mesh.userData.blink) continue;
@@ -52322,14 +52466,99 @@ var trains = new Trains(scene, world, {
   },
   bell: (tr, d) => {
     if (d < 160) Audio2.tramBell(Math.max(0, 1 - d / 160));
+  },
+  schedule: (L) => {
+    try {
+      return railSchedule(L);
+    } catch {
+      return null;
+    }
   }
 });
+var railRoutes = /* @__PURE__ */ new Map();
+var railByWay = /* @__PURE__ */ new Map();
+var railAsked = /* @__PURE__ */ new Set();
+var RAIL_DEF = { tram: [600, 5.5, 24.5], light_rail: [600, 5.5, 24.5], subway: [360, 5.5, 25], monorail: [480, 7, 23], train: [1800, 5, 24], rail: [1800, 5, 24] };
+function parseMins(v) {
+  const m = String(v || "").trim().match(/^(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?/);
+  if (!m) return null;
+  const a = +m[1], b = m[2] != null ? +m[2] : null, c = m[3] != null ? +m[3] : null;
+  const sec = b == null ? a * 60 : c == null ? a * 3600 + b * 60 : a * 3600 + b * 60 + c;
+  return sec >= 60 && sec <= 4 * 3600 ? sec : null;
+}
+function inHours(spec, h) {
+  const t2 = String(spec || "");
+  if (!t2) return null;
+  if (/24\/7/.test(t2)) return true;
+  let any = false;
+  for (const m of t2.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)) {
+    any = true;
+    const a = +m[1] + m[2] / 60;
+    let b = +m[3] + m[4] / 60;
+    if (b <= a) b += 24;
+    if (h >= a && h < b || h + 24 >= a && h + 24 < b) return true;
+  }
+  return any ? false : null;
+}
+function railSchedule(L) {
+  const h = daynight && daynight.hour != null ? daynight.hour : 12, rs5 = (railByWay.get(L.id) || []).map((id) => railRoutes.get(id)).filter(Boolean);
+  const kind = L.kind === "light_rail" || L.kind === "tram" || L.kind === "subway" || L.kind === "monorail" ? L.kind : "train", D = RAIL_DEF[kind] || RAIL_DEF.train;
+  const pick6 = rs5.length ? rs5[Math.random() * rs5.length | 0] : null;
+  let gap = D[0], open = h >= D[1] && h < D[2] || h + 24 >= D[1] && h + 24 < D[2];
+  if (pick6) {
+    const oh = inHours(pick6.hours, h);
+    if (oh != null) open = oh;
+    const iv = parseMins(pick6.interval);
+    if (iv) gap = iv;
+    for (const part of String(pick6.intervalC || "").split(";")) {
+      const m = part.match(/^\s*([\d:]+)\s*@\s*\((.*)\)\s*$/);
+      if (m && inHours(m[2], h)) {
+        const v = parseMins(m[1]);
+        if (v) {
+          gap = v;
+          break;
+        }
+      }
+    }
+  }
+  return { key: pick6 ? "r" + pick6.id : "k" + kind + ":" + L.id % 7, gap: gap / 2, open, route: pick6 ? { ref: pick6.ref, name: pick6.name, colour: pick6.colour, mode: pick6.mode } : null };
+}
+function railRoutesStep() {
+  if (mode !== "world" || !world.trackLines || !world.trackLines.size || !world.findRoutes) return;
+  const me = foot || player, [la, lo] = world.unproj(me.x, me.z);
+  const k = Math.floor(la / 0.03) + "," + Math.floor(lo / 0.04);
+  if (railAsked.has(k)) return;
+  railAsked.add(k);
+  const s0 = Math.floor(la / 0.03) * 0.03 - 5e-3, w0 = Math.floor(lo / 0.04) * 0.04 - 6e-3;
+  world.findRoutes(s0, w0, s0 + 0.04, w0 + 0.052).then((list) => {
+    if (!list) {
+      setTimeout(() => railAsked.delete(k), 6e4);
+      return;
+    }
+    for (const r of list) {
+      railRoutes.set(r.id, r);
+      for (const w2 of r.ways) {
+        let a = railByWay.get(w2);
+        if (!a) railByWay.set(w2, a = []);
+        if (!a.includes(r.id)) a.push(r.id);
+      }
+    }
+  }).catch(() => {
+  });
+}
 var trainHitCd = 0;
 var xingBellT = 0;
 function trainStep(dt) {
   if (mode !== "world" || W2.spawning) {
     Audio2.trainRumble(0);
     return;
+  }
+  if ((W2.railRtT = (W2.railRtT || 0) - dt) <= 0) {
+    W2.railRtT = 5;
+    try {
+      railRoutesStep();
+    } catch {
+    }
   }
   if (paused) {
     Audio2.trainRumble(0);
@@ -52420,7 +52649,8 @@ function tramHints() {
     if (!k.tr.tram || Math.abs(k.x - foot.x) > 14 || Math.abs(k.z - foot.z) > 14) continue;
     if (trains.isOpen(k.tr)) {
       W2.tramHintT = 20;
-      hudMsg("🚋 WALK IN THROUGH THE OPEN DOORS TO RIDE", 2200);
+      const rt = k.tr.route, lbl = rt ? `${rt.ref ? (rt.mode === "subway" ? "LINE " : "ROUTE ") + rt.ref : ""}${rt.ref && rt.name ? " · " : ""}${!rt.ref && rt.name ? rt.name : ""}`.toUpperCase().slice(0, 48) : "";
+      hudMsg(`🚋 ${lbl ? lbl + " · " : ""}WALK IN THROUGH THE OPEN DOORS TO RIDE`, 2400);
       return;
     }
   }
@@ -52699,7 +52929,7 @@ function hostNpcSend(dt) {
     const k = a.car;
     if (a.alpha < 0.05 || far(k.x, k.z) || c.length >= 70) continue;
     const [la, lo] = world.unproj(k.x, k.z), gy = world.heightAt(k.x, k.z);
-    c.push([a.nid, a.mi, a.ci, q6(la), q6(lo), q2(k.yaw), Math.round(a.speed * 10) / 10, (a.drug ? 1 : 0) | (a.pull ? 2 : 0) | (a.fade < 0 ? 4 : 0) | (a.sig === -1 ? 8 : a.sig === 1 ? 16 : 0), Math.round(((k.y || 0) - (Number.isFinite(gy) ? gy : k.y || 0)) * 10) / 10]);
+    c.push([a.nid, a.mi, a.ci, q6(la), q6(lo), q2(k.yaw), Math.round(a.speed * 10) / 10, (a.drug ? 1 : 0) | (a.pull ? 2 : 0) | (a.fade < 0 ? 4 : 0) | (a.sig === -1 ? 8 : a.sig === 1 ? 16 : 0) | (a.burn ? 32 : 0), Math.round(((k.y || 0) - (Number.isFinite(gy) ? gy : k.y || 0)) * 10) / 10]);
   }
   try {
     for (const e of pedestrians.snapshot ? pedestrians.snapshot() : []) {
@@ -53450,7 +53680,7 @@ function toggleWingsOut(who) {
 }
 function setFlight(on, who) {
   if (on && !canFly()) {
-    toast("Flying needs wings: buy fold-out wings in the Wings tab of your garage workshop, or switch on the flying cars cheat in Settings", 4200);
+    toast("Flying needs wings: buy fold-out wings in the Wings tab of your garage workshop, or if you know the right number to call 😉", 4200);
     Audio2.beep(false);
     return false;
   }
@@ -57408,6 +57638,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
         denTargets(out);
       } catch {
       }
+      try {
+        tellerTargets(out);
+      } catch {
+      }
     }
     return out;
   },
@@ -57503,6 +57737,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       guardHit(t2.ref, dmg);
       return;
     }
+    if (t2 && t2.npc === "teller") {
+      tellerHit(t2.ref, dmg);
+      return;
+    }
     if (t2 && t2.npc === "denp") {
       denOccHit(t2.ref, dmg);
       return;
@@ -57549,6 +57787,10 @@ function shootNpc(a, dmg) {
     a.blown = true;
     police.crime("killCar");
     blast(a.car.x, (a.car.y || 0) + 1, a.car.z, 4.5);
+    try {
+      netBoom(a.car.x, (a.car.y || 0) + 1, a.car.z, 4.5);
+    } catch {
+    }
     try {
       wfx.boom(new THREE69.Vector3(a.car.x, (a.car.y || 0) + 1, a.car.z), 4.5);
     } catch {
@@ -58398,6 +58640,10 @@ var lockKey = (t2) => t2.ref || "id:" + t2.id;
 var _lkP = new THREE69.Vector3();
 function lockName(t2) {
   switch (t2.npc) {
+    case "teller":
+      return t2.ref && t2.ref.p && t2.ref.p.kind === "bank" ? "BANK TELLER" : "CLERK";
+    case "denp":
+      return "DEALER";
     case "car":
       return "CAR";
     case "guard":
@@ -58447,6 +58693,9 @@ function lockVel(t2) {
     case "balloon":
     case "mine":
     case "squirrel":
+    case "teller":
+    case "denp":
+    case "guard":
       return new THREE69.Vector3();
     case "bird":
       return birds ? birds.velOf(r) : new THREE69.Vector3();
@@ -59565,7 +59814,7 @@ function renderSettings() {
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("flyCars", "Cheat: flying cars (World Drive and multiplayer)") + tog("waterDrive", "Cheat: drive on water (World Drive and multiplayer)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("waterDrive", "Cheat: drive on water (World Drive and multiplayer)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -61070,6 +61319,15 @@ function carFire() {
   if (wanted) police.reset();
   const fine = S.policePenalty ? Math.min(W2.score, 1e3) : 0;
   W2.score -= fine;
+  const F2 = fireFx(mesh, true);
+  hudMsg(`🔥 YOUR CAR'S ON FIRE · GET OUT AND RUN!${fine ? ` · −${fine.toLocaleString()}` : ""}`, 3200);
+  try {
+    if (vr.presenting) vr.pulse(1, 300);
+  } catch {
+  }
+  if (autoDrive) setAutoDrive(false, true);
+}
+function fireFx(mesh, mine, t0 = 0) {
   const grp = new THREE69.Group();
   grp.name = "car-fire";
   mesh.add(grp);
@@ -61083,15 +61341,10 @@ function carFire() {
     grp.add(s);
     sprites.push(s);
   }
-  const F2 = { mesh, t: 0, grp, mat: mat5, sprites, boomed: false, smoulder: 0, mine: true };
-  U3.fire = F2;
+  const F2 = { mesh, t: t0, grp, mat: mat5, sprites, boomed: false, smoulder: 0, mine };
+  mesh.userData.fire = F2;
   carFires.push(F2);
-  hudMsg(`🔥 YOUR CAR'S ON FIRE · GET OUT AND RUN!${fine ? ` · −${fine.toLocaleString()}` : ""}`, 3200);
-  try {
-    if (vr.presenting) vr.pulse(1, 300);
-  } catch {
-  }
-  if (autoDrive) setAutoDrive(false, true);
+  return F2;
 }
 function carFireStep(dt) {
   for (let i = carFires.length - 1; i >= 0; i--) {
@@ -61129,7 +61382,14 @@ function carFireStep(dt) {
         }
       }
     }
-    if (pre && F2.t >= FIRE_T) carBoom(F2);
+    if (pre && F2.t >= FIRE_T && !F2.remote) carBoom(F2);
+    if (pre && F2.remote && F2.t > FIRE_T + 20) {
+      m.remove(F2.grp);
+      F2.mat.dispose();
+      m.userData.fire = null;
+      carFires.splice(i, 1);
+      continue;
+    }
     if (!pre) {
       F2.smoulder += dt;
       if (F2.smoulder > 75) {
@@ -61489,6 +61749,84 @@ function updateRemotes(dt) {
     W2.remotes.delete(id);
   }
 }
+function remoteFireSync(r, fs) {
+  const m = r.car.mesh, U3 = m.userData;
+  if (r.fs === fs && r.fsMesh === m) return;
+  const was = r.fsMesh === m ? r.fs : r.fs === 2 ? 2 : 0;
+  r.fs = fs;
+  r.fsMesh = m;
+  if (fs === 1) {
+    if (!U3.fire && !U3.burnt) {
+      const F2 = fireFx(m, false, 2);
+      F2.remote = true;
+    }
+  } else if (fs === 2) {
+    if (U3.fire && !U3.fire.boomed && was === 1) carBoom(U3.fire);
+    else if (!U3.burnt) {
+      if (U3.fire) {
+        const F2 = U3.fire;
+        m.remove(F2.grp);
+        F2.mat.dispose();
+        const i = carFires.indexOf(F2);
+        if (i >= 0) carFires.splice(i, 1);
+        U3.fire = null;
+      }
+      U3.burnt = true;
+      charCar(m, true);
+    }
+  } else {
+    if (U3.fire) {
+      const F2 = U3.fire;
+      m.remove(F2.grp);
+      F2.mat.dispose();
+      const i = carFires.indexOf(F2);
+      if (i >= 0) carFires.splice(i, 1);
+      U3.fire = null;
+    }
+    if (U3.burnt) {
+      U3.burnt = false;
+      charCar(m, false);
+    }
+  }
+}
+function netBoom(x, y, z, r) {
+  if (!net.active) return;
+  const [la, lo] = world.unproj(x, z);
+  const m = { k: "boom", s: `${la.toFixed(6)},${lo.toFixed(6)},${(+y).toFixed(1)},${(+r).toFixed(1)}` };
+  for (const id of net.players.keys()) if (id !== net.myId) try {
+    net.sendTo(id, m);
+  } catch {
+  }
+}
+function boomMsg(m) {
+  const [la, lo, yy, rr3] = String(m.s || "").split(",").map(Number);
+  if (![la, lo, yy, rr3].every(Number.isFinite) || mode !== "world") return;
+  const [x, z] = projLL(la, lo), me = foot || player;
+  if (Math.hypot(x - me.x, z - me.z) > 900) return;
+  const r = Math.max(2, Math.min(10, rr3));
+  blast(x, yy, z, r);
+  try {
+    wfx && wfx.boom(new THREE69.Vector3(x, yy, z), r);
+  } catch {
+  }
+  if (foot) {
+    const d = Math.hypot(foot.x - x, foot.z - z), R5 = r * 1.6;
+    if (d < R5) {
+      const was = meCd;
+      meCd = 0;
+      meHurt(Math.round(55 * (1 - d / R5)));
+      meCd = was;
+      const an = Math.atan2(foot.x - x, foot.z - z);
+      foot.kvx = Math.sin(an) * (R5 - d);
+      foot.kvz = Math.cos(an) * (R5 - d);
+      foot.jv = 4;
+      foot.jy = 0.01;
+    }
+  } else {
+    const d = Math.hypot(player.x - x, player.z - z);
+    if (d < r * 1.3) hurt(Math.round(35 * (1 - d / (r * 1.3))));
+  }
+}
 var _remErr = /* @__PURE__ */ new Set();
 function remErr(k, e) {
   if (_remErr.has(k)) return;
@@ -61529,6 +61867,11 @@ function remoteOne(id, pl, dt) {
       }
     } catch (e) {
       remErr("model", e);
+    }
+    try {
+      remoteFireSync(r, pl.fs | 0);
+    } catch (e) {
+      remErr("fire", e);
     }
     try {
       syncLooks(r.car, net.assets.get(id + "|glb"), net.assets.get(id + "|skin"), pl.color, false, net.lightsFor(id), net.assets.get(id + "|wh"));
@@ -63126,14 +63469,6 @@ function footMove(dt, mx, my, h, top) {
     const fx = Math.sin(h), fz = Math.cos(h), k = sp2 * dt / Math.hypot(mx, my);
     const dx = (fx * my - Math.cos(h) * mx) * k, dz = (fz * my + Math.sin(h) * mx) * k;
     let nx = foot.x + dx, nz = foot.z + dz;
-    if (Math.hypot(nx - player.x, nz - player.z) > FOOT_LEASH) {
-      nx = foot.x;
-      nz = foot.z;
-      if ((W2.leashT = (W2.leashT || 0) - dt) <= 0) {
-        W2.leashT = 2;
-        hudMsg("DON'T WANDER TOO FAR FROM YOUR CAR", 1500);
-      }
-    }
     if (!world.frozen && world.inWater(nx, nz)) {
       if ((W2.wetT = (W2.wetT || 0) - dt) <= 0) {
         W2.wetT = 2;
@@ -63393,6 +63728,73 @@ function radioStep(dt) {
       const k = radio.sig;
       el.querySelectorAll(".rt-mid i u").forEach((u, i) => u.classList.toggle("on", k > [0.15, 0.4, 0.65, 0.85][i]));
     }
+  }
+}
+var payOut = /* @__PURE__ */ new Map();
+var payIn = /* @__PURE__ */ new Set();
+function payPlayer(id, a) {
+  a = Math.floor(+a || 0);
+  const pl = net.players.get(id);
+  if (!net.active || !pl) return "They're not in your game any more";
+  if (a <= 0) return "Pick an amount";
+  if (bankPts < a) return `Not enough · you have $${Math.floor(bankPts).toLocaleString()} in CashYou`;
+  const pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  bankPts -= a;
+  saveBank();
+  payOut.set(pid, { id, a, name: pl.name || "them", t: performance.now() });
+  try {
+    net.sendTo(id, { k: "pay", s: pid + ":" + a, n: String(S.name || "Driver").slice(0, 24) });
+  } catch {
+  }
+  try {
+    Audio2.click();
+  } catch {
+  }
+  hudMsg(`💸 SENDING $${a.toLocaleString()} TO ${(pl.name || "THEM").toUpperCase()}…`, 1600);
+  return `Sending $${a.toLocaleString()} to ${pl.name || "them"}…`;
+}
+function payMsg(from, m) {
+  const [pid, as] = String(m.s || "").split(":");
+  if (m.k === "payok") {
+    const o = payOut.get(pid);
+    if (!o) return;
+    payOut.delete(pid);
+    hudMsg(`💸 ${o.name.toUpperCase()} GOT YOUR $${o.a.toLocaleString()}`, 2200);
+    try {
+      Audio2.chime(6);
+    } catch {
+    }
+    return;
+  }
+  const a = Math.floor(+as || 0);
+  if (!pid || !(a > 0) || a > 1e7) return;
+  try {
+    net.sendTo(from, { k: "payok", s: pid });
+  } catch {
+  }
+  if (payIn.has(pid)) return;
+  payIn.add(pid);
+  const who = net.players.get(from)?.name || String(m.n || "A driver").slice(0, 24);
+  bankPts += a;
+  saveBank();
+  try {
+    Audio2.chime(10);
+  } catch {
+  }
+  hudMsg(`💸 ${who.toUpperCase()} CASHYOU'D YOU $${a.toLocaleString()}`, 2800);
+  try {
+    phoneOS && phoneOS.notify(`${who} CashYou'd you $${a.toLocaleString()}`, true);
+  } catch {
+  }
+}
+function payStep() {
+  if (!payOut.size) return;
+  const now = performance.now();
+  for (const [pid, o] of payOut) if (now - o.t > 2e4) {
+    payOut.delete(pid);
+    bankPts += o.a;
+    saveBank();
+    hudMsg(`💸 $${o.a.toLocaleString()} TO ${o.name.toUpperCase()} DIDN'T GO THROUGH · REFUNDED`, 2800);
   }
 }
 var remoteRadio = /* @__PURE__ */ new Map();
@@ -65181,6 +65583,10 @@ function vanBoom(a) {
     gunNoise(p.x, p.z);
   } catch {
   }
+  try {
+    netBoom(p.x, p.y, p.z, 6);
+  } catch {
+  }
   if (foot) {
     const d = Math.hypot(foot.x - p.x, foot.z - p.z);
     if (d < 11) {
@@ -66824,6 +67230,71 @@ function vaultCart(p, st) {
   scene.add(g);
   return p._cart = { g, meshes, stacks, left };
 }
+var clerkDowned = /* @__PURE__ */ new Map();
+function tellerTargets(out) {
+  for (const ck of clerks.values()) {
+    if (ck.down || !(ck.p.kind === "bank" || ck.fight)) continue;
+    const sp2 = ck.sp.position;
+    out.push({ id: "", npc: "teller", ref: ck, x: sp2.x, y: sp2.y + 0.2, z: sp2.z, r: 0.9 });
+  }
+}
+function tellerHit(ck, dmg) {
+  if (!ck || ck.down) return;
+  W2.hitMark = 0.18;
+  ck.hp = (ck.hp ?? 30) - dmg;
+  if (ck.hp <= 0) {
+    tellerDown(ck);
+    tellerNet(ck, "down");
+    try {
+      police.crime("ped");
+    } catch {
+    }
+    hudMsg(ck.p.kind === "bank" ? "🔫 TELLER DOWN" : "🔫 CLERK DOWN", 1400);
+    if (ck.fight) ck.fight = null;
+  } else if (!ck.fight) ck.scared = 10;
+}
+function tellerDown(ck, quiet) {
+  ck.down = true;
+  ck.fight = null;
+  ck.scared = 0;
+  clerkDowned.set(ck.key, performance.now());
+  try {
+    ck.sp.material.map = ck.T.panic;
+    ck.sp.material.rotation = Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1);
+    ck.sp.material.needsUpdate = true;
+    if (ck.sp.center) ck.sp.center.set(0.5, 0.5);
+    const P = ck.sp.userData.pu;
+    if (P) P.face = null;
+  } catch {
+  }
+  if (ck.mark) {
+    scene.remove(ck.mark);
+    ck.mark.material.dispose();
+    ck.mark = null;
+  }
+}
+function tellerNet(ck, w2, n) {
+  if (!net.active || !ck.key) return;
+  const m = { k: "tlr", s: ck.key.slice(0, 64), w: w2, n: String(n || "") };
+  for (const id of net.players.keys()) if (id !== net.myId) try {
+    net.sendTo(id, m);
+  } catch {
+  }
+}
+function tellerMsg(from, m) {
+  const key2 = String(m.s || "");
+  if (!key2) return;
+  const ck = clerks.get(key2);
+  if (m.w === "down") {
+    clerkDowned.set(key2, performance.now());
+    if (ck && !ck.down) tellerDown(ck);
+    return;
+  }
+  if (m.w === "fight" && ck && !ck.down && !ck.fight) {
+    ck.scared = 0;
+    ck.fight = { n: Math.max(1, Math.min(4, +m.n || 2)), t: 0.6, at: from };
+  }
+}
 var _aimV = new THREE69.Vector3();
 function aimYaw() {
   try {
@@ -66839,7 +67310,7 @@ function threatStep(dt, now) {
   if (aiming) {
     const h = aimYaw();
     for (const ck of clerks.values()) {
-      if (ck.fight) continue;
+      if (ck.fight || ck.down) continue;
       const sp2 = ck.sp.position, dx = sp2.x - foot.x, dz = sp2.z - foot.z, d = Math.hypot(dx, dz);
       if (d > 11 || d < 0.3 || Math.abs(sp2.y - (foot.y || 0)) > 3) continue;
       if (ck.p.shop && ck.p.shop.room && foot.room !== ck.p) continue;
@@ -66854,26 +67325,34 @@ function threatStep(dt, now) {
     }
   }
   for (const ck of clerks.values()) {
+    if (ck.down) continue;
     if (ck.fight) {
       ck.fight.t -= dt;
       if (ck.fight.t <= 0) {
         ck.fight.t = 0.75 + Math.random() * 0.3;
         ck.fight.n--;
-        const sp2 = ck.sp.position, me = foot || player, d = Math.hypot(me.x - sp2.x, me.z - sp2.z);
+        const sp2 = ck.sp.position, at = ck.fight.at, rr3 = at ? W2.remotes.get(at) : null;
+        const me = at ? rr3 ? rr3.walker ? { x: rr3.walker.x, y: rr3.walker.y || 0, z: rr3.walker.z } : { x: rr3.car.x, y: rr3.car.y || 0, z: rr3.car.z } : null : foot || player;
+        if (!me) {
+          ck.fight = null;
+          continue;
+        }
+        const d = Math.hypot(me.x - sp2.x, me.z - sp2.z);
         try {
           const mz = new THREE69.Vector3(sp2.x, sp2.y + 1.3, sp2.z), dir = new THREE69.Vector3(me.x - sp2.x, (me.y || 0) + 1.2 - mz.y, me.z - sp2.z).normalize();
           wfx && wfx.spawn({ w: "pump", x: mz.x, y: mz.y, z: mz.z, dx: dir.x, dy: dir.y, dz: dir.z, vx: 0, vz: 0, n: Math.random() * 1e9 | 0, k: 1 }, false, [mz], 0);
         } catch {
         }
-        if (d < 18 && Math.random() < 0.7) {
+        if (!at && d < 18 && Math.random() < 0.7) {
           if (foot) meHurt(8 + Math.random() * 8);
           else hurt(6);
           camShake = Math.max(camShake, 0.2);
         }
         if (ck.fight.n <= 0) {
+          const was = ck.fight.at;
           ck.fight = null;
           ck.scared = 10;
-          hudMsg("🙌 THEY'RE OUT OF SHELLS · HANDS UP NOW", 1600);
+          if (!was) hudMsg("🙌 THEY'RE OUT OF SHELLS · HANDS UP NOW", 1600);
         }
       }
       continue;
@@ -66899,7 +67378,8 @@ function threatStep(dt, now) {
     } else {
       ck.scared = 0;
       ck.fight = { n: 2 + Math.floor(Math.random() * 2), t: 0.7 };
-      hudMsg(den ? "🔫 THE DEALER PULLS A SHOTGUN!" : "🔫 THE CLERK PULLS A SHOTGUN FROM UNDER THE COUNTER!", 1800);
+      hudMsg(den ? "🔫 THE DEALER PULLS A SHOTGUN!" : ck.p.kind === "bank" ? "🔫 THE TELLER PULLS A SHOTGUN! (TAP THEM TO TARGET)" : "🔫 THE CLERK PULLS A SHOTGUN FROM UNDER THE COUNTER!", 1800);
+      tellerNet(ck, "fight", ck.fight.n);
     }
   }
 }
@@ -68059,8 +68539,12 @@ function clerkStep(dt) {
           }
           sp2.userData.pu.first = true;
         }
-        ck = { sp: sp2, T: o.T, p, scared: 0 };
+        ck = { sp: sp2, T: o.T, p, scared: 0, key: key2, hp: p.kind === "bank" ? 30 : 34 };
         clerks.set(key2, ck);
+        {
+          const dn2 = clerkDowned.get(key2);
+          if (dn2 && performance.now() - dn2 < 24e4) tellerDown(ck, true);
+        }
       } else if (!near && ck) {
         scene.remove(ck.sp);
         ck.sp.material.dispose();
@@ -68068,6 +68552,7 @@ function clerkStep(dt) {
         continue;
       }
       if (!ck) continue;
+      if (ck.down) continue;
       if (ck.scared > 0) ck.scared -= dt;
       const want = ck.scared > 0 ? ck.T.panic : ck.T.stand;
       if (ck.sp.material.map !== want) {
@@ -71793,6 +72278,42 @@ function startDelivery(p) {
   hudMsg("SLICE STREET PIZZA PICKUP · +50 · DELIVER IT HOT", 2400);
   setGps(world.unproj(tx2, tz), "Pizza delivery");
 }
+function setFlyCheat(on) {
+  S.flyCars = !!on;
+  W2.flightMode = S.flyCars ? true : wingsActive() ? W2.flightMode : false;
+  if (!S.flyCars && player.fly && !wingsActive()) {
+    player.fly = null;
+    player.air = true;
+  }
+  try {
+    saveSettings();
+  } catch {
+  }
+  toast(S.flyCars ? "Flying cars on — get up to speed and hold K (or Num 2) to pull up" : "Flying cars off", 3200);
+}
+var CHEAT_NAMES = { "8023242575": ["GitMoneyFast", "802-324-2575"], "435763757": ["GetRidOf911", "435-763-757"], "87235937": ["Uraflyer", "872-359-37"] };
+var contacts = [];
+try {
+  contacts = JSON.parse(localStorage.getItem("osm.contacts.v1") || "[]").filter((c) => c && CHEAT_NAMES[c.n]);
+} catch {
+  contacts = [];
+}
+function saveContact(n) {
+  const c = CHEAT_NAMES[n];
+  if (!c || contacts.some((x) => x.n === n)) return;
+  contacts.push({ n, name: c[0] });
+  try {
+    localStorage.setItem("osm.contacts.v1", JSON.stringify(contacts));
+  } catch {
+  }
+  setTimeout(() => {
+    try {
+      phoneOS && phoneOS.notify(`Saved to contacts: ${c[0]}`, false);
+    } catch {
+    }
+    hudMsg(`📇 SAVED TO CONTACTS · ${c[0].toUpperCase()}`, 1800);
+  }, 1600);
+}
 BS("76 flying cars cheat");
 var flyOn = () => mode === "world" && canFly() && flightMode();
 function pitchInput() {
@@ -73011,6 +73532,27 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && (data.m.k === "pay" || data.m.k === "payok")) {
+    try {
+      payMsg(data.from, data.m);
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "boom") {
+    try {
+      boomMsg(data.m);
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "tlr") {
+    try {
+      tellerMsg(data.from, data.m);
+    } catch {
+    }
+    return;
+  }
   if (type === "ride") {
     ride?.onMessage(data);
     return;
@@ -73694,6 +74236,41 @@ function myLatLon() {
   if (mode === "world") return foot ? world.unproj(foot.x, foot.z) : world.unproj(player.x, player.z);
   return storyToLatLon(player.x, player.z);
 }
+function friendSpot(id, pl) {
+  if (!pl || pl.lat == null) return null;
+  if (pl.rd) {
+    const d = pl.rd === net.myId ? null : net.players.get(pl.rd);
+    if (pl.rd === net.myId) {
+      const [la, lo] = myLatLon();
+      return { lat: la, lon: lo, walk: false, car: null };
+    }
+    if (d && d.lat != null) return { lat: d.lat, lon: d.lon, walk: false, car: null };
+  }
+  const walking = Array.isArray(pl.vp) && pl.vp[0] === 2 && Array.isArray(pl.fw) && Number.isFinite(pl.fw[0]);
+  if (walking) {
+    const far = Math.abs(pl.fw[0] - pl.lat) + Math.abs(pl.fw[1] - pl.lon) > 15e-5;
+    return { lat: pl.fw[0], lon: pl.fw[1], walk: true, car: far ? { lat: pl.lat, lon: pl.lon } : null };
+  }
+  return { lat: pl.lat, lon: pl.lon, walk: false, car: null };
+}
+var _avImg = /* @__PURE__ */ new Map();
+function friendAv(id, pl) {
+  const src = pl && pl.av && /^data:image\/(jpeg|png|webp);base64,/.test(pl.av) ? pl.av : null;
+  if (!src) return null;
+  let a = _avImg.get(id);
+  if (!a || a.src !== src) {
+    const img = new Image();
+    img.src = src;
+    a = { src, img };
+    _avImg.set(id, a);
+  }
+  return a.img.complete && a.img.naturalWidth ? a.img : null;
+}
+function friendIcon(pl, walk) {
+  const L = window.L, col3 = pl.color || "#888", av = pl.av && /^data:image\/(jpeg|png|webp);base64,/.test(pl.av) ? pl.av : null, ini = escapeHtml(String(pl.name || "?").trim().slice(0, 1).toUpperCase() || "?");
+  const face2 = av ? `<img src="${av}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : `<span style="font:800 15px system-ui;color:#fff">${ini}</span>`;
+  return L.divIcon({ className: "friend-pin", iconSize: [34, 48], iconAnchor: [17, 17], html: `<div style="width:34px;height:34px;border-radius:50%;background:${col3};border:3px solid ${col3};box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;overflow:hidden">${face2}</div>${walk ? '<div style="position:absolute;right:-6px;top:-6px;font-size:14px">🚶</div>' : ""}<div style="margin-top:2px;text-align:center;font:700 11px system-ui;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;transform:translateX(calc(-50% + 17px));width:max-content">${escapeHtml(String(pl.name || "Driver").slice(0, 16))}</div>` });
+}
 function pinIcon(color2, bearing2, me) {
   return window.L.divIcon({ className: "pin-wrap", iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="car-pin" style="background:${color2};transform:rotate(${bearing2}deg);${me ? "width:24px;height:24px" : ""}"></div>` });
 }
@@ -73814,8 +74391,12 @@ function updateMapMarkers() {
   if (mode === "story" && race) race.racers.forEach((r, i) => {
     if (r.ai) others.set("ai" + i, { ll: storyToLatLon(r.car.x, r.car.z), color: r.car.mesh.userData.paint.color.getStyle(), yaw: r.car.yaw, name: r.name });
   });
-  if (mode === "world") {
-    for (const [id, p] of net.players) if (p.lat != null) others.set(id, { ll: [p.lat, p.lon], color: p.color, yaw: p.yaw, name: p.name });
+  if (mode === "world") for (const [id, p] of net.players) {
+    if (id === net.myId) continue;
+    const f = friendSpot(id, p);
+    if (!f) continue;
+    others.set(id, { ll: [f.lat, f.lon], friend: p, walk: f.walk, key: (p.av ? p.av.length : 0) + "|" + p.color + "|" + p.name + "|" + f.walk });
+    if (f.car) others.set(id + "|car", { ll: [f.car.lat, f.car.lon], color: p.color, yaw: p.yaw, name: (p.name || "Driver") + "'s car" });
   }
   for (const [id, m] of leafOthers) if (!others.has(id)) {
     m.remove();
@@ -73823,6 +74404,20 @@ function updateMapMarkers() {
   }
   for (const [id, o] of others) {
     let m = leafOthers.get(id);
+    if (o.friend) {
+      if (!m) {
+        m = L.marker(o.ll, { icon: friendIcon(o.friend, o.walk), zIndexOffset: 900 }).addTo(leaf);
+        m._k = o.key;
+        leafOthers.set(id, m);
+      } else {
+        m.setLatLng(o.ll);
+        if (m._k !== o.key) {
+          m._k = o.key;
+          m.setIcon(friendIcon(o.friend, o.walk));
+        }
+      }
+      continue;
+    }
     if (!m) {
       m = L.marker(o.ll, { icon: pinIcon(o.color, bearingOf(o.yaw)) }).addTo(leaf).bindTooltip(o.name);
       leafOthers.set(id, m);
@@ -74394,20 +74989,57 @@ function drawMini() {
         c.restore();
       }
     }
-    for (const r of W2.remotes.values()) {
-      let [a, b] = P(r.x, r.z);
-      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 8;
-      if (dd > lim) {
-        a = w2 / 2 + (a - w2 / 2) * lim / dd;
-        b = h / 2 + (b - h / 2) * lim / dd;
+    for (const [id, r] of W2.remotes) {
+      const pl = net.players.get(id);
+      if (!pl) continue;
+      const f = friendSpot(id, pl);
+      if (!f) continue;
+      const clampP = (x, z, pad3) => {
+        let [a2, b2] = P(x, z);
+        const dd = Math.hypot(a2 - w2 / 2, b2 - h / 2), lim = w2 / 2 - pad3;
+        if (dd > lim) {
+          a2 = w2 / 2 + (a2 - w2 / 2) * lim / dd;
+          b2 = h / 2 + (b2 - h / 2) * lim / dd;
+        }
+        return [a2, b2];
+      };
+      if (f.car) {
+        const [a2, b2] = clampP(r.x, r.z, 8);
+        c.fillStyle = r.color;
+        c.beginPath();
+        c.arc(a2, b2, 3.5, 0, 7);
+        c.fill();
+        c.strokeStyle = "#fff";
+        c.lineWidth = 1.2;
+        c.stroke();
       }
-      c.fillStyle = r.color;
+      const [fx2, fz2] = f.walk && r.walker ? [r.walker.x, r.walker.z] : (() => {
+        const q = projLL(f.lat, f.lon);
+        return q;
+      })();
+      const [a, b] = clampP(fx2, fz2, 11), R6 = 8.5, img = friendAv(id, pl);
+      c.save();
       c.beginPath();
-      c.arc(a, b, 5, 0, 7);
+      c.arc(a, b, R6 + 2.2, 0, 7);
+      c.fillStyle = pl.color || "#888";
       c.fill();
+      c.lineWidth = 1.4;
       c.strokeStyle = "#fff";
-      c.lineWidth = 1.5;
       c.stroke();
+      c.beginPath();
+      c.arc(a, b, R6, 0, 7);
+      c.clip();
+      if (img) c.drawImage(img, a - R6, b - R6, R6 * 2, R6 * 2);
+      else {
+        c.fillStyle = "rgba(0,0,0,.25)";
+        c.fillRect(a - R6, b - R6, R6 * 2, R6 * 2);
+        c.fillStyle = "#fff";
+        c.font = "800 11px system-ui";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(String(pl.name || "?").trim().slice(0, 1).toUpperCase() || "?", a, b + 0.5);
+      }
+      c.restore();
     }
     if (fed && !S.noFed) for (const f of fed.dots()) {
       if (f.kind === "gen") {
@@ -75082,6 +75714,10 @@ function frame(now) {
       }
     }
     try {
+      payStep();
+    } catch {
+    }
+    try {
       trainStep(dt);
     } catch (e) {
       if (!W2.trainErr) {
@@ -75580,7 +76216,7 @@ function frame(now) {
     net.inv = S.infHealth;
     if (net.active && !W2.spawning) {
       const [la, lo] = world.unproj(player.x, player.z);
-      net.tick(dt, { ...ride.netState(), ts: SIG_TS(W2.sig), lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
+      net.tick(dt, { ...ride.netState(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
     }
     sendT += dt;
     if (sendT > 1) {
@@ -75696,6 +76332,10 @@ function frame(now) {
         } catch (e) {
           W2.sleep = null;
         }
+      }
+      if (net.role === "guest" && net.hostTod != null && performance.now() - (net.hostTodAt || 0) < 8e3) {
+        const d = ((net.hostTod - daynight.t) % 1 + 1.5) % 1 - 0.5;
+        daynight.t = Math.abs(d) > 0.05 ? (daynight.t + d * Math.min(1, dt * 1.5) + 1) % 1 : (net.hostTod + 1) % 1;
       }
       const th = daynight.th;
       envT -= dt;
@@ -76553,6 +77193,16 @@ var phoneApi = {
   // the keypad: dialling a number. The developer's number pays out (into your CashYou account); anything else doesn't connect.
   dialNumber: (d) => {
     const n = String(d || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+    if (CHEAT_NAMES[n]) saveContact(n);
+    if (n === "87235937") {
+      const on = !S.flyCars;
+      setFlyCheat(on);
+      try {
+        Audio2.chime(on ? 9 : 4);
+      } catch {
+      }
+      return on ? "Uraflyer · your car can fly now" : "Uraflyer · back down to earth";
+    }
     if (n === "8023242575") {
       bankPts += 1e4;
       saveBank();
@@ -76567,6 +77217,16 @@ var phoneApi = {
         }
       }, 400);
       return "Developer · connected";
+    }
+    if (n === "435763757") {
+      const had = police.stars > 0 || police.heat > 0;
+      police.reset();
+      try {
+        Audio2.chime(7);
+      } catch {
+      }
+      setTimeout(() => hudMsg(had ? "📞 WANTED LEVEL CLEARED" : "📞 YOU'RE NOT WANTED", 2200), 600);
+      return had ? "A friend on the force · your record's clean" : "A friend on the force · nobody's looking for you";
     }
     if (n === "911") return "Emergency services: stay where you are";
     return "The number you have dialled is not in service";
@@ -76661,6 +77321,8 @@ var phoneApi = {
     } catch {
     }
   },
+  payPlayer: (id, a) => payPlayer(id, a),
+  contacts: () => contacts.map((c) => ({ name: c.name, num: (CHEAT_NAMES[c.n] || [])[1] || c.n, n: c.n })),
   players: () => {
     const out = [];
     try {
@@ -77154,7 +77816,13 @@ setTimeout(() => {
   b.style.opacity = 0;
   setTimeout(() => b.remove(), 500);
 }, 250);
-window.__game = { sigTest: { set: (v) => setSignal(v), get sig() {
+window.__game = { mpTest: { payPlayer, payMsg, boomMsg, tellerMsg, tellerHit, tellerTargets, remoteFireSync, railSchedule, friendSpot, railRoutes, railByWay, clerks, get bank() {
+  return bankPts;
+}, set bank(v) {
+  bankPts = v;
+}, get stars() {
+  return police.stars;
+}, crime: (k) => police.crime(k), dial: (n) => phoneApi && phoneApi.dialNumber ? phoneApi.dialNumber(n) : null, daynight }, sigTest: { set: (v) => setSignal(v), get sig() {
   return W2.sig;
 }, tap: (x, y) => tapSwitch(x, y), radioMsg: (f, m) => radioNetMsg(f, m), remoteRadio, get cockpit() {
   return cockpit;
