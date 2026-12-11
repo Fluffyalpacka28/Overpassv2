@@ -39666,6 +39666,7 @@ var SITES = [
   { id: "carcohol", name: "Carcohol", url: "carcohol.bar", bg: "#141a26", ink: "#f6f1ea", sub: "#c8b8a2", acc: "#f39a2b", card: "#1f2738" },
   { id: "carsino", name: "Carsino", url: "carsino.bet", bg: "#120a24", ink: "#fbf3ff", sub: "#c7a9ec", acc: "#ffcf3a", card: "#231343" },
   { id: "bespoke", name: "Bespoke Watches", url: "bespoke.watch", bg: "#0e1424", ink: "#f4ead6", sub: "#b9b2a2", acc: "#d9b77a", card: "#18203a" },
+  { id: "infinite", name: "Infinite Autoworks", url: "infiniteautoworks.cars", bg: "#0d0e12", ink: "#f6f6f8", sub: "#b6b8c2", acc: "#ff9f1a", card: "#1a1c24" },
   { id: "tvmobile", name: "TV Mobile", url: "tvmobile.tv", bg: "#0b1d3a", ink: "#f2f8ff", sub: "#9ec9e6", acc: "#22d3d8", card: "#13294d" }
 ];
 var site = (id) => SITES.find((s) => s.id === id);
@@ -40408,6 +40409,56 @@ var PhoneWeb = class {
         this.toast(m || "Looking for a Blick's…");
       }));
       B2.push(this.bP("Open every day • Est. 1998 • Gear • Ammo • Optics • Supplies", S2, 20));
+    } else if (id === "infinite") {
+      B2.push(this.bH("GREAT CARS FOR HONESTLY KINDA CHEAP", S2, 34));
+      B2.push({ h: 64, draw: (y) => {
+        [["🛡 Trusted Quality", 30, 152], ["🚗 Huge Selection", 190, 150], ["🏷 Low Rate Finance", 348, 162]].forEach(([t2, x, w2]) => {
+          this.rr(x, y + 6, w2, 46, 23, S2.card);
+          this.t(t2, x + w2 / 2, y + 36, 14, S2.ink, w2 - 10, "center", 700);
+        });
+      } });
+      B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap Buy, then tap again to confirm. Your new ride is delivered straight to your garage (Garage › Car). Low rate finance means you pay it all now.`, S2, 20));
+      const ICO = { veneno: "🏎️", vortex: "🏎️", apex: "🏍️" };
+      const bar2 = (x, y, label2, v) => {
+        const k = Math.max(0.12, Math.min(1, (v - 0.82) / 0.32));
+        this.t(label2, x, y + 14, 15, S2.sub, 70, "left", 700);
+        this.rr(x + 70, y + 3, 150, 12, 6, "#2c2f3a");
+        this.rr(x + 70, y + 3, 150 * k, 12, 6, S2.acc);
+      };
+      for (const c of A.dealerCars ? A.dealerCars() : []) {
+        const conf = this.wConfirm && this.wConfirm.id === "c:" + c.id && this.os.t < this.wConfirm.until, h = 228;
+        const fn = c.own ? () => {
+          const r = c.on ? `You're driving the ${c.name}` : A.driveCar ? A.driveCar(c.id) : "";
+          this.toast(r);
+          this.os.dirty = true;
+        } : () => {
+          if (!conf) {
+            this.wConfirm = { id: "c:" + c.id, until: this.os.t + 3 };
+            this.os.dirty = true;
+            return;
+          }
+          this.wConfirm = null;
+          const r = A.buyCar ? A.buyCar(c.id) : "";
+          this.toast(r || "Done");
+          this.os.dirty = true;
+        };
+        B2.push({ h: h + 14, hits: [[30, 0, 480, h, fn]], draw: (y) => {
+          this.rr(30, y, 480, h, 18, S2.card);
+          this.rr(30, y, 8, h, 4, S2.acc);
+          this.rr(52, y + 18, 96, 96, 16, "#262935");
+          this.t(ICO[c.id] || "🚗", 100, y + 84, 50, "#fff", 90, "center", 400);
+          this.t(c.name, 164, y + 46, 27, S2.ink, 330, "left", 800);
+          this.t(c.kind, 164, y + 74, 18, S2.sub, 330, "left", 600);
+          this.t(`${c.price.toLocaleString()} pts`, 164, y + 104, 24, S2.acc, 330, "left", 800);
+          bar2(52, y + 126, "Speed", c.top);
+          bar2(282, y + 126, "Accel", c.accel);
+          bar2(52, y + 150, "Grip", c.grip);
+          const lab = c.own ? c.on ? "In your garage · driving it ✓" : "In your garage · tap to drive" : conf ? "Tap again to buy" : `Buy · ${c.price.toLocaleString()} pts`;
+          this.rr(52, y + 182, 436, 32, 16, c.own ? "#2c2f3a" : conf ? "#ffd23a" : S2.acc);
+          this.t(lab, 270, y + 205, 18, c.own ? "#c8cad4" : "#14151a", 420, "center", 800);
+        } });
+      }
+      B2.push(this.bP("Infinite Autoworks • Showroom open 24/7 online • All sales final • No test drives (you might not bring it back)", S2, 18));
     } else if (id === "bespoke") {
       B2.push(this.bH("kinda good watches, you can wear on your wrist", S2, 34));
       B2.push({ h: 64, draw: (y) => {
@@ -41544,7 +41595,13 @@ var PhoneOS = class {
     });
   }
   app_travel() {
-    if (!this.web) this.web = new PhoneWeb(this);
+    if (!this.web) {
+      this.web = new PhoneWeb(this);
+      if (this.webStart) {
+        this.web.open(this.webStart);
+        this.webStart = null;
+      }
+    }
     this.web.draw();
   }
   app_settings() {
@@ -50212,7 +50269,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10v";
+var GAME_VER = "2026.12.10w";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -56057,31 +56114,39 @@ var carLocked = (id) => {
   const m = MODELS.find((x) => x.id === id);
   return !!(m && m.unlock && !unlocked[id] && !S.unlockAll);
 };
-function buyCar(id, btn) {
+function buyCar(id) {
   const m = MODELS.find((x) => x.id === id);
-  if (!m) return;
-  if (wallet() < m.unlock) {
-    toast(`The ${m.name} costs ${m.unlock.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3200);
-    return;
-  }
-  if (btn && !btn.dataset.sure) {
-    btn.dataset.sure = "1";
-    toast(`Tap the ${m.name} again to unlock it for ${m.unlock.toLocaleString()} points`, 2600);
-    setTimeout(() => {
-      if (btn.isConnected) delete btn.dataset.sure;
-    }, 3500);
-    return;
-  }
+  if (!m || !m.unlock) return "Not for sale";
+  if (!carLocked(id)) return `You already own the ${m.name}. Pick it in Garage › Car.`;
+  if (wallet() < m.unlock) return `The ${m.name} is ${m.unlock.toLocaleString()} pts. You have ${(wallet() | 0).toLocaleString()}.`;
   pay(m.unlock);
   unlocked[id] = true;
   try {
     localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocked));
   } catch {
   }
-  Audio2.chime(7);
-  hudMsg(`${m.name.toUpperCase()} UNLOCKED · −${m.unlock.toLocaleString()}`, 2400);
-  useModel(id);
-  renderGarage();
+  try {
+    Audio2.chime(7);
+  } catch {
+  }
+  hudMsg(`🔑 ${m.name.toUpperCase()} · BOUGHT FROM INFINITE AUTOWORKS · −${m.unlock.toLocaleString()}`, 2600);
+  try {
+    renderGarage();
+  } catch {
+  }
+  return `The ${m.name} is yours! It's waiting in Garage › Car.`;
+}
+function dealerFor(id) {
+  const m = MODELS.find((x) => x.id === id);
+  toast(`🔒 The ${m ? m.name : "car"} is sold at Infinite Autoworks · open your phone › Web › Infinite Autoworks`, 3400);
+  try {
+    if (phoneOS) {
+      phoneOS.open("travel");
+      if (phoneOS.web) phoneOS.web.open("infinite");
+      else phoneOS.webStart = "infinite";
+    }
+  } catch {
+  }
 }
 function useModel(id, rebuild = false) {
   if (carLocked(id)) id = "coupe";
@@ -58397,7 +58462,7 @@ function renderGarage() {
       </div><p class="note">Your picture shows next to your name in the HUD, in race results, and on your name tag for multiplayer friends.</p></div>
       `;
   const sCar = `<div class="gsec"><h4>Car <small>${escapeHtml(cur.name)} · ${escapeHtml(cur.kind)}</small></h4>
-      <div class="models">${MODELS.map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)} · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 Unlock · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div></div>
+      <div class="models">${MODELS.map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)} · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 Infinite Autoworks · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div></div>
       `;
   const sPaint = `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
       `;
@@ -58414,7 +58479,7 @@ function renderGarage() {
     });
     el.querySelectorAll("[data-model]").forEach((b) => b.onclick = () => {
       if (carLocked(b.dataset.model)) {
-        buyCar(b.dataset.model, b);
+        dealerFor(b.dataset.model);
         return;
       }
       useModel(b.dataset.model);
@@ -75846,6 +75911,18 @@ var phoneApi = {
       Audio2.chime(6);
     } catch {
     }
+  },
+  dealerCars: () => MODELS.filter((m) => m.unlock).map((m) => ({ id: m.id, name: m.name, kind: m.kind, price: m.unlock, top: m.top, accel: m.accel, grip: m.grip, own: !carLocked(m.id), on: S.model === m.id })),
+  buyCar: (id) => buyCar(id),
+  driveCar: (id) => {
+    if (carLocked(id)) return "Buy it first";
+    useModel(id);
+    try {
+      renderGarage();
+    } catch {
+    }
+    const m = modelById(id);
+    return `Driving the ${m.name}`;
   },
   weapons: () => (WPN.WEAPONS || []).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, stats: wStats(w2), own: arsenal.own.includes(w2.id), on: arsenal.cfg.w === w2.id })),
   buyWeapon: (id) => buyWeaponOnline(id),
