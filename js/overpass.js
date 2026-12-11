@@ -22679,8 +22679,8 @@ function houseLayout(rec) {
     p.scr = { x: (p.x0 + p.x1) / 2, y: p.y1 + 0.49, z: back + d * 0.167, w: 0.34, h: 0.66, d, back };
   }
   if (sd === 2) {
-    const n = Math.max(4, Math.round(E / SPI.rise));
-    L.spiral = { ...SPI, n, rise: E / n, turn: SPI.per * (E / n) };
+    const n = Math.max(4, Math.round(E / SPI.rise)), m = Math.max(1, Math.round(n / SPI.per - 0.5)), per = 2 * Math.PI / ((m + 0.5) * 2 * Math.PI / (n - 1));
+    L.spiral = { ...SPI, n, per, rise: E / n, turn: per * (E / n) };
   }
   HCACHE.set(key2, L);
   return L;
@@ -22708,6 +22708,13 @@ function roofStairs(L, B2, M2, Cy, R5) {
     const a2 = a + dt, qx = S2.cx + Math.cos(a - dt / 2) * (S2.r - 0.03), qz = S2.cz + Math.sin(a - dt / 2) * (S2.r - 0.03), seg = 2 * Math.sin(dt / 2) * (S2.r - 0.03) + 0.04;
     void a2;
     R5(steel, qx, y + 0.92 - S2.rise / 2, qz, 0.035, 0.035, seg, -(a - dt / 2));
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = S2.top + (k + 0.5) * (Math.PI / 2) / 4, rm = (S2.r + 0.1) / 2;
+    R5(tread, S2.cx + Math.cos(a) * rm, E - 0.03, S2.cz + Math.sin(a) * rm, S2.r - 0.1, 0.05, 0.5, -a);
+    const px = S2.cx + Math.cos(a) * (S2.r - 0.03), pz = S2.cz + Math.sin(a) * (S2.r - 0.03);
+    Cy(steel, px, E, E + 0.95, pz, 0.016, 0.016, false, 5);
+    R5(steel, px, E + 0.95, pz, 0.035, 0.035, 2 * Math.sin(Math.PI / 16) * S2.r + 0.04, -a);
   }
   B2(tread, S2.cx - 1.15, S2.cx + 1.15, E - 0.06, E - 0.01, ZF - 0.05, ZF + 0.22);
   for (const sx of [-1, 1]) {
@@ -22742,11 +22749,16 @@ function roofFloor(L, lx, lz, ry) {
   if (rad > S2.r + 0.05) return null;
   let a = Math.atan2(dz, dx) - S2.top;
   a = (a % (2 * Math.PI) - 2 * Math.PI) % (2 * Math.PI);
+  if (ry > E - 0.7 && a < -1.5 * Math.PI) return E;
   const base = E + a / (2 * Math.PI / S2.per) * S2.rise;
-  let best = null;
-  for (let h = base; h > -0.35; h -= S2.turn) if (best == null || Math.abs(h - ry) < Math.abs(best - ry)) best = h;
-  if (best == null || Math.abs(best - ry) > 0.8) return null;
-  return Math.max(0, best);
+  let best = null, below = null;
+  for (let h = base; h > -0.35; h -= S2.turn) {
+    if (best == null || Math.abs(h - ry) < Math.abs(best - ry)) best = h;
+    if (h <= ry + 0.3 && (below == null || h > below)) below = h;
+  }
+  if (best != null && Math.abs(best - ry) <= 0.8) return Math.max(0, best);
+  if (below != null && ry > 0.8) return Math.max(0, below);
+  return null;
 }
 var mulberry = (a) => () => {
   a |= 0;
@@ -51251,7 +51263,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11i";
+var GAME_VER = "2026.12.11j";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -63626,7 +63638,7 @@ function footMove(dt, mx, my, h, top) {
     const fx = Math.sin(h), fz = Math.cos(h), k = sp2 * dt / Math.hypot(mx, my);
     const dx = (fx * my - Math.cos(h) * mx) * k, dz = (fz * my + Math.sin(h) * mx) * k;
     let nx = foot.x + dx, nz = foot.z + dz;
-    if (!world.frozen && world.inWater(nx, nz)) {
+    if (!world.frozen && world.inWater(nx, nz) && !(garage && garage.floorAt && garage.floorAt(nx, nz, foot.y))) {
       if ((W2.wetT = (W2.wetT || 0) - dt) <= 0) {
         W2.wetT = 2;
         hudMsg("TOO DEEP TO WADE IN", 1200);
@@ -78148,7 +78160,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, vrTest: { footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
