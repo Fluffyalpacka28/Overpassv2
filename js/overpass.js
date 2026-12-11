@@ -22574,8 +22574,8 @@ function houseLayout(rec) {
   if (hs === 1) {
     const pz = z0 + 4.2, px = x0 + 5;
     wl(x0 + wt, x0 + 1.7, pz, pz + 0.12, E, T1);
-    wl(x0 + 2.7, x1 - 2.7, pz, pz + 0.12, E, T1);
-    wl(x1 - 1.7, x1 - wt, pz, pz + 0.12, E, T1);
+    wl(x0 + 2.7, x1 - 3.6, pz, pz + 0.12, E, T1);
+    wl(x1 - 2.6, x1 - wt, pz, pz + 0.12, E, T1);
     wl(px, px + 0.12, z0 + wt, pz, E, T1);
     pr("desk", x0 + 2.8, x0 + 4.3, pz - 0.65, pz, F2, F2 + 0.76, true, { along: "x", face: -1, pc: 1 });
     pr("chair", x0 + 3.35, x0 + 3.75, pz - 1.25, pz - 0.85, F2, F2 + 0.9);
@@ -22590,10 +22590,10 @@ function houseLayout(rec) {
     pr("table", x0 + 2, x0 + 3.1, pz + 1.6, pz + 2.5, F2, F2 + 0.75, true);
     pr("chair", x0 + 1.5, x0 + 1.9, pz + 1.85, pz + 2.25, F2, F2 + 0.9);
     pr("chair", x0 + 3.2, x0 + 3.6, pz + 1.85, pz + 2.25, F2, F2 + 0.9);
-    pr("sofa", x1 - 3.6, x1 - 1.4, pz + 0.12, pz + 1, F2, F2 + 0.85, true);
-    pr("coffee", x1 - 3, x1 - 2, pz + 1.6, pz + 2.2, F2, F2 + 0.42);
-    pr("tv", x1 - 3.3, x1 - 1.7, z1 - wt - 0.45, z1 - wt, F2, F2 + 1.35, true);
-    pr("rug", x1 - 3.9, x1 - 1.1, pz + 1.2, z1 - 0.8, F2, F2 + 0.01);
+    pr("sofa", x1 - 2.5, x1 - 0.65, pz + 0.12, pz + 1, F2, F2 + 0.85, true);
+    pr("coffee", x1 - 2.05, x1 - 1.1, pz + 1.6, pz + 2.2, F2, F2 + 0.42);
+    pr("tv", x1 - 2.4, x1 - 0.8, z1 - wt - 0.45, z1 - wt, F2, F2 + 1.35, true);
+    pr("rug", x1 - 3, x1 - 0.5, pz + 1.2, z1 - 0.8, F2, F2 + 0.01);
     pr("lamp", x1 - wt - 0.4, x1 - wt - 0.1, pz + 0.3, pz + 0.6, F2, F2 + 1.6);
     pr("shelf", x1 - wt - 0.36, x1 - wt, pz + 1.3, pz + 2.3, F2, F2 + 1.9, true, { face: -1, along: "z" });
     pr("plant", x1 - wt - 0.55, x1 - wt - 0.1, z1 - wt - 0.55, z1 - wt - 0.1, F2, F2 + 1.1);
@@ -23332,7 +23332,7 @@ function buildHouse(g, L, rec, put, S2, M2) {
     }
     if (L.hs === 1) {
       const pz = z0 + 4.2;
-      picZ(x1 - 3.5, F0 + 1.55, pz + 0.12, 1, 0.65, 1, 0);
+      picZ(x1 - 1.6, F0 + 1.55, pz + 0.12, 1, 0.65, 1, 0);
       picZ(x0 + 3.3, F0 + 1.5, pz + 0.12, 0.5, 0.5, 1, 3);
       {
         const cx = x0 + 3.9, cyy = F0 + 2.25, cz = pz + 0.13;
@@ -34325,7 +34325,7 @@ var World = class {
             nz = -nz;
           }
           const depth = inside ? bd + rad : rad - bd;
-          return { nx, nz, depth };
+          return { nx, nz, depth, top: b.top ?? null };
         }
       }
     }
@@ -51263,7 +51263,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11j";
+var GAME_VER = "2026.12.11k";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -63654,11 +63654,12 @@ function footMove(dt, mx, my, h, top) {
   if (foot.dir != null && foot.sp > 0.3) foot.body = (foot.body ?? foot.yaw) + wrapA2(foot.dir - (foot.body ?? foot.yaw)) * Math.min(1, dt * 10);
   if (foot.room) roomClamp();
   else {
-    const col3 = world.collide(foot.x, foot.z, 0.32, foot.y + 0.3);
+    const col3 = world.collide(foot.x, foot.z, 0.32, foot.y + foot.jy + 0.3);
     if (col3) {
       foot.x += col3.nx * col3.depth;
       foot.z += col3.nz * col3.depth;
-    }
+      vaultCheck(col3, dt);
+    } else foot.vPush = Math.max(0, (foot.vPush || 0) - dt);
     const tw = world.tunnels && world.tunnels.length && world.railCollide(foot.x, foot.z, 0.32, foot.y, fpx, fpz, true);
     if (tw) {
       foot.x += tw.nx * tw.depth;
@@ -63712,6 +63713,35 @@ function footMove(dt, mx, my, h, top) {
       } catch {
       }
     }
+  }
+}
+function vaultCheck(col3, dt) {
+  const h = col3.top != null ? col3.top - foot.y : 99, push3 = foot.dir != null && foot.sp > 0.6 ? -(Math.sin(foot.dir) * col3.nx + Math.cos(foot.dir) * col3.nz) : 0;
+  if (h > 1.3 || h < 0.12 || push3 < 0.55 || foot.jy > 0 || foot.down > 0 || foot.anim || foot.tram) {
+    foot.vPush = Math.max(0, (foot.vPush || 0) - dt);
+    return;
+  }
+  foot.vPush = (foot.vPush || 0) + dt;
+  if (foot.vPush < 0.18) return;
+  {
+    const lx = foot.x + Math.sin(foot.dir) * 1.7, lz = foot.z + Math.cos(foot.dir) * 1.7, hf = garage && garage.floorAt ? garage.floorAt(lx, lz, foot.y) : null, gy = hf ? hf.y : world.groundY(lx, lz, foot.y + 0.7);
+    let blocked = false;
+    for (let t2 = 0.4; t2 <= 1.7 && !blocked; t2 += 0.3) blocked = !!world.collide(foot.x + Math.sin(foot.dir) * t2, foot.z + Math.cos(foot.dir) * t2, 0.2, foot.y + h + 0.3);
+    if (blocked || !Number.isFinite(gy) || Math.abs(gy - foot.y) > 0.8 || world.collide(lx, lz, 0.32, gy + 0.3) || !world.frozen && world.inWater(lx, lz) && !hf) {
+      foot.vPush = 0;
+      return;
+    }
+  }
+  foot.vPush = 0;
+  const up = h + 0.35;
+  foot.jv = Math.sqrt(2 * 18 * up);
+  foot.jy = 1e-3;
+  const air = 2 * foot.jv / 18, need = 1.5 / air;
+  foot.kvx = Math.sin(foot.dir) * need * 0.6;
+  foot.kvz = Math.cos(foot.dir) * need * 0.6;
+  try {
+    Audio2.thud && Audio2.thud(0.05);
+  } catch {
   }
 }
 function footCarHit(cx, cz, cy2, yaw, sp2, hw, hl, onHit) {
@@ -69053,7 +69083,20 @@ function footFlat(dt) {
 }
 function footCamStep(dt) {
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && foot.room.kind === "den" ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
-  const dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, 2.6) : footCam.dist;
+  const hf = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
+  let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, 2.6) : hf ? Math.min(footCam.dist, 2.2) : footCam.dist;
+  if (!foot.tram) {
+    const sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, sy = Math.sin(footCam.pitch);
+    for (let t2 = 0.35; t2 <= dist; t2 += 0.15) {
+      const py = ty + sy * t2;
+      if (world.collide(tx2 - sx * t2, tz - sz * t2, 0.22, py - 0.25)) {
+        dist = Math.max(0.6, t2 - 0.3);
+        break;
+      }
+    }
+  }
+  const tight = dist < (footCam.camD ?? dist) - 0.05;
+  footCam.camD = dist;
   const want = _fd.set(tx2 - Math.sin(footCam.yaw) * dist * cp, ty + Math.sin(footCam.pitch) * dist, tz - Math.cos(footCam.yaw) * dist * cp);
   if (foot.tram) {
     tramCam(dt, want, tx2, ty, tz);
@@ -69078,10 +69121,11 @@ function footCamStep(dt) {
     lz = Math.max(sh.z - sh.d / 2 + 0.4, Math.min(sh.z + sh.d / 2 - 0.4, lz));
     want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4, Math.min(want.y, sh.y + sh.h - 0.35)), p.z - lx * sn + lz * c);
   }
+  if (hf) want.y = Math.min(want.y, hf.y + 2.8);
   if (W2.snapCam) {
     W2.snapCam = false;
     camera.position.copy(want);
-  } else camera.position.lerp(want, 1 - Math.exp(-dt * 12));
+  } else camera.position.lerp(want, 1 - Math.exp(-dt * (tight || hf ? 30 : 12)));
   camera.lookAt(tx2, ty, tz);
   if (camera.fov !== 62) {
     camera.fov = 62;
