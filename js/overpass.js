@@ -37568,7 +37568,7 @@ var PREFIX = "osmracer-";
 var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "pm", "mm", "wh"];
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
-var cleanVp = (a) => cleanNums(a, 14, 400);
+var cleanVp = (a) => cleanNums(a, 20, 400);
 var cleanFw = (a) => cleanNums(a, 9, 400);
 var rnd2 = (a, d) => a ? a.map((v) => +v.toFixed(d)) : 0;
 var Net = class {
@@ -37730,17 +37730,17 @@ var Net = class {
     c.on("data", (d) => {
       if (!d || typeof d !== "object") return;
       if (d.t === "hello") {
-        this.players.set(c.peer, { name: String(d.name || "Driver").slice(0, 16), color: d.color || "#fff", model: String(d.model || "coupe").slice(0, 12), av: typeof d.av === "string" && d.av.length < 2e4 && /^data:image\/(jpeg|png|webp);base64,/.test(d.av) ? d.av : null, lat: null, lon: null, yaw: 0, speed: 0, t: performance.now() });
+        this.players.set(c.peer, { name: String(d.name || "Driver").slice(0, 16), color: d.color || "#fff", model: String(d.model || "coupe").slice(0, 40), av: typeof d.av === "string" && d.av.length < 2e4 && /^data:image\/(jpeg|png|webp);base64,/.test(d.av) ? d.av : null, lat: null, lon: null, yaw: 0, speed: 0, t: performance.now() });
         c.send({ t: "welcome", id: c.peer, origin: this.originFn ? this.originFn() : this.origin, mode: this.modeFn ? this.modeFn() : "world", map: this.mapFn ? this.mapFn() : null });
         this.onEvent("join", this.players.get(c.peer).name);
         setTimeout(() => this.sendAvatars(), 300);
       } else if (d.t === "s") {
         const pl = this.players.get(c.peer);
-        if (pl) {
+        if (pl && this.newer(pl, d.q)) {
           Object.assign(pl, { ts: (d.ts | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
           if (d.n) pl.name = String(d.n).slice(0, 16);
           if (d.c) pl.color = String(d.c).slice(0, 9);
-          if (d.m) pl.model = String(d.m).slice(0, 12);
+          if (d.m) pl.model = String(d.m).slice(0, 40);
         }
       } else if (d.t === "av") {
         const pl = this.players.get(c.peer);
@@ -37889,7 +37889,7 @@ var Net = class {
         res(d);
         this.onEvent("status", "Connected · " + code);
         openAssets();
-      } else if (d.t === "states") {
+      } else if (d.t === "states" && this.newer(this, d.q, "statesQ")) {
         const seen = /* @__PURE__ */ new Set();
         if (Array.isArray(d.p) && d.p[0] && typeof d.p[0].id === "string") this.hostId = d.p[0].id;
         for (const s of d.p) {
@@ -37975,13 +37975,17 @@ var Net = class {
     }
     const r = (v) => Math.round(v * 1e7) / 1e7;
     if (this.role === "guest") {
-      if (this.host?.open) this.host.send({ t: "s", ts: (mine.ts | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
+      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
     } else {
       this.avT += 1 / 15;
       if (this.avT > 6) this.sendAvatars();
       const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
       for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
-      this.broadcast({ t: "states", p, ih: this.inv ? 1 : 0 });
+      const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0 };
+      for (const c of this.conns.values()) if (c.open && this.fresh(c)) try {
+        c.send(msg);
+      } catch {
+      }
     }
   }
   // avatars travel separately from the 15Hz state stream; host relays the full list now and then
@@ -38269,7 +38273,12 @@ var Net = class {
   }
   // the people and traffic everyone sees: the host sends what its game is running, a few times a second; friends send back what they hit
   sendNpcs(c, p, tr) {
-    if (this.role === "host" && this.conns.size) this.broadcast(tr && tr.length ? { t: "npc", c, p, tr, ht: Math.round(performance.now()) } : { t: "npc", c, p });
+    if (this.role !== "host" || !this.conns.size) return;
+    const m = tr && tr.length ? { t: "npc", c, p, tr, ht: Math.round(performance.now()) } : { t: "npc", c, p };
+    for (const k of this.conns.values()) if (k.open && this.fresh(k, 32e3)) try {
+      k.send(m);
+    } catch {
+    }
   }
   // (ht: when the host took it, so a friend's game can play the trams back smoothly)
   npcEvent(e) {
@@ -38284,9 +38293,29 @@ var Net = class {
     } catch {
     }
   }
+  // positions are sent 15 times a second and each one replaces the last: if a line is backed up (a slow phone connection, the relay),
+  // skip this one rather than queue it, so what arrives is always the latest and never seconds old
+  fresh(c, lim = 48e3) {
+    try {
+      const b = c && c.dataChannel ? c.dataChannel.bufferedAmount : 0;
+      return !(b > lim);
+    } catch {
+      return true;
+    }
+  }
+  // the line doesn't keep messages in order: an older position arriving late is ignored (a big drop back = they rejoined: start over)
+  newer(o, q, key = "q") {
+    if (!Number.isFinite(q)) return true;
+    const last2 = o[key];
+    if (last2 != null && q <= last2 && last2 - q < 300) return false;
+    o[key] = q;
+    return true;
+  }
   leave() {
     if (this.role === "host") this.broadcast({ t: "bye" });
     this.seenMsgs.clear();
+    this.statesQ = null;
+    this.sq = 0;
     this.garagesBy.clear();
     this.garagesIn = [];
     this.lightsIn = /* @__PURE__ */ new Map();
@@ -50625,7 +50654,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11a";
+var GAME_VER = "2026.12.11b";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -61128,7 +61157,33 @@ function updateRemotes(dt) {
     if (!track) return;
   } else if (!world.lat0) return;
   for (const [id, pl] of net.players) {
-    if (pl.lat == null) continue;
+    try {
+      remoteOne(id, pl, dt);
+    } catch (e) {
+      remErr("remote", e);
+    }
+  }
+  for (const [id, r] of W2.remotes) if (!net.players.has(id)) {
+    scene.remove(r.car.mesh);
+    if (r.walker) {
+      scene.remove(r.walker.d.g);
+      try {
+        r.walker.d.dispose();
+      } catch {
+      }
+    }
+    W2.remotes.delete(id);
+  }
+}
+var _remErr = /* @__PURE__ */ new Set();
+function remErr(k, e) {
+  if (_remErr.has(k)) return;
+  _remErr.add(k);
+  console.warn("[overpass] friend " + k + ":", e);
+}
+function remoteOne(id, pl, dt) {
+  {
+    if (pl.lat == null) return;
     let r = W2.remotes.get(id);
     if (!r) {
       const c = new Car(pl.color, modelById(String(pl.model).split("+")[0]).id);
@@ -61141,20 +61196,32 @@ function updateRemotes(dt) {
       W2.remotes.set(id, r);
       c.place(x, z, pl.yaw);
     }
-    if (r.color !== pl.color) {
-      setPaint(r.car.mesh, pl.color);
-      r.color = pl.color;
-      r.tagKey = null;
+    try {
+      if (r.color !== pl.color) {
+        setPaint(r.car.mesh, pl.color);
+        r.color = pl.color;
+        r.tagKey = null;
+      }
+    } catch (e) {
+      remErr("paint", e);
     }
-    if (pl.model && r.model !== pl.model) {
-      r.car.setModel(modelById(String(pl.model).split("+")[0]).id);
-      r.car.mesh.traverse((o) => {
-        if (o.isMesh) o.castShadow = true;
-      });
-      r.model = pl.model;
+    try {
+      if (pl.model && r.model !== pl.model) {
+        r.model = pl.model;
+        r.car.setModel(modelById(String(pl.model).split("+")[0]).id);
+        r.car.mesh.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+      }
+    } catch (e) {
+      remErr("model", e);
     }
-    syncLooks(r.car, net.assets.get(id + "|glb"), net.assets.get(id + "|skin"), pl.color, false, net.lightsFor(id), net.assets.get(id + "|wh"));
-    {
+    try {
+      syncLooks(r.car, net.assets.get(id + "|glb"), net.assets.get(id + "|skin"), pl.color, false, net.lightsFor(id), net.assets.get(id + "|wh"));
+    } catch (e) {
+      remErr("looks", e);
+    }
+    try {
       const dl = net.driverFor(id), vp = pl.vp, walking = !!(vp && vp[0] === 2 && pl.fw), d2 = syncDriver(r.car.mesh, r.car.model, walking ? null : dl);
       try {
         petRemote(r, dl, id, dt);
@@ -61167,7 +61234,7 @@ function updateRemotes(dt) {
         else if (d2.steer === null) driverArms(d2, 0);
       }
       try {
-        walkerStep(r, id, walking ? dl : null, vp, pl.fw, dt);
+        walkerStep(r, id, walking ? dl || DEF_LOOK() : null, vp, pl.fw, dt);
       } catch (e) {
         if (!W2.walkErr) {
           W2.walkErr = 1;
@@ -61178,6 +61245,8 @@ function updateRemotes(dt) {
         watchOnDriver(r.wSlot || (r.wSlot = {}), d2, dl && dl.watch ? cleanWatchLook(dl.watch) : null, null);
       } catch {
       }
+    } catch (e) {
+      remErr("driver", e);
     }
     try {
       setFloaties(r.car.mesh, /\+f(\+|$)/.test(String(pl.model || "")));
@@ -61193,31 +61262,36 @@ function updateRemotes(dt) {
     } catch {
     }
     const rhp = Math.round((pl.hp ?? 100) / 5) * 5, tk = pl.name + "|" + pl.color + "|" + (pl.av ? pl.av.length : 0) + "|" + rhp;
-    if (r.tagKey !== tk && !r.tagBusy) {
-      r.tagKey = tk;
-      const apply = (img) => {
-        const old = r.car.mesh.children.find((o) => o.isSprite);
-        if (old) {
-          r.car.mesh.remove(old);
-          old.material.map.dispose();
-          old.material.dispose();
-        }
-        r.car.mesh.add(nameTag(pl.name, pl.color, img, rhp));
-      };
-      if (pl.av && /^data:image\/(jpeg|png|webp);base64,/.test(pl.av)) {
-        r.tagBusy = true;
-        const im = new Image();
-        im.onload = () => {
-          r.tagBusy = false;
-          apply(im);
+    try {
+      if (r.tagKey !== tk && !r.tagBusy) {
+        r.tagKey = tk;
+        const apply = (img) => {
+          const old = r.car.mesh.children.find((o) => o.isSprite);
+          if (old) {
+            r.car.mesh.remove(old);
+            old.material.map.dispose();
+            old.material.dispose();
+          }
+          r.car.mesh.add(nameTag(pl.name, pl.color, img, rhp));
         };
-        im.onerror = () => {
-          r.tagBusy = false;
-          apply(null);
-        };
-        im.src = pl.av;
-      } else apply(null);
+        if (pl.av && /^data:image\/(jpeg|png|webp);base64,/.test(pl.av)) {
+          r.tagBusy = true;
+          const im = new Image();
+          im.onload = () => {
+            r.tagBusy = false;
+            apply(im);
+          };
+          im.onerror = () => {
+            r.tagBusy = false;
+            apply(null);
+          };
+          im.src = pl.av;
+        } else apply(null);
+      }
+    } catch (e) {
+      remErr("tag", e);
     }
+    if (!Number.isFinite(+pl.lat) || !Number.isFinite(+pl.lon)) return;
     const [tx2, tz] = projLL(pl.lat, pl.lon), age = (performance.now() - pl.t) / 1e3;
     const f = [Math.sin(pl.yaw), Math.cos(pl.yaw)], ex = tx2 + f[0] * pl.speed * Math.min(age, 0.25), ez = tz + f[1] * pl.speed * Math.min(age, 0.25);
     const k = 1 - Math.exp(-dt * 10);
@@ -61259,10 +61333,6 @@ function updateRemotes(dt) {
       }
       player.sync(0);
     }
-  }
-  for (const [id, r] of W2.remotes) if (!net.players.has(id)) {
-    scene.remove(r.car.mesh);
-    W2.remotes.delete(id);
   }
 }
 BS("45 terrain driving");
@@ -70260,6 +70330,8 @@ function walkerGround(x, z, fw, y) {
   }
   return groundAt(x, z, y == null ? void 0 : y + 0.7);
 }
+var _defLook = null;
+var DEF_LOOK = () => _defLook || (_defLook = defaultDriver("m"));
 function walkerStep(r, id, look, vp, fw, dt) {
   if (!look || !vp || !fw) {
     if (r.walker) {
