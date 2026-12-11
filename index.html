@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.11g">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.11h">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -211,7 +211,7 @@
   <div class="touch" id="touch">
     <div class="tl"><button data-k="left" class="ico ico-left" aria-label="Steer left">◀</button><button data-k="right" class="ico ico-right" aria-label="Steer right">▶</button></div>
     <div class="tr"><div class="tup"><div class="tcol"><button class="sm ico ico-jump" id="tJump" hidden aria-label="Jump" title="Jump (H)">⤒</button><button class="sm ico ico-side" id="tSide" hidden aria-label="Two wheels" title="Two-wheeler (Q)">🛞</button></div><div class="tcol"><button class="sm ico ico-flip" id="tFlip" hidden aria-label="Front flip" title="Front flip (Z)">🤸</button><button class="sm ico ico-float" id="tFloat" hidden aria-label="Deflate or inflate floaties" title="Floaties (Y)">🛟</button><button class="sm ico ico-dive" id="tDive" hidden aria-label="Dive or surface" title="Dive / surface (U)">⤓</button></div><div class="tcol"><button class="sm ico ico-roll" id="tRoll" hidden aria-label="Barrel roll" title="Barrel roll (J)">🌀</button><button class="sm ico ico-bflip" id="tBflip" hidden aria-label="Back flip" title="Back flip (K)">↺</button><button class="sm ico ico-wings" id="tWings" hidden aria-label="Toggle flight mode" title="Flight mode (T)">✈</button></div></div><div class="tcol tcol3"><button class="sm ico ico-carin" id="tOut" aria-label="Get out of the car" title="Get out (I)">🚶</button><button data-auto-drive class="sm" aria-label="Toggle GPS auto drive" title="GPS Auto Drive" hidden>AUTO</button><button data-k="fire" class="sm ico ico-fire" id="tFire" hidden aria-label="Fire weapon">🎯</button><button data-k="boost" class="sm ico ico-boost" aria-label="Boost">⚡</button><button data-k="hand" class="sm ico ico-hand" aria-label="Handbrake">⤓</button></div><button data-k="brake" class="ico ico-brake" aria-label="Brake">▼</button><button data-k="gas" class="gas ico ico-gas" aria-label="Accelerate">▲</button></div>
-    <div class="det-meter" id="detMeter" hidden><i>👁️</i><b><span></span></b></div><button class="boom-btn" id="boomBtn" aria-label="Detonate sticky bombs" hidden>💥</button><div class="fui" id="footUi" hidden><div class="fjoy" id="fJoy"><i></i></div><div class="fbtns"><button class="fb fb-in ico ico-carin" id="fIn" aria-label="Get in the car">🚗</button><button class="fb fb-hand" id="fHand" aria-label="Hold hands" hidden>🤝</button><button class="fb fb-buy" id="fBuy" aria-label="Buy something" hidden>🛒</button><button class="fb fb-eat" id="fEat" aria-label="Eat or drink" hidden>🍔</button><button class="fb fb-pocket ico ico-bag" id="fPocket" aria-label="Your pocket" hidden></button><button class="fb fb-jump ico ico-fjump" id="fJump" aria-label="Jump">⤒</button><button class="fb fb-run ico ico-run" id="fRun" aria-label="Sprint (hold)">🏃</button><button class="fb fb-crouch ico ico-crouch" id="fCrouch" aria-label="Crouch (sneak)">🧎</button><button class="fb fb-atk ico ico-punch" id="fAtk" aria-label="Attack">👊</button></div></div>
+    <div class="det-meter" id="detMeter" hidden><i>👁️</i><b><span></span></b></div><button class="boom-btn" id="boomBtn" aria-label="Detonate sticky bombs" hidden>💥</button><div class="fui" id="footUi" hidden><div class="fjoy" id="fJoy"><i></i></div><div class="fbtns"><button class="fb fb-in ico ico-carin" id="fIn" aria-label="Get in the car">🚗</button><button class="fb fb-hand" id="fHand" aria-label="Hold hands" hidden>🤝</button><button class="fb fb-buy" id="fBuy" aria-label="Buy something" hidden>🛒</button><button class="fb fb-eat" id="fEat" aria-label="Eat or drink" hidden>🍔</button><button class="fb fb-pocket ico ico-pocket" id="fPocket" aria-label="Your pocket" hidden></button><button class="fb fb-jump ico ico-fjump" id="fJump" aria-label="Jump">⤒</button><button class="fb fb-run ico ico-run" id="fRun" aria-label="Sprint (hold)">🏃</button><button class="fb fb-crouch ico ico-crouch" id="fCrouch" aria-label="Crouch (sneak)">🧎</button><button class="fb fb-atk ico ico-punch" id="fAtk" aria-label="Attack">👊</button></div></div>
     <div class="tf" id="tFly" hidden><button data-k="dn" class="sm ico ico-dn" aria-label="Nose down" title="Nose down">⇩</button><button data-k="up" class="sm ico ico-up" aria-label="Nose up" title="Nose up">⇧</button></div>
   </div>
 </div>
@@ -268,7 +268,7 @@
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.11g', t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.11h', t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.createElement('div'); st.style.cssText = 'font:12px/1.4 system-ui,sans-serif;opacity:.6;text-align:center;min-height:1.4em'; boot.appendChild(st);
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -279,7 +279,7 @@
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's · ' + (window.__bootStage || 'downloading game code…');
   }, 400);
-  var sizes = {"js/overpass.js":3341961};
+  var sizes = {"js/overpass.js":3342120};
   function check(head, red) {
     if (shown) return; shown = true; var files = Object.keys(sizes), bad = [], left = files.length;
     say(head + '\n\nChecking files…', red);
@@ -295,7 +295,7 @@
   setTimeout(function () { if (document.getElementById('boot')) check('Still loading after 20 seconds…', false); }, 20000);
 })();
 </script>
-<script type="module">import('./js/overpass.js?v=2026.12.11g').catch(function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">import('./js/overpass.js?v=2026.12.11h').catch(function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 <script data-pplx-inline-edit>
 (function () {
   if (window === window.top) return;
