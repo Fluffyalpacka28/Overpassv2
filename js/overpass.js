@@ -28230,16 +28230,48 @@ var Elevation = class {
       if (Math.abs(i - ci) > rr3 || Math.abs(j - cj) > rr3) this.nodes.delete(k);
     }
   }
-  ensureLL(points) {
+  needKeys(points) {
     const need = /* @__PURE__ */ new Set();
     for (const [lat, lon] of points) {
       const [px, py] = this.pix(lat, lon);
       for (const dx of [-2, 2]) for (const dy of [-2, 2]) need.add(Math.floor((px + dx) / 256) + "," + Math.floor((py + dy) / 256));
     }
-    return Promise.all([...need].map((k) => {
+    return need;
+  }
+  ensureLL(points) {
+    return Promise.all([...this.needKeys(points)].map((k) => {
       const [a, b] = k.split(",").map(Number);
       return this.loadTile(a, b);
     }));
+  }
+  // how many of the height tiles these points need still haven't arrived
+  missing(points) {
+    if (!this.enabled) return 0;
+    let n = 0;
+    for (const k of this.needKeys(points)) {
+      const t2 = this.tiles.get(k);
+      if (!t2 || !t2.data) n++;
+    }
+    return n;
+  }
+  // keep trying until every height tile these points need is here (a dropped download is retried, ~30 s at most). true = all here
+  async ensureAll(points, tries = 6) {
+    if (this.state === "off") return true;
+    for (let n = 0; ; n++) {
+      await this.ensureLL(points);
+      if (!this.missing(points)) return true;
+      if (n >= tries) return false;
+      await new Promise((r) => setTimeout(r, 1200 * (n + 1)));
+      for (const k of this.needKeys(points)) {
+        const t2 = this.tiles.get(k);
+        if (t2 && t2.failed) t2.retryAt = 0;
+      }
+    }
+  }
+  boxLL(x0, z0, x1, z1) {
+    const w2 = this.world, pts = [];
+    for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 2) for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / 2) pts.push(w2.unproj(x, z));
+    return pts;
   }
   // make sure elevation exists for a world-space box
   ensure(x0, z0, x1, z1) {
@@ -30100,6 +30132,33 @@ var World = class {
           });
         }
       }
+      if (now > (this._tfixAt || 0)) {
+        this._tfixAt = now + 2500;
+        for (const t2 of this.tiles.values()) if (t2.elevPartial && t2.state === "ready" && t2.elevPts) {
+          if (!this.elev.missing(t2.elevPts) && (this.elev.version || 0) !== t2.elevVer) {
+            t2.elevVer = this.elev.version || 0;
+            if (++t2.rebuilds > 3) {
+              t2.elevPartial = false;
+              t2.ways = null;
+              continue;
+            }
+            try {
+              this.rebuildTile(t2);
+            } catch (e) {
+              console.warn("[overpass] rebuild tile", e);
+              t2.elevPartial = false;
+              t2.ways = null;
+            }
+            break;
+          }
+          if (!t2.elevAsk) {
+            t2.elevAsk = true;
+            this.elev.ensureAll(t2.elevPts, 3).finally(() => {
+              t2.elevAsk = false;
+            });
+          }
+        }
+      }
       if (now > (this._pruneAt || 0)) {
         this._pruneAt = now + 2e4;
         try {
@@ -30159,7 +30218,11 @@ var World = class {
         this.cache.put(ck, w3);
         return w3;
       })), this.elev.ensure(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40)]);
-      if (ways && gen === this.gen) await this.ensureWaysElevation(t2, ways);
+      if (ways && gen === this.gen && this.elev.state !== "off") {
+        const pts = [...this.elev.boxLL(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), ...await this.ensureWaysElevation(t2, ways) || []];
+        t2.elevPts = pts;
+        await this.elev.ensureAll(pts);
+      }
     } catch (err) {
       console.warn("tile failed", err);
     }
@@ -30179,7 +30242,16 @@ var World = class {
     t2.chm = chmP ? await chmP : null;
     if (!this.tiles.has(t2.key) || gen !== this.gen) return;
     t2.raw = ways.filter((w3) => w3.tags.highway || w3.tags.building || !WATER_TAGS(w3.tags));
-    this.buildTile(t2, ways);
+    {
+      const m0 = this.elev.misses || 0;
+      this.buildTile(t2, ways);
+      if ((this.elev.misses || 0) > m0) {
+        t2.elevPartial = true;
+        t2.ways = ways;
+        t2.elevVer = this.elev.version || 0;
+        t2.rebuilds = 0;
+      }
+    }
     t2.state = "ready";
     this.fadeIn(t2.meshes);
     {
@@ -30217,6 +30289,27 @@ var World = class {
     for (let x = x0; x <= x1 + 1; x += Math.max(200, (x1 - x0) / 6)) for (let z = z0; z <= z1 + 1; z += Math.max(200, (z1 - z0) / 6)) ps.push(this.unproj(x, z));
     ps.push(this.unproj(x1, z1));
     if (this.elev.state !== "off") await this.elev.ensureLL(ps);
+    return ps;
+  }
+  // a tile that had to be built while some of its heights were still missing: once they've all arrived, build it again
+  rebuildTile(t2) {
+    const ways = t2.ways;
+    if (!ways) return;
+    this.disposeTile(t2);
+    t2.ids = [];
+    t2.cells = [];
+    const m0 = this.elev.misses || 0;
+    this.buildTile(t2, ways);
+    t2.elevPartial = (this.elev.misses || 0) > m0;
+    if (!t2.elevPartial) t2.ways = null;
+    this.fadeIn(t2.meshes);
+    {
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const ch = this.chunks.get(t2.i + di + "," + (t2.j + dj));
+        if (ch && ch.mesh) this.decorateChunk(ch);
+      }
+    }
+    this.onTile && this.onTile(t2);
   }
   // smoothly fade freshly built meshes in (per-object material clones, swapped back when done)
   fadeIn(meshes) {
@@ -50269,7 +50362,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.10w";
+var GAME_VER = "2026.12.10x";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
