@@ -871,7 +871,7 @@ body.on-foot .hud-br .speedo{display:none}
 .touch .fbtns .fb-eat[hidden]{display:none}
 .touch .fbtns .fb-buy{position:absolute;right:calc(100% + 12px);bottom:0;width:62px;height:62px;font-size:1.7rem;background:rgba(107,58,31,.9);border-color:#e8b04a}
 .touch .fbtns .fb-buy[hidden]{display:none}
-.touch .fbtns .fb-pocket{position:absolute;right:calc(100% + 12px);bottom:74px;width:56px;height:56px;font-size:1.5rem;background:rgba(74,51,36,.9);border-color:#c9a27a}
+.touch .fbtns .fb-pocket{position:absolute;right:calc(100% + 9px);bottom:144px;width:56px;height:56px;font-size:1.5rem;background:rgba(74,51,36,.9);border-color:#c9a27a}
 .touch .fbtns .fb-pocket[hidden]{display:none}
 .touch .fbtns .fb-pocket small{position:absolute;right:-4px;top:-4px;font-size:.7rem;font-weight:800;background:#d62828;color:#fff;border-radius:9px;padding:1px 5px;line-height:1.3}
 .touch .fbtns .fb-pocket small.in{background:#2e7dd8;font-size:.85rem}
@@ -931,6 +931,8 @@ body.on-foot .hud-br .speedo{display:none}
 .touch .fbtns .fb.ico.on{filter:drop-shadow(0 0 9px rgba(255,214,90,.95)) brightness(1.18);transform:scale(.94)}
 .touch .fbtns .fb.ico.ico-crouch{background:transparent url(../icons/btn/crouch.png) center/100% 100% no-repeat;border:0;box-shadow:none}
 .touch .fbtns .fb.ico.ico-crouch.on{background:transparent url(../icons/btn/crouch.png) center/100% 100% no-repeat;filter:drop-shadow(0 0 12px rgba(170,130,255,.95)) brightness(1.15)}
+.touch .fbtns .fb.ico.ico-bag{background:transparent url(../icons/btn/bag.png) center/100% 100% no-repeat;border:0;box-shadow:none;width:62px;height:62px}
+.touch .fbtns .fb.ico.ico-bag:active{filter:brightness(1.15);transform:scale(.94)}
 .touch .fbtns .fb.ico.ico-run.on{filter:drop-shadow(0 0 12px rgba(255,140,60,.95)) brightness(1.15)}
 .touch .fbtns .fb.ico.ico-cash{animation:hhPulse 1.1s ease-in-out infinite}
 .touch .fbtns .fb-jump.ico{width:58px;height:58px}
