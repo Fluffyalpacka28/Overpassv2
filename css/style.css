@@ -932,7 +932,8 @@ body.on-foot .hud-br .speedo{display:none}
 .touch .fbtns .fb.ico.ico-crouch{background:transparent url(../icons/btn/crouch.png) center/100% 100% no-repeat;border:0;box-shadow:none}
 .touch .fbtns .fb.ico.ico-crouch.on{background:transparent url(../icons/btn/crouch.png) center/100% 100% no-repeat;filter:drop-shadow(0 0 12px rgba(170,130,255,.95)) brightness(1.15)}
 .touch .fbtns .fb.ico.ico-bag{background:transparent url(../icons/btn/bag.png) center/100% 100% no-repeat;border:0;box-shadow:none;width:62px;height:62px}
-.touch .fbtns .fb.ico.ico-bag:active{filter:brightness(1.15);transform:scale(.94)}
+.touch .fbtns .fb.ico.ico-pocket{background:transparent url(../icons/btn/pocket.png) center/100% 100% no-repeat;border:0;box-shadow:none;width:62px;height:62px}
+.touch .fbtns .fb.ico.ico-pocket:active,.touch .fbtns .fb.ico.ico-bag:active{filter:brightness(1.15);transform:scale(.94)}
 .touch .fbtns .fb.ico.ico-run.on{filter:drop-shadow(0 0 12px rgba(255,140,60,.95)) brightness(1.15)}
 .touch .fbtns .fb.ico.ico-cash{animation:hhPulse 1.1s ease-in-out infinite}
 .touch .fbtns .fb-jump.ico{width:58px;height:58px}
