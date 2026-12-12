@@ -33162,7 +33162,10 @@ var World = class {
         if (Math.abs(polyArea2(poly)) > 40) lotPolys.push(poly);
         continue;
       }
-      if (tg.highway === "service" && /^(parking_aisle)$/.test(tg.service || "")) aisles.push(pts);
+      if (tg.highway === "service" && !this.wayIds.has(wy.id) && (tg.service === "parking_aisle" || !tg.service && tg.access !== "private" && (() => {
+        const m = pts[pts.length >> 1];
+        return m && pois.some((q) => /^(store32|kclennys|blicks)$/.test(q.kind) && Math.hypot(q.x - m[0], q.z - m[1]) < 140);
+      })())) aisles.push(pts);
       if (tg.highway && ROAD_W[tg.highway] && tg.area !== "yes") {
         this.wayIds.add(wy.id);
         t2.ids.push(wy.id);
@@ -33478,14 +33481,45 @@ var World = class {
         t2.meshes.push(m);
       }
     }
-    if (lotPolys.length) try {
+    if (lotPolys.length || aisles.length) try {
       for (const P of lotPolys) {
         const b = bbOf(P), lot = { poly: P, ...b, tile: t2.key };
         this.lots.push(lot);
         const g = lotGeometry(P, b, (x, z) => this.elev.at(x, z) + 0.1, this.water);
         if (g) roadGeos.push(planarUV(g, 9));
       }
-      const inLot = (x, z) => lotPolys.some((P) => pip3(x, z, P));
+      {
+        const loose = aisles.map((A) => densify2(A, 4)).filter((dp) => {
+          let inN = 0;
+          for (const [x, z] of dp) if (this.onLot(x, z) || this.lots.some((L) => x >= L.x0 - 3 && x <= L.x1 + 3 && z >= L.z0 - 3 && z <= L.z1 + 3 && pip3(x, z, L.poly))) inN++;
+          return inN < dp.length * 0.3;
+        }).filter((dp) => !dp.some(([x, z]) => this.water.inside(x, z)));
+        const par = loose.map((_, k) => k), find = (k) => {
+          while (par[k] !== k) k = par[k] = par[par[k]];
+          return k;
+        };
+        for (let a = 0; a < loose.length; a++) for (let b = a + 1; b < loose.length; b++) if (loose[a].some(([x, z]) => loose[b].some(([u, v]) => Math.abs(u - x) < 28 && Math.abs(v - z) < 28 && Math.hypot(u - x, v - z) < 28))) par[find(a)] = find(b);
+        const groups = /* @__PURE__ */ new Map();
+        loose.forEach((dp, k) => {
+          const g = find(k);
+          if (!groups.has(g)) groups.set(g, []);
+          groups.get(g).push(dp);
+        });
+        for (const G3 of groups.values()) {
+          const P = [];
+          for (const dp of G3) for (let i = 0; i < dp.length; i++) {
+            const a = dp[Math.max(0, i - 1)], b2 = dp[Math.min(dp.length - 1, i + 1)], l = Math.hypot(b2[0] - a[0], b2[1] - a[1]) || 1, tx2 = (b2[0] - a[0]) / l, tz = (b2[1] - a[1]) / l, e = i === 0 ? -1.5 : i === dp.length - 1 ? 1.5 : 0;
+            for (const sd of [9, -9]) P.push([dp[i][0] - tz * sd + tx2 * e, dp[i][1] + tx2 * sd + tz * e]);
+          }
+          const hull = convexHull(P);
+          if (hull.length < 3 || Math.abs(polyArea2(hull)) > 6e4) continue;
+          const b = bbOf(hull);
+          this.lots.push({ poly: hull, ...b, tile: t2.key });
+          const g = lotGeometry(hull, b, (x, z) => this.elev.at(x, z) + 0.1, this.water);
+          if (g) roadGeos.push(planarUV(g, 9));
+        }
+      }
+      const inLot = (x, z) => this.onLot(x, z);
       const placed = [], cross = (a, b, c, d) => {
         const o = (p, q, r2) => Math.sign((q[0] - p[0]) * (r2[1] - p[1]) - (q[1] - p[1]) * (r2[0] - p[0]));
         return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
@@ -36202,6 +36236,21 @@ function faceUp(pos) {
     }
   }
   return pos;
+}
+function convexHull(P) {
+  const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  up.pop();
+  lo.pop();
+  return lo.concat(up);
 }
 function lotGeometry(P, b, Y2, water) {
   const S2 = 2.5, pos = [], edge = [], ring = P;
@@ -53652,7 +53701,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12k";
+var GAME_VER = "2026.12.12l";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
