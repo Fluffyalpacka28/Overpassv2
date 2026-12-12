@@ -32716,7 +32716,13 @@ var World = class {
     }
     {
       const m0 = this.elev.misses || 0;
-      this.buildTile(t2, ways);
+      try {
+        this.buildTile(t2, ways);
+      } catch (e2) {
+        t2.err = String(e2 && e2.message || e2).slice(0, 120);
+        (this.tileErrs = this.tileErrs || []).push(t2.key + ": " + t2.err);
+        console.warn("[overpass] tile build", t2.key, e2);
+      }
       t2.ways = ways;
       if ((this.elev.misses || 0) > m0) {
         t2.elevPartial = true;
@@ -32735,6 +32741,20 @@ var World = class {
     }
     this.setStatus(this.queue.length ? `Loading map data · ${this.tileCount()} areas ready` : "");
     this.onTile && this.onTile(t2);
+  }
+  // what the map data near (x, z) says about the big stores, and whether they got built (Settings shows it, to find missing ones)
+  storeReport(x, z) {
+    const seen = /* @__PURE__ */ new Map();
+    for (const ways of this.cache.mem.values()) for (const p of ways && ways.pois || []) {
+      if (p.kind !== "store32" && p.kind !== "kclennys" && p.kind !== "blicks") continue;
+      const [px, pz] = this.proj(p.lat, p.lon), d = Math.hypot(px - x, pz - z);
+      if (d < 1500 && !seen.has(p.key)) seen.set(p.key, { p, d, px, pz });
+    }
+    const out = [...seen.values()].sort((a, b) => a.d - b.d).slice(0, 3).map(({ p, d, px, pz }) => {
+      const tk = Math.floor(px / TILE) + "," + Math.floor(pz / TILE), tl = this.tiles.get(tk), built = this.pois.some((q) => q.key === p.key), err = this.poiErr && this.poiErr[p.key];
+      return `${p.kind} "${p.name || "?"}" ${p.key} ${Math.round(d)} m: ${built ? "built" : "NOT built"} (area ${tl ? tl.state + (tl.err ? " ERR " + tl.err : "") : "not loaded"}${err ? ", error " + err : ""}${p.wayId ? ", way" + (p.building ? " bldg" : "") : ", pin"})`;
+    });
+    return (out.length ? out.join(" | ") : "no big stores in the map data near you") + (this.tileErrs && this.tileErrs.length ? " · area errors: " + this.tileErrs.slice(-2).join(" / ") : "") + ` · cached areas ${this.cache.mem.size}, failures ${this.failures}`;
   }
   cacheKey(t2) {
     return `${this.lat0.toFixed(5)},${this.lon0.toFixed(5)}:${t2.i},${t2.j}`;
@@ -33568,6 +33588,7 @@ var World = class {
         try {
           this.placePoi(t2, p, acc);
         } catch (e) {
+          (this.poiErr = this.poiErr || {})[p.key] = String(e && e.message || e).slice(0, 100);
           console.warn("poi", p.key, e);
         }
       }
@@ -53865,7 +53886,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12n";
+var GAME_VER = "2026.12.12o";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -74490,7 +74511,14 @@ function setRoofCredit() {
 function realDataStatus() {
   try {
     const a = world.canopy, b = world.sat;
-    return [S.realTrees !== false ? a ? a.status() : "canopy map: not used yet" : "real trees: off", S.satGround !== false ? b ? b.status() : "satellite imagery: not used yet" : "satellite ground: off", roofStatus(S.roofPhotos)].join(" · ") + " · changes apply to areas loaded after";
+    return [S.realTrees !== false ? a ? a.status() : "canopy map: not used yet" : "real trees: off", S.satGround !== false ? b ? b.status() : "satellite imagery: not used yet" : "satellite ground: off", roofStatus(S.roofPhotos)].join(" · ") + " · Map check: " + (() => {
+      try {
+        const h = foot || player;
+        return world.storeReport(h.x, h.z);
+      } catch (e) {
+        return "n/a";
+      }
+    })() + " · changes apply to areas loaded after";
   } catch {
     return "";
   }
