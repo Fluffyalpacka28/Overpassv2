@@ -1180,7 +1180,7 @@ function cleanCustomBuild(v) {
   const power = v.power === "electric" ? "electric" : "gas", lv = {}, kits = {};
   for (const k in CUSTOM_UPGRADES) lv[k] = Math.max(0, Math.min(CUSTOM_LEVELS, (v.lv && v.lv[k]) | 0));
   for (const k in CUSTOM_KITS) kits[k] = !!(v.kits && v.kits[k]);
-  const frame2 = FRAMES.some((f) => f[0] === v.frame) ? v.frame : "coupe";
+  const frame2 = FRAMES.some((f) => f[0] === v.frame) || isCarFrame(v.frame) ? v.frame : "coupe";
   const mpg = Math.max(power === "electric" ? 60 : 4, Math.min(MPG_MAX[power], Math.round(+v.mpg || (power === "electric" ? 100 : 30))));
   return { frame: frame2, power, mpg, lv, kits };
 }
@@ -1188,10 +1188,12 @@ function setCustomBuild(b) {
   const m = MODELS.find((x) => x.id === "custom"), B2 = cleanCustomBuild(b);
   m.frame = B2.frame;
   m.build = B2;
-  m.top = 0.92 + B2.lv.speed * CUSTOM_UPGRADES.speed.step;
-  m.accel = 0.95 + B2.lv.accel * CUSTOM_UPGRADES.accel.step;
-  m.grip = 0.95 + B2.lv.grip * CUSTOM_UPGRADES.grip.step;
-  m.off = B2.kits.offroad ? 0 : 1;
+  const car = isCarFrame(B2.frame) ? MODELS.find((x) => x.id === B2.frame.slice(4)) : null, b0 = car || { top: 0.92, accel: 0.95, grip: 0.95, off: 1 };
+  m.top = b0.top + B2.lv.speed * CUSTOM_UPGRADES.speed.step;
+  m.accel = b0.accel + B2.lv.accel * CUSTOM_UPGRADES.accel.step;
+  m.grip = b0.grip + B2.lv.grip * CUSTOM_UPGRADES.grip.step;
+  m.off = B2.kits.offroad ? 0 : b0.off;
+  m.baseCar = car ? car.id : "";
   m.armor = B2.kits.armor ? 0.65 : 1;
   m.electric = B2.power === "electric";
   m.mpg = B2.mpg;
@@ -1568,7 +1570,7 @@ function contactTex() {
   return CONTACT;
 }
 function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
-  if (model2 === "custom") model2 = modelById("custom").frame || "coupe";
+  if (model2 === "custom") model2 = frameBody(modelById("custom").frame);
   const hover = model2 === "hover";
   if (hover) model2 = "coupe";
   const g = new THREE3.Group();
@@ -1668,7 +1670,7 @@ function nameTag(text, color2 = "#ffffff", img = null, hp = null) {
   s.renderOrder = 10;
   return s;
 }
-var PAINTS, ENV, ENV_LEVEL, mats2, liveMats, envOf, DMG_NOISE, fr, dHj, _cv, _cd, geoCache, MODELS, MPG, FRAMES, MPG_MAX, CUSTOM_LEVELS, CUSTOM_UPGRADES, CUSTOM_KITS, isBike, isHover, HOVER_H, HOVER_GLOW, modelById, CUR, BODYD, BODYO, CABD, CABO, ss, WSTYLE, BUILDERS, DOORS, MIRRORS, GRILLE, EXHAUST, SKIRT, NOPLATE, NOLIP, CONTACT, tyre, DRIVE, Car;
+var PAINTS, ENV, ENV_LEVEL, mats2, liveMats, envOf, DMG_NOISE, fr, dHj, _cv, _cd, geoCache, MODELS, MPG, FRAMES, MPG_MAX, CUSTOM_LEVELS, CUSTOM_UPGRADES, CUSTOM_KITS, isCarFrame, frameBody, isBike, isHover, HOVER_H, HOVER_GLOW, modelById, CUR, BODYD, BODYO, CABD, CABO, ss, WSTYLE, BUILDERS, DOORS, MIRRORS, GRILLE, EXHAUST, SKIRT, NOPLATE, NOLIP, CONTACT, tyre, DRIVE, Car;
 var init_car = __esm({
   "js/car.js"() {
     init_x9models();
@@ -1738,6 +1740,8 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       range: { name: "Long-range tank", desc: "+60% range (bigger tank or battery)", cost: 1500 },
       armor: { name: "Armoured frame", desc: "Takes 35% less damage", cost: 3e3 }
     };
+    isCarFrame = (f) => typeof f === "string" && f.startsWith("car:") && MODELS.some((m) => m.id === f.slice(4) && !m.custom);
+    frameBody = (f) => (isCarFrame(f) ? f.slice(4) : f) || "coupe";
     setCustomBuild(null);
     isBike = (m) => {
       const b = String(m || "").split("+")[0];
@@ -26664,6 +26668,7 @@ var U = {
   uTime: { value: 0 },
   uNorm: { value: null },
   uCrack: { value: null },
+  uBub: { value: null },
   uSkyTop: { value: new THREE14.Color("#3a6fc4") },
   uSkyHor: { value: new THREE14.Color("#bcd3ea") },
   uSunDir: { value: new THREE14.Vector3(0.4, 0.8, 0.3).normalize() },
@@ -26681,6 +26686,46 @@ var U = {
   uCabMin: { value: new THREE14.Vector3() },
   uCabMax: { value: new THREE14.Vector3() }
 };
+var BUB = null;
+function bubbleTexture() {
+  if (BUB) return BUB;
+  const S2 = 256, c = document.createElement("canvas");
+  c.width = c.height = S2;
+  const x = c.getContext("2d");
+  let s = 51231;
+  const R5 = () => (s = s * 16807 % 2147483647) / 2147483647;
+  x.fillStyle = "#000";
+  x.fillRect(0, 0, S2, S2);
+  const blob3 = (px, py, r, f) => {
+    for (const ox of [-S2, 0, S2]) for (const oy of [-S2, 0, S2]) f(px + ox, py + oy, r);
+  };
+  for (let i = 0; i < 70; i++) blob3(R5() * S2, R5() * S2, 10 + R5() * 26, (px, py, r) => {
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, "rgba(255,255,255,0.32)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(px, py, r, 0, 6.283);
+    x.fill();
+  });
+  for (let i = 0; i < 2600; i++) {
+    const r = 0.8 + R5() * R5() * 6, al = 0.25 + R5() * 0.6;
+    blob3(R5() * S2, R5() * S2, r, (px, py, rr3) => {
+      x.beginPath();
+      x.arc(px, py, rr3, 0, 6.283);
+      x.fillStyle = `rgba(255,255,255,${(al * 0.55).toFixed(3)})`;
+      x.fill();
+      x.lineWidth = 0.9;
+      x.strokeStyle = `rgba(255,255,255,${al.toFixed(3)})`;
+      x.stroke();
+    });
+  }
+  BUB = new THREE14.CanvasTexture(c);
+  BUB.wrapS = BUB.wrapT = THREE14.RepeatWrapping;
+  BUB.anisotropy = 4;
+  BUB.generateMipmaps = true;
+  return BUB;
+}
 function crackTexture() {
   const N = 512, c = document.createElement("canvas");
   c.width = c.height = N;
@@ -26804,7 +26849,7 @@ void main() {
   #include <fog_vertex>
 }`;
 var FRAG = `
-uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhite; uniform sampler2D uNorm, uCrack; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
+uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhite; uniform sampler2D uNorm, uCrack, uBub; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
 uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol, uAmb, uDeep, uShallow;
 varying float vShore; varying vec3 vW;
 #include <common>
@@ -26880,10 +26925,20 @@ void main() {
   vec3 glint = uSunCol * (pow(sd, 420.0) * 5.0 + pow(sd, 48.0) * 0.16) * smoothstep(-0.05, 0.12, uSunDir.y); col += glint;
   // foam: lapping lines along the bank that come and go
   float fn = texture2D(uNorm, p / 4.7 + vec2(t * 0.02, -t * 0.015)).a;
-  float band = 1.0 - smoothstep(0.0, 2.6, vShore);
-  float lap = 0.5 + 0.5 * sin(vShore * 2.4 - t * 1.6 + fn * 4.0);
-  float foam = band * smoothstep(0.38, 0.72, fn * 0.65 + lap * 0.55) + (1.0 - smoothstep(0.0, 0.9, vShore)) * 0.65;
-  col = mix(col, vec3(0.93, 0.96, 0.97) * (uAmb * 0.85 + 0.08), clamp(foam, 0.0, 0.9));
+  // surf: lines of white water rolling in to the bank (and breaking up into bubbly lace as they come), a churned white
+  // fringe right at the water's edge that swells and draws back with each wave, and lacy scum drifting a few metres out
+  float fn2 = texture2D(uBub, p / 2.3 + vec2(-t * 0.03, t * 0.024)).r * 0.65 + texture2D(uBub, p / 5.7 + vec2(t * 0.012, -t * 0.02)).r * 0.55, fn3 = texture2D(uNorm, p / 13.0 + vec2(t * 0.006, t * 0.009)).a;
+  float band = 1.0 - smoothstep(0.0, 6.0, vShore);
+  float lace = smoothstep(0.30, 0.72, fn * 0.35 + fn2 * 0.65);
+  float ph = vShore * 1.35 + t * 1.25 + fn3 * 5.0, front = pow(0.5 + 0.5 * sin(ph), 5.0), front2 = pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 9.0);
+  float surf = band * ((front * 0.75 + front2 * 0.5) * (0.45 + 0.75 * lace) * (1.0 - smoothstep(3.0, 6.0, vShore)) + lace * 0.5 * (1.0 - smoothstep(0.5, 4.0, vShore)));
+  float swash = 0.6 + 0.6 * sin(t * 1.25 + fn3 * 5.0 + 1.2);                 // the edge foam pushes up and drains back with the waves
+  float fringe = (1.0 - smoothstep(0.0, 0.7 + swash * 0.9 + fn * 0.7, vShore)) * (0.7 + 0.3 * fn2);
+  float scum = (1.0 - smoothstep(2.0, 9.0, vShore)) * smoothstep(0.62, 0.85, fn3 * 0.6 + fn2 * 0.4) * 0.35;
+  float foam = max(max(surf, fringe), scum);
+  vec3 foamCol = vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08) + uSunCol * 0.12 * max(uSunDir.y, 0.0) * fn2;
+  col = mix(col, foamCol, clamp(foam, 0.0, 0.94));
+  col = mix(col, col * 0.88 + uShallow * uAmb * 0.15, band * (1.0 - foam) * 0.4 * (1.0 - smoothstep(0.0, 3.0, vShore))); // stirred-up, sandy shallows just inside
   // whitecaps: in a strong wind the crests of the swell break into foam (streaky, drifting, thinning out far away)
   if (uWhite > 0.01 && uIce < 0.5) {
     float crest = swell(p, t).x / 0.39, wn = texture2D(uNorm, p / 6.1 + vec2(t * 0.05, t * 0.03)).a, wn2 = texture2D(uNorm, p / 2.3 - vec2(t * 0.08, -t * 0.02)).a;
@@ -26937,7 +26992,7 @@ void main() {
   // flatter you look across it, the more it turns to a reflective, opaque surface. Ice, foam and glints stay solid.
   float wd = 1.4 * smoothstep(0.0, 10.0, vShore) + max(0.0, vShore - 10.0) * 0.16;
   float clear = exp(-(wd + 0.3) / max(V.y, 0.08) * 0.3) * (1.0 - fres) * (1.0 - smoothstep(35.0, 240.0, dist)) * uClear * (1.0 - uIce);
-  float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.45, 0.0, 1.0);
+  float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.8, 0.0, 1.0);
   float alpha = a0 * (1.0 - clear * 0.82 * (1.0 - clamp(foam * 1.4, 0.0, 1.0)));
   alpha = max(alpha, clamp(max(glint.r, max(glint.g, glint.b)), 0.0, 1.0) * a0);
   gl_FragColor = vec4(col, alpha);
@@ -26948,6 +27003,11 @@ void main() {
 function waterMaterial() {
   if (MAT2) return MAT2;
   U.uNorm.value = normalTexture();
+  try {
+    U.uBub.value = bubbleTexture();
+  } catch (e) {
+    U.uBub.value = U.uNorm.value;
+  }
   try {
     U.uCrack.value = crackTexture();
   } catch (e) {
@@ -37474,8 +37534,10 @@ void main() {
   }
   // motion blur at speed: streaks pointing out from the middle of the screen (where you're heading), sharp in the centre
   if (uBlur > 0.01) {
-    vec2 st = d * uBlur * 0.055 * smoothstep(0.02, 0.35, r2 * 4.0); vec3 acc = c; float wsum = 1.0;
-    for (int i = 1; i <= 6; i++) { float t = float(i) / 6.0, w = 1.0 - t * 0.6; acc += texture2D(tScene, U - st * t).rgb * w; wsum += w; }
+    // jittered per pixel so the 8 taps read as a smooth smear rather than stepped copies; stronger toward the edges
+    vec2 st = d * uBlur * 0.06 * smoothstep(0.02, 0.35, r2 * 4.0) * (1.0 + r2 * 1.2); vec3 acc = c; float wsum = 1.0;
+    float jit = fract(sin(dot(U * 913.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    for (int i = 1; i <= 8; i++) { float t = (float(i) + jit) / 8.0, w = 1.0 - t * 0.55; acc += texture2D(tScene, U - st * t).rgb * w; wsum += w; }
     c = acc / wsum;
   }
   // light sharpening (contrast-adaptive: less where it's already contrasty, so edges don't ring)
@@ -49403,7 +49465,7 @@ var Mailboxes = class {
 
 // js/foam.js
 import * as THREE45 from "three";
-var MAX2 = 360;
+var MAX2 = 640;
 function foamTexture() {
   const S2 = 256, cv = document.createElement("canvas");
   cv.width = cv.height = S2;
@@ -49538,7 +49600,7 @@ var WaterFoam = class {
       const [x, z, nx, nz] = outline(i / N);
       if (prev) run += Math.hypot(x - prev[0], z - prev[1]);
       prev = [x, z];
-      const w0 = -0.08, w1 = 0.55 + 1.4 * Math.abs(nz) ** 2;
+      const w0 = -0.45, w1 = 0.8 + 1.9 * Math.abs(nz) ** 2;
       pos.push(x + nx * w0, 0, z + nz * w0, x + nx * w1, 0, z + nz * w1);
       uv.push(run / 3, 0, run / 3, 1);
       side.push(z / back, z / back);
@@ -49578,9 +49640,9 @@ var WaterFoam = class {
           // foam streams from the leading end back along the sides as fast as you're going
           vec2 st = vec2(vUv.x * uDir - uT * (0.25 + uK * 2.2), vUv.y * 0.9 + uT * 0.05);
           float f = texture2D(uMap, st).r * 0.65 + texture2D(uMap, vW * 0.21 + vec2(uT * 0.03, -uT * 0.02)).r * 0.55;
-          float edge = smoothstep(1.0, 0.25, vUv.y) * smoothstep(0.0, 0.12, vUv.y);
-          float amt = 0.18 + uK * (0.55 + 0.9 * lead) + uSlide * 0.5 - trail * uK * 0.25;
-          float a = clamp(f * edge * amt, 0.0, 0.95) * uOn;
+          float edge = smoothstep(1.0, 0.2, vUv.y) * smoothstep(0.0, 0.06, vUv.y);
+          float amt = 0.32 + uK * (0.9 + 1.1 * lead) + uSlide * 0.6 - trail * uK * 0.15;
+          float a = clamp(f * edge * amt * 1.2, 0.0, 0.97) * uOn;
           gl_FragColor = vec4(vec3(0.94, 0.97, 1.0) * uLight, a);
           #include <fog_fragment>
         }`
@@ -49627,13 +49689,22 @@ var WaterFoam = class {
         );
       }
     } else this.washT = 0;
+    if (asp > 1) {
+      this.churnT = (this.churnT || 0) + dt * (10 + 55 * k);
+      while (this.churnT >= 1) {
+        this.churnT -= 1;
+        const ox = (R5() - 0.5) * half * 2.2, oz = (R5() - 0.5) * back * 1.9, out = Math.sign(ox || 1) * (1 + 3 * k);
+        this.spawn(car.x + rx * ox + fx * oz, y, car.z + rz * ox + fz * oz, rx * out + cvx * 0.55, rz * out + cvz * 0.55, 0.9 + R5() * 0.8 + k * 0.9, 0.8 + k * 1.4, 1.2 + R5() * 1.4, 0.5 + 0.4 * k, (R5() - 0.5) * 1.5);
+      }
+      if (k > 0.25 && R5() < dt * 40 * k) for (const sd of [-1, 1]) this.spawn(car.x + fx * back * dir * 0.95 + rx * sd * half * 0.9, y, car.z + fz * back * dir * 0.95 + rz * sd * half * 0.9, rx * sd * (2.5 + 5 * k) + cvx * 0.35, rz * sd * (2.5 + 5 * k) + cvz * 0.35, 0.9 + R5() * 0.6, 1.2 + k, 1.6 + R5() * 1.2, 0.55 + 0.35 * k, R5() - 0.5);
+    }
     if (asp > 2.5) {
       const tx2 = car.x - fx * back * dir, tz = car.z - fz * back * dir, L = this.trailAt, gap = Math.max(0.8, Math.min(2.2, asp * 0.07));
       if (!L || Math.hypot(tx2 - L[0], tz - L[1]) > 12) this.trailAt = [tx2, tz];
       else if (Math.hypot(tx2 - L[0], tz - L[1]) >= gap) {
         const kk = Math.min(1, asp / 26);
-        for (const sd of [-1, 0, 1]) {
-          if (sd && R5() < 0.5 - kk * 0.3) continue;
+        for (const sd of [-1, -0.5, 0, 0.5, 1]) {
+          if (sd && R5() < 0.3 - kk * 0.25) continue;
           const o = sd * half * (0.55 + R5() * 0.3);
           this.spawn(tx2 + rx * o, y, tz + rz * o, rx * sd * (0.4 + kk), rz * sd * (0.4 + kk), (sd ? 1.1 : 1.6) + kk * 1.4, 0.35 + kk * 0.5, 5 + R5() * 4 + kk * 4, 0.35 + kk * 0.45, (R5() - 0.5) * 0.3);
         }
@@ -53163,7 +53234,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12f";
+var GAME_VER = "2026.12.12g";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -58606,7 +58677,7 @@ var saveBuild = () => {
   } catch {
   }
 };
-var netModel = () => (S.model === "custom" ? myBuild.frame || "coupe" : S.model) + (floatOn() ? "+f" : "") + (subOn() ? "+s" : "");
+var netModel = () => (S.model === "custom" ? frameBody(myBuild.frame) : S.model) + (floatOn() ? "+f" : "") + (subOn() ? "+s" : "");
 BS("27 submarine kit");
 var SUB_KEY = "osm.sub.v1";
 var SUB_COST = 9e3;
@@ -59300,6 +59371,10 @@ function dealerFor(id) {
 }
 function useModel(id, rebuild = false) {
   if (carLocked(id)) id = "coupe";
+  if (id === "custom" && isCarFrame(myBuild.frame) && carLocked(myBuild.frame.slice(4))) {
+    myBuild.frame = "coupe";
+    saveBuild();
+  }
   S.model = id;
   if (rebuild) player.model = "";
   player.setModel(S.model);
@@ -59322,7 +59397,10 @@ function frameHtml() {
   return `<div class="gsec"><h4>Custom frame <small>${using ? "your car now" : "not in use"}</small></h4>
     ${using ? "" : '<div class="av-actions"><button class="cta" data-cb-use>Drive the custom frame</button></div>'}
     <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with points. Your uploaded 3D model (Custom tab) is fitted to the frame size.</p>
-    <h4>Frame size</h4><div class="seg">${FRAMES.map(([id, n]) => `<button data-cb-frame="${id}" class="${b.frame === id ? "on" : ""}">${n}</button>`).join("")}</div>${b.frame === "hover" ? `<p class="note">🛸 Hover car: glowing hover pads instead of wheels, like the police cruisers. No tyres means it slides through corners like a hovercraft (the handbrake is an air brake that swings the tail right out), it can spin on the spot, grass and dirt don't slow it, and it glides straight over lakes and the sea.</p>` : ""}
+    <h4>Frame size</h4><div class="seg">${FRAMES.map(([id, n]) => `<button data-cb-frame="${id}" class="${b.frame === id ? "on" : ""}">${n}</button>`).join("")}</div>
+    <h4>Or build on one of your cars <small>${isCarFrame(b.frame) ? "a copy of your " + (MODELS.find((m) => m.id === b.frame.slice(4)) || {}).name : ""}</small></h4>
+    <div class="seg wrap">${MODELS.filter((m) => !m.custom && !carLocked(m.id)).map((m) => `<button data-cb-frame="car:${m.id}" class="${b.frame === "car:" + m.id ? "on" : ""}">${m.name}</button>`).join("")}</div>
+    <p class="note">Built on a real car, the custom frame starts from that car's own body, speed, acceleration and grip, and your upgrades and kits go on top. The car itself stays stock in its own slot (Car tab), so you can keep both.</p>${b.frame === "hover" ? `<p class="note">🛸 Hover car: glowing hover pads instead of wheels, like the police cruisers. No tyres means it slides through corners like a hovercraft (the handbrake is an air brake that swings the tail right out), it can spin on the spot, grass and dirt don't slow it, and it glides straight over lakes and the sea.</p>` : ""}
     <h4>Power</h4><div class="seg"><button data-cb-power="gas" class="${b.power === "gas" ? "on" : ""}">Gas</button><button data-cb-power="electric" class="${b.power === "electric" ? "on" : ""}">Electric</button></div>
     <h4>Mileage <small data-cb-mpgl>${b.mpg} ${b.power === "electric" ? "MPGe" : "mpg"}</small></h4>
     <input type="range" class="cb-mpg" data-cb-mpg min="${mn}" max="${mx}" step="1" value="${b.mpg}" aria-label="Mileage">
@@ -59354,7 +59432,14 @@ function bindFrame(el) {
     renderGarage();
   });
   el.querySelectorAll("[data-cb-frame]").forEach((b) => b.onclick = () => {
-    myBuild.frame = b.dataset.cbFrame;
+    const f = b.dataset.cbFrame;
+    if (isCarFrame(f) && carLocked(f.slice(4))) return;
+    myBuild.frame = f;
+    if (isCarFrame(f)) {
+      const m = MODELS.find((x) => x.id === f.slice(4));
+      myBuild.power = m.electric ? "electric" : "gas";
+      myBuild.mpg = m.mpg;
+    }
     saveBuild();
     if (S.model === "custom") useModel("custom", true);
     Audio2.click();
@@ -77530,6 +77615,10 @@ function drunkSway() {
 function updateCamera(dt, car, cinematic) {
   updateCamera0(dt, car, cinematic);
   drunkSway();
+  const sp2 = foot ? 0 : Math.abs(car.speed || 0);
+  W2.blur = Math.min(1, Math.max(0, (sp2 - 26) / 40)) * 0.6 + Math.min(1, Math.max(0, (sp2 - 55) / 45)) * 0.75 + (car.boosting && sp2 > 15 ? 0.3 : 0);
+  W2.blur = Math.min(1.3, W2.blur);
+  if (S.cam === 3) W2.blur *= 0.8;
 }
 function updateCamera0(dt, car, cinematic) {
   const f = [Math.sin(car.yaw), Math.cos(car.yaw)];
@@ -77642,7 +77731,6 @@ function updateCamera0(dt, car, cinematic) {
   const fov = 62 + Math.min(sp2, 70) * 0.22 + (car.boosting ? 6 : 0) + (W2.fovKick || 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * ((W2.fovKick || 0) > 0 ? 9 : 4));
   camera.updateProjectionMatrix();
-  W2.blur = Math.max(0, Math.min(1, (sp2 - 26) / 40)) * 0.75 + (car.boosting ? 0.35 : 0);
 }
 BS("91 HUD");
 var toUnits = (v) => Math.round(Math.abs(v) * (S.units === "kmh" ? 3.6 : 2.237));
@@ -80543,7 +80631,9 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { vrObj: () => vr, bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, cbTest: { get build() {
+  return myBuild;
+}, save: () => saveBuild(), html: () => frameHtml() }, vrTest: { vrObj: () => vr, bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
