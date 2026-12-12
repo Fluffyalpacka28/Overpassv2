@@ -7162,7 +7162,7 @@ var init_people = __esm({
             if (this._errand(p, dt, i)) continue;
           } else if (!p.panic && !p.dog && (p.errT = (p.errT ?? 20) - dt) <= 0) {
             p.errT = 15 + Math.random() * 40;
-            if (Math.random() < 0.4) {
+            if (Math.random() < 0.5) {
               const d = this._door(p.x, p.z, p.seg);
               if (d) p.errand = { out: false, tx: d.x, tz: d.z, rx: p.x, rz: p.z, fade: 0 };
             }
@@ -7311,6 +7311,24 @@ var init_people = __esm({
     PedestrianSystem.prototype._door = function(x, z, s) {
       const W3 = this.world;
       if (!W3.bldCells) return null;
+      if (W3.pois && Math.random() < 0.55) {
+        let pb = null, pd = 45;
+        for (const q of W3.pois) {
+          if (q.yaw == null || !Number.isFinite(q.x) || Math.abs(q.x - x) > pd || Math.abs(q.z - z) > pd) continue;
+          const half = q.L && q.L.F ? q.L.F + 0.9 : q.r ? Math.max(3, (q.r - 4) * 0.72 + 0.8) : null;
+          if (!half) continue;
+          const fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), dx = q.x + fx * half, dz = q.z + fz * half, d = Math.hypot(dx - x, dz - z);
+          if (d < pd && d > 2) {
+            pd = d;
+            pb = { x: dx + (Math.random() - 0.5) * 1.2 * Math.abs(fz), z: dz + (Math.random() - 0.5) * 1.2 * Math.abs(fx), poi: q.key };
+          }
+        }
+        if (pb && s) {
+          const sdx = s.x1 - s.x0, sdz = s.z1 - s.z0, sd = (px, pz) => Math.sign(sdx * (pz - s.z0) - sdz * (px - s.x0));
+          if (sd(x, z) !== sd(pb.x, pb.z)) pb = null;
+        }
+        if (pb && !(W3.inBuilding && W3.inBuilding(pb.x, pb.z)) && !(W3.water && W3.water.inside && W3.water.inside(pb.x, pb.z))) return pb;
+      }
       let best = null, bd = 10;
       const ci = Math.floor(x / 24), cj = Math.floor(z / 24);
       for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of W3.bldCells.get(i + "," + j) || []) {
@@ -16894,6 +16912,89 @@ var Audio2 = (() => {
       src.start(t2);
     },
     // a car door: open = handle + latch letting go, close = the heavy thunk and the latch catching (v: 0..1, quieter further away)
+    // casino sounds, all synthesised: slot reels and payouts, the roulette ball, cards and chips, the race bell, hooves and the crowd
+    casino(kind, v = 1, n = 1) {
+      if (!ctx || v < 0.02) return;
+      const t2 = ctx.currentTime + 0.01;
+      const nz = (at, dur, type, f0, f1, q, gain, wet = 0.12) => {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf();
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.setValueAtTime(f0, t2 + at);
+        f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t2 + at + dur);
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(1e-4, t2 + at);
+        g.gain.linearRampToValueAtTime(gain * v, t2 + at + Math.min(0.01, dur * 0.2));
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + at + dur);
+        src.connect(f);
+        f.connect(g);
+        send(g, 1, wet, sfxBus);
+        src.start(t2 + at, Math.random() * 1.5);
+        src.stop(t2 + at + dur + 0.05);
+      };
+      const tn = (at, type, f0, f1, dur, gain) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f0, t2 + at);
+        o.frequency.exponentialRampToValueAtTime(f1, t2 + at + dur);
+        g.gain.setValueAtTime(1e-4, t2 + at);
+        g.gain.linearRampToValueAtTime(gain * v, t2 + at + 5e-3);
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + at + dur);
+        o.connect(g);
+        send(g, 1, 0.15, sfxBus);
+        o.start(t2 + at);
+        o.stop(t2 + at + dur + 0.05);
+      };
+      if (kind === "reels") {
+        for (let k = 0; k < 34; k++) nz(k * 0.045, 0.03, "bandpass", 2600, 2200, 3, 0.12);
+        nz(0, 1.5, "bandpass", 900, 500, 1, 0.05);
+      } else if (kind === "stop") {
+        tn(0, "square", 180, 90, 0.09, 0.06);
+        nz(0, 0.06, "lowpass", 1800, 400, 1, 0.18);
+      } else if (kind === "win") {
+        const L = Math.min(4, n);
+        for (let k = 0; k < 6 + L * 4; k++) pluck(t2 + k * 0.075, 76 + [0, 4, 7, 12, 7, 4][k % 6] + (k / 6 | 0) * 2, 0.07 * v, sfxBus, 0.6);
+        if (L > 1) for (let k = 0; k < 14 * L; k++) pluck(t2 + 0.3 + k * 0.05 + Math.random() * 0.03, 96 + Math.random() * 8, 0.025 * v, sfxBus, 0.15);
+      } else if (kind === "ball") {
+        const D = 7.5;
+        for (let k = 0, at = 0; at < D; k++) {
+          const gap = 0.05 + (at / D) ** 2 * 0.35;
+          nz(at, 0.05, "bandpass", 3400, 2800, 6, 0.05 + 0.04 * (1 - at / D));
+          at += gap;
+        }
+        nz(0, D, "bandpass", 1500, 600, 0.8, 0.035);
+      } else if (kind === "drop") {
+        for (const [at, g] of [[0, 0.22], [0.14, 0.14], [0.24, 0.1], [0.31, 0.07], [0.36, 0.05]]) {
+          nz(at, 0.04, "highpass", 2500, 2500, 1, g);
+          tn(at, "triangle", 1500, 1100, 0.04, g * 0.3);
+        }
+      } else if (kind === "card") {
+        for (let k = 0; k < n; k++) nz(k * 0.16, 0.08, "highpass", 3e3, 6e3, 0.7, 0.16);
+      } else if (kind === "chips") {
+        for (let k = 0; k < 4 + n; k++) {
+          const at = k * 0.055 + Math.random() * 0.02;
+          tn(at, "triangle", 2400 + Math.random() * 900, 2100, 0.05, 0.05);
+          nz(at, 0.03, "highpass", 4e3, 4e3, 1, 0.06);
+        }
+      } else if (kind === "bell") {
+        for (let k = 0; k < 8; k++) {
+          tn(k * 0.11, "sine", 1750, 1700, 0.25, 0.08);
+          tn(k * 0.11, "sine", 3520, 3400, 0.12, 0.03);
+        }
+      } else if (kind === "hooves") {
+        const D = Math.min(4, n);
+        for (let at = 0; at < D; at += 0.36) for (const o of [0, 0.07, 0.15, 0.21]) nz(at + o + Math.random() * 0.02, 0.07, "lowpass", 420, 160, 1, 0.13);
+      } else if (kind === "cheer") {
+        nz(0, 2.6, "bandpass", 900, 1300, 0.6, 0.12, 0.3);
+        nz(0.15, 2.2, "bandpass", 2100, 2600, 1.2, 0.06, 0.3);
+        for (let k = 0; k < 6; k++) nz(0.1 + Math.random() * 1.6, 0.3, "bandpass", 1200 + Math.random() * 1500, 1500, 4, 0.06);
+      } else if (kind === "jingle") {
+        const b = 74 + (Math.random() * 10 | 0);
+        for (let k = 0; k < 5; k++) pluck(t2 + k * 0.09, b + [0, 4, 7, 12, 16][k], 0.04 * v, sfxBus, 0.5);
+      }
+    },
     door(open, v = 1) {
       if (!ctx || v < 0.02) return;
       const r = 0.94 + Math.random() * 0.12;
@@ -21483,7 +21584,29 @@ function poiMaterials() {
       x.fillText(n, cx + w2 / 4, cy2 + h / 4 - 4, w2 / 2 - 30);
     });
   }, 512, 256);
+  const exitS = signTexture((x, w2, h) => {
+    x.fillStyle = "#0b5d2a";
+    x.fillRect(0, 0, w2, h);
+    x.strokeStyle = "#d8ffe4";
+    x.lineWidth = 6;
+    x.strokeRect(6, 6, w2 - 12, h - 12);
+    x.fillStyle = "#eaffef";
+    x.font = "900 84px Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("EXIT", w2 / 2 - 50, h / 2 + 4);
+    x.beginPath();
+    x.moveTo(w2 / 2 + 105, h / 2 + 30);
+    x.lineTo(w2 / 2 + 105, h / 2 - 10);
+    x.lineTo(w2 / 2 + 85, h / 2 - 10);
+    x.lineTo(w2 / 2 + 120, h / 2 - 40);
+    x.lineTo(w2 / 2 + 155, h / 2 - 10);
+    x.lineTo(w2 / 2 + 135, h / 2 - 10);
+    x.lineTo(w2 / 2 + 135, h / 2 + 30);
+    x.fill();
+  }, 512, 170);
   MATS = {
+    exit: new THREE10.MeshBasicMaterial({ map: exitS, side: THREE10.DoubleSide, toneMapped: false }),
     kcl: new THREE10.MeshBasicMaterial({ map: kcl, side: THREE10.DoubleSide }),
     mmart: new THREE10.MeshBasicMaterial({ map: mmart, side: THREE10.DoubleSide }),
     mmSq: new THREE10.MeshBasicMaterial({ map: mmSq, side: THREE10.DoubleSide }),
@@ -22168,8 +22291,20 @@ function casinoBuilding(acc, M2, L) {
     B(acc, "solid", M2, 0.06, 0.12, D - 1.2, x - sx * 0.02, H3 - 0.6, 0, "#d9b45a");
     for (let z = -F3 + 3; z < F3 - 1; z += 3) B(acc, "glow", M2, 0.06, 0.5, 0.3, x - sx * 0.04, 2.6, z, "#ffe2a0");
   }
-  B(acc, "solid", M2, W3 - 1.2, H3 - 0.2, 0.04, 0, H3 / 2, F3 - T3 - 0.03, "#2f7a55");
+  {
+    const pw = (W3 - 1.2) / 2 - dw / 2;
+    for (const sx of [-1, 1]) B(acc, "solid", M2, pw, H3 - 0.2, 0.04, sx * (dw / 2 + pw / 2), H3 / 2, F3 - T3 - 0.03, "#2f7a55");
+    B(acc, "solid", M2, dw, H3 - 3.3, 0.04, 0, 3.2 + (H3 - 3.3) / 2, F3 - T3 - 0.03, "#2f7a55");
+  }
   B(acc, "solid", M2, W3 - 1.2, H3 - 0.2, 0.04, 0, H3 / 2, -F3 + T3 + 0.03, "#2f7a55");
+  for (const sx of [-1, 1]) B(acc, "solid", M2, 0.18, 3.2, 0.14, sx * (dw / 2 + 0.09), 1.6, F3 - T3 - 0.1, gold);
+  B(acc, "solid", M2, dw + 0.36, 0.18, 0.14, 0, 3.19, F3 - T3 - 0.1, gold);
+  push2(acc, "exit", new THREE10.PlaneGeometry(1.5, 0.5).rotateY(Math.PI), "#fff", M2, 0, 3.75, F3 - T3 - 0.09);
+  for (const [z, ry] of [[L.cz + 3.2, 0], [L.cz + 3.2, Math.PI]]) push2(acc, "exit", new THREE10.PlaneGeometry(1.2, 0.4).rotateY(ry), "#fff", M2, 0, H3 - 1.2, z + (ry ? -0.01 : 0.01));
+  push2(acc, "solid", new THREE10.CylinderGeometry(0.015, 0.015, 0.9, 4), "#222", M2, -0.5, H3 - 0.55, L.cz + 3.2);
+  push2(acc, "solid", new THREE10.CylinderGeometry(0.015, 0.015, 0.9, 4), "#222", M2, 0.5, H3 - 0.55, L.cz + 3.2);
+  B(acc, "solid", M2, 1.6, 0.014, F3 - L.cz - 2.2, 0, 0.072, (F3 + L.cz + 2) / 2, "#d9b45a");
+  B(acc, "solid", M2, 1.3, 0.016, F3 - L.cz - 2.3, 0, 0.074, (F3 + L.cz + 2) / 2, "#7a0f1f");
   B(acc, "solid", M2, W3 - 1, 0.05, D - 1, 0, H3 - 0.04, 0, "#3c2a1a");
   for (let x = -W3 / 2 + 2.5; x < W3 / 2 - 1.5; x += 3.5) for (let z = -F3 + 2; z < F3 - 1; z += 3) B(acc, "glow", M2, 1.6, 0.06, 1.6, x, H3 - 0.1, z, "#fff1c8");
   for (const [x, z] of [[-4, L.cz + 7], [4, L.cz + 7], [0, L.cz + 4]]) {
@@ -30849,7 +30984,18 @@ function installCasino(PhoneOS2) {
     if (C2.msg) this.txt(C2.msg, SW / 2, 220, 24, "#ffd86b", 500, "center", 800);
     if (C2.game === "slots") {
       const S2 = C2.slot || (C2.slot = { r: [5, 5, 5], t: 9, res: null });
+      const t0 = S2.t;
       S2.t += 1 / 30;
+      const fx = (k, v, n) => {
+        try {
+          A.sfx && A.sfx(k, v, n);
+        } catch {
+        }
+      };
+      if (S2.res) for (let k = 0; k < 3; k++) {
+        const ts = 1.2 + k * 0.45;
+        if (t0 < ts && S2.t >= ts) fx("stop", 1);
+      }
       this.rr(40, 260, 460, 300, 30);
       g.fillStyle = "#2a0f14";
       g.fill();
@@ -30874,6 +31020,7 @@ function installCasino(PhoneOS2) {
         C2.busy = false;
         const w2 = S2.res.mult * S2.stake;
         if (w2 > 0) {
+          fx("win", 1, S2.res.mult >= 20 ? 4 : S2.res.mult >= 5 ? 2 : 1);
           A.casinoWin(w2, "the slots");
           C2.msg = S2.res.mult >= 20 ? `💎 JACKPOT! +$${w2.toLocaleString()}` : `You win $${w2.toLocaleString()}`;
         } else C2.msg = "No luck · spin again";
@@ -30895,7 +31042,7 @@ function installCasino(PhoneOS2) {
         S2.paid = false;
         S2.stake = C2.bet;
         C2.msg = "";
-        A.sound && A.sound("click");
+        fx("reels", 1);
       }, "#c8253a", 34, !C2.busy);
       return;
     }
@@ -30961,6 +31108,10 @@ function installCasino(PhoneOS2) {
         this.btn(x, y, 118, 74, mine ? `${l} $${mine}` : l, () => {
           if (st.phase !== "bet" || !stake(C2.bet)) return;
           B2.bets.push({ k, a: C2.bet });
+          try {
+            A.sfx && A.sfx("chips", 0.8, 1);
+          } catch {
+          }
           C2.msg = `$${C2.bet} on ${l}`;
           A.casinoBet && A.casinoBet(`roulette: $${C2.bet} on ${l}`);
         }, col3, 22, st.phase === "bet");
@@ -31027,6 +31178,10 @@ function installCasino(PhoneOS2) {
             return;
           }
           A.bjBet(C2.bet);
+          try {
+            A.sfx && A.sfx("chips", 0.9, 2);
+          } catch {
+          }
         }, "#c8253a", 30);
       } else if (T3.phase === "play" && T3.turn === me) {
         this.btn(30, y0, 150, 92, "HIT", () => A.bjAct("hit"), "#2f6fd1", 30);
@@ -31094,6 +31249,10 @@ function installCasino(PhoneOS2) {
         this.btn(380, y + 5, 130, 40, mine ? `$${mine}` : `BET $${C2.bet}`, () => {
           if (st.phase !== "bet" || !stake(C2.bet)) return;
           B2.bets.push({ h: i, a: C2.bet, o: st.odds[i] });
+          try {
+            A.sfx && A.sfx("chips", 0.8, 1);
+          } catch {
+          }
           C2.msg = `$${C2.bet} on ${n}`;
           A.casinoBet && A.casinoBet(`the races: $${C2.bet} on ${n}`);
         }, mine ? "#1f8a3a" : "#2f6fd1", 20, st.phase === "bet");
@@ -53401,7 +53560,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12i";
+var GAME_VER = "2026.12.12j";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -79846,6 +80005,7 @@ var phoneApi = {
   },
   bjBet: (a) => bjSend("bet", a),
   bjAct: (t2) => bjSend(t2),
+  sfx: (k, v, n) => casFx(k, v, n),
   casinoWin: (n, game) => {
     W2.score += n;
     hudMsg(`◆ +$${n.toLocaleString()} · ${String(game).toUpperCase()}`, 1800);
@@ -80384,6 +80544,153 @@ function casinoStep(dt) {
     if (casScrT <= 0 && p.casino.screen && Math.hypot(p.x - here.x, p.z - here.z) < 60) drawRaceScreen(p.casino.screen, now);
   }
   if (casScrT <= 0) casScrT = 0.12;
+  try {
+    casinoLife(dt, now);
+  } catch (e) {
+    if (!W2.lifeErr) {
+      W2.lifeErr = 1;
+      console.warn("[overpass] casino life", e);
+    }
+  }
+}
+var casFx = (k, v = 1, n = 1) => {
+  if (v > 0.03) try {
+    Audio2.casino(k, Math.min(1, v), n);
+  } catch {
+  }
+};
+function casinoLife(dt, now) {
+  const here = foot || player, ins = foot ? casinoIn() : null;
+  for (const p of world.pois) {
+    if (!p.casino || !p.L) continue;
+    const C2 = p.casino, near = Math.abs(p.x - here.x) < 70 && Math.abs(p.z - here.z) < 70;
+    if (!near) {
+      if (C2.life) {
+        for (const n of C2.life.ppl) casNpcGone(n);
+        C2.life = null;
+      }
+      continue;
+    }
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), toW = (lx, lz) => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c], L = p.L, y = p.y || 0;
+    const ang = (lx, lz) => Math.atan2(lx * c + lz * sn, -lx * sn + lz * c);
+    if (!C2.life) {
+      const spots2 = [];
+      for (const g of C2.games) {
+        if (g.k === "slots") spots2.push({ x: g.x, z: g.z, face: ang(-1, 0), k: "slots" });
+        else if (g.k === "roulette") spots2.push({ x: g.x, z: g.z, face: Math.atan2(toW(L.rou[0], L.rou[1])[0] - g.x, toW(L.rou[0], L.rou[1])[1] - g.z), k: "roulette" });
+        else if (g.k === "race") spots2.push({ x: g.x, z: g.z, face: ang(1, 0), k: "race" });
+      }
+      for (const [lx, lz] of [[L.rou[0] - 1.6, L.rou[1]], [L.rou[0] + 1.7, L.rou[1] + 0.3]]) {
+        const [x, z] = toW(lx, lz);
+        spots2.push({ x, z, face: Math.atan2(toW(L.rou[0], L.rou[1])[0] - x, toW(L.rou[0], L.rou[1])[1] - z), k: "roulette" });
+      }
+      for (const a of [0.12, 0.88]) {
+        const [x, z] = toW(L.bj[0] - Math.cos(Math.PI * a) * 2.7, L.bj[1] - 0.6 + Math.sin(Math.PI * a) * 2.7);
+        spots2.push({ x, z, face: Math.atan2(C2.bj.x - x, C2.bj.z - z), k: "watch" });
+      }
+      C2.life = { spots: spots2, ppl: [], t: 2, snd: 3, rouPh: null, racePh: null, hoofT: 0 };
+      for (const sp2 of spots2) if (Math.random() < 0.62 && C2.life.ppl.length < 10) casNpcNew(p, C2, sp2, true);
+    }
+    const Lf = C2.life, door = toW(0, L.F - 1.2), aisle = (lz) => toW(0, lz);
+    Lf.t -= dt;
+    if (Lf.t <= 0) {
+      Lf.t = 5 + Math.random() * 9;
+      const free = Lf.spots.filter((sp2) => !Lf.ppl.some((n) => n.spot === sp2));
+      if (free.length && Lf.ppl.length < Math.min(11, Lf.spots.length)) casNpcNew(p, C2, free[Math.random() * free.length | 0], false, door, aisle);
+    }
+    for (let i = Lf.ppl.length - 1; i >= 0; i--) {
+      const n = Lf.ppl[i], P = n.sp.userData.pu;
+      if (n.path.length) {
+        const [tx2, tz] = n.path[0], dx = tx2 - n.x, dz = tz - n.z, d = Math.hypot(dx, dz), st = 1.25 * dt;
+        if (d <= st) {
+          n.x = tx2;
+          n.z = tz;
+          n.path.shift();
+          if (!n.path.length && n.leaving) {
+            casNpcGone(n);
+            Lf.ppl.splice(i, 1);
+            continue;
+          }
+        } else {
+          n.x += dx / d * st;
+          n.z += dz / d * st;
+        }
+        if (P) P.face = null;
+      } else {
+        if (P) P.face = n.spot.face;
+        n.play -= dt;
+        if (n.play <= 0) {
+          n.leaving = true;
+          const sz = -(n.x - p.x) * sn + (n.z - p.z) * c;
+          n.path = [aisle(Math.min(L.F - 2, Math.max(L.cz + 1.8, sz))), door];
+        } else if (n.spot.k === "slots" && ins === p) {
+          n.spin -= dt;
+          if (n.spin <= 0) {
+            n.spin = 4 + Math.random() * 7;
+            const d = Math.hypot(n.x - foot.x, n.z - foot.z), v = 0.45 * Math.max(0, 1 - d / 22);
+            casFx("reels", v * 0.5);
+            if (Math.random() < 0.3) setTimeout(() => casFx("jingle", v), 2100);
+          }
+        }
+      }
+      const blocked = !n.path.length && foot && Math.hypot(foot.x - n.spot.x, foot.z - n.spot.z) < 0.8;
+      n.sp.position.set(n.x + (blocked ? Math.cos(n.spot.face) * 0.9 : 0), y + 0.07, n.z - (blocked ? Math.sin(n.spot.face) * 0.9 : 0));
+    }
+    if (Math.hypot(p.x - here.x, p.z - here.z) < 45) {
+      const rs5 = rouState(now), [wx, wz] = toW(L.rou[0] - 0.95, L.rou[1]), [sx, sz] = toW(L.screen[0], L.screen[1]), vol = (x, z) => Math.max(0, 1 - Math.hypot(x - here.x, z - here.z) / (ins === p ? 26 : 14)) * (ins === p ? 1 : 0.35);
+      if (Lf.rouPh && rs5.phase !== Lf.rouPh) {
+        if (rs5.phase === "spin") casFx("ball", vol(wx, wz) * 0.8);
+        else if (rs5.phase === "done") casFx("drop", vol(wx, wz));
+      }
+      Lf.rouPh = rs5.phase;
+      const ra = raceState(now);
+      if (Lf.racePh && ra.phase !== Lf.racePh) {
+        if (ra.phase === "run") casFx("bell", vol(sx, sz) * 0.7);
+        else if (ra.phase === "done") casFx("cheer", vol(sx, sz));
+      }
+      Lf.racePh = ra.phase;
+      if (ra.phase === "run") {
+        Lf.hoofT -= dt;
+        if (Lf.hoofT <= 0) {
+          Lf.hoofT = 3.9;
+          casFx("hooves", vol(sx, sz) * 0.6, 4);
+          if (Math.random() < 0.4) casFx("cheer", vol(sx, sz) * 0.35);
+        }
+      }
+      if (ins === p) {
+        Lf.snd -= dt;
+        if (Lf.snd <= 0) {
+          Lf.snd = 1.6 + Math.random() * 3.5;
+          casFx(Math.random() < 0.75 ? "jingle" : "chips", 0.18 + Math.random() * 0.2);
+        }
+      }
+    }
+  }
+}
+function casNpcNew(p, C2, spot2, already, door, aisle) {
+  const o = ownerSprite(Math.random() * 1e9 | 0);
+  if (!o) return;
+  const n = { sp: o.sp, spot: spot2, x: spot2.x, z: spot2.z, path: [], play: 25 + Math.random() * 80, spin: Math.random() * 6, leaving: false };
+  if (!already) {
+    const L = p.L, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), sz = -(spot2.x - p.x) * sn + (spot2.z - p.z) * c, sx = (spot2.x - p.x) * c - (spot2.z - p.z) * sn;
+    [n.x, n.z] = door;
+    const row = Math.max(L.cz + 1.8, Math.min(L.F - 2, sz)), [ax, az] = aisle(row);
+    n.path = [[ax, az], [p.x + sx * c + row * sn, p.z - sx * sn + row * c], [spot2.x, spot2.z]];
+  }
+  if (o.sp.userData.pu) {
+    o.sp.userData.pu.face = spot2.face;
+    o.sp.userData.pu.yaw = spot2.face;
+    o.sp.userData.pu.first = true;
+  }
+  o.sp.position.set(n.x, (p.y || 0) + 0.07, n.z);
+  C2.life.ppl.push(n);
+}
+function casNpcGone(n) {
+  try {
+    scene.remove(n.sp);
+    n.sp.material && n.sp.material.dispose && n.sp.material.dispose();
+  } catch {
+  }
 }
 var bjTables = /* @__PURE__ */ new Map();
 var bjViews = /* @__PURE__ */ new Map();
@@ -80491,10 +80798,7 @@ function bjStep(dt) {
         if (me.win > 0) {
           W2.score += me.win;
           hudMsg(`🃏 ${me.res.toUpperCase()} · +$${me.win.toLocaleString()}`, 2e3);
-          try {
-            Audio2.chime(me.win > me.bet * 2 ? 12 : 8);
-          } catch {
-          }
+          casFx("win", 1, me.win > me.bet * 2 ? 2 : 1);
           if (me.win >= 2e3) casinoTell({ k: "cwin", s: `blackjack:${me.win}` });
         } else hudMsg(`🃏 ${me.res.toUpperCase()}`, 1600);
       }
@@ -80529,6 +80833,11 @@ function bjStep(dt) {
     const V = bjViews.get(p.key), sig = V ? JSON.stringify([V.dealer.map((c) => c.r + c.s + (c.hidden ? "h" : "")), V.seats.map((s) => s && s.hand.map((c) => c.r + c.s).join(""))]) : "";
     if (sig === C2.cardSig) continue;
     C2.cardSig = sig;
+    {
+      const nC = V ? V.dealer.length + V.seats.reduce((a, s) => a + (s ? s.hand.length : 0), 0) : 0;
+      if (nC > (C2.nCards || 0)) casFx("card", Math.max(0, 1 - Math.hypot(C2.bj.x - here.x, C2.bj.z - here.z) / 18), Math.min(4, nC - (C2.nCards || 0)));
+      C2.nCards = nC;
+    }
     if (C2.cards) {
       scene.remove(C2.cards);
       C2.cards.traverse((o) => {
@@ -80798,7 +81107,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, cbTest: { get build() {
+}, casTest: { life: () => world.pois.filter((q) => q.casino).map((q) => q.casino.life) }, cbTest: { get build() {
   return myBuild;
 }, save: () => saveBuild(), html: () => frameHtml() }, vrTest: { vrObj: () => vr, bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
