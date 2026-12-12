@@ -9303,9 +9303,111 @@ function shared6() {
     headMat: new THREE55.MeshBasicMaterial({ color: COL.headDay.clone() }),
     poolMat: new THREE55.MeshBasicMaterial({ map: new THREE55.CanvasTexture(cv), color: "#ffd9a0", transparent: true, opacity: 0, blending: THREE55.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
     bulbMat: new THREE55.MeshBasicMaterial({ color: "#ffffff" }),
-    boardMat: new THREE55.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 })
+    boardMat: new THREE55.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 }),
+    // a real STOP sign (an octagon) and a give-way / YIELD triangle (point down), each with its back
+    stopFace: new THREE55.CircleGeometry(0.38, 8).rotateZ(Math.PI / 8).translate(0, 2.3, 0.045),
+    stopBack: new THREE55.CircleGeometry(0.38, 8).rotateZ(Math.PI / 8).rotateY(Math.PI).translate(0, 2.3, 0.035),
+    yieldFace: new THREE55.CircleGeometry(0.5, 3).rotateZ(-Math.PI / 2).translate(0, 2.25, 0.045),
+    yieldBack: new THREE55.CircleGeometry(0.5, 3).rotateZ(-Math.PI / 2).rotateY(Math.PI).translate(0, 2.25, 0.035),
+    stopMat: new THREE55.MeshStandardMaterial({ map: signTex("stop"), roughness: 0.6 }),
+    yieldMat: new THREE55.MeshStandardMaterial({ map: signTex("yield"), roughness: 0.6 }),
+    yieldUsMat: new THREE55.MeshStandardMaterial({ map: signTex("yieldUS"), roughness: 0.6 }),
+    signBackMat: new THREE55.MeshStandardMaterial({ color: "#9aa1a8", roughness: 0.5, metalness: 0.4 })
   };
   return _S;
+}
+function signTex(kind) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d"), poly = (n, r, rot) => {
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = rot + i / n * Math.PI * 2;
+      g.lineTo(128 + Math.cos(a) * r, 128 - Math.sin(a) * r);
+    }
+    g.closePath();
+  };
+  if (kind === "stop") {
+    g.fillStyle = "#c8102e";
+    g.fillRect(0, 0, 256, 256);
+    poly(8, 118, Math.PI / 8);
+    g.lineWidth = 10;
+    g.strokeStyle = "#fff";
+    g.stroke();
+    g.fillStyle = "#fff";
+    g.font = "900 78px Arial, Helvetica, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("STOP", 128, 132, 210);
+  } else {
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 256, 256);
+    poly(3, 116, -Math.PI / 2);
+    g.lineWidth = 34;
+    g.strokeStyle = "#d0142c";
+    g.stroke();
+    if (kind === "yieldUS") {
+      g.fillStyle = "#d0142c";
+      g.font = "900 34px Arial, Helvetica, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("YIELD", 128, 104, 120);
+    }
+  }
+  const t2 = new THREE55.CanvasTexture(c);
+  t2.colorSpace = THREE55.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+function exitTex(o) {
+  const c = document.createElement("canvas");
+  c.width = 768;
+  c.height = 384;
+  const g = c.getContext("2d"), eu = o.eu, bg = eu ? "#1d4f9c" : "#0b6b3a";
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 768, 384);
+  g.lineWidth = 10;
+  g.strokeStyle = "#fff";
+  g.beginPath();
+  g.roundRect(10, 10, 748, 364, 22);
+  g.stroke();
+  g.fillStyle = "#fff";
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  const F2 = '"Arial Narrow", Arial, Helvetica, sans-serif';
+  let y = 64;
+  if (o.ref) {
+    g.font = `800 50px ${F2}`;
+    const lab = eu ? `⬈ ${o.ref}` : `EXIT ${o.ref}`, w2 = g.measureText(lab).width + 40;
+    g.beginPath();
+    g.roundRect(744 - w2, 24, w2, 70, 10);
+    g.fill();
+    g.fillStyle = bg;
+    g.fillText(lab, 744 - w2 / 2, 61);
+    g.fillStyle = "#fff";
+    y = 126;
+  }
+  if (o.dref) {
+    g.font = `800 58px ${F2}`;
+    g.fillText(o.dref, 384, y, 700);
+    y += 66;
+  }
+  g.font = `700 ${o.dest.length > 1 ? 62 : 76}px ${F2}`;
+  for (const d of o.dest.slice(0, 2)) {
+    g.fillText(d, 384, y + 8, 720);
+    y += o.dest.length > 1 ? 64 : 76;
+  }
+  if (o.dist) {
+    g.font = `800 64px ${F2}`;
+    g.fillText(o.dist, 384, 332, 700);
+  } else if (o.gore) {
+    g.font = `900 88px ${F2}`;
+    g.fillText("⬈", 384, 316);
+  }
+  const t2 = new THREE55.CanvasTexture(c);
+  t2.colorSpace = THREE55.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
 }
 function matrix(x, y, z, yaw, sc2 = 1) {
   _p5.set(x, y, z);
@@ -9592,7 +9694,13 @@ var init_lights = __esm({
             (rec.pools = rec.pools || []).push(pm2);
           }
         }
-        const stops = [], yields = [];
+        const reg2 = t2.region || "", EU = /^(pl|nl|uk|nordic|med|ce|fr)$/.test(reg2), LHT2 = this.world.lht || reg2 === "uk" || reg2 === "jp", SD = LHT2 ? -1 : 1;
+        const stops = [], yields = [], signAt = [];
+        const plant = (list, x, z, yaw) => {
+          if (signAt.some(([a, b]) => Math.hypot(a - x, b - z) < 6)) return;
+          signAt.push([x, z]);
+          list.push(matrix(x, w2.elev.at(x, z), z, yaw).clone());
+        };
         for (const p of pois || []) {
           if (p.kind !== "road_sign" || !/stop|give_way/.test(p.sign || "")) continue;
           const r = this.nearestRoad(p.x, p.z);
@@ -9604,16 +9712,185 @@ var init_lights = __esm({
             z = p.z + rz * (hw + 2.2);
           }
           if (!this.clear(x, z, 0.25)) continue;
-          const m = matrix(x, w2.elev.at(x, z), z, Math.atan2(-sdx, -sdz)).clone();
-          (/stop/.test(p.sign) ? stops : yields).push(m);
+          plant(/stop/.test(p.sign) ? stops : yields, x, z, Math.atan2(-sdx, -sdz));
         }
-        for (const [list, col3] of [[stops, "#d92525"], [yields, "#f4f1e6"]]) if (list.length) {
-          add2(instanced(S2.signPole, S2.postMat, list));
-          const cols = list.map(() => new THREE55.Color(col3));
-          add2(instanced(S2.signBoard, S2.boardMat, list, cols));
+        try {
+          const RANK = { trunk: 5, primary: 4, secondary: 3, tertiary: 2, unclassified: 1, residential: 1, living_street: 0.6, primary_link: 1.5, secondary_link: 1.5, tertiary_link: 1.5, motorway_link: 0.8, trunk_link: 0.8 };
+          const JN = /* @__PURE__ */ new Map(), q = (v) => Math.round(v * 1e5);
+          for (const wy of ways) {
+            const tg = wy.tags, ty = tg.highway, rk = RANK[ty];
+            if (rk == null || !wy.geom || wy.geom.length < 2 || tg.area === "yes" || tg.bridge && tg.bridge !== "no" || tg.tunnel && tg.tunnel !== "no") continue;
+            const P = wy.geom.map(([la, lo]) => w2.proj(la, lo)), ow = tg.oneway === "yes" || tg.oneway === "1" || /_link$/.test(ty) && tg.oneway !== "no", rev = tg.oneway === "-1";
+            wy.geom.forEach(([la, lo], i) => {
+              const k = q(la) + "," + q(lo);
+              let J = JN.get(k);
+              if (!J) JN.set(k, J = { x: P[i][0], z: P[i][1], arms: [] });
+              for (const dir of [-1, 1]) {
+                let jj = i + dir;
+                if (jj < 0 || jj >= P.length) continue;
+                while (jj > 0 && jj < P.length - 1 && Math.hypot(P[jj][0] - P[i][0], P[jj][1] - P[i][1]) < 8) jj += dir;
+                const dx = P[jj][0] - P[i][0], dz = P[jj][1] - P[i][1], l = Math.hypot(dx, dz);
+                if (l < 1) continue;
+                const inbound = !ow || (rev ? dir === 1 : dir === -1);
+                const a = { dx: dx / l, dz: dz / l, rk, hw: (ROAD_WIDTH[ty] || 7) / 2, inbound }, o = J.arms.find((b) => b.dx * a.dx + b.dz * a.dz > 0.94);
+                if (o) {
+                  if (a.rk > o.rk) Object.assign(o, a);
+                } else J.arms.push(a);
+              }
+            });
+          }
+          const near = (x, z, d) => groups.some((g) => Math.hypot(g.x - x, g.z - z) < d) || signAt.some(([a, b]) => Math.hypot(a - x, b - z) < 22);
+          for (const J of JN.values()) {
+            const A = J.arms;
+            if (A.length < 3 || !inTile(J.x, J.z) || near(J.x, J.z, 40) || w2.water && w2.water.inside(J.x, J.z)) continue;
+            const M2 = Math.max(...A.map((a) => a.rk)), majHw = Math.max(...A.filter((a) => a.rk === M2).map((a) => a.hw)), hsh = hash9(Math.round(J.x * 3) + Math.round(J.z * 7) * 131);
+            let who = A.filter((a) => a.rk < M2 - 0.01), allWay = false;
+            if (!who.length) {
+              if (A.length === 3 && M2 <= 2) who = A.filter((a) => !A.some((b) => b !== a && a.dx * b.dx + a.dz * b.dz < -0.85));
+              else if (A.length >= 4 && M2 <= 1 && !EU && hsh < 0.4) {
+                who = A;
+                allWay = true;
+              }
+            }
+            for (const a of who) {
+              if (!a.inbound || a.rk >= 4) continue;
+              const rx = a.dz * SD, rz = -a.dx * SD, back = (allWay ? Math.max(...A.map((b) => b.hw)) : majHw) + 2.2;
+              let x = J.x + a.dx * back + rx * (a.hw + 1.1), z = J.z + a.dz * back + rz * (a.hw + 1.1), ok = this.clear(x, z, 0.4);
+              for (let k = 0; k < 3 && !ok; k++) {
+                x += rx * 0.9;
+                z += rz * 0.9;
+                ok = this.clear(x, z, 0.4);
+              }
+              if (!ok || w2.water && w2.water.inside(x, z)) continue;
+              const stop = allWay || !EU || hash9(Math.round(x * 5) + Math.round(z * 3) * 71) < 0.15;
+              plant(stop ? stops : yields, x, z, Math.atan2(a.dx, a.dz));
+            }
+          }
+        } catch (e) {
+          console.warn("[overpass] stop signs", e);
+        }
+        if (stops.length) {
+          add2(instanced(S2.signPole, S2.postMat, stops));
+          add2(instanced(S2.stopFace, S2.stopMat, stops));
+          add2(instanced(S2.stopBack, S2.signBackMat, stops));
+        }
+        if (yields.length) {
+          add2(instanced(S2.signPole, S2.postMat, yields));
+          add2(instanced(S2.yieldFace, EU ? S2.yieldMat : S2.yieldUsMat, yields));
+          add2(instanced(S2.yieldBack, S2.signBackMat, yields));
+        }
+        try {
+          this.exitSigns(t2, ways, pois, rec, EU, reg2 === "uk", SD, add2);
+        } catch (e) {
+          console.warn("[overpass] exit signs", e);
         }
         this.tiles.set(t2.key, rec);
         this.tick(true);
+      }
+      exitSigns(t2, ways, pois, rec, EU, UK, SD, add2) {
+        const w2 = this.world, q = (v) => Math.round(v * 1e5), MW = /^(motorway|trunk)$/;
+        const ex = (pois || []).filter((p) => p.kind === "exit");
+        if (!ex.length) return;
+        const mws = [], byEnd = /* @__PURE__ */ new Map(), links = [];
+        for (const wy of ways) {
+          const tg = wy.tags;
+          if (!wy.geom || wy.geom.length < 2) continue;
+          if (MW.test(tg.highway || "")) {
+            const P = wy.geom.map(([la, lo]) => w2.proj(la, lo)), keys2 = wy.geom.map(([la, lo]) => q(la) + "," + q(lo));
+            const m = { P, keys: keys2, tg };
+            mws.push(m);
+            byEnd.set(keys2[keys2.length - 1], m);
+          } else if (/^(motorway|trunk)_link$/.test(tg.highway || "")) links.push({ k0: q(wy.geom[0][0]) + "," + q(wy.geom[0][1]), tg });
+        }
+        const signs = new THREE55.Group();
+        signs.dispose = () => signs.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material && o.material.map) {
+            o.material.map.dispose();
+            o.material.dispose();
+          }
+        });
+        const postGeo = new THREE55.BoxGeometry(0.22, 1, 0.22), postMat = this.world._exitPost || (this.world._exitPost = new THREE55.MeshStandardMaterial({ color: "#8c949b", roughness: 0.5, metalness: 0.5 })), backMat = shared6().signBackMat;
+        const board = (x, z, yaw, o, W3 = 6.2, H2 = 3.1, up = 2.4) => {
+          const y = w2.elev.at(x, z), gp = new THREE55.Group();
+          gp.position.set(x, y, z);
+          gp.rotation.y = yaw;
+          const face2 = new THREE55.Mesh(new THREE55.PlaneGeometry(W3, H2), new THREE55.MeshStandardMaterial({ map: exitTex({ ...o, eu: EU }), roughness: 0.55 }));
+          face2.position.set(0, up + H2 / 2, 0.08);
+          gp.add(face2);
+          const back = new THREE55.Mesh(new THREE55.BoxGeometry(W3 + 0.1, H2 + 0.1, 0.1), backMat);
+          back.position.set(0, up + H2 / 2, 0);
+          gp.add(back);
+          for (const sx of [-W3 * 0.32, W3 * 0.32]) {
+            const p = new THREE55.Mesh(postGeo, postMat);
+            p.scale.y = up + H2 * 0.9;
+            p.position.set(sx, (up + H2 * 0.9) / 2, -0.15);
+            gp.add(p);
+          }
+          signs.add(gp);
+        };
+        for (const p of ex) {
+          let m = null, i = -1;
+          for (const mw of mws) {
+            const k = mw.keys.indexOf(p.nodeKey || "");
+            if (k > 0) {
+              m = mw;
+              i = k;
+              break;
+            }
+          }
+          if (!m) {
+            let best = 1e9;
+            for (const mw of mws) mw.P.forEach(([x, z], k) => {
+              const d = Math.hypot(x - p.x, z - p.z);
+              if (k > 0 && d < best && d < 6) {
+                best = d;
+                m = mw;
+                i = k;
+              }
+            });
+          }
+          if (!m) continue;
+          const lk = links.find((l) => l.k0 === m.keys[i]), lt = lk ? lk.tg : {};
+          const split = (s) => (s || "").split(";").map((v) => v.trim()).filter(Boolean);
+          const dest = split(lt.destination || lt["destination:street"] || p.exTo || "").slice(0, 2), dref = split(lt["destination:ref"] || "").slice(0, 2).map((v) => v.replace(/^I\s+/, "I-")).join(" / ");
+          const o = { ref: p.exRef || "", dest: dest.length ? dest : [p.exRef ? EU ? "Exit" : "Next exit" : "Exit"], dref };
+          const hw = (m.tg.lanes ? +m.tg.lanes * 3.6 : 7.5) / 2;
+          {
+            const [ax, az] = m.P[i - 1], [bx2, bz] = m.P[i], L = Math.hypot(bx2 - ax, bz - az) || 1, tx2 = (bx2 - ax) / L, tz = (bz - az) / L, rx = -tz * SD, rz = tx2 * SD;
+            let x = bx2 + tx2 * 25 + rx * (hw + 5), z = bz + tz * 25 + rz * (hw + 5);
+            if (this.clear(x, z, 1.2)) board(x, z, Math.atan2(-tx2, -tz), { ...o, gore: true }, 4.2, 2.4, 2);
+          }
+          const D = EU && !UK ? [[1e3, "1000 m"], [500, "500 m"]] : [[1609, UK ? "1 mile" : "1 MILE"], [805, UK ? "½ mile" : "½ MILE"]];
+          for (const [want, lab] of D) {
+            let cur = m, k = i, left = want, guard = 0, spot2 = null;
+            while (cur && guard++ < 40) {
+              const [bx2, bz] = cur.P[k], [ax, az] = cur.P[k - 1], L = Math.hypot(bx2 - ax, bz - az);
+              if (L >= left) {
+                const f = left / L, x2 = bx2 + (ax - bx2) * f, z2 = bz + (az - bz) * f, tx2 = (bx2 - ax) / (L || 1), tz = (bz - az) / (L || 1);
+                spot2 = { x: x2, z: z2, tx: tx2, tz };
+                break;
+              }
+              left -= L;
+              k--;
+              if (k < 1) {
+                cur = byEnd.get(cur.keys[0]);
+                if (!cur) break;
+                k = cur.P.length - 1;
+              }
+            }
+            if (!spot2) continue;
+            const rx = -spot2.tz * SD, rz = spot2.tx * SD;
+            let x = spot2.x + rx * (hw + 4.5), z = spot2.z + rz * (hw + 4.5), ok = this.clear(x, z, 1.4);
+            for (let a = 0; a < 3 && !ok; a++) {
+              x += rx * 1.5;
+              z += rz * 1.5;
+              ok = this.clear(x, z, 1.4);
+            }
+            if (ok && !(w2.water && w2.water.inside(x, z))) board(x, z, Math.atan2(-spot2.tx, -spot2.tz), { ...o, dist: lab });
+          }
+        }
+        if (signs.children.length) add2(signs);
       }
       // roads that arrive at an intersection: unit vector pointing away from it along each road, plus the road's half width
       approaches(x, z) {
@@ -30173,11 +30450,11 @@ function collectPois(els, center) {
     const c = center(el);
     if (!c) continue;
     seen.add(key2);
-    const decor = el.tags.highway === "traffic_signals" ? "traffic_light" : el.tags.traffic_sign || el.tags.highway === "stop" || el.tags.highway === "give_way" ? "road_sign" : null;
+    const decor = el.tags.highway === "motorway_junction" ? "exit" : el.tags.highway === "traffic_signals" ? "traffic_light" : el.tags.traffic_sign || el.tags.highway === "stop" || el.tags.highway === "give_way" ? "road_sign" : null;
     if (!kind && !decor) continue;
     const mm = kind === "mallmart";
     const chain = kind ? poiChain(el.tags) : null;
-    out.push({ key: key2, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, ...chain ? { chain } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: chain ? CHAIN_NAME[chain] : el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
+    out.push({ key: key2, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, ...chain ? { chain } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: chain ? CHAIN_NAME[chain] : el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", ...decor === "exit" ? { exRef: el.tags.ref || "", exTo: el.tags.exit_to || el.tags.name || "", nodeKey: el.type === "node" ? Math.round(el.lat * 1e5) + "," + Math.round(el.lon * 1e5) : "" } : {}, bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
   }
   return out;
 }
@@ -31252,7 +31529,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -31817,7 +32094,7 @@ var World = class {
     if (pois.length || ways.atms && ways.atms.length || dumps.length || ways.police && ways.police.length || boug.length || farms.length || parks.length || trailerBlds.length) {
       const acc = {};
       for (const p of pois) {
-        if (p.kind === "traffic_light" || p.kind === "road_sign") continue;
+        if (p.kind === "traffic_light" || p.kind === "road_sign" || p.kind === "exit") continue;
         try {
           this.placePoi(t2, p, acc);
         } catch (e) {
@@ -51781,7 +52058,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11m";
+var GAME_VER = "2026.12.11n";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -77397,7 +77674,10 @@ function frame(now) {
         const [la, lo] = world.unproj(player.x, player.z);
         scrapbook.tick(la, lo);
         const cc = scrapbook.here && scrapbook.here.cc;
-        if (cc) W2.lht = LHT.has(cc);
+        if (cc) {
+          W2.lht = LHT.has(cc);
+          world.lht = W2.lht;
+        }
       }
     } catch {
     }
