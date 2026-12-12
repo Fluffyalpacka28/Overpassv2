@@ -10274,7 +10274,7 @@ var init_grass = __esm({
         e = 0;
         const w2 = this.world, x = (ci + hash24(ci, cj, 1)) * CS2, z = (cj + hash24(ci, cj, 2)) * CS2;
         const patch = vnoise5(x / 32, z / 32) * 0.75 + vnoise5(x / 9, z / 9) * 0.25, p = Math.max(0, Math.min(1, (patch - 0.48) / 0.22)) * 0.85 + 0.035;
-        if (hash24(ci, cj, 3) < p && !w2.water.inside(x, z) && !w2.onRoad(x, z, 1.8) && !w2.collide(x, z, 0.6) && !(w2.interiorAt && w2.interiorAt(x, z, -0.8))) {
+        if (hash24(ci, cj, 3) < p && !w2.water.inside(x, z) && !w2.onRoad(x, z, 1.8) && !(w2.onLot && w2.onLot(x, z)) && !w2.collide(x, z, 0.6) && !(w2.interiorAt && w2.interiorAt(x, z, -0.8))) {
           w2.colorAt(x, z, this.c);
           const c = this.c;
           const y = w2.heightAt(x, z), sl = Math.abs(w2.heightAt(x + 1.5, z) - y) + Math.abs(w2.heightAt(x, z + 1.5) - y);
@@ -27689,7 +27689,7 @@ function buildRocks(world2, ch, x0, z0, size, GS2) {
     let cnt = Math.floor(want) + (r() < want % 1 ? 1 : 0);
     while (cnt-- > 0) {
       const x = (i0 + a + r()) * GS2, z = (j0 + b + r()) * GS2;
-      if (world2.water.inside(x, z) || world2.onRoad(x, z, 3.5) || world2.collide(x, z, 2)) continue;
+      if (world2.water.inside(x, z) || world2.onRoad(x, z, 3.5) || world2.onLot && world2.onLot(x, z) || world2.collide(x, z, 2)) continue;
       const sc2 = (s > 0.5 ? 0.5 + r() * 1.3 : 0.4 + r() * 0.9) * (r() < 0.08 ? 1.8 : 1);
       out.push({ x, z, y: e.at(x, z) - sc2 * 0.25, sc: sc2, ry: r() * 6.3, rx: (r() - 0.5) * 0.6, sx: 0.8 + r() * 0.6, c: 0.72 + r() * 0.35 });
     }
@@ -30427,7 +30427,7 @@ var playMat = () => MAT3.m || (MAT3.m = new THREE24.MeshStandardMaterial({ verte
 var LAYOUT = [["swing", 0, 0, 0], ["slide", 7, 1, Math.PI / 2], ["seesaw", -6.5, 2, 0], ["climb", 1, 6.5, 0.3], ["roundabout", -5, -5, 0], ["sandpit", 6, -5.5, 0], ["bench", 0, -6.5, 0], ["bench", -9, -1, Math.PI / 2]];
 function addPlaygrounds(world2, t2, list, tileBounds) {
   const parts = [], [tx0, tz0, tx1, tz1] = tileBounds, placed = [];
-  const free = (x, z, r) => !world2.onRoad(x, z, r + 1) && !world2.collide(x, z, r) && !world2.water.inside(x, z) && !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
+  const free = (x, z, r) => !world2.onRoad(x, z, r + 1) && !(world2.onLot && world2.onLot(x, z)) && !world2.collide(x, z, r) && !world2.water.inside(x, z) && !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
   const put = (kind, x, z, ry) => {
     const P = PIECES[kind](), r = Math.max(P.hx, P.hz) * 0.8;
     if (!free(x, z, r)) return false;
@@ -31757,6 +31757,7 @@ var World = class {
     this.trackIds = /* @__PURE__ */ new Set();
     this.crossings = [];
     this.trackVer = 0;
+    this.lots = [];
     this.roadCells = /* @__PURE__ */ new Map();
     this.railCells = /* @__PURE__ */ new Map();
     this.bldCells = /* @__PURE__ */ new Map();
@@ -32315,6 +32316,7 @@ var World = class {
     } catch {
     }
     this.areas = this.areas.filter((a) => a.tile !== t2.key);
+    this.lots = this.lots.filter((a) => a.tile !== t2.key);
     this.atms = this.atms.filter((a) => a.tile !== t2.key);
     if (t2.poiKeys) {
       this.pois = this.pois.filter((p) => p.tile !== t2.key);
@@ -32829,7 +32831,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});nwr["name"~"casino",i]["building"](${bbox});nwr["name"~"casino",i]["tourism"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});nwr["name"~"casino",i]["building"](${bbox});nwr["name"~"casino",i]["tourism"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -32854,7 +32856,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || t2.residential === "trailer_park" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(t2.highway || t2.building || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -32964,7 +32966,7 @@ var World = class {
     }
   }
   buildTile(t2, ways, partial = false) {
-    const railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
+    const lotPolys = [], aisles = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
     const Bs = newBuilders();
     let areaBB = null;
     const dumps = [];
@@ -33153,6 +33155,14 @@ var World = class {
       if ((this.wayIds.has(wy.id) || this.claimed.has(wy.id)) && !poiBld.has(wy.id)) continue;
       const tg = wy.tags;
       const pts = wy.geom.map(([la, lo]) => this.proj(la, lo));
+      if (tg.amenity === "parking" && !tg.building && !tg.highway && pts.length >= 4) {
+        this.wayIds.add(wy.id);
+        t2.ids.push(wy.id);
+        const poly = pts.slice(0, -1);
+        if (Math.abs(polyArea2(poly)) > 40) lotPolys.push(poly);
+        continue;
+      }
+      if (tg.highway === "service" && /^(parking_aisle)$/.test(tg.service || "")) aisles.push(pts);
       if (tg.highway && ROAD_W[tg.highway] && tg.area !== "yes") {
         this.wayIds.add(wy.id);
         t2.ids.push(wy.id);
@@ -33468,6 +33478,45 @@ var World = class {
         t2.meshes.push(m);
       }
     }
+    if (lotPolys.length) try {
+      for (const P of lotPolys) {
+        const b = bbOf(P), lot = { poly: P, ...b, tile: t2.key };
+        this.lots.push(lot);
+        const g = lotGeometry(P, b, (x, z) => this.elev.at(x, z) + 0.1, this.water);
+        if (g) roadGeos.push(planarUV(g, 9));
+      }
+      const inLot = (x, z) => lotPolys.some((P) => pip3(x, z, P));
+      const placed = [], cross = (a, b, c, d) => {
+        const o = (p, q, r2) => Math.sign((q[0] - p[0]) * (r2[1] - p[1]) - (q[1] - p[1]) * (r2[0] - p[0]));
+        return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+      };
+      aisles.sort((a, b) => b.length - a.length);
+      for (const [ai, A] of aisles.entries()) {
+        const dp = densify2(A, 2.7), pos = [];
+        for (let i = 0; i < dp.length - 1; i++) {
+          const [ax, az] = dp[i], [bx2, bz] = dp[i + 1], l = Math.hypot(bx2 - ax, bz - az);
+          if (l < 1) continue;
+          const tx2 = (bx2 - ax) / l, tz = (bz - az) / l, nx = -tz, nz = tx2;
+          for (const sd of [1, -1]) {
+            const o0 = 3.1, o1 = 8.1, p0 = [ax + nx * o0 * sd, az + nz * o0 * sd], p1 = [ax + nx * o1 * sd, az + nz * o1 * sd], pm2 = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+            if (!inLot(...p0) || !inLot(...p1) || this.onRoad(...pm2, 0.2) || this.onRoad(...p1, 0) || this.collide(...pm2, 0.4) || this.collide(...p1, 0.2)) continue;
+            if (placed.some((q) => q[2] !== ai && cross(p0, p1, q[0], q[1]))) continue;
+            placed.push([p0, p1, ai]);
+            const y0 = this.elev.at(...p0) + 0.12, y1 = this.elev.at(...p1) + 0.12, w2 = 0.06;
+            pos.push(p0[0] - tx2 * w2, y0, p0[1] - tz * w2, p1[0] - tx2 * w2, y1, p1[1] - tz * w2, p1[0] + tx2 * w2, y1, p1[1] + tz * w2, p0[0] - tx2 * w2, y0, p0[1] - tz * w2, p1[0] + tx2 * w2, y1, p1[1] + tz * w2, p0[0] + tx2 * w2, y0, p0[1] + tz * w2);
+          }
+        }
+        if (pos.length) {
+          faceUp(pos);
+          const g = new THREE27.BufferGeometry();
+          g.setAttribute("position", new THREE27.Float32BufferAttribute(pos, 3));
+          g.setAttribute("normal", new THREE27.BufferAttribute(upNormals(pos.length / 3), 3));
+          edgeGeos.push(g);
+        }
+      }
+    } catch (e) {
+      console.warn("[overpass] car parks", e);
+    }
     const tieGeos = [], trackSteel = [];
     if (!partial) try {
       this.buildTrack(t2, ways, { shoulder: shoulderGeos, side: sideGeos, rail: trackSteel, tie: tieGeos });
@@ -33581,7 +33630,7 @@ var World = class {
     return false;
   }
   treeBlocked(x, z) {
-    if (this.onRoad(x, z, 2.2) || this.water.inside(x, z) || this.nearTrack(x, z, 1.8)) return true;
+    if (this.onRoad(x, z, 2.2) || this.onLot(x, z) || this.water.inside(x, z) || this.nearTrack(x, z, 1.8)) return true;
     const ck = Math.floor(x / CELL2) + "," + Math.floor(z / CELL2);
     for (const list of [this.bldCells.get(ck), this.extraCells.get(ck)]) if (list) for (const b of list) {
       if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
@@ -33610,7 +33659,7 @@ var World = class {
     const put = (x, z, r, ctx, s = 0.8 + r * 0.7) => {
       if (x < tx0 || x >= tx1 || z < tz0 || z >= tz1) return;
       if (ctx.real) {
-        if (trees.length >= MAXT * 1.6 || this.onRoad(x, z, -0.4) || this.water.inside(x, z) || this.inBuilding(x, z) || this.nearTrack(x, z, 0.8)) return;
+        if (trees.length >= MAXT * 1.6 || this.onRoad(x, z, -0.4) || this.onLot(x, z) || this.water.inside(x, z) || this.inBuilding(x, z) || this.nearTrack(x, z, 0.8)) return;
       } else if (trees.length >= MAXT || this.treeBlocked(x, z) || real.length && nearReal(x, z, 5)) return;
       const c = { lat, ...ctx };
       if (c.place === "park" || c.place === "garden" || c.place === "residential") c.nearWater = this.water.inside(x + 14, z) || this.water.inside(x - 14, z) || this.water.inside(x, z + 14) || this.water.inside(x, z - 14);
@@ -35779,6 +35828,11 @@ var World = class {
   nearbySegs(x, z) {
     return this.roadCells.get(Math.floor(x / CELL2) + "," + Math.floor(z / CELL2)) || [];
   }
+  // inside a mapped car park (its tarmac): no grass, bushes or trees there, and it drives like road
+  onLot(x, z) {
+    for (const a of this.lots) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && pip3(x, z, a.poly)) return true;
+    return false;
+  }
   onRoad(x, z, pad3 = 0.6) {
     for (const c of this.cuts) {
       const dx = x - c.x, dz = z - c.z;
@@ -36148,6 +36202,44 @@ function faceUp(pos) {
     }
   }
   return pos;
+}
+function lotGeometry(P, b, Y2, water) {
+  const S2 = 2.5, pos = [], edge = [], ring = P;
+  const clip = (poly, axis, v, keepLess) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B2 = poly[(i + 1) % poly.length], ia = keepLess ? A[axis] <= v : A[axis] >= v, ib = keepLess ? B2[axis] <= v : B2[axis] >= v;
+      if (ia) out.push(A);
+      if (ia !== ib) {
+        const t2 = (v - A[axis]) / (B2[axis] - A[axis]);
+        out.push([A[0] + (B2[0] - A[0]) * t2, A[1] + (B2[1] - A[1]) * t2]);
+      }
+    }
+    return out;
+  };
+  for (let x = Math.floor(b.x0 / S2) * S2; x < b.x1; x += S2) for (let z = Math.floor(b.z0 / S2) * S2; z < b.z1; z += S2) {
+    const c00 = pip3(x, z, ring), c10 = pip3(x + S2, z, ring), c11 = pip3(x + S2, z + S2, ring), c01 = pip3(x, z + S2, ring);
+    let cell;
+    if (c00 && c10 && c11 && c01) cell = [[x, z], [x + S2, z], [x + S2, z + S2], [x, z + S2]];
+    else {
+      cell = clip(clip(clip(clip(ring, 0, x, false), 0, x + S2, true), 1, z, false), 1, z + S2, true);
+      if (cell.length < 3) continue;
+    }
+    if (water && water.inside(cell[0][0], cell[0][1])) continue;
+    const tri2 = THREE27.ShapeUtils.triangulateShape(cell.map(([a, q]) => new THREE27.Vector2(a, q)), []);
+    for (const [i, j, k] of tri2) for (const [a, q] of [cell[i], cell[j], cell[k]]) {
+      pos.push(a, Y2(a, q), q);
+      edge.push(9);
+    }
+  }
+  if (!pos.length) return null;
+  faceUp(pos);
+  const n = pos.length / 3, g = new THREE27.BufferGeometry();
+  g.setAttribute("position", new THREE27.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE27.BufferAttribute(upNormals(n), 3));
+  g.setAttribute("color", new THREE27.BufferAttribute(colorArr("#5a5960", n), 3));
+  g.setAttribute("edgeM", new THREE27.Float32BufferAttribute(edge, 1));
+  return g;
 }
 function upNormals(n) {
   const a = new Float32Array(n * 3);
@@ -53560,7 +53652,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12j";
+var GAME_VER = "2026.12.12k";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -78456,7 +78548,7 @@ function frame(now) {
         const wet = waterOK() && loaded && !player.fly && world.inWater(player.x, player.z);
         W2.onWater = wet;
         if (W2.dive && (!subOn() || !world.water.inside(player.x, player.z))) endDive(true);
-        player.offroad = loaded && world.roadCells.size > 0 && !wet && !world.onRoad(player.x, player.z, 1.4) && !(world.tunnelAt && (() => {
+        player.offroad = loaded && world.roadCells.size > 0 && !wet && !world.onRoad(player.x, player.z, 1.4) && !world.onLot(player.x, player.z) && !(world.tunnelAt && (() => {
           const a = world.tunnelAt(player.x, player.z, 0);
           return a && a.tun.kind === "road" && (player.y || 0) < a.floor + 2;
         })());
