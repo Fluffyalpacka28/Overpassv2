@@ -32751,8 +32751,8 @@ var World = class {
       if (d < 1500 && !seen.has(p.key)) seen.set(p.key, { p, d, px, pz });
     }
     const out = [...seen.values()].sort((a, b) => a.d - b.d).slice(0, 3).map(({ p, d, px, pz }) => {
-      const tk = Math.floor(px / TILE) + "," + Math.floor(pz / TILE), tl = this.tiles.get(tk), built = this.pois.some((q) => q.key === p.key), err = this.poiErr && this.poiErr[p.key];
-      return `${p.kind} "${p.name || "?"}" ${p.key} ${Math.round(d)} m: ${built ? "built" : "NOT built"} (area ${tl ? tl.state + (tl.err ? " ERR " + tl.err : "") : "not loaded"}${err ? ", error " + err : ""}${p.wayId ? ", way" + (p.building ? " bldg" : "") : ", pin"})`;
+      const tk = Math.floor(px / TILE) + "," + Math.floor(pz / TILE), tl = this.tiles.get(tk), bq = this.pois.find((q) => q.key === p.key), built = !!bq, off = bq ? Math.round(Math.hypot(bq.x - px, bq.z - pz)) : 0, err = this.poiErr && this.poiErr[p.key];
+      return `${p.kind} "${p.name || "?"}" ${p.key} ${Math.round(d)} m: ${built ? off > 60 ? `built but ${off} m from its spot (OFFSET)` : "built" : "NOT built"} (area ${tl ? tl.state + (tl.err ? " ERR " + tl.err : "") : "not loaded"}${err ? ", error " + err : ""}${p.wayId ? ", way" + (p.building ? " bldg" : "") : ", pin"})`;
     });
     return (out.length ? out.join(" | ") : "no big stores in the map data near you") + (this.tileErrs && this.tileErrs.length ? " · area errors: " + this.tileErrs.slice(-2).join(" / ") : "") + ` · cached areas ${this.cache.mem.size}, failures ${this.failures}`;
   }
@@ -53886,7 +53886,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12o";
+var GAME_VER = "2026.12.12p";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -81310,7 +81310,51 @@ function pcVRStep(dt, vrOn) {
   pcOS.update(dt);
   return true;
 }
+var mapChkT = 4;
+var mapChkEl = null;
+var mapChkShut = "";
+function mapCheckStep(dt) {
+  if ((mapChkT -= dt) > 0 || mode !== "world") return;
+  mapChkT = 5;
+  const h = foot || player;
+  let txt = "";
+  try {
+    txt = world.storeReport(h.x, h.z);
+  } catch (e) {
+    txt = "check failed: " + e.message;
+  }
+  const near = /(^|\| )\S+ "[^"]*" \S+ ([0-9]{1,3}) m: (NOT|built but)/.test(txt);
+  if (!near || mapChkShut === txt) {
+    if (mapChkEl && !near) mapChkEl.style.display = "none";
+    return;
+  }
+  if (!mapChkEl) {
+    mapChkEl = document.createElement("div");
+    mapChkEl.style.cssText = "position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9500;width:min(560px,92vw);background:#1c2230;color:#fff;border:2px solid #ffb02e;border-radius:14px;padding:10px 12px;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+    mapChkEl.innerHTML = `<b>🔧 Map check: a store here didn't get built</b><div data-t style="margin:6px 0;user-select:text;-webkit-user-select:text;word-break:break-word"></div><button data-c style="padding:6px 12px;border:0;border-radius:8px;background:#3d7bff;color:#fff;font-weight:700">Copy</button> <button data-x style="padding:6px 12px;border:0;border-radius:8px;background:#3a4256;color:#fff">Close</button>`;
+    document.body.appendChild(mapChkEl);
+    for (const ev of ["pointerdown", "touchstart"]) mapChkEl.addEventListener(ev, (e) => e.stopPropagation());
+    mapChkEl.querySelector("[data-x]").onclick = () => {
+      mapChkShut = mapChkEl.querySelector("[data-t]").textContent;
+      mapChkEl.style.display = "none";
+    };
+    mapChkEl.querySelector("[data-c]").onclick = () => {
+      const t2 = mapChkEl.querySelector("[data-t]").textContent;
+      try {
+        navigator.clipboard.writeText(t2);
+        hudMsg("📋 COPIED", 1200);
+      } catch {
+      }
+    };
+  }
+  mapChkEl.querySelector("[data-t]").textContent = "v" + GAME_VER + " · " + txt;
+  mapChkEl.style.display = "block";
+}
 function phoneStep(dt) {
+  try {
+    mapCheckStep(dt);
+  } catch {
+  }
   if (mode === "world") try {
     casinoStep(dt);
     bjStep(dt);
