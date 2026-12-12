@@ -32415,6 +32415,7 @@ var World = class {
       t2.roofPh = null;
     }
     t2.bldMeshes = null;
+    if (this._forced && t2.poiKeys) for (const k of t2.poiKeys) this._forced.delete(k);
     if (t2.hidden) {
       const back = /* @__PURE__ */ new Set();
       for (const rec of t2.hidden) if (this.unhideDrawn(rec)) back.add(rec.wid);
@@ -32741,6 +32742,82 @@ var World = class {
     }
     this.setStatus(this.queue.length ? `Loading map data · ${this.tileCount()} areas ready` : "");
     this.onTile && this.onTile(t2);
+  }
+  // safety net: a big store that's in the map data near (x, z), in an area that's loaded, but didn't get built (whatever the reason):
+  // build it now. If an ordinary building stands at it (or right next to it), the store takes that building over, as it normally would.
+  ensureStores(x, z) {
+    const seen = /* @__PURE__ */ new Set();
+    for (const ways of this.cache.mem.values()) for (const p0 of ways && ways.pois || []) {
+      if (p0.kind !== "store32" || seen.has(p0.key)) continue;
+      seen.add(p0.key);
+      if (this.pois.some((q) => q.key === p0.key) || this._forced && this._forced.has(p0.key)) continue;
+      const [px, pz] = this.proj(p0.lat, p0.lon);
+      if (Math.hypot(px - x, pz - z) > 900) continue;
+      const t2 = this.tiles.get(Math.floor(px / TILE) + "," + Math.floor(pz / TILE));
+      if (!t2 || t2.state !== "ready") continue;
+      (this._forced = this._forced || /* @__PURE__ */ new Set()).add(p0.key);
+      try {
+        this.forceStore(t2, { ...p0, x: px, z: pz });
+        console.info("[overpass] store built by the safety net", p0.key, p0.name);
+      } catch (e) {
+        (this.poiErr = this.poiErr || {})[p0.key] = "forced: " + String(e && e.message || e).slice(0, 90);
+        console.warn("[overpass] forced store", e);
+      }
+    }
+  }
+  forceStore(t2, p) {
+    let best = null, bd = 70;
+    const ci = Math.floor(p.x / CELL2), cj = Math.floor(p.z / CELL2), seen = /* @__PURE__ */ new Set();
+    for (let i = ci - 4; i <= ci + 4; i++) for (let j = cj - 4; j <= cj + 4; j++) for (const o of this.bldCells.get(i + "," + j) || []) {
+      if (o.wid == null || !o.poly || seen.has(o.wid)) continue;
+      seen.add(o.wid);
+      const A = Math.abs(polyArea2(o.poly));
+      if (A < 700 || A > 4e4) continue;
+      const d = pip3(p.x, p.z, o.poly) ? 0 : Math.min(...o.poly.map((q, k) => {
+        const r = o.poly[(k + 1) % o.poly.length];
+        return segDist(p.x, p.z, { x0: q[0], z0: q[1], x1: r[0], z1: r[1] });
+      }));
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    const P = { ...p, inMall: false, mall: false };
+    if (best) {
+      this.hideDrawn(best.wid, t2);
+      P.poly = best.poly.slice();
+      P.bwId = best.wid;
+      P.decorOnly = false;
+      this.claimed.add(best.wid);
+      (t2.claims = t2.claims || []).push(best.wid);
+    } else {
+      const sp2 = this.bigSpot(P) || (() => {
+        const f = this.freeSpot(P.x, P.z);
+        return f ? { x: f[0], z: f[1], yaw: 0 } : null;
+      })();
+      if (sp2) {
+        P.spot = sp2;
+        const zc = { ...sp2, r: 32, amax: 8e3, tile: t2.key };
+        this.clearDrawn(zc, t2);
+        this.clearZones.push(zc);
+      }
+    }
+    this.poiKeys.add(P.key);
+    (t2.poiKeys = t2.poiKeys || []).push(P.key);
+    const acc = {};
+    this.placePoi(t2, P, acc);
+    const PM2 = poiMaterials();
+    for (const k in acc) {
+      const g = mergeGeometries7(acc[k], false);
+      acc[k].forEach((q) => q.dispose());
+      if (!g) continue;
+      const m = new THREE28.Mesh(g, PM2[k] || PM2.solid);
+      m.castShadow = k === "solid";
+      m.receiveShadow = k === "solid";
+      this.group.add(m);
+      t2.meshes.push(m);
+    }
+    this.interiorVer = (this.interiorVer || 0) + 1;
   }
   // what the map data near (x, z) says about the big stores, and whether they got built (Settings shows it, to find missing ones)
   storeReport(x, z) {
@@ -53905,7 +53982,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12q";
+var GAME_VER = "2026.12.12r";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -81329,7 +81406,17 @@ function pcVRStep(dt, vrOn) {
   pcOS.update(dt);
   return true;
 }
+var mapChkT = 4;
 function phoneStep(dt) {
+  if ((mapChkT -= dt) <= 0 && mode === "world") {
+    mapChkT = 3;
+    try {
+      const h = foot || player;
+      world.ensureStores(h.x, h.z);
+    } catch (e) {
+      console.warn("[overpass] store check", e);
+    }
+  }
   if (mode === "world") try {
     casinoStep(dt);
     bjStep(dt);
