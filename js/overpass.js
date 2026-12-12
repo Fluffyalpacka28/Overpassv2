@@ -9101,7 +9101,7 @@ function cirrusCanvas(seed2 = 3) {
     return env * (streak * 1.2 + breakup * 0.5 - 0.42);
   }, 0.18, 0.58, { shadow: 1, occK: 0.2, top: [255, 255, 255], bot: [220, 226, 238], alpha: 0.65, grain: 3 });
 }
-var WIND2, CAP2, LAYERS, smooth5, _cp3, _cq, _qi, _q4, _p4, _s5, _m5, _v0, _v1, _z, _UP, _col, CX, CY, CZ, CD, CH2, CS, CV, Clouds;
+var WIND2, CAP2, LAYERS, smooth5, _cp3, _cq, _qi, _q4, _p4, _s5, _m5, _v0, _v1, _z, _UP, _col, CX, CY, CZ, CD, CH3, CS, CV, Clouds;
 var init_clouds = __esm({
   "js/clouds.js"() {
     WIND2 = [0.94, 0.34];
@@ -9131,7 +9131,7 @@ var init_clouds = __esm({
     CY = new Float32Array(CAP2);
     CZ = new Float32Array(CAP2);
     CD = new Float32Array(CAP2);
-    CH2 = new Float32Array(CAP2);
+    CH3 = new Float32Array(CAP2);
     CS = new Float32Array(CAP2);
     CV = new Float32Array(CAP2);
     Clouds = class {
@@ -9213,7 +9213,7 @@ var init_clouds = __esm({
           CX[m] = dx;
           CY[m] = dy;
           CZ[m] = dz;
-          CH2[m] = hd;
+          CH3[m] = hd;
           CD[m] = Math.hypot(hd, dy);
           CS[m] = hash23(i, j, s8 + 5);
           CV[m] = hash23(i, j, s8 + 6);
@@ -9225,7 +9225,7 @@ var init_clouds = __esm({
         idx.sort(this._cmp);
         for (const mesh of L.meshes) mesh.count = 0;
         for (let q = 0; q < m; q++) {
-          const k = idx[q], f = RV / CD[k], e = CH2[k] / range2, fade = 1 - smooth5(0.78, 1, e);
+          const k = idx[q], f = RV / CD[k], e = CH3[k] / range2, fade = 1 - smooth5(0.78, 1, e);
           if (fade <= 0.02) continue;
           const mesh = L.meshes[Math.min(L.meshes.length - 1, Math.floor(CV[k] * L.meshes.length))], slot = mesh.count++;
           let roll = (CV[k] * 7.3 % 1 - 0.5) * 0.25;
@@ -20357,6 +20357,7 @@ function poiKind(t2) {
   if (t2["brand:wikidata"] === "Q920037" || /j\.?\s*c\.?\s*penney/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "kclennys";
   if (t2.amenity === "bank") return "bank";
   if (t2.shop === "car_repair" || t2.shop === "tyres" || t2.craft === "mechanic" || t2.amenity === "car_repair") return "repair";
+  if (t2.shop && poiChain(t2)) return "store32";
   if (t2.shop && /price\s*chopper|market\s*32/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "store32";
   if (t2.shop && (t2["brand:wikidata"] === "Q2589061" || /[żz]abka/i.test((t2.brand || "") + " " + (t2.name || "")))) return "babka";
   const food2 = t2.amenity === "fast_food" || t2.amenity === "restaurant" || t2.shop && /domino/i.test((t2.brand || "") + " " + (t2.name || "")), nm = (t2.brand || "") + " " + (t2.name || ""), q = t2["brand:wikidata"];
@@ -20366,6 +20367,18 @@ function poiKind(t2) {
   if (q === "Q839466" || /domino'?s/i.test(nm)) return "pizza";
   return null;
 }
+function poiChain(t2) {
+  if (!t2) return null;
+  const nm = (t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""), q = t2["brand:wikidata"] || "";
+  if (t2.amenity === "fuel") return q === "Q1423218" || /\bsunoco\b/i.test(nm) ? "moonoco" : null;
+  if (!t2.shop) return null;
+  if (/^(Q125054|Q41171373|Q41171672|Q11199)$/.test(q) || /\baldi\b/i.test(nm)) return "somdis";
+  if (q === "Q151954" || /\blidl\b/i.test(nm)) return "bigle";
+  return null;
+}
+var CHAIN_NAME = { somdis: "Somdis", bigle: "Bigle", moonoco: "Moonoco", store32: "Store 32" };
+var CHAINS = { store32: { dark: "#14305f", acc: "#ff8a1f", sign: "store32", sq: "store32Sq" }, somdis: { dark: "#0c5a6a", acc: "#c9e03a", sign: "somdis", sq: "somdisSq" }, bigle: { dark: "#4b2a7a", acc: "#ff8a1f", sign: "bigle", sq: "bigleSq" } };
+var CH = (c) => CHAINS[c] || CHAINS.store32;
 function signTexture(draw, w2 = 512, h = 128) {
   const c = document.createElement("canvas");
   c.width = w2;
@@ -20626,6 +20639,141 @@ function poiMaterials() {
     x.fillStyle = "#ffd9b0";
     x.font = "700 20px Satoshi, Arial";
     x.fillText("FRESH · LOCAL · FAIR", w2 / 2, h * 0.91, w2 - 20);
+  }, 256, 256);
+  const somdisBadge = (x, cx, cy2, r) => {
+    x.fillStyle = "#c9e03a";
+    x.beginPath();
+    x.arc(cx, cy2 + r * 0.25, r, Math.PI, 0);
+    x.closePath();
+    x.fill();
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI + (i + 0.5) / 7 * Math.PI;
+      x.fillRect(cx + Math.cos(a) * r * 1.12 - 3, cy2 + r * 0.25 + Math.sin(a) * r * 1.12 - 3, 6, 6);
+    }
+    x.fillStyle = "#0c5a6a";
+    x.font = `900 ${Math.round(r * 0.95)}px Satoshi, Arial, sans-serif`;
+    x.textAlign = "center";
+    x.textBaseline = "alphabetic";
+    x.fillText("S", cx, cy2 + r * 0.2);
+  };
+  const somdis = signTexture((x, w2, h) => {
+    x.fillStyle = "#0c5a6a";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#c9e03a";
+    x.fillRect(0, h - 10, w2, 10);
+    somdisBadge(x, 68, h / 2 + 4, 46);
+    x.fillStyle = "#fff";
+    x.font = "900 76px Satoshi, Arial, sans-serif";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("Somdis", 132, h / 2 - 2, 360);
+  });
+  const somdisSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#0c5a6a";
+    x.fillRect(0, 0, w2, h);
+    somdisBadge(x, w2 / 2, h * 0.42, w2 * 0.3);
+    x.fillStyle = "#fff";
+    x.font = "900 46px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("SOMDIS", w2 / 2, h * 0.74, w2 - 20);
+    x.fillStyle = "#c9e03a";
+    x.font = "700 19px Satoshi, Arial";
+    x.fillText("GOOD STUFF · LOW PRICES", w2 / 2, h * 0.9, w2 - 20);
+  }, 256, 256);
+  const bagel = (x, cx, cy2, r) => {
+    x.fillStyle = "#d9954a";
+    x.beginPath();
+    x.arc(cx, cy2, r, 0, 7);
+    x.arc(cx, cy2, r * 0.36, 0, 7, true);
+    x.fill("evenodd");
+    x.fillStyle = "#b8732f";
+    x.beginPath();
+    x.arc(cx, cy2, r * 0.82, 0.3, 2.6);
+    x.arc(cx, cy2, r * 0.5, 2.6, 0.3, true);
+    x.fill();
+    x.fillStyle = "#fff6dd";
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.39, d = r * (0.5 + 0.4 * (i * 37 % 10) / 10);
+      x.fillRect(cx + Math.cos(a) * d - 2, cy2 + Math.sin(a) * d - 1, 4, 2.5);
+    }
+  };
+  const bigle = signTexture((x, w2, h) => {
+    x.fillStyle = "#4b2a7a";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#ff8a1f";
+    x.fillRect(0, h - 10, w2, 10);
+    bagel(x, 66, h / 2 - 3, 46);
+    x.fillStyle = "#ff8a1f";
+    x.font = "900 80px Satoshi, Arial, sans-serif";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("Bigle", 130, h / 2 - 2, 360);
+  });
+  const bigleSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#4b2a7a";
+    x.fillRect(0, 0, w2, h);
+    bagel(x, w2 / 2, h * 0.4, w2 * 0.27);
+    x.fillStyle = "#ff8a1f";
+    x.font = "900 50px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("BIGLE", w2 / 2, h * 0.76, w2 - 20);
+    x.fillStyle = "#f1e3ff";
+    x.font = "700 19px Satoshi, Arial";
+    x.fillText("BIG ON SAVINGS", w2 / 2, h * 0.91, w2 - 20);
+  }, 256, 256);
+  const moon = (x, cx, cy2, r) => {
+    x.fillStyle = "#ffd86b";
+    x.beginPath();
+    x.arc(cx, cy2, r, 0, 7);
+    x.fill();
+    x.globalCompositeOperation = "destination-out";
+    x.beginPath();
+    x.arc(cx + r * 0.42, cy2 - r * 0.18, r * 0.86, 0, 7);
+    x.fill();
+    x.globalCompositeOperation = "source-over";
+  };
+  const moonoco = signTexture((x, w2, h) => {
+    x.fillStyle = "#141a46";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#ffd86b";
+    x.fillRect(0, h - 16, w2, 16);
+    const c2 = document.createElement("canvas");
+    c2.width = 140;
+    c2.height = 128;
+    const m = c2.getContext("2d");
+    moon(m, 64, 60, 46);
+    x.drawImage(c2, 30, 0);
+    x.fillStyle = "#fff6cf";
+    for (const [sx, sy, sr] of [[150, 30, 4], [w2 - 60, 26, 3], [w2 - 120, 80, 2.5], [200, 92, 2]]) {
+      x.beginPath();
+      x.arc(sx, sy, sr, 0, 7);
+      x.fill();
+    }
+    x.fillStyle = "#fff";
+    x.font = "900 76px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("MOONOCO", w2 / 2 + 60, h / 2 - 6, w2 - 220);
+  }, 1024, 128);
+  const moonocoSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#141a46";
+    x.fillRect(0, 0, w2, h);
+    const c2 = document.createElement("canvas");
+    c2.width = w2;
+    c2.height = h;
+    const m = c2.getContext("2d");
+    moon(m, w2 / 2, h * 0.38, w2 * 0.27);
+    x.drawImage(c2, 0, 0);
+    x.fillStyle = "#fff";
+    x.font = "900 44px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("MOONOCO", w2 / 2, h * 0.78, w2 - 20);
+    x.fillStyle = "#ffd86b";
+    x.font = "700 18px Satoshi, Arial";
+    x.fillText("FUEL · SNACKS · OPEN ALL NIGHT", w2 / 2, h * 0.91, w2 - 16);
   }, 256, 256);
   const gas = signTexture((x, w2, h) => {
     x.fillStyle = "#12704a";
@@ -20946,6 +21094,12 @@ function poiMaterials() {
     babkaSq: new THREE10.MeshBasicMaterial({ map: babkaSq }),
     store32: new THREE10.MeshBasicMaterial({ map: store32 }),
     store32Sq: new THREE10.MeshBasicMaterial({ map: store32Sq }),
+    somdis: new THREE10.MeshBasicMaterial({ map: somdis }),
+    somdisSq: new THREE10.MeshBasicMaterial({ map: somdisSq }),
+    bigle: new THREE10.MeshBasicMaterial({ map: bigle }),
+    bigleSq: new THREE10.MeshBasicMaterial({ map: bigleSq }),
+    moonoco: new THREE10.MeshBasicMaterial({ map: moonoco }),
+    moonocoSq: new THREE10.MeshBasicMaterial({ map: moonocoSq }),
     gas: new THREE10.MeshBasicMaterial({ map: gas }),
     price: new THREE10.MeshBasicMaterial({ map: price }),
     mart: new THREE10.MeshBasicMaterial({ map: mart })
@@ -21784,8 +21938,8 @@ function bougieGround(acc, M2, w2, d) {
     push2(acc, "glow", new THREE10.CylinderGeometry(1.9, 1.9, 0.05, 20), "#7fc6e8", M2, 0, 0.58, 4);
   }
 }
-function store32Entrance(acc, M2) {
-  const NAVY = "#14305f", ORG = "#ff8a1f";
+function store32Entrance(acc, M2, chain) {
+  const C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc;
   B(acc, "solid", M2, 3.4, 3.3, 0.35, 0, 1.65, -0.05, NAVY);
   B(acc, "glow", M2, 1.2, 2.5, 0.05, -0.62, 1.27, 0.15, "#d9efff");
   B(acc, "glow", M2, 1.2, 2.5, 0.05, 0.62, 1.27, 0.15, "#d9efff");
@@ -21794,14 +21948,14 @@ function store32Entrance(acc, M2) {
   B(acc, "solid", M2, 2.6, 0.06, 0.06, 0, 2.55, 0.17, "#c9ced6");
   B(acc, "solid", M2, 4.2, 0.22, 2.2, 0, 3.45, 1, ORG);
   B(acc, "glow", M2, 3.9, 0.04, 1.9, 0, 3.33, 1, "#fff1c9");
-  PL(acc, "store32", M2, 3.2, 0.8, 0, 3.95, 0.12);
+  PL(acc, C2.sign, M2, 3.2, 0.8, 0, 3.95, 0.12);
   B(acc, "solid", M2, 2.6, 0.02, 1.4, 0, 0.01, 0.9, "#2b2f36");
   for (const x of [-1.9, 1.9]) {
     push2(acc, "solid", new THREE10.CylinderGeometry(0.12, 0.12, 0.9, 10), "#ffcc33", M2, x, 0.45, 1.5);
   }
 }
-function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5) {
-  const NAVY = "#14305f", ORG = "#ff8a1f", walls2 = [], T3 = 0.25, fz = D / 2, bz = -D / 2, DX = -W3 / 2 + 4;
+function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5, chain) {
+  const C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, walls2 = [], T3 = 0.25, fz = D / 2, bz = -D / 2, DX = -W3 / 2 + 4;
   B(acc, "solid", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, -0.1, 0, "#e8e4dc");
   for (let i = -6; i <= 6; i++) B(acc, "solid", M2, 0.04, 5e-3, D, i * W3 / 13, 2e-3, 0, "#d4cfc5");
   B(acc, "glow", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, H2 + 0.1, 0, "#bdb9b1");
@@ -21889,7 +22043,7 @@ function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5) {
   }
   for (let i = 0; i < 4; i++) B(acc, "solid", M2, 0.75, 0.9, 1.1, -W3 / 2 + 1.2, 0.5, fz - 1.4 - i * 0.45, "#aab2bd");
   walls2.push([-W3 / 2 + 1.2, fz - 2.1, 0.8, 2.4]);
-  PL(acc, "store32", M2, 8, 2, 0, H2 - 1, bz + 0.12);
+  PL(acc, C2.sign, M2, 8, 2, 0, H2 - 1, bz + 0.12);
   try {
     detailStore32(acc, M2, { W: W3, D, H: H2, aisles, z0, L, walls: walls2, DX, till });
   } catch (e) {
@@ -21897,8 +22051,8 @@ function store32Room(acc, M2, W3 = 36, D = 26, H2 = 5) {
   }
   return { walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H2, dx: DX, office: [dkx, dkz + 0.75], officeIn: [odx, oz], back: [bdx, bz + 0.5] };
 }
-function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8) {
-  const H2 = 7.5, NAVY = "#14305f", ORG = "#ff8a1f", tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6), sw = tw - 1.4;
+function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
+  const H2 = 7.5, C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6), sw = tw - 1.4;
   if (full) {
     B(acc, "solid", M2, W3, H2, D, 0, H2 / 2, 0, "#ece7dc");
     B(acc, "solid", M2, W3 + 0.1, 0.9, D + 0.1, 0, 0.45, 0, "#4a5568");
@@ -21914,9 +22068,9 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8) {
     B(acc, "solid", M2, tw - 1.6, 3.4, 0.14, tx2, 1.9, D / 2 + 3.45, "#1c2733");
     B(acc, "solid", M2, 0.14, 3.4, 0.18, tx2, 1.9, D / 2 + 3.5, "#d9d6d0");
     B(acc, "glow", M2, tw - 2.2, 0.3, 0.1, tx2, 3.8, D / 2 + 3.5, "#fff1c9");
-    PL(acc, "store32", M2, sw, sw / 4, tx2, H2 + 1.2, D / 2 + 3.43);
-    PL(acc, "store32", M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, -W3 / 2 - 0.45, H2 - 0.8, D * 0.2, -Math.PI / 2);
-    PL(acc, "store32", M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, W3 / 2 + 0.45, H2 - 0.8, D * 0.2, Math.PI / 2);
+    PL(acc, C2.sign, M2, sw, sw / 4, tx2, H2 + 1.2, D / 2 + 3.43);
+    PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, -W3 / 2 - 0.45, H2 - 0.8, D * 0.2, -Math.PI / 2);
+    PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, W3 / 2 + 0.45, H2 - 0.8, D * 0.2, Math.PI / 2);
     for (const k of [0, 1]) {
       const x = tx2 + tw / 2 + 2.2 + k * 2.4;
       for (let i = 0; i < 4; i++) B(acc, "solid", M2, 0.9, 0.9, 1.3, x, 0.55 + i * 0.02, D / 2 + 2.6 + i * 0.5, "#aab2bd");
@@ -21924,34 +22078,35 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8) {
   } else {
     const sh = Math.min(D * 0.6, 16) / 4;
     B(acc, "solid", M2, sh * 4 + 0.6, sh + 0.5, 0.5, 0, roofY + sh / 2 + 0.3, D / 2 - 0.4, NAVY);
-    PL(acc, "store32", M2, sh * 4, sh, 0, roofY + sh / 2 + 0.3, D / 2 - 0.12);
+    PL(acc, C2.sign, M2, sh * 4, sh, 0, roofY + sh / 2 + 0.3, D / 2 - 0.12);
   }
   const px = W3 / 2 + 2.5, pz = D / 2 + 3.5;
   push2(acc, "solid", new THREE10.CylinderGeometry(0.25, 0.3, 10, 8), "#9aa0a8", M2, px, 5, pz);
   B(acc, "solid", M2, 4.4, 4.4, 0.6, px, 11.5, pz, NAVY);
-  PL(acc, "store32Sq", M2, 4, 4, px, 11.5, pz + 0.31);
-  PL(acc, "store32Sq", M2, 4, 4, px, 11.5, pz - 0.31, Math.PI);
+  PL(acc, C2.sq, M2, 4, 4, px, 11.5, pz + 0.31);
+  PL(acc, C2.sq, M2, 4, 4, px, 11.5, pz - 0.31, Math.PI);
 }
-function brandBuilding(acc, M2, kind, W3, D, full, roofY) {
+function brandBuilding(acc, M2, kind, W3, D, full, roofY, chain) {
   if (kind === "repair") return repairShop(acc, M2, W3, D, full, roofY);
   if (kind === "blicks") return blicksStore(acc, M2, W3, D);
-  return kind === "store32" ? supermarket(acc, M2, W3, D, full, roofY) : restaurant(acc, M2, kind, W3, D, full, roofY);
+  return kind === "store32" ? supermarket(acc, M2, W3, D, full, roofY, chain) : restaurant(acc, M2, kind, W3, D, full, roofY);
 }
-function gasStation(acc, M2, withShop = true) {
+function gasStation(acc, M2, withShop = true, chain) {
+  const MOON = chain === "moonoco", TRIM = MOON ? "#ffd86b" : "#ffd23f", SG2 = MOON ? "moonoco" : "gas", FAS = MOON ? "#141a46" : "#12704a";
   const cw2 = 15, cd = 9.5, ch = 5;
   B(acc, "solid", M2, cw2 + 6, 0.6, cd + 8, 0, -0.22, 0, "#b9b6ae");
   B(acc, "solid", M2, cw2, 0.7, cd, 0, ch + 0.35, 0, "#f4f4f2");
-  B(acc, "solid", M2, cw2 + 0.2, 0.18, cd + 0.2, 0, ch + 0.78, 0, "#ffd23f");
+  B(acc, "solid", M2, cw2 + 0.2, 0.18, cd + 0.2, 0, ch + 0.78, 0, TRIM);
   PL(acc, "glow", M2, cw2 - 0.6, cd - 0.6, 0, ch - 0.02, 0, 0, Math.PI / 2);
-  PL(acc, "gas", M2, cw2 - 0.4, 0.62, 0, ch + 0.36, cd / 2 + 0.02);
-  PL(acc, "gas", M2, cw2 - 0.4, 0.62, 0, ch + 0.36, -cd / 2 - 0.02, Math.PI);
+  PL(acc, SG2, M2, cw2 - 0.4, 0.62, 0, ch + 0.36, cd / 2 + 0.02);
+  PL(acc, SG2, M2, cw2 - 0.4, 0.62, 0, ch + 0.36, -cd / 2 - 0.02, Math.PI);
   for (const ix of [-3.6, 3.6]) {
     B(acc, "solid", M2, 1.4, 0.3, 6, ix, 0.15, 0, "#d9d6cf");
-    for (const iz of [-2.6, 2.6]) B(acc, "solid", M2, 0.32, 0.32, 0.32, ix, 0.4, iz, "#ffd23f");
+    for (const iz of [-2.6, 2.6]) B(acc, "solid", M2, 0.32, 0.32, 0.32, ix, 0.4, iz, TRIM);
     B(acc, "solid", M2, 0.45, ch, 0.45, ix, ch / 2, 0, "#e8e8e6");
     for (const pz2 of [-1.6, 1.6]) {
       B(acc, "solid", M2, 0.9, 1.75, 0.55, ix, 1.17, pz2, "#f8f8f6");
-      B(acc, "solid", M2, 0.92, 0.25, 0.57, ix, 2, pz2, "#12704a");
+      B(acc, "solid", M2, 0.92, 0.25, 0.57, ix, 2, pz2, FAS);
       B(acc, "glow", M2, 0.5, 0.32, 0.58, ix, 1.55, pz2, "#9fe8ff");
       B(acc, "solid", M2, 0.08, 0.6, 0.08, ix + 0.5, 1, pz2, "#1d2029");
     }
@@ -21971,7 +22126,7 @@ function gasStation(acc, M2, withShop = true) {
     wall(dx0 + W22, T3, (-W22 + dx0) / 2, fz - T3 / 2);
     wall(W22 - dx1, T3, (W22 + dx1) / 2, fz - T3 / 2);
     B(acc, "solid", M2, dx1 - dx0, H2 - 2.35, T3, (dx0 + dx1) / 2, 2.35 + (H2 - 2.35) / 2, fz - T3 / 2, "#e9e4d8");
-    B(acc, "solid", M2, 13.3, 0.6, 6.8, 0, 4, sz, "#12704a");
+    B(acc, "solid", M2, 13.3, 0.6, 6.8, 0, 4, sz, FAS);
     B(acc, "solid", M2, 7.6, 1.9, 0.06, -2.4, 1.55, fz + 0.01, "#22323f");
     B(acc, "solid", M2, 2, 1.9, 0.06, 4.85, 1.55, fz + 0.01, "#22323f");
     B(acc, "solid", M2, 0.1, 2.35, 0.1, dx0, 1.17, fz + 0.03, "#33414e");
@@ -22008,6 +22163,12 @@ function gasStation(acc, M2, withShop = true) {
   B(acc, "solid", M2, 2.6, 2.6, 0.4, px, 5.6, pz, "#0e5a3b");
   PL(acc, "price", M2, 2.4, 2.4, px, 5.6, pz + 0.21);
   PL(acc, "price", M2, 2.4, 2.4, px, 5.6, pz - 0.21, Math.PI);
+  if (MOON) {
+    B(acc, "solid", M2, 0.3, 1.4, 0.3, px, 7.6, pz, "#9aa0a8");
+    B(acc, "solid", M2, 2.6, 2.6, 0.4, px, 8.6, pz, "#141a46");
+    PL(acc, "moonocoSq", M2, 2.4, 2.4, px, 8.6, pz + 0.21);
+    PL(acc, "moonocoSq", M2, 2.4, 2.4, px, 8.6, pz - 0.21, Math.PI);
+  }
   return { shop: withShop ? { x: 0, z: -cd / 2 - 7, w: 13, d: 6.5, h: 3.6, door: [2.5, -cd / 2 - 3.75], till: [3, -cd / 2 - 7 + 0.4], clerk: [4.75, -cd / 2 - 7 + 0.2] } : null, walls: walls2 };
 }
 function repairShop(acc, M2, W3 = 18, D = 12, full = true, roofY = 5) {
@@ -30015,7 +30176,8 @@ function collectPois(els, center) {
     const decor = el.tags.highway === "traffic_signals" ? "traffic_light" : el.tags.traffic_sign || el.tags.highway === "stop" || el.tags.highway === "give_way" ? "road_sign" : null;
     if (!kind && !decor) continue;
     const mm = kind === "mallmart";
-    out.push({ key: key2, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
+    const chain = kind ? poiChain(el.tags) : null;
+    out.push({ key: key2, kind: mm ? "kclennys" : kind || decor, ...mm ? { mm: true } : {}, ...chain ? { chain } : {}, lat: c[0], lon: c[1], wayId: el.type === "way" ? el.id : null, building: !!el.tags.building, name: chain ? CHAIN_NAME[chain] : el.tags.name || "", sign: el.tags.traffic_sign || el.tags.highway || "", bb: kind === "bank" ? bankBrand(el.tags, el.id) : void 0 });
   }
   return out;
 }
@@ -31064,7 +31226,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F2 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F2};nwr["shop"]["brand:wikidata"="Q5272601"]${F2};nwr["shop"]["name"~"Dick's Sporting",i]${F2};nwr["shop"]["brand:wikidata"="Q920037"]${F2};nwr["shop"]["brand:wikidata"="Q483551"]${F2};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F2};nwr["shop"]["name"~"Penney",i]${F2};nwr["shop"~"^(car_repair|tyres)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F2};nwr["shop"]["name"~"Domino",i]${F2};nwr["shop"]["brand:wikidata"="Q2589061"]${F2};nwr["shop"]["brand"~"abka",i]${F2};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F2};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F2};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F2};nwr["amenity"="police"]${F2};nwr["amenity"="bank"]${F2};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F2};nwr["shop"]["brand:wikidata"="Q5272601"]${F2};nwr["shop"]["name"~"Dick's Sporting",i]${F2};nwr["shop"]["brand:wikidata"="Q920037"]${F2};nwr["shop"]["brand:wikidata"="Q483551"]${F2};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F2};nwr["shop"]["name"~"Penney",i]${F2};nwr["shop"~"^(car_repair|tyres)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F2};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F2};nwr["shop"]["name"~"Domino",i]${F2};nwr["shop"]["brand:wikidata"="Q2589061"]${F2};nwr["shop"]["brand"~"abka",i]${F2};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F2};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F2};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F2};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F2};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F2};nwr["amenity"="police"]${F2};nwr["amenity"="bank"]${F2};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -31079,7 +31241,8 @@ var World = class {
           if (!kind || kind === "bougie") continue;
           const ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
           if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
-          out.push({ key: el.type[0] + el.id, kind, la: ll[0], lo: ll[1], name: kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : t2.name || t2.brand || "" });
+          const chain = poiChain(t2);
+          out.push({ key: el.type[0] + el.id, kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: chain ? CHAIN_NAME[chain] : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : t2.name || t2.brand || "" });
         }
         return out;
       } catch (e2) {
@@ -31089,7 +31252,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -32665,7 +32828,7 @@ var World = class {
         const base = baseAt(P) - 0.3, roofY = Math.max(4, (p.levels || 1) * 3.2), cap2 = p.kind === "store32" ? 140 : 60, Wc = Math.min(cap2, Math.max(p.kind === "store32" ? 20 : 6, Wd)), Dc = Math.min(cap2, Math.max(p.kind === "store32" ? 16 : 6, D));
         const shopOnly = p.kind === "babka" && p.decorOnly;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
-        const bi = shopOnly ? null : brandBuilding(acc, M2, p.kind, Wc, Dc, !p.decorOnly, roofY);
+        const bi = shopOnly ? null : brandBuilding(acc, M2, p.kind, Wc, Dc, !p.decorOnly, roofY, p.chain);
         if ((p.kind === "wic" || p.kind === "pizza") && !p.decorOnly) {
           if (bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
@@ -32674,7 +32837,7 @@ var World = class {
         }
         if (p.kind === "store32") {
           const [ddx, dfz] = store32Door(Wc, Dc, !p.decorOnly);
-          gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32");
+          gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32", p.chain);
         }
         if (p.decorOnly && p.kind !== "store32" && p.kind !== "repair") {
           const uw = Math.min(10, Math.max(5, Wd * (p.wayId != null ? 0.85 : 0.4))), half = Wd / 2 - uw / 2 - 0.3;
@@ -32694,7 +32857,7 @@ var World = class {
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -15), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -15), toW(cx, cz, yaw, -9, 6)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         this._fb = base;
-        const gs = gasStation(acc, M2, true);
+        const gs = gasStation(acc, M2, true, p.chain);
         for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
         gasShop = { ...gs.shop, y: base };
         rectCell(cx, cz, yaw, 10, 7.75, 0.5, 0.5);
@@ -32705,7 +32868,7 @@ var World = class {
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -7, -4), toW(cx, cz, yaw, 7, 4), toW(cx, cz, yaw, 7, -4), toW(cx, cz, yaw, -7, 4)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         this._fb = base;
-        gasStation(acc, M2, false);
+        gasStation(acc, M2, false, p.chain);
         r = 8;
       }
     } else {
@@ -32809,8 +32972,8 @@ var World = class {
         cz = dz - fz * 0.6;
         const by = baseAt([[dx, dz]]) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
-        brandBuilding(acc, M2, "store32", 24, 1.2, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6));
-        gasShop = this.babkaInside(acc, cx, cz, yaw, 0, 0.6, "store32");
+        brandBuilding(acc, M2, "store32", 24, 1.2, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6), p.chain);
+        gasShop = this.babkaInside(acc, cx, cz, yaw, 0, 0.6, "store32", p.chain);
         r = 30;
       } else if (FOOD.has(p.kind) && p.inMall) {
         const W3 = 16, D = 11, fits = (x, z, yw) => {
@@ -32832,7 +32995,7 @@ var World = class {
           const foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
           const by = baseAt(foot2) - 0.3;
           M2.makeRotationY(yaw).setPosition(cx, by, cz);
-          const bi = brandBuilding(acc, M2, p.kind, W3, D, true);
+          const bi = brandBuilding(acc, M2, p.kind, W3, D, true, void 0, p.chain);
           if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: by + bi.shop.fy };
@@ -32841,7 +33004,7 @@ var World = class {
           r = 15;
         } else {
           M2.makeRotationY(yaw).setPosition(p.x, baseAt([[p.x, p.z]]) - 0.3, p.z);
-          brandBuilding(acc, M2, p.kind, W3, D, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6));
+          brandBuilding(acc, M2, p.kind, W3, D, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6), p.chain);
           const [qx, qz] = toW(p.x, p.z, yaw, W3 / 2 + 2, D / 2 + 3.5);
           rectCell(qx, qz, yaw, 0, 0, 0.7, 0.7);
           cx = p.x;
@@ -32857,7 +33020,7 @@ var World = class {
         const big = p.kind === "store32", sm = p.kind === "babka", W3 = big ? 56 : sm ? 11 : 16, D = big ? 38 : sm ? 8 : 11, foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
         const by = baseAt(foot2) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
-        const bi = brandBuilding(acc, M2, p.kind, W3, D, true);
+        const bi = brandBuilding(acc, M2, p.kind, W3, D, true, void 0, p.chain);
         if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
           for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
           gasShop = { ...bi.shop, y: by + bi.shop.fy };
@@ -32865,7 +33028,7 @@ var World = class {
         if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, W3 * 0.32, D / 2);
         if (big) {
           const [ddx, dfz] = store32Door(W3, D, true);
-          gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32");
+          gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32", p.chain);
         }
         rectCell(cx, cz, yaw, W3 / 2 + 2.5, D / 2 + 3.5, 0.7, 0.7);
         r = big ? 38 : 15;
@@ -32879,7 +33042,7 @@ var World = class {
         const shopFree = true;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         this._fb = base;
-        const gs = gasStation(acc, M2, shopFree);
+        const gs = gasStation(acc, M2, shopFree, p.chain);
         if (shopFree) {
           for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
           gasShop = { ...gs.shop, y: base };
@@ -32892,20 +33055,20 @@ var World = class {
       const c = Math.cos(yaw), sn = Math.sin(yaw);
       this.addInterior(t2, cx + gasShop.x * c + gasShop.z * sn, cz - gasShop.x * sn + gasShop.z * c, yaw, gasShop.w, gasShop.d, gasShop.y);
     }
-    this.pois.push({ key: p.key, kind: p.kind, x: cx, z: cz, yaw, r, tile: t2.key, name: p.name, ...gasShop ? { shop: gasShop } : {}, ...p.kind === "fuel" && Number.isFinite(this._fb) ? { y: this._fb } : {} });
+    this.pois.push({ key: p.key, kind: p.kind, ...p.chain ? { chain: p.chain } : {}, x: cx, z: cz, yaw, r, tile: t2.key, name: p.name, ...gasShop ? { shop: gasShop } : {}, ...p.kind === "fuel" && Number.isFinite(this._fb) ? { y: this._fb } : {} });
     this._fb = NaN;
     if (p.kind === "pizza") console.info("[overpass] Slice Street Pizza placed", p.key, p.poly ? p.decorOnly ? "shop front on a mapped building" : "replacing its mapped building" : p.inMall ? "beside its plaza" : "on its own", Math.round(cx), Math.round(cz));
   }
   // A Båbka's shop room. The shop door is at (dx, fz) in the shop's frame (cx, cz, yaw), facing +Z; walking into it takes you through
   // to the room (built well below the street, out of sight, so it never has to fit inside the block of flats it's in).
-  babkaInside(acc, cx, cz, yaw, dx, fz, kind = "babka") {
+  babkaInside(acc, cx, cz, yaw, dx, fz, kind = "babka", chain) {
     const c = Math.cos(yaw), s = Math.sin(yaw), W3 = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c], big = kind === "store32";
     const R5 = big ? { w: 36, d: 26, h: 5, dx: -36 / 2 + 4 } : kind === "pizza" ? { w: 9, d: 7, h: 3.2, dx: 0 } : { w: 8, d: 6.5, h: 3, dx: 0 };
     const [ox, oz] = W3(dx, fz + 0.8), gy = this.elev.at(ox, oz), fy = gy - (big ? 70 : 40), rlx = dx - R5.dx, rlz = fz - R5.d / 2 - 0.5;
-    const [rx, rz] = W3(rlx, rlz), M2 = new THREE26.Matrix4().makeRotationY(yaw).setPosition(rx, fy, rz), L = big ? store32Room(acc, M2, R5.w, R5.d, R5.h) : kind === "pizza" ? pizzaRoom(acc, M2, R5.w, R5.d, R5.h) : babkaRoom(acc, M2, R5.w, R5.d, R5.h);
+    const [rx, rz] = W3(rlx, rlz), M2 = new THREE26.Matrix4().makeRotationY(yaw).setPosition(rx, fy, rz), L = big ? store32Room(acc, M2, R5.w, R5.d, R5.h, chain) : kind === "pizza" ? pizzaRoom(acc, M2, R5.w, R5.d, R5.h) : babkaRoom(acc, M2, R5.w, R5.d, R5.h);
     if (big) {
       const [ex, ez] = W3(dx, fz);
-      store32Entrance(acc, new THREE26.Matrix4().makeRotationY(yaw).setPosition(ex, gy - 0.02, ez));
+      store32Entrance(acc, new THREE26.Matrix4().makeRotationY(yaw).setPosition(ex, gy - 0.02, ez), chain);
     }
     if (L.atm) {
       const [ax, az] = W3(rlx + L.atm[0], rlz + L.atm[1]);
@@ -38594,7 +38757,7 @@ var Net = class {
     }
   }
   async pushAsset(c, o, k, a) {
-    const CH3 = 16e3, n = Math.max(1, Math.ceil(a.data.length / CH3));
+    const CH4 = 16e3, n = Math.max(1, Math.ceil(a.data.length / CH4));
     for (let i = 0; i < n; i++) {
       if (!c.open) return;
       const dc = c.dataChannel;
@@ -38603,7 +38766,7 @@ var Net = class {
         if (!c.open) return;
       }
       try {
-        c.send({ t: "ac", o, k, h: a.h, m: a.m, i, n, d: a.data.slice(i * CH3, (i + 1) * CH3) });
+        c.send({ t: "ac", o, k, h: a.h, m: a.m, i, n, d: a.data.slice(i * CH4, (i + 1) * CH4) });
       } catch {
         return;
       }
@@ -39143,7 +39306,7 @@ var JOINTS = [
   "pinky-finger-phalanx-distal",
   "pinky-finger-tip"
 ];
-var CHAINS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8, 9], [0, 10, 11, 12, 13, 14], [0, 15, 16, 17, 18, 19], [0, 20, 21, 22, 23, 24]];
+var CHAINS2 = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8, 9], [0, 10, 11, 12, 13, 14], [0, 15, 16, 17, 18, 19], [0, 20, 21, 22, 23, 24]];
 function skeleton() {
   const g = new THREE32.Group(), balls = [], bones = [], ball = new THREE32.SphereGeometry(1, 14, 10), bone = new THREE32.CylinderGeometry(1, 1, 1, 14, 1, true);
   for (let i = 0; i < 25; i++) {
@@ -39152,8 +39315,8 @@ function skeleton() {
     g.add(m);
     balls.push(m);
   }
-  for (const ch of CHAINS) for (let k = 1; k < ch.length; k++) {
-    if (ch[k - 1] === 0 || ch !== CHAINS[0] && k <= 2) continue;
+  for (const ch of CHAINS2) for (let k = 1; k < ch.length; k++) {
+    if (ch[k - 1] === 0 || ch !== CHAINS2[0] && k <= 2) continue;
     const m = new THREE32.Mesh(bone, GLOVE);
     m.visible = false;
     g.add(m);
@@ -43646,7 +43809,7 @@ var PhoneVR = class {
 // js/pc.js
 import * as THREE37 from "three";
 var CW = 1280;
-var CH = 800;
+var CH2 = 800;
 var LW = 540;
 var K2 = CW / LW;
 var FONT3 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -43656,7 +43819,7 @@ var PcOS = class {
     this.opts = opts;
     this.c = document.createElement("canvas");
     this.c.width = CW;
-    this.c.height = CH;
+    this.c.height = CH2;
     this.g = this.c.getContext("2d");
     const g = this.g, arc0 = g.arc.bind(g);
     g.__sx = 1;
@@ -43674,14 +43837,14 @@ var PcOS = class {
     this.drag = null;
     this.cursor = null;
     this.app = "travel";
-    this.webDims = { pc: true, SH: CH, TOP: 148, BOT: CH - 46 };
+    this.webDims = { pc: true, SH: CH2, TOP: 148, BOT: CH2 - 46 };
     this.web = new PhoneWeb(this);
   }
   get W() {
     return CW;
   }
   get H() {
-    return CH;
+    return CH2;
   }
   home() {
     if (this.web.page) this.web.open(null, false);
@@ -43860,16 +44023,16 @@ var PcOS = class {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.__sx = 1;
     g.fillStyle = "#141925";
-    g.fillRect(0, CH - 46, CW, 46);
+    g.fillRect(0, CH2 - 46, CW, 46);
     const d = /* @__PURE__ */ new Date(), hh = this.api.clock ? this.api.clock() : `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
     g.font = `700 22px ${FONT3}`;
     g.fillStyle = "#cfd6e6";
     g.textAlign = "right";
-    g.fillText(hh, CW - 24, CH - 15);
+    g.fillText(hh, CW - 24, CH2 - 15);
     g.textAlign = "left";
     g.fillStyle = "#7f8aa3";
     g.font = `600 18px ${FONT3}`;
-    g.fillText("Drag or scroll to move the page · tap to open", 24, CH - 16);
+    g.fillText("Drag or scroll to move the page · tap to open", 24, CH2 - 16);
     if (this.opts.onClose) {
       g.fillStyle = "#c33d3d";
       g.fillRect(CW - 190, 8, 170, 40);
@@ -51618,7 +51781,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11l";
+var GAME_VER = "2026.12.11m";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -55012,7 +55175,7 @@ var s32 = new ScratchShop({
   },
   goods: () => SHOP_MENU.map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc })),
   buyGood: (id) => shopBuy(id),
-  groceries: () => GROCERIES.map((g) => ({ id: g.id, name: g.name, price: g.price, icon: g.icon, where: GPLACE[g.place][1] })),
+  groceries: () => grocHere().map((g) => ({ id: g.id, name: g.name, price: g.price, icon: g.icon, where: GPLACE[g.place][1] })),
   buyGrocery: (id) => grocBuy(id),
   bagInfo: () => ({ items: bagCount(groc.hand), bags: groc.hand.length, trunk: groc.trunk.length }),
   cases: () => CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id })),
@@ -67532,7 +67695,7 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && p.kind === "den") {
-  } else if (inside) hudMsg(p.kind === "store32" ? "STORE 32 · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
+  } else if (inside) hudMsg(p.kind === "store32" ? s32Name(p).toUpperCase() + " · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
 }
 function roomStep(dt) {
   if (portalCd > 0) portalCd -= dt;
@@ -67570,7 +67733,7 @@ function roomStep(dt) {
     if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" ? 1.3 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
       if (p.kind === "store32" && !s32IsOpen() && !s32Unlocked.has(p.key)) {
         portalCd = 1.5;
-        hudMsg(`🔒 STORE 32 IS CLOSED · OPENS AT ${S32_OPEN} AM · ${matchMedia("(pointer:coarse)").matches ? "🔓" : "B"} TO PICK THE LOCK`, 2200);
+        hudMsg(`🔒 ${s32Name(p).toUpperCase()} IS CLOSED · OPENS AT ${S32_OPEN} AM · ${matchMedia("(pointer:coarse)").matches ? "🔓" : "B"} TO PICK THE LOCK`, 2200);
         return;
       }
       portalCd = 1;
@@ -69682,6 +69845,79 @@ var GROCERIES = [
   { id: "ptowels", name: "Paper Towels", price: 30, kind: "use", icon: "🧻", place: "clean", shape: "roll", col: "#f7f7f5", use: "Wiped everything down" },
   { id: "sponge", name: "Sponges", price: 15, kind: "use", icon: "🧽", place: "clean", shape: "block", col: "#f2d43a", col2: "#3c8a3a", use: "Scrubbed the sink" }
 ];
+GROCERIES.push(
+  { id: "macncheese", name: "Mac & Cheese", price: 40, kind: "food", hp: 16, bites: 4, icon: "🧀", place: "pantry", shape: "box", col: "#2f6fd1", col2: "#f2b632", desc: "+16 health", rg: "us" },
+  { id: "rootbeer", name: "Root Beer", price: 30, kind: "drink", hp: 4, boost: 0.2, icon: "🥤", place: "pantry", shape: "can", col: "#5a2e14", col2: "#f4f1ea", desc: "Refills a little nitrous", rg: "us" },
+  { id: "muesli", name: "Muesli", price: 45, kind: "food", hp: 12, bites: 4, icon: "🥣", place: "pantry", shape: "box", col: "#7bc043", col2: "#f4f1ea", desc: "+12 health", rg: "eu" },
+  { id: "sparkling", name: "Sparkling Water", price: 20, kind: "drink", hp: 5, icon: "💧", place: "pantry", shape: "bottle", col: "#8fd3f4", desc: "+5 health", rg: "eu" },
+  { id: "hazel", name: "Hazelnut Spread", price: 50, kind: "food", hp: 12, icon: "🌰", place: "pantry", shape: "jar", col: "#5a2e14", col2: "#f4f1ea", desc: "+12 health", rg: "eu" },
+  { id: "brezel", name: "Brezel", price: 20, kind: "food", hp: 9, bites: 3, icon: "🥨", place: "pantry", shape: "loaf", col: "#8a4a1c", desc: "+9 health", rg: "de at ch li" },
+  { id: "bratwurst", name: "Bratwurst", price: 55, kind: "food", hp: 20, bites: 3, icon: "🌭", place: "fridge", shape: "block", col: "#c98a5a", desc: "+20 health", rg: "de at ch li" },
+  { id: "quark", name: "Quark", price: 30, kind: "food", hp: 9, icon: "🍶", place: "fridge", shape: "tub", col: "#f7f7f2", col2: "#2f6fd1", desc: "+9 health", rg: "de at ch li" },
+  { id: "sauerkraut", name: "Sauerkraut", price: 30, kind: "food", hp: 8, icon: "🥬", place: "pantry", shape: "jar", col: "#d9d48a", col2: "#2e8b3a", desc: "+8 health", rg: "de at ch li" },
+  { id: "schorle", name: "Apfelschorle", price: 25, kind: "drink", hp: 5, boost: 0.1, icon: "🧃", place: "fridge", shape: "bottle", col: "#e8b04a", desc: "+5 health, a little nitrous", rg: "de at ch li" },
+  { id: "pierogi", name: "Pierogi", price: 50, kind: "food", hp: 22, bites: 4, icon: "🥟", place: "freezer", shape: "bag", col: "#f4f1ea", col2: "#c8253a", desc: "+22 health", rg: "pl" },
+  { id: "kielbasa", name: "Kiełbasa", price: 55, kind: "food", hp: 20, bites: 4, icon: "🌭", place: "fridge", shape: "block", col: "#9c3b2a", desc: "+20 health", rg: "pl" },
+  { id: "twarog", name: "Twaróg", price: 25, kind: "food", hp: 9, icon: "🧀", place: "fridge", shape: "block", col: "#f7f7f2", col2: "#2f6fd1", desc: "+9 health", rg: "pl" },
+  { id: "paczki", name: "Pączki", price: 35, kind: "food", hp: 10, bites: 2, icon: "🍩", place: "pantry", shape: "box", col: "#d9954a", col2: "#c8253a", desc: "+10 health", rg: "pl" },
+  { id: "kompot", name: "Kompot", price: 25, kind: "drink", hp: 6, icon: "🍒", place: "fridge", shape: "bottle", col: "#a3263a", desc: "+6 health", rg: "pl" },
+  { id: "baguette", name: "Baguette", price: 20, kind: "food", hp: 10, bites: 4, icon: "🥖", place: "pantry", shape: "loaf", col: "#d9a35a", desc: "+10 health", rg: "fr be lu mc" },
+  { id: "brie", name: "Brie", price: 55, kind: "food", hp: 11, icon: "🧀", place: "fridge", shape: "block", col: "#f4ecd8", desc: "+11 health", rg: "fr be lu mc" },
+  { id: "croissant", name: "Croissants", price: 35, kind: "food", hp: 10, bites: 2, icon: "🥐", place: "pantry", shape: "bag", col: "#e3b66a", desc: "+10 health", rg: "fr be lu mc" },
+  { id: "jambon", name: "Jambon de Paris", price: 45, kind: "food", hp: 12, icon: "🥓", place: "fridge", shape: "block", col: "#f2a0a0", desc: "+12 health", rg: "fr be lu mc" },
+  { id: "mozzarella", name: "Mozzarella", price: 35, kind: "food", hp: 10, icon: "🧀", place: "fridge", shape: "tub", col: "#f7f7f2", col2: "#2e8b3a", desc: "+10 health", rg: "it sm va mt" },
+  { id: "prosciutto", name: "Prosciutto", price: 60, kind: "food", hp: 12, icon: "🥓", place: "fridge", shape: "block", col: "#d9737a", desc: "+12 health", rg: "it sm va mt" },
+  { id: "pesto", name: "Pesto", price: 40, kind: "food", hp: 8, icon: "🌿", place: "pantry", shape: "jar", col: "#4c8a2e", col2: "#f4f1ea", desc: "+8 health", rg: "it sm va mt" },
+  { id: "grissini", name: "Grissini", price: 25, kind: "food", hp: 6, bites: 4, icon: "🥖", place: "pantry", shape: "box", col: "#c8253a", col2: "#f4f1ea", desc: "+6 health", rg: "it sm va mt" },
+  { id: "chorizo", name: "Chorizo", price: 50, kind: "food", hp: 16, bites: 3, icon: "🌭", place: "fridge", shape: "block", col: "#b8322a", desc: "+16 health", rg: "es pt ad" },
+  { id: "manchego", name: "Manchego", price: 60, kind: "food", hp: 11, icon: "🧀", place: "fridge", shape: "block", col: "#f0d89a", col2: "#3a2a1a", desc: "+11 health", rg: "es pt ad" },
+  { id: "tortilla", name: "Tortilla Española", price: 45, kind: "food", hp: 20, bites: 4, icon: "🥘", place: "fridge", shape: "flat", col: "#f2c14e", desc: "+20 health", rg: "es pt ad" },
+  { id: "gazpacho", name: "Gazpacho", price: 35, kind: "drink", hp: 8, icon: "🍅", place: "fridge", shape: "carton", col: "#c8253a", col2: "#2e8b3a", desc: "+8 health", rg: "es pt ad" },
+  { id: "beans", name: "Baked Beans", price: 20, kind: "food", hp: 12, icon: "🥫", place: "pantry", shape: "can", col: "#2b7bbf", col2: "#ff8a1f", desc: "+12 health", rg: "gb ie im" },
+  { id: "crumpets", name: "Crumpets", price: 25, kind: "food", hp: 9, bites: 2, icon: "🥞", place: "pantry", shape: "bag", col: "#e3b66a", desc: "+9 health", rg: "gb ie im" },
+  { id: "teabags", name: "Tea Bags", price: 30, kind: "drink", hp: 4, boost: 0.1, icon: "🫖", place: "pantry", shape: "box", col: "#c8253a", col2: "#f4f1ea", desc: "A proper brew", rg: "gb ie im" },
+  { id: "sausroll", name: "Sausage Rolls", price: 35, kind: "food", hp: 16, bites: 3, icon: "🥐", place: "fridge", shape: "flat", col: "#d9a35a", desc: "+16 health", rg: "gb ie im" },
+  { id: "stroop", name: "Stroopwafels", price: 30, kind: "food", hp: 8, bites: 4, icon: "🧇", place: "pantry", shape: "box", col: "#2f6fd1", col2: "#e8b04a", desc: "+8 health", rg: "nl be" },
+  { id: "gouda", name: "Gouda", price: 50, kind: "food", hp: 11, icon: "🧀", place: "fridge", shape: "block", col: "#f2c14e", col2: "#c8253a", desc: "+11 health", rg: "nl be" },
+  { id: "hagelslag", name: "Hagelslag", price: 25, kind: "food", hp: 6, icon: "🍫", place: "pantry", shape: "box", col: "#5a2e14", col2: "#f4f1ea", desc: "+6 health", rg: "nl be" },
+  { id: "knack", name: "Crispbread", price: 25, kind: "food", hp: 8, bites: 4, icon: "🍘", place: "pantry", shape: "box", col: "#d9a35a", col2: "#2f6fd1", desc: "+8 health", rg: "se no dk fi is" },
+  { id: "herring", name: "Pickled Herring", price: 45, kind: "food", hp: 12, icon: "🐟", place: "fridge", shape: "jar", col: "#c9d3d9", col2: "#2f6fd1", desc: "+12 health", rg: "se no dk fi is" },
+  { id: "kanel", name: "Cinnamon Buns", price: 35, kind: "food", hp: 10, bites: 2, icon: "🥯", place: "pantry", shape: "bag", col: "#b8732f", desc: "+10 health", rg: "se no dk fi is" },
+  { id: "lingon", name: "Lingonberry Jam", price: 30, kind: "food", hp: 7, icon: "🫙", place: "pantry", shape: "jar", col: "#a3263a", col2: "#f4f1ea", desc: "+7 health", rg: "se no dk fi is" },
+  { id: "goulash", name: "Goulash", price: 35, kind: "food", hp: 18, icon: "🥫", place: "pantry", shape: "can", col: "#9c3b2a", col2: "#f2c14e", desc: "+18 health", rg: "cz sk hu si hr ro bg rs ba me mk al ua lt lv ee md" },
+  { id: "poppyroll", name: "Poppy Seed Roll", price: 30, kind: "food", hp: 10, bites: 3, icon: "🥮", place: "pantry", shape: "loaf", col: "#3a2a3a", desc: "+10 health", rg: "cz sk hu si hr ro bg rs ba me mk al ua lt lv ee md" },
+  { id: "feta", name: "Feta", price: 45, kind: "food", hp: 10, icon: "🧀", place: "fridge", shape: "block", col: "#f7f7f2", col2: "#2f6fd1", desc: "+10 health", rg: "gr cy" },
+  { id: "olives", name: "Olives", price: 35, kind: "food", hp: 7, icon: "🫒", place: "pantry", shape: "jar", col: "#4c5a2e", col2: "#f4f1ea", desc: "+7 health", rg: "gr cy" },
+  { id: "tzatziki", name: "Tzatziki", price: 30, kind: "food", hp: 8, icon: "🥒", place: "fridge", shape: "tub", col: "#f2f7ee", col2: "#2e8b3a", desc: "+8 health", rg: "gr cy" }
+);
+var EURO = new Set("de at ch li pl fr be lu mc it sm va mt es pt ad gb ie im nl se no dk fi is cz sk hu si hr ro bg rs ba me mk al ua lt lv ee md gr cy eu".split(" "));
+function hereCC() {
+  const h = scrapbook && scrapbook.here;
+  if (h && h.cc) return h.cc;
+  try {
+    const [la, lo] = world.unproj(player.x, player.z);
+    if (la > 34 && la < 72 && lo > -25 && lo < 45) return "eu";
+  } catch {
+  }
+  return "us";
+}
+var US_ONLY = /* @__PURE__ */ new Set(["pbutter", "macncheese", "rootbeer", "deli"]);
+function groceriesFor(chain, cc) {
+  const eu = EURO.has(cc), has = (g, c) => g.rg && g.rg.split(" ").includes(c);
+  return GROCERIES.filter((g) => {
+    if (!g.rg) return eu ? !US_ONLY.has(g.id) && (g.id !== "cheddar" || ["gb", "ie", "im"].includes(cc)) : true;
+    if (g.rg === "us") return !eu;
+    if (g.rg === "eu") return eu;
+    if (eu) return has(g, cc);
+    return chain === "somdis" ? g.id === "brezel" || g.id === "bratwurst" : chain === "bigle" ? g.id === "croissant" || g.id === "stroop" : false;
+  });
+}
+var grocHere = () => {
+  const sp2 = foot ? shopAt(foot.x, foot.z, 0.2) : null;
+  return groceriesFor(sp2 && sp2.p.chain || "store32", hereCC());
+};
+var CHAIN_LOOK = { somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
+var s32Name = (p) => p && p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : "Store 32";
 var GROC_BY = Object.fromEntries(GROCERIES.map((g) => [g.id, g]));
 for (const c of CLOTHES) GROC_BY[c.id] = { id: c.id, name: c.name, icon: "👕", price: c.price, place: "wardrobe", cloth: c };
 var WARD_KEY = "osm.wardrobe.v1";
@@ -69754,7 +69990,8 @@ var bagCount = (bags) => bags.reduce((n, b) => n + b.length, 0);
 function grocBuy(id) {
   const g = GROC_BY[id], s = tillSpot();
   if (!g) return "Not sold here";
-  if (!s || s.p.kind !== "store32") return "Walk up to one of the checkouts at a Store 32";
+  if (!s || s.p.kind !== "store32") return "Walk up to one of the checkouts at a supermarket (Store 32, Somdis or Bigle)";
+  if (!grocHere().some((x) => x.id === id)) return `${s32Name(s.p)} doesn't sell ${g.name} here`;
   let bag = groc.hand[groc.hand.length - 1];
   if (!bag || bag.length >= BAG_CAP) {
     if (groc.hand.length >= BAGS_MAX) return `Your hands are full (${BAGS_MAX} bags) · take them out to your car first`;
@@ -72510,7 +72747,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -75112,6 +75349,7 @@ function placeIcon(kind) {
 }
 function placeLabel(kind, name) {
   if (kind === "mallmart" || name === "Mall Mart") return "Mall Mart";
+  if (/^(Somdis|Bigle|Moonoco)$/.test(name || "")) return name;
   const t2 = placeName[kind] || kind;
   return name && kind !== "fuel" && kind !== "repair" && kind !== "police" && kind !== "bank" ? escapeHtml(t2) : escapeHtml(name ? `${t2} · ${name}` : t2);
 }
@@ -75141,7 +75379,7 @@ function renderPlaces() {
     leafPlaceMk.delete(k);
   }
   for (const [k, p] of want) if (!leafPlaceMk.has(k)) {
-    const m = L.marker([p.la, p.lo], { icon: placeIcon(p.kind), zIndexOffset: p.kind === "garage" ? 600 : 0, keyboard: false }).bindTooltip(p.kind === "garage" ? "🏠 " + escapeHtml(p.name) : placeLabel(p.kind, p.name), { direction: "top", offset: [0, -10] });
+    const m = L.marker([p.la, p.lo], { icon: placeIcon(p.chain || p.kind), zIndexOffset: p.kind === "garage" ? 600 : 0, keyboard: false }).bindTooltip(p.kind === "garage" ? "🏠 " + escapeHtml(p.name) : placeLabel(p.kind, p.name), { direction: "top", offset: [0, -10] });
     m._kind = p.kind;
     m.on("click", () => placePopup(p));
     leafPlaces.addLayer(m);
@@ -75157,7 +75395,7 @@ function placePopup(p) {
   const L = window.L, box5 = document.createElement("div");
   box5.className = "mappop";
   const h = document.createElement("b");
-  h.textContent = p.kind === "garage" ? p.name : (placeName[p.kind] || "") + (p.name && !["wic", "store32", "babka", "blicks", "kclennys", "bq", "pizza"].includes(p.kind) ? ` · ${p.name}` : "");
+  h.textContent = p.kind === "garage" ? p.name : p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : (placeName[p.kind] || "") + (p.name && !["wic", "store32", "babka", "blicks", "kclennys", "bq", "pizza"].includes(p.kind) ? ` · ${p.name}` : "");
   h.className = "pp-title";
   box5.appendChild(h);
   const mk = (txt, cls, fn) => {
@@ -75506,7 +75744,7 @@ function drawMini() {
     for (const p of world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.mm ? "mallmart" : p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.mm ? "mallmart" : p.chain || p.kind] || POI_ICON.fuel;
       c.fillStyle = ic[0];
       c.beginPath();
       c.arc(a, b, 6.5, 0, 7);
@@ -78102,10 +78340,10 @@ var phoneApi = {
     };
     const o = orderSpot(), t2 = !o && tillSpot(), sp2 = !o && foot ? shopAt(foot.x, foot.z, 0.2) : null, k = sp2 && (sp2.p.kind === "babka" || sp2.p.kind === "fuel") ? sp2.p.kind : null;
     if (sp2 && sp2.p.kind === "store32") return {
-      title: "Store 32",
-      color: "#14305f",
-      logo: "32",
-      logoCol: "#ff8a1f",
+      title: s32Name(sp2.p),
+      color: (CHAIN_LOOK[sp2.p.chain] || [0, "#14305f"])[1],
+      logo: (CHAIN_LOOK[sp2.p.chain] || [0, 0, "32"])[2],
+      logoCol: (CHAIN_LOOK[sp2.p.chain] || [0, 0, 0, "#ff8a1f"])[3],
       shop: true,
       where: t2 ? "till" : null,
       score: Math.floor(wallet()),
@@ -78114,7 +78352,10 @@ var phoneApi = {
       serving: !!food.serve,
       menu: [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
     };
-    if (k) return { title: k === "babka" ? "Båbka" : "Gas station shop", color: k === "babka" ? "#6b3a1f" : "#1f5fa8", logo: k === "babka" ? "B" : "⛽", logoCol: "#f3e6cf", shop: true, where: t2 ? "till" : null, score: Math.floor(wallet()), menu: SHOP_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: 0, serving: !!food.serve };
+    if (k) {
+      const mo = k === "fuel" && sp2.p.chain === "moonoco";
+      return { title: k === "babka" ? "Båbka" : mo ? "Moonoco shop" : "Gas station shop", color: k === "babka" ? "#6b3a1f" : mo ? "#141a46" : "#1f5fa8", logo: k === "babka" ? "B" : mo ? "☾" : "⛽", logoCol: mo ? "#ffd86b" : "#f3e6cf", shop: true, where: t2 ? "till" : null, score: Math.floor(wallet()), menu: SHOP_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: 0, serving: !!food.serve };
+    }
     if (o && o.s.p.kind === "pizza") return { title: "Slice Street Pizza", color: "#0e7c47", logo: "🍕", logoCol: "#ffffff", where: o.type, score: Math.floor(wallet()), menu: PIZZA_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
     return { where: o ? o.type : null, score: Math.floor(wallet()), menu: WIC_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
   },
@@ -78579,7 +78820,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, vrTest: { grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
