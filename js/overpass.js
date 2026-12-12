@@ -22108,7 +22108,10 @@ function bankLayout(W3, D, casino = false) {
     g.push({ k: "roulette", x: L.rou[0] + 0.4, z: L.rou[1] + 1.45 }, { k: "roulette", x: L.rou[0] + 0.4, z: L.rou[1] - 1.45 });
     L.bj = [3.8, cz + 7];
     ex.push([L.bj[0], L.bj[1] - 0.2, 2.5, 1.3]);
-    g.push({ k: "blackjack", x: L.bj[0], z: L.bj[1] + 1.25 });
+    for (let k = 0; k < 4; k++) {
+      const an = Math.PI * (0.2 + k * 0.2);
+      g.push({ k: "blackjack", seat: k, x: L.bj[0] - Math.cos(an) * 1.75, z: L.bj[1] - 0.6 + Math.sin(an) * 1.75 });
+    }
     L.screen = [W3 / 2 - T3 - 0.06, cz + 7];
     for (const dz of [-2, 0, 2]) {
       const x = W3 / 2 - T3 - 0.6, z = cz + 7 + dz;
@@ -30901,11 +30904,15 @@ function installCasino(PhoneOS2) {
       return;
     }
     if (C2.game === "blackjack") {
-      const J = C2.bj || (C2.bj = { deck: newDeck(), you: [], dlr: [], st: "idle", t: 0 });
-      J.t += 1 / 30;
-      const card = (c, x, y, k) => {
-        const slide = Math.min(1, (J.t - (c.at || 0)) * 4), yy = y - (1 - slide) * 300;
-        this.rr(x, yy, 84, 120, 10);
+      const V = A.bjView ? A.bjView() : null;
+      if (!V || !V.st) {
+        this.wrap("Sitting down at the table…", 60, 300, 420, 26, "#e8f3ec");
+        return;
+      }
+      const T3 = V.st, me = V.seat, mine = me >= 0 ? T3.seats[me] : null;
+      const card = (c, x, y, w2 = 62) => {
+        const h = w2 * 1.42;
+        this.rr(x, y, w2, h, 8);
         g.fillStyle = c.hidden ? "#7a1f2e" : "#fffdf6";
         g.fill();
         g.lineWidth = 2;
@@ -30913,77 +30920,59 @@ function installCasino(PhoneOS2) {
         g.stroke();
         if (!c.hidden) {
           const red = c.s === "♥" || c.s === "♦";
-          this.txt(c.r, x + 12, yy + 32, 28, red ? "#c8253a" : "#111", 70, "left", 900);
-          this.txt(c.s, x + 42, yy + 90, 44, red ? "#c8253a" : "#111", 70, "center", 400);
+          this.txt(c.r, x + 8, y + w2 * 0.42, w2 * 0.34, red ? "#c8253a" : "#111", w2, "left", 900);
+          this.txt(c.s, x + w2 / 2, y + h * 0.82, w2 * 0.5, red ? "#c8253a" : "#111", w2, "center", 400);
         }
       };
-      const deal2 = (h, hid) => {
-        if (J.deck.length < 20) J.deck = newDeck();
-        const c = J.deck.pop();
-        c.at = J.t + h.length * 0.15;
-        if (hid) c.hidden = true;
-        h.push(c);
-        return c;
-      };
-      this.txt(`Dealer${J.st === "idle" ? "" : " · " + handVal(J.dlr)}`, 40, 250, 24, "#cfe8d8", 300, "left", 700);
-      J.dlr.forEach((c, i) => card(c, 40 + i * 92, 270));
-      this.txt(`You${J.st === "idle" ? "" : " · " + handVal(J.you)}`, 40, 450, 24, "#cfe8d8", 300, "left", 700);
-      J.you.forEach((c, i) => card(c, 40 + i * 92, 470));
-      const finish3 = () => {
-        J.dlr.forEach((c) => c.hidden = false);
-        while (handVal(J.dlr) < 17) deal2(J.dlr);
-        const y = handVal(J.you), d = handVal(J.dlr);
-        let w2 = 0, m;
-        if (y > 21) m = "Bust";
-        else if (d > 21 || y > d) {
-          w2 = J.a * 2;
-          m = "You win";
-        } else if (y === d) {
-          w2 = J.a;
-          m = "Push";
-        } else m = "Dealer wins";
-        if (w2) A.casinoWin(w2, "blackjack");
-        C2.msg = w2 > J.a ? `${m} · +$${w2.toLocaleString()}` : m;
-        J.st = "idle";
-        C2.busy = false;
-      };
-      if (J.st === "idle") {
-        chips(640);
-        this.btn(120, 760, 300, 110, `DEAL · $${C2.bet}`, () => {
-          if (!stake(C2.bet)) return;
-          J.a = C2.bet;
-          J.you = [];
-          J.dlr = [];
-          J.t = 0;
-          deal2(J.you);
-          deal2(J.dlr);
-          deal2(J.you);
-          deal2(J.dlr, true);
-          J.st = "play";
-          C2.busy = true;
-          C2.msg = "";
-          if (handVal(J.you) === 21) {
-            J.dlr.forEach((c) => c.hidden = false);
-            const p = handVal(J.dlr) === 21 ? J.a : Math.floor(J.a * 2.5);
-            A.casinoWin(p, "blackjack");
-            C2.msg = p > J.a ? `BLACKJACK! +$${p.toLocaleString()}` : "Push";
-            J.st = "idle";
-            C2.busy = false;
-          }
-        }, "#c8253a", 34);
-      } else {
-        this.btn(30, 680, 150, 90, "HIT", () => {
-          deal2(J.you);
-          if (handVal(J.you) > 21) finish3();
-        }, "#2f6fd1", 30);
-        this.btn(195, 680, 150, 90, "STAND", finish3, "#c8253a", 30);
-        this.btn(360, 680, 150, 90, "DOUBLE", () => {
-          if (J.you.length !== 2 || !stake(J.a)) return;
-          J.a *= 2;
-          deal2(J.you);
-          finish3();
-        }, "#7a4fd1", 26, J.you.length === 2);
+      const dv = handVal(T3.dealer);
+      this.txt(`Dealer${T3.dealer.length ? " · " + dv : ""}`, 30, 240, 24, "#cfe8d8", 300, "left", 800);
+      T3.dealer.forEach((c, i) => card(c, 30 + i * 70, 252));
+      const status = T3.phase === "idle" ? "Place a bet to start a hand" : T3.phase === "bet" ? `Bets close in ${T3.t} s` : T3.phase === "play" ? T3.turn === me ? `Your turn · ${T3.t} s` : `${T3.seats[T3.turn] ? T3.seats[T3.turn].name : ""}'s turn` : T3.phase === "dealer" ? "Dealer plays" : "Paying out";
+      this.txt(status, SW - 30, 240, 22, T3.turn === me && T3.phase === "play" ? "#ffd86b" : "#fff", 300, "right", 800);
+      T3.seats.forEach((s, i) => {
+        const y = 370 + i * 122;
+        this.rr(20, y, 500, 112, 18);
+        g.fillStyle = s ? i === T3.turn && T3.phase === "play" ? "rgba(255,216,107,.22)" : "rgba(0,0,0,.32)" : "rgba(0,0,0,.15)";
+        g.fill();
+        if (i === me) {
+          g.lineWidth = 3;
+          g.strokeStyle = "#f3d37a";
+          g.stroke();
+        }
+        if (!s) {
+          this.txt(`Seat ${i + 1} · empty`, 40, y + 64, 22, "rgba(255,255,255,.4)", 300, "left", 600);
+          return;
+        }
+        this.txt((i === me ? "You" : s.name) + (s.bet ? ` · $${s.bet.toLocaleString()}` : ""), 36, y + 32, 22, "#fff", 250, "left", 800);
+        const v = s.hand.length ? handVal(s.hand) : null;
+        this.txt(s.res && T3.phase === "pay" ? `${s.res}${s.win ? " +$" + s.win.toLocaleString() : ""}` : v != null ? `${v}${s.st === "bust" ? " BUST" : s.st === "bj" ? " BLACKJACK" : ""}` : s.bet ? "In" : "Watching", 36, y + 66, 21, s.st === "bust" ? "#ff8a8a" : "#ffd86b", 230, "left", 700);
+        s.hand.forEach((c, k) => card(c, 270 + k * 46, y + 18, 52));
+      });
+      const y0 = 870;
+      if (me < 0) {
+        this.txt("The table is full: watch, or wait for a seat", SW / 2, y0 + 50, 22, "#fff", 500, "center", 700);
+        return;
       }
+      if ((T3.phase === "idle" || T3.phase === "bet") && !mine.bet) {
+        chips(y0 - 90);
+        this.btn(130, y0, 280, 92, `BET $${C2.bet.toLocaleString()}`, () => {
+          if (A.score() < C2.bet) {
+            C2.msg = "You haven't got that much";
+            return;
+          }
+          A.bjBet(C2.bet);
+        }, "#c8253a", 30);
+      } else if (T3.phase === "play" && T3.turn === me) {
+        this.btn(30, y0, 150, 92, "HIT", () => A.bjAct("hit"), "#2f6fd1", 30);
+        this.btn(195, y0, 150, 92, "STAND", () => A.bjAct("stand"), "#c8253a", 30);
+        this.btn(360, y0, 150, 92, "DOUBLE", () => {
+          if (A.score() < mine.bet) {
+            C2.msg = "Can't cover the double";
+            return;
+          }
+          A.bjAct("double");
+        }, "#7a4fd1", 26, mine.hand.length === 2);
+      } else this.txt(mine.bet ? "Good luck!" : "Next hand soon…", SW / 2, y0 + 50, 24, "#cfe8d8", 500, "center", 700);
       return;
     }
     if (C2.game === "race") {
@@ -31127,6 +31116,241 @@ function drawRaceScreen(m, now = Date.now()) {
     }
   }
   t2.needsUpdate = true;
+}
+var SU = { s: "♠", h: "♥", d: "♦", c: "♣" };
+var SUR = { "♠": "s", "♥": "h", "♦": "d", "♣": "c" };
+var cardCode = (c) => (c.r === "10" ? "T" : c.r) + SUR[c.s];
+var cardOf = (k) => k === "??" ? { hidden: true, r: "", s: "" } : { r: k[0] === "T" ? "10" : k[0], s: SU[k[1]] };
+var BJ_SEATS = 4;
+var BJTable = class {
+  constructor(key2) {
+    this.key = key2;
+    this.seats = Array(BJ_SEATS).fill(null);
+    this.dealer = [];
+    this.phase = "idle";
+    this.t = 0;
+    this.turn = -1;
+    this.deck = newDeck();
+    this.round = 1;
+    this.ver = 1;
+    this.dt = 0;
+  }
+  seated() {
+    return this.seats.filter(Boolean);
+  }
+  sit(id, name, want = -1) {
+    let i = this.seats.findIndex((s) => s && s.id === id);
+    if (i >= 0) return i;
+    if (want >= 0 && want < BJ_SEATS && !this.seats[want]) i = want;
+    else i = this.seats.findIndex((s) => !s);
+    if (i < 0) return -1;
+    this.seats[i] = { id, name: String(name || "Player").slice(0, 16), bet: 0, hand: [], st: "wait", win: 0, dbl: false };
+    this.ver++;
+    return i;
+  }
+  leave(id) {
+    const i = this.seats.findIndex((s) => s && s.id === id);
+    if (i < 0) return;
+    this.seats[i] = null;
+    if (this.turn === i) this.next();
+    this.ver++;
+    if (!this.seated().length) this.reset();
+  }
+  reset() {
+    this.phase = "idle";
+    this.dealer = [];
+    this.turn = -1;
+    for (const s of this.seats) if (s) Object.assign(s, { bet: 0, hand: [], st: "wait", win: 0, dbl: false });
+    this.ver++;
+  }
+  card() {
+    if (this.deck.length < 30) this.deck = newDeck();
+    return this.deck.pop();
+  }
+  bet(id, a) {
+    const s = this.seats.find((q) => q && q.id === id);
+    a = Math.max(10, Math.min(5e4, a | 0));
+    if (!s || s.bet || !(this.phase === "idle" || this.phase === "bet")) return false;
+    s.bet = a;
+    s.st = "in";
+    if (this.phase === "idle") {
+      this.phase = "bet";
+      this.t = 12;
+    }
+    this.ver++;
+    return true;
+  }
+  act(id, a) {
+    const s = this.seats[this.turn];
+    if (this.phase !== "play" || !s || s.id !== id) return false;
+    if (a === "hit") {
+      s.hand.push(this.card());
+      if (handVal(s.hand) > 21) {
+        s.st = "bust";
+        this.next();
+      } else if (handVal(s.hand) === 21) {
+        s.st = "stand";
+        this.next();
+      }
+    } else if (a === "stand") {
+      s.st = "stand";
+      this.next();
+    } else if (a === "double" && s.hand.length === 2) {
+      s.dbl = true;
+      s.bet *= 2;
+      s.hand.push(this.card());
+      s.st = handVal(s.hand) > 21 ? "bust" : "stand";
+      this.next();
+    } else return false;
+    this.ver++;
+    return true;
+  }
+  next() {
+    for (let i = this.turn + 1; i < BJ_SEATS; i++) {
+      const s = this.seats[i];
+      if (s && s.st === "play") {
+        this.turn = i;
+        this.t = 25;
+        return;
+      }
+    }
+    this.turn = -1;
+    this.phase = "dealer";
+    this.t = 0.9;
+    this.dealer.forEach((c) => c.hidden = false);
+  }
+  step(dt) {
+    if (this.phase === "idle") return;
+    this.t -= dt;
+    if (this.phase === "bet") {
+      const ss2 = this.seated();
+      if (this.t <= 0 || ss2.length && ss2.every((s) => s.bet)) this.deal();
+    } else if (this.phase === "play") {
+      if (this.t <= 0) {
+        const s = this.seats[this.turn];
+        if (s) s.st = "stand";
+        this.next();
+        this.ver++;
+      }
+    } else if (this.phase === "dealer") {
+      if (this.t <= 0) {
+        const live = this.seats.some((s) => s && s.bet && s.st === "stand");
+        if (live && handVal(this.dealer) < 17) {
+          this.dealer.push(this.card());
+          this.t = 0.9;
+          this.ver++;
+        } else this.payout();
+      }
+    } else if (this.phase === "pay") {
+      if (this.t <= 0) {
+        this.round++;
+        this.reset();
+      }
+    }
+  }
+  deal() {
+    const ins = this.seats.filter((s) => s && s.bet);
+    if (!ins.length) {
+      this.reset();
+      return;
+    }
+    this.dealer = [this.card(), Object.assign(this.card(), { hidden: true })];
+    for (const s of ins) {
+      s.hand = [this.card(), this.card()];
+      s.st = handVal(s.hand) === 21 ? "bj" : "play";
+    }
+    for (const s of this.seats) if (s && !s.bet) s.st = "wait";
+    const up = handVal([this.dealer[0]]);
+    if ((up === 10 || up === 11) && handVal(this.dealer) === 21) {
+      this.dealer[1].hidden = false;
+      this.phase = "dealer";
+      this.turn = -1;
+      this.t = 1.2;
+      this.ver++;
+      return;
+    }
+    this.phase = "play";
+    this.turn = -1;
+    this.next();
+    if (this.phase === "dealer") this.t = 0.9;
+    this.ver++;
+  }
+  payout() {
+    this.dealer.forEach((c) => c.hidden = false);
+    const d = handVal(this.dealer), dbj = d === 21 && this.dealer.length === 2;
+    for (const s of this.seats) {
+      if (!s || !s.bet) continue;
+      const v = handVal(s.hand);
+      if (s.st === "bj") {
+        s.win = dbj ? s.bet : Math.floor(s.bet * 2.5);
+        s.res = dbj ? "Push" : "Blackjack!";
+      } else if (s.st === "bust") {
+        s.win = 0;
+        s.res = "Bust";
+      } else if (dbj) {
+        s.win = 0;
+        s.res = "Dealer blackjack";
+      } else if (d > 21 || v > d) {
+        s.win = s.bet * 2;
+        s.res = "Win";
+      } else if (v === d) {
+        s.win = s.bet;
+        s.res = "Push";
+      } else {
+        s.win = 0;
+        s.res = "Lose";
+      }
+    }
+    this.phase = "pay";
+    this.t = 7;
+    this.ver++;
+  }
+  // what everyone's game needs to show it (the dealer's hole card stays face down until the dealer plays)
+  pack() {
+    return JSON.stringify({ v: this.ver, r: this.round, p: this.phase, t: Math.max(0, Math.ceil(this.t)), u: this.turn, d: this.dealer.map((c) => c.hidden ? "??" : cardCode(c)), s: this.seats.map((s) => s ? [s.id, s.name, s.bet, s.hand.map(cardCode).join(""), s.st, s.win, s.res || "", s.dbl ? 1 : 0] : 0) });
+  }
+};
+function unpackBJ(j) {
+  const o = JSON.parse(j), hand = (h) => (String(h || "").match(/../g) || []).map(cardOf);
+  return { ver: o.v | 0, round: o.r | 0, phase: String(o.p), t: +o.t || 0, turn: o.u | 0, dealer: (o.d || []).map(cardOf), seats: (o.s || []).slice(0, BJ_SEATS).map((s) => Array.isArray(s) ? { id: String(s[0]), name: String(s[1]), bet: +s[2] || 0, hand: hand(s[3]), st: String(s[4]), win: +s[5] || 0, res: String(s[6] || ""), dbl: !!s[7] } : null) };
+}
+var CARD_TEX = /* @__PURE__ */ new Map();
+function cardTexture(c) {
+  const k = c.hidden ? "??" : c.r + c.s;
+  if (CARD_TEX.has(k)) return CARD_TEX.get(k);
+  const cv = document.createElement("canvas");
+  cv.width = 96;
+  cv.height = 136;
+  const x = cv.getContext("2d");
+  x.fillStyle = c.hidden ? "#7a1f2e" : "#fffdf6";
+  x.beginPath();
+  x.roundRect(2, 2, 92, 132, 10);
+  x.fill();
+  x.lineWidth = 3;
+  x.strokeStyle = c.hidden ? "#f3d37a" : "#555";
+  x.stroke();
+  if (c.hidden) {
+    x.strokeStyle = "rgba(243,211,122,.6)";
+    for (let i = -136; i < 136; i += 14) {
+      x.beginPath();
+      x.moveTo(i, 0);
+      x.lineTo(i + 136, 136);
+      x.stroke();
+    }
+  } else {
+    const red = c.s === "♥" || c.s === "♦";
+    x.fillStyle = red ? "#c8253a" : "#111";
+    x.font = `900 34px ${F}`;
+    x.textAlign = "left";
+    x.fillText(c.r, 10, 38);
+    x.font = `56px ${F}`;
+    x.textAlign = "center";
+    x.fillText(c.s, 48, 108);
+  }
+  const t2 = new THREE26.CanvasTexture(cv);
+  t2.colorSpace = THREE26.SRGBColorSpace;
+  CARD_TEX.set(k, t2);
+  return t2;
 }
 
 // js/world.js
@@ -35019,8 +35243,11 @@ var World = class {
       t2.meshes.push(sc2);
       cas = { wheel: wh, screen: sc2, games: L.games.map((g) => {
         const [gx2, gz2] = toW(g.x, g.z);
-        return { k: g.k, x: gx2, z: gz2 };
-      }) };
+        return { k: g.k, seat: g.seat, x: gx2, z: gz2 };
+      }), bj: (() => {
+        const [a0, b0] = toW(L.bj[0], L.bj[1] - 0.6);
+        return { x: a0, z: b0 };
+      })(), dealerAt: toW(L.bj[0], L.bj[1] - 1.25) };
     }
     this.pois.push({
       key: p.key,
@@ -40076,7 +40303,7 @@ var Net = class {
   // Guests only talk to the host, which relays. The data channel is unreliable, so each message is sent three times and de-duplicated by id.
   cleanMsg(m) {
     if (!m || typeof m !== "object" || typeof m.k !== "string") return null;
-    return { k: m.k.slice(0, 6), id: String(m.id || "").slice(0, 14), seat: (+m.seat || 0) & 7, why: String(m.why || "").slice(0, 12), d: Math.max(0, Math.min(200, (+m.d || 0) | 0)), w: String(m.w || "").slice(0, 8), text: typeof m.text === "string" ? m.text.slice(0, 120) : "", n: typeof m.n === "string" ? m.n.slice(0, 24) : "", u: typeof m.u === "string" && /^https?:\/\//.test(m.u) ? m.u.slice(0, 400) : "", s: typeof m.s === "string" ? m.s.slice(0, 64) : "" };
+    return { k: m.k.slice(0, 6), id: String(m.id || "").slice(0, 14), seat: (+m.seat || 0) & 7, why: String(m.why || "").slice(0, 12), d: Math.max(0, Math.min(200, (+m.d || 0) | 0)), w: String(m.w || "").slice(0, 8), text: typeof m.text === "string" ? m.text.slice(0, 120) : "", n: typeof m.n === "string" ? m.n.slice(0, 24) : "", u: typeof m.u === "string" && /^https?:\/\//.test(m.u) ? m.u.slice(0, 400) : "", s: typeof m.s === "string" ? m.s.slice(0, 64) : "", j: typeof m.j === "string" ? m.j.slice(0, 1200) : "" };
   }
   sendTo(to, m) {
     if (!this.role || !to) return;
@@ -52936,7 +53163,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12d";
+var GAME_VER = "2026.12.12e";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -75545,6 +75772,14 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && (data.m.k === "bjact" || data.m.k === "bjst")) {
+    try {
+      bjMsg(data.from, data.m);
+    } catch (e) {
+      console.warn("[overpass] blackjack", e);
+    }
+    return;
+  }
   if (type === "ride") {
     ride?.onMessage(data);
     return;
@@ -79344,6 +79579,17 @@ var phoneApi = {
   casinoStake: (n) => {
     pay(n);
   },
+  bjView: () => {
+    if (!bjMe) {
+      const sp2 = casinoSpot();
+      if (sp2 && sp2.k === "blackjack") bjSit(sp2.p, sp2.seat ?? -1);
+      else return null;
+    }
+    const V = bjViews.get(bjMe.key), id = bjId();
+    return { st: V || null, seat: V ? V.seats.findIndex((s) => s && s.id === id) : -1 };
+  },
+  bjBet: (a) => bjSend("bet", a),
+  bjAct: (t2) => bjSend(t2),
   casinoWin: (n, game) => {
     W2.score += n;
     hudMsg(`◆ +$${n.toLocaleString()} · ${String(game).toUpperCase()}`, 1800);
@@ -79822,13 +80068,17 @@ function casinoSpot() {
     const d = Math.hypot(g.x - foot.x, g.z - foot.z);
     if (d < bd) {
       bd = d;
-      best = { p, k: g.k };
+      best = { p, k: g.k, seat: g.seat };
     }
   }
   return best;
 }
 function casinoPlay(k) {
   if (!phoneOS) return;
+  if (k === "blackjack") {
+    const sp2 = casinoSpot();
+    if (sp2) bjSit(sp2.p, sp2.seat ?? -1);
+  }
   try {
     phoneOS.casinoOpen(k);
     if (!vr.presenting && phoneScr && !phoneScr.open_) phoneScr.open();
@@ -79878,6 +80128,163 @@ function casinoStep(dt) {
     if (casScrT <= 0 && p.casino.screen && Math.hypot(p.x - here.x, p.z - here.z) < 60) drawRaceScreen(p.casino.screen, now);
   }
   if (casScrT <= 0) casScrT = 0.12;
+}
+var bjTables = /* @__PURE__ */ new Map();
+var bjViews = /* @__PURE__ */ new Map();
+var bjMe = null;
+var bjSendT = 0;
+var bjAuth = () => !net.active || net.role === "host";
+var bjId = () => net.active ? net.myId : "me";
+var bjName = () => {
+  try {
+    return net.me && net.me.name || S.name || "You";
+  } catch {
+    return "You";
+  }
+};
+function bjTable(key2) {
+  let t2 = bjTables.get(key2);
+  if (!t2) bjTables.set(key2, t2 = new BJTable(key2));
+  return t2;
+}
+function bjDo(key2, from, name, type, a) {
+  const T3 = bjTable(key2);
+  if (type === "sit") T3.sit(from, name, a | 0);
+  else if (type === "leave") T3.leave(from);
+  else if (type === "bet") T3.bet(from, a | 0);
+  else T3.act(from, type);
+  bjViews.set(key2, unpackBJ(T3.pack()));
+}
+function bjSend(type, a = 0) {
+  const k = bjMe && bjMe.key;
+  if (!k) return;
+  if (bjAuth()) bjDo(k, bjId(), bjName(), type, a);
+  else if (net.hostId) net.sendTo(net.hostId, { k: "bjact", s: `${k}|${type}|${a}`.slice(0, 64), n: bjName().slice(0, 24) });
+}
+function bjSit(p, seat) {
+  if (bjMe && bjMe.key !== p.key) bjSend("leave");
+  bjMe = { key: p.key, p, paid: -1, took: -1, dbl: -1 };
+  if (!bjAuth()) bjViews.delete(p.key);
+  bjSend("sit", seat);
+}
+function bjLeave() {
+  if (!bjMe) return;
+  bjSend("leave");
+  bjMe = null;
+}
+function bjMsg(from, m) {
+  if (m.k === "bjact" && bjAuth()) {
+    const [key2, type, a] = String(m.s || "").split("|");
+    if (!key2) return;
+    bjDo(key2, from, m.n || "Player", type, +a || 0);
+    bjSendT = 0;
+  } else if (m.k === "bjst" && m.j) {
+    const k = String(m.s || ""), v = unpackBJ(m.j), o = bjViews.get(k);
+    if (!o || v.ver >= o.ver) bjViews.set(k, v);
+  }
+}
+function bjStep(dt) {
+  if (bjAuth()) {
+    bjSendT -= dt;
+    const send = bjSendT <= 0;
+    if (send) bjSendT = 0.4;
+    for (const [key2, T3] of bjTables) {
+      const v0 = T3.ver;
+      T3.step(dt);
+      if (!T3.seated().length) {
+        bjTables.delete(key2);
+        bjViews.delete(key2);
+        continue;
+      }
+      if (T3.ver !== v0 || send || !bjViews.has(key2)) {
+        const j = T3.pack();
+        bjViews.set(key2, unpackBJ(j));
+        if (net.active && (send || T3.ver !== v0)) {
+          for (const id of net.players.keys()) if (id !== net.myId) net.sendTo(id, { k: "bjst", s: key2.slice(0, 64), j });
+        }
+      }
+    }
+  }
+  if (bjMe) {
+    const V = bjViews.get(bjMe.key), id = bjId(), i = V ? V.seats.findIndex((s) => s && s.id === id) : -1, me = i >= 0 ? V.seats[i] : null;
+    if (me) {
+      const rk = V.round;
+      if (me.bet && bjMe.took !== rk) {
+        bjMe.took = rk;
+        pay(me.dbl ? me.bet / 2 : me.bet);
+      }
+      if (me.dbl && bjMe.dbl !== rk) {
+        bjMe.dbl = rk;
+        pay(me.bet / 2);
+      }
+      if (V.phase === "pay" && bjMe.paid !== rk) {
+        bjMe.paid = rk;
+        if (me.win > 0) {
+          W2.score += me.win;
+          hudMsg(`🃏 ${me.res.toUpperCase()} · +$${me.win.toLocaleString()}`, 2e3);
+          try {
+            Audio2.chime(me.win > me.bet * 2 ? 12 : 8);
+          } catch {
+          }
+          if (me.win >= 2e3) casinoTell({ k: "cwin", s: `blackjack:${me.win}` });
+        } else hudMsg(`🃏 ${me.res.toUpperCase()}`, 1600);
+      }
+    }
+    const p = bjMe.p, cs = casinoIn();
+    if (!foot || !cs || cs.key !== bjMe.key || p.casino && Math.hypot(p.casino.bj.x - foot.x, p.casino.bj.z - foot.z) > 5) bjLeave();
+  }
+  const here = foot || player;
+  for (const p of world.pois) {
+    if (!p.casino || !p.casino.bj) continue;
+    const C2 = p.casino, near = Math.abs(p.x - here.x) < 70 && Math.abs(p.z - here.z) < 70;
+    if (near && !C2.dealer) {
+      const o = ownerSprite((p.x * 3 + p.z * 11 | 0) + 77);
+      if (o) {
+        C2.dealer = o.sp;
+        const [dx, dz] = C2.dealerAt;
+        o.sp.position.set(dx, (p.y || 0) + 0.04, dz);
+        if (o.sp.userData.pu) {
+          o.sp.userData.pu.face = o.sp.userData.pu.yaw = Math.atan2(C2.bj.x - dx, C2.bj.z - dz);
+          o.sp.userData.pu.first = true;
+        }
+      }
+    } else if (!near && C2.dealer) {
+      scene.remove(C2.dealer);
+      try {
+        C2.dealer.material.dispose();
+      } catch {
+      }
+      C2.dealer = null;
+    }
+    if (!near) continue;
+    const V = bjViews.get(p.key), sig = V ? JSON.stringify([V.dealer.map((c) => c.r + c.s + (c.hidden ? "h" : "")), V.seats.map((s) => s && s.hand.map((c) => c.r + c.s).join(""))]) : "";
+    if (sig === C2.cardSig) continue;
+    C2.cardSig = sig;
+    if (C2.cards) {
+      scene.remove(C2.cards);
+      C2.cards.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+      });
+      C2.cards = null;
+    }
+    if (!V) continue;
+    const g = new THREE71.Group(), geo3 = new THREE71.PlaneGeometry(0.1, 0.14).rotateX(-Math.PI / 2), c0 = Math.cos(p.yaw), s0 = Math.sin(p.yaw), tw = (lx, lz) => [C2.bj.x + lx * c0 + lz * s0, C2.bj.z - lx * s0 + lz * c0];
+    const lay = (cards, lx, lz) => cards.forEach((cd, k) => {
+      const m = new THREE71.Mesh(geo3, new THREE71.MeshBasicMaterial({ map: cardTexture(cd) }));
+      const [wx, wz] = tw(lx + k * 0.06, lz + k * 0.015);
+      m.position.set(wx, (p.y || 0) + 0.915 + k * 1e-3, wz);
+      m.rotation.y = p.yaw;
+      g.add(m);
+    });
+    lay(V.dealer, -0.08, 0.5);
+    V.seats.forEach((s, i) => {
+      if (!s || !s.hand.length) return;
+      const an = Math.PI * (0.2 + i * 0.2);
+      lay(s.hand, -Math.cos(an) * 0.88 - 0.04, Math.sin(an) * 0.88);
+    });
+    scene.add(g);
+    C2.cards = g;
+  }
 }
 var pcHere = () => foot && !foot.anim && !foot.room && garage && garage.pcNear ? garage.pcNear(foot.x, foot.z, foot.y) : null;
 function pcOpen() {
@@ -79966,6 +80373,7 @@ function pcVRStep(dt, vrOn) {
 function phoneStep(dt) {
   if (mode === "world") try {
     casinoStep(dt);
+    bjStep(dt);
   } catch (e) {
     if (!W2.casErr) {
       W2.casErr = 1;
@@ -80121,7 +80529,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, vrTest: { bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
