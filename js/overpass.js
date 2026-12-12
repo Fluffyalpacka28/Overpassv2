@@ -34594,8 +34594,24 @@ var World = class {
         cz += vz * 2.5;
       }
       yaw = Math.atan2(-vx, -vz);
-    } else if (this.onRoad(cx, cz, 1)) return null;
+    } else if (this.onRoad(cx, cz, 1)) {
+      const f = this.freeSpot(cx, cz);
+      if (!f) return null;
+      cx = f[0];
+      cz = f[1];
+    }
     return { x: cx, z: cz, yaw };
+  }
+  // the nearest ground within ~90 m that isn't road or water (a shop pin dropped on a car-park lane, say)
+  freeSpot(x, z, R5 = 90) {
+    for (let r = 3; r <= R5; r += 3) {
+      const n = Math.max(8, Math.round(r * 0.8));
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (!this.onRoad(px, pz, 1.5) && !this.water.inside(px, pz)) return [px, pz];
+      }
+    }
+    return null;
   }
   standSpot(p) {
     const near = this.nearRoad(p.x, p.z);
@@ -34747,7 +34763,10 @@ var World = class {
         }
         yaw = Math.atan2(-vx, -vz);
       } else if (this.onRoad(cx, cz, 1)) {
-        return;
+        const f = this.freeSpot(cx, cz);
+        if (!f) return;
+        cx = f[0];
+        cz = f[1];
       }
       if (p.kind === "kclennys") {
         const Wk = p.mall ? 64 : 56, Dk = p.mall ? 52 : 44, ok = (x, z, yw) => {
@@ -53886,7 +53905,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12p";
+var GAME_VER = "2026.12.12q";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -81310,51 +81329,7 @@ function pcVRStep(dt, vrOn) {
   pcOS.update(dt);
   return true;
 }
-var mapChkT = 4;
-var mapChkEl = null;
-var mapChkShut = "";
-function mapCheckStep(dt) {
-  if ((mapChkT -= dt) > 0 || mode !== "world") return;
-  mapChkT = 5;
-  const h = foot || player;
-  let txt = "";
-  try {
-    txt = world.storeReport(h.x, h.z);
-  } catch (e) {
-    txt = "check failed: " + e.message;
-  }
-  const near = /(^|\| )\S+ "[^"]*" \S+ ([0-9]{1,3}) m: (NOT|built but)/.test(txt);
-  if (!near || mapChkShut === txt) {
-    if (mapChkEl && !near) mapChkEl.style.display = "none";
-    return;
-  }
-  if (!mapChkEl) {
-    mapChkEl = document.createElement("div");
-    mapChkEl.style.cssText = "position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9500;width:min(560px,92vw);background:#1c2230;color:#fff;border:2px solid #ffb02e;border-radius:14px;padding:10px 12px;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)";
-    mapChkEl.innerHTML = `<b>🔧 Map check: a store here didn't get built</b><div data-t style="margin:6px 0;user-select:text;-webkit-user-select:text;word-break:break-word"></div><button data-c style="padding:6px 12px;border:0;border-radius:8px;background:#3d7bff;color:#fff;font-weight:700">Copy</button> <button data-x style="padding:6px 12px;border:0;border-radius:8px;background:#3a4256;color:#fff">Close</button>`;
-    document.body.appendChild(mapChkEl);
-    for (const ev of ["pointerdown", "touchstart"]) mapChkEl.addEventListener(ev, (e) => e.stopPropagation());
-    mapChkEl.querySelector("[data-x]").onclick = () => {
-      mapChkShut = mapChkEl.querySelector("[data-t]").textContent;
-      mapChkEl.style.display = "none";
-    };
-    mapChkEl.querySelector("[data-c]").onclick = () => {
-      const t2 = mapChkEl.querySelector("[data-t]").textContent;
-      try {
-        navigator.clipboard.writeText(t2);
-        hudMsg("📋 COPIED", 1200);
-      } catch {
-      }
-    };
-  }
-  mapChkEl.querySelector("[data-t]").textContent = "v" + GAME_VER + " · " + txt;
-  mapChkEl.style.display = "block";
-}
 function phoneStep(dt) {
-  try {
-    mapCheckStep(dt);
-  } catch {
-  }
   if (mode === "world") try {
     casinoStep(dt);
     bjStep(dt);
