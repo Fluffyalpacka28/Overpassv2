@@ -82,7 +82,7 @@ function kit(root) {
     parent.add(g);
     return g;
   };
-  const box5 = (w2, h, d) => new THREE2.BoxGeometry(w2, h, d);
+  const box6 = (w2, h, d) => new THREE2.BoxGeometry(w2, h, d);
   const shape2 = (pts) => {
     const sh = new THREE2.Shape();
     sh.moveTo(...pts[0]);
@@ -91,7 +91,7 @@ function kit(root) {
     return sh;
   };
   const ext = (sh, depth, bev, segs = 2) => new THREE2.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: segs });
-  return { add: add2, grp, box: box5, shape: shape2, ext };
+  return { add: add2, grp, box: box6, shape: shape2, ext };
 }
 function mergeStatic(root) {
   root.updateMatrixWorld(true);
@@ -128,26 +128,26 @@ function mergeStatic(root) {
 function buildJet() {
   const M2 = palette(0.55), root = new THREE2.Group();
   root.name = "Falcon_X9_Stealth_Jet";
-  const { add: add2, grp, box: box5, shape: shape2, ext } = kit(root);
+  const { add: add2, grp, box: box6, shape: shape2, ext } = kit(root);
   const fuse = new THREE2.LatheGeometry(V2([[0, -3.25], [0.22, -3.1], [0.46, -2.35], [0.62, -1.25], [0.68, -0.1], [0.64, 0.95], [0.5, 1.85], [0.32, 2.55], [0.13, 3.12], [0, 3.38]]), 36);
   fuse.rotateX(Math.PI / 2);
   fuse.scale(1.24, 0.72, 1);
   add2(fuse, M2.hull);
   add2(new THREE2.ConeGeometry(0.28, 0.95, 24), M2.carbon, [0, -0.02, 2.95], [Math.PI / 2, 0, 0], [1.18, 1, 0.78]);
   add2(new THREE2.CylinderGeometry(8e-3, 0.024, 0.48, 12), M2.ti, [0, -0.02, 3.62], [Math.PI / 2, 0, 0]);
-  add2(box5(0.56, 0.24, 3.25), M2.armor, [0, 0.44, -0.65]);
-  add2(box5(0.22, 0.04, 0.42), M2.amber, [0, 0.565, -0.25]);
+  add2(box6(0.56, 0.24, 3.25), M2.armor, [0, 0.44, -0.65]);
+  add2(box6(0.22, 0.04, 0.42), M2.amber, [0, 0.565, -0.25]);
   for (const s of [-1, 1]) {
     const g = ext(shape2([[0, 0], [s * 0.58, -1.65], [0, -1.75]]), 0.07, 0.02);
     g.rotateX(Math.PI / 2);
     add2(g, M2.armor, [s * 0.42, 0.06, 1.85]);
   }
-  add2(box5(0.5, 0.22, 1.5), M2.carbon, [0, 0.37, 1.04]);
-  add2(box5(0.54, 0.04, 1.54), M2.armor, [0, 0.47, 1.04]);
+  add2(box6(0.5, 0.22, 1.5), M2.carbon, [0, 0.37, 1.04]);
+  add2(box6(0.54, 0.04, 1.54), M2.armor, [0, 0.47, 1.04]);
   const seat = grp([0, 0.46, 0.84]);
-  add2(box5(0.24, 0.06, 0.24), M2.carbon, [0, 0.02, 0.06], null, null, seat);
-  add2(box5(0.24, 0.22, 0.08), M2.armor, [0, 0.11, -0.04], [-0.22, 0, 0], null, seat);
-  add2(box5(0.15, 0.075, 0.09), M2.amber, [0, 0.235, -0.075], [-0.22, 0, 0], null, seat);
+  add2(box6(0.24, 0.06, 0.24), M2.carbon, [0, 0.02, 0.06], null, null, seat);
+  add2(box6(0.24, 0.22, 0.08), M2.armor, [0, 0.11, -0.04], [-0.22, 0, 0], null, seat);
+  add2(box6(0.15, 0.075, 0.09), M2.amber, [0, 0.235, -0.075], [-0.22, 0, 0], null, seat);
   add2(new THREE2.PlaneGeometry(0.2, 0.11), M2.hud, [0, 0.59, 1.44], [-0.38, 0, 0]);
   const can = grp([0, 0.48, 1.86]);
   const cg = new THREE2.SphereGeometry(0.44, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52);
@@ -160,25 +160,25 @@ function buildJet() {
     const wg = ext(shape2([[0, 0], [s * 2.85, -1.65], [s * 2.85, -2.18], [0, -2.05]]), 0.08, 0.025, 3);
     wg.rotateX(Math.PI / 2);
     add2(wg, M2.armor, [s * 0.72, 0.04, 0.35]);
-    add2(box5(0.95, 0.09, 0.14), M2.amber, [s * 2.15, 0, -1.15], [0, s * -0.45, 0]);
-    add2(box5(1.45, 0.035, 0.26), M2.ti, [s * 2.05, 0, -1.89]);
-    add2(box5(0.06, 0.08, 1.05), M2.ti, [s * 3.58, 0, -1.55]);
+    add2(box6(0.95, 0.09, 0.14), M2.amber, [s * 2.15, 0, -1.15], [0, s * -0.45, 0]);
+    add2(box6(1.45, 0.035, 0.26), M2.ti, [s * 2.05, 0, -1.89]);
+    add2(box6(0.06, 0.08, 1.05), M2.ti, [s * 3.58, 0, -1.55]);
     const ms = grp([s * 3.66, 0, -1.48]);
     add2(new THREE2.CylinderGeometry(0.042, 0.042, 1.38, 14), M2.missile, null, [Math.PI / 2, 0, 0], null, ms);
     add2(new THREE2.ConeGeometry(0.042, 0.22, 14), M2.amber, [0, 0, 0.8], [Math.PI / 2, 0, 0], null, ms);
-    for (let f = 0; f < 2; f++) add2(box5(0.22, 0.015, 0.16), M2.carbon, [0, 0, -0.54], [0, 0, f * Math.PI / 2 + Math.PI / 4], null, ms);
+    for (let f = 0; f < 2; f++) add2(box6(0.22, 0.015, 0.16), M2.carbon, [0, 0, -0.54], [0, 0, f * Math.PI / 2 + Math.PI / 4], null, ms);
     add2(new THREE2.SphereGeometry(0.045, 10, 10), s < 0 ? M2.red : M2.green, [s * 3.58, 0.06, -1.05]);
     const vt = grp([s * 0.56, 0.34, -1.55], [0, 0, s * -0.34]);
     const tg = ext(shape2([[0, 0], [1.35, 0], [1.78, 1.18], [1.22, 1.18], [0.22, 0.12]]), 0.065, 0.018);
     tg.rotateY(Math.PI / 2);
     add2(tg, M2.armor, [-0.032, 0, 0], null, null, vt);
-    add2(box5(0.08, 0.11, 0.58), M2.amber, [0, 1.12, -1.48], null, null, vt);
+    add2(box6(0.08, 0.11, 0.58), M2.amber, [0, 1.12, -1.48], null, null, vt);
     const sg = ext(shape2([[0, 0], [s * 1.18, -0.55], [s * 1.18, -0.88], [0, -0.78]]), 0.05, 0.015);
     sg.rotateX(Math.PI / 2);
     add2(sg, M2.hull, [s * 0.68, 0.02, -2.55]);
     const pod = grp([s * 0.44, -0.06, -0.35]);
-    add2(box5(0.46, 0.36, 1.35), M2.hull, [s * 0.16, -0.02, 0.85], [0, 0, s * -0.15], null, pod);
-    add2(box5(0.48, 0.38, 0.08), M2.ti, [s * 0.16, -0.02, 1.52], [0.22, 0, s * -0.15], null, pod);
+    add2(box6(0.46, 0.36, 1.35), M2.hull, [s * 0.16, -0.02, 0.85], [0, 0, s * -0.15], null, pod);
+    add2(box6(0.48, 0.38, 0.08), M2.ti, [s * 0.16, -0.02, 1.52], [0.22, 0, s * -0.15], null, pod);
     add2(new THREE2.CylinderGeometry(0.18, 0.18, 0.06, 20), M2.carbon, [s * 0.16, -0.02, 1.18], [Math.PI / 2, 0, 0], null, pod);
     const fan = grp([s * 0.16, -0.02, 1.24], null, pod);
     fan.name = (s < 0 ? "Port" : "Starboard") + "_Compressor_Fan";
@@ -186,7 +186,7 @@ function buildJet() {
     add2(new THREE2.ConeGeometry(0.055, 0.14, 14), M2.ti, [0, 0, 0.05], [Math.PI / 2, 0, 0], null, fan);
     for (let b = 0; b < 14; b++) {
       const a = b / 14 * Math.PI * 2;
-      add2(box5(0.015, 0.13, 0.06), M2.ti, [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0], [0, 0.55, a], null, fan);
+      add2(box6(0.015, 0.13, 0.06), M2.ti, [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0], [0, 0.55, a], null, fan);
     }
     add2(new THREE2.CylinderGeometry(0.29, 0.23, 0.62, 24, 1, true), M2.ti, [0, 0, -2.68], [Math.PI / 2, 0, 0], null, pod);
     add2(new THREE2.CylinderGeometry(0.24, 0.19, 0.6, 24, 1, true), M2.carbon, [0, 0, -2.68], [Math.PI / 2, 0, 0], null, pod);
@@ -200,20 +200,20 @@ function buildJet() {
 function buildSub() {
   const M2 = palette(0.55), root = new THREE2.Group();
   root.name = "Triton_X9_Jet_Submarine";
-  const { add: add2, grp, box: box5, shape: shape2, ext } = kit(root);
+  const { add: add2, grp, box: box6, shape: shape2, ext } = kit(root);
   const hull = new THREE2.LatheGeometry(V2([[0, -3.15], [0.14, -3.05], [0.32, -2.55], [0.54, -1.75], [0.68, -0.8], [0.74, 0.15], [0.71, 0.95], [0.6, 1.75], [0.42, 2.35], [0.18, 2.72], [0, 2.82]]), 36);
   hull.rotateX(Math.PI / 2);
   hull.scale(1.22, 0.84, 1);
   add2(hull, M2.hull);
-  add2(box5(0.54, 0.28, 3.45), M2.armor, [0, 0.56, -0.35]);
+  add2(box6(0.54, 0.28, 3.45), M2.armor, [0, 0.56, -0.35]);
   const vs = ext(shape2([[0, 0], [1.35, 0], [1.75, 1.05], [1.15, 1.05], [0.25, 0.15]]), 0.08, 0.02, 3);
   vs.rotateY(Math.PI / 2);
   add2(vs, M2.armor, [-0.04, 0.42, -1.35]);
-  add2(box5(0.13, 0.11, 0.62), M2.amber, [0, 1.28, -2.76]);
-  add2(box5(0.42, 0.22, 3.1), M2.carbon, [0, -0.58, 0.15]);
+  add2(box6(0.13, 0.11, 0.62), M2.amber, [0, 1.28, -2.76]);
+  add2(box6(0.42, 0.22, 3.1), M2.carbon, [0, -0.58, 0.15]);
   add2(new THREE2.CylinderGeometry(0.18, 0.24, 0.95, 20), M2.ti, [0, -0.56, 1.65], [Math.PI / 2, 0, 0]);
-  add2(box5(0.58, 0.26, 1.45), M2.carbon, [0, 0.52, 0.95]);
-  add2(box5(0.36, 0.34, 0.42), M2.armor, [0, 0.62, 0.72]);
+  add2(box6(0.58, 0.26, 1.45), M2.carbon, [0, 0.52, 0.95]);
+  add2(box6(0.36, 0.34, 0.42), M2.armor, [0, 0.62, 0.72]);
   add2(new THREE2.PlaneGeometry(0.26, 0.14), M2.hud, [0, 0.76, 1.32], [-0.35, 0, 0]);
   const can = grp([0, 0.6, 1.72]);
   const cg = new THREE2.SphereGeometry(0.46, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52);
@@ -228,11 +228,11 @@ function buildSub() {
     add2(wg, M2.armor, [s * 0.68, 0.02, 0.35]);
     add2(new THREE2.CylinderGeometry(0.055, 0.055, 0.68, 14), M2.ti, [s * 2.63, 0, -0.72], [Math.PI / 2, 0, 0]);
     add2(new THREE2.SphereGeometry(0.058, 12, 12), s < 0 ? M2.red : M2.green, [s * 2.63, 0, -0.36]);
-    add2(box5(0.62, 0.04, 0.28), M2.amber, [s * 0.86, 0.05, 1.57]);
+    add2(box6(0.62, 0.04, 0.28), M2.amber, [s * 0.86, 0.05, 1.57]);
     const af = grp([s * 0.34, -0.14, -2.42], [0, 0, s * -0.45]);
-    add2(box5(0.75, 0.045, 0.38), M2.armor, [s * 0.36, 0, -0.08], null, null, af);
+    add2(box6(0.75, 0.045, 0.38), M2.armor, [s * 0.36, 0, -0.08], null, null, af);
     const nac = grp([s * 1.18, 0.08, -1.15]);
-    add2(box5(0.55, 0.14, 0.72), M2.carbon, [-s * 0.26, 0, 0.15], null, null, nac);
+    add2(box6(0.55, 0.14, 0.72), M2.carbon, [-s * 0.26, 0, 0.15], null, null, nac);
     const sh = new THREE2.LatheGeometry(V2([[0.24, -0.95], [0.31, -0.72], [0.36, -0.25], [0.38, 0.45], [0.34, 0.82], [0.27, 0.82], [0.28, 0.1], [0.21, -0.95]]), 28);
     sh.rotateX(Math.PI / 2);
     add2(sh, M2.hull, null, null, null, nac);
@@ -244,7 +244,7 @@ function buildSub() {
     rot.userData.keep = true;
     for (let b = 0; b < 7; b++) {
       const a = b / 7 * Math.PI * 2;
-      add2(box5(0.025, 0.22, 0.16), M2.ti, [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0], [0, 0.58, a], null, rot);
+      add2(box6(0.025, 0.22, 0.16), M2.ti, [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0], [0, 0.58, a], null, rot);
     }
     add2(new THREE2.CylinderGeometry(0.16, 0.19, 0.45, 18), M2.core, [0, 0, -0.68], [Math.PI / 2, 0, 0], [1, 1.05, 1], nac);
     add2(new THREE2.CylinderGeometry(0.075, 0.085, 0.26, 16), M2.ti, [s * 0.48, -0.22, 2.08], [Math.PI / 2, 0, 0]);
@@ -273,7 +273,7 @@ function buildVeneno(paint2, track2 = (m) => m) {
   const H3 = paint2;
   const root = new THREE2.Group();
   root.name = "Veneno_X9";
-  const { add: add2, grp, box: box5, shape: shape2, ext } = kit(root);
+  const { add: add2, grp, box: box6, shape: shape2, ext } = kit(root);
   const sp2 = new THREE2.Shape();
   sp2.moveTo(-2.38, 0.16);
   sp2.lineTo(-1.85, 0.44);
@@ -297,10 +297,10 @@ function buildVeneno(paint2, track2 = (m) => m) {
   const body = new THREE2.ExtrudeGeometry(sp2, { depth: 1.48, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.018, bevelSegments: 3 });
   body.rotateY(Math.PI / 2);
   add2(body, H3, [-0.74, 0, 0]);
-  add2(box5(1.66, 0.05, 4.35), M2.carbon, [0, 0.16, -0.05]);
-  add2(box5(1.94, 0.035, 0.56), M2.carbon, [0, 0.14, 2.24]);
-  add2(box5(1.96, 0.02, 0.06), M2.amber, [0, 0.145, 2.51]);
-  add2(box5(0.05, 0.16, 0.48), M2.armor, [0, 0.22, 2.24]);
+  add2(box6(1.66, 0.05, 4.35), M2.carbon, [0, 0.16, -0.05]);
+  add2(box6(1.94, 0.035, 0.56), M2.carbon, [0, 0.14, 2.24]);
+  add2(box6(1.96, 0.02, 0.06), M2.amber, [0, 0.145, 2.51]);
+  add2(box6(0.05, 0.16, 0.48), M2.armor, [0, 0.22, 2.24]);
   const arch = (R0, R1, d, b) => {
     const s = new THREE2.Shape();
     s.absarc(0, 0, R0, -0.22, Math.PI + 0.22, false);
@@ -313,85 +313,85 @@ function buildVeneno(paint2, track2 = (m) => m) {
   for (const s of [-1, 1]) {
     add2(arch(0.5, 0.42, 0.32, 0.015), M2.armor, [s * 0.85 - 0.16, 0.36, 1.46]);
     add2(new THREE2.CylinderGeometry(0.425, 0.425, 0.31, 24, 1, true, -0.25, Math.PI + 0.5), M2.carbon, [s * 0.85, 0.36, 1.46], [0, 0, Math.PI / 2]);
-    add2(box5(0.28, 0.03, 0.42), M2.carbon, [s * 0.36, 0.46, 1.48], [0.2, 0, 0]);
-    add2(box5(0.08, 0.02, 0.92), M2.amber, [s * 0.22, 0.475, 1.42], [0.19, 0, 0]);
+    add2(box6(0.28, 0.03, 0.42), M2.carbon, [s * 0.36, 0.46, 1.48], [0.2, 0, 0]);
+    add2(box6(0.08, 0.02, 0.92), M2.amber, [s * 0.22, 0.475, 1.42], [0.19, 0, 0]);
     const y = grp([s * 0.68, 0.36, 2.16], [0.22, s * 0.34, 0]);
-    add2(box5(0.26, 0.024, 0.04), drl, null, null, null, y).userData.tag = "h";
-    add2(box5(0.16, 0.022, 0.04), drl, [s * 0.14, 0.045, -0.02], [0, 0, s * 0.55], null, y);
-    add2(box5(0.16, 0.022, 0.04), drl, [s * 0.14, -0.045, -0.02], [0, 0, s * -0.55], null, y);
-    add2(box5(0.26, 0.34, 1.15), M2.carbon, [s * 0.84, 0.36, -0.38], [0, s * -0.1, 0]);
-    add2(box5(0.06, 0.32, 0.72), M2.amber, [s * 0.94, 0.36, -0.35], [-0.32, 0, 0]);
+    add2(box6(0.26, 0.024, 0.04), drl, null, null, null, y).userData.tag = "h";
+    add2(box6(0.16, 0.022, 0.04), drl, [s * 0.14, 0.045, -0.02], [0, 0, s * 0.55], null, y);
+    add2(box6(0.16, 0.022, 0.04), drl, [s * 0.14, -0.045, -0.02], [0, 0, s * -0.55], null, y);
+    add2(box6(0.26, 0.34, 1.15), M2.carbon, [s * 0.84, 0.36, -0.38], [0, s * -0.1, 0]);
+    add2(box6(0.06, 0.32, 0.72), M2.amber, [s * 0.94, 0.36, -0.35], [-0.32, 0, 0]);
     add2(arch(0.58, 0.47, 0.38, 0.018), M2.armor, [s * 0.88 - 0.19, 0.4, -1.48]);
     add2(new THREE2.CylinderGeometry(0.475, 0.475, 0.37, 26, 1, true, -0.25, Math.PI + 0.5), M2.carbon, [s * 0.88, 0.4, -1.48], [0, 0, Math.PI / 2]);
-    add2(box5(0.18, 0.06, 1.88), M2.carbon, [s * 0.92, 0.14, 0]);
+    add2(box6(0.18, 0.06, 1.88), M2.carbon, [s * 0.92, 0.14, 0]);
   }
   add2(new THREE2.PlaneGeometry(1.3, 0.88), M2.glass, [0, 0.77, 0.52], [-1.1, 0, 0]).userData.glass = true;
   for (const s of [-1, 1]) {
-    add2(box5(0.055, 0.045, 0.88), H3, [s * 0.67, 0.77, 0.52], [0.46, s * -0.09, 0]);
-    add2(box5(0.065, 0.36, 0.14), H3, [s * 0.68, 0.74, -0.54], [0, 0, s * 0.24]);
+    add2(box6(0.055, 0.045, 0.88), H3, [s * 0.67, 0.77, 0.52], [0.46, s * -0.09, 0]);
+    add2(box6(0.065, 0.36, 0.14), H3, [s * 0.68, 0.74, -0.54], [0, 0, s * 0.24]);
   }
-  add2(box5(1.24, 0.04, 0.84), H3, [0, 0.94, -0.2], [-0.05, 0, 0]);
-  add2(box5(0.34, 0.11, 0.58), M2.armor, [0, 0.99, -0.42]);
-  add2(box5(0.28, 0.07, 0.06), M2.carbon, [0, 0.99, -0.12]);
-  add2(box5(1.38, 0.16, 0.34), M2.carbon, [0, 0.52, 0.68], [0.14, 0, 0]);
-  add2(box5(0.22, 0.16, 1.05), M2.armor, [0, 0.3, 0.06]);
-  add2(box5(0.1, 0.02, 0.65), M2.amber, [0, 0.385, 0.08]);
-  add2(box5(0.32, 0.11, 0.22), H3, [0.35, 0.61, 0.62]);
+  add2(box6(1.24, 0.04, 0.84), H3, [0, 0.94, -0.2], [-0.05, 0, 0]);
+  add2(box6(0.34, 0.11, 0.58), M2.armor, [0, 0.99, -0.42]);
+  add2(box6(0.28, 0.07, 0.06), M2.carbon, [0, 0.99, -0.12]);
+  add2(box6(1.38, 0.16, 0.34), M2.carbon, [0, 0.52, 0.68], [0.14, 0, 0]);
+  add2(box6(0.22, 0.16, 1.05), M2.armor, [0, 0.3, 0.06]);
+  add2(box6(0.1, 0.02, 0.65), M2.amber, [0, 0.385, 0.08]);
+  add2(box6(0.32, 0.11, 0.22), H3, [0.35, 0.61, 0.62]);
   add2(new THREE2.PlaneGeometry(0.26, 0.075), new THREE2.MeshBasicMaterial({ color: 3718648 }), [0.35, 0.6, 0.508], [0, Math.PI, 0]);
   add2(new THREE2.CylinderGeometry(0.022, 0.026, 0.22, 12), M2.ti, [0.35, 0.55, 0.46], [Math.PI / 2 - 0.32, 0, 0]);
   add2(new THREE2.TorusGeometry(0.115, 0.016, 10, 24), M2.carbon, [0.35, 0.58, 0.36], [-0.32, 0, 0]);
   for (const s of [-1, 1]) {
     const st = grp([s * 0.35, 0.23, 0.04]);
-    add2(box5(0.34, 0.07, 0.38), M2.carbon, [0, 0.035, 0.08], null, null, st);
+    add2(box6(0.34, 0.07, 0.38), M2.carbon, [0, 0.035, 0.08], null, null, st);
     for (const b of [-1, 1]) {
-      add2(box5(0.055, 0.11, 0.36), M2.armor, [b * 0.155, 0.065, 0.08], null, null, st);
-      add2(box5(0.055, 0.38, 0.11), M2.armor, [b * 0.155, 0.24, -0.07], [-0.26, 0, 0], null, st);
-      add2(box5(0.032, 0.34, 0.02), M2.amber, [b * 0.065, 0.24, -0.045], [-0.26, 0, 0], null, st);
+      add2(box6(0.055, 0.11, 0.36), M2.armor, [b * 0.155, 0.065, 0.08], null, null, st);
+      add2(box6(0.055, 0.38, 0.11), M2.armor, [b * 0.155, 0.24, -0.07], [-0.26, 0, 0], null, st);
+      add2(box6(0.032, 0.34, 0.02), M2.amber, [b * 0.065, 0.24, -0.045], [-0.26, 0, 0], null, st);
     }
-    add2(box5(0.28, 0.42, 0.075), M2.carbon, [0, 0.23, -0.09], [-0.26, 0, 0], null, st);
-    add2(box5(0.19, 0.11, 0.085), M2.amber, [0, 0.46, -0.155], [-0.26, 0, 0], null, st);
+    add2(box6(0.28, 0.42, 0.075), M2.carbon, [0, 0.23, -0.09], [-0.26, 0, 0], null, st);
+    add2(box6(0.19, 0.11, 0.085), M2.amber, [0, 0.46, -0.155], [-0.26, 0, 0], null, st);
   }
   for (const s of [-1, 1]) {
     const d = grp([s * 0.84, 0.48, 0.62]);
-    add2(box5(0.08, 0.36, 1.18), M2.armor, [0, -0.12, -0.58], null, null, d);
-    add2(box5(0.09, 0.036, 0.94), M2.amber, [0, -0.01, -0.58], null, null, d);
-    add2(box5(0.098, 0.022, 0.9), doorLed, [0, -0.055, -0.58], null, null, d);
+    add2(box6(0.08, 0.36, 1.18), M2.armor, [0, -0.12, -0.58], null, null, d);
+    add2(box6(0.09, 0.036, 0.94), M2.amber, [0, -0.01, -0.58], null, null, d);
+    add2(box6(0.098, 0.022, 0.9), doorLed, [0, -0.055, -0.58], null, null, d);
     add2(new THREE2.PlaneGeometry(0.98, 0.32), M2.glass, [-s * 0.075, 0.21, -0.58], [s * -0.32, Math.PI / 2, 0], null, d);
-    add2(box5(0.16, 0.025, 0.04), M2.carbon, [s * 0.08, 0.08, -0.12], null, null, d);
-    add2(box5(0.12, 0.06, 0.14), H3, [s * 0.16, 0.09, -0.14], null, null, d);
+    add2(box6(0.16, 0.025, 0.04), M2.carbon, [s * 0.08, 0.08, -0.12], null, null, d);
+    add2(box6(0.12, 0.06, 0.14), H3, [s * 0.16, 0.09, -0.14], null, null, d);
   }
-  add2(box5(1.06, 0.12, 1.24), M2.carbon, [0, 0.72, -1.26]);
+  add2(box6(1.06, 0.12, 1.24), M2.carbon, [0, 0.72, -1.26]);
   for (const s of [-1, 1]) {
-    add2(box5(0.24, 0.14, 0.96), M2.ti, [s * 0.24, 0.79, -1.26], [0, 0, s * -0.25]);
-    add2(box5(0.06, 0.03, 0.88), M2.amber, [s * 0.26, 0.86, -1.26]);
+    add2(box6(0.24, 0.14, 0.96), M2.ti, [s * 0.24, 0.79, -1.26], [0, 0, s * -0.25]);
+    add2(box6(0.06, 0.03, 0.88), M2.amber, [s * 0.26, 0.86, -1.26]);
   }
-  for (let l = 0; l < 5; l++) add2(box5(1.04, 0.022, 0.12), M2.armor, [0, 0.88 - l * 0.025, -0.82 - l * 0.22], [0.28, 0, 0]);
+  for (let l = 0; l < 5; l++) add2(box6(1.04, 0.022, 0.12), M2.armor, [0, 0.88 - l * 0.025, -0.82 - l * 0.22], [0.28, 0, 0]);
   const fin = ext(shape2([[0, 0], [1.22, 0], [1.36, 0.34], [0.95, 0.34], [0.15, 0.06]]), 0.036, 8e-3);
   fin.rotateY(Math.PI / 2);
   add2(fin, M2.armor, [-0.018, 0.84, -0.78]);
   const wing = grp([0, 1.18, -2.02], [0.16, 0, 0]);
-  add2(box5(1.86, 0.042, 0.34), M2.armor, null, null, null, wing);
-  add2(box5(1.86, 0.032, 0.045), M2.amber, [0, 0.025, -0.15], null, null, wing);
+  add2(box6(1.86, 0.042, 0.34), M2.armor, null, null, null, wing);
+  add2(box6(1.86, 0.032, 0.045), M2.amber, [0, 0.025, -0.15], null, null, wing);
   for (const s of [-1, 1]) {
-    add2(box5(0.035, 0.28, 0.44), H3, [s * 0.93, -0.02, -0.02], null, null, wing);
-    add2(box5(0.038, 0.035, 0.4), M2.amber, [s * 0.93, 0.1, -0.02], null, null, wing);
+    add2(box6(0.035, 0.28, 0.44), H3, [s * 0.93, -0.02, -0.02], null, null, wing);
+    add2(box6(0.038, 0.035, 0.4), M2.amber, [s * 0.93, 0.1, -0.02], null, null, wing);
     const sg = ext(shape2([[0, 0], [0.24, 0], [0.46, 0.46], [0.28, 0.46]]), 0.036, 6e-3);
     sg.rotateY(Math.PI / 2);
     add2(sg, M2.ti, [s * 0.36 - 0.018, 0.72, -1.66]);
-    add2(box5(0.07, 0.05, 0.32), M2.carbon, [s * 0.36, 0.73, -1.78]);
+    add2(box6(0.07, 0.05, 0.32), M2.carbon, [s * 0.36, 0.73, -1.78]);
   }
-  add2(box5(1.78, 0.34, 0.14), M2.carbon, [0, 0.48, -2.18]);
-  add2(box5(1.76, 0.05, 0.46), M2.carbon, [0, 0.18, -2.06], [-0.14, 0, 0]);
-  for (let d = -3; d <= 3; d++) add2(box5(0.028, 0.18, 0.42), M2.armor, [d * 0.25, 0.25, -2.08]);
+  add2(box6(1.78, 0.34, 0.14), M2.carbon, [0, 0.48, -2.18]);
+  add2(box6(1.76, 0.05, 0.46), M2.carbon, [0, 0.18, -2.06], [-0.14, 0, 0]);
+  for (let d = -3; d <= 3; d++) add2(box6(0.028, 0.18, 0.42), M2.armor, [d * 0.25, 0.25, -2.08]);
   for (const x of [-0.22, -0.08, 0.08, 0.22]) {
     add2(new THREE2.CylinderGeometry(0.052, 0.058, 0.22, 6), M2.ti, [x, 0.36, -2.24], [Math.PI / 2, 0, 0]);
     add2(new THREE2.CylinderGeometry(0.038, 0.038, 0.16, 6), exh, [x, 0.36, -2.22], [Math.PI / 2, 0, 0]);
   }
   for (const s of [-1, 1]) {
     const t2 = grp([s * 0.62, 0.56, -2.24]);
-    add2(box5(0.34, 0.028, 0.04), tail, null, null, null, t2).userData.tag = "t";
-    add2(box5(0.16, 0.025, 0.04), tail, [-s * 0.18, 0.045, 0], [0, 0, s * -0.52], null, t2);
-    add2(box5(0.16, 0.025, 0.04), tail, [-s * 0.18, -0.045, 0], [0, 0, s * 0.52], null, t2);
+    add2(box6(0.34, 0.028, 0.04), tail, null, null, null, t2).userData.tag = "t";
+    add2(box6(0.16, 0.025, 0.04), tail, [-s * 0.18, 0.045, 0], [0, 0, s * -0.52], null, t2);
+    add2(box6(0.16, 0.025, 0.04), tail, [-s * 0.18, -0.045, 0], [0, 0, s * 0.52], null, t2);
   }
   mergeStatic(root);
   root.traverse((o) => {
@@ -465,12 +465,12 @@ function buildVortex(paint2, track2 = (m) => m) {
     if (r) m.rotation.set(...r);
     return m;
   };
-  const box5 = (w2, h, d, mat5, p, r) => at(new THREE2.Mesh(new THREE2.BoxGeometry(w2, h, d), mat5), p, r);
+  const box6 = (w2, h, d, mat5, p, r) => at(new THREE2.Mesh(new THREE2.BoxGeometry(w2, h, d), mat5), p, r);
   add2(profile([[2.02, 0.24], [1.88, 0.42], [1.48, 0.54], [1.12, 0.675], [0.55, 0.68], [-0.35, 0.72], [-0.95, 0.8], [-1.96, 0.78], [-1.96, 0.26], [-1.45, 0.16], [1.45, 0.16]], 1.12, 0.024, 0.03, M2.paint));
-  add2(box5(1.94, 0.028, 0.44, M2.carbon, [0, 0.145, 1.86]), box5(1.66, 0.018, 0.12, M2.accent, [0, 0.158, 2.04]));
+  add2(box6(1.94, 0.028, 0.44, M2.carbon, [0, 0.145, 1.86]), box6(1.66, 0.018, 0.12, M2.accent, [0, 0.158, 2.04]));
   const FR = 0.345, FZ = 1.32, RR = 0.365, RZ = -1.3;
   for (const s of [-1, 1]) {
-    add2(box5(0.024, 0.16, 0.34, M2.carbon, [s * 0.96, 0.21, 1.86]));
+    add2(box6(0.024, 0.16, 0.34, M2.carbon, [s * 0.96, 0.21, 1.86]));
     for (const [pts, d, x] of [
       [[[1.96, 0.24], [1.96, 0.36], [1.69, 0.6], [1.69, 0.24]], 0.34, 0.77],
       [[[1.72, 0.72], [1.72, 0.6], [1.32, 0.8], [0.94, 0.72]], 0.34, 0.77],
@@ -486,37 +486,37 @@ function buildVortex(paint2, track2 = (m) => m) {
     add2(at(new THREE2.Mesh(new THREE2.TorusGeometry(0.382, 0.014, 10, 32, Math.PI * 0.92), M2.carbon), [s * 0.945, FR, FZ], [-Math.PI * 0.46, Math.PI / 2, 0]));
     add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.378, 0.378, 0.34, 28, 1, true, 0.14, Math.PI - 0.28), M2.trim), [s * 0.82, FR, FZ], [0, 0, Math.PI / 2]));
     add2(at(new THREE2.Mesh(new THREE2.CircleGeometry(0.378, 28, 0.14, Math.PI - 0.28), M2.trim), [s * 0.65, FR, FZ], [0, s * Math.PI / 2, 0]));
-    add2(box5(0.24, 0.15, 1.8, M2.carbon, [s * 0.84, 0.22, 0]));
+    add2(box6(0.24, 0.15, 1.8, M2.carbon, [s * 0.84, 0.22, 0]));
     add2(at(new THREE2.Mesh(new THREE2.TorusGeometry(0.405, 0.015, 10, 32, Math.PI * 0.9), M2.carbon), [s * 0.968, RR, RZ], [-Math.PI * 0.45, Math.PI / 2, 0]));
     add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.402, 0.402, 0.38, 32, 1, true, 0.14, Math.PI - 0.28), M2.trim), [s * 0.83, RR, RZ], [0, 0, Math.PI / 2]));
     add2(at(new THREE2.Mesh(new THREE2.CircleGeometry(0.402, 28, 0.14, Math.PI - 0.28), M2.trim), [s * 0.64, RR, RZ], [0, s * Math.PI / 2, 0]));
-    add2(box5(0.14, 0.3, 0.36, M2.trim, [s * 0.85, 0.52, -0.54], [0, s * 0.16, 0]), box5(0.022, 0.32, 0.24, M2.carbon, [s * 0.92, 0.52, -0.56], [0, s * 0.22, 0]));
+    add2(box6(0.14, 0.3, 0.36, M2.trim, [s * 0.85, 0.52, -0.54], [0, s * 0.16, 0]), box6(0.022, 0.32, 0.24, M2.carbon, [s * 0.92, 0.52, -0.56], [0, s * 0.22, 0]));
     const bt = profile([[-0.3, 1.12], [-0.86, 0.96], [-1.68, 0.84], [-1.68, 0.77], [-0.36, 0.84]], 0.15, 0.018, 0.022, M2.paint);
     bt.position.x = s * 0.56;
     add2(bt);
-    add2(box5(0.26, 0.022, 0.34, M2.carbon, [s * 0.34, 0.555, 1.48], [0.24, 0, 0]));
+    add2(box6(0.26, 0.022, 0.34, M2.carbon, [s * 0.34, 0.555, 1.48], [0.24, 0, 0]));
     const hl = new THREE2.Group();
     hl.position.set(s * 0.66, 0.495, 1.74);
     hl.rotation.set(0.24, s * 0.22, -s * 0.08);
     root.add(hl);
-    hl.add(box5(0.28, 0.056, 0.24, M2.trim, [0, 0, 0]));
+    hl.add(box6(0.28, 0.056, 0.24, M2.trim, [0, 0, 0]));
     [-0.075, 0, 0.075].forEach((px, i) => {
       hl.add(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.022, 0.022, 0.016, 6), M2.chrome), [px, 4e-3, 0.118 - i * 0.012], [Math.PI / 2, 0, 0]));
       const c = at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.014, 0.014, 0.02, 6), M2.drl), [px, 4e-3, 0.121 - i * 0.012], [Math.PI / 2, 0, 0]);
       c.userData.tag = "h";
       hl.add(c);
     });
-    hl.add(box5(0.3, 0.012, 0.018, M2.drl, [0, -0.024, 0.125]));
-    add2(box5(0.014, 0.15, 0.022, M2.cyan, [s * 0.89, 0.33, 1.92], [0, 0, s * 0.18]));
+    hl.add(box6(0.3, 0.012, 0.018, M2.drl, [0, -0.024, 0.125]));
+    add2(box6(0.014, 0.15, 0.022, M2.cyan, [s * 0.89, 0.33, 1.92], [0, 0, s * 0.18]));
   }
-  add2(box5(1.72, 0.06, 1.48, M2.carbon, [0, 0.25, 0.36]), box5(1.68, 0.44, 0.06, M2.carbon, [0, 0.46, 1.08]), box5(0.24, 0.22, 1.32, M2.carbon, [0, 0.37, 0.3]));
-  for (const sx of [-0.35, 0.35]) add2(box5(0.36, 0.08, 0.44, M2.alc, [sx, 0.32, 0.16], [-0.14, 0, 0]), box5(0.36, 0.54, 0.08, M2.alc, [sx, 0.57, -0.1], [-0.34, 0, 0]), box5(0.24, 0.18, 0.09, M2.red, [sx, 0.85, -0.2], [-0.26, 0, 0]));
-  add2(box5(1.66, 0.24, 0.48, M2.alc, [0, 0.58, 0.86]));
+  add2(box6(1.72, 0.06, 1.48, M2.carbon, [0, 0.25, 0.36]), box6(1.68, 0.44, 0.06, M2.carbon, [0, 0.46, 1.08]), box6(0.24, 0.22, 1.32, M2.carbon, [0, 0.37, 0.3]));
+  for (const sx of [-0.35, 0.35]) add2(box6(0.36, 0.08, 0.44, M2.alc, [sx, 0.32, 0.16], [-0.14, 0, 0]), box6(0.36, 0.54, 0.08, M2.alc, [sx, 0.57, -0.1], [-0.34, 0, 0]), box6(0.24, 0.18, 0.09, M2.red, [sx, 0.85, -0.2], [-0.26, 0, 0]));
+  add2(box6(1.66, 0.24, 0.48, M2.alc, [0, 0.58, 0.86]));
   const sw = new THREE2.Group();
   sw.position.set(0.35, 0.67, 0.56);
   sw.rotation.x = -0.32;
   root.add(sw);
-  sw.add(new THREE2.Mesh(new THREE2.TorusGeometry(0.135, 0.018, 10, 28), M2.alc), box5(0.11, 0.075, 0.035, M2.carbon, [0, 0, 0]), box5(0.09, 0.012, 0.022, M2.tail, [0, 0.135, 0]));
+  sw.add(new THREE2.Mesh(new THREE2.TorusGeometry(0.135, 0.018, 10, 28), M2.alc), box6(0.11, 0.075, 0.035, M2.carbon, [0, 0, 0]), box6(0.09, 0.012, 0.022, M2.tail, [0, 0.135, 0]));
   add2(at(new THREE2.Mesh(new THREE2.PlaneGeometry(0.22, 0.095), M2.tft), [0.35, 0.73, 0.64], [0.24, Math.PI, 0]));
   for (let b = 0; b < 12; b++) add2(at(new THREE2.Mesh(new THREE2.PlaneGeometry(0.012, 0.016 + b * 15e-4), b >= 9 ? M2.barR : M2.bar), [0.35 + (0.085 - b * 0.0155), 0.745, 0.638], [0.24, Math.PI, 0]));
   const C_BASE = [0.835, 0.675, 1.12], C_BELT = [0.842, 0.728, -0.3], C_ROOF_F = [0.62, 1.125, 0.48], C_ROOF_R = [0.63, 1.122, -0.3];
@@ -538,7 +538,7 @@ function buildVortex(paint2, track2 = (m) => m) {
     hl.position.y = -0.016;
     add2(hl);
     add2(strut([-C_ROOF_F[0], C_ROOF_F[1], C_ROOF_F[2]], C_ROOF_F, 0.02, M2.carbon), strut([-C_ROOF_R[0], C_ROOF_R[1], C_ROOF_R[2]], C_ROOF_R, 0.02, M2.carbon));
-    add2(box5(1.64, 0.48, 0.06, M2.carbon, [0, 0.5, -0.32]));
+    add2(box6(1.64, 0.48, 0.06, M2.carbon, [0, 0.5, -0.32]));
     const bw = at(new THREE2.Mesh(new THREE2.PlaneGeometry(1.24, 0.42), M2.glass), [0, 0.92, -0.32], [-0.24, 0, 0]);
     bw.userData.glass = true;
     add2(bw);
@@ -566,21 +566,21 @@ function buildVortex(paint2, track2 = (m) => m) {
     const sail = profile([[-0.3, 1.12], [-0.6, 0.74], [-0.3, 0.72]], 0.056, 8e-3, 0.01, M2.paint);
     sail.position.x = s * 0.72;
     add2(sail);
-    add2(box5(0.06, 0.42, 0.14, M2.alc, [s * 0.73, 0.91, -0.34], [0, 0, s * 0.46]));
+    add2(box6(0.06, 0.42, 0.14, M2.alc, [s * 0.73, 0.91, -0.34], [0, 0, s * 0.46]));
     const hx = s * 0.88, hy = 0.56, hz = 0.8, L = (p) => [p[0] - hx, p[1] - hy, p[2] - hz], door = new THREE2.Group();
     door.position.set(hx, hy, hz);
     root.add(door);
     const shell = profile([[0.32, -0.265], [0.32, 0.115], [-0.12, 0.132], [-1.1, 0.168], [-1.1, -0.265]], 0.088, 0.02, 0.024, M2.paint);
     shell.position.x = -s * 0.044;
     door.add(shell);
-    door.add(box5(0.042, 0.34, 1.32, M2.alc, [-s * 0.092, -0.05, -0.4]), box5(0.065, 0.045, 0.58, M2.red, [-s * 0.115, -0.02, -0.36]), box5(0.042, 0.085, 1.26, M2.carbon, [s * 4e-3, -0.18, -0.42], [-0.02, 0, 0]));
+    door.add(box6(0.042, 0.34, 1.32, M2.alc, [-s * 0.092, -0.05, -0.4]), box6(0.065, 0.045, 0.58, M2.red, [-s * 0.115, -0.02, -0.36]), box6(0.042, 0.085, 1.26, M2.carbon, [s * 4e-3, -0.18, -0.42], [-0.02, 0, 0]));
     const lB = L(sB), lT = L(sT), lF = L(pF), lR = L(pR), lBe = L(pBe);
     door.add(meshFrom([...lB, ...lT, ...lF, ...lR, ...lBe], [0, 1, 2, 0, 2, 3, 0, 3, 4], M2.glass));
     door.add(strut(lB, lT, 0.013, M2.carbon), strut(lT, lF, 0.015, M2.carbon), strut(lF, lR, 0.015, M2.carbon), strut(lR, lBe, 0.015, M2.carbon), strut(lB, lBe, 0.014, M2.trim));
-    door.add(strut([-s * 0.03, 0.13, 0.08], [s * 0.14, 0.22, 0.02], 0.012, M2.carbon), box5(0.14, 0.055, 0.065, M2.carbon, [s * 0.18, 0.23, 0], [0, -s * 0.26, 0]));
+    door.add(strut([-s * 0.03, 0.13, 0.08], [s * 0.14, 0.22, 0.02], 0.012, M2.carbon), box6(0.14, 0.055, 0.065, M2.carbon, [s * 0.18, 0.23, 0], [0, -s * 0.26, 0]));
   }
-  add2(box5(0.98, 0.56, 0.04, M2.gold, [0, 0.6, -0.36], [-0.18, 0, 0]), strut([-0.46, 0.84, -0.44], [0.46, 0.82, -1.26], 0.014, M2.carbon), strut([0.46, 0.84, -0.44], [-0.46, 0.82, -1.26], 0.014, M2.carbon));
-  add2(box5(0.42, 0.34, 0.78, M2.trim, [0, 0.54, -0.84]));
+  add2(box6(0.98, 0.56, 0.04, M2.gold, [0, 0.6, -0.36], [-0.18, 0, 0]), strut([-0.46, 0.84, -0.44], [0.46, 0.82, -1.26], 0.014, M2.carbon), strut([0.46, 0.84, -0.44], [-0.46, 0.82, -1.26], 0.014, M2.carbon));
+  add2(box6(0.42, 0.34, 0.78, M2.trim, [0, 0.54, -0.84]));
   for (const s of [-1, 1]) {
     add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.068, 0.075, 0.72, 18), M2.plenum), [s * 0.165, 0.73, -0.84], [Math.PI / 2, 0, 0]));
     for (let c = 0; c < 6; c++) {
@@ -588,18 +588,18 @@ function buildVortex(paint2, track2 = (m) => m) {
       add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.022, 0.016, 0.06, 12), M2.chrome), [s * 0.08, 0.72, z], [0, 0, s * 0.34]), at(new THREE2.Mesh(new THREE2.TorusGeometry(0.075, 0.014, 8, 16, Math.PI * 0.8), M2.ti), [s * 0.24, 0.56, z], [0, s * Math.PI * 0.5, 0]));
     }
   }
-  const eg = add2(box5(0.92, 0.014, 0.96, M2.eglass, [0, 0.88, -0.86], [-0.1, 0, 0]));
+  const eg = add2(box6(0.92, 0.014, 0.96, M2.eglass, [0, 0.88, -0.86], [-0.1, 0, 0]));
   eg.userData.glass = true;
-  for (let l = 0; l < 5; l++) add2(box5(0.86, 0.014, 0.048, M2.carbon, [0, 0.905 - l * 0.011, -0.52 - l * 0.17], [-0.34, 0, 0]));
-  add2(box5(1.76, 0.3, 0.08, M2.trim, [0, 0.58, -1.98]));
+  for (let l = 0; l < 5; l++) add2(box6(0.86, 0.014, 0.048, M2.carbon, [0, 0.905 - l * 0.011, -0.52 - l * 0.17], [-0.34, 0, 0]));
+  add2(box6(1.76, 0.3, 0.08, M2.trim, [0, 0.58, -1.98]));
   for (const s of [-1, 1]) {
-    const t2 = box5(0.56, 0.022, 0.032, M2.tail, [s * 0.56, 0.7, -2.01], [0, -s * 0.08, 0]);
+    const t2 = box6(0.56, 0.022, 0.032, M2.tail, [s * 0.56, 0.7, -2.01], [0, -s * 0.08, 0]);
     t2.userData.tag = "t";
-    add2(t2, box5(0.16, 0.02, 0.032, M2.tail, [s * 0.86, 0.735, -1.98], [0, 0, s * 0.42]), box5(0.16, 0.02, 0.032, M2.tail, [s * 0.86, 0.665, -1.98], [0, 0, -s * 0.42]));
+    add2(t2, box6(0.16, 0.02, 0.032, M2.tail, [s * 0.86, 0.735, -1.98], [0, 0, s * 0.42]), box6(0.16, 0.02, 0.032, M2.tail, [s * 0.86, 0.665, -1.98], [0, 0, -s * 0.42]));
   }
   for (const ex of [-0.22, -0.075, 0.075, 0.22]) add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.052, 0.056, 0.14, 6), M2.ti), [ex, 0.56, -2.02], [Math.PI / 2, 0, 0]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.042, 0.042, 0.02, 6), M2.exh), [ex, 0.56, -2.085], [Math.PI / 2, 0, 0]));
-  add2(box5(1.32, 0.035, 0.34, M2.carbon, [0, 0.16, -1.88], [0.24, 0, 0]));
-  for (const fx of [-0.64, -0.38, -0.13, 0.13, 0.38, 0.64]) add2(box5(0.018, 0.22, 0.32, M2.carbon, [fx, 0.22, -1.88]));
+  add2(box6(1.32, 0.035, 0.34, M2.carbon, [0, 0.16, -1.88], [0.24, 0, 0]));
+  for (const fx of [-0.64, -0.38, -0.13, 0.13, 0.38, 0.64]) add2(box6(0.018, 0.22, 0.32, M2.carbon, [fx, 0.22, -1.88]));
   for (const s of [-1, 1]) {
     const p = profile([[-1.56, 0.84], [-1.78, 1.12], [-1.94, 1.12], [-1.74, 0.84]], 0.022, 6e-3, 8e-3, M2.carbon);
     p.position.x = s * 0.46;
@@ -609,10 +609,10 @@ function buildVortex(paint2, track2 = (m) => m) {
   wing.position.set(0, 1.07, -1.88);
   wing.rotation.x = 0.08;
   root.add(wing);
-  wing.add(box5(1.86, 0.032, 0.28, M2.carbon, [0, 0, 0]), box5(1.86, 0.024, 0.018, M2.paint, [0, 0.022, -0.13]));
-  for (const s of [-1, 1]) wing.add(box5(0.018, 0.22, 0.36, M2.carbon, [s * 0.93, -0.02, -0.02]), box5(0.022, 0.036, 0.34, M2.paint, [s * 0.93, 0.06, -0.02]));
+  wing.add(box6(1.86, 0.032, 0.28, M2.carbon, [0, 0, 0]), box6(1.86, 0.024, 0.018, M2.paint, [0, 0.022, -0.13]));
+  for (const s of [-1, 1]) wing.add(box6(0.018, 0.22, 0.36, M2.carbon, [s * 0.93, -0.02, -0.02]), box6(0.022, 0.036, 0.34, M2.paint, [s * 0.93, 0.06, -0.02]));
   for (const s of [-1, 1]) {
-    add2(box5(0.056, 0.145, 0.072, M2.red, [s * (0.84 - 0.06), FR + 0.048, FZ - 0.155], [0.28, 0, 0]), box5(0.056, 0.135, 0.068, M2.red, [s * (0.86 - 0.07), RR + 0.045, RZ + 0.148], [-0.28, 0, 0]));
+    add2(box6(0.056, 0.145, 0.072, M2.red, [s * (0.84 - 0.06), FR + 0.048, FZ - 0.155], [0.28, 0, 0]), box6(0.056, 0.135, 0.068, M2.red, [s * (0.86 - 0.07), RR + 0.045, RZ + 0.148], [-0.28, 0, 0]));
   }
   mergeStatic(root);
   root.traverse((o) => {
@@ -663,32 +663,32 @@ function buildApex(paint2, track2 = (m) => m) {
     if (r) m.rotation.set(...r);
     return m;
   };
-  const box5 = (w2, h, d, mat5, p, r) => at(new THREE2.Mesh(new THREE2.BoxGeometry(w2, h, d), mat5), p, r);
+  const box6 = (w2, h, d, mat5, p, r) => at(new THREE2.Mesh(new THREE2.BoxGeometry(w2, h, d), mat5), p, r);
   const FA = [0, 0.305, 0.725], RA = [0, 0.315, -0.715], ST = [0, 0.815, 0.455];
   for (const s of [-1, 1]) {
     add2(tube2([[s * 0.055, 0.78, 0.43], [s * 0.128, 0.67, 0.22], [s * 0.132, 0.5, -0.06], [s * 0.115, 0.37, -0.18]], 0.026, M2.alu));
     add2(strut([s * 0.098, 0.59, -0.14], [s * 0.068, 0.82, -0.58], 0.011, M2.sub), strut([s * 0.105, 0.46, -0.16], [s * 0.062, 0.74, -0.54], 9e-3, M2.sub));
     add2(tube2([[s * 0.095, 0.38, -0.42], [s * 0.092, 0.62, -0.54], [s * 0.072, 0.64, -0.76]], 0.016, M2.carbon, 12));
     const fx = s * 0.088, top = [fx, ST[1], ST[2]], bot = [fx, FA[1], FA[2]], mid = [fx, lerp(top[1], bot[1], 0.58), lerp(top[2], bot[2], 0.58)];
-    add2(strut(top, mid, 0.025, M2.gold, 12), strut(mid, bot, 0.019, M2.chrome, 12), box5(0.036, 0.088, 0.048, M2.brembo, [fx * 0.85, FA[1] + 0.035, FA[2] - 0.132], [0.38, 0, 0]));
+    add2(strut(top, mid, 0.025, M2.gold, 12), strut(mid, bot, 0.019, M2.chrome, 12), box6(0.036, 0.088, 0.048, M2.brembo, [fx * 0.85, FA[1] + 0.035, FA[2] - 0.132], [0.38, 0, 0]));
   }
   add2(tube2([[0.115, 0.375, -0.19], [0.138, 0.425, -0.45], [0.112, 0.315, -0.715]], 0.036, M2.alu));
   add2(strut([0, 0.56, -0.25], [0.04, 0.41, -0.43], 0.024, M2.gold, 12), strut([0.078, 0.44, -0.17], [0.078, 0.412, -0.715], 6e-3, M2.gold, 6), strut([0.078, 0.33, -0.17], [0.078, 0.218, -0.715], 6e-3, M2.gold, 6));
   add2(strut([-0.095, ST[1], ST[2]], [0.095, ST[1], ST[2]], 0.018, M2.alu), strut([-0.095, 0.67, 0.53], [0.095, 0.67, 0.53], 0.018, M2.alu), strut([-0.085, 0.822, 0.435], [0.085, 0.822, 0.435], 9e-3, M2.gold));
-  add2(box5(0.24, 0.19, 0.28, M2.sub, [0, 0.37, -0.02]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.072, 0.072, 0.042, 20), M2.gold), [0.132, 0.35, -0.04], [0, 0, Math.PI / 2]));
-  add2(box5(0.22, 0.14, 0.12, M2.alu, [0, 0.5, 0.11], [0.52, 0, 0]), box5(0.22, 0.13, 0.11, M2.alu, [0, 0.51, -0.08], [-0.36, 0, 0]), box5(0.29, 0.24, 0.032, M2.rad, [0, 0.48, 0.33], [0.38, 0, 0]));
+  add2(box6(0.24, 0.19, 0.28, M2.sub, [0, 0.37, -0.02]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.072, 0.072, 0.042, 20), M2.gold), [0.132, 0.35, -0.04], [0, 0, Math.PI / 2]));
+  add2(box6(0.22, 0.14, 0.12, M2.alu, [0, 0.5, 0.11], [0.52, 0, 0]), box6(0.22, 0.13, 0.11, M2.alu, [0, 0.51, -0.08], [-0.36, 0, 0]), box6(0.29, 0.24, 0.032, M2.rad, [0, 0.48, 0.33], [0.38, 0, 0]));
   for (const hx of [-0.068, 0.068]) add2(tube2([[hx, 0.45, 0.17], [hx * 1.15, 0.22, 0.26], [hx * 0.9, 0.15, 0.04], [0.055, 0.16, -0.22]], 0.017, M2.ti, 20));
   add2(tube2([[0.055, 0.16, -0.22], [0.125, 0.21, -0.35], [0.148, 0.29, -0.46]], 0.023, M2.ti, 12));
   add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.038, 0.028, 0.25, 18), M2.carbon), [0.158, 0.365, -0.56], [0.68, 0, -0.08]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.036, 0.039, 0.045, 18), M2.ti), [0.164, 0.455, -0.665], [0.68, 0, 0]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.026, 0.026, 0.012, 16), M2.exh), [0.165, 0.468, -0.68], [0.68, 0, 0]));
   add2(profile([[0.86, 0.652], [0.72, 0.748], [0.54, 0.785], [0.42, 0.78], [0.36, 0.695], [0.54, 0.558], [0.76, 0.578]], 0.155, 0.042, 0.048, M2.paint));
   add2(profile([[0.92, 0.36], [0.78, 0.51], [0.55, 0.5], [0.64, 0.39], [0.82, 0.33]], 0.11, 0.018, 0.022, M2.carbon));
-  add2(box5(0.092, 0.038, 0.08, M2.carbon, [0, 0.672, 0.83], [0.22, 0, 0]));
+  add2(box6(0.092, 0.038, 0.08, M2.carbon, [0, 0.672, 0.83], [0.22, 0, 0]));
   for (const s of [-1, 1]) {
     const hl = new THREE2.Group();
     hl.position.set(s * 0.102, 0.694, 0.778);
     hl.rotation.set(0.16, s * 0.32, -s * 0.24);
     root.add(hl);
-    hl.add(box5(0.12, 0.036, 0.052, M2.rubber, [0, 0, -0.012]));
+    hl.add(box6(0.12, 0.036, 0.052, M2.rubber, [0, 0, -0.012]));
     const led = at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.01, 0.01, 0.012, 16), M2.drl), [s * 6e-3, 0, 6e-3], [Math.PI / 2, 0, 0]);
     led.userData.tag = "h";
     hl.add(led);
@@ -719,32 +719,32 @@ function buildApex(paint2, track2 = (m) => m) {
     st.position.x = s * 0.182;
     st.rotation.y = s * 0.06;
     add2(st);
-    for (let g = 0; g < 3; g++) add2(box5(0.014, 0.072, 0.018, M2.sub, [s * 0.184, 0.5 - g * 0.032, 0.23 - g * 0.034], [-0.45, 0, 0]));
-    for (const w2 of [0, 1]) add2(box5(0.115, 8e-3, 0.068, M2.carbon, [s * (0.215 - w2 * 0.01), 0.62 - w2 * 0.068, 0.54 - w2 * 0.05], [0.18, s * 0.14, -s * 0.16]), box5(6e-3, 0.038, 0.065, M2.paint, [s * (0.27 - w2 * 0.01), 0.618 - w2 * 0.068, 0.54 - w2 * 0.05]));
+    for (let g = 0; g < 3; g++) add2(box6(0.014, 0.072, 0.018, M2.sub, [s * 0.184, 0.5 - g * 0.032, 0.23 - g * 0.034], [-0.45, 0, 0]));
+    for (const w2 of [0, 1]) add2(box6(0.115, 8e-3, 0.068, M2.carbon, [s * (0.215 - w2 * 0.01), 0.62 - w2 * 0.068, 0.54 - w2 * 0.05], [0.18, s * 0.14, -s * 0.16]), box6(6e-3, 0.038, 0.065, M2.paint, [s * (0.27 - w2 * 0.01), 0.618 - w2 * 0.068, 0.54 - w2 * 0.05]));
     const bl = profile([[0.36, 0.28], [0.1, 0.24], [-0.22, 0.17], [-0.26, 0.11], [0.12, 0.12], [0.34, 0.21]], 0.018, 0.01, 0.012, M2.carbon);
     bl.position.x = s * 0.118;
     add2(bl);
   }
   add2(profile([[0.44, 0.78], [0.24, 0.94], [-0.02, 0.92], [-0.14, 0.74], [0.02, 0.64], [0.34, 0.68]], 0.21, 0.048, 0.056, M2.paint));
-  add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.038, 0.038, 8e-3, 24), M2.alu), [0, 0.968, 0.18], [0.26, 0, 0]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.026, 0.026, 0.011, 24), M2.sub), [0, 0.97, 0.18], [0.26, 0, 0]), box5(0.052, 0.11, 8e-3, M2.carbon, [0, 0.81, -0.1], [-0.82, 0, 0]));
+  add2(at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.038, 0.038, 8e-3, 24), M2.alu), [0, 0.968, 0.18], [0.26, 0, 0]), at(new THREE2.Mesh(new THREE2.CylinderGeometry(0.026, 0.026, 0.011, 24), M2.sub), [0, 0.97, 0.18], [0.26, 0, 0]), box6(0.052, 0.11, 8e-3, M2.carbon, [0, 0.81, -0.1], [-0.82, 0, 0]));
   add2(profile([[-0.06, 0.73], [-0.18, 0.72], [-0.36, 0.74], [-0.45, 0.84], [-0.42, 0.86], [-0.31, 0.79], [-0.15, 0.77], [-0.04, 0.78]], 0.185, 0.022, 0.026, M2.seat));
   for (const s of [-1, 1]) add2(tube2([[s * 0.088, 0.775, -0.08], [s * 0.108, 0.768, -0.22], [s * 0.102, 0.795, -0.35], [s * 0.082, 0.862, -0.43]], 32e-4, M2.stitch, 14));
-  add2(box5(0.145, 0.052, 0.018, M2.paint, [0, 0.835, -0.425], [-0.36, 0, 0]), box5(0.068, 0.016, 5e-3, M2.alu, [0, 0.838, -0.415], [-0.36, 0, 0]));
+  add2(box6(0.145, 0.052, 0.018, M2.paint, [0, 0.835, -0.425], [-0.36, 0, 0]), box6(0.068, 0.016, 5e-3, M2.alu, [0, 0.838, -0.415], [-0.36, 0, 0]));
   for (const s of [-1, 1]) {
     const tw = profile([[-0.38, 0.81], [-0.58, 0.88], [-0.84, 0.94], [-0.8, 0.88], [-0.54, 0.77], [-0.34, 0.73]], 0.026, 0.014, 0.016, M2.paint);
     tw.position.x = s * 0.078;
     tw.rotation.y = -s * 0.09;
     add2(tw);
-    const tl = box5(0.048, 0.012, 0.016, M2.tail, [s * 0.042, 0.905, -0.825], [0.24, -s * 0.35, s * 0.18]);
+    const tl = box6(0.048, 0.012, 0.016, M2.tail, [s * 0.042, 0.905, -0.825], [0.24, -s * 0.35, s * 0.18]);
     tl.userData.tag = "t";
     add2(tl);
   }
-  add2(box5(0.125, 0.026, 0.15, M2.seat, [0, 0.888, -0.6], [-0.22, 0, 0]), strut([0, 0.84, -0.74], [0, 0.67, -0.88], 8e-3, M2.sub), box5(0.12, 0.075, 6e-3, M2.accent, [0, 0.65, -0.9], [-0.42, 0, 0]));
+  add2(box6(0.125, 0.026, 0.15, M2.seat, [0, 0.888, -0.6], [-0.22, 0, 0]), strut([0, 0.84, -0.74], [0, 0.67, -0.88], 8e-3, M2.sub), box6(0.12, 0.075, 6e-3, M2.accent, [0, 0.65, -0.9], [-0.42, 0, 0]));
   for (const s of [-1, 1]) {
     add2(strut([s * 0.088, 0.795, 0.445], [s * 0.295, 0.758, 0.362], 0.012, M2.sub), strut([s * 0.185, 0.777, 0.405], [s * 0.295, 0.758, 0.362], 0.016, M2.tire), strut([s * 0.175, 0.772, 0.425], [s * 0.285, 0.752, 0.398], 45e-4, M2.alu));
-    add2(strut([s * 0.165, 0.775, 0.615], [s * 0.275, 0.845, 0.565], 6e-3, M2.sub), box5(0.086, 0.028, 0.022, M2.carbon, [s * 0.305, 0.855, 0.555], [0.08, -s * 0.34, s * 0.1]));
+    add2(strut([s * 0.165, 0.775, 0.615], [s * 0.275, 0.845, 0.565], 6e-3, M2.sub), box6(0.086, 0.028, 0.022, M2.carbon, [s * 0.305, 0.855, 0.555], [0.08, -s * 0.34, s * 0.1]));
   }
-  add2(box5(0.162, 0.012, 0.074, M2.carbon, [0, 0.835, 0.53], [-0.34, 0, 0]), box5(0.168, 0.064, 0.042, M2.carbon, [0, 0.806, 0.545], [-0.52, 0, 0]), box5(0.152, 0.082, 0.018, M2.sub, [0, 0.812, 0.514], [-0.68, 0, 0]));
+  add2(box6(0.162, 0.012, 0.074, M2.carbon, [0, 0.835, 0.53], [-0.34, 0, 0]), box6(0.168, 0.064, 0.042, M2.carbon, [0, 0.806, 0.545], [-0.52, 0, 0]), box6(0.152, 0.082, 0.018, M2.sub, [0, 0.812, 0.514], [-0.68, 0, 0]));
   add2(at(new THREE2.Mesh(new THREE2.PlaneGeometry(0.14, 0.07), M2.tft), [0, 0.818, 0.505], [Math.PI - 0.68, Math.PI, 0]));
   for (let b = 0; b < 12; b++) add2(at(new THREE2.Mesh(new THREE2.PlaneGeometry(85e-4, 0.012 + b * 12e-4), b >= 9 ? M2.barR : M2.bar), [-0.056 + b * 0.0102, 0.834, 0.514], [Math.PI - 0.68, Math.PI, 0]));
   mergeStatic(root);
@@ -816,38 +816,38 @@ function buildCarrier() {
   const root = new THREE2.Group();
   root.scale.setScalar(CARRIER_K);
   outer.add(root);
-  const { add: add2, grp, box: box5, shape: shape2, ext } = kit(root);
+  const { add: add2, grp, box: box6, shape: shape2, ext } = kit(root);
   {
     const s = shape2([[-1.15, 4.45], [1.05, 4.45], [1.48, 1.2], [1.62, -1.65], [1.38, -4.35], [-1.55, -4.35], [-2.15, -1.45], [-1.95, 1.35]]);
     const g = new THREE2.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.04, bevelSegments: 2 });
     g.rotateX(Math.PI / 2);
     add2(g, M2.armor, [0, 0.56, 0]);
   }
-  add2(box5(2.65, 0.02, 8.65), deck, [-0.18, 0.592, 0.05]);
-  add2(box5(2.15, 0.72, 7.65), M2.hull, [-0.08, 0.08, 0.05]);
-  add2(box5(1.45, 0.34, 6.45), M2.carbon, [-0.08, -0.38, 0.05]);
+  add2(box6(2.65, 0.02, 8.65), deck, [-0.18, 0.592, 0.05]);
+  add2(box6(2.15, 0.72, 7.65), M2.hull, [-0.08, 0.08, 0.05]);
+  add2(box6(1.45, 0.34, 6.45), M2.carbon, [-0.08, -0.38, 0.05]);
   add2(new THREE2.ConeGeometry(1.15, 1.45, 4), M2.hull, [-0.05, 0.22, 4.35], [Math.PI / 2, 0, Math.PI / 4, "XYZ"], [1.25, 1, 0.45]);
-  for (const s of [-1, 1]) add2(box5(0.06, 0.1, 6.2), M2.amber, [s * 1.06 - 0.08, 0.22, 0.05]);
+  for (const s of [-1, 1]) add2(box6(0.06, 0.1, 6.2), M2.amber, [s * 1.06 - 0.08, 0.22, 0.05]);
   const isl = grp([1.14, 0.6, -1.05]);
-  add2(box5(0.66, 0.68, 1.95), M2.hull, [0, 0.34, 0], null, null, isl);
-  add2(box5(0.76, 0.34, 1.42), M2.armor, [-0.04, 0.84, 0.14], null, null, isl);
-  add2(box5(0.8, 0.14, 1.36), bridge, [-0.04, 0.88, 0.16], null, null, isl);
-  add2(box5(0.78, 0.045, 1.46), M2.amber, [-0.04, 0.68, 0.14], null, null, isl);
-  add2(box5(0.06, 0.26, 0.46), M2.ti, [0.34, 0.42, 0.35], null, null, isl);
+  add2(box6(0.66, 0.68, 1.95), M2.hull, [0, 0.34, 0], null, null, isl);
+  add2(box6(0.76, 0.34, 1.42), M2.armor, [-0.04, 0.84, 0.14], null, null, isl);
+  add2(box6(0.8, 0.14, 1.36), bridge, [-0.04, 0.88, 0.16], null, null, isl);
+  add2(box6(0.78, 0.045, 1.46), M2.amber, [-0.04, 0.68, 0.14], null, null, isl);
+  add2(box6(0.06, 0.26, 0.46), M2.ti, [0.34, 0.42, 0.35], null, null, isl);
   add2(new THREE2.CylinderGeometry(0.06, 0.14, 0.78, 8), M2.carbon, [0.02, 1.36, -0.12], null, null, isl);
   const radar = grp([0.02, 1.76, -0.12], null, isl);
   radar.name = "Rotating_Radar";
   radar.userData.keep = true;
-  add2(box5(0.68, 0.07, 0.1), M2.ti, null, null, null, radar);
-  add2(box5(0.72, 0.03, 0.04), M2.amber, null, null, null, radar);
+  add2(box6(0.68, 0.07, 0.1), M2.ti, null, null, null, radar);
+  add2(box6(0.72, 0.03, 0.04), M2.amber, null, null, null, radar);
   [[-2.42, 2.25, -1], [2.26, 2.25, 1], [-2.52, -2.35, -1], [2.36, -2.35, 1]].forEach(([x, z, sd], i) => {
     const pod = grp([x, 0.18, z]), aL = Math.abs(x) - 0.85;
-    add2(box5(aL, 0.28, 0.86), M2.armor, [-sd * (aL * 0.5 + 0.42), 0.04, 0], null, null, pod);
-    add2(box5(aL * 0.92, 0.12, 0.42), M2.carbon, [-sd * (aL * 0.48 + 0.4), -0.14, 0], [0, 0, sd * 0.18], null, pod);
+    add2(box6(aL, 0.28, 0.86), M2.armor, [-sd * (aL * 0.5 + 0.42), 0.04, 0], null, null, pod);
+    add2(box6(aL * 0.92, 0.12, 0.42), M2.carbon, [-sd * (aL * 0.48 + 0.4), -0.14, 0], [0, 0, sd * 0.18], null, pod);
     add2(new THREE2.LatheGeometry(V2([[0.68, -0.34], [0.84, -0.22], [0.92, 0], [0.86, 0.24], [0.72, 0.34], [0.62, 0.34], [0.64, -0.34]]), 32), M2.hull, null, null, null, pod);
     add2(new THREE2.TorusGeometry(0.68, 0.045, 12, 32), M2.ti, [0, 0.33, 0], [Math.PI / 2, 0, 0], null, pod);
     add2(new THREE2.CylinderGeometry(0.915, 0.885, 0.1, 32, 1, true), M2.amber, [0, 0.08, 0], null, null, pod);
-    for (let k = 0; k < 2; k++) add2(box5(1.26, 0.06, 0.08), M2.carbon, [0, -0.12, 0], [0, k * Math.PI / 2 + Math.PI / 4, 0], null, pod);
+    for (let k = 0; k < 2; k++) add2(box6(1.26, 0.06, 0.08), M2.carbon, [0, -0.12, 0], [0, k * Math.PI / 2 + Math.PI / 4, 0], null, pod);
     add2(new THREE2.CylinderGeometry(0.16, 0.12, 0.56, 18), M2.ti, null, null, null, pod);
     const rot = grp([0, 0.04, 0], null, pod);
     rot.name = "Lift_Rotor_" + i;
@@ -855,7 +855,7 @@ function buildCarrier() {
     rot.userData.dir = i === 0 || i === 3 ? 1 : -1;
     for (let b = 0; b < 10; b++) {
       const a = b / 10 * Math.PI * 2;
-      add2(box5(0.44, 0.022, 0.14), M2.ti, [Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38], [0.38, -a, 0], null, rot);
+      add2(box6(0.44, 0.022, 0.14), M2.ti, [Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38], [0.38, -a, 0], null, rot);
     }
     add2(new THREE2.CylinderGeometry(0.56, 0.48, 0.12, 24), lift, [0, -0.24, 0], null, null, pod);
     const L = 1.1, wash = add2(new THREE2.ConeGeometry(0.78, 1.85, 24, 1, true), new THREE2.MeshBasicMaterial({ color: 3718648, transparent: true, opacity: 0.2, side: THREE2.DoubleSide, depthWrite: false, blending: THREE2.AdditiveBlending, toneMapped: false }), [0, -0.32 - 0.92 * L, 0], [Math.PI, 0, 0], [1, L, 1], pod);
@@ -872,29 +872,29 @@ function buildCarrier() {
     f.scale.setScalar(sc2);
     add2(new THREE2.ConeGeometry(0.32, 2.2, 6), M2.hull, null, [Math.PI / 2, 0, 0], [1.3, 1, 0.45], f);
     add2(new THREE2.SphereGeometry(0.22, 12, 10), bridge, [0, 0.12, 0.35], null, [0.75, 0.65, 1.8], f);
-    add2(box5(2.1, 0.04, 0.75), M2.armor, [0, 0, -0.25], null, null, f);
+    add2(box6(2.1, 0.04, 0.75), M2.armor, [0, 0, -0.25], null, null, f);
     for (const s of [-1, 1]) {
-      add2(box5(0.04, 0.36, 0.34), M2.armor, [s * 0.24, 0.18, -0.78], [0, 0, s * -0.32], null, f);
-      add2(box5(0.045, 0.07, 0.24), M2.amber, [s * 0.29, 0.35, -0.82], [0, 0, s * -0.32], null, f);
+      add2(box6(0.04, 0.36, 0.34), M2.armor, [s * 0.24, 0.18, -0.78], [0, 0, s * -0.32], null, f);
+      add2(box6(0.045, 0.07, 0.24), M2.amber, [s * 0.29, 0.35, -0.82], [0, 0, s * -0.32], null, f);
     }
   };
   fighter(0.32, [-0.22, 0.66, 2.45], 0);
   fighter(0.3, [-1.32, 0.66, 0.35], -0.52);
   const jbd = grp([-0.22, 0.6, 1.85], [-0.68, 0, 0]);
-  add2(box5(0.68, 0.03, 0.36), M2.amber, [0, 0.015, -0.18], null, null, jbd);
+  add2(box6(0.68, 0.03, 0.36), M2.amber, [0, 0.015, -0.18], null, null, jbd);
   const el = grp([1.22, 0.59, 0.95]);
-  add2(box5(0.88, 0.08, 1.18), M2.armor, null, null, null, el);
-  add2(box5(0.9, 0.03, 1.2), M2.amber, [0, 0.03, 0], null, null, el);
+  add2(box6(0.88, 0.08, 1.18), M2.armor, null, null, null, el);
+  add2(box6(0.9, 0.03, 1.2), M2.amber, [0, 0.03, 0], null, null, el);
   fighter(0.28, [0, 0.09, 0], -Math.PI / 2, el);
-  for (let z = -3.8; z <= 3.8; z += 0.95) for (const x of [-1.25, 0.88]) add2(box5(0.05, 0.03, 0.08), beacon, [x, 0.605, z]);
+  for (let z = -3.8; z <= 3.8; z += 0.95) for (const x of [-1.25, 0.88]) add2(box6(0.05, 0.03, 0.08), beacon, [x, 0.605, z]);
   [[-1.75, 0.62, -1.2], [1.45, 0.62, 1.6], [-1.3, 0.62, 3.6], [1.2, 0.62, -3.6]].forEach(([x, y, z], i) => {
     const t2 = grp([x, y, z]);
     t2.name = "DefenseTurret_" + i;
     t2.userData.keep = true;
     add2(new THREE2.CylinderGeometry(0.13, 0.16, 0.12, 16), M2.armor, [0, 0.06, 0], null, null, t2);
-    add2(box5(0.2, 0.1, 0.22), M2.hull, [0, 0.16, 0], null, null, t2);
+    add2(box6(0.2, 0.1, 0.22), M2.hull, [0, 0.16, 0], null, null, t2);
     for (const s of [-1, 1]) add2(new THREE2.CylinderGeometry(0.018, 0.018, 0.3, 8), M2.ti, [s * 0.05, 0.17, 0.2], [Math.PI / 2, 0, 0], null, t2);
-    add2(box5(0.21, 0.02, 0.05), M2.amber, [0, 0.22, -0.06], null, null, t2);
+    add2(box6(0.21, 0.02, 0.05), M2.amber, [0, 0.22, -0.06], null, null, t2);
   });
   mergeStatic(root);
   return finishModel(outer);
@@ -1147,16 +1147,16 @@ function setDamage(car, d, front = 0, rear = 0) {
   }
   if (ud.dmgGlass) for (const c of ud.dmgGlass.values()) c.userData.dmg.value = d;
   if (!ud.bumper) {
-    const box5 = new THREE3.Box3(), parts = [];
+    const box6 = new THREE3.Box3(), parts = [];
     let maxZ = -1e9;
     ud.body.updateMatrixWorld(true);
     const inv = ud.body.matrixWorld.clone().invert();
     ud.body.traverse((o) => {
       if (!o.isMesh || o === ud.body) return;
-      box5.setFromObject(o).applyMatrix4(inv);
-      const c = box5.getCenter(new THREE3.Vector3());
-      parts.push({ o, c, h: box5.max.y - box5.min.y, w: box5.max.x - box5.min.x });
-      maxZ = Math.max(maxZ, box5.max.z);
+      box6.setFromObject(o).applyMatrix4(inv);
+      const c = box6.getCenter(new THREE3.Vector3());
+      parts.push({ o, c, h: box6.max.y - box6.min.y, w: box6.max.x - box6.min.x });
+      maxZ = Math.max(maxZ, box6.max.z);
     });
     ud.bumper = parts.filter((p) => p.c.z > maxZ - 0.45 && p.c.y < 0.75 && p.w > 0.8 && p.h < 0.6 && p.o.parent === ud.body).map((p) => ({ o: p.o, rx: p.o.rotation.x, rz: p.o.rotation.z, y: p.o.position.y }));
   }
@@ -2679,13 +2679,13 @@ function applyModel(carMesh, tpl, rot = 0, key2 = "") {
   spin.add(inner);
   holder.add(spin);
   spin.updateMatrixWorld(true);
-  const box5 = new THREE4.Box3().setFromObject(spin), size = box5.getSize(new THREE4.Vector3());
+  const box6 = new THREE4.Box3().setFromObject(spin), size = box6.getSize(new THREE4.Vector3());
   let s = len / Math.max(1e-6, size.z);
   if (size.x * s > wid * 1.25) s = wid * 1.25 / size.x;
   if (!isFinite(s) || s <= 0) s = 1;
   spin.scale.setScalar(s);
-  const c = box5.getCenter(new THREE4.Vector3());
-  spin.position.set(-c.x * s, -box5.min.y * s, -c.z * s);
+  const c = box6.getCenter(new THREE4.Vector3());
+  spin.position.set(-c.x * s, -box6.min.y * s, -c.z * s);
   ud.hiddenStock = [];
   for (const ch of body.children) if (ch.visible && ch.name !== "ornaments") {
     ch.visible = false;
@@ -2722,7 +2722,7 @@ function applyWheels(carMesh, tpl, m, key2) {
   const ud = carMesh.userData;
   clearWheels(carMesh);
   if (!ud.wheels) return;
-  const base = tpl.clone(true), box5 = new THREE4.Box3().setFromObject(base), size = box5.getSize(new THREE4.Vector3()), c = box5.getCenter(new THREE4.Vector3());
+  const base = tpl.clone(true), box6 = new THREE4.Box3().setFromObject(base), size = box6.getSize(new THREE4.Vector3()), c = box6.getCenter(new THREE4.Vector3());
   let axle = m.axle && m.axle !== "auto" ? m.axle : size.x <= size.y && size.x <= size.z ? "x" : size.y <= size.z ? "y" : "z";
   const turn = new THREE4.Group();
   base.position.sub(c);
@@ -3823,11 +3823,11 @@ function buildCustomWatch(tpl, adj = {}, opts = {}) {
   turn.rotation.set(((adj.tilt | 0) & 3) * Math.PI / 2, ((adj.rot | 0) & 3) * Math.PI / 2, adj.flip ? Math.PI : 0, "YXZ");
   turn.add(inner);
   turn.updateMatrixWorld(true);
-  const box5 = new THREE6.Box3().setFromObject(turn), size = box5.getSize(new THREE6.Vector3()), mx = Math.max(size.x, size.y, size.z) || 1, cen = box5.getCenter(new THREE6.Vector3());
+  const box6 = new THREE6.Box3().setFromObject(turn), size = box6.getSize(new THREE6.Vector3()), mx = Math.max(size.x, size.y, size.z) || 1, cen = box6.getCenter(new THREE6.Vector3());
   const k = (opts.size || 0.055) / mx;
   const norm = new THREE6.Group();
   norm.scale.setScalar(k);
-  turn.position.set(-cen.x, -box5.min.y, -cen.z);
+  turn.position.set(-cen.x, -box6.min.y, -cen.z);
   norm.add(turn);
   norm.position.y = -(opts.sink || 0.012);
   g.add(norm);
@@ -3978,14 +3978,14 @@ function fitHeadScan(inner) {
       o.geometry.computeVertexNormals();
     }
   }
-  const sum = new THREE7.Vector3(), box5 = new THREE7.Box3();
+  const sum = new THREE7.Vector3(), box6 = new THREE7.Box3();
   for (const o of meshes) meshTris(o, (a, b, c) => {
     sum.add(_fn.subVectors(b, a).cross(_fm.subVectors(c, a)).multiplyScalar(0.5));
-    box5.expandByPoint(a);
-    box5.expandByPoint(b);
-    box5.expandByPoint(c);
+    box6.expandByPoint(a);
+    box6.expandByPoint(b);
+    box6.expandByPoint(c);
   });
-  const size = box5.getSize(new THREE7.Vector3()), q = new THREE7.Quaternion(), Z2 = new THREE7.Vector3(0, 0, 1), strength = sum.length() / area;
+  const size = box6.getSize(new THREE7.Vector3()), q = new THREE7.Quaternion(), Z2 = new THREE7.Vector3(0, 0, 1), strength = sum.length() / area;
   const flat = size.y < Math.min(size.x, size.z) * 0.9;
   if (strength > 0.12 && Math.abs(sum.y) / sum.length() > 0.7 && flat) {
     q.setFromUnitVectors(_fn.copy(sum).normalize(), Z2);
@@ -3994,7 +3994,7 @@ function fitHeadScan(inner) {
     let yaw;
     if (h.length() / area > 0.08) yaw = Math.atan2(h.x, h.z);
     else {
-      const B2 = 48, R5 = new Float32Array(B2), y0 = box5.min.y + size.y * 0.35, y1 = box5.min.y + size.y * 0.8;
+      const B2 = 48, R5 = new Float32Array(B2), y0 = box6.min.y + size.y * 0.35, y1 = box6.min.y + size.y * 0.8;
       for (const o of meshes) meshTris(o, (a) => {
         if (a.y < y0 || a.y > y1) return;
         const dx = a.x - cen.x, dz = a.z - cen.z, r = Math.hypot(dx, dz);
@@ -4634,7 +4634,7 @@ function buildDriver(look, opts = {}) {
               shift.add(norm);
               wrap2.add(shift);
             } else {
-              const box5 = new THREE7.Box3().setFromObject(inner), size = box5.getSize(new THREE7.Vector3()), mx = Math.max(size.x, size.y, size.z), cen = box5.getCenter(new THREE7.Vector3());
+              const box6 = new THREE7.Box3().setFromObject(inner), size = box6.getSize(new THREE7.Vector3()), mx = Math.max(size.x, size.y, size.z), cen = box6.getCenter(new THREE7.Vector3());
               inner.position.sub(cen);
               const norm = new THREE7.Group();
               norm.add(inner);
@@ -10659,7 +10659,7 @@ function buildBoat(t2) {
   const deck = new THREE59.Mesh(new THREE59.BoxGeometry(B2 * 0.84, 0.06, L * 0.66), t2.id === "tug" ? M2("#6a6a66", { roughness: 0.9 }) : teak);
   deck.position.set(0, top, -L * 0.08);
   body.add(deck);
-  const box5 = (w2, h, d, m, x, y, z, p = body) => {
+  const box6 = (w2, h, d, m, x, y, z, p = body) => {
     const o = new THREE59.Mesh(new THREE59.BoxGeometry(w2, h, d), m);
     o.position.set(x, y, z);
     o.castShadow = true;
@@ -10714,26 +10714,26 @@ function buildBoat(t2) {
   };
   if (t2.id === "runabout" || t2.id === "speed") {
     const sp2 = t2.id === "speed";
-    const ws = box5(B2 * 0.74, sp2 ? 0.32 : 0.45, 0.04, glass, 0, top + 0.27, L * 0.06);
+    const ws = box6(B2 * 0.74, sp2 ? 0.32 : 0.45, 0.04, glass, 0, top + 0.27, L * 0.06);
     ws.rotation.x = sp2 ? -0.75 : -0.5;
-    box5(B2 * 0.78, 0.04, 0.05, chrome, 0, top + (sp2 ? 0.38 : 0.46), L * 0.06 - 0.12);
-    box5(0.7, 0.55, 0.5, white, B2 * 0.18, top + 0.27, L * 0.02);
-    box5(0.32, 0.05, 0.32, dark, B2 * 0.18, top + 0.57, L * 0.02 - 0.05);
+    box6(B2 * 0.78, 0.04, 0.05, chrome, 0, top + (sp2 ? 0.38 : 0.46), L * 0.06 - 0.12);
+    box6(0.7, 0.55, 0.5, white, B2 * 0.18, top + 0.27, L * 0.02);
+    box6(0.32, 0.05, 0.32, dark, B2 * 0.18, top + 0.57, L * 0.02 - 0.05);
     const wheel = new THREE59.Mesh(new THREE59.TorusGeometry(0.16, 0.025, 6, 16), dark);
     wheel.position.set(B2 * 0.18, top + 0.68, L * 0.02 - 0.22);
     wheel.rotation.x = -0.6;
     body.add(wheel);
     for (const x of [-B2 * 0.2, B2 * 0.2]) {
-      box5(0.6, 0.3, 0.6, cushion, x, top + 0.18, -L * 0.12);
-      box5(0.6, 0.45, 0.14, cushion, x, top + 0.45, -L * 0.12 - 0.26);
+      box6(0.6, 0.3, 0.6, cushion, x, top + 0.18, -L * 0.12);
+      box6(0.6, 0.45, 0.14, cushion, x, top + 0.45, -L * 0.12 - 0.26);
     }
-    box5(B2 * 0.78, 0.35, 0.7, cushion, 0, top + 0.18, -L * 0.36);
+    box6(B2 * 0.78, 0.35, 0.7, cushion, 0, top + 0.18, -L * 0.36);
     for (const x of sp2 ? [-0.45, 0.45] : [0]) {
-      const cw2 = box5(0.5, 0.62, 0.62, M2(sp2 ? "#111" : "#e9e9e9", { roughness: 0.3 }), x, top + 0.35, -L / 2 - 0.25);
+      const cw2 = box6(0.5, 0.62, 0.62, M2(sp2 ? "#111" : "#e9e9e9", { roughness: 0.3 }), x, top + 0.35, -L / 2 - 0.25);
       cw2.scale.set(1, 1, 1);
-      box5(0.52, 0.12, 0.64, M2(acc), x, top + 0.12, -L / 2 - 0.25);
-      box5(0.16, 1, 0.22, dark, x, top - 0.45, -L / 2 - 0.3);
-      box5(0.06, 0.3, 0.3, dark, x, top - 1, -L / 2 - 0.28);
+      box6(0.52, 0.12, 0.64, M2(acc), x, top + 0.12, -L / 2 - 0.25);
+      box6(0.16, 1, 0.22, dark, x, top - 0.45, -L / 2 - 0.3);
+      box6(0.06, 0.3, 0.3, dark, x, top - 1, -L / 2 - 0.28);
     }
     if (!sp2) {
       try {
@@ -10751,8 +10751,8 @@ function buildBoat(t2) {
       } catch {
       }
     } else {
-      box5(0.1, 0.02, L * 0.5, M2(acc), -B2 * 0.3, top + 0.04, L * 0.1);
-      box5(0.1, 0.02, L * 0.5, M2(acc), B2 * 0.3, top + 0.04, L * 0.1);
+      box6(0.1, 0.02, L * 0.5, M2(acc), -B2 * 0.3, top + 0.04, L * 0.1);
+      box6(0.1, 0.02, L * 0.5, M2(acc), B2 * 0.3, top + 0.04, L * 0.1);
     }
     person(B2 * 0.18, -L * 0.1 + 0.05, true);
     if (rnd6() < 0.7) person(-B2 * 0.2, -L * 0.1 + 0.05, true);
@@ -10762,19 +10762,19 @@ function buildBoat(t2) {
     let y = top;
     for (let i = 0; i < 7; i++) {
       const zF = L * 0.27 - i * 1.7, zB = -L * 0.43 + i * 0.9, len = zF - zB, w2 = B2 * (0.97 - i * 0.012), zc = (zF + zB) / 2;
-      box5(w2, lvl, len, white, 0, y + lvl / 2, zc);
-      box5(w2 + 0.08, 0.95, len * 0.97, glassD, 0, y + lvl * 0.55, zc);
-      if (i % 2 === 0) box5(w2 + 0.12, 0.12, len * 0.98, M2(acc), 0, y + 0.06, zc);
+      box6(w2, lvl, len, white, 0, y + lvl / 2, zc);
+      box6(w2 + 0.08, 0.95, len * 0.97, glassD, 0, y + lvl * 0.55, zc);
+      if (i % 2 === 0) box6(w2 + 0.12, 0.12, len * 0.98, M2(acc), 0, y + 0.06, zc);
       if (i === 6) {
-        box5(B2 * 1.02, 1.6, 2.4, white, 0, y + lvl * 0.5, zc + len / 2 - 1.2);
-        box5(B2 * 1.03, 0.8, 2.45, glassD, 0, y + lvl * 0.62, zc + len / 2 - 1.2);
+        box6(B2 * 1.02, 1.6, 2.4, white, 0, y + lvl * 0.5, zc + len / 2 - 1.2);
+        box6(B2 * 1.03, 0.8, 2.45, glassD, 0, y + lvl * 0.62, zc + len / 2 - 1.2);
       }
       y += lvl;
     }
-    for (const sd of [-1, 1]) for (let k = 0; k < 26; k++) box5(0.1, 0.55, 1.6, glassD, sd * (B2 / 2 + 0.02), top - 2.2, -L * 0.47 + k * 1.9);
+    for (const sd of [-1, 1]) for (let k = 0; k < 26; k++) box6(0.1, 0.55, 1.6, glassD, sd * (B2 / 2 + 0.02), top - 2.2, -L * 0.47 + k * 1.9);
     const deckTop = y;
-    box5(B2 * 0.4, 0.4, L * 0.1, M2("#3fb7e8", { roughness: 0.1, metalness: 0.1 }), 0, deckTop + 0.15, -L * 0.02);
-    box5(B2 * 0.44, 0.3, L * 0.115, M2("#e9e2cf"), 0, deckTop + 0.05, -L * 0.02);
+    box6(B2 * 0.4, 0.4, L * 0.1, M2("#3fb7e8", { roughness: 0.1, metalness: 0.1 }), 0, deckTop + 0.15, -L * 0.02);
+    box6(B2 * 0.44, 0.3, L * 0.115, M2("#e9e2cf"), 0, deckTop + 0.05, -L * 0.02);
     try {
       const pts = [];
       for (let k = 0; k <= 30; k++) {
@@ -10792,32 +10792,32 @@ function buildBoat(t2) {
     cap2.rotation.x = -0.16;
     cap2.scale.set(0.75, 1, 1.25);
     cyl2(0.18, 0.18, 6, chrome, 0, deckTop + 3, L * 0.1);
-    box5(3.2, 0.25, 0.5, dark, 0, deckTop + 5.6, L * 0.1);
+    box6(3.2, 0.25, 0.5, dark, 0, deckTop + 5.6, L * 0.1);
     for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) {
       const z = -L * 0.3 + k * L * 0.075;
-      const lb = box5(1.9, 1.5, 6.2, orange, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5, z);
-      box5(2, 0.25, 6.3, white, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5 + 0.85, z);
+      const lb = box6(1.9, 1.5, 6.2, orange, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5, z);
+      box6(2, 0.25, 6.3, white, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5 + 0.85, z);
       lb.castShadow = false;
     }
     for (let k = 0; k < 7; k++) person((rnd6() - 0.5) * B2 * 0.7, -L * 0.08 + (rnd6() - 0.5) * L * 0.18, rnd6() < 0.3, deckTop + 0.1);
     for (let k = 0; k < 3; k++) person((rnd6() < 0.5 ? -1 : 1) * B2 * 0.42, L * 0.22 + k * 3, false, top);
     g.userData.deckTop = deckTop;
   } else if (t2.id === "cabin") {
-    box5(B2 * 0.74, 1.05, L * 0.4, white, 0, top + 0.52, L * 0.02);
-    box5(B2 * 0.76, 0.32, L * 0.36, glass, 0, top + 0.72, L * 0.03);
-    box5(B2 * 0.5, 0.36, 0.05, glass, 0, top + 0.75, L * 0.22 + 0.02).rotation.x = -0.35;
-    box5(B2 * 0.66, 0.08, L * 0.34, M2(acc), 0, top + 1.09, 0);
-    box5(B2 * 0.6, 0.6, L * 0.2, white, 0, top + 1.4, -L * 0.05);
+    box6(B2 * 0.74, 1.05, L * 0.4, white, 0, top + 0.52, L * 0.02);
+    box6(B2 * 0.76, 0.32, L * 0.36, glass, 0, top + 0.72, L * 0.03);
+    box6(B2 * 0.5, 0.36, 0.05, glass, 0, top + 0.75, L * 0.22 + 0.02).rotation.x = -0.35;
+    box6(B2 * 0.66, 0.08, L * 0.34, M2(acc), 0, top + 1.09, 0);
+    box6(B2 * 0.6, 0.6, L * 0.2, white, 0, top + 1.4, -L * 0.05);
     for (const sd of [-1, 1]) {
-      box5(0.03, 0.5, L * 0.2, chrome, sd * B2 * 0.3, top + 1.95, -L * 0.05);
+      box6(0.03, 0.5, L * 0.2, chrome, sd * B2 * 0.3, top + 1.95, -L * 0.05);
     }
-    box5(B2 * 0.6, 0.03, L * 0.2, chrome, 0, top + 2.2, -L * 0.05);
+    box6(B2 * 0.6, 0.03, L * 0.2, chrome, 0, top + 2.2, -L * 0.05);
     cyl2(0.025, 0.025, 1.3, chrome, 0, top + 2.6, -L * 0.1);
     const ring = new THREE59.Mesh(new THREE59.TorusGeometry(0.28, 0.07, 8, 18), M2("#f04a2a"));
     ring.position.set(B2 * 0.375, top + 0.6, -L * 0.1);
     ring.rotation.y = Math.PI / 2;
     body.add(ring);
-    box5(B2 * 0.8, 0.4, 0.6, cushion, 0, top + 0.2, -L * 0.35);
+    box6(B2 * 0.8, 0.4, 0.6, cushion, 0, top + 0.2, -L * 0.35);
     try {
       for (const sd of [-1, 1]) {
         const pts = [new THREE59.Vector3(sd * B2 * 0.4, top + 0.45, -L * 0.42), new THREE59.Vector3(sd * B2 * 0.42, top + 0.45, -L * 0.25), new THREE59.Vector3(sd * B2 * 0.38, top + 0.45, L * 0.25), new THREE59.Vector3(sd * B2 * 0.1, top + 0.55, L * 0.46)];
@@ -10832,10 +10832,10 @@ function buildBoat(t2) {
   } else if (t2.id === "tug") {
     person(B2 * 0.25, -L * 0.3, false);
     person(0, L * 0.1, false, top + 1.5);
-    box5(B2 * 0.66, 1.5, L * 0.3, M2("#e9e4d6"), 0, top + 0.75, L * 0.06);
-    box5(B2 * 0.6, 0.9, L * 0.2, M2("#e9e4d6"), 0, top + 1.95, L * 0.1);
-    box5(B2 * 0.62, 0.38, L * 0.21, glass, 0, top + 2.05, L * 0.1);
-    box5(B2 * 0.72, 0.08, L * 0.24, dark, 0, top + 2.45, L * 0.1);
+    box6(B2 * 0.66, 1.5, L * 0.3, M2("#e9e4d6"), 0, top + 0.75, L * 0.06);
+    box6(B2 * 0.6, 0.9, L * 0.2, M2("#e9e4d6"), 0, top + 1.95, L * 0.1);
+    box6(B2 * 0.62, 0.38, L * 0.21, glass, 0, top + 2.05, L * 0.1);
+    box6(B2 * 0.72, 0.08, L * 0.24, dark, 0, top + 2.45, L * 0.1);
     cyl2(0.32, 0.38, 1.4, M2("#1d1d1d"), 0, top + 2.1, -L * 0.1);
     cyl2(0.33, 0.33, 0.3, M2(acc), 0, top + 2.5, -L * 0.1);
     cyl2(0.04, 0.04, 1.6, dark, 0, top + 3.2, L * 0.12);
@@ -10883,9 +10883,9 @@ function buildBoat(t2) {
     line2(mt, new THREE59.Vector3(0, top, -L * 0.48));
     line2(mt, new THREE59.Vector3(-B2 * 0.45, top, L * 0.08));
     line2(mt, new THREE59.Vector3(B2 * 0.45, top, L * 0.08));
-    box5(B2 * 0.6, 0.35, L * 0.25, white, 0, top + 0.18, L * 0.12);
-    box5(B2 * 0.62, 0.1, L * 0.2, glass, 0, top + 0.3, L * 0.12);
-    const tiller = box5(0.05, 0.05, 1, teak, 0, top + 0.45, -L * 0.4);
+    box6(B2 * 0.6, 0.35, L * 0.25, white, 0, top + 0.18, L * 0.12);
+    box6(B2 * 0.62, 0.1, L * 0.2, glass, 0, top + 0.3, L * 0.12);
+    const tiller = box6(0.05, 0.05, 1, teak, 0, top + 0.45, -L * 0.4);
     tiller.rotation.x = 0.2;
     person(-B2 * 0.2, -L * 0.3, true);
     if (rnd6() < 0.6) person(B2 * 0.15, L * 0.3, false, top + 0.05);
@@ -11618,7 +11618,7 @@ function savePack(p) {
 }
 function handGunModel(id) {
   const M2 = mats6(), g = new THREE61.Group();
-  const box5 = (w2, h, d, m, x, y, z) => {
+  const box6 = (w2, h, d, m, x, y, z) => {
     const o = new THREE61.Mesh(new THREE61.BoxGeometry(w2, h, d), m);
     o.position.set(x, y, z);
     o.castShadow = true;
@@ -11640,66 +11640,66 @@ function handGunModel(id) {
     b.castShadow = true;
     g.add(b);
   } else if (id === "pistol") {
-    box5(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
-    box5(0.03, 0.035, 0.17, M2.dark, 0, 0.025, 0.06);
+    box6(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
+    box6(0.03, 0.035, 0.17, M2.dark, 0, 0.025, 0.06);
     cyl2(7e-3, 0.02, M2.hole, 0, 0.03, 0.15);
   } else if (id === "smg") {
-    box5(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
-    box5(0.045, 0.06, 0.26, M2.dark, 0, 0.03, 0.07);
-    box5(0.025, 0.14, 0.03, M2.steel, 0, -0.06, 0.1);
+    box6(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
+    box6(0.045, 0.06, 0.26, M2.dark, 0, 0.03, 0.07);
+    box6(0.025, 0.14, 0.03, M2.steel, 0, -0.06, 0.1);
     cyl2(0.01, 0.08, M2.steel, 0, 0.04, 0.24);
   } else if (id === "pump") {
-    box5(0.035, 0.08, 0.03, M2.dark, 0, -0.03, 0);
-    box5(0.045, 0.06, 0.3, M2.dark, 0, 0.02, 0.06);
+    box6(0.035, 0.08, 0.03, M2.dark, 0, -0.03, 0);
+    box6(0.045, 0.06, 0.3, M2.dark, 0, 0.02, 0.06);
     cyl2(0.013, 0.5, M2.steel, 0, 0.035, 0.38);
     cyl2(0.02, 0.14, M2.olive, 0, 5e-3, 0.32);
-    box5(0.04, 0.06, 0.24, M2.olive, 0, -0.01, -0.18);
+    box6(0.04, 0.06, 0.24, M2.olive, 0, -0.01, -0.18);
   } else if (id === "rifle") {
-    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box5(0.045, 0.06, 0.4, M2.olive, 0, 0.02, 0.05);
+    box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box6(0.045, 0.06, 0.4, M2.olive, 0, 0.02, 0.05);
     cyl2(9e-3, 0.42, M2.steel, 0, 0.035, 0.45);
     cyl2(0.022, 0.18, M2.dark, 0, 0.09, 0.08);
-    box5(0.04, 0.07, 0.26, M2.olive, 0, -5e-3, -0.22);
+    box6(0.04, 0.07, 0.26, M2.olive, 0, -5e-3, -0.22);
   } else if (id === "uzi") {
-    box5(0.03, 0.12, 0.035, M2.dark, 0, -0.05, 0.02);
-    box5(0.04, 0.065, 0.22, M2.dark, 0, 0.03, 0.05);
+    box6(0.03, 0.12, 0.035, M2.dark, 0, -0.05, 0.02);
+    box6(0.04, 0.065, 0.22, M2.dark, 0, 0.03, 0.05);
     cyl2(8e-3, 0.04, M2.steel, 0, 0.035, 0.18);
-    box5(0.012, 0.012, 0.18, M2.steel, 0, 0.065, 0.03);
+    box6(0.012, 0.012, 0.18, M2.steel, 0, 0.065, 0.03);
   } else if (id === "tec9") {
-    box5(0.028, 0.09, 0.032, M2.dark, 0, -0.04, -0.02);
-    box5(0.036, 0.055, 0.2, M2.dark, 0, 0.025, 0.05);
-    box5(0.022, 0.15, 0.03, M2.dark, 0, -0.06, 0.08);
+    box6(0.028, 0.09, 0.032, M2.dark, 0, -0.04, -0.02);
+    box6(0.036, 0.055, 0.2, M2.dark, 0, 0.025, 0.05);
+    box6(0.022, 0.15, 0.03, M2.dark, 0, -0.06, 0.08);
     cyl2(0.016, 0.12, M2.steel, 0, 0.03, 0.2);
-    for (let k = 0; k < 4; k++) box5(0.034, 6e-3, 0.012, M2.hole, 0, 0.047, 0.16 + k * 0.025);
+    for (let k = 0; k < 4; k++) box6(0.034, 6e-3, 0.012, M2.hole, 0, 0.047, 0.16 + k * 0.025);
   } else if (id === "knife") {
-    box5(0.025, 0.1, 0.03, M2.dark, 0, -0.02, 0);
-    box5(6e-3, 0.03, 0.14, M2.steel, 0, 0.02, 0.08);
+    box6(0.025, 0.1, 0.03, M2.dark, 0, -0.02, 0);
+    box6(6e-3, 0.03, 0.14, M2.steel, 0, 0.02, 0.08);
   } else if (id === "machete") {
-    box5(0.028, 0.11, 0.032, M2.dark, 0, -0.02, 0);
-    box5(6e-3, 0.07, 0.46, M2.steel, 0, 0.03, 0.26);
+    box6(0.028, 0.11, 0.032, M2.dark, 0, -0.02, 0);
+    box6(6e-3, 0.07, 0.46, M2.steel, 0, 0.03, 0.26);
   } else if (id === "revolver" || id === "deagle") {
-    box5(0.03, 0.1, 0.035, id === "revolver" ? M2.wood || (M2.wood = new THREE61.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark, 0, -0.04, -0.01);
+    box6(0.03, 0.1, 0.035, id === "revolver" ? M2.wood || (M2.wood = new THREE61.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark, 0, -0.04, -0.01);
     cyl2(0.022, 0.05, M2.steel, 0, 0.025, 0.04, 8);
-    box5(0.028, 0.03, 0.2, id === "revolver" ? M2.steel : M2.dark, 0, 0.035, 0.11);
+    box6(0.028, 0.03, 0.2, id === "revolver" ? M2.steel : M2.dark, 0, 0.035, 0.11);
     cyl2(8e-3, 0.02, M2.hole, 0, 0.035, 0.21);
   } else if (id === "sawnoff") {
-    box5(0.035, 0.09, 0.03, M2.wood || (M2.wood = new THREE61.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })), 0, -0.035, -0.02);
+    box6(0.035, 0.09, 0.03, M2.wood || (M2.wood = new THREE61.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })), 0, -0.035, -0.02);
     cyl2(0.013, 0.28, M2.steel, -0.012, 0.03, 0.15);
     cyl2(0.013, 0.28, M2.steel, 0.012, 0.03, 0.15);
   } else if (id === "auto12") {
-    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box5(0.05, 0.07, 0.36, M2.dark, 0, 0.02, 0.06);
+    box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box6(0.05, 0.07, 0.36, M2.dark, 0, 0.02, 0.06);
     cyl2(0.04, 0.09, M2.dark, 0, -0.04, 0.12, 12);
     cyl2(0.014, 0.3, M2.steel, 0, 0.04, 0.38);
-    box5(0.04, 0.06, 0.22, M2.dark, 0, -5e-3, -0.2);
+    box6(0.04, 0.06, 0.22, M2.dark, 0, -5e-3, -0.2);
   } else if (id === "carbine" || id === "kalash") {
     const m = id === "kalash" ? M2.wood || (M2.wood = new THREE61.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark;
-    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box5(0.045, 0.065, 0.36, M2.dark, 0, 0.02, 0.06);
-    box5(0.03, 0.14, 0.04, M2.dark, 0, -0.06, 0.12).rotation.x = id === "kalash" ? -0.35 : 0;
+    box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box6(0.045, 0.065, 0.36, M2.dark, 0, 0.02, 0.06);
+    box6(0.03, 0.14, 0.04, M2.dark, 0, -0.06, 0.12).rotation.x = id === "kalash" ? -0.35 : 0;
     cyl2(8e-3, 0.3, M2.steel, 0, 0.035, 0.38);
-    box5(0.04, 0.07, 0.24, m, 0, -5e-3, -0.2);
-    box5(0.04, 0.05, 0.16, m, 0, 5e-3, 0.24);
+    box6(0.04, 0.07, 0.24, m, 0, -5e-3, -0.2);
+    box6(0.04, 0.05, 0.16, m, 0, 5e-3, 0.24);
   } else if (id === "lmg" || id === "minigun") {
     if (id === "minigun") {
       for (let k = 0; k < 6; k++) {
@@ -11707,34 +11707,34 @@ function handGunModel(id) {
         cyl2(9e-3, 0.62, M2.steel, Math.cos(a) * 0.03, 0.06 + Math.sin(a) * 0.03, 0.42);
       }
       cyl2(0.06, 0.2, M2.dark, 0, 0.06, 0.08, 12);
-      box5(0.12, 0.12, 0.14, M2.olive, 0.08, -0.03, -0.05);
+      box6(0.12, 0.12, 0.14, M2.olive, 0.08, -0.03, -0.05);
     } else {
-      box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-      box5(0.06, 0.08, 0.42, M2.dark, 0, 0.025, 0.08);
-      box5(0.08, 0.09, 0.1, M2.olive, 0.05, -0.02, 0.1);
+      box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+      box6(0.06, 0.08, 0.42, M2.dark, 0, 0.025, 0.08);
+      box6(0.08, 0.09, 0.1, M2.olive, 0.05, -0.02, 0.1);
       cyl2(0.012, 0.4, M2.steel, 0, 0.04, 0.48);
-      box5(0.04, 0.07, 0.24, M2.dark, 0, -5e-3, -0.22);
+      box6(0.04, 0.07, 0.24, M2.dark, 0, -5e-3, -0.22);
     }
   } else if (id === "sniper") {
-    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box5(0.05, 0.065, 0.5, M2.dark, 0, 0.02, 0.08);
+    box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box6(0.05, 0.065, 0.5, M2.dark, 0, 0.02, 0.08);
     cyl2(0.011, 0.6, M2.steel, 0, 0.035, 0.62);
     cyl2(0.026, 0.26, M2.dark, 0, 0.1, 0.1);
-    box5(0.045, 0.08, 0.3, M2.dark, 0, -5e-3, -0.28);
+    box6(0.045, 0.08, 0.3, M2.dark, 0, -5e-3, -0.28);
   } else if (id === "gl") {
-    box5(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
+    box6(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
     cyl2(0.05, 0.12, M2.dark, 0, 0.03, 0.08, 10);
     cyl2(0.028, 0.34, M2.olive, 0, 0.04, 0.3);
-    box5(0.04, 0.06, 0.24, M2.dark, 0, -5e-3, -0.18);
+    box6(0.04, 0.06, 0.24, M2.dark, 0, -5e-3, -0.18);
   } else if (id === "sticky") {
-    box5(0.09, 0.05, 0.06, M2.olive, 0, 0, 0.05);
-    const l = box5(0.015, 0.015, 0.015, M2.red || (M2.red = new THREE61.MeshBasicMaterial({ color: "#ff2020" })), 0, 0.03, 0.06);
+    box6(0.09, 0.05, 0.06, M2.olive, 0, 0, 0.05);
+    const l = box6(0.015, 0.015, 0.015, M2.red || (M2.red = new THREE61.MeshBasicMaterial({ color: "#ff2020" })), 0, 0.03, 0.06);
     l.castShadow = false;
   } else if (id === "rpg") {
     cyl2(0.06, 1, M2.olive, 0, 0.12, 0.12, 14);
     cyl2(0.064, 0.12, M2.dark, 0, 0.12, 0.6, 14);
-    box5(0.03, 0.1, 0.03, M2.dark, 0, 0.03, 0.05);
-    box5(0.03, 0.08, 0.03, M2.dark, 0, 0.04, 0.3);
+    box6(0.03, 0.1, 0.03, M2.dark, 0, 0.03, 0.05);
+    box6(0.03, 0.08, 0.03, M2.dark, 0, 0.04, 0.3);
   }
   g.userData.id = id;
   return g;
@@ -11759,7 +11759,7 @@ function saveArsenal(a) {
 }
 function gunModel(id) {
   const M2 = mats6(), g = new THREE61.Group(), muz = [];
-  const box5 = (w2, h, d, m, x, y, z) => {
+  const box6 = (w2, h, d, m, x, y, z) => {
     const o = new THREE61.Mesh(new THREE61.BoxGeometry(w2, h, d), m);
     o.position.set(x, y, z);
     o.castShadow = true;
@@ -11778,21 +11778,21 @@ function gunModel(id) {
   ring.position.y = 0.06;
   g.add(ring);
   if (id === "mg") {
-    box5(0.42, 0.3, 0.7, M2.dark, 0, 0.3, 0);
-    box5(0.3, 0.22, 0.32, M2.olive, 0.3, 0.26, -0.05);
+    box6(0.42, 0.3, 0.7, M2.dark, 0, 0.3, 0);
+    box6(0.3, 0.22, 0.32, M2.olive, 0.3, 0.26, -0.05);
     for (const sx of [-0.09, 0.09]) {
       cyl2(0.045, 0.95, M2.steel, sx, 0.33, 0.78);
       cyl2(0.07, 0.2, M2.dark, sx, 0.33, 1.2);
       muz.push(new THREE61.Vector3(sx, 0.33, 1.32));
     }
   } else if (id === "shot") {
-    box5(0.36, 0.28, 0.55, M2.dark, 0, 0.28, -0.05);
+    box6(0.36, 0.28, 0.55, M2.dark, 0, 0.28, -0.05);
     for (const sx of [-0.08, 0.08]) cyl2(0.07, 0.9, M2.steel, sx, 0.33, 0.62);
     cyl2(0.085, 0.32, M2.olive, 0, 0.2, 0.55);
     muz.push(new THREE61.Vector3(0, 0.33, 1.08));
   } else if (id === "rocket") {
-    box5(0.62, 0.48, 0.8, M2.olive, 0, 0.36, 0.05);
-    box5(0.66, 0.06, 0.84, M2.dark, 0, 0.62, 0.05);
+    box6(0.62, 0.48, 0.8, M2.olive, 0, 0.36, 0.05);
+    box6(0.66, 0.06, 0.84, M2.dark, 0, 0.62, 0.05);
     for (const sx of [-0.15, 0.15]) for (const sy of [0.25, 0.47]) {
       const h = new THREE61.Mesh(new THREE61.CircleGeometry(0.1, 12), M2.hole);
       h.position.set(sx, sy, 0.46);
@@ -11800,19 +11800,19 @@ function gunModel(id) {
       muz.push(new THREE61.Vector3(sx, sy, 0.55));
     }
   } else if (id === "rail") {
-    box5(0.34, 0.26, 0.5, M2.dark, 0, 0.28, -0.2);
+    box6(0.34, 0.26, 0.5, M2.dark, 0, 0.28, -0.2);
     cyl2(0.07, 1.7, M2.steel, 0, 0.32, 0.65);
     for (let k = 0; k < 5; k++) {
       const t2 = new THREE61.Mesh(new THREE61.TorusGeometry(0.13, 0.03, 6, 16), M2.dark);
       t2.position.set(0, 0.32, 0.15 + k * 0.28);
       g.add(t2);
     }
-    box5(0.04, 0.03, 1.2, M2.cyan, 0, 0.42, 0.55);
+    box6(0.04, 0.03, 1.2, M2.cyan, 0, 0.42, 0.55);
     muz.push(new THREE61.Vector3(0, 0.32, 1.52));
   } else if (id === "mine") {
-    box5(0.7, 0.36, 0.5, M2.dark, 0, 0.22, 0);
-    box5(0.5, 0.06, 0.3, M2.olive, 0, 0.42, 0);
-    box5(0.42, 0.24, 0.05, M2.steel, 0, 0.18, -0.27);
+    box6(0.7, 0.36, 0.5, M2.dark, 0, 0.22, 0);
+    box6(0.5, 0.06, 0.3, M2.olive, 0, 0.42, 0);
+    box6(0.42, 0.24, 0.05, M2.steel, 0, 0.18, -0.27);
     const l = new THREE61.Mesh(new THREE61.SphereGeometry(0.04, 8, 6), M2.red);
     l.position.set(0.25, 0.42, 0.1);
     g.add(l);
@@ -11825,15 +11825,15 @@ function bounds2(mesh) {
   const ud = mesh.userData, root = ud.customHolder || ud.body && (ud.body.children[0] || ud.body) || mesh;
   mesh.updateWorldMatrix(true, true);
   _inv.copy(mesh.matrixWorld).invert();
-  const box5 = new THREE61.Box3();
+  const box6 = new THREE61.Box3();
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry || o.userData.carLights || o.userData.stockLamp || o.userData.weapon) return;
     if (o.parent && o.parent.userData && (o.parent.userData.weapon || o.parent.userData.carLights)) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     _b3.copy(o.geometry.boundingBox).applyMatrix4(_m42.multiplyMatrices(_inv, o.matrixWorld));
-    box5.union(_b3);
+    box6.union(_b3);
   });
-  return box5;
+  return box6;
 }
 function syncWeapon(mesh, cfg) {
   const ud = mesh.userData, c = cleanWeaponCfg(cfg), key2 = JSON.stringify(c) + "|" + (ud.customKey || "") + "|" + (ud.model || "");
@@ -25812,14 +25812,14 @@ var _i = new THREE12.Matrix4();
 function bounds(mesh, root) {
   mesh.updateWorldMatrix(true, true);
   _i.copy(mesh.matrixWorld).invert();
-  const box5 = new THREE12.Box3();
+  const box6 = new THREE12.Box3();
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry || o.userData.carLights || o.userData.stockLamp) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     _b2.copy(o.geometry.boundingBox).applyMatrix4(_m3.multiplyMatrices(_i, o.matrixWorld));
-    box5.union(_b2);
+    box6.union(_b2);
   });
-  return box5;
+  return box6;
 }
 function dropGroups(ud) {
   for (const k of ["lampGroup", "glowGroup"]) {
@@ -28947,8 +28947,8 @@ var Track = class {
       mesa.translate(0, 0.5, 0);
       inst(mesa, M2("#b8603a"), spots2.filter((s) => s[2] > 60).slice(0, 70), (s) => [10 + s[3] * 18, 12 + s[3] * 30, 9 + s[3] * 14]);
     } else if (kind === "city") {
-      const box5 = new THREE21.BoxGeometry(1, 1, 1);
-      box5.translate(0, 0.5, 0);
+      const box6 = new THREE21.BoxGeometry(1, 1, 1);
+      box6.translate(0, 0.5, 0);
       const winTex = stripeTex((x, w2, h) => {
         x.fillStyle = "#141225";
         x.fillRect(0, 0, w2, h);
@@ -28960,7 +28960,7 @@ var Track = class {
         }
       }, 64, 256);
       const bm = new THREE21.MeshStandardMaterial({ color: "#ffffff", map: winTex, emissive: "#ffffff", emissiveMap: winTex, emissiveIntensity: 0.9, roughness: 0.6 });
-      inst(box5, bm, spots2.filter((s) => s[2] > 22).slice(0, 300), (s) => [8 + s[3] * 14, 12 + s[3] * s[3] * 70, 8 + s[3] * 7 % 1 * 14]);
+      inst(box6, bm, spots2.filter((s) => s[2] > 22).slice(0, 300), (s) => [8 + s[3] * 14, 12 + s[3] * s[3] * 70, 8 + s[3] * 7 % 1 * 14]);
       const lamp2 = new THREE21.CylinderGeometry(0.12, 0.12, 6, 5);
       lamp2.translate(0, 3, 0);
       const lampSpots = [];
@@ -32871,9 +32871,9 @@ var World = class {
         pole.position.y = p.kind === "traffic_light" ? 2.05 : 1.35;
         g.add(pole);
         if (p.kind === "traffic_light") {
-          const box5 = new THREE27.Mesh(new THREE27.BoxGeometry(0.34, 0.95, 0.28), new THREE27.MeshStandardMaterial({ color: "#202326", roughness: 0.55 }));
-          box5.position.set(0, 3.65, 0);
-          g.add(box5);
+          const box6 = new THREE27.Mesh(new THREE27.BoxGeometry(0.34, 0.95, 0.28), new THREE27.MeshStandardMaterial({ color: "#202326", roughness: 0.55 }));
+          box6.position.set(0, 3.65, 0);
+          g.add(box6);
           for (let i = 0; i < 3; i++) {
             const c = ["#ed3434", "#e9b52e", "#37c75a"][i], lamp2 = new THREE27.Mesh(new THREE27.SphereGeometry(0.105, 10, 8), new THREE27.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.45 }));
             lamp2.position.set(0, 3.98 - i * 0.32, 0.16);
@@ -34836,7 +34836,7 @@ var World = class {
         strip3(a, b, fl, true);
       }
     }
-    const box5 = (cx, cy2, cz, tx2, tz, lw, lh, ld, hex2) => {
+    const box6 = (cx, cy2, cz, tx2, tz, lw, lh, ld, hex2) => {
       const g = new THREE27.BoxGeometry(lw, lh, ld).toNonIndexed();
       g.rotateY(Math.atan2(tx2, tz));
       g.translate(cx, cy2, cz);
@@ -34855,7 +34855,7 @@ var World = class {
       const a = at(s);
       for (const lx of road ? [-hw + 1.6, hw - 1.6] : [0]) {
         const ly = road ? H3 - 0.55 : H3 - 0.25;
-        box5(a.x + a.nx * lx, a.y + ly, a.z + a.nz * lx, a.tx, a.tz, 0.35, 0.12, 2.4, "#fff4d6");
+        box6(a.x + a.nx * lx, a.y + ly, a.z + a.nz * lx, a.tx, a.tz, 0.35, 0.12, 2.4, "#fff4d6");
       }
     }
     if (road) for (let s = Math.max(sA, 1); s < Math.min(sB, L - 1); s += 6) {
@@ -35161,7 +35161,7 @@ var World = class {
   // overhead line masts (with a cantilever and the wire) every ~45 m on one side
   trackMasts(t2, dp, cum, hs, top) {
     const pos = [], col3 = [], c0 = new THREE27.Color("#6e6a63"), c1 = new THREE27.Color("#2b2b2b"), L = cum[cum.length - 1];
-    const box5 = (cx, y0, cz, ax, az, w2, h, d, c) => {
+    const box6 = (cx, y0, cz, ax, az, w2, h, d, c) => {
       const g2 = new THREE27.BoxGeometry(w2, h, d).toNonIndexed(), a = Math.atan2(ax, az);
       g2.rotateY(a);
       g2.translate(cx, y0 + h / 2, cz);
@@ -35180,8 +35180,8 @@ var World = class {
       tz /= l;
       const nx = -tz, nz = tx2, mx = x + nx * 2.9, mz = z + nz * 2.9;
       if (this.onRoad(mx, mz, 0.3)) continue;
-      box5(mx, y, mz, tx2, tz, 0.26, 6.9, 0.26, c0);
-      box5(x + nx * 1.45, y + top + 5.95, z + nz * 1.45, tx2, tz, 2.95, 0.12, 0.12, c0);
+      box6(mx, y, mz, tx2, tz, 0.26, 6.9, 0.26, c0);
+      box6(x + nx * 1.45, y + top + 5.95, z + nz * 1.45, tx2, tz, 2.95, 0.12, 0.12, c0);
       const poly = [[mx - 0.25, mz - 0.25], [mx + 0.25, mz - 0.25], [mx + 0.25, mz + 0.25], [mx - 0.25, mz + 0.25]];
       this.addCell(this.bldCells, mx - 0.25, mz - 0.25, mx + 0.25, mz + 0.25, { poly, x0: mx - 0.25, x1: mx + 0.25, z0: mz - 0.25, z1: mz + 0.25, top: y + 7, tile: t2.key }, t2);
     }
@@ -35799,7 +35799,7 @@ var World = class {
       tri2(a, b, c, col3);
       tri2(a, c, d, col3);
     };
-    const box5 = (cx, y0, cz, sx, sy, sz, tx2, tz, col3) => {
+    const box6 = (cx, y0, cz, sx, sy, sz, tx2, tz, col3) => {
       const nx = -tz, nz = tx2, hx = sx / 2, hz = sz / 2, y1 = y0 + sy;
       const c = (a, b, y) => [cx + tx2 * a + nx * b, y, cz + tz * a + nz * b];
       const v = [c(-hx, -hz, y0), c(hx, -hz, y0), c(hx, hz, y0), c(-hx, hz, y0), c(-hx, -hz, y1), c(hx, -hz, y1), c(hx, hz, y1), c(-hx, hz, y1)];
@@ -35834,8 +35834,8 @@ var World = class {
         const cur = { px, pz, base, s, i };
         if (prev && !clear((prev.px + px) / 2, (prev.pz + pz) / 2, (hs[prev.i] + oy) / 2)) prev = null;
         if (mine(px, pz)) {
-          box5(px + s.nx * sd * 0.14, base - 0.4, pz + s.nz * sd * 0.14, 0.12, 1.2, 0.09, s.tx, s.tz, post2);
-          if (count++ % 6 === 0) box5(px - s.nx * sd * 0.01, base + 0.8, pz - s.nz * sd * 0.01, 0.1, 0.07, 0.03, s.tx, s.tz, refl);
+          box6(px + s.nx * sd * 0.14, base - 0.4, pz + s.nz * sd * 0.14, 0.12, 1.2, 0.09, s.tx, s.tz, post2);
+          if (count++ % 6 === 0) box6(px - s.nx * sd * 0.01, base + 0.8, pz - s.nz * sd * 0.01, 0.1, 0.07, 0.03, s.tx, s.tz, refl);
         }
         if (prev && mine(prev.px, prev.pz)) {
           const A = prev, B2 = cur;
@@ -38081,11 +38081,11 @@ function setSubKit(mesh, on) {
   }
   const M2 = mats5(), g = new THREE32.Group();
   g.name = "subkit";
-  const body = ud.body || mesh, box5 = new THREE32.Box3();
+  const body = ud.body || mesh, box6 = new THREE32.Box3();
   mesh.updateMatrixWorld(true);
   const inv = mesh.matrixWorld.clone().invert();
-  box5.setFromObject(body).applyMatrix4(inv);
-  const W3 = Math.max(1.4, box5.max.x - box5.min.x), L = Math.max(3, box5.max.z - box5.min.z), top = Math.max(1.1, box5.max.y), zf = box5.max.z, zb = box5.min.z;
+  box6.setFromObject(body).applyMatrix4(inv);
+  const W3 = Math.max(1.4, box6.max.x - box6.min.x), L = Math.max(3, box6.max.z - box6.min.z), top = Math.max(1.1, box6.max.y), zf = box6.max.z, zb = box6.min.z;
   for (const s of [-1, 1]) {
     const x = s * (W3 / 2 + 0.12), len = L * 0.66, y = 0.42;
     add(g, new THREE32.CylinderGeometry(0.2, 0.2, len, 16), M2.y, x, y, 0, Math.PI / 2);
@@ -42154,6 +42154,117 @@ var LensFx = class {
 import * as THREE37 from "three";
 import { GLTFLoader as GLTFLoader2 } from "three/addons/loaders/GLTFLoader.js";
 
+// js/realweb.js
+function toUrl(s) {
+  s = String(s || "").trim();
+  if (!s) return "";
+  const yt = s.match(/(?:youtube\.com\/watch\?[^#]*v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/i);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}?autoplay=1`;
+  if (/^https?:\/\//i.test(s)) return s;
+  if (!/\s/.test(s) && /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/i.test(s)) return "https://" + s;
+  return "https://www.google.com/search?igu=1&q=" + encodeURIComponent(s);
+}
+function urlLabel(u) {
+  try {
+    const x = new URL(u);
+    if (/google\./.test(x.hostname) && x.pathname === "/search") return "🔎 " + (x.searchParams.get("q") || "");
+    return x.hostname.replace(/^www\./, "") + (x.pathname.length > 1 ? x.pathname : "");
+  } catch {
+    return u;
+  }
+}
+function tabUrl(u) {
+  try {
+    const x = new URL(u);
+    if (/youtube\.com$/.test(x.hostname) && x.pathname.startsWith("/embed/")) return "https://www.youtube.com/watch?v=" + x.pathname.slice(7);
+    if (/google\./.test(x.hostname)) x.searchParams.delete("igu");
+    return x.href;
+  } catch {
+    return u;
+  }
+}
+var RealFrame = class {
+  constructor(canvas5, want) {
+    this.c = canvas5;
+    this.want = want;
+    this.url = "";
+    this.on = false;
+    const f = this.f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation");
+    f.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
+    f.setAttribute("referrerpolicy", "no-referrer-when-downgrade");
+    f.style.cssText = "position:fixed;left:0;top:0;width:10px;height:10px;border:0;background:#fff;z-index:9000;display:none";
+    document.body.appendChild(f);
+    const loop = () => {
+      try {
+        this.place();
+      } catch {
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+  place() {
+    const W3 = this.want && this.want();
+    const r = W3 && this.c.isConnected ? this.c.getBoundingClientRect() : null;
+    const seen = r && r.width > 20 && r.height > 20 && this.c.offsetParent !== null && !document.hidden && !this.c.closest("[hidden], .phone-ui:not(.in)");
+    if (!W3 || !seen) {
+      if (this.on) {
+        this.f.style.display = "none";
+        this.on = false;
+      }
+      return;
+    }
+    if (W3.url !== this.url) {
+      this.url = W3.url;
+      this.f.src = W3.url;
+    }
+    const sx = r.width / this.c.width, sy = r.height / this.c.height, s = this.f.style;
+    const L = Math.round(r.left + W3.x * sx), T3 = Math.round(r.top + W3.y * sy), Wd = Math.round(W3.w * sx), H3 = Math.round(W3.h * sy);
+    if (s.left !== L + "px") s.left = L + "px";
+    if (s.top !== T3 + "px") s.top = T3 + "px";
+    if (s.width !== Wd + "px") s.width = Wd + "px";
+    if (s.height !== H3 + "px") s.height = H3 + "px";
+    if (!this.on) {
+      s.display = "block";
+      this.on = true;
+    }
+  }
+};
+var box5 = null;
+function askAddress(start, done) {
+  if (!box5) {
+    box5 = document.createElement("div");
+    box5.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10000;display:flex;gap:6px;width:min(640px,94vw);background:#1c2230;padding:8px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)";
+    box5.innerHTML = '<input type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search Google or type a web address" style="flex:1;min-width:0;font-size:17px;padding:10px 12px;border-radius:10px;border:0;outline:none"><button data-go style="font-size:16px;font-weight:700;padding:0 16px;border:0;border-radius:10px;background:#3d7bff;color:#fff">Go</button><button data-x style="font-size:16px;padding:0 12px;border:0;border-radius:10px;background:#3a4256;color:#fff">✕</button>';
+    document.body.appendChild(box5);
+    for (const ev of ["keydown", "keyup", "keypress", "pointerdown", "touchstart", "wheel"]) box5.addEventListener(ev, (e) => e.stopPropagation());
+  }
+  const inp = box5.querySelector("input"), close = () => {
+    box5.style.display = "none";
+    inp.blur();
+  };
+  box5.style.display = "flex";
+  inp.value = start || "";
+  setTimeout(() => {
+    inp.focus();
+    inp.select();
+  }, 30);
+  const go = () => {
+    const v = inp.value;
+    close();
+    const u = toUrl(v);
+    if (u) done(u);
+  };
+  box5.querySelector("[data-go]").onclick = go;
+  box5.querySelector("[data-x]").onclick = close;
+  inp.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") go();
+    else if (e.key === "Escape") close();
+  };
+}
+
 // js/web.js
 var IMG = (id) => new URL(`../icons/web/${id}.jpg`, import.meta.url).href;
 var SW2 = 540;
@@ -42249,11 +42360,23 @@ var PhoneWeb = class {
     this.toastT = 2.2;
     this.os.dirty = true;
   }
+  // where you are, as a history entry: one of our sites, null for the home page, or 'real:<url>' for a real web page
+  cur() {
+    return this.page === "real" ? "real:" + this.realUrl : this.page;
+  }
   open(id, push3 = true) {
-    if (push3 && this.page !== id) this.hist.push(this.page);
+    if (push3 && this.cur() !== id) this.hist.push(this.cur());
+    if (id && id.startsWith("real:")) {
+      this.realUrl = toUrl(id.slice(5));
+      id = "real";
+    }
     this.page = id;
     this.scroll = 0;
     this.vel = 0;
+    if (id === "real") {
+      this.os.dirty = true;
+      return;
+    }
     if (id) this.recos = pick3(SITES.map((s) => s.id), 2, [id]);
     if (id === "tvmobile") this.newVideo();
     this.os.dirty = true;
@@ -43238,10 +43361,14 @@ var PhoneWeb = class {
       this.vid.t += dt;
       if (this.vid.t >= 10) this.newVideo();
     }
-    const S2 = this.page ? site(this.page) : { bg: "#f4f6fa", ink: "#18203a", sub: "#5a6478", card: "#fff", acc: "#3d7bff" };
+    if (!this.rf && typeof document !== "undefined" && this.os.c) try {
+      this.rf = new RealFrame(this.os.c, () => this.page === "real" && this.realUrl && (this.pc || this.os.app === "travel") ? { url: this.realUrl, x: 0, y: this.TOP, w: this.os.c.width, h: this.BOT - this.TOP } : null);
+    } catch {
+    }
+    const HOME = { bg: "#f4f6fa", ink: "#18203a", sub: "#5a6478", card: "#fff", acc: "#3d7bff" }, S2 = this.page === "real" ? HOME : this.page ? site(this.page) : HOME;
     g.fillStyle = S2.bg;
     g.fillRect(0, 56, SW2, SH8 - 56);
-    const B2 = this.page ? this.blocks(this.page) : this.homeBlocks(S2);
+    const B2 = this.page === "real" ? this.realBlocks(S2) : this.page ? this.blocks(this.page) : this.homeBlocks(S2);
     const total = B2.reduce((a, b) => a + b.h, 0), max = Math.max(0, total - VIEW2);
     if (!os.drag && Math.abs(this.vel) > 2) {
       this.scroll += this.vel * dt;
@@ -43294,9 +43421,20 @@ var PhoneWeb = class {
     const dark = this.page && (S2.bg === "#141416" || S2.bg === "#0b1d3a"), ic = dark ? "#c9cdd6" : "#5a6478";
     this.t("‹", 26, 122, 50, ic, 50, "left", 400);
     os.hit(0, 60, 70, 84, () => this.back());
-    this.rr(70, 74, 380, 56, 28, dark ? "#2e2e34" : "#fff");
-    this.t("🔒", 92, 111, 20, ic, 30, "left", 400);
-    this.t(this.page ? site(this.page).url : "overpass.web", 122, 111, 24, dark ? "#eef" : "#2b3445", 310, "left", 600);
+    const real = this.page === "real", aw = real ? 326 : 380;
+    this.rr(70, 74, aw, 56, 28, dark ? "#2e2e34" : "#fff");
+    this.t(real ? "🌐" : "🔒", 92, 111, 20, ic, 30, "left", 400);
+    this.t(real ? urlLabel(this.realUrl) : this.page ? site(this.page).url : "Search or type a web address", 122, 111, real || this.page ? 24 : 21, dark ? "#eef" : this.page || real ? "#2b3445" : "#8a93a6", aw - 70, "left", 600);
+    os.hit(70, 70, aw, 64, () => this.ask());
+    if (real) {
+      this.t("↗", 424, 116, 34, ic, 40, "center", 700);
+      os.hit(398, 64, 54, 76, () => {
+        try {
+          window.open(tabUrl(this.realUrl), "_blank", "noopener");
+        } catch {
+        }
+      });
+    }
     this.t("⌂", 490, 118, 40, ic, 50, "center", 400);
     os.hit(456, 60, 84, 84, () => {
       if (this.page) {
@@ -43313,8 +43451,24 @@ var PhoneWeb = class {
       g.globalAlpha = 1;
     }
   }
+  ask() {
+    askAddress(this.page === "real" ? tabUrl(this.realUrl) : "", (u) => this.open("real:" + u));
+  }
+  // behind a real page (the frame covers this once it loads): what's happening, and what to do if the site won't show
+  realBlocks(S2) {
+    return [this.bGap(40), { h: 420, draw: (y) => {
+      this.t("🌐", SW2 / 2, y + 70, 60, S2.ink, 100, "center", 400);
+      this.para(`Opening ${urlLabel(this.realUrl)}…`, SW2 / 2, y + 130, 440, 26, S2.ink, 800, 1.3, "center");
+      this.para("If the page stays blank or says it refused to connect, that site doesn't let itself be shown inside another page. Tap ↗ in the toolbar to open it in a real tab. (Real websites show on a screen, not in the VR headset.)", SW2 / 2, y + 190, 440, 20, S2.sub, 500, 1.35, "center");
+    } }];
+  }
   homeBlocks(S2) {
     const B2 = [this.bGap(20)];
+    B2.push({ h: 86, hits: [[30, 10, 480, 64, () => this.ask()]], draw: (y) => {
+      this.rr(30, y + 10, 480, 64, 32, "#fff");
+      this.t("🔎", 58, y + 52, 24, S2.sub, 40, "left", 400);
+      this.t("Search Google or type a web address", 98, y + 51, 21, "#8a93a6", 400, "left", 600);
+    } });
     B2.push({ h: 140, draw: (y) => {
       this.t("Discover", 30, y + 50, 44, S2.ink, 480, "left", 900);
       this.t("Sites picked for you today", 30, y + 88, 22, S2.sub, 480, "left", 500);
@@ -45682,31 +45836,31 @@ function buildTemplate() {
     parent.add(m);
     return m;
   };
-  const box5 = (w2, h, d) => new THREE39.BoxGeometry(w2, h, d);
+  const box6 = (w2, h, d) => new THREE39.BoxGeometry(w2, h, d);
   const body = new THREE39.LatheGeometry([[0, -2.45], [0.26, -2.3], [0.5, -1.68], [0.61, -0.78], [0.62, 0.12], [0.55, 0.92], [0.41, 1.58], [0.23, 2.12], [0.08, 2.52], [0, 2.72]].map(([a, b]) => new THREE39.Vector2(a, b)), 36);
   body.rotateX(Math.PI / 2);
   body.scale(1.18, 0.62, 1);
   add2(body, matHull, [0, 0.48, 0]);
   add2(new THREE39.ConeGeometry(0.21, 0.68, 24), matCarbon, [0, 0.46, 2.38], [Math.PI / 2, 0, 0], [1.18, 1, 0.68]);
   add2(new THREE39.CylinderGeometry(8e-3, 0.022, 0.36, 12), matTi, [0, 0.46, 2.86], [Math.PI / 2, 0, 0]);
-  add2(box5(1.18, 0.08, 3.65), matCarbon, [0, 0.22, -0.1]);
+  add2(box6(1.18, 0.08, 3.65), matCarbon, [0, 0.22, -0.1]);
   for (const s of [-1, 1]) {
-    add2(box5(0.1, 0.16, 3.05), matArmor, [s * 0.64, 0.26, -0.1]);
-    add2(box5(0.11, 0.045, 2.1), matAmber, [s * 0.645, 0.32, 0.1]);
-    add2(box5(0.46, 0.035, 0.3), matArmor, [s * 0.58, 0.34, 1.82], [0.14, 0, s * -0.08]);
-    add2(box5(0.03, 0.22, 0.4), matAmber, [s * 0.81, 0.31, 1.85]);
-    add2(box5(0.24, 0.035, 0.06), matHead, [s * 0.36, 0.42, 1.86], [0, s * 0.28, 0]);
+    add2(box6(0.1, 0.16, 3.05), matArmor, [s * 0.64, 0.26, -0.1]);
+    add2(box6(0.11, 0.045, 2.1), matAmber, [s * 0.645, 0.32, 0.1]);
+    add2(box6(0.46, 0.035, 0.3), matArmor, [s * 0.58, 0.34, 1.82], [0.14, 0, s * -0.08]);
+    add2(box6(0.03, 0.22, 0.4), matAmber, [s * 0.81, 0.31, 1.85]);
+    add2(box6(0.24, 0.035, 0.06), matHead, [s * 0.36, 0.42, 1.86], [0, s * 0.28, 0]);
   }
-  add2(box5(1.42, 0.04, 0.54), matCarbon, [0, 0.19, 2.02]);
-  add2(box5(0.48, 0.18, 2.05), matArmor, [0, 0.78, -0.58]);
-  add2(box5(0.48, 0.2, 1.32), matCarbon, [0, 0.72, 0.56]);
-  add2(box5(0.52, 0.04, 1.36), matArmor, [0, 0.82, 0.56]);
+  add2(box6(1.42, 0.04, 0.54), matCarbon, [0, 0.19, 2.02]);
+  add2(box6(0.48, 0.18, 2.05), matArmor, [0, 0.78, -0.58]);
+  add2(box6(0.48, 0.2, 1.32), matCarbon, [0, 0.72, 0.56]);
+  add2(box6(0.52, 0.04, 1.36), matArmor, [0, 0.82, 0.56]);
   const seat = new THREE39.Group();
   seat.position.set(0, 0.81, 0.38);
   root.add(seat);
-  add2(box5(0.24, 0.05, 0.24), matCarbon, [0, 0.02, 0.06], null, null, seat);
-  add2(box5(0.24, 0.21, 0.08), matArmor, [0, 0.105, -0.04], [-0.22, 0, 0], null, seat);
-  add2(box5(0.15, 0.07, 0.085), matAmber, [0, 0.225, -0.075], [-0.22, 0, 0], null, seat);
+  add2(box6(0.24, 0.05, 0.24), matCarbon, [0, 0.02, 0.06], null, null, seat);
+  add2(box6(0.24, 0.21, 0.08), matArmor, [0, 0.105, -0.04], [-0.22, 0, 0], null, seat);
+  add2(box6(0.15, 0.07, 0.085), matAmber, [0, 0.225, -0.075], [-0.22, 0, 0], null, seat);
   add2(new THREE39.PlaneGeometry(0.2, 0.1), matHud, [0, 0.94, 0.92], [-0.38, 0, 0]);
   const canopy = new THREE39.Group();
   canopy.position.set(0, 0.83, 1.28);
@@ -45722,9 +45876,9 @@ function buildTemplate() {
     const pod = new THREE39.Group();
     pod.position.set(s * 0.62, 0.74, -0.62);
     root.add(pod);
-    add2(box5(0.38, 0.24, 1.38), matCarbon, [-s * 0.22, -0.14, 0.04], [0, 0, s * 0.35], null, pod);
+    add2(box6(0.38, 0.24, 1.38), matCarbon, [-s * 0.22, -0.14, 0.04], [0, 0, s * 0.35], null, pod);
     add2(new THREE39.CylinderGeometry(0.28, 0.3, 1.78, 28), matHull, [0, 0, 0], [Math.PI / 2, 0, 0], null, pod);
-    add2(box5(0.26, 0.12, 1.48), matArmor, [0, 0.26, -0.04], null, null, pod);
+    add2(box6(0.26, 0.12, 1.48), matArmor, [0, 0.26, -0.04], null, null, pod);
     add2(new THREE39.TorusGeometry(0.275, 0.032, 12, 28), matTi, [0, 0, 0.89], null, null, pod);
     add2(new THREE39.CircleGeometry(0.26, 24), matCarbon, [0, 0, 0.8], null, null, pod);
     const fan = new THREE39.Group();
@@ -45735,7 +45889,7 @@ function buildTemplate() {
     add2(new THREE39.ConeGeometry(0.085, 0.34, 18), matTi, [0, 0, 0.14], [Math.PI / 2, 0, 0], null, fan);
     for (let b = 0; b < 14; b++) {
       const a = b / 14 * Math.PI * 2;
-      add2(box5(0.016, 0.18, 0.06), matTi, [Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0], [0, 0.55, a], null, fan);
+      add2(box6(0.016, 0.18, 0.06), matTi, [Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0], [0, 0.55, a], null, fan);
     }
     fans.push(fan);
     add2(new THREE39.CylinderGeometry(0.295, 0.235, 0.48, 24, 1, true), matTi, [0, 0, -1.1], [Math.PI / 2, 0, 0], null, pod);
@@ -45762,18 +45916,18 @@ function buildTemplate() {
     root.add(vt);
     add2(ext([[0, 0], [1.25, 0], [1.6, 0.96], [0.98, 0.96], [0.18, 0.1]], 0.06, 0.015), matArmor, [-0.03, 0, 0], null, null, vt);
     add2(ext([[0.975, 0.955], [1.598, 0.955], [1.65, 1.1], [1.11, 1.1]], 0.062, 0.015), matAmber, [-0.031, 0, 0], null, null, vt);
-    add2(box5(0.26, 0.03, 0.56), matAmber, [s * 0.22, 0.885, -1.4]);
+    add2(box6(0.26, 0.03, 0.56), matAmber, [s * 0.22, 0.885, -1.4]);
     add2(ext([[0, 0], [0.32, 0], [0.74, 0.93], [0.52, 0.93]], 0.038, 8e-3), matTi, [s * 0.24 - 0.019, 0.65, -1.62]);
-    add2(box5(0.08, 0.06, 0.42), matCarbon, [s * 0.24, 0.65, -1.78]);
-    add2(box5(0.075, 0.06, 0.28), matAmber, [s * 0.24, 1.57, -2.25], [0.16, 0, 0]);
-    add2(box5(0.035, 0.34, 0.46), matArmor, [s * 0.74, 1.5, -2.26]);
-    add2(box5(0.16, 0.05, 0.26), matTi, [s * 0.66, 1.56, -2.24]);
+    add2(box6(0.08, 0.06, 0.42), matCarbon, [s * 0.24, 0.65, -1.78]);
+    add2(box6(0.075, 0.06, 0.28), matAmber, [s * 0.24, 1.57, -2.25], [0.16, 0, 0]);
+    add2(box6(0.035, 0.34, 0.46), matArmor, [s * 0.74, 1.5, -2.26]);
+    add2(box6(0.16, 0.05, 0.26), matTi, [s * 0.66, 1.56, -2.24]);
   }
-  add2(box5(1.48, 0.048, 0.36), matArmor, [0, 1.58, -2.26], [0.16, 0, 0]);
-  add2(box5(1.32, 0.036, 0.22), matHull, [0, 1.4, -2.2], [0.12, 0, 0]);
-  add2(box5(1.48, 0.036, 0.05), matAmber, [0, 1.615, -2.42]);
-  add2(box5(1.24, 0.18, 0.4), matCarbon, [0, 0.26, -2.22]);
-  add2(box5(0.76, 0.04, 0.05), matTail, [0, 0.42, -2.4]);
+  add2(box6(1.48, 0.048, 0.36), matArmor, [0, 1.58, -2.26], [0.16, 0, 0]);
+  add2(box6(1.32, 0.036, 0.22), matHull, [0, 1.4, -2.2], [0.12, 0, 0]);
+  add2(box6(1.48, 0.036, 0.05), matAmber, [0, 1.615, -2.42]);
+  add2(box6(1.24, 0.18, 0.4), matCarbon, [0, 0.26, -2.22]);
+  add2(box6(0.76, 0.04, 0.05), matTail, [0, 0.42, -2.4]);
   const wheels = [];
   const wheel = (R5, W3) => {
     const g = new THREE39.Group();
@@ -45783,7 +45937,7 @@ function buildTemplate() {
     add2(new THREE39.CylinderGeometry(R5 + 4e-3, R5 + 4e-3, W3 * 0.38, 32), matCarbon, null, [0, 0, Math.PI / 2], null, g);
     add2(new THREE39.CylinderGeometry(R5 * 0.52, R5 * 0.52, W3 + 0.016, 20), matHull, null, [0, 0, Math.PI / 2], null, g);
     add2(new THREE39.CylinderGeometry(R5 * 0.22, R5 * 0.22, W3 + 0.028, 16), matAmber, null, [0, 0, Math.PI / 2], null, g);
-    for (let k = 0; k < 6; k++) add2(box5(W3 + 0.022, 0.028, R5 * 0.78), matTi, null, [k / 6 * Math.PI * 2, 0, 0], null, g);
+    for (let k = 0; k < 6; k++) add2(box6(W3 + 0.022, 0.028, R5 * 0.78), matTi, null, [k / 6 * Math.PI * 2, 0, 0], null, g);
     return g;
   };
   for (const s of [-1, 1]) {
@@ -45791,7 +45945,7 @@ function buildTemplate() {
     f.position.set(s * 0.68, 0.34, 1.48);
     root.add(f);
     wheels.push(f);
-    add2(box5(0.32, 0.07, 0.24), matTi, [s * 0.5, 0.34, 1.48]);
+    add2(box6(0.32, 0.07, 0.24), matTi, [s * 0.5, 0.34, 1.48]);
     add2(new THREE39.CylinderGeometry(0.39, 0.39, 0.23, 24, 1, false, -0.1, Math.PI + 0.2), matArmor2, [s * 0.68, 0.35, 1.48], [0, 0, Math.PI / 2]);
     const r = wheel(0.42, 0.24);
     r.position.set(s * 1.18, 0.42, -1.52);
@@ -45807,7 +45961,7 @@ function buildTemplate() {
     sg.rotateX(Math.PI / 2);
     add2(sg, matArmor, [s * 0.48, 0.46, -0.68]);
     add2(new THREE39.CylinderGeometry(0.48, 0.48, 0.3, 26, 1, false, -0.1, Math.PI + 0.2), matHull2, [s * 1.18, 0.43, -1.52], [0, 0, Math.PI / 2]);
-    add2(box5(0.32, 0.04, 0.55), matAmber, [s * 1.18, 0.91, -1.52]);
+    add2(box6(0.32, 0.04, 0.55), matAmber, [s * 1.18, 0.91, -1.52]);
   }
   root.updateMatrixWorld(true);
   const inv = new THREE39.Matrix4().copy(root.matrixWorld).invert(), groups = /* @__PURE__ */ new Map(), drop = [];
@@ -47945,10 +48099,10 @@ function setLaserPod(mesh, on) {
     ud.laserPod = null;
     return;
   }
-  const M2 = pm(), body = ud.body || mesh, box5 = new THREE42.Box3();
+  const M2 = pm(), body = ud.body || mesh, box6 = new THREE42.Box3();
   mesh.updateMatrixWorld(true);
-  box5.setFromObject(body).applyMatrix4(mesh.matrixWorld.clone().invert());
-  const L = Math.max(3, box5.max.z - box5.min.z), top = Math.max(1.1, box5.max.y);
+  box6.setFromObject(body).applyMatrix4(mesh.matrixWorld.clone().invert());
+  const L = Math.max(3, box6.max.z - box6.min.z), top = Math.max(1.1, box6.max.y);
   const g = new THREE42.Group();
   g.name = "laserpod";
   g.position.set(0.3, top, -L * 0.05 - 0.18);
@@ -49323,13 +49477,13 @@ var Mailboxes = class {
     const g = new THREE44.Group();
     g.position.set(s.x, s.y, s.z);
     g.rotation.y = s.yaw;
-    const box5 = new THREE44.Group();
-    box5.add(new THREE44.Mesh(parts[0][0], parts[0][1]), new THREE44.Mesh(parts[1][0], parts[1][1]));
-    box5.position.set(0, -1.15, 0);
+    const box6 = new THREE44.Group();
+    box6.add(new THREE44.Mesh(parts[0][0], parts[0][1]), new THREE44.Mesh(parts[1][0], parts[1][1]));
+    box6.position.set(0, -1.15, 0);
     const bw = new THREE44.Group();
     bw.position.set(s.x, s.y + 1.15, s.z);
     bw.rotation.y = s.yaw;
-    bw.add(box5);
+    bw.add(box6);
     this.scene.add(bw);
     const post2 = new THREE44.Mesh(S2.pg, S2.postMat);
     post2.position.set(s.x, s.y, s.z);
@@ -49918,8 +50072,8 @@ var MirrorHang = class {
       turn.rotation.set(((c.tilt | 0) & 3) * Math.PI / 2, ((c.rot | 0) & 3) * Math.PI / 2, c.flip ? Math.PI : 0, "YXZ");
       turn.add(inner);
       turn.updateMatrixWorld(true);
-      const box5 = new THREE46.Box3().setFromObject(turn), size = box5.getSize(new THREE46.Vector3()), mx = Math.max(size.x, size.y, size.z) || 1, cen = box5.getCenter(new THREE46.Vector3());
-      turn.position.set(-cen.x, -box5.max.y, -cen.z);
+      const box6 = new THREE46.Box3().setFromObject(turn), size = box6.getSize(new THREE46.Vector3()), mx = Math.max(size.x, size.y, size.z) || 1, cen = box6.getCenter(new THREE46.Vector3());
+      turn.position.set(-cen.x, -box6.max.y, -cen.z);
       const norm = new THREE46.Group();
       norm.scale.setScalar((c.sz || 0.08) / mx);
       norm.add(turn);
@@ -50804,12 +50958,12 @@ var ModelWorld = class {
     turn.add(root);
     fit.add(turn);
     fit.updateMatrixWorld(true);
-    const box5 = new THREE48.Box3().setFromObject(fit), size = box5.getSize(new THREE48.Vector3()), md = Math.max(size.x, size.y, size.z);
+    const box6 = new THREE48.Box3().setFromObject(fit), size = box6.getSize(new THREE48.Vector3()), md = Math.max(size.x, size.y, size.z);
     if (!(md > 0) || !isFinite(md)) throw new Error("the model is empty");
     const auto = md < 20 ? 400 / md : md > 6e3 ? 4e3 / md : 1, s = auto * (+entry.mult || 1);
     fit.scale.setScalar(s);
-    const c = box5.getCenter(new THREE48.Vector3());
-    fit.position.set(-c.x * s, -box5.min.y * s, -c.z * s);
+    const c = box6.getCenter(new THREE48.Vector3());
+    fit.position.set(-c.x * s, -box6.min.y * s, -c.z * s);
     fit.updateMatrixWorld(true);
     this.group.add(fit);
     this.scene.add(this.group);
@@ -52368,13 +52522,13 @@ var Companion = class {
       mesh.quaternion.identity();
       mesh.scale.set(1, 1, 1);
       mesh.updateMatrixWorld(true);
-      const parentInv = mesh.parent ? mesh.parent.matrixWorld.clone().invert() : null, box5 = new THREE49.Box3();
+      const parentInv = mesh.parent ? mesh.parent.matrixWorld.clone().invert() : null, box6 = new THREE49.Box3();
       mesh.traverse((o) => {
         if (o.isMesh && o.visible && o.geometry && !o.isSprite) {
           if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
           const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
           if (parentInv) b.applyMatrix4(parentInv);
-          box5.union(b);
+          box6.union(b);
         }
       });
       mesh.position.copy(p);
@@ -52382,9 +52536,9 @@ var Companion = class {
       mesh.scale.copy(sc2);
       mesh.updateMatrixWorld(true);
       if (had) mesh.add(this.g);
-      if (!box5.isEmpty()) {
-        hw = Math.max(0.6, Math.min(1.4, (box5.max.x - box5.min.x) / 2 * 0.95));
-        top = box5.max.y;
+      if (!box6.isEmpty()) {
+        hw = Math.max(0.6, Math.min(1.4, (box6.max.x - box6.min.x) / 2 * 0.95));
+        top = box6.max.y;
       }
     } catch {
     }
@@ -52421,8 +52575,8 @@ var Companion = class {
       if (this.modelKey !== key2) return;
       const inner = tpl.clone(true);
       inner.updateMatrixWorld(true);
-      const box5 = new THREE49.Box3().setFromObject(inner), size = box5.getSize(new THREE49.Vector3()), mx = Math.max(size.x, size.y, size.z), c = box5.getCenter(new THREE49.Vector3());
-      inner.position.sub(new THREE49.Vector3(c.x, box5.min.y, c.z));
+      const box6 = new THREE49.Box3().setFromObject(inner), size = box6.getSize(new THREE49.Vector3()), mx = Math.max(size.x, size.y, size.z), c = box6.getCenter(new THREE49.Vector3());
+      inner.position.sub(new THREE49.Vector3(c.x, box6.min.y, c.z));
       const norm = new THREE49.Group();
       norm.scale.setScalar(isFinite(mx) && mx > 1e-6 ? 0.75 / mx : 1);
       norm.add(inner);
@@ -53118,10 +53272,10 @@ function syncOrnaments(mesh, list, dt = 0) {
           if (slots[i] !== me) return;
           const inner = tpl.clone(true);
           inner.updateMatrixWorld(true);
-          const box5 = new THREE51.Box3().setFromObject(inner), size = box5.getSize(new THREE51.Vector3()), big = Math.max(size.x, size.y, size.z);
-          const k = isFinite(big) && big > 1e-6 ? 1 / big : 1, c = box5.getCenter(new THREE51.Vector3());
+          const box6 = new THREE51.Box3().setFromObject(inner), size = box6.getSize(new THREE51.Vector3()), big = Math.max(size.x, size.y, size.z);
+          const k = isFinite(big) && big > 1e-6 ? 1 / big : 1, c = box6.getCenter(new THREE51.Vector3());
           const norm = new THREE51.Group();
-          inner.position.set(-c.x, -box5.min.y, -c.z);
+          inner.position.set(-c.x, -box6.min.y, -c.z);
           norm.add(inner);
           norm.scale.setScalar(k);
           const spinG = new THREE51.Group();
@@ -53234,7 +53388,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12g";
+var GAME_VER = "2026.12.12h";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -68859,8 +69013,8 @@ function mailStep(dt) {
   mailParcel.visible = t2 > 0.7 && t2 < 1.9;
   if (mailParcel.visible) {
     const ah = myWalker && !vr.presenting ? myWalker.d.g.localToWorld(_fk2.set(-0.2, -0.45, 0.3)) : camera.getWorldPosition(_fk2).add(new THREE71.Vector3(0, -0.45, 0));
-    const box5 = _atmV.set(mb.x, mb.y + 1.18, mb.z), k = Math.min(1, (t2 - 0.7) / 0.35);
-    mailParcel.position.copy(box5.lerp(ah, _ease(k)));
+    const box6 = _atmV.set(mb.x, mb.y + 1.18, mb.z), k = Math.min(1, (t2 - 0.7) / 0.35);
+    mailParcel.position.copy(box6.lerp(ah, _ease(k)));
     mailParcel.rotation.y = mb.yaw;
   }
   if (t2 >= 1.95) foot.mbx = null;
@@ -76600,14 +76754,14 @@ function openMap() {
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(leaf);
     leaf.on("click", (e) => {
       if (mode !== "world") return;
-      const box5 = document.createElement("div");
-      box5.className = "mappop";
+      const box6 = document.createElement("div");
+      box6.className = "mappop";
       const mk = (txt, cls, fn) => {
         const b = document.createElement("button");
         b.className = cls;
         b.textContent = txt;
         b.onclick = fn;
-        box5.appendChild(b);
+        box6.appendChild(b);
       };
       mk(tpLabel().replace("Teleport", "Teleport here"), "cta", () => {
         leaf.closePopup();
@@ -76622,7 +76776,7 @@ function openMap() {
         leaf.closePopup();
         clearGps(true);
       });
-      L.popup().setLatLng(e.latlng).setContent(box5).openOn(leaf);
+      L.popup().setLatLng(e.latlng).setContent(box6).openOn(leaf);
     });
     $("#mapCenter").onclick = () => leaf.setView(myLatLon(), Math.max(leaf.getZoom(), 16));
     leaf.on("moveend", () => {
@@ -76895,18 +77049,18 @@ function renderPlaces() {
   }
 }
 function placePopup(p) {
-  const L = window.L, box5 = document.createElement("div");
-  box5.className = "mappop";
+  const L = window.L, box6 = document.createElement("div");
+  box6.className = "mappop";
   const h = document.createElement("b");
   h.textContent = p.kind === "garage" ? p.name : p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : (placeName[p.kind] || "") + (p.name && !["wic", "store32", "babka", "blicks", "kclennys", "bq", "pizza"].includes(p.kind) ? ` · ${p.name}` : "");
   h.className = "pp-title";
-  box5.appendChild(h);
+  box6.appendChild(h);
   const mk = (txt, cls, fn) => {
     const b = document.createElement("button");
     b.className = cls;
     b.textContent = txt;
     b.onclick = fn;
-    box5.appendChild(b);
+    box6.appendChild(b);
   };
   if (mode === "world") {
     mk("GPS route here", "cta gpsb", () => {
@@ -76919,7 +77073,7 @@ function placePopup(p) {
       teleport(p.la, p.lo, h.textContent);
     });
   }
-  L.popup({ offset: [0, -6] }).setLatLng([p.la, p.lo]).setContent(box5).openOn(leaf);
+  L.popup({ offset: [0, -6] }).setLatLng([p.la, p.lo]).setContent(box6).openOn(leaf);
 }
 function placeStatus(t2) {
   placeStat = t2;
