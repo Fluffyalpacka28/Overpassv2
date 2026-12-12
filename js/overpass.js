@@ -53163,7 +53163,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12e";
+var GAME_VER = "2026.12.12f";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -73679,6 +73679,7 @@ function readVR() {
   yButton(v);
   if (foot) {
     footStep(vrDt, v);
+    if (v.fuel && mode === "world") shopOpen();
     return;
   }
   if (!ck) return;
@@ -80086,7 +80087,7 @@ function casinoPlay(k) {
   } catch (e) {
     console.warn("[overpass] casino", e);
   }
-  hudMsg(`${CAS_ICON[k]} ${CAS_NAME[k].toUpperCase()}${vr.presenting ? " · ON YOUR PHONE" : ""}`, 1400);
+  hudMsg(`${CAS_ICON[k]} ${CAS_NAME[k].toUpperCase()}${vr.presenting ? " · GRAB YOUR PHONE" : ""}`, 1400);
 }
 function casinoTell(m) {
   try {
@@ -80184,6 +80185,19 @@ function bjMsg(from, m) {
   }
 }
 function bjStep(dt) {
+  if (vr.presenting && foot) {
+    const sp2 = casinoSpot(), at = sp2 ? sp2.k + ":" + (sp2.seat ?? "") : "";
+    if (at !== W2.casVrAt) {
+      W2.casVrAt = at;
+      if (sp2) {
+        casinoPlay(sp2.k);
+        try {
+          vr.pulse(0.3, 40);
+        } catch {
+        }
+      }
+    }
+  } else W2.casVrAt = "";
   if (bjAuth()) {
     bjSendT -= dt;
     const send = bjSendT <= 0;
@@ -80529,7 +80543,7 @@ window.__game = { mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMs
   return phoneScr;
 }, openPause: (t2) => openPause(t2), get police() {
   return police;
-}, vrTest: { bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
+}, vrTest: { vrObj: () => vr, bj: () => ({ tables: bjTables, views: bjViews, me: bjMe, msg: (f, m) => bjMsg(f, m) }), grocFor: (ch, cc) => groceriesFor(ch, cc).map((g) => g.id), pcOS: () => pcOS, pcOpen: () => pcOpen(), footMove: (dt, mx, my, h, top) => footMove(dt, mx, my, h, top), pcVR: (on) => pcVRStep(0.016, on), pcHere: () => !!pcHere(), drops, dropCash: (x, z, a) => dropCash(x, z, a), dropGun: (id, x, z) => dropGunAt(id, x, z), guardHit: (g, d) => guardHit(g, d), guards, vanHurt: (a) => vanHurt(a), shootNpc: (a, d) => shootNpc(a, d), stash, get deal() {
   return deal;
 }, stashOp: (o) => stashOp(o), stashInfo: () => stashInfo(), contrabandChoice: () => contrabandChoice(), vanCargos, duffel, vanCargo: (m, n) => vanCargo(m, n), vanNear: (r) => vanNear(r), vanStart: (c) => vanStart(c), policeGps: () => policeGps(), get ownCar() {
   return ownCar;
