@@ -26327,6 +26327,30 @@ function assembleRings(ways) {
   }
   return rings;
 }
+function relationRings(rel, ways, nodes, proj) {
+  const pick6 = (role) => rel.members.filter((m) => m.type === "way" && ways.has(m.ref) && (role === "outer" ? m.role !== "inner" : m.role === "inner")).map((m) => ways.get(m.ref));
+  const toXY = (ring) => {
+    const pts = [];
+    for (const nid of ring) {
+      const n = nodes.get(nid);
+      if (!n) return null;
+      pts.push(proj(n.lat, n.lon));
+    }
+    return pts;
+  };
+  const outer = assembleRings(pick6("outer")).map(toXY).filter(Boolean);
+  if (!outer.length) return [];
+  const inPoly = (P, x, z) => {
+    let c = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [xi, zi] = P[i], [xj, zj] = P[j];
+      if (zi > z !== zj > z && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  const inner = assembleRings(pick6("inner")).map(toXY).filter((r) => r && outer.some((O) => inPoly(O, r[0][0], r[0][1])));
+  return outer.concat(inner);
+}
 var MAT2 = null;
 var NORM = null;
 var WAVES = [
@@ -30755,7 +30779,24 @@ var World = class {
     this.group.add(m);
     ch.mesh = m;
     if (fresh) this.fadeIn([m]);
+    this.chunkWater(ch);
     this.decorateChunk(ch);
+  }
+  // the water surface, made with the ground it sits in: the ground's sunk wherever there's water (sinkDepth), so the water's drawn
+  // from the very same map of water at the very same time. (It used to come with each map tile's roads and buildings: where that tile
+  // hadn't loaded, or loaded first, a river's bed was dug with no water in it: a canyon.)
+  chunkWater(ch) {
+    if (ch.water) {
+      this.group.remove(ch.water);
+      ch.water.geometry.dispose();
+      ch.water = null;
+    }
+    const g = this.water.geometry(ch.i * TILE, ch.j * TILE, TILE, -0.25, (x, z) => this.elev.at(x, z), (x, z) => this.terrainY(x, z));
+    if (!g) return;
+    const m = new THREE26.Mesh(g, waterMaterial());
+    m.receiveShadow = true;
+    this.group.add(m);
+    ch.water = m;
   }
   // worn ground beside roads + loose rocks on steep ground. Runs again whenever road data near this chunk arrives.
   decorateChunk(ch) {
@@ -30821,6 +30862,11 @@ var World = class {
       this.group.remove(ch.mesh);
       ch.mesh.geometry.dispose();
       ch.mesh = null;
+    }
+    if (ch.water) {
+      this.group.remove(ch.water);
+      ch.water.geometry.dispose();
+      ch.water = null;
     }
     if (ch.rocks) {
       this.group.remove(ch.rocks);
@@ -31868,7 +31914,7 @@ var World = class {
           const pts2 = wy.geom.map(([la, lo]) => this.proj(la, lo)), closed = pts2.length >= 4 && wy.geom[0][0] === wy.geom[wy.geom.length - 1][0] && wy.geom[0][1] === wy.geom[wy.geom.length - 1][1];
           let ring = null;
           if (closed && tg0.waterway !== "river" && tg0.waterway !== "canal") ring = pts2.slice(0, -1);
-          else if ((tg0.waterway === "river" || tg0.waterway === "canal") && !(tg0.tunnel && tg0.tunnel !== "no") && pts2.length >= 2) ring = riverOutline(pts2, (parseFloat(tg0.width) || (tg0.waterway === "river" ? 16 : 9)) / 2);
+          else if ((tg0.waterway === "river" || tg0.waterway === "canal") && !(tg0.tunnel && tg0.tunnel !== "no") && !(tg0.covered && tg0.covered !== "no") && !(parseFloat(tg0.layer) < 0) && tg0.location !== "underground" && pts2.length >= 2) ring = riverOutline(pts2, (parseFloat(tg0.width) || (tg0.waterway === "river" ? 16 : 9)) / 2);
           if (ring) {
             const bb = this.water.addGroup("w" + wy.id, [ring]);
             if (bb) this.refreshWater(bb, t2);
@@ -34340,6 +34386,7 @@ var World = class {
     this.farms.push({ key: key2, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, pallet: { x: px, z: pz } });
   }
   renderWater(t2) {
+    return;
     if (t2.waterMesh) {
       this.group.remove(t2.waterMesh);
       t2.waterMesh.geometry.dispose();
@@ -34385,9 +34432,9 @@ var World = class {
         else if (el.type === "relation" && el.id === id) rel = el;
       }
       if (rel) {
-        const mem2 = rel.members.filter((m) => m.type === "way" && ways.has(m.ref)).map((m) => ways.get(m.ref));
-        const rings = assembleRings(mem2).map((ring) => ring.map((nid) => nodes.get(nid)).filter(Boolean).map((n) => this.proj(n.lat, n.lon)));
-        const bb = this.water.addGroup("r" + id, rings);
+        const rings = relationRings(rel, ways, nodes, (la, lo) => this.proj(la, lo));
+        if (!rings.length) console.warn("water relation", id, "has no complete outer ring: skipped");
+        const bb = rings.length ? this.water.addGroup("r" + id, rings) : null;
         if (bb) this.refreshWater(bb, null);
       }
     } catch (err) {
@@ -52092,7 +52139,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12a";
+var GAME_VER = "2026.12.12c";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
