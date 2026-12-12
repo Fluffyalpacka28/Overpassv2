@@ -9492,7 +9492,7 @@ var init_lights = __esm({
       addTile(t2, { ways, pois }) {
         this.removeTile(t2);
         const S2 = shared6(), w2 = this.world, x0 = t2.i * TILE3, z0 = t2.j * TILE3, x1 = x0 + TILE3, z1 = z0 + TILE3, inTile = (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1;
-        const rec = { meshes: [], sigs: [] }, add2 = (m) => {
+        const rec = { meshes: [], sigs: [], stopPts: [] }, add2 = (m) => {
           w2.group.add(m);
           rec.meshes.push(m);
           return m;
@@ -9764,6 +9764,7 @@ var init_lights = __esm({
               if (!ok || w2.water && w2.water.inside(x, z)) continue;
               const stop = allWay || !EU || hash9(Math.round(x * 5) + Math.round(z * 3) * 71) < 0.15;
               plant(stop ? stops : yields, x, z, Math.atan2(a.dx, a.dz));
+              rec.stopPts.push({ x: J.x, z: J.z, adx: a.dx, adz: a.dz, back, stop, key: Math.round(J.x) + "," + Math.round(J.z) + "," + Math.round(a.dx * 9) + "," + Math.round(a.dz * 9) });
             }
           }
         } catch (e) {
@@ -9785,6 +9786,7 @@ var init_lights = __esm({
           console.warn("[overpass] exit signs", e);
         }
         this.tiles.set(t2.key, rec);
+        this.sgrid = null;
         this.tick(true);
       }
       exitSigns(t2, ways, pois, rec, EU, UK, SD, add2) {
@@ -9929,6 +9931,7 @@ var init_lights = __esm({
           this.grid = null;
         }
         this.tiles.delete(t2.key);
+        this.sgrid = null;
       }
       // k: 0 = day (lamps dull and dark), 1 = night (lamps glow, pools of light on the road)
       setNight(k) {
@@ -9976,6 +9979,27 @@ var init_lights = __esm({
           }
           if (changed) rec.bulbs.instanceColor.needsUpdate = true;
         }
+      }
+      // For a car at (x, z) heading (dx, dz): the STOP or give-way sign ahead on its road, if any: { d: distance to the line, stop: STOP (else give way), key }
+      signStop(x, z, dx, dz, maxD) {
+        if (!this.sgrid) {
+          this.sgrid = /* @__PURE__ */ new Map();
+          for (const rec of this.tiles.values()) for (const s of rec.stopPts || []) {
+            const k = Math.floor(s.x / 64) + "," + Math.floor(s.z / 64);
+            (this.sgrid.get(k) || this.sgrid.set(k, []).get(k)).push(s);
+          }
+        }
+        const ci = Math.floor(x / 64), cj = Math.floor(z / 64);
+        let best = null;
+        for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const s of this.sgrid.get(i + "," + j) || []) {
+          if (-(s.adx * dx + s.adz * dz) < 0.8) continue;
+          const rx = x - s.x, rz = z - s.z, along = rx * s.adx + rz * s.adz, lat = Math.abs(rx * s.adz - rz * s.adx);
+          if (along < 0 || lat > 6) continue;
+          const d = along - s.back;
+          if (d < -2 || d > maxD) continue;
+          if (!best || d < best.d) best = { d, stop: s.stop, key: s.key };
+        }
+        return best;
       }
       // For a car at (x, z) heading (dx, dz): distance to the stop line of a red (or a yellow it can still stop for) signal ahead, else null
       signalStop(x, z, dx, dz, maxD, speed = 10) {
@@ -19227,6 +19251,8 @@ function createRide(c) {
           return false;
         }
       }
+      this.ck.group.visible = true;
+      for (const o of this.ck.hide || []) o.visible = false;
       const si = Math.min(g.seat, Math.max(0, capacity(model2) - 1)), [x, y, z] = seatEye(model2, si, this.seatOff(g.id, mesh, si));
       if (vrOn) {
         c.vrSeat && c.vrSeat(mesh, x, y, z);
@@ -33692,6 +33718,14 @@ var World = class {
       if (b.s <= sA || a.s >= sB) continue;
       strip3(a, b, arch, false);
       strip3(a, b, prof, true);
+    }
+    if (road) {
+      const fl = [[-hw - 0.05, -0.06, "#3a3a3e"], [hw + 0.05, -0.06, "#3a3a3e"]];
+      for (let q = 0; q < st.length - 1; q++) {
+        const a = st[q], b = st[q + 1];
+        if (sB - sA > 1 && b.s > sA && a.s < sB) continue;
+        strip3(a, b, fl, true);
+      }
     }
     const box5 = (cx, cy2, cz, tx2, tz, lw, lh, ld, hex2) => {
       const g = new THREE26.BoxGeometry(lw, lh, ld).toNonIndexed();
@@ -52058,7 +52092,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.11n";
+var GAME_VER = "2026.12.12a";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -54179,6 +54213,23 @@ function updateTraffic(dt) {
     try {
       const stopD = a.drug || a.scared > 0 ? null : lights2.signalStop && lights2.signalStop(car.x, car.z, a.dx, a.dz, reach + 8, a.speed);
       if (stopD != null) target = Math.min(target, stopD < 6.5 ? 0 : (stopD - 6.5) / Math.max(0.01, reach - 6.5) * a.cruise);
+      const ss2 = a.drug || a.scared > 0 || a.pass ? null : lights2.signStop && lights2.signStop(car.x, car.z, a.dx, a.dz, reach + 8);
+      if (ss2 && ss2.key !== a.stopKey) {
+        const d = ss2.d - 2.4;
+        if (ss2.stop) {
+          target = Math.min(target, d < 0.8 ? 0 : Math.min(a.cruise, Math.sqrt(2 * 3.2 * d)));
+          if (d < 2.2 && a.speed < 0.7) {
+            a.stopT = (a.stopT || 0) + dt;
+            if (a.stopT > 1.4) {
+              a.stopKey = ss2.key;
+              a.stopT = 0;
+            }
+          }
+        } else {
+          target = Math.min(target, Math.max(3.2, Math.min(a.cruise, Math.sqrt(2 * 3.2 * Math.max(0, d)) + 3.2)));
+          if (d < 1) a.stopKey = ss2.key;
+        }
+      }
     } catch (_) {
     }
     if (a.imp == null) {
@@ -74687,6 +74738,7 @@ ride = createRide({
   unit: () => S.units === "kmh" ? "km/h" : "mph",
   mini: () => mini,
   cabinIntruders,
+  dressCockpit: (k) => dressCockpit(k),
   place: (x, z, yaw) => placeW(x, z, yaw),
   myColor: () => PAINTS[S.paint].color,
   myDriver: () => myDriver.look,
