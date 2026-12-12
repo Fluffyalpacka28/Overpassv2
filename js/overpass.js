@@ -20773,7 +20773,7 @@ function poiKind(t2) {
   if (t2["brand:wikidata"] === "Q483551" || /wal-?\s*mart/i.test((t2.brand || "") + " " + (t2.name || ""))) return "mallmart";
   if (t2["brand:wikidata"] === "Q920037" || /j\.?\s*c\.?\s*penney/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "kclennys";
   if (t2.amenity === "bank") return "bank";
-  if (t2.amenity === "casino" || t2.leisure === "casino") return "bank";
+  if (isCasino(t2)) return "bank";
   if (t2.shop === "car_repair" || t2.shop === "tyres" || t2.craft === "mechanic" || t2.amenity === "car_repair") return "repair";
   if (t2.shop && poiChain(t2)) return "store32";
   if (t2.shop && /price\s*chopper|market\s*32/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "store32";
@@ -21945,8 +21945,14 @@ var BANKS = [
   // (any casino)
 ];
 var CASINO = 5;
+function isCasino(t2) {
+  if (!t2) return false;
+  if (t2.amenity === "casino" || t2.leisure === "casino" || t2.gambling === "casino") return true;
+  if (!/\bcasino\b/i.test(t2.name || "") || t2.shop || t2.highway || t2.railway || t2.public_transport || t2.route || t2.amenity === "parking" || t2.amenity === "fuel" || t2.amenity === "bus_station") return false;
+  return !!(t2.building || t2.tourism || t2.amenity || t2.leisure || t2.landuse === "retail" || t2.landuse === "commercial");
+}
 function bankBrand(t2, id = 0) {
-  if (t2 && (t2.amenity === "casino" || t2.leisure === "casino")) return CASINO;
+  if (t2 && isCasino(t2)) return CASINO;
   const nm = ((t2 && (t2.brand || "")) + " " + (t2 && (t2.name || "")) + " " + (t2 && (t2.operator || ""))).toLowerCase();
   if (/chase|j\.?\s*p\.?\s*morgan/.test(nm)) return 0;
   if (/citi/.test(nm)) return 1;
@@ -32638,7 +32644,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -32664,7 +32670,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});nwr["name"~"casino",i]["building"](${bbox});nwr["name"~"casino",i]["tourism"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -33942,6 +33948,11 @@ var World = class {
     for (const p0 of ways.pois || []) {
       if (p0.kind === "bougie" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
+      if (p0.bb === CASINO) {
+        const cs = this.casinoSpots || (this.casinoSpots = []);
+        if (cs.some((c) => c[2] !== p0.key && Math.hypot(c[0] - x, c[1] - z) < 250)) continue;
+        if (!cs.some((c) => c[2] === p0.key)) cs.push([x, z, p0.key]);
+      }
       if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) continue;
       const p = { ...p0, x, z };
       let bw = null;
@@ -33967,6 +33978,7 @@ var World = class {
         const poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1), area = Math.abs(polyArea2(poly));
         const cap2 = p.kind === "store32" ? 24e3 : p.kind === "blicks" ? 4e4 : p.kind === "kclennys" ? 6e4 : p.kind === "bank" ? 2600 : 1800;
         if (p.kind === "babka") {
+        } else if (p.kind === "bank" && p.bb === CASINO) {
         } else if (p.kind === "bank" && area > cap2) {
           bw = null;
           p.inMall = true;
@@ -34331,18 +34343,19 @@ var World = class {
         return this.placeKcl(t2, p, acc, cx, cz, yaw, Wk, Dk, rectCell);
       }
       if (p.kind === "bank") {
+        const cas = p.bb === CASINO;
         const fits = (x, z, yw) => {
           const c = Math.cos(yw), s2 = Math.sin(yw);
-          return ![[0, 0], [-11, -10], [11, -10], [11, 10], [-11, 10], [0, -10], [0, 13], [-11, 0], [11, 0]].some(([a, b]) => {
+          return !(cas ? [[0, 0], [-16, -13], [16, -13], [16, 13], [-16, 13], [0, -13], [0, 17], [-16, 0], [16, 0], [-8, 8], [8, -8]] : [[0, 0], [-11, -10], [11, -10], [11, 10], [-11, 10], [0, -10], [0, 13], [-11, 0], [11, 0]]).some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1) || this.water.inside(X, Z2);
           });
         };
         if (!fits(cx, cz, yaw)) {
           let found = null;
-          for (let rr3 = 20; rr3 <= 160 && !found; rr3 += 10) for (let k = 0; k < 16 && !found; k++) {
+          for (let rr3 = 20; rr3 <= (cas ? 420 : 160) && !found; rr3 += 10) for (let k = 0; k < 16 && !found; k++) {
             const a = k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * rr3, z = p.z + Math.sin(a) * rr3, nr = this.nearRoad(x, z);
-            if (!nr || nr.d > 34 || nr.d < nr.seg.hw + 13) continue;
+            if (!nr || nr.d > (cas ? 60 : 34) || nr.d < nr.seg.hw + (cas ? 17 : 13)) continue;
             const yw = Math.atan2(nr.px - x, nr.pz - z);
             if (fits(x, z, yw)) found = [x, z, yw];
           }
@@ -53388,7 +53401,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.12h";
+var GAME_VER = "2026.12.12i";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
