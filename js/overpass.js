@@ -17161,6 +17161,59 @@ var Audio2 = (() => {
         o.stop(t2 + at + 0.25);
       }
     },
+    // on foot: jumping (a breath and a scuff of the shoes), landing (a soft thump on the ground), throwing a punch or kick (the swing
+    // whooshes past; a hit lands with a meaty smack, a kick with a heavier thud)
+    body(kind, v = 1) {
+      if (!ctx) return;
+      const t2 = ctx.currentTime + 5e-3;
+      const nz = (at, dur, type, f0, f1, q, gain) => {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf();
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.setValueAtTime(f0, t2 + at);
+        f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t2 + at + dur);
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(1e-4, t2 + at);
+        g.gain.linearRampToValueAtTime(gain * v, t2 + at + Math.min(0.012, dur * 0.25));
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + at + dur);
+        src.connect(f);
+        f.connect(g);
+        send(g, 1, 0.05, sfxBus);
+        src.start(t2 + at, Math.random() * 2);
+        src.stop(t2 + at + dur + 0.05);
+      };
+      const thump = (at, f0, f1, dur, gain) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f0, t2 + at);
+        o.frequency.exponentialRampToValueAtTime(f1, t2 + at + dur);
+        g.gain.setValueAtTime(1e-4, t2 + at);
+        g.gain.linearRampToValueAtTime(gain * v, t2 + at + 4e-3);
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + at + dur);
+        o.connect(g);
+        send(g, 1, 0.04, sfxBus);
+        o.start(t2 + at);
+        o.stop(t2 + at + dur + 0.03);
+      };
+      const r = 0.85 + Math.random() * 0.3;
+      if (kind === "jump") {
+        nz(0, 0.09, "bandpass", 1400 * r, 900, 1.2, 0.07);
+        nz(0.01, 0.16, "bandpass", 600 * r, 1600, 0.8, 0.05);
+      } else if (kind === "land") {
+        thump(0, 110 * r, 45, 0.14, 0.32);
+        nz(0, 0.11, "lowpass", 1200 * r, 300, 0.7, 0.14);
+        nz(0.02, 0.08, "bandpass", 2400 * r, 1800, 1.5, 0.04);
+      } else if (kind === "swing") nz(0, 0.18, "bandpass", 500 * r, 2200 * r, 1.4, 0.1);
+      else if (kind === "punch" || kind === "kick") {
+        const k = kind === "kick";
+        nz(0, 0.12, "bandpass", 600 * r, 1800 * r, 1.3, 0.07);
+        thump(0.02, (k ? 120 : 160) * r, k ? 50 : 70, k ? 0.17 : 0.11, k ? 0.5 : 0.38);
+        nz(0.02, k ? 0.12 : 0.08, "lowpass", (k ? 900 : 1500) * r, 250, 0.8, k ? 0.32 : 0.26);
+        nz(0.02, 0.035, "highpass", 2600, 2600, 0.8, k ? 0.1 : 0.14);
+      }
+    },
     door(open, v = 1) {
       if (!ctx || v < 0.02) return;
       const r = 0.94 + Math.random() * 0.12;
@@ -54455,7 +54508,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.13h";
+var GAME_VER = "2026.12.13i";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -66929,10 +66982,11 @@ function footMove(dt, mx, my, h, top) {
     foot.jv -= 18 * dt;
     foot.jy += foot.jv * dt;
     if (foot.jy <= 0) {
+      const iv = -foot.jv;
       foot.jy = 0;
       foot.jv = 0;
       try {
-        Audio2.thud && Audio2.thud(0.08);
+        Audio2.body && Audio2.body("land", Math.min(1, 0.35 + iv / 12));
       } catch {
       }
     }
@@ -66975,7 +67029,7 @@ function vaultCheck(col3, dt) {
   foot.kvx = Math.sin(foot.dir) * need * 0.6;
   foot.kvz = Math.cos(foot.dir) * need * 0.6;
   try {
-    Audio2.thud && Audio2.thud(0.05);
+    Audio2.body && Audio2.body("jump", 0.8);
   } catch {
   }
 }
@@ -71158,7 +71212,7 @@ function knifeTakedown() {
   foot.mel = { k: "cross", t: 0, T: 0.5, hit: true, M: MELEE[1] };
   ck.det = 0;
   try {
-    Audio2.thud && Audio2.thud(0.25);
+    Audio2.body && Audio2.body("swing");
   } catch {
   }
   setTimeout(() => {
@@ -71175,7 +71229,7 @@ function knifeTakedown() {
         ck.mark = null;
       }
       try {
-        Audio2.thud && Audio2.thud(0.5);
+        Audio2.body && Audio2.body("kick");
       } catch {
       }
       camShake = Math.max(camShake, 0.08);
@@ -72106,6 +72160,10 @@ function footJump() {
   if (!foot || foot.jy > 0 || foot.anim) return;
   foot.jv = 5.2;
   foot.jy = 1e-3;
+  try {
+    Audio2.body && Audio2.body("jump");
+  } catch {
+  }
 }
 var pack = WPN.loadPack ? WPN.loadPack() : { own: [], eq: "" };
 var footWeapon = () => pack.eq && pack.own.includes(pack.eq) && WPN.handById ? WPN.handById(pack.eq) : null;
@@ -72304,7 +72362,7 @@ function meleeLand(M2) {
     }
   }
   try {
-    Audio2.thud && Audio2.thud(best ? M2.k === "kick" ? 0.5 : 0.35 : 0.05);
+    Audio2.body && Audio2.body(best ? M2.k === "kick" ? "kick" : "punch" : "swing", best ? 1 : 0.8);
   } catch {
   }
   if (best) {
