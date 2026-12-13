@@ -54455,7 +54455,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.13g";
+var GAME_VER = "2026.12.13h";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -79581,7 +79581,7 @@ function frame(now) {
             player.vx = 0;
             player.vz = 0;
           }
-          const col3 = world.onDeck(player.x, player.z, player.y || 0) ? null : world.collide(player.x, player.z, 1.4);
+          const col3 = world.onDeck(player.x, player.z, player.y || 0) ? null : world.collide(player.x, player.z, 1.4, player.y || 0);
           if (col3) {
             player.x += col3.nx * col3.depth;
             player.z += col3.nz * col3.depth;
