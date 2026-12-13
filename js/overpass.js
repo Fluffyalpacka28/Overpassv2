@@ -25292,6 +25292,24 @@ var GarageSystem = class {
     return best;
   }
   // where a bong sits in each of your houses: on the coffee table (or, in a flat without one, a table / desk / counter top)
+  // at the foot of the spiral staircase up to your roof flat (or up on its landing): the up/down button takes you straight there
+  flatStairs(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h || o.rec.h !== 2) continue;
+      const L = houseLayout(o.rec);
+      if (!L.spiral) continue;
+      const [lx, lz] = this.toLocal(o, x, z), ry = y - o.y, S2 = L.spiral, d = Math.hypot(lx - S2.cx, lz - S2.cz);
+      if (ry < 1.2 && d < S2.r + 1.8) {
+        const [tx2, tz] = this.toWorld(o, 0, L.z1 - 1.2);
+        return { o, up: true, x: tx2, z: tz, y: o.y + L.fy, face: o.yaw + Math.PI };
+      }
+      if (ry > L.elev - 0.8 && ry < L.elev + 1.2 && Math.abs(lx - S2.cx) < 1.6 && lz > ZF - 1 && lz < ZF + 0.6) {
+        const [tx2, tz] = this.toWorld(o, S2.cx, S2.cz + S2.r + 1);
+        return { o, up: false, x: tx2, z: tz, y: o.y, face: o.yaw };
+      }
+    }
+    return null;
+  }
   bongSpots() {
     const out = [];
     for (const o of this.objs.values()) {
@@ -54363,7 +54381,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.13c";
+var GAME_VER = "2026.12.13d";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -71019,6 +71037,30 @@ function stealthStep(dt) {
     }
   }
 }
+var flatStairsHere = () => {
+  if (!foot || foot.room || foot.anim || !garage || !garage.flatStairs) return null;
+  try {
+    return garage.flatStairs(foot.x, foot.z, foot.y || 0);
+  } catch {
+    return null;
+  }
+};
+function flatStairsGo() {
+  const s = flatStairsHere();
+  if (!s) return false;
+  foot.x = s.x;
+  foot.z = s.z;
+  foot.y = s.y;
+  foot.vy = 0;
+  foot.jy = 0;
+  foot.yaw = foot.body = s.face;
+  try {
+    Audio2.door && Audio2.door(true, 0.5);
+  } catch {
+  }
+  hudMsg(s.up ? "🪜 UP TO YOUR FLAT" : "🪜 DOWN TO THE FORECOURT", 1200);
+  return true;
+}
 function lookoutBehind() {
   if (!foot || foot.room || foot.anim || mode !== "world") return null;
   for (const p of world.pois) {
@@ -73196,6 +73238,7 @@ function shopOpen() {
   if (foot && !orderSpot() && !tillSpot()) {
     if (!vr.presenting && pcHere()) return pcOpen();
     if (lookoutBehind()) return knifeTakedown();
+    if (flatStairsHere()) return flatStairsGo();
     if (casinoSpot()) return casinoPlay(casinoSpot().k);
     if (bongHere()) return bongHit();
     if (bedHere()) return sleepStart();
@@ -73408,7 +73451,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : casinoSpot() ? CAS_ICON[casinoSpot().k] : bongHere() ? "🫧" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : bongHere() ? "🫧" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -73418,7 +73461,7 @@ function foodStep(dt) {
         bb.classList.toggle("ico-pc", pci);
         bb.classList.toggle("ico-fridge", fri);
         bb.textContent = duf || pci || fri ? "" : ic;
-        bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
