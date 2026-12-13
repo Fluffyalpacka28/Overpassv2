@@ -54381,7 +54381,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.13e";
+var GAME_VER = "2026.12.13f";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -78975,6 +78975,21 @@ function updateCamera0(dt, car, cinematic) {
     camTarget.set(car.x + f[0] * 12, cy2 + 1.2 - (car.pitch || 0) * 12, car.z + f[1] * 12);
   } else {
     dist += sp2 * 0.03;
+    {
+      const yr = W2.camLastYaw == null ? 0 : Math.atan2(Math.sin(car.yaw - W2.camLastYaw), Math.cos(car.yaw - W2.camLastYaw)) / Math.max(dt, 1e-3);
+      W2.camLastYaw = car.yaw;
+      W2.camYR = (W2.camYR || 0) + (yr - (W2.camYR || 0)) * (1 - Math.exp(-dt * 8));
+      const want = ckLook.yaw || ckLook.pitch ? Math.atan2(f[0], f[1]) : car.yaw;
+      if (W2.camYaw == null || W2.camSnap) {
+        W2.camYaw = want;
+        W2.camSnap = 0;
+      }
+      const d = Math.atan2(Math.sin(want - W2.camYaw), Math.cos(want - W2.camYaw));
+      if (Math.abs(d) > 2.4) W2.camYaw = want;
+      else W2.camYaw += d * (1 - Math.exp(-dt * (9 + Math.min(10, Math.abs(W2.camYR) * 6))));
+      f[0] = Math.sin(W2.camYaw);
+      f[1] = Math.cos(W2.camYaw);
+    }
     camPos.set(car.x - f[0] * dist, cy2 + hgt, car.z - f[1] * dist);
     if (car.fly && !car.fly.ff) {
       const sp22 = Math.sin(car.fly.pitch);
@@ -78984,8 +78999,11 @@ function updateCamera0(dt, car, cinematic) {
     if (mode === "world") {
       if (!inTun) camPos.y = Math.max(camPos.y, world.heightAt(camPos.x, camPos.z) + 1.6);
     } else if (track && track.land) camPos.y = Math.max(camPos.y, track.heightAt(camPos.x, camPos.z) + 1.6);
-    camera.position.lerp(camPos, 1 - Math.exp(-dt * (mode === "story" && race && !race.started ? 1.6 : 7)));
-    camTarget.set(car.x + f[0] * 4, cy2 + 1.1, car.z + f[1] * 4);
+    camera.position.lerp(camPos, 1 - Math.exp(-dt * (mode === "story" && race && !race.started ? 1.6 : 13)));
+    {
+      const into = Math.max(-0.45, Math.min(0.45, (W2.camYR || 0) * 0.22)), la = W2.camYaw + into;
+      camTarget.set(car.x + Math.sin(la) * 4.5, cy2 + 1.1, car.z + Math.cos(la) * 4.5);
+    }
     if (car.fly && !car.fly.ff) camTarget.y += Math.sin(car.fly.pitch) * 6;
     if (mode === "world") {
       if (inTun) world.tunnelCam(car.x, cy2, car.z, camera.position);
