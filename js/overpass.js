@@ -21227,6 +21227,7 @@ function poiKind(t2) {
   if (q === "Q38076" || /mc\s*donald/i.test(nm)) return "wic";
   if (q === "Q177054" || /burger\s*king/i.test(nm)) return "bq";
   if (q === "Q839466" || /domino'?s/i.test(nm)) return "pizza";
+  if (q === "Q524757" || /\bkfc\b|kentucky\s*fried/i.test(nm)) return "lfc";
   return null;
 }
 function poiChain(t2) {
@@ -21385,6 +21386,57 @@ function poiMaterials() {
     x.textAlign = "center";
     x.textBaseline = "middle";
     x.fillText("BURGER QUEEN", w2 / 2, h * 0.86, w2 - 20);
+  }, 256, 256);
+  const drum2d = (x, cx, cy2, s) => {
+    x.save();
+    x.translate(cx, cy2);
+    x.rotate(-0.6);
+    x.fillStyle = "#c8802e";
+    x.beginPath();
+    x.ellipse(0, -s * 0.25, s * 0.42, s * 0.55, 0, 0, 7);
+    x.fill();
+    x.fillStyle = "#f4efe6";
+    x.fillRect(-s * 0.09, s * 0.2, s * 0.18, s * 0.5);
+    x.beginPath();
+    x.arc(-s * 0.1, s * 0.75, s * 0.12, 0, 7);
+    x.arc(s * 0.1, s * 0.75, s * 0.12, 0, 7);
+    x.fill();
+    x.restore();
+  };
+  const lfc = signTexture((x, w2, h) => {
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 6; i++) {
+      x.fillStyle = "#c8102e";
+      x.fillRect(i * 22, 0, 11, h);
+    }
+    x.fillStyle = "#c8102e";
+    x.fillRect(132, 0, w2 - 132, h);
+    drum2d(x, 66, h / 2, 46);
+    x.fillStyle = "#fff";
+    x.font = "900 64px Satoshi, Arial, sans-serif";
+    x.textBaseline = "middle";
+    x.fillText("LFC", 148, h / 2 - 14, 150);
+    x.font = "700 22px Satoshi, Arial, sans-serif";
+    x.fillText("LEXINGTON FRIED CHICKEN", 148, h / 2 + 32, w2 - 160);
+  });
+  const lfcSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#c8102e";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 8; i++) if (i % 2) {
+      x.fillStyle = "#ffffff";
+      x.fillRect(i * w2 / 8, 0, w2 / 8, h * 0.18);
+    }
+    x.fillStyle = "#fff";
+    x.beginPath();
+    x.arc(w2 / 2, h * 0.5, w2 * 0.26, 0, 7);
+    x.fill();
+    drum2d(x, w2 / 2, h * 0.5, w2 * 0.2);
+    x.fillStyle = "#fff";
+    x.font = "900 46px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("LFC", w2 / 2, h * 0.88, w2 - 20);
   }, 256, 256);
   const pizza = signTexture((x, w2, h) => {
     x.fillStyle = "#0e7c47";
@@ -21972,6 +22024,8 @@ function poiMaterials() {
     wicSq: new THREE12.MeshBasicMaterial({ map: wicSq }),
     bq: new THREE12.MeshBasicMaterial({ map: bq }),
     bqSq: new THREE12.MeshBasicMaterial({ map: bqSq }),
+    lfc: new THREE12.MeshBasicMaterial({ map: lfc }),
+    lfcSq: new THREE12.MeshBasicMaterial({ map: lfcSq }),
     pizza: new THREE12.MeshBasicMaterial({ map: pizza }),
     pizzaSq: new THREE12.MeshBasicMaterial({ map: pizzaSq }),
     babka: new THREE12.MeshBasicMaterial({ map: babka }),
@@ -22054,6 +22108,17 @@ function sliceLogo(acc, M2, cx, cy2, cz, s, ry = 0) {
     }
   });
 }
+function bucketLogo(acc, M2, cx, cy2, cz, s) {
+  for (let k = 0; k < 12; k++) {
+    const a0 = k / 12 * Math.PI * 2;
+    push2(acc, "glow", new THREE12.CylinderGeometry(s * 0.62, s * 0.48, s * 1.1, 2, 1, true, a0, Math.PI * 2 / 12 + 0.01), k % 2 ? "#ffffff" : "#c8102e", M2, cx, cy2, cz, 0, 0, 0);
+  }
+  push2(acc, "glow", new THREE12.TorusGeometry(s * 0.62, s * 0.05, 6, 24), "#c8102e", M2, cx, cy2 + s * 0.55, cz, Math.PI / 2, 0, 0);
+  for (const [a, b, r] of [[0.25, 0.1, 0.4], [-0.25, 0.15, -0.35], [0, -0.25, 0.1], [0.1, 0.3, -0.1]]) {
+    push2(acc, "glow", new THREE12.SphereGeometry(s * 0.24, 10, 8), "#c8802e", M2, cx + a * s, cy2 + s * 0.72, cz + b * s, r, 0, 0.3);
+    push2(acc, "glow", new THREE12.CylinderGeometry(s * 0.05, s * 0.05, s * 0.35, 6), "#f4efe6", M2, cx + a * s * 1.3, cy2 + s * 0.95, cz + b * s * 1.3, r, 0, 0.3);
+  }
+}
 function babkaLogo(acc, M2, cx, cy2, cz, s) {
   push2(acc, "glow", new THREE12.TorusGeometry(s * 0.62, s * 0.36, 10, 22), "#c98a45", M2, cx, cy2, cz, Math.PI / 2, 0, 0);
   push2(acc, "glow", new THREE12.TorusGeometry(s * 0.62, s * 0.37, 6, 22, Math.PI * 1.2), "#5a2e14", M2, cx, cy2 - s * 0.05, cz, Math.PI / 2, 0, 0.8);
@@ -22062,6 +22127,7 @@ function babkaLogo(acc, M2, cx, cy2, cz, s) {
 var BRANDS = {
   wic: { wall: "#efe2c9", base: "#7b4a2e", band: "#c8261d", trim: "#ffc72c", pylon: "#c8261d", glass: "#20303e", door: "#33414e", board: "#3a2a22", window: "#ffe9b0", thru: true },
   bq: { wall: "#f1e2c4", base: "#5a3a24", band: "#1f5fa8", trim: "#f7a400", pylon: "#1f5fa8", glass: "#1d2a36", door: "#2c3a48", board: "#2a2f45", window: "#fff1c9", thru: true },
+  lfc: { wall: "#fbf6ee", base: "#3a2a24", band: "#c8102e", trim: "#ffffff", pylon: "#c8102e", glass: "#1d2a36", door: "#c8102e", board: "#5a1218", window: "#fff1c9", thru: true },
   pizza: { wall: "#f4f1ea", base: "#2f2f33", band: "#0e7c47", trim: "#d62828", pylon: "#0e7c47", glass: "#1c2733", door: "#d62828", board: "#0b5d36", window: "#ffe2b0", thru: false },
   babka: { wall: "#f3e6cf", base: "#4a2c1a", band: "#6b3a1f", trim: "#e8b04a", pylon: "#6b3a1f", glass: "#1f2a30", door: "#6b3a1f", board: "#4a2c1a", window: "#ffe6b0", thru: false }
 };
@@ -22069,13 +22135,14 @@ var FOOD = /* @__PURE__ */ new Set([...Object.keys(BRANDS), "store32", "repair",
 function logo(acc, M2, kind, x, y, z, s) {
   if (kind === "bq") crownLogo(acc, "glow", M2, x, y, z, s * 0.9, "#f7a400");
   else if (kind === "babka") babkaLogo(acc, M2, x, y, z, s);
+  else if (kind === "lfc") bucketLogo(acc, M2, x, y, z, s);
   else if (kind === "pizza") sliceLogo(acc, M2, x, y + s * 0.2, z, s * 1.1);
   else wLogo(acc, "glow", M2, x, y, z, s, "#ffc72c");
 }
 function restaurant(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY = 6) {
   const b = BRANDS[kind] || BRANDS.wic, sign = BRANDS[kind] ? kind : "wic", sq = sign + "Sq", H3 = 4.2;
   let inside = null;
-  if (full && (kind === "wic" || kind === "pizza") && W3 >= 10 && D >= 8) inside = wicInterior(acc, M2, b, sq, W3, D, H3, kind);
+  if (full && (kind === "wic" || kind === "pizza" || kind === "lfc") && W3 >= 10 && D >= 8) inside = wicInterior(acc, M2, b, sq, W3, D, H3, kind);
   else if (full) {
     B(acc, "solid", M2, W3, H3, D, 0, H3 / 2, 0, b.wall);
   }
@@ -33352,7 +33419,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -33378,7 +33445,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox}););out center tags;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -33554,7 +33621,7 @@ var World = class {
     const pois = this.preparePois(t2, ways), poiBld = /* @__PURE__ */ new Map();
     for (const p of pois) if (p.bwId != null && !p.decorOnly) poiBld.set(p.bwId, p);
     const clear = [];
-    for (const p of pois) if (!p.poly && !p.inMall && (p.kind === "pizza" || p.kind === "wic" || p.kind === "bq" || p.kind === "babka")) {
+    for (const p of pois) if (!p.poly && !p.inMall && (p.kind === "pizza" || p.kind === "wic" || p.kind === "bq" || p.kind === "lfc" || p.kind === "babka")) {
       const sp2 = this.standSpot(p);
       if (sp2) {
         p.spot = sp2;
@@ -33851,7 +33918,7 @@ var World = class {
           }
           if (hit) continue;
         }
-        if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "wic" || poiBld.get(wy.id).kind === "pizza" && !poiBld.get(wy.id).decorOnly)) continue;
+        if (poiBld.has(wy.id) && (poiBld.get(wy.id).kind === "wic" || poiBld.get(wy.id).kind === "lfc" || poiBld.get(wy.id).kind === "pizza" && !poiBld.get(wy.id).decorOnly)) continue;
         if (poiBld.has(wy.id) && FOOD.has(poiBld.get(wy.id).kind)) {
           const b = bbOf(poly);
           this.addCell(this.bldCells, b.x0, b.z0, b.x1, b.z1, { poly, ...b, tile: t2.key }, t2);
@@ -34790,7 +34857,7 @@ var World = class {
           p.inMall = true;
         } else if (p.wayId == null && area > cap2) {
           if (p.kind === "fuel") bw = null;
-          else if (p.kind === "blicks" || p.kind === "kclennys" || p.kind === "wic" || p.kind === "bq" || p.kind === "pizza" || p.kind === "store32") {
+          else if (p.kind === "blicks" || p.kind === "kclennys" || p.kind === "wic" || p.kind === "bq" || p.kind === "lfc" || p.kind === "pizza" || p.kind === "store32") {
             p.mallLevels = +(bw.tags["building:levels"] || 1);
             bw = null;
             p.inMall = true;
@@ -35075,7 +35142,7 @@ var World = class {
         const shopOnly = p.kind === "babka" && p.decorOnly;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         const bi = shopOnly ? null : brandBuilding(acc, M2, p.kind, Wc, Dc, !p.decorOnly, roofY, p.chain);
-        if ((p.kind === "wic" || p.kind === "pizza") && !p.decorOnly) {
+        if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc") && !p.decorOnly) {
           if (bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: base + bi.shop.fy };
@@ -35246,7 +35313,7 @@ var World = class {
           const by = baseAt(foot2) - 0.3;
           M2.makeRotationY(yaw).setPosition(cx, by, cz);
           const bi = brandBuilding(acc, M2, p.kind, W3, D, true, void 0, p.chain);
-          if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
+          if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc") && bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: by + bi.shop.fy };
           } else rectCell(cx, cz, yaw, 0, 0, W3, D);
@@ -35271,7 +35338,7 @@ var World = class {
         const by = baseAt(foot2) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
         const bi = brandBuilding(acc, M2, p.kind, W3, D, true, void 0, p.chain);
-        if ((p.kind === "wic" || p.kind === "pizza") && bi && bi.walls) {
+        if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc") && bi && bi.walls) {
           for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
           gasShop = { ...bi.shop, y: by + bi.shop.fy };
         } else rectCell(cx, cz, yaw, 0, 0, W3, D);
@@ -54296,7 +54363,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.13a";
+var GAME_VER = "2026.12.13b";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -70285,7 +70352,7 @@ function roomStep(dt) {
   }
   if (!moving) return;
   for (const p of world.pois) {
-    if (p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "den" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
+    if (p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "lfc" && p.kind !== "den" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
     if (p.kind === "den" && (denState[p.key] || {}).boom) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
     if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" ? 1.3 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
@@ -71785,7 +71852,7 @@ function clerkStep(dt) {
   const ref = foot || player;
   for (const p of world.pois) {
     const SH8 = p.kind === "blicks" || p.kind === "kclennys" || p.kind === "bank" || p.kind === "den" ? p.desk : p.shop;
-    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH8 || !SH8.clerk) continue;
+    if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "lfc" && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH8 || !SH8.clerk) continue;
     if (p.kind === "store32" && !s32IsOpen()) {
       for (let si = 0; si < 5; si++) {
         const ck = clerks.get(p.key + "#" + si);
@@ -72368,6 +72435,15 @@ var ONLINE_MENU = [
   { id: "whiskey", name: "Octane Whiskey", price: 80, kind: "drink", drunk: 70, icon: "🥃", desc: "A hip flask of the strong stuff" },
   { id: "seltzer", name: "Nitro Seltzer", price: 45, kind: "drink", drunk: 30, boost: 0.2, icon: "🍹", desc: "Fizzy, fruity, a little nitrous" }
 ];
+var LFC_MENU = [
+  { id: "bucket", name: "8-Piece Bucket", price: 520, kind: "food", hp: 90, bites: 8, icon: "🍗", desc: "Eight pieces of the Colonel-adjacent recipe · +90 health" },
+  { id: "drum", name: "Drumstick", price: 90, kind: "food", hp: 15, icon: "🍗", desc: "+15 health" },
+  { id: "tenders", name: "Crispy Tenders (3)", price: 160, kind: "food", hp: 24, bites: 3, icon: "🍗", desc: "+24 health" },
+  { id: "popcorn", name: "Popcorn Chicken", price: 130, kind: "food", hp: 18, bites: 4, icon: "🍿", desc: "+18 health" },
+  { id: "mash", name: "Mash & Gravy", price: 80, kind: "food", hp: 12, icon: "🥣", desc: "+12 health" },
+  { id: "biscuit", name: "Buttermilk Biscuit", price: 60, kind: "food", hp: 8, icon: "🥯", desc: "+8 health" },
+  { id: "sweettea", name: "Sweet Tea", price: 55, kind: "drink", boost: 0.25, icon: "🥤", desc: "Refills a quarter of your nitrous" }
+];
 var PIZZA_MENU = [
   { id: "slice", name: "Pepperoni Slice", price: 90, kind: "food", hp: 18, icon: "🍕", desc: "+18 health" },
   { id: "cslice", name: "Cheese Slice", price: 75, kind: "food", hp: 15, icon: "🍕", desc: "+15 health" },
@@ -72508,7 +72584,7 @@ function toBags(ids) {
 var atMyCloset = () => !!(foot && !foot.anim && !foot.room && garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y));
 var GPLACE = { fridge: ["🧊", "Fridge"], freezer: ["❄️", "Freezer"], pantry: ["🥫", "Pantry"], fruit: ["🍎", "Fruit bowl"], bath: ["🧴", "Bathroom cabinet"], clean: ["🧽", "Under the sink"] };
 var GSPOT = { fridge: ["fridge", "freezer"], kitchen: ["pantry", "fruit", "clean"], bath: ["bath"] };
-var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...SHOP_MENU, ...ONLINE_MENU, ...GROCERIES.filter((g) => g.kind !== "use")];
+var ITEMS = [...WIC_MENU, ...PIZZA_MENU, ...LFC_MENU, ...SHOP_MENU, ...ONLINE_MENU, ...GROCERIES.filter((g) => g.kind !== "use")];
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
 var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape");
 var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
@@ -73009,7 +73085,7 @@ function grocShape(add2, cyl2, g) {
 }
 function wicAt(x, z, pad3 = 0) {
   for (const p of world.pois) {
-    if (p.kind !== "wic" && p.kind !== "pizza" || !p.shop || !p.shop.room && (Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30)) continue;
+    if (p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "lfc" || !p.shop || !p.shop.room && (Math.abs(p.x - x) > 30 || Math.abs(p.z - z) > 30)) continue;
     if (p.shop.room && (!foot || foot.room !== p)) continue;
     const sh = p.shop, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     if (Math.abs(lx - sh.x) < sh.w / 2 - pad3 && Math.abs(lz - sh.z) < sh.d / 2 - pad3) return { p, sh, lx, lz };
@@ -73148,7 +73224,10 @@ function wicBuy(id) {
   const it = wicItem(id), o = orderSpot();
   if (!it) return "Not on the menu";
   if (!o) return "Walk up to the counter or a kiosk inside a Wicdonald's or a Slice Street to order";
-  if (o.s.p.kind === "pizza" !== PIZZA_MENU.some((m) => m.id === id)) return o.s.p.kind === "pizza" ? "Slice Street only does pizza" : "Not on the Wicdonald's menu";
+  {
+    const K4 = o.s.p.kind, menu = K4 === "pizza" ? PIZZA_MENU : K4 === "lfc" ? LFC_MENU : WIC_MENU;
+    if (!menu.some((m) => m.id === id)) return K4 === "pizza" ? "Slice Street only does pizza" : K4 === "lfc" ? "Not on the LFC menu" : "Not on the Wicdonald's menu";
+  }
   if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
   pay(it.price);
   try {
@@ -73256,7 +73335,7 @@ function foodStep(dt) {
   if (k !== food.spotWas) {
     food.spotWas = k;
     if (o) {
-      hudMsg(o.type === "kiosk" ? "ORDER KIOSK · " + (vr.presenting ? "GRAB YOUR PHONE" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : "🍔") + " TO ORDER" : "J TO ORDER") : "AT THE COUNTER · " + (vr.presenting ? "GRAB YOUR PHONE TO ORDER" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : "🍔") + " TO ORDER" : "J TO ORDER"), 1800);
+      hudMsg(o.type === "kiosk" ? "ORDER KIOSK · " + (vr.presenting ? "GRAB YOUR PHONE" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : o.s.p.kind === "lfc" ? "🍗" : "🍔") + " TO ORDER" : "J TO ORDER") : "AT THE COUNTER · " + (vr.presenting ? "GRAB YOUR PHONE TO ORDER" : matchMedia("(pointer:coarse)").matches ? "TAP " + (o.s.p.kind === "pizza" ? "🍕" : o.s.p.kind === "lfc" ? "🍗" : "🍔") + " TO ORDER" : "J TO ORDER"), 1800);
       if (vr.presenting) try {
         if (phoneOS.app === "home") phoneOS.open("wics");
       } catch {
@@ -75068,12 +75147,12 @@ function updatePois() {
       } else {
         W2.poiT.delete(p.key);
       }
-    } else if ((p.kind === "wic" || p.kind === "bq") && d < p.r && Math.abs(player.speed) < 14) {
+    } else if ((p.kind === "wic" || p.kind === "bq" || p.kind === "lfc") && d < p.r && Math.abs(player.speed) < 14) {
       if (now - last2 < 6e4) continue;
       W2.poiT.set(p.key, now);
       player.boost = Math.min(1, player.boost + 0.5);
       Audio2.chime(8);
-      hudMsg(p.kind === "bq" ? "BURGER QUEEN DRIVE-THRU · NITROUS +50%" : "WICDONALD'S DRIVE-THRU · NITROUS +50%", 1900);
+      hudMsg(p.kind === "lfc" ? "LFC DRIVE-THRU · NITROUS +50%" : p.kind === "bq" ? "BURGER QUEEN DRIVE-THRU · NITROUS +50%" : "WICDONALD'S DRIVE-THRU · NITROUS +50%", 1900);
     } else if (p.kind === "pizza" && d < p.r && Math.abs(player.speed) < 8 && !W2.delivery) {
       if (now - last2 < 45e3) continue;
       W2.poiT.set(p.key, now);
@@ -75335,7 +75414,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { casino: ["#0b3d26", "#f3d37a", "◆"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { casino: ["#0b3d26", "#f3d37a", "◆"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -77873,6 +77952,7 @@ var PLACE_KINDS = [
   ["bank", "Banks", 1],
   ["den", "Drug dens", 1],
   ["bq", "Burger Queen", 0],
+  ["lfc", "LFC", 0],
   ["pizza", "Slice Street", 0],
   ["repair", "Mechanics", 0],
   ["police", "Police", 0]
@@ -77941,7 +78021,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -81017,6 +81097,7 @@ var phoneApi = {
       const mo = k === "fuel" && sp2.p.chain === "moonoco";
       return { title: k === "babka" ? "Båbka" : mo ? "Moonoco shop" : "Gas station shop", color: k === "babka" ? "#6b3a1f" : mo ? "#141a46" : "#1f5fa8", logo: k === "babka" ? "B" : mo ? "☾" : "⛽", logoCol: mo ? "#ffd86b" : "#f3e6cf", shop: true, where: t2 ? "till" : null, score: Math.floor(wallet()), menu: SHOP_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: 0, serving: !!food.serve };
     }
+    if (o && o.s.p.kind === "lfc") return { title: "Lexington Fried Chicken", color: "#c8102e", logo: "🍗", logoCol: "#ffffff", where: o.type, score: Math.floor(wallet()), menu: LFC_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
     if (o && o.s.p.kind === "pizza") return { title: "Slice Street Pizza", color: "#0e7c47", logo: "🍕", logoCol: "#ffffff", where: o.type, score: Math.floor(wallet()), menu: PIZZA_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
     return { where: o ? o.type : null, score: Math.floor(wallet()), menu: WIC_MENU, bag: (food.held ? 1 : 0) + food.bag.length, pending: food.pending.length, serving: !!food.serve };
   },
