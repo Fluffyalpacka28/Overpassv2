@@ -32759,7 +32759,7 @@ var PIECES = {
     }
     p.push(bar(-L / 2, H3, 0, L / 2, H3, 0, 0.08, T3.frame));
     /* the seats and chains hang from the top bar as their own little models, so they can swing (see swingSeat) */
-    return { p, hx: L / 2 + 0.2, hz: A + 0.2, h: H3, seats: [-0.95, 0.95], top: H3 };
+    return { p, hx: L / 2 + 0.2, hz: A + 0.2, h: H3, seats: [-0.95, 0.95], top: H3, legs: [[-L / 2, -A], [-L / 2, A], [L / 2, -A], [L / 2, A]] };
   },
   slide: (T3) => {
     const p = [], H3 = 1.9;
@@ -32850,7 +32850,13 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
       seats.push({ px, pz, py: y + P.top, L, ry, col: sx < 0 ? T3.acc : T3.deck, tile: t2.key });
     }
     placed.push([x, z, r]);
-    if (!P.flat) {
+    if (P.legs) {
+      /* a swing frame is only solid at its legs: you can walk in under the bar to the seats */
+      for (const [a, b] of P.legs) {
+        const lx = x + a * c + b * s, lz = z - a * s + b * c, q = 0.2, poly = [[lx - q, lz - q], [lx + q, lz - q], [lx + q, lz + q], [lx - q, lz + q]];
+        world2.addCell(world2.bldCells, lx - q, lz - q, lx + q, lz + q, { poly, x0: lx - q, x1: lx + q, z0: lz - q, z1: lz + q, top: y + P.h, tile: t2.key, play: true }, t2);
+      }
+    } else if (!P.flat) {
       const oz = P.oz || 0, hx = P.hx, hz = P.hz, poly = [[-hx, -hz + oz], [hx, -hz + oz], [hx, hz + oz], [-hx, hz + oz]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const [a, b] of poly) {
@@ -57782,7 +57788,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17u";
+var GAME_VER = "2026.12.17v";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -87809,7 +87815,7 @@ function kissStep(dt) {
   }
 }
 /* picture buttons for the on-foot action button (and holding hands): used once the picture has loaded, the emoji until then */
-var BTN_PIC = { "🫧": "bong", "👕": "clothes", "📬": "mailbox", "🪜": "stairs", "🗑️": "dumpster", "🥫": "pantry", "🧴": "bathroom" };
+var BTN_PIC = { "🛏️": "bed", "🫧": "bong", "👕": "clothes", "📬": "mailbox", "🪜": "stairs", "🗑️": "dumpster", "🥫": "pantry", "🧴": "bathroom" };
 var BTN_OK = {};
 for (const n of [...Object.values(BTN_PIC), "handhold"]) {
   const im = new Image();
@@ -87840,7 +87846,7 @@ function stuntNet() {
    higher, back to slow down; tap again, or walk off sideways, to hop off ---------- */
 function swingNear() {
   if (!foot || foot.anim || foot.room || foot.tram || !world.swings || !world.swings.length) return null;
-  let best = null, bd = 1;
+  let best = null, bd = 1.8;
   for (const S2 of world.swings) {
     if (S2.busy) continue;
     const d = Math.hypot(S2.px - foot.x, S2.pz - foot.z);
