@@ -2820,7 +2820,12 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const ln = m.userData.lean && !this.noLean ? -this.steer * Math.min(1, Math.abs(vF) / 18) * m.userData.lean : 0;
         this.lean = (this.lean || 0) + (ln - (this.lean || 0)) * Math.min(1, dt * 8);
         m.rotation.set((this.pitch || 0) + (this.stuntP || 0), this.yaw, (this.roll || 0) + this.lean + (this.stunt || 0) + (this.side || 0));
-        if (this.stunt) {
+        if (this.stunt && this.stuntBox) {
+          const a = this.stunt, A = this.stuntBox[0], B2 = this.stuntBox[1], sx = B2 * Math.sin(a);
+          m.position.x += sx * Math.cos(this.yaw);
+          m.position.z -= sx * Math.sin(this.yaw);
+          m.position.y += A * Math.abs(Math.sin(a)) + B2 * Math.abs(Math.cos(a)) - B2 * Math.cos(a);
+        } else if (this.stunt) {
           const h = 0.75, a = this.stunt, sx = h * Math.sin(a);
           m.position.x += sx * Math.cos(this.yaw);
           m.position.z -= sx * Math.sin(this.yaw);
@@ -16612,7 +16617,7 @@ var SAMPLES = [
   "phaser"
 ];
 var Audio2 = (() => {
-  let ctx = null, master, musicBus, sfxBus, engineBus, verb, uwF = null, uwK = 0, songBus = null;
+  let ctx = null, master, musicBus, sfxBus, engineBus, engDuck = null, engMuff = null, verb, uwF = null, uwK = 0, songBus = null;
   const songSrc = /* @__PURE__ */ new WeakMap();
   let sir = null, NB = null, crw = null, hiss = null, rainS = null;
   const noiseBuf = () => {
@@ -16675,7 +16680,7 @@ var Audio2 = (() => {
     engSG.gain.value = 0;
     engS.connect(engSF);
     engSF.connect(engSG);
-    engSG.connect(engineBus);
+    engSG.connect(engDuck || engineBus);
     engS.start();
   }
   function impulse(sec) {
@@ -16724,6 +16729,13 @@ var Audio2 = (() => {
     engineBus = ctx.createGain();
     engineBus.gain.value = vol.sfx * 0.9;
     engineBus.connect(master);
+    engDuck = ctx.createGain();
+    engDuck.gain.value = 1;
+    engMuff = ctx.createBiquadFilter();
+    engMuff.type = "lowpass";
+    engMuff.frequency.value = 2e4;
+    engDuck.connect(engMuff);
+    engMuff.connect(engDuck || engineBus);
     ambBus = ctx.createGain();
     ambBus.gain.value = 1;
     ambBus.connect(sfxBus);
@@ -16747,7 +16759,7 @@ var Audio2 = (() => {
     engOsc1.connect(engFilter);
     engOsc2.connect(engFilter);
     engFilter.connect(engGain);
-    engGain.connect(engineBus);
+    engGain.connect(engDuck || engineBus);
     engOsc1.start();
     engOsc2.start();
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0);
@@ -16763,7 +16775,7 @@ var Audio2 = (() => {
     noiseGain.gain.value = 0;
     noiseSrc.connect(noiseFilter);
     noiseFilter.connect(noiseGain);
-    noiseGain.connect(engineBus);
+    noiseGain.connect(engDuck || engineBus);
     noiseSrc.start();
     squealF = ctx.createBiquadFilter();
     squealF.type = "bandpass";
@@ -16773,7 +16785,7 @@ var Audio2 = (() => {
     squealG.gain.value = 0;
     noiseSrc.connect(squealF);
     squealF.connect(squealG);
-    squealG.connect(engineBus);
+    squealG.connect(engDuck || engineBus);
     turboO = ctx.createOscillator();
     turboO.type = "sine";
     turboO.frequency.value = 2e3;
@@ -16785,7 +16797,7 @@ var Audio2 = (() => {
     turboG.gain.value = 0;
     turboO.connect(tbp);
     tbp.connect(turboG);
-    turboG.connect(engineBus);
+    turboG.connect(engDuck || engineBus);
     turboO.start();
     echoD = ctx.createDelay(0.5);
     echoD.delayTime.value = 0.085;
@@ -16950,7 +16962,7 @@ var Audio2 = (() => {
     lp.frequency.value = 500;
     o.connect(lp);
     lp.connect(g);
-    g.connect(engineBus);
+    g.connect(engDuck || engineBus);
     o.start(t2);
     o.stop(t2 + 0.1);
     if (upshift && thr > 0.7) backfire(0.35);
@@ -16971,7 +16983,7 @@ var Audio2 = (() => {
     g.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.45);
     src.connect(bp);
     bp.connect(g);
-    g.connect(engineBus);
+    g.connect(engDuck || engineBus);
     src.start(t2, Math.random());
     src.stop(t2 + 0.5);
   }
@@ -16988,7 +17000,7 @@ var Audio2 = (() => {
     g.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.07);
     src.connect(lp);
     lp.connect(g);
-    g.connect(engineBus);
+    g.connect(engDuck || engineBus);
     src.start(t2, Math.random() * 2);
     src.stop(t2 + 0.09);
     const o = ctx.createOscillator();
@@ -16999,7 +17011,7 @@ var Audio2 = (() => {
     g2.gain.setValueAtTime(0.14 * v, t2);
     g2.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.1);
     o.connect(g2);
-    g2.connect(engineBus);
+    g2.connect(engDuck || engineBus);
     o.start(t2);
     o.stop(t2 + 0.12);
   }
@@ -17053,6 +17065,14 @@ var Audio2 = (() => {
     },
     // the engine: a six-speed gearbox from the car's speed (top = its top speed), shifts with a clunk and a dip, turbo whistle and
     // blow-off, crackles and pops when you lift off at high revs, tyre squeal. Returns { gear, rpm } for the dashboard.
+    /* how much of the engine you can hear: 1 in the car, down to near silence inside a building (k 0..1), muffled through the walls */
+    engineDuck(k) {
+      if (!ctx || !engDuck) return;
+      const t2 = ctx.currentTime;
+      k = Math.max(0, Math.min(1, k));
+      engDuck.gain.setTargetAtTime(k, t2, 0.25);
+      engMuff.frequency.setTargetAtTime(k > 0.95 ? 2e4 : 250 + k * 2600, t2, 0.25);
+    },
     engine(speed, throttle, slip, active, top = 52) {
       if (!ctx) return GB;
       const t2 = ctx.currentTime, now = performance.now() / 1e3, dt = Math.min(0.1, Math.max(1e-3, now - (GB.last || now)));
@@ -32744,7 +32764,11 @@ function bbTexture() {
   c.height = 256;
   const x = c.getContext("2d");
   x.fillStyle = "#5a4632";
-  x.fillRect(58, 150, 12, 106);
+  x.fillRect(53, 140, 22, 116);
+  x.fillStyle = "rgb(225,225,225)";
+  x.beginPath();
+  x.ellipse(64, 92, 50, 70, 0, 0, 7);
+  x.fill();
   let s = 3;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {
@@ -32756,6 +32780,7 @@ function bbTexture() {
   }
   BBTEX = new THREE30.CanvasTexture(c);
   BBTEX.colorSpace = THREE30.SRGBColorSpace;
+  BBTEX.anisotropy = 4;
   return BBTEX;
 }
 function treeBillboard(m, sp2) {
@@ -32768,12 +32793,19 @@ function treeBillboard(m, sp2) {
     c.rotateY(Math.PI / 2);
     a.translate(0, b.min.y + h / 2, 0);
     c.translate(0, b.min.y + h / 2, 0);
-    geo4 = mergeGeometries9([a, c], false);
-    a.dispose();
-    c.dispose();
+    const a2 = a.clone(), c2 = c.clone();
+    a2.rotateY(Math.PI);
+    c2.rotateY(Math.PI);
+    geo4 = mergeGeometries9([a, c, a2, c2], false);
+    {
+      const nn = geo4.attributes.normal;
+      for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
+      nn.needsUpdate = true;
+    }
+    for (const g of [a, c, a2, c2]) g.dispose();
     BBGEO.set(sp2, geo4);
   }
-  if (!BBMAT) BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.5, side: THREE30.DoubleSide });
+  if (!BBMAT) BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
   const bb = new THREE30.InstancedMesh(geo4, BBMAT, m.count);
   bb.instanceMatrix = m.instanceMatrix;
   if (m.instanceColor) bb.instanceColor = m.instanceColor;
@@ -37657,7 +37689,7 @@ var World = class {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
       if (t2.treeSets) for (const S2 of t2.treeSets) {
-        const card = d > far && !!S2.bb;
+        const card = !!S2.bb && (S2.bb.visible ? d > far - 45 : d > far + 45);
         if (S2.m.visible === card) S2.m.visible = !card;
         if (S2.bb && S2.bb.visible !== card) S2.bb.visible = card;
         const sh = d < shadow;
@@ -57110,7 +57142,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17d";
+var GAME_VER = "2026.12.17e";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60126,7 +60158,7 @@ function sideStep(dt) {
 }
 function tumble(dir, speed) {
   if (W2.roll || W2.side || player.fly || W2.dive || player.air || (W2.tumbleCool || 0) > 0) return;
-  if (S.handling3 !== "classic") return heavyRoll(dir, speed);
+  return physRoll(dir, speed);
   const turns = speed > 17 ? 2 : 1, vy = 6.5 + Math.min(4, speed * 0.15) + (turns > 1 ? 2 : 0);
   player.air = true;
   player.vy = Math.max(player.vy || 0, vy);
@@ -60143,6 +60175,140 @@ function tumble(dir, speed) {
   } catch {
   }
   hudMsg(turns > 1 ? "ROLLED IT · TWICE!" : "ROLLED IT!", 1300);
+}
+/* ---------- a real rollover. The car is treated as a box (half-width A, half-height B) rocking and rolling over its edges under
+   gravity: its height off the ground is A|sin θ| + B|cos θ|, so it has to be shoved past the tipping point (the corner straight
+   under the middle) before it goes over at all, and anything short of that just settles back with a lurch: no riding on two
+   wheels unless you press the button. Every time a side or the roof slams into the road it loses most of its spin, scrapes,
+   crunches and does damage; it comes to rest wherever it runs out of energy: wheels, side or roof. Left on its side or roof it
+   sits there a few seconds, then gets put back on its wheels (or press reset). Heavier, taller vehicles tip more easily. ---------- */
+function rollBox() {
+  const tall = /pickup|van|monster|trail|bus|truck|semi/.test(player.model || "") || player.mesh && player.mesh.userData && player.mesh.userData.big;
+  return tall ? [0.95, 0.95] : [0.9, 0.62];
+}
+function physRoll(dir, speed) {
+  const [A, B2] = rollBox(), I = 4 / 3 * (A * A + B2 * B2), w0 = speed * B2 / I * (0.75 + Math.min(0.45, speed * 0.012));
+  const need = CAR_G * (Math.hypot(A, B2) - B2);
+  if (0.5 * I * w0 * w0 < need) {
+    /* not enough to go over: the body heaves onto the outside springs and drops back, the tyres scrub, and that is all */
+    camShake = Math.max(camShake, 0.12);
+    try {
+      Audio2.thud(0.4);
+    } catch {
+    }
+    W2.tumbleCool = 1.2;
+    return;
+  }
+  W2.roll = { t: 0, kind: "tumble", phys: true, dir, th: 0, w: w0, A, B: B2, I, faces: 0, rest: 0, turns: 0 };
+  player.stuntBox = [A, B2];
+  player.air = false;
+  player.vy = 0;
+  player.yawRate = (player.yawRate || 0) * 0.3;
+  W2.tumbleCool = 5;
+  camShake = Math.max(camShake, 0.35);
+  try {
+    Audio2.thud(1);
+    crashDamage(3 + speed * 0.3);
+  } catch {
+  }
+}
+function physRollStep(R5, dt) {
+  const A = R5.A, B2 = R5.B, g = CAR_G;
+  if (R5.rest > 0 || R5.right) {
+    /* lying on its side or roof: wait, then right it (a slow turn back to the wheels) */
+    R5.rest -= dt;
+    if (R5.rest <= 0 && !R5.right) {
+      R5.right = { from: R5.th, to: Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, t: 0 };
+      hudMsg("PUTTING IT BACK ON ITS WHEELS", 1100);
+    }
+    if (R5.right) {
+      R5.right.t += dt;
+      const k = Math.min(1, R5.right.t / 1.1), e = k * k * (3 - 2 * k);
+      R5.th = R5.right.from + (R5.right.to - R5.right.from) * e;
+      if (k >= 1) return physRollEnd(R5, false);
+    }
+    player.stunt = R5.dir * R5.th;
+    player.stuntP = 0;
+    player.stuntGround = true;
+    return;
+  }
+  const n = Math.max(1, Math.ceil(dt / 4e-3)), h_ = dt / n;
+  for (let i = 0; i < n; i++) {
+    const th = R5.th, dh = A * Math.cos(th) * Math.sign(Math.sin(th) || 1) - B2 * Math.sin(th) * Math.sign(Math.cos(th) || 1);
+    R5.w += -g * dh / R5.I * h_;
+    R5.w *= Math.exp(-h_ * 0.35);
+    const th2 = th + R5.w * h_, Q = Math.PI / 2, fw = R5.w > 0, q0 = fw ? Math.floor(th / Q + 1e-9) : Math.ceil(th / Q - 1e-9), q1 = fw ? Math.floor(th2 / Q + 1e-9) : Math.ceil(th2 / Q - 1e-9);
+    if (q1 !== q0) {
+      /* a face hits the ground (the side, the roof or the wheels again); the pivot jumps to the next corner and most of the spin is gone */
+      const face = q1, ang = face * Q;
+      R5.th = ang;
+      const hard = Math.min(1.5, Math.abs(R5.w) / 3);
+      R5.w *= face % 2 ? 0.66 : 0.58;
+      R5.faces++;
+      const onWheels = (face % 4 + 4) % 4 === 0;
+      try {
+        Audio2.thud(0.6 + hard * 0.6);
+        Audio2.bonk && Audio2.bonk(0.4 + hard * 0.4);
+      } catch {
+      }
+      camShake = Math.max(camShake, 0.15 + hard * 0.25);
+      try {
+        if (vr.presenting) vr.pulse(0.5 + hard * 0.3, 80);
+      } catch {
+      }
+      if (!onWheels) crashDamage(1.5 + hard * 4);
+      /* it only carries on over if there's enough spin left to lift it past the next corner */
+      const need = g * (Math.hypot(A, B2) - (face % 2 ? A : B2));
+      if (0.5 * R5.I * R5.w * R5.w < need) R5.w = 0;
+      if (Math.abs(R5.w) < 1e-3) {
+        R5.w = 0;
+        if (onWheels) return physRollEnd(R5, true);
+        R5.rest = 2.6;
+        hudMsg(face % 2 ? "ON ITS SIDE" : "ON ITS ROOF", 1600);
+        break;
+      }
+      continue;
+    }
+    R5.th = th2;
+  }
+  if (R5.w !== 0 && R5.rest <= 0) {
+    const turns = Math.floor(Math.abs(R5.th) / (Math.PI * 2) + 0.25);
+    if (turns > R5.turns) R5.turns = turns;
+  }
+  player.stunt = R5.dir * R5.th;
+  player.stuntP = 0;
+  player.stuntGround = true;
+  R5.t += dt;
+  if (R5.t > 12) physRollEnd(R5, false);
+}
+function physRollEnd(R5, landed) {
+  player.stunt = 0;
+  player.stuntP = 0;
+  player.stuntGround = false;
+  player.stuntBox = null;
+  W2.roll = null;
+  W2.rollCool = 0.8;
+  W2.tumbleCool = 2;
+  const q = Math.round(Math.abs(R5.th) / (Math.PI * 2));
+  hudMsg(landed && Math.abs(R5.th) < 1 ? "THAT WAS CLOSE" : landed ? q > 1 ? `ROLLED IT ${q}× · BACK ON ITS WHEELS` : "ROLLED IT · BACK ON ITS WHEELS" : "BACK ON ITS WHEELS", 1400);
+}
+/* while it's going over, the car just slides on whatever is touching the road; no steering, no drive */
+function physRollMove(dt) {
+  const sp2 = Math.hypot(player.vx || 0, player.vz || 0), R5 = W2.roll, onSide = R5 && Math.abs(Math.sin(R5.th)) > 0.3;
+  const dec = (onSide || R5 && R5.rest > 0 ? 8 : 4.5) * dt;
+  const k = sp2 > dec ? (sp2 - dec) / sp2 : 0;
+  player.vx = (player.vx || 0) * k;
+  player.vz = (player.vz || 0) * k;
+  player.x += player.vx * dt;
+  player.z += player.vz * dt;
+  player.speed = Math.hypot(player.vx, player.vz) * Math.sign(player.speed || 1);
+  try {
+    player.y = world.groundY(player.x, player.z, player.y);
+  } catch {
+  }
+  player.air = false;
+  player.vy = 0;
+  player.sync(dt, 0, 0);
 }
 function heavyRoll(dir, speed) {
   const turns = speed > 27 ? 2 : speed > 15 ? 1 : 0, vy = 1.6 + Math.min(1.4, speed * 0.05);
@@ -60215,6 +60381,10 @@ function rollStep(dt) {
     player.stunt = 0;
     player.stuntP = 0;
     player.stuntGround = false;
+    return;
+  }
+  if (R5.phys) {
+    physRollStep(R5, dt);
     return;
   }
   if (R5.heavy) {
@@ -66453,6 +66623,19 @@ $("#bStart").onclick = () => {
   startStoryLoading(level);
 };
 BS("39 mode management");
+/* how loud your own engine should be where you are: full in the car, fading with distance when you've walked off, and barely a murmur
+   through the walls once you're inside a building (a shop, a walk-in room, the airport or a mall, a house or your garage) */
+function engineHear() {
+  if (!foot) return 1;
+  let inside = false;
+  try {
+    inside = !!foot.room || !!shopAt(foot.x, foot.z, 0.2) || !!wicAt(foot.x, foot.z, 0.2) || !!(garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y));
+  } catch {
+  }
+  if (inside) return 0.04;
+  const d = Math.hypot(foot.x - player.x, foot.z - player.z);
+  return Math.max(0.05, Math.min(1, 1 - (d - 3) / 45)) * 0.85;
+}
 function enclosure(dt) {
   if ((W2.encT = (W2.encT || 0) - dt) > 0) return W2.enc || 0;
   W2.encT = 0.5;
@@ -79636,6 +79819,12 @@ function resetCar() {
     hudMsg("RESET", 700);
   }
   if (mode === "world" && !W2.spawning) {
+    if (W2.roll && W2.roll.phys) {
+      W2.roll = null;
+      player.stunt = 0;
+      player.stuntGround = false;
+      player.stuntBox = null;
+    }
     const p = world.nearestRoadPoint(player.x, player.z, 300);
     if (p) placeW(p.x, p.z, p.yaw);
     else placeW(player.x, player.z, player.yaw);
@@ -82551,7 +82740,8 @@ function frame(now) {
             dmgHandling(dt);
           } catch {
           }
-          player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
+          if (W2.roll && W2.roll.phys) physRollMove(dt);
+          else player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
           player.input.steer = rawIn[0];
           player.input.throttle = rawIn[1];
           if (player.tripped) {
@@ -82914,6 +83104,10 @@ function frame(now) {
     {
       const topS = (player.maxSpeed || 52) * (player.stats ? player.stats.top : 1), bu = player.burnout ? player.burnRev || 0 : 0;
       W2.gb = Audio2.engine(bu ? Math.max(Math.abs(player.speed), topS * (0.35 + 0.45 * bu)) : player.speed, paused ? 0 : Math.max(player.input.throttle, player.nitroGas ? 1 : 0), W2.onWater ? 0 : bu ? 14 * bu : player.slip, !paused && !W2.spawning, topS);
+    }
+    try {
+      Audio2.engineDuck(engineHear());
+    } catch {
     }
     try {
       Audio2.setSpace(enclosure(dt));
