@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17k";
+var GAME_VER = "2026.12.17l";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60608,18 +60608,27 @@ function physRoll(dir, speed) {
   /* roll toward where it's sliding, using the real sideways velocity */
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = (player.vx || 0) * fz - (player.vz || 0) * fx, vF = (player.vx || 0) * fx + (player.vz || 0) * fz;
   dir = -Math.sign(vR) || dir || 1;
-  W2.roll = { t: 0, kind: "tumble", phys: true, dir, A, B: B2, I: (A * A + B2 * B2) / 3, y: B2, vy: 0, vu: Math.abs(vR), vf: vF, th: 0, w: 0, rest: false, dmg: 0, hitCd: 0, still: 0, muT: 1.4 + Math.random() * 0.55 };
+  const off = !!player.offroad, muT = off ? 1.45 + Math.random() * 0.55 : 1.05 + Math.random() * 0.4 + Math.max(0, Math.abs(vR) - 16) * 0.03;
+  const R5 = { t: 0, kind: "tumble", phys: true, dir, A, B: B2, I: (A * A + B2 * B2) / 3, y: B2, vy: 0, vu: Math.abs(vR), vf: vF, th: 0, w: 0, rest: false, dmg: 0, hitCd: 0, still: 0, muT, lat: 0 };
+  if (!rollWouldTip(R5)) {
+    /* it doesn't go over: no takeover, the car keeps driving; the body heaves and the tyres scrub off some of the slide */
+    W2.tumbleCool = 1.5;
+    camShake = Math.max(camShake, 0.1);
+    const k = 0.8;
+    player.vx = fx * vF + fz * vR * k;
+    player.vz = fz * vF - fx * vR * k;
+    return;
+  }
+  W2.roll = R5;
   player.stuntOff = [0, 0];
   player.air = false;
   player.vy = 0;
   player.yawRate = (player.yawRate || 0) * 0.4;
   W2.tumbleCool = 4;
 }
-function physRollStep(R5, dt) {
+/* one step of the rollover physics (no side effects on the world): the box falls, its corners hit the road */
+function rollIntegrate(R5, dt) {
   const A = R5.A, B2 = R5.B, I = R5.I, g = CAR_G;
-  R5.t += dt;
-  R5.hitCd -= dt;
-  if (!R5.rest) {
     const n = Math.max(1, Math.min(40, Math.ceil(dt / (1 / 480)))), h_ = dt / n;
     const CX = [A, A, -A, -A], CY = [-B2, B2, B2, -B2];
     let hitJ = 0, contact = false, slid = 0;
@@ -60656,11 +60665,36 @@ function physRollStep(R5, dt) {
       let lo = 1e9;
       for (let k = 0; k < 4; k++) lo = Math.min(lo, R5.y - CX[k] * s3 + CY[k] * c2);
       if (lo < 0) R5.y -= lo;
-      /* move the car sideways in the world as it goes */
-      const L = -R5.dir * R5.vu * h_, lx = Math.cos(player.yaw), lz = -Math.sin(player.yaw);
+      R5.lat = (R5.lat || 0) + R5.vu * h_;
+      R5.w *= Math.exp(-h_ * 0.08);
+    }
+  return { hitJ, contact };
+}
+/* would this trip actually put the car over? Run the same physics ahead (a second or two) without touching anything */
+function rollWouldTip(R5) {
+  const C = { ...R5, lat: 0 }, tip = Math.atan2(R5.A, R5.B) + 0.08;
+  let t2 = 0, mx = 0;
+  while (t2 < 1.6) {
+    C.t += 1 / 120;
+    rollIntegrate(C, 1 / 120);
+    t2 += 1 / 120;
+    mx = Math.max(mx, Math.abs(C.th));
+    if (mx > tip) return true;
+  }
+  return false;
+}
+function physRollStep(R5, dt) {
+  const A = R5.A, B2 = R5.B;
+  R5.t += dt;
+  R5.hitCd -= dt;
+  if (!R5.rest) {
+    const { hitJ, contact } = rollIntegrate(R5, dt);
+    /* move the car sideways in the world as it goes */
+    {
+      const L = -R5.dir * (R5.lat || 0), lx = Math.cos(player.yaw), lz = -Math.sin(player.yaw);
       player.x += lx * L;
       player.z += lz * L;
-      R5.w *= Math.exp(-h_ * 0.08);
+      R5.lat = 0;
     }
     /* forward speed scrubs off on whatever is touching */
     if (contact) {
@@ -60694,20 +60728,37 @@ function physRollStep(R5, dt) {
       if (face === 0) return physRollEnd(R5, true);
       R5.rest = true;
       R5.restTh = q * Math.PI / 2;
-      hudMsg(face % 2 ? "ON ITS SIDE · PRESS RESET (R) OR CALL A TOW" : "ON ITS ROOF · PRESS RESET (R) OR CALL A TOW", 2600);
+      hudMsg(face % 2 ? "ON ITS SIDE · TAP ↻ FLIP IT BACK (OR R)" : "ON ITS ROOF · TAP ↻ FLIP IT BACK (OR R)", 2600);
     }
     if (R5.t > 25) return physRollEnd(R5, false);
+  } else if (R5.right) {
+    /* being turned back onto its wheels, where it lies */
+    R5.right.t += dt;
+    const k = Math.min(1, R5.right.t / 1.2), e = k * k * (3 - 2 * k);
+    R5.th = R5.right.from + (R5.right.to - R5.right.from) * e;
+    R5.y = Math.abs(A * Math.sin(R5.th)) + Math.abs(B2 * Math.cos(R5.th)) + Math.sin(k * Math.PI) * 0.5;
+    if (k >= 1) {
+      R5.vu = 0;
+      R5.vf = 0;
+      flipBtn(false);
+      return physRollEnd(R5, false);
+    }
   } else {
-    /* lying on its side or roof: settle flat, stay there */
+    /* lying on its side or roof: settle flat, stay there until you flip it back (button, R) or after a good while */
+    flipBtn(true);
+    if (W2.flipReq || R5.restT > 20) {
+      W2.flipReq = false;
+      R5.right = { from: R5.th, to: Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, t: 0 };
+    }
     R5.th += (R5.restTh - R5.th) * Math.min(1, dt * 6);
     R5.vu *= Math.exp(-dt * 6);
     R5.w = 0;
     const c = Math.cos(R5.th), sn = Math.sin(R5.th);
     R5.y = Math.abs(A * sn) + Math.abs(B2 * c);
     R5.restT = (R5.restT || 0) + dt;
-    if (R5.restT > 9) {
-      R5.restT = 0;
-      hudMsg("STUCK · PRESS RESET (R) OR CALL A TOW", 1800);
+    if (R5.restT > 8 && !R5.nag) {
+      R5.nag = true;
+      hudMsg("STUCK · TAP ↻ FLIP IT BACK", 1800);
     }
   }
   /* the mesh: rotated by the roll, its middle at the simulated height */
@@ -60717,7 +60768,25 @@ function physRollStep(R5, dt) {
   player.stuntGround = true;
   player.stuntOff = [B2 * Math.sin(a), R5.y - B2 * Math.cos(a)];
 }
+/* the on-screen button that turns a car on its side or roof back onto its wheels */
+var flipEl = null;
+function flipBtn(show2) {
+  if (show2 && !flipEl) {
+    flipEl = document.createElement("button");
+    flipEl.textContent = "↻ FLIP IT BACK";
+    flipEl.style.cssText = "position:fixed;left:50%;bottom:28%;transform:translateX(-50%);z-index:45;border:0;border-radius:16px;padding:14px 22px;font:800 18px/1 Satoshi,Arial,sans-serif;color:#1a1a1a;background:#ffd23f;box-shadow:0 6px 18px rgba(0,0,0,.35)";
+    const go = (e) => {
+      e.preventDefault();
+      W2.flipReq = true;
+    };
+    flipEl.addEventListener("pointerdown", go);
+    document.body.appendChild(flipEl);
+  }
+  if (flipEl) flipEl.hidden = !show2 || vr.presenting;
+  if (!show2) W2.flipReq = false;
+}
 function physRollEnd(R5, landed) {
+  flipBtn(false);
   player.stunt = 0;
   player.stuntP = 0;
   player.stuntGround = false;
@@ -80273,8 +80342,13 @@ function resetCar() {
     race.resetPlayer();
     hudMsg("RESET", 700);
   }
+  if (mode === "world" && !W2.spawning && W2.roll && W2.roll.phys && W2.roll.rest) {
+    W2.flipReq = true;
+    return;
+  }
   if (mode === "world" && !W2.spawning) {
     if (W2.roll && W2.roll.phys) {
+      flipBtn(false);
       W2.roll = null;
       player.stunt = 0;
       player.stuntGround = false;
