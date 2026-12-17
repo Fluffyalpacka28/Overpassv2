@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17o";
+var GAME_VER = "2026.12.17p";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -59260,7 +59260,6 @@ function tramOff(lost, sx) {
       const sx2 = Math.cos(rp.yaw), sz2 = -Math.sin(rp.yaw);
       placeW(rp.x + sx2 * 2.6, rp.z + sz2 * 2.6, rp.yaw);
       player.vx = player.vz = 0;
-      player.speed = 0;
       setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 900);
     }
   }
@@ -60766,7 +60765,6 @@ function physRollStep(R5, dt) {
     R5.restT = (R5.restT || 0) + dt;
 
   }
-  player.speed = R5.rest ? 0 : R5.vf;
   /* the mesh: rotated by the roll, its middle at the simulated height */
   const a = R5.dir * R5.th;
   player.stunt = a;
@@ -60806,7 +60804,6 @@ function physRollEnd(R5, landed) {
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = -R5.dir * R5.vu;
   player.vx = fx * R5.vf + fz * vR;
   player.vz = fz * R5.vf - fx * vR;
-  player.speed = R5.vf;
   if (landed) {
     const q = Math.round(Math.abs(R5.th) / (Math.PI * 2));
     hudMsg(Math.abs(R5.th) < 1 ? "THAT WAS CLOSE" : q > 1 ? `ROLLED IT ${q}× · BACK ON ITS WHEELS` : "ROLLED IT · BACK ON ITS WHEELS", 1400);
@@ -60820,7 +60817,6 @@ function physRollMove(dt) {
   const vR = R5 ? -R5.dir * R5.vu : 0;
   player.vx = fx * vf + fz * vR;
   player.vz = fz * vf - fx * vR;
-  player.speed = vf;
   try {
     player.y = world.groundY(player.x, player.z, player.y);
   } catch {
@@ -79593,7 +79589,6 @@ function valetDeliver(quiet) {
   const y = world.groundY(x, z, null);
   player.place(x, z, yaw, Number.isFinite(y) ? y : void 0);
   player.vx = player.vz = 0;
-  player.speed = 0;
   player.vy = 0;
   player.air = false;
   player.yawRate = 0;
