@@ -36303,6 +36303,10 @@ var World = class {
     {
       const ms = Object.values(kMesh);
       if (ms.length) {
+        for (const o of ms) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
+        }
         (t2.bldMeshes = t2.bldMeshes || []).push(...ms);
         if (this.roofSrc) this.roofPhotosFor(t2, ms);
       }
@@ -36329,6 +36333,10 @@ var World = class {
           t2.meshes.push(bb);
         } catch (e) {
           console.warn("[overpass] tree cards", e);
+        }
+        for (const o of [m, bb]) if (o) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
         }
         t2.treeSets.push({ m, bb, xz: L.map((q) => [q.x, q.z]), dead: new Uint8Array(L.length) });
         m.userData.trees = null;
@@ -37709,7 +37717,7 @@ var World = class {
   // ---------- level of detail, every half second from main: trees past a few hundred metres become flat cards (no shadows), and
   // past ~200 m they stop casting shadows at all; small street furniture (signs, platforms...) is hidden past its own distance.
   lodStep(x, z, vrOn) {
-    const far = vrOn ? 260 : 380, shadow = vrOn ? 120 : 200;
+    const low = this.lowGfx, far = vrOn ? 260 : low ? 290 : 380, shadow = vrOn ? 110 : low ? 140 : 200, fk = vrOn ? 0.7 : low ? 0.8 : 1;
     for (const t2 of this.tiles.values()) {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
@@ -37726,7 +37734,7 @@ var World = class {
       for (const m of t2.meshes) {
         const f = m.userData && m.userData.far;
         if (!f) continue;
-        const v = d < (vrOn ? f * 0.7 : f);
+        const v = d < f * fk;
         m.userData.lodHide = !v;
         if (m.visible !== (v && !t2.far)) m.visible = v && !t2.far;
       }
@@ -57171,7 +57179,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17f";
+var GAME_VER = "2026.12.17g";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -57242,7 +57250,7 @@ renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE76.PCFSoftShadowMap;
+renderer.shadowMap.type = touchDevice ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
 var staticEnv = null;
 try {
@@ -82591,6 +82599,7 @@ function frame(now) {
         W2.lodT = 0.5;
         try {
           camera.getWorldPosition(_lodV);
+          world.lowGfx = S.quality !== "high";
           world.lodStep(_lodV.x, _lodV.z, vr.presenting);
         } catch (e) {
           if (!W2.lodErr) {
@@ -83810,7 +83819,12 @@ function frame(now) {
   const styled = S.style && S.style !== "normal" && STYLES2.some((x) => x[0] === S.style);
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
-  if (!renderer.shadowMap.autoUpdate && !W2.shadowHold) renderer.shadowMap.autoUpdate = true;
+  if (!W2.shadowHold) {
+    const every = S.quality === "high" && !touchDevice && !vr.presenting ? 1 : 2;
+    W2.shF = ((W2.shF || 0) + 1) % every;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = W2.shF === 0;
+  }
   if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
