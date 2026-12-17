@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17m";
+var GAME_VER = "2026.12.17o";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60574,6 +60574,10 @@ function sideStep(dt) {
 }
 function tumble(dir, speed) {
   if (W2.roll || W2.side || player.fly || W2.dive || player.air || (W2.tumbleCool || 0) > 0) return;
+  try {
+    if (hoverOn() || player.mesh && player.mesh.userData && player.mesh.userData.hover) return;
+  } catch {
+  }
   return physRoll(dir, speed);
   const turns = speed > 17 ? 2 : 1, vy = 6.5 + Math.min(4, speed * 0.15) + (turns > 1 ? 2 : 0);
   player.air = true;
@@ -60613,7 +60617,7 @@ function physRoll(dir, speed) {
   /* roll toward where it's sliding, using the real sideways velocity */
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = (player.vx || 0) * fz - (player.vz || 0) * fx, vF = (player.vx || 0) * fx + (player.vz || 0) * fz;
   dir = -Math.sign(vR) || dir || 1;
-  const off = !!player.offroad, muT = off ? 1.45 + Math.random() * 0.55 : 1.05 + Math.random() * 0.4 + Math.max(0, Math.abs(vR) - 16) * 0.03;
+  const off = !!player.offroad, muT = off ? 1.45 + Math.random() * 0.55 : 1.2 + Math.random() * 0.45 + Math.max(0, Math.abs(vR) - 12) * 0.035;
   const R5 = { t: 0, kind: "tumble", phys: true, dir, A, B: B2, I: (A * A + B2 * B2) / 3, y: B2, vy: 0, vu: Math.abs(vR), vf: vF, th: 0, w: 0, rest: false, dmg: 0, hitCd: 0, still: 0, muT, lat: 0 };
   if (!rollWouldTip(R5)) {
     /* it doesn't go over: no takeover, the car keeps driving; the body heaves and the tyres scrub off some of the slide */
@@ -60647,13 +60651,13 @@ function rollIntegrate(R5, dt) {
         let vpy = R5.vy - R5.w * ru;
         if (vpy >= 0) continue;
         const kn = 1 + ru * ru / I, tyre = CY[k] < 0 && wheelsDown;
-        const e = it === 0 && vpy < -1.5 ? tyre ? 0.25 : 0.12 : 0;
+        const e = it === 0 && vpy < -1.5 ? tyre ? 0.3 : 0.22 : 0;
         const jn = -(1 + e) * vpy / kn;
         R5.vy += jn;
         R5.w += -jn * ru / I;
         if (it === 0) hitJ += jn;
         /* friction at that corner: the tyres bite hard as it trips, metal scrapes */
-        const mu = tyre ? R5.t < 0.3 ? R5.muT : 0.95 : 0.5;
+        const mu = tyre ? R5.t < 0.3 ? R5.muT : 0.95 : 0.32;
         const vpu = R5.vu + R5.w * ry, kt = 1 + ry * ry / I;
         let jt = -vpu / kt;
         const lim = mu * jn;
@@ -60733,9 +60737,9 @@ function physRollStep(R5, dt) {
       if (face === 0) return physRollEnd(R5, true);
       R5.rest = true;
       R5.restTh = q * Math.PI / 2;
-      hudMsg(face % 2 ? "ON ITS SIDE · TAP ↻ OR HOLD THE GAS TO FLIP IT BACK" : "ON ITS ROOF · TAP ↻ OR HOLD THE GAS TO FLIP IT BACK", 2600);
+      hudMsg(face % 2 ? "ON ITS SIDE" : "ON ITS ROOF", 1600);
     }
-    if (R5.t > 25) return physRollEnd(R5, false);
+    if (R5.t > 40) return physRollEnd(R5, false);
   } else if (R5.right) {
     /* being turned back onto its wheels, where it lies */
     R5.right.t += dt;
@@ -60750,11 +60754,7 @@ function physRollStep(R5, dt) {
     }
   } else {
     /* lying on its side or roof: settle flat, stay there until you flip it back (button, R) or after a good while */
-    flipBtn(true);
-    /* holding the gas or the brake for a second also flips it back */
-    const push = player.input && (player.input.throttle > 0.5 || player.input.brake > 0.5);
-    R5.holdT = push ? (R5.holdT || 0) + dt : 0;
-    if (W2.flipReq || R5.holdT > 0.8 || R5.restT > 8) {
+    if (W2.flipReq) {
       W2.flipReq = false;
       R5.right = { from: R5.th, to: Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, t: 0 };
     }
@@ -60764,10 +60764,7 @@ function physRollStep(R5, dt) {
     const c = Math.cos(R5.th), sn = Math.sin(R5.th);
     R5.y = Math.abs(A * sn) + Math.abs(B2 * c);
     R5.restT = (R5.restT || 0) + dt;
-    if (R5.restT > 4 && !R5.nag) {
-      R5.nag = true;
-      hudMsg("STUCK · TAP ↻ FLIP IT BACK OR HOLD THE GAS", 1800);
-    }
+
   }
   player.speed = R5.rest ? 0 : R5.vf;
   /* the mesh: rotated by the roll, its middle at the simulated height */
@@ -60780,6 +60777,8 @@ function physRollStep(R5, dt) {
 /* the on-screen button that turns a car on its side or roof back onto its wheels */
 var flipEl = null;
 function flipBtn(show2) {
+  if (!show2) W2.flipReq = false;
+  return;
   if (show2 && !flipEl) {
     flipEl = document.createElement("button");
     flipEl.textContent = "↻ FLIP IT BACK";
@@ -60831,7 +60830,7 @@ function physRollMove(dt) {
   player.sync(dt, 0, 0);
 }
 function heavyRoll(dir, speed) {
-  const turns = speed > 27 ? 2 : speed > 15 ? 1 : 0, vy = 1.6 + Math.min(1.4, speed * 0.05);
+  const turns = speed > 27 ? 2 : 1, vy = 1.6 + Math.min(1.4, speed * 0.05);
   player.air = true;
   player.vy = Math.max(player.vy || 0, vy);
   W2.roll = { t: 0, dur: turns ? 1.25 + turns * 0.95 : 1.15, dir, kind: "tumble", heavy: true, turns, peak: turns ? 0 : 1.05 + Math.min(0.55, speed * 0.04), q: 0 };
