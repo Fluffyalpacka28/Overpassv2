@@ -2820,11 +2820,11 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const ln = m.userData.lean && !this.noLean ? -this.steer * Math.min(1, Math.abs(vF) / 18) * m.userData.lean : 0;
         this.lean = (this.lean || 0) + (ln - (this.lean || 0)) * Math.min(1, dt * 8);
         m.rotation.set((this.pitch || 0) + (this.stuntP || 0), this.yaw, (this.roll || 0) + this.lean + (this.stunt || 0) + (this.side || 0));
-        if (this.stunt && this.stuntBox) {
-          const a = this.stunt, A = this.stuntBox[0], B2 = this.stuntBox[1], sx = B2 * Math.sin(a);
+        if (this.stunt && this.stuntOff) {
+          const sx = this.stuntOff[0];
           m.position.x += sx * Math.cos(this.yaw);
           m.position.z -= sx * Math.sin(this.yaw);
-          m.position.y += A * Math.abs(Math.sin(a)) + B2 * Math.abs(Math.cos(a)) - B2 * Math.cos(a);
+          m.position.y += this.stuntOff[1];
         } else if (this.stunt) {
           const h = 0.75, a = this.stunt, sx = h * Math.sin(a);
           m.position.x += sx * Math.cos(this.yaw);
@@ -57179,7 +57179,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17h";
+var GAME_VER = "2026.12.17i";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60213,132 +60213,158 @@ function tumble(dir, speed) {
   }
   hudMsg(turns > 1 ? "ROLLED IT · TWICE!" : "ROLLED IT!", 1300);
 }
-/* ---------- a real rollover. The car is treated as a box (half-width A, half-height B) rocking and rolling over its edges under
-   gravity: its height off the ground is A|sin θ| + B|cos θ|, so it has to be shoved past the tipping point (the corner straight
-   under the middle) before it goes over at all, and anything short of that just settles back with a lurch: no riding on two
-   wheels unless you press the button. Every time a side or the roof slams into the road it loses most of its spin, scrapes,
-   crunches and does damage; it comes to rest wherever it runs out of energy: wheels, side or roof. Left on its side or roof it
-   sits there a few seconds, then gets put back on its wheels (or press reset). Heavier, taller vehicles tip more easily. ---------- */
+/* ---------- rollovers, simulated rather than animated. Looking along the car, its body is a rigid box (half-width A, half-height B)
+   with real mass and inertia, falling under gravity, with its four corners hitting the road through impulses: friction where they
+   touch, a little bounce, scraping on the sides and roof. When the physics says the car tripped (sliding sideways hard enough that
+   the tyres dig in), the leading tyres grip and the box is simply let go: whether it lurches and drops back, lands on its side,
+   goes onto the roof or barrel-rolls down the road, how fast it spins and whether it leaves the ground all come out of the
+   simulation, so no two are the same. Where it stops is where it stays: on its side or roof until you reset (R, the reset button,
+   the controller or a tow from the phone). ---------- */
 function rollBox() {
   const tall = /pickup|van|monster|trail|bus|truck|semi/.test(player.model || "") || player.mesh && player.mesh.userData && player.mesh.userData.big;
   return tall ? [0.95, 0.95] : [0.9, 0.62];
 }
 function physRoll(dir, speed) {
-  const [A, B2] = rollBox(), I = 4 / 3 * (A * A + B2 * B2), w0 = speed * B2 / I * (0.75 + Math.min(0.45, speed * 0.012));
-  const need = CAR_G * (Math.hypot(A, B2) - B2);
-  if (0.5 * I * w0 * w0 < need) {
-    /* not enough to go over: the body heaves onto the outside springs and drops back, the tyres scrub, and that is all */
-    camShake = Math.max(camShake, 0.12);
-    try {
-      Audio2.thud(0.4);
-    } catch {
-    }
-    W2.tumbleCool = 1.2;
-    return;
-  }
-  W2.roll = { t: 0, kind: "tumble", phys: true, dir, th: 0, w: w0, A, B: B2, I, faces: 0, rest: 0, turns: 0 };
-  player.stuntBox = [A, B2];
+  const [A, B2] = rollBox();
+  /* roll toward where it's sliding, using the real sideways velocity */
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = (player.vx || 0) * fz - (player.vz || 0) * fx, vF = (player.vx || 0) * fx + (player.vz || 0) * fz;
+  dir = -Math.sign(vR) || dir || 1;
+  W2.roll = { t: 0, kind: "tumble", phys: true, dir, A, B: B2, I: (A * A + B2 * B2) / 3, y: B2, vy: 0, vu: Math.abs(vR), vf: vF, th: 0, w: 0, rest: false, dmg: 0, hitCd: 0, still: 0, muT: 1.4 + Math.random() * 0.55 };
+  player.stuntOff = [0, 0];
   player.air = false;
   player.vy = 0;
-  player.yawRate = (player.yawRate || 0) * 0.3;
-  W2.tumbleCool = 5;
-  camShake = Math.max(camShake, 0.35);
-  try {
-    Audio2.thud(1);
-    crashDamage(3 + speed * 0.3);
-  } catch {
-  }
+  player.yawRate = (player.yawRate || 0) * 0.4;
+  W2.tumbleCool = 4;
 }
 function physRollStep(R5, dt) {
-  const A = R5.A, B2 = R5.B, g = CAR_G;
-  if (R5.rest > 0 || R5.right) {
-    /* lying on its side or roof: wait, then right it (a slow turn back to the wheels) */
-    R5.rest -= dt;
-    if (R5.rest <= 0 && !R5.right) {
-      R5.right = { from: R5.th, to: Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, t: 0 };
-      hudMsg("PUTTING IT BACK ON ITS WHEELS", 1100);
+  const A = R5.A, B2 = R5.B, I = R5.I, g = CAR_G;
+  R5.t += dt;
+  R5.hitCd -= dt;
+  if (!R5.rest) {
+    const n = Math.max(1, Math.min(40, Math.ceil(dt / (1 / 480)))), h_ = dt / n;
+    const CX = [A, A, -A, -A], CY = [-B2, B2, B2, -B2];
+    let hitJ = 0, contact = false, slid = 0;
+    for (let s2 = 0; s2 < n; s2++) {
+      R5.vy -= g * h_;
+      const c = Math.cos(R5.th), sn = Math.sin(R5.th), wheelsDown = c > 0.75;
+      for (let it = 0; it < 4; it++) for (let k = 0; k < 4; k++) {
+        const ru = CX[k] * c + CY[k] * sn, ry = -CX[k] * sn + CY[k] * c;
+        if (R5.y + ry > 0.003) continue;
+        contact = true;
+        let vpy = R5.vy - R5.w * ru;
+        if (vpy >= 0) continue;
+        const kn = 1 + ru * ru / I, tyre = CY[k] < 0 && wheelsDown;
+        const e = it === 0 && vpy < -1.5 ? tyre ? 0.25 : 0.12 : 0;
+        const jn = -(1 + e) * vpy / kn;
+        R5.vy += jn;
+        R5.w += -jn * ru / I;
+        if (it === 0) hitJ += jn;
+        /* friction at that corner: the tyres bite hard as it trips, metal scrapes */
+        const mu = tyre ? R5.t < 0.3 ? R5.muT : 0.95 : 0.5;
+        const vpu = R5.vu + R5.w * ry, kt = 1 + ry * ry / I;
+        let jt = -vpu / kt;
+        const lim = mu * jn;
+        if (jt > lim) jt = lim;
+        else if (jt < -lim) jt = -lim;
+        R5.vu += jt;
+        R5.w += jt * ry / I;
+        if (!tyre) slid += Math.abs(vpu) * h_;
+      }
+      R5.y += R5.vy * h_;
+      R5.th += R5.w * h_;
+      /* keep the box out of the road */
+      const c2 = Math.cos(R5.th), s3 = Math.sin(R5.th);
+      let lo = 1e9;
+      for (let k = 0; k < 4; k++) lo = Math.min(lo, R5.y - CX[k] * s3 + CY[k] * c2);
+      if (lo < 0) R5.y -= lo;
+      /* move the car sideways in the world as it goes */
+      const L = -R5.dir * R5.vu * h_, lx = Math.cos(player.yaw), lz = -Math.sin(player.yaw);
+      player.x += lx * L;
+      player.z += lz * L;
+      R5.w *= Math.exp(-h_ * 0.08);
     }
-    if (R5.right) {
-      R5.right.t += dt;
-      const k = Math.min(1, R5.right.t / 1.1), e = k * k * (3 - 2 * k);
-      R5.th = R5.right.from + (R5.right.to - R5.right.from) * e;
-      if (k >= 1) return physRollEnd(R5, false);
+    /* forward speed scrubs off on whatever is touching */
+    if (contact) {
+      const onTyres = Math.cos(R5.th) > 0.75, dec = (onTyres ? 3 : 7) * dt;
+      R5.vf = Math.abs(R5.vf) > dec ? R5.vf - Math.sign(R5.vf) * dec : 0;
     }
-    player.stunt = R5.dir * R5.th;
-    player.stuntP = 0;
-    player.stuntGround = true;
-    return;
-  }
-  const n = Math.max(1, Math.ceil(dt / 4e-3)), h_ = dt / n;
-  for (let i = 0; i < n; i++) {
-    const th = R5.th, dh = A * Math.cos(th) * Math.sign(Math.sin(th) || 1) - B2 * Math.sin(th) * Math.sign(Math.cos(th) || 1);
-    R5.w += -g * dh / R5.I * h_;
-    R5.w *= Math.exp(-h_ * 0.35);
-    const th2 = th + R5.w * h_, Q = Math.PI / 2, fw = R5.w > 0, q0 = fw ? Math.floor(th / Q + 1e-9) : Math.ceil(th / Q - 1e-9), q1 = fw ? Math.floor(th2 / Q + 1e-9) : Math.ceil(th2 / Q - 1e-9);
-    if (q1 !== q0) {
-      /* a face hits the ground (the side, the roof or the wheels again); the pivot jumps to the next corner and most of the spin is gone */
-      const face = q1, ang = face * Q;
-      R5.th = ang;
-      const hard = Math.min(1.5, Math.abs(R5.w) / 3);
-      R5.w *= face % 2 ? 0.66 : 0.58;
-      R5.faces++;
-      const onWheels = (face % 4 + 4) % 4 === 0;
+    if (hitJ > 1.2 && R5.hitCd <= 0) {
+      R5.hitCd = 0.12;
+      const hard = Math.min(2.5, hitJ / 4);
       try {
-        Audio2.thud(0.6 + hard * 0.6);
-        Audio2.bonk && Audio2.bonk(0.4 + hard * 0.4);
+        Audio2.thud(0.5 + hard);
       } catch {
       }
-      camShake = Math.max(camShake, 0.15 + hard * 0.25);
+      camShake = Math.max(camShake, Math.min(0.55, 0.1 + hard * 0.18));
       try {
-        if (vr.presenting) vr.pulse(0.5 + hard * 0.3, 80);
+        if (vr.presenting) vr.pulse(Math.min(1, 0.3 + hard * 0.3), 70);
       } catch {
       }
-      if (!onWheels) crashDamage(1.5 + hard * 4);
-      /* it only carries on over if there's enough spin left to lift it past the next corner */
-      const need = g * (Math.hypot(A, B2) - (face % 2 ? A : B2));
-      if (0.5 * R5.I * R5.w * R5.w < need) R5.w = 0;
-      if (Math.abs(R5.w) < 1e-3) {
-        R5.w = 0;
-        if (onWheels) return physRollEnd(R5, true);
-        R5.rest = 2.6;
-        hudMsg(face % 2 ? "ON ITS SIDE" : "ON ITS ROOF", 1600);
-        break;
+      const onTyres = Math.cos(R5.th) > 0.75;
+      if (!onTyres && R5.dmg < 38) {
+        const d = Math.min(38 - R5.dmg, 1 + hard * 4);
+        R5.dmg += d;
+        crashDamage(5 + d / 1.1);
       }
-      continue;
     }
-    R5.th = th2;
+    /* settled? */
+    const calm = contact && Math.abs(R5.w) < 0.35 && Math.abs(R5.vy) < 0.6 && R5.vu < 0.8;
+    R5.still = calm ? R5.still + dt : 0;
+    const q = Math.round(R5.th / (Math.PI / 2)), face = (q % 4 + 4) % 4, flat = Math.abs(R5.th - q * Math.PI / 2) < 0.22;
+    if (R5.still > 0.25 && R5.t > 0.4 && flat) {
+      if (face === 0) return physRollEnd(R5, true);
+      R5.rest = true;
+      R5.restTh = q * Math.PI / 2;
+      hudMsg(face % 2 ? "ON ITS SIDE · PRESS RESET (R) OR CALL A TOW" : "ON ITS ROOF · PRESS RESET (R) OR CALL A TOW", 2600);
+    }
+    if (R5.t > 25) return physRollEnd(R5, false);
+  } else {
+    /* lying on its side or roof: settle flat, stay there */
+    R5.th += (R5.restTh - R5.th) * Math.min(1, dt * 6);
+    R5.vu *= Math.exp(-dt * 6);
+    R5.w = 0;
+    const c = Math.cos(R5.th), sn = Math.sin(R5.th);
+    R5.y = Math.abs(A * sn) + Math.abs(B2 * c);
+    R5.restT = (R5.restT || 0) + dt;
+    if (R5.restT > 9) {
+      R5.restT = 0;
+      hudMsg("STUCK · PRESS RESET (R) OR CALL A TOW", 1800);
+    }
   }
-  if (R5.w !== 0 && R5.rest <= 0) {
-    const turns = Math.floor(Math.abs(R5.th) / (Math.PI * 2) + 0.25);
-    if (turns > R5.turns) R5.turns = turns;
-  }
-  player.stunt = R5.dir * R5.th;
+  /* the mesh: rotated by the roll, its middle at the simulated height */
+  const a = R5.dir * R5.th;
+  player.stunt = a;
   player.stuntP = 0;
   player.stuntGround = true;
-  R5.t += dt;
-  if (R5.t > 12) physRollEnd(R5, false);
+  player.stuntOff = [B2 * Math.sin(a), R5.y - B2 * Math.cos(a)];
 }
 function physRollEnd(R5, landed) {
   player.stunt = 0;
   player.stuntP = 0;
   player.stuntGround = false;
-  player.stuntBox = null;
+  player.stuntOff = null;
   W2.roll = null;
   W2.rollCool = 0.8;
   W2.tumbleCool = 2;
-  const q = Math.round(Math.abs(R5.th) / (Math.PI * 2));
-  hudMsg(landed && Math.abs(R5.th) < 1 ? "THAT WAS CLOSE" : landed ? q > 1 ? `ROLLED IT ${q}× · BACK ON ITS WHEELS` : "ROLLED IT · BACK ON ITS WHEELS" : "BACK ON ITS WHEELS", 1400);
+  /* hand the car back to the driving physics with whatever speed it still has */
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = -R5.dir * R5.vu;
+  player.vx = fx * R5.vf + fz * vR;
+  player.vz = fz * R5.vf - fx * vR;
+  player.speed = R5.vf;
+  if (landed) {
+    const q = Math.round(Math.abs(R5.th) / (Math.PI * 2));
+    hudMsg(Math.abs(R5.th) < 1 ? "THAT WAS CLOSE" : q > 1 ? `ROLLED IT ${q}× · BACK ON ITS WHEELS` : "ROLLED IT · BACK ON ITS WHEELS", 1400);
+  }
 }
-/* while it's going over, the car just slides on whatever is touching the road; no steering, no drive */
+/* while it's rolling the driving physics is off: no steering, no drive; the forward speed slides on, the roll sim moves it sideways */
 function physRollMove(dt) {
-  const sp2 = Math.hypot(player.vx || 0, player.vz || 0), R5 = W2.roll, onSide = R5 && Math.abs(Math.sin(R5.th)) > 0.3;
-  const dec = (onSide || R5 && R5.rest > 0 ? 8 : 4.5) * dt;
-  const k = sp2 > dec ? (sp2 - dec) / sp2 : 0;
-  player.vx = (player.vx || 0) * k;
-  player.vz = (player.vz || 0) * k;
-  player.x += player.vx * dt;
-  player.z += player.vz * dt;
-  player.speed = Math.hypot(player.vx, player.vz) * Math.sign(player.speed || 1);
+  const R5 = W2.roll, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vf = R5 ? R5.rest ? R5.vf *= Math.exp(-dt * 4) : R5.vf : 0;
+  player.x += fx * vf * dt;
+  player.z += fz * vf * dt;
+  const vR = R5 ? -R5.dir * R5.vu : 0;
+  player.vx = fx * vf + fz * vR;
+  player.vz = fz * vf - fx * vR;
+  player.speed = vf;
   try {
     player.y = world.groundY(player.x, player.z, player.y);
   } catch {
@@ -79860,7 +79886,7 @@ function resetCar() {
       W2.roll = null;
       player.stunt = 0;
       player.stuntGround = false;
-      player.stuntBox = null;
+      player.stuntOff = null;
     }
     const p = world.nearestRoadPoint(player.x, player.z, 300);
     if (p) placeW(p.x, p.z, p.yaw);
