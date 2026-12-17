@@ -57558,7 +57558,19 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17r";
+var GAME_VER = "2026.12.17s";
+try {
+  const sm = document.getElementById("s-menu");
+  if (sm && !document.getElementById("menuVer")) {
+    const v = document.createElement("div");
+    v.id = "menuVer";
+    v.textContent = "v" + GAME_VER;
+    v.style.cssText = "position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font:600 12px/1 Satoshi,Arial,sans-serif;color:rgba(255,255,255,.6);pointer-events:none;z-index:5;letter-spacing:.04em";
+    if (getComputedStyle(sm).position === "static") sm.style.position = "relative";
+    sm.appendChild(v);
+  }
+} catch {
+}
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60779,7 +60791,8 @@ function physRollStep(R5, dt) {
    it usually lands back on its wheels, and if it doesn't, shove it again */
 function rollUnstick(kind) {
   const R5 = W2.roll;
-  if (!R5 || !R5.phys || !R5.rest || R5.right) return false;
+  if (!R5 || !R5.phys || R5.right) return false;
+  if (!R5.rest && !(Math.cos(R5.th) < 0.8 && Math.abs(R5.w) < 2.5 && Math.abs(R5.vy) < 3)) return false;
   const tgt = Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, d = tgt - R5.th, roof = Math.abs(Math.abs(d) - Math.PI) < 0.6;
   let sg = Math.sign(d);
   if (roof || !sg) {
