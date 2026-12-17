@@ -10978,13 +10978,13 @@ function vnoise5(x, z) {
   return (a * (1 - sx) + b * sx) * (1 - sz) + (c * (1 - sx) + d * sx) * sz;
 }
 function bladeTexture() {
-  const S2 = 128, c = document.createElement("canvas");
+  const S2 = 64, c = document.createElement("canvas");
   c.width = c.height = S2;
   const x = c.getContext("2d");
   let s = 11;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) {
-    const bx2 = 8 + r() * (S2 - 16), h = S2 * (0.45 + r() * 0.55), lean = (r() - 0.5) * 34, w2 = 2 + r() * 3.2;
+  for (let i = 0; i < 26; i++) {
+    const bx2 = 5 + r() * (S2 - 10), h = S2 * (0.45 + r() * 0.55), lean = (r() - 0.5) * 17, w2 = 1.6 + r() * 2;
     const g = x.createLinearGradient(0, S2, 0, S2 - h);
     g.addColorStop(0, "#2c4a1c");
     g.addColorStop(0.55, r() < 0.3 ? "#8aa848" : "#5f8a35");
@@ -11003,8 +11003,8 @@ function bladeTexture() {
 }
 function tuftGeometry() {
   const pos = [], uv = [], sway = [], nrm = [], idx = [], W3 = 0.75, H3 = 0.62;
-  for (let k = 0; k < 3; k++) {
-    const a = k * Math.PI / 3, cx = Math.cos(a) * W3, cz = Math.sin(a) * W3, b = pos.length / 3;
+  for (let k = 0; k < 2; k++) {
+    const a = k * Math.PI / 2 + 0.4, cx = Math.cos(a) * W3, cz = Math.sin(a) * W3, b = pos.length / 3;
     pos.push(-cx, 0, -cz, cx, 0, cz, cx, H3, cz, -cx, H3, -cz);
     uv.push(0, 0, 1, 0, 1, 1, 0, 1);
     sway.push(0, 0, 1, 1);
@@ -11037,23 +11037,23 @@ var init_grass = __esm({
         this.uTime = { value: 0 };
         this.setQuality("high");
         const m = new THREE63.MeshLambertMaterial({ map: bladeTexture(), alphaTest: 0.42, side: THREE63.DoubleSide });
-        m.onBeforeCompile = (sh) => {
+        if (false) m.onBeforeCompile = (sh) => {
           sh.uniforms.uTime = this.uTime;
           sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float sway; uniform float uTime;").replace("#include <begin_vertex>", `#include <begin_vertex>
   { vec4 ip = instanceMatrix[3]; float w = sin(uTime * 1.9 + ip.x * 0.31 + ip.z * 0.23) + 0.5 * sin(uTime * 3.7 + ip.x * 0.7); transformed.x += w * 0.09 * sway; transformed.z += cos(uTime * 1.4 + ip.z * 0.27) * 0.06 * sway; }`);
         };
-        m.customProgramCacheKey = () => "overpass-grass-v1";
-        this.mesh = new THREE63.InstancedMesh(tuftGeometry(), m, 3600);
+        m.customProgramCacheKey = () => "overpass-grass-v2";
+        this.mesh = new THREE63.InstancedMesh(tuftGeometry(), m, 1600);
         this.mesh.count = 0;
         this.mesh.frustumCulled = false;
-        this.mesh.receiveShadow = true;
+        this.mesh.receiveShadow = false;
         this.mesh.instanceMatrix.setUsage(THREE63.DynamicDrawUsage);
         this.mesh.setColorAt(0, this.c.setRGB(1, 1, 1));
         scene2.add(this.mesh);
       }
       setQuality(q) {
-        this.R = q === "low" ? 48 : 80;
-        this.max = q === "low" ? 1500 : 3600;
+        this.R = q === "low" ? 34 : 55;
+        this.max = q === "low" ? 550 : 1600;
         this.dirty = true;
       }
       clear() {
@@ -11067,7 +11067,7 @@ var init_grass = __esm({
         if (e !== void 0) return e;
         e = 0;
         const w2 = this.world, x = (ci + hash25(ci, cj, 1)) * CS2, z = (cj + hash25(ci, cj, 2)) * CS2;
-        const patch = vnoise5(x / 32, z / 32) * 0.75 + vnoise5(x / 9, z / 9) * 0.25, p = Math.max(0, Math.min(1, (patch - 0.48) / 0.22)) * 0.85 + 0.035;
+        const patch = vnoise5(x / 32, z / 32) * 0.75 + vnoise5(x / 9, z / 9) * 0.25, p = Math.max(0, Math.min(1, (patch - 0.52) / 0.22)) * 0.5 + 0.01;
         if (hash25(ci, cj, 3) < p && !w2.water.inside(x, z) && !w2.onRoad(x, z, 1.8) && !(w2.onLot && w2.onLot(x, z)) && !w2.collide(x, z, 0.6) && !(w2.interiorAt && w2.interiorAt(x, z, -0.8))) {
           w2.colorAt(x, z, this.c);
           const c = this.c;
@@ -11096,8 +11096,8 @@ var init_grass = __esm({
           this.seasonKey = sk;
           this.dirty = true;
         }
-        const moved = Math.hypot(px - this.cx, pz - this.cz) > 3;
-        if (!(moved || this.dirty) || this.since < 0.12) return;
+        const moved = Math.hypot(px - this.cx, pz - this.cz) > 5;
+        if (!(moved || this.dirty) || this.since < 0.25) return;
         this.since = 0;
         this.dirty = false;
         this.fresh = 0;
@@ -57179,7 +57179,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17g";
+var GAME_VER = "2026.12.17h";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
