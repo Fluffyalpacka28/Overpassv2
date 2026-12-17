@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17p";
+var GAME_VER = "2026.12.17q";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60899,7 +60899,16 @@ function rollStep(dt) {
     return;
   }
   if (R5.phys) {
-    physRollStep(R5, dt);
+    try {
+      physRollStep(R5, dt);
+    } catch (e) {
+      console.warn("[overpass] roll step:", e);
+      try {
+        physRollEnd(R5, false);
+      } catch {
+        W2.roll = null;
+      }
+    }
     return;
   }
   if (R5.heavy) {
@@ -83273,8 +83282,19 @@ function frame(now) {
             dmgHandling(dt);
           } catch {
           }
-          if (W2.roll && W2.roll.phys) physRollMove(dt);
-          else player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
+          let rolled = false;
+          if (W2.roll && W2.roll.phys) try {
+            physRollMove(dt);
+            rolled = true;
+          } catch (e) {
+            console.warn("[overpass] roll move:", e);
+            try {
+              physRollEnd(W2.roll, false);
+            } catch {
+              W2.roll = null;
+            }
+          }
+          if (!rolled) player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
           player.input.steer = rawIn[0];
           player.input.throttle = rawIn[1];
           if (player.tripped) {
@@ -86065,7 +86085,7 @@ applyQuality();
 BS("boot menu track");
 startMenu();
 BS("boot loop");
-var frameErrs = 0;
+var frameErrs = 0, frameErrRun = 0;
 var lastDraw = 0;
 var gfxFr = 0;
 var gfxT0 = performance.now();
@@ -86088,8 +86108,36 @@ function safeFrame(now, xr) {
   }
   try {
     frame(now, xr);
+    frameErrRun = 0;
   } catch (e) {
     if (frameErrs++ < 5) console.error("[overpass] frame error (the game keeps running):", e);
+    frameErrRun++;
+    /* a broken rollover must never freeze the game: drop it and carry on driving */
+    try {
+      if (W2.roll) {
+        W2.roll = null;
+        player.stunt = 0;
+        player.stuntP = 0;
+        player.stuntGround = false;
+        player.stuntOff = null;
+      }
+    } catch {
+    }
+    /* show what broke (small, top of the screen) so it can be reported from a phone */
+    try {
+      if (frameErrRun === 3 || frameErrRun === 1 && frameErrs === 1) {
+        let el = document.getElementById("errBar");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "errBar";
+          el.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 4px);z-index:99;background:rgba(120,0,20,.88);color:#fff;font:600 11px/1.3 monospace;padding:6px 8px;border-radius:8px;pointer-events:auto;white-space:pre-wrap;max-height:30vh;overflow:auto";
+          el.onclick = () => el.remove();
+          document.body.appendChild(el);
+        }
+        el.textContent = "⚠ " + GAME_VER + " · " + String(e && (e.stack || e.message) || e).split("\n").slice(0, 4).join("\n") + "\n(tap to hide · screenshot this)";
+      }
+    } catch {
+    }
   }
 }
 last = performance.now();
