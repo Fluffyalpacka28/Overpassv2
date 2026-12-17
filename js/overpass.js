@@ -43939,7 +43939,7 @@ var Net = class {
       } else if (d.t === "s") {
         const pl = this.players.get(c.peer);
         if (pl && this.newer(pl, d.q)) {
-          Object.assign(pl, { ts: (d.ts | 0) & 3, fs: (d.fs | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
+          Object.assign(pl, { ts: (d.ts | 0) & 3, fs: (d.fs | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, sa: Number.isFinite(+d.sa) ? Math.max(-7, Math.min(7, +d.sa)) : 0, sb: Number.isFinite(+d.sb) ? Math.max(-7, Math.min(7, +d.sb)) : 0, sh: Number.isFinite(+d.sh) ? Math.max(0, Math.min(12, +d.sh)) : 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
           if (d.n) pl.name = String(d.n).slice(0, 16);
           if (d.c) pl.color = String(d.c).slice(0, 9);
           if (d.m) pl.model = String(d.m).slice(0, 40);
@@ -44102,7 +44102,7 @@ var Net = class {
           if (s.id === this.myId) continue;
           seen.add(s.id);
           const pl = this.players.get(s.id) || {};
-          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, fs: (s.fs | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", t: performance.now() }));
+          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, fs: (s.fs | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, sa: Number.isFinite(+s.sa) ? Math.max(-7, Math.min(7, +s.sa)) : 0, sb: Number.isFinite(+s.sb) ? Math.max(-7, Math.min(7, +s.sb)) : 0, sh: Number.isFinite(+s.sh) ? Math.max(0, Math.min(12, +s.sh)) : 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", t: performance.now() }));
         }
         this.hostInv = !!d.ih;
         for (const id of [...this.players.keys()]) if (!seen.has(id)) {
@@ -44181,12 +44181,12 @@ var Net = class {
     }
     const r = (v) => Math.round(v * 1e7) / 1e7;
     if (this.role === "guest") {
-      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
+      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
     } else {
       this.avT += 1 / 15;
       if (this.avT > 6) this.sendAvatars();
-      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
-      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
+      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
+      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, sa: s.sa || 0, sb: s.sb || 0, sh: s.sh || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
       const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0, tod: Number.isFinite(mine.tod) ? Math.round(mine.tod * 1e5) / 1e5 : void 0 };
       for (const c of this.conns.values()) if (c.open && this.fresh(c)) try {
         c.send(msg);
@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17q";
+var GAME_VER = "2026.12.17r";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60443,6 +60443,7 @@ function doStunt(kind, who) {
     return false;
   }
   if (mode !== "world" || W2.spawning || paused || W2.wreck > 0 || W2.sink || garage?.busy) return false;
+  if (rollUnstick(kind)) return true;
   if (W2.roll || W2.side || (W2.rollCool || 0) > 0) return false;
   const pitchy = kind === "flip" || kind === "bflip";
   const dir = kind === "flip" ? 1 : kind === "bflip" ? -1 : player.input && Math.abs(player.input.steer) > 0.2 ? -Math.sign(player.input.steer) : Math.random() < 0.5 ? 1 : -1;
@@ -60474,6 +60475,7 @@ function doJump(who) {
     toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop (${T3.cost.toLocaleString()} pts)`, 3e3);
     return false;
   }
+  if (rollUnstick("jump")) return true;
   if (mode !== "world" || W2.spawning || paused || W2.wreck > 0 || W2.sink || garage?.busy || player.air || player.fly || W2.roll || (W2.jumpCool || 0) > 0) return false;
   if (W2.side) {
     W2.side.ph = 2;
@@ -60511,6 +60513,7 @@ function doSide(who) {
     }
     return true;
   }
+  if (rollUnstick("side")) return true;
   if (mode !== "world" || W2.spawning || paused || W2.wreck > 0 || W2.sink || garage?.busy || W2.roll || player.air || player.fly || W2.onWater) return false;
   const st = player.input ? player.input.steer : 0, dir = Math.abs(st) > 0.2 ? Math.sign(st) : Math.random() < 0.5 ? 1 : -1;
   W2.side = { t: 0, ph: 0, dir, hold: SIDE_HOLD, a: 0 };
@@ -60771,6 +60774,33 @@ function physRollStep(R5, dt) {
   player.stuntP = 0;
   player.stuntGround = true;
   player.stuntOff = [B2 * Math.sin(a), R5.y - B2 * Math.cos(a)];
+}
+/* stuck on its side or roof: any stunt button throws the car's weight over (a real shove in the roll physics, not an animation):
+   it usually lands back on its wheels, and if it doesn't, shove it again */
+function rollUnstick(kind) {
+  const R5 = W2.roll;
+  if (!R5 || !R5.phys || !R5.rest || R5.right) return false;
+  const tgt = Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, d = tgt - R5.th, roof = Math.abs(Math.abs(d) - Math.PI) < 0.6;
+  let sg = Math.sign(d);
+  if (roof || !sg) {
+    const st = player.input ? player.input.steer || 0 : 0;
+    sg = kind === "flip" ? 1 : kind === "bflip" ? -1 : Math.abs(st) > 0.2 ? -Math.sign(st) * R5.dir : Math.random() < 0.5 ? 1 : -1;
+  }
+  const j = 0.9 + Math.random() * 0.2;
+  R5.rest = false;
+  R5.still = 0;
+  R5.t = Math.max(R5.t, 1);
+  R5.restT = 0;
+  R5.w = sg * (roof ? 5 : 4) * j;
+  R5.vy = (roof ? 5.5 : 3.5) * j;
+  R5.vu = 0;
+  try {
+    Audio2.thud(0.7);
+  } catch {
+  }
+  camShake = Math.max(camShake, 0.2);
+  hudMsg("HEAVE!", 700);
+  return true;
 }
 /* the on-screen button that turns a car on its side or roof back onto its wheels */
 var flipEl = null;
@@ -68854,6 +68884,16 @@ function remoteOne(id, pl, dt) {
     r.car.y = gy + (r.alt < -0.5 ? r.alt : Math.max(0, r.alt));
     r.car.pitch = pl.h > 0.5 ? (r.car.pitch || 0) + ((pl.pi || 0) - (r.car.pitch || 0)) * k : 0;
     r.car.roll = pl.h > 0.5 ? (r.car.roll || 0) + ((pl.ro || 0) - (r.car.roll || 0)) * k : 0;
+    {
+      /* their stunts: rolls, flips, two-wheeling, jumps and rollovers (angles eased the short way round) */
+      const ka = 1 - Math.exp(-dt * 16), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      r.car.stunt = (r.car.stunt || 0) + wrap((pl.sa || 0) - (r.car.stunt || 0)) * ka;
+      r.car.stuntP = (r.car.stuntP || 0) + wrap((pl.sb || 0) - (r.car.stuntP || 0)) * ka;
+      if (Math.abs(r.car.stunt) < 1e-3 && !pl.sa) r.car.stunt = 0;
+      if (Math.abs(r.car.stuntP) < 1e-3 && !pl.sb) r.car.stuntP = 0;
+      r.sh = (r.sh || 0) + ((pl.sh || 0) - (r.sh || 0)) * ka;
+      r.car.y += r.sh;
+    }
     r.car.sync(dt, pl.speed, 0);
     r.car.mesh.visible = !pl.rd;
     const dx = player.x - r.x, dz = player.z - r.z, d = Math.hypot(dx, dz);
@@ -83647,7 +83687,7 @@ function frame(now) {
     net.inv = S.infHealth;
     if (net.active && !W2.spawning) {
       const [la, lo] = world.unproj(player.x, player.z);
-      net.tick(dt, { ...ride.netState(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
+      net.tick(dt, { ...ride.netState(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, ...stuntNet(), hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
     }
     sendT += dt;
     if (sendT > 1) {
@@ -87496,6 +87536,18 @@ for (const n of [...Object.values(BTN_PIC), "handhold"]) {
     }
   };
   im.src = "icons/btn/" + n + ".png";
+}
+function stuntNet() {
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  let h = 0;
+  try {
+    if (!player.fly && !W2.dive) {
+      if (player.air) h = Math.max(0, (player.y || 0) - world.groundY(player.x, player.z, player.y));
+      if (player.stuntOff) h += Math.max(0, player.stuntOff[1] - 0.6 * Math.abs(Math.sin(player.stunt || 0)));
+    }
+  } catch {
+  }
+  return { sa: player.fly ? 0 : wrap((player.stunt || 0) + (player.side || 0)), sb: player.fly ? 0 : wrap(player.stuntP || 0), sh: Math.min(12, h) };
 }
 var _lodV = new THREE76.Vector3();
 var _kv1 = new THREE76.Vector3();
