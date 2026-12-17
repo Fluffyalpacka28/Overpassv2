@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17l";
+var GAME_VER = "2026.12.17m";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -60604,6 +60604,11 @@ function rollBox() {
   return tall ? [0.95, 0.95] : [0.9, 0.62];
 }
 function physRoll(dir, speed) {
+  /* hover cars have no tyres to trip over */
+  try {
+    if (hoverOn() || player.mesh && player.mesh.userData && player.mesh.userData.hover) return;
+  } catch {
+  }
   const [A, B2] = rollBox();
   /* roll toward where it's sliding, using the real sideways velocity */
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = (player.vx || 0) * fz - (player.vz || 0) * fx, vF = (player.vx || 0) * fx + (player.vz || 0) * fz;
@@ -60728,7 +60733,7 @@ function physRollStep(R5, dt) {
       if (face === 0) return physRollEnd(R5, true);
       R5.rest = true;
       R5.restTh = q * Math.PI / 2;
-      hudMsg(face % 2 ? "ON ITS SIDE · TAP ↻ FLIP IT BACK (OR R)" : "ON ITS ROOF · TAP ↻ FLIP IT BACK (OR R)", 2600);
+      hudMsg(face % 2 ? "ON ITS SIDE · TAP ↻ OR HOLD THE GAS TO FLIP IT BACK" : "ON ITS ROOF · TAP ↻ OR HOLD THE GAS TO FLIP IT BACK", 2600);
     }
     if (R5.t > 25) return physRollEnd(R5, false);
   } else if (R5.right) {
@@ -60746,7 +60751,10 @@ function physRollStep(R5, dt) {
   } else {
     /* lying on its side or roof: settle flat, stay there until you flip it back (button, R) or after a good while */
     flipBtn(true);
-    if (W2.flipReq || R5.restT > 20) {
+    /* holding the gas or the brake for a second also flips it back */
+    const push = player.input && (player.input.throttle > 0.5 || player.input.brake > 0.5);
+    R5.holdT = push ? (R5.holdT || 0) + dt : 0;
+    if (W2.flipReq || R5.holdT > 0.8 || R5.restT > 8) {
       W2.flipReq = false;
       R5.right = { from: R5.th, to: Math.round(R5.th / (Math.PI * 2)) * Math.PI * 2, t: 0 };
     }
@@ -60756,11 +60764,12 @@ function physRollStep(R5, dt) {
     const c = Math.cos(R5.th), sn = Math.sin(R5.th);
     R5.y = Math.abs(A * sn) + Math.abs(B2 * c);
     R5.restT = (R5.restT || 0) + dt;
-    if (R5.restT > 8 && !R5.nag) {
+    if (R5.restT > 4 && !R5.nag) {
       R5.nag = true;
-      hudMsg("STUCK · TAP ↻ FLIP IT BACK", 1800);
+      hudMsg("STUCK · TAP ↻ FLIP IT BACK OR HOLD THE GAS", 1800);
     }
   }
+  player.speed = R5.rest ? 0 : R5.vf;
   /* the mesh: rotated by the roll, its middle at the simulated height */
   const a = R5.dir * R5.th;
   player.stunt = a;
