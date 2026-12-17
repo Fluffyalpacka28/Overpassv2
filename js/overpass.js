@@ -6205,6 +6205,180 @@ function facadeDetail(Bs, poly, y0, h, style, wallC, r, isHouse, RG) {
     }
   }
 }
+/* ---------- what makes a street look like America, Europe or Asia (on top of the region's colours and roof shapes) ----------
+   America: porches with posts on houses, flat commercial roofs crowded with grey HVAC boxes and parapets, wooden water tanks on
+   old brick in the north-east. Europe: rows of balconies stacked up apartment fronts, a cornice along the top, shutters either side
+   of the windows in France and the Mediterranean, the iron balcony lines of a Paris block. Asia: air-conditioner boxes all over
+   the walls, tall lit sign boards sticking out of shop buildings in Japan, China and South-East Asia, caged window boxes on
+   Chinese flats. */
+function regionFam(RG) {
+  if (!RG) return "us";
+  if (/^(ne_us|us_sw|us|mx)$/.test(RG.id)) return "us";
+  if (/^(jp|cn|in|sea)$/.test(RG.id)) return "asia";
+  if (/^(pl|nl|uk|nordic|med|ce|fr|ru)$/.test(RG.id)) return "eu";
+  return "other";
+}
+function edgesOf(poly, min) {
+  const edges = [];
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx2, bz] = poly[(i + 1) % poly.length], len = Math.hypot(bx2 - ax, bz - az);
+    if (len > min) {
+      const tx2 = (bx2 - ax) / len, tz = (bz - az) / len;
+      edges.push({ ax, az, bx: bx2, bz, len, tx: tx2, tz, nx: -tz, nz: tx2, yaw: Math.atan2(tz, tx2) });
+    }
+  }
+  return edges.sort((p, q) => q.len - p.len);
+}
+var offRoad = (x, z) => !(ROAD_AT && ROAD_AT(x, z));
+function regionFacade(Bs, poly, y0, h, style, wallC, r, RG, flatTop) {
+  const fam = regionFam(RG), id = RG ? RG.id : "us", H3 = h - y0, floors = Math.floor(H3 / FLOOR), E = edgesOf(poly, 5);
+  if (!E.length) return;
+  if (fam === "us") {
+    /* flat roofs: parapet + rooftop units */
+    if (flatTop && style !== "glass" && H3 < 60) {
+      let cx = 0, cz = 0;
+      for (const [x, z] of poly) {
+        cx += x;
+        cz += z;
+      }
+      cx /= poly.length;
+      cz /= poly.length;
+      const grey = new THREE22.Color(r() < 0.5 ? "#b9bec4" : "#a6acb2"), n = Math.min(4, 1 + Math.floor(E[0].len / 14));
+      for (let k = 0; k < n; k++) {
+        const x = cx + (r() - 0.5) * E[0].len * 0.5 * E[0].tx, z = cz + (r() - 0.5) * E[0].len * 0.5 * E[0].tz;
+        if (!pip(x, z, poly)) continue;
+        box5(Bs.trim, x, z, 0.9 + r() * 0.6, 0.7 + r() * 0.4, h, 0.9 + r() * 0.5, grey, E[0].yaw);
+        box5(Bs.trim, x, z, 0.35, 0.35, h + 1.3, 0.25, grey.clone().multiplyScalar(0.8), E[0].yaw);
+      }
+      /* an old wooden water tank on north-east brick */
+      if (id === "ne_us" && style === "brick" && H3 > 14 && H3 < 45 && r() < 0.22) {
+        const x = cx, z = cz, wood = new THREE22.Color("#6b4a32"), iron = new THREE22.Color("#2a2c2e");
+        if (pip(x, z, poly)) {
+          for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box5(Bs.trim, x + dx * 1.1, z + dz * 1.1, 0.08, 0.08, h, 3, iron);
+          box5(Bs.trim, x, z, 1.5, 1.5, h + 3, 3.2, wood);
+          box5(Bs.trim, x, z, 1.1, 1.1, h + 6.2, 0.9, wood.clone().multiplyScalar(0.8));
+          box5(Bs.trim, x, z, 0.5, 0.5, h + 7.1, 0.5, wood.clone().multiplyScalar(0.7));
+        }
+      }
+    }
+    /* window AC units on older brick and apartments */
+    if ((style === "brick" || style === "res") && H3 > 7 && H3 < 40 && r() < 0.5) {
+      const c = new THREE22.Color("#d6d8d4");
+      let n = 0;
+      for (const e of E.slice(0, 2)) for (let f = 1; f < floors && n < 8; f++) for (let k = 0; k < Math.floor(e.len / 4); k++) {
+        if (r() > 0.18) continue;
+        const u = (k + 0.5) * 4, px = e.ax + e.tx * u, pz = e.az + e.tz * u;
+        box5(Bs.trim, px + e.nx * 0.25, pz + e.nz * 0.25, 0.35, 0.25, y0 + f * FLOOR + 0.6, 0.4, c, e.yaw);
+        n++;
+      }
+    }
+  } else if (fam === "eu") {
+    /* a cornice along the top */
+    if (/^(stucco|res|brick|stone)$/.test(style) && H3 > 7) walls(Bs.trim, offsetPoly(poly, 0.28), h - 0.75, h - 0.35, wallC.clone().multiplyScalar(0.9), { band: true, shade: 0.08 });
+    /* string course above the ground floor */
+    if (/^(stucco|stone|res)$/.test(style) && H3 > 8) walls(Bs.trim, offsetPoly(poly, 0.12), y0 + FLOOR - 0.15, y0 + FLOOR + 0.1, wallC.clone().multiplyScalar(0.92), { band: true });
+    /* shutters (France, the Mediterranean, central Europe) */
+    if ((id === "fr" || id === "med" || id === "ce") && /^(stucco|stone|res)$/.test(style) && H3 < 26 && r() < 0.75) {
+      const sc = new THREE22.Color(pick(id === "med" ? ["#3f6b4a", "#5a7a5a", "#7a5a3a", "#4a6a8a", "#8a7a5a"] : ["#5a6a72", "#6b7a5a", "#8a8f94", "#4a5560"], r()));
+      let n = 0;
+      for (const e of E.slice(0, 2)) {
+        if (!offRoad(e.ax + e.tx * e.len / 2 + e.nx * 0.6, e.az + e.tz * e.len / 2 + e.nz * 0.6) && e.len < 6) continue;
+        const bays = Math.floor(e.len / 3.4);
+        for (let f = id === "fr" ? 1 : 0; f < floors && n < 28; f++) for (let k = 0; k < bays && n < 28; k++) {
+          const u = (k + 0.5) / bays * e.len, y = y0 + f * FLOOR + 0.75;
+          for (const sd of [-1, 1]) {
+            const px = e.ax + e.tx * (u + sd * 0.95), pz = e.az + e.tz * (u + sd * 0.95);
+            box5(Bs.trim, px + e.nx * 0.07, pz + e.nz * 0.07, 0.32, 0.04, y, 1.45, sc, e.yaw);
+          }
+          n++;
+        }
+      }
+    }
+    /* Paris: continuous wrought-iron balconies on the 2nd and top floors */
+    if (id === "fr" && /^(stone|stucco|res)$/.test(style) && floors >= 4 && H3 < 30) {
+      const iron = new THREE22.Color("#1f2224"), slab = wallC.clone().multiplyScalar(0.95);
+      for (const e of E.slice(0, 2)) {
+        const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, half = e.len * 0.46;
+        if (!offRoad(mx + e.nx * 1.2, mz + e.nz * 1.2) && false) continue;
+        for (const f of [2, floors - 1]) {
+          const y = y0 + f * FLOOR - 0.05;
+          box5(Bs.trim, mx + e.nx * 0.3, mz + e.nz * 0.3, half, 0.3, y, 0.12, slab, e.yaw);
+          box5(Bs.trim, mx + e.nx * 0.58, mz + e.nz * 0.58, half, 0.025, y + 0.12, 0.85, iron, e.yaw);
+        }
+      }
+    }
+  } else if (fam === "asia") {
+    /* air-conditioner boxes everywhere */
+    if (style !== "glass" && H3 > 3) {
+      const c = new THREE22.Color("#e4e6e2"), fan = new THREE22.Color("#7a7f84");
+      let n = 0;
+      for (const e of E.slice(0, 3)) for (let f = 0; f < Math.max(1, floors) && n < 16; f++) for (let k = 0; k < Math.floor(e.len / 3); k++) {
+        if (r() > (id === "jp" ? 0.25 : 0.4)) continue;
+        const u = (k + 0.5) * 3, px = e.ax + e.tx * u, pz = e.az + e.tz * u, y = y0 + f * FLOOR + (f ? 0.2 : 0.6);
+        box5(Bs.trim, px + e.nx * 0.3, pz + e.nz * 0.3, 0.42, 0.3, y, 0.55, c, e.yaw);
+        box5(Bs.trim, px + e.tx * 0.12 + e.nx * 0.61, pz + e.tz * 0.12 + e.nz * 0.61, 0.17, 0.01, y + 0.1, 0.34, fan, e.yaw);
+        n++;
+      }
+    }
+    /* caged window boxes on Chinese and South-East Asian flats */
+    if ((id === "cn" || id === "sea") && /^(res|stucco|modern)$/.test(style) && H3 > 9 && H3 < 70) {
+      const cage = new THREE22.Color(r() < 0.5 ? "#c9ccc6" : "#8a8f8c");
+      let n = 0;
+      for (const e of E.slice(0, 2)) {
+        const bays = Math.floor(e.len / 3.6);
+        for (let k = 0; k < bays; k++) {
+          if (r() > 0.45) continue;
+          const u = (k + 0.5) / bays * e.len, px = e.ax + e.tx * u, pz = e.az + e.tz * u;
+          for (let f = 1; f < floors && n < 24; f++) {
+            if (r() > 0.7) continue;
+            box5(Bs.trim, px + e.nx * 0.35, pz + e.nz * 0.35, 0.8, 0.35, y0 + f * FLOOR + 0.5, 1.4, cage, e.yaw);
+            n++;
+          }
+        }
+      }
+    }
+    /* tall sign boards sticking out of shop buildings */
+    if ((id === "jp" || id === "cn" || id === "sea") && H3 > 6 && H3 < 40 && r() < 0.6) {
+      const cols = ["#d62828", "#f2c230", "#ffffff", "#1f5fa8", "#2e8b3a", "#ff7a1a", "#e64b8a"];
+      const e = E[0], n = 1 + Math.floor(r() * Math.min(3, e.len / 8));
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.5) / n * e.len, px = e.ax + e.tx * u + e.nx * 0.9, pz = e.az + e.tz * u + e.nz * 0.9, sh = Math.min(H3 * 0.7, 3 + r() * 7);
+        if (!offRoad(px + e.nx * 0.6, pz + e.nz * 0.6) && r() < 0.5) continue;
+        box5(Bs.trim, px, pz, 0.12, 0.55, y0 + FLOOR * 0.9, sh, new THREE22.Color(pick(cols, r())), e.yaw);
+      }
+    }
+  }
+}
+/* houses (pitched roofs): American porches, Mediterranean shutters, Japanese wall AC units */
+function regionHouse(Bs, poly, y0, h, wallC, r, RG) {
+  const fam = regionFam(RG), id = RG ? RG.id : "us", E = edgesOf(poly, 5);
+  if (!E.length) return;
+  const e = E[0], mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2;
+  if (fam === "us" && id !== "mx" && r() < 0.7) {
+    /* a front porch: floor, posts and its own little roof, on the long side that isn't against a road */
+    let side = e;
+    if (!offRoad(mx + e.nx * 2.5, mz + e.nz * 2.5) && E[1]) side = E[1];
+    const sx = (side.ax + side.bx) / 2, sz = (side.az + side.bz) / 2, half = Math.min(side.len * 0.4, 5.5), d = 1.1;
+    if (!offRoad(sx + side.nx * 2.5, sz + side.nz * 2.5)) return;
+    const white = new THREE22.Color("#f2f1ec"), deck = new THREE22.Color("#8a8580"), roof = new THREE22.Color(pick(["#4a4e55", "#5b4a42", "#3f4349"], r()));
+    box5(Bs.trim, sx + side.nx * d, sz + side.nz * d, half, d, y0, 0.45, deck, side.yaw);
+    for (const t2 of [-1, -0.33, 0.33, 1]) box5(Bs.trim, sx + side.tx * half * 0.95 * t2 + side.nx * (d * 2 - 0.15), sz + side.tz * half * 0.95 * t2 + side.nz * (d * 2 - 0.15), 0.08, 0.08, y0 + 0.45, 2.35, white, side.yaw);
+    box5(Bs.trim, sx + side.nx * (d + 0.05), sz + side.nz * (d + 0.05), half + 0.1, d + 0.15, y0 + 2.8, 0.14, roof, side.yaw);
+    box5(Bs.trim, sx + side.nx * (d * 2 - 0.15), sz + side.nz * (d * 2 - 0.15), half, 0.04, y0 + 0.45, 0.85, white, side.yaw);
+  } else if (fam === "eu" && (id === "med" || id === "fr") && r() < 0.8) {
+    const sc = new THREE22.Color(pick(["#3f6b4a", "#5a7a5a", "#7a5a3a", "#4a6a8a"], r())), bays = Math.max(1, Math.floor(e.len / 3.2));
+    for (let f = 0; f < Math.max(1, Math.floor((h - y0) / FLOOR)); f++) for (let k = 0; k < bays; k++) {
+      const u = (k + 0.5) / bays * e.len;
+      for (const sd of [-1, 1]) box5(Bs.trim, e.ax + e.tx * (u + sd * 0.85) + e.nx * 0.07, e.az + e.tz * (u + sd * 0.85) + e.nz * 0.07, 0.3, 0.04, y0 + f * FLOOR + 0.8, 1.3, sc, e.yaw);
+    }
+  } else if (fam === "asia") {
+    const c = new THREE22.Color("#e4e6e2");
+    for (const s of E.slice(0, 2)) if (r() < 0.8) {
+      const u = s.len * (0.2 + r() * 0.6);
+      box5(Bs.trim, s.ax + s.tx * u + s.nx * 0.3, s.az + s.tz * u + s.nz * 0.3, 0.42, 0.3, y0 + 0.1, 0.55, c, s.yaw);
+    }
+  }
+}
 function setRoadCheck(fn) {
   ROAD_AT = fn;
 }
@@ -6294,6 +6468,11 @@ function addBuilding(Bs, poly, tags, id) {
       rh = Math.max(0.6, Math.min(shape2 === "gambrel" ? 9 : 7, rh));
       walls(B2, poly, yWall, h, wallC, wallOpts(yWall));
       pitchedRoof(Bs, RB, o, shape2, h, rh, shape2 === "sawtooth" ? 0 : small ? 0.25 : 0.45, rc2, wallC, id);
+      if (!small && poly.length <= 14) try {
+        if (isHouse) regionHouse(Bs, poly, yWall, h, wallC, r, RG);
+        else regionFacade(Bs, poly, yWall, h, style, wallC, r, RG, false);
+      } catch {
+      }
       if (isHouse && r() < 0.6) {
         const u = (r() - 0.5) * o.L * 0.6, v = (r() < 0.5 ? -1 : 1) * o.W * 0.18, U3 = o.cu + u, V3 = o.cv + v, x = U3 * o.dx - V3 * o.dz, z = U3 * o.dz + V3 * o.dx;
         if (pip(x, z, poly)) box5(Bs.trim, x, z, 0.38, 0.38, h, rh + 0.9, new THREE22.Color(pick(["#8a5a4a", "#7a6a60", "#9b6b52"], r())));
@@ -6327,9 +6506,16 @@ function addBuilding(Bs, poly, tags, id) {
     }
   }
   walls(B2, rp, yWall, hWall, wallC, wallOpts(yWall));
-  if ((style === "res" || style === "stucco" || style === "modern" || style === "brick") && !small && h > 10 && h < 50 && rp === poly && r() < 0.35) balconies(Bs, poly, yWall, h, wallC, r);
+  {
+    const fam = regionFam(RG), bp = fam === "eu" ? 0.75 : fam === "us" ? 0.12 : fam === "asia" ? 0.3 : 0.35;
+    if ((style === "res" || style === "stucco" || style === "modern" || style === "brick") && !small && h > 10 && h < 50 && rp === poly && r() < bp) balconies(Bs, poly, yWall, h, wallC, r);
+  }
   if (!small && rp === poly && poly.length <= 14) try {
     facadeDetail(Bs, poly, yWall, Math.min(h, hWall || h), style, wallC, r, isHouse, RG);
+  } catch {
+  }
+  if (!small && rp === poly && poly.length <= 14) try {
+    regionFacade(Bs, poly, yWall, Math.min(h, hWall || h), style, wallC, r, RG, true);
   } catch {
   }
   const rc = color(tags["roof:colour"], pick(ROOFS_FLAT, r()));
@@ -32556,57 +32742,68 @@ var bar = (x0, y0, z0, x1, y1, z1, r, col3, seg = 6) => {
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   return paint(g, col3);
 };
+/* one colour scheme per playground (frame / accent / deck), so the swings, slide, climbing frame, seesaw and roundabout of a
+   playground all look like one set; steel chains, wooden edging and benches are the same everywhere */
+var PLAY_THEMES = [
+  { frame: "#2f7fd1", acc: "#f2c230", deck: "#3fae5a" },
+  { frame: "#3fae5a", acc: "#f2c230", deck: "#d8473b" },
+  { frame: "#d8473b", acc: "#f2c230", deck: "#2f7fd1" },
+  { frame: "#5e646b", acc: "#3fae5a", deck: "#a7774a" },
+  { frame: "#2a6f8f", acc: "#ff8a3d", deck: "#f2c230" }
+];
 var PIECES = {
-  swing: () => {
+  swing: (T3) => {
     const p = [], H3 = 2.6, L = 4.2, A = 0.9;
     for (const sx of [-L / 2, L / 2]) {
-      p.push(bar(sx, 0, -A, sx, H3, 0, 0.07, C.red), bar(sx, 0, A, sx, H3, 0, 0.07, C.red));
+      p.push(bar(sx, 0, -A, sx, H3, 0, 0.07, T3.frame), bar(sx, 0, A, sx, H3, 0, 0.07, T3.frame));
     }
-    p.push(bar(-L / 2, H3, 0, L / 2, H3, 0, 0.08, C.red));
-    for (const sx of [-1, 1]) {
-      const x = sx * 0.95;
-      p.push(bar(x - 0.22, H3, 0, x - 0.22, 0.55, 0, 0.015, C.chain, 4), bar(x + 0.22, H3, 0, x + 0.22, 0.55, 0, 0.015, C.chain, 4), box6(0.55, 0.06, 0.22, x, 0.52, 0, sx < 0 ? C.blue : C.yellow));
-    }
-    return { p, hx: L / 2 + 0.2, hz: A + 0.2, h: H3 };
+    p.push(bar(-L / 2, H3, 0, L / 2, H3, 0, 0.08, T3.frame));
+    /* the seats and chains hang from the top bar as their own little models, so they can swing (see swingSeat) */
+    return { p, hx: L / 2 + 0.2, hz: A + 0.2, h: H3, seats: [-0.95, 0.95], top: H3 };
   },
-  slide: () => {
+  slide: (T3) => {
     const p = [], H3 = 1.9;
-    for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) p.push(bar(x, 0, z, x, H3 + 0.9, z, 0.06, C.blue));
-    p.push(box6(1.2, 0.08, 1.2, 0, H3, 0, C.yellow));
-    for (const sx of [-0.55, 0.55]) p.push(bar(sx, H3 + 0.55, -0.6, sx, H3 + 0.55, 0.6, 0.035, C.blue), bar(-0.6, H3 + 0.55, sx, 0.6, H3 + 0.55, sx, 0.035, C.blue));
-    for (let k = 0; k < 6; k++) p.push(box6(0.75, 0.05, 0.12, 0, k * 0.32 + 0.2, -0.85 - k * 0.07, C.steel));
-    p.push(bar(-0.4, 0, -1.3, -0.4, H3, -0.6, 0.04, C.steel), bar(0.4, 0, -1.3, 0.4, H3, -0.6, 0.04, C.steel));
+    for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) p.push(bar(x, 0, z, x, H3 + 0.9, z, 0.06, T3.frame));
+    p.push(box6(1.2, 0.08, 1.2, 0, H3, 0, T3.deck));
+    for (const sx of [-0.55, 0.55]) p.push(bar(sx, H3 + 0.55, -0.6, sx, H3 + 0.55, 0.6, 0.035, T3.frame), bar(-0.6, H3 + 0.55, sx, 0.6, H3 + 0.55, sx, 0.035, T3.frame));
+    /* the ladder: rails lean from the ground out at the back up to the deck, and each rung sits on the rails at its own height */
+    const zb = -1.3, zt = -0.6;
+    p.push(bar(-0.4, 0, zb, -0.4, H3, zt, 0.04, C.steel), bar(0.4, 0, zb, 0.4, H3, zt, 0.04, C.steel));
+    for (let k = 0; k < 6; k++) {
+      const y = k * 0.32 + 0.2;
+      p.push(box6(0.75, 0.05, 0.12, 0, y, zb + (zt - zb) * (y / H3), C.steel));
+    }
     const run = 3.4, ang = Math.atan2(H3 - 0.3, run);
-    p.push(box6(0.75, 0.06, Math.hypot(run, H3 - 0.3), 0, (H3 + 0.3) / 2, 0.6 + run / 2, C.yellow, 0, ang));
-    for (const sx of [-0.4, 0.4]) p.push(box6(0.06, 0.25, Math.hypot(run, H3 - 0.3), sx, (H3 + 0.3) / 2 + 0.12, 0.6 + run / 2, C.red, 0, ang));
-    p.push(box6(0.75, 0.06, 0.6, 0, 0.3, 0.6 + run + 0.3, C.yellow));
+    p.push(box6(0.75, 0.06, Math.hypot(run, H3 - 0.3), 0, (H3 + 0.3) / 2, 0.6 + run / 2, T3.acc, 0, ang));
+    for (const sx of [-0.4, 0.4]) p.push(box6(0.06, 0.25, Math.hypot(run, H3 - 0.3), sx, (H3 + 0.3) / 2 + 0.12, 0.6 + run / 2, T3.frame, 0, ang));
+    p.push(box6(0.75, 0.06, 0.6, 0, 0.3, 0.6 + run + 0.3, T3.acc));
     return { p, hx: 0.8, hz: 2.8, oz: 1, h: H3 + 0.9 };
   },
-  seesaw: () => {
+  seesaw: (T3) => {
     const p = [];
-    p.push(box6(0.3, 0.45, 0.3, 0, 0.22, 0, C.steel), box6(0.32, 0.07, 3.6, 0, 0.5, 0, C.green, 0, 0.12));
-    for (const z of [-1.6, 1.6]) p.push(bar(-0.2, 0.5 + z * 0.12 + 0.05, z, -0.2, 0.75 + z * 0.12, z, 0.025, C.red), bar(0.2, 0.5 + z * 0.12 + 0.05, z, 0.2, 0.75 + z * 0.12, z, 0.025, C.red), bar(-0.2, 0.75 + z * 0.12, z, 0.2, 0.75 + z * 0.12, z, 0.025, C.red));
+    p.push(box6(0.3, 0.45, 0.3, 0, 0.22, 0, C.steel), box6(0.32, 0.07, 3.6, 0, 0.5, 0, T3.acc, 0, 0.12));
+    for (const z of [-1.6, 1.6]) p.push(bar(-0.2, 0.5 + z * 0.12 + 0.05, z, -0.2, 0.75 + z * 0.12, z, 0.025, T3.frame), bar(0.2, 0.5 + z * 0.12 + 0.05, z, 0.2, 0.75 + z * 0.12, z, 0.025, T3.frame), bar(-0.2, 0.75 + z * 0.12, z, 0.2, 0.75 + z * 0.12, z, 0.025, T3.frame));
     return { p, hx: 0.4, hz: 1.9, h: 1 };
   },
-  climb: () => {
+  climb: (T3) => {
     const p = [], S2 = 2.4, H3 = 2.2, N = 4;
     for (let i = 0; i <= N; i++) {
       const a = -S2 / 2 + i * S2 / N;
-      p.push(bar(a, 0, -S2 / 2, a, H3, -S2 / 2, 0.035, C.green), bar(a, 0, S2 / 2, a, H3, S2 / 2, 0.035, C.green), bar(-S2 / 2, 0, a, -S2 / 2, H3, a, 0.035, C.green), bar(S2 / 2, 0, a, S2 / 2, H3, a, 0.035, C.green));
+      p.push(bar(a, 0, -S2 / 2, a, H3, -S2 / 2, 0.035, T3.frame), bar(a, 0, S2 / 2, a, H3, S2 / 2, 0.035, T3.frame), bar(-S2 / 2, 0, a, -S2 / 2, H3, a, 0.035, T3.frame), bar(S2 / 2, 0, a, S2 / 2, H3, a, 0.035, T3.frame));
       for (let k = 1; k <= 3; k++) {
         const y = k * H3 / 3;
-        p.push(bar(-S2 / 2, y, a, S2 / 2, y, a, 0.03, C.red), bar(a, y, -S2 / 2, a, y, S2 / 2, 0.03, C.red));
+        p.push(bar(-S2 / 2, y, a, S2 / 2, y, a, 0.03, T3.acc), bar(a, y, -S2 / 2, a, y, S2 / 2, 0.03, T3.acc));
       }
     }
     return { p, hx: S2 / 2 + 0.1, hz: S2 / 2 + 0.1, h: H3 };
   },
-  roundabout: () => {
+  roundabout: (T3) => {
     const p = [], g = new THREE29.CylinderGeometry(1.5, 1.5, 0.1, 18);
     g.translate(0, 0.35, 0);
-    p.push(paint(g, C.red), box6(0.3, 0.3, 0.3, 0, 0.15, 0, C.steel));
+    p.push(paint(g, T3.deck), box6(0.3, 0.3, 0.3, 0, 0.15, 0, C.steel));
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2, x = Math.cos(a) * 1.2, z = Math.sin(a) * 1.2;
-      p.push(bar(x, 0.4, z, x * 0.25, 1.1, z * 0.25, 0.035, C.yellow));
+      p.push(bar(x, 0.4, z, x * 0.25, 1.1, z * 0.25, 0.035, T3.frame));
     }
     return { p, hx: 1.5, hz: 1.5, h: 1.1 };
   },
@@ -32620,6 +32817,17 @@ var PIECES = {
     return { p, hx: 0.9, hz: 0.3, h: 0.9, flat: true };
   }
 };
+/* a swing seat on its chains, hung from (0, 0, 0): it swings about its local x axis */
+function swingSeat(L, col3) {
+  const g = new THREE29.Group(), m = playMat();
+  const geo4 = mergeGeometries8([bar(-0.22, 0, 0, -0.22, -L, 0, 0.015, C.chain, 4), bar(0.22, 0, 0, 0.22, -L, 0, 0.015, C.chain, 4), box6(0.55, 0.06, 0.22, 0, -L - 0.03, 0, col3)], false);
+  geo4.computeVertexNormals();
+  const mesh = new THREE29.Mesh(geo4, m);
+  mesh.castShadow = true;
+  g.add(mesh);
+  g.rotation.order = "YXZ";
+  return g;
+}
 var KIND = { swing: "swing", baby_swing: "swing", basketswing: "swing", slide: "slide", seesaw: "seesaw", springy: "seesaw", climbingframe: "climb", structure: "climb", roundabout: "roundabout", sandpit: "sandpit", bench: "bench" };
 var MAT5 = { m: null };
 var playMat = () => MAT5.m || (MAT5.m = new THREE29.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }));
@@ -32627,13 +32835,19 @@ var LAYOUT = [["swing", 0, 0, 0], ["slide", 7, 1, Math.PI / 2], ["seesaw", -6.5,
 function addPlaygrounds(world2, t2, list, tileBounds) {
   const parts = [], [tx0, tz0, tx1, tz1] = tileBounds, placed = [];
   const free = (x, z, r) => !world2.onRoad(x, z, r + 1) && !(world2.onLot && world2.onLot(x, z)) && !world2.collide(x, z, r) && !world2.water.inside(x, z) && !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
-  const put4 = (kind, x, z, ry) => {
-    const P = PIECES[kind](), r = Math.max(P.hx, P.hz) * 0.8;
+  const themeAt = (x, z) => PLAY_THEMES[Math.abs(Math.floor(x / 60) * 7 + Math.floor(z / 60) * 13) % PLAY_THEMES.length];
+  const seats = [];
+  const put4 = (kind, x, z, ry, T3 = themeAt(x, z)) => {
+    const P = PIECES[kind](T3), r = Math.max(P.hx, P.hz) * 0.8;
     if (!free(x, z, r)) return false;
     const y = world2.elev.at(x, z), c = Math.cos(ry), s = Math.sin(ry), m2 = new THREE29.Matrix4().makeRotationY(ry).setPosition(x, y, z);
     for (const g2 of P.p) {
       g2.applyMatrix4(m2);
       parts.push(g2);
+    }
+    if (P.seats) for (const sx of P.seats) {
+      const L = P.top - 0.55, px = x + sx * c, pz = z - sx * s;
+      seats.push({ px, pz, py: y + P.top, L, ry, col: sx < 0 ? T3.acc : T3.deck, tile: t2.key });
     }
     placed.push([x, z, r]);
     if (!P.flat) {
@@ -32654,10 +32868,10 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
   for (const p of list) {
     if (p.kind !== "playground" || p.x < tx0 || p.x >= tx1 || p.z < tz0 || p.z >= tz1) continue;
     if (pieces.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 45)) continue;
-    const rot = Math.abs(Math.floor(p.x * 3 + p.z * 5)) % 360 * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);
+    const rot = Math.abs(Math.floor(p.x * 3 + p.z * 5)) % 360 * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot), T3 = themeAt(p.x, p.z);
     for (const [kind, lx, lz, ry] of LAYOUT) {
       const x = p.x + lx * c + lz * s, z = p.z - lx * s + lz * c;
-      put4(kind, x, z, ry + rot) || put4(kind, x + 3, z + 3, ry + rot);
+      put4(kind, x, z, ry + rot, T3) || put4(kind, x + 3, z + 3, ry + rot, T3);
     }
   }
   if (!parts.length) return null;
@@ -32667,6 +32881,15 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
   const m = new THREE29.Mesh(g, playMat());
   m.castShadow = true;
   m.receiveShadow = true;
+  /* the swings: separate little models hanging from each frame (children of the playground mesh, which sits at the origin) */
+  world2.swings = (world2.swings || []).filter((q) => q.tile !== t2.key);
+  for (const S2 of seats) {
+    const sg = swingSeat(S2.L, S2.col);
+    sg.position.set(S2.px, S2.py, S2.pz);
+    sg.rotation.y = S2.ry;
+    m.add(sg);
+    world2.swings.push({ ...S2, g: sg, a: 0, v: 0 });
+  }
   return m;
 }
 var GR = null;
@@ -35009,6 +35232,7 @@ var World = class {
     this.decks = this.decks.filter((q) => q.tile !== t2.key);
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
+    if (this.swings) this.swings = this.swings.filter((q) => q.tile !== t2.key);
     if (this.busStops) this.busStops = this.busStops.filter((q) => q.tile !== t2.key);
     if (this.landmarksHere) this.landmarksHere = this.landmarksHere.filter((q) => q.tile !== t2.key);
     this.tunnels = this.tunnels.filter((q) => q.tile !== t2.key);
@@ -57558,7 +57782,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17t";
+var GAME_VER = "2026.12.17u";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -69193,6 +69417,8 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyT" && mode === "world" && !paused) setFlight(!flyOn());
   if (e.code === "KeyY" && mode === "world" && !paused) setFloatFlat(!myFloat.flat);
   if (e.code === "KeyU" && mode === "world" && !paused) toggleDive();
+  if (e.code === "KeyV" && mode === "world" && !paused && !foot) W2.thruPanel = thruOpen();
+  if (e.code === "KeyE" && mode === "world" && !paused && !foot) carEat();
   if (e.code === "KeyJ" && mode === "world" && !paused) doRoll();
   if (e.code === "KeyZ" && mode === "world" && !paused) doFlip();
   if (e.code === "KeyK" && mode === "world" && !paused) doBackFlip();
@@ -70405,6 +70631,10 @@ function footMove(dt, mx, my, h, top) {
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
   if (foot.tram) {
     tramWalk(dt, mx, my, h, top);
+    return;
+  }
+  if (W2.swingP) {
+    swingRide(dt, mx, my);
     return;
   }
   if (foot.hitCd > 0) foot.hitCd -= dt;
@@ -76905,6 +77135,8 @@ function shopOpen() {
     if (lookoutBehind()) return knifeTakedown();
     if (flatStairsHere()) return flatStairsGo();
     if (casinoSpot()) return casinoPlay(casinoSpot().k);
+    if (W2.swingP) return swingEnd();
+    if (swingNear()) return swingStart();
     if (bongHere()) return bongHit();
     if (closetFirst()) return closetOpen();
     if (bedHere()) return sleepStart();
@@ -76971,6 +77203,13 @@ function tryOrder() {
   return true;
 }
 function wicBuy(id) {
+  {
+    const tp = thruSpot();
+    if (tp) {
+      const it = thruMenu(tp).find((m) => m.id === id);
+      if (it) return thruBuy(it, tp);
+    }
+  }
   if (/^fly:/.test(id)) {
     const a = airDests().find((q) => "fly:" + q.code === id);
     if (!a) return "No flights there";
@@ -77086,7 +77325,7 @@ function foodStep(dt) {
   if (food.caffeine > 0) food.caffeine -= dt;
   if (food.reach > 0) food.reach -= dt;
   if (food.tap > 0) food.tap -= dt;
-  if (!foot) {
+  if (!foot && !(food.eat && food.eat.car) && !vr.presenting) {
     food.eat = null;
   }
   if (food.serve) {
@@ -77131,7 +77370,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : W2.swingP || swingNear() ? "🎠" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -77156,7 +77395,7 @@ function foodStep(dt) {
       }
     }
   }
-  if (food.eat && !vr.presenting) {
+  if (food.eat && !vr.presenting && !food.eat.car) {
     const e = food.eat, cyc = eatPlan(e.it).cyc;
     e.t += dt;
     if (e.t > (e.n + 0.55) * cyc && e.n < e.nb) {
@@ -77410,7 +77649,7 @@ function puffStep(dt) {
   }
 }
 function vrFoodStep(dt) {
-  if (!vr.presenting || !foot || !food.held) {
+  if (!vr.presenting || !food.held || !foot && !player.mesh) {
     if (vrFood) {
       scene.remove(vrFood);
       vrFood = null;
@@ -77436,6 +77675,19 @@ function vrFoodStep(dt) {
     puffSmoke(_fk, _fd2.x, _fd2.z, food.vrPuffBig);
   }
   camera.getWorldPosition(_fk);
+  /* in the car: drop it down by your seat for a second to put it away for later */
+  if (!foot) {
+    if (vrFood.position.y < _fk.y - 0.6) {
+      food.vrStow = (food.vrStow || 0) + dt;
+      if (food.vrStow > 0.8) {
+        food.vrStow = 0;
+        stowHeld();
+        scene.remove(vrFood);
+        vrFood = null;
+        return;
+      }
+    } else food.vrStow = 0;
+  }
   _fk.y -= 0.07;
   const it = wicItem(food.held), nb = eatPlan(it).nb;
   if (!food.eat) food.eat = { t: 0, n: 0, nb, it, near: 0 };
@@ -78979,11 +79231,10 @@ function updatePois() {
         W2.poiT.delete(p.key);
       }
     } else if ((p.kind === "wic" || p.kind === "bq" || p.kind === "lfc") && d < p.r && Math.abs(player.speed) < 14) {
-      if (now - last2 < 6e4) continue;
+      if (now - last2 < 3e4) continue;
       W2.poiT.set(p.key, now);
-      player.boost = Math.min(1, player.boost + 0.5);
       Audio2.chime(8);
-      hudMsg(p.kind === "lfc" ? "LFC DRIVE-THRU · NITROUS +50%" : p.kind === "bq" ? "BURGER QUEEN DRIVE-THRU · NITROUS +50%" : "WICDONALD'S DRIVE-THRU · NITROUS +50%", 1900);
+      hudMsg(`${thruName(p).toUpperCase()} DRIVE-THRU · STOP AND ${vr.presenting ? "GRAB YOUR PHONE" : matchMedia("(pointer:coarse)").matches ? "TAP 🍔" : "PRESS V"} TO ORDER`, 2400);
     } else if (p.kind === "pizza" && d < p.r && Math.abs(player.speed) < 8 && !W2.delivery) {
       if (now - last2 < 45e3) continue;
       W2.poiT.set(p.key, now);
@@ -85058,6 +85309,10 @@ var phoneApi = {
   },
   wic: () => {
     {
+      const tw = thruWic();
+      if (tw) return tw;
+    }
+    {
       const aw = airWic();
       if (aw) return aw;
     }
@@ -86082,6 +86337,22 @@ function phoneStep(dt) {
       placesFromWorld();
     } catch (e) {
     }
+  }
+  try {
+    carFoodStep(dt);
+  } catch (e) {
+    if (!W2.carFoodErr) {
+      W2.carFoodErr = 1;
+      console.warn("[overpass] car food", e);
+    }
+  }
+  try {
+    swingsIdle(dt);
+    if (W2.swingP && (!foot || mode !== "world")) {
+      W2.swingP.s.busy = false;
+      W2.swingP = null;
+    }
+  } catch {
   }
   try {
     bongStep(dt);
@@ -87564,6 +87835,192 @@ function stuntNet() {
   } catch {
   }
   return { sa: player.fly ? 0 : wrap((player.stunt || 0) + (player.side || 0)), sb: player.fly ? 0 : wrap(player.stuntP || 0), sh: Math.min(12, h) };
+}
+/* ---------- park swings: walk up to one, tap 🎠 (or the action button) to sit on it; it swings on its own, push forward to go
+   higher, back to slow down; tap again, or walk off sideways, to hop off ---------- */
+function swingNear() {
+  if (!foot || foot.anim || foot.room || foot.tram || !world.swings || !world.swings.length) return null;
+  let best = null, bd = 1;
+  for (const S2 of world.swings) {
+    if (S2.busy) continue;
+    const d = Math.hypot(S2.px - foot.x, S2.pz - foot.z);
+    if (d < bd && Math.abs(foot.y - (S2.py - S2.L - 0.55)) < 1.3) {
+      bd = d;
+      best = S2;
+    }
+  }
+  return best;
+}
+function swingStart() {
+  const S2 = swingNear();
+  if (!S2) return false;
+  W2.swingP = { s: S2, t: 0, amp: 0.15, ph: 0, y0: foot.y };
+  S2.busy = true;
+  hudMsg("🎠 ON THE SWING · PUSH FORWARD TO GO HIGHER · TAP 🎠 TO HOP OFF", 2400);
+  return true;
+}
+function swingEnd() {
+  const P = W2.swingP;
+  if (!P) return false;
+  W2.swingP = null;
+  P.s.busy = false;
+  P.s.v = P.amp * 2.2 * Math.cos(P.ph);
+  const fx = Math.sin(P.s.ry), fz = Math.cos(P.s.ry), th = P.amp * Math.sin(P.ph);
+  foot.x = P.s.px - fx * (P.s.L * Math.sin(th) + 0.6);
+  foot.z = P.s.pz - fz * (P.s.L * Math.sin(th) + 0.6);
+  try {
+    foot.y = world.groundY(foot.x, foot.z, foot.y) ?? P.y0;
+  } catch {
+    foot.y = P.y0;
+  }
+  foot.crouch = 0;
+  foot.sp = 0;
+  return true;
+}
+function swingRide(dt, mx, my) {
+  const P = W2.swingP, S2 = P.s;
+  P.t += dt;
+  /* the real pendulum rate for that chain length; pumping (forward) builds it up, back slows it */
+  const w = Math.sqrt(9.8 / S2.L), want = my > 0.3 ? 1 : my < -0.3 ? 0.05 : 0.55;
+  P.amp += (want - P.amp) * Math.min(1, dt * (my > 0.3 ? 0.35 : my < -0.3 ? 0.9 : 0.25));
+  P.ph += w * dt;
+  const th = P.amp * Math.sin(P.ph), fx = Math.sin(S2.ry), fz = Math.cos(S2.ry);
+  S2.g.rotation.x = th;
+  const sx = S2.px - fx * S2.L * Math.sin(th), sz = S2.pz - fz * S2.L * Math.sin(th), sy = S2.py - S2.L * Math.cos(th);
+  foot.x = sx;
+  foot.z = sz;
+  foot.y = sy - 0.5;
+  foot.yaw = foot.body = S2.ry + Math.PI;
+  foot.dir = null;
+  foot.sp = 0;
+  foot.crouch = 0.45;
+  foot.jy = 0;
+  if (Math.abs(mx) > 0.75 && P.t > 0.6) swingEnd();
+}
+/* empty swings settle back to hanging still */
+function swingsIdle(dt) {
+  if (!world.swings) return;
+  for (const S2 of world.swings) {
+    if (S2.busy || !S2.g) continue;
+    if (Math.abs(S2.g.rotation.x) < 1e-3 && Math.abs(S2.v || 0) < 1e-3) continue;
+    const w2 = 9.8 / S2.L;
+    S2.v = ((S2.v || 0) - w2 * S2.g.rotation.x * dt) * Math.exp(-dt * 0.35);
+    S2.g.rotation.x += S2.v * dt;
+  }
+}
+/* ---------- drive-thru: stop by a Wicdonald's, Burger Queen or LFC in the car and order from the menu (the 🍔 button, V, or the
+   phone in VR); the food comes into the car with you: eat it there (🍽 button, E, or lift it to your mouth in VR) or pocket it for
+   later (🎒 button, or drop it down by your seat in VR) ---------- */
+var thruName = (p) => p.kind === "lfc" ? "LFC" : p.kind === "bq" ? "Burger Queen" : "Wicdonald's";
+var thruMenu = (p) => p.kind === "lfc" ? LFC_MENU : p.kind === "bq" ? BQ_MENU : WIC_MENU;
+function thruSpot() {
+  if (foot || mode !== "world" || ride?.riding || Math.abs(player.speed) > 3.5 || !world.pois) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "wic" && p.kind !== "bq" && p.kind !== "lfc") continue;
+    if (Math.abs(p.x - player.x) > 40 || Math.abs(p.z - player.z) > 40) continue;
+    if (Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 14) + 2) return p;
+  }
+  return null;
+}
+function thruBuy(it, p) {
+  if (!it) return "Not on the menu";
+  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  pay(it.price);
+  food.bag.push(it.id);
+  try {
+    Audio2.chime(3);
+  } catch {
+  }
+  hudMsg(`${it.icon} ${it.name.toUpperCase()} · HANDED THROUGH THE WINDOW`, 1600);
+  return `${it.icon} ${it.name} · it's in the car with you`;
+}
+function thruWic() {
+  const p = thruSpot();
+  if (!p) return null;
+  return { title: thruName(p) + " drive-thru", color: p.kind === "lfc" ? "#c8102e" : p.kind === "bq" ? "#1f5fa8" : "#c8261d", logo: p.kind === "lfc" ? "🍗" : p.kind === "bq" ? "👑" : "M", logoCol: "#ffc72c", shop: true, where: "till", score: Math.floor(wallet()), menu: thruMenu(p), bag: (food.held ? 1 : 0) + food.bag.length, pending: 0, serving: false };
+}
+function thruOpen() {
+  const p = thruSpot();
+  if (!p) return false;
+  if (vr.presenting) {
+    try {
+      phoneOS.open("wics");
+    } catch {
+    }
+    hudMsg("GRAB YOUR PHONE · PICK FROM THE MENU", 1600);
+    return true;
+  }
+  airPanelShow(`${thruName(p)} drive-thru`, `What can I get you? · you have ${(wallet() | 0).toLocaleString()} pts`, thruMenu(p).map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => thruBuy(it, p) })));
+  return true;
+}
+function carEat() {
+  if (foot || !food.held || food.eat) return false;
+  const it = wicItem(food.held);
+  if (!it) return false;
+  food.eat = { t: 0, n: 0, nb: eatPlan(it).nb, it, car: true };
+  return true;
+}
+var carFoodEl = null;
+function carFoodStep(dt) {
+  const show2 = mode === "world" && !foot && !vr.presenting && !paused;
+  const ts = show2 ? thruSpot() : null;
+  if (!show2 && W2.thruPanel && !ts) {
+    airPanelClose();
+    W2.thruPanel = false;
+  }
+  if (!carFoodEl) {
+    if (!show2 || !ts && !food.held) return;
+    carFoodEl = document.createElement("div");
+    carFoodEl.id = "carFood";
+    carFoodEl.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:38%;z-index:20;display:flex;flex-direction:column;gap:10px";
+    const mk = (k, t2) => {
+      const b = document.createElement("button");
+      b.dataset.k = k;
+      b.textContent = t2;
+      b.style.cssText = "width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(20,24,32,.72);color:#fff;font:700 26px/1 system-ui;display:flex;align-items:center;justify-content:center;position:relative;touch-action:none";
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (k === "order") W2.thruPanel = thruOpen();
+        else if (k === "eat") carEat();
+        else if (k === "pocket") stowHeld();
+      });
+      carFoodEl.appendChild(b);
+      return b;
+    };
+    mk("order", "🍔");
+    mk("eat", "🍽️");
+    mk("pocket", "🎒");
+    document.body.appendChild(carFoodEl);
+  }
+  const [bo, be, bp] = carFoodEl.children;
+  bo.hidden = !(show2 && ts);
+  const it = food.held ? wicItem(food.held) : null, held = show2 && !!it;
+  be.hidden = bp.hidden = !held;
+  if (held) {
+    const lab = it.icon + (food.bag.length ? `<small style="position:absolute;right:-4px;bottom:-4px;font:700 12px system-ui;background:#ffc72c;color:#111;border-radius:9px;padding:1px 5px">+${food.bag.length}</small>` : "");
+    if (be.dataset.l !== lab) {
+      be.dataset.l = lab;
+      be.innerHTML = lab;
+    }
+    be.style.opacity = food.eat ? "0.6" : "1";
+  }
+  carFoodEl.hidden = bo.hidden && be.hidden;
+  /* eating in the car: a bite every so often, same as on foot */
+  const e = food.eat;
+  if (e && e.car) {
+    if (foot) {
+      food.eat = null;
+      return;
+    }
+    const cyc = eatPlan(e.it).cyc;
+    e.t += dt;
+    if (e.t > (e.n + 0.55) * cyc && e.n < e.nb) {
+      e.n++;
+      biteDone(e.it, e.nb);
+    }
+    if (e.t > e.nb * cyc) finishFood();
+  }
 }
 var _lodV = new THREE76.Vector3();
 var _kv1 = new THREE76.Vector3();
