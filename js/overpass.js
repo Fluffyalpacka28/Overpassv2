@@ -11213,31 +11213,72 @@ var init_rings = __esm({
         this.comboT = 0;
         this.spawnT = 0;
         seed = Date.now() % 1e5 + (opts.water ? 101 : 7);
-        const P = ringParts(opts.water);
-        const chromeM = new THREE64.MeshStandardMaterial({ color: "#d4dbe2", metalness: 1, roughness: 0.2 });
-        chromeM.userData.envK = 1.4;
-        trackCarMat(chromeM);
-        const gunM = new THREE64.MeshStandardMaterial({ color: "#3b4148", metalness: 0.85, roughness: 0.38 });
-        gunM.userData.envK = 1.1;
-        trackCarMat(gunM);
-        const lightM = new THREE64.MeshBasicMaterial({ color: opts.accent, toneMapped: false });
-        const N = opts.count;
+        /* 2D rings: each ring is one flat glowing card (the ring, its glow and chevrons painted on), plus a second card of arrows
+           that turns; two triangles each instead of thousands, no shadows, additive so they never need sorting */
+        const N = opts.count, S2 = (R2 + 1.6) * 2;
+        const tex = (draw) => {
+          const c = document.createElement("canvas");
+          c.width = c.height = 256;
+          draw(c.getContext("2d"), 128, 128, 128 / (S2 / 2));
+          const t2 = new THREE64.CanvasTexture(c);
+          t2.colorSpace = THREE64.SRGBColorSpace;
+          return t2;
+        };
+        const ringT = tex((x, cx, cy, k) => {
+          const r = R2 * k;
+          x.lineCap = "round";
+          for (const [w2, a, col3] of [[26, 0.18, opts.accent], [16, 0.45, opts.accent], [9, 0.95, opts.accent], [3.5, 1, "#ffffff"]]) {
+            x.globalAlpha = a;
+            x.strokeStyle = col3;
+            x.lineWidth = w2;
+            x.beginPath();
+            x.arc(cx, cy, r, 0, Math.PI * 2);
+            x.stroke();
+          }
+          x.globalAlpha = 0.9;
+          x.fillStyle = "#ffffff";
+          for (let i = 0; i < 8; i++) {
+            const a = i / 8 * Math.PI * 2 + Math.PI / 8;
+            x.beginPath();
+            x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5, 0, Math.PI * 2);
+            x.fill();
+          }
+        });
+        const spinT = tex((x, cx, cy, k) => {
+          const r = (R2 - 1.55) * k;
+          x.strokeStyle = opts.accent;
+          x.lineWidth = 5;
+          x.globalAlpha = 0.8;
+          for (let i = 0; i < 3; i++) {
+            const a0 = i * Math.PI * 2 / 3;
+            x.beginPath();
+            x.arc(cx, cy, r, a0, a0 + Math.PI * 0.42);
+            x.stroke();
+            const a1 = a0 + Math.PI * 0.42, tx2 = cx + Math.cos(a1) * r, ty = cy + Math.sin(a1) * r;
+            x.fillStyle = opts.accent;
+            x.beginPath();
+            x.moveTo(tx2 + Math.cos(a1 + Math.PI / 2) * 10, ty + Math.sin(a1 + Math.PI / 2) * 10);
+            x.lineTo(tx2 + Math.cos(a1) * 8, ty + Math.sin(a1) * 8);
+            x.lineTo(tx2 - Math.cos(a1) * 8, ty - Math.sin(a1) * 8);
+            x.fill();
+          }
+        });
+        const card = (t2) => new THREE64.MeshBasicMaterial({ map: t2, transparent: true, depthWrite: false, blending: THREE64.AdditiveBlending, side: THREE64.DoubleSide, toneMapped: false, fog: false });
         this.g = new THREE64.Group();
         this.g.visible = false;
         scene2.add(this.g);
-        const im = (geo4, mat5, shadow) => {
-          const m = new THREE64.InstancedMesh(geo4, mat5, N);
+        const im = (mat5) => {
+          const m = new THREE64.InstancedMesh(new THREE64.PlaneGeometry(S2, S2), mat5, N);
           m.count = N;
           m.frustumCulled = false;
-          m.castShadow = shadow;
+          m.renderOrder = 3;
           m.instanceMatrix.setUsage(THREE64.DynamicDrawUsage);
           this.g.add(m);
           return m;
         };
-        this.mChrome = im(P.chrome, chromeM, true);
-        this.mGun = im(P.gun, gunM, true);
-        this.mSpin = im(P.spin, chromeM, false);
-        this.mLight = im(P.light, lightM, false);
+        this.mLight = im(card(ringT));
+        this.mSpin = im(card(spinT));
+        this.mChrome = this.mGun = null;
         this.cWhite = new THREE64.Color(1, 1, 1);
         for (let i = 0; i < N; i++) this.mLight.setColorAt(i, this.cWhite);
         this.rings = Array.from({ length: N }, () => ({ x: 0, y: -1e4, z: 0, yaw: 0, n: new THREE64.Vector3(), live: false, got: 0, ph: rnd5() * 6, spin: rnd5() * 6 }));
@@ -11314,8 +11355,6 @@ var init_rings = __esm({
           this._e.set(0, r.yaw, 0);
           this._q.setFromEuler(this._e);
           M2.compose(this._p, this._q, this._s);
-          this.mChrome.setMatrixAt(i, M2);
-          this.mGun.setMatrixAt(i, M2);
           this.mLight.setMatrixAt(i, M2);
           this._e.set(0, r.yaw, r.spin);
           this._q.setFromEuler(this._e);
@@ -11323,7 +11362,7 @@ var init_rings = __esm({
           this.mSpin.setMatrixAt(i, M2);
           this.mLight.setColorAt(i, this._c.setScalar(flash));
         }
-        for (const m of [this.mChrome, this.mGun, this.mSpin, this.mLight]) m.instanceMatrix.needsUpdate = true;
+        for (const m of [this.mSpin, this.mLight]) m.instanceMatrix.needsUpdate = true;
         if (this.mLight.instanceColor) this.mLight.instanceColor.needsUpdate = true;
         if (!this.p0) this.p0 = new THREE64.Vector3();
         this.p0.set(px, py, pz);
@@ -16735,7 +16774,7 @@ var Audio2 = (() => {
     engMuff.type = "lowpass";
     engMuff.frequency.value = 2e4;
     engDuck.connect(engMuff);
-    engMuff.connect(engDuck || engineBus);
+    engMuff.connect(engineBus);
     ambBus = ctx.createGain();
     ambBus.gain.value = 1;
     ambBus.connect(sfxBus);
@@ -19527,6 +19566,92 @@ function goodbuyInterior() {
   g.add(sign(goodbuyLogo(), 4.8, 1.8, 0, 5.2, -0.03, Math.PI));
   return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, checkin: [], gate: null, doorIn: [0, -1.2] } };
 }
+/* ---------- dispensaries (shop=cannabis): a small storefront with a green cross; inside, a budtender at each counter: flower,
+   concentrates (hash, wax), vapes and oils, edibles and pre-rolls ---------- */
+function dispoSign(name) {
+  const nm = String(name || "Dispensary").toUpperCase();
+  return signTex("dispo:" + nm, (x, W3, H3) => {
+    x.fillStyle = "#0f2a1c";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#3ddc84";
+    const cx = 70, cy = H3 / 2, a = 16, b = 46;
+    x.fillRect(cx - a, cy - b, a * 2, b * 2);
+    x.fillRect(cx - b, cy - a, b * 2, a * 2);
+    x.fillStyle = "#ffffff";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    fitText(x, nm, W3 - 150, H3 * 0.42, void 0, 900);
+    x.fillText(nm, 135, H3 * 0.4);
+    x.fillStyle = "#9ff0c0";
+    fitText(x, "DISPENSARY · 21+ · ID REQUIRED", W3 - 150, H3 * 0.18, void 0, 700);
+    x.fillText("DISPENSARY · 21+ · ID REQUIRED", 135, H3 * 0.76);
+  }, 512, 128);
+}
+function dispoEntrance(name) {
+  const A = Acc();
+  box2(A, "solid", 9, 4.6, 0.3, 0, 2.3, 0.15, "#1c3a2a");
+  box2(A, "glow", 1.8, 2.4, 0.06, 0, 1.2, 0.33, "#14202a");
+  for (const x of [-0.95, 0.95]) box2(A, "solid", 0.12, 2.5, 0.14, x, 1.25, 0.36, "#c9ced4");
+  box2(A, "solid", 2.1, 0.14, 0.14, 0, 2.5, 0.36, "#c9ced4");
+  for (const x of [-3.2, 3.2]) box2(A, "glow", 2.4, 1.6, 0.05, x, 1.5, 0.32, "#1f3a2c");
+  box2(A, "solid", 3, 0.2, 1.6, 0, 2.85, 0.95, "#123020");
+  box2(A, "glow", 0.4, 1.2, 0.06, 2.4, 2.9, 0.34, "#3ddc84");
+  box2(A, "glow", 1.2, 0.4, 0.06, 2.4, 2.9, 0.34, "#3ddc84");
+  const g = build(A);
+  g.add(sign(dispoSign(name), 6.4, 1.6, 0, 3.75, 0.33));
+  return g;
+}
+var DISPO_DEPTS = [
+  ["dflower", "Flower", -1, -6],
+  ["dconc", "Hash & Concentrates", 1, -6],
+  ["dvape", "Vapes & Oils", -1, -12],
+  ["dedib", "Edibles & Pre-rolls", 1, -12]
+];
+function dispoInterior(name) {
+  const W3 = 16, D = 17, H3 = 4.2, A = Acc(), walls2 = [], spots2 = [], shops = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, "#6b4f36");
+  box2(A, "glow", W3, 0.3, D, 0, H3 + 0.15, -D / 2, "#2a2f2c");
+  for (let z = -3; z > -D + 1; z -= 4) for (const x of [-4, 0, 4]) box2(A, "glow", 1.4, 0.05, 0.4, x, H3 - 0.02, z, "#fff1d6");
+  box2(A, "solid", (W3 - 2) / 2, H3, 0.4, -(W3 + 2) / 4, H3 / 2, 0.2, "#1c3a2a");
+  box2(A, "solid", (W3 - 2) / 2, H3, 0.4, (W3 + 2) / 4, H3 / 2, 0.2, "#1c3a2a");
+  box2(A, "solid", 2, H3 - 2.4, 0.4, 0, 2.4 + (H3 - 2.4) / 2, 0.2, "#1c3a2a");
+  box2(A, "glow", 2, 2.4, 0.05, 0, 1.2, 0.02, "#cfe3f2");
+  for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#e8e2d4");
+  box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#2c4a38");
+  /* plants on the back wall, a lit menu board */
+  for (let x = -6; x <= 6; x += 1.5) {
+    box2(A, "solid", 0.5, 0.45, 0.5, x, 0.22, -D + 0.5, "#5a3a24");
+    box2(A, "solid", 0.6, 0.9 + (x * 7 & 3) * 0.12, 0.6, x, 0.9, -D + 0.5, "#2f7a3a");
+  }
+  box2(A, "glow", 6, 1.6, 0.05, 0, 2.6, -D + 0.05, "#122019");
+  const signs = [];
+  for (const [id, nm, side, z] of DISPO_DEPTS) {
+    const cx = side * (W3 / 2 - 2.2);
+    box2(A, "solid", 0.9, 1.05, 3.4, cx, 0.52, z, "#2b2016");
+    box2(A, "glow", 0.85, 0.35, 3.2, cx, 1.25, z, "#d8f2e0");
+    box2(A, "solid", 0.95, 0.05, 3.5, cx, 1.45, z, "#c9b48a");
+    for (let j = 0; j < 4; j++) cylY(A, "solid", 0.09, 0.22, cx, 1.17, z - 1.2 + j * 0.8, "#3e8f4f", 10);
+    wall(cx, z, 0.9, 3.4);
+    for (const dz of [-1.2, 0, 1.2]) for (let r = 0; r < 3; r++) cylY(A, "glow", 0.12, 0.28, side * (W3 / 2 - 0.3), 0.9 + r * 0.6, z + dz, ["#a6e3b8", "#f2c14e", "#e8a0d0"][(r + j0(id)) % 3], 10);
+    shops.push({ id, name: nm, side, z, bg: "#1c3a2a", fg: "#ffffff", acc: "#3ddc84", stand: [side * (W3 / 2 - 3.8), z], clerk: [side * (W3 / 2 - 1.2), z], face: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
+    signs.push({ x: side * (W3 / 2 - 0.03), y: 3.2, z, ry: side > 0 ? -Math.PI / 2 : Math.PI / 2, txt: nm });
+  }
+  /* a check-in podium by the door and a couple of display cases in the middle */
+  box2(A, "solid", 1.2, 1.1, 0.6, -3, 0.55, -2.4, "#2b2016");
+  wall(-3, -2.4, 1.2, 0.6);
+  for (const z of [-8.5, -13.5]) {
+    box2(A, "solid", 2.4, 0.9, 1, 0, 0.45, z, "#2b2016");
+    box2(A, "glow", 2.3, 0.25, 0.9, 0, 1.03, z, "#dff5e6");
+    wall(0, z, 2.4, 1);
+    spots2.push([0, z + 1.6]);
+  }
+  spots2.push([2, -3], [-1.5, -10.5], [1.5, -15]);
+  const g = build(A);
+  for (const S2 of signs) g.add(sign(textSign("dispo:dept:" + S2.txt, S2.txt.toUpperCase(), null, "#1c3a2a", "#ffffff", "#3ddc84", 512, 96), 3.4, 0.64, S2.x + (S2.ry > 0 ? 0.02 : -0.02), S2.y, S2.z, S2.ry));
+  g.add(sign(dispoSign(name), 5.6, 1.4, 0, 3.3, -D + 0.15));
+  return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, checkin: [], gate: null, doorIn: [0, -1.2] } };
+}
+var j0 = (id) => id.length;
 var MALL = { W: 32, U: 10, depth: 9, FC: 16 };
 var MALL_COL = [["#7a1f3d", "#ffffff", "#f2c14e"], ["#1f4f7a", "#ffffff", "#9fd3ff"], ["#2b2d31", "#f2c14e", "#f2c14e"], ["#0a6b4a", "#ffffff", "#c8f2dc"], ["#5a2d82", "#ffffff", "#e6c8ff"], ["#c8261d", "#ffffff", "#ffd23f"], ["#e8e4da", "#1d2029", "#c9a24a"], ["#ff6a3d", "#ffffff", "#2b2d31"]];
 function mallInterior(name, n) {
@@ -22715,6 +22840,7 @@ function poiKind(t2) {
   if (t2.amenity === "fuel") return "fuel";
   if (/designer\s*outlet\s*krak/i.test((t2.name || "") + " " + (t2["name:en"] || "") + " " + (t2.brand || "")) && !(t2.shop && !/^(mall|outlet|department_store)$/.test(t2.shop)) && !t2.amenity) return "bougie";
   if (t2["brand:wikidata"] === "Q5272601" || /dick'?s\s+sporting/i.test((t2.brand || "") + " " + (t2.name || ""))) return "blicks";
+  if (t2.shop === "cannabis") return "dispo";
   if (t2.shop && (t2["brand:wikidata"] === "Q533415" || /\bbest\s*buy\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "goodbuy";
   if (t2["brand:wikidata"] === "Q483551" || /wal-?\s*mart/i.test((t2.brand || "") + " " + (t2.name || ""))) return "mallmart";
   if (t2["brand:wikidata"] === "Q920037" || /j\.?\s*c\.?\s*penney/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "kclennys";
@@ -26942,12 +27068,12 @@ var GarageSystem = class {
   bongSpots() {
     const out = [];
     for (const o of this.objs.values()) {
-      if (!o.own || !o.rec.h) continue;
+      if (!o.rec.h || !o.own && !o.rec.b) continue;
       const L = houseLayout(o.rec);
       const p = L.props.find((b) => b.k === "coffee") || L.props.find((b) => /^(table|desk|counter|island)$/.test(b.k) && b.y1 < 1.2 && !b.pc);
       if (!p) continue;
       const lx = (p.x0 + p.x1) / 2 - Math.min(0.18, (p.x1 - p.x0) * 0.2), lz = (p.z0 + p.z1) / 2, [x, z] = this.toWorld(o, lx, lz);
-      out.push({ o, gid: o.rec.i, x, z, y: o.y + p.y1, floor: o.y + p.y0, key: "me:" + o.rec.i });
+      out.push({ o, gid: o.own ? o.rec.i : "fr:" + o.key, x, z, y: o.y + p.y1, floor: o.y + p.y0, key: o.own ? "me:" + o.rec.i : "fr:" + o.key, friend: !o.own, who: o.ownerName || "your friend" });
     }
     return out;
   }
@@ -35591,7 +35717,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -36537,7 +36663,7 @@ var World = class {
     /* GoodBuy (Best Buy): a walk-in electronics store through a door in its real building */
     if (!partial) try {
       for (const p0 of ways.pois || []) {
-        if (p0.kind !== "goodbuy") continue;
+        if (p0.kind !== "goodbuy" && p0.kind !== "dispo") continue;
         const [x, z] = this.proj(p0.lat, p0.lon);
         if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE) continue;
         let bw = null;
@@ -36551,8 +36677,12 @@ var World = class {
         }
         let poly;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
-        else poly = [[x - 22, z - 22], [x + 22, z - 22], [x + 22, z + 22], [x - 22, z + 22]];
-        this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3 }, true);
+        else {
+          const h = p0.kind === "dispo" ? 6 : 22;
+          poly = [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
+        }
+        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300 }, "dispo");
+        else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3 }, true);
       }
     } catch (e) {
       console.warn("[overpass] goodbuy", e);
@@ -37242,7 +37372,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -38117,11 +38247,12 @@ var World = class {
     cx /= P.length;
     cz /= P.length;
     this.mallSpots = this.mallSpots || [];
-    if (gb ? this.mallSpots.some((q) => q.gb && Math.hypot(q.x - cx, q.z - cz) < 120) : this.mallSpots.some((q) => !q.gb && Math.hypot(q.x - cx, q.z - cz) < 350)) return;
+    if (gb === true) gb = "gb";
+    if (gb ? this.mallSpots.some((q) => q.gb === gb && Math.hypot(q.x - cx, q.z - cz) < 60) : this.mallSpots.some((q) => !q.gb && Math.hypot(q.x - cx, q.z - cz) < 350)) return;
     let best = null;
     for (let i = 0; i < P.length; i++) {
       const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < 14) continue;
+      if (l < (gb === "dispo" ? 7 : 14)) continue;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
       if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
@@ -38133,18 +38264,18 @@ var World = class {
     }
     if (!best) return;
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
-    const ent = gb ? goodbuyEntrance() : mallEntrance(M2.name);
+    const ent = gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = { walls: L.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y: fy };
-    const key2 = (gb ? "gb:" : "mall:") + M2.id, nm = gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
       key: key2,
       kind: "mall",
@@ -38157,7 +38288,7 @@ var World = class {
       name: nm,
       airport: AL,
       mallI: I,
-      ...gb ? { gb: true } : {},
+      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : {},
       shop: { room: true, x: 0, z: Z0 - L.D / 2, w: L.W, d: L.D, h: L.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: y + 0.05, doorDir: 0 }
     };
     this.pois.push(poi);
@@ -44206,7 +44337,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)) });
+      out.push({ i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -44288,7 +44419,19 @@ var Net = class {
     }
     return this.lightsIn.get(id) || null;
   }
+  /* whether your bong is set up at home (so friends visiting your house can hit it) */
+  setBong(v) {
+    v = !!v;
+    if (v === !!this.bongMine) return;
+    this.bongMine = v;
+    if (this._garList) {
+      this.garSig = "";
+      this.setGarages(this._garList);
+    }
+  }
   setGarages(list) {
+    this._garList = list;
+    list = (list || []).map((g) => g && g.h ? { ...g, b: this.bongMine ? 1 : 0 } : g);
     const sig = JSON.stringify([list, this.me && this.me.name]);
     if (sig === this.garSig) return;
     this.garSig = sig;
@@ -57415,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17j";
+var GAME_VER = "2026.12.17k";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
@@ -73686,7 +73829,8 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && p.kind === "den") {
-  } else if (inside && p.kind === "mall" && p.gb) hudMsg("GOODBUY · PHONES, COMPUTERS, TVS, GAMING, AUDIO · WALK UP TO A COUNTER", 3e3);
+  } else if (inside && p.kind === "mall" && p.dispo) hudMsg(`🍃 ${String(p.name || "DISPENSARY").toUpperCase()} · FLOWER, HASH, VAPES, EDIBLES · WALK UP TO A COUNTER`, 3e3);
+  else if (inside && p.kind === "mall" && p.gb) hudMsg("GOODBUY · PHONES, COMPUTERS, TVS, GAMING, AUDIO · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall") hudMsg(`🛍️ ${String(p.name || "THE MALL").toUpperCase()} · SHOPS BOTH SIDES · FOOD COURT AT THE END`, 3e3);
   else if (inside && p.kind === "airport") hudMsg(`✈️ ${String(p.name || "THE AIRPORT").toUpperCase()} · CHECK-IN ON YOUR LEFT · SECURITY, SHOPS AND THE GATE BEYOND`, 3200);
   else if (inside) hudMsg(p.kind === "store32" ? s32Name(p).toUpperCase() + " · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
@@ -76859,6 +77003,17 @@ function foodStep(dt) {
         bb.classList.toggle("ico-pc", pci);
         bb.classList.toggle("ico-fridge", fri);
         bb.textContent = duf || pci || fri ? "" : ic;
+        const pic = BTN_PIC[ic];
+        if (pic && BTN_OK[pic]) {
+          bb.textContent = "";
+          bb.style.background = `transparent url(icons/btn/${pic}.png) center/100% 100% no-repeat`;
+          bb.style.border = "0";
+          bb.style.boxShadow = "none";
+        } else if (bb.style.background) {
+          bb.style.background = "";
+          bb.style.border = "";
+          bb.style.boxShadow = "";
+        }
         bb.setAttribute("aria-label", t2 ? "Buy something" : aa && a === aa.ic ? aa.label : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
@@ -85512,13 +85667,23 @@ var bongNearest = () => {
   }
   return best;
 };
-var bongHere = () => !!(bong.own && foot && !foot.anim && !foot.room && !bongAnim && bongNearest());
+var bongHere = () => !!(foot && !foot.anim && !foot.room && !bongAnim && bongNearest());
 function bongStock(gid) {
   return (bong.hits[gid] | 0) + (stashW[gid] | 0) * BONG_HITS;
 }
 function bongHit() {
   const s = bongNearest();
   if (!s) return false;
+  if (s.friend) {
+    /* a friend's bong in their house: they've packed it for guests */
+    hudMsg(`🫧 HITTING ${String(s.who).toUpperCase()}'S BONG`, 1600);
+    bongAnim = { s, t: 0, puffed: 0, cough: Math.random() < 0.35 };
+    try {
+      Audio2.bong && Audio2.bong();
+    } catch {
+    }
+    return true;
+  }
   if (!bongStock(s.gid)) {
     hudMsg("🫧 NO GREEN STASHED AT THIS GARAGE · BRING SOME HOME 🍃", 2600);
     return true;
@@ -85539,10 +85704,20 @@ function bongHit() {
   return true;
 }
 function bongStep(dt) {
+  try {
+    if (net.active && net.setBong) net.setBong(!!bong.own);
+  } catch {
+  }
+  /* edibles from the dispensary kick in a while after you eat them */
+  if (W2.edibleT > 0 && (W2.edibleT -= dt) <= 0) {
+    W2.high = Math.min(360, (W2.high || 0) + (W2.edibleAmt || 120));
+    W2.edibleAmt = 0;
+    hudMsg("🍬 ...OH. THE GUMMIES KICKED IN", 2200);
+  }
   if ((bongSpotsT -= dt) <= 0) {
     bongSpotsT = 1.5;
     try {
-      bongSpotsC = bong.own && garage && garage.bongSpots ? garage.bongSpots() : [];
+      bongSpotsC = garage && garage.bongSpots ? garage.bongSpots().filter((s) => s.friend || bong.own) : [];
     } catch {
       bongSpotsC = [];
     }
@@ -85616,8 +85791,9 @@ function bongStep(dt) {
   if (t2 > 5) {
     bongAnim = null;
     W2.high = Math.min(360, (W2.high || 0) + 110);
-    const left = bongStock(A.s.gid);
-    hudMsg(A.cough ? "😮‍💨 *COUGH COUGH* · THAT ONE HIT HARD" : `😶‍🌫️ NICE RIP · ${left ? left + " HITS LEFT AT THIS GARAGE" : "THAT WAS THE LAST OF THE GREEN HERE"}`, 2600);
+    const left = A.s.friend ? 0 : bongStock(A.s.gid);
+    if (A.s.friend) hudMsg(A.cough ? "😮‍💨 *COUGH COUGH* · THAT ONE HIT HARD" : `😶‍🌫️ NICE RIP · SAY THANKS TO ${String(A.s.who).toUpperCase()}`, 2600);
+    else hudMsg(A.cough ? "😮‍💨 *COUGH COUGH* · THAT ONE HIT HARD" : `😶‍🌫️ NICE RIP · ${left ? left + " HITS LEFT AT THIS GARAGE" : "THAT WAS THE LAST OF THE GREEN HERE"}`, 2600);
   }
 }
 var highEl = null;
@@ -86187,6 +86363,11 @@ var AIR_MENU = {
   mtoys: [{ id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }, { id: "gummies", name: "Gummy Bears", price: 55, kind: "food", hp: 8, icon: "🧸", desc: "+8 health" }, "soda"],
   mbeauty: [{ id: "cologne", name: "Jet Set Cologne", price: 260, kind: "drink", icon: "🧴", desc: "Smells expensive (don't drink it)", hp: 1 }, { id: "mints", name: "Breath Mints", price: 30, kind: "food", hp: 2, icon: "🍬", desc: "For kissing" }, "water"],
   mclothes: [],
+  /* dispensary counters: flower goes in your duffel (stash it at home for the bong); the rest you use there and then */
+  dflower: [{ id: "dbag1", name: "Eighth of Flower", price: 160, kind: "dispo", icon: "🍃", desc: "1 bag in your duffel · stash it at home and pack the bong", dispo: { bags: 1 } }, { id: "dbag4", name: "Half Ounce", price: 560, kind: "dispo", icon: "🍃", desc: "4 bags for the stash", dispo: { bags: 4 } }, { id: "dbag8", name: "Full Ounce", price: 1000, kind: "dispo", icon: "🌿", desc: "8 bags · the whole jar", dispo: { bags: 8 } }],
+  dconc: [{ id: "dhash", name: "Hash", price: 120, kind: "dispo", icon: "🟫", desc: "Smoke it right here · strong", dispo: { smoke: 140 } }, { id: "dbubble", name: "Bubble Hash", price: 140, kind: "dispo", icon: "🫧", desc: "Smoke it right here · stronger", dispo: { smoke: 160 } }, { id: "dwax", name: "Wax Dab", price: 150, kind: "dispo", icon: "🍯", desc: "One dab · very strong", dispo: { smoke: 190 } }],
+  dvape: [{ id: "dcart", name: "Vape Cart", price: 90, kind: "dispo", icon: "💨", desc: "A few puffs, right now", dispo: { smoke: 90 } }, { id: "dpen", name: "Disposable Pen", price: 60, kind: "dispo", icon: "🖊️", desc: "Quick and easy", dispo: { smoke: 70 } }, { id: "doil", name: "THC Oil Tincture", price: 85, kind: "dispo", icon: "💧", desc: "A few drops under the tongue · kicks in after a bit", dispo: { edible: 110, delay: 25 } }],
+  dedib: [{ id: "dgummy", name: "Gummies", price: 70, kind: "dispo", icon: "🍬", desc: "Kicks in about 45 seconds later · go easy", dispo: { edible: 150, delay: 45 } }, { id: "dbrownie", name: "Brownie", price: 80, kind: "dispo", icon: "🍫", desc: "Kicks in after a minute · strong", dispo: { edible: 200, delay: 60 } }, { id: "dpreroll", name: "Pre-roll", price: 45, kind: "dispo", icon: "🚬", desc: "Smoke it right here", dispo: { smoke: 80 } }],
   /* GoodBuy departments: gadgets are kept (the shop panel shows how many you own) */
   gbphones: [{ id: "gb_phone", name: "Pixelphone 9 Pro", price: 1800, kind: "gadget", gadget: true, icon: "📱", desc: "Unlocked · goes in your gadget drawer" }, { id: "gb_tablet", name: "SlateTab Air", price: 1100, kind: "gadget", gadget: true, icon: "📲", desc: "11-inch, cellular" }, { id: "gb_watch", name: "Smartwatch S", price: 650, kind: "gadget", gadget: true, icon: "⌚", desc: "Counts your steps around the city" }, { id: "gb_buds", name: "Wireless Earbuds", price: 280, kind: "gadget", gadget: true, icon: "🎧", desc: "Noise cancelling" }, { id: "gb_charger", name: "Fast Charger", price: 60, kind: "gadget", gadget: true, icon: "🔌", desc: "Fills your phone in no time" }],
   gbpc: [{ id: "gb_laptop", name: "Gaming Laptop 17\"", price: 2400, kind: "gadget", gadget: true, icon: "💻", desc: "RGB everything" }, { id: "gb_ultra", name: "UltraBook 14", price: 1500, kind: "gadget", gadget: true, icon: "💻", desc: "Thin and light" }, { id: "gb_keyb", name: "Mechanical Keyboard", price: 220, kind: "gadget", gadget: true, icon: "⌨️", desc: "Clicky blues" }, { id: "gb_mouse", name: "Gaming Mouse", price: 110, kind: "gadget", gadget: true, icon: "🖱️", desc: "26,000 DPI" }, { id: "gb_monitor", name: "27\" 240Hz Monitor", price: 650, kind: "gadget", gadget: true, icon: "🖥️", desc: "For the frames" }],
@@ -86334,7 +86515,7 @@ function airShopOpen(S2) {
     hudMsg(`${it.icon} ${it.name.toUpperCase()} · ${it.price} PTS · X AGAIN NOW TO BUY`, 2600);
     return true;
   }
-  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
+  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
   airPanelShow(S2.name, `${roomK} · you have ${(wallet() | 0).toLocaleString()} pts${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
   return true;
 }
@@ -86349,6 +86530,46 @@ function gadgets() {
 function airBuy(it) {
   if (!it) return "Sold out";
   if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (it.dispo) {
+    const E = it.dispo;
+    if (E.bags) {
+      if (duffel.w + E.bags > 99) return "Your duffel can't hold any more green";
+      pay(it.price);
+      duffel.w += E.bags;
+      try {
+        saveDuffel();
+      } catch {
+      }
+      try {
+        Audio2.chime(3);
+      } catch {
+      }
+      return `${it.icon} ${it.name} · ${E.bags > 1 ? E.bags + " bags" : "a bag"} in your duffel · stash it at home and pack the bong`;
+    }
+    pay(it.price);
+    if (E.smoke) {
+      W2.high = Math.min(360, (W2.high || 0) + E.smoke);
+      try {
+        Math.random() < 0.3 ? Audio2.cough && Audio2.cough() : Audio2.exhale && Audio2.exhale();
+      } catch {
+      }
+      try {
+        if (foot && typeof puffSmoke === "function") {
+          const h = foot.body ?? foot.yaw;
+          _fk.set(foot.x + Math.sin(h) * 0.3, foot.y + 1.6, foot.z + Math.cos(h) * 0.3);
+          puffSmoke(_fk, Math.sin(h), Math.cos(h), true);
+        }
+      } catch {
+      }
+      return `${it.icon} ${it.name} · 😶‍🌫️`;
+    }
+    if (E.edible) {
+      W2.edibleT = Math.max(W2.edibleT || 0, E.delay || 45);
+      W2.edibleAmt = Math.min(300, (W2.edibleAmt || 0) + E.edible);
+      return `${it.icon} ${it.name} · give it a little while...`;
+    }
+    return `${it.icon} ${it.name}`;
+  }
   if (it.gadget) {
     pay(it.price);
     const G2 = gadgets();
@@ -87134,6 +87355,22 @@ function kissStep(dt) {
     const show2 = !!(foot && !vr.presenting && kissNear());
     if (b.hidden === show2) b.hidden = !show2;
   }
+}
+/* picture buttons for the on-foot action button (and holding hands): used once the picture has loaded, the emoji until then */
+var BTN_PIC = { "🫧": "bong", "👕": "clothes", "📬": "mailbox", "🪜": "stairs", "🗑️": "dumpster", "🥫": "pantry", "🧴": "bathroom" };
+var BTN_OK = {};
+for (const n of [...Object.values(BTN_PIC), "handhold"]) {
+  const im = new Image();
+  im.onload = () => {
+    BTN_OK[n] = true;
+    const bb = document.getElementById("fBuy");
+    if (bb) bb.dataset.ic = "";
+    if (n === "handhold") {
+      const b = document.getElementById("fHand");
+      if (b) b.style.cssText += ";background:transparent url(icons/btn/handhold.png) center/100% 100% no-repeat;border:0;box-shadow:none;font-size:0;color:transparent";
+    }
+  };
+  im.src = "icons/btn/" + n + ".png";
 }
 var _lodV = new THREE76.Vector3();
 var _kv1 = new THREE76.Vector3();
