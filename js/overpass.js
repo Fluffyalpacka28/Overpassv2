@@ -32754,7 +32754,7 @@ function buildTreeMeshes(trees, hash12) {
   }
   return out;
 }
-var BBTEX = null;
+var BBTEX = null, BBMAT_D = null;
 var BBGEO = /* @__PURE__ */ new Map();
 var BBMAT = null;
 function bbTexture() {
@@ -32806,7 +32806,32 @@ function treeBillboard(m, sp2) {
     BBGEO.set(sp2, geo4);
   }
   if (!BBMAT) BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
-  const bb = new THREE30.InstancedMesh(geo4, BBMAT, m.count);
+  if (!BBMAT_D) {
+    /* deciduous cards follow the seasons like the real trees: same per-tree hash, so the trees that are bare up close are bare
+       (just the trunk) on the card too, and the autumn colours match */
+    BBMAT_D = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
+    BBMAT_D.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLr;" + LEAF_HASH).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvLr = leafHash(instanceMatrix[3].xz);\n#else\nvLr = 0.5;\n#endif");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn; varying float vLr;").replace("#include <map_fragment>", `#include <map_fragment>
+  float bbLum = 0.0;
+  #ifdef USE_MAP
+  bbLum = dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  #endif
+  if (bbLum > 0.45 && vLr < uBare) discard;`).replace("#include <color_fragment>", `#include <color_fragment>
+  if (bbLum > 0.45) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float h = fract(vLr * 7.13);
+    vec3 ac = h < 0.38 ? vec3(1.0, 0.8, 0.2) : h < 0.72 ? vec3(1.0, 0.5, 0.13) : vec3(0.86, 0.2, 0.1);
+    float at = clamp(uAutumn * 1.7 - fract(vLr * 3.71) * 0.7, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ac * l * 2.1, at); }`);
+    };
+    BBMAT_D.customProgramCacheKey = () => "tree-card-decid-v1";
+  }
+  let decidK = false;
+  try {
+    decidK = Array.isArray(m.material) && m.material[1] === treeMaterials().decid;
+  } catch {
+  }
+  const bb = new THREE30.InstancedMesh(geo4, decidK ? BBMAT_D : BBMAT, m.count);
   bb.instanceMatrix = m.instanceMatrix;
   if (m.instanceColor) bb.instanceColor = m.instanceColor;
   bb.castShadow = false;
@@ -34626,7 +34651,7 @@ var World = class {
     for (const t2 of this.tiles.values()) {
       const v = near(t2.i, t2.j);
       t2.far = !v;
-      for (const m of t2.meshes) m.visible = v || meshNear(m, x, z, reach);
+      for (const m of t2.meshes) m.visible = (v || meshNear(m, x, z, reach)) && !(m.userData && m.userData.lodHide);
     }
     for (const ch of this.chunks.values()) {
       const v = near(ch.i, ch.j);
@@ -37689,9 +37714,12 @@ var World = class {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
       if (t2.treeSets) for (const S2 of t2.treeSets) {
-        const card = !!S2.bb && (S2.bb.visible ? d > far - 45 : d > far + 45);
-        if (S2.m.visible === card) S2.m.visible = !card;
-        if (S2.bb && S2.bb.visible !== card) S2.bb.visible = card;
+        const card = !!S2.bb && (S2.card ? d > far - 45 : d > far + 45), off = !!t2.far;
+        S2.card = card;
+        S2.m.userData.lodHide = card;
+        if (S2.bb) S2.bb.userData.lodHide = !card;
+        if (S2.m.visible !== (!card && !off)) S2.m.visible = !card && !off;
+        if (S2.bb && S2.bb.visible !== (card && !off)) S2.bb.visible = card && !off;
         const sh = d < shadow;
         if (S2.m.castShadow !== sh) S2.m.castShadow = sh;
       }
@@ -37699,7 +37727,8 @@ var World = class {
         const f = m.userData && m.userData.far;
         if (!f) continue;
         const v = d < (vrOn ? f * 0.7 : f);
-        if (m.visible !== v) m.visible = v;
+        m.userData.lodHide = !v;
+        if (m.visible !== (v && !t2.far)) m.visible = v && !t2.far;
       }
     }
   }
@@ -57142,7 +57171,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17e";
+var GAME_VER = "2026.12.17f";
 var touchDevice = matchMedia("(pointer:coarse)").matches;
 BS("1 settings & progress");
 var S = { roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
