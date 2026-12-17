@@ -2797,7 +2797,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         this.ayLast = ayMax;
         this.wheelspinK = Math.min(1, spin / n / 6);
         const tall = /pickup|van|monster|trail/.test(this.model) ? 0.7 : 1, sideSlide = Math.abs(vR);
-        if (!this.air && sideSlide > 9.5 * tall && Math.abs(ayMax) > 16.5 * tall) this.tripT = (this.tripT || 0) + dt;
+        if (!this.air && sideSlide > 11.5 * tall && Math.abs(ayMax) > 18 * tall) this.tripT = (this.tripT || 0) + dt;
         else this.tripT = Math.max(0, (this.tripT || 0) - dt * 2);
         if (this.tripT > 0.06) {
           this.tripT = 0;
@@ -57558,7 +57558,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17s";
+var GAME_VER = "2026.12.17t";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -60631,7 +60631,7 @@ function physRoll(dir, speed) {
   /* roll toward where it's sliding, using the real sideways velocity */
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), vR = (player.vx || 0) * fz - (player.vz || 0) * fx, vF = (player.vx || 0) * fx + (player.vz || 0) * fz;
   dir = -Math.sign(vR) || dir || 1;
-  const off = !!player.offroad, muT = off ? 1.45 + Math.random() * 0.55 : 1.2 + Math.random() * 0.45 + Math.max(0, Math.abs(vR) - 12) * 0.035;
+  const off = !!player.offroad, muT = off ? 1.3 + Math.random() * 0.45 : 1.05 + Math.random() * 0.35 + Math.max(0, Math.abs(vR) - 18) * 0.03;
   const R5 = { t: 0, kind: "tumble", phys: true, dir, A, B: B2, I: (A * A + B2 * B2) / 3, y: B2, vy: 0, vu: Math.abs(vR), vf: vF, th: 0, w: 0, rest: false, dmg: 0, hitCd: 0, still: 0, muT, lat: 0 };
   if (!rollWouldTip(R5)) {
     /* it doesn't go over: no takeover, the car keeps driving; the body heaves and the tyres scrub off some of the slide */
@@ -67986,6 +67986,8 @@ function dmgWhere(amount) {
   if (f > 0.5 && !W2.steerPull) W2.steerPull = Math.random() < 0.5 ? -1 : 1;
 }
 function dmgHandling(dt) {
+  /* bent wheels and steering only once the car has lost more than half its health */
+  if ((player.hp ?? HP_MAX) > HP_MAX * 0.5) return;
   const F3 = W2.dmgF || 0, R5 = W2.dmgR || 0;
   if (F3 < 0.04 && R5 < 0.04) return;
   const inp = player.input, sp2 = Math.abs(player.speed || 0), t2 = performance.now() / 1e3;
@@ -68507,7 +68509,8 @@ function updateHealth(dt) {
     W2.steerPull = 0;
   }
   try {
-    setDamage(player, mode === "world" ? W2.wreck > 0 ? 1 : 1 - (player.hp ?? HP_MAX) / HP_MAX : 0, W2.wreck > 0 ? 1 : W2.dmgF || 0, W2.wreck > 0 ? 1 : W2.dmgR || 0);
+    const wk = W2.wreck > 0 ? 1 : (player.hp ?? HP_MAX) > HP_MAX * 0.5 ? 0 : 1;
+    setDamage(player, mode === "world" ? W2.wreck > 0 ? 1 : 1 - (player.hp ?? HP_MAX) / HP_MAX : 0, W2.wreck > 0 ? 1 : (W2.dmgF || 0) * wk, W2.wreck > 0 ? 1 : (W2.dmgR || 0) * wk);
   } catch (e) {
     if (!W2.dmgFail) {
       W2.dmgFail = true;
