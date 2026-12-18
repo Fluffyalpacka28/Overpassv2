@@ -5921,7 +5921,9 @@ function makeFacades() {
 function buildingMaterials() {
   if (MATS3) return MATS3;
   const T3 = makeFacades();
-  const m = (map, o = {}) => new THREE22.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82, emissive: "#ffffff", emissiveMap: map.userData.glow, emissiveIntensity: 0, ...o });
+  /* phones and headsets: plain diffuse shading for buildings (no reflections maths per pixel), which is most of the screen in a city */
+  const cheap = LOW_END();
+  const m = (map, o = {}) => cheap ? new THREE22.MeshLambertMaterial({ map, vertexColors: true, emissive: "#ffffff", emissiveMap: map.userData.glow, emissiveIntensity: 0 }) : new THREE22.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82, emissive: "#ffffff", emissiveMap: map.userData.glow, emissiveIntensity: 0, ...o });
   MATS3 = {
     res: m(T3.res),
     brick: m(T3.brick, { roughness: 0.9 }),
@@ -5936,7 +5938,7 @@ function buildingMaterials() {
     siding: m(T3.siding, { roughness: 0.85 }),
     stone: m(T3.stone, { roughness: 0.9 }),
     metal: m(T3.metal, { roughness: 0.45, metalness: 0.35 }),
-    trim: new THREE22.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true })
+    trim: cheap ? new THREE22.MeshLambertMaterial({ vertexColors: true, flatShading: true }) : new THREE22.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true })
   };
   for (const k in MATS3) snowify(MATS3[k], "bld", { up: [0.45, 0.72] });
   for (const k of ["res", "brick", "glass", "house", "shop", "stucco", "modern", "siding", "stone", "ind"]) if (MATS3[k] && MATS3[k].map && MATS3[k].map.userData.win) roomsBehindWindows(MATS3[k], MATS3[k].map.userData.win, k);
@@ -5947,6 +5949,13 @@ function buildingMaterials() {
    colours, some with furniture against the back wall and a ceiling light; at night some are lit. Only within ~130 m: further
    off it fades back to the plain window picture, which is all you'd see from there anyway ---------- */
 var ROOM_ON = { value: 1 }, ROOM_FAR = { value: 140 };
+function LOW_END() {
+  try {
+    return matchMedia("(pointer:coarse)").matches || /OculusBrowser|Quest|Pico|Android|iPhone|iPad/i.test(navigator.userAgent);
+  } catch {
+    return false;
+  }
+}
 function roomsBehindWindows(m, winTex, key2) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
@@ -58284,7 +58293,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18d";
+var GAME_VER = "2026.12.18e";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -58362,7 +58371,7 @@ var PRESETS = [
 var chosenLoc = { ...PRESETS[0] };
 BS("2 renderer / scene");
 var canvas4 = $("#gl");
-var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !matchMedia("(pointer:coarse)").matches || devicePixelRatio < 2, powerPreference: "high-performance", logarithmicDepthBuffer: !matchMedia("(pointer:coarse)").matches });
+var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !matchMedia("(pointer:coarse)").matches || devicePixelRatio < 2, powerPreference: "high-performance", logarithmicDepthBuffer: !matchMedia("(pointer:coarse)").matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
 setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
@@ -58523,7 +58532,7 @@ function applyQuality() {
   const hi = S.quality === "high";
   try {
     ROOM_ON.value = 1;
-    ROOM_FAR.value = S.gfxLvl >= 4 ? 70 : S.gfxLvl >= 2 ? 110 : 140;
+    ROOM_FAR.value = LOW_END() ? S.gfxLvl >= 4 ? 45 : 70 : S.gfxLvl >= 4 ? 70 : S.gfxLvl >= 2 ? 110 : 140;
   } catch {
   }
   clouds.setQuality(!hi);
@@ -67459,7 +67468,7 @@ function renderSettings() {
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -83754,7 +83763,64 @@ var last = performance.now();
 var t = 0;
 var miniT = 0;
 var sendT = 0;
+/* ---------- performance overlay (Settings → "Show performance stats"): frame rate, where each frame's time goes, draw calls ---------- */
+var PF = {
+  t0: 0,
+  last: 0,
+  acc: {},
+  n: 0,
+  calls: 0,
+  tris: 0,
+  el: null,
+  shown: 0,
+  begin() {
+    if (!S.perfHud) {
+      if (this.el) this.el.style.display = "none";
+      return;
+    }
+    this.t0 = this.last = performance.now();
+    this.n++;
+  },
+  m(k, render) {
+    if (!S.perfHud || !this.t0) return;
+    const n = performance.now();
+    this.acc[k] = (this.acc[k] || 0) + (n - this.last);
+    this.last = n;
+    if (render) {
+      try {
+        this.calls += renderer.info.render.calls;
+        this.tris += renderer.info.render.triangles;
+      } catch {
+      }
+      this.acc["(total JS + draw)"] = (this.acc["(total JS + draw)"] || 0) + (n - this.t0);
+      this.show();
+    }
+  },
+  show() {
+    const now = performance.now();
+    if (now - this.shown < 1e3 || !this.n) return;
+    const secs = (now - (this.shown || now - 1e3)) / 1e3;
+    this.shown = now;
+    if (!this.el) {
+      this.el = document.createElement("div");
+      this.el.style.cssText = "position:fixed;left:6px;top:50%;transform:translateY(-50%);z-index:99999;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre";
+      document.body.appendChild(this.el);
+    }
+    this.el.style.display = "block";
+    const N = this.n, rows = Object.entries(this.acc).map(([k, v]) => [k, v / N]).sort((a, b) => b[1] - a[1]);
+    let info = "";
+    try {
+      info = `px ratio ${renderer.getPixelRatio().toFixed(2)} · gfx ${GFX[S.gfxLvl] ? GFX[S.gfxLvl].n : "?"} · view ${Math.round(vdEff || 0)} m`;
+    } catch {
+    }
+    this.el.textContent = `${(N / secs).toFixed(0)} fps   ${GAME_VER}\n${info}\ndraw calls ${Math.round(this.calls / N)} · tris ${(this.tris / N / 1e3).toFixed(0)}k\n` + rows.map(([k, v]) => `${v.toFixed(1).padStart(5)} ms  ${k}`).join("\n") + `\n(ms per frame; 16.7 = 60 fps)`;
+    this.acc = {};
+    this.n = 0;
+    this.calls = this.tris = 0;
+  }
+};
 function frame(now) {
+  PF.begin();
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1e3));
   last = now;
   t += dt;
@@ -83951,6 +84017,7 @@ function frame(now) {
           }
         }
       }
+      PF.m("start");
       if (wc) world.update(wc.x, wc.z, foot.tram ? Math.sin(foot.tram.c.obj.rotation.y) * (foot.tram.tr.v || 0) : 0, foot.tram ? Math.cos(foot.tram.c.obj.rotation.y) * (foot.tram.tr.v || 0) : 0);
       else world.update(player.x, player.z, player.vx || 0, player.vz || 0);
     }
@@ -83993,6 +84060,7 @@ function frame(now) {
       }
     }
     try {
+      PF.m("world/tiles");
       if (paused || W2.spawning || W2.sink) Audio2.siren && Audio2.siren(0);
       else police.update(dt, !!S.police && !ride?.riding && !garage?.busy);
     } catch (e) {
@@ -84618,6 +84686,7 @@ function frame(now) {
           const [la, lo] = world.unproj(player.x, player.z);
           if (S.weather === "real" || S.realClouds) weather.check(la, lo);
         }
+        PF.m("cars/people/physics");
         weather.lowQ = S.quality === "low";
         const wx = weather.update(dt, th, _camW, S.weather, S.weather !== "off" && !W2.spawning, cockpitView());
         W2.wx = wx;
@@ -84818,6 +84887,7 @@ function frame(now) {
         grass._q = S.quality;
         grass.setQuality(S.quality);
       }
+      PF.m("weather/lights/misc");
       grass.update(dt, player.x, player.z, mode === "world" && !W2.spawning && !world.mw);
     } catch (e) {
     }
@@ -84846,6 +84916,7 @@ function frame(now) {
         boats.setQuality(S.quality);
       }
       boats.setNight(W2.nightK || 0);
+      PF.m("grass");
       boats.setLight(waterAmbient());
       boats.update(live ? dt : 0, player.x, player.z, mode === "world" && !W2.spawning && !world.frozen);
     } catch (e) {
@@ -84957,6 +85028,7 @@ function frame(now) {
         console.error("[overpass] federation:", e);
       }
     }
+    PF.m("boats/planes");
     try {
       const on = mode === "world" && !W2.spawning, bh = birds && birds.update(live ? dt : 0, player, on, camera);
       if (bh) for (const h of bh) birdHit(h);
@@ -85174,11 +85246,12 @@ function frame(now) {
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
   if (!W2.shadowHold) {
-    const every = vr.presenting ? 3 : S.quality === "high" && !touchDevice ? 1 : 2;
+    const every = vr.presenting ? 4 : touchDevice ? 3 : S.quality === "high" ? 1 : 2;
     W2.shF = ((W2.shF || 0) + 1) % every;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = W2.shF === 0;
   }
+  PF.m("birds/hud/other");
   if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
@@ -85208,6 +85281,7 @@ function frame(now) {
       renderer.render(scene, camera);
     }
   } else renderer.render(scene, camera);
+  PF.m("render (draw)", true);
   if (W2.photoSnap) {
     W2.photoSnap = false;
     photoSave();
@@ -85314,7 +85388,7 @@ function mirrorStep(dt) {
     glass.material.needsUpdate = true;
   }
   W2.mirT = (W2.mirT || 0) + 1;
-  if (W2.mirT % (S.quality === "low" || vr.presenting ? 3 : 2)) return;
+  if (W2.mirT % (vr.presenting || touchDevice ? 6 : S.quality === "low" ? 3 : 2)) return;
   glass.getWorldPosition(_mP);
   glass.getWorldDirection(_mN);
   camera.getWorldPosition(_mE);
@@ -85323,7 +85397,7 @@ function mirrorStep(dt) {
   mirrorCam.position.copy(_mP);
   mirrorCam.up.set(0, 1, 0);
   mirrorCam.lookAt(_mP.x + _mD.x, _mP.y + _mD.y, _mP.z + _mD.z);
-  mirrorCam.far = Math.min(420, (vdEff || 400) * 0.7);
+  mirrorCam.far = Math.min(vr.presenting || touchDevice ? 180 : 420, (vdEff || 400) * 0.7);
   mirrorCam.updateProjectionMatrix();
   mirrorCam.updateMatrixWorld();
   const xr = renderer.xr.enabled, su = renderer.shadowMap.autoUpdate, prev = renderer.getRenderTarget();
