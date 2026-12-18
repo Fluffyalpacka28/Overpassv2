@@ -1598,7 +1598,7 @@ function setCustomBuild(b) {
   m.armor = B2.kits.armor ? 0.65 : 1;
   m.electric = B2.power === "electric";
   m.mpg = B2.mpg;
-  m.range = (3e3 + Math.min(B2.mpg, 60) * 250 + Math.max(0, B2.mpg - 60) * 90) * 4 * (B2.kits.range ? 1.6 : 1);
+  m.range = (3e3 + Math.min(B2.mpg, 60) * 250 + Math.max(0, B2.mpg - 60) * 90) * 8 * (B2.kits.range ? 1.6 : 1);
   return B2;
 }
 function hoverGlowTex() {
@@ -2126,7 +2126,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     MPG = { coupe: 24, hatch: 36, muscle: 14, roadster: 30, pickup: 17, rally: 22, formula: 8, trail: 16, monster: 4, buggy: 20, hyper: 40, van: 18, bike: 52, veneno: 13, vortex: 15, apex: 42 };
     MODELS.forEach((m) => {
       m.mpg = MPG[m.id] || 24;
-      m.range = (3e3 + m.mpg * 250) * 4;
+      m.range = (3e3 + m.mpg * 250) * 8;
       m.electric = m.id === "hyper";
     });
     FRAMES = [["hatch", "Compact"], ["coupe", "Standard"], ["rally", "Wagon"], ["pickup", "Truck"], ["trail", "4x4"], ["formula", "Open-wheel"], ["bike", "Motorcycle"], ["hover", "Hover car"]];
@@ -2551,6 +2551,12 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       }
       update(dt, surfaceGrip = 1) {
         const inp = this.input;
+        /* your own car with the engine off: no drive and no nitro (steering and brakes still work) */
+        if (typeof player !== "undefined" && this === player && W2.engineOff) {
+          W2.wantGas = inp.throttle;
+          inp.throttle = 0;
+          inp.boost = false;
+        }
         const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
         const rx = fz, rz = -fx;
         let vF = this.vx * fx + this.vz * fz, vR = this.vx * rx + this.vz * rz;
@@ -27916,9 +27922,11 @@ function buildHouse(g, L, rec, put4, S2, M2) {
       B2(wood, a0, a1, y1 - 0.05, y1, b0, b1);
       B2(wood, a0, a1, y0 + 0.15, y0 + 0.19, b0 + 0.04, b1 - 0.04, false);
       for (const v of [b0 + 0.02, b1 - 0.06]) for (const u of [a0 + 0.02, a1 - 0.06]) B2(wood, u, u + 0.04, y0, y1 - 0.05, v, v + 0.04, false);
-      Cy(M2("#2f6b8c", { roughness: 0.3 }), mx, y1, y1 + 0.28, mz - 0.15, 0.07, 0.04);
-      Sp(M2("#e8d24a"), mx, y1 + 0.36, mz - 0.15, 0.09, 1, false);
-      B2(M2("#d9d3c4"), mx - 0.08, mx + 0.08, y1, y1 + 0.04, mz + 0.12, mz + 0.32, false);
+      /* a flat TV on the console, facing the armchair (the -x side) */
+      const tvM = M2("#1a1c22", { roughness: 0.35, metalness: 0.3 });
+      B2(tvM, a0 + 0.17, a0 + 0.33, y1, y1 + 0.02, mz - 0.14, mz + 0.14, false);
+      B2(tvM, a0 + 0.24, a0 + 0.27, y1 + 0.02, y1 + 0.14, mz - 0.03, mz + 0.03, false);
+      B2(screen2, a0 + 0.2, a0 + 0.245, y1 + 0.12, y1 + 0.66, b0 + 0.03, b1 - 0.03);
     } else if (p.k === "pic") {
       const fr2 = M2("#2b2420"), art2 = M2(p.col || "#3d6f8c", { roughness: 0.8 }), art22 = M2("#e9dcc0", { roughness: 0.8 }), o = p.face > 0 ? 1 : -1;
       if (p.along === "z") {
@@ -28111,11 +28119,14 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   for (const p of L.props) {
     const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2;
     if (p.k === "tub") {
-      const chrome = M2("#c9ccd0", { metalness: 0.85, roughness: 0.25 });
-      B2(chrome, a0, a1, y0 + 1.95, y0 + 1.98, b1 - 0.02, b1 + 0.01, false);
-      B2(M2("#dfeef5", { roughness: 0.9, side: THREE16.DoubleSide }), a0 + 0.3, a1, y0 + 0.4, y0 + 1.95, b1 - 0.01, b1, false);
-      B2(chrome, mx - 0.04, mx + 0.04, y1 + 0.02, y1 + 0.3, b0 + 0.01, b0 + 0.05, false);
-      B2(M2("#7fb3c9", { roughness: 1 }), a0 + 0.2, a0 + 0.9, y0 + 3e-3, y0 + 0.015, b1 + 0.05, b1 + 0.55, false);
+      const chrome = M2("#c9ccd0", { metalness: 0.85, roughness: 0.25 }), up = p.bot != null, o = up ? -1 : 1, fz = up ? b0 : b1, wz = up ? b1 : b0;
+      B2(chrome, a0, a1, y0 + 1.95, y0 + 1.98, Math.min(fz - o * 0.02, fz + o * 0.01), Math.max(fz - o * 0.02, fz + o * 0.01), false);
+      B2(M2("#dfeef5", { roughness: 0.9, side: THREE16.DoubleSide }), a0 + 1.2, a1, y0 + 0.4, y0 + 1.95, Math.min(fz, fz - o * 0.01), Math.max(fz, fz - o * 0.01), false);
+      B2(chrome, mx - 0.04, mx + 0.04, y1 + 0.02, y1 + 0.3, Math.min(wz + o * 0.01, wz + o * 0.05), Math.max(wz + o * 0.01, wz + o * 0.05), false);
+      /* shower head and its arm on the wall */
+      B2(chrome, a0 + 0.3, a0 + 0.34, y0 + 1.75, y0 + 1.95, Math.min(wz + o * 0.01, wz + o * 0.05), Math.max(wz + o * 0.01, wz + o * 0.05), false);
+      B2(chrome, a0 + 0.26, a0 + 0.38, y0 + 1.7, y0 + 1.76, Math.min(wz + o * 0.05, wz + o * 0.16), Math.max(wz + o * 0.05, wz + o * 0.16), false);
+      B2(M2("#7fb3c9", { roughness: 1 }), a0 + 0.2, a0 + 0.9, y0 + 3e-3, y0 + 0.015, Math.min(fz + o * 0.05, fz + o * 0.55), Math.max(fz + o * 0.05, fz + o * 0.55), false);
       B2(chrome, a0 - 0.02, a0 + 0.01, y0 + 1.2, y0 + 1.23, b0 + 0.1, b0 + 0.7, false);
       B2(M2("#f2c84b", { roughness: 1 }), a0 - 0.05, a0 + 0.04, y0 + 0.7, y0 + 1.22, b0 + 0.15, b0 + 0.65, false);
     } else if (p.k === "toilet") B2(M2("#f7f7f5"), a0 - 0.12, a0 - 0.02, y0 + 0.7, y0 + 0.8, b0 + 0.25, b0 + 0.35, false);
@@ -28992,7 +29003,13 @@ var GarageSystem = class {
     const out = [];
     for (const o of this.objs.values()) {
       if (!o.rec.h) continue;
-      const L = houseLayout(o.rec), p = L && L.props.find((b) => b.k === "tv");
+      const L = houseLayout(o.rec);
+      /* the TV on the console up by the bedrooms */
+      for (const c of L ? L.props.filter((b) => b.k === "console") : []) {
+        const [x, z] = this.toWorld(o, c.x0 + 0.197, (c.z0 + c.z1) / 2);
+        out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":up", x, z, y: o.y + c.y1 + 0.39, fy: o.y + c.y0, w: c.z1 - c.z0 - 0.12, h: 0.48, yaw: o.yaw - Math.PI / 2, own: o.own });
+      }
+      const p = L && L.props.find((b) => b.k === "tv");
       if (!p) continue;
       let lx, lz, cy, w2, h, ry;
       if (p.y0 < L.fy + 0.5) {
@@ -29013,6 +29030,20 @@ var GarageSystem = class {
       }
       const [x, z] = this.toWorld(o, lx, lz);
       out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key), x, z, y: o.y + cy, fy: o.y + L.fy, w: w2, h, yaw: o.yaw + ry, own: o.own });
+    }
+    return out;
+  }
+  /* bathtubs with showers, in your houses and friends': the middle of the tub, the curtain line, which way is out */
+  tubSpots() {
+    const out = [];
+    for (const o of this.objs.values()) {
+      if (!o.rec.h) continue;
+      const L = houseLayout(o.rec);
+      for (const p of L ? L.props.filter((b) => b.k === "tub") : []) {
+        const up = p.bot != null, fz = up ? p.z0 : p.z1, oz = up ? -1 : 1, mx = (p.x0 + p.x1) / 2, mz = (p.z0 + p.z1) / 2;
+        const [x, z] = this.toWorld(o, mx, mz), [cx, cz] = this.toWorld(o, mx, fz + oz * 0.012), [sx, sz] = this.toWorld(o, mx, fz + oz * 0.7);
+        out.push({ key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":" + p.x0.toFixed(1), x, z, cx, cz, sx, sz, floor: o.y + p.y0, top: o.y + p.y1, w: p.x1 - p.x0, yaw: o.yaw + (up ? Math.PI : 0) });
+      }
     }
     return out;
   }
@@ -50644,7 +50675,7 @@ var PhoneOS = class {
       if (this.call.t > 3.2) this.call = null;
     }
     this.drawT -= dt;
-    if (this.app === "jobs" && this.fj && (this.fj.st === "cast" || this.fj.st === "reel")) this.dirty = true;
+    if (this.app === "jobs" && this.fj && (this.fj.st === "cast" || this.fj.st === "reel" || this.fj.st === "fight")) this.dirty = true;
     const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
@@ -51685,16 +51716,29 @@ var PhoneOS = class {
     g.moveTo(rx0, ry0);
     g.lineTo(rx1, ry1);
     g.stroke();
-    const casting = F3.st === "cast", reeling = F3.st === "reel";
-    const bob = casting ? Math.sin(F3.t * 5) * 4 + (F3.t > F3.bite ? Math.sin(F3.t * 30) * 7 : 0) : 0;
-    const bx = casting ? 400 : reeling ? 400 - Math.min(1, F3.t / 0.9) * 150 : 250, by = casting ? top + 205 + bob : reeling ? top + 205 - Math.min(1, F3.t / 0.9) * 40 : top + 190;
+    const casting = F3.st === "cast", fight = F3.st === "fight", reeling = F3.st === "reel";
+    /* fighting the fish: it pulls the line back out all the time, every tap on the reel winds it in a bit */
+    if (fight) {
+      F3.prog = Math.max(0, (F3.prog || 0) - (0.1 + 0.05 * Math.sin(F3.t * 2.3)) / 30);
+      F3.crank = (F3.crank || 0) * 0.9;
+      if (F3.prog >= 1) {
+        F3.st = "reel";
+        F3.t = 0;
+        F3.offer = A.jobOffer ? A.jobOffer() : null;
+      } else if (F3.prog <= 0 && F3.t > 1) {
+        F3.st = "lost";
+        F3.t = 0;
+      }
+    }
+    const bob = casting ? Math.sin(F3.t * 5) * 4 + (F3.t > F3.bite ? Math.sin(F3.t * 30) * 7 : 0) : fight ? Math.sin(F3.t * 22) * 6 : 0;
+    const bx = casting ? 400 : fight ? 400 - F3.prog * 140 + Math.sin(F3.t * 3.1) * 18 : reeling ? 260 - Math.min(1, F3.t / 0.9) * 10 : 250, by = casting ? top + 205 + bob : fight ? top + 212 + bob : reeling ? top + 200 - Math.min(1, F3.t / 0.9) * 40 : top + 190;
     g.strokeStyle = "rgba(255,255,255,.9)";
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(rx1, ry1);
     g.quadraticCurveTo((rx1 + bx) / 2, Math.min(ry1, by) - (casting ? 10 : 40), bx, by);
     g.stroke();
-    if (casting || F3.st === "idle") {
+    if (casting || F3.st === "idle" || F3.st === "lost") {
       g.fillStyle = "#ff3b30";
       g.beginPath();
       g.arc(bx, by, 11, Math.PI, 0);
@@ -51705,10 +51749,20 @@ var PhoneOS = class {
       g.fill();
     } else if (reeling) this.txt("📄", bx, by + 18, 46, "#fff", 80, "center", 400);
     if (casting && F3.t > F3.bite) this.txt("FISH ON!", 400, top + 150, 34, "#fff", 200, "center", 900);
-    if (casting && F3.t > F3.bite + 0.7) {
-      F3.st = "reel";
+    if (casting && F3.t > F3.bite + 0.5) {
+      F3.st = "fight";
       F3.t = 0;
-      F3.offer = A.jobOffer ? A.jobOffer() : null;
+      F3.prog = 0.18;
+    }
+    if (fight) {
+      /* splashes where it's fighting */
+      g.fillStyle = "rgba(255,255,255,.7)";
+      for (let i = 0; i < 4; i++) {
+        const a = F3.t * 9 + i * 1.6;
+        g.beginPath();
+        g.arc(bx + Math.cos(a) * 18, by + 4 + Math.sin(a * 1.3) * 4, 3, 0, 6.283);
+        g.fill();
+      }
     }
     if (reeling && F3.t > 1) F3.st = "card";
     let y = bot + 20;
@@ -51753,6 +51807,58 @@ var PhoneOS = class {
         A.sound && A.sound("tap");
         this.dirty = true;
       }, "#3a6fc4", 26);
+      return;
+    }
+    if (fight) {
+      /* the reel: tap it as fast as you can */
+      this.txt("Tap the reel, fast!", SW3 / 2, y + 30, 26, "#fff", 480, "center", 800);
+      this.rr(40, y + 46, 460, 22, 11);
+      g.fillStyle = "rgba(255,255,255,.18)";
+      g.fill();
+      this.rr(40, y + 46, Math.max(22, 460 * F3.prog), 22, 11);
+      g.fillStyle = F3.prog > 0.7 ? "#3ddc84" : F3.prog > 0.35 ? "#ffd54a" : "#ff7a59";
+      g.fill();
+      const cx = SW3 / 2, cy = y + 190, R5 = 92;
+      g.beginPath();
+      g.arc(cx, cy, R5, 0, 6.283);
+      g.fillStyle = "#1c2433";
+      g.fill();
+      g.lineWidth = 8;
+      g.strokeStyle = "#8fb3d9";
+      g.stroke();
+      F3.ang = (F3.ang || 0) + (F3.crank || 0) * 0.5;
+      for (let i = 0; i < 3; i++) {
+        const a = F3.ang + i * 2.094;
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(a) * (R5 - 14), cy + Math.sin(a) * (R5 - 14));
+        g.strokeStyle = "#c8d6e8";
+        g.lineWidth = 7;
+        g.stroke();
+      }
+      const ha = F3.ang;
+      g.beginPath();
+      g.arc(cx + Math.cos(ha) * (R5 - 14), cy + Math.sin(ha) * (R5 - 14), 18, 0, 6.283);
+      g.fillStyle = "#ffd54a";
+      g.fill();
+      this.txt("REEL", cx, cy + 12, 30, "#fff", 140, "center", 900);
+      this.hit(cx - R5 - 30, cy - R5 - 30, (R5 + 30) * 2, (R5 + 30) * 2, () => {
+        F3.prog = Math.min(1, (F3.prog || 0) + 0.075);
+        F3.crank = (F3.crank || 0) + 1;
+        try {
+          A.sound && A.sound("tap");
+        } catch {
+        }
+        this.dirty = true;
+      });
+      return;
+    }
+    if (F3.st === "lost") {
+      this.txt("It got away!", SW3 / 2, y + 40, 32, "#fff", 480, "center", 800);
+      this.btn(70, y + 70, 400, 96, "🎣 Cast again", () => {
+        this.fj = { st: "cast", t: 0, bite: 1 + Math.random() * 1.8, offer: null };
+        this.dirty = true;
+      }, "#0b84d6", 34);
       return;
     }
     if (F3.st === "idle") {
@@ -60448,7 +60554,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18z";
+var GAME_VER = "2026.12.19a";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -72507,6 +72613,8 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyF" && mode === "world" && !paused) useGasCan();
   if (e.code === "KeyX" && mode === "world" && gps.active) clearGps(true);
+  /* Enter: put the key in and turn it (or turn it back) */
+  if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat && (mode === "world" || mode === "story") && !foot && !paused && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) ignitionToggle();
   /* the TV remote on the keyboard: [ and ] change channel, \ switches it on or off */
   if ((e.code === "BracketLeft" || e.code === "BracketRight") && mode === "world" && foot && homeTvNearest(9)) tvChannel(e.code === "BracketRight" ? 1 : -1);
   if (e.code === "Backslash" && mode === "world" && foot && homeTvNearest(9)) tvPower();
@@ -73570,6 +73678,11 @@ function parkedStep() {
 }
 function footEnter(force, anim = !force) {
   if (!foot) return;
+  if (!force && mode === "world" && !autoDrive) {
+    W2.engineOff = true;
+    keys.state = "hip";
+    keys.turn = 0;
+  }
   if (foot.tram) {
     if (!force) {
       hudMsg("GET OFF THE TRAM FIRST", 1400);
@@ -73742,6 +73855,10 @@ function footMove(dt, mx, my, h, top) {
   }
   if (W2.sitP) {
     sitRide(dt, mx, my);
+    return;
+  }
+  if (W2.showerP) {
+    showerRide(dt, mx, my);
     return;
   }
   if (foot.hitCd > 0) foot.hitCd -= dt;
@@ -79505,6 +79622,7 @@ function footBody(dt) {
     d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
   }
   if (W2.sitP) sitPose(d);
+  if (W2.showerP) d.g.visible = false;
 }
 BS("68 Wicdonalds");
 var WIC_MENU = [
@@ -80289,10 +80407,12 @@ function shopOpen() {
     if (flatStairsHere()) return flatStairsGo();
     if (casinoSpot()) return casinoPlay(casinoSpot().k);
     if (W2.sitP) return sitEnd();
+    if (W2.showerP) return showerEnd();
     if (W2.swingP) return swingEnd();
     if (swingNear()) return swingStart();
     if (hboxHere()) return hboxOpen();
     if (tvHere()) return tvPower();
+    if (showerNear()) return showerToggle();
     if (bongHere()) return bongHit();
     if (closetFirst()) return closetOpen();
     if (bedHere()) return sleepStart();
@@ -80527,7 +80647,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? "🧍" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -82049,6 +82169,11 @@ function ensureCockpit() {
     }
     for (const o of cockpit && cockpit.hide || []) o.visible = true;
     cockpit = buildCockpit(player.model, mini);
+    try {
+      ignitionAttach(cockpit);
+    } catch (e) {
+      console.warn("[overpass] ignition", e);
+    }
     cockpit.group.userData.cockpit = true;
     player.mesh.add(cockpit.group);
     cockpit.ck = player.mesh.userData.customKey || "";
@@ -82377,7 +82502,10 @@ function updateFuel(dt) {
     return;
   }
   const st = player.stats, d = Math.abs(player.speed) * dt;
-  const burn = d * (0.55 + 0.6 * (player.input.throttle || 0) + (player.boosting ? 1.2 : 0)) / st.range + (player.input.throttle ? dt * 4e-4 : 0);
+  /* twice the old mileage, and never faster than a full tank per 24 hours of driving flat out (so a tank always lasts at least a
+     day of non-stop driving, whatever the car and however you drive it) */
+  const raw = d * (0.55 + 0.6 * (player.input.throttle || 0) + (player.boosting ? 1.2 : 0)) / st.range + (player.input.throttle ? dt * 2e-4 : 0);
+  const burn = Math.min(raw, dt / 86400);
   player.fuel = Math.max(0, (player.fuel ?? 1) - burn);
   player.power = player.fuel > 0 ? 1 : 0;
   if (player.fuel < 0.2 && W2.fuelWarn < 1) {
@@ -87306,7 +87434,7 @@ function frame(now) {
     }
     {
       const topS = (player.maxSpeed || 52) * (player.stats ? player.stats.top : 1), bu = player.burnout ? player.burnRev || 0 : 0;
-      W2.gb = Audio2.engine(bu ? Math.max(Math.abs(player.speed), topS * (0.35 + 0.45 * bu)) : player.speed, paused ? 0 : Math.max(player.input.throttle, player.nitroGas ? 1 : 0), W2.onWater ? 0 : bu ? 14 * bu : player.slip, !paused && !W2.spawning, topS);
+      W2.gb = Audio2.engine(bu ? Math.max(Math.abs(player.speed), topS * (0.35 + 0.45 * bu)) : player.speed, paused ? 0 : Math.max(player.input.throttle, player.nitroGas ? 1 : 0), W2.onWater ? 0 : bu ? 14 * bu : player.slip, !paused && !W2.spawning && !W2.engineOff, topS);
     }
     try {
       Audio2.engineDuck(engineHear());
@@ -90119,6 +90247,22 @@ function phoneStep(dt) {
   } catch {
   }
   try {
+    showerStep(dt);
+  } catch (e) {
+    if (!W2.shErr) {
+      W2.shErr = 1;
+      console.warn("[overpass] shower", e);
+    }
+  }
+  try {
+    keysStep(dt);
+  } catch (e) {
+    if (!W2.keyErr) {
+      W2.keyErr = 1;
+      console.warn("[overpass] keys", e);
+    }
+  }
+  try {
     jobStep(dt);
   } catch (e) {
     if (!W2.jobErr) {
@@ -91837,6 +91981,13 @@ function vrPointTargets() {
     vrStandAt(s2.x, s2.z, s2.floor, 0.8);
     bongHit();
   } });
+  for (const s2 of shower.spots) if (!W2.showerP && Math.hypot(s2.x - fx, s2.z - fz) < 6 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.floor + 1.2, z: s2.z, r: 0.5, label: "🚿 TAKE A SHOWER", use: () => {
+    W2.sitP = null;
+    foot.x = s2.sx;
+    foot.z = s2.sz;
+    foot.y = s2.floor;
+    showerToggle();
+  } });
   try {
     for (const s2 of garage.pcSpots()) if (Math.hypot(s2.x - fx, s2.z - fz) < 3.5 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(0.3, s2.w * 0.6), label: "🖥️ USE THE COMPUTER", use: () => {
       W2.sitP = null;
@@ -92108,6 +92259,444 @@ function jobStep(dt) {
         jobProps(false);
       } else hudMsg(`+$${J.perBox} · ${J.stocked}/${J.boxes} BOXES`, 1600);
       jobSave();
+    }
+  }
+}
+/* ---------- car keys. Getting into your car the engine is off and the key is on your hip. Put it in the ignition (right of the
+   steering column) and turn it to start; turn it back to stop. Touch/keyboard: the 🔑 button or Enter does both. In VR: grab the
+   key off your right hip like the phone, push it into the slot, then twist your wrist (or pull the trigger) to turn it; twist back
+   to stop, and pull it out with the engine off. Let go anywhere else and it springs back to your hip, so you can't lose it ---------- */
+var keys = { state: "hip", turn: 0, holder: null, mesh: null, ign: null, roll0: 0, tw: 0, hint: 0, el: null, _v: null, _q: null };
+function keyModel() {
+  const g = new THREE76.Group(), metal = new THREE76.MeshStandardMaterial({ color: "#c9ccd2", roughness: 0.25, metalness: 0.9 }), fob = new THREE76.MeshStandardMaterial({ color: "#16181d", roughness: 0.5 }), btn = new THREE76.MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.4 });
+  const head = new THREE76.Mesh(new THREE76.BoxGeometry(0.03, 0.012, 0.045), fob);
+  head.position.z = 0.03;
+  g.add(head);
+  for (let i = 0; i < 2; i++) {
+    const b = new THREE76.Mesh(new THREE76.CylinderGeometry(4e-3, 4e-3, 3e-3, 10), btn);
+    b.position.set(0, 7e-3, 0.022 + i * 0.014);
+    g.add(b);
+  }
+  const blade = new THREE76.Mesh(new THREE76.BoxGeometry(6e-3, 2.5e-3, 0.045), metal);
+  blade.position.z = -0.016;
+  g.add(blade);
+  for (let i = 0; i < 4; i++) {
+    const t2 = new THREE76.Mesh(new THREE76.BoxGeometry(3e-3, 2.6e-3, 4e-3), metal);
+    t2.position.set(4e-3, 0, -0.03 + i * 0.008);
+    g.add(t2);
+  }
+  const ring = new THREE76.Mesh(new THREE76.TorusGeometry(0.013, 1.6e-3, 6, 18), metal);
+  ring.position.z = 0.062;
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+  return g;
+}
+/* the ignition barrel on the cockpit, to the right of the column, and the key that sits in it */
+function ignitionAttach(ck) {
+  const W3 = ck.cfg.wheel.p, bars = ck.cfg.wheel.style === "bars";
+  const g = new THREE76.Group();
+  g.position.set(W3[0] + (bars ? 0 : 0.2), W3[1] - (bars ? 0.06 : 0.15), W3[2] - (bars ? 0.12 : 0.07));
+  g.rotation.x = bars ? -1.2 : -0.35;
+  const bez = new THREE76.Mesh(new THREE76.CylinderGeometry(0.019, 0.022, 0.012, 20), new THREE76.MeshStandardMaterial({ color: "#a8acb3", roughness: 0.3, metalness: 0.85 }));
+  bez.rotation.x = Math.PI / 2;
+  g.add(bez);
+  const slot = new THREE76.Mesh(new THREE76.BoxGeometry(2.2e-3, 0.011, 2e-3), new THREE76.MeshBasicMaterial({ color: "#050506" }));
+  slot.position.z = 6.5e-3;
+  g.add(slot);
+  const k = keyModel();
+  k.rotation.x = Math.PI / 2;
+  k.rotation.order = "YXZ";
+  k.position.z = 0.03;
+  k.visible = false;
+  g.add(k);
+  ck.group.add(g);
+  ck.ign = { g, key: k };
+  keys.ign = ck.ign;
+}
+function ignitionToggle() {
+  if (foot || mode === "menu") return;
+  if (W2.engineOff) {
+    if ((player.fuel ?? 1) <= 0 && fuelOn()) hudMsg("OUT OF GAS · IT WON'T START", 1600);
+    keys.state = "in";
+    keys.anim = { t: 0, to: 1 };
+    try {
+      Audio2.click();
+    } catch {
+    }
+  } else {
+    if (Math.abs(player.speed || 0) > 2) {
+      hudMsg("STOP FIRST", 1e3);
+      return;
+    }
+    keys.anim = { t: 0, to: 0 };
+  }
+}
+function engineSet(on) {
+  if (on === !W2.engineOff) return;
+  W2.engineOff = !on;
+  try {
+    if (on) {
+      Audio2.beep && Audio2.beep(true);
+    } else Audio2.click();
+  } catch {
+  }
+  hudMsg(on ? "🔑 ENGINE ON" : "🔑 ENGINE OFF", 1e3);
+  if (vr.presenting) try {
+    vr.pulse(on ? 0.8 : 0.3, on ? 220 : 60);
+  } catch {
+  }
+}
+function keyBtnStep(dt) {
+  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !(garage && (garage.shop || garage.insideId));
+  if (!keys.el) {
+    if (!show2) return;
+    const b = keys.el = document.createElement("button");
+    b.id = "keyBtn";
+    b.setAttribute("aria-label", "Ignition key");
+    b.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(31% + 68px);z-index:20;min-width:58px;height:58px;padding:0 12px;border-radius:29px;border:3px solid rgba(140,220,255,.95);background:rgba(20,24,32,.72);color:#fff;font:800 15px/1 system-ui;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:none";
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      ignitionToggle();
+    });
+    document.body.appendChild(b);
+  }
+  keys.el.hidden = !show2;
+  if (show2) {
+    const t2 = W2.engineOff ? "🔑 START" : "🔑";
+    if (keys.el.textContent !== t2) keys.el.textContent = t2;
+    keys.el.style.borderColor = W2.engineOff ? "rgba(140,220,255,.95)" : "rgba(255,255,255,.35)";
+  }
+}
+/* hand helpers for VR */
+function keyGrip(h) {
+  if (h.tracked) return (h.fist || 0) > 0.55 || (h.pinch || 0) > 0.85;
+  const gp = h.src && h.src.gamepad;
+  return !!(gp && gp.buttons[1] && (gp.buttons[1].value > 0.5 || gp.buttons[1].pressed));
+}
+function keyHandPos(h, out) {
+  try {
+    if (vr.palmPos) return vr.palmPos(h, out);
+  } catch {
+  }
+  return h.grip.getWorldPosition(out);
+}
+function keyHandRoll(h) {
+  const q = keys._q || (keys._q = new THREE76.Quaternion());
+  h.grip.getWorldQuaternion(q);
+  const e = new THREE76.Euler().setFromQuaternion(q, "ZXY");
+  return e.z;
+}
+function keysStep(dt) {
+  /* the key turning in the ignition (touch, keyboard, or after a VR twist) */
+  if (keys.anim) {
+    keys.anim.t += dt;
+    const k = Math.min(1, keys.anim.t / 0.35);
+    keys.turn = keys.anim.to ? k : 1 - k;
+    if (k >= 1) {
+      const on = keys.anim.to === 1;
+      keys.anim = null;
+      if (on && (player.fuel ?? 1) <= 0 && fuelOn()) {
+        hudMsg("IT CRANKS BUT WON'T CATCH · NO GAS", 1600);
+        keys.turn = 0;
+      } else engineSet(on);
+    }
+  }
+  const inCar = !foot && (mode === "world" || mode === "story");
+  if (!inCar && keys.state === "in") {
+    keys.state = "hip";
+    keys.turn = 0;
+  }
+  if (keys.ign) {
+    keys.ign.key.visible = inCar && keys.state === "in";
+    keys.ign.key.rotation.z = -keys.turn * 1.2;
+  }
+  keys.hint -= dt;
+  if (inCar && W2.engineOff && (W2.wantGas || 0) > 0.3 && keys.hint <= 0) {
+    W2.wantGas = 0;
+    keys.hint = 4;
+    hudMsg(vr.presenting ? "ENGINE OFF · TAKE THE KEY OFF YOUR RIGHT HIP, PUT IT IN AND TURN IT" : "ENGINE OFF · TAP 🔑 START (OR ENTER)", 2200);
+  }
+  if (!vr.presenting) {
+    if (keys.mesh) keys.mesh.visible = false;
+    if (keys.holder) {
+      keys.holder.phone = false;
+      keys.holder = null;
+    }
+    return;
+  }
+  /* VR: the key in the world, on your hip or in your hand */
+  if (!keys.mesh) {
+    keys.mesh = keyModel();
+    keys.mesh.scale.setScalar(1.15);
+    scene.add(keys.mesh);
+  }
+  const head = keys._v || (keys._v = new THREE76.Vector3());
+  camera.getWorldPosition(head);
+  const cq = new THREE76.Quaternion();
+  camera.getWorldQuaternion(cq);
+  const fwd = new THREE76.Vector3(0, 0, -1).applyQuaternion(cq);
+  fwd.y = 0;
+  if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+  fwd.normalize();
+  const right = new THREE76.Vector3(-fwd.z, 0, fwd.x);
+  const hipP = head.clone().addScaledVector(right, 0.2).addScaledVector(fwd, 0.04);
+  hipP.y -= inCar ? 0.42 : 0.62;
+  const ignW = keys.ign && inCar ? keys.ign.g.getWorldPosition(new THREE76.Vector3()) : null;
+  const hp = new THREE76.Vector3();
+  /* grab */
+  if (!keys.holder) {
+    for (const h of vr.hands) {
+      if (!h.src || h.phone || h.grabbed) continue;
+      const g = keyGrip(h);
+      if (g && !h.keyWas) {
+        keyHandPos(h, hp);
+        const atHip = keys.state === "hip" && hp.distanceTo(hipP) < 0.16, atIgn = keys.state === "in" && ignW && hp.distanceTo(ignW) < 0.12;
+        if (atHip || atIgn) {
+          keys.holder = h;
+          h.phone = true;
+          h.keyHold = true;
+          keys.roll0 = keyHandRoll(h);
+          keys.turn0 = keys.turn;
+          keys.from = keys.state;
+          if (atHip) keys.state = "hand";
+          try {
+            vr.pulse(0.4, 30, h.src.handedness);
+          } catch {
+          }
+        }
+      }
+      h.keyWas = g;
+    }
+  }
+  const H3 = keys.holder;
+  if (H3) {
+    keyHandPos(H3, hp);
+    const g = keyGrip(H3);
+    if (keys.state === "in") {
+      /* holding the key in the ignition: twist to turn, pull away (engine off) to take it out */
+      const dr = keyHandRoll(H3) - keys.roll0, gp = H3.src.gamepad, trig = !H3.tracked && gp && gp.buttons[0] && gp.buttons[0].value > 0.6;
+      if (!keys.anim) {
+        if (W2.engineOff && (dr < -0.55 || trig && !keys.tw)) keys.anim = { t: 0, to: 1 };
+        else if (!W2.engineOff && (dr > 0.55 || trig && !keys.tw) && Math.abs(player.speed || 0) < 2) keys.anim = { t: 0, to: 0 };
+      }
+      keys.tw = trig;
+      if (W2.engineOff && !keys.anim && ignW && hp.distanceTo(ignW) > 0.14) {
+        keys.state = "hand";
+        try {
+          vr.pulse(0.3, 20, H3.src.handedness);
+        } catch {
+        }
+      }
+    }
+    if (keys.state === "hand" && ignW && hp.distanceTo(ignW) < 0.06) {
+      /* pushed into the slot */
+      keys.state = "in";
+      keys.roll0 = keyHandRoll(H3);
+      keys.tw = true;
+      try {
+        vr.pulse(0.7, 40, H3.src.handedness);
+        Audio2.click();
+      } catch {
+      }
+    }
+    if (!g) {
+      H3.phone = false;
+      H3.keyHold = false;
+      keys.holder = null;
+      if (keys.state === "hand") {
+        keys.state = "hip";
+        try {
+          vr.pulse(0.2, 15, H3.src.handedness);
+        } catch {
+        }
+      }
+    }
+  }
+  /* where the loose key is drawn */
+  const M2 = keys.mesh;
+  M2.visible = keys.state !== "in" || !keys.ign || !inCar;
+  if (keys.state === "hand" && H3) {
+    keyHandPos(H3, M2.position);
+    H3.grip.getWorldQuaternion(M2.quaternion);
+    M2.quaternion.multiply(new THREE76.Quaternion().setFromEuler(new THREE76.Euler(-0.6, 0, 0)));
+  } else if (M2.visible) {
+    M2.position.copy(hipP);
+    M2.quaternion.setFromEuler(new THREE76.Euler(Math.PI / 2, Math.atan2(fwd.x, fwd.z), 0, "YXZ"));
+  }
+}
+/* ---------- the shower: walk up to a bathtub and tap 🚿. You step in, the curtain closes, and from outside all anyone sees is
+   your shadow on the curtain and steam rolling over the top. Tap 🚿 again (or push the stick) to get out ---------- */
+var shower = { spots: [], t: 0, cur: null, curtain: null, shadow: null, cv: null, tex: null, steam: [], steamTex: null, redraw: 0 };
+function showerNear() {
+  if (!foot || foot.anim || foot.room || foot.tram || W2.sitP || W2.swingP || W2.showerP || mode !== "world") return null;
+  for (const s2 of shower.spots) if (Math.hypot(s2.x - foot.x, s2.z - foot.z) < 1.5 && Math.abs(foot.y - s2.floor) < 1) return s2;
+  return null;
+}
+function showerHere() {
+  return !!(W2.showerP || showerNear());
+}
+function showerToggle() {
+  if (W2.showerP) return showerEnd();
+  const s2 = showerNear();
+  if (!s2) return false;
+  W2.showerP = { s: s2, t: 0 };
+  foot.x = s2.x;
+  foot.z = s2.z;
+  foot.y = s2.floor + 0.12;
+  /* face the wall, so the camera behind you is out in the bathroom looking at the curtain */
+  foot.yaw = foot.body = s2.yaw + Math.PI;
+  foot.sp = 0;
+  hudMsg("🚿 SHOWERING · TAP 🚿 OR WALK TO GET OUT", 2200);
+  return true;
+}
+function showerEnd() {
+  const P = W2.showerP;
+  if (!P) return false;
+  W2.showerP = null;
+  foot.x = P.s.sx;
+  foot.z = P.s.sz;
+  foot.y = P.s.floor;
+  foot.yaw = foot.body = P.s.yaw;
+  if (myWalker) myWalker.d.g.visible = true;
+  hudMsg("🧼 SQUEAKY CLEAN", 1400);
+  return true;
+}
+function showerRide(dt, mx, my) {
+  const P = W2.showerP;
+  P.t += dt;
+  foot.x = P.s.x;
+  foot.z = P.s.z;
+  foot.y = P.s.floor + 0.12;
+  foot.sp = 0;
+  foot.dir = null;
+  if (P.t > 0.6 && (Math.abs(mx) > 0.7 || Math.abs(my) > 0.7)) showerEnd();
+}
+/* the shadow on the curtain: a soft dark figure, lathering its hair and turning about */
+function showerShadowDraw(t2) {
+  const x = shower.cv.getContext("2d"), W3 = 128, H3 = 256;
+  x.clearRect(0, 0, W3, H3);
+  x.save();
+  x.filter = "blur(7px)";
+  x.fillStyle = "rgba(20,26,34,.62)";
+  const sw = Math.sin(t2 * 0.9) * 5, cx = W3 / 2 + sw, arm = Math.sin(t2 * 6) * 4, tw = 1 + Math.sin(t2 * 0.45) * 0.08;
+  x.beginPath();
+  x.ellipse(cx, 38, 12, 16, 0, 0, Math.PI * 2);
+  x.fill();
+  x.fillRect(cx - 6, 50, 12, 14);
+  /* shoulders, waist, hips */
+  x.beginPath();
+  x.moveTo(cx - 27 * tw, 68);
+  x.quadraticCurveTo(cx, 58, cx + 27 * tw, 68);
+  x.quadraticCurveTo(cx + 25 * tw, 110, cx + 17 * tw, 142);
+  x.quadraticCurveTo(cx + 23 * tw, 160, cx + 21 * tw, 176);
+  x.lineTo(cx - 21 * tw, 176);
+  x.quadraticCurveTo(cx - 23 * tw, 160, cx - 17 * tw, 142);
+  x.quadraticCurveTo(cx - 25 * tw, 110, cx - 27 * tw, 68);
+  x.fill();
+  /* legs */
+  for (const s2 of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(cx + s2 * 2, 172);
+    x.lineTo(cx + s2 * 21 * tw, 172);
+    x.lineTo(cx + s2 * 13, 250);
+    x.lineTo(cx + s2 * 4, 250);
+    x.closePath();
+    x.fill();
+  }
+  /* arms up, elbows out, hands in the hair */
+  x.lineWidth = 10;
+  x.lineCap = x.lineJoin = "round";
+  x.strokeStyle = "rgba(20,26,34,.62)";
+  for (const s2 of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(cx + s2 * 24 * tw, 72);
+    x.lineTo(cx + s2 * 40, 46 + arm * s2);
+    x.lineTo(cx + s2 * 15, 26 + arm * 0.6 * s2);
+    x.stroke();
+  }
+  x.restore();
+  shower.tex.needsUpdate = true;
+}
+function showerStep(dt) {
+  if ((shower.t -= dt) <= 0) {
+    shower.t = 1;
+    try {
+      shower.spots = garage && garage.tubSpots ? garage.tubSpots() : [];
+    } catch {
+      shower.spots = [];
+    }
+  }
+  const P = W2.showerP;
+  if (P && (!foot || mode !== "world")) W2.showerP = null;
+  const on = !!W2.showerP;
+  if (on && myWalker) myWalker.d.g.visible = false;
+  if (on && !shower.curtain) {
+    const cm = new THREE76.MeshStandardMaterial({ color: "#dfeef5", roughness: 0.9, transparent: true, opacity: 0.93, side: THREE76.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.18 });
+    shower.curtain = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1, 24, 1), cm);
+    const G4 = shower.curtain.geometry.attributes.position;
+    for (let i = 0; i < G4.count; i++) G4.setZ(i, Math.sin(G4.getX(i) * 40) * 0.012);
+    shower.curtain.geometry.computeVertexNormals();
+    shower.cv = document.createElement("canvas");
+    shower.cv.width = 128;
+    shower.cv.height = 256;
+    shower.tex = new THREE76.CanvasTexture(shower.cv);
+    shower.shadow = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ map: shower.tex, transparent: true, depthWrite: false, side: THREE76.DoubleSide }));
+    shower.shadow.renderOrder = 3;
+    const sc = document.createElement("canvas");
+    sc.width = sc.height = 64;
+    const sx = sc.getContext("2d"), gr = sx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, "rgba(255,255,255,.55)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    sx.fillStyle = gr;
+    sx.fillRect(0, 0, 64, 64);
+    shower.steamTex = new THREE76.CanvasTexture(sc);
+    scene.add(shower.curtain, shower.shadow);
+  }
+  if (shower.curtain) {
+    shower.curtain.visible = shower.shadow.visible = on;
+    if (on) {
+      const s2 = W2.showerP.s, h = 1.55;
+      shower.curtain.position.set(s2.cx, s2.floor + 0.4 + h / 2, s2.cz);
+      shower.curtain.rotation.set(0, s2.yaw, 0);
+      shower.curtain.scale.set(s2.w, h, 1);
+      const ox = Math.sin(s2.yaw) * 0.025, oz = Math.cos(s2.yaw) * 0.025;
+      shower.shadow.position.set(s2.cx + ox, s2.floor + 0.42 + 0.78, s2.cz + oz);
+      shower.shadow.rotation.set(0, s2.yaw, 0);
+      shower.shadow.scale.set(0.7, 1.5, 1);
+      if ((shower.redraw -= dt) <= 0) {
+        shower.redraw = 1 / 15;
+        showerShadowDraw(W2.showerP.t);
+      }
+    }
+  }
+  /* steam: puffs rise inside the tub, roll over the top of the curtain and drift out into the room */
+  if (on && shower.steam.length < 40 && Math.random() < dt * 22) {
+    const s2 = W2.showerP.s, sp = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: shower.steamTex, transparent: true, depthWrite: false, opacity: 0 }));
+    const along = (Math.random() - 0.5) * s2.w * 0.8, ax = Math.cos(s2.yaw), az = -Math.sin(s2.yaw), fx = Math.sin(s2.yaw), fz = Math.cos(s2.yaw);
+    sp.position.set(s2.x + ax * along - fx * 0.1, s2.floor + 1.3 + Math.random() * 0.3, s2.z + az * along - fz * 0.1);
+    sp.userData = { t: 0, life: 3 + Math.random() * 2, vx: fx * (0.12 + Math.random() * 0.1), vz: fz * (0.12 + Math.random() * 0.1), s: 0.25 + Math.random() * 0.2 };
+    scene.add(sp);
+    shower.steam.push(sp);
+  }
+  for (let i = shower.steam.length - 1; i >= 0; i--) {
+    const sp = shower.steam[i], u = sp.userData;
+    u.t += dt;
+    const k = u.t / u.life;
+    sp.position.y += dt * (0.32 - k * 0.18);
+    if (W2.showerP && sp.position.y > W2.showerP.s.floor + 1.9) {
+      sp.position.x += u.vx * dt * 2;
+      sp.position.z += u.vz * dt * 2;
+    } else {
+      sp.position.x += u.vx * dt * 0.3;
+      sp.position.z += u.vz * dt * 0.3;
+    }
+    sp.scale.setScalar(u.s * (1 + k * 2.5));
+    sp.material.opacity = Math.min(1, u.t * 2) * (1 - k) * 0.5;
+    if (k >= 1) {
+      scene.remove(sp);
+      sp.material.dispose();
+      shower.steam.splice(i, 1);
     }
   }
 }
@@ -92673,6 +93262,10 @@ var carFoodEl = null;
 function carFoodStep(dt) {
   try {
     hornBtnStep();
+  } catch {
+  }
+  try {
+    keyBtnStep(dt);
   } catch {
   }
   const show2 = mode === "world" && !foot && !vr.presenting && !paused;
