@@ -40903,6 +40903,18 @@ function model(type, sch) {
       b.box(0.06, 0.45, 0.06, x, y0 + 0.37, z, "#8a8f96");
     }
     for (const d of doors2) for (const sx of [-1, 1]) for (const e of [-1, 1]) b.pole(0.022, hgt - 0.3, sx * (wd / 2 - 0.25), y0 + 0.15 + (hgt - 0.3) / 2, d + e * (DW / 2 + 0.05), "#ffcc00");
+    /* stop-request cords: a yellow cord along each side just above the windows, with red pull handles every metre and a half */
+    {
+      const cy2 = y0 + hgt * 0.87, cx = wd / 2 - 0.16;
+      for (const sx of [-1, 1]) {
+        b.box(0.02, 0.02, zB - zA - 0.6, sx * cx, cy2, (zA + zB) / 2, "#ffcc00");
+        for (let z = zA + 0.8; z < zB - 0.5; z += 1.5) {
+          b.box(0.012, 0.12, 0.012, sx * cx, cy2 - 0.07, z, "#ffcc00");
+          b.box(0.05, 0.08, 0.1, sx * cx, cy2 - 0.16, z, "#d62828");
+        }
+      }
+      extra.cord = { x: cx, y: cy2, z0: zA + 0.3, z1: zB - 0.3 };
+    }
     for (let z = zA + 1.2; z < zB - 0.6; z += 2.2) if (!doors2.some((d) => Math.abs(z - d) < 1)) b.pole(0.022, hgt - 0.3, 0, y0 + 0.15 + (hgt - 0.3) / 2, z, "#ffcc00");
     for (const sx of [-1, 1]) {
       b.cyl(0.018, bl - 0.4, sx * 0.55, top - 0.35, bz, "#c9ccd2", 8, "z");
@@ -41061,9 +41073,20 @@ var Trains = class {
         leaves.push({ q, z0: d + e * 0.33, e });
       }
     }
+    let board = null;
+    if (m.cord) {
+      /* the route map: a double-sided board hanging from the ceiling in the middle of the car */
+      board = new THREE34.Mesh(new THREE34.PlaneGeometry(1.5, 0.56), new THREE34.MeshBasicMaterial({ color: "#e8e8e4", side: THREE34.DoubleSide, toneMapped: false }));
+      board.position.set(0, m.y0 + m.hgt - 0.52, 0);
+      board.rotation.y = Math.PI / 2;
+      obj.add(board);
+      const hang = new THREE34.Mesh(new THREE34.BoxGeometry(0.02, 0.22, 1.2), this.mat);
+      hang.position.set(0, m.y0 + m.hgt - 0.13, 0);
+      obj.add(hang);
+    }
     obj.castShadow = true;
     obj.matrixAutoUpdate = true;
-    return { m, obj, flip: !!flip, len: m.len, leaves, door: 0 };
+    return { m, obj, flip: !!flip, len: m.len, leaves, door: 0, board, sch };
   }
   spawn(px, pz) {
     const W3 = this.world, cand = [], tmp3 = {};
@@ -41231,6 +41254,17 @@ var Trains = class {
         tr.xing = xing;
         if (stopAt < 1e8 && stopAt > 400) tr.target = tr.cruise;
       }
+      if (tr.tram && Math.abs(tr.head.x - P.x) < 300 && Math.abs(tr.head.z - P.z) < 300 && (tr.mapT = (tr.mapT || 0) - dt) <= 0) {
+        tr.mapT = 8;
+        try {
+          this.drawMap(tr);
+        } catch (e) {
+          if (!this.mapErr) {
+            this.mapErr = 1;
+            console.warn("[overpass] tram map", e);
+          }
+        }
+      }
       tr.hornT -= dt;
       tr.bellT -= dt;
       if (!tr.tram && tr.hornT <= 0 && tr.v > 3 && (tr.see < 250 || tr.xing < 220)) {
@@ -41260,6 +41294,8 @@ var Trains = class {
         }
         if (tr.wait <= 0 && !tr.tram && !tr.dead) tr.nextStop = 1e12;
         if (tr.wait <= 0 && tr.tram) {
+          tr.reqStop = false;
+          tr.mapT = 0;
           tr.nextStop = (W3.stops || []).some((S2) => S2.kind === "tram" && Math.abs(S2.x - tr.head.x) < 1500 && Math.abs(S2.z - tr.head.z) < 1500) ? 1e12 : tr.odo + 300 + Math.random() * 350;
           tr.bellT = 0;
           try {
@@ -41379,6 +41415,121 @@ var Trains = class {
   isOpen(tr) {
     return (tr.doorK || 0) > 0.85;
   }
+  /* someone pulled the cord: stop as soon as the tram safely can, open up, then carry on along the route */
+  requestStop(tr) {
+    if (!tr || !tr.tram || tr.m || tr.wait > 0 || tr.reqStop) return false;
+    const d = tr.v * tr.v / (2 * tr.brk) + 4;
+    if (tr.nextStop - tr.odo > d) {
+      tr.nextStop = tr.odo + d;
+      tr.nextKey = null;
+    }
+    tr.reqStop = true;
+    tr.bellT = 0;
+    try {
+      this.h.bell && this.h.bell(tr, 0);
+    } catch {
+    }
+    return true;
+  }
+  /* where this tram is going from here: the track it will really take (same junction choices as it makes) and the stops on it */
+  routeAhead(tr, dist = 2400) {
+    if (tr.m) {
+      /* a friend's copy of the host's tram: no track position here, so take the tram stops lying ahead along its heading */
+      const c0 = this.cars.find((q) => q.tr === tr), fx = c0 ? c0.fx : 0, fz = c0 ? c0.fz : 1, hx = tr.head.x, hz = tr.head.z, out = [];
+      for (const S2 of this.world.stops || []) {
+        if (S2.kind !== "tram") continue;
+        const dx = S2.x - hx, dz = S2.z - hz, a = dx * fx + dz * fz, b = Math.abs(dx * fz - dz * fx);
+        if (a > 5 && a < dist && b < Math.max(60, a * 0.35)) out.push({ name: S2.name || "Stop", x: S2.x, z: S2.z, d: a });
+      }
+      out.sort((p, q) => p.d - q.d);
+      const stops = out.slice(0, 8);
+      return { pts: [[hx, hz], ...stops.map((q) => [q.x, q.z])], stops };
+    }
+    const st = { id: tr.head.id, s: tr.head.s, dir: tr.head.dir }, tmp3 = {}, pts = [], stops = [], W3 = this.world, seen = /* @__PURE__ */ new Set();
+    this.at(this.line(st.id), st.s, tmp3);
+    pts.push([tmp3.x, tmp3.z]);
+    for (let d = 10; d <= dist; d += 10) {
+      if (this.move(st, 10, tr.seed) !== "ok") break;
+      const L = this.line(st.id);
+      if (!L) break;
+      this.at(L, st.s, tmp3);
+      pts.push([tmp3.x, tmp3.z]);
+      for (const S2 of W3.stops || []) if (S2.lineId === st.id && S2.kind === "tram" === !!tr.tram && !seen.has(S2.key) && Math.abs(S2.s - st.s) < 6) {
+        seen.add(S2.key);
+        stops.push({ name: S2.name || "Stop", x: S2.x, z: S2.z, d });
+      }
+    }
+    return { pts, stops };
+  }
+  drawMap(tr) {
+    const R5 = this.routeAhead(tr), M2 = tr.map || (tr.map = (() => {
+      const c = document.createElement("canvas");
+      c.width = 768;
+      c.height = 288;
+      const tex4 = new THREE34.CanvasTexture(c);
+      tex4.colorSpace = THREE34.SRGBColorSpace;
+      tex4.anisotropy = 4;
+      return { c, tex: tex4 };
+    })()), x = M2.c.getContext("2d"), W3 = 768, H3 = 288, col3 = tr.cars[0] && tr.cars[0].sch && tr.cars[0].sch[1] || "#1f5fa8";
+    x.fillStyle = "#f6f5f0";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = col3;
+    x.fillRect(0, 0, W3, 46);
+    x.fillStyle = "#fff";
+    x.font = "800 26px Satoshi, Arial, sans-serif";
+    x.textBaseline = "middle";
+    const nxt = R5.stops[0];
+    x.fillText(`${tr.route ? String(tr.route).slice(0, 26) + " · " : ""}NEXT: ${nxt ? String(nxt.name).toUpperCase().slice(0, 30) : "END OF THE LINE"}`, 16, 24);
+    if (R5.pts.length > 1) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [a, b] of R5.pts) {
+        x0 = Math.min(x0, a);
+        x1 = Math.max(x1, a);
+        z0 = Math.min(z0, b);
+        z1 = Math.max(z1, b);
+      }
+      const pad = 34, sc2 = Math.min((W3 - pad * 2) / Math.max(1, x1 - x0), (H3 - 46 - pad * 2) / Math.max(1, z1 - z0)), ox = (W3 - (x1 - x0) * sc2) / 2, oz = 46 + (H3 - 46 - (z1 - z0) * sc2) / 2;
+      const P = ([a, b]) => [ox + (a - x0) * sc2, oz + (b - z0) * sc2];
+      x.lineCap = x.lineJoin = "round";
+      x.strokeStyle = col3;
+      x.lineWidth = 9;
+      x.beginPath();
+      R5.pts.forEach((q, i) => {
+        const [u, v] = P(q);
+        i ? x.lineTo(u, v) : x.moveTo(u, v);
+      });
+      x.stroke();
+      x.font = "700 15px Satoshi, Arial, sans-serif";
+      R5.stops.slice(0, 9).forEach((S2, i) => {
+        const [u, v] = P([S2.x, S2.z]);
+        x.fillStyle = "#fff";
+        x.strokeStyle = "#1a1a1a";
+        x.lineWidth = 3;
+        x.beginPath();
+        x.arc(u, v, i ? 8 : 11, 0, 7);
+        x.fill();
+        x.stroke();
+        x.fillStyle = "#1a1a1a";
+        x.textAlign = u > W3 - 170 ? "right" : "left";
+        x.fillText(`${i + 1}. ${String(S2.name).slice(0, 22)}`, u + (u > W3 - 170 ? -14 : 14), v + (i % 2 ? 14 : -14));
+      });
+      const [hu, hv] = P(R5.pts[0]);
+      x.fillStyle = "#d62828";
+      x.beginPath();
+      x.arc(hu, hv, 10, 0, 7);
+      x.fill();
+      x.textAlign = "left";
+      x.font = "800 14px Satoshi, Arial, sans-serif";
+      x.fillText("YOU ARE HERE", hu + 12, hv + 18);
+    }
+    x.textAlign = "left";
+    M2.tex.needsUpdate = true;
+    for (const c of tr.cars) if (c.board && c.board.material.map !== M2.tex) {
+      c.board.material.map = M2.tex;
+      c.board.material.color.set("#ffffff");
+      c.board.material.needsUpdate = true;
+    }
+  }
   find(nid) {
     for (const tr of this.list) if (tr.nid === nid && (tr.m || !this.mirror)) return tr;
     return null;
@@ -41463,6 +41614,13 @@ var Trains = class {
       }
     });
     this.doors(tr, dt);
+    if (tr.tram && (tr.mapT = (tr.mapT || 0) - dt) <= 0) {
+      tr.mapT = 8;
+      try {
+        this.drawMap(tr);
+      } catch {
+      }
+    }
     return true;
   }
   // what the host sends: the trams and trains near (x, z) points
@@ -57900,7 +58058,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17w";
+var GAME_VER = "2026.12.17x";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -81231,6 +81389,16 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && data.m.k === "tstop") {
+    try {
+      if (net.role === "host") {
+        const tr = trains.find(+data.m.s);
+        if (tr) trains.requestStop(tr);
+      }
+    } catch {
+    }
+    return;
+  }
   if (type === "ride" && data && data.m && (data.m.k === "kq" || data.m.k === "kok" || data.m.k === "kv")) {
     try {
       kissMsg(data.from, data.m);
@@ -86458,6 +86626,18 @@ function phoneStep(dt) {
     }
   }
   try {
+    indoorLightStep(dt);
+  } catch {
+  }
+  try {
+    tramCordStep(dt);
+  } catch (e) {
+    if (!W2.cordErr) {
+      W2.cordErr = 1;
+      console.warn("[overpass] tram cord", e);
+    }
+  }
+  try {
     carFoodStep(dt);
   } catch (e) {
     if (!W2.carFoodErr) {
@@ -88140,6 +88320,91 @@ function carFoodStep(dt) {
     }
     if (e.t > e.nb * cyc) finishFood();
   }
+}
+/* ---------- tram stop request: pull the cord in VR (grab it anywhere along the side above the windows) or tap 🔔 on a screen;
+   the tram stops as soon as it safely can, opens its doors, then carries on along its route. A friend riding the host's tram
+   sends the request to the host, who drives the trams ---------- */
+var _cordV = new THREE76.Vector3();
+var tramBtnEl = null;
+function tramPull() {
+  const R5 = foot && foot.tram;
+  if (!R5 || !R5.tr) return false;
+  if ((W2.cordCd || 0) > 0) return true;
+  W2.cordCd = 3;
+  const tr = R5.tr;
+  if (tr.wait > 0 || trains.isOpen(tr)) {
+    hudMsg("🔔 THE DOORS ARE OPEN", 1200);
+    return true;
+  }
+  if (tr.m) {
+    try {
+      if (net.hostId) net.sendTo(net.hostId, { k: "tstop", s: String(tr.nid) });
+    } catch {
+    }
+  } else trains.requestStop(tr);
+  try {
+    Audio2.bell ? Audio2.bell() : Audio2.chime(2);
+  } catch {
+  }
+  try {
+    if (vr.presenting) vr.pulse(0.6, 70);
+  } catch {
+  }
+  hudMsg("🔔 STOP REQUESTED · THE TRAM WILL PULL UP", 1600);
+  return true;
+}
+function tramCordStep(dt) {
+  if (W2.cordCd > 0) W2.cordCd -= dt;
+  const R5 = foot && foot.tram, on = !!(R5 && R5.c && R5.c.m.cord) && mode === "world";
+  if (!tramBtnEl && on && !vr.presenting) {
+    tramBtnEl = document.createElement("button");
+    tramBtnEl.textContent = "🔔 STOP";
+    tramBtnEl.style.cssText = "position:fixed;right:max(14px,env(safe-area-inset-right));top:42%;z-index:20;border:3px solid rgba(255,255,255,.85);border-radius:16px;padding:12px 14px;background:rgba(214,40,40,.85);color:#fff;font:800 16px/1 Satoshi,system-ui,sans-serif;touch-action:none";
+    tramBtnEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      tramPull();
+    });
+    document.body.appendChild(tramBtnEl);
+  }
+  if (tramBtnEl) tramBtnEl.hidden = !on || vr.presenting;
+  if (!on || !vr.presenting) return;
+  const C2 = R5.c.m.cord, o = R5.c.obj;
+  for (const h of vr.hands || []) {
+    if (!h.src || h.phone) continue;
+    const gp = h.src.gamepad, grab = (h.fist || 0) > 0.5 || !!(gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed);
+    if (!grab) {
+      h.cordHeld = false;
+      continue;
+    }
+    h.grip.getWorldPosition(_cordV);
+    o.worldToLocal(_cordV);
+    if (Math.abs(Math.abs(_cordV.x) - C2.x) < 0.22 && _cordV.y > C2.y - 0.35 && _cordV.y < C2.y + 0.15 && _cordV.z > C2.z0 - 0.2 && _cordV.z < C2.z1 + 0.2) {
+      if (!h.cordHeld) {
+        h.cordHeld = true;
+        tramPull();
+      }
+    }
+  }
+}
+/* ---------- indoor lighting: inside a shop, walk-in room (airport, mall, GoodBuy, dispensary...), a house, a tram or the plane
+   cabin, a soft room light comes up so night-time interiors aren't pitch dark (especially in VR, which has no screen filter) ---------- */
+var indoorAmb = null, indoorK = 0;
+function indoorLightStep(dt) {
+  let inside = false;
+  try {
+    inside = !!(foot && (foot.room || foot.tram || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2) || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y))) || !!W2.flight;
+  } catch {
+  }
+  indoorK += ((inside ? 1 : 0) - indoorK) * Math.min(1, dt * 2.5);
+  if (!indoorAmb) {
+    if (indoorK < 0.01) return;
+    indoorAmb = new THREE76.AmbientLight("#fff1dc", 0);
+    scene.add(indoorAmb);
+  }
+  const nk = Math.min(1, W2.nightK || 0), dark = daynight && daynight.th && daynight.th.night ? 1 : nk;
+  indoorAmb.intensity = indoorK * (0.25 + 1.15 * dark) * (vr.presenting ? 1.15 : 1);
+  indoorAmb.visible = indoorAmb.intensity > 0.01;
 }
 var _lodV = new THREE76.Vector3();
 var _kv1 = new THREE76.Vector3();
