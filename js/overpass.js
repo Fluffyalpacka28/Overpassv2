@@ -19448,7 +19448,8 @@ var _one = new THREE5.Vector3(1, 1, 1);
 var Acc = () => ({ solid: [], glow: [], glass: [] });
 function put2(A, key2, g, col3, x, y, z, rx = 0, ry = 0, rz = 0) {
   g = g.index ? g.toNonIndexed() : g;
-  if (g.attributes.uv) g.deleteAttribute("uv");
+  const room = String(key2).startsWith("room:");
+  if (g.attributes.uv && !room) g.deleteAttribute("uv");
   _c2.set(col3 || "#ffffff");
   const n = g.attributes.position.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -19461,7 +19462,7 @@ function put2(A, key2, g, col3, x, y, z, rx = 0, ry = 0, rz = 0) {
   _q.setFromEuler(_e);
   _m.compose(_v.set(x, y, z), _q, _one);
   g.applyMatrix4(_m);
-  A[key2].push(g);
+  (A[key2] = A[key2] || []).push(g);
 }
 var box2 = (A, key2, w2, h, d, x, y, z, col3, ry = 0) => put2(A, key2, new THREE5.BoxGeometry(w2, h, d), col3, x, y, z, 0, ry, 0);
 var cylY = (A, key2, r, h, x, y, z, col3, seg = 12) => put2(A, key2, new THREE5.CylinderGeometry(r, r, h, seg), col3, x, y, z);
@@ -19490,6 +19491,14 @@ function build(A, shadows = true) {
     }
     if (k === "glass") m.renderOrder = 2;
     g.add(m);
+  }
+  for (const k in A) {
+    if (!k.startsWith("room:") || !A[k].length) continue;
+    const geo4 = mergeGeometries3(A[k], false);
+    A[k].forEach((x) => x.dispose());
+    if (!geo4) continue;
+    geo4.computeBoundingSphere();
+    g.add(new THREE5.Mesh(geo4, roomMat(k.slice(5))));
   }
   return g;
 }
@@ -19967,6 +19976,7 @@ function transitStop(kind, name, len) {
 function mallEntrance(name) {
   const A = Acc();
   box2(A, "glow", 8.4, 3.4, 0.08, 0, 1.7, 0.06, "#1a2836");
+  roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.104, 0, "#f2c14e", 0.02, 5);
   for (const x of [-4.2, -2.1, 0, 2.1, 4.2]) box2(A, "solid", 0.12, 3.4, 0.14, x, 1.7, 0.1, "#d8dce0");
   box2(A, "solid", 8.6, 0.2, 0.16, 0, 3.45, 0.1, "#d8dce0");
   box2(A, "solid", 11, 0.35, 5, 0, 4.2, 2.5, "#f2f0ea");
@@ -20011,6 +20021,7 @@ function goodbuyEntrance() {
   const A = Acc();
   box2(A, "solid", 16, 7, 0.3, 0, 3.5, 0.15, "#0a3d9c");
   box2(A, "glow", 3.2, 2.6, 0.06, 0, 1.3, 0.33, "#1a2836");
+  roomPane2(A, "tech", 3.2, 2.6, 0, 1.3, 0.365, 0, "#ffe000", 0.02, 2);
   for (const x of [-1.65, 0, 1.65]) box2(A, "solid", 0.12, 2.7, 0.14, x, 1.35, 0.36, "#d8dce0");
   box2(A, "solid", 3.5, 0.16, 0.16, 0, 2.7, 0.36, "#d8dce0");
   box2(A, "solid", 5, 0.25, 2.4, 0, 3.1, 1.4, "#08307a");
@@ -20139,9 +20150,13 @@ function dispoEntrance(name) {
   const A = Acc();
   box2(A, "solid", 9, 4.6, 0.3, 0, 2.3, 0.15, "#1c3a2a");
   box2(A, "glow", 1.8, 2.4, 0.06, 0, 1.2, 0.33, "#14202a");
+  roomPane2(A, "dispo", 1.8, 2.4, 0, 1.2, 0.365, 0, "#3ddc84", 0.02, 1.8);
   for (const x of [-0.95, 0.95]) box2(A, "solid", 0.12, 2.5, 0.14, x, 1.25, 0.36, "#c9ced4");
   box2(A, "solid", 2.1, 0.14, 0.14, 0, 2.5, 0.36, "#c9ced4");
-  for (const x of [-3.2, 3.2]) box2(A, "glow", 2.4, 1.6, 0.05, x, 1.5, 0.32, "#1f3a2c");
+  for (const x of [-3.2, 3.2]) {
+    box2(A, "glow", 2.4, 1.6, 0.05, x, 1.5, 0.32, "#1f3a2c");
+    roomPane2(A, "dispo", 2.4, 1.6, x, 1.5, 0.35, 0, "#3ddc84", 0.7, 1.4);
+  }
   box2(A, "solid", 3, 0.2, 1.6, 0, 2.85, 0.95, "#123020");
   box2(A, "glow", 0.4, 1.2, 0.06, 2.4, 2.9, 0.34, "#3ddc84");
   box2(A, "glow", 1.2, 0.4, 0.06, 2.4, 2.9, 0.34, "#3ddc84");
@@ -24308,6 +24323,355 @@ var _q3 = new THREE15.Quaternion();
 var _e3 = new THREE15.Euler();
 var _s3 = new THREE15.Vector3(1, 1, 1);
 var _p2 = new THREE15.Vector3();
+/* ---------- faux interiors for the enterable businesses' windows: each pane shows that business's own room in perspective (and
+   with depth layers in front of the back wall), lit from inside. Six looks: fast food, corner shop / supermarket, electronics,
+   dispensary, mall, bank / police ---------- */
+var ROOM_THEMES = { food: 0, shop: 1, tech: 2, dispo: 3, mall: 4, bank: 5 };
+var ROOM_DP = [7, 8, 10, 7, 16, 8];
+function roomGlsl(th) {
+  const DP = ROOM_DP[th].toFixed(1);
+  const common = `
+float rmH1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float rmBox(vec2 p, vec2 a, vec2 b) { return step(a.x, p.x) * step(p.x, b.x) * step(a.y, p.y) * step(p.y, b.y); }
+vec3 rmPal(float k) {
+  k = fract(k) * 8.0;
+  return k < 1.0 ? vec3(0.85, 0.18, 0.15) : k < 2.0 ? vec3(0.95, 0.75, 0.15) : k < 3.0 ? vec3(0.15, 0.45, 0.85) : k < 4.0 ? vec3(0.2, 0.65, 0.3) : k < 5.0 ? vec3(0.95, 0.95, 0.92) : k < 6.0 ? vec3(0.9, 0.45, 0.15) : k < 7.0 ? vec3(0.55, 0.25, 0.6) : vec3(0.2, 0.2, 0.22);
+}`;
+  /* per theme: back wall (x along, y up from the floor), floor (x, depth), ceiling, side walls (depth, y), and layers in front */
+  const T = [
+    /* 0 fast food */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 c = vec3(0.86, 0.76, 0.6);
+  if (p.y > 1.85 && p.y < 2.75) {
+    float cell = floor(p.x / 1.7), fx = fract(p.x / 1.7);
+    c = (fx < 0.04 || fx > 0.96) ? acc * 0.8 : vec3(0.07, 0.07, 0.08);
+    if (fx > 0.08 && fx < 0.92) {
+      float row = fract((p.y - 1.85) / 0.18);
+      if (row > 0.35 && row < 0.65 && fx < 0.7) c = vec3(0.95, 0.92, 0.85) * 0.9;
+      if (row > 0.3 && row < 0.7 && fx > 0.76 && fx < 0.88) c = vec3(1.0, 0.8, 0.25);
+      if (p.y > 2.58) c = acc * 1.1;
+    }
+  } else if (p.y < 1.75 && p.y > 0.95) {
+    c = vec3(0.62, 0.64, 0.66) * (0.85 + 0.15 * step(0.5, fract(p.x * 2.0)));
+    if (fract(p.x / 3.1) < 0.25 && p.y < 1.35) c = vec3(1.0, 0.62, 0.2) * 1.1;
+  } else if (p.y <= 0.95) c = vec3(0.55, 0.57, 0.6);
+  return c;
+}
+vec3 rmFloor(vec2 p) { return mod(floor(p.x * 2.0) + floor(p.y * 2.0), 2.0) < 1.0 ? vec3(0.62, 0.32, 0.22) : vec3(0.88, 0.84, 0.76); }
+vec3 rmCeil(vec2 p, float W) { float l = length(vec2(fract(p.x / 1.6) - 0.5, fract(p.y / 1.6) - 0.5)); return mix(vec3(1.25, 1.18, 1.0), vec3(0.85, 0.82, 0.76), smoothstep(0.05, 0.12, l)); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  vec3 c = vec3(0.84, 0.74, 0.58);
+  if (p.y > 1.05 && p.y < 1.2) c = acc;
+  if (p.y > 1.45 && p.y < 2.25 && fract(p.x / 2.6 + sd) > 0.3 && fract(p.x / 2.6 + sd) < 0.7) c = rmPal(floor(p.x / 2.6) * 0.37 + sd) * 0.9;
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* the counter, with tills on it */
+  if (p.y < 1.0) return vec4(p.y > 0.93 ? vec3(0.85) : acc * (0.85 + 0.15 * step(0.5, fract(p.x * 0.8))), 1.0);
+  float f = fract(p.x / 2.2 + sd);
+  if (p.y < 1.33 && f > 0.4 && f < 0.55) return vec4(vec3(0.12), 1.0);
+  return vec4(0.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  /* tables and chairs */
+  float cx = fract(p.x / 2.4 + sd * 0.5) * 2.4;
+  if (p.y > 0.7 && p.y < 0.77 && cx > 0.7 && cx < 1.7) return vec4(vec3(0.92, 0.9, 0.86), 1.0);
+  if (p.y < 0.7 && abs(cx - 1.2) < 0.05) return vec4(vec3(0.3), 1.0);
+  if (p.y < 0.95 && ((cx > 0.25 && cx < 0.6) || (cx > 1.8 && cx < 2.15)) && (p.y > 0.42 || abs(cx - 0.42) < 0.03 || abs(cx - 1.97) < 0.03 || abs(cx - 0.29) < 0.03 || abs(cx - 2.11) < 0.03)) return vec4(acc * 0.8, 1.0);
+  return vec4(0.0);
+}
+#define RM_L1 0.6
+#define RM_L2 0.28`,
+    /* 1 corner shop / supermarket */ `
+vec3 rmShelf(vec2 p, float seed) {
+  float row = floor((p.y - 0.12) / 0.42), fy = fract((p.y - 0.12) / 0.42);
+  if (p.y < 0.12 || p.y > 2.0) return vec3(-1.0);
+  if (fy < 0.07) return vec3(0.82, 0.83, 0.85);
+  float k = floor(p.x / 0.17);
+  float hh = 0.45 + 0.5 * rmH1(vec2(k, row + seed));
+  if (fy > hh) return vec3(0.25, 0.26, 0.28);
+  return rmPal(rmH1(vec2(k * 1.3, row * 2.1 + seed))) * (0.75 + 0.25 * fy);
+}
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 s = rmShelf(p, sd * 9.0);
+  if (s.x >= 0.0) return s;
+  if (p.y > 2.15 && p.y < 2.5) return acc;
+  return vec3(0.88, 0.88, 0.86);
+}
+vec3 rmFloor(vec2 p) { vec2 f = fract(p / 0.6); return (f.x < 0.03 || f.y < 0.03) ? vec3(0.7) : vec3(0.86, 0.86, 0.84); }
+vec3 rmCeil(vec2 p, float W) { return fract(p.x / 2.2) < 0.12 ? vec3(1.4, 1.42, 1.45) : vec3(0.82); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  /* a wall of fridges, lit from inside */
+  float f = fract(p.x / 0.85);
+  if (p.y < 0.25 || p.y > 2.05) return vec3(0.85);
+  if (f < 0.05 || f > 0.95) return vec3(0.55, 0.57, 0.6);
+  vec3 c = vec3(0.78, 0.88, 1.0) * 1.15;
+  float sh = fract((p.y - 0.25) / 0.36);
+  if (sh > 0.2 && sh < 0.8 && fract(p.x / 0.14) < 0.7) c = mix(c, rmPal(rmH1(vec2(floor(p.x / 0.14), floor((p.y - 0.25) / 0.36) + sd))), 0.75);
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* a run of gondola shelving down the middle */
+  float g = fract(p.x / 4.2 + sd);
+  if (g > 0.68 || p.y > 1.55) return vec4(0.0);
+  if (p.y > 1.48) return vec4(acc, 1.0);
+  vec3 s = rmShelf(vec2(p.x, p.y), sd * 5.0 + 3.0);
+  return vec4(s.x >= 0.0 ? s : vec3(0.82), 1.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  /* the till near the window */
+  if (p.x > 0.3 && p.x < 2.3 && p.y < 1.0) return vec4(p.y > 0.94 ? vec3(0.2) : acc * 0.9, 1.0);
+  if (p.x > 1.4 && p.x < 1.75 && p.y < 1.32 && p.y > 1.0) return vec4(vec3(0.1, 0.1, 0.12), 1.0);
+  return vec4(0.0);
+}
+#define RM_L1 0.45
+#define RM_L2 0.14`,
+    /* 2 electronics */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 c = vec3(0.09, 0.13, 0.26);
+  float cx = fract(p.x / 1.5), k = floor(p.x / 1.5);
+  for (int r = 0; r < 2; r++) {
+    float y0 = 0.95 + float(r) * 0.95;
+    if (p.y > y0 && p.y < y0 + 0.72 && cx > 0.06 && cx < 0.94) {
+      float h = rmH1(vec2(k, float(r) + sd));
+      vec2 q = vec2((cx - 0.06) / 0.88, (p.y - y0) / 0.72);
+      c = mix(rmPal(h), rmPal(h + 0.37), q.y) * 1.3 + vec3(0.15) * smoothstep(0.6, 0.0, length(q - 0.5));
+      if (q.y < 0.05 || q.y > 0.95 || q.x < 0.02 || q.x > 0.98) c = vec3(0.03);
+    }
+  }
+  if (p.y > 2.7 && p.y < 2.95) c = acc * 1.2;
+  return c;
+}
+vec3 rmFloor(vec2 p) { return vec3(0.22, 0.23, 0.26) + vec3(0.18) * smoothstep(0.1, 0.0, abs(fract(p.x / 1.5) - 0.5)) * 0.4; }
+vec3 rmCeil(vec2 p, float W) { return fract(p.y / 1.8) < 0.1 ? vec3(1.4) : vec3(0.12, 0.12, 0.14); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  vec3 c = vec3(0.1, 0.14, 0.28);
+  float f = fract(p.x / 1.1);
+  if (p.y > 0.4 && p.y < 2.0 && f > 0.1 && f < 0.9) {
+    float sh = fract((p.y - 0.4) / 0.4);
+    c = sh < 0.08 ? vec3(0.7) : rmPal(rmH1(vec2(floor(p.x / 0.35), floor(p.y / 0.4) + sd))) * 0.55 + vec3(0.05);
+  }
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* display tables with laptops and tablets lit up */
+  float cx = fract(p.x / 3.4 + sd) * 3.4;
+  if (cx < 0.4 || cx > 2.8) return vec4(0.0);
+  if (p.y < 0.86) return vec4(p.y > 0.8 ? vec3(0.9) : vec3(0.35, 0.36, 0.4), 1.0);
+  float lx = fract((cx - 0.4) / 0.6);
+  if (p.y < 1.08 && lx > 0.15 && lx < 0.75) return vec4(p.y < 0.88 ? vec3(0.3) : mix(vec3(0.3, 0.6, 1.0), vec3(0.9, 0.95, 1.0), (p.y - 0.88) * 4.0) * 1.2, 1.0);
+  return vec4(0.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  /* department signs hanging from the ceiling */
+  float cx = fract(p.x / 5.0 + sd) * 5.0;
+  if (p.y > 2.55 && p.y < 2.95 && cx > 1.0 && cx < 3.4) return vec4(cx < 1.08 || cx > 3.32 ? vec3(0.1) : acc * 1.15, 1.0);
+  if (p.y > 2.95 && (abs(cx - 1.2) < 0.015 || abs(cx - 3.2) < 0.015)) return vec4(vec3(0.2), 1.0);
+  return vec4(0.0);
+}
+#define RM_L1 0.42
+#define RM_L2 0.2`,
+    /* 3 dispensary */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 c = vec3(0.09, 0.22, 0.14);
+  if (p.y > 0.9 && p.y < 2.3) {
+    float sh = fract((p.y - 0.9) / 0.47);
+    if (sh < 0.08) c = vec3(0.55, 0.38, 0.22);
+    else if (fract(p.x / 0.3) > 0.25 && fract(p.x / 0.3) < 0.75 && sh < 0.62) c = mix(vec3(0.95, 0.75, 0.35), acc, rmH1(vec2(floor(p.x / 0.3), floor(p.y / 0.47)))) * 0.95;
+  }
+  if (p.y > 2.4 && p.y < 2.85 && abs(p.x - W * 0.5) < 1.4) c = vec3(0.05, 0.08, 0.06) + acc * 0.6 * step(0.5, fract((p.y - 2.4) / 0.11));
+  return c;
+}
+vec3 rmFloor(vec2 p) { float pl = floor(p.x / 0.22); return vec3(0.42, 0.29, 0.18) * (0.8 + 0.25 * rmH1(vec2(pl, floor(p.y / 1.4 + pl * 0.3)))); }
+vec3 rmCeil(vec2 p, float W) { float l = length(vec2(fract(p.x / 1.4) - 0.5, fract(p.y / 1.4) - 0.5)); return mix(vec3(1.2, 1.05, 0.8), vec3(0.16, 0.17, 0.16), smoothstep(0.04, 0.1, l)); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  vec3 c = vec3(0.12, 0.28, 0.18);
+  float f = fract(p.x / 1.3);
+  if (p.y < 1.2 && f > 0.2 && f < 0.8) c = mix(vec3(0.15, 0.45, 0.2), vec3(0.3, 0.65, 0.3), rmH1(floor(p * 6.0)));
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* glass display counters, lit inside */
+  float cx = fract(p.x / 3.0 + sd) * 3.0;
+  if (cx > 2.4 || p.y > 1.0) return vec4(0.0);
+  if (p.y < 0.35 || cx < 0.05 || cx > 2.35 || p.y > 0.95) return vec4(vec3(0.3, 0.2, 0.12), 1.0);
+  vec3 g = vec3(0.65, 0.85, 0.7) * 1.1;
+  if (p.y < 0.55 && fract(cx / 0.22) < 0.6) g = mix(g, acc, 0.6);
+  return vec4(g, 1.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  /* potted plants by the windows */
+  float e = min(p.x, W - p.x);
+  if (e > 0.1 && e < 0.75) {
+    if (p.y < 0.45 && e > 0.2 && e < 0.65) return vec4(vec3(0.85, 0.85, 0.82), 1.0);
+    float r = length(vec2(e - 0.42, (p.y - 1.0) * 0.8));
+    if (r < 0.42 && rmH1(floor(p * 18.0)) > 0.3) return vec4(vec3(0.15, 0.5, 0.2) * (0.7 + 0.5 * rmH1(floor(p * 9.0))), 1.0);
+  }
+  return vec4(0.0);
+}
+#define RM_L1 0.5
+#define RM_L2 0.1`,
+    /* 4 mall */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 c = vec3(0.8, 0.78, 0.75);
+  float k = floor(p.x / 4.5), f = fract(p.x / 4.5);
+  for (int fl = 0; fl < 2; fl++) {
+    float y0 = float(fl) * 4.2;
+    if (p.y > y0 + 0.0 && p.y < y0 + 3.0 && f > 0.06 && f < 0.94) {
+      vec3 b = rmPal(rmH1(vec2(k, float(fl) + sd)));
+      c = p.y > y0 + 2.45 ? b : mix(vec3(0.85, 0.8, 0.72), b, 0.35) * 0.95;
+      if (p.y < y0 + 2.45 && p.y > y0 + 0.3 && fract(f * 6.0) < 0.5) c *= 0.82;
+    }
+    if (fl == 1 && p.y > 3.7 && p.y < 4.2) c = vec3(0.75, 0.76, 0.78);
+    if (fl == 1 && p.y > 4.2 && p.y < 5.0 && fract(p.x / 0.25) < 0.15) c = vec3(0.6);
+  }
+  return c;
+}
+vec3 rmFloor(vec2 p) { vec2 f = fract(p / 1.2); return mix(vec3(0.93, 0.9, 0.84), vec3(0.8, 0.76, 0.7), step(0.5, mod(floor(p.x / 1.2) + floor(p.y / 1.2), 2.0))) + vec3(0.15) * smoothstep(0.3, 0.0, abs(f.x - 0.5)) * 0.3; }
+vec3 rmCeil(vec2 p, float W) { return fract(p.y / 3.0) < 0.6 ? vec3(1.3, 1.32, 1.35) : vec3(0.75); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) { return rmBack(vec2(p.x + sd * 7.0, p.y), 20.0, acc, sd + 0.5) * 0.92; }
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* planters and benches down the middle */
+  float cx = fract(p.x / 5.0 + sd) * 5.0;
+  if (cx > 1.0 && cx < 2.4 && p.y < 0.55) return vec4(p.y > 0.48 ? vec3(0.6, 0.45, 0.3) : vec3(0.75), 1.0);
+  float r = length(vec2(cx - 1.7, (p.y - 1.1) * 0.7));
+  if (cx > 1.0 && cx < 2.4 && r < 0.6 && p.y > 0.5 && rmH1(floor(p * 14.0)) > 0.25) return vec4(vec3(0.2, 0.5, 0.22), 1.0);
+  if (cx > 3.3 && cx < 4.6 && p.y < 0.46 && p.y > 0.38) return vec4(vec3(0.5, 0.35, 0.2), 1.0);
+  return vec4(0.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) { return vec4(0.0); }
+#define RM_L1 0.4
+#define RM_L2 0.1`,
+    /* 5 bank / office */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 c = vec3(0.36, 0.22, 0.13) * (0.9 + 0.1 * step(0.5, fract(p.x / 1.2)));
+  if (fract(p.x / 1.2) < 0.02) c = vec3(0.22, 0.13, 0.08);
+  if (p.y > 2.2 && p.y < 2.5) c = acc;
+  if (p.y > 2.5) c = vec3(0.9, 0.88, 0.84);
+  return c;
+}
+vec3 rmFloor(vec2 p) { float v = smoothstep(0.02, 0.0, abs(sin(p.x * 1.7 + sin(p.y * 2.3) * 1.5)) * 0.2); vec2 f = fract(p / 0.9); return mix(vec3(0.9, 0.88, 0.84), vec3(0.6, 0.6, 0.62), v * 0.5) * ((f.x < 0.02 || f.y < 0.02) ? 0.8 : 1.0); }
+vec3 rmCeil(vec2 p, float W) { vec2 f = fract(p / 1.8); return (f.x > 0.35 && f.x < 0.65 && f.y > 0.35 && f.y < 0.65) ? vec3(1.3, 1.25, 1.1) : (f.x < 0.06 || f.y < 0.06) ? vec3(0.7) : vec3(0.88); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  vec3 c = vec3(0.86, 0.84, 0.8);
+  float f = fract(p.x / 2.4);
+  if (p.y > 1.2 && p.y < 2.0 && f > 0.25 && f < 0.75) c = mix(vec3(0.3, 0.45, 0.35), vec3(0.75, 0.65, 0.45), rmH1(vec2(floor(p.x / 2.4), sd)));
+  if (p.y < 0.9) c = vec3(0.4, 0.25, 0.15);
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* the teller counter with its glass screen and a lamp on each window */
+  if (p.y < 1.12) return vec4(p.y > 1.05 ? vec3(0.85, 0.82, 0.78) : vec3(0.4, 0.25, 0.14) * (0.85 + 0.15 * step(0.5, fract(p.x / 1.6))), 1.0);
+  if (p.y < 2.0 && fract(p.x / 1.6) < 0.03) return vec4(vec3(0.6), 1.0);
+  return vec4(0.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  float cx = fract(p.x / 3.6 + sd) * 3.6;
+  if (cx > 1.0 && cx < 1.12 && p.y < 1.0) return vec4(vec3(0.75, 0.62, 0.3), 1.0);
+  if (cx > 0.7 && cx < 1.42 && p.y > 0.95 && p.y < 1.0) return vec4(acc, 1.0);
+  return vec4(0.0);
+}
+#define RM_L1 0.55
+#define RM_L2 0.2`
+  ];
+  return common + T[th] + `
+vec3 rmRoom(vec3 p0, vec3 d, float W, float H, float YB, float YT, vec3 acc, float sd) {
+  const float DP = ${DP};
+  float x0 = -0.4, x1 = W + 0.4, y0 = -YB, y1 = H + YT;
+  float tx = ((d.x > 0.0 ? x1 : x0) - p0.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x);
+  float ty = ((d.y > 0.0 ? y1 : y0) - p0.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
+  float tz = DP / max(d.z, 1e-3);
+  float t = min(tx, min(ty, tz));
+  vec3 h = p0 + d * t;
+  vec3 col;
+  if (t == tz) col = rmBack(vec2(h.x, h.y - y0), W, acc, sd);
+  else if (t == ty) col = d.y < 0.0 ? rmFloor(vec2(h.x, h.z)) : rmCeil(vec2(h.x, h.z), W);
+  else col = rmSide(vec2(h.z, h.y - y0), acc, sd + (d.x > 0.0 ? 0.5 : 0.0));
+  float hz = h.z;
+  {
+    float zl = DP * RM_L1;
+    if (hz > zl) {
+      vec3 q = p0 + d * (zl / max(d.z, 1e-3));
+      vec4 L = rmL1(vec2(q.x, q.y - y0), W, acc, sd);
+      if (L.a > 0.5 && q.x > x0 && q.x < x1 && q.y > y0) { col = L.rgb; hz = zl; }
+    }
+  }
+  {
+    float zl = DP * RM_L2;
+    if (hz > zl) {
+      vec3 q = p0 + d * (zl / max(d.z, 1e-3));
+      vec4 L = rmL2(vec2(q.x, q.y - y0), W, acc, sd);
+      if (L.a > 0.5 && q.x > x0 && q.x < x1 && q.y > y0) { col = L.rgb; hz = zl; }
+    }
+  }
+  return col * mix(1.0, 0.7, clamp(hz / DP, 0.0, 1.0));
+}`;
+}
+
+var ROOM_MATS = {};
+function roomMat(name) {
+  if (ROOM_MATS[name]) return ROOM_MATS[name];
+  const th = ROOM_THEMES[name] ?? 1, m = new THREE15.MeshBasicMaterial({ vertexColors: true, fog: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
+attribute vec3 rmT;
+attribute vec3 rmF;
+varying vec3 vRmP, vRmT, vRmN, vRmF;
+varying vec2 vRmUv;`).replace("#include <project_vertex>", `#include <project_vertex>
+vRmP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vRmT = (modelMatrix * vec4(rmT, 0.0)).xyz;
+vRmN = (modelMatrix * vec4(normal, 0.0)).xyz;
+vRmF = rmF;
+vRmUv = uv;`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vRmP, vRmT, vRmN, vRmF;
+varying vec2 vRmUv;
+${roomGlsl(th)}`).replace("#include <color_fragment>", `#include <color_fragment>
+{
+  float W = max(length(vRmT), 1e-3);
+  vec3 Tu = vRmT / W, N = normalize(vRmN), Tv = normalize(cross(N, Tu)), V = normalize(cameraPosition - vRmP), R = -V;
+  vec3 d = vec3(dot(R, Tu), dot(R, Tv), -dot(R, N));
+  vec3 p0 = vec3(vRmUv.x * W, vRmUv.y * vRmF.x, 0.0);
+  vec2 org = vRmP.xz - Tu.xz * vRmUv.x * W;
+  float sd = fract(dot(floor(org * 0.5), vec2(0.1371, 0.0713)));
+  vec3 col = rmRoom(p0, d, W, vRmF.x, vRmF.y, vRmF.z, diffuseColor.rgb, sd);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+  col = mix(col * 0.9, vec3(0.6, 0.68, 0.78), 0.06 + 0.6 * fres);
+  float e = min(min(vRmUv.x, 1.0 - vRmUv.x) * W, min(vRmUv.y, 1.0 - vRmUv.y) * vRmF.x);
+  col *= mix(0.55, 1.0, smoothstep(0.0, 0.08, e));
+  diffuseColor.rgb = col;
+}`);
+  };
+  m.customProgramCacheKey = () => "room-" + name;
+  ROOM_MATS[name] = m;
+  return m;
+}
+/* the pane's width direction (as long as the pane is wide) and its height + how far the room's floor sits below it and its ceiling
+   above it, worked out from the pane's corners once it's in place */
+function addRoomAttrs(g, yb, yt) {
+  const p = g.attributes.position, n = p.count;
+  const tx = p.getX(2) - p.getX(0), ty = p.getY(2) - p.getY(0), tz = p.getZ(2) - p.getZ(0);
+  const H3 = Math.hypot(p.getX(0) - p.getX(1), p.getY(0) - p.getY(1), p.getZ(0) - p.getZ(1));
+  const T3 = new Float32Array(n * 3), F3 = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    T3.set([tx, ty, tz], i * 3);
+    F3.set([H3, yb, yt], i * 3);
+  }
+  g.setAttribute("rmT", new THREE15.BufferAttribute(T3, 3));
+  g.setAttribute("rmF", new THREE15.BufferAttribute(F3, 3));
+}
+/* a window with a business's room behind it, laid just outside an existing glass pane (facing +z, turned by ry) */
+function roomPane(acc, M2, theme, w2, h, x, y, z, ry, accent, yb = 0.9, yt = 0.9) {
+  push2(acc, "room:" + theme, new THREE15.PlaneGeometry(w2, h), accent, M2, x, y, z, 0, ry, 0);
+  const L = acc["room:" + theme];
+  addRoomAttrs(L[L.length - 1], yb, yt);
+}
+function roomPane2(A, theme, w2, h, x, y, z, ry, accent, yb = 0.9, yt = 0.9) {
+  put2(A, "room:" + theme, new THREE15.PlaneGeometry(w2, h), accent, x, y, z, 0, ry, 0);
+  const L = A["room:" + theme];
+  addRoomAttrs(L[L.length - 1], yb, yt);
+}
+
 function push2(acc, key2, geo4, color2, M2, px, py, pz, rx = 0, ry = 0, rz = 0) {
   let g = geo4.index ? geo4.toNonIndexed() : geo4.clone();
   if (geo4.index) geo4.dispose();
@@ -24427,16 +24791,21 @@ function restaurant(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY =
   }
   if (full) {
     if (!inside) B(acc, "solid", M2, W3 + 0.1, 0.5, D + 0.1, 0, 0.25, 0, b.base);
+    const rth = kind === "babka" || kind === "c258" ? "shop" : "food";
     if (!inside) {
       B(acc, "solid", M2, W3 * 0.86, 2, 0.12, 0, 1.9, D / 2 + 0.02, b.glass);
+      roomPane(acc, M2, rth, W3 * 0.86, 2, 0, 1.9, D / 2 + 0.085, 0, b.band, 0.9, 1.3);
       for (let k = -3; k <= 3; k++) B(acc, "solid", M2, 0.12, 2.1, 0.16, k * W3 * 0.12, 1.9, D / 2 + 0.05, "#d9d6d0");
     } else {
       const dc = W3 * 0.32, gl2 = dc - 0.85 - 0.4 - -W3 * 0.43;
       B(acc, "solid", M2, gl2, 2, 0.12, -W3 * 0.43 + gl2 / 2, 1.9, D / 2 + 0.02, b.glass);
+      roomPane(acc, M2, rth, gl2, 2, -W3 * 0.43 + gl2 / 2, 1.9, D / 2 + 0.085, 0, b.band, 0.9, 1.3);
       for (const x of [dc - 0.9, dc + 0.9]) B(acc, "solid", M2, 0.14, 2.45, 0.2, x, 1.22 + 0.3, D / 2 + 0.05, "#d9d6d0");
     }
     B(acc, "solid", M2, 0.12, 2, D * 0.6, W3 / 2 + 0.02, 1.9, 0, b.glass);
     B(acc, "solid", M2, 0.12, 2, D * 0.6, -W3 / 2 - 0.02, 1.9, 0, b.glass);
+    roomPane(acc, M2, rth, D * 0.6, 2, W3 / 2 + 0.085, 1.9, 0, Math.PI / 2, b.band, 0.9, 1.3);
+    roomPane(acc, M2, rth, D * 0.6, 2, -W3 / 2 - 0.085, 1.9, 0, -Math.PI / 2, b.band, 0.9, 1.3);
     if (!inside) B(acc, "solid", M2, 1.4, 2.4, 0.14, W3 * 0.32, 1.2, D / 2 + 0.06, b.door);
     if (kind === "pizza") {
       for (let k = 0; k < 9; k++) AW2(acc, M2, W3 / 9 - 0.05, 0.25, 1.2, -W3 / 2 + (k + 0.5) * W3 / 9, 3.3, D / 2 + 0.6, k % 2 ? "#ffffff" : b.trim);
@@ -24543,6 +24912,7 @@ function storefront(acc, M2, kind, x0, fz, uw = 9, H3 = 4) {
   B(acc, "solid", M2, uw + 0.1, 0.12, 0.36, x0, sy - 0.6, fz + 0.18, b.trim);
   PL(acc, sign2, M2, sw, sw / 4, x0, sy, fz + 0.33);
   B(acc, "solid", M2, uw * 0.84, 2.1, 0.08, x0, 1.3, fz + 0.04, b.glass);
+  roomPane(acc, M2, kind === "babka" || kind === "c258" ? "shop" : "food", uw * 0.84, 2.1, x0, 1.3, fz + 0.085, 0, b.band, 0.25, Math.max(0.8, H3 - 2.4));
   for (let k = -2; k <= 2; k++) B(acc, "solid", M2, 0.1, 2.2, 0.12, x0 + k * uw * 0.2, 1.3, fz + 0.06, "#d9d6d0");
   B(acc, "solid", M2, 1.3, 2.3, 0.12, x0 + uw * 0.3, 1.15, fz + 0.08, b.door);
   B(acc, "glow", M2, uw * 0.6, 0.18, 0.06, x0 - uw * 0.1, 2.2, fz + 0.09, b.window);
@@ -25099,9 +25469,13 @@ function bankBuilding(acc, M2, L, b) {
   PL(acc, "bank" + b, M2, 5.2, 1.3, 0, 4.5, L.vz + L.vw / 2 + 0.03);
   for (const sx of [-1, 1]) for (let x = dw / 2 + 2; x < W3 / 2 - 1.2; x += 3.2) {
     B(acc, "glow", M2, 1.6, 3.4, 0.06, sx * x, 2.5, F3 + 0.03, "#2a3a4c");
+    roomPane(acc, M2, "bank", 1.6, 3.4, sx * x, 2.5, F3 + 0.065, 0, trim, 0.8, 0.8);
     B(acc, "solid", M2, 2, 0.25, 0.3, sx * x, 4.35, F3 + 0.12, trim);
   }
-  for (const sx of [-1, 1]) for (let z = L.cz + 1; z < F3 - 1.5; z += 3.2) B(acc, "glow", M2, 0.06, 3.4, 1.6, sx * (W3 / 2 + 0.03), 2.5, z, "#2a3a4c");
+  for (const sx of [-1, 1]) for (let z = L.cz + 1; z < F3 - 1.5; z += 3.2) {
+    B(acc, "glow", M2, 0.06, 3.4, 1.6, sx * (W3 / 2 + 0.03), 2.5, z, "#2a3a4c");
+    roomPane(acc, M2, "bank", 1.6, 3.4, sx * (W3 / 2 + 0.065), 2.5, z, sx * Math.PI / 2, trim, 0.8, 0.8);
+  }
   for (let x = -W3 / 2 + 3; x < W3 / 2 - 2; x += 5) for (let z = -F3 + 2.5; z < F3 - 1; z += 4.5) B(acc, "glow", M2, 1.6, 0.06, 1.6, x, H3 - 0.1, z, "#fff3d6");
   const [kx2, kz, kw, kd] = L.counter;
   B(acc, "solid", M2, kw, 1.1, kd, kx2, 0.55, kz, "#5b3a22");
@@ -25286,6 +25660,7 @@ function policeStation(acc, M2, W3 = 16, D = 11) {
     const x = -W3 / 2 + 1.8 + k * (W3 - 3.6) / 4;
     if (fl < 3 && Math.abs(x) < 2) continue;
     B(acc, "glow", M2, 1.5, 1.3, 0.04, x, fl, D / 2 + 0.01, "#bcd3ea");
+    roomPane(acc, M2, "bank", 1.5, 1.3, x, fl, D / 2 + 0.034, 0, "#123a8c", 0.95, 0.9);
     B(acc, "solid", M2, 1.6, 0.1, 0.1, x, fl - 0.72, D / 2 + 0.05, "#c3c7cc");
   }
   B(acc, "solid", M2, 3.4, 2.9, 0.2, 0, 1.45, D / 2 + 0.06, BL);
@@ -25370,6 +25745,7 @@ function store32Entrance(acc, M2, chain) {
   B(acc, "solid", M2, 3.4, 3.3, 0.35, 0, 1.65, -0.05, NAVY);
   B(acc, "glow", M2, 1.2, 2.5, 0.05, -0.62, 1.27, 0.15, "#d9efff");
   B(acc, "glow", M2, 1.2, 2.5, 0.05, 0.62, 1.27, 0.15, "#d9efff");
+  for (const x of [-0.62, 0.62]) roomPane(acc, M2, "shop", 1.2, 2.5, x, 1.27, 0.178, 0, ORG, 0.02, 2.4);
   B(acc, "solid", M2, 0.06, 2.55, 0.08, 0, 1.27, 0.17, "#c9ced6");
   for (const x of [-0.12, 0.12]) B(acc, "solid", M2, 0.04, 0.5, 0.06, x, 1.15, 0.22, "#e8e8e8");
   B(acc, "solid", M2, 2.6, 0.06, 0.06, 0, 2.55, 0.17, "#c9ced6");
@@ -36035,7 +36411,7 @@ var World = class {
       const g = mergeGeometries11(acc[k], false);
       acc[k].forEach((q) => q.dispose());
       if (!g) continue;
-      const m = new THREE33.Mesh(g, PM2[k] || PM2.solid);
+      const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || PM2.solid);
       m.castShadow = k === "solid";
       m.receiveShadow = k === "solid" || k === "floorz";
       this.group.add(m);
@@ -37044,7 +37420,7 @@ var World = class {
         const g = mergeGeometries11(acc[k], false);
         acc[k].forEach((x) => x.dispose());
         if (!g) continue;
-        const m = new THREE33.Mesh(g, PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
+        const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
         m.userData.far = 480;
         m.castShadow = k === "solid";
         m.receiveShadow = k === "solid" || k === "floorz";
@@ -58655,7 +59031,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18k";
+var GAME_VER = "2026.12.18l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
