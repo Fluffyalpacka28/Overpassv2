@@ -44741,6 +44741,17 @@ var Net = class {
   // from = sender's peer id when we are host (guests can only send their own stuff)
   onAsset(d, from) {
     if (!d || typeof d !== "object" || !ASSET_KEYS.includes(d.k)) return;
+    if (d.t === "ar") {
+      /* someone is missing pieces of a model: send them again (mine, or, as host, one I hold for someone else) */
+      const a = d.o === this.myId ? this.mine[d.k] : this.assets.get(String(d.o) + "|" + d.k), c = from ? this.aconns.get(from) : this.ac;
+      if (!a || a.h !== d.h || !c || !c.open || !Array.isArray(d.miss)) return;
+      const CH4 = 16e3, n = Math.max(1, Math.ceil(a.data.length / CH4));
+      for (const i of d.miss.slice(0, 120)) if (i >= 0 && i < n) try {
+        c.send({ t: "ac", o: d.o, k: d.k, h: a.h, m: a.m, i, n, d: a.data.slice(i * CH4, (i + 1) * CH4) });
+      } catch {
+      }
+      return;
+    }
     const o = from || String(d.o || "");
     if (!o || o === this.myId) return;
     const key2 = o + "|" + d.k, m = d.m && typeof d.m === "object" ? d.m : {};
@@ -44764,9 +44775,11 @@ var Net = class {
     if (n < 1 || (d.k === "wo" || d.k === "wi") && n > 40) return;
     let pt = this.partial.get(pk);
     if (!pt) {
-      pt = { n, got: 0, parts: new Array(n) };
+      pt = { n, got: 0, parts: new Array(n), o, k: d.k, h: String(d.h), from };
       this.partial.set(pk, pt);
+      this.repairWatch();
     }
+    pt.t = performance.now();
     if (pt.parts[d.i] == null) {
       pt.parts[d.i] = d.d;
       pt.got++;
@@ -44779,6 +44792,35 @@ var Net = class {
     if (from) {
       for (const [id, c] of this.aconns) if (id !== from && c.open) this.pushAsset(c, o, d.k, a);
     }
+  }
+  /* the relay (and a shaky connection) can lose pieces of a big model (a face scan is hundreds of them): every few seconds,
+     ask for whatever is still missing instead of waiting forever */
+  repairWatch() {
+    if (this.repairT) return;
+    this.repairT = setInterval(() => {
+      if (!this.partial.size) {
+        clearInterval(this.repairT);
+        this.repairT = null;
+        return;
+      }
+      const now = performance.now();
+      for (const [pk, pt] of this.partial) {
+        if (now - (pt.t || 0) < 3500) continue;
+        if (now - (pt.t || 0) > 18e4) {
+          this.partial.delete(pk);
+          continue;
+        }
+        const miss = [];
+        for (let i = 0; i < pt.n && miss.length < 120; i++) if (pt.parts[i] == null) miss.push(i);
+        const c = pt.from ? this.aconns.get(pt.from) : this.ac;
+        if (!miss.length || !c || !c.open) continue;
+        pt.t = now;
+        try {
+          c.send({ t: "ar", o: pt.from ? pt.o : pt.o, k: pt.k, h: pt.h, miss });
+        } catch {
+        }
+      }
+    }, 2e3);
   }
   relay(msg, except) {
     for (const [id, c] of this.aconns) if (id !== except && c.open) try {
@@ -58059,7 +58101,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17y";
+var GAME_VER = "2026.12.17z";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
