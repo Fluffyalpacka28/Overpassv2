@@ -59621,7 +59621,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18s";
+var GAME_VER = "2026.12.18u";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -59858,6 +59858,17 @@ function applyEnv(th, fogNear, fogFar) {
   renderer.setClearColor(th.fog);
 }
 var dynRes = 1;
+function pxRatio() {
+  const hi = S.quality === "high";
+  return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes);
+}
+/* resolution only: skip the shadow map, clouds and room settings, and do nothing if the ratio didn't really change */
+function applyRes() {
+  const r = pxRatio();
+  if (Math.abs(r - renderer.getPixelRatio()) < 0.01) return;
+  renderer.setPixelRatio(r);
+  resize();
+}
 function applyQuality() {
   const hi = S.quality === "high";
   try {
@@ -59866,7 +59877,7 @@ function applyQuality() {
   } catch {
   }
   clouds.setQuality(!hi);
-  renderer.setPixelRatio(Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes));
+  if (Math.abs(pxRatio() - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(pxRatio());
   const ms = hi ? 2048 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
   renderer.shadowMap.enabled = true;
   sun.shadow.mapSize.set(ms, ms);
@@ -59978,22 +59989,46 @@ function gfxGovern() {
     return;
   }
   const fps = W2.realFps || 60, cap2 = S.fpsCap || 60, top = gfxDev ? gfxDev.lvl : 2;
-  const dr = dynRes;
-  const dMin = touchDevice ? 0.55 : 0.66;
-  if (fps < cap2 * 0.86 && dr > dMin) {
-    dynRes = Math.max(dMin, dr - 0.06);
+  /* dynamic resolution. Every change re-creates the screen and the filter's buffers, which is itself a stutter, so it used
+     to make things worse whenever there was a little headroom (a short draw distance): it crept up, ran out of room, dropped,
+     crept up again, hitching each time. Now it moves in a few big steps, needs two slow seconds in a row to drop, ten smooth
+     ones to climb, and remembers a step that didn't hold: going back up to it takes longer each time (up to ~4 min). */
+  const DR = touchDevice ? [1, 0.88, 0.76, 0.64, 0.55] : [1, 0.88, 0.76, 0.66];
+  let di = DR.findIndex((v) => dynRes >= v - 1e-3);
+  if (di < 0) di = DR.length - 1;
+  if (Math.abs(DR[di] - dynRes) > 1e-3) {
+    dynRes = DR[di];
+    applyRes();
+  }
+  const nowS = performance.now() / 1e3;
+  G4.ban = G4.ban || {};
+  if (fps < cap2 * 0.86 && di < DR.length - 1) {
+    G4.dynDn = (G4.dynDn || 0) + 1;
     G4.dynUp = 0;
-    applyQuality();
-    return;
-  }
-  if (fps > cap2 * 0.96 && dr < 1) {
-    G4.dynUp = (G4.dynUp || 0) + 1;
-    if (G4.dynUp >= 4) {
-      dynRes = Math.min(1, dr + 0.03);
-      G4.dynUp = 0;
-      applyQuality();
+    if (G4.dynDn >= 2) {
+      G4.dynDn = 0;
+      if (G4.lastUp && nowS - G4.lastUp.t < 15) {
+        const b = G4.ban[G4.lastUp.i] || { n: 0, until: 0 };
+        b.n++;
+        b.until = nowS + Math.min(240, 20 * 2 ** b.n);
+        G4.ban[G4.lastUp.i] = b;
+      }
+      G4.lastUp = null;
+      dynRes = DR[di + 1];
+      applyRes();
+      return;
     }
-  }
+  } else G4.dynDn = 0;
+  if (fps > cap2 * 0.97 && di > 0) {
+    G4.dynUp = (G4.dynUp || 0) + 1;
+    const b = G4.ban[di - 1];
+    if (G4.dynUp >= 10 && !(b && nowS < b.until)) {
+      dynRes = DR[di - 1];
+      G4.dynUp = 0;
+      G4.lastUp = { i: di - 1, t: nowS };
+      applyRes();
+    }
+  } else G4.dynUp = 0;
   if (fps < cap2 * 0.78) {
     G4.slow++;
     G4.fast = 0;
@@ -60015,11 +60050,14 @@ function gfxGovern() {
     return;
   }
   if (G4.slow >= 6 && S.gfxLvl < GFX.length - 1) {
-    dynRes = 0.9;
+    if (G4.lvlUp && nowS - G4.lvlUp.t < 60) G4.lvlBan = { lvl: G4.lvlUp.lvl, until: nowS + Math.min(900, 120 * 2 ** (G4.lvlBan && G4.lvlBan.lvl === G4.lvlUp.lvl ? ++G4.lvlBan.n : 1)), n: G4.lvlBan && G4.lvlBan.lvl === G4.lvlUp.lvl ? G4.lvlBan.n : 1 };
+    G4.lvlUp = null;
+    dynRes = 0.88;
     setGfx(S.gfxLvl + 1);
     G4.slow = 0;
     G4.cool = 12;
-  } else if (G4.fast >= 120 && S.gfxLvl > top) {
+  } else if (G4.fast >= 120 && S.gfxLvl > top && !(G4.lvlBan && G4.lvlBan.lvl === S.gfxLvl - 1 && nowS < G4.lvlBan.until)) {
+    G4.lvlUp = { lvl: S.gfxLvl - 1, t: nowS };
     setGfx(S.gfxLvl - 1);
     G4.fast = 0;
     G4.cool = 20;
@@ -60957,6 +60995,161 @@ function trafficSetAlpha(car, al) {
   }
   car.mesh.visible = al > 0.01;
 }
+/* ---------- two-wheelers in traffic: motorbikes, bicycles and e-scooters ride along the kerb side of the lane. Hit one and the
+   rider is knocked off (a ragdoll that drops their cash once they stop) and the bike falls over and skids ---------- */
+var RIDER_MAX = 6, _wa22 = [new THREE76.Vector3(), new THREE76.Vector3()];
+function bicycleMesh(col3) {
+  const g = new THREE76.Group(), frame = new THREE76.MeshStandardMaterial({ color: col3, roughness: 0.4, metalness: 0.4 }), black = new THREE76.MeshStandardMaterial({ color: "#1a1b1e", roughness: 0.7 }), steel = new THREE76.MeshStandardMaterial({ color: "#c9ced4", roughness: 0.3, metalness: 0.8 });
+  const tube = (a, b, r, m) => {
+    const A = new THREE76.Vector3(...a), B2 = new THREE76.Vector3(...b), d = B2.clone().sub(A), o = new THREE76.Mesh(new THREE76.CylinderGeometry(r, r, d.length(), 6), m);
+    o.position.copy(A).add(B2).multiplyScalar(0.5);
+    o.quaternion.setFromUnitVectors(new THREE76.Vector3(0, 1, 0), d.normalize());
+    g.add(o);
+  };
+  for (const z of [-0.52, 0.52]) {
+    const w2 = new THREE76.Mesh(new THREE76.TorusGeometry(0.34, 0.025, 6, 22), black);
+    w2.rotation.y = Math.PI / 2;
+    w2.position.set(0, 0.34, z);
+    g.add(w2);
+    const hub = new THREE76.Mesh(new THREE76.CylinderGeometry(0.03, 0.03, 0.08, 8), steel);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.set(0, 0.34, z);
+    g.add(hub);
+    for (let k = 0; k < 3; k++) {
+      const sp = new THREE76.Mesh(new THREE76.BoxGeometry(5e-3, 0.66, 5e-3), steel);
+      sp.position.set(0, 0.34, z);
+      sp.rotation.x = k * Math.PI / 3;
+      g.add(sp);
+    }
+  }
+  const bb = [0, 0.32, 0], seatT = [0, 0.86, -0.18], head = [0, 0.82, 0.38];
+  tube(bb, seatT, 0.022, frame);
+  tube(bb, head, 0.024, frame);
+  tube(seatT, head, 0.02, frame);
+  tube(bb, [0, 0.34, -0.52], 0.016, frame);
+  tube(seatT, [0, 0.34, -0.52], 0.014, frame);
+  tube(head, [0, 0.34, 0.52], 0.018, steel);
+  tube([0, 0.82, 0.38], [0, 1.02, 0.34], 0.016, steel);
+  tube([-0.26, 1.02, 0.34], [0.26, 1.02, 0.34], 0.014, black);
+  const seat = new THREE76.Mesh(new THREE76.BoxGeometry(0.1, 0.04, 0.22), black);
+  seat.position.set(0, 0.9, -0.2);
+  g.add(seat);
+  tube([-0.16, 0.32, 0], [0.16, 0.32, 0], 0.012, steel);
+  return g;
+}
+function scooterMesh(col3) {
+  const g = new THREE76.Group(), body = new THREE76.MeshStandardMaterial({ color: col3, roughness: 0.45, metalness: 0.3 }), black = new THREE76.MeshStandardMaterial({ color: "#16171a", roughness: 0.7 }), steel = new THREE76.MeshStandardMaterial({ color: "#b9bec4", roughness: 0.3, metalness: 0.8 });
+  for (const z of [-0.42, 0.42]) {
+    const w2 = new THREE76.Mesh(new THREE76.CylinderGeometry(0.11, 0.11, 0.05, 16), black);
+    w2.rotation.z = Math.PI / 2;
+    w2.position.set(0, 0.11, z);
+    g.add(w2);
+  }
+  const deck = new THREE76.Mesh(new THREE76.BoxGeometry(0.17, 0.05, 0.78), body);
+  deck.position.set(0, 0.15, 0);
+  g.add(deck);
+  const grip = new THREE76.Mesh(new THREE76.BoxGeometry(0.15, 6e-3, 0.6), black);
+  grip.position.set(0, 0.178, -0.02);
+  g.add(grip);
+  const stem = new THREE76.Mesh(new THREE76.CylinderGeometry(0.022, 0.022, 1.0, 8), steel);
+  stem.position.set(0, 0.62, 0.42);
+  stem.rotation.x = -0.12;
+  g.add(stem);
+  const bar = new THREE76.Mesh(new THREE76.CylinderGeometry(0.016, 0.016, 0.48, 8), black);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.set(0, 1.11, 0.36);
+  g.add(bar);
+  const lamp = new THREE76.Mesh(new THREE76.CircleGeometry(0.03, 10), new THREE76.MeshBasicMaterial({ color: "#fff6d8" }));
+  lamp.position.set(0, 1.02, 0.47);
+  g.add(lamp);
+  return g;
+}
+/* the rider for a bicycle or scooter: a full standing figure posed on it (motorbikes use the usual seated driver) */
+function riderPose(d, kind, ph = 0) {
+  if (!d || !d.leg) return;
+  if (kind === "scooter") {
+    d.leg(0, 0.05, 0.1);
+    d.leg(1, -0.25, 0.25);
+    _wa22[0].set(-0.22, -0.68, 0.4);
+    _wa22[1].set(0.22, -0.68, 0.4);
+  } else {
+    d.leg(0, 1.05 + 0.4 * Math.sin(ph), 1.35 + 0.45 * Math.sin(ph + 1.2));
+    d.leg(1, 1.05 + 0.4 * Math.sin(ph + Math.PI), 1.35 + 0.45 * Math.sin(ph + Math.PI + 1.2));
+    _wa22[0].set(-0.24, -0.5, 0.48);
+    _wa22[1].set(0.24, -0.5, 0.48);
+  }
+  d.setArms && d.setArms(_wa22);
+}
+function makeRiderCar(kind, col3) {
+  const car = new Car(col3, "bike");
+  if (kind !== "moto") {
+    for (const c of car.mesh.children) c.visible = false;
+    const m = kind === "scooter" ? scooterMesh(col3) : bicycleMesh(col3);
+    m.name = "rider-vehicle";
+    car.mesh.add(m);
+    try {
+      const d = buildDriver(PPL.randomLook(), { stand: true }), sh = d.standH || 1.64;
+      d.g.name = "npc-rider";
+      d.g.position.set(0, kind === "scooter" ? 0.18 + sh : 0.92 + 0.06 + sh * 0.47, kind === "scooter" ? -0.05 : -0.16);
+      d.g.rotation.x = kind === "scooter" ? 0.05 : 0.32;
+      riderPose(d, kind, 0);
+      car.mesh.add(d.g);
+      car.rider3 = d;
+    } catch {
+    }
+  }
+  trafficFadePrep(car);
+  if (kind === "moto") trafficDriver(car);
+  car.lamps = kind === "moto" ? addLampGlows2(car) : new THREE76.Group();
+  car.riderKind = kind;
+  return car;
+}
+function riderKnock(a, closing, mine = true) {
+  if (a.fallen) return;
+  const car = a.car, side = Math.random() < 0.5 ? -1 : 1;
+  a.fallen = { t: 0, vx: (player.vx || 0) * 0.55 + car.vx * 0.3, vz: (player.vz || 0) * 0.55 + car.vz * 0.3, side };
+  a.speed = 0;
+  /* whoever was riding comes off as a ragdoll */
+  let look = null;
+  if (car.rider3) {
+    car.rider3.g.visible = false;
+    look = car.rider3.look || null;
+  }
+  if (car.drv3) car.drv3.g.visible = false;
+  try {
+    pedestrians._ragdoll({ x: car.x, z: car.z, y: car.y || 0, look: look || PPL.randomLook(), dog: null }, { vx: (player.vx || 0) * 0.9 + car.vx * 0.2, vz: (player.vz || 0) * 0.9 + car.vz * 0.2 });
+  } catch {
+  }
+  try {
+    Audio2.thud(Math.min(1.2, closing / 10));
+    pedestrians.voice && pedestrians.voice(Math.random() < 0.5 ? "m" : "f", 1);
+  } catch {
+  }
+  if (mine) {
+    try {
+      police.crime("ped");
+    } catch {
+    }
+    camShake = Math.max(camShake, Math.min(0.35, closing * 0.02));
+  }
+}
+function riderFallStep(a, dt) {
+  const F3 = a.fallen, car = a.car;
+  F3.t += dt;
+  car.x += F3.vx * dt;
+  car.z += F3.vz * dt;
+  const fr = Math.exp(-dt * 2.2);
+  F3.vx *= fr;
+  F3.vz *= fr;
+  car.roll += (F3.side * 1.42 - car.roll) * Math.min(1, dt * 7);
+  car.pitch *= Math.exp(-dt * 4);
+  const gy = world.heightAt(car.x, car.z);
+  car.y = (Number.isFinite(gy) ? gy : car.y) + 0.06;
+  car.vx = F3.vx;
+  car.vz = F3.vz;
+  car.sync(dt, 0, 0);
+  if (F3.t > 20) a.doomed = true;
+}
 function trafficDriver(car) {
   const model2 = car.mesh.userData.model || car.model, cfg = cockpitFor(model2);
   if (cfg && !NO_DRIVER.has(model2)) try {
@@ -61017,6 +61210,15 @@ function trafficDriver(car) {
 function dropTrafficDriver(car) {
   const g = car.mesh.getObjectByName("npc-driver");
   if (g && g.parent) g.parent.remove(g);
+  const rg2 = car.mesh.getObjectByName("npc-rider");
+  if (rg2 && rg2.parent) rg2.parent.remove(rg2);
+  if (car.rider3) {
+    try {
+      car.rider3.dispose();
+    } catch {
+    }
+    car.rider3 = null;
+  }
   if (car.drv3) {
     try {
       car.drv3.dispose();
@@ -61421,6 +61623,27 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
         d0 = len - d0;
       }
     }
+    /* a quarter of new traffic on ordinary streets is a bike, a bicycle or an e-scooter */
+    if (!/^(motorway|trunk)$/.test(seg.type || "") && W2.traffic.filter((t2) => t2.rider).length < RIDER_MAX && Math.random() < 0.28) {
+      const r = Math.random(), kind = r < 0.35 ? "moto" : r < 0.72 ? "bicycle" : "scooter", col3 = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
+      const car = makeRiderCar(kind, col3);
+      const a = { car, d: d0, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: kind === "moto" ? 200 : kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0 };
+      setTrafficSeg(a, seg, dir);
+      a.cruise = kind === "moto" ? Math.min(trafficCruise(seg), 16) : kind === "bicycle" ? 4.5 + Math.random() * 1.5 : 5.5 + Math.random();
+      a.speed = a.cruise * 0.8;
+      a.laneCur = a.lane;
+      car.yaw = Math.atan2(a.dx, a.dz);
+      car.pitch = 0;
+      car.roll = 0;
+      car.y = seg.bridge ? seg.y0 : world.heightAt(x, z);
+      car.x = x;
+      car.z = z;
+      car.sync(0);
+      trafficSetAlpha(car, 0);
+      scene.add(car.mesh);
+      W2.traffic.push(a);
+      return;
+    }
     const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), model2 = drug ? "van" : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
     const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model2);
@@ -61591,11 +61814,14 @@ function guestNpcStep(dt) {
       const [x, z] = world.proj(la, lo);
       let m = mcars.get(id);
       if (!m) {
-        const model2 = mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
-        trafficFadePrep(car);
-        trafficDriver(car);
-        car.lamps = addLampGlows2(car);
-        if (mi >= 100) try {
+        const rk = mi === 200 ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
+        const model2 = mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
+        if (!rk) {
+          trafficFadePrep(car);
+          trafficDriver(car);
+          car.lamps = addLampGlows2(car);
+        }
+        if (mi >= 100 && mi < 200) try {
           dressBig(car.mesh, mi === 100 ? "bus" : "semi", "", 7);
         } catch {
         }
@@ -61785,6 +62011,10 @@ function updateTraffic(dt) {
     }
     trafficSetAlpha(car, a.alpha);
     car.lamps.visible = (W2.lamp || 0) > 0.05 && a.alpha > 0.6;
+    if (a.fallen) {
+      riderFallStep(a, dt);
+      continue;
+    }
     let target = a.cruise;
     const reach = 10 + a.speed * 0.9;
     if (a.scared > 0) {
@@ -61946,7 +62176,7 @@ function updateTraffic(dt) {
       }
     }
     const s = a.seg, sx = a.dir > 0 ? s.x0 : s.x1, sz = a.dir > 0 ? s.z0 : s.z1;
-    const laneT = a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
+    const laneT = a.rider && a.rider !== "moto" ? Math.max(a.lane, (a.seg.hw || 3) - 0.9) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
     a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
     const sd = W2.lht ? -1 : 1, lc = a.laneCur * sd;
     const x = sx + a.dx * a.d - a.dz * lc, z = sz + a.dz * a.d + a.dx * lc, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
@@ -61968,6 +62198,38 @@ function updateTraffic(dt) {
     car.vz = Math.cos(car.yaw) * a.speed;
     car.sync(dt, a.speed, 0);
     if (car.drv3 && near < 90) driverArms(car.drv3, car.steer || 0);
+    if (car.rider3 && near < 70) {
+      a.ped = (a.ped || 0) + a.speed * dt * 1.7;
+      riderPose(car.rider3, a.rider, a.ped);
+      car.roll = -(car.steer || 0) * 0.35 * Math.min(1, a.speed / 5);
+    }
+    if (a.rider) {
+      /* a two-wheeler is small: any real knock sends the rider flying */
+      const px2 = player.x - x, pz2 = player.z - z, pd2 = Math.hypot(px2, pz2);
+      if (!ride?.riding && !foot && pd2 < 1.9 && Math.abs((player.y || 0) - y) < 2) {
+        const nx = px2 / (pd2 || 1), nz = pz2 / (pd2 || 1), closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
+        if (closing > 1.2 || Math.abs(player.speed || 0) > 3) riderKnock(a, Math.max(closing, Math.abs(player.speed || 0)));
+        else {
+          player.x += nx * (1.9 - pd2);
+          player.z += nz * (1.9 - pd2);
+        }
+      }
+      if (foot) footCarHit(x, z, y, car.yaw, a.speed, 0.5, 1.1, () => {
+        a.speed *= 0.3;
+      });
+      /* your guests can knock riders off too */
+      if (!a.fallen) for (const [rid, r] of W2.remotes) {
+        if (net.players.get(rid)?.rd) continue;
+        const rx = r.x - x, rz = r.z - z, rd = Math.hypot(rx, rz);
+        if (rd >= 2 || Math.abs((r.car.y || 0) - y) > 2) continue;
+        const rsp = net.players.get(rid)?.speed || 0;
+        if (Math.abs(rsp) > 3) {
+          riderKnock(a, Math.abs(rsp), false);
+          break;
+        }
+      }
+      continue;
+    }
     const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
     if (!ride?.riding && pd < 3.2 && pd > 0.01 && (player.y || 0) - y < 1.55 && (player.y || 0) - y > -2.5) {
       const nx = px / pd, nz = pz / pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
