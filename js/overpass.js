@@ -38844,9 +38844,46 @@ var World = class {
       const bb = bbOf(poly);
       this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, tile: t2.key }, t2);
     };
+    /* where a business stands: on the HIGHEST ground under it (so its front never sinks into a slope), with a concrete
+       foundation filling the gap down to the low side */
     const baseAt = (pts) => {
-      let b = 1e9;
-      for (const [x, z] of pts) b = Math.min(b, this.elev.at(x, z));
+      let lo = 1e9, hi = -1e9;
+      const n = pts.length;
+      let mx = 0, mz = 0;
+      for (const [x, z] of pts) {
+        mx += x / n;
+        mz += z / n;
+      }
+      const sample = (x, z) => {
+        const e = this.elev.at(x, z);
+        lo = Math.min(lo, e);
+        hi = Math.max(hi, e);
+      };
+      for (let i = 0; i < n; i++) {
+        const [x, z] = pts[i];
+        sample(x, z);
+        sample((x + mx) / 2, (z + mz) / 2);
+        if (n > 2) {
+          const [x2, z2] = pts[(i + 1) % n];
+          sample((x + x2) / 2, (z + z2) / 2);
+        }
+      }
+      if (n < 3 || !(hi - lo > 0.35)) return lo;
+      const b = Math.min(hi, lo + 4.5);
+      try {
+        const yw = typeof yaw === "number" ? yaw : 0, c = Math.cos(yw), sn = Math.sin(yw);
+        let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+        for (const [x, z] of pts) {
+          const dx = x - mx, dz = z - mz, u = dx * c - dz * sn, v = dx * sn + dz * c;
+          u0 = Math.min(u0, u);
+          u1 = Math.max(u1, u);
+          v0 = Math.min(v0, v);
+          v1 = Math.max(v1, v);
+        }
+        const w2 = u1 - u0, d = v1 - v0, ox = (u0 + u1) / 2, oz = (v0 + v1) / 2, y0 = lo - 0.6, y1 = b - 0.02;
+        if (w2 > 1 && d > 1 && w2 < 200 && d < 200) push2(acc, "solid", new THREE33.BoxGeometry(w2 + 0.3, y1 - y0, d + 0.3), "#8f8b84", new THREE33.Matrix4().makeRotationY(yw).setPosition(mx, 0, mz), ox, (y0 + y1) / 2, oz);
+      } catch {
+      }
       return b;
     };
     let cx, cz, yaw, r, gasShop = null;
@@ -46688,6 +46725,7 @@ var VRRig = class {
         h.pinch = Math.max(0, Math.min(1, (0.055 - d("thumb-tip", "index-finger-tip")) / 0.035));
         const fist = (d("middle-finger-tip", "wrist") + d("ring-finger-tip", "wrist") + d("pinky-finger-tip", "wrist")) / 3;
         h.fist = Math.max(0, Math.min(1, (0.15 - fist) / 0.04));
+        h.gun = h.fist > 0.55 && d("index-finger-tip", "wrist") > 0.135 && h.pinch < 0.3;
         const S2 = h.skel;
         if (!S2) continue;
         JOINTS.forEach((n, i) => {
@@ -59197,7 +59235,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18m";
+var GAME_VER = "2026.12.18n";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -72101,12 +72139,52 @@ function footEnter(force, anim = !force) {
   hudMsg("BACK IN THE CAR", 1e3);
   if (!vr.presenting) shutDoor();
 }
+var _fgA = new THREE76.Vector3(), _fgB = new THREE76.Vector3();
 function footStep(dt, v) {
   const dz2 = (q) => Math.abs(q) < 0.18 ? 0 : (q - Math.sign(q) * 0.18) / 0.82;
   const tr = dz2(v.rx);
   if (tr) foot.yaw -= tr * 2.1 * dt;
   camera.getWorldDirection(_fd);
-  footMove(dt, dz2(v.lx), -dz2(v.ly), Math.atan2(_fd.x, _fd.z), v.trigL > 0.4 ? 3.6 : 1.6);
+  let mx = dz2(v.lx), my = -dz2(v.ly), hd = Math.atan2(_fd.x, _fd.z), fast = v.trigL > 0.4;
+  /* hand tracking, no controllers: make a finger gun (index out, other fingers curled) and you walk the way it points */
+  if (!mx && !my && !W2.swingP) for (const hh of vr.hands || []) {
+    hh.gunK = Math.max(0, Math.min(1, (hh.gunK || 0) + (hh.tracked && hh.gun ? dt * 5 : -dt * 8)));
+    if (hh.gunK < 0.6 || my) continue;
+    const J = hh.hand && hh.hand.joints;
+    if (!J || !J["wrist"] || !J["index-finger-tip"]) continue;
+    J["wrist"].getWorldPosition(_fgA);
+    J["index-finger-tip"].getWorldPosition(_fgB);
+    const dx = _fgB.x - _fgA.x, dzz = _fgB.z - _fgA.z;
+    if (Math.hypot(dx, dzz) < 0.06) continue;
+    hd = Math.atan2(dx, dzz);
+    my = 1;
+  }
+  /* on the swing with bare hands: hold a finger gun for a second to hop off */
+  if (W2.swingP && vr.presenting) {
+    const g = (vr.hands || []).some((hh) => hh.tracked && hh.gun);
+    W2.swingGunT = g ? (W2.swingGunT || 0) + dt : 0;
+    if (W2.swingGunT > 1 && W2.swingP.t > 1) {
+      W2.swingGunT = 0;
+      swingEnd();
+    }
+  }
+  /* grab a swing's chain to sit down on it */
+  if (!W2.swingP && vr.presenting) {
+    const S2 = swingNear();
+    if (S2) for (const hh of vr.hands || []) {
+      if (!hh.src || !vr.squeezing(hh) || hh.grabbed || hh.phone) continue;
+      vr.palmPos ? vr.palmPos(hh, _fgA) : hh.grip.getWorldPosition(_fgA);
+      if (Math.hypot(_fgA.x - S2.px, _fgA.z - S2.pz) < 0.75 && _fgA.y < S2.py && _fgA.y > S2.py - S2.L - 0.3) {
+        swingStart();
+        try {
+          vr.pulse(0.5, 60);
+        } catch {
+        }
+        break;
+      }
+    }
+  }
+  footMove(dt, mx, my, hd, fast ? 3.6 : 1.6);
   vrHoldStep();
   try {
     vrGunStep(dt, v);
@@ -77869,6 +77947,24 @@ function footBody(dt) {
     d.g.rotation.set(-lie * Math.PI / 2 * 0.95, h + (foot.roll || 0), 0, "YXZ");
     d.g.position.y = foot.y + foot.jy + (d.standH || 1.64) * (1 - lie) + 0.18 * lie;
   } else foot.roll = 0;
+  if (W2.swingP && W2.swingP.sy != null) {
+    /* sitting on the swing: hips on the seat, thighs out over its front edge, shins hanging and kicking (out on the way
+       forward, tucked on the way back), hands up holding the chains, leaning back a little with the swing */
+    const P = W2.swingP, vel = P.amp * Math.cos(P.ph), kick = Math.max(-0.5, Math.min(0.55, vel * 0.9));
+    try {
+      if (d.leg) {
+        d.leg(0, Math.PI / 2 * 0.9, Math.PI / 2 * 0.95 - kick);
+        d.leg(1, Math.PI / 2 * 0.9, Math.PI / 2 * 0.95 - kick);
+      }
+      _wa2[0].set(-0.21, -0.02, 0.1);
+      _wa2[1].set(0.21, -0.02, 0.1);
+      d.setArms(_wa2);
+    } catch {
+    }
+    const fx = Math.sin(h), fz = Math.cos(h), hipDrop = (d.standH || 1.64) * 0.47;
+    d.g.position.set(P.sx - fx * 0.06, P.sy + 0.06 + hipDrop, P.sz - fz * 0.06);
+    d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
+  }
 }
 BS("68 Wicdonalds");
 var WIC_MENU = [
@@ -80410,6 +80506,7 @@ function ensureCockpit() {
   if (vr.presenting && cockpit && want) vr.attach(player.mesh, cockpit.eye);
   if (vr.presenting && foot) {
     if (W2.flight) vr.place(scene, W2.flight.eye[0], W2.flight.eye[1], W2.flight.eye[2], 0);
+    else if (W2.swingP && W2.swingP.sy != null) vr.place(scene, W2.swingP.sx, W2.swingP.sy + 0.8, W2.swingP.sz, foot.yaw);
     else vr.place(scene, foot.x, foot.y + FOOT_EYE, foot.z, foot.yaw);
   }
   return want;
@@ -89547,11 +89644,15 @@ function swingRide(dt, mx, my) {
   const sx = S2.px - fx * S2.L * Math.sin(th), sz = S2.pz - fz * S2.L * Math.sin(th), sy = S2.py - S2.L * Math.cos(th);
   foot.x = sx;
   foot.z = sz;
-  foot.y = sy - 0.5;
+  foot.y = vr.presenting ? sy + 0.8 - FOOT_EYE : sy - 0.5;
+  P.sx = sx;
+  P.sy = sy;
+  P.sz = sz;
+  P.th = th;
   foot.yaw = foot.body = S2.ry + Math.PI;
   foot.dir = null;
   foot.sp = 0;
-  foot.crouch = 0.45;
+  foot.crouch = 0;
   foot.jy = 0;
   if (Math.abs(mx) > 0.75 && P.t > 0.6) swingEnd();
 }
