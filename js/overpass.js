@@ -19823,7 +19823,8 @@ function transitStop(kind, name, len) {
       box2(A, "glow", 0.25, 0.12, 0.6, w2 - 0.55, h + 4.15, z, "#fff2d0");
     }
   } else shelter(0);
-  cylY(A, "solid", 0.06, 2.8, w2 - 0.3, h + 1.4, train ? 0 : 2.6, "#3a3d42", 8);
+  cylY(A, "solid", 0.06, 2.3, w2 - 0.3, h + 1.15, train ? 0 : 2.6, "#3a3d42", 8);
+  box2(A, "solid", 0.06, 0.6, 2.26, w2 - 0.3, h + 2.55, train ? 0 : 2.6, "#3a3d42");
   const g = build(A), nm = name || (train ? "Station" : "Tram stop");
   const tx2 = textSign("stop:" + kind + ":" + nm, nm, train ? "🚆 TRAINS" : "🚋 TRAMS", train ? "#1d3f7a" : "#0a6b4a", "#ffffff", "#ffffff", 512, 128);
   for (const ry of [-Math.PI / 2, Math.PI / 2]) g.add(sign(tx2, 2.2, 0.55, w2 - 0.3 + (ry > 0 ? 0.04 : -0.04), h + 2.55, train ? 0 : 2.6, ry));
@@ -37265,9 +37266,12 @@ var World = class {
       if (px == null) continue;
       const gy = this.elev.at(px, pz);
       {
-        const g = new THREE33.CylinderGeometry(0.05, 0.06, 3.5, 6);
-        g.translate(px, gy + 1.75, pz);
+        const g = new THREE33.CylinderGeometry(0.05, 0.06, 2.87, 6);
+        g.translate(px, gy + 1.435, pz);
         poles.push(g);
+        const br = new THREE33.CylinderGeometry(0.03, 0.03, 0.08, 6);
+        br.translate(px, gy + 3.16, pz);
+        poles.push(br);
       }
       [[na, A, 3], [nb, B2, 3.32]].forEach(([n, D, h]) => {
         const i = slot.get(n);
@@ -43024,7 +43028,13 @@ function setSubKit(mesh, on) {
 function animSubKit(mesh, dt, speed, pitch, lamps) {
   const ud = mesh.userData;
   if (!ud.subKit) return;
-  ud.subProp.rotation.z += dt * (2 + Math.abs(speed) * 2.2) * Math.sign(speed || 1);
+  /* spins only while the car is moving (faster the faster you go), and winds down to a stop when you stop */
+  {
+    const want = Math.abs(speed) > 0.4 ? (1.5 + Math.abs(speed) * 2.2) * Math.sign(speed) : 0;
+    ud.propW = (ud.propW || 0) + (want - (ud.propW || 0)) * Math.min(1, dt * (want ? 3 : 1.6));
+    if (Math.abs(ud.propW) < 0.05 && !want) ud.propW = 0;
+    ud.subProp.rotation.z += dt * ud.propW;
+  }
   for (const p of ud.subPlanes) p.rotation.x += (-pitch * 0.45 - p.rotation.x) * Math.min(1, dt * 6);
   mats7().lens.emissiveIntensity = lamps ? 2.4 : 0.2;
 }
@@ -58403,7 +58413,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18h";
+var GAME_VER = "2026.12.18i";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
