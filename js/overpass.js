@@ -19584,6 +19584,7 @@ function terminalInterior(name) {
   box2(A, "solid", (W3 - 4) / 2, H3, T3, (W3 + 4) / 4, H3 / 2, T3 / 2, "#e4e1da");
   box2(A, "solid", 4, H3 - 3.4, T3, 0, 3.4 + (H3 - 3.4) / 2, T3 / 2, "#e4e1da");
   box2(A, "glow", 4, 3.4, 0.05, 0, 1.7, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 4, 3.4, 0, 1.7, -0.01, Math.PI, "#ffffff", 0.02, 1);
   for (const x of [-2, 0, 2]) box2(A, "solid", 0.1, 3.4, 0.12, x, 1.7, 0.05, "#9aa3ad");
   for (const sx of [-1, 1]) box2(A, "solid", T3, H3, D, sx * (W3 / 2 + T3 / 2), H3 / 2, -D / 2, "#e4e1da");
   box2(A, "solid", W3, 0.6, T3, 0, 0.3, -D - T3 / 2, "#6d7680");
@@ -20050,6 +20051,8 @@ function goodbuyInterior() {
   box2(A, "solid", (W3 - 3) / 2, H3, 0.4, (W3 + 3) / 4, H3 / 2, 0.2, "#0a3d9c");
   box2(A, "solid", 3, H3 - 2.6, 0.4, 0, 2.6 + (H3 - 2.6) / 2, 0.2, "#0a3d9c");
   box2(A, "glow", 3, 2.6, 0.05, 0, 1.3, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 3, 2.6, 0, 1.3, -0.01, Math.PI, "#ffffff", 0.02, 1);
+  outWindows2(A, W3, D, H3, 4.6, 6.2, 6, -4);
   for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#eceef1");
   box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#eceef1");
   box2(A, "solid", W3, 1.2, 0.1, 0, H3 - 0.6, -D + 0.06, "#0a3d9c");
@@ -20179,6 +20182,12 @@ function dispoInterior(name) {
   box2(A, "solid", (W3 - 2) / 2, H3, 0.4, (W3 + 2) / 4, H3 / 2, 0.2, "#1c3a2a");
   box2(A, "solid", 2, H3 - 2.4, 0.4, 0, 2.4 + (H3 - 2.4) / 2, 0.2, "#1c3a2a");
   box2(A, "glow", 2, 2.4, 0.05, 0, 1.2, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 2, 2.4, 0, 1.2, -0.01, Math.PI, "#ffffff", 0.02, 1);
+  for (const x of [-3.2, 3.2]) {
+    box2(A, "solid", 2.6, 1.8, 0.04, x, 1.5, -0.01, "#3a2a1c");
+    roomPane2(A, "out", 2.4, 1.6, x, 1.5, -0.04, Math.PI, "#ffffff", 0.7, 1);
+  }
+  outWindows2(A, W3, D, H3, 2.8, 3.8, 5, -3.5);
   for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#e8e2d4");
   box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#2c4a38");
   /* plants on the back wall, a lit menu board */
@@ -20230,6 +20239,7 @@ function mallInterior(name, n) {
   box2(A, "solid", (W3 - 6) / 2, H3, 0.4, (W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
   box2(A, "solid", 6, H3 - 3.4, 0.4, 0, 3.4 + (H3 - 3.4) / 2, 0.2, "#ece9e2");
   box2(A, "glow", 6, 3.4, 0.05, 0, 1.7, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 6, 3.4, 0, 1.7, -0.01, Math.PI, "#ffffff", 0.02, 1.5);
   for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#ece9e2");
   box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#ece9e2");
   const signs = [];
@@ -24326,8 +24336,9 @@ var _p2 = new THREE15.Vector3();
 /* ---------- faux interiors for the enterable businesses' windows: each pane shows that business's own room in perspective (and
    with depth layers in front of the back wall), lit from inside. Six looks: fast food, corner shop / supermarket, electronics,
    dispensary, mall, bank / police ---------- */
-var ROOM_THEMES = { food: 0, shop: 1, tech: 2, dispo: 3, mall: 4, bank: 5 };
-var ROOM_DP = [7, 8, 10, 7, 16, 8];
+var ROOM_THEMES = { food: 0, shop: 1, tech: 2, dispo: 3, mall: 4, bank: 5, home: 6, out: 7 };
+var ROOM_DP = [7, 8, 10, 7, 16, 8, 4.2, 1];
+var ROOM_NIGHT = { value: 0 };
 function roomGlsl(th) {
   const DP = ROOM_DP[th].toFixed(1);
   const common = `
@@ -24572,8 +24583,115 @@ vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
   return vec4(0.0);
 }
 #define RM_L1 0.55
-#define RM_L2 0.2`
+#define RM_L2 0.2`,
+    /* 6 a home: wallpaper, pictures, a sofa and lamp, curtains at the sides of the window */ `
+vec3 rmBack(vec2 p, float W, vec3 acc, float sd) {
+  vec3 wp = mix(vec3(0.86, 0.8, 0.68), vec3(0.72, 0.8, 0.76), rmH1(vec2(sd, 4.0)));
+  vec3 c = wp * (0.94 + 0.06 * step(0.5, fract(p.x * 3.0)));
+  if (p.y < 0.12) c = vec3(0.95);
+  float f = fract(p.x / 2.6 + sd);
+  if (p.y > 1.35 && p.y < 1.95 && f > 0.3 && f < 0.62) c = (f < 0.32 || f > 0.6 || p.y < 1.38 || p.y > 1.92) ? vec3(0.3, 0.2, 0.12) : rmPal(rmH1(vec2(floor(p.x / 2.6), sd))) * 0.8;
+  if (p.y > 0.55 && p.y < 1.15 && fract(p.x / 3.4 + sd * 2.0) > 0.7 && fract(p.x / 3.4 + sd * 2.0) < 0.95) c = vec3(0.05, 0.06, 0.08) + vec3(0.25, 0.35, 0.5) * (1.0 - fract(p.y * 3.0)) * 0.6;
+  return c;
+}
+vec3 rmFloor(vec2 p) { float pl = floor(p.x / 0.18); return vec3(0.55, 0.38, 0.24) * (0.85 + 0.2 * rmH1(vec2(pl, floor(p.y / 1.2 + pl * 0.37)))); }
+vec3 rmCeil(vec2 p, float W) { float l = length(vec2(fract(p.x / 3.0) - 0.5, p.y - 2.0)); return mix(vec3(1.3, 1.15, 0.9), vec3(0.92, 0.9, 0.86), smoothstep(0.06, 0.16, l)); }
+vec3 rmSide(vec2 p, vec3 acc, float sd) {
+  vec3 c = vec3(0.84, 0.78, 0.67);
+  if (p.y > 1.1 && p.y < 2.0 && p.x > 1.0 && p.x < 2.6) c = p.y < 1.14 || p.y > 1.96 ? vec3(0.3) : mix(vec3(0.55, 0.62, 0.7), vec3(0.85, 0.82, 0.7), rmH1(floor(p * 7.0)));
+  return c;
+}
+vec4 rmL1(vec2 p, float W, vec3 acc, float sd) {
+  /* a sofa with cushions, a floor lamp beside it */
+  float cx = p.x - W * (0.2 + 0.25 * rmH1(vec2(sd, 7.0)));
+  vec3 sofa = mix(vec3(0.35, 0.42, 0.55), vec3(0.55, 0.35, 0.3), rmH1(vec2(sd, 8.0)));
+  if (cx > 0.0 && cx < 2.1) {
+    if (p.y < 0.45 || (p.y < 0.85 && (cx < 0.18 || cx > 1.92))) return vec4(sofa * 0.85, 1.0);
+    if (p.y < 0.95 && p.y > 0.45 && (cx < 0.18 || cx > 1.92 || p.y < 0.5 || fract(cx / 0.7) > 0.04)) return vec4(p.y > 0.5 && p.y < 0.85 && cx > 0.3 && cx < 0.7 ? acc : sofa, 1.0);
+  }
+  if (cx > 2.4 && cx < 2.45 && p.y < 1.45) return vec4(vec3(0.2), 1.0);
+  if (cx > 2.2 && cx < 2.65 && p.y > 1.45 && p.y < 1.75) return vec4(vec3(1.4, 1.2, 0.85), 1.0);
+  return vec4(0.0);
+}
+vec4 rmL2(vec2 p, float W, vec3 acc, float sd) {
+  /* curtains drawn back to each side of the window */
+  float e = min(p.x, W - p.x);
+  if (e < 0.28 && p.y > 0.2) return vec4(mix(vec3(0.75, 0.62, 0.5), acc, 0.25) * (0.8 + 0.2 * sin(p.x * 60.0)), 1.0);
+  return vec4(0.0);
+}
+#define RM_L1 0.75
+#define RM_L2 0.02`,
+    /* 7 looking out: a street with a pavement, trees, parked cars and the buildings across the road (lit windows at night) */ `
+uniform float uRmNight;
+vec3 rmOut(vec3 p0, vec3 d, float W, float YB, float sd) {
+  float nk = clamp(uRmNight, 0.0, 1.0);
+  vec3 o = vec3(p0.x, p0.y + YB, 0.0);
+  vec3 sky = mix(vec3(0.66, 0.78, 0.92), vec3(0.34, 0.55, 0.86), clamp(d.y * 1.6, 0.0, 1.0));
+  sky = mix(sky, vec3(0.03, 0.04, 0.09) + vec3(0.07, 0.06, 0.1) * (1.0 - clamp(d.y * 2.0, 0.0, 1.0)), nk);
+  vec3 col = sky;
+  float far = 17.0 + 7.0 * rmH1(vec2(sd, 1.0));
+  float tF = far / max(d.z, 1e-3), tG = d.y < -1e-4 ? -o.y / d.y : 1e9, tHit = 1e9;
+  vec3 hF = o + d * tF;
+  float seg = floor((hF.x + sd * 40.0) / 11.0), bh = 7.0 + 17.0 * rmH1(vec2(seg, sd));
+  if (tG < tF) {
+    vec3 g = o + d * tG;
+    float z = g.z, mid = (2.7 + far - 3.0) * 0.5;
+    col = z < 2.5 ? vec3(0.66, 0.65, 0.62) : z < 2.7 ? vec3(0.8) : z < far - 3.0 ? vec3(0.22, 0.23, 0.25) : vec3(0.66, 0.65, 0.62);
+    if (abs(z - mid) < 0.09 && fract(g.x / 6.0) < 0.5) col = vec3(0.92, 0.85, 0.5);
+    if ((z < 2.5 || z > far - 3.0) && fract(g.x / 1.5) < 0.03) col *= 0.85;
+    col *= 1.0 - 0.7 * nk;
+    col += vec3(1.0, 0.72, 0.38) * nk * 0.45 * smoothstep(4.0, 0.0, length(vec2(fract(g.x / 16.0 + sd) * 16.0 - 8.0, z - 2.2)));
+    tHit = tG;
+  } else if (hF.y < bh) {
+    vec3 base = mix(vec3(0.74, 0.68, 0.6), vec3(0.56, 0.59, 0.63), rmH1(vec2(seg, 2.0)));
+    if (rmH1(vec2(seg, 3.0)) > 0.7) base = vec3(0.6, 0.32, 0.24);
+    float fx = fract(hF.x / 2.4 + seg * 0.37), fy2 = fract(hF.y / 3.2);
+    col = base * (1.0 - 0.75 * nk);
+    if (hF.y > 3.4 && fx > 0.25 && fx < 0.75 && fy2 > 0.3 && fy2 < 0.82) {
+      float lit = step(0.55, rmH1(vec2(floor(hF.x / 2.4), floor(hF.y / 3.2) + seg)));
+      col = mix(vec3(0.28, 0.34, 0.42), vec3(0.06, 0.07, 0.1), nk) + vec3(1.0, 0.8, 0.48) * 1.1 * lit * nk;
+    }
+    if (hF.y < 3.2) {
+      col = fx < 0.08 ? base * 0.7 * (1.0 - 0.7 * nk) : mix(vec3(0.24, 0.28, 0.32), vec3(1.0, 0.86, 0.6), nk * 0.85);
+      if (hF.y > 2.55) col = rmPal(rmH1(vec2(seg, 5.0))) * (1.0 - 0.4 * nk);
+    }
+    if (hF.y > bh - 0.4) col = base * 0.8 * (1.0 - 0.75 * nk);
+    col = mix(col, sky, 0.15);
+    tHit = tF;
+  }
+  {
+    /* parked cars along the near kerb */
+    float tc = 3.6 / max(d.z, 1e-3);
+    if (tc < tHit) {
+      vec3 q = o + d * tc;
+      float k = floor(q.x / 6.5 + sd * 2.0), cx = fract(q.x / 6.5 + sd * 2.0) * 6.5;
+      if (rmH1(vec2(k, 9.0)) > 0.3 && cx > 0.9 && cx < 5.3 && q.y > 0.0) {
+        float roof = 1.45 - 0.35 * smoothstep(1.6, 0.9, cx) - 0.35 * smoothstep(3.8, 4.6, cx);
+        if (q.y < 0.33 && (abs(cx - 1.75) < 0.36 || abs(cx - 4.4) < 0.36)) { col = vec3(0.06); tHit = tc; }
+        else if (q.y > 0.25 && q.y < 0.95) { col = rmPal(rmH1(vec2(k, 4.0))) * (1.0 - 0.6 * nk); tHit = tc; }
+        else if (q.y >= 0.95 && q.y < roof) { col = (cx > 1.7 && cx < 4.3 && q.y < roof - 0.06) ? vec3(0.12, 0.15, 0.2) : rmPal(rmH1(vec2(k, 4.0))) * (1.0 - 0.6 * nk); tHit = tc; }
+      }
+    }
+  }
+  {
+    /* street trees in the pavement */
+    float tt = 1.4 / max(d.z, 1e-3);
+    if (tt < tHit) {
+      vec3 q = o + d * tt;
+      float k = floor(q.x / 8.0 + sd), cx = fract(q.x / 8.0 + sd) * 8.0;
+      if (rmH1(vec2(k, 6.0)) > 0.35) {
+        if (abs(cx - 4.0) < 0.1 && q.y < 2.8 && q.y > 0.0) col = vec3(0.3, 0.22, 0.15) * (1.0 - 0.6 * nk);
+        float r = length(vec2(cx - 4.0, (q.y - 4.0) * 0.75));
+        if (r < 1.7 && rmH1(floor(q.xy * 5.0)) > 0.28) col = vec3(0.2, 0.42, 0.18) * (0.75 + 0.4 * rmH1(floor(q.xy * 2.5))) * (1.0 - 0.75 * nk);
+      }
+    }
+  }
+  return col;
+}
+vec3 rmRoom(vec3 p0, vec3 d, float W, float H, float YB, float YT, vec3 acc, float sd) { return rmOut(p0, d, W, YB, sd); }
+#define RM_OUT 1`
   ];
+  if (th === 7) return common + T[th];
   return common + T[th] + `
 vec3 rmRoom(vec3 p0, vec3 d, float W, float H, float YB, float YT, vec3 acc, float sd) {
   const float DP = ${DP};
@@ -24613,6 +24731,7 @@ function roomMat(name) {
   if (ROOM_MATS[name]) return ROOM_MATS[name];
   const th = ROOM_THEMES[name] ?? 1, m = new THREE15.MeshBasicMaterial({ vertexColors: true, fog: true });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRmNight = ROOM_NIGHT;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
 attribute vec3 rmT;
 attribute vec3 rmF;
@@ -24665,6 +24784,15 @@ function roomPane(acc, M2, theme, w2, h, x, y, z, ry, accent, yb = 0.9, yt = 0.9
   push2(acc, "room:" + theme, new THREE15.PlaneGeometry(w2, h), accent, M2, x, y, z, 0, ry, 0);
   const L = acc["room:" + theme];
   addRoomAttrs(L[L.length - 1], yb, yt);
+}
+function outWindows2(A, W3, D, H3, y0, y1, step = 6, z0 = -3) {
+  const h = y1 - y0, yc = (y0 + y1) / 2;
+  for (const sx of [-1, 1]) for (let z = z0; z > -D + 2.5; z -= step) {
+    box2(A, "solid", 0.06, h + 0.2, 2.9, sx * (W3 / 2 - 0.03), yc, z, "#cfd3d8");
+    box2(A, "solid", 0.12, 0.08, 3.0, sx * (W3 / 2 - 0.06), y0 - 0.1, z, "#e9ecef");
+    roomPane2(A, "out", 2.6, h, sx * (W3 / 2 - 0.065), yc, z, -sx * Math.PI / 2, "#ffffff", y0, 1);
+    put2(A, "solid", new THREE15.BoxGeometry(0.03, h, 0.05), "#cfd3d8", sx * (W3 / 2 - 0.08), yc, z, 0, 0, 0);
+  }
 }
 function roomPane2(A, theme, w2, h, x, y, z, ry, accent, yb = 0.9, yt = 0.9) {
   put2(A, "room:" + theme, new THREE15.PlaneGeometry(w2, h), accent, x, y, z, 0, ry, 0);
@@ -24852,6 +24980,17 @@ function wicInterior(acc, M2, b, sq, W3, D, H3, kind = "wic") {
   wall(r1 - r0, T3, (r0 + r1) / 2, fz - T3 / 2);
   B(acc, "solid", M2, dw, H3 - 2.4, T3, dc, 2.4 + (H3 - 2.4) / 2, fz - T3 / 2, b.wall);
   for (const s of [-1, 1]) B(acc, "solid", M2, W3 / 2 + 0.1 - 0.05, 0.3, 0.12, s * (W3 / 4), 0.15, fz + 0.04, b.base);
+  {
+    /* the windows, seen from inside: the street outside the glass at the front and down both sides */
+    const gl2 = dc - 0.85 - 0.4 + W3 * 0.43, gx = -W3 * 0.43 + gl2 / 2;
+    B(acc, "solid", M2, gl2 + 0.16, 2.16, 0.05, gx, 1.9, fz - T3 - 0.02, "#d9d6d0");
+    roomPane(acc, M2, "out", gl2, 2, gx, 1.9, fz - T3 - 0.05, Math.PI, "#ffffff", 0.9, 1);
+    for (let k = 1; k < 4; k++) B(acc, "solid", M2, 0.08, 2, 0.04, gx - gl2 / 2 + k * gl2 / 4, 1.9, fz - T3 - 0.07, "#d9d6d0");
+    for (const sx of [-1, 1]) {
+      B(acc, "solid", M2, 0.05, 2.16, D * 0.6 + 0.16, sx * (W3 / 2 - T3 - 0.02), 1.9, 0, "#d9d6d0");
+      roomPane(acc, M2, "out", D * 0.6, 2, sx * (W3 / 2 - T3 - 0.05), 1.9, 0, -sx * Math.PI / 2, "#ffffff", 0.9, 1);
+    }
+  }
   B(acc, "solid", M2, W3 - 2 * T3, 0.06, D - 2 * T3, 0, fy + 0.03, 0, "#e9e1d2");
   for (let x = -W3 / 2 + 1; x < W3 / 2; x += 1) B(acc, "solid", M2, 0.03, 0.065, D - 2 * T3, x, fy + 0.035, 0, "#d6cdbd");
   PL(acc, "glow", M2, W3 - 2, D - 2, 0, H3 - 0.03, 0, 0, Math.PI / 2);
@@ -24942,9 +25081,13 @@ function pizzaRoom(acc, M2, W3 = 9, D = 7, H3 = 3.2) {
   const dw = 1.2;
   B(acc, "solid", M2, (W3 - dw) / 2, H3, T3, -(W3 + dw) / 4, H3 / 2, fz + T3 / 2, b.band);
   B(acc, "solid", M2, (W3 - dw) / 2, H3, T3, (W3 + dw) / 4, H3 / 2, fz + T3 / 2, b.band);
-  for (const sx of [-1, 1]) B(acc, "glow", M2, (W3 - dw) / 2 - 0.6, 1.7, 0.03, sx * (W3 + dw) / 4, 1.45, fz - 0.01, "#dfe9f2");
+  for (const sx of [-1, 1]) {
+    B(acc, "glow", M2, (W3 - dw) / 2 - 0.6, 1.7, 0.03, sx * (W3 + dw) / 4, 1.45, fz - 0.01, "#dfe9f2");
+    roomPane(acc, M2, "out", (W3 - dw) / 2 - 0.6, 1.7, sx * (W3 + dw) / 4, 1.45, fz - 0.03, Math.PI, "#ffffff", 0.6, 1);
+  }
   B(acc, "solid", M2, dw, H3 - 2.3, T3, 0, (H3 + 2.3) / 2, fz + T3 / 2, b.band);
   B(acc, "glow", M2, dw - 0.14, 2.2, 0.03, 0, 1.12, fz - 0.01, "#eef4fa");
+  roomPane(acc, M2, "out", dw - 0.14, 2.2, 0, 1.12, fz - 0.03, Math.PI, "#ffffff", 0.02, 1);
   const cz = bz + 2, cw2 = W3 - 2.2, ccx = -0.6;
   B(acc, "solid", M2, cw2, 1.05, 0.7, ccx, 0.52, cz, b.trim);
   B(acc, "solid", M2, cw2 + 0.08, 0.06, 0.8, ccx, 1.07, cz, "#f4f1ea");
@@ -25573,9 +25716,13 @@ function babkaRoom(acc, M2, W3 = 8, D = 6.5, H3 = 3, kind = "babka") {
   const dw = 1.2;
   B(acc, "solid", M2, (W3 - dw) / 2, H3, T3, -(W3 + dw) / 4, H3 / 2, fz + T3 / 2, b.band);
   B(acc, "solid", M2, (W3 - dw) / 2, H3, T3, (W3 + dw) / 4, H3 / 2, fz + T3 / 2, b.band);
-  for (const sx of [-1, 1]) B(acc, "glow", M2, (W3 - dw) / 2 - 0.6, 1.7, 0.03, sx * (W3 + dw) / 4, 1.45, fz - 0.01, "#dfe9f2");
+  for (const sx of [-1, 1]) {
+    B(acc, "glow", M2, (W3 - dw) / 2 - 0.6, 1.7, 0.03, sx * (W3 + dw) / 4, 1.45, fz - 0.01, "#dfe9f2");
+    roomPane(acc, M2, "out", (W3 - dw) / 2 - 0.6, 1.7, sx * (W3 + dw) / 4, 1.45, fz - 0.03, Math.PI, "#ffffff", 0.6, 1);
+  }
   B(acc, "solid", M2, dw, H3 - 2.3, T3, 0, (H3 + 2.3) / 2, fz + T3 / 2, b.band);
   B(acc, "glow", M2, dw - 0.14, 2.2, 0.03, 0, 1.12, fz - 0.01, "#eef4fa");
+  roomPane(acc, M2, "out", dw - 0.14, 2.2, 0, 1.12, fz - 0.03, Math.PI, "#ffffff", 0.02, 1);
   B(acc, "solid", M2, 0.05, 2.25, 0.06, 0, 1.12, fz - 0.03, "#3a2a1f");
   B(acc, "solid", M2, 0.05, 0.4, 0.06, 0.4, 1.1, fz - 0.05, "#c9c9c9");
   B(acc, "solid", M2, W3, 0.12, 0.05, 0, 0.06, bz + 0.03, b.base);
@@ -25775,8 +25922,14 @@ function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
     const x = DX + 3.2 + k * 4;
     if (x + 1.6 > W3 / 2 - 0.5) break;
     B(acc, "glow", M2, 3.4, 2.4, 0.03, x + 1, 1.6, fz - 0.01, "#e3edf5");
+    roomPane(acc, M2, "out", 3.4, 2.4, x + 1, 1.6, fz - 0.03, Math.PI, "#ffffff", 0.4, 1);
   }
   B(acc, "glow", M2, dw - 0.2, 2.6, 0.03, DX, 1.32, fz - 0.01, "#eef4fa");
+  roomPane(acc, M2, "out", dw - 0.2, 2.6, DX, 1.32, fz - 0.03, Math.PI, "#ffffff", 0.02, 1);
+  for (const sx of [-1, 1]) for (let z = bz + 4; z < fz - 3; z += 4.6) {
+    B(acc, "solid", M2, 0.05, 1.35, 2.85, sx * (W3 / 2 - 0.025), H3 - 1.25, z, "#cfd3d8");
+    roomPane(acc, M2, "out", 2.6, 1.1, sx * (W3 / 2 - 0.055), H3 - 1.25, z, -sx * Math.PI / 2, "#ffffff", H3 - 1.8, 1);
+  }
   B(acc, "solid", M2, 0.06, 2.7, 0.08, DX, 1.35, fz - 0.03, "#c9c9c9");
   const OX = W3 / 2 - 5.5, OD = 2.4, fw2 = OX - (-W3 / 2 + 1);
   B(acc, "solid", M2, fw2, 2.3, 0.9, (-W3 / 2 + 1 + OX) / 2, 1.15, bz + 0.45, "#dde2e7");
@@ -27071,21 +27224,34 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     }
   }
   const glass = S2.glass, rows = L.up ? [[1, 2.2], [L.up + 0.9, L.up + 2.1]] : [[E + 1, E + 2.2]];
+  const RP = {}, I4 = new THREE16.Matrix4(), hc = rec.c || "#7a2a22";
   for (const [y0, y1] of rows) {
+    const yc = (y0 + y1) / 2, wh = y1 - y0, fl = y0 > (L.up || 1e9) - 0.5 ? L.up : fy, yb = y0 - fl, gyb = y0 - E;
     for (const wx of L.hs === 2 ? [x0 + 1.6, x0 + 8.4, x0 + 11.5] : [x0 + 1.6, x1 - 1.6]) if (Math.abs(wx - L.doorX) > 1.4) {
       B2(trimM, wx - 0.85, wx + 0.85, y0 - 0.08, y1 + 0.08, z1 - 5e-3, z1 + 0.06, false);
       B2(glass, wx - 0.75, wx + 0.75, y0, y1, z1 + 0.06, z1 + 0.08, false);
       B2(glass, wx - 0.75, wx + 0.75, y0, y1, z1 - wt - 0.02, z1 - wt, false);
+      roomPane(RP, I4, "home", 1.5, wh, wx, yc, z1 + 0.085, 0, hc, yb, 0.9);
+      roomPane(RP, I4, "out", 1.5, wh, wx, yc, z1 - wt - 0.025, Math.PI, "#ffffff", gyb, 1);
     }
     for (const wx of L.hs === 2 ? [x0 + 7.5, x0 + 11] : [x0 + 2.5]) {
       B2(glass, wx - 0.7, wx + 0.7, y0, y1, z0 - 0.06, z0 - 0.04, false);
       B2(glass, wx - 0.7, wx + 0.7, y0, y1, z0 + wt, z0 + wt + 0.02, false);
+      roomPane(RP, I4, "home", 1.4, wh, wx, yc, z0 - 0.065, Math.PI, hc, yb, 0.9);
+      roomPane(RP, I4, "out", 1.4, wh, wx, yc, z0 + wt + 0.025, 0, "#ffffff", gyb, 1);
     }
     const outerX = L.sd < 0 ? x0 : x1, inX = L.sd < 0 ? x0 + wt : x1 - wt, o = L.sd < 0 ? -1 : 1;
     for (const wz of [z0 + 2.5, z1 - 2.5]) {
       B2(glass, outerX + o * 0.04, outerX + o * 0.06, y0, y1, wz - 0.75, wz + 0.75, false);
       B2(glass, inX - o * 0.02, inX, y0, y1, wz - 0.75, wz + 0.75, false);
+      roomPane(RP, I4, "home", 1.5, wh, outerX + o * 0.065, yc, wz, o * Math.PI / 2, hc, yb, 0.9);
+      roomPane(RP, I4, "out", 1.5, wh, inX - o * 0.025, yc, wz, -o * Math.PI / 2, "#ffffff", gyb, 1);
     }
+  }
+  for (const k in RP) {
+    const mg = mergeGeometries6(RP[k], false);
+    RP[k].forEach((x) => x.dispose());
+    if (mg) g.add(new THREE16.Mesh(mg, roomMat(k.slice(5))));
   }
   const skirt = M2("#f7f4ee", { roughness: 0.5 });
   const shut = M2("#2f4a3c", { roughness: 0.7 }), curt = M2(L.hs === 2 ? "#c9b79a" : "#9c6b5a", { roughness: 0.95, side: THREE16.DoubleSide }), rod = M2("#3b3f46", { metalness: 0.6, roughness: 0.4 });
@@ -59031,7 +59197,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18l";
+var GAME_VER = "2026.12.18m";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -85614,6 +85780,10 @@ function frame(now) {
         const wf = weather ? weather.fogMul : 1, fk = vdEff / th.fogFar;
         applyEnv(th, th.fogNear * fk * wf, vdEff * Math.max(0.35, wf));
         setWindowGlow2(th.glow);
+        try {
+          ROOM_NIGHT.value = th.glow || 0;
+        } catch {
+        }
       }
       W2.nightK = th.glow || 0;
       {
