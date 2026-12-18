@@ -36321,6 +36321,11 @@ var World = class {
     }
   }
   buildTile(t2, ways, partial = false) {
+    /* know where the rail and tram lines are before anything gets placed on this tile */
+    try {
+      this.noteTracks(ways);
+    } catch {
+    }
     const lmNear = LANDMARKS.map((L) => {
       const [x, z] = this.proj(L.lat, L.lon);
       return { L, x, z };
@@ -38095,7 +38100,27 @@ var World = class {
       cx = f[0];
       cz = f[1];
     }
-    return { x: cx, z: cz, yaw };
+    return this.spotClear(p, cx, cz, yaw, 24);
+  }
+  /* a stand-alone restaurant or store (rad = half its size) plus its door: never on a road, a rail or tram line, or water.
+     If the first choice is blocked, look around for open ground and face the nearest road */
+  spotClear(p, cx, cz, yaw, rad) {
+    const clearAt = (x, z) => {
+      if (this.nearTrack(x, z, rad + 2) || this.water.inside(x, z) || this.onRoad(x, z, 1)) return false;
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2;
+        if (this.onRoad(x + Math.cos(a) * rad, z + Math.sin(a) * rad, 0.5) || this.nearTrack(x + Math.cos(a) * rad, z + Math.sin(a) * rad, 2)) return false;
+      }
+      return true;
+    };
+    if (clearAt(cx, cz)) return { x: cx, z: cz, yaw };
+    for (let rr = 6; rr <= 90; rr += 6) for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2, qx = p.x + Math.cos(a) * rr, qz = p.z + Math.sin(a) * rr;
+      if (!clearAt(qx, qz)) continue;
+      const n2 = this.nearRoad(qx, qz);
+      return { x: qx, z: qz, yaw: n2 ? Math.atan2(n2.px - qx, n2.pz - qz) : yaw };
+    }
+    return null;
   }
   // the nearest ground within ~90 m that isn't road or water (a shop pin dropped on a car-park lane, say)
   freeSpot(x, z, R5 = 90) {
@@ -38132,7 +38157,7 @@ var World = class {
       }
       yaw = Math.atan2(-vx, -vz);
     } else if (this.onRoad(cx, cz, 1)) return null;
-    return { x: cx, z: cz, yaw };
+    return this.spotClear(p, cx, cz, yaw, 9);
   }
   placePoi(t2, p, acc) {
     this._tileKey = t2.key;
@@ -58293,7 +58318,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18e";
+var GAME_VER = "2026.12.18f";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -61615,6 +61640,33 @@ function physRollMove(dt) {
   const vR = R5 ? -R5.dir * R5.vu : 0;
   player.vx = fx * vf + fz * vR;
   player.vz = fz * vf - fx * vR;
+  /* a tumbling car still can't go through walls: push it back out and stop the part of its slide that goes into the wall */
+  try {
+    for (let it = 0; it < 3; it++) {
+      const col3 = world.onDeck(player.x, player.z, player.y || 0) ? null : world.collide(player.x, player.z, 1.4, player.y || 0);
+      if (!col3) break;
+      player.x += col3.nx * (col3.depth + 0.02);
+      player.z += col3.nz * (col3.depth + 0.02);
+      const vn = player.vx * col3.nx + player.vz * col3.nz;
+      if (vn < 0) {
+        player.vx -= col3.nx * vn * 1.25;
+        player.vz -= col3.nz * vn * 1.25;
+        if (R5) {
+          R5.vf = player.vx * fx + player.vz * fz;
+          const vR2 = player.vx * fz - player.vz * fx;
+          R5.vu = -vR2 * (R5.dir || 1);
+          if (-vn > 3) {
+            try {
+              Audio2.thud(Math.min(1.2, -vn / 10));
+            } catch {
+            }
+            camShake = Math.max(camShake, Math.min(0.5, -vn * 0.03));
+          }
+        }
+      }
+    }
+  } catch {
+  }
   try {
     player.y = world.groundY(player.x, player.z, player.y);
   } catch {
