@@ -8407,6 +8407,7 @@ var init_people = __esm({
             this.people.splice(this.people.indexOf(p), 1);
           }
         }
+        this._spread(player2);
         this._lod(player2);
         this._loose(dt, player2);
         for (let i = this.puddles.length - 1; i >= 0; i--) {
@@ -8468,8 +8469,13 @@ var init_people = __esm({
             else p.dir *= -1;
             p.t = Math.max(0.08, Math.min(0.92, p.t));
           }
-          p.x = s.x0 + (s.x1 - s.x0) * p.t + (s.z1 - s.z0) / len * p.side;
-          p.z = s.z0 + (s.z1 - s.z0) * p.t - (s.x1 - s.x0) / len * p.side;
+          if (p.ox || p.oz) {
+            const k = Math.exp(-dt * 0.4);
+            p.ox = (p.ox || 0) * k;
+            p.oz = (p.oz || 0) * k;
+          }
+          p.x = s.x0 + (s.x1 - s.x0) * p.t + (s.z1 - s.z0) / len * p.side + (p.ox || 0);
+          p.z = s.z0 + (s.z1 - s.z0) * p.t - (s.x1 - s.x0) / len * p.side + (p.oz || 0);
           if (p.panic > 0) {
             p.panic -= dt;
             if (p.panic <= 0) {
@@ -8482,8 +8488,14 @@ var init_people = __esm({
             if (q) {
               p.x = q[0];
               p.z = q[1];
+              /* walked into a wall: turn round rather than everyone piling up against the same spot */
+              if (!(p.blkT > 0)) {
+                p.dir *= -1;
+                p.blkT = 2;
+              }
             }
           }
+          if (p.blkT > 0) p.blkT -= dt;
           const y = this._height(s, p.t, p.x, p.z);
           if (Number.isFinite(y)) p.y = y + (!s.bridge && this.world.surfaceLift ? this.world.surfaceLift(p.x, p.z) : 0);
           p.bobPhase += dt * 8;
@@ -8500,6 +8512,7 @@ var init_people = __esm({
             this.people.splice(i, 1);
           }
         }
+        this._spread(player2);
         this._lod(player2);
         this._loose(dt, player2);
         for (let i = this.puddles.length - 1; i >= 0; i--) {
@@ -8518,6 +8531,51 @@ var init_people = __esm({
           if (Number.isFinite(y)) d.mesh.position.y = y + 0.04;
         }
         while (this.puddles.length > MAX_PUDDLES) this._removePuddle(this.puddles.shift());
+      }
+    };
+    /* nobody stands inside anybody else: people closer than a shoulder-width get nudged apart (and stay apart for a while) */
+    PedestrianSystem.prototype._spread = function(player2) {
+      const R5 = 0.62, near = [];
+      for (const p of this.people) if (Math.abs(p.x - player2.x) < 90 && Math.abs(p.z - player2.z) < 90) near.push(p);
+      for (let i = 0; i < near.length; i++) {
+        const a = near[i];
+        for (let j = i + 1; j < near.length; j++) {
+          const b = near[j];
+          let dx = b.x - a.x, dz = b.z - a.z;
+          if (Math.abs(dx) > R5 || Math.abs(dz) > R5) continue;
+          let d = Math.hypot(dx, dz);
+          if (d >= R5) continue;
+          if (d < 1e-3) {
+            const ang = ((a.id || 0) * 2.399 + (b.id || 1)) % 6.283;
+            dx = Math.cos(ang);
+            dz = Math.sin(ang);
+          } else {
+            dx /= d;
+            dz /= d;
+          }
+          const push = (R5 - d) * 0.5;
+          for (const [q, sg] of [[a, -1], [b, 1]]) {
+            q.x += dx * push * sg;
+            q.z += dz * push * sg;
+            if (!q.errand) {
+              q.ox = (q.ox || 0) + dx * push * sg;
+              q.oz = (q.oz || 0) + dz * push * sg;
+              const m = Math.hypot(q.ox, q.oz);
+              if (m > 1.6) {
+                q.ox *= 1.6 / m;
+                q.oz *= 1.6 / m;
+              }
+            }
+            if (q.sprite) {
+              q.sprite.position.x = q.x;
+              q.sprite.position.z = q.z;
+            }
+            if (q.d3 && q.d3.g) {
+              q.d3.g.position.x = q.x;
+              q.d3.g.position.z = q.z;
+            }
+          }
+        }
       }
     };
     PedestrianSystem.prototype._lod = function(player2) {
@@ -59235,7 +59293,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18n";
+var GAME_VER = "2026.12.18o";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -88900,13 +88958,13 @@ function airLife(dt) {
         }
         A.life.ppl.push({ sp: o.sp, T: o.T, staff: true, face: face2, x, z, path: [] });
       }
-      for (let i = 0; i < 12; i++) airNpc(p, A, y, true);
+      for (let i = 0, nn = Math.min(12, A.spots.length * 2); i < nn; i++) airNpc(p, A, y, true);
     }
     const Lf = A.life;
     Lf.t -= dt;
     if (Lf.t <= 0) {
       Lf.t = 4 + Math.random() * 6;
-      if (Lf.ppl.filter((n) => !n.staff).length < 16) airNpc(p, A, y, false);
+      if (Lf.ppl.filter((n) => !n.staff).length < Math.min(16, A.spots.length * 2 + 2)) airNpc(p, A, y, false);
     }
     for (let i = Lf.ppl.length - 1; i >= 0; i--) {
       const n = Lf.ppl[i];
@@ -88935,10 +88993,47 @@ function airLife(dt) {
       }
       n.sp.position.set(n.x, y, n.z);
     }
+    /* nobody stands inside anybody else: shoppers closer than a shoulder-width step apart (staff stay put, shoppers move round them) */
+    for (let i = 0; i < Lf.ppl.length; i++) for (let j = i + 1; j < Lf.ppl.length; j++) {
+      const a = Lf.ppl[i], b = Lf.ppl[j];
+      if (a.staff && b.staff) continue;
+      let dx = b.x - a.x, dz = b.z - a.z;
+      if (Math.abs(dx) > 0.65 || Math.abs(dz) > 0.65) continue;
+      const d = Math.hypot(dx, dz);
+      if (d >= 0.65) continue;
+      if (d < 1e-3) {
+        const ang = (i * 2.399 + j * 1.7) % 6.283;
+        dx = Math.cos(ang);
+        dz = Math.sin(ang);
+      } else {
+        dx /= d;
+        dz /= d;
+      }
+      const push = (0.65 - Math.min(d, 0.65)) * (a.staff || b.staff ? 1 : 0.5);
+      if (!a.staff) {
+        a.x -= dx * push;
+        a.z -= dz * push;
+        a.sp.position.set(a.x, y, a.z);
+      }
+      if (!b.staff) {
+        b.x += dx * push;
+        b.z += dz * push;
+        b.sp.position.set(b.x, y, b.z);
+      }
+    }
   }
 }
+/* a spot to go and stand at: one nobody else is heading for if there is one, and never exactly on the spot (a little either side) */
+function airSpot(p, A, self) {
+  const taken = new Set();
+  if (A.life) for (const m of A.life.ppl) if (m !== self && m.spotI != null) taken.add(m.spotI);
+  const free = A.spots.map((_, i) => i).filter((i) => !taken.has(i)), list = free.length ? free : A.spots.map((_, i) => i), i = list[Math.random() * list.length | 0];
+  if (self) self.spotI = i;
+  const q = A.spots[i], a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.6;
+  return airW(p, [q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r]);
+}
 function airRoute(p, A, n) {
-  const q = A.spots[Math.random() * A.spots.length | 0], [tx2, tz] = airW(p, q), Z0 = A.spots[0][1] > -10 ? 0 : 0;
+  const [tx2, tz] = airSpot(p, A, n), Z0 = A.spots[0][1] > -10 ? 0 : 0;
   const lz = (v) => {
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
     return (v[0] - p.x) * s + (v[1] - p.z) * c;
@@ -88958,7 +89053,7 @@ function airNpc(p, A, y, already) {
   if (!o) return;
   const n = { sp: o.sp, x: 0, z: 0, path: [], wait: 0 };
   if (already) {
-    [n.x, n.z] = airW(p, A.spots[Math.random() * A.spots.length | 0]);
+    [n.x, n.z] = airSpot(p, A, n);
     n.wait = Math.random() * 15;
   } else {
     [n.x, n.z] = airW(p, [0, -2.4]);
