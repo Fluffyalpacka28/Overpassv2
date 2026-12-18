@@ -42866,6 +42866,63 @@ var add = (g, geo4, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
   g.add(o);
   return o;
 };
+var PROP_MAT = null;
+function propCardMat() {
+  if (PROP_MAT) return PROP_MAT;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const x = c.getContext("2d"), m = 64;
+  /* the stator struts behind, then the blades, then the hub and the yellow shroud ring */
+  x.strokeStyle = "#2a2c30";
+  x.lineWidth = 5;
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4;
+    x.beginPath();
+    x.moveTo(m, m);
+    x.lineTo(m + Math.cos(a) * 50, m + Math.sin(a) * 50);
+    x.stroke();
+  }
+  for (let k = 0; k < 3; k++) {
+    x.save();
+    x.translate(m, m);
+    x.rotate(k * Math.PI * 2 / 3);
+    const gr = x.createLinearGradient(-10, 0, 10, 0);
+    gr.addColorStop(0, "#8d9299");
+    gr.addColorStop(0.5, "#d9dde2");
+    gr.addColorStop(1, "#7b8087");
+    x.fillStyle = gr;
+    x.beginPath();
+    x.moveTo(-5, -6);
+    x.quadraticCurveTo(-16, -30, -4, -46);
+    x.quadraticCurveTo(10, -44, 9, -30);
+    x.quadraticCurveTo(8, -14, 5, -6);
+    x.closePath();
+    x.fill();
+    x.restore();
+  }
+  x.fillStyle = "#b8bcc2";
+  x.beginPath();
+  x.arc(m, m, 10, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = "#6c7077";
+  x.beginPath();
+  x.arc(m, m, 4, 0, Math.PI * 2);
+  x.fill();
+  x.strokeStyle = "#f2c230";
+  x.lineWidth = 9;
+  x.beginPath();
+  x.arc(m, m, 56, 0, Math.PI * 2);
+  x.stroke();
+  x.strokeStyle = "rgba(0,0,0,.35)";
+  x.lineWidth = 2;
+  x.beginPath();
+  x.arc(m, m, 51.5, 0, Math.PI * 2);
+  x.stroke();
+  const t2 = new THREE38.CanvasTexture(c);
+  t2.colorSpace = THREE38.SRGBColorSpace;
+  PROP_MAT = new THREE38.MeshLambertMaterial({ map: t2, alphaTest: 0.5, side: THREE38.DoubleSide });
+  return PROP_MAT;
+}
 function setSubKit(mesh, on) {
   const ud = mesh.userData;
   if (!!ud.subKit === !!on) return;
@@ -42900,19 +42957,11 @@ function setSubKit(mesh, on) {
     planes2.push(p);
   }
   const pz = zb - 0.3, py = 0.6;
-  add(g, new THREE38.TorusGeometry(0.4, 0.06, 10, 28), M2.y, 0, py, pz);
-  for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + Math.PI / 4;
-    add(g, new THREE38.BoxGeometry(0.04, 0.36, 0.04), M2.d, Math.cos(a) * 0.2, py + Math.sin(a) * 0.2, pz, 0, 0, a + Math.PI / 2);
-  }
-  const prop = new THREE38.Group();
+  /* the shrouded propeller is a flat picture (shroud ring, three blades and the hub) on one spinning card: one draw instead of ten */
+  const prop = new THREE38.Mesh(new THREE38.PlaneGeometry(0.98, 0.98), propCardMat());
   prop.position.set(0, py, pz);
+  prop.castShadow = false;
   g.add(prop);
-  add(prop, new THREE38.CylinderGeometry(0.07, 0.09, 0.22, 12), M2.c, 0, 0, 0, Math.PI / 2);
-  for (let k = 0; k < 3; k++) {
-    const bl = add(prop, new THREE38.BoxGeometry(0.1, 0.32, 0.025), M2.c, 0, 0, 0, 0.35, 0, k * Math.PI * 2 / 3);
-    bl.position.set(Math.sin(k * Math.PI * 2 / 3) * 0.16, Math.cos(k * Math.PI * 2 / 3) * 0.16, 0);
-  }
   add(g, new THREE38.BoxGeometry(0.07, 0.42, 0.55), M2.y, 0, py + 0.5, pz + 0.22);
   add(g, new THREE38.BoxGeometry(0.06, 0.24, 0.32), M2.d, 0, py - 0.42, pz + 0.1);
   add(g, new THREE38.BoxGeometry(0.1, 0.1, 0.5), M2.d, 0, py, pz + 0.35);
@@ -42928,6 +42977,41 @@ function setSubKit(mesh, on) {
     const x = s * W3 * 0.3;
     add(g, new THREE38.CylinderGeometry(0.11, 0.13, 0.16, 14), M2.d, x, 0.32, zf + 0.06, Math.PI / 2);
     lamps.push(add(g, new THREE38.CircleGeometry(0.095, 16), M2.lens, x, 0.32, zf + 0.145));
+  }
+  /* everything that doesn't move is merged into one mesh per material (it was ~40 separate pieces, each drawn twice with shadows) */
+  try {
+    g.updateMatrixWorld(true);
+    const under = (o, root) => {
+      for (let q = o; q; q = q.parent) if (q === root) return true;
+      return false;
+    };
+    const byMat = /* @__PURE__ */ new Map(), kill = [];
+    g.traverse((o) => {
+      if (!o.isMesh || o === prop || planes2.some((p) => under(o, p))) return;
+      let geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      if (geo.index) geo = geo.toNonIndexed();
+      for (const k of Object.keys(geo.attributes)) if (k !== "position" && k !== "normal" && k !== "uv") geo.deleteAttribute(k);
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(geo);
+      kill.push(o);
+    });
+    const merged = [];
+    for (const [m, geos] of byMat) {
+      const mg = mergeGeometries2(geos, false);
+      geos.forEach((x) => x.dispose());
+      if (!mg) throw new Error("merge");
+      const o = new THREE38.Mesh(mg, m);
+      o.castShadow = m !== M2.lens && m !== M2.glass;
+      merged.push(o);
+    }
+    for (const o of kill) {
+      o.parent.remove(o);
+      o.geometry.dispose();
+    }
+    if (ps.children.length === 0) g.remove(ps);
+    for (const o of merged) g.add(o);
+  } catch (e) {
+    console.warn("[overpass] sub kit merge", e);
   }
   mesh.add(g);
   ud.subKit = g;
@@ -58319,7 +58403,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18g";
+var GAME_VER = "2026.12.18h";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
