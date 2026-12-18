@@ -27767,7 +27767,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
       if (y0 > fy + 0.5) B2(screen2, a0, a1, y0, y1, b0, b1);
       else {
         B2(dark, a0 + 0.1, a1 - 0.1, y0, y0 + 0.5, b0, b1);
-        B2(screen2, a0, a1, y0 + 0.55, y1, mz - 0.03, mz + 0.03);
+        B2(screen2, a0, a1, y0 + 0.74, y1 + 0.1, mz - 0.03, mz + 0.03);
       }
     } else if (p.k === "rug") {
       const r = new THREE16.Mesh(S2.plane, p.tone ? rug2M : rugM);
@@ -28101,7 +28101,8 @@ function buildHouse(g, L, rec, put4, S2, M2) {
         B2(art2, mx - 0.4, mx + 0.4, y0 + 1.3, y0 + 1.8, b0 + 0.02, b0 + 0.03, false);
       }
     } else if (p.k === "tv" && y0 < fy + 0.5) {
-      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.18, mx + 0.18, y0 + 0.5, y0 + 0.56, mz - 0.12, mz + 0.12, false);
+      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.18, mx + 0.18, y0 + 0.5, y0 + 0.52, mz - 0.12, mz + 0.12, false);
+      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.05, mx + 0.05, y0 + 0.52, y0 + 0.76, mz + 0.03, mz + 0.06, false);
     }
   }
   {
@@ -28841,23 +28842,110 @@ var GarageSystem = class {
     }
     return out;
   }
+  /* the Hbox lies on its side on the counter under the TV: the TV cabinet in a small house, the mantel under the
+     wall-mounted TV in a big one. { x, y (counter top), z, yaw (facing the room), fy (the floor) } */
   hboxSpots() {
     const out = [];
     for (const o of this.objs.values()) {
       if (!o.own || !o.rec.h) continue;
       const L = houseLayout(o.rec), p = L && L.props.find((b) => b.k === "tv");
       if (!p) continue;
-      const tx2 = (p.x0 + p.x1) / 2, tz = (p.z0 + p.z1) / 2, rcx = (L.x0 + L.x1) / 2, rcz = (L.z0 + L.z1) / 2;
-      let dx = rcx - tx2, dz = rcz - tz;
-      const dl = Math.hypot(dx, dz) || 1;
-      dx /= dl;
-      dz /= dl;
-      /* push it out from the TV along whichever axis the TV faces */
-      const ax = Math.abs(dx) > Math.abs(dz), ox = ax ? Math.sign(dx) : 0, oz = ax ? 0 : Math.sign(dz), half = ax ? (p.x1 - p.x0) / 2 : (p.z1 - p.z0) / 2;
-      const lx = tx2 + ox * (half + 0.35) + (ax ? 0 : 0.55), lz = tz + oz * (half + 0.35) + (ax ? 0.55 : 0), [x, z] = this.toWorld(o, lx, lz);
-      out.push({ o, x, z, y: o.y + L.fy, key: "hbox:" + o.rec.i, yaw: o.yaw + Math.atan2(ox, oz) });
+      let lx, lz, ly, ry;
+      if (p.y0 < L.fy + 0.5) {
+        lx = p.x0 + 0.5;
+        lz = p.z0 + 0.11;
+        ly = p.y0 + 0.5;
+        ry = Math.PI;
+      } else {
+        const f = L.props.find((b) => b.k === "fire");
+        if (!f) continue;
+        lx = f.x0 + 0.16;
+        lz = f.z0 + 0.32;
+        ly = f.y1 + 0.08;
+        ry = -Math.PI / 2;
+      }
+      const [x, z] = this.toWorld(o, lx, lz);
+      out.push({ o, x, z, y: o.y + ly, fy: o.y + L.fy, key: "hbox:" + o.rec.i, yaw: o.yaw + ry });
     }
     return out;
+  }
+  /* TV screens in your houses and your friends': where the picture goes, in the world */
+  tvSpots() {
+    const out = [];
+    for (const o of this.objs.values()) {
+      if (!o.rec.h) continue;
+      const L = houseLayout(o.rec), p = L && L.props.find((b) => b.k === "tv");
+      if (!p) continue;
+      let lx, lz, cy, w2, h, ry;
+      if (p.y0 < L.fy + 0.5) {
+        const mz = (p.z0 + p.z1) / 2;
+        lx = (p.x0 + p.x1) / 2;
+        lz = mz - 0.033;
+        cy = (p.y0 + 0.74 + p.y1 + 0.1) / 2;
+        w2 = p.x1 - p.x0 - 0.06;
+        h = p.y1 + 0.1 - (p.y0 + 0.74) - 0.06;
+        ry = Math.PI;
+      } else {
+        lx = p.x0 - 3e-3;
+        lz = (p.z0 + p.z1) / 2;
+        cy = (p.y0 + p.y1) / 2;
+        w2 = p.z1 - p.z0 - 0.06;
+        h = p.y1 - p.y0 - 0.06;
+        ry = -Math.PI / 2;
+      }
+      const [x, z] = this.toWorld(o, lx, lz);
+      out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key), x, z, y: o.y + cy, fy: o.y + L.fy, w: w2, h, yaw: o.yaw + ry, own: o.own });
+    }
+    return out;
+  }
+  /* somewhere to sit near (x, z): chairs, sofas, armchairs and benches in your houses and your friends'. Returns the seat:
+     { x, z (where your hips go), y (the seat top), yaw (the way you face), ox, oz (where you stand back up), kind } */
+  seatNear(x, z, y, r = 1.25) {
+    let best = null, bd = r;
+    for (const o of this.objs.values()) {
+      if (!o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec);
+      if (!L) continue;
+      const [lx, lz] = this.toLocal(o, x, z);
+      for (const p of L.props) {
+        if (!/^(chair|sofa|armchair|bench)$/.test(p.k) || Math.abs(y - (o.y + p.y0)) > 1.2) continue;
+        const c = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+        let sx, sz, fx = 0, fz = 0, top = p.y0 + 0.45;
+        if (p.k === "chair") {
+          sx = (p.x0 + p.x1) / 2;
+          sz = (p.z0 + p.z1) / 2;
+          fz = p.back === "front" ? -1 : 1;
+          top = p.y0 + 0.47;
+        } else if (p.k === "sofa" || p.k === "armchair") {
+          const bk = p.k === "sofa" ? 0.25 : 0.2;
+          top = p.k === "sofa" ? p.y0 + 0.45 : p.y0 + 0.52;
+          if (p.face === "x") {
+            fx = 1;
+            sx = p.x0 + bk + (p.x1 - p.x0 - bk) * 0.42;
+            sz = c(lz, p.z0 + 0.45, p.z1 - 0.45);
+          } else if (p.k === "armchair") {
+            fz = -1;
+            sz = p.z1 - bk - (p.z1 - p.z0 - bk) * 0.42;
+            sx = (p.x0 + p.x1) / 2;
+          } else {
+            fz = 1;
+            sz = p.z0 + bk + (p.z1 - p.z0 - bk) * 0.42;
+            sx = c(lx, p.x0 + 0.45, p.x1 - 0.45);
+          }
+        } else {
+          fz = -1;
+          top = p.y1;
+          sz = (p.z0 + p.z1) / 2;
+          sx = c(lx, p.x0 + 0.35, p.x1 - 0.35);
+        }
+        const d = Math.hypot(lx - sx, lz - sz);
+        if (d >= bd) continue;
+        bd = d;
+        const [wx, wz] = this.toWorld(o, sx, sz), [ox, oz] = this.toWorld(o, sx + fx * 0.75, sz + fz * 0.75);
+        best = { x: wx, z: wz, y: o.y + top, floor: o.y + p.y0, yaw: o.yaw + Math.atan2(fx, fz), ox, oz, kind: p.k, house: o };
+      }
+    }
+    return best;
   }
   // standing at the desk with the computer in one of your houses: { o, p, x, y, z, yaw, w, h } (the screen in the world, facing you) or null
   pcNear(x, z, y) {
@@ -34432,11 +34520,12 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
   const parts = [], [tx0, tz0, tx1, tz1] = tileBounds, placed = [];
   const free = (x, z, r) => !world2.onRoad(x, z, r + 1) && !(world2.onLot && world2.onLot(x, z)) && !world2.collide(x, z, r) && !world2.water.inside(x, z) && !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
   const themeAt = (x, z) => PLAY_THEMES[Math.abs(Math.floor(x / 60) * 7 + Math.floor(z / 60) * 13) % PLAY_THEMES.length];
-  const seats = [];
+  const seats = [], benches = [];
   const put4 = (kind, x, z, ry, T3 = themeAt(x, z)) => {
     const P = PIECES[kind](T3), r = Math.max(P.hx, P.hz) * 0.8;
     if (!free(x, z, r)) return false;
     const y = world2.elev.at(x, z), c = Math.cos(ry), s = Math.sin(ry), m2 = new THREE29.Matrix4().makeRotationY(ry).setPosition(x, y, z);
+    if (kind === "bench") benches.push({ x, z, y: y + 0.48, ry, tile: t2.key });
     for (const g2 of P.p) {
       g2.applyMatrix4(m2);
       parts.push(g2);
@@ -34476,6 +34565,7 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
       put4(kind, x, z, ry + rot, T3) || put4(kind, x + 3, z + 3, ry + rot, T3);
     }
   }
+  world2.benches = (world2.benches || []).filter((q) => q.tile !== t2.key).concat(benches);
   if (!parts.length) return null;
   const g = mergeGeometries8(parts, false);
   parts.forEach((x) => x.dispose());
@@ -59955,7 +60045,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18x";
+var GAME_VER = "2026.12.18y";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -71983,6 +72073,9 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyF" && mode === "world" && !paused) useGasCan();
   if (e.code === "KeyX" && mode === "world" && gps.active) clearGps(true);
+  /* the TV remote on the keyboard: [ and ] change channel, \ switches it on or off */
+  if ((e.code === "BracketLeft" || e.code === "BracketRight") && mode === "world" && foot && homeTvNearest(9)) tvChannel(e.code === "BracketRight" ? 1 : -1);
+  if (e.code === "Backslash" && mode === "world" && foot && homeTvNearest(9)) tvPower();
   if (e.code === "Digit5" && mode === "world" && !paused && !e.repeat) detonate();
   if ((e.code === "ControlLeft" || e.code === "ControlRight") && foot && !paused && !e.repeat) setSneak(!foot.sneak);
   if (e.code === "KeyN" && mode === "world") {
@@ -73211,6 +73304,10 @@ function footMove(dt, mx, my, h, top) {
   }
   if (W2.swingP) {
     swingRide(dt, mx, my);
+    return;
+  }
+  if (W2.sitP) {
+    sitRide(dt, mx, my);
     return;
   }
   if (foot.hitCd > 0) foot.hitCd -= dt;
@@ -78973,6 +79070,7 @@ function footBody(dt) {
     d.g.position.set(P.sx - fx * 0.06, P.sy + 0.06 + hipDrop, P.sz - fz * 0.06);
     d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
   }
+  if (W2.sitP) sitPose(d);
 }
 BS("68 Wicdonalds");
 var WIC_MENU = [
@@ -79752,12 +79850,15 @@ function shopOpen() {
     if (lookoutBehind()) return knifeTakedown();
     if (flatStairsHere()) return flatStairsGo();
     if (casinoSpot()) return casinoPlay(casinoSpot().k);
+    if (W2.sitP) return sitEnd();
     if (W2.swingP) return swingEnd();
     if (swingNear()) return swingStart();
     if (hboxHere()) return hboxOpen();
+    if (tvHere()) return tvPower();
     if (bongHere()) return bongHit();
     if (closetFirst()) return closetOpen();
     if (bedHere()) return sleepStart();
+    if (seatHere()) return sitStart();
     if (closetHere()) return closetOpen();
     if (kioskNear()) return caseStudioOpen();
     const a = atmNear();
@@ -79988,7 +80089,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : W2.sitP ? "🧍" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -81526,6 +81627,7 @@ function ensureCockpit() {
   if (vr.presenting && foot) {
     if (W2.flight) vr.place(scene, W2.flight.eye[0], W2.flight.eye[1], W2.flight.eye[2], 0);
     else if (W2.swingP && W2.swingP.sy != null) vr.place(scene, W2.swingP.sx, W2.swingP.sy + 0.8, W2.swingP.sz, foot.yaw);
+    else if (W2.sitP && W2.sitP.hx != null) vr.place(scene, W2.sitP.hx, W2.sitP.y + 0.8, W2.sitP.hz, foot.yaw);
     else vr.place(scene, foot.x, foot.y + FOOT_EYE, foot.z, foot.yaw);
   }
   return want;
@@ -88957,24 +89059,36 @@ var hboxMeshes = /* @__PURE__ */ new Map();
 var hboxSpotsT = 0;
 var hboxSpotsC = [];
 var hboxRemindT = 0;
+/* the Hbox lying on its side on the counter: a long low box, the round vent on its end, the power light on the front (+z,
+   facing the room), and the controller lying beside it */
 function hboxModel() {
   const g = new THREE76.Group(), body = new THREE76.MeshStandardMaterial({ color: "#16181c", roughness: 0.45, metalness: 0.2 }), green = new THREE76.MeshBasicMaterial({ color: "#3ddc84" }), pad = new THREE76.MeshStandardMaterial({ color: "#f2f3f5", roughness: 0.5 });
-  const box9 = new THREE76.Mesh(new THREE76.BoxGeometry(0.16, 0.31, 0.16), body);
-  box9.position.y = 0.155;
+  const box9 = new THREE76.Mesh(new THREE76.BoxGeometry(0.31, 0.15, 0.15), body);
+  box9.position.y = 0.077;
   g.add(box9);
-  const vent = new THREE76.Mesh(new THREE76.CylinderGeometry(0.06, 0.06, 6e-3, 20), new THREE76.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.8 }));
-  vent.position.y = 0.312;
+  for (const sx of [-1, 1]) {
+    const ft = new THREE76.Mesh(new THREE76.BoxGeometry(0.03, 4e-3, 0.1), new THREE76.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.8 }));
+    ft.position.set(sx * 0.11, 2e-3, 0);
+    g.add(ft);
+  }
+  const vent = new THREE76.Mesh(new THREE76.CylinderGeometry(0.058, 0.058, 6e-3, 20), new THREE76.MeshStandardMaterial({ color: "#0b0c0e", roughness: 0.8 }));
+  vent.rotation.z = Math.PI / 2;
+  vent.position.set(0.156, 0.079, 0);
   g.add(vent);
-  const glow = new THREE76.Mesh(new THREE76.CylinderGeometry(0.045, 0.045, 7e-3, 20), green);
-  glow.position.y = 0.313;
+  const glow = new THREE76.Mesh(new THREE76.CylinderGeometry(0.044, 0.044, 7e-3, 20), green);
+  glow.rotation.z = Math.PI / 2;
+  glow.position.set(0.157, 0.079, 0);
   g.add(glow);
-  const pw = new THREE76.Mesh(new THREE76.CircleGeometry(0.012, 12), new THREE76.MeshBasicMaterial({ color: "#e9fbe8" }));
-  pw.position.set(-0.05, 0.27, 0.0805);
+  const pw = new THREE76.Mesh(new THREE76.CircleGeometry(0.01, 12), new THREE76.MeshBasicMaterial({ color: "#e9fbe8" }));
+  pw.position.set(-0.12, 0.115, 0.0755);
   g.add(pw);
-  /* the controller lying on the floor beside it */
+  const slot = new THREE76.Mesh(new THREE76.BoxGeometry(0.12, 5e-3, 2e-3), new THREE76.MeshBasicMaterial({ color: "#050506" }));
+  slot.position.set(0.01, 0.06, 0.0755);
+  g.add(slot);
+  /* the controller lying on the counter beside it */
   const c = new THREE76.Group();
-  c.position.set(0.22, 0.02, 0.08);
-  c.rotation.y = -0.4;
+  c.position.set(0.3, 0.018, 0.02);
+  c.rotation.y = -0.35;
   g.add(c);
   const mid = new THREE76.Mesh(new THREE76.BoxGeometry(0.1, 0.03, 0.06), pad);
   c.add(mid);
@@ -88984,7 +89098,7 @@ function hboxModel() {
     grip.position.set(s2 * 0.055, -2e-3, 0.02);
     c.add(grip);
   }
-  for (const [x, z, col3] of [[0.03, -0.005, "#3ddc84"], [0.042, -0.015, "#e53935"], [0.018, -0.015, "#1e88e5"], [0.03, -0.025, "#fdd835"]]) {
+  for (const [x, z, col3] of [[0.03, -5e-3, "#3ddc84"], [0.042, -0.015, "#e53935"], [0.018, -0.015, "#1e88e5"], [0.03, -0.025, "#fdd835"]]) {
     const b = new THREE76.Mesh(new THREE76.CylinderGeometry(5e-3, 5e-3, 6e-3, 8), new THREE76.MeshBasicMaterial({ color: col3 }));
     b.position.set(x, 0.017, z);
     c.add(b);
@@ -89002,7 +89116,7 @@ var hboxNearest = () => {
   let best = null, bd = 1.7;
   for (const s2 of hboxSpotsC) {
     const d = Math.hypot(s2.x - foot.x, s2.z - foot.z);
-    if (d < bd && Math.abs(foot.y - s2.y) < 1.2) {
+    if (d < bd && Math.abs(foot.y - (s2.fy ?? s2.y)) < 1.2) {
       bd = d;
       best = s2;
     }
@@ -89548,7 +89662,16 @@ function phoneStep(dt) {
       W2.swingP.s.busy = false;
       W2.swingP = null;
     }
+    if (W2.sitP && (!foot || mode !== "world")) W2.sitP = null;
   } catch {
+  }
+  try {
+    homeTvStep(dt);
+  } catch (e) {
+    if (!W2.tvErr) {
+      W2.tvErr = 1;
+      console.warn("[overpass] home tv", e);
+    }
   }
   try {
     hboxStep(dt);
@@ -91172,6 +91295,485 @@ function swingsIdle(dt) {
     S2.v = ((S2.v || 0) - w2 * S2.g.rotation.x * dt) * Math.exp(-dt * 0.35);
     S2.g.rotation.x += S2.v * dt;
   }
+}
+/* ---------- sitting down: walk up to any chair, sofa, armchair or bench (in houses, yours or a friend's, and on park benches),
+   tap 🪑 (or the action button) to sit; you can look around; tap 🧍 again or push the stick to get up ---------- */
+function benchNear(x, z, y) {
+  let best = null, bd = 1.1;
+  for (const b of world.benches || []) {
+    if (Math.abs(b.x - x) > 3 || Math.abs(b.z - z) > 3 || Math.abs(y - (b.y - 0.48)) > 1.2) continue;
+    const ax = Math.cos(b.ry), az = -Math.sin(b.ry), fx = Math.sin(b.ry), fz = Math.cos(b.ry);
+    const along = Math.max(-0.62, Math.min(0.62, (x - b.x) * ax + (z - b.z) * az)), sx = b.x + ax * along + fx * 0.02, sz = b.z + az * along + fz * 0.02;
+    const d = Math.hypot(x - sx, z - sz);
+    if (d < bd) {
+      bd = d;
+      best = { x: sx, z: sz, y: b.y, floor: b.y - 0.48, yaw: b.ry, ox: sx + fx * 0.7, oz: sz + fz * 0.7, kind: "park" };
+    }
+  }
+  return best;
+}
+function seatHere() {
+  if (!foot || foot.anim || foot.room || foot.tram || foot.down > 0 || W2.sitP || W2.swingP || mode !== "world") return null;
+  let S2 = null;
+  try {
+    S2 = garage && garage.seatNear ? garage.seatNear(foot.x, foot.z, foot.y) : null;
+  } catch {
+  }
+  return S2 || benchNear(foot.x, foot.z, foot.y);
+}
+function sitStart() {
+  const S2 = seatHere();
+  if (!S2) return false;
+  W2.sitP = { ...S2, t: 0, y0: foot.y };
+  foot.yaw = foot.body = S2.yaw;
+  foot.sp = 0;
+  foot.crouch = 0;
+  foot.jy = 0;
+  hudMsg(S2.kind === "sofa" || S2.kind === "armchair" ? "🛋️ SITTING · LOOK AROUND · TAP 🧍 OR WALK TO GET UP" : "🪑 SITTING · TAP 🧍 OR WALK TO GET UP", 2000);
+  return true;
+}
+function sitEnd() {
+  const P = W2.sitP;
+  if (!P) return false;
+  W2.sitP = null;
+  foot.x = P.ox;
+  foot.z = P.oz;
+  let gy = P.floor;
+  if (P.kind === "park") try {
+    const g2 = world.groundY(P.ox, P.oz, P.floor + 0.5);
+    if (Number.isFinite(g2)) gy = g2;
+  } catch {
+  }
+  foot.y = gy;
+  foot.sp = 0;
+  foot.crouch = 0;
+  return true;
+}
+function sitRide(dt, mx, my) {
+  const P = W2.sitP;
+  P.t += dt;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), back = P.kind === "chair" ? 0.1 : P.kind === "park" ? 0.08 : 0.12;
+  P.hx = P.x - fx * back;
+  P.hz = P.z - fz * back;
+  foot.x = P.hx;
+  foot.z = P.hz;
+  foot.y = P.y + 0.87 - FOOT_EYE;
+  foot.body = P.yaw;
+  foot.dir = null;
+  foot.sp = 0;
+  foot.crouch = 0;
+  foot.jy = 0;
+  if (P.t > 0.6 && (Math.abs(mx) > 0.7 || Math.abs(my) > 0.7)) sitEnd();
+}
+/* the seated pose: hips on the seat, thighs forward along it, shins down to the floor, hands resting on the knees, leaning
+   back into a sofa or armchair */
+function sitPose(d) {
+  const P = W2.sitP;
+  if (!P || P.hx == null) return;
+  try {
+    if (d.leg) {
+      d.leg(0, Math.PI / 2 * 0.96, Math.PI / 2 * 0.98);
+      d.leg(1, Math.PI / 2 * 0.96, Math.PI / 2 * 0.98);
+    }
+    _wa2[0].set(-0.14, -0.62, 0.3);
+    _wa2[1].set(0.14, -0.62, 0.3);
+    d.setArms(_wa2);
+  } catch {
+  }
+  const hipDrop = (d.standH || 1.64) * 0.47, lean = P.kind === "sofa" || P.kind === "armchair" ? -0.14 : P.kind === "park" ? -0.06 : -0.02;
+  d.g.position.set(P.hx, P.y + 0.06 + hipDrop, P.hz);
+  d.g.rotation.set(lean, P.yaw, 0, "YXZ");
+}
+/* ---------- the TV at home: switch it on at the TV (📺) or from the remote when you're sitting down. Its own channels, not TV
+   Mobile's: news, cooking, sports, nature, cartoons and shopping, all made-up stand-in pictures for now. Real videos: list
+   them in HOME_TV_CLIPS (files in videos/) and they play on the MOVIES channel ---------- */
+var HOME_TV_CLIPS = [];
+var HOME_TV_CHANNELS = [["OPN NEWS", "news"], ["KITCHEN HEAT", "cook"], ["SPORTS 25/8", "sport"], ["WILD PLANET", "nature"], ["TOON TOWN", "toon"], ["SHOP-O-VISION", "shop"]];
+var homeTv = { spots: [], t: 0, st: /* @__PURE__ */ new Map(), ui: null, vid: null };
+function homeTvChannels() {
+  return HOME_TV_CLIPS.length ? [...HOME_TV_CHANNELS, ["MOVIES", "movies"]] : HOME_TV_CHANNELS;
+}
+function homeTvDraw(x, kind, t2, W3, H3, seed) {
+  const rr = (a) => {
+    const v = Math.sin(a * 127.1 + seed * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  x.save();
+  if (kind === "news") {
+    x.fillStyle = "#0d2a55";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#123a74";
+    for (let i = 0; i < 6; i++) x.fillRect(i * 48 + (t2 * 6 % 48), 0, 22, H3 * 0.7);
+    x.fillStyle = "#5b3a28";
+    x.fillRect(0, H3 * 0.66, W3, H3 * 0.12);
+    const bob = Math.sin(t2 * 2.2) * 1.5, talk = Math.abs(Math.sin(t2 * 11)) * 3;
+    x.fillStyle = "#1c1f27";
+    x.beginPath();
+    x.ellipse(W3 * 0.36, H3 * 0.66, 34, 30, 0, Math.PI, 0);
+    x.fill();
+    x.fillStyle = "#d9a47c";
+    x.beginPath();
+    x.arc(W3 * 0.36, H3 * 0.36 + bob, 17, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "#3b2618";
+    x.beginPath();
+    x.arc(W3 * 0.36, H3 * 0.33 + bob, 17, Math.PI, 0);
+    x.fill();
+    x.fillStyle = "#6b2a2a";
+    x.fillRect(W3 * 0.36 - 5, H3 * 0.42 + bob, 10, 2 + talk);
+    x.fillStyle = "#e8eef8";
+    x.fillRect(W3 * 0.6, H3 * 0.14, W3 * 0.33, H3 * 0.36);
+    x.fillStyle = ["#c0392b", "#2f9e5a", "#e0a020"][Math.floor(t2 / 6) % 3];
+    x.fillRect(W3 * 0.62, H3 * 0.17, W3 * 0.29, H3 * 0.3);
+    x.fillStyle = "#b3001b";
+    x.fillRect(0, H3 * 0.78, W3, 16);
+    x.fillStyle = "#fff";
+    x.font = "bold 11px sans-serif";
+    x.fillText(["CITY TRAMS RUN 25/8", "BÅBKA OPENS NEW SHOP", "GOOSE STOPS TRAFFIC", "HBOX SALES BOOM"][Math.floor(t2 / 7) % 4], 8, H3 * 0.78 + 12);
+    x.fillStyle = "#f2f2f2";
+    x.fillRect(0, H3 * 0.78 + 16, W3, H3 - H3 * 0.78 - 16);
+    x.fillStyle = "#111";
+    x.font = "10px sans-serif";
+    x.fillText("MARKETS UP 2% · WEATHER: MOSTLY DRIVEABLE · POLICE REMIND YOU NOT TO DRIVE ON THE TRAM TRACKS · ", W3 - (t2 * 40 % (W3 + 520)), H3 - 6);
+  } else if (kind === "cook") {
+    x.fillStyle = "#e9dcc6";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#c9b79a";
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) x.fillRect(i * 30, j * 18, 30, 18);
+    x.fillStyle = "#6f7378";
+    x.fillRect(0, H3 * 0.62, W3, H3 * 0.38);
+    const cx = W3 * 0.5, cy = H3 * 0.72;
+    x.fillStyle = "#222";
+    x.beginPath();
+    x.ellipse(cx, cy, 62, 22, 0, 0, Math.PI * 2);
+    x.fill();
+    x.fillRect(cx + 58, cy - 4, 60, 8);
+    for (let i = 0; i < 7; i++) {
+      const a = t2 * 1.3 + i * 0.9, jy = Math.abs(Math.sin(t2 * 5 + i * 2)) * 14;
+      x.fillStyle = ["#e74c3c", "#f1c40f", "#27ae60", "#e67e22"][i % 4];
+      x.beginPath();
+      x.arc(cx + Math.cos(a) * 36, cy - 4 - jy + Math.sin(a) * 8, 6, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.strokeStyle = "rgba(255,255,255,.5)";
+    x.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      x.beginPath();
+      const sx = cx - 30 + i * 30;
+      x.moveTo(sx, cy - 26);
+      x.quadraticCurveTo(sx + 8 * Math.sin(t2 * 3 + i), cy - 46, sx, cy - 66 - (t2 * 20 + i * 10) % 20);
+      x.stroke();
+    }
+    x.fillStyle = "#c0392b";
+    x.fillRect(8, 8, 104, 20);
+    x.fillStyle = "#fff";
+    x.font = "bold 12px sans-serif";
+    x.fillText("KITCHEN HEAT", 14, 22);
+  } else if (kind === "sport") {
+    x.fillStyle = "#2e8b3a";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#34993f";
+    for (let i = 0; i < 8; i++) if (i % 2) x.fillRect(i * W3 / 8, 0, W3 / 8, H3);
+    x.strokeStyle = "rgba(255,255,255,.8)";
+    x.lineWidth = 2;
+    x.strokeRect(10, 12, W3 - 20, H3 - 24);
+    x.beginPath();
+    x.moveTo(W3 / 2, 12);
+    x.lineTo(W3 / 2, H3 - 12);
+    x.stroke();
+    x.beginPath();
+    x.arc(W3 / 2, H3 / 2, 20, 0, Math.PI * 2);
+    x.stroke();
+    const bx2 = W3 / 2 + Math.sin(t2 * 0.7) * W3 * 0.35, by = H3 / 2 + Math.sin(t2 * 1.3) * H3 * 0.3;
+    for (let i = 0; i < 10; i++) {
+      const tx2 = bx2 + (rr(i) - 0.5) * 120 + Math.sin(t2 * 2 + i) * 10, ty = by + (rr(i + 9) - 0.5) * 70 + Math.cos(t2 * 1.7 + i) * 8;
+      x.fillStyle = i < 5 ? "#d62828" : "#1d4ed8";
+      x.beginPath();
+      x.arc(Math.max(14, Math.min(W3 - 14, tx2)), Math.max(16, Math.min(H3 - 16, ty)), 4, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.fillStyle = "#fff";
+    x.beginPath();
+    x.arc(bx2, by, 2.5, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "rgba(0,0,0,.78)";
+    x.fillRect(8, 6, 84, 16);
+    x.fillStyle = "#d62828";
+    x.fillRect(92, 6, 36, 16);
+    x.fillStyle = "#fff";
+    x.font = "bold 10px sans-serif";
+    const gl = Math.floor(t2 / 23);
+    x.fillText(`RED ${gl % 4} - ${Math.floor(gl / 2) % 3} BLU`, 13, 18);
+    x.fillText(`${String(Math.floor(t2 / 60) % 90).padStart(2, "0")}:${String(Math.floor(t2) % 60).padStart(2, "0")}`, 96, 18);
+  } else if (kind === "nature") {
+    const sky = x.createLinearGradient(0, 0, 0, H3);
+    sky.addColorStop(0, "#f6b26b");
+    sky.addColorStop(0.55, "#ffd8a8");
+    sky.addColorStop(1, "#ffe9c9");
+    x.fillStyle = sky;
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#fff4d6";
+    x.beginPath();
+    x.arc(W3 * 0.7, H3 * 0.45, 18, 0, Math.PI * 2);
+    x.fill();
+    for (const [col3, k, yb, amp] of [["#9a6b8f", 8, 0.6, 18], ["#6b4c6e", 16, 0.72, 14], ["#3b2a3f", 30, 0.86, 10]]) {
+      x.fillStyle = col3;
+      x.beginPath();
+      x.moveTo(0, H3);
+      for (let i = 0; i <= W3; i += 8) x.lineTo(i, H3 * yb - Math.sin((i + t2 * k) / 40) * amp - Math.sin((i + t2 * k) / 17) * amp * 0.4);
+      x.lineTo(W3, H3);
+      x.fill();
+    }
+    x.strokeStyle = "#2a1c2e";
+    x.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      const bx2 = (t2 * 18 + i * 37) % (W3 + 40) - 20, by = 30 + i * 7 + Math.sin(t2 + i) * 4, f = Math.sin(t2 * 8 + i) * 3;
+      x.beginPath();
+      x.moveTo(bx2 - 5, by - f);
+      x.lineTo(bx2, by);
+      x.lineTo(bx2 + 5, by - f);
+      x.stroke();
+    }
+  } else if (kind === "toon") {
+    x.fillStyle = ["#7fd1ff", "#ffd36e", "#b6f0a0"][Math.floor(t2 / 9) % 3];
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#5bbf4a";
+    x.fillRect(0, H3 * 0.78, W3, H3);
+    const hx = (t2 * 50 % (W3 + 60)) - 30, hy = H3 * 0.78 - 18 - Math.abs(Math.sin(t2 * 6)) * 30;
+    x.fillStyle = "#ff7ab6";
+    x.beginPath();
+    x.ellipse(hx, hy, 18, 16 + Math.sin(t2 * 12) * 2, 0, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "#fff";
+    for (const s2 of [-1, 1]) {
+      x.beginPath();
+      x.arc(hx + 6 + s2 * 5, hy - 4, 4, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.fillStyle = "#111";
+    for (const s2 of [-1, 1]) {
+      x.beginPath();
+      x.arc(hx + 7 + s2 * 5, hy - 4, 2, 0, Math.PI * 2);
+      x.fill();
+    }
+    const cx = W3 - (t2 * 35 % (W3 + 80)) + 40, cy = H3 * 0.78 - 14;
+    x.fillStyle = "#6c5ce7";
+    x.fillRect(cx - 14, cy - 14, 28, 28);
+    x.fillStyle = "#fff";
+    x.fillRect(cx - 9, cy - 8, 6, 6);
+    x.fillRect(cx + 3, cy - 8, 6, 6);
+    x.fillStyle = "#fff";
+    for (let i = 0; i < 3; i++) {
+      x.beginPath();
+      x.arc((i * 97 + t2 * 8) % (W3 + 60) - 30, 22 + i * 9, 12, 0, Math.PI * 2);
+      x.arc((i * 97 + t2 * 8) % (W3 + 60) - 16, 20 + i * 9, 10, 0, Math.PI * 2);
+      x.fill();
+    }
+  } else if (kind === "shop") {
+    x.fillStyle = "#2b0f45";
+    x.fillRect(0, 0, W3, H3);
+    const it = Math.floor(t2 / 8) % 4, ang = t2 * 1.4;
+    x.save();
+    x.translate(W3 * 0.33, H3 * 0.48);
+    x.rotate(Math.sin(ang) * 0.25);
+    x.fillStyle = ["#e5e7eb", "#d4a017", "#ef4444", "#22c55e"][it];
+    if (it === 0) x.fillRect(-36, -20, 72, 40);
+    else if (it === 1) {
+      x.beginPath();
+      x.arc(0, 0, 26, 0, Math.PI * 2);
+      x.fill();
+    } else if (it === 2) {
+      x.beginPath();
+      x.moveTo(0, -30);
+      x.lineTo(30, 24);
+      x.lineTo(-30, 24);
+      x.fill();
+    } else x.fillRect(-14, -34, 28, 68);
+    x.restore();
+    x.fillStyle = "#ffe600";
+    x.font = "bold 11px sans-serif";
+    x.fillText(["THE SLICE-O-MATIC", "GOLD-ISH COINS", "THE PYRAMID PAN", "NITRO SODA"][it], W3 * 0.56, H3 * 0.35);
+    x.fillStyle = "#fff";
+    x.font = "bold 22px sans-serif";
+    x.fillText("$" + [19, 49, 29, 9][it] + ".99", W3 * 0.56, H3 * 0.6);
+    x.fillStyle = Math.floor(t2 * 3) % 2 ? "#ff2d55" : "#ffe600";
+    x.font = "bold 10px sans-serif";
+    x.fillText("CALL NOW!", W3 * 0.56, H3 * 0.76);
+    x.fillText("LINES ARE OPEN", W3 * 0.56, H3 * 0.86);
+  }
+  x.restore();
+}
+function homeTvSet(k) {
+  let T3 = homeTv.st.get(k);
+  if (!T3) homeTv.st.set(k, T3 = { on: false, ch: 0, t: Math.random() * 100, sw: 0, osd: 0, cv: null, tex: null, mesh: null, acc: 0 });
+  return T3;
+}
+function homeTvNearest(r = 9, standOnly = false) {
+  const here = foot;
+  if (!here) return null;
+  let best = null, bd = r;
+  for (const s2 of homeTv.spots) {
+    if (Math.abs(here.y - s2.fy) > 1.4 && !(W2.sitP && Math.abs(W2.sitP.floor - s2.fy) < 0.5)) continue;
+    const d = Math.hypot(s2.x - here.x, s2.z - here.z);
+    if (d < bd) {
+      bd = d;
+      best = s2;
+    }
+  }
+  return best && (!standOnly || bd < 2.2) ? best : null;
+}
+var tvHere = () => !!(foot && !foot.anim && !foot.room && !W2.sitP && !W2.hboxOn && homeTvNearest(2.2, true));
+function tvPower(s2 = homeTvNearest()) {
+  if (!s2) return false;
+  const T3 = homeTvSet(s2.key);
+  T3.on = !T3.on;
+  T3.sw = T3.on ? 0.35 : 0;
+  T3.osd = T3.on ? 2.5 : 0;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  if (T3.on) hudMsg(`📺 CH ${T3.ch + 1} · ${homeTvChannels()[T3.ch % homeTvChannels().length][0]}`, 1200);
+  return true;
+}
+function tvChannel(dir, s2 = homeTvNearest()) {
+  if (!s2) return false;
+  const T3 = homeTvSet(s2.key), n = homeTvChannels().length;
+  if (!T3.on) return tvPower(s2);
+  T3.ch = ((T3.ch + dir) % n + n) % n;
+  T3.sw = 0.3;
+  T3.osd = 2.5;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function homeTvUi(s2) {
+  let U3 = homeTv.ui;
+  const show2 = !!s2 && !vr.presenting && !paused && !W2.hboxOn && mode === "world" && (!!W2.sitP || homeTvSet(s2.key).on);
+  if (!U3) {
+    if (!show2) return;
+    U3 = homeTv.ui = document.createElement("div");
+    U3.id = "tvRemote";
+    U3.style.cssText = "position:fixed;right:max(12px,env(safe-area-inset-right));top:24%;z-index:21;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;border-radius:22px;background:linear-gradient(#2b2e35,#15171b);border:1px solid rgba(255,255,255,.15);box-shadow:0 8px 24px rgba(0,0,0,.45);font:700 13px system-ui;color:#fff;touch-action:none;user-select:none";
+    const btn = (label2, aria, fn, bg) => {
+      const b = document.createElement("button");
+      b.textContent = label2;
+      b.setAttribute("aria-label", aria);
+      b.style.cssText = `width:48px;height:44px;border-radius:12px;border:0;background:${bg};color:#fff;font:800 17px system-ui;cursor:pointer;touch-action:manipulation`;
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      });
+      U3.appendChild(b);
+      return b;
+    };
+    btn("⏻", "TV power", () => tvPower(), "#c0392b");
+    btn("▲", "Channel up", () => tvChannel(1), "#3a3f4a");
+    U3.lab = document.createElement("div");
+    U3.lab.style.cssText = "font:800 11px system-ui;letter-spacing:.05em;opacity:.85";
+    U3.appendChild(U3.lab);
+    btn("▼", "Channel down", () => tvChannel(-1), "#3a3f4a");
+    document.body.appendChild(U3);
+  }
+  U3.hidden = !show2;
+  if (show2) {
+    const T3 = homeTvSet(s2.key), txt = T3.on ? "CH " + (T3.ch + 1) : "OFF";
+    if (U3.lab.textContent !== txt) U3.lab.textContent = txt;
+  }
+}
+function homeTvStep(dt) {
+  if ((homeTv.t -= dt) <= 0) {
+    homeTv.t = 1;
+    try {
+      homeTv.spots = garage && garage.tvSpots ? garage.tvSpots() : [];
+    } catch {
+      homeTv.spots = [];
+    }
+  }
+  const here = foot || player, near = homeTvNearest(9);
+  homeTvUi(near);
+  for (const s2 of homeTv.spots) {
+    const T3 = homeTv.st.get(s2.key);
+    if (!T3) continue;
+    const d = Math.hypot(s2.x - here.x, s2.z - here.z), live = T3.on && d < 45;
+    if (!live) {
+      if (T3.mesh) T3.mesh.visible = false;
+      if (T3.on && d > 120) T3.on = false;
+      continue;
+    }
+    if (!T3.mesh) {
+      T3.cv = document.createElement("canvas");
+      T3.cv.width = 256;
+      T3.cv.height = 144;
+      T3.tex = new THREE76.CanvasTexture(T3.cv);
+      T3.tex.colorSpace = THREE76.SRGBColorSpace;
+      T3.mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ map: T3.tex, toneMapped: false }));
+      T3.mesh.renderOrder = 2;
+      scene.add(T3.mesh);
+    }
+    T3.mesh.visible = true;
+    T3.mesh.position.set(s2.x, s2.y, s2.z);
+    T3.mesh.rotation.set(0, s2.yaw, 0);
+    T3.mesh.scale.set(s2.w, s2.h, 1);
+    T3.t += dt;
+    T3.sw = Math.max(0, T3.sw - dt);
+    T3.osd = Math.max(0, T3.osd - dt);
+    T3.acc += dt;
+    if (T3.acc < (d < 12 ? 1 / 20 : 1 / 6)) continue;
+    T3.acc = 0;
+    const x = T3.cv.getContext("2d"), W3 = 256, H3 = 144, chs = homeTvChannels(), C2 = chs[T3.ch % chs.length];
+    if (T3.sw > 0) {
+      /* static between channels */
+      const im = x.createImageData(W3 / 4, H3 / 4);
+      for (let i = 0; i < im.data.length; i += 4) {
+        const v = Math.random() * 255 | 0;
+        im.data[i] = im.data[i + 1] = im.data[i + 2] = v;
+        im.data[i + 3] = 255;
+      }
+      x.putImageData(im, 0, 0);
+      x.imageSmoothingEnabled = false;
+      x.drawImage(T3.cv, 0, 0, W3 / 4, H3 / 4, 0, 0, W3, H3);
+    } else if (C2[1] === "movies") {
+      let v = homeTv.vid;
+      if (!v) {
+        v = homeTv.vid = document.createElement("video");
+        v.muted = true;
+        v.loop = false;
+        v.playsInline = true;
+        v.crossOrigin = "anonymous";
+        v.i = 0;
+        v.onended = () => {
+          v.i = (v.i + 1) % HOME_TV_CLIPS.length;
+          v.src = HOME_TV_CLIPS[v.i].src;
+          v.play().catch(() => {
+          });
+        };
+        v.src = HOME_TV_CLIPS[0].src;
+        v.play().catch(() => {
+        });
+      }
+      if (v.paused) v.play().catch(() => {
+      });
+      x.fillStyle = "#000";
+      x.fillRect(0, 0, W3, H3);
+      try {
+        if (v.readyState >= 2) x.drawImage(v, 0, 0, W3, H3);
+      } catch {
+      }
+    } else homeTvDraw(x, C2[1], T3.t, W3, H3, T3.ch + 1);
+    if (T3.osd > 0) {
+      x.fillStyle = "#3dff6a";
+      x.font = "bold 16px monospace";
+      x.fillText("CH " + (T3.ch + 1), W3 - 64, 22);
+      x.font = "bold 10px monospace";
+      x.fillText(C2[0], W3 - 8 - x.measureText(C2[0]).width, 36);
+    }
+    T3.tex.needsUpdate = true;
+  }
+  if (homeTv.vid && !homeTv.vid.paused && ![...homeTv.st.values()].some((T3) => T3.on && homeTvChannels()[T3.ch % homeTvChannels().length][1] === "movies")) homeTv.vid.pause();
 }
 /* ---------- drive-thru: stop by a Wicdonald's, Burger Queen or LFC in the car and order from the menu (the 🍔 button, V, or the
    phone in VR); the food comes into the car with you: eat it there (🍽 button, E, or lift it to your mouth in VR) or pocket it for
