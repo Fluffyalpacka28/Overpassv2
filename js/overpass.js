@@ -7817,7 +7817,7 @@ var init_people = __esm({
     }).catch((e) => console.warn("[overpass] dogs off:", e));
     randomBreed2 = () => DOGS ? DOGS.randomBreed() : null;
     buildDog2 = (b) => DOGS.buildDog(b);
-    MAX_PEOPLE = 28;
+    MAX_PEOPLE = (typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches) ? 16 : 28;
     MIN_PEOPLE = 7;
     MAX_PUDDLES = 40;
     SPAWN_NEAR = 35;
@@ -7833,7 +7833,7 @@ var init_people = __esm({
     };
     PID = 1;
     R3D = 60;
-    CAP3D = 10;
+    CAP3D = (typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches) ? 6 : 10;
     DOG_P = 0.22;
     _wa = [new THREE24.Vector3(), new THREE24.Vector3()];
     _hp = new THREE24.Vector3();
@@ -36887,10 +36887,10 @@ var World = class {
     add2(shoulderGeos, this.shoulderMat, false);
     add2(roadGeos, this.roadMat, false);
     add2(pathGeos, this.pathMat, false);
-    add2(sideGeos, this.concreteMat, true);
+    add2(sideGeos, this.concreteMat, false);
     add2(lineGeos, this.lineMat, false);
     add2(edgeGeos, this.edgeMat, false);
-    add2(railGeos, this.railMat, true);
+    add2(railGeos, this.railMat, false);
     add2(trackSteel, this.railMat, false);
     add2(tieGeos, this.tieMat, false);
     add2(bldGeos, this.bldMat, true);
@@ -36900,8 +36900,9 @@ var World = class {
       const g = Bs[k].geometry();
       if (!g) continue;
       const m = new THREE33.Mesh(g, M2[k]);
-      m.castShadow = k !== "flat";
+      m.castShadow = k !== "flat" && k !== "trim";
       m.receiveShadow = true;
+      if (k === "trim") m.userData.far = 300;
       this.group.add(m);
       t2.meshes.push(m);
       kMesh[k] = m;
@@ -58058,7 +58059,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17x";
+var GAME_VER = "2026.12.17y";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -58136,7 +58137,7 @@ var PRESETS = [
 var chosenLoc = { ...PRESETS[0] };
 BS("2 renderer / scene");
 var canvas4 = $("#gl");
-var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: true });
+var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !matchMedia("(pointer:coarse)").matches || devicePixelRatio < 2, powerPreference: "high-performance", logarithmicDepthBuffer: !matchMedia("(pointer:coarse)").matches });
 setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
@@ -58369,7 +58370,7 @@ function setGfx(i, quiet) {
   S.gfxLvl = i;
   S.quality = L.q;
   S.res = L.r;
-  S.fx = L.fx;
+  S.fx = typeof W2 !== "undefined" && W2 && W2.fxOffAuto ? "off" : L.fx;
   try {
     localStorage.setItem("osm.fx", S.fx);
   } catch {
@@ -58427,6 +58428,19 @@ function gfxGovern() {
   } else {
     G4.slow = Math.max(0, G4.slow - 1);
     G4.fast = fps > cap2 * 0.95 ? G4.fast + 1 : 0;
+  }
+  if (G4.slow >= 4 && touchDevice && S.fx !== "off" && !(S.style && S.style !== "normal")) {
+    /* on a phone the screen filter (bloom, sharpening, grain) is the first thing to go when it's struggling */
+    S.fx = "off";
+    W2.fxOffAuto = true;
+    try {
+      localStorage.setItem("osm.fx", S.fx);
+    } catch {
+    }
+    G4.slow = 0;
+    G4.cool = 12;
+    toast("Screen filter off to keep it smooth (Settings → Visual filter)", 2400);
+    return;
   }
   if (G4.slow >= 6 && S.gfxLvl < GFX.length - 1) {
     dynRes = 0.9;
@@ -86495,7 +86509,8 @@ var highEl = null;
 function highStep(dt) {
   if (W2.high > 0) W2.high = Math.max(0, W2.high - dt);
   const k = Math.min(1, (W2.high || 0) / 60), cv = renderer.domElement;
-  const f = k > 0.02 && !vr.presenting ? `saturate(${(1 + 0.55 * k).toFixed(2)}) hue-rotate(${(Math.sin(performance.now() / 4e3) * 12 * k).toFixed(1)}deg)` : "";
+  let f = k > 0.02 && !vr.presenting ? `saturate(${(1 + 0.55 * k).toFixed(2)}) hue-rotate(${(Math.sin(performance.now() / 4e3) * 12 * k).toFixed(1)}deg)` : "";
+  if (touchDevice && f) f = "";
   if (cv.style.filter !== f) cv.style.filter = f;
   if (k > 0.02 && !vr.presenting) {
     if (!highEl) {
