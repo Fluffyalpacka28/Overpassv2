@@ -5946,13 +5946,14 @@ function buildingMaterials() {
    wall, side walls, floor and ceiling in perspective, that shift as you move past (like modern games do), each room its own
    colours, some with furniture against the back wall and a ceiling light; at night some are lit. Only within ~130 m: further
    off it fades back to the plain window picture, which is all you'd see from there anyway ---------- */
-var ROOM_ON = { value: 1 };
+var ROOM_ON = { value: 1 }, ROOM_FAR = { value: 140 };
 function roomsBehindWindows(m, winTex, key2) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(m, sh, r);
     sh.uniforms.uWinMap = { value: winTex };
     sh.uniforms.uRoomOn = ROOM_ON;
+    sh.uniforms.uRoomFar = ROOM_FAR;
     sh.uniforms.uNightGlow = { get value() {
       return m.emissiveIntensity;
     } };
@@ -5960,7 +5961,8 @@ function roomsBehindWindows(m, winTex, key2) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vIWP;
 uniform sampler2D uWinMap;
-uniform float uRoomOn, uNightGlow;
+uniform float uRoomOn, uNightGlow, uRoomFar;
+vec3 roomGlowV = vec3(0.0);
 float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`).replace("#include <color_fragment>", `#include <color_fragment>
 #ifdef USE_MAP
   {
@@ -5968,7 +5970,7 @@ float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     vec3 dp1 = dFdx(vIWP), dp2 = dFdy(vIWP);
     vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
     float wmk = texture2D(uWinMap, vMapUv).r;
-    if (uRoomOn > 0.5 && dI < 135.0 && wmk > 0.5) {
+    if (uRoomOn > 0.5 && dI < uRoomFar && wmk > 0.5) {
       vec3 V = normalize(cameraPosition - vIWP);
       vec3 N = normalize(cross(dp1, dp2));
       if (dot(N, V) < 0.0) N = -N;
@@ -6017,17 +6019,17 @@ float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       /* depth darkening, and the light being on or off */
       col *= mix(1.0, 0.62, clamp(-h.z, 0.0, 1.0));
       float lit = step(0.62, r1 * 0.5 + r3 * 0.5);
-      vec3 room = col * mix(0.55, 0.95, lit);
+      vec3 room = col * mix(0.8, 1.0, lit);
       float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-      room = mix(room, vec3(0.55, 0.64, 0.74), 0.12 + 0.55 * fres);
-      float k = smoothstep(135.0, 95.0, dI);
-      diffuseColor.rgb = mix(diffuseColor.rgb, room * (0.9 + 0.2 * r2), k);
-      /* at night the lit rooms glow from inside */
-      totalEmissiveRadiance += room * lit * k * uNightGlow * 0.55;
+      float k = smoothstep(uRoomFar, uRoomFar * 0.7, dI);
+      /* the room is lit by its own lamps, not by the sun on the facade: mostly self-light, a little reflection on the glass */
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.08) + vec3(0.25, 0.3, 0.36) * fres, k);
+      roomGlowV = mix(room * (0.42 + 0.2 * r2), vec3(0.5, 0.58, 0.68), 0.1 + 0.5 * fres) * k * mix(1.0 - 0.8 * clamp(uNightGlow, 0.0, 1.0), 1.0 + 0.6 * clamp(uNightGlow, 0.0, 1.0), lit) * mix(vec3(1.0), vec3(1.0, 0.86, 0.66), lit * clamp(uNightGlow, 0.0, 1.0));
       }
     }
   }
-#endif`);
+#endif`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  totalEmissiveRadiance += roomGlowV;`);
   };
   m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|rooms-" + key2;
   m.needsUpdate = true;
@@ -36707,9 +36709,19 @@ var World = class {
           this.addCell(this.bldCells, b.x0, b.z0, b.x1, b.z1, { poly, ...b, tile: t2.key }, t2);
           continue;
         }
-        let base = 1e9;
-        for (const [x, z] of poly) base = Math.min(base, this.elev.at(x, z));
-        base -= 0.3;
+        let base = 1e9, gHi = -1e9;
+        for (let pi = 0; pi < poly.length; pi++) {
+          const [x, z] = poly[pi], [x2, z2] = poly[(pi + 1) % poly.length];
+          for (const [sx, sz] of [[x, z], [(x + x2) / 2, (z + z2) / 2]]) {
+            const e = this.elev.at(sx, sz);
+            base = Math.min(base, e);
+            gHi = Math.max(gHi, e);
+          }
+        }
+        /* the ground floor starts where the ground is highest under the building, so the windows never sink into a hillside;
+           the gap down to the low side becomes a plain concrete foundation (capped, so cliffside buildings don't stand on stilts) */
+        const gLow = base - 0.6;
+        base = Math.min(gHi, base + 4.5) - 0.12;
         const before = {};
         for (const k in Bs) before[k] = Bs[k].pos.length;
         let tgB = tg;
@@ -36732,6 +36744,13 @@ var World = class {
             P[i] += base;
             if (P[i] > top) top = P[i];
           }
+        }
+        if (base + 0.12 - gLow > 0.75 && Bs.flat) try {
+          let fp = poly, fa = 0;
+          for (let i = 0; i < fp.length; i++) fa += fp[i][0] * fp[(i + 1) % fp.length][1] - fp[(i + 1) % fp.length][0] * fp[i][1];
+          if (fa > 0) fp = fp.slice().reverse();
+          walls(Bs.flat, fp, gLow, base + 0.14, new THREE33.Color(tg.building === "house" || tg.building === "detached" ? "#8f8b84" : "#9a968e"), { band: true, shade: 0.05 });
+        } catch {
         }
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (const [x, z] of poly) {
@@ -58265,7 +58284,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18c";
+var GAME_VER = "2026.12.18d";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -58503,7 +58522,8 @@ var dynRes = 1;
 function applyQuality() {
   const hi = S.quality === "high";
   try {
-    ROOM_ON.value = S.gfxLvl >= 4 ? 0 : 1;
+    ROOM_ON.value = 1;
+    ROOM_FAR.value = S.gfxLvl >= 4 ? 70 : S.gfxLvl >= 2 ? 110 : 140;
   } catch {
   }
   clouds.setQuality(!hi);
