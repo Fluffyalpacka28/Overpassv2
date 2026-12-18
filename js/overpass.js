@@ -8137,6 +8137,8 @@ var init_people = __esm({
         for (const L of this.loose || []) this.scene.remove(L.o.g);
         this.loose = [];
         for (const d of this.puddles) this._removePuddle(d);
+        for (const R5 of this.rags || []) this._ragGone(R5);
+        this.rags = [];
         this.people.length = 0;
         this.puddles.length = 0;
         this.spawnT = 0;
@@ -8279,28 +8281,47 @@ var init_people = __esm({
       }
       _hit(p, player2) {
         playImpact(this, p);
-        if (!puddle) puddle = puddleTexture();
-        const size = 1.6 + Math.random() * 1.4;
-        const mat5 = new THREE24.MeshBasicMaterial({ map: puddle, transparent: true, opacity: 0.92, depthWrite: false, side: THREE24.DoubleSide, fog: true });
-        const mesh = new THREE24.Mesh(new THREE24.PlaneGeometry(size, size), mat5);
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(p.x, p.y + 0.04, p.z);
-        mesh.renderOrder = 1;
-        this.scene.add(mesh);
-        this.puddles.push({ mesh, mat: mat5, life: 18 + Math.random() * 12, fade: 0, age: 0, seg: p.seg, t: p.t });
+        /* knocked flying: a ragdoll that tumbles, bounces and slides to a stop (then their cash falls out) */
+        let rag = false;
+        try {
+          rag = this._ragdoll(p, player2);
+        } catch (e) {
+          rag = false;
+        }
+        if (!rag) {
+          if (!puddle) puddle = puddleTexture();
+          const size = 1.6 + Math.random() * 1.4;
+          const mat5 = new THREE24.MeshBasicMaterial({ map: puddle, transparent: true, opacity: 0.92, depthWrite: false, side: THREE24.DoubleSide, fog: true });
+          const mesh = new THREE24.Mesh(new THREE24.PlaneGeometry(size, size), mat5);
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.position.set(p.x, p.y + 0.04, p.z);
+          mesh.renderOrder = 1;
+          this.scene.add(mesh);
+          this.puddles.push({ mesh, mat: mat5, life: 18 + Math.random() * 12, fade: 0, age: 0, seg: p.seg, t: p.t });
+        }
         if (p.dog && p.dog.o) {
           this.loose = this.loose || [];
           const D = p.dog;
           this.loose.push({ o: D.o, x: D.x, z: D.z, y: p.y, t: 0, ax: D.x - (player2 ? player2.x : p.x), az: D.z - (player2 ? player2.z : p.z) });
         }
-        this._removePerson(p, true);
+        if (rag) {
+          /* the body lives on as the ragdoll: only the flat picture and leash go */
+          if (p.sprite.parent) p.sprite.parent.remove(p.sprite);
+          p.mat.dispose();
+          if (p.design && p.design.frames) for (const t2 of p.design.frames) t2.dispose();
+          if (p.dog && p.dog.line) {
+            this.scene.remove(p.dog.line);
+            p.dog.line = null;
+          }
+          if (p.dog) p.dog.o = null;
+        } else this._removePerson(p, true);
         if (p.mid != null && typeof this.onMirrorKill === "function") try {
           this.onMirrorKill(p.mid);
         } catch (e) {
         }
         if (typeof this.onHit === "function" && !p.quiet) {
           try {
-            this.onHit(p.x, p.z);
+            this.onHit(p.x, p.z, rag);
           } catch (e) {
             console.warn("[overpass] pedestrian callback:", e);
           }
@@ -8418,6 +8439,10 @@ var init_people = __esm({
           }
         }
         this._spread(player2);
+        try {
+          this._ragStep(dt);
+        } catch {
+        }
         this._lod(player2);
         this._loose(dt, player2);
         for (let i = this.puddles.length - 1; i >= 0; i--) {
@@ -8523,6 +8548,10 @@ var init_people = __esm({
           }
         }
         this._spread(player2);
+        try {
+          this._ragStep(dt);
+        } catch {
+        }
         this._lod(player2);
         this._loose(dt, player2);
         for (let i = this.puddles.length - 1; i >= 0; i--) {
@@ -8544,6 +8573,135 @@ var init_people = __esm({
       }
     };
     /* nobody stands inside anybody else: people closer than a shoulder-width get nudged apart (and stay apart for a while) */
+    PedestrianSystem.prototype._ragdoll = function(p, player2) {
+      if (!p.d3) this._build3D(p);
+      const d = p.d3;
+      if (!d || !d.g) return false;
+      this.rags = this.rags || [];
+      while (this.rags.length >= 6) this._ragGone(this.rags.shift());
+      const sh = d.standH || 1.64, rg = new THREE24.Group();
+      this.scene.remove(d.g);
+      rg.add(d.g);
+      d.g.position.set(0, sh * 0.45, 0);
+      d.g.rotation.set(0, 0, 0);
+      this.scene.add(rg);
+      const vx0 = player2 && Number.isFinite(player2.vx) ? player2.vx : 0, vz0 = player2 && Number.isFinite(player2.vz) ? player2.vz : 0, sp = Math.hypot(vx0, vz0);
+      const away = sp > 0.5 ? Math.atan2(vx0, vz0) : Math.random() * 6.283, kick = sp > 0.5 ? sp : 3;
+      const R5 = {
+        g: rg,
+        d,
+        sh,
+        x: p.x,
+        y: p.y + sh * 0.55,
+        z: p.z,
+        vx: vx0 * 0.85 + Math.sin(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
+        vz: vz0 * 0.85 + Math.cos(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
+        vy: Math.min(9, 2.5 + kick * 0.28),
+        yaw: away + (Math.random() - 0.5) * 1.2,
+        pitch: 0,
+        roll: 0,
+        wp: (6 + kick * 0.5) * (Math.random() < 0.5 ? -1 : 1),
+        wr: (Math.random() - 0.5) * (4 + kick * 0.3),
+        wy: (Math.random() - 0.5) * 3,
+        t: 0,
+        still: 0,
+        rest: false,
+        dropped: false,
+        restT: 0,
+        ph: Math.random() * 6
+      };
+      this.rags.push(R5);
+      return true;
+    };
+    PedestrianSystem.prototype._ragGone = function(R5) {
+      if (!R5) return;
+      this.scene.remove(R5.g);
+      try {
+        R5.d.dispose();
+      } catch {
+      }
+    };
+    PedestrianSystem.prototype._ragStep = function(dt) {
+      const L = this.rags;
+      if (!L || !L.length) return;
+      for (let i = L.length - 1; i >= 0; i--) {
+        const R5 = L[i];
+        R5.t += dt;
+        const gy0 = this.world.heightAt ? this.world.heightAt(R5.x, R5.z) : 0, gy = Number.isFinite(gy0) ? gy0 : R5.y - 1;
+        /* how tall the body stands off the ground at its current tilt: upright ~0.9 m, lying ~0.16 m */
+        const up = Math.abs(Math.cos(R5.pitch) * Math.cos(R5.roll)), rad = 0.16 + 0.74 * up;
+        if (!R5.rest) {
+          R5.vy -= 9.8 * dt;
+          R5.x += R5.vx * dt;
+          R5.z += R5.vz * dt;
+          R5.y += R5.vy * dt;
+          R5.pitch += R5.wp * dt;
+          R5.roll += R5.wr * dt;
+          R5.yaw += R5.wy * dt;
+          if (this.block) {
+            const q = this.block(R5.x, R5.z, 0.3);
+            if (q) {
+              R5.x = q[0];
+              R5.z = q[1];
+              R5.vx *= -0.3;
+              R5.vz *= -0.3;
+            }
+          }
+          if (R5.y < gy + rad) {
+            R5.y = gy + rad;
+            if (R5.vy < 0) R5.vy = -R5.vy * (Math.abs(R5.vy) > 3 ? 0.32 : 0);
+            const fr = Math.exp(-dt * 3.2);
+            R5.vx *= fr;
+            R5.vz *= fr;
+            const af = Math.exp(-dt * 2.6);
+            R5.wp *= af;
+            R5.wr *= af;
+            R5.wy *= af;
+            /* tip over onto the back or front and stay down */
+            const sp = Math.hypot(R5.vx, R5.vz);
+            if (sp < 2.5) {
+              const tp = Math.round((R5.pitch - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2, tr = Math.round(R5.roll / Math.PI) * Math.PI;
+              R5.pitch += (tp - R5.pitch) * Math.min(1, dt * 3.5);
+              R5.roll += (tr - R5.roll) * Math.min(1, dt * 3.5);
+            }
+          }
+          const spd = Math.hypot(R5.vx, R5.vy, R5.vz) + Math.abs(R5.wp) * 0.2 + Math.abs(R5.wr) * 0.2;
+          R5.still = spd < 0.35 && R5.y <= gy + rad + 0.02 ? R5.still + dt : 0;
+          if (R5.still > 0.7 || R5.t > 12) R5.rest = true;
+          /* arms and legs flail while they fly, then go limp */
+          const fl = Math.min(1, spd / 5), a = R5.t * 13 + R5.ph;
+          try {
+            if (R5.d.leg) {
+              R5.d.leg(0, Math.sin(a) * 0.9 * fl + 0.2, Math.max(0, Math.sin(a * 1.3)) * 1.2 * fl + 0.15);
+              R5.d.leg(1, Math.sin(a + 2.1) * 0.9 * fl + 0.2, Math.max(0, Math.sin(a * 1.1 + 1)) * 1.2 * fl + 0.15);
+            }
+            if (R5.d.setArms) {
+              _wa[0].set(-0.45 - 0.1 * Math.sin(a * 1.7) * fl, -0.15 + 0.35 * Math.sin(a) * fl, 0.15 * Math.cos(a * 0.9));
+              _wa[1].set(0.45 + 0.1 * Math.sin(a * 1.4) * fl, -0.15 + 0.35 * Math.sin(a + 1.7) * fl, 0.15 * Math.cos(a * 1.2));
+              R5.d.setArms(_wa);
+            }
+          } catch {
+          }
+        } else {
+          R5.restT += dt;
+          R5.y += (gy + 0.16 - R5.y) * Math.min(1, dt * 4);
+          if (!R5.dropped) {
+            R5.dropped = true;
+            if (typeof this.onRest === "function") try {
+              this.onRest(R5.x, R5.z);
+            } catch {
+            }
+          }
+          if (R5.restT > 25) {
+            this._ragGone(R5);
+            L.splice(i, 1);
+            continue;
+          }
+        }
+        R5.g.position.set(R5.x, R5.y, R5.z);
+        R5.g.rotation.set(R5.pitch, R5.yaw, R5.roll, "YXZ");
+      }
+    };
     PedestrianSystem.prototype._spread = function(player2) {
       const R5 = 0.62, near = [];
       for (const p of this.people) if (Math.abs(p.x - player2.x) < 90 && Math.abs(p.z - player2.z) < 90) near.push(p);
@@ -47044,6 +47202,11 @@ var VRRig = class {
       const src = h.src;
       if (!src) continue;
       const right = src.handedness === "right";
+      if (wheelBase && !h.phone) {
+        this.poke(h, tmp2);
+        wheelBase.worldToLocal(tmp2);
+        if (Math.hypot(tmp2.x, tmp2.y) < 0.08 && Math.abs(tmp2.z) < 0.09) out.horn = true;
+      }
       if (h.tracked) {
         const squeeze2 = (h.grabbed ? h.fist > 0.25 : h.fist > 0.5) && !h.phone;
         if (!wheelBase) {
@@ -59458,7 +59621,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18r";
+var GAME_VER = "2026.12.18s";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -60471,13 +60634,22 @@ var pedestrians = safeNew(PPL.PedestrianSystem, scene, world, {
   getSoundVolume: () => clamp3(Number(S.master) || 0, 0, 1) * clamp3(Number(S.sfx) || 0, 0, 1)
 });
 try {
-  pedestrians.onHit = (x, z) => {
-    try {
+  pedestrians.onHit = (x, z, rag) => {
+    if (!rag) try {
       dropCash(x, z, 8 + Math.floor(Math.random() * 78));
     } catch {
     }
     police.crime("ped");
     hurt(3 + Math.min(4, Math.hypot(player.vx || 0, player.vz || 0) * 0.1));
+  };
+} catch {
+}
+try {
+  pedestrians.onRest = (x, z) => {
+    try {
+      dropCash(x, z, 8 + Math.floor(Math.random() * 78));
+    } catch {
+    }
   };
 } catch {
 }
@@ -71180,12 +71352,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyK" && mode === "world" && !paused) doBackFlip();
   if (e.code === "KeyQ" && mode === "world" && !paused) doSide();
   if (e.code === "KeyH" && mode === "world" && !paused) doJump();
-  if (e.code === "KeyO" && !e.repeat && (mode === "world" || mode === "story") && !paused) {
-    try {
-      Audio2.horn(S.model === "pickup" || S.model === "van" || S.model === "monster" ? 2 : isBike(S.model) ? 1 : 0);
-    } catch {
-    }
-  }
+  if (e.code === "KeyO" && !e.repeat && (mode === "world" || mode === "story") && !paused) honk();
   if (e.code === "KeyL" && (mode === "world" || mode === "story")) {
     S.headlights = S.headlights === "auto" ? "on" : S.headlights === "on" ? "off" : "auto";
     Audio2.click();
@@ -80887,6 +81054,27 @@ function vrHold(inp, dt) {
   inp.throttle = W2.vrThr;
   inp.brake = W2.vrBrk;
 }
+var hornKind = () => S.model === "pickup" || S.model === "van" || S.model === "monster" || S.model === "semi" ? 2 : isBike(S.model) ? 1 : 0;
+var honkT = 0;
+function honk() {
+  const now = performance.now();
+  if (now - honkT < 350 || foot || mode !== "world" && mode !== "story") return false;
+  honkT = now;
+  try {
+    Audio2.horn(hornKind());
+  } catch {
+  }
+  try {
+    if (net.active && net.sendTo) for (const id of W2.remotes.keys()) net.sendTo(id, { k: "honk", n: hornKind() });
+  } catch {
+  }
+  /* people on the pavement nearby jump out of the way */
+  try {
+    if (pedestrians && pedestrians.scare && Math.abs(player.speed) > 2) pedestrians.scare(player.x + Math.sin(player.yaw) * 10, player.z + Math.cos(player.yaw) * 10, 12);
+  } catch {
+  }
+  return true;
+}
 function readVR() {
   const ck = cockpit && cockpit.group.visible ? cockpit : null;
   const v = vr.update(vrDt, ck ? ck.base : null, ck ? ck.cfg.wheel.style : "round", ck ? ck.cfg.wheel.R : 0.18, ck ? ck.maxRot : 1);
@@ -80896,6 +81084,16 @@ function readVR() {
     if (v.fuel && mode === "world") shopOpen();
     return;
   }
+  if (v.horn) {
+    if (!W2.vrHornWas) {
+      honk();
+      try {
+        vr.pulse(0.6, 120);
+      } catch {
+      }
+    }
+    W2.vrHornWas = true;
+  } else W2.vrHornWas = false;
   if (!ck) return;
   const st = cockpit.cfg.wheel.style, inp = player.input;
   padStep(cockpit, vrDt);
@@ -82997,6 +83195,15 @@ net.onEvent = (type, data) => {
         }
         if (!(phoneScr && phoneScr.open_) && !(vr.presenting && phoneVR && phoneVR.state !== "hip")) toast(`💬 ${who}: ${txt}`, 3500);
       }
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "honk") {
+    /* a friend honking: louder the closer their car is */
+    try {
+      const r = W2.remotes.get(data.from), me = foot || player, d = r ? Math.hypot((r.car && r.car.x != null ? r.car.x : r.x) - me.x, (r.car && r.car.z != null ? r.car.z : r.z) - me.z) : 50;
+      if (d < 220) Audio2.horn(Math.max(0, Math.min(2, data.m.n | 0)), Math.max(0.12, 1 - d / 220));
     } catch {
     }
     return;
@@ -90303,8 +90510,34 @@ function carEat() {
   food.eat = { t: 0, n: 0, nb: eatPlan(it).nb, it, car: true };
   return true;
 }
+var hornEl = null;
+function hornBtnStep() {
+  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && (touchDevice || navigator.maxTouchPoints > 0);
+  if (!hornEl) {
+    if (!show2) return;
+    hornEl = document.createElement("button");
+    hornEl.id = "hornBtn";
+    hornEl.textContent = "📯";
+    hornEl.setAttribute("aria-label", "Horn");
+    hornEl.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:31%;z-index:20;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,214,74,.95);background:rgba(20,24,32,.72);color:#fff;font:700 26px/1 system-ui;display:flex;align-items:center;justify-content:center;touch-action:none";
+    hornEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (honk()) {
+        hornEl.style.transform = "scale(.9)";
+        setTimeout(() => hornEl && (hornEl.style.transform = ""), 140);
+      }
+    });
+    document.body.appendChild(hornEl);
+  }
+  hornEl.hidden = !show2;
+}
 var carFoodEl = null;
 function carFoodStep(dt) {
+  try {
+    hornBtnStep();
+  } catch {
+  }
   const show2 = mode === "world" && !foot && !vr.presenting && !paused;
   const ts = show2 ? thruSpot() : null;
   if (!show2 && W2.thruPanel && !ts) {
