@@ -37021,14 +37021,19 @@ var World = class {
             break;
           }
         }
-        let poly;
+        let poly, standalone = false;
+        const h = p0.kind === "dispo" ? 6 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
         else {
-          const h = p0.kind === "dispo" ? 6 : 22;
-          poly = [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
+          /* not inside a mapped building: find open ground nearby for a small one of its own (never on a road or the tracks) */
+          const spot = this.freeLot(x, z, h);
+          if (!spot) continue;
+          const [qx, qz] = spot;
+          poly = [[qx - h, qz - h], [qx + h, qz - h], [qx + h, qz + h], [qx - h, qz + h]];
+          standalone = true;
         }
-        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300 }, "dispo");
-        else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3 }, true);
+        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, half: h }, "dispo");
+        else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3, standalone, half: h }, true);
       }
     } catch (e) {
       console.warn("[overpass] goodbuy", e);
@@ -38583,6 +38588,32 @@ var World = class {
   }
   // ---------- shopping malls: glass doors on the road side, a concourse of shops under the ground (walk in like the other places),
   // the shops' real names fetched from the map once it's built ----------
+  /* the ground where a store's front door would go (and a few metres in front of it) is free: no road, no rail or tram track,
+     no water */
+  entranceClear(mx, mz, nx, nz, l) {
+    const tx2 = -nz, tz = nx, half = Math.min(l / 2, 5);
+    for (const [u, v] of [[0, 0.3], [0, 2.5], [0, 5], [-half, 1.5], [half, 1.5]]) {
+      const x = mx + tx2 * u + nx * v, z = mz + tz * u + nz * v;
+      if (this.onRoad(x, z, 0.6) || this.nearTrack(x, z, 2.2) || this.water.inside(x, z)) return false;
+    }
+    return true;
+  }
+  /* no building outline on the map for this store: look nearby for open ground (clear of roads, tracks, water and buildings) */
+  freeLot(x, z, half) {
+    const ok = (px, pz) => {
+      for (const [a, b] of [[0, 0], [-half, -half], [half, -half], [half, half], [-half, half], [0, half], [0, -half], [half, 0], [-half, 0]]) {
+        const qx = px + a, qz = pz + b;
+        if (this.onRoad(qx, qz, 1) || this.nearTrack(qx, qz, 3) || this.water.inside(qx, qz) || this.collide(qx, qz, 1)) return false;
+      }
+      return true;
+    };
+    if (ok(x, z)) return [x, z];
+    for (let r = 8; r <= 90; r += 8) for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (ok(px, pz)) return [px, pz];
+    }
+    return null;
+  }
   placeMall(t2, M2, gb = false) {
     const P = M2.poly;
     let cx = 0, cz = 0;
@@ -38605,6 +38636,7 @@ var World = class {
         nx = -nx;
         nz = -nz;
       }
+      if (!this.entranceClear(mx, mz, nx, nz, l)) continue;
       const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * 0.3;
       if (!best || score < best.score) best = { score, mx, mz, nx, nz };
     }
@@ -38615,6 +38647,23 @@ var World = class {
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
+    if (M2.standalone) {
+      /* its own little building behind the front, solid like any other */
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : "#0a3d9c", roughness: 0.85 }));
+      body.position.set(cx, y + H3 / 2 - 0.2, cz);
+      body.rotation.y = yaw;
+      body.castShadow = body.receiveShadow = true;
+      this.group.add(body);
+      t2.meshes.push(body);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const [a, b] of P) {
+        x0 = Math.min(x0, a);
+        x1 = Math.max(x1, a);
+        z0 = Math.min(z0, b);
+        z1 = Math.max(z1, b);
+      }
+      this.addCell(this.bldCells, x0, z0, x1, z1, { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+    }
     const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
@@ -58109,7 +58158,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18a";
+var GAME_VER = "2026.12.18b";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
