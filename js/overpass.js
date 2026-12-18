@@ -12069,6 +12069,7 @@ var init_rings = __esm({
         r.n.set(Math.sin(yaw), 0, Math.cos(yaw));
         r.live = true;
         r.got = 0;
+        r.dirty = true;
       }
       hide() {
         this.g.visible = false;
@@ -12088,6 +12089,7 @@ var init_rings = __esm({
         this.spawnT -= dt;
         if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
         const px = p.x, py = (p.y || 0) + 0.6, pz = p.z, M2 = this._m;
+        let any = false;
         for (let i = 0; i < this.rings.length; i++) {
           const r = this.rings[i];
           if (!r.live && this.spawnT <= 0) {
@@ -12100,13 +12102,12 @@ var init_rings = __esm({
             const k = r.got / 0.6;
             sc2 = Math.max(1e-3, 1 - k * k);
             flash = 1 + 3 * (1 - k);
-            r.spin += dt * 14;
             if (k >= 1) r.live = false;
           } else if (r.live) {
             const dx = r.x - px, dz = r.z - pz;
             if (dx * dx + dz * dz > this.o.drop * this.o.drop) r.live = false;
-            r.spin += dt * 0.5;
-            flash = 0.75 + 0.25 * Math.sin(this.t * 2.2 + r.ph);
+            /* idle rings stand still: no spin, no pulsing glow */
+            if (!r.live) r.dirty = true;
             if (this.p0 && r.got === 0) {
               const n = r.n, d0 = (this.p0.x - r.x) * n.x + (this.p0.y - r.y) * n.y + (this.p0.z - r.z) * n.z, d1 = (px - r.x) * n.x + (py - r.y) * n.y + (pz - r.z) * n.z;
               if (d0 > 0 !== d1 > 0) {
@@ -12121,7 +12122,13 @@ var init_rings = __esm({
             }
           }
           if (!r.live) sc2 = 1e-4;
-          const bob = this.o.water && r.live ? Math.sin(this.t * 1.3 + r.ph) * 0.12 : 0;
+          /* only rewrite a ring that changed (new, being collected, or just gone) */
+          const busy = r.live && r.got > 0;
+          if (!busy && !r.dirty && r.wasLive === r.live) continue;
+          r.dirty = false;
+          r.wasLive = r.live;
+          any = true;
+          const bob = 0;
           this._p.set(r.x, r.y + bob, r.z);
           this._s.setScalar(sc2);
           this._e.set(0, r.yaw, 0);
@@ -12134,8 +12141,10 @@ var init_rings = __esm({
           this.mSpin.setMatrixAt(i, M2);
           this.mLight.setColorAt(i, this._c.setScalar(flash));
         }
-        for (const m of [this.mSpin, this.mLight]) m.instanceMatrix.needsUpdate = true;
-        if (this.mLight.instanceColor) this.mLight.instanceColor.needsUpdate = true;
+        if (any) {
+          for (const m of [this.mSpin, this.mLight]) m.instanceMatrix.needsUpdate = true;
+          if (this.mLight.instanceColor) this.mLight.instanceColor.needsUpdate = true;
+        }
         if (!this.p0) this.p0 = new THREE64.Vector3();
         this.p0.set(px, py, pz);
       }
@@ -47364,7 +47373,7 @@ var Gps = class {
     this.req = 0;
     this.version = 0;
     this.tex = arrowTex();
-    this.mat = new THREE40.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, side: THREE40.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: false, fog: false });
+    this.mat = new THREE40.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, side: THREE40.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -16, toneMapped: false, fog: false });
     const g = new THREE40.BufferGeometry();
     this.posA = new Float32Array(MAXS * 2 * 3);
     this.uvA = new Float32Array(MAXS * 2 * 2);
@@ -47476,7 +47485,6 @@ var Gps = class {
   }
   // returns 'arrive' when you reach the end
   update(dt, x, z, y) {
-    this.tex.offset.y -= dt * 1.1;
     if (!this.active || this.loading || this.pts.length < 2) return null;
     const { pts, cum } = this;
     let best = 1e18, bi = this.idx, bt = 0;
@@ -47523,10 +47531,14 @@ var Gps = class {
     this._seek = Math.max(0, this.idx - 2);
     while (n < MAXS) {
       const [x, z, dx, dz] = this.at(d), l = Math.hypot(dx, dz) || 1, nx = -dz / l * WIDTH / 2, nz = dx / l * WIDTH / 2;
+      /* sit above the highest of the centre and both edges (a banked or cambered road used to swallow one side), and lift a
+         touch more the further ahead it is, since depth precision gets coarser with distance (that was the flicker) */
       let gy = W3.groundY(x, z, py);
       if (!isFinite(gy)) gy = py;
       py = gy;
-      const yy = gy + 0.16;
+      const gl = W3.groundY(x + nx, z + nz, gy), gr = W3.groundY(x - nx, z - nz, gy);
+      const top = Math.max(gy, isFinite(gl) ? gl : gy, isFinite(gr) ? gr : gy), ahead = Math.max(0, d - this.along);
+      const yy = top + 0.22 + Math.min(0.9, ahead * 1.4e-3);
       P.set([x + nx, yy, z + nz, x - nx, yy, z - nz], n * 6);
       U3.set([0, d / 5, 1, d / 5], n * 4);
       n++;
@@ -59621,7 +59633,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18v";
+var GAME_VER = "2026.12.18w";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
