@@ -6420,26 +6420,93 @@ float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       float r1 = rHash(seed), r2 = rHash(seed + 1.7), r3 = rHash(seed + 4.1);
       vec3 wallC = r1 < 0.25 ? vec3(0.86, 0.82, 0.74) : r1 < 0.45 ? vec3(0.70, 0.78, 0.80) : r1 < 0.6 ? vec3(0.78, 0.83, 0.70) : r1 < 0.75 ? vec3(0.92, 0.90, 0.86) : r1 < 0.88 ? vec3(0.83, 0.70, 0.62) : vec3(0.62, 0.64, 0.70);
       vec3 floorC = r2 < 0.5 ? vec3(0.45, 0.32, 0.22) : r2 < 0.8 ? vec3(0.62, 0.58, 0.52) : vec3(0.30, 0.30, 0.34);
+      float r4 = rHash(seed + 7.3), r5 = rHash(seed + 9.9);
       vec3 col;
       if (t == tz) {
+        /* the back wall: skirting board, a big piece of furniture, a picture or a doorway, sometimes a lamp, a plant or a
+           person standing about */
         col = wallC * 0.82;
-        /* something against the back wall: a sofa, a desk, a shelf */
-        float fx0 = 0.15 + r3 * 0.35, fw = 0.3 + r2 * 0.3, fh = r3 < 0.33 ? 0.28 : r3 < 0.66 ? 0.36 : 0.7;
-        if (h.x > fx0 && h.x < fx0 + fw && h.y < fh) col = r3 < 0.33 ? vec3(0.32, 0.30, 0.38) : r3 < 0.66 ? vec3(0.40, 0.28, 0.18) : vec3(0.50, 0.38, 0.26);
-        /* a picture or a doorway */
-        if (r2 > 0.55 && h.x > 0.62 && h.x < 0.82 && h.y > 0.42 && h.y < 0.62) col = vec3(0.25, 0.32, 0.45) * (0.7 + r1 * 0.6);
-        if (r2 < 0.25 && h.x > 0.72 && h.x < 0.9 && h.y < 0.72) col = wallC * 0.45;
+        if (h.y < 0.035) col = wallC * 0.55;
+        float fx0 = 0.12 + r3 * 0.3, fw = 0.34 + r2 * 0.26;
+        float inF = step(fx0, h.x) * step(h.x, fx0 + fw);
+        if (r3 < 0.33) {
+          /* sofa: seat, backrest, armrests and cushions */
+          vec3 sc = r4 < 0.33 ? vec3(0.32, 0.30, 0.38) : r4 < 0.66 ? vec3(0.45, 0.30, 0.24) : vec3(0.24, 0.36, 0.34);
+          if (inF > 0.5 && h.y < 0.31) col = sc * (h.y < 0.17 ? 0.85 : 1.0);
+          if (inF > 0.5 && h.y < 0.2 && (h.x < fx0 + 0.04 || h.x > fx0 + fw - 0.04)) col = sc * 0.75;
+          float cx = fract((h.x - fx0) / fw * 3.0);
+          if (inF > 0.5 && h.y > 0.17 && h.y < 0.3 && (cx < 0.04 || cx > 0.96)) col = sc * 0.7;
+          if (inF > 0.5 && h.y < 0.04) col = vec3(0.12);
+        } else if (r3 < 0.55) {
+          /* desk with legs and a glowing monitor */
+          if (inF > 0.5 && h.y > 0.24 && h.y < 0.27) col = vec3(0.42, 0.30, 0.20);
+          if (inF > 0.5 && h.y < 0.24 && (h.x < fx0 + 0.025 || h.x > fx0 + fw - 0.025)) col = vec3(0.30, 0.22, 0.15);
+          float mx = fx0 + fw * 0.5;
+          if (abs(h.x - mx) < 0.09 && h.y > 0.29 && h.y < 0.4) col = abs(h.x - mx) < 0.08 && h.y > 0.3 && h.y < 0.39 ? vec3(0.35, 0.55, 0.85) * (0.8 + 0.4 * r5) : vec3(0.08);
+          if (abs(h.x - mx) < 0.012 && h.y > 0.27 && h.y < 0.3) col = vec3(0.1);
+        } else if (r3 < 0.8) {
+          /* bookshelf full of coloured spines */
+          if (inF > 0.5 && h.y < 0.72) {
+            float row = floor(h.y / 0.14), fy = fract(h.y / 0.14);
+            col = vec3(0.36, 0.26, 0.17);
+            if (fy > 0.12 && h.x > fx0 + 0.02 && h.x < fx0 + fw - 0.02) {
+              float bk = floor((h.x - fx0) / 0.026), hb = rHash(vec2(bk, row) + seed);
+              col = hb < 0.15 ? vec3(0.2, 0.15, 0.1) : vec3(0.3 + 0.6 * rHash(vec2(bk, row + 3.0)), 0.25 + 0.5 * hb, 0.2 + 0.6 * rHash(vec2(row, bk))) * (fy < 0.12 + 0.75 * (0.6 + 0.4 * hb) ? 1.0 : 0.25);
+            }
+          }
+        } else {
+          /* kitchen: base cabinets, worktop, wall cupboards */
+          if (h.y < 0.3) col = vec3(0.85, 0.85, 0.82) * (fract(h.x * 4.0) < 0.03 ? 0.7 : 1.0);
+          if (h.y > 0.28 && h.y < 0.31) col = vec3(0.25, 0.24, 0.24);
+          if (h.y > 0.52 && h.y < 0.75) col = vec3(0.88, 0.87, 0.84) * (fract(h.x * 4.0) < 0.03 ? 0.7 : 1.0);
+        }
+        /* a framed picture, a TV, or a doorway */
+        if (r2 > 0.55 && h.x > 0.62 && h.x < 0.84 && h.y > 0.42 && h.y < 0.64 && (r3 < 0.55 || 0.62 > fx0 + fw)) {
+          col = vec3(0.12);
+          if (h.x > 0.635 && h.x < 0.825 && h.y > 0.435 && h.y < 0.625) col = r4 < 0.5 ? vec3(0.25, 0.32, 0.45) * (0.7 + r1 * 0.6) + vec3(0.2, 0.12, 0.0) * step(0.53, h.y) : vec3(0.18, 0.4, 0.6) * (0.7 + 0.5 * r5);
+        }
+        if (r2 < 0.25 && h.x > 0.72 && h.x < 0.9 && h.y < 0.72) col = h.x < 0.735 || h.x > 0.885 || h.y > 0.705 ? wallC * 0.95 : wallC * 0.35;
+        /* a floor lamp or a plant in the corner */
+        if (r5 > 0.6 && abs(h.x - 0.92) < 0.006 && h.y < 0.5) col = vec3(0.15);
+        if (r5 > 0.6 && abs(h.x - 0.92) < 0.05 && h.y > 0.46 && h.y < 0.56) col = vec3(1.0, 0.9, 0.7) * 1.3;
+        if (r5 < 0.25 && length(vec2((h.x - 0.08) * 1.2, h.y - 0.24)) < 0.08) col = vec3(0.18, 0.42, 0.2) * (0.8 + 0.4 * rHash(floor(h.xy * 60.0)));
+        if (r5 < 0.25 && abs(h.x - 0.08) < 0.035 && h.y < 0.16) col = vec3(0.55, 0.3, 0.2);
+        /* someone at home */
+        if (r4 > 0.82) {
+          float px = 0.3 + r5 * 0.4, hx = h.x - px;
+          if ((abs(hx) < 0.045 && h.y < 0.5) || length(vec2(hx, h.y - 0.56)) < 0.045) col = mix(col, vec3(0.1, 0.1, 0.12), 0.85);
+        }
       } else if (t == ty) {
         if (dir.y < 0.0) {
-          col = floorC * (0.75 + 0.25 * step(0.5, fract(h.x * 6.0 + h.z * 0.0)));
+          /* floor: wood planks, tiles or carpet, with a rug */
+          if (r2 < 0.5) col = floorC * (0.8 + 0.2 * rHash(vec2(floor(h.x * 7.0), floor(h.z * 2.0 + fract(h.x * 7.0) * 0.0)))) * (fract(h.x * 7.0) < 0.04 ? 0.7 : 1.0);
+          else if (r2 < 0.8) col = floorC * ((fract(h.x * 5.0) < 0.04 || fract(h.z * 5.0) < 0.04) ? 0.75 : 1.0);
+          else col = floorC * (0.92 + 0.08 * rHash(floor(h.xz * 90.0)));
+          if (r4 > 0.4 && abs(h.x - 0.5) < 0.3 && h.z < -0.25 && h.z > -0.75) {
+            col = vec3(0.55, 0.2, 0.18) * (r4 > 0.7 ? 1.0 : 0.0) + vec3(0.2, 0.3, 0.5) * (r4 > 0.7 ? 0.0 : 1.0);
+            if (abs(h.x - 0.5) > 0.26 || h.z > -0.29 || h.z < -0.71) col *= 1.5;
+          }
         } else {
+          /* ceiling, with a round light or a hanging pendant */
           col = vec3(0.90, 0.90, 0.88);
-          float lc = 1.0 - smoothstep(0.0, 0.14, length(vec2(h.x - 0.5, h.z + 0.5)));
+          float lc = 1.0 - smoothstep(0.0, r3 > 0.5 ? 0.14 : 0.07, length(vec2(h.x - 0.5, h.z + 0.5)));
           col += vec3(1.0, 0.92, 0.75) * lc;
         }
       } else {
+        /* side walls: a doorway on one, a picture on the other, a cupboard in the far corner */
         col = wallC * 0.68;
+        float u = -h.z;
+        if (h.y < 0.035) col = wallC * 0.45;
+        if (h.x > 0.5 && r4 < 0.5 && u > 0.45 && u < 0.75 && h.y < 0.72) col = u < 0.47 || u > 0.73 || h.y > 0.7 ? wallC * 0.8 : wallC * 0.25;
+        if (h.x < 0.5 && r1 > 0.4 && u > 0.35 && u < 0.6 && h.y > 0.45 && h.y < 0.62) col = u < 0.36 || u > 0.59 || h.y < 0.46 || h.y > 0.61 ? vec3(0.15) : vec3(0.5, 0.4, 0.3) * (0.6 + 0.6 * r3);
+        if (u > 0.82 && h.y < 0.45 && r5 > 0.4) col = vec3(0.45, 0.34, 0.24) * (fract(h.y * 6.0) < 0.05 ? 0.7 : 1.0);
       }
+      /* soft shadow in the corners and along the edges of the room */
+      float edge = min(min(h.x, 1.0 - h.x), min(h.y, 1.0 - h.y));
+      col *= 0.78 + 0.22 * smoothstep(0.0, 0.12, edge);
+      /* curtains or blinds just behind the glass in some windows */
+      if (r4 < 0.35 && (f.x < 0.14 || f.x > 0.86)) col = mix(col, (r1 < 0.5 ? vec3(0.75, 0.68, 0.55) : vec3(0.45, 0.5, 0.62)) * (0.75 + 0.25 * sin(f.x * 120.0)), 0.92);
+      else if (r4 > 0.35 && r4 < 0.5 && f.y > 0.62) col = mix(col, vec3(0.86, 0.85, 0.8) * (fract(f.y * 40.0) < 0.5 ? 1.0 : 0.82), 0.9);
       /* depth darkening, and the light being on or off */
       col *= mix(1.0, 0.62, clamp(-h.z, 0.0, 1.0));
       float lit = step(0.62, r1 * 0.5 + r3 * 0.5);
@@ -22301,6 +22368,9 @@ function createRide(c) {
     pending: null,
     pax: /* @__PURE__ */ new Map(),
     incoming: [],
+    // invites: people I've asked into my passenger seat (id → time), and invites I've been sent [{ from, t }]
+    invited: /* @__PURE__ */ new Map(),
+    invites: [],
     dummies: /* @__PURE__ */ new Map(),
     ck: null,
     last: null,
@@ -22411,6 +22481,32 @@ function createRide(c) {
       c.net.sendTo(id, { k: "ok", seat });
       c.toast(`${this.name(id)} is riding with you`);
     },
+    /* driver: invite someone into your passenger seat (works in VR too). If they say yes, their request is let straight in */
+    canInvite(id) {
+      const pl = c.net.players.get(id);
+      return !!(pl && c.net.active && c.mode() === "world" && !this.riding && this.myCap() > 0 && this.freeSeat() >= 0 && !pl.rd && !this.pax.has(id));
+    },
+    invite(id) {
+      if (!this.canInvite(id)) {
+        c.toast(this.riding ? "Get out of this car first" : this.myCap() === 0 ? "This car has no passenger seat" : this.freeSeat() < 0 ? "Your car is full" : "Can't invite them right now");
+        return false;
+      }
+      this.invited.set(id, performance.now());
+      c.net.sendTo(id, { k: "inv" });
+      c.toast(`Invited ${this.name(id)} to ride with you`);
+      return true;
+    },
+    acceptInvite(id) {
+      const i = this.invites.findIndex((q) => q.from === id);
+      if (i < 0) return;
+      this.invites.splice(i, 1);
+      this.request(id);
+    },
+    declineInvite(id) {
+      const i = this.invites.findIndex((q) => q.from === id);
+      if (i >= 0) this.invites.splice(i, 1);
+      c.net.sendTo(id, { k: "ino" });
+    },
     decline(id) {
       const i = this.incoming.findIndex((q) => q.from === id);
       if (i >= 0) this.incoming.splice(i, 1);
@@ -22443,8 +22539,24 @@ function createRide(c) {
         }
         if (this.incoming.some((q) => q.from === from)) return;
         this.incoming.push({ from, t: performance.now() });
+        if (this.invited.has(from) && performance.now() - this.invited.get(from) < 12e4) {
+          this.invited.delete(from);
+          this.accept(from);
+          return;
+        }
         if (c.audio) c.audio.chime(2);
-        c.toast(`${nm} wants to ride with you`);
+        c.toast(c.vrOn() ? `${nm} wants a ride · accept on your phone` : `${nm} wants to ride with you`);
+      } else if (m.k === "inv") {
+        if (this.riding || this.pending || this.pax.size || c.mode() !== "world") {
+          c.net.sendTo(from, { k: "ino" });
+          return;
+        }
+        this.invites = this.invites.filter((q) => q.from !== from);
+        this.invites.push({ from, t: performance.now() });
+        if (c.audio) c.audio.chime(2);
+        c.toast(`${nm} invites you into their car · Y or your phone to accept`);
+      } else if (m.k === "ino") {
+        if (this.invited.delete(from)) c.toast(`${nm} said no thanks`);
       } else if (m.k === "ok") {
         if (this.pending && this.pending.to === from) this.enter(from, m.seat);
         else if (this.riding && this.riding.id === from) this.riding.seat = m.seat | 0;
@@ -22465,6 +22577,10 @@ function createRide(c) {
     key(code) {
       if (code === "KeyY" && this.incoming.length) {
         this.accept(this.incoming[0].from);
+        return true;
+      }
+      if (code === "KeyY" && this.invites.length) {
+        this.acceptInvite(this.invites[0].from);
         return true;
       }
       if (code === "KeyU" && this.incoming.length) {
@@ -22530,6 +22646,8 @@ function createRide(c) {
         c.toast("No answer");
         this.pending = null;
       }
+      this.invites = this.invites.filter((q) => net2.players.has(q.from) && now - q.t < 6e4);
+      for (const [id, t2] of this.invited) if (!net2.players.has(id) || now - t2 > 12e4) this.invited.delete(id);
       for (let i = this.incoming.length - 1; i >= 0; i--) {
         const q = this.incoming[i];
         if (!net2.players.has(q.from)) this.incoming.splice(i, 1);
@@ -28898,6 +29016,43 @@ var GarageSystem = class {
     }
     return out;
   }
+  /* every seat within r of (x, z) on this floor (for pointing at one in VR): sofas give a seat at each end and the middle */
+  seatsAround(x, z, y, r = 10) {
+    const out = [];
+    for (const o of this.objs.values()) {
+      if (!o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
+      const L = houseLayout(o.rec);
+      if (!L) continue;
+      for (const p of L.props) {
+        if (!/^(chair|sofa|armchair|bench)$/.test(p.k) || Math.abs(y - (o.y + p.y0)) > 1.2) continue;
+        const pts = [];
+        if (p.k === "sofa") {
+          if (p.face === "x") for (const f of [0.2, 0.5, 0.8]) pts.push(this.toWorld(o, (p.x0 + p.x1) / 2, p.z0 + (p.z1 - p.z0) * f));
+          else for (const f of [0.2, 0.5, 0.8]) pts.push(this.toWorld(o, p.x0 + (p.x1 - p.x0) * f, (p.z0 + p.z1) / 2));
+        } else pts.push(this.toWorld(o, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2));
+        for (const [wx, wz] of pts) {
+          if (Math.hypot(wx - x, wz - z) > r) continue;
+          const S2 = this.seatNear(wx, wz, o.y + p.y0, 0.9);
+          if (S2 && !out.some((q) => Math.hypot(q.x - S2.x, q.z - S2.z) < 0.3)) out.push(S2);
+        }
+      }
+    }
+    return out;
+  }
+  /* your computers: the screen in the world and where you stand to use it */
+  pcSpots() {
+    const out = [];
+    for (const o of this.objs.values()) {
+      if (!o.own || !o.rec.h) continue;
+      const L = houseLayout(o.rec);
+      for (const p of L ? L.props : []) {
+        if (!p.pc || !p.scr) continue;
+        const S2 = p.scr, [wx, wz] = this.toWorld(o, S2.x, S2.z), [sx, sz] = this.toWorld(o, S2.x, S2.back + S2.d * 0.9);
+        out.push({ x: wx, y: o.y + S2.y, z: wz, sx, sz, floor: o.y + p.y0, w: S2.w || 0.5 });
+      }
+    }
+    return out;
+  }
   /* somewhere to sit near (x, z): chairs, sofas, armchairs and benches in your houses and your friends'. Returns the seat:
      { x, z (where your hips go), y (the seat top), yaw (the way you face), ox, oz (where you stand back up), kind } */
   seatNear(x, z, y, r = 1.25) {
@@ -29002,7 +29157,8 @@ var GarageSystem = class {
     const c = this.c, w2 = c.world;
     this.clock += dt;
     {
-      const show2 = c.mode() === "world" && !c.spawning() && !c.paused() && !this.busy && c.hudVisible() && !(c.riding && c.riding()) && this.mine.length < GARAGE_MAX;
+      /* hidden while you're in a garage or customizing in the workshop, back when you leave */
+      const show2 = c.mode() === "world" && !c.spawning() && !c.paused() && !this.busy && c.hudVisible() && !(c.riding && c.riding()) && this.mine.length < GARAGE_MAX && !this.shop && !this.insideId;
       if (show2 !== this.btnShow || this.btn.hidden === show2) {
         this.btnShow = show2;
         this.btn.hidden = !show2;
@@ -40338,6 +40494,37 @@ var World = class {
       }
       this.addCell(this.bldCells, x0, z0, x1, z1, { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
     }
+    else {
+      /* the entrance must always be on a building. If nothing solid stands behind it (the mapped outline had no walls drawn,
+         or it's only a roof or a canopy), put up a plain building on that outline so the doors never float on their own */
+      const ix = best.mx - best.nx * 3, iz = best.mz - best.nz * 3;
+      let solid = false;
+      try {
+        solid = !!this.collide(ix, iz, 0.3, y + 3);
+      } catch {
+      }
+      if (!solid) try {
+        const H3 = gb === "dispo" || gb === "gamazon" ? 5 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
+        const geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3, bevelEnabled: false });
+        geo4.rotateX(-Math.PI / 2);
+        geo4.translate(0, y - 0.3, 0);
+        geo4.computeVertexNormals();
+        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb ? "#0a3d9c" : "#d8d2c6", roughness: 0.85 }));
+        body.castShadow = body.receiveShadow = true;
+        this.group.add(body);
+        t2.meshes.push(body);
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (const [a, b] of P) {
+          x0 = Math.min(x0, a);
+          x1 = Math.max(x1, a);
+          z0 = Math.min(z0, b);
+          z1 = Math.max(z1, b);
+        }
+        this.addCell(this.bldCells, x0, z0, x1, z1, { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+      } catch (e) {
+        console.warn("[overpass] mall body", e);
+      }
+    }
     const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
@@ -42994,7 +43181,7 @@ var Trains = class {
             for (const c of W3.crossings) if (Math.abs(c.x - tmp3.x) < 4 && Math.abs(c.z - tmp3.z) < 4) xing = d;
           }
         }
-        if (tr.tram && see < 1e9) stopAt = Math.min(stopAt, see - 6);
+        if (tr.tram && see < 1e9 && !(tr.pushT > 0)) stopAt = Math.min(stopAt, see - 6);
         if (tr.tram || tr.nextKey) stopAt = Math.min(stopAt, tr.nextStop - tr.odo);
         tr.target = Math.min(tr.cruise, Math.sqrt(2 * tr.brk * Math.max(0, stopAt - 2)));
         tr.see = see;
@@ -43053,6 +43240,24 @@ var Trains = class {
       } else {
         if (tr.v < tr.target) tr.v = Math.min(tr.target, tr.v + tr.acc * dt);
         else tr.v = Math.max(tr.target, tr.v - tr.brk * 1.6 * dt);
+        /* stopped dead in the middle of nowhere (someone or something on the tracks, a stop request it couldn't finish): after 30 s
+           it rings the bell and carries on, ignoring what's in the way for a little while */
+        if (tr.tram) {
+          tr.pushT = Math.max(0, (tr.pushT || 0) - dt);
+          if (tr.v < 0.1) tr.stillT = (tr.stillT || 0) + dt;
+          else tr.stillT = 0;
+          if (tr.stillT > 30) {
+            tr.stillT = 0;
+            tr.pushT = 20;
+            tr.reqStop = false;
+            if (!tr.nextKey) tr.nextStop = 1e12;
+            tr.bellT = 0;
+            try {
+              this.h.bell && this.h.bell(tr, Math.hypot(tr.head.x - P.x, tr.head.z - P.z));
+            } catch {
+            }
+          }
+        }
         if ((tr.tram || tr.nextKey) && tr.v < 0.05 && tr.nextStop - tr.odo < 8) {
           tr.wait = tr.tram ? 9 + Math.random() * 8 : 16 + Math.random() * 10;
           tr.nextStop = 1e12;
@@ -43221,7 +43426,31 @@ var Trains = class {
     }
   }
   riderSync(c, near) {
-    const want = near ? Math.min(6, c.riders | 0) : 0, pax = c.pax || (c.pax = []);
+    const want = near ? Math.min(6, c.riders | 0) : 0;
+    /* in the car with them, they're proper 3D people (flat cut-outs from outside, which is all you see through the windows) */
+    let in3 = false;
+    try {
+      in3 = typeof tramInside === "function" && tramInside(c);
+    } catch {
+    }
+    if (!!c.pax3 !== in3 && c.pax) {
+      for (const o of c.pax) {
+        o.parent && o.parent.remove(o);
+        if (o.userData.d3) try {
+          o.userData.d3.dispose();
+        } catch {
+        }
+      }
+      c.pax = [];
+    }
+    c.pax3 = in3;
+    const pax = c.pax || (c.pax = []);
+    if (in3) for (const o of pax) {
+      const d3 = o.userData.d3;
+      if (!d3) continue;
+      o.userData.ph = (o.userData.ph || 0) + 0.016;
+      o.rotation.z = Math.sin(o.userData.ph * 1.3 + o.userData.k) * 0.02;
+    }
     if (pax.length === want) return;
     const m = c.m;
     if (!c.slots) {
@@ -43233,7 +43462,32 @@ var Trains = class {
         c.slots.push([(k % 2 ? 1 : -1) * (m.wd / 2 - 0.55) * (0.55 + Math.random() * 0.45), z]);
       }
     }
-    while (pax.length < want && pax.length < c.slots.length) {
+    while (in3 && pax.length < want && pax.length < c.slots.length) {
+      const [x, z] = c.slots[pax.length];
+      let d3 = null;
+      try {
+        d3 = buildDriver(PPL.randomLook(), { stand: true });
+      } catch {
+      }
+      if (!d3) break;
+      const g = new THREE34.Group();
+      d3.g.position.set(0, d3.standH || 1.64, 0);
+      g.add(d3.g);
+      /* stood facing into the aisle (or along it), one hand up on the rail */
+      g.position.set(x, m.y0 + 0.02, z);
+      g.rotation.y = (x > 0 ? -Math.PI / 2 : Math.PI / 2) + (Math.random() - 0.5) * 1.2;
+      try {
+        const A = [new THREE34.Vector3(-0.22, -0.62, 0.08), new THREE34.Vector3(0.18, 0.38, 0.05)];
+        if (Math.random() < 0.5) A[1].set(0.22, -0.62, 0.08);
+        d3.setArms && d3.setArms(A);
+      } catch {
+      }
+      g.userData.d3 = d3;
+      g.userData.k = Math.random() * 6;
+      c.obj.add(g);
+      pax.push(g);
+    }
+    while (!in3 && pax.length < want && pax.length < c.slots.length) {
       const R5 = riderLook(), sp = new THREE34.Sprite(R5.mat), [x, z] = c.slots[pax.length];
       sp.scale.set(R5.w, R5.h, 1);
       sp.position.set(x, m.y0 + 0.14 + R5.lift, z);
@@ -43244,6 +43498,10 @@ var Trains = class {
     while (pax.length > want) {
       const sp = pax.pop();
       sp.parent && sp.parent.remove(sp);
+      if (sp.userData.d3) try {
+        sp.userData.d3.dispose();
+      } catch {
+      }
     }
   }
   doors(tr, dt) {
@@ -47605,6 +47863,24 @@ var VRRig = class {
   }
   // read controllers. wheelBase/maxRot come from the active cockpit
   update(dt, wheelBase, style, R5, maxRot2) {
+    /* double-click the right thumbstick to leave VR (it's also your nitro, so a single click still does that) */
+    try {
+      for (const h of this.hands) {
+        const gp = h.src && h.src.gamepad;
+        if (!gp || h.src.handedness !== "right" || !gp.buttons[3]) continue;
+        const d = !!gp.buttons[3].pressed;
+        if (d && !h.stk) {
+          const now = performance.now();
+          if (now - (h.stkT || 0) < 420) {
+            h.stkT = 0;
+            this.pulse(0.6, 60, "right");
+            setTimeout(() => this.exit(), 60);
+          } else h.stkT = now;
+        }
+        h.stk = d;
+      }
+    } catch {
+    }
     const out = { throttle: 0, brake: 0, boost: false, hand: false, stick: 0, gripping: false, reset: false, recenter: false, nitro: false, fuel: false, pitch: 0, lx: 0, ly: 0, rx: 0, ry: 0, yDown: false, trigL: 0, trigR: 0 };
     if (performance.now() > this.recenterAt && this.recenterAt) {
       this.recenter();
@@ -50161,8 +50437,10 @@ var APPS = [
   ["bank", "CashYou"],
   ["maps", "Maps"],
   ["radio", "Radio"],
-  ["stash", "Stash"]
+  ["stash", "Stash"],
+  ["jobs", "Fish4Jobs"]
 ];
+var APP_EMOJI = { jobs: "🎣" };
 var WALLS2 = ["wall1.jpg", "wall2.jpg", "wall3.jpg"];
 var QUICK = ["On my way!", "Race me!", "Nice one!", "GG", "Help!", "Where are you?"];
 var FONT2 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -50366,7 +50644,8 @@ var PhoneOS = class {
       if (this.call.t > 3.2) this.call = null;
     }
     this.drawT -= dt;
-    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
+    if (this.app === "jobs" && this.fj && (this.fj.st === "cast" || this.fj.st === "reel")) this.dirty = true;
+    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
       this.dirty = true;
@@ -50606,6 +50885,17 @@ var PhoneOS = class {
       g.fillStyle = "rgba(255,255,255,.22)";
       g.fill();
       if (im.complete && im.naturalWidth) g.drawImage(im, cx - 48, y + 8, 96, 96);
+      else if (APP_EMOJI[k]) {
+        if (k === "jobs") {
+          const gr = g.createLinearGradient(0, y, 0, y + 112);
+          gr.addColorStop(0, "#2bb5e8");
+          gr.addColorStop(1, "#0b5fa5");
+          this.rr(cx - 56, y, 112, 112, 28);
+          g.fillStyle = gr;
+          g.fill();
+        }
+        this.txt(APP_EMOJI[k], cx, y + 82, 62, "#fff", 112, "center", 400);
+      }
       this.txt(name, cx, y + 146, 21, "#fff", 128, "center", 700);
       if (k === "msg" && this.unread) {
         g.beginPath();
@@ -51361,6 +51651,119 @@ var PhoneOS = class {
       y += 88;
     }
     this.wrap("Buyers pay far more than the police, but someone may be watching. The police pay less, and they clear your wanted level.", 30, y + 22, 480, 19, "rgba(255,255,255,.55)", 1.3, 3);
+  }
+  /* Fish4Jobs: cast your line, a job bites, reel it in; take it or throw it back and cast again */
+  app_jobs() {
+    const A = this.api, g = this.g, J = A.jobNow ? A.jobNow() : null;
+    this.header("Fish4Jobs");
+    const F3 = this.fj || (this.fj = { st: "idle", t: 0, bite: 0, offer: null });
+    F3.t += 1 / 30;
+    /* the lake */
+    const top = 140, bot = 600, gr = g.createLinearGradient(0, top, 0, bot);
+    gr.addColorStop(0, "#7fd3ff");
+    gr.addColorStop(0.42, "#bfe9ff");
+    gr.addColorStop(0.43, "#1f7fc0");
+    gr.addColorStop(1, "#0b3e75");
+    this.rr(20, top, 500, bot - top, 26);
+    g.fillStyle = gr;
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,.35)";
+    for (let i = 0; i < 7; i++) {
+      const wy = top + 210 + i * 34, wx = (F3.t * 30 + i * 70) % 520;
+      g.fillRect(20 + wx, wy, 60, 3);
+      g.fillRect(20 + (wx + 260) % 500, wy + 14, 40, 3);
+    }
+    g.fillStyle = "#7a5233";
+    g.fillRect(20, bot - 70, 170, 26);
+    g.fillStyle = "#5a3a22";
+    for (const x of [40, 110, 170]) g.fillRect(x, bot - 44, 12, 44);
+    /* the rod and line */
+    const rx0 = 120, ry0 = bot - 80, rx1 = 230, ry1 = top + 150;
+    g.strokeStyle = "#3b2414";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(rx0, ry0);
+    g.lineTo(rx1, ry1);
+    g.stroke();
+    const casting = F3.st === "cast", reeling = F3.st === "reel";
+    const bob = casting ? Math.sin(F3.t * 5) * 4 + (F3.t > F3.bite ? Math.sin(F3.t * 30) * 7 : 0) : 0;
+    const bx = casting ? 400 : reeling ? 400 - Math.min(1, F3.t / 0.9) * 150 : 250, by = casting ? top + 205 + bob : reeling ? top + 205 - Math.min(1, F3.t / 0.9) * 40 : top + 190;
+    g.strokeStyle = "rgba(255,255,255,.9)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(rx1, ry1);
+    g.quadraticCurveTo((rx1 + bx) / 2, Math.min(ry1, by) - (casting ? 10 : 40), bx, by);
+    g.stroke();
+    if (casting || F3.st === "idle") {
+      g.fillStyle = "#ff3b30";
+      g.beginPath();
+      g.arc(bx, by, 11, Math.PI, 0);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(bx, by, 11, 0, Math.PI);
+      g.fill();
+    } else if (reeling) this.txt("📄", bx, by + 18, 46, "#fff", 80, "center", 400);
+    if (casting && F3.t > F3.bite) this.txt("FISH ON!", 400, top + 150, 34, "#fff", 200, "center", 900);
+    if (casting && F3.t > F3.bite + 0.7) {
+      F3.st = "reel";
+      F3.t = 0;
+      F3.offer = A.jobOffer ? A.jobOffer() : null;
+    }
+    if (reeling && F3.t > 1) F3.st = "card";
+    let y = bot + 20;
+    if (J) {
+      /* your job */
+      this.card(20, y, 500, 230, 0.75);
+      this.txt(J.clocked ? "ON SHIFT" : "YOUR JOB", 44, y + 40, 22, J.clocked ? "#8fe3b0" : "#ffd54a", 300, "left", 800);
+      this.txt("Stocking shelves", 44, y + 82, 32, "#fff", 450, "left", 800);
+      this.txt(J.store, 44, y + 118, 25, "rgba(255,255,255,.85)", 450, "left", 600);
+      this.txt(`$${J.perBox} a box · ${J.stocked}/${J.boxes} done · ${A.jobDist ? A.jobDist() : ""}`, 44, y + 156, 22, "#8fe3b0", 460, "left", 700);
+      this.wrap(J.clocked ? "Grab a box from the pallet by the door 📦, carry it down an aisle and stock it 📥." : "Head over and walk in to clock on. No rush, no penalty if you don't.", 44, y + 192, 450, 19, "rgba(255,255,255,.7)", 1.2, 2);
+      y += 246;
+      this.btn(20, y, 242, 72, "📍 GPS there", () => A.jobGps && A.jobGps(), "#3a6fc4", 24);
+      this.btn(278, y, 242, 72, "Quit (no worries)", () => {
+        A.jobQuit && A.jobQuit();
+        this.fj = null;
+        this.dirty = true;
+      }, "#555d70", 22);
+      return;
+    }
+    if (F3.st === "card") {
+      const O = F3.offer;
+      this.card(20, y, 500, 210, 0.78);
+      if (!O) {
+        this.txt("Nothing biting", SW3 / 2, y + 70, 32, "#fff", 460, "center", 800);
+        this.wrap("No shops near enough to be hiring. Head somewhere with a Store 32, a Båbka, a mall or GoodBuy and cast again.", 44, y + 110, 452, 21, "rgba(255,255,255,.75)", 1.2, 3);
+      } else {
+        this.txt("🐟 YOU CAUGHT", 44, y + 40, 21, "#ffd54a", 300, "left", 800);
+        this.txt("Stocking shelves", 44, y + 82, 32, "#fff", 450, "left", 800);
+        this.txt(O.store, 44, y + 118, 25, "rgba(255,255,255,.85)", 450, "left", 600);
+        this.txt(`$${O.perBox} a box · ${O.boxes} boxes ≈ $${(O.perBox * O.boxes + O.bonus).toLocaleString()} a shift`, 44, y + 156, 22, "#8fe3b0", 460, "left", 700);
+        this.txt(`${O.dist} away · turn up whenever, skip it whenever`, 44, y + 190, 19, "rgba(255,255,255,.65)", 460, "left", 600);
+      }
+      y += 226;
+      if (O) this.btn(20, y, 242, 76, "✅ Take it", () => {
+        A.jobAccept && A.jobAccept(O);
+        this.fj = null;
+        this.dirty = true;
+      }, "#2f9e6a", 26);
+      this.btn(O ? 278 : 20, y, O ? 242 : 500, 76, O ? "↩️ Throw back" : "🎣 Cast again", () => {
+        this.fj = { st: "cast", t: 0, bite: 1 + Math.random() * 1.8, offer: null };
+        A.sound && A.sound("tap");
+        this.dirty = true;
+      }, "#3a6fc4", 26);
+      return;
+    }
+    if (F3.st === "idle") {
+      this.txt("Cast out and see what bites", SW3 / 2, y + 40, 26, "#fff", 480, "center", 700);
+      this.btn(70, y + 70, 400, 96, "🎣 Cast", () => {
+        this.fj = { st: "cast", t: 0, bite: 1 + Math.random() * 1.8, offer: null };
+        A.sound && A.sound("tap");
+        this.dirty = true;
+      }, "#0b84d6", 36);
+      this.wrap("Stocking shelves pays per box you put out. Turn up when you like, leave when you like. Nobody minds.", 44, y + 200, 452, 20, "rgba(255,255,255,.65)", 1.2, 3);
+    } else this.txt(casting ? "Waiting for a bite…" : "Reeling it in…", SW3 / 2, y + 50, 26, "#fff", 480, "center", 700);
   }
   app_bank() {
     if (this.payTo !== void 0) return this.bankSend();
@@ -60045,7 +60448,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18y";
+var GAME_VER = "2026.12.18z";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -69516,6 +69919,37 @@ function enterVR() {
     if (paused) resume();
   }).catch((err) => toast(window.top !== window ? "VR is blocked in this embedded view. Open the game in its own tab to play in VR." : "Could not start VR: " + (err && err.message || err), 5e3));
 }
+/* outside VR: double-click the right thumbstick to go in. The headset's browser only lets a page start VR straight from a
+   click or tap, and it may not count a stick click as one (or show the controllers to the page at all outside VR), so this
+   is a try: if it's refused, a note says to press Enter VR instead (once) */
+var stickVR = { prev: false, t: 0, told: false };
+function stickVRPoll() {
+  if (vr.presenting || !navigator.getGamepads) return;
+  let d = false;
+  try {
+    for (const gp of navigator.getGamepads()) if (gp && /oculus|meta|quest|touch/i.test(gp.id) && (gp.hand === "right" || /right/i.test(gp.id)) && gp.buttons[3] && gp.buttons[3].pressed) d = true;
+  } catch {
+  }
+  if (d && !stickVR.prev) {
+    const now = performance.now();
+    if (now - stickVR.t < 420) {
+      stickVR.t = 0;
+      vr.supported.then((ok) => {
+        if (!ok) return;
+        Promise.resolve().then(() => enterVR()).catch(() => {
+        });
+      });
+      setTimeout(() => {
+        if (!vr.presenting && !stickVR.told) {
+          stickVR.told = true;
+          toast("The headset wouldn't let the stick start VR. Press Enter VR in Settings instead (double-clicking the right stick still leaves VR).", 5e3);
+        }
+      }, 2500);
+    } else stickVR.t = now;
+  }
+  stickVR.prev = d;
+}
+setInterval(stickVRPoll, 50);
 vr.onStart = () => {
   sun.castShadow = false;
   player.noLean = true;
@@ -79818,6 +80252,10 @@ function tillSpot() {
   return null;
 }
 function shopOpen() {
+  try {
+    if (jobAct()) return true;
+  } catch {
+  }
   {
     const t2 = foot && tillSpot();
     if (t2 && t2.p.kind === "store32") {
@@ -80089,7 +80527,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : W2.sitP ? "🧍" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "" : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? "🧍" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -81419,7 +81857,11 @@ function poseVR(d, mesh, vp, st, dt) {
 function roomAt(x, z) {
   for (const p of world.pois) {
     const R5 = p.shop;
-    if (!R5 || !R5.room || Math.abs(p.x - x) > 80 || Math.abs(p.z - z) > 80) continue;
+    /* big interiors (malls, airports) reach well past 80 m from their sign, so the quick distance check allows for their size:
+       a friend walking down a long mall used to drop out of it and get stood on the ground under (or the roof over) it */
+    if (!R5 || !R5.room) continue;
+    const reach = 80 + Math.hypot(R5.x || 0, R5.z || 0) + Math.max(R5.w || 0, R5.d || 0);
+    if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue;
     const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     if (Math.abs(lx - R5.x) < R5.w / 2 + 1.5 && Math.abs(lz - R5.z) < R5.d / 2 + 1.5) return p;
   }
@@ -81429,6 +81871,8 @@ function walkerGround(x, z, fw, y) {
   if (fw && fw[3]) {
     const p = roomAt(x, z);
     if (p) return p.shop.y;
+    /* they say they're indoors but we can't find the room (not loaded here yet): keep them at the height they were */
+    if (y != null && Number.isFinite(y)) return y;
   }
   return groundAt(x, z, y == null ? void 0 : y + 0.7);
 }
@@ -87939,18 +88383,21 @@ var phoneApi = {
     if (R5.pax.has(id)) return { note: "Riding in your car", acts: [{ label: "Kick from car", act: "kick", col: "#c0392b", wide: true }] };
     if (R5.riding && R5.riding.id === id) return { note: "You're in their car", acts: [{ label: "Get out", act: "exit", col: "#c0392b" }] };
     if (R5.pending && R5.pending.to === id) return { note: "Waiting for an answer…", acts: [{ label: "Cancel", act: "cancel", col: "#555d70" }] };
-    if (vr.presenting) return { note: "Ride requests work outside VR for now" };
+    if (R5.invites && R5.invites.some((q) => q.from === id)) return vr.presenting ? { note: "Invited you into their car · riding along works outside VR for now", acts: [{ label: "No thanks", act: "idec", col: "#555d70", wide: true }] } : { note: "Invited you into their car", acts: [{ label: "Hop in", act: "iacc" }, { label: "No thanks", act: "idec", col: "#555d70" }] };
+    if (R5.invited && R5.invited.has(id)) return { note: "Invite sent · they'll hop in if they say yes" };
+    const inv = R5.canInvite && R5.canInvite(id) ? [{ label: "Invite to your passenger seat", act: "invite", wide: true }] : null;
+    if (vr.presenting) return inv ? { acts: inv } : { note: "Riding along works outside VR for now" };
     if (R5.riding) return { note: "Get out of this car first" };
-    if (R5.pax.size) return { note: "You have passengers" };
+    if (R5.pax.size) return inv ? { note: "You have passengers", acts: inv } : { note: "You have passengers" };
     if (R5.pending) return { note: "Waiting on another request" };
     if (pl.rd) return { note: "A passenger in another car" };
     if (capacity(pl.model) === 0) return { note: "Single-seat car, no passenger seat" };
-    return { acts: [{ label: "Request ride", act: "ask", wide: true }] };
+    return { acts: [{ label: "Request ride", act: "ask", wide: true }, ...inv || []] };
   },
   rideAct: (id, act) => {
     try {
       const R5 = ride;
-      ({ accept: () => R5.accept(id), decline: () => R5.decline(id), kick: () => R5.kick(id), exit: () => R5.exit(), cancel: () => R5.cancel(), ask: () => R5.request(id) })[act]?.();
+      ({ accept: () => R5.accept(id), decline: () => R5.decline(id), kick: () => R5.kick(id), exit: () => R5.exit(), cancel: () => R5.cancel(), ask: () => R5.request(id), invite: () => R5.invite(id), iacc: () => R5.acceptInvite(id), idec: () => R5.declineInvite(id) })[act]?.();
     } catch (e) {
       console.warn("[phone] ride", e);
     }
@@ -88136,6 +88583,12 @@ var phoneApi = {
   tpCost: () => S.teleportCost ? TELEPORT_COST : 0,
   score: () => wallet(),
   cash: () => Math.floor(W2.score || 0),
+  jobNow: () => job.cur,
+  jobOffer: () => jobOffer(),
+  jobAccept: (o) => jobAccept(o),
+  jobQuit: () => jobQuit(),
+  jobGps: () => jobGps(),
+  jobDist: () => jobDistTxt(),
   atAtm: () => atmCanWithdraw(),
   handWeapons: () => (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, icon: WICON[w2.id] || "🔫", pic: WPN.iconUrl ? WPN.iconUrl(w2.id) : "", own: pack.own.includes(w2.id), coming: mailOrders.list.some((o) => o.id === w2.id) })),
   orderHand: (id) => orderToMailbox(id),
@@ -89664,6 +90117,22 @@ function phoneStep(dt) {
     }
     if (W2.sitP && (!foot || mode !== "world")) W2.sitP = null;
   } catch {
+  }
+  try {
+    jobStep(dt);
+  } catch (e) {
+    if (!W2.jobErr) {
+      W2.jobErr = 1;
+      console.warn("[overpass] job", e);
+    }
+  }
+  try {
+    vrPointStep(dt);
+  } catch (e) {
+    if (!W2.vrPtErr) {
+      W2.vrPtErr = 1;
+      console.warn("[overpass] vr point", e);
+    }
   }
   try {
     homeTvStep(dt);
@@ -91296,6 +91765,356 @@ function swingsIdle(dt) {
     S2.g.rotation.x += S2.v * dt;
   }
 }
+/* ---------- VR: point at things to use them. Aim the right controller (or your right hand) at a chair or sofa, the TV, the
+   bong, the Hbox or your computer: it lights up with a ring, a beam and a label; pull the trigger (or pinch) to use it. You
+   step over to it if you need to. Off while you're holding a gun, food or the phone ---------- */
+var vrPt = { t: 0, list: [], prev: false, cur: null, line: null, ring: null, o: null, d: null };
+function vrStandAt(tx, tz, floor, gap = 0.85) {
+  const dx = foot.x - tx, dz = foot.z - tz, l = Math.hypot(dx, dz) || 1;
+  if (l <= gap + 0.25) return;
+  foot.x = tx + dx / l * gap;
+  foot.z = tz + dz / l * gap;
+  if (Number.isFinite(floor)) foot.y = floor;
+  foot.body = foot.yaw = Math.atan2(tx - foot.x, tz - foot.z);
+  try {
+    vr.recenterAt = performance.now() + 30;
+  } catch {
+  }
+}
+function vrSitOn(S2) {
+  if (W2.sitP) W2.sitP = null;
+  W2.sitP = { ...S2, t: 0, y0: foot.y };
+  foot.yaw = foot.body = S2.yaw;
+  foot.sp = 0;
+  hudMsg("SITTING · PUSH THE STICK TO GET UP", 1800);
+}
+function vrPointTargets() {
+  const out = [], fx = foot.x, fz = foot.z, fy = W2.sitP ? W2.sitP.floor : foot.y;
+  /* at work: point at the pallet to grab a box; carrying one down an aisle, point at the shelf in front of you to stock it */
+  try {
+    if (jobHere() && job.pallet && job.work <= 0) {
+      const P = job.pallet.position;
+      if (!job.carry) out.push({ x: P.x, y: P.y + 0.6, z: P.z, r: 0.7, label: "📦 GRAB A BOX", use: () => {
+        vrStandAt(P.x, P.z, P.y, 1.2);
+        jobAct();
+      } });
+      else if (Math.hypot(fx - P.x, fz - P.z) > 5) {
+        const h = foot.body ?? foot.yaw;
+        out.push({ x: fx + Math.sin(h) * 1.1, y: foot.y + 1.1, z: fz + Math.cos(h) * 1.1, r: 0.8, label: "📥 STOCK THE SHELF", use: () => jobAct() });
+      }
+    }
+  } catch {
+  }
+  try {
+    for (const S2 of garage.seatsAround(fx, fz, fy, 10)) out.push({ x: S2.x, y: S2.y + 0.12, z: S2.z, r: 0.42, label: S2.kind === "sofa" ? "🛋️ SIT HERE" : "🪑 SIT HERE", use: () => vrSitOn(S2) });
+  } catch {
+  }
+  for (const b of world.benches || []) {
+    if (Math.hypot(b.x - fx, b.z - fz) > 12 || Math.abs(b.y - 0.48 - fy) > 1.5) continue;
+    const S2 = benchNear(b.x, b.z, b.y - 0.48);
+    if (S2) out.push({ x: S2.x, y: S2.y + 0.12, z: S2.z, r: 0.5, label: "🪑 SIT ON THE BENCH", use: () => vrSitOn(S2) });
+  }
+  for (const s2 of homeTv.spots) {
+    if (Math.hypot(s2.x - fx, s2.z - fz) > 10 || Math.abs(s2.fy - fy) > 1.4) continue;
+    const T3 = homeTvSet(s2.key), n = homeTvChannels().length;
+    out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(s2.w, s2.h) * 0.5, label: !T3.on ? "📺 TURN THE TV ON" : T3.ch === n - 1 ? "📺 TURN THE TV OFF" : "📺 NEXT CHANNEL", use: () => {
+      if (T3.on && T3.ch === n - 1) {
+        T3.ch = 0;
+        tvPower(s2);
+      } else tvChannel(1, s2);
+    } });
+  }
+  try {
+    for (const s2 of garage.hboxSpots()) if (Math.hypot(s2.x - fx, s2.z - fz) < 10 && Math.abs(s2.fy - fy) < 1.4) out.push({ x: s2.x, y: s2.y + 0.08, z: s2.z, r: 0.3, label: "🎮 HBOX", use: () => {
+      vrStandAt(s2.x, s2.z, s2.fy, 1);
+      hboxOpen();
+    } });
+  } catch {
+  }
+  for (const s2 of bongSpotsC || []) if (Math.hypot(s2.x - fx, s2.z - fz) < 10 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y + 0.2, z: s2.z, r: 0.3, label: "🫧 TAKE A HIT", use: () => {
+    if (W2.sitP && Math.hypot(s2.x - foot.x, s2.z - foot.z) < 1.3) return bongHit();
+    W2.sitP = null;
+    vrStandAt(s2.x, s2.z, s2.floor, 0.8);
+    bongHit();
+  } });
+  try {
+    for (const s2 of garage.pcSpots()) if (Math.hypot(s2.x - fx, s2.z - fz) < 3.5 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(0.3, s2.w * 0.6), label: "🖥️ USE THE COMPUTER", use: () => {
+      W2.sitP = null;
+      foot.x = s2.sx;
+      foot.z = s2.sz;
+      foot.y = s2.floor;
+      foot.body = foot.yaw = Math.atan2(s2.x - s2.sx, s2.z - s2.sz);
+      pcOpen();
+    } });
+  } catch {
+  }
+  return out;
+}
+function vrPointStep(dt) {
+  const on = vr.presenting && foot && mode === "world" && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
+  const h = on ? vr.hands.find((x) => x.src && x.src.handedness === "right") : null;
+  let hit = null;
+  if (h) {
+    if ((vrPt.t -= dt) <= 0) {
+      vrPt.t = 0.4;
+      vrPt.list = vrPointTargets();
+    }
+    const o = vrPt.o || (vrPt.o = new THREE76.Vector3()), d = vrPt.d || (vrPt.d = new THREE76.Vector3()), q = vrPt.q || (vrPt.q = new THREE76.Quaternion());
+    h.grip.getWorldPosition(o);
+    h.grip.getWorldQuaternion(q);
+    d.set(0, 0, -1).applyQuaternion(q).normalize();
+    let best = 1e9;
+    for (const T3 of vrPt.list) {
+      const px = T3.x - o.x, py = T3.y - o.y, pz = T3.z - o.z, t2 = px * d.x + py * d.y + pz * d.z;
+      if (t2 < 0.15 || t2 > 12) continue;
+      const ex = px - d.x * t2, ey = py - d.y * t2, ez = pz - d.z * t2, perp = Math.hypot(ex, ey, ez), lim = T3.r + t2 * 0.03;
+      if (perp > lim) continue;
+      const sc = perp / lim + t2 * 0.02;
+      if (sc < best) {
+        best = sc;
+        hit = T3;
+        hit.t = t2;
+      }
+    }
+  }
+  if (hit && (!vrPt.cur || vrPt.cur.label !== hit.label || Math.hypot(vrPt.cur.x - hit.x, vrPt.cur.z - hit.z) > 0.05)) try {
+    vr.pulse(0.15, 15, "right");
+  } catch {
+  }
+  vrPt.cur = hit;
+  if (!vrPt.ring) {
+    const mat = new THREE76.MeshBasicMaterial({ color: "#5ee0ff", transparent: true, opacity: 0.85, depthTest: false, toneMapped: false });
+    vrPt.ring = new THREE76.Mesh(new THREE76.TorusGeometry(1, 0.045, 6, 32), mat);
+    vrPt.ring.renderOrder = 10;
+    const lg = new THREE76.BufferGeometry();
+    lg.setAttribute("position", new THREE76.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3));
+    vrPt.line = new THREE76.Line(lg, new THREE76.LineBasicMaterial({ color: "#5ee0ff", transparent: true, opacity: 0.7, depthTest: false }));
+    vrPt.line.renderOrder = 10;
+    vrPt.line.frustumCulled = false;
+    scene.add(vrPt.ring, vrPt.line);
+  }
+  vrPt.ring.visible = vrPt.line.visible = !!hit;
+  if (hit) {
+    vrPt.ring.position.set(hit.x, hit.y, hit.z);
+    vrPt.ring.scale.setScalar(Math.max(0.12, hit.r * 0.7));
+    vrPt.ring.lookAt(vrPt.o);
+    const P = vrPt.line.geometry.attributes.position;
+    P.setXYZ(0, vrPt.o.x, vrPt.o.y, vrPt.o.z);
+    P.setXYZ(1, hit.x, hit.y, hit.z);
+    P.needsUpdate = true;
+    try {
+      vrMsg.text = hit.label;
+      vrMsg.until = performance.now() + 200;
+    } catch {
+    }
+  }
+  /* trigger on a controller, or a pinch with a tracked hand */
+  let pull = false;
+  if (h) {
+    const gp = h.src.gamepad;
+    pull = h.tracked ? (h.pinch || 0) > 0.85 : !!(gp && gp.buttons[0] && gp.buttons[0].value > 0.6);
+  }
+  if (pull && !vrPt.prev && hit) {
+    try {
+      vr.pulse(0.5, 40, "right");
+      hit.use();
+    } catch (e) {
+      console.warn("[overpass] vr point", e);
+    }
+    vrPt.t = 0;
+  }
+  vrPt.prev = pull;
+}
+/* ---------- Fish4Jobs: jobs come in on the line in the phone app. The work is stocking shelves at a shop with a walk-in
+   inside (Store 32, Båbka, GoodBuy, Gamazon, a dispensary or a mall). Walk in to clock on, grab a box from the pallet by the
+   door, carry it down an aisle and put it out; you're paid per box, with a bonus for finishing the shift. Turning up late or
+   not at all costs you nothing ---------- */
+var job = { cur: null, carry: false, work: 0, pallet: null, box: null, hint: 0 };
+try {
+  job.cur = JSON.parse(localStorage.getItem("osm.job.v1") || "null");
+} catch {
+}
+function jobSave() {
+  try {
+    localStorage.setItem("osm.job.v1", JSON.stringify(job.cur));
+  } catch {
+  }
+}
+function jobStoreName(p) {
+  if (p.kind === "store32") try {
+    return s32Name(p);
+  } catch {
+    return "Store 32";
+  }
+  if (p.kind === "babka") return p.name && !/[żz]abka/i.test(p.name) ? p.name : "Båbka";
+  if (p.gb) return "GoodBuy";
+  if (p.gamazon) return "Gamazon";
+  return p.name || "the mall";
+}
+function jobPlaces() {
+  const P = foot || player;
+  return world.pois.filter((p) => p.shop && p.shop.room && (p.kind === "store32" || p.kind === "babka" || p.kind === "mall") && Math.hypot(p.x - P.x, p.z - P.z) < 5e3);
+}
+function jobOffer() {
+  const list = jobPlaces();
+  if (!list.length) return null;
+  const P = foot || player, w2 = list.map((p) => 1 / (200 + Math.hypot(p.x - P.x, p.z - P.z)));
+  let r = Math.random() * w2.reduce((a, b) => a + b, 0), p = list[0];
+  for (let i = 0; i < list.length; i++) if ((r -= w2[i]) <= 0) {
+    p = list[i];
+    break;
+  }
+  const big = p.kind === "mall" && !p.dispo && !p.gamazon, perBox = Math.round((190 + Math.random() * 130 + (p.gb || big ? 40 : 0)) / 10) * 10, boxes = 8 + Math.floor(Math.random() * 5);
+  return { key: p.key, store: jobStoreName(p), x: p.x, z: p.z, perBox, boxes, bonus: perBox * 2, dist: fmtDist(Math.hypot(p.x - P.x, p.z - P.z)) };
+}
+function jobAccept(o) {
+  if (!o) return;
+  job.cur = { key: o.key, store: o.store, x: o.x, z: o.z, perBox: o.perBox, boxes: o.boxes, bonus: o.bonus, stocked: 0, clocked: false };
+  job.carry = false;
+  jobSave();
+  toast(`🎣 Job: stocking shelves at ${o.store} · walk in to clock on`, 3500);
+}
+function jobQuit() {
+  job.cur = null;
+  job.carry = false;
+  jobSave();
+  jobProps(false);
+  toast("You quit the job. No hard feelings.");
+}
+function jobGps() {
+  if (!job.cur) return;
+  try {
+    setGps(world.unproj(job.cur.x, job.cur.z), job.cur.store);
+  } catch {
+  }
+}
+function jobDistTxt() {
+  if (!job.cur) return "";
+  const P = foot || player;
+  return fmtDist(Math.hypot(job.cur.x - P.x, job.cur.z - P.z));
+}
+function jobPoi() {
+  return job.cur ? world.pois.find((p) => p.key === job.cur.key) || null : null;
+}
+/* the pallet of boxes just inside the door, and the box you're carrying */
+function jobProps(on, p) {
+  if (!on) {
+    for (const k of ["pallet", "box"]) if (job[k]) {
+      scene.remove(job[k]);
+      job[k] = null;
+    }
+    return;
+  }
+  if (!job.pallet) {
+    const g = new THREE76.Group(), wood = new THREE76.MeshStandardMaterial({ color: "#b08a5a", roughness: 0.9 }), card = new THREE76.MeshStandardMaterial({ color: "#c49a64", roughness: 0.85 }), tape = new THREE76.MeshStandardMaterial({ color: "#8a6a3e", roughness: 0.6 });
+    const base = new THREE76.Mesh(new THREE76.BoxGeometry(1.2, 0.14, 1), wood);
+    base.position.y = 0.07;
+    g.add(base);
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.5, 0.36, 0.42), card);
+      b.position.set(i % 2 ? 0.27 : -0.27, 0.32 + Math.floor(i / 2) % 2 * 0.37 + (i >= 4 ? 0.37 : 0), i >= 4 ? 0 : (Math.floor(i / 2) ? 0.22 : -0.22));
+      b.rotation.y = (Math.random() - 0.5) * 0.12;
+      g.add(b);
+      const t2 = new THREE76.Mesh(new THREE76.BoxGeometry(0.08, 0.005, 0.43), tape);
+      t2.position.copy(b.position);
+      t2.position.y += 0.18;
+      t2.rotation.y = b.rotation.y;
+      g.add(t2);
+    }
+    g.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    job.pallet = g;
+    scene.add(g);
+  }
+  if (p) {
+    const sh = p.shop, dd = sh.doorDir || 0, ox = Math.sin(dd), oz = Math.cos(dd), [x, z] = shopW(p, sh.doorIn[0] - ox * 2.4 + oz * 1.4, sh.doorIn[1] - oz * 2.4 - ox * 1.4);
+    job.pallet.position.set(x, sh.y, z);
+    job.pallet.rotation.y = p.yaw + dd;
+  }
+}
+function jobHere() {
+  const p = jobPoi();
+  return !!(p && foot && foot.room === p && job.cur && job.cur.clocked);
+}
+function jobIcon() {
+  if (!jobHere() || job.work > 0) return "";
+  const d = job.pallet ? Math.hypot(foot.x - job.pallet.position.x, foot.z - job.pallet.position.z) : 99;
+  if (!job.carry) return d < 2 ? "📦" : "";
+  return d > 5 ? "📥" : "";
+}
+function jobAct() {
+  const ic = jobIcon();
+  if (!ic) return false;
+  if (ic === "📦") {
+    job.carry = true;
+    hudMsg("📦 GOT A BOX · CARRY IT DOWN AN AISLE AND STOCK IT 📥", 2200);
+  } else {
+    job.work = 1.6;
+    hudMsg("📥 STOCKING…", 1600);
+  }
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function jobStep(dt) {
+  const J = job.cur;
+  if (!J || mode !== "world") {
+    if (job.pallet || job.box) jobProps(false);
+    return;
+  }
+  const p = jobPoi(), inside = !!(p && foot && foot.room === p);
+  if (inside && !J.clocked) {
+    J.clocked = true;
+    jobSave();
+    hudMsg(`🕒 CLOCKED ON AT ${J.store.toUpperCase()} · GRAB A BOX FROM THE PALLET BY THE DOOR`, 3200);
+  }
+  if (!inside) {
+    if (job.carry) job.carry = false;
+    job.work = 0;
+    if (job.pallet || job.box) jobProps(false);
+    return;
+  }
+  jobProps(true, p);
+  /* the box in your arms */
+  if (job.carry || job.work > 0) {
+    if (!job.box) {
+      job.box = new THREE76.Mesh(new THREE76.BoxGeometry(0.46, 0.32, 0.38), new THREE76.MeshStandardMaterial({ color: "#c49a64", roughness: 0.85 }));
+      job.box.castShadow = true;
+      scene.add(job.box);
+    }
+    const h = foot.body ?? foot.yaw, k = job.work > 0 ? 0.62 + (1.6 - job.work) * 0.12 : 0.42;
+    job.box.position.set(foot.x + Math.sin(h) * k, foot.y + (job.work > 0 ? 1.2 + Math.sin(job.work * 6) * 0.05 : 1.02), foot.z + Math.cos(h) * k);
+    job.box.rotation.set(0, h, 0);
+    job.box.visible = true;
+  } else if (job.box) job.box.visible = false;
+  if (job.work > 0) {
+    job.work -= dt;
+    if (job.work <= 0) {
+      job.work = 0;
+      job.carry = false;
+      J.stocked++;
+      W2.score += J.perBox;
+      try {
+        Audio2.chime(3);
+      } catch {
+      }
+      if (J.stocked >= J.boxes) {
+        W2.score += J.bonus;
+        hudMsg(`✅ SHIFT DONE · +$${(J.perBox + J.bonus).toLocaleString()} (INCL. $${J.bonus.toLocaleString()} BONUS) · CAST AGAIN IN FISH4JOBS`, 4200);
+        job.cur = null;
+        jobProps(false);
+      } else hudMsg(`+$${J.perBox} · ${J.stocked}/${J.boxes} BOXES`, 1600);
+      jobSave();
+    }
+  }
+}
+/* are you standing in this tram car? (its riders turn into proper 3D people while you are) */
+function tramInside(c) {
+  return !!(foot && foot.tram && foot.tram.c === c);
+}
 /* ---------- sitting down: walk up to any chair, sofa, armchair or bench (in houses, yours or a friend's, and on park benches),
    tap 🪑 (or the action button) to sit; you can look around; tap 🧍 again or push the stick to get up ---------- */
 function benchNear(x, z, y) {
@@ -91829,7 +92648,8 @@ function carEat() {
 }
 var hornEl = null;
 function hornBtnStep() {
-  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && (touchDevice || navigator.maxTouchPoints > 0);
+  const inGarage = !!(garage && (garage.shop || garage.insideId));
+  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !inGarage && (touchDevice || navigator.maxTouchPoints > 0);
   if (!hornEl) {
     if (!show2) return;
     hornEl = document.createElement("button");
