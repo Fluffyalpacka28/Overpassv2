@@ -4371,7 +4371,10 @@ function cleanPart(m) {
     roll: clp(m.roll, -180, 180, 0),
     hide: m.hide === 0 ? 0 : 1,
     on: m.on === 0 ? 0 : 1,
-    fit: m.fit === 0 ? 0 : 1
+    fit: m.fit === 0 ? 0 : 1,
+    // shoes: dup = the model is one shoe, copy it (mirrored) onto the other foot; sw = swap which foot gets which
+    dup: m.dup === 0 ? 0 : 1,
+    sw: m.sw ? 1 : 0
   };
 }
 function meshTris(o, cb) {
@@ -4584,32 +4587,83 @@ function limbT(m, a, b, r, zf = 1) {
   m.position.addVectors(a, b).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(_up, _lt.normalize());
 }
-function shoeGroup(shoe, sole, lace) {
+/* shoes: built from a handful of shapes, then merged into one mesh per material (upper, sole, laces, trim) so a pair costs
+   no more to draw than the old five-piece one did. kind: "sneaker" (cupsole, toe spring, laces, heel tab, side stripe) or
+   "loafer" (thin leather sole, stacked heel, moc-toe seam and a penny strap) */
+function shoePart(geom, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  const g = geom.clone();
+  g.applyMatrix4(new THREE12.Matrix4().compose(new THREE12.Vector3(x, y, z), new THREE12.Quaternion().setFromEuler(new THREE12.Euler(rx, ry, rz)), new THREE12.Vector3(sx, sy, sz)));
+  return g;
+}
+function shoeSoleBox(w2, h, l, spring) {
+  const b = new THREE12.BoxGeometry(w2, h, l, 2, 1, 8), P = b.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const z = P.getZ(i), t2 = z / (l / 2);
+    /* foot-shaped: narrow heel, wide ball, rounded toe, and the toe turned up a little */
+    const wk = t2 > 0.55 ? 1 - (t2 - 0.55) * 0.75 : t2 < -0.45 ? 0.86 - (-0.45 - t2) * 0.25 : t2 > 0.1 ? 1 : 0.88 + (t2 + 0.45) * 0.22;
+    P.setX(i, P.getX(i) * Math.max(0.45, wk));
+    if (t2 > 0.6) P.setY(i, P.getY(i) + (t2 - 0.6) * (t2 - 0.6) * spring);
+  }
+  b.computeVertexNormals();
+  return b;
+}
+function shoeGeos(kind) {
+  return geo2("shoe3:" + kind, () => {
+    const U3 = [], S2 = [], L = [], A = [], cyl = (r0, r1, h, n = 16) => new THREE12.CylinderGeometry(r0, r1, h, n), sph = (n = 16) => new THREE12.SphereGeometry(1, n, Math.round(n * 0.75));
+    if (kind === "loafer") {
+      S2.push(shoePart(shoeSoleBox(0.094, 0.014, 0.27, 0.05), 0, 2e-3, 0.02));
+      S2.push(shoePart(new THREE12.BoxGeometry(0.078, 0.02, 0.075), 0, -8e-3, -0.085));
+      U3.push(shoePart(sph(), 0, 0.03, 0.05, 0.046, 0.031, 0.1));
+      U3.push(shoePart(sph(), 0, 0.042, 2e-3, 0.046, 0.038, 0.085));
+      U3.push(shoePart(sph(), 0, 0.042, -0.06, 0.044, 0.042, 0.052));
+      U3.push(shoePart(cyl(0.043, 0.046, 0.036), 0, 0.058, -0.048));
+      /* moc-toe seam round the top of the toe, and the penny strap across the instep with its slot */
+      L.push(shoePart(new THREE12.TorusGeometry(0.03, 3e-3, 5, 20, Math.PI), 0, 0.058, 0.06, 1, 1.5, 1, -Math.PI / 2 + 0.2, 0, 0));
+      L.push(shoePart(new THREE12.BoxGeometry(0.084, 9e-3, 0.024), 0, 0.077, 3e-3, 1, 1, 1, -0.12, 0, 0));
+      A.push(shoePart(new THREE12.BoxGeometry(0.016, 4e-3, 9e-3), 0, 0.082, 3e-3, 1, 1, 1, -0.12, 0, 0));
+    } else {
+      L.push(shoePart(shoeSoleBox(0.1, 9e-3, 0.278, 0.08), 0, -4e-3, 0.02));
+      S2.push(shoePart(shoeSoleBox(0.098, 0.024, 0.272, 0.08), 0, 0.012, 0.02));
+      U3.push(shoePart(sph(), 0, 0.036, 0.06, 0.047, 0.034, 0.092));
+      U3.push(shoePart(sph(), 0, 0.046, 0, 0.048, 0.038, 0.085));
+      U3.push(shoePart(sph(), 0, 0.048, -0.062, 0.045, 0.046, 0.05));
+      U3.push(shoePart(cyl(0.043, 0.047, 0.055), 0, 0.072, -0.048));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.044, 9e-3, 6, 18), 0, 0.099, -0.05, 1, 1.15, 1, Math.PI / 2, 0, 0));
+      /* tongue lying on the instep with four laces across it */
+      U3.push(shoePart(new THREE12.BoxGeometry(0.044, 0.01, 0.095), 0, 0.083, 0.012, 1, 1, 1, 0.36, 0, 0));
+      for (let i = 0; i < 4; i++) {
+        const z = -0.02 + i * 0.022, y = 0.092 - 0.38 * (z - 0.012);
+        L.push(shoePart(cyl(3.2e-3, 3.2e-3, 0.05, 5), 0, y, z, 1, 1, 1, 0, 0, Math.PI / 2));
+      }
+      /* heel pull tab and a low side stripe each side */
+      A.push(shoePart(new THREE12.BoxGeometry(0.02, 0.034, 0.012), 0, 0.098, -0.1, 1, 1, 1, 0.15, 0, 0));
+      for (const sx of [-1, 1]) A.push(shoePart(new THREE12.BoxGeometry(4e-3, 9e-3, 0.085), sx * 0.0485, 0.034, -0.02, 1, 1, 1, 0.18, 0, 0));
+    }
+    const m = (arr) => {
+      if (!arr.length) return null;
+      for (const g of arr) if (g.index == null) g.setIndex([...Array(g.attributes.position.count).keys()]);
+      const out = mergeGeometries2(arr.map((g) => {
+        for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
+        return g;
+      }), false);
+      for (const g of arr) g.dispose();
+      return out;
+    };
+    return { u: m(U3), s: m(S2), l: m(L), a: m(A) };
+  });
+}
+function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null) {
   const outer = new THREE12.Group(), g = new THREE12.Group();
   g.rotation.x = -Math.PI / 2;
   outer.add(g);
-  const m = (geom, mt, x, y, z) => {
+  const G4 = shoeGeos(kind);
+  for (const [geom, mt] of [[G4.u, shoe], [G4.s, sole], [G4.l, lace], [G4.a, accent || sole]]) {
+    if (!geom) continue;
     const o = new THREE12.Mesh(geom, mt);
-    o.position.set(x, y, z);
     o.castShadow = true;
     g.add(o);
-    return o;
-  };
-  m(geo2("soleB", () => {
-    const b = new THREE12.BoxGeometry(0.098, 0.026, 0.27, 1, 1, 3);
-    const P = b.attributes.position;
-    for (let i = 0; i < P.count; i++) {
-      const z = P.getZ(i);
-      if (Math.abs(z) > 0.1) P.setX(i, P.getX(i) * 0.82);
-    }
-    b.computeVertexNormals();
-    return b;
-  }), sole, 0, 5e-3, 0.02);
-  m(sphere(0.06, 16, 12), shoe, 0, 0.036, 0.055).scale.set(0.8, 0.62, 1.55);
-  m(sphere(0.05, 14, 10), shoe, 0, 0.045, -0.06).scale.set(0.9, 0.95, 0.95);
-  m(geo2("shoeCol", () => new THREE12.CylinderGeometry(0.044, 0.048, 0.06, 16)), shoe, 0, 0.07, -0.045);
-  const t2 = m(geo2("shoeTongue", () => new THREE12.BoxGeometry(0.05, 0.012, 0.09)), lace, 0, 0.074, 0.03);
-  t2.rotation.x = -0.45;
+  }
+  outer.userData.shoe = g;
   return outer;
 }
 function buildDriver(look, opts = {}) {
@@ -4618,7 +4672,7 @@ function buildDriver(look, opts = {}) {
   for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
   const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const outerM = WR.outer ? clothMat(WR.outer) : null;
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = mat3("#e9e6df", { roughness: 0.8 }), lace = mat3("#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.id === "kc_loafers" ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
   g.name = "driver";
@@ -4849,6 +4903,8 @@ function buildDriver(look, opts = {}) {
   const topParts = [], pantParts = [];
   const torso = add2(torsoGeo(F3), top, 0, -0.2, -0.06);
   topParts.push(torso);
+  /* every piece that shapes the shirt; a jacket gets a slightly bigger copy of each, so nothing of the shirt pokes through */
+  const shellSrc = [torso];
   torso.rotation.x = opts.stand ? 0 : -0.1;
   const tsy = 1 + 0.15 * bv("torsoLen"), tsx = (1 + 0.15 * bv("shoulderW")) * (1 + 0.15 * bv("chest") + 0.15 * BK), tsz = 1 + 0.2 * bv("chest") + 0.2 * BK + 0.1 * Math.max(0, bv("belly"));
   torso.scale.set(tsx, tsy, tsz);
@@ -4857,13 +4913,19 @@ function buildDriver(look, opts = {}) {
     b.scale.set((F3 ? 1.05 : 1.15) * tsx, 0.95 * tsy, 0.55 + 0.55 * bl);
     b.position.z = -0.03 + 0.07 * bl;
     topParts.push(b);
+    shellSrc.push(b);
   }
   const sw = (F3 ? 0.165 : 0.2) * (1 + 0.18 * bv("shoulderW") + 0.08 * BK);
-  for (const s of [-1, 1]) add2(sphere(F3 ? 0.048 : 0.054), top, s * sw, -0.228, -0.055).scale.set(armR, armR * 0.9, armR);
+  for (const s of [-1, 1]) {
+    const o = add2(sphere(F3 ? 0.048 : 0.054), top, s * sw, -0.228, -0.055);
+    o.scale.set(armR, armR * 0.9, armR);
+    shellSrc.push(o);
+  }
   if (F3) for (const s of [-1, 1]) {
     const b = add2(sphere(0.06, 16, 12), top, s * 0.05, -0.325, 0);
     b.scale.set(1.05, 0.85, 0.62);
     topParts.push(b);
+    shellSrc.push(b);
   }
   const collar2 = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), top, 0, -0.18, -0.045);
   collar2.rotation.x = Math.PI / 2;
@@ -4871,25 +4933,91 @@ function buildDriver(look, opts = {}) {
   const trap = add2(sphere(0.1, 20, 12), top, 0, -0.19, -0.07);
   trap.scale.set((F3 ? 1.45 : 1.75) * tsx, 0.42, 0.62 * tsz);
   topParts.push(trap);
+  shellSrc.push(trap);
   const hemY = -0.2 - 0.44 * tsy, hem = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), top, 0, hemY, -0.06);
   hem.rotation.x = Math.PI / 2;
   hem.scale.set(tsx * (F3 ? 1.02 : 1), 0.62 * tsz * 1.02, 1);
   topParts.push(hem);
+  shellSrc.push(hem);
   const belt = add2(geo2("belt", () => new THREE12.TorusGeometry(0.15, 0.014, 6, 28)), mat3("#2a1d14", { roughness: 0.5 }), 0, hemY - 0.035, -0.06);
   belt.rotation.x = Math.PI / 2;
   belt.scale.set(tsx * (F3 ? 0.98 : 0.98), 0.6 * tsz, 1);
   pantParts.push(belt);
+  const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.035, -0.06 + 0.6 * tsz * 0.15 * 0.98 + 0.012);
+  buckle.rotation.x = torso.rotation.x;
+  pantParts.push(buckle);
   const tRot = torso.rotation.x, frontZ2 = -0.06 + 0.125 * tsz;
+  /* where the front (or back) surface of a set of meshes is, found by casting a ray at them: so buttons, pockets and zips
+     sit on the cloth instead of floating off it or sinking in */
+  const _rc = new THREE12.Raycaster(), _ro = new THREE12.Vector3(), _rd = new THREE12.Vector3();
+  const surfZ = (list, x, y, back = false) => {
+    try {
+      outer.updateMatrixWorld(true);
+      _ro.set(x, y, back ? -1 : 1);
+      g.localToWorld(_ro);
+      _rd.set(0, 0, back ? 1 : -1).transformDirection(g.matrixWorld);
+      _rc.set(_ro, _rd);
+      const h = _rc.intersectObjects(list, false)[0];
+      if (h) return g.worldToLocal(h.point.clone()).z;
+    } catch {
+    }
+    return back ? -0.06 - 0.125 * tsz : frontZ2;
+  };
+  const stick = (geom, m, x, y, list, lift = 2e-3, tilt = tRot) => {
+    const o = add2(geom, m, x, y, surfZ(list, x, y) + lift);
+    o.rotation.x = tilt;
+    topParts.push(o);
+    return o;
+  };
+  const btnG = geo2("btn", () => new THREE12.CylinderGeometry(5.5e-3, 5.5e-3, 3e-3, 10).rotateX(Math.PI / 2));
   if (WR.outer) {
-    const O = WR.outer, puff = O.type === "puffer", k = puff ? 1.14 : 1.06;
-    const j = add2(torsoGeo(F3), outerM, 0, -0.2, -0.06);
-    j.rotation.x = tRot;
-    j.scale.set(tsx * k, tsy * (puff ? 1 : 1.01), tsz * (puff ? 1.22 : 1.1));
-    topParts.push(j);
-    const strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, -0.2 - 0.2 * tsy, frontZ2 + (puff ? 0.04 : 0.018));
-    strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, 0.34 * tsy, 1);
+    const O = WR.outer, puff = O.type === "puffer", kx = puff ? 1.14 : 1.07, kz = puff ? 1.24 : 1.12;
+    const shell = [];
+    for (const o of shellSrc) {
+      const flat = Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.3, ky = o === torso ? 1.01 : 1.09;
+      const c = add2(o.geometry, outerM, o.position.x * kx, o.position.y + (o === torso ? 0 : 4e-3), -0.06 + (o.position.z + 0.06) * kz);
+      c.rotation.copy(o.rotation);
+      if (flat) c.scale.set(o.scale.x * kx, o.scale.y * kz, o.scale.z * ky);
+      else c.scale.set(o.scale.x * kx, o.scale.y * ky, o.scale.z * kz);
+      topParts.push(c);
+      shell.push(c);
+    }
+    const zipUp = puff || O.id === "mm_wind";
+    const strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, zipUp ? -0.19 : -0.2 - 0.2 * tsy, 0);
+    strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, zipUp ? 0.04 : O.id === "kc_denim" ? 0.12 * tsy : 0.34 * tsy, 1);
+    strip3.position.z = surfZ(shell, 0, strip3.position.y) - 3e-3;
     strip3.rotation.x = tRot;
     topParts.push(strip3);
+    if (zipUp) {
+      /* a zip running down the front, with its pull tab near the top */
+      const zm = mat3("#9aa0a8", { roughness: 0.3, metalness: 0.8 });
+      for (let i = 0; i < 6; i++) {
+        const y = -0.22 - i * 0.06 * tsy;
+        stick(geo2("zipseg", () => new THREE12.BoxGeometry(7e-3, 0.062, 4e-3)), zm, 0, y, shell, 1.5e-3);
+      }
+      stick(geo2("zippull", () => new THREE12.BoxGeometry(9e-3, 0.024, 4e-3)), zm, 4e-3, -0.24, shell, 5e-3);
+    }
+    if (O.id === "kc_denim") {
+      /* buttoned denim: copper buttons down the front, two flap chest pockets each with a button, and a waistband */
+      const cu = mat3("#b7793a", { roughness: 0.35, metalness: 0.7 }), seam = mat3("#c8933e", { roughness: 0.8 });
+      for (let i = 0; i < 5; i++) stick(btnG, cu, 0, -0.27 - i * 0.07 * tsy, shell, 3e-3);
+      for (const s2 of [-1, 1]) {
+        stick(geo2("dflap", () => new THREE12.BoxGeometry(0.058, 0.03, 5e-3)), outerM, s2 * 0.065 * tsx, -0.3, shell, 3e-3);
+        stick(geo2("dflapS", () => new THREE12.BoxGeometry(0.06, 2.5e-3, 3e-3)), seam, s2 * 0.065 * tsx, -0.286, shell, 5e-3);
+        stick(btnG, cu, s2 * 0.065 * tsx, -0.305, shell, 7e-3);
+      }
+      const wb = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), outerM, 0, hemY + 6e-3, -0.06);
+      wb.rotation.x = Math.PI / 2;
+      wb.scale.set(tsx * kx * 1.03, 0.62 * tsz * kz * 1.05, 1.6);
+      topParts.push(wb);
+    }
+    if (O.type === "blazer") {
+      /* two front buttons, a breast pocket welt and flap pockets at the hips */
+      const bm = mat3("#111318", { roughness: 0.3 });
+      for (let i = 0; i < 2; i++) stick(btnG, bm, 0, -0.42 - i * 0.07 * tsy, shell, 3e-3);
+      stick(geo2("bwelt", () => new THREE12.BoxGeometry(0.05, 0.012, 5e-3)), outerM, 0.075 * tsx, -0.29, shell, 3e-3);
+      for (const s2 of [-1, 1]) stick(geo2("bflap", () => new THREE12.BoxGeometry(0.075, 0.022, 5e-3)), outerM, s2 * 0.085 * tsx, -0.2 - 0.36 * tsy, shell, 3e-3);
+    }
     if (O.type === "blazer") for (const s2 of [-1, 1]) {
       const lp = add2(geo2("lapel", () => new THREE12.BoxGeometry(0.035, 0.16, 0.012)), outerM, s2 * 0.045, -0.24, frontZ2 + 0.026);
       lp.rotation.set(tRot, 0, s2 * 0.35);
@@ -4916,6 +5044,45 @@ function buildDriver(look, opts = {}) {
       for (const s2 of [-1, 1]) {
         const st2 = add2(geo2("hstr", () => new THREE12.CylinderGeometry(4e-3, 4e-3, 0.1, 5)), white, s2 * 0.025, -0.24, frontZ2 + 0.012);
         topParts.push(st2);
+      }
+    }
+  }
+  /* shirt details you can see (anything under a jacket is covered, so skip it) */
+  {
+    const tt = WR.top && WR.top.type, shirt = [torso, ...shellSrc.filter((o) => o !== torso)];
+    if (tt === "flannel" && !WR.outer) {
+      /* button placket down the front, a chest pocket with a flap, and a collar */
+      const bm = mat3("#e8e2d0", { roughness: 0.4 });
+      stick(geo2("plkt", () => new THREE12.BoxGeometry(0.024, 1, 4e-3)), top, 0, -0.2 - 0.22 * tsy, shirt, 1e-3).scale.y = 0.4 * tsy;
+      for (let i = 0; i < 5; i++) stick(btnG, bm, 0, -0.23 - i * 0.075 * tsy, shirt, 3.5e-3).scale.setScalar(0.75);
+      stick(geo2("fpock", () => new THREE12.BoxGeometry(0.055, 0.06, 4e-3)), top, 0.07 * tsx, -0.31, shirt, 2e-3);
+      stick(geo2("fflap", () => new THREE12.BoxGeometry(0.058, 0.018, 5e-3)), top, 0.07 * tsx, -0.283, shirt, 4.5e-3);
+      for (const s2 of [-1, 1]) {
+        const cp = add2(geo2("fcol", () => new THREE12.BoxGeometry(0.04, 0.03, 5e-3)), top, s2 * 0.03, -0.17, surfZ(shirt, s2 * 0.03, -0.17) + 4e-3);
+        cp.rotation.set(tRot - 0.3, 0, s2 * 0.6);
+        topParts.push(cp);
+      }
+    }
+    if ((tt === "sweater" || tt === "hoodie") && !WR.outer) {
+      /* a thick ribbed band at the hem */
+      const rib = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), top, 0, hemY + 0.012, -0.06);
+      rib.rotation.x = Math.PI / 2;
+      rib.scale.set(tsx * (F3 ? 1.02 : 1) * 1.01, 0.62 * tsz * 1.04, 2.4);
+      topParts.push(rib);
+    }
+    if (tt === "sweater" && !WR.outer) {
+      const ck = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), top, 0, -0.176, -0.045);
+      ck.rotation.x = Math.PI / 2;
+      ck.scale.set(1.12, 1.12, 1.8);
+      topParts.push(ck);
+    }
+    if (tt === "jersey" && !WR.outer) {
+      /* V-neck trim */
+      const wm = mat3("#f4f4f2", { roughness: 0.6 });
+      for (const s2 of [-1, 1]) {
+        const v = add2(geo2("vtrim", () => new THREE12.BoxGeometry(7e-3, 0.07, 4e-3)), wm, s2 * 0.017, -0.205, surfZ(shirt, s2 * 0.017, -0.205) + 2e-3);
+        v.rotation.set(tRot, 0, -s2 * 0.42);
+        topParts.push(v);
       }
     }
   }
@@ -5029,12 +5196,24 @@ function buildDriver(look, opts = {}) {
     }
   }
   if (WR.bottom && WR.bottom.type === "skirt") {
-    const sk = add2(geo2("skirt", () => new THREE12.CylinderGeometry(0.15, 0.24, 0.3, 24, 1, true)), mat3(WR.bottom.col, { roughness: 0.85, side: THREE12.DoubleSide }), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
+    const sk = add2(geo2("skirt2", () => {
+      /* pleated: the hem zig-zags in and out, the pleats opening up towards the bottom */
+      const c = new THREE12.CylinderGeometry(0.15, 0.24, 0.3, 64, 3, true), P = c.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), z = P.getZ(i), y = P.getY(i), a = Math.atan2(z, x), t2 = (0.15 - y) / 0.3, f = 16 * a / (Math.PI * 2), tri = Math.abs(f - Math.floor(f) - 0.5) * 2;
+        const k = 1 + (tri - 0.5) * 0.09 * t2;
+        P.setX(i, x * k);
+        P.setZ(i, z * k);
+      }
+      c.computeVertexNormals();
+      return c;
+    }), mat3(WR.bottom.col, { roughness: 0.85, side: THREE12.DoubleSide }), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
     sk.scale.set(tsx, 1, 0.75 * tsz);
     pantParts.push(sk);
   }
   const hipY = -0.2 - 0.52 * tsy, hipW = (F3 ? 0.095 : 0.09) * (1 + 0.22 * bv("hipW") + 0.12 * BK), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
-  const legs = [];
+  const legs = [], shoeKind = WR.shoes && WR.shoes.id === "kc_loafers" ? "loafer" : "sneaker";
+  const shoeAcc = WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
   for (const s of [-1, 1]) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
@@ -5043,7 +5222,7 @@ function buildDriver(look, opts = {}) {
     limbT(th, hip, knee, (F3 ? 0.092 : 0.088) * legR, 0.95);
     const sh = add2(limbGeo("shin"), bt === "skirt" || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbT(sh, knee, ankle, 0.064 * legR);
-    const ft = shoeGroup(shoe, sole, lace);
+    const ft = shoeGroup(shoe, sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -5170,12 +5349,46 @@ function buildDriver(look, opts = {}) {
     }
   }
   setArms(null);
-  const st = { own: false, vr: false, hide: { head: 0, top: 0, pants: 0 } }, custom = {};
+  /* cuffs and hems: bands round the ends of sleeves and trouser legs. They ride on the limb pieces (which are stretched to
+     length), so they're drawn in the limb's own unit space: t = 0 at the joint, 1 at the end */
+  {
+    const ring = (R, t2) => geo2("cuff:" + R + ":" + t2, () => new THREE12.TorusGeometry(R, 0.07, 5, 18).rotateX(Math.PI / 2));
+    const band = (parent, m, t2, R) => {
+      const o = new THREE12.Mesh(ring(R, t2), m);
+      o.position.y = t2 - 0.5;
+      parent.add(o);
+      return o;
+    };
+    const tt = WR.top && WR.top.type, longM = outerM || (tt === "hoodie" || tt === "flannel" || tt === "sweater" ? top : null);
+    for (const A of arms) {
+      if (longM) {
+        const c = band(A.fo, longM, 0.95, 0.86);
+        c.scale.y = 1.6;
+        topParts.push(c);
+        if (outerM && WR.outer.type === "puffer") topParts.push(band(A.up, outerM, 0.5, 1.07));
+      } else if (tt !== "tank") topParts.push(band(A.sl, tt === "jersey" ? mat3("#f4f4f2", { roughness: 0.6 }) : top, 0.97, 1.03));
+    }
+    const bt = WR.bottom && WR.bottom.type;
+    for (let i = 0; i < 2; i++) {
+      const th = legs[i * 3], sh = legs[i * 3 + 1];
+      if (bt === "shorts") pantParts.push(band(th, pants, 0.9, 0.78));
+      else if (bt !== "skirt") {
+        const c = band(sh, pants, 0.97, 0.62);
+        c.scale.y = 1.4;
+        pantParts.push(c);
+      }
+    }
+  }
+  const st = { own: false, vr: false, hide: { head: 0, top: 0, pants: 0, shoes: 0 } }, custom = {};
   function vis() {
     const H3 = st.hide;
     head.visible = neck.visible = !st.own && !H3.head;
     for (const o of topParts) o.visible = !H3.top;
     for (const o of pantParts) o.visible = !H3.pants;
+    for (let i = 0; i < 2; i++) {
+      const sg = legs[i * 3 + 2] && legs[i * 3 + 2].userData.shoe;
+      if (sg) sg.visible = !H3.shoes;
+    }
     for (const A of arms) {
       A.up.visible = A.fo.visible = true;
       A.hand.visible = !(st.own && st.vr);
@@ -5185,7 +5398,34 @@ function buildDriver(look, opts = {}) {
   function syncParts(list) {
     let changed = false;
     for (const [id, , big, anchor] of PART_SLOTS) {
-      const a = list[id], ok = a && typeof a.data === "string" && a.h, key2 = ok ? String(a.h) + ":" + (a.m && a.m.ext || "") + (id === "head" ? ":" + cleanPart(a.m).fit : "") : "";
+      const a = list[id], ok = a && typeof a.data === "string" && a.h, key2 = ok ? String(a.h) + ":" + (a.m && a.m.ext || "") + (id === "head" ? ":" + cleanPart(a.m).fit : "") + (id === "shoes" ? ":" + cleanPart(a.m).dup + ":" + cleanPart(a.m).sw : "") : "";
+      if (id === "shoes") {
+        let c = custom.shoes;
+        if (!c || c.key !== key2) {
+          if (c && c.mounts) for (const mt of c.mounts) if (mt.parent) mt.parent.remove(mt);
+          c = custom.shoes = { key: key2, mounts: null, adj: null, on: 0 };
+          changed = true;
+          if (ok) {
+            const me = c, m0 = cleanPart(a.m);
+            modelTemplate({ h: a.h, ext: m0.ext, data: a.data }).then((tpl) => {
+              if (custom.shoes !== me) return;
+              shoeMounts(me, tpl, m0);
+              me.place = null;
+              placeShoes(me, list.shoes && list.shoes.m);
+              vis();
+            }).catch((e) => {
+              console.warn("[overpass] custom shoes", e);
+            });
+          }
+        }
+        if (c.adj && ok) placeShoes(c, a.m);
+        const hide = ok && c.adj && cleanPart(a.m).hide && cleanPart(a.m).on ? 1 : 0;
+        if (st.hide.shoes !== hide) {
+          st.hide.shoes = hide;
+          changed = true;
+        }
+        continue;
+      }
       let c = custom[id];
       if (!c || c.key !== key2) {
         if (c && c.g) g.remove(c.g);
@@ -5249,6 +5489,88 @@ function buildDriver(look, opts = {}) {
       }
     }
     if (changed) vis();
+  }
+  /* your own shoe model on the feet. One shoe: it's copied, mirror-image, to the other foot. A pair: its pieces are split
+     into two heaps by which side they're on, one per foot. Each is turned so its long side runs heel to toe, sized to a real
+     shoe and stood on the sole, inside a mount that rides on the foot */
+  function shoeMounts(me, tpl, m0) {
+    const root = tpl.clone(true);
+    root.updateMatrixWorld(true);
+    const meshes = [];
+    root.traverse((o) => {
+      if (o.isMesh) meshes.push(o);
+    });
+    if (!meshes.length) return;
+    const heap = (list) => {
+      const pg = new THREE12.Group();
+      for (const o of list) {
+        const c = o.clone(false);
+        o.matrixWorld.decompose(c.position, c.quaternion, c.scale);
+        c.castShadow = true;
+        pg.add(c);
+      }
+      return pg;
+    };
+    let pieces = null;
+    if (!m0.dup && meshes.length >= 2) {
+      const cen = meshes.map((o) => new THREE12.Box3().setFromObject(o).getCenter(new THREE12.Vector3()));
+      const span = (k) => Math.max(...cen.map((v) => v[k])) - Math.min(...cen.map((v) => v[k])), ax = span("x") >= span("z") ? "x" : "z";
+      const sorted = cen.map((v, i) => [v[ax], i]).sort((p, q) => p[0] - q[0]);
+      let gap = 0, cut = 0;
+      for (let i = 1; i < sorted.length; i++) if (sorted[i][0] - sorted[i - 1][0] > gap) {
+        gap = sorted[i][0] - sorted[i - 1][0];
+        cut = i;
+      }
+      if (cut > 0) pieces = [sorted.slice(cut).map(([, i]) => meshes[i]), sorted.slice(0, cut).map(([, i]) => meshes[i])];
+    }
+    const fit = (pg) => {
+      const box = new THREE12.Box3().setFromObject(pg), size = box.getSize(new THREE12.Vector3()), cen = box.getCenter(new THREE12.Vector3());
+      pg.position.set(-cen.x, -box.min.y, -cen.z);
+      const rot = new THREE12.Group();
+      rot.rotation.y = size.x > size.z * 1.1 ? Math.PI / 2 : 0;
+      rot.add(pg);
+      const norm = new THREE12.Group(), L = Math.max(size.x, size.z);
+      norm.scale.setScalar(isFinite(L) && L > 1e-6 ? 0.29 / L : 1);
+      norm.position.set(0, -8e-3, 0.02);
+      norm.add(rot);
+      return norm;
+    };
+    /* feet: legs[5] is the left foot, legs[2] the right */
+    const feet = m0.sw ? [legs[2], legs[5]] : [legs[5], legs[2]];
+    me.mounts = [];
+    me.adj = [];
+    me.mir = [];
+    for (let i = 0; i < 2; i++) {
+      const ft = feet[i];
+      if (!ft) continue;
+      const src = pieces ? pieces[i] : meshes;
+      const mount = new THREE12.Group();
+      mount.name = "driver-shoe";
+      mount.rotation.x = -Math.PI / 2;
+      const mirror = !pieces && i === 1;
+      if (mirror) mount.scale.x = -1;
+      const adj = new THREE12.Group();
+      adj.add(fit(heap(src)));
+      mount.add(adj);
+      ft.add(mount);
+      me.mounts.push(mount);
+      me.adj.push(adj);
+      me.mir.push(pieces ? (i === 1 ? -1 : 1) * (m0.sw ? -1 : 1) : 1);
+    }
+  }
+  function placeShoes(c, m0) {
+    const k = JSON.stringify(m0 || null);
+    if (c.place === k || !c.adj) return;
+    c.place = k;
+    const m = cleanPart(m0), D = Math.PI / 180;
+    c.on = m.on;
+    c.adj.forEach((adj, i) => {
+      const f = c.mir[i];
+      adj.position.set(m.x * f, m.y, m.z);
+      adj.rotation.set(m.pitch * D, m.yaw * D * f, m.roll * D * f, "YXZ");
+      adj.scale.setScalar(m.s);
+      c.mounts[i].visible = !!m.on;
+    });
   }
   function place(c, m0) {
     const k = JSON.stringify(m0 || null);
@@ -5340,7 +5662,7 @@ var init_avatar = __esm({
     ];
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
-    PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]]];
+    PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl"];
     MAX_PART_BYTES = 6 * 1024 * 1024;
     clp = (v, a, b, d) => {
@@ -45787,7 +46109,7 @@ var OPEN_RELAY = [
   { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
 ];
 var PREFIX = "osmracer-";
-var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "pm", "mm", "wh"];
+var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "ds", "pm", "mm", "wh"];
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 20, 400);
@@ -45822,7 +46144,7 @@ var Net = class {
     this.sendT = 0;
     this.inv = false;
     this.hostInv = false;
-    this.mine = { glb: null, skin: null, wo: null, wi: null, o0: null, o1: null, o2: null, dh: null, dt: null, dp: null };
+    this.mine = { glb: null, skin: null, wo: null, wi: null, o0: null, o1: null, o2: null, dh: null, dt: null, dp: null, ds: null };
     this.assets = /* @__PURE__ */ new Map();
     this.aconns = /* @__PURE__ */ new Map();
     this.ac = null;
@@ -59633,7 +59955,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18w";
+var GAME_VER = "2026.12.18x";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -63622,9 +63944,9 @@ var saveDriver = (quiet) => {
   }, quiet ? 250 : 0);
 };
 var PARTS_KEY = "osm.drvparts.v1";
-var PART_ASSET = { head: "dh", top: "dt", pants: "dp" };
+var PART_ASSET = { head: "dh", top: "dt", pants: "dp", shoes: "ds" };
 var myParts = (() => {
-  const out = { head: null, top: null, pants: null };
+  const out = { head: null, top: null, pants: null, shoes: null };
   try {
     const v = JSON.parse(localStorage.getItem(PARTS_KEY) || "{}") || {};
     for (const [id] of PART_SLOTS) if (v[id] && v[id].h) out[id] = { h: String(v[id].h), m: cleanPart(v[id].m), data: null };
@@ -64830,7 +65152,7 @@ function driverHtml() {
   const L = myDriver.look, base = String(player.model).split("+")[0];
   const seg = (k, list, cur) => `<div class="dseg">${list.map(([id, n]) => `<button class="${id === cur ? "on" : ""}" data-drv="${k}:${id}">${n}</button>`).join("")}</div>`;
   const dots = (k, list, cur) => `<div class="swatches dsw">${list.map((c) => `<button class="swatch ${c === cur ? "on" : ""}" data-drv="${k}:${c}" aria-label="colour ${c}"><i style="background:${c}"></i></button>`).join("")}</div>`;
-  const slotName = (id) => PART_SLOTS.find((p) => p[0] === id)[1], a = myParts[drvSlot], builtIn = { head: "built-in head", top: "built-in chest", pants: "built-in hips" }[drvSlot];
+  const slotName = (id) => PART_SLOTS.find((p) => p[0] === id)[1], a = myParts[drvSlot], builtIn = { head: "built-in head", top: "built-in chest", pants: "built-in hips", shoes: "built-in shoes" }[drvSlot];
   let card;
   if (!a) card = `<div class="cl-card"><div class="ic">+</div><div class="tx"><b>Upload a ${slotName(drvSlot).toLowerCase()} model</b>
       <small>GLB, GLTF, OBJ or STL, up to ${fmtBytes(MAX_PART_BYTES)}.${drvSlot === "head" ? " A 3D face scan from a phone app works well (export it as GLB with its texture)." : ""} It's sized to fit and put in place, then nudge it with the buttons.</small>
@@ -64841,7 +65163,8 @@ function driverHtml() {
       <small>${escapeHtml(m.ext.toUpperCase())} · ${fmtBytes(m.size || 0)}${a.data ? "" : " · loading…"}</small>
       <div class="av-actions"><button class="ghost sm" data-dpart-on>${m.on ? "Hide it" : "Show it"}</button><button class="ghost sm" data-dpart-hide aria-pressed="${!!m.hide}">${m.hide ? `Show ${builtIn} too` : `Hide ${builtIn}`}</button><button class="ghost sm" data-dpart-pick>Replace</button><button class="ghost sm" data-dpart-del>${drvDel === drvSlot ? "Tap again to remove" : "Remove"}</button></div>
       <h5 class="orn-h">Placement <small>hold + or − to keep going</small></h5>${adjRows("p", PART_ROWS, m)}
-      ${drvSlot === "head" ? `<p class="note">${m.fit === 0 ? "Free: the model is just sized and centred on the head. Glue it to put a face scan on the face." : "Glued to the face: the scan is turned to face forwards, made right side out, sized to a real head and its nose put on the driver's nose, so it turns with the head. Use the buttons to fine-tune."}</p>` : ""}<div class="av-actions">${drvSlot === "head" ? `<button class="ghost sm" data-dpart-fit aria-pressed="${m.fit !== 0}">${m.fit === 0 ? "Glue to face" : "Glued to face · unglue"}</button>` : ""}<button class="ghost sm" data-dpart-snap="180">Turn around</button><button class="ghost sm" data-dpart-snap="up">Stand it up</button><button class="ghost sm" data-dpart-reset>Reset placement</button></div></div></div>`;
+      ${drvSlot === "shoes" ? `<p class="note">${m.dup !== 0 ? "One shoe: it goes on your left foot and a mirror-image copy on your right. If it's on the wrong feet, tap Swap feet." : "A pair: the two shoes are split apart and one goes on each foot (a pair saved as a single piece can't be split, so it's treated as one shoe)."} It's sized to a real shoe and sat on the sole; it moves with your feet as you walk. Placement is mirrored, so nudging one nudges both.</p>` : ""}
+      ${drvSlot === "head" ? `<p class="note">${m.fit === 0 ? "Free: the model is just sized and centred on the head. Glue it to put a face scan on the face." : "Glued to the face: the scan is turned to face forwards, made right side out, sized to a real head and its nose put on the driver's nose, so it turns with the head. Use the buttons to fine-tune."}</p>` : ""}<div class="av-actions">${drvSlot === "head" ? `<button class="ghost sm" data-dpart-fit aria-pressed="${m.fit !== 0}">${m.fit === 0 ? "Glue to face" : "Glued to face · unglue"}</button>` : ""}${drvSlot === "shoes" ? `<button class="ghost sm" data-dpart-dup aria-pressed="${m.dup !== 0}">${m.dup !== 0 ? "One shoe, copied to both feet · it's a pair" : "A pair, one on each foot · it's one shoe"}</button><button class="ghost sm" data-dpart-sw>Swap feet</button>` : ""}<button class="ghost sm" data-dpart-snap="180">Turn around</button><button class="ghost sm" data-dpart-snap="up">Stand it up</button><button class="ghost sm" data-dpart-reset>Reset placement</button></div></div></div>`;
   }
   const custom = !!player.mesh.userData.customKey || base === "custom";
   return `<div class="drv-stick"><div id="drvPrev" class="drv-prev"></div></div>
@@ -64879,8 +65202,8 @@ function driverHtml() {
     return `<h5 class="orn-h">${n}</h5><div class="dseg"><button class="${cur ? "" : "on"}" data-wear="${k}:">None</button>${own.map((c) => `<button class="${cur === c.id ? "on" : ""}" data-wear="${k}:${c.id}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c.col};margin-right:5px"></i>${escapeHtml(c.name)}</button>`).join("")}</div>`;
   }).join("") : `<p class="note">Clothes you buy at KC Lenny's or Mall Mart (or on Bungle) show up here once you've brought them home and put them away at your closet.</p>`}</div>
     ${watchHtml()}
-    <div class="gsec"><h4>Your own models <small>head · top · pants</small></h4>
-    <p class="note">Wear your own 3D models as the head, top or trousers. Arms and legs always stay on, so tops and pants work like layers: size and nudge them to fit over the body. Friends in multiplayer see them too (big files take a while to reach them).</p>
+    <div class="gsec"><h4>Your own models <small>head · top · pants · shoes</small></h4>
+    <p class="note">Wear your own 3D models as the head, top, trousers or shoes. Arms and legs always stay on, so tops and pants work like layers: size and nudge them to fit over the body. Friends in multiplayer see them too (big files take a while to reach them).</p>
     <div class="dseg">${PART_SLOTS.map(([id, n]) => `<button class="${id === drvSlot ? "on" : ""}" data-dpart-slot="${id}">${n}${myParts[id] ? " ✓" : ""}</button>`).join("")}</div>
     <div class="custom-grid">${card}</div></div>
     ${petHtml()}
@@ -65172,6 +65495,22 @@ function bindDriver(el) {
     const a = part();
     if (!a) return;
     a.m.hide = a.m.hide ? 0 : 1;
+    pchanged();
+    Audio2.click();
+    renderGarage();
+  });
+  el.querySelectorAll("[data-dpart-dup]").forEach((b) => b.onclick = () => {
+    const a = part();
+    if (!a) return;
+    a.m.dup = a.m.dup === 0 ? 1 : 0;
+    pchanged();
+    Audio2.click();
+    renderGarage();
+  });
+  el.querySelectorAll("[data-dpart-sw]").forEach((b) => b.onclick = () => {
+    const a = part();
+    if (!a) return;
+    a.m.sw = a.m.sw ? 0 : 1;
     pchanged();
     Audio2.click();
     renderGarage();
