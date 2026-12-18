@@ -59621,7 +59621,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18u";
+var GAME_VER = "2026.12.18v";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -88762,20 +88762,121 @@ function hboxOpen() {
     e.preventDefault();
     hboxClose();
   });
-  const body = document.createElement("div");
-  body.style.cssText = "flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 20px 20px 110px;overflow:auto;";
+  /* the Hbox dashboard, with its power-on boot animation (flash, the logo glowing in, then the status bar, your game tiles
+     and the dock). Tap anywhere during the boot to skip it. */
+  el.style.background = "#000";
+  el.style.alignItems = "center";
+  el.style.justifyContent = "center";
   const own = HBOX_GAMES.filter((g) => hbox.games.includes(g.id));
-  body.innerHTML = `<div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:50%;background:#3ddc84;box-shadow:0 0 24px #3ddc84;display:flex;align-items:center;justify-content:center;color:#07090a;font-weight:900;font-size:22px">H</div><div style="font-size:30px;font-weight:900;letter-spacing:.08em">HBOX</div></div>` + (own.length ? `<div style="font-size:13px;opacity:.75">Your games</div><div id="hboxLib" style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center"></div>` : `<div style="max-width:420px;text-align:center;opacity:.85;line-height:1.5">No games yet. Buy one on <b>Bungle</b> (it downloads straight here) or at <b>Gamazon</b>.</div>`);
-  el.append(body, exit);
-  document.body.appendChild(el);
-  const lib = body.querySelector("#hboxLib");
-  if (lib) for (const G4 of own) {
-    const b = document.createElement("button");
-    b.style.cssText = `width:190px;height:240px;border-radius:18px;border:2px solid rgba(255,255,255,.25);background:linear-gradient(160deg,${G4.col},#1a1208);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:900;cursor:pointer;touch-action:manipulation;box-shadow:0 10px 30px rgba(0,0,0,.5)`;
-    b.innerHTML = `<div style="font-size:64px">${G4.icon}</div><div style="font-size:16px;text-align:center;padding:0 8px">${G4.name}</div><div style="font-size:11px;opacity:.8;font-weight:600">${G4.sub}</div><div style="margin-top:6px;padding:6px 16px;border-radius:999px;background:#3ddc84;color:#07090a;font-size:13px">▶ PLAY</div>`;
-    b.onclick = () => hboxPlay(G4);
-    lib.appendChild(b);
+  const css = `#hboxUi .hx-screen{width:100%;height:100%;max-width:1280px;max-height:100%;background:radial-gradient(ellipse at center,#0a1628 0%,#02050a 70%);position:relative;overflow:hidden;box-shadow:0 0 60px rgba(0,120,255,.25);font-family:'Segoe UI',system-ui,sans-serif}
+#hboxUi .hx-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:hxflash .6s ease-out .2s forwards;z-index:50;pointer-events:none}
+@keyframes hxflash{0%{opacity:.7}100%{opacity:0}}
+#hboxUi .hx-scan{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.15) 2px,rgba(0,0,0,.15) 4px);pointer-events:none;z-index:40;opacity:.4}
+#hboxUi .hx-parts{position:absolute;inset:0;overflow:hidden;z-index:5;pointer-events:none}
+#hboxUi .hx-p{position:absolute;bottom:0;width:3px;height:3px;background:#3af;border-radius:50%;opacity:0;box-shadow:0 0 8px #3af;animation:hxfloat 4s ease-out infinite}
+@keyframes hxfloat{0%{transform:translateY(0) scale(0);opacity:0}20%{opacity:.8}100%{transform:translateY(-80vh) scale(1);opacity:0}}
+#hboxUi .hx-logoBox{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:20;pointer-events:none;transition:top .8s cubic-bezier(.16,1,.3,1)}
+#hboxUi .hx-logo{font-size:clamp(3.5rem,8vw,6.5rem);font-weight:800;letter-spacing:.08em;color:#e8f4ff;text-shadow:0 0 10px #0af,0 0 30px #08f,0 0 60px #06f,0 0 100px #04f;opacity:0;transform:scale(.7);animation:hxlogo 1.4s cubic-bezier(.16,1,.3,1) .8s forwards}
+#hboxUi .hx-logo span{color:#3cf}
+@keyframes hxlogo{0%{opacity:0;transform:scale(.7);filter:blur(12px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1);filter:blur(0)}}
+#hboxUi .hx-sub{margin-top:.6rem;font-size:.95rem;letter-spacing:.45em;text-transform:uppercase;color:#6af;opacity:0;animation:hxfade .8s ease 1.8s forwards}
+#hboxUi .hx-status{position:absolute;top:0;left:0;right:0;height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:linear-gradient(to bottom,rgba(0,20,40,.7),transparent);opacity:0;animation:hxfade .7s ease 2.4s forwards;z-index:30;font-size:.85rem;color:#a0d0ff}
+#hboxUi .hx-sl,#hboxUi .hx-sr{display:flex;gap:18px;align-items:center}
+#hboxUi .hx-dot{width:8px;height:8px;border-radius:50%;background:#2f8;box-shadow:0 0 8px #2f8}
+#hboxUi .hx-tiles{position:absolute;bottom:110px;left:0;right:0;display:flex;justify-content:center;flex-wrap:wrap;gap:18px;padding:0 40px 0 110px;z-index:15}
+#hboxUi .hx-tile{width:140px;height:190px;border-radius:12px;border:1px solid rgba(60,150,255,.25);box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transform:translateY(40px);overflow:hidden;position:relative;cursor:pointer;color:inherit;padding:0;touch-action:manipulation;transition:box-shadow .2s,border-color .2s}
+#hboxUi .hx-tile:hover,#hboxUi .hx-tile:focus-visible{border-color:#3cf;box-shadow:0 0 0 2px #3cf,0 0 24px rgba(60,200,255,.6);outline:none}
+@keyframes hxtile{to{opacity:1;transform:translateY(0)}}
+#hboxUi .hx-glow{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,150,255,.15),transparent 60%)}
+#hboxUi .hx-icon{position:absolute;top:30px;left:0;right:0;text-align:center;font-size:64px;filter:drop-shadow(0 0 12px rgba(60,170,255,.5))}
+#hboxUi .hx-title{position:absolute;bottom:10px;left:6px;right:6px;font-size:.72rem;line-height:1.15;color:#cce;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#hboxUi .hx-play{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);font-size:.65rem;letter-spacing:.15em;color:#3cf}
+#hboxUi .hx-empty{max-width:440px;text-align:center;color:#a0d0ff;line-height:1.5;font-size:.9rem;padding:18px 22px;border-radius:14px;border:1px solid rgba(60,140,255,.25);background:rgba(10,25,50,.6);opacity:0;animation:hxtile .7s ease 2.6s forwards;transform:translateY(40px)}
+#hboxUi .hx-dock{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:32px;padding:12px 36px;background:rgba(10,25,50,.7);border:1px solid rgba(60,140,255,.2);border-radius:40px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;animation:hxfade .8s ease 3.5s forwards;z-index:25}
+#hboxUi .hx-di{display:flex;flex-direction:column;align-items:center;gap:6px;color:#8ab;font-size:.7rem;background:none;border:0;cursor:pointer;touch-action:manipulation;transition:color .2s;font-family:inherit}
+#hboxUi .hx-dic{width:28px;height:28px;border-radius:8px;background:rgba(40,100,200,.3);display:flex;align-items:center;justify-content:center;font-size:1rem}
+#hboxUi .hx-di.on{color:#def}
+#hboxUi .hx-di.on .hx-dic{background:rgba(40,140,255,.6);box-shadow:0 0 12px rgba(40,140,255,.5)}
+#hboxUi .hx-amb{position:absolute;width:600px;height:400px;top:30%;left:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(0,100,255,.18) 0%,transparent 70%);opacity:0;animation:hxamb 3s ease 1s infinite alternate;z-index:1;pointer-events:none}
+@keyframes hxamb{from{opacity:.4;transform:translate(-50%,-50%) scale(.95)}to{opacity:.8;transform:translate(-50%,-50%) scale(1.05)}}
+@keyframes hxfade{to{opacity:1}}
+#hboxUi.hx-skip *{animation-delay:0s!important;animation-duration:.01s!important}
+@media (max-height:520px){#hboxUi .hx-logoBox{top:24%}#hboxUi .hx-logo{font-size:3rem}#hboxUi .hx-tiles{bottom:86px}#hboxUi .hx-tile{width:112px;height:150px}#hboxUi .hx-icon{top:18px;font-size:48px}#hboxUi .hx-dock{bottom:12px;padding:8px 26px;gap:22px}}`;
+  const st = document.createElement("style");
+  st.textContent = css;
+  const scr = document.createElement("div");
+  scr.className = "hx-screen";
+  const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
+  scr.innerHTML = `<div class="hx-flash"></div><div class="hx-scan"></div><div class="hx-amb"></div><div class="hx-parts"></div>
+<div class="hx-status"><div class="hx-sl"><div class="hx-dot"></div><span>Online</span></div><div class="hx-sr"><span class="hx-clock"></span><span>Wi-Fi</span><span class="hx-bat">100%</span></div></div>
+<div class="hx-logoBox"><div class="hx-logo">H<span>box</span></div><div class="hx-sub">Game System</div></div>
+<div class="hx-tiles"></div>
+<div class="hx-dock"><button class="hx-di on" data-hx="home"><div class="hx-dic">⌂</div><span>Home</span></button><button class="hx-di" data-hx="store"><div class="hx-dic">◈</div><span>Store</span></button><button class="hx-di" data-hx="lib"><div class="hx-dic">▣</div><span>Library</span></button><button class="hx-di" data-hx="set"><div class="hx-dic">⚙</div><span>Settings</span></button></div>`;
+  const parts = scr.querySelector(".hx-parts");
+  for (let i = 0; i < 18; i++) {
+    const q = document.createElement("div");
+    q.className = "hx-p";
+    q.style.left = Math.random() * 100 + "%";
+    q.style.animationDelay = Math.random() * 4 + "s";
+    q.style.animationDuration = 3 + Math.random() * 3 + "s";
+    parts.appendChild(q);
   }
+  const tiles = scr.querySelector(".hx-tiles");
+  const panel = (html) => {
+    tiles.innerHTML = `<div class="hx-empty" style="animation-delay:0s">${html}</div>`;
+  };
+  const showGames = (delay) => {
+    tiles.innerHTML = "";
+    if (!own.length) {
+      tiles.innerHTML = `<div class="hx-empty"${delay ? "" : ' style="animation-delay:0s"'}>No games yet. Buy one on <b>Bungle</b> (it downloads straight to your Hbox) or pick up a copy at <b>Gamazon</b>.</div>`;
+      return;
+    }
+    own.forEach((G4, i) => {
+      const t = document.createElement("button");
+      t.className = "hx-tile";
+      t.style.background = `linear-gradient(145deg,${G4.col}66,#0d1525)`;
+      t.style.animation = `hxtile .7s ease ${delay ? 2.6 + i * 0.15 : i * 0.06}s forwards`;
+      t.setAttribute("aria-label", "Play " + G4.name);
+      t.innerHTML = `<div class="hx-glow"></div><div class="hx-icon">${G4.icon}</div><div class="hx-play">▶ PLAY</div><div class="hx-title">${esc(G4.name)}</div>`;
+      t.onclick = () => hboxPlay(G4);
+      tiles.appendChild(t);
+    });
+  };
+  showGames(true);
+  scr.querySelectorAll("[data-hx]").forEach((d) => d.onclick = (e) => {
+    e.stopPropagation();
+    scr.querySelectorAll("[data-hx]").forEach((x) => x.classList.toggle("on", x === d));
+    const k = d.dataset.hx;
+    if (k === "home" || k === "lib") showGames(false);
+    else if (k === "store") panel(`<b style="color:#def">Hbox Store</b><br>Games are sold on <b>Bungle</b> (delivered straight to your Hbox) and in store at <b>Gamazon</b>.<br><span style="opacity:.7">${HBOX_GAMES.length} game${HBOX_GAMES.length === 1 ? "" : "s"} available · you own ${own.length}</span>`);
+    else panel(`<b style="color:#def">Settings</b><br>Hbox system software ${esc(GAME_VER)}<br><span style="opacity:.7">Leave any time with ✕ EXIT, Esc or your phone's back button.</span>`);
+  });
+  /* real clock and (where the browser tells us) real battery */
+  const clk = scr.querySelector(".hx-clock"), bat = scr.querySelector(".hx-bat");
+  const tick = () => {
+    try {
+      clk.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } catch {
+    }
+  };
+  tick();
+  const clkT = setInterval(tick, 15e3);
+  try {
+    navigator.getBattery && navigator.getBattery().then((B2) => {
+      bat.textContent = Math.round(B2.level * 100) + "%";
+    }).catch(() => {
+    });
+  } catch {
+  }
+  /* tap during the boot to skip straight to the dashboard */
+  const bootT0 = performance.now();
+  scr.addEventListener("pointerdown", () => {
+    if (performance.now() - bootT0 < 3800) el.classList.add("hx-skip");
+  });
+  el.append(st, scr, exit);
+  document.body.appendChild(el);
+  const body = scr;
+  el._clkT = clkT;
   const key2 = (e) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -88821,6 +88922,7 @@ function hboxClose(fromBack) {
     if (U3.frame) U3.frame.src = "about:blank";
   } catch {
   }
+  clearInterval(U3.el._clkT);
   U3.el.remove();
   W2.hboxOn = false;
   try {
