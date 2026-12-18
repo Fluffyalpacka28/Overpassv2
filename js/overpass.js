@@ -6379,6 +6379,112 @@ function regionHouse(Bs, poly, y0, h, wallC, r, RG) {
     }
   }
 }
+/* ---------- country by country, on top of the region family look ---------- */
+function countryFacade(Bs, poly, y0, h, style, wallC, r, RG, flatTop) {
+  const id = RG ? RG.id : "us", H3 = h - y0, floors = Math.floor(H3 / FLOOR), E = edgesOf(poly, 5);
+  if (!E.length) return;
+  const e = E[0], dark = wallC.clone().multiplyScalar(0.82);
+  if ((id === "pl" || id === "ru" || id === "ce") && /^(res|stucco|modern)$/.test(style) && H3 >= 11 && e.len >= 22) {
+    /* the prefab estate block (blok / Plattenbau): panel joints at every floor, stairwell strips in a contrasting colour with a
+       concrete entrance canopy and a door at the bottom, lift-machine rooms on the roof */
+    const joint = wallC.clone().multiplyScalar(0.86), jp = offsetPoly(poly, 0.03);
+    for (let f = 1; f < floors && f < 16; f++) walls(Bs.trim, jp, y0 + f * FLOOR - 0.03, y0 + f * FLOOR + 0.03, joint, { band: true });
+    const pastel = new THREE22.Color(pick(id === "pl" ? ["#f2c14e", "#8fc1e3", "#e88b6a", "#9fd39a", "#c7a3d9", "#f29e4c"] : id === "ru" ? ["#d9d4c8", "#c9b79a", "#a8b8c8", "#e0c9a0"] : ["#e8e2d0", "#c9d8e0", "#e8c9a0"], r()));
+    const conc = new THREE22.Color("#a9a59c"), door = new THREE22.Color("#3a3328"), n = Math.max(1, Math.min(6, Math.floor(e.len / 15)));
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n * e.len, px = e.ax + e.tx * u, pz = e.az + e.tz * u;
+      box5(Bs.trim, px + e.nx * 0.08, pz + e.nz * 0.08, 0.75, 0.08, y0 + 2.6, H3 - 2.7, pastel, e.yaw);
+      if (offRoad(px + e.nx * 1.5, pz + e.nz * 1.5)) {
+        box5(Bs.trim, px + e.nx * 0.75, pz + e.nz * 0.75, 1.3, 0.75, y0 + 2.45, 0.14, conc, e.yaw);
+        box5(Bs.trim, px + e.nx * 0.05, pz + e.nz * 0.05, 0.7, 0.05, y0, 2.25, door, e.yaw);
+      }
+      if (flatTop) {
+        const cx = px - e.nx * 2.5, cz = pz - e.nz * 2.5;
+        if (pip(cx, cz, poly)) box5(Bs.trim, cx, cz, 1.4, 1.6, h, 2.2, conc, e.yaw);
+      }
+    }
+    return;
+  }
+  if ((id === "pl" || id === "ce" || id === "ru") && /^(stucco|brick|stone|res)$/.test(style) && H3 >= 9 && H3 <= 26) {
+    /* the old town tenement (kamienica): pilasters up the corners, a lintel over every window, a carriage gate in the middle */
+    const trim = wallC.clone().multiplyScalar(id === "pl" ? 1.08 : 1.05);
+    let n = 0;
+    for (const [x, z] of poly.slice(0, 8)) box5(Bs.trim, x, z, 0.3, 0.3, y0, H3 - 0.8, trim, e.yaw);
+    for (const s of E.slice(0, 2)) {
+      const bays = Math.floor(s.len / 2.9);
+      for (let f = 1; f < floors && n < 40; f++) for (let k = 0; k < bays && n < 40; k++) {
+        const u = (k + 0.5) / bays * s.len;
+        box5(Bs.trim, s.ax + s.tx * u + s.nx * 0.08, s.az + s.tz * u + s.nz * 0.08, 0.68, 0.1, y0 + f * FLOOR + 2.35, 0.16, trim, s.yaw);
+        n++;
+      }
+    }
+    if (e.len > 10 && offRoad(e.ax + e.tx * e.len / 2 + e.nx * 2, e.az + e.tz * e.len / 2 + e.nz * 2) === false) {
+      const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2;
+      box5(Bs.trim, mx + e.nx * 0.04, mz + e.nz * 0.04, 1.4, 0.05, y0, 3.3, new THREE22.Color("#3a2c20"), e.yaw);
+      box5(Bs.trim, mx + e.nx * 0.1, mz + e.nz * 0.1, 1.7, 0.1, y0 + 3.3, 0.3, trim, e.yaw);
+    }
+    return;
+  }
+  if (id === "jp" && /^(res|stucco|modern)$/.test(style) && H3 >= 9 && H3 < 60) {
+    /* Japanese "mansion" flats: an open walkway with a solid parapet along every floor of one long side */
+    const conc = new THREE22.Color("#dcd8cf"), mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, half = e.len / 2;
+    for (let f = 1; f < floors && f < 14; f++) {
+      const y = y0 + f * FLOOR - 0.1;
+      box5(Bs.trim, mx + e.nx * 0.6, mz + e.nz * 0.6, half, 0.6, y, 0.18, conc, e.yaw);
+      box5(Bs.trim, mx + e.nx * 1.15, mz + e.nz * 1.15, half, 0.06, y + 0.18, 1.05, conc, e.yaw);
+    }
+    return;
+  }
+  if (id === "nl" && e.len < 11 && H3 > 8) {
+    /* Dutch canal house: the hoist beam under the gable top */
+    const mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2;
+    box5(Bs.trim, mx + e.nx * 0.5, mz + e.nz * 0.5, 0.08, 0.5, h - 0.6, 0.12, new THREE22.Color("#2a2420"), e.yaw);
+  }
+}
+function countryHouse(Bs, poly, y0, h, wallC, r, RG) {
+  const id = RG ? RG.id : "us", E = edgesOf(poly, 4);
+  if (!E.length) return;
+  const e = E[0], mx = (e.ax + e.bx) / 2, mz = (e.az + e.bz) / 2, floors = Math.max(1, Math.floor((h - y0) / FLOOR));
+  if (id === "ne_us" && r() < 0.75) {
+    /* New England: black or dark green shutters beside every window, white corner boards */
+    const sc = new THREE22.Color(pick(["#1c1f22", "#243a2c", "#2a2f3a", "#5a1f1c"], r())), white = new THREE22.Color("#f4f3ee"), bays = Math.max(2, Math.floor(e.len / 2.6));
+    for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
+      const u = (k + 0.5) / bays * e.len;
+      for (const sd of [-1, 1]) box5(Bs.trim, e.ax + e.tx * (u + sd * 0.62) + e.nx * 0.06, e.az + e.tz * (u + sd * 0.62) + e.nz * 0.06, 0.2, 0.03, y0 + f * FLOOR + 0.75, 1.35, sc, e.yaw);
+    }
+    for (const [x, z] of poly.slice(0, 6)) box5(Bs.trim, x, z, 0.1, 0.1, y0, h - y0, white, e.yaw);
+  } else if (id === "nordic" && r() < 0.85) {
+    /* Scandinavian timber house: white corner boards and white window frames on the coloured boards */
+    const white = new THREE22.Color("#f4f3ee"), bays = Math.max(2, Math.floor(e.len / 2.8));
+    for (const [x, z] of poly.slice(0, 6)) box5(Bs.trim, x, z, 0.12, 0.12, y0, h - y0, white, e.yaw);
+    for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
+      const u = (k + 0.5) / bays * e.len, px = e.ax + e.tx * u + e.nx * 0.05, pz = e.az + e.tz * u + e.nz * 0.05, y = y0 + f * FLOOR + 0.7;
+      box5(Bs.trim, px, pz, 0.62, 0.03, y - 0.08, 0.1, white, e.yaw);
+      box5(Bs.trim, px, pz, 0.62, 0.03, y + 1.4, 0.1, white, e.yaw);
+    }
+  } else if (id === "uk" && r() < 0.7) {
+    /* British semi / terrace: a bay window bulging out of the front */
+    if (!offRoad(mx + e.nx * 1.2, mz + e.nz * 1.2)) return;
+    const u = e.len * (r() < 0.5 ? 0.3 : 0.7), px = e.ax + e.tx * u, pz = e.az + e.tz * u, wc = new THREE22.Color("#f2f0ea"), gl = new THREE22.Color("#2c3640");
+    box5(Bs.trim, px + e.nx * 0.4, pz + e.nz * 0.4, 1.2, 0.4, y0, Math.min(h - y0 - 0.4, FLOOR * (floors > 1 ? 2 : 1) - 0.3), wallC, e.yaw);
+    for (let f = 0; f < Math.min(2, floors); f++) box5(Bs.trim, px + e.nx * 0.82, pz + e.nz * 0.82, 0.95, 0.02, y0 + f * FLOOR + 0.8, 1.3, gl, e.yaw);
+    box5(Bs.trim, px + e.nx * 0.45, pz + e.nz * 0.45, 1.3, 0.48, y0 + Math.min(h - y0 - 0.4, FLOOR * (floors > 1 ? 2 : 1) - 0.3), 0.15, wc, e.yaw);
+  } else if (id === "pl" && r() < 0.7) {
+    /* the Polish "kostka" house: a balcony over the front door with a railing, a little porch roof below it */
+    if (!offRoad(mx + e.nx * 1.4, mz + e.nz * 1.4) && r() < 0.6) return;
+    const rail = new THREE22.Color(pick(["#2e3236", "#6a4a2e", "#e8e6e1"], r())), slab = new THREE22.Color("#b9b4aa");
+    box5(Bs.trim, mx + e.nx * 0.65, mz + e.nz * 0.65, 1.5, 0.65, y0 + FLOOR - 0.15, 0.15, slab, e.yaw);
+    box5(Bs.trim, mx + e.nx * 1.27, mz + e.nz * 1.27, 1.5, 0.03, y0 + FLOOR, 0.9, rail, e.yaw);
+    box5(Bs.trim, mx + e.nx * 0.05, mz + e.nz * 0.05, 0.5, 0.05, y0, 2.1, new THREE22.Color("#5a3a24"), e.yaw);
+  } else if (id === "jp" && r() < 0.8) {
+    /* Japanese house: a small balcony on the upper floor with a laundry pole */
+    if (floors < 2) return;
+    const c = new THREE22.Color("#d9d6ce"), pole = new THREE22.Color("#9aa0a6");
+    box5(Bs.trim, mx + e.nx * 0.5, mz + e.nz * 0.5, Math.min(2.4, e.len * 0.35), 0.5, y0 + FLOOR - 0.1, 0.12, c, e.yaw);
+    box5(Bs.trim, mx + e.nx * 0.97, mz + e.nz * 0.97, Math.min(2.4, e.len * 0.35), 0.03, y0 + FLOOR + 0.02, 0.9, c, e.yaw);
+    box5(Bs.trim, mx + e.nx * 0.8, mz + e.nz * 0.8, Math.min(2.2, e.len * 0.33), 0.02, y0 + FLOOR + 1.6, 0.03, pole, e.yaw);
+  }
+}
 function setRoadCheck(fn) {
   ROAD_AT = fn;
 }
@@ -6469,8 +6575,13 @@ function addBuilding(Bs, poly, tags, id) {
       walls(B2, poly, yWall, h, wallC, wallOpts(yWall));
       pitchedRoof(Bs, RB, o, shape2, h, rh, shape2 === "sawtooth" ? 0 : small ? 0.25 : 0.45, rc2, wallC, id);
       if (!small && poly.length <= 14) try {
-        if (isHouse) regionHouse(Bs, poly, yWall, h, wallC, r, RG);
-        else regionFacade(Bs, poly, yWall, h, style, wallC, r, RG, false);
+        if (isHouse) {
+          regionHouse(Bs, poly, yWall, h, wallC, r, RG);
+          countryHouse(Bs, poly, yWall, h, wallC, r, RG);
+        } else {
+          regionFacade(Bs, poly, yWall, h, style, wallC, r, RG, false);
+          countryFacade(Bs, poly, yWall, h, style, wallC, r, RG, false);
+        }
       } catch {
       }
       if (isHouse && r() < 0.6) {
@@ -6516,6 +6627,7 @@ function addBuilding(Bs, poly, tags, id) {
   }
   if (!small && rp === poly && poly.length <= 14) try {
     regionFacade(Bs, poly, yWall, Math.min(h, hWall || h), style, wallC, r, RG, true);
+    countryFacade(Bs, poly, yWall, Math.min(h, hWall || h), style, wallC, r, RG, true);
   } catch {
   }
   const rc = color(tags["roof:colour"], pick(ROOFS_FLAT, r()));
@@ -57788,7 +57900,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17v";
+var GAME_VER = "2026.12.17w";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -57854,6 +57966,7 @@ function saveProgress() {
 var WORLD_ENV = { sky: ["#3a5fae", "#ffcf9e"], fog: "#f0cfae", ground: "#8fae78", sun: "#fff0d8", hemi: ["#fff3e0", "#5d6b4a"], light: 1.75 };
 var PRESETS = [
   { name: "Burlington, VT", lat: 44.4776, lon: -73.2121 },
+  { name: "Warszawa Centralna, Poland", lat: 52.22875, lon: 21.00316 },
   { name: "New York", lat: 40.758, lon: -73.9855 },
   { name: "Paris", lat: 48.8606, lon: 2.3376 },
   { name: "Tokyo", lat: 35.6595, lon: 139.7005 },
