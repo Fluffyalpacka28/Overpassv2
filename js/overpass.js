@@ -376,7 +376,7 @@ var init_planes = __esm({
           }
           p.tag.position.set(p.x, p.y + 16, p.z);
           const dCam = Math.hypot(p.x - P.cx, p.y - P.cy, p.z - P.cz);
-          p.tag.scale.set(80 * Math.max(0.5, dCam / 900), 17.5 * Math.max(0.5, dCam / 900), 1);
+          p.tag.scale.set(80 * Math.max(0.5, dCam / 900) * (globalThis.__vrK || 1), 17.5 * Math.max(0.5, dCam / 900) * (globalThis.__vrK || 1), 1);
           if (!p.announced && Math.hypot(p.x - P.x, p.z - P.z) < 1300) {
             p.announced = true;
             this.o.onNear && this.o.onNear(p);
@@ -2067,6 +2067,7 @@ function nameTag(text, color2 = "#ffffff", img = null, hp = null) {
   tex4.colorSpace = THREE8.SRGBColorSpace;
   const s = new THREE8.Sprite(new THREE8.SpriteMaterial({ map: tex4, depthTest: false, transparent: true }));
   s.scale.set(6, 1.8, 1);
+  (globalThis.__hudSprites || (globalThis.__hudSprites = [])).push(s), s.userData.hud = [6, 1.8, 0.5];
   s.position.y = 3.4;
   s.renderOrder = 10;
   return s;
@@ -16265,6 +16266,7 @@ var init_windmills = __esm({
         cv.height = 56;
         const s = new THREE74.Sprite(new THREE74.SpriteMaterial({ map: new THREE74.CanvasTexture(cv), depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false, fog: false }));
         s.scale.set(0.28, 0.062, 1);
+        (globalThis.__hudSprites || (globalThis.__hudSprites = [])).push(s), s.userData.hud = [0.28, 0.062, 0.35];
         s.renderOrder = 999;
         m.bar = s;
         m.barCv = cv;
@@ -36773,6 +36775,7 @@ var World = class {
         acc[k].forEach((x) => x.dispose());
         if (!g) continue;
         const m = new THREE33.Mesh(g, PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
+        m.userData.far = 480;
         m.castShadow = k === "solid";
         m.receiveShadow = k === "solid" || k === "floorz";
         this.group.add(m);
@@ -38631,6 +38634,7 @@ var World = class {
       name: nm,
       airport: AL,
       mallI: I,
+      roomG: I.group,
       ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : {},
       shop: { room: true, x: 0, z: Z0 - L.D / 2, w: L.W, d: L.D, h: L.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: y + 0.05, doorDir: 0 }
     };
@@ -38757,6 +38761,7 @@ var World = class {
       const nm = T3.name || "Airport";
       this.pois.push({
         key: "air:" + T3.id,
+        roomG: I.group,
         kind: "airport",
         x,
         z,
@@ -50930,6 +50935,7 @@ var FedForces = class {
       u.barCv = cv;
       u.bar = new THREE46.Sprite(new THREE46.SpriteMaterial({ map: new THREE46.CanvasTexture(cv), depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false, fog: false }));
       u.bar.scale.set(0.09, 0.0127, 1);
+      (globalThis.__hudSprites || (globalThis.__hudSprites = [])).push(u.bar), u.bar.userData.hud = [0.09, 0.0127, 0.35];
       u.bar.renderOrder = 998;
       this.scene.add(u.bar);
     }
@@ -52076,6 +52082,7 @@ var Federation = class {
     cv.height = 56;
     const s = new THREE47.Sprite(new THREE47.SpriteMaterial({ map: new THREE47.CanvasTexture(cv), depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false, fog: false }));
     s.scale.set(0.2, 0.044, 1);
+    (globalThis.__hudSprites || (globalThis.__hudSprites = [])).push(s), s.userData.hud = [0.2, 0.044, 0.35];
     s.renderOrder = 999;
     g.bar = s;
     g.barCv = cv;
@@ -52108,6 +52115,7 @@ var Federation = class {
     const mat5 = new THREE47.SpriteMaterial({ map: new THREE47.CanvasTexture(cv), depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, toneMapped: false, fog: false });
     const s = new THREE47.Sprite(mat5);
     s.scale.set(0.42, 0.092, 1);
+    (globalThis.__hudSprites || (globalThis.__hudSprites = [])).push(s), s.userData.hud = [0.42, 0.092, 0.3];
     s.renderOrder = 999;
     s.center.set(0.5, 0.5);
     c.bar = s;
@@ -58101,7 +58109,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.17z";
+var GAME_VER = "2026.12.18a";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -58339,7 +58347,7 @@ var dynRes = 1;
 function applyQuality() {
   const hi = S.quality === "high";
   clouds.setQuality(!hi);
-  renderer.setPixelRatio(Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : 1.25) * (S.res || 1) * dynRes));
+  renderer.setPixelRatio(Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes));
   const ms = hi ? 2048 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
   renderer.shadowMap.enabled = true;
   sun.shadow.mapSize.set(ms, ms);
@@ -58450,8 +58458,9 @@ function gfxGovern() {
   }
   const fps = W2.realFps || 60, cap2 = S.fpsCap || 60, top = gfxDev ? gfxDev.lvl : 2;
   const dr = dynRes;
-  if (fps < cap2 * 0.86 && dr > 0.66) {
-    dynRes = Math.max(0.66, dr - 0.06);
+  const dMin = touchDevice ? 0.55 : 0.66;
+  if (fps < cap2 * 0.86 && dr > dMin) {
+    dynRes = Math.max(dMin, dr - 0.06);
     G4.dynUp = 0;
     applyQuality();
     return;
@@ -58557,8 +58566,8 @@ try {
 } catch {
 }
 S.res ??= 1;
-S.vrRes ??= 1;
-S.vrDist ??= 700;
+S.vrRes ??= 0.85;
+S.vrDist ??= 450;
 var saveRes = () => {
   try {
     localStorage.setItem("osm.res", JSON.stringify({ s: S.res, v: S.vrRes, d: S.vrDist }));
@@ -59853,7 +59862,7 @@ function clearTraffic() {
   W2.trafficSpawn = 0;
 }
 function spawnTraffic(pl, ctr = player, cap2 = 1) {
-  if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * cap2) return;
+  if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * cap2 * (vr.presenting ? 0.6 : 1)) return;
   const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), n = Math.ceil(TRAFFIC_SPAWN_MAX / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
   for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(i + "," + j) || []) {
     if (seen.has(s)) continue;
@@ -84985,7 +84994,7 @@ function frame(now) {
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
   if (!W2.shadowHold) {
-    const every = S.quality === "high" && !touchDevice && !vr.presenting ? 1 : 2;
+    const every = vr.presenting ? 3 : S.quality === "high" && !touchDevice ? 1 : 2;
     W2.shF = ((W2.shF || 0) + 1) % every;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = W2.shF === 0;
@@ -86681,6 +86690,14 @@ function phoneStep(dt) {
       placesFromWorld();
     } catch (e) {
     }
+  }
+  try {
+    roomVisStep(dt);
+  } catch {
+  }
+  try {
+    hudSpritesStep();
+  } catch {
   }
   try {
     indoorLightStep(dt);
@@ -88462,6 +88479,40 @@ function indoorLightStep(dt) {
   const nk = Math.min(1, W2.nightK || 0), dark = daynight && daynight.th && daynight.th.night ? 1 : nk;
   indoorAmb.intensity = indoorK * (0.25 + 1.15 * dark) * (vr.presenting ? 1.15 : 1);
   indoorAmb.visible = indoorAmb.intensity > 0.01;
+}
+/* labels and health bars floating in the world are sized for a phone screen; in a headset they fill half the view, so shrink them */
+var hudK = 1;
+function hudSpritesStep() {
+  const vrOn = !!vr.presenting;
+  globalThis.__vrK = vrOn ? 0.3 : 1;
+  const L = globalThis.__hudSprites;
+  if (!L || !L.length) return;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const sp2 = L[i], H3 = sp2.userData && sp2.userData.hud;
+    if (!H3 || !sp2.parent && sp2.userData.hudSeen) {
+      L.splice(i, 1);
+      continue;
+    }
+    if (sp2.parent) sp2.userData.hudSeen = true;
+    const k = vrOn ? H3[2] : 1;
+    if (sp2.userData.hudK !== k) {
+      sp2.userData.hudK = k;
+      sp2.scale.set(H3[0] * k, H3[1] * k, 1);
+    }
+  }
+}
+var roomVisT = 0;
+function roomVisStep(dt) {
+  if ((roomVisT -= dt) > 0) return;
+  roomVisT = 0.3;
+  const px = foot ? foot.x : player.x, pz = foot ? foot.z : player.z;
+  for (const p of world.pois || []) {
+    const g = p.roomG;
+    if (!g) continue;
+    const vis = !!(foot && foot.room === p) || Math.abs(p.x - px) < 70 && Math.abs(p.z - pz) < 70;
+    g.userData.lodHide = !vis;
+    if (g.visible !== vis) g.visible = vis;
+  }
 }
 var _lodV = new THREE76.Vector3();
 var _kv1 = new THREE76.Vector3();
