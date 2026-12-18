@@ -6032,6 +6032,16 @@ function buildingMaterials() {
    colours, some with furniture against the back wall and a ceiling light; at night some are lit. Only within ~130 m: further
    off it fades back to the plain window picture, which is all you'd see from there anyway ---------- */
 var ROOM_ON = { value: 1 }, ROOM_FAR = { value: 140 };
+/* phones and headsets: the big surfaces (ground, roads, pavements, walls) use plain diffuse shading; they're rough and matte
+   anyway, so it looks the same but costs a fraction per pixel. Everything else (cars, glass, metal) keeps full shading */
+function worldMat(o) {
+  if (!LOW_END()) return new THREE22.MeshStandardMaterial(o);
+  const q = { ...o };
+  delete q.roughness;
+  delete q.metalness;
+  delete q.envMapIntensity;
+  return new THREE22.MeshLambertMaterial(q);
+}
 function LOW_END() {
   try {
     return matchMedia("(pointer:coarse)").matches || /OculusBrowser|Quest|Pico|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -35656,22 +35666,22 @@ var World = class {
     this.status = "";
     this.onStatus = null;
     this.failures = 0;
-    this.roadMat = new THREE33.MeshStandardMaterial({ vertexColors: true, map: asphaltTexture(), roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    this.pathMat = new THREE33.MeshStandardMaterial({ vertexColors: true, map: pavingTexture(), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    this.roadMat = worldMat({ vertexColors: true, map: asphaltTexture(), roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    this.pathMat = worldMat({ vertexColors: true, map: pavingTexture(), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     raggedEdges(this.roadMat, 0.45, "overpass-road-edge-v1");
     raggedEdges(this.pathMat, 0.22, "overpass-path-edge-v1");
     snowify(this.pathMat, "path", { up: [0.6, 0.85], amt: 0.75 });
-    this.shoulderMat = raggedEdges(new THREE33.MeshStandardMaterial({ vertexColors: true, map: dirtTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1.7, "overpass-shoulder-v1", true);
+    this.shoulderMat = raggedEdges(worldMat({ vertexColors: true, map: dirtTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1.7, "overpass-shoulder-v1", true);
     snowify(this.shoulderMat, "shoulder", { up: [0.6, 0.85], amt: 0.9 });
-    this.concreteMat = new THREE33.MeshStandardMaterial({ vertexColors: true, map: concreteTexture(), roughness: 0.9 });
-    this.lineMat = new THREE33.MeshStandardMaterial({ color: "#f3e3b0", roughness: 0.7, emissive: "#2a2410", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    this.edgeMat = new THREE33.MeshStandardMaterial({ color: "#f4f2ec", roughness: 0.7, emissive: "#1c1c1c", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    this.bldMat = snowify(new THREE33.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }), "bld0", { up: [0.45, 0.72] });
-    this.tieMat = new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+    this.concreteMat = worldMat({ vertexColors: true, map: concreteTexture(), roughness: 0.9 });
+    this.lineMat = worldMat({ color: "#f3e3b0", roughness: 0.7, emissive: "#2a2410", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.edgeMat = worldMat({ color: "#f4f2ec", roughness: 0.7, emissive: "#1c1c1c", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.bldMat = snowify(worldMat({ vertexColors: true, flatShading: true, roughness: 0.8 }), "bld0", { up: [0.45, 0.72] });
+    this.tieMat = worldMat({ vertexColors: true, roughness: 0.92 });
     this.tunMat = new THREE33.MeshBasicMaterial({ vertexColors: true, side: THREE33.DoubleSide });
-    this.tunWallMat = new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE33.DoubleSide });
-    this.railMat = new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55, side: THREE33.DoubleSide });
-    this.areaMat = snowify(new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "area", { grassy: true, up: [0.6, 0.85] });
+    this.tunWallMat = worldMat({ vertexColors: true, roughness: 0.95, side: THREE33.DoubleSide });
+    this.railMat = worldMat({ vertexColors: true, roughness: 0.38, metalness: 0.55, side: THREE33.DoubleSide });
+    this.areaMat = snowify(worldMat({ vertexColors: true, roughness: 1 }), "area", { grassy: true, up: [0.6, 0.85] });
     {
       const am = this.areaMat, prev = am.onBeforeCompile, key2 = am.customProgramCacheKey;
       am.onBeforeCompile = (sh, r) => {
@@ -35682,9 +35692,9 @@ var World = class {
       };
       am.customProgramCacheKey = () => (key2 ? key2.call(am) : "") + "-cut1";
     }
-    this.treeMat = [new THREE33.MeshStandardMaterial({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), new THREE33.MeshStandardMaterial({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
+    this.treeMat = [worldMat({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), worldMat({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
     this.treeGeo = makeTreeGeo();
-    const ground2 = new THREE33.Mesh(new THREE33.PlaneGeometry(6e3, 6e3), new THREE33.MeshStandardMaterial({ color: "#8fae78", roughness: 1 }));
+    const ground2 = new THREE33.Mesh(new THREE33.PlaneGeometry(6e3, 6e3), worldMat({ color: "#8fae78", roughness: 1 }));
     ground2.rotation.x = -Math.PI / 2;
     ground2.receiveShadow = true;
     this.ground = ground2;
@@ -36638,6 +36648,8 @@ var World = class {
       const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || PM2.solid);
       m.castShadow = k === "solid";
       m.receiveShadow = k === "solid" || k === "floorz";
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
       this.group.add(m);
       t2.meshes.push(m);
     }
@@ -37648,6 +37660,8 @@ var World = class {
         m.userData.far = 480;
         m.castShadow = k === "solid";
         m.receiveShadow = k === "solid" || k === "floorz";
+        m.matrixAutoUpdate = false;
+        m.updateMatrix();
         this.group.add(m);
         t2.meshes.push(m);
       }
@@ -37754,6 +37768,8 @@ var World = class {
       m.receiveShadow = true;
       m.castShadow = shadow;
       if (farD) m.userData.far = farD;
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
       this.group.add(m);
       t2.meshes.push(m);
     };
@@ -59293,7 +59309,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18o";
+var GAME_VER = "2026.12.18p";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -59307,6 +59323,8 @@ try {
 } catch {
 }
 var touchDevice = matchMedia("(pointer:coarse)").matches;
+var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
+var lowDev = touchDevice || headsetDev;
 BS("1 settings & progress");
 var S = { balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
@@ -59377,7 +59395,7 @@ renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = touchDevice ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
+renderer.shadowMap.type = lowDev ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
 var staticEnv = null;
 try {
@@ -59486,7 +59504,7 @@ var skyFx = safeNew(DNM.SkyFx, scene);
 var headlights = safeNew(FX.Headlights);
 var sunOff = new THREE76.Vector3(60, 110, 40);
 var envT = 0;
-var groundMat = new THREE76.MeshStandardMaterial({ color: "#5f8a4e", roughness: 1 });
+var groundMat = worldMat({ color: "#5f8a4e", roughness: 1 });
 var ground = new THREE76.Mesh(new THREE76.PlaneGeometry(5e3, 5e3), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.02;
@@ -59587,8 +59605,10 @@ function detectDevice() {
   if (mem2 <= 3 || cores <= 4) score = Math.min(score, 1);
   else if (mem2 <= 4) score = Math.min(score, 2);
   if (touchDevice) score = Math.min(score, 2) - (px > 6e6 ? 1 : 0);
+  if (headsetDev) score = Math.min(score, 1);
   score = Math.max(0, Math.min(4, score));
   const lvl = [4, 3, 2, 1, 0][score];
+  /* v2: headsets */
   let name = gpu;
   const an = /^ANGLE \((.*)\)$/.exec(gpu);
   if (an) {
@@ -59600,7 +59620,7 @@ function detectDevice() {
 }
 var gfxDev = null;
 try {
-  gfxDev = JSON.parse(localStorage.getItem("osm.gfx.v1") || "null");
+  gfxDev = JSON.parse(localStorage.getItem("osm.gfx.v2") || "null");
 } catch {
 }
 function setGfx(i, quiet) {
@@ -59629,7 +59649,7 @@ function gfxDetect(force) {
   if (!gfxDev || force) {
     gfxDev = detectDevice();
     try {
-      localStorage.setItem("osm.gfx.v1", JSON.stringify(gfxDev));
+      localStorage.setItem("osm.gfx.v2", JSON.stringify(gfxDev));
     } catch {
     }
   }
@@ -84990,7 +85010,24 @@ var PF = {
       info = `px ratio ${renderer.getPixelRatio().toFixed(2)} · gfx ${GFX[S.gfxLvl] ? GFX[S.gfxLvl].n : "?"} · view ${Math.round(vdEff || 0)} m`;
     } catch {
     }
-    this.el.textContent = `${(N / secs).toFixed(0)} fps   ${GAME_VER}\n${info}\ndraw calls ${Math.round(this.calls / N)} · tris ${(this.tris / N / 1e3).toFixed(0)}k\n` + rows.map(([k, v]) => `${v.toFixed(1).padStart(5)} ms  ${k}`).join("\n") + `\n(ms per frame; 16.7 = 60 fps)`;
+    /* what the drawn objects are: visible meshes counted by what they belong to (the top 5) */
+    let who = "";
+    try {
+      const cnt = /* @__PURE__ */ new Map();
+      const walk = (o, tag) => {
+        if (!o.visible) return;
+        if (o.isMesh || o.isSprite || o.isPoints || o.isLine) cnt.set(tag, (cnt.get(tag) || 0) + 1);
+        for (const c of o.children) walk(c, tag);
+      };
+      for (const c of scene.children) {
+        if (c === world.group) {
+          for (const c2 of c.children) walk(c2, c2.isMesh ? "world: " + (c2.material && c2.material.type ? c2.material.type.replace("Mesh", "").replace("Material", "") : "mesh") : "world: groups (shops, signs, stops...)");
+        } else walk(c, c.name || (c.isSprite ? "sprites (people...)" : c.isMesh ? "loose meshes" : c.type));
+      }
+      who = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${String(v).padStart(4)}  ${k}`).join("\n");
+    } catch {
+    }
+    this.el.textContent = `${(N / secs).toFixed(0)} fps   ${GAME_VER}\n${info}\ndraw calls ${Math.round(this.calls / N)} · tris ${(this.tris / N / 1e3).toFixed(0)}k\n` + rows.map(([k, v]) => `${v.toFixed(1).padStart(5)} ms  ${k}`).join("\n") + `\n(ms per frame; 16.7 = 60 fps)\nvisible objects by kind:\n` + who;
     this.acc = {};
     this.n = 0;
     this.calls = this.tris = 0;
@@ -86432,7 +86469,7 @@ function frame(now) {
   const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
   if (!W2.shadowHold) {
-    const every = vr.presenting ? 4 : touchDevice ? 3 : S.quality === "high" ? 1 : 2;
+    const every = vr.presenting ? 4 : lowDev ? 3 : S.quality === "high" ? 1 : 2;
     W2.shF = ((W2.shF || 0) + 1) % every;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = W2.shF === 0;
