@@ -5512,8 +5512,14 @@ function canvasTex2(draw, size = 512) {
   EM = ec.getContext("2d");
   EM.fillStyle = "#000";
   EM.fillRect(0, 0, size, size);
+  const wc = document.createElement("canvas");
+  wc.width = wc.height = size;
+  WMK = wc.getContext("2d");
+  WMK.fillStyle = "#000";
+  WMK.fillRect(0, 0, size, size);
   draw(x, size);
   EM = null;
+  WMK = null;
   const t2 = new THREE22.CanvasTexture(c);
   t2.colorSpace = THREE22.SRGBColorSpace;
   t2.wrapS = t2.wrapT = THREE22.RepeatWrapping;
@@ -5523,10 +5529,20 @@ function canvasTex2(draw, size = 512) {
   e.wrapS = e.wrapT = THREE22.RepeatWrapping;
   e.anisotropy = 4;
   t2.userData.glow = e;
+  const w2 = new THREE22.CanvasTexture(wc);
+  w2.wrapS = w2.wrapT = THREE22.RepeatWrapping;
+  w2.generateMipmaps = false;
+  w2.minFilter = w2.magFilter = THREE22.NearestFilter;
+  t2.userData.win = w2;
   return t2;
 }
+var WMK = null;
 function glassFill(x, gx, gy, gw, gh, r) {
   const lit = r() < 0.16, tone = r();
+  if (WMK) {
+    WMK.fillStyle = "#fff";
+    WMK.fillRect(gx + 1, gy + 1, gw - 2, gh - 2);
+  }
   if (EM) {
     const h = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233 + gw * 3.1) * 43758.5453) % 1;
     if (lit || h < 0.42) {
@@ -5923,7 +5939,98 @@ function buildingMaterials() {
     trim: new THREE22.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true })
   };
   for (const k in MATS3) snowify(MATS3[k], "bld", { up: [0.45, 0.72] });
+  for (const k of ["res", "brick", "glass", "house", "shop", "stucco", "modern", "siding", "stone", "ind"]) if (MATS3[k] && MATS3[k].map && MATS3[k].map.userData.win) roomsBehindWindows(MATS3[k], MATS3[k].map.userData.win, k);
   return MATS3;
+}
+/* ---------- "interior mapping": every window of a building you can't go into shows a real-looking room behind the glass — back
+   wall, side walls, floor and ceiling in perspective, that shift as you move past (like modern games do), each room its own
+   colours, some with furniture against the back wall and a ceiling light; at night some are lit. Only within ~130 m: further
+   off it fades back to the plain window picture, which is all you'd see from there anyway ---------- */
+var ROOM_ON = { value: 1 };
+function roomsBehindWindows(m, winTex, key2) {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uWinMap = { value: winTex };
+    sh.uniforms.uRoomOn = ROOM_ON;
+    sh.uniforms.uNightGlow = { get value() {
+      return m.emissiveIntensity;
+    } };
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vIWP;").replace("#include <project_vertex>", "#include <project_vertex>\nvIWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vIWP;
+uniform sampler2D uWinMap;
+uniform float uRoomOn, uNightGlow;
+float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`).replace("#include <color_fragment>", `#include <color_fragment>
+#ifdef USE_MAP
+  {
+    float dI = distance(cameraPosition, vIWP);
+    vec3 dp1 = dFdx(vIWP), dp2 = dFdy(vIWP);
+    vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
+    float wmk = texture2D(uWinMap, vMapUv).r;
+    if (uRoomOn > 0.5 && dI < 135.0 && wmk > 0.5) {
+      vec3 V = normalize(cameraPosition - vIWP);
+      vec3 N = normalize(cross(dp1, dp2));
+      if (dot(N, V) < 0.0) N = -N;
+      if (abs(N.y) < 0.5) {
+      vec3 Bv = vec3(0.0, 1.0, 0.0);
+      vec3 T = normalize(cross(Bv, N));
+      float su = dot(T, dp1) * du1.x + dot(T, dp2) * du2.x;
+      if (su < 0.0) T = -T;
+      float sv = dot(Bv, dp1) * du1.y + dot(Bv, dp2) * du2.y;
+      float vs = sv < 0.0 ? -1.0 : 1.0;
+      vec3 R = -V;
+      vec3 dir = vec3(dot(R, T) / 3.4, dot(R, Bv) * vs / 3.2, dot(R, N) / 3.6);
+      vec2 cellF = vMapUv * 4.0;
+      vec2 cid = floor(cellF);
+      vec2 f = fract(cellF);
+      dir.z = min(dir.z, -0.02);
+      float tx = ((dir.x > 0.0 ? 1.0 : 0.0) - f.x) / (abs(dir.x) < 1e-4 ? 1e-4 : dir.x);
+      float ty = ((dir.y > 0.0 ? 1.0 : 0.0) - f.y) / (abs(dir.y) < 1e-4 ? 1e-4 : dir.y);
+      float tz = -1.0 / dir.z;
+      float t = min(tx, min(ty, tz));
+      vec3 h = vec3(f, 0.0) + dir * t;
+      vec2 seed = cid + floor(vIWP.xz / 23.0) * 7.31 + floor(vIWP.y / 3.2) * 3.7;
+      float r1 = rHash(seed), r2 = rHash(seed + 1.7), r3 = rHash(seed + 4.1);
+      vec3 wallC = r1 < 0.25 ? vec3(0.86, 0.82, 0.74) : r1 < 0.45 ? vec3(0.70, 0.78, 0.80) : r1 < 0.6 ? vec3(0.78, 0.83, 0.70) : r1 < 0.75 ? vec3(0.92, 0.90, 0.86) : r1 < 0.88 ? vec3(0.83, 0.70, 0.62) : vec3(0.62, 0.64, 0.70);
+      vec3 floorC = r2 < 0.5 ? vec3(0.45, 0.32, 0.22) : r2 < 0.8 ? vec3(0.62, 0.58, 0.52) : vec3(0.30, 0.30, 0.34);
+      vec3 col;
+      if (t == tz) {
+        col = wallC * 0.82;
+        /* something against the back wall: a sofa, a desk, a shelf */
+        float fx0 = 0.15 + r3 * 0.35, fw = 0.3 + r2 * 0.3, fh = r3 < 0.33 ? 0.28 : r3 < 0.66 ? 0.36 : 0.7;
+        if (h.x > fx0 && h.x < fx0 + fw && h.y < fh) col = r3 < 0.33 ? vec3(0.32, 0.30, 0.38) : r3 < 0.66 ? vec3(0.40, 0.28, 0.18) : vec3(0.50, 0.38, 0.26);
+        /* a picture or a doorway */
+        if (r2 > 0.55 && h.x > 0.62 && h.x < 0.82 && h.y > 0.42 && h.y < 0.62) col = vec3(0.25, 0.32, 0.45) * (0.7 + r1 * 0.6);
+        if (r2 < 0.25 && h.x > 0.72 && h.x < 0.9 && h.y < 0.72) col = wallC * 0.45;
+      } else if (t == ty) {
+        if (dir.y < 0.0) {
+          col = floorC * (0.75 + 0.25 * step(0.5, fract(h.x * 6.0 + h.z * 0.0)));
+        } else {
+          col = vec3(0.90, 0.90, 0.88);
+          float lc = 1.0 - smoothstep(0.0, 0.14, length(vec2(h.x - 0.5, h.z + 0.5)));
+          col += vec3(1.0, 0.92, 0.75) * lc;
+        }
+      } else {
+        col = wallC * 0.68;
+      }
+      /* depth darkening, and the light being on or off */
+      col *= mix(1.0, 0.62, clamp(-h.z, 0.0, 1.0));
+      float lit = step(0.62, r1 * 0.5 + r3 * 0.5);
+      vec3 room = col * mix(0.55, 0.95, lit);
+      float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
+      room = mix(room, vec3(0.55, 0.64, 0.74), 0.12 + 0.55 * fres);
+      float k = smoothstep(135.0, 95.0, dI);
+      diffuseColor.rgb = mix(diffuseColor.rgb, room * (0.9 + 0.2 * r2), k);
+      /* at night the lit rooms glow from inside */
+      totalEmissiveRadiance += room * lit * k * uNightGlow * 0.55;
+      }
+    }
+  }
+#endif`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|rooms-" + key2;
+  m.needsUpdate = true;
 }
 function setWindowGlow(v) {
   if (MATS3) {
@@ -58158,7 +58265,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18b";
+var GAME_VER = "2026.12.18c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -58395,6 +58502,10 @@ function applyEnv(th, fogNear, fogFar) {
 var dynRes = 1;
 function applyQuality() {
   const hi = S.quality === "high";
+  try {
+    ROOM_ON.value = S.gfxLvl >= 4 ? 0 : 1;
+  } catch {
+  }
   clouds.setQuality(!hi);
   renderer.setPixelRatio(Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes));
   const ms = hi ? 2048 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
