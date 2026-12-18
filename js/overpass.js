@@ -58655,7 +58655,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.18j";
+var GAME_VER = "2026.12.18k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -85370,7 +85370,8 @@ function frame(now) {
         grass.setQuality(S.quality);
       }
       PF.m("weather/lights/misc");
-      grass.update(dt, player.x, player.z, mode === "world" && !W2.spawning && !world.mw);
+      /* grass tufts removed: not worth the frame rate */
+      grass.update(dt, player.x, player.z, false);
     } catch (e) {
     }
     try {
