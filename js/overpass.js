@@ -35596,6 +35596,27 @@ var SPECIES = {
 };
 var MATS4 = null;
 var LEAF_HASH = "\nfloat leafHash(vec2 p) { return fract(sin(dot(floor(p * 4.0), vec2(12.9898, 78.233))) * 43758.5453); }\n";
+/* per-tree level of detail, decided on the GPU for every tree each frame: within uTreeLod of the camera a tree is drawn in 3D,
+   past it as a flat card (each tree's switch point is nudged by its own hash so there's no visible ring) */
+var TREE_LOD = { value: 170 };
+function treeLodHook(m, card) {
+  if (!m || m.userData.treeLod) return m;
+  m.userData.treeLod = true;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uTreeLod = TREE_LOD;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTreeLod;").replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_INSTANCING
+  { vec4 tlC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float tlD = distance(tlC.xz, cameraPosition.xz) + (fract(sin(dot(tlC.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 30.0;
+    if (${card ? "tlD < uTreeLod" : "tlD > uTreeLod"}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
+#endif`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + (card ? "|lodC" : "|lod3");
+  m.needsUpdate = true;
+  return m;
+}
 function treeMaterials() {
   if (MATS4) return MATS4;
   const bt = barkTexture(), ft = foliageTexture();
@@ -35640,6 +35661,8 @@ function treeMaterials() {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; attribute float aCrown;" + LEAF_HASH).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (aCrown > 0.5 && leafHash(instanceMatrix[3].xz) < uBare) transformed *= 0.0;\n#endif");
   };
   decidDepth.customProgramCacheKey = () => "tree-decid-depth-v1";
+  for (const k in bark) treeLodHook(bark[k], false);
+  for (const mm of [leaf2, decid, bush]) treeLodHook(mm, false);
   return MATS4 = { bark, leaf: leaf2, decid, bush, decidDepth };
 }
 var GEOS = null;
@@ -35789,7 +35812,20 @@ function treeBillboard(m, sp2) {
     for (const g of [a, c, a2, c2]) g.dispose();
     BBGEO.set(sp2, geo4);
   }
-  if (!BBMAT) BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
+  if (!BBMAT) {
+    BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
+    /* evergreen cards: snow settles on them in winter like on the real trees */
+    BBMAT.onBeforeCompile = (sh) => {
+      sh.uniforms.uSnow = SEASON.uSnow;
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uSnow;").replace("#include <color_fragment>", `#include <color_fragment>
+  { float sk = 0.0;
+    #ifdef USE_MAP
+    sk = uSnow * smoothstep(0.35, 0.9, vMapUv.y) * 0.75;
+    #endif diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), sk); }`);
+    };
+    BBMAT.customProgramCacheKey = () => "tree-card-ever-v2";
+    treeLodHook(BBMAT, true);
+  }
   if (!BBMAT_D) {
     /* deciduous cards follow the seasons like the real trees: same per-tree hash, so the trees that are bare up close are bare
        (just the trunk) on the card too, and the autumn colours match */
@@ -35809,6 +35845,7 @@ function treeBillboard(m, sp2) {
     diffuseColor.rgb = mix(diffuseColor.rgb, ac * l * 2.1, at); }`);
     };
     BBMAT_D.customProgramCacheKey = () => "tree-card-decid-v1";
+    treeLodHook(BBMAT_D, true);
   }
   let decidK = false;
   try {
@@ -38937,21 +38974,25 @@ var World = class {
   }
   cullFar(x, z, vd, bd = vd) {
     const lim = vd + TILE * 0.72, near = (i, j) => Math.hypot((i + 0.5) * TILE - x, (j + 0.5) * TILE - z) <= lim;
+    /* hysteresis everywhere: a thing that's showing stays until it's comfortably past the line, so nothing at the edge of the
+       draw distance flickers on and off as the distance breathes */
+    const HY = 90, nearH = (i, j, was) => Math.hypot((i + 0.5) * TILE - x, (j + 0.5) * TILE - z) <= lim + (was ? HY : 0);
     const reach = vd + 40, bReach = Math.min(reach, bd + 40);
     for (const t2 of this.tiles.values()) {
-      const v = near(t2.i, t2.j);
+      const v = nearH(t2.i, t2.j, !t2.far);
       t2.far = !v;
       const bs = t2.bldMeshes;
       for (const m of t2.meshes) {
-        let on = (v || meshNear(m, x, z, reach)) && !(m.userData && m.userData.lodHide);
+        const was = m.visible;
+        let on = (v || meshNear(m, x, z, reach + (was ? HY : 0))) && !(m.userData && m.userData.lodHide);
         /* ordinary buildings have their own (shorter) distance: past it they're not drawn at all until you come close */
-        if (on && bd < vd && bs && bs.includes(m)) on = meshNear(m, x, z, bReach);
-        m.visible = on;
+        if (on && bd < vd && bs && bs.includes(m)) on = meshNear(m, x, z, bReach + (was ? HY : 0));
+        if (m.visible !== on) m.visible = on;
       }
     }
     for (const ch of this.chunks.values()) {
-      const v = near(ch.i, ch.j);
-      if (ch.mesh) ch.mesh.visible = v;
+      const v = nearH(ch.i, ch.j, !!(ch.mesh && ch.mesh.visible));
+      if (ch.mesh && ch.mesh.visible !== v) ch.mesh.visible = v;
       if (ch.rocks) ch.rocks.visible = v && Math.hypot((ch.i + 0.5) * TILE - x, (ch.j + 0.5) * TILE - z) <= Math.min(lim, 700);
     }
     const L = this.lights;
@@ -42291,18 +42332,22 @@ var World = class {
   // past ~200 m they stop casting shadows at all; small street furniture (signs, platforms...) is hidden past its own distance.
   lodStep(x, z, vrOn) {
     const low = this.lowGfx, far = vrOn ? 260 : low ? 290 : 380, shadow = vrOn ? 110 : low ? 140 : 200, fk = vrOn ? 0.7 : low ? 0.8 : 1;
+    TREE_LOD.value = vrOn ? 110 : low ? 140 : 210;
     for (const t2 of this.tiles.values()) {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
-      if (t2.treeSets) for (const S2 of t2.treeSets) {
-        const card = !!S2.bb && (S2.card ? d > far - 45 : d > far + 45), off = !!t2.far;
-        S2.card = card;
-        S2.m.userData.lodHide = card;
-        if (S2.bb) S2.bb.userData.lodHide = !card;
-        if (S2.m.visible !== (!card && !off)) S2.m.visible = !card && !off;
-        if (S2.bb && S2.bb.visible !== (card && !off)) S2.bb.visible = card && !off;
-        const sh = d < shadow;
-        if (S2.m.castShadow !== sh) S2.m.castShadow = sh;
+      if (t2.treeSets) {
+        const R5 = TREE_LOD.value, dFar = Math.hypot(cx - x, cz - z) + TILE * 0.75, off = !!t2.far;
+        for (const S2 of t2.treeSets) {
+          const has3 = !S2.bb || d < R5 + 40, hasC = !!S2.bb && dFar > R5 - 40;
+          S2.card = !has3;
+          S2.m.userData.lodHide = !has3;
+          if (S2.bb) S2.bb.userData.lodHide = !hasC;
+          if (S2.m.visible !== (has3 && !off)) S2.m.visible = has3 && !off;
+          if (S2.bb && S2.bb.visible !== (hasC && !off)) S2.bb.visible = hasC && !off;
+          const sh = d < shadow;
+          if (S2.m.castShadow !== sh) S2.m.castShadow = sh;
+        }
       }
       for (const m of t2.meshes) {
         const f = m.userData && m.userData.far;
@@ -62928,7 +62973,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19r";
+var GAME_VER = "2026.12.19s";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -89574,8 +89619,13 @@ function frame(now) {
       if (S.viewAuto && mode === "world" && !W2.spawning && !paused) {
         const slowAbs = W2.ftAvg > 1 / (vr.presenting ? 62 : touchDevice ? 52 : 45);
         const bldFirst = S.bldDist === "auto" && (W2.bldEff ?? vdEff) > (vr.presenting ? 240 : 280) + 1;
+        if (slowAbs || W2.ftAvg > W2.ftBest * 1.3) W2.vdFine = 0;
         if (!bldFirst && (W2.ftAvg > W2.ftBest * 1.3 && W2.ftAvg > 1 / (vr.presenting ? 66 : 70) || slowAbs)) vdEff = Math.max(vr.presenting ? 200 : 240, vdEff * 0.88);
-        else if (W2.ftAvg < W2.ftBest * 1.12 && W2.ftAvg < 1 / (vr.presenting ? 68 : touchDevice ? 57 : 50)) vdEff = Math.min(viewCap(), vdEff + 30);
+        else if (W2.ftAvg < W2.ftBest * 1.12 && W2.ftAvg < 1 / (vr.presenting ? 68 : touchDevice ? 57 : 50)) {
+          /* only push the distance back out once it's been smooth for a while, so it doesn't see-saw */
+          W2.vdFine = (W2.vdFine || 0) + 1;
+          if (W2.vdFine >= 4) vdEff = Math.min(viewCap(), vdEff + 30);
+        }
       } else if (!S.viewAuto) vdEff = viewCap();
     }
     vdEff = Math.min(vdEff, viewCap());
@@ -89586,9 +89636,11 @@ function frame(now) {
       if (S.bldDist === "full") W2.bldEff = vdEff;
       else if (S.bldDist === "near") W2.bldEff = Math.min(vdEff, vr.presenting ? 260 : 320);
       else {
+        /* pull in quickly when it's slow; only creep back out after it's been smooth for a few seconds */
         W2.bldEff = W2.bldEff ?? vdEff;
-        if (slow) W2.bldEff = Math.max(vr.presenting ? 240 : 280, W2.bldEff - 8);
-        else if (fine) W2.bldEff = Math.min(vdEff, W2.bldEff + 6);
+        W2.bldFine = fine ? (W2.bldFine || 0) + 0.25 : 0;
+        if (slow) W2.bldEff = Math.max(vr.presenting ? 240 : 280, W2.bldEff - 25);
+        else if (W2.bldFine > 4) W2.bldEff = Math.min(vdEff, W2.bldEff + 4);
       }
       W2.bldEff = Math.min(W2.bldEff, vdEff);
     }
