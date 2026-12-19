@@ -62973,7 +62973,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19s";
+var GAME_VER = "2026.12.19t";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -82181,11 +82181,13 @@ var BABKA_MENU = [
 ];
 /* the Hbox (games console) and its games: Bungle sells them (the console comes to your mailbox, games download straight to it)
    and so does Gamazon, the game shop */
-var HBOX_GAMES = [{ id: "envirobear", name: "ENVIRO-BEAR 2026", sub: "First-Person Hibernation", file: "games/envirobear.html", icon: "🐻", col: "#b45309" }];
+var HBOX_GAMES = [{ id: "envirobear", name: "ENVIRO-BEAR 2026", sub: "First-Person Hibernation", file: "games/envirobear.html", icon: "🐻", col: "#b45309" }, { id: "logcanoe", name: "LOG CANOE RIVER", sub: "Alpine Whitewater 3D · Multiplayer", file: "games/logcanoe.html", icon: "🛶", col: "#0f766e" }];
 var HBOX_SHOP = [
   { id: "hbox", name: "Hbox Series Z", price: 600, kind: "hbox", icon: "🎮", desc: "The games console · take it home and it sets itself up under your TV" },
   { id: "g_envirobear", name: "ENVIRO-BEAR 2026", price: 60, kind: "hgame", game: "envirobear", icon: "🐻", desc: "Hbox game · drive a car as a bear, eat, hibernate" },
-  { id: "g_envirobear_used", name: "ENVIRO-BEAR 2026 (Pre-Owned)", price: 35, kind: "hgame", game: "envirobear", icon: "🐻", desc: "Same game · someone's name scratched on the case" }
+  { id: "g_envirobear_used", name: "ENVIRO-BEAR 2026 (Pre-Owned)", price: 35, kind: "hgame", game: "envirobear", icon: "🐻", desc: "Same game · someone's name scratched on the case" },
+  { id: "g_logcanoe", name: "LOG CANOE RIVER", price: 50, kind: "hgame", game: "logcanoe", icon: "🛶", desc: "Hbox game · paddle a log canoe down alpine whitewater, online with friends" },
+  { id: "g_logcanoe_used", name: "LOG CANOE RIVER (Pre-Owned)", price: 30, kind: "hgame", game: "logcanoe", icon: "🛶", desc: "Same game · the case is a bit water-damaged" }
 ];
 var ONLINE_MENU = [
   { id: "teacigs", name: "Tea Cigarettes (5)", price: 70, kind: "smoke", puffs: 4, give: 5, icon: "🍃", desc: "Bungle exclusive · just like cigarettes, made with tea" },
@@ -83755,7 +83757,7 @@ var saveBungle = () => {
   } catch {
   }
 };
-var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => m.id !== "g_envirobear_used").map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: "👕", desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true }))];
+var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => !/_used$/.test(m.id)).map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: "👕", desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true }))];
 function bungleBuy(id) {
   const it = BUNGLE_ITEMS().find((m) => m.id === id);
   if (!it) return "Not sold on Bungle";
@@ -92882,6 +92884,11 @@ function hboxOpen() {
 }
 function hboxPlay(G4) {
   if (!hboxUi) return;
+  /* the canoe game asks for a paddler name for online play: start it with yours */
+  try {
+    if (G4.id === "logcanoe" && S.name && !localStorage.getItem("logCanoeName")) localStorage.setItem("logCanoeName", String(S.name).slice(0, 20));
+  } catch {
+  }
   const f = document.createElement("iframe");
   f.src = G4.file;
   f.title = G4.name;
@@ -93750,9 +93757,9 @@ var AIR_MENU = {
   arcclaw: [{ id: "arc_claw", name: "Claw Machine", price: 10, kind: "claw", icon: "🧸", desc: "Drop the claw and hope · plushies, sometimes a big one" }],
   arcsnack: ["soda", "chips", { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }, { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }],
   gzcon: ["hbox", { id: "gz_ctrl", name: "Hbox Wireless Controller", price: 70, kind: "gadget", gadget: true, icon: "🎮", desc: "A spare one, for player two" }, { id: "gz_handheld", name: "Switcheroo Handheld", price: 450, kind: "gadget", gadget: true, icon: "🕹️", desc: "Play anywhere" }],
-  gzgames: ["g_envirobear"],
+  gzgames: ["g_envirobear", "g_logcanoe"],
   gzacc: [{ id: "gz_headset", name: "Gaming Headset", price: 120, kind: "gadget", gadget: true, icon: "🎧", desc: "With the glowing ear cups" }, { id: "gz_gold", name: "Hbox Gold · 12 months", price: 60, kind: "gadget", gadget: true, icon: "💳", desc: "Online play (you'll probably forget to cancel it)" }, { id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }],
-  gzused: ["g_envirobear_used", { id: "gz_guide", name: "Strategy Guide", price: 25, kind: "gadget", gadget: true, icon: "📘", desc: "Every cave on the map, apparently" }],
+  gzused: ["g_envirobear_used", "g_logcanoe_used", { id: "gz_guide", name: "Strategy Guide", price: 25, kind: "gadget", gadget: true, icon: "📘", desc: "Every cave on the map, apparently" }],
   /* landmark gift shops, Ben & Jerry's scoops, Vermont cider, lodge bars, bears */
   lmgift: [{ id: "lm_postcard", name: "Postcard", price: 10, kind: "gadget", gadget: true, icon: "🖼️", desc: "Wish you were here" }, { id: "lm_magnet", name: "Fridge Magnet", price: 25, kind: "gadget", gadget: true, icon: "🧲", desc: "For the fridge at home" }, { id: "lm_globe", name: "Snow Globe", price: 60, kind: "gadget", gadget: true, icon: "🔮", desc: "Shake it" }, { id: "lm_mini", name: "Mini Replica", price: 120, kind: "gadget", gadget: true, icon: "🏛️", desc: "The landmark, pocket-sized" }, "water", { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }],
   bjscoop: [{ id: "bj_cone", name: "Cherry Cone", price: 60, kind: "food", hp: 20, bites: 3, icon: "🍦", desc: "+20 health · cherries and fudge flakes" }, { id: "bj_pint", name: "Chunky Pint", price: 110, kind: "food", hp: 40, bites: 5, icon: "🍨", desc: "+40 health · banana, walnuts, fudge" }, { id: "bj_shake", name: "Fudge Shake", price: 90, kind: "drink", speed: 45, icon: "🥤", desc: "Brain freeze, then a bit faster" }, { id: "bj_tee", name: "Factory T-shirt", price: 140, kind: "gadget", gadget: true, icon: "👕", desc: "Tie-dye, obviously" }],
