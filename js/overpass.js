@@ -60563,13 +60563,15 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19c";
+var GAME_VER = "2026.12.19e";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
     const v = document.createElement("div");
     v.id = "menuVer";
-    v.textContent = "v" + GAME_VER;
+    const pv = window.__pageV;
+    v.textContent = "v" + GAME_VER + (pv && pv !== GAME_VER ? ` · page is v${pv}, game code is older: wait a minute and refresh` : "");
+    if (pv && pv !== GAME_VER) v.style.color = "#ffb347";
     v.style.cssText = "position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font:600 12px/1 Satoshi,Arial,sans-serif;color:rgba(255,255,255,.6);pointer-events:none;z-index:5;letter-spacing:.04em";
     if (getComputedStyle(sm).position === "static") sm.style.position = "relative";
     sm.appendChild(v);
@@ -72560,19 +72562,40 @@ body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.u
 body.inmenu #hornBtn,body.inmenu #keyBtn,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn,body.inmenu #touch,body.inmenu #footUi{visibility:hidden!important;pointer-events:none!important}
 body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uiedit.ue-foot #tvRemote{display:flex!important}body.uiedit.ue-foot #hornBtn,body.uiedit.ue-foot #keyBtn,body.uiedit.ue-car #tvRemote{display:none!important}`;
   document.head.appendChild(st);
-  /* any menu or full-screen panel open: hide every on-screen button until it's closed */
-  const MENUS = ["pause", "garageUI", "workshop", "closet", "airPanel", "atmUI", "bankUI", "blicks", "grocUi", "clothUi", "pumpUI", "hboxUi", "caseStudio", "crackUi", "flightUi", "pocketPick", "pickUi", "hubPanel", "settings", "sleepOv"];
-  const shown = (e) => {
+  /* any menu or full-screen panel open: hide every on-screen button until it's closed. A panel only counts when it's really
+     up: on screen, not see-through, and with buttons of its own showing (closed panels that just sit in the page invisible, or
+     an empty wrapper, don't count) */
+  const MENUS = ["garageUI", "workshop", "closet", "airPanel", "atmUI", "bankUI", "blicks", "grocUi", "clothUi", "pumpUI", "caseStudio", "crackUi", "flightUi", "pocketPick", "pickUi", "hubPanel"];
+  const W0 = () => innerWidth * innerHeight;
+  const onScreen = (e, frac) => {
     if (!e || e.hidden) return false;
-    const cs = getComputedStyle(e);
-    return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05;
-  };
-  setInterval(() => {
-    try {
-      const on = !document.body.classList.contains("uiedit") && (typeof paused !== "undefined" && paused && mode !== "menu" || MENUS.some((id) => shown(document.getElementById(id))));
-      if (document.body.classList.contains("inmenu") !== on) document.body.classList.toggle("inmenu", on);
-    } catch {
+    for (let q = e; q && q !== document.body; q = q.parentElement) {
+      if (q.hidden) return false;
+      const cs = getComputedStyle(q);
+      if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity < 0.2) return false;
     }
+    const r = e.getBoundingClientRect();
+    const vw = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)), vh = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    return vw * vh > W0() * frac;
+  };
+  const isUp = (e) => onScreen(e, 0.05) && [...e.querySelectorAll("button")].some((b) => onScreen(b, 0));
+  let told = "";
+  setInterval(() => {
+    let why = "";
+    try {
+      if (!document.body.classList.contains("uiedit") && (mode === "world" || mode === "story")) {
+        const pz = document.getElementById("pause");
+        if (paused && pz && onScreen(pz, 0.05)) why = "pause";
+        else if (W2.hboxOn) why = "hbox";
+        else if (garage && garage.shop) why = "workshop";
+        else why = MENUS.find((id) => isUp(document.getElementById(id))) || "";
+      }
+    } catch {
+      why = "";
+    }
+    if (why && why !== told) console.info("[overpass] buttons hidden for menu:", why);
+    told = why;
+    if (document.body.classList.contains("inmenu") !== !!why) document.body.classList.toggle("inmenu", !!why);
   }, 150);
   const GAME = /^(Key[A-Z]|Arrow|Space|Shift|Digit|Enter|Tab)/;
   addEventListener("keydown", (e) => {
