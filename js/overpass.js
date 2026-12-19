@@ -1988,6 +1988,17 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   } catch (e) {
     console.warn("car finish", e);
   }
+  /* motorbikes used to come with a built-in dark stand-in rider: the real 3D people ride them now, so take it off entirely */
+  if (CUR === "bike" || CUR === "apex") {
+    const rid = [];
+    body.traverse((o) => {
+      if (o.userData && o.userData.rider) rid.push(o);
+    });
+    for (const o of rid) {
+      if (o.parent) o.parent.remove(o);
+      if (o.geometry) o.geometry.dispose();
+    }
+  }
   body.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
@@ -62973,7 +62984,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19t";
+var GAME_VER = "2026.12.19u";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
