@@ -20905,6 +20905,136 @@ function gamazonEntrance() {
   g.add(sign(gamazonSign(), 6.6, 1.65, 0, 3.6, 0.33));
   return g;
 }
+/* ---------- arcades (OpenStreetMap leisure=amusement_arcade, and the big chains): a neon front, and inside, rows of cabinets
+   with glowing screens, a claw machine, air hockey and a snack bar ---------- */
+function arcadeSign(name) {
+  const nm = String(name || "ARCADE").toUpperCase().slice(0, 22);
+  return signTex("arcade:sign:" + nm, (x, W3, H3) => {
+    x.fillStyle = "#12071f";
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "#ff2bd6";
+    x.lineWidth = 6;
+    x.strokeRect(6, 6, W3 - 12, H3 - 12);
+    x.strokeStyle = "#22e6ff";
+    x.lineWidth = 3;
+    x.strokeRect(14, 14, W3 - 28, H3 - 28);
+    x.fillStyle = "#fff36b";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    fitText(x, nm, W3 - 120, H3 * 0.5, void 0, 900);
+    x.shadowColor = "#ff2bd6";
+    x.shadowBlur = 14;
+    x.fillText(nm, W3 / 2, H3 * 0.44);
+    x.shadowBlur = 0;
+    x.fillStyle = "#22e6ff";
+    fitText(x, "GAMES · PRIZES · SNACKS", W3 - 160, H3 * 0.16, void 0, 800);
+    x.fillText("GAMES · PRIZES · SNACKS", W3 / 2, H3 * 0.8);
+    /* little joysticks either side */
+    for (const cx of [44, W3 - 44]) {
+      x.fillStyle = "#ff2bd6";
+      x.fillRect(cx - 4, H3 / 2 - 4, 8, 26);
+      x.beginPath();
+      x.arc(cx, H3 / 2 - 8, 11, 0, 7);
+      x.fill();
+    }
+  }, 512, 128);
+}
+var ARC_COLS = ["#ff2bd6", "#22e6ff", "#fff36b", "#7cff4f", "#ff6b2b", "#9d6bff"];
+function arcadeEntrance(name) {
+  const A = Acc();
+  box2(A, "solid", 10, 4.8, 0.3, 0, 2.4, 0.15, "#1a0f2e");
+  box2(A, "glow", 10.1, 0.14, 0.34, 0, 4.72, 0.17, "#ff2bd6");
+  box2(A, "glow", 10.1, 0.1, 0.34, 0, 0.06, 0.17, "#22e6ff");
+  box2(A, "glow", 1.8, 2.4, 0.06, 0, 1.2, 0.33, "#14181f");
+  roomPane2(A, "tech", 1.8, 2.4, 0, 1.2, 0.365, 0, "#ff2bd6", 0.02, 1.6);
+  for (const x of [-0.95, 0.95]) box2(A, "glow", 0.1, 2.5, 0.14, x, 1.25, 0.36, "#22e6ff");
+  box2(A, "glow", 2.1, 0.12, 0.14, 0, 2.5, 0.36, "#22e6ff");
+  for (const x of [-3.4, 3.4]) {
+    box2(A, "glow", 2.6, 1.7, 0.05, x, 1.55, 0.32, "#14181f");
+    roomPane2(A, "tech", 2.6, 1.7, x, 1.55, 0.35, 0, "#ff2bd6", 0.7, 1.4);
+    box2(A, "solid", 2.8, 0.1, 0.2, x, 0.65, 0.38, "#2a1640");
+    /* a cabinet silhouette glowing in each window */
+    box2(A, "glow", 0.5, 0.36, 0.02, x + 0.6, 1.75, 0.3, ARC_COLS[(x > 0 ? 1 : 3)]);
+  }
+  const g = build(A);
+  g.add(sign(arcadeSign(name), 6.6, 1.65, 0, 3.6, 0.33));
+  return g;
+}
+function arcadeInterior(name) {
+  const W3 = 16, D = 18, H3 = 4.2, A = Acc(), walls2 = [], spots2 = [], shops = [], cabStand = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  /* dark floor with the classic neon-confetti carpet, black ceiling with strip lights */
+  box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, "#120a22");
+  for (let i = 0; i < 160; i++) {
+    const hx = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1, hz = (Math.sin(i * 78.233) * 12345.678 % 1 + 1) % 1;
+    box2(A, "glow", 0.18, 4e-3, 0.06, -W3 / 2 + 0.4 + hx * (W3 - 0.8), 3e-3, -0.4 - hz * (D - 0.8), ARC_COLS[i % ARC_COLS.length]);
+  }
+  box2(A, "solid", W3, 0.3, D, 0, H3 + 0.15, -D / 2, "#0b0712");
+  for (let z = -3; z > -D + 1; z -= 4) box2(A, "glow", W3 - 2, 0.04, 0.08, 0, H3 - 0.02, z, ARC_COLS[(-z | 0) % ARC_COLS.length]);
+  box2(A, "solid", (W3 - 2) / 2, H3, 0.4, -(W3 + 2) / 4, H3 / 2, 0.2, "#1a0f2e");
+  box2(A, "solid", (W3 - 2) / 2, H3, 0.4, (W3 + 2) / 4, H3 / 2, 0.2, "#1a0f2e");
+  box2(A, "solid", 2, H3 - 2.4, 0.4, 0, 2.4 + (H3 - 2.4) / 2, 0.2, "#1a0f2e");
+  box2(A, "glow", 2, 2.4, 0.05, 0, 1.2, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 2, 2.4, 0, 1.2, -0.01, Math.PI, "#ffffff", 0.02, 1.8);
+  for (const x of [-3.4, 3.4]) {
+    box2(A, "solid", 2.8, 1.9, 0.04, x, 1.55, -0.01, "#2a1640");
+    roomPane2(A, "out", 2.6, 1.7, x, 1.55, -0.04, Math.PI, "#ffffff", 0.7, 1);
+  }
+  for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#160c28");
+  box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#160c28");
+  for (const sx of [-1, 1]) box2(A, "glow", 0.04, 0.08, D - 1, sx * (W3 / 2 - 0.02), 3.2, -D / 2, sx > 0 ? "#ff2bd6" : "#22e6ff");
+  /* a cabinet: body, marquee, glowing screen, control panel with a stick and buttons */
+  const cab = (x, z, ry, k) => {
+    const c = Math.cos(ry), sn = Math.sin(ry), P = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
+    const col = ARC_COLS[k % ARC_COLS.length];
+    const at = (w2, h, d, dx, y, dz, m, colr) => {
+      const [px, pz] = P(dx, dz);
+      box2(A, m, ry === 0 || Math.abs(ry) === Math.PI ? w2 : d, h, ry === 0 || Math.abs(ry) === Math.PI ? d : w2, px, y, pz, colr);
+    };
+    at(0.72, 1.85, 0.75, 0, 0.925, 0, "solid", "#1b1b22");
+    at(0.74, 0.22, 0.2, 0, 1.75, 0.3, "glow", col);
+    at(0.56, 0.44, 0.03, 0, 1.36, 0.36, "glow", ["#0b2a5a", "#3a0b4a", "#0b4a2a", "#4a2a0b"][k % 4]);
+    at(0.74, 0.07, 0.34, 0, 0.98, 0.5, "solid", "#26262e");
+    at(0.03, 0.1, 0.03, -0.16, 1.06, 0.52, "solid", "#d23");
+    for (let b = 0; b < 3; b++) at(0.05, 0.02, 0.05, 0.04 + b * 0.09, 1.025, 0.5, "glow", ARC_COLS[(k + b + 1) % ARC_COLS.length]);
+    at(0.76, 0.12, 0.77, 0, 0.06, 0, "glow", col);
+    cabStand.push(P(0, 0.85));
+  };
+  let k = 0;
+  /* two rows of cabinets down each side wall, facing in */
+  for (const side of [-1, 1]) for (let z = -3.5; z > -D + 3.5; z -= 1.05) {
+    cab(side * (W3 / 2 - 0.6), z, side > 0 ? -Math.PI / 2 : Math.PI / 2, k++);
+    wall(side * (W3 / 2 - 0.6), z, 0.8, 0.8);
+  }
+  /* back-to-back cabinets down the middle */
+  for (let z = -6; z > -D + 5; z -= 1.05) for (const s2 of [-1, 1]) {
+    cab(s2 * 0.42, z, s2 > 0 ? Math.PI / 2 : -Math.PI / 2, k++);
+  }
+  wall(0, -6 - (Math.floor((D - 11) / 1.05) * 1.05) / 2, 1.7, Math.floor((D - 11) / 1.05) * 1.05 + 1);
+  /* claw machine near the door, glass box with prizes */
+  box2(A, "solid", 1.1, 0.9, 1.1, -4.6, 0.45, -2.2, "#ff2bd6");
+  box2(A, "glow", 1.04, 1.1, 1.04, -4.6, 1.45, -2.2, "#bfe9ff");
+  for (let i = 0; i < 9; i++) box2(A, "glow", 0.2, 0.2, 0.2, -4.6 - 0.3 + i % 3 * 0.3, 1.0, -2.2 - 0.3 + Math.floor(i / 3) * 0.3, ARC_COLS[i % ARC_COLS.length]);
+  box2(A, "solid", 0.06, 0.3, 0.06, -4.6, 1.85, -2.2, "#c9ced4");
+  box2(A, "solid", 1.14, 0.12, 1.14, -4.6, 2.06, -2.2, "#22e6ff");
+  wall(-4.6, -2.2, 1.1, 1.1);
+  /* air hockey */
+  box2(A, "solid", 1.2, 0.8, 2.2, 3.6, 0.4, -4.2, "#1b1b22");
+  box2(A, "glow", 1.1, 0.03, 2.1, 3.6, 0.815, -4.2, "#e8f6ff");
+  box2(A, "glow", 1.1, 6e-3, 0.03, 3.6, 0.835, -4.2, "#ff2b2b");
+  wall(3.6, -4.2, 1.2, 2.2);
+  /* the snack bar at the back */
+  box2(A, "solid", 5, 1.05, 0.8, 0, 0.52, -D + 1.2, "#2a1640");
+  box2(A, "glow", 5.05, 0.05, 0.85, 0, 1.06, -D + 1.2, "#22e6ff");
+  wall(0, -D + 1.2, 5, 0.8);
+  shops.push({ id: "arcplay", name: "Cabinets", side: -1, z: -8, bg: "#1a0f2e", fg: "#ffffff", acc: "#ff2bd6", stand: [-(W3 / 2 - 2.1), -8], clerk: [-(W3 / 2 - 0.6), -8], face: Math.PI / 2 });
+  shops.push({ id: "arcplay", name: "Cabinets", side: 1, z: -11, bg: "#1a0f2e", fg: "#ffffff", acc: "#22e6ff", stand: [W3 / 2 - 2.1, -11], clerk: [W3 / 2 - 0.6, -11], face: -Math.PI / 2 });
+  shops.push({ id: "arcclaw", name: "Claw Machine", side: -1, z: -2.2, bg: "#ff2bd6", fg: "#ffffff", acc: "#22e6ff", stand: [-3.4, -2.2], clerk: [-4.6, -2.2], face: Math.PI / 2 });
+  shops.push({ id: "arcsnack", name: "Snack Bar", side: 0, z: -D + 1.2, bg: "#2a1640", fg: "#ffffff", acc: "#fff36b", stand: [0, -D + 2.4], clerk: [0, -D + 0.6], face: Math.PI });
+  spots2.push([-2.2, -5], [2.2, -9], [-2.2, -13], [2.2, -15], [1.5, -3]);
+  const g = build(A);
+  g.add(sign(arcadeSign(name), 5.2, 1.3, 0, 3.4, -D + 0.15));
+  return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, checkin: [], gate: null, doorIn: [0, -1.2], cabs: cabStand } };
+}
 var GZ_DEPTS = [
   ["gzcon", "Consoles", -1, -6],
   ["gzgames", "New Games", 1, -6],
@@ -24211,6 +24341,7 @@ function poiKind(t2) {
   if (/designer\s*outlet\s*krak/i.test((t2.name || "") + " " + (t2["name:en"] || "") + " " + (t2.brand || "")) && !(t2.shop && !/^(mall|outlet|department_store)$/.test(t2.shop)) && !t2.amenity) return "bougie";
   if (t2["brand:wikidata"] === "Q5272601" || /dick'?s\s+sporting/i.test((t2.brand || "") + " " + (t2.name || ""))) return "blicks";
   if (t2.shop === "cannabis") return "dispo";
+  if (t2.leisure === "amusement_arcade" || t2.amenity === "arcade" || /dave\s*(&|and)\s*buster|\bround\s*1\b|chuck\s*e\.?\s*cheese/i.test((t2.brand || "") + " " + (t2.name || "")) && !t2.highway && !t2.railway) return "arcade";
   if (t2.shop === "video_games" || t2["brand:wikidata"] === "Q202210" || t2.shop && /game\s*stop/i.test((t2.brand || "") + " " + (t2.name || ""))) return "gamazon";
   if (t2.shop && (t2["brand:wikidata"] === "Q533415" || /\bbest\s*buy\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "goodbuy";
   if (t2["brand:wikidata"] === "Q483551" || /wal-?\s*mart/i.test((t2.brand || "") + " " + (t2.name || ""))) return "mallmart";
@@ -37822,7 +37953,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"="video_games"](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -38797,7 +38928,7 @@ var World = class {
     /* GoodBuy (Best Buy): a walk-in electronics store through a door in its real building */
     if (!partial) try {
       for (const p0 of ways.pois || []) {
-        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon") continue;
+        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade") continue;
         const [x, z] = this.proj(p0.lat, p0.lon);
         if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE) continue;
         let bw = null;
@@ -38810,7 +38941,7 @@ var World = class {
           }
         }
         let poly, standalone = false;
-        const h = p0.kind === "dispo" || p0.kind === "gamazon" ? 6 : 22;
+        const h = p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
         else {
           /* not inside a mapped building: find open ground nearby for a small one of its own (never on a road or the tracks) */
@@ -38822,6 +38953,7 @@ var World = class {
         }
         if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, half: h }, "dispo");
         else if (p0.kind === "gamazon") this.placeMall(t2, { id: p0.key, poly, name: "Gamazon", area: 300, standalone, half: h }, "gamazon");
+        else if (p0.kind === "arcade") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Arcade", area: 300, standalone, half: h }, "arcade");
         else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3, standalone, half: h }, true);
       }
     } catch (e) {
@@ -39515,7 +39647,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -40490,7 +40622,7 @@ var World = class {
     let best = null;
     for (let i = 0; i < P.length; i++) {
       const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < (gb === "dispo" || gb === "gamazon" ? 7 : 14)) continue;
+      if (l < (gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 7 : 14)) continue;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
       if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
@@ -40503,14 +40635,14 @@ var World = class {
     }
     if (!best) return;
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
-    const ent = gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name);
+    const ent = gb === "arcade" ? arcadeEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : "#0a3d9c", roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : "#0a3d9c", roughness: 0.85 }));
       body.position.set(cx, y + H3 / 2 - 0.2, cz);
       body.rotation.y = yaw;
       body.castShadow = body.receiveShadow = true;
@@ -40535,12 +40667,12 @@ var World = class {
       } catch {
       }
       if (!solid) try {
-        const H3 = gb === "dispo" || gb === "gamazon" ? 5 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
+        const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 5 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
         const geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3, bevelEnabled: false });
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - 0.3, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb ? "#0a3d9c" : "#d8d2c6", roughness: 0.85 }));
+        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : "#d8d2c6", roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -40556,13 +40688,13 @@ var World = class {
         console.warn("[overpass] mall body", e);
       }
     }
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "arcade" ? arcadeInterior(M2.name) : gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = { walls: L.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y: fy };
-    const key2 = (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "arcade" ? M2.name || "Arcade" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
       key: key2,
       kind: "mall",
@@ -40576,7 +40708,7 @@ var World = class {
       airport: AL,
       mallI: I,
       roomG: I.group,
-      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : {},
+      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : {},
       shop: { room: true, x: 0, z: Z0 - L.D / 2, w: L.W, d: L.D, h: L.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: y + 0.05, doorDir: 0 }
     };
     this.pois.push(poi);
@@ -60563,7 +60695,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19e";
+var GAME_VER = "2026.12.19f";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -69009,13 +69141,16 @@ function dropLock(lost) {
 }
 function lockNearest(from) {
   if (mode !== "world" || paused || W2.spawning || !wfx) return false;
-  if (!myWeapon()) {
+  const fw = foot ? footWeapon() : null, onFoot = !!(fw && !fw.melee && !fw.bomb);
+  if (!myWeapon() && !onFoot) {
     toast("Fit a weapon first (Blick's Shooting Goods), then TARGET locks on to the nearest thing you can shoot", 3e3);
     return false;
   }
-  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), py = (player.y || 0) + 1, seen = /* @__PURE__ */ new Map();
+  /* on foot with a gun, lock from where you're standing and the way you're facing */
+  const src = onFoot ? foot : player, yw = onFoot ? foot.body ?? foot.yaw : player.yaw;
+  const fx = Math.sin(yw), fz = Math.cos(yw), py = (src.y || 0) + 1, seen = /* @__PURE__ */ new Map();
   for (const t2 of wfx.c.targets()) {
-    const dx = t2.x - player.x, dz = t2.z - player.z, d = Math.hypot(dx, dz, t2.y - py);
+    const dx = t2.x - src.x, dz = t2.z - src.z, d = Math.hypot(dx, dz, t2.y - py);
     if (d > 600 || d < 1.5) continue;
     const ahead = (dx * fx + dz * fz) / Math.max(1, Math.hypot(dx, dz)), sc2 = d * (ahead > 0 ? 1 : 1.6), k = lockKey(t2), o = seen.get(k);
     if (!o || sc2 < o.sc) seen.set(k, { t: t2, sc: sc2 });
@@ -77488,7 +77623,8 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && p.kind === "den") {
-  } else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
+  } else if (inside && p.kind === "mall" && p.arcade) hudMsg(`🕹️ ${String(p.name || "ARCADE").toUpperCase()} · WALK UP TO A CABINET, THE CLAW MACHINE OR THE SNACK BAR`, 3e3);
+  else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall" && p.dispo) hudMsg(`🍃 ${String(p.name || "DISPENSARY").toUpperCase()} · FLOWER, HASH, VAPES, EDIBLES · WALK UP TO A COUNTER`, 3e3);
   else if (inside && p.kind === "mall" && p.gb) hudMsg("GOODBUY · PHONES, COMPUTERS, TVS, GAMING, AUDIO · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall") hudMsg(`🛍️ ${String(p.name || "THE MALL").toUpperCase()} · SHOPS BOTH SIDES · FOOD COURT AT THE END`, 3e3);
@@ -79264,7 +79400,7 @@ function aimHands(id, T3) {
 }
 var footAiming = () => {
   const w2 = footWeapon();
-  return !!(w2 && !w2.melee && (foot.gunT > 0 || !w2.bomb && !vr.presenting && (touchKeys.fAtk || keys.KeyJ || keys.Enter || performance.now() - (W2.footShotAt || 0) < 3500)));
+  return !!(w2 && !w2.melee && (foot.gunT > 0 || !w2.bomb && !vr.presenting && (foot.lockT || touchKeys.fAtk || keys.KeyJ || keys.Enter || performance.now() - (W2.footShotAt || 0) < 3500)));
 };
 var vrGun = null;
 var _vgQ = new THREE76.Quaternion();
@@ -79608,8 +79744,39 @@ function footBody(dt) {
     myWalker.vr = false;
     d.view(false, false);
   }
+  /* a target locked with a gun in your hand: turn to face it and raise the gun at it (up or down to its height) */
+  let aimPitch = 0;
+  {
+    const w2 = footWeapon();
+    let LK = null;
+    try {
+      LK = W2.lock && w2 && !w2.melee && !w2.bomb && !food.held && !foot.anim && !W2.sitP && !W2.showerP ? lockNow() : null;
+    } catch {
+    }
+    foot.lockT = LK && LK.p ? LK.p : null;
+    if (foot.lockT) {
+      const T3 = foot.lockT, dx = T3.x - foot.x, dz = T3.z - foot.z, hd = Math.hypot(dx, dz);
+      if (hd > 0.5) {
+        const want2 = Math.atan2(dx, dz), cur = foot.body ?? foot.yaw;
+        let dd = want2 - cur;
+        dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+        foot.body = cur + dd * Math.min(1, dt * 10);
+        aimPitch = Math.max(-0.9, Math.min(0.9, Math.atan2((T3.y ?? foot.y + 1.3) - (foot.y + foot.jy + 1.4), hd)));
+      }
+    }
+  }
   const h = foot.body ?? foot.yaw;
   const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, footAiming() ? footWeapon().id : false);
+  if (aimPitch && footAiming() && !foot.mel) {
+    /* tilt both hands up or down about the shoulders */
+    const c = Math.cos(aimPitch), sn = Math.sin(aimPitch);
+    for (const v of _wa2) {
+      const y = v.y + 0.24, z = v.z;
+      v.y = y * c + z * sn - 0.24;
+      v.z = -y * sn + z * c;
+    }
+    d.setArms(_wa2);
+  }
   if (foot.sneak && !foot.mel && !footAiming() && (foot.crouch || 0) > 0.05) {
     const k = Math.min(1, foot.crouch / 0.42), a = Math.sin(foot.ph) * 0.07 * Math.min(1, foot.sp / 1.1);
     _wa2[0].lerp(_fk2.set(-0.26, -0.62, 0.3 - a), k);
@@ -79689,6 +79856,7 @@ function footBody(dt) {
     d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
   }
   if (W2.sitP) sitPose(d);
+  if (bongAnim) bongPose(d);
   if (W2.showerP) d.g.visible = false;
 }
 BS("68 Wicdonalds");
@@ -80473,6 +80641,7 @@ function shopOpen() {
     if (lookoutBehind()) return knifeTakedown();
     if (flatStairsHere()) return flatStairsGo();
     if (casinoSpot()) return casinoPlay(casinoSpot().k);
+    if (W2.sitP && bongHere()) return bongHit();
     if (W2.sitP) return sitEnd();
     if (W2.showerP) return showerEnd();
     if (W2.swingP) return swingEnd();
@@ -80714,7 +80883,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -89571,6 +89740,18 @@ var saveBong = () => {
 var BONG_HITS = 8;
 var bongMeshes = /* @__PURE__ */ new Map();
 var bongAnim = null;
+var _bgA = new THREE76.Vector3(), _bgB = new THREE76.Vector3(), _bgC = new THREE76.Vector3();
+/* the arms for a bong hit: reach for it, both hands on it as it comes up to your face, and back down */
+function bongPose(d) {
+  const A = bongAnim;
+  if (!A || A.reach == null || vr.presenting) return;
+  const r = A.reach, u = A.up || 0, low = W2.sitP ? -0.66 : -0.6;
+  _fk2.set(0.08, low + (-0.26 - low) * u, 0.44 - 0.2 * u);
+  _wa2[1].lerp(_fk2, r);
+  _fk2.set(-0.06, low - 0.05 + (-0.42 - low + 0.05) * u, 0.42 - 0.14 * u);
+  _wa2[0].lerp(_fk2, r * Math.max(0.35, u));
+  d.setArms(_wa2);
+}
 var bongSpotsT = 0;
 var bongSpotsC = [];
 function bongArrived() {
@@ -89632,10 +89813,12 @@ function bongModel() {
 }
 var bongNearest = () => {
   if (!garage || !garage.bongSpots || !foot) return null;
-  let best = null, bd = 1.35;
+  /* sitting on the sofa you can lean over to the coffee table */
+  let best = null, bd = W2.sitP ? 2.1 : 1.35;
+  const fy = W2.sitP ? W2.sitP.floor : foot.y;
   for (const s of bongSpotsC) {
     const d = Math.hypot(s.x - foot.x, s.z - foot.z);
-    if (d < bd && Math.abs(foot.y - s.floor) < 1) {
+    if (d < bd && Math.abs(fy - s.floor) < 1) {
       bd = d;
       best = s;
     }
@@ -90098,7 +90281,27 @@ function bongStep(dt) {
   const A = bongAnim;
   if (!A) return;
   A.t += dt;
-  const m = bongMeshes.get(A.s.key), U3 = m && m.userData, t2 = A.t;
+  /* pick it up (0-0.7 s), bring it to your face (to 1.2 s), the hit, then set it back down (3.4-4.0 s) */
+  const UP = 1.2, m = bongMeshes.get(A.s.key), U3 = m && m.userData, t2 = A.t - UP;
+  if (m && !vr.presenting && foot && myWalker && myWalker.d) {
+    const d = myWalker.d, h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h), T0 = A.t;
+    const P0 = _bgA.set(A.s.x, A.s.y, A.s.z), P1 = _bgB.set(foot.x + fx * 0.42, A.s.y + 0.18, foot.z + fz * 0.42);
+    if (d.head) d.head.getWorldPosition(_bgC);
+    else _bgC.set(foot.x, foot.y + 1.6, foot.z);
+    _bgC.x += fx * 0.2;
+    _bgC.z += fz * 0.2;
+    _bgC.y -= 0.5;
+    const e = (u) => u * u * (3 - 2 * u);
+    if (T0 < 0.25) A.held = 0;
+    else if (T0 < 0.7) m.position.lerpVectors(P0, P1, e((T0 - 0.25) / 0.45));
+    else if (T0 < UP) m.position.lerpVectors(P1, _bgC, e((T0 - 0.7) / (UP - 0.7)));
+    else if (T0 < UP + 2.2) m.position.copy(_bgC);
+    else if (T0 < UP + 2.8) m.position.lerpVectors(_bgC, P0, e((T0 - UP - 2.2) / 0.6));
+    const up = T0 < 0.25 || T0 > UP + 2.8 ? 0 : T0 < UP ? e(Math.min(1, (T0 - 0.25) / (UP - 0.25))) : T0 < UP + 2.2 ? 1 : 1 - e((T0 - UP - 2.2) / 0.6);
+    m.rotation.set(-0.25 * up, h + Math.PI, 0, "YXZ");
+    A.reach = T0 < 0.25 ? e(T0 / 0.25) : T0 > UP + 2.8 ? Math.max(0, 1 - (T0 - UP - 2.8) / 0.3) : 1;
+    A.up = up;
+  }
   if (U3) {
     U3.emberM.opacity = t2 < 2.4 ? 0.6 + 0.4 * Math.sin(t2 * 30) * Math.random() : Math.max(0, U3.emberM.opacity - dt * 2);
     const f = t2 < 2.2 ? Math.min(1, t2 / 2) : Math.max(0, 1 - (t2 - 2.2) / 0.35);
@@ -90142,6 +90345,7 @@ function bongStep(dt) {
   }
   if (t2 > 5) {
     bongAnim = null;
+    if (m) m.rotation.x = 0;
     W2.high = Math.min(360, (W2.high || 0) + 110);
     const left = A.s.friend ? 0 : bongStock(A.s.gid);
     if (A.s.friend) hudMsg(A.cough ? "😮‍💨 *COUGH COUGH* · THAT ONE HIT HARD" : `😶‍🌫️ NICE RIP · SAY THANKS TO ${String(A.s.who).toUpperCase()}`, 2600);
@@ -90844,6 +91048,10 @@ var AIR_MENU = {
   dvape: [{ id: "dcart", name: "Vape Cart", price: 90, kind: "dispo", icon: "💨", desc: "A few puffs, right now", dispo: { smoke: 90 } }, { id: "dpen", name: "Disposable Pen", price: 60, kind: "dispo", icon: "🖊️", desc: "Quick and easy", dispo: { smoke: 70 } }, { id: "doil", name: "THC Oil Tincture", price: 85, kind: "dispo", icon: "💧", desc: "A few drops under the tongue · kicks in after a bit", dispo: { edible: 110, delay: 25 } }],
   dedib: [{ id: "dgummy", name: "Gummies", price: 70, kind: "dispo", icon: "🍬", desc: "Kicks in about 45 seconds later · go easy", dispo: { edible: 150, delay: 45 } }, { id: "dbrownie", name: "Brownie", price: 80, kind: "dispo", icon: "🍫", desc: "Kicks in after a minute · strong", dispo: { edible: 200, delay: 60 } }, { id: "dpreroll", name: "Pre-roll", price: 45, kind: "dispo", icon: "🚬", desc: "Smoke it right here", dispo: { smoke: 80 } }],
   /* Gamazon */
+  /* the arcade: play a cabinet (opens the game full screen, ✕ EXIT to come back), the claw machine, snacks */
+  arcplay: HBOX_GAMES.map((G4) => ({ id: "arc_" + G4.id, name: G4.name + " · cabinet", price: 5, kind: "arcplay", game: G4.id, icon: "🕹️", desc: "One credit · " + G4.sub })),
+  arcclaw: [{ id: "arc_claw", name: "Claw Machine", price: 10, kind: "claw", icon: "🧸", desc: "Drop the claw and hope · plushies, sometimes a big one" }],
+  arcsnack: ["soda", "chips", { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }, { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }],
   gzcon: ["hbox", { id: "gz_ctrl", name: "Hbox Wireless Controller", price: 70, kind: "gadget", gadget: true, icon: "🎮", desc: "A spare one, for player two" }, { id: "gz_handheld", name: "Switcheroo Handheld", price: 450, kind: "gadget", gadget: true, icon: "🕹️", desc: "Play anywhere" }],
   gzgames: ["g_envirobear"],
   gzacc: [{ id: "gz_headset", name: "Gaming Headset", price: 120, kind: "gadget", gadget: true, icon: "🎧", desc: "With the glowing ear cups" }, { id: "gz_gold", name: "Hbox Gold · 12 months", price: 60, kind: "gadget", gadget: true, icon: "💳", desc: "Online play (you'll probably forget to cancel it)" }, { id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }],
@@ -90876,7 +91084,12 @@ function airAct() {
     return true;
   };
   for (const k of A.checkin) if (near(k.stand, 1.8)) return { ic: "✈️", label: "Book a flight", go: vr.presenting ? vrGo : bookOpen };
-  for (const S2 of A.shops) if (near(S2.stand, 2.4)) return { ic: "🛍️", label: "Shop at " + S2.name, go: vr.presenting ? vrGo : () => airShopOpen(S2) };
+  for (const S2 of A.shops) if (near(S2.stand, 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : "🛍️", label: (S2.id === "arcplay" ? "Play at the " : "Shop at ") + S2.name, go: vr.presenting ? vrGo : () => airShopOpen(S2) };
+  /* in an arcade, any cabinet you walk up to */
+  if (p.arcade && p.mallI && p.mallI.L.cabs) {
+    const S2 = A.shops.find((q) => q.id === "arcplay");
+    for (const q of p.mallI.L.cabs) if (S2 && near([q[0], q[1] - 2], 0.9)) return { ic: "🕹️", label: "Play this cabinet", go: vr.presenting ? vrGo : () => airShopOpen(S2) };
+  }
   if (A.gate && near(A.gate.stand, 2.6)) return { ic: "🛫", label: W2.ticket ? "Board your flight" : "Gate A1", go: boardStart };
   return null;
 }
@@ -90995,7 +91208,7 @@ function airShopOpen(S2) {
     hudMsg(`${it.icon} ${it.name.toUpperCase()} · ${it.price} PTS · X AGAIN NOW TO BUY`, 2600);
     return true;
   }
-  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
+  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).arcade ? (airOf() || {}).name || "Arcade" : (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
   airPanelShow(S2.name, `${roomK} · you have ${(wallet() | 0).toLocaleString()} pts${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
   return true;
 }
@@ -91009,6 +91222,35 @@ function gadgets() {
 }
 function airBuy(it) {
   if (!it) return "Sold out";
+  if (it.kind === "arcplay" || it.kind === "claw") {
+    if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+    pay(it.price);
+    if (it.kind === "arcplay") {
+      const G4 = HBOX_GAMES.find((g) => g.id === it.game);
+      if (!G4) return "Out of order";
+      if (vr.presenting) return "🕹️ Cabinets play on the flat screen · take off the headset to play";
+      setTimeout(() => {
+        try {
+          airPanelClose && airPanelClose();
+        } catch {
+        }
+        hboxOpen();
+        hboxPlay(G4);
+      }, 60);
+      return "🕹️ Credit in · " + G4.name;
+    }
+    const r = Math.random();
+    try {
+      Audio2.chime(r < 0.3 ? 5 : 1);
+    } catch {
+    }
+    if (r < 0.06) {
+      W2.score += 250;
+      return "🧸 THE BIG ONE! A giant plush (and $250 worth of tickets)";
+    }
+    if (r < 0.3) return "🧸 Got one! " + ["A little bear", "A rubber duck", "A tiny goose", "A blue alien", "A slice of pizza plush"][Math.floor(Math.random() * 5)];
+    return "😩 The claw slipped. So close.";
+  }
   if (it.kind === "hgame") return hboxGetGame(it);
   if (it.kind === "hbox") {
     if (hbox.own) return "You already have an Hbox under your TV";
@@ -92058,7 +92300,7 @@ function vrPointTargets() {
   } catch {
   }
   for (const s2 of bongSpotsC || []) if (Math.hypot(s2.x - fx, s2.z - fz) < 10 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y + 0.2, z: s2.z, r: 0.3, label: "🫧 TAKE A HIT", use: () => {
-    if (W2.sitP && Math.hypot(s2.x - foot.x, s2.z - foot.z) < 1.3) return bongHit();
+    if (W2.sitP && Math.hypot(s2.x - foot.x, s2.z - foot.z) < 2.1) return bongHit();
     W2.sitP = null;
     vrStandAt(s2.x, s2.z, s2.floor, 0.8);
     bongHit();
