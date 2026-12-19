@@ -21345,6 +21345,345 @@ function mallInterior(name, n) {
   };
 }
 
+/* ---------- walk-in interiors for the landmarks: one builder, a few kinds (church, castle hall, palace, tower lobby, arena,
+   museum, tomb, ruin, lodge, factory). Door at z = 0, the room runs to z = -D. Pews, thrones, sofas and stadium seats you can sit
+   on (L.seats), things to do (L.acts), and most have a gift shop (L.shops) ---------- */
+function lmInterior(kind, o = {}) {
+  const V2 = o.v || "", acc2 = o.acc || "#c8202e";
+  const SZ = { church: [22, 46, 16], castle: [22, 38, 9], palace: [24, 34, 8], tower: [16, 18, 6], arena: [56, 64, 20], museum: [20, 28, 6], tomb: [9, 32, 5], ruin: [30, 30, 14], lodge: [22, 24, 6], factory: [24, 30, 8] }[kind] || [20, 24, 6];
+  let [W3, D, H3] = SZ;
+  if (o.small) {
+    W3 *= 0.75;
+    D *= 0.7;
+    H3 *= 0.8;
+  }
+  const A = Acc(), walls2 = [], spots2 = [], shops = [], seats = [], acts = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  const wallC = o.wall || { church: "#d8d0bf", castle: "#b9ad97", palace: "#efe6d2", tower: "#e8e6e1", arena: "#9aa1a8", museum: "#ecebe6", tomb: "#c9ae7c", ruin: "#b8b09c", lodge: "#8a5e3b", factory: "#f2f2ee" }[kind];
+  const floorC = o.floor || { church: "#b9b1a2", castle: "#6e5a44", palace: "#e9e2d4", tower: "#cfcac2", arena: "#5c636b", museum: "#d9d4ca", tomb: "#b8995f", ruin: "#5f7d3c", lodge: "#6b4a2e", factory: "#c9ccd0" }[kind];
+  /* shell: floor, ceiling, walls, the door wall with its opening and a lit doorway */
+  box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, floorC);
+  if (kind === "ruin") box2(A, "glow", W3, 0.2, D, 0, H3 + 0.1, -D / 2, "#9cc4e8");
+  else box2(A, "solid", W3, 0.3, D, 0, H3 + 0.15, -D / 2, o.ceil || (kind === "lodge" ? "#5a3c24" : kind === "church" ? "#cfc6b0" : "#e9e5dc"));
+  for (const sx of [-1, 1]) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, wallC);
+  box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, wallC);
+  box2(A, "solid", (W3 - 3) / 2, H3, 0.4, -(W3 + 3) / 4, H3 / 2, 0.2, wallC);
+  box2(A, "solid", (W3 - 3) / 2, H3, 0.4, (W3 + 3) / 4, H3 / 2, 0.2, wallC);
+  box2(A, "solid", 3, H3 - 3, 0.4, 0, 3 + (H3 - 3) / 2, 0.2, wallC);
+  box2(A, "glow", 3, 3, 0.05, 0, 1.5, 0.02, "#fff3d6");
+  const gl = [];
+  const chand = (x, y, z, r = 1.2) => {
+    box2(A, "solid", 0.06, H3 - y, 0.06, x, y + (H3 - y) / 2, z, "#3a3026");
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2;
+      box2(A, "glow", 0.12, 0.3, 0.12, x + Math.sin(a) * r, y + 0.2, z + Math.cos(a) * r, "#ffe2a0");
+    }
+    cylY(A, "solid", r, 0.08, x, y, z, "#c9a24a", 16);
+  };
+  /* a gift shop counter just inside the door */
+  const giftShop = (id, name, bg = "#2b3a55", side = 1) => {
+    const x = side * (W3 / 2 - 2.2), z = -4;
+    box2(A, "solid", 1, 1.05, 3.4, x, 0.52, z, bg);
+    box2(A, "solid", 1.1, 0.06, 3.6, x, 1.08, z, "#efe9dd");
+    wall(x, z, 1, 3.4);
+    for (let i = 0; i < 4; i++) box2(A, "solid", 0.3, 0.3, 0.3, x, 1.27, z - 1.2 + i * 0.8, ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a"][i]);
+    box2(A, "solid", 0.2, 2.2, 3.4, side * (W3 / 2 - 0.15), 2.4, z, "#d8d2c6");
+    shops.push({ id, name, side, z, bg, fg: "#ffffff", acc: "#f2c14e", stand: [x - side * 1.7, z], clerk: [x + side * 1.2, z], face: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
+  };
+  const pew = (x0, x1, z) => {
+    const len = Math.abs(x1 - x0), cx = (x0 + x1) / 2;
+    box2(A, "solid", len, 0.08, 0.5, cx, 0.46, z, "#6b4426");
+    box2(A, "solid", len, 0.9, 0.12, cx, 0.75, z + 0.55, "#5a381f");
+    for (const ex of [x0, x1]) box2(A, "solid", 0.1, 0.9, 0.7, ex, 0.45, z + 0.2, "#4f311b");
+    wall(cx, z + 0.55, len, 0.2);
+    for (let s = 0.5; s < len; s += 1.1) seats.push([Math.min(x0, x1) + s, z, Math.PI, 0.48, Math.min(x0, x1) + s, z - 0.9]);
+  };
+  if (kind === "church") {
+    const aisle = 1.6, nRow = Math.floor((D - 16) / 2.2);
+    box2(A, "solid", aisle * 1.6, 0.02, D - 6, 0, 0.01, -D / 2 - 1, "#8c1c22");
+    for (let r = 0; r < nRow; r++) {
+      const z = -6 - r * 2.2;
+      pew(-aisle, -W3 / 2 + 3.4, z);
+      pew(aisle, W3 / 2 - 3.4, z);
+    }
+    /* columns and stained glass */
+    for (let z = -4; z > -D + 6; z -= 6) for (const sx of [-1, 1]) {
+      cylY(A, "solid", 0.45, H3, sx * (W3 / 2 - 2.4), H3 / 2, z, "#cbc2ae", 10);
+      wall(sx * (W3 / 2 - 2.4), z, 0.9, 0.9);
+      const cols = ["#3d6fd1", "#d13d3d", "#e8b04a", "#3fa35a", "#8a4fd1"], c = cols[(z / 6 | 0) + (sx > 0 ? 2 : 0) & 3];
+      box2(A, "glow", 0.06, 5, 1.8, sx * (W3 / 2 - 0.02), H3 * 0.55, z - 3, c);
+      box2(A, "glow", 0.06, 1.2, 1.2, sx * (W3 / 2 - 0.02), H3 * 0.55 + 3.2, z - 3, "#f2e28a");
+    }
+    /* chancel: steps, altar, the golden retable, candles */
+    box2(A, "solid", W3 - 2, 0.4, 7, 0, 0.2, -D + 3.5, "#d9d2c2");
+    box2(A, "solid", 3.4, 1.05, 1.2, 0, 0.92, -D + 4, "#efe9dd");
+    box2(A, "glow", 3.6, 0.1, 1.3, 0, 1.47, -D + 4, "#f6f1e3");
+    box2(A, "glow", Math.min(10, W3 - 6), Math.min(11, H3 - 3), 0.2, 0, 0.4 + Math.min(11, H3 - 3) / 2, -D + 0.2, o.gold || "#e2b53e");
+    box2(A, "solid", 0.3, 3.4, 0.3, 0, 3.6, -D + 0.5, "#4a3020");
+    box2(A, "solid", 1.8, 0.3, 0.3, 0, 4.4, -D + 0.5, "#4a3020");
+    wall(0, -D + 3.5, W3 - 2, 6.4);
+    for (const sx of [-1, 1]) {
+      box2(A, "solid", 0.12, 1.1, 0.12, sx * 1.3, 2, -D + 4, "#c9a24a");
+      box2(A, "glow", 0.08, 0.18, 0.08, sx * 1.3, 2.65, -D + 4, "#ffd66b");
+    }
+    /* the votive candle stand */
+    const cx = -W3 / 2 + 1.4, cz = -D + 9;
+    box2(A, "solid", 0.8, 0.9, 2.2, cx, 0.45, cz, "#3a2a1c");
+    wall(cx, cz, 0.8, 2.2);
+    for (let i = 0; i < 6; i++) box2(A, i % 2 ? "glow" : "solid", 0.1, 0.12, 0.1, cx, 0.98, cz - 0.9 + i * 0.36, i % 2 ? "#ffd66b" : "#f2ede4");
+    acts.push({ at: [cx + 1.4, cz], r: 1.6, ic: "🕯️", label: "Light a candle", act: "candle", spot: [cx, 0.98, cz] });
+    /* the organ over the door, a bell rope beside it */
+    for (let i = 0; i < 15; i++) cylY(A, "solid", 0.12, 2 + Math.abs(7 - i) * 0.25, -3.6 + i * 0.5, H3 - 4 + Math.abs(7 - i) * 0.12, -0.6, "#c9ced8", 8);
+    box2(A, "solid", 8, 0.3, 2.4, 0, H3 - 5.3, -1.4, "#5a381f");
+    box2(A, "solid", 0.05, H3 - 1.4, 0.05, W3 / 2 - 1, (H3 - 1.4) / 2 + 1.2, -1.2, "#b89a64");
+    box2(A, "solid", 0.14, 0.5, 0.14, W3 / 2 - 1, 1.2, -1.2, "#c8202e");
+    acts.push({ at: [W3 / 2 - 1.6, -1.6], r: 1.4, ic: "🔔", label: "Ring the bells", act: "bells" });
+    for (let z = -8; z > -D + 8; z -= 10) chand(0, H3 - 4, z, 1.6);
+    spots2.push([0, -4], [0, -D + 10], [-W3 / 2 + 1.4, -12], [W3 / 2 - 1.4, -20], [0, -D / 2]);
+    if (!o.noShop) giftShop("lmgift", "Gift shop", "#4a2a1a", 1);
+  } else if (kind === "castle" || kind === "palace") {
+    const pal = kind === "palace";
+    if (pal) for (let i = 0; i < W3 / 2; i++) for (let j = 0; j < D / 2; j++) if ((i + j) % 2) box2(A, "solid", 2, 0.01, 2, -W3 / 2 + 1 + i * 2, 0.005, -1 - j * 2, "#2b2b30");
+    box2(A, "solid", 3, 0.02, D - 6, 0, 0.015, -D / 2 - 2, acc2);
+    /* the throne on its dais */
+    box2(A, "solid", 7, 0.4, 4, 0, 0.2, -D + 2.4, pal ? "#e9e2d4" : "#5a4a3a");
+    box2(A, "solid", 1.4, 0.55, 1.1, 0, 0.67, -D + 2.2, "#c9a24a");
+    box2(A, "solid", 1.2, 0.12, 0.9, 0, 0.98, -D + 2.2, acc2);
+    box2(A, "solid", 1.4, 2.4, 0.2, 0, 1.6, -D + 1.6, "#c9a24a");
+    box2(A, "solid", 1, 1.6, 0.05, 0, 1.6, -D + 1.72, acc2);
+    put2(A, "solid", new THREE5.ConeGeometry(0.4, 0.6, 5), "#e8c14a", 0, 3.1, -D + 1.6);
+    seats.push([0, -D + 2.35, 0, 1.0, 0, -D + 4.8, "throne"]);
+    wall(0, -D + 1.6, 1.6, 0.4);
+    /* banners, tapestries, armour */
+    for (let z = -5; z > -D + 5; z -= 5) for (const sx of [-1, 1]) {
+      box2(A, "solid", 0.05, 3.6, 1.4, sx * (W3 / 2 - 0.05), H3 - 2.4, z, (z / 5 | 0) % 2 ? acc2 : o.acc2 || "#f2ede4");
+      if (!pal) {
+        cylY(A, "solid", 0.22, 1.2, sx * 2.4, 0.8, z, "#9aa1a8", 8);
+        cylY(A, "solid", 0.16, 0.4, sx * 2.4, 1.6, z, "#b9c0c6", 8);
+        wall(sx * 2.4, z, 0.6, 0.6);
+      } else {
+        box2(A, "glow", 0.05, 2.2, 1.8, sx * (W3 / 2 - 0.07), 3, z - 2.5, ["#7a5a3c", "#5a7a8c", "#8c6a4a", "#4a6a4a"][(z / 5 | 0) & 3]);
+        box2(A, "solid", 0.07, 2.5, 2.1, sx * (W3 / 2 - 0.1), 3, z - 2.5, "#c9a24a");
+      }
+    }
+    /* banquet table with chairs you can sit on */
+    const tx = W3 / 2 - 5, tz0 = -8, tz1 = -D + 9;
+    box2(A, "solid", 1.6, 0.08, tz0 - tz1, tx, 0.78, (tz0 + tz1) / 2, "#6b4426");
+    box2(A, "solid", 1.2, 0.74, tz0 - tz1 - 0.6, tx, 0.37, (tz0 + tz1) / 2, "#4f311b");
+    wall(tx, (tz0 + tz1) / 2, 1.6, tz0 - tz1);
+    for (let z = tz0 - 1; z > tz1 + 0.5; z -= 1.6) {
+      box2(A, "glow", 0.25, 0.04, 0.25, tx, 0.83, z, "#f2ede4");
+      for (const sd of [-1, 1]) {
+        box2(A, "solid", 0.5, 0.08, 0.5, tx + sd * 1.15, 0.48, z, "#6b4426");
+        box2(A, "solid", 0.08, 0.6, 0.5, tx + sd * 1.42, 0.8, z, "#5a381f");
+        seats.push([tx + sd * 1.1, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 0.48, tx + sd * 1.9, z]);
+      }
+    }
+    /* the fireplace */
+    if (!pal || V2 === "fire") {
+      const fz = -D / 2;
+      box2(A, "solid", 1, 3.4, 4.4, -W3 / 2 + 0.5, 1.7, fz, "#6d665a");
+      box2(A, "glow", 0.3, 1.1, 2.4, -W3 / 2 + 0.85, 0.7, fz, "#ff8a2a");
+      box2(A, "glow", 0.32, 0.6, 1.6, -W3 / 2 + 0.95, 0.5, fz, "#ffd06b");
+      wall(-W3 / 2 + 0.6, fz, 1.6, 4.4);
+      acts.push({ at: [-W3 / 2 + 2.2, fz], r: 1.6, ic: "🔥", label: "Warm up by the fire", act: "fire" });
+    }
+    if (V2 === "capitol") {
+      /* a legislature: curved rows of desks facing the speaker */
+      for (let r = 0; r < 3; r++) for (let k = -4; k <= 4; k++) {
+        const a = k * 0.2, rr = 7 + r * 2, x = -3 + Math.sin(a) * rr, z = -D + 6 + Math.cos(a) * rr;
+        if (x > tx - 2.6) continue;
+        box2(A, "solid", 1.2, 0.75, 0.6, x, 0.37, z - 0.4, "#6b4426", a);
+        seats.push([x, z + 0.25, Math.PI + a, 0.48, x, z + 1]);
+      }
+      acts.push({ at: [0, -D + 5.5], r: 1.6, ic: "🔨", label: "Bang the gavel", act: "gavel" });
+    }
+    for (let z = -6; z > -D + 4; z -= 9) chand(0, H3 - 2.4, z, pal ? 1.4 : 1.1);
+    spots2.push([0, -4], [-4, -10], [4, -D + 7], [-4, -D + 8], [0, -D / 2]);
+    if (!o.noShop) giftShop("lmgift", "Gift shop", "#4a2a1a", -1);
+  } else if (kind === "tower") {
+    box2(A, "solid", W3, 0.01, D, 0, 5e-3, -D / 2, "#bdb6aa");
+    for (const sx of [-1, 1]) {
+      box2(A, "solid", 2.4, 3, 0.15, sx * 2.6, 1.5, -D + 0.1, "#a9b0b8");
+      box2(A, "solid", 0.06, 3, 0.16, sx * 2.6, 1.5, -D + 0.12, "#5a6068");
+      box2(A, "glow", 0.4, 0.4, 0.05, sx * 2.6, 3.4, -D + 0.12, "#ffcf3a");
+      acts.push({ at: [sx * 2.6, -D + 1.4], r: 1.3, ic: "🛗", label: "Ride the lift to the top", act: "lift" });
+    }
+    /* framed photos and a scale model of the landmark on a plinth */
+    for (let z = -4; z > -D + 3; z -= 4) for (const sx of [-1, 1]) box2(A, "glow", 0.05, 1.6, 2.4, sx * (W3 / 2 - 0.03), 2.4, z, ["#8fb4d8", "#d8b48f", "#a8d88f", "#d88fa8"][(z / 4 | 0) & 3]);
+    box2(A, "solid", 2, 1, 2, 0, 0.5, -D / 2, "#3a3e46");
+    wall(0, -D / 2, 2, 2);
+    put2(A, "solid", new THREE5.ConeGeometry(0.6, 2.4, 4), o.model || "#c9c3b5", 0, 2.2, -D / 2, 0, Math.PI / 4, 0);
+    acts.push({ at: [0, -D / 2 + 1.6], r: 1.3, ic: "🔎", label: "Look at the model", act: "model" });
+    for (let z = -4; z > -D + 2; z -= 6) box2(A, "glow", 3, 0.06, 0.6, 0, H3 - 0.05, z, "#f6f9ff");
+    spots2.push([0, -3], [-4, -D + 4], [4, -6]);
+    if (!o.noShop) giftShop("lmgift", "Tickets & souvenirs", "#14305f", 1);
+  } else if (kind === "arena") {
+    /* the field / sand / stage, rings of seats climbing away from it */
+    const fw = W3 - 22, fd = D - 26, fzc = -D / 2 - 2;
+    box2(A, "glow", fw, 0.02, fd, 0, 0.02, fzc, V2 === "sand" ? "#d9c08a" : V2 === "stage" ? "#2a1a30" : "#3f8a3a");
+    if (!V2) {
+      box2(A, "glow", fw - 2, 0.03, 0.12, 0, 0.03, fzc, "#ffffff");
+      for (const sz of [-1, 1]) box2(A, "solid", 7.3, 2.4, 0.12, 0, 1.2, fzc + sz * (fd / 2 - 0.5), "#ffffff");
+    }
+    if (V2 === "stage") {
+      box2(A, "solid", fw - 6, 1.2, 8, 0, 0.6, fzc - fd / 2 + 4, "#1a1a1e");
+      for (let i = 0; i < 9; i++) box2(A, "glow", 0.4, 0.4, 0.4, -16 + i * 4, H3 - 3, fzc - fd / 2 + 6, ["#ff3b8a", "#3bd1ff", "#ffe03b"][i % 3]);
+      wall(0, fzc - fd / 2 + 4, fw - 6, 8);
+      acts.push({ at: [0, fzc - fd / 2 + 9], r: 2.4, ic: "🎤", label: "Take a bow", act: "bow" });
+    }
+    if (V2 === "sand") acts.push({ at: [0, fzc], r: 3, ic: "⚔️", label: "Salute the emperor", act: "salute" });
+    if (!V2) acts.push({ at: [0, fzc], r: 3, ic: "⚽", label: "Score a goal", act: "goal" });
+    for (let t2 = 0; t2 < 6; t2++) {
+      const y = 0.5 + t2 * 0.9, m = 1 + t2 * 1.7;
+      const fl2 = (fw + m * 2 - 4) / 2;
+      for (const [w2, d, x, z] of [[fw + m * 2, 1.6, 0, fzc - fd / 2 - m], [fl2, 1.6, -(2 + fl2 / 2), fzc + fd / 2 + m], [fl2, 1.6, 2 + fl2 / 2, fzc + fd / 2 + m], [1.6, fd + m * 2, -fw / 2 - m, fzc], [1.6, fd + m * 2, fw / 2 + m, fzc]]) {
+        box2(A, "solid", w2, 0.9, d, x, y - 0.45, z, t2 % 2 ? acc2 : "#e8e6e3");
+      }
+    }
+    for (const sx of [-1, 1]) wall(sx * (fw / 2 + 6), fzc, 11, fd + 22);
+    wall(0, fzc - fd / 2 - 6, fw + 22, 11);
+    for (const sx of [-1, 1]) wall(sx * (2 + (fw + 18) / 4), fzc + fd / 2 + 7.4, (fw + 18) / 2, 8.8);
+    for (let x = -fw / 2 + 1; x < fw / 2; x += 1.2) if (Math.abs(x) > 2.4) seats.push([x, fzc + fd / 2 + 1.1, Math.PI, 0.5, x, fzc + fd / 2 - 0.4]);
+    box2(A, "glow", 12, 4, 0.3, 0, H3 - 4, -D + 0.3, "#101418");
+    box2(A, "glow", 11, 0.8, 0.32, 0, H3 - 3, -D + 0.3, "#ffcf3a");
+    for (let k = 0; k < 4; k++) box2(A, "glow", 3, 0.6, 0.6, (k % 2 ? 1 : -1) * (W3 / 2 - 4), H3 - 1.5, k < 2 ? -6 : -D + 6, "#fff6c8");
+    spots2.push([0, -4], [-6, fzc], [6, fzc - 6], [0, fzc + 6], [-10, fzc + 4]);
+    if (!o.noShop) giftShop("lmgift", "Merch stand", "#c8202e", 1);
+  } else if (kind === "museum" || kind === "factory") {
+    if (kind === "museum") {
+      for (let z = -7; z > -D + 4; z -= 5) for (const sx of [-1, 1]) {
+        const x = sx * 4.5;
+        box2(A, "solid", 1.4, 1, 1.4, x, 0.5, z, "#3a3e46");
+        put2(A, "glass", new THREE5.BoxGeometry(1.3, 1.1, 1.3), "#ffffff", x, 1.55, z);
+        put2(A, "solid", (z / 5 | 0) % 2 ? new THREE5.SphereGeometry(0.35, 10, 8) : new THREE5.TorusKnotGeometry(0.22, 0.08, 40, 6), ["#c9a24a", "#8c4a2a", "#4a6a8c", "#c8202e"][(z / 5 | 0) + sx & 3], x, 1.5, z);
+        box2(A, "glow", 0.05, 1.4, 2.2, sx * (W3 / 2 - 0.03), 2.4, z, "#f2ede4");
+        wall(x, z, 1.4, 1.4);
+        acts.push({ at: [x - sx * 1.2, z], r: 1, ic: "🏺", label: "Read the label", act: "exhibit" });
+      }
+    }
+    if (V2 === "crane") {
+      /* the Gdańsk crane's treadwheels: two big ones you can walk in */
+      for (const sx of [-1, 1]) {
+        put2(A, "solid", new THREE5.TorusGeometry(2.9, 0.18, 6, 24), "#6b4a32", sx * 4, 3, -D / 2, 0, Math.PI / 2, 0);
+        for (let k = 0; k < 12; k++) {
+          const a = k / 12 * Math.PI * 2;
+          box2(A, "solid", 1.6, 0.1, 0.1, sx * 4, 3 + Math.sin(a) * 1.5, -D / 2 + Math.cos(a) * 1.5, "#4a3324", 0);
+        }
+        acts.push({ at: [sx * 4, -D / 2 + 3.4], r: 1.6, ic: "🛞", label: "Walk the treadwheel", act: "tread" });
+      }
+    }
+    if (kind === "factory") {
+      /* Ben & Jerry's: vats, a conveyor of pints, the tasting counter */
+      for (let i = 0; i < 4; i++) {
+        cylY(A, "solid", 1.2, 3, -W3 / 2 + 3, 1.5, -6 - i * 4, "#c9ced8", 16);
+        cylY(A, "solid", 1.25, 0.2, -W3 / 2 + 3, 3.1, -6 - i * 4, "#9aa3ad", 16);
+        wall(-W3 / 2 + 3, -6 - i * 4, 2.4, 2.4);
+      }
+      box2(A, "solid", 1, 0.9, D - 12, -2, 0.45, -D / 2 - 2, "#3a3e46");
+      wall(-2, -D / 2 - 2, 1, D - 12);
+      for (let z = -8; z > -D + 6; z -= 0.8) put2(A, "solid", new THREE5.CylinderGeometry(0.15, 0.13, 0.25, 8), ["#5b2a86", "#f2ede4", "#c8202e", "#3fa35a"][(-z * 1.25 | 0) & 3], -2, 1.03, z);
+      box2(A, "glow", 6, 1.6, 0.1, 4, 3.4, -D + 0.1, "#9ad1ff");
+      acts.push({ at: [W3 / 2 - 3, -D + 3], r: 1.8, ic: "🪦", label: "Visit the Flavor Graveyard", act: "graveyard" });
+      for (let i = 0; i < 5; i++) {
+        box2(A, "solid", 0.8, 1, 0.2, W3 / 2 - 6 + i * 1.1, 0.5, -D + 1.2, "#8a8a86");
+        box2(A, "solid", 0.8, 0.02, 0.6, W3 / 2 - 6 + i * 1.1, 0.01, -D + 1.8, "#4f7d35");
+      }
+      giftShop(o.shop || "bjscoop", o.shopName || "Scoop shop", "#5b2a86", 1);
+      for (const [cx, cz] of [[5, -12], [5, -17], [8, -12], [8, -17]]) {
+        cylY(A, "solid", 0.6, 0.05, cx, 0.75, cz, "#f2ede4", 12);
+        cylY(A, "solid", 0.06, 0.75, cx, 0.37, cz, "#5a636c", 6);
+        wall(cx, cz, 1.2, 1.2);
+        seats.push([cx + 1, cz, -Math.PI / 2, 0.46, cx + 1.7, cz]);
+        box2(A, "solid", 0.45, 0.46, 0.45, cx + 1, 0.23, cz, "#e8b04a");
+      }
+    }
+    if (V2 === "teddy") for (let i = 0; i < 10; i++) for (const sx of [-1, 1]) {
+      const z = -6 - i * 2;
+      box2(A, "solid", 1, 0.06, 1.6, sx * (W3 / 2 - 0.6), 1.2 + i % 3 * 0.9, z, "#d8d2c6");
+      put2(A, "solid", new THREE5.SphereGeometry(0.25, 8, 6), ["#8a5a32", "#e8c79a", "#ffffff", "#c8202e"][i & 3], sx * (W3 / 2 - 0.6), 1.5 + i % 3 * 0.9, z);
+    }
+    for (let z = -4; z > -D + 2; z -= 6) box2(A, "glow", 4, 0.06, 0.8, 0, H3 - 0.05, z, "#f6f9ff");
+    spots2.push([0, -4], [0, -D / 2], [-3, -D + 4], [3, -12]);
+    if (kind === "museum" && !o.noShop) giftShop(o.shop || "lmgift", o.shopName || "Museum shop", "#2b3a55", 1);
+  } else if (kind === "tomb") {
+    /* a narrow passage of torches, then the burial chamber */
+    for (let z = -3; z > -D + 9; z -= 4) for (const sx of [-1, 1]) {
+      box2(A, "solid", 0.12, 0.5, 0.12, sx * (W3 / 2 - 2.26), 2.2, z, "#4a3020");
+      box2(A, "glow", 0.18, 0.3, 0.18, sx * (W3 / 2 - 2.32), 2.6, z, "#ffa23a");
+      box2(A, "glow", 0.03, 1.4, 2.6, sx * (W3 / 2 - 2.21), 3.2, z - 2, "#a8865a");
+    }
+    for (const sx of [-1, 1]) wall(sx * (W3 / 2 - 1.2), -D / 2 + 5, 2, D - 14);
+    for (const sx of [-1, 1]) box2(A, "solid", 2, H3, D - 14, sx * (W3 / 2 - 1.2), H3 / 2, -D / 2 + 5, "#b89a64");
+    const sz = -D + 4;
+    box2(A, "solid", 1.4, 1.1, 2.6, 0, 0.55, sz, "#5a4d45");
+    box2(A, "solid", 1.5, 0.15, 2.7, 0, 1.17, sz, "#4a403a");
+    wall(0, sz, 1.4, 2.6);
+    acts.push({ at: [0, sz + 2], r: 1.6, ic: "⚱️", label: "Open the sarcophagus", act: "sarco" });
+    spots2.push([0, -D + 7]);
+  } else if (kind === "ruin") {
+    for (let k = 0; k < 14; k++) {
+      const x = k * 7.3 % (W3 - 8) - W3 / 2 + 4, z = -4 - k * 11.7 % (D - 8), h = 1 + k * 3.1 % 6;
+      box2(A, "solid", 2 + k % 3, h, 0.9 + k % 2, x, h / 2, z, k % 2 ? "#b8b09c" : "#a39a86", k * 0.7);
+      wall(x, z, 2.4, 2.4);
+    }
+    for (const sx of [-1, 1]) for (let z = -2; z > -D; z -= 3) box2(A, "solid", 0.3, 1.5 + Math.abs(Math.sin(z)) * 3, 2.4, sx * (W3 / 2 - 0.4), 2, z, "#3f6a35");
+    acts.push({ at: [0, -D / 2], r: 3, ic: "🪨", label: "Search the rubble", act: "rubble" });
+    spots2.push([0, -6], [-6, -D / 2], [6, -D + 6]);
+  } else if (kind === "lodge") {
+    for (let z = -1; z > -D; z -= 1.2) box2(A, "solid", W3, 0.25, 0.3, 0, H3 - 0.4, z, "#4a3020");
+    /* a big stone fireplace, sofas you can sink into, the bar */
+    box2(A, "solid", 4.6, H3, 1, 0, H3 / 2, -D + 0.5, "#8a8478");
+    box2(A, "glow", 2.4, 1.1, 0.2, 0, 0.8, -D + 1.05, "#ff8a2a");
+    wall(0, -D + 0.6, 4.6, 1.2);
+    acts.push({ at: [0, -D + 2.4], r: 1.6, ic: "🔥", label: "Warm up by the fire", act: "fire" });
+    put2(A, "solid", new THREE5.TorusGeometry(0.6, 0.06, 4, 10, Math.PI), "#e8dcc0", 0, 4.2, -D + 1.1);
+    for (const sx of [-1, 1]) {
+      box2(A, "solid", 2.6, 0.45, 0.9, sx * 3.2, 0.22, -D + 4.5, "#7a2e22", sx * 0.4);
+      box2(A, "solid", 2.6, 0.6, 0.25, sx * 3.4, 0.7, -D + 5, "#6a261c", sx * 0.4);
+      wall(sx * 3.2, -D + 4.5, 2.6, 1.1);
+      seats.push([sx * 3.2, -D + 4.3, Math.PI + sx * 0.4, 0.45, sx * 3.2, -D + 3.2, "sofa"]);
+    }
+    if (!o.noBar) {
+      box2(A, "solid", 1, 1.1, 7, W3 / 2 - 2.6, 0.55, -10, "#5a3c24");
+      box2(A, "solid", 1.2, 0.06, 7.2, W3 / 2 - 2.6, 1.12, -10, "#3a2616");
+      wall(W3 / 2 - 2.6, -10, 1, 7);
+      for (let i = 0; i < 8; i++) box2(A, "glow", 0.12, 0.3, 0.12, W3 / 2 - 0.4, 1.6 + i % 2 * 0.5, -13 + i * 0.8, ["#c87a2a", "#3fa35a", "#e8b04a"][i % 3]);
+      shops.push({ id: o.shop || "lodgebar", name: o.shopName || "The bar", side: 1, z: -10, bg: "#5a3c24", fg: "#ffffff", acc: "#e8b04a", stand: [W3 / 2 - 4.3, -10], clerk: [W3 / 2 - 1.4, -10], face: -Math.PI / 2 });
+    }
+    for (let k = 0; k < 3; k++) {
+      const x = -W3 / 2 + 3, z = -6 - k * 4;
+      cylY(A, "solid", 0.7, 0.05, x, 0.75, z, "#6b4426", 12);
+      cylY(A, "solid", 0.08, 0.75, x, 0.37, z, "#4a3020", 6);
+      wall(x, z, 1.4, 1.4);
+      seats.push([x + 1.1, z, -Math.PI / 2, 0.46, x + 1.8, z]);
+      box2(A, "solid", 0.45, 0.46, 0.45, x + 1.1, 0.23, z, "#7a2e22");
+    }
+    if (V2 === "barn") for (let i = 0; i < 6; i++) box2(A, "solid", 1.2, 0.8, 0.8, -W3 / 2 + 1, 0.4 + (i % 2) * 0.8, -D + 4 + i * 0.4, "#d9b45a");
+    for (let z = -5; z > -D + 3; z -= 7) chand(0, H3 - 1.6, z, 0.9);
+    spots2.push([0, -4], [-3, -D + 7], [3, -12]);
+  }
+  /* a name board by the door */
+  const g = build(A);
+  g.add(sign(textSign("lm:" + (o.name || kind), String(o.name || "").toUpperCase(), o.sub || "WELCOME", "#1d2433", "#ffffff", "#e8b04a"), Math.min(8, W3 - 4), 1.6, 0, Math.min(H3 - 1, 4.6), -0.25, Math.PI));
+  return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, acts, checkin: [], gate: null, doorIn: [0, -1.2] } };
+}
+/* where each landmark's door is and what's behind it */
+var LM_INSIDE = {
+  pkin: { k: "tower", model: "#cbbd9f" }, varso: { k: "tower", model: "#7f95a6" }, zamek: { k: "castle", acc: "#c8202e" }, wilanow: { k: "palace", acc: "#c8202e" }, lazienki: { k: "palace", small: 1 },
+  narodowy: { k: "arena", acc: "#c8202e" }, wawel: { k: "castle", acc: "#c8202e" }, wawelkat: { k: "church" }, mariacki: { k: "church", gold: "#e0b03a", ceil: "#2b3c7a" }, sukiennice: { k: "museum", shopName: "Amber & lace stalls" },
+  ratusz: { k: "tower", small: 1, model: "#9a4030" }, barbakan: { k: "ruin" }, malbork: { k: "castle", acc: "#1a1a1a", acc2: "#f2ede4" }, moszna: { k: "palace", v: "fire" }, ksiaz: { k: "palace" }, niedzica: { k: "castle", small: 1 },
+  ogrodzieniec: { k: "ruin" }, czocha: { k: "castle", acc: "#5b2a86" }, lancut: { k: "palace" }, kornik: { k: "palace", v: "fire" }, lublin: { k: "castle" }, krzyztopor: { k: "ruin" }, bobolice: { k: "castle", small: 1 },
+  jasnagora: { k: "church", gold: "#d9a92e" }, lichen: { k: "church", gold: "#f0c64a" }, gniezno: { k: "church" }, poznan: { k: "church" }, wroclaw: { k: "church" }, frombork: { k: "church" }, oliwa: { k: "church" }, mariackagd: { k: "church", gold: "#d0d0c8" },
+  zuraw: { k: "museum", v: "crane" }, krzywy: { k: "lodge", shop: "lodgebar", shopName: "Wonky bar" }, spodek: { k: "arena", v: "stage", acc: "#3a6fd1" }, hala: { k: "arena", v: "stage", acc: "#8c8c8c" }, skytower: { k: "tower", model: "#4f6f8a" },
+  eiffel: { k: "tower", model: "#6e5a45", door: [0, 0, 0, -1], deck: [0, 0, 16, 16, 57] }, khufu: { k: "tomb" }, khafre: { k: "tomb" }, menkaure: { k: "tomb" }, liberty: { k: "tower", small: 1, model: "#5f9e8a" }, bigben: { k: "palace", v: "capitol", acc: "#2f6b3a" },
+  colosseum: { k: "arena", v: "sand", acc: "#cdb592" }, taj: { k: "church", noShop: 0, gold: "#f4f1ea", floor: "#efe9dd", wall: "#f4f1ea" }, pisa: { k: "tower", small: 1, model: "#efe9dc" }, washington: { k: "tower", small: 1, model: "#e8e2d4" },
+  opera: { k: "arena", v: "stage", acc: "#8c1c22" }, gateway: { k: "tower", model: "#c9ced4", deck: [0, 0, 6, 14, 192] }, needle: { k: "tower", model: "#f2f0ea", deck: [0, 0, 28, 28, 164.6] }, arc: { k: "museum", small: 1 },
+  /* Vermont */
+  vtstate: { k: "palace", v: "capitol", acc: "#2f5d3a" }, bennington: { k: "tower", small: 1, model: "#8f8f8a" }, benjerry: { k: "factory" }, roundchurch: { k: "church", small: 1, gold: "#f4f1ea", noShop: 1 },
+  trapp: { k: "lodge", shop: "lodgebar", shopName: "von Trapp Bierhall" }, hildene: { k: "palace", small: 1, v: "fire" }, teddy: { k: "museum", v: "teddy", shop: "teddy", shopName: "Bear shop" }, stjoseph: { k: "church" },
+  farmbarn: { k: "lodge", v: "barn", shop: "cider", shopName: "Farm store" }, cider: { k: "lodge", v: "barn", shop: "cider", shopName: "Cider & donuts" }
+};
+
 // js/ride.js
 import * as THREE13 from "three";
 
@@ -37471,6 +37810,212 @@ var PL_LANDMARKS = [
   { id: "skytower", name: "Sky Tower, Wrocław", lat: 51.09450, lon: 17.01970, r: 30, rot: 0, match: /^Sky Tower$/i, build: skyTower }
 ];
 for (const L of PL_LANDMARKS) L.fact = PL_FACT[L.id] || "";
+/* ======================= Vermont ======================= */
+function vtState() {
+  const A = Acc2(), G = "#c9c6bd", G2 = "#b4b0a6", R = "#5a5f63";
+  /* granite Greek Revival: a long block, wings, a Doric portico, and the gilded dome with Ceres on top */
+  wing(A, 60, 26, 15, 0, 0, 0, G, R, 4);
+  for (const sx of [-1, 1]) wing(A, 18, 22, 12, sx * 36, 4, 0, G2, R, 3);
+  box7(A, 26, 2, 10, 0, 1, -18, G2);
+  for (let i = 0; i < 6; i++) cyl2(A, 0.95, 1.05, 12, -11 + i * 4.4, 8, -21.5, "#dcd8cf", 14);
+  box7(A, 26, 2.2, 10, 0, 15.1, -18, G);
+  gable(A, 10, 26.4, 4.4, 0, 16.2, -18, G, Math.PI / 2);
+  cyl2(A, 8.6, 8.6, 6, 0, 18.5, 2, G, 24);
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    cyl2(A, 0.45, 0.45, 6, Math.sin(a) * 8.9, 18.5, 2 + Math.cos(a) * 8.9, "#e2dfd6", 8);
+  }
+  dome(A, 8.4, 0, 21.5, 2, PLC.gold, 1.15);
+  cyl2(A, 1.4, 1.6, 2.4, 0, 32.4, 2, "#d9cdb0", 10);
+  /* Ceres, goddess of agriculture */
+  cyl2(A, 0.5, 0.8, 3.4, 0, 35.3, 2, "#c9b58e", 10);
+  ball(A, 0.45, 0, 37.4, 2, "#c9b58e");
+  beam(A, V(0.4, 36, 2), V(1.1, 37.6, 2.2), 0.18, "#c9b58e");
+  /* Ethan Allen out front */
+  box7(A, 2, 2.4, 2, -16, 1.2, -26, G2);
+  cyl2(A, 0.35, 0.5, 2.2, -16, 3.5, -26, "#d8d2c4", 8);
+  ball(A, 0.3, -16, 4.9, -26, "#d8d2c4");
+  return { group: build2(A), solid: [[0, 0, 60, 26, 21], [-36, 4, 18, 22, 16], [36, 4, 18, 22, 16], [0, -18, 26, 10, 18], [0, 2, 18, 18, 38]] };
+}
+function bennington() {
+  const A = Acc2(), S2 = "#8f8f8a";
+  /* a 93 m blue-grey dolomite obelisk with a little observation floor up top */
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const y0 = i * 86 / N, y1 = (i + 1) * 86 / N, w0 = 11 - y0 * 0.042, w1 = 11 - y1 * 0.042;
+    put3(A, new THREE32.CylinderGeometry(w1 * Math.SQRT1_2, w0 * Math.SQRT1_2, y1 - y0, 4).rotateY(Math.PI / 4), i % 2 ? S2 : "#878782", 0, (y0 + y1) / 2, 0);
+  }
+  pyr(A, 7.4, 7, 7.4, 0, 86, 0, "#7f7f7a");
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    box7(A, 0.9, 1.4, 0.2, Math.sin(a) * 3.8, 62, Math.cos(a) * 3.8, PLC.win, a);
+  }
+  box7(A, 3, 3.4, 0.3, 0, 1.7, -5.6, "#3b2a1c");
+  return { group: build2(A), solid: [[0, 0, 11, 11, 93]] };
+}
+function benjerry() {
+  const A = Acc2(), W3 = "#f3f1ea", glow = [];
+  /* the factory, its sky-blue trim, the little cow-spotted silo, and the Flavor Graveyard on the hill */
+  wing(A, 46, 22, 9, 0, 0, 0, W3, "#3b6fb0", 4);
+  box7(A, 46.4, 1, 22.4, 0, 8.6, 0, "#7ac6ef");
+  wing(A, 20, 14, 7, 30, 6, 0, "#eae4d6", "#3b6fb0", 3);
+  cyl2(A, 3.4, 3.4, 14, -28, 7, -4, W3, 16);
+  for (let k = 0; k < 9; k++) {
+    const a = k * 2.3, y = 2 + k * 1.4;
+    box7(A, 1.6, 1.2, 0.3, -28 + Math.sin(a) * 3.45, y, -4 + Math.cos(a) * 3.45, "#1d1d1f", a);
+  }
+  dome(A, 3.5, -28, 14, -4, "#3b6fb0");
+  /* a giant pint on the roof */
+  cyl2(A, 2.2, 1.9, 4, 0, 11, -6, "#5b2a86", 16);
+  cyl2(A, 2.25, 2.25, 0.5, 0, 13.2, -6, "#f2ede4", 16);
+  put3(glow, new THREE32.BoxGeometry(14, 2, 0.2), "#ffd34a", 0, 6.5, -11.3);
+  for (let i = 0; i < 12; i++) {
+    const x = -14 + i * 2.4, z = 26 + (i % 3) * 2;
+    box7(A, 1.2, 1.4, 0.3, x, 0.7, z, "#9a9a96");
+    ball(A, 0.6, x, 1.4, z, "#9a9a96", 0.5);
+  }
+  box7(A, 32, 0.8, 8, 0, 0.1, 28, "#5f7d3c");
+  return { group: build2(A, glow), solid: [[0, 0, 46, 22, 13], [30, 6, 20, 14, 10], [-28, -4, 7, 7, 17]] };
+}
+function roundChurch() {
+  const A = Acc2(), W3 = "#f4f1ea", glow = [];
+  /* 16 sides, 2 floors, and a belfry: built so the devil has no corner to hide in */
+  put3(A, new THREE32.CylinderGeometry(11, 11, 10, 16), W3, 0, 5, 0);
+  for (let k = 0; k < 16; k++) {
+    const a = (k + 0.5) / 16 * Math.PI * 2;
+    for (const y of [2.6, 7]) box7(A, 1.2, 2.2, 0.2, Math.sin(a) * 10.75, y, Math.cos(a) * 10.75, "#2f3440", a);
+  }
+  put3(A, new THREE32.ConeGeometry(12, 4, 16), "#7a7e82", 0, 12, 0);
+  box7(A, 4, 4, 4, 0, 15.5, 0, W3);
+  cyl2(A, 1.8, 1.8, 3, 0, 19, 0, W3, 8);
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    cyl2(A, 0.15, 0.15, 3, Math.sin(a) * 1.8, 19, Math.cos(a) * 1.8, "#e8e4da", 6);
+  }
+  dome(A, 1.9, 0, 20.5, 0, "#7a7e82", 1.2);
+  plCone(A, 0.1, 2.4, 0, 22.6, 0, PLC.gold, 4);
+  box7(A, 2.6, 3.4, 0.4, 0, 1.7, -10.9, "#3b2a1c");
+  return { group: build2(A, glow), ring: null, solid: [[0, 0, 20, 20, 14]] };
+}
+function trapp() {
+  const A = Acc2(), W3 = "#efe7d6", Wd = "#5a3a22", R = "#3f2a1c";
+  /* an Austrian chalet on a Vermont hill: white walls, dark balconies, steep roofs, flower boxes */
+  wing(A, 70, 18, 14, 0, 0, 0, W3, R, 8);
+  wing(A, 30, 16, 12, -30, 18, Math.PI / 2, W3, R, 7);
+  for (let f = 0; f < 3; f++) for (const sz of [-1, 1]) {
+    box7(A, 68, 0.3, 1.6, 0, 3.6 + f * 3.6, sz * 9.8, Wd);
+    for (let i = 0; i < 34; i++) box7(A, 0.12, 1, 0.12, -33.5 + i * 2, 4.2 + f * 3.6, sz * 10.5, Wd);
+    for (let i = 0; i < 11; i++) box7(A, 1.6, 0.35, 0.4, -30 + i * 6, 4.1 + f * 3.6, sz * 10.6, ["#c8202e", "#e8b04a", "#d13d8a"][i % 3]);
+  }
+  box7(A, 4, 16, 4, 20, 8, -6, W3);
+  helm(A, 2.2, 20, 16, -6, "#4b8574", 1.4);
+  return { group: build2(A), solid: [[0, 0, 70, 18, 22], [-30, 18, 16, 30, 19]] };
+}
+function hildene() {
+  const A = Acc2(), W3 = "#f4f1ea", R = "#3d4248";
+  /* Robert Todd Lincoln's Georgian Revival summer house, and the Pullman car Sunbeam on its siding */
+  wing(A, 40, 16, 10, 0, 0, 0, W3, R, 5);
+  for (let i = 0; i < 4; i++) cyl2(A, 0.5, 0.55, 8, -4.5 + i * 3, 4, -9.4, "#ffffff", 10);
+  box7(A, 12, 1.4, 3, 0, 8.7, -9, W3);
+  gable(A, 3, 12.4, 2.4, 0, 9.4, -9, W3, Math.PI / 2);
+  for (let i = 0; i < 8; i++) for (const sx of [-0.9, 0.9]) box7(A, 0.25, 2.2, 0.1, -17.5 + i * 5 + sx, 5.2, -8.1, "#2f5d3a");
+  for (const sx of [-1, 1]) box7(A, 1.6, 4, 1.6, sx * 12, 12, 2, "#b3ada3");
+  /* the Sunbeam */
+  box7(A, 22, 3.6, 3.2, 34, 2.4, 10, "#3a2216");
+  box7(A, 22.4, 0.5, 3.4, 34, 4.4, 10, "#2a1810");
+  for (let i = 0; i < 12; i++) box7(A, 0.8, 0.9, 0.1, 24 + i * 1.8, 3, 8.35, "#f2d38a");
+  for (const x of [26, 42]) for (const sz of [-1, 1]) cyl2(A, 0.5, 0.5, 0.2, x, 0.5, 10 + sz * 1.4, "#1a1a1a", 10);
+  box7(A, 30, 0.2, 2, 34, 0.1, 10, "#5a4a3a");
+  return { group: build2(A), solid: [[0, 0, 40, 16, 15], [34, 10, 22, 3.4, 4.6]] };
+}
+function teddy() {
+  const A = Acc2(), W3 = "#f1e6cf", Br = "#8a5a32";
+  /* the bear factory with a very large bear sitting outside */
+  wing(A, 44, 20, 9, 0, 0, 0, W3, "#c8202e", 5);
+  box7(A, 12, 1.6, 0.4, 0, 7.4, -10.3, "#c8202e");
+  const bx = -16, bz = -18;
+  ball(A, 3.4, bx, 3.4, bz, Br, 1.05);
+  ball(A, 2.4, bx, 8.4, bz, Br);
+  for (const sx of [-1, 1]) {
+    ball(A, 0.9, bx + sx * 1.8, 10.4, bz, Br);
+    ball(A, 1.2, bx + sx * 3.2, 4.6, bz - 1, Br, 1.4);
+    ball(A, 1.3, bx + sx * 1.8, 1.2, bz - 2.6, Br);
+    ball(A, 0.32, bx + sx * 0.8, 9, bz - 2.1, "#1a1a1a");
+  }
+  ball(A, 0.9, bx, 7.8, bz - 2.2, "#e8c79a");
+  ball(A, 0.32, bx, 8.2, bz - 3, "#1a1a1a");
+  box7(A, 3.4, 0.8, 0.6, bx, 6.3, bz - 1.9, "#c8202e");
+  return { group: build2(A), solid: [[0, 0, 44, 20, 14], [bx, bz, 7, 6, 12]] };
+}
+function farmBarn() {
+  const A = Acc2(), W3 = "#9a8a72", R = "#5a5f63";
+  /* Shelburne Farms' enormous 1888 barn round its courtyard, with its towers */
+  court(A, 110, 70, 16, 14, W3, R);
+  for (const [x, z] of [[-55, -35], [55, -35], [0, -35]]) {
+    sqTower(A, 10, 22, x, z, "#8a7a62", "pyr", R, 12);
+  }
+  roundTower(A, 6, 24, 55, 35, "#8a7a62", R, 10);
+  return { group: build2(A), solid: [[0, -27, 110, 16, 22], [0, 27, 110, 16, 22], [-47, 0, 16, 38, 22], [47, 0, 16, 38, 22]] };
+}
+function ciderMill() {
+  const A = Acc2(), Rd = "#a3322a", glow = [];
+  wing(A, 36, 18, 7, 0, 0, 0, Rd, "#3d4248", 6);
+  for (const sx of [-1, 1]) box7(A, 0.4, 6.8, 18.2, sx * 18, 3.4, 0, "#f2ede4");
+  /* the big wooden press wheel out front */
+  put3(A, new THREE32.TorusGeometry(2.4, 0.25, 6, 20), "#5a3a22", -10, 2.8, -10, 0, 0, 0);
+  for (let k = 0; k < 3; k++) put3(A, new THREE32.BoxGeometry(0.2, 4.6, 0.2), "#5a3a22", -10, 2.8, -10, 0, 0, k / 3 * Math.PI);
+  put3(glow, new THREE32.BoxGeometry(10, 1.4, 0.2), "#ffd34a", 4, 5, -9.2);
+  return { group: build2(A, glow), solid: [[0, 0, 36, 18, 13]] };
+}
+/* Champ, the lake monster of Lake Champlain: surfaces in Burlington Bay now and then */
+function champ() {
+  const A = Acc2(), G = "#3f5a3a";
+  for (let k = 0; k < 4; k++) put3(A, new THREE32.TorusGeometry(2.4 - k * 0.3, 0.9 - k * 0.12, 8, 16, Math.PI), G, -k * 6, 0, 0);
+  beam(A, V(4, 0, 0), V(7, 7, 0), 1.2, G);
+  beam(A, V(7, 7, 0), V(9.4, 8, 0), 0.9, G);
+  for (const sz of [-0.4, 0.4]) put3(A, new THREE32.SphereGeometry(0.22, 8, 6), "#ffeb6b", 9, 8.5, sz);
+  const g = build2(A), w2 = new THREE32.Group();
+  w2.add(g);
+  const kids = g.children;
+  for (const m of kids) m.onBeforeRender = () => {
+    const t2 = performance.now() / 1e3;
+    g.position.y = -6 + Math.max(0, Math.sin(t2 * 0.25)) * 6.5 + Math.sin(t2 * 1.3) * 0.3;
+    g.rotation.y = Math.sin(t2 * 0.07) * 0.8;
+  };
+  for (const m of kids) m.frustumCulled = false;
+  return { group: w2, solid: [] };
+}
+function stJoseph() {
+  const A = Acc2(), solid = church({ A, wall: "#d9cfb8", roof: "#4a4f55", len: 52, wid: 20, h: 18, trans: 0, top: "spire", topCol: "#4a4f55", th: 36, topH: 24 });
+  return { group: build2(A), solid };
+}
+var VT_FACT = {
+  vtstate: "The gold dome · Montpelier is the smallest state capital, and the only one without a McDonald's",
+  bennington: "306 ft · the tallest structure in Vermont",
+  benjerry: "Where the scoops began · pay your respects at the Flavor Graveyard",
+  roundchurch: "16 sides, built 1812–13 · so the devil has no corner to hide in",
+  trapp: "Yes, those von Trapps",
+  hildene: "Robert Todd Lincoln's summer home · Abe's son",
+  teddy: "Every bear has a birth certificate",
+  stjoseph: "A Burlington landmark",
+  farmbarn: "The Farm Barn · built 1888, still a working farm",
+  cider: "Cider donuts. That's the fact",
+  champ: "Champ! Lake Champlain's monster. Keep watching the water"
+};
+var VT_LANDMARKS = [
+  { id: "vtstate", name: "Vermont State House", lat: 44.26244, lon: -72.58047, r: 40, rot: 0, match: /Vermont State House/i, build: vtState },
+  { id: "bennington", name: "Bennington Battle Monument", lat: 42.88916, lon: -73.21563, r: 8, rot: 0, match: /Bennington Battle Monument/i, build: bennington },
+  { id: "benjerry", name: "Ben & Jerry's Factory", lat: 44.35420, lon: -72.74040, r: 30, rot: 0, match: /Ben (&|and) Jerry/i, build: benjerry },
+  { id: "roundchurch", name: "Old Round Church", lat: 44.39922, lon: -72.99901, r: 12, rot: 0, match: /Round Church/i, round: true, build: roundChurch },
+  { id: "trapp", name: "Trapp Family Lodge", lat: 44.46545, lon: -72.74523, r: 40, rot: 0, match: /Trapp Family Lodge/i, build: trapp },
+  { id: "hildene", name: "Hildene", lat: 43.14028, lon: -73.07944, r: 24, rot: 0, match: /Hildene/i, build: hildene },
+  { id: "teddy", name: "Vermont Teddy Bear Factory", lat: 44.35100, lon: -73.22700, r: 26, rot: 0, match: /Teddy Bear/i, build: teddy },
+  { id: "stjoseph", name: "Cathedral of St. Joseph, Burlington", lat: 44.48350, lon: -73.21400, r: 30, rot: 0, match: /Cathedral of (Saint|St\.?) Joseph|(Saint|St\.?) Joseph Co-?Cathedral/i, build: stJoseph },
+  { id: "farmbarn", name: "Shelburne Farms Farm Barn", lat: 44.40350, lon: -73.26830, r: 60, rot: 0, match: /^Farm Barn$/i, build: farmBarn },
+  { id: "cider", name: "Cold Hollow Cider Mill", lat: 44.38780, lon: -72.72900, r: 20, rot: 0, match: /Cold Hollow Cider/i, build: ciderMill },
+  { id: "champ", name: "Champ (Burlington Bay)", lat: 44.47600, lon: -73.23100, r: 1, rot: 0, build: champ }
+];
+for (const L of VT_LANDMARKS) L.fact = VT_FACT[L.id] || "";
 var LANDMARKS = [
   { id: "eiffel", name: "Eiffel Tower", lat: 48.85837, lon: 2.294481, r: 70, rot: 0.75, build: eiffel },
   { id: "khufu", name: "Great Pyramid of Giza", lat: 29.979235, lon: 31.134202, r: 125, rot: 0, build: () => pyramid(230, 139) },
@@ -37489,7 +38034,8 @@ var LANDMARKS = [
   { id: "needle", name: "Space Needle", lat: 47.620422, lon: -122.349358, r: 22, rot: 0, build: needle },
   { id: "stonehenge", name: "Stonehenge", lat: 51.178882, lon: -1.826215, r: 20, rot: 0, build: stonehenge },
   { id: "arc", name: "Arc de Triomphe", lat: 48.873792, lon: 2.295028, r: 25, rot: 0.6, build: arc },
-  ...PL_LANDMARKS
+  ...PL_LANDMARKS,
+  ...VT_LANDMARKS
 ];
 
 // js/world.js
@@ -41646,6 +42192,75 @@ var World = class {
       add2((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + 1, 6, M2.ring.h, Math.atan2(-(z1 - z0), x1 - x0));
     }
     (this.landmarksHere = this.landmarksHere || []).push({ id: L.id, name: L.name, fact: L.fact || "", x: q.x, z: q.z, tile: t2.key });
+    /* walk-in landmarks: a door on the front, the interior underneath, an observation deck on the towers */
+    const IN = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id], key2 = "lm:" + L.id;
+    if (IN && !this.poiKeys.has(key2)) try {
+      let dl = IN.door || null;
+      if (!dl && M2.ring) dl = [0, -(M2.ring.b + 3.2), 0, -1];
+      else if (!dl && M2.solid && M2.solid.length) {
+        const S0 = M2.solid[0];
+        dl = [S0[0], S0[1] - S0[3] / 2 - 0.2, 0, -1];
+      }
+      if (dl) {
+        const [dxw, dzw] = W22(dl[0], dl[1]), ox = dl[2] * c + dl[3] * s, oz = -dl[2] * s + dl[3] * c, yaw = Math.atan2(ox, oz), sn2 = Math.sin(yaw), c2 = Math.cos(yaw);
+        const gy = this.elev.at(dxw + ox * 1.6, dzw + oz * 1.6);
+        /* the door itself, with a lamp over it */
+        const dg = new THREE33.Group();
+        const dm = new THREE33.Mesh(new THREE33.BoxGeometry(2.6, 3.4, 0.3), new THREE33.MeshStandardMaterial({ color: "#3b2a1c", roughness: 0.7 }));
+        dm.position.set(0, 1.7, 0);
+        const fr = new THREE33.Mesh(new THREE33.BoxGeometry(3.2, 3.9, 0.2), new THREE33.MeshStandardMaterial({ color: "#c9b58e", roughness: 0.8 }));
+        fr.position.set(0, 1.95, -0.12);
+        const lp = new THREE33.Mesh(new THREE33.BoxGeometry(0.5, 0.35, 0.35), new THREE33.MeshBasicMaterial({ color: "#ffd98a", toneMapped: false }));
+        lp.position.set(0, 4.2, 0.1);
+        dg.add(fr, dm, lp);
+        dg.position.set(dxw, gy, dzw);
+        dg.rotation.y = yaw;
+        this.group.add(dg);
+        t2.meshes.push(dg);
+        const I = lmInterior(IN.k, { ...IN, name: L.name, sub: "WELCOME · EXIT BEHIND YOU" });
+        const idx = LANDMARKS.indexOf(L), fy = Math.min(base, gy) - 42 - idx % 5 * 13, Z0 = -2, shf = (qq) => [qq[0], qq[1] + Z0];
+        I.group.position.set(dxw + sn2 * Z0, fy, dzw + c2 * Z0);
+        I.group.rotation.y = yaw;
+        this.group.add(I.group);
+        t2.meshes.push(I.group);
+        const LL = I.L, AL = { walls: LL.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]), spots: LL.spots.map(shf), checkin: [], gate: null, shops: LL.shops.map((S2) => ({ ...S2, stand: shf(S2.stand), clerk: shf(S2.clerk) })), y: fy };
+        let lmTop = null;
+        if (IN.k === "tower") {
+          let tp = null;
+          for (const S2 of M2.solid || []) if (!tp || S2[4] > tp[4]) tp = S2;
+          if (IN.deck) tp = IN.deck;
+          if (tp) {
+            const [tx, tz] = W22(tp[0], tp[1]), hw = Math.min(tp[2], 14) / 2, hd = Math.min(tp[3], 14) / 2;
+            this.decks.push({ x: tx, z: tz, c, s, hw, hd, h: 0, base: base + tp[4], r: Math.max(hw, hd) + 1, tile: t2.key });
+            lmTop = { x: tx, z: tz, y: base + tp[4] };
+          }
+        }
+        const poi = {
+          key: key2,
+          kind: "mall",
+          lm: L.id,
+          lmKind: IN.k,
+          x: dxw,
+          z: dzw,
+          yaw,
+          y: gy,
+          r: 14,
+          tile: t2.key,
+          name: L.name,
+          airport: AL,
+          lmI: I,
+          lmTop,
+          lmFact: L.fact || "",
+          roomG: I.group,
+          shop: { room: true, x: 0, z: Z0 - LL.D / 2, w: LL.W, d: LL.D, h: LL.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: gy + 0.05, doorDir: 0 }
+        };
+        this.pois.push(poi);
+        this.poiKeys.add(key2);
+        (t2.poiKeys = t2.poiKeys || []).push(key2);
+      }
+    } catch (e) {
+      console.warn("[overpass] landmark inside", L.id, e);
+    }
   }
   // ---------- shopping malls: glass doors on the road side, a concourse of shops under the ground (walk in like the other places),
   // the shops' real names fetched from the map once it's built ----------
@@ -61830,7 +62445,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19h";
+var GAME_VER = "2026.12.19i";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -78758,7 +79373,8 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && p.kind === "den") {
-  } else if (inside && p.kind === "mall" && p.arcade) hudMsg(`🕹️ ${String(p.name || "ARCADE").toUpperCase()} · WALK UP TO A CABINET, THE CLAW MACHINE OR THE SNACK BAR`, 3e3);
+  } else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
+  else if (inside && p.kind === "mall" && p.arcade) hudMsg(`🕹️ ${String(p.name || "ARCADE").toUpperCase()} · WALK UP TO A CABINET, THE CLAW MACHINE OR THE SNACK BAR`, 3e3);
   else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall" && p.dispo) hudMsg(`🍃 ${String(p.name || "DISPENSARY").toUpperCase()} · FLOWER, HASH, VAPES, EDIBLES · WALK UP TO A COUNTER`, 3e3);
   else if (inside && p.kind === "mall" && p.gb) hudMsg("GOODBUY · PHONES, COMPUTERS, TVS, GAMING, AUDIO · WALK UP TO A COUNTER", 3e3);
@@ -84242,7 +84858,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -86897,6 +87513,7 @@ var PLACE_KINDS = [
   ["kclennys", "KC Lenny's", 1],
   ["mallmart", "Mall Mart", 1],
   ["wic", "Wicdonald's", 1],
+  ["landmark", "Landmarks", 1],
   ["casino", "Emerald Heights casinos", 1],
   ["bank", "Banks", 1],
   ["airport", "Airports", 1],
@@ -86975,7 +87592,12 @@ function placeNote(key2, kind, la, lo, name) {
 function placesFromWorld() {
   if (mode !== "world") return;
   let ch = false;
+  if (!placesFromWorld.lm) {
+    placesFromWorld.lm = true;
+    for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, "landmark", L.lat, L.lon, L.name) || ch;
+  }
   for (const p of world.pois) {
+    if (p.lm) continue;
     const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
     const [la, lo] = world.unproj(p.x, p.z);
@@ -86984,7 +87606,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -86995,6 +87617,7 @@ function placeIcon(kind) {
   return ic;
 }
 function placeLabel(kind, name) {
+  if (kind === "landmark") return "★ " + escapeHtml(name || "Landmark");
   if (kind === "mallmart" || name === "Mall Mart") return "Mall Mart";
   if (/^(Somdis|Bigle|Moonoco|Emerald Heights Casino)$/.test(name || "")) return name;
   const t2 = placeName[kind] || kind;
@@ -87422,7 +88045,7 @@ function drawMini() {
     for (const p of world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.lm ? "landmark" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       c.fillStyle = ic[0];
       c.beginPath();
       c.arc(a, b, 6.5, 0, 7);
@@ -92246,6 +92869,12 @@ var AIR_MENU = {
   gzgames: ["g_envirobear"],
   gzacc: [{ id: "gz_headset", name: "Gaming Headset", price: 120, kind: "gadget", gadget: true, icon: "🎧", desc: "With the glowing ear cups" }, { id: "gz_gold", name: "Hbox Gold · 12 months", price: 60, kind: "gadget", gadget: true, icon: "💳", desc: "Online play (you'll probably forget to cancel it)" }, { id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }],
   gzused: ["g_envirobear_used", { id: "gz_guide", name: "Strategy Guide", price: 25, kind: "gadget", gadget: true, icon: "📘", desc: "Every cave on the map, apparently" }],
+  /* landmark gift shops, Ben & Jerry's scoops, Vermont cider, lodge bars, bears */
+  lmgift: [{ id: "lm_postcard", name: "Postcard", price: 10, kind: "gadget", gadget: true, icon: "🖼️", desc: "Wish you were here" }, { id: "lm_magnet", name: "Fridge Magnet", price: 25, kind: "gadget", gadget: true, icon: "🧲", desc: "For the fridge at home" }, { id: "lm_globe", name: "Snow Globe", price: 60, kind: "gadget", gadget: true, icon: "🔮", desc: "Shake it" }, { id: "lm_mini", name: "Mini Replica", price: 120, kind: "gadget", gadget: true, icon: "🏛️", desc: "The landmark, pocket-sized" }, "water", { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }],
+  bjscoop: [{ id: "bj_cone", name: "Cherry Cone", price: 60, kind: "food", hp: 20, bites: 3, icon: "🍦", desc: "+20 health · cherries and fudge flakes" }, { id: "bj_pint", name: "Chunky Pint", price: 110, kind: "food", hp: 40, bites: 5, icon: "🍨", desc: "+40 health · banana, walnuts, fudge" }, { id: "bj_shake", name: "Fudge Shake", price: 90, kind: "drink", speed: 45, icon: "🥤", desc: "Brain freeze, then a bit faster" }, { id: "bj_tee", name: "Factory T-shirt", price: 140, kind: "gadget", gadget: true, icon: "👕", desc: "Tie-dye, obviously" }],
+  cider: [{ id: "vt_donut", name: "Cider Donut", price: 30, kind: "food", hp: 14, icon: "🍩", desc: "+14 health · warm, cinnamon sugar" }, { id: "vt_cider", name: "Hot Mulled Cider", price: 45, kind: "drink", speed: 40, icon: "🍎", desc: "Warms you up · a bit faster" }, { id: "vt_syrup", name: "Maple Syrup Jug", price: 90, kind: "gadget", gadget: true, icon: "🍁", desc: "Grade A amber" }, { id: "vt_cheddar", name: "Sharp Cheddar", price: 55, kind: "food", hp: 18, icon: "🧀", desc: "+18 health" }],
+  lodgebar: ["lager", "whiskey", { id: "vt_pretzel", name: "Bierhall Pretzel", price: 70, kind: "food", hp: 20, icon: "🥨", desc: "+20 health · with mustard" }, { id: "vt_strudel", name: "Apple Strudel", price: 80, kind: "food", hp: 24, icon: "🥧", desc: "+24 health" }],
+  teddy: [{ id: "vt_bear", name: "Teddy Bear", price: 150, kind: "gadget", gadget: true, icon: "🧸", desc: "Comes with a birth certificate" }, { id: "vt_bigbear", name: "Giant Teddy Bear", price: 600, kind: "gadget", gadget: true, icon: "🐻", desc: "Needs its own seat in the car" }, { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }],
   /* GoodBuy departments: gadgets are kept (the shop panel shows how many you own) */
   gbphones: [{ id: "gb_phone", name: "Pixelphone 9 Pro", price: 1800, kind: "gadget", gadget: true, icon: "📱", desc: "Unlocked · goes in your gadget drawer" }, { id: "gb_tablet", name: "SlateTab Air", price: 1100, kind: "gadget", gadget: true, icon: "📲", desc: "11-inch, cellular" }, { id: "gb_watch", name: "Smartwatch S", price: 650, kind: "gadget", gadget: true, icon: "⌚", desc: "Counts your steps around the city" }, { id: "gb_buds", name: "Wireless Earbuds", price: 280, kind: "gadget", gadget: true, icon: "🎧", desc: "Noise cancelling" }, { id: "gb_charger", name: "Fast Charger", price: 60, kind: "gadget", gadget: true, icon: "🔌", desc: "Fills your phone in no time" }],
   gbpc: [{ id: "gb_laptop", name: "Gaming Laptop 17\"", price: 2400, kind: "gadget", gadget: true, icon: "💻", desc: "RGB everything" }, { id: "gb_ultra", name: "UltraBook 14", price: 1500, kind: "gadget", gadget: true, icon: "💻", desc: "Thin and light" }, { id: "gb_keyb", name: "Mechanical Keyboard", price: 220, kind: "gadget", gadget: true, icon: "⌨️", desc: "Clicky blues" }, { id: "gb_mouse", name: "Gaming Mouse", price: 110, kind: "gadget", gadget: true, icon: "🖱️", desc: "26,000 DPI" }, { id: "gb_monitor", name: "27\" 240Hz Monitor", price: 650, kind: "gadget", gadget: true, icon: "🖥️", desc: "For the frames" }],
@@ -92281,7 +92910,126 @@ function airAct() {
     for (const q of p.mallI.L.cabs) if (S2 && near([q[0], q[1] - 2], 0.9)) return { ic: "🕹️", label: "Play this cabinet", go: vr.presenting ? vrGo : () => airShopOpen(S2) };
   }
   if (A.gate && near(A.gate.stand, 2.6)) return { ic: "🛫", label: W2.ticket ? "Board your flight" : "Gate A1", go: boardStart };
+  if (p.lmI) for (const a of p.lmI.L.acts) if (near([a.at[0], a.at[1] - 2], a.r || 1.4)) return { ic: a.ic, label: a.label, go: () => lmAct(p, a) };
   return null;
+}
+/* the things to do inside landmarks */
+var LM_FLAVORS = ["Wavy Gravy", "Holy Cannoli", "Fossil Fuel", "Rainforest Crunch", "Economic Crunch", "Dastardly Mash", "Bovinity Divinity", "Tuskegee Chunk", "Cool Britannia", "Peanuts! Popcorn!", "White Russian", "Oatmeal Cookie Chunk", "Makin' Whoopie Pie", "Sugar Plum", "Turtle Soup"];
+var LM_LABELS = ["A spoon, probably royal", "A very old shoe", "The crown jewels (replica, sorry)", "A coin from 1410", "Somebody's helmet", "A letter nobody could read", "The first ever souvenir", "A suspiciously modern phone charger", "A dragon scale (allegedly)"];
+function lmAct(p, a) {
+  const say = (t2, ms = 2600) => hudMsg(t2, ms), A2 = Audio2, now = performance.now();
+  if (a.cd && now < a.cd) return say("⏳ GIVE IT A MINUTE");
+  switch (a.act) {
+    case "candle": {
+      try {
+        const m = new THREE76.Mesh(new THREE76.BoxGeometry(0.08, 0.16, 0.08), new THREE76.MeshBasicMaterial({ color: "#ffd66b", toneMapped: false }));
+        a.n = (a.n || 0) + 1;
+        m.position.set(a.spot[0] + 0.15 * ((a.n % 3) - 1), a.spot[1] + 0.12, a.spot[2] - 1 + a.n * 0.37 % 2);
+        p.roomG.add(m);
+      } catch {
+      }
+      say("🕯️ YOU LIT A CANDLE");
+      break;
+    }
+    case "bells":
+      a.cd = now + 8e3;
+      for (let i = 0; i < 6; i++) setTimeout(() => {
+        try {
+          A2.chime(-14 + i % 2 * 5);
+        } catch {
+        }
+      }, i * 650);
+      say("🔔 DING · DONG · DING · DONG");
+      break;
+    case "fire":
+      say("🔥 TOASTY. YOU COULD STAY HERE ALL DAY");
+      break;
+    case "gavel":
+      try {
+        A2.thud(0.4);
+      } catch {
+      }
+      say("🔨 ORDER! ORDER IN THE HOUSE!");
+      break;
+    case "model":
+    case "exhibit":
+      say(a.act === "model" ? "🔎 " + (p.lmFact || p.name) : "🏺 " + LM_LABELS[Math.random() * LM_LABELS.length | 0].toUpperCase(), 4200);
+      break;
+    case "tread":
+      say("🛞 YOU WALK THE WHEEL · SOMEWHERE A SHIP'S MAST GOES UP");
+      break;
+    case "graveyard":
+      say("🪦 R.I.P. " + LM_FLAVORS[Math.random() * LM_FLAVORS.length | 0].toUpperCase() + " · GONE BUT NOT FORGOTTEN", 3600);
+      break;
+    case "goal":
+      try {
+        A2.chime(10);
+      } catch {
+      }
+      say("⚽ GOOOOOOOL! THE STADIUM GOES WILD");
+      break;
+    case "salute":
+      say("🏛️ AVE CAESAR! 👍 THE CROWD SPARES YOU");
+      break;
+    case "bow":
+      try {
+        A2.chime(12);
+      } catch {
+      }
+      say("👏 STANDING OVATION · ENCORE!");
+      break;
+    case "sarco": {
+      a.cd = now + 6e4;
+      const r = Math.random();
+      if (r < 0.25) {
+        const g = 500 + Math.round(Math.random() * 10) * 100;
+        W2.score = (W2.score || 0) + g;
+        say(`💰 GOLD! A PHARAOH'S STASH · +$${g}`, 3e3);
+      } else if (r < 0.45) say("🧟 THE MUMMY SITS UP. RUN.", 3e3);
+      else say("⚱️ EMPTY · ROBBED 4,000 YEARS AGO");
+      break;
+    }
+    case "rubble": {
+      a.cd = now + 3e4;
+      if (Math.random() < 0.3) {
+        const g = 50 + Math.round(Math.random() * 15) * 10;
+        W2.score = (W2.score || 0) + g;
+        say(`🪙 OLD COINS IN THE RUBBLE · +$${g}`);
+      } else say("🪨 JUST ROCKS. AND A VERY ANGRY BEETLE");
+      break;
+    }
+    case "lift": {
+      const T = p.lmTop;
+      if (!T) return say("🛗 OUT OF ORDER");
+      fadeSwap(() => {
+        if (!foot) return;
+        foot.room = null;
+        foot.x = T.x;
+        foot.z = T.z;
+        foot.y = T.y + 0.05;
+        foot.sp = 0;
+        W2.snapCam = true;
+        say(`🛗 ${String(p.name).toUpperCase()} · OBSERVATION DECK · ${Math.round(T.y - (p.y || 0))} M UP · MIND THE EDGE`, 3400);
+      });
+      break;
+    }
+  }
+}
+/* landmark seats: pews, thrones, banquet chairs, stadium rows, lodge sofas */
+function lmSeatNear() {
+  const p = foot && foot.room;
+  if (!p || !p.lmI || !p.lmI.L.seats.length) return null;
+  const sh = p.shop;
+  let best = null, bd = 1.1;
+  for (const q of p.lmI.L.seats) {
+    const [x, z] = shopW(p, q[0], q[1] - 2), d = Math.hypot(foot.x - x, foot.z - z);
+    if (d < bd) {
+      bd = d;
+      const [ox, oz] = shopW(p, q[4], q[5] - 2);
+      best = { x, z, y: sh.y + q[3], floor: sh.y, yaw: p.yaw + q[2], ox, oz, kind: q[6] === "sofa" ? "sofa" : "chair", throne: q[6] === "throne" };
+    }
+  }
+  return best;
 }
 var airHintKey = "";
 function airHint() {
@@ -93649,7 +94397,7 @@ function jobStoreName(p) {
 }
 function jobPlaces() {
   const P = foot || player;
-  return world.pois.filter((p) => p.shop && p.shop.room && (p.kind === "store32" || p.kind === "babka" || p.kind === "mall") && Math.hypot(p.x - P.x, p.z - P.z) < 5e3);
+  return world.pois.filter((p) => p.shop && p.shop.room && !p.lm && (p.kind === "store32" || p.kind === "babka" || p.kind === "mall") && Math.hypot(p.x - P.x, p.z - P.z) < 5e3);
 }
 function jobOffer() {
   const list = jobPlaces();
@@ -94389,6 +95137,7 @@ function benchNear(x, z, y) {
   return best;
 }
 function seatHere() {
+  if (foot && foot.room && foot.room.lmI && !foot.anim && !W2.sitP && !(foot.down > 0)) return lmSeatNear();
   if (!foot || foot.anim || foot.room || foot.tram || foot.down > 0 || W2.sitP || W2.swingP || mode !== "world") return null;
   let S2 = null;
   try {
@@ -94405,7 +95154,8 @@ function sitStart() {
   foot.sp = 0;
   foot.crouch = 0;
   foot.jy = 0;
-  hudMsg(S2.kind === "sofa" || S2.kind === "armchair" ? "🛋️ SITTING · LOOK AROUND · TAP 🧍 OR WALK TO GET UP" : "🪑 SITTING · TAP 🧍 OR WALK TO GET UP", 2000);
+  if (S2.throne) hudMsg("👑 ALL HAIL THE KING · TAP 🧍 OR WALK TO STAND DOWN", 2400);
+  else hudMsg(S2.kind === "sofa" || S2.kind === "armchair" ? "🛋️ SITTING · LOOK AROUND · TAP 🧍 OR WALK TO GET UP" : "🪑 SITTING · TAP 🧍 OR WALK TO GET UP", 2000);
   return true;
 }
 function sitEnd() {
