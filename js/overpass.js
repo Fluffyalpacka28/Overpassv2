@@ -38225,6 +38225,7 @@ var World = class {
     this.stopQ = [];
     this.decks = [];
     this.claims = [];
+    this._lmZones = null;
     this.airportSpots = [];
     this.parkIds = /* @__PURE__ */ new Set();
     this.tunnels = [];
@@ -38641,6 +38642,7 @@ var World = class {
     this.stopQ = [];
     this.decks = [];
     this.claims = [];
+    this._lmZones = null;
     this.airportSpots = [];
     this.mallSpots = [];
     this.tiles.clear();
@@ -42292,6 +42294,26 @@ var World = class {
       add2((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + 1, 6, M2.ring.h, Math.atan2(-(z1 - z0), x1 - x0));
     }
     (this.landmarksHere = this.landmarksHere || []).push({ id: L.id, name: L.name, fact: L.fact || "", x: q.x, z: q.z, tile: t2.key });
+    /* reserve its ground: every solid part, the ring of a stadium, and a forecourt in front; remember how big it really is */
+    try {
+      let ext = 6;
+      for (const S2 of M2.solid || []) {
+        const [sx2, sz2] = W22(S2[0], S2[1]);
+        this.claimAdd(t2.key, sx2, sz2, rot + (S2[5] || 0), S2[2] / 2 + 1.5, S2[3] / 2 + 1.5);
+        ext = Math.max(ext, Math.hypot(S2[0], S2[1]) + Math.hypot(S2[2], S2[3]) / 2 + 4);
+      }
+      if (M2.ring) {
+        this.claimAdd(t2.key, q.x, q.z, rot, M2.ring.a + 6, M2.ring.b + 6);
+        ext = Math.max(ext, Math.max(M2.ring.a, M2.ring.b) + 8);
+      }
+      L._ext = ext;
+      const zn = this.lmZones().find((zq) => zq.L === L);
+      if (zn) {
+        zn.sx = q.x;
+        zn.sz = q.z;
+      }
+    } catch {
+    }
     /* walk-in landmarks: a door on the front, the interior underneath, an observation deck on the towers */
     const IN = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id], key2 = "lm:" + L.id;
     if (IN && !this.poiKeys.has(key2)) try {
@@ -42367,7 +42389,34 @@ var World = class {
   /* the ground where a store's front door would go (and a few metres in front of it) is free: no road, no rail or tram track,
      no water */
   /* ---- every business front, standalone shop and entrance claims its patch of ground, so no two ever overlap ---- */
+  /* the ground every landmark stands on, known before its tile is even built (a circle round where it really is, sized to
+     the model once it's been built), so no shop ever moves into a castle */
+  lmZones() {
+    if (this._lmZones) return this._lmZones;
+    const Z = [];
+    try {
+      for (const L of LANDMARKS) {
+        const [x, z] = this.proj(L.lat, L.lon);
+        Z.push({ L, x, z });
+      }
+    } catch {
+    }
+    return this._lmZones = Z;
+  }
+  lmZoneHit(x, z, yaw, hw, hd, pad) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), far = Math.hypot(hw, hd) + pad;
+    for (const q of this.lmZones()) {
+      const zx = q.sx != null ? q.sx : q.x, zz = q.sz != null ? q.sz : q.z, R5 = Math.max(8, q.L._ext || q.L.r * 1.3 + 10);
+      if (Math.abs(zx - x) > R5 + far || Math.abs(zz - z) > R5 + far) continue;
+      /* nearest point of the rectangle to the circle's centre */
+      const dx = zx - x, dz = zz - z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const qx = Math.max(-hw - pad, Math.min(hw + pad, lx)), qz = Math.max(-hd - pad, Math.min(hd + pad, lz));
+      if (Math.hypot(lx - qx, lz - qz) < R5) return true;
+    }
+    return false;
+  }
   claimHit(x, z, yaw, hw, hd, pad = 0.4) {
+    if (this.lmZoneHit(x, z, yaw, hw, hd, pad)) return true;
     const L = this.claims;
     if (!L || !L.length) return false;
     const R5 = Math.hypot(hw, hd) + pad;
@@ -62579,7 +62628,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19l";
+var GAME_VER = "2026.12.19m";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
