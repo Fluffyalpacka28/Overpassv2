@@ -38224,6 +38224,7 @@ var World = class {
     this.stops = [];
     this.stopQ = [];
     this.decks = [];
+    this.claims = [];
     this.airportSpots = [];
     this.parkIds = /* @__PURE__ */ new Set();
     this.tunnels = [];
@@ -38639,6 +38640,7 @@ var World = class {
     this.stops = [];
     this.stopQ = [];
     this.decks = [];
+    this.claims = [];
     this.airportSpots = [];
     this.mallSpots = [];
     this.tiles.clear();
@@ -38817,6 +38819,7 @@ var World = class {
     this.stops = this.stops.filter((q) => q.tile !== t2.key);
     this.stopQ = this.stopQ.filter((q) => q.tile !== t2.key);
     this.decks = this.decks.filter((q) => q.tile !== t2.key);
+    if (this.claims) this.claims = this.claims.filter((q) => q.tile !== t2.key);
     if (this.garages) this.garages = this.garages.filter((q) => q.tile !== t2.key);
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
@@ -41559,6 +41562,7 @@ var World = class {
   }
   placePoi(t2, p, acc) {
     this._tileKey = t2.key;
+    p._lx = p._uw = void 0;
     const near = this.nearRoad(p.x, p.z);
     const M2 = new THREE33.Matrix4(), toW = (cx2, cz2, yaw2, lx, lz) => [cx2 + lx * Math.cos(yaw2) + lz * Math.sin(yaw2), cz2 - lx * Math.sin(yaw2) + lz * Math.cos(yaw2)];
     const rectCell = (cx2, cz2, yaw2, lx, lz, w2, d) => {
@@ -41641,14 +41645,56 @@ var World = class {
           pick6 = c;
         }
       }
-      const [fn, D, Wd] = pick6;
+      let [fn, D, Wd] = pick6;
       yaw = Math.atan2(fn[0], fn[1]);
+      if (p.decorOnly && FOOD.has(p.kind) && p.kind !== "store32" && p.kind !== "repair") {
+        /* several shops in one building: each gets its own stretch of wall (another face if this one's full), never on top of each other */
+        const order = cands.map((c) => [c, c[0][0] * tx2 + c[0][1] * tz]).sort((a, b) => b[1] - a[1]).map((a) => a[0]);
+        let got = null;
+        for (const c of order) {
+          if (got) break;
+          const yw = Math.atan2(c[0][0], c[0][1]), Dd = c[1], Ww = c[2], uw0 = Math.min(10, Math.max(5, Ww * (p.wayId != null ? 0.85 : 0.4)));
+          for (const uw of uw0 > 6 ? [uw0, 6, 5] : [uw0]) {
+            if (got) break;
+            const half = Ww / 2 - uw / 2 - 0.3;
+            if (half < -0.3) continue;
+            const lx0 = p.wayId != null || half <= 0 ? 0 : Math.max(-half, Math.min(half, (p.x - cx) * Math.cos(yw) - (p.z - cz) * Math.sin(yw)));
+            const tries = [lx0];
+            for (let k = 1; k <= 12; k++) tries.push(lx0 + k * 1.5, lx0 - k * 1.5);
+            for (const lx of tries) {
+              if (Math.abs(lx) > Math.max(0, half) + 1e-3) continue;
+              const [qx, qz, qy, qw, qd] = this.claimLocal(cx, cz, yw, lx, Dd / 2 + 1.2, uw + 0.4, 5);
+              if (!this.claimHit(qx, qz, qy, qw, qd)) {
+                got = { c, yw, Dd, Ww, lx, uw, cl: [qx, qz, qy, qw, qd] };
+                break;
+              }
+            }
+          }
+        }
+        if (!got) return;
+        fn = got.c[0];
+        D = got.Dd;
+        Wd = got.Ww;
+        yaw = got.yw;
+        p._lx = got.lx;
+        p._uw = got.uw;
+        this.claimAdd(t2.key, ...got.cl);
+      }
       if (p.kind === "blicks") return this.placeBlicks(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (p.kind === "bank") return this.placeBank(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (p.kind === "kclennys") return this.placeKcl(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (FOOD.has(p.kind)) {
         const base = baseAt(P) - 0.3, roofY = Math.max(4, (p.levels || 1) * 3.2), cap2 = p.kind === "store32" ? 140 : 60, Wc = Math.min(cap2, Math.max(p.kind === "store32" ? 20 : 6, Wd)), Dc = Math.min(cap2, Math.max(p.kind === "store32" ? 16 : 6, D));
         const shopOnly = p.kind === "babka" && p.decorOnly;
+        if (!p.decorOnly) {
+          const cl = this.claimLocal(cx, cz, yaw, 0, 1.5, Wc, Dc + 3);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
+        } else if (p.kind === "store32" || p.kind === "repair") {
+          const cl = this.claimLocal(cx, cz, yaw, 0, D / 2 + 1.2, Math.min(24, Wd), 5);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
+        }
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         const bk = p.c258 ? "c258" : p.kind, bi = shopOnly ? null : brandBuilding(acc, M2, bk, Wc, Dc, !p.decorOnly, roofY, p.chain);
         if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc" || p.kind === "bq" || p.kind === "subclose") && !p.decorOnly) {
@@ -41662,11 +41708,11 @@ var World = class {
           gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32", p.chain);
         }
         if (p.decorOnly && p.kind !== "store32" && p.kind !== "repair") {
-          const uw = Math.min(10, Math.max(5, Wd * (p.wayId != null ? 0.85 : 0.4))), half = Wd / 2 - uw / 2 - 0.3;
-          const lx = p.wayId != null ? 0 : Math.max(-half, Math.min(half, (p.x - cx) * Math.cos(yaw) - (p.z - cz) * Math.sin(yaw)));
-          storefront(acc, M2, bk, half > 0 ? lx : 0, D / 2 + 0.02, uw, roofY);
-          if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, (half > 0 ? lx : 0) + uw * 0.3, D / 2, bk);
-          if (p.kind === "pizza") gasShop = this.babkaInside(acc, cx, cz, yaw, (half > 0 ? lx : 0) + uw * 0.3, D / 2, "pizza");
+          const uw = p._uw != null ? p._uw : Math.min(10, Math.max(5, Wd * (p.wayId != null ? 0.85 : 0.4))), half = Wd / 2 - uw / 2 - 0.3;
+          const lx = p._lx != null ? p._lx : p.wayId != null || half <= 0 ? 0 : Math.max(-half, Math.min(half, (p.x - cx) * Math.cos(yaw) - (p.z - cz) * Math.sin(yaw)));
+          storefront(acc, M2, bk, lx, D / 2 + 0.02, uw, roofY);
+          if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, lx + uw * 0.3, D / 2, bk);
+          if (p.kind === "pizza") gasShop = this.babkaInside(acc, cx, cz, yaw, lx + uw * 0.3, D / 2, "pizza");
         }
         if (!shopOnly) {
           const [qx, qz] = toW(cx, cz, yaw, Wc / 2 + 2, Dc / 2 + 3.5);
@@ -41676,6 +41722,11 @@ var World = class {
       } else if (p.replace) {
         const off = 11.75;
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
+        {
+          const cl = this.claimLocal(cx, cz, yaw, 0, -4.5, 20, 22);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
+        }
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -15), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -15), toW(cx, cz, yaw, -9, 6)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         this._fb = base;
@@ -41687,6 +41738,11 @@ var World = class {
       } else {
         const off = D / 2 + 6.5;
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
+        {
+          const cl = this.claimLocal(cx, cz, yaw, 0, 0, 16, 9);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
+        }
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -7, -4), toW(cx, cz, yaw, 7, 4), toW(cx, cz, yaw, 7, -4), toW(cx, cz, yaw, -7, 4)]) - 0.05;
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
         this._fb = base;
@@ -41729,7 +41785,7 @@ var World = class {
           return ![[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0], [0, 1.25]].some(([a, b]) => {
             const X = x + a * Wk / 2 * c + b * Dk / 2 * s2, Z2 = z - a * Wk / 2 * s2 + b * Dk / 2 * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1.5) || this.water.inside(X, Z2);
-          });
+          }) && !this.claimHit(x, z, yw, Wk / 2, Dk / 2 + 2);
         };
         if (!ok(cx, cz, yaw)) {
           let found = null;
@@ -41741,6 +41797,8 @@ var World = class {
           }
           if (found) [cx, cz, yaw] = found;
         }
+        if (this.claimHit(cx, cz, yaw, Wk / 2, Dk / 2 + 2)) return;
+        this.claimAdd(t2.key, cx, cz, yaw, Wk / 2, Dk / 2 + 2);
         return this.placeKcl(t2, p, acc, cx, cz, yaw, Wk, Dk, rectCell);
       }
       if (p.kind === "bank") {
@@ -41750,7 +41808,7 @@ var World = class {
           return !(cas ? [[0, 0], [-16, -13], [16, -13], [16, 13], [-16, 13], [0, -13], [0, 17], [-16, 0], [16, 0], [-8, 8], [8, -8]] : [[0, 0], [-11, -10], [11, -10], [11, 10], [-11, 10], [0, -10], [0, 13], [-11, 0], [11, 0]]).some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1) || this.water.inside(X, Z2);
-          });
+          }) && !this.claimHit(x, z, yw, cas ? 17 : 12, cas ? 16 : 12);
         };
         if (!fits(cx, cz, yaw)) {
           let found = null;
@@ -41763,6 +41821,7 @@ var World = class {
           if (!found) return;
           [cx, cz, yaw] = found;
         }
+        this.claimAdd(t2.key, cx, cz, yaw, cas ? 17 : 12, cas ? 16 : 12);
         return this.placeBank(t2, p, acc, cx, cz, yaw, 22, 20, rectCell);
       }
       if (p.kind === "blicks") {
@@ -41771,7 +41830,7 @@ var World = class {
           return ![[0, 0], [-25, -20], [25, -20], [25, 20], [-25, 20], [0, -20], [0, 20], [-25, 0], [25, 0], [0, 25]].some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 0.5) || this.water.inside(X, Z2);
-          });
+          }) && !this.claimHit(x, z, yw, 25, 22);
         };
         if (!fits(cx, cz, yaw)) {
           let found = null;
@@ -41783,6 +41842,8 @@ var World = class {
           }
           if (found) [cx, cz, yaw] = found;
         }
+        if (this.claimHit(cx, cz, yaw, 25, 22)) return;
+        this.claimAdd(t2.key, cx, cz, yaw, 25, 22);
         return this.placeBlicks(t2, p, acc, cx, cz, yaw, 50, 40, rectCell);
       }
       if (p.kind === "store32" && p.inMall) {
@@ -41796,6 +41857,11 @@ var World = class {
         }
         cx = dx - fx * 0.6;
         cz = dz - fz * 0.6;
+        {
+          const cl = this.claimLocal(cx, cz, yaw, 0, 1.5, 24, 4);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
+        }
         const by = baseAt([[dx, dz]]) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
         brandBuilding(acc, M2, "store32", 24, 1.2, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6), p.chain);
@@ -41807,7 +41873,7 @@ var World = class {
           return ![[0, 0], [-8, -5.5], [8, -5.5], [8, 5.5], [-8, 5.5], [0, -5.5], [0, 5.5], [-8, 0], [8, 0], [10, 9]].some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 0.8) || this.onRoad(X, Z2, 0.5) || this.water.inside(X, Z2);
-          });
+          }) && !this.claimHit(x, z, yw, W3 / 2 + 1, D / 2 + 3);
         };
         let found = fits(cx, cz, yaw) ? [cx, cz, yaw] : null;
         for (let rr3 = 14; rr3 <= 160 && !found; rr3 += 10) for (let k = 0; k < 18 && !found; k++) {
@@ -41816,8 +41882,10 @@ var World = class {
           const yw = Math.atan2(nr.px - x, nr.pz - z);
           if (fits(x, z, yw)) found = [x, z, yw];
         }
+        if (!found && this.claimHit(p.x, p.z, yaw, W3 / 2, D / 2)) return;
         if (found) {
           [cx, cz, yaw] = found;
+          this.claimAdd(t2.key, cx, cz, yaw, W3 / 2 + 1, D / 2 + 3);
           const foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
           const by = baseAt(foot2) - 0.3;
           M2.makeRotationY(yaw).setPosition(cx, by, cz);
@@ -41843,6 +41911,25 @@ var World = class {
           cz = p.spot.z;
           yaw = p.spot.yaw;
         }
+        {
+          /* somebody's already standing here: find the nearest free spot by a road instead */
+          const bw = p.kind === "store32" ? 28 : p.kind === "babka" ? 5.5 : 8, bd = p.kind === "store32" ? 21 : p.kind === "babka" ? 6 : 7.5;
+          if (this.claimHit(cx, cz, yaw, bw, bd)) {
+            let found = null;
+            for (let rr3 = 12; rr3 <= 180 && !found; rr3 += 8) for (let k = 0; k < 18 && !found; k++) {
+              const a = k / 18 * Math.PI * 2, x = cx + Math.cos(a) * rr3, z = cz + Math.sin(a) * rr3, nr = this.nearRoad(x, z);
+              if (!nr || nr.d > 40 || nr.d < nr.seg.hw + bd + 1) continue;
+              const yw = Math.atan2(nr.px - x, nr.pz - z);
+              if (this.claimHit(x, z, yw, bw, bd) || this.water.inside(x, z) || this.onRoad(x, z, bd)) continue;
+              const c = Math.cos(yw), s2 = Math.sin(yw);
+              if ([[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].some(([u, v]) => this.collide(x + u * bw * c + v * bd * s2, z - u * bw * s2 + v * bd * c, 0.8))) continue;
+              found = [x, z, yw];
+            }
+            if (!found) return;
+            [cx, cz, yaw] = found;
+          }
+          this.claimAdd(t2.key, cx, cz, yaw, bw, bd);
+        }
         const big = p.kind === "store32", sm = p.kind === "babka", W3 = big ? 56 : sm ? 11 : 16, D = big ? 38 : sm ? 8 : 11, foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
         const by = baseAt(foot2) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
@@ -41863,6 +41950,11 @@ var World = class {
           cx = p.spot.x;
           cz = p.spot.z;
           yaw = p.spot.yaw;
+        }
+        {
+          const cl = this.claimLocal(cx, cz, yaw, 0, -3, 20, 19);
+          if (this.claimHit(...cl)) return;
+          this.claimAdd(t2.key, ...cl);
         }
         const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -12), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -12), toW(cx, cz, yaw, -9, 6)]) - 0.05;
         const shopFree = true;
@@ -42274,6 +42366,25 @@ var World = class {
   // the shops' real names fetched from the map once it's built ----------
   /* the ground where a store's front door would go (and a few metres in front of it) is free: no road, no rail or tram track,
      no water */
+  /* ---- every business front, standalone shop and entrance claims its patch of ground, so no two ever overlap ---- */
+  claimHit(x, z, yaw, hw, hd, pad = 0.4) {
+    const L = this.claims;
+    if (!L || !L.length) return false;
+    const R5 = Math.hypot(hw, hd) + pad;
+    for (const q of L) {
+      if (Math.abs(q.x - x) > q.r + R5 || Math.abs(q.z - z) > q.r + R5) continue;
+      if (obbOverlap(x, z, yaw, hw + pad, hd + pad, q.x, q.z, q.yaw, q.hw, q.hd)) return true;
+    }
+    return false;
+  }
+  claimAdd(tile, x, z, yaw, hw, hd) {
+    (this.claims = this.claims || []).push({ x, z, yaw, hw, hd, r: Math.hypot(hw, hd), tile });
+  }
+  /* a claim in a shop's own frame (centre lx, lz; size w x d) */
+  claimLocal(cx, cz, yaw, lx, lz, w2, d) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    return [cx + lx * c + lz * s, cz - lx * s + lz * c, yaw, w2 / 2, d / 2];
+  }
   entranceClear(mx, mz, nx, nz, l) {
     const tx2 = -nz, tz = nx, half = Math.min(l / 2, 5);
     for (const [u, v] of [[0, 0.3], [0, 2.5], [0, 5], [-half, 1.5], [half, 1.5]]) {
@@ -42285,9 +42396,11 @@ var World = class {
   /* no building outline on the map for this store: look nearby for open ground (clear of roads, tracks, water and buildings) */
   freeLot(x, z, half) {
     const ok = (px, pz) => {
-      for (const [a, b] of [[0, 0], [-half, -half], [half, -half], [half, half], [-half, half], [0, half], [0, -half], [half, 0], [-half, 0]]) {
-        const qx = px + a, qz = pz + b;
-        if (this.onRoad(qx, qz, 1) || this.nearTrack(qx, qz, 3) || this.water.inside(qx, qz) || this.collide(qx, qz, 1)) return false;
+      if (this.claimHit(px, pz, 0, half + 1, half + 3)) return false;
+      /* a dense grid, so a neighbour's corner can't slip in between the samples */
+      for (let a = -1; a <= 1.001; a += 0.5) for (let b = -1; b <= 1.001; b += 0.5) {
+        const qx = px + a * half, qz = pz + b * half;
+        if (this.onRoad(qx, qz, 1) || this.nearTrack(qx, qz, 3) || this.water.inside(qx, qz) || this.collide(qx, qz, 1.6)) return false;
       }
       return true;
     };
@@ -42321,11 +42434,14 @@ var World = class {
         nz = -nz;
       }
       if (!this.entranceClear(mx, mz, nx, nz, l)) continue;
+      if (this.claimHit(mx + nx * 1.8, mz + nz * 1.8, Math.atan2(nx, nz), Math.min(l / 2, 7), 2.6)) continue;
       const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * 0.3;
       if (!best || score < best.score) best = { score, mx, mz, nx, nz };
     }
     if (!best) return;
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
+    this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
+    if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
     const ent = gb === "arcade" ? arcadeEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
@@ -44065,6 +44181,16 @@ function faceUp(pos) {
     }
   }
   return pos;
+}
+/* do two rotated rectangles overlap? (centre, yaw, half-width along local x, half-depth along local z) */
+function obbOverlap(ax, az, ay, ahw, ahd, bx, bz, by, bhw, bhd) {
+  const A = [[Math.cos(ay), -Math.sin(ay)], [Math.sin(ay), Math.cos(ay)]], B = [[Math.cos(by), -Math.sin(by)], [Math.sin(by), Math.cos(by)]], dx = bx - ax, dz = bz - az;
+  for (const [ux, uz] of [...A, ...B]) {
+    const ra = ahw * Math.abs(A[0][0] * ux + A[0][1] * uz) + ahd * Math.abs(A[1][0] * ux + A[1][1] * uz);
+    const rb = bhw * Math.abs(B[0][0] * ux + B[0][1] * uz) + bhd * Math.abs(B[1][0] * ux + B[1][1] * uz);
+    if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
+  }
+  return true;
 }
 var isGarage = (tg) => !!tg && ((tg.amenity === "parking" || tg.building === "parking") && /multi.?stor(e)?y|multistorey|rooftop|underground_no/.test(tg.parking || "") || tg.building === "parking" && +(tg["building:levels"] || 0) >= 2);
 function busesOf(els, out, W3) {
@@ -62453,7 +62579,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19k";
+var GAME_VER = "2026.12.19l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
