@@ -43792,12 +43792,19 @@ var UI_ITEMS = [
   ["mini", "#hud .hud-bl", "Minimap", "hud"],
   ["speedo", "#hud .hud-br", "Speedo · bars", "hud"],
   ["bridge", "#bridgeBtn", "Bridge", "hud"],
+  ["gbuild", "#garageBtn", "Build garage", "hud"],
+  ["races", "#hubBtn", "Races", "hud"],
   ["steer", "#touch .tl", "Steering", "car"],
   ["tricks", "#touch .tup", "Tricks", "car"],
   ["carbtns", "#touch .tcol3", "Car buttons", "car"],
   ["brake", "#touch [data-k=brake]", "Brake", "car"],
   ["gas", "#touch [data-k=gas]", "Gas", "car"],
   ["fly", "#tFly", "Nose up / down", "car"],
+  ["horn", "#hornBtn", "Horn", "car"],
+  ["ign", "#keyBtn", "Ignition key (start)", "car"],
+  ["carfood", "#carFood", "Order / eat in car", "car"],
+  ["boom", "#boomBtn", "Detonate", "car"],
+  ["tvr", "#tvRemote", "TV remote", "foot"],
   ["joy", "#fJoy", "Joystick", "foot"],
   ["fin", "#fIn", "Get in", "foot"],
   ["fhand", "#fHand", "Hold hands", "foot"],
@@ -43806,6 +43813,8 @@ var UI_ITEMS = [
   ["fbuy", "#fBuy", "Buy", "foot"],
   ["fjump", "#fJump", "Jump", "foot"],
   ["frun", "#fRun", "Sprint", "foot"],
+  ["fcrouch", "#fCrouch", "Crouch", "foot"],
+  ["fkiss", "#fKiss", "Kiss", "foot"],
   ["fatk", "#fAtk", "Attack", "foot"]
 ];
 var UiLayout = class {
@@ -60554,7 +60563,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19a";
+var GAME_VER = "2026.12.19c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -72541,6 +72550,41 @@ function tileReadyAt(x, z) {
 BS("48 input");
 var keys = {};
 var touchKeys = {};
+/* typing on a keyboard (a real one, not a text box): hide the on-screen touch controls until the screen is touched again */
+(() => {
+  const st = document.createElement("style");
+  st.textContent = `body.kbd #touch,body.kbd #footUi,body.kbd #hornBtn,body.kbd #keyBtn,body.kbd #actBtn,body.kbd .act-btn{display:none!important}
+#uiEdit{z-index:2147483000!important}
+body.uiedit #hornBtn,body.uiedit #keyBtn,body.uiedit #tvRemote,body.uiedit #garageBtn,body.uiedit #hubBtn,body.uiedit #carFood,body.uiedit #bridgeBtn,body.uiedit #touch button,body.uiedit #footUi button,body.uiedit #fJoy{pointer-events:none!important}
+body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.uiedit.ue-car #carFood>button{display:flex!important}body.uiedit.ue-car #boomBtn{display:flex!important}body.uiedit.ue-foot #fCrouch,body.uiedit.ue-foot #fKiss{display:flex!important}
+body.inmenu #hornBtn,body.inmenu #keyBtn,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn,body.inmenu #touch,body.inmenu #footUi{visibility:hidden!important;pointer-events:none!important}
+body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uiedit.ue-foot #tvRemote{display:flex!important}body.uiedit.ue-foot #hornBtn,body.uiedit.ue-foot #keyBtn,body.uiedit.ue-car #tvRemote{display:none!important}`;
+  document.head.appendChild(st);
+  /* any menu or full-screen panel open: hide every on-screen button until it's closed */
+  const MENUS = ["pause", "garageUI", "workshop", "closet", "airPanel", "atmUI", "bankUI", "blicks", "grocUi", "clothUi", "pumpUI", "hboxUi", "caseStudio", "crackUi", "flightUi", "pocketPick", "pickUi", "hubPanel", "settings", "sleepOv"];
+  const shown = (e) => {
+    if (!e || e.hidden) return false;
+    const cs = getComputedStyle(e);
+    return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05;
+  };
+  setInterval(() => {
+    try {
+      const on = !document.body.classList.contains("uiedit") && (typeof paused !== "undefined" && paused && mode !== "menu" || MENUS.some((id) => shown(document.getElementById(id))));
+      if (document.body.classList.contains("inmenu") !== on) document.body.classList.toggle("inmenu", on);
+    } catch {
+    }
+  }, 150);
+  const GAME = /^(Key[A-Z]|Arrow|Space|Shift|Digit|Enter|Tab)/;
+  addEventListener("keydown", (e) => {
+    const t2 = e.target && e.target.tagName;
+    if (t2 === "INPUT" || t2 === "TEXTAREA" || e.repeat || !GAME.test(e.code)) return;
+    if (!document.body.classList.contains("kbd")) document.body.classList.add("kbd");
+  }, true);
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.pointerType === "pen") document.body.classList.remove("kbd");
+  }, true);
+  addEventListener("touchstart", () => document.body.classList.remove("kbd"), { capture: true, passive: true });
+})();
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   keys[e.code] = true;
@@ -73680,8 +73724,8 @@ function footEnter(force, anim = !force) {
   if (!foot) return;
   if (!force && mode === "world" && !autoDrive) {
     W2.engineOff = true;
-    keys.state = "hip";
-    keys.turn = 0;
+    carKey.state = "hip";
+    carKey.turn = 0;
   }
   if (foot.tram) {
     if (!force) {
@@ -82349,7 +82393,7 @@ function honk() {
   } catch {
   }
   try {
-    if (net.active && net.sendTo) for (const id of W2.remotes.keys()) net.sendTo(id, { k: "honk", n: hornKind() });
+    if (net.active && net.sendTo) for (const id of W2.remotes.keys()) net.sendTo(id, { k: "honk", n: String(hornKind()) });
   } catch {
   }
   /* people on the pavement nearby jump out of the way */
@@ -84482,6 +84526,13 @@ net.onEvent = (type, data) => {
         }
         if (!(phoneScr && phoneScr.open_) && !(vr.presenting && phoneVR && phoneVR.state !== "hip")) toast(`💬 ${who}: ${txt}`, 3500);
       }
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "shwr") {
+    try {
+      showerRemoteMsg(data.from, data.m.j);
     } catch {
     }
     return;
@@ -90612,6 +90663,13 @@ function editLayout() {
   paused = true;
   for (const k in keys) keys[k] = false;
   for (const k in touchKeys) touchKeys[k] = false;
+  try {
+    hornBtnStep();
+    keyBtnStep(0);
+    homeTvUi(null);
+    carFoodEnsure();
+  } catch {
+  }
   uiLay.edit(() => {
     paused = false;
     try {
@@ -90727,6 +90785,7 @@ BS("98 HUD declutter");
     for (const b of [document.getElementById("bridgeBtn"), ...document.querySelectorAll(".gbtn")]) push3(place(b, ["down", "up", "left"], obst));
     push3(place(hud.querySelector(".hud-br"), ["up", "left", "down"], obst));
     push3(place(hud.querySelector(".hud-bl"), ["up", "right"], obst));
+    for (const id of ["hornBtn", "keyBtn", "tvRemote"]) push3(place(document.getElementById(id), ["down", "up", "right", "left"], obst));
     place(document.getElementById("toasts"), ["up"], obst);
   }
   setInterval(() => {
@@ -92262,11 +92321,11 @@ function jobStep(dt) {
     }
   }
 }
-/* ---------- car keys. Getting into your car the engine is off and the key is on your hip. Put it in the ignition (right of the
+/* ---------- car carKey. Getting into your car the engine is off and the key is on your hip. Put it in the ignition (right of the
    steering column) and turn it to start; turn it back to stop. Touch/keyboard: the 🔑 button or Enter does both. In VR: grab the
    key off your right hip like the phone, push it into the slot, then twist your wrist (or pull the trigger) to turn it; twist back
    to stop, and pull it out with the engine off. Let go anywhere else and it springs back to your hip, so you can't lose it ---------- */
-var keys = { state: "hip", turn: 0, holder: null, mesh: null, ign: null, roll0: 0, tw: 0, hint: 0, el: null, _v: null, _q: null };
+var carKey = { state: "hip", turn: 0, holder: null, mesh: null, ign: null, roll0: 0, tw: 0, hint: 0, el: null, _v: null, _q: null };
 function keyModel() {
   const g = new THREE76.Group(), metal = new THREE76.MeshStandardMaterial({ color: "#c9ccd2", roughness: 0.25, metalness: 0.9 }), fob = new THREE76.MeshStandardMaterial({ color: "#16181d", roughness: 0.5 }), btn = new THREE76.MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.4 });
   const head = new THREE76.Mesh(new THREE76.BoxGeometry(0.03, 0.012, 0.045), fob);
@@ -92311,14 +92370,14 @@ function ignitionAttach(ck) {
   g.add(k);
   ck.group.add(g);
   ck.ign = { g, key: k };
-  keys.ign = ck.ign;
+  carKey.ign = ck.ign;
 }
 function ignitionToggle() {
   if (foot || mode === "menu") return;
   if (W2.engineOff) {
     if ((player.fuel ?? 1) <= 0 && fuelOn()) hudMsg("OUT OF GAS · IT WON'T START", 1600);
-    keys.state = "in";
-    keys.anim = { t: 0, to: 1 };
+    carKey.state = "in";
+    carKey.anim = { t: 0, to: 1 };
     try {
       Audio2.click();
     } catch {
@@ -92328,7 +92387,7 @@ function ignitionToggle() {
       hudMsg("STOP FIRST", 1e3);
       return;
     }
-    keys.anim = { t: 0, to: 0 };
+    carKey.anim = { t: 0, to: 0 };
   }
 }
 function engineSet(on) {
@@ -92348,9 +92407,8 @@ function engineSet(on) {
 }
 function keyBtnStep(dt) {
   const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !(garage && (garage.shop || garage.insideId));
-  if (!keys.el) {
-    if (!show2) return;
-    const b = keys.el = document.createElement("button");
+  if (!carKey.el) {
+    const b = carKey.el = document.createElement("button");
     b.id = "keyBtn";
     b.setAttribute("aria-label", "Ignition key");
     b.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(31% + 68px);z-index:20;min-width:58px;height:58px;padding:0 12px;border-radius:29px;border:3px solid rgba(140,220,255,.95);background:rgba(20,24,32,.72);color:#fff;font:800 15px/1 system-ui;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:none";
@@ -92360,12 +92418,16 @@ function keyBtnStep(dt) {
       ignitionToggle();
     });
     document.body.appendChild(b);
+    try {
+      uiLay.apply();
+    } catch {
+    }
   }
-  keys.el.hidden = !show2;
+  carKey.el.hidden = !show2;
   if (show2) {
     const t2 = W2.engineOff ? "🔑 START" : "🔑";
-    if (keys.el.textContent !== t2) keys.el.textContent = t2;
-    keys.el.style.borderColor = W2.engineOff ? "rgba(140,220,255,.95)" : "rgba(255,255,255,.35)";
+    if (carKey.el.textContent !== t2) carKey.el.textContent = t2;
+    carKey.el.style.borderColor = W2.engineOff ? "rgba(140,220,255,.95)" : "rgba(255,255,255,.35)";
   }
 }
 /* hand helpers for VR */
@@ -92382,56 +92444,56 @@ function keyHandPos(h, out) {
   return h.grip.getWorldPosition(out);
 }
 function keyHandRoll(h) {
-  const q = keys._q || (keys._q = new THREE76.Quaternion());
+  const q = carKey._q || (carKey._q = new THREE76.Quaternion());
   h.grip.getWorldQuaternion(q);
   const e = new THREE76.Euler().setFromQuaternion(q, "ZXY");
   return e.z;
 }
 function keysStep(dt) {
   /* the key turning in the ignition (touch, keyboard, or after a VR twist) */
-  if (keys.anim) {
-    keys.anim.t += dt;
-    const k = Math.min(1, keys.anim.t / 0.35);
-    keys.turn = keys.anim.to ? k : 1 - k;
+  if (carKey.anim) {
+    carKey.anim.t += dt;
+    const k = Math.min(1, carKey.anim.t / 0.35);
+    carKey.turn = carKey.anim.to ? k : 1 - k;
     if (k >= 1) {
-      const on = keys.anim.to === 1;
-      keys.anim = null;
+      const on = carKey.anim.to === 1;
+      carKey.anim = null;
       if (on && (player.fuel ?? 1) <= 0 && fuelOn()) {
         hudMsg("IT CRANKS BUT WON'T CATCH · NO GAS", 1600);
-        keys.turn = 0;
+        carKey.turn = 0;
       } else engineSet(on);
     }
   }
   const inCar = !foot && (mode === "world" || mode === "story");
-  if (!inCar && keys.state === "in") {
-    keys.state = "hip";
-    keys.turn = 0;
+  if (!inCar && carKey.state === "in") {
+    carKey.state = "hip";
+    carKey.turn = 0;
   }
-  if (keys.ign) {
-    keys.ign.key.visible = inCar && keys.state === "in";
-    keys.ign.key.rotation.z = -keys.turn * 1.2;
+  if (carKey.ign) {
+    carKey.ign.key.visible = inCar && carKey.state === "in";
+    carKey.ign.key.rotation.z = -carKey.turn * 1.2;
   }
-  keys.hint -= dt;
-  if (inCar && W2.engineOff && (W2.wantGas || 0) > 0.3 && keys.hint <= 0) {
+  carKey.hint -= dt;
+  if (inCar && W2.engineOff && (W2.wantGas || 0) > 0.3 && carKey.hint <= 0) {
     W2.wantGas = 0;
-    keys.hint = 4;
+    carKey.hint = 4;
     hudMsg(vr.presenting ? "ENGINE OFF · TAKE THE KEY OFF YOUR RIGHT HIP, PUT IT IN AND TURN IT" : "ENGINE OFF · TAP 🔑 START (OR ENTER)", 2200);
   }
   if (!vr.presenting) {
-    if (keys.mesh) keys.mesh.visible = false;
-    if (keys.holder) {
-      keys.holder.phone = false;
-      keys.holder = null;
+    if (carKey.mesh) carKey.mesh.visible = false;
+    if (carKey.holder) {
+      carKey.holder.phone = false;
+      carKey.holder = null;
     }
     return;
   }
   /* VR: the key in the world, on your hip or in your hand */
-  if (!keys.mesh) {
-    keys.mesh = keyModel();
-    keys.mesh.scale.setScalar(1.15);
-    scene.add(keys.mesh);
+  if (!carKey.mesh) {
+    carKey.mesh = keyModel();
+    carKey.mesh.scale.setScalar(1.15);
+    scene.add(carKey.mesh);
   }
-  const head = keys._v || (keys._v = new THREE76.Vector3());
+  const head = carKey._v || (carKey._v = new THREE76.Vector3());
   camera.getWorldPosition(head);
   const cq = new THREE76.Quaternion();
   camera.getWorldQuaternion(cq);
@@ -92442,24 +92504,24 @@ function keysStep(dt) {
   const right = new THREE76.Vector3(-fwd.z, 0, fwd.x);
   const hipP = head.clone().addScaledVector(right, 0.2).addScaledVector(fwd, 0.04);
   hipP.y -= inCar ? 0.42 : 0.62;
-  const ignW = keys.ign && inCar ? keys.ign.g.getWorldPosition(new THREE76.Vector3()) : null;
+  const ignW = carKey.ign && inCar ? carKey.ign.g.getWorldPosition(new THREE76.Vector3()) : null;
   const hp = new THREE76.Vector3();
   /* grab */
-  if (!keys.holder) {
+  if (!carKey.holder) {
     for (const h of vr.hands) {
       if (!h.src || h.phone || h.grabbed) continue;
       const g = keyGrip(h);
       if (g && !h.keyWas) {
         keyHandPos(h, hp);
-        const atHip = keys.state === "hip" && hp.distanceTo(hipP) < 0.16, atIgn = keys.state === "in" && ignW && hp.distanceTo(ignW) < 0.12;
+        const atHip = carKey.state === "hip" && hp.distanceTo(hipP) < 0.16, atIgn = carKey.state === "in" && ignW && hp.distanceTo(ignW) < 0.12;
         if (atHip || atIgn) {
-          keys.holder = h;
+          carKey.holder = h;
           h.phone = true;
           h.keyHold = true;
-          keys.roll0 = keyHandRoll(h);
-          keys.turn0 = keys.turn;
-          keys.from = keys.state;
-          if (atHip) keys.state = "hand";
+          carKey.roll0 = keyHandRoll(h);
+          carKey.turn0 = carKey.turn;
+          carKey.from = carKey.state;
+          if (atHip) carKey.state = "hand";
           try {
             vr.pulse(0.4, 30, h.src.handedness);
           } catch {
@@ -92469,31 +92531,31 @@ function keysStep(dt) {
       h.keyWas = g;
     }
   }
-  const H3 = keys.holder;
+  const H3 = carKey.holder;
   if (H3) {
     keyHandPos(H3, hp);
     const g = keyGrip(H3);
-    if (keys.state === "in") {
+    if (carKey.state === "in") {
       /* holding the key in the ignition: twist to turn, pull away (engine off) to take it out */
-      const dr = keyHandRoll(H3) - keys.roll0, gp = H3.src.gamepad, trig = !H3.tracked && gp && gp.buttons[0] && gp.buttons[0].value > 0.6;
-      if (!keys.anim) {
-        if (W2.engineOff && (dr < -0.55 || trig && !keys.tw)) keys.anim = { t: 0, to: 1 };
-        else if (!W2.engineOff && (dr > 0.55 || trig && !keys.tw) && Math.abs(player.speed || 0) < 2) keys.anim = { t: 0, to: 0 };
+      const dr = keyHandRoll(H3) - carKey.roll0, gp = H3.src.gamepad, trig = !H3.tracked && gp && gp.buttons[0] && gp.buttons[0].value > 0.6;
+      if (!carKey.anim) {
+        if (W2.engineOff && (dr < -0.55 || trig && !carKey.tw)) carKey.anim = { t: 0, to: 1 };
+        else if (!W2.engineOff && (dr > 0.55 || trig && !carKey.tw) && Math.abs(player.speed || 0) < 2) carKey.anim = { t: 0, to: 0 };
       }
-      keys.tw = trig;
-      if (W2.engineOff && !keys.anim && ignW && hp.distanceTo(ignW) > 0.14) {
-        keys.state = "hand";
+      carKey.tw = trig;
+      if (W2.engineOff && !carKey.anim && ignW && hp.distanceTo(ignW) > 0.14) {
+        carKey.state = "hand";
         try {
           vr.pulse(0.3, 20, H3.src.handedness);
         } catch {
         }
       }
     }
-    if (keys.state === "hand" && ignW && hp.distanceTo(ignW) < 0.06) {
+    if (carKey.state === "hand" && ignW && hp.distanceTo(ignW) < 0.06) {
       /* pushed into the slot */
-      keys.state = "in";
-      keys.roll0 = keyHandRoll(H3);
-      keys.tw = true;
+      carKey.state = "in";
+      carKey.roll0 = keyHandRoll(H3);
+      carKey.tw = true;
       try {
         vr.pulse(0.7, 40, H3.src.handedness);
         Audio2.click();
@@ -92503,9 +92565,9 @@ function keysStep(dt) {
     if (!g) {
       H3.phone = false;
       H3.keyHold = false;
-      keys.holder = null;
-      if (keys.state === "hand") {
-        keys.state = "hip";
+      carKey.holder = null;
+      if (carKey.state === "hand") {
+        carKey.state = "hip";
         try {
           vr.pulse(0.2, 15, H3.src.handedness);
         } catch {
@@ -92514,9 +92576,9 @@ function keysStep(dt) {
     }
   }
   /* where the loose key is drawn */
-  const M2 = keys.mesh;
-  M2.visible = keys.state !== "in" || !keys.ign || !inCar;
-  if (keys.state === "hand" && H3) {
+  const M2 = carKey.mesh;
+  M2.visible = carKey.state !== "in" || !carKey.ign || !inCar;
+  if (carKey.state === "hand" && H3) {
     keyHandPos(H3, M2.position);
     H3.grip.getWorldQuaternion(M2.quaternion);
     M2.quaternion.multiply(new THREE76.Quaternion().setFromEuler(new THREE76.Euler(-0.6, 0, 0)));
@@ -92573,8 +92635,8 @@ function showerRide(dt, mx, my) {
   if (P.t > 0.6 && (Math.abs(mx) > 0.7 || Math.abs(my) > 0.7)) showerEnd();
 }
 /* the shadow on the curtain: a soft dark figure, lathering its hair and turning about */
-function showerShadowDraw(t2) {
-  const x = shower.cv.getContext("2d"), W3 = 128, H3 = 256;
+function showerShadowDraw(t2, rig = shower) {
+  const x = rig.cv.getContext("2d"), W3 = 128, H3 = 256;
   x.clearRect(0, 0, W3, H3);
   x.save();
   x.filter = "blur(7px)";
@@ -92616,7 +92678,75 @@ function showerShadowDraw(t2) {
     x.stroke();
   }
   x.restore();
-  shower.tex.needsUpdate = true;
+  rig.tex.needsUpdate = true;
+}
+/* a curtain + shadow pair (yours, or one for each friend in the shower) */
+function showerRigNew() {
+  const cm = new THREE76.MeshStandardMaterial({ color: "#dfeef5", roughness: 0.9, transparent: true, opacity: 0.93, side: THREE76.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.18 });
+  const curtain = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1, 24, 1), cm), G4 = curtain.geometry.attributes.position;
+  for (let i = 0; i < G4.count; i++) G4.setZ(i, Math.sin(G4.getX(i) * 40) * 0.012);
+  curtain.geometry.computeVertexNormals();
+  const cv = document.createElement("canvas");
+  cv.width = 128;
+  cv.height = 256;
+  const tex = new THREE76.CanvasTexture(cv), shadow = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE76.DoubleSide }));
+  shadow.renderOrder = 3;
+  scene.add(curtain, shadow);
+  return { curtain, shadow, cv, tex, redraw: 0, t: 0 };
+}
+function showerRigPlace(rig, s2, dt) {
+  const h = 1.55;
+  rig.t += dt;
+  rig.curtain.visible = rig.shadow.visible = true;
+  rig.curtain.position.set(s2.cx, s2.floor + 0.4 + h / 2, s2.cz);
+  rig.curtain.rotation.set(0, s2.yaw, 0);
+  rig.curtain.scale.set(s2.w, h, 1);
+  const ox = Math.sin(s2.yaw) * 0.025, oz = Math.cos(s2.yaw) * 0.025;
+  rig.shadow.position.set(s2.cx + ox, s2.floor + 1.2, s2.cz + oz);
+  rig.shadow.rotation.set(0, s2.yaw, 0);
+  rig.shadow.scale.set(0.7, 1.5, 1);
+  if ((rig.redraw -= dt) <= 0) {
+    rig.redraw = 1 / 15;
+    showerShadowDraw(rig.t, rig);
+  }
+}
+function showerRigFree(rig) {
+  scene.remove(rig.curtain, rig.shadow);
+  rig.curtain.geometry.dispose();
+  rig.curtain.material.dispose();
+  rig.shadow.geometry.dispose();
+  rig.shadow.material.dispose();
+  rig.tex.dispose();
+}
+/* multiplayer: tell everyone where your shower is when you get in (and every few seconds, for anyone who joins), and when you get out */
+function showerSend(on) {
+  if (!net.active || !net.sendTo) return;
+  const P = W2.showerP, j = on && P ? JSON.stringify({ cx: +P.s.cx.toFixed(2), cz: +P.s.cz.toFixed(2), x: +P.s.x.toFixed(2), z: +P.s.z.toFixed(2), yaw: +P.s.yaw.toFixed(3), w: +P.s.w.toFixed(2), floor: +P.s.floor.toFixed(2) }) : "";
+  for (const id of W2.remotes.keys()) net.sendTo(id, { k: "shwr", j });
+}
+var remShower = /* @__PURE__ */ new Map();
+function showerRemoteMsg(from, j) {
+  let v = null;
+  try {
+    v = j ? JSON.parse(j) : null;
+  } catch {
+  }
+  const ok = v && ["cx", "cz", "x", "z", "yaw", "w", "floor"].every((k) => Number.isFinite(v[k]));
+  const cur = remShower.get(from);
+  if (!ok) {
+    if (cur) {
+      showerRigFree(cur.rig);
+      remShower.delete(from);
+      const r = W2.remotes.get(from);
+      if (r && r.walker) r.walker.d.g.visible = true;
+    }
+    return;
+  }
+  v.w = Math.max(0.6, Math.min(2.5, v.w));
+  if (cur) {
+    cur.s = v;
+    cur.seen = performance.now();
+  } else remShower.set(from, { s: v, rig: showerRigNew(), seen: performance.now() });
 }
 function showerStep(dt) {
   if ((shower.t -= dt) <= 0) {
@@ -92631,6 +92761,27 @@ function showerStep(dt) {
   if (P && (!foot || mode !== "world")) W2.showerP = null;
   const on = !!W2.showerP;
   if (on && myWalker) myWalker.d.g.visible = false;
+  if (on !== !!shower.sent) {
+    shower.sent = on;
+    shower.resend = 5;
+    showerSend(on);
+  } else if (on && (shower.resend -= dt) <= 0) {
+    shower.resend = 5;
+    showerSend(true);
+  }
+  /* friends in their showers: their curtain and shadow, and their body hidden */
+  for (const [id, R5] of remShower) {
+    const r = W2.remotes.get(id);
+    if (!r || performance.now() - R5.seen > 16e3) {
+      showerRigFree(R5.rig);
+      remShower.delete(id);
+      if (r && r.walker) r.walker.d.g.visible = true;
+      continue;
+    }
+    showerRigPlace(R5.rig, R5.s, dt);
+    if (r.walker) r.walker.d.g.visible = false;
+    R5.hid = r;
+  }
   if (on && !shower.curtain) {
     const cm = new THREE76.MeshStandardMaterial({ color: "#dfeef5", roughness: 0.9, transparent: true, opacity: 0.93, side: THREE76.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.18 });
     shower.curtain = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1, 24, 1), cm);
@@ -92671,11 +92822,24 @@ function showerStep(dt) {
     }
   }
   /* steam: puffs rise inside the tub, roll over the top of the curtain and drift out into the room */
-  if (on && shower.steam.length < 40 && Math.random() < dt * 22) {
-    const s2 = W2.showerP.s, sp = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: shower.steamTex, transparent: true, depthWrite: false, opacity: 0 }));
+  const srcs = [];
+  if (on) srcs.push(W2.showerP.s);
+  for (const R5 of remShower.values()) srcs.push(R5.s);
+  if (srcs.length && shower.steam.length < 40 * srcs.length && Math.random() < dt * 22 * srcs.length) {
+    if (!shower.steamTex) {
+      const sc = document.createElement("canvas");
+      sc.width = sc.height = 64;
+      const sx = sc.getContext("2d"), gr = sx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      gr.addColorStop(0, "rgba(255,255,255,.55)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      sx.fillStyle = gr;
+      sx.fillRect(0, 0, 64, 64);
+      shower.steamTex = new THREE76.CanvasTexture(sc);
+    }
+    const s2 = srcs[Math.floor(Math.random() * srcs.length)], sp = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: shower.steamTex, transparent: true, depthWrite: false, opacity: 0 }));
     const along = (Math.random() - 0.5) * s2.w * 0.8, ax = Math.cos(s2.yaw), az = -Math.sin(s2.yaw), fx = Math.sin(s2.yaw), fz = Math.cos(s2.yaw);
     sp.position.set(s2.x + ax * along - fx * 0.1, s2.floor + 1.3 + Math.random() * 0.3, s2.z + az * along - fz * 0.1);
-    sp.userData = { t: 0, life: 3 + Math.random() * 2, vx: fx * (0.12 + Math.random() * 0.1), vz: fz * (0.12 + Math.random() * 0.1), s: 0.25 + Math.random() * 0.2 };
+    sp.userData = { t: 0, life: 3 + Math.random() * 2, vx: fx * (0.12 + Math.random() * 0.1), vz: fz * (0.12 + Math.random() * 0.1), s: 0.25 + Math.random() * 0.2, top: s2.floor + 1.9 };
     scene.add(sp);
     shower.steam.push(sp);
   }
@@ -92684,7 +92848,7 @@ function showerStep(dt) {
     u.t += dt;
     const k = u.t / u.life;
     sp.position.y += dt * (0.32 - k * 0.18);
-    if (W2.showerP && sp.position.y > W2.showerP.s.floor + 1.9) {
+    if (sp.position.y > u.top) {
       sp.position.x += u.vx * dt * 2;
       sp.position.z += u.vz * dt * 2;
     } else {
@@ -93061,7 +93225,6 @@ function homeTvUi(s2) {
   let U3 = homeTv.ui;
   const show2 = !!s2 && !vr.presenting && !paused && !W2.hboxOn && mode === "world" && (!!W2.sitP || homeTvSet(s2.key).on);
   if (!U3) {
-    if (!show2) return;
     U3 = homeTv.ui = document.createElement("div");
     U3.id = "tvRemote";
     U3.style.cssText = "position:fixed;right:max(12px,env(safe-area-inset-right));top:24%;z-index:21;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;border-radius:22px;background:linear-gradient(#2b2e35,#15171b);border:1px solid rgba(255,255,255,.15);box-shadow:0 8px 24px rgba(0,0,0,.45);font:700 13px system-ui;color:#fff;touch-action:none;user-select:none";
@@ -93085,6 +93248,10 @@ function homeTvUi(s2) {
     U3.appendChild(U3.lab);
     btn("▼", "Channel down", () => tvChannel(-1), "#3a3f4a");
     document.body.appendChild(U3);
+    try {
+      uiLay.apply();
+    } catch {
+    }
   }
   U3.hidden = !show2;
   if (show2) {
@@ -93240,7 +93407,6 @@ function hornBtnStep() {
   const inGarage = !!(garage && (garage.shop || garage.insideId));
   const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !inGarage && (touchDevice || navigator.maxTouchPoints > 0);
   if (!hornEl) {
-    if (!show2) return;
     hornEl = document.createElement("button");
     hornEl.id = "hornBtn";
     hornEl.textContent = "📯";
@@ -93255,10 +93421,28 @@ function hornBtnStep() {
       }
     });
     document.body.appendChild(hornEl);
+    try {
+      uiLay.apply();
+    } catch {
+    }
   }
   hornEl.hidden = !show2;
 }
 var carFoodEl = null;
+/* the layout editor wants the order/eat buttons to exist so they can be placed */
+function carFoodEnsure() {
+  if (carFoodEl) return;
+  W2.carFoodMake = true;
+  try {
+    carFoodStep(0);
+  } catch {
+  }
+  W2.carFoodMake = false;
+  try {
+    uiLay.apply();
+  } catch {
+  }
+}
 function carFoodStep(dt) {
   try {
     hornBtnStep();
@@ -93275,7 +93459,8 @@ function carFoodStep(dt) {
     W2.thruPanel = false;
   }
   if (!carFoodEl) {
-    if (!show2 || !ts && !food.held) return;
+    if (!W2.carFoodMake && (!show2 || !ts && !food.held)) return;
+    W2.carFoodMake = false;
     carFoodEl = document.createElement("div");
     carFoodEl.id = "carFood";
     carFoodEl.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:38%;z-index:20;display:flex;flex-direction:column;gap:10px";
