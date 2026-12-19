@@ -21662,6 +21662,14 @@ function lmInterior(kind, o = {}) {
     for (let z = -5; z > -D + 3; z -= 7) chand(0, H3 - 1.6, z, 0.9);
     spots2.push([0, -4], [-3, -D + 7], [3, -12]);
   }
+  /* places you can climb in real life get a lift / tower stair by the door */
+  if (o.deck && kind !== "tower") {
+    const x = -(W3 / 2 - 2.2);
+    box2(A, "solid", 2.2, 2.8, 0.12, x, 1.4, -0.06, "#a9b0b8");
+    box2(A, "solid", 0.05, 2.8, 0.14, x, 1.4, -0.07, "#5a6068");
+    box2(A, "glow", 0.4, 0.35, 0.05, x, 3.1, -0.14, "#ffcf3a");
+    acts.push({ at: [x, -1.4], r: 1.3, ic: "🛗", label: kind === "church" || kind === "castle" || kind === "ruin" ? "Climb the tower" : "Go up to the top", act: "lift" });
+  }
   /* a name board by the door */
   const g = build(A);
   g.add(sign(textSign("lm:" + (o.name || kind), String(o.name || "").toUpperCase(), o.sub || "WELCOME", "#1d2433", "#ffffff", "#e8b04a"), Math.min(8, W3 - 4), 1.6, 0, Math.min(H3 - 1, 4.6), -0.25, Math.PI));
@@ -36958,24 +36966,61 @@ function spire(A, w2, h, x, y, z, col3, pins = true) {
   cyl2(A, 0.12, 0.2, 3, x, y + h + 1.5, z, PLC.gold, 5);
 }
 /* a row of dark windows down one face of a box (local x along the face) */
-function winRow(A, len, y, x, z, nx, nz, n, ww = 1.4, wh = 2.4) {
-  const ry = Math.atan2(nx, nz);
+/* lighten (k > 0) or darken (k < 0) a colour */
+function tone(col3, k) {
+  const c = new THREE32.Color(col3);
+  if (k > 0) c.lerp(new THREE32.Color(1, 1, 1), k);
+  else c.multiplyScalar(1 + k);
+  return "#" + c.getHexString();
+}
+/* a row of windows down one face (local x along the face): each one has a sill, jambs, a lintel hood, a mullion and a
+   pane set back behind them, so the wall reads as having depth. style "arch" gives round-headed windows */
+function winRow(A, len, y, x, z, nx, nz, n, ww = 1.4, wh = 2.4, trim = "#e6dfcf", style = "rect") {
+  const ry = Math.atan2(nx, nz), cx = Math.cos(ry), sx = -Math.sin(ry);
   for (let i = 0; i < n; i++) {
-    const t2 = (i + 0.5) / n - 0.5, px = x + Math.cos(ry) * t2 * len, pz = z - Math.sin(ry) * t2 * len;
-    box7(A, ww, wh, 0.2, px + nx * 0.05, y, pz + nz * 0.05, PLC.win, ry);
+    const t2 = (i + 0.5) / n - 0.5, px = x + cx * t2 * len, pz = z + sx * t2 * len, at = (o, yy, w2, h, d, col3) => box7(A, w2, h, d, px + nx * o, yy, pz + nz * o, col3, ry);
+    at(0.05, y, ww + 0.3, wh + 0.2, 0.1, trim);
+    at(0.09, y, ww, wh, 0.06, PLC.win);
+    at(0.13, y - wh / 2 - 0.07, ww + 0.5, 0.14, 0.3, trim);
+    if (style === "arch") {
+      put3(A, new THREE32.CylinderGeometry(ww / 2, ww / 2, 0.08, 10, 1, false, Math.PI / 2, Math.PI), PLC.win, px + nx * 0.04, y + wh / 2, pz + nz * 0.04, Math.PI / 2, ry);
+      put3(A, new THREE32.TorusGeometry(ww / 2 + 0.07, 0.09, 4, 10, Math.PI), trim, px + nx * 0.1, y + wh / 2, pz + nz * 0.1, 0, ry);
+    } else at(0.13, y + wh / 2 + 0.12, ww + 0.45, 0.24, 0.34, trim);
   }
 }
-/* a building wing: walls, windows on both long sides, a gable roof */
-function wing(A, len, d, h, x, z, ry, wall, roof, roofH = d * 0.45, floors = 0) {
+/* a building wing: a plinth, walls with corner pilasters, string courses between floors, a cornice, framed windows on both
+   long sides, a roof with dormers and chimneys */
+function wing(A, len, d, h, x, z, ry, wall, roof, roofH = d * 0.45, floors = 0, st = {}) {
+  const trim = st.trim || tone(wall, 0.25), dark = tone(wall, -0.25), c = Math.cos(ry), s = Math.sin(ry), nx = s, nz = c, L2 = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   box7(A, len, h, d, x, h / 2, z, wall, ry);
-  const c = Math.cos(ry), s = Math.sin(ry), nx = s, nz = c;
+  box7(A, len + 0.5, 1.1, d + 0.5, x, 0.55, z, dark, ry);
+  box7(A, len + 0.9, 0.5, d + 0.9, x, h - 0.25, z, trim, ry);
+  box7(A, len + 0.6, 0.25, d + 0.6, x, h - 0.65, z, trim, ry);
   const fl = floors || Math.max(1, Math.round(h / 4.2)), n = Math.max(2, Math.round(len / 4.5));
-  for (let f = 0; f < fl; f++) {
-    const y = (f + 0.55) * h / fl;
-    winRow(A, len * 0.9, y, x + nx * d / 2, z + nz * d / 2, nx, nz, n);
-    winRow(A, len * 0.9, y, x - nx * d / 2, z - nz * d / 2, -nx, -nz, n);
+  for (let f = 1; f < fl; f++) box7(A, len + 0.3, 0.2, d + 0.3, x, f * h / fl, z, trim, ry);
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const [px, pz] = L2(a * (len / 2 - 0.25), b * (d / 2 - 0.25));
+    box7(A, 0.8, h - 1.4, 0.8, px, h / 2 + 0.2, pz, trim, ry);
   }
-  if (roof) gable(A, len + 0.4, d + 0.8, roofH, x, h, z, roof, ry);
+  for (let f = 0; f < fl; f++) {
+    const y = (f + 0.55) * h / fl, wh = Math.min(2.6, h / fl * 0.55);
+    winRow(A, len * 0.88, y, x + nx * d / 2, z + nz * d / 2, nx, nz, n, 1.3, wh, trim, st.arch ? "arch" : "rect");
+    winRow(A, len * 0.88, y, x - nx * d / 2, z - nz * d / 2, -nx, -nz, n, 1.3, wh, trim, st.arch ? "arch" : "rect");
+  }
+  if (roof) {
+    gable(A, len + 0.4, d + 0.8, roofH, x, h, z, roof, ry);
+    if (roofH > 2.6 && len > 14) for (let lx = -len / 2 + 5; lx < len / 2 - 4; lx += 7) for (const sd of [-1, 1]) {
+      const [px, pz] = L2(lx, sd * (d / 2) * 0.45);
+      box7(A, 1.6, 1.5, 1.4, px, h + roofH * 0.3 + 0.5, pz, trim, ry);
+      box7(A, 1, 0.9, 0.1, px + nx * sd * 0.72, h + roofH * 0.3 + 0.45, pz + nz * sd * 0.72, PLC.win, ry);
+      gable(A, 1.9, 1.9, 0.9, px, h + roofH * 0.3 + 1.25, pz, roof, ry + Math.PI / 2);
+    }
+    if (len > 10) for (const lx of [-len / 3, len / 3]) {
+      const [px, pz] = L2(lx, 0);
+      box7(A, 0.9, roofH * 0.6 + 1.4, 0.9, px, h + roofH * 0.7 + 0.7, pz, dark, ry);
+      box7(A, 1.1, 0.2, 1.1, px, h + roofH + 1.45, pz, trim, ry);
+    }
+  }
 }
 /* four wings around a courtyard */
 function court(A, W3, D, d, h, wall, roof, x = 0, z = 0) {
@@ -36984,46 +37029,92 @@ function court(A, W3, D, d, h, wall, roof, x = 0, z = 0) {
   wing(A, D - d * 2, d, h, x - W3 / 2 + d / 2, z, Math.PI / 2, wall, roof);
   wing(A, D - d * 2, d, h, x + W3 / 2 - d / 2, z, Math.PI / 2, wall, roof);
 }
+/* a round tower: a battered base, string courses, arrow slits on every level, a corbelled machicolation ring under its
+   roof or battlements */
 function roundTower(A, r, h, x, z, wall, roofCol, roofH = r * 2.2, y0 = 0) {
-  cyl2(A, r, r * 1.04, h, x, y0 + h / 2, z, wall, 16);
-  for (let k = 0; k < 3; k++) {
-    const a = k * 2.1 + x * 0.1;
-    box7(A, r * 0.25, r * 0.45, 0.2, x + Math.sin(a) * r, y0 + h * (0.5 + k * 0.14), z + Math.cos(a) * r, PLC.win, a);
+  const trim = tone(wall, 0.2), dark = tone(wall, -0.25);
+  cyl2(A, r, r * 1.04, h, x, y0 + h / 2, z, wall, 18);
+  cyl2(A, r * 1.04, r * 1.16, 2.4, x, y0 + 1.2, z, dark, 18);
+  for (let y = y0 + 6; y < y0 + h - 2; y += 6) cyl2(A, r * 1.05, r * 1.05, 0.28, x, y, z, trim, 18);
+  for (let lv = 0, y = y0 + 4; y < y0 + h - 3; y += 6, lv++) for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + lv * 0.7 + x * 0.1;
+    box7(A, 0.28, 1.6, 0.2, x + Math.sin(a) * r * 1.01, y, z + Math.cos(a) * r * 1.01, PLC.win, a);
+    box7(A, 0.6, 0.18, 0.3, x + Math.sin(a) * r * 1.03, y - 0.9, z + Math.cos(a) * r * 1.03, trim, a);
   }
-  if (roofCol) plCone(A, r * 1.18, roofH, x, y0 + h, z, roofCol, 16);
-  else for (let k = 0; k < 10; k++) {
-    const a = k / 10 * Math.PI * 2;
-    box7(A, r * 0.4, 1.2, 0.8, x + Math.sin(a) * r * 0.92, y0 + h + 0.6, z + Math.cos(a) * r * 0.92, wall, a);
+  const nc = Math.max(10, Math.round(r * 3));
+  for (let k = 0; k < nc; k++) {
+    const a = k / nc * Math.PI * 2;
+    box7(A, 0.45, 0.9, 0.7, x + Math.sin(a) * r * 1.06, y0 + h - 0.45, z + Math.cos(a) * r * 1.06, trim, a);
+  }
+  cyl2(A, r * 1.13, r * 1.13, 1.2, x, y0 + h + 0.6, z, wall, 18);
+  if (roofCol) {
+    plCone(A, r * 1.22, roofH, x, y0 + h + 1.2, z, roofCol, 18);
+    cyl2(A, 0.08, 0.08, 2, x, y0 + h + 1.2 + roofH + 0.8, z, PLC.gold, 4);
+    ball(A, 0.25, x, y0 + h + 1.2 + roofH + 0.3, z, PLC.gold);
+  } else for (let k = 0; k < nc; k++) {
+    const a = (k + 0.5) / nc * Math.PI * 2;
+    if (k % 2) box7(A, r * 0.5, 1.2, 0.8, x + Math.sin(a) * r * 1.08, y0 + h + 1.8, z + Math.cos(a) * r * 1.08, wall, a);
   }
 }
+/* a square tower: corner pilasters, bands, framed windows, a clock, a louvred belfry, a cornice, then its top */
 function sqTower(A, w2, h, x, z, wall, top, topCol, topH = w2 * 1.8, y0 = 0) {
+  const trim = tone(wall, 0.22), dark = tone(wall, -0.25);
   box7(A, w2, h, w2, x, y0 + h / 2, z, wall);
-  for (let y = y0 + 6; y < y0 + h - 3; y += 7) for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2;
-    box7(A, w2 * 0.22, 2.6, 0.2, x + Math.sin(a) * (w2 / 2 + 0.05), y, z + Math.cos(a) * (w2 / 2 + 0.05), PLC.win, a);
+  box7(A, w2 + 0.6, 1.6, w2 + 0.6, x, y0 + 0.8, z, dark);
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box7(A, w2 * 0.13 + 0.3, h - 1.6, w2 * 0.13 + 0.3, x + a * (w2 / 2 - w2 * 0.05), y0 + h / 2 + 0.8, z + b * (w2 / 2 - w2 * 0.05), trim);
+  for (let y = y0 + 7; y < y0 + h - 2; y += 7) box7(A, w2 + 0.4, 0.3, w2 + 0.4, x, y, z, trim);
+  const bel = h > 16 ? Math.min(6, h * 0.18) : 0;
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, nx = Math.sin(a), nz = Math.cos(a);
+    for (let y = y0 + 3.6; y < y0 + h - bel - 2; y += 7) winRow(A, 0, y, x + nx * w2 / 2, z + nz * w2 / 2, nx, nz, 1, Math.min(1.3, w2 * 0.16), 2.2, trim, "arch");
+    if (bel) {
+      /* louvred belfry openings */
+      for (const sd of w2 > 9 ? [-0.22, 0.22] : [0]) {
+        const ox = Math.cos(a) * sd * w2, oz = -Math.sin(a) * sd * w2, ww = Math.min(1.8, w2 * 0.2);
+        box7(A, ww, bel * 0.7, 0.1, x + nx * (w2 / 2 + 0.02) + ox, y0 + h - bel / 2 - 0.3, z + nz * (w2 / 2 + 0.02) + oz, "#1a1a1d", a);
+        for (let sl = 0; sl < 4; sl++) box7(A, ww, 0.1, 0.25, x + nx * (w2 / 2 + 0.08) + ox, y0 + h - bel * 0.8 + sl * bel * 0.17, z + nz * (w2 / 2 + 0.08) + oz, dark, a);
+        put3(A, new THREE32.TorusGeometry(ww / 2 + 0.08, 0.1, 4, 10, Math.PI), trim, x + nx * (w2 / 2 + 0.06) + ox, y0 + h - bel * 0.15 - 0.3, z + nz * (w2 / 2 + 0.06) + oz, 0, a);
+      }
+      if (h > 24) {
+        /* a clock under the belfry */
+        const cy = y0 + h - bel - 2.4, cr = Math.min(1.8, w2 * 0.2);
+        put3(A, new THREE32.CylinderGeometry(cr, cr, 0.12, 20), "#f2ede0", x + nx * (w2 / 2 + 0.06), cy, z + nz * (w2 / 2 + 0.06), Math.PI / 2, a);
+        put3(A, new THREE32.TorusGeometry(cr, 0.12, 4, 20), PLC.gold, x + nx * (w2 / 2 + 0.1), cy, z + nz * (w2 / 2 + 0.1), 0, a);
+        box7(A, 0.12, cr * 0.8, 0.06, x + nx * (w2 / 2 + 0.14), cy + cr * 0.35, z + nz * (w2 / 2 + 0.14), "#1a1a1d", a);
+        box7(A, cr * 0.55, 0.12, 0.06, x + nx * (w2 / 2 + 0.16) + Math.cos(a) * cr * 0.25, cy, z + nz * (w2 / 2 + 0.16) - Math.sin(a) * cr * 0.25, "#1a1a1d", a);
+      }
+    }
   }
+  box7(A, w2 + 0.9, 0.55, w2 + 0.9, x, y0 + h - 0.27, z, trim);
   if (top === "spire") spire(A, w2 * 1.02, topH, x, y0 + h, z, topCol);
   else if (top === "pyr") pyr(A, w2 * 1.1, topH, w2 * 1.1, x, y0 + h, z, topCol);
   else if (top === "helm") helm(A, w2 * 0.5, x, y0 + h, z, topCol, topH / (w2 * 1.8));
   else if (top === "crenel") crenel(A, w2, w2, y0 + h, x, z, wall);
 }
+/* battlements with a corbelled machicolation band under them */
 function crenel(A, w2, d, y, x, z, col3, ry = 0, step = 2.2) {
-  const c = Math.cos(ry), s = Math.sin(ry);
+  const c = Math.cos(ry), s = Math.sin(ry), trim = tone(col3, 0.15);
   for (const [len, ox, oz, rr] of [[w2, 0, -d / 2, 0], [w2, 0, d / 2, 0], [d, -w2 / 2, 0, Math.PI / 2], [d, w2 / 2, 0, Math.PI / 2]]) {
     const n = Math.max(2, Math.floor(len / step));
-    for (let i = 0; i <= n; i += 2) {
+    box7(A, len + 1, 0.5, 1.2, x + ox * c + oz * s, y + 0.1, z - ox * s + oz * c, trim, ry + rr);
+    for (let i = 0; i <= n; i++) {
       const t2 = i / n - 0.5, lx = ox + (rr ? 0 : t2 * len), lz = oz + (rr ? t2 * len : 0);
-      box7(A, len / n, 1.4, 0.9, x + lx * c + lz * s, y + 0.7, z - lx * s + lz * c, col3, ry + rr);
+      box7(A, 0.3, 0.55, 0.5, x + lx * c + lz * s, y - 0.4, z - lx * s + lz * c, trim, ry + rr);
+      if (i % 2 === 0) box7(A, len / n, 1.4, 0.9, x + lx * c + lz * s, y + 1.05, z - lx * s + lz * c, col3, ry + rr);
     }
   }
 }
 function wall2(A, x0, z0, x1, z1, h, t2, col3) {
-  const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
+  const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), dark = tone(col3, -0.2);
   box7(A, l, h, t2, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, col3, ry);
+  box7(A, l, 1.4, t2 + 0.8, (x0 + x1) / 2, 0.7, (z0 + z1) / 2, dark, ry);
+  box7(A, l, 0.35, t2 + 0.5, (x0 + x1) / 2, h - 0.1, (z0 + z1) / 2, tone(col3, 0.12), ry);
   for (let i = 0; i < l / 2.4; i += 2) {
     const u = (i + 0.5) / (l / 2.4);
     box7(A, 1.2, 1.2, t2, x0 + (x1 - x0) * u, h + 0.6, z0 + (z1 - z0) * u, col3, ry);
   }
+  /* buttresses every so often */
+  for (let u = 8; u < l - 4; u += 12) box7(A, 1.2, h * 0.8, t2 + 1.4, x0 + (x1 - x0) * u / l, h * 0.4, z0 + (z1 - z0) * u / l, dark, ry);
 }
 /* ======================= Warsaw ======================= */
 function pkin() {
@@ -37034,7 +37125,7 @@ function pkin() {
     /* vertical pilaster strips and window columns */
     for (let i = -w2 / 2 + 2; i <= w2 / 2 - 2; i += 3) for (const sz of [-1, 1]) {
       box7(A, 0.7, y1 - y0 - 2, 0.5, i, (y0 + y1) / 2, sz * (d / 2 + 0.2), C22);
-      if (y1 - y0 > 15 && w2 > 12) box7(A, 1.2, y1 - y0 - 6, 0.2, i + 1.5, (y0 + y1) / 2, sz * (d / 2 + 0.1), PLC.win);
+      if (y1 - y0 > 15 && w2 > 12) box7(A, 1.2, y1 - y0 - 3, 0.2, i + 1.5, (y0 + y1) / 2 + (y0 === 0 ? 0.6 : 0), sz * (d / 2 + 0.1), PLC.win);
     }
     for (let i = -d / 2 + 2; i <= d / 2 - 2; i += 3) for (const sx of [-1, 1]) box7(A, 0.5, y1 - y0 - 2, 0.7, sx * (w2 / 2 + 0.2), (y0 + y1) / 2, i, C22);
     /* the Polish-renaissance "attic" crown on every setback */
@@ -37482,26 +37573,58 @@ function bobolice() {
 /* ======================= cathedrals & basilicas ======================= */
 /* a generic big gothic/baroque church: nave + transept + two west towers */
 function church(o) {
-  const A = o.A, W3 = o.wall, R = o.roof, L = o.len, Wd = o.wid, H3 = o.h;
+  const A = o.A, W3 = o.wall, R = o.roof, L = o.len, Wd = o.wid, H3 = o.h, trim = tone(W3, 0.22), dark = tone(W3, -0.25), glass = o.glass || "#2e3550";
   box7(A, L, H3, Wd, 0, H3 / 2, 0, W3);
+  box7(A, L + 0.6, 1.2, Wd + 0.6, 0, 0.6, 0, dark);
+  box7(A, L + 0.8, 0.45, Wd + 0.8, 0, H3 - 0.2, 0, trim);
   gable(A, L, Wd + 1, Wd * 0.55, 0, H3, 0, R);
+  /* a ridge crest and a cross over the east end */
+  for (let lx = -L / 2 + 2; lx < L / 2; lx += 2) plCone(A, 0.18, 0.7, lx, H3 + Wd * 0.55 - 0.05, 0, PLC.gold, 4);
+  box7(A, 0.25, 3, 0.25, L / 2 - 1, H3 + Wd * 0.55 + 1.4, 0, PLC.gold);
+  box7(A, 0.25, 0.25, 1.6, L / 2 - 1, H3 + Wd * 0.55 + 2.2, 0, PLC.gold);
   if (o.trans) {
     box7(A, o.trans, H3, Wd * 2.2, L * 0.15, H3 / 2, 0, W3);
     gable(A, Wd * 2.3, o.trans + 1, Wd * 0.55, L * 0.15, H3, 0, R, Math.PI / 2);
   }
-  /* apse */
-  cyl2(A, Wd / 2, Wd / 2, H3 * 0.9, L / 2, H3 * 0.45, 0, W3, 10);
-  plCone(A, Wd / 2 + 0.5, Wd * 0.5, L / 2, H3 * 0.9, 0, R, 10);
+  /* apse with its own windows */
+  cyl2(A, Wd / 2, Wd / 2, H3 * 0.9, L / 2, H3 * 0.45, 0, W3, 12);
+  plCone(A, Wd / 2 + 0.5, Wd * 0.5, L / 2, H3 * 0.9, 0, R, 12);
+  for (let k = -2; k <= 2; k++) {
+    const a = Math.PI / 2 + k * 0.45;
+    box7(A, 1.4, H3 * 0.45, 0.15, L / 2 + Math.sin(a) * Wd / 2, H3 * 0.5, Math.cos(a) * Wd / 2, glass, a);
+  }
+  /* buttresses with pinnacles, tall pointed windows with tracery between them */
   for (let i = 0; i < L / 6; i++) for (const sz of [-1, 1]) {
-    box7(A, 1.6, H3 * 0.9, 1.6, -L / 2 + 3 + i * 6, H3 * 0.45, sz * (Wd / 2 + 0.6), o.but || W3);
-    box7(A, 2.2, H3 * 0.5, 0.2, -L / 2 + 6 + i * 6, H3 * 0.55, sz * (Wd / 2 + 0.1), o.glass || "#2e3550");
+    const bx = -L / 2 + 3 + i * 6, wx = bx + 3;
+    box7(A, 1.6, H3 * 0.9, 1.6, bx, H3 * 0.45, sz * (Wd / 2 + 0.6), o.but || W3);
+    box7(A, 1.4, H3 * 0.35, 2.4, bx, H3 * 0.18, sz * (Wd / 2 + 0.9), o.but || dark);
+    plCone(A, 0.7, 3, bx, H3 * 0.9, sz * (Wd / 2 + 0.6), o.but || trim, 4);
+    if (wx < L / 2 - 1) {
+      box7(A, 2.2, H3 * 0.5, 0.15, wx, H3 * 0.52, sz * (Wd / 2 + 0.06), glass);
+      put3(A, new THREE32.ConeGeometry(1.1, 1.8, 4, 1).rotateY(Math.PI / 4), glass, wx, H3 * 0.77 + 0.9, sz * (Wd / 2 + 0.06), 0, 0, 0, 1.4, 1, 0.1);
+      box7(A, 0.1, H3 * 0.5, 0.22, wx, H3 * 0.52, sz * (Wd / 2 + 0.1), trim);
+      box7(A, 2.2, 0.1, 0.22, wx, H3 * 0.6, sz * (Wd / 2 + 0.1), trim);
+      box7(A, 2.6, 0.18, 0.4, wx, H3 * 0.27, sz * (Wd / 2 + 0.15), trim);
+    }
   }
   const tw = o.tw || Wd * 0.42, th = o.th || H3 * 2.2;
   for (const sz of o.one ? [0] : [-1, 1]) {
     sqTower(A, tw, th, -L / 2 - tw / 2 + 1, sz * (Wd / 2 - tw / 2 + 1), W3, o.top, o.topCol || R, o.topH || tw * 2.4);
   }
-  /* rose window */
-  put3(A, new THREE32.CylinderGeometry(Wd * 0.18, Wd * 0.18, 0.3, 16), o.glass || "#2e3550", -L / 2 - 0.2, H3 * 0.7, 0, 0, 0, Math.PI / 2);
+  /* the west portal: stepped arches round a big door, a little gable over it */
+  const px = -L / 2 - (o.one ? tw : 0.2) - 0.1;
+  for (let k = 0; k < 4; k++) {
+    const pw = 5 - k * 0.7, ph = 6.5 - k * 0.6;
+    box7(A, 0.5 + k * 0.1, ph, pw, px - 0.5 + k * 0.2, ph / 2, 0, k % 2 ? trim : dark, 0);
+    put3(A, new THREE32.TorusGeometry(pw / 2, 0.25, 4, 12, Math.PI), k % 2 ? trim : dark, px - 0.6 + k * 0.2, ph, 0, 0, Math.PI / 2);
+  }
+  box7(A, 0.3, 4.4, 2.6, px + 0.25, 2.2, 0, "#3b2a1c");
+  gable(A, 1.6, 6, 2.2, px - 0.6, 7.2, 0, R, Math.PI / 2);
+  /* rose window with spokes */
+  const rr = Wd * 0.18;
+  put3(A, new THREE32.CylinderGeometry(rr, rr, 0.3, 20), glass, -L / 2 - 0.2, H3 * 0.7, 0, 0, 0, Math.PI / 2);
+  put3(A, new THREE32.TorusGeometry(rr, 0.25, 5, 20), trim, -L / 2 - 0.3, H3 * 0.7, 0, 0, Math.PI / 2);
+  for (let k = 0; k < 6; k++) put3(A, new THREE32.BoxGeometry(0.12, rr * 2, 0.12), trim, -L / 2 - 0.35, H3 * 0.7, 0, 0, Math.PI / 2, k / 6 * Math.PI);
   return [[0, 0, L, Wd, H3 + Wd * 0.5], [-L / 2 - tw / 2 + 1, 0, tw, Wd, th]];
 }
 function mkChurch(o) {
@@ -37529,7 +37652,8 @@ function jasnagora() {
   /* the star-shaped bastions */
   for (let k = 0; k < 4; k++) {
     const a = k / 4 * Math.PI * 2 + 0.78;
-    put3(A, new THREE32.ConeGeometry(18, 8, 4), "#c7bda4", 30 + Math.cos(a) * 70, 4, 25 + Math.sin(a) * 70, 0, a);
+    box7(A, 18, 6, 18, 30 + Math.cos(a) * 70, 3, 25 + Math.sin(a) * 70, "#c7bda4", a + Math.PI / 4);
+    box7(A, 18.6, 0.6, 18.6, 30 + Math.cos(a) * 70, 6.1, 25 + Math.sin(a) * 70, "#d9d0bb", a + Math.PI / 4);
   }
   return { group: build2(A), solid: [[0, 0, 11, 11, 104], [34, 0, 60, 22, 34], [40, 50, 70, 60, 20]] };
 }
@@ -38016,6 +38140,79 @@ var VT_LANDMARKS = [
   { id: "champ", name: "Champ (Burlington Bay)", lat: 44.47600, lon: -73.23100, r: 1, rot: 0, build: champ }
 ];
 for (const L of VT_LANDMARKS) L.fact = VT_FACT[L.id] || "";
+/* what each landmark is really like: can you go in, which way is the main entrance (bearing from the middle, degrees from
+   north), what's inside, can you get up top, and corrected coordinates where mine were off. Researched landmark by landmark. */
+var LM_REAL = {
+  pkin: { enter: true, bearing: 90, kind: "tower", deck: true },
+  varso: { enter: true, bearing: 15, kind: "tower", deck: true },
+  zamek: { enter: true, bearing: 240, kind: "palace", deck: false },
+  zygmunt: { enter: false, bearing: 0, kind: "tower", deck: false },
+  wilanow: { enter: true, bearing: 285, kind: "palace", deck: false },
+  lazienki: { enter: true, bearing: 0, kind: "palace", deck: false },
+  narodowy: { enter: true, bearing: 225, kind: "arena", deck: true },
+  wawel: { enter: true, bearing: 290, kind: "castle", deck: false },
+  wawelkat: { enter: true, bearing: 275, kind: "church", deck: true },
+  smok: { enter: false, bearing: 45, kind: "ruin", deck: false },
+  mariacki: { enter: true, bearing: 265, kind: "church", deck: true },
+  sukiennice: { enter: true, bearing: 350, kind: "museum", deck: false },
+  ratusz: { enter: true, bearing: 45, kind: "tower", deck: true },
+  barbakan: { enter: true, bearing: 200, kind: "castle", deck: false },
+  malbork: { enter: true, bearing: 0, kind: "castle", deck: false },
+  moszna: { enter: true, bearing: 0, kind: "palace", deck: false },
+  ksiaz: { enter: true, bearing: 90, kind: "castle", deck: false },
+  niedzica: { enter: true, bearing: 225, kind: "castle", deck: false, lat: 49.42256, lon: 20.31969 },
+  ogrodzieniec: { enter: true, bearing: 315, kind: "ruin", deck: true },
+  czocha: { enter: true, bearing: 225, kind: "castle", deck: false, lat: 51.0306, lon: 15.3036 },
+  lancut: { enter: true, bearing: 270, kind: "palace", deck: false },
+  kornik: { enter: true, bearing: 0, kind: "castle", deck: false, lat: 52.2439, lon: 17.0908 },
+  lublin: { enter: true, bearing: 240, kind: "castle", deck: true },
+  krzyztopor: { enter: true, bearing: 135, kind: "ruin", deck: true },
+  bobolice: { enter: true, bearing: 135, kind: "castle", deck: false },
+  jasnagora: { enter: true, bearing: 160, kind: "church", deck: true },
+  lichen: { enter: true, bearing: 180, kind: "church", deck: true },
+  swiebodzin: { enter: false, bearing: 135, kind: "tomb", deck: false },
+  gniezno: { enter: true, bearing: 270, kind: "church", deck: true },
+  poznan: { enter: true, bearing: 270, kind: "church", deck: false },
+  wroclaw: { enter: true, bearing: 270, kind: "church", deck: true },
+  frombork: { enter: true, bearing: 270, kind: "church", deck: true },
+  oliwa: { enter: true, bearing: 270, kind: "church", deck: false },
+  mariackagd: { enter: true, bearing: 270, kind: "church", deck: true },
+  zuraw: { enter: true, bearing: 270, kind: "museum", deck: false },
+  neptun: { enter: false, bearing: 0, kind: "museum", deck: false },
+  krzywy: { enter: true, bearing: 20, kind: "museum", deck: false },
+  westerplatte: { enter: false, bearing: 0, kind: "tower", deck: false },
+  spodek: { enter: true, bearing: 250, kind: "arena", deck: false },
+  hala: { enter: true, bearing: 270, kind: "arena", deck: false },
+  skytower: { enter: true, bearing: 270, kind: "tower", deck: true },
+  vtstate: { enter: true, bearing: 0, kind: "palace", deck: false },
+  bennington: { enter: true, bearing: 225, kind: "tower", deck: true },
+  benjerry: { enter: true, bearing: 135, kind: "factory", deck: false, lat: 44.3525, lon: -72.7398 },
+  roundchurch: { enter: true, bearing: 270, kind: "church", deck: false },
+  trapp: { enter: true, bearing: 90, kind: "lodge", deck: false },
+  hildene: { enter: true, bearing: 60, kind: "palace", deck: false },
+  teddy: { enter: true, bearing: 250, kind: "factory", deck: false, lat: 44.3611, lon: -73.2315 },
+  stjoseph: { enter: true, bearing: 0, kind: "church", deck: false, lat: 44.4832, lon: -73.2146 },
+  farmbarn: { enter: true, bearing: 135, kind: "lodge", deck: false },
+  cider: { enter: true, bearing: 270, kind: "factory", deck: false, lat: 44.3814, lon: -72.72 },
+  champ: { enter: false, bearing: 0, kind: "lodge", deck: false },
+  eiffel: { enter: true, bearing: 0, kind: "tower", deck: true },
+  khufu: { enter: true, bearing: 0, kind: "tomb", deck: false },
+  khafre: { enter: true, bearing: 0, kind: "tomb", deck: false },
+  menkaure: { enter: true, bearing: 0, kind: "tomb", deck: false },
+  sphinx: { enter: false, bearing: 90, kind: "ruin", deck: false },
+  liberty: { enter: true, bearing: 315, kind: "tower", deck: true },
+  bigben: { enter: true, bearing: 270, kind: "tower", deck: true },
+  colosseum: { enter: true, bearing: 260, kind: "arena", deck: true },
+  taj: { enter: true, bearing: 180, kind: "tomb", deck: false },
+  pisa: { enter: true, bearing: 180, kind: "tower", deck: true },
+  washington: { enter: true, bearing: 90, kind: "tower", deck: true },
+  opera: { enter: true, bearing: 200, kind: "palace", deck: false },
+  cristo: { enter: false, bearing: 315, kind: "church", deck: true },
+  gateway: { enter: true, bearing: 270, kind: "museum", deck: true },
+  needle: { enter: true, bearing: 160, kind: "tower", deck: true },
+  stonehenge: { enter: false, bearing: 20, kind: "ruin", deck: false },
+  arc: { enter: true, bearing: 0, kind: "tower", deck: true }
+};
 var LANDMARKS = [
   { id: "eiffel", name: "Eiffel Tower", lat: 48.85837, lon: 2.294481, r: 70, rot: 0.75, build: eiffel },
   { id: "khufu", name: "Great Pyramid of Giza", lat: 29.979235, lon: 31.134202, r: 125, rot: 0, build: () => pyramid(230, 139) },
@@ -38037,6 +38234,21 @@ var LANDMARKS = [
   ...PL_LANDMARKS,
   ...VT_LANDMARKS
 ];
+for (const L of LANDMARKS) {
+  const R = LM_REAL[L.id];
+  if (!R) continue;
+  if (Number.isFinite(R.lat) && Number.isFinite(R.lon)) {
+    L.lat = R.lat;
+    L.lon = R.lon;
+  }
+  if (typeof LM_INSIDE === "undefined") continue;
+  if (R.enter === false) delete LM_INSIDE[L.id];
+  else if (R.enter) {
+    const I = LM_INSIDE[L.id] || (LM_INSIDE[L.id] = { k: R.kind || "museum" });
+    if (Number.isFinite(R.bearing)) I.bearing = R.bearing;
+    I.deck2 = !!R.deck;
+  }
+}
 
 // js/world.js
 var setRegion2 = setRegion || (() => null);
@@ -39711,15 +39923,39 @@ var World = class {
       if (best) {
         q.x = best.cx;
         q.z = best.cz;
-        let lw = 0, ang = 0;
+        /* line the model up with the real footprint's tightest bounding box (not just its longest wall, which can be a diagonal) */
+        let ba = 1e18, ang = 0, bu = 0, bv = 0, bcu = 0, bcv = 0;
         for (let i = 0; i < best.P.length - 1; i++) {
           const dx = best.P[i + 1][0] - best.P[i][0], dz = best.P[i + 1][1] - best.P[i][1], l = Math.hypot(dx, dz);
-          if (l > lw) {
-            lw = l;
+          if (l < 2) continue;
+          const ux = dx / l, uz = dz / l;
+          let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+          for (const [px, pz] of best.P) {
+            const u = px * ux + pz * uz, v = -px * uz + pz * ux;
+            u0 = Math.min(u0, u);
+            u1 = Math.max(u1, u);
+            v0 = Math.min(v0, v);
+            v1 = Math.max(v1, v);
+          }
+          const ar = (u1 - u0) * (v1 - v0);
+          if (ar < ba) {
+            ba = ar;
             ang = Math.atan2(dz, dx);
+            bu = u1 - u0;
+            bv = v1 - v0;
+            bcu = (u0 + u1) / 2;
+            bcv = (v0 + v1) / 2;
           }
         }
-        if (!q.L.round) q.rot = -ang;
+        if (ba < 1e17) {
+          /* centre of that box, which is where the building really is (a centroid of vertices drifts toward detailed corners) */
+          const ux = Math.cos(ang), uz = Math.sin(ang);
+          q.x = bcu * ux - bcv * uz;
+          q.z = bcu * uz + bcv * ux;
+          q.snapA = ang;
+          q.snapU = bu;
+          q.snapV = bv;
+        }
       }
     } catch (e) {
     }
@@ -42270,14 +42506,56 @@ var World = class {
   }
   // ---------- famous landmarks (landmarks.js), where they really stand ----------
   placeLandmark(t2, q) {
-    const L = q.L, M2 = L.build();
-    let base = 1e9;
-    for (let k = 0; k < 9; k++) {
-      const a = k / 8 * Math.PI * 2, r = k === 8 ? 0 : L.r * 0.5;
-      base = Math.min(base, this.elev.at(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r));
+    const L = q.L, M2 = L.build(), IN0 = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id] || null, bear = IN0 && IN0.bearing != null ? IN0.bearing : LM_REAL[L.id] ? LM_REAL[L.id].bearing : null;
+    /* how big the model is along its own x and z */
+    let ex = 4, ez = 4;
+    for (const S2 of M2.solid || []) {
+      ex = Math.max(ex, Math.abs(S2[0]) + S2[2] / 2);
+      ez = Math.max(ez, Math.abs(S2[1]) + S2[3] / 2);
     }
+    if (M2.ring) {
+      ex = Math.max(ex, M2.ring.a + 3);
+      ez = Math.max(ez, M2.ring.b + 3);
+    }
+    /* which way it faces: lined up with the real building, front door toward where the real one is */
+    let rot = L.rot || 0;
+    const frontDot = (r) => bear == null ? 0 : -Math.sin(r) * Math.sin(bear * Math.PI / 180) + Math.cos(r) * Math.cos(bear * Math.PI / 180);
+    if (!L.round && q.snapA != null) {
+      const th = q.snapA, sq = Math.max(ex, ez) / Math.min(ex, ez) < 1.15 || Math.max(q.snapU, q.snapV) / Math.max(1, Math.min(q.snapU, q.snapV)) < 1.15, same = ex >= ez === q.snapU >= q.snapV;
+      const cands = sq ? [-th, -th + Math.PI, -th - Math.PI / 2, -th + Math.PI / 2] : same ? [-th, -th + Math.PI] : [-th - Math.PI / 2, -th + Math.PI / 2];
+      rot = cands[0];
+      if (bear != null) for (const r of cands) if (frontDot(r) > frontDot(rot)) rot = r;
+    } else if (!L.round && bear != null) rot = -bear * Math.PI / 180;
+    q.rot = rot;
+    /* sample the ground all over its footprint: stand it low (so it never hangs in the air on a slope) but not so low that a
+       castle on a hill sinks into it; a stone foundation fills whatever gap is left down to the lowest point */
+    let base = 1e9, lowE = 1e9;
+    {
+      const c0 = Math.cos(rot), s0 = Math.sin(rot), E = [];
+      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+        const lx = (i / 6 - 0.5) * 2 * ex, lz = (j / 6 - 0.5) * 2 * ez, e = this.elev.at(q.x + lx * c0 + lz * s0, q.z - lx * s0 + lz * c0);
+        if (Number.isFinite(e)) E.push(e);
+      }
+      E.sort((a, b) => a - b);
+      if (E.length) {
+        lowE = E[0];
+        base = E[Math.floor(E.length * 0.15)];
+      } else base = lowE = this.elev.at(q.x, q.z);
+    }
+    const skirt = Math.min(40, base - lowE + 3);
     const g = M2.group;
-    const rot = q.rot != null ? q.rot : L.rot || 0;
+    /* a foundation under every part, in case the ground drops away between samples */
+    try {
+      const fm = this._lmFound || (this._lmFound = new THREE33.MeshStandardMaterial({ color: "#8f8b84", roughness: 0.95 }));
+      for (const S2 of M2.solid || []) {
+        if (S2[2] < 2 || S2[3] < 2) continue;
+        const f = new THREE33.Mesh(new THREE33.BoxGeometry(S2[2] + 0.2, skirt, S2[3] + 0.2), fm);
+        f.position.set(S2[0], 0.05 - skirt / 2, S2[1]);
+        f.rotation.y = S2[5] || 0;
+        g.add(f);
+      }
+    } catch {
+    }
     g.position.set(q.x, base - 0.3, q.z);
     g.rotation.y = rot;
     g.userData.landmark = L.id;
@@ -42318,6 +42596,21 @@ var World = class {
     const IN = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id], key2 = "lm:" + L.id;
     if (IN && !this.poiKeys.has(key2)) try {
       let dl = IN.door || null;
+      if (!dl && bear != null) {
+        /* walk out from the middle toward the real entrance until we're outside the building: that's the door */
+        const br = bear * Math.PI / 180, wx = Math.sin(br), wz = -Math.cos(br), lx0 = wx * c - wz * s, lz0 = wx * s + wz * c;
+        const inside2 = (lx, lz) => {
+          if (M2.ring && (lx / (M2.ring.a + 3)) ** 2 + (lz / (M2.ring.b + 3)) ** 2 < 1) return true;
+          for (const S2 of M2.solid || []) {
+            const ry = S2[5] || 0, dx = lx - S2[0], dz = lz - S2[1], ax = dx * Math.cos(ry) - dz * Math.sin(ry), az = dx * Math.sin(ry) + dz * Math.cos(ry);
+            if (Math.abs(ax) < S2[2] / 2 + 0.05 && Math.abs(az) < S2[3] / 2 + 0.05) return true;
+          }
+          return false;
+        };
+        let t3 = 0;
+        while (t3 < 400 && inside2(lx0 * t3, lz0 * t3)) t3 += 0.25;
+        if (t3 > 0) dl = [lx0 * (t3 + 0.1), lz0 * (t3 + 0.1), lx0, lz0];
+      }
       if (!dl && M2.ring) dl = [0, -(M2.ring.b + 3.2), 0, -1];
       else if (!dl && M2.solid && M2.solid.length) {
         const S0 = M2.solid[0];
@@ -42339,7 +42632,7 @@ var World = class {
         dg.rotation.y = yaw;
         this.group.add(dg);
         t2.meshes.push(dg);
-        const I = lmInterior(IN.k, { ...IN, name: L.name, sub: "WELCOME · EXIT BEHIND YOU" });
+        const I = lmInterior(IN.k, { ...IN, deck: !!IN.deck2, name: L.name, sub: "WELCOME · EXIT BEHIND YOU" });
         const idx = LANDMARKS.indexOf(L), fy = Math.min(base, gy) - 42 - idx % 5 * 13, Z0 = -2, shf = (qq) => [qq[0], qq[1] + Z0];
         I.group.position.set(dxw + sn2 * Z0, fy, dzw + c2 * Z0);
         I.group.rotation.y = yaw;
@@ -42347,10 +42640,11 @@ var World = class {
         t2.meshes.push(I.group);
         const LL = I.L, AL = { walls: LL.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]), spots: LL.spots.map(shf), checkin: [], gate: null, shops: LL.shops.map((S2) => ({ ...S2, stand: shf(S2.stand), clerk: shf(S2.clerk) })), y: fy };
         let lmTop = null;
-        if (IN.k === "tower") {
+        if (IN.k === "tower" || IN.deck2) {
           let tp = null;
           for (const S2 of M2.solid || []) if (!tp || S2[4] > tp[4]) tp = S2;
           if (IN.deck) tp = IN.deck;
+          if (!tp && M2.ring) tp = [0, -M2.ring.b, 5, 5, M2.ring.h];
           if (tp) {
             const [tx, tz] = W22(tp[0], tp[1]), hw = Math.min(tp[2], 14) / 2, hd = Math.min(tp[3], 14) / 2;
             this.decks.push({ x: tx, z: tz, c, s, hw, hd, h: 0, base: base + tp[4], r: Math.max(hw, hd) + 1, tile: t2.key });
@@ -62628,7 +62922,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19m";
+var GAME_VER = "2026.12.19o";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -83933,6 +84227,24 @@ function farmStep() {
     }
   }
 }
+/* ---------- never stuck inside a building: if a landmark (or any building) loads in around you, you're moved out to its
+   nearest wall ---------- */
+var lmEvictT = 0;
+function lmEvictStep(dt) {
+  if ((lmEvictT -= dt) > 0 || mode !== "world") return;
+  lmEvictT = 0.5;
+  if (foot && (foot.room || foot.tram || foot.anim || W2.sitP)) return;
+  if (garage && garage.insideId) return;
+  const o = foot || player;
+  if (!foot && Math.hypot(player.vx || 0, player.vz || 0) > 3) return;
+  for (let k = 0; k < 4; k++) {
+    const c = world.collide(o.x, o.z, 0.5, (o.y || 0) + 0.3);
+    if (!c || c.depth < 2.5) break;
+    o.x += c.nx * (c.depth + (foot ? 0.6 : 2));
+    o.z += c.nz * (c.depth + (foot ? 0.6 : 2));
+    if (k === 0) hudMsg("↪ MOVED YOU OUT OF A BUILDING", 1600);
+  }
+}
 /* ---------- parked cars in parking garages: real cars, spawned when you're near, stealable (with a car alarm) ---------- */
 var garCars = /* @__PURE__ */ new Map(), garTaken = /* @__PURE__ */ new Set();
 /* what people actually park: lots of silver, white, black and grey, a few loud ones; mostly everyday cars, the odd supercar */
@@ -89657,6 +89969,10 @@ function frame(now) {
         W2.doorErr = 1;
         console.warn("[overpass] door:", e);
       }
+    }
+    try {
+      lmEvictStep(dt);
+    } catch {
     }
     try {
       garCarsStep();
