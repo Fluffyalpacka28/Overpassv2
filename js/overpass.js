@@ -4675,10 +4675,15 @@ function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null) {
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
   const WR = {};
-  for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
-  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
+  if (!opts.undress) for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
+  else {
+    /* in the shower: everything off down to plain underwear, barefoot */
+    WR.top = { id: "_under", type: "tank", col: "#2f3a4a" };
+    WR.bottom = { id: "_under", type: "shorts", col: "#2b3140" };
+  }
+  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = opts.undress ? F3 ? mat3("#2f3a4a", { roughness: 0.8 }) : skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const outerM = WR.outer ? clothMat(WR.outer) : null;
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.id === "kc_loafers" ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress ? skin : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.id === "kc_loafers" ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
   g.name = "driver";
@@ -4949,9 +4954,11 @@ function buildDriver(look, opts = {}) {
   belt.rotation.x = Math.PI / 2;
   belt.scale.set(tsx * (F3 ? 0.98 : 0.98), 0.6 * tsz, 1);
   pantParts.push(belt);
+  if (!opts.undress) {
   const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.035, -0.06 + 0.6 * tsz * 0.15 * 0.98 + 0.012);
   buckle.rotation.x = torso.rotation.x;
   pantParts.push(buckle);
+  }
   const tRot = torso.rotation.x, frontZ2 = -0.06 + 0.125 * tsz;
   /* where the front (or back) surface of a set of meshes is, found by casting a ray at them: so buttons, pockets and zips
      sit on the cloth instead of floating off it or sinking in */
@@ -18388,6 +18395,47 @@ var Audio2 = (() => {
     get gearbox() {
       return GB;
     },
+    /* the Kraków bugle call: a brassy saw + square through a soft filter, cut off on the last note */
+    hejnal(vol = 1) {
+      if (!ctx) return;
+      const notes = [65, 70, 74, 77, 77, 74, 70, 74, 77, 82, 81, 79, 77, 79, 77, 74, 77], durs = [0.45, 0.45, 0.45, 0.9, 0.3, 0.3, 0.45, 0.45, 0.9, 0.6, 0.3, 0.3, 0.9, 0.45, 0.45, 0.9, 0.42];
+      let t2 = ctx.currentTime + 0.05;
+      const out = ctx.createGain();
+      out.gain.value = 0.16 * vol;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2600;
+      lp.Q.value = 2;
+      lp.connect(out);
+      out.connect(sfxBus);
+      try {
+        if (verb) out.connect(verb);
+      } catch {
+      }
+      notes.forEach((n, i) => {
+        const f = 440 * Math.pow(2, (n - 69) / 12), d = durs[i], last = i === notes.length - 1;
+        for (const [type, g0] of [["sawtooth", 0.6], ["square", 0.25]]) {
+          const o = ctx.createOscillator(), g = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain();
+          o.type = type;
+          o.frequency.value = f;
+          vib.frequency.value = 5.2;
+          vg.gain.value = f * 4e-3 * (d > 0.6 ? 1 : 0.3);
+          vib.connect(vg);
+          vg.connect(o.frequency);
+          g.gain.setValueAtTime(0, t2);
+          g.gain.linearRampToValueAtTime(g0, t2 + 0.04);
+          g.gain.setValueAtTime(g0 * 0.85, t2 + d * 0.8);
+          g.gain.linearRampToValueAtTime(0, t2 + (last ? d * 0.7 + 0.01 : d * 0.98));
+          o.connect(g);
+          g.connect(lp);
+          o.start(t2);
+          vib.start(t2);
+          o.stop(t2 + d + 0.05);
+          vib.stop(t2 + d + 0.05);
+        }
+        t2 += d;
+      });
+    },
     chime(level2 = 0) {
       if (!ctx) return;
       const t2 = ctx.currentTime + 0.01;
@@ -20297,7 +20345,9 @@ function terminalInterior(name) {
       box2(A, "glass", 1, 0.5, 1, xo - sx * 2.4, 1.15, zz, "#ffffff");
       wall(xo - sx * 2.4, zz, 1.2, 1.2);
     }
-    shops.push({ ...S2, stand: [sx * (W3 / 2 - 3.6), S2.z], clerk: [sx * (W3 / 2 - 6.6), S2.z], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2 });
+    /* you stand on the concourse side of the counter, the clerk behind it (these were the wrong way round, so the "shop here"
+       spot was behind the counter where you couldn't get to it) */
+    shops.push({ ...S2, stand: [sx * (W3 / 2 - 6.9), S2.z], clerk: [sx * (W3 / 2 - 3.9), S2.z], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2 });
   }
   const seatRows = [];
   for (let r = 0; r < 4; r++) {
@@ -20604,21 +20654,84 @@ function transitStop(kind, name, len) {
   g.userData.platform = { w: w2, h, len, ramp };
   return g;
 }
-function mallEntrance(name) {
-  const A = Acc();
+/* malls don't all look alike any more: each one picks (from its name) one of four fronts and one of six colour schemes.
+   0 the flat glass canopy on columns, 1 a tall arched glass atrium in brick, 2 a modern front with a slanted cantilever roof,
+   a sign tower and planters, 3 a stone portico with columns, a stepped pediment and a clock */
+var MALL_PAL = [
+  { sign: "#2b3a55", acc: "#f2c14e", wall: "#f2f0ea", col: "#d8dce0", body: "#d8d2c6" },
+  { sign: "#7a1f2b", acc: "#ffd27a", wall: "#efe3d3", col: "#c9b79c", body: "#b8705a" },
+  { sign: "#1f5c4a", acc: "#e8f0b0", wall: "#e6ece6", col: "#b9c6bd", body: "#c9d2c4" },
+  { sign: "#4a2a6b", acc: "#ff9ad5", wall: "#ecebf2", col: "#c6c2d6", body: "#d6d0e0" },
+  { sign: "#b5651d", acc: "#fff1c9", wall: "#f5efe2", col: "#d9cdb5", body: "#e1cfa6" },
+  { sign: "#0e4c7a", acc: "#7fe0ff", wall: "#eef3f7", col: "#b4c3cf", body: "#9fb3c2" }
+];
+function mallHash(s) {
+  let h = 2166136261;
+  for (const ch of String(s || "")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+}
+function mallLook(name, id) {
+  const h = mallHash((name || "") + "|" + (id || ""));
+  return { v: h % 4, P: MALL_PAL[(h >>> 4) % MALL_PAL.length] };
+}
+function mallEntrance(name, id) {
+  const A = Acc(), { v, P } = mallLook(name, id), nm = (name || "Shopping Mall").toUpperCase();
+  /* glass doors and the shop-lit lobby behind them, the same on every front */
   box2(A, "glow", 8.4, 3.4, 0.08, 0, 1.7, 0.06, "#1a2836");
-  roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.104, 0, "#f2c14e", 0.02, 5);
-  for (const x of [-4.2, -2.1, 0, 2.1, 4.2]) box2(A, "solid", 0.12, 3.4, 0.14, x, 1.7, 0.1, "#d8dce0");
-  box2(A, "solid", 8.6, 0.2, 0.16, 0, 3.45, 0.1, "#d8dce0");
-  box2(A, "solid", 11, 0.35, 5, 0, 4.2, 2.5, "#f2f0ea");
-  box2(A, "glow", 10.4, 0.05, 4.6, 0, 4, 2.5, "#fff4dc");
-  for (const x of [-5.2, 5.2]) cylY(A, "solid", 0.18, 4.2, x, 2.1, 4.6, "#c9ced4");
-  box2(A, "solid", 12, 2.2, 0.6, 0, 5.5, 0.3, "#2b3a55");
-  for (let x = -8; x <= 8; x += 4) {
-    box2(A, "solid", 0.3, 0.9, 0.3, x, 0.45, 7.5, "#9aa3ad");
+  roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.104, 0, P.acc, 0.02, 5);
+  for (const x of [-4.2, -2.1, 0, 2.1, 4.2]) box2(A, "solid", 0.12, 3.4, 0.14, x, 1.7, 0.1, P.col);
+  box2(A, "solid", 8.6, 0.2, 0.16, 0, 3.45, 0.1, P.col);
+  let signY = 5.5, signW = 11.4;
+  if (v === 0) {
+    box2(A, "solid", 11, 0.35, 5, 0, 4.2, 2.5, P.wall);
+    box2(A, "glow", 10.4, 0.05, 4.6, 0, 4, 2.5, "#fff4dc");
+    for (const x of [-5.2, 5.2]) cylY(A, "solid", 0.18, 4.2, x, 2.1, 4.6, P.col);
+    box2(A, "solid", 12, 2.2, 0.6, 0, 5.5, 0.3, P.sign);
+    for (let x = -8; x <= 8; x += 4) box2(A, "solid", 0.3, 0.9, 0.3, x, 0.45, 7.5, "#9aa3ad");
+  } else if (v === 1) {
+    /* brick front with a tall arched glass atrium over the doors */
+    for (const sx of [-1, 1]) box2(A, "solid", 4, 9, 0.7, sx * 6.6, 4.5, 0.35, P.body);
+    box2(A, "solid", 9.2, 0.5, 0.8, 0, 8.9, 0.4, P.body);
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI * i / 12, x = Math.cos(a) * 4.3, y = 3.6 + Math.sin(a) * 4.6;
+      box2(A, "solid", 0.22, 0.22, 0.3, x, y, 0.2, P.col);
+      if (i < 12) box2(A, "glow", 0.6, 0.5, 0.04, x - 0.18, y - 0.1, 0.12, "#bfe0f2");
+    }
+    for (let x = -3.6; x <= 3.6; x += 1.2) box2(A, "glow", 1.05, 4.2, 0.04, x, 5.4, 0.12, "#a9d3ea");
+    for (let x = -3.6; x <= 3.6; x += 1.2) box2(A, "solid", 0.08, 4.4, 0.1, x - 0.6, 5.4, 0.16, P.col);
+    box2(A, "solid", 9, 0.3, 2.4, 0, 3.7, 1.2, P.wall);
+    signY = 10;
+    signW = 9;
+  } else if (v === 2) {
+    /* modern: a slanted roof slab sticking out over the doors, a sign tower to one side, planters with trees */
+    for (let i = 0; i < 10; i++) box2(A, "solid", 12, 0.3, 0.7, 0, 3.9 + i * 0.12, 0.35 + i * 0.7, P.wall);
+    box2(A, "glow", 11, 0.04, 6.5, 0, 3.8, 3.4, "#fff4dc");
+    box2(A, "solid", 2, 12, 2, 8.2, 6, 1.2, P.sign);
+    box2(A, "glow", 1.6, 9, 0.06, 8.2, 6.6, 2.22, P.acc);
+    for (const x of [-6, -2, 2, 6]) {
+      box2(A, "solid", 1.4, 0.6, 1.4, x, 0.3, 8, "#7b8087");
+      cylY(A, "solid", 0.12, 1.6, x, 1.4, 8, "#5a3e2a", 6);
+      box2(A, "solid", 1.3, 1.3, 1.3, x, 2.6, 8, "#3f7a3a");
+    }
+    signY = 5.9;
+  } else {
+    /* stone portico: four thick columns, a stepped pediment, a clock */
+    box2(A, "solid", 12, 0.4, 5.2, 0, 0.2, 2.6, P.col);
+    for (const x of [-4.5, -1.6, 1.6, 4.5]) {
+      cylY(A, "solid", 0.42, 5.6, x, 3, 4.6, P.wall, 16);
+      box2(A, "solid", 1.1, 0.3, 1.1, x, 0.55, 4.6, P.col);
+      box2(A, "solid", 1.1, 0.3, 1.1, x, 5.95, 4.6, P.col);
+    }
+    box2(A, "solid", 11, 0.6, 5.4, 0, 6.4, 2.7, P.wall);
+    for (let i = 0; i < 5; i++) box2(A, "solid", 11 - i * 2.2, 0.45, 0.6, 0, 6.95 + i * 0.45, 5.1, P.wall);
+    cylY(A, "solid", 0.62, 0.1, 0, 8.1, 5.45, "#f5f1e6", 20);
+    box2(A, "solid", 0.05, 0.42, 0.04, 0, 8.25, 5.52, "#222");
+    box2(A, "solid", 0.3, 0.05, 0.04, 0.12, 8.1, 5.52, "#222");
+    signY = 4.6;
+    signW = 8.6;
   }
-  const g = build(A), nm = (name || "Shopping Mall").toUpperCase();
-  g.add(sign(textSign("mall:" + nm, nm, "SHOPS · FOOD COURT · OPEN TODAY", "#2b3a55", "#ffffff", "#f2c14e"), 11.4, 2, 0, 5.5, 0.62));
+  const g = build(A);
+  g.add(sign(textSign("mall:" + nm + ":" + P.sign, nm, "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
   return g;
 }
 /* ---------- GoodBuy (a Best Buy parody): a human-sized glass door in a blue facade with the yellow price-tag logo; inside, a big
@@ -27630,6 +27743,8 @@ function houseLayout(rec) {
     pr("chair", x0 + 3.35, x0 + 3.75, pz - 1.25, pz - 0.85, F3, F3 + 0.9);
     pr("bed", x0 + 1.4, x0 + 3.1, z0 + wt, z0 + wt + 2.1, F3, F3 + 0.6, true);
     pr("stand", x0 + 3.2, x0 + 3.7, z0 + wt, z0 + wt + 0.45, F3, F3 + 0.55);
+    /* a TV on the bedroom wall, facing the bed */
+    pr("btv", px - 0.06, px, z0 + 2, z0 + 3.2, F3 + 1, F3 + 1.68, false, { face: -1, axis: "x" });
     pr("closet", x0 + wt, x0 + wt + 0.62, z0 + 0.45, z0 + 1.95, F3, F3 + 2.2, true);
     pr("tub", x1 - wt - 1.7, x1 - wt, z0 + wt, z0 + wt + 0.8, F3, F3 + 0.55, true);
     pr("toilet", px + 0.25, px + 0.75, z0 + 1.7, z0 + 2.3, F3, F3 + 0.45);
@@ -27685,6 +27800,9 @@ function houseLayout(rec) {
     pr("closet", x0 + wt, x0 + wt + 0.62, hz + 0.6, hz + 2.4, U3, U3 + 2.2, true, { bot: U3 });
     L.closets.push(L.props[L.props.length - 1]);
     pr("bed", x1 - wt - 2.2, x1 - wt, z0 + wt + 0.4, z0 + wt + 2, U3, U3 + 0.6, true, { bot: U3, head: "side" });
+    /* bedroom TVs: on the wall facing the big bed, and on the dresser in the other room */
+    pr("btv", x0 + 3.55, x0 + 4.85, hz + 0.12, hz + 0.18, U3 + 1, U3 + 1.68, false, { face: 1, bot: U3 });
+    pr("btv", x1 - wt - 2.55, x1 - wt - 1.45, hz - 0.32, hz - 0.26, U3 + 1.07, U3 + 1.65, false, { face: -1, stand: 1, bot: U3 });
     pr("stand", x1 - wt - 0.5, x1 - wt, z0 + wt + 2.1, z0 + wt + 2.6, U3, U3 + 0.55);
     pr("tub", mx + 0.3, x1 - wt, z1 - wt - 0.85, z1 - wt, U3, U3 + 0.55, true, { bot: U3 });
     pr("toilet", x1 - wt - 0.7, x1 - wt - 0.2, hz + 0.5, hz + 1.1, U3, U3 + 0.45);
@@ -28049,6 +28167,21 @@ function buildHouse(g, L, rec, put4, S2, M2) {
         B2(fabric, a0 + 0.14, a1 - 0.14, y0 + 0.45, y0 + 0.52, b0 + 0.05, b1 - 0.2, false);
       }
       for (const [u, v] of [[a0 + 0.04, b0 + 0.04], [a1 - 0.08, b0 + 0.04], [a0 + 0.04, b1 - 0.08], [a1 - 0.08, b1 - 0.08]]) B2(dark, u, u + 0.04, y0, y0 + 0.12, v, v + 0.04, false);
+    } else if (p.k === "btv") {
+      /* flat TV: frame and screen (the picture itself is laid over the screen when it's on) */
+      const fr = M2("#15171c", { roughness: 0.35, metalness: 0.3 });
+      B2(fr, a0, a1, y0, y1, b0, b1, false);
+      if (p.axis === "x") {
+        const fx = p.face > 0 ? a1 : a0;
+        B2(screen2, p.face > 0 ? fx : fx - 2e-3, p.face > 0 ? fx + 2e-3 : fx, y0 + 0.03, y1 - 0.03, b0 + 0.03, b1 - 0.03, false);
+      } else {
+        const fz = p.face > 0 ? b1 : b0;
+        B2(screen2, a0 + 0.03, a1 - 0.03, y0 + 0.03, y1 - 0.03, p.face > 0 ? fz : fz - 2e-3, p.face > 0 ? fz + 2e-3 : fz, false);
+      }
+      if (p.stand) {
+        B2(fr, mx - 0.04, mx + 0.04, y0 - 0.1, y0, mz - 0.02, mz + 0.02, false);
+        B2(fr, mx - 0.2, mx + 0.2, y0 - 0.12, y0 - 0.1, mz - 0.1, mz + 0.1, false);
+      }
     } else if (p.k === "console") {
       B2(wood, a0, a1, y1 - 0.05, y1, b0, b1);
       B2(wood, a0, a1, y0 + 0.15, y0 + 0.19, b0 + 0.04, b1 - 0.04, false);
@@ -29135,6 +29268,12 @@ var GarageSystem = class {
     for (const o of this.objs.values()) {
       if (!o.rec.h) continue;
       const L = houseLayout(o.rec);
+      /* bedroom TVs */
+      for (const c of L ? L.props.filter((b) => b.k === "btv") : []) {
+        const ax = c.axis === "x", fz = c.face > 0 ? c.z1 + 3e-3 : c.z0 - 3e-3, fx = c.face > 0 ? c.x1 + 3e-3 : c.x0 - 3e-3;
+        const [x, z] = ax ? this.toWorld(o, fx, (c.z0 + c.z1) / 2) : this.toWorld(o, (c.x0 + c.x1) / 2, fz);
+        out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":b" + c.x0.toFixed(1) + c.z0.toFixed(1), x, z, y: o.y + (c.y0 + c.y1) / 2, fy: o.y + (c.bot ?? L.fy), w: (ax ? c.z1 - c.z0 : c.x1 - c.x0) - 0.08, h: c.y1 - c.y0 - 0.08, yaw: o.yaw + (ax ? c.face > 0 ? Math.PI / 2 : -Math.PI / 2 : c.face > 0 ? 0 : Math.PI), own: o.own });
+      }
       /* the TV on the console up by the bedrooms */
       for (const c of L ? L.props.filter((b) => b.k === "console") : []) {
         const [x, z] = this.toWorld(o, c.x0 + 0.197, (c.z0 + c.z1) / 2);
@@ -29172,8 +29311,9 @@ var GarageSystem = class {
       const L = houseLayout(o.rec);
       for (const p of L ? L.props.filter((b) => b.k === "tub") : []) {
         const up = p.bot != null, fz = up ? p.z0 : p.z1, oz = up ? -1 : 1, mx = (p.x0 + p.x1) / 2, mz = (p.z0 + p.z1) / 2;
+        const wz = up ? p.z1 : p.z0, [hx, hz] = this.toWorld(o, p.x0 + 0.32, wz + oz * 0.12), [ux, uz] = this.toWorld(o, p.x0 + 0.42, wz + oz * 0.42);
         const [x, z] = this.toWorld(o, mx, mz), [cx, cz] = this.toWorld(o, mx, fz + oz * 0.012), [sx, sz] = this.toWorld(o, mx, fz + oz * 0.7);
-        out.push({ key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":" + p.x0.toFixed(1), x, z, cx, cz, sx, sz, floor: o.y + p.y0, top: o.y + p.y1, w: p.x1 - p.x0, yaw: o.yaw + (up ? Math.PI : 0) });
+        out.push({ hx, hz, hy: o.y + p.y0 + 1.7, ux, uz, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":" + p.x0.toFixed(1), x, z, cx, cz, sx, sz, floor: o.y + p.y0, top: o.y + p.y1, w: p.x1 - p.x0, yaw: o.yaw + (up ? Math.PI : 0) });
       }
     }
     return out;
@@ -36441,6 +36581,896 @@ function arc() {
   box7(A, 46, 3, 23, 0, 51.5, 0, S22);
   return { group: build2(A), solid: [[-15, 0, 15, 22, 50], [15, 0, 15, 22, 50]] };
 }
+/* ---------- Polish landmarks, castles and cathedrals ----------
+   Each one snaps onto the real building on the map when OpenStreetMap has it under that name (match), turns to line up with
+   it, and replaces it with a hand-built model. Plus a few surprises: the Wawel dragon breathes fire, the trumpeter of
+   St Mary's plays the hejnał (and gets cut off mid-note, as he has since 1241), Moszna has its 99 turrets. */
+var PLC = { brick: "#9a4030", brickD: "#7a2f22", brickL: "#b0533c", stone: "#d9d0bd", stoneD: "#bdb29c", cream: "#ece2c8", white: "#f1efe8", tile: "#a8462f", tileD: "#80382a", slate: "#3d4248", copper: "#5f9e8a", copperD: "#4b8574", gold: "#d9b13b", win: "#2b2c33", wood: "#4a3324", grass: "#5f7d3c", ochre: "#e3c27a", salmon: "#c9775a" };
+/* a gable roof: ridge along local x, `len` long, `w` wide across, `h` tall, sitting at y */
+function gable(A, len, w2, h, x, y, z, col3, ry = 0) {
+  const a = len / 2, b = w2 / 2;
+  const P = [
+    -a, 0, -b, a, 0, -b, a, h, 0, -a, 0, -b, a, h, 0, -a, h, 0,
+    -a, 0, b, -a, h, 0, a, h, 0, -a, 0, b, a, h, 0, a, 0, b,
+    -a, 0, -b, -a, h, 0, -a, 0, b,
+    a, 0, -b, a, 0, b, a, h, 0
+  ];
+  for (let i = 0, n = P.length; i < n; i += 9) P.push(P[i], P[i + 1], P[i + 2], P[i + 6], P[i + 7], P[i + 8], P[i + 3], P[i + 4], P[i + 5]);
+  const g = new THREE32.BufferGeometry();
+  g.setAttribute("position", new THREE32.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals();
+  return put3(A, g, col3, x, y, z, 0, ry);
+}
+var pyr = (A, w2, h, d, x, y, z, col3, ry = 0) => put3(A, new THREE32.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), col3, x, y + h / 2, z, 0, ry, 0, w2, h, d);
+var plCone = (A, r, h, x, y, z, col3, seg = 10) => put3(A, new THREE32.ConeGeometry(r, h, seg), col3, x, y + h / 2, z);
+var ball = (A, r, x, y, z, col3, sy = 1) => put3(A, new THREE32.SphereGeometry(r, 14, 10), col3, x, y, z, 0, 0, 0, 1, sy, 1);
+var dome = (A, r, x, y, z, col3, sy = 1) => put3(A, new THREE32.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), col3, x, y, z, 0, 0, 0, 1, sy, 1);
+/* a baroque "helmet": bulb, lantern, smaller bulb, spike */
+function helm(A, r, x, y, z, col3, tall = 1) {
+  ball(A, r, x, y + r * 0.7, z, col3, 0.85 * tall);
+  cyl2(A, r * 0.35, r * 0.4, r * 0.9 * tall, x, y + r * (1.4 + 0.45 * tall), z, col3, 8);
+  ball(A, r * 0.42, x, y + r * (1.9 + 0.9 * tall), z, col3);
+  plCone(A, r * 0.14, r * 1.6 * tall, x, y + r * (2.2 + 0.9 * tall), z, PLC.gold, 6);
+}
+/* a gothic spire with four little corner pinnacles */
+function spire(A, w2, h, x, y, z, col3, pins = true) {
+  pyr(A, w2, h, w2, x, y, z, col3);
+  if (pins) for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) plCone(A, w2 * 0.1, h * 0.25, x + sx * w2 * 0.45, y, z + sz * w2 * 0.45, col3, 6);
+  cyl2(A, 0.12, 0.2, 3, x, y + h + 1.5, z, PLC.gold, 5);
+}
+/* a row of dark windows down one face of a box (local x along the face) */
+function winRow(A, len, y, x, z, nx, nz, n, ww = 1.4, wh = 2.4) {
+  const ry = Math.atan2(nx, nz);
+  for (let i = 0; i < n; i++) {
+    const t2 = (i + 0.5) / n - 0.5, px = x + Math.cos(ry) * t2 * len, pz = z - Math.sin(ry) * t2 * len;
+    box7(A, ww, wh, 0.2, px + nx * 0.05, y, pz + nz * 0.05, PLC.win, ry);
+  }
+}
+/* a building wing: walls, windows on both long sides, a gable roof */
+function wing(A, len, d, h, x, z, ry, wall, roof, roofH = d * 0.45, floors = 0) {
+  box7(A, len, h, d, x, h / 2, z, wall, ry);
+  const c = Math.cos(ry), s = Math.sin(ry), nx = s, nz = c;
+  const fl = floors || Math.max(1, Math.round(h / 4.2)), n = Math.max(2, Math.round(len / 4.5));
+  for (let f = 0; f < fl; f++) {
+    const y = (f + 0.55) * h / fl;
+    winRow(A, len * 0.9, y, x + nx * d / 2, z + nz * d / 2, nx, nz, n);
+    winRow(A, len * 0.9, y, x - nx * d / 2, z - nz * d / 2, -nx, -nz, n);
+  }
+  if (roof) gable(A, len + 0.4, d + 0.8, roofH, x, h, z, roof, ry);
+}
+/* four wings around a courtyard */
+function court(A, W3, D, d, h, wall, roof, x = 0, z = 0) {
+  wing(A, W3, d, h, x, z - D / 2 + d / 2, 0, wall, roof);
+  wing(A, W3, d, h, x, z + D / 2 - d / 2, 0, wall, roof);
+  wing(A, D - d * 2, d, h, x - W3 / 2 + d / 2, z, Math.PI / 2, wall, roof);
+  wing(A, D - d * 2, d, h, x + W3 / 2 - d / 2, z, Math.PI / 2, wall, roof);
+}
+function roundTower(A, r, h, x, z, wall, roofCol, roofH = r * 2.2, y0 = 0) {
+  cyl2(A, r, r * 1.04, h, x, y0 + h / 2, z, wall, 16);
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2.1 + x * 0.1;
+    box7(A, r * 0.25, r * 0.45, 0.2, x + Math.sin(a) * r, y0 + h * (0.5 + k * 0.14), z + Math.cos(a) * r, PLC.win, a);
+  }
+  if (roofCol) plCone(A, r * 1.18, roofH, x, y0 + h, z, roofCol, 16);
+  else for (let k = 0; k < 10; k++) {
+    const a = k / 10 * Math.PI * 2;
+    box7(A, r * 0.4, 1.2, 0.8, x + Math.sin(a) * r * 0.92, y0 + h + 0.6, z + Math.cos(a) * r * 0.92, wall, a);
+  }
+}
+function sqTower(A, w2, h, x, z, wall, top, topCol, topH = w2 * 1.8, y0 = 0) {
+  box7(A, w2, h, w2, x, y0 + h / 2, z, wall);
+  for (let y = y0 + 6; y < y0 + h - 3; y += 7) for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    box7(A, w2 * 0.22, 2.6, 0.2, x + Math.sin(a) * (w2 / 2 + 0.05), y, z + Math.cos(a) * (w2 / 2 + 0.05), PLC.win, a);
+  }
+  if (top === "spire") spire(A, w2 * 1.02, topH, x, y0 + h, z, topCol);
+  else if (top === "pyr") pyr(A, w2 * 1.1, topH, w2 * 1.1, x, y0 + h, z, topCol);
+  else if (top === "helm") helm(A, w2 * 0.5, x, y0 + h, z, topCol, topH / (w2 * 1.8));
+  else if (top === "crenel") crenel(A, w2, w2, y0 + h, x, z, wall);
+}
+function crenel(A, w2, d, y, x, z, col3, ry = 0, step = 2.2) {
+  const c = Math.cos(ry), s = Math.sin(ry);
+  for (const [len, ox, oz, rr] of [[w2, 0, -d / 2, 0], [w2, 0, d / 2, 0], [d, -w2 / 2, 0, Math.PI / 2], [d, w2 / 2, 0, Math.PI / 2]]) {
+    const n = Math.max(2, Math.floor(len / step));
+    for (let i = 0; i <= n; i += 2) {
+      const t2 = i / n - 0.5, lx = ox + (rr ? 0 : t2 * len), lz = oz + (rr ? t2 * len : 0);
+      box7(A, len / n, 1.4, 0.9, x + lx * c + lz * s, y + 0.7, z - lx * s + lz * c, col3, ry + rr);
+    }
+  }
+}
+function wall2(A, x0, z0, x1, z1, h, t2, col3) {
+  const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
+  box7(A, l, h, t2, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, col3, ry);
+  for (let i = 0; i < l / 2.4; i += 2) {
+    const u = (i + 0.5) / (l / 2.4);
+    box7(A, 1.2, 1.2, t2, x0 + (x1 - x0) * u, h + 0.6, z0 + (z1 - z0) * u, col3, ry);
+  }
+}
+/* ======================= Warsaw ======================= */
+function pkin() {
+  const A = Acc2(), glow = [], C2 = "#cbbd9f", C22 = "#b8a988";
+  const tiers = [[72, 48, 0, 36], [52, 40, 36, 66], [40, 32, 66, 98], [32, 26, 98, 126], [24, 20, 126, 150], [18, 16, 150, 168], [14, 14, 168, 180], [10, 10, 180, 188]];
+  for (const [w2, d, y0, y1] of tiers) {
+    box7(A, w2, y1 - y0, d, 0, (y0 + y1) / 2, 0, C2);
+    /* vertical pilaster strips and window columns */
+    for (let i = -w2 / 2 + 2; i <= w2 / 2 - 2; i += 3) for (const sz of [-1, 1]) {
+      box7(A, 0.7, y1 - y0 - 2, 0.5, i, (y0 + y1) / 2, sz * (d / 2 + 0.2), C22);
+      if (y1 - y0 > 15 && w2 > 12) box7(A, 1.2, y1 - y0 - 6, 0.2, i + 1.5, (y0 + y1) / 2, sz * (d / 2 + 0.1), PLC.win);
+    }
+    for (let i = -d / 2 + 2; i <= d / 2 - 2; i += 3) for (const sx of [-1, 1]) box7(A, 0.5, y1 - y0 - 2, 0.7, sx * (w2 / 2 + 0.2), (y0 + y1) / 2, i, C22);
+    /* the Polish-renaissance "attic" crown on every setback */
+    crenel(A, w2, d, y1, 0, 0, C22, 0, 1.6);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (w2 > 15) plCone(A, 0.9, 6, sx * (w2 / 2 - 1), y1, sz * (d / 2 - 1), C2, 6);
+  }
+  /* side wings (theatres, congress hall) */
+  for (const sx of [-1, 1]) {
+    box7(A, 44, 24, 60, sx * 58, 12, 4, C2);
+    crenel(A, 44, 60, 24, sx * 58, 4, C22);
+    box7(A, 16, 34, 16, sx * 42, 17, -24, C2);
+    crenel(A, 16, 16, 34, sx * 42, -24, C22, 0, 1.6);
+    for (let i = 0; i < 9; i++) box7(A, 1.2, 14, 0.2, sx * 58 - 18 + i * 4.5, 10, -26.1, PLC.win);
+  }
+  /* the four clocks (added for the millennium) */
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, rr = k % 2 ? 9.1 : 8.1;
+    put3(glow, new THREE32.CylinderGeometry(3.1, 3.1, 0.2, 24), "#f7f0d8", Math.sin(a) * rr, 172, Math.cos(a) * rr, Math.PI / 2, a);
+    put3(A, new THREE32.TorusGeometry(3.2, 0.25, 6, 24), PLC.gold, Math.sin(a) * rr, 172, Math.cos(a) * rr, 0, a);
+  }
+  /* spire up to 237 m with its star-less tip */
+  cyl2(A, 2.4, 3.6, 30, 0, 203, 0, C22, 8);
+  cyl2(A, 0.4, 2.4, 20, 0, 228, 0, "#9ea4a8", 8);
+  put3(glow, new THREE32.SphereGeometry(0.8, 8, 6), "#ff3b2b", 0, 238, 0);
+  return { group: build2(A, glow), solid: [[0, 0, 72, 48, 188], [-58, 4, 44, 60, 24], [58, 4, 44, 60, 24]] };
+}
+function varso() {
+  const A = Acc2(), glow = [];
+  box7(A, 40, 230, 34, 0, 115, 0, "#7f95a6");
+  for (let y = 4; y < 230; y += 4.2) {
+    box7(A, 40.4, 0.4, 34.4, 0, y, 0, "#c9d3da");
+  }
+  box7(A, 32, 14, 28, 0, 237, 0, "#90a5b5");
+  /* the spire that makes it the EU's tallest building */
+  beam(A, V(0, 244, 0), V(0, 310, 0), 1.6, "#d8dde0");
+  for (let y = 250; y < 300; y += 10) cyl2(A, 3 - (y - 250) * 0.04, 3 - (y - 250) * 0.04, 0.6, 0, y, 0, "#d8dde0", 8);
+  put3(glow, new THREE32.SphereGeometry(0.7, 8, 6), "#ff3b2b", 0, 311, 0);
+  return { group: build2(A, glow), solid: [[0, 0, 40, 34, 244]] };
+}
+function zamekWaw() {
+  const A = Acc2(), W3 = "#c7684c", R = "#6b3527";
+  wing(A, 92, 16, 20, 0, -38, 0, W3, R, 7);
+  wing(A, 92, 16, 20, 0, 38, 0, W3, R, 7);
+  wing(A, 60, 16, 20, -38, 0, Math.PI / 2, W3, R, 7);
+  wing(A, 60, 16, 20, 38, 0, Math.PI / 2, W3, R, 7);
+  /* Zygmunt (clock) tower in the middle of the square-side front */
+  sqTower(A, 13, 46, 0, -46, W3, null);
+  for (const a of [0]) put3(A, new THREE32.CylinderGeometry(3.2, 3.2, 0.3, 20), "#f5eedb", 0, 38, -52.7, Math.PI / 2, a);
+  helm(A, 6.5, 0, 46, -46, PLC.copper, 1.4);
+  /* Władysław tower and the Grodzka gate tower at the corners */
+  sqTower(A, 10, 32, -44, -40, W3, "helm", PLC.copper, 16);
+  sqTower(A, 10, 30, 44, -40, W3, "helm", PLC.copper, 16);
+  roundTower(A, 6, 28, 46, 40, W3, PLC.copper, 12);
+  return { group: build2(A), solid: [[0, -38, 92, 16, 27], [0, 38, 92, 16, 27], [-38, 0, 16, 60, 27], [38, 0, 16, 60, 27], [0, -46, 13, 13, 60]] };
+}
+function zygmunt() {
+  const A = Acc2(), G = "#9d8f87", B = "#4b5a44";
+  box7(A, 4.5, 1, 4.5, 0, 0.5, 0, "#b9b1a6");
+  box7(A, 3.6, 4.2, 3.6, 0, 3.1, 0, G);
+  box7(A, 4, 0.6, 4, 0, 5.5, 0, "#b9b1a6");
+  cyl2(A, 0.85, 1.05, 12, 0, 11.8, 0, "#a88e86", 16);
+  box7(A, 2.6, 1.4, 2.6, 0, 18.5, 0, PLC.gold);
+  /* the king: robe, cross raised high, sabre in the other hand */
+  cyl2(A, 0.35, 0.75, 2.6, 0, 20.5, 0, B, 10);
+  ball(A, 0.3, 0, 22.1, 0, B);
+  beam(A, V(0.2, 21.4, 0), V(0.5, 24.6, 0), 0.12, B);
+  box7(A, 0.9, 0.12, 0.12, 0.5, 24.2, 0, B);
+  beam(A, V(-0.3, 21.2, 0), V(-1.1, 20.4, 0.3), 0.08, "#c8c8c8");
+  return { group: build2(A), solid: [[0, 0, 4.5, 4.5, 22]] };
+}
+function wilanow() {
+  const A = Acc2(), Y = "#ecd28c", R = "#6f3b2b", WH = "#f4efe1";
+  wing(A, 60, 18, 15, 0, 0, 0, Y, R, 6);
+  /* central corps with a little pediment and a clock */
+  box7(A, 20, 19, 20, 0, 9.5, 0, Y);
+  gable(A, 21, 3, 4, 0, 19, -10.5, WH);
+  for (const sx of [-1, 1]) {
+    wing(A, 40, 12, 11, sx * 34, -24, Math.PI / 2, Y, R, 5);
+    sqTower(A, 11, 20, sx * 30, 0, Y, "helm", PLC.copperD, 13);
+  }
+  for (let i = -3; i <= 3; i++) box7(A, 0.9, 14, 0.9, i * 3, 7, -9.6, WH);
+  /* the baroque garden parterre down to the lake */
+  for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) box7(A, 14, 0.4, 10, sx * 10, 0.2, 26 + i * 13, "#4d7a35");
+  return { group: build2(A), solid: [[0, 0, 60, 18, 21], [-34, -24, 12, 40, 16], [34, -24, 12, 40, 16]] };
+}
+function lazienki() {
+  const A = Acc2(), WH = "#f2eee4", WH2 = "#dcd6c8", glow = [];
+  box7(A, 36, 13, 20, 0, 6.5, 0, WH);
+  box7(A, 18, 5, 12, 0, 15.5, 0, WH2);
+  for (let i = -5; i <= 5; i++) {
+    box7(A, 0.8, 11, 0.8, i * 3.2, 6, -10.2, WH2);
+    box7(A, 1.6, 3, 0.2, i * 3.2 + 1.6, 6, -10.1, PLC.win);
+  }
+  gable(A, 14, 2, 3.4, 0, 13, -10.6, WH2);
+  /* statues on the balustrade */
+  for (let i = -4; i <= 4; i++) for (const sz of [-1, 1]) {
+    cyl2(A, 0.25, 0.35, 1.6, i * 4, 13.8, sz * 9.6, WH2, 6);
+    ball(A, 0.22, i * 4, 14.8, sz * 9.6, WH2);
+  }
+  /* it stands on an island: a pool of water round it */
+  put3(glow, new THREE32.BoxGeometry(70, 0.1, 50), "#3f6f86", 0, 0.05, 0);
+  return { group: build2(A, glow), solid: [[0, 0, 36, 20, 18]] };
+}
+function narodowy() {
+  const A = Acc2(), glow = [];
+  /* the wicker-basket façade in red and white */
+  const N = 64, a0 = 130, b0 = 112;
+  for (let i = 0; i < N; i++) {
+    const t2 = i / N * Math.PI * 2, t22 = (i + 1) / N * Math.PI * 2;
+    const x0 = Math.cos(t2) * a0, z0 = Math.sin(t2) * b0, x1 = Math.cos(t22) * a0, z1 = Math.sin(t22) * b0, l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let b = 0; b < 6; b++) box7(A, l + 0.3, 6.4, 1.2, (x0 + x1) / 2 * (1 - b * 0.012), 3.4 + b * 6.4, (z0 + z1) / 2 * (1 - b * 0.012), (i + b) % 2 ? "#e8e6e3" : "#c8202e", ry + (b % 2 ? 0.05 : -0.05));
+  }
+  /* the roof ring and the central spire held up by cables */
+  for (let i = 0; i < 48; i++) {
+    const t2 = i / 48 * Math.PI * 2;
+    beam(A, V(Math.cos(t2) * a0, 40, Math.sin(t2) * b0), V(Math.cos(t2) * 18, 52, Math.sin(t2) * 15), 0.6, "#dcdcdc");
+    beam(A, V(Math.cos(t2) * 18, 52, Math.sin(t2) * 15), V(0, 100, 0), 0.25, "#bfc3c6");
+  }
+  beam(A, V(0, 30, 0), V(0, 118, 0), 3, "#e8e6e3");
+  for (let k = 0; k < 4; k++) beam(A, V(Math.sin(k * 1.57) * 4, 30, Math.cos(k * 1.57) * 4), V(0, 30, 0), 0.8, "#e8e6e3");
+  /* the pitch */
+  put3(glow, new THREE32.BoxGeometry(105, 0.1, 68), "#3f8a3a", 0, 0.15, 0);
+  for (let k = 0; k < 4; k++) put3(glow, new THREE32.BoxGeometry(2, 1, 2), "#fff6c8", Math.cos(k * 1.57 + 0.78) * 120, 41, Math.sin(k * 1.57 + 0.78) * 100);
+  return { group: build2(A, glow), ring: { a: a0, b: b0, h: 40 }, solid: [] };
+}
+/* ======================= Kraków ======================= */
+function wawel() {
+  const A = Acc2(), W3 = PLC.cream, R = PLC.tile;
+  court(A, 74, 64, 14, 20, W3, R);
+  /* the Renaissance arcaded galleries round the courtyard */
+  for (let f = 0; f < 3; f++) for (const [len, x, z, ry] of [[46, 0, -18.5, 0], [46, 0, 18.5, 0], [36, -28.5, 0, Math.PI / 2], [36, 28.5, 0, Math.PI / 2]]) {
+    const n = Math.round(len / 4);
+    for (let i = 0; i <= n; i++) {
+      const t2 = i / n - 0.5, px = x + Math.cos(ry) * t2 * len, pz = z - Math.sin(ry) * t2 * len;
+      box7(A, 0.6, 5.5 + (f === 2 ? 1.5 : 0), 0.6, px, f * 6.6 + 3, pz, W3);
+    }
+    box7(A, len, 0.6, 2.4, x, f * 6.6 + 6.4, z, W3, ry);
+  }
+  /* towers: Senators', Danish, Sandomierz, the Thieves' */
+  roundTower(A, 6, 30, -40, -30, W3, PLC.copper, 16);
+  sqTower(A, 10, 30, 38, -34, W3, "helm", PLC.copper, 14);
+  roundTower(A, 6.5, 24, 30, 46, "#d6cbb0", PLC.tileD, 10);
+  roundTower(A, 4.5, 26, -46, 18, W3, PLC.tileD, 12);
+  /* the hill's brick defensive walls */
+  wall2(A, -55, -45, -55, 55, 8, 2, PLC.brick);
+  wall2(A, -55, 55, 50, 60, 8, 2, PLC.brick);
+  wall2(A, 50, 60, 55, -48, 8, 2, PLC.brick);
+  return { group: build2(A), solid: [[0, -25, 74, 14, 28], [0, 25, 74, 14, 28], [-30, 0, 14, 36, 28], [30, 0, 14, 36, 28]] };
+}
+function wawelKat() {
+  const A = Acc2(), S2 = "#cbbf9f", R = PLC.copperD;
+  box7(A, 66, 26, 22, 0, 13, 0, S2);
+  gable(A, 66, 23, 13, 0, 26, 0, R);
+  for (let i = -6; i <= 6; i++) for (const sz of [-1, 1]) {
+    box7(A, 1.4, 16, 1.4, i * 5, 9, sz * 11.6, S2);
+    box7(A, 2, 9, 0.2, i * 5 + 2.5, 14, sz * 11.1, "#3a3e5a");
+  }
+  /* the Sigismund Chapel and its golden dome */
+  box7(A, 12, 14, 12, 8, 7, 17, S2);
+  cyl2(A, 5.2, 5.2, 4, 8, 16, 17, S2, 16);
+  dome(A, 5.6, 8, 18, 17, PLC.gold, 1.15);
+  cyl2(A, 1, 1.2, 3, 8, 25.5, 17, PLC.gold, 8);
+  ball(A, 0.6, 8, 27.5, 17, PLC.gold);
+  /* Vasa chapel (a green twin), Sigismund tower with the great bell, Clock tower with its tall baroque spire */
+  box7(A, 11, 14, 11, -10, 7, 16.5, S2);
+  dome(A, 5, -10, 16, 16.5, PLC.copper, 1.1);
+  sqTower(A, 12, 40, -30, -10, "#bfae8c", "helm", PLC.copper, 20);
+  sqTower(A, 10, 36, -30, 12, "#c4b392", "helm", PLC.copper, 26);
+  sqTower(A, 9, 28, 30, -12, S2, "spire", PLC.copperD, 14);
+  return { group: build2(A), solid: [[0, 0, 66, 22, 39], [-30, -10, 12, 12, 60], [-30, 12, 10, 10, 60]] };
+}
+/* Smok Wawelski: the bronze dragon by the river who really breathes fire every few minutes */
+function smok() {
+  const A = Acc2(), B = "#3f4a3a", Bd = "#2f382c";
+  /* the rock he sits on */
+  put3(A, new THREE32.DodecahedronGeometry(2.6, 0), "#8a8478", 0, 1.4, 0, 0, 0.4, 0, 1.4, 0.7, 1.1);
+  /* seven-headed? no, the statue has one head and seven little ones: one is plenty here */
+  beam(A, V(-1.4, 2.4, 0), V(0.8, 3.4, 0), 1.3, B);
+  beam(A, V(0.8, 3.4, 0), V(1.6, 5.6, 0), 0.8, B);
+  beam(A, V(1.6, 5.6, 0), V(2.2, 5.9, 0), 0.7, B);
+  put3(A, new THREE32.ConeGeometry(0.4, 1.4, 6), Bd, 2.9, 5.9, 0, 0, 0, -Math.PI / 2);
+  for (const sz of [-1, 1]) {
+    plCone(A, 0.15, 0.7, 1.9, 6.2, sz * 0.25, Bd, 5);
+    beam(A, V(0.4, 3.4, sz * 0.4), V(0.9, 2.2, sz * 0.8), 0.3, B);
+    beam(A, V(-1, 2.6, sz * 0.4), V(-0.9, 1.9, sz * 0.9), 0.35, B);
+    /* bat wings */
+    const g = new THREE32.BufferGeometry();
+    g.setAttribute("position", new THREE32.Float32BufferAttribute([0, 0, 0, -1.5, 1.6, sz * 2.2, -2.2, -0.2, sz * 1.2, 0, 0, 0, -2.2, -0.2, sz * 1.2, -1.5, 1.6, sz * 2.2], 3));
+    g.computeVertexNormals();
+    put3(A, g, Bd, 0.2, 4, sz * 0.35);
+  }
+  /* tail curling down the rock */
+  let p = V(-1.4, 2.4, 0);
+  for (let k = 1; k <= 6; k++) {
+    const q = V(-1.4 - k * 0.55, 2.4 - k * 0.3, Math.sin(k * 0.9) * 0.7);
+    beam(A, p, q, 0.5 - k * 0.06, B);
+    p = q;
+  }
+  const grp = build2(A);
+  /* the flame: its own mesh so it can puff */
+  const fm = new THREE32.MeshBasicMaterial({ color: 16739882, transparent: true, opacity: 0.85, blending: THREE32.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const fg = new THREE32.ConeGeometry(0.9, 4.5, 10, 1, true);
+  fg.translate(0, -2.25, 0);
+  fg.rotateZ(Math.PI / 2);
+  const fl = new THREE32.Mesh(fg, fm);
+  fl.position.set(3.5, 5.9, 0);
+  fl.scale.setScalar(0.001);
+  fl.frustumCulled = false;
+  const inner = new THREE32.Mesh(fg, new THREE32.MeshBasicMaterial({ color: 16772744, transparent: true, opacity: 0.9, blending: THREE32.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  inner.scale.set(0.8, 0.5, 0.5);
+  fl.add(inner);
+  fl.onBeforeRender = () => {
+    const t2 = performance.now() / 1e3 % 24, on = t2 < 4 ? Math.min(1, t2 * 3, (4 - t2) * 3) : 0, fl2 = on * (0.85 + Math.sin(performance.now() / 40) * 0.15 + Math.random() * 0.1);
+    fl.scale.set(Math.max(1e-3, fl2), Math.max(1e-3, on * (0.8 + Math.random() * 0.3)), Math.max(1e-3, on * (0.8 + Math.random() * 0.3)));
+  };
+  grp.add(fl);
+  return { group: grp, solid: [[0, 0, 4, 3, 3]] };
+}
+function mariacki() {
+  const A = Acc2(), Br = PLC.brick, Bd = PLC.brickD, glow = [];
+  box7(A, 70, 28, 24, 10, 14, 0, Br);
+  gable(A, 70, 25, 14, 10, 28, 0, "#5a4a42");
+  box7(A, 40, 16, 36, 20, 8, 0, Br);
+  for (let i = -6; i <= 7; i++) for (const sz of [-1, 1]) {
+    box7(A, 1.6, 26, 2, i * 5 + 10, 13, sz * 12.6, Bd);
+    box7(A, 2.2, 12, 0.2, i * 5 + 12.5, 18, sz * 12.05, "#2d3550");
+  }
+  /* the taller north tower: gothic helmet ringed by eight turrets and a golden crown */
+  sqTower(A, 11, 60, -26, -7, Br, null);
+  box7(A, 10, 6, 10, -26, 63, -7, Bd);
+  plCone(A, 4.5, 18, -26, 66, -7, PLC.copper, 8);
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2;
+    plCone(A, 0.8, 7, -26 + Math.sin(a) * 5, 66, -7 + Math.cos(a) * 5, PLC.copper, 6);
+  }
+  put3(A, new THREE32.TorusGeometry(1.4, 0.3, 6, 12), PLC.gold, -26, 78, -7, Math.PI / 2);
+  for (let k = 0; k < 6; k++) plCone(A, 0.25, 1.2, -26 + Math.sin(k) * 1.4, 78.2, -7 + Math.cos(k) * 1.4, PLC.gold, 4);
+  cyl2(A, 0.12, 0.12, 4, -26, 85, -7, PLC.gold, 4);
+  /* the trumpeter's window glows */
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    put3(glow, new THREE32.BoxGeometry(1.2, 2, 0.15), "#ffd98a", -26 + Math.sin(a) * 5.6, 56, -7 + Math.cos(a) * 5.6, 0, a);
+  }
+  /* the lower south tower with its renaissance cupola (the bell tower) */
+  sqTower(A, 10, 50, -26, 9, Br, "helm", PLC.copper, 14);
+  return { group: build2(A, glow), solid: [[10, 0, 70, 24, 42], [-26, -7, 11, 11, 80], [-26, 9, 10, 10, 62]] };
+}
+function sukiennice() {
+  const A = Acc2(), W3 = "#e4d5ab", W22 = "#cdbb8b", R = PLC.tile;
+  box7(A, 106, 14, 20, 0, 7, 0, W3);
+  gable(A, 104, 18, 6, 0, 14, 0, R);
+  /* the arcaded loggias down both long sides */
+  for (let i = -16; i <= 16; i++) for (const sz of [-1, 1]) {
+    box7(A, 0.9, 7, 0.9, i * 3.2, 3.5, sz * 12.2, "#f0e6c8");
+    if (i < 16) box7(A, 3.2, 0.7, 2.6, i * 3.2 + 1.6, 7.2, sz * 11.3, "#f0e6c8");
+  }
+  /* the famous renaissance attic with its grotesque masks */
+  for (let i = -26; i <= 26; i++) for (const sz of [-1, 1]) {
+    box7(A, 1.4, 3.6, 0.8, i * 2, 15.8, sz * 9.6, W22);
+    if (i % 3 === 0) ball(A, 0.5, i * 2, 16.6, sz * 10.1, "#bfa775");
+  }
+  for (const sx of [-1, 1]) {
+    box7(A, 20, 4, 1, sx * 53, 15.8, 0, W22, Math.PI / 2);
+    box7(A, 8, 12, 8, sx * 49, 20, 0, W3);
+    pyr(A, 8.4, 6, 8.4, sx * 49, 26, 0, R);
+  }
+  return { group: build2(A), solid: [[0, 0, 106, 24, 20]] };
+}
+function ratusz() {
+  const A = Acc2(), Br = PLC.brick;
+  /* the leaning Town Hall Tower (leans 55 cm: here a touch more, for the fun of it) */
+  const g = new THREE32.Group();
+  sqTower(A, 11, 48, 0, 0, Br, null);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box7(A, 1.6, 48, 1.6, sx * 5.4, 24, sz * 5.4, PLC.brickD);
+  box7(A, 9, 5, 9, 0, 50.5, 0, Br);
+  helm(A, 4.5, 0, 53, 0, PLC.copper, 1.6);
+  const m = build2(A);
+  m.rotation.z = 0.02;
+  g.add(m);
+  return { group: g, solid: [[0, 0, 12, 12, 70]] };
+}
+function barbakan() {
+  const A = Acc2(), Br = PLC.brick;
+  cyl2(A, 12, 12.6, 12, 0, 6, 0, Br, 28);
+  cyl2(A, 9.6, 9.6, 12.2, 0, 6.1, 0, "#6d5a4a", 24);
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * Math.PI * 2;
+    cyl2(A, 1.6, 1.8, 6, Math.sin(a) * 11.4, 13, Math.cos(a) * 11.4, Br, 8);
+    plCone(A, 1.9, 5, Math.sin(a) * 11.4, 16, Math.cos(a) * 11.4, PLC.copper, 8);
+  }
+  for (let k = 0; k < 40; k++) {
+    const a = k / 40 * Math.PI * 2;
+    if (k % 2) box7(A, 1.6, 1.2, 0.8, Math.sin(a) * 12.1, 12.6, Math.cos(a) * 12.1, Br, a);
+    if (k % 3 === 0) box7(A, 0.5, 1, 0.2, Math.sin(a) * 12.65, 4 + k % 2 * 4, Math.cos(a) * 12.65, "#1f1f22", a);
+  }
+  return { group: build2(A), ring: { a: 12, b: 12, h: 14 }, solid: [] };
+}
+/* ======================= castles ======================= */
+function malbork() {
+  const A = Acc2(), Br = PLC.brick, Bd = PLC.brickD, R = PLC.tile;
+  /* High Castle */
+  court(A, 60, 66, 13, 24, Br, R);
+  sqTower(A, 12, 56, -26, -30, Br, "pyr", PLC.tileD, 12);
+  /* Middle Castle and the Grand Masters' Palace */
+  wing(A, 80, 14, 20, 10, 60, 0, Br, R);
+  wing(A, 60, 14, 20, -23, 90, Math.PI / 2, Br, R);
+  wing(A, 60, 14, 20, 43, 90, Math.PI / 2, Br, R);
+  box7(A, 28, 30, 22, 40, 15, 128, Bd);
+  crenel(A, 28, 22, 30, 40, 128, Br);
+  for (let i = 0; i < 6; i++) box7(A, 1.6, 18, 0.2, 29 + i * 4.2, 16, 116.9, "#3a3f52");
+  /* outer walls, gate towers, river side */
+  for (const [x0, z0, x1, z1] of [[-60, -60, 70, -60], [70, -60, 70, 160], [70, 160, -60, 160], [-60, 160, -60, -60]]) wall2(A, x0, z0, x1, z1, 10, 2.6, Br);
+  for (const [x, z] of [[-60, -60], [70, -60], [70, 160], [-60, 160], [70, 50], [-60, 50]]) roundTower(A, 5, 16, x, z, Br, PLC.tileD, 9);
+  /* the toilet tower (the Gdanisko) jutting out over the Nogat */
+  wall2(A, -60, 10, -84, 10, 14, 3, Br);
+  sqTower(A, 10, 24, -88, 10, Br, "pyr", PLC.tileD, 8);
+  return { group: build2(A), solid: [[0, 0, 60, 66, 34], [10, 60, 80, 14, 30], [40, 128, 28, 22, 31]] };
+}
+function moszna() {
+  const A = Acc2(), W3 = PLC.white, S2 = PLC.slate;
+  wing(A, 70, 18, 16, 0, 0, 0, W3, S2, 9);
+  wing(A, 40, 16, 14, -42, 18, Math.PI / 2, W3, S2, 8);
+  wing(A, 40, 16, 14, 42, 18, Math.PI / 2, "#efe7d8", S2, 8);
+  /* 99 spires, as the legend says: count them */
+  let n = 0;
+  const pts = [];
+  for (let i = 0; i < 99; i++) {
+    const t2 = i / 99, x = Math.sin(i * 12.9898) * 43758.5453 % 1, z = Math.sin(i * 78.233) * 12345.678 % 1;
+    pts.push(Math.abs(x) > 0.78 ? [Math.sign(x) * (36 + Math.abs(z) * 10), 16 + z * 20] : [x * 44, z * 8]);
+  }
+  for (const [x, z] of pts) {
+    const tall = 4 + (Math.abs(Math.sin(x * z)) * 10 | 0), r = 1 + Math.abs(Math.cos(x + z)) * 1.6;
+    cyl2(A, r, r, tall, x, 16 + tall / 2, z, W3, 8);
+    plCone(A, r * 1.2, r * 3.2, x, 16 + tall, z, S2, 8);
+    n++;
+  }
+  roundTower(A, 6, 38, 0, -9, W3, S2, 18);
+  return { group: build2(A), solid: [[0, 0, 70, 18, 30], [-42, 18, 16, 40, 22], [42, 18, 16, 40, 22]] };
+}
+function ksiaz() {
+  const A = Acc2(), W3 = "#e7dcc4", R = PLC.slate;
+  wing(A, 80, 20, 26, 0, 0, 0, W3, R, 9);
+  wing(A, 50, 18, 22, -36, 28, Math.PI / 2, W3, R, 8);
+  wing(A, 40, 16, 20, 34, 24, Math.PI / 2, "#d9ccb0", R, 8);
+  sqTower(A, 13, 46, 0, -12, W3, "helm", PLC.copper, 24);
+  for (let i = -5; i <= 5; i++) box7(A, 2.6, 0.5, 2.2, i * 7, 13, -11, "#cfc2a6");
+  /* terraced gardens down the cliff */
+  for (let i = 0; i < 3; i++) box7(A, 70 - i * 10, 1.6, 10, 0, 0.8 - i * 0.2, -18 - i * 11, "#4e7a36");
+  return { group: build2(A), solid: [[0, 0, 80, 20, 36], [-36, 28, 18, 50, 30], [34, 24, 16, 40, 28], [0, -12, 13, 13, 70]] };
+}
+function niedzica() {
+  const A = Acc2(), W3 = "#efe9db", R = PLC.tile;
+  /* white walls on the rock above Lake Czorsztyn */
+  put3(A, new THREE32.CylinderGeometry(30, 38, 10, 9), "#8f8a7d", 0, 2, 0);
+  wing(A, 40, 14, 14, 0, -6, 0, W3, R, 7);
+  wing(A, 26, 12, 12, -16, 10, Math.PI / 2, W3, R, 6);
+  roundTower(A, 6, 22, 16, 8, W3, R, 10, 4);
+  wall2(A, -22, 22, 22, 22, 8, 1.6, W3);
+  return { group: build2(A), solid: [[0, -6, 40, 14, 28], [-16, 10, 12, 26, 26]] };
+}
+function ogrodzieniec() {
+  const A = Acc2(), S2 = "#cfc8b6", S22 = "#b5ad98";
+  /* the ruin among the limestone rocks */
+  for (let k = 0; k < 6; k++) put3(A, new THREE32.DodecahedronGeometry(4 + k % 3 * 2, 0), "#ddd7c8", Math.sin(k * 2.3) * 40, 3, Math.cos(k * 1.7) * 36, 0, k, 0, 1, 1.5, 1);
+  const seg = [[-30, -20, 20, -24, 22], [20, -24, 28, 10, 18], [28, 10, -10, 24, 14], [-10, 24, -30, -20, 20], [-6, -22, -6, 18, 16]];
+  for (const [x0, z0, x1, z1, h] of seg) {
+    const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), n = Math.ceil(l / 4);
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, hh = h * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7 + x0)));
+      box7(A, l / n + 0.1, hh, 2.6, x0 + (x1 - x0) * u, hh / 2, z0 + (z1 - z0) * u, i % 2 ? S2 : S22, ry);
+      if (hh > h * 0.7) box7(A, 1.4, 2.4, 2.8, x0 + (x1 - x0) * u, hh * 0.6, z0 + (z1 - z0) * u, "#2b2a28", ry);
+    }
+  }
+  sqTower(A, 9, 26, 22, -18, S2, null);
+  return { group: build2(A), solid: [[22, -18, 9, 9, 26]] };
+}
+function czocha() {
+  const A = Acc2(), W3 = "#e8dfc9", R = PLC.tile;
+  wing(A, 44, 16, 20, 0, 0, 0, W3, R, 9);
+  wing(A, 30, 14, 18, -18, 20, Math.PI / 2, W3, R, 8);
+  roundTower(A, 7, 34, 18, 6, W3, R, 16);
+  sqTower(A, 9, 30, -18, -6, W3, "helm", PLC.copper, 14);
+  return { group: build2(A), solid: [[0, 0, 44, 16, 29], [-18, 20, 14, 30, 26]] };
+}
+function lancut() {
+  const A = Acc2(), Y = "#f1e4b8", R = "#6c3b2c";
+  court(A, 70, 56, 14, 16, Y, R);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) sqTower(A, 14, 22, sx * 35, sz * 28, Y, "helm", PLC.copper, 20);
+  /* the bastioned moat */
+  for (const [x0, z0, x1, z1] of [[-70, -60, 70, -60], [70, -60, 70, 60], [70, 60, -70, 60], [-70, 60, -70, -60]]) box7(A, Math.hypot(x1 - x0, z1 - z0), 0.6, 6, (x0 + x1) / 2, 0.3, (z0 + z1) / 2, "#3d6d82", Math.atan2(-(z1 - z0), x1 - x0));
+  return { group: build2(A), solid: [[0, -21, 70, 14, 22], [0, 21, 70, 14, 22], [-28, 0, 14, 28, 22], [28, 0, 14, 28, 22]] };
+}
+function kornik() {
+  const A = Acc2(), W3 = "#f2eee6", R = PLC.slate;
+  wing(A, 40, 18, 16, 0, 0, 0, W3, null);
+  crenel(A, 40, 18, 16, 0, 0, W3);
+  /* the Moorish-gothic look: pointed tower, crenels, a turret on every corner */
+  sqTower(A, 10, 32, -14, -4, W3, "crenel");
+  plCone(A, 4, 12, -14, 33.4, -4, R, 8);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1]]) roundTower(A, 2.4, 20, sx * 20, sz * 9, W3, null);
+  return { group: build2(A), solid: [[0, 0, 40, 18, 18], [-14, -4, 10, 10, 45]] };
+}
+function lublin() {
+  const A = Acc2(), W3 = "#efe8d8";
+  wing(A, 70, 14, 14, 0, 0, 0, W3, null);
+  crenel(A, 70, 14, 14, 0, 0, W3);
+  for (const sx of [-1, 1]) sqTower(A, 10, 20, sx * 30, -4, W3, "crenel");
+  /* gate tower and the romanesque round keep */
+  sqTower(A, 12, 26, 0, -10, W3, "crenel");
+  for (let i = -1; i <= 1; i++) box7(A, 1.4, 6, 0.2, i * 3, 20, -16.1, PLC.win);
+  roundTower(A, 6, 30, 36, 24, "#cdbfa6", null);
+  return { group: build2(A), solid: [[0, 0, 70, 14, 18], [0, -10, 12, 12, 28], [36, 24, 12, 12, 32]] };
+}
+function krzyztopor() {
+  const A = Acc2(), S2 = "#c9c1ab", S22 = "#a9a08a";
+  /* a ruined palace built on a calendar: 4 towers, 12 halls, 52 rooms, 365 windows */
+  for (let k = 0; k < 5; k++) {
+    const a = k / 5 * Math.PI * 2 + 0.3, a2 = (k + 1) / 5 * Math.PI * 2 + 0.3;
+    const x0 = Math.cos(a) * 60, z0 = Math.sin(a) * 60, x1 = Math.cos(a2) * 60, z1 = Math.sin(a2) * 60;
+    const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
+    box7(A, l, 7, 10, (x0 + x1) / 2, 3.5, (z0 + z1) / 2, S22, ry);
+    put3(A, new THREE32.ConeGeometry(14, 10, 4), S22, x0, 5, z0, 0, a);
+  }
+  for (const [len, d, x, z, ry] of [[50, 14, 0, -16, 0], [50, 14, 0, 16, 0], [18, 14, -18, 0, Math.PI / 2]]) {
+    box7(A, len, 18, d, x, 9, z, S2, ry);
+    const c = Math.cos(ry), s = Math.sin(ry);
+    for (let f = 0; f < 3; f++) for (let i = 0; i < len / 3; i++) for (const sd of [-1, 1]) {
+      const t2 = (i + 0.5) / (len / 3) - 0.5;
+      box7(A, 1.2, 2.2, 0.3, x + c * t2 * len + s * sd * (d / 2 + 0.05), 3 + f * 5.5, z - s * t2 * len + c * sd * (d / 2 + 0.05), "#1d1c1a", ry);
+    }
+  }
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) cyl2(A, 5, 5.4, 22, sx * 26, 11, sz * 22, S2, 12);
+  sqTower(A, 10, 30, 28, 0, S2, null);
+  return { group: build2(A), solid: [[0, -16, 50, 14, 18], [0, 16, 50, 14, 18], [28, 0, 10, 10, 30]] };
+}
+function bobolice() {
+  const A = Acc2(), W3 = "#ece6d6", R = PLC.tile;
+  put3(A, new THREE32.DodecahedronGeometry(14, 0), "#d6d0bf", 0, 0, 0, 0, 0.3, 0, 1.4, 0.7, 1);
+  wing(A, 30, 12, 12, 0, -2, 0, W3, R, 6);
+  roundTower(A, 5.5, 24, 12, 6, W3, R, 10, 6);
+  sqTower(A, 8, 22, -12, 6, W3, "crenel", null, 0, 6);
+  wall2(A, -18, 14, 18, 14, 8, 1.8, W3);
+  return { group: build2(A), solid: [[0, -2, 30, 12, 24], [12, 6, 11, 11, 40]] };
+}
+/* ======================= cathedrals & basilicas ======================= */
+/* a generic big gothic/baroque church: nave + transept + two west towers */
+function church(o) {
+  const A = o.A, W3 = o.wall, R = o.roof, L = o.len, Wd = o.wid, H3 = o.h;
+  box7(A, L, H3, Wd, 0, H3 / 2, 0, W3);
+  gable(A, L, Wd + 1, Wd * 0.55, 0, H3, 0, R);
+  if (o.trans) {
+    box7(A, o.trans, H3, Wd * 2.2, L * 0.15, H3 / 2, 0, W3);
+    gable(A, Wd * 2.3, o.trans + 1, Wd * 0.55, L * 0.15, H3, 0, R, Math.PI / 2);
+  }
+  /* apse */
+  cyl2(A, Wd / 2, Wd / 2, H3 * 0.9, L / 2, H3 * 0.45, 0, W3, 10);
+  plCone(A, Wd / 2 + 0.5, Wd * 0.5, L / 2, H3 * 0.9, 0, R, 10);
+  for (let i = 0; i < L / 6; i++) for (const sz of [-1, 1]) {
+    box7(A, 1.6, H3 * 0.9, 1.6, -L / 2 + 3 + i * 6, H3 * 0.45, sz * (Wd / 2 + 0.6), o.but || W3);
+    box7(A, 2.2, H3 * 0.5, 0.2, -L / 2 + 6 + i * 6, H3 * 0.55, sz * (Wd / 2 + 0.1), o.glass || "#2e3550");
+  }
+  const tw = o.tw || Wd * 0.42, th = o.th || H3 * 2.2;
+  for (const sz of o.one ? [0] : [-1, 1]) {
+    sqTower(A, tw, th, -L / 2 - tw / 2 + 1, sz * (Wd / 2 - tw / 2 + 1), W3, o.top, o.topCol || R, o.topH || tw * 2.4);
+  }
+  /* rose window */
+  put3(A, new THREE32.CylinderGeometry(Wd * 0.18, Wd * 0.18, 0.3, 16), o.glass || "#2e3550", -L / 2 - 0.2, H3 * 0.7, 0, 0, 0, Math.PI / 2);
+  return [[0, 0, L, Wd, H3 + Wd * 0.5], [-L / 2 - tw / 2 + 1, 0, tw, Wd, th]];
+}
+function mkChurch(o) {
+  return () => {
+    const A = Acc2(), solid = church({ A, ...o });
+    if (o.extra) o.extra(A);
+    return { group: build2(A), solid };
+  };
+}
+function jasnagora() {
+  const A = Acc2(), W3 = "#ede7d8", R = "#6b3d2e";
+  /* the 106 m tower */
+  sqTower(A, 11, 50, 0, 0, W3, null);
+  for (const [w2, y0, h] of [[9, 50, 14], [7, 64, 12], [5.5, 76, 10]]) {
+    box7(A, w2, h, w2, 0, y0 + h / 2, 0, W3);
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box7(A, 0.8, h, 0.8, sx * w2 / 2, y0 + h / 2, sz * w2 / 2, "#d2c7ad");
+    crenel(A, w2, w2, y0 + h, 0, 0, "#d2c7ad", 0, 1.2);
+  }
+  helm(A, 3, 0, 86, 0, PLC.copper, 1.4);
+  cyl2(A, 0.15, 0.3, 6, 0, 100, 0, PLC.gold, 6);
+  put3(A, new THREE32.TorusGeometry(1.2, 0.25, 6, 12), PLC.gold, 0, 103, 0);
+  /* basilica and monastery round a courtyard */
+  wing(A, 60, 22, 24, 34, 0, 0, W3, R);
+  court(A, 70, 60, 12, 16, "#e6dcc6", R, 40, 50);
+  /* the star-shaped bastions */
+  for (let k = 0; k < 4; k++) {
+    const a = k / 4 * Math.PI * 2 + 0.78;
+    put3(A, new THREE32.ConeGeometry(18, 8, 4), "#c7bda4", 30 + Math.cos(a) * 70, 4, 25 + Math.sin(a) * 70, 0, a);
+  }
+  return { group: build2(A), solid: [[0, 0, 11, 11, 104], [34, 0, 60, 22, 34], [40, 50, 70, 60, 20]] };
+}
+function lichen() {
+  const A = Acc2(), W3 = "#f0e8cf", R = "#3f6f5c", glow = [];
+  /* the biggest church in Poland: a cross of naves, a golden dome, a 141 m tower */
+  wing(A, 120, 34, 30, 0, 0, 0, W3, R, 14);
+  wing(A, 80, 34, 30, 0, 0, Math.PI / 2, W3, R, 14);
+  /* colonnades sweeping round the forecourt */
+  for (let k = 0; k <= 24; k++) {
+    const a = Math.PI + k / 24 * Math.PI;
+    for (const s of [1]) cyl2(A, 0.9, 0.9, 14, -60 + Math.cos(a) * 40 * s, 7, Math.sin(a) * 60, "#f6f1e3", 10);
+  }
+  cyl2(A, 16, 16, 12, 0, 36, 0, W3, 24);
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2;
+    box7(A, 1.6, 7, 0.2, Math.sin(a) * 16.05, 36, Math.cos(a) * 16.05, "#2f3a52", a);
+  }
+  dome(A, 17, 0, 42, 0, PLC.gold, 1.2);
+  cyl2(A, 2.4, 2.4, 8, 0, 66, 0, W3, 12);
+  dome(A, 2.6, 0, 70, 0, PLC.gold);
+  cyl2(A, 0.2, 0.2, 6, 0, 75, 0, PLC.gold, 4);
+  /* the free-standing tower */
+  for (const [w2, y0, h] of [[16, 0, 60], [13, 60, 30], [10, 90, 22], [7, 112, 12]]) {
+    box7(A, w2, h, w2, -80, y0 + h / 2, 0, W3);
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2;
+      for (let y = y0 + 4; y < y0 + h - 2; y += 6) box7(A, w2 * 0.3, 3.5, 0.2, -80 + Math.sin(a) * (w2 / 2 + 0.05), y, Math.cos(a) * (w2 / 2 + 0.05), "#2f3a52", a);
+    }
+    crenel(A, w2, w2, y0 + h, -80, 0, "#e2d8bd", 0, 1.6);
+  }
+  dome(A, 4.4, -80, 124, 0, PLC.gold, 1.4);
+  cyl2(A, 0.3, 0.6, 12, -80, 135, 0, PLC.gold, 6);
+  put3(A, new THREE32.TorusGeometry(1.4, 0.3, 6, 12), PLC.gold, -80, 141, 0);
+  return { group: build2(A, glow), solid: [[0, 0, 120, 34, 44], [0, 0, 34, 80, 44], [-80, 0, 16, 16, 141]] };
+}
+function swiebodzin() {
+  const A = Acc2(), S2 = "#e9e6df", S22 = "#d7d2c6";
+  /* the 16.5 m mound, then 33 m of Christ the King with a 3 m golden crown */
+  put3(A, new THREE32.CylinderGeometry(9, 26, 16.5, 20), PLC.grass, 0, 8.25, 0);
+  for (let k = 0; k < 20; k++) {
+    const a = k / 20 * Math.PI * 2;
+    box7(A, 1.4, 0.4, 7, Math.sin(a) * 17, 8, Math.cos(a) * 17, "#b9b4aa", a);
+  }
+  box7(A, 6, 2, 6, 0, 17.5, 0, S22);
+  /* robe: a long cone; torso; head */
+  put3(A, new THREE32.CylinderGeometry(2.4, 4.4, 20, 16), S2, 0, 28.5, 0);
+  put3(A, new THREE32.CylinderGeometry(2.4, 2.4, 6, 16), S2, 0, 41.5, 0, 0, 0, 0, 1.15, 1, 0.8);
+  for (let k = 0; k < 8; k++) box7(A, 0.2, 18, 0.3, Math.sin(k * 0.8) * 3.4, 28, Math.cos(k * 0.8) * 3.4, S22, k * 0.8);
+  /* arms spread 24 m, sleeves hanging */
+  box7(A, 24, 2, 2, 0, 43.5, 0, S2);
+  for (const sx of [-1, 1]) {
+    put3(A, new THREE32.ConeGeometry(1.4, 5, 8), S2, sx * 9, 41.5, 0);
+    ball(A, 0.9, sx * 12.4, 43.5, 0, S2);
+  }
+  ball(A, 1.9, 0, 46.6, 0, S2, 1.2);
+  /* the gilded crown */
+  cyl2(A, 1.9, 1.7, 1.6, 0, 48.8, 0, PLC.gold, 16);
+  for (let k = 0; k < 8; k++) plCone(A, 0.35, 1.6, Math.sin(k * 0.785) * 1.8, 49.6, Math.cos(k * 0.785) * 1.8, PLC.gold, 4);
+  return { group: build2(A), solid: [[0, 0, 26, 26, 16.5], [0, 0, 7, 7, 50]] };
+}
+/* ======================= the coast ======================= */
+function zuraw() {
+  const A = Acc2(), Br = PLC.brick, Wd = PLC.wood;
+  /* two stocky brick towers... */
+  for (const sx of [-1, 1]) {
+    cyl2(A, 6.5, 7, 22, sx * 9, 11, 0, Br, 14);
+    plCone(A, 7.2, 6, sx * 9, 22, 0, PLC.tileD, 14);
+    for (let y = 4; y < 20; y += 5) box7(A, 1, 1.6, 0.2, sx * 9, y, -6.9, PLC.win);
+  }
+  /* ...and the timber crane between them, jutting over the Motława */
+  box7(A, 12, 20, 14, 0, 19, -3, Wd);
+  for (let i = -5; i <= 5; i += 2) box7(A, 0.4, 20, 0.4, i, 19, -10.2, "#2f2118");
+  box7(A, 14, 6, 6, 0, 26, -9, Wd);
+  gable(A, 14, 18, 9, 0, 29, -3, "#3a2a20");
+  /* the treadwheels, where men walked to lift two tonnes */
+  for (const sx of [-1, 1]) put3(A, new THREE32.TorusGeometry(3, 0.35, 6, 20), "#6b4a32", sx * 3, 18, -3, 0, Math.PI / 2);
+  box7(A, 0.6, 0.6, 8, 0, 25, -13, "#2f2118");
+  beam(A, V(0, 25, -17), V(0, 14, -17), 0.08, "#aaa");
+  /* a gate under it */
+  box7(A, 7, 7, 14.2, 0, 3.5, -3, "#2b1f18");
+  return { group: build2(A), solid: [[-9, 0, 14, 14, 28], [9, 0, 14, 14, 28], [0, -3, 12, 14, 38]] };
+}
+function neptun() {
+  const A = Acc2(), B = "#3e5245", glow = [];
+  cyl2(A, 4.6, 4.8, 0.9, 0, 0.45, 0, "#bcb3a4", 16);
+  put3(glow, new THREE32.CylinderGeometry(4.2, 4.2, 0.1, 16), "#4f86a0", 0, 0.85, 0);
+  cyl2(A, 1.6, 1.4, 3, 0, 2, 0, "#c8bfb0", 8);
+  for (let k = 0; k < 4; k++) put3(A, new THREE32.TorusGeometry(0.6, 0.2, 6, 10, Math.PI), B, Math.sin(k * 1.57) * 1.6, 2.8, Math.cos(k * 1.57) * 1.6, 0, k * 1.57);
+  cyl2(A, 0.35, 0.5, 2, 0, 4.6, 0, B, 8);
+  ball(A, 0.3, 0, 5.9, 0, B);
+  beam(A, V(0.3, 5, 0), V(0.9, 4.2, 0.4), 0.18, B);
+  beam(A, V(-0.4, 3.6, 0), V(-0.5, 7.8, 0), 0.08, B);
+  for (const dx of [-0.25, 0, 0.25]) plCone(A, 0.06, 0.6, -0.5 + dx, 7.7, 0, B, 4);
+  return { group: build2(A, glow), solid: [[0, 0, 9, 9, 1]] };
+}
+function krzywy() {
+  const A = Acc2(), W3 = "#efe3c2", R = "#3d6f8c", glow = [];
+  /* the crooked little house: slice it into strips that each bend a bit differently */
+  const L = 34, D = 18, N = 34;
+  for (let i = 0; i < N; i++) {
+    const u = i / N - 0.5, x = u * L, wob = Math.sin(u * 5.1) * 1.4, h = 12 + Math.sin(u * 7.3 + 1) * 2.2;
+    const g = new THREE32.BoxGeometry(L / N + 0.05, h, D, 1, 6, 1), p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const yy = p.getY(k) / h + 0.5;
+      p.setX(k, p.getX(k) + Math.sin(yy * 2.4 + u * 4) * 0.9 * yy);
+      p.setZ(k, p.getZ(k) + wob * yy);
+    }
+    put3(A, g, W3, x, h / 2, 0);
+    /* a blue-green shingled roof that oozes over the top */
+    put3(A, new THREE32.CylinderGeometry(D * 0.6, D * 0.6, L / N + 0.1, 10, 1, false, 0, Math.PI), R, x + Math.sin(2.4 + u * 4) * 0.9, h - 0.5, wob, 0, 0, Math.PI / 2, 1, 1, 0.55 + Math.sin(u * 9) * 0.1);
+    if (i % 4 === 1) for (const y of [3.5, 7.5]) for (const sz of [-1, 1]) put3(glow, new THREE32.BoxGeometry(1.6, 1.8, 0.2), "#ffcf7a", x + Math.sin(y / h * 2.4 + u * 4) * 0.9 * (y / h), y, sz * (D / 2 + 0.12) + wob * (y / h), 0, 0, Math.sin(u * 6 + y) * 0.25);
+  }
+  return { group: build2(A, glow), solid: [[0, 0, 34, 18, 18]] };
+}
+function westerplatte() {
+  const A = Acc2(), S2 = "#c9c3b5";
+  put3(A, new THREE32.CylinderGeometry(14, 30, 22, 12), "#5d7a3b", 0, 11, 0);
+  /* the jagged bayonet-shaped monument to the defenders, 25 m on its mound */
+  for (let k = 0; k < 6; k++) {
+    const g = new THREE32.BoxGeometry(5 - k * 0.3, 5, 9 - k * 0.6);
+    put3(A, g, k % 2 ? S2 : "#bdb6a6", 0, 24.5 + k * 4.4, 0, 0, k % 2 ? 0.25 : -0.2, 0);
+  }
+  return { group: build2(A), solid: [[0, 0, 30, 30, 22], [0, 0, 8, 10, 48]] };
+}
+function mariackaGd() {
+  const A = Acc2(), Br = PLC.brick, Bd = PLC.brickD;
+  /* the biggest brick church in the world: a squat 82 m tower and a forest of slim gable turrets */
+  box7(A, 105, 30, 40, 0, 15, 0, Br);
+  for (let i = 0; i < 3; i++) gable(A, 105, 13.6, 14, 0, 30, -13.3 + i * 13.3, "#7d3a2b");
+  box7(A, 32, 30, 66, 20, 15, 0, Br);
+  for (let i = 0; i < 3; i++) gable(A, 66, 10.6, 14, 20 - 10.6 + i * 10.6, 30, 0, "#7d3a2b", Math.PI / 2);
+  for (const [x, z] of [[52, 20], [52, -20], [52, 0], [36, 33], [4, 33], [36, -33], [4, -33]]) {
+    cyl2(A, 1, 1, 22, x, 41, z, Bd, 8);
+    plCone(A, 1.2, 8, x, 52, z, PLC.copperD, 8);
+  }
+  for (let i = -8; i <= 8; i++) for (const sz of [-1, 1]) box7(A, 2.4, 16, 0.2, i * 6, 16, sz * 20.1, "#363c52");
+  sqTower(A, 22, 78, -60, 0, Br, null);
+  crenel(A, 22, 22, 78, -60, 0, Bd);
+  box7(A, 8, 6, 8, -60, 81, 0, Bd);
+  plCone(A, 3, 6, -60, 84, 0, PLC.copperD, 8);
+  return { group: build2(A), solid: [[0, 0, 105, 40, 44], [20, 0, 32, 66, 44], [-60, 0, 22, 22, 82]] };
+}
+/* ======================= modern ======================= */
+function spodek() {
+  const A = Acc2(), glow = [];
+  /* the flying saucer: a tilted inverted cone on the embankment */
+  put3(A, new THREE32.CylinderGeometry(70, 76, 6, 40), "#6f8a4a", 0, 3, 0);
+  const sauce = new THREE32.Group();
+  const B = Acc2();
+  put3(B, new THREE32.CylinderGeometry(63, 38, 18, 48, 1, true), "#b9c0c6", 0, 15, 0);
+  put3(B, new THREE32.CylinderGeometry(63, 63, 1.4, 48), "#8b9297", 0, 24.3, 0);
+  dome(B, 62, 0, 24.6, 0, "#a3aab0", 0.09);
+  for (let k = 0; k < 96; k++) {
+    const a = k / 96 * Math.PI * 2;
+    box7(B, 0.6, 18.5, 0.6, Math.sin(a) * 50.5, 15, Math.cos(a) * 50.5, "#9aa1a6", a);
+  }
+  put3(B, new THREE32.CylinderGeometry(38, 38, 0.6, 32), "#4a4f55", 0, 6.2, 0);
+  for (let k = 0; k < 48; k++) {
+    const a = k / 48 * Math.PI * 2;
+    put3(glow, new THREE32.BoxGeometry(2, 0.5, 0.5), k % 2 ? "#7ad4ff" : "#ffffff", Math.sin(a) * 63.4, 24.3, Math.cos(a) * 63.4, 0, a);
+  }
+  const m = build2(B, glow);
+  m.rotation.x = 0.05;
+  m.rotation.z = -0.03;
+  sauce.add(build2(A), m);
+  return { group: sauce, ring: { a: 63, b: 63, h: 25 }, solid: [] };
+}
+function halaStulecia() {
+  const A = Acc2(), C2 = "#cfcac0";
+  /* the Centennial Hall: a ribbed concrete dome on stepped rings */
+  cyl2(A, 48, 48, 16, 0, 8, 0, C2, 32);
+  for (const [r, y, h] of [[42, 16, 6], [36, 22, 6], [30, 28, 6], [24, 34, 6]]) {
+    cyl2(A, r, r, h, 0, y + h / 2, 0, C2, 32);
+    for (let k = 0; k < 32; k++) {
+      const a = k / 32 * Math.PI * 2;
+      box7(A, r * 0.13, h * 0.7, 0.2, Math.sin(a) * (r + 0.05), y + h / 2, Math.cos(a) * (r + 0.05), "#3c4352", a);
+    }
+  }
+  dome(A, 22, 0, 40, 0, "#b7b2a7", 0.35);
+  for (const k of [0, 1, 2, 3]) box7(A, 22, 20, 14, Math.sin(k * 1.57) * 50, 10, Math.cos(k * 1.57) * 50, C2, k * 1.57);
+  return { group: build2(A), ring: { a: 48, b: 48, h: 40 }, solid: [] };
+}
+function skyTower() {
+  const A = Acc2(), glow = [];
+  box7(A, 40, 160, 30, 0, 80, 0, "#4f6f8a");
+  for (let y = 3.5; y < 160; y += 3.5) box7(A, 40.4, 0.35, 30.4, 0, y, 0, "#c3ccd3");
+  box7(A, 30, 40, 26, 0, 180, 0, "#5a7a95");
+  beam(A, V(0, 200, 0), V(0, 212, 0), 1.2, "#dddddd");
+  put3(glow, new THREE32.SphereGeometry(0.6, 8, 6), "#ff3b2b", 0, 213, 0);
+  box7(A, 120, 20, 70, -20, 10, 60, "#9aa6af");
+  return { group: build2(A, glow), solid: [[0, 0, 40, 30, 200], [-20, 60, 120, 70, 20]] };
+}
+var PL_FACT = {
+  pkin: "Stalin's 'gift' · 237 m · locals say the best view of Warsaw is from the top, because you can't see the Palace",
+  varso: "310 m with the spire · the tallest building in the European Union",
+  zamek: "Blown up in 1944, rebuilt brick by brick from paintings and rubble",
+  zygmunt: "King Sigismund III Vasa, up there since 1644: the oldest secular monument in Warsaw",
+  wilanow: "King Jan III Sobieski's summer palace: the guy who saved Vienna in 1683",
+  lazienki: "The Palace on the Isle · watch out for the peacocks",
+  narodowy: "The wicker basket, in national colours",
+  wawel: "Wawel Royal Castle · seat of Polish kings for 500 years",
+  wawelkat: "Kings are crowned and buried here · the Sigismund Bell weighs nearly 13 tonnes",
+  smok: "Smok Wawelski! A cobbler fed him a sheep stuffed with sulphur. He still breathes fire every few minutes",
+  mariacki: "Every hour a trumpeter plays the hejnał from the taller tower · it stops mid-note, for the archer of 1241",
+  sukiennice: "The Cloth Hall · a shopping mall since the 1300s",
+  ratusz: "All that's left of the old town hall · it leans 55 cm",
+  barbakan: "One of the few surviving fortified outposts in Europe",
+  malbork: "The largest castle in the world by land area · built by the Teutonic Knights",
+  moszna: "99 turrets. Yes, someone counted",
+  ksiaz: "The third largest castle in Poland · with Nazi tunnels underneath",
+  niedzica: "Legend says an Inca treasure was hidden here",
+  ogrodzieniec: "A ruin in the Eagles' Nests · haunted by a black dog, they say",
+  czocha: "A wizarding school every summer (the College of Wizardry)",
+  lancut: "One of the grandest aristocratic residences in Poland · with a coach museum",
+  kornik: "The White Lady walks the castle at night",
+  lublin: "A neo-gothic castle with a 12th-century romanesque keep",
+  krzyztopor: "365 windows, 52 rooms, 12 halls, 4 towers: a calendar you can live in",
+  bobolice: "Its twin brother, Mirów, stands ruined across the valley",
+  jasnagora: "Home of the Black Madonna of Częstochowa",
+  lichen: "The largest church in Poland · 141.5 m tower",
+  swiebodzin: "Christ the King · 33 m statue + 3 m crown on a 16.5 m mound",
+  gniezno: "Poland's first capital · the Gniezno Doors are 12th-century bronze",
+  poznan: "The oldest cathedral in Poland · Mieszko I is buried here",
+  wroclaw: "Ostrów Tumski · a lamplighter still lights the gas lamps by hand",
+  frombork: "Copernicus worked here and is buried here",
+  oliwa: "Its organ has a choir of moving angels",
+  zuraw: "The largest crane of medieval Europe · two tonnes, lifted by men walking in wheels",
+  neptun: "Neptune's Fountain · the city's guardian since 1633",
+  mariackagd: "The largest brick church in the world",
+  krzywy: "The Crooked House · it isn't you, it really is wonky",
+  westerplatte: "Where World War II began, 1 September 1939",
+  spodek: "The flying saucer · landed in 1971",
+  hala: "The Centennial Hall · a UNESCO concrete dome from 1913",
+  skytower: "212 m · the tallest building in Wrocław"
+};
+var PL_LANDMARKS = [
+  { id: "pkin", name: "Palace of Culture and Science", lat: 52.23180, lon: 21.00622, r: 60, rot: 0, match: /Pałac Kultury i Nauki/i, build: pkin },
+  { id: "varso", name: "Varso Tower", lat: 52.22855, lon: 20.99866, r: 24, rot: 0, match: /^Varso( Tower)?$/i, build: varso },
+  { id: "zamek", name: "Royal Castle, Warsaw", lat: 52.24797, lon: 21.01522, r: 55, rot: 0, match: /^Zamek Królewski( w Warszawie)?$/i, build: zamekWaw },
+  { id: "zygmunt", name: "Sigismund's Column", lat: 52.24713, lon: 21.01361, r: 3, rot: 0, build: zygmunt },
+  { id: "wilanow", name: "Wilanów Palace", lat: 52.16507, lon: 21.09047, r: 40, rot: 0, match: /Pałac w Wilanowie|Muzeum Pałacu Króla Jana III/i, build: wilanow },
+  { id: "lazienki", name: "Palace on the Isle (Łazienki)", lat: 52.21497, lon: 21.03537, r: 22, rot: 0, match: /Pałac na (Wyspie|Wodzie)/i, build: lazienki },
+  { id: "narodowy", name: "PGE Narodowy", lat: 52.23955, lon: 21.04574, r: 120, rot: 0, match: /Stadion Narodowy|PGE Narodowy/i, round: true, build: narodowy },
+  { id: "wawel", name: "Wawel Royal Castle", lat: 50.05405, lon: 19.93620, r: 50, rot: 0, match: /^Zamek Królewski na Wawelu$/i, build: wawel },
+  { id: "wawelkat", name: "Wawel Cathedral", lat: 50.05468, lon: 19.93518, r: 30, rot: 0, match: /Katedra Wawelska|Bazylika archikatedralna św\. Stanisława/i, build: wawelKat },
+  { id: "smok", name: "Wawel Dragon", lat: 50.05310, lon: 19.93358, r: 2, rot: 0, build: smok },
+  { id: "mariacki", name: "St. Mary's Basilica, Kraków", lat: 50.06164, lon: 19.93936, r: 30, rot: 0, match: /Mariack|Wniebowzięcia Najświętszej Maryi Panny/i, build: mariacki },
+  { id: "sukiennice", name: "Cloth Hall (Sukiennice)", lat: 50.06168, lon: 19.93723, r: 40, rot: 0, match: /^Sukiennice$/i, build: sukiennice },
+  { id: "ratusz", name: "Town Hall Tower, Kraków", lat: 50.06133, lon: 19.93659, r: 8, rot: 0, match: /Wieża Ratuszowa/i, build: ratusz },
+  { id: "barbakan", name: "Kraków Barbican", lat: 50.06551, lon: 19.94163, r: 14, rot: 0, match: /^Barbakan( krakowski)?$/i, round: true, build: barbakan },
+  { id: "malbork", name: "Malbork Castle", lat: 54.03993, lon: 19.02797, r: 110, rot: 0, match: /Zamek w Malborku|Zamek Wysoki|Muzeum Zamkowe w Malborku/i, build: malbork },
+  { id: "moszna", name: "Moszna Castle", lat: 50.43890, lon: 17.76750, r: 45, rot: 0, match: /Zamek w Mosznej|Moszna/i, build: moszna },
+  { id: "ksiaz", name: "Książ Castle", lat: 50.84240, lon: 16.29190, r: 50, rot: 0, match: /Zamek Książ/i, build: ksiaz },
+  { id: "niedzica", name: "Niedzica Castle", lat: 49.42290, lon: 20.31870, r: 28, rot: 0, match: /Niedzic|Zamek Dunajec/i, build: niedzica },
+  { id: "ogrodzieniec", name: "Ogrodzieniec Castle", lat: 50.45350, lon: 19.55350, r: 40, rot: 0, match: /Ogrodzieni/i, build: ogrodzieniec },
+  { id: "czocha", name: "Czocha Castle", lat: 51.03330, lon: 15.30440, r: 30, rot: 0, match: /Czocha/i, build: czocha },
+  { id: "lancut", name: "Łańcut Castle", lat: 50.06870, lon: 22.23240, r: 45, rot: 0, match: /Zamek w Łańcucie|Zamek Łańcut/i, build: lancut },
+  { id: "kornik", name: "Kórnik Castle", lat: 52.24450, lon: 17.08970, r: 26, rot: 0, match: /Zamek w Kórniku|Zamek Kórnicki/i, build: kornik },
+  { id: "lublin", name: "Lublin Castle", lat: 51.25050, lon: 22.57180, r: 40, rot: 0, match: /Zamek Lubelski/i, build: lublin },
+  { id: "krzyztopor", name: "Krzyżtopór Castle", lat: 50.68150, lon: 21.47820, r: 60, rot: 0, match: /Krzyżtop/i, build: krzyztopor },
+  { id: "bobolice", name: "Bobolice Castle", lat: 50.60170, lon: 19.48680, r: 22, rot: 0, match: /Zamek (w )?Bobolic/i, build: bobolice },
+  { id: "jasnagora", name: "Jasna Góra Monastery", lat: 50.81240, lon: 19.09735, r: 60, rot: 0, match: /Jasna Góra|Jasnogórsk/i, build: jasnagora },
+  { id: "lichen", name: "Basilica of Our Lady of Licheń", lat: 52.32166, lon: 18.35668, r: 70, rot: 0, match: /Licheń|Licheńsk/i, build: lichen },
+  { id: "swiebodzin", name: "Christ the King, Świebodzin", lat: 52.23675, lon: 15.54655, r: 6, rot: 0, match: /Pomnik Chrystusa Króla/i, build: swiebodzin },
+  { id: "gniezno", name: "Gniezno Cathedral", lat: 52.54040, lon: 17.59260, r: 40, rot: 0, match: /Gnieź|Archikatedra Wniebowzięcia/i, build: mkChurch({ wall: PLC.brick, roof: PLC.copperD, len: 70, wid: 24, h: 26, trans: 0, top: "helm", topCol: PLC.copper, th: 52, topH: 22 }) },
+  { id: "poznan", name: "Poznań Cathedral", lat: 52.41160, lon: 16.94820, r: 40, rot: 0, match: /Archikatedra.*Poznań|Archikatedra Poznańska|Bazylika archikatedralna Świętych Apostołów Piotra i Pawła/i, build: mkChurch({ wall: PLC.brick, roof: PLC.copperD, len: 72, wid: 24, h: 28, trans: 0, top: "helm", topCol: PLC.copper, th: 56, topH: 22 }) },
+  { id: "wroclaw", name: "Wrocław Cathedral", lat: 51.11440, lon: 17.04660, r: 40, rot: 0, match: /Archikatedra|Katedra św\. Jana Chrzciciela/i, build: mkChurch({ wall: PLC.brick, roof: PLC.copperD, len: 76, wid: 24, h: 28, trans: 0, top: "spire", topCol: PLC.copper, th: 56, topH: 40 }) },
+  { id: "frombork", name: "Frombork Cathedral", lat: 54.35790, lon: 19.68340, r: 35, rot: 0, match: /Frombork|Katedra/i, build: mkChurch({ wall: PLC.brick, roof: PLC.tile, len: 80, wid: 24, h: 24, trans: 0, top: "spire", topCol: PLC.tileD, one: true, th: 34, topH: 16 }) },
+  { id: "oliwa", name: "Oliwa Cathedral", lat: 54.41140, lon: 18.56000, r: 35, rot: 0, match: /Oliw/i, build: mkChurch({ wall: "#e6ddc8", roof: PLC.tileD, len: 90, wid: 20, h: 22, trans: 0, top: "spire", topCol: PLC.copperD, th: 30, topH: 22, tw: 7 }) },
+  { id: "mariackagd", name: "St. Mary's Church, Gdańsk", lat: 54.34989, lon: 18.65326, r: 55, rot: 0, match: /Bazylika Mariacka|Mariack/i, build: mariackaGd },
+  { id: "zuraw", name: "Gdańsk Crane (Żuraw)", lat: 54.35056, lon: 18.65750, r: 16, rot: 0, match: /^Żuraw/i, build: zuraw },
+  { id: "neptun", name: "Neptune's Fountain", lat: 54.34843, lon: 18.65344, r: 2, rot: 0, build: neptun },
+  { id: "krzywy", name: "Krzywy Domek", lat: 54.44414, lon: 18.56675, r: 18, rot: 0, match: /Krzywy Domek|Rezydent/i, build: krzywy },
+  { id: "westerplatte", name: "Westerplatte Monument", lat: 54.40680, lon: 18.66930, r: 6, rot: 0, match: /Pomnik Obrońców Wybrzeża/i, build: westerplatte },
+  { id: "spodek", name: "Spodek", lat: 50.26611, lon: 19.02528, r: 60, rot: 0, match: /^Spodek$/i, round: true, build: spodek },
+  { id: "hala", name: "Centennial Hall (Hala Stulecia)", lat: 51.10690, lon: 17.07730, r: 55, rot: 0, match: /Hala Stulecia|Hala Ludowa/i, round: true, build: halaStulecia },
+  { id: "skytower", name: "Sky Tower, Wrocław", lat: 51.09450, lon: 17.01970, r: 30, rot: 0, match: /^Sky Tower$/i, build: skyTower }
+];
+for (const L of PL_LANDMARKS) L.fact = PL_FACT[L.id] || "";
 var LANDMARKS = [
   { id: "eiffel", name: "Eiffel Tower", lat: 48.85837, lon: 2.294481, r: 70, rot: 0.75, build: eiffel },
   { id: "khufu", name: "Great Pyramid of Giza", lat: 29.979235, lon: 31.134202, r: 125, rot: 0, build: () => pyramid(230, 139) },
@@ -36458,7 +37488,8 @@ var LANDMARKS = [
   { id: "gateway", name: "Gateway Arch", lat: 38.624691, lon: -90.184776, r: 20, rot: 0.42, build: gateway },
   { id: "needle", name: "Space Needle", lat: 47.620422, lon: -122.349358, r: 22, rot: 0, build: needle },
   { id: "stonehenge", name: "Stonehenge", lat: 51.178882, lon: -1.826215, r: 20, rot: 0, build: stonehenge },
-  { id: "arc", name: "Arc de Triomphe", lat: 48.873792, lon: 2.295028, r: 25, rot: 0.6, build: arc }
+  { id: "arc", name: "Arc de Triomphe", lat: 48.873792, lon: 2.295028, r: 25, rot: 0.6, build: arc },
+  ...PL_LANDMARKS
 ];
 
 // js/world.js
@@ -37926,7 +38957,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -37938,12 +38969,12 @@ var World = class {
           const t2 = el.tags;
           if (!t2) continue;
           const tp = t2.residential === "trailer_park" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "");
-          const kind = t2.aeroway === "aerodrome" ? "airport" : tp ? "tpark" : t2.amenity === "police" ? "police" : poiKind(t2);
+          const kind = t2.aeroway === "aerodrome" ? "airport" : tp ? "tpark" : t2.amenity === "police" ? "police" : isCasino(t2) ? "casino" : poiKind(t2);
           if (!kind || kind === "bougie") continue;
           const ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null;
           if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
           const chain = poiChain(t2);
-          out.push({ key: el.type[0] + el.id, kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: chain ? CHAIN_NAME[chain] : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : t2.name || t2.brand || "" });
+          out.push({ key: el.type[0] + el.id, kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : t2.name || t2.brand || "" });
         }
         return out;
       } catch (e2) {
@@ -38104,6 +39135,42 @@ var World = class {
       const [x, z] = this.proj(L.lat, L.lon);
       return { L, x, z };
     }).filter((q) => q.x > t2.i * TILE - 300 && q.x < (t2.i + 1) * TILE + 300 && q.z > t2.j * TILE - 300 && q.z < (t2.j + 1) * TILE + 300);
+    /* landmarks with a name to look for sit exactly on the real building, turned to line up with its longest wall */
+    for (const q of lmNear) if (q.L.match) try {
+      let best = null;
+      for (const w2 of ways) {
+        const tg = w2.tags;
+        if (!tg || !w2.geom || w2.geom.length < 4 || !(tg.building || tg.historic || tg.amenity === "place_of_worship" || tg.tourism || tg.leisure === "stadium" || tg.man_made)) continue;
+        const nm = tg.name || tg["name:pl"] || "";
+        if (!nm || !q.L.match.test(nm)) continue;
+        const P = w2.geom.map(([la, lo]) => this.proj(la, lo));
+        let cx = 0, cz = 0, ar = 0;
+        for (let i = 0; i < P.length - 1; i++) {
+          cx += P[i][0];
+          cz += P[i][1];
+          ar += P[i][0] * P[i + 1][1] - P[i + 1][0] * P[i][1];
+        }
+        cx /= P.length - 1;
+        cz /= P.length - 1;
+        ar = Math.abs(ar) / 2;
+        if (Math.hypot(cx - q.x, cz - q.z) > 700) continue;
+        if (!best || ar > best.ar) best = { cx, cz, ar, P };
+      }
+      if (best) {
+        q.x = best.cx;
+        q.z = best.cz;
+        let lw = 0, ang = 0;
+        for (let i = 0; i < best.P.length - 1; i++) {
+          const dx = best.P[i + 1][0] - best.P[i][0], dz = best.P[i + 1][1] - best.P[i][1], l = Math.hypot(dx, dz);
+          if (l > lw) {
+            lw = l;
+            ang = Math.atan2(dz, dx);
+          }
+        }
+        if (!q.L.round) q.rot = -ang;
+      }
+    } catch (e) {
+    }
     const garPre = partial ? [] : ways.filter((w2) => w2.geom && w2.geom.length >= 4 && isGarage(w2.tags)).map((w2) => w2.geom.map(([la, lo]) => this.proj(la, lo)));
     const majors = [], lotPolys = [], aisles = [], airWays = [], terminals = [], mallAreas = [], bigBlds = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
     const Bs = newBuilders();
@@ -40562,12 +41629,13 @@ var World = class {
       base = Math.min(base, this.elev.at(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r));
     }
     const g = M2.group;
+    const rot = q.rot != null ? q.rot : L.rot || 0;
     g.position.set(q.x, base - 0.3, q.z);
-    g.rotation.y = L.rot || 0;
+    g.rotation.y = rot;
     g.userData.landmark = L.id;
     this.group.add(g);
     t2.meshes.push(g);
-    const c = Math.cos(L.rot || 0), s = Math.sin(L.rot || 0), W22 = (lx, lz) => [q.x + lx * c + lz * s, q.z - lx * s + lz * c];
+    const c = Math.cos(rot), s = Math.sin(rot), W22 = (lx, lz) => [q.x + lx * c + lz * s, q.z - lx * s + lz * c];
     const add2 = (lx, lz, w2, d, h, ry = 0) => {
       const cr = Math.cos(ry), sr = Math.sin(ry), P = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => W22(lx + a * cr + b * sr, lz - a * sr + b * cr)), bb = bbOf(P);
       this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: P, ...bb, top: base + h, tile: t2.key }, t2);
@@ -40577,7 +41645,7 @@ var World = class {
       const a = k / 36 * Math.PI * 2, a2 = (k + 1) / 36 * Math.PI * 2, x0 = Math.cos(a) * M2.ring.a, z0 = Math.sin(a) * M2.ring.b, x1 = Math.cos(a2) * M2.ring.a, z1 = Math.sin(a2) * M2.ring.b;
       add2((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + 1, 6, M2.ring.h, Math.atan2(-(z1 - z0), x1 - x0));
     }
-    (this.landmarksHere = this.landmarksHere || []).push({ id: L.id, name: L.name, x: q.x, z: q.z, tile: t2.key });
+    (this.landmarksHere = this.landmarksHere || []).push({ id: L.id, name: L.name, fact: L.fact || "", x: q.x, z: q.z, tile: t2.key });
   }
   // ---------- shopping malls: glass doors on the road side, a concourse of shops under the ground (walk in like the other places),
   // the shops' real names fetched from the map once it's built ----------
@@ -40635,14 +41703,14 @@ var World = class {
     }
     if (!best) return;
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
-    const ent = gb === "arcade" ? arcadeEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name);
+    const ent = gb === "arcade" ? arcadeEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : "#0a3d9c", roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       body.position.set(cx, y + H3 / 2 - 0.2, cz);
       body.rotation.y = yaw;
       body.castShadow = body.receiveShadow = true;
@@ -40672,7 +41740,7 @@ var World = class {
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - 0.3, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : "#d8d2c6", roughness: 0.85 }));
+        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -43933,7 +45001,7 @@ var UI_ITEMS = [
   ["gas", "#touch [data-k=gas]", "Gas", "car"],
   ["fly", "#tFly", "Nose up / down", "car"],
   ["horn", "#hornBtn", "Horn", "car"],
-  ["ign", "#keyBtn", "Ignition key (start)", "car"],
+  ["ign", "#keyBtn", "Start / stop button", "car"],
   ["carfood", "#carFood", "Order / eat in car", "car"],
   ["boom", "#boomBtn", "Detonate", "car"],
   ["tvr", "#tvRemote", "TV remote", "foot"],
@@ -50544,6 +51612,10 @@ var PhoneWeb = class {
         this.open(null, false);
       } else os.home();
     });
+    if (this.kb) {
+      if (!(this.os.api && this.os.api.vr && this.os.api.vr())) this.kb = null;
+      else this.drawKb();
+    }
     if (this.toastT > 0) {
       const a = Math.min(1, this.toastT * 3);
       g.globalAlpha = a;
@@ -50554,7 +51626,70 @@ var PhoneWeb = class {
     }
   }
   ask() {
+    /* in VR there's no screen keyboard, so the phone gets its own: tap the keys with your finger */
+    if (this.os.api && this.os.api.vr && this.os.api.vr()) {
+      this.kb = { text: this.page === "real" ? tabUrl(this.realUrl) : "", shift: false };
+      return;
+    }
     askAddress(this.page === "real" ? tabUrl(this.realUrl) : "", (u) => this.open("real:" + u));
+  }
+  kbGo() {
+    const v = (this.kb && this.kb.text || "").trim();
+    this.kb = null;
+    if (!v) return;
+    /* one of the in-game sites by its name or address: open it right here (those draw inside the headset) */
+    const q = v.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    const hit = SITES.find((S2) => q === S2.url || q === S2.id || q === S2.name.toLowerCase() || S2.url.startsWith(q + "."));
+    if (hit) return this.open(hit.id);
+    const u = toUrl(v);
+    if (!u) return;
+    this.open("real:" + u);
+    this.toast("Real websites can't be drawn inside the headset (browsers don't allow it). It's waiting on your phone: take off the headset (Exit VR) and it's right there.");
+    this.toastT = 6;
+  }
+  drawKb() {
+    const K = this.kb, os = this.os, g = os.g, y0 = this.BOT - 470;
+    this.rr(0, y0, SW2, 470 + 72, 0, "rgba(18,22,32,.97)");
+    os.hit(0, y0, SW2, 542, () => {
+    });
+    /* the typed address */
+    this.rr(16, y0 + 14, SW2 - 32, 62, 16, "#ffffff");
+    const shown = K.text.length > 30 ? "…" + K.text.slice(-29) : K.text;
+    this.t((shown || "Type a web address or site name") + (Math.floor(os.t * 2) % 2 ? "|" : ""), 34, y0 + 55, 24, K.text ? "#18203a" : "#8a93a6", SW2 - 70, "left", 600);
+    const rows = K.shift ? ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "⇧ZXCVBNM⌫"] : ["1234567890", "qwertyuiop", "asdfghjkl-", "⇧zxcvbnm⌫"];
+    let y = y0 + 92;
+    const kw = 50, kh = 64, gap = 3;
+    for (const row of rows) {
+      const n = [...row].length, x0 = (SW2 - n * kw - (n - 1) * gap) / 2;
+      [...row].forEach((ch, i) => {
+        const x = x0 + i * (kw + gap), wide = ch === "⇧" || ch === "⌫";
+        this.rr(x, y, kw, kh, 10, wide ? "#3a4256" : "#2c3344");
+        this.t(ch, x + kw / 2, y + 43, wide ? 26 : 27, "#fff", kw, "center", 700);
+        os.hit(x, y, kw, kh, () => {
+          if (ch === "⇧") K.shift = !K.shift;
+          else if (ch === "⌫") K.text = K.text.slice(0, -1);
+          else {
+            K.text = (K.text + ch).slice(0, 120);
+            if (K.shift) K.shift = false;
+          }
+          os.dirty = true;
+        });
+      });
+      y += kh + gap;
+    }
+    /* bottom row: ✕  /  .  .com  space  Go */
+    const B2 = [["✕", 56, "#555d70", () => this.kb = null], ["/", 46, "#2c3344", () => K.text += "/"], [".", 46, "#2c3344", () => K.text += "."], [".com", 74, "#2c3344", () => K.text += ".com"], ["space", 150, "#2c3344", () => K.text += " "], ["Go", 116, "#3d7bff", () => this.kbGo()]];
+    const tw = B2.reduce((a, b) => a + b[1], 0) + gap * (B2.length - 1);
+    let x = (SW2 - tw) / 2;
+    for (const [lab, w2, col3, fn] of B2) {
+      this.rr(x, y, w2, kh, 10, col3);
+      this.t(lab, x + w2 / 2, y + 42, lab.length > 2 ? 22 : 27, "#fff", w2, "center", 800);
+      os.hit(x, y, w2, kh, () => {
+        fn();
+        os.dirty = true;
+      });
+      x += w2 + gap;
+    }
   }
   // behind a real page (the frame covers this once it loads): what's happening, and what to do if the site won't show
   realBlocks(S2) {
@@ -60695,7 +61830,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19f";
+var GAME_VER = "2026.12.19h";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -73881,9 +75016,9 @@ function parkedStep() {
 function footEnter(force, anim = !force) {
   if (!foot) return;
   if (!force && mode === "world" && !autoDrive) {
-    W2.engineOff = true;
-    carKey.state = "hip";
-    carKey.turn = 0;
+    /* engine off when you get in, unless you remote-started it with the fob on the way over */
+    W2.engineOff = !W2.remoteStart;
+    W2.remoteStart = false;
   }
   if (foot.tram) {
     if (!force) {
@@ -79719,7 +80854,8 @@ function footBody(dt) {
     }
     return;
   }
-  const { seat, pseat, pet, watch, ...lk } = myDriver.look, sig = JSON.stringify(lk);
+  const undress = !!W2.showerP;
+  const { seat, pseat, pet, watch, ...lk } = myDriver.look, sig = JSON.stringify(lk) + (undress ? ":shower" : "");
   if (!myWalker || myWalker.sig !== sig) {
     if (myWalker) {
       scene.remove(myWalker.d.g);
@@ -79728,7 +80864,7 @@ function footBody(dt) {
       } catch {
       }
     }
-    const d2 = buildDriver(lk, { stand: true });
+    const d2 = buildDriver(lk, { stand: true, undress });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -79736,7 +80872,7 @@ function footBody(dt) {
     myWalker = { d: d2, sig };
   }
   const d = myWalker.d;
-  d.setParts(myParts);
+  d.setParts(undress ? {} : myParts);
   if (vr.presenting) {
     vrBody(d, dt);
     return;
@@ -79857,7 +80993,7 @@ function footBody(dt) {
   }
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
-  if (W2.showerP) d.g.visible = false;
+  if (W2.showerP) showerPose(d);
 }
 BS("68 Wicdonalds");
 var WIC_MENU = [
@@ -81562,7 +82698,7 @@ var bedHere = () => {
 };
 function sleepStart() {
   const b = bedHere();
-  if (!b || W2.sleep) return false;
+  if (!b || W2.sleep || W2.flight || W2.board || W2.arrive) return false;
   if (S.timeMode === "real") {
     hudMsg('THE CLOCK IS ON REAL TIME · SWITCH TIME OF DAY TO "10 MIN DAY/NIGHT" IN SETTINGS TO SLEEP', 3200);
     return true;
@@ -85761,6 +86897,7 @@ var PLACE_KINDS = [
   ["kclennys", "KC Lenny's", 1],
   ["mallmart", "Mall Mart", 1],
   ["wic", "Wicdonald's", 1],
+  ["casino", "Emerald Heights casinos", 1],
   ["bank", "Banks", 1],
   ["airport", "Airports", 1],
   ["den", "Drug dens", 1],
@@ -85795,6 +86932,8 @@ var placeCells = /* @__PURE__ */ new Map();
 try {
   const j = JSON.parse(localStorage.getItem("osm.placeCache") || "null");
   if (j && Array.isArray(j.p)) {
+    /* casinos used to be saved as banks: move them over to their own pins */
+    for (const e of j.p) if (Array.isArray(e) && e[1] === "bank" && /emerald heights casino/i.test(String(e[4] || ""))) e[1] = "casino";
     for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
   }
   if (j && j.c && typeof j.c === "object" && j.v === 2) {
@@ -85836,14 +86975,16 @@ function placeNote(key2, kind, la, lo, name) {
 function placesFromWorld() {
   if (mode !== "world") return;
   let ch = false;
-  for (const p of world.pois) if (p.key && PLACE_OK.has(p.c258 ? "c258" : p.kind)) {
+  for (const p of world.pois) {
+    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.kind;
+    if (!p.key || !PLACE_OK.has(k)) continue;
     const [la, lo] = world.unproj(p.x, p.z);
-    ch = placeNote(p.key, p.c258 ? "c258" : p.kind, la, lo, p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
+    ch = placeNote(p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
   }
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -85991,6 +87132,37 @@ function renderPlaceBar() {
     const c = k === "van" ? ["#fff", "#e0102a", "🚐"] : POI_ICON[k];
     return `<button class="mf${placeF[k] ? " on" : ""}" data-k="${k}"><i style="background:${c[0]};color:${c[1]}">${c[2]}</i>${escapeHtml(lab)}</button>`;
   }).join("");
+  /* legend shortcut: jump to the closest Emerald Heights Casino we know of */
+  {
+    const cg = document.createElement("button"), c = POI_ICON.casino;
+    cg.className = "mf on";
+    cg.style.borderColor = "#f3d37a";
+    cg.innerHTML = `<i style="background:${c[0]};color:${c[1]}">${c[2]}</i>Nearest casino`;
+    cg.onclick = () => {
+      const [la, lo] = myLatLon();
+      let best = null, bd = 1e18;
+      for (const [, p] of placeCache) if (p.kind === "casino") {
+        const d = (p.la - la) ** 2 + ((p.lo - lo) * Math.cos(la * Math.PI / 180)) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (!placeF.casino) {
+        placeF.casino = true;
+        renderPlaceBar();
+      }
+      if (!best) {
+        placeStatus("No Emerald Heights casinos found around here yet · zoom out or pan, the map looks them up as you go");
+        leaf.setView([la, lo], Math.min(leaf.getZoom(), 11));
+        fetchPlaces();
+        return;
+      }
+      leaf.setView([best.la, best.lo], 15);
+      setTimeout(() => placePopup(best), 350);
+    };
+    bar2.prepend(cg);
+  }
   bar2.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
     const k = b.dataset.k;
     placeF[k] = !placeF[k];
@@ -87803,6 +88975,11 @@ function frame(now) {
         PF.m("cars/people/physics");
         weather.lowQ = S.quality === "low";
         const wx = weather.update(dt, th, _camW, S.weather, S.weather !== "off" && !W2.spawning, cockpitView());
+        /* indoors (houses, shops, malls, airports, trams, the plane, your garage): no rain or snow falling through the ceiling */
+        if (W2.indoorNow) {
+          weather.rain.visible = false;
+          weather.snow.visible = false;
+        }
         W2.wx = wx;
         if (wx.flash > 0) envT = 0;
         try {
@@ -90471,13 +91648,26 @@ function phoneStep(dt) {
     try {
       const h = foot || player;
       for (const L of world.landmarksHere || []) {
-        if (Math.hypot(L.x - h.x, L.z - h.z) < 260 && !(W2.lmSeen = W2.lmSeen || /* @__PURE__ */ new Set()).has(L.id)) {
+        const dd = Math.hypot(L.x - h.x, L.z - h.z);
+        if (dd < 260 && !(W2.lmSeen = W2.lmSeen || /* @__PURE__ */ new Set()).has(L.id)) {
           W2.lmSeen.add(L.id);
           hudMsg("📍 " + L.name.toUpperCase(), 3200);
+          if (L.fact) setTimeout(() => hudMsg(L.fact, 5200), 3300);
           try {
             Audio2.chime(6);
           } catch {
           }
+        }
+        /* the hejnał mariacki: the trumpeter plays every few minutes while you're on the Rynek, and stops mid-phrase */
+        if (L.id === "mariacki" && dd < 240 && performance.now() > (W2.hejT || 0)) {
+          W2.hejT = performance.now() + 18e4;
+          setTimeout(() => {
+            try {
+              Audio2.hejnal(Math.max(0.25, 1 - dd / 260));
+              hudMsg("🎺 Hejnał mariacki…", 4200);
+            } catch {
+            }
+          }, 6e3);
         }
       }
     } catch {
@@ -91084,7 +92274,7 @@ function airAct() {
     return true;
   };
   for (const k of A.checkin) if (near(k.stand, 1.8)) return { ic: "✈️", label: "Book a flight", go: vr.presenting ? vrGo : bookOpen };
-  for (const S2 of A.shops) if (near(S2.stand, 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : "🛍️", label: (S2.id === "arcplay" ? "Play at the " : "Shop at ") + S2.name, go: vr.presenting ? vrGo : () => airShopOpen(S2) };
+  for (const S2 of A.shops) if (near(S2.stand, 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : "🛍️", label: (S2.id === "arcplay" ? "Play at the " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
   /* in an arcade, any cabinet you walk up to */
   if (p.arcade && p.mallI && p.mallI.L.cabs) {
     const S2 = A.shops.find((q) => q.id === "arcplay");
@@ -91558,10 +92748,31 @@ function boardStart() {
 function boardStep(dt) {
   const B2 = W2.board;
   if (!B2) return;
-  if (!foot || foot.room !== B2.p) {
+  if (!foot) {
     W2.board = null;
     return;
   }
+  if (foot.room !== B2.p) {
+    /* just off the plane and the terminal wasn't counted as "inside" yet (it happens when you land straight from a nap): step
+       back into it and carry on, rather than dropping the walk and leaving you stuck at the gate */
+    if (B2.deboard && !B2.fixed && B2.p.shop) {
+      B2.fixed = true;
+      try {
+        roomTo(B2.p, true);
+        const q = B2.pts[Math.max(0, B2.i - 1)] || B2.pts[0];
+        foot.x = q[0];
+        foot.z = q[1];
+        foot.y = B2.p.shop.y;
+      } catch {
+        W2.board = null;
+        return;
+      }
+    } else {
+      W2.board = null;
+      return;
+    }
+  }
+  foot.down = 0;
   B2.t += dt;
   const tgt = B2.pts[B2.i];
   if (!tgt) {
@@ -91780,6 +92991,16 @@ function flightLand() {
   if (!F3) return;
   const a = F3.dest;
   flightEnd(true);
+  /* waking up on landing: nothing from the nap may hang around (the dark screen, a bed-sleep, lying down) */
+  W2.sleep = null;
+  if (foot) foot.down = 0;
+  const ov = document.getElementById("sleepOv");
+  if (ov) {
+    ov.style.opacity = "0";
+    setTimeout(() => {
+      if (!W2.flight && !W2.sleep) ov.style.opacity = "0";
+    }, 1300);
+  }
   try {
     teleport(a.lat, a.lon, a.name + " Airport", true);
   } catch (e) {
@@ -91814,7 +93035,7 @@ function arriveStep(dt) {
     }
     return;
   }
-  if (R5.t < 1.5) return;
+  if (R5.t < 2.5 || !best.shop || !best.airport) return;
   W2.arrive = null;
   try {
     if (!foot) footStartAt(player.x, player.z, player.yaw);
@@ -92586,82 +93807,85 @@ function jobStep(dt) {
     }
   }
 }
-/* ---------- car carKey. Getting into your car the engine is off and the key is on your hip. Put it in the ignition (right of the
-   steering column) and turn it to start; turn it back to stop. Touch/keyboard: the 🔑 button or Enter does both. In VR: grab the
-   key off your right hip like the phone, push it into the slot, then twist your wrist (or pull the trigger) to turn it; twist back
-   to stop, and pull it out with the engine off. Let go anywhere else and it springs back to your hip, so you can't lose it ---------- */
-var carKey = { state: "hip", turn: 0, holder: null, mesh: null, ign: null, roll0: 0, tw: 0, hint: 0, el: null, _v: null, _q: null };
+/* ---------- push to start. Getting into your car the engine's off; the key fob lives on your right hip. Press START (the 🔑
+   button, Enter, or in VR push the round START/STOP button right of the steering column with a finger) to start it, press again
+   to stop. In VR you can also grab the fob off your hip like the phone and pull the trigger on it to start or stop from wherever
+   you're holding it; let go and it springs back to your hip, so you can't lose it ---------- */
+var carKey = { state: "hip", turn: 0, holder: null, mesh: null, ign: null, hint: 0, el: null, _v: null, push: 0, pokeWas: false, trigWas: false };
 function keyModel() {
-  const g = new THREE76.Group(), metal = new THREE76.MeshStandardMaterial({ color: "#c9ccd2", roughness: 0.25, metalness: 0.9 }), fob = new THREE76.MeshStandardMaterial({ color: "#16181d", roughness: 0.5 }), btn = new THREE76.MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.4 });
-  const head = new THREE76.Mesh(new THREE76.BoxGeometry(0.03, 0.012, 0.045), fob);
-  head.position.z = 0.03;
-  g.add(head);
-  for (let i = 0; i < 2; i++) {
-    const b = new THREE76.Mesh(new THREE76.CylinderGeometry(4e-3, 4e-3, 3e-3, 10), btn);
-    b.position.set(0, 7e-3, 0.022 + i * 0.014);
-    g.add(b);
+  /* a car key fob: rounded black body, lock/unlock/boot buttons, a little LED and a key ring */
+  const g = new THREE76.Group(), body = new THREE76.MeshStandardMaterial({ color: "#14161b", roughness: 0.45, metalness: 0.15 }), btn = new THREE76.MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.5 }), metal = new THREE76.MeshStandardMaterial({ color: "#c9ccd2", roughness: 0.25, metalness: 0.9 });
+  const b = new THREE76.Mesh(new THREE76.CapsuleGeometry(0.016, 0.032, 4, 10), body);
+  b.rotation.x = Math.PI / 2;
+  b.scale.set(1, 1, 0.55);
+  g.add(b);
+  for (let i = 0; i < 3; i++) {
+    const k = new THREE76.Mesh(new THREE76.CylinderGeometry(5e-3, 5e-3, 3e-3, 12), btn);
+    k.position.set(0, 9e-3, -0.012 + i * 0.012);
+    g.add(k);
   }
-  const blade = new THREE76.Mesh(new THREE76.BoxGeometry(6e-3, 2.5e-3, 0.045), metal);
-  blade.position.z = -0.016;
-  g.add(blade);
-  for (let i = 0; i < 4; i++) {
-    const t2 = new THREE76.Mesh(new THREE76.BoxGeometry(3e-3, 2.6e-3, 4e-3), metal);
-    t2.position.set(4e-3, 0, -0.03 + i * 0.008);
-    g.add(t2);
-  }
-  const ring = new THREE76.Mesh(new THREE76.TorusGeometry(0.013, 1.6e-3, 6, 18), metal);
-  ring.position.z = 0.062;
+  const led = new THREE76.Mesh(new THREE76.SphereGeometry(1.6e-3, 6, 6), new THREE76.MeshBasicMaterial({ color: "#ff3b30" }));
+  led.position.set(0, 8e-3, 0.022);
+  g.add(led);
+  g.userData.led = led;
+  const ring = new THREE76.Mesh(new THREE76.TorusGeometry(0.012, 1.5e-3, 6, 18), metal);
+  ring.position.z = 0.044;
   ring.rotation.x = Math.PI / 2;
   g.add(ring);
   return g;
 }
-/* the ignition barrel on the cockpit, to the right of the column, and the key that sits in it */
+/* the START/STOP button on the cockpit, to the right of the column */
 function ignitionAttach(ck) {
   const W3 = ck.cfg.wheel.p, bars = ck.cfg.wheel.style === "bars";
   const g = new THREE76.Group();
   g.position.set(W3[0] + (bars ? 0 : 0.2), W3[1] - (bars ? 0.06 : 0.15), W3[2] - (bars ? 0.12 : 0.07));
   g.rotation.x = bars ? -1.2 : -0.35;
-  const bez = new THREE76.Mesh(new THREE76.CylinderGeometry(0.019, 0.022, 0.012, 20), new THREE76.MeshStandardMaterial({ color: "#a8acb3", roughness: 0.3, metalness: 0.85 }));
+  const bez = new THREE76.Mesh(new THREE76.CylinderGeometry(0.024, 0.026, 0.012, 24), new THREE76.MeshStandardMaterial({ color: "#a8acb3", roughness: 0.3, metalness: 0.85 }));
   bez.rotation.x = Math.PI / 2;
   g.add(bez);
-  const slot = new THREE76.Mesh(new THREE76.BoxGeometry(2.2e-3, 0.011, 2e-3), new THREE76.MeshBasicMaterial({ color: "#050506" }));
-  slot.position.z = 6.5e-3;
-  g.add(slot);
-  const k = keyModel();
-  k.rotation.x = Math.PI / 2;
-  k.rotation.order = "YXZ";
-  k.position.z = 0.03;
-  k.visible = false;
-  g.add(k);
+  const ringM = new THREE76.MeshBasicMaterial({ color: "#ff5a3a" }), ring = new THREE76.Mesh(new THREE76.TorusGeometry(0.019, 1.6e-3, 6, 24), ringM);
+  ring.position.z = 6.5e-3;
+  g.add(ring);
+  const cap = new THREE76.Mesh(new THREE76.CylinderGeometry(0.017, 0.017, 0.01, 24), new THREE76.MeshStandardMaterial({ color: "#1b1d22", roughness: 0.4 }));
+  cap.rotation.x = Math.PI / 2;
+  cap.position.z = 9e-3;
+  g.add(cap);
+  /* START STOP printed on the cap */
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const x = cv.getContext("2d");
+  x.fillStyle = "#fff";
+  x.font = "bold 13px sans-serif";
+  x.textAlign = "center";
+  x.fillText("START", 32, 30);
+  x.fillText("STOP", 32, 46);
+  const lab = new THREE76.Mesh(new THREE76.CircleGeometry(0.016, 20), new THREE76.MeshBasicMaterial({ map: new THREE76.CanvasTexture(cv), transparent: true }));
+  lab.position.z = 0.0145;
+  g.add(lab);
   ck.group.add(g);
-  ck.ign = { g, key: k };
+  ck.ign = { g, cap, lab, ringM };
   carKey.ign = ck.ign;
 }
 function ignitionToggle() {
   if (foot || mode === "menu") return;
-  if (W2.engineOff) {
-    if ((player.fuel ?? 1) <= 0 && fuelOn()) hudMsg("OUT OF GAS · IT WON'T START", 1600);
-    carKey.state = "in";
-    carKey.anim = { t: 0, to: 1 };
-    try {
-      Audio2.click();
-    } catch {
-    }
-  } else {
-    if (Math.abs(player.speed || 0) > 2) {
-      hudMsg("STOP FIRST", 1e3);
-      return;
-    }
-    carKey.anim = { t: 0, to: 0 };
+  if (carKey.anim) return;
+  if (!W2.engineOff && Math.abs(player.speed || 0) > 2) {
+    hudMsg("STOP FIRST", 1e3);
+    return;
+  }
+  carKey.anim = { t: 0, to: W2.engineOff ? 1 : 0 };
+  carKey.push = 1;
+  try {
+    Audio2.click();
+  } catch {
   }
 }
 function engineSet(on) {
   if (on === !W2.engineOff) return;
   W2.engineOff = !on;
   try {
-    if (on) {
-      Audio2.beep && Audio2.beep(true);
-    } else Audio2.click();
+    if (on) Audio2.beep && Audio2.beep(true);
+    else Audio2.click();
   } catch {
   }
   hudMsg(on ? "🔑 ENGINE ON" : "🔑 ENGINE OFF", 1e3);
@@ -92675,8 +93899,8 @@ function keyBtnStep(dt) {
   if (!carKey.el) {
     const b = carKey.el = document.createElement("button");
     b.id = "keyBtn";
-    b.setAttribute("aria-label", "Ignition key");
-    b.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(31% + 68px);z-index:20;min-width:58px;height:58px;padding:0 12px;border-radius:29px;border:3px solid rgba(140,220,255,.95);background:rgba(20,24,32,.72);color:#fff;font:800 15px/1 system-ui;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:none";
+    b.setAttribute("aria-label", "Start / stop engine");
+    b.style.cssText = "position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(31% + 68px);z-index:20;min-width:58px;height:58px;padding:0 12px;border-radius:29px;border:3px solid rgba(255,110,80,.95);background:rgba(20,24,32,.72);color:#fff;font:800 15px/1 system-ui;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:none";
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -92690,12 +93914,11 @@ function keyBtnStep(dt) {
   }
   carKey.el.hidden = !show2;
   if (show2) {
-    const t2 = W2.engineOff ? "🔑 START" : "🔑";
+    const t2 = W2.engineOff ? "⏻ START" : "⏻";
     if (carKey.el.textContent !== t2) carKey.el.textContent = t2;
-    carKey.el.style.borderColor = W2.engineOff ? "rgba(140,220,255,.95)" : "rgba(255,255,255,.35)";
+    carKey.el.style.borderColor = W2.engineOff ? "rgba(255,110,80,.95)" : "rgba(255,255,255,.35)";
   }
 }
-/* hand helpers for VR */
 function keyGrip(h) {
   if (h.tracked) return (h.fist || 0) > 0.55 || (h.pinch || 0) > 0.85;
   const gp = h.src && h.src.gamepad;
@@ -92708,41 +93931,28 @@ function keyHandPos(h, out) {
   }
   return h.grip.getWorldPosition(out);
 }
-function keyHandRoll(h) {
-  const q = carKey._q || (carKey._q = new THREE76.Quaternion());
-  h.grip.getWorldQuaternion(q);
-  const e = new THREE76.Euler().setFromQuaternion(q, "ZXY");
-  return e.z;
-}
 function keysStep(dt) {
-  /* the key turning in the ignition (touch, keyboard, or after a VR twist) */
   if (carKey.anim) {
     carKey.anim.t += dt;
-    const k = Math.min(1, carKey.anim.t / 0.35);
-    carKey.turn = carKey.anim.to ? k : 1 - k;
-    if (k >= 1) {
+    if (carKey.anim.t >= 0.25) {
       const on = carKey.anim.to === 1;
       carKey.anim = null;
-      if (on && (player.fuel ?? 1) <= 0 && fuelOn()) {
-        hudMsg("IT CRANKS BUT WON'T CATCH · NO GAS", 1600);
-        carKey.turn = 0;
-      } else engineSet(on);
+      if (on && (player.fuel ?? 1) <= 0 && fuelOn()) hudMsg("IT CRANKS BUT WON'T CATCH · NO GAS", 1600);
+      else engineSet(on);
     }
   }
+  carKey.push = Math.max(0, carKey.push - dt * 6);
   const inCar = !foot && (mode === "world" || mode === "story");
-  if (!inCar && carKey.state === "in") {
-    carKey.state = "hip";
-    carKey.turn = 0;
-  }
   if (carKey.ign) {
-    carKey.ign.key.visible = inCar && carKey.state === "in";
-    carKey.ign.key.rotation.z = -carKey.turn * 1.2;
+    carKey.ign.cap.position.z = 9e-3 - carKey.push * 4e-3;
+    carKey.ign.lab.position.z = 0.0145 - carKey.push * 4e-3;
+    carKey.ign.ringM.color.set(W2.engineOff ? (Math.floor(performance.now() / 600) % 2 ? "#ff5a3a" : "#7a2a1a") : "#3ddc84");
   }
   carKey.hint -= dt;
   if (inCar && W2.engineOff && (W2.wantGas || 0) > 0.3 && carKey.hint <= 0) {
-    W2.wantGas = 0;
     carKey.hint = 4;
-    hudMsg(vr.presenting ? "ENGINE OFF · TAKE THE KEY OFF YOUR RIGHT HIP, PUT IT IN AND TURN IT" : "ENGINE OFF · TAP 🔑 START (OR ENTER)", 2200);
+    W2.wantGas = 0;
+    hudMsg(vr.presenting ? "ENGINE OFF · PUSH THE START BUTTON RIGHT OF THE WHEEL (OR THE TRIGGER ON YOUR KEY FOB)" : "ENGINE OFF · TAP ⏻ START (OR ENTER)", 2400);
   }
   if (!vr.presenting) {
     if (carKey.mesh) carKey.mesh.visible = false;
@@ -92752,12 +93962,28 @@ function keysStep(dt) {
     }
     return;
   }
-  /* VR: the key in the world, on your hip or in your hand */
   if (!carKey.mesh) {
     carKey.mesh = keyModel();
-    carKey.mesh.scale.setScalar(1.15);
+    carKey.mesh.scale.setScalar(1.2);
     scene.add(carKey.mesh);
   }
+  /* poke the START/STOP button with a fingertip (or the tip of the controller) */
+  if (inCar && carKey.ign) {
+    const bw = carKey.ign.g.getWorldPosition(new THREE76.Vector3()), tip = new THREE76.Vector3();
+    let near = false;
+    for (const h of vr.hands) {
+      if (!h.src || h.phone) continue;
+      try {
+        vr.poke(h, tip);
+      } catch {
+        continue;
+      }
+      if (tip.distanceTo(bw) < 0.045) near = true;
+    }
+    if (near && !carKey.pokeWas) ignitionToggle();
+    carKey.pokeWas = near;
+  }
+  /* the fob on your hip */
   const head = carKey._v || (carKey._v = new THREE76.Vector3());
   camera.getWorldPosition(head);
   const cq = new THREE76.Quaternion();
@@ -92766,90 +93992,60 @@ function keysStep(dt) {
   fwd.y = 0;
   if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
   fwd.normalize();
-  const right = new THREE76.Vector3(-fwd.z, 0, fwd.x);
-  const hipP = head.clone().addScaledVector(right, 0.2).addScaledVector(fwd, 0.04);
+  const right = new THREE76.Vector3(-fwd.z, 0, fwd.x), hipP = head.clone().addScaledVector(right, 0.2).addScaledVector(fwd, 0.04);
   hipP.y -= inCar ? 0.42 : 0.62;
-  const ignW = carKey.ign && inCar ? carKey.ign.g.getWorldPosition(new THREE76.Vector3()) : null;
   const hp = new THREE76.Vector3();
-  /* grab */
-  if (!carKey.holder) {
-    for (const h of vr.hands) {
-      if (!h.src || h.phone || h.grabbed) continue;
-      const g = keyGrip(h);
-      if (g && !h.keyWas) {
-        keyHandPos(h, hp);
-        const atHip = carKey.state === "hip" && hp.distanceTo(hipP) < 0.16, atIgn = carKey.state === "in" && ignW && hp.distanceTo(ignW) < 0.12;
-        if (atHip || atIgn) {
-          carKey.holder = h;
-          h.phone = true;
-          h.keyHold = true;
-          carKey.roll0 = keyHandRoll(h);
-          carKey.turn0 = carKey.turn;
-          carKey.from = carKey.state;
-          if (atHip) carKey.state = "hand";
-          try {
-            vr.pulse(0.4, 30, h.src.handedness);
-          } catch {
-          }
-        }
-      }
-      h.keyWas = g;
-    }
-  }
-  const H3 = carKey.holder;
-  if (H3) {
-    keyHandPos(H3, hp);
-    const g = keyGrip(H3);
-    if (carKey.state === "in") {
-      /* holding the key in the ignition: twist to turn, pull away (engine off) to take it out */
-      const dr = keyHandRoll(H3) - carKey.roll0, gp = H3.src.gamepad, trig = !H3.tracked && gp && gp.buttons[0] && gp.buttons[0].value > 0.6;
-      if (!carKey.anim) {
-        if (W2.engineOff && (dr < -0.55 || trig && !carKey.tw)) carKey.anim = { t: 0, to: 1 };
-        else if (!W2.engineOff && (dr > 0.55 || trig && !carKey.tw) && Math.abs(player.speed || 0) < 2) carKey.anim = { t: 0, to: 0 };
-      }
-      carKey.tw = trig;
-      if (W2.engineOff && !carKey.anim && ignW && hp.distanceTo(ignW) > 0.14) {
-        carKey.state = "hand";
+  if (!carKey.holder) for (const h of vr.hands) {
+    if (!h.src || h.phone || h.grabbed) continue;
+    const g = keyGrip(h);
+    if (g && !h.keyWas) {
+      keyHandPos(h, hp);
+      if (hp.distanceTo(hipP) < 0.16) {
+        carKey.holder = h;
+        h.phone = true;
+        h.keyHold = true;
+        carKey.trigWas = true;
         try {
-          vr.pulse(0.3, 20, H3.src.handedness);
+          vr.pulse(0.4, 30, h.src.handedness);
         } catch {
         }
       }
     }
-    if (carKey.state === "hand" && ignW && hp.distanceTo(ignW) < 0.06) {
-      /* pushed into the slot */
-      carKey.state = "in";
-      carKey.roll0 = keyHandRoll(H3);
-      carKey.tw = true;
-      try {
-        vr.pulse(0.7, 40, H3.src.handedness);
-        Audio2.click();
-      } catch {
+    h.keyWas = g;
+  }
+  const H3 = carKey.holder, M2 = carKey.mesh;
+  if (H3) {
+    /* the trigger on the fob: remote start / stop, with a chirp and a blink */
+    const gp = H3.src.gamepad, trig = H3.tracked ? (H3.pinch || 0) > 0.9 : !!(gp && gp.buttons[0] && gp.buttons[0].value > 0.6);
+    if (trig && !carKey.trigWas) {
+      if (inCar || Math.hypot(player.x - (foot ? foot.x : player.x), player.z - (foot ? foot.z : player.z)) < 40) {
+        if (inCar) ignitionToggle();
+        else {
+          W2.remoteStart = !W2.remoteStart;
+          hudMsg(W2.remoteStart ? "🔑 REMOTE START · IT'LL BE RUNNING WHEN YOU GET IN" : "🔑 REMOTE STOP", 1600);
+        }
+        M2.userData.led.material.color.set("#3ddc84");
+        setTimeout(() => M2.userData.led.material.color.set("#ff3b30"), 300);
+        try {
+          Audio2.beep && Audio2.beep(true);
+        } catch {
+        }
       }
     }
-    if (!g) {
+    carKey.trigWas = trig;
+    if (!keyGrip(H3)) {
       H3.phone = false;
       H3.keyHold = false;
       carKey.holder = null;
-      if (carKey.state === "hand") {
-        carKey.state = "hip";
-        try {
-          vr.pulse(0.2, 15, H3.src.handedness);
-        } catch {
-        }
-      }
     }
   }
-  /* where the loose key is drawn */
-  const M2 = carKey.mesh;
-  M2.visible = carKey.state !== "in" || !carKey.ign || !inCar;
-  if (carKey.state === "hand" && H3) {
-    keyHandPos(H3, M2.position);
-    H3.grip.getWorldQuaternion(M2.quaternion);
-    M2.quaternion.multiply(new THREE76.Quaternion().setFromEuler(new THREE76.Euler(-0.6, 0, 0)));
-  } else if (M2.visible) {
+  M2.visible = true;
+  if (carKey.holder) {
+    keyHandPos(carKey.holder, M2.position);
+    carKey.holder.grip.getWorldQuaternion(M2.quaternion);
+  } else {
     M2.position.copy(hipP);
-    M2.quaternion.setFromEuler(new THREE76.Euler(Math.PI / 2, Math.atan2(fwd.x, fwd.z), 0, "YXZ"));
+    M2.quaternion.setFromEuler(new THREE76.Euler(0, Math.atan2(fwd.x, fwd.z), Math.PI / 2, "YXZ"));
   }
 }
 /* ---------- the shower: walk up to a bathtub and tap 🚿. You step in, the curtain closes, and from outside all anyone sees is
@@ -92868,11 +94064,11 @@ function showerToggle() {
   const s2 = showerNear();
   if (!s2) return false;
   W2.showerP = { s: s2, t: 0 };
-  foot.x = s2.x;
-  foot.z = s2.z;
+  foot.x = s2.ux;
+  foot.z = s2.uz;
   foot.y = s2.floor + 0.12;
-  /* face the wall, so the camera behind you is out in the bathroom looking at the curtain */
-  foot.yaw = foot.body = s2.yaw + Math.PI;
+  /* under the shower head, facing out into the room (friends just see your shadow on a closed curtain) */
+  foot.body = s2.yaw;
   foot.sp = 0;
   hudMsg("🚿 SHOWERING · TAP 🚿 OR WALK TO GET OUT", 2200);
   return true;
@@ -92889,11 +94085,27 @@ function showerEnd() {
   hudMsg("🧼 SQUEAKY CLEAN", 1400);
   return true;
 }
+/* scrubbing: arms up washing the hair, with a little sway */
+function showerPose(d) {
+  const P = W2.showerP;
+  if (!P) return;
+  const t2 = P.t, a = Math.sin(t2 * 6) * 0.04, wash = Math.sin(t2 * 0.35) > -0.3;
+  if (wash) {
+    _wa2[0].set(-0.14 + a, 0.1 + a, 0.06);
+    _wa2[1].set(0.14 + a, 0.1 - a, 0.06);
+  } else {
+    _wa2[0].set(-0.06, -0.38 + a, 0.16);
+    _wa2[1].set(0.1, -0.3 - a, 0.18);
+  }
+  d.setArms(_wa2);
+  d.g.rotation.z = Math.sin(t2 * 0.9) * 0.03;
+}
 function showerRide(dt, mx, my) {
   const P = W2.showerP;
   P.t += dt;
-  foot.x = P.s.x;
-  foot.z = P.s.z;
+  foot.x = P.s.ux;
+  foot.z = P.s.uz;
+  foot.body = P.s.yaw;
   foot.y = P.s.floor + 0.12;
   foot.sp = 0;
   foot.dir = null;
@@ -93025,7 +94237,6 @@ function showerStep(dt) {
   const P = W2.showerP;
   if (P && (!foot || mode !== "world")) W2.showerP = null;
   const on = !!W2.showerP;
-  if (on && myWalker) myWalker.d.g.visible = false;
   if (on !== !!shower.sent) {
     shower.sent = on;
     shower.resend = 5;
@@ -93070,8 +94281,9 @@ function showerStep(dt) {
     scene.add(shower.curtain, shower.shadow);
   }
   if (shower.curtain) {
-    shower.curtain.visible = shower.shadow.visible = on;
-    if (on) {
+    /* your own shower: you see yourself (friends get the closed curtain and your shadow) */
+    shower.curtain.visible = shower.shadow.visible = false;
+    if (false) {
       const s2 = W2.showerP.s, h = 1.55;
       shower.curtain.position.set(s2.cx, s2.floor + 0.4 + h / 2, s2.cz);
       shower.curtain.rotation.set(0, s2.yaw, 0);
@@ -93084,6 +94296,33 @@ function showerStep(dt) {
         shower.redraw = 1 / 15;
         showerShadowDraw(W2.showerP.t);
       }
+    }
+  }
+  /* the water: streaks falling from the shower head over you */
+  if (on && !shower.water) {
+    const N = 60, G4 = new THREE76.BufferGeometry();
+    G4.setAttribute("position", new THREE76.Float32BufferAttribute(new Float32Array(N * 6), 3));
+    shower.water = new THREE76.LineSegments(G4, new THREE76.LineBasicMaterial({ color: "#cfe9ff", transparent: true, opacity: 0.55 }));
+    shower.water.frustumCulled = false;
+    shower.water.userData.d = Array.from({ length: N }, () => ({ t: Math.random(), a: Math.random() * 6.28, r: Math.random() }));
+    scene.add(shower.water);
+  }
+  if (shower.water) {
+    shower.water.visible = on;
+    if (on) {
+      const s2 = W2.showerP.s, P = shower.water.geometry.attributes.position, ox = s2.ux - s2.hx, oz = s2.uz - s2.hz;
+      shower.water.userData.d.forEach((q, i) => {
+        q.t += dt * 1.6;
+        if (q.t > 1) {
+          q.t -= 1;
+          q.a = Math.random() * 6.28;
+          q.r = Math.random();
+        }
+        const sp = 0.05 + q.r * 0.16, fall = q.t, x = s2.hx + ox * fall * 0.7 + Math.cos(q.a) * sp * fall, z = s2.hz + oz * fall * 0.7 + Math.sin(q.a) * sp * fall, y = s2.hy - fall * 1.6;
+        P.setXYZ(i * 2, x, y, z);
+        P.setXYZ(i * 2 + 1, x, y - 0.09, z);
+      });
+      P.needsUpdate = true;
     }
   }
   /* steam: puffs rise inside the tub, roll over the top of the curtain and drift out into the room */
@@ -93853,6 +95092,7 @@ function indoorLightStep(dt) {
     inside = !!(foot && (foot.room || foot.tram || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2) || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y))) || !!W2.flight;
   } catch {
   }
+  W2.indoorNow = inside || !!(garage && garage.insideId);
   indoorK += ((inside ? 1 : 0) - indoorK) * Math.min(1, dt * 2.5);
   if (!indoorAmb) {
     if (indoorK < 0.01) return;
