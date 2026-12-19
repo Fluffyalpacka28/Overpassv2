@@ -62928,7 +62928,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19q";
+var GAME_VER = "2026.12.19r";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -84282,6 +84282,11 @@ function garRemoteTaken(k) {
   if (typeof k !== "string" || !k) return;
   garTaken.add(k);
   if (garCars.has(k)) garCarsDrop(k);
+  try {
+    const P = garProxies.get(k.slice(0, k.lastIndexOf("#")));
+    if (P) garProxySet(P, +k.slice(k.lastIndexOf("#") + 1), false);
+  } catch {
+  }
 }
 function garCarsDrop(k) {
   const c = garCars.get(k);
@@ -84296,21 +84301,124 @@ function garCarsDrop(k) {
   }
   garCars.delete(k);
 }
+/* parked cars are drawn cheaply: every car in a garage is an instance of one body, one cabin and one wheel mesh (3 draw calls a
+   garage, however many cars). Only the few right next to you become real, stealable cars */
+var garProxies = /* @__PURE__ */ new Map(), _gpM = new THREE76.Matrix4(), _gpQ = new THREE76.Quaternion(), _gpE = new THREE76.Euler(), _gpV = new THREE76.Vector3(), _gpS = new THREE76.Vector3(), _gpC = new THREE76.Color();
+var GAR_REAL_R = 24, GAR_REAL_MAX = 6;
+function garProxyMats() {
+  return garProxyMats.m || (garProxyMats.m = {
+    body: new THREE76.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, metalness: 0.4 }),
+    cab: new THREE76.MeshStandardMaterial({ color: "#1d2228", roughness: 0.15, metalness: 0.5 }),
+    whl: new THREE76.MeshStandardMaterial({ color: "#151515", roughness: 0.9 }),
+    geo: {
+      body: (() => {
+        const g = new THREE76.BoxGeometry(1.8, 0.62, 4.3);
+        g.translate(0, 0.62, 0);
+        return g;
+      })(),
+      cab: (() => {
+        const g = new THREE76.BoxGeometry(1.56, 0.52, 2.2);
+        g.translate(0, 1.19, -0.15);
+        return g;
+      })(),
+      whl: (() => {
+        const g = new THREE76.CylinderGeometry(0.34, 0.34, 0.24, 10);
+        g.rotateZ(Math.PI / 2);
+        return g;
+      })()
+    }
+  });
+}
+function garProxySet(P, i, show) {
+  const q = P.G.slots[i], s = show ? 1 : 0;
+  _gpE.set(0, q.yaw, 0);
+  _gpQ.setFromEuler(_gpE);
+  _gpS.set(s, s, s);
+  _gpV.set(q.x, q.y, q.z);
+  _gpM.compose(_gpV, _gpQ, _gpS);
+  P.body.setMatrixAt(i, _gpM);
+  P.cab.setMatrixAt(i, _gpM);
+  const c = Math.cos(q.yaw), sn = Math.sin(q.yaw);
+  let w = 0;
+  for (const [lx, lz] of [[-0.86, 1.35], [0.86, 1.35], [-0.86, -1.35], [0.86, -1.35]]) {
+    _gpV.set(q.x + lx * c + lz * sn, q.y + 0.34, q.z - lx * sn + lz * c);
+    _gpM.compose(_gpV, _gpQ, _gpS);
+    P.whl.setMatrixAt(i * 4 + w++, _gpM);
+  }
+  P.body.instanceMatrix.needsUpdate = P.cab.instanceMatrix.needsUpdate = P.whl.instanceMatrix.needsUpdate = true;
+  P.shown[i] = show;
+}
+function garProxyMake(G) {
+  const M = garProxyMats(), n = G.slots.length;
+  const P = { G, body: new THREE76.InstancedMesh(M.geo.body, M.body, n), cab: new THREE76.InstancedMesh(M.geo.cab, M.cab, n), whl: new THREE76.InstancedMesh(M.geo.whl, M.whl, n * 4), shown: [] };
+  G.slots.forEach((q, i) => {
+    _gpC.set(q.col);
+    P.body.setColorAt(i, _gpC);
+  });
+  if (P.body.instanceColor) P.body.instanceColor.needsUpdate = true;
+  for (const m of [P.body, P.cab, P.whl]) {
+    m.castShadow = m === P.body;
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    scene.add(m);
+  }
+  for (let i = 0; i < n; i++) garProxySet(P, i, !garTaken.has(G.key + "#" + i));
+  return P;
+}
+function garProxyDrop(key2) {
+  const P = garProxies.get(key2);
+  if (!P) return;
+  for (const m of [P.body, P.cab, P.whl]) {
+    scene.remove(m);
+    m.dispose();
+  }
+  garProxies.delete(key2);
+}
 function garCarsStep() {
   if (mode !== "world" || !world.garages) {
     for (const k of [...garCars.keys()]) garCarsDrop(k);
+    for (const k of [...garProxies.keys()]) garProxyDrop(k);
     return;
   }
-  const ref = foot || player, want = /* @__PURE__ */ new Set();
+  const ref = foot || player;
   if ((W2.garScanT = (W2.garScanT || 0) - (W2.frameDt || 0.016)) <= 0) {
-  W2.garScanT = 0.3;
-  for (const G of world.garages) {
-    if (Math.hypot(G.x - ref.x, G.z - ref.z) > 260 || !G.slots) continue;
-    G.slots.forEach((q, i) => {
-      const k = G.key + "#" + i;
-      if (garTaken.has(k) || Math.hypot(q.x - ref.x, q.z - ref.z) > 130) return;
-      want.add(k);
-      if (!garCars.has(k) && garCars.size < 48) try {
+    W2.garScanT = 0.3;
+    const live = /* @__PURE__ */ new Set(), near = [];
+    for (const G of world.garages) {
+      if (!G.slots || !G.slots.length) continue;
+      const dG = Math.hypot(G.x - ref.x, G.z - ref.z);
+      if (dG > 420) continue;
+      live.add(G.key);
+      let P = garProxies.get(G.key);
+      if (!P || P.G !== G) {
+        if (P) garProxyDrop(G.key);
+        try {
+          P = garProxyMake(G);
+          garProxies.set(G.key, P);
+        } catch (e) {
+          console.warn("[overpass] garage proxies", e);
+          continue;
+        }
+      }
+      if (dG < 140) G.slots.forEach((q, i) => {
+        const k = G.key + "#" + i;
+        if (garTaken.has(k)) return;
+        const d = Math.hypot(q.x - ref.x, q.z - ref.z);
+        if (d < GAR_REAL_R && Math.abs((ref.y || 0) - q.y) < 4) near.push([d, k, q, P, i]);
+      });
+    }
+    for (const k of [...garProxies.keys()]) if (!live.has(k)) garProxyDrop(k);
+    near.sort((a, b) => a[0] - b[0]);
+    const want = new Set(near.slice(0, GAR_REAL_MAX).map((n) => n[1]));
+    /* real cars only for the nearest few; everyone else is a cheap instance */
+    for (const k of [...garCars.keys()]) if (!want.has(k)) {
+      garCarsDrop(k);
+      const [gk, si] = [k.slice(0, k.lastIndexOf("#")), +k.slice(k.lastIndexOf("#") + 1)], P = garProxies.get(gk);
+      if (P && !garTaken.has(k)) garProxySet(P, si, true);
+    }
+    for (const [, k, q, P, i] of near.slice(0, GAR_REAL_MAX)) {
+      if (garCars.has(k)) continue;
+      try {
         const car = new Car(q.col, q.model);
         car.mesh.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
@@ -84325,19 +84433,14 @@ function garCarsStep() {
         scene.add(car.mesh);
         car.gk = k;
         garCars.set(k, car);
+        garProxySet(P, i, false);
       } catch (e) {
         console.warn("[overpass] garage car", e);
-        garTaken.add(k);
       }
-    });
+    }
   }
-  for (const k of [...garCars.keys()]) if (!want.has(k)) {
-    const c = garCars.get(k);
-    if (Math.hypot(c.x - ref.x, c.z - ref.z) > 170 || !world.garages.some((G) => k.startsWith(G.key + "#"))) garCarsDrop(k);
-  }
-  }
-  /* they're solid: you bump into them on foot and in a car */
-  for (const o of garCars.values()) {
+  /* they're all solid (real and instanced): you bump into them on foot and in a car */
+  const hitOne = (o) => {
     if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, 1.15, 2.45);
     else {
       const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz);
@@ -84349,7 +84452,7 @@ function garCarsStep() {
         if (hit > 3) {
           Audio2.thud(hit / 8);
           camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-          if (hit > 6 && !(W2.alarmT > performance.now())) {
+          if (hit > 6 && o.mesh && !(W2.alarmT > performance.now())) {
             W2.alarmT = performance.now() + 4e3;
             garAlarm(o);
           }
@@ -84357,6 +84460,13 @@ function garCarsStep() {
         crashDamage(Math.max(0, closing), 0.8);
       }
     }
+  };
+  for (const o of garCars.values()) hitOne(o);
+  for (const P of garProxies.values()) {
+    if (Math.abs(P.G.x - ref.x) > 120 || Math.abs(P.G.z - ref.z) > 120) continue;
+    P.G.slots.forEach((q, i) => {
+      if (P.shown[i] && Math.abs(q.x - ref.x) < 5 && Math.abs(q.z - ref.z) < 5) hitOne(q);
+    });
   }
 }
 function garAlarm(o, n = 8) {
