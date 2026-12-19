@@ -62922,7 +62922,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19o";
+var GAME_VER = "2026.12.19p";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -92754,9 +92754,10 @@ function bongStep(dt) {
     const P0 = _bgA.set(A.s.x, A.s.y, A.s.z), P1 = _bgB.set(foot.x + fx * 0.42, A.s.y + 0.18, foot.z + fz * 0.42);
     if (d.head) d.head.getWorldPosition(_bgC);
     else _bgC.set(foot.x, foot.y + 1.6, foot.z);
-    _bgC.x += fx * 0.2;
-    _bgC.z += fz * 0.2;
-    _bgC.y -= 0.5;
+    /* held in front of you, bowl pointing away, tilted so the mouthpiece is right at your mouth: work back from the mouth
+       to where the base has to be */
+    const TILT = 0.35, LEN = 0.5875, mx = _bgC.x + fx * 0.11, my = _bgC.y - 0.06, mz = _bgC.z + fz * 0.11;
+    _bgC.set(mx + fx * Math.sin(TILT) * LEN, my - Math.cos(TILT) * LEN, mz + fz * Math.sin(TILT) * LEN);
     const e = (u) => u * u * (3 - 2 * u);
     if (T0 < 0.25) A.held = 0;
     else if (T0 < 0.7) m.position.lerpVectors(P0, P1, e((T0 - 0.25) / 0.45));
@@ -92764,7 +92765,7 @@ function bongStep(dt) {
     else if (T0 < UP + 2.2) m.position.copy(_bgC);
     else if (T0 < UP + 2.8) m.position.lerpVectors(_bgC, P0, e((T0 - UP - 2.2) / 0.6));
     const up = T0 < 0.25 || T0 > UP + 2.8 ? 0 : T0 < UP ? e(Math.min(1, (T0 - 0.25) / (UP - 0.25))) : T0 < UP + 2.2 ? 1 : 1 - e((T0 - UP - 2.2) / 0.6);
-    m.rotation.set(-0.25 * up, h + Math.PI, 0, "YXZ");
+    m.rotation.set(0, h - Math.PI / 2, 0.35 * up, "YXZ");
     A.reach = T0 < 0.25 ? e(T0 / 0.25) : T0 > UP + 2.8 ? Math.max(0, 1 - (T0 - UP - 2.8) / 0.3) : 1;
     A.up = up;
   }
@@ -96092,9 +96093,439 @@ function homeTvDraw(x, kind, t2, W3, H3, seed) {
     x.font = "bold 10px sans-serif";
     x.fillText("CALL NOW!", W3 * 0.56, H3 * 0.76);
     x.fillText("LINES ARE OPEN", W3 * 0.56, H3 * 0.86);
-  }
+  } else homeTvExtra(x, kind, t2, W3, H3, rr);
   x.restore();
 }
+/* ---------- more channels: each one drawn live on the TV's canvas ---------- */
+var HOME_TV_MORE = [["STORM WATCH", "weather"], ["SPIN TO WIN", "game"], ["BEAT BOX MTV", "music"], ["CHASE CAM 7", "chase"], ["DEEP SPACE", "space"], ["REEF LIVE", "fish"], ["YULE LOG 24/7", "fire"], ["DINO DOCS", "dino"], ["OVAL 500", "race"], ["POLKA POLSKA", "polka"], ["GREEN MOUNTAIN", "vermont"], ["TICKER TV", "stocks"], ["LATE NIGHT", "talk"], ["ABC KIDS", "kids"], ["RETRO TEST", "bars"], ["CAT CAM", "cat"]];
+HOME_TV_CHANNELS.push(...HOME_TV_MORE);
+function homeTvExtra(x, kind, t2, W3, H3, rr) {
+  const txt = (s, px, py, sz = 11, col = "#fff", b = true) => {
+    x.fillStyle = col;
+    x.font = (b ? "bold " : "") + sz + "px sans-serif";
+    x.fillText(s, px, py);
+  };
+  const bug = (s, col = "rgba(0,0,0,.55)") => {
+    x.fillStyle = col;
+    x.fillRect(W3 - 74, 6, 68, 15);
+    txt(s, W3 - 70, 17, 9);
+  };
+  if (kind === "weather") {
+    x.fillStyle = "#1d3b2a";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#2f5a3c";
+    x.beginPath();
+    x.moveTo(0, H3 * 0.3);
+    for (let i = 0; i <= W3; i += 10) x.lineTo(i, H3 * 0.3 + Math.sin(i / 23) * 14 + Math.sin(i / 9) * 5);
+    x.lineTo(W3, H3);
+    x.lineTo(0, H3);
+    x.fill();
+    for (let k = 0; k < 3; k++) {
+      const cx = (t2 * 9 + k * 110) % (W3 + 120) - 60, cy = H3 * (0.35 + k * 0.18);
+      for (const [r, c] of [[38, "rgba(60,200,80,.45)"], [26, "rgba(240,220,40,.55)"], [14, "rgba(240,60,40,.7)"]]) {
+        x.fillStyle = c;
+        x.beginPath();
+        x.ellipse(cx, cy, r * 1.4, r * 0.8, 0.3, 0, Math.PI * 2);
+        x.fill();
+      }
+    }
+    x.fillStyle = "rgba(0,0,0,.6)";
+    x.fillRect(0, H3 - 22, W3, 22);
+    txt("⚠ STORM WATCH · DRIVE SLOW · TRAMS STILL RUNNING · ", W3 - (t2 * 35 % (W3 + 300)), H3 - 8, 10, "#ffd34a");
+    for (let i = 0; i < 4; i++) {
+      x.fillStyle = "rgba(255,255,255,.85)";
+      x.fillRect(10 + i * 40, 10, 36, 30);
+      txt(["MON", "TUE", "WED", "THU"][i], 16 + i * 40, 22, 8, "#123");
+      txt(["☀", "⛈", "🌧", "❄"][(i + Math.floor(t2 / 10)) % 4] + " " + (12 + i * 3), 14 + i * 40, 36, 9, "#123");
+    }
+  } else if (kind === "game") {
+    x.fillStyle = "#3a0d5c";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 14; i++) {
+      x.fillStyle = Math.floor(t2 * 4 + i) % 2 ? "#ffd34a" : "#ff4fa3";
+      x.beginPath();
+      x.arc(W3 / 2 + Math.cos(i / 14 * Math.PI * 2) * W3 * 0.42, H3 / 2 + Math.sin(i / 14 * Math.PI * 2) * H3 * 0.42, 3, 0, Math.PI * 2);
+      x.fill();
+    }
+    const R5 = H3 * 0.34, sp = t2 % 12 < 6 ? t2 * 6 : Math.floor(t2 / 12) * 7;
+    x.save();
+    x.translate(W3 * 0.4, H3 * 0.55);
+    x.rotate(sp);
+    for (let k = 0; k < 8; k++) {
+      x.fillStyle = ["#e74c3c", "#f1c40f", "#2ecc71", "#3498db", "#9b59b6", "#e67e22", "#1abc9c", "#ecf0f1"][k];
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.arc(0, 0, R5, k / 8 * Math.PI * 2, (k + 1) / 8 * Math.PI * 2);
+      x.fill();
+    }
+    x.restore();
+    x.fillStyle = "#fff";
+    x.beginPath();
+    x.moveTo(W3 * 0.4, H3 * 0.55 - R5 - 2);
+    x.lineTo(W3 * 0.4 - 6, H3 * 0.55 - R5 - 12);
+    x.lineTo(W3 * 0.4 + 6, H3 * 0.55 - R5 - 12);
+    x.fill();
+    txt("SPIN TO WIN", W3 * 0.66, H3 * 0.3, 13, "#ffd34a");
+    txt("$" + (1e3 * (1 + Math.floor(t2 / 12) % 9)).toLocaleString(), W3 * 0.68, H3 * 0.55, 16);
+    x.fillStyle = "#e8b04a";
+    x.fillRect(W3 * 0.72, H3 * 0.66, 30, 34);
+    x.fillStyle = "#f2c79a";
+    x.beginPath();
+    x.arc(W3 * 0.72 + 15, H3 * 0.62 - Math.abs(Math.sin(t2 * 8)) * 4, 10, 0, Math.PI * 2);
+    x.fill();
+  } else if (kind === "music") {
+    const hue = t2 * 40 % 360;
+    x.fillStyle = `hsl(${hue},70%,18%)`;
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 24; i++) {
+      const h = (Math.abs(Math.sin(t2 * 6 + i * 0.7)) * 0.6 + Math.abs(Math.sin(t2 * 2.3 + i)) * 0.4) * H3 * 0.6;
+      x.fillStyle = `hsl(${(hue + i * 12) % 360},90%,60%)`;
+      x.fillRect(i * W3 / 24 + 1, H3 - h, W3 / 24 - 2, h);
+    }
+    /* the singer, bopping */
+    const b = Math.sin(t2 * 8) * 4, cx = W3 / 2;
+    x.fillStyle = "#111";
+    x.fillRect(cx - 9, H3 * 0.45 + b, 18, 30);
+    x.fillStyle = "#c98d6b";
+    x.beginPath();
+    x.arc(cx, H3 * 0.36 + b, 9, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = "#111";
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(cx - 8, H3 * 0.5 + b);
+    x.lineTo(cx - 20, H3 * 0.32 + Math.sin(t2 * 8) * 10);
+    x.moveTo(cx + 8, H3 * 0.5 + b);
+    x.lineTo(cx + 20, H3 * 0.6 - Math.sin(t2 * 8) * 10);
+    x.stroke();
+    txt("♪ NOW PLAYING · " + ["TRAM TRACK BLUES", "BONG WATER", "747 OVERHEAD", "PIEROGI PARTY"][Math.floor(t2 / 15) % 4], 8, 16, 9);
+  } else if (kind === "chase") {
+    x.fillStyle = "#2b2f36";
+    x.fillRect(0, 0, W3, H3);
+    const off = t2 * 30;
+    x.fillStyle = "#3e4450";
+    for (let i = -1; i < 8; i++) for (let j = -1; j < 6; j++) x.fillRect(i * 44 - off % 44, j * 36 - off * 0.4 % 36, 34, 26);
+    x.fillStyle = "#55595f";
+    x.fillRect(0, H3 * 0.45, W3, 14);
+    const cx = W3 * 0.5 + Math.sin(t2 * 0.9) * 30;
+    x.fillStyle = "#e74c3c";
+    x.fillRect(cx - 7, H3 * 0.45 + 3, 14, 8);
+    for (let k = 1; k <= 3; k++) {
+      x.fillStyle = "#1a1a1a";
+      x.fillRect(cx - 7 - k * 28, H3 * 0.45 + 3, 14, 8);
+      x.fillStyle = Math.floor(t2 * 6 + k) % 2 ? "#3a7bff" : "#ff3a3a";
+      x.fillRect(cx - 5 - k * 28, H3 * 0.45 + 1, 10, 3);
+    }
+    x.strokeStyle = "rgba(255,255,255,.12)";
+    x.beginPath();
+    x.arc(cx, H3 * 0.45 + 7, 24, 0, Math.PI * 2);
+    x.stroke();
+    x.fillStyle = "#b3001b";
+    x.fillRect(0, H3 - 20, W3, 20);
+    txt("LIVE · POLICE CHASE · SUSPECT IN A STOLEN HATCHBACK", 6, H3 - 7, 9);
+    bug("● LIVE", "rgba(200,0,0,.8)");
+  } else if (kind === "space") {
+    x.fillStyle = "#03030c";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 80; i++) {
+      const sx = (rr(i) * W3 + t2 * (4 + rr(i + 3) * 10)) % W3, sy = rr(i + 7) * H3;
+      x.fillStyle = `rgba(255,255,255,${0.3 + rr(i + 11) * 0.7})`;
+      x.fillRect(sx, sy, 1.5, 1.5);
+    }
+    const g = x.createRadialGradient(W3 * 0.65, H3 * 0.55, 4, W3 * 0.65, H3 * 0.55, 42);
+    g.addColorStop(0, "#f3c97a");
+    g.addColorStop(1, "#7a4a2a");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(W3 * 0.65, H3 * 0.55, 40, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = "rgba(230,210,170,.7)";
+    x.lineWidth = 3;
+    x.beginPath();
+    x.ellipse(W3 * 0.65, H3 * 0.55, 66, 12, -0.25, 0, Math.PI * 2);
+    x.stroke();
+    const rx = (t2 * 20) % (W3 + 40) - 20;
+    x.fillStyle = "#ddd";
+    x.fillRect(rx, H3 * 0.25, 14, 4);
+    x.fillStyle = "#ff8a2a";
+    x.fillRect(rx - 6, H3 * 0.25 + 1, 6, 2);
+    txt("DEEP SPACE", 8, 16, 10, "#9ad1ff");
+  } else if (kind === "fish") {
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#1a8fc4");
+    g.addColorStop(1, "#063a5c");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#d9c08a";
+    x.fillRect(0, H3 - 16, W3, 16);
+    for (let k = 0; k < 6; k++) {
+      x.strokeStyle = "#2f8a4a";
+      x.lineWidth = 3;
+      x.beginPath();
+      const bx2 = 20 + k * 48;
+      x.moveTo(bx2, H3 - 14);
+      x.quadraticCurveTo(bx2 + Math.sin(t2 * 2 + k) * 10, H3 - 40, bx2 + Math.sin(t2 * 1.5 + k) * 6, H3 - 60);
+      x.stroke();
+    }
+    for (let k = 0; k < 7; k++) {
+      const dir = k % 2 ? 1 : -1, fx = ((t2 * (14 + k * 3) * dir + k * 70) % (W3 + 60) + W3 + 60) % (W3 + 60) - 30, fy = 20 + k * 13 + Math.sin(t2 + k) * 6;
+      x.fillStyle = ["#ff8a2a", "#ffd34a", "#4fd1ff", "#ff4fa3"][k % 4];
+      x.beginPath();
+      x.ellipse(fx, fy, 9, 5, 0, 0, Math.PI * 2);
+      x.fill();
+      x.beginPath();
+      x.moveTo(fx - dir * 8, fy);
+      x.lineTo(fx - dir * 15, fy - 5);
+      x.lineTo(fx - dir * 15, fy + 5);
+      x.fill();
+    }
+    for (let i = 0; i < 6; i++) {
+      x.strokeStyle = "rgba(255,255,255,.5)";
+      x.beginPath();
+      x.arc(30 + i * 9, H3 - 20 - (t2 * 30 + i * 17) % (H3 - 20), 2 + i % 2, 0, Math.PI * 2);
+      x.stroke();
+    }
+  } else if (kind === "fire") {
+    x.fillStyle = "#1a0f0a";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#5a2e1c";
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) x.fillRect(i * 32 + (j % 2) * 16, j * 16, 30, 14);
+    x.fillStyle = "#0b0605";
+    x.fillRect(W3 * 0.15, H3 * 0.3, W3 * 0.7, H3 * 0.6);
+    for (let k = 0; k < 26; k++) {
+      const fx = W3 * 0.2 + rr(k) * W3 * 0.6, h = (0.4 + Math.abs(Math.sin(t2 * (5 + rr(k + 2) * 6) + k)) * 0.6) * H3 * 0.42;
+      const g = x.createLinearGradient(0, H3 * 0.82 - h, 0, H3 * 0.82);
+      g.addColorStop(0, "rgba(255,200,40,0)");
+      g.addColorStop(0.4, "rgba(255,140,30,.8)");
+      g.addColorStop(1, "rgba(255,240,180,.95)");
+      x.fillStyle = g;
+      x.beginPath();
+      x.ellipse(fx, H3 * 0.82 - h / 2, 6 + rr(k + 5) * 6, h / 2, 0, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.fillStyle = "#5a3420";
+    x.fillRect(W3 * 0.22, H3 * 0.8, W3 * 0.56, 8);
+    x.fillRect(W3 * 0.3, H3 * 0.74, W3 * 0.4, 7);
+  } else if (kind === "dino") {
+    x.fillStyle = "#e9c79a";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#c97a3a";
+    x.beginPath();
+    x.arc(W3 * 0.8, H3 * 0.25, 16, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "#8a9a4a";
+    x.fillRect(0, H3 * 0.78, W3, H3);
+    for (let k = 0; k < 4; k++) {
+      x.fillStyle = "#3f6b2a";
+      x.fillRect(k * 80 + 10, H3 * 0.45, 6, H3 * 0.35);
+      x.beginPath();
+      x.arc(k * 80 + 13, H3 * 0.45, 16, 0, Math.PI * 2);
+      x.fill();
+    }
+    const dx = (t2 * 22) % (W3 + 120) - 60, st = Math.sin(t2 * 6) * 4;
+    x.fillStyle = "#4a7a3a";
+    x.beginPath();
+    x.ellipse(dx, H3 * 0.62, 30, 14, 0, 0, Math.PI * 2);
+    x.fill();
+    x.beginPath();
+    x.moveTo(dx + 20, H3 * 0.58);
+    x.quadraticCurveTo(dx + 44, H3 * 0.4, dx + 52, H3 * 0.2);
+    x.lineWidth = 8;
+    x.strokeStyle = "#4a7a3a";
+    x.stroke();
+    x.beginPath();
+    x.moveTo(dx - 26, H3 * 0.62);
+    x.lineTo(dx - 62, H3 * 0.66);
+    x.stroke();
+    x.fillRect(dx - 14, H3 * 0.66, 7, 14 + st);
+    x.fillRect(dx + 10, H3 * 0.66, 7, 14 - st);
+    bug("DINO DOCS");
+  } else if (kind === "race") {
+    x.fillStyle = "#3f8a3a";
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "#555";
+    x.lineWidth = 22;
+    x.beginPath();
+    x.ellipse(W3 / 2, H3 / 2, W3 * 0.4, H3 * 0.32, 0, 0, Math.PI * 2);
+    x.stroke();
+    x.strokeStyle = "#fff";
+    x.lineWidth = 1;
+    x.setLineDash([6, 6]);
+    x.beginPath();
+    x.ellipse(W3 / 2, H3 / 2, W3 * 0.4, H3 * 0.32, 0, 0, Math.PI * 2);
+    x.stroke();
+    x.setLineDash([]);
+    for (let k = 0; k < 6; k++) {
+      const a = t2 * (0.9 + k * 0.03) + k * 0.25;
+      x.fillStyle = ["#e74c3c", "#f1c40f", "#3498db", "#2ecc71", "#fff", "#9b59b6"][k];
+      x.fillRect(W3 / 2 + Math.cos(a) * W3 * 0.4 - 4, H3 / 2 + Math.sin(a) * H3 * 0.32 - 3, 8, 6);
+    }
+    x.fillStyle = "rgba(0,0,0,.7)";
+    x.fillRect(6, 6, 80, 15);
+    txt("LAP " + (1 + Math.floor(t2 / 7) % 500) + " / 500", 10, 17, 9);
+  } else if (kind === "polka") {
+    x.fillStyle = "#c8202e";
+    x.fillRect(0, 0, W3, H3 / 2);
+    x.fillStyle = "#f4f4f2";
+    x.fillRect(0, H3 / 2, W3, H3 / 2);
+    for (let k = 0; k < 4; k++) {
+      const cx = W3 * (0.2 + k * 0.2), hop = Math.abs(Math.sin(t2 * 7 + k)) * 10, cy = H3 * 0.62 - hop;
+      x.fillStyle = k % 2 ? "#c8202e" : "#1f4fa8";
+      x.beginPath();
+      x.moveTo(cx - 12, cy + 26);
+      x.lineTo(cx + 12, cy + 26);
+      x.lineTo(cx + 6, cy);
+      x.lineTo(cx - 6, cy);
+      x.fill();
+      x.fillStyle = "#f2c79a";
+      x.beginPath();
+      x.arc(cx, cy - 8, 7, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = ["#ffd34a", "#e74c3c", "#2ecc71"][k % 3];
+      for (let f = 0; f < 3; f++) {
+        x.beginPath();
+        x.arc(cx - 5 + f * 5, cy - 15, 2.5, 0, Math.PI * 2);
+        x.fill();
+      }
+    }
+    txt("POLKA POLSKA · " + ["PIEROGI HOUR", "BIG DANCE NIGHT", "ACCORDION LIVE"][Math.floor(t2 / 12) % 3], 8, 16, 10);
+  } else if (kind === "vermont") {
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#9fd3f2");
+    g.addColorStop(1, "#e8f4fb");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    const sea = Math.floor(t2 / 15) % 2;
+    for (const [c, y0, a] of [["#6a8f5a", 0.45, 20], ["#4a6f3a", 0.6, 14]]) {
+      x.fillStyle = sea ? ["#d9662a", "#c84a2a"][y0 > 0.5 ? 1 : 0] : c;
+      x.beginPath();
+      x.moveTo(0, H3);
+      for (let i = 0; i <= W3; i += 8) x.lineTo(i, H3 * y0 - Math.sin(i / 37 + y0 * 9) * a);
+      x.lineTo(W3, H3);
+      x.fill();
+    }
+    x.fillStyle = "#7fb04a";
+    x.fillRect(0, H3 * 0.8, W3, H3);
+    const cx = (t2 * 6) % (W3 + 40) - 20;
+    x.fillStyle = "#fff";
+    x.fillRect(cx, H3 * 0.78, 22, 11);
+    x.fillStyle = "#111";
+    x.fillRect(cx + 4, H3 * 0.79, 6, 5);
+    x.fillRect(cx + 14, H3 * 0.83, 5, 4);
+    x.fillRect(cx + 22, H3 * 0.77, 6, 7);
+    txt(sea ? "🍁 PEAK FOLIAGE REPORT" : "🧀 CHEDDAR CHAT · 🍁 SYRUP PRICES", 8, 16, 10, "#123");
+  } else if (kind === "stocks") {
+    x.fillStyle = "#061018";
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "#16303f";
+    for (let i = 0; i < W3; i += 24) {
+      x.beginPath();
+      x.moveTo(i, 0);
+      x.lineTo(i, H3);
+      x.stroke();
+    }
+    x.strokeStyle = "#2ee66b";
+    x.lineWidth = 2;
+    x.beginPath();
+    for (let i = 0; i <= W3; i += 4) {
+      const v = Math.sin((i + t2 * 30) / 30) * 14 + Math.sin((i + t2 * 30) / 11) * 6 + (rr(Math.floor((i + t2 * 30) / 4)) - 0.5) * 6;
+      if (i === 0) x.moveTo(i, H3 * 0.5 - v);
+      else x.lineTo(i, H3 * 0.5 - v);
+    }
+    x.stroke();
+    x.fillStyle = "#0c2230";
+    x.fillRect(0, H3 - 18, W3, 18);
+    txt("BÅBKA ▲2.4  HBOX ▲7.1  WICD ▼0.8  GAMAZON ▲1.2  F4J ▲9.9  BUNGLE ▼3.3  ", W3 - (t2 * 35 % (W3 + 420)), H3 - 5, 10, "#ffd34a");
+  } else if (kind === "talk") {
+    x.fillStyle = "#101a3a";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 30; i++) {
+      x.fillStyle = `rgba(255,255,255,${0.4 + rr(i) * 0.6})`;
+      x.fillRect(rr(i + 2) * W3, rr(i + 5) * H3 * 0.5, 1.5, 1.5);
+    }
+    x.fillStyle = "#4a2a1a";
+    x.fillRect(W3 * 0.15, H3 * 0.6, W3 * 0.3, H3 * 0.12);
+    x.fillStyle = "#7a2e22";
+    x.fillRect(W3 * 0.58, H3 * 0.55, W3 * 0.3, H3 * 0.2);
+    const laugh = Math.floor(t2 / 5) % 2 && t2 % 5 < 1.5;
+    for (const [cx, col] of [[W3 * 0.3, "#c98d6b"], [W3 * 0.7, "#8d5a3a"]]) {
+      x.fillStyle = "#222";
+      x.fillRect(cx - 10, H3 * 0.42, 20, 22);
+      x.fillStyle = col;
+      x.beginPath();
+      x.arc(cx, H3 * 0.36 + (laugh ? Math.sin(t2 * 20) * 2 : 0), 9, 0, Math.PI * 2);
+      x.fill();
+    }
+    if (laugh) txt("HA HA HA", W3 * 0.42, H3 * 0.25, 12, "#ffd34a");
+    x.fillStyle = "rgba(0,0,0,.6)";
+    x.fillRect(0, H3 - 18, W3, 18);
+    txt("TONIGHT: THE GUY WHO GOT HIT BY A TRAM (TWICE)", 6, H3 - 5, 9);
+  } else if (kind === "kids") {
+    x.fillStyle = "#fff7d6";
+    x.fillRect(0, 0, W3, H3);
+    const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(t2 / 3) % 26], bounce = Math.abs(Math.sin(t2 * 4)) * 10;
+    x.fillStyle = ["#e74c3c", "#3498db", "#2ecc71", "#f39c12", "#9b59b6"][Math.floor(t2 / 3) % 5];
+    x.font = "bold 64px sans-serif";
+    x.fillText(L, W3 * 0.38, H3 * 0.72 - bounce);
+    for (let k = 0; k < 5; k++) {
+      x.fillStyle = ["#ffd34a", "#ff4fa3", "#4fd1ff"][k % 3];
+      x.beginPath();
+      x.arc((k * 63 + t2 * 15) % W3, 20 + Math.sin(t2 * 2 + k) * 6, 6, 0, Math.PI * 2);
+      x.fill();
+    }
+    txt("SAY IT WITH ME!", 8, H3 - 8, 11, "#2b3a55");
+  } else if (kind === "bars") {
+    const cols = ["#c0c0c0", "#c0c000", "#00c0c0", "#00c000", "#c000c0", "#c00000", "#0000c0"];
+    for (let i = 0; i < 7; i++) {
+      x.fillStyle = cols[i];
+      x.fillRect(i * W3 / 7, 0, W3 / 7 + 1, H3 * 0.7);
+    }
+    for (let i = 0; i < 7; i++) {
+      x.fillStyle = i % 2 ? "#111" : cols[6 - i];
+      x.fillRect(i * W3 / 7, H3 * 0.7, W3 / 7 + 1, H3 * 0.08);
+    }
+    x.fillStyle = "#111";
+    x.fillRect(0, H3 * 0.78, W3, H3);
+    txt("PLEASE STAND BY", W3 * 0.3, H3 * 0.92, 12);
+  } else if (kind === "cat") {
+    x.fillStyle = "#d9c4a8";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#b08a62";
+    x.fillRect(0, H3 * 0.7, W3, H3);
+    const cx = W3 * 0.5 + Math.sin(t2 * 0.3) * 40, nap = Math.floor(t2 / 20) % 2, br = Math.sin(t2 * 1.5) * 2;
+    x.fillStyle = "#f08a2a";
+    x.beginPath();
+    x.ellipse(cx, H3 * 0.68, 32, 14 + (nap ? br : 0), 0, 0, Math.PI * 2);
+    x.fill();
+    x.beginPath();
+    x.arc(cx + 30, H3 * 0.6 - (nap ? 0 : Math.abs(Math.sin(t2 * 3)) * 3), 12, 0, Math.PI * 2);
+    x.fill();
+    for (const s2 of [-1, 1]) {
+      x.beginPath();
+      x.moveTo(cx + 30 + s2 * 9, H3 * 0.55);
+      x.lineTo(cx + 30 + s2 * 5, H3 * 0.45);
+      x.lineTo(cx + 30 + s2 * 1, H3 * 0.53);
+      x.fill();
+    }
+    x.strokeStyle = "#f08a2a";
+    x.lineWidth = 5;
+    x.beginPath();
+    x.moveTo(cx - 30, H3 * 0.68);
+    x.quadraticCurveTo(cx - 50, H3 * 0.6 + Math.sin(t2 * 4) * 8, cx - 44, H3 * 0.48);
+    x.stroke();
+    x.fillStyle = "#111";
+    if (nap) {
+      txt("z z Z", cx + 40, H3 * 0.4 - (t2 * 6 % 10), 12, "#555");
+      x.fillRect(cx + 25, H3 * 0.6, 4, 1.5);
+      x.fillRect(cx + 32, H3 * 0.6, 4, 1.5);
+    } else {
+      x.fillRect(cx + 25, H3 * 0.58, 3, 4);
+      x.fillRect(cx + 33, H3 * 0.58, 3, 4);
+    }
+    bug("● CAT CAM", "rgba(200,0,0,.75)");
+  }
+}
+
 function homeTvSet(k) {
   let T3 = homeTv.st.get(k);
   if (!T3) homeTv.st.set(k, T3 = { on: false, ch: 0, t: Math.random() * 100, sw: 0, osd: 0, cv: null, tex: null, mesh: null, acc: 0 });
