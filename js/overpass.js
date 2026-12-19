@@ -38817,6 +38817,7 @@ var World = class {
     this.stops = this.stops.filter((q) => q.tile !== t2.key);
     this.stopQ = this.stopQ.filter((q) => q.tile !== t2.key);
     this.decks = this.decks.filter((q) => q.tile !== t2.key);
+    if (this.garages) this.garages = this.garages.filter((q) => q.tile !== t2.key);
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
     if (this.swings) this.swings = this.swings.filter((q) => q.tile !== t2.key);
@@ -42042,7 +42043,12 @@ var World = class {
       g.dispose();
     };
     const conc = "#a19c94", R5 = Math.min(30, L * 0.42), rw = 6.5, rx0 = -L / 2 + 1.5, rz = Wd / 2 - rw / 2 - 0.6;
-    const decks = [], cells = [], rng8 = /* @__PURE__ */ ((k) => () => (k = k * 16807 % 2147483647) / 2147483647)(Math.abs(Math.round(cx * 7 + cz * 13)) + 11);
+    const [gla, glo] = this.unproj(cx, cz), gkey = gla.toFixed(4) + "," + glo.toFixed(4);
+    let hs = 2166136261;
+    for (let i = 0; i < gkey.length; i++) hs = Math.imul(hs ^ gkey.charCodeAt(i), 16777619);
+    const decks = [], cells = [], slots = [], rng8 = /* @__PURE__ */ ((k) => () => (k = k * 16807 % 2147483647) / 2147483647)((hs >>> 0) % 2147483646 + 1);
+    for (let i = 0; i < 7; i++) rng8();
+    const fill = 0.35 + rng8() * 0.5;
     box9(L, 0.08, Wd, 0, 0.04, 0, "#4d4d52");
     for (let k = 0; k < n; k++) {
       const y = k * FH3;
@@ -42064,10 +42070,11 @@ var World = class {
       for (const zc of bz) for (let x = -L / 2 + 2; x < L / 2 - 2.6; x += 2.6) {
         if (zc > 0 && x < rx0 + R5 + 1 && x > rx0 - 1) continue;
         box9(0.1, 0.012, 5, x, y + 0.012 + (k ? 0 : 0.08), zc, "#f2f2ee");
-        if (rng8() < 0.5) {
-          const cc = ["#c62828", "#1f4fa8", "#e8e6e1", "#2b2d31", "#7a8088", "#2e7d32", "#f0b400", "#5d4037"][rng8() * 8 | 0], yy = y + (k ? 0 : 0.08);
-          box9(1.8, 0.75, 4.3, x + 1.3, yy + 0.55, zc, cc);
-          box9(1.55, 0.55, 2.3, x + 1.3, yy + 1.2, zc + (zc < 0 ? 0.2 : -0.2), "#20242a");
+        if (rng8() < fill) {
+          /* a real parked car (spawned when you're close), nose out to the aisle, unlocked enough to steal */
+          const cc = GAR_COLS[rng8() * GAR_COLS.length | 0], md = GAR_MODELS[rng8() * GAR_MODELS.length | 0], yy = y + (k ? 0 : 0.08);
+          const sd = rng8() < 0.85 ? zc < 0 ? 1 : -1 : zc < 0 ? -1 : 1, [wx, wz] = W22(x + 1.3, zc + sd * 0.15);
+          slots.push({ x: wx, z: wz, y: base + yy, yaw: Math.atan2(vx * sd, vz * sd), col: cc, model: md });
         }
       }
       if (k < n - 1) {
@@ -42113,7 +42120,8 @@ var World = class {
     for (const q of cells) this.addCell(this.bldCells, q.x0, q.z0, q.x1, q.z1, { ...q, tile: t2.key }, t2);
     const fp = [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]].map(([a, b]) => W22(a, b));
     this.lots.push({ poly: fp, ...bbOf(fp), tile: t2.key, garage: true });
-    (this.garages = this.garages || []).push({ x: cx, z: cz, tile: t2.key, n, name: tg.name || "" });
+    this.garages = (this.garages || []).filter((q) => q.key !== gkey);
+    this.garages.push({ x: cx, z: cz, tile: t2.key, n, name: tg.name || "", key: gkey, slots });
     return true;
   }
   // ---------- bus stops: a pole with a BUS flag (and a shelter where there is one), on the pavement by the road ----------
@@ -62445,7 +62453,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19i";
+var GAME_VER = "2026.12.19k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -74059,6 +74067,7 @@ function remoteOne(id, pl, dt) {
       const [x, z] = projLL(pl.lat, pl.lon);
       r = { car: c, x, z, yaw: pl.yaw, color: pl.color, model: c.model, tagKey: null };
       W2.remotes.set(id, r);
+      setTimeout(() => garSendList(id), 1500);
       c.place(x, z, pl.yaw);
     }
     try {
@@ -75672,6 +75681,11 @@ function footEnter(force, anim = !force) {
         stealJet(jo);
         return footEnter(true, false);
       }
+    }
+    const gcar = garCarNear(4.2);
+    if (gcar) {
+      takeGarCar(gcar);
+      return footEnter(true, true);
     }
     const bc = barnCarNear(4.2);
     if (bc) {
@@ -83744,6 +83758,151 @@ function farmStep() {
     }
   }
 }
+/* ---------- parked cars in parking garages: real cars, spawned when you're near, stealable (with a car alarm) ---------- */
+var garCars = /* @__PURE__ */ new Map(), garTaken = /* @__PURE__ */ new Set();
+/* what people actually park: lots of silver, white, black and grey, a few loud ones; mostly everyday cars, the odd supercar */
+var GAR_COLS = ["#e8e6e1", "#e8e6e1", "#f4f4f2", "#2b2d31", "#1a1b1e", "#7a8088", "#9aa1a8", "#b9bec4", "#c62828", "#8c1c22", "#1f4fa8", "#2a3f6b", "#2e7d32", "#3c5a3a", "#f0b400", "#5d4037", "#d9cbb0", "#e07b39", "#6a3d8c", "#4fa3c7"];
+var GAR_MODELS = ["coupe", "coupe", "hatch", "hatch", "hatch", "pickup", "pickup", "van", "muscle", "rally", "rally", "roadster", "trail", "trail", "hyper", "vortex"];
+/* stolen ones are gone for everyone in the session */
+function garSendTaken(k, to) {
+  if (!net.active) return;
+  for (const id of to ? [to] : W2.remotes.keys()) try {
+    net.sendTo(id, { k: "gcar", s: k });
+  } catch {
+  }
+}
+function garSendList(to) {
+  if (!net.active || !garTaken.size) return;
+  try {
+    net.sendTo(to, { k: "gcarl", j: JSON.stringify([...garTaken].slice(-36)) });
+  } catch {
+  }
+}
+function garRemoteTaken(k) {
+  if (typeof k !== "string" || !k) return;
+  garTaken.add(k);
+  if (garCars.has(k)) garCarsDrop(k);
+}
+function garCarsDrop(k) {
+  const c = garCars.get(k);
+  if (c) {
+    try {
+      scene.remove(c.mesh);
+      c.mesh.traverse((o) => {
+        if (o.isMesh && o.geometry) o.geometry.dispose();
+      });
+    } catch {
+    }
+  }
+  garCars.delete(k);
+}
+function garCarsStep() {
+  if (mode !== "world" || !world.garages) {
+    for (const k of [...garCars.keys()]) garCarsDrop(k);
+    return;
+  }
+  const ref = foot || player, want = /* @__PURE__ */ new Set();
+  for (const G of world.garages) {
+    if (Math.hypot(G.x - ref.x, G.z - ref.z) > 260 || !G.slots) continue;
+    G.slots.forEach((q, i) => {
+      const k = G.key + "#" + i;
+      if (garTaken.has(k) || Math.hypot(q.x - ref.x, q.z - ref.z) > 130) return;
+      want.add(k);
+      if (!garCars.has(k) && garCars.size < 48) try {
+        const car = new Car(q.col, q.model);
+        car.mesh.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+        car.place(q.x, q.z, q.yaw, q.y);
+        car.sync(0);
+        try {
+          car.lamps = addLampGlows2(car);
+          car.lamps.visible = false;
+        } catch {
+        }
+        scene.add(car.mesh);
+        car.gk = k;
+        garCars.set(k, car);
+      } catch (e) {
+        console.warn("[overpass] garage car", e);
+        garTaken.add(k);
+      }
+    });
+  }
+  for (const k of [...garCars.keys()]) if (!want.has(k)) {
+    const c = garCars.get(k);
+    if (Math.hypot(c.x - ref.x, c.z - ref.z) > 170 || !world.garages.some((G) => k.startsWith(G.key + "#"))) garCarsDrop(k);
+  }
+  /* they're solid: you bump into them on foot and in a car */
+  for (const o of garCars.values()) {
+    if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, 1.15, 2.45);
+    else {
+      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 3.2 && d > 0.01 && Math.abs((player.y || 0) - o.y) < 1.6) {
+        const nx = dx / d, nz = dz / d, closing = -(player.vx * nx + player.vz * nz);
+        player.x += nx * (3.2 - d);
+        player.z += nz * (3.2 - d);
+        const hit = player.bump(nx, nz, 0.3);
+        if (hit > 3) {
+          Audio2.thud(hit / 8);
+          camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
+          if (hit > 6 && !(W2.alarmT > performance.now())) {
+            W2.alarmT = performance.now() + 4e3;
+            garAlarm(o);
+          }
+        }
+        crashDamage(Math.max(0, closing), 0.8);
+      }
+    }
+  }
+}
+function garAlarm(o, n = 8) {
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    try {
+      Audio2.horn(i % 2, 0.55);
+    } catch {
+    }
+    try {
+      if (o.lamps) o.lamps.visible = i % 2 === 0 && i < n - 1;
+    } catch {
+    }
+  }, i * 330);
+}
+function garCarNear(r) {
+  if (!foot) return null;
+  let best = null, bd = r;
+  for (const c of garCars.values()) {
+    const d = Math.hypot(c.x - foot.x, c.z - foot.z);
+    if (d < bd && Math.abs(foot.y - c.y) < 1.6) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+function takeGarCar(car) {
+  garTaken.add(car.gk);
+  garCars.delete(car.gk);
+  garSendTaken(car.gk);
+  try {
+    syncDriver(player.mesh, player.model, null);
+  } catch {
+  }
+  if (!ownCar) ownCar = carSnap();
+  else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
+  takeMesh(car.mesh, car.model, car.x, car.z, car.y || 0, car.yaw);
+  player.hp = HP_MAX;
+  const loud = Math.random() < 0.5;
+  if (loud) {
+    garAlarm(car, 10);
+    police.crime("steal");
+    hudMsg(`🚨 CAR ALARM! ${(modelById(car.model).name || "CAR").toUpperCase()} STOLEN · ★ THE POLICE HEARD THAT`, 2800);
+  } else hudMsg(`🔓 NO ALARM · QUIETLY BORROWED A ${(modelById(car.model).name || "CAR").toUpperCase()}`, 2600);
+  try {
+    Audio2.thud(0.3);
+  } catch {
+  }
+}
 function barnCarNear(r) {
   if (!foot) return null;
   for (const st of farmState.values()) if (st.kind === "car" && st.car && !st.taken && Math.hypot(st.car.x - foot.x, st.car.z - foot.z) < r) return st;
@@ -86470,6 +86629,14 @@ net.onEvent = (type, data) => {
         }
         if (!(phoneScr && phoneScr.open_) && !(vr.presenting && phoneVR && phoneVR.state !== "hip")) toast(`💬 ${who}: ${txt}`, 3500);
       }
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && (data.m.k === "gcar" || data.m.k === "gcarl")) {
+    try {
+      if (data.m.k === "gcar") garRemoteTaken(data.m.s);
+      else for (const k of JSON.parse(data.m.j || "[]")) garRemoteTaken(String(k).slice(0, 40));
     } catch {
     }
     return;
@@ -89314,6 +89481,14 @@ function frame(now) {
       if (!W2.doorErr) {
         W2.doorErr = 1;
         console.warn("[overpass] door:", e);
+      }
+    }
+    try {
+      garCarsStep();
+    } catch (e) {
+      if (!W2.garCarErr) {
+        W2.garCarErr = 1;
+        console.warn("[overpass] garage cars:", e);
       }
     }
     try {
