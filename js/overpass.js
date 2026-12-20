@@ -63379,7 +63379,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20i";
+var GAME_VER = "2026.12.20j";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -93721,6 +93721,15 @@ function casinoPlay(k) {
   if (k === "blackjack") {
     const sp2 = casinoSpot();
     if (sp2) bjSit(sp2.p, sp2.seat ?? -1);
+    if (!vr.presenting) {
+      try {
+        phoneScr && phoneScr.open_ && phoneScr.close();
+        Audio2.click();
+      } catch {
+      }
+      hudMsg("🃏 BLACKJACK · PICK A CHIP AND BET", 1600);
+      return;
+    }
   }
   try {
     phoneOS.casinoOpen(k);
@@ -94036,59 +94045,358 @@ function bjStep(dt) {
   const here = foot || player;
   for (const p of world.pois) {
     if (!p.casino || !p.casino.bj) continue;
-    const C2 = p.casino, near = Math.abs(p.x - here.x) < 70 && Math.abs(p.z - here.z) < 70;
-    if (near && !C2.dealer) {
-      const o = ownerSprite((p.x * 3 + p.z * 11 | 0) + 77);
-      if (o) {
-        C2.dealer = o.sp;
-        const [dx, dz] = C2.dealerAt;
-        o.sp.position.set(dx, (p.y || 0) + 0.04, dz);
-        if (o.sp.userData.pu) {
-          o.sp.userData.pu.face = o.sp.userData.pu.yaw = Math.atan2(C2.bj.x - dx, C2.bj.z - dz);
-          o.sp.userData.pu.first = true;
-        }
-      }
-    } else if (!near && C2.dealer) {
-      scene.remove(C2.dealer);
-      try {
-        C2.dealer.material.dispose();
-      } catch {
-      }
-      C2.dealer = null;
+    const C2 = p.casino, near = Math.abs(p.x - here.x) < 45 && Math.abs(p.z - here.z) < 45;
+    if (!near) {
+      if (C2.dl) bjDealerDrop(C2);
+      continue;
     }
-    if (!near) continue;
-    const V3 = bjViews.get(p.key), sig = V3 ? JSON.stringify([V3.dealer.map((c) => c.r + c.s + (c.hidden ? "h" : "")), V3.seats.map((s) => s && s.hand.map((c) => c.r + c.s).join(""))]) : "";
-    if (sig === C2.cardSig) continue;
-    C2.cardSig = sig;
     {
-      const nC = V3 ? V3.dealer.length + V3.seats.reduce((a, s) => a + (s ? s.hand.length : 0), 0) : 0;
+      const V3 = bjViews.get(p.key), nC = V3 ? V3.dealer.length + V3.seats.reduce((a, s) => a + (s ? s.hand.length : 0), 0) : 0;
       if (nC > (C2.nCards || 0)) casFx("card", Math.max(0, 1 - Math.hypot(C2.bj.x - here.x, C2.bj.z - here.z) / 18), Math.min(4, nC - (C2.nCards || 0)));
       C2.nCards = nC;
     }
-    if (C2.cards) {
-      scene.remove(C2.cards);
-      C2.cards.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-      });
-      C2.cards = null;
+    try {
+      bjTableStep(p, dt);
+    } catch (e) {
+      if (!W2.bjFail) {
+        W2.bjFail = 1;
+        console.warn("[overpass] blackjack table", e);
+      }
     }
-    if (!V3) continue;
-    const g = new THREE76.Group(), geo4 = new THREE76.PlaneGeometry(0.1, 0.14).rotateX(-Math.PI / 2), c0 = Math.cos(p.yaw), s0 = Math.sin(p.yaw), tw = (lx, lz) => [C2.bj.x + lx * c0 + lz * s0, C2.bj.z - lx * s0 + lz * c0];
-    const lay = (cards, lx, lz) => cards.forEach((cd, k) => {
-      const m = new THREE76.Mesh(geo4, new THREE76.MeshBasicMaterial({ map: cardTexture(cd) }));
-      const [wx, wz] = tw(lx + k * 0.06, lz + k * 0.015);
-      m.position.set(wx, (p.y || 0) + 0.915 + k * 1e-3, wz);
-      m.rotation.y = p.yaw;
-      g.add(m);
+  }
+  try {
+    bjUiStep();
+  } catch (e) {
+    if (!W2.bjUiFail) {
+      W2.bjUiFail = 1;
+      console.warn("[overpass] blackjack ui", e);
+    }
+  }
+}
+/* ---------- the blackjack table, played on the table like GTA Online: a real dealer in a waistcoat deals from the shoe, the cards
+   fly to your spot and turn over, the hole card flips when the dealer plays, chips sit on your bet and get paid or swept, and
+   when the hand's done the dealer sweeps the cards up into the discard tray ---------- */
+var BJ_CARD_GEO = null;
+function bjCardMesh(cd) {
+  if (!BJ_CARD_GEO) {
+    BJ_CARD_GEO = new THREE76.PlaneGeometry(0.1, 0.14).rotateX(-Math.PI / 2);
+  }
+  const outer = new THREE76.Group(), inner = new THREE76.Group();
+  const front = new THREE76.Mesh(BJ_CARD_GEO, new THREE76.MeshBasicMaterial({ map: cardTexture(cd.hidden ? { r: "A", s: "♠" } : cd) }));
+  const back = new THREE76.Mesh(BJ_CARD_GEO, new THREE76.MeshBasicMaterial({ map: cardTexture({ hidden: true }) }));
+  back.rotation.z = Math.PI;
+  back.position.y = -6e-4;
+  inner.add(front, back);
+  outer.add(inner);
+  outer.userData = { inner, front, face: cd.hidden ? "??" : cd.r + cd.s };
+  return outer;
+}
+function bjSetFace(m, cd) {
+  const k = cd.hidden ? "??" : cd.r + cd.s;
+  if (m.userData.face === k || cd.hidden) return;
+  m.userData.face = k;
+  m.userData.front.material.map = cardTexture(cd);
+  m.userData.front.material.needsUpdate = true;
+}
+var BJ_CHIP_COLS = [[5e3, "#1d1d1d"], [1e3, "#f2c14e"], [500, "#7a4fd1"], [100, "#1f7a3e"], [25, "#2f6fd1"], [0, "#c8253a"]];
+function bjChips(amount) {
+  const g = new THREE76.Group(), n = Math.max(1, Math.min(14, Math.round(Math.log2(Math.max(10, amount) / 10)) + 1)), col3 = (BJ_CHIP_COLS.find(([v]) => amount >= v) || BJ_CHIP_COLS[5])[1];
+  const geo4 = bjChips.geo || (bjChips.geo = new THREE76.CylinderGeometry(0.02, 0.02, 7e-3, 16)), m1 = new THREE76.MeshStandardMaterial({ color: col3, roughness: 0.5 }), m2 = new THREE76.MeshStandardMaterial({ color: "#f4f1ea", roughness: 0.5 });
+  for (let i = 0; i < n; i++) {
+    const c = new THREE76.Mesh(geo4, i % 2 ? m2 : m1);
+    c.position.set((i % 3 - 1) * 1e-3, 4e-3 + i * 7.5e-3, 0);
+    g.add(c);
+  }
+  return g;
+}
+/* table space (origin at the middle of the felt, +z toward the players) to the world */
+function bjW(p, lx, lz) {
+  const C2 = p.casino, c0 = Math.cos(p.yaw), s0 = Math.sin(p.yaw);
+  return [C2.bj.x + lx * c0 + lz * s0, C2.bj.z - lx * s0 + lz * c0];
+}
+var BJ_SHOE = [0.62, 0.05], BJ_DISCARD = [-0.62, 0.05];
+function bjSeatAn(i) {
+  return Math.PI * (0.2 + i * 0.2);
+}
+function bjCardSpot(who, k) {
+  if (who === "d") return { x: -0.17 + k * 0.112, z: 0.42, yaw: 0 };
+  const an = bjSeatAn(who), dx = -Math.cos(an), dz = Math.sin(an), r = 0.82, tx2 = dz, tz = -dx;
+  return { x: dx * r + tx2 * (k * 0.062 - 0.04) - dx * k * 0.012, z: dz * r + tz * (k * 0.062 - 0.04) - dz * k * 0.012, yaw: Math.atan2(-Math.cos(an), Math.sin(an)) };
+}
+function bjDealerMake(p) {
+  const C2 = p.casino;
+  let s = (p.x * 3 + p.z * 11 | 0) * 9301 + 49297;
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647, L = randomLook(r);
+  L.top = "#1a1a1e";
+  L.pants = "#141416";
+  L.hat = null;
+  const d = buildDriver(L, { stand: true }), [dx, dz] = C2.dealerAt;
+  d.g.position.set(dx, (p.y || 0) + d.standH, dz);
+  d.g.rotation.y = Math.atan2(C2.bj.x - dx, C2.bj.z - dz);
+  d.g.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  /* the white shirt front and bow tie over the waistcoat */
+  const shirt = new THREE76.Mesh(new THREE76.BoxGeometry(0.09, 0.26, 0.012), new THREE76.MeshStandardMaterial({ color: "#f4f4f2", roughness: 0.6 }));
+  shirt.position.set(0, -0.3, 0.125);
+  const tie = new THREE76.Mesh(new THREE76.BoxGeometry(0.08, 0.03, 0.015), new THREE76.MeshStandardMaterial({ color: "#8a1020" }));
+  tie.position.set(0, -0.18, 0.13);
+  d.g.add(shirt, tie);
+  scene.add(d.g);
+  /* the card shoe and the discard tray */
+  const tbl = new THREE76.Group(), [shx, shz] = bjW(p, BJ_SHOE[0], BJ_SHOE[1]), [dsx, dsz] = bjW(p, BJ_DISCARD[0], BJ_DISCARD[1]);
+  const shoe = new THREE76.Mesh(new THREE76.BoxGeometry(0.13, 0.09, 0.22), new THREE76.MeshStandardMaterial({ color: "#2a1a10", roughness: 0.5 }));
+  shoe.position.set(shx, (p.y || 0) + 0.955, shz);
+  shoe.rotation.y = p.yaw;
+  const deck = new THREE76.Mesh(new THREE76.BoxGeometry(0.1, 0.06, 0.15), new THREE76.MeshStandardMaterial({ color: "#7a1f2e" }));
+  deck.position.set(shx, (p.y || 0) + 0.99, shz + 0);
+  deck.rotation.set(-0.35, p.yaw, 0, "YXZ");
+  const tray = new THREE76.Mesh(new THREE76.BoxGeometry(0.13, 0.05, 0.18), new THREE76.MeshStandardMaterial({ color: "#1a1a1a", roughness: 0.4 }));
+  tray.position.set(dsx, (p.y || 0) + 0.94, dsz);
+  tray.rotation.y = p.yaw;
+  tbl.add(shoe, deck, tray);
+  scene.add(tbl);
+  return { d, tbl, cards: /* @__PURE__ */ new Map(), chips: [], round: -1, reach: null, q: 0, ph: 0 };
+}
+function bjDealerDrop(C2) {
+  const D = C2.dl;
+  if (!D) return;
+  scene.remove(D.d.g);
+  scene.remove(D.tbl);
+  try {
+    D.d.dispose();
+  } catch {
+  }
+  for (const [, c] of D.cards) scene.remove(c.m);
+  for (const ch of D.chips) if (ch) for (const g of [ch.g, ch.pay]) if (g) scene.remove(g);
+  C2.dl = null;
+}
+var _bjV = new THREE76.Vector3(), _bjA = [new THREE76.Vector3(), new THREE76.Vector3()];
+/* every frame, near the table: new cards fly from the shoe in dealing order, the hole card turns over, chips follow the bets,
+   and at the end of the hand everything is swept away */
+function bjTableStep(p, dt) {
+  const C2 = p.casino, D = C2.dl || (C2.dl = bjDealerMake(p)), V3 = bjViews.get(p.key), y0 = (p.y || 0) + 0.915, now = performance.now() / 1e3;
+  const want = /* @__PURE__ */ new Map();
+  if (V3) {
+    V3.dealer.forEach((cd, k) => want.set("d" + k, { cd, who: "d", k, ord: k * 10 + 9 }));
+    V3.seats.forEach((s, i) => s && s.hand.forEach((cd, k) => want.set("s" + i + "_" + k, { cd, who: i, k, ord: k * 10 + i })));
+  }
+  const rnd = V3 ? V3.round : -1;
+  /* a new hand (or the table emptied): everything on the felt gets swept up */
+  if (rnd !== D.round || !V3) {
+    D.round = rnd;
+    let i = 0;
+    for (const [id, c] of D.cards) if (!c.gone) {
+      c.gone = now + i++ * 0.06;
+      c.from = [c.m.position.x, c.m.position.z, c.yaw];
+      D.cards.delete(id);
+      D.cards.set("x" + id + now, c);
+    }
+  }
+  for (const [id, c] of D.cards) if (!c.gone && !want.has(id)) {
+    c.gone = now;
+    c.from = [c.m.position.x, c.m.position.z, c.yaw];
+    D.cards.delete(id);
+    D.cards.set("x" + id + now, c);
+  }
+  /* deal the new ones, in the order a dealer would: round the table, then the dealer */
+  const fresh = [...want].filter(([id]) => !D.cards.has(id)).sort((a, b) => a[1].ord - b[1].ord);
+  let q = Math.max(now, D.q || 0);
+  for (const [id, w2] of fresh) {
+    const m = bjCardMesh(w2.cd), sp2 = bjCardSpot(w2.who, w2.k), [tx2, tz] = bjW(p, sp2.x, sp2.z), [sx, sz] = bjW(p, BJ_SHOE[0], BJ_SHOE[1]);
+    m.position.set(sx, y0 + 0.08, sz);
+    m.visible = false;
+    m.userData.inner.rotation.z = Math.PI;
+    scene.add(m);
+    D.cards.set(id, { m, t0: q, to: [tx2, tz], from: [sx, sz], yaw: p.yaw + sp2.yaw, cd: w2.cd, up: !w2.cd.hidden, flip: 0, k: w2.k });
+    q += 0.32;
+  }
+  D.q = q;
+  for (const [id, w2] of want) {
+    const c = D.cards.get(id);
+    if (!c) continue;
+    if (c.cd.hidden && !w2.cd.hidden) {
+      c.cd = w2.cd;
+      bjSetFace(c.m, w2.cd);
+      c.up = true;
+      c.flipT = now;
+    } else if (!w2.cd.hidden) bjSetFace(c.m, w2.cd);
+  }
+  /* animate */
+  let reach = null;
+  for (const [id, c] of D.cards) {
+    const m = c.m, inner = m.userData.inner;
+    if (c.gone) {
+      const k1 = Math.min(1, Math.max(0, (now - c.gone) / 0.45)), k2 = Math.min(1, Math.max(0, (now - c.gone - 0.6) / 0.35));
+      const [gx, gz] = bjW(p, 0.05, 0.2), [ex, ez] = bjW(p, BJ_DISCARD[0], BJ_DISCARD[1]), e1 = k1 * k1 * (3 - 2 * k1), e2 = k2 * k2 * (3 - 2 * k2);
+      const ax = c.from[0] + (gx - c.from[0]) * e1, az = c.from[1] + (gz - c.from[1]) * e1;
+      m.position.set(ax + (ex - ax) * e2, y0 + 3e-3 + e2 * 0.03, az + (ez - az) * e2);
+      m.rotation.y = c.from[2] + (p.yaw - c.from[2]) * e1;
+      inner.rotation.z = Math.max(inner.rotation.z, Math.PI * e1);
+      if (k1 > 0 && k1 < 1) reach = m.position;
+      if (k2 >= 1) {
+        scene.remove(m);
+        D.cards.delete(id);
+      }
+      continue;
+    }
+    if (now < c.t0) continue;
+    m.visible = true;
+    const k = Math.min(1, (now - c.t0) / 0.42), e = 1 - (1 - k) * (1 - k);
+    m.position.set(c.from[0] + (c.to[0] - c.from[0]) * e, y0 + 2e-3 + c.k * 4e-4 + Math.sin(Math.PI * k) * 0.08, c.from[1] + (c.to[1] - c.from[1]) * e);
+    m.rotation.y = p.yaw + (c.yaw - p.yaw) * e + Math.sin(Math.PI * k) * 0.4;
+    if (k < 1) reach = m.position;
+    /* turn it face up just after it lands (the hole card waits for the dealer) */
+    if (k >= 1 && c.up && !c.flipT) c.flipT = now;
+    const f = c.flipT ? Math.min(1, (now - c.flipT) / 0.22) : 0;
+    inner.rotation.z = Math.PI * (1 - f);
+    if (f > 0 && f < 1) m.position.y += Math.sin(Math.PI * f) * 0.05;
+  }
+  /* chips: your bet on the felt; paid out next to it, or swept to the rack; whatever's left goes back to you after */
+  V3 && V3.seats.forEach((s, i) => {
+    const an = bjSeatAn(i), dx = -Math.cos(an), dz = Math.sin(an), [bx, bz] = bjW(p, dx * 1.02, dz * 1.02);
+    let ch = D.chips[i];
+    if (s && s.bet && (!ch || ch.bet !== s.bet)) {
+      if (ch && ch.g) scene.remove(ch.g);
+      ch = D.chips[i] = { bet: s.bet, g: bjChips(s.bet), pay: null, st: "on", t: now };
+      ch.g.position.set(bx, y0, bz);
+      scene.add(ch.g);
+    }
+    if (!ch) return;
+    if (V3.phase === "pay" && ch.st === "on" && s && s.res) {
+      ch.st = s.win > s.bet ? "won" : s.win === s.bet ? "push" : "lost";
+      ch.t = now;
+      if (ch.st === "won") {
+        ch.pay = bjChips(s.win - s.bet);
+        scene.add(ch.pay);
+        try {
+          casFx("chips", 0.8, 2);
+        } catch {
+        }
+      }
+    }
+    const [rx, rz] = bjW(p, 0, 0.15), [px, pz] = bjW(p, dx * 1.02 + dz * 0.07, dz * 1.02 - dx * 0.07), [hx, hz] = bjW(p, dx * 1.4, dz * 1.4);
+    if (ch.st === "lost") {
+      const k = Math.min(1, (now - ch.t - 0.8) / 0.6);
+      if (k > 0) {
+        ch.g.position.set(bx + (rx - bx) * k, y0, bz + (rz - bz) * k);
+        reach = reach || ch.g.position;
+      }
+      if (k >= 1) ch.g.visible = false;
+    } else if (ch.pay) {
+      const k = Math.min(1, Math.max(0, (now - ch.t) / 0.6));
+      ch.pay.position.set(rx + (px - rx) * k, y0, rz + (pz - rz) * k);
+      if (k < 1) reach = reach || ch.pay.position;
+    }
+    if (!s || !s.bet) {
+      if (ch.st !== "back") {
+        ch.st = "back";
+        ch.t = now;
+      }
+      const k = Math.min(1, (now - ch.t) / 0.5);
+      for (const g of [ch.g, ch.pay]) if (g) {
+        g.position.x += (hx - g.position.x) * k;
+        g.position.z += (hz - g.position.z) * k;
+      }
+      if (k >= 1) {
+        for (const g of [ch.g, ch.pay]) if (g) scene.remove(g);
+        D.chips[i] = null;
+      }
+    }
+  });
+  if (!V3) for (let i = 0; i < D.chips.length; i++) if (D.chips[i]) {
+    for (const g of [D.chips[i].g, D.chips[i].pay]) if (g) scene.remove(g);
+    D.chips[i] = null;
+  }
+  /* the dealer's arms: reach to whatever's moving, otherwise hands resting on the edge of the table */
+  const dg = D.d.g;
+  dg.updateMatrixWorld(true);
+  if (reach) {
+    _bjV.copy(reach);
+    dg.worldToLocal(_bjV);
+    _bjV.z = Math.min(0.62, _bjV.z);
+    _bjV.y = Math.max(-0.75, Math.min(-0.45, _bjV.y + 0.05));
+    D.reach = D.reach || new THREE76.Vector3(-0.22, -0.68, 0.3);
+    D.reach.lerp(_bjV, Math.min(1, dt * 12));
+  } else if (D.reach) {
+    D.reach.lerp(_bjV.set(-0.22, -0.68, 0.3), Math.min(1, dt * 6));
+  }
+  _bjA[0].copy(D.reach || _bjV.set(-0.22, -0.68, 0.3));
+  _bjA[1].set(0.22, -0.68, 0.3 + Math.sin(now * 0.7) * 0.01);
+  D.d.walk(0, 0);
+  D.d.setArms(_bjA);
+}
+/* ---- seated: the camera looks over the table, and the buttons are on screen (VR keeps the phone) ---- */
+var bjUi = { el: null, chip: 100, sig: "", cam: null };
+function bjUiStep() {
+  const on = !!(bjMe && foot && !vr.presenting && !paused);
+  if (!on) {
+    if (bjUi.el) bjUi.el.style.display = "none";
+    if (bjUi.cam) {
+      footCam.pitch = bjUi.cam.pitch;
+      footCam.dist = bjUi.cam.dist;
+      bjUi.cam = null;
+    }
+    return;
+  }
+  const p = bjMe.p, C2 = p.casino;
+  if (!bjUi.cam) bjUi.cam = { pitch: footCam.pitch, dist: footCam.dist };
+  footCam.yaw = Math.atan2(C2.bj.x - foot.x, C2.bj.z - foot.z);
+  footCam.pitch = 0.72;
+  footCam.dist = 2.3;
+  foot.yaw = foot.body = footCam.yaw;
+  if (!bjUi.el) {
+    const U3 = bjUi.el = document.createElement("div");
+    U3.style.cssText = "position:fixed;left:0;right:0;bottom:14px;z-index:55;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;font:700 13px system-ui;color:#fff";
+    U3.innerHTML = '<div data-bj="info" style="background:rgba(8,40,22,.88);border:2px solid #f3d37a;border-radius:14px;padding:8px 14px;text-align:center;min-width:240px;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.45)"></div><div data-bj="row" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:auto"></div>';
+    U3.addEventListener("pointerdown", (e) => e.stopPropagation());
+    U3.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("[data-a]");
+      if (!b) return;
+      const a = b.dataset.a;
+      try {
+        Audio2.click();
+      } catch {
+      }
+      if (a.startsWith("chip:")) bjUi.chip = +a.slice(5);
+      else if (a === "bet") {
+        if (wallet() < bjUi.chip) return hudMsg("YOU HAVEN'T GOT THAT MUCH", 1400);
+        bjSend("bet", bjUi.chip);
+        try {
+          casFx("chips", 0.9, 2);
+        } catch {
+        }
+      } else if (a === "double") {
+        const V3 = bjViews.get(bjMe.key), me = V3 && V3.seats.find((s) => s && s.id === bjId());
+        if (me && wallet() < me.bet) return hudMsg("CAN'T COVER THE DOUBLE", 1400);
+        bjSend("double");
+      } else if (a === "leave") {
+        bjLeave();
+        return;
+      } else bjSend(a);
+      bjUi.sig = "";
     });
-    lay(V3.dealer, -0.08, 0.5);
-    V3.seats.forEach((s, i) => {
-      if (!s || !s.hand.length) return;
-      const an = Math.PI * (0.2 + i * 0.2);
-      lay(s.hand, -Math.cos(an) * 0.88 - 0.04, Math.sin(an) * 0.88);
-    });
-    scene.add(g);
-    C2.cards = g;
+    document.body.appendChild(U3);
+  }
+  bjUi.el.style.display = "flex";
+  const V3 = bjViews.get(bjMe.key), id = bjId(), mi = V3 ? V3.seats.findIndex((s) => s && s.id === id) : -1, me = mi >= 0 ? V3.seats[mi] : null;
+  const B2 = (a, t2, bg, on2 = true) => `<button data-a="${a}" ${on2 ? "" : "disabled"} style="min-width:${a.startsWith("chip") ? 58 : 96}px;height:${a.startsWith("chip") ? 46 : 58}px;border-radius:16px;border:2px solid ${bjUi.chip === +a.slice(5) && a.startsWith("chip") ? "#f3d37a" : "rgba(255,255,255,.3)"};background:${bg};color:#fff;font:900 ${a.startsWith("chip") ? 14 : 17}px system-ui;opacity:${on2 ? 1 : 0.45}">${t2}</button>`;
+  let info = "", row = "";
+  const dv = V3 && V3.dealer.length ? handVal(V3.dealer.filter((c) => !c.hidden)) : null;
+  if (!V3 || !me) info = "🃏 Taking a seat…";
+  else {
+    const ph = V3.phase, mv = me.hand.length ? handVal(me.hand) : null;
+    info = `<div style="color:#f3d37a;font-weight:900">🃏 BLACKJACK · ${ph === "idle" ? "place a bet" : ph === "bet" ? `bets close in ${V3.t}s` : ph === "play" ? V3.turn === mi ? `your turn · ${V3.t}s` : `${(V3.seats[V3.turn] || {}).name || ""}'s turn` : ph === "dealer" ? "dealer plays" : "paying out"}</div>` + `<div>Dealer ${dv == null ? "–" : dv} · You ${mv == null ? "–" : mv}${me.bet ? ` · bet $${me.bet.toLocaleString()}` : ""}</div>` + (ph === "pay" && me.res ? `<div style="font:900 16px system-ui;color:${me.win > me.bet ? "#7dffb0" : me.win === me.bet ? "#fff" : "#ff8a8a"}">${me.res}${me.win > me.bet ? ` +$${(me.win - me.bet).toLocaleString()}` : ""}</div>` : "");
+    if ((ph === "idle" || ph === "bet") && !me.bet) row = [100, 500, 1e3, 5e3].map((v) => B2("chip:" + v, "$" + (v >= 1e3 ? v / 1e3 + "k" : v), (BJ_CHIP_COLS.find(([q]) => v >= q) || [0, "#c8253a"])[1])).join("") + B2("bet", `BET $${bjUi.chip.toLocaleString()}`, "#c8253a");
+    else if (ph === "play" && V3.turn === mi) row = B2("hit", "HIT", "#2f6fd1") + B2("stand", "STAND", "#c8253a") + B2("double", "DOUBLE", "#7a4fd1", me.hand.length === 2);
+  }
+  row += B2("leave", "LEAVE", "#3a3f4a");
+  const sig = info + row;
+  if (sig !== bjUi.sig) {
+    bjUi.sig = sig;
+    bjUi.el.querySelector('[data-bj="info"]').innerHTML = info;
+    bjUi.el.querySelector('[data-bj="row"]').innerHTML = row;
   }
 }
 var BONG_KEY = "osm.bong.v1";
