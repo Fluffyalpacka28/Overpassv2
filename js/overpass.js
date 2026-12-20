@@ -49004,7 +49004,7 @@ var OPEN_RELAY = [
   { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
 ];
 var PREFIX = "osmracer-";
-var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "ds", "pm", "mm", "wh"];
+var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "ds", "pm", "mm", "wh", ...Array.from({ length: 16 }, (_, i) => "pf" + i)];
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 20, 400);
@@ -49508,7 +49508,7 @@ var Net = class {
     }
     if (d.t !== "ac" || typeof d.d !== "string") return;
     const n = Math.min(1e3, d.n | 0), pk = key2 + "|" + d.h;
-    if (n < 1 || (d.k === "wo" || d.k === "wi") && n > 40) return;
+    if (n < 1 || (d.k === "wo" || d.k === "wi" || /^pf\d+$/.test(d.k)) && n > 48) return;
     let pt = this.partial.get(pk);
     if (!pt) {
       pt = { n, got: 0, parts: new Array(n), o, k: d.k, h: String(d.h), from };
@@ -63164,7 +63164,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20e";
+var GAME_VER = "2026.12.20f";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -83340,6 +83340,10 @@ function shopOpen() {
     if (tvHere()) return tvPower();
     if (showerNear()) return showerToggle();
     if (bongHere()) return bongHit();
+    {
+      const pf = picHere();
+      if (pf) return picChoose(pf);
+    }
     if (closetFirst()) return closetOpen();
     if (bedHere()) return sleepStart();
     if (seatHere()) return sitStart();
@@ -83573,7 +83577,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = (foot && jobIcon()) || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casinoSpot() ? CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -83594,7 +83598,7 @@ function foodStep(dt) {
           bb.style.border = "";
           bb.style.boxShadow = "";
         }
-        bb.setAttribute("aria-label", t2 ? "Buy something" : aa && a === aa.ic ? aa.label : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", t2 ? "Buy something" : aa && a === aa.ic ? aa.label : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🖼️" ? "Put a photo in this frame" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -93658,6 +93662,48 @@ function pcOpen() {
   return true;
 }
 var pcScr = null;
+/* the laser mouse: a ray from your right controller (or hand) onto the screen; trigger or pinch to click */
+var pcLz = { line: null, dot: null, o: null, d: null, q: null };
+function pcLaserAim() {
+  if (!pcScr || !vr.presenting) return null;
+  for (const h of vr.hands || []) {
+    if (!h.src || h.phone || h.knob || h.src.handedness !== "right") continue;
+    const o = pcLz.o || (pcLz.o = new THREE76.Vector3()), d = pcLz.d || (pcLz.d = new THREE76.Vector3()), q = pcLz.q || (pcLz.q = new THREE76.Quaternion());
+    h.grip.getWorldPosition(o);
+    h.grip.getWorldQuaternion(q);
+    d.set(0, 0, -1).applyQuaternion(q);
+    const lo = pcScr.worldToLocal(o.clone()), le = pcScr.worldToLocal(o.clone().add(d)), ld = le.sub(lo);
+    if (lo.z <= 0.02 || ld.z >= -1e-4) continue;
+    const t2 = -lo.z / ld.z, hx = lo.x + ld.x * t2, hy = lo.y + ld.y * t2;
+    if (Math.abs(hx) > 0.55 || Math.abs(hy) > 0.55) continue;
+    const gp = h.src.gamepad, pull = h.tracked ? (h.pinch || 0) > (pcDown ? 0.6 : 0.85) : !!(gp && gp.buttons[0] && gp.buttons[0].value > (pcDown ? 0.35 : 0.6));
+    const l = { x: Math.max(-0.5, Math.min(0.5, hx)), y: Math.max(-0.5, Math.min(0.5, hy)), z: 0 };
+    return { h, l, pull, from: o.clone(), at: pcScr.localToWorld(new THREE76.Vector3(l.x, l.y, 3e-3)) };
+  }
+  return null;
+}
+function pcLaserShow(L) {
+  W2.pcLaser = !!L;
+  if (!L && !pcLz.line) return;
+  if (!pcLz.line) {
+    const lg = new THREE76.BufferGeometry();
+    lg.setAttribute("position", new THREE76.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3));
+    pcLz.line = new THREE76.Line(lg, new THREE76.LineBasicMaterial({ color: "#5ee0ff", transparent: true, opacity: 0.75, depthTest: false }));
+    pcLz.line.renderOrder = 11;
+    pcLz.line.frustumCulled = false;
+    pcLz.dot = new THREE76.Mesh(new THREE76.SphereGeometry(6e-3, 10, 8), new THREE76.MeshBasicMaterial({ color: "#ffffff", depthTest: false, toneMapped: false }));
+    pcLz.dot.renderOrder = 12;
+    scene.add(pcLz.line, pcLz.dot);
+  }
+  pcLz.line.visible = pcLz.dot.visible = !!L;
+  if (!L) return;
+  const P = pcLz.line.geometry.attributes.position;
+  P.setXYZ(0, L.from.x, L.from.y, L.from.z);
+  P.setXYZ(1, L.at.x, L.at.y, L.at.z);
+  P.needsUpdate = true;
+  pcLz.dot.position.copy(L.at);
+  pcLz.dot.material.color.set(L.pull ? "#5ee0ff" : "#ffffff");
+}
 var pcWas = false;
 var pcDown = false;
 function pcVRStep(dt, vrOn) {
@@ -93667,6 +93713,7 @@ function pcVRStep(dt, vrOn) {
     else pcOS.update(dt);
   }
   if (!pc) {
+    if (W2.pcLaser) pcLaserShow(null);
     if (pcScr) pcScr.visible = false;
     if (pcWas) {
       pcWas = false;
@@ -93696,7 +93743,7 @@ function pcVRStep(dt, vrOn) {
       vr.pulse(0.3, 30);
     } catch {
     }
-    hudMsg("🖥️ YOUR COMPUTER · TOUCH THE SCREEN", 2e3);
+    hudMsg("🖥️ YOUR COMPUTER · TOUCH THE SCREEN OR POINT AT IT AND PULL THE TRIGGER", 2400);
   }
   let best = null;
   const v = new THREE76.Vector3();
@@ -93707,7 +93754,10 @@ function pcVRStep(dt, vrOn) {
     if (Math.abs(l.x) > 0.56 || Math.abs(l.y) > 0.56 || l.z > 0.08 || l.z < -0.05) continue;
     if (!best || l.z < best.l.z) best = { h, l };
   }
-  if (!best) {
+  let laser = null;
+  if (!best) laser = pcLaserAim();
+  pcLaserShow(laser);
+  if (!best && !laser) {
     pcOS.cursor = null;
     if (pcDown) {
       pcDown = false;
@@ -93716,7 +93766,8 @@ function pcVRStep(dt, vrOn) {
     pcOS.update(dt);
     return true;
   }
-  const x = (best.l.x + 0.5) * pcOS.W, y = (0.5 - best.l.y) * pcOS.H, pressed = pcDown ? best.l.z < 0.025 : best.l.z < 0.012;
+  if (laser) best = { h: laser.h, l: laser.l };
+  const x = (best.l.x + 0.5) * pcOS.W, y = (0.5 - best.l.y) * pcOS.H, pressed = laser ? laser.pull : pcDown ? best.l.z < 0.025 : best.l.z < 0.012;
   pcOS.cursor = { x, y, down: pressed };
   if (pressed && !pcDown) {
     pcOS.down(x, y);
@@ -93844,6 +93895,14 @@ function phoneStep(dt) {
     if (!W2.vrPtErr) {
       W2.vrPtErr = 1;
       console.warn("[overpass] vr point", e);
+    }
+  }
+  try {
+    picStep(dt);
+  } catch (e) {
+    if (!W2.picErr) {
+      W2.picErr = 1;
+      console.warn("[overpass] photos", e);
     }
   }
   try {
@@ -95679,6 +95738,308 @@ function swingsIdle(dt) {
     S2.g.rotation.x += S2.v * dt;
   }
 }
+/* ---------- your own photos in the picture frames around your houses. Walk up to a frame and tap 🖼️ to put a photo in it
+   (or change / take it out). Your friends see them in multiplayer: they go over the same channel as your garage wall
+   pictures. In VR, point at a frame and pull the trigger to flip through the photos you've put up ---------- */
+var PIC_SLOTS = Array.from({ length: 16 }, (_, i) => "pf" + i);
+var pics = { mine: {}, gal: [], loaded: false, t: 0, spots: [], meshes: /* @__PURE__ */ new Map(), tex: /* @__PURE__ */ new Map(), file: null, pick: null, ui: null };
+/* where the frames are in a house (house-local): the bed's headboard picture, then the two on the living room walls */
+function housePicLocal(L) {
+  const out = [];
+  if (!L) return out;
+  const { x0, x1, z0, z1, fy, wt } = L, F0 = fy;
+  for (const p of L.props) if (p.k === "bed") {
+    const { x0: a0, x1: a1, z0: b0, z1: b1, y0 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, cy = y0 + 1.55;
+    if (p.head === "side") out.push({ x: a1 - 0.034, y: cy, z: mz, ry: -Math.PI / 2, w: 0.8, h: 0.5, fl: y0 });
+    else if (p.head === "front") out.push({ x: mx, y: cy, z: b1 - 0.034, ry: Math.PI, w: 0.8, h: 0.5, fl: y0 });
+    else out.push({ x: mx, y: cy, z: b0 + 0.034, ry: 0, w: 0.8, h: 0.5, fl: y0 });
+  }
+  if (L.hs === 1) {
+    const pz = z0 + 4.2;
+    out.push({ x: x1 - 1.6, y: F0 + 1.55, z: pz + 0.12 + 0.043, ry: 0, w: 0.9, h: 0.55, fl: F0 });
+    out.push({ x: x0 + 3.3, y: F0 + 1.5, z: pz + 0.12 + 0.043, ry: 0, w: 0.4, h: 0.4, fl: F0 });
+  } else {
+    out.push({ x: x0 + wt + 0.043, y: F0 + 1.7, z: z0 + 4.1, ry: Math.PI / 2, w: 1, h: 0.65, fl: F0 });
+    out.push({ x: x1 - wt - 0.041, y: F0 + 1.6, z: z1 - 1.4, ry: -Math.PI / 2, w: 0.5, h: 0.7, fl: F0 });
+  }
+  return out;
+}
+/* every frame in your houses and your friends', in the world */
+function picSpotsAll() {
+  const out = [];
+  if (!garage || !garage.objs) return out;
+  for (const o of garage.objs.values()) {
+    if (!o.rec || !o.rec.h) continue;
+    let L = null;
+    try {
+      L = houseLayout(o.rec);
+    } catch {
+    }
+    housePicLocal(L).forEach((q, f) => {
+      const [x, z] = garage.toWorld(o, q.x, q.z), yaw = o.yaw + q.ry;
+      out.push({ key: o.key + ":" + f, own: !!o.own, g: String(o.rec.i || ""), owner: o.own ? null : o.rec.o, f, x, z, y: o.y + q.y, floor: o.y + q.fl, yaw, nx: Math.sin(yaw), nz: Math.cos(yaw), w: q.w, h: q.h });
+    });
+  }
+  return out;
+}
+var picOk = (a) => a && typeof a.data === "string" && a.data.length < 7e5 && /^data:image\/(jpeg|png|webp);base64,/.test(a.data) && a.m && typeof a.m === "object";
+/* which photo is in this frame (mine from this device, a friend's from the asset channel) */
+function picFor(s2) {
+  for (const k of PIC_SLOTS) {
+    const a = s2.own ? pics.mine[k] : net.assets && net.assets.get(s2.owner + "|" + k);
+    if (picOk(a) && String(a.m.g) === s2.g && +a.m.f === s2.f) return { k, a };
+  }
+  return null;
+}
+async function picLoad() {
+  if (pics.loaded) return;
+  pics.loaded = true;
+  try {
+    const g = await idbGet("pic:gal");
+    if (Array.isArray(g)) pics.gal = g.filter((d) => typeof d === "string" && d.startsWith("data:image/")).slice(-12);
+  } catch {
+  }
+  for (const k of PIC_SLOTS) try {
+    const a = await idbGet("pic:" + k);
+    if (picOk(a)) {
+      pics.mine[k] = a;
+      net.setAsset(k, a);
+      picGalAdd(a.data, true);
+    }
+  } catch {
+  }
+  pics.t = 0;
+}
+/* every photo you've uploaded stays in your gallery (the last 12), so VR can flip through them even after one comes down */
+function picGalAdd(data, quiet) {
+  if (pics.gal.includes(data)) return;
+  pics.gal.push(data);
+  while (pics.gal.length > 12) pics.gal.shift();
+  if (!quiet) try {
+    idbSet("pic:gal", pics.gal);
+  } catch {
+  }
+}
+function picSave(k, a) {
+  pics.mine[k] = a || null;
+  try {
+    idbSet("pic:" + k, a || null);
+  } catch {
+  }
+  try {
+    net.setAsset(k, a || null);
+  } catch {
+  }
+  pics.t = 0;
+}
+/* put image data (a data: URL) in a frame: reuse the frame's slot, else an empty one, else the oldest */
+function picPut(s2, data) {
+  let k = (picFor(s2) || {}).k;
+  if (!k) k = PIC_SLOTS.find((q) => !pics.mine[q]);
+  if (!k) k = PIC_SLOTS.slice().sort((a, b) => (pics.mine[a].m.t || 0) - (pics.mine[b].m.t || 0))[0];
+  picSave(k, { h: hashStr(data + "|" + s2.g + "|" + s2.f), m: { g: s2.g, f: s2.f, t: Date.now() }, data });
+}
+function picClear(s2) {
+  const c = picFor(s2);
+  if (c) picSave(c.k, null);
+}
+/* photos keep their shape (no squashing): biggest side 768px, as a JPEG small enough to send to your friends */
+function picEncode(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let out = "";
+      for (const [mx, q] of [[768, 0.82], [640, 0.72], [512, 0.65]]) {
+        const k = Math.min(1, mx / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL("image/jpeg", q);
+        if (out.length < 6e5) break;
+      }
+      res(out);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      rej(new Error("Couldn't read that picture"));
+    };
+    img.src = url;
+  });
+}
+function picPickFile(s2) {
+  if (!pics.file) {
+    const f = document.createElement("input");
+    f.type = "file";
+    f.accept = "image/*";
+    f.hidden = true;
+    document.body.appendChild(f);
+    f.addEventListener("change", async () => {
+      const file = f.files[0], s3 = pics.pick;
+      f.value = "";
+      if (!file || !s3) return;
+      try {
+        const data = await picEncode(file);
+        picGalAdd(data);
+        picPut(s3, data);
+        try {
+          Audio2.chime(4);
+        } catch {
+        }
+        toast(net.active ? "🖼️ Photo's up · your friends can see it too" : "🖼️ Photo's up on the wall");
+      } catch (e) {
+        toast(String(e && e.message || e));
+      }
+    });
+    pics.file = f;
+  }
+  pics.pick = s2;
+  pics.file.click();
+}
+function picMenuClose() {
+  if (pics.ui) pics.ui.style.display = "none";
+}
+/* tap 🖼️ at a frame: empty, straight to choosing a photo; with one in already, change it or take it out */
+function picChoose(s2) {
+  if (!s2) return false;
+  if (vr.presenting) return picCycle(s2), true;
+  if (!pics.ui) {
+    const U3 = pics.ui = document.createElement("div");
+    U3.style.cssText = "position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:60;display:flex;width:max-content;max-width:94vw;gap:8px;padding:10px;border-radius:16px;background:rgba(12,16,24,.9);box-shadow:0 8px 30px rgba(0,0,0,.5);font:700 14px system-ui;color:#fff";
+    const b = (t2, col3, fn) => {
+      const e = document.createElement("button");
+      e.textContent = t2;
+      e.style.cssText = `border:0;border-radius:12px;padding:12px 14px;font:800 14px system-ui;color:#fff;background:${col3};cursor:pointer;white-space:nowrap`;
+      e.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        picMenuClose();
+        fn();
+      });
+      U3.appendChild(e);
+      return e;
+    };
+    pics.uiPick = b("🖼️ Choose a photo", "#2f7de1", () => picPickFile(pics.menuFor));
+    pics.uiOut = b("Take it out", "#7a3550", () => {
+      picClear(pics.menuFor);
+      toast("🖼️ Photo taken down");
+    });
+    b("Cancel", "#3a3f4a", () => {
+    });
+    document.body.appendChild(U3);
+  }
+  pics.menuFor = s2;
+  const has = !!picFor(s2);
+  pics.uiPick.textContent = has ? "🖼️ Change photo" : "🖼️ Choose a photo";
+  pics.uiOut.hidden = !has;
+  pics.ui.style.display = "flex";
+  return true;
+}
+/* VR: flip through the photos you've put up anywhere (and back to the painting) */
+function picCycle(s2) {
+  const list = pics.gal;
+  if (!list.length) {
+    hudMsg("🖼️ PUT PHOTOS UP FROM YOUR PHONE OR COMPUTER · WALK UP TO A FRAME AND TAP 🖼️", 3200);
+    return;
+  }
+  const cur = picFor(s2), i = cur ? list.indexOf(cur.a.data) : -1, nx = i + 1;
+  if (nx >= list.length) {
+    picClear(s2);
+    hudMsg("🖼️ BACK TO THE PAINTING", 1200);
+  } else {
+    picPut(s2, list[nx]);
+    hudMsg(`🖼️ PHOTO ${nx + 1} OF ${list.length}`, 1000);
+  }
+}
+/* standing at one of your frames, looking at it */
+function picHere() {
+  if (!foot || foot.anim || foot.room || W2.sitP || !pics.spots.length) return null;
+  const h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h);
+  let best = null, bd = 1.7;
+  for (const s2 of pics.spots) {
+    if (!s2.own || Math.abs(foot.y - s2.floor) > 1.2) continue;
+    const dx = foot.x - s2.x, dz = foot.z - s2.z, d = Math.hypot(dx, dz);
+    if (d > bd || dx * s2.nx + dz * s2.nz < 0.15) continue;
+    if ((-dx * fx - dz * fz) / (d || 1) < 0.55) continue;
+    bd = d;
+    best = s2;
+  }
+  return best;
+}
+function picTexture(a) {
+  let T3 = pics.tex.get(a.h);
+  if (T3) return T3;
+  T3 = { tex: new THREE76.Texture(), ar: 1, ready: false, users: 0 };
+  T3.tex.colorSpace = THREE76.SRGBColorSpace;
+  T3.tex.anisotropy = 4;
+  const img = new Image();
+  img.onload = () => {
+    T3.tex.image = img;
+    T3.tex.needsUpdate = true;
+    T3.ar = img.width / img.height || 1;
+    T3.ready = true;
+    pics.t = 0;
+  };
+  img.src = a.data;
+  pics.tex.set(a.h, T3);
+  return T3;
+}
+function picDrop(key2) {
+  const M5 = pics.meshes.get(key2);
+  if (!M5) return;
+  scene.remove(M5.mesh);
+  M5.mesh.material.map && M5.mesh.material.map.dispose();
+  M5.mesh.material.dispose();
+  pics.meshes.delete(key2);
+}
+function picStep(dt) {
+  if (!garage || mode !== "world") {
+    if (pics.meshes.size) for (const k of [...pics.meshes.keys()]) picDrop(k);
+    return;
+  }
+  if (!pics.loaded) picLoad();
+  if ((pics.t -= dt) > 0) return;
+  pics.t = 1;
+  if (pics.ui && pics.ui.style.display !== "none" && pics.menuFor && (!foot || Math.hypot(foot.x - pics.menuFor.x, foot.z - pics.menuFor.z) > 3)) picMenuClose();
+  const here = foot || player;
+  pics.spots = picSpotsAll().filter((s2) => Math.abs(s2.x - here.x) < 60 && Math.abs(s2.z - here.z) < 60);
+  const live = /* @__PURE__ */ new Set(), used = /* @__PURE__ */ new Set();
+  for (const s2 of pics.spots) {
+    const c = picFor(s2);
+    if (!c) continue;
+    const T3 = picTexture(c.a);
+    used.add(c.a.h);
+    if (!T3.ready) continue;
+    live.add(s2.key);
+    let M5 = pics.meshes.get(s2.key);
+    if (M5 && M5.h !== c.a.h) {
+      picDrop(s2.key);
+      M5 = null;
+    }
+    if (!M5) {
+      const tx2 = T3.tex.clone(), fa = s2.w / s2.h;
+      tx2.needsUpdate = true;
+      if (T3.ar > fa) {
+        tx2.repeat.set(fa / T3.ar, 1);
+        tx2.offset.set((1 - fa / T3.ar) / 2, 0);
+      } else {
+        tx2.repeat.set(1, T3.ar / fa);
+        tx2.offset.set(0, (1 - T3.ar / fa) / 2);
+      }
+      const mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(s2.w, s2.h), new THREE76.MeshStandardMaterial({ map: tx2, roughness: 0.55, metalness: 0 }));
+      mesh.name = "photo";
+      scene.add(mesh);
+      M5 = { mesh, h: c.a.h };
+      pics.meshes.set(s2.key, M5);
+    }
+    M5.mesh.position.set(s2.x, s2.y, s2.z);
+    M5.mesh.rotation.set(0, s2.yaw, 0);
+  }
+  for (const k of [...pics.meshes.keys()]) if (!live.has(k)) picDrop(k);
+  for (const [h, T3] of pics.tex) if (!used.has(h)) {
+    T3.tex.dispose();
+    pics.tex.delete(h);
+  }
+}
 /* ---------- VR: point at things to use them. Aim the right controller (or your right hand) at a chair or sofa, the TV, the
    bong, the Hbox or your computer: it lights up with a ring, a beam and a label; pull the trigger (or pinch) to use it. You
    step over to it if you need to. Off while you're holding a gun, food or the phone ---------- */
@@ -95759,7 +96120,7 @@ function vrPointTargets() {
     showerToggle();
   } });
   try {
-    for (const s2 of garage.pcSpots()) if (Math.hypot(s2.x - fx, s2.z - fz) < 3.5 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(0.3, s2.w * 0.6), label: "🖥️ USE THE COMPUTER", use: () => {
+    for (const s2 of garage.pcSpots()) if (Math.hypot(s2.x - fx, s2.z - fz) < 10 && Math.abs(s2.floor - fy) < 1.4 && !pcHere()) out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(0.3, s2.w * 0.6), label: "🖥️ USE THE COMPUTER", use: () => {
       W2.sitP = null;
       foot.x = s2.sx;
       foot.z = s2.sz;
@@ -95769,10 +96130,55 @@ function vrPointTargets() {
     } });
   } catch {
   }
+  /* photo frames in your houses: flip through your photos */
+  for (const s2 of pics.spots) if (s2.own && Math.hypot(s2.x - fx, s2.z - fz) < 10 && Math.abs(s2.floor - fy) < 1.4) out.push({ x: s2.x, y: s2.y, z: s2.z, r: Math.max(0.25, Math.max(s2.w, s2.h) * 0.5), label: picFor(s2) ? "🖼️ NEXT PHOTO" : "🖼️ PUT A PHOTO HERE", use: () => picCycle(s2) });
+  /* your bed: walk over and sleep */
+  try {
+    for (const o of garage.objs.values()) {
+      if (!o.own || !o.rec.h || Math.abs(o.x - fx) > 30 || Math.abs(o.z - fz) > 30) continue;
+      for (const b of houseLayout(o.rec).props) {
+        if (b.k !== "bed" || Math.abs(o.y + b.y0 - fy) > 1.4) continue;
+        const [x, z] = garage.toWorld(o, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+        if (Math.hypot(x - fx, z - fz) < 10) out.push({ x, y: o.y + b.y1 + 0.1, z, r: 0.6, label: "🛏️ SLEEP", use: () => {
+          W2.sitP = null;
+          vrStandAt(x, z, o.y + b.y0, 1);
+          if (!sleepStart()) hudMsg("🛏️ GET A LITTLE CLOSER TO THE BED", 1400);
+        } });
+      }
+    }
+  } catch {
+  }
+  /* your mailbox (when there's post), dumpsters, and the casino games */
+  try {
+    for (const mb of garage.mailboxes()) if (Math.hypot(mb.x - fx, mb.z - fz) < 12 && Math.abs(mb.y - fy) < 2 && mailReady(mb.id).length) out.push({ x: mb.x, y: mb.y + 1.1, z: mb.z, r: 0.35, label: "📬 CHECK THE MAIL", use: () => {
+      vrStandAt(mb.x, mb.z, mb.y, 0.8);
+      mailOpen(mb);
+    } });
+  } catch {
+  }
+  for (const d of world.dumpsters || []) {
+    if (Math.abs(d.x - fx) > 12 || Math.abs(d.z - fz) > 12) continue;
+    out.push({ x: d.x, y: (d.y ?? fy) + 1.1, z: d.z, r: 0.8, label: "🗑️ RUMMAGE IN THE DUMPSTER", use: () => {
+      W2.sitP = null;
+      foot.x = d.x + Math.sin(d.yaw) * 1.05;
+      foot.z = d.z + Math.cos(d.yaw) * 1.05;
+      foot.body = foot.yaw = Math.atan2(d.x - foot.x, d.z - foot.z);
+      dumpStart(d);
+    } });
+  }
+  try {
+    const cp = casinoIn();
+    if (cp) for (const g of cp.casino.games) if (Math.hypot(g.x - fx, g.z - fz) < 12) out.push({ x: g.x, y: fy + 1.1, z: g.z, r: 0.5, label: `${CAS_ICON[g.k]} ${CAS_NAME[g.k].toUpperCase()}`, use: () => {
+      W2.sitP = null;
+      vrStandAt(g.x, g.z, fy, 0.9);
+      casinoPlay(g.k);
+    } });
+  } catch {
+  }
   return out;
 }
 function vrPointStep(dt) {
-  const on = vr.presenting && foot && mode === "world" && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
+  const on = vr.presenting && foot && mode === "world" && !W2.pcLaser && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
   const h = on ? vr.hands.find((x) => x.src && x.src.handedness === "right") : null;
   let hit = null;
   if (h) {
