@@ -29791,7 +29791,7 @@ var GarageSystem = class {
       const L = houseLayout(o.rec);
       /* bedroom TVs */
       for (const c of L ? L.props.filter((b) => b.k === "btv") : []) {
-        const ax = c.axis === "x", fz = c.face > 0 ? c.z1 + 3e-3 : c.z0 - 3e-3, fx = c.face > 0 ? c.x1 + 3e-3 : c.x0 - 3e-3;
+        const ax = c.axis === "x", fz = c.face > 0 ? c.z1 + 7e-3 : c.z0 - 7e-3, fx = c.face > 0 ? c.x1 + 7e-3 : c.x0 - 7e-3;
         const [x, z] = ax ? this.toWorld(o, fx, (c.z0 + c.z1) / 2) : this.toWorld(o, (c.x0 + c.x1) / 2, fz);
         out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":b" + c.x0.toFixed(1) + c.z0.toFixed(1), x, z, y: o.y + (c.y0 + c.y1) / 2, fy: o.y + (c.bot ?? houseFloorUnder(L, c.y0)), w: (ax ? c.z1 - c.z0 : c.x1 - c.x0) - 0.08, h: c.y1 - c.y0 - 0.08, yaw: o.yaw + (ax ? c.face > 0 ? Math.PI / 2 : -Math.PI / 2 : c.face > 0 ? 0 : Math.PI), own: o.own });
       }
@@ -63186,7 +63186,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20g";
+var GAME_VER = "2026.12.20h";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
