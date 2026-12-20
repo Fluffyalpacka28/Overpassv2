@@ -41206,7 +41206,22 @@ var World = class {
         let poly, standalone = false;
         const h = p0.kind === "bar" ? 6 : p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
-        else {
+        /* a bar inside something bigger (a casino, hotel, mall, stadium) or sharing its building with another place: it doesn't
+           take the building over, it gets its own little pub on open ground next door */
+        if (bw && p0.kind === "bar") {
+          let ar = 0;
+          for (let i = 0; i < poly.length; i++) {
+            const a = poly[i], b = poly[(i + 1) % poly.length];
+            ar += a[0] * b[1] - b[0] * a[1];
+          }
+          ar = Math.abs(ar) / 2;
+          const shared = (ways.pois || []).some((q) => q !== p0 && q.kind !== "bar" && q.kind && pip3(q.lat, q.lon, bw.geom)) || /casino|hotel|stadium|arena|mall|resort|hospital|school|university|airport/i.test((bw.tags.name || "") + " " + (bw.tags.building || "") + " " + (bw.tags.amenity || "") + " " + (bw.tags.tourism || "") + " " + (bw.tags.leisure || ""));
+          if (ar > 650 || shared) {
+            bw = null;
+            poly = null;
+          }
+        }
+        if (!bw) {
           /* not inside a mapped building: find open ground nearby for a small one of its own (never on a road or the tracks) */
           const spot = this.freeLot(x, z, h);
           if (!spot) continue;
@@ -63379,7 +63394,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20j";
+var GAME_VER = "2026.12.20k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
