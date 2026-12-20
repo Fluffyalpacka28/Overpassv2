@@ -62984,7 +62984,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20a";
+var GAME_VER = "2026.12.20b";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -64472,6 +64472,7 @@ function makeRiderCar(kind, col3) {
 function riderKnock(a, closing, mine = true) {
   if (a.fallen) return;
   const car = a.car, side = Math.random() < 0.5 ? -1 : 1;
+  a.ownerDown = true;
   a.fallen = { t: 0, vx: (player.vx || 0) * 0.55 + car.vx * 0.3, vz: (player.vz || 0) * 0.55 + car.vz * 0.3, side };
   a.speed = 0;
   /* whoever was riding comes off as a ragdoll */
@@ -70464,6 +70465,16 @@ W2.hitPend = /* @__PURE__ */ new Map();
 W2.hitT = 0;
 function shootNpc(a, dmg) {
   if (!a || a.blown) return;
+  /* shoot someone riding a bike or scooter and they come off it, for good: the bike's left there for the taking */
+  if (a.rider && !a.fallen) {
+    try {
+      riderKnock(a, 8);
+      police.crime("shotCar");
+    } catch {
+    }
+    W2.hitMark = 0.18;
+    return;
+  }
   if (!a.drug) npcHit(a, 3);
   a.hp = (a.hp ?? NPC_HP) - dmg;
   if (a.drug) vanHurt(a);
@@ -75815,11 +75826,13 @@ function stealCar(a) {
     Audio2.thud(0.3);
   } catch {
   }
-  try {
+  /* the owner only comes after you if they're still in a fit state to: knocked off their bike (or killed), they stay down */
+  if (!a.fallen && !a.ownerDown) try {
     spawnOwner(car.x + Math.cos(car.yaw) * 2.4, car.z - Math.sin(car.yaw) * 2.4, car.y || 0, player.mesh);
   } catch (e) {
     console.warn("[overpass] owner", e);
   }
+  else hudMsg("🏍️ ALL YOURS · ITS OWNER WON'T BE GETTING UP", 2200);
 }
 function dumpMesh(o) {
   try {
