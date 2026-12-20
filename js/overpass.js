@@ -62984,7 +62984,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.19u";
+var GAME_VER = "2026.12.20a";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -74990,7 +74990,9 @@ body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uied
   /* any menu or full-screen panel open: hide every on-screen button until it's closed. A panel only counts when it's really
      up: on screen, not see-through, and with buttons of its own showing (closed panels that just sit in the page invisible, or
      an empty wrapper, don't count) */
-  const MENUS = ["garageUI", "workshop", "closet", "airPanel", "atmUI", "bankUI", "blicks", "grocUi", "clothUi", "pumpUI", "caseStudio", "crackUi", "flightUi", "pocketPick", "pickUi", "hubPanel"];
+  /* (the gas pump panel isn't here: it's a little card that pops up while you're parked at a pump, and you still need the
+     driving controls to pull away) */
+  const MENUS = ["garageUI", "workshop", "closet", "airPanel", "atmUI", "bankUI", "blicks", "grocUi", "clothUi", "caseStudio", "crackUi", "flightUi", "pocketPick", "pickUi", "hubPanel"];
   const W0 = () => innerWidth * innerHeight;
   const onScreen = (e, frac) => {
     if (!e || e.hidden) return false;
