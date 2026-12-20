@@ -22173,6 +22173,154 @@ function applyPanel(ck, o) {
   m.position.set(b.x + (+o.x || 0), b.y + (+o.y || 0), b.z + (+o.z || 0));
   m.rotation.x = b.rx + (+o.tilt || 0) * Math.PI / 180;
 }
+/* ---------- VR: a real volume knob on the dash under the centre screen. Grab it (grip / make a fist) and twist your wrist,
+   or push it in with a fingertip to mute, like the knob in your car ---------- */
+var VK3_SWEEP = 270 * Math.PI / 180;
+function buildVolKnob3(group, D) {
+  const g = new THREE6.Group();
+  g.position.set(0, D.y - 0.185, D.z - 0.13);
+  g.rotation.order = "YXZ";
+  g.rotation.set(-0.12, Math.PI, 0);
+  group.add(g);
+  box3(g, 0.15, 0.075, 0.016, M("#0c0d10", { roughness: 0.35, metalness: 0.3 }), 0, 0, -8e-3);
+  const chrome = M("#c9ced8", { metalness: 0.85, roughness: 0.3 });
+  const bezel = new THREE6.Mesh(new THREE6.TorusGeometry(0.0255, 25e-4, 8, 32), chrome);
+  bezel.position.z = 1e-3;
+  g.add(bezel);
+  const leds = [], N3 = 15, ledGeo = new THREE6.CircleGeometry(19e-4, 8);
+  for (let i = 0; i < N3; i++) {
+    const a = -VK3_SWEEP / 2 + VK3_SWEEP * i / (N3 - 1), m = new THREE6.Mesh(ledGeo, new THREE6.MeshBasicMaterial({ color: "#20262a", toneMapped: false }));
+    m.position.set(0.0325 * Math.sin(a), 0.0325 * Math.cos(a), 1e-3);
+    g.add(m);
+    leds.push(m);
+  }
+  const knob = new THREE6.Group();
+  g.add(knob);
+  const body = new THREE6.Mesh(new THREE6.CylinderGeometry(0.021, 0.022, 0.024, 28), M("#24272e", { roughness: 0.55, metalness: 0.5 }));
+  body.rotation.x = Math.PI / 2;
+  body.position.z = 0.012;
+  knob.add(body);
+  const ribM = M("#15171c", { roughness: 0.7 });
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2, r = new THREE6.Mesh(new THREE6.BoxGeometry(2e-3, 22e-4, 0.02), ribM);
+    r.position.set(0.0215 * Math.sin(a), 0.0215 * Math.cos(a), 0.012);
+    r.rotation.z = -a;
+    knob.add(r);
+  }
+  const face = new THREE6.Mesh(new THREE6.CylinderGeometry(0.0185, 0.0185, 2e-3, 28), M("#3a3e48", { roughness: 0.35, metalness: 0.7 }));
+  face.rotation.x = Math.PI / 2;
+  face.position.z = 0.0245;
+  knob.add(face);
+  const ind = new THREE6.Mesh(new THREE6.BoxGeometry(28e-4, 0.011, 1.5e-3), new THREE6.MeshBasicMaterial({ color: "#f4f6fb", toneMapped: false }));
+  ind.position.set(0, 0.011, 0.026);
+  knob.add(ind);
+  try {
+    const lb = label("VOL", 0.026, 0.009, "#9aa3b2");
+    lb.position.set(0, -0.031, 1.5e-3);
+    g.add(lb);
+  } catch {
+  }
+  const centre = new THREE6.Object3D();
+  centre.position.z = 0.014;
+  g.add(centre);
+  return { g, knob, leds, centre, last: -1, push: 0, cd: 0, hand: null };
+}
+var _vkPalm = new THREE6.Vector3(), _vkP = new THREE6.Vector3(), _vkV = new THREE6.Vector3(), _vkQ = new THREE6.Quaternion(), _vkT = [new THREE6.Vector3(), new THREE6.Vector3()];
+function vk3Roll(h, K) {
+  let o = null;
+  if (h.tracked) {
+    const J = h.hand && h.hand.joints;
+    o = J && J.wrist && J.wrist.visible ? J.wrist : null;
+  } else o = h.grip;
+  if (!o) return null;
+  o.getWorldQuaternion(_vkQ);
+  _vkV.set(1, 0, 0).applyQuaternion(_vkQ);
+  K.g.getWorldQuaternion(_vkQ);
+  _vkV.applyQuaternion(_vkQ.invert());
+  if (Math.hypot(_vkV.x, _vkV.y) < 0.3) return null;
+  return Math.atan2(_vkV.y, _vkV.x);
+}
+function vk3Step(K, dt) {
+  if (!K || !radio) return;
+  K.cd = Math.max(0, K.cd - dt);
+  K.centre.getWorldPosition(_vkP);
+  if (K.hand && (!K.hand.src || !vr.squeezing(K.hand))) {
+    K.hand.knob = false;
+    K.hand = null;
+    try {
+      saveSettings();
+    } catch {
+    }
+  }
+  let pushing = false;
+  for (const h of vr.hands || []) {
+    if (!h.src || h.phone) continue;
+    const n = vr.tips ? vr.tips(h, _vkT) : 0;
+    let near = 1;
+    for (let i = 0; i < n; i++) near = Math.min(near, _vkT[i].distanceTo(_vkP));
+    if (!K.hand && near >= 0.055 && h.tracked && vr.palmPos) try {
+      vr.palmPos(h, _vkPalm);
+      near = Math.min(near, _vkPalm.distanceTo(_vkP) - 0.03);
+    } catch {
+    }
+    if (!K.hand && !h.grabbed && near < 0.055 && vr.squeezing(h)) {
+      const a = vk3Roll(h, K);
+      if (a != null) {
+        K.hand = h;
+        h.knob = true;
+        K.a = a;
+        K.step = Math.round(radio.vol * 20);
+        try {
+          vr.pulse(0.4, 25, h.src.handedness);
+        } catch {
+        }
+      }
+    }
+    if (K.hand === h) {
+      const a = vk3Roll(h, K);
+      if (a != null) {
+        let da = a - K.a;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        K.a = a;
+        if (Math.abs(da) > 1e-3) {
+          radioVolSet(radio.vol - da / VK3_SWEEP, false);
+          const st = Math.round(radio.vol * 20);
+          if (st !== K.step) {
+            K.step = st;
+            try {
+              vr.pulse(0.25, 12, h.src.handedness);
+              Audio2.flick && Audio2.flick(true);
+            } catch {
+            }
+          }
+        }
+      }
+    } else if (n && !vr.squeezing(h)) {
+      for (let i = 0; i < n; i++) {
+        const t = K.g.worldToLocal(_vkV.copy(_vkT[i]));
+        if (Math.hypot(t.x, t.y) < 0.017 && t.z < 0.02 && t.z > -0.01) pushing = true;
+      }
+    }
+  }
+  if (pushing && !K.push && !K.cd) {
+    K.cd = 0.7;
+    try {
+      radioMuteToggle();
+      vr.pulse(0.5, 30);
+    } catch {
+    }
+  }
+  K.push = pushing;
+  K.knob.position.z = pushing ? -4e-3 : 0;
+  const v = radio.vol;
+  if (Math.abs(v - K.last) > 1e-4 || K.lastMute !== !!radio._muted) {
+    K.last = v;
+    K.lastMute = !!radio._muted;
+    K.knob.rotation.z = -(-VK3_SWEEP / 2 + VK3_SWEEP * v);
+    const lit = Math.round(v * (K.leds.length - 1) + (v > 0 ? 0.5 : -1));
+    K.leds.forEach((m, i) => m.material.color.set(v <= 0 && radio._muted ? i === 0 ? "#ff5a4a" : "#20262a" : i <= lit && v > 0 ? "#8fe3b0" : "#20262a"));
+  }
+}
 function buildCockpit(modelId, miniCanvas) {
   const cfg = cockpitFor(modelId), group = new THREE6.Group();
   group.name = "cockpit";
@@ -22187,7 +22335,7 @@ function buildCockpit(modelId, miniCanvas) {
   const gaugeMat = new THREE6.MeshBasicMaterial({ map: tex4, toneMapped: false });
   const wh = buildWheel(cfg), { base, wheel: wheel2 } = wh;
   group.add(base);
-  let screenSign = null, screenRadio = null;
+  let screenSign = null, screenRadio = null, volKnob3 = null;
   if (cfg.dash) {
     const D = cfg.dash, dash = new THREE6.Mesh(dashGeometry(D.w), dashM);
     dash.position.set(0, D.y, D.z);
@@ -22238,6 +22386,11 @@ function buildCockpit(modelId, miniCanvas) {
       screenRadio = plate(0.17, 0.021, 512, 62, -0.11 + 0.085 + 4e-3, 0.11 - 0.032 - 8e-3 - 0.0105);
       screenRadio.mesh.visible = false;
       [-1, 1].forEach((sg) => box3(group, 0.12, 0.05, 0.02, M("#0e0f12"), sg * (D.w / 2 - 0.2), D.y - 0.05, D.z - 0.135));
+      try {
+        volKnob3 = buildVolKnob3(group, D);
+      } catch (e) {
+        console.warn("[overpass] vol knob", e);
+      }
     }
   } else {
     const p = new THREE6.Mesh(new THREE6.PlaneGeometry(0.2, 0.1), gaugeMat);
@@ -22481,7 +22634,7 @@ function buildCockpit(modelId, miniCanvas) {
     }
   });
   if (panel) applyPanel({ panel }, null);
-  return { group, base, wheel: wheel2, cfg, canvas: canvas5, tex: tex4, model: modelId, maxRot: maxRot(cfg), eye: new THREE6.Vector3(...cfg.eye), fireBtn, switches, stick, shifter, mirror, pads: wh.pads || [], speedPanel: wh.speedPanel || null, screenSign, screenRadio, stalk: wh.stalk || null, seats, panel, depthPanel };
+  return { group, base, wheel: wheel2, cfg, canvas: canvas5, tex: tex4, model: modelId, maxRot: maxRot(cfg), eye: new THREE6.Vector3(...cfg.eye), fireBtn, switches, stick, shifter, mirror, pads: wh.pads || [], speedPanel: wh.speedPanel || null, screenSign, screenRadio, volKnob3, stalk: wh.stalk || null, seats, panel, depthPanel };
 }
 function dial(x, cx, cy2, r, v, max, label2, face2, ink, accent, ticks = 8) {
   x.save();
@@ -50299,7 +50452,7 @@ var VRRig = class {
         if (Math.hypot(tmp2.x, tmp2.y) < 0.08 && Math.abs(tmp2.z) < 0.09) out.horn = true;
       }
       if (h.tracked) {
-        const squeeze2 = (h.grabbed ? h.fist > 0.25 : h.fist > 0.5) && !h.phone;
+        const squeeze2 = (h.grabbed ? h.fist > 0.25 : h.fist > 0.5) && !h.phone && !h.knob;
         if (!wheelBase) {
           h.grabbed = false;
           continue;
@@ -50350,7 +50503,7 @@ var VRRig = class {
         if (edge(4)) out.reset = true;
         if (edge(3)) out.fuel = true;
       }
-      const squeeze = down(1) && !h.phone;
+      const squeeze = down(1) && !h.phone && !h.knob;
       if (!wheelBase) {
         h.grabbed = false;
         continue;
@@ -53977,9 +54130,36 @@ var PhoneOS = class {
       this.dirty = true;
     }, "#3a4560", 22, true);
     this.card(148, y, 244, 60, 0.5);
-    this.g.fillStyle = "#8fe3b0";
-    this.rr(160, y + 24, Math.max(8, 220 * R5.vol), 12, 6);
-    this.g.fill();
+    {
+      const g = this.g, kx = 196, ky = y + 30, a0 = -0.75 * Math.PI, a = a0 + 1.5 * Math.PI * R5.vol;
+      g.lineCap = "round";
+      g.lineWidth = 5;
+      g.strokeStyle = "rgba(255,255,255,.15)";
+      g.beginPath();
+      g.arc(kx, ky, 24, a0 - Math.PI / 2, a0 + 1.5 * Math.PI - Math.PI / 2);
+      g.stroke();
+      if (R5.vol > 0) {
+        g.strokeStyle = "#8fe3b0";
+        g.beginPath();
+        g.arc(kx, ky, 24, a0 - Math.PI / 2, a - Math.PI / 2);
+        g.stroke();
+      }
+      const gr = g.createRadialGradient(kx - 5, ky - 6, 2, kx, ky, 19);
+      gr.addColorStop(0, "#6b7080");
+      gr.addColorStop(1, "#15171d");
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(kx, ky, 18, 0, 6.283);
+      g.fill();
+      g.strokeStyle = "#f4f6fb";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(kx + 7 * Math.sin(a), ky - 7 * Math.cos(a));
+      g.lineTo(kx + 15 * Math.sin(a), ky - 15 * Math.cos(a));
+      g.stroke();
+      g.lineCap = "butt";
+      this.txt(R5.vol > 0 ? `Volume ${Math.round(R5.vol * 100)}` : "Muted", 236, y + 38, 22, R5.vol > 0 ? "#8fe3b0" : "#ff8a7a", 150, "left", 700);
+    }
     this.btn(404, y, 116, 60, "Vol +", () => {
       A.radioCmd("vol", 0.1);
       this.dirty = true;
@@ -62984,7 +63164,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20c";
+var GAME_VER = "2026.12.20e";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -71081,7 +71261,7 @@ function stickStep(k, pax, dt) {
     }
     const sq = vr.squeezing(h);
     vr.palmPos ? vr.palmPos(h, _stH) : h.grip.getWorldPosition(_stH);
-    if (sq && !h.stick && !h.grabbed && !h.phone) {
+    if (sq && !h.stick && !h.grabbed && !h.phone && !h.knob) {
       st.top.getWorldPosition(_stP);
       if (_stH.distanceTo(_stP) < 0.14) {
         h.stick = true;
@@ -76577,6 +76757,183 @@ function radioScanIfNeeded(force) {
   const w2 = radioWhere();
   if (force ? !radio.list.length || radio.needScan(w2.la, w2.lo, w2.region) : radio.needScan(w2.la, w2.lo, w2.region)) radio.scan(w2.la, w2.lo, w2.region, w2.cc);
 }
+/* ---------- a real volume knob: grab it and twist (or drag up/down, or scroll), tap it to mute, like the one in your car ---------- */
+var KNOB_SWEEP = 270;
+function knobCss() {
+  if (document.getElementById("volKnobCss")) return;
+  const st = document.createElement("style");
+  st.id = "volKnobCss";
+  st.textContent = `.vknob{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;flex:none}
+.vknob.drag{cursor:grabbing}.vknob svg{display:block;width:100%;height:100%;overflow:visible}
+.vknob .vk-cap{transform-origin:50px 50px;transition:transform .06s linear}
+.vknob .vk-val{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:800 9px/1 system-ui,sans-serif;color:#8fe3b0;letter-spacing:.04em;pointer-events:none;text-shadow:0 1px 2px #000}
+.vknob.mute .vk-val{color:#ff8a7a}.vknob.mute .vk-arc{stroke:#ff8a7a}
+.vknob.big .vk-val{font-size:13px;bottom:-6px}
+.rtuner .vknob{width:46px;height:46px;margin-left:6px;align-self:center}
+.rd-vol.knob{display:flex;align-items:center;gap:10px;margin-left:auto}`;
+  document.head.appendChild(st);
+}
+function knobArc(a0, a1, r) {
+  const p = (a) => [50 + r * Math.sin(a * Math.PI / 180), 50 - r * Math.cos(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function radioVolSet(v, save) {
+  if (!radio) return;
+  radio.vol = Math.max(0, Math.min(1, v));
+  if (radio.vol > 0) radio._muted = null;
+  S.radioVol = radio.vol;
+  if (save) try {
+    saveSettings();
+  } catch {
+  }
+  try {
+    if (phoneOS) phoneOS.dirty = true;
+  } catch {
+  }
+  for (const k of VKNOBS) k.draw();
+}
+function radioMuteToggle() {
+  if (!radio) return;
+  if (radio.vol > 0) {
+    radio._muted = radio.vol;
+    radioVolSet(0, true);
+    radio._muted = radio._muted || 0.7;
+    hudMsg("🔇 RADIO MUTED", 1100);
+  } else {
+    radioVolSet(radio._muted || 0.5, true);
+    hudMsg(`🔊 VOLUME ${Math.round(radio.vol * 100)}`, 900);
+  }
+}
+var VKNOBS = /* @__PURE__ */ new Set();
+function volKnob(size, big) {
+  knobCss();
+  const el = document.createElement("div");
+  el.className = "vknob" + (big ? " big" : "");
+  el.style.width = el.style.height = size + "px";
+  el.setAttribute("role", "slider");
+  el.setAttribute("aria-label", "Radio volume (twist, tap to mute)");
+  el.tabIndex = 0;
+  const h = KNOB_SWEEP / 2;
+  let ticks = "";
+  for (let i = 0; i <= 10; i++) {
+    const a = (-h + KNOB_SWEEP * i / 10) * Math.PI / 180, r0 = i % 5 ? 45 : 43;
+    ticks += `<line x1="${(50 + r0 * Math.sin(a)).toFixed(1)}" y1="${(50 - r0 * Math.cos(a)).toFixed(1)}" x2="${(50 + 48 * Math.sin(a)).toFixed(1)}" y2="${(50 - 48 * Math.cos(a)).toFixed(1)}" stroke="rgba(255,255,255,.45)" stroke-width="${i % 5 ? 1.2 : 2}"/>`;
+  }
+  let knurl = "";
+  for (let i = 0; i < 36; i++) {
+    const a = i * 10 * Math.PI / 180;
+    knurl += `<line x1="${(50 + 30 * Math.sin(a)).toFixed(1)}" y1="${(50 - 30 * Math.cos(a)).toFixed(1)}" x2="${(50 + 34 * Math.sin(a)).toFixed(1)}" y2="${(50 - 34 * Math.cos(a)).toFixed(1)}" stroke="rgba(0,0,0,.55)" stroke-width="1.6"/>`;
+  }
+  const gid = "vk" + (W2.vkN = (W2.vkN || 0) + 1);
+  el.innerHTML = `<svg viewBox="0 0 100 100"><defs><radialGradient id="${gid}G" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#6b7080"/><stop offset=".55" stop-color="#2a2d36"/><stop offset="1" stop-color="#101218"/></radialGradient><radialGradient id="${gid}T" cx="42%" cy="35%" r="70%"><stop offset="0" stop-color="#4a4f5c"/><stop offset="1" stop-color="#1b1e25"/></radialGradient></defs>
+<circle cx="50" cy="50" r="49" fill="rgba(0,0,0,.45)"/>${ticks}
+<path d="${knobArc(-h, h, 40)}" stroke="rgba(255,255,255,.12)" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path class="vk-arc" stroke="#8fe3b0" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g class="vk-cap"><circle cx="50" cy="52" r="34" fill="rgba(0,0,0,.5)"/><circle cx="50" cy="50" r="34" fill="url(#${gid}G)" stroke="#05060a" stroke-width="1.5"/>${knurl}<circle cx="50" cy="50" r="27" fill="url(#${gid}T)"/><rect x="48" y="20" width="4" height="15" rx="2" fill="#f4f6fb"/></g></svg><span class="vk-val"></span>`;
+  const cap = el.querySelector(".vk-cap"), arc = el.querySelector(".vk-arc"), val = el.querySelector(".vk-val");
+  const K = { el, draw() {
+    if (!el.isConnected && K.seen) {
+      VKNOBS.delete(K);
+      return;
+    }
+    if (el.isConnected) K.seen = 1;
+    const v = radio ? radio.vol : 0, a = -h + KNOB_SWEEP * v;
+    cap.style.transform = `rotate(${a.toFixed(1)}deg)`;
+    if (v > 0.004) arc.setAttribute("d", knobArc(-h, a, 40));
+    else arc.removeAttribute("d");
+    const muted = v <= 0 && radio && radio._muted;
+    el.classList.toggle("mute", !!muted);
+    const t = muted ? "MUTE" : String(Math.round(v * 100));
+    if (val.textContent !== t) val.textContent = t;
+    el.setAttribute("aria-valuenow", String(Math.round(v * 100)));
+  } };
+  const centre = () => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2];
+  };
+  let drag = null;
+  const ang = (e, c) => Math.atan2(e.clientX - c[0], -(e.clientY - c[1])) * 180 / Math.PI;
+  el.addEventListener("pointerdown", (e) => {
+    if (!radio) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const c = centre();
+    drag = { id: e.pointerId, c, a: ang(e, c), y: e.clientY, x: e.clientX, moved: 0, step: Math.round(radio.vol * 20) };
+    el.classList.add("drag");
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+    }
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const c = drag.c, d = Math.hypot(e.clientX - c[0], e.clientY - c[1]);
+    let dv;
+    if (d > c[2] * 0.35) {
+      const a = ang(e, c);
+      let da = a - drag.a;
+      da = (da + 540) % 360 - 180;
+      drag.a = a;
+      dv = da / KNOB_SWEEP;
+    } else {
+      dv = (drag.y - e.clientY) / 160;
+      drag.a = ang(e, c);
+    }
+    drag.y = e.clientY;
+    drag.moved += Math.abs(dv);
+    if (!dv) return;
+    if (radio.vol <= 0 && radio._muted && dv > 0) radio._muted = null;
+    radioVolSet(radio.vol + dv, false);
+    const st = Math.round(radio.vol * 20);
+    if (st !== drag.step) {
+      drag.step = st;
+      try {
+        navigator.vibrate && navigator.vibrate(4);
+      } catch {
+      }
+      try {
+        Audio2.flick ? Audio2.flick(true) : Audio2.click();
+      } catch {
+      }
+    }
+  });
+  const up = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopPropagation();
+    const tap = drag.moved < 0.015;
+    drag = null;
+    el.classList.remove("drag");
+    if (tap) radioMuteToggle();
+    else radioVolSet(radio.vol, true);
+  };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("click", (e) => e.stopPropagation());
+  el.addEventListener("wheel", (e) => {
+    if (!radio) return;
+    e.preventDefault();
+    e.stopPropagation();
+    radioVolSet(radio.vol + (e.deltaY < 0 ? 0.05 : -0.05), true);
+  }, { passive: false });
+  el.addEventListener("keydown", (e) => {
+    const d = e.key === "ArrowUp" || e.key === "ArrowRight" ? 0.05 : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -0.05 : 0;
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    radioVolSet(radio.vol + d, true);
+  });
+  VKNOBS.add(K);
+  K.draw();
+  return K;
+}
+function rtKnobMount() {
+  const rt = $("#rTuner");
+  if (!rt || !radio || rt.querySelector(".vknob")) return;
+  rt.appendChild(volKnob(46).el);
+}
 function renderRadio() {
   const el = $("#radioPane");
   if (!el) return;
@@ -76589,7 +76946,7 @@ function renderRadio() {
   el.innerHTML = `<h3>Radio</h3><p class="sub">Real internet radio stations near where you're driving. Local stations fade into static as you drive out of range.</p>
     <div class="rd-now">${cur ? `<b>📻 ${escR(cur.name)}</b><small>${escR([cur.place, cur.tags.join(" · ")].filter(Boolean).join(" · "))}${cur.km != null ? ` · ${Math.round(cur.km)} km away` : ""} · ${st === "playing" ? "on air" : st === "error" ? "this station isn't playing right now" : "tuning…"}</small>` : "<b>📻 Radio off</b><small>Pick a station below</small>"}</div>
     <div class="rd-top"><button class="ghost sm" data-rd="prev" ${radio.list.length ? "" : "disabled"}>◀ Prev</button><button class="ghost sm" data-rd="next" ${radio.list.length ? "" : "disabled"}>Next ▶</button><button class="ghost sm" data-rd="off" ${cur ? "" : "disabled"}>Turn off</button><button class="ghost sm" data-rd="scan">Scan again</button>
-      <label class="rd-vol">Volume <input type="range" min="0" max="100" value="${Math.round(radio.vol * 100)}" data-rd-vol></label></div>
+      <div class="rd-vol knob" data-rd-knob><span>Volume</span></div></div>
     <p class="sub">${msg}</p>
     <div class="rd-list">${radio.list.map((s) => {
     const k = radio.signal(s, w2.la, w2.lo);
@@ -76614,15 +76971,8 @@ function renderRadio() {
       radioScanIfNeeded(true);
     }
   });
-  const v = el.querySelector("[data-rd-vol]");
-  if (v) v.oninput = () => {
-    radio.vol = +v.value / 100;
-    S.radioVol = radio.vol;
-    try {
-      saveSettings();
-    } catch {
-    }
-  };
+  const kw = el.querySelector("[data-rd-knob]");
+  if (kw) kw.appendChild(volKnob(84, true).el);
 }
 if (radio) {
   radio.onChange = () => {
@@ -76684,6 +77034,14 @@ function radioStep(dt) {
   }
   if (el && (W2.rtUiT = (W2.rtUiT || 0) - dt) <= 0) {
     W2.rtUiT = 0.15;
+    if (!W2.rtKnob) {
+      W2.rtKnob = 1;
+      try {
+        rtKnobMount();
+      } catch (e) {
+        console.warn("[overpass] knob", e);
+      }
+    }
     const show2 = !vr.presenting && !W2.photo && !foot;
     if (el.hidden === show2) el.hidden = !show2;
     if (!show2) return;
@@ -85228,6 +85586,14 @@ function readVR() {
   if (!ck) return;
   const st = cockpit.cfg.wheel.style, inp = player.input;
   padStep(cockpit, vrDt);
+  try {
+    vk3Step(cockpit.volKnob3, vrDt);
+  } catch (e) {
+    if (!W2.vk3Fail) {
+      W2.vk3Fail = 1;
+      console.warn("[overpass] vol knob", e);
+    }
+  }
   if (v.throttle > 0.05 || v.brake > 0.05) W2.vrSet = null;
   vrHold(inp, vrDt);
   if (v.throttle > 0.05) inp.throttle = v.throttle;
@@ -91378,7 +91744,7 @@ function mirrorStep(dt) {
     if (!h.src) continue;
     const sq = vr.squeezing(h);
     vr.palmPos ? vr.palmPos(h, _mH) : h.grip.getWorldPosition(_mH);
-    if (sq && !h.mir && !h.grabbed && !h.stick && !h.phone) {
+    if (sq && !h.mir && !h.grabbed && !h.stick && !h.phone && !h.knob) {
       M2.getWorldPosition(_mP);
       if (_mH.distanceTo(_mP) < 0.13) {
         M2.parent.worldToLocal(_mH);
@@ -92037,12 +92403,7 @@ var phoneApi = {
       radio.scanAt = null;
       radioScanIfNeeded(true);
     } else if (op === "vol") {
-      radio.vol = Math.max(0, Math.min(1, Math.round((radio.vol + arg) * 10) / 10));
-      S.radioVol = radio.vol;
-      try {
-        saveSettings();
-      } catch {
-      }
+      radioVolSet(Math.round((radio.vol + arg) * 10) / 10, true);
     } else if (op === "play") {
       const s = radio.list.find((x) => x.id === arg);
       if (s) radio.play(s);
