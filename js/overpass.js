@@ -4683,6 +4683,7 @@ function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null) {
   outer.userData.shoe = g;
   return outer;
 }
+var OWN_RIGS = /* @__PURE__ */ new Set();
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
   const WR = {};
@@ -5403,10 +5404,10 @@ function buildDriver(look, opts = {}) {
       }
     }
   }
-  const st = { own: false, vr: false, hide: { head: 0, top: 0, pants: 0, shoes: 0 } }, custom = {};
+  const st = { own: false, vr: false, cam: false, hide: { head: 0, top: 0, pants: 0, shoes: 0 } }, custom = {};
   function vis() {
-    const H3 = st.hide;
-    head.visible = neck.visible = !st.own && !H3.head;
+    const H3 = st.hide, showHead = !st.own || st.cam;
+    head.visible = neck.visible = showHead && !H3.head;
     for (const o of topParts) o.visible = !H3.top;
     for (const o of pantParts) o.visible = !H3.pants;
     for (let i = 0; i < 2; i++) {
@@ -5417,7 +5418,7 @@ function buildDriver(look, opts = {}) {
       A.up.visible = A.fo.visible = true;
       A.hand.visible = !(st.own && st.vr);
     }
-    if (custom.head && custom.head.g) custom.head.g.visible = !st.own && !!custom.head.on;
+    if (custom.head && custom.head.g) custom.head.g.visible = showHead && !!custom.head.on;
   }
   function syncParts(list) {
     let changed = false;
@@ -5622,6 +5623,14 @@ function buildDriver(look, opts = {}) {
     view(ownSeat, vrHands) {
       st.own = !!ownSeat;
       st.vr = !!vrHands;
+      if (st.own) OWN_RIGS.add(this);
+      else OWN_RIGS.delete(this);
+      vis();
+    },
+    // the phone camera sees your head (and your custom face) even though your own view hides it
+    camShow(on) {
+      if (st.cam === !!on) return;
+      st.cam = !!on;
       vis();
     },
     // your own uploaded models for the head, the top and the trousers: { head, top, pants } each { h, m, data } or null
@@ -5630,6 +5639,7 @@ function buildDriver(look, opts = {}) {
     },
     // free what this driver made for itself (the realistic face's materials and eye geometry); shared pieces stay
     dispose() {
+      OWN_RIGS.delete(this);
       if (real && real.own) for (const x of real.own) x.dispose();
     }
   };
@@ -28714,7 +28724,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
       } else {
         const za = o > 0 ? b0 : b1 - 0.03;
         B2(fr2, a0, a1, y0, y1, Math.min(za, za + o * 0.03), Math.max(za, za + o * 0.03), false);
-        const zi = o > 0 ? za + 0.03 : za;
+        const zi = o > 0 ? za + 0.03 : za - 0.03;
         B2(art22, a0 + 0.05, a1 - 0.05, y0 + 0.05, y1 - 0.05, Math.min(zi, zi + o * 5e-3), Math.max(zi, zi + o * 5e-3), false);
         B2(art2, a0 + 0.08, a1 - 0.08, y0 + 0.08, (y0 + y1) / 2 + 0.05, Math.min(zi, zi + o * 8e-3), Math.max(zi, zi + o * 8e-3), false);
         if (p.wide) B2(M2("#3e7d3a"), a0 + 0.08, (a0 + a1) / 2, y0 + 0.08, y0 + 0.3, Math.min(zi, zi + o * 0.01), Math.max(zi, zi + o * 0.01), false);
@@ -29783,7 +29793,7 @@ var GarageSystem = class {
       for (const c of L ? L.props.filter((b) => b.k === "btv") : []) {
         const ax = c.axis === "x", fz = c.face > 0 ? c.z1 + 3e-3 : c.z0 - 3e-3, fx = c.face > 0 ? c.x1 + 3e-3 : c.x0 - 3e-3;
         const [x, z] = ax ? this.toWorld(o, fx, (c.z0 + c.z1) / 2) : this.toWorld(o, (c.x0 + c.x1) / 2, fz);
-        out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":b" + c.x0.toFixed(1) + c.z0.toFixed(1), x, z, y: o.y + (c.y0 + c.y1) / 2, fy: o.y + (c.bot ?? L.fy), w: (ax ? c.z1 - c.z0 : c.x1 - c.x0) - 0.08, h: c.y1 - c.y0 - 0.08, yaw: o.yaw + (ax ? c.face > 0 ? Math.PI / 2 : -Math.PI / 2 : c.face > 0 ? 0 : Math.PI), own: o.own });
+        out.push({ o, key: (o.own ? "me:" : "fr:") + (o.own ? o.rec.i : o.key) + ":b" + c.x0.toFixed(1) + c.z0.toFixed(1), x, z, y: o.y + (c.y0 + c.y1) / 2, fy: o.y + (c.bot ?? houseFloorUnder(L, c.y0)), w: (ax ? c.z1 - c.z0 : c.x1 - c.x0) - 0.08, h: c.y1 - c.y0 - 0.08, yaw: o.yaw + (ax ? c.face > 0 ? Math.PI / 2 : -Math.PI / 2 : c.face > 0 ? 0 : Math.PI), own: o.own });
       }
       /* the TV on the console up by the bedrooms */
       for (const c of L ? L.props.filter((b) => b.k === "console") : []) {
@@ -55147,6 +55157,14 @@ var PhoneVR = class {
     this.root.visible = false;
     R5.xr.enabled = false;
     R5.shadowMap.autoUpdate = false;
+    const own = [];
+    try {
+      for (const d of OWN_RIGS) if (d.g && d.g.parent) {
+        d.camShow(true);
+        own.push(d);
+      }
+    } catch {
+    }
     try {
       R5.setRenderTarget(this.rt);
       R5.clear();
@@ -55156,6 +55174,10 @@ var PhoneVR = class {
       R5.xr.enabled = xr;
       R5.shadowMap.autoUpdate = su;
       this.root.visible = true;
+      for (const d of own) try {
+        d.camShow(false);
+      } catch {
+      }
     }
   }
   // a photo from the lens, as a JPEG data URL
@@ -63164,7 +63186,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20f";
+var GAME_VER = "2026.12.20g";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -63749,6 +63771,11 @@ try {
   S.mirror = localStorage.getItem("osm.mirror") !== "0";
 } catch {
   S.mirror = true;
+}
+try {
+  S.hmirror = localStorage.getItem("osm.hmirror") !== "0";
+} catch {
+  S.hmirror = true;
 }
 try {
   setHandLook(S.handLook);
@@ -72748,7 +72775,7 @@ function renderSettings() {
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("refl", "Reflections on cars (Pretty graphics)", [["live", "Live: reflects the world"], ["static", "Static (faster)"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("bldDist", "Distant buildings", [["auto", "Unrender far ones when the frame rate dips"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("balloons", "Balloons to pop floating around the world (off runs smoother)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("hmirror", "Working bedroom mirror (the one over the dresser in your houses · off runs faster)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("refl", "Reflections on cars (Pretty graphics)", [["live", "Live: reflects the world"], ["static", "Static (faster)"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("bldDist", "Distant buildings", [["auto", "Unrender far ones when the frame rate dips"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("balloons", "Balloons to pop floating around the world (off runs smoother)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -72872,6 +72899,12 @@ function renderSettings() {
       if (k === "mirror") {
         try {
           localStorage.setItem("osm.mirror", S.mirror ? "1" : "0");
+        } catch {
+        }
+      }
+      if (k === "hmirror") {
+        try {
+          localStorage.setItem("osm.hmirror", S.hmirror ? "1" : "0");
         } catch {
         }
       }
@@ -91632,6 +91665,14 @@ function frame(now) {
     }
   }
   try {
+    hMirStep(dt);
+  } catch (e) {
+    if (!W2.hmFail) {
+      W2.hmFail = 1;
+      console.warn("[overpass] bedroom mirror:", e);
+    }
+  }
+  try {
     if (phoneVR && vr.presenting) phoneVR.renderView(scene);
   } catch (e) {
     if (!W2.phFail3) {
@@ -91716,6 +91757,131 @@ try {
   probe = new EnvProbe(renderer, 128);
 } catch (e) {
   console.warn("[overpass] live reflections unavailable:", e);
+}
+/* ---------- the mirror over the bedroom dresser is a real mirror (you see yourself, your friend, the room). It only renders
+   while you're on foot near it and facing it. Settings: "Working bedroom mirror" switches it off for speed ---------- */
+var hMir = { list: [], t: 0, cur: null, mesh: null, rt: null, cam: null, tm: new THREE76.Matrix4(), n: 0 };
+var _hmP = new THREE76.Vector3(), _hmN = new THREE76.Vector3(), _hmC = new THREE76.Vector3(), _hmV = new THREE76.Vector3(), _hmT = new THREE76.Vector3(), _hmL = new THREE76.Vector3(), _hmR = new THREE76.Matrix4(), _hmPl = new THREE76.Plane(), _hmQ = new THREE76.Vector4(), _hmCl = new THREE76.Vector4();
+function hMirSpots() {
+  const out = [];
+  if (!garage || !garage.objs) return out;
+  for (const o of garage.objs.values()) {
+    if (!o.rec || !o.rec.h) continue;
+    let L = null;
+    try {
+      L = houseLayout(o.rec);
+    } catch {
+    }
+    for (const p of L ? L.props : []) {
+      if (p.k !== "dresser" || !p.mirror) continue;
+      const lz = p.face > 0 ? p.z0 + 0.047 : p.z1 - 0.047, [x, z] = garage.toWorld(o, (p.x0 + p.x1) / 2, lz), yaw = o.yaw + (p.face > 0 ? 0 : Math.PI);
+      out.push({ x, z, y: o.y + p.y1 + 0.475, floor: o.y + p.y0, yaw, w: p.x1 - p.x0 - 0.56, h: 0.79 });
+    }
+  }
+  return out;
+}
+function hMirMake() {
+  hMir.rt = new THREE76.WebGLRenderTarget(512, 512, { samples: 0 });
+  hMir.cam = new THREE76.PerspectiveCamera(100, 1, 0.05, 30);
+  const mat = new THREE76.ShaderMaterial({
+    uniforms: { tDiffuse: { value: hMir.rt.texture }, textureMatrix: { value: hMir.tm }, tint: { value: new THREE76.Color("#e9f1f5") } },
+    vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv; void main(){ vUv = textureMatrix * vec4(position,1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "uniform sampler2D tDiffuse; uniform vec3 tint; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); gl_FragColor = vec4(b.rgb * tint, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}"
+  });
+  hMir.mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), mat);
+  hMir.mesh.name = "bedroom-mirror";
+  hMir.mesh.visible = false;
+  scene.add(hMir.mesh);
+}
+function hMirStep(dt) {
+  const on = S.hmirror !== false && foot && !foot.room && mode === "world" && !paused;
+  if (on && (hMir.t -= dt) <= 0) {
+    hMir.t = 1;
+    try {
+      hMir.list = hMirSpots().filter((m) => Math.abs(m.x - foot.x) < 30 && Math.abs(m.z - foot.z) < 30);
+    } catch {
+      hMir.list = [];
+    }
+  }
+  let best = null;
+  if (on) {
+    camera.getWorldPosition(_hmC);
+    for (const m of hMir.list) {
+      if (Math.abs(foot.y - m.floor) > 1.4) continue;
+      const dx = _hmC.x - m.x, dz = _hmC.z - m.z, d = Math.hypot(dx, dz);
+      if (d > 7 || dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw) < 0.05) continue;
+      if (!best || d < best.d) best = { m, d };
+    }
+  }
+  if (!best) {
+    if (hMir.mesh) hMir.mesh.visible = false;
+    return;
+  }
+  if (!hMir.mesh) hMirMake();
+  const m = best.m, M5 = hMir.mesh;
+  M5.position.set(m.x, m.y, m.z);
+  M5.rotation.set(0, m.yaw, 0);
+  M5.scale.set(m.w, m.h, 1);
+  M5.visible = true;
+  M5.updateMatrixWorld(true);
+  hMir.n++;
+  if (hMir.n % (vr.presenting ? 3 : touchDevice ? 3 : 2)) return;
+  /* the planar reflection (as three.js's Reflector does it): mirror the eye through the glass, clip at the glass */
+  _hmP.setFromMatrixPosition(M5.matrixWorld);
+  _hmR.extractRotation(M5.matrixWorld);
+  _hmN.set(0, 0, 1).applyMatrix4(_hmR);
+  _hmV.subVectors(_hmP, _hmC);
+  if (_hmV.dot(_hmN) > 0) return;
+  _hmV.reflect(_hmN).negate().add(_hmP);
+  _hmR.extractRotation(camera.matrixWorld);
+  _hmL.set(0, 0, -1).applyMatrix4(_hmR).add(_hmC);
+  _hmT.subVectors(_hmP, _hmL).reflect(_hmN).negate().add(_hmP);
+  const vc = hMir.cam;
+  vc.position.copy(_hmV);
+  vc.up.set(0, 1, 0).applyMatrix4(_hmR).reflect(_hmN);
+  vc.lookAt(_hmT);
+  vc.fov = 100;
+  vc.aspect = 1;
+  vc.near = 0.05;
+  vc.far = 30;
+  vc.updateProjectionMatrix();
+  vc.updateMatrixWorld();
+  hMir.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  hMir.tm.multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse).multiply(M5.matrixWorld);
+  _hmPl.setFromNormalAndCoplanarPoint(_hmN, _hmP).applyMatrix4(vc.matrixWorldInverse);
+  _hmCl.set(_hmPl.normal.x, _hmPl.normal.y, _hmPl.normal.z, _hmPl.constant);
+  const pm = vc.projectionMatrix.elements;
+  _hmQ.set((Math.sign(_hmCl.x) + pm[8]) / pm[0], (Math.sign(_hmCl.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]);
+  _hmCl.multiplyScalar(2 / _hmCl.dot(_hmQ));
+  pm[2] = _hmCl.x;
+  pm[6] = _hmCl.y;
+  pm[10] = _hmCl.z + 1 - 3e-3;
+  pm[14] = _hmCl.w;
+  const R5 = renderer, xr = R5.xr.enabled, su = R5.shadowMap.autoUpdate, prev = R5.getRenderTarget(), own = [];
+  M5.visible = false;
+  R5.xr.enabled = false;
+  R5.shadowMap.autoUpdate = false;
+  try {
+    for (const d of OWN_RIGS) if (d.g && d.g.parent) {
+      d.camShow(true);
+      own.push(d);
+    }
+  } catch {
+  }
+  try {
+    R5.setRenderTarget(hMir.rt);
+    R5.clear();
+    R5.render(scene, vc);
+  } finally {
+    R5.setRenderTarget(prev);
+    R5.xr.enabled = xr;
+    R5.shadowMap.autoUpdate = su;
+    M5.visible = true;
+    for (const d of own) try {
+      d.camShow(false);
+    } catch {
+    }
+  }
 }
 BS("93 the working rear-view mirror");
 var mirrorRT = null;
@@ -92257,6 +92423,18 @@ var phoneApi = {
     } },
     { name: "Rear-view mirror", value: S.mirror !== false ? "Working" : "Off", btn: S.mirror !== false ? "Turn off" : "Turn on", fn: () => {
       S.mirror = S.mirror === false;
+      try {
+        localStorage.setItem("osm.mirror", S.mirror ? "1" : "0");
+      } catch {
+      }
+      renderSettings();
+    } },
+    { name: "Bedroom mirror", value: S.hmirror !== false ? "Working" : "Off", btn: S.hmirror !== false ? "Turn off" : "Turn on", fn: () => {
+      S.hmirror = S.hmirror === false;
+      try {
+        localStorage.setItem("osm.hmirror", S.hmirror ? "1" : "0");
+      } catch {
+      }
       renderSettings();
     } },
     ...vr.presenting ? [
@@ -95743,24 +95921,37 @@ function swingsIdle(dt) {
    pictures. In VR, point at a frame and pull the trigger to flip through the photos you've put up ---------- */
 var PIC_SLOTS = Array.from({ length: 16 }, (_, i) => "pf" + i);
 var pics = { mine: {}, gal: [], loaded: false, t: 0, spots: [], meshes: /* @__PURE__ */ new Map(), tex: /* @__PURE__ */ new Map(), file: null, pick: null, ui: null };
+function houseFloorUnder(L, y) {
+  let f = L.fy;
+  for (const p of L.props) if (/^(bed|dresser|desk|console|table|sofa|closet|armchair)$/.test(p.k) && p.y0 <= y - 0.3 && p.y0 > f) f = p.y0;
+  return f;
+}
 /* where the frames are in a house (house-local): the bed's headboard picture, then the two on the living room walls */
 function housePicLocal(L) {
   const out = [];
   if (!L) return out;
-  const { x0, x1, z0, z1, fy, wt } = L, F0 = fy;
+  const { x0, x1, z0, z1, fy, wt } = L, F0 = fy, pics2 = L.props.filter((p) => p.k === "pic");
+  let f = 0;
   for (const p of L.props) if (p.k === "bed") {
-    const { x0: a0, x1: a1, z0: b0, z1: b1, y0 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, cy = y0 + 1.55;
-    if (p.head === "side") out.push({ x: a1 - 0.034, y: cy, z: mz, ry: -Math.PI / 2, w: 0.8, h: 0.5, fl: y0 });
-    else if (p.head === "front") out.push({ x: mx, y: cy, z: b1 - 0.034, ry: Math.PI, w: 0.8, h: 0.5, fl: y0 });
-    else out.push({ x: mx, y: cy, z: b0 + 0.034, ry: 0, w: 0.8, h: 0.5, fl: y0 });
+    const { x0: a0, x1: a1, z0: b0, z1: b1, y0 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, cy = y0 + 1.55, i = f++;
+    const q = p.head === "side" ? { x: a1 - 0.034, y: cy, z: mz, ry: -Math.PI / 2, w: 0.8, h: 0.5, fl: y0 } : p.head === "front" ? { x: mx, y: cy, z: b1 - 0.034, ry: Math.PI, w: 0.8, h: 0.5, fl: y0 } : { x: mx, y: cy, z: b0 + 0.034, ry: 0, w: 0.8, h: 0.5, fl: y0 };
+    /* a bigger picture hangs over this headboard already: that one gets the photo */
+    if (pics2.some((c) => (c.along === "z") === (p.head === "side") && Math.abs((c.along === "z" ? (c.x0 + c.x1) / 2 : (c.z0 + c.z1) / 2) - (p.head === "side" ? q.x : q.z)) < 0.12 && c.y0 < cy + 0.3 && (c.along === "z" ? Math.abs((c.z0 + c.z1) / 2 - q.z) : Math.abs((c.x0 + c.x1) / 2 - q.x)) < 0.6)) continue;
+    out.push({ ...q, f: i });
   }
   if (L.hs === 1) {
     const pz = z0 + 4.2;
-    out.push({ x: x1 - 1.6, y: F0 + 1.55, z: pz + 0.12 + 0.043, ry: 0, w: 0.9, h: 0.55, fl: F0 });
-    out.push({ x: x0 + 3.3, y: F0 + 1.5, z: pz + 0.12 + 0.043, ry: 0, w: 0.4, h: 0.4, fl: F0 });
+    out.push({ x: x1 - 1.6, y: F0 + 1.55, z: pz + 0.12 + 0.043, ry: 0, w: 0.9, h: 0.55, fl: F0, f: f++ });
+    out.push({ x: x0 + 3.3, y: F0 + 1.5, z: pz + 0.12 + 0.043, ry: 0, w: 0.4, h: 0.4, fl: F0, f: f++ });
   } else {
-    out.push({ x: x0 + wt + 0.043, y: F0 + 1.7, z: z0 + 4.1, ry: Math.PI / 2, w: 1, h: 0.65, fl: F0 });
-    out.push({ x: x1 - wt - 0.041, y: F0 + 1.6, z: z1 - 1.4, ry: -Math.PI / 2, w: 0.5, h: 0.7, fl: F0 });
+    out.push({ x: x0 + wt + 0.043, y: F0 + 1.7, z: z0 + 4.1, ry: Math.PI / 2, w: 1, h: 0.65, fl: F0, f: f++ });
+    out.push({ x: x1 - wt - 0.041, y: F0 + 1.6, z: z1 - 1.4, ry: -Math.PI / 2, w: 0.5, h: 0.7, fl: F0, f: f++ });
+  }
+  /* the pictures hung around the big house (landing, bedrooms) */
+  for (const c of pics2) {
+    const o = c.face > 0 ? 1 : -1, cy = (c.y0 + c.y1) / 2, hh = c.y1 - c.y0 - 0.1, fl = houseFloorUnder(L, c.y0), i = f++;
+    if (c.along === "z") out.push({ x: o > 0 ? c.x0 + 0.042 : c.x1 - 0.072, y: cy, z: (c.z0 + c.z1) / 2, ry: o > 0 ? Math.PI / 2 : -Math.PI / 2, w: c.z1 - c.z0 - 0.1, h: hh, fl, f: i });
+    else out.push({ x: (c.x0 + c.x1) / 2, y: cy, z: o > 0 ? c.z0 + 0.042 : c.z1 - 0.072, ry: o > 0 ? 0 : Math.PI, w: c.x1 - c.x0 - 0.1, h: hh, fl, f: i });
   }
   return out;
 }
@@ -95775,7 +95966,8 @@ function picSpotsAll() {
       L = houseLayout(o.rec);
     } catch {
     }
-    housePicLocal(L).forEach((q, f) => {
+    housePicLocal(L).forEach((q) => {
+      const f = q.f;
       const [x, z] = garage.toWorld(o, q.x, q.z), yaw = o.yaw + q.ry;
       out.push({ key: o.key + ":" + f, own: !!o.own, g: String(o.rec.i || ""), owner: o.own ? null : o.rec.o, f, x, z, y: o.y + q.y, floor: o.y + q.fl, yaw, nx: Math.sin(yaw), nz: Math.cos(yaw), w: q.w, h: q.h });
     });
@@ -95962,6 +96154,25 @@ function picHere() {
     if ((-dx * fx - dz * fz) / (d || 1) < 0.55) continue;
     bd = d;
     best = s2;
+  }
+  if (best) return best;
+  /* or just look at it from across the room (over the bed or the dresser): the middle of the screen on the frame */
+  const o = pics._o || (pics._o = new THREE76.Vector3()), dv = pics._d || (pics._d = new THREE76.Vector3());
+  camera.getWorldPosition(o);
+  camera.getWorldDirection(dv);
+  let bs = 1e9;
+  for (const s2 of pics.spots) {
+    if (!s2.own || Math.abs(foot.y - s2.floor) > 1.4) continue;
+    if ((foot.x - s2.x) * s2.nx + (foot.z - s2.z) * s2.nz < 0.1) continue;
+    const px = s2.x - o.x, py = s2.y - o.y, pz = s2.z - o.z, t2 = px * dv.x + py * dv.y + pz * dv.z;
+    if (t2 < 0.3 || t2 > 5.5 || Math.hypot(s2.x - foot.x, s2.z - foot.z) > 5) continue;
+    const perp = Math.hypot(px - dv.x * t2, py - dv.y * t2, pz - dv.z * t2), lim = Math.max(s2.w, s2.h) * 0.6 + 0.15;
+    if (perp > lim) continue;
+    const sc = perp / lim + t2 * 0.05;
+    if (sc < bs) {
+      bs = sc;
+      best = s2;
+    }
   }
   return best;
 }
