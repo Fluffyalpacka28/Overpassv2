@@ -62984,7 +62984,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20b";
+var GAME_VER = "2026.12.20c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -64073,11 +64073,11 @@ function updatePedestrians(dt) {
   if (!tileReadyAt(player.x, player.z)) return;
   try {
     if (W2.mirror) {
-      pedestrians.mirror(W2.mirrorPeds || [], dt, player);
+      pedestrians.mirror(W2.mirrorPeds || [], dt, footCentre() || player);
       return;
     }
     pedestrians.centers = net.role === "host" ? shareCentres() : null;
-    pedestrians.update(dt, player);
+    pedestrians.update(dt, footCentre() || player);
   } catch (e) {
     pedestriansFailed = true;
     clearPedestrians();
@@ -64304,8 +64304,22 @@ function setTrafficSeg(a, seg, dir) {
   a.dz = dz / len * dir;
   a.lane = Math.min(1.7, seg.hw * 0.32);
 }
+/* the game follows the PERSON, not the car: on foot, you're the centre that people and traffic gather round (the parked car
+   still counts too) */
+function footCentre() {
+  if (!foot || foot.room) return null;
+  const c = W2._fc || (W2._fc = {});
+  c.x = foot.x;
+  c.z = foot.z;
+  c.y = foot.y || 0;
+  c.yaw = foot.yaw || 0;
+  c.vx = c.vz = c.speed = 0;
+  return c;
+}
 function trafficPlayers() {
   const a = [{ x: player.x, z: player.z, yaw: player.yaw, vx: player.vx || 0, vz: player.vz || 0, y: player.y || 0 }];
+  const fc = footCentre();
+  if (fc) a.push({ ...fc });
   for (const [id, r] of W2.remotes) {
     if (net.players.get(id)?.rd) continue;
     a.push({ x: r.x, z: r.z, yaw: r.yaw || 0, vx: 0, vz: 0, y: r.car.y || 0 });
@@ -65086,7 +65100,7 @@ function trafficNext(a) {
 }
 var SHARE_R = 450;
 function shareCentres() {
-  const C2 = [player];
+  const fc = footCentre(), C2 = [fc ? { ...fc } : player];
   if (net.role === "host") for (const [id, r] of W2.remotes) {
     if (net.players.get(id)?.rd) continue;
     const x = r.walker ? r.walker.x : r.x, z = r.walker ? r.walker.z : r.z;
@@ -86667,6 +86681,185 @@ function crewSprite(pose, design) {
   sp2.userData.set = set;
   return sp2;
 }
+/* ---------- the roadside crew are real 3D people (in their company colours), and the truck has a real driver ---------- */
+var _crA = [new THREE76.Vector3(), new THREE76.Vector3()];
+function crewLook(seed, rex) {
+  let s = seed * 9301 + 49297;
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const L = randomLook(r);
+  L.top = rex ? "#b3261e" : "#1a5fc0";
+  L.pants = "#2b2d31";
+  return L;
+}
+function crewMake(i, rex) {
+  const c = new THREE76.Group();
+  try {
+    const d = buildDriver(crewLook(i * 31 + (rex ? 7 : 3), rex), { stand: true });
+    d.g.position.y = d.standH;
+    c.add(d.g);
+    c.userData.d = d;
+  } catch (e) {
+    console.warn("[overpass] crew", e);
+  }
+  c.userData.pose = 0;
+  c.userData.set = (p) => c.userData.pose = p;
+  c.userData.ph = Math.random() * 6;
+  c.userData.lx = null;
+  return c;
+}
+/* walk when moving, kneel and work a wrench when on the job, stand otherwise; face where they're going or the car */
+function crewAnim(c, dt, working, fx, fz) {
+  const d = c.userData.d;
+  if (!d) return;
+  const U3 = c.userData, mx = U3.lx == null ? 0 : c.position.x - U3.lx, mz = U3.lx == null ? 0 : c.position.z - U3.lz, sp2 = Math.hypot(mx, mz) / Math.max(1e-3, dt);
+  U3.lx = c.position.x;
+  U3.lz = c.position.z;
+  if (sp2 > 0.3) {
+    U3.ph += dt * sp2 * 3.2;
+    c.rotation.y = Math.atan2(mx, mz);
+    d.walk(U3.ph, Math.min(1.4, sp2 / 1.9));
+    d.g.position.y = d.standH + Math.abs(Math.sin(U3.ph)) * 0.025;
+    const a = Math.sin(U3.ph) * 0.2;
+    _crA[0].set(-0.24, -0.72, -a);
+    _crA[1].set(0.24, -0.72, a);
+  } else if (working) {
+    U3.ph += dt * 6;
+    if (fx != null) c.rotation.y = Math.atan2(fx - c.position.x, fz - c.position.z);
+    d.crouchLegs(0, 0, 0.42, 0.25);
+    d.g.position.y = d.standH - 0.42;
+    const w2 = Math.sin(U3.ph) * 0.12;
+    _crA[0].set(-0.18, -0.42, 0.42);
+    _crA[1].set(0.2, -0.36 + w2, 0.46 + w2 * 0.5);
+  } else {
+    d.walk(0, 0);
+    d.g.position.y = d.standH;
+    _crA[0].set(-0.24, -0.72, 0.02);
+    _crA[1].set(0.24, -0.72, 0.02);
+  }
+  d.setArms(_crA);
+}
+function crewTruck(rex) {
+  const mesh = buildCarMesh(rex ? "#b3261e" : "#f2b705", "pickup");
+  mesh.name = "roadside";
+  const bar2 = new THREE76.Mesh(new THREE76.BoxGeometry(1.3, 0.14, 0.26), new THREE76.MeshBasicMaterial({ color: "#ff9a1f", toneMapped: false }));
+  bar2.position.set(0, 1.75, -0.1);
+  mesh.add(bar2);
+  const tag = makeSprite(rex ? "REX'S" : "BBB", rex ? "#ffb3a8" : "#ffe680");
+  tag.scale.set(2.4, 0.9, 1);
+  tag.position.set(0, 2.6, 0);
+  mesh.add(tag);
+  try {
+    const cfg = cockpitFor("pickup"), d = buildDriver(crewLook(rex ? 99 : 77, rex), {});
+    d.g.position.set(...cfg.eye);
+    d.g.rotation.x = cfg.lean || 0;
+    d.cfg = cfg;
+    mesh.add(d.g);
+    driverArms(d, 0);
+    mesh.userData.crewDrv = d;
+  } catch {
+  }
+  return { mesh, bar: bar2 };
+}
+function crewFree(c) {
+  scene.remove(c);
+  try {
+    c.userData.d && c.userData.d.dispose();
+  } catch {
+  }
+}
+/* ---- multiplayer: your truck and crew show up for your friends ---- */
+var rsRemote = /* @__PURE__ */ new Map();
+function roadsideSend(R5, gone) {
+  if (!net.active || !W2.remotes.size) return;
+  let j = "0";
+  if (!gone && R5) {
+    const ll = (x, z) => world.unproj(x, z).map((v) => +v.toFixed(6));
+    const [la, lo] = ll(R5.x, R5.z);
+    j = JSON.stringify({ la, lo, y: +R5.yaw.toFixed(2), r: R5.rex ? 1 : 0, w: R5.st === "work" ? 1 : 0, fx: ll(player.x, player.z), c: R5.crew.filter((c) => c.visible).map((c) => [...ll(c.position.x, c.position.z)]) });
+  }
+  for (const id of W2.remotes.keys()) try {
+    net.sendTo(id, { k: "rsd", j });
+  } catch {
+  }
+}
+function roadsideRemoteMsg(from, j) {
+  let R5 = rsRemote.get(from);
+  if (j === "0" || !j) {
+    if (R5) rsRemoteDrop(from);
+    return;
+  }
+  let m;
+  try {
+    m = JSON.parse(j);
+  } catch {
+    return;
+  }
+  if (!R5) {
+    const T3 = crewTruck(!!m.r);
+    scene.add(T3.mesh);
+    R5 = { mesh: T3.mesh, bar: T3.bar, crew: [], x: null, z: null, yaw: m.y, t: 0 };
+    rsRemote.set(from, R5);
+  }
+  const [tx2, tz] = world.proj(m.la, m.lo);
+  R5.tx = tx2;
+  R5.tz = tz;
+  R5.tyaw = m.y;
+  R5.work = !!m.w;
+  R5.seen = performance.now();
+  R5.fx = m.fx ? world.proj(m.fx[0], m.fx[1]) : null;
+  if (R5.x == null) {
+    R5.x = tx2;
+    R5.z = tz;
+  }
+  const cs = m.c || [];
+  while (R5.crew.length < cs.length) {
+    const c = crewMake(R5.crew.length + 1, !!m.r);
+    scene.add(c);
+    R5.crew.push(c);
+  }
+  while (R5.crew.length > cs.length) crewFree(R5.crew.pop());
+  R5.crew.forEach((c, i) => {
+    const [x, z] = world.proj(cs[i][0], cs[i][1]);
+    c.userData.tx = x;
+    c.userData.tz = z;
+    if (c.userData.lx == null) c.position.set(x, world.heightAt(x, z), z);
+  });
+}
+function rsRemoteDrop(id) {
+  const R5 = rsRemote.get(id);
+  if (!R5) return;
+  scene.remove(R5.mesh);
+  try {
+    R5.mesh.userData.crewDrv && R5.mesh.userData.crewDrv.dispose();
+  } catch {
+  }
+  for (const c of R5.crew) crewFree(c);
+  rsRemote.delete(id);
+}
+function roadsideRemoteStep(dt) {
+  for (const [id, R5] of rsRemote) {
+    if (performance.now() - R5.seen > 4e3 || mode !== "world") {
+      rsRemoteDrop(id);
+      continue;
+    }
+    R5.t += dt;
+    const k = Math.min(1, dt * 5);
+    R5.x += (R5.tx - R5.x) * k;
+    R5.z += (R5.tz - R5.z) * k;
+    let dy = R5.tyaw - R5.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    R5.yaw += dy * k;
+    R5.mesh.position.set(R5.x, world.heightAt(R5.x, R5.z), R5.z);
+    R5.mesh.rotation.y = R5.yaw;
+    R5.bar.material.color.setHSL(0.08, 1, 0.45 + 0.2 * Math.sin(R5.t * 12));
+    for (const c of R5.crew) {
+      c.position.x += (c.userData.tx - c.position.x) * k;
+      c.position.z += (c.userData.tz - c.position.z) * k;
+      c.position.y = world.heightAt(c.position.x, c.position.z);
+      crewAnim(c, dt, R5.work, R5.fx ? R5.fx[0] : null, R5.fx ? R5.fx[1] : null);
+    }
+  }
+}
 function callRoadside(kind = "bbb") {
   const rex = kind === "rex";
   if (mode !== "world" || W2.spawning) return "No signal out here";
@@ -86686,22 +86879,7 @@ function callRoadside(kind = "bbb") {
     sx = player.x + fx * 11;
     sz = player.z + fz * 11;
   }
-  const mesh = buildCarMesh(rex ? "#b3261e" : "#f2b705", "pickup");
-  mesh.name = "roadside";
-  const bar2 = new THREE76.Mesh(new THREE76.BoxGeometry(1.3, 0.14, 0.26), new THREE76.MeshBasicMaterial({ color: "#ff9a1f", toneMapped: false }));
-  bar2.position.set(0, 1.75, -0.1);
-  mesh.add(bar2);
-  const tag = makeSprite(rex ? "REX'S" : "BBB", rex ? "#ffb3a8" : "#ffe680");
-  tag.scale.set(2.4, 0.9, 1);
-  tag.position.set(0, 2.6, 0);
-  mesh.add(tag);
-  const drv = crewSprite(3, 2);
-  if (drv) {
-    const cfg = cockpitFor("pickup");
-    drv.position.set(cfg.eye[0], cfg.eye[1] - 0.61 * 1.9, cfg.eye[2]);
-    drv.scale.set(1.9, 1.9, 1);
-    mesh.add(drv);
-  }
+  const { mesh, bar: bar2 } = crewTruck(rex);
   scene.add(mesh);
   roadside = { mesh, bar: bar2, x: sx, z: sz, yaw: Math.atan2(player.x - sx, player.z - sz), st: "drive", t: 0, crew: [], spd: 0, rex };
   roadside.mesh.position.set(sx, world.heightAt(sx, sz), sz);
@@ -86716,12 +86894,22 @@ function roadsideStep(dt) {
   R5.bar.material.color.setHSL(0.08, 1, 0.45 + 0.2 * Math.sin(R5.t * 12));
   const done = () => {
     scene.remove(R5.mesh);
-    for (const c of R5.crew) scene.remove(c);
+    for (const c of R5.crew) crewFree(c);
+    try {
+      R5.mesh.userData.crewDrv && R5.mesh.userData.crewDrv.dispose();
+    } catch {
+    }
     R5.mesh.traverse((o) => {
       if (o.geometry) o.geometry.dispose?.();
     });
     roadside = null;
+    roadsideSend(null, true);
   };
+  /* tell friends where the truck and crew are, a few times a second */
+  if ((R5.sendT = (R5.sendT || 0) - dt) <= 0) {
+    R5.sendT = 0.25;
+    roadsideSend(R5, false);
+  }
   if (mode !== "world" || W2.spawning) {
     done();
     return;
@@ -86745,9 +86933,8 @@ function roadsideStep(dt) {
       } catch {
       }
       for (let i = 0; i < 2; i++) {
-        const c = crewSprite(0, 5 + i * 7);
-        if (!c) continue;
-        c.position.set(R5.x, gy(R5.x, R5.z), R5.z);
+        const c = crewMake(i + 1, R5.rex);
+        c.position.set(R5.x + (i ? 1 : -1) * 1.2, gy(R5.x, R5.z), R5.z);
         c.userData.side = i ? 1 : -1;
         scene.add(c);
         R5.crew.push(c);
@@ -87326,6 +87513,13 @@ net.onEvent = (type, data) => {
     try {
       if (data.m.k === "gcar") garRemoteTaken(data.m.s);
       else for (const k of JSON.parse(data.m.j || "[]")) garRemoteTaken(String(k).slice(0, 40));
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "rsd") {
+    try {
+      roadsideRemoteMsg(data.from, data.m.j);
     } catch {
     }
     return;
@@ -90676,6 +90870,11 @@ function frame(now) {
         W2.swFail = true;
         console.warn("[overpass] switches:", e);
       }
+    }
+    try {
+      roadsideRemoteStep(dt);
+      if (roadside) for (const c of roadside.crew) if (c.visible) crewAnim(c, dt, roadside.st === "work", player.x, player.z);
+    } catch {
     }
     try {
       roadsideStep(dt);
