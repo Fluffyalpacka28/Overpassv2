@@ -63394,7 +63394,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20k";
+var GAME_VER = "2026.12.20l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -83072,15 +83072,37 @@ function trunkNear() {
 }
 var homeOf = (gid) => groc.homes[gid] || (groc.homes[gid] = {});
 var homeLook = () => foot && !foot.room && garage && garage.myHouseAt ? garage.myHouseAt(foot.x, foot.z, foot.y) : null;
+/* anywhere at your place counts for putting the shopping away: inside, on the porch, the drive, beside the car in your garage.
+   It goes into the house you're at, or your nearest house */
+function homeForPutAway() {
+  if (!foot || foot.room || !garage || !garage.objs) return null;
+  const strict = homeLook();
+  if (strict) return strict;
+  let best = null, bd = 1e9, nearOwn = false;
+  for (const o of garage.objs.values()) {
+    if (!o.own) continue;
+    const d = Math.hypot(o.x - foot.x, o.z - foot.z);
+    if (d < 35 && Math.abs((o.y || 0) - foot.y) < 12) nearOwn = true;
+    if (!o.rec || !o.rec.h) continue;
+    try {
+      const L = houseLayout(o.rec), [lx, lz] = garage.toLocal(o, foot.x, foot.z);
+      if (lx > L.x0 - 3 && lx < L.x1 + 3 && lz > L.z0 - 3 && lz < L.z1 + 3 && Math.abs(foot.y - o.y) < 10) return o;
+    } catch {
+    }
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  return nearOwn ? best : null;
+}
 var storeLook = () => foot && !foot.room && garage && garage.storeNear ? garage.storeNear(foot.x, foot.z, foot.y) : null;
 function grocAction() {
   if (!foot || foot.anim || foot.down > 0 || foot.atm || foot.mbx || foot.dump || foot.van) return "";
   const t2 = trunkNear();
+  /* bags in your hands at home: put them away (that comes before putting them back in the trunk) */
+  if (groc.hand.length && bagCount(groc.hand) && homeForPutAway()) return "putaway";
   if (t2 && (groc.hand.length || groc.trunk.length)) return groc.hand.length ? "load" : "unload";
-  if (groc.hand.length && homeLook()) {
-    const food2 = groc.hand.some((b) => b.some((id) => !isCloth(id))), cl3 = groc.hand.some((b) => b.some(isCloth));
-    if (food2 || cl3 && atMyCloset()) return "putaway";
-  }
   if (clothShopHere()) return "cloth";
   if (s32DoorNear() && !pick5) return "pick";
   if (officeNear() && !W2.heist.del && W2.heist.wipe == null) return "wipe";
@@ -83130,7 +83152,8 @@ function grocAct() {
     return true;
   }
   if (a === "putaway") {
-    const o = homeLook();
+    const o = homeForPutAway();
+    if (!o) return false;
     return grocPutAway(o.rec.i);
   }
   if (a === "cloth") {
@@ -83149,7 +83172,7 @@ function grocAct() {
   return false;
 }
 function grocPutAway(gid) {
-  const H3 = homeOf(gid), got = {}, closet = atMyCloset(), keep = [];
+  const H3 = homeOf(gid), got = {}, closet = true, keep = [];
   let n = 0, nc = 0;
   for (const b of groc.hand) for (const id of b) {
     const g = GROC_BY[id];
@@ -83240,7 +83263,7 @@ function grocStep(dt) {
     const tap = matchMedia("(pointer:coarse)").matches, btn = tap ? "TAP " + (grocIcon(a) || "🛍️") : "PRESS B";
     if (a === "load") hudMsg(`🚗 THE TRUNK · ${btn} TO PUT YOUR BAGS IN`, 2e3);
     else if (a === "unload") hudMsg(`🚗 THE TRUNK · ${groc.trunk.length} BAG${groc.trunk.length > 1 ? "S" : ""} · ${btn} TO TAKE THEM OUT`, 2e3);
-    else if (a === "putaway") hudMsg(atMyCloset() && !groc.hand.some((b) => b.some((id) => !isCloth(id))) ? `👕 YOUR CLOSET · ${btn} TO PUT THE CLOTHES AWAY` : `🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
+    else if (a === "putaway") hudMsg(`🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
     else if (a === "cloth") hudMsg(`🏷️ THE CHECKOUT · ${btn} TO BROWSE THE CLOTHES`, 2e3);
     else if (a === "wipe") hudMsg(`🖥️ THE SECURITY COMPUTER · ${btn} TO WIPE THE FOOTAGE`, 2e3);
     else if (!a && groc.hand.some((b) => b.some(isCloth)) && homeLook()) hudMsg("👕 CARRY THE CLOTHES TO YOUR CLOSET TO PUT THEM AWAY", 2200);
