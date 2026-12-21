@@ -11437,6 +11437,105 @@ function shared6() {
   };
   return _S;
 }
+/* ---------- street poles, signal poles, street lights and road signs: real 3D up close, flat stand-ins in the distance (like the
+   trees). The stand-ins are traced from the real shapes, front and side. The lamp heads, the pools of light on the road and the
+   signal bulbs stay real at every distance, so the lights still glow at night and the signals still change ---------- */
+var STREET_LOD = { value: 150 };
+function streetLodHook(m, card) {
+  if (!m || m.userData.stLod) return m;
+  m.userData.stLod = true;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uStLod = STREET_LOD;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uStLod;").replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_INSTANCING
+  { vec4 slC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float slD = distance(slC.xz, cameraPosition.xz) + (fract(sin(dot(slC.xz, vec2(41.31, 17.77))) * 43758.5453) - 0.5) * 24.0;
+    if (${card ? "slD < uStLod" : "slD > uStLod"}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
+#endif`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + (card ? "|stC" : "|st3");
+  m.needsUpdate = true;
+  return m;
+}
+/* trace the parts' silhouettes from the front (x, y) and the side (z, y) into one texture, and make two crossed cards for them */
+var ST_CARDS = /* @__PURE__ */ new Map();
+function streetCard(kind, parts) {
+  let C2 = ST_CARDS.get(kind);
+  if (C2) return C2;
+  const bb = new THREE62.Box3(), tb = new THREE62.Box3();
+  for (const p of parts) {
+    p.geo.computeBoundingBox();
+    bb.union(p.geo.boundingBox);
+  }
+  const pad = 0.06, x0 = bb.min.x - pad, x1 = bb.max.x + pad, z0 = bb.min.z - pad, z1 = bb.max.z + pad, y0 = bb.min.y, y1 = bb.max.y + pad;
+  const W3 = 256, H3 = 512, cv = document.createElement("canvas");
+  cv.width = W3 * 2;
+  cv.height = H3;
+  const g = cv.getContext("2d");
+  const fx = (x) => (x - x0) / (x1 - x0) * W3, sx = (z) => W3 + (z - z0) / (z1 - z0) * W3, py = (y) => (1 - (y - y0) / (y1 - y0)) * H3;
+  for (const view of [0, 1]) {
+    for (const p of parts) {
+      const pos = p.geo.attributes.position, idx = p.geo.index, n = idx ? idx.count : pos.count, at = (i) => idx ? idx.getX(i) : i;
+      /* every triangle wound the same way, so front and back faces add up instead of cancelling */
+      g.beginPath();
+      for (let t2 = 0; t2 < n; t2 += 3) {
+        const P = [0, 1, 2].map((k) => {
+          const v = at(t2 + k);
+          return [view ? sx(pos.getZ(v)) : fx(pos.getX(v)), py(pos.getY(v))];
+        });
+        const ar = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]);
+        if (Math.abs(ar) < 1e-3) continue;
+        if (ar < 0) P.reverse();
+        g.moveTo(P[0][0], P[0][1]);
+        g.lineTo(P[1][0], P[1][1]);
+        g.lineTo(P[2][0], P[2][1]);
+        g.closePath();
+      }
+      g.save();
+      if (p.img && view === 0) {
+        g.clip();
+        tb.copy(p.geo.boundingBox);
+        g.drawImage(p.img, fx(tb.min.x), py(tb.max.y), fx(tb.max.x) - fx(tb.min.x), py(tb.min.y) - py(tb.max.y));
+      } else {
+        g.fillStyle = p.col;
+        g.fill();
+        g.strokeStyle = p.col;
+        g.lineWidth = 2.5;
+        g.stroke();
+      }
+      g.restore();
+    }
+  }
+  const tex4 = new THREE62.CanvasTexture(cv);
+  tex4.colorSpace = THREE62.SRGBColorSpace;
+  tex4.anisotropy = 4;
+  const front = new THREE62.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), side = new THREE62.PlaneGeometry(z1 - z0, y1 - y0).rotateY(-Math.PI / 2).translate(0, (y0 + y1) / 2, (z0 + z1) / 2);
+  const uvF = front.attributes.uv, uvS = side.attributes.uv;
+  for (let i = 0; i < uvF.count; i++) uvF.setX(i, uvF.getX(i) * 0.5);
+  for (let i = 0; i < uvS.count; i++) uvS.setX(i, 0.5 + uvS.getX(i) * 0.5);
+  const geo4 = mergeGeometries17([front, side]);
+  const mat5 = streetLodHook(new THREE62.MeshLambertMaterial({ map: tex4, alphaTest: 0.45, side: THREE62.DoubleSide }), true);
+  C2 = { geo: geo4, mat: mat5 };
+  ST_CARDS.set(kind, C2);
+  return C2;
+}
+function streetCardFor(kind) {
+  const S2 = shared6(), col = (m) => "#" + m.color.getHexString();
+  if (kind === "lamp") return streetCard(kind, [{ geo: S2.post, col: col(S2.postMat) }]);
+  if (kind === "sig") return streetCard(kind, [{ geo: S2.sigPost, col: col(S2.sigMat) }]);
+  if (kind === "mast") return streetCard(kind, [{ geo: S2.mastPost, col: col(S2.mastMat) }]);
+  if (kind === "long") return streetCard(kind, [{ geo: S2.longPost, col: col(S2.mastMat) }]);
+  const face = kind === "stop" ? S2.stopFace : S2.yieldFace, back = kind === "stop" ? S2.stopBack : S2.yieldBack, fm = kind === "stop" ? S2.stopMat : kind === "yieldUS" ? S2.yieldUsMat : S2.yieldMat;
+  return streetCard(kind, [{ geo: S2.signPole, col: col(S2.postMat) }, { geo: back, col: col(S2.signBackMat) }, { geo: face, col: "#c8102e", img: fm.map.image }]);
+}
+/* the real ones: their own copies of the materials, so only the poles and signs fade out (never the arms over the road,
+   the lamp heads, the signal heads or bulbs) */
+function streetLodMat(S2, k) {
+  const key = k + "L";
+  return S2[key] || (S2[key] = streetLodHook(S2[k].clone(), false));
+}
 function signTex2(kind) {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
@@ -11667,7 +11766,11 @@ var init_lights = __esm({
         }
         if (lamps.length) {
           const base = lamps.map(([x, z, yaw]) => matrix(x, w2.elev.at(x, z), z, yaw).clone());
-          add2(instanced(S2.post, S2.postMat, base));
+          add2(instanced(S2.post, streetLodMat(S2, "postMat"), base));
+          {
+            const cd = streetCardFor("lamp");
+            add2(instanced(cd.geo, cd.mat, base));
+          }
           add2(instanced(S2.lampHead, S2.headMat, base));
           const pools = lamps.map(([x, z, yaw]) => matrix(x + Math.sin(yaw) * 1.9, w2.elev.at(x, z) + 0.09, z + Math.cos(yaw) * 1.9, hash9(x + z) * 6.28, 12).clone());
           rec.pool = add2(instanced(S2.pool, S2.poolMat, pools));
@@ -11768,9 +11871,17 @@ var init_lights = __esm({
           rec.sigs.push(sig);
         }
         if (sigPosts.length) {
-          add2(instanced(S2.sigPost, S2.sigMat, sigPosts));
+          add2(instanced(S2.sigPost, streetLodMat(S2, "sigMat"), sigPosts));
+          if (sigPosts.length) {
+            const cd = streetCardFor("sig");
+            add2(instanced(cd.geo, cd.mat, sigPosts));
+          }
           rec.bulbs = add2(instanced(S2.bulb, S2.bulbMat, sigBulbs, sigColors));
-          add2(instanced(S2.mastPost, S2.mastMat, mastPosts));
+          add2(instanced(S2.mastPost, streetLodMat(S2, "mastMat"), mastPosts));
+          if (mastPosts.length) {
+            const cd = streetCardFor("mast");
+            add2(instanced(cd.geo, cd.mat, mastPosts));
+          }
           add2(instanced(S2.mastArm, S2.mastMat, armMats));
           add2(instanced(S2.mastTie, S2.mastMat, tieMats));
           add2(instanced(S2.hangHead, S2.sigMat, hangHeads));
@@ -11807,7 +11918,11 @@ var init_lights = __esm({
           }
           if (longs.length) {
             const ms = longs.map(([px, pz, yaw, py]) => matrix(px, py, pz, yaw).clone());
-            add2(instanced(S2.longPost, S2.mastMat, ms));
+            add2(instanced(S2.longPost, streetLodMat(S2, "mastMat"), ms));
+            {
+              const cd = streetCardFor("long");
+              add2(instanced(cd.geo, cd.mat, ms));
+            }
             add2(instanced(S2.longHead, S2.headMat, ms));
             const pm2 = add2(instanced(S2.pool, S2.poolMat, longs.map(([px, pz, yaw, py]) => matrix(px + Math.sin(yaw) * 3.7, py + 0.09, pz + Math.cos(yaw) * 3.7, hash9(px + pz * 3) * 6.28, 16).clone())));
             pm2.visible = this.k > 0.02;
@@ -11892,14 +12007,22 @@ var init_lights = __esm({
           console.warn("[overpass] stop signs", e);
         }
         if (stops.length) {
-          add2(instanced(S2.signPole, S2.postMat, stops));
-          add2(instanced(S2.stopFace, S2.stopMat, stops));
-          add2(instanced(S2.stopBack, S2.signBackMat, stops));
+          add2(instanced(S2.signPole, streetLodMat(S2, "postMat"), stops));
+          add2(instanced(S2.stopFace, streetLodMat(S2, "stopMat"), stops));
+          add2(instanced(S2.stopBack, streetLodMat(S2, "signBackMat"), stops));
+          {
+            const cd = streetCardFor("stop");
+            add2(instanced(cd.geo, cd.mat, stops));
+          }
         }
         if (yields.length) {
-          add2(instanced(S2.signPole, S2.postMat, yields));
-          add2(instanced(S2.yieldFace, EU ? S2.yieldMat : S2.yieldUsMat, yields));
-          add2(instanced(S2.yieldBack, S2.signBackMat, yields));
+          add2(instanced(S2.signPole, streetLodMat(S2, "postMat"), yields));
+          add2(instanced(S2.yieldFace, streetLodMat(S2, EU ? "yieldMat" : "yieldUsMat"), yields));
+          add2(instanced(S2.yieldBack, streetLodMat(S2, "signBackMat"), yields));
+          {
+            const cd = streetCardFor(EU ? "yield" : "yieldUS");
+            add2(instanced(cd.geo, cd.mat, yields));
+          }
         }
         try {
           this.exitSigns(t2, ways, pois, rec, EU, reg2 === "uk", SD, add2);
@@ -42715,6 +42838,7 @@ var World = class {
   lodStep(x, z, vrOn) {
     const low = this.lowGfx, far = vrOn ? 260 : low ? 290 : 380, shadow = vrOn ? 110 : low ? 140 : 200, fk = vrOn ? 0.7 : low ? 0.8 : 1;
     TREE_LOD.value = vrOn ? 110 : low ? 140 : 210;
+    STREET_LOD.value = vrOn ? 90 : low ? 110 : 160;
     for (const t2 of this.tiles.values()) {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
@@ -63394,7 +63518,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.20l";
+var GAME_VER = "2026.12.21a";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
