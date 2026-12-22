@@ -5301,12 +5301,16 @@ function shoePart(geom, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0)
   return g;
 }
 function shoeSoleBox(w2, h, l, spring) {
-  const b = new THREE12.BoxGeometry(w2, h, l, 2, 1, 8), P = b.attributes.position;
+  const b = new THREE12.BoxGeometry(w2, h, l, 2, 1, 16), P = b.attributes.position;
   for (let i = 0; i < P.count; i++) {
-    const z = P.getZ(i), t2 = z / (l / 2);
-    /* foot-shaped: narrow heel, wide ball, rounded toe, and the toe turned up a little */
-    const wk = t2 > 0.55 ? 1 - (t2 - 0.55) * 0.75 : t2 < -0.45 ? 0.86 - (-0.45 - t2) * 0.25 : t2 > 0.1 ? 1 : 0.88 + (t2 + 0.45) * 0.22;
-    P.setX(i, P.getX(i) * Math.max(0.45, wk));
+    /* rows bunched up at both ends, so the toe and the heel come out round */
+    const t2 = Math.sin(P.getZ(i) / (l / 2) * Math.PI / 2);
+    P.setZ(i, t2 * l / 2);
+    /* foot-shaped: narrow heel, wide ball, round toe turned up a little */
+    let wk = t2 > 0.1 ? 1 : 0.86 + Math.max(0, (t2 + 0.5) / 0.6) * 0.14;
+    if (t2 > 0.5) wk *= Math.sqrt(Math.max(0.03, 1 - ((t2 - 0.5) / 0.5) ** 2.4));
+    if (t2 < -0.72) wk *= Math.sqrt(Math.max(0.05, 1 - ((-0.72 - t2) / 0.28) ** 2.4));
+    P.setX(i, P.getX(i) * wk);
     if (t2 > 0.6) P.setY(i, P.getY(i) + (t2 - 0.6) * (t2 - 0.6) * spring);
   }
   b.computeVertexNormals();
@@ -5350,6 +5354,155 @@ function shoeGeos(kind) {
           L.push(shoePart(cyl(3e-3, 3e-3, 0.05, 5), 0, y, z - i * 1e-3, 1, 1, 1, 0, 0, Math.PI / 2 + (i % 2 ? 0.3 : -0.3)));
         }
         A.push(shoePart(new THREE12.BoxGeometry(0.022, 0.05, 0.01), 0, top2 + 5e-3, -0.103));
+      }
+    } else if (kind === "runner" || kind === "chunky") {
+      /* running shoes: a sculpted foam sole that sticks out behind the heel. Chunky ones are the same idea, twice */
+      const ck = kind === "chunky", w2 = ck ? 0.108 : 0.099;
+      S2.push(shoePart(shoeSoleBox(w2, ck ? 0.03 : 0.022, 0.282, 0.08), 0, ck ? 8e-3 : 6e-3, 0.02));
+      S2.push(shoePart(shoeSoleBox(w2 * 0.98, ck ? 0.03 : 0.022, 0.15, 0.07), 0, ck ? 0.03 : 0.022, -0.052));
+      S2.push(shoePart(sph(), 0, ck ? 0.026 : 0.02, -0.112, w2 * 0.42, ck ? 0.028 : 0.02, 0.03));
+      if (ck) for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) A.push(shoePart(new THREE12.BoxGeometry(6e-3, 0.016, 0.022), sx * (w2 / 2 + 1e-3), 0.012, -0.08 + i * 0.045));
+      L.push(shoePart(shoeSoleBox(w2 * 0.97, 7e-3, 0.27, 0.08), 0, ck ? -0.012 : -8e-3, 0.02));
+      U3.push(shoePart(sph(), 0, 0.042, 0.062, 0.046, 0.032, 0.092));
+      U3.push(shoePart(sph(), 0, 0.054, 0, 0.047, 0.038, 0.085));
+      U3.push(shoePart(sph(), 0, 0.058, -0.062, 0.045, 0.048, 0.05));
+      U3.push(shoePart(cyl(0.042, 0.046, 0.055), 0, 0.082, -0.048));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.043, ck ? 0.012 : 9e-3, 6, 18), 0, 0.108, -0.05, 1, 1.15, 1, Math.PI / 2, 0, 0));
+      U3.push(shoePart(new THREE12.BoxGeometry(0.042, 0.012, 0.1), 0, 0.094, 0.01, 1, 1, 1, 0.4, 0, 0));
+      for (let i = 0; i < 5; i++) {
+        const z = -0.024 + i * 0.019;
+        L.push(shoePart(cyl(3e-3, 3e-3, 0.048, 5), 0, 0.103 - 0.42 * (z - 0.01), z, 1, 1, 1, 0, 0, Math.PI / 2 + (i % 2 ? 0.16 : -0.16)));
+      }
+      /* two slanted flashes a side, a heel cup and a toe guard */
+      for (const sx of [-1, 1]) for (const z of [-0.012, 0.018]) A.push(shoePart(new THREE12.BoxGeometry(5e-3, 0.046, 0.011), sx * 0.0465, 0.052, z, 1, 1, 1, 0.75, 0, 0));
+      A.push(shoePart(new THREE12.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.3), 0, 0.062, -0.064, 0.0465, 0.05, 0.0515));
+      A.push(shoePart(new THREE12.BoxGeometry(0.018, 0.036, 0.01), 0, 0.112, -0.102, 1, 1, 1, 0.2, 0, 0));
+    } else if (kind === "skate" || kind === "slip" || kind === "check") {
+      /* flat rubber soles. Slip-ons have stretchy side bits instead of laces, and the checked ones have checks */
+      S2.push(shoePart(shoeSoleBox(0.1, 0.03, 0.272, 0.09), 0, 6e-3, 0.02));
+      L.push(shoePart(shoeSoleBox(0.1016, 4e-3, 0.2735, 0.09), 0, 0.012, 0.02));
+      U3.push(shoePart(sph(), 0, 0.034, 0.055, 0.047, 0.032, 0.096));
+      U3.push(shoePart(sph(), 0, 0.043, 0, 0.048, 0.038, 0.085));
+      U3.push(shoePart(sph(), 0, 0.045, -0.062, 0.045, 0.044, 0.05));
+      U3.push(shoePart(cyl(0.043, 0.047, 0.045), 0, 0.066, -0.048));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.044, 8e-3, 6, 18), 0, 0.088, -0.05, 1, 1.15, 1, Math.PI / 2, 0, 0));
+      if (kind === "skate") {
+        U3.push(shoePart(new THREE12.BoxGeometry(0.046, 0.012, 0.095), 0, 0.08, 0.012, 1, 1, 1, 0.36, 0, 0));
+        for (let i = 0; i < 4; i++) {
+          const z = -0.02 + i * 0.022;
+          L.push(shoePart(cyl(38e-4, 38e-4, 0.052, 5), 0, 0.09 - 0.38 * (z - 0.012), z, 1, 1, 1, 0, 0, Math.PI / 2));
+        }
+        /* a wavy side stripe */
+        for (const sx of [-1, 1]) for (let i = 0; i < 7; i++) A.push(shoePart(sph(8), sx * (0.0455 - Math.abs(i - 3) * 6e-4), 0.036 + Math.sin(i * 0.9) * 9e-3, -0.06 + i * 0.019, 4e-3, 6e-3, 0.013));
+      } else {
+        for (const sx of [-1, 1]) A.push(shoePart(new THREE12.BoxGeometry(5e-3, 0.026, 0.024), sx * 0.043, 0.066, -8e-3, 1, 1, 1, 0.3, 0, sx * 0.25));
+        if (kind === "check") {
+          for (let i = -3; i <= 3; i++) for (let j = 0; j < 7; j++) {
+            if ((i + j) % 2) continue;
+            const a = i * 0.0125, z = 0.028 + j * 0.0165, q = 1 - (a / 0.047) ** 2 - ((z - 0.055) / 0.096) ** 2, q2 = 1 - (a / 0.048) ** 2 - (z / 0.085) ** 2, y = Math.max(q > 0 ? 0.034 + 0.032 * Math.sqrt(q) : 0, q2 > 0 ? 0.043 + 0.038 * Math.sqrt(q2) : 0);
+            if (y > 0.046) A.push(shoePart(new THREE12.BoxGeometry(0.0125, 3e-3, 0.0165), a, y + 5e-4, z, 1, 1, 1, z > 0.07 ? 0.28 + (z - 0.07) * 9 : 0.3, 0, -a * 9));
+          }
+        }
+      }
+    } else if (kind === "clog") {
+      /* foam clogs: a roomy toe full of holes, open heel, strap on two rivets */
+      S2.push(shoePart(shoeSoleBox(0.112, 0.036, 0.284, 0.08), 0, 6e-3, 0.02));
+      U3.push(shoePart(sph(20), 0, 0.036, 0.055, 0.055, 0.046, 0.1));
+      U3.push(shoePart(sph(20), 0, 0.034, 0.012, 0.055, 0.052, 0.07));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.047, 0.01, 6, 20), 0, 0.034, -0.05, 1, 1.35, 1, Math.PI / 2, 0, 0));
+      for (let i = -2; i <= 2; i++) for (let j = 0; j < 4; j++) {
+        const a = i * 0.018 + (j % 2 ? 9e-3 : 0), z = 0.045 + j * 0.019, q = 1 - (a / 0.055) ** 2 - ((z - 0.055) / 0.1) ** 2;
+        if (q > 0.12) L.push(shoePart(cyl(5e-3, 5e-3, 3e-3, 10), a, 0.036 + 0.046 * Math.sqrt(q), z, 1, 1, 1, (z - 0.055) * 7, 0, -a * 10));
+      }
+      A.push(shoePart(new THREE12.TorusGeometry(0.056, 7e-3, 6, 24, Math.PI), 0, 0.062, -0.03, 1, 1.3, 1, -Math.PI / 2 + 0.25, 0, 0));
+      for (const sx of [-1, 1]) A.push(shoePart(cyl(0.01, 0.01, 8e-3, 12), sx * 0.056, 0.062, -0.028, 1, 1, 1, 0, 0, Math.PI / 2));
+    } else if (kind === "slide" || kind === "wedge") {
+      /* open sandals on a bare foot: one wide band, or a wedge with two straps and one round the ankle */
+      const wd = kind === "wedge", up = wd ? 0.014 : 0;
+      S2.push(shoePart(shoeSoleBox(0.1, 0.026, 0.276, 0.04), 0, -2e-3, 0.02));
+      if (wd) S2.push(shoePart(new THREE12.BoxGeometry(0.078, 0.03, 0.12), 0, 4e-3, -0.055, 1, 1, 1, 0.12, 0, 0));
+      U3.push(shoePart(sph(), 0, 0.03 + up * 0.5, 0.04, 0.041, 0.02, 0.085));
+      U3.push(shoePart(sph(), 0, 0.042 + up, -0.05, 0.036, 0.035, 0.05));
+      U3.push(shoePart(cyl(0.026, 0.034, 0.04), 0, 0.066 + up, -0.045));
+      for (let i = 0; i < 5; i++) U3.push(shoePart(sph(8), -0.03 + i * 0.0155, 0.022, 0.125 - Math.abs(i - 1.2) * 9e-3, 95e-4 - i * 6e-4, 9e-3, 0.016));
+      const band = (z, w2, y, r) => A.push(shoePart(new THREE12.CylinderGeometry(1, 1, w2, 22, 1, true, -Math.PI / 2, Math.PI), 0, y, z, r, 1, r * 0.92, Math.PI / 2, Math.PI, 0));
+      if (wd) {
+        band(0.085, 0.022, 0.014, 0.05);
+        band(0.042, 0.022, 0.018, 0.0525);
+        A.push(shoePart(new THREE12.TorusGeometry(0.039, 5e-3, 6, 22), 0, 0.09, -0.045, 1, 1, 1.6, Math.PI / 2, 0, 0));
+        L.push(shoePart(cyl(8e-3, 8e-3, 4e-3, 10), 0.041, 0.09, -0.03, 1, 1, 1, 0, 0, Math.PI / 2));
+      } else {
+        band(0.052, 0.074, 0.012, 0.054);
+        L.push(shoePart(new THREE12.BoxGeometry(0.04, 3e-3, 0.018), 0, 0.0625, 0.052));
+      }
+    } else if (kind === "cowboy") {
+      /* cowboy boots: a pointed toe, a stacked heel, a tall shaft dipped at the front, stitching, and loops to pull them on by */
+      S2.push(shoePart(shoeSoleBox(0.088, 0.014, 0.27, 0.07), 0, 2e-3, 0.028));
+      S2.push(shoePart(new THREE12.BoxGeometry(0.07, 0.034, 0.06), 0, -0.012, -0.085));
+      U3.push(shoePart(sph(), 0, 0.036, 0.05, 0.045, 0.034, 0.1));
+      U3.push(shoePart(new THREE12.ConeGeometry(0.036, 0.075, 16), 0, 0.027, 0.118, 1.05, 1, 0.7, Math.PI / 2, 0, 0));
+      U3.push(shoePart(sph(), 0, 0.05, 0, 0.047, 0.045, 0.085));
+      U3.push(shoePart(sph(), 0, 0.055, -0.058, 0.046, 0.054, 0.053));
+      U3.push(shoePart(cyl(0.063, 0.048, 0.2, 22), 0, 0.165, -0.045));
+      A.push(shoePart(new THREE12.TorusGeometry(0.062, 6e-3, 6, 24), 0, 0.264, -0.045, 1, 1, 1, Math.PI / 2 - 0.1, 0, 0));
+      for (const sx of [-1, 1]) {
+        A.push(shoePart(new THREE12.TorusGeometry(0.017, 5e-3, 5, 14), sx * 0.063, 0.27, -0.045, 1, 1.4, 1, 0, Math.PI / 2, 0));
+        for (let i = 0; i < 3; i++) L.push(shoePart(new THREE12.TorusGeometry(0.018 + i * 9e-3, 18e-4, 4, 18), sx * (0.0535 + i * 2e-4), 0.17, -0.045, 1, 1.7, 1, 0, Math.PI / 2, 0));
+      }
+      L.push(shoePart(new THREE12.TorusGeometry(0.026, 2e-3, 4, 18, Math.PI), 0, 0.062, 0.068, 1, 1.5, 1, -Math.PI / 2 + 0.28, 0, 0));
+    } else if (kind === "oxford") {
+      /* dress shoes: thin sole, low heel, a cap across the toe and a neat little bow of laces */
+      S2.push(shoePart(shoeSoleBox(0.092, 0.012, 0.276, 0.06), 0, 1e-3, 0.022));
+      S2.push(shoePart(new THREE12.BoxGeometry(0.074, 0.022, 0.07), 0, -9e-3, -0.085));
+      U3.push(shoePart(sph(), 0, 0.03, 0.058, 0.043, 0.029, 0.102));
+      U3.push(shoePart(sph(), 0, 0.044, 0, 0.045, 0.04, 0.088));
+      U3.push(shoePart(sph(), 0, 0.044, -0.06, 0.043, 0.045, 0.052));
+      U3.push(shoePart(cyl(0.041, 0.045, 0.045), 0, 0.066, -0.048));
+      A.push(shoePart(new THREE12.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.027, 0.098, 0.0405, 0.026, 0.0645));
+      A.push(shoePart(new THREE12.BoxGeometry(0.052, 9e-3, 0.07), 0, 0.08, 8e-3, 1, 1, 1, 0.42, 0, 0));
+      for (let i = 0; i < 4; i++) L.push(shoePart(cyl(24e-4, 24e-4, 0.036, 5), 0, 0.093 - i * 85e-4, -8e-3 + i * 0.017, 1, 1, 1, 0, 0, Math.PI / 2));
+      for (const sx of [-1, 1]) L.push(shoePart(new THREE12.TorusGeometry(8e-3, 18e-4, 4, 12), sx * 0.012, 0.099, -0.016, 1.3, 0.8, 1, -Math.PI / 2 + 0.4, 0, 0));
+    } else if (kind === "ballet") {
+      S2.push(shoePart(shoeSoleBox(0.086, 9e-3, 0.262, 0.05), 0, 2e-3, 0.02));
+      U3.push(shoePart(sph(), 0, 0.022, 0.066, 0.041, 0.024, 0.086));
+      U3.push(shoePart(sph(), 0, 0.03, -0.062, 0.041, 0.034, 0.05));
+      for (const sx of [-1, 1]) U3.push(shoePart(sph(10), sx * 0.034, 0.024, 0, 8e-3, 0.018, 0.07));
+      for (const sx of [-1, 1]) A.push(shoePart(new THREE12.TorusGeometry(9e-3, 3e-3, 5, 12), sx * 0.011, 0.045, 0.05, 1.3, 0.9, 1, -1.2, 0, 0));
+      A.push(shoePart(sph(8), 0, 0.045, 0.05, 5e-3, 5e-3, 5e-3));
+      /* the foot in it */
+      L.push(shoePart(sph(), 0, 0.034, 5e-3, 0.036, 0.026, 0.08));
+      L.push(shoePart(sph(), 0, 0.044, -0.05, 0.036, 0.036, 0.048));
+      L.push(shoePart(cyl(0.026, 0.034, 0.04), 0, 0.068, -0.045));
+    } else if (kind === "cleat") {
+      S2.push(shoePart(shoeSoleBox(0.088, 0.013, 0.27, 0.06), 0, 4e-3, 0.02));
+      for (const [a, z] of [[-0.027, 0.115], [0.027, 0.115], [-0.033, 0.075], [0.033, 0.075], [-0.024, -0.065], [0.024, -0.065], [-0.024, -0.1], [0.024, -0.1]]) S2.push(shoePart(cyl(7e-3, 5e-3, 0.016, 8), a, -8e-3, z));
+      U3.push(shoePart(sph(), 0, 0.032, 0.06, 0.043, 0.03, 0.094));
+      U3.push(shoePart(sph(), 0, 0.043, 0, 0.044, 0.038, 0.086));
+      U3.push(shoePart(sph(), 0, 0.045, -0.062, 0.042, 0.044, 0.049));
+      U3.push(shoePart(cyl(0.042, 0.045, 0.06), 0, 0.074, -0.048));
+      A.push(shoePart(new THREE12.TorusGeometry(0.041, 7e-3, 6, 18), 0, 0.106, -0.049, 1, 1.1, 1, Math.PI / 2, 0, 0));
+      for (let i = 0; i < 5; i++) L.push(shoePart(cyl(28e-4, 28e-4, 0.04, 5), 6e-3, 0.09 - i * 7e-3, -0.02 + i * 0.019, 1, 1, 1, 0, 0.2, Math.PI / 2));
+      for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) A.push(shoePart(new THREE12.BoxGeometry(4e-3, 7e-3, 0.06 - i * 0.013), sx * (0.0435 - i * 1e-3), 0.026 + i * 0.015, -0.01 + i * 4e-3, 1, 1, 1, 0.35, 0, 0));
+    } else if (kind === "bunny" || kind === "shark") {
+      /* novelty slippers: big, soft and looking back at you */
+      const bn = kind === "bunny";
+      S2.push(shoePart(shoeSoleBox(0.112, 0.022, 0.28, 0.05), 0, 0, 0.02));
+      U3.push(shoePart(sph(20), 0, 0.044, 0.05, 0.057, 0.05, 0.1));
+      U3.push(shoePart(sph(20), 0, 0.046, 0, 0.055, 0.05, 0.08));
+      U3.push(shoePart(sph(18), 0, 0.04, -0.065, 0.05, 0.04, 0.052));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.044, 0.014, 8, 20), 0, 0.074, -0.045, 1, 1.15, 1, Math.PI / 2, 0, 0));
+      for (const sx of [-1, 1]) L.push(shoePart(sph(10), sx * (bn ? 0.022 : 0.042), bn ? 0.074 : 0.062, bn ? 0.12 : 0.098, 7e-3, 8e-3, 7e-3));
+      if (bn) {
+        for (const sx of [-1, 1]) {
+          U3.push(shoePart(sph(12), sx * 0.024, 0.118, 0.032, 0.014, 0.05, 0.011, -0.55, 0, sx * -0.18));
+          A.push(shoePart(sph(10), sx * 0.0245, 0.119, 0.0385, 8e-3, 0.036, 7e-3, -0.55, 0, sx * -0.18));
+        }
+        A.push(shoePart(sph(10), 0, 0.058, 0.144, 9e-3, 7e-3, 7e-3));
+        U3.push(shoePart(sph(10), 0, 0.046, -0.122, 0.02, 0.02, 0.018));
+      } else {
+        U3.push(shoePart(new THREE12.ConeGeometry(0.034, 0.075, 4), 0, 0.122, 0.018, 0.3, 1, 1, -0.45, 0, 0));
+        U3.push(shoePart(new THREE12.ConeGeometry(0.03, 0.08, 4), 0, 0.07, -0.125, 0.3, 1, 1, -0.9, 0, 0));
+        for (let i = -3; i <= 3; i++) A.push(shoePart(new THREE12.ConeGeometry(7e-3, 0.017, 4), i * 0.0125, 0.032, 0.146 - i * i * 24e-4, 1, 1, 1, Math.PI, 0, 0));
       }
     } else {
       const hi = kind === "hitop";
@@ -5737,7 +5890,7 @@ function buildDriver(look, opts = {}) {
   const outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
   const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : outerM;
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && WR.shoes.kind === "flop" ? skin : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && /^(flop|slide|wedge)$/.test(WR.shoes.kind) ? skin : WR.shoes && WR.shoes.metal ? mat3(WR.shoes.col, { roughness: 0.22, metalness: 0.9 }) : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.shine ? 0.18 : WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.sole ? mat3(WR.shoes.sole, { roughness: 0.65 }) : WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = WR.shoes && WR.shoes.kind === "ballet" ? skin : mat3(WR.shoes && WR.shoes.lace ? WR.shoes.lace : WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
   g.name = "driver";
@@ -6601,7 +6754,7 @@ function buildDriver(look, opts = {}) {
   }
   const hipY = -0.2 - 0.52 * tsy, hipW = (F3 ? 0.095 : 0.09) * (1 + 0.22 * bv("hipW") + 0.12 * BK), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
   const legs = [], shoeKind = WR.shoes && WR.shoes.kind || (WR.shoes && WR.shoes.id === "kc_loafers" ? "loafer" : "sneaker");
-  const shoeAcc = WR.shoes && WR.shoes.acc ? mat3(WR.shoes.acc, { roughness: 0.55 }) : WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
+  const shoeAcc = WR.shoes && WR.shoes.glow ? mat3(WR.shoes.acc, { roughness: 0.4, emissive: WR.shoes.acc, emissiveIntensity: 1.3 }) : WR.shoes && WR.shoes.acc ? mat3(WR.shoes.acc, { roughness: 0.55 }) : WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
   for (const s of [-1, 1]) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
@@ -6611,7 +6764,7 @@ function buildDriver(look, opts = {}) {
     if (maxi) th.visible = false;
     const sh = add2(limbGeo("shin"), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbT(sh, knee, ankle, 0.064 * legR);
-    const ft = opts.barefoot ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, shoeKind === "flop" ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
+    const ft = opts.barefoot ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -7160,7 +7313,35 @@ var init_avatar = __esm({
       { id: "mm_fanny", store: "mm", slot: "acc", type: "fanny", col: "#2fc4b2", pat: "tiedye", name: "Bum bag", price: 12 },
       { id: "mm_flops", store: "mm", slot: "shoes", type: "shoes", kind: "flop", col: "#1f9ed1", acc: "#ffd23f", name: "Flip-flops", price: 6 },
       { id: "mm_wellies", store: "mm", slot: "shoes", type: "shoes", kind: "rain", col: "#2f8a4a", acc: "#1f6a35", name: "Green wellies", price: 16 },
-      { id: "mm_neon", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#17181b", acc: "#39ff5a", name: "Neon high-tops", price: 24 }
+      { id: "mm_neon", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#17181b", acc: "#39ff5a", name: "Neon high-tops", price: 24 },
+      { id: "mm_s_run1", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#1f6fd6", acc: "#ff8a2a", name: "Blue running shoes", price: 35 },
+      { id: "mm_s_run2", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#d8ff3a", acc: "#17181b", name: "Volt running shoes", price: 38 },
+      { id: "mm_s_run3", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#17181b", acc: "#8d95a3", name: "Black running shoes", price: 32, sole: "#2a2c31" },
+      { id: "mm_s_chunk1", store: "mm", slot: "shoes", type: "shoes", kind: "chunky", col: "#f2f0ea", acc: "#9aa3b0", name: "Chunky dad sneakers", price: 42 },
+      { id: "mm_s_chunk2", store: "mm", slot: "shoes", type: "shoes", kind: "chunky", col: "#f3a9cf", acc: "#b79bf0", name: "Chunky sneakers, pink", price: 42 },
+      { id: "mm_s_skate1", store: "mm", slot: "shoes", type: "shoes", kind: "skate", col: "#16171a", acc: "#ffffff", name: "Black skate shoes", price: 28, lace: "#ffffff" },
+      { id: "mm_s_skate2", store: "mm", slot: "shoes", type: "shoes", kind: "skate", col: "#2f6a4a", acc: "#f2ede0", name: "Green skate shoes", price: 28, lace: "#f2ede0" },
+      { id: "mm_s_check", store: "mm", slot: "shoes", type: "shoes", kind: "check", col: "#f6f4ee", acc: "#131316", name: "Checkered slip-ons", price: 26, lace: "#131316" },
+      { id: "mm_s_slip", store: "mm", slot: "shoes", type: "shoes", kind: "slip", col: "#c4282e", acc: "#7d1218", name: "Red slip-ons", price: 18, lace: "#c4282e" },
+      { id: "mm_s_hiblk", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#141417", acc: "#f4f4f0", name: "Black canvas high-tops", price: 24, lace: "#f4f4f0" },
+      { id: "mm_s_hipur", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#5a2a9a", acc: "#f2c22a", name: "Purple and gold high-tops", price: 34, lace: "#f2c22a" },
+      { id: "mm_s_light", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#f4f4f6", acc: "#3affd8", name: "Light-up high-tops", price: 48, glow: 1, lace: "#3affd8" },
+      { id: "mm_s_gold", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#e0b040", acc: "#fff2b8", name: "Solid gold high-tops", price: 90, metal: 1, lace: "#fff2b8" },
+      { id: "mm_s_clog1", store: "mm", slot: "shoes", type: "shoes", kind: "clog", col: "#4fae4a", acc: "#3a8a38", name: "Foam clogs, green", price: 14, sole: "#4fae4a", lace: "#1f4a22" },
+      { id: "mm_s_clog2", store: "mm", slot: "shoes", type: "shoes", kind: "clog", col: "#ff8fc0", acc: "#ffd23f", name: "Foam clogs, pink", price: 14, sole: "#ff8fc0", lace: "#a8446e" },
+      { id: "mm_s_slide1", store: "mm", slot: "shoes", type: "shoes", kind: "slide", col: "#17181b", acc: "#17181b", name: "Black slides", price: 10, lace: "#ffffff" },
+      { id: "mm_s_slide2", store: "mm", slot: "shoes", type: "shoes", kind: "slide", col: "#f2f2ee", acc: "#d7262b", name: "Red band slides", price: 10, lace: "#ffffff" },
+      { id: "mm_s_cow1", store: "mm", slot: "shoes", type: "shoes", kind: "cowboy", col: "#8a5226", acc: "#5a3216", name: "Brown cowboy boots", price: 70, sole: "#3a2212", lace: "#f0d9a8" },
+      { id: "mm_s_cow2", store: "mm", slot: "shoes", type: "shoes", kind: "cowboy", col: "#f3efe8", acc: "#ff6fa8", name: "White cowgirl boots", price: 75, sole: "#6a4a30", lace: "#ff6fa8" },
+      { id: "mm_s_combat", store: "mm", slot: "shoes", type: "shoes", kind: "boot", col: "#17171a", acc: "#3a3d44", name: "Black combat boots", price: 45, sole: "#101012", lace: "#5a5e68" },
+      { id: "mm_s_wheat", store: "mm", slot: "shoes", type: "shoes", kind: "boot", col: "#d0964a", acc: "#5a3a1c", name: "Wheat work boots", price: 48, lace: "#e8d2a0" },
+      { id: "mm_s_oxf1", store: "mm", slot: "shoes", type: "shoes", kind: "oxford", col: "#141416", acc: "#1f1f23", name: "Black dress shoes", price: 38, sole: "#0c0c0e", shine: 1 },
+      { id: "mm_s_oxf2", store: "mm", slot: "shoes", type: "shoes", kind: "oxford", col: "#7a4322", acc: "#9a5a30", name: "Brown cap-toe shoes", price: 38, sole: "#2a1a10", shine: 1, lace: "#3a2010" },
+      { id: "mm_s_ballet", store: "mm", slot: "shoes", type: "shoes", kind: "ballet", col: "#1a1a1e", acc: "#1a1a1e", name: "Black ballet flats", price: 16, sole: "#1a1a1e" },
+      { id: "mm_s_wedge", store: "mm", slot: "shoes", type: "shoes", kind: "wedge", col: "#c9a06a", acc: "#f2ede4", name: "Wedge sandals", price: 24, lace: "#d8b04a" },
+      { id: "mm_s_cleat", store: "mm", slot: "shoes", type: "shoes", kind: "cleat", col: "#ff4f2a", acc: "#ffffff", name: "Soccer cleats", price: 36, sole: "#17181b", lace: "#ffffff" },
+      { id: "mm_s_bunny", store: "mm", slot: "shoes", type: "shoes", kind: "bunny", col: "#fbe3ea", acc: "#ff9ab8", name: "Bunny slippers", price: 15, sole: "#d9b8c4", lace: "#1a1a1e" },
+      { id: "mm_s_shark", store: "mm", slot: "shoes", type: "shoes", kind: "shark", col: "#7f95a8", acc: "#ffffff", name: "Shark slippers", price: 15, sole: "#5a6a78", lace: "#0d0f12" }
     ];
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
@@ -61103,7 +61284,7 @@ var PhoneWeb = class {
       if (this.vid.t >= 10) this.newVideo();
     }
     if (!this.rf && typeof document !== "undefined" && this.os.c) try {
-      this.rf = new RealFrame(this.os.c, () => this.page === "real" && this.realUrl && (this.pc || this.os.app === "travel") ? { url: this.realUrl, x: 0, y: this.TOP, w: this.os.c.width, h: this.BOT - this.TOP } : null);
+      this.rf = new RealFrame(this.os.c, () => this.page === "real" && this.realUrl && (this.pc || this.os.app === "travel") ? this.os.webRect ? ((r) => r && { url: this.realUrl, ...r })(this.os.webRect(this.TOP, this.BOT)) : { url: this.realUrl, x: 0, y: this.TOP, w: this.os.c.width, h: this.BOT - this.TOP } : null);
     } catch {
     }
     const HOME = { bg: "#f4f6fa", ink: "#18203a", sub: "#5a6478", card: "#fff", acc: "#3d7bff" }, S2 = this.page === "real" ? HOME : this.page ? site(this.page) : HOME;
@@ -63685,6 +63866,180 @@ var CH2 = 800;
 var LW = 540;
 var K2 = CW / LW;
 var FONT3 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+/* ---------- the computer. It starts up into its own system, Doors: a boot screen, a log-in, a desktop with icons, windows you can
+   move, minimise and close, a start menu and a taskbar. The browser is one program among a dozen now. Everything is drawn on one
+   canvas, so it works the same on a phone, with a mouse, or poked with a finger in VR ---------- */
+var PC_KEY = "osm.pc.v1";
+var PC_BAR = 50;
+var PC_TITLE = 42;
+var PC_APPS = [
+  ["web", "Browser", "🌐", 0, 0],
+  ["photos", "Photos", "🖼️", 820, 560],
+  ["msg", "Messages", "💬", 820, 540],
+  ["notes", "Notes", "📝", 860, 600],
+  ["paint", "Paint", "🎨", 900, 590],
+  ["music", "Radio", "📻", 560, 540],
+  ["calc", "Calculator", "🧮", 380, 520],
+  ["mines", "Mine Finder", "💣", 500, 590],
+  ["snake", "Noodle", "🐍", 640, 590],
+  ["sol", "Pairs", "🃏", 640, 560],
+  ["term", "Command Line", "⌨️", 820, 600],
+  ["info", "This Computer", "🖥️", 620, 500],
+  ["bin", "Trash", "🗑️", 520, 430],
+  ["set", "Settings", "⚙️", 660, 560]
+];
+var PC_APP = Object.fromEntries(PC_APPS.map((a) => [a[0], a]));
+var PC_WALLS = [["road", "Open road"], ["hills", "Hills"], ["city", "Night city"], ["aurora", "Aurora"], ["plan", "Blueprint"], ["plain", "Plain"]];
+var PC_ACC = ["#3d7bff", "#e0559a", "#2f9e6a", "#e8822a", "#8a5cf0", "#d23f3f", "#2aa5b8"];
+var PC_TRASH = [["final_final_v7_REAL.doc", "📄", "12 KB"], ["how to fold a fitted sheet.pdf", "📕", "880 KB"], ["screenshot of a screenshot.png", "🖼️", "2.1 MB"], ["gym_plan.xls", "📊", "0 KB"], ["definitely_not_a_virus.exe", "👾", "666 KB"], ["passwords.txt (all of them are 'door')", "📄", "1 KB"]];
+function pcWall(kind, W3, H3, acc) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), lin = (y0, y1, st) => {
+    const g = x.createLinearGradient(0, y0, 0, y1);
+    st.forEach(([k, q]) => g.addColorStop(k, q));
+    return g;
+  };
+  c.width = W3;
+  c.height = H3;
+  let s = 7;
+  const R5 = () => (s = s * 16807 % 2147483647) / 2147483647, hill = (y, a, f, p, col3) => {
+    x.fillStyle = col3;
+    x.beginPath();
+    x.moveTo(0, H3);
+    for (let i = 0; i <= W3; i += 16) x.lineTo(i, y + Math.sin(i / f + p) * a + Math.sin(i / f * 2.3 + p) * a * 0.3);
+    x.lineTo(W3, H3);
+    x.fill();
+  };
+  if (kind === "hills") {
+    x.fillStyle = lin(0, H3 * 0.7, [[0, "#4aa3e0"], [1, "#d6f0f6"]]);
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "rgba(255,255,255,.75)";
+    for (let i = 0; i < 7; i++) {
+      const a = R5() * W3, b = 60 + R5() * 170;
+      for (let k = 0; k < 6; k++) {
+        x.beginPath();
+        x.ellipse(a + k * 30 - 75, b + (k % 2) * 10, 46, 17, 0, 0, 7);
+        x.fill();
+      }
+    }
+    hill(H3 * 0.6, 30, 210, 1, "#7fae8a");
+    hill(H3 * 0.7, 42, 280, 3.2, "#5f9a5a");
+    hill(H3 * 0.82, 34, 240, 5, "#3f7d43");
+    x.fillStyle = "#2c5a33";
+    for (let i = 0; i < 34; i++) {
+      const a = R5() * W3, b = H3 * (0.82 + R5() * 0.13), h = 20 + R5() * 34;
+      x.beginPath();
+      x.moveTo(a, b - h);
+      x.lineTo(a + h * 0.3, b);
+      x.lineTo(a - h * 0.3, b);
+      x.fill();
+    }
+  } else if (kind === "city") {
+    x.fillStyle = lin(0, H3, [[0, "#0b1030"], [0.7, "#3a2a6a"], [1, "#c8508a"]]);
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#fff";
+    for (let i = 0; i < 120; i++) {
+      x.globalAlpha = R5();
+      x.fillRect(R5() * W3, R5() * H3 * 0.5, 2, 2);
+    }
+    x.globalAlpha = 1;
+    for (const [k, col3] of [[0.45, "#251f4e"], [0.3, "#15122f"]]) for (let a = -20; a < W3;) {
+      const w2 = 40 + R5() * 70, h = H3 * (k * 0.5 + R5() * k), y = H3 - h;
+      x.fillStyle = col3;
+      x.fillRect(a, y, w2, h);
+      for (let i = 8; i < w2 - 10; i += 14) for (let j = y + 12; j < H3 - 8; j += 20) if (R5() < 0.34) {
+        x.fillStyle = R5() < 0.8 ? "#ffd98a" : "#8ad0ff";
+        x.globalAlpha = 0.35 + R5() * 0.5;
+        x.fillRect(a + i, j, 6, 9);
+        x.globalAlpha = 1;
+      }
+      a += w2 + 3;
+    }
+  } else if (kind === "aurora") {
+    x.fillStyle = lin(0, H3, [[0, "#040818"], [1, "#0e2a3a"]]);
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#fff";
+    for (let i = 0; i < 200; i++) {
+      x.globalAlpha = R5() * 0.9;
+      x.fillRect(R5() * W3, R5() * H3 * 0.8, 1.6, 1.6);
+    }
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 3; k++) for (let i = 0; i < W3; i += 5) {
+      const y = H3 * (0.36 + k * 0.08) + Math.sin(i / 130 + k * 2) * 56 + Math.sin(i / 41 + k) * 13, h = 120 + Math.sin(i / 70 + k * 3) * 55, g = x.createLinearGradient(0, y - h, 0, y);
+      g.addColorStop(0, "rgba(120,80,255,0)");
+      g.addColorStop(0.6, ["rgba(60,220,160,.13)", "rgba(60,180,255,.1)", "rgba(180,90,255,.09)"][k]);
+      g.addColorStop(1, "rgba(120,255,190,.02)");
+      x.fillStyle = g;
+      x.fillRect(i, y - h, 6, h);
+    }
+    x.globalCompositeOperation = "source-over";
+    hill(H3 * 0.86, 24, 90, 0.4, "#02060d");
+  } else if (kind === "plan") {
+    x.fillStyle = "#14407a";
+    x.fillRect(0, 0, W3, H3);
+    for (const [d, a] of [[20, 0.08], [100, 0.18]]) {
+      x.strokeStyle = `rgba(255,255,255,${a})`;
+      x.lineWidth = 1;
+      x.beginPath();
+      for (let i = 0; i <= W3; i += d) x.moveTo(i, 0), x.lineTo(i, H3);
+      for (let i = 0; i <= H3; i += d) x.moveTo(0, i), x.lineTo(W3, i);
+      x.stroke();
+    }
+    x.strokeStyle = "rgba(255,255,255,.75)";
+    x.lineWidth = 3;
+    x.beginPath();
+    x.moveTo(620, 470);
+    x.lineTo(640, 410);
+    x.lineTo(760, 390);
+    x.lineTo(840, 310);
+    x.lineTo(1010, 310);
+    x.lineTo(1090, 395);
+    x.lineTo(1170, 415);
+    x.lineTo(1180, 470);
+    x.closePath();
+    x.moveTo(785, 470);
+    x.arc(735, 470, 50, 0, 7);
+    x.moveTo(1110, 470);
+    x.arc(1060, 470, 50, 0, 7);
+    x.stroke();
+  } else if (kind === "plain") {
+    const g = x.createRadialGradient(W3 * 0.3, H3 * 0.25, 40, W3 / 2, H3 / 2, W3 * 0.8);
+    g.addColorStop(0, acc);
+    g.addColorStop(1, "#0d1322");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+  } else {
+    x.fillStyle = lin(0, H3 * 0.62, [[0, "#3b2a6e"], [0.5, "#e0608a"], [1, "#ffc27a"]]);
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#fff1c8";
+    x.beginPath();
+    x.arc(W3 * 0.56, H3 * 0.56, 62, 0, 7);
+    x.fill();
+    hill(H3 * 0.6, 26, 120, 2, "#7a3f7a");
+    hill(H3 * 0.66, 18, 90, 0.6, "#4a2a5e");
+    x.fillStyle = "#2a1c3c";
+    x.fillRect(0, H3 * 0.7, W3, H3);
+    const vx = W3 * 0.56, vy = H3 * 0.69;
+    x.fillStyle = "#3b3148";
+    x.beginPath();
+    x.moveTo(vx - 5, vy);
+    x.lineTo(vx + 5, vy);
+    x.lineTo(W3 * 0.93, H3);
+    x.lineTo(W3 * 0.19, H3);
+    x.fill();
+    x.fillStyle = "#ffd98a";
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) ** 2.2, b = ((k + 0.45) / 9) ** 2.2, y0 = vy + (H3 - vy) * a, y1 = vy + (H3 - vy) * b;
+      x.beginPath();
+      x.moveTo(vx - 1 - a * 9, y0);
+      x.lineTo(vx + 1 + a * 9, y0);
+      x.lineTo(vx + 1 + b * 9, y1);
+      x.lineTo(vx - 1 - b * 9, y1);
+      x.fill();
+    }
+  }
+  return c;
+}
 var PcOS = class {
   constructor(api, opts = {}) {
     this.api = api;
@@ -63711,12 +64066,51 @@ var PcOS = class {
     this.app = "travel";
     this.webDims = { pc: true, SH: CH2, TOP: 148, BOT: CH2 - 46 };
     this.web = new PhoneWeb(this);
+    this.st = "off";
+    this.stT = 0;
+    this.wins = [];
+    this.start = false;
+    this.tf = null;
+    this.D = { wall: "road", acc: PC_ACC[0], c24: false, notes: ["Shopping: milk, bread, a tent"], pics: [], best: {}, trash: PC_TRASH.length };
+    try {
+      const v = JSON.parse(localStorage.getItem(PC_KEY) || "null");
+      if (v && typeof v === "object") {
+        const D = this.D;
+        if (typeof v.wall === "string") D.wall = v.wall;
+        if (PC_ACC.includes(v.acc)) D.acc = v.acc;
+        D.c24 = !!v.c24;
+        if (Array.isArray(v.notes)) D.notes = v.notes.filter((n) => typeof n === "string").map((n) => n.slice(0, 1200)).slice(0, 8);
+        if (Array.isArray(v.pics)) D.pics = v.pics.filter((p) => typeof p === "string" && p.startsWith("data:image/")).slice(0, 6);
+        if (v.best && typeof v.best === "object") D.best = v.best;
+        if (Number.isFinite(v.trash)) D.trash = v.trash;
+      }
+    } catch {
+    }
+    if (!this.D.notes.length) this.D.notes = [""];
   }
   get W() {
     return CW;
   }
   get H() {
     return CH2;
+  }
+  save() {
+    try {
+      localStorage.setItem(PC_KEY, JSON.stringify(this.D));
+    } catch {
+      this.say("The disk is full. Delete a painting or two.");
+    }
+  }
+  snd(k) {
+    try {
+      this.api.sound(k || "click");
+    } catch {
+    }
+  }
+  say(m) {
+    this.toastMsg = String(m);
+    this.toastT = this.t + 2.6;
+    this.dirty = true;
   }
   home() {
     if (this.web.page) this.web.open(null, false);
@@ -63729,9 +64123,34 @@ var PcOS = class {
     } catch {
     }
   }
-  // (no phone line on a computer: it just tells you)
+  /* somebody sat down */
+  wake() {
+    if (this.st === "off") {
+      this.st = "boot";
+      this.stT = this.t;
+    }
+    this.dirty = true;
+  }
+  shut(again) {
+    this.start = false;
+    this.wins = [];
+    this.st = "bye";
+    this.again = again;
+    this.stT = this.t;
+    this.dirty = true;
+  }
   picDraw(url, cx, cy2, size) {
-    if (!url) return false;
+    const p = this.pic(url);
+    if (!p) return false;
+    const k = this.g.__sx || 1, s = size / Math.max(p.width, p.height), w2 = p.width * s, h = p.height * s, g = this.g;
+    g.save();
+    g.scale(1 / k, 1);
+    g.drawImage(p, cx * k - w2 / 2, cy2 - h / 2, w2, h);
+    g.restore();
+    return true;
+  }
+  pic(url) {
+    if (!url) return null;
     const C2 = this._pics || (this._pics = /* @__PURE__ */ new Map());
     let p = C2.get(url);
     if (!p) {
@@ -63742,22 +64161,90 @@ var PcOS = class {
         this.dirty = true;
       };
       p.im.src = url;
+      if (C2.size > 60) C2.delete(C2.keys().next().value);
     }
-    if (!p.ok) return false;
-    const k = this.g.__sx || 1, s = size / Math.max(p.im.width, p.im.height), w2 = p.im.width * s, h = p.im.height * s;
-    const g = this.g;
-    g.save();
-    g.scale(1 / k, 1);
-    g.drawImage(p.im, cx * k - w2 / 2, cy2 - h / 2, w2, h);
-    g.restore();
-    return true;
+    return p.ok ? p.im : null;
+  }
+  get top() {
+    for (let i = this.wins.length - 1; i >= 0; i--) if (!this.wins[i].min) return this.wins[i];
+    return null;
+  }
+  open(id) {
+    this.start = false;
+    let w2 = this.wins.find((q) => q.id === id);
+    if (w2) {
+      w2.min = false;
+      this.front(w2);
+      return w2;
+    }
+    const a = PC_APP[id], n = this.wins.length;
+    w2 = { id, name: a[1], ic: a[2], min: false, max: id === "web", w: id === "web" ? CW * 0.74 : a[3], h: id === "web" ? 698 * 0.74 + PC_TITLE : a[4], s: {} };
+    w2.x = Math.round(Math.min(CW - w2.w - 10, 210 + n * 38 % 240));
+    w2.y = Math.round(Math.max(6, Math.min(CH2 - PC_BAR - w2.h - 6, 24 + n * 26 % 120)));
+    this.wins.push(w2);
+    if (id === "mines") this.minesNew(w2.s);
+    if (id === "snake") this.snakeNew(w2.s);
+    if (id === "sol") this.pairsNew(w2.s);
+    this.dirty = true;
+    return w2;
+  }
+  front(w2) {
+    this.wins = this.wins.filter((q) => q !== w2).concat(w2);
+    this.dirty = true;
+  }
+  shutWin(w2) {
+    this.wins = this.wins.filter((q) => q !== w2);
+    if (w2.id === "web") this.web.kb = null;
+    this.dirty = true;
+  }
+  /* where a real web page (an iframe laid over the canvas) goes: only when the browser's on top and nothing's over it */
+  webRect(TOP2, BOT2) {
+    const w2 = this.top;
+    if (!w2 || w2.id !== "web" || this.start || this.st !== "desk") return null;
+    const q = this.webTf(w2);
+    return { x: q.ox, y: q.oy + TOP2 * q.s, w: CW * q.s, h: (BOT2 - TOP2) * q.s };
+  }
+  webTf(w2) {
+    const s = w2.max ? 1 : w2.w / CW;
+    return { ox: w2.max ? 0 : w2.x, oy: (w2.max ? 0 : w2.y) + PC_TITLE - 56 * s, s };
   }
   update(dt) {
     this.t += dt;
-    if (this.web.live() || this.cursor) this.dirty = true;
+    const e = this.t - this.stT, w2 = this.top, web = this.wins.find((q) => q.id === "web" && !q.min);
+    if (this.st === "boot") {
+      this.dirty = true;
+      if (e > 2.6) {
+        this.st = "login";
+        this.snd("ring");
+      }
+    } else if (this.st === "bye") {
+      this.dirty = true;
+      if (e > 1.4) {
+        this.stT = this.t;
+        this.st = this.again ? "boot" : "off";
+        if (!this.again && this.opts.onClose) this.opts.onClose();
+      }
+    }
+    if (web && this.web.live() || this.cursor) this.dirty = true;
+    if (this.toastMsg && this.t > this.toastT) {
+      this.toastMsg = "";
+      this.dirty = true;
+    }
+    if (w2 && w2.id === "snake" && this.st === "desk") this.snakeStep(w2.s, dt);
+    if (w2 && w2.id === "mines" && w2.s.t0 && !w2.s.over && Math.floor(this.t) !== w2.s.sec) {
+      w2.s.sec = Math.floor(this.t);
+      this.dirty = true;
+    }
+    if (w2 && w2.id === "sol" && w2.s.flip && this.t > w2.s.flip) {
+      const S2 = w2.s;
+      for (const i of S2.up) S2.c[i].up = false;
+      S2.up = [];
+      S2.flip = 0;
+      this.dirty = true;
+    }
     this.clockT = (this.clockT || 0) - dt;
     if (this.clockT <= 0) {
-      this.clockT = 15;
+      this.clockT = 5;
       this.dirty = true;
     }
     if (this.dirty) {
@@ -63765,32 +64252,30 @@ var PcOS = class {
       this.draw();
     }
   }
-  // ---------- input (canvas pixels in; the page works in its own 540-wide units) ----------
+  // ---------- input (canvas pixels in). The browser works in its own 540-wide units, everything else in pixels ----------
   down(x, y) {
     x /= K2;
     for (let i = this.regions.length - 1; i >= 0; i--) {
       const r = this.regions[i];
       if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
-      /* whatever's on top gets the touch: a button drawn over the map beats the map */
-      if (!r.drag) break;
-      this.drag = { r, x0: x, y0: y, x, y, moved: false };
-      return true;
-    }
-    for (let i = this.regions.length - 1; i >= 0; i--) {
-      const r = this.regions[i];
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-        try {
-          this.api.sound("click");
-        } catch {
+      if (r.drag || r.raw) {
+        this.drag = { r, x0: x, y0: y, x, y, moved: false };
+        if (r.raw) {
+          r.raw(x * K2, y, 0);
+          this.dirty = true;
         }
+        return true;
+      }
+      if (r.fn) {
+        if (!r.quiet) this.snd();
         try {
-          r.fn();
+          r.fn(x * K2, y);
         } catch (e) {
           console.warn("[pc]", e);
         }
         this.dirty = true;
-        return true;
       }
+      return true;
     }
     return false;
   }
@@ -63801,6 +64286,11 @@ var PcOS = class {
     const dx = x - D.x, dy = y - D.y;
     D.x = x;
     D.y = y;
+    if (D.r.raw) {
+      D.r.raw(x * K2, y, 1);
+      this.dirty = true;
+      return;
+    }
     if (Math.hypot((x - D.x0) * K2, y - D.y0) > 14) D.moved = true;
     if (D.moved) {
       try {
@@ -63813,31 +64303,85 @@ var PcOS = class {
   up() {
     const D = this.drag;
     this.drag = null;
-    if (D && !D.moved) {
-      try {
-        this.api.sound("click");
-      } catch {
-      }
-      try {
-        D.r.fn(D.x0, D.y0);
-      } catch {
-      }
+    if (!D) return;
+    if (D.r.raw) {
+      D.r.raw(D.x * K2, D.y, 2);
       this.dirty = true;
+      return;
     }
-  }
-  wheel(dy) {
-    const w2 = this.web;
-    w2.scroll += dy;
-    w2.vel = 0;
+    if (!D.moved) {
+      if (!D.r.quiet) this.snd();
+      try {
+        D.r.fn && D.r.fn(D.x0, D.y0);
+      } catch {
+      }
+    }
     this.dirty = true;
   }
+  wheel(dy) {
+    const w2 = this.top;
+    if (!w2) return;
+    if (w2.id === "web") {
+      this.web.scroll += dy;
+      this.web.vel = 0;
+    } else w2.s.sc = Math.max(0, (w2.s.sc || 0) + dy);
+    this.dirty = true;
+  }
+  /* a real keyboard, when there is one */
+  key(k) {
+    if (this.st === "login" && k === "Enter") {
+      this.st = "desk";
+      this.dirty = true;
+      return true;
+    }
+    if (this.st !== "desk") return false;
+    if (k === "Escape") {
+      if (this.start) this.start = false;
+      else if (this.top) this.shutWin(this.top);
+      else if (this.opts.onClose) this.opts.onClose();
+      this.dirty = true;
+      return true;
+    }
+    const w2 = this.top;
+    if (!w2) return false;
+    const S2 = w2.s;
+    if (w2.id === "notes") this.type(k, (f) => {
+      this.D.notes[S2.i || 0] = f(this.D.notes[S2.i || 0] || "").slice(0, 1200);
+      this.save();
+    }, true);
+    else if (w2.id === "term") {
+      if (k === "Enter") this.termRun(S2);
+      else this.type(k, (f) => S2.in = f(S2.in || "").slice(0, 60));
+    } else if (w2.id === "calc") {
+      const m = { Enter: "=", Backspace: "⌫", "*": "×", "/": "÷", "-": "−", ",": "." }[k] || k;
+      if (/^[0-9.+=×÷−⌫%c]$/i.test(m)) this.calc(S2, m.toUpperCase());
+    } else if (w2.id === "snake") {
+      const d = { ArrowUp: 0, w: 0, ArrowRight: 1, d: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3 }[k.length === 1 ? k.toLowerCase() : k];
+      if (d != null) this.snakeTurn(S2, d);
+      else if (k === " " && S2.over) this.snakeNew(S2);
+    } else return false;
+    this.dirty = true;
+    return true;
+  }
+  type(k, set, nl) {
+    if (k === "Backspace") set((s) => [...s].slice(0, -1).join(""));
+    else if (k === "Enter" && nl) set((s) => s + "\n");
+    else if (k.length === 1) set((s) => s + k);
+  }
   hit(x, y, w2, h, fn) {
-    this.regions.push({ x, y, w: w2, h, fn });
+    this.dragArea(x, y, w2, h, fn, void 0);
   }
   dragArea(x, y, w2, h, fn, drag) {
-    this.regions.push({ x, y, w: w2, h, fn, drag });
+    const q = this.tf;
+    if (!q) return void this.regions.push({ x, y, w: w2, h, fn, drag });
+    const back = (px, py) => fn && fn((px * K2 - q.ox) / q.s / K2, (py - q.oy) / q.s);
+    this.regions.push({ x: (x * K2 * q.s + q.ox) / K2, y: y * q.s + q.oy, w: w2 * q.s, h: h * q.s, fn: drag ? back : fn, drag: drag && ((dx, dy) => drag(dx / q.s, dy / q.s)) });
   }
-  // ---------- drawing helpers (in page units: corners and text come out unstretched) ----------
+  /* a button in pixels, inside whatever window's being drawn */
+  tap(x, y, w2, h, fn, o) {
+    this.regions.push({ x: (this.ox + x) / K2, y: this.oy + y, w: w2 / K2, h, fn, ...o });
+  }
+  // ---------- drawing helpers (corners and text come out unstretched) ----------
   rr(x, y, w2, h, r) {
     const g = this.g, k = g.__sx || 1, rx = Math.min(r / k, w2 / 2), ry = Math.min(r, h / 2);
     g.beginPath();
@@ -63856,6 +64400,11 @@ var PcOS = class {
     g.ellipse(x + rx, y + ry, rx, ry, 0, Math.PI, Math.PI * 1.5);
     g.closePath();
   }
+  box(x, y, w2, h, r, col3) {
+    this.rr(x, y, w2, h, r);
+    this.g.fillStyle = col3;
+    this.g.fill();
+  }
   txt(s, x, y, size = 26, col3 = "#fff", w2 = 600, align = "left", weight = 600) {
     const g = this.g, k = g.__sx || 1;
     g.save();
@@ -63873,47 +64422,131 @@ var PcOS = class {
     g.fillText(s, x * k, y);
     g.restore();
   }
-  // ---------- the screen: a title bar, the browser, and a taskbar with the clock and an ✕ ----------
+  wrap(s, w2, size, weight = 500, mono) {
+    const g = this.g, out = [];
+    g.font = `${weight} ${size}px ${mono ? "Consolas, Menlo, monospace" : FONT3}`;
+    for (const para of String(s).split("\n")) {
+      let ln = "";
+      for (let word of para.split(/(?<= )/)) {
+        if (ln && g.measureText(ln + word.trimEnd()).width > w2) {
+          out.push(ln);
+          ln = "";
+        }
+        while (g.measureText(word).width > w2 && word.length > 1) {
+          let n = word.length;
+          while (n > 1 && g.measureText(word.slice(0, n)).width > w2) n--;
+          out.push(word.slice(0, n));
+          word = word.slice(n);
+        }
+        ln += word;
+      }
+      out.push(ln);
+    }
+    return out;
+  }
+  btn(x, y, w2, h, label2, fn, col3 = "#e6eaf2", ink = "#1c2538", size = 20) {
+    this.box(x, y, w2, h, 9, col3);
+    this.txt(label2, x + w2 / 2, y + h / 2 + size * 0.36, size, ink, w2 - 10, "center", 700);
+    if (fn) this.tap(x, y, w2, h, fn);
+  }
+  clock() {
+    const d = /* @__PURE__ */ new Date(), h = this.api.clock ? String(this.api.clock()) : "", m = String(d.getMinutes()).padStart(2, "0");
+    return h || (this.D.c24 ? `${d.getHours()}:${m}` : `${d.getHours() % 12 || 12}:${m} ${d.getHours() < 12 ? "AM" : "PM"}`);
+  }
+  who() {
+    let n = "";
+    try {
+      n = this.opts.name ? this.opts.name() : "";
+    } catch {
+    }
+    return n || "Driver";
+  }
+  /* the Doors badge: a door standing open with light coming through */
+  logo(cx, cy2, s, open = 1) {
+    const g = this.g;
+    g.save();
+    g.translate(cx, cy2);
+    g.scale(s / 100, s / 100);
+    this.box(-34, -48, 68, 96, 7, "#233253");
+    g.fillStyle = "#ffe2a0";
+    g.fillRect(-27, -41, 54, 89);
+    const w2 = 54 - 30 * open, sk = 13 * open;
+    g.fillStyle = this.D.acc;
+    g.beginPath();
+    g.moveTo(-27, -41);
+    g.lineTo(-27 + w2, -41 + sk);
+    g.lineTo(-27 + w2, 48 + sk);
+    g.lineTo(-27, 48);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.arc(-27 + w2 - 8, 6 + sk, 4, 0, 7);
+    g.fill();
+    g.restore();
+  }
+  wallC() {
+    const k = this.D.wall + (this.D.wall === "plain" ? this.D.acc : "");
+    if (this._wk !== k || !this._wc) {
+      this._wk = k;
+      if (/^(pic|ph):/.test(this.D.wall)) {
+        this._wc = null;
+        const im = this.pic(this.wallUrl());
+        if (!im) return null;
+        const c = document.createElement("canvas"), s = Math.max(CW / im.width, CH2 / im.height);
+        c.width = CW;
+        c.height = CH2;
+        c.getContext("2d").drawImage(im, (CW - im.width * s) / 2, (CH2 - im.height * s) / 2, im.width * s, im.height * s);
+        this._wc = c;
+      } else this._wc = pcWall(this.D.wall, CW, CH2, this.D.acc);
+    }
+    return this._wc;
+  }
+  wallUrl() {
+    const [t2, i] = this.D.wall.split(":");
+    if (t2 === "pic") return this.D.pics[+i] || "";
+    const p = this.photos().find((q) => q.id === i);
+    return p ? p.d : "";
+  }
+  photos() {
+    try {
+      const p = this.opts.phone && this.opts.phone();
+      return p && Array.isArray(p.photos) ? p.photos : [];
+    } catch {
+      return [];
+    }
+  }
+  // ---------- the screen ----------
   draw() {
     const g = this.g;
     this.regions = [];
+    this.tf = null;
+    this.ox = this.oy = 0;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.__sx = 1;
-    g.fillStyle = "#1c2230";
-    g.fillRect(0, 0, CW, 56);
-    g.font = `700 24px ${FONT3}`;
-    g.fillStyle = "#e8ecf6";
-    g.textAlign = "left";
-    g.textBaseline = "alphabetic";
-    g.fillText("🖥️  Overpass PC  ·  Web browser", 22, 37);
-    g.setTransform(K2, 0, 0, 1, 0, 0);
-    g.__sx = K2;
+    g.globalAlpha = 1;
     try {
-      this.web.draw();
+      if (this.st === "off") this.drawOff();
+      else if (this.st === "boot" || this.st === "bye") this.drawBoot();
+      else {
+        const w2 = this.wallC();
+        if (w2) g.drawImage(w2, 0, 0);
+        else {
+          g.fillStyle = "#1c2230";
+          g.fillRect(0, 0, CW, CH2);
+        }
+        if (this.st === "login") this.drawLogin();
+        else this.drawDesk();
+      }
     } catch (e) {
       console.warn("[pc] draw", e);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.__sx = 1;
     }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.__sx = 1;
-    g.fillStyle = "#141925";
-    g.fillRect(0, CH2 - 46, CW, 46);
-    const d = /* @__PURE__ */ new Date(), hh = this.api.clock ? this.api.clock() : `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-    g.font = `700 22px ${FONT3}`;
-    g.fillStyle = "#cfd6e6";
-    g.textAlign = "right";
-    g.fillText(hh, CW - 24, CH2 - 15);
-    g.textAlign = "left";
-    g.fillStyle = "#7f8aa3";
-    g.font = `600 18px ${FONT3}`;
-    g.fillText("Drag or scroll to move the page · tap to open", 24, CH2 - 16);
-    if (this.opts.onClose) {
-      g.fillStyle = "#c33d3d";
-      g.fillRect(CW - 190, 8, 170, 40);
-      g.font = `800 20px ${FONT3}`;
-      g.fillStyle = "#fff";
-      g.textAlign = "center";
-      g.fillText("✕  Log off", CW - 105, 35);
-      this.hit((CW - 190) / K2, 0, 190 / K2, 56, () => this.opts.onClose());
+    if (this.toastMsg) {
+      this.box(CW - 470, CH2 - PC_BAR - 82, 450, 66, 14, "rgba(18,24,38,.94)");
+      const L = this.wrap(this.toastMsg, 410, 19, 600).slice(0, 2);
+      L.forEach((s, i) => this.txt(s, CW - 450, CH2 - PC_BAR - 82 + (L.length > 1 ? 27 : 40) + i * 24, 19, "#fff", 420));
     }
     if (this.cursor) {
       const c = this.cursor;
@@ -63926,6 +64559,843 @@ var PcOS = class {
       g.stroke();
     }
     this.tex.needsUpdate = true;
+  }
+  drawOff() {
+    const g = this.g;
+    g.fillStyle = "#05070b";
+    g.fillRect(0, 0, CW, CH2);
+    g.strokeStyle = "#5a6a8a";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.arc(CW / 2, CH2 / 2, 40, -1.05, 4.19);
+    g.moveTo(CW / 2, CH2 / 2 - 52);
+    g.lineTo(CW / 2, CH2 / 2 - 6);
+    g.stroke();
+    this.txt("Tap to switch on", CW / 2, CH2 / 2 + 100, 22, "#5a6a8a", 400, "center");
+    this.tap(0, 0, CW, CH2, () => this.wake());
+  }
+  drawBoot() {
+    const g = this.g, e = this.t - this.stT, bye = this.st === "bye", k = bye ? Math.max(0, 1 - e / 0.8) : Math.min(1, Math.max(0, (e - 0.3) / 1.1));
+    g.fillStyle = "#0b1020";
+    g.fillRect(0, 0, CW, CH2);
+    if (k > 0.02) {
+      const q = g.createRadialGradient(CW / 2, 330, 10, CW / 2, 330, 330);
+      q.addColorStop(0, `rgba(255,220,150,${0.22 * k})`);
+      q.addColorStop(1, "rgba(255,220,150,0)");
+      g.fillStyle = q;
+      g.fillRect(0, 0, CW, CH2);
+    }
+    this.logo(CW / 2, 320, 170, k);
+    this.txt("Doors", CW / 2, 480, 64, "#f2f5fc", 500, "center", 300);
+    this.txt(bye ? this.again ? "Restarting…" : "Closing up. See you!" : e < 1 ? "Knock, knock…" : e < 1.9 ? "Oiling the hinges" : "Come on in", CW / 2, 524, 21, "#8fa0c4", 500, "center", 500);
+    if (!bye) {
+      this.box(CW / 2 - 150, 580, 300, 8, 4, "#24304c");
+      this.box(CW / 2 - 150, 580, Math.max(8, 300 * Math.min(1, e / 2.4)), 8, 4, this.D.acc);
+      this.tap(0, 0, CW, CH2, () => {
+        if (this.st === "boot" && this.t - this.stT > 0.4) this.st = "login";
+      }, { quiet: true });
+    }
+  }
+  drawLogin() {
+    const g = this.g;
+    g.fillStyle = "rgba(8,12,24,.45)";
+    g.fillRect(0, 0, CW, CH2);
+    this.txt(this.clock(), CW / 2, 170, 100, "#fff", 900, "center", 300);
+    this.txt((/* @__PURE__ */ new Date()).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }), CW / 2, 214, 26, "#e6ebf7", 900, "center", 500);
+    g.beginPath();
+    g.arc(CW / 2, 400, 84, 0, 7);
+    g.fillStyle = this.D.acc;
+    g.fill();
+    let av = null;
+    try {
+      av = this.pic(this.opts.face && this.opts.face());
+    } catch {
+    }
+    if (av) {
+      g.save();
+      g.beginPath();
+      g.arc(CW / 2, 400, 80, 0, 7);
+      g.clip();
+      const s = 160 / Math.min(av.width, av.height);
+      g.drawImage(av, CW / 2 - av.width * s / 2, 400 - av.height * s / 2, av.width * s, av.height * s);
+      g.restore();
+    } else this.txt(this.who().slice(0, 1).toUpperCase(), CW / 2, 430, 84, "#fff", 160, "center", 700);
+    this.txt(this.who(), CW / 2, 534, 36, "#fff", 700, "center", 700);
+    this.btn(CW / 2 - 110, 566, 220, 58, "Log in  →", null, this.D.acc, "#fff", 24);
+    this.txt("Hint: there's no password. It's your house.", CW / 2, 664, 18, "rgba(255,255,255,.7)", 700, "center", 500);
+    this.tap(0, 0, CW, CH2 - 70, () => {
+      this.st = "desk";
+    });
+    this.leave();
+  }
+  leave() {
+    if (!this.opts.onClose || this.api.vr && this.api.vr()) return;
+    this.btn(CW - 132, CH2 - PC_BAR + 6, 122, PC_BAR - 12, "✕ Get up", () => this.opts.onClose(), "#c33d3d", "#fff", 19);
+  }
+  drawDesk() {
+    const g = this.g;
+    PC_APPS.forEach(([id, n, ic], i) => {
+      const x = 14 + (i / 7 | 0) * 100, y = 12 + i % 7 * 103;
+      this.txt(ic, x + 46, y + 52, 44, "#fff", 90, "center", 400);
+      g.shadowColor = "rgba(0,0,0,.85)";
+      g.shadowBlur = 5;
+      this.txt(n, x + 46, y + 80, 15, "#fff", 96, "center", 700);
+      g.shadowBlur = 0;
+      this.tap(x, y, 92, 94, () => this.open(id));
+    });
+    const top2 = this.top;
+    for (const w2 of this.wins) if (!w2.min) this.drawWin(w2, w2 === top2);
+    this.ox = this.oy = 0;
+    this.drawBar(top2);
+  }
+  drawWin(w2, on) {
+    const g = this.g, X = w2.max ? 0 : w2.x, Y = w2.max ? 0 : w2.y, W3 = w2.max ? CW : w2.w, H3 = w2.max ? CH2 - PC_BAR : w2.h, r = w2.max ? 0 : 12, dark = w2.id === "term" || w2.id === "snake";
+    this.ox = X;
+    this.oy = Y;
+    g.save();
+    g.shadowColor = "rgba(0,0,0,.5)";
+    g.shadowBlur = on ? 30 : 14;
+    g.shadowOffsetY = 8;
+    this.box(X, Y, W3, H3, r, dark ? "#10151f" : "#f6f8fc");
+    g.restore();
+    g.save();
+    this.rr(X, Y, W3, H3, r);
+    g.clip();
+    g.translate(X, Y);
+    g.fillStyle = on ? "#1f2940" : "#46506a";
+    g.fillRect(0, 0, W3, PC_TITLE);
+    this.txt(`${w2.ic}  ${w2.name}`, 14, 28, 19, on ? "#fff" : "#c3cbdc", W3 - 170, "left", 700);
+    /* anything behind this window isn't there to be tapped */
+    this.tap(0, 0, W3, H3, () => this.front(w2), { quiet: true });
+    this.regions.push({ x: X / K2, y: Y, w: W3 / K2, h: PC_TITLE, quiet: true, fn: () => this.front(w2), drag: (dx, dy) => {
+      if (w2.max) return;
+      if (this.top !== w2) this.front(w2);
+      w2.x = Math.max(-w2.w + 120, Math.min(CW - 120, w2.x + dx * K2));
+      w2.y = Math.max(0, Math.min(CH2 - PC_BAR - PC_TITLE, w2.y + dy));
+    } });
+    const B2 = [["✕", "#c33d3d", () => this.shutWin(w2)], ...w2.id === "web" ? [[w2.max ? "❐" : "▢", "", () => {
+      w2.max = !w2.max;
+      this.front(w2);
+    }]] : [], ["–", "", () => {
+      w2.min = true;
+    }]];
+    B2.forEach(([s, c, fn], i) => {
+      const x = W3 - 48 * (i + 1);
+      if (c) {
+        g.fillStyle = c;
+        g.fillRect(x, 0, 48, PC_TITLE);
+      }
+      this.txt(s, x + 24, 28, 20, "#fff", 40, "center", 700);
+      this.tap(x, 0, 48, PC_TITLE, fn);
+    });
+    if (w2.id === "web") {
+      const q = this.webTf(w2);
+      g.setTransform(K2 * q.s, 0, 0, q.s, q.ox, q.oy);
+      g.__sx = K2;
+      this.tf = q;
+      try {
+        this.web.draw();
+      } catch (e) {
+        console.warn("[pc] web", e);
+      }
+      this.tf = null;
+      g.__sx = 1;
+      g.globalAlpha = 1;
+    } else {
+      g.translate(0, PC_TITLE);
+      this.oy = Y + PC_TITLE;
+      try {
+        this["win_" + w2.id](w2.s, W3, H3 - PC_TITLE);
+      } catch (e) {
+        console.warn("[pc]", w2.id, e);
+      }
+    }
+    g.restore();
+    /* a window that isn't in front: the first tap brings it forward */
+    if (!on) this.regions.push({ x: X / K2, y: Y + PC_TITLE, w: W3 / K2, h: H3 - PC_TITLE, quiet: true, fn: () => this.front(w2) });
+  }
+  drawBar(top2) {
+    const g = this.g, y = CH2 - PC_BAR;
+    if (this.start) {
+      this.tap(0, 0, CW, y, () => {
+        this.start = false;
+      }, { quiet: true });
+      const w2 = 520, h = 560, x = 8, y0 = y - h - 8;
+      g.save();
+      g.shadowColor = "rgba(0,0,0,.5)";
+      g.shadowBlur = 26;
+      this.box(x, y0, w2, h, 16, "rgba(24,31,48,.97)");
+      g.restore();
+      this.tap(x, y0, w2, h, null, { quiet: true });
+      this.logo(x + 42, y0 + 42, 46, 1);
+      this.txt("Doors", x + 76, y0 + 52, 28, "#fff", 200, "left", 300);
+      this.txt(this.who(), x + w2 - 22, y0 + 50, 20, "#aeb9d2", 240, "right", 600);
+      PC_APPS.forEach(([id, n, ic], i) => {
+        const a = x + 14 + i % 4 * 124, b = y0 + 82 + (i / 4 | 0) * 98;
+        this.box(a, b, 118, 90, 12, "rgba(255,255,255,.07)");
+        this.txt(ic, a + 59, b + 46, 34, "#fff", 80, "center", 400);
+        this.txt(n, a + 59, b + 76, 14, "#e6ebf7", 110, "center", 600);
+        this.tap(a, b, 118, 90, () => this.open(id));
+      });
+      this.btn(x + 14, y0 + h - 64, 160, 50, "🔒 Log out", () => {
+        this.start = false;
+        this.st = "login";
+      }, "#2f3b57", "#fff", 19);
+      this.btn(x + 182, y0 + h - 64, 156, 50, "🔄 Restart", () => this.shut(true), "#2f3b57", "#fff", 19);
+      this.btn(x + 346, y0 + h - 64, 160, 50, "⏻ Shut down", () => this.shut(false), "#8f3434", "#fff", 19);
+    }
+    g.fillStyle = "rgba(14,19,32,.94)";
+    g.fillRect(0, y, CW, PC_BAR);
+    this.tap(0, y, CW, PC_BAR, null, { quiet: true });
+    this.box(6, y + 5, 108, PC_BAR - 10, 10, this.start ? this.D.acc : "#263250");
+    this.logo(30, y + 25, 32, this.start ? 1 : 0.35);
+    this.txt("Start", 54, y + 32, 19, "#fff", 60, "left", 700);
+    this.tap(0, y, 118, PC_BAR, () => {
+      this.start = !this.start;
+    });
+    /* open programs, in the order they were opened */
+    const L = [...this.wins].sort((a, b) => (a.n || (a.n = ++this.wn || (this.wn = 1))) - (b.n || (b.n = ++this.wn || (this.wn = 1)))), bw = Math.min(150, (CW - 118 - 260) / Math.max(1, L.length));
+    L.forEach((w2, i) => {
+      const x = 124 + i * bw, on = w2 === top2 && !this.start;
+      this.box(x, y + 5, bw - 6, PC_BAR - 10, 9, on ? "#3a4a70" : "#1f2942");
+      if (on) this.box(x + 14, y + PC_BAR - 8, bw - 34, 3, 1.5, this.D.acc);
+      this.txt(bw > 90 ? `${w2.ic} ${w2.name}` : w2.ic, x + 10, y + 32, 17, w2.min ? "#8f9bb6" : "#fff", bw - 24, "left", 600);
+      this.tap(x, y, bw - 4, PC_BAR, () => {
+        this.start = false;
+        if (on) w2.min = true;
+        else {
+          w2.min = false;
+          this.front(w2);
+        }
+      });
+    });
+    this.txt(this.clock(), CW - 146, y + 32, 20, "#e6ebf7", 110, "right", 700);
+    this.leave();
+  }
+  /* an on-screen keyboard along the bottom of a window */
+  kbd(S2, x, y, w2, key2, enter) {
+    const rows = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.?"], kw = w2 / 10, kh = 40;
+    rows.forEach((r, j) => [...r].forEach((c, i) => {
+      const ch = S2.cap ? c.toUpperCase() : c;
+      this.btn(x + i * kw + 2, y + j * (kh + 4), kw - 4, kh, ch, () => {
+        key2(ch);
+        S2.cap = false;
+      }, "#dfe5f0", "#1c2538", 21);
+    }));
+    const b = y + 4 * (kh + 4);
+    this.btn(x + 2, b, kw * 1.5 - 4, kh, "⇧", () => {
+      S2.cap = !S2.cap;
+    }, S2.cap ? this.D.acc : "#c4cede", S2.cap ? "#fff" : "#1c2538", 21);
+    this.btn(x + kw * 1.5 + 2, b, kw * 1 - 4, kh, "!", () => key2("!"), "#c4cede");
+    this.btn(x + kw * 2.5 + 2, b, kw * 4 - 4, kh, "space", () => key2(" "), "#dfe5f0", "#1c2538", 18);
+    this.btn(x + kw * 6.5 + 2, b, kw * 1.5 - 4, kh, "⌫", () => key2("Backspace"), "#c4cede", "#1c2538", 21);
+    this.btn(x + kw * 8 + 2, b, kw * 2 - 4, kh, enter, () => key2("Enter"), this.D.acc, "#fff", 18);
+    return 5 * (kh + 4);
+  }
+  // ---------- programs ----------
+  win_photos(S2, W3, H3) {
+    const g = this.g, L = [...this.photos().map((p) => ({ k: "ph:" + p.id, d: p.d, n: "From your phone" })), ...this.D.pics.map((d, i) => ({ k: "pic:" + i, d, n: "Painting " + (i + 1), i }))];
+    if (S2.i != null && L[S2.i]) {
+      const p = L[S2.i], im = this.pic(p.d);
+      g.fillStyle = "#10151f";
+      g.fillRect(0, 0, W3, H3);
+      if (im) {
+        const s = Math.min((W3 - 40) / im.width, (H3 - 90) / im.height);
+        g.drawImage(im, (W3 - im.width * s) / 2, 10 + (H3 - 90 - im.height * s) / 2, im.width * s, im.height * s);
+      }
+      this.btn(14, H3 - 64, 90, 48, "‹ All", () => {
+        S2.i = null;
+      });
+      this.btn(112, H3 - 64, 60, 48, "◀", () => {
+        S2.i = (S2.i + L.length - 1) % L.length;
+      });
+      this.btn(178, H3 - 64, 60, 48, "▶", () => {
+        S2.i = (S2.i + 1) % L.length;
+      });
+      this.btn(W3 - 250, H3 - 64, 236, 48, "Use as wallpaper", () => {
+        this.D.wall = p.k;
+        this._wk = "";
+        this.save();
+        this.say("Wallpaper changed");
+      }, this.D.acc, "#fff");
+      if (p.i != null) this.btn(W3 - 370, H3 - 64, 110, 48, "Delete", () => {
+        this.D.pics.splice(p.i, 1);
+        S2.i = null;
+        if (this.D.wall.startsWith("pic:")) this.D.wall = "road";
+        this._wk = "";
+        this.save();
+      }, "#c33d3d", "#fff");
+      return;
+    }
+    if (!L.length) {
+      this.txt("🖼️", W3 / 2, H3 / 2 - 30, 80, "#000", 200, "center", 400);
+      this.txt("Nothing here yet", W3 / 2, H3 / 2 + 40, 26, "#1c2538", 600, "center", 800);
+      this.txt("Take photos with your phone, or paint something in Paint.", W3 / 2, H3 / 2 + 74, 19, "#5a6478", W3 - 60, "center", 500);
+      return;
+    }
+    const n = 4, tw = (W3 - 24) / n, th = 150, pages = Math.ceil(L.length / 12), pg = Math.min(pages - 1, S2.p || 0);
+    L.slice(pg * 12, pg * 12 + 12).forEach((p, i) => {
+      const x = 12 + i % n * tw, y = 14 + (i / n | 0) * th, im = this.pic(p.d);
+      this.box(x + 4, y, tw - 8, th - 12, 10, "#dfe5f0");
+      if (im) {
+        g.save();
+        this.rr(x + 4, y, tw - 8, th - 12, 10);
+        g.clip();
+        const s = Math.max((tw - 8) / im.width, (th - 12) / im.height);
+        g.drawImage(im, x + tw / 2 - im.width * s / 2, y + (th - 12) / 2 - im.height * s / 2, im.width * s, im.height * s);
+        g.restore();
+      }
+      this.tap(x, y, tw, th, () => {
+        S2.i = pg * 12 + i;
+      });
+    });
+    if (pages > 1) this.btn(W3 / 2 - 80, H3 - 52, 160, 42, `Page ${pg + 1} / ${pages} ▶`, () => {
+      S2.p = (pg + 1) % pages;
+    });
+  }
+  win_msg(S2, W3, H3) {
+    const g = this.g;
+    let T3 = [];
+    try {
+      T3 = [...this.opts.phone().threads];
+    } catch {
+    }
+    T3 = T3.filter(([, t3]) => t3.msgs.length).sort((a, b) => b[1].msgs[b[1].msgs.length - 1].t - a[1].msgs[a[1].msgs.length - 1].t);
+    g.fillStyle = "#e6ebf5";
+    g.fillRect(0, 0, 250, H3);
+    if (!T3.length) this.txt("No messages yet", 125, 60, 18, "#5a6478", 220, "center", 600);
+    T3.slice(0, 7).forEach(([id, t3], i) => {
+      const on = (S2.id || T3[0][0]) === id;
+      this.box(8, 8 + i * 68, 234, 62, 10, on ? "#fff" : "rgba(255,255,255,.35)");
+      this.txt(t3.name, 22, 34 + i * 68, 19, "#1c2538", 180, "left", 800);
+      this.txt(t3.msgs[t3.msgs.length - 1].text, 22, 57 + i * 68, 15, "#5a6478", 208, "left", 500);
+      if (t3.unread) this.box(218, 20 + i * 68, 12, 12, 6, this.D.acc);
+      this.tap(8, 8 + i * 68, 234, 62, () => {
+        S2.id = id;
+        t3.unread = 0;
+      });
+    });
+    const cur = (T3.find((q) => q[0] === S2.id) || T3[0] || [])[1];
+    if (cur) {
+      let y = H3 - 60;
+      for (const m of [...cur.msgs].reverse()) {
+        const L = this.wrap(m.text, 380, 18), h = L.length * 24 + 18, wm = Math.max(...L.map((s) => g.measureText(s).width)) + 30;
+        y -= h + 8;
+        if (y < 4) break;
+        const x = m.me ? W3 - wm - 16 : 266;
+        this.box(x, y, wm, h, 14, m.me ? this.D.acc : "#dfe5f0");
+        L.forEach((s, k) => this.txt(s, x + 15, y + 27 + k * 24, 18, m.me ? "#fff" : "#1c2538", 400, "left", 500));
+      }
+    }
+    this.txt("Synced with your phone. Write back from there.", 270, H3 - 18, 16, "#7f8aa3", W3 - 290, "left", 500);
+  }
+  win_notes(S2, W3, H3) {
+    const g = this.g, N2 = this.D.notes, i = S2.i = Math.min(S2.i || 0, N2.length - 1), kb = S2.kb !== false, kh = kb ? 228 : 0;
+    g.fillStyle = "#efe6c8";
+    g.fillRect(0, 0, 210, H3);
+    N2.slice(0, 8).forEach((n, k) => {
+      this.box(8, 8 + k * 46, 194, 40, 8, k === i ? "#fffaf0" : "rgba(255,255,255,.35)");
+      this.txt(n.split("\n")[0].trim() || "Empty note", 20, 34 + k * 46, 17, "#3a3424", 170, "left", k === i ? 800 : 500);
+      this.tap(8, 8 + k * 46, 194, 40, () => {
+        S2.i = k;
+      });
+    });
+    if (H3 - kh > 8 + N2.length * 46 + 50 && N2.length < 8) this.btn(8, 12 + N2.length * 46, 194, 38, "＋ New note", () => {
+      N2.push("");
+      S2.i = N2.length - 1;
+      this.save();
+    }, "#d8c890", "#3a3424", 17);
+    g.fillStyle = "#fffdf4";
+    g.fillRect(210, 0, W3 - 210, H3 - kh);
+    g.strokeStyle = "rgba(90,130,190,.25)";
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let y = 78; y < H3 - kh; y += 30) g.moveTo(210, y), g.lineTo(W3, y);
+    g.stroke();
+    this.btn(W3 - 108, 8, 98, 36, "Delete", () => {
+      N2.splice(i, 1);
+      if (!N2.length) N2.push("");
+      this.save();
+    }, "#eadfe0", "#8a2a2a", 16);
+    this.btn(W3 - 236, 8, 120, 36, kb ? "Hide keys" : "Show keys", () => {
+      S2.kb = !kb;
+    }, "#e4e8f0", "#1c2538", 16);
+    const rows = Math.floor((H3 - kh - 60) / 30), L = this.wrap((N2[i] || "") + "▏", W3 - 250, 21);
+    L.slice(-rows).forEach((s, k) => this.txt(s, 228, 70 + k * 30, 21, "#2c2a22", W3 - 235, "left", 500));
+    if (kb) this.kbd(S2, 6, H3 - kh + 6, W3 - 12, (c) => this.type(c, (f) => {
+      N2[i] = f(N2[i] || "").slice(0, 1200);
+      this.save();
+    }, true), "enter");
+  }
+  win_paint(S2, W3, H3) {
+    const g = this.g, cw = W3 - 24, ch = H3 - 118;
+    if (!S2.c) {
+      S2.c = document.createElement("canvas");
+      S2.c.width = cw;
+      S2.c.height = ch;
+      const x = S2.c.getContext("2d");
+      x.fillStyle = "#fff";
+      x.fillRect(0, 0, cw, ch);
+      S2.col = "#1c2538";
+      S2.sz = 8;
+    }
+    const x = S2.c.getContext("2d");
+    g.drawImage(S2.c, 12, 106);
+    g.strokeStyle = "#c4cede";
+    g.lineWidth = 2;
+    g.strokeRect(12, 106, cw, ch);
+    this.regions.push({ x: (this.ox + 12) / K2, y: this.oy + 106, w: cw / K2, h: ch, raw: (px, py, ph) => {
+      const a = px - this.pox - 12, b = py - this.poy - 106;
+      if (ph === 0) {
+        S2.un = (S2.un || []).concat(x.getImageData(0, 0, cw, ch)).slice(-6);
+        S2.l = [a, b];
+      }
+      if (ph === 2 || !S2.l) {
+        S2.l = null;
+        return;
+      }
+      x.strokeStyle = S2.er ? "#ffffff" : S2.col;
+      x.lineWidth = S2.er ? S2.sz * 2.5 : S2.sz;
+      x.lineCap = x.lineJoin = "round";
+      x.beginPath();
+      x.moveTo(S2.l[0], S2.l[1]);
+      x.lineTo(a + 0.01, b);
+      x.stroke();
+      S2.l = [a, b];
+    } });
+    this.pox = this.ox;
+    this.poy = this.oy;
+    ["#1c2538", "#ffffff", "#8a8f9a", "#d7262b", "#ff7a1a", "#ffd21f", "#36b24a", "#12b5c9", "#1f5fd6", "#7a3fd0", "#ff5fa2", "#8a5a34", "#f0c8a8"].forEach((c, i) => {
+      this.box(12 + i * 42, 8, 38, 38, 8, c);
+      g.strokeStyle = !S2.er && S2.col === c ? this.D.acc : "#aab4c6";
+      g.lineWidth = !S2.er && S2.col === c ? 4 : 1.5;
+      this.rr(13 + i * 42, 9, 36, 36, 8);
+      g.stroke();
+      this.tap(12 + i * 42, 8, 40, 42, () => {
+        S2.col = c;
+        S2.er = false;
+      });
+    });
+    [4, 8, 16, 34].forEach((s, i) => {
+      this.box(12 + i * 52, 56, 46, 42, 8, S2.sz === s ? "#cfdcf7" : "#e6eaf2");
+      g.beginPath();
+      g.arc(35 + i * 52, 77, Math.min(17, s / 2 + 1), 0, 7);
+      g.fillStyle = "#1c2538";
+      g.fill();
+      this.tap(12 + i * 52, 56, 46, 42, () => {
+        S2.sz = s;
+      });
+    });
+    this.btn(226, 56, 100, 42, "Eraser", () => {
+      S2.er = !S2.er;
+    }, S2.er ? this.D.acc : "#e6eaf2", S2.er ? "#fff" : "#1c2538", 18);
+    this.btn(332, 56, 90, 42, "Undo", () => {
+      const u = (S2.un || []).pop();
+      if (u) x.putImageData(u, 0, 0);
+    }, "#e6eaf2", "#1c2538", 18);
+    this.btn(428, 56, 90, 42, "Fill", () => {
+      S2.un = (S2.un || []).concat(x.getImageData(0, 0, cw, ch)).slice(-6);
+      x.fillStyle = S2.col;
+      x.fillRect(0, 0, cw, ch);
+    }, "#e6eaf2", "#1c2538", 18);
+    this.btn(W3 - 312, 56, 150, 42, "💾 Save", () => {
+      if (this.D.pics.length >= 6) return this.say("You can keep 6 paintings. Delete one in Photos first.");
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = Math.round(640 * ch / cw);
+      c.getContext("2d").drawImage(S2.c, 0, 0, c.width, c.height);
+      this.D.pics.push(c.toDataURL("image/jpeg", 0.8));
+      this.save();
+      this.say("Saved. It's in Photos.");
+    }, this.D.acc, "#fff", 18);
+    this.btn(W3 - 154, 56, 142, 42, "Wallpaper", () => {
+      if (this.D.pics.length >= 6) return this.say("You can keep 6 paintings. Delete one in Photos first.");
+      this.D.pics.push(S2.c.toDataURL("image/jpeg", 0.8));
+      this.D.wall = "pic:" + (this.D.pics.length - 1);
+      this._wk = "";
+      this.save();
+      this.say("Your painting's on the desktop");
+    }, "#2f9e6a", "#fff", 18);
+  }
+  win_music(S2, W3, H3) {
+    const A = this.api, R5 = A.radio ? A.radio() : null, g = this.g, go = (a, b) => () => {
+      A.radioCmd(a, b);
+      this.dirty = true;
+    };
+    g.fillStyle = "#1b2338";
+    g.fillRect(0, 0, W3, H3);
+    if (!R5) return this.txt("The radio could not load", W3 / 2, 100, 22, "#fff", W3 - 40, "center");
+    this.box(14, 14, W3 - 28, 92, 14, "#0c1120");
+    this.txt(R5.cur ? R5.cur.name : "Radio off", 34, 54, 27, R5.cur ? "#8fe3b0" : "#8f9bb6", W3 - 70, "left", 800);
+    this.txt(R5.cur ? R5.sub : R5.scanning ? "Scanning the airwaves…" : `${R5.count || 0} stations around here`, 34, 86, 18, "#aeb9d2", W3 - 70, "left", 500);
+    this.btn(14, 118, 84, 56, "◀", go("prev"), "#33405f", "#fff", 24);
+    this.btn(106, 118, 150, 56, R5.cur ? "Turn off" : "Turn on", go(R5.cur ? "off" : "on"), R5.cur ? "#7a3550" : "#2f9e6a", "#fff");
+    this.btn(264, 118, 84, 56, "▶", go("next"), "#33405f", "#fff", 24);
+    this.btn(W3 - 182, 118, 52, 56, "−", go("vol", -0.1), "#33405f", "#fff", 26);
+    this.txt(String(Math.round(R5.vol * 100)), W3 - 98, 154, 22, "#fff", 60, "center", 800);
+    this.btn(W3 - 66, 118, 52, 56, "＋", go("vol", 0.1), "#33405f", "#fff", 24);
+    (R5.list || []).slice(0, 5).forEach((st, i) => {
+      const y = 188 + i * 54, on = R5.cur && R5.cur.id === st.id;
+      this.box(14, y, W3 - 28, 48, 10, on ? "#2f4a5a" : "#27314c");
+      this.txt(st.name, 30, y + 31, 19, "#fff", W3 - 190, "left", 700);
+      this.txt(st.dist || "", W3 - 30, y + 31, 16, "#aeb9d2", 120, "right", 600);
+      this.tap(14, y, W3 - 28, 48, go("play", st.id));
+    });
+    this.btn(14, H3 - 40, W3 - 28, 34, R5.scanning ? "Scanning…" : "Scan for stations", go("scan"), "#33405f", "#fff", 16);
+  }
+  calc(S2, k) {
+    if (S2.v == null || k === "C") Object.assign(S2, { v: "0", a: null, op: "", fresh: true });
+    if (k === "C") return;
+    const f = (n) => Number.isFinite(n) ? String(+n.toPrecision(11)) : "Nope", run = () => {
+      const a = S2.a, b = parseFloat(S2.v);
+      return S2.op === "+" ? a + b : S2.op === "−" ? a - b : S2.op === "×" ? a * b : S2.op === "÷" ? a / b : b;
+    };
+    if (/[0-9.]/.test(k)) {
+      if (S2.fresh || S2.v === "Nope") S2.v = k === "." ? "0." : k;
+      else if (S2.v.length < 13 && !(k === "." && S2.v.includes("."))) S2.v = S2.v === "0" && k !== "." ? k : S2.v + k;
+      S2.fresh = false;
+    } else if (k === "⌫") S2.v = S2.fresh || S2.v.length < 2 ? "0" : S2.v.slice(0, -1);
+    else if (k === "±") S2.v = f(-parseFloat(S2.v));
+    else if (k === "%") S2.v = f(parseFloat(S2.v) / 100);
+    else {
+      if (S2.op && !S2.fresh) S2.v = f(run());
+      S2.a = parseFloat(S2.v);
+      S2.op = k === "=" ? "" : k;
+      S2.fresh = true;
+    }
+  }
+  win_calc(S2, W3, H3) {
+    if (S2.v == null) this.calc(S2, "C");
+    this.box(12, 12, W3 - 24, 84, 12, "#1c2538");
+    this.txt(S2.v, W3 - 28, 72, 46, "#fff", W3 - 90, "right", 500);
+    this.txt(S2.op, 28, 66, 26, "#8fb0ff", 40);
+    const K3 = ["C", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "="], w2 = (W3 - 24) / 4, h = (H3 - 116) / 5;
+    K3.forEach((k, i) => this.btn(14 + i % 4 * w2, 108 + (i / 4 | 0) * h, w2 - 5, h - 6, k, () => this.calc(S2, k), i % 4 === 3 ? this.D.acc : i < 3 ? "#cdd6e6" : "#e6eaf2", i % 4 === 3 ? "#fff" : "#1c2538", 28));
+  }
+  /* find the mines: 9 x 9 with ten of them. The first tap is always safe */
+  minesNew(S2) {
+    Object.assign(S2, { m: null, o: {}, f: {}, over: 0, t0: 0, end: 0, flag: false });
+  }
+  minesN(S2, i) {
+    let n = 0;
+    this.around(i, (j) => {
+      if (S2.m.has(j)) n++;
+    });
+    return n;
+  }
+  around(i, fn) {
+    const x = i % 9, y = i / 9 | 0;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((a || b) && x + a >= 0 && x + a < 9 && y + b >= 0 && y + b < 9) fn((y + b) * 9 + x + a);
+  }
+  minesTap(S2, i) {
+    if (S2.over) return;
+    if (S2.flag && !S2.o[i]) {
+      if (S2.f[i]) delete S2.f[i];
+      else S2.f[i] = 1;
+      return;
+    }
+    if (S2.f[i]) return;
+    if (!S2.m) {
+      const safe = /* @__PURE__ */ new Set([i]);
+      this.around(i, (j) => safe.add(j));
+      S2.m = /* @__PURE__ */ new Set();
+      while (S2.m.size < 10) {
+        const j = Math.random() * 81 | 0;
+        if (!safe.has(j)) S2.m.add(j);
+      }
+      S2.t0 = this.t;
+    }
+    const open = (j) => {
+      const Q2 = [j];
+      while (Q2.length) {
+        const q = Q2.pop();
+        if (S2.o[q] || S2.f[q]) continue;
+        S2.o[q] = 1;
+        if (!this.minesN(S2, q)) this.around(q, (r) => {
+          if (!S2.o[r]) Q2.push(r);
+        });
+      }
+    };
+    if (S2.m.has(i)) {
+      S2.over = -1;
+      S2.end = this.t;
+      return;
+    }
+    open(i);
+    if (Object.keys(S2.o).length === 71) {
+      S2.over = 1;
+      S2.end = this.t;
+      const s = Math.max(1, Math.round(S2.end - S2.t0));
+      if (!this.D.best.mines || s < this.D.best.mines) {
+        this.D.best.mines = s;
+        this.save();
+      }
+      this.snd("win");
+    }
+  }
+  win_mines(S2, W3, H3) {
+    const g = this.g, s = 50, x0 = (W3 - s * 9) / 2, y0 = 76, sec = S2.t0 ? Math.round((S2.over ? S2.end : this.t) - S2.t0) : 0;
+    this.txt(`💣 ${10 - Object.keys(S2.f).length}`, x0, 46, 24, "#1c2538", 100, "left", 800);
+    this.btn(W3 / 2 - 34, 12, 68, 50, S2.over > 0 ? "😎" : S2.over < 0 ? "💥" : "🙂", () => this.minesNew(S2), "#e6eaf2", "#000", 28);
+    this.txt(`⏱ ${sec}`, W3 - x0, 32, 20, "#1c2538", 100, "right", 800);
+    this.txt(this.D.best.mines ? `best ${this.D.best.mines}s` : "", W3 - x0, 56, 14, "#7f8aa3", 100, "right", 600);
+    this.btn(x0 + 76, 14, 98, 46, "🚩 Flag", () => {
+      S2.flag = !S2.flag;
+    }, S2.flag ? "#ffd98a" : "#e6eaf2", "#1c2538", 18);
+    for (let i = 0; i < 81; i++) {
+      const x = x0 + i % 9 * s, y = y0 + (i / 9 | 0) * s, op = S2.o[i], mine = S2.over && S2.m && S2.m.has(i);
+      this.box(x + 1, y + 1, s - 2, s - 2, 6, mine ? S2.over < 0 ? "#e88" : "#9fd8a8" : op ? "#eef2f8" : "#9db4dc");
+      const n = op && S2.m ? this.minesN(S2, i) : 0;
+      if (mine) this.txt("💣", x + s / 2, y + 34, 25, "#000", s, "center", 400);
+      else if (S2.f[i] && !op) this.txt("🚩", x + s / 2, y + 34, 25, "#000", s, "center", 400);
+      else if (n) this.txt(n, x + s / 2, y + 35, 28, ["", "#2a5fd0", "#2f8a3f", "#c8302a", "#5a2a9a", "#8a2a2a", "#1f8a8a", "#111", "#777"][n], s, "center", 800);
+      this.tap(x, y, s, s, () => this.minesTap(S2, i));
+    }
+    if (S2.over) this.txt(S2.over > 0 ? `Cleared in ${sec} seconds!` : "Boom. Tap the face to try again.", W3 / 2, H3 - 6, 17, "#1c2538", W3 - 20, "center", 700);
+  }
+  snakeNew(S2) {
+    Object.assign(S2, { b: [[8, 8], [7, 8], [6, 8]], d: 1, q: [], food: [14, 8], over: false, acc: 0, n: 0, go: false });
+  }
+  snakeTurn(S2, d) {
+    if (S2.over) return;
+    S2.go = true;
+    const l = S2.q.length ? S2.q[S2.q.length - 1] : S2.d;
+    if ((d + 2) % 4 !== l && d !== l && S2.q.length < 3) S2.q.push(d);
+  }
+  snakeStep(S2, dt) {
+    if (!S2.go || S2.over) return;
+    S2.acc += dt;
+    const step = Math.max(0.075, 0.17 - S2.n * 3e-3);
+    if (S2.acc < step) return;
+    S2.acc = 0;
+    this.dirty = true;
+    if (S2.q.length) S2.d = S2.q.shift();
+    const h = S2.b[0], n = [h[0] + [0, 1, 0, -1][S2.d], h[1] + [-1, 0, 1, 0][S2.d]], eat = n[0] === S2.food[0] && n[1] === S2.food[1];
+    if (n[0] < 0 || n[1] < 0 || n[0] >= 21 || n[1] >= 15 || S2.b.slice(0, eat ? void 0 : -1).some((q) => q[0] === n[0] && q[1] === n[1])) {
+      S2.over = true;
+      if (S2.n > (this.D.best.snake || 0)) {
+        this.D.best.snake = S2.n;
+        this.save();
+      }
+      return;
+    }
+    S2.b.unshift(n);
+    if (eat) {
+      S2.n++;
+      this.snd();
+      do S2.food = [Math.random() * 21 | 0, Math.random() * 15 | 0];
+      while (S2.b.some((q) => q[0] === S2.food[0] && q[1] === S2.food[1]));
+    } else S2.b.pop();
+  }
+  win_snake(S2, W3, H3) {
+    const g = this.g, s = 24, x0 = 14, y0 = 48;
+    this.txt(`Eaten ${S2.n}`, 16, 32, 20, "#fff", 160, "left", 800);
+    this.txt(`Best ${this.D.best.snake || 0}`, x0 + 21 * s, 32, 18, "#8f9bb6", 160, "right", 700);
+    this.box(x0, y0, 21 * s, 15 * s, 8, "#1b2a22");
+    this.txt("🍜", x0 + S2.food[0] * s + s / 2, y0 + S2.food[1] * s + 20, 22, "#fff", 40, "center", 400);
+    S2.b.forEach(([a, b], i) => this.box(x0 + a * s + 1, y0 + b * s + 1, s - 2, s - 2, 8, i ? i % 2 ? "#7fd06a" : "#68bd56" : "#c8f08a"));
+    if (!S2.go || S2.over) {
+      this.box(x0 + 92, y0 + 130, 320, 96, 14, "rgba(8,12,22,.85)");
+      this.txt(S2.over ? "You bit something" : "Eat the noodles", x0 + 252, y0 + 170, 25, "#fff", 300, "center", 800);
+      this.txt(S2.over ? "Tap to go again" : "Tap an arrow to start", x0 + 252, y0 + 202, 18, "#aeb9d2", 300, "center", 600);
+      if (S2.over) this.tap(x0, y0, 21 * s, 15 * s, () => this.snakeNew(S2));
+    }
+    const cx = W3 - 58, cy2 = y0 + 180;
+    for (const [d, a, b, c] of [[0, 0, -66, "▲"], [1, 0, 0, "▶"], [2, 0, 66, "▼"], [3, 0, 0, "◀"]]) {
+      if (d % 2) this.btn(cx + (d === 1 ? 2 : -48), cy2 - 30, 46, 60, c, () => this.snakeTurn(S2, d), "#2f3b57", "#fff", 22);
+      else this.btn(cx - 48 + a, cy2 + b - 30, 96, 60, c, () => this.snakeTurn(S2, d), "#2f3b57", "#fff", 24);
+    }
+    this.btn(x0, y0 + 15 * s + 16, 150, 46, "New game", () => this.snakeNew(S2), "#2f3b57", "#fff", 18);
+    this.txt("Arrow keys work too", x0 + 168, y0 + 15 * s + 45, 16, "#8f9bb6", 300, "left", 500);
+  }
+  /* turn over two at a time and find the pairs */
+  pairsNew(S2) {
+    const F3 = ["🚗", "🏍️", "⛺", "🛶", "🍕", "🎸", "🦆", "🌵", "🚁", "🎳"], L = [...F3, ...F3];
+    for (let i = L.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [L[i], L[j]] = [L[j], L[i]];
+    }
+    Object.assign(S2, { c: L.map((f) => ({ f, up: false, got: false })), up: [], flip: 0, n: 0 });
+  }
+  win_sol(S2, W3, H3) {
+    const w2 = (W3 - 24) / 5, h = (H3 - 76) / 4, won = S2.c.every((c) => c.got);
+    this.txt(won ? `Done in ${S2.n} turns!` : `Turns ${S2.n}`, 16, 42, 22, "#1c2538", 300, "left", 800);
+    this.txt(this.D.best.pairs ? `best ${this.D.best.pairs}` : "", W3 - 178, 42, 16, "#7f8aa3", 120, "right", 600);
+    this.btn(W3 - 164, 12, 150, 46, "Deal again", () => this.pairsNew(S2), this.D.acc, "#fff", 18);
+    S2.c.forEach((c, i) => {
+      const x = 12 + i % 5 * w2, y = 68 + (i / 5 | 0) * h, up = c.up || c.got;
+      this.box(x + 4, y + 4, w2 - 8, h - 8, 12, c.got ? "#d6ecd6" : up ? "#fff" : this.D.acc);
+      if (up) this.txt(c.f, x + w2 / 2, y + h / 2 + 20, 54, "#000", w2, "center", 400);
+      else this.logo(x + w2 / 2, y + h / 2, 52, 0);
+      this.tap(x, y, w2, h, () => {
+        if (up || S2.up.length > 1) return;
+        c.up = true;
+        S2.up.push(i);
+        if (S2.up.length < 2) return;
+        S2.n++;
+        const [a, b] = S2.up;
+        if (S2.c[a].f === S2.c[b].f) {
+          S2.c[a].got = S2.c[b].got = true;
+          S2.up = [];
+          if (S2.c.every((q) => q.got)) {
+            if (!this.D.best.pairs || S2.n < this.D.best.pairs) {
+              this.D.best.pairs = S2.n;
+              this.save();
+            }
+            this.snd("win");
+          }
+        } else S2.flip = this.t + 0.9;
+      });
+    });
+  }
+  termRun(S2) {
+    const s = (S2.in || "").trim(), [c, ...r] = s.split(/\s+/), a = r.join(" "), out = S2.out || (S2.out = []), p = (...L) => out.push(...L);
+    p("C:\\HOME> " + s);
+    S2.in = "";
+    const A = PC_APPS.find((q) => q[0] === c.toLowerCase() || q[1].toLowerCase() === s.toLowerCase() || c.toLowerCase() === "open" && (q[0] === a.toLowerCase() || q[1].toLowerCase() === a.toLowerCase()));
+    switch (c.toLowerCase()) {
+      case "":
+        break;
+      case "help":
+        p("dir  date  whoami  cash  echo  roll  joke  cls  open <program>", "restart  shutdown  exit");
+        break;
+      case "dir":
+        p(` ${this.D.notes.length} notes`, ` ${this.D.pics.length} paintings`, ` ${this.photos().length} photos`, " 1 door (open)");
+        break;
+      case "date":
+        p((/* @__PURE__ */ new Date()).toLocaleString());
+        break;
+      case "whoami":
+        p(this.who());
+        break;
+      case "cash":
+        p("$" + Math.floor(this.api.score ? this.api.score() : 0).toLocaleString());
+        break;
+      case "echo":
+        p(a);
+        break;
+      case "roll":
+        p(`You rolled a ${1 + (Math.random() * 6 | 0)}`);
+        break;
+      case "joke":
+        p(["Why did the car take a nap? It was tired.", "I used to be a door. Then I got a handle on things.", "What's a car's favorite meal? Brake-fast.", "Knock knock. Who's there? This computer."][Math.random() * 4 | 0]);
+        break;
+      case "cls":
+        S2.out = [];
+        break;
+      case "restart":
+        return this.shut(true);
+      case "shutdown":
+        return this.shut(false);
+      case "exit":
+        return this.shutWin(this.wins.find((q) => q.id === "term"));
+      default:
+        if (A) return void this.open(A[0]);
+        p(`"${c}" isn't something I know. Try help.`);
+    }
+    if (S2.out && S2.out.length > 80) S2.out = S2.out.slice(-80);
+  }
+  win_term(S2, W3, H3) {
+    const kb = S2.kb !== false, kh = kb ? 228 : 0, g = this.g, L = this.wrap(["Doors Command Line. Type help.", "", ...S2.out || [], "C:\\HOME> " + (S2.in || "") + "▏"].join("\n"), W3 - 40, 19, 500, true), n = Math.floor((H3 - kh - 20) / 25);
+    g.font = "500 19px Consolas, Menlo, monospace";
+    g.fillStyle = "#9fe8a8";
+    g.textAlign = "left";
+    g.textBaseline = "alphabetic";
+    L.slice(-n).forEach((s, i) => g.fillText(s, 18, 32 + i * 25));
+    this.btn(W3 - 116, 8, 106, 34, kb ? "Hide keys" : "Show keys", () => {
+      S2.kb = !kb;
+    }, "#263250", "#cfd6e6", 15);
+    if (kb) this.kbd(S2, 6, H3 - kh + 6, W3 - 12, (c) => c === "Enter" ? this.termRun(S2) : this.type(c, (f) => S2.in = f(S2.in || "").slice(0, 60)), "run");
+  }
+  win_info(S2, W3, H3) {
+    this.logo(90, 100, 130, 0.8);
+    this.txt("Doors", 180, 92, 48, "#1c2538", 300, "left", 300);
+    this.txt("Home Edition · build 2212", 182, 122, 18, "#5a6478", 400, "left", 500);
+    const up = Math.floor(this.t / 60), used = Math.min(96, 38 + this.D.pics.length * 6 + this.D.notes.length + this.photos().length * 2);
+    [["Owner", this.who()], ["Name", "OVERPASS-PC"], ["Brain", "Quad-core, two of them awake"], ["Memory", "16 GB, mostly browser tabs"], ["Graphics", "Better than it looks"], ["Awake for", up < 1 ? "less than a minute" : `${up} minute${up > 1 ? "s" : ""}`]].forEach(([a, b], i) => {
+      this.txt(a, 40, 204 + i * 34, 19, "#7f8aa3", 140, "left", 600);
+      this.txt(b, 180, 204 + i * 34, 19, "#1c2538", W3 - 210, "left", 700);
+    });
+    this.txt(`Drive C: · ${used}% full`, 40, H3 - 42, 17, "#5a6478", 300, "left", 600);
+    this.box(40, H3 - 32, W3 - 80, 16, 8, "#dfe5f0");
+    this.box(40, H3 - 32, (W3 - 80) * used / 100, 16, 8, used > 85 ? "#d23f3f" : this.D.acc);
+  }
+  win_bin(S2, W3, H3) {
+    const L = PC_TRASH.slice(0, this.D.trash);
+    if (!L.length) {
+      this.txt("🗑️", W3 / 2, 170, 90, "#000", 200, "center", 400);
+      this.txt("Empty. Feels good, doesn't it?", W3 / 2, 240, 22, "#1c2538", W3 - 40, "center", 700);
+      this.btn(W3 / 2 - 110, 270, 220, 48, "Put it all back", () => {
+        this.D.trash = PC_TRASH.length;
+        this.save();
+      });
+      return;
+    }
+    L.forEach(([n, ic, sz], i) => {
+      this.txt(ic, 34, 44 + i * 48, 26, "#000", 50, "center", 400);
+      this.txt(n, 64, 42 + i * 48, 18, "#1c2538", W3 - 170, "left", 600);
+      this.txt(sz, W3 - 20, 42 + i * 48, 16, "#7f8aa3", 90, "right", 500);
+    });
+    this.btn(W3 / 2 - 110, H3 - 62, 220, 48, "Empty the trash", () => {
+      this.D.trash = 0;
+      this.save();
+      this.snd("shutter");
+      this.say("Gone. Nobody will miss gym_plan.xls.");
+    }, "#c33d3d", "#fff");
+  }
+  win_set(S2, W3, H3) {
+    const g = this.g;
+    this.txt("Wallpaper", 20, 34, 21, "#1c2538", 300, "left", 800);
+    const T3 = this._th || (this._th = {}), cw = (W3 - 28) / 3;
+    PC_WALLS.forEach(([id, n], i) => {
+      const x = 14 + i % 3 * cw, y = 48 + (i / 3 | 0) * 138, k = id === "plain" ? id + this.D.acc : id;
+      if (!T3[k]) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 144;
+        c.getContext("2d").drawImage(pcWall(id, CW, CH2, this.D.acc), 0, 0, 256, 144);
+        T3[k] = c;
+      }
+      g.save();
+      this.rr(x + 5, y, cw - 10, 108, 10);
+      g.clip();
+      g.drawImage(T3[k], x + 5, y, cw - 10, 108);
+      g.restore();
+      if (this.D.wall === id) {
+        this.rr(x + 5, y, cw - 10, 108, 10);
+        g.lineWidth = 5;
+        g.strokeStyle = this.D.acc;
+        g.stroke();
+      }
+      this.txt(n, x + cw / 2, y + 127, 16, "#1c2538", cw - 10, "center", 600);
+      this.tap(x, y, cw, 134, () => {
+        this.D.wall = id;
+        this.save();
+      });
+    });
+    this.txt("Color", 20, 356, 21, "#1c2538", 200, "left", 800);
+    PC_ACC.forEach((c, i) => {
+      this.box(110 + i * 58, 332, 46, 36, 18, c);
+      if (c === this.D.acc) {
+        this.rr(107 + i * 58, 329, 52, 42, 21);
+        g.lineWidth = 3;
+        g.strokeStyle = "#1c2538";
+        g.stroke();
+      }
+      this.tap(106 + i * 58, 328, 56, 46, () => {
+        this.D.acc = c;
+        this.save();
+      });
+    });
+    this.txt("Your own photo or painting? Open it in Photos and tap Use as wallpaper.", 20, 408, 17, "#5a6478", W3 - 40, "left", 500);
+    this.btn(20, H3 - 74, 250, 54, this.D.c24 ? "🕒 24-hour clock" : "🕒 12-hour clock", () => {
+      this.D.c24 = !this.D.c24;
+      this.save();
+    });
+    this.btn(286, H3 - 74, 250, 54, "🌐 Browser window size", () => {
+      const w2 = this.open("web");
+      w2.max = !w2.max;
+    });
   }
 };
 var PcScreen = class {
@@ -63977,6 +65447,15 @@ var PcScreen = class {
     el.addEventListener("pointerdown", (e) => {
       if (e.target === el) this.close();
     });
+    /* typing goes to the program in front, not to the game */
+    addEventListener("keydown", (e) => {
+      if (!this.open_ || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target && e.target.tagName || "")) return;
+      if (os.key(e.key)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.tick();
+      }
+    }, true);
   }
   tick() {
     this.os.update(0);
@@ -63984,7 +65463,7 @@ var PcScreen = class {
   open() {
     this.el.hidden = false;
     this.open_ = true;
-    this.os.dirty = true;
+    this.os.wake();
     this.os.update(0);
   }
   close() {
@@ -71666,7 +73145,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22h";
+var GAME_VER = "2026.12.22i";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -92150,13 +93629,13 @@ function clothSwatch(c) {
   return c.sw;
 }
 function clothRender() {
-  const p = clothAt, store = p.mm ? "mm" : "kcl", list = CLOTHES.filter((c) => c.store === store);
+  const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]);
   clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Clothing & Camping" : "🏷️ KC Lenny's · Apparel";
   clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
   const slotN = Object.fromEntries(WEAR_SLOTS);
-  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? campShopHtml() : "") + `<div class="gr-shelf">${list.map((c) => {
-    const own = wardrobe.has(c.id), bag = bagged(c.id);
-    return `<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? campShopHtml() : "") + `<div class="gr-shelf">${list.map((c, i) => {
+    const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i || list[i - 1].slot !== c.slot ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${slotN[c.slot] || ""}</b>` : "";
+    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
   }).join("")}</div>`;
   if (p.mm) campBindSw(clothEl.querySelector(".gr-body"));
 }
@@ -103603,7 +105082,7 @@ var pcOS = (() => {
   try {
     return new PcOS(phoneApi, { onClose: () => {
       if (pcScrUi) pcScrUi.close();
-    } });
+    }, phone: () => phoneOS, name: () => S.name || "", face: () => S.avatar || "" });
   } catch (e) {
     console.warn("[overpass] computer off:", e);
     return null;
@@ -106521,7 +108000,7 @@ function pcVRStep(dt, vrOn) {
   pcScr.updateMatrixWorld(true);
   if (!pcWas) {
     pcWas = true;
-    pcOS.dirty = true;
+    pcOS.wake();
     try {
       Audio2.click();
       vr.pulse(0.3, 30);
