@@ -39415,7 +39415,7 @@ function seaElev(s, w, n, e) {
   }
   return p.then((d) => d ? (la, lo) => {
     const [x, y] = px(la, lo), i = Math.max(0, Math.min(255, Math.floor((x - tx2) * 256))), j = Math.max(0, Math.min(255, Math.floor((y - ty) * 256))), k = (j * 256 + i) * 4;
-    return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768;
+    return elevBad(d, k) ? 5 : d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768;
   } : null);
 }
 async function seaFetch(s, w, n, e) {
@@ -42533,10 +42533,101 @@ import * as THREE27 from "three";
 var Z = 14;
 var URL_ = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 var GS = 10;
+/* ---------- holes in the height data ----------
+   Some height tiles have blank patches (often over a river, or where two surveys meet). A blank pixel decodes as -32,768 m, so the
+   ground dropped out of the world there, with a wall right round it. Blank pixels, and the spoiled ones along their edge, are found
+   here and filled in from the ground around them (following a coarser tile's shape when there is one). */
+var elevBad = (d, k) => d[k + 3] < 250 || d[k] < 84 || d[k] > 163;
+function elevHoles(d) {
+  for (let k = 0; k < d.length; k += 4) if (elevBad(d, k)) return true;
+  return false;
+}
+/* smoothly fill the NaNs in an n x n grid (n a power of two): average down to bigger and bigger squares, then back up */
+function fillNaN(h, n) {
+  let any = false, all = true;
+  for (let i = 0; i < h.length; i++) if (h[i] !== h[i]) any = true;
+  else all = false;
+  if (!any) return true;
+  if (all) return false;
+  if (n < 2) return true;
+  const m = n >> 1, c = new Float32Array(m * m);
+  for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) {
+    let s = 0, w2 = 0;
+    for (const k of [2 * y * n + 2 * x, 2 * y * n + 2 * x + 1, (2 * y + 1) * n + 2 * x, (2 * y + 1) * n + 2 * x + 1]) if (h[k] === h[k]) s += h[k], w2++;
+    c[y * m + x] = w2 ? s / w2 : NaN;
+  }
+  fillNaN(c, m);
+  const hole = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const k = y * n + x;
+    if (h[k] === h[k]) continue;
+    hole.push(k);
+    const gx = Math.max(0, Math.min(m - 1, (x - 0.5) / 2)), gy = Math.max(0, Math.min(m - 1, (y - 0.5) / 2)), ix = Math.min(m - 2, Math.floor(gx)), iy = Math.min(m - 2, Math.floor(gy));
+    if (m < 2) {
+      h[k] = c[0];
+      continue;
+    }
+    const fx = gx - ix, fy = gy - iy, q = iy * m + ix;
+    h[k] = (c[q] * (1 - fx) + c[q + 1] * fx) * (1 - fy) + (c[q + m] * (1 - fx) + c[q + m + 1] * fx) * fy;
+  }
+  for (let it = 0; it < 6; it++) for (const k of hole) {
+    const x = k % n, y = k / n | 0;
+    let s = 0, w2 = 0;
+    if (x) s += h[k - 1], w2++;
+    if (x < n - 1) s += h[k + 1], w2++;
+    if (y) s += h[k - n], w2++;
+    if (y < n - 1) s += h[k + n], w2++;
+    h[k] = s / w2;
+  }
+  return true;
+}
+/* d: the tile's pixels, co: a coarser tile's pixels or null, (ox, oy): where this tile starts in it, sc: how many times coarser.
+   Returns the heights, or null when there's nothing at all to go on */
+function elevDecode(d, co, ox, oy, sc) {
+  const n = 256, h = new Float32Array(65536);
+  let bad = 0;
+  for (let i = 0; i < 65536; i++) {
+    const k = i * 4;
+    if (elevBad(d, k)) {
+      h[i] = NaN;
+      bad++;
+    } else h[i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768;
+  }
+  if (!bad) return h;
+  /* the edge of a hole is spoiled too: two pixels always, then on for as long as it's falling away like a wall */
+  for (let it = 0; it < 8; it++) {
+    const kill = [];
+    for (let i = 0; i < 65536; i++) {
+      if (h[i] !== h[i]) continue;
+      const x = i % n, y = i >> 8, L = x ? h[i - 1] : 0, R5 = x < 255 ? h[i + 1] : 0, U3 = y ? h[i - n] : 0, D = y < 255 ? h[i + n] : 0;
+      if (L === L && R5 === R5 && U3 === U3 && D === D) continue;
+      if (it < 2 || x && Math.abs(L - h[i]) > 25 || x < 255 && Math.abs(R5 - h[i]) > 25 || y && Math.abs(U3 - h[i]) > 25 || y < 255 && Math.abs(D - h[i]) > 25) kill.push(i);
+    }
+    if (!kill.length) break;
+    for (const i of kill) h[i] = NaN;
+  }
+  let c = null;
+  if (co) {
+    const g = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) g[i] = elevBad(co, i * 4) ? NaN : co[i * 4] * 256 + co[i * 4 + 1] + co[i * 4 + 2] / 256 - 32768;
+    if (fillNaN(g, n)) {
+      c = new Float32Array(65536);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const gx = Math.max(0, Math.min(255, ox + (x + 0.5) / sc - 0.5)), gy = Math.max(0, Math.min(255, oy + (y + 0.5) / sc - 0.5)), ix = Math.min(254, Math.floor(gx)), iy = Math.min(254, Math.floor(gy)), fx = gx - ix, fy = gy - iy, q = iy * n + ix;
+        c[y * n + x] = (g[q] * (1 - fx) + g[q + 1] * fx) * (1 - fy) + (g[q + n] * (1 - fx) + g[q + n + 1] * fx) * fy;
+      }
+    }
+  }
+  if (c) for (let i = 0; i < 65536; i++) h[i] -= c[i];
+  if (!fillNaN(h, n)) return c;
+  if (c) for (let i = 0; i < 65536; i++) h[i] += c[i];
+  return h;
+}
 var Elevation = class {
   constructor() {
     this.tiles = /* @__PURE__ */ new Map();
     this.nodes = /* @__PURE__ */ new Map();
+    this.graded = /* @__PURE__ */ new Map();
     this.enabled = false;
     this.h0 = 0;
     this.state = "idle";
@@ -42546,6 +42637,7 @@ var Elevation = class {
     this.world = world2;
     this.tiles.clear();
     this.nodes.clear();
+    this.graded.clear();
     this.waiting = [];
     this.enabled = false;
     this.h0 = 0;
@@ -42610,10 +42702,18 @@ var Elevation = class {
             c.width = c.height = 256;
             const x = c.getContext("2d", { willReadFrequently: true });
             x.drawImage(img, 0, 0);
-            const d = x.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
-            for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
-            t2.data = h;
-            done(true);
+            const d = x.getImageData(0, 0, 256, 256).data;
+            const use = (co) => {
+              if (fin) return;
+              try {
+                t2.data = elevDecode(d, co, (tx2 & 7) * 32, (ty & 7) * 32, 8);
+              } catch (e) {
+                t2.data = null;
+              }
+              done(!!t2.data);
+            };
+            if (elevHoles(d)) this.coarse(tx2 >> 3, ty >> 3).then(use);
+            else use(null);
           } catch (e) {
             done(false);
           }
@@ -42625,6 +42725,40 @@ var Elevation = class {
       this.pump();
     });
     return t2.p;
+  }
+  /* a tile from three zooms out (zoom 11), only fetched to help fill a hole */
+  coarse(x, y) {
+    const C2 = this.coarseT || (this.coarseT = /* @__PURE__ */ new Map()), k = x + "," + y;
+    let p = C2.get(k);
+    if (!p) {
+      p = new Promise((res) => {
+        const img = new Image(), to = setTimeout(() => res(null), 9e3);
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          clearTimeout(to);
+          try {
+            const c = document.createElement("canvas");
+            c.width = c.height = 256;
+            const g = c.getContext("2d", { willReadFrequently: true });
+            g.drawImage(img, 0, 0);
+            res(g.getImageData(0, 0, 256, 256).data);
+          } catch {
+            res(null);
+          }
+        };
+        img.onerror = () => {
+          clearTimeout(to);
+          res(null);
+        };
+        img.src = URL_(Z - 3, x, y);
+      });
+      C2.set(k, p);
+      if (C2.size > 12) C2.delete(C2.keys().next().value);
+      p.then((d) => {
+        if (!d) C2.delete(k);
+      });
+    }
+    return p;
   }
   pump() {
     while ((this.busy || 0) < 6 && this.waiting && this.waiting.length) this.waiting.shift()();
@@ -42705,6 +42839,8 @@ var Elevation = class {
     let h = this.nodes.get(k);
     if (h !== void 0) return h;
     if (!this.enabled) return 0;
+    const gr = this.graded.get(k);
+    if (gr) return gr.h;
     const SI = this.world.seaIdx && this.world.seaIdx.groups ? this.world.seaIdx : null, nx = i * GS, nz = j * GS;
     if (SI && SI.inside(nx, nz)) {
       this.nodes.set(k, -this.h0);
@@ -42738,6 +42874,24 @@ var Elevation = class {
   }
   key(i, j) {
     return (i + 6e4) * 12e4 + (j + 6e4);
+  }
+  /* ground moved to suit a road: nat = how it was. Kept apart from the other heights, so it's still right after a long drive */
+  setGraded(k, nat, h) {
+    this.graded.set(k, { nat, h });
+    this.nodes.set(k, h);
+  }
+  /* the height before any road moved the ground */
+  natAt(x, z) {
+    const gx = x / GS, gz = z / GS, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, N = (a, b) => {
+      const g = this.graded.get(this.key(a, b));
+      return g ? g.nat : this.node(a, b);
+    }, h00 = N(i, j), h11 = N(i + 1, j + 1);
+    if (fx > fz) {
+      const h10 = N(i + 1, j);
+      return h00 + fx * (h10 - h00) + fz * (h11 - h10);
+    }
+    const h01 = N(i, j + 1);
+    return h00 + fz * (h01 - h00) + fx * (h11 - h01);
   }
   setNode(i, j, h) {
     this.nodes.set(this.key(i, j), h);
@@ -46548,6 +46702,8 @@ var OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.pri
 var ROAD_W = { motorway: 14, trunk: 12, primary: 11, secondary: 10, tertiary: 9, motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 7, tertiary_link: 6.5, residential: 7.5, unclassified: 7, living_street: 6, service: 4.5, road: 7, track: 3.6, pedestrian: 5, footway: 2.4, path: 2, cycleway: 2.4, steps: 2, bridleway: 2 };
 var ROAD_C = { motorway: "#4a4553", trunk: "#4a4553", primary: "#46454e", secondary: "#48474f", tertiary: "#4b4a52", residential: "#55545c", unclassified: "#55545c", living_street: "#5d5c63", service: "#5f5e65", track: "#8b7a5c", pedestrian: "#9a958c", footway: "#a59e90", path: "#9f9480", cycleway: "#7c8fa0", steps: "#a59e90", bridleway: "#9f9480" };
 var MAJOR = /* @__PURE__ */ new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link", "secondary_link"]);
+/* the steepest each sort of road is allowed to be (rise over run) */
+var GRADE_MAX = { motorway: 0.09, trunk: 0.1, primary: 0.13, secondary: 0.15, tertiary: 0.18, motorway_link: 0.12, trunk_link: 0.12, primary_link: 0.14, secondary_link: 0.15, tertiary_link: 0.18, residential: 0.3, unclassified: 0.25, living_street: 0.28, service: 0.32, road: 0.28 };
 var RAIL_TYPES = /* @__PURE__ */ new Set(["motorway", "trunk", "motorway_link", "trunk_link"]);
 var WALK = /* @__PURE__ */ new Set(["footway", "path", "cycleway", "steps", "bridleway", "pedestrian"]);
 var SOFT_TAPS = [[0, 0, 0.36], [7, 0, 0.16], [-7, 0, 0.16], [0, 7, 0.16], [0, -7, 0.16]];
@@ -47637,6 +47793,11 @@ var World = class {
     } catch (e2) {
       console.warn("[overpass] road levels", e2);
     }
+    try {
+      this.gradeRoads(t2, ways);
+    } catch (e2) {
+      console.warn("[overpass] road slopes", e2);
+    }
     {
       const m0 = this.elev.misses || 0;
       try {
@@ -47900,6 +48061,210 @@ var World = class {
     };
     this.lv.register(ways, (la, lo) => this.proj(la, lo), ok, (wy) => this.tunWay(wy.tags, "road"));
   }
+  // ---------- roads that keep to a slope a road could have ----------
+  // Roads lie on the ground, and the height data has pits, spikes and ledges in it that no real road runs through. Before a tile's
+  // built, every drivable road in and around it is checked. Where one climbs or drops faster than that sort of road ever does, the
+  // bad heights are thrown out, the road's run straight from good ground to good ground, and the ground's moved to meet it.
+  gradeRoads(t2, ways) {
+    const EL = this.elev;
+    if (!EL.enabled || this.mw) return 0;
+    const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, RC = 900, P = [], idx = /* @__PURE__ */ new Map();
+    let steep = false;
+    const add2 = (x, z, key2, hw, on) => {
+      let k = key2 && idx.get(key2);
+      if (k === void 0 || k === "" || k === null) {
+        const got = EL.have(x, z);
+        k = P.length;
+        P.push({ x, z, h: got ? EL.natAt(x, z) : 0, got, hw, on, e: [] });
+        if (key2) idx.set(key2, k);
+      }
+      const p = P[k];
+      p.hw = Math.max(p.hw, hw);
+      p.on = p.on || on;
+      return k;
+    };
+    for (const wy of ways) {
+      const tg = wy.tags, ty = tg.highway, g0 = GRADE_MAX[ty];
+      if (!g0 || tg.area === "yes" || !wy.geom || wy.geom.length < 2) continue;
+      if (this.tunWay(tg, "road")) continue;
+      const br = !!(tg.bridge && tg.bridge !== "no"), hw = ROAD_W[ty] * (tg.lanes ? Math.min(1.6, Math.max(0.8, +tg.lanes / 2)) : 1) / 2;
+      let a = null, pk = -1;
+      for (let i = 0; i < wy.geom.length; i++) {
+        const [la, lo] = wy.geom[i], b = this.proj(la, lo), l = a ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0, n = a ? Math.max(1, Math.round(l / 6)) : 1, d = l / n;
+        for (let q = 1; q <= n; q++) {
+          const last = q === n, x = last ? b[0] : a[0] + (b[0] - a[0]) * q / n, z = last ? b[1] : a[1] + (b[1] - a[1]) * q / n;
+          if (Math.abs(x - cx) > RC || Math.abs(z - cz) > RC) {
+            pk = -1;
+            continue;
+          }
+          const k = add2(x, z, last ? la.toFixed(6) + "," + lo.toFixed(6) : "", hw, !br);
+          if (pk >= 0 && k !== pk) {
+            P[pk].e.push(k, d * g0);
+            P[k].e.push(pk, d * g0);
+            if (!br && P[pk].got && P[k].got && Math.abs(P[pk].h - P[k].h) > d * g0) steep = true;
+          }
+          pk = k;
+        }
+        a = b;
+      }
+    }
+    if (!steep) return 0;
+    /* roads side by side, or crossing with no bridge, share the same bit of ground, so they have to agree on its height */
+    {
+      const C2 = /* @__PURE__ */ new Map(), R5 = 14;
+      P.forEach((p, k) => {
+        if (!p.on || !p.got) return;
+        const a = Math.floor(p.x / R5), b = Math.floor(p.z / R5);
+        for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of C2.get(a + i + "," + (b + j)) || []) {
+          const d = Math.hypot(P[q].x - p.x, P[q].z - p.z);
+          if (d < R5 && k - q > 1) {
+            p.e.push(q, 0.2 + d * 0.15);
+            P[q].e.push(k, 0.2 + d * 0.15);
+          }
+        }
+        const key2 = a + "," + b;
+        (C2.get(key2) || C2.set(key2, []).get(key2)).push(k);
+      });
+    }
+    /* how high (sg 1) or low (sg -1) each spot could be at most, going by every good spot and the steepest slope allowed */
+    const reach = (sg) => {
+      const D = new Float64Array(P.length).fill(1e9), H3 = [], push = (v, k) => {
+        let i = H3.length;
+        H3.push([v, k]);
+        while (i) {
+          const p = i - 1 >> 1;
+          if (H3[p][0] <= H3[i][0]) break;
+          [H3[p], H3[i]] = [H3[i], H3[p]];
+          i = p;
+        }
+      }, pop = () => {
+        const r = H3[0], l = H3.pop();
+        if (H3.length) {
+          H3[0] = l;
+          for (let i = 0; ; ) {
+            let c = 2 * i + 1;
+            if (c >= H3.length) break;
+            if (c + 1 < H3.length && H3[c + 1][0] < H3[c][0]) c++;
+            if (H3[i][0] <= H3[c][0]) break;
+            [H3[c], H3[i]] = [H3[i], H3[c]];
+            i = c;
+          }
+        }
+        return r;
+      };
+      P.forEach((p, k) => {
+        if (p.on && p.got && !p.out) push(D[k] = sg * p.h, k);
+      });
+      while (H3.length) {
+        const [v, k] = pop();
+        if (v > D[k] + 1e-9) continue;
+        const e = P[k].e;
+        for (let i = 0; i < e.length; i += 2) if (v + e[i + 1] < D[e[i]] - 1e-6) push(D[e[i]] = v + e[i + 1], e[i]);
+      }
+      return D;
+    };
+    let U3 = reach(1), L = reach(-1);
+    /* a few rounds of throwing out what sticks out from the roads around it, the worst first, going by what's left each time */
+    for (let round = 0; round < 5; round++) {
+      const some = P.filter((p, k) => p.on && p.got && !p.out && k % 4 === 0), tol = [0.14, 0.11, 0.08, 0.06, 0.05][round], drop = [];
+      P.forEach((p, k) => {
+        const off = Math.max(p.h - U3[k], -L[k] - p.h);
+        if (!p.on || !p.got || p.out || off < (round ? 4 : 0.5)) return;
+        /* out at the edge there's only one side to go by: don't trust anything odd there */
+        if (off > 4 && Math.max(Math.abs(p.x - cx), Math.abs(p.z - cz)) > RC - 130) {
+          drop.push(p);
+          return;
+        }
+        const v = [];
+        let r = 90;
+        for (; ; r = 200) {
+          v.length = 0;
+          for (const q of some) if (Math.abs(q.x - p.x) < r && Math.abs(q.z - p.z) < r) v.push(q.h);
+          if (v.length > 24 || r > 90) break;
+        }
+        if (v.length < 6) return;
+        v.sort((a, b) => a - b);
+        if (Math.abs(p.h - v[v.length >> 1]) > r * tol) drop.push(p);
+      });
+      if (!drop.length) {
+        if (round) continue;
+        let most = 0;
+        P.forEach((p, k) => {
+          if (p.on && p.got) most = Math.max(most, p.h - U3[k], -L[k] - p.h);
+        });
+        if (most < 4) break;
+        continue;
+      }
+      for (const p of drop) p.out = true;
+      U3 = reach(1);
+      L = reach(-1);
+    }
+    const act = [], cell = /* @__PURE__ */ new Map(), CS = 24;
+    P.forEach((p, k) => {
+      if (!p.on || !p.got) return;
+      p.t = U3[k] < 1e8 && L[k] < 1e8 ? (U3[k] - L[k]) / 2 : p.h;
+    });
+    /* round off the corners where a slope starts and stops */
+    for (let it = 0; it < 10; it++) for (const p of P) {
+      if (p.t === void 0 || Math.abs(p.t - p.h) < 0.3 || p.e.length < 4) continue;
+      let s = 0, n = 0;
+      for (let i = 0; i < p.e.length; i += 2) if (P[p.e[i]].t !== void 0) s += P[p.e[i]].t, n++;
+      if (n) p.t = (p.t + s / n) / 2;
+    }
+    for (const p of P) {
+      if (p.t === void 0) continue;
+      const k = Math.floor(p.x / CS) + "," + Math.floor(p.z / CS);
+      (cell.get(k) || cell.set(k, []).get(k)).push(p);
+      p.d = Math.abs(p.t - p.h);
+      if (p.d > 0.7) act.push(p);
+    }
+    if (!act.length) return 0;
+    const M2 = 60, x0 = t2.i * TILE - M2, z0 = t2.j * TILE - M2, x1 = x0 + TILE + 2 * M2, z1 = z0 + TILE + 2 * M2, G5 = /* @__PURE__ */ new Set();
+    for (const p of act) {
+      const r = p.hw + 12 + Math.max(24, Math.min(80, p.d * 2.4));
+      if (p.x + r < x0 || p.x - r > x1 || p.z + r < z0 || p.z - r > z1) continue;
+      for (let i = Math.ceil(Math.max(x0, p.x - r) / GS); i * GS <= Math.min(x1, p.x + r); i++) for (let j = Math.ceil(Math.max(z0, p.z - r) / GS); j * GS <= Math.min(z1, p.z + r); j++) G5.add(i * 1e5 + j + 5e4);
+    }
+    const bb = { x0: 1e18, x1: -1e18, z0: 1e18, z1: -1e18 }, touched = /* @__PURE__ */ new Set();
+    let n2 = 0;
+    for (const c of G5) {
+      const i = Math.floor(c / 1e5), j = c - i * 1e5 - 5e4, x = i * GS, z = j * GS, k = EL.key(i, j);
+      if (EL.graded.has(k) || this.flatOrig && this.flatOrig.has(k) || !EL.have(x, z)) continue;
+      let w2 = 0, s = 0, sw = 0;
+      const ci = Math.floor(x / CS), cj = Math.floor(z / CS);
+      for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) {
+        const l = cell.get(ci + a + "," + (cj + b));
+        if (l) for (const p of l) {
+          const d = Math.hypot(p.x - x, p.z - z), q = 1 / (d * d + 9) ** 2;
+          s += p.t * q;
+          sw += q;
+          if (p.d > 0.7) w2 = Math.max(w2, 1 - Math.max(0, d - p.hw - 12) / Math.max(24, Math.min(80, p.d * 2.4)));
+        }
+      }
+      if (w2 <= 0 || !sw || w2 < 1 && this.water.inside(x, z)) continue;
+      w2 = w2 * w2 * (3 - 2 * w2);
+      const nat = EL.node(i, j), h = nat + (s / sw - nat) * w2;
+      if (Math.abs(h - nat) < 0.05) continue;
+      EL.setGraded(k, nat, h);
+      n2++;
+      bb.x0 = Math.min(bb.x0, x);
+      bb.x1 = Math.max(bb.x1, x);
+      bb.z0 = Math.min(bb.z0, z);
+      bb.z1 = Math.max(bb.z1, z);
+      if (Math.abs(h - nat) > 1) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) touched.add(Math.floor((x + a * GS) / TILE) + "," + Math.floor((z + b * GS) / TILE));
+    }
+    if (!n2) return 0;
+    for (const ch of this.chunks.values()) {
+      const a = ch.i * TILE, b = ch.j * TILE;
+      if (ch.state === "ready" && !(bb.x1 + GS < a || bb.x0 - GS > a + TILE || bb.z1 + GS < b || bb.z0 - GS > b + TILE)) this.wantBuild(ch);
+    }
+    /* a tile next door that's already up had its roads laid on the old ground: lay them again */
+    for (const k of touched) {
+      const o = this.tiles.get(k);
+      if (o && o !== t2 && o.state === "ready" && o.ways) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(k);
+    }
+    return n2;
+  }
   // a tile that had to be built while some of its heights were still missing: once they've all arrived, build it again
   rebuildTile(t2) {
     const ways = t2.ways;
@@ -47907,6 +48272,11 @@ var World = class {
     this.disposeTile(t2);
     t2.ids = [];
     t2.cells = [];
+    try {
+      this.gradeRoads(t2, ways);
+    } catch (e2) {
+      console.warn("[overpass] road slopes", e2);
+    }
     const m0 = this.elev.misses || 0;
     this.buildTile(t2, ways);
     t2.elevPartial = (this.elev.misses || 0) > m0;
@@ -73145,7 +73515,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22j";
+var GAME_VER = "2026.12.22k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
