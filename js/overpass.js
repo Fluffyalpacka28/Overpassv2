@@ -10569,6 +10569,11 @@ var init_people = __esm({
       }
       _hit(p, player2) {
         playImpact(this, p);
+        if (p.mid == null && !p.quiet && typeof this.onGone === "function") try {
+          const h = player2 ? Math.hypot(player2.vx || 0, player2.vz || 0) : 0;
+          this.onGone(p, player2 ? [player2.vx || 0, Math.min(9, 2.5 + h * 0.28), player2.vz || 0] : null);
+        } catch {
+        }
         /* knocked flying: a ragdoll that tumbles, bounces and slides to a stop (then their cash falls out) */
         let rag = false;
         try {
@@ -10604,7 +10609,7 @@ var init_people = __esm({
           if (p.dog) p.dog.o = null;
         } else this._removePerson(p, true);
         if (p.mid != null && typeof this.onMirrorKill === "function") try {
-          this.onMirrorKill(p.mid);
+          this.onMirrorKill(p.mid, player2 ? [player2.vx || 0, player2.vy || Math.min(9, 2.5 + Math.hypot(player2.vx || 0, player2.vz || 0) * 0.28), player2.vz || 0] : null);
         } catch (e) {
         }
         if (typeof this.onHit === "function" && !p.quiet) {
@@ -10629,22 +10634,25 @@ var init_people = __esm({
       snapshot() {
         return this.people.map((p) => {
           const s = p.seg, len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1;
-          return [p.id, p.seed | 0, p.x, p.z, p.errand ? p.errand.yaw ?? 0 : Math.atan2((s.x1 - s.x0) / len * p.dir, (s.z1 - s.z0) / len * p.dir), p.speed, p.dog ? BREED_IDX(p.dog.breed) : -1];
+          const st = p.stun > 0 ? 4 : p.foe ? p.foe.wind > 0 ? 3 : p.foe.sw > 0 ? 5 : 2 : p.panic > 0 ? 1 : p.errand && p.mat.opacity < 0.5 ? 6 : 0, stop = !p.errand && p.panic > 0 && !p.speed;
+          return [p.id, p.seed | 0, p.x, p.z, st > 1 && st < 6 ? p.fyaw || 0 : p.errand ? p.errand.yaw ?? 0 : Math.atan2((s.x1 - s.x0) / len * p.dir, (s.z1 - s.z0) / len * p.dir), st > 1 && st < 6 ? p.fsp || 0 : stop ? 0 : p.speed, p.dog ? BREED_IDX(p.dog.breed) : -1, st];
         });
       }
-      kill(id) {
+      kill(id, v) {
         const i = this.people.findIndex((p2) => p2.id === id);
         if (i < 0) return false;
         const p = this.people[i];
         p.quiet = true;
-        this._hit(p, null);
+        this._hit(p, v ? { vx: v[0], vy: v[1], vz: v[2], toon: v[1] > 5 ? 1 : 0 } : null);
         this.people.splice(i, 1);
         return true;
       }
       mirror(list, dt, player2) {
         dt = Math.min(dt, 0.05);
         const want = /* @__PURE__ */ new Map();
-        for (const e of list) want.set(e[0], e);
+        const gone = this.gone, tn = performance.now();
+        if (gone) for (const [k, t0] of gone) if (tn - t0 > 4e3) gone.delete(k);
+        for (const e of list) if (!gone || !gone.has(e[0])) want.set(e[0], e);
         for (let i = this.people.length - 1; i >= 0; i--) {
           const p = this.people[i];
           if (p.mid == null || !want.has(p.mid)) {
@@ -10655,7 +10663,7 @@ var init_people = __esm({
         const have = new Map(this.people.map((p) => [p.mid, p])), speed = Math.hypot(player2.vx || 0, player2.vz || 0), py = player2.y || 0;
         for (const [id, e] of want) {
           let p = have.get(id);
-          const [, seed2, x, z, yaw, sp2, dog] = e;
+          const [, seed2, x, z, yaw, sp2, dog, st = 0] = e;
           if (!p) {
             const look = randomLook(seeded(seed2)), design = designFromLook(look);
             design.frames = personFrames(design);
@@ -10705,13 +10713,22 @@ var init_people = __esm({
             p.x = p.tx;
             p.z = p.tz;
           } else {
-            const k = Math.min(1, dt * 5);
+            const k = Math.min(1, dt * 8);
             p.x += (p.tx - p.x) * k;
             p.z += (p.tz - p.z) * k;
           }
           p.seg = { x0: p.x - Math.sin(p.yaw), z0: p.z - Math.cos(p.yaw), x1: p.x + Math.sin(p.yaw), z1: p.z + Math.cos(p.yaw) };
           let y = this.world.heightAt ? this.world.heightAt(p.x, p.z) : p.y;
           if (Number.isFinite(y)) p.y = y + (this.world.surfaceLift ? this.world.surfaceLift(p.x, p.z) : 0);
+          p.panic = st === 1 ? 1 : 0;
+          p.mat.opacity = st === 6 ? Math.max(0, p.mat.opacity - dt * 3) : Math.min(1, p.mat.opacity + dt * 3);
+          if (p.d3) p.d3.g.visible = p.mat.opacity > 0.3;
+          if (st > 1 && st < 6 || p.stun > 0) {
+            if (p.stun > 0) p.stun -= dt;
+            p.fyaw = p.stun > 0 ? p.fyaw : p.yaw;
+            this._fightPose(p, dt, p.speed, p.stun > 0 ? 4 : st);
+            continue;
+          }
           p.bobPhase += dt * 8;
           p.sprite.position.set(p.x, p.y + p.lift + Math.sin(p.bobPhase) * 0.025, p.z);
           if (p.d3) this._pose(p, dt, p.seg, 2);
@@ -10774,6 +10791,13 @@ var init_people = __esm({
           if ((this.centers && this.centers.length ? this.centers : (this._cen || (this._cen = []), this._cen[0] = player2, this._cen)).every((c) => Math.hypot(p.x - c.x, p.z - c.z) > DESPAWN)) {
             this._removePerson(p);
             this.people.splice(i, 1);
+            continue;
+          }
+          if ((p.foe || p.stun > 0) && this._fight(p, dt)) {
+            if (Math.hypot(p.x - player2.x, p.z - player2.z) < HIT_RADIUS && Math.abs(py - p.y) < 2.2 && speed > 6.5) {
+              this._hit(p, player2);
+              this.people.splice(i, 1);
+            }
             continue;
           }
           if (p.errand) {
@@ -10882,13 +10906,16 @@ var init_people = __esm({
         x: p.x,
         y: p.y + sh * 0.55,
         z: p.z,
-        vx: vx0 * 0.85 + Math.sin(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
-        vz: vz0 * 0.85 + Math.cos(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
-        vy: Math.min(9, 2.5 + kick * 0.28),
+        vx: vx0 * (player2 && player2.toon ? 1 : 0.85) + Math.sin(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
+        vz: vz0 * (player2 && player2.toon ? 1 : 0.85) + Math.cos(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
+        vy: player2 && Number.isFinite(player2.vy) && player2.toon ? player2.vy : Math.min(9, 2.5 + kick * 0.28),
+        toon: player2 && player2.toon ? 1 : 0,
+        floor: player2 && Number.isFinite(player2.floor) ? player2.floor : null,
+        keep: player2 && player2.keep || null,
         yaw: away + (Math.random() - 0.5) * 1.2,
         pitch: 0,
         roll: 0,
-        wp: (6 + kick * 0.5) * (Math.random() < 0.5 ? -1 : 1),
+        wp: player2 && player2.toon ? -(11 + kick * 0.35) : (6 + kick * 0.5) * (Math.random() < 0.5 ? -1 : 1),
         wr: (Math.random() - 0.5) * (4 + kick * 0.3),
         wy: (Math.random() - 0.5) * 3,
         t: 0,
@@ -10900,6 +10927,199 @@ var init_people = __esm({
       };
       this.rags.push(R5);
       return true;
+    };
+    /* ---------- fists. Everybody has a temper, worked out from who they are (so it's the same on every phone):
+       chicken = one tap and they're off, chill = lets the first one go, tough = hits back until it's going badly, hothead = never stops ---------- */
+    PedestrianSystem.prototype.temper = function(p) {
+      if (p.temper) return p.temper;
+      const r = (Math.abs(p.seed | 0) * 2654435761 >>> 0) % 100;
+      return p.temper = r < 30 ? "chicken" : r < 52 ? "chill" : r < 84 ? "tough" : "hothead";
+    };
+    var SAY = {
+      chicken: ["NOT THE FACE!", "I'M CALLING MY MOM!", "NOPE NOPE NOPE", "AAAAAH!"],
+      chill: ["DUDE. REALLY?", "NOT COOL, MAN", "OKAY, THAT ONE'S FREE"],
+      tough: ["OH, IT'S ON!", "YOU HIT LIKE A DUCK!", "MY TURN!", "THAT ALL YOU GOT?"],
+      hothead: ["YOU'RE DEAD!", "COME HERE!!", "BIG MISTAKE, PAL!", "RAAAAGH!"],
+      quit: ["OKAY OKAY, YOU WIN!", "I'VE GOT WORK TOMORROW!"],
+      done: ["YEAH, KEEP WALKING!", "THOUGHT SO!"]
+    };
+    PedestrianSystem.prototype._say = function(p, k) {
+      const L = SAY[k];
+      if (L && typeof this.onSay === "function") try {
+        this.onSay(p, L[Math.random() * L.length | 0], k);
+      } catch {
+      }
+    };
+    /* v = how fast the fist was going (m/s), d = which way [x, y, z], by = who threw it ("me" or a player's id). Returns what happened */
+    PedestrianSystem.prototype.punch = function(p, dmg, d, v, by) {
+      if (this.people.indexOf(p) < 0) return null;
+      const T3 = this.temper(p), l = Math.hypot(d[0], d[2]) || 1, dx = d[0] / l, dz = d[2] / l;
+      p.hp = (p.hp ?? 40) - dmg * (T3 === "tough" ? 0.85 : 1);
+      p.hits = (p.hits || 0) + 1;
+      if (p.hp <= 0) {
+        this.wallop(p, dx, dz, v);
+        return { ko: true, T: T3 };
+      }
+      p.stun = 0.35 + Math.min(0.5, v * 0.06);
+      p.kx = dx * Math.min(5, 1 + v * 0.55);
+      p.kz = dz * Math.min(5, 1 + v * 0.55);
+      p.fyaw = Math.atan2(-dx, -dz);
+      p.errand = null;
+      if (p.sprite) p.mat.opacity = 1;
+      if (T3 === "chicken" || T3 === "chill" && p.hits < 2) {
+        p.next = "run";
+        this._say(p, T3);
+      } else if ((T3 === "tough" || T3 === "chill") && p.hp < 12) {
+        p.next = "run";
+        this._say(p, "quit");
+      } else {
+        if (!p.foe) this._say(p, T3 === "chill" ? "tough" : T3);
+        p.foe = { id: by, t: 0, cd: 0.3 + Math.random() * 0.4, wind: 0 };
+        p.next = "fight";
+      }
+      return { ko: false, T: T3 };
+    };
+    /* knocked out: sent off like a cartoon, high and far and spinning */
+    PedestrianSystem.prototype.wallop = function(p, dx, dz, v) {
+      const i = this.people.indexOf(p), sp = Math.min(16, 6 + v * 1.5);
+      const V = { vx: dx * sp, vz: dz * sp, vy: Math.min(10.5, 5 + v * 0.75), toon: 1, x: p.x, z: p.z };
+      if (typeof this.onGone === "function") try {
+        this.onGone(p, [V.vx, V.vy, V.vz]);
+      } catch {
+      }
+      const q = p.quiet;
+      p.quiet = true;
+      this._hit(p, V);
+      p.quiet = q;
+      if (i >= 0) this.people.splice(this.people.indexOf(p), 1);
+    };
+    /* somebody else's hit, told to us: the same body goes the same way */
+    PedestrianSystem.prototype.fling = function(id, v) {
+      const p = this.people.find((q) => (q.mid ?? q.id) === id);
+      this.gone = this.gone || new Map();
+      this.gone.set(id, performance.now());
+      if (!p) return false;
+      p.quiet = true;
+      p.mid = null;
+      this._hit(p, v ? { vx: v[0], vy: v[1], vz: v[2], toon: v[1] > 5 ? 1 : 0 } : null);
+      this.people.splice(this.people.indexOf(p), 1);
+      return true;
+    };
+    PedestrianSystem.prototype._ground2 = function(p) {
+      const y = this.world.heightAt ? this.world.heightAt(p.x, p.z) : p.y;
+      if (Number.isFinite(y)) p.y = y + (this.world.surfaceLift ? this.world.surfaceLift(p.x, p.z) : 0);
+    };
+    /* reeling, squaring up, chasing, swinging. true = this person's busy fighting, don't walk them along the pavement */
+    PedestrianSystem.prototype._fight = function(p, dt) {
+      if (!(p.stun > 0) && !p.foe) return false;
+      let sp = 0;
+      if (p.stun > 0) {
+        p.stun -= dt;
+        p.x += (p.kx || 0) * dt;
+        p.z += (p.kz || 0) * dt;
+        const k = Math.exp(-dt * 5);
+        p.kx *= k;
+        p.kz *= k;
+        if (p.stun <= 0) {
+          if (p.next === "run") {
+            p.foe = null;
+            this._unfight(p, true);
+          }
+          p.next = null;
+        }
+      } else {
+        const F3 = p.foe, T3 = this.temper(p), at = this.foePos ? this.foePos(F3.id) : null;
+        F3.t += dt;
+        F3.cd -= dt;
+        const dx = at ? at.x - p.x : 0, dz = at ? at.z - p.z : 0, d = Math.hypot(dx, dz);
+        if (!at || at.down || d > (T3 === "hothead" ? 34 : 20) || F3.t > (T3 === "hothead" ? 45 : 22)) {
+          this._say(p, "done");
+          p.foe = null;
+          this._unfight(p, false);
+          return true;
+        }
+        const want = Math.atan2(dx, dz);
+        p.fyaw = (p.fyaw ?? want) + Math.atan2(Math.sin(want - (p.fyaw ?? want)), Math.cos(want - (p.fyaw ?? want))) * Math.min(1, dt * 9);
+        if (F3.wind > 0) {
+          F3.wind -= dt;
+          if (F3.wind <= 0) {
+            F3.sw = 0.22;
+            F3.cd = (T3 === "hothead" ? 0.45 : 0.8) + Math.random() * 0.7;
+            F3.arm = 1 - (F3.arm || 0);
+            if (d < 1.55 && Math.abs((at.y ?? p.y) - p.y) < 1.8 && typeof this.foeHit === "function") try {
+              this.foeHit(F3.id, Math.round(T3 === "hothead" ? 9 + Math.random() * 5 : 6 + Math.random() * 4), p);
+            } catch {
+            }
+          }
+        } else if (d > 1.05) sp = Math.min((d - 0.95) / Math.max(1e-3, dt), T3 === "hothead" ? 4.8 : 3.7);
+        else if (F3.cd <= 0) F3.wind = T3 === "hothead" ? 0.3 : 0.42;
+        if (F3.sw > 0) F3.sw -= dt;
+        if (sp > 0) {
+          p.x += dx / d * sp * dt;
+          p.z += dz / d * sp * dt;
+        } else if (d < 0.8 && d > 0.01) {
+          p.x -= dx / d * dt;
+          p.z -= dz / d * dt;
+        }
+      }
+      if (this.block) {
+        const q = this.block(p.x, p.z, 0.35);
+        if (q) {
+          p.x = q[0];
+          p.z = q[1];
+        }
+      }
+      this._ground2(p);
+      p.fsp = sp;
+      this._fightPose(p, dt, sp, p.stun > 0 ? 4 : p.foe && p.foe.wind > 0 ? 3 : p.foe && p.foe.sw > 0 ? 5 : 2);
+      return true;
+    };
+    /* 2 = fists up, 3 = winding up, 4 = reeling, 5 = the punch */
+    PedestrianSystem.prototype._fightPose = function(p, dt, sp, st) {
+      p.ph += dt * (sp > 0.2 ? sp * 3.2 : 5);
+      const bob = sp > 0.2 ? 0 : Math.abs(Math.sin(p.ph)) * 0.03;
+      p.sprite.position.set(p.x, p.y + p.lift + bob, p.z);
+      p.frameT += dt * (sp || 1.2) / WALK_SPEED * 5.5;
+      while (p.frameT >= 1) {
+        p.frameT--;
+        p.frame = (p.frame + 1) % 4;
+        p.mat.map = p.design.frames[p.frame];
+      }
+      const d = p.d3;
+      if (!d) return;
+      d.walk(p.ph, sp > 0.2 ? Math.min(1.65, sp / 1.9) : 0.12);
+      const arm = p.foe ? p.foe.arm || 0 : (p.farm = st === 5 && p.fst !== 5 ? 1 - (p.farm || 0) : p.farm || 0);
+      p.fst = st;
+      _wa[0].set(-0.17, -0.24 + bob, 0.34);
+      _wa[1].set(0.17, -0.2 - bob, 0.38);
+      if (st === 4) {
+        _wa[0].set(-0.5, 0.02, -0.12);
+        _wa[1].set(0.5, 0.08, -0.12);
+      } else if (st === 3) _wa[arm].set(arm ? 0.34 : -0.34, -0.16, -0.16);
+      else if (st === 5) _wa[1 - arm].set((1 - arm ? 1 : -1) * 0.05, -0.1, 0.68);
+      d.setArms(_wa);
+      d.g.position.set(p.x, p.y + d.standH + bob, p.z);
+      d.g.rotation.set(st === 4 ? -0.38 : st === 5 ? 0.16 : 0.05, p.fyaw || 0, 0, "YXZ");
+    };
+    /* it's over: back to the pavement they were on, at a run if they're running from you */
+    PedestrianSystem.prototype._unfight = function(p, run) {
+      const s = p.seg, len = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1;
+      if (p.d3) p.d3.g.rotation.x = 0;
+      if (p.mid != null) return;
+      const at = run && this.foePos ? this.foePos("me") : null;
+      if (at) p.dir = (p.x - at.x) * (s.x1 - s.x0) + (p.z - at.z) * (s.z1 - s.z0) >= 0 ? 1 : -1;
+      const tx2 = s.x0 + (s.x1 - s.x0) * p.t + (s.z1 - s.z0) / len * p.side, tz = s.z0 + (s.z1 - s.z0) * p.t - (s.x1 - s.x0) / len * p.side;
+      if (run) {
+        if (!p.panic) p.base = p.speed;
+        p.panic = 9 + Math.random() * 6;
+        p.speed = WALK_SPEED * (3 + Math.random() * 0.8);
+      }
+      p.ox = Math.max(-6, Math.min(6, p.x - tx2));
+      p.oz = Math.max(-6, Math.min(6, p.z - tz));
+      if (Math.hypot(p.x - tx2, p.z - tz) > 6) {
+        p.ox = p.oz = 0;
+        p.errand = { out: true, tx: tx2, tz, fade: 1 };
+      }
     };
     PedestrianSystem.prototype._ragGone = function(R5) {
       if (!R5) return;
@@ -10915,7 +11135,7 @@ var init_people = __esm({
       for (let i = L.length - 1; i >= 0; i--) {
         const R5 = L[i];
         R5.t += dt;
-        const gy0 = this.world.heightAt ? this.world.heightAt(R5.x, R5.z) : 0, gy = Number.isFinite(gy0) ? gy0 : R5.y - 1;
+        const gy0 = R5.floor != null ? R5.floor : this.world.heightAt ? this.world.heightAt(R5.x, R5.z) : 0, gy = Number.isFinite(gy0) ? gy0 : R5.y - 1;
         /* how tall the body stands off the ground at its current tilt: upright ~0.9 m, lying ~0.16 m */
         const up = Math.abs(Math.cos(R5.pitch) * Math.cos(R5.roll)), rad = 0.16 + 0.74 * up;
         if (!R5.rest) {
@@ -10926,9 +11146,14 @@ var init_people = __esm({
           R5.pitch += R5.wp * dt;
           R5.roll += R5.wr * dt;
           R5.yaw += R5.wy * dt;
-          if (this.block) {
-            const q = this.block(R5.x, R5.z, 0.3);
+          if (R5.toon && typeof this.onToon === "function" && (R5.pT = (R5.pT || 0) - dt) <= 0 && Math.hypot(R5.vx, R5.vy, R5.vz) > 6) {
+            R5.pT = 0.05;
+            this.onToon(R5);
+          }
+          if (this.block || R5.keep) {
+            const q = R5.keep ? R5.keep(R5.x, R5.z, 0.3) : this.block(R5.x, R5.z, 0.3);
             if (q) {
+              if (R5.toon && Math.hypot(R5.vx, R5.vz) > 5 && typeof this.onBonk === "function") this.onBonk(R5);
               R5.x = q[0];
               R5.z = q[1];
               R5.vx *= -0.3;
@@ -10937,8 +11162,8 @@ var init_people = __esm({
           }
           if (R5.y < gy + rad) {
             R5.y = gy + rad;
-            if (R5.vy < 0) R5.vy = -R5.vy * (Math.abs(R5.vy) > 3 ? 0.32 : 0);
-            const fr = Math.exp(-dt * 3.2);
+            if (R5.vy < 0) R5.vy = -R5.vy * (Math.abs(R5.vy) > 3 ? R5.toon ? 0.5 : 0.32 : 0);
+            const fr = R5.toon && R5.vy > 1.4 ? 0.62 : Math.exp(-dt * (R5.toon ? 4.5 : 3.2));
             R5.vx *= fr;
             R5.vz *= fr;
             const af = Math.exp(-dt * 2.6);
@@ -19291,16 +19516,16 @@ var init_deer = __esm({
           return;
         }
       }
-      _add(x, z) {
-        const tex4 = atlas3(), ci = Math.floor(rnd10() * COATS2.length), buck = rnd10() < 0.35, map = tex4[ci * 2 + (buck ? 1 : 0)].clone();
+      _add(x, z, o) {
+        const tex4 = atlas3(), ci = o ? Math.max(0, o.c >> 1) % COATS2.length : Math.floor(rnd10() * COATS2.length), buck = o ? !!(o.c & 1) : rnd10() < 0.35, map = tex4[ci * 2 + (buck ? 1 : 0)].clone();
         map.repeat.set(1 / FRAMES4.length, 1);
         map.needsUpdate = true;
         const mat5 = new THREE73.SpriteMaterial({ map, alphaTest: 0.4, transparent: true, depthWrite: true, fog: true });
-        const sprite = new THREE73.Sprite(mat5), s = 0.9 + rnd10() * 0.2;
+        const sprite = new THREE73.Sprite(mat5), s = o ? o.s : 0.9 + rnd10() * 0.2;
         sprite.center.set(0.5, (H2 - 178) / H2);
         sprite.scale.set(2.2 * s, 2.2 * s * H2 / W, 1);
         this.scene.add(sprite);
-        this.list.push({ sprite, mat: mat5, x, z, y: this.world.heightAt(x, z), yaw: rnd10() * 6.28, state: rnd10() < 0.6 ? "graze" : "walk", st: 2 + rnd10() * 6, k: rnd10(), sp: 0, s, dead: 0, vx: 0, vy: 0, vz: 0, spin: 0, fade: 1 });
+        this.list.push({ nid: o ? o.id : this.nid = (this.nid || 0) + 1, look: ci * 2 + (buck ? 1 : 0), sprite, mat: mat5, x, z, y: this.world.heightAt(x, z), yaw: rnd10() * 6.28, state: rnd10() < 0.6 ? "graze" : "walk", st: 2 + rnd10() * 6, k: rnd10(), sp: 0, s, dead: 0, vx: 0, vy: 0, vz: 0, spin: 0, fade: 1 });
       }
       // P: the player's car { x, z, y, vx, vz, yaw, speed }; on: World Drive is running; cam: the camera (to flip each deer the right way)
       // returns the deer hit this frame (with the speed you hit it at)
@@ -19320,6 +19545,37 @@ var init_deer = __esm({
         d.spin = (rnd10() < 0.5 ? -1 : 1) * 6;
         return true;
       }
+      /* multiplayer: the host's deer are everybody's deer. snap = what to send; feed = what came in; net = I'm showing the host's */
+      snap() {
+        const S0 = { graze: 0, stand: 1, walk: 2, run: 3 };
+        return this.list.filter((d) => !d.dead).map((d) => [0, d.nid, d.look, d.x, d.z, d.yaw, S0[d.state] || 0, d.sp, d.s]);
+      }
+      feed(L) {
+        const seen = new Set(), now = performance.now(), K0 = this.killed || (this.killed = new Map());
+        for (const [k, t2] of K0) if (now - t2 > 5e3) K0.delete(k);
+        for (const [, id, look, x, z, yaw, st, sp2, s] of L) {
+          if (K0.has(id)) continue;
+          seen.add(id);
+          let d = this.list.find((q) => q.nid === id);
+          if (!d) {
+            this._add(x, z, { id, c: look | 0, s: Math.max(0.6, Math.min(1.4, +s || 1)) });
+            d = this.list[this.list.length - 1];
+          }
+          Object.assign(d, { tx: x, tz: z, tyaw: yaw, tsp: sp2, state: ["graze", "stand", "walk", "run"][st] || "graze", gone: false });
+        }
+        for (const d of this.list) if (!d.dead && !seen.has(d.nid)) d.gone = true;
+      }
+      setNet(on) {
+        if (!!this.net === on) return;
+        this.net = on;
+        this.clear();
+      }
+      kill(id, v) {
+        const d = this.list.find((q) => q.nid === id);
+        if (!d || !this.shoot(d, d.x, d.z - 1)) return false;
+        if (v) [d.vx, d.vy, d.vz] = v;
+        return true;
+      }
       update(dt, P, on, cam) {
         if (!on) {
           if (this.list.length) this.clear();
@@ -19327,7 +19583,7 @@ var init_deer = __esm({
         }
         this.t += dt;
         let hit = null;
-        if ((this.spawnT -= dt) <= 0) {
+        if (!this.net && (this.spawnT -= dt) <= 0) {
           this.spawnT = 2.5 + rnd10() * 2;
           if (this.list.filter((d) => !d.dead).length < MAX_DEER) this._spawn(P);
         }
@@ -19335,7 +19591,7 @@ var init_deer = __esm({
         const psp = Math.hypot(P.vx || 0, P.vz || 0);
         for (let i = this.list.length - 1; i >= 0; i--) {
           const d = this.list[i], dist = Math.hypot(d.x - P.x, d.z - P.z);
-          if (dist > FAR2 || d.fade <= 0) {
+          if ((this.net ? d.gone && !d.dead : dist > FAR2) || d.fade <= 0) {
             this._remove(d);
             this.list.splice(i, 1);
             continue;
@@ -19362,13 +19618,13 @@ var init_deer = __esm({
             d.sprite.position.set(d.x, d.y + (d.vy === 0 ? 0.35 : 0), d.z);
             continue;
           }
-          if (dist < 28 && psp > 4 && d.state !== "run") {
+          if (!this.net && dist < 28 && psp > 4 && d.state !== "run") {
             const away = Math.atan2(d.x - P.x, d.z - P.z);
             d.state = "run";
             d.st = 3 + rnd10() * 2;
             d.yaw = away + (rnd10() - 0.5) * (rnd10() < 0.3 ? 3.4 : 1.4);
           }
-          if ((d.st -= dt) <= 0) {
+          if (!this.net && (d.st -= dt) <= 0) {
             if (d.state === "run") {
               d.state = "walk";
               d.st = 3 + rnd10() * 4;
@@ -19383,7 +19639,8 @@ var init_deer = __esm({
           }
           const want = d.state === "run" ? 10 : d.state === "walk" ? 1.3 : 0;
           d.sp += (want - d.sp) * Math.min(1, dt * 3);
-          if (d.sp > 0.05) {
+          if (this.net) netGlide(d, dt);
+          else if (d.sp > 0.05) {
             const nx = d.x + Math.sin(d.yaw) * d.sp * dt, nz = d.z + Math.cos(d.yaw) * d.sp * dt;
             if (this._blocked(nx, nz)) d.yaw += Math.PI * (0.6 + rnd10() * 0.8);
             else {
@@ -19410,7 +19667,7 @@ var init_deer = __esm({
           d.mat.map.offset.x = d.flip ? (f + 1) * fw : f * fw;
           d.sprite.position.set(d.x, d.y, d.z);
           if (!hit && dist < 1.9 && psp > 3 && Math.abs((P.y || 0) - d.y) < 2.2) {
-            hit = { x: d.x, z: d.z, y: d.y, speed: psp };
+            hit = { x: d.x, z: d.z, y: d.y, speed: psp, id: d.nid };
             d.dead = 1e-3;
             d.vx = (P.vx || 0) * 0.55 + (d.x - P.x) * 2;
             d.vz = (P.vz || 0) * 0.55 + (d.z - P.z) * 2;
@@ -21583,6 +21840,19 @@ var Audio2 = (() => {
         nz(0, 0.05, "bandpass", 2600 * r, 3800, 3, 0.1);
         thump(5e-3, 1100 * r, 600, 0.035, 0.06);
         nz(0.06, 0.14, "bandpass", 1500 * r, 800, 2, 0.06);
+      } else if (kind === "wheee") {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(420, t2 + 0.05);
+        o.frequency.exponentialRampToValueAtTime(1500, t2 + 0.42);
+        o.frequency.exponentialRampToValueAtTime(230, t2 + 1.25);
+        g.gain.setValueAtTime(1e-4, t2 + 0.05);
+        g.gain.linearRampToValueAtTime(0.11 * v, t2 + 0.12);
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + 1.3);
+        o.connect(g);
+        send(g, 1, 0.12, sfxBus);
+        o.start(t2 + 0.05);
+        o.stop(t2 + 1.35);
       } else if (kind === "swing") nz(0, 0.18, "bandpass", 500 * r, 2200 * r, 1.4, 0.1);
       else if (kind === "punch" || kind === "kick") {
         const k = kind === "kick";
@@ -25091,198 +25361,564 @@ function mallCasino(A, L2, wall, zc, x0) {
 /* what the game needs to know about a mall-style interior, in the space its poi uses (2 m back from the door) */
 function mallAirport(I, y) {
   const L = I.L, sh = (q) => [q[0], q[1] - 2];
-  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y };
+  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o })) } : {} };
 }
 function mallBox(L) {
   const b = L.box || { x0: -L.W / 2, x1: L.W / 2, z0: -L.D, z1: 0 };
   return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 2, w: b.x1 - b.x0, d: b.z1 - b.z0 };
 }
-function mallNames(poi) {
-  poi.mallI.setNames(poi.mallNames);
-  poi.airport.shops.forEach((q, i) => {
-    const S0 = poi.mallI.L.shops[i];
-    Object.assign(q, { name: S0.name, id: S0.id, cloth: S0.cloth, bg: S0.bg, fg: S0.fg, acc: S0.acc });
-  });
-}
-function mallInterior(name, n, cas = false) {
-  n = Math.max(6, Math.min(16, n | 0));
-  const per = Math.ceil(n / 2), U3 = MALL.U, CW2 = 14, half = CW2 / 2, W3 = MALL.W, Lc = per * U3 + 8, FC = MALL.FC, D = Lc + FC, H3 = 8;
-  const A = Acc(), walls2 = [], spots2 = [], shops = [], seats = [], L2 = {}, wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
-  /* the casino takes the last unit on the right */
-  const ci = cas ? (n % 2 ? n - 2 : n - 1) : -1, zcas = -4 - U3 / 2 - (ci >> 1) * U3;
-  box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, "#e9e5dc");
-  for (let z = -3; z > -Lc; z -= 4) box2(A, "solid", CW2 - 1, 0.01, 0.1, 0, 5e-3, z, "#d2ccc0");
-  box2(A, "solid", 3, 0.012, Lc - 4, 0, 7e-3, -Lc / 2, "#c9a24a");
-  box2(A, "glow", W3, 0.3, D, 0, H3 + 0.15, -D / 2, "#d9dee3");
-  box2(A, "glow", CW2 - 3, 0.06, Lc - 4, 0, H3 - 0.02, -Lc / 2, "#f6f9ff");
-  box2(A, "solid", (W3 - 6) / 2, H3, 0.4, -(W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
-  box2(A, "solid", (W3 - 6) / 2, H3, 0.4, (W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
-  box2(A, "solid", 6, H3 - 3.4, 0.4, 0, 3.4 + (H3 - 3.4) / 2, 0.2, "#ece9e2");
-  box2(A, "glow", 6, 3.4, 0.05, 0, 1.7, 0.02, "#cfe3f2");
-  roomPane2(A, "out", 6, 3.4, 0, 1.7, -0.01, Math.PI, "#ffffff", 0.02, 1.5);
-  for (const sx of [-1, 1]) if (!(cas && sx > 0)) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, -D / 2, "#ece9e2");
-  box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, -D - 0.2, "#ece9e2");
-  const signs = [];
-  let CS2 = null;
-  if (cas) {
-    const x = W3 / 2 + 0.2, a = zcas + 3, b = zcas - 3, gold = "#c9a64a", xo = half;
-    box2(A, "solid", 0.4, H3, -a, x, H3 / 2, a / 2, "#ece9e2");
-    box2(A, "solid", 0.4, H3, D + b, x, H3 / 2, (b - D) / 2, "#ece9e2");
-    box2(A, "solid", 0.4, H3 - 3.6, 6, x, 3.6 + (H3 - 3.6) / 2, zcas, "#1f5a40");
-    CS2 = mallCasino(A, L2, wall, zcas, W3 / 2 + 0.4);
-    const z0 = Math.min(-D, zcas - MALL_CAS.W / 2), z1 = Math.max(0, zcas + MALL_CAS.W / 2);
-    wall(x, (z1 + 1 + a) / 2, 0.6, z1 + 1 - a);
-    wall(x, (z0 - 1 + b) / 2, 0.6, b - z0 + 1);
-    wall(0, 0.35, W3, 0.5);
-    wall(0, -D - 0.25, W3, 0.5);
-    for (const s of [-1, 1]) wall(CS2.X, zcas + s * (MALL_CAS.W / 2 + 0.15), MALL_CAS.D, 0.4);
-    L2.box = { x0: -W3 / 2, x1: W3 / 2 + 0.4 + MALL_CAS.D, z0: Math.min(z0, -D), z1: Math.max(z1, 0) };
-    /* the lobby off the corridor: red carpet, gold arch, ropes, chasing bulbs */
-    for (const dz of [-U3 / 2, U3 / 2]) {
-      box2(A, "solid", 9, H3 - 1.5, 0.25, (xo + W3 / 2) / 2, (H3 - 1.5) / 2, zcas + dz, "#1f5a40");
-      wall((xo + W3 / 2) / 2, zcas + dz, 9, 0.3);
+/* ---- malls laid out from the map: every mapped shop in its real order along the building, on its real side and floor, big shops
+   with big fronts, the real food counters. plan = { real, f: [{ t: floor name, l: [[name, menu, width, fittings]], r: [...], c: [[name, menu]] | null }] } ---- */
+function mallPlan(name, area, stores = [], door = null) {
+  const base = Math.max(8, Math.min(16, Math.round((area || 12e3) / 1500))), PER = 34, S2 = stores.map((s) => ({ ...s, x: s.x ?? 0, z: s.z ?? 0 }));
+  /* the way the mall runs, starting from the end nearest the doors */
+  let ax = 0, az = 1;
+  if (S2.length > 2) {
+    let mx = 0, mz = 0, a = 0, b = 0, c = 0;
+    for (const s of S2) {
+      mx += s.x / S2.length;
+      mz += s.z / S2.length;
     }
-    box2(A, "solid", 0.5, 1.9, U3, xo, H3 - 0.95, zcas, "#0b3d26");
-    for (let i = 0; i <= 16; i++) for (const y of [H3 - 1.82, H3 - 0.1]) box2(A, "glow", 0.08, 0.13, 0.13, xo - 0.28, y, zcas - U3 / 2 + 0.3 + i * (U3 - 0.6) / 16, "#ffe08a");
-    box2(A, "solid", 9.6, 0.014, 5, (xo + W3 / 2) / 2 + 0.2, 0.014, zcas, "#d6ab45");
-    box2(A, "solid", 9.6, 0.016, 4.6, (xo + W3 / 2) / 2 + 0.2, 0.017, zcas, "#7a0f1f");
-    for (const s of [-1, 1]) {
-      cylY(A, "solid", 0.34, H3 - 1.9, xo + 0.1, (H3 - 1.9) / 2, zcas + s * 4.2, gold, 14);
-      wall(xo + 0.1, zcas + s * 4.2, 0.7, 0.7);
-      for (const q of [0, 3, 6]) cylY(A, "solid", 0.05, 0.95, xo + 1.6 + q, 0.48, zcas + s * 2.8, gold, 8);
-      box2(A, "solid", 6, 0.05, 0.05, xo + 4.6, 0.82, zcas + s * 2.8, "#8a1f26");
-      box2(A, "solid", 0.2, 3.7, 0.3, W3 / 2 + 0.1, 1.85, zcas + s * 3, gold);
+    for (const s of S2) {
+      a += (s.x - mx) ** 2;
+      b += (s.x - mx) * (s.z - mz);
+      c += (s.z - mz) ** 2;
     }
-    box2(A, "solid", 0.2, 0.25, 6.3, W3 / 2 + 0.1, 3.7, zcas, gold);
-  }
-  for (let i = 0; i < n; i++) {
-    if (i === ci) continue;
-    const sx = i % 2 ? 1 : -1, k = i >> 1, zc = -4 - U3 / 2 - k * U3, [bg, fg, ac] = MALL_COL[i % MALL_COL.length];
-    const xo = sx * half, xb = sx * (W3 / 2);
-    for (const dz of [-U3 / 2, U3 / 2]) {
-      box2(A, "solid", 9, H3 - 1.5, 0.25, (xo + xb) / 2, (H3 - 1.5) / 2, zc + dz, "#e2ddd3");
-      wall((xo + xb) / 2, zc + dz, 9, 0.3);
-    }
-    for (const dz of [-1, 1]) {
-      put2(A, "glass", new THREE5.PlaneGeometry(1.8, 3.2), "#ffffff", xo, 1.6, zc + dz * (U3 / 2 - 1), 0, Math.PI / 2, 0);
-      wall(xo, zc + dz * (U3 / 2 - 1), 0.2, 1.8);
-      box2(A, "solid", 0.18, 0.3, 1.9, xo, 0.15, zc + dz * (U3 / 2 - 1), "#9aa3ad");
-    }
-    box2(A, "solid", 0.4, 1.6, U3, xo, H3 - 1.5 - 0.8 + 0.8, zc, bg);
-    box2(A, "solid", 8.8, 0.02, U3 - 0.4, (xo + xb) / 2, 0.012, zc, i % 3 === 0 ? "#c8b89a" : i % 3 === 1 ? "#a9b3bd" : "#e8e2d6");
-    const cx = sx * (W3 / 2 - 2.6);
-    box2(A, "solid", 1, 1.05, 3.6, cx, 0.52, zc, bg);
-    box2(A, "solid", 1.1, 0.06, 3.8, cx, 1.08, zc, "#efe9dd");
-    wall(cx, zc, 1, 3.6);
-    box2(A, "solid", 0.4, 0.3, 0.35, cx, 1.26, zc - 1.1, "#1d2029");
-    box2(A, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, zc - 1.1, "#8fd3ff");
-    for (const dz of [-1, 1]) for (let r = 0; r < 3; r++) {
-      const y = 0.5 + r * 0.7;
-      box2(A, "solid", 6, 0.05, 0.45, (xo + xb) / 2 - sx * 0.6, y, zc + dz * (U3 / 2 - 0.45), "#d8d2c6");
-      for (let j = 0; j < 8; j++) box2(A, "solid", 0.5, 0.32 + (i + j + r) % 3 * 0.1, 0.32, xo + sx * (1.6 + j * 0.7), y + 0.2, zc + dz * (U3 / 2 - 0.45), ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cff", "#ff8ab8", "#22a3a8"][i * 3 + j + r & 7]);
-    }
-    for (const dz of [-1.6, 1.6]) {
-      box2(A, "solid", 1.2, 0.8, 1.2, xo + sx * 3.2, 0.4, zc + dz, "#efe9dd");
-      wall(xo + sx * 3.2, zc + dz, 1.2, 1.2);
-      box2(A, "solid", 0.9, 0.35, 0.9, xo + sx * 3.2, 0.98, zc + dz, ac);
-    }
-    shops.push({ id: "mgeneral", name: "Shop " + (i + 1), side: sx, z: zc, bg, fg, acc: ac, stand: [sx * (W3 / 2 - 4.2), zc], clerk: [sx * (W3 / 2 - 1.3), zc], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2, unit: i });
-    spots2.push([sx * (half + 2.5), zc + 1.5], [sx * (half - 1.5), zc - 2]);
-    signs.push({ x: xo - sx * 0.22, y: H3 - 1.5, z: zc, ry: sx > 0 ? -Math.PI / 2 : Math.PI / 2, bg, fg, ac });
-  }
-  for (let z = -10; z > -Lc + 4; z -= 16) {
-    box2(A, "solid", 2.6, 1.1, 2.6, 0, 0.55, z, "#2b3a55");
-    box2(A, "solid", 2.8, 0.06, 2.8, 0, 1.12, z, "#efe9dd");
-    box2(A, "glow", 2.2, 0.5, 2.2, 0, 2.6, z, "#ffd889");
-    wall(0, z, 2.6, 2.6);
-    for (const sx of [-1, 1]) {
-      box2(A, "solid", 0.6, 0.45, 2.2, sx * 4, 0.22, z - 6, "#8a6a4a");
-      wall(sx * 4, z - 6, 0.6, 2.2);
-      for (const s of [-1, 1]) for (const q of [-0.65, 0.05, 0.7]) seats.push([sx * 4 + s * 0.12, z - 6 + q, s * Math.PI / 2, 0.45, sx * 4 + s * 0.85, z - 6 + q, "chair"]);
-      box2(A, "solid", 1.1, 0.7, 1.1, sx * 4, 0.35, z - 9, "#9aa0a8");
-      box2(A, "solid", 0.9, 0.9, 0.9, sx * 4, 1.1, z - 9, "#3c6b3a");
-      wall(sx * 4, z - 9, 1.1, 1.1);
+    const th = 0.5 * Math.atan2(2 * b, a - c);
+    ax = Math.cos(th);
+    az = Math.sin(th);
+    if (door && ax * (mx - door.x) + az * (mz - door.z) < 0) {
+      ax = -ax;
+      az = -az;
     }
   }
-  const fz = -Lc - FC / 2, fc = [["wicx", "Wicdonald's Express", "#c8261d", "#ffffff", "#ffc72c"], ["sundollar", "Sundollar Coffee", "#7a3b12", "#ffffff", "#ffc53a"], ["mfood", "Panda Wok", "#b5122b", "#ffffff", "#f2c14e"]];
-  fc.forEach(([id, nm, bg, fg, ac], i) => {
-    const x = -10 + i * 10, z = -D + 2.2;
-    box2(A, "solid", 6, 1.05, 1, x, 0.52, z + 1.2, bg);
-    box2(A, "solid", 6.2, 0.06, 1.1, x, 1.08, z + 1.2, "#efe9dd");
-    wall(x, z + 1.2, 6, 1);
-    box2(A, "glow", 5.6, 1.4, 0.05, x, 3, -D + 0.05, "#ffd889");
-    box2(A, "solid", 6.4, 1.2, 0.3, x, 4.4, -D + 0.2, bg);
-    shops.push({ id, name: nm, side: 0, z: z + 1.2, bg, fg, acc: ac, stand: [x, z + 2.6], clerk: [x, z + 0.4], face: 0, food: true });
-    signs.push({ x, y: 4.4, z: -D + 0.38, ry: 0, bg, fg, ac, fixed: nm });
-  });
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) {
-    const x = -12 + c * 6, z = fz + 4 - r * 3.4;
-    cylY(A, "solid", 0.7, 0.05, x, 0.75, z, "#efe9dd");
-    cylY(A, "solid", 0.06, 0.75, x, 0.37, z, "#5a636c");
-    for (const d of [-1, 1]) {
-      box2(A, "solid", 0.45, 0.45, 0.45, x + d * 1, 0.22, z, "#c8261d");
-      seats.push([x + d * 1, z, -d * Math.PI / 2, 0.45, x + d * 1.6, z + 0.8, "chair"]);
-    }
-    wall(x, z, 2.4, 1);
-    spots2.push([x + 1.6, z + 1.2]);
+  for (const s of S2) {
+    s.t = s.x * ax + s.z * az;
+    s.s = s.z * ax - s.x * az;
   }
-  spots2.push([0, -3.5], [3, -6], [-3, -6]);
-  const g = build(A);
-  const signMeshes = signs.map((S2, i) => {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 96;
-    const tex4 = new THREE5.CanvasTexture(c);
-    tex4.colorSpace = THREE5.SRGBColorSpace;
-    const m = new THREE5.Mesh(new THREE5.PlaneGeometry(S2.fixed ? 6.2 : U3 - 1, S2.fixed ? 1.1 : 1.35), new THREE5.MeshBasicMaterial({ map: tex4, toneMapped: false }));
-    m.position.set(S2.x, S2.y, S2.z);
-    m.rotation.y = S2.ry;
-    g.add(m);
-    const draw = (txt, bg = S2.bg, fg = S2.fg, ac = S2.ac) => {
-      const x = c.getContext("2d");
-      x.fillStyle = bg;
-      x.fillRect(0, 0, 512, 96);
-      x.fillStyle = ac;
-      x.fillRect(0, 88, 512, 8);
-      x.fillStyle = fg;
-      x.textAlign = "center";
-      x.textBaseline = "middle";
-      fitText(x, txt, 470, 56);
-      x.fillText(txt, 256, 46);
-      tex4.needsUpdate = true;
+  S2.sort((a, b) => a.t - b.t || (a.name < b.name ? -1 : 1));
+  const lv = [...new Set(S2.filter((s) => s.lv != null).map((s) => s.lv))].sort((a, b) => a - b), main2 = lv.find((l) => l >= 0) ?? lv[lv.length - 1] ?? 0;
+  const label = (l) => l === 0 ? "Ground Floor" : l > 0 ? "Level " + l : "Lower Level " + -l;
+  let floors = [main2, ...lv.filter((l) => l > main2), ...lv.filter((l) => l < main2).reverse()].map((l) => ({ t: label(l), v: l, s: S2.filter((s) => (s.lv ?? main2) === l) }));
+  /* a floor with more shops than fit down one corridor carries on in a second wing */
+  floors = floors.flatMap((F2) => {
+    const out = [];
+    for (let i = 0; i === 0 || i < F2.s.length; i += PER) out.push({ t: F2.t + (i ? " · Wing " + "BCDEF"[i / PER - 1] : ""), v: F2.v + i / PER * 0.1, s: F2.s.slice(i, i + PER) });
+    return out;
+  }).slice(0, 6);
+  /* o = how high up it is: the front doors are on the first one in the list, which needn't be the lowest */
+  [...floors].sort((a, b) => a.v - b.v).forEach((F2, i) => F2.o = i);
+  const ff = (F2) => F2.s.filter((s) => s.ff).length, court = floors.reduce((a, b) => ff(b) > ff(a) ? b : a, floors[0]);
+  let h = 7;
+  for (const c of String(name || "mall")) h = h * 31 + c.charCodeAt(0) >>> 0;
+  const used = new Set(S2.map((s) => s.name.toUpperCase())), pool = MALL_BRANDS.filter((b) => !used.has(b[0]));
+  let q = h;
+  const fill = (w2) => {
+    const b = pool[q++ % pool.length];
+    return [b[0], b[1], w2, /^m?(clothes)$/.test(b[1]) ? "clothes" : /^(gb|gz)/.test(b[1]) ? "tech" : /^(ms32|m258|mbabka)$/.test(b[1]) ? "super" : /^(sundollar|mpizza|msub|mlfc|mbq|wicx)$/.test(b[1]) ? "food" : b[1] === "arcplay" ? "arcade" : "gen"];
+  };
+  return { real: S2.length, f: floors.map((F2, fi) => {
+    const isC = F2 === court, cnt = isC ? F2.s.filter((s) => s.ff).slice(0, 6) : [], units = F2.s.filter((s) => !cnt.includes(s)), U3 = units.length > 18 ? 8 : 10, L = [], R5 = [], len = [0, 0];
+    const ss = units.map((s) => s.s).sort((a, b) => a - b), med = ss.length ? ss[ss.length >> 1] : 0;
+    for (const s of units) {
+      const w2 = s.big ? 20 : U3;
+      let k = s.s < med ? 0 : 1;
+      if (len[k] > len[1 - k] + 22) k = 1 - k;
+      (k ? R5 : L).push([s.name, s.cat, w2, s.kind || "gen"]);
+      len[k] += w2;
+    }
+    const put = () => {
+      const k = len[0] <= len[1] ? 0 : 1;
+      (k ? R5 : L).push(fill(U3));
+      len[k] += U3;
     };
-    if (S2.fixed) draw(S2.fixed);
-    return { draw };
-  });
-  g.add(sign(textSign("mall:dir:" + (name || ""), (name || "Shopping Mall").toUpperCase(), "STORE DIRECTORY · FOOD COURT AT THE END", "#2b3a55", "#ffffff", "#f2c14e"), 8, 1.6, 0, 5.6, -0.03, Math.PI));
-  if (CS2) {
-    g.add(sign(textSign("mall:casino", "EMERALD HEIGHTS CASINO", "SLOTS · TABLES · RACES · BAR", "#0b3d26", "#f3d37a", "#3fd28a", 768, 160), 8.6, 1.6, half - 0.27, H3 - 0.96, zcas, -Math.PI / 2));
-    const [ax, az] = CS2.put(0, CS2.kz + 0.37);
-    g.add(sign(textSign("cas:cage", "CASHIER", null, "#14301f", "#f3d37a", "#d6ab45", 512, 80), 3, 0.46, ax, 2.9, az, -Math.PI / 2));
-    const B2 = CS2.F.bar, st = CS2.put(...B2.stand), ck = CS2.put(...B2.clerk);
-    shops.push({ id: "casbar", name: "The Emerald Bar", side: 1, z: st[1], bg: "#1c120c", fg: "#ffcf7a", acc: "#d6ab45", stand: st, clerk: ck, face: Math.PI / 2, fixed: true });
-    for (const lx of [-4.5, 0, 4.5]) shops.push({ id: "cascage", name: "Casino Cashier", side: 1, z: zcas + lx, bg: "#14301f", fg: "#f3d37a", acc: "#d6ab45", stand: CS2.put(lx, CS2.kz + 1.3), clerk: CS2.put(lx, CS2.kz - 0.9), face: -Math.PI / 2, fixed: true });
-  }
-  const M3 = {
-    group: g,
-    L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], units: n, ...L2 },
-    /* the mall's real shops first (under their game names), then the game's own brands in whatever is left: never an empty unit */
-    setNames(list) {
-      let k = 0, h = 7;
-      for (const c of String(name || "mall")) h = h * 31 + c.charCodeAt(0) >>> 0;
-      const used = new Set(list.map((q) => q.name.toUpperCase())), pool = MALL_BRANDS.filter((b) => !used.has(b[0])), off = h % pool.length;
-      let q = 0;
-      shops.forEach((S2, i) => {
-        if (S2.food || S2.fixed) return;
-        const it = list[k++], b = it ? it.brand && MALL_BRANDS.find((v) => v[0] === it.brand) : pool[(off + q++) % pool.length];
-        if (b) Object.assign(S2, { name: b[0], id: b[1], bg: b[2], fg: b[3], acc: b[4], cloth: b[1] === "mclothes" });
-        else Object.assign(S2, { name: it.name, id: it.cat, cloth: it.cat === "mclothes" });
-        signMeshes[i].draw(S2.name.toUpperCase(), S2.bg, S2.fg, S2.acc);
-      });
+    if (fi === 0) while (L.length + R5.length < (S2.length > 5 ? Math.min(base, 10) : base)) put();
+    while (Math.abs(len[0] - len[1]) >= U3) put();
+    return { t: F2.t, o: F2.o, l: L, r: R5, c: isC ? cnt.length ? cnt.map((s) => [s.name, s.cat]) : [["Wicdonald's Express", "wicx"], ["Sundollar Coffee", "sundollar"], ["Panda Wok", "mfood"]] : null };
+  }) };
+}
+/* a plan that came over the network: only what a plan can hold, nothing too long */
+function mallPlanClean(p) {
+  if (!p || !Array.isArray(p.f) || !p.f.length) return null;
+  const s = (v, n) => String(v ?? "").replace(/[<>&"`]/g, "").slice(0, n), U3 = (l) => (Array.isArray(l) ? l : []).slice(0, 30).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14), u[2] === 20 ? 20 : u[2] === 8 ? 8 : 10, s(u[3], 10)]);
+  return { real: Math.max(0, p.real | 0), f: p.f.slice(0, 6).map((F2, i) => ({ t: s(F2 && F2.t, 30), o: F2 && Number.isFinite(F2.o) ? F2.o | 0 : i, l: U3(F2 && F2.l), r: U3(F2 && F2.r), c: F2 && Array.isArray(F2.c) ? F2.c.slice(0, 6).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14)]) : null })) };
+}
+/* what's in a shop. P(kind, depth, height, width, u, y, v, colour): u = metres in from the front, v = along the front */
+function mallFit(kind, P, wall, w2, rnd, ac, bg) {
+  const COL = ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cff", "#ff8ab8", "#22a3a8", "#2b2d31", "#b98a5a"], pick = () => COL[rnd() * COL.length | 0], hw = w2 / 2, reps = Math.max(1, Math.round(w2 / 10));
+  const rack = (u, v, long) => {
+    P("solid", long, 0.04, 0.04, u, 1.55, v, "#9aa3ad");
+    for (const s of [-1, 1]) P("solid", 0.04, 1.55, 0.04, u + s * long / 2, 0.78, v, "#9aa3ad");
+    const c = pick(), c2 = pick();
+    for (let i = 0; i < long / 0.2; i++) P("solid", 0.12, 0.75 + i % 3 * 0.1, 0.46, u - long / 2 + 0.12 + i * 0.2, 1.1, v, i % 4 < 2 ? c : c2);
+    wall(u, v, long, 0.5);
+  };
+  const dummy = (u, v) => {
+    const c = pick();
+    P("solid", 0.5, 0.06, 0.5, u, 0.33, v, "#efe9dd");
+    P("solid", 0.2, 0.8, 0.3, u, 0.75, v, pick());
+    P("solid", 0.24, 0.6, 0.42, u, 1.42, v, c);
+    P("solid", 0.18, 0.24, 0.18, u, 1.86, v, "#e9dccb");
+  };
+  const table = (u, v, du, dv, h, c) => {
+    P("solid", du, 0.06, dv, u, h, v, c);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) P("solid", 0.06, h, 0.06, u + a * (du / 2 - 0.08), h / 2, v + b * (dv / 2 - 0.08), c);
+    wall(u, v, du, dv);
+  };
+  const shelf = (v, rows, c, u0 = 0.9, u1 = 8.4) => {
+    P("solid", u1 - u0, 0.3 + rows * 0.42, 0.06, (u0 + u1) / 2, (0.3 + rows * 0.42) / 2, v + Math.sign(v) * 0.2, c);
+    for (let r = 0; r < rows; r++) {
+      P("solid", u1 - u0, 0.04, 0.4, (u0 + u1) / 2, 0.28 + r * 0.42, v, "#e6e0d4");
+      for (let u = u0 + 0.25; u < u1 - 0.2; u += 0.75) P("solid", 0.55, 0.2 + rnd() * 0.16, 0.26, u, 0.44 + r * 0.42, v, pick());
     }
   };
-  M3.setNames([]);
-  return M3;
+  const e = hw - 0.4;
+  if (kind === "clothes" || kind === "dept") {
+    for (const s of [-1, 1]) {
+      rack(3, s * (e - 0.2), 3.6);
+      dummy(0.7, s * (e - 0.6));
+      if (w2 > 9) dummy(0.7, s * (e - 1.5));
+    }
+    for (let i = 0; i < reps; i++) {
+      const v = (i - (reps - 1) / 2) * 7;
+      table(3.4, v - (reps > 1 ? 0 : 1.7), 1.1, 1.5, 0.75, "#d9c7a8");
+      for (let k = 0; k < 6; k++) P("solid", 0.36, 0.12 + rnd() * 0.12, 0.36, 3.1 + (k % 2) * 0.5, 0.86, v - (reps > 1 ? 0 : 1.7) - 0.5 + (k >> 1) * 0.5, pick());
+      if (reps > 1) {
+        rack(3.2, v + 2.6, 2.4);
+        P("glow", 0.06, 1.8, 2.2, 8.7, 3.4, v, ["#fbe3ea", "#e6eefb", "#fff1cf"][i % 3]);
+      }
+    }
+    if (kind === "dept") for (const v of [-2.5, 2.5]) {
+      P("glass", 0.7, 0.35, 1.8, 1.8, 1.05, v, "#ffffff");
+      P("solid", 0.7, 0.85, 1.8, 1.8, 0.43, v, "#f6f1ec");
+      for (let k = 0; k < 6; k++) P("glow", 0.1, 0.2, 0.1, 1.8, 1, v - 0.7 + k * 0.28, ["#ffc7da", "#cfe8ff", "#ffe6a8"][k % 3]);
+      wall(1.8, v, 0.8, 1.9);
+    }
+  } else if (kind === "tech") {
+    for (let i = 0; i < reps; i++) for (const s of [-1.9, 1.9]) {
+      const v = (i - (reps - 1) / 2) * 9 + s;
+      table(3.4, v, 3.4, 1, 0.9, "#c9a57a");
+      for (let k = 0; k < 5; k++) {
+        P("solid", 0.34, 0.02, 0.24, 2.1 + k * 0.65, 0.94, v, "#1a1c20");
+        P("glow", 0.02, 0.26, 0.38, 2.1 + k * 0.65, 1.08, v, ["#5ab0ff", "#7cffc4", "#ff9ad5"][(k + i) % 3]);
+      }
+    }
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+      P("solid", 1.7, 1, 0.08, 1.8 + k * 2.1, 2.2, s * (hw - 0.2), "#0b0c0e");
+      P("glow", 1.55, 0.86, 0.02, 1.8 + k * 2.1, 2.2, s * (hw - 0.26), ["#3ddc84", "#ff8a3d", "#5ab0ff"][(k + (s > 0 ? 1 : 0)) % 3]);
+    }
+  } else if (kind === "jewel") {
+    for (const v of [-2.6, 2.6]) {
+      P("solid", 4.4, 0.8, 0.8, 3.6, 0.4, v, "#2a1f1a");
+      P("glass", 4.4, 0.34, 0.8, 3.6, 0.98, v, "#ffffff");
+      P("solid", 4.5, 0.04, 0.86, 3.6, 1.17, v, "#c9a24a");
+      P("solid", 4.2, 0.03, 0.6, 3.6, 0.83, v, "#1b2a4a");
+      for (let k = 0; k < 12; k++) P("glow", 0.07, 0.07, 0.07, 1.7 + k * 0.34, 0.9, v + (k % 2 ? 0.16 : -0.14), k % 3 ? "#ffe9a8" : "#dff4ff");
+      wall(3.6, v, 4.4, 0.8);
+    }
+    for (const s of [-1, 1]) P("glow", 6, 1.2, 0.04, 4, 2, s * (hw - 0.16), "#fff0cf");
+  } else if (kind === "food") {
+    for (let i = 0; i < reps * 2; i++) for (const u of [2, 4.2]) {
+      const v = (i - (reps * 2 - 1) / 2) * (w2 - 3) / (reps * 2) * 1.05;
+      P("solid", 0.8, 0.05, 0.8, u, 0.75, v, "#efe9dd");
+      P("solid", 0.08, 0.75, 0.08, u, 0.37, v, "#5a636c");
+      for (const s of [-1, 1]) P("solid", 0.36, 0.45, 0.36, u, 0.22, v + s * 0.72, ac);
+      wall(u, v, 0.8, 1.6);
+    }
+    P("glow", 0.05, 1, Math.min(6, w2 - 3), 8.75, 2.6, 0, "#ffe9b8");
+    P("solid", 0.05, 1.2, Math.min(6.2, w2 - 2.8), 8.82, 2.6, 0, "#2a1a10");
+    P("glass", 0.7, 0.5, 1.6, 6.4, 1.36, 0.9, "#ffffff");
+    for (let k = 0; k < 6; k++) P("solid", 0.18, 0.1, 0.18, 6.3, 1.18, 0.35 + k * 0.22, ["#c98a3c", "#6b3a1f", "#f2c9d4"][k % 3]);
+  } else if (kind === "toys" || kind === "books") {
+    for (const s of [-1, 1]) {
+      const v = s * (hw - 0.4);
+      P("solid", 7.4, 2.6, 0.06, 4.6, 1.3, v + s * 0.2, kind === "books" ? "#5a3b22" : "#ffffff");
+      for (let r = 0; r < 5; r++) {
+        P("solid", 7.4, 0.04, 0.36, 4.6, 0.2 + r * 0.5, v, kind === "books" ? "#6b482b" : "#f4f1ea");
+        for (let k = 0; k < 16; k++) P("solid", kind === "books" ? 0.34 : 0.4, 0.3 + rnd() * 0.12, 0.24, 1.15 + k * 0.46, 0.4 + r * 0.5, v, pick());
+      }
+    }
+    for (let i = 0; i < reps; i++) {
+      const v = (i - (reps - 1) / 2) * 8;
+      table(3.4, v, 1.6, 1.2, 0.7, "#8a6a4a");
+      for (let k = 0; k < 8; k++) P("solid", 0.3, 0.1 + rnd() * 0.25, 0.24, 2.8 + k % 4 * 0.4, 0.82, v - 0.25 + (k >> 2) * 0.5, pick());
+    }
+  } else if (kind === "beauty") {
+    for (const s of [-1, 1]) {
+      const v = s * (hw - 0.35);
+      P("glow", 7, 2, 0.04, 4.4, 1.5, v + s * 0.16, "#fff3f7");
+      for (let r = 0; r < 4; r++) {
+        P("solid", 7, 0.03, 0.3, 4.4, 0.6 + r * 0.5, v, "#ffffff");
+        for (let k = 0; k < 17; k++) P("solid", 0.12, 0.14 + rnd() * 0.16, 0.12, 1.1 + k * 0.41, 0.72 + r * 0.5, v, ["#ff8ab8", "#e8b04a", "#7a5cff", "#22a3a8", "#2b2d31", "#f2ede4"][rnd() * 6 | 0]);
+      }
+    }
+    for (const v of [-1.6, 1.6]) {
+      P("solid", 1.8, 0.9, 0.8, 3.4, 0.45, v, "#fbeef2");
+      P("glow", 0.04, 0.7, 0.6, 3.4, 1.3, v, "#e6f3ff");
+      wall(3.4, v, 1.8, 0.8);
+    }
+  } else if (kind === "super") {
+    const n = Math.max(2, Math.floor((w2 - 2) / 2.6));
+    for (let i = 0; i < n; i++) {
+      const v = (i - (n - 1) / 2) * 2.6;
+      if (Math.abs(v) < 0.8) continue;
+      P("solid", 3.4, 1.7, 0.1, 3.4, 0.85, v, "#dfe3e8");
+      for (let r = 0; r < 4; r++) for (const s of [-1, 1]) {
+        P("solid", 3.4, 0.03, 0.3, 3.4, 0.15 + r * 0.42, v + s * 0.2, "#eceff2");
+        for (let k = 0; k < 9; k++) P("solid", 0.3, 0.2 + rnd() * 0.12, 0.2, 1.9 + k * 0.37, 0.31 + r * 0.42, v + s * 0.2, pick());
+      }
+      wall(3.4, v, 3.4, 0.7);
+    }
+    for (const s of [-1, 1]) {
+      P("solid", 6.6, 2.2, 0.5, 4.4, 1.1, s * (hw - 0.4), "#c9d2da");
+      P("glow", 6.4, 1.7, 0.03, 4.4, 1.15, s * (hw - 0.66), "#dff2ff");
+      for (let k = 0; k < 16; k++) P("solid", 0.24, 0.3, 0.05, 1.5 + k * 0.38, 0.7 + k % 3 * 0.45, s * (hw - 0.7), pick());
+    }
+  } else if (kind === "cinema") {
+    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#3a0f1c");
+    for (let i = 0; i < reps * 2; i++) {
+      const v = (i - (reps * 2 - 1) / 2) * (w2 - 2) / (reps * 2);
+      P("solid", 0.1, 2.5, 1.7, 8.75, 1.25, v, "#14141a");
+      P("glow", 0.05, 0.4, 1.5, 8.7, 2.85, v, ["#ffcf3a", "#ff5a4a", "#5ee0ff", "#b28cff"][i % 4]);
+    }
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+      P("solid", 1.3, 1.9, 0.06, 1.6 + k * 1.8, 1.9, s * (hw - 0.17), "#c9a24a");
+      P("glow", 1.15, 1.7, 0.03, 1.6 + k * 1.8, 1.9, s * (hw - 0.22), ["#ff7a4a", "#4a6bff", "#ffd84a", "#5be0a0", "#c04aff"][(k + (s > 0 ? 2 : 0)) % 5]);
+    }
+    P("glow", 0.8, 0.8, 0.8, 6.4, 1.55, -1, "#ffdc6a");
+    for (const v of [-2.8, 2.8]) for (let k = 0; k < 4; k++) {
+      P("solid", 0.06, 0.95, 0.06, 2 + k * 0.9, 0.48, v, "#c9a24a");
+      if (k) P("solid", 0.86, 0.05, 0.05, 1.6 + k * 0.9, 0.84, v, "#8a1f26");
+    }
+  } else if (kind === "gym") {
+    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#23262b");
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const v = s * (hw - 1.6), u = 1.8 + k * 1.7;
+      P("solid", 0.8, 0.18, 1.7, u, 0.1, v, "#14161a");
+      P("solid", 0.7, 0.5, 0.1, u, 1.3, v + s * 0.75, "#2b2f36");
+      P("glow", 0.5, 0.3, 0.02, u, 1.34, v + s * 0.69, "#5ee0ff");
+      for (const a of [-1, 1]) P("solid", 0.05, 1.2, 0.05, u + a * 0.36, 0.65, v + s * 0.75, "#9aa3ad");
+      wall(u, v, 0.8, 1.7);
+    }
+    P("glass", 0.04, 2.4, w2 - 1.4, 8.7, 1.4, 0, "#ffffff");
+  } else if (kind === "home") {
+    for (let i = 0; i < reps; i++) {
+      const v = (i - (reps - 1) / 2) * 9.4;
+      P("solid", 0.9, 0.42, 2.1, 2.4, 0.25, v - 2.4, "#6f7f8c");
+      P("solid", 0.25, 0.5, 2.1, 2.8, 0.65, v - 2.4, "#6f7f8c");
+      wall(2.5, v - 2.4, 0.9, 2.1);
+      P("solid", 2, 0.5, 1.5, 3.6, 0.27, v + 2.5, "#f2ede4");
+      P("solid", 0.1, 1.1, 1.6, 4.65, 0.55, v + 2.5, "#8a6a4a");
+      P("solid", 1.2, 0.08, 1.5, 3.2, 0.55, v + 2.5, ac);
+      wall(3.7, v + 2.5, 2.1, 1.6);
+      P("solid", 0.05, 1.5, 0.05, 5, 0.75, v - 3.4, "#2b2d31");
+      P("glow", 0.4, 0.3, 0.4, 5, 1.6, v - 3.4, "#ffe6b0");
+      P("solid", 2.4, 0.02, 2.6, 3, 0.03, v - 2, "#b5543a");
+    }
+  } else if (kind === "arcade") {
+    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#1a1030");
+    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const u = 1.4 + k * 1.1, v = s * (hw - 0.8), c = ["#ff3bd4", "#5ee0ff", "#ffd23f", "#7cff6b", "#ff6b3b"][k];
+      P("solid", 0.8, 1.9, 0.8, u, 0.95, v, "#16161c");
+      P("glow", 0.6, 0.5, 0.03, u, 1.35, v - s * 0.41, c);
+      P("glow", 0.76, 0.2, 0.05, u, 1.8, v - s * 0.41, c);
+      wall(u, v, 0.8, 0.8);
+    }
+  } else {
+    for (const s of [-1, 1]) shelf(s * (hw - 0.45), 5, "#c9c2b4");
+    for (let i = 0; i < reps; i++) for (const s of [-1.6, 1.6]) {
+      const v = (i - (reps - 1) / 2) * 8 + s;
+      P("solid", 1.2, 0.8, 1.2, 3.2, 0.4, v, "#efe9dd");
+      P("solid", 0.9, 0.35, 0.9, 3.2, 0.98, v, i % 2 ? bg : ac);
+      wall(3.2, v, 1.2, 1.2);
+    }
+  }
+}
+/* every shop sign on a floor in one picture and one mesh, so a hundred shops cost no more to draw than one */
+function mallSigns(list) {
+  const cw = 512, ch = 96, cols = list.length > 20 ? 4 : 2, rows = Math.ceil(list.length / cols), c = document.createElement("canvas"), x = (c.width = cw * cols, c.height = ch * rows, c.getContext("2d")), pos = [], uv = [], idx = [];
+  list.forEach((S2, i) => {
+    const ox = i % cols * cw, oy = (i / cols | 0) * ch;
+    x.fillStyle = S2.bg;
+    x.fillRect(ox, oy, cw, ch);
+    x.fillStyle = S2.ac;
+    x.fillRect(ox, oy + 88, cw, 8);
+    x.fillStyle = S2.fg;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    fitText(x, S2.txt, 470, 56);
+    x.fillText(S2.txt, ox + 256, oy + 46);
+    const cs = Math.cos(S2.ry), sn = Math.sin(S2.ry), b = pos.length / 3;
+    for (const [a, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(S2.x + a * S2.w / 2 * cs, S2.y + v * S2.h / 2, S2.z - a * S2.w / 2 * sn);
+      uv.push((ox + (a > 0 ? cw - 1 : 1)) / c.width, 1 - (oy + (v > 0 ? 1 : ch - 1)) / c.height);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  });
+  const g = new THREE5.BufferGeometry(), t2 = new THREE5.CanvasTexture(c);
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE5.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return new THREE5.Mesh(g, new THREE5.MeshBasicMaterial({ map: t2, toneMapped: false }));
+}
+/* the "you are here" board: every shop in the building, floor by floor */
+function mallBoard(name, plan, at) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), P = mallLook(name, "").P;
+  c.width = 1024;
+  c.height = 1024;
+  x.fillStyle = P.sign;
+  x.fillRect(0, 0, 1024, 1024);
+  x.fillStyle = "#ffffff";
+  x.textAlign = "left";
+  x.textBaseline = "alphabetic";
+  const ttl = (name || "Shopping Mall").toUpperCase();
+  fitText(x, ttl, 950, 58);
+  x.fillText(ttl, 36, 72);
+  x.fillStyle = P.acc;
+  x.fillRect(36, 92, 952, 5);
+  const rows = [];
+  plan.f.forEach((F2, i) => {
+    rows.push([(plan.f.length > 1 ? F2.t.toUpperCase() : "SHOPS") + (i === at && plan.f.length > 1 ? "  ◉ YOU ARE HERE" : ""), 1]);
+    for (const u of [...F2.l, ...F2.r]) rows.push([u[0], 0]);
+    if (F2.c) {
+      rows.push(["FOOD COURT", 1]);
+      for (const u of F2.c) rows.push([u[0], 0]);
+    }
+  });
+  const cols = rows.length > 60 ? 4 : rows.length > 26 ? 3 : 2, per = Math.ceil(rows.length / cols), lh = Math.min(36, 880 / per), cw = 952 / cols;
+  rows.forEach(([txt, hd], i) => {
+    const cx = 36 + (i / per | 0) * cw, cy = 134 + i % per * lh;
+    x.fillStyle = hd ? P.acc : "#f4f6f8";
+    fitText(x, txt, cw - 16, Math.min(hd ? 25 : 24, lh * 0.8));
+    x.fillText(txt, cx, cy);
+  });
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+function mallInterior(name, n, cas = false, plan = null) {
+  plan = plan || mallPlan(name, (n | 0) * 1500);
+  const W3 = MALL.W, CW2 = 14, half = CW2 / 2, FC = MALL.FC, H3 = 8, LK = mallLook(name, "").P, walls2 = [], spots2 = [], shops = [], seats = [], L2 = {}, secs = [], secG = [], root = new THREE5.Group(), wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  const floorC = ["#e9e5dc", "#dfe3e6", "#ece4d6", "#e4e0ea"][mallHash(name) % 4], band = ["#c9a24a", "#8fa3b3", "#b5744a", "#8a7fb0"][mallHash(name) % 4];
+  let zs = 0, CS2 = null, zcas = 0, nUnit = 0;
+  plan.f.forEach((F2, fi) => {
+    const above = plan.f.find((q) => q.o === F2.o + 1), below = plan.f.find((q) => q.o === F2.o - 1), A = Acc(), signs = [], right = F2.r.map((u) => u), left = F2.l.map((u) => u), many = plan.f.length > 1, sum = (l) => l.reduce((a, u) => a + u[2], 0), pad0 = many ? 16 : 4;
+    if (cas && fi === 0) {
+      while (sum(right) > sum(left)) left.push([...mallPlan(name + "x", 12e3).f[0].l[left.length % 4]]);
+      right.push(["", "casino", 10, ""]);
+    }
+    const Lc = pad0 + Math.max(sum(left), sum(right), 8) + 4, D = Lc + (F2.c ? FC : 0), zm = zs - D / 2, z1 = zs - D, rnd = mulberry32(mallHash(name + fi));
+    box2(A, "solid", W3, 0.2, D, 0, -0.1, zm, floorC);
+    for (let z = zs - 3; z > zs - Lc; z -= 4) box2(A, "solid", CW2 - 1, 0.01, 0.1, 0, 5e-3, z, "#d2ccc0");
+    box2(A, "solid", 3, 0.012, Lc - 4, 0, 7e-3, zs - Lc / 2, band);
+    box2(A, "glow", W3, 0.3, D, 0, H3 + 0.15, zm, "#d9dee3");
+    box2(A, "glow", CW2 - 3, 0.06, Lc - 4, 0, H3 - 0.02, zs - Lc / 2, "#f6f9ff");
+    for (let z = zs - 6; z > zs - Lc + 2; z -= 8) box2(A, "solid", CW2 - 2.6, 0.12, 0.3, 0, H3 - 0.1, z, LK.col);
+    if (fi === 0) {
+      box2(A, "solid", (W3 - 6) / 2, H3, 0.4, -(W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
+      box2(A, "solid", (W3 - 6) / 2, H3, 0.4, (W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
+      box2(A, "solid", 6, H3 - 3.4, 0.4, 0, 3.4 + (H3 - 3.4) / 2, 0.2, "#ece9e2");
+      box2(A, "glow", 6, 3.4, 0.05, 0, 1.7, 0.02, "#cfe3f2");
+      roomPane2(A, "out", 6, 3.4, 0, 1.7, -0.01, Math.PI, "#ffffff", 0.02, 1.5);
+    } else {
+      box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, zs + 0.2, "#ece9e2");
+      box2(A, "glow", 9, 3, 0.05, 0, 3, zs - 0.02, LK.acc);
+    }
+    for (const sx of [-1, 1]) if (!(cas && fi === 0 && sx > 0)) box2(A, "solid", 0.4, H3, D, sx * (W3 / 2 + 0.2), H3 / 2, zm, "#ece9e2");
+    box2(A, "solid", W3, H3, 0.4, 0, H3 / 2, z1 - 0.2, "#ece9e2");
+    wall(0, z1 - 0.3, W3 + 2, 0.6);
+    if (fi) wall(0, zs + 0.3, W3 + 2, 0.6);
+    /* the shops down each side */
+    [[-1, left], [1, right]].forEach(([sx, list]) => {
+      let z = zs - pad0;
+      const xo = sx * half, xb = sx * (W3 / 2);
+      const side = (zz) => {
+        box2(A, "solid", 9, H3 - 1.5, 0.25, (xo + xb) / 2, (H3 - 1.5) / 2, zz, "#e2ddd3");
+        wall((xo + xb) / 2, zz, 9, 0.3);
+      };
+      /* blank wall where there's no shop: in front of the first one and after the last */
+      const blank = (a, b) => {
+        if (a - b < 0.3) return;
+        box2(A, "solid", 0.4, H3, a - b, xo + sx * 0.1, H3 / 2, (a + b) / 2, "#ece9e2");
+        wall(xo + sx * 0.3, (a + b) / 2, 0.8, a - b);
+        if (a - b > 5) {
+          box2(A, "solid", 0.1, 2.6, 4, xo - sx * 0.14, 2.6, (a + b) / 2, "#2b2d31");
+          box2(A, "glow", 0.06, 2.4, 3.8, xo - sx * 0.2, 2.6, (a + b) / 2, sx > 0 ? LK.acc : "#cfe3f2");
+        }
+      };
+      blank(zs, z);
+      for (const [nm, cat2, w2, kind] of list) {
+        const zc = z - w2 / 2, i = nUnit++;
+        z -= w2;
+        if (cat2 === "casino") {
+          zcas = zc;
+          continue;
+        }
+        const br = MALL_BRANDS.find((b) => b[0] === nm), [bg, fg, ac] = br ? br.slice(2) : MALL_COL[mallHash(nm) % MALL_COL.length], big = w2 > 12, op = big ? 8 : Math.min(6.4, w2 - 2.4), pl = (w2 - op) / 2;
+        side(zc + w2 / 2);
+        side(zc - w2 / 2);
+        for (const dz of [-1, 1]) {
+          const pz = zc + dz * (w2 / 2 - pl / 2);
+          put2(A, "glass", new THREE5.PlaneGeometry(pl, 3.2), "#ffffff", xo, 1.6, pz, 0, Math.PI / 2, 0);
+          wall(xo, pz, 0.2, pl);
+          box2(A, "solid", 0.18, 0.3, pl, xo, 0.15, pz, "#9aa3ad");
+          box2(A, "solid", 0.2, 3.3, 0.12, xo, 1.65, zc + dz * op / 2, bg);
+        }
+        box2(A, "solid", 0.4, H3 - 5.5 + (big ? 0 : 0.7), w2, xo, H3 - (H3 - 5.5 + (big ? 0 : 0.7)) / 2, zc, bg);
+        box2(A, "solid", 0.3, 5.5 - 3.3 - (big ? 0 : 0.7), w2, xo + sx * 0.05, 3.3 + (5.5 - 3.3 - (big ? 0 : 0.7)) / 2, zc, "#f3efe6");
+        box2(A, "solid", 8.8, 0.02, w2 - 0.4, (xo + xb) / 2, 0.012, zc, ["#c8b89a", "#a9b3bd", "#e8e2d6", "#b98a5a"][mallHash(nm + "f") % 4]);
+        box2(A, "solid", 0.06, 3.6, w2 - 0.5, xb - sx * 0.05, 1.8, zc, kind === "cinema" || kind === "arcade" ? "#191320" : bg);
+        box2(A, "glow", 5, 0.05, 0.3, (xo + xb) / 2, 5.4, zc - w2 / 5, "#ffffff");
+        box2(A, "glow", 5, 0.05, 0.3, (xo + xb) / 2, 5.4, zc + w2 / 5, "#ffffff");
+        const P = (k, du, h, dv, u, y, v, c) => box2(A, k, du, h, dv, xo + sx * u, y, zc + v, c), wl = (u, v, du, dv) => wall(xo + sx * u, zc + v, du, dv);
+        /* the till */
+        const cx = sx * (W3 / 2 - 2.6), cl = Math.min(3.6, w2 - 4);
+        box2(A, "solid", 1, 1.05, cl, cx, 0.52, zc, bg);
+        box2(A, "solid", 1.1, 0.06, cl + 0.2, cx, 1.08, zc, "#efe9dd");
+        wall(cx, zc, 1, cl);
+        box2(A, "solid", 0.4, 0.3, 0.35, cx, 1.26, zc - 1.1, "#1d2029");
+        box2(A, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, zc - 1.1, "#8fd3ff");
+        mallFit(kind, P, wl, w2, rnd, ac, bg);
+        shops.push({ id: cat2, name: nm, side: sx, z: zc, bg, fg, acc: ac, stand: [sx * (W3 / 2 - 4.2), zc], clerk: [sx * (W3 / 2 - 1.3), zc], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2, unit: i, sec: fi, cloth: cat2 === "mclothes" });
+        spots2.push([sx * (half + 1.4), zc + 1], [sx * (half - 1.5), zc - 1.4]);
+        signs.push({ x: xo - sx * 0.22, y: big ? 6.75 : H3 - 1.5, z: zc, ry: sx > 0 ? -Math.PI / 2 : Math.PI / 2, w: big ? 11 : w2 - 1, h: big ? 1.95 : 1.3, bg, fg, ac, txt: nm.toUpperCase() });
+      }
+      blank(z, zs - Lc);
+    });
+    /* benches, planters and a kiosk or two down the middle */
+    for (let z = zs - pad0 - 6, k = 0; z > zs - Lc + 6; z -= 16, k++) {
+      box2(A, "solid", 2.6, 1.1, 2.6, 0, 0.55, z, LK.sign);
+      box2(A, "solid", 2.8, 0.06, 2.8, 0, 1.12, z, "#efe9dd");
+      if (k % 2) {
+        box2(A, "solid", 0.3, 1.6, 0.3, 0, 1.9, z, "#5a3e2a");
+        for (const [a, b, c2, s] of [[0, 3.1, 0, 1.9], [0.6, 2.6, 0.3, 1.1], [-0.6, 2.7, -0.3, 1.1]]) box2(A, "solid", s, s * 0.7, s, a, b, z + c2, "#3f7a3a");
+      } else box2(A, "glow", 2.2, 0.5, 2.2, 0, 2.6, z, "#ffd889");
+      wall(0, z, 2.6, 2.6);
+      if (z - 6 > zs - Lc + 3) for (const sx of [-1, 1]) {
+        box2(A, "solid", 0.6, 0.45, 2.2, sx * 4, 0.22, z - 6, "#8a6a4a");
+        wall(sx * 4, z - 6, 0.6, 2.2);
+        for (const s of [-1, 1]) for (const q of [-0.65, 0.05, 0.7]) seats.push([sx * 4 + s * 0.12, z - 6 + q, s * Math.PI / 2, 0.45, sx * 4 + s * 0.85, z - 6 + q, "chair"]);
+      }
+    }
+    if (F2.c) {
+      const fz = zs - Lc - FC / 2, nb = Math.min(4, F2.c.length), bw = Math.min(6, 28 / nb - 1);
+      F2.c.forEach(([nm, id], i) => {
+        const br = MALL_BRANDS.find((b) => b[0] === nm.toUpperCase()), [bg, fg, ac] = br ? br.slice(2) : id === "wicx" ? ["#c8261d", "#ffffff", "#ffc72c"] : MALL_COL[mallHash(nm) % MALL_COL.length], wal = i >= 4 ? i === 4 ? -1 : 1 : 0;
+        /* along the back wall, the last two on the side walls */
+        const x = wal ? wal * (W3 / 2 - 1) : (i - (nb - 1) / 2) * (28 / nb), z = wal ? fz + 3 : z1 + 1, put = (k, w2, h, d, u, y, v, c) => wal ? box2(A, k, d, h, w2, x - wal * v, y, z + u, c) : box2(A, k, w2, h, d, x + u, y, z + v, c), at = (v) => wal ? [x - wal * v, z] : [x, z + v];
+        put("solid", bw, 1.05, 1, 0, 0.52, 2.4, bg);
+        put("solid", bw + 0.2, 0.06, 1.1, 0, 1.08, 2.4, "#efe9dd");
+        const [wx, wz] = at(2.4);
+        wal ? wall(wx, wz, 1, bw) : wall(wx, wz, bw, 1);
+        put("glow", bw - 0.4, 1.4, 0.05, 0, 3, -0.9, "#ffe6ad");
+        for (let k = 0; k < 4; k++) put("solid", (bw - 1) / 4 - 0.15, 1, 0.04, -bw / 2 + 0.5 + (k + 0.5) * (bw - 1) / 4, 3, -0.85, ["#7a3b12", "#c8261d", "#2f7d4a", "#1f4f7a"][k]);
+        put("solid", bw - 0.6, 0.9, 0.6, 0, 0.45, -0.5, "#9aa3ad");
+        put("solid", bw + 0.4, 1.2, 0.3, 0, 4.4, wal ? -0.8 : -0.8, bg);
+        put("solid", 0.4, 0.3, 0.35, bw / 4, 1.26, 2.4, "#1d2029");
+        shops.push({ id, name: nm, side: 0, z: wz, bg, fg, acc: ac, stand: at(3.8), clerk: at(1.6), face: wal ? -wal * Math.PI / 2 : 0, food: true, sec: fi });
+        signs.push({ x: at(-0.62)[0], y: 4.4, z: at(-0.62)[1], ry: wal ? -wal * Math.PI / 2 : 0, w: bw, h: 1.1, bg, fg, ac, txt: nm.toUpperCase() });
+      });
+      const sideC = F2.c.length > 4;
+      for (let r = 0; r < 3; r++) for (let c = sideC ? 1 : 0; c < (sideC ? 4 : 5); c++) {
+        const x = -12 + c * 6, z = fz + 5 - r * 3.2;
+        cylY(A, "solid", 0.7, 0.05, x, 0.75, z, "#efe9dd");
+        cylY(A, "solid", 0.06, 0.75, x, 0.37, z, "#5a636c");
+        for (const d of [-1, 1]) {
+          box2(A, "solid", 0.45, 0.45, 0.45, x + d * 1, 0.22, z, LK.sign);
+          seats.push([x + d * 1, z, -d * Math.PI / 2, 0.45, x + d * 1.6, z + 0.8, "chair"]);
+        }
+        wall(x, z, 2.4, 1);
+        spots2.push([x + 1.6, z + 1.2]);
+      }
+      for (const [x, y, w2] of [[-11, 6.2, 8], [11, 6.2, 8]]) box2(A, "glow", w2, 0.08, 0.3, x, H3 - 0.3, fz, "#ffd889");
+    } else {
+      /* the end of a floor with no food court: a tall window onto the sky */
+      box2(A, "glow", 11, 5, 0.05, 0, 3.4, z1 + 0.03, "#bfe0f2");
+      for (let x = -5.5; x <= 5.51; x += 1.83) box2(A, "solid", 0.1, 5, 0.1, x, 3.4, z1 + 0.08, "#5a636c");
+      box2(A, "solid", 11.2, 0.12, 0.12, 0, 3.4, z1 + 0.08, "#5a636c");
+      for (const sx of [-1, 1]) {
+        box2(A, "solid", 0.6, 0.45, 2.2, sx * 3.4, 0.22, z1 + 1.6, "#8a6a4a");
+        wall(sx * 3.4, z1 + 1.6, 0.6, 2.2);
+      }
+    }
+    if (many) {
+      /* the escalators: up on the right, down on the left, with moving-stair stripes */
+      const zf = zs - 7, zb = zs - 14.5;
+      for (const [sx, on] of [[1, !!above], [-1, !!below]]) {
+        for (let k = 0; k < 15; k++) box2(A, "solid", 1.1, 0.1 + k * 0.4, 0.5, sx * 0.85, (0.1 + k * 0.4) / 2, zf - k * 0.5, k % 2 ? "#4a5058" : "#6a727c");
+        for (const s of [-1, 1]) {
+          const g2 = new THREE5.BoxGeometry(0.08, 0.95, 9.4);
+          g2.rotateX(Math.atan2(5.6, 7.5));
+          put2(A, "glass", g2, "#ffffff", sx * 0.85 + s * 0.6, 3.3, (zf + zb) / 2, 0, 0, 0);
+          const g3 = new THREE5.BoxGeometry(0.12, 0.08, 9.5);
+          g3.rotateX(Math.atan2(5.6, 7.5));
+          put2(A, "solid", g3, "#16181c", sx * 0.85 + s * 0.6, 3.85, (zf + zb) / 2, 0, 0, 0);
+        }
+        box2(A, "glow", 1, 0.02, 0.5, sx * 0.85, 0.02, zf + 0.55, on ? "#3ddc84" : "#ff5a4a");
+      }
+      wall(0, (zf + zb) / 2 + 0.1, 3.2, 8);
+      spots2.push([3.6, zs - 6]);
+    }
+    /* the floor's name over the way in, and the board with every shop on it */
+    box2(A, "solid", 0.14, 2.7, 1.9, -4.6, 1.35, zs - 3.2, "#2b2d31");
+    wall(-4.6, zs - 3.2, 0.4, 2);
+    spots2.push([3, zs - 3], [-3, zs - 4.6]);
+    const g = build(A);
+    if (signs.length) g.add(mallSigns(signs));
+    g.add(sign(mallBoard(name, plan, fi), 1.8, 1.8, -4.52, 1.75, zs - 3.2, Math.PI / 2));
+    g.add(sign(textSign("mall:dir:" + (name || "") + fi + plan.real, (name || "Shopping Mall").toUpperCase(), (many ? F2.t.toUpperCase() + " · " : "") + (F2.c ? "FOOD COURT AT THE END" : "FOOD COURT: " + (plan.f.find((q) => q.c) || plan.f[0]).t.toUpperCase()), LK.sign, "#ffffff", LK.acc), 8, 1.6, 0, 5.6, zs - 0.05, Math.PI));
+    if (many) g.add(sign(textSign("mall:fl:" + (name || "") + fi, F2.t.toUpperCase(), [below ? "▼ " + below.t : "", above ? "▲ " + above.t : ""].filter(Boolean).join("   "), LK.sign, "#ffffff", LK.acc), 4.4, 1, 0, H3 - 0.75, zs - 6.4, 0));
+    if (cas && fi === 0) {
+      const x = W3 / 2 + 0.2, a = zcas + 3, b = zcas - 3, gold = "#c9a64a", xo = half, U3 = 10, A2 = Acc();
+      box2(A2, "solid", 0.4, H3, zs - a, x, H3 / 2, (a + zs) / 2, "#ece9e2");
+      box2(A2, "solid", 0.4, H3, b - z1, x, H3 / 2, (b + z1) / 2, "#ece9e2");
+      box2(A2, "solid", 0.4, H3 - 3.6, 6, x, 3.6 + (H3 - 3.6) / 2, zcas, "#1f5a40");
+      CS2 = mallCasino(A2, L2, wall, zcas, W3 / 2 + 0.4);
+      for (const s of [-1, 1]) wall(CS2.X, zcas + s * (MALL_CAS.W / 2 + 0.15), MALL_CAS.D, 0.4);
+      for (const dz of [-U3 / 2, U3 / 2]) {
+        box2(A2, "solid", 9, H3 - 1.5, 0.25, (xo + W3 / 2) / 2, (H3 - 1.5) / 2, zcas + dz, "#1f5a40");
+        wall((xo + W3 / 2) / 2, zcas + dz, 9, 0.3);
+      }
+      box2(A2, "solid", 0.5, 1.9, U3, xo, H3 - 0.95, zcas, "#0b3d26");
+      for (let i = 0; i <= 16; i++) for (const y of [H3 - 1.82, H3 - 0.1]) box2(A2, "glow", 0.08, 0.13, 0.13, xo - 0.28, y, zcas - U3 / 2 + 0.3 + i * (U3 - 0.6) / 16, "#ffe08a");
+      box2(A2, "solid", 9.6, 0.014, 5, (xo + W3 / 2) / 2 + 0.2, 0.014, zcas, "#d6ab45");
+      box2(A2, "solid", 9.6, 0.016, 4.6, (xo + W3 / 2) / 2 + 0.2, 0.017, zcas, "#7a0f1f");
+      for (const s of [-1, 1]) {
+        cylY(A2, "solid", 0.34, H3 - 1.9, xo + 0.1, (H3 - 1.9) / 2, zcas + s * 4.2, gold, 14);
+        wall(xo + 0.1, zcas + s * 4.2, 0.7, 0.7);
+        for (const q of [0, 3, 6]) cylY(A2, "solid", 0.05, 0.95, xo + 1.6 + q, 0.48, zcas + s * 2.8, gold, 8);
+        box2(A2, "solid", 6, 0.05, 0.05, xo + 4.6, 0.82, zcas + s * 2.8, "#8a1f26");
+        box2(A2, "solid", 0.2, 3.7, 0.3, W3 / 2 + 0.1, 1.85, zcas + s * 3, gold);
+      }
+      box2(A2, "solid", 0.2, 0.25, 6.3, W3 / 2 + 0.1, 3.7, zcas, gold);
+      g.add(...build(A2).children.slice());
+      g.add(sign(textSign("mall:casino", "EMERALD HEIGHTS CASINO", "SLOTS · TABLES · RACES · BAR", "#0b3d26", "#f3d37a", "#3fd28a", 768, 160), 8.6, 1.6, half - 0.27, H3 - 0.96, zcas, -Math.PI / 2));
+      const [cx2, cz2] = CS2.put(0, CS2.kz + 0.37);
+      g.add(sign(textSign("cas:cage", "CASHIER", null, "#14301f", "#f3d37a", "#d6ab45", 512, 80), 3, 0.46, cx2, 2.9, cz2, -Math.PI / 2));
+      const B2 = CS2.F.bar, st = CS2.put(...B2.stand), ck = CS2.put(...B2.clerk);
+      shops.push({ id: "casbar", name: "The Emerald Bar", side: 1, z: st[1], bg: "#1c120c", fg: "#ffcf7a", acc: "#d6ab45", stand: st, clerk: ck, face: Math.PI / 2, fixed: true, sec: 0 });
+      for (const lx of [-4.5, 0, 4.5]) shops.push({ id: "cascage", name: "Casino Cashier", side: 1, z: zcas + lx, bg: "#14301f", fg: "#f3d37a", acc: "#d6ab45", stand: CS2.put(lx, CS2.kz + 1.3), clerk: CS2.put(lx, CS2.kz - 0.9), face: -Math.PI / 2, fixed: true, sec: 0 });
+    }
+    root.add(g);
+    g.visible = fi === 0;
+    secG.push(g);
+    secs.push({ z0: zs, z1, esc: zs - 5.4, t: F2.t, o: F2.o });
+    zs = z1 - 6;
+    if (cas && fi === 0) zs = Math.min(zs, zcas - MALL_CAS.W / 2 - 3);
+  });
+  const zEnd = secs[secs.length - 1].z1;
+  if (cas) {
+    const x = W3 / 2 + 0.2, a = zcas + 3, b = zcas - 3, z0 = Math.min(zEnd, zcas - MALL_CAS.W / 2), zt = Math.max(0, zcas + MALL_CAS.W / 2);
+    wall(x, (zt + 1 + a) / 2, 0.6, zt + 1 - a);
+    wall(x, (z0 - 1 + b) / 2, 0.6, b - z0 + 1);
+    wall(0, 0.35, W3, 0.5);
+    L2.box = { x0: -W3 / 2, x1: W3 / 2 + 0.4 + MALL_CAS.D, z0, z1: zt };
+  }
+  return { group: root, secG, plan, L: { W: W3, D: -zEnd, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], units: n, secs, ...L2 } };
 }
 
 /* ---------- the Polish landmarks each get their own rooms, laid out after the real ones: the starry vault and carved altar in
@@ -30526,10 +31162,6 @@ function createRide(c) {
     request(id) {
       const pl = c.net.players.get(id);
       if (!pl) return false;
-      if (c.vrOn()) {
-        c.toast("Ride-along is not available in VR yet");
-        return false;
-      }
       if (this.riding) {
         c.toast("Get out of this car first (E)");
         return false;
@@ -30576,7 +31208,7 @@ function createRide(c) {
       p.fly = null;
       p.air = false;
       p.mesh.visible = false;
-      c.toast(`Riding with ${this.name(id)} — press E to get out`, 3600);
+      c.toast(`Riding with ${this.name(id)} — ${c.vrOn() ? "hold Y" : "press E"} to get out`, 3600);
       if (c.audio) c.audio.chime(3);
     },
     exit(why, quiet) {
@@ -46707,6 +47339,81 @@ var CELL2 = 24;
 var OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 var ROAD_W = { motorway: 14, trunk: 12, primary: 11, secondary: 10, tertiary: 9, motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 7, tertiary_link: 6.5, residential: 7.5, unclassified: 7, living_street: 6, service: 4.5, road: 7, track: 3.6, pedestrian: 5, footway: 2.4, path: 2, cycleway: 2.4, steps: 2, bridleway: 2 };
 var ROAD_C = { motorway: "#4a4553", trunk: "#4a4553", primary: "#46454e", secondary: "#48474f", tertiary: "#4b4a52", residential: "#55545c", unclassified: "#55545c", living_street: "#5d5c63", service: "#5f5e65", track: "#8b7a5c", pedestrian: "#9a958c", footway: "#a59e90", path: "#9f9480", cycleway: "#7c8fa0", steps: "#a59e90", bridleway: "#9f9480" };
+/* ---------- the list of malls out of the map's answer ---------- */
+var MALL_RE_Q = "shopping (cent|mall|city|park|arcade)|(^| )mall( |$)|galleria|galeria|centrum (handlowe|handlowo)|(^| )c\\\\.?h\\\\.? |dom handlowy|pasa[zż]|outlet|town cent(er|re)$|einkaufszentrum|centre commercial|centro com+ercial";
+/* pieces of an outline joined end to end into rings, the biggest first */
+function joinRings(parts) {
+  const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7, L = parts.filter((p) => p.length > 1).map((p) => p.slice()), out = [];
+  while (L.length) {
+    const r = L.shift();
+    for (let ok = true; ok && !same(r[0], r[r.length - 1]); ) {
+      ok = false;
+      for (let i = 0; i < L.length; i++) {
+        const p = L[i], e = r[r.length - 1];
+        if (same(p[0], e)) r.push(...p.slice(1));
+        else if (same(p[p.length - 1], e)) r.push(...p.reverse().slice(1));
+        else continue;
+        L.splice(i, 1);
+        ok = true;
+        break;
+      }
+    }
+    if (r.length > 3 && same(r[0], r[r.length - 1])) out.push(r.slice(0, -1));
+  }
+  return out;
+}
+function mallList(els) {
+  const L = [];
+  for (const e of els) {
+    const g = e.tags || {}, sure = g.shop === "mall" || g.building === "mall", nm = String(g.name || "").trim().slice(0, 60);
+    if (g.shop && g.shop !== "mall" || /^(gallery|museum)$/.test(g.tourism || "") || g.amenity && !/^(marketplace|parking)$/.test(g.amenity) || g.abandoned === "yes" || g.disused === "yes" || g["disused:shop"] || g["abandoned:shop"] || /^(construction|demolished)$/.test(g.building || "") || /\b(art|sztuki)\b/i.test(nm)) continue;
+    const id = (e.type === "way" ? "" : e.type === "relation" ? "r" : "n") + e.id;
+    if (e.type === "node") {
+      if (sure && Number.isFinite(e.lat)) L.push({ id, name: nm, pin: true, sure, area: 0, ll: [[e.lat, e.lon]] });
+      continue;
+    }
+    let ll = null;
+    const cv = (q) => (q || []).filter(Boolean).map((p) => [p.lat, p.lon]), ar = (r) => {
+      const k = Math.cos(r[0][0] * Math.PI / 180) * 111320 * 110574;
+      let a = 0;
+      for (let i = 0; i < r.length; i++) {
+        const p = r[i], q = r[(i + 1) % r.length];
+        a += (p[0] - r[0][0]) * (q[1] - r[0][1]) - (q[0] - r[0][0]) * (p[1] - r[0][1]);
+      }
+      return Math.abs(a / 2 * k);
+    };
+    if (e.type === "way") {
+      ll = cv(e.geometry);
+      if (ll.length > 3) ll = ll.slice(0, -1);
+    } else {
+      const R5 = joinRings((e.members || []).filter((m) => m.type === "way" && m.role !== "inner").map((m) => cv(m.geometry))).sort((a, b) => ar(b) - ar(a));
+      ll = R5[0];
+    }
+    if (!ll || ll.length < 3) continue;
+    const area = ar(ll), land = !g.building || g.building === "no";
+    if (!sure && area < (land ? 15e3 : 3500) || area < 250) continue;
+    if (ll.length > 90) {
+      const s = Math.ceil(ll.length / 90);
+      ll = ll.filter((_, i) => i % s === 0);
+    }
+    L.push({ id, name: nm, sure, land, area, ll });
+  }
+  /* the same mall is often on the map more than once (the land, the building, a pin): keep the surest, then the biggest */
+  L.sort((a, b) => !!b.sure - !!a.sure || !!a.pin - !!b.pin || b.area - a.area || (a.id < b.id ? -1 : 1));
+  const mid = (m) => m.ll.reduce((a, q) => [a[0] + q[0] / m.ll.length, a[1] + q[1] / m.ll.length], [0, 0]), out = [];
+  for (const m of L) {
+    const c = mid(m);
+    if (!out.some((o) => {
+      const k = mid(o), d = Math.hypot((c[0] - k[0]) * 111e3, (c[1] - k[1]) * 111e3 * Math.cos(c[0] * Math.PI / 180));
+      return o.ll.length > 2 && pip3(c[0], c[1], o.ll) || m.ll.length > 2 && pip3(k[0], k[1], m.ll) || d < 45 || m.name && m.name.toLowerCase() === o.name.toLowerCase() && d < 450;
+    })) out.push(m);
+    else {
+      const o = out.find((q) => !q.name && m.name && Math.hypot((c[0] - mid(q)[0]) * 111e3, (c[1] - mid(q)[1]) * 7e4) < 250);
+      if (o) o.name = m.name;
+    }
+  }
+  return out;
+}
 var MAJOR = /* @__PURE__ */ new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link", "secondary_link"]);
 /* the steepest each sort of road is allowed to be (rise over run) */
 var GRADE_MAX = { motorway: 0.09, trunk: 0.1, primary: 0.13, secondary: 0.15, tertiary: 0.18, motorway_link: 0.12, trunk_link: 0.12, primary_link: 0.14, secondary_link: 0.15, tertiary_link: 0.18, residential: 0.3, unclassified: 0.25, living_street: 0.28, service: 0.32, road: 0.28 };
@@ -49016,7 +49723,7 @@ var World = class {
         }
         if (!partial && !poiBld.has(wy.id)) {
           const ar = Math.abs(polyArea2(poly));
-          if (ar > 2500) bigBlds.push({ id: wy.id, poly: poly.slice(), area: ar, name: tg.name || "", mall: tg.shop === "mall" || ar > 9e3 && /\b(mall|shopping (cent(er|re)|plaza)|galleria|town cent(er|re)|marketplace|outlets?)\b/i.test(tg.name || "") });
+          if (ar > 500) bigBlds.push({ id: wy.id, poly: poly.slice(), area: ar, name: tg.name || "", mall: tg.shop === "mall" || ar > 9e3 && /\b(mall|shopping (cent(er|re)|plaza)|galleria|town cent(er|re)|marketplace|outlets?)\b/i.test(tg.name || "") });
         }
         if (!partial && tg.aeroway === "terminal" && !poiBld.has(wy.id) && Math.abs(polyArea2(poly)) > 1500) terminals.push({ id: wy.id, poly: poly.slice(), name: tg.name || "" });
         if (!partial && !poiBld.has(wy.id)) {
@@ -49494,7 +50201,7 @@ var World = class {
       for (const M3 of mallAreas) {
         let best = null;
         for (const b of bigBlds) {
-          if (b.mall) continue;
+          if (b.mall || b.area < 2500) continue;
           let cx = 0, cz = 0;
           for (const [x, z] of b.poly) {
             cx += x;
@@ -49506,19 +50213,9 @@ var World = class {
         }
         if (best) ms.push({ ...best, name: M3.name || best.name, areaPoly: M3.poly });
       }
-      for (const M3 of ms) this.placeMall(t2, M3);
-      /* casinos still waiting for their mall (it was already up, or is mapped as several buildings): the nearest one takes them */
-      for (const c of [...this.casWait || []]) {
-        let best = null, bd = 380;
-        for (const q of this.pois) if (q.kind === "mall" && q.mallN && !q.casKey) {
-          const d = Math.hypot(q.x - c.x, q.z - c.z);
-          if (d < bd) {
-            bd = d;
-            best = q;
-          }
-        }
-        if (best) this.mallAddCasino(best, c);
-      }
+      /* they go up in mallTick, once it's known which malls are really here */
+      t2.mallC = ms;
+      t2.bigs = bigBlds;
     } catch (e) {
       console.warn("[overpass] mall", e);
     }
@@ -51803,7 +52500,7 @@ var World = class {
     }
   }
   placeMall(t2, M2, gb = false) {
-    const P = M2.poly;
+    let P = M2.poly;
     let cx = 0, cz = 0;
     for (const [x2, z2] of P) {
       cx += x2;
@@ -51813,20 +52510,36 @@ var World = class {
     cz /= P.length;
     this.mallSpots = this.mallSpots || [];
     if (gb === true) gb = "gb";
-    if (gb ? this.mallSpots.some((q) => q.gb === gb && Math.hypot(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && Math.hypot(q.x - cx, q.z - cz) < 350)) return;
+    /* playing with friends: if the host has this place, it goes exactly where theirs is */
+    if (!M2.host && this.hostRooms) for (const h of this.hostRooms.values()) {
+      if (h.gb !== gb) continue;
+      const [hx, hz] = this.proj(h.la, h.lo), hp = h.ll.map(([a, b]) => this.proj(a, b));
+      if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? Math.hypot(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
+      if (this.poiKeys.has(h.key)) return;
+      M2 = this.hostM2(h);
+      P = M2.poly;
+      cx = P.reduce((a, q) => a + q[0], 0) / P.length;
+      cz = P.reduce((a, q) => a + q[1], 0) / P.length;
+      break;
+    }
+    const nM = t2.meshes.length, nC = (this.claims || []).length;
+    let cellO = null;
+    if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && Math.hypot(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (Math.hypot(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
     let best = null;
-    for (let i = 0; i < P.length; i++) {
+    if (M2.at) best = { mx: M2.at.x - Math.sin(M2.at.yaw) * 0.2, mz: M2.at.z - Math.cos(M2.at.yaw) * 0.2, nx: Math.sin(M2.at.yaw), nz: Math.cos(M2.at.yaw) };
+    /* a mall always gets its doors: a good long wall if there is one, else a shorter one, else the longest there is */
+    for (let pass = 0; pass < (gb ? 1 : 4) && !best; pass++) for (let i = 0; i < P.length; i++) {
       const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < (gb === "bar" || gb === "jewel" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 7 : 14)) continue;
+      if (l < (!gb ? [14, 8, 5, 2][pass] : gb === "bar" || gb === "jewel" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" ? 7 : 14)) continue;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
       if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
         nx = -nx;
         nz = -nz;
       }
-      if (!this.entranceClear(mx, mz, nx, nz, l)) continue;
-      if (this.claimHit(mx + nx * 1.8, mz + nz * 1.8, Math.atan2(nx, nz), Math.min(l / 2, 7), 2.6)) continue;
-      const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * 0.3 + (M2.near ? Math.hypot(mx - M2.near[0], mz - M2.near[1]) * 1.6 : 0);
+      if (pass < 3 && !this.entranceClear(mx, mz, nx, nz, l)) continue;
+      if (pass < 2 && this.claimHit(mx + nx * 1.8, mz + nz * 1.8, Math.atan2(nx, nz), Math.min(l / 2, 7), 2.6)) continue;
+      const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * (pass > 2 ? 9 : 0.3) + (M2.near ? Math.hypot(mx - M2.near[0], mz - M2.near[1]) * 1.6 : 0);
       if (!best || score < best.score) best = { score, mx, mz, nx, nz };
     }
     if (!best) return;
@@ -51859,7 +52572,7 @@ var World = class {
         z0 = Math.min(z0, b);
         z1 = Math.max(z1, b);
       }
-      this.addCell(this.bldCells, x0, z0, x1, z1, { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+      this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
     }
     else {
       /* the entrance must always be on a building. If nothing solid stands behind it (the mapped outline had no walls drawn,
@@ -51887,25 +52600,25 @@ var World = class {
           z0 = Math.min(z0, b);
           z1 = Math.max(z1, b);
         }
-        this.addCell(this.bldCells, x0, z0, x1, z1, { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+        this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
       } catch (e) {
         console.warn("[overpass] mall body", e);
       }
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => Math.hypot(a - q.x, b - q.z) < 60)) || null;
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, M2.stores || [], { x, z }), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
       /* the outline as you'd see it from the front door */
       const dx = a - best.mx, dz = b - best.mz;
       return [dx * c - dz * sn, dx * sn + dz * c];
-    })) : gb === "bar" ? barInterior(M2.name) : gb === "arcade" ? arcadeInterior(M2.name) : gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units, !!casW), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
+    })) : gb === "bar" ? barInterior(M2.name) : gb === "arcade" ? arcadeInterior(M2.name) : gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units, !!casW, plan), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = mallAirport(I, fy);
-    const key2 = (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
-      key: key2,
+      key: M2.host ? M2.host.key : key2,
       kind: "mall",
       x,
       z,
@@ -51919,7 +52632,13 @@ var World = class {
       roomG: I.group,
       ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "bar" ? { bar: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
       ...I.L.tall ? { tallWalls: I.L.tall.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]) } : {},
-      ...gb ? {} : { mallN: units },
+      ...gb ? {} : { mallN: units, plan },
+      gbK: gb || false,
+      mid: M2.id,
+      poly: P,
+      area: M2.area,
+      half: M2.standalone ? M2.half : 0,
+      ...M2.host ? { fromHost: true, hostSig: M2.host.sig } : {},
       shop: { room: true, ...mallBox(L), h: L.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: y + 0.05, doorDir: 0 }
     };
     if (I.make) poi.lmBuild = () => {
@@ -51930,36 +52649,15 @@ var World = class {
     if (casW) this.mallCasinoPoi(poi, casW);
     this.poiKeys.add(key2);
     (t2.poiKeys = t2.poiKeys || []).push(key2);
-    this.mallSpots.push({ x: cx, z: cz, tile: t2.key, gb });
-    if (gb) return;
-    this.mallStores(M2.areaPoly || P).then((list) => {
-      if (!this.pois.includes(poi)) return;
-      if (!list.length) return;
-      poi.mallNames = list;
-      mallNames(poi);
-    }).catch(() => {
-    });
+    const spot = { x: cx, z: cz, tile: t2.key, gb, poly: P };
+    this.mallSpots.push(spot);
+    poi.own = { mesh: t2.meshes.slice(nM), claims: (this.claims || []).slice(nC), cell: cellO, spot };
   }
   // put a casino into a mall that's already standing: its rooms are rebuilt with the casino wing
   mallAddCasino(poi, c) {
-    const t2 = this.tiles.get(poi.tile);
-    if (!t2 || poi.casKey) return;
-    const I = mallInterior(poi.name === "Shopping Mall" ? "" : poi.name, poi.mallN, true), old = poi.roomG;
-    I.group.position.copy(old.position);
-    I.group.rotation.copy(old.rotation);
-    I.group.visible = old.visible;
-    this.group.remove(old);
-    old.traverse((o) => o.geometry && o.geometry.dispose());
-    if (t2.meshes) t2.meshes = t2.meshes.filter((m) => m !== old);
-    this.group.add(I.group);
-    (t2.meshes = t2.meshes || []).push(I.group);
-    poi.mallI = I;
-    poi.roomG = I.group;
-    const life = poi.airport.life;
-    poi.airport = { ...mallAirport(I, poi.airport.y), life };
-    Object.assign(poi.shop, mallBox(I.L), { walls: poi.airport.walls });
-    if (poi.mallNames) mallNames(poi);
-    this.mallCasinoPoi(poi, c);
+    if (poi.casKey) return;
+    poi.casKey = c.key;
+    this.mallRefit(poi, poi.plan, true);
   }
   // the casino floor inside it, as a place of its own (so the games, the map pin and the phone all know it)
   mallCasinoPoi(poi, c) {
@@ -51971,9 +52669,299 @@ var World = class {
     this.pois.push({ key: c.key, kind: "mallcas", bb: CASINO, casino: casinoData(K4.F, c.key, x, z, yaw, y), under: true, dumpDone: true, x, z, yaw, y, r: 18, tile: poi.tile, name: "Emerald Heights Casino", L: { W: K4.W, D: K4.D, F: K4.D / 2, walls: K4.walls, casino: true, plan: K4.F } });
     console.info("[overpass] casino in a mall:", c.key, "in", poi.name);
   }
-  async mallStores(poly) {
+  /* ---------- every mall on the map: a list of them per few square km (mapped as a building, as a piece of land, as several
+     outlines or just as a pin), kept on the phone. Each is built once, the same way every time, whatever order the map loaded in ---------- */
+  mallCells(px, pz) {
+    const out = /* @__PURE__ */ new Map(), L = this.mallDir || (this.mallDir = /* @__PURE__ */ new Map());
+    for (const [dx, dz] of [[0, 0], [1300, 1300], [-1300, 1300], [1300, -1300], [-1300, -1300]]) {
+      const [la, lo] = this.unproj(px + dx, pz + dz), i = Math.floor(la / 0.05), j = Math.floor(lo / 0.05), k = i + "," + j;
+      if (!L.has(k)) L.set(k, { k, i, j, st: "new", list: [], at: 0 });
+      out.set(k, L.get(k));
+    }
+    return [...out.values()];
+  }
+  async mallAsk(q, name, days) {
+    let store = null;
+    const ck = "https://malls.overpass.local/" + name;
+    try {
+      store = await caches.open("overpass-malls");
+      const r = await store.match(ck);
+      if (r) {
+        const d = await r.json();
+        if (Date.now() - d.t < days * 864e5) return d.d;
+      }
+    } catch {
+    }
+    for (const url of OVERPASS) try {
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 22e3);
+      const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
+      if (!res.ok) {
+        clearTimeout(to);
+        continue;
+      }
+      const j = await res.json();
+      clearTimeout(to);
+      /* a server that gave up half way says so in a remark: don't keep half a list */
+      if (j.remark && /error|timed out/i.test(j.remark)) continue;
+      const d = j.elements || [];
+      try {
+        store && await store.put(ck, new Response(JSON.stringify({ t: Date.now(), d })));
+      } catch {
+      }
+      return d;
+    } catch {
+    }
+    return null;
+  }
+  async mallFetch(C) {
+    C.st = "busy";
+    C.at = performance.now();
+    const p = 3e-3, bb = [C.i * 0.05 - p, C.j * 0.05 - p, (C.i + 1) * 0.05 + p, (C.j + 1) * 0.05 + p].map((v) => v.toFixed(4)).join(","), re = MALL_RE_Q;
+    const d = await this.mallAsk(`[out:json][timeout:20];(nwr["shop"="mall"](${bb});wr["building"="mall"](${bb});wr["building"~"^(retail|commercial|yes)$"]["name"~"${re}",i](${bb});wr["landuse"="retail"]["name"~"${re}",i](${bb}););out geom 90;`, `c2/${C.k}`, 21);
+    if (!d) {
+      C.st = "err";
+      C.at = performance.now();
+      return;
+    }
+    C.list = mallList(d);
+    C.st = "ok";
+    if (C.list.length) console.info("[overpass] malls here:", C.list.map((m) => m.name || m.id).join(", "));
+  }
+  mallAll() {
+    const out = /* @__PURE__ */ new Map();
+    for (const C of this.mallDir ? this.mallDir.values() : []) for (const m of C.list) if (!out.has(m.id)) out.set(m.id, m);
+    return [...out.values()];
+  }
+  tileAt(x, z) {
+    return this.tiles.get(Math.floor(x / TILE) + "," + Math.floor(z / TILE));
+  }
+  /* what shops are in it: asked for once, kept on the phone */
+  mallShops(M3, poly) {
+    if (M3.sh) return M3.sh;
+    const S2 = M3.sh = { t: performance.now(), list: null };
+    this.mallStores(poly, M3.id).then((l) => {
+      S2.list = l || [];
+      S2.err = !l;
+    }, () => {
+      S2.list = [];
+      S2.err = true;
+    });
+    return S2;
+  }
+  mallTick(px, pz) {
+    const now = performance.now(), cells = this.mallCells(px, pz);
+    if (![...this.mallDir.values()].some((C) => C.st === "busy")) {
+      const C = cells.find((q) => q.st === "new" || q.st === "err" && now - q.at > 9e4);
+      if (C) this.mallFetch(C);
+    }
+    const o = this.unproj(0, 0).join(), all = this.mallAll();
+    for (const M3 of all) {
+      if (M3.o !== o) {
+        M3.o = o;
+        M3.P = M3.ll.map(([a, b]) => this.proj(a, b));
+        M3.c = M3.P.reduce((a, q) => [a[0] + q[0] / M3.P.length, a[1] + q[1] / M3.P.length], [0, 0]);
+        M3.rdy = M3.tries = 0;
+        M3.sh = null;
+      }
+      if (Math.hypot(M3.c[0] - px, M3.c[1] - pz) > 1500) continue;
+      const key2 = "mall:" + M3.id;
+      if (this.poiKeys.has(key2)) {
+        const poi = this.pois.find((q) => q.key === key2);
+        if (poi && M3.sh && M3.sh.err && now - M3.sh.t > 9e4) {
+          M3.sh = null;
+          this.mallShops(M3, M3.pin ? poi.poly : M3.P);
+        }
+        /* the list of shops came after the doors opened: refit it once nobody's inside */
+        if (poi && !poi.fromHost && !poi.plan.real && M3.sh && M3.sh.list && M3.sh.list.length && !(this.roomBusy && this.roomBusy(poi))) this.mallRefit(poi, mallPlan(M3.name, poi.area, M3.sh.list, poi));
+        continue;
+      }
+      const t2 = this.tileAt(...M3.c);
+      if (!t2 || t2.state !== "ready" || M3.rdyT === t2 && M3.tries > 3) continue;
+      const t0 = M3.rdyT === t2 ? M3.rdy : (M3.rdyT = t2, M3.tries = 0, M3.rdy = now);
+      let wait2 = false;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const q = this.tiles.get(t2.i + a + "," + (t2.j + b));
+        if (q && q.state !== "ready") wait2 = true;
+      }
+      if (wait2 && now - t0 < 12e3) continue;
+      const bl = this.mallBuilding(M3);
+      if (!bl) {
+        M3.tries = 9;
+        continue;
+      }
+      const poly = M3.pin || !M3.land && !M3.P[3] ? bl.poly : M3.P, S2 = this.mallShops(M3, poly);
+      if (!S2.list && now - S2.t < 9e3) continue;
+      /* one the map tile had already put here under another number */
+      for (const q of this.pois.filter((v) => v.mallN && v.key !== key2 && !v.fromHost && (pip3(v.x, v.z, poly) || Math.hypot(v.x - M3.c[0], v.z - M3.c[1]) < 60))) {
+        if (this.roomBusy && this.roomBusy(q)) continue;
+        this.roomDrop(q);
+      }
+      M3.tries++;
+      this.placeMall(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22 });
+      if (this.poiKeys.has(key2)) return;
+    }
+    /* what the map tiles found by themselves: only used when the list couldn't be had, or doesn't know about it */
+    for (const t2 of this.tiles.values()) {
+      if (!t2.mallC || !t2.mallC.length || t2.state !== "ready") continue;
+      t2.mallC = t2.mallC.filter((M3) => {
+        const c = M3.poly.reduce((a, q) => [a[0] + q[0] / M3.poly.length, a[1] + q[1] / M3.poly.length], [0, 0]);
+        if (all.some((m) => m.P && (m.id === String(M3.id) || pip3(c[0], c[1], m.P) || pip3(m.c[0], m.c[1], M3.areaPoly || M3.poly) || Math.hypot(m.c[0] - c[0], m.c[1] - c[1]) < 60))) return false;
+        const [la, lo] = this.unproj(...c), C = this.mallDir.get(Math.floor(la / 0.05) + "," + Math.floor(lo / 0.05));
+        if (!C || C.st === "new" || C.st === "busy") return true;
+        const S2 = this.mallShops(M3, M3.areaPoly || M3.poly);
+        if (!S2.list && now - S2.t < 9e3) return true;
+        this.placeMall(t2, { ...M3, stores: S2.list || [] });
+        return false;
+      });
+    }
+    /* casinos still waiting for their mall: the nearest one takes them */
+    for (const c of [...this.casWait || []]) {
+      let best = null, bd = 380;
+      for (const q of this.pois) if (q.kind === "mall" && q.mallN && !q.casKey) {
+        const d = Math.hypot(q.x - c.x, q.z - c.z);
+        if (d < bd) {
+          bd = d;
+          best = q;
+        }
+      }
+      if (best && !(this.roomBusy && this.roomBusy(best))) this.mallAddCasino(best, c);
+    }
+  }
+  /* the building its doors go on: its own outline, else the biggest building on its land, else the one its pin is in, else one of its own */
+  mallBuilding(M3) {
+    const near = [];
+    for (const t2 of this.tiles.values()) for (const b of t2.bigs || []) near.push(b);
+    const own = near.find((b) => String(b.id) === M3.id);
+    if (own) return own;
+    if (M3.pin) {
+      const inn = near.filter((b) => pip3(M3.c[0], M3.c[1], b.poly)).sort((a, b) => b.area - a.area)[0];
+      if (inn) return inn;
+      const spot = this.freeLot(M3.c[0], M3.c[1], 22);
+      return spot ? { poly: [[-22, -22], [22, -22], [22, 22], [-22, 22]].map(([a, b]) => [spot[0] + a, spot[1] + b]), area: 1936, own: true } : null;
+    }
+    let best = null;
+    for (const b of near) {
+      const c = b.poly.reduce((a, q) => [a[0] + q[0] / b.poly.length, a[1] + q[1] / b.poly.length], [0, 0]);
+      if (pip3(c[0], c[1], M3.P) && (!best || b.area > best.area)) best = b;
+    }
+    if (M3.land) return best && (M3.sure || best.area > 4500) ? best : M3.sure && M3.area < 6e4 ? { poly: M3.P, area: M3.area } : null;
+    return best && best.area > M3.area * 0.5 ? best : { poly: M3.P, area: M3.area };
+  }
+  /* take a walk-in place down again (the host's one is going up instead) */
+  roomDrop(poi) {
+    const t2 = this.tiles.get(poi.tile), O2 = poi.own;
+    this.pois = this.pois.filter((q) => q !== poi && !(poi.casKey && q.key === poi.casKey && q.kind === "mallcas"));
+    this.poiKeys.delete(poi.key);
+    if (t2 && t2.poiKeys) t2.poiKeys = t2.poiKeys.filter((k) => k !== poi.key);
+    if (poi.casKey) (this.casWait = this.casWait || []).push({ x: poi.x, z: poi.z, key: poi.casKey, tile: poi.tile });
+    for (const m of new Set([...O2 ? O2.mesh : [], poi.roomG])) {
+      this.group.remove(m);
+      m.traverse && m.traverse((q) => q.geometry && q.geometry.dispose());
+      if (t2 && t2.meshes) t2.meshes = t2.meshes.filter((q) => q !== m);
+    }
+    if (O2) {
+      if (this.claims) this.claims = this.claims.filter((q) => !O2.claims.includes(q));
+      this.mallSpots = (this.mallSpots || []).filter((q) => q !== O2.spot);
+      if (O2.cell) for (const [k, l] of this.bldCells) if (l.includes(O2.cell)) this.bldCells.set(k, l.filter((q) => q !== O2.cell));
+    }
+  }
+  /* new insides behind the same doors */
+  mallRefit(poi, plan, cas = !!poi.casKey) {
+    const t2 = this.tiles.get(poi.tile);
+    if (!t2) return;
+    const I = mallInterior(poi.name === "Shopping Mall" ? "" : poi.name, poi.mallN, cas, plan), old = poi.roomG;
+    I.group.position.copy(old.position);
+    I.group.rotation.copy(old.rotation);
+    I.group.visible = old.visible;
+    this.group.remove(old);
+    old.traverse((o) => o.geometry && o.geometry.dispose());
+    if (t2.meshes) t2.meshes = t2.meshes.filter((m) => m !== old);
+    this.group.add(I.group);
+    (t2.meshes = t2.meshes || []).push(I.group);
+    poi.mallI = I;
+    poi.roomG = I.group;
+    poi.plan = plan;
+    if (poi.airport.life && this.onRoomSwap) this.onRoomSwap(poi, poi);
+    poi.airport = mallAirport(I, poi.airport.y);
+    Object.assign(poi.shop, mallBox(I.L), { walls: poi.airport.walls });
+    if (poi.casKey) {
+      const c = { key: poi.casKey, x: poi.x, z: poi.z, tile: poi.tile };
+      this.pois = this.pois.filter((q) => !(q.kind === "mallcas" && q.key === poi.casKey));
+      this.mallCasinoPoi(poi, c);
+    }
+  }
+  /* ---- the host's version of every walk-in place wins ---- */
+  roomSpec(poi) {
+    const g = poi.gbK || 0, [la, lo] = this.unproj(poi.x, poi.z), P = poi.poly || [], st = Math.max(1, Math.ceil(P.length / 48)), f6 = (v) => +v.toFixed(6);
+    return { r: poi.key, g, la: f6(la), lo: f6(lo), yw: +poi.yaw.toFixed(4), n: poi.name, i: String(poi.mid), a: Math.round(poi.area || 0), so: poi.half || 0, p: P.filter((_, i) => i % st === 0).map(([a, b]) => this.unproj(a, b).map(f6)), pl: poi.plan || null, ck: poi.casKey || "" };
+  }
+  hostRoomIn(d) {
+    const N = Number.isFinite;
+    if (!d || typeof d.r !== "string" || d.r.length > 90 || ![d.la, d.lo, d.yw, d.a].every(N) || !Array.isArray(d.p) || d.p.length < 3 || d.p.length > 60 || !d.p.every((q) => Array.isArray(q) && N(q[0]) && N(q[1])) || !(d.g === 0 || /^(gb|dispo|gamazon|arcade|bar|jewel|hosp)$/.test(d.g))) return null;
+    const L = this.hostRooms || (this.hostRooms = /* @__PURE__ */ new Map()), pl = d.g ? null : mallPlanClean(d.pl), sig = JSON.stringify([d.la, d.lo, d.yw, d.g ? 0 : pl, d.ck]), o = L.get(d.r);
+    if (o && o.sig === sig) return o;
+    if (!d.g && !pl) return null;
+    const h = { key: d.r, gb: d.g || false, la: d.la, lo: d.lo, yaw: d.yw, name: String(d.n || "").replace(/[<>&"`]/g, "").slice(0, 60), id: String(d.i).slice(0, 60), area: Math.max(0, Math.min(1e6, d.a)), half: Math.max(0, Math.min(40, +d.so || 0)), ll: d.p, plan: pl, ck: String(d.ck || "").slice(0, 80), sig, tries: 0, ok: false };
+    L.set(d.r, h);
+    if (L.size > 160) L.delete(L.keys().next().value);
+    return h;
+  }
+  /* the one of mine that's the same place as the host's h */
+  roomMine(h, x, z) {
+    let best = null, bd = h.gb ? h.gb === "bar" || h.gb === "jewel" ? 45 : 130 : 420;
+    for (const q of this.pois) {
+      if (q.kind !== "mall" || (q.gbK || false) !== h.gb) continue;
+      if (q.key === h.key) return q;
+      if (this.hostRooms.has(q.key)) continue;
+      const d = Math.hypot(q.x - x, q.z - z);
+      if (d < bd && (h.gb || d < 90 || pip3(q.x, q.z, h.ll.map(([a, b]) => this.proj(a, b))) || q.poly && pip3(x, z, q.poly))) {
+        bd = d;
+        best = q;
+      }
+    }
+    return best;
+  }
+  hostRoomApply(h) {
+    const [x, z] = this.proj(h.la, h.lo), mine = this.roomMine(h, x, z);
+    if (mine && mine.key === h.key && mine.hostSig === h.sig) return h.ok = true;
+    const at = this.tileAt(x, z), t2 = at && at.state === "ready" ? at : null;
+    if (!t2) return h.ok = false;
+    if (h.tries > 3) return h.ok = true;
+    /* mine is already the same as theirs */
+    if (mine && mine.key === h.key && Math.hypot(mine.x - x, mine.z - z) < 1 && Math.abs(Math.sin((mine.yaw - h.yaw) / 2)) < 0.02) {
+      if (h.gb || JSON.stringify(mine.plan) === JSON.stringify(h.plan) && !!mine.casKey === !!h.ck) {
+        mine.hostSig = h.sig;
+        mine.fromHost = true;
+        return h.ok = true;
+      }
+      mine.hostSig = h.sig;
+      mine.fromHost = true;
+      if (h.ck && !mine.casKey) mine.casKey = h.ck;
+      this.mallRefit(mine, h.plan, !!h.ck);
+      return h.ok = true;
+    }
+    h.tries++;
+    if (mine) this.roomDrop(mine);
+    this.placeMall(t2, this.hostM2(h), h.gb);
+    const nw = this.pois.find((q) => q.key === h.key);
+    if (mine && this.onRoomSwap) this.onRoomSwap(mine, nw || null);
+    return h.ok = !!nw;
+  }
+  hostM2(h) {
+    if (h.ck && !(this.casWait || []).some((q) => q.key === h.ck)) {
+      const [x, z] = this.proj(h.la, h.lo), t2 = this.tileAt(x, z);
+      (this.casWait = this.casWait || []).push({ x, z, key: h.ck, tile: t2 ? t2.key : "" });
+    }
+    const [x, z] = this.proj(h.la, h.lo);
+    return { host: h, id: h.id, poly: h.ll.map(([a, b]) => this.proj(a, b)), name: h.name === "Shopping Mall" && !h.gb ? "" : h.name, area: h.area, standalone: h.half > 0, half: h.half || 20, plan: h.plan, at: { x, z, yaw: h.yaw } };
+  }
+  async mallStores(poly, id) {
+    if (poly.length > 60) {
+      const s = Math.ceil(poly.length / 60);
+      poly = poly.filter((_, i) => i % s === 0);
+    }
     const ll = poly.map(([x, z]) => this.unproj(x, z)), pl = ll.map(([a, b]) => a.toFixed(6) + " " + b.toFixed(6)).join(" ");
-    const q = `[out:json][timeout:20];(nwr["shop"]["name"](poly:"${pl}");nwr["amenity"~"^(fast_food|restaurant|cafe|ice_cream)$"]["name"](poly:"${pl}"););out tags 60;`;
+    const q = `[out:json][timeout:20];(nwr["shop"]["name"](poly:"${pl}");nwr["amenity"~"^(fast_food|restaurant|cafe|ice_cream|food_court|cinema|pharmacy|bank|bar|pub)$"]["name"](poly:"${pl}");nwr["leisure"~"^(fitness_centre|bowling_alley|amusement_arcade)$"]["name"](poly:"${pl}"););out center 260;`;
     const cat2 = (t2) => {
       const s = t2.shop || "", a = t2.amenity || "";
       if (/^(jewelry|jewellery|watches)$/.test(s)) return "mjewel";
@@ -51981,6 +52969,15 @@ var World = class {
       if (/^(electronics|mobile_phone|computer|video_games|hifi|camera|games)$/.test(s)) return "mtech";
       if (/^(books|stationery|gift|toys|art|music|hobby|party)$/.test(s)) return "mtoys";
       if (/^(cosmetics|beauty|perfumery|chemist|hairdresser|optician|pharmacy)$/.test(s)) return "mbeauty";
+      if (a === "cinema") return "mcinema";
+      if (t2.leisure === "fitness_centre") return "mgym";
+      if (t2.leisure) return "arcplay";
+      if (/^(supermarket|convenience|grocery|greengrocer|butcher|frozen_food|health_food|alcohol|wine|beverages)$/.test(s)) return "ms32";
+      if (/^(department_store|variety_store|second_hand|charity)$/.test(s)) return s === "department_store" ? "mclothes" : "mgeneral";
+      if (/^(furniture|houseware|interior_decoration|bed|kitchen|doityourself|hardware|appliance|curtain|lighting|carpet)$/.test(s)) return "mhome";
+      if (a === "pharmacy") return "hosprx";
+      if (a === "bank") return "mgeneral";
+      if (/^(bar|pub)$/.test(a)) return "barbar";
       if (a || /^(bakery|confectionery|chocolate|coffee|tea|deli)$/.test(s)) return "mfood";
       return "mgeneral";
     };
@@ -51993,26 +52990,26 @@ var World = class {
       if (!r) return n;
       return m[1] + (m[2] === m[2].toLowerCase() ? r.toLowerCase() : r) + (/^[AEIOU]$/i.test(m[2]) ? m[2].toLowerCase() + m[3] : m[3]);
     };
-    for (const url of OVERPASS) {
-      try {
-        const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
-        clearTimeout(to);
-        if (!res.ok) continue;
-        const j = await res.json(), seen = /* @__PURE__ */ new Set(), out = [];
-        for (const el of j.elements || []) {
-          const t2 = el.tags || {}, n = String(t2.name || "").trim();
-          if (!n || seen.has(n) || t2.shop === "mall" || !(t2.shop || /^(fast_food|restaurant|cafe|ice_cream)$/.test(t2.amenity || ""))) continue;
-          seen.add(n);
+    const els = await this.mallAsk(q, `s2/${id}`, 14), seen = /* @__PURE__ */ new Set(), out = [];
+    if (!els) return null;
+    /* what it's fitted out like inside, and the big shops with the wide fronts */
+    const fit = (c, t2) => c === "mclothes" ? t2.shop === "department_store" ? "dept" : "clothes" : c === "mjewel" ? "jewel" : c === "mtech" ? "tech" : c === "mtoys" ? /^(books|stationery)$/.test(t2.shop) ? "books" : "toys" : c === "mbeauty" || c === "hosprx" ? "beauty" : c === "ms32" ? "super" : c === "mhome" ? "home" : c === "mcinema" ? "cinema" : c === "mgym" ? "gym" : c === "arcplay" ? "arcade" : c === "mfood" || c === "barbar" || /^(sundollar|pizza|wicx)$/.test(c) ? "food" : "gen";
+    const lvl = (v) => {
+      const m = /-?\d+(\.\d+)?/.exec(String(v ?? ""));
+      return m ? Math.max(-5, Math.min(9, Math.floor(+m[0]))) : null;
+    };
+    for (const el of els) {
+          const t2 = el.tags || {}, n = String(t2.name || "").replace(/[<>&"`]/g, "").trim(), sig = n.toLowerCase();
+          if (!n || seen.has(sig) || t2.shop === "mall" || t2.shop === "vacant" || t2.building === "mall" || String(el.id) === String(id) || !(t2.shop || t2.amenity || t2.leisure)) continue;
+          const la = el.lat ?? (el.center && el.center.lat), lo = el.lon ?? (el.center && el.center.lon);
+          if (!Number.isFinite(la)) continue;
+          seen.add(sig);
           const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
           if (br && out.some((q2) => q2.brand === br)) continue;
-          out.push({ name: br || parody(n, t2).slice(0, 28), cat: cat2(t2), ...br ? { brand: br } : {} });
-        }
-        return out;
-      } catch {
-      }
+          const [x, z] = this.proj(la, lo), c = cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
+          out.push({ name: br || parody(n, t2).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
     }
-    return [];
+    return out;
   }
   // ---------- airports: glass doors on the terminal's road side into a big walk-around terminal (built under the ground, like the
   // other walk-in places), and a 747 and a luxury jet parked out on the airside to steal ----------
@@ -57883,6 +58880,7 @@ var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 20, 400);
 var cleanFw = (a) => cleanNums(a, 9, 400);
+var cleanV3 = (a) => Array.isArray(a) && a.length === 3 && a.every((v) => Number.isFinite(v)) ? a.map((v) => Math.max(-40, Math.min(40, v))) : null;
 var rnd2 = (a, d) => a ? a.map((v) => +v.toFixed(d)) : 0;
 var Net = class {
   constructor() {
@@ -58050,7 +59048,7 @@ var Net = class {
       } else if (d.t === "s") {
         const pl = this.players.get(c.peer);
         if (pl && this.newer(pl, d.q)) {
-          Object.assign(pl, { ts: (d.ts | 0) & 3, fs: (d.fs | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, sa: Number.isFinite(+d.sa) ? Math.max(-7, Math.min(7, +d.sa)) : 0, sb: Number.isFinite(+d.sb) ? Math.max(-7, Math.min(7, +d.sb)) : 0, sh: Number.isFinite(+d.sh) ? Math.max(0, Math.min(12, +d.sh)) : 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", t: performance.now() });
+          Object.assign(pl, { ts: (d.ts | 0) & 3, fs: (d.fs | 0) & 3, lat: d.la, lon: d.lo, yaw: d.y, speed: d.v, h: +d.h || 0, pi: +d.pi || 0, ro: +d.ro || 0, sa: Number.isFinite(+d.sa) ? Math.max(-7, Math.min(7, +d.sa)) : 0, sb: Number.isFinite(+d.sb) ? Math.max(-7, Math.min(7, +d.sb)) : 0, sh: Number.isFinite(+d.sh) ? Math.max(0, Math.min(12, +d.sh)) : 0, hp: d.hp == null ? 100 : Math.max(0, Math.min(100, +d.hp || 0)), rd: typeof d.rd === "string" ? d.rd.slice(0, 40) : "", sx: (+d.sx || 0) & 7, vp: cleanVp(d.vp), fw: cleanFw(d.fw), hh: typeof d.hh === "string" ? d.hh.slice(0, 48) : "", rm: typeof d.rm === "string" ? d.rm.slice(0, 110) : "", t: performance.now() });
           if (d.n) pl.name = String(d.n).slice(0, 16);
           if (d.c) pl.color = String(d.c).slice(0, 9);
           if (d.m) pl.model = String(d.m).slice(0, 40);
@@ -58063,7 +59061,7 @@ var Net = class {
         }
       } else if (d.t === "ne" && this.players.has(c.peer) && d.e && typeof d.e === "object") {
         const e = d.e;
-        if ((e.k === "car" || e.k === "ped") && Number.isFinite(+e.id)) this.onEvent("npcev", { k: e.k, id: +e.id, c: Math.max(0, Math.min(60, +e.c || 0)), from: c.peer });
+        if (/^(car|ped|hit|deer|bird|sq)$/.test(e.k) && Number.isFinite(+e.id)) this.onEvent("npcev", { k: e.k, id: +e.id, c: Math.max(0, Math.min(60, +e.c || 0)), v: cleanV3(e.v), from: c.peer });
       } else if (d.t === "chat") {
         const from = this.players.get(c.peer)?.name, msg = String(d.msg).slice(0, 120);
         this.broadcast({ t: "chat", from, msg });
@@ -58080,6 +59078,15 @@ var Net = class {
           this.onEvent("shot", { ...sh, from: c.peer });
           for (const [id, c2] of this.conns) if (id !== c.peer && c2.open) try {
             c2.send({ t: "sh", ...sh, from: c.peer });
+          } catch {
+          }
+        }
+      } else if (d.t === "w" && this.players.has(c.peer)) {
+        /* a guest may only speak for the shoppers in a room it's looking after */
+        if (d.k === "life" && d.d && typeof d.d === "object") {
+          this.onEvent("world", { k: "life", d: d.d, from: c.peer });
+          for (const [id, c2] of this.conns) if (id !== c.peer && c2.open && this.fresh(c2, 32e3)) try {
+            c2.send({ t: "w", k: "life", d: d.d, from: c.peer });
           } catch {
           }
         }
@@ -58215,7 +59222,7 @@ var Net = class {
           if (s.id === this.myId) continue;
           seen.add(s.id);
           const pl = this.players.get(s.id) || {};
-          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, fs: (s.fs | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, sa: Number.isFinite(+s.sa) ? Math.max(-7, Math.min(7, +s.sa)) : 0, sb: Number.isFinite(+s.sb) ? Math.max(-7, Math.min(7, +s.sb)) : 0, sh: Number.isFinite(+s.sh) ? Math.max(0, Math.min(12, +s.sh)) : 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", t: performance.now() }));
+          this.players.set(s.id, Object.assign(pl, { ts: (s.ts | 0) & 3, fs: (s.fs | 0) & 3, name: s.n, color: s.c, model: s.m || pl.model, av: this.avs.get(s.id) ?? pl.av ?? null, lat: s.la, lon: s.lo, yaw: s.y, speed: s.v, h: +s.h || 0, pi: +s.pi || 0, ro: +s.ro || 0, sa: Number.isFinite(+s.sa) ? Math.max(-7, Math.min(7, +s.sa)) : 0, sb: Number.isFinite(+s.sb) ? Math.max(-7, Math.min(7, +s.sb)) : 0, sh: Number.isFinite(+s.sh) ? Math.max(0, Math.min(12, +s.sh)) : 0, hp: s.hp == null ? 100 : +s.hp, rd: typeof s.rd === "string" ? s.rd : "", sx: (+s.sx || 0) & 7, vp: cleanVp(s.vp), fw: cleanFw(s.fw), hh: typeof s.hh === "string" ? s.hh.slice(0, 48) : "", rm: typeof s.rm === "string" ? s.rm.slice(0, 110) : "", t: performance.now() }));
         }
         this.hostInv = !!d.ih;
         for (const id of [...this.players.keys()]) if (!seen.has(id)) {
@@ -58239,7 +59246,8 @@ var Net = class {
         }
       } else if (d.t === "npc" && Array.isArray(d.c) && Array.isArray(d.p) && d.c.length <= 80 && d.p.length <= 120) {
         this.npcIn = { c: d.c, p: d.p, tr: Array.isArray(d.tr) && d.tr.length <= 8 ? d.tr.filter((q) => q && Array.isArray(q.c) && q.c.length <= 8) : null, ht: Number.isFinite(d.ht) ? d.ht : null, at: performance.now() };
-      } else if (d.t === "chat") this.onEvent("chat", d.from + ": " + d.msg);
+      } else if (d.t === "w" && typeof d.k === "string" && d.d && typeof d.d === "object") this.onEvent("world", { k: d.k.slice(0, 8), d: d.d, from: typeof d.from === "string" ? d.from.slice(0, 48) : this.hostId || "" });
+      else if (d.t === "chat") this.onEvent("chat", d.from + ": " + d.msg);
       else if (d.t === "gars" && Array.isArray(d.all)) {
         const inn = [], lts = /* @__PURE__ */ new Map(), wps = /* @__PURE__ */ new Map(), drs = /* @__PURE__ */ new Map();
         for (const e of d.all.slice(0, 32)) {
@@ -58295,12 +59303,12 @@ var Net = class {
     }
     const r = (v) => Math.round(v * 1e7) / 1e7;
     if (this.role === "guest") {
-      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", n: this.me.name, c: this.me.color, m: this.me.model });
+      if (this.host?.open && this.fresh(this.host)) this.host.send({ t: "s", q: this.sq = (this.sq || 0) + 1, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", rm: mine.rm || "", n: this.me.name, c: this.me.color, m: this.me.model });
     } else {
       this.avT += 1 / 15;
       if (this.avT > 6) this.sendAvatars();
-      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "" }];
-      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, sa: s.sa || 0, sb: s.sb || 0, sh: s.sh || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "" });
+      const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", rm: mine.rm || "" }];
+      for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, sa: s.sa || 0, sb: s.sb || 0, sh: s.sh || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "", rm: s.rm || "" });
       const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0, tod: Number.isFinite(mine.tod) ? Math.round(mine.tod * 1e5) / 1e5 : void 0 };
       for (const c of this.conns.values()) if (c.open && this.fresh(c)) try {
         c.send(msg);
@@ -58699,6 +59707,20 @@ var Net = class {
     const m = tr && tr.length ? { t: "npc", c, p, tr, ht: Math.round(performance.now()) } : { t: "npc", c, p };
     for (const k of this.conns.values()) if (k.open && this.fresh(k, 32e3)) try {
       k.send(m);
+    } catch {
+    }
+  }
+  // things about the world itself: which malls stand where, the animals, a body sent flying, the shoppers in a room. Latest wins, so
+  // on a backed-up line it's skipped, unless it's important (must)
+  worldSend(k, d, must) {
+    const m = { t: "w", k, d };
+    try {
+      if (this.role === "host") {
+        for (const c of this.conns.values()) if (c.open && (must || this.fresh(c, 32e3))) try {
+          c.send(m);
+        } catch {
+        }
+      } else if (this.role === "guest" && this.host?.open && (must || this.fresh(this.host))) this.host.send(m);
     } catch {
     }
   }
@@ -68916,6 +69938,16 @@ function sqArt() {
   SQ = { coats: SQ_COATS.map((coat) => ({ tex: canvasTex4(strip(SW4, SH5, SQ_FRAMES.length, (x, i) => drawSquirrel(x, SQ_FRAMES[i], coat))), flat: canvasTex4(strip(SW4, SH5, 1, (x) => drawFlat(x, coat))) })), puddle: canvasTex4(puddleCanvas()) };
   return SQ;
 }
+/* an animal that's really the host's: slide it along to where the host says it is */
+function netGlide(d, dt) {
+  d.tx += Math.sin(d.tyaw) * d.tsp * dt;
+  d.tz += Math.cos(d.tyaw) * d.tsp * dt;
+  const far = Math.hypot(d.tx - d.x, d.tz - d.z), k = far > 15 ? 1 : Math.min(1, dt * 6);
+  d.x += (d.tx - d.x) * k;
+  d.z += (d.tz - d.z) * k;
+  d.yaw += Math.atan2(Math.sin(d.tyaw - d.yaw), Math.cos(d.tyaw - d.yaw)) * Math.min(1, dt * 7);
+  d.sp += (d.tsp - d.sp) * Math.min(1, dt * 7);
+}
 var MAX_SQ = 6;
 var SQ_FAR = 200;
 var MAX_SPLATS = 24;
@@ -68977,16 +70009,16 @@ var Squirrels = class {
       return;
     }
   }
-  _add(x, z, y, seg, dx, dz, side, hw) {
-    const art2 = sqArt(), ci = rnd3() * SQ_COATS.length | 0, map = art2.coats[ci].tex.clone();
+  _add(x, z, y, seg, dx, dz, side, hw, o) {
+    const art2 = sqArt(), ci = o ? (o.c | 0) % SQ_COATS.length : rnd3() * SQ_COATS.length | 0, map = art2.coats[ci].tex.clone();
     map.repeat.set(1 / SQ_FRAMES.length, 1);
     map.needsUpdate = true;
     const mat5 = new THREE49.SpriteMaterial({ map, alphaTest: 0.35, transparent: true, depthWrite: true, fog: true });
-    const sprite = new THREE49.Sprite(mat5), sc2 = 0.82 + rnd3() * 0.1;
+    const sprite = new THREE49.Sprite(mat5), sc2 = o ? o.s : 0.82 + rnd3() * 0.1;
     sprite.center.set(0.5, (SH5 - SG) / SH5);
     sprite.scale.set(sc2, sc2 * SH5 / SW4, 1);
     this.scene.add(sprite);
-    this.list.push({ sprite, mat: mat5, coat: ci, x, z, y, seg, dx, dz, side, hw, yaw: Math.atan2(-dz * side, dx * side), state: "forage", st: 1 + rnd3() * 3, sp: 0, k: rnd3(), hop: 0, frame: 0, crossed: false, dither: rnd3() < 0.4 });
+    this.list.push({ nid: o ? o.id : this.nid = (this.nid || 0) + 1, sz: sc2, sprite, mat: mat5, coat: ci, x, z, y, seg, dx, dz, side, hw, yaw: Math.atan2(-dz * side, dx * side), state: "forage", st: 1 + rnd3() * 3, sp: 0, k: rnd3(), hop: 0, frame: 0, crossed: false, dither: rnd3() < 0.4 });
   }
   // flattened: a small puddle with the squirrel pressed into it, lined up with the car
   _splat(s, yaw) {
@@ -69016,6 +70048,34 @@ var Squirrels = class {
     this.list.splice(i, 1);
     return true;
   }
+  snap() {
+    return this.list.map((s) => [2, s.nid, s.coat, s.x, s.z, s.yaw, 0, s.sp, s.sz]);
+  }
+  feed(L) {
+    const seen = /* @__PURE__ */ new Set(), now = performance.now(), K0 = this.killed || (this.killed = /* @__PURE__ */ new Map());
+    for (const [k, t2] of K0) if (now - t2 > 5e3) K0.delete(k);
+    for (const [, id, c, x, z, yaw, , sp2, s] of L) {
+      if (K0.has(id)) continue;
+      seen.add(id);
+      let d = this.list.find((q) => q.nid === id);
+      if (!d) {
+        const y = this.world.heightAt(x, z);
+        this._add(x, z, Number.isFinite(y) ? y : 0, { x0: x, z0: z, x1: x + 1, z1: z }, 1, 0, 1, 3, { id, c, s: Math.max(0.6, Math.min(1.2, +s || 0.85)) });
+        d = this.list[this.list.length - 1];
+      }
+      Object.assign(d, { tx: x, tz: z, tyaw: yaw, tsp: sp2, gone: false });
+    }
+    for (const d of this.list) if (!seen.has(d.nid)) d.gone = true;
+  }
+  setNet(on) {
+    if (!!this.net === on) return;
+    this.net = on;
+    this.clear();
+  }
+  kill(id) {
+    const s = this.list.find((q) => q.nid === id);
+    return !!s && this.shoot(s);
+  }
   // P: the player's car; returns the squirrels run over this frame ([{ x, z, speed }])
   update(dt, P, on, cam) {
     if (!on) {
@@ -69023,7 +70083,7 @@ var Squirrels = class {
       return null;
     }
     let out = null;
-    if ((this.spawnT -= dt) <= 0) {
+    if (!this.net && (this.spawnT -= dt) <= 0) {
       this.spawnT = 1.5 + rnd3() * 2.5;
       if (this.list.length < MAX_SQ) this._spawn(P);
     }
@@ -69041,12 +70101,13 @@ var Squirrels = class {
     const cy2 = Math.cos(P.yaw || 0), sy = Math.sin(P.yaw || 0);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i], rx = s.x - P.x, rz = s.z - P.z, dist = Math.hypot(rx, rz);
-      if (dist > SQ_FAR) {
+      if (this.net ? s.gone : dist > SQ_FAR) {
         this._remove(s);
         this.list.splice(i, 1);
         continue;
       }
-      if (s.state === "forage" && dist < 32 && psp > 3 && rx * (P.vx || 0) + rz * (P.vz || 0) > 0) {
+      if (this.net) netGlide(s, dt);
+      else if (s.state === "forage" && dist < 32 && psp > 3 && rx * (P.vx || 0) + rz * (P.vz || 0) > 0) {
         if (rnd3() < 0.6 && !s.crossed) {
           s.state = "dash";
           s.st = 6;
@@ -69059,7 +70120,8 @@ var Squirrels = class {
         }
       }
       const lat = ((s.x - s.seg.x0) * s.dz - (s.z - s.seg.z0) * s.dx) * s.side;
-      if (s.state === "dash") {
+      if (this.net) {
+      } else if (s.state === "dash") {
         if (s.dither && Math.abs(lat) < s.hw * 0.4) {
           s.dither = false;
           s.state = "freeze";
@@ -69094,6 +70156,7 @@ var Squirrels = class {
         s.hop = rnd3() < 0.5 ? 0.35 : 0;
         s.yaw += (rnd3() - 0.5) * 2.5;
       }
+      if (!this.net) {
       if (s.state === "dash" && !s.retreat && lat > s.hw + 4) s.yaw = Math.atan2(-s.dz * s.side, s.dx * s.side);
       const want = s.state === "dash" ? 6.5 : s.state === "flee" ? 5.5 : s.hop > 0 ? 1.5 : 0;
       if (s.hop > 0) s.hop -= dt;
@@ -69110,6 +70173,7 @@ var Squirrels = class {
         }
         s.x = nx;
         s.z = nz;
+      }
       }
       const gy = this.world.heightAt(s.x, s.z);
       if (Number.isFinite(gy)) s.y = gy;
@@ -69129,7 +70193,7 @@ var Squirrels = class {
       if (psp > 1.5 && dist < 3 && Math.abs((P.y || 0) - s.y) < 1.2) {
         const lx = rx * cy2 - rz * sy, lz = rx * sy + rz * cy2;
         if (Math.abs(lx) < 1.05 && Math.abs(lz) < 2.3) {
-          (out = out || []).push({ x: s.x, z: s.z, speed: psp });
+          (out = out || []).push({ x: s.x, z: s.z, speed: psp, id: s.nid });
           this._splat(s, P.yaw || 0);
           this._remove(s);
           this.list.splice(i, 1);
@@ -69281,26 +70345,30 @@ var Birds = class {
     for (const b of cells.get(Math.floor(x / 24) + "," + Math.floor(z / 24)) || []) if (x > b.x0 - 6 && x < b.x1 + 6 && z > b.z0 - 6 && z < b.z1 + 6 && Number.isFinite(b.top)) top = Math.max(top, b.top);
     return top;
   }
-  _spawn(P) {
+  _spawn(P, o) {
     const a = rnd3() * 6.28, d = 120 + rnd3() * 140, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d;
     let wet = false;
     try {
       wet = !!(this.world.water && (this.world.water.inside(x, z) || this.world.water.inside(P.x, P.z)));
     } catch {
     }
-    const kind = wet && rnd3() < 0.75 ? 2 : rnd3() < 0.6 ? 0 : 1, K4 = BIRD_KINDS[kind], n = 3 + (rnd3() * 5 | 0), alt = 14 + rnd3() * 22;
-    const f = { kind, x, z, y: this._ground(x, z) + alt, alt, yaw: rnd3() * 6.28, turn: 0, turnT: 0, sp: K4.sp * (0.85 + rnd3() * 0.3), birds: [], swoopT: 4 + rnd3() * 10, swoop: 0, wantAlt: alt };
+    const id = o ? o.id : this.nid = (this.nid || 0) + 1, kind = o ? (o.kind | 0) % BIRD_KINDS.length : wet && rnd3() < 0.75 ? 2 : rnd3() < 0.6 ? 0 : 1, K4 = BIRD_KINDS[kind], n = o ? Math.max(1, Math.min(12, o.n | 0)) : 3 + (rnd3() * 5 | 0), alt = 14 + rnd3() * 22;
+    /* where each bird flies in the flock comes from the flock's number, so it's the same on every phone */
+    let sd = id * 7919 % 2147483646 + 1;
+    const q5 = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    const f = { nid: id, n0: n, kind, x, z, y: this._ground(x, z) + alt, alt, yaw: rnd3() * 6.28, turn: 0, turnT: 0, sp: K4.sp * (0.85 + rnd3() * 0.3), birds: [], swoopT: 4 + rnd3() * 10, swoop: 0, wantAlt: alt };
     const art2 = birdArt();
     for (let i = 0; i < n; i++) {
       const map = art2.kinds[kind].clone();
       map.repeat.set(1 / BIRD_FRAMES.length, 1);
       map.needsUpdate = true;
-      const mat5 = new THREE49.SpriteMaterial({ map, alphaTest: 0.3, transparent: true, depthWrite: true, fog: true }), sprite = new THREE49.Sprite(mat5), s = K4.size * (0.9 + rnd3() * 0.2);
+      const mat5 = new THREE49.SpriteMaterial({ map, alphaTest: 0.3, transparent: true, depthWrite: true, fog: true }), sprite = new THREE49.Sprite(mat5), s = K4.size * (0.9 + q5() * 0.2);
       sprite.scale.set(s, s * BH2 / BW, 1);
       this.scene.add(sprite);
-      f.birds.push({ sprite, mat: mat5, kind, ox: (rnd3() - 0.5) * 7, oy: (rnd3() - 0.5) * 2.5, oz: (rnd3() - 0.5) * 7 - i * 0.6, ph: rnd3() * 6.28, rate: 3.2 + rnd3() * 1.4, k: rnd3(), x, y: f.y, z, vx: 0, vy: 0, vz: 0, flip: false });
+      f.birds.push({ i, sprite, mat: mat5, kind, ox: (q5() - 0.5) * 7, oy: (q5() - 0.5) * 2.5, oz: (q5() - 0.5) * 7 - i * 0.6, ph: q5() * 6.28, rate: 3.2 + q5() * 1.4, k: q5(), x, y: f.y, z, vx: 0, vy: 0, vz: 0, flip: false });
     }
     this.flocks.push(f);
+    return f;
   }
   feather(x, y, z, vx, vz, col3) {
     this._initFeathers();
@@ -69354,6 +70422,35 @@ var Birds = class {
     }
     return false;
   }
+  snap() {
+    return this.flocks.map((f) => [1, f.nid, f.kind, f.x, f.z, f.yaw, f.birds.reduce((m, b) => m | 1 << b.i, 0), f.sp, f.y - this._ground(f.x, f.z), f.n0]);
+  }
+  feed(L, t2) {
+    const seen = /* @__PURE__ */ new Set(), now = performance.now(), K0 = this.killed || (this.killed = /* @__PURE__ */ new Map());
+    for (const [k, q] of K0) if (now - q > 5e3) K0.delete(k);
+    /* the same clock as the host, so they bob and glide together */
+    if (Number.isFinite(t2)) this.t = Math.abs(t2 - this.t) > 0.6 ? t2 : this.t + (t2 - this.t) * 0.2;
+    for (const [, id, kind, x, z, yaw, mask, sp2, alt, n] of L) {
+      seen.add(id);
+      let f = this.flocks.find((q) => q.nid === id);
+      if (!f) {
+        f = this._spawn({ x, z }, { id, kind, n });
+        Object.assign(f, { x, z, y: this._ground(x, z) + alt, yaw });
+      }
+      Object.assign(f, { tx: x, tz: z, tyaw: yaw, tsp: sp2, talt: alt, gone: false });
+      for (let i = f.birds.length - 1; i >= 0; i--) if (!(mask >> f.birds[i].i & 1) && !K0.has(id + ":" + f.birds[i].i)) this._kill(f, i, Math.sin(yaw) * sp2 * 0.5, 1, Math.cos(yaw) * sp2 * 0.5);
+    }
+    for (const f of this.flocks) if (!seen.has(f.nid)) f.gone = true;
+  }
+  setNet(on) {
+    if (!!this.net === on) return;
+    this.net = on;
+    this.clear();
+  }
+  kill(id, i) {
+    const f = this.flocks.find((q) => q.nid === id), b = f && f.birds.find((q) => q.i === i);
+    return !!b && this.shoot(b);
+  }
   // P: the player's car; returns birds you flew or drove into this frame ([{ speed, kind }])
   update(dt, P, on, cam) {
     if (!on) {
@@ -69362,7 +70459,7 @@ var Birds = class {
     }
     this.t += dt;
     let out = null;
-    if ((this.spawnT -= dt) <= 0) {
+    if (!this.net && (this.spawnT -= dt) <= 0) {
       this.spawnT = 3 + rnd3() * 4;
       if (this.flocks.length < MAX_FLOCKS) this._spawn(P);
     }
@@ -69370,11 +70467,17 @@ var Birds = class {
     const pvx = P.vx || 0, pvz = P.vz || 0, psp = Math.hypot(pvx, pvz), fx = Math.sin(P.yaw || 0), fz = Math.cos(P.yaw || 0), py = (P.y || 0) + 0.85;
     for (let fi = this.flocks.length - 1; fi >= 0; fi--) {
       const f = this.flocks[fi], rx = f.x - P.x, rz = f.z - P.z, d = Math.hypot(rx, rz);
-      if (d > FLOCK_FAR || !f.birds.length) {
+      if ((this.net ? f.gone : d > FLOCK_FAR) || !f.birds.length) {
         for (const b of f.birds) this._remove(b);
         this.flocks.splice(fi, 1);
         continue;
       }
+      let target = f.y;
+      if (this.net) {
+        netGlide(f, dt);
+        const g0 = this._ground(f.x, f.z) + f.talt;
+        f.y += (g0 - f.y) * Math.min(1, dt * 3);
+      } else {
       if ((f.turnT -= dt) <= 0) {
         f.turnT = 2 + rnd3() * 5;
         f.turn = (rnd3() - 0.5) * 0.7;
@@ -69406,9 +70509,10 @@ var Birds = class {
       f.x += Math.sin(f.yaw) * f.sp * dt;
       f.z += Math.cos(f.yaw) * f.sp * dt;
       const g = this._ground(f.x, f.z), roof = this._roof(f.x + Math.sin(f.yaw) * 15, f.z + Math.cos(f.yaw) * 15);
-      let target = g + f.wantAlt;
+      target = g + f.wantAlt;
       if (roof > -Infinity) target = Math.max(target, roof + 4);
       f.y += (target - f.y) * Math.min(1, dt * (f.swoop > 0 ? 1.1 : 0.6));
+      }
       const climbing = target - f.y > 1.5, cy2 = Math.cos(f.yaw), sy = Math.sin(f.yaw);
       for (let i = f.birds.length - 1; i >= 0; i--) {
         const b = f.birds[i];
@@ -69433,7 +70537,7 @@ var Birds = class {
         if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && Math.hypot(dx, dy, dz) < HIT_R) {
           const bvx = sy * f.sp, bvz = cy2 * f.sp, rel = Math.hypot(pvx - bvx, pvz - bvz);
           if (rel > 3) {
-            (out = out || []).push({ speed: rel, kind: BIRD_KINDS[b.kind].name });
+            (out = out || []).push({ speed: rel, kind: BIRD_KINDS[b.kind].name, id: f.nid, i: b.i });
             this._kill(f, i, pvx * 0.6 + dx * 2, 3, pvz * 0.6 + dz * 2);
           }
         }
@@ -73643,7 +74747,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22l";
+var GAME_VER = "2026.12.22m";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -74733,18 +75837,20 @@ function clearPedestrians() {
   }
 }
 function updatePedestrians(dt) {
-  if (pedestriansFailed || mode !== "world" || paused || W2.spawning || W2.sink || player.fly || ride?.riding) return;
+  if (pedestriansFailed || mode !== "world" || paused || W2.spawning || W2.sink || player.fly) return;
+  /* riding with somebody: their car does the hitting, not mine */
+  const seat = ride?.riding ? { x: player.x, y: player.y || 0, z: player.z, yaw: player.yaw, vx: 0, vz: 0 } : null;
   {
     const at = footCentre() || player;
     if (!tileReadyAt(at.x, at.z)) return;
   }
   try {
     if (W2.mirror) {
-      pedestrians.mirror(W2.mirrorPeds || [], dt, footCentre() || player);
+      pedestrians.mirror(W2.mirrorPeds || [], dt, footCentre() || seat || player);
       return;
     }
     pedestrians.centers = net.role === "host" ? shareCentres() : null;
-    pedestrians.update(dt, footCentre() || player);
+    pedestrians.update(dt, footCentre() || seat || player);
   } catch (e) {
     pedestriansFailed = true;
     clearPedestrians();
@@ -75799,7 +76905,7 @@ function hostNpcSend(dt) {
     for (const e of pedestrians.snapshot ? pedestrians.snapshot() : []) {
       if (far(e[2], e[3]) || p.length >= 110) continue;
       const [la, lo] = world.unproj(e[2], e[3]);
-      p.push([e[0], e[1], q6(la), q6(lo), q2(e[4]), Math.round(e[5] * 100) / 100, e[6]]);
+      p.push([e[0], e[1], q6(la), q6(lo), q2(e[4]), Math.round(e[5] * 100) / 100, e[6], e[7] || 0]);
     }
   } catch {
   }
@@ -75916,7 +77022,7 @@ function guestNpcStep(dt) {
     for (const e of inn.p) {
       if (!Array.isArray(e) || e.length < 7 || !Number.isFinite(e[2]) || !Number.isFinite(e[3])) continue;
       const [x, z] = world.proj(e[2], e[3]);
-      const q = [e[0], e[1] | 0, x, z, +e[4] || 0, Math.max(0, Math.min(4, +e[5] || 0)), e[6] | 0];
+      const q = [e[0], e[1] | 0, x, z, +e[4] || 0, Math.max(0, Math.min(6, +e[5] || 0)), e[6] | 0, e[7] | 0];
       q._new = true;
       W2.mirrorPeds.push(q);
     }
@@ -75992,10 +77098,6 @@ function mcarDrop(id) {
 }
 function hostPos() {
   return net.hostId ? W2.remotes.get(net.hostId) || null : null;
-}
-try {
-  pedestrians.onMirrorKill = (id) => net.npcEvent({ k: "ped", id });
-} catch {
 }
 BS("7 hitting traffic");
 var NPC_HP = 60;
@@ -81259,6 +82361,8 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     }
     if (t2 && t2.npc === "bird") {
       try {
+        const fl = birds.net && birds.flocks.find((f) => f.birds.includes(t2.ref));
+        if (fl) aniKilled("bird", fl.nid, t2.ref.i);
         if (birds.shoot(t2.ref)) {
           W2.hitMark = 0.18;
           Audio2.birdStrike && Audio2.birdStrike(0.5);
@@ -81269,6 +82373,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     }
     if (t2 && t2.npc === "squirrel") {
       try {
+        aniKilled("squirrel", t2.ref.nid);
         if (squirrels.shoot(t2.ref)) {
           W2.hitMark = 0.18;
           Audio2.squish && Audio2.squish(0.6);
@@ -81352,7 +82457,11 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     }
     if (t2 && t2.npc === "deer") {
       try {
-        if (deer.shoot(t2.ref, player.x, player.z)) W2.hitMark = 0.18;
+        const by = foot || player;
+        if (deer.shoot(t2.ref, by.x, by.z)) {
+          W2.hitMark = 0.18;
+          aniKilled("deer", t2.ref.nid);
+        }
       } catch {
       }
       return;
@@ -86538,6 +87647,571 @@ function readInput() {
   else if (foot) footFlat(vrDt);
   if (mode === "world" && autoDrive) updateAutoDriveInput();
 }
+/* ---------- fists (VR: really swing; on a screen: the punch button), and what everybody else sees ---------- */
+/* a comic-book splash in the air: POW! when one lands, or what somebody's shouting */
+function toonPop(x, y, z, txt, kind) {
+  const L = W2.pops || (W2.pops = []);
+  while (L.length > 9) popGone(L.shift());
+  const cv = document.createElement("canvas"), g = cv.getContext("2d"), pow = kind === "pow";
+  cv.width = pow ? 320 : 512;
+  cv.height = pow ? 320 : 128;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  if (pow) {
+    const cols = [["#ffe14a", "#ff3b2f"], ["#ffffff", "#ff7a1a"], ["#7fe8ff", "#6a2bd0"]][Math.random() * 3 | 0], n = 13, a0 = Math.random();
+    for (const [r1, r2, c] of [[156, 100, "#14121c"], [146, 92, cols[1]], [118, 74, cols[0]]]) {
+      g.beginPath();
+      for (let i = 0; i < n * 2; i++) {
+        const a = a0 + i / (n * 2) * Math.PI * 2, r = (i % 2 ? r2 : r1) * (0.9 + (i * 37 % 10) / 60);
+        i ? g.lineTo(160 + Math.cos(a) * r, 160 + Math.sin(a) * r) : g.moveTo(160 + Math.cos(a) * r, 160 + Math.sin(a) * r);
+      }
+      g.closePath();
+      g.fillStyle = c;
+      g.fill();
+    }
+    g.translate(160, 160);
+    g.rotate(-0.16 + Math.random() * 0.32);
+    let px = 84;
+    do g.font = `900 italic ${px}px "Chakra Petch", Impact, sans-serif`;
+    while (g.measureText(txt).width > 200 && (px -= 5) > 30);
+    g.lineWidth = 15;
+    g.strokeStyle = "#14121c";
+    g.strokeText(txt, 0, 4);
+    g.fillStyle = "#ffffff";
+    g.fillText(txt, 0, 4);
+  } else {
+    let px = 44;
+    do g.font = `800 ${px}px "Chakra Petch", system-ui`;
+    while (g.measureText(txt).width > 440 && (px -= 3) > 18);
+    const w2 = Math.min(500, g.measureText(txt).width + 54);
+    g.beginPath();
+    g.roundRect ? g.roundRect(256 - w2 / 2, 18, w2, 76, 34) : g.rect(256 - w2 / 2, 18, w2, 76);
+    g.moveTo(236, 92);
+    g.lineTo(256, 122);
+    g.lineTo(276, 92);
+    g.fillStyle = "#ffffff";
+    g.fill();
+    g.fillStyle = kind === "chicken" || kind === "quit" ? "#2f6fd1" : kind === "chill" ? "#2f7d4a" : "#d3202a";
+    g.fillText(txt, 256, 58);
+  }
+  const tex4 = new THREE76.CanvasTexture(cv);
+  tex4.colorSpace = THREE76.SRGBColorSpace;
+  const sp2 = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: tex4, transparent: true, depthTest: !pow, depthWrite: false, toneMapped: false, fog: false }));
+  sp2.position.set(x, y, z);
+  sp2.renderOrder = 40;
+  scene.add(sp2);
+  L.push({ sp: sp2, t: 0, T: pow ? 0.6 : 2.1, pow, x, y, z });
+}
+function popGone(q) {
+  scene.remove(q.sp);
+  q.sp.material.map.dispose();
+  q.sp.material.dispose();
+}
+function popStep(dt) {
+  const L = W2.pops;
+  if (!L) return;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const q = L[i];
+    q.t += dt;
+    const k = q.t / q.T;
+    if (k >= 1) {
+      popGone(q);
+      L.splice(i, 1);
+      continue;
+    }
+    if (q.pow) {
+      const s = (k < 0.22 ? 0.3 + k / 0.22 * 0.95 : 1.25 - (k - 0.22) * 0.25) * 0.95;
+      q.sp.scale.set(s, s, 1);
+      q.sp.material.opacity = k > 0.7 ? (1 - k) / 0.3 : 1;
+    } else {
+      const s = Math.min(1, q.t * 9);
+      if (q.p && q.p.sprite) {
+        q.x = q.p.x;
+        q.z = q.p.z;
+        q.y = q.p.y + 2.15;
+      }
+      q.sp.position.set(q.x, q.y + q.t * 0.08, q.z);
+      q.sp.scale.set(1.5 * s, 0.375 * s, 1);
+      q.sp.material.opacity = k > 0.8 ? (1 - k) / 0.2 : 1;
+    }
+  }
+}
+var POWS = ["POW!", "WHAM!", "BONK!", "SOCK!", "BIFF!", "THWACK!", "KA-POW!", "BOP!"];
+/* the fun half of a hit: splash, smack, a buzz in the hand. ko = they're off into the sky */
+function hitFx(x, y, z, v, ko, hand) {
+  toonPop(x, y, z, POWS[Math.random() * POWS.length | 0], "pow");
+  try {
+    Audio2.body && Audio2.body(ko || v > 4 ? "kick" : "punch", Math.min(1.8, 0.8 + v * 0.14));
+    if (ko) {
+      Audio2.thud && Audio2.thud(0.9);
+      Audio2.body && Audio2.body("wheee", 1);
+    }
+  } catch {
+  }
+  if (vr.presenting) try {
+    vr.pulse(Math.min(1, 0.45 + v * 0.09), ko ? 160 : 70, hand || null);
+  } catch {
+  }
+  else camShake = Math.max(camShake, ko ? 0.3 : 0.14);
+}
+/* hit a person in the street. d = [x, y, z] the way the fist was going */
+function pedPunch(p, dmg, d, v) {
+  if (!pedestrians || !pedestrians.punch) return null;
+  let r;
+  if (p.mid != null) {
+    /* one of the host's people. Show it here straight away and let the host's game decide what they do about it */
+    const T3 = pedestrians.temper(p), l = Math.hypot(d[0], d[2]) || 1;
+    p.hp = (p.hp ?? 40) - dmg * (T3 === "tough" ? 0.85 : 1);
+    if (p.hp <= 0) {
+      pedestrians.wallop(p, d[0] / l, d[2] / l, v);
+      r = { ko: true, T: T3 };
+    } else {
+      p.stun = 0.35;
+      p.fyaw = Math.atan2(-d[0], -d[2]);
+      net.npcEvent({ k: "hit", id: p.mid, c: Math.round(dmg), v: [d[0] / l * v, 0, d[2] / l * v].map((q) => +q.toFixed(2)) });
+      r = { ko: false, T: T3 };
+    }
+  } else r = pedestrians.punch(p, dmg, d, v, "me");
+  if (r && r.ko) {
+    W2.kos = (W2.kos || 0) + 1;
+    police.crime("ped");
+    hudMsg(["K.O.!", "OUT COLD!", "GOODNIGHT!", "INTO ORBIT!"][Math.random() * 4 | 0], 1100);
+  }
+  return r;
+}
+/* somebody hits me. In VR, holding a hand up in front of your face blocks it */
+function fistHurt(dmg, x, z) {
+  if (!foot || paused || W2.downT > 0) return;
+  let blocked = false;
+  if (vr.presenting) {
+    camera.getWorldPosition(_fpA);
+    const dx = x - _fpA.x, dz = z - _fpA.z, l = Math.hypot(dx, dz) || 1;
+    for (const h of vr.hands) {
+      if (!h.src) continue;
+      vr.palmPos(h, _fpB).sub(_fpA);
+      const f = (_fpB.x * dx + _fpB.z * dz) / l;
+      if (f > 0.12 && f < 0.6 && _fpB.y > -0.32 && _fpB.y < 0.28 && Math.abs(_fpB.x * dz - _fpB.z * dx) / l < 0.3) blocked = true;
+    }
+  }
+  try {
+    Audio2.body && Audio2.body("punch", blocked ? 0.6 : 1.1);
+  } catch {
+  }
+  if (blocked) {
+    try {
+      vr.pulse(0.7, 90);
+    } catch {
+    }
+    hudMsg("BLOCKED!", 700);
+    return;
+  }
+  meHurt(dmg);
+  if (vr.presenting) try {
+    vr.pulse(0.9, 140);
+  } catch {
+  }
+  else {
+    camShake = Math.max(camShake, 0.24);
+    const l = Math.hypot(foot.x - x, foot.z - z) || 1;
+    foot.kvx = (foot.kvx || 0) + (foot.x - x) / l * 2;
+    foot.kvz = (foot.kvz || 0) + (foot.z - z) / l * 2;
+  }
+}
+var _fpA = new THREE76.Vector3();
+var _fpB = new THREE76.Vector3();
+var _fpC = new THREE76.Vector3();
+var fpPrev = [null, null];
+/* nearest the line a-b gets to an upright person at (x, z) between y0 and y1 */
+function segBody(a, b, x, z, y0, y1) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, k = l2 > 1e-8 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)) : 0, y = a.y + (b.y - a.y) * k;
+  return Math.hypot(a.x + dx * k - x, a.z + dz * k - z, y < y0 ? y0 - y : y > y1 ? y - y1 : 0);
+}
+var FIST_NPC = /^(deer|bird|squirrel|guard|teller|denp)$/;
+/* VR: watch how fast each hand's moving (compared with your head, so walking doesn't count) and what it goes through */
+function vrPunchStep(dt) {
+  if (!foot || !vr.presenting || paused || mode !== "world" || !(dt > 0) || foot.down > 0 || W2.sitP || W2.swingP || W2.flight) {
+    fpPrev[0] = fpPrev[1] = null;
+    return;
+  }
+  camera.getWorldPosition(_fpA);
+  const turned = Math.abs(wrapA2(foot.yaw - (W2.fpYaw ?? foot.yaw))) > 0.02, jump = Math.hypot(foot.x - (W2.fpX ?? foot.x), foot.z - (W2.fpZ ?? foot.z)) > 0.6;
+  W2.fpYaw = foot.yaw;
+  W2.fpX = foot.x;
+  W2.fpZ = foot.z;
+  vr.hands.forEach((h, i) => {
+    if (!h.src || h.phone || h.knob || h.grabbed || turned || jump) {
+      fpPrev[i] = null;
+      return;
+    }
+    vr.palmPos(h, _fpB);
+    const rx = _fpB.x - _fpA.x, ry = _fpB.y - _fpA.y, rz = _fpB.z - _fpA.z, P = fpPrev[i];
+    if (!P) {
+      fpPrev[i] = { rx, ry, rz, v: [0, 0, 0], at: _fpB.clone(), cd: 0, hot: true, swT: 0 };
+      return;
+    }
+    const k = Math.min(1, dt * 38);
+    for (const [q, n] of [[0, (rx - P.rx) / dt], [1, (ry - P.ry) / dt], [2, (rz - P.rz) / dt]]) P.v[q] += (Math.max(-16, Math.min(16, n)) - P.v[q]) * k;
+    const v = Math.hypot(...P.v), side = h.src.handedness;
+    P.cd -= dt;
+    P.swT -= dt;
+    if (v < 1.3) P.hot = true;
+    if (v > 3.6 && P.hot && P.swT <= 0) {
+      P.swT = 0.45;
+      try {
+        Audio2.body && Audio2.body("swing", Math.min(1.6, v / 4));
+      } catch {
+      }
+    }
+    if (v > 1.9 && P.hot && P.cd <= 0) {
+      /* reach a hand's length further on: the fist's in front of the palm */
+      _fpC.set(_fpB.x + P.v[0] / v * 0.12, _fpB.y + P.v[1] / v * 0.12, _fpB.z + P.v[2] / v * 0.12);
+      if (fistLand(P.at, _fpC, P.v, v, side)) {
+        P.cd = 0.3;
+        P.hot = false;
+      }
+    }
+    P.rx = rx;
+    P.ry = ry;
+    P.rz = rz;
+    P.at.copy(_fpB);
+  });
+}
+/* a tap 6, a proper punch 20, a haymaker 45 and up (people have 40) */
+var fistDmg = (v) => Math.round(Math.max(4, (v - 1.1) * 8) * (v > 5 ? 1.35 : 1));
+function fistLand(a, b, V, v, hand) {
+  const bat = footWeapon() && footWeapon().melee ? footWeapon() : null, dmg = fistDmg(v) * (bat && hand === "right" ? bat.mult : 1);
+  let best = null, bd = 0.36;
+  const air = airOf();
+  if (air && air.airport.life) {
+    for (const n of air.airport.life.ppl) {
+      const y = n.sp.position.y, d = segBody(a, b, n.x, n.z, y + 0.4, y + 1.8);
+      if (d < bd) {
+        bd = d;
+        best = { life: n };
+      }
+    }
+  } else if (!foot.room) {
+    for (const p of pedestrians.people || []) {
+      if (Math.abs(p.x - foot.x) > 3 || Math.abs(p.z - foot.z) > 3 || p.mat.opacity < 0.4) continue;
+      const d = segBody(a, b, p.x, p.z, p.y + 0.4, p.y + 1.85);
+      if (d < bd) {
+        bd = d;
+        best = { ped: p };
+      }
+    }
+  }
+  if (!best && wfx) for (const t2 of wfx.c.targets()) {
+    if (t2.id === "__me" || !(t2.id ? W2.remotes.get(t2.id)?.walker : FIST_NPC.test(t2.npc || ""))) continue;
+    const w2 = t2.id ? W2.remotes.get(t2.id).walker : null, x = w2 ? w2.x : t2.x, z = w2 ? w2.z : t2.z, y = w2 ? w2.y : t2.y;
+    if (Math.abs(x - foot.x) > 4 || Math.abs(z - foot.z) > 4) continue;
+    const small = t2.npc === "bird" || t2.npc === "squirrel", d = small ? segBody(a, b, x, z, y + 0.5, y + 0.9) - 0.1 : segBody(a, b, x, z, y + 0.3, y + 1.8) - (t2.npc === "deer" ? 0.5 : 0);
+    if (d < bd) {
+      bd = d;
+      best = { t: t2 };
+    }
+  }
+  if (!best) {
+    try {
+      if (v > 3 && !foot.room && mail && mail.shoot(b.x, b.y - 0.4, b.z)) {
+        hitFx(b.x, b.y, b.z, v, false, hand);
+        return true;
+      }
+    } catch {
+    }
+    return false;
+  }
+  let r = null;
+  if (best.ped) r = pedPunch(best.ped, dmg, V, v);
+  else if (best.life) r = lifePunch(air, best.life, dmg, V, v);
+  else try {
+    wfx.c.onHit(best.t.id, Math.min(60, dmg), "mg", best.t);
+  } catch {
+  }
+  hitFx(b.x, b.y, b.z, v, !!(r && r.ko), hand);
+  return true;
+}
+/* ---- shoppers, travellers and staff indoors can be hit too ---- */
+function lifePunch(p, n, dmg, V, v, quiet) {
+  const l = Math.hypot(V[0], V[2]) || 1, dx = V[0] / l, dz = V[2] / l, T3 = pedestrians.temper(n);
+  n.hp = (n.hp ?? 40) - dmg * (T3 === "tough" ? 0.85 : 1);
+  if (n.hp <= 0) {
+    const L = p.airport.life, i = L.ppl.indexOf(n);
+    if (i >= 0) L.ppl.splice(i, 1);
+    lifeFling(p, n, [dx * Math.min(22, 8 + v * 2.2), Math.min(9, 4.5 + v * 0.7), dz * Math.min(22, 8 + v * 2.2)]);
+    if (!quiet) {
+      if (net.active) net.worldSend("life", { r: p.key, ko: n.nid, v: [dx, v, dz].map((q) => +q.toFixed(2)) }, true);
+      police.crime("ped");
+      hudMsg(["K.O.!", "CLEAN-UP ON AISLE FIVE!", "OUT COLD!"][Math.random() * 3 | 0], 1200);
+    }
+    return { ko: true };
+  }
+  n.hits = (n.hits || 0) + 1;
+  n.stun = 0.4;
+  n.kx = dx * Math.min(4, 1 + v * 0.45);
+  n.kz = dz * Math.min(4, 1 + v * 0.45);
+  const run = T3 === "chicken" || T3 === "chill" && n.hits < 2 || T3 !== "hothead" && n.hp < 12;
+  n.fight = run ? null : { t: 0, cd: 0.5 };
+  if (run && !n.staff) {
+    n.path = [lifeExit(p, n)];
+    n.run = n.gone = true;
+    n.wait = 0;
+  }
+  n.scare = run ? 8 : 0;
+  pedestrians._say({ x: n.x, y: n.sp.position.y, z: n.z, sprite: null }, run ? T3 === "chill" ? "chill" : "chicken" : T3 === "chill" ? "tough" : T3);
+  return { ko: false };
+}
+/* off they go down the concourse: the same ragdoll as outside, kept in by the walls and landing on the room's floor */
+function lifeFling(p, n, v) {
+  const y = n.sp.position.y, look = n.sp.userData.pu && n.sp.userData.pu.look;
+  casNpcGone(n);
+  if (!look) return;
+  const keep = (x, z, r) => {
+    const o = { x: foot ? foot.x : 0, z: foot ? foot.z : 0 }, sh = p.shop, c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z;
+    let lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const ax = lx, az = lz;
+    lx = Math.max(sh.x - sh.w / 2 + r, Math.min(sh.x + sh.w / 2 - r, lx));
+    lz = Math.max(sh.z - sh.d / 2 + r, Math.min(sh.z + sh.d / 2 - r, lz));
+    for (const [wx, wz, ww, wd] of sh.walls || []) {
+      const ox = ww / 2 + r - Math.abs(lx - wx), oz = wd / 2 + r - Math.abs(lz - wz);
+      if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) lx += Math.sign(lx - wx || 1) * ox;
+      else lz += Math.sign(lz - wz || 1) * oz;
+    }
+    return Math.abs(lx - ax) + Math.abs(lz - az) < 1e-6 ? null : [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
+  };
+  try {
+    pedestrians._ragdoll({ x: n.x, y, z: n.z, look, dog: null }, { vx: v[0], vy: v[1], vz: v[2], toon: 1, floor: p.airport.y + 0.02, keep });
+  } catch (e) {
+    console.warn("[overpass] ragdoll indoors", e);
+  }
+}
+/* the way out for somebody indoors: the front door, or the escalator on an upstairs floor */
+function lifeExit(p, n) {
+  const S2 = p.airport.secs, sec = S2 ? lifeSec(p, n.x, n.z) : 0;
+  return airW(p, sec > 0 && S2[sec].esc ? S2[sec].esc : [0, -2.2]);
+}
+function lifeSec(p, x, z) {
+  const S2 = p.airport.secs;
+  if (!S2) return 0;
+  const lz = (x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw), i = S2.findIndex((q) => lz <= q.z0 + 0.01 && lz >= q.z1);
+  return Math.max(0, i);
+}
+/* true = this one's reeling or fighting this frame */
+function lifeFight(p, n, dt, y) {
+  const pu = n.sp.userData.pu, mood = (k) => {
+    if (n.T && n.sp.material.map !== n.T[k]) {
+      n.sp.material.map = n.T[k];
+      n.sp.material.needsUpdate = true;
+    }
+  };
+  if (n.stun > 0) {
+    n.stun -= dt;
+    n.x += n.kx * dt;
+    n.z += n.kz * dt;
+    n.kx *= Math.exp(-dt * 5);
+    n.kz *= Math.exp(-dt * 5);
+    mood("panic");
+    n.sp.position.set(n.x, y, n.z);
+    return true;
+  }
+  if (n.scare > 0) {
+    n.scare -= dt;
+    mood(n.scare > 0 ? "panic" : "stand");
+    return false;
+  }
+  const F3 = n.fight;
+  if (!F3) return false;
+  F3.t += dt;
+  F3.cd -= dt;
+  const dx = foot ? foot.x - n.x : 0, dz = foot ? foot.z - n.z : 0, d = Math.hypot(dx, dz);
+  if (!foot || foot.down > 0 || d > 14 || F3.t > 20) {
+    n.fight = null;
+    mood("stand");
+    n.wait = 2;
+    return false;
+  }
+  mood("angry");
+  if (pu) pu.face = Math.atan2(dx, dz);
+  if (d > 1.05) {
+    const st = Math.min(d - 0.95, 3.4 * dt);
+    n.x += dx / d * st;
+    n.z += dz / d * st;
+  } else if (F3.cd <= 0) {
+    F3.cd = 0.9 + Math.random() * 0.7;
+    n.lunge = 0.16;
+    fistHurt(6 + Math.random() * 5 | 0, n.x, n.z);
+  }
+  if (n.lunge > 0) n.lunge -= dt;
+  const q = n.lunge > 0 ? 0.22 : 0;
+  n.sp.position.set(n.x + dx / (d || 1) * q, y, n.z + dz / (d || 1) * q);
+  return true;
+}
+/* ---- the same shoppers for everyone in the room: whoever's number comes first looks after them, the others watch ---- */
+function lifeNet(dt) {
+  const p = airOf(), L = p && p.airport.life;
+  if (!L) return;
+  const sec = p.airport.secs ? lifeSec(p, foot.x, foot.z) : 0, rk = p.key + "#" + sec;
+  let boss = net.active ? net.myId : "", with2 = false;
+  if (net.active) for (const [id, pl] of net.players) {
+    const R5 = pl.rm ? pl.rm.split("|") : null;
+    if (!R5 || R5[0] !== p.key || p.airport.secs && Math.max(0, p.airport.secs.findIndex((q) => +R5[3] <= q.z0 && +R5[3] >= q.z1)) !== sec) continue;
+    with2 = true;
+    if (id < boss) boss = id;
+  }
+  L.net = with2 && boss !== net.myId && performance.now() - (L.inAt || -1e9) < 4e3;
+  if (!with2 || boss !== net.myId || (L.sendT = (L.sendT || 0) - dt) > 0) return;
+  L.sendT = 0.25;
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  net.worldSend("life", { r: rk, l: L.ppl.filter((n) => !n.staff).slice(0, 24).map((n) => {
+    const dx = n.x - p.x, dz = n.z - p.z;
+    return [n.nid, n.seed, +(dx * c - dz * s).toFixed(2), +(dx * s + dz * c).toFixed(2)];
+  }) });
+}
+function lifeIn(d) {
+  const p = airOf(), L = p && p.airport.life;
+  if (!L || d.r !== p.key && d.r !== p.key + "#" + (p.airport.secs ? lifeSec(p, foot.x, foot.z) : 0)) return;
+  if (Number.isFinite(d.ko)) {
+    const n = L.ppl.find((q) => q.nid === d.ko), v = cleanV3(d.v);
+    (L.gone = L.gone || /* @__PURE__ */ new Set()).add(d.ko);
+    if (n && v) {
+      n.hp = 0;
+      lifePunch(p, n, 1, [v[0], 0, v[2]], Math.min(9, Math.abs(v[1])), true);
+    }
+    return;
+  }
+  if (!Array.isArray(d.l)) return;
+  L.inAt = performance.now();
+  if (!L.net) return;
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of d.l.slice(0, 24)) {
+    if (!Array.isArray(e) || !e.every(Number.isFinite) || L.gone && L.gone.has(e[0])) continue;
+    seen.add(e[0]);
+    const [x, z] = airW(p, [e[2], e[3]]);
+    let n = L.ppl.find((q) => q.nid === e[0]);
+    if (!n) {
+      const o = ownerSprite(e[1] | 0);
+      if (!o) continue;
+      n = { sp: o.sp, T: o.T, nid: e[0], seed: e[1] | 0, x, z, path: [], wait: 1e9 };
+      L.ppl.push(n);
+    }
+    n.tx = x;
+    n.tz = z;
+  }
+  for (let i = L.ppl.length - 1; i >= 0; i--) if (!L.ppl[i].staff && !seen.has(L.ppl[i].nid)) {
+    casNpcGone(L.ppl[i]);
+    L.ppl.splice(i, 1);
+  }
+}
+/* ---- host: people close to a friend 8 times a second (everybody else is in the slower list), animals 5 times ---- */
+function hostLiveSend(dt) {
+  if (net.role !== "host" || mode !== "world" || !W2.remotes.size || W2.mpMap) return;
+  const P = [];
+  for (const [, r] of W2.remotes) P.push(r.walker ? r.walker : r);
+  const near = (x, z, R5) => P.some((q) => Math.abs(q.x - x) < R5 && Math.abs(q.z - z) < R5), ll = (x, z) => {
+    const [la, lo] = world.unproj(x, z);
+    return [q6(la), q6(lo)];
+  };
+  if ((W2.pedT = (W2.pedT || 0) - dt) <= 0) {
+    W2.pedT = 0.12;
+    const l = [];
+    for (const e of pedestrians.snapshot ? pedestrians.snapshot() : []) if (l.length < 40 && near(e[2], e[3], 70)) l.push([e[0], e[1], ...ll(e[2], e[3]), q2(e[4]), q2(e[5]), e[6], e[7]]);
+    if (l.length) net.worldSend("peds", { l });
+  }
+  if ((W2.aniT = (W2.aniT || 0) - dt) <= 0) {
+    W2.aniT = 0.2;
+    const l = [];
+    for (const S2 of [deer, birds, squirrels]) if (S2 && S2.snap) for (const e of S2.snap()) if (l.length < 40 && near(e[3], e[4], 420)) {
+      const [la, lo] = ll(e[3], e[4]);
+      l.push([e[0], e[1], e[2], la, lo, ...e.slice(5).map((q) => q2(q))]);
+    }
+    net.worldSend("ani", { t: birds ? +birds.t.toFixed(2) : 0, l });
+  }
+}
+/* guest: while I'm sharing the host's world its animals are mine too; on my own again, I get my own back */
+function aniNetStep() {
+  const on = net.role === "guest" && !!W2.mirror && performance.now() - (W2.aniAt || -1e9) < 4e3;
+  for (const S2 of [deer, birds, squirrels]) if (S2 && S2.setNet) S2.setNet(on);
+}
+function worldMsg(k, d, from) {
+  if (mode !== "world") return;
+  if (k === "life") return lifeIn(d);
+  if (net.role !== "guest") return;
+  if (k === "rooms" || k === "spots") return hostPlaces(k, d);
+  if (!W2.mirror && k !== "ani") return;
+  if (k === "rag" && Number.isFinite(d.i)) {
+    pedestrians.fling(d.i, cleanV3(d.v));
+    if (W2.mirrorPeds) W2.mirrorPeds = W2.mirrorPeds.filter((e) => e[0] !== d.i);
+  } else if (k === "peds" && Array.isArray(d.l)) {
+    const L = W2.mirrorPeds || (W2.mirrorPeds = []);
+    for (const e of d.l.slice(0, 40)) {
+      if (!Array.isArray(e) || e.length < 8 || !e.every(Number.isFinite)) continue;
+      const [x, z] = world.proj(e[2], e[3]), q = [e[0], e[1] | 0, x, z, e[4], Math.max(0, Math.min(6, e[5])), e[6] | 0, e[7] | 0], i = L.findIndex((o) => o[0] === e[0]);
+      q._new = true;
+      if (i < 0) L.push(q);
+      else L[i] = q;
+    }
+  } else if (k === "ani" && Array.isArray(d.l)) {
+    W2.aniAt = performance.now();
+    if (!W2.mirror) return;
+    aniNetStep();
+    const B2 = [[], [], []];
+    for (const e of d.l.slice(0, 40)) {
+      if (!Array.isArray(e) || e.length < 9 || !e.every(Number.isFinite) || !B2[e[0]]) continue;
+      const [x, z] = world.proj(e[3], e[4]), q = e.slice();
+      q[3] = x;
+      q[4] = z;
+      B2[e[0]].push(q);
+    }
+    if (deer && deer.feed) deer.feed(B2[0]);
+    if (birds && birds.feed) birds.feed(B2[1].filter((e) => e.length >= 10), d.t);
+    if (squirrels && squirrels.feed) squirrels.feed(B2[2]);
+  }
+}
+/* I ran over / shot one of the host's animals: tell the host (and don't let the next update bring it back) */
+function aniKilled(k, id, i) {
+  const S2 = k === "deer" ? deer : k === "bird" ? birds : squirrels;
+  if (!S2 || !S2.net || id == null) return;
+  (S2.killed = S2.killed || /* @__PURE__ */ new Map()).set(k === "bird" ? id + ":" + i : id, performance.now());
+  net.npcEvent({ k: k === "squirrel" ? "sq" : k, id, c: i || 0 });
+}
+try {
+  pedestrians.gone = /* @__PURE__ */ new Map();
+  pedestrians.onMirrorKill = (id, v) => {
+    pedestrians.gone.set(id, performance.now());
+    net.npcEvent({ k: "ped", id, v: v ? v.map((q) => +q.toFixed(2)) : void 0 });
+  };
+  pedestrians.onGone = (p, v) => {
+    if (net.role === "host" && W2.remotes.size) net.worldSend("rag", { i: p.id, v: v ? v.map((q) => +q.toFixed(2)) : null }, true);
+  };
+  pedestrians.onSay = (p, txt, k) => {
+    toonPop(p.x, p.y + 2.15, p.z, txt, k);
+    if (p.sprite) W2.pops[W2.pops.length - 1].p = p;
+    if (k === "chicken") try {
+      Audio2.scream && Audio2.scream(p.design ? p.design.gender : "m", 0.5);
+    } catch {
+    }
+  };
+  pedestrians.onToon = (R5) => smokePuff(R5.x, R5.y, R5.z, 0, 0, "#f2f2f2");
+  pedestrians.onBonk = (R5) => {
+    toonPop(R5.x, R5.y + 0.5, R5.z, "BONK!", "pow");
+    try {
+      Audio2.thud && Audio2.thud(0.6);
+    } catch {
+    }
+  };
+  pedestrians.foePos = (id) => {
+    if (id === "me") return foot && !foot.room && !foot.tram ? { x: foot.x, y: foot.y, z: foot.z, down: foot.down > 0 || W2.downT > 0 } : null;
+    const r = W2.remotes.get(id);
+    return r && r.walker ? { x: r.walker.x, y: r.walker.y, z: r.walker.z } : null;
+  };
+  pedestrians.foeHit = (id, dmg, p) => {
+    if (id === "me") return fistHurt(dmg, p.x, p.z);
+    const [la, lo] = world.unproj(p.x, p.z);
+    net.sendTo(id, { k: "pnch", d: dmg, j: JSON.stringify([+la.toFixed(6), +lo.toFixed(6)]) });
+  };
+} catch {
+}
 BS("50 VR");
 var foot = null;
 var yHold = 0;
@@ -86556,6 +88230,7 @@ function yButton(v) {
     yHold += vrDt;
     if (yHold > 0.6 && !yDone) {
       yDone = true;
+      vr.recenterAt = performance.now() + 250;
       try {
         vr.pulse(0.5, 60);
       } catch {
@@ -86987,7 +88662,7 @@ function ownerSprite(seed2) {
     const T4 = {};
     for (const k of PZ) T4[k] = { k, dispose() {
     } };
-    const P = { d: d2, lx: 0, lz: 0, sp: 0, ph: Math.random() * 6, yaw: Math.random() * 6, face: null, gun: false, gone: false, first: true };
+    const P = { look, d: d2, lx: 0, lz: 0, sp: 0, ph: Math.random() * 6, yaw: Math.random() * 6, face: null, gun: false, gone: false, first: true };
     sp3.material = { map: T4.stand, rotation: 0, opacity: 1, transparent: false, needsUpdate: false, dispose() {
       P.gone = true;
       puppets.delete(sp3);
@@ -87310,6 +88985,10 @@ function footEnter(force, anim = !force) {
   if (foot.anim) return;
   const d = inBoat() ? 4 * hullDist(foot.x, foot.z, player.x, player.z, player.yaw, boatType()) / 3 : Math.hypot(foot.x - player.x, foot.z - player.z);
   if (inBoat() || foot.swim) anim = false;
+  if (!force && net.active) {
+    const fid = friendCarNear(), fr = fid && W2.remotes.get(fid);
+    if (fr && Math.hypot(fr.car.x - foot.x, fr.car.z - foot.z) < d - 0.3) return askRideFrom(fid);
+  }
   if (!force && d <= 4.5 && (player.mesh.userData.burnt || player.mesh.userData.fire)) {
     hudMsg(player.mesh.userData.fire ? "IT'S ON FIRE! GET AWAY FROM IT" : "IT'S BURNT OUT · CALL REX'S COLLISION ON YOUR PHONE", 2e3);
     return;
@@ -91284,7 +92963,7 @@ function roomTo(p, inside) {
   else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall" && p.dispo) hudMsg(`🍃 ${String(p.name || "DISPENSARY").toUpperCase()} · FLOWER, HASH, VAPES, EDIBLES · WALK UP TO A COUNTER`, 3e3);
   else if (inside && p.kind === "mall" && p.gb) hudMsg("GOODBUY · PHONES, COMPUTERS, TVS, GAMING, AUDIO · WALK UP TO A COUNTER", 3e3);
-  else if (inside && p.kind === "mall") hudMsg(`🛍️ ${String(p.name || "THE MALL").toUpperCase()} · SHOPS BOTH SIDES · FOOD COURT AT THE END`, 3e3);
+  else if (inside && p.kind === "mall") hudMsg(`🛍️ ${String(p.name || "THE MALL").toUpperCase()} · ${p.plan && p.plan.real ? p.plan.real + " REAL SHOPS" : "SHOPS BOTH SIDES"}${p.plan && p.plan.f.length > 1 ? ` · ${p.plan.f.length} FLOORS, ESCALATORS AHEAD` : ""} · THE BOARD ON YOUR LEFT LISTS THEM ALL`, 3e3);
   else if (inside && p.kind === "airport") hudMsg(`✈️ ${String(p.name || "THE AIRPORT").toUpperCase()} · CHECK-IN ON YOUR LEFT · SECURITY, SHOPS AND THE GATE BEYOND`, 3200);
   else if (inside) hudMsg(p.kind === "store32" ? s32Name(p).toUpperCase() + " · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
 }
@@ -93203,6 +94882,26 @@ function meleeLand(M2) {
   try {
     Audio2.body && Audio2.body(best ? M2.k === "kick" ? "kick" : "punch" : "swing", best ? 1 : 0.8);
   } catch {
+  }
+  if (best && best.npc === "ped" && pedestrians.punch) {
+    const v = M2.k === "kick" ? 5.2 : M2.k === "cross" ? 4 : 3.2, pr = best.ref, q = pedPunch(pr, M2.dmg * 1.25, [fx, 0, fz], v);
+    hitFx((pr.x + px) / 2, py + 0.15, (pr.z + pz) / 2, v, !!(q && q.ko));
+    return;
+  }
+  if (!best && airOf() && airOf().airport.life) {
+    let bn = null, b2 = r + 0.2;
+    for (const n of airOf().airport.life.ppl) {
+      const d = Math.hypot(n.x - px, n.z - pz);
+      if (d < b2) {
+        b2 = d;
+        bn = n;
+      }
+    }
+    if (bn) {
+      const v = M2.k === "kick" ? 5.2 : 3.6, q = lifePunch(airOf(), bn, M2.dmg * 1.25, [fx, 0, fz], v);
+      hitFx(bn.x, py + 0.15, bn.z, v, !!(q && q.ko));
+      return;
+    }
   }
   if (best) {
     try {
@@ -97235,6 +98934,54 @@ function walkerGround(x, z, fw, y) {
   }
   return groundAt(x, z, y == null ? void 0 : y + 0.7);
 }
+/* Where I am indoors, for everybody else: which room, and where in it. Rooms are matched by name, so a friend's shown at the same
+   counter as you even if the two phones put the building's door in slightly different places */
+var roomTag = (p) => p.kind + (p.gb ? ":gb" : p.dispo ? ":dispo" : p.gamazon ? ":gamazon" : p.arcade ? ":arcade" : p.bar ? ":bar" : p.jewel ? ":jewel" : p.hosp ? ":hosp" : p.lm ? ":lm" : "");
+function roomNet() {
+  const p = foot && foot.room;
+  if (!p || !p.shop) return "";
+  let x = foot.x, z = foot.z;
+  if (vr.presenting) {
+    camera.getWorldPosition(_pv);
+    x = _pv.x;
+    z = _pv.z;
+  }
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z;
+  return [String(p.key).slice(0, 60), roomTag(p), (dx * c - dz * s).toFixed(2), (dx * s + dz * c).toFixed(2), p.yaw.toFixed(3)].join("|");
+}
+function roomPlace(pl, fw) {
+  if (!pl || !pl.rm) return null;
+  let R5 = pl._rm;
+  if (!R5 || R5.s !== pl.rm) {
+    const a = pl.rm.split("|"), lx = +a[2], lz = +a[3], yw = +a[4];
+    R5 = pl._rm = { s: pl.rm, key: a[0], tag: a[1], lx, lz, yw, ok: [lx, lz, yw].every((v) => Number.isFinite(v) && Math.abs(v) < 900) };
+  }
+  if (!R5.ok) return null;
+  let p = pl._rmP;
+  if (!p || pl._rmK !== R5.key || !world.pois.includes(p)) {
+    p = null;
+    const at = fw ? projLL(fw[0], fw[1]) : null;
+    let bd = R5.tag === "mall" ? 700 : 140;
+    for (const q of world.pois) {
+      if (!q.shop || !q.shop.room) continue;
+      if (q.key === R5.key) {
+        p = q;
+        break;
+      }
+      if (!at || roomTag(q) !== R5.tag) continue;
+      const d = Math.hypot(q.x - at[0], q.z - at[1]);
+      if (d < bd) {
+        bd = d;
+        p = q;
+      }
+    }
+    pl._rmP = p;
+    pl._rmK = R5.key;
+  }
+  if (!p) return null;
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  return { p, x: p.x + R5.lx * c + R5.lz * s, z: p.z - R5.lx * s + R5.lz * c, y: p.shop.y, dy: p.yaw - R5.yw };
+}
 var _defLook = null;
 var DEF_LOOK = () => _defLook || (_defLook = defaultDriver("m"));
 function walkerStep(r, id, look, vp, fw, dt) {
@@ -97249,7 +98996,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     }
     return;
   }
-  const sig = JSON.stringify(look);
+  const sig = JSON.stringify(look), RP = roomPlace(net.players.get(id), fw), gnd = (x, z, f2, y) => RP ? RP.y : walkerGround(x, z, f2, y);
   if (!r.walker || r.walker.sig !== sig) {
     if (r.walker) {
       scene.remove(r.walker.d.g);
@@ -97264,10 +99011,10 @@ function walkerStep(r, id, look, vp, fw, dt) {
       if (o.isMesh) o.castShadow = true;
     });
     scene.add(d2.g);
-    const [x, z] = projLL(fw[0], fw[1]);
-    r.walker = { d: d2, sig, x, z, y: walkerGround(x, z, fw, null), h: vp[1], ph: 0, sp: 0, st: {} };
+    const [x, z] = RP ? [RP.x, RP.z] : projLL(fw[0], fw[1]);
+    r.walker = { d: d2, sig, x, z, y: gnd(x, z, fw, null), h: vp[1] + (RP ? RP.dy : 0), ph: 0, sp: 0, st: {} };
   }
-  const W22 = r.walker, d = W22.d, [tx2, tz] = projLL(fw[0], fw[1]), k = 1 - Math.exp(-dt * 8);
+  const W22 = r.walker, d = W22.d, [tx2, tz] = RP ? [RP.x, RP.z] : projLL(fw[0], fw[1]), k = 1 - Math.exp(-dt * 8);
   const tc = fw.length >= 9 && fw[4] > 0 && (net.role === "host" || trains.mirror) ? (() => {
     const tr = trains.find(fw[4] | 0), c = tr && tr.cars[fw[5] | 0];
     return c && tramOf(c) ? c : null;
@@ -97291,7 +99038,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   } else {
     if (W22.tram) {
       W22.tram = null;
-      const gy2 = walkerGround(tx2, tz, fw, null);
+      const gy2 = gnd(tx2, tz, fw, null);
       W22.x = tx2;
       W22.z = tz;
       if (Number.isFinite(gy2)) W22.y = gy2;
@@ -97307,8 +99054,8 @@ function walkerStep(r, id, look, vp, fw, dt) {
     const v = Math.hypot(W22.x - ox, W22.z - oz) / Math.max(1e-3, dt);
     W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
     W22.ph += W22.sp * dt * 3.2;
-    W22.h += wrapA2(vp[1] - W22.h) * k;
-    const gy = walkerGround(W22.x, W22.z, fw, W22.y);
+    W22.h += wrapA2(vp[1] + (RP ? RP.dy : 0) - W22.h) * k;
+    const gy = gnd(W22.x, W22.z, fw, W22.y);
     if (Number.isFinite(gy)) {
       if (Math.abs(gy - W22.y) > 8) W22.y = gy;
       else W22.y += (gy - W22.y) * Math.min(1, dt * 10);
@@ -97611,6 +99358,11 @@ function readVR() {
   const ck = cockpit && cockpit.group.visible ? cockpit : null;
   const v = vr.update(vrDt, ck ? ck.base : null, ck ? ck.cfg.wheel.style : "round", ck ? ck.cfg.wheel.R : 0.18, ck ? ck.maxRot : 1);
   yButton(v);
+  try {
+    vrPunchStep(vrDt);
+  } catch (e) {
+    if (!W2.fistErr) console.warn("[overpass] vr fists", W2.fistErr = e);
+  }
   if (foot) {
     footStep(vrDt, v);
     if (v.fuel && mode === "world") shopOpen();
@@ -100024,12 +101776,35 @@ net.onEvent = (type, data) => {
     Audio2.chime(9);
     return;
   }
+  if (type === "world") {
+    try {
+      worldMsg(data.k, data.d, data.from);
+    } catch (e) {
+      console.warn("[overpass] world sync", data.k, e);
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "pnch") {
+    try {
+      const [la, lo] = JSON.parse(data.m.j || "[]"), [x, z] = world.proj(+la || 0, +lo || 0);
+      fistHurt(Math.max(1, Math.min(20, data.m.d)), x, z);
+    } catch {
+    }
+    return;
+  }
   if (type === "npcev") {
     try {
       if (data.k === "car") {
         const a = W2.traffic.find((t2) => t2.nid === data.id);
         if (a) npcHit(a, data.c);
-      } else if (data.k === "ped") pedestrians.kill && pedestrians.kill(data.id);
+      } else if (data.k === "ped") {
+        if (pedestrians.kill(data.id, data.v)) net.worldSend("rag", { i: data.id, v: data.v }, true);
+      } else if (data.k === "hit") {
+        const p = pedestrians.people.find((q) => q.id === data.id), v = data.v;
+        if (p && v) pedestrians.punch(p, data.c, v, Math.hypot(v[0], v[2]), data.from);
+      } else if (data.k === "deer") deer && deer.kill(data.id, data.v);
+      else if (data.k === "bird") birds && birds.kill(data.id, data.c | 0);
+      else if (data.k === "sq") squirrels && squirrels.kill(data.id);
     } catch {
     }
     return;
@@ -102488,6 +104263,158 @@ function updateHud(dt) {
     if (st.className !== sc2) st.className = sc2;
   }
 }
+/* ---------- walk-in places are the same for everyone: the host's are sent round, and a friend's game puts its own right ---------- */
+var placeT = 0, roomsT = 0, roomsSent = /* @__PURE__ */ new Map(), applyT = 0;
+world.roomBusy = (p) => !!(foot && foot.room === p) || [...net.players.values()].some((q) => q.rm && q.rm.split("|")[0] === p.key);
+/* the room I'm standing in was swapped for the host's: same spot in the new one (or out of the door if it's gone) */
+world.onRoomSwap = (old, nw) => {
+  if (old.airport && old.airport.life) {
+    for (const n of old.airport.life.ppl) casNpcGone(n);
+    old.airport.life = null;
+  }
+  if (!foot || foot.room !== old || old === nw) return;
+  if (!nw) {
+    const [x, z] = shopW(old, old.shop.doorOut[0], old.shop.doorOut[1] + 1.2);
+    foot.room = null;
+    foot.x = x;
+    foot.z = z;
+    foot.y = old.shop.doorY;
+  } else {
+    const c = Math.cos(old.yaw), s = Math.sin(old.yaw), dx = foot.x - old.x, dz = foot.z - old.z, d = nw.yaw - old.yaw;
+    foot.room = nw;
+    [foot.x, foot.z] = shopW(nw, dx * c - dz * s, dx * s + dz * c);
+    foot.y = nw.shop.y;
+    foot.yaw += d;
+    foot.body += d;
+    if (foot.dir != null) foot.dir += d;
+    footCam.yaw += d;
+    roomClamp();
+  }
+  W2.snapCam = true;
+  vr.recenterAt = performance.now() + 30;
+};
+function placesStep(dt) {
+  if (mode !== "world" || W2.mpMap || world.mw) return;
+  const at = foot || player;
+  if ((placeT -= dt) <= 0) {
+    placeT = 1.1;
+    try {
+      world.mallTick(at.x, at.z);
+    } catch (e) {
+      if (!W2.mallErr) console.warn("[overpass] malls", W2.mallErr = e);
+    }
+  }
+  if (net.role === "host" && W2.remotes.size && (roomsT -= dt) <= 0) {
+    roomsT = 0.35;
+    /* the ones nobody's been told about first, nearest to a friend first; then round and round in case one got lost */
+    const R5 = [...W2.remotes.values()].map((r) => r.walker || r), ids = [...W2.remotes.keys()].sort().join();
+    let best = null, bs = 1e18;
+    for (const p of world.pois) {
+      if (p.kind !== "mall" || !p.poly) continue;
+      const d = Math.min(...R5.map((q) => Math.hypot(q.x - p.x, q.z - p.z)));
+      if (d > 2500) continue;
+      const S2 = roomsSent.get(p.key), v = p.x.toFixed(1) + p.z.toFixed(1) + p.yaw.toFixed(2) + (p.plan ? p.plan.real + "/" + p.plan.f.length : "") + (p.casKey || "") + ids, sc = !S2 || S2.v !== v ? d - 1e9 : S2.t;
+      if (S2 && S2.v === v && performance.now() - S2.t < 12e3) continue;
+      if (sc < bs) {
+        bs = sc;
+        best = [p, v];
+      }
+    }
+    if (best) {
+      roomsSent.set(best[0].key, { v: best[1], t: performance.now() });
+      net.worldSend("rooms", world.roomSpec(best[0]), bs < -1e8);
+    }
+  }
+  if (net.role === "guest" && world.hostRooms && (applyT -= dt) <= 0) {
+    applyT = 1.5;
+    for (const h of world.hostRooms.values()) {
+      const [x, z] = world.proj(h.la, h.lo);
+      if (Math.hypot(x - at.x, z - at.z) > 2500) continue;
+      const p = world.pois.find((q) => q.key === h.key);
+      if (h.ok && p && p.hostSig === h.sig) continue;
+      const was = h.tries;
+      try {
+        world.hostRoomApply(h);
+      } catch (e) {
+        h.tries++;
+        console.warn("[overpass] host's place", h.key, e);
+      }
+      /* one building job at a time (the ones whose bit of map isn't loaded yet don't hold up the rest) */
+      if (h.tries !== was) break;
+    }
+  } else if (net.role !== "guest" && world.hostRooms) world.hostRooms = null;
+}
+function hostPlaces(k, d) {
+  if (k !== "rooms") return;
+  const h = world.hostRoomIn(d);
+  if (h && !h.ok) applyT = Math.min(applyT, 0.1);
+}
+/* only the floor you're on is drawn */
+function mallFloorStep() {
+  const p = foot && foot.room, I = p && p.mallI;
+  if (!I || !I.secG || I.secG.length < 2) return;
+  const n = p.airport.secs ? lifeSec(p, foot.x, foot.z) : 0;
+  if (I.secN === n) return;
+  I.secN = n;
+  I.secG.forEach((g, i) => g.visible = i === n);
+}
+/* up and down the escalators */
+function mallFloorGo(p, to) {
+  const S2 = p.airport.secs, q = S2[to];
+  if (!q) return false;
+  fadeSwap(() => {
+    if (!foot || foot.room !== p) return;
+    [foot.x, foot.z] = airW(p, [0, q.esc[1] + 0.6]);
+    foot.body = foot.yaw = p.yaw;
+    foot.dir = foot.body;
+    foot.sp = 0;
+    footCam.yaw = foot.body;
+    W2.snapCam = true;
+    vr.recenterAt = performance.now() + 30;
+    mallFloorStep();
+  });
+  try {
+    Audio2.chime(to ? 7 : 5);
+  } catch {
+  }
+  hudMsg("🛗 " + q.t.toUpperCase(), 1500);
+  return true;
+}
+function mallFloorAct(p) {
+  const S2 = p.airport.secs;
+  if (!S2) return null;
+  const n = lifeSec(p, foot.x, foot.z), [x, z] = airW(p, S2[n].esc);
+  if (Math.hypot(foot.x - x, foot.z - z) > 2.1) return null;
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = (foot.x - p.x) * c - (foot.z - p.z) * s, up = S2.findIndex((q) => q.o === S2[n].o + 1), down = S2.findIndex((q) => q.o === S2[n].o - 1), to = up >= 0 && (down < 0 || lx > 0) ? up : down;
+  if (to < 0) return null;
+  return { ic: to === up ? "⬆️" : "⬇️", label: "Escalator to " + S2[to].t, go: () => mallFloorGo(p, to) };
+}
+/* a tap on the map's list of shops isn't needed to know who works where: staff appear at the counters near you */
+function mallStaff(p, A, y, dt) {
+  const L = A.life;
+  if ((L.stT = (L.stT || 0) - dt) > 0) return;
+  L.stT = 0.5;
+  const n = A.secs ? lifeSec(p, foot.x, foot.z) : 0;
+  A.shops.forEach((S2, i) => {
+    if (S2.robot) return;
+    const nid = -(i + 1), [x, z] = airW(p, S2.clerk), d = (S2.sec || 0) === n || !A.secs ? Math.hypot(x - foot.x, z - foot.z) : 1e9, k = L.ppl.findIndex((q) => q.nid === nid);
+    if (k < 0 && d < 34 && !(L.gone && L.gone.has(nid))) {
+      const sd = nameHash(p.key + "#" + i) % 1e9 | 0, o = ownerSprite(sd);
+      if (!o) return;
+      o.sp.position.set(x, y, z);
+      const f = p.yaw + S2.face;
+      if (o.sp.userData.pu) Object.assign(o.sp.userData.pu, { face: f, yaw: f, first: true });
+      L.ppl.push({ nid, seed: sd, sp: o.sp, T: o.T, staff: true, face: f, x, z, path: [] });
+    } else if (k >= 0 && d > 46 && !L.ppl[k].fight) {
+      casNpcGone(L.ppl[k]);
+      L.ppl.splice(k, 1);
+    }
+  });
+  if (A.secs && !L.net) for (let i = L.ppl.length - 1; i >= 0; i--) if (!L.ppl[i].staff && lifeSec(p, L.ppl[i].x, L.ppl[i].z) !== n) {
+    casNpcGone(L.ppl[i]);
+    L.ppl.splice(i, 1);
+  }
+}
 BS("92 main loop");
 var last = performance.now();
 var t = 0;
@@ -102826,6 +104753,11 @@ function frame(now) {
     try {
       hostNpcSend(dt);
       guestNpcStep(dt);
+      hostLiveSend(dt);
+      aniNetStep();
+      lifeNet(dt);
+      popStep(dt);
+      placesStep(dt);
     } catch (e) {
       if (!W2.npcErr) {
         W2.npcErr = 1;
@@ -103356,7 +105288,7 @@ function frame(now) {
     net.inv = S.infHealth;
     if (net.active && !W2.spawning) {
       const [la, lo] = world.unproj(player.x, player.z);
-      net.tick(dt, { ...ride.netState(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, ...stuntNet(), hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
+      net.tick(dt, { ...ride.netState(), rm: roomNet(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, ...stuntNet(), hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
     }
     sendT += dt;
     if (sendT > 1) {
@@ -103801,8 +105733,11 @@ function frame(now) {
       }
     }
     try {
-      const dh = deer && deer.update(live ? dt : 0, player, mode === "world" && !W2.spawning && !player.fly, camera);
-      if (dh) deerHit(dh);
+      const aniP = ride?.riding ? { x: player.x, z: player.z, yaw: player.yaw, y: 1e4, vx: 0, vz: 0 } : player, dh = deer && deer.update(live ? dt : 0, aniP, mode === "world" && !W2.spawning && !player.fly, camera);
+      if (dh) {
+        deerHit(dh);
+        aniKilled("deer", dh.id);
+      }
     } catch (e) {
       if (!W2.deerFail) {
         W2.deerFail = true;
@@ -103849,8 +105784,11 @@ function frame(now) {
     }
     PF.m("boats/planes");
     try {
-      const on = mode === "world" && !W2.spawning, bh = birds && birds.update(live ? dt : 0, player, on, camera);
-      if (bh) for (const h of bh) birdHit(h);
+      const on = mode === "world" && !W2.spawning, bh = birds && birds.update(live ? dt : 0, ride?.riding ? { x: player.x, z: player.z, yaw: player.yaw, y: 1e4, vx: 0, vz: 0 } : player, on, camera);
+      if (bh) for (const h of bh) {
+        birdHit(h);
+        aniKilled("bird", h.id, h.i);
+      }
     } catch (e) {
       if (!W2.birdFail) {
         W2.birdFail = true;
@@ -103884,8 +105822,11 @@ function frame(now) {
       }
     }
     try {
-      const on = mode === "world" && !W2.spawning && !player.fly && !W2.dive, sh = squirrels && squirrels.update(live ? dt : 0, player, on, camera);
-      if (sh) for (const h of sh) squirrelHit(h);
+      const on = mode === "world" && !W2.spawning && !player.fly && !W2.dive, sh = squirrels && squirrels.update(live ? dt : 0, ride?.riding ? { x: player.x, z: player.z, yaw: player.yaw, y: 1e4, vx: 0, vz: 0 } : player, on, camera);
+      if (sh) for (const h of sh) {
+        squirrelHit(h);
+        aniKilled("squirrel", h.id);
+      }
     } catch (e) {
       if (!W2.sqFail) {
         W2.sqFail = true;
@@ -105299,10 +107240,10 @@ var phoneApi = {
     if (R5.pax.has(id)) return { note: "Riding in your car", acts: [{ label: "Kick from car", act: "kick", col: "#c0392b", wide: true }] };
     if (R5.riding && R5.riding.id === id) return { note: "You're in their car", acts: [{ label: "Get out", act: "exit", col: "#c0392b" }] };
     if (R5.pending && R5.pending.to === id) return { note: "Waiting for an answer…", acts: [{ label: "Cancel", act: "cancel", col: "#555d70" }] };
-    if (R5.invites && R5.invites.some((q) => q.from === id)) return vr.presenting ? { note: "Invited you into their car · riding along works outside VR for now", acts: [{ label: "No thanks", act: "idec", col: "#555d70", wide: true }] } : { note: "Invited you into their car", acts: [{ label: "Hop in", act: "iacc" }, { label: "No thanks", act: "idec", col: "#555d70" }] };
+    if (R5.invites && R5.invites.some((q) => q.from === id)) return { note: "Invited you into their car", acts: [{ label: "Hop in", act: "iacc" }, { label: "No thanks", act: "idec", col: "#555d70" }] };
     if (R5.invited && R5.invited.has(id)) return { note: "Invite sent · they'll hop in if they say yes" };
     const inv = R5.canInvite && R5.canInvite(id) ? [{ label: "Invite to your passenger seat", act: "invite", wide: true }] : null;
-    if (vr.presenting) return inv ? { acts: inv } : { note: "Riding along works outside VR for now" };
+    
     if (R5.riding) return { note: "Get out of this car first" };
     if (R5.pax.size) return inv ? { note: "You have passengers", acts: inv } : { note: "You have passengers" };
     if (R5.pending) return { note: "Waiting on another request" };
@@ -111480,6 +113421,9 @@ var AIR_MENU = {
   gbaudio: [{ id: "gb_headph", name: "Studio Headphones", price: 450, kind: "gadget", gadget: true, icon: "🎧", desc: "Over-ear, closed back" }, { id: "gb_speaker", name: "Bluetooth Speaker", price: 160, kind: "gadget", gadget: true, icon: "🔈", desc: "Waterproof" }, { id: "gb_turntable", name: "Turntable", price: 380, kind: "gadget", gadget: true, icon: "🎶", desc: "For the vinyl" }, { id: "gb_karaoke", name: "Karaoke Mic", price: 80, kind: "gadget", gadget: true, icon: "🎤", desc: "Sing along in the car" }],
   gbcheck: [{ id: "gb_gift", name: "GoodBuy Gift Card", price: 250, kind: "gadget", gadget: true, icon: "💳", desc: "For someone special" }, { id: "gb_cable", name: "HDMI Cable", price: 35, kind: "gadget", gadget: true, icon: "🔗", desc: "Overpriced, like always" }, { id: "gb_warranty", name: "Protection Plan", price: 120, kind: "gadget", gadget: true, icon: "🛡️", desc: "Geek Squad covers it (they say)" }, { id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }, "soda", "chips"]
 };
+AIR_MENU.mcinema = ["soda", "chips", { id: "cin_pop", name: "Large Popcorn", price: 85, kind: "food", hp: 22, bites: 5, icon: "🍿", desc: "+22 health · more butter than corn" }, { id: "cin_nachos", name: "Cinema Nachos", price: 95, kind: "food", hp: 24, bites: 4, icon: "🧀", desc: "+24 health · loud" }, { id: "cin_poster", name: "Movie Poster", price: 30, kind: "gadget", gadget: true, icon: "🎬", desc: "For the wall at home" }];
+AIR_MENU.mgym = ["water", { id: "gym_shake", name: "Protein Shake", price: 90, kind: "drink", hp: 20, speed: 40, icon: "🥤", desc: "+20 health · a bit faster" }, { id: "gym_bar", name: "Protein Bar", price: 60, kind: "food", hp: 14, icon: "🍫", desc: "+14 health · chewy" }];
+AIR_MENU.mhome = [{ id: "mh_lamp", name: "Table Lamp", price: 80, kind: "gadget", gadget: true, icon: "💡", desc: "Needs a bulb, sold separately" }, { id: "mh_plant", name: "House Plant", price: 45, kind: "gadget", gadget: true, icon: "🪴", desc: "Hard to kill" }, { id: "mh_mug", name: "Nice Mug", price: 25, kind: "gadget", gadget: true, icon: "☕", desc: "Your new favourite" }, { id: "mh_candle", name: "Scented Candle", price: 35, kind: "gadget", gadget: true, icon: "🕯️", desc: "Smells like a candle shop" }];
 AIR_MENU.mjewel = [...AIR_MENU.jwgold, ...AIR_MENU.jwwatch];
 var AIR_ITEMS = Object.values(AIR_MENU).flat().filter((x, i, a) => typeof x === "object" && a.findIndex((y) => y && y.id === x.id) === i);
 ITEMS.push(...AIR_ITEMS.filter((x) => !ITEMS.some((m) => m.id === x.id)));
@@ -111506,6 +113450,10 @@ function airAct() {
     if (rb) return rb;
   }
   for (const k of A.checkin) if (near(k.stand, 1.8)) return { ic: "✈️", label: "Book a flight", go: vr.presenting ? vrGo : bookOpen };
+  {
+    const fa = mallFloorAct(p);
+    if (fa) return fa;
+  }
   for (const S2 of A.shops) if (near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "arcplay" ? "Play at the " : S2.id === "barbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
   /* in an arcade, any cabinet you walk up to */
   if (p.arcade && p.mallI && p.mallI.L.cabs) {
@@ -112094,9 +114042,12 @@ function airLife(dt) {
     const y = A.y + 0.07;
     if (!A.life) {
       A.life = { ppl: [], t: 0 };
-      const staff = [...A.checkin.slice(0, 4).map((k) => [k.clerk, 0]), ...A.shops.filter((S2) => !S2.robot).map((S2) => [S2.clerk, S2.face]), ...A.gate ? [[A.gate.clerk, 0]] : []];
+      let si = 0;
+      if (p.plan) mallStaff(p, A, y, 9);
+      const staff = p.plan ? [] : [...A.checkin.slice(0, 4).map((k) => [k.clerk, 0]), ...A.shops.filter((S2) => !S2.robot).map((S2) => [S2.clerk, S2.face]), ...A.gate ? [[A.gate.clerk, 0]] : []];
       for (const [q, f] of staff) {
-        const o = ownerSprite(Math.random() * 1e9 | 0);
+        /* the same people behind the counters on every phone */
+        const sd = nameHash(p.key + "#" + si++) % 1e9 | 0, o = ownerSprite(sd);
         if (!o) continue;
         const [x, z] = airW(p, q);
         o.sp.position.set(x, y, z);
@@ -112106,21 +114057,43 @@ function airLife(dt) {
           o.sp.userData.pu.yaw = face2;
           o.sp.userData.pu.first = true;
         }
-        A.life.ppl.push({ sp: o.sp, T: o.T, staff: true, face: face2, x, z, path: [] });
+        A.life.ppl.push({ nid: -si, seed: sd, sp: o.sp, T: o.T, staff: true, face: face2, x, z, path: [] });
       }
       for (let i = 0, nn = Math.min(12, A.spots.length * 2); i < nn; i++) airNpc(p, A, y, true);
     }
     const Lf = A.life;
     Lf.t -= dt;
+    if (p.plan) {
+      mallFloorStep();
+      mallStaff(p, A, y, dt);
+    }
+    if (Lf.net) {
+      /* a friend's phone is looking after the shoppers: walk them to where it says */
+      for (let i = Lf.ppl.length - 1; i >= 0; i--) {
+        const n = Lf.ppl[i];
+        if (n.stun > 0 || n.fight) {
+          lifeFight(p, n, dt, y);
+          continue;
+        }
+        if (n.staff || n.tx == null) continue;
+        const dx = n.tx - n.x, dz = n.tz - n.z, d = Math.hypot(dx, dz), k = d > 6 ? 1 : Math.min(1, dt * 5);
+        n.x += dx * k;
+        n.z += dz * k;
+        if (n.sp.userData.pu) n.sp.userData.pu.face = null;
+        n.sp.position.set(n.x, y, n.z);
+      }
+      continue;
+    }
     if (Lf.t <= 0) {
       Lf.t = 4 + Math.random() * 6;
       if (Lf.ppl.filter((n) => !n.staff).length < Math.min(16, A.spots.length * 2 + 2)) airNpc(p, A, y, false);
     }
     for (let i = Lf.ppl.length - 1; i >= 0; i--) {
       const n = Lf.ppl[i];
+      if ((n.stun > 0 || n.fight || n.scare > 0) && lifeFight(p, n, dt, y)) continue;
       if (n.staff) continue;
       if (n.path.length) {
-        const [tx2, tz] = n.path[0], dx = tx2 - n.x, dz = tz - n.z, d = Math.hypot(dx, dz), st = 1.2 * dt;
+        const [tx2, tz] = n.path[0], dx = tx2 - n.x, dz = tz - n.z, d = Math.hypot(dx, dz), st = (n.run ? 4.4 : 1.2) * dt;
         if (d <= st) {
           n.x = tx2;
           n.z = tz;
@@ -112177,7 +114150,7 @@ function airLife(dt) {
 function airSpot(p, A, self) {
   const taken = new Set();
   if (A.life) for (const m of A.life.ppl) if (m !== self && m.spotI != null) taken.add(m.spotI);
-  const free = A.spots.map((_, i) => i).filter((i) => !taken.has(i)), list = free.length ? free : A.spots.map((_, i) => i), i = list[Math.random() * list.length | 0];
+  const sN = A.secs && foot ? lifeSec(p, foot.x, foot.z) : 0, here = A.spots.map((_, i) => i).filter((i) => !A.secs || A.spots[i][1] <= A.secs[sN].z0 && A.spots[i][1] >= A.secs[sN].z1), free = here.filter((i) => !taken.has(i)), list = free.length ? free : here, i = list[Math.random() * list.length | 0];
   if (self) self.spotI = i;
   const q = A.spots[i], a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.6;
   return airW(p, [q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r]);
@@ -112194,21 +114167,29 @@ function airRoute(p, A, n) {
     n.path.push(airW(p, [gx, sec + 1.5]), airW(p, [gx, sec - 1.5]));
   }
   if (p.lmPL || p.hosp) n.path.push(...lmWay(p, [n.x, n.z], [tx2, tz]) || []);
+  if (p.plan) {
+    /* out of the shop into the corridor, along it, and in at the next door: not through the walls */
+    const lx = (v) => (v[0] - p.x) * Math.cos(p.yaw) - (v[1] - p.z) * Math.sin(p.yaw), x0 = lx([n.x, n.z]), x1 = lx([tx2, tz]);
+    if (Math.abs(x0) > 6.6) n.path.push(airW(p, [Math.sign(x0) * 5.4, a]));
+    if (Math.abs(x0) > 6.6 || Math.abs(x1) > 6.6 || Math.abs(a - b) > 14) n.path.push(airW(p, [(Math.sign(x1) || 1) * (Math.abs(x1) > 6.6 ? 5.4 : 2.6), b]));
+  }
   n.path.push([tx2, tz]);
   n.wait = 6 + Math.random() * 20;
   n.gone = Math.random() < 0.15;
   if (n.gone && p.hosp) n.path.push(...lmWay(p, [tx2, tz], airW(p, [0, -2.2])) || []);
-  if (n.gone) n.path.push(airW(p, [0, -2.2]));
+  if (n.gone && p.plan) n.path.push(airW(p, [2.6, b]));
+  if (n.gone) n.path.push(p.plan && foot ? lifeExit(p, n) : airW(p, [0, -2.2]));
 }
+var airNid = Math.floor(Math.random() * 9e5);
 function airNpc(p, A, y, already) {
-  const o = ownerSprite(Math.random() * 1e9 | 0);
+  const sd = Math.random() * 1e9 | 0, o = ownerSprite(sd);
   if (!o) return;
-  const n = { sp: o.sp, x: 0, z: 0, path: [], wait: 0 };
+  const n = { nid: airNid = airNid % 9e5 + 1 + Math.floor(Math.random() * 5), seed: sd, sp: o.sp, T: o.T, x: 0, z: 0, path: [], wait: 0 };
   if (already) {
     [n.x, n.z] = airSpot(p, A, n);
     n.wait = Math.random() * 15;
   } else {
-    [n.x, n.z] = airW(p, [0, -2.4]);
+    [n.x, n.z] = A.secs && foot ? lifeExit(p, foot) : airW(p, [0, -2.4]);
     airRoute(p, A, n);
     n.gone = false;
   }
@@ -112660,8 +114641,7 @@ function friendCarNear(r = 4.6) {
   for (const [id, R5] of W2.remotes) {
     const pl = net.players.get(id);
     if (!pl || !R5.car) continue;
-    const walking = !!(pl.vp && pl.vp[0] === 2 && pl.fw);
-    if (walking || pl.rd) continue;
+    if (pl.rd) continue;
     const d = Math.hypot(R5.car.x - foot.x, R5.car.z - foot.z);
     if (d < bd) {
       bd = d;
