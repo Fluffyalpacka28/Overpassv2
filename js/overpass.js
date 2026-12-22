@@ -13794,126 +13794,591 @@ function savePack(p) {
   } catch {
   }
 }
-function handGunModel(id) {
-  const M2 = mats8(), g = new THREE67.Group();
-  const box9 = (w2, h, d, m, x, y, z) => {
-    const o = new THREE67.Mesh(new THREE67.BoxGeometry(w2, h, d), m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-    return o;
+/* ---------- gun models: every weapon has its own parts (slides with serrations, magazines, rails, sights, stocks, belts, shells…).
+   The parts are baked together by material, so a detailed gun still draws in a handful of pieces ---------- */
+function gunParts(M2) {
+  const by = /* @__PURE__ */ new Map();
+  const add2 = (m, geo4, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    if (rz) geo4.rotateZ(rz);
+    if (rx) geo4.rotateX(rx);
+    if (ry) geo4.rotateY(ry);
+    geo4.translate(x, y, z);
+    if (!by.has(m)) by.set(m, []);
+    by.get(m).push(geo4);
   };
-  const cyl3 = (r, l, m, x, y, z, seg = 10) => {
-    const o = new THREE67.Mesh(new THREE67.CylinderGeometry(r, r, l, seg), m);
-    o.rotation.x = Math.PI / 2;
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-    return o;
-  };
-  if (id === "bat") {
-    const b = new THREE67.Mesh(new THREE67.CylinderGeometry(0.033, 0.014, 0.84, 12), M2.wood || (M2.wood = new THREE67.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })));
-    b.position.set(0, 0.36, 0.06);
-    b.rotation.x = 0.25;
-    b.castShadow = true;
-    g.add(b);
-  } else if (id === "pistol") {
-    box9(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
-    box9(0.03, 0.035, 0.17, M2.dark, 0, 0.025, 0.06);
-    cyl3(7e-3, 0.02, M2.hole, 0, 0.03, 0.15);
-  } else if (id === "smg") {
-    box9(0.03, 0.1, 0.035, M2.dark, 0, -0.04, 0);
-    box9(0.045, 0.06, 0.26, M2.dark, 0, 0.03, 0.07);
-    box9(0.025, 0.14, 0.03, M2.steel, 0, -0.06, 0.1);
-    cyl3(0.01, 0.08, M2.steel, 0, 0.04, 0.24);
-  } else if (id === "pump") {
-    box9(0.035, 0.08, 0.03, M2.dark, 0, -0.03, 0);
-    box9(0.045, 0.06, 0.3, M2.dark, 0, 0.02, 0.06);
-    cyl3(0.013, 0.5, M2.steel, 0, 0.035, 0.38);
-    cyl3(0.02, 0.14, M2.olive, 0, 5e-3, 0.32);
-    box9(0.04, 0.06, 0.24, M2.olive, 0, -0.01, -0.18);
-  } else if (id === "rifle") {
-    box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box9(0.045, 0.06, 0.4, M2.olive, 0, 0.02, 0.05);
-    cyl3(9e-3, 0.42, M2.steel, 0, 0.035, 0.45);
-    cyl3(0.022, 0.18, M2.dark, 0, 0.09, 0.08);
-    box9(0.04, 0.07, 0.26, M2.olive, 0, -5e-3, -0.22);
-  } else if (id === "uzi") {
-    box9(0.03, 0.12, 0.035, M2.dark, 0, -0.05, 0.02);
-    box9(0.04, 0.065, 0.22, M2.dark, 0, 0.03, 0.05);
-    cyl3(8e-3, 0.04, M2.steel, 0, 0.035, 0.18);
-    box9(0.012, 0.012, 0.18, M2.steel, 0, 0.065, 0.03);
-  } else if (id === "tec9") {
-    box9(0.028, 0.09, 0.032, M2.dark, 0, -0.04, -0.02);
-    box9(0.036, 0.055, 0.2, M2.dark, 0, 0.025, 0.05);
-    box9(0.022, 0.15, 0.03, M2.dark, 0, -0.06, 0.08);
-    cyl3(0.016, 0.12, M2.steel, 0, 0.03, 0.2);
-    for (let k = 0; k < 4; k++) box9(0.034, 6e-3, 0.012, M2.hole, 0, 0.047, 0.16 + k * 0.025);
-  } else if (id === "knife") {
-    box9(0.025, 0.1, 0.03, M2.dark, 0, -0.02, 0);
-    box9(6e-3, 0.03, 0.14, M2.steel, 0, 0.02, 0.08);
-  } else if (id === "machete") {
-    box9(0.028, 0.11, 0.032, M2.dark, 0, -0.02, 0);
-    box9(6e-3, 0.07, 0.46, M2.steel, 0, 0.03, 0.26);
-  } else if (id === "revolver" || id === "deagle") {
-    box9(0.03, 0.1, 0.035, id === "revolver" ? M2.wood || (M2.wood = new THREE67.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark, 0, -0.04, -0.01);
-    cyl3(0.022, 0.05, M2.steel, 0, 0.025, 0.04, 8);
-    box9(0.028, 0.03, 0.2, id === "revolver" ? M2.steel : M2.dark, 0, 0.035, 0.11);
-    cyl3(8e-3, 0.02, M2.hole, 0, 0.035, 0.21);
-  } else if (id === "sawnoff") {
-    box9(0.035, 0.09, 0.03, M2.wood || (M2.wood = new THREE67.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })), 0, -0.035, -0.02);
-    cyl3(0.013, 0.28, M2.steel, -0.012, 0.03, 0.15);
-    cyl3(0.013, 0.28, M2.steel, 0.012, 0.03, 0.15);
-  } else if (id === "auto12") {
-    box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box9(0.05, 0.07, 0.36, M2.dark, 0, 0.02, 0.06);
-    cyl3(0.04, 0.09, M2.dark, 0, -0.04, 0.12, 12);
-    cyl3(0.014, 0.3, M2.steel, 0, 0.04, 0.38);
-    box9(0.04, 0.06, 0.22, M2.dark, 0, -5e-3, -0.2);
-  } else if (id === "carbine" || id === "kalash") {
-    const m = id === "kalash" ? M2.wood || (M2.wood = new THREE67.MeshStandardMaterial({ color: "#b07a45", roughness: 0.6 })) : M2.dark;
-    box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box9(0.045, 0.065, 0.36, M2.dark, 0, 0.02, 0.06);
-    box9(0.03, 0.14, 0.04, M2.dark, 0, -0.06, 0.12).rotation.x = id === "kalash" ? -0.35 : 0;
-    cyl3(8e-3, 0.3, M2.steel, 0, 0.035, 0.38);
-    box9(0.04, 0.07, 0.24, m, 0, -5e-3, -0.2);
-    box9(0.04, 0.05, 0.16, m, 0, 5e-3, 0.24);
-  } else if (id === "lmg" || id === "minigun") {
-    if (id === "minigun") {
-      for (let k = 0; k < 6; k++) {
-        const a = k / 6 * Math.PI * 2;
-        cyl3(9e-3, 0.62, M2.steel, Math.cos(a) * 0.03, 0.06 + Math.sin(a) * 0.03, 0.42);
+  const K = {
+    /* box, tube along the barrel, upright tube, ring round the barrel, ball */
+    B: (w2, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => add2(m, new THREE67.BoxGeometry(w2, h, d), x, y, z, rx, ry, rz),
+    C: (r, l, m, x, y, z, seg = 12, r2 = r) => add2(m, new THREE67.CylinderGeometry(r2, r, l, seg), x, y, z, Math.PI / 2),
+    V: (r, h, m, x, y, z, seg = 12, rx = 0, rz = 0) => add2(m, new THREE67.CylinderGeometry(r, r, h, seg), x, y, z, rx, 0, rz),
+    X: (r, w2, m, x, y, z, seg = 10) => add2(m, new THREE67.CylinderGeometry(r, r, w2, seg), x, y, z, 0, 0, Math.PI / 2),
+    O: (r, t2, m, x, y, z, seg = 18, side = false, arc = Math.PI * 2, rx = 0) => add2(m, new THREE67.TorusGeometry(r, t2, 6, seg, arc), x, y, z, rx, side ? Math.PI / 2 : 0),
+    S: (r, m, x, y, z) => add2(m, new THREE67.SphereGeometry(r, 10, 8), x, y, z),
+    K: (r, l, m, x, y, z, seg = 14) => add2(m, new THREE67.ConeGeometry(r, l, seg), x, y, z, Math.PI / 2),
+    /* a leaning pistol grip with a chequered panel and a base plate */
+    grip(m, y = -0.045, z = -5e-3, h = 0.1, lean = 0.24, w2 = 0.03, d = 0.038, tex4 = M2.rubber) {
+      K.B(w2, h, d, m, 0, y, z, lean);
+      for (let i = 0; i < 6; i++) {
+        const t2 = (i / 5 - 0.5) * h * 0.66;
+        K.B(w2 + 3e-3, 4e-3, d * 0.72, tex4, 0, y + t2 * Math.cos(lean), z + t2 * Math.sin(lean), lean);
       }
-      cyl3(0.06, 0.2, M2.dark, 0, 0.06, 0.08, 12);
-      box9(0.12, 0.12, 0.14, M2.olive, 0.08, -0.03, -0.05);
-    } else {
-      box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-      box9(0.06, 0.08, 0.42, M2.dark, 0, 0.025, 0.08);
-      box9(0.08, 0.09, 0.1, M2.olive, 0.05, -0.02, 0.1);
-      cyl3(0.012, 0.4, M2.steel, 0, 0.04, 0.48);
-      box9(0.04, 0.07, 0.24, M2.dark, 0, -5e-3, -0.22);
+    },
+    trig(z, y = -8e-3, r = 0.02) {
+      K.O(r, 26e-4, M2.dark, 0, y, z, 14, true);
+      K.B(5e-3, 0.02, 6e-3, M2.steel, 0, y + 2e-3, z - 2e-3, 0.25);
+    },
+    /* a picatinny rail, front and rear sights, slide serrations, cooling slots */
+    rail(z0, z1, y, w2 = 0.02) {
+      K.B(w2, 5e-3, z1 - z0, M2.dark, 0, y, (z0 + z1) / 2);
+      for (let z = z0 + 6e-3; z < z1; z += 0.014) K.B(w2 + 2e-3, 4e-3, 7e-3, M2.poly, 0, y + 4e-3, z);
+    },
+    sights(zr, zf, y, h = 0.012) {
+      K.B(3e-3, h, 5e-3, M2.dark, 0, y + h / 2, zf);
+      K.B(2e-3, 2e-3, 1e-3, M2.dot, 0, y + h * 0.8, zf - 3e-3);
+      for (const s of [-1, 1]) {
+        K.B(5e-3, h, 6e-3, M2.dark, s * 6e-3, y + h / 2, zr);
+        K.B(2e-3, 2e-3, 1e-3, M2.dot, s * 6e-3, y + h * 0.7, zr - 4e-3);
+      }
+    },
+    ribs(n, z0, dz, y, w2, h, m = M2.hole, lean = 0) {
+      for (let i = 0; i < n; i++) K.B(w2, h, 25e-4, m, 0, y, z0 + i * dz, lean);
+    },
+    bore: (r, x, y, z) => K.C(r, 2e-3, M2.hole, x, y, z, 12),
+    /* a rifle scope: bells, turrets, coated glass and two mount rings */
+    scope(z, y, l = 0.24, r = 0.018, up = 0.03) {
+      K.C(r * 0.72, l, M2.poly, 0, y, z, 14);
+      K.C(r * 1.05, l * 0.2, M2.poly, 0, y, z - l * 0.45, 16, r * 0.8);
+      K.C(r * 0.8, l * 0.12, M2.poly, 0, y, z + l * 0.32, 16, r * 1.35);
+      K.C(r * 1.35, l * 0.2, M2.poly, 0, y, z + l * 0.47, 16);
+      K.C(r * 1.2, 2e-3, M2.lens, 0, y, z + l * 0.57 + 1e-3, 16);
+      K.C(r * 0.85, 2e-3, M2.lens, 0, y, z - l * 0.55 - 1e-3, 16);
+      K.V(r * 0.5, r * 1.1, M2.dark, 0, y + r * 1.05, z, 12);
+      K.X(r * 0.5, r * 1.1, M2.dark, r * 1.05, y, z, 12);
+      for (const s of [-1, 1]) {
+        K.O(r * 0.78, 4e-3, M2.dark, 0, y, z + s * l * 0.17, 14);
+        K.B(0.014, up, 0.014, M2.dark, 0, y - r * 0.7 - up / 2, z + s * l * 0.17);
+      }
+    },
+    /* a folding bipod */
+    bipod(z, y, l = 0.17) {
+      for (const s of [-1, 1]) {
+        K.V(5e-3, l, M2.dark, s * l * 0.26, y - l * 0.45, z + 0.01, 8, 0.12, s * 0.5);
+        K.S(9e-3, M2.rubber, s * l * 0.5, y - l * 0.88, z);
+      }
+      K.B(0.035, 0.014, 0.02, M2.dark, 0, y, z);
+    },
+    /* a curved magazine built up from slices */
+    mag(m, y, z, n, h, w2, d, bend, lean = 0) {
+      let a = lean, py = y, pz = z;
+      for (let i = 0; i < n; i++) {
+        K.B(w2, h * 1.12, d, m, 0, py - h / 2 * Math.cos(a), pz + h / 2 * Math.sin(a), -a);
+        if (i % 2) K.B(w2 + 2e-3, 3e-3, d * 0.8, M2.hole, 0, py - h / 2 * Math.cos(a), pz + h / 2 * Math.sin(a), -a);
+        py -= h * Math.cos(a);
+        pz += h * Math.sin(a);
+        a += bend;
+      }
+      K.B(w2 + 5e-3, 7e-3, d + 5e-3, M2.dark, 0, py, pz, -a);
+    },
+    done(g) {
+      for (const [m, list] of by) {
+        const geo4 = mergeGeometries17(list, false);
+        list.forEach((q) => q.dispose());
+        const o = new THREE67.Mesh(geo4, m);
+        o.castShadow = m !== M2.dot && m !== M2.lens;
+        g.add(o);
+      }
+      return g;
     }
+  };
+  return K;
+}
+function gunMats() {
+  const M2 = mats8(), S4 = (color2, metalness, roughness) => new THREE67.MeshStandardMaterial({ color: color2, metalness, roughness });
+  if (!M2.poly) Object.assign(M2, {
+    wood: M2.wood || S4("#b07a45", 0, 0.6),
+    walnut: S4("#6b3d20", 0.02, 0.5),
+    woodD: S4("#8a4a22", 0.02, 0.45),
+    poly: S4("#1b1d20", 0.15, 0.75),
+    rubber: S4("#101113", 0, 0.95),
+    chrome: S4("#d5dae0", 0.95, 0.16),
+    brass: S4("#c99a3a", 0.85, 0.32),
+    tan: S4("#a08b62", 0.1, 0.75),
+    shell: S4("#b3202a", 0.05, 0.55),
+    lens: S4("#3d5fa8", 0.6, 0.08),
+    dot: new THREE67.MeshBasicMaterial({ color: "#8dff9a" }),
+    tape: S4("#e8e4da", 0, 0.95)
+  });
+  return M2;
+}
+function handGunModel(id) {
+  const M2 = gunMats(), g = new THREE67.Group(), K = gunParts(M2), { B, C, V, X, O, S: S4, K: Co, grip, trig, rail, sights, ribs, bore, scope, bipod, mag } = K, PI = Math.PI;
+  if (id === "bat") {
+    /* maple bat: barrel, taper, taped handle, knob, a burnt-in label ring */
+    const L = [[0.0, 0.021, 0.02, M2.wood], [0.02, 0.0135, 0.2, M2.tape], [0.22, 0.0145, 0.1, M2.wood], [0.32, 0.019, 0.12, M2.wood], [0.44, 0.026, 0.12, M2.wood], [0.56, 0.032, 0.25, M2.wood], [0.81, 0.028, 0.025, M2.wood]];
+    for (const [y, r, h, m] of L) {
+      const c = y - 0.06 + h / 2;
+      V(r, h + 2e-3, m, 0, c * Math.cos(0.25), 0.01 + c * Math.sin(0.25) - 0.02, 14, 0.25);
+    }
+    for (let i = 0; i < 7; i++) {
+      const c = -0.03 + i * 0.027;
+      V(0.0144, 4e-3, M2.dark, 0, c * Math.cos(0.25), 0.01 + c * Math.sin(0.25) - 0.02, 12, 0.25);
+    }
+    for (const q of [0.52, 0.6]) V(0.0326, 6e-3, M2.walnut, 0, q * Math.cos(0.25), 0.01 + q * Math.sin(0.25) - 0.02, 14, 0.25);
+  } else if (id === "pistol") {
+    grip(M2.poly);
+    B(0.034, 8e-3, 0.044, M2.dark, 0, -0.096, -0.018, 0.24);
+    B(0.026, 0.016, 0.155, M2.poly, 0, 0.012, 0.062);
+    B(0.028, 0.028, 0.178, M2.dark, 0, 0.035, 0.062);
+    B(0.022, 4e-3, 0.17, M2.steel, 0, 0.05, 0.062);
+    ribs(6, -0.018, 7e-3, 0.035, 0.0295, 0.022);
+    ribs(4, 0.118, 7e-3, 0.035, 0.0295, 0.022);
+    B(1e-3, 0.012, 0.034, M2.steel, -0.0143, 0.042, 0.055);
+    C(9e-3, 0.012, M2.steel, 0, 0.037, 0.153);
+    bore(6e-3, 0, 0.037, 0.16);
+    C(4e-3, 0.012, M2.dark, 0, 0.022, 0.151);
+    trig(0.036);
+    sights(-0.018, 0.144, 0.05, 9e-3);
+    for (let i = 0; i < 3; i++) B(0.027, 3e-3, 6e-3, M2.hole, 0, 4e-3, 0.1 + i * 0.013);
+  } else if (id === "deagle") {
+    /* the hand cannon: a big flat-topped chrome slide, a triangular barrel, gold-coloured trigger */
+    grip(M2.rubber, -0.05, -0.012, 0.112, 0.2, 0.034, 0.048, M2.dark);
+    B(0.036, 9e-3, 0.054, M2.chrome, 0, -0.106, -0.024, 0.2);
+    B(0.03, 0.022, 0.2, M2.chrome, 0, 0.012, 0.075);
+    B(0.036, 0.034, 0.1, M2.chrome, 0, 0.038, 0.01);
+    B(0.034, 0.03, 0.15, M2.chrome, 0, 0.036, 0.13);
+    B(0.018, 0.012, 0.15, M2.chrome, 0, 0.056, 0.13);
+    ribs(8, -0.034, 6e-3, 0.038, 0.0375, 0.026, M2.dark);
+    rail(0.06, 0.2, 0.064, 0.012);
+    B(0.037, 0.01, 0.04, M2.dark, 0, 0.044, 0.045);
+    C(0.0085, 4e-3, M2.dark, 0, 0.038, 0.206);
+    bore(7e-3, 0, 0.038, 0.209);
+    B(8e-3, 0.016, 0.014, M2.dark, 0, 0.052, -0.045, -0.5);
+    O(0.023, 3e-3, M2.chrome, 0, -9e-3, 0.036, 14, true);
+    B(6e-3, 0.022, 7e-3, M2.brass, 0, -5e-3, 0.034, 0.25);
+    sights(-0.03, 0.195, 0.062, 0.01);
+  } else if (id === "revolver") {
+    /* six shots: a fluted cylinder with brass showing at the back, a vent rib, an ejector rod, a hammer and walnut grips */
+    B(0.03, 0.06, 0.036, M2.walnut, 0, -0.03, -0.022, 0.35);
+    B(0.034, 0.05, 0.042, M2.walnut, 0, -0.07, -0.04, 0.5);
+    S4(5e-3, M2.brass, 0.017, -0.045, -0.028);
+    S4(5e-3, M2.brass, -0.017, -0.045, -0.028);
+    B(0.024, 0.062, 0.018, M2.steel, 0, 0.028, -2e-3);
+    B(0.024, 0.012, 0.075, M2.steel, 0, 2e-3, 0.034);
+    B(0.018, 9e-3, 0.075, M2.steel, 0, 0.058, 0.034);
+    C(0.023, 0.046, M2.steel, 0, 0.029, 0.036, 18);
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * PI * 2;
+      C(5e-3, 0.03, M2.dark, Math.sin(a + 0.52) * 0.0225, 0.029 + Math.cos(a + 0.52) * 0.0225, 0.045, 8);
+      C(55e-4, 3e-3, M2.brass, Math.sin(a) * 0.014, 0.029 + Math.cos(a) * 0.014, 0.0115, 10);
+      C(5e-3, 2e-3, M2.hole, Math.sin(a) * 0.014, 0.029 + Math.cos(a) * 0.014, 0.06, 10);
+    }
+    B(0.022, 0.05, 0.02, M2.steel, 0, 0.034, 0.07);
+    C(0.0115, 0.15, M2.steel, 0, 0.043, 0.15);
+    B(0.01, 0.014, 0.13, M2.steel, 0, 0.026, 0.142);
+    C(4e-3, 0.09, M2.chrome, 0, 0.026, 0.125, 8);
+    B(8e-3, 6e-3, 0.148, M2.steel, 0, 0.06, 0.15);
+    for (let i = 0; i < 5; i++) B(9e-3, 4e-3, 0.012, M2.hole, 0, 0.0565, 0.1 + i * 0.024);
+    bore(7e-3, 0, 0.043, 0.226);
+    B(4e-3, 0.012, 0.02, M2.red, 0, 0.068, 0.214);
+    B(6e-3, 0.026, 0.012, M2.dark, 0, 0.062, -0.014, -0.45);
+    trig(0.026, -0.014, 0.018);
+  } else if (id === "smg") {
+    /* compact 9 mm: straight magazine out front, a suppressor-style barrel jacket, folding wire stock, red dot */
+    grip(M2.poly);
+    B(0.04, 0.05, 0.2, M2.poly, 0, 0.03, 0.05);
+    B(0.036, 0.012, 0.22, M2.dark, 0, 0.058, 0.05);
+    B(0.044, 0.03, 0.1, M2.poly, 0, 0.016, 0.16);
+    ribs(6, 0.122, 0.014, 0.016, 0.0455, 0.018);
+    mag(M2.dark, 4e-3, 0.098, 5, 0.032, 0.022, 0.032, 0.035);
+    C(0.016, 0.07, M2.dark, 0, 0.034, 0.24, 14);
+    for (let i = 0; i < 4; i++) O(0.0162, 15e-4, M2.hole, 0, 0.034, 0.216 + i * 0.016, 14);
+    bore(6e-3, 0, 0.034, 0.276);
+    X(5e-3, 0.03, M2.steel, -0.03, 0.05, 0.1, 8);
+    B(1e-3, 0.018, 0.045, M2.steel, 0.0205, 0.036, 0.055);
+    rail(-0.04, 0.1, 0.067, 0.018);
+    B(0.026, 0.026, 0.034, M2.poly, 0, 0.085, 0.03);
+    C(0.0105, 0.036, M2.lens, 0, 0.087, 0.03);
+    S4(18e-4, M2.red, 0, 0.087, 0.012);
+    for (const s of [-1, 1]) C(35e-4, 0.17, M2.steel, s * 0.017, 0.044, -0.13, 6);
+    B(0.042, 0.06, 8e-3, M2.rubber, 0, 0.026, -0.215);
+    trig(0.03);
+    B(0.03, 0.05, 0.022, M2.poly, 0, -0.018, 0.19, -0.1);
+  } else if (id === "uzi") {
+    /* the magazine runs up through the grip; a boxy pressed-steel receiver with a knob on top */
+    B(0.032, 0.1, 0.042, M2.poly, 0, -0.045, 0.02);
+    for (let i = 0; i < 6; i++) B(0.0345, 3e-3, 0.034, M2.rubber, 0, -0.075 + i * 0.012, 0.02);
+    B(0.024, 0.08, 0.03, M2.dark, 0, -0.13, 0.02);
+    B(0.028, 7e-3, 0.034, M2.steel, 0, -0.172, 0.02);
+    B(0.042, 0.052, 0.22, M2.dark, 0, 0.032, 0.05);
+    B(0.045, 6e-3, 0.18, M2.poly, 0, 0.02, 0.05);
+    B(0.045, 6e-3, 0.18, M2.poly, 0, 0.04, 0.05);
+    B(0.036, 0.02, 0.09, M2.walnut, 0, -4e-3, 0.115);
+    V(9e-3, 0.012, M2.steel, 0, 0.065, 0.06, 10);
+    B(0.012, 3e-3, 0.11, M2.hole, 0, 0.0585, 0.05);
+    O(0.0125, 4e-3, M2.steel, 0, 0.035, 0.163, 14);
+    C(8e-3, 0.05, M2.steel, 0, 0.035, 0.18);
+    bore(5e-3, 0, 0.035, 0.206);
+    B(1e-3, 0.018, 0.04, M2.steel, 0.0215, 0.036, 0.06);
+    for (const s of [-1, 1]) {
+      B(5e-3, 0.022, 0.014, M2.dark, s * 0.012, 0.068, -0.05);
+      B(5e-3, 0.022, 0.014, M2.dark, s * 0.012, 0.068, 0.148);
+      B(4e-3, 7e-3, 0.09, M2.steel, s * 0.02, 0.012, -0.1);
+    }
+    B(0.044, 0.04, 6e-3, M2.steel, 0, 5e-3, -0.146);
+    trig(0.058, -0.012);
+  } else if (id === "tec9") {
+    B(0.028, 0.09, 0.034, M2.poly, 0, -0.04, -0.02, 0.12);
+    for (let i = 0; i < 5; i++) B(0.03, 3e-3, 0.026, M2.rubber, 0, -0.066 + i * 0.012, -0.022, 0.12);
+    C(0.02, 0.21, M2.dark, 0, 0.034, 0.03, 14);
+    C(0.0215, 0.02, M2.steel, 0, 0.034, -0.083, 14);
+    B(0.03, 0.028, 0.15, M2.poly, 0, 0.012, 0.04);
+    mag(M2.dark, 6e-3, 0.082, 6, 0.032, 0.02, 0.03, 0);
+    /* the perforated barrel shroud */
+    C(0.0185, 0.12, M2.steel, 0, 0.034, 0.195, 14);
+    for (let k = 0; k < 6; k++) for (let i = 0; i < 5; i++) {
+      const a = k / 6 * PI * 2;
+      B(6e-3, 2e-3, 0.011, M2.hole, Math.sin(a) * 0.0185, 0.034 + Math.cos(a) * 0.0185, 0.148 + i * 0.022, 0, 0, -a);
+    }
+    C(7e-3, 0.03, M2.dark, 0, 0.034, 0.262);
+    bore(5e-3, 0, 0.034, 0.278);
+    X(5e-3, 0.024, M2.steel, -0.028, 0.044, 0.03, 8);
+    B(1e-3, 0.012, 0.04, M2.steel, 0.02, 0.038, 0.03);
+    sights(-0.07, 0.24, 0.052, 0.012);
+    trig(0.012, -0.012);
+  } else if (id === "knife") {
+    /* switchblade: pearl scales, bolsters, a clip point with a ground edge */
+    B(0.02, 0.03, 0.115, M2.chrome, 0, 0, -0.02);
+    B(0.024, 0.024, 0.08, M2.shell, 0, 0, -0.022);
+    for (const z of [-0.05, 5e-3]) X(3e-3, 0.026, M2.brass, 0, 0, z, 8);
+    B(0.026, 7e-3, 0.01, M2.chrome, 0, 0.013, 0.02);
+    B(0.05, 8e-3, 8e-3, M2.chrome, 0, 0, 0.04);
+    B(4e-3, 0.022, 0.095, M2.steel, 0, 2e-3, 0.09);
+    B(2e-3, 6e-3, 0.095, M2.chrome, 0, -0.01, 0.09);
+    B(4e-3, 0.013, 0.05, M2.steel, 0, 1e-3, 0.147, -0.18);
+    B(5e-3, 3e-3, 0.06, M2.hole, 0, 6e-3, 0.085);
+    V(4e-3, 6e-3, M2.brass, 0.012, 4e-3, 0.024, 8, 0, PI / 2);
+  } else if (id === "machete") {
+    B(0.026, 0.034, 0.13, M2.walnut, 0, 0, -0.02);
+    B(0.03, 0.016, 0.03, M2.walnut, 0, -0.018, -0.075);
+    for (const z of [-0.06, -0.02, 0.02]) X(4e-3, 0.03, M2.brass, 0, 0, z, 8);
+    B(5e-3, 0.044, 0.2, M2.steel, 0, 6e-3, 0.145);
+    B(5e-3, 0.058, 0.16, M2.steel, 0, 0, 0.32);
+    B(5e-3, 0.066, 0.08, M2.steel, 0, -4e-3, 0.43);
+    B(5e-3, 0.044, 0.05, M2.steel, 0, 2e-3, 0.482, -0.32);
+    B(25e-4, 9e-3, 0.32, M2.chrome, 0, -0.027, 0.3, 0.035);
+    B(55e-4, 4e-3, 0.26, M2.hole, 0, 0.018, 0.2);
+    O(8e-3, 2e-3, M2.brass, 0, -5e-3, -0.095, 10, true);
+  } else if (id === "pump") {
+    /* pump-action: receiver, tube magazine, ribbed walnut fore-end, side saddle of shells, bead sight */
+    grip(M2.walnut, -0.032, -0.02, 0.075, 0.55, 0.032, 0.036, M2.woodD);
+    B(0.042, 0.058, 0.19, M2.dark, 0, 0.02, 0.05);
+    B(0.036, 0.012, 0.19, M2.steel, 0, 0.053, 0.05);
+    B(1e-3, 0.022, 0.055, M2.chrome, 0.0215, 0.028, 0.06);
+    C(0.0135, 0.48, M2.dark, 0, 0.038, 0.38, 14);
+    C(0.0125, 0.4, M2.dark, 0, 7e-3, 0.34, 12);
+    C(0.0145, 0.02, M2.steel, 0, 7e-3, 0.545, 12);
+    O(0.0165, 3e-3, M2.steel, 0, 0.032, 0.52, 12);
+    C(0.024, 0.15, M2.walnut, 0, 6e-3, 0.32, 16);
+    for (let i = 0; i < 9; i++) O(0.0238, 2e-3, M2.woodD, 0, 6e-3, 0.256 + i * 0.016, 16);
+    bore(0.0105, 0, 0.038, 0.621);
+    S4(4e-3, M2.brass, 0, 0.055, 0.61);
+    for (let i = 0; i < 5; i++) {
+      V(75e-4, 0.042, M2.shell, -0.03, 0.022, -0.02 + i * 0.024, 10);
+      V(8e-3, 0.01, M2.brass, -0.03, 2e-3, -0.02 + i * 0.024, 10);
+    }
+    B(4e-3, 0.02, 0.125, M2.poly, -0.022, 0.014, 0.03);
+    B(0.036, 0.05, 0.1, M2.walnut, 0, 6e-3, -0.1, 0.1);
+    B(0.038, 0.075, 0.12, M2.walnut, 0, -0.012, -0.2, 0.12);
+    B(0.04, 0.095, 0.016, M2.rubber, 0, -0.022, -0.268, 0.05);
+    trig(0.018, -0.016);
+  } else if (id === "sawnoff") {
+    /* side-by-side: twin hammers, two triggers, taped grip, hacksawed barrels */
+    B(0.034, 0.075, 0.034, M2.walnut, 0, -0.022, -0.035, 0.75);
+    B(0.036, 0.04, 0.04, M2.walnut, 0, -0.05, -0.07, 0.9);
+    for (let i = 0; i < 5; i++) B(0.0385, 5e-3, 0.042, M2.tape, 0, -0.01 - i * 9e-3, -0.026 - i * 9e-3, 0.75);
+    B(0.05, 0.044, 0.07, M2.steel, 0, 0.018, 0.015);
+    B(0.052, 0.012, 0.03, M2.brass, 0, 0.018, 0.02);
+    for (const s of [-1, 1]) {
+      C(0.0145, 0.27, M2.dark, s * 0.0145, 0.032, 0.18, 14);
+      C(0.015, 4e-3, M2.steel, s * 0.0145, 0.032, 0.316, 14);
+      bore(0.011, s * 0.0145, 0.032, 0.319);
+      B(7e-3, 0.024, 9e-3, M2.steel, s * 0.012, 0.05, -0.018, -0.5);
+    }
+    B(6e-3, 4e-3, 0.27, M2.steel, 0, 0.044, 0.18);
+    B(0.044, 0.026, 0.12, M2.walnut, 0, 0.012, 0.13);
+    for (let i = 0; i < 6; i++) B(0.046, 0.018, 3e-3, M2.woodD, 0, 0.01, 0.085 + i * 0.018);
+    S4(35e-4, M2.brass, 0, 0.049, 0.308);
+    O(0.024, 28e-4, M2.dark, 0, -0.012, 0.012, 14, true);
+    for (const z of [2e-3, 0.016]) B(4e-3, 0.02, 5e-3, M2.steel, 0, -8e-3, z, 0.25);
+  } else if (id === "auto12") {
+    /* a drum-fed automatic shotgun */
+    grip(M2.poly);
+    B(0.05, 0.062, 0.26, M2.poly, 0, 0.022, 0.05);
+    B(0.044, 0.014, 0.3, M2.dark, 0, 0.056, 0.07);
+    X(0.052, 0.05, M2.dark, 0, -0.045, 0.12, 20);
+    X(0.04, 0.054, M2.poly, 0, -0.045, 0.12, 20);
+    X(0.012, 0.058, M2.steel, 0, -0.045, 0.12, 12);
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * PI * 2;
+      X(6e-3, 0.0565, M2.shell, 0, -0.045 + Math.cos(a) * 0.03, 0.12 + Math.sin(a) * 0.03, 8);
+    }
+    B(0.05, 0.05, 0.16, M2.poly, 0, 0.026, 0.25);
+    ribs(6, 0.19, 0.024, 0.026, 0.052, 0.026);
+    C(0.015, 0.2, M2.dark, 0, 0.036, 0.42, 14);
+    C(0.02, 0.05, M2.steel, 0, 0.036, 0.51, 14);
+    for (let i = 0; i < 3; i++) B(0.042, 0.012, 6e-3, M2.hole, 0, 0.036, 0.496 + i * 0.014);
+    bore(0.0115, 0, 0.036, 0.536);
+    rail(-0.06, 0.32, 0.066, 0.02);
+    sights(-0.04, 0.3, 0.075, 0.022);
+    X(6e-3, 0.034, M2.steel, -0.034, 0.05, 0.12, 8);
+    B(0.036, 0.034, 0.12, M2.poly, 0, 0.03, -0.13);
+    B(0.04, 0.075, 0.08, M2.poly, 0, 0.012, -0.22);
+    B(0.042, 0.09, 0.014, M2.rubber, 0, 6e-3, -0.266);
+    B(0.028, 0.07, 0.028, M2.poly, 0, -0.03, 0.29, -0.12);
+    trig(0.03);
+  } else if (id === "carbine") {
+    /* AR-pattern: flat-top rail, 30-round magazine, quad-rail handguard, adjustable stock, holographic sight */
+    grip(M2.poly, -0.045, -8e-3, 0.09, 0.4);
+    B(0.036, 0.034, 0.18, M2.dark, 0, 0.01, 0.055);
+    B(0.036, 0.03, 0.21, M2.dark, 0, 0.042, 0.06);
+    B(0.03, 0.05, 0.055, M2.dark, 0, -0.018, 0.105);
+    mag(M2.poly, -0.03, 0.105, 5, 0.03, 0.022, 0.048, 0.07, 0.05);
+    B(1e-3, 0.014, 0.05, M2.steel, 0.0185, 0.042, 0.06);
+    V(6e-3, 0.012, M2.steel, 0.022, 0.032, 0.0, 10, 0, PI / 2);
+    B(0.034, 8e-3, 0.03, M2.steel, 0, 0.055, -0.05);
+    C(0.021, 0.2, M2.dark, 0, 0.04, 0.27, 8);
+    for (let i = 0; i < 7; i++) {
+      B(0.046, 0.01, 0.012, M2.poly, 0, 0.04, 0.185 + i * 0.027);
+      B(0.01, 0.046, 0.012, M2.poly, 0, 0.04, 0.185 + i * 0.027);
+    }
+    rail(-0.045, 0.36, 0.062, 0.02);
+    C(8e-3, 0.17, M2.dark, 0, 0.04, 0.45);
+    B(0.014, 0.05, 0.012, M2.dark, 0, 0.055, 0.39);
+    C(0.0115, 0.045, M2.steel, 0, 0.04, 0.55, 8);
+    for (let k = 0; k < 4; k++) B(k % 2 ? 0.026 : 3e-3, k % 2 ? 3e-3 : 0.026, 0.026, M2.hole, 0, 0.04, 0.548);
+    bore(5e-3, 0, 0.04, 0.574);
+    C(0.0135, 0.12, M2.dark, 0, 0.034, -0.11);
+    B(0.034, 0.05, 0.1, M2.poly, 0, 0.022, -0.165);
+    B(0.034, 0.03, 0.06, M2.poly, 0, -6e-3, -0.185, 0.45);
+    B(0.037, 0.095, 0.014, M2.rubber, 0, 8e-3, -0.222);
+    B(0.036, 0.008, 0.055, M2.dark, 0, 0.074, 0.04);
+    for (const s of [-1, 1]) B(4e-3, 0.034, 0.03, M2.dark, s * 0.016, 0.092, 0.045);
+    B(0.036, 4e-3, 0.03, M2.dark, 0, 0.11, 0.045);
+    B(0.028, 0.03, 2e-3, M2.lens, 0, 0.093, 0.052);
+    S4(2e-3, M2.red, 0, 0.093, 0.05);
+    V(0.012, 0.075, M2.poly, 0, -0.015, 0.31, 10, -0.08);
+    trig(0.032);
+  } else if (id === "kalash") {
+    /* AK-pattern: laminated wood, a steel banana magazine, the gas tube over the barrel, slant brake, tangent sight */
+    B(0.03, 0.09, 0.034, M2.woodD, 0, -0.045, -0.012, 0.4);
+    B(0.04, 0.044, 0.25, M2.dark, 0, 0.012, 0.06);
+    B(0.038, 0.022, 0.2, M2.poly, 0, 0.044, 0.035);
+    for (let i = 0; i < 6; i++) B(0.0385, 4e-3, 4e-3, M2.steel, 0, 0.05, -0.04 + i * 0.03);
+    B(1e-3, 0.016, 0.07, M2.steel, 0.0205, 0.028, 0.06);
+    X(5e-3, 0.03, M2.steel, 0.032, 0.03, 0.09, 8);
+    B(2e-3, 6e-3, 0.09, M2.steel, 0.0215, 8e-3, 0.02, 0.12);
+    mag(M2.dark, -8e-3, 0.13, 7, 0.026, 0.026, 0.045, 0.13, 0.12);
+    B(0.044, 0.036, 0.15, M2.woodD, 0, 0.01, 0.26);
+    B(0.036, 0.02, 0.13, M2.woodD, 0, 0.05, 0.25);
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) B(3e-3, 5e-3, 0.045, M2.hole, s * 0.0215, 0.02, 0.225 + i * 0.06);
+    C(9e-3, 0.16, M2.steel, 0, 0.054, 0.3);
+    C(9e-3, 0.34, M2.steel, 0, 0.024, 0.45);
+    B(0.018, 0.05, 0.022, M2.dark, 0, 0.038, 0.385);
+    B(0.016, 0.05, 0.02, M2.dark, 0, 0.044, 0.57);
+    O(9e-3, 2e-3, M2.dark, 0, 0.074, 0.57, 12);
+    B(2e-3, 0.018, 2e-3, M2.steel, 0, 0.07, 0.57);
+    C(0.0125, 0.034, M2.dark, 0, 0.024, 0.625, 10);
+    bore(6e-3, 0, 0.024, 0.643);
+    C(3e-3, 0.24, M2.steel, 0, 8e-3, 0.48, 6);
+    B(0.02, 0.01, 0.06, M2.steel, 0, 0.066, 0.18, -0.12);
+    B(0.036, 0.046, 0.11, M2.woodD, 0, 4e-3, -0.12, 0.12);
+    B(0.038, 0.075, 0.12, M2.woodD, 0, -0.015, -0.215, 0.12);
+    B(0.04, 0.095, 8e-3, M2.steel, 0, -0.023, -0.276, 0.05);
+    trig(0.03, -0.018);
+  } else if (id === "rifle") {
+    /* bolt-action marksman's rifle: walnut stock with a cheekpiece, blued barrel, bolt handle, scope, leather sling */
+    B(0.036, 0.05, 0.42, M2.walnut, 0, 3e-3, 0.14);
+    B(0.03, 0.03, 0.16, M2.walnut, 0, 4e-3, 0.4);
+    B(0.026, 0.02, 0.03, M2.woodD, 0, 4e-3, 0.49);
+    B(0.032, 0.065, 0.05, M2.walnut, 0, -0.02, -0.055, 0.7);
+    B(0.036, 0.055, 0.13, M2.walnut, 0, -5e-3, -0.14, 0.14);
+    B(0.038, 0.085, 0.11, M2.walnut, 0, -0.022, -0.245, 0.1);
+    B(0.034, 0.03, 0.12, M2.woodD, 0, 0.026, -0.2);
+    B(0.04, 0.1, 0.014, M2.rubber, 0, -0.026, -0.305, 0.05);
+    C(0.017, 0.2, M2.dark, 0, 0.036, 0.06, 14);
+    C(0.0125, 0.16, M2.dark, 0, 0.036, 0.23, 12, 0.0105);
+    C(0.0095, 0.36, M2.dark, 0, 0.036, 0.48, 12);
+    C(0.0125, 0.03, M2.steel, 0, 0.036, 0.665, 10);
+    bore(5e-3, 0, 0.036, 0.682);
+    X(5e-3, 0.045, M2.chrome, -0.034, 0.03, -0.02, 8);
+    S4(0.0105, M2.chrome, -0.058, 0.024, -0.02);
+    C(9e-3, 0.05, M2.chrome, 0, 0.038, -0.055, 10);
+    B(1e-3, 0.012, 0.05, M2.chrome, -0.0165, 0.042, 0.06);
+    B(0.026, 0.018, 0.06, M2.dark, 0, -0.028, 0.07);
+    scope(0.06, 0.092, 0.26, 0.018, 0.03);
+    for (const z of [0.42, -0.24]) O(9e-3, 2e-3, M2.steel, 0, z > 0 ? -0.018 : -0.07, z, 10, true);
+    for (let i = 0; i < 12; i++) {
+      const t2 = i / 11, z = 0.42 - t2 * 0.66;
+      B(0.02, 3e-3, 0.064, M2.walnut, 0, -0.03 - Math.sin(t2 * PI) * 0.055 - t2 * 0.045, z, (Math.cos(t2 * PI) * 0.26 + 0.07) * -1);
+    }
+    trig(0.012, -0.03);
   } else if (id === "sniper") {
-    box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    box9(0.05, 0.065, 0.5, M2.dark, 0, 0.02, 0.08);
-    cyl3(0.011, 0.6, M2.steel, 0, 0.035, 0.62);
-    cyl3(0.026, 0.26, M2.dark, 0, 0.1, 0.1);
-    box9(0.045, 0.08, 0.3, M2.dark, 0, -5e-3, -0.28);
+    /* .50 calibre: fluted heavy barrel, arrowhead muzzle brake, box magazine, bipod, big scope, skeleton stock */
+    grip(M2.poly, -0.045, -8e-3, 0.09, 0.35);
+    B(0.048, 0.06, 0.32, M2.tan, 0, 0.02, 0.06);
+    B(0.044, 0.016, 0.36, M2.dark, 0, 0.056, 0.09);
+    ribs(7, 0.13, 0.014, 0.02, 0.0495, 0.035, M2.poly);
+    mag(M2.dark, -8e-3, 0.115, 3, 0.036, 0.034, 0.085, 0);
+    C(0.024, 0.14, M2.dark, 0, 0.036, 0.3, 14);
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * PI * 2;
+      B(5e-3, 3e-3, 0.36, M2.poly, Math.sin(a) * 0.0145, 0.036 + Math.cos(a) * 0.0145, 0.55, 0, 0, -a);
+    }
+    C(0.0145, 0.5, M2.dark, 0, 0.036, 0.6, 14);
+    B(0.055, 0.026, 0.03, M2.dark, 0, 0.036, 0.87, 0, 0.0);
+    B(0.045, 0.03, 0.05, M2.dark, 0, 0.036, 0.905);
+    for (const s of [-1, 1]) for (const z of [0.875, 0.905]) B(0.012, 0.018, 0.012, M2.hole, s * 0.021, 0.036, z);
+    bore(0.01, 0, 0.036, 0.931);
+    scope(0.09, 0.106, 0.32, 0.023, 0.032);
+    rail(-0.06, 0.26, 0.066, 0.022);
+    X(6e-3, 0.05, M2.steel, -0.04, 0.036, -0.03, 8);
+    S4(0.013, M2.rubber, -0.068, 0.03, -0.03);
+    bipod(0.36, 0.01, 0.2);
+    B(0.036, 0.024, 0.2, M2.tan, 0, 0.034, -0.18);
+    B(0.03, 0.02, 0.17, M2.tan, 0, -0.042, -0.2, 0.18);
+    B(0.036, 0.11, 0.03, M2.tan, 0, -8e-3, -0.29);
+    B(0.04, 0.025, 0.11, M2.rubber, 0, 0.055, -0.19);
+    B(0.04, 0.12, 0.018, M2.rubber, 0, -8e-3, -0.314);
+    trig(0.032);
+  } else if (id === "lmg") {
+    /* belt-fed: an ammo box with brass links climbing into the feed tray, carry handle, vented jacket, bipod */
+    grip(M2.poly);
+    B(0.056, 0.07, 0.3, M2.dark, 0, 0.022, 0.06);
+    B(0.06, 0.02, 0.18, M2.poly, 0, 0.066, 0.06);
+    for (let i = 0; i < 4; i++) B(0.061, 4e-3, 6e-3, M2.steel, 0, 0.076, 0.0 + i * 0.04);
+    B(0.075, 0.09, 0.12, M2.olive, 0.052, -0.045, 0.1);
+    B(0.078, 0.012, 0.124, M2.dark, 0.052, 4e-3, 0.1);
+    B(0.03, 0.03, 1e-3, M2.brass, 0.052, -0.045, 0.161);
+    for (let i = 0; i < 9; i++) {
+      const t2 = i / 8, x = 0.075 - t2 * 0.05, y = 0.012 + Math.sin(t2 * 1.6) * 0.05;
+      C(5e-3, 0.045, M2.brass, x, y, 0.1, 8);
+      C(3e-3, 0.014, M2.steel, x, y, 0.128, 8, 1e-3);
+    }
+    B(0.05, 0.045, 0.12, M2.poly, 0, 0.012, 0.27);
+    C(0.02, 0.24, M2.dark, 0, 0.044, 0.33, 12);
+    for (let i = 0; i < 7; i++) {
+      B(0.042, 6e-3, 0.016, M2.hole, 0, 0.044, 0.24 + i * 0.03);
+      B(6e-3, 0.042, 0.016, M2.hole, 0, 0.044, 0.24 + i * 0.03);
+    }
+    C(0.0105, 0.24, M2.steel, 0, 0.044, 0.55);
+    C(0.016, 0.05, M2.dark, 0, 0.044, 0.67, 10, 0.012);
+    bore(6e-3, 0, 0.044, 0.697);
+    C(7e-3, 0.3, M2.dark, 0, 0.014, 0.44, 8);
+    B(0.012, 0.05, 0.012, M2.dark, 0.02, 0.09, 0.2);
+    C(0.0105, 0.1, M2.rubber, 0.02, 0.118, 0.235, 10);
+    bipod(0.46, 0.012, 0.19);
+    sights(-0.05, 0.6, 0.078, 0.02);
+    B(0.044, 0.055, 0.12, M2.poly, 0, 0.018, -0.145);
+    B(0.042, 0.095, 0.05, M2.poly, 0, 2e-3, -0.22);
+    B(0.044, 0.11, 0.012, M2.rubber, 0, -2e-3, -0.25);
+    trig(0.03, -0.016);
+  } else if (id === "minigun") {
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * PI * 2, x = Math.cos(a) * 0.033, y = 0.06 + Math.sin(a) * 0.033;
+      C(9e-3, 0.64, M2.steel, x, y, 0.44, 10);
+      C(0.012, 0.03, M2.dark, x, y, 0.75, 10);
+      bore(6e-3, x, y, 0.767);
+    }
+    for (const z of [0.24, 0.44, 0.66]) {
+      C(0.05, 0.016, M2.dark, 0, 0.06, z, 20);
+      C(0.018, 0.018, M2.steel, 0, 0.06, z, 10);
+    }
+    C(0.066, 0.16, M2.dark, 0, 0.06, 0.09, 20);
+    C(0.07, 0.02, M2.steel, 0, 0.06, 0.17, 20);
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * PI * 2;
+      C(5e-3, 8e-3, M2.brass, Math.cos(a) * 0.06, 0.06 + Math.sin(a) * 0.06, 0.184, 6);
+    }
+    C(0.045, 0.1, M2.poly, 0, 0.06, -0.04, 16);
+    C(0.03, 0.03, M2.steel, 0, 0.06, -0.1, 14);
+    /* the electric motor, the ammo can and the feed chute */
+    C(0.03, 0.12, M2.olive, -0.065, 0.02, 0.06, 14);
+    C(0.02, 0.012, M2.steel, -0.065, 0.02, 0.125, 12);
+    B(0.12, 0.14, 0.17, M2.olive, 0.095, -0.05, -0.06);
+    B(0.124, 0.012, 0.174, M2.dark, 0.095, 0.024, -0.06);
+    B(0.05, 0.012, 2e-3, M2.brass, 0.095, -0.04, 0.026);
+    for (let i = 0; i < 10; i++) {
+      const t2 = i / 9;
+      B(0.045, 0.012, 0.05, i % 2 ? M2.steel : M2.dark, 0.09 - t2 * 0.045, 0.035 + Math.sin(t2 * PI) * 0.05 + t2 * 0.02, -0.02 + t2 * 0.1, -0.2);
+      B(0.03, 7e-3, 0.012, M2.brass, 0.09 - t2 * 0.045, 0.042 + Math.sin(t2 * PI) * 0.05 + t2 * 0.02, -0.02 + t2 * 0.1);
+    }
+    /* carrying handle over the top, spade grip below */
+    for (const z of [0.0, 0.15]) B(0.012, 0.06, 0.012, M2.dark, 0, 0.145, z);
+    C(0.013, 0.17, M2.rubber, 0, 0.178, 0.075, 12);
+    B(0.03, 0.09, 0.035, M2.rubber, 0, -0.035, -0.01, 0.15);
+    trig(0.032, -0.012);
   } else if (id === "gl") {
-    box9(0.035, 0.09, 0.03, M2.dark, 0, -0.035, 0);
-    cyl3(0.05, 0.12, M2.dark, 0, 0.03, 0.08, 10);
-    cyl3(0.028, 0.34, M2.olive, 0, 0.04, 0.3);
-    box9(0.04, 0.06, 0.24, M2.dark, 0, -5e-3, -0.18);
+    /* a six-shot revolving grenade launcher */
+    grip(M2.poly);
+    B(0.034, 0.03, 0.14, M2.dark, 0, 0.0, 0.05);
+    C(0.055, 0.115, M2.dark, 0, 0.034, 0.09, 24);
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * PI * 2, x = Math.sin(a) * 0.034, y = 0.034 + Math.cos(a) * 0.034;
+      C(0.0165, 4e-3, M2.brass, x, y, 0.031, 14);
+      C(0.0165, 4e-3, M2.hole, x, y, 0.149, 14);
+      C(0.013, 0.012, M2.olive, x, y, 0.148, 12, 6e-3);
+      C(8e-3, 0.09, M2.poly, Math.sin(a + 0.52) * 0.055, 0.034 + Math.cos(a + 0.52) * 0.055, 0.09, 8);
+    }
+    C(0.058, 0.014, M2.steel, 0, 0.034, 0.024, 24);
+    C(0.028, 0.24, M2.olive, 0, 0.066, 0.28, 18);
+    C(0.031, 0.03, M2.dark, 0, 0.066, 0.4, 18);
+    O(0.0285, 3e-3, M2.dark, 0, 0.066, 0.2, 18);
+    bore(0.022, 0, 0.066, 0.416);
+    rail(0.0, 0.34, 0.1, 0.02);
+    B(4e-3, 0.05, 0.04, M2.dark, -0.034, 0.12, 0.2);
+    for (let i = 0; i < 4; i++) B(6e-3, 3e-3, 0.03, M2.dot, -0.034, 0.108 + i * 9e-3, 0.2);
+    V(0.014, 0.085, M2.rubber, 0, 0.0, 0.3, 12, -0.1);
+    C(0.012, 0.16, M2.dark, 0, 0.02, -0.09, 12);
+    B(0.038, 0.08, 0.09, M2.poly, 0, 6e-3, -0.19);
+    B(0.04, 0.1, 0.016, M2.rubber, 0, 2e-3, -0.24);
+    trig(0.03, -0.022);
   } else if (id === "sticky") {
-    box9(0.09, 0.05, 0.06, M2.olive, 0, 0, 0.05);
-    const l = box9(0.015, 0.015, 0.015, M2.red || (M2.red = new THREE67.MeshBasicMaterial({ color: "#ff2020" })), 0, 0.03, 0.06);
-    l.castShadow = false;
+    /* putty block, circuit board, wires, a blinking light */
+    B(0.1, 0.05, 0.07, M2.tan, 0, 0, 0.05);
+    for (const x of [-0.03, 0.03]) B(0.012, 0.053, 0.073, M2.dark, x, 0, 0.05);
+    B(0.044, 0.012, 0.045, M2.olive, 0, 0.03, 0.05);
+    B(0.026, 7e-3, 0.016, M2.hole, 0, 0.038, 0.058);
+    B(0.02, 2e-3, 8e-3, M2.red, 0, 0.042, 0.058);
+    for (const [x, m] of [[-0.012, M2.shell], [0, M2.brass], [0.012, M2.poly]]) O(0.016, 16e-4, m, x, 0.028, 0.08, 10, true, PI);
+    S4(6e-3, M2.red, 0.014, 0.042, 0.036);
+    V(2e-3, 0.05, M2.steel, -0.018, 0.058, 0.035, 6);
   } else if (id === "rpg") {
-    cyl3(0.06, 1, M2.olive, 0, 0.12, 0.12, 14);
-    cyl3(0.064, 0.12, M2.dark, 0, 0.12, 0.6, 14);
-    box9(0.03, 0.1, 0.03, M2.dark, 0, 0.03, 0.05);
-    box9(0.03, 0.08, 0.03, M2.dark, 0, 0.04, 0.3);
+    /* the tube with its flared venturi, wooden heat guard, optic, and a finned warhead ready to go */
+    C(0.034, 0.78, M2.olive, 0, 0.12, 0.08, 18);
+    C(0.05, 0.12, M2.olive, 0, 0.12, -0.36, 18, 0.034);
+    C(0.044, 4e-3, M2.hole, 0, 0.12, -0.421, 18);
+    C(0.043, 0.24, M2.walnut, 0, 0.12, 0.02, 18);
+    for (const z of [-0.09, 0.02, 0.13]) O(0.0425, 3e-3, M2.steel, 0, 0.12, z, 20);
+    C(0.039, 0.02, M2.dark, 0, 0.12, 0.465, 18);
+    C(0.02, 0.06, M2.dark, 0, 0.12, 0.5, 12);
+    C(0.024, 0.07, M2.olive, 0, 0.12, 0.56, 18, 0.052);
+    C(0.052, 0.05, M2.olive, 0, 0.12, 0.615, 18);
+    Co(0.052, 0.13, M2.olive, 0, 0.12, 0.705, 18);
+    C(9e-3, 0.03, M2.brass, 0, 0.12, 0.765, 10);
+    O(0.0525, 25e-4, M2.brass, 0, 0.12, 0.62, 20);
+    B(0.03, 0.09, 0.034, M2.woodD, 0, 0.03, 0.04, 0.2);
+    B(0.03, 0.08, 0.032, M2.woodD, 0, 0.038, 0.3, 0.1);
+    B(0.024, 0.03, 0.09, M2.dark, 0, 0.076, 0.05);
+    B(6e-3, 0.024, 0.01, M2.steel, 0, 0.085, -4e-3, -0.5);
+    /* optic on its side bracket */
+    B(0.03, 0.05, 0.06, M2.dark, 0.055, 0.15, 0.1);
+    C(0.016, 0.09, M2.poly, 0.055, 0.185, 0.1, 14);
+    C(0.013, 2e-3, M2.lens, 0.055, 0.185, 0.146, 14);
+    C(0.018, 0.03, M2.rubber, 0.055, 0.185, 0.045, 14);
+    sights(-0.02, 0.36, 0.154, 0.03);
+    trig(0.075, 0.06);
   }
+  K.done(g);
   g.userData.id = id;
   return g;
 }
@@ -13936,66 +14401,126 @@ function saveArsenal(a) {
   }
 }
 function gunModel(id) {
-  const M2 = mats8(), g = new THREE67.Group(), muz = [];
-  const box9 = (w2, h, d, m, x, y, z) => {
-    const o = new THREE67.Mesh(new THREE67.BoxGeometry(w2, h, d), m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-    return o;
-  };
-  const cyl3 = (r, l, m, x, y, z, seg = 12) => {
-    const o = new THREE67.Mesh(new THREE67.CylinderGeometry(r, r, l, seg), m);
-    o.rotation.x = Math.PI / 2;
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    g.add(o);
-    return o;
-  };
-  const ring = new THREE67.Mesh(new THREE67.CylinderGeometry(0.32, 0.38, 0.12, 16), M2.dark);
-  ring.position.y = 0.06;
-  g.add(ring);
-  if (id === "mg") {
-    box9(0.42, 0.3, 0.7, M2.dark, 0, 0.3, 0);
-    box9(0.3, 0.22, 0.32, M2.olive, 0.3, 0.26, -0.05);
-    for (const sx of [-0.09, 0.09]) {
-      cyl3(0.045, 0.95, M2.steel, sx, 0.33, 0.78);
-      cyl3(0.07, 0.2, M2.dark, sx, 0.33, 1.2);
-      muz.push(new THREE67.Vector3(sx, 0.33, 1.32));
-    }
-  } else if (id === "shot") {
-    box9(0.36, 0.28, 0.55, M2.dark, 0, 0.28, -0.05);
-    for (const sx of [-0.08, 0.08]) cyl3(0.07, 0.9, M2.steel, sx, 0.33, 0.62);
-    cyl3(0.085, 0.32, M2.olive, 0, 0.2, 0.55);
-    muz.push(new THREE67.Vector3(0, 0.33, 1.08));
-  } else if (id === "rocket") {
-    box9(0.62, 0.48, 0.8, M2.olive, 0, 0.36, 0.05);
-    box9(0.66, 0.06, 0.84, M2.dark, 0, 0.62, 0.05);
-    for (const sx of [-0.15, 0.15]) for (const sy of [0.25, 0.47]) {
-      const h = new THREE67.Mesh(new THREE67.CircleGeometry(0.1, 12), M2.hole);
-      h.position.set(sx, sy, 0.46);
-      g.add(h);
-      muz.push(new THREE67.Vector3(sx, sy, 0.55));
-    }
-  } else if (id === "rail") {
-    box9(0.34, 0.26, 0.5, M2.dark, 0, 0.28, -0.2);
-    cyl3(0.07, 1.7, M2.steel, 0, 0.32, 0.65);
-    for (let k = 0; k < 5; k++) {
-      const t2 = new THREE67.Mesh(new THREE67.TorusGeometry(0.13, 0.03, 6, 16), M2.dark);
-      t2.position.set(0, 0.32, 0.15 + k * 0.28);
-      g.add(t2);
-    }
-    box9(0.04, 0.03, 1.2, M2.cyan, 0, 0.42, 0.55);
-    muz.push(new THREE67.Vector3(0, 0.32, 1.52));
-  } else if (id === "mine") {
-    box9(0.7, 0.36, 0.5, M2.dark, 0, 0.22, 0);
-    box9(0.5, 0.06, 0.3, M2.olive, 0, 0.42, 0);
-    box9(0.42, 0.24, 0.05, M2.steel, 0, 0.18, -0.27);
-    const l = new THREE67.Mesh(new THREE67.SphereGeometry(0.04, 8, 6), M2.red);
-    l.position.set(0.25, 0.42, 0.1);
-    g.add(l);
-    muz.push(new THREE67.Vector3(0, 0.1, -0.4));
+  const M2 = gunMats(), g = new THREE67.Group(), muz = [], K = gunParts(M2), { B, C, V, X, O, S: S4, K: Co, ribs, bore } = K, PI = Math.PI, mz = (x, y, z) => muz.push(new THREE67.Vector3(x, y, z));
+  /* the turntable: ring, bolts, a yoke with trunnions */
+  V(0.38, 0.05, M2.dark, 0, 0.025, 0, 24);
+  V(0.31, 0.09, M2.steel, 0, 0.075, 0, 24);
+  for (let k = 0; k < 10; k++) {
+    const a = k / 10 * PI * 2;
+    V(0.018, 0.02, M2.chrome, Math.sin(a) * 0.345, 0.056, Math.cos(a) * 0.345, 6);
   }
+  if (id !== "mine") for (const s of [-1, 1]) {
+    B(0.05, 0.26, 0.24, M2.dark, s * (id === "rocket" ? 0.36 : 0.26), 0.2, -0.02);
+    X(0.05, 0.07, M2.steel, s * (id === "rocket" ? 0.37 : 0.27), 0.3, -0.02, 12);
+  }
+  if (id === "mg") {
+    B(0.36, 0.26, 0.62, M2.dark, 0, 0.32, 0);
+    B(0.38, 0.05, 0.5, M2.poly, 0, 0.45, 0);
+    for (let i = 0; i < 5; i++) B(0.24, 0.012, 0.03, M2.hole, 0, 0.476, -0.16 + i * 0.07);
+    for (const s of [-1, 1]) {
+      const x = s * 0.09;
+      C(0.065, 0.55, M2.dark, x, 0.33, 0.56, 14);
+      for (let k = 0; k < 6; k++) for (let i = 0; i < 6; i++) {
+        const a = k / 6 * PI * 2;
+        B(0.026, 0.01, 0.045, M2.hole, x + Math.sin(a) * 0.063, 0.33 + Math.cos(a) * 0.063, 0.34 + i * 0.08, 0, 0, -a);
+      }
+      C(0.036, 0.4, M2.steel, x, 0.33, 0.98, 12);
+      C(0.05, 0.12, M2.dark, x, 0.33, 1.22, 12, 0.065);
+      bore(0.026, x, 0.33, 1.281);
+      mz(x, 0.33, 1.32);
+      /* an ammo can each side with a belt climbing into the breech */
+      B(0.18, 0.24, 0.34, M2.olive, s * 0.4, 0.24, -0.12);
+      B(0.19, 0.03, 0.35, M2.dark, s * 0.4, 0.37, -0.12);
+      B(4e-3, 0.06, 0.16, M2.brass, s * 0.492, 0.24, -0.12);
+      for (let i = 0; i < 8; i++) {
+        const t2 = i / 7;
+        C(0.013, 0.12, M2.brass, s * (0.38 - t2 * 0.18), 0.39 + Math.sin(t2 * PI) * 0.06, -0.08, 8);
+        C(8e-3, 0.035, M2.steel, s * (0.38 - t2 * 0.18), 0.39 + Math.sin(t2 * PI) * 0.06, -5e-3, 8, 2e-3);
+      }
+    }
+    O(0.06, 0.01, M2.dark, 0, 0.55, 0.16, 18);
+    B(0.01, 0.12, 0.01, M2.red, 0, 0.55, 0.16);
+    for (const s of [-1, 1]) V(0.022, 0.16, M2.rubber, s * 0.1, 0.33, -0.36, 10);
+  } else if (id === "shot") {
+    B(0.36, 0.26, 0.5, M2.dark, 0, 0.3, -0.05);
+    X(0.17, 0.2, M2.poly, 0, 0.17, 0.06, 22);
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * PI * 2;
+      X(0.026, 0.215, M2.shell, 0, 0.17 + Math.cos(a) * 0.115, 0.06 + Math.sin(a) * 0.115, 10);
+      X(0.028, 0.225, M2.brass, 0, 0.17 + Math.cos(a) * 0.05, 0.06 + Math.sin(a) * 0.05, 8);
+    }
+    for (const s of [-1, 1]) {
+      C(0.07, 0.85, M2.steel, s * 0.08, 0.35, 0.6, 16);
+      C(0.085, 0.09, M2.dark, s * 0.08, 0.35, 1.0, 16, 0.1);
+      bore(0.062, s * 0.08, 0.35, 1.046);
+      for (let i = 0; i < 4; i++) O(0.072, 0.01, M2.dark, s * 0.08, 0.35, 0.3 + i * 0.16, 16);
+    }
+    B(0.04, 0.03, 0.75, M2.dark, 0, 0.42, 0.58);
+    S4(0.02, M2.brass, 0, 0.45, 0.94);
+    C(0.085, 0.3, M2.walnut, 0, 0.23, 0.5, 16);
+    for (let i = 0; i < 7; i++) O(0.084, 8e-3, M2.woodD, 0, 0.23, 0.38 + i * 0.04, 16);
+    mz(0, 0.33, 1.08);
+  } else if (id === "rocket") {
+    B(0.6, 0.46, 0.76, M2.olive, 0, 0.36, 0.05);
+    B(0.64, 0.05, 0.82, M2.dark, 0, 0.61, 0.05);
+    B(0.64, 0.05, 0.82, M2.dark, 0, 0.12, 0.05);
+    for (const s of [-1, 1]) {
+      B(8e-3, 0.05, 0.5, M2.brass, s * 0.302, 0.44, 0.05);
+      for (let i = 0; i < 3; i++) B(8e-3, 0.2, 0.03, M2.dark, s * 0.302, 0.3, -0.16 + i * 0.2);
+    }
+    for (const sx of [-0.15, 0.15]) for (const sy of [0.25, 0.47]) {
+      O(0.1, 0.018, M2.steel, sx, sy, 0.435, 20);
+      C(0.098, 6e-3, M2.hole, sx, sy, 0.432, 18);
+      Co(0.07, 0.14, M2.shell, sx, sy, 0.49, 16);
+      C(0.07, 0.03, M2.tape, sx, sy, 0.42, 16);
+      C(0.075, 0.05, M2.dark, sx, sy, -0.34, 16, 0.09);
+      mz(sx, sy, 0.58);
+    }
+    B(0.12, 0.1, 0.16, M2.dark, 0, 0.69, 0.18);
+    C(0.035, 0.012, M2.lens, 0, 0.69, 0.265, 14);
+  } else if (id === "rail") {
+    B(0.32, 0.26, 0.5, M2.dark, 0, 0.3, -0.22);
+    B(0.2, 0.1, 0.36, M2.poly, 0, 0.46, -0.24);
+    for (let i = 0; i < 4; i++) B(0.21, 0.014, 0.03, M2.cyan, 0, 0.47, -0.36 + i * 0.08);
+    for (const s of [-1, 1]) {
+      B(0.05, 0.13, 1.5, M2.steel, s * 0.075, 0.33, 0.72);
+      B(0.012, 0.03, 1.46, M2.cyan, s * 0.046, 0.33, 0.72);
+      B(0.04, 0.08, 0.12, M2.dark, s * 0.075, 0.33, 1.5, 0, s * 0.18);
+      C(0.05, 0.3, M2.olive, s * 0.2, 0.42, -0.2, 14);
+      C(0.052, 0.02, M2.brass, s * 0.2, 0.42, -0.04, 14);
+      for (let i = 0; i < 6; i++) {
+        const t2 = i / 5;
+        C(0.016, 0.1, M2.shell, s * (0.19 - t2 * 0.09), 0.42 - t2 * 0.05, 0.0 + t2 * 0.3, 8);
+      }
+    }
+    for (let k = 0; k < 6; k++) {
+      O(0.145, 0.026, M2.dark, 0, 0.33, 0.14 + k * 0.24, 20);
+      O(0.145, 9e-3, M2.brass, 0, 0.33, 0.185 + k * 0.24, 20);
+      B(0.05, 0.04, 0.05, M2.poly, 0, 0.49, 0.14 + k * 0.24);
+      B(0.02, 0.012, 0.03, M2.cyan, 0, 0.514, 0.14 + k * 0.24);
+    }
+    mz(0, 0.33, 1.58);
+  } else if (id === "mine") {
+    B(0.68, 0.34, 0.46, M2.dark, 0, 0.24, 0);
+    for (let i = 0; i < 7; i++) B(0.09, 0.05, 6e-3, i % 2 ? M2.brass : M2.hole, -0.27 + i * 0.09, 0.38, -0.233, 0, 0, 0.5);
+    B(0.44, 0.24, 0.03, M2.hole, 0, 0.19, -0.232);
+    B(0.4, 0.02, 0.3, M2.steel, 0, 0.09, -0.32, 0.25);
+    /* the rack of mines on top, one in the chute */
+    for (const x of [-0.2, 0, 0.2]) {
+      V(0.095, 0.05, M2.olive, x, 0.44, 0.02, 18);
+      V(0.05, 0.02, M2.dark, x, 0.475, 0.02, 14);
+      S4(0.014, M2.red, x, 0.49, 0.02);
+      for (let k = 0; k < 4; k++) {
+        const a = k * PI / 2 + 0.4;
+        V(7e-3, 0.04, M2.steel, x + Math.sin(a) * 0.07, 0.48, 0.02 + Math.cos(a) * 0.07, 6);
+      }
+    }
+    V(0.12, 0.06, M2.olive, 0, 0.17, -0.27, 18, 0.25);
+    S4(0.02, M2.red, 0, 0.21, -0.28);
+    S4(0.035, M2.red, 0.29, 0.44, 0.17);
+    mz(0, 0.1, -0.4);
+  }
+  K.done(g);
   g.userData.muzzles = muz;
   return g;
 }
@@ -17347,6 +17872,72 @@ function stationAbbr(name) {
   if (words.length === 1 || ini.length < 3) return { ab: words[0].slice(0, 7).toUpperCase(), freq };
   return { ab: ini, freq };
 }
+/* ---- keeping a live station in step between two devices. A station hands every listener the same stretch of the broadcast when
+   they connect, so "how long ago I connected, less how much I've played" is how far behind the broadcast this device is. The
+   driver sends that number; the listener then plays a touch faster or slower (or waits a moment) until theirs matches ---- */
+function streamClock(el) {
+  el.addEventListener("loadedmetadata", () => {
+    el._t0 = Date.now();
+    el._c0 = el.currentTime || 0;
+  });
+  el.addEventListener("emptied", () => {
+    el._t0 = 0;
+    clearTimeout(el._hold);
+    el._hold = 0;
+    try {
+      el.playbackRate = 1;
+    } catch {
+    }
+  });
+  return el;
+}
+/* seconds behind the broadcast, or null while it isn't playing yet */
+function streamLag(el) {
+  if (!el || !el._t0 || el._hold || el.paused || el.readyState < 3) return null;
+  return (Date.now() - el._t0) / 1e3 - ((el.currentTime || 0) - el._c0);
+}
+function streamHold(el, sec) {
+  if (el._hold || !(sec > 0)) return;
+  const src = el.src;
+  try {
+    el.pause();
+  } catch {
+  }
+  el._hold = setTimeout(() => {
+    el._hold = 0;
+    if (el.src !== src) return;
+    const p = el.play();
+    if (p && p.catch) p.catch(() => {
+    });
+  }, Math.min(15, sec) * 1e3);
+}
+/* steer this device toward the wanted lag. Returns how far behind it is when it can't catch up on its own (nothing buffered) */
+function streamSync(el, want) {
+  const L = streamLag(el);
+  if (L == null || !Number.isFinite(want)) return 0;
+  const err = L - want;
+  let rate = 1, stuck = 0;
+  if (err < -1.2) {
+    streamHold(el, -err);
+    return 0;
+  }
+  if (err < -0.1) rate = Math.max(0.92, 1 + err * 0.12);
+  else if (err > 0.1) {
+    let ahead = 0;
+    try {
+      const b = el.buffered;
+      ahead = b.length ? b.end(b.length - 1) - el.currentTime : 0;
+    } catch {
+    }
+    if (ahead > 1.5) rate = Math.min(1.08, 1 + err * 0.12);
+    else stuck = err;
+  }
+  if (Math.abs(el.playbackRate - rate) > 4e-3) try {
+    el.playbackRate = rate;
+  } catch {
+  }
+  return stuck;
+}
 var MIRRORS2, RANGE2, FADE, km, OK_CODEC, Radio;
 var init_radio = __esm({
   "js/radio.js"() {
@@ -17360,7 +17951,7 @@ var init_radio = __esm({
     OK_CODEC = /^(mp3|aac|aac\+|ogg|opus|mpeg|)$/i;
     Radio = class {
       constructor() {
-        this.audio = new Audio();
+        this.audio = streamClock(new Audio());
         this.audio.preload = "none";
         this.list = [];
         this.cur = null;
@@ -17476,6 +18067,7 @@ var init_radio = __esm({
       }
       signal(s, lat, lon) {
         if (!s) return 0;
+        if (s.shared) return 1;
         if (!s.geo) return 0.9;
         const d = km(lat, lon, s.lat, s.lon);
         s.km = d;
@@ -21672,6 +22264,3443 @@ function mallInterior(name, n) {
   };
 }
 
+/* ---------- the Polish landmarks each get their own rooms, laid out after the real ones: the starry vault and carved altar in
+   St. Mary's, the crimson throne room, Malbork's one-pillar refectory, the Moorish hall at Kórnik, Czocha's secret door…
+   plKit = the building blocks (walls, vaults, windows, pictures, furniture), PL_ROOMS = one function per landmark ---------- */
+function plKit(o) {
+  const A = Acc(), PI = Math.PI, sin = Math.sin, cos = Math.cos, walls2 = [], spots2 = [], shops = [], seats = [], acts = [], signs = [];
+  const K = { W: 20, D: 30, H: 8, A, walls: walls2, spots: spots2, shops, seats, acts, signs, o };
+  const wall = K.wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  const B = K.B = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "solid", w2, h, d, x, y, z, c, ry);
+  const G = K.G = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "glow", w2, h, d, x, y, z, c, ry);
+  const Q2 = K.glass = (w2, h, d, x, y, z, ry = 0) => box2(A, "glass", w2, h, d, x, y, z, "#ffffff", ry);
+  const C = K.C = (r, h, x, y, z, c, seg = 12, key2 = "solid") => cylY(A, key2, r, h, x, y, z, c, seg);
+  const cone = K.cone = (r, h, x, y, z, c, seg = 8, rx = 0, ry = 0) => put2(A, "solid", new THREE5.ConeGeometry(r, h, seg), c, x, y, z, rx, ry, 0);
+  const S2 = K.S = (r, x, y, z, c, key2 = "solid", w2 = 8, h = 6) => put2(A, key2, new THREE5.SphereGeometry(r, w2, h), c, x, y, z);
+  const T2 = K.T = (R, r, x, y, z, c, ry = 0, rx = 0, key2 = "solid", arc = PI * 2, seg = 20) => put2(A, key2, new THREE5.TorusGeometry(R, r, 5, seg, arc), c, x, y, z, rx, ry, 0);
+  /* a bar between two points */
+  const P = K.P = (a, b, w2, c, key2 = "solid", h = w2) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+    if (len < 1e-3) return;
+    const g = new THREE5.BoxGeometry(w2, h, len);
+    g.rotateX(-Math.atan2(dy, Math.hypot(dx, dz)));
+    put2(A, key2, g, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0, Math.atan2(dx, dz), 0);
+  };
+  const line = K.line = (pts, w2, c, key2, h) => {
+    for (let i = 1; i < pts.length; i++) P(pts[i - 1], pts[i], w2, c, key2, h);
+  };
+  /* a frame on a wall: u = right, v = up, n = out of the wall. ry 0 = back wall, PI = door wall, PI/2 = left wall, -PI/2 = right wall */
+  const F2 = K.F = (x, y, z, ry = 0) => {
+    const cs = cos(ry), sn = sin(ry);
+    const f = (w2, h, d, u, v, n, c, key2 = "solid", rz = 0) => {
+      const g = new THREE5.BoxGeometry(w2, h, d);
+      if (rz) g.rotateZ(rz);
+      put2(A, key2, g, c, x + u * cs + n * sn, y + v, z - u * sn + n * cs, 0, ry, 0);
+    };
+    f.at = (u, v, n) => [x + u * cs + n * sn, y + v, z - u * sn + n * cs];
+    f.ry = ry;
+    return f;
+  };
+  const side = K.side = (s, y, z, in2 = 0) => F2(s * (K.W / 2 - in2), y, z, -s * PI / 2);
+  K.shell = (W3, D, H3, wallC, floorC, ceilC, sky = "#9cc4e8") => {
+    K.W = W3;
+    K.D = D;
+    K.H = H3;
+    B(W3, 0.2, D, 0, -0.1, -D / 2, floorC);
+    if (ceilC) B(W3, 0.3, D, 0, H3 + 0.15, -D / 2, ceilC);
+    else G(W3, 0.2, D, 0, H3 + 0.1, -D / 2, sky);
+    for (const s of [-1, 1]) B(0.4, H3, D, s * (W3 / 2 + 0.2), H3 / 2, -D / 2, wallC);
+    B(W3, H3, 0.4, 0, H3 / 2, -D - 0.2, wallC);
+    for (const s of [-1, 1]) B((W3 - 3) / 2, H3, 0.4, s * (W3 + 3) / 4, H3 / 2, 0.2, wallC);
+    B(3, H3 - 3, 0.4, 0, 3 + (H3 - 3) / 2, 0.2, wallC);
+    G(3, 3, 0.05, 0, 1.5, 0.02, "#fff3d6");
+    for (const s of [-1, 1]) B(0.25, 3.2, 0.2, s * 1.62, 1.6, -0.08, "#5a3c24");
+    B(3.5, 0.25, 0.2, 0, 3.15, -0.08, "#5a3c24");
+  };
+  /* a cross wall with a doorway in the middle (gap 0 = none) */
+  K.part = (z, gap, c, hd = 3.4, trim = "#c9a24a", pics) => {
+    const { W: W3, H: H3 } = K;
+    if (!gap) {
+      B(W3, H3, 0.4, 0, H3 / 2, z, c);
+      wall(0, z, W3, 0.5);
+      return;
+    }
+    const sw = (W3 - gap) / 2;
+    for (const s of [-1, 1]) {
+      B(sw, H3, 0.4, s * (gap + sw) / 2, H3 / 2, z, c);
+      wall(s * (gap + sw) / 2, z, sw, 0.5);
+      B(0.22, hd, 0.56, s * (gap / 2 + 0.05), hd / 2, z, trim);
+    }
+    B(gap, H3 - hd, 0.4, 0, hd + (H3 - hd) / 2, z, c);
+    /* mouldings either side of the doorway, a painting in each */
+    if (sw > 4) for (const e of [1, -1]) for (const s of [-1, 1]) {
+      const f = F2(s * (gap + sw) / 2, 0, z + e * 0.2, e > 0 ? 0 : PI), pw = sw * 0.62, ph = Math.min(H3 - 3, 5.4), pv = 1.4 + ph / 2;
+      f(sw - 0.4, 0.9, 0.08, 0, 0.45, 0.04, trim);
+      for (const q of [-1, 1]) {
+        f(0.12, ph, 0.08, q * pw / 2, pv, 0.04, trim);
+        f(pw + 0.12, 0.12, 0.08, 0, pv + q * ph / 2, 0.04, trim);
+      }
+      const kd = pics && pics[e > 0 ? 0 : 1];
+      if (kd) K.pic(F2(...f.at(0, pv, 0.02), f.ry), pw * 0.74, ph * 0.72, kd, (z | 0) + s + e);
+    }
+    B(gap + 0.6, 0.25, 0.6, 0, hd + 0.05, z, trim);
+  };
+  K.check = (c, s = 2, z0 = 0, z1 = -K.D, x0 = -K.W / 2, x1 = K.W / 2) => {
+    for (let i = 0; x0 + i * s < x1 - 0.01; i++) for (let j = 0; z0 - j * s > z1 + 0.01; j++) if ((i + j) % 2) {
+      const w2 = Math.min(s, x1 - x0 - i * s), d = Math.min(s, z0 - j * s - z1);
+      B(w2, 0.01, d, x0 + i * s + w2 / 2, 6e-3, z0 - j * s - d / 2, c);
+    }
+  };
+  /* a picture: gold frame, painted scene */
+  K.pic = (f, w2, h, kind, seed = 0, fr = "#b8892f") => {
+    seed = Math.abs(seed | 0);
+    f(w2 + 0.24, h + 0.24, 0.08, 0, 0, 0.04, fr);
+    f(w2 + 0.1, h + 0.1, 0.04, 0, 0, 0.08, "#4a3018");
+    const p = (a, b, u, v, c, n = 0.105, rz = 0) => f(a, b, 0.02, u, v, n, c, "glow", rz), r = (k) => Math.abs(sin(seed * 12.9 + k * 78.2) * 43758.5) % 1;
+    if (kind === "portrait") {
+      p(w2, h, 0, 0, ["#3a2a22", "#2a3036", "#33241c", "#2c2a20"][seed & 3]);
+      p(w2 * 0.62, h * 0.42, 0, -h * 0.29, ["#7a1f24", "#2f3f6a", "#4a3a5a", "#2f4a34"][seed + 1 & 3], 0.115);
+      p(w2 * 0.2, h * 0.12, 0, -h * 0.08, "#d9cdb4", 0.12);
+      p(w2 * 0.27, h * 0.24, 0, h * 0.1, "#c99a78", 0.125);
+      p(w2 * 0.34, h * 0.1, 0, h * 0.24, ["#3a2416", "#8a8078", "#5a3a20", "#c9a24a"][seed & 3], 0.13);
+      p(w2 * 0.08, h * 0.3, w2 * 0.2, -h * 0.3, "#c9a24a", 0.12, 0.5);
+    } else if (kind === "city") {
+      p(w2, h * 0.6, 0, h * 0.2, "#8fb2cc");
+      p(w2 * 0.6, h * 0.1, (r(1) - 0.5) * w2 * 0.3, h * 0.36, "#dfe6e6", 0.11);
+      p(w2, h * 0.42, 0, -h * 0.29, "#b39a72");
+      for (let i = 0; i < 7; i++) {
+        const u = (i / 6 - 0.5) * w2 * 0.88, hh = h * (0.16 + r(i + 2) * 0.2);
+        p(w2 * 0.13, hh, u, -h * 0.1 + hh / 2, ["#c9b48e", "#a98660", "#d9c9a8", "#8a5a44"][i + seed & 3], 0.115);
+        p(w2 * 0.14, h * 0.04, u, -h * 0.1 + hh, "#7a3a2a", 0.12);
+        if (i % 3 === 1) p(w2 * 0.03, h * 0.16, u, -h * 0.04 + hh, "#4f7a6a", 0.12);
+      }
+      for (let i = 0; i < 6; i++) p(w2 * 0.02, h * 0.06, (r(i + 9) - 0.5) * w2 * 0.8, -h * (0.2 + r(i + 3) * 0.2), "#3a2a22", 0.12);
+    } else if (kind === "battle") {
+      p(w2, h * 0.5, 0, h * 0.25, "#a8a08c");
+      p(w2, h * 0.52, 0, -h * 0.24, "#6a5a3a");
+      for (let i = 0; i < 16; i++) {
+        const u = (r(i) - 0.5) * w2 * 0.9, v = -h * 0.36 + r(i + 20) * h * 0.42;
+        p(w2 * 0.05, h * 0.16, u, v, ["#8a2a24", "#d9d2c0", "#3a3a42", "#b8892f"][i & 3], 0.115 + i * 1e-3);
+        if (i % 3 === 0) p(w2 * 6e-3, h * 0.5, u, v + h * 0.2, "#3a2a1c", 0.112, (r(i + 7) - 0.5) * 0.5);
+        if (i % 4 === 0) p(w2 * 0.1, h * 0.07, u + w2 * 0.05, v + h * 0.38, i % 8 ? "#c8202e" : "#f2ede4", 0.113);
+      }
+    } else {
+      p(w2, h * 0.55, 0, h * 0.22, ["#d8b98a", "#8fb2cc", "#c98a6a", "#a8bcc4"][seed & 3]);
+      p(w2 * 0.12, w2 * 0.1, w2 * (r(3) - 0.5) * 0.5, h * 0.26, "#fff0c0", 0.11);
+      p(w2, h * 0.26, 0, -h * 0.08, ["#5a7a5a", "#4a6a7a", "#7a7a4a", "#5a6a4a"][seed & 3], 0.112);
+      p(w2, h * 0.3, 0, -h * 0.35, ["#3f5a34", "#5a5a3a", "#6a5a34", "#34504a"][seed + 1 & 3], 0.114);
+      for (let i = 0; i < 4; i++) p(w2 * 0.06, h * 0.3, (r(i) - 0.5) * w2 * 0.9, -h * 0.1, "#2f4a2a", 0.118);
+    }
+  };
+  /* a tapestry: a woven border, a forest, beasts */
+  K.tap = (f, w2, h, seed = 0) => {
+    seed = Math.abs(seed | 0);
+    f(w2, h, 0.05, 0, 0, 0.04, "#8a6a34");
+    f(w2 * 0.9, h * 0.88, 0.02, 0, 0, 0.075, ["#46603f", "#3f5660", "#5a5a38"][seed % 3], "glow");
+    for (let i = 0; i < 9; i++) {
+      const r = Math.abs(sin(seed * 7.7 + i * 31.1) * 999) % 1, u = (i / 8 - 0.5) * w2 * 0.8;
+      f(w2 * 0.1, h * (0.2 + r * 0.3), 0.015, u, -h * 0.3 + h * r * 0.35, 0.09 + i * 1e-3, ["#6f8a4a", "#c9a25a", "#8a4a34", "#a8b47a"][i + seed & 3], "glow");
+      f(0.12, 0.12, 0.02, u, h * 0.47, 0.08, "#c9a25a");
+      f(0.12, 0.12, 0.02, u, -h * 0.47, 0.08, "#c9a25a");
+    }
+    f(w2 * 0.26, h * 0.12, 0.015, w2 * 0.08, -h * 0.24, 0.102, "#d9c9a0", "glow");
+    f(w2 * 0.08, h * 0.12, 0.015, w2 * 0.22, -h * 0.15, 0.103, "#d9c9a0", "glow");
+  };
+  /* a tall window with a pointed (or round) top; cols = stained glass */
+  K.win = (f, w2, h, cols = null, frame = "#a39a86", round2 = false) => {
+    const nx = Math.max(2, Math.round(w2 / 0.55)), ny = Math.max(3, Math.round(h / 0.7)), cw = w2 / nx, ch = h / ny;
+    if (cols) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) f(cw * 0.94, ch * 0.94, 0.04, (i + 0.5) * cw - w2 / 2, (j + 0.5) * ch - h / 2, 0.04, cols[(i * 3 + j * 5 + (i * j & 3)) % cols.length], "glow");
+    else f(w2, h, 0.04, 0, 0, 0.04, "#dcebf2", "glow");
+    for (let i = 0; i <= nx; i++) f(0.07, h, 0.1, i * cw - w2 / 2, 0, 0.06, frame);
+    const tp = round2 ? 0.5 : 0.85, n = 6;
+    for (let i = 0; i < n; i++) {
+      const v0 = i / n, wd = w2 * (round2 ? Math.sqrt(1 - v0 * v0) : 1 - v0 ** 1.5);
+      f(wd, w2 * tp / n, 0.04, 0, h / 2 + (i + 0.5) * w2 * tp / n, 0.04, cols ? cols[(i * 2 + 1) % cols.length] : "#dcebf2", "glow");
+      for (const s of [-1, 1]) f(0.12, w2 * tp / n + 0.05, 0.12, s * wd / 2, h / 2 + (i + 0.5) * w2 * tp / n, 0.06, frame);
+    }
+    f(w2 + 0.3, 0.14, 0.24, 0, -h / 2 - 0.05, 0.1, frame);
+  };
+  /* figures and furniture */
+  K.statue = (x, y, z, h, c, seed = 0) => {
+    C(h * 0.17, h * 0.05, x, y + h * 0.025, z, c, 8);
+    put2(A, "solid", new THREE5.CylinderGeometry(h * 0.085, h * 0.15, h * 0.55, 8), c, x, y + h * 0.31, z);
+    put2(A, "solid", new THREE5.CylinderGeometry(h * 0.11, h * 0.08, h * 0.24, 8), c, x, y + h * 0.7, z);
+    S2(h * 0.075, x, y + h * 0.91, z, c);
+    for (const s of [-1, 1]) P([x + s * h * 0.11, y + h * 0.78, z], [x + s * h * (seed & 1 && s > 0 ? 0.26 : 0.15), y + h * (seed & 1 && s > 0 ? 0.98 : 0.5), z + h * 0.07], h * 0.045, c);
+  };
+  K.angel = (x, y, z, h, c = "#e2b53e") => {
+    K.statue(x, y, z, h, c, 1);
+    for (const s of [-1, 1]) P([x, y + h * 0.75, z - h * 0.06], [x + s * h * 0.34, y + h * 0.98, z - h * 0.16], h * 0.05, "#f6f1e3", "solid", h * 0.2);
+  };
+  K.plinth = (x, z, w2, h, c = "#d9d4ca") => {
+    B(w2, h, w2, x, h / 2, z, c);
+    B(w2 + 0.16, 0.1, w2 + 0.16, x, 0.05, z, c);
+    B(w2 + 0.12, 0.08, w2 + 0.12, x, h, z, c);
+    wall(x, z, w2 + 0.1, w2 + 0.1);
+  };
+  K.knight = (x, z, plume = "#c8202e", wings = false) => {
+    const m = "#a9b2ba";
+    B(0.7, 0.12, 0.7, x, 0.06, z, "#4a3020");
+    for (const s of [-1, 1]) {
+      C(0.09, 0.8, x + s * 0.13, 0.52, z, m, 8);
+      C(0.07, 0.6, x + s * 0.31, 1.25, z, m, 8);
+      S2(0.12, x + s * 0.3, 1.55, z, "#c3cad0");
+    }
+    put2(A, "solid", new THREE5.CylinderGeometry(0.27, 0.19, 0.62, 10), m, x, 1.25, z);
+    C(0.14, 0.26, x, 1.78, z, m, 10);
+    cone(0.15, 0.14, x, 1.97, z, "#c3cad0", 10);
+    B(0.2, 0.03, 0.05, x, 1.8, z + 0.13, "#15171a");
+    B(0.06, 0.24, 0.2, x, 2.1, z - 0.06, plume);
+    C(0.025, 2.6, x + 0.46, 1.3, z + 0.05, "#6b4a2e", 6);
+    cone(0.06, 0.28, x + 0.46, 2.74, z + 0.05, "#c3cad0", 6);
+    if (wings) for (const s of [-1, 1]) for (let i = 0; i < 7; i++) P([x + s * 0.2, 1.1 + i * 0.19, z - 0.24], [x + s * (0.26 + i * 0.03), 1.24 + i * 0.22, z - 0.5 + i * 0.03], 0.05, i % 2 ? "#f2ede4" : "#d9d2c0", "solid", 0.22);
+    wall(x, z, 0.8, 0.8);
+  };
+  K.chand = (x, y, z, r = 1.2, gold = "#c9a24a", n = 10, crystal = false) => {
+    B(0.05, Math.max(0.1, K.H - y), 0.05, x, y + (K.H - y) / 2, z, "#3a3026");
+    T2(r, 0.05, x, y, z, gold, 0, PI / 2);
+    T2(r * 0.55, 0.04, x, y + r * 0.45, z, gold, 0, PI / 2);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * PI * 2, px = x + sin(a) * r, pz = z + cos(a) * r;
+      C(0.035, 0.2, px, y + 0.14, pz, "#f2ede4", 6);
+      G(0.07, 0.14, 0.07, px, y + 0.31, pz, "#ffe2a0");
+      P([x + sin(a) * r * 0.1, y + r * 0.9, z + cos(a) * r * 0.1], [px, y, pz], 0.03, crystal ? "#e6f0f6" : gold);
+      if (crystal) for (let j = 1; j < 4; j++) G(0.05, 0.12, 0.05, x + sin(a) * r * j / 4, y + r * 0.9 * (1 - j / 4) - 0.14, z + cos(a) * r * j / 4, "#f4fbff");
+    }
+    S2(r * 0.16, x, y - 0.1, z, crystal ? "#e6f0f6" : gold);
+  };
+  K.sconce = (f, v = 2.4) => {
+    f(0.12, 0.4, 0.06, 0, v, 0.03, "#c9a24a");
+    for (const s of [-1, 1]) {
+      f(0.05, 0.05, 0.2, s * 0.13, v + 0.05, 0.14, "#c9a24a");
+      f(0.06, 0.2, 0.06, s * 0.13, v + 0.2, 0.24, "#ffe2a0", "glow");
+    }
+  };
+  K.torch = (f, v = 2.2) => {
+    f(0.09, 0.55, 0.09, 0, v, 0.16, "#4a3020");
+    f(0.2, 0.12, 0.2, 0, v + 0.3, 0.16, "#2b2b2e");
+    f(0.15, 0.3, 0.15, 0, v + 0.48, 0.16, "#ffa23a", "glow");
+    f(0.08, 0.2, 0.08, 0, v + 0.6, 0.16, "#ffe28a", "glow");
+  };
+  K.fire = (f, w2 = 2.4, c = "#d9d2c2", hood = 0) => {
+    for (const s of [-1, 1]) f(0.4, 1.6, 0.6, s * w2 / 2, 0.8, 0.3, c);
+    f(w2 + 0.9, 0.3, 0.8, 0, 1.72, 0.35, c);
+    f(w2 - 0.3, 1.5, 0.1, 0, 0.75, 0.06, "#17130f");
+    f(w2 - 0.6, 0.16, 0.35, 0, 0.12, 0.35, "#4a3020");
+    f(w2 * 0.6, 0.55, 0.2, 0, 0.42, 0.32, "#ff8a2a", "glow");
+    f(w2 * 0.36, 0.42, 0.2, 0.05, 0.38, 0.42, "#ffd06b", "glow");
+    if (hood) for (let i = 0; i < 6; i++) f((w2 + 0.6) * (1 - i * 0.12), hood / 6 + 0.02, 0.7 - i * 0.08, 0, 1.87 + (i + 0.5) * hood / 6, 0.32 - i * 0.03, c);
+    const q = f.at(0, 0, 0.35), ry = Math.abs(sin(f.ry)) > 0.5;
+    wall(q[0], q[2], ry ? 0.9 : w2 + 0.9, ry ? w2 + 0.9 : 0.9);
+    const p = f.at(0, 0, 1.9);
+    acts.push({ at: [p[0], p[2]], r: 1.5, ic: "🔥", label: "Warm up by the fire", act: "fire" });
+  };
+  K.table = (x, z, w2, d, c = "#6b4426") => {
+    B(w2, 0.08, d, x, 0.78, z, c);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) B(0.12, 0.74, 0.12, x + a * (w2 / 2 - 0.12), 0.37, z + b * (d / 2 - 0.12), c);
+    wall(x, z, w2, d);
+  };
+  /* a chair you can sit on; ry = the way you face */
+  K.chair = (x, z, ry, c = "#7a1f24", fr = "#c9a24a", kind) => {
+    const f = F2(x, 0, z, ry);
+    f(0.56, 0.1, 0.54, 0, 0.46, 0, c);
+    f(0.56, 0.72, 0.08, 0, 0.88, -0.26, c);
+    f(0.62, 0.08, 0.1, 0, 1.27, -0.26, fr);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) f(0.06, 0.44, 0.06, a * 0.24, 0.22, b * 0.22, fr);
+    const q = f.at(0, 0, 0.75);
+    seats.push([x, z, ry, 0.5, q[0], q[2], kind]);
+  };
+  K.sofa = (x, z, ry, w2 = 2.2, c = "#7a1f24", fr = "#c9a24a") => {
+    const f = F2(x, 0, z, ry);
+    f(w2, 0.3, 0.8, 0, 0.3, 0, c);
+    f(w2, 0.6, 0.16, 0, 0.7, -0.36, c);
+    f(w2 + 0.1, 0.07, 0.18, 0, 1.02, -0.36, fr);
+    for (const s of [-1, 1]) f(0.16, 0.42, 0.8, s * w2 / 2, 0.52, 0, c);
+    const along = Math.abs(sin(ry)) > 0.5;
+    wall(x, z, along ? 0.8 : w2, along ? w2 : 0.8);
+    for (const s of [-0.5, 0.5]) {
+      const a = f.at(s, 0, 0.05), b = f.at(s, 0, 1);
+      seats.push([a[0], a[2], ry, 0.46, b[0], b[2], "sofa"]);
+    }
+  };
+  K.books = (f, w2, h, seed = 0, c = "#4a2f1c") => {
+    f(w2, h, 0.08, 0, h / 2, 0.04, "#2a1a10");
+    const rows = Math.max(3, Math.round(h / 0.55)), rh = h / rows, col3 = ["#7a2a24", "#2f4a34", "#6a5a34", "#2f3a5a", "#8a6a3a", "#4a2a3a"];
+    for (let j = 0; j <= rows; j++) f(w2, 0.06, 0.42, 0, j * rh, 0.21, c);
+    for (let i = 0; i <= Math.round(w2 / 1.4); i++) f(0.08, h, 0.44, -w2 / 2 + i * w2 / Math.round(w2 / 1.4), h / 2, 0.22, c);
+    for (let j = 0; j < rows; j++) for (let u = -w2 / 2 + 0.2, k = 0; u < w2 / 2 - 0.2; k++) {
+      const q = Math.abs(sin(seed + j * 7.1 + k * 3.3)), bw = 0.18 + q * 0.3;
+      f(bw * 0.95, rh * (0.6 + q * 0.25), 0.26, u + bw / 2, j * rh + rh * (0.6 + q * 0.25) / 2 + 0.03, 0.2, col3[(k * 5 + j * 3 + seed) % 6]);
+      u += bw;
+    }
+    f(w2 + 0.2, 0.2, 0.5, 0, h + 0.1, 0.22, c);
+    const q = f.at(0, 0, 0.25), along = Math.abs(sin(f.ry)) > 0.5;
+    wall(q[0], q[2], along ? 0.6 : w2, along ? w2 : 0.6);
+  };
+  K.case2 = (x, z, w2 = 1, h = 1, label, msg, ic = "🏺") => {
+    B(w2, h, w2, x, h / 2, z, "#2f333a");
+    B(w2 + 0.06, 0.04, w2 + 0.06, x, h, z, "#c9a24a");
+    Q2(w2 * 0.94, 0.9, w2 * 0.94, x, h + 0.47, z);
+    wall(x, z, w2, w2);
+    if (label) acts.push({ at: [x, z + w2 / 2 + 0.8], r: 1.1, ic, label, act: "look", msg });
+  };
+  K.throne = (x, z, h = 2.6, c = "#c8202e", y = 0.45) => {
+    B(4.4, 0.18, 3, x, 0.09, z + 0.3, "#d9d0bd");
+    B(3.4, 0.18, 2.4, x, 0.27, z, "#d9d0bd");
+    const g = "#d4a83c";
+    B(1, 0.4, 0.9, x, y + 0.12, z, g);
+    B(0.86, 0.14, 0.8, x, y + 0.38, z, c);
+    B(1.1, h - 0.5, 0.14, x, y + (h - 0.5) / 2, z - 0.48, g);
+    B(0.84, h - 1, 0.06, x, y + (h - 0.4) / 2, z - 0.39, c);
+    for (const s of [-1, 1]) {
+      B(0.12, 0.1, 0.8, x + s * 0.52, y + 0.72, z, g);
+      C(0.06, 0.4, x + s * 0.52, y + 0.52, z + 0.34, g, 8);
+      S2(0.1, x + s * 0.55, y + h - 0.45, z - 0.48, g);
+    }
+    cone(0.3, 0.36, x, y + h - 0.25, z - 0.48, g, 5);
+    wall(x, z - 0.4, 1.4, 0.5);
+    seats.push([x, z + 0.05, 0, y + 0.45, x, z + 2.4, "throne"]);
+  };
+  K.canopy = (x, z, w2, d, h, c, trim = "#d4a83c", posts = true) => {
+    if (posts) for (const a of [-1, 1]) for (const b of [-1, 1]) C(0.07, h, x + a * w2 / 2, h / 2, z + b * d / 2, trim, 8);
+    B(w2 + 0.3, 0.2, d + 0.3, x, h + 0.1, z, trim);
+    B(w2 + 0.2, 0.5, d + 0.2, x, h - 0.2, z, c);
+    for (let i = 0; i < w2 / 0.4; i++) B(0.2, 0.2, 0.03, x - w2 / 2 + 0.2 + i * 0.4, h - 0.52, z + d / 2 + 0.12, trim);
+  };
+  K.bed = (x, z, c = "#7a1f24", trim = "#d4a83c") => {
+    B(2.2, 0.5, 2.6, x, 0.3, z, "#5a381f");
+    B(2.1, 0.22, 2.5, x, 0.64, z, "#f2ede4");
+    B(2.14, 0.14, 1.7, x, 0.74, z + 0.4, c);
+    for (const s of [-1, 1]) B(0.8, 0.16, 0.45, x + s * 0.5, 0.82, z - 0.95, "#ffffff");
+    K.canopy(x, z, 2.3, 2.7, 3, c, trim);
+    B(2.2, 2.4, 0.06, x, 1.8, z - 1.34, c);
+    for (const s of [-1, 1]) for (const b of [-1, 1]) B(0.1, 2.4, 0.4, x + s * 1.14, 1.75, z + b * 1.1, c);
+    wall(x, z, 2.4, 2.8);
+  };
+  K.rope = (pts) => {
+    for (const [x, z] of pts) {
+      C(0.035, 0.95, x, 0.47, z, "#c9a24a", 6);
+      C(0.14, 0.04, x, 0.02, z, "#c9a24a", 10);
+      S2(0.055, x, 0.98, z, "#c9a24a");
+    }
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]], m = [(a[0] + b[0]) / 2, 0.68, (a[1] + b[1]) / 2];
+      line([[a[0], 0.88, a[1]], m, [b[0], 0.88, b[1]]], 0.05, "#8c1c22");
+    }
+  };
+  K.shop = (id, name, bg = "#4a2a1a", sd = 1, z = -4) => {
+    const x = sd * (K.W / 2 - 2.2);
+    B(1, 1.05, 3.4, x, 0.52, z, bg);
+    B(1.1, 0.06, 3.6, x, 1.08, z, "#efe9dd");
+    wall(x, z, 1, 3.4);
+    for (let i = 0; i < 7; i++) {
+      B(0.22, 0.26, 0.22, x - sd * 0.2, 1.24, z - 1.4 + i * 0.46, ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4"][i % 5]);
+      B(0.16, 0.2, 0.3, sd * (K.W / 2 - 0.3), 1.45 + (i & 1) * 0.7, z - 1.4 + i * 0.46, ["#e8b04a", "#8a5a32", "#f2ede4"][i % 3]);
+    }
+    for (const y of [1.3, 2, 2.7]) B(0.4, 0.05, 3.4, sd * (K.W / 2 - 0.25), y, z, "#8a6a44");
+    shops.push({ id, name, side: sd, z, bg, fg: "#ffffff", acc: "#f2c14e", stand: [x - sd * 1.7, z], clerk: [x + sd * 1.2, z], face: sd > 0 ? -PI / 2 : PI / 2 });
+  };
+  K.look = (x, z, ic, label, msg, more = {}) => acts.push({ at: [x, z], r: 1.7, ic, label, act: "look", msg, ...more });
+  K.lift = (x, z, ic, label) => acts.push({ at: [x, z], r: 1.4, ic, label, act: "lift" });
+  K.lifts = (f, label = "Ride the lift to the top", c = "#a9b0b8", trim = "#5a6068") => {
+    f(2.4, 3, 0.12, 0, 1.5, 0.06, c);
+    f(0.05, 3, 0.14, 0, 1.5, 0.08, trim);
+    f(2.8, 0.2, 0.22, 0, 3.1, 0.1, trim);
+    for (const s of [-1, 1]) f(0.2, 3.1, 0.22, s * 1.3, 1.55, 0.1, trim);
+    f(0.5, 0.28, 0.05, 0, 3.4, 0.08, "#ffcf3a", "glow");
+    const q = f.at(0, 0, 1.4);
+    K.lift(q[0], q[2], "🛗", label);
+  };
+  /* a turning stone stair: the way up a church or castle tower */
+  K.spiral = (x, z, label, c = "#a39a86", h = K.H) => {
+    C(0.16, h, x, h / 2, z, c, 8);
+    for (let i = 0; i < h / 0.24; i++) {
+      const a = i * 0.36;
+      B(1.2, 0.12, 0.42, x + cos(a) * 0.68, 0.06 + i * 0.24, z - sin(a) * 0.68, c, a);
+    }
+    wall(x, z, 1.9, 1.9);
+    K.lift(x, z - 1.9, "🪜", label);
+  };
+  K.pew = (x0, x1, z, c = "#6b4426") => {
+    const len = Math.abs(x1 - x0), cx = (x0 + x1) / 2;
+    B(len, 0.07, 0.46, cx, 0.46, z, c);
+    B(len, 0.5, 0.07, cx, 0.78, z + 0.28, c);
+    B(len, 0.09, 0.24, cx, 1.06, z + 0.36, c);
+    for (const ex of [x0, x1]) {
+      B(0.1, 1.1, 0.8, ex, 0.55, z + 0.1, "#4f311b");
+      S2(0.09, ex, 1.17, z + 0.36, "#4f311b");
+    }
+    wall(cx, z + 0.3, len, 0.3);
+    for (let s = 0.6; s < len; s += 1.1) seats.push([Math.min(x0, x1) + s, z, PI, 0.5, Math.min(x0, x1) + s, z - 0.8]);
+  };
+  /* a vault along z: curved shell, ribs across, diagonals, a ridge; stars painted on */
+  K.vault = (cx, a, z0, z1, n, ys, yt, c, rib = "#cbb994", star, net = false, round2 = false) => {
+    const prof = (x) => {
+      const t2 = Math.min(1, Math.abs(x) / a);
+      return ys + (yt - ys) * (round2 ? Math.sqrt(Math.max(0, 1 - t2 * t2)) : Math.max(0, 1 - t2 ** 1.9) ** 0.8);
+    };
+    const N3 = 10, len = Math.abs(z1 - z0), zm = (z0 + z1) / 2, st = [];
+    for (let i = 0; i <= N3; i++) st.push(-cos(i / N3 * PI) * a);
+    for (let i = 0; i < N3; i++) {
+      const x0 = st[i], x1 = st[i + 1], y0 = prof(x0), y1 = prof(x1), g = new THREE5.BoxGeometry(Math.hypot(x1 - x0, y1 - y0) + 0.05, 0.12, len);
+      g.rotateZ(Math.atan2(y1 - y0, x1 - x0));
+      put2(A, "solid", g, c, cx + (x0 + x1) / 2, (y0 + y1) / 2 + 0.12, zm);
+    }
+    const bay = (z1 - z0) / n, rb = (f0) => {
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const s = -cos(i / 10 * PI);
+        pts.push([cx + s * a, prof(s * a) - 0.03, f0((s + 1) / 2)]);
+      }
+      line(pts, 0.16, rib);
+    };
+    for (let k = 0; k <= n; k++) rb(() => z0 + k * bay);
+    for (let k = 0; k < n; k++) {
+      const zz = z0 + k * bay;
+      rb((t2) => zz + t2 * bay);
+      rb((t2) => zz + (1 - t2) * bay);
+      S2(0.22, cx, prof(0) - 0.12, zz + bay / 2, star || rib);
+      if (net) {
+        rb((t2) => zz + bay / 2 + (t2 < 0.5 ? t2 : 1 - t2) * bay * 0.9);
+        rb((t2) => zz + bay / 2 - (t2 < 0.5 ? t2 : 1 - t2) * bay * 0.9);
+      }
+    }
+    B(0.16, 0.16, len, cx, prof(0) - 0.03, zm, rib);
+    if (star) for (let k = 0; k < len * 5; k++) {
+      const s = sin(k * 12.9898) * 0.94, z = z0 + (z1 - z0) * (k * 0.618 % 1);
+      const x = s * a, g = new THREE5.BoxGeometry(0.17, 0.03, 0.17);
+      put2(A, "glow", g, star, cx + x, prof(x) + 0.02, z, 0, PI / 4, 0);
+    }
+    return prof;
+  };
+  /* ribs fanning out of one pillar like a palm tree */
+  K.palm = (x, z, r0, y0, rw, rd, y1, c, n = 16) => {
+    for (let k = 0; k < n; k++) {
+      const a = k / n * PI * 2, sx = sin(a), cz = cos(a), t2 = Math.min(rw / Math.max(1e-3, Math.abs(sx)), rd / Math.max(1e-3, Math.abs(cz))), pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const q = i / 6, r = r0 + (t2 - r0) * q;
+        pts.push([x + sx * r, y0 + (y1 - y0) * sin(q * PI / 2), z + cz * r]);
+      }
+      line(pts, 0.15, c);
+    }
+  };
+  /* an arch across a doorway or arcade: legs + curved head */
+  K.arch = (x, z, w2, h, d, c, ry = 0, kind = "round", legs = true) => {
+    const f = F2(x, 0, z, ry), r = w2 / 2, y0 = h - (kind === "point" ? w2 * 0.8 : r), n = 10;
+    if (legs) for (const s of [-1, 1]) f(0.36, y0, d, s * (r + 0.1), y0 / 2, 0, c);
+    const pt = (t2) => {
+      const a = t2 * PI, u = -cos(a) * r * (kind === "horse" ? 1 + 0.16 * sin(a) : 1);
+      return kind === "point" ? [u * 1, y0 + (1 - Math.abs(cos(a)) ** 1.8) ** 0.8 * w2 * 0.8] : [u, y0 + sin(a) * r];
+    };
+    for (let i = 0; i < n; i++) {
+      const a = pt(i / n), b = pt((i + 1) / n);
+      P(f.at(a[0], a[1], 0), f.at(b[0], b[1], 0), 0.34, c, "solid", 0.34);
+    }
+  };
+  /* an organ over the door: case, towers of pipes, a gallery with a balustrade */
+  K.organ = (y, w2, h, wood = "#5a381f", gold = "#d4a83c", pipe = "#c9ced8") => {
+    B(w2 + 2, 0.35, 3.2, 0, y, -1.6, wood);
+    B(w2 + 2, 0.12, 0.16, 0, y + 1.05, -3.1, gold);
+    for (let u = -w2 / 2 - 0.8; u <= w2 / 2 + 0.8; u += 0.4) C(0.05, 0.85, u, y + 0.6, -3.1, wood, 6);
+    B(w2, 1, 1.2, 0, y + 0.6, -0.8, wood);
+    const tw = 5;
+    for (let k = 0; k < tw; k++) {
+      const cx = (k - (tw - 1) / 2) * w2 / tw, big = k % 2 === 0, hh = h * (k === 2 ? 0.82 : big ? 0.95 : 0.66), ww = w2 / tw;
+      B(ww * 0.98, 0.16, 1.1, cx, y + 1.15, -0.85, gold);
+      for (let i = 0; i < 7; i++) {
+        const q = Math.abs(i - 3) / 3, ph = (hh - 1.6) * (big ? 1 - q * 0.22 : 0.78 + q * 0.2), pr = ww / 7 * 0.42;
+        C(pr, ph, cx + (i - 3) * ww / 7.4, y + 1.2 + ph / 2, -1.05 - (big ? (1 - q) * 0.3 : 0), pipe, 8);
+        G(pr, 0.12, 0.03, cx + (i - 3) * ww / 7.4, y + 1.75, -1.05 - (big ? (1 - q) * 0.3 : 0) - pr, "#2a2e34");
+      }
+      for (const s of [-1, 1]) B(0.14, hh, 0.9, cx + s * ww * 0.49, y + 0.6 + hh / 2, -0.8, wood);
+      B(ww, 0.3, 1.2, cx, y + hh + 0.4, -0.85, gold);
+      cone(ww * 0.28, 0.6, cx, y + hh + 0.8, -0.85, gold, 6);
+      if (big) K.angel(cx, y + hh + 1, -0.9, 1, gold);
+    }
+  };
+  /* an altar table, candles, steps */
+  K.altar = (z, w2 = 3.4, c = "#efe9dd", gold = "#d4a83c", steps = K.W * 0.42) => {
+    B(steps, 0.16, 4.6, 0, 0.08, z, "#cfc6b0");
+    B(steps * 0.72, 0.16, 3.2, 0, 0.24, z - 0.3, "#d9d2c2");
+    B(w2, 1, 1.1, 0, 0.8, z, c);
+    B(w2 + 0.3, 0.1, 1.3, 0, 1.34, z, "#ffffff");
+    B(w2 * 0.6, 0.6, 0.05, 0, 0.8, z + 0.57, gold);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      C(0.05, 0.5 + i * 0.1, s * (0.6 + i * 0.35), 1.65, z - 0.2, gold, 6);
+      G(0.06, 0.14, 0.06, s * (0.6 + i * 0.35), 2 + i * 0.05, z - 0.2, "#ffd66b");
+    }
+    wall(0, z, w2 + 0.4, 1.4);
+  };
+  /* a carved golden retable: tiers of columns and saints around a picture, clouds and rays on top */
+  K.retable = (z, w2, h, main = "#2b2520", gold = "#d4a83c", picC = "#5a7a9c") => {
+    const f = F2(0, 0, z, 0);
+    f(w2, h * 0.16, 0.9, 0, h * 0.08, 0.5, main);
+    f(w2 * 0.92, h * 0.46, 0.4, 0, h * 0.39, 0.3, main);
+    f(w2 * 0.34, h * 0.38, 0.08, 0, h * 0.38, 0.56, gold);
+    f(w2 * 0.28, h * 0.33, 0.04, 0, h * 0.38, 0.62, picC, "glow");
+    f(w2 * 0.1, h * 0.2, 0.04, 0, h * 0.35, 0.65, "#e8dcc4", "glow");
+    f(w2 * 0.05, w2 * 0.05, 0.04, 0, h * 0.35 + h * 0.12, 0.66, "#d9a888", "glow");
+    for (const s of [-1, 1]) for (const u of [0.23, 0.44]) {
+      const q = f.at(s * w2 * u, 0, 0.75);
+      C(w2 * 0.022, h * 0.4, q[0], h * 0.38, q[2], main, 10);
+      for (let i = 0; i < 5; i++) T2(w2 * 0.024, 0.03, q[0], h * (0.22 + i * 0.075), q[2], gold, 0, PI / 2, "solid", PI * 2, 10);
+      f(w2 * 0.07, h * 0.03, 0.4, s * w2 * u, h * 0.595, 0.7, gold);
+      f(w2 * 0.07, h * 0.03, 0.4, s * w2 * u, h * 0.17, 0.7, gold);
+    }
+    for (const s of [-1, 1]) {
+      K.statue(s * w2 * 0.335, h * 0.18, z + 0.75, h * 0.3, gold, s > 0 ? 1 : 0);
+      K.angel(s * w2 * 0.4, h * 0.66, z + 0.6, h * 0.15, gold);
+    }
+    f(w2, h * 0.05, 0.9, 0, h * 0.635, 0.45, gold);
+    f(w2 * 0.44, h * 0.2, 0.4, 0, h * 0.76, 0.3, main);
+    f(w2 * 0.24, h * 0.15, 0.05, 0, h * 0.76, 0.54, gold);
+    f(w2 * 0.2, h * 0.12, 0.05, 0, h * 0.76, 0.57, "#8a5a4a", "glow");
+    f(w2 * 0.52, h * 0.03, 0.6, 0, h * 0.875, 0.4, gold);
+    for (let k = 0; k < 13; k++) {
+      const a = (k / 12 - 0.5) * PI * 1.1;
+      P(f.at(0, h * 0.91, 0.3), f.at(sin(a) * h * 0.13, h * 0.91 + cos(a) * h * 0.1, 0.3), 0.08, gold);
+    }
+    S2(h * 0.03, 0, h * 0.91, z + 0.35, "#fff0b0", "glow");
+    wall(0, z + 0.5, w2, 1.1);
+  };
+  K.cross = (x, y, z, h, c = "#4a3020") => {
+    B(h * 0.07, h, h * 0.05, x, y + h / 2, z, c);
+    B(h * 0.6, h * 0.07, h * 0.05, x, y + h * 0.7, z, c);
+    B(h * 0.09, h * 0.42, h * 0.05, x, y + h * 0.43, z + h * 0.04, "#d9b48e");
+    for (const s of [-1, 1]) P([x, y + h * 0.62, z + h * 0.04], [x + s * h * 0.26, y + h * 0.7, z + h * 0.04], h * 0.035, "#d9b48e");
+    S2(h * 0.045, x, y + h * 0.68, z + h * 0.05, "#d9b48e");
+  };
+  K.candles = (x, z) => {
+    B(0.8, 0.9, 2.2, x, 0.45, z, "#3a2a1c");
+    for (let i = 0; i < 18; i++) {
+      const px = x - 0.25 + i % 3 * 0.25, pz = z - 0.95 + (i / 3 | 0) * 0.38;
+      C(0.05, 0.1 + (i * 7 % 3) * 0.04, px, 0.96, pz, "#8c1c22", 6);
+      if (i % 4) G(0.05, 0.09, 0.05, px, 1.07, pz, "#ffd66b");
+    }
+    wall(x, z, 0.8, 2.2);
+    acts.push({ at: [x + (x < 0 ? 1.4 : -1.4), z], r: 1.6, ic: "🕯️", label: "Light a candle", act: "candle", spot: [x, 0.98, z] });
+  };
+  /* a tomb: a figure asleep on a stone chest */
+  K.tomb = (x, z, c = "#8a3a34", ry = 0, h = 1.1) => {
+    const f = F2(x, 0, z, ry);
+    f(1.3, 0.16, 2.5, 0, 0.08, 0, c);
+    f(1.1, h, 2.3, 0, h / 2, 0, c);
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) f(0.06, h * 0.6, 0.36, s * 0.57, h * 0.5, -0.8 + i * 0.54, "#d9c9b4");
+    f(1.24, 0.12, 2.44, 0, h + 0.04, 0, c);
+    f(0.5, 0.26, 1.3, 0, h + 0.2, 0.2, "#d9d2c6");
+    f(0.26, 0.24, 0.26, 0, h + 0.24, -0.66, "#e6e0d4");
+    f(0.5, 0.12, 0.4, 0, h + 0.14, -0.7, "#b8892f");
+    wall(x, z, Math.abs(sin(ry)) > 0.5 ? 2.5 : 1.3, Math.abs(sin(ry)) > 0.5 ? 1.3 : 2.5);
+  };
+  K.stalls = (sd, x, z0, z1, c = "#4a2f1c") => {
+    const len = Math.abs(z1 - z0), zm = (z0 + z1) / 2;
+    B(0.7, 0.1, len, x, 0.5, zm, c);
+    B(0.14, 2.6, len, x + sd * 0.4, 1.3, zm, c);
+    B(0.7, 0.14, len, x + sd * 0.1, 2.66, zm, "#c9a24a");
+    for (let z = Math.max(z0, z1); z >= Math.min(z0, z1) - 0.01; z -= 1) {
+      B(0.66, 1.1, 0.1, x, 0.55, z, c);
+      cone(0.14, 0.7, x + sd * 0.2, 3.05, z, "#c9a24a", 6);
+      if (z - 1 >= Math.min(z0, z1) - 0.01) {
+        B(0.04, 1.2, 0.6, x + sd * 0.31, 1.75, z - 0.5, "#b8892f");
+        seats.push([x, z - 0.5, -sd * PI / 2, 0.55, x - sd * 0.9, z - 0.5]);
+      }
+    }
+    wall(x + sd * 0.3, zm, 0.5, len);
+  };
+  K.end = (name, sub = "WELCOME · EXIT BEHIND YOU", y = 4.4) => {
+    const g = build(A);
+    g.add(sign(textSign("lm:" + name, String(name || "").toUpperCase(), sub, "#1d2433", "#ffffff", "#e8b04a"), Math.min(8, K.W - 4), 1.6, 0, Math.min(K.H - 1, y), -0.3, PI));
+    for (const [txt, s2, w2, h, x, z, y2, ry] of signs) g.add(sign(textSign("pl:" + name + txt, txt, s2, "#1d2433", "#ffffff", "#e8b04a"), w2, h, x, y2, z, ry));
+    return { group: g, L: { W: K.W, D: K.D, H: K.H, walls: walls2, spots: spots2, shops, seats, acts, checkin: [], gate: null, doorIn: [0, -1.2] } };
+  };
+  return K;
+}
+/* a big church: nave and aisles, pillars and arches, vaults, tall windows, pews, organ. Each cathedral then adds its own treasures */
+function plChurch(K, c) {
+  const PI = Math.PI, { W: W3, D, H: H3 } = c, a = c.a, { B, G, C, wall } = K, s1 = c.spring || H3 * 0.62, aH = c.aisle || H3 * 0.52, z0 = -4, z1 = -D + (c.ch || 9), n = c.bays || Math.round((z0 - z1) / 6), bay = (z1 - z0) / n;
+  const cols = c.glass || ["#3d6fd1", "#d13d3d", "#e8b04a", "#3fa35a", "#8a4fd1", "#f2e28a"];
+  K.shell(W3, D, H3 + 0.4, c.wall, c.floor, c.vault);
+  if (c.floor2) K.check(c.floor2, 1.5, 0, -D);
+  K.vault(0, a, 0, -D, n + 2, s1, H3 - 0.4, c.vault, c.rib, c.star, c.net);
+  for (const s of [-1, 1]) {
+    const aw = W3 / 2 - a;
+    B(0.5, H3 - aH, D, s * (a + 0.1), aH + (H3 - aH) / 2, -D / 2, c.wall);
+    if (!c.hall) B(aw, 0.3, D, s * (a + aw / 2), aH + 0.3, -D / 2, c.vault);
+    else K.vault(s * (a + aw / 2), aw / 2, 0, -D, n + 2, s1 * 0.94, H3 - 1, c.vault, c.rib, c.star, c.net);
+    for (let k = 0; k <= n; k++) {
+      const z = z0 + k * bay, x = s * a;
+      if (c.pier === "sq") B(1.1, aH, 1.1, x, aH / 2, z, c.pierC);
+      else C(0.62, aH, x, aH / 2, z, c.pierC, c.pier === "oct" ? 8 : 14);
+      B(1.5, 0.35, 1.5, x, 0.18, z, c.trim);
+      B(1.5, 0.3, 1.5, x, aH - 0.9, z, c.trim);
+      wall(x, z, 1.3, 1.3);
+      /* a shaft running up to the vault */
+      C(0.13, s1 - aH + 0.9, s * (a - 0.2), aH + (s1 - aH) / 2 - 0.4, z, c.rib, 6);
+      if (k < n) {
+        K.arch(x, z + bay / 2, Math.abs(bay) - 1.2, aH - 0.1, 0.5, c.trim, PI / 2, c.arch || "point", false);
+        if (s1 - aH > 2.4 && !c.noClere) K.win(K.F(s * (a - 0.16), aH + (s1 - aH) * 0.5 + 0.2, z + bay / 2, -s * PI / 2), 1.5, (s1 - aH) * 0.62, cols, c.trim, c.arch === "round");
+        if (!c.noAisleWin) K.win(K.side(s, aH * 0.6, z + bay / 2), 1.7, aH * 0.42, cols, c.trim, c.arch === "round");
+        /* side aisle ribs */
+        if (!c.hall) for (const [p, q] of [[0, 1], [1, 0]]) K.line([[s * (a + 0.4), aH - 1, z + p * bay], [s * (a + aw / 2), aH + 0.05, z + bay / 2], [s * (W3 / 2 - 0.1), aH - 1, z + q * bay]], 0.13, c.rib);
+      }
+    }
+  }
+  if (c.carpet) B(2.2, 0.02, D - 12, 0, 0.012, -D / 2, c.carpet);
+  /* pews in the nave */
+  if (!c.noPews) for (let z = c.pew0 || -9; z > (c.pew1 || z1 + 5); z -= 2.1) for (const s of [-1, 1]) K.pew(s * 1.5, s * (a - 0.95), z, c.pewC);
+  if (c.organ !== false) K.organ(c.organY || Math.min(aH - 1, 7), Math.min(a * 1.7, c.organW || 9), Math.min(H3 - 9, c.organH || 7), c.organC, c.organG, c.organP);
+  K.B(0.05, aH - 1.4, 0.05, W3 / 2 - 1, (aH - 1.4) / 2 + 1.2, -1.2, "#b89a64");
+  K.B(0.14, 0.5, 0.14, W3 / 2 - 1, 1.2, -1.2, "#c8202e");
+  K.acts.push({ at: [W3 / 2 - 1.6, -1.5], r: 1.3, ic: "🔔", label: "Ring the bells", act: "bells" });
+  K.shop("lmgift", "Gift shop", "#4a2a1a", 1, -5);
+  K.candles(-W3 / 2 + 1, c.candZ || -D + 12);
+  K.spots.push([0, -5], [-(a + W3 / 2) / 2, -14], [(a + W3 / 2) / 2, -20], [0, -D / 2], [(a + W3 / 2) / 2, -D + 10]);
+  return { z0, z1, n, bay, aH, s1, a };
+}
+/* the bowl of an arena: a floor, climbing rows on every side, a gap by the door */
+function plBowl(K, fw, fd, fz, tiers, col3) {
+  const { B, wall } = K;
+  for (let t2 = 0; t2 < tiers; t2++) {
+    const y = 0.5 + t2 * 0.8, m = 1 + t2 * 1.45, half = (fw + m * 2 - 4) / 2;
+    for (const [w2, d, x, z, al] of [[fw + m * 2, 1.45, 0, fz - fd / 2 - m, 0], [half, 1.45, -(2 + half / 2), fz + fd / 2 + m, 0], [half, 1.45, 2 + half / 2, fz + fd / 2 + m, 0], [1.45, fd + m * 2, -fw / 2 - m, fz, 1], [1.45, fd + m * 2, fw / 2 + m, fz, 1]]) {
+      B(w2, y, d, x, y / 2, z, "#7d838a");
+      const L = al ? d : w2, n = Math.max(1, Math.round(L / 2.4));
+      for (let i = 0; i < n; i++) {
+        const q = (i + 0.5) / n * L - L / 2, c = col3(t2, i, n);
+        const ox = al ? Math.sign(x) * 0.42 : 0, oz = al ? 0 : Math.sign(z - fz) * 0.42, sl = L / n * 0.92;
+        B(al ? 0.5 : sl, 0.1, al ? sl : 0.5, x + (al ? 0 : q), y + 0.4, z + (al ? q : 0), c);
+        B(al ? 0.1 : sl, 0.5, al ? sl : 0.1, x + (al ? 0 : q) + ox * 0.7, y + 0.65, z + (al ? q : 0) + oz * 0.7, c);
+      }
+    }
+  }
+  const dp = tiers * 1.45 + 0.6, zf = fz + fd / 2 + 1 + (tiers - 1) * 1.45 + 0.74, hf = 0.5 + (tiers - 1) * 0.8;
+  for (const s of [-1, 1]) {
+    const f = K.F(s * (2 + (fw + dp * 2 - 4) / 4), 0, zf, 0), hw = (fw + dp * 2 - 4) / 2;
+    for (let i = 0; i < 9; i++) f(hw / 9 * 0.94, hf * 0.8, 0.05, -hw / 2 + (i + 0.5) * hw / 9, hf / 2, 0.03, col3(i * 3, i * 7, 9));
+    f(hw, 0.3, 0.12, 0, hf - 0.2, 0.05, "#2b2f36");
+    const g = K.F(s * 2, 0, fz + fd / 2 + dp / 2, -s * Math.PI / 2);
+    for (let i = 0; i < tiers; i++) g(0.9, (0.5 + (s < 0 ? 0 : 0) + i * 0.8) * 0.8 || 0.3, 0.05, (s > 0 ? -1 : 1) * (-(dp / 2) + 1 + i * 1.45) * -1 * -1, (0.5 + i * 0.8) / 2, 0.03, col3(i, i * 2, 9));
+  }
+  for (const s of [-1, 1]) {
+    wall(s * (fw / 2 + dp / 2 + 0.55), fz, dp, fd + dp * 2);
+    wall(s * (2 + (fw + dp * 2 - 4) / 4), fz + fd / 2 + dp / 2 + 0.55, (fw + dp * 2 - 4) / 2, dp);
+  }
+  wall(0, fz - fd / 2 - dp / 2 - 0.55, fw + dp * 2, dp);
+  for (let x = -fw / 2 + 1; x < fw / 2; x += 1.2) if (Math.abs(x) > 2.4) K.seats.push([x, fz + fd / 2 + 0.75, Math.PI, 0.95, x, fz + fd / 2 - 0.5]);
+}
+var PL_ROOMS = {
+  /* Palace of Culture: marble lobby, fluted pillars, crystal chandeliers, brass lifts to the 30th floor terrace, the great stair */
+  pkin(K) {
+    const { B, G, C } = K, PI = Math.PI, m = "#d8c7a4", gold = "#c9a24a";
+    K.shell(28, 38, 10, "#e3d6ba", "#c9b48c", "#efe6d2");
+    K.check("#8a4a3a", 2, 0, -28);
+    for (const s of [-1, 1]) for (let z = -5; z > -28; z -= 5) {
+      B(1.3, 8.6, 1.3, s * 6.5, 4.3, z, m);
+      for (let i = -1; i < 2; i++) for (const q of [-1, 1]) {
+        B(0.16, 7.4, 0.06, s * 6.5 + i * 0.36, 4.2, z + q * 0.67, "#bda87e");
+        B(0.06, 7.4, 0.16, s * 6.5 + q * 0.67, 4.2, z + i * 0.36, "#bda87e");
+      }
+      B(1.7, 0.6, 1.7, s * 6.5, 0.3, z, "#6a4a3a");
+      B(1.8, 0.5, 1.8, s * 6.5, 8.8, z, gold);
+      B(1.5, 0.4, 1.5, s * 6.5, 8.4, z, "#efe6d2");
+      K.wall(s * 6.5, z, 1.7, 1.7);
+    }
+    /* coffered ceiling */
+    for (let z = -2.5; z > -30; z -= 5) for (const x of [-10, -3.2, 3.2, 10]) {
+      B(5, 0.3, 0.3, x, 9.85, z, gold);
+      B(0.3, 0.3, 4.6, x - 2.6, 9.85, z - 2.5, "#d9caa6");
+      C(0.7, 0.12, x, 9.94, z - 2.5, gold, 8);
+    }
+    for (const z of [-7.5, -17.5, -25]) K.chand(0, 6.4, z, 2, gold, 16, true);
+    /* lifts either side */
+    for (const s of [-1, 1]) for (const z of [-10, -14.5]) K.lifts(K.F(s * 14, 0, z, -s * PI / 2), "Lift to the 30th floor terrace", "#b8892f", "#6a4a1c");
+    for (const s of [-1, 1]) for (const z of [-20.5, -25.5]) {
+      K.pic(K.F(s * 14, 3.6, z, -s * PI / 2), 3.4, 2.4, "city", (z | 0) + s);
+      K.sconce(K.F(s * 14, 2.6, z + 2.4, -s * PI / 2));
+    }
+    /* the grand stair up to the congress hall, two scholars in stone beside it */
+    for (let i = 0; i < 10; i++) B(12, 0.26 * (i + 1), 0.62, 0, 0.13 * (i + 1), -30 - i * 0.6, i % 2 ? "#efe6d2" : "#e3d6ba");
+    B(12, 2.6, 2.2, 0, 1.3, -37, "#e3d6ba");
+    B(3, 0.02, 8, 0, 0.02, -26, "#8c1c22");
+    for (let i = 0; i < 10; i++) B(3, 0.02, 0.62, 0, 0.27 * (i + 1), -30 - i * 0.6, "#8c1c22");
+    for (const s of [-1, 1]) {
+      K.P([s * 6, 1, -29.8], [s * 6, 3.6, -36], 0.25, m);
+      for (let i = 0; i < 9; i++) C(0.1, 0.9, s * 6, 0.5 + i * 0.28, -30 - i * 0.68, gold, 6);
+      K.plinth(s * 8.2, -30, 1.6, 1.3, m);
+      K.statue(s * 8.2, 1.35, -30, 3.4, "#a39a86", s > 0 ? 1 : 0);
+      B(2.6, 4, 0.2, s * 3, 4.6, -37.9, "#6a3a24");
+      B(0.12, 0.8, 0.1, s * 1.9, 4.6, -37.75, gold);
+    }
+    K.S(0.34, 8.2 + 0.9, 4.9, -29.8, gold);
+    K.T(0.5, 0.03, 9.1, 4.9, -29.8, gold, 0.5);
+    K.wall(0, -34, 13, 8.4);
+    K.look(-8.2, -28, "🪨", "Look at the statue", "🖋️ ADAM MICKIEWICZ, THE NATIONAL POET. HE LOOKS LIKE HE'S WAITING FOR A LIFT");
+    K.look(8.2, -28, "🪐", "Look at the statue", "🪐 NICOLAUS COPERNICUS, HOLDING THE PLANETS. DON'T TOUCH THE PLANETS");
+    K.look(0, -28.4, "🎭", "Congress Hall doors", "🎭 SALA KONGRESOWA · NEARLY 3,000 SEATS. THE ROLLING STONES PLAYED HERE IN 1967");
+    /* a stepped model of the palace */
+    K.plinth(0, -12.5, 2.6, 0.9, "#4a2f24");
+    for (const [w2, h, y] of [[1.9, 0.35, 0], [1.2, 0.5, 0.35], [0.7, 1.1, 0.85], [0.5, 0.25, 1.95], [0.3, 0.2, 2.2]]) B(w2, h, w2, 0, 0.95 + y + h / 2, -12.5, "#d8c7a4");
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      B(0.42, 0.75, 0.42, x * 0.85, 1.3, -12.5 + z * 0.85, "#cbb98f");
+      B(0.12, 0.3, 0.12, x * 0.3, 2.95, -12.5 + z * 0.3, "#cbb98f");
+    }
+    K.cone(0.09, 1.1, 0, 3.85, -12.5, gold, 6);
+    K.look(0, -10.2, "🔎", "Look at the model", "🔎 237 M WITH THE SPIRE · 3,288 ROOMS · FINISHED IN 1955 · CATS LIVE IN THE BASEMENT", { r: 1.4 });
+    K.shop("lmgift", "Tickets & souvenirs", "#6a3a24", 1);
+    K.sofa(-11.5, -4.5, PI / 2, 2.4, "#6a2a24");
+    K.spots.push([-3, -5], [3, -9], [-3, -21], [10, -18], [-10, -12]);
+  },
+  /* Varso Tower: a bright glass lobby, card gates, a green wall and the glass lift to Highline Warsaw on 53 */
+  varso(K) {
+    const { B, G, C, glass } = K, PI = Math.PI;
+    K.shell(24, 30, 13, "#e6e9ec", "#dadcdd", "#f4f5f6");
+    K.check("#cfd2d4", 3);
+    /* glazed front corner with the city outside */
+    const L = K.side(-1, 0, -15);
+    L(28, 10, 0.05, 0, 6, 0.03, "#bcd6e8", "glow");
+    for (let i = 0; i < 22; i++) L(1 + i % 3 * 0.4, 1.5 + Math.abs(Math.sin(i * 5.1)) * 5, 0.04, -13.2 + i * 1.25, 1.2 + (0.75 + Math.abs(Math.sin(i * 5.1)) * 2.5), 0.07, ["#8fa6b8", "#a3b6c4", "#7f97ab"][i % 3], "glow");
+    for (let i = 0; i <= 14; i++) L(0.12, 11, 0.3, -14 + i * 2, 5.8, 0.2, "#3f474f");
+    for (const v of [1, 4.4, 7.8, 11]) L(28, 0.12, 0.3, 0, v, 0.2, "#3f474f");
+    /* diagonal steel, like the tower outside */
+    for (let i = 0; i < 4; i++) K.P(L.at(-14 + i * 7, 1, 0.5), L.at(-7 + i * 7, 11, 0.5), 0.35, "#5a646d");
+    /* the living wall behind reception */
+    const R = K.side(1, 0, -14);
+    for (let i = 0; i < 90; i++) R(0.7, 0.55, 0.2 + (i * 7 % 5) * 0.06, -5 + (i % 15) * 0.72, 1.2 + (i / 15 | 0) * 0.85 + i % 2 * 0.2, 0.14, ["#3f7a3a", "#5a9a44", "#2f5f34", "#7ab04a"][i * 3 % 4]);
+    B(1.2, 1.1, 7, 8.6, 0.55, -14, "#f4f5f6");
+    B(1.4, 0.08, 7.2, 8.6, 1.13, -14, "#2f3942");
+    G(0.05, 0.12, 6.6, 7.98, 0.3, -14, "#8fe0ff");
+    K.wall(8.6, -14, 1.3, 7);
+    for (const z of [-12, -16]) B(0.06, 0.45, 0.7, 8.6, 1.45, z, "#1c2126");
+    /* card gates */
+    for (const x of [-4.8, -1.6, 1.6, 4.8]) {
+      B(0.35, 1, 1.8, x, 0.5, -20, "#aab3ba");
+      G(0.2, 0.03, 0.4, x, 1.02, -19.6, "#4fe08a");
+      K.wall(x, -20, 0.4, 1.8);
+      if (x < 4) glass(1.2, 0.9, 0.04, x + 0.75, 0.6, -20);
+    }
+    /* the glass lift shafts */
+    for (const x of [-6.5, 0, 6.5]) {
+      for (const s of [-1, 1]) for (const z of [-26.2, -28.8]) B(0.16, 13, 0.16, x + s * 1.5, 6.5, z, "#5a646d");
+      glass(3, 13, 0.06, x, 6.5, -26.2);
+      B(2.6, 0.15, 2.4, x, 0.1 + (x ? 4 : 0), -27.5, "#3f474f");
+      G(2.6, 0.08, 2.4, x, 2.9 + (x ? 4 : 0), -27.5, "#f6faff");
+      for (const y of [4, 8, 12]) B(3.2, 0.14, 0.14, x, y, -26.2, "#5a646d");
+      K.wall(x, -27.6, 3.2, 3);
+      K.lift(x, -25, "🛗", "Glass lift to floor 53 · Highline Warsaw");
+    }
+    K.signs.push(["HIGHLINE WARSAW", "OBSERVATION DECK · 230 M · FLOOR 53", 9, 1.8, 0, -25.6, 9.6, 0]);
+    /* the tower in miniature with its spire */
+    K.plinth(-5, -9, 1.8, 0.8, "#2f3942");
+    for (let i = 0; i < 9; i++) B(0.8 - i * 0.03, 0.3, 0.7 - i * 0.03, -5, 0.98 + i * 0.3, -9, i % 2 ? "#7f95a6" : "#a9bcc8");
+    C(0.03, 1.3, -5, 4.2, -9, "#e6e9ec", 6);
+    K.look(-5, -7.2, "🔎", "Look at the model", "🔎 310 M TO THE TIP · THE TALLEST BUILDING IN THE EUROPEAN UNION · FOSTER + PARTNERS", { r: 1.4 });
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9;
+      K.T(1.1 + k * 0.28, 0.05, 0, 10.4 - k * 0.45, -12, "#fff6da", a, PI / 2 + Math.sin(a) * 0.35, "glow");
+    }
+    for (const z of [-5, -8]) K.sofa(4.6, z, z < -6 ? 0 : PI, 2.4, "#4a5a66", "#2f3942");
+    for (const x of [-10, 10.5]) for (const z of [-3, -23]) if (x < 0 || z < -9) {
+      C(0.45, 0.8, x, 0.4, z, "#f4f5f6", 12);
+      for (let i = 0; i < 6; i++) K.P([x, 0.8, z], [x + Math.sin(i) * 0.7, 2.6, z + Math.cos(i) * 0.7], 0.12, "#4a8a3f", "solid", 0.3);
+      K.wall(x, z, 0.9, 0.9);
+    }
+    K.shop("lmgift", "Highline tickets", "#2f3942", 1);
+    K.spots.push([0, -5], [-3, -15], [3, -17], [5.5, -12], [-8, -22]);
+  },
+  /* the Royal Castle in Warsaw: the Canaletto Room, the Great Assembly Hall, then the Throne Room and its silver eagles */
+  zamek(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c", W3 = 22;
+    K.shell(W3, 48, 10, "#efe8d6", "#b98a52", "#f4eedd");
+    for (let z = -0.6; z > -48; z -= 1.2) B(W3, 0.012, 0.05, 0, 6e-3, z, "#8a5f34");
+    /* 1 · the Canaletto Room: views of Warsaw frame to frame */
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) K.pic(K.side(s, 3, -2.6 - i * 3.2 - (s > 0 ? 0 : 0)), 2.8, 2.1, "city", i + (s > 0 ? 4 : 0));
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) K.pic(K.side(s, 5.7, -2.6 - i * 3.2), 2, 1.3, "city", i + 9 + s);
+    K.chand(0, 6.6, -7.5, 1.4, gold, 12, true);
+    K.look(-7.4, -9, "🖼️", "Look at the paintings", "🖼️ BELLOTTO'S VIEWS OF WARSAW. BUILDERS USED THEM TO PUT THE OLD TOWN BACK TOGETHER AFTER THE WAR");
+    K.part(-15, 4, "#efe8d6", 4.2, gold, ["city", 0]);
+    /* 2 · the Great Assembly Hall: a ring of gold columns, mirrors, a painted sky */
+    B(W3 - 1, 0.1, 17, 0, 9.9, -24, "#8fb2cc");
+    for (let i = 0; i < 12; i++) G(2.4 + i % 3, 0.04, 1.2 + i % 2, -7 + i * 5.3 % 14, 9.82, -17.5 - i * 3.7 % 13, ["#f6efe0", "#e8c9a4", "#d9b6a0", "#f2ead6"][i & 3]);
+    K.S(0.9, 0, 9.7, -24, "#ffe9a8", "glow");
+    B(W3 - 1, 0.35, 0.4, 0, 9.5, -15.6, gold);
+    B(W3 - 1, 0.35, 0.4, 0, 9.5, -32.4, gold);
+    for (const s of [-1, 1]) for (let z = -17; z > -32; z -= 2.8) {
+      C(0.36, 6.4, s * 9, 3.8, z, gold, 14);
+      B(1, 0.6, 1, s * 9, 0.3, z, "#f4f0e4");
+      B(1, 0.5, 1, s * 9, 7.2, z, gold);
+      K.wall(s * 9, z, 1, 1);
+      const f = K.side(s, 3.6, z - 1.4);
+      if (z > -30) {
+        f(1.5, 4.4, 0.05, 0, 0, 0.04, "#cfe0ea", "glow");
+        f(1.8, 0.2, 0.12, 0, 2.3, 0.06, gold);
+      }
+    }
+    B(1.3, 0.5, 17, -9, 7.7, -24, "#f4f0e4");
+    B(1.3, 0.5, 17, 9, 7.7, -24, "#f4f0e4");
+    for (const [x, z] of [[-3.6, -20], [3.6, -20], [-3.6, -28], [3.6, -28]]) K.chand(x, 6, z, 1.3, gold, 12, true);
+    for (const s of [-1, 1]) {
+      K.plinth(s * 5.4, -31, 1, 1.1, "#f4f0e4");
+      K.statue(s * 5.4, 1.15, -31, 2.3, "#f2efe6", s > 0 ? 1 : 0);
+      B(0.5, 3, 0.1, s * 2.9, 6, -32.7, "#f2efe6");
+      K.S(0.5, s * 1, 6.8, -32.7, "#f2efe6");
+    }
+    G(1.3, 1.6, 0.06, 0, 6.6, -32.68, "#7a5a44");
+    K.look(0, -24, "💃", "Take a turn on the floor", "💃 ONE, TWO, THREE · THE KING'S BALLROOM. THE FLOOR IS SIX KINDS OF WOOD");
+    K.part(-33, 4, "#efe8d6", 4.2, gold, [0, "portrait"]);
+    /* 3 · the Throne Room: crimson damask, the canopy, rows of silver eagles */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -40.5);
+      f(14.4, 7.4, 0.06, 0, 4.6, 0.04, "#9c1c26");
+      for (let i = 0; i < 14; i++) f(0.05, 7.2, 0.02, -7 + i, 4.6, 0.08, "#b52a34");
+      f(14.4, 0.8, 0.12, 0, 0.5, 0.06, "#f4f0e4");
+      f(14.4, 0.16, 0.14, 0, 8.35, 0.08, gold);
+      for (const u of [-4, 4]) {
+        f(1.7, 3.8, 0.06, u, 3.4, 0.1, "#cfe0ea", "glow");
+        f(2, 0.18, 0.14, u, 5.4, 0.12, gold);
+        f(2, 0.18, 0.14, u, 1.4, 0.12, gold);
+        f(1.6, 0.1, 0.6, u, 1, 0.36, "#f4f0e4");
+      }
+    }
+    B(W3, 8, 0.05, 0, 4.4, -47.9, "#9c1c26");
+    B(5, 6.6, 0.08, 0, 3.8, -47.82, "#7f1620");
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+      const x = -2.2 + i * 0.55, y = 1.6 + j * 0.58;
+      if (Math.abs(x) < 0.7 && y < 3) continue;
+      B(0.09, 0.2, 0.05, x, y, -47.74, "#d5dae0");
+      for (const s of [-1, 1]) K.P([x, y + 0.03, -47.74], [x + s * 0.17, y + 0.1, -47.74], 0.08, "#d5dae0");
+    }
+    K.throne(0, -46.2, 2.9, "#c8202e");
+    K.canopy(0, -46.6, 5, 2.4, 7.4, "#9c1c26", gold, false);
+    for (const s of [-1, 1]) {
+      B(0.7, 6.4, 0.2, s * 2.6, 3.9, -47.5, "#b52a34");
+      K.sconce(K.F(s * 4.4, 1, -47.9, 0));
+    }
+    for (const s of [-1, 1]) for (const z of [-36, -39, -42]) K.chair(s * 7.5, z, -s * PI / 2, "#c8202e");
+    K.chand(0, 6.4, -40, 1.6, gold, 14, true);
+    K.rope([[-2.6, -43.4], [-1.6, -42.8]]);
+    K.rope([[1.6, -42.8], [2.6, -43.4]]);
+    K.look(5.6, -44.6, "🦅", "Count the eagles", "🦅 86 SILVER EAGLES WERE LOOTED FROM THIS CANOPY IN 1939. ONE CAME BACK FROM AMERICA, THE REST WERE REMADE");
+    K.shop("lmgift", "Castle shop", "#7a1f24", 1, -13);
+    K.spots.push([-3, -5], [3, -10], [0, -20], [-4, -36], [5, -26]);
+  },
+  /* Wilanów: the Great Crimson Room, King Jan's library, his bedchamber with the captured Turkish tent cloth */
+  wilanow(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c";
+    K.shell(22, 44, 9, "#f0e4c4", "#a87440", "#f2ead6");
+    K.check("#6b4426", 1.6);
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -8);
+      f(15, 7.6, 0.06, 0, 4.2, 0.04, "#8c1c26");
+      f(15, 0.9, 0.12, 0, 0.45, 0.06, "#f2ead6");
+      f(15, 0.25, 0.2, 0, 8.1, 0.1, gold);
+      for (let i = 0; i < 4; i++) {
+        K.pic(K.side(s, 5.8, -2.8 - i * 3.4), 2.6, 1.9, ["battle", "portrait", "land", "portrait"][i], i + (s > 0 ? 2 : 0));
+        K.pic(K.side(s, 3.1, -2.8 - i * 3.4), 1.8, 2.2, i % 2 ? "land" : "portrait", i * 3 + (s > 0 ? 1 : 0));
+      }
+    }
+    K.table(0, -8, 1.8, 7, "#7a4a28");
+    for (let i = 0; i < 4; i++) {
+      G(0.3, 0.03, 0.3, 0.45, 0.84, -5.4 - i * 1.7, "#f6f1e3");
+      G(0.3, 0.03, 0.3, -0.45, 0.84, -5.4 - i * 1.7, "#f6f1e3");
+      C(0.05, 0.3, 0, 0.98, -6.2 - i * 1.5, gold, 6);
+      for (const s of [-1, 1]) K.chair(s * 1.5, -5.4 - i * 1.7, -s * PI / 2, "#8c1c26");
+    }
+    for (const z of [-5.5, -11]) K.chand(0, 6, z, 1.4, gold, 12, true);
+    K.part(-16, 3.4, "#f0e4c4", 3.8, gold, ["portrait", 0]);
+    /* the library: painted ceiling medallions of philosophy and theology */
+    for (const [x, c] of [[-4.6, "#5a7a9c"], [4.6, "#9c6a4a"]]) {
+      C(2.6, 0.12, x, 8.9, -23, gold, 20);
+      C(2.35, 0.1, x, 8.82, -23, c, 20, "glow");
+      for (let k = 0; k < 8; k++) C(0.55, 0.1, x + Math.sin(k * PI / 4) * 3.4, 8.9, -23 + Math.cos(k * PI / 4) * 3.4, k % 2 ? "#b8892f" : "#7a9a7a", 12);
+      B(0.5, 0.05, 1.3, x, 8.74, -23, "#e8d2b0");
+    }
+    for (const s of [-1, 1]) K.books(K.side(s, 0, -23), 11, 4.4, s + 2);
+    for (const s of [-1, 1]) K.books(K.F(s * 6.6, 0, -29.3, 0), 6.4, 4.4, s + 7);
+    C(0.9, 0.08, 0, 0.55, -23, "#6b4426", 16);
+    K.S(0.75, 0, 1.25, -23, "#5a7a8c", "solid", 16, 12);
+    K.T(0.88, 0.04, 0, 1.25, -23, gold, 0, PI / 2);
+    K.T(0.86, 0.04, 0, 1.25, -23, gold, 0.6);
+    K.wall(0, -23, 1.8, 1.8);
+    K.look(0, -21, "🌍", "Spin the globe", "🌍 IT STOPS ON VIENNA, 1683. THE KING WOULD BE PLEASED");
+    for (const s of [-1, 1]) K.sofa(s * 4.6, -26.4, 0, 2.2, "#2f5a44");
+    K.part(-30, 3.4, "#f0e4c4", 3.8, gold);
+    /* the royal bedchamber */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -37);
+      f(13.6, 6.6, 0.06, 0, 4.2, 0.04, "#2f5a54");
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) f(0.5, 0.5, 0.03, -6 + i * 1.5 + (j & 1) * 0.7, 1.8 + j * 1.6, 0.09, gold, "solid", PI / 4);
+      K.win(K.side(s, 3.6, -34, 0.05), 1.6, 3, null, gold, true);
+      K.statue(s * 10, 6.7, -42.4, 1.6, "#f6f1e3", s > 0 ? 1 : 0);
+    }
+    B(22, 6.6, 0.06, 0, 4.2, -43.95, "#2f5a54");
+    for (let i = 0; i < 13; i++) for (let j = 0; j < 4; j++) K.F(0, 0, -43.9, 0)(0.5, 0.5, 0.03, -9.6 + i * 1.6 + (j & 1) * 0.7, 1.8 + j * 1.6, 0.03, gold, "solid", PI / 4);
+    K.bed(0, -41.4, "#a8323a");
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) K.P([s * 3.4 + i * 0.12 * s, 0.1, -43.6], [s * (3 + i * 0.4), 3.6, -43.7], 0.05, i % 2 ? "#4a3020" : gold);
+      C(0.34, 0.08, s * 3.6, 2.4, -43.5, gold, 14);
+    }
+    K.look(0, -38.6, "🛏️", "Look at the King's bed", "🛏️ KING JAN III SOBIESKI'S BED, HUNG WITH CLOTH TAKEN FROM THE GRAND VIZIER'S TENT AT VIENNA");
+    K.rope([[-2.4, -39.2], [0, -38.9], [2.4, -39.2]]);
+    K.fire(K.side(-1, 0, -39.5), 1.8, "#8a4a44");
+    K.chand(0, 6.2, -35, 1.3, gold, 12, true);
+    K.shop("lmgift", "Palace shop", "#7a4a28", 1, -14);
+    K.shops[0].stand[0] = 6.6;
+    K.spots.push([-5, -5], [5, -9], [-3, -20], [4, -33], [-5, -13]);
+  },
+  /* the Palace on the Isle: Bacchus Room with Dutch tiles, the white ballroom with Hercules and Apollo, the kings in the rotunda */
+  lazienki(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c";
+    K.shell(20, 40, 9, "#f6f2e6", "#c9b48e", "#f8f5ec");
+    K.check("#a8433a", 1.25, 0, -9);
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -4.5);
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 7; j++) {
+        f(0.5, 0.5, 0.03, -4 + i * 0.53, 0.3 + j * 0.53, 0.03, "#f4f7fa");
+        f(0.2, 0.2, 0.02, -4 + i * 0.53, 0.3 + j * 0.53, 0.055, (i + j) % 3 ? "#3f66a8" : "#7f9cc8", "solid", (i * j) % 2 ? PI / 4 : 0);
+      }
+    }
+    K.fire(K.side(-1, 0, -6), 1.6, "#f4f7fa");
+    K.pic(K.side(-1, 4.9, -6), 2, 1.5, "land", 2);
+    K.pic(K.side(1, 5.4, -4.5), 3, 1.8, "land", 5);
+    K.look(-6.4, -3, "🍇", "Look at the tiles", "🍇 THE BACCHUS ROOM · A FEW THOUSAND LITTLE BLUE DUTCH TILES, NO TWO SHIPS ALIKE");
+    K.part(-9.2, 3.4, "#f6f2e6", 3.8, gold, ["land", 0]);
+    /* the ballroom, two tall fireplaces with marble gods */
+    K.check("#8a5a34", 1, -9.4, -25);
+    for (const s of [-1, 1]) {
+      for (let z = -11; z > -25; z -= 2.6) {
+        const f = K.side(s, 0, z);
+        if (Math.abs(z + 18) < 1.8) continue;
+        f(0.6, 7, 0.24, 0, 3.7, 0.12, "#ffffff");
+        f(0.36, 6, 0.06, 0, 3.7, 0.27, "#e9d9b0");
+        for (let i = 0; i < 5; i++) f(0.2, 0.2, 0.04, 0, 1.5 + i * 1.1, 0.31, gold, "solid", PI / 4);
+        f(0.8, 0.4, 0.34, 0, 7.3, 0.16, gold);
+      }
+      const f = K.side(s, 0, -17.4);
+      K.fire(f, 2, "#f0ede4");
+      const q = f.at(0, 0, 0.45);
+      K.statue(q[0], 1.9, q[2], 3, "#f4f2ec", s > 0 ? 1 : 0);
+      for (const u of [-1.4, 1.4]) K.statue(f.at(u, 0, 0.3)[0], 0.05, f.at(u, 0, 0.3)[2], 1.7, "#a39a8a", 0);
+    }
+    K.look(-7, -14.4, "💪", "Look at the statue", "💪 HERCULES, WEARING HIS LION. HE HAS BEEN HOLDING THAT POSE SINCE THE 1790s");
+    K.look(7, -14.4, "🎻", "Look at the statue", "☀️ APOLLO, GOD OF MUSIC. HIS SHOULDERS ARE CARRYING THE WHOLE FIREPLACE");
+    for (const z of [-14, -21]) K.chand(0, 6, z, 1.5, gold, 14, true);
+    for (const x of [-4.6, 4.6]) for (const z of [-11.6, -23]) K.sofa(x, z, z > -15 ? PI : 0, 2, "#d9c06a");
+    K.look(0, -17.5, "🎶", "Dance", "🎶 A MINUET FOR ONE. THE KING CLAPS POLITELY");
+    K.part(-25.4, 3.4, "#f6f2e6", 3.8, gold, ["land", "portrait"]);
+    /* the rotunda: a dome on columns, four kings between them */
+    C(6, 0.03, 0, 0.02, -32.5, "#e9e0cc", 28);
+    for (const [r, c] of [[4.4, "#8a3a34"], [3.6, "#e9e0cc"], [2.2, "#2f3a34"], [1.5, "#d4a83c"], [0.8, "#f4f0e4"]]) C(r, 0.035 + (5 - r) * 6e-3, 0, 0.02, -32.5, c, 24);
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * PI * 2, x = Math.sin(a) * 6.4, z = -32.5 + Math.cos(a) * 5.8;
+      C(0.34, 6, x, 3, z, "#e8dcb8", 14);
+      B(0.95, 0.35, 0.95, x, 6.1, z, gold, a);
+      K.wall(x, z, 0.8, 0.8);
+    }
+    K.T(6.2, 0.35, 0, 6.5, -32.5, "#ffffff", 0, PI / 2, "solid", PI * 2, 28);
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * PI * 2, pts = [];
+      for (let i = 0; i <= 5; i++) {
+        const q = i / 5 * PI / 2 * 0.86;
+        pts.push([Math.sin(a) * 6 * Math.cos(q), 6.6 + Math.sin(q) * 2.3, -32.5 + Math.cos(a) * 5.6 * Math.cos(q)]);
+      }
+      K.line(pts, 0.2, k % 2 ? gold : "#e9dcc0");
+    }
+    G(1.8, 0.06, 1.8, 0, 8.9, -32.5, "#f6fbff");
+    for (const s of [-1, 1]) K.side(s, 0, -32.6)(14, 7, 0.06, 0, 3.9, 0.04, "#8fa88a");
+    B(20, 7, 0.06, 0, 3.9, -39.95, "#8fa88a");
+    for (const [x, z] of [[-6, -26.7], [6, -26.7], [-6, -38.3], [6, -38.3]]) {
+      K.plinth(x, z, 1.1, 1, "#4a4a48");
+      K.statue(x, 1.05, z, 2.5, "#f4f2ec", x > 0 ? 1 : 0);
+      K.cone(0.2, 0.2, x, 3.6, z, gold, 6);
+    }
+    K.look(4.5, -36.7, "👑", "Meet the kings", "👑 CASIMIR, SIGISMUND, STEPHEN AND JAN · THE LAST KING'S FAVOURITE KINGS, ALL IN ONE ROOM");
+    K.shop("lmgift", "Palace shop", "#2f5a44", 1, -3.4);
+    K.spots.push([0, -5], [-3, -13], [3, -20], [0, -30], [-4, -36]);
+  },
+  /* the National Stadium: basket-weave red and white seats, the needle with its screens, the folding fabric roof */
+  narodowy(K) {
+    const { B, G, C } = K, PI = Math.PI, fw = 42, fd = 46, fz = -43;
+    K.shell(72, 84, 26, "#9aa1a8", "#5c636b", "#e9edf0");
+    for (let i = 0; i < 12; i++) G(fw, 0.02, fd / 12, 0, 0.015, fz - fd / 2 + (i + 0.5) * fd / 12, i % 2 ? "#3f8f3a" : "#4a9c44");
+    const L = (w2, d, x, z) => G(w2, 0.03, d, x, 0.03, z, "#ffffff"), hw = fw / 2 - 1.5, hd = fd / 2 - 1.5;
+    for (const s of [-1, 1]) {
+      L(0.12, hd * 2, s * hw, fz);
+      L(hw * 2, 0.12, 0, fz + s * hd);
+      L(16, 0.12, 0, fz + s * (hd - 6));
+      L(8, 0.12, 0, fz + s * (hd - 2.4));
+      for (const q of [-1, 1]) {
+        L(0.12, 6, q * 8, fz + s * (hd - 3));
+        L(0.12, 2.4, q * 4, fz + s * (hd - 1.2));
+        C(0.04, 1.5, q * hw, 0.75, fz + s * hd, "#f2ede4", 6);
+        G(0.4, 0.28, 0.03, q * hw + 0.2, 1.4, fz + s * hd, "#c8202e");
+      }
+      /* the goal: posts, bar, a net */
+      for (const q of [-1, 1]) {
+        C(0.07, 2.4, q * 3.66, 1.2, fz + s * hd, "#ffffff", 8);
+        K.P([q * 3.66, 2.4, fz + s * hd], [q * 3.66, 0, fz + s * (hd + 1.4)], 0.05, "#ffffff");
+      }
+      B(7.4, 0.12, 0.12, 0, 2.42, fz + s * hd, "#ffffff");
+      for (let i = 0; i <= 14; i++) K.P([-3.66 + i * 0.523, 2.4, fz + s * hd], [-3.66 + i * 0.523, 0, fz + s * (hd + 1.4)], 0.025, "#e6eaee");
+      for (let i = 1; i < 6; i++) B(7.3, 0.025, 0.025, 0, 2.4 - i * 0.42, fz + s * (hd + i * 0.245), "#e6eaee");
+      /* dugouts */
+      B(7, 0.5, 1, s * 9, 0.35, fz + fd / 2 - 0.6, "#c8202e");
+      K.glass(7.4, 1.8, 0.08, s * 9, 1, fz + fd / 2 - 0.05);
+    }
+    L(hw * 2, 0.12, 0, fz);
+    K.T(5, 0.06, 0, 0.03, fz, "#ffffff", 0, PI / 2, "glow", PI * 2, 32);
+    C(0.18, 0.03, 0, 0.03, fz, "#ffffff", 10, "glow");
+    C(0.16, 0.02, 0, 0.16, fz + 0.4, "#15171a", 8);
+    K.S(0.16, 0, 0.19, fz + 0.4, "#ffffff");
+    plBowl(K, fw, fd, fz, 8, (t2, i, n) => (i * 3 + t2 * 5 + (i * t2 & 3)) % 7 < 2 ? "#f2ede4" : t2 === 4 ? "#d9d9d6" : "#c8202e");
+    /* the upper tier as a woven band */
+    for (const s of [-1, 1]) for (let j = 0; j < 5; j++) for (let i = 0; i < 18; i++) {
+      const c = (i + j) % 3 ? "#c8202e" : "#f2ede4";
+      B(1, 0.7, 3.9, s * (33.2 + j * 0.5), 9.5 + j * 1.05, -5 - i * 4.35, c);
+      B(3.5, 0.7, 1, -34 + i * 4, 9.5 + j * 1.05, s > 0 ? -80.8 - j * 0.5 : -3.2 + j * 0.5, c);
+    }
+    /* cables from the rim to the needle, the folded roof round it, four screens under it */
+    for (let k = 0; k < 40; k++) {
+      const a = k / 40 * PI * 2, x = Math.sin(a) * 35.4, z = fz + 1 + Math.cos(a) * 40;
+      K.P([x, 22, z], [Math.sin(a) * 1.4, 24.4, fz + Math.cos(a) * 1.4], 0.07, "#d5dae0");
+      if (k % 2) K.P([Math.sin(a) * 1.5, 22.6, fz + Math.cos(a) * 1.5], [Math.sin(a) * 4.4, 24, fz + Math.cos(a) * 4.4], 0.7, "#f6f8fa", "solid", 0.3);
+    }
+    K.cone(0.7, 7, 0, 17.4, fz, "#e6eaee", 10, PI);
+    C(0.6, 6, 0, 23, fz, "#e6eaee", 10);
+    for (let k = 0; k < 4; k++) {
+      const f = K.F(0, 16.5, fz, k * PI / 2);
+      f(7, 4, 0.3, 0, 0, 4, "#1a1d21");
+      f(6.6, 3.6, 0.05, 0, 0, 4.18, k % 2 ? "#1f5fa8" : "#0f2f5a", "glow");
+      f(2.6, 1.2, 0.05, -1.6, 0.6, 4.22, "#f2ede4", "glow");
+      f(2.6, 1.2, 0.05, -1.6, -0.6, 4.22, "#c8202e", "glow");
+      f(1.6, 1, 0.05, 1.6, 0, 4.22, "#ffcf3a", "glow");
+    }
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * PI * 2;
+      G(1.6, 0.3, 0.6, Math.sin(a) * 31, 20.6, fz + Math.cos(a) * 33, "#fffbe6", a);
+    }
+    K.acts.push({ at: [0, fz + 0.4], r: 3, ic: "⚽", label: "Take a shot", act: "goal" });
+    K.look(9, fz + 8, "📣", "Start a chant", "📣 POLSKA! BIAŁO-CZERWONI! · 58,000 SEATS SHOUT IT BACK", { chime: 7 });
+    K.lifts(K.F(-5, 0, -0.1, PI), "Go up to the viewing point");
+    B(0.9, 1.1, 3, 5.4, 0.55, -1.6, "#c8202e");
+    K.wall(5.4, -1.6, 0.9, 3);
+    for (let i = 0; i < 4; i++) B(0.1, 0.9, 0.5, 5.4, 1.7, -2.6 + i * 0.7, i % 2 ? "#f2ede4" : "#c8202e");
+    K.shops.push({ id: "lmgift", name: "Scarves & shirts", side: 1, z: -1.6, bg: "#c8202e", fg: "#ffffff", acc: "#f2c14e", stand: [3.6, -1.8], clerk: [6.6, -1.6], face: -PI / 2 });
+    K.spots.push([-10, fz], [10, fz - 8], [0, fz + 12], [-14, fz - 14], [12, fz + 10]);
+  },
+  /* Wawel Castle: carved heads looking down from the Envoys' ceiling, the king's Flemish tapestries, the coronation sword */
+  wawel(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#c9a24a";
+    K.shell(24, 50, 10, "#e6dcc4", "#a8683c", "#5a3a20");
+    K.check("#8a4a2c", 1, 0, -22);
+    /* 1 · the Envoys' Room */
+    for (let i = 0; i <= 8; i++) B(0.35, 0.5, 21.6, -12 + i * 3, 9.6, -11, "#4a2c18");
+    for (let j = 0; j <= 7; j++) B(24, 0.5, 0.35, 0, 9.6, -0.6 - j * 3, "#4a2c18");
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 7; j++) {
+      const x = -10.5 + i * 3, z = -2.1 - j * 3;
+      B(2, 0.16, 2, x, 9.85, z, "#7a4a28");
+      T_(x, z);
+      if ((i * 3 + j * 5) % 7 < 4) {
+        K.S(0.34, x, 9.42, z, ["#d9a888", "#c99a78", "#b8845f"][(i + j) % 3], "solid", 10, 8);
+        B(0.7, 0.18, 0.7, x, 9.62, z, ["#c9a24a", "#5a3420", "#8a2a24", "#d9d2c0"][(i * j + i) % 4]);
+        B(0.1, 0.12, 0.12, x, 9.1, z, "#b8845f");
+      }
+    }
+    function T_(x, z) {
+      K.T(0.85, 0.1, x, 9.72, z, gold, 0, PI / 2, "solid", PI * 2, 8);
+    }
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -11);
+      f(21.6, 1.3, 0.05, 0, 8.4, 0.04, "#c98a5a");
+      for (let i = 0; i < 26; i++) f(0.28, 0.9, 0.03, -10.4 + i * 0.83, 8.35, 0.08, ["#7a2a24", "#2f4a5a", "#d9b48e", "#4a6a3a"][i * 3 % 4], "glow");
+      for (let i = 0; i < 3; i++) K.tap(K.side(s, 4.4, -4.5 - i * 6), 4.4, 4.6, i + (s > 0 ? 3 : 0));
+    }
+    K.throne(0, -19.6, 2.8, "#8a2a24");
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) K.chair(s * 4.6, -9.5 - i * 2, -s * PI / 2, "#6a3a24", "#4a2c18");
+    K.look(0, -8, "👀", "Look up", "👀 CARVED WOODEN HEADS. THERE WERE 194 ONCE · ONE HAD ITS MOUTH GAGGED FOR ANSWERING BACK TO THE KING");
+    for (const z of [-7, -15]) K.chand(0, 6.4, z, 1.3, "#6a5a3a");
+    /* doors either side of the throne wall */
+    for (const [x, w2] of [[0, 12], [-11.2, 1.6], [11.2, 1.6]]) {
+      B(w2, 10, 0.4, x, 5, -22, "#e6dcc4");
+      K.wall(x, -22, w2, 0.5);
+    }
+    for (const s of [-1, 1]) {
+      B(4.4, 6.4, 0.4, s * 8.2, 6.8, -22, "#e6dcc4");
+      B(4.6, 0.4, 0.7, s * 8.2, 3.7, -22, "#b8a888");
+      for (const q of [-1, 1]) B(0.4, 3.6, 0.7, s * 8.2 + q * 2.2, 1.8, -22, "#b8a888");
+    }
+    K.tap(K.F(0, 5, -21.75, 0), 7, 4, 7);
+    /* 2 · the Senators' Hall, the biggest room in the castle, with the musicians' gallery */
+    K.check("#d9cdb4", 1.5, -22, -50);
+    for (let j = 0; j < 9; j++) {
+      B(24, 0.5, 0.45, 0, 9.5, -24 - j * 3, "#5a3a20");
+      for (let i = 0; i < 8; i++) K.T(0.5, 0.09, -10.5 + i * 3, 9.75, -25.5 - j * 3, gold, 0, PI / 2, "solid", PI * 2, 8);
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      K.tap(K.side(s, 4.6, -27 - i * 7.6), 5.6, 5.4, i + 10 + (s > 0 ? 4 : 0));
+      if (i < 2) K.win(K.side(s, 4.8, -30.8 - i * 7.6), 1.4, 3.4, null, "#b8a888");
+    }
+    K.tap(K.F(0, 5, -49.95, 0), 9, 5.6, 21);
+    B(12, 0.3, 2.4, 0, 6.4, -23.4, "#6a4426");
+    for (let i = 0; i < 25; i++) C(0.06, 0.9, -6 + i * 0.5, 7, -24.5, "#8a5a34", 6);
+    B(12.2, 0.12, 0.2, 0, 7.5, -24.5, "#6a4426");
+    for (const s of [-1, 1]) K.P([s * 5.6, 4.4, -22.3], [s * 5.6, 6.3, -24.2], 0.3, "#6a4426");
+    K.throne(0, -48.4, 3.2, "#8a2a24");
+    K.canopy(0, -48.7, 4, 2, 6, "#8a2a24", gold, false);
+    for (const s of [-1, 1]) {
+      K.fire(K.side(s, 0, -44.6), 2.4, "#c9b894", 3.4);
+      for (let i = 0; i < 4; i++) K.chair(s * 6, -30 - i * 2.4, -s * PI / 2, "#6a3a24", "#4a2c18");
+    }
+    /* the sword and the crown treasury */
+    K.case2(-4, -34, 1.2, 1, "See the coronation sword", "⚔️ SZCZERBIEC · THE JAGGED SWORD · POLISH KINGS WERE CROWNED WITH IT FROM 1320", "⚔️");
+    K.P([-4.4, 1.3, -34], [-3.5, 1.75, -34], 0.05, "#d5dae0", "solid", 0.12);
+    B(0.05, 0.34, 0.08, -4.42, 1.3, -34, gold);
+    K.S(0.07, -4.6, 1.18, -34, gold);
+    K.case2(4, -34, 1.2, 1, "See the crown", "👑 A ROYAL CROWN. THE LAST ONE GOT MELTED DOWN BY THE PRUSSIANS, SO BE GENTLE", "👑");
+    K.T(0.26, 0.06, 4, 1.4, -34, gold, 0, PI / 2);
+    for (let k = 0; k < 8; k++) K.cone(0.06, 0.24, 4 + Math.sin(k * PI / 4) * 0.26, 1.56, -34 + Math.cos(k * PI / 4) * 0.26, gold, 5);
+    for (const z of [-29, -40]) K.chand(0, 6, z, 1.5, "#6a5a3a");
+    for (const [x, z] of [[-10.6, -23.6], [10.6, -23.6], [-10.6, -48.6], [10.6, -48.6]]) K.knight(x, z, "#8a2a24");
+    K.look(7.4, -27.5, "🧵", "Look at the tapestry", "🧵 WOVEN IN BRUSSELS FOR KING SIGISMUND AUGUSTUS. IN 1939 THEY ESCAPED DOWN THE RIVER ON A BARGE");
+    K.shop("lmgift", "Castle shop", "#6a3a24", -1);
+    K.spots.push([4, -5], [-5, -13], [0, -28], [3, -40], [-3, -44]);
+  },
+  /* Wawel Cathedral: St. Stanislaus' silver coffin under a gold canopy, royal tombs, the Sigismund Chapel, the great bell */
+  wawelkat(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#e0b03a", c = { W: 26, D: 58, H: 17, a: 5.4, wall: "#d9ceb6", floor: "#c9bda4", floor2: "#3a3634", vault: "#e2d9c4", rib: "#b8a27c", trim: "#b8a27c", pier: "sq", pierC: "#d0c3a6", pew0: -34, pew1: -45, organY: 7, organH: 6, carpet: null };
+    plChurch(K, c);
+    /* the confession of St. Stanislaus in the middle of the nave */
+    const z = -23;
+    B(5.4, 0.2, 5.4, 0, 0.1, z, "#4a4442");
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      B(1, 1.2, 1, a * 1.9, 0.7, z + b * 1.9, "#2a2624");
+      for (const q of [-0.2, 0.2]) C(0.17, 4, a * 1.9 + q, 3.3, z + b * 1.9, gold, 10);
+      B(1, 0.5, 1, a * 1.9, 5.5, z + b * 1.9, gold);
+      K.angel(a * 1.9, 5.8, z + b * 1.9, 1.3, gold);
+    }
+    B(5, 0.4, 5, 0, 5.9, z, "#2a2624");
+    for (let k = 0; k < 7; k++) {
+      const q = k / 7 * PI / 2;
+      C(2 * Math.cos(q), 0.34, 0, 6.3 + Math.sin(q) * 2.1, z, k % 2 ? gold : "#c98f2a", 16);
+    }
+    C(0.3, 0.6, 0, 8.7, z, gold, 8);
+    K.cross(0, 9, z, 1.1, gold);
+    B(1.1, 0.9, 2, 0, 0.65, z, "#8a3a34");
+    B(0.9, 0.8, 1.7, 0, 1.6, z, "#e6eaee");
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) B(0.04, 0.5, 0.32, s * 0.46, 1.6, z - 0.6 + i * 0.4, "#c3cad0");
+    for (const a of [-1, 1]) for (const b of [-1, 1]) K.angel(a * 0.65, 0.3, z + b * 1.05, 1, "#d5dae0");
+    K.wall(0, z, 4.8, 4.8);
+    K.look(0, z + 3.7, "✨", "St. Stanislaus' shrine", "✨ THE SILVER COFFIN OF ST. STANISLAUS. KINGS LAID CAPTURED BATTLE FLAGS HERE, GRUNWALD'S TOO");
+    K.look(3.8, z - 3.4, "👑", "Look around", "👑 ALMOST EVERY POLISH KING WAS CROWNED OR BURIED IN THIS CHURCH");
+    /* tapestries hang in the nave arches */
+    for (const s of [-1, 1]) for (const q of [-13, -31]) K.tap(K.F(s * 5, 10.4, q, -s * PI / 2), 3.4, 2.6, q + s);
+    /* royal tombs with stone canopies in the aisles */
+    for (const [x, zz, col3] of [[-9.6, -16, "#8a3a34"], [-9.6, -34, "#7a3430"], [9.6, -26, "#8a3a34"], [9.6, -36, "#a8453c"]]) {
+      K.tomb(x, zz, col3);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) C(0.1, 3, x + a * 0.85, 1.5, zz + b * 1.4, "#c9b894", 8);
+      B(2.2, 0.3, 3.3, x, 3.1, zz, "#c9b894");
+      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) K.cone(0.18, 0.6, x + s * 0.9, 3.5, zz - 1.3 + i * 0.86, "#c9b894", 4);
+    }
+    K.look(-7.4, -34, "⚰️", "Look at the tomb", "⚰️ A KING ASLEEP IN RED MARBLE, HIS DOG AT HIS FEET. SHHH");
+    /* the Sigismund Chapel: gilded grille, red marble king, a coffered dome of rosettes */
+    const f = K.side(-1, 0, -25);
+    f(5, 6.4, 0.2, 0, 3.2, 0.1, "#e8dcc4");
+    f(3.4, 5, 0.1, 0, 2.7, 0.24, "#6a2a26");
+    f(2, 1, 0.5, 0, 1.4, 0.4, "#a8453c");
+    f(1.6, 0.35, 0.4, 0, 2.05, 0.45, "#c9645a");
+    for (let i = 0; i < 9; i++) f(0.06, 2.6, 0.06, -1.6 + i * 0.4, 1.3, 0.95, gold);
+    f(3.6, 0.12, 0.1, 0, 2.6, 0.95, gold);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) f(0.45, 0.45, 0.1, -1.3 + i * 0.65, 3.4 + j * 0.62, 0.28, gold, "solid", PI / 4);
+    for (const s of [-1, 1]) f(0.5, 6, 0.4, s * 2.2, 3, 0.3, "#c9b894");
+    f(5.4, 0.5, 0.5, 0, 6.5, 0.25, gold);
+    K.look(-10, -25, "🌟", "The Sigismund Chapel", "🌟 RED MARBLE AND 80 KG OF GOLD ON THE DOME. RENAISSANCE FLORENCE, PARKED IN KRAKÓW");
+    /* the great bell in its oak frame */
+    const bx = 9.4, bz = -14.4;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) K.P([bx + a * 1.7, 0, bz + b * 1.5], [bx + a * 1.2, 4.8, bz + b * 0.4], 0.28, "#4a3020");
+    B(3.6, 0.45, 0.5, bx, 4.8, bz, "#4a3020");
+    for (const [r0, r1, y, h] of [[1.32, 1.12, 1.5, 0.5], [1.12, 0.92, 2, 0.6], [0.92, 0.82, 2.6, 0.7], [0.82, 0.45, 3.2, 0.5]]) put2(K.A, "solid", new THREE5.CylinderGeometry(r1, r0, h, 20), "#7a6238", bx, y + h / 2, bz);
+    K.T(1.3, 0.07, bx, 1.55, bz, "#9a7f48", 0, PI / 2);
+    C(0.3, 1.2, bx, 4.1, bz, "#4a4a48", 8);
+    K.S(0.22, bx, 1.4, bz, "#2b2b2e");
+    K.wall(bx, bz, 2.9, 2.9);
+    K.acts.push({ at: [bx - 2.5, bz], r: 1.6, ic: "🔔", label: "Touch the Sigismund Bell's clapper", act: "look", msg: "🔔 TOUCH THE CLAPPER OF THE SIGISMUND BELL WITH YOUR LEFT HAND AND YOU'LL BE LUCKY IN LOVE · CAST IN 1520, NEARLY 13 TONS", chime: -20 });
+    K.retable(-57.6, 7.4, 12, "#6a4a24", gold, "#3a3634");
+    K.altar(-52.5);
+    for (const s of [-1, 1]) K.stalls(s, s * 4.5, -47.5, -51);
+    K.spiral(-11.6, -4.2, "Climb the Sigismund Tower", "#b8a27c", 8);
+  },
+  /* St. Mary's, Kraków: a midnight-blue ceiling full of gold stars, patterned walls, the giant carved altar, the trumpeter */
+  mariacki(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#e6b83c", c = { W: 24, D: 58, H: 21, a: 5.4, wall: "#8a4a3a", floor: "#c9bda4", floor2: "#4a4442", vault: "#1f3a86", rib: "#c9a24a", star: "#ffd24a", net: false, trim: "#c9a878", pier: "sq", pierC: "#a8654a", organY: 7.4, organH: 6.5, carpet: null, ch: 12, pewC: "#5a3420", aisle: 9 };
+    const r = plChurch(K, c);
+    /* the painted walls: bands of pattern, angels with banners */
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < r.n; k++) {
+        const z = r.z0 + (k + 0.5) * r.bay, f = K.F(s * 5.12, 0, z, -s * PI / 2), w2 = Math.abs(r.bay);
+        for (const [v, h, col3] of [[9.6, 0.4, "#2f6a5a"], [10, 0.3, gold], [10.3, 0.35, "#8c1c22"]]) f(w2, h, 0.06, 0, v, 0.02, col3);
+        for (let i = 0; i < 8; i++) f(0.3, 0.3, 0.05, -w2 / 2 + (i + 0.5) * w2 / 8, 10, 0.07, i % 2 ? "#1f3a86" : "#f2ead6", "solid", PI / 4);
+        for (const u of [-1, 1]) {
+          f(0.35, 1.5, 0.05, u * (w2 / 2 - 0.9), 12, 0.05, "#d9c9a0");
+          f(0.3, 0.3, 0.06, u * (w2 / 2 - 0.9), 12.9, 0.05, "#d9a888");
+          f(0.75, 0.4, 0.04, u * (w2 / 2 - 0.9), 12.3, 0.04, gold);
+        }
+      }
+      for (let k = 0; k <= r.n; k++) {
+        const z = r.z0 + k * r.bay;
+        for (let j = 0; j < 11; j++) B(1.14, 0.22, 1.14, s * 5.4, 1.2 + j * 0.62, z, j % 3 === 0 ? "#2f6a5a" : j % 3 === 1 ? gold : "#e8dcc4");
+      }
+      /* chancel: carved stalls and tall narrow glass */
+      K.stalls(s, s * 4.4, -46, -51, "#3a2416");
+      for (const z of [-47, -49.5, -52, -54.5]) K.win(K.F(s * 5.05, 11.4, z, -s * PI / 2), 1.1, 5.4, ["#2f56b8", "#c22a34", "#e8b04a", "#2f8a5a", "#6a3ab8", "#e8e0c0"], "#c9a878");
+    }
+    /* the great crucifix on the beam */
+    B(10.8, 0.5, 0.6, 0, 9.4, -44, "#6a3a20");
+    for (let i = 0; i < 11; i++) B(0.5, 0.3, 0.05, -5 + i, 9.4, -43.66, gold);
+    K.cross(0, 9.7, -44, 4.4, "#7a4a24");
+    for (const s of [-1, 1]) K.statue(s * 2.2, 9.7, -44, 1.9, s > 0 ? "#2f56a8" : "#8c1c22", 0);
+    /* the altar: a gold shrine of figures with painted wings folded open, a carved canopy of spires */
+    const z = -57.3, f = K.F(0, 0, z, 0);
+    f(8.6, 1.9, 1.3, 0, 0.95, 0.65, "#3a2416");
+    f(8, 1.1, 0.06, 0, 1.15, 1.33, gold);
+    for (let i = 0; i < 9; i++) {
+      f(0.16, 0.6, 0.1, -3.4 + i * 0.85, 1.05, 1.4, ["#2f56a8", "#8c1c22", "#2f6a4a"][i % 3]);
+      f(0.18, 0.2, 0.1, -3.4 + i * 0.85, 1.45, 1.4, "#d9a888");
+    }
+    f(5, 7.4, 0.3, 0, 5.7, 0.2, gold);
+    f(4.6, 7, 0.06, 0, 5.7, 0.38, "#1f3a86");
+    for (const s of [-1, 1]) f(0.3, 7.6, 0.9, s * 2.55, 5.7, 0.6, gold);
+    f(5.4, 0.3, 1.2, 0, 1.98, 0.7, gold);
+    f(5.4, 0.35, 1.2, 0, 9.5, 0.7, gold);
+    /* the big apostles in gold robes */
+    for (let i = 0; i < 9; i++) {
+      const x = -2 + i * 0.5, tall = i === 4 ? 2.3 : 2.9 - Math.abs(i - 4) * 0.05;
+      K.statue(x, 2.15, z + 0.8 + (i % 2) * 0.22, tall, i === 4 ? "#2f56a8" : ["#e6b83c", "#d9a02e", "#f0c85a"][i % 3], i & 1);
+      K.S(tall * 0.085, x, 2.15 + tall * 0.91, z + 0.83 + (i % 2) * 0.22, "#d9a888");
+    }
+    for (let k = 0; k < 15; k++) K.P(f.at(0, 7, 0.45), f.at(Math.cos(k / 14 * PI) * 2, 7 + Math.sin(k / 14 * PI) * 1.9, 0.45), 0.09, "#fff0b0", "glow");
+    for (const s of [-1, 1]) K.statue(s * 0.4, 6.4, z + 0.7, 1.4, s > 0 ? gold : "#2f56a8");
+    for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
+      const v = 3.2 + j * 2.5;
+      f(2.3, 2.35, 0.14, s * 3.9, v, 0.5, gold);
+      f(2, 2.05, 0.05, s * 3.9, v, 0.6, "#1f3a86");
+      for (let i = 0; i < 4; i++) {
+        f(0.3, 1.1, 0.16, s * 3.9 - 0.7 + i * 0.46, v - 0.4, 0.66, [gold, "#8c1c22", "#e8dcc4", "#2f6a4a"][(i + j) & 3]);
+        f(0.22, 0.24, 0.16, s * 3.9 - 0.7 + i * 0.46, v + 0.3, 0.68, "#d9a888");
+      }
+      f(2, 0.16, 0.12, s * 3.9, v + 0.92, 0.66, gold);
+    }
+    for (let i = 0; i < 7; i++) {
+      const h = 3.6 - Math.abs(i - 3) * 0.7;
+      K.cone(0.2, h, -2.4 + i * 0.8, 9.7 + h / 2, z + 0.6, gold, 4);
+      if (i % 2 === 1) K.statue(-2.4 + i * 0.8, 9.7, z + 0.95, 1.5, gold);
+    }
+    K.wall(0, z + 0.7, 10, 1.6);
+    K.altar(-53.6, 3.2);
+    K.look(0, -51.4, "🪵", "Look at the altar", "🪵 VEIT STOSS CARVED IT OVER 12 YEARS, 1477 TO 1489. OAK, LIMEWOOD, 13 M TALL. THE BIG APOSTLES ARE NEARLY 3 M EACH", { r: 2.2 });
+    for (const zz of [-12, -24, -36]) K.chand(0, 12, zz, 1.5, gold, 12);
+    K.spiral(-10.6, -4.2, "Climb to the trumpeter", "#a8654a", 8.6);
+    K.acts.push({ at: [-7.6, -7], r: 1.6, ic: "🎺", label: "Ask for the hejnał", act: "hejnal" });
+    B(0.9, 1.1, 0.6, -8, 0.55, -8.4, "#5a3420");
+    K.P([-8.3, 1.25, -8.4], [-7.6, 1.25, -8.4], 0.06, gold);
+    K.cone(0.14, 0.24, -7.5, 1.25, -8.4, gold, 10, 0, 0);
+    K.wall(-8, -8.4, 0.9, 0.6);
+  },
+  /* the Cloth Hall: a long arcade of wooden stalls under town crests, the gallery of Polish painting at the far end */
+  sukiennice(K) {
+    const { B, G, C } = K, PI = Math.PI;
+    K.shell(19, 62, 9.4, "#e9dcc0", "#a39a8a", "#f0e6d0");
+    K.check("#8a8276", 1);
+    K.vault(0, 9.5, 0, -44, 8, 5.4, 9.2, "#f0e6d0", "#c9b48e", null, false, true);
+    const goods = ["#d98a1f", "#e8b04a", "#c8202e", "#f2ede4", "#2f5d8c", "#6b4a2e", "#c9862a", "#3c6b3a"];
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 10; k++) {
+        const z = -4 - k * 4, x = s * 7.4;
+        if (k === 4) continue;
+        B(3, 0.9, 2.9, x, 0.45, z, "#6b4426");
+        B(3.1, 0.07, 3, x, 0.93, z, "#8a5a34");
+        B(0.14, 3, 3, s * 9.2, 1.5, z, "#5a381f");
+        for (const q of [-1, 1]) {
+          B(0.16, 3.2, 0.16, s * 5.95, 1.6, z + q * 1.45, "#5a381f");
+          B(3.1, 0.1, 0.12, x, 3.15, z + q * 1.45, "#5a381f");
+        }
+        B(0.35, 0.7, 3.2, s * 5.95, 3.4, z, "#6b4426");
+        B(0.06, 0.4, 2.6, s * 5.74, 3.4, z, ["#e8b04a", "#f2ede4", "#c8202e"][k % 3]);
+        K.P([s * 5.8, 3.75, z - 1.6], [s * 5.8, 4.4, z], 0.12, "#6b4426");
+        K.P([s * 5.8, 4.4, z], [s * 5.8, 3.75, z + 1.6], 0.12, "#6b4426");
+        G(0.2, 0.26, 0.2, s * 6.3, 2.85, z, "#ffe9b0");
+        for (let i = 0; i < 12; i++) {
+          const gx = x - s * 1.1 + (i % 3) * 0.55 * s, gz = z - 1.1 + (i / 3 | 0) * 0.72, c = goods[(i * 3 + k * 5) % 8];
+          if (k % 3 === 0) K.T(0.13, 0.04, gx, 1.02, gz, goods[i % 2 ? 0 : 6], 0, PI / 2, "solid", PI * 2, 8);
+          else if (k % 3 === 1) B(0.34, 0.3, 0.26, gx, 1.12, gz, c);
+          else K.statue(gx, 0.97, gz, 0.42, c);
+          B(0.1, 0.34, 0.3, s * 9.08, 1.6 + (i % 3) * 0.5, z - 1.1 + (i / 3 | 0) * 0.72, c);
+        }
+        K.wall(x + s * 0.2, z, 3.3, 3);
+      }
+      /* town crests along the wall over the stalls */
+      for (let k = 0; k < 11; k++) {
+        const f = K.side(s, 5, -3 - k * 4);
+        f(0.9, 1.1, 0.08, 0, 0, 0.06, ["#c8202e", "#2f5d8c", "#e8b04a", "#f2ede4", "#3c6b3a"][k % 5]);
+        f(0.5, 0.6, 0.06, 0, 0, 0.12, ["#f2ede4", "#e8b04a", "#c8202e", "#2f5d8c", "#f2ede4"][k % 5]);
+        f(0.6, 0.3, 0.1, 0, 0.66, 0.08, "#d4a83c");
+      }
+      /* the cross passage half way down */
+      K.arch(s * 9.35, -20, 3, 3.8, 0.3, "#c9b48e", PI / 2);
+      G(0.05, 3, 2.6, s * 9.46, 1.6, -20, "#fff3d6");
+    }
+    for (let z = -6; z > -44; z -= 6) {
+      B(0.04, 2.2, 0.04, 0, 7.8, z, "#2b2b2e");
+      K.T(0.7, 0.05, 0, 6.6, z, "#2b2b2e", 0, PI / 2);
+      for (let k = 0; k < 4; k++) G(0.18, 0.3, 0.18, Math.sin(k * PI / 2) * 0.7, 6.5, z + Math.cos(k * PI / 2) * 0.7, "#ffe9b0");
+    }
+    K.look(3.6, -20, "🔪", "The iron knife", "🔪 AN IRON KNIFE HANGS IN THE PASSAGE. LEGEND: ONE BUILDER USED IT ON HIS BROTHER OVER WHOSE TOWER WAS TALLER");
+    B(0.05, 0.9, 0.05, 9.2, 3, -18.2, "#2b2b2e");
+    B(0.08, 0.6, 0.12, 9.2, 2.4, -18.2, "#8a8a86");
+    K.part(-44, 4, "#e9dcc0", 4, "#c9a24a");
+    /* the gallery upstairs: dark red walls, giant history paintings */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -53);
+      f(17.4, 8, 0.06, 0, 4.6, 0.04, "#6a2028");
+      K.pic(K.side(s, 3.8, -49.4), 6, 3.8, s > 0 ? "battle" : "land", s + 4);
+      K.pic(K.side(s, 3.8, -57), 5, 3.6, s > 0 ? "portrait" : "battle", s + 8);
+    }
+    B(19, 8, 0.05, 0, 4.6, -61.95, "#6a2028");
+    K.pic(K.F(0, 4.4, -61.9, 0), 9, 5, "battle", 14);
+    for (const x of [-4, 4]) for (let z = -46; z > -62; z -= 4) G(0.5, 0.08, 2, x, 9.3, z, "#fff6da");
+    B(1, 0.45, 4, 0, 0.24, -53, "#4a2f1c");
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) K.seats.push([s * 0.25, -51.6 - i * 0.95, s * PI / 2, 0.48, s * 1.2, -51.6 - i * 0.95]);
+    K.wall(0, -53, 0.7, 4);
+    K.rope([[-5, -59.6], [0, -59.6], [5, -59.6]]);
+    K.look(0, -58.4, "🖼️", "Look at the painting", "🖼️ THE GALLERY OF 19TH-CENTURY POLISH ART. EVERYONE IN THESE IS EITHER ON A HORSE OR VERY SAD");
+    for (const [sd, z, id, name] of [[1, -4, "lmgift", "Amber stall"], [-1, -4, "lmgift", "Lace & carved wood"], [1, -32, "lmgift", "Highland slippers"]]) K.shops.push({ id, name, side: sd, z, bg: "#6b4426", fg: "#ffffff", acc: "#e8b04a", stand: [sd * 5, z], clerk: [sd * 8.9, z], face: -sd * PI / 2 });
+    K.spots.push([0, -5], [-2, -14], [2, -26], [0, -38], [-4, -50], [4, -55]);
+  },
+  /* the Town Hall Tower: brick and stone vaults, masons' marks, the clock, a hundred-odd steep steps */
+  ratusz(K) {
+    const { B, G, C } = K, PI = Math.PI;
+    K.shell(16, 20, 9, "#b0644a", "#8f8a7e", "#d9cdb4");
+    K.check("#7a756a", 1);
+    for (const s of [-1, 1]) for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if ((i + j) % 2) K.side(s, 0.5 + j * 0.6, -1.4 - i * 2.15)(1, 0.26, 0.05, 0, 0, 0.02, ["#9a5440", "#c0755a", "#a85c46"][(i * j) % 3]);
+    K.vault(0, 8, 0, -20, 3, 4.6, 8.8, "#d9cdb4", "#b8a888");
+    for (const s of [-1, 1]) for (const z of [-0.6, -6.7, -13.4, -19.4]) C(0.3, 4.6, s * 7.7, 2.3, z, "#b8a888", 8);
+    /* costumes and a chest */
+    for (const [x, z, c] of [[-6, -5, "#2f5d8c"], [-6, -8, "#8c1c22"]]) {
+      K.plinth(x, z, 1, 0.3, "#4a3020");
+      K.statue(x, 0.33, z, 1.9, c);
+      K.S(0.15, x, 2.07, z, "#d9a888");
+      B(0.42, 0.14, 0.42, x, 2.24, z, "#3a2416");
+    }
+    B(1.6, 0.8, 0.9, 5.6, 0.4, -9.4, "#5a381f");
+    for (const u of [-0.6, 0, 0.6]) B(0.1, 0.84, 0.94, 5.6 + u, 0.42, -9.4, "#2b2b2e");
+    K.wall(5.6, -9.4, 1.6, 0.9);
+    K.look(4.4, -8, "🧰", "Look in the town chest", "🧰 THE CITY TREASURY · THREE LOCKS, THREE KEYS, THREE COUNCILLORS WHO DIDN'T TRUST EACH OTHER");
+    /* the clock: gears, drum, swinging weight, a dial */
+    for (const a of [-1, 1]) for (const b of [-1, 1]) B(0.12, 2.4, 0.12, a * 1.2, 1.2, -11 + b * 0.7, "#2b2b2e");
+    for (const y of [0.1, 2.4]) for (const b of [-1, 1]) B(2.5, 0.1, 0.12, 0, y, -11 + b * 0.7, "#2b2b2e");
+    for (const [r, x, y, z] of [[0.75, -0.4, 1.3, -10.8], [0.45, 0.65, 1.75, -10.7], [0.32, 0.75, 0.9, -11.1], [0.55, -0.2, 1.4, -11.3]]) {
+      K.T(r, 0.06, x, y, z, "#c9a24a");
+      for (let k = 0; k < 12; k++) B(0.08, 0.08, 0.08, x + Math.sin(k * PI / 6) * (r + 0.08), y + Math.cos(k * PI / 6) * (r + 0.08), z, "#c9a24a");
+      for (let k = 0; k < 2; k++) B(k ? 0.07 : r * 2, k ? r * 2 : 0.07, 0.05, x, y, z, "#b8892f");
+    }
+    C(0.3, 0.9, 0.1, 0.8, -11, "#8a5a34", 10);
+    B(0.05, 1.9, 0.05, 0, 0.95 + 0.3, -10.2, "#8a8a86");
+    C(0.22, 0.06, 0, 0.35, -10.2, "#c9a24a", 12);
+    K.wall(0, -11, 2.6, 1.7);
+    K.look(0, -8.9, "🕰️", "Listen to the clock", "🕰️ TICK. TOCK. IT CHECKS ITSELF AGAINST AN ATOMIC CLOCK BY RADIO, WHICH FEELS LIKE CHEATING", { chime: -8 });
+    const f = K.F(0, 6, -19.8, 0);
+    for (let k = 0; k < 24; k++) f(0.5, 0.2, 0.08, Math.sin(k * PI / 12) * 1.5, Math.cos(k * PI / 12) * 1.5, 0.05, "#d4a83c", "solid", -k * PI / 12);
+    for (let k = 0; k < 12; k++) f(0.1, 0.34, 0.06, Math.sin(k * PI / 6) * 1.2, Math.cos(k * PI / 6) * 1.2, 0.08, "#f2ede4", "solid", -k * PI / 6);
+    f(0.1, 1.1, 0.06, 0.32, 0.4, 0.14, "#d4a83c", "solid", -0.7);
+    f(0.1, 0.8, 0.06, -0.3, 0.2, 0.14, "#d4a83c", "solid", 1);
+    /* two stone lions, the stair, photographs of the old square */
+    for (const s of [-1, 1]) {
+      B(0.7, 0.5, 1.7, s * 3, 0.25, -3, "#b8b09c");
+      B(0.5, 0.5, 1.1, s * 3, 0.75, -3.1, "#cbc3ae");
+      K.S(0.34, s * 3, 1.15, -2.5, "#cbc3ae");
+      K.T(0.3, 0.12, s * 3, 1.12, -2.62, "#b0a68e");
+      K.wall(s * 3, -3, 0.8, 1.8);
+    }
+    for (let i = 0; i < 3; i++) K.pic(K.side(-1, 3, -11.5 - i * 2.4), 1.8, 1.3, "city", i, "#4a3020");
+    K.spiral(5.6, -14, "Climb the steep steps", "#b8a888", 8);
+    K.shop("lmgift", "Tickets & postcards", "#5a2a24", 1, -4.6);
+    for (const z of [-7, -14]) K.chand(-3, 5.4, z, 0.8, "#4a4a48", 6);
+    K.spots.push([-3, -6], [2, -6.4], [-3, -15], [2, -17]);
+  },
+  /* the Barbican: a round brick yard open to the sky, three rings of loopholes, wooden walkways, cannon */
+  barbakan(K) {
+    const { B, G, C } = K, PI = Math.PI, br = "#a8553c", cz = -18, R = 14.2;
+    K.shell(36, 36, 13, "#9a4e38", "#8f8a7e", null);
+    for (let i = 0; i < 60; i++) B(1 + i % 3 * 0.3, 0.02, 0.8 + i % 2 * 0.3, -14 + i * 7.3 % 28, 0.01, -4 - i * 11.3 % 28, ["#a39e92", "#7f7a6e", "#989286"][i % 3]);
+    const n = 28;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * PI * 2, x = Math.sin(a) * R, z = cz + Math.cos(a) * R, gate = Math.abs(x) < 2.2;
+      const f = K.F(x, 0, z, a + PI), w2 = 2 * PI * R / n + 0.12;
+      if (gate) {
+        f(w2, 6, 1, 0, 7.4, 0, br);
+        continue;
+      }
+      f(w2, 10.4, 1, 0, 5.2, 0, k % 2 ? br : "#b0604a");
+      f(w2, 0.9, 1.1, 0, 0.45, 0.04, "#8a8578");
+      for (const v of [2.4, 5, 7.8]) {
+        f(0.7, 1, 0.1, 0, v, 0.5, "#2a1a14");
+        f(0.16, 0.7, 0.05, 0, v, 0.57, "#cfe0ea", "glow");
+        f(1, 0.2, 0.2, 0, v + 0.6, 0.55, "#d9cdb4");
+      }
+      for (let j = 0; j < 5; j++) f(w2 * 0.96, 0.05, 0.04, 0, 1.4 + j * 1.9, 0.51, "#c9b8a0");
+      f(0.9, 1.1, 0.7, 0, 10.9, 0, br);
+      K.wall(x, z, 2.2, 2.2);
+      /* the wooden walkway */
+      f(w2 * 0.98, 0.14, 1.9, 0, 6.3, 1.4, "#7a5434");
+      f(w2, 0.1, 0.1, 0, 7.3, 2.3, "#5a3a20");
+      f(0.1, 1, 0.1, 0, 6.8, 2.3, "#5a3a20");
+      if (k % 2) {
+        const p = f.at(0, 0, 2.2);
+        C(0.12, 6.3, p[0], 3.15, p[2], "#5a3a20", 6);
+        K.P(f.at(0, 4.9, 2.2), f.at(0, 6.2, 1), 0.12, "#5a3a20");
+      }
+      if (k % 4 === 0) {
+        const p = f.at(0, 10.4, 0);
+        C(1.1, 2.4, p[0], 11.6, p[2], br, 8);
+        K.cone(1.4, 3, p[0], 14.2, p[2], "#4a4a48", 8);
+      }
+    }
+    for (const zz of [cz + R, cz - R]) {
+      K.arch(0, zz, 3.4, 4.4, 1.2, "#d9cdb4", 0, "point");
+      for (let i = 0; i < 5; i++) B(0.1, 1.2, 0.1, -1.2 + i * 0.6, 3.9, zz + 0.2, "#2b2b2e");
+      for (let j = 0; j < 2; j++) B(3, 0.1, 0.1, 0, 3.5 + j * 0.5, zz + 0.2, "#2b2b2e");
+    }
+    for (const s of [-1, 1]) {
+      /* cannon on field carriages, a pyramid of shot */
+      const x = s * 5.5, z = cz - 5;
+      for (const q of [-1, 1]) {
+        K.T(0.55, 0.08, x + q * 0.6, 0.62, z, "#4a3020", PI / 2);
+        for (let k = 0; k < 4; k++) K.P([x + q * 0.6, 0.62 + Math.sin(k * PI / 4) * 0.5, z + Math.cos(k * PI / 4) * 0.5], [x + q * 0.6, 0.62 - Math.sin(k * PI / 4) * 0.5, z - Math.cos(k * PI / 4) * 0.5], 0.06, "#6b4a2e");
+      }
+      K.P([x, 0.7, z - 1.5], [x, 1.2, z + 1.4], 0.34, "#3a3f44", "solid", 0.34);
+      K.P([x, 0.2, z - 2], [x, 0.75, z + 0.4], 0.3, "#6b4a2e");
+      K.wall(x, z, 1.6, 3.2);
+      for (let i = 0; i < 9; i++) K.S(0.17, x + s * 1.6 + (i % 3 - 1) * 0.33, 0.17 + (i / 3 | 0) * 0.28, z + (i / 3 | 0) * 0.1, "#2b2b2e");
+      for (const q of [0, 1]) K.knight(s * (9.4 - q * 2), cz + 5 + q * 3, "#c8202e");
+      B(2.4, 0.4, 0.5, s * 9.4, 0.24, cz - 1, "#6b4a2e");
+      K.wall(s * 9.4, cz - 1, 2.4, 0.4);
+      for (const u of [-0.6, 0.6]) K.seats.push([s * 9.4 + u, cz - 0.9, 0, 0.45, s * 9.4 + u, cz + 0.2]);
+    }
+    /* archery targets */
+    for (const x of [-3.4, 3.4]) {
+      for (const [r, c, d] of [[0.75, "#f2ede4", 0], [0.55, "#2f5d8c", 0.03], [0.36, "#c8202e", 0.06], [0.16, "#e8b04a", 0.09]]) put2(K.A, "solid", new THREE5.CylinderGeometry(r, r, 0.12, 16), c, x, 1.4, cz - 9.6 + d, PI / 2);
+      for (const s of [-1, 1]) K.P([x + s * 0.6, 0, cz - 9.4], [x, 2.3, cz - 9.9], 0.08, "#5a3a20");
+      K.wall(x, cz - 9.7, 1.4, 0.6);
+    }
+    K.look(3.4, cz - 7, "🏹", "Loose an arrow", "🏹 THUNK. BULLSEYE! THE TOWN GUARD WOULD LIKE A WORD ABOUT A JOB", { chime: 9 });
+    K.look(-5.5, cz - 2.4, "💥", "Load the cannon", "💥 BOOM! (THERE'S NO BALL IN IT. PROBABLY) · 130 LOOPHOLES, 7 TURRETS, WALLS 3 M THICK", { thud: 1.2 });
+    K.look(0, cz, "🧵", "Shout in the middle", "🗣️ HALO! HALO, HALO, HALO · IT'S A ROUND YARD, WHAT DID YOU EXPECT");
+    K.spots.push([0, -7], [-7, cz + 2], [6, cz + 1], [0, cz - 7], [3, -11]);
+  },
+  /* Malbork: the Summer Refectory balanced on one granite pillar, a cannonball still in the wall, then the Great Refectory */
+  malbork(K) {
+    const { B, G, C } = K, PI = Math.PI, wh = "#efe8d8", brick = "#a8543c", rib = "#a8543c";
+    K.shell(26, 56, 10.4, wh, "#a8654a", wh);
+    K.check("#4f5a4a", 1);
+    const winr = (s, z) => {
+      const f = K.side(s, 0, z);
+      f(2.4, 2.2, 0.05, 0, 2.6, 0.04, "#dcebf2", "glow");
+      f(0.14, 2.2, 0.1, 0, 2.6, 0.08, brick);
+      f(2.4, 0.14, 0.1, 0, 2.6, 0.08, brick);
+      K.win(K.side(s, 5.6, z), 1.8, 1.9, ["#dcebf2", "#cfe0ea", "#e8dcb0"], brick);
+      f(2.7, 0.16, 0.3, 0, 1.4, 0.12, brick);
+    };
+    /* 1 · the Summer Refectory */
+    C(0.5, 4.4, 0, 2.2, -12, "#6a6460", 8);
+    C(0.85, 0.5, 0, 0.25, -12, "#4a4644", 8);
+    C(0.8, 0.6, 0, 4.6, -12, "#d9cdb4", 8);
+    K.wall(0, -12, 1.6, 1.6);
+    K.palm(0, -12, 0.5, 4.9, 12.8, 11.8, 10.1, rib, 24);
+    for (let k = 0; k < 24; k += 2) {
+      const a = (k + 1) / 24 * PI * 2;
+      K.S(0.18, Math.sin(a) * 8, 10, -12 + Math.cos(a) * 8, "#d9b45a");
+    }
+    for (const s of [-1, 1]) for (const z of [-4, -8.5, -15.5, -20]) winr(s, z);
+    K.fire(K.F(0, 0, -23.8, 0), 2.6, "#c9b894", 3);
+    K.S(0.36, 1.5, 6, -23.7, "#2b2b2e");
+    for (let k = 0; k < 7; k++) K.P([1.5, 6, -23.78], [1.5 + Math.cos(k * 0.9) * 0.9, 6 + Math.sin(k * 0.9) * 0.8, -23.78], 0.05, "#8a7a64");
+    K.look(4.4, -21.8, "💣", "The cannonball", "💣 THE POLES AIMED AT THIS ONE PILLAR IN 1410 TO DROP THE ROOF ON EVERYONE. THEY MISSED. THE BALL'S STILL IN THE WALL");
+    for (const s of [-1, 1]) {
+      K.table(s * 6, -12, 1.4, 8, "#5a3a20");
+      for (let i = 0; i < 4; i++) {
+        C(0.09, 0.2, s * 6, 0.92, -9 - i * 2, "#b8892f", 8);
+        G(0.3, 0.03, 0.3, s * 6 + 0.35, 0.84, -9.6 - i * 2, "#e6eaee");
+      }
+      for (const q of [-1, 1]) {
+        B(0.45, 0.1, 8, s * 6 + q * 1.15, 0.46, -12, "#6b4426");
+        for (let i = 0; i < 6; i++) K.seats.push([s * 6 + q * 1.15, -8.8 - i * 1.3, -q * PI / 2, 0.52, s * 6 + q * 2, -8.8 - i * 1.3]);
+      }
+      K.knight(s * 10.8, -1.6, "#1a1a1a");
+      K.knight(s * 10.8, -23, "#1a1a1a");
+      const f = K.side(s, 5, -12);
+      f(2, 3, 0.05, 0, 0, 0.05, "#f2ede4");
+      f(0.36, 2.6, 0.05, 0, 0, 0.09, "#15171a");
+      f(1.6, 0.36, 0.05, 0, 0.4, 0.09, "#15171a");
+    }
+    B(26, 10.4, 0.4, 0, 5.2, -24, wh);
+    K.wall(0, -24, 26, 0.7);
+    K.arch(6, -23.7, 3.6, 3.8, 0.9, brick, 0, "point");
+    G(3.2, 3, 0.06, 6, 1.5, -23.75, "#fff3d6");
+    G(3.2, 3, 0.06, 6, 1.5, -24.25, "#fff3d6");
+    K.look(6, -22.4, "🚪", "Into the Great Refectory", "🏰 THE GREAT REFECTORY · ROOM FOR 400 KNIGHTS AND ALL THEIR ELBOWS", { warp: [6, -26.4], r: 1.3 });
+    K.look(6, -25.8, "🚪", "Back to the Summer Refectory", "🏰 THE SUMMER REFECTORY", { warp: [6, -21.6], r: 0.95 });
+    /* 2 · the Great Refectory: three slim pillars, palm vaults, faded paintings */
+    for (const z of [-30.4, -40, -49.6]) {
+      C(0.36, 4.6, 0, 2.3, z, "#6a6460", 8);
+      C(0.7, 0.4, 0, 0.2, z, "#4a4644", 8);
+      C(0.62, 0.5, 0, 4.7, z, "#d9cdb4", 8);
+      K.wall(0, z, 1.2, 1.2);
+      K.palm(0, z, 0.4, 4.9, 12.8, 4.8, 10.1, rib, 20);
+      for (const s of [-1, 1]) {
+        winr(s, z + 2.4);
+        const f = K.side(s, 5.2, z - 1.8);
+        for (let i = 0; i < 3; i++) {
+          f(0.5, 2, 0.03, -0.9 + i * 0.9, 0, 0.03, ["#b88a6a", "#8a9a8a", "#c9a878"][i]);
+          f(0.3, 0.32, 0.03, -0.9 + i * 0.9, 1.15, 0.05, "#c9a488");
+        }
+        K.table(s * 6.6, z, 1.3, 6.4, "#5a3a20");
+        B(0.45, 0.1, 6.4, s * 8, 0.46, z, "#6b4426");
+        for (let i = 0; i < 5; i++) {
+          K.seats.push([s * 8, z - 2.4 + i * 1.2, -s * PI / 2, 0.52, s * 8.9, z - 2.4 + i * 1.2]);
+          C(0.09, 0.2, s * 6.6, 0.92, z - 2.4 + i * 1.2, "#b8892f", 8);
+        }
+      }
+    }
+    /* the amber collection */
+    for (const x of [-3.4, 3.4]) {
+      K.case2(x, -45, 1.2, 1, "Look at the amber", "🟠 BALTIC AMBER, 40 MILLION YEARS OLD. THE KNIGHTS OWNED ALL OF IT AND TOOK YOUR HAND FOR STEALING ANY", "🟠");
+      B(0.6, 0.5, 0.4, x, 1.3, -45, "#d98a1f");
+      B(0.4, 0.2, 0.3, x, 1.65, -45, "#f0b04a");
+      G(0.2, 0.2, 0.2, x + 0.2, 1.4, -44.85, "#ffc46a");
+    }
+    K.throne(0, -54.2, 3, "#f2ede4");
+    B(0.18, 1.2, 0.05, 0, 1.9, -54.55, "#15171a");
+    B(0.6, 0.18, 0.05, 0, 2.1, -54.55, "#15171a");
+    K.look(-9.8, -53, "🚽", "Follow the little devil", "🚽 THE DEVIL CARVINGS POINT TO THE GDANISKO · A WHOLE TOWER THAT IS JUST THE TOILET. CABBAGE LEAVES PROVIDED");
+    K.shop("lmgift", "Amber & armour", "#1f2326", 1, -5);
+    K.spots.push([-3, -5], [3, -17], [-9, -17], [3, -35], [-3, -42.4]);
+  },
+  /* Moszna: the carved oak stair hall, the library, and the palm-filled orangery under glass */
+  moszna(K) {
+    const { B, G, C } = K, PI = Math.PI, oak = "#7a4a28", gold = "#c9a24a";
+    K.shell(26, 48, 10.5, "#e6d8b8", "#8a5a34", "#6b4426");
+    K.check("#5a381f", 1.5, 0, -34);
+    /* panelling and beams */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -9);
+      f(17.6, 3.4, 0.12, 0, 1.7, 0.06, oak);
+      for (let i = 0; i < 12; i++) {
+        f(1.1, 2.2, 0.06, -7.9 + i * 1.44, 1.8, 0.15, "#8f5a34");
+        f(0.12, 3.3, 0.1, -8.6 + i * 1.44, 1.7, 0.16, "#5a381f");
+      }
+      f(17.6, 0.2, 0.3, 0, 3.45, 0.14, "#5a381f");
+      for (let i = 0; i < 4; i++) {
+        /* stag heads */
+        const g = K.side(s, 5.4, -3.4 - i * 4);
+        g(0.8, 1, 0.1, 0, 0, 0.06, "#4a2f1c");
+        g(0.3, 0.44, 0.5, 0, 0.05, 0.3, "#8a6a44");
+        g(0.18, 0.2, 0.3, 0, -0.1, 0.6, "#6b4a2e");
+        for (const q of [-1, 1]) {
+          K.P(g.at(q * 0.12, 0.25, 0.25), g.at(q * 0.6, 0.9, 0.3), 0.06, "#e6dcc4");
+          K.P(g.at(q * 0.36, 0.58, 0.28), g.at(q * 0.24, 1.05, 0.34), 0.05, "#e6dcc4");
+          K.P(g.at(q * 0.5, 0.76, 0.3), g.at(q * 0.86, 0.86, 0.36), 0.05, "#e6dcc4");
+        }
+      }
+    }
+    for (let z = -1.5; z > -34; z -= 2.6) B(26, 0.35, 0.3, 0, 10.2, z, "#4a2f1c");
+    /* the great staircase: up the middle, splitting left and right */
+    for (let i = 0; i < 9; i++) B(5, 0.3 * (i + 1), 0.55, 0, 0.15 * (i + 1), -10 - i * 0.5, i % 2 ? oak : "#8f5a34");
+    B(12, 2.7, 2.2, 0, 1.35, -15.4, oak);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 9; i++) B(0.45, 2.7 + 0.3 * (i + 1), 2.2, s * (6 + i * 0.4), (2.7 + 0.3 * (i + 1)) / 2, -15.4, i % 2 ? oak : "#8f5a34");
+      K.P([s * 2.6, 1, -9.8], [s * 2.6, 3.7, -14.2], 0.16, "#5a381f");
+      for (let i = 0; i < 9; i++) C(0.07, 0.9, s * 2.6, 0.55 + i * 0.3, -10 - i * 0.5, "#5a381f", 6);
+      C(0.18, 1.8, s * 2.6, 0.9, -9.7, "#5a381f", 8);
+      K.S(0.24, s * 2.6, 1.95, -9.7, gold);
+      K.angel(s * 5.4, 2.7, -14.5, 1.6, "#5a381f");
+      K.wall(s * 4.8, -15.4, 9.6, 2.6);
+    }
+    K.wall(0, -13.4, 5.6, 7);
+    B(1.8, 0.03, 4.4, 0, 0.03, -7, "#8c1c22");
+    for (let i = 0; i < 9; i++) B(1.8, 0.03, 0.56, 0, 0.31 * (i + 1), -10 - i * 0.5, "#8c1c22");
+    K.win(K.F(0, 6.4, -16.9, 0), 4.4, 3, ["#c22a34", "#e8b04a", "#2f8a5a", "#3d6fd1", "#e8e0c0"], "#4a2f1c");
+    B(13, 10.5, 0.3, 0, 5.25, -17.1, "#e6d8b8");
+    K.chand(0, 6, -6.4, 1.5, "#6a5a3a", 12);
+    K.fire(K.side(-1, 0, -9.5), 2.4, "#4a2f1c", 2.4);
+    K.look(4.4, -9, "🪜", "Slide down the banister", "🪜 WHEEEEE! · 365 ROOMS, ONE FOR EACH DAY. LEAP YEARS SLEEP IN THE HALL");
+    /* the library */
+    for (const s of [-1, 1]) {
+      K.books(K.side(s, 0, -26), 14, 5.6, s + 3, oak);
+      B(1.2, 0.14, 14, s * 11.6, 5.9, -26, oak);
+      for (let i = 0; i < 24; i++) C(0.05, 0.8, s * 11.05, 6.35, -19.3 - i * 0.58, "#5a381f", 6);
+      B(0.12, 0.1, 14, s * 11.05, 6.8, -26, "#5a381f");
+      K.books(K.F(s * 12.95, 6, -26, -s * PI / 2), 14, 2.6, s + 9, oak);
+      K.P([s * 11, 0, -22.4], [s * 12, 5.8, -22.4], 0.1, "#5a381f");
+      K.P([s * 11, 0, -21.8], [s * 12, 5.8, -21.8], 0.1, "#5a381f");
+      for (let i = 1; i < 10; i++) B(0.08, 0.06, 0.6, s * (11 + i * 0.1), i * 0.58, -22.1, "#5a381f");
+    }
+    K.table(0, -25.5, 3.6, 1.6, oak);
+    for (const x of [-1, 1]) {
+      C(0.12, 0.05, x, 0.86, -25.5, "#b8892f", 8);
+      C(0.025, 0.4, x, 1.05, -25.5, "#b8892f", 6);
+      G(0.4, 0.16, 0.2, x, 1.3, -25.5, "#5ad07a");
+      K.chair(x, -27, 0, "#2f5a34", oak);
+      K.chair(x, -24, PI, "#2f5a34", oak);
+    }
+    K.chand(0, 6.6, -26, 1.4, gold, 10);
+    K.look(4, -26, "📖", "Read a book", "📖 HOW TO COUNT TO NINETY-NINE TURRETS · CHAPTER ONE: START AGAIN");
+    K.part(-34, 5, "#e6d8b8", 4.6, oak);
+    /* the orangery */
+    B(26, 0.02, 14, 0, 0.02, -41, "#d9d2c2");
+    for (let i = 0; i < 40; i++) B(0.9, 0.01, 0.9, -12 + (i % 10) * 2.6 + (i / 10 & 1), 0.04, -35.5 - (i / 10 | 0) * 3.4, "#a8654a", PI / 4);
+    G(25.6, 0.05, 13.6, 0, 10.36, -41, "#bfe0f2");
+    for (let i = 0; i <= 10; i++) B(0.14, 0.24, 14, -13 + i * 2.6, 10.2, -41, "#f2f4f2");
+    for (let j = 0; j <= 5; j++) B(26, 0.24, 0.14, 0, 10.2, -34.4 - j * 2.7, "#f2f4f2");
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -41);
+      f(13.4, 8.8, 0.05, 0, 5.3, 0.03, "#bfe0f2", "glow");
+      for (let i = 0; i <= 6; i++) f(0.14, 9.6, 0.14, -6.7 + i * 2.23, 5, 0.1, "#f2f4f2");
+      for (const v of [0.9, 3.8, 6.8]) f(13.4, 0.14, 0.14, 0, v, 0.1, "#f2f4f2");
+    }
+    const bk = K.F(0, 0, -47.95, 0);
+    bk(25.6, 8.8, 0.05, 0, 5.3, 0.03, "#bfe0f2", "glow");
+    for (let i = 0; i <= 10; i++) bk(0.14, 9.6, 0.14, -12.9 + i * 2.58, 5, 0.1, "#f2f4f2");
+    for (const [x, z, h] of [[-9, -38, 6], [9, -38, 5.4], [-9, -44, 5], [9, -44, 6.4], [-4, -46, 4.4], [4, -46, 4.8]]) {
+      C(0.75, 0.8, x, 0.4, z, "#a8654a", 12);
+      K.P([x, 0.7, z], [x + 0.2, h, z + 0.1], 0.26, "#7a5a3a");
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7;
+        K.line([[x + 0.2, h, z + 0.1], [x + 0.2 + Math.sin(a) * 1.1, h + 0.5, z + 0.1 + Math.cos(a) * 1.1], [x + 0.2 + Math.sin(a) * 2, h - 0.5, z + 0.1 + Math.cos(a) * 2]], 0.5, i % 2 ? "#3f8a3a" : "#56a344", "solid", 0.06);
+      }
+      K.wall(x, z, 1.3, 1.3);
+    }
+    C(2, 0.6, 0, 0.3, -41, "#d9d2c2", 20);
+    C(1.75, 0.08, 0, 0.6, -41, "#5aa8c8", 20, "glow");
+    C(0.2, 1.4, 0, 1, -41, "#d9d2c2", 10);
+    C(0.8, 0.12, 0, 1.7, -41, "#d9d2c2", 16);
+    for (let k = 0; k < 8; k++) K.line([[0, 2.5, -41], [Math.sin(k * PI / 4) * 0.6, 2.6, -41 + Math.cos(k * PI / 4) * 0.6], [Math.sin(k * PI / 4) * 1.2, 0.7, -41 + Math.cos(k * PI / 4) * 1.2]], 0.04, "#cfeaf6", "glow");
+    K.wall(0, -41, 3.8, 3.8);
+    K.look(0, -38, "🌴", "Smell the orangery", "🌴 WARM, DAMP AND FULL OF PALMS. THE WHITE LADY PREFERS IT IN WINTER");
+    K.shop("lmgift", "Castle shop", oak, 1, -4.4);
+    K.spots.push([-4, -5], [4, -7], [-5, -21], [5, -30], [-5, -41], [5, -37]);
+  },
+  /* Książ: the marble and gold Maximilian Hall with its twin fireplaces, and a door down to the wartime tunnels */
+  ksiaz(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d9a93c", ma = "#c98a72";
+    K.shell(24, 50, 15, "#f4ead6", "#e6dcc8", "#f4ead6");
+    K.check("#a8654a", 1.5, 0, -30);
+    /* the painted ceiling: gods on clouds in a gold frame */
+    B(23, 0.2, 29, 0, 14.8, -15, "#e6d2a4");
+    G(17, 0.06, 23, 0, 14.65, -15, "#7fa8c8");
+    for (let i = 0; i < 26; i++) {
+      const x = -7 + i * 5.7 % 14, z = -5 - i * 8.3 % 20;
+      G(2 + i % 3, 0.05, 1.2 + i % 2, x, 14.6, z, ["#f2ead6", "#e8d2b0", "#d9c4a8"][i % 3], i);
+      if (i % 2) G(0.5, 0.05, 1.3, x, 14.55, z, ["#c22a34", "#2f56a8", "#e8b04a", "#5a8a5a"][i >> 1 & 3], i * 0.8);
+      if (i % 2) G(0.28, 0.05, 0.28, x + Math.sin(i * 0.8) * 0.75, 14.54, z + Math.cos(i * 0.8) * 0.75, "#e0b090");
+    }
+    G(2.4, 0.05, 2.4, 0, 14.58, -15, "#fff0b0", PI / 4);
+    for (const s of [-1, 1]) {
+      B(0.7, 0.5, 24, s * 8.8, 14.5, -15, gold);
+      B(18, 0.5, 0.7, 0, 14.5, -15 + s * 11.8, gold);
+      B(1, 0.6, 30, s * 11.4, 11.4, -15, gold);
+      for (let i = 0; i < 6; i++) {
+        const z = -1.8 - i * 5.28, f = K.side(s, 0, z);
+        /* marble pilasters with gilt capitals */
+        f(1, 9.6, 0.4, 0, 5.4, 0.2, ma);
+        for (let j = 0; j < 7; j++) f(0.5, 0.06, 0.02, (j % 2 - 0.5) * 0.4, 1.8 + j * 1.2, 0.42, "#e6c4b0", "solid", 0.6);
+        f(1.4, 0.9, 0.6, 0, 10.6, 0.3, gold);
+        f(1.3, 0.7, 0.6, 0, 0.35, 0.3, "#8a4a3a");
+        K.angel(f.at(0, 0, 0.8)[0], 11.7, z, 1.4, "#f6f1e3");
+      }
+      for (const z of [-4.4, -9.7, -20.3, -25.6]) {
+        const f = K.side(s, 0, z);
+        f(2.6, 4.6, 0.05, 0, 3.4, 0.05, "#dcebf2", "glow");
+        for (let i = 0; i < 4; i++) f(2.6, 0.08, 0.08, 0, 1.5 + i * 1.2, 0.1, "#ffffff");
+        f(0.1, 4.6, 0.08, 0, 3.4, 0.1, "#ffffff");
+        f(3, 0.3, 0.2, 0, 5.9, 0.1, gold);
+        f(2, 1.7, 0.05, 0, 8.4, 0.05, "#dcebf2", "glow");
+        f(2.3, 0.2, 0.16, 0, 9.4, 0.1, gold);
+        for (const q of [-1, 1]) f(0.4, 4.8, 0.2, q * 1.5, 3.4, 0.14, "#8c1c26");
+      }
+      /* the twin fireplaces, a mirror and a gold sunburst over each */
+      const f = K.side(s, 0, -15);
+      K.fire(f, 3, "#5a2f2a");
+      f(3, 4.2, 0.1, 0, 4.3, 0.1, gold);
+      f(2.5, 3.7, 0.06, 0, 4.3, 0.17, "#a8c0cc", "glow");
+      for (let i = 0; i < 9; i++) K.P(f.at(0, 7, 0.2), f.at(Math.cos(i * PI / 8) * 1.7, 7 + Math.sin(i * PI / 8) * 1.4, 0.2), 0.12, gold);
+      K.angel(f.at(-1.6, 0, 0.6)[0], 1.9, f.at(-1.6, 0, 0.6)[2], 1.5, "#f6f1e3");
+      K.angel(f.at(1.6, 0, 0.6)[0], 1.9, f.at(1.6, 0, 0.6)[2], 1.5, "#f6f1e3");
+    }
+    /* musicians' balconies at both ends */
+    for (const z of [-1.2, -29]) {
+      B(9, 0.35, 2, 0, 7.2, z, "#f4ead6");
+      const e = z > -5 ? z - 1 : z + 1;
+      for (let i = 0; i < 19; i++) C(0.08, 0.9, -4.4 + i * 0.49, 7.8, e, gold, 6);
+      B(9.2, 0.16, 0.24, 0, 8.3, e, "#f4ead6");
+    }
+    for (const z of [-8, -15, -22]) K.chand(0, 8, z, 1.8, gold, 16, true);
+    for (const s of [-1, 1]) for (const z of [-5.5, -24.5]) K.sofa(s * 6.8, z, -s * PI / 2, 2.4, "#8c1c26");
+    K.look(0, -15, "🎻", "Look up at the ceiling", "🎻 ATHENA VISITS THE MUSES, 1732. YOUR NECK VISITS THE DOCTOR");
+    K.part(-30.2, 3.2, "#f4ead6", 3.6, gold);
+    /* the way down: raw rock, rails, a cage lamp */
+    const rk = "#5a5650";
+    B(24, 0.03, 19.6, 0, 0.02, -40.2, "#4a4640");
+    B(17, 15, 19.6, -9.5, 7.5, -40.2, rk);
+    B(6, 15, 19.6, 10, 7.5, -40.2, rk);
+    K.walls.push([-9.5, -40.2, 17, 19.4], [10, -40.2, 6, 19.4]);
+    B(8, 11, 19.4, 3, 9.9, -40.2, "#4f4b46");
+    for (let i = 0; i < 60; i++) {
+      const s = i % 2 ? 1 : -1, z = -31 - i * 0.31;
+      B(0.6 + i % 3 * 0.24, 0.8 + i % 4 * 0.4, 1, 3 + s * (4.05 - i % 3 * 0.16), 0.5 + (i * 7 % 10) * 0.42, z, i % 3 ? "#66625a" : "#4f4b46", i);
+      if (i % 3 === 0) B(1.4, 0.5, 1.1, 3 + (i * 5 % 7 - 3) * 0.9, 4.35, z, "#5f5b54", i * 0.7);
+    }
+    for (const q of [-0.6, 0.6]) B(0.08, 0.1, 19, 3 + q, 0.1, -40.2, "#7a5a44");
+    for (let i = 0; i < 19; i++) B(1.7, 0.06, 0.22, 3, 0.04, -31 - i, "#4a3626");
+    for (let i = 0; i < 5; i++) {
+      G(0.3, 0.16, 0.3, 3, 4, -32 - i * 4, "#ffd98a");
+      for (const q of [-1, 1]) B(0.24, 4.3, 0.24, 3 + q * 3.3, 2.15, -33.4 - i * 4, "#5a4632");
+      B(6.9, 0.26, 0.26, 3, 4.2, -33.4 - i * 4, "#5a4632");
+    }
+    B(8.2, 4.6, 0.2, 3, 2.3, -49.85, "#2b2926");
+    B(1.3, 0.8, 2, 3, 0.8, -46.6, "#6a4a34");
+    for (const a of [-1, 1]) for (const b of [-1, 1]) put2(K.A, "solid", new THREE5.CylinderGeometry(0.24, 0.24, 0.1, 10), "#2b2b2e", 3 + a * 0.6, 0.3, -46.6 + b * 0.6, 0, 0, PI / 2);
+    for (let i = 0; i < 7; i++) B(0.4, 0.4, 0.4, 2.7 + i % 3 * 0.3, 1.25 + i % 2 * 0.15, -47.3 + i * 0.22, rk, i);
+    K.wall(3, -46.6, 1.4, 2.1);
+    K.look(3, -43.6, "🔦", "Look down the tunnel", "🔦 PROJECT RIESE · 1943-45. FORCED LABOURERS DUG IT AND MANY DIED HERE. NOBODY IS SURE WHAT IT WAS FOR");
+    B(0.9, 0.9, 0.06, -0.62, 1.8, -31.2, "#2f333a");
+    K.shop("lmgift", "Castle shop", "#8a4a3a", 1, -4.6);
+    K.shops[0].stand[0] = 7.4;
+    K.spots.push([-3, -5], [3, -12], [-4, -20], [4, -26], [2, -35]);
+  },
+  /* Niedzica: a border castle on a lake. The well, the dungeon, a sundial, and the Inca gold everyone's still looking for */
+  niedzica(K) {
+    const { B, G, C } = K, PI = Math.PI, st = "#c9bfa6";
+    K.shell(20, 36, 7.6, st, "#8f8a7e", "#5a3a20");
+    for (const s of [-1, 1]) for (let i = 0; i < 70; i++) K.side(s, 0.3 + (i * 7 % 13) * 0.55, -1 - (i * 11 % 35))(0.9 + i % 3 * 0.3, 0.42, 0.08, 0, 0, 0.02, ["#b8ae94", "#d4cbb4", "#a89e86"][i % 3]);
+    for (let i = 0; i < 70; i++) B(1.2, 0.02, 0.9, -9 + i * 7.7 % 18, 0.012, -1 - i * 5.3 % 34, i % 2 ? "#7f7a6e" : "#a09a8c", i);
+    for (let z = -2; z > -36; z -= 3) B(20, 0.4, 0.4, 0, 7.3, z, "#4a2f1c");
+    /* the well cut through the rock */
+    const wz = -10;
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * PI * 2;
+      B(0.75, 1, 0.4, -4.6 + Math.sin(a) * 1.3, 0.5, wz + Math.cos(a) * 1.3, k % 2 ? "#a89e86" : "#b8ae94", a);
+    }
+    C(1.1, 0.04, -4.6, 0.05, wz, "#0f1a20", 16);
+    for (const s of [-1, 1]) B(0.2, 2.8, 0.2, -4.6 + s * 1.5, 1.4, wz, "#5a3a20");
+    B(3.4, 0.24, 0.24, -4.6, 2.8, wz, "#5a3a20");
+    for (const s of [-1, 1]) K.P([-4.6, 3.9, wz + s * 0.05], [-4.6, 2.9, wz + s * 1.4], 3.6, "#7a4a30", "solid", 0.08);
+    C(0.03, 1.7, -4.6, 1.95, wz, "#b89a64", 6);
+    C(0.24, 0.34, -4.6, 1.15, wz, "#6b4a2e", 10);
+    K.wall(-4.6, wz, 3.2, 3.2);
+    K.look(-4.6, wz + 2.5, "🪣", "Shout down the well", "🪣 60 M DEEP. LORD BOGUSŁAW THREW HIS WIFE BRUNHILDA IN AFTER A ROW. SHE STILL ANSWERS SOMETIMES");
+    /* the Inca chest and the knotted string */
+    K.case2(4.6, -9, 1.4, 1, "The knotted string", "🪢 A QUIPU: AN INCA MESSAGE IN KNOTS, FOUND UNDER THE STEPS IN 1946. THEY SAY IT LEADS TO THE GOLD. NOBODY CAN READ IT", "🪢");
+    B(1, 0.05, 0.05, 4.6, 1.75, -9, "#c9a24a");
+    for (let i = 0; i < 9; i++) {
+      B(0.025, 0.4 + i % 3 * 0.1, 0.025, 4.2 + i * 0.1, 1.5 - i % 3 * 0.05, -9, ["#c8202e", "#e8b04a", "#2f5d8c"][i % 3]);
+      K.S(0.03, 4.2 + i * 0.1, 1.4 + i % 4 * 0.08, -9, "#6b4a2e");
+    }
+    K.fire(K.side(1, 0, -15), 2, "#a89e86", 3);
+    K.table(3.6, -18.6, 1.4, 4, "#5a381f");
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) K.chair(3.6 + s * 1.25, -17.3 - i * 1.3, -s * PI / 2, "#6b4426", "#4a2f1c");
+    for (const x of [-9.2, 9.2]) K.knight(x, -21.5, "#2f5d8c");
+    K.part(-22.6, 3, st, 3, "#8a8070");
+    /* the dungeon: cage, stocks, a rack, a skeleton with time on its hands */
+    const f = K.side(-1, 0, -29);
+    for (let i = 0; i <= 12; i++) K.P([-5.4, 0, -25.4 - i * 0.6], [-5.4, 3.2, -25.4 - i * 0.6], 0.08, "#2b2b2e");
+    for (const y of [0.1, 1.6, 3.2]) B(0.1, 0.1, 7.4, -5.4, y, -29, "#2b2b2e");
+    K.wall(-5.4, -29, 0.3, 7.4);
+    B(2, 0.35, 1, -8.6, 0.5, -30.6, "#6b4a2e");
+    for (let i = 0; i < 5; i++) B(0.36, 0.05, 0.05, -8.4, 1.2 + i * 0.1, -30.4, "#efe9dd");
+    B(0.05, 0.6, 0.05, -8.4, 1.3, -30.45, "#efe9dd");
+    K.S(0.15, -8.4, 1.76, -30.4, "#efe9dd");
+    for (const s of [-1, 1]) {
+      K.P([-8.4 + s * 0.12, 0.8, -30.4], [-8.4 + s * 0.16, 0.8, -29.8], 0.05, "#efe9dd");
+      K.P([-8.4 + s * 0.16, 0.8, -29.8], [-8.4 + s * 0.16, 0.1, -29.8], 0.05, "#efe9dd");
+      K.P(f.at(1 + s * 0.4, 3, 0.05), f.at(1 + s * 0.4, 1.8, 0.2), 0.05, "#2b2b2e");
+    }
+    K.wall(-8.6, -30.6, 2, 1);
+    B(1.4, 0.7, 3, 4.6, 0.36, -29, "#5a3a20");
+    for (const s of [-1, 1]) put2(K.A, "solid", new THREE5.CylinderGeometry(0.2, 0.2, 1.7, 8), "#6b4a2e", 4.6, 0.85, -29 + s * 1.4, 0, 0, PI / 2);
+    K.wall(4.6, -29, 1.6, 3.2);
+    K.look(2.6, -29, "⛓️", "Try the rack", "⛓️ YOU ARE NOW 2 CM TALLER. TICKETS TO THE DUNGEON WERE CHEAPER IN 1500");
+    K.look(-3.8, -29, "💀", "Talk to the prisoner", "💀 “ANY NEWS ON MY APPEAL?”");
+    for (const z of [-4, -13, -20, -26, -33]) for (const s of [-1, 1]) if (!(s > 0 && z === -13)) K.torch(K.side(s, 0, z));
+    /* the sundial */
+    const d = K.F(0, 5.2, -22.35, 0);
+    d(2.4, 1.6, 0.06, 0, 0, 0.04, "#f2ede4");
+    for (let i = 0; i < 9; i++) d(0.04, 1.2, 0.03, Math.sin((i / 8 - 0.5) * 2.4) * 0.5, -Math.cos((i / 8 - 0.5) * 2.4) * 0.35 + 0.2, 0.08, "#4a3020", "solid", (i / 8 - 0.5) * 2.4);
+    d(0.05, 0.7, 0.4, 0, 0.3, 0.24, "#2b2b2e");
+    K.lifts(K.F(-7.6, 0, -0.1, PI), "Up to the terrace over the lake", "#5a381f", "#2b2b2e");
+    K.shop("lmgift", "Castle shop", "#5a381f", 1, -4.4);
+    K.spots.push([0, -5], [0, -13], [-3, -19], [0, -26], [0, -32]);
+  },
+  /* Ogrodzieniec: white limestone crags with a wrecked castle grown into them, and the black dog's chain */
+  ogrodzieniec(K) {
+    const { B, G, C } = K, PI = Math.PI, st = "#d4cbb4";
+    K.shell(44, 46, 18, "#8fb2d0", "#7a8a4a", null, "#8fb8de");
+    const rk = ["#e6e2d6", "#d6d0c0", "#c6c0ae", "#efece2"];
+    for (let i = 0; i < 70; i++) B(1.5 + i % 4, 0.03, 1 + i % 3, -20 + i * 13.7 % 40, 0.015, -1 - i * 9.1 % 44, ["#6a7a3c", "#8f9a5a", "#c9bf9a", "#5f7034"][i & 3], i);
+    /* the crags: stacks of rounded limestone */
+    const crag = (x, z, r, h) => {
+      for (let i = 0; i < h / 1.3; i++) {
+        const q = 1 - i * 1.3 / h * 0.55, w2 = r * q * (1 + Math.sin(i * 2.3 + x) * 0.18);
+        put2(K.A, "solid", new THREE5.CylinderGeometry(w2 * 0.88, w2, 1.5, 7), rk[(i + (x | 0)) & 3], x + Math.sin(i * 1.7 + z) * 0.35, 0.65 + i * 1.3, z + Math.cos(i * 1.9 + x) * 0.35, 0, i * 0.6 + x, 0);
+      }
+      K.S(r * 0.42, x + 0.2, h - 0.2, z, rk[3], "solid", 7, 5);
+      K.wall(x, z, r * 1.8, r * 1.8);
+    };
+    for (const [x, z, r, h] of [[-17, -10, 3.4, 13], [-19, -18, 2.6, 9], [17.5, -14, 3.6, 15], [18, -24, 3, 10], [-15, -39, 4, 14], [-9.5, -42, 2.6, 8], [15, -41, 3.6, 12], [8, -30, 1.8, 6], [-19, -30, 2.2, 7]]) crag(x, z, r, h);
+    /* walls that lost their floors: windows with sky in them, broken tops */
+    const ruin = (x, z, len, h, ry, seed = 1) => {
+      const f = K.F(x, 0, z, ry), n = Math.round(len / 1.6), w2 = len / n;
+      for (let i = 0; i < n; i++) {
+        const u = -len / 2 + (i + 0.5) * w2, top = h * (0.66 + 0.34 * Math.abs(Math.sin(i * 1.7 + seed))), win2 = i % 3 === 1;
+        if (win2) {
+          f(w2, 2, 1, u, 1, 0, st);
+          f(w2, 1.3, 1, u, 4.6, 0, st);
+          if (top > 7.5) f(w2, top - 7.4, 1, u, 7.4 + (top - 7.4) / 2, 0, st);
+          f(w2 + 0.2, 0.2, 1.2, u, 2.05, 0, "#b8ae94");
+          f(w2 + 0.2, 0.2, 1.2, u, 4, 0, "#b8ae94");
+        } else {
+          f(w2 + 0.02, top, 1, u, top / 2, 0, i % 2 ? st : "#c9c0a6");
+          for (let j = 0; j < top; j += 1.2) f(0.8, 0.34, 1.06, u + (j % 2.4 > 1 ? 0.3 : -0.3), 0.5 + j, 0, "#bfb59a");
+        }
+      }
+      const al = Math.abs(Math.sin(ry)) > 0.5;
+      K.wall(x, z, al ? 1.2 : len, al ? len : 1.2);
+    };
+    ruin(-10.4, -22, 9, 11, 0, 1);
+    ruin(8.6, -20, 8, 13, 0, 2);
+    ruin(-6.4, -27, 9, 12, PI / 2, 3);
+    ruin(5, -36.8, 11, 10, 0, 4);
+    ruin(11.6, -26, 11, 11, PI / 2, 5);
+    /* the gate and the stump of a round tower */
+    K.arch(0, -20.4, 4.2, 6, 1.4, "#b8ae94", 0, "round");
+    B(1.2, 7.4, 1.4, -5.2 + 1.2, 3.7, -21, st);
+    B(1.2, 6.2, 1.4, 4, 3.1, -20.6, st);
+    for (let k = 0; k < 18; k++) {
+      const a = k / 18 * PI * 2, h = 9 + Math.sin(k * 1.3) * 3.4;
+      if (k === 0 || k === 17) continue;
+      B(1.3, h, 0.8, -2 + Math.sin(a) * 3.2, h / 2, -34.5 + Math.cos(a) * 3.2, k % 2 ? st : "#c4ba9e", a);
+    }
+    K.wall(-2, -36, 6.4, 4.6);
+    K.look(-2, -30.4, "💰", "Search the tower", "🪙 A COIN BEHIND A LOOSE STONE", { act: "rubble" });
+    /* the black dog of Ogrodzieniec */
+    const dx = 3, dz = -14;
+    B(0.4, 0.45, 1.1, dx, 0.75, dz, "#17181a");
+    B(0.34, 0.4, 0.46, dx, 1.1, dz + 0.66, "#17181a");
+    B(0.2, 0.18, 0.26, dx, 1.02, dz + 0.98, "#222426");
+    for (const s of [-1, 1]) {
+      G(0.07, 0.07, 0.03, dx + s * 0.09, 1.18, dz + 0.9, "#ff3a2a");
+      K.cone(0.08, 0.2, dx + s * 0.12, 1.4, dz + 0.6, "#17181a", 4);
+      for (const q of [-1, 1]) B(0.12, 0.55, 0.12, dx + s * 0.13, 0.28, dz + q * 0.4, "#17181a");
+    }
+    K.P([dx, 0.9, dz - 0.5], [dx, 1.25, dz - 1], 0.08, "#17181a");
+    for (let i = 0; i < 14; i++) K.T(0.1, 0.03, dx + 0.3 + i * 0.17, 0.06 + (i < 3 ? (3 - i) * 0.25 : 0), dz - 0.2 - i * 0.05, "#5a636c", i % 2 ? PI / 2 : 0, 0, "solid", PI * 2, 8);
+    K.wall(dx, dz, 0.8, 1.6);
+    K.look(dx - 1.6, dz, "🐕‍🦺", "Pet the black dog?", "🐕 IT'S THE CRUEL OLD LORD'S GHOST, DRAGGING A 3 M CHAIN. HE LETS YOU SCRATCH HIS EARS. JUST ONCE");
+    /* a siege engine and a campfire on the grass */
+    const tx = -6, tz = -10;
+    for (const s of [-1, 1]) {
+      B(0.24, 0.24, 4, tx + s * 1, 0.4, tz, "#6b4a2e");
+      K.P([tx + s, 0.4, tz + 1], [tx + s, 3.2, tz], 0.22, "#6b4a2e");
+      K.P([tx + s, 0.4, tz - 1], [tx + s, 3.2, tz], 0.22, "#6b4a2e");
+      for (const q of [-1, 1]) put2(K.A, "solid", new THREE5.CylinderGeometry(0.42, 0.42, 0.16, 12), "#4a3020", tx + s * 1.2, 0.42, tz + q * 1.4, 0, 0, PI / 2);
+    }
+    K.P([tx, 1.8, tz + 1.5], [tx, 6, tz - 3], 0.24, "#8a5a34");
+    B(1.2, 1, 1, tx, 1.4, tz + 1.6, "#5a4632");
+    K.wall(tx, tz, 2.8, 4.2);
+    K.look(tx + 2.2, tz, "🪨", "Fire the trebuchet", "🪨 TWAAANG... ... ...SOMEWHERE FAR AWAY, A COW IS UPSET", { thud: 1 });
+    for (let k = 0; k < 8; k++) K.S(0.22, 4 + Math.sin(k * PI / 4) * 0.7, 0.12, -7 + Math.cos(k * PI / 4) * 0.7, "#8a8578");
+    for (let k = 0; k < 4; k++) K.P([4 + Math.sin(k * 1.6) * 0.5, 0.1, -7 + Math.cos(k * 1.6) * 0.5], [4, 0.6, -7], 0.12, "#4a3020");
+    G(0.4, 0.6, 0.4, 4, 0.5, -7, "#ff8a2a", 0.6);
+    G(0.22, 0.5, 0.22, 4, 0.8, -7, "#ffd06b");
+    K.wall(4, -7, 1, 1);
+    for (const [x, z, ry] of [[6, -7, -PI / 2], [4, -9, 0]]) {
+      put2(K.A, "solid", new THREE5.CylinderGeometry(0.22, 0.22, 1.8, 8), "#6b4a2e", x, 0.3, z, ry ? PI / 2 : 0, 0, ry ? 0 : PI / 2);
+      K.seats.push([x, z, ry, 0.5, x + (ry ? -0.9 : 0), z + (ry ? 0 : 0.9)]);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = -20 + i * 17.3 % 40, z = -3 - i * 7.9 % 41;
+      if (Math.abs(x) < 3) continue;
+      for (let j = 0; j < 4; j++) K.P([x, 0, z], [x + Math.sin(j * 1.6) * 0.3, 0.55, z + Math.cos(j * 1.6) * 0.3], 0.06, "#5a7a34");
+    }
+    K.lift(-13, -20, "🪜", "Climb the rock stairs");
+    K.acts[K.acts.length - 1].at = [13.2, -11];
+    for (let i = 0; i < 9; i++) B(1.6, 0.4 * (i + 1), 0.6, 14.4, 0.2 * (i + 1), -9.4 - i * 0.6, rk[i & 3]);
+    K.wall(14.4, -12, 1.8, 6);
+    K.spots.push([0, -7], [-10, -15], [8, -12], [0, -25], [7, -33.6]);
+  },
+  /* Czocha: the knights' hall with its gallery, the library with the bookcase that isn't one, the bed with the trapdoor, the cell under it */
+  czocha(K) {
+    const { B, G, C } = K, PI = Math.PI, oak = "#4f3320", st = "#cdbfa2";
+    K.shell(24, 58, 10, st, "#6b4a30", "#3a2618");
+    for (let z = -0.5; z > -46; z -= 0.8) B(24, 0.012, 0.05, 0, 6e-3, z, "#4a3220");
+    for (let z = -1.6; z > -22; z -= 2.8) {
+      B(24, 0.5, 0.45, 0, 9.6, z, "#2f1f14");
+      for (const s of [-1, 1]) K.P([s * 11.9, 7.4, z], [s * 9.4, 9.4, z], 0.34, "#2f1f14");
+    }
+    /* 1 · the Knights' Hall, two floors high */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -11);
+      f(21.6, 2.8, 0.12, 0, 1.4, 0.06, oak);
+      for (let i = 0; i < 15; i++) f(1, 1.8, 0.05, -10 + i * 1.44, 1.5, 0.14, "#5f4028");
+      B(2.4, 0.3, 21.6, s * 10.8, 5.2, -11, oak);
+      for (let i = 0; i < 40; i++) C(0.05, 0.9, s * 9.7, 5.8, -0.6 - i * 0.54, "#3a2618", 6);
+      B(0.16, 0.12, 21.6, s * 9.7, 6.3, -11, "#3a2618");
+      for (let i = 0; i < 4; i++) {
+        C(0.18, 5.1, s * 9.7, 2.55, -2 - i * 6, "#3a2618", 8);
+        K.wall(s * 9.7, -2 - i * 6, 0.4, 0.4);
+        K.win(K.side(s, 7.6, -4.6 - i * 5), 1.4, 1.5, ["#c22a34", "#e8e0c0", "#e8b04a", "#dcebf2"], oak);
+        const g = K.side(s, 3.9, -4.6 - i * 5);
+        g(0.9, 1, 0.08, 0, 0, 0.06, ["#5b2a86", "#c8202e", "#2f5d8c", "#e8b04a"][i]);
+        for (const q of [-1, 1]) K.P(g.at(-q * 0.8, -0.7, 0.14), g.at(q * 0.8, 0.8, 0.14), 0.07, "#c3cad0");
+      }
+    }
+    for (const x of [-5, 5]) for (const z of [-20.6]) K.knight(x, z, "#5b2a86");
+    K.fire(K.side(-1, 0, -13.5), 2.6, "#8a7a64", 2.2);
+    K.table(0, -11, 1.8, 9, oak);
+    for (let i = 0; i < 5; i++) {
+      C(0.05, 0.36, 0, 1, -7.4 - i * 1.8, "#c9a24a", 6);
+      G(0.06, 0.12, 0.06, 0, 1.24, -7.4 - i * 1.8, "#ffd66b");
+      for (const s of [-1, 1]) K.chair(s * 1.5, -7.4 - i * 1.8, -s * PI / 2, "#5b2a86", oak);
+    }
+    for (const z of [-6, -16]) K.chand(0, 6.6, z, 1.5, "#2b2b2e", 10);
+    K.part(-22.4, 3.2, st, 3.6, oak);
+    /* 2 · the library, floor to ceiling */
+    for (const s of [-1, 1]) {
+      K.books(K.side(s, 0, -29.5), 13.4, 8, s + 4, oak);
+      K.books(K.F(s * 6.8, 0, -36.3, 0), 9.4, 8, s + 12, oak);
+    }
+    K.books(K.F(0, 0, -36.35, 0), 4, 8, 6, "#6b4426");
+    B(0.4, 0.5, 0.3, 0.7, 1.5, -35.9, "#c8202e");
+    K.look(0, -34.6, "📕", "Pull the red book", "🤫 CLICK. THE BOOKCASE SWINGS OPEN...", { warp: [0, -39.2], r: 1.7, thud: 0.3 });
+    K.table(0, -29, 3, 1.6, oak);
+    K.S(0.36, 0.9, 1.25, -29, "#5a7a8c", "solid", 12, 8);
+    B(0.7, 0.05, 0.5, -0.5, 0.85, -29, "#f2ede4");
+    for (const x of [-1, 1]) K.chair(x, -30.4, 0, "#5b2a86", oak);
+    for (let k = 0; k < 6; k++) K.P([Math.sin(k * PI / 3) * 2.4, 0.03, -25.4 + Math.cos(k * PI / 3) * 1.4], [Math.sin((k + 2) * PI / 3) * 2.4, 0.03, -25.4 + Math.cos((k + 2) * PI / 3) * 1.4], 0.12, "#c9a24a", "solid", 0.02);
+    K.look(0, -25.4, "📐", "Odd marks on the floor", "📐 MASONIC SIGNS. THE LAST OWNER, A CIGAR BARON, WOULDN'T SAY WHAT THEY MEANT. 40 SECRET PASSAGES, ABOUT A DOZEN FOUND");
+    K.chand(0, 6.4, -29.5, 1.3, "#c9a24a", 10);
+    K.wall(0, -36.6, 24, 0.7);
+    B(24, 10, 0.4, 0, 5, -36.7, st);
+    /* 3 · the hidden bedchamber */
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -41.8);
+      f(9.6, 6.6, 0.05, 0, 3.6, 0.04, "#3a2a4a");
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) f(0.34, 0.34, 0.03, -4 + i * 1.3 + (j & 1) * 0.6, 1 + j * 1.6, 0.08, "#8a6ab0", "solid", PI / 4);
+    }
+    for (const e of [0, PI]) {
+      const f = K.F(0, 0, e ? -36.95 : -46.75, e);
+      f(23.6, 6.6, 0.05, 0, 3.6, 0, "#3a2a4a");
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) f(0.34, 0.34, 0.03, -10.6 + i * 1.4 + (j & 1) * 0.6, 1 + j * 1.6, 0.04, "#8a6ab0", "solid", PI / 4);
+    }
+    K.bed(0, -44.4, "#5b2a86");
+    K.pic(K.side(1, 3.4, -41), 1.8, 2.4, "portrait", 3);
+    K.pic(K.side(-1, 3.4, -41), 1.8, 2.4, "portrait", 6);
+    K.look(-3, -43.6, "🛏️", "Lie down on the bed", "🕳️ THE MATTRESS TIPS. OH NO. OH NO NO NO", { warp: [0, -53], r: 1.6, thud: 0.9 });
+    K.look(3.4, -38.4, "📚", "Back through the bookcase", "🤫 CLICK", { warp: [0, -33.4], r: 1.6 });
+    B(3, 3.4, 0.2, 3.4, 1.7, -37, oak);
+    B(1.6, 0.9, 0.8, -8, 0.45, -38.2, oak);
+    K.wall(-8, -38.2, 1.6, 0.8);
+    K.chand(0, 6.4, -40.2, 1, "#c9a24a", 8);
+    K.part(-47, 0, st);
+    /* 4 · the cell below */
+    for (const s of [-1, 1]) B(7.4, 10, 10.6, s * 8.3, 5, -52.6, "#6a6458");
+    K.walls.push([-8.3, -52.6, 7.4, 10.6], [8.3, -52.6, 7.4, 10.6]);
+    B(9.2, 5.6, 10.6, 0, 7.2, -52.6, "#57524a");
+    for (let i = 0; i < 40; i++) {
+      const s = i % 2 ? 1 : -1;
+      B(0.16, 0.44, 0.9, s * 4.55, 0.3 + (i * 7 % 9) * 0.5, -47.8 - i * 3.1 % 9.6, i % 3 ? "#7a7466" : "#5a554a");
+    }
+    for (const z of [-47.3, -57.85]) B(9.2, 4.6, 0.16, 0, 2.3, z, "#625c50");
+    B(9.2, 0.03, 10.6, 0, 0.03, -52.6, "#4a463e");
+    B(1.3, 0.05, 1.3, 0, 4.36, -52, "#0c0c0e");
+    G(0.8, 0.03, 0.8, 0, 4.33, -52, "#8a6ab0");
+    for (let i = 0; i < 14; i++) B(1.3, 0.1, 0.3, -1.5 + i * 7.1 % 3, 0.06, -51 - i * 3.7 % 3, "#d9c06a", i);
+    for (const x of [-3.2, 3]) {
+      B(0.05, 0.6, 0.05, x, 0.32, -56.6, "#efe9dd", 0);
+      K.S(0.16, x, 0.78, -56.6, "#efe9dd");
+      for (let i = 0; i < 4; i++) B(0.34, 0.04, 0.05, x, 0.3 + i * 0.1, -56.55, "#efe9dd");
+      K.P([x - 0.1, 0.1, -56.5], [x - 0.2, 0.06, -55.8], 0.05, "#efe9dd");
+    }
+    for (const s of [-1, 1]) K.torch(K.F(s * 4.5, 0, -50, -s * PI / 2));
+    K.look(0, -55.8, "🐀", "Crawl out through the drain", "🐀 YOU POP UP IN THE KNIGHTS' HALL. NOBODY SAW THAT. THE KNIGHTS SAW THAT", { warp: [4, -4.5], r: 1.8 });
+    K.lifts(K.F(-7.6, 0, -0.1, PI), "Climb the castle tower", oak, "#2b2b2e");
+    K.shop("lmgift", "Castle shop", "#5b2a86", 1, -17.4);
+    K.shops[0].stand = [6.6, -17.4];
+    K.spots.push([-4, -5], [4, -12], [-5, -18], [4, -25], [-5, -32]);
+  },
+  /* Łańcut: the sculpture gallery painted as a ruin with vines, the honey-coloured ballroom, the little theatre, a coach */
+  lancut(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#c98a3a", honey = "#c98f4a";
+    K.shell(22, 60, 9.4, "#f2ead6", "#b07a44", "#f6f1e3");
+    K.check("#8a5a30", 1, -18, -38);
+    /* 1 · the Sculpture Gallery */
+    B(22, 0.02, 18, 0, 0.012, -9, "#d9d2c2");
+    K.check("#4a4442", 1.2, 0, -18);
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -9);
+      f(17.6, 8.6, 0.04, 0, 4.6, 0.03, "#a8c0c4");
+      for (let i = 0; i < 7; i++) {
+        const u = -7.6 + i * 2.5, h = 5 + Math.sin(i * 2.1) * 1.6;
+        f(0.7, h, 0.05, u, h / 2 + 0.6, 0.06, "#d9cdb0");
+        f(1, 0.4, 0.06, u, h + 0.7, 0.07, "#c9bc9c");
+        if (i < 6) f(1.8, 2.2, 0.04, u + 1.25, 1.8, 0.05, ["#7a9a6a", "#8aa87a"][i & 1]);
+      }
+      for (let i = 0; i < 80; i++) f(0.34, 0.24, 0.05, -8.6 + i * 3.7 % 17.2, 5.8 + (i * 5 % 11) * 0.28, 0.1, ["#4a7a3a", "#5f9448", "#3f6a34", "#8a4a6a"][i % 9 ? i % 3 : 3], "solid", i);
+      for (let i = 0; i < 5; i++) {
+        const z = -3 - i * 3.2;
+        if (s > 0 && i < 1) continue;
+        K.plinth(s * 9, z, 1, 1, "#e6e0d4");
+        K.statue(s * 9, 1.05, z, 2.1, "#f6f4ee", i);
+      }
+    }
+    for (let i = 0; i < 16; i++) K.P([-11 + i * 1.47, 9.2, 0], [-11 + i * 1.47, 9.2, -18], 0.07, "#5a7a3a");
+    for (let i = 0; i < 13; i++) K.P([-11, 9.15, -i * 1.5], [11, 9.15, -i * 1.5], 0.07, "#5a7a3a");
+    for (let i = 0; i < 70; i++) B(0.4, 0.05, 0.34, -10 + i * 7.3 % 20, 9.05, -0.6 - i * 4.9 % 17, ["#5f9448", "#4a7a3a", "#7aa85a"][i % 3], i);
+    K.look(0, -9, "🌿", "Look at the painted vines", "🌿 PAINTED TO LOOK LIKE A ROMAN RUIN THE GARDEN IS EATING. THE STATUES ARE REAL. THE ROOF HOLE ISN'T");
+    K.part(-18, 3.6, "#f2ead6", 4, honey, ["land", 0]);
+    /* 2 · the Ballroom */
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const z = -19.6 - i * 2.5, f = K.side(s, 0, z);
+        f(0.8, 6.6, 0.3, 0, 3.9, 0.15, honey);
+        f(0.5, 6, 0.04, 0, 3.9, 0.32, "#e0ad68");
+        f(1.1, 0.6, 0.45, 0, 7.4, 0.2, "#ffffff");
+        if (i < 7) {
+          const g = K.side(s, 0, z - 1.25);
+          if (i % 2 === 0) {
+            g(1.4, 4.4, 0.05, 0, 3.3, 0.05, s > 0 ? "#dcebf2" : "#b8ccd6", "glow");
+            g(1.6, 0.2, 0.16, 0, 5.6, 0.1, "#ffffff");
+          } else {
+            g(1.5, 5, 0.08, 0, 3.2, 0.06, honey);
+            for (let j = 0; j < 3; j++) g(1.1, 1.2, 0.05, 0, 1.6 + j * 1.5, 0.12, "#b87a38");
+          }
+          for (let j = 0; j < 3; j++) g(0.36, 0.5, 0.06, -0.55 + j * 0.55, 6.6, 0.06, "#ffffff");
+        }
+      }
+      f2(s);
+    }
+    function f2(s) {
+      B(0.8, 0.7, 20, s * 10.6, 8.1, -28, "#ffffff");
+      for (const z of [-21.6, -26, -30, -34.4]) K.chair(s * 9.2, z, -s * PI / 2, "#e8c98a", honey);
+    }
+    for (const z of [-22.5, -28, -33.5]) K.chand(0, 5.8, z, 1.6, "#c9a24a", 14, true);
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * PI * 2;
+      B(0.24, 0.02, 1.5, Math.sin(a) * 2.2, 0.03, -28 + Math.cos(a) * 2.2, k % 2 ? "#e6c088" : "#5a3420", a);
+    }
+    K.look(0, -28, "💃", "Dance", "💃 THE COUNTESS SAYS YOU DANCE LIKE A CARRIAGE HORSE. FROM HER THAT'S A COMPLIMENT", { chime: 3 });
+    K.part(-38, 3.6, "#f2ead6", 4, honey);
+    /* 3 · the little court theatre: columns, red damask, gold */
+    B(22, 0.02, 14, 0, 0.012, -45, "#6b3a24");
+    for (const s of [-1, 1]) {
+      K.side(s, 0, -45)(13.6, 8.6, 0.05, 0, 4.7, 0.03, "#8c2430");
+      for (let i = 0; i < 5; i++) {
+        C(0.3, 5.4, s * 8.6, 2.7, -40 - i * 2.4, "#e8dcc0", 12);
+        B(0.8, 0.5, 0.8, s * 8.6, 5.6, -40 - i * 2.4, "#c9a24a");
+        K.wall(s * 8.6, -40 - i * 2.4, 0.7, 0.7);
+      }
+      B(2.4, 0.3, 12.4, s * 9.8, 6, -45, "#e8dcc0");
+      for (let i = 0; i < 20; i++) C(0.06, 0.8, s * 8.7, 6.5, -39.2 - i * 0.6, "#c9a24a", 6);
+    }
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) K.chair(-5.6 + i * 1.6, -40.6 - r * 1.7, PI, "#a8323a", "#c9a24a");
+    B(13.4, 1, 6.6, 0, 0.5, -49.6, "#8a5a34");
+    B(13.6, 0.2, 0.3, 0, 1, -46.3, "#c9a24a");
+    K.wall(0, -49.6, 13.4, 6.4);
+    for (const s of [-1, 1]) {
+      B(1.4, 7.6, 1, s * 7.4, 3.8, -46.8, "#e8dcc0");
+      for (let i = 0; i < 5; i++) B(0.4, 6.6, 0.4 + i % 2 * 0.2, s * (6.4 - i * 0.36), 4.4, -47.3, i % 2 ? "#a8323a" : "#8c1c26");
+      K.wall(s * 7.4, -46.8, 1.6, 1);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
+        B(0.5, 1.2, 0.12, s * (5.6 - i * 0.44), 5.4 - i * 0.6, -48.2 - j * 1.4, ["#3f6a34", "#5f8a48", "#4a7a3a"][j]);
+        B(0.3, 3.6, 0.1, s * 5.7, 2.8, -48.2 - j * 1.4, "#6b4a2e");
+      }
+    }
+    B(16.2, 1.4, 1, 0, 8, -46.8, "#e8dcc0");
+    for (let i = 0; i < 12; i++) B(1.05, 1, 0.3, -6 + i * 1.09, 7.3, -47.2, i % 2 ? "#a8323a" : "#8c1c26");
+    B(13, 6, 0.1, 0, 4.2, -52.6, "#9cc4d8");
+    G(1.4, 1.4, 0.05, 3, 6, -52.5, "#ffe9a8");
+    for (let i = 0; i < 6; i++) B(2.6, 1.4 + i % 2, 0.08, -5.6 + i * 2.2, 1.9, -52.4, i % 2 ? "#6f9a5a" : "#88ae6c");
+    for (let i = 0; i < 9; i++) G(0.24, 0.14, 0.14, -4.8 + i * 1.2, 1.16, -46.5, "#ffe2a0");
+    K.acts.push({ at: [0, -45.4], r: 2, ic: "🎭", label: "Take a bow", act: "bow" });
+    B(22, 9.4, 0.4, 0, 4.7, -53.2, "#f2ead6");
+    K.wall(0, -53.4, 22, 0.6);
+    /* the coach stands in the gallery by the door */
+    const cx = -4.4, cz = -5;
+    B(1.7, 1.3, 1.9, cx, 1.7, cz, "#1f3a2a");
+    B(1.8, 0.12, 2, cx, 2.4, cz, "#15171a");
+    for (const s of [-1, 1]) {
+      B(0.04, 0.6, 0.8, cx + s * 0.87, 1.95, cz, "#cfe0ea");
+      B(0.05, 0.4, 0.5, cx + s * 0.87, 1.35, cz, "#c9a24a");
+      for (const [q, r] of [[1.5, 0.55], [-1.3, 0.75]]) {
+        K.T(r, 0.06, cx + s * 0.95, r + 0.05, cz + q, "#c9a24a", PI / 2);
+        for (let k = 0; k < 4; k++) K.P([cx + s * 0.95, r + 0.05 + Math.sin(k * PI / 4) * r, cz + q + Math.cos(k * PI / 4) * r], [cx + s * 0.95, r + 0.05 - Math.sin(k * PI / 4) * r, cz + q - Math.cos(k * PI / 4) * r], 0.045, "#8c1c22");
+      }
+    }
+    B(1.2, 0.5, 0.6, cx, 1.7, cz + 1.5, "#5a381f");
+    K.P([cx, 0.7, cz + 1.4], [cx, 0.6, cz + 3], 0.1, "#c9a24a");
+    K.wall(cx, cz, 2.1, 4.4);
+    K.look(-2.2, -5, "🐎", "Look at the coach", "🐎 ŁAŃCUT HAS ONE OF THE BIGGEST COLLECTIONS OF HORSE-DRAWN CARRIAGES ANYWHERE. TOP SPEED: HORSE", { r: 1.3 });
+    K.shop("lmgift", "Castle shop", honey, 1, -4);
+    K.spots.push([0, -13], [4, -12], [-4, -22], [4, -34], [0, -39.4]);
+  },
+  /* Kórnik: the heraldic dining hall with the White Lady, then the Moorish Hall, white lace arches round a treasury of armour */
+  kornik(K) {
+    const { B, G, C } = K, PI = Math.PI, wh = "#f6f1e6", gold = "#c9a24a", tq = "#3f8a8a";
+    K.shell(24, 50, 11, "#e6d6b4", "#8a5a34", "#4a2f1c");
+    /* patterned wood floors: you'd be in felt slippers */
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) B(1.1, 0.012, 1.1, -11 + i * 2, 7e-3, -1 - j * 2, (i + j) % 2 ? "#5a3420" : "#c9a06a", PI / 4);
+    /* 1 · the dining hall: a ceiling of coats of arms */
+    B(24, 0.2, 18, 0, 7.6, -9, "#5a381f");
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+      const x = -10.4 + i * 2.6, z = -1.4 - j * 2.5;
+      B(2.3, 0.1, 2.2, x, 7.46, z, "#7a4a28");
+      B(0.8, 0.06, 1, x, 7.38, z, ["#c8202e", "#2f5d8c", "#e8b04a", "#f2ede4", "#3c6b3a"][(i * 2 + j) % 5]);
+      B(0.3, 0.05, 0.6, x, 7.34, z, ["#f2ede4", "#e8b04a", "#2f3340"][(i + j) % 3], (i + j) % 2 * PI / 4);
+    }
+    K.table(0, -8.5, 2, 8.4, "#6b4426");
+    for (let i = 0; i < 4; i++) {
+      for (const s of [-1, 1]) {
+        K.chair(s * 1.7, -5.4 - i * 2, -s * PI / 2, "#2f5a44", "#4a2f1c");
+        G(0.3, 0.03, 0.3, s * 0.6, 0.84, -5.4 - i * 2, "#f6f1e3");
+      }
+      C(0.05, 0.4, 0, 1.02, -6.4 - i * 1.8, gold, 6);
+      G(0.06, 0.12, 0.06, 0, 1.28, -6.4 - i * 1.8, "#ffd66b");
+    }
+    K.fire(K.side(-1, 0, -9), 2.2, "#4a2f1c", 2.6);
+    for (const s of [-1, 1]) for (const z of [-3, -14.5]) if (s < 0 || z < -9) K.pic(K.side(s, 3.6, z), 1.8, 2.4, "portrait", (z | 0) + s);
+    /* the White Lady */
+    const p = K.side(1, 3.7, -9);
+    p(2.5, 4.1, 0.1, 0, 0, 0.05, gold);
+    p(2.1, 3.7, 0.04, 0, 0, 0.1, "#4a5a54", "glow");
+    p(1.3, 1.8, 0.03, 0, -0.9, 0.13, "#f4f4f0", "glow");
+    p(0.7, 1, 0.03, 0, 0.2, 0.14, "#fafaf6", "glow");
+    p(0.34, 0.42, 0.03, 0, 0.94, 0.15, "#e8c4a8", "glow");
+    p(0.5, 0.3, 0.03, 0, 1.2, 0.155, "#d9d4c8", "glow");
+    K.look(9.6, -9, "👻", "The White Lady", "👻 TEOFILA DZIAŁYŃSKA. JUST BEFORE MIDNIGHT SHE CLIMBS OUT OF THE FRAME FOR A RIDE WITH A KNIGHT IN BLACK. SHE JUST WINKED");
+    K.part(-18.4, 4, "#e6d6b4", 4.2, "#4a2f1c", ["battle", 0]);
+    /* 2 · the Moorish Hall */
+    B(24, 0.02, 31, 0, 0.012, -34, "#e6dcc4");
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 15; j++) B(0.9, 0.01, 0.9, -11 + i * 2, 0.03, -20 - j * 2, (i + j) % 2 ? tq : "#a8433a", PI / 4);
+    B(24, 0.2, 31, 0, 10.9, -34, wh);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 10; j++) {
+      B(1.5, 0.12, 1.5, -10.5 + i * 3, 10.74, -20.6 - j * 3, (i + j) % 2 ? tq : gold, PI / 4);
+      B(0.8, 0.14, 0.8, -10.5 + i * 3, 10.68, -20.6 - j * 3, "#a8433a");
+    }
+    const lace = (f, w2, v, h) => {
+      const n = Math.round(w2 / 0.5), m = Math.round(h / 0.5);
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) f(0.3, 0.3, 0.07, -w2 / 2 + (i + 0.5) * w2 / n, v + (j + 0.5) * h / m, 0, (i + j) % 3 === 0 ? gold : (i + j) % 3 === 1 ? tq : wh, "solid", PI / 4);
+    };
+    for (const s of [-1, 1]) {
+      for (let k = 0; k <= 6; k++) {
+        const z = -20.5 - k * 4;
+        for (const q of [-0.22, 0.22]) C(0.13, 3.2, s * 6.6, 1.75, z + q, "#f2ede4", 10);
+        B(0.7, 0.3, 1, s * 6.6, 0.15, z, wh);
+        B(0.7, 0.6, 1.1, s * 6.6, 3.6, z, gold);
+        K.wall(s * 6.6, z, 0.6, 1);
+        if (k < 6) {
+          K.arch(s * 6.6, z - 2, 2.9, 5.2, 0.3, wh, PI / 2, "horse", false);
+          for (let i = 0; i < 9; i++) {
+            const a = i / 8 * PI;
+            K.S(0.16, s * 6.6, 3.75 + Math.sin(a) * 1.2, z - 2 - Math.cos(a) * 1.35, i % 2 ? gold : wh);
+          }
+          /* the wall over each arch, cut to lace */
+          B(0.24, 1.7, 4, s * 6.6, 6.2, z - 2, wh);
+          lace(K.F(s * 6.45, 0, z - 2, -s * PI / 2), 3.9, 5.5, 1.5);
+          const g = K.side(s, 0, z - 2);
+          g(3, 5, 0.06, 0, 3.4, 0.05, wh);
+          for (let j = 0; j < 5; j++) g(3, 0.16, 0.05, 0, 0.8 + j * 0.24, 0.1, j % 2 ? tq : "#a8433a");
+          K.win(K.side(s, 4, z - 2, 0.05), 1.2, 1.8, ["#3f8a8a", "#e8b04a", "#c22a34", "#e8e0c0"], wh, true);
+        }
+      }
+      /* the gallery above, books behind the balustrade */
+      B(5.4, 0.25, 26, s * 9.3, 7.1, -32.5, wh);
+      for (let i = 0; i < 50; i++) C(0.05, 0.8, s * 6.7, 7.6, -20 - i * 0.51, wh, 6);
+      B(0.18, 0.12, 25.6, s * 6.7, 8.05, -32.5, gold);
+      K.books(K.F(s * 11.9, 7.2, -32.5, -s * PI / 2), 25, 2.9, s + 5, "#6b4426");
+      K.walls.pop();
+    }
+    /* hussars with wings, sabres, a cannon, glass cases */
+    for (const [x, z] of [[-4.6, -21], [4.6, -21]]) K.knight(x, z, "#c8202e", true);
+    for (const x of [-9.4, 9.4]) for (const z of [-26.5, -34.5]) K.knight(x, z, "#f2ede4", x < 0);
+    for (const s of [-1, 1]) for (const z of [-26.5, -38.5]) {
+      K.case2(s * 3.2, z, 1.3, 1, "Look in the case", ["📜 THE MANUSCRIPT OF MICKIEWICZ'S “DZIADY, PART III”. BREATHE THE OTHER WAY", "🗡️ A SABRE WITH A TURQUOISE HILT, ONE CAREFUL OWNER"][s > 0 ? 1 : 0], s > 0 ? "🗡️" : "📜");
+      if (s > 0) K.P([2.7, 1.3, z - 0.3], [3.7, 1.35, z + 0.3], 0.05, "#c3cad0", "solid", 0.1);
+      else B(0.7, 0.05, 0.9, s * 3.2, 1.3, z, "#f2ead6", 0.2);
+    }
+    for (const s of [-1, 1]) {
+      const x = s * 2.6, z = -44.4;
+      K.P([x, 0.6, z - 0.9], [x, 1, z + 1.2], 0.3, "#8a6a34", "solid", 0.3);
+      for (const q of [-1, 1]) K.T(0.4, 0.07, x + q * 0.4, 0.46, z, "#4a3020", PI / 2);
+      K.wall(x, z, 1, 2.2);
+    }
+    for (const z of [-25, -33, -41]) {
+      B(0.05, 3, 0.05, 0, 9.4, z, "#3a3026");
+      K.S(0.55, 0, 7.6, z, gold, "solid", 10, 8);
+      G(0.7, 0.4, 0.7, 0, 7.5, z, "#ffd98a", PI / 4);
+      K.cone(0.4, 0.5, 0, 8.3, z, tq, 8);
+    }
+    const e = K.F(0, 0, -49.95, 0);
+    e(12, 8, 0.05, 0, 4.6, 0.03, "#a8433a");
+    lace(K.F(0, 0, -49.85, 0), 11.6, 5.8, 2.6);
+    K.arch(0, -49.6, 4.4, 5.4, 0.4, wh, 0, "horse");
+    e(3.6, 3.6, 0.06, 0, 2, 0.08, "#c9b48e");
+    e(1.4, 1.6, 0.06, 0, 2.6, 0.14, gold);
+    for (let i = 0; i < 12; i++) K.P([Math.sin(i * PI / 6) * 0.3, 2.6 + Math.cos(i * PI / 6) * 0.3, -49.7], [Math.sin(i * PI / 6) * 1.3, 2.6 + Math.cos(i * PI / 6) * 1.3, -49.7], 0.07, "#c3cad0");
+    K.look(0, -31, "🕌", "Look around the hall", "🕌 THE ALHAMBRA, BUT IN WIELKOPOLSKA. COUNT DZIAŁYŃSKI BUILT IT TO SHOW OFF HIS ARMOUR. FAIR ENOUGH");
+    K.shop("lmgift", "Castle shop", "#2f5a44", 1, -3.6);
+    K.spots.push([-5, -5], [4, -13], [0, -23], [-9, -30], [9, -40], [0, -36]);
+  },
+  /* Lublin: the table with the Devil's paw print, then the Holy Trinity chapel: one pillar, frescoes over every inch */
+  lublin(K) {
+    const { B, G, C } = K, PI = Math.PI;
+    K.shell(20, 50, 11, "#d9cdb4", "#8a7a64", "#c9bda4");
+    K.check("#6b5a48", 1.25, 0, -18);
+    for (let z = -2; z > -18; z -= 3) B(20, 0.4, 0.4, 0, 8.4, z, "#4a2f1c");
+    B(20, 0.2, 18, 0, 8.7, -9, "#6b4426");
+    /* the courtroom */
+    K.table(0, -9.5, 3.6, 1.8, "#1f1814");
+    for (const [u, v] of [[0, 0], [-0.13, -0.16], [0, -0.2], [0.13, -0.16]]) C(u || v ? 0.055 : 0.11, 0.02, 0.6 + u, 0.83, -9.3 + v, "#8a5a34", 10);
+    for (const x of [-1.1, 0, 1.1]) K.chair(x, -11.2, 0, "#8c1c22", "#3a2416");
+    B(5, 2.6, 0.12, 0, 2.6, -12.4, "#8c1c22");
+    K.look(0, -7.6, "👹", "Look at the burnt paw print", "👹 1637: THE JUDGES TOOK A BRIBE AGAINST A POOR WIDOW. THAT NIGHT DEVILS HELD A NEW TRIAL, FOUND FOR HER AND SIGNED WITH A PAW");
+    K.pic(K.side(-1, 4, -9), 7, 3.6, "battle", 5);
+    K.look(-7.4, -9, "🤝", "Look at the painting", "🤝 THE UNION OF LUBLIN, 1569. POLAND AND LITHUANIA SHAKE ON IT, IN THIS CASTLE");
+    for (const x of [-9, 9]) for (const z of [-2, -16.4]) if (x < 0 || z < -9) K.knight(x, z, "#2f5d8c");
+    K.case2(6.6, -11.5, 1.2, 1, "Look in the case", "🪙 COINS OF KING JAGIEŁŁO. ONE IS A CHOCOLATE COIN. SOMEONE HAS BITTEN IT");
+    for (let i = 0; i < 6; i++) C(0.1, 0.03, 6.2 + i % 3 * 0.35, 1.06, -11.7 + (i / 3 | 0) * 0.4, "#c9a24a", 10);
+    K.chand(0, 5.8, -5.5, 1.2, "#6a5a3a", 8);
+    K.part(-18, 3, "#d9cdb4", 3.6, "#b0644a", ["portrait", 0]);
+    /* the chapel nave: walls painted in rows of saints, blue ground, gold haloes */
+    const row = (f, w2, v0, v1, s0) => {
+      const rows = Math.round((v1 - v0) / 1.75), rh = (v1 - v0) / rows, n = Math.max(1, Math.round(w2 / 2.1)), cw = w2 / n;
+      f(w2, v1 - v0, 0.04, 0, (v0 + v1) / 2, 0.03, "#8a3a2c");
+      for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+        const u = -w2 / 2 + (i + 0.5) * cw, v = v0 + (j + 0.5) * rh, q = i * 5 + j * 3 + s0;
+        f(cw - 0.14, rh - 0.14, 0.03, u, v, 0.05, ["#2f4a7a", "#3a5a6a", "#4a4a6a"][q % 3]);
+        f(cw - 0.14, rh * 0.2, 0.02, u, v - rh * 0.33, 0.07, "#8a7a4a");
+        const m = 1 + q % 3;
+        for (let k = 0; k < m; k++) {
+          const x = u + (k - (m - 1) / 2) * 0.55;
+          f(0.36, rh * 0.52, 0.03, x, v - rh * 0.12, 0.08, ["#a8543c", "#d9b45a", "#6a8a5a", "#e6d6b4", "#7a3a5a"][(q + k * 2) % 5]);
+          f(0.42, 0.42, 0.02, x, v + rh * 0.25, 0.085, "#e0b03a");
+          f(0.2, 0.24, 0.03, x, v + rh * 0.24, 0.1, "#c9956a");
+        }
+        if (q % 4 === 0) f(0.5, 0.7, 0.03, u + cw * 0.3, v, 0.075, "#c9a878");
+      }
+    };
+    for (const s of [-1, 1]) {
+      row(K.side(s, 0, -23), 9.6, 0.9, 7.8, s + 2);
+      row(K.side(s, 0, -33), 9.2, 0.9, 7.8, s + 5);
+      K.win(K.side(s, 4.4, -28.2, 0.02), 1.2, 3.4, null, "#b0644a");
+    }
+    for (const s of [-1, 1]) {
+      row(K.F(s * 5.9, 0, -18.25, PI), 8, 0.9, 7.8, s + 8);
+      row(K.F(s * 6.7, 0, -37.75, 0), 6.4, 0.9, 7.8, s + 11);
+    }
+    B(20, 0.02, 32, 0, 0.012, -34, "#b8a888");
+    K.check("#a8654a", 1, -18.4, -38);
+    /* the single pillar and the star vault, painted midnight blue */
+    B(20, 0.1, 19.4, 0, 10.6, -28, "#26407a");
+    C(0.62, 5, 0, 2.5, -28, "#e6d6b4", 8);
+    C(0.95, 0.5, 0, 0.25, -28, "#b0644a", 8);
+    for (let j = 0; j < 4; j++) for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * PI * 2, f = K.F(Math.sin(a) * 0.59, 0, -28 + Math.cos(a) * 0.59, a);
+      f(0.3, 0.7, 0.03, 0, 1.2 + j * 1.05, 0.02, ["#2f4a7a", "#a8543c", "#6a8a5a"][(j + k) % 3]);
+      f(0.18, 0.2, 0.03, 0, 1.42 + j * 1.05, 0.045, "#e0b03a");
+    }
+    C(0.9, 0.5, 0, 5.2, -28, "#e6d6b4", 8);
+    K.wall(0, -28, 1.7, 1.7);
+    K.palm(0, -28, 0.5, 5.4, 9.9, 9.4, 10.4, "#c98a5a", 20);
+    for (let i = 0; i < 120; i++) G(0.16, 0.03, 0.16, -9.4 + i * 7.31 % 18.8, 10.52, -18.8 - i * 3.77 % 18.4, "#ffd98a", PI / 4);
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * PI * 2;
+      G(0.9, 0.04, 1.2, Math.sin(a) * 5.4, 10.48, -28 + Math.cos(a) * 5.4, "#e6d6b4", a);
+      G(0.4, 0.04, 0.4, Math.sin(a) * 5.4, 10.45, -28 + Math.cos(a) * 5.4, "#e0b03a", a);
+    }
+    /* the arch to the chancel */
+    for (const s of [-1, 1]) {
+      B(6.6, 11, 0.5, s * 6.7, 5.5, -38, "#d9cdb4");
+      K.wall(s * 6.7, -38, 6.6, 0.6);
+      B(3.4, 11, 11.6, s * 8.3, 5.5, -44.2, "#d9cdb4");
+      K.wall(s * 8.3, -44.2, 3.4, 11.6);
+      row(K.F(s * 6.58, 0, -44, -s * PI / 2), 11, 0.9, 9.4, s + 15);
+    }
+    K.arch(0, -37.8, 6.6, 8.4, 0.7, "#b0644a", 0, "point");
+    B(6.8, 2.6, 0.5, 0, 9.7, -38, "#26407a");
+    K.vault(0, 6.6, -38.3, -50, 2, 8, 10.7, "#26407a", "#c98a5a", "#ffd98a");
+    row(K.F(0, 0, -49.95, 0), 13, 0.9, 8.4, 21);
+    for (const x of [-3.6, 0, 3.6]) K.win(K.F(x, 5.2, -49.85, 0), 1.2, 4, ["#c9b48e", "#e8e0c0", "#d9c08a"], "#b0644a");
+    K.altar(-46.4, 3, "#c9b894");
+    K.look(4.6, -28, "🎨", "Look at the frescoes", "🎨 1418 · MASTER ANDREJ'S PAINTERS, BYZANTINE SAINTS UNDER A GOTHIC ROOF, ALL PAID FOR BY KING JAGIEŁŁO");
+    K.look(-3.6, -40.6, "🐎", "Find the king", "🐎 KING JAGIEŁŁO HIMSELF, ON HORSEBACK, WITH AN ANGEL HANDING HIM A CROWN. HE PAID, HE GETS A HORSE");
+    K.candles(-9, -36);
+    K.shop("lmgift", "Museum shop", "#8a3a2c", 1);
+    K.spots.push([-3, -5], [3, -14.6], [-4, -23], [5, -33], [0, -41]);
+  },
+  /* Krzyżtopór: a palace built like a calendar, now a shell: rows of empty windows round a star-shaped yard */
+  krzyztopor(K) {
+    const { B, G, C } = K, PI = Math.PI, st = "#d9ccac", st2 = "#c9bb98";
+    K.shell(48, 54, 19, "#8fb2d0", "#7f8a4f", null, "#8fb8de");
+    for (let i = 0; i < 60; i++) B(1.4 + i % 3, 0.03, 1 + i % 4 * 0.5, -22 + i * 12.7 % 44, 0.015, -1 - i * 10.3 % 52, ["#8f9a5a", "#6f7f40", "#cbbd98"][i % 3], i);
+    const facade = (x, z, len, h, ry, broken = 1) => {
+      const f = K.F(x, 0, z, ry), n = Math.max(1, Math.round(len / 3)), w2 = len / n, storeys = Math.floor(h / 4.4);
+      for (let i = 0; i < n; i++) {
+        const u = -len / 2 + (i + 0.5) * w2, cut = broken && Math.sin(i * 2.7 + x) > 0.5 ? 1 : 0;
+        for (let j = 0; j < storeys - cut; j++) {
+          const v = j * 4.4;
+          for (const s of [-1, 1]) f((w2 - 1.4) / 2, 4.4, 1, u + s * (w2 + 1.4) / 4, v + 2.2, 0, (i + j) % 2 ? st : st2);
+          f(1.4, 1.2, 1, u, v + 0.6, 0, st2);
+          f(1.4, 0.9, 1, u, v + 3.95, 0, st2);
+          f(1.8, 0.2, 1.3, u, v + 1.25, 0, "#b8a880");
+          f(1.8, 0.24, 1.3, u, v + 3.55, 0, "#b8a880");
+          f(w2, 0.22, 1.2, u, v + 4.36, 0, "#b8a880");
+        }
+        const top = (storeys - cut) * 4.4;
+        f(w2 * 0.5, 0.6 + Math.abs(Math.sin(i * 3.1)) * 1.6, 0.9, u + (i % 2 - 0.5) * 0.7, top + 0.5, 0, st2);
+      }
+      const al = Math.abs(Math.sin(ry)) > 0.5;
+      K.wall(x, z, al ? 1.2 : len, al ? len : 1.2);
+    };
+    /* the gate tower: a cross and an axe, "krzyż" and "topór" */
+    for (const s of [-1, 1]) {
+      B(4, 14, 3, s * 4.4, 7, -10, st);
+      K.wall(s * 4.4, -10, 4, 3);
+      facade(s * 14, -10.6, 14, 9, 0);
+      facade(s * 21, -30, 38, 13.2, PI / 2);
+    }
+    B(5, 9, 3, 0, 9.6, -10, st2);
+    K.arch(0, -8.4, 4.6, 5, 0.6, "#b8a880");
+    const cr = K.F(-4.4, 5, -8.45, 0), ax = K.F(4.4, 5, -8.45, 0);
+    cr(0.7, 5, 0.3, 0, 0, 0.1, "#f2ead6");
+    cr(2.6, 0.7, 0.3, 0, 1, 0.1, "#f2ead6");
+    ax(0.45, 5, 0.3, -0.4, 0, 0.1, "#f2ead6");
+    ax(1.6, 1.7, 0.3, 0.5, 1.4, 0.12, "#f2ead6");
+    ax(0.4, 2.2, 0.3, 1.3, 1.4, 0.12, "#f2ead6");
+    K.look(0, -6.6, "🪓", "Look at the gate", "🪓 KRZYŻ = CROSS, TOPÓR = AXE. ONE FOR HIS FAITH, ONE FOR HIS FAMILY. THAT'S THE WHOLE NAME");
+    /* the oval inner yard */
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * PI * 2, x = Math.sin(a) * 13, z = -32 + Math.cos(a) * 11;
+      if (Math.abs(x) < 3) continue;
+      const f = K.F(x, 0, z, a + PI);
+      for (const s of [-1, 1]) f(0.9, 4.4, 1, s * 1.7, 2.2, 0, st);
+      K.arch(x, z, 2.5, 4.2, 0.8, "#b8a880", a, "round", false);
+      f(4.3, 1.3, 1, 0, 4.9, 0, st);
+      f(1.1, 2.6, 0.9, -1.6, 6.8, 0, st2);
+      f(1.1, 1.8, 0.9, 1.6, 6.4, 0, st2);
+      f(0.8, 1.4, 0.3, 0, 5, 0.5, "#b8a880");
+      K.wall(x, z, 2.4, 2.4);
+    }
+    facade(0, -48.4, 30, 17.6, 0, 0);
+    /* the legend: a dining room with an aquarium for a ceiling */
+    for (const a of [-1, 1]) for (const b of [-1, 1]) C(0.3, 5.4, a * 4, 2.7, -32 + b * 3.4, "#e6dcc0", 10);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) K.wall(a * 4, -32 + b * 3.4, 0.7, 0.7);
+    B(9.2, 0.24, 0.4, 0, 5.4, -28.4, "#c9a24a");
+    B(9.2, 0.24, 0.4, 0, 5.4, -35.6, "#c9a24a");
+    for (const s of [-1, 1]) B(0.4, 0.24, 7.4, s * 4.4, 5.4, -32, "#c9a24a");
+    G(8.6, 0.06, 7, 0, 7.2, -32, "#6fc4e0");
+    K.glass(8.8, 1.7, 7.2, 0, 6.35, -32);
+    for (let i = 0; i < 16; i++) {
+      const x = -3.6 + i * 2.9 % 7.2, y = 5.8 + i * 0.37 % 1.1, z = -35 + i * 1.7 % 6, c = ["#ff8a3a", "#ffd24a", "#e6eaee", "#c8202e"][i & 3];
+      put2(K.A, "glow", new THREE5.SphereGeometry(0.16, 8, 6), c, x, y, z);
+      B(0.05, 0.22, 0.16, x + 0.2, y, z, c);
+    }
+    for (let i = 0; i < 8; i++) K.P([-3.5 + i, 5.55, -34.8 + i % 3 * 2.4], [-3.4 + i, 6.5, -34.7 + i % 3 * 2.4], 0.08, "#3f8a4a");
+    K.table(0, -32, 3.4, 1.5, "#6b4426");
+    for (const x of [-1, 0, 1]) for (const s of [-1, 1]) K.chair(x, -32 + s * 1.4, s > 0 ? PI : 0, "#2f5a7a", "#c9a24a");
+    for (let i = 0; i < 5; i++) G(0.3, 0.03, 0.3, -1.3 + i * 0.65, 0.84, -32, "#f2ede4");
+    K.look(0, -29.2, "🐠", "Look up", "🐠 THEY SAY THE DINING ROOM CEILING WAS A FISH TANK, AND THE HORSES ATE FROM MARBLE UNDER CRYSTAL MIRRORS. THIS WAS BEFORE TAXES");
+    /* the stables: mangers and mirrors */
+    for (let i = 0; i < 5; i++) {
+      const f = K.side(-1, 0, -20 - i * 4, 3.9);
+      f(2.6, 0.7, 0.9, 0, 0.6, 0.6, "#e6e0d4");
+      f(1.6, 2, 0.08, 0, 2.6, 0.15, "#c9a24a");
+      f(1.3, 1.7, 0.05, 0, 2.6, 0.2, "#cfe0ea", "glow");
+      K.wall(-19.3, -20 - i * 4, 1.4, 2.8);
+    }
+    K.look(-17.6, -28, "🐴", "Look in the mirror", "🐴 YOU LOOK GREAT. THE HORSES THOUGHT SO TOO, EVERY MORNING, IN CRYSTAL");
+    K.look(12, -45.6, "📅", "Count the windows", "📅 365 WINDOWS, 52 ROOMS, 12 HALLS, 4 TOWERS. AND ONE EXTRA WINDOW, BRICKED UP EXCEPT IN LEAP YEARS");
+    K.acts.push({ at: [-9, -44], r: 3, ic: "🪨", label: "Search the rubble", act: "rubble" });
+    for (let i = 0; i < 24; i++) B(0.6 + i % 3 * 0.4, 0.5 + i % 2 * 0.3, 0.7, -14 + i * 5.9 % 9, 0.25, -42 - i * 1.7 % 5, i % 2 ? st : st2, i);
+    K.shop("lmgift", "Ticket hut", "#7a5434", 1, -4.6);
+    K.spots.push([-4, -5], [7, -7], [0, -17], [-6, -26], [6, -39], [0, -44]);
+  },
+  /* Bobolice: a small white castle rebuilt from its ruin; the twin brothers and the tunnel of gold */
+  bobolice(K) {
+    const { B, G, C } = K, PI = Math.PI, st = "#efe9da";
+    K.shell(18, 38, 8, st, "#8a6a48", "#5a3a20");
+    for (const s of [-1, 1]) for (let i = 0; i < 80; i++) K.side(s, 0.3 + (i * 7 % 14) * 0.55, -0.8 - (i * 11 % 24))(0.9 + i % 3 * 0.3, 0.4, 0.08, 0, 0, 0.02, ["#e0d9c6", "#f6f2e6", "#d6cfba"][i % 3]);
+    for (let z = -0.4; z > -25; z -= 0.7) B(18, 0.012, 0.05, 0, 6e-3, z, "#5f452c");
+    for (let z = -2; z > -25; z -= 2.6) {
+      B(18, 0.4, 0.36, 0, 7.7, z, "#4a2f1c");
+      for (const s of [-1, 1]) K.P([s * 8.9, 6, z], [s * 7, 7.6, z], 0.26, "#4a2f1c");
+    }
+    K.table(0, -10, 1.8, 7, "#6b4426");
+    for (const s of [-1, 1]) {
+      B(0.5, 0.1, 7, s * 1.5, 0.46, -10, "#6b4426");
+      for (const q of [-1, 1]) B(0.4, 0.44, 0.12, s * 1.5, 0.22, -10 + q * 3, "#4a2f1c");
+      for (let i = 0; i < 5; i++) {
+        K.seats.push([s * 1.5, -7.4 - i * 1.3, -s * PI / 2, 0.52, s * 2.4, -7.4 - i * 1.3]);
+        C(0.1, 0.22, s * 0.5, 0.93, -7.4 - i * 1.3, "#8a6a3a", 8);
+        G(0.34, 0.03, 0.34, s * 0.5, 0.84, -8 - i * 1.3, "#c9a878");
+      }
+      for (const z of [-5, -11, -17]) {
+        K.win(K.side(s, 4.4, z), 1.2, 2.2, ["#dcebf2", "#e8e0c0"], "#c9bda4", true);
+        K.torch(K.side(s, 0, z - 3));
+      }
+      const f = K.side(s, 4.2, -20.6);
+      f(1.4, 2.6, 0.05, 0, 0, 0.05, "#c8202e");
+      f(0.8, 1, 0.05, 0, 0.3, 0.09, "#f2ede4");
+    }
+    B(1.6, 0.6, 0.8, 0, 1.12, -10, "#a8653a");
+    for (const s of [-1, 1]) K.S(0.1, s * 0.85, 1.2, -10, "#f2ede4");
+    K.fire(K.side(-1, 0, -13.5), 2.2, "#d9d2be", 3);
+    for (const x of [-1, 1]) K.chair(-5.6, -13.5 + x * 1.3, -PI / 2, "#8c1c22", "#4a2f1c");
+    /* the brothers */
+    for (const x of [-3, 3]) K.knight(x, -23.6, x < 0 ? "#2f5d8c" : "#c8202e");
+    K.look(-3, -21.8, "👬", "Meet the brothers", "👬 TWIN BROTHERS HELD BOBOLICE AND MIRÓW AND SHARED ONE TREASURE, UNTIL THEY FELL FOR THE SAME GIRL. A WHITE LADY STILL WALKS THE TOWER");
+    K.chand(0, 5.2, -6.5, 1.1, "#2b2b2e", 8);
+    K.chand(0, 5.2, -15, 1.1, "#2b2b2e", 8);
+    K.part(-25, 2.6, st, 3, "#c9bda4");
+    /* the tunnel to Mirów: rough rock, a witch with red eyes on the treasure */
+    const rk = "#b8b09c";
+    for (const s of [-1, 1]) {
+      B(5, 8, 12.8, s * 6.5, 4, -31.6, rk);
+      K.wall(s * 6.5, -31.6, 5, 12.8);
+    }
+    B(8, 4, 12.8, 0, 6.2, -31.6, "#a39a86");
+    for (let i = 0; i < 44; i++) {
+      const s = i % 2 ? 1 : -1;
+      B(0.8, 0.7 + i % 3 * 0.4, 0.9, s * (4 - i % 3 * 0.12), 0.4 + (i * 7 % 9) * 0.45, -25.8 - i * 2.9 % 12, i % 3 ? "#c9c1ac" : "#a89f8a", i);
+    }
+    B(18, 0.03, 12.8, 0, 0.02, -31.6, "#8a8270");
+    B(8, 4.4, 0.2, 0, 2.2, -37.95, "#8f8672");
+    B(1.6, 0.7, 1, 0, 0.36, -36, "#5a381f");
+    K.P([-0.8, 0.75, -36.5], [0.8, 0.75, -36.5], 0.1, "#c9a24a");
+    B(1.6, 0.1, 0.8, 0, 1.1, -36.7, "#5a381f");
+    for (let i = 0; i < 40; i++) C(0.1, 0.04, -1.8 + i * 1.31 % 3.6, 0.05 + (i * 7 % 5) * 0.03, -35 - i * 0.73 % 2, "#ffcf3a", 8, i % 3 ? "solid" : "glow");
+    for (let i = 0; i < 12; i++) C(0.1, 0.05, -0.6 + i * 0.41 % 1.2, 0.75, -35.7 - i * 0.23 % 0.5, "#ffcf3a", 8);
+    K.wall(0, -36, 2, 1.4);
+    for (const s of [-1, 1]) {
+      G(0.1, 0.06, 0.04, 2.6 + s * 0.12, 1.5, -37.4, "#ff2a1a");
+      K.torch(K.F(s * 3.6, 0, -28.6, -s * PI / 2), 1.6);
+    }
+    K.cone(0.45, 1.6, 2.6, 0.8, -37.6, "#15171a", 8);
+    K.S(0.22, 2.6, 1.5, -37.6, "#1f2326");
+    K.cone(0.34, 0.6, 2.6, 1.95, -37.6, "#15171a", 8);
+    K.look(0, -33.8, "🪙", "Grab some treasure", "🧙 “PUT. THAT. BACK.” THE WITCH WITH THE RED EYES CHECKS YOUR POCKETS", { r: 1.5, gold: 60 });
+    K.shop("lmgift", "Castle shop", "#6b4426", 1, -4);
+    K.spots.push([-4, -5], [4, -9.5], [4.4, -17], [0, -19], [0, -29]);
+  },
+  /* Jasna Góra: the Chapel of the Black Madonna behind its gilded grille, walls hung with crutches, hearts and amber beads */
+  jasnagora(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d9a92e";
+    const c = { W: 26, D: 62, H: 16, a: 5.6, wall: "#f0e6cc", floor: "#e6dcc8", floor2: "#4a4442", vault: "#f4ead2", rib: gold, trim: "#e2cf9c", pier: "sq", pierC: "#efe2c0", arch: "round", organY: 7, organH: 6, ch: 22, pew1: -31, organC: "#3a2416", glass: ["#e8e0c0", "#dcebf2", "#f2e28a"], candZ: -37 };
+    const r = plChurch(K, c);
+    /* baroque stucco and painted fields on the vault */
+    for (let k = 0; k < 6; k++) {
+      const z = -6 - k * 6;
+      G(3.4, 0.06, 2.4, 0, 15, z, ["#7a9ab8", "#c98a6a", "#8aa87a"][k % 3]);
+      G(1, 0.05, 1.4, 0.3, 14.94, z, "#e8d2b0");
+      K.T(2, 0.1, 0, 15, z, gold, 0, PI / 2);
+      for (const s of [-1, 1]) K.angel(s * 4.9, 8.4, z - 1.6, 1.3, gold);
+    }
+    /* the grille: black iron and gold, a gate in the middle */
+    const z = -41;
+    for (let i = 0; i <= 44; i++) {
+      const x = -12.8 + i * 0.582, open = Math.abs(x) < 1.9;
+      if (!open) B(0.07, 5, 0.07, x, 2.5, z, i % 2 ? "#1f1c1a" : gold);
+      K.cone(0.09, 0.4, x, open ? 5.6 : 5.3, z, gold, 4);
+    }
+    for (const y of [0.15, 2.6, 5]) for (const s of [-1, 1]) B(11, 0.12, 0.12, s * 7.4, y, z, gold);
+    B(26, 0.2, 0.2, 0, 5.1, z, gold);
+    for (let i = 0; i < 9; i++) K.T(0.5, 0.05, -8 + i * 2, 3.8, z, gold);
+    for (const s of [-1, 1]) K.wall(s * 7.5, z, 11.1, 0.4);
+    B(26, 0.3, 0.6, 0, 5.4, z, "#1f1c1a");
+    /* votive offerings: silver hearts, crutches, rosaries, medals */
+    for (const s of [-1, 1]) {
+      const f = K.F(s * 5.3, 0, -51, -s * PI / 2);
+      B(7.4, 16, 20, s * 9.3, 8, -51.6, "#3a2620");
+      K.wall(s * 9.3, -51.6, 7.4, 20);
+      const g = K.F(s * 5.56, 0, -51.4, -s * PI / 2);
+      g(19, 8, 0.06, 0, 5, 0.04, "#4a1f24");
+      for (let i = 0; i < 150; i++) {
+        const u = -9 + (i % 25) * 0.75, v = 3.2 + (i / 25 | 0) * 0.62 + (i % 2) * 0.2, q = i * 7 % 6;
+        if (q < 3) {
+          g(0.2, 0.2, 0.06, u, v, 0.1, q ? "#d5dae0" : gold, "solid", PI / 4);
+          for (const w2 of [-1, 1]) g(0.13, 0.13, 0.06, u + w2 * 0.07, v + 0.09, 0.1, q ? "#d5dae0" : gold);
+        } else if (q === 3) g(0.22, 0.3, 0.05, u, v, 0.09, "#e6eaee");
+        else if (q === 4) for (let j = 0; j < 5; j++) g(0.07, 0.07, 0.06, u + Math.sin(j) * 0.12, v - j * 0.1, 0.1, "#d98a1f");
+        else g(0.1, 0.24, 0.05, u, v, 0.09, "#c8202e");
+      }
+      for (let i = 0; i < 9; i++) {
+        g(0.06, 1.7, 0.06, -8 + i * 2, 1.7, 0.14, "#8a5a34", "solid", i % 2 ? 0.16 : -0.16);
+        g(0.4, 0.07, 0.08, -8 + i * 2 - (i % 2 ? 0.14 : -0.14), 2.54, 0.14, "#6b4426", "solid", i % 2 ? 0.16 : -0.16);
+      }
+      for (let i = 0; i < 5; i++) K.sconce(K.F(s * 5.5, 5.8, -44.4 - i * 3.4, -s * PI / 2), 1.2);
+      void f;
+    }
+    /* the altar: ebony, silver, and the dark icon in its jewelled robe */
+    const f = K.F(0, 0, -61.9, 0), eb = "#17130f", si = "#d5dae0";
+    f(10.6, 1.2, 2, 0, 0.6, 1, eb);
+    f(9.6, 6.6, 0.5, 0, 4.6, 0.4, eb);
+    for (const s of [-1, 1]) for (const u of [2.3, 3.6, 4.6]) {
+      const q = f.at(s * u, 0, 1);
+      C(0.22, 5, q[0], 4, q[2], eb, 10);
+      for (const v of [1.7, 3.4, 5.2, 6.5]) K.T(0.23, 0.05, q[0], v, q[2], si, 0, PI / 2, "solid", PI * 2, 10);
+      B(0.7, 0.3, 0.6, q[0], 6.7, q[2], si);
+    }
+    f(10.6, 0.5, 1.5, 0, 7.1, 0.7, eb);
+    f(10.6, 0.12, 1.55, 0, 7.4, 0.7, si);
+    f(5, 3, 0.4, 0, 8.9, 0.4, eb);
+    for (const s of [-1, 1]) {
+      K.angel(s * 3.4, 7.4, -61, 1.9, si);
+      K.angel(s * 1.6, 5.7, -60.9, 1.1, gold);
+      for (let i = 0; i < 6; i++) f(0.4, 0.4, 0.08, s * 3, 1.9 + i * 0.75, 0.7, si, "solid", PI / 4);
+    }
+    K.S(0.5, 0, 9, -61.2, gold);
+    for (let k = 0; k < 18; k++) K.P(f.at(0, 9, 0.7), f.at(Math.sin(k * PI / 9) * 1.5, 9 + Math.cos(k * PI / 9) * 1.5, 0.7), 0.08, gold);
+    f(3, 3.6, 0.2, 0, 4.1, 0.8, gold);
+    f(2.6, 3.2, 0.06, 0, 4.1, 0.94, "#2f4a3a", "glow");
+    /* mother and child, only as shapes: robe, two haloes */
+    f(1.7, 1.7, 0.06, 0.05, 3.35, 0.98, "#1f3a6a");
+    f(1.1, 1.3, 0.06, -0.1, 4.3, 1, "#1f3a6a");
+    f(0.62, 0.85, 0.06, -0.12, 4.55, 1.04, "#4a2f20");
+    f(0.6, 1, 0.06, 0.5, 3.4, 1.04, "#8c1c22");
+    f(0.32, 0.4, 0.06, 0.48, 4, 1.08, "#4a2f20");
+    K.T(0.72, 0.09, -0.12, 4.65, -60.88, "#ffd24a");
+    K.T(0.36, 0.06, 0.48, 4.02, -60.8, "#ffd24a");
+    for (let i = 0; i < 24; i++) G(0.07, 0.07, 0.05, -0.8 + i * 0.37 % 1.6, 2.7 + i * 0.53 % 1.5, -60.88, ["#ff5a5a", "#ffffff", "#5ad0ff", "#ffe28a"][i & 3]);
+    for (const s of [-1, 1]) K.cone(0.16, 0.3, s ? -0.12 + s * 0.2 : 0, 5.4, -60.85, gold, 5);
+    K.cone(0.2, 0.4, -0.12, 5.5, -60.85, gold, 5);
+    K.wall(0, -60.8, 11, 2.2);
+    B(9, 0.2, 5, 0, 0.1, -58, "#8c1c22");
+    for (let i = 0; i < 7; i++) {
+      B(0.03, 3, 0.03, -3.6 + i * 1.2, 9.5, -56.6, "#c9a24a");
+      K.S(0.17, -3.6 + i * 1.2, 7.9, -56.6, gold);
+      G(0.12, 0.2, 0.12, -3.6 + i * 1.2, 8.2, -56.6, "#ff5a3a");
+    }
+    for (const q of [-46, -49]) for (const s of [-1, 1]) K.pew(s * 1.2, s * 4.6, q, "#3a2416");
+    K.look(0, -55.6, "🎺", "Wait for the unveiling", "🎺 TRUMPETS AND DRUMS. THE GOLD SCREEN SLIDES UP. SHE'S CALLED QUEEN OF POLAND, AND THE TWO SCARS ON HER CHEEK ARE FROM 1430", { r: 2.2, chime: 5 });
+    K.look(-4, -44.6, "🩼", "Look at the walls", "🩼 CRUTCHES LEFT BEHIND BY PEOPLE WHO SAY THEY DIDN'T NEED THEM ANY MORE");
+    B(26, 1, 0.4, 0, 6, -41.2, "#f0e6cc");
+    B(26, 9.6, 0.5, 0, 11, -41.4, "#f0e6cc");
+    K.spiral(-11.4, -4.6, "Climb the 106 m tower", "#e2cf9c", 7.4);
+    K.spots[4] = [0, -53];
+  },
+  /* Licheń: Poland's biggest church. White and gold, wheat on everything, an amber glow, the huge dome and organ */
+  lichen(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#e8bc44", wh = "#f7f2e6";
+    K.shell(48, 78, 27, wh, "#e9dfca", wh);
+    K.check("#c9a878", 3, 0, -78);
+    const cz = -46;
+    /* inlaid sunburst under the dome */
+    for (const [r, c] of [[12, "#b87a48"], [10.6, "#f2ead6"], [8.4, "#6a8a7a"], [7.6, "#f2ead6"], [4.6, "#c9803a"], [3.6, "#f4e2a8"], [1.6, "#8a4a34"]]) C(r, 0.02 + (12 - r) * 3e-3, 0, 0.03, cz, c, 32);
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * PI * 2;
+      B(0.5, 0.05, 3, Math.sin(a) * 6.2, 0.05, cz + Math.cos(a) * 6.2, k % 2 ? gold : "#a8543c", a);
+    }
+    /* giant columns in pairs with gilt wheat capitals */
+    const col = (x, z) => {
+      C(1, 14.4, x, 7.2, z, wh, 16);
+      C(1.35, 0.7, x, 0.35, z, "#b87a48", 16);
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * PI * 2;
+        B(0.1, 11.4, 0.1, x + Math.sin(a) * 1, 7, z + Math.cos(a) * 1, "#e2d9c4", a);
+        K.P([x + Math.sin(a) * 0.95, 12.8, z + Math.cos(a) * 0.95], [x + Math.sin(a) * 1.7, 14.5, z + Math.cos(a) * 1.7], 0.34, gold);
+        K.S(0.2, x + Math.sin(a) * 1.7, 14.4, z + Math.cos(a) * 1.7, "#ffd66b");
+      }
+      C(1.7, 0.5, x, 14.8, z, gold, 16);
+      K.wall(x, z, 2.2, 2.2);
+    };
+    for (const s of [-1, 1]) for (const z of [-6, -13, -20, -27, -34]) {
+      col(s * 9, z);
+      const f = K.side(s, 0, z - 3.5);
+      f(4.4, 10, 0.05, 0, 8, 0.04, "#ffc65a", "glow");
+      for (let i = 0; i < 4; i++) f(0.14, 10, 0.12, -2.2 + i * 1.46, 8, 0.1, gold);
+      for (let j = 0; j < 7; j++) f(4.4, 0.12, 0.12, 0, 3.2 + j * 1.6, 0.1, gold);
+      for (let j = 0; j < 5; j++) f(0.9, 0.9, 0.06, (j % 2 - 0.5) * 1.8, 4.4 + j * 1.8, 0.09, "#ff9a3a", "glow", PI / 4);
+      f(5, 0.6, 0.4, 0, 13.3, 0.2, gold);
+    }
+    for (const s of [-1, 1]) {
+      B(2.6, 1.4, 38, s * 9, 15.8, -19, wh);
+      B(2.8, 0.4, 38, s * 9, 16.7, -19, gold);
+      for (let i = 0; i < 18; i++) K.T(0.42, 0.09, s * 7.65, 15.8, -1.4 - i * 2.1, gold, PI / 2, 0, "solid", PI * 2, 10);
+    }
+    K.vault(0, 9.2, 0, -36, 6, 17, 25.6, wh, gold, null, false, true);
+    for (let k = 0; k < 6; k++) for (let i = 0; i < 7; i++) {
+      const a = (i + 0.5) / 7 * PI, z = -3 - k * 6;
+      K.S(0.34, -Math.cos(a) * 8.6, 17 + Math.sin(a) * 8.05, z, gold, "solid", 8, 5);
+    }
+    /* the dome: ribs, a ring of windows, a gold lantern */
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * PI * 2;
+      col(Math.sin(a) * 14.4, cz + Math.cos(a) * 14.4);
+    }
+    K.T(14, 0.9, 0, 15.8, cz, wh, 0, PI / 2, "solid", PI * 2, 32);
+    K.T(13.2, 0.3, 0, 16.4, cz, gold, 0, PI / 2, "solid", PI * 2, 32);
+    for (let k = 0; k < 32; k++) {
+      const a = k / 32 * PI * 2, f = K.F(Math.sin(a) * 13.4, 18.2, cz + Math.cos(a) * 13.4, a + PI);
+      f(1.7, 2.6, 0.06, 0, 0, 0, k % 2 ? "#ffd98a" : "#ffb84a", "glow");
+      f(0.6, 3.4, 0.4, 1.32, 0, 0, wh);
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const q = i / 6 * PI / 2 * 0.88;
+        pts.push([Math.sin(a) * 13.2 * Math.cos(q), 20 + Math.sin(q) * 6.4, cz + Math.cos(a) * 13.2 * Math.cos(q)]);
+      }
+      K.line(pts, k % 2 ? 1.5 : 0.5, k % 2 ? wh : gold, "solid", 0.2);
+    }
+    K.T(13.2, 0.35, 0, 19.9, cz, gold, 0, PI / 2, "solid", PI * 2, 32);
+    C(2.4, 0.1, 0, 26.7, cz, "#fff0b0", 16, "glow");
+    K.chand(0, 13, cz, 4, gold, 24, true);
+    /* the altar: gilt baldachin, sun, the small picture at its heart */
+    const z = -70;
+    B(22, 0.3, 10, 0, 0.15, z, "#e2cf9c");
+    B(16, 0.3, 7.6, 0, 0.45, z - 0.6, "#f2ead6");
+    K.wall(0, z - 1, 22, 9.4);
+    for (const s of [-1, 1]) for (const b of [-1, 1]) {
+      C(0.5, 9, s * 4.6, 5.1, z - 2 + b * 2.4, gold, 12);
+      for (let i = 0; i < 8; i++) K.T(0.55, 0.12, s * 4.6, 1.4 + i * 1.05, z - 2 + b * 2.4, "#c98f2a", 0, PI / 2 + 0.25, "solid", PI * 2, 10);
+      B(1.6, 0.6, 1.6, s * 4.6, 9.9, z - 2 + b * 2.4, gold);
+      K.angel(s * 4.6, 10.2, z - 2 + b * 2.4, 2, gold);
+    }
+    B(11, 0.7, 6.4, 0, 10.4, z - 2, wh);
+    for (let k = 0; k < 8; k++) K.P([Math.sin(k * PI / 4 + 0.4) * 4.4, 10.8, z - 2 + Math.cos(k * PI / 4 + 0.4) * 2.6], [0, 14.6, z - 2], 0.3, gold);
+    K.cross(0, 14.4, z - 2, 2, gold);
+    for (let k = 0; k < 36; k++) {
+      const a = k * PI / 18, r = k % 2 ? 4.4 : 3.4;
+      K.P([Math.sin(a) * 1.5, 5.8 + Math.cos(a) * 1.7, z - 5], [Math.sin(a) * r, 5.8 + Math.cos(a) * r, z - 5], 0.24, k % 2 ? gold : "#ffe28a");
+    }
+    B(2.2, 2.8, 0.2, 0, 5.8, z - 4.7, gold);
+    G(1.7, 2.3, 0.05, 0, 5.8, z - 4.56, "#7a4a34");
+    G(0.9, 1.4, 0.05, 0, 5.5, z - 4.52, "#c9a24a");
+    G(0.4, 0.5, 0.05, 0, 6.3, z - 4.5, "#c99a78");
+    B(4.6, 1.1, 1.4, 0, 1.15, z + 1.4, wh);
+    B(5, 0.12, 1.6, 0, 1.76, z + 1.4, "#ffffff");
+    for (let i = 0; i < 9; i++) K.P([-1.6 + i * 0.4, 0.75, z + 2.14], [-1.8 + i * 0.45, 1.5, z + 2.14], 0.08, gold);
+    const bk = K.F(0, 0, -77.9, 0);
+    for (let i = 0; i < 9; i++) {
+      bk(3, 13, 0.05, -18 + i * 4.5, 9.5, 0.04, "#ffc65a", "glow");
+      for (let j = 0; j < 9; j++) bk(3, 0.12, 0.1, -18 + i * 4.5, 3.4 + j * 1.55, 0.1, gold);
+      bk(0.9, 15, 0.5, -20.2 + i * 4.5, 8.5, 0.2, wh);
+    }
+    for (const s of [-1, 1]) for (let q = -10; q > -33; q -= 2.4) K.pew(s * 2, s * 7.2, q, "#8a5a34");
+    K.organ(8, 17, 15, "#f2e6c8", gold, "#e6eaee");
+    K.look(0, cz, "🌾", "Stand under the dome", "🌾 THE WHEAT IS EVERYWHERE ON PURPOSE. 365 WINDOWS, 52 DOORS, A 141 M TOWER, OPENED IN 2004", { r: 3 });
+    K.look(4.5, -4, "🎹", "Ask for the organ", "🎹 THE BIGGEST ORGAN IN POLAND: 157 STOPS, OVER 12,000 PIPES. YOUR RIBCAGE HUMS ALONG", { chime: -12 });
+    K.candles(-21.8, -40);
+    K.acts.push({ at: [21, -3], r: 1.6, ic: "🔔", label: "Ring the bells", act: "bells" });
+    K.lifts(K.F(-14, 0, -0.1, PI), "Lift up the 141 m tower", gold, "#b87a48");
+    K.shop("lmgift", "Pilgrim shop", "#b87a48", 1, -9);
+    K.spots.push([0, -6], [-16, -18], [16, -26], [0, cz + 5], [-8, cz - 4], [7, cz - 7]);
+  },
+  /* Gniezno: the Bronze Doors with St. Adalbert's life in 18 pictures, and his silver coffin held up by eagles */
+  gniezno(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c", br = "#6a5a34", c = { W: 26, D: 62, H: 17, a: 5.4, wall: "#e6dcc6", floor: "#c9bda6", floor2: "#8a8074", vault: "#efe6d2", rib: "#a8543c", trim: "#a8654a", pier: "oct", pierC: "#d9cdb4", organY: 7, organH: 6, ch: 14, net: true };
+    const r = plChurch(K, c);
+    /* the doors, standing where you can study them */
+    for (const s of [-1, 1]) {
+      const f = K.F(s * 1.02 - 9.4, 0, -7.6, 0);
+      f(1.94, 5.4, 0.16, 0, 2.9, 0, br);
+      for (let j = 0; j < 9; j++) {
+        const v = 0.62 + j * 0.57;
+        f(1.5, 0.5, 0.05, 0, v, 0.09, "#8a7648");
+        const n = 3 + (j + (s > 0 ? 1 : 0)) % 3;
+        for (let i = 0; i < n; i++) {
+          f(0.12, 0.28, 0.05, -0.5 + i * 1 / (n - 1), v - 0.05, 0.13, "#b8a060");
+          f(0.09, 0.09, 0.05, -0.5 + i * 1 / (n - 1), v + 0.14, 0.13, "#c9b478");
+        }
+        if (j % 3 === 0) f(0.5, 0.12, 0.05, 0.1, v - 0.16, 0.14, "#b8a060");
+        for (const q of [-1, 1]) f(0.13, 0.5, 0.05, q * 0.86, v, 0.09, j % 2 ? "#a08a54" : "#7a683c");
+      }
+      f(0.4, 0.4, 0.14, -s * 0.66, 2.9, 0.12, "#b8a060");
+      const q = f.at(-s * 0.66, 2.75, 0.24);
+      K.T(0.13, 0.03, q[0], q[1], q[2], "#c9b478");
+    }
+    K.arch(-9.4, -7.7, 4.2, 6.6, 0.5, "#c9bda6");
+    K.wall(-9.4, -7.7, 4.6, 0.7);
+    K.look(-9.4, -5.8, "🚪", "Read the Bronze Doors", "🚪 CAST AROUND 1175. 18 SCENES: HE'S BORN, HE'S HOLY, HE GOES TO PRUSSIA, IT DOES NOT GO WELL");
+    /* the shrine under its canopy */
+    const z = -49;
+    B(7, 0.3, 6, 0, 0.15, z, "#4a4442");
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      B(1, 1, 1, a * 2.5, 0.8, z + b * 2, "#2a2624");
+      for (let i = 0; i < 14; i++) C(0.24, 0.36, a * 2.5 + Math.sin(i * 0.9) * 0.1, 1.5 + i * 0.35, z + b * 2 + Math.cos(i * 0.9) * 0.1, i % 3 ? "#1f1c1a" : gold, 10);
+      B(0.9, 0.4, 0.9, a * 2.5, 6.5, z + b * 2, gold);
+      K.angel(a * 2.5, 7.3, z + b * 2, 1.2, gold);
+      K.P([a * 2.5, 7.2, z + b * 2], [0, 9.6, z], 0.26, gold);
+    }
+    B(6.2, 0.6, 5.2, 0, 7, z, "#1f1c1a");
+    for (let i = 0; i < 14; i++) B(0.3, 0.4, 0.06, -2.8 + i * 0.43, 6.6, z + 2.6, i % 2 ? gold : "#8c1c22");
+    K.S(0.34, 0, 9.8, z, gold);
+    K.cross(0, 10, z, 1.2, gold);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      K.S(0.3, a * 0.75, 1.5, z + b * 0.6, "#d5dae0");
+      K.S(0.16, a * 0.75, 1.9, z + b * 0.72, "#d5dae0");
+      for (const s of [-1, 1]) K.P([a * 0.75, 1.6, z + b * 0.6], [a * 0.75 + s * 0.5, 2.1, z + b * 0.6], 0.14, "#d5dae0", "solid", 0.4);
+    }
+    B(2.6, 0.9, 1.4, 0, 0.7, z, "#8a3a34");
+    B(2.5, 0.9, 1.1, 0, 2.6, z, "#e6eaee");
+    for (let i = 0; i < 5; i++) B(0.36, 0.6, 0.05, -1 + i * 0.5, 2.6, z + 0.57, "#b8c0c8");
+    for (let i = 0; i < 5; i++) B(0.4, 0.4, 0.05, -1 + i * 0.5, 2.6, z + 0.61, gold, 0);
+    B(1.5, 0.3, 0.5, 0, 3.2, z, "#f2f4f6");
+    K.S(0.2, -0.85, 3.4, z, "#f2f4f6");
+    K.P([0.1, 3.3, z + 0.1], [0.9, 3.25, z + 0.1], 0.16, "#f2f4f6");
+    K.wall(0, z, 6.4, 5.4);
+    K.look(0, z + 4, "🦅", "St. Adalbert's shrine", "🦅 THE FIRST PATRON OF POLAND, IN SILVER, CARRIED BY EAGLES. KING BOLESŁAW BOUGHT HIS BODY BACK FOR ITS WEIGHT IN GOLD");
+    for (const s of [-1, 1]) {
+      /* side chapels behind baroque grilles */
+      for (const q of [-19, -31]) {
+        const f = K.side(s, 0, q);
+        for (let i = 0; i < 9; i++) f(0.07, 3.4, 0.07, -1.6 + i * 0.4, 1.7, 0.7, "#2b2b2e");
+        for (let i = 0; i < 3; i++) K.T(0.4, 0.05, f.at(-1 + i, 2.4, 0.7)[0], 2.4, f.at(-1 + i, 0, 0.7)[2], gold, PI / 2);
+        f(3.8, 0.2, 0.2, 0, 3.5, 0.7, gold);
+        f(1.2, 1.7, 0.3, 0, 1.6, 0.2, gold);
+        f(0.9, 1.4, 0.05, 0, 1.6, 0.38, s > 0 ? "#5a7a9c" : "#9c5a4a", "glow");
+        K.wall(s * 12.4, q, 1.2, 3.8);
+      }
+      K.stalls(s, s * 4.4, -52.4, -56);
+    }
+    K.tomb(9.6, -25, "#8a3a34");
+    K.look(7.4, -25, "👑", "Where Poland began", "👑 THE FIRST KING OF POLAND WAS CROWNED IN THIS PLACE IN 1025. THE CLUE'S IN THE NAME: GNIEZNO MEANS NEST");
+    K.retable(-61.8, 7, 10, "#3a2416", gold, "#8a4a3a");
+    for (const zz of [-14, -28]) K.chand(0, 9.6, zz, 1.4, gold, 12);
+    void r;
+  },
+  /* Poznań: brick and white, a gilded folding altar, and the Golden Chapel of the first two rulers */
+  poznan(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#e0b03a", brick = "#a8543c", c = { W: 27, D: 60, H: 17, a: 5.6, wall: "#f0e8d6", floor: "#b8a894", floor2: "#8a5a48", vault: "#f4eee0", rib: brick, trim: brick, pier: "oct", pierC: "#b0604a", organY: 7, organH: 5.6, organC: "#4a2f1c", organP: "#dfe4e8", ch: 13 };
+    plChurch(K, c);
+    /* the polyptych: a gold cupboard of saints with painted doors */
+    const z = -59, f = K.F(0, 0, z, 0);
+    f(6.6, 1.3, 1, 0, 0.65, 0.5, "#4a2f1c");
+    f(4.6, 6, 0.4, 0, 4.4, 0.2, gold);
+    f(4.2, 5.6, 0.05, 0, 4.4, 0.42, "#8c1c22");
+    for (let i = 0; i < 3; i++) {
+      K.statue(-1.3 + i * 1.3, 1.7, z + 0.7, i === 1 ? 4 : 3.4, i === 1 ? "#2f56a8" : gold, 0);
+      K.S(0.28, -1.3 + i * 1.3, 1.7 + (i === 1 ? 4 : 3.4) * 0.91, z + 0.74, "#d9a888");
+      K.T(0.42, 0.06, -1.3 + i * 1.3, 1.7 + (i === 1 ? 4 : 3.4) * 0.92, z + 0.66, "#ffe28a");
+      f(1.1, 0.3, 0.6, -1.3 + i * 1.3, 6.7, 0.5, gold);
+      K.cone(0.4, 1.3, -1.3 + i * 1.3, 7.5, z + 0.5, gold, 4);
+    }
+    for (const s of [-1, 1]) for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) {
+      f(1.05, 1.4, 0.12, s * (2.95 + i * 1.12), 2.2 + j * 1.45, 0.45, gold);
+      f(0.85, 1.2, 0.04, s * (2.95 + i * 1.12), 2.2 + j * 1.45, 0.53, ["#2f5a7a", "#7a2a34", "#4a6a3a"][(i + j) % 3], "glow");
+      f(0.3, 0.7, 0.04, s * (2.95 + i * 1.12), 2.05 + j * 1.45, 0.56, "#e6d6b4");
+      f(0.18, 0.2, 0.04, s * (2.95 + i * 1.12), 2.5 + j * 1.45, 0.57, "#d9a888");
+    }
+    K.wall(0, z + 0.5, 11, 1.4);
+    K.altar(-54.6);
+    /* the Golden Chapel off the left aisle: a Byzantine octagon of gold with two bronze kings */
+    const gx = -9.6, gz = -42;
+    K.F(-13.46, 0, gz, PI / 2)(9, 8.4, 0.1, 0, 4.2, 0.02, gold);
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) / 8 * PI * 2, x = gx + Math.sin(a) * 3.4, zz = gz + Math.cos(a) * 3.9;
+      C(0.24, 4.6, x, 2.3, zz, k % 2 ? "#2f6a5a" : "#8a3a34", 12);
+      B(0.7, 0.5, 0.7, x, 4.8, zz, gold);
+      K.wall(x, zz, 0.5, 0.5);
+      K.P([x, 5.2, zz], [gx, 7.9, gz], 0.5, k % 2 ? gold : "#c98f2a", "solid", 0.16);
+    }
+    K.T(3.7, 0.3, gx, 5.2, gz, gold, 0, PI / 2, "solid", PI * 2, 16);
+    for (let i = 0; i < 40; i++) K.F(-13.4, 0, gz, PI / 2)(0.3, 0.3, 0.05, -4 + (i % 10) * 0.9, 0.8 + (i / 10 | 0) * 2, 0.1, ["#2f6a8a", "#8c1c22", "#ffe28a", "#2f6a4a"][i & 3], "solid", PI / 4);
+    K.plinth(-12, gz, 1.8, 1.2, "#2a2624");
+    for (const q of [-0.4, 0.4]) {
+      K.statue(-12, 1.25, gz + q, 2.6, "#6a5a34", q > 0 ? 1 : 0);
+      K.cone(0.2, 0.26, -12, 3.98, gz + q, gold, 6);
+    }
+    B(1.6, 1, 0.9, -12.4, 0.5, gz - 2.6, "#8a4a3a");
+    K.look(-10, gz, "✨", "The Golden Chapel", "✨ MIESZKO I AND BOLESŁAW THE BRAVE, FATHER AND SON. THEY STARTED THE WHOLE COUNTRY AND GOT THE SHINY ROOM");
+    /* the crypt under glass */
+    B(4.4, 0.06, 3.4, 9.4, 0.03, -34, "#2b2b2e");
+    G(4, 0.03, 3, 9.4, 0.06, -34, "#5a4632");
+    for (let i = 0; i < 9; i++) B(0.7, 0.05, 0.44, 7.9 + i * 1.3 % 3.2, 0.09, -35 + i * 0.77 % 2, "#a89878", i);
+    K.look(9.4, -31.6, "🔦", "Look into the crypt", "🔦 STONES OF THE FIRST CATHEDRAL, FROM 968, AND WHAT MAY BE MIESZKO'S OWN BAPTISM BASIN");
+    for (const s of [-1, 1]) {
+      K.stalls(s, s * 4.6, -49, -53.4, "#4a2f1c");
+      K.tomb(s * 10.6, -20, s > 0 ? "#8a3a34" : "#6a6460");
+    }
+    /* the baroque pulpit */
+    C(0.8, 1.2, 4.3, 2.8, -27.6, "#efe6d2", 8);
+    for (let k = 0; k < 8; k++) K.angel(4.3 + Math.sin(k * PI / 4) * 0.8, 2.3, -27.6 + Math.cos(k * PI / 4) * 0.8, 0.7, gold);
+    C(0.2, 2.2, 4.3, 1.1, -27.6, gold, 8);
+    C(1.1, 0.2, 4.3, 5.4, -27.6, gold, 10);
+    K.cone(0.9, 1.6, 4.3, 6.3, -27.6, gold, 8);
+    for (const zz of [-15, -30]) K.chand(0, 9.4, zz, 1.4, "#6a5a3a", 12);
+  },
+  /* Wrocław: dark brick Gothic, silver altar, oak stalls, and a lift in the tower like a sensible cathedral */
+  wroclaw(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c", c = { W: 26, D: 66, H: 18, a: 5.2, wall: "#a8604a", floor: "#8a8276", floor2: "#4a4642", vault: "#d9c9ac", rib: "#8a4a38", trim: "#cbbd9e", pier: "sq", pierC: "#9a5440", organY: 7.4, organH: 6.6, organW: 9.6, organC: "#3a2a1c", organG: "#c9a24a", ch: 15, glass: ["#2f4aa8", "#8c1c3a", "#3d8ad1", "#5a2f8a", "#e8b04a", "#2f7a6a"], pewC: "#4a2f1c" };
+    const r = plChurch(K, c);
+    for (const s of [-1, 1]) for (let k = 0; k <= r.n; k++) {
+      /* saints on brackets at every pillar */
+      const z = r.z0 + k * r.bay;
+      B(0.6, 0.3, 0.6, s * 4.4, 3.4, z, "#cbbd9e");
+      K.statue(s * 4.4, 3.55, z, 1.9, "#d9d0bd", k + (s > 0 ? 1 : 0));
+      K.cone(0.4, 0.9, s * 4.4, 6.1, z, "#cbbd9e", 4);
+      for (let j = 0; j < 12; j++) B(1.13, 0.05, 1.13, s * 5.2, 0.8 + j * 0.62, z, "#c9a88e");
+    }
+    /* the triptych: gold and silver figures, a filigree top */
+    const z = -65, f = K.F(0, 0, z, 0);
+    f(6, 1.4, 1.1, 0, 0.7, 0.5, "#3a2a1c");
+    f(4.4, 5, 0.3, 0, 4, 0.2, gold);
+    f(4, 4.6, 0.05, 0, 4, 0.37, "#26407a");
+    for (let i = 0; i < 5; i++) {
+      K.statue(-1.5 + i * 0.75, 1.7, z + 0.7, i === 2 ? 2.4 : 2.8, i === 2 ? "#e6eaee" : i % 2 ? gold : "#d5dae0", i & 1);
+      K.cone(0.16, 2.8 - Math.abs(i - 2) * 0.7, -1.6 + i * 0.8, 6.7 + (2.8 - Math.abs(i - 2) * 0.7) / 2, z + 0.4, gold, 4);
+    }
+    K.angel(0, 4.6, z + 0.6, 1.4, "#e6eaee");
+    for (const s of [-1, 1]) {
+      f(2, 5, 0.16, s * 3.2, 4, 0.4, gold);
+      for (let j = 0; j < 2; j++) {
+        f(1.7, 2.2, 0.04, s * 3.2, 2.8 + j * 2.4, 0.5, "#26407a");
+        for (let i = 0; i < 3; i++) {
+          f(0.34, 1.4, 0.14, s * 3.2 - 0.5 + i * 0.5, 2.6 + j * 2.4, 0.56, i % 2 ? "#e6eaee" : gold);
+          f(0.2, 0.22, 0.14, s * 3.2 - 0.5 + i * 0.5, 3.4 + j * 2.4, 0.58, "#d9a888");
+        }
+      }
+      K.stalls(s, s * 4.2, -52, -59, "#3a2a1c");
+      for (const q of [-54, -58, -62]) K.win(K.F(s * 4.85, 10, q, -s * PI / 2), 1.6, 4.4, c.glass, "#cbbd9e");
+    }
+    K.wall(0, z + 0.5, 8.6, 1.4);
+    K.win(K.F(0, 13, -65.95, 0), 3.4, 3, c.glass, "#cbbd9e");
+    K.altar(-61.4, 3.4, "#e6eaee", "#c3cad0");
+    K.look(0, -58.6, "🪽", "Look at the altar", "🪽 A CARVED TRIPTYCH FROM 1522 WITH SILVER FRAGMENTS SAVED FROM THE OLD ONE. WORTH A LONG STARE");
+    /* what the war left */
+    for (let i = 0; i < 3; i++) K.pic(K.side(-1, 3, -13 - i * 6.1, 0.2), 2, 1.4, "city", i + 3, "#2b2b2e");
+    K.look(-10.6, -19, "📷", "Look at the photographs", "📷 1945: 70% OF THIS WAS RUBBLE. THEY PUT IT BACK TOGETHER, SPIRES LAST, IN 1991");
+    K.tomb(9.4, -22, "#e6e0d4");
+    K.tomb(-9.4, -46, "#8a3a34");
+    /* little dwarf, because Wrocław */
+    const dx = 3.4, dz = -5.4;
+    C(0.12, 0.26, dx, 0.13, dz, "#7a6238", 8);
+    K.S(0.1, dx, 0.33, dz, "#8a7248");
+    K.cone(0.11, 0.24, dx, 0.5, dz, "#7a6238", 8);
+    K.P([dx + 0.12, 0.2, dz + 0.05], [dx + 0.2, 0.5, dz + 0.1], 0.03, "#8a7248");
+    K.look(dx, dz, "🧙", "Say hello to the dwarf", "🧙 ONE OF WROCŁAW'S BRONZE DWARFS. THERE ARE HUNDREDS IN TOWN. HE'S WAITING FOR THE LIFT", { r: 1 });
+    K.lifts(K.F(-9.6, 0, -0.1, PI), "Lift up the tower", "#8a8276", "#4a4642");
+    for (const zz of [-14, -27, -40]) K.chand(0, 10, zz, 1.4, "#3a3a3c", 12);
+  },
+  /* Frombork: Copernicus. His grave under glass, star vaults, altars on every pillar, the blue and gold organ, the pendulum */
+  frombork(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d9ae44", c = { W: 23, D: 74, H: 17, a: 5, wall: "#e8dcc6", floor: "#b8ab98", floor2: "#4a4644", vault: "#efe6d2", rib: "#a8543c", trim: "#b0644a", pier: "oct", pierC: "#d9c9ae", net: true, star: null, organY: 6.6, organH: 6.6, organC: "#a8c4dc", organG: gold, organP: "#e6eaee", hall: true, aisle: 9, spring: 9.6, noClere: true, bays: 10, pewC: "#5a381f" };
+    const r = plChurch(K, c);
+    for (const s of [-1, 1]) for (let k = 1; k < r.n; k++) {
+      /* a baroque altar at each pillar, facing the nave */
+      const z = r.z0 + k * r.bay + 0.75, x = s * 5, f = K.F(x, 0, z, 0), main = k % 2 ? "#2a2420" : "#5a2a24";
+      f(1.9, 1, 0.7, 0, 0.5, 0.3, main);
+      f(1.7, 2.6, 0.2, 0, 2.4, 0.1, main);
+      f(0.9, 1.5, 0.05, 0, 2.3, 0.22, gold);
+      f(0.72, 1.3, 0.04, 0, 2.3, 0.26, ["#5a7a9c", "#8a5a4a", "#4a6a4a", "#7a6a9c"][(k + (s > 0 ? 2 : 0)) & 3], "glow");
+      f(0.26, 0.7, 0.04, 0, 2.2, 0.29, "#e0c8a4", "glow");
+      for (const q of [-1, 1]) {
+        f(0.16, 2.1, 0.2, q * 0.66, 2.2, 0.3, gold);
+        K.angel(x + q * 0.8, 3.7, z + 0.2, 0.7, gold);
+      }
+      f(2, 0.2, 0.5, 0, 3.7, 0.2, gold);
+      f(0.8, 0.8, 0.14, 0, 4.2, 0.15, main);
+      for (let i = 0; i < 7; i++) K.P(f.at(0, 4.7, 0.2), f.at(Math.cos(i * PI / 6) * 0.6, 4.7 + Math.sin(i * PI / 6) * 0.6, 0.2), 0.06, gold);
+      K.walls.push([x, z + 0.3, 1.9, 0.9]);
+    }
+    /* the grave in the right aisle: black granite, a sun and six planets, a glass panel */
+    const gx = 8.4, gz = -32;
+    B(2.6, 0.08, 4, gx, 0.04, gz, "#0f1012");
+    G(1.8, 0.03, 2.2, gx, 0.09, gz - 0.6, "#3a4a5a");
+    B(0.6, 0.04, 1.8, gx, 0.1, gz - 0.6, "#6b4426");
+    B(2.4, 3.4, 0.3, 11.2, 1.7, gz, "#0f1012", -PI / 2);
+    const f = K.F(11, 0, gz, -PI / 2);
+    f(0.3, 0.3, 0.06, 0, 2.6, 0.06, "#ffd24a", "glow", PI / 4);
+    f(0.3, 0.3, 0.06, 0, 2.6, 0.06, "#ffd24a", "glow");
+    for (let k = 0; k < 6; k++) {
+      const q = 0.3 + k * 0.13;
+      K.T(q, 0.012, f.at(0, 2.6, 0.05)[0], 2.6, gz, gold, PI / 2);
+      f(0.07, 0.07, 0.07, Math.sin(k * 2) * q, 2.6 + Math.cos(k * 2) * q, 0.06, ["#e6eaee", "#e8b04a", "#5aa0d8", "#d8603a", "#e0c090", "#d9c06a"][k]);
+    }
+    K.wall(11.2, gz, 0.6, 2.6);
+    K.rope([[gx - 1.6, gz - 2.2], [gx - 1.6, gz], [gx - 1.6, gz + 2.2]]);
+    K.look(6.4, gz, "☀️", "Copernicus' grave", "☀️ NICOLAUS COPERNICUS. HE STOPPED THE SUN AND MOVED THE EARTH. THEY FOUND HIM IN 2005 AND CHECKED IT WAS HIM WITH A HAIR FROM HIS BOOK");
+    /* the pendulum from the Radziejowski Tower, a planet model */
+    const px = -8.2, pz = -14;
+    C(1.8, 0.1, px, 0.05, pz, "#2f3a4a", 24);
+    K.T(1.75, 0.07, px, 0.14, pz, gold, 0, PI / 2, "solid", PI * 2, 28);
+    for (let k = 0; k < 24; k++) B(0.05, 0.14, 0.05, px + Math.sin(k * PI / 12) * 1.5, 0.16, pz + Math.cos(k * PI / 12) * 1.5, "#e6eaee");
+    K.P([px, 10, pz], [px + 0.9, 0.5, pz + 0.3], 0.025, "#8a8a86");
+    K.S(0.3, px + 0.9, 0.45, pz + 0.3, "#c9a24a", "solid", 12, 10);
+    K.wall(px, pz, 3.4, 3.4);
+    K.look(px, pz + 2.6, "🌍", "Watch the pendulum", "🌍 IT ISN'T TURNING. YOU ARE. WELL, THE EARTH IS. HE'D HAVE LOVED THIS", { chime: -5 });
+    /* his writing desk */
+    K.table(-8.4, -52, 1.6, 1, "#5a381f");
+    B(0.7, 0.04, 0.5, -8.4, 0.85, -52, "#f2ead6");
+    for (const q of [0.12, 0.2]) K.T(q, 0.01, -8.4, 0.88, -52, "#8c1c22", 0, PI / 2);
+    K.chair(-8.4, -53, 0, "#2f5a44", "#4a2f1c");
+    K.look(-8.4, -50.4, "📖", "Read the manuscript", "📖 DE REVOLUTIONIBUS, 1543. SPOILER: WE GO ROUND THE SUN");
+    K.retable(-73.7, 7.6, 11, "#1f1c1a", "#d5dae0", "#5a7a9c");
+    K.altar(-68.6);
+    for (const s of [-1, 1]) K.stalls(s, s * 3.8, -64.4, -67.4);
+    K.spots[1] = [-8.2, -20];
+    K.look(3.4, -3.4, "🎹", "Ask for the organ", "🎹 POWDER BLUE, GOLD AND SILVER, 1680s. ITS PREDECESSOR LEFT WITH THE SWEDES", { chime: 0 });
+  },
+  /* Oliwa: long, narrow and white, until the end: a storm of stucco clouds and angels, and the organ that waves back */
+  oliwa(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d9ae44", c = { W: 20, D: 84, H: 18, a: 4.4, wall: "#f4f0e6", floor: "#d6cfc0", floor2: "#4a4644", vault: "#f7f3ea", rib: "#d9cdb4", trim: "#e2d9c6", pier: "sq", pierC: "#efe9dc", net: true, organ: false, ch: 14, bays: 11, aisle: 6.6, pewC: "#5a381f" };
+    const r = plChurch(K, c), wd = "#5a3a24";
+    /* the great organ, wrapped round a round window: dark oak, angels with trumpets and bells, suns and stars that spin */
+    const y = 6.4;
+    B(9.4, 0.4, 4.4, 0, y, -2.2, wd);
+    for (let i = 0; i < 22; i++) K.S(0.12, -4.4 + i * 0.42, y + 0.6, -4.3, gold);
+    B(9.4, 0.2, 0.3, 0, y + 0.9, -4.3, gold);
+    for (let k = 0; k < 14; k++) G(2.6 * Math.cos((k + 0.5) / 14 * PI - PI / 2), 0.19, 0.04, 0, y + 6.6 - 1.3 + k * 0.19, -0.15, ["#3d6fd1", "#e8b04a", "#e8e0c0"][k % 3]);
+    K.T(1.45, 0.24, 0, y + 6.6, -0.4, gold, 0, 0, "solid", PI * 2, 24);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const x = s * (0.7 + k * 1.05), h = [3.4, 4.6, 6.2, 8][k], zf = -1.2 - k * 0.6;
+      B(1, h + 0.8, 0.8, x, y + h / 2, zf + 0.5, wd);
+      for (let i = 0; i < 5; i++) {
+        C(0.09, h - 1.2 - Math.abs(i - 2) * 0.3, x + (i - 2) * 0.2, y + 0.9 + (h - 1.2) / 2, zf - 0.02, "#d5dae0", 8);
+        G(0.07, 0.1, 0.02, x + (i - 2) * 0.2, y + 1.3, zf - 0.12, "#2a2e34");
+      }
+      B(1.1, 0.24, 1, x, y + h + 0.3, zf + 0.4, gold);
+      K.angel(x, y + h + 0.4, zf + 0.2, 1.1 + k * 0.12, gold);
+      K.P([x, y + h + 1.3, zf - 0.1], [x + s * 0.2, y + h + 1.5, zf - 0.8], 0.06, "#ffd66b");
+      for (let i = 0; i < 6; i++) K.P([x, y + 0.5, zf - 0.1], [x + Math.sin(i) * 0.4, y + 0.5 + Math.cos(i) * 0.3, zf - 0.2], 0.07, gold);
+    }
+    for (const [x, yy, z] of [[-1.9, y + 5.6, -2.2], [1.9, y + 5.6, -2.2], [0, y + 9, -1], [-3.4, y + 9.6, -2.8], [3.4, y + 9.6, -2.8]]) for (let k = 0; k < 8; k++) K.P([x, yy, z], [x + Math.sin(k * PI / 4) * 0.5, yy + Math.cos(k * PI / 4) * 0.5, z], 0.08, "#ffe28a", "glow");
+    K.look(0, -7.4, "🎹", "Ask for the organ show", "🎹 NEARLY 8,000 PIPES. THE SUNS SPIN, THE STARS SPIN, THE ANGELS RAISE THEIR TRUMPETS AND RING THEIR BELLS. FOR YOU", { r: 2, chime: -9, song: 1 });
+    /* the high altar: black marble columns, clouds swallowing a hundred-odd angel heads */
+    const z = -83;
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const x = s * (4 - i * 0.72), zz = z + 4.4 - i * 1.2;
+      C(0.34, 7, x, 4.5, zz, "#1a1816", 12);
+      B(0.95, 1, 0.95, x, 0.5, zz, "#5a4a44");
+      B(0.9, 0.5, 0.9, x, 8.2, zz, gold);
+      K.statue(x, 8.5, zz, 1.6, "#ffffff", i);
+    }
+    K.wall(0, z + 2, 9.4, 6);
+    B(3.4, 5, 0.2, 0, 4.4, z + 0.4, gold);
+    G(3, 4.6, 0.05, 0, 4.4, z + 0.53, "#4a5a7a");
+    G(1, 2.4, 0.05, 0, 4, z + 0.57, "#c9a24a");
+    G(0.5, 0.6, 0.05, 0, 5.5, z + 0.57, "#d9a888");
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.399, q = 0.9 + Math.sqrt(i / 90) * 3.2, x = Math.sin(a) * q * 1.12, yy = 12 + Math.cos(a) * q;
+      K.S(0.44 + i % 4 * 0.13, x, yy, z + 0.6 + (3.4 - q) * 0.22, i % 5 ? "#f6f4ee" : "#e2ddd0", "solid", 7, 5);
+      if (i % 3 === 0) {
+        K.S(0.2, x + 0.1, yy + 0.1, z + 1.25, "#f0d8c0", "solid", 6, 5);
+        for (const s of [-1, 1]) B(0.24, 0.12, 0.06, x + 0.1 + s * 0.25, yy + 0.06, z + 1.2, "#ffffff");
+      }
+    }
+    C(0.9, 0.05, 0, 12, z + 1.4, "#ffe9a8", 4);
+    for (let k = 0; k < 9; k++) G(1.7 * Math.cos((k + 0.5) / 9 * PI - PI / 2), 0.2, 0.05, 0, 11.2 + k * 0.2, z + 1.5, "#ffe28a");
+    for (let k = 0; k < 20; k++) K.P([Math.sin(k * PI / 10) * 1, 12 + Math.cos(k * PI / 10), z + 1.5], [Math.sin(k * PI / 10) * (k % 2 ? 3.6 : 2.6), 12 + Math.cos(k * PI / 10) * (k % 2 ? 3.6 : 2.6), z + 1.7], 0.09, gold);
+    K.altar(-77.4, 3, "#1a1816");
+    for (const s of [-1, 1]) {
+      K.stalls(s, s * 3.6, -71, -75.4, "#3a2416");
+      for (let k = 1; k < r.n; k += 2) {
+        const f = K.side(s, 0, r.z0 + k * r.bay);
+        f(2, 1, 0.7, 0, 0.5, 0.4, "#1a1816");
+        f(1.8, 3.2, 0.3, 0, 2.7, 0.2, "#1a1816");
+        f(1.1, 2, 0.05, 0, 2.6, 0.38, gold);
+        f(0.9, 1.8, 0.04, 0, 2.6, 0.42, ["#5a7a9c", "#8a4a3a", "#4a6a4a"][k % 3], "glow");
+        f(2.1, 0.2, 0.6, 0, 4.4, 0.25, gold);
+        K.wall(s * 9.6, r.z0 + k * r.bay, 0.8, 2);
+      }
+    }
+    K.look(0, -72.6, "☁️", "Look at the altar", "☁️ ABOUT 150 PLASTER ANGEL HEADS IN THE CLOUDS. THE ONE ON THE LEFT IS BORED");
+    for (const zz of [-18, -34, -50]) K.chand(0, 10.4, zz, 1.2, gold, 12);
+    K.look(6.6, -40, "📏", "Look back", "📏 107 METRES LONG AND ONLY 19 WIDE. IT'S THE LONGEST CISTERCIAN CHURCH IN THE WORLD, AND THE DRAUGHTIEST");
+  },
+  /* St. Mary's, Gdańsk: a forest of white pillars under net vaults, gravestones for a floor, the astronomical clock */
+  mariackagd(K) {
+    const { B, G, C } = K, PI = Math.PI, gold = "#d4a83c", c = { W: 38, D: 74, H: 19, a: 6.4, wall: "#f4f1ea", floor: "#8f8a80", vault: "#f7f5ef", rib: "#e2ddd0", trim: "#ece7db", pier: "oct", pierC: "#f4f1ea", hall: true, aisle: 11, spring: 11.4, noClere: true, net: true, bays: 9, organY: 8, organH: 7.4, organW: 10.5, organC: "#6a4a34", organG: "#8a9a5a", ch: 13, glass: ["#dcebf2", "#cfe0ea", "#e8eef0", "#b8d4e6", "#e8b04a"] };
+    plChurch(K, c);
+    /* the floor is made of about 300 numbered tombstones */
+    for (let i = 0; i < 15; i++) for (let j = 0; j < 26; j++) {
+      const x = -17.4 + i * 2.5, z = -1.4 - j * 2.8;
+      B(1.9, 0.012, 2.5, x, 7e-3, z, ["#7a756c", "#86817a", "#6e6a62", "#9a958a"][(i * 3 + j * 5) & 3]);
+      if ((i + j) % 3 === 0) {
+        B(0.9, 6e-3, 0.9, x, 0.017, z - 0.3, "#5e5a54");
+        B(1.2, 6e-3, 0.12, x, 0.017, z + 0.7, "#5e5a54");
+      }
+    }
+    /* the astronomical clock: 14 m of it */
+    const f = K.side(-1, 0, -24);
+    f(5.6, 4.8, 1, 0, 2.4, 0.5, "#4a5a6a");
+    f(5.8, 0.3, 1.2, 0, 4.9, 0.55, gold);
+    f(5, 5, 0.8, 0, 7.5, 0.4, "#4a5a6a");
+    f(5.4, 0.3, 1.1, 0, 10.1, 0.5, gold);
+    f(3.6, 2.6, 0.7, 0, 11.6, 0.35, "#4a5a6a");
+    const dial = (v, r2, cs) => {
+      for (const [q, col3] of cs) for (let k = 0; k < 9; k++) f(2 * r2 * q * Math.cos((k + 0.5) / 9 * PI - PI / 2), 2 * r2 * q / 9 + 0.02, 0.05, 0, v - r2 * q + (k + 0.5) * 2 * r2 * q / 9, 1.02 - (v > 5 ? 0.18 : 0) + (1 - q) * 0.12, col3);
+      for (let k = 0; k < 24; k++) f(0.08, r2 * 0.12, 0.05, Math.sin(k * PI / 12) * r2 * 0.88, v + Math.cos(k * PI / 12) * r2 * 0.88, 1.08 - (v > 5 ? 0.18 : 0), gold, "solid", -k * PI / 12);
+      f(0.1, r2 * 0.8, 0.05, r2 * 0.28, v + r2 * 0.28, 1.14 - (v > 5 ? 0.18 : 0), "#ffd24a", "solid", -PI / 4);
+      f(0.1, r2 * 0.6, 0.05, -r2 * 0.28, v + r2 * 0.1, 1.14 - (v > 5 ? 0.18 : 0), "#e6eaee", "solid", 1.2);
+    };
+    dial(2.5, 2, [[1, "#1f3a5a"], [0.8, "#e6dcc0"], [0.55, "#8c2a24"], [0.3, "#1f3a5a"]]);
+    dial(7.5, 2.1, [[1, "#26407a"], [0.72, "#3d6fb1"], [0.42, "#e6dcc0"]]);
+    for (let k = 0; k < 12; k++) f(0.3, 0.3, 0.05, Math.sin(k * PI / 6) * 1.25, 7.5 + Math.cos(k * PI / 6) * 1.25, 0.95, ["#e8b04a", "#e6eaee", "#c8603a"][k % 3], "solid", PI / 4);
+    /* Adam and Eve ring the bell on top */
+    for (const s of [-1, 1]) {
+      const q = f.at(s * 0.9, 12.9, 0.5);
+      K.statue(q[0], q[1], q[2], 1.8, "#d9b48e", 1);
+    }
+    const bl = f.at(0, 13.8, 0.5);
+    C(0.34, 0.5, bl[0], bl[1], bl[2], "#8a7648", 10);
+    K.wall(-18.4, -24, 1.4, 6);
+    K.look(-16.4, -24, "🕰️", "Watch the clock", "🕰️ HANS DÜRINGER, 1464-70. TIME, MOON, SAINTS' DAYS. LEGEND SAYS THE CITY BLINDED HIM SO HE'D NEVER BUILD A BETTER ONE, AND HE BROKE IT ON HIS WAY OUT", { chime: -3 });
+    /* the high altar: a gold crown of Mary with painted wings */
+    const z = -72.6, a2 = K.F(0, 0, z, 0);
+    a2(6, 1.6, 1, 0, 0.8, 0.5, "#4a2f1c");
+    a2(5, 6, 0.3, 0, 4.7, 0.2, gold);
+    a2(4.6, 5.6, 0.05, 0, 4.7, 0.37, "#c98f2a");
+    for (let i = 0; i < 3; i++) {
+      K.statue(-1.4 + i * 1.4, 2.1, z + 0.75, i === 1 ? 3.6 : 4.2, i === 1 ? "#2f56a8" : gold, 0);
+      K.S(0.3, -1.4 + i * 1.4, 2.1 + (i === 1 ? 3.6 : 4.2) * 0.91, z + 0.78, "#d9a888");
+    }
+    for (const s of [-1, 1]) for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) {
+      a2(1.2, 1.42, 0.1, s * (3.1 + i * 1.25), 2.4 + j * 1.5, 0.42, gold);
+      a2(1.05, 1.26, 0.04, s * (3.1 + i * 1.25), 2.4 + j * 1.5, 0.49, ["#7a4a3a", "#3a5a7a", "#5a6a3a"][(i + j) % 3], "glow");
+      for (let q = 0; q < 3; q++) a2(0.18, 0.6, 0.04, s * (3.1 + i * 1.25) - 0.3 + q * 0.3, 2.2 + j * 1.5, 0.52, ["#e6d6b4", "#c8202e", "#e8b04a"][q]);
+    }
+    for (let i = 0; i < 9; i++) K.cone(0.16, 2.6 - Math.abs(i - 4) * 0.4, -2.4 + i * 0.6, 7.8 + (2.6 - Math.abs(i - 4) * 0.4) / 2, z + 0.4, gold, 4);
+    K.wall(0, z + 0.5, 11, 1.4);
+    K.altar(-66.4);
+    B(12.6, 0.5, 0.5, 0, 10.6, -61, "#6a4a34");
+    K.cross(0, 10.8, -61, 4.2, "#4a2f1c");
+    for (const s of [-1, 1]) K.statue(s * 2.4, 10.8, -61, 1.9, s > 0 ? "#2f56a8" : "#8c1c22");
+    /* the Last Judgment: three panels */
+    const lj = K.side(1, 3.6, -30, 0.2);
+    for (const [u, w2, k] of [[-2, 1.5, 0], [0, 2.4, 1], [2, 1.5, 2]]) {
+      lj(w2 + 0.16, 3.4, 0.1, u, 0, 0.05, gold);
+      lj(w2, 3.2, 0.04, u, 0, 0.11, ["#c9b48e", "#d9b45a", "#3a1a14"][k], "glow");
+      for (let i = 0; i < 12; i++) lj(0.12, 0.42, 0.03, u + (i * 0.37 % 1 - 0.5) * w2 * 0.85, -1.2 + i * 0.53 % 1.4, 0.14, k === 2 ? (i % 2 ? "#ff7a2a" : "#d9a888") : "#e6c4a4", "glow", k === 2 ? i : 0);
+    }
+    lj(0.7, 1, 0.03, 0, 1, 0.145, "#c8202e", "glow");
+    lj(1.6, 0.14, 0.03, 0, 0.5, 0.14, "#ffd24a", "glow");
+    lj(0.4, 1.3, 0.03, 0, -0.6, 0.15, "#d9ae44", "glow");
+    K.look(16, -30, "⚖️", "Look at the Last Judgment", "⚖️ A COPY OF MEMLING'S. A GDAŃSK PIRATE STOLE THE REAL ONE IN 1473. IT'S STILL IN TOWN, NOBODY'S GIVING IT BACK");
+    for (const [x, zz] of [[13, -44], [-13, -44], [-13, -58]]) K.tomb(x, zz, "#e6e0d4");
+    K.spiral(-16.6, -4.8, "Climb 400-odd steps", "#ece7db", 10);
+    K.look(0, -50, "🧱", "Look around", "🧱 ONE OF THE BIGGEST BRICK CHURCHES ON EARTH. 25,000 PEOPLE FIT IN HERE. IT GETS CHILLY");
+    for (const zz of [-16, -32, -48]) K.chand(0, 10.4, zz, 1.7, "#b8892f", 14);
+  },
+  /* the Crane in Gdańsk: two pairs of treadwheels taller than a house, the great rope, a ship's hold below */
+  zuraw(K) {
+    const { B, G, C } = K, PI = Math.PI, w = "#5a3f2a", w2 = "#7a5638", brick = "#9a4e38";
+    K.shell(24, 44, 14, brick, "#6b4f36", "#4a3324");
+    for (const s of [-1, 1]) for (let i = 0; i < 80; i++) K.side(s, 0.3 + (i * 7 % 24) * 0.55, -0.8 - (i * 11 % 42))(0.8, 0.24, 0.05, 0, 0, 0.02, ["#a85c46", "#8a4432", "#b0644a"][i % 3]);
+    for (let z = -0.4; z > -44; z -= 0.6) B(24, 0.012, 0.05, 0, 6e-3, z, "#4a3422");
+    /* the frame */
+    for (const s of [-1, 1]) for (let z = -2; z > -44; z -= 6.5) {
+      B(0.5, 14, 0.5, s * 11.4, 7, z, w);
+      K.P([s * 11.3, 9.6, z], [s * 8.4, 13.6, z], 0.36, w);
+      B(24, 0.5, 0.5, 0, 13.5, z, w);
+    }
+    /* the wheels: 6 m drums you walk inside, one pair front, one pair back */
+    const wheel = (x, z) => {
+      const R = 3.2, y = 3.5;
+      for (const q of [-0.9, 0.9]) {
+        K.T(R, 0.16, x + q, y, z, w, PI / 2, 0, "solid", PI * 2, 28);
+        K.T(R - 0.4, 0.09, x + q, y, z, w2, PI / 2, 0, "solid", PI * 2, 28);
+        for (let k = 0; k < 6; k++) K.P([x + q, y + Math.sin(k * PI / 6) * R, z + Math.cos(k * PI / 6) * R], [x + q, y - Math.sin(k * PI / 6) * R, z - Math.cos(k * PI / 6) * R], 0.16, w2);
+      }
+      for (let k = 0; k < 36; k++) {
+        const a = k / 36 * PI * 2, g = new THREE5.BoxGeometry(1.8, 0.08, 0.5);
+        put2(K.A, "solid", g, k % 2 ? "#8a6444" : "#6b4a30", x, y + Math.cos(a) * (R - 0.08), z + Math.sin(a) * (R - 0.08), a, 0, 0);
+        if (k % 2) put2(K.A, "solid", new THREE5.BoxGeometry(1.7, 0.09, 0.1), w, x, y + Math.cos(a) * (R - 0.2), z + Math.sin(a) * (R - 0.2), a, 0, 0);
+      }
+      K.wall(x + (x > 0 ? 0.6 : -0.6), z, 1.4, 6);
+      K.acts.push({ at: [x - Math.sign(x) * 1.9, z], r: 1.8, ic: "🛞", label: "Walk the treadwheel", act: "tread" });
+    };
+    for (const z of [-13, -30]) {
+      for (const s of [-1, 1]) wheel(s * 6.4, z);
+      const g = new THREE5.CylinderGeometry(0.42, 0.42, 14.6, 14);
+      put2(K.A, "solid", g, "#6b4a30", 0, 3.5, z, 0, 0, PI / 2);
+      for (let i = 0; i < 9; i++) K.T(0.46, 0.09, -0.9 + i * 0.22, 3.5, z, "#c9a878", PI / 2, 0, "solid", PI * 2, 14);
+      for (const s of [-1, 1]) {
+        B(0.5, 3.4, 0.5, s * 3.4, 1.7, z, w);
+        K.P([s * 3.4, 0.2, z + 1.8], [s * 3.4, 3, z], 0.26, w);
+        K.P([s * 3.4, 0.2, z - 1.8], [s * 3.4, 3, z], 0.26, w);
+        K.wall(s * 3.4, z, 0.5, 3.4);
+      }
+      /* the rope up to the pulleys and down to the hook */
+      K.P([0, 3.9, z + 0.4], [0, 12.6, z + 3], 0.1, "#c9a878");
+      const p = K.T(0.5, 0.12, 0, 12.8, z + 3.4, w, PI / 2);
+      void p;
+      B(0.09, 7, 0.09, 0, 9.2, z + 3.9, "#c9a878");
+      K.T(0.28, 0.07, 0, 5.4, z + 3.9, "#2b2b2e", 0, 0, "solid", PI * 1.5);
+      B(0.5, 0.5, 0.3, 0, 5.9, z + 3.9, w);
+    }
+    /* what it lifted: barrels, sacks of grain, bales, a mast */
+    B(1.4, 1.1, 1.4, 0, 4.5, -9.1, "#a8885a");
+    for (const [x, z] of [[-9.8, -21], [-8.6, -21.6], [-9.4, -22.6], [9.6, -21], [8.4, -21.8], [9.4, -22.9]]) {
+      put2(K.A, "solid", new THREE5.CylinderGeometry(0.42, 0.42, 1.1, 14), "#8a5a34", x, 0.55, z);
+      for (const y of [0.2, 0.55, 0.9]) K.T(0.43, 0.035, x, y, z, "#4a4a48", 0, PI / 2, "solid", PI * 2, 14);
+    }
+    K.walls.push([-9.3, -21.8, 2.4, 2.8], [9.1, -21.9, 2.4, 2.8]);
+    for (let i = 0; i < 9; i++) K.S(0.42, -10.4 + i % 3 * 0.75, 0.32 + (i / 6 | 0) * 0.45, -5 - (i / 3 | 0) % 2 * 0.8, "#d9c9a0", "solid", 8, 5);
+    K.wall(-9.7, -5.4, 2.6, 1.9);
+    /* the bow of a merchant cog at the far end */
+    for (let j = 0; j < 9; j++) {
+      const y = 0.4 + j * 0.42, bw = 1.4 + j * 0.42;
+      for (const s of [-1, 1]) K.P([s * bw, y, -43.6], [0, y + 0.25, -39.4 + j * 0.12], 0.14, j % 2 ? "#7a5638" : "#6b4a30", "solid", 0.42);
+    }
+    K.P([0, 0.3, -39.6], [0, 6.4, -37.4], 0.3, w);
+    for (const z of [-40.6, -42.6]) B(4, 0.6, 0.4, 0, 0.3, z, w);
+    C(0.2, 9.4, 0, 8, -42.4, "#8a6444", 8);
+    B(6, 0.2, 0.2, 0, 11, -42.4, "#8a6444");
+    B(5.6, 3.6, 0.1, 0, 9.1, -42.3, "#f2ead6");
+    B(0.8, 3.6, 0.12, 0, 9.1, -42.28, "#c8202e");
+    B(5.6, 0.8, 0.12, 0, 9.3, -42.28, "#c8202e");
+    K.wall(0, -41.6, 9.4, 4.4);
+    K.look(5.8, -39.6, "⛵", "Look at the ship", "⛵ A HANSEATIC COG. THE CRANE COULD STAND ITS MAST UP IN ONE GO. GRAIN OUT, WINE IN, EVERYONE HAPPY");
+    /* the model and tools */
+    K.case2(-3.2, -21.6, 1.8, 0.9, "Look at the model", "🏗️ BUILT 1442-44. IT LIFTED 4 TONS, 11 M UP, ON NOTHING BUT PEOPLE WALKING NOWHERE", "🏗️");
+    B(0.9, 0.8, 0.5, -3.2, 1.35, -21.6, brick);
+    B(0.36, 1, 0.5, -3.2, 1.5, -21.4, "#3a2a1c");
+    K.P([-3.2, 1.9, -21.5], [-3.2, 1.75, -21], 0.2, "#3a2a1c");
+    K.case2(3.2, -21.6, 1.4, 0.9, "Look in the case", "🧭 A SAILOR'S COMPASS, DICE, AND A LETTER HOME ASKING FOR MONEY. SOME THINGS DON'T CHANGE", "🧭");
+    C(0.22, 0.08, 3.2, 0.98, -21.6, "#c9a24a", 14);
+    B(0.05, 0.02, 0.3, 3.2, 1.04, -21.6, "#c8202e", 0.6);
+    for (const s of [-1, 1]) for (const z of [-5, -21.5, -38]) {
+      const f = K.side(s, 4, z);
+      f(0.3, 0.44, 0.3, 0, 0, 0.35, "#ffd98a", "glow");
+      f(0.4, 0.06, 0.4, 0, 0.26, 0.35, "#2b2b2e");
+      f(0.06, 0.06, 0.4, 0, 0.36, 0.2, "#2b2b2e");
+      if (z !== -5 || s < 0) K.pic(K.side(s, 6.4, z), 2.8, 1.8, "city", (z | 0) + s, "#4a3020");
+    }
+    K.shop("lmgift", "Maritime museum shop", "#2f4a5a", 1, -5);
+    K.spots.push([0, -5], [0, -18], [-6, -20], [5, -25.4], [0, -36]);
+  },
+  /* the Crooked House in Sopot: nothing in here is straight, starting with the bar */
+  krzywy(K) {
+    const { B, G, C } = K, PI = Math.PI;
+    K.shell(24, 32, 8, "#e6c98a", "#8a5a34", "#f2e6c8");
+    /* a wavy floor pattern */
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 14; j++) B(0.94, 0.012, 1.2, -11.5 + i, 7e-3, -1.4 - j * 2.2 + Math.sin(i * 0.55) * 0.9, (i + j) % 2 ? "#2f5a5a" : "#e8b04a", 0);
+    /* walls that ripple, windows that lean, doors that melt */
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 42; i++) {
+        const z = -0.4 - i * 0.76, q = 0.25 + Math.sin(i * 0.42 + s) * 0.24;
+        B(0.5, 8, 0.8, s * (12 - q / 2), 4, z, ["#e6c98a", "#dcb878"][i & 1]);
+        B(0.5 + q, 0.4, 0.8, s * (11.9 - q / 2), 1 + Math.sin(i * 0.5) * 0.24, z, "#3f7a6a");
+        B(0.6 + q, 0.34, 0.8, s * (11.9 - q / 2), 6.6 + Math.sin(i * 0.42 + 2) * 0.6, z, "#3f7a6a");
+      }
+      for (const [k, z] of [[0, -8.4], [1, -15], [2, -22]]) {
+        const f = K.side(s, 3.8 + Math.sin(k * 2) * 0.2, z, 0.5), t2 = (k - 1) * 0.16 + s * 0.1;
+        f(2.6, 2.6, 0.1, 0, 0, 0.05, "#3f7a6a", "solid", t2);
+        f(2.2, 2.2, 0.05, 0, 0, 0.12, ["#ffe2a0", "#cfeaf6", "#ffd0a0"][k], "glow", t2 * 1.3);
+        f(0.14, 2.3, 0.07, 0.1, 0, 0.16, "#3f7a6a", "solid", t2 - 0.12);
+        f(2.3, 0.14, 0.07, 0, 0.1, 0.16, "#3f7a6a", "solid", t2 + 0.1);
+        f(3.4, 0.3, 0.3, 0, 1.6, 0.15, "#a8543c", "solid", t2 + 0.14);
+      }
+    }
+    /* the wonky bar */
+    for (let i = 0; i < 14; i++) {
+      const z = -8 - i * 0.62, x = 7.2 + Math.sin(i * 0.8) * 0.5;
+      B(1, 1.1 + Math.sin(i * 0.9) * 0.12, 0.64, x, 0.55, z, i % 2 ? "#3f7a6a" : "#4f9080");
+      B(1.3, 0.09, 0.66, x, 1.14 + Math.sin(i * 0.9) * 0.1, z, "#e8b04a");
+      if (i % 2) {
+        const sx = 5.4 + Math.sin(i * 0.8) * 0.5;
+        C(0.26, 0.1, sx, 0.72, z, "#c8543c", 12);
+        K.P([sx - 0.1, 0, z], [sx, 0.7, z], 0.08, "#4a4a48");
+        K.seats.push([sx, z, PI / 2, 0.76, sx - 0.8, z]);
+      }
+    }
+    K.wall(7.2, -12, 1.8, 9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 16; i++) {
+      const z = -7.8 - i * 0.55, y = 1.7 + j * 0.8 + Math.sin(i * 0.5 + j) * 0.14;
+      B(0.5, 0.06, 0.58, 11.2, y, z, "#6b4426");
+      C(0.08, 0.36, 11.15, y + 0.22, z, ["#3f8a4a", "#c87a2a", "#e6eaee", "#8c1c3a", "#3d6fd1"][(i * 3 + j) % 5], 8);
+    }
+    K.signs.push(["KRZYWY BAR", "PLEASE DRINK STRAIGHT", 4.4, 1.1, 11.1, -12, 5.2, -PI / 2]);
+    K.shops.push({ id: "lodgebar", name: "Wonky bar", side: 1, z: -12, bg: "#3f7a6a", fg: "#ffffff", acc: "#e8b04a", stand: [5, -10.6], clerk: [9, -12], face: -PI / 2 });
+    /* tables that need a beer mat under one leg */
+    for (const [x, z, t2] of [[-7.6, -7, 0.1], [-4.4, -12, -0.08], [-7.8, -17, 0.07], [-3, -22, -0.1], [3, -24, 0.09]]) {
+      put2(K.A, "solid", new THREE5.CylinderGeometry(0.75, 0.75, 0.07, 14), "#a8543c", x, 0.78, z, t2, 0, t2);
+      K.P([x + t2 * 2, 0, z], [x, 0.76, z], 0.12, "#4a4a48");
+      K.wall(x, z, 1.3, 1.3);
+      for (const s of [-1, 1]) K.chair(x + s * 1.2, z, -s * PI / 2, s > 0 ? "#2f5a5a" : "#e8b04a", "#4a2f1c");
+      C(0.09, 0.24, x + 0.2, 0.94, z, "#f0b04a", 8);
+      C(0.095, 0.05, x + 0.2, 1.08, z, "#ffffff", 8);
+    }
+    /* melting shopfronts at the back */
+    const bk = K.F(0, 0, -31.95, 0);
+    for (let k = 0; k < 3; k++) {
+      const u = -7.4 + k * 7.4, t2 = [0.12, -0.08, 0.1][k];
+      bk(5, 4.4, 0.1, u, 2.4, 0.06, ["#a8543c", "#3f7a6a", "#5a4a8a"][k], "solid", t2);
+      bk(2.8, 2.6, 0.05, u - 0.7, 2.1, 0.13, "#fff0c8", "glow", t2 * 1.4);
+      bk(1.1, 3, 0.07, u + 1.6, 1.7, 0.14, "#4a2f1c", "solid", t2 * 1.2);
+      for (let i = 0; i < 4; i++) bk(0.4, 0.8 + i % 2 * 0.3, 0.05, u - 1.7 + i * 0.6, 1.5, 0.18, ["#c8202e", "#2f5d8c", "#e8b04a", "#3fa35a"][(i + k) & 3], "solid", t2 * 2);
+      for (let i = 0; i < 8; i++) bk(0.62, 0.5, 0.7, u - 2.2 + i * 0.62, 4.7 + Math.sin(i + k) * 0.22, 0.4, i % 2 ? "#ffffff" : "#e8b04a");
+    }
+    /* crooked lamps, crooked stairs going nowhere, a piano that slid */
+    for (let i = 0; i < 9; i++) {
+      const x = -8 + i * 2, z = -5 - i * 4.7 % 22;
+      K.P([x, 8, z], [x + Math.sin(i * 2) * 0.9, 5.6, z], 0.04, "#2b2b2e");
+      K.cone(0.4, 0.4, x + Math.sin(i * 2) * 0.9, 5.6, z, ["#c8543c", "#3f7a6a", "#e8b04a"][i % 3], 10);
+      G(0.2, 0.14, 0.2, x + Math.sin(i * 2) * 0.9, 5.4, z, "#fff0c0");
+    }
+    for (let i = 0; i < 9; i++) B(1.7, 0.14, 0.5, -10 + Math.sin(i * 0.7) * 0.35, 0.3 + i * 0.36, -23 - i * 0.55, i % 2 ? "#a8543c" : "#e8b04a", Math.sin(i) * 0.14);
+    K.wall(-10, -25.4, 2, 5);
+    B(1.6, 1.1, 0.7, 0.6, 0.6, -17.6, "#15171a", 0.12);
+    B(1.5, 0.06, 0.3, 0.55, 0.82, -17.15, "#ffffff", 0.12);
+    for (let i = 0; i < 9; i++) B(0.05, 0.04, 0.18, -0.05 + i * 0.15, 0.87, -17.2 - i * 0.018, "#15171a", 0.12);
+    K.wall(0.6, -17.6, 1.7, 0.9);
+    K.look(0.5, -16, "🎹", "Play the piano", "🎹 PLINK PLONK. IT'S IN TUNE. THE HOUSE ISN'T", { chime: 2 });
+    K.look(-8.6, -21.6, "🌀", "Try the stairs", "🌀 THEY GO UP, THEN SIDEWAYS, THEN YOU'RE BACK HERE. BUILT IN 2004, INSPIRED BY FAIRY-TALE DRAWINGS");
+    K.look(-10, -11.6, "🪟", "Look out of the window", "🪟 THE STREET IS STRAIGHT. IT'S JUST YOU AND THE HOUSE");
+    K.spots.push([0, -5], [-1, -9], [2, -13], [-6, -14.4], [6, -20], [0, -27]);
+  },
+  /* the Spodek: the flying saucer. Rings of lights in the roof, a bowl of seats, the esports final set up on the floor */
+  spodek(K) {
+    const { B, G, C } = K, PI = Math.PI, fw = 32, fd = 34, fz = -37;
+    K.shell(62, 72, 22, "#4a4f57", "#3a3e46", "#2f333a");
+    B(fw, 0.02, fd, 0, 0.012, fz, "#24272e");
+    plBowl(K, fw, fd, fz, 8, (t2, i) => ["#2f66c8", "#3a78d8", "#e8a83a", "#2f66c8", "#d8503a"][(t2 + (i / 5 | 0)) % 5]);
+    /* the tilted saucer roof: spokes and rings of bulbs */
+    for (let r = 0; r < 6; r++) {
+      const R = 5 + r * 4.6, y = 20.8 - r * 0.9;
+      K.T(R, 0.22, 0, y, fz, "#7a828c", 0, PI / 2 + 0.03, "solid", PI * 2, 40);
+      for (let k = 0; k < 12 + r * 6; k++) {
+        const a = k / (12 + r * 6) * PI * 2;
+        G(0.5, 0.16, 0.5, Math.sin(a) * R, y - 0.3 - Math.cos(a) * R * 0.03, fz + Math.cos(a) * R, r % 2 ? "#ffe9b0" : "#9fd4ff", a);
+      }
+    }
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * PI * 2;
+      K.P([0, 21.4, fz], [Math.sin(a) * 29.6, 15.8, fz + Math.cos(a) * 29.6], 0.3, "#8a929c");
+      if (k % 2) B(0.7, 16, 0.7, Math.sin(a) * 29.2, 8, fz + Math.cos(a) * 29.2, "#5a616a", a);
+    }
+    /* centre cube */
+    for (let k = 0; k < 4; k++) {
+      const f = K.F(0, 13.4, fz + 3, k * PI / 2);
+      f(5, 3, 0.2, 0, 0, 2.6, "#15171a");
+      f(4.7, 2.7, 0.04, 0, 0, 2.72, "#14306a", "glow");
+      f(1.6, 1.4, 0.04, -1.2, 0.2, 2.76, "#ff8a2a", "glow");
+      f(1.6, 1.4, 0.04, 1.2, 0.2, 2.76, "#3bd1ff", "glow");
+      f(3.6, 0.3, 0.04, 0, -0.9, 2.76, "#ffe03b", "glow");
+    }
+    B(0.2, 6, 0.2, 0, 17.8, fz + 3, "#8a929c");
+    /* the stage: two teams of five at their desks, a wall of screens, the trophy */
+    const sz = fz - fd / 2 + 5;
+    B(27, 1, 9, 0, 0.5, sz, "#17191e");
+    G(27, 0.1, 0.08, 0, 0.95, sz + 4.55, "#3bd1ff");
+    K.wall(0, sz, 27, 9.2);
+    for (const s of [-1, 1]) {
+      const c = s > 0 ? "#3bd1ff" : "#ff8a2a";
+      B(9.4, 0.1, 1.1, s * 7.4, 1.85, sz + 1.6, "#24272e");
+      B(9.4, 0.8, 0.08, s * 7.4, 1.45, sz + 2.14, "#24272e");
+      G(9, 0.12, 0.04, s * 7.4, 1.6, sz + 2.2, c);
+      for (let i = 0; i < 5; i++) {
+        const x = s * 7.4 - 3.6 + i * 1.8;
+        B(0.9, 0.56, 0.05, x, 2.3, sz + 1.8, "#15171a");
+        G(0.8, 0.46, 0.02, x, 2.3, sz + 1.76, ["#4a7a4a", "#8a6a3a"][i & 1]);
+        B(0.5, 0.03, 0.18, x, 1.92, sz + 1.36, "#3a3e46");
+        B(0.6, 1.2, 0.14, x, 2, sz + 0.1, c);
+        B(0.6, 0.14, 0.6, x, 1.5, sz + 0.4, "#15171a");
+        K.S(0.15, x, 2.72, sz + 0.5, "#d9a888");
+        B(0.44, 0.56, 0.26, x, 2.24, sz + 0.5, c);
+      }
+      for (let j = 0; j < 7; j++) B(0.14, 0.14, 7, s * (13.4 - (j % 2) * 0.6), 1 + j * 1.5, sz - 0.5, "#8a929c");
+      B(0.2, 11, 0.2, s * 13.6, 6.4, sz + 3, "#8a929c");
+    }
+    B(27.6, 0.5, 0.5, 0, 12, sz + 3, "#8a929c");
+    for (let i = 0; i < 12; i++) {
+      C(0.2, 0.4, -12 + i * 2.18, 11.5, sz + 3, "#15171a", 8);
+      G(0.3, 0.04, 0.3, -12 + i * 2.18, 11.28, sz + 3, ["#8fd0ff", "#ffc08a", "#d9a0ff"][i % 3]);
+    }
+    const w = K.F(0, 6.4, sz - 4.3, 0);
+    w(24, 9.4, 0.3, 0, 0, 0, "#0f1114");
+    w(23.4, 8.8, 0.04, 0, 0, 0.18, "#101f4a", "glow");
+    for (let i = 0; i < 24; i++) w(0.8, 8.6 * Math.abs(Math.sin(i * 0.7)), 0.03, -11.2 + i * 0.97, 0, 0.21, i < 12 ? "#7a3a1a" : "#1a4a7a", "glow");
+    w(7, 1.7, 0.04, -7, 2, 0.25, "#ff8a2a", "glow");
+    w(7, 1.7, 0.04, 7, 2, 0.25, "#3bd1ff", "glow");
+    w(2.4, 2.4, 0.04, 0, 2, 0.25, "#ffffff", "glow", PI / 4);
+    K.signs.push(["GRAND FINAL", "KATOWICE", 8, 2, 0, sz - 4, 4.6, 0]);
+    C(0.5, 1.2, 0, 1.6, sz + 2, "#2f333a", 10);
+    C(0.2, 0.6, 0, 2.5, sz + 2, "#e8bc44", 10);
+    put2(K.A, "solid", new THREE5.CylinderGeometry(0.5, 0.2, 0.7, 14), "#ffd24a", 0, 3.1, sz + 2);
+    for (const s of [-1, 1]) K.T(0.24, 0.05, s * 0.5, 3.1, sz + 2, "#ffd24a");
+    K.acts.push({ at: [0, sz + 5.6], r: 2.4, ic: "🎤", label: "Take a bow", act: "bow" });
+    K.look(7.4, sz + 5.8, "🎮", "Heckle the finalists", "🎮 CLUTCH! ONE AGAINST FIVE! THE SAUCER LEAVES THE GROUND", { chime: 12, r: 2 });
+    K.look(-10, fz + 9, "🛸", "Look up", "🛸 OPENED 1971. THE ROOF HANGS ON CABLES. PEOPLE SAID IT WOULD FALL, SO THE ARMY SENT 3,500 SOLDIERS IN TO JUMP UP AND DOWN");
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 14; i++) if (Math.abs(i - 6.5) > 1.2) K.chair(-13 + i * 2, fz + 2 + r * 2.2, PI, "#3a78d8", "#2b2b2e");
+    B(3, 1.1, 0.9, 5.6, 0.55, -2.4, "#d8503a");
+    K.wall(5.6, -2.4, 3, 0.9);
+    for (let i = 0; i < 4; i++) B(0.44, 0.5, 0.1, 4.6 + i * 0.66, 1.4, -2.4, i % 2 ? "#ff8a2a" : "#3bd1ff");
+    K.shops.push({ id: "lmgift", name: "Merch stand", side: 1, z: -2.4, bg: "#d8503a", fg: "#ffffff", acc: "#f2c14e", stand: [5.4, -4], clerk: [5.6, -1.2], face: PI });
+    K.spots.push([0, -7], [-12, fz + 12], [12, fz + 12], [0, fz + 0.4], [-13, fz - 2]);
+  },
+  /* Centennial Hall: four huge arches, thirty-two ribs, rings of windows stepping up to the lantern */
+  hala(K) {
+    const { B, G, C } = K, PI = Math.PI, con = "#c9c0ae", con2 = "#b5ac9a", cz = -32, R = 20;
+    K.shell(64, 66, 31, "#cfc6b4", "#9a8a74", "#bdb4a2");
+    C(R - 1, 0.03, 0, 0.02, cz, "#b8925a", 40);
+    for (let k = 0; k < 24; k++) {
+      const a = k / 24 * PI * 2;
+      B(0.08, 0.02, R - 2, Math.sin(a) * (R - 1) / 2, 0.05, cz + Math.cos(a) * (R - 1) / 2, "#8a6a40", a);
+    }
+    /* the four pendentive arches and the ring they carry */
+    for (let q = 0; q < 4; q++) {
+      const a0 = (q + 0.5) * PI / 2, x = Math.sin(a0) * 21.4, z = cz + Math.cos(a0) * 21.4;
+      for (const d of [-0.16, 0, 0.16]) {
+        const a = a0 + d;
+        K.P([Math.sin(a) * 23, 0, cz + Math.cos(a) * 23], [Math.sin(a) * 20.6, 13, cz + Math.cos(a) * 20.6], 2.6, d ? con2 : con, "solid", 2);
+      }
+      K.wall(x, z, 6, 6);
+      /* arch between this pier and the next, leaning out like the real ones */
+      const pts = [], pt2 = [];
+      for (let i = 0; i <= 12; i++) {
+        const t2 = i / 12, a = a0 + 0.2 + t2 * (PI / 2 - 0.4), y = 2.4 + Math.sin(t2 * PI) * 10.4, r = 21.6 + Math.sin(t2 * PI) * 0.6;
+        pts.push([Math.sin(a) * r, y, cz + Math.cos(a) * r]);
+        pt2.push([Math.sin(a) * (r + 1.6), y + 0.5, cz + Math.cos(a) * (r + 1.6)]);
+      }
+      K.line(pts, 1.5, con, "solid", 1.3);
+      K.line(pt2, 1.3, con2, "solid", 1.1);
+      /* the apse behind each arch: its own half dome of ribs and windows */
+      const m = (q + 1) * PI / 2, ax = Math.sin(m), az = Math.cos(m);
+      for (let k = -3; k <= 3; k++) {
+        const u = k * 3.1, back = 29.6 - Math.abs(k) * 0.9, px = ax * back + az * u, pz = cz + az * back - ax * u;
+        const top = [ax * 22 + az * u * 0.4, 13.4, cz + az * 22 - ax * u * 0.4];
+        if (!(q === 3 && !k) && !(Math.abs(px) > 31.6 || pz > -0.8 || pz < -65.4)) K.line([[px, 0, pz], [px * 0.985, 7, cz + (pz - cz) * 0.985], top], 0.7, con2);
+        if (k < 3 && !(q === 3 && Math.abs(k + 0.5) < 1)) for (const y of [3.4, 6]) {
+          const f = K.F(ax * (back - 0.2) + az * (u + 1.55), y, cz + az * (back - 0.2) - ax * (u + 1.55), m + PI);
+          f(2.2, 1.7, 0.06, 0, 0, 0, "#dcebf2", "glow");
+          f(2.4, 0.2, 0.3, 0, -1, 0, con);
+        }
+      }
+    }
+    K.T(R + 0.6, 1, 0, 13.8, cz, con, 0, PI / 2, "solid", PI * 2, 40);
+    /* the dome */
+    const prof = [[20.4, 14.4], [18.4, 18.4], [15.2, 22], [11.4, 25], [7.4, 27.2]];
+    for (let k = 0; k < 32; k++) {
+      const a = k / 32 * PI * 2;
+      K.line(prof.map(([r, y]) => [Math.sin(a) * r, y, cz + Math.cos(a) * r]), 0.6, con, "solid", 0.9);
+    }
+    for (let i = 0; i < 4; i++) {
+      const [r0, y0] = prof[i], [r1, y1] = prof[i + 1], rm = (r0 + r1) / 2 + 0.5;
+      K.T(r1 + 0.1, 0.4, 0, y1, cz, con2, 0, PI / 2, "solid", PI * 2, 40);
+      for (let k = 0; k < 64; k++) {
+        const a = (k + 0.5) / 64 * PI * 2, w2 = 2 * PI * rm / 64 * 0.72;
+        const f = K.F(Math.sin(a) * rm, y0 + (y1 - y0) * 0.55, cz + Math.cos(a) * rm, a + PI);
+        f(w2, (y1 - y0) * 0.5, 0.06, 0, 0, 0, k % 2 ? "#e6f0f6" : "#d4e4ee", "glow");
+      }
+    }
+    C(7.2, 0.5, 0, 28, cz, con, 24);
+    for (let k = 0; k < 16; k++) G(1.6, 1.2, 0.05, Math.sin(k * PI / 8) * 6.8, 27.2, cz + Math.cos(k * PI / 8) * 6.8, "#e6f0f6", k * PI / 8);
+    K.T(4, 0.3, 0, 27.6, cz, con2, 0, PI / 2);
+    /* the seats round the floor, a round stage, the lost organ on the far side */
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 40; k++) {
+      const a = k / 40 * PI * 2;
+      if (Math.abs(Math.sin(a)) < 0.2 || Math.abs(Math.cos(a)) < 0.16) continue;
+      const q = 12.6 + r * 1.35, x = Math.sin(a) * q, z = cz + Math.cos(a) * q;
+      K.chair(x, z, a + PI, r % 2 ? "#8c1c22" : "#a8323a", "#4a4a48");
+    }
+    C(5, 0.7, 0, 0.35, cz, "#4a2f1c", 28);
+    K.T(5, 0.1, 0, 0.7, cz, "#c9a24a", 0, PI / 2, "solid", PI * 2, 32);
+    K.wall(0, cz, 8.4, 8.4);
+    B(1.5, 0.9, 2.6, 0.6, 1.5, cz, "#15171a", 0.4);
+    K.P([0.2, 2, cz - 0.6], [1.5, 2.9, cz + 0.3], 1.7, "#15171a", "solid", 0.06);
+    B(0.9, 0.45, 0.4, -0.7, 0.95, cz + 1.3, "#15171a", 0.4);
+    K.acts.push({ at: [0, cz + 5.2], r: 2, ic: "🎤", label: "Take a bow", act: "bow" });
+    for (let i = 0; i < 41; i++) {
+      const u = i - 20, h = 5 + Math.abs(Math.sin(i * 0.39)) * 4.4;
+      C(0.17, h, u * 0.42, 2.2 + h / 2, -64.6 + Math.abs(u) * 0.05, "#c3cad0", 8);
+    }
+    B(18, 2.2, 1.6, 0, 1.1, -64.6, "#5a3a24");
+    K.wall(0, -64.6, 18, 1.8);
+    K.look(0, -62, "🎹", "Look at the organ", "🎹 IN 1913 THIS WAS THE BIGGEST ORGAN IN THE WORLD: 200 STOPS, 15,000 PIPES. MUCH OF IT MOVED TO THE CATHEDRAL", { chime: -12 });
+    K.look(-9.6, cz + 5, "🏛️", "Look up at the dome", "🏛️ 65 M ACROSS IN BARE CONCRETE, 1913. WHEN IT WAS DONE THE WORKERS WERE SCARED TO TAKE THE PROPS AWAY, SO THE ARCHITECT PULLED THE FIRST ONE", { r: 2 });
+    for (const x of [-16, 16]) {
+      K.case2(x, -9, 1.6, 1, "Look at the model", "📐 MAX BERG'S MODEL. 32 RIBS, FOUR ARCHES, NOT ONE BRICK. UNESCO LISTED IN 2006", "📐");
+      for (let k = 0; k < 4; k++) C(0.62 - k * 0.14, 0.16, x, 1.12 + k * 0.16, -9, k % 2 ? con : con2, 16);
+    }
+    B(3, 1.1, 0.9, 7, 0.55, -3, "#5a3a24");
+    K.wall(7, -3, 3, 0.9);
+    K.shops.push({ id: "lmgift", name: "Discovery Centre shop", side: 1, z: -3, bg: "#5a3a24", fg: "#ffffff", acc: "#f2c14e", stand: [6.8, -4.7], clerk: [7, -1.6], face: PI });
+    K.spots.push([0, -8], [-9, cz], [9, cz], [0, cz - 10], [-6, -12]);
+  },
+  /* Sky Tower: a shopping mall lobby at the foot, bowling behind, the lift to the 49th floor */
+  skytower(K) {
+    const { B, G, C, glass } = K, PI = Math.PI;
+    K.shell(26, 36, 11, "#dfe5ea", "#d3d6d8", "#f2f4f6");
+    K.check("#b9c2ca", 2);
+    for (const s of [-1, 1]) {
+      const f = K.side(s, 0, -12);
+      f(22, 9.4, 0.05, 0, 5.4, 0.03, s < 0 ? "#bcd6e8" : "#a9c8de", "glow");
+      for (let i = 0; i <= 11; i++) f(0.14, 10, 0.3, -11 + i * 2, 5.2, 0.16, "#4f6f8a");
+      for (const v of [0.8, 4, 7.2, 10]) f(22, 0.12, 0.26, 0, v, 0.16, "#4f6f8a");
+      if (s < 0) for (let i = 0; i < 16; i++) f(1.1, 1 + Math.abs(Math.sin(i * 3.3)) * 2.4, 0.03, -10.4 + i * 1.36, 1 + (0.5 + Math.abs(Math.sin(i * 3.3)) * 1.2), 0.07, ["#8a9fae", "#a87a62", "#9fb0bc"][i % 3], "glow");
+    }
+    /* the mezzanine with an escalator */
+    B(26, 0.35, 8, 0, 5.4, -32, "#f2f4f6");
+    G(26, 0.12, 0.1, 0, 5.3, -27.95, "#5ab0ff");
+    glass(26, 1, 0.05, 0, 6.1, -28);
+    for (const s of [-0.7, 0.7]) K.P([-7 + s, 0.6, -20], [-7 + s, 6.2, -28], 0.12, "#3a444e", "solid", 0.9);
+    for (let i = 0; i < 20; i++) B(1.2, 0.3, 0.42, -7, 0.1 + i * 0.27, -20 - i * 0.4, "#6a747e");
+    K.wall(-7, -24, 1.8, 8.4);
+    for (let i = 0; i < 4; i++) {
+      G(4.6, 3.4, 0.05, -9.6 + i * 6.4, 7.6, -35.9, ["#ffe2c0", "#e0f0ff", "#ffe0ec", "#e6ffe6"][i]);
+      B(5, 0.6, 0.3, -9.6 + i * 6.4, 9.6, -35.8, ["#c8543c", "#2f5d8c", "#8a3a6a", "#3f7a4a"][i]);
+      for (let k = 0; k < 4; k++) B(0.4, 1.2, 0.2, -11.2 + i * 6.4 + k * 1, 6.6, -35.7, ["#2b2b2e", "#c8202e", "#e8b04a", "#2f5d8c"][(i + k) & 3]);
+    }
+    /* bowling lanes under the mezzanine */
+    for (let i = 0; i < 3; i++) {
+      const x = 0.4 + i * 1.9;
+      B(1.3, 0.04, 7.4, x, 0.03, -31.6, "#d9a860");
+      for (const s of [-1, 1]) B(0.2, 0.05, 7.4, x + s * 0.75, 0.03, -31.6, "#3a3e46");
+      for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
+        const px = x + (k - r / 2) * 0.24, pz = -34 - r * 0.22;
+        C(0.05, 0.26, px, 0.18, pz, "#ffffff", 8);
+        K.S(0.045, px, 0.36, pz, "#ffffff");
+        C(0.042, 0.02, px, 0.3, pz, "#c8202e", 8);
+      }
+      G(1.7, 0.9, 0.05, x, 2.4, -35.8, ["#5a2f8a", "#2f5a8a", "#8a2f5a"][i]);
+    }
+    for (let i = 0; i < 5; i++) K.S(0.14, 0 + i * 0.36, 0.72, -27.4, ["#c8202e", "#2f5d8c", "#3fa35a", "#e8b04a", "#5a2f8a"][i], "solid", 10, 8);
+    B(2.2, 0.55, 0.5, 0.7, 0.3, -27.4, "#3a3e46");
+    K.wall(0.7, -27.4, 2.2, 0.5);
+    K.wall(2.3, -32.4, 6.4, 6.4);
+    K.look(2.3, -28.2, "🎳", "Bowl", "🎳 STRIKE! OR A GUTTER BALL. THE SCREEN SAYS STRIKE, WE'RE GOING WITH THE SCREEN", { thud: 0.5, chime: 8 });
+    /* lifts with the floor counter */
+    for (const z of [-25.4, -30]) K.lifts(K.side(1, 0, z), "Lift to the 49th floor viewpoint", "#8a98a4", "#4f6f8a");
+    K.signs.push(["49", "PUNKT WIDOKOWY · 200 M", 3.4, 1.2, 12.85, -27.7, 4.3, -PI / 2]);
+    /* the model of the tower: three blocks leaning together */
+    K.plinth(0, -12, 2.2, 0.8, "#2f3942");
+    for (let i = 0; i < 12; i++) {
+      C(0.5 - i * 6e-3, 0.24, 0, 0.98 + i * 0.25, -12, i % 2 ? "#6f8fa8" : "#4f6f8a", 16);
+      if (i < 7) B(0.8, 0.24, 0.6, -0.62, 0.98 + i * 0.25, -12, i % 2 ? "#a9bcc8" : "#7f95a6");
+      if (i < 4) B(0.7, 0.24, 0.8, 0.6, 0.98 + i * 0.25, -11.9, i % 2 ? "#a9bcc8" : "#7f95a6");
+    }
+    C(0.36, 0.2, 0, 4, -12, "#a9bcc8", 16);
+    K.look(0, -9.9, "🔎", "Look at the model", "🔎 212 M, WROCŁAW'S TALLEST. ON A CLEAR DAY YOU CAN SEE THE SUDETES FROM THE TOP", { r: 1.4 });
+    /* hanging rings, planters, benches, a bronze dwarf */
+    for (let k = 0; k < 5; k++) K.T(1 + k * 0.5, 0.06, (k - 2) * 1.6, 9 - k % 2, -8 - k * 2.6, "#fff6da", 0, PI / 2 + (k - 2) * 0.12, "glow", PI * 2, 28);
+    for (const [x, z] of [[-6, -8], [6, -12], [-6, -15]]) {
+      B(3, 0.5, 1, x, 0.25, z, "#ffffff");
+      for (let i = 0; i < 9; i++) K.S(0.3, x - 1.2 + i * 0.3, 0.7 + (i % 3) * 0.12, z, ["#4a8a3f", "#6aa84f", "#3f7a3a"][i % 3], "solid", 6, 5);
+      K.wall(x, z, 3, 1);
+      B(2.6, 0.1, 0.5, x, 0.46, z + 0.9, "#8a5a34");
+      for (const s of [-0.7, 0.7]) K.seats.push([x + s, z + 0.9, 0, 0.5, x + s, z + 1.8]);
+    }
+    C(0.12, 0.28, 3.4, 0.14, -5, "#7a6238", 8);
+    K.S(0.1, 3.4, 0.36, -5, "#8a7248");
+    K.cone(0.11, 0.24, 3.4, 0.53, -5, "#7a6238", 8);
+    K.look(3.4, -5, "🧙", "Say hello to the dwarf", "🧙 A WROCŁAW DWARF IN A TINY HARD HAT. HE SAYS HE BUILT IT", { r: 1 });
+    K.shop("lmgift", "Tickets & souvenirs", "#2f5d8c", 1);
+    K.spots.push([-2, -5], [4, -9], [-3, -18], [4, -20], [8, -24]);
+  }
+};
+function plRoom(id, o) {
+  const K = plKit(o);
+  PL_ROOMS[id](K);
+  /* climbable in real life but no stair drawn in the room: a tower door by the entrance */
+  if (o.deck && !K.acts.some((a) => a.act === "lift")) K.lifts(K.F(-(K.W / 2 - 2.4), 0, -0.1, Math.PI), "Climb the tower", "#5a4632", "#2b2b2e");
+  return K.end(o.name, o.sub);
+}
 /* ---------- walk-in interiors for the landmarks: one builder, a few kinds (church, castle hall, palace, tower lobby, arena,
    museum, tomb, ruin, lodge, factory). Door at z = 0, the room runs to z = -D. Pews, thrones, sofas and stadium seats you can sit
    on (L.seats), things to do (L.acts), and most have a gift shop (L.shops) ---------- */
@@ -23516,6 +27545,12 @@ function createRide(c) {
       for (const q of this.incoming) c.net.sendTo(q.from, { k: "no", why: "busy" });
       this.incoming = [];
       this.riding = { id, seat: seat | 0 };
+      this.home = { x: p.x, z: p.z, yaw: p.yaw, y: p.y || 0 };
+      try {
+        c.parked && c.parked(this.home);
+      } catch (e) {
+        console.warn("[overpass] parked car", e);
+      }
       this.last = { x: p.x, z: p.z, yaw: p.yaw, y: p.y || 0 };
       p.fly = null;
       p.air = false;
@@ -23530,9 +27565,10 @@ function createRide(c) {
       this.dropCockpit();
       this.riding = null;
       if (!quiet && c.net.active) c.net.sendTo(g.id, { k: "lv" });
-      c.place(L.x + Math.cos(L.yaw) * 3.4, L.z - Math.sin(L.yaw) * 3.4, L.yaw);
       p.mesh.visible = true;
-      c.toast(why || "You got out");
+      const far = c.leaveCar(L, this.home || L);
+      this.home = null;
+      c.toast((why || "You got out") + (far > 60 ? " · your car's still where you left it (call the valet on your phone)" : ""), 3600);
     },
     // ---------- driver side ----------
     accept(id) {
@@ -23615,7 +27651,7 @@ function createRide(c) {
         }
         if (this.incoming.some((q) => q.from === from)) return;
         this.incoming.push({ from, t: performance.now() });
-        if (this.invited.has(from) && performance.now() - this.invited.get(from) < 12e4) {
+        if (c.openSeat && c.openSeat() || this.invited.has(from) && performance.now() - this.invited.get(from) < 12e4) {
           this.invited.delete(from);
           this.accept(from);
           return;
@@ -23755,7 +27791,7 @@ function createRide(c) {
       }
       this.hintId = null;
       if (this.canRequest() && !c.paused()) {
-        const p = c.player();
+        const p = c.me ? c.me() : c.player();
         let best = 14;
         for (const [id, pl] of net2.players) {
           if (pl.rd || capacity(pl.model) === 0) continue;
@@ -23942,6 +27978,13 @@ function createRide(c) {
         c.player().mesh.visible = true;
       }
       this.riding = null;
+      if (wasRiding && this.home) try {
+        if (c.mode() === "world") c.leaveCar(this.last || this.home, this.home);
+        else c.parked(null);
+      } catch (e) {
+        console.warn("[overpass] ride reset", e);
+      }
+      this.home = null;
       this.pending = null;
       this.pax.clear();
       this.incoming = [];
@@ -38679,9 +42722,9 @@ var LM_REAL = {
   malbork: { enter: true, bearing: 0, kind: "castle", deck: false },
   moszna: { enter: true, bearing: 0, kind: "palace", deck: false },
   ksiaz: { enter: true, bearing: 90, kind: "castle", deck: false },
-  niedzica: { enter: true, bearing: 225, kind: "castle", deck: false, lat: 49.42256, lon: 20.31969 },
+  niedzica: { enter: true, bearing: 225, kind: "castle", deck: true, lat: 49.42256, lon: 20.31969 },
   ogrodzieniec: { enter: true, bearing: 315, kind: "ruin", deck: true },
-  czocha: { enter: true, bearing: 225, kind: "castle", deck: false, lat: 51.0306, lon: 15.3036 },
+  czocha: { enter: true, bearing: 225, kind: "castle", deck: true, lat: 51.0306, lon: 15.3036 },
   lancut: { enter: true, bearing: 270, kind: "palace", deck: false },
   kornik: { enter: true, bearing: 0, kind: "castle", deck: false, lat: 52.2439, lon: 17.0908 },
   lublin: { enter: true, bearing: 240, kind: "castle", deck: true },
@@ -40882,18 +44925,11 @@ var World = class {
           this.addCell(this.bldCells, b.x0, b.z0, b.x1, b.z1, { poly, ...b, tile: t2.key }, t2);
           continue;
         }
-        let base = 1e9, gHi = -1e9;
-        for (let pi = 0; pi < poly.length; pi++) {
-          const [x, z] = poly[pi], [x2, z2] = poly[(pi + 1) % poly.length];
-          for (const [sx, sz] of [[x, z], [(x + x2) / 2, (z + z2) / 2]]) {
-            const e = this.elev.at(sx, sz);
-            base = Math.min(base, e);
-            gHi = Math.max(gHi, e);
-          }
-        }
+        const gU = this.groundUnder(poly);
+        let base = gU.lo, gHi = gU.hi;
         /* the ground floor starts where the ground is highest under the building, so the windows never sink into a hillside;
            the gap down to the low side becomes a plain concrete foundation (capped, so cliffside buildings don't stand on stilts) */
-        const gLow = base - 0.6;
+        const gLow = gU.vis - 2.5;
         base = Math.min(gHi, base + 4.5) - 0.12;
         const before = {};
         for (const k in Bs) before[k] = Bs[k].pos.length;
@@ -40903,6 +44939,37 @@ var World = class {
           if (z) {
             tgB = { ...tg, building: "retail", "building:colour": "#efe9dc", "roof:colour": "#2d3138", "building:material": "plaster", roof: "flat", "roof:shape": "flat", height: tg.height || String(Math.max(8.6, (+tg["building:levels"] || 1) * 3.4 + 1.6)) };
             bougBld.push({ poly: poly.slice(), wid: wy.id, z });
+          }
+        }
+        /* mapped as starting partway up (min_height): only believable when there's a building underneath holding it up. Otherwise
+           it stands on the ground like everything else; a skybridge gets legs */
+        let legs = 0;
+        {
+          const mh = parseFloat(tgB.min_height) || (parseFloat(tgB["building:min_level"]) || 0) * 3.2;
+          if (mh > 0.3) {
+            let ux = 0, uz = 0;
+            for (const [x, z] of poly) {
+              ux += x / poly.length;
+              uz += z / poly.length;
+            }
+            const held = ways.some((w3) => {
+              const g3 = w3.tags;
+              if (w3.id === wy.id || !g3 || !g3.building || g3.building === "roof" || !w3.geom || w3.geom.length < 4) return false;
+              const top3 = parseFloat(g3.height) || (parseFloat(g3["building:levels"]) || 0) * 3.2 + 1, low3 = parseFloat(g3.min_height) || (parseFloat(g3["building:min_level"]) || 0) * 3.2;
+              if (low3 > 0.3 || top3 < mh - 1.6) return false;
+              const [q0, q1] = this.proj(w3.geom[0][0], w3.geom[0][1]);
+              if (Math.abs(q0 - ux) > 250 || Math.abs(q1 - uz) > 250) return false;
+              const Q = w3.geom.map(([la, lo]) => this.proj(la, lo));
+              return pip3(ux, uz, Q) || poly.filter(([x, z]) => pip3(x, z, Q)).length >= poly.length / 2;
+            });
+            if (!held) {
+              if (/bridge|walkway|gate/i.test(tgB.building + " " + (tgB.bridge || "") + " " + (tgB.man_made || ""))) legs = mh;
+              else {
+                tgB = { ...tgB };
+                delete tgB.min_height;
+                delete tgB["building:min_level"];
+              }
+            }
           }
         }
         try {
@@ -40918,11 +44985,13 @@ var World = class {
             if (P[i] > top) top = P[i];
           }
         }
-        if (base + 0.12 - gLow > 0.75 && Bs.flat) try {
+        if (Bs.flat) try {
           let fp = poly, fa = 0;
           for (let i = 0; i < fp.length; i++) fa += fp[i][0] * fp[(i + 1) % fp.length][1] - fp[(i + 1) % fp.length][0] * fp[i][1];
           if (fa > 0) fp = fp.slice().reverse();
-          walls(Bs.flat, fp, gLow, base + 0.14, new THREE33.Color(tg.building === "house" || tg.building === "detached" ? "#8f8b84" : "#9a968e"), { band: true, shade: 0.05 });
+          const fc = new THREE33.Color(tg.building === "house" || tg.building === "detached" ? "#8f8b84" : "#9a968e");
+          if (legs) for (const [x, z] of poly.length > 8 ? poly.filter((_, i) => i % Math.ceil(poly.length / 8) === 0) : poly) walls(Bs.flat, [[x - 0.35, z - 0.35], [x - 0.35, z + 0.35], [x + 0.35, z + 0.35], [x + 0.35, z - 0.35]], gLow, base + legs + 0.02, fc, { band: true, shade: 0.05 });
+          else walls(Bs.flat, fp, gLow, base + 0.02, fc, { band: true, shade: 0.05 });
         } catch {
         }
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -41945,7 +46014,8 @@ var World = class {
         lots.forEach(([lx, lz, r, w2, d], i) => {
           const [bx2, bz] = W3(lx, lz);
           if (this.onRoad(bx2, bz, Math.max(w2, d) / 2 + 1) || this.collide(bx2, bz, Math.max(w2, d) / 2) || this.water.inside(bx2, bz)) return;
-          const by = this.elev.at(bx2, bz) - 0.2, ry = yaw + r + (r === 0 ? Math.PI : r === Math.PI ? -Math.PI : 0);
+          const ry = yaw + r + (r === 0 ? Math.PI : r === Math.PI ? -Math.PI : 0), gB = this.groundUnder(this.rectPts(bx2, bz, ry, w2 / 2, d / 2)), by = Math.min(gB.hi, gB.lo + 3) - 0.2;
+          this.footing(t2, bx2, bz, ry, w2 / 2 - 0.05, d / 2 - 0.05, by);
           bougieBoutique(acc, new THREE33.Matrix4().makeRotationY(ry).setPosition(bx2, by, bz), w2, d, i * 5 + 1);
           const cc = Math.cos(ry), ss2 = Math.sin(ry), poly = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => [bx2 + a * cc + b * ss2, bz - a * ss2 + b * cc]);
           const bb = bbOf(poly);
@@ -42001,7 +46071,8 @@ var World = class {
       if (!this.inBuilding(px, pz)) {
         const sx = bx2 + ux * 12.5, sz = bz + uz * 12.5;
         if (!this.collide(sx, sz, 6) && !this.onRoad(sx, sz, 7) && !this.water.inside(sx, sz)) {
-          const sy = this.elev.at(sx, sz) - 0.25;
+          const gP = this.groundUnder(this.rectPts(sx, sz, yaw, 8, 5.5)), sy = Math.min(gP.hi, gP.lo + 4.5) - 0.25;
+          this.footing(t2, sx, sz, yaw, 7.95, 5.45, sy);
           policeStation(acc, new THREE33.Matrix4().makeRotationY(yaw).setPosition(sx, sy, sz));
           const c = Math.cos(yaw), sn = Math.sin(yaw), poly = [[-8, -5.5], [8, -5.5], [8, 5.5], [-8, 5.5]].map(([a, b]) => [sx + a * c + b * sn, sz - a * sn + b * c]);
           const bb = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
@@ -42364,7 +46435,7 @@ var World = class {
        foundation filling the gap down to the low side */
     const baseAt = (pts) => {
       let lo = 1e9, hi = -1e9;
-      const n = pts.length;
+      const n = pts.length, seen = n > 2 ? this.groundUnder(pts) : null;
       let mx = 0, mz = 0;
       for (const [x, z] of pts) {
         mx += x / n;
@@ -42384,8 +46455,12 @@ var World = class {
           sample((x + x2) / 2, (z + z2) / 2);
         }
       }
-      if (n < 3 || !(hi - lo > 0.35)) return lo;
-      const b = Math.min(hi, lo + 4.5);
+      if (seen) {
+        lo = Math.min(lo, seen.lo);
+        hi = Math.max(hi, seen.hi);
+      }
+      if (n < 3) return lo;
+      const b = hi - lo > 0.35 ? Math.min(hi, lo + 4.5) : lo;
       try {
         const yw = typeof yaw === "number" ? yaw : 0, c = Math.cos(yw), sn = Math.sin(yw);
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -42396,7 +46471,7 @@ var World = class {
           v0 = Math.min(v0, v);
           v1 = Math.max(v1, v);
         }
-        const w2 = u1 - u0, d = v1 - v0, ox = (u0 + u1) / 2, oz = (v0 + v1) / 2, y0 = lo - 0.6, y1 = b - 0.02;
+        const w2 = u1 - u0, d = v1 - v0, ox = (u0 + u1) / 2, oz = (v0 + v1) / 2, y0 = seen.vis - 2.5, y1 = b - 0.02;
         if (w2 > 1 && d > 1 && w2 < 200 && d < 200) push2(acc, "solid", new THREE33.BoxGeometry(w2 + 0.3, y1 - y0, d + 0.3), "#8f8b84", new THREE33.Matrix4().makeRotationY(yw).setPosition(mx, 0, mz), ox, (y0 + y1) / 2, oz);
       } catch {
       }
@@ -42937,6 +47012,10 @@ var World = class {
     for (let i = 0; i < 7; i++) rng8();
     const fill = 0.35 + rng8() * 0.5;
     box9(L, 0.08, Wd, 0, 0.04, 0, "#4d4d52");
+    {
+      const dig = Math.max(0.5, base - this.groundUnder([W22(-L / 2, -Wd / 2), W22(L / 2, -Wd / 2), W22(L / 2, Wd / 2), W22(-L / 2, Wd / 2)]).vis + 1.5);
+      box9(L, dig, Wd, 0, -dig / 2, 0, "#8f8b84");
+    }
     for (let k = 0; k < n; k++) {
       const y = k * FH3;
       if (k > 0) {
@@ -43086,16 +47165,18 @@ var World = class {
     q.rot = rot;
     /* sample the ground all over its footprint: stand it low (so it never hangs in the air on a slope) but not so low that a
        castle on a hill sinks into it; a stone foundation fills whatever gap is left down to the lowest point */
-    let base = 1e9, lowE = 1e9;
+    let base = 1e9, lowE = 1e9, seenLow = 1e9;
     {
       const c0 = Math.cos(rot), s0 = Math.sin(rot), E = [];
       for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
-        const lx = (i / 6 - 0.5) * 2 * ex, lz = (j / 6 - 0.5) * 2 * ez, e = this.elev.at(q.x + lx * c0 + lz * s0, q.z - lx * s0 + lz * c0);
+        const lx = (i / 6 - 0.5) * 2 * ex, lz = (j / 6 - 0.5) * 2 * ez, wx = q.x + lx * c0 + lz * s0, wz = q.z - lx * s0 + lz * c0, e = this.elev.at(wx, wz);
         if (Number.isFinite(e)) E.push(e);
+        const v = this.terrainY(wx, wz);
+        if (Number.isFinite(v) && Number.isFinite(e)) seenLow = Math.min(seenLow, Math.max(v, e - 14));
       }
       E.sort((a, b) => a - b);
       if (E.length) {
-        lowE = E[0];
+        lowE = Math.min(E[0], seenLow);
         base = E[Math.floor(E.length * 0.15)];
       } else base = lowE = this.elev.at(q.x, q.z);
     }
@@ -43189,13 +47270,15 @@ var World = class {
         dg.rotation.y = yaw;
         this.group.add(dg);
         t2.meshes.push(dg);
-        const I = lmInterior(IN.k, { ...IN, deck: !!IN.deck2, name: L.name, sub: "WELCOME · EXIT BEHIND YOU" });
         const idx = LANDMARKS.indexOf(L), fy = Math.min(base, gy) - 42 - idx % 5 * 13, Z0 = -2, shf = (qq) => [qq[0], qq[1] + Z0];
-        I.group.position.set(dxw + sn2 * Z0, fy, dzw + c2 * Z0);
-        I.group.rotation.y = yaw;
-        this.group.add(I.group);
-        t2.meshes.push(I.group);
-        const LL = I.L, AL = { walls: LL.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]), spots: LL.spots.map(shf), checkin: [], gate: null, shops: LL.shops.map((S2) => ({ ...S2, stand: shf(S2.stand), clerk: shf(S2.clerk) })), y: fy };
+        /* the inside isn't built until someone walks in: an empty group stands in for it */
+        const roomG = new THREE33.Group();
+        roomG.position.set(dxw + sn2 * Z0, fy, dzw + c2 * Z0);
+        roomG.rotation.y = yaw;
+        roomG.visible = false;
+        this.group.add(roomG);
+        t2.meshes.push(roomG);
+        const AL = { walls: [], spots: [], checkin: [], gate: null, shops: [], y: fy };
         let lmTop = null;
         if (IN.k === "tower" || IN.deck2) {
           let tp = null;
@@ -43221,11 +47304,33 @@ var World = class {
           tile: t2.key,
           name: L.name,
           airport: AL,
-          lmI: I,
+          lmI: null,
           lmTop,
           lmFact: L.fact || "",
-          roomG: I.group,
-          shop: { room: true, x: 0, z: Z0 - LL.D / 2, w: LL.W, d: LL.D, h: LL.H, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: gy + 0.05, doorDir: 0 }
+          roomG,
+          shop: { room: true, x: 0, z: Z0 - 15, w: 20, d: 30, h: 8, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1.6], doorY: gy + 0.05, doorDir: 0 }
+        };
+        poi.lmBuild = () => {
+          poi.lmBuild = null;
+          const opt = { ...IN, deck: !!IN.deck2, name: L.name, sub: "WELCOME · EXIT BEHIND YOU" };
+          let I = null;
+          if (PL_ROOMS[L.id]) try {
+            I = plRoom(L.id, opt);
+            poi.lmPL = true;
+          } catch (e) {
+            console.warn("[overpass] landmark room", L.id, e);
+          }
+          if (!I) I = lmInterior(IN.k, opt);
+          const LL = I.L, sh = poi.shop;
+          AL.walls.push(...LL.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]));
+          AL.spots.push(...LL.spots.map(shf));
+          AL.shops.push(...LL.shops.map((S2) => ({ ...S2, stand: shf(S2.stand), clerk: shf(S2.clerk) })));
+          sh.z = Z0 - LL.D / 2;
+          sh.w = LL.W;
+          sh.d = LL.D;
+          sh.h = LL.H;
+          roomG.add(I.group);
+          poi.lmI = I;
         };
         this.pois.push(poi);
         this.poiKeys.add(key2);
@@ -43276,6 +47381,48 @@ var World = class {
       if (obbOverlap(x, z, yaw, hw + pad, hd + pad, q.x, q.z, q.yaw, q.hw, q.hd)) return true;
     }
     return false;
+  }
+  /* the ground as you SEE it round an outline (it dips toward the water, which the plain heights don't know about):
+     walked every few metres, so a dip halfway along a long wall counts too */
+  groundUnder(P) {
+    let lo = 1e9, hi = -1e9, vis = 1e9, cx = 0, cz = 0;
+    const at = (x, z) => {
+      const e = this.elev.at(x, z);
+      if (!Number.isFinite(e)) return;
+      lo = Math.min(lo, e);
+      hi = Math.max(hi, e);
+      let v = e;
+      try {
+        v = this.terrainY(x, z);
+      } catch {
+      }
+      vis = Math.min(vis, e, Number.isFinite(v) ? Math.max(v, e - 14) : e);
+    };
+    for (let i = 0; i < P.length; i++) {
+      const [ax, az] = P[i], [bx2, bz] = P[(i + 1) % P.length], n = Math.max(1, Math.min(40, Math.ceil(Math.hypot(bx2 - ax, bz - az) / 5)));
+      for (let k = 0; k < n; k++) at(ax + (bx2 - ax) * k / n, az + (bz - az) * k / n);
+      cx += ax / P.length;
+      cz += az / P.length;
+    }
+    at(cx, cz);
+    if (lo > 1e8) lo = hi = vis = 0;
+    return { lo, hi, vis };
+  }
+  /* a rectangle's outline: centre, facing, half sizes */
+  rectPts(x, z, yaw, hw, hd) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
+  }
+  /* a concrete footing under something standing at height y, down past the lowest ground beneath it (nothing if it's snug already) */
+  footing(t2, x, z, yaw, hw, hd, y) {
+    const g = this.groundUnder(this.rectPts(x, z, yaw, hw, hd));
+    if (y - g.vis < 0.04) return;
+    const h = y - g.vis + 1.2, m = new THREE33.Mesh(new THREE33.BoxGeometry(hw * 2, h, hd * 2), this._lmFound || (this._lmFound = new THREE33.MeshStandardMaterial({ color: "#8f8b84", roughness: 0.95 })));
+    m.position.set(x, y - 0.01 - h / 2, z);
+    m.rotation.y = yaw;
+    m.receiveShadow = true;
+    this.group.add(m);
+    t2.meshes.push(m);
   }
   claimAdd(tile, x, z, yaw, hw, hd) {
     (this.claims = this.claims || []).push({ x, z, yaw, hw, hd, r: Math.hypot(hw, hd), tile });
@@ -43343,15 +47490,21 @@ var World = class {
     this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
     const ent = gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
+    const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
+    if (Number.isFinite(eb.min.x)) {
+      const hw = Math.min(40, Math.max(-eb.min.x, eb.max.x)) - 0.05, hd = Math.max(0.2, Math.min(6, eb.max.z) / 2 - 0.05);
+      this.footing(t2, x + sn * hd, z + c * hd, yaw, hw, hd, y + Math.min(0, eb.min.y) + 0.01);
+    }
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
       const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" ? 4.6 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       body.position.set(cx, y + H3 / 2 - 0.2, cz);
       body.rotation.y = yaw;
+      this.footing(t2, cx, cz, yaw, W3 / 2 - 0.02, D / 2 - 0.02, y - 0.18);
       body.castShadow = body.receiveShadow = true;
       this.group.add(body);
       t2.meshes.push(body);
@@ -43375,9 +47528,9 @@ var World = class {
       }
       if (!solid) try {
         const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" ? 5 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
-        const geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3, bevelEnabled: false });
+        const dig = Math.max(0.3, y - this.groundUnder(P).vis + 1.5), geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3 + dig - 0.3, bevelEnabled: false });
         geo4.rotateX(-Math.PI / 2);
-        geo4.translate(0, y - 0.3, 0);
+        geo4.translate(0, y - dig, 0);
         geo4.computeVertexNormals();
         const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
@@ -43503,7 +47656,11 @@ var World = class {
       }
       if (!best) continue;
       const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
-      const ent = terminalEntrance(T3.name);
+      const ent = terminalEntrance(T3.name), eb = new THREE33.Box3().setFromObject(ent);
+      if (Number.isFinite(eb.min.x)) {
+        const hw = Math.min(40, Math.max(-eb.min.x, eb.max.x)) - 0.05, hd = Math.max(0.2, Math.min(10, eb.max.z) / 2 - 0.05);
+        this.footing(t2, x + sn * hd, z + c * hd, yaw, hw, hd, y + Math.min(0, eb.min.y) + 0.01);
+      }
       ent.position.set(x, y, z);
       ent.rotation.y = yaw;
       this.group.add(ent);
@@ -43745,7 +47902,9 @@ var World = class {
     };
     const trailerPolys = [];
     for (const h of homes) {
-      const y = this.elev.at(h.x, h.z) - 0.05, M2 = new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, y, h.z), seed2 = Math.abs(h.id) % 1e5;
+      const gT = this.groundUnder(this.rectPts(h.x, h.z, h.yaw, h.W / 2, h.L / 2)), y = Math.min(gT.hi, gT.lo + 2) - 0.05;
+      if (y - gT.vis > 0.04) push2(acc, "solid", new THREE33.BoxGeometry(h.W - 0.1, y - gT.vis + 1, h.L - 0.1), "#8f8b84", new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, 0, h.z), 0, (y + gT.vis - 1) / 2, 0);
+      const M2 = new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, y, h.z), seed2 = Math.abs(h.id) % 1e5;
       const c = Math.cos(h.yaw), s = Math.sin(h.yaw), poly = [[-h.W / 2, -h.L / 2], [h.W / 2, -h.L / 2], [h.W / 2, h.L / 2], [-h.W / 2, h.L / 2]].map(([a, q]) => [h.x + a * c + q * s, h.z - a * s + q * c]), bb = bbOf(poly);
       this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: y + 3.6, tile: t2.key }, t2);
       trailerPolys.push(poly);
@@ -53616,10 +57775,11 @@ var PhoneOS = class {
   down(x, y) {
     for (let i = this.regions.length - 1; i >= 0; i--) {
       const r = this.regions[i];
-      if (r.drag && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-        this.drag = { r, x0: x, y0: y, x, y, moved: false };
-        return true;
-      }
+      if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
+      /* whatever's on top gets the touch: a button drawn over the map beats the map */
+      if (!r.drag) break;
+      this.drag = { r, x0: x, y0: y, x, y, moved: false };
+      return true;
     }
     return this.tap(x, y);
   }
@@ -53629,7 +57789,7 @@ var PhoneOS = class {
     const dx = x - D.x, dy = y - D.y;
     D.x = x;
     D.y = y;
-    if (Math.hypot(x - D.x0, y - D.y0) > 14) D.moved = true;
+    if (Math.hypot(x - D.x0, y - D.y0) > (this.api.vr && this.api.vr() ? 34 : 14)) D.moved = true;
     if (D.moved) {
       try {
         D.r.drag(dx, dy);
@@ -54997,21 +59157,53 @@ var PhoneOS = class {
       g.fillStyle = "#fff";
       g.fill();
     }
+    for (const d of A.mapDots ? A.mapDots() : []) {
+      const [x, y] = toS(d.lat, d.lon);
+      if (x < X - 20 || x > X + W3 + 20 || y < Y2 - 20 || y > Y2 + H3 + 20) continue;
+      if (d.car) {
+        g.font = `30px ${FONT2}`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText("🚗", x, y);
+        continue;
+      }
+      g.beginPath();
+      g.arc(x, y, 12, 0, 6.283);
+      g.fillStyle = d.col || "#ff8a3d";
+      g.fill();
+      g.strokeStyle = "#fff";
+      g.lineWidth = 4;
+      g.stroke();
+      this.txt(d.name, x, y - 20, 20, "#10131c", 160, "center", 800);
+    }
     {
-      const [x, y] = toS(me.lat, me.lon);
+      /* you: a big blue arrow with a halo. Panned away from yourself? it waits at the edge of the map, pointing to where you are */
+      let [x, y] = toS(me.lat, me.lon), hd2 = me.heading;
+      const pd = 34, off = x < X + pd || x > X + W3 - pd || y < Y2 + pd || y > Y2 + H3 - pd;
+      if (off) {
+        const mx = X + W3 / 2, my = Y2 + H3 / 2, dx = x - mx, dy = y - my, k = Math.min((W3 / 2 - pd) / Math.max(1e-6, Math.abs(dx)), (H3 / 2 - pd) / Math.max(1e-6, Math.abs(dy)));
+        x = mx + dx * k;
+        y = my + dy * k;
+        hd2 = Math.atan2(dx, -dy);
+      }
+      if (!Number.isFinite(hd2)) hd2 = 0;
       g.save();
       g.translate(x, y);
-      g.rotate(me.heading);
       g.beginPath();
-      g.moveTo(0, -16);
-      g.lineTo(11, 12);
-      g.lineTo(0, 6);
-      g.lineTo(-11, 12);
+      g.arc(0, 0, 30, 0, 6.283);
+      g.fillStyle = off ? "rgba(255,255,255,.55)" : "rgba(31,107,255,.22)";
+      g.fill();
+      g.rotate(hd2);
+      g.beginPath();
+      g.moveTo(0, -22);
+      g.lineTo(15, 16);
+      g.lineTo(0, 8);
+      g.lineTo(-15, 16);
       g.closePath();
       g.fillStyle = "#1f6bff";
       g.fill();
       g.strokeStyle = "#fff";
-      g.lineWidth = 3;
+      g.lineWidth = 4;
       g.stroke();
       g.restore();
     }
@@ -55021,17 +59213,18 @@ var PhoneOS = class {
       M2.pin = { lat: latOf(cy2 + py - (Y2 + H3 / 2)), lon: lonOf(cx + px - (X + W3 / 2)) };
     }, (dx, dy) => {
       M2.follow = false;
-      const ncx = cx - dx, ncy = cy2 - dy;
+      const ncx = wx(M2.lon) - dx, ncy = wy(M2.lat) - dy;
       M2.lon = lonOf(ncx);
       M2.lat = latOf(ncy);
     });
-    this.btn(X + W3 - 74, Y2 + 14, 60, 60, "+", () => {
+    /* big enough for a fingertip in VR */
+    this.btn(X + W3 - 92, Y2 + 14, 78, 78, "+", () => {
       M2.z = Math.min(18, M2.z + 1);
-    }, "rgba(20,24,36,.8)", 34);
-    this.btn(X + W3 - 74, Y2 + 84, 60, 60, "−", () => {
+    }, "rgba(20,24,36,.85)", 44);
+    this.btn(X + W3 - 92, Y2 + 106, 78, 78, "−", () => {
       M2.z = Math.max(5, M2.z - 1);
-    }, "rgba(20,24,36,.8)", 34);
-    this.btn(X + 14, Y2 + 14, 60, 60, "◎", () => {
+    }, "rgba(20,24,36,.85)", 44);
+    this.btn(X + 14, Y2 + 14, 78, 78, "◎", () => {
       M2.follow = true;
     }, M2.follow ? "#1f6bff" : "rgba(20,24,36,.8)", 30);
     const gi = A.gps();
@@ -55623,10 +59816,11 @@ var PcOS = class {
     x /= K2;
     for (let i = this.regions.length - 1; i >= 0; i--) {
       const r = this.regions[i];
-      if (r.drag && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-        this.drag = { r, x0: x, y0: y, x, y, moved: false };
-        return true;
-      }
+      if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
+      /* whatever's on top gets the touch: a button drawn over the map beats the map */
+      if (!r.drag) break;
+      this.drag = { r, x0: x, y0: y, x, y, moved: false };
+      return true;
     }
     for (let i = this.regions.length - 1; i >= 0; i--) {
       const r = this.regions[i];
@@ -63518,7 +67712,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.21a";
+var GAME_VER = "2026.12.22a";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -64609,7 +68803,10 @@ function clearPedestrians() {
 }
 function updatePedestrians(dt) {
   if (pedestriansFailed || mode !== "world" || paused || W2.spawning || W2.sink || player.fly || ride?.riding) return;
-  if (!tileReadyAt(player.x, player.z)) return;
+  {
+    const at = footCentre() || player;
+    if (!tileReadyAt(at.x, at.z)) return;
+  }
   try {
     if (W2.mirror) {
       pedestrians.mirror(W2.mirrorPeds || [], dt, footCentre() || player);
@@ -65911,7 +70108,7 @@ function updateTraffic(dt) {
   W2.stillT = !foot && Math.abs(player.speed || 0) < 0.4 ? (W2.stillT || 0) + dt : 0;
   W2.trafficSpawn -= dt;
   if (W2.mirror) return;
-  if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt(player.x, player.z)) {
+  if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt((footCentre() || player).x, (footCentre() || player).z)) {
     W2.trafficSpawn = 0.7;
     const C2 = shareCentres();
     spawnTraffic(pl, C2[Math.floor(Math.random() * C2.length)], Math.min(2, C2.length));
@@ -73107,7 +77304,7 @@ function renderSettings() {
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("hmirror", "Working bedroom mirror (the one over the dresser in your houses · off runs faster)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("refl", "Reflections on cars (Pretty graphics)", [["live", "Live: reflects the world"], ["static", "Static (faster)"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("bldDist", "Distant buildings", [["auto", "Unrender far ones when the frame rate dips"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("balloons", "Balloons to pop floating around the world (off runs smoother)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("hmirror", "Working bedroom mirror (the one over the dresser in your houses · off runs faster)") + tog("openRide", "Let friends hop in as passengers without asking (multiplayer)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("refl", "Reflections on cars (Pretty graphics)", [["live", "Live: reflects the world"], ["static", "Static (faster)"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("bldDist", "Distant buildings", [["auto", "Unrender far ones when the frame rate dips"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("balloons", "Balloons to pop floating around the world (off runs smoother)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -77517,8 +81714,9 @@ function radioNetStep(dt) {
     const c = radio.cur && !radio.cur.shared ? radio.cur : null, sig = c ? String(c.id) : "";
     if (sig !== radNetSig || (radNetT -= dt) <= 0) {
       radNetSig = sig;
-      radNetT = 5;
-      const m = c ? { k: "rad", w: "on", u: c.url, text: c.name, s: String(c.id) } : { k: "rad", w: "off" };
+      radNetT = 2;
+      const lag = c ? streamLag(radio.audio) : null;
+      const m = c ? { k: "rad", w: "on", u: c.url, text: c.name, s: String(c.id), j: lag == null ? "" : lag.toFixed(2) } : { k: "rad", w: "off" };
       for (const id of net.players.keys()) try {
         net.sendTo(id, m);
       } catch {
@@ -77527,13 +81725,30 @@ function radioNetStep(dt) {
     if (radio.cur && radio.cur.shared) radio.stop();
   } else {
     const r = remoteRadio.get(ride.riding.id), want = r && r.u && now - r.t < 2e4 ? r : null;
-    if (want && (!radio.cur || radio.cur.url !== want.u)) radio.play({ id: want.s || want.u, name: want.n || "Radio", url: want.u, place: "", tags: [], geo: false, shared: true });
-    else if (!want && radio.cur) radio.stop();
+    const retry = want && radio.cur && radio.status === "error" && now > (W2.radRetry || 0);
+    if (want && (!radio.cur || radio.cur.url !== want.u || !radio.cur.shared || retry)) {
+      W2.radRetry = now + 5e3;
+      radio.play({ id: want.s || want.u, name: want.n || "Radio", url: want.u, place: "", tags: [], geo: false, shared: true });
+    } else if (!want && radio.cur) radio.stop();
+    else if (want && (W2.radSyncT = (W2.radSyncT || 0) - dt) <= 0) {
+      W2.radSyncT = 0.5;
+      const stuck = streamSync(radio.audio, want.lag);
+      /* further behind than this phone can make up: ask the driver's radio to wait for us */
+      if (stuck > 0.6 && now > (W2.radAsk || 0)) {
+        W2.radAsk = now + 15e3;
+        try {
+          net.sendTo(ride.riding.id, { k: "radl", j: (streamLag(radio.audio) || 0).toFixed(2) });
+        } catch {
+        }
+      }
+    }
   }
   let best = null, bd = 22;
   for (const [id, r] of W2.remotes) {
     const rr3 = remoteRadio.get(id);
     if (!rr3 || !rr3.u || now - rr3.t > 2e4 || ride?.riding && ride.riding.id === id || !r.car || net.players.get(id)?.rd) continue;
+    /* the same station as the one I'm already hearing in my own car: no second copy on top of it */
+    if (radio.cur && radio.cur.url === rr3.u && !foot) continue;
     const me = foot || player, d = Math.hypot(r.car.x - me.x, r.car.z - me.z);
     if (d < bd) {
       bd = d;
@@ -77542,7 +81757,7 @@ function radioNetStep(dt) {
   }
   if (best) {
     if (!radNear) {
-      radNear = new Audio2();
+      radNear = streamClock(document.createElement("audio"));
       radNear.preload = "none";
     }
     if (radNearU !== best.u) {
@@ -77558,6 +81773,10 @@ function radioNetStep(dt) {
     const k = Math.pow(1 - bd / 22, 2), mine = radio.cur && !foot ? 0.45 : 1;
     try {
       radNear.volume = Math.max(0, Math.min(1, (radio.vol ?? 0.7) * 0.55 * k * mine));
+      if ((W2.radNearT = (W2.radNearT || 0) - dt) <= 0) {
+        W2.radNearT = 0.5;
+        streamSync(radNear, best.lag);
+      }
     } catch {
     }
   } else if (radNearU) {
@@ -77572,7 +81791,16 @@ function radioNetStep(dt) {
 }
 function radioNetMsg(from, m) {
   if (m.k === "rad") {
-    remoteRadio.set(from, { u: m.w === "on" ? m.u : "", n: m.text || "", s: m.s || "", t: performance.now() });
+    remoteRadio.set(from, { u: m.w === "on" ? m.u : "", n: m.text || "", s: m.s || "", lag: m.j ? parseFloat(m.j) : NaN, t: performance.now() });
+    return;
+  }
+  if (m.k === "radl" && radio && radio.cur) {
+    const pl = net.players.get(from), L = streamLag(radio.audio), d = parseFloat(m.j) - L;
+    if (pl && pl.rd === net.myId && L != null && d > 0.4 && d < 12 && performance.now() > (W2.radWait || 0)) {
+      W2.radWait = performance.now() + 12e3;
+      streamHold(radio.audio, d);
+      radNetT = Math.min(15, d) + 0.6;
+    }
     return;
   }
   if (m.k === "radc" && radio) {
@@ -80648,6 +84876,11 @@ function roomTo(p, inside) {
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
     const [x, z] = shopW(p, sh.doorIn[0] - ox * 0.5, sh.doorIn[1] - oz * 0.5);
+    if (p.lmBuild) try {
+      p.lmBuild();
+    } catch (e) {
+      console.warn("[overpass] landmark inside", p.lm, e);
+    }
     foot.room = p;
     foot.x = x;
     foot.z = z;
@@ -80678,7 +84911,8 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && p.kind === "den") {
-  } else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
+  } else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
+  else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
   else if (inside && p.kind === "mall" && p.arcade) hudMsg(`🕹️ ${String(p.name || "ARCADE").toUpperCase()} · WALK UP TO A CABINET, THE CLAW MACHINE OR THE SNACK BAR`, 3e3);
   else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
   else if (inside && p.kind === "mall" && p.dispo) hudMsg(`🍃 ${String(p.name || "DISPENSARY").toUpperCase()} · FLOWER, HASH, VAPES, EDIBLES · WALK UP TO A COUNTER`, 3e3);
@@ -88289,6 +92523,13 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && data.m.k === "prk") {
+    try {
+      ghostMsg(data.from, data.m.j);
+    } catch {
+    }
+    return;
+  }
   if (type === "ride" && data && data.m && data.m.k === "golf") {
     try {
       golfRemoteMsg(data.from, data.m.j);
@@ -88386,7 +92627,7 @@ net.onEvent = (type, data) => {
     }
     return;
   }
-  if (type === "ride" && data && data.m && (data.m.k === "rad" || data.m.k === "radc")) {
+  if (type === "ride" && data && data.m && (data.m.k === "rad" || data.m.k === "radc" || data.m.k === "radl")) {
     try {
       radioNetMsg(data.from, data.m);
     } catch {
@@ -88461,6 +92702,143 @@ function updateMpBadge() {
   if (net.active) b.textContent = `${net.role === "host" ? "HOST" : "GUEST"} · ${net.code} · ${net.count} online`;
 }
 BS("83 ride-along");
+/* a copy of a car's body to leave standing where it was parked (no driver, passengers, name tag or lights) */
+function carGhost(src) {
+  const drv = src.userData.drv && src.userData.drv.g, dst = new THREE76.Group();
+  const cp = (a, b) => {
+    for (const ch of a.children) {
+      if (!ch.visible || ch === drv || ch.isSprite || ch.isLight || ch.isCamera || ch.isSkinnedMesh || ch.isInstancedMesh || ch.userData.cockpit && !ch.userData.weapon) continue;
+      let n;
+      if (ch.isMesh) {
+        n = new THREE76.Mesh(ch.geometry, ch.material);
+        n.castShadow = ch.castShadow;
+      } else n = new THREE76.Group();
+      n.position.copy(ch.position);
+      n.quaternion.copy(ch.quaternion);
+      n.scale.copy(ch.scale);
+      if (!ch.matrixAutoUpdate) ch.matrix.decompose(n.position, n.quaternion, n.scale);
+      b.add(n);
+      cp(ch, n);
+    }
+  };
+  cp(src, dst);
+  dst.name = "parked-car";
+  return dst;
+}
+/* parked copies: "me" while I'm riding with somebody, and one for each friend who's a passenger */
+var ghostCars = /* @__PURE__ */ new Map();
+function ghostDrop(id) {
+  const g = ghostCars.get(id);
+  if (g) scene.remove(g.g);
+  ghostCars.delete(id);
+}
+function ghostPut(id, mesh, x, y, z, yaw) {
+  let g = ghostCars.get(id);
+  if (!g) {
+    g = { g: carGhost(mesh) };
+    ghostCars.set(id, g);
+    scene.add(g.g);
+  }
+  g.t = performance.now();
+  g.g.position.set(x, y, z);
+  g.g.rotation.set(0, yaw, 0);
+}
+function ghostSend() {
+  const H3 = ride && ride.home;
+  if (!net.active) return;
+  let j = "0";
+  if (H3) {
+    const [la, lo] = world.unproj(H3.x, H3.z);
+    j = JSON.stringify([+la.toFixed(6), +lo.toFixed(6), +H3.yaw.toFixed(2)]);
+  }
+  for (const id of net.players.keys()) try {
+    net.sendTo(id, { k: "prk", j });
+  } catch {
+  }
+}
+function rideParked(H3) {
+  if (!H3) ghostDrop("me");
+  else ghostPut("me", player.mesh, player.mesh.position.x, player.mesh.position.y, player.mesh.position.z, H3.yaw);
+  W2.prkT = 0;
+}
+function ghostMsg(from, j) {
+  const r = W2.remotes.get(from);
+  if (j === "0" || !j) return ghostDrop(from);
+  if (!r || !r.car) return;
+  let a;
+  try {
+    a = JSON.parse(j);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(a) || a.length < 3 || !a.every(Number.isFinite)) return;
+  const [x, z] = projLL(a[0], a[1]);
+  ghostPut(from, r.car.mesh, x, groundAt(x, z, null), z, a[2]);
+}
+function ghostCarStep(dt) {
+  if (!ghostCars.size && !(ride && ride.riding)) return;
+  const now = performance.now();
+  for (const [id, g] of ghostCars) {
+    if (id === "me") {
+      if (!ride.riding) ghostDrop(id);
+      continue;
+    }
+    const pl = net.players.get(id);
+    if (!net.active || mode !== "world" || !pl || now - g.t > 12e3) {
+      ghostDrop(id);
+      continue;
+    }
+    /* never two of the same car: the copy only shows while they're riding with someone */
+    g.g.visible = !!pl.rd;
+  }
+  if (ride.riding && (W2.prkT = (W2.prkT || 0) - dt) <= 0) {
+    W2.prkT = 3;
+    ghostSend();
+  }
+}
+/* step out of a friend's car on foot, right beside it; my own car goes back to exactly where I left it. Returns how far that is */
+function rideGetOut(L, H3) {
+  player.fly = null;
+  player.place(H3.x, H3.z, H3.yaw, H3.y);
+  player.pitch = player.roll = 0;
+  player.vx = player.vz = 0;
+  player.sync(0);
+  ghostDrop("me");
+  if (net.active) for (const id of net.players.keys()) try {
+    net.sendTo(id, { k: "prk", j: "0" });
+  } catch {
+  }
+  const c = Math.cos(L.yaw), sn = Math.sin(L.yaw), ok = (x, z) => !world.collide(x, z, 0.4, L.y || 0) && !world.inWater(x, z);
+  let spot = null;
+  for (const [a, b] of [[-2.1, 0], [2.1, 0], [-2.1, -2.5], [2.1, -2.5], [0, -4.2], [0, 4.2], [-5, 0], [5, 0]]) {
+    const x = L.x + c * a + sn * b, z = L.z - sn * a + c * b;
+    if (ok(x, z)) {
+      spot = [x, z];
+      break;
+    }
+  }
+  if (!spot) {
+    /* out on the water or wedged in somewhere: the nearest road */
+    const rp = world.nearestRoadPoint(L.x, L.z, 400);
+    if (rp) spot = [rp.x, rp.z];
+  }
+  if (!spot) return 0;
+  footStartAt(spot[0], spot[1], L.yaw);
+  const gy = world.groundY(spot[0], spot[1], (L.y || 0) + 0.7);
+  if (Number.isFinite(gy)) foot.y = gy;
+  W2.snapCam = true;
+  try {
+    Audio2.door(true);
+  } catch {
+  }
+  setTimeout(() => {
+    try {
+      Audio2.door(false);
+    } catch {
+    }
+  }, 600);
+  return Math.hypot(H3.x - spot[0], H3.z - spot[1]);
+}
 ride = createRide({
   beforeEnter: () => {
     try {
@@ -88487,6 +92865,10 @@ ride = createRide({
   place: (x, z, yaw) => placeW(x, z, yaw),
   myColor: () => PAINTS[S.paint].color,
   myDriver: () => myDriver.look,
+  openSeat: () => S.openRide === true,
+  me: () => foot || player,
+  leaveCar: (L, H3, back) => rideGetOut(L, H3, back),
+  parked: (H3) => rideParked(H3),
   seatsFor: (id) => id === net.myId ? myDriver.pseat : (net.driverFor(id) || {}).pseat || null,
   partsFor: (id) => id === "me" ? myParts : partsFor(id),
   hudVisible: () => !$("#hud").hidden,
@@ -89672,7 +94054,7 @@ function renderMpTab() {
   const list = [`<div>${avatarHtml(S.avatar, S.name || "Driver", PAINTS[S.paint].color, 28)}<span>${escapeHtml(S.name || "Driver")} (you)</span><small>${net.role}</small></div>`];
   for (const [id, p] of net.players) list.push(`<div>${avatarHtml(p.av && /^data:image\/(jpeg|png|webp);base64,/.test(p.av) ? p.av : null, p.name, p.color, 28)}<span>${escapeHtml(p.name)}</span>${p.lat != null ? `<button class="ghost sm" data-goto="${id}">Go to</button>${ride ? ride.panelRow(id) : ""}` : "<small>connecting</small>"}</div>`);
   el.innerHTML = `<h3>${net.role === "host" ? "Hosting" : "Connected"}</h3><p class="sub">Session code — share it with friends:</p><div class="bigcode">${net.code}</div>
-    <div class="mp-list">${list.join("")}</div><button class="ghost" id="pmLeave">Leave session</button><p class="note">STUN-only connections: if a friend can't connect, one of you may be on a strict NAT (mobile hotspot or office network).</p>`;
+    <div class="mp-list">${list.join("")}</div><button class="ghost" id="pmOpen" aria-pressed="${!!S.openRide}">${S.openRide ? "🚪 Passengers: hop straight in" : "🙋 Passengers: ask me first"} · tap to change</button><button class="ghost" id="pmLeave">Leave session</button><p class="note">STUN-only connections: if a friend can't connect, one of you may be on a strict NAT (mobile hotspot or office network).</p>`;
   el.querySelectorAll("[data-goto]").forEach((b) => b.onclick = () => {
     const p = net.players.get(b.dataset.goto);
     if (p) teleport(p.lat, p.lon, p.name, true);
@@ -89701,6 +94083,15 @@ function renderMpTab() {
     resume();
     ride.exit();
   });
+  $("#pmOpen").onclick = () => {
+    S.openRide = !S.openRide;
+    try {
+      saveSettings();
+    } catch {
+    }
+    toast(S.openRide ? "Friends can hop straight into your car" : "Friends have to ask before they ride with you");
+    renderMpTab();
+  };
   $("#pmLeave").onclick = () => {
     net.leave();
     toast("Left the session");
@@ -90796,6 +95187,7 @@ function frame(now) {
       }
     }
     try {
+      ghostCarStep(dt);
       radioNetStep(dt);
     } catch (e) {
       if (!W2.rnErr) {
@@ -90931,6 +95323,9 @@ function frame(now) {
             endDive(true);
             toast("The dive went wrong, so you surfaced. Please report this.", 3e3);
           }
+        } else if (foot && !loaded) {
+          /* parked so far away that its streets aren't even loaded: it just waits there */
+          player.vx = player.vz = player.vy = 0;
         } else if (player.fly) flyStep(dt);
         else {
           if (W2.wreck > 1e5) Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
@@ -92384,8 +96779,9 @@ function golfBuild(W, t2, key2, name, P) {
   const corners = [[-hv, -hu], [hv, -hu], [hv, hu], [-hv, hu]].map(([x, z]) => cw(x, z));
   let y = -1e9;
   for (const [x, z] of [...corners, ctr]) y = Math.max(y, W.elev.at(x, z));
+  const dig = W.groundUnder ? Math.max(1.6, y - W.groundUnder(corners).vis + 1.5) : 1.6;
   const A = Acc(), PW = Wx + 1.2, PD = Lz + 1.6;
-  box2(A, "solid", PW, 1.6, PD, 0, -0.75, 0, "#b9b2a0");
+  box2(A, "solid", PW, dig, PD, 0, 0.05 - dig / 2, 0, "#b9b2a0");
   box2(A, "solid", PW + 0.02, 0.02, PD + 0.02, 0, 0.04, 0, "#d8d0bc");
   const ab = (H, s0, s1, t0, t1, y0, y1, col3, m = "solid") => {
     const [xa, za] = golfLocal(H, s0, t0), [xb, zb] = golfLocal(H, s1, t1);
@@ -93516,6 +97912,14 @@ var phoneApi = {
       }
       renderSettings();
     } },
+    { name: "Passengers", value: S.openRide ? "Hop straight in" : "Ask me first", btn: S.openRide ? "Ask first" : "Let them in", fn: () => {
+      S.openRide = !S.openRide;
+      try {
+        saveSettings();
+      } catch {
+      }
+      renderSettings();
+    } },
     ...vr.presenting ? [
       { name: "VR draw distance", value: S.units === "kmh" ? `${S.vrDist} m` : `${Math.round(S.vrDist * 3.281 / 10) * 10} ft`, btn: "Change", fn: () => {
         const L = [300, 450, 600, 700, 850, 1e3, 1200, 1400];
@@ -93752,8 +98156,34 @@ var phoneApi = {
   },
   myLatLon: () => {
     if (mode !== "world") return null;
-    const [lat, lon] = world.unproj(player.x, player.z), [la2, lo2] = world.unproj(player.x + Math.sin(player.yaw) * 10, player.z + Math.cos(player.yaw) * 10);
+    /* where YOU are (on foot, not the parked car) and which way you're looking */
+    let { x, z, yaw } = foot ? { x: foot.x, z: foot.z, yaw: foot.body ?? foot.yaw } : player;
+    if (foot && foot.room) {
+      x = foot.room.x;
+      z = foot.room.z;
+    }
+    if (foot && vr.presenting) try {
+      camera.getWorldDirection(_mapDir);
+      yaw = Math.atan2(_mapDir.x, _mapDir.z);
+    } catch {
+    }
+    const [lat, lon] = world.unproj(x, z), [la2, lo2] = world.unproj(x + Math.sin(yaw) * 10, z + Math.cos(yaw) * 10);
     return { lat, lon, heading: Math.atan2((lo2 - lon) * Math.cos(lat * Math.PI / 180), la2 - lat) };
+  },
+  /* your parked car (when you're out of it) and your friends, for the phone's map */
+  mapDots: () => {
+    const out = [];
+    if (mode !== "world") return out;
+    const oc = ownCar || (foot ? player : null);
+    if (oc) {
+      const [lat, lon] = world.unproj(oc.x, oc.z);
+      out.push({ lat, lon, car: true });
+    }
+    if (net.active) for (const [id, pl] of net.players) {
+      const f = friendSpot(id, pl);
+      if (f && Number.isFinite(f.lat)) out.push({ lat: f.lat, lon: f.lon, name: pl.name || "Friend", col: pl.color });
+    }
+    return out;
   },
   routeLL: () => {
     if (!gps.active || !gps.pts || gps.pts.length < 2) return null;
@@ -93800,6 +98230,7 @@ try {
 } catch (e) {
   console.warn("[overpass] casino app:", e);
 }
+var _mapDir = new THREE76.Vector3();
 var phoneOS = (() => {
   try {
     return new PhoneOS(phoneApi);
@@ -96026,10 +100457,141 @@ function airAct() {
 /* the things to do inside landmarks */
 var LM_FLAVORS = ["Wavy Gravy", "Holy Cannoli", "Fossil Fuel", "Rainforest Crunch", "Economic Crunch", "Dastardly Mash", "Bovinity Divinity", "Tuskegee Chunk", "Cool Britannia", "Peanuts! Popcorn!", "White Russian", "Oatmeal Cookie Chunk", "Makin' Whoopie Pie", "Sugar Plum", "Turtle Soup"];
 var LM_LABELS = ["A spoon, probably royal", "A very old shoe", "The crown jewels (replica, sorry)", "A coin from 1410", "Somebody's helmet", "A letter nobody could read", "The first ever souvenir", "A suspiciously modern phone charger", "A dragon scale (allegedly)"];
+/* what a landmark has to say about itself: a card on screen, or a plaque floating in front of you in VR */
+var lmCardN = null;
+function lmCard(text, ms) {
+  if (lmCardN) lmCardN();
+  let off = null;
+  if (vr.presenting) {
+    const cv = document.createElement("canvas"), x = cv.getContext("2d");
+    cv.width = 1024;
+    cv.height = 420;
+    let px = 54, lines = [];
+    for (; px > 26; px -= 4) {
+      x.font = `700 ${px}px Satoshi, Arial, sans-serif`;
+      lines = [];
+      let ln = "";
+      for (const w2 of text.split(" ")) {
+        if (x.measureText(ln + " " + w2).width > 920 && ln) {
+          lines.push(ln);
+          ln = w2;
+        } else ln = ln ? ln + " " + w2 : w2;
+      }
+      lines.push(ln);
+      if (lines.length * px * 1.25 < 360) break;
+    }
+    x.fillStyle = "rgba(20,24,34,.92)";
+    x.fillRect(0, 0, 1024, 420);
+    x.fillStyle = "#e8b04a";
+    x.fillRect(0, 410, 1024, 10);
+    x.fillStyle = "#ffffff";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    lines.forEach((l, i) => x.fillText(l, 512, 205 + (i - (lines.length - 1) / 2) * px * 1.25));
+    const tex4 = new THREE76.CanvasTexture(cv);
+    tex4.colorSpace = THREE76.SRGBColorSpace;
+    const m = new THREE76.Mesh(new THREE76.PlaneGeometry(1.5, 0.615), new THREE76.MeshBasicMaterial({ map: tex4, transparent: true, depthTest: false, toneMapped: false }));
+    m.renderOrder = 60;
+    const at = camera.getWorldPosition(new THREE76.Vector3()), d = camera.getWorldDirection(new THREE76.Vector3()), h = Math.hypot(d.x, d.z) || 1;
+    m.position.set(at.x + d.x / h * 1.7, at.y - 0.12, at.z + d.z / h * 1.7);
+    m.rotation.y = Math.atan2(-d.x, -d.z);
+    scene.add(m);
+    off = () => {
+      scene.remove(m);
+      tex4.dispose();
+      m.geometry.dispose();
+      m.material.dispose();
+    };
+  } else {
+    const el = document.createElement("div");
+    el.textContent = text;
+    el.style.cssText = "position:fixed;left:50%;top:max(84px,14vh);transform:translateX(-50%);width:max-content;max-width:min(560px,78vw);padding:11px 17px;border-radius:14px;background:rgba(20,24,34,.88);border-bottom:3px solid #e8b04a;color:#fff;font:700 15px/1.4 Satoshi,Arial,sans-serif;text-align:center;pointer-events:none;z-index:31";
+    document.body.appendChild(el);
+    off = () => el.remove();
+  }
+  const T = setTimeout(() => lmCardN && lmCardN(), ms);
+  lmCardN = () => {
+    clearTimeout(T);
+    lmCardN = null;
+    off();
+  };
+}
+/* a way through a landmark's room that goes round the pews, pillars and walls (for the visitors) */
+function lmWay(p, from, to) {
+  const sh = p.shop, W3 = sh.w, D = sh.d, g = 0.5, nx = Math.ceil(W3 / g), nz = Math.ceil(D / g), z0 = sh.z + D / 2;
+  let B = p.lmGrid;
+  if (!B) {
+    B = p.lmGrid = new Uint8Array(nx * nz);
+    for (const [wx, wz, ww, wd] of sh.walls) for (let j = Math.max(0, Math.floor((z0 - wz - wd / 2 - 0.3) / g)); j < nz && j * g < z0 - wz + wd / 2 + 0.3; j++) for (let i = Math.max(0, Math.floor((wx - ww / 2 - 0.3 + W3 / 2) / g)); i < nx && i * g < wx + ww / 2 + 0.3 + W3 / 2; i++) {
+      if (Math.abs((i + 0.5) * g - W3 / 2 - wx) < ww / 2 + 0.3 && Math.abs(z0 - (j + 0.5) * g - wz) < wd / 2 + 0.3) B[j * nx + i] = 1;
+    }
+  }
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), cell = (q) => {
+    const dx = q[0] - p.x, dz = q[1] - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return [Math.max(0, Math.min(nx - 1, Math.floor((lx + W3 / 2) / g))), Math.max(0, Math.min(nz - 1, Math.floor((z0 - lz) / g)))];
+  }, [ai, aj] = cell(to), [bi, bj] = cell(from), S2 = aj * nx + ai, E = bj * nx + bi;
+  const prev = new Int32Array(nx * nz).fill(-1), Q2 = [S2];
+  prev[S2] = S2;
+  for (let h = 0; h < Q2.length && prev[E] < 0; h++) {
+    const k = Q2[h], i = k % nx, j = k / nx | 0;
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + u, b = j + v, n = b * nx + a;
+      if (a < 0 || b < 0 || a >= nx || b >= nz || prev[n] >= 0 || B[n] && n !== E) continue;
+      prev[n] = k;
+      Q2.push(n);
+    }
+  }
+  if (prev[E] < 0) return null;
+  const pts = [];
+  let k = E, dir = 0;
+  while (k !== S2) {
+    const n = prev[k], d = n - k;
+    if (d !== dir && k !== E) pts.push(k);
+    dir = d;
+    k = n;
+  }
+  return pts.map((q) => airW(p, [(q % nx + 0.5) * g - W3 / 2, z0 - ((q / nx | 0) + 0.5) * g]));
+}
 function lmAct(p, a) {
   const say = (t2, ms = 2600) => hudMsg(t2, ms), A2 = Audio2, now = performance.now();
   if (a.cd && now < a.cd) return say("⏳ GIVE IT A MINUTE");
   switch (a.act) {
+    case "look":
+      lmCard(a.msg, Math.min(1e4, 2600 + a.msg.length * 52));
+      if (now > (a.sq || 0)) try {
+        a.sq = now + 2500;
+        if (a.chime != null) for (let i = 0; i < (a.song ? 6 : 1); i++) setTimeout(() => {
+          try {
+            A2.chime(a.chime + [0, 5, 7, 12, 7, 0][i]);
+          } catch {
+          }
+        }, i * 420);
+        if (a.thud) A2.thud(a.thud);
+      } catch {
+      }
+      if (a.gold && now > (a.gq || 0)) {
+        a.gq = now + 12e4;
+        W2.score = (W2.score || 0) + a.gold;
+      }
+      /* secret doors, trapdoors, drains */
+      if (a.warp) fadeSwap(() => {
+        if (!foot || foot.room !== p) return;
+        const [x, z] = shopW(p, a.warp[0], a.warp[1] - 2);
+        foot.x = x;
+        foot.z = z;
+        foot.y = p.shop.y;
+        foot.sp = 0;
+        W2.snapCam = true;
+      });
+      break;
+    case "hejnal":
+      a.cd = now + 2e4;
+      try {
+        A2.hejnal(1);
+      } catch {
+      }
+      lmCard("🎺 HEJNAŁ MARIACKI · HE STOPS MID-NOTE, WHERE THE ARROW IS SAID TO HAVE HIT THE FIRST TRUMPETER", 7e3);
+      break;
     case "candle": {
       try {
         const m = new THREE76.Mesh(new THREE76.BoxGeometry(0.08, 0.16, 0.08), new THREE76.MeshBasicMaterial({ color: "#ffd66b", toneMapped: false }));
@@ -96562,6 +101124,7 @@ function airRoute(p, A, n) {
     const gx = Math.random() < 0.5 ? -4 : 4;
     n.path.push(airW(p, [gx, sec + 1.5]), airW(p, [gx, sec - 1.5]));
   }
+  if (p.lmPL) n.path.push(...lmWay(p, [n.x, n.z], [tx2, tz]) || []);
   n.path.push([tx2, tz]);
   n.wait = 6 + Math.random() * 20;
   n.gone = Math.random() < 0.15;
@@ -97043,7 +101606,7 @@ function askRideFrom(id) {
     hudMsg(`STILL WAITING FOR ${String(nm).toUpperCase()} TO SAY YES…`, 1600);
     return true;
   }
-  if (ride.request(id)) hudMsg(`🚗 ASKED ${String(nm).toUpperCase()} FOR A RIDE · WAIT FOR THEM TO SAY YES`, 2400);
+  if (ride.request(id)) hudMsg(`🚗 ASKED ${String(nm).toUpperCase()} FOR A RIDE`, 1800);
   return true;
 }
 var heartTexC = null;
@@ -99810,6 +104373,10 @@ function roomVisStep(dt) {
   for (const p of world.pois || []) {
     const g = p.roomG;
     if (!g) continue;
+    if (p.lmBuild && foot && foot.room === p) try {
+      p.lmBuild();
+    } catch {
+    }
     const vis = !!(foot && (foot.room === p || !foot.room && Math.abs(p.x - px) < 70 && Math.abs(p.z - pz) < 70));
     g.userData.lodHide = !vis;
     if (g.visible !== vis) g.visible = vis;
