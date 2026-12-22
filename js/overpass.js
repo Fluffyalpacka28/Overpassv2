@@ -4572,37 +4572,250 @@ function cleanDriver(v) {
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
   return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...v.hide ? { hide: 1 } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
+var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
+/* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
+   chest, the top is the collar */
 function clothMat(c) {
-  if (c.type !== "flannel" && c.type !== "jersey") return mat3(c.col, { roughness: c.type === "puffer" ? 0.45 : c.type === "blazer" ? 0.7 : 0.85 });
-  const k = "cloth|" + c.id;
+  const k = "cloth3|" + c.id;
   let m = mats5.get(k);
   if (m) return m;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 128;
-  const x = cv.getContext("2d");
+  const N = 256, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const x = cv.getContext("2d"), pat = c.pat || (c.type === "flannel" ? "plaid" : c.type === "jersey" ? "jersey" : c.type === "sweater" ? "knit" : ""), c2 = c.col2 || "#ffffff";
+  let sd = 7;
+  for (const ch of c.id) sd = sd * 31 + ch.charCodeAt(0) & 65535;
+  const R5 = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648;
   x.fillStyle = c.col;
-  x.fillRect(0, 0, 128, 128);
-  if (c.type === "flannel") {
+  x.fillRect(0, 0, N, N);
+  const flower = (px, py, r, col3, mid) => {
+    x.fillStyle = col3;
+    for (let i = 0; i < 5; i++) {
+      x.beginPath();
+      x.ellipse(px + Math.cos(i * 1.257) * r * 0.6, py + Math.sin(i * 1.257) * r * 0.6, r * 0.55, r * 0.38, i * 1.257, 0, 7);
+      x.fill();
+    }
+    x.fillStyle = mid;
+    x.beginPath();
+    x.arc(px, py, r * 0.24, 0, 7);
+    x.fill();
+  };
+  let rep = 1;
+  if (pat === "plaid") {
+    rep = 2;
     x.fillStyle = "rgba(20,20,20,.45)";
-    for (let i = 0; i < 128; i += 32) {
-      x.fillRect(i, 0, 12, 128);
-      x.fillRect(0, i, 128, 12);
+    for (let i = 0; i < N; i += 64) {
+      x.fillRect(i, 0, 24, N);
+      x.fillRect(0, i, N, 24);
     }
-    x.fillStyle = "rgba(255,255,255,.25)";
-    for (let i = 16; i < 128; i += 32) {
-      x.fillRect(i, 0, 3, 128);
-      x.fillRect(0, i, 128, 3);
+    x.fillStyle = "rgba(255,255,255,.28)";
+    for (let i = 36; i < N; i += 64) {
+      x.fillRect(i, 0, 5, N);
+      x.fillRect(0, i, N, 5);
     }
-  } else {
-    x.fillStyle = "#ffffff";
-    x.fillRect(0, 50, 128, 10);
-    x.fillRect(0, 68, 128, 4);
+    x.fillStyle = "rgba(255,210,90,.3)";
+    for (let i = 52; i < N; i += 64) {
+      x.fillRect(i, 0, 3, N);
+      x.fillRect(0, i, N, 3);
+    }
+  } else if (pat === "jersey") {
+    x.fillStyle = c2;
+    x.fillRect(0, 196, N, 14);
+    x.fillRect(0, 216, N, 6);
+    x.font = "900 74px Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.strokeStyle = "rgba(0,0,0,.35)";
+    x.lineWidth = 5;
+    x.save();
+    x.scale(0.55, 1);
+    x.strokeText("23", 128 / 0.55, 118);
+    x.fillText("23", 128 / 0.55, 118);
+    x.restore();
+    for (let i = 0; i < N; i += 6) for (let j = 0; j < N; j += 6) {
+      x.fillStyle = "rgba(0,0,0,.09)";
+      x.fillRect(i, j, 2, 2);
+    }
+  } else if (pat === "stripes") {
+    x.fillStyle = c2;
+    for (let y = 40; y < N; y += 26) x.fillRect(0, y, N, 11);
+  } else if (pat === "pin") {
+    x.fillStyle = "rgba(255,255,255,.22)";
+    for (let i = 0; i < N; i += 16) x.fillRect(i, 0, 2, N);
+  } else if (pat === "hawaii" || pat === "floral") {
+    for (let i = 0; i < 26; i++) {
+      const px = R5() * N, py = R5() * N;
+      x.strokeStyle = pat === "hawaii" ? "#1f7a4a" : "#4a7a3a";
+      x.lineWidth = 3;
+      for (let q = 0; q < 5; q++) {
+        x.beginPath();
+        x.moveTo(px, py);
+        x.quadraticCurveTo(px + Math.cos(q) * 12, py + Math.sin(q) * 12 - 6, px + Math.cos(q * 0.7 + 1) * 24, py + Math.sin(q * 0.7 + 1) * 22);
+        x.stroke();
+      }
+    }
+    const cols = pat === "hawaii" ? ["#ffffff", "#ffd23f", "#ff7a9c", "#ff9a3c"] : ["#ffffff", "#ffd9e4", "#ffe9a8"];
+    for (let i = 0; i < 24; i++) flower(R5() * N, R5() * N, 9 + R5() * 9, cols[i % cols.length], "#d9422b");
+  } else if (pat === "tiedye") {
+    const G4 = ["#ff3b6b", "#ff9a2e", "#ffe53b", "#3fd27a", "#2f8fff", "#8a4bff"];
+    for (let r = 200; r > 0; r -= 3) for (let a = 0; a < 6; a++) {
+      x.strokeStyle = G4[(a + Math.floor(r / 15)) % 6];
+      x.lineWidth = 5;
+      x.globalAlpha = 0.85;
+      x.beginPath();
+      x.arc(128, 110, Math.max(1, r + Math.sin(a * 2 + r * 0.3) * 4), a * 1.047 + r * 0.03, (a + 1.05) * 1.047 + r * 0.03);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+  } else if (pat === "camo") {
+    for (const [q, n] of [["#6b7a4a", 26], ["#3a3f2a", 22], ["#a89a6e", 14]]) {
+      x.fillStyle = q;
+      for (let i = 0; i < n; i++) {
+        const px = R5() * N, py = R5() * N;
+        x.beginPath();
+        for (let a = 0; a < 9; a++) {
+          const r = 9 + R5() * 21, g = a * 0.698;
+          x[a ? "lineTo" : "moveTo"](px + Math.cos(g) * r * 1.4, py + Math.sin(g) * r * 0.8);
+        }
+        x.fill();
+      }
+    }
+  } else if (pat === "band") {
+    x.fillStyle = c2;
+    x.font = "900 30px Impact, Arial, sans-serif";
+    x.textAlign = "center";
+    x.save();
+    x.scale(0.6, 1);
+    x.fillText("OVERPASS", 128 / 0.6, 70);
+    x.fillText("WORLD TOUR", 128 / 0.6, 158);
+    x.restore();
+    x.strokeStyle = c2;
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(104, 132);
+    x.lineTo(124, 84);
+    x.moveTo(152, 132);
+    x.lineTo(132, 84);
+    x.moveTo(128, 130);
+    x.lineTo(128, 122);
+    x.moveTo(128, 112);
+    x.lineTo(128, 105);
+    x.moveTo(128, 97);
+    x.lineTo(128, 91);
+    x.stroke();
+  } else if (pat === "knit" || pat === "xmas") {
+    rep = pat === "knit" ? 2 : 1;
+    if (pat === "xmas") {
+      for (const y of [58, 176]) for (let i = 0; i < N; i += 16) {
+        x.fillStyle = "#ffffff";
+        x.fillRect(i, y + Math.abs(i / 16 % 4 - 2) * 5, 9, 6);
+        x.fillRect(i, y + 28 - Math.abs(i / 16 % 4 - 2) * 5, 9, 6);
+      }
+      for (let k = 0; k < 8; k++) {
+        const px = k * 32 + 16;
+        x.fillStyle = k % 2 ? "#1f8a4a" : "#ffffff";
+        if (k % 2) for (let r = 0; r < 5; r++) x.fillRect(px - 3 - r * 2.4, 108 + r * 9, 6 + r * 4.8, 7);
+        else for (let a = 0; a < 4; a++) {
+          x.save();
+          x.translate(px, 130);
+          x.rotate(a * 0.785);
+          x.fillRect(-13, -2, 26, 4);
+          x.restore();
+        }
+      }
+    }
+    for (let i = 0; i < N; i += 8) for (let j = 0; j < N; j += 8) {
+      x.strokeStyle = "rgba(0,0,0,.2)";
+      x.lineWidth = 2;
+      x.beginPath();
+      x.moveTo(i, j);
+      x.lineTo(i + 4, j + 6);
+      x.lineTo(i + 8, j);
+      x.stroke();
+    }
+    if (pat === "knit") for (let i = 16; i < N; i += 64) {
+      x.fillStyle = "rgba(255,255,255,.16)";
+      for (let j = 0; j < N; j += 22) {
+        x.beginPath();
+        x.ellipse(i + 8, j, 9, 15, j / 22 % 2 ? 0.5 : -0.5, 0, 7);
+        x.fill();
+      }
+    }
+  } else if (pat === "denim") {
+    rep = 2;
+    for (let i = 0; i < 2600; i++) {
+      x.fillStyle = `rgba(${R5() < 0.5 ? "255,255,255" : "0,10,40"},${0.05 + R5() * 0.13})`;
+      x.fillRect(R5() * N, R5() * N, 1 + R5() * 2, 4 + R5() * 12);
+    }
+    const g = x.createLinearGradient(0, 0, N, 0);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(0.5, "rgba(255,255,255,.22)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, N, N);
+    x.fillStyle = "#c8933e";
+    for (let j = 0; j < N; j += 9) {
+      x.fillRect(60, j, 2, 5);
+      x.fillRect(66, j, 2, 5);
+    }
+  } else if (pat === "hivis") {
+    x.fillStyle = "#ff7a1a";
+    x.fillRect(0, 96, N, 48);
+    x.fillRect(0, 186, N, 42);
+    for (const [a, b, w3, h] of [[0, 106, N, 26], [0, 196, N, 22], [72, 0, 20, 106], [164, 0, 20, 106]]) {
+      x.fillStyle = "#dfe6ea";
+      x.fillRect(a, b, w3, h);
+      x.fillStyle = "rgba(120,140,150,.35)";
+      for (let i = 0; i < w3; i += 5) x.fillRect(a + i, b, 1, h);
+    }
+  } else if (pat === "wetsuit") {
+    x.fillStyle = c2;
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.quadraticCurveTo(60, 90, 40, N);
+    x.lineTo(0, N);
+    x.moveTo(N, 0);
+    x.quadraticCurveTo(196, 90, 216, N);
+    x.lineTo(N, N);
+    x.fill();
+    x.font = "900 22px Arial, sans-serif";
+    x.textAlign = "center";
+    x.save();
+    x.scale(0.6, 1);
+    if (c.slot === "top") x.fillText("SWELL", 128 / 0.6, 84);
+    x.restore();
+  }
+  /* creases: soft light and dark folds running down, more of them low down where cloth bunches up */
+  if (pat !== "wetsuit") for (let i = 0; i < 30; i++) {
+    const px = R5() * N, py = R5() * N, w3 = 5 + R5() * 11, h = 30 + R5() * 60, d = R5() < 0.55, q = d ? "0,0,0" : "255,255,255", al = c.type === "puffer" || c.type === "blazer" ? 0.06 : 0.12;
+    for (const ox of [0, px < 40 ? N : px > N - 40 ? -N : null]) {
+      if (ox == null) continue;
+      x.save();
+      x.translate(px + ox, py);
+      x.rotate((R5() - 0.5) * 0.7);
+      x.scale(w3, h);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(${q},${al})`);
+      g.addColorStop(1, `rgba(${q},0)`);
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(0, 0, 1, 0, 7);
+      x.fill();
+      x.restore();
+    }
+  }
+  for (let i = 0; i < N; i += 2) {
+    x.fillStyle = i % 4 ? "rgba(0,0,0,.035)" : "rgba(255,255,255,.03)";
+    x.fillRect(0, i, N, 1);
   }
   const t2 = new THREE12.CanvasTexture(cv);
   t2.colorSpace = THREE12.SRGBColorSpace;
   t2.wrapS = t2.wrapT = THREE12.RepeatWrapping;
-  t2.repeat.set(c.type === "flannel" ? 3 : 1, c.type === "flannel" ? 3 : 1);
-  m = new THREE12.MeshStandardMaterial({ map: t2, roughness: 0.85 });
+  if (t2.repeat) t2.repeat.set(rep, rep);
+  /* the seam of the body is at the front: shift the print round so its middle lands there */
+  if (t2.offset) t2.offset.set(rep === 1 ? 0.5 : 0, 0);
+  t2.anisotropy = 4;
+  const gl2 = { puffer: 0.42, leather: 0.32, rain: 0.25, wetsuit: 0.5, blazer: 0.7 }[c.type] ?? (pat === "wetsuit" ? 0.5 : 0.88);
+  m = new THREE12.MeshStandardMaterial({ map: t2, roughness: gl2 });
   mats5.set(k, m);
   return m;
 }
@@ -4663,7 +4876,39 @@ function shoeGeos(kind) {
       L.push(shoePart(new THREE12.TorusGeometry(0.03, 3e-3, 5, 20, Math.PI), 0, 0.058, 0.06, 1, 1.5, 1, -Math.PI / 2 + 0.2, 0, 0));
       L.push(shoePart(new THREE12.BoxGeometry(0.084, 9e-3, 0.024), 0, 0.077, 3e-3, 1, 1, 1, -0.12, 0, 0));
       A.push(shoePart(new THREE12.BoxGeometry(0.016, 4e-3, 9e-3), 0, 0.082, 3e-3, 1, 1, 1, -0.12, 0, 0));
+    } else if (kind === "flop") {
+      /* bare feet on a foam sole with a Y strap */
+      S2.push(shoePart(shoeSoleBox(0.098, 0.018, 0.272, 0.03), 0, 0, 0.02));
+      U3.push(shoePart(sph(), 0, 0.03, 0.04, 0.041, 0.02, 0.085));
+      U3.push(shoePart(sph(), 0, 0.042, -0.05, 0.036, 0.035, 0.05));
+      U3.push(shoePart(cyl(0.034, 0.037, 0.05), 0, 0.075, -0.045));
+      for (let i = 0; i < 5; i++) U3.push(shoePart(sph(8), -0.03 + i * 0.0155, 0.022, 0.125 - Math.abs(i - 1.2) * 9e-3, 95e-4 - i * 6e-4, 9e-3, 0.016));
+      for (const sx of [-1, 1]) A.push(shoePart(cyl(5e-3, 6e-3, 0.085, 8), sx * 0.022, 0.044, 0.062, 1, 1, 1, Math.PI / 2 - 0.25, sx * -0.52, 0));
+      A.push(shoePart(sph(8), 0, 0.04, 0.1, 6e-3, 0.012, 6e-3));
+    } else if (kind === "boot" || kind === "rain") {
+      const rain = kind === "rain", top2 = rain ? 0.27 : 0.2;
+      S2.push(shoePart(shoeSoleBox(0.104, 0.03, 0.28, 0.06), 0, 4e-3, 0.02));
+      if (!rain) for (let i = 0; i < 6; i++) S2.push(shoePart(new THREE12.BoxGeometry(0.1, 0.012, 0.022), 0, -0.012, -0.095 + i * 0.044));
+      U3.push(shoePart(sph(), 0, 0.044, 0.055, 0.05, 0.043, 0.098));
+      U3.push(shoePart(sph(), 0, 0.056, 0, 0.05, 0.05, 0.085));
+      U3.push(shoePart(sph(), 0, 0.056, -0.06, 0.049, 0.054, 0.053));
+      U3.push(shoePart(cyl(rain ? 0.062 : 0.056, 0.051, top2 - 0.06, 20), 0, 0.06 + (top2 - 0.06) / 2, -0.045));
+      (rain ? A : U3).push(shoePart(new THREE12.TorusGeometry(rain ? 0.061 : 0.055, rain ? 8e-3 : 0.011, 6, 20), 0, top2, -0.045, 1, 1, 1, Math.PI / 2, 0, 0));
+      if (!rain) {
+        for (let i = 0; i < 6; i++) {
+          const y = 0.1 + i * 0.017, z = 0.022 - i * 32e-4;
+          L.push(shoePart(cyl(3e-3, 3e-3, 0.05, 5), 0, y, z - i * 1e-3, 1, 1, 1, 0, 0, Math.PI / 2 + (i % 2 ? 0.3 : -0.3)));
+        }
+        A.push(shoePart(new THREE12.BoxGeometry(0.022, 0.05, 0.01), 0, top2 + 5e-3, -0.103));
+      }
     } else {
+      const hi = kind === "hitop";
+      if (hi) {
+        U3.push(shoePart(cyl(0.05, 0.045, 0.075, 18), 0, 0.128, -0.048));
+        U3.push(shoePart(new THREE12.TorusGeometry(0.049, 9e-3, 6, 18), 0, 0.166, -0.048, 1, 1, 1, Math.PI / 2, 0, 0));
+        for (let i = 0; i < 3; i++) L.push(shoePart(cyl(32e-4, 32e-4, 0.052, 5), 0, 0.116 + i * 0.02, 4e-3 - i * 2e-3, 1, 1, 1, 0, 0, Math.PI / 2));
+        for (const sx of [-1, 1]) A.push(shoePart(cyl(0.014, 0.014, 4e-3, 14), sx * 0.048, 0.125, -0.046, 1, 1, 1, 0, 0, Math.PI / 2));
+      }
       L.push(shoePart(shoeSoleBox(0.1, 9e-3, 0.278, 0.08), 0, -4e-3, 0.02));
       S2.push(shoePart(shoeSoleBox(0.098, 0.024, 0.272, 0.08), 0, 0.012, 0.02));
       U3.push(shoePart(sph(), 0, 0.036, 0.06, 0.047, 0.034, 0.092));
@@ -4708,6 +4953,20 @@ function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null) {
   outer.userData.shoe = g;
   return outer;
 }
+/* the chest takes its bit of the shirt's print from the same place on the cloth as the body behind it, so stripes run straight on */
+function bustGeo(s) {
+  return geo2("bust" + s, () => {
+    const g = new THREE12.SphereGeometry(0.06, 16, 12), P = g.attributes.position, U4 = g.attributes.uv, Y = [0.02, 0, -0.03, -0.1, -0.2, -0.28, -0.38, -0.46, -0.5, -0.52];
+    for (let i = 0; i < P.count; i++) {
+      const x = s * 0.05 + P.getX(i) * 1.05, y = -0.125 + P.getY(i) * 0.85, z = P.getZ(i) * 0.62 + 0.06;
+      let k = 0;
+      while (k < 8 && y < Y[k + 1]) k++;
+      const q = k + Math.max(0, Math.min(1, (Y[k] - y) / (Y[k] - Y[k + 1])));
+      U4.setXY(i, Math.atan2(x, Math.max(0.02, z) / 0.6) / (Math.PI * 2), 1 - q / 9);
+    }
+    return g;
+  });
+}
 var OWN_RIGS = /* @__PURE__ */ new Set();
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
@@ -4718,9 +4977,11 @@ function buildDriver(look, opts = {}) {
     WR.top = { id: "_under", type: "tank", col: "#2f3a4a" };
     WR.bottom = { id: "_under", type: "shorts", col: "#2b3140" };
   }
-  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = opts.undress ? F3 ? mat3("#2f3a4a", { roughness: 0.8 }) : skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
+  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = opts.undress ? F3 ? mat3("#2f3a4a", { roughness: 0.8 }) : skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const outerM = WR.outer ? clothMat(WR.outer) : null;
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress ? skin : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.id === "kc_loafers" ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
+  const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : outerM;
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && WR.shoes.kind === "flop" ? skin : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = mat3(WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
   g.name = "driver";
@@ -4932,8 +5193,121 @@ function buildDriver(look, opts = {}) {
       b.rotation.z = -0.18;
       add2(sphere(0.012), hm, 0.02, 0.137 * hs, -0.01, hairG);
     }
+    if (H3.type === "ballcap") {
+      /* six panels with stitched seams, a button on top, a curved peak and a badge; worn back to front if it's that sort */
+      const cg = new THREE12.Group(), back = H3.back ? -1 : 1, m2 = H3.col2 ? mat3(H3.col2, { roughness: 0.8 }) : hm;
+      cg.rotation.y = H3.back ? Math.PI : 0;
+      cg.position.set(0, 0, back > 0 ? 0 : -8e-3);
+      hairG.add(cg);
+      const dm = add2(geo2("bcD", () => new THREE12.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), hm, 0, 0.034, -4e-3, cg);
+      dm.scale.set(1.07 * hs, 1.12 * hs, 1.15 * hs);
+      const seam = mat3(new THREE12.Color(H3.col).multiplyScalar(0.7).getHexString().replace(/^/, "#"), { roughness: 0.9 });
+      for (let i = 0; i < 3; i++) {
+        const st2 = add2(geo2("bcS", () => new THREE12.TorusGeometry(0.1, 14e-4, 4, 24, Math.PI)), seam, 0, 0.034, -4e-3, cg);
+        st2.rotation.y = i * Math.PI / 3 + Math.PI / 6;
+        st2.scale.set(1.09 * hs, 1.125 * hs, 1.09 * hs);
+      }
+      add2(sphere(9e-3, 10, 8), m2, 0, 0.034 + 0.113 * hs, -4e-3, cg).scale.y = 0.6;
+      const br = add2(geo2("bcB", () => {
+        const g3 = new THREE12.CylinderGeometry(0.082, 0.082, 7e-3, 28, 1, false, -Math.PI / 2, Math.PI), P = g3.attributes.position;
+        for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) - Math.pow(P.getX(i) / 0.082, 2) * 0.02 - Math.max(0, P.getZ(i)) * 0.12);
+        g3.computeVertexNormals();
+        return g3;
+      }), m2, 0, 0.046, 0.078, cg);
+      br.scale.set(1.02, 1, 1.12);
+      if (H3.badge) {
+        const bd = add2(geo2("bcL", () => new THREE12.CylinderGeometry(0.022, 0.022, 4e-3, 20).rotateX(Math.PI / 2)), mat3(H3.badge, { roughness: 0.5 }), 0, 0.09, 0.105 * hs, cg);
+        bd.rotation.x = -0.42;
+      }
+    }
+    if (H3.type === "beanie") {
+      const c = add2(geo2("bnD", () => new THREE12.SphereGeometry(0.1, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55)), clothMat(H3), 0, 0.03, -6e-3, hairG);
+      c.scale.set(1.06 * hs, 1.28 * hs, 1.14 * hs);
+      const f2 = add2(geo2("bnF", () => new THREE12.CylinderGeometry(0.105, 0.107, 0.04, 30, 1)), clothMat(H3), 0, 0.044, -6e-3, hairG);
+      f2.scale.set(1.03 * hs, 1, 1.12 * hs);
+      if (H3.col2) for (let i = 0; i < 9; i++) add2(sphere(0.018, 8, 6), mat3(H3.col2, { roughness: 1 }), Math.sin(i * 2.4) * 0.014, 0.168 * hs + Math.cos(i * 1.7) * 9e-3, Math.cos(i * 2.4) * 0.014 - 6e-3, hairG);
+    }
+    if (H3.type === "tophat") {
+      add2(geo2("thC", () => cyl3(0.099, 0.092, 0.17, 28)), hm, 0, 0.155 * hs, -4e-3, hairG);
+      const b = add2(geo2("thB", () => {
+        const g3 = new THREE12.CylinderGeometry(0.15, 0.15, 8e-3, 32), P = g3.attributes.position;
+        for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + Math.pow(Math.abs(P.getX(i)) / 0.15, 3) * 0.022);
+        g3.computeVertexNormals();
+        return g3;
+      }), hm, 0, 0.072 * hs, -4e-3, hairG);
+      b.scale.z = 1.12;
+      add2(geo2("thR", () => cyl3(0.0945, 0.0935, 0.03, 28)), mat3(H3.col2 || "#8b1e2b", { roughness: 0.4 }), 0, 0.092 * hs, -4e-3, hairG);
+    }
+    if (H3.type === "straw") {
+      const sm = clothMat({ ...H3, pat: "knit" });
+      const c = add2(geo2("stC", () => new THREE12.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), sm, 0, 0.066 * hs, -4e-3, hairG);
+      c.scale.set(1.02, 1.05, 1.1);
+      const b = add2(geo2("stB", () => {
+        const g3 = new THREE12.CylinderGeometry(0.21, 0.215, 7e-3, 40, 1), P = g3.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const a = Math.atan2(P.getZ(i), P.getX(i)), r = Math.hypot(P.getX(i), P.getZ(i));
+          P.setY(i, P.getY(i) - r * 0.09 + (r > 0.1 ? Math.sin(a * 5) * 6e-3 : 0));
+        }
+        g3.computeVertexNormals();
+        return g3;
+      }), sm, 0, 0.076 * hs, -4e-3, hairG);
+      b.scale.z = 1.06;
+      add2(geo2("stR", () => cyl3(0.1, 0.105, 0.022, 28)), mat3(H3.col2 || "#d9422b", { roughness: 0.7 }), 0, 0.085 * hs, -4e-3, hairG).scale.z = 1.08;
+    }
+    if (H3.type === "santa") {
+      const wh = mat3("#fbfaf6", { roughness: 1 });
+      const pts = [[0, 0.06, 0, 0.1], [0, 0.11, -6e-3, 0.088], [8e-3, 0.16, -0.02, 0.066], [0.03, 0.2, -0.045, 0.044], [0.062, 0.205, -0.075, 0.026], [0.088, 0.17, -0.09, 0.016]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0, z0, r0] = pts[i], [x1, y1, z1, r1] = pts[i + 1], A2 = new THREE12.Vector3(x0, y0, z0), B3 = new THREE12.Vector3(x1, y1, z1), D2 = B3.clone().sub(A2), Ln = D2.length();
+        const o = add2(geo2("sn" + i, () => new THREE12.CylinderGeometry(r1, r0, Ln * 1.12, 20)), hm, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, hairG);
+        o.quaternion.setFromUnitVectors(_up, D2.normalize());
+      }
+      const rm = add2(geo2("snR", () => new THREE12.TorusGeometry(0.102, 0.02, 8, 26)), wh, 0, 0.06, -4e-3, hairG);
+      rm.rotation.x = Math.PI / 2;
+      rm.scale.y = 1.08;
+      add2(sphere(0.026, 12, 10), wh, 0.094, 0.15, -0.092, hairG);
+    }
   }
-  if (WR.eyes) {
+  if (WR.eyes && WR.eyes.type !== "shades") {
+    const E2 = WR.eyes, fr = mat3(E2.col, { roughness: 0.25, metalness: E2.metal ? 0.85 : 0.1 }), ln = mat3(E2.col2 || "#22303a", { roughness: 0.06, metalness: 0.3, transparent: true, opacity: E2.op ?? 0.8 });
+    const ring = geo2("eyR", () => new THREE12.TorusGeometry(0.0225, 22e-4, 6, 26)), len = geo2("eyL", () => new THREE12.CylinderGeometry(0.0225, 0.0225, 3e-3, 24).rotateX(Math.PI / 2));
+    if (E2.type === "goggles") {
+      const g3 = geo2("ggB", () => {
+        const q = new THREE12.CylinderGeometry(0.104, 0.104, 0.062, 30, 1, false, -0.92, 1.84);
+        return q;
+      }), F2 = geo2("ggF", () => new THREE12.CylinderGeometry(0.101, 0.101, 0.076, 30, 1, false, -1.02, 2.04));
+      const a = add2(F2, fr, 0, 0.022, 8e-3, hairG), b = add2(g3, mat3(E2.col2 || "#ff8a2a", { roughness: 0.05, metalness: 0.75 }), 0, 0.022, 0.01, hairG);
+      a.scale.set(0.95 * hs, 1, 1);
+      b.scale.set(0.95 * hs, 1, 1);
+      const st2 = add2(geo2("ggS", () => new THREE12.CylinderGeometry(0.103, 0.103, 0.026, 30, 1, true)), mat3(E2.col, { roughness: 0.9, side: THREE12.DoubleSide }), 0, 0.024, -4e-3, hairG);
+      st2.scale.set(0.94 * hs, 1, 1.07 * hs);
+    } else {
+      for (const s of [-1, 1]) {
+        if (E2.type === "heart") {
+          const hg = new THREE12.Group();
+          hg.position.set(s * 0.036, 0.018, 0.1);
+          hairG.add(hg);
+          for (const [m3, k3, z3] of [[fr, 1.22, 0], [ln, 1, 2e-3]]) {
+            for (const q of [-1, 1]) add2(geo2("htC", () => new THREE12.CylinderGeometry(0.0125, 0.0125, 4e-3, 18).rotateX(Math.PI / 2)), m3, q * 9e-3 * k3, 6e-3 * k3, z3, hg).scale.set(k3, k3, 1);
+            const d3 = add2(geo2("htB", () => new THREE12.BoxGeometry(0.0225, 0.0225, 4e-3)), m3, 0, -2e-3 * k3, z3, hg);
+            d3.rotation.z = Math.PI / 4;
+            d3.scale.set(k3, k3, 1);
+          }
+        } else {
+          const av = E2.type === "aviator", r = add2(ring, fr, s * 0.036, av ? 0.013 : 0.018, 0.1, hairG), l = add2(len, ln, s * 0.036, av ? 0.013 : 0.018, 0.0995, hairG);
+          for (const o of [r, l]) {
+            o.scale.set(av ? 1.22 : 1, av ? 1.08 : 1, 1);
+            o.rotation.z = av ? s * 0.22 : 0;
+          }
+        }
+        const a = add2(geo2("eyA", () => new THREE12.BoxGeometry(3e-3, 4e-3, 0.1)), fr, s * 0.071, 0.024, 0.05, hairG);
+        a.rotation.y = s * 0.13;
+      }
+      add2(geo2("eyBr", () => new THREE12.BoxGeometry(0.022, 3e-3, 4e-3)), fr, 0, 0.027, 0.101, hairG);
+      if (E2.type === "aviator") add2(geo2("eyBr2", () => new THREE12.BoxGeometry(0.03, 25e-4, 3e-3)), fr, 0, 0.034, 0.1, hairG);
+    }
+  }
+  if (WR.eyes && WR.eyes.type === "shades") {
     const sh = mat3("#0b0b0d", { roughness: 0.1, metalness: 0.6 });
     for (const s of [-1, 1]) {
       const l = add2(geo2("shade", () => new THREE12.CylinderGeometry(0.024, 0.024, 6e-3, 16)), sh, s * 0.036, 0.018, 0.099, hairG);
@@ -4965,12 +5339,12 @@ function buildDriver(look, opts = {}) {
   }
   const sw = (F3 ? 0.165 : 0.2) * (1 + 0.18 * bv("shoulderW") + 0.08 * BK);
   for (const s of [-1, 1]) {
-    const o = add2(sphere(F3 ? 0.048 : 0.054), top, s * sw, -0.228, -0.055);
+    const o = add2(sphere(F3 ? 0.048 : 0.054), outerS || top, s * sw, -0.228, -0.055);
     o.scale.set(armR, armR * 0.9, armR);
     shellSrc.push(o);
   }
   if (F3) for (const s of [-1, 1]) {
-    const b = add2(sphere(0.06, 16, 12), top, s * 0.05, -0.325, 0);
+    const b = add2(bustGeo(s), top, s * 0.05, -0.325, 0);
     b.scale.set(1.05, 0.85, 0.62);
     topParts.push(b);
     shellSrc.push(b);
@@ -4978,7 +5352,7 @@ function buildDriver(look, opts = {}) {
   const collar2 = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), top, 0, -0.18, -0.045);
   collar2.rotation.x = Math.PI / 2;
   topParts.push(collar2);
-  const trap = add2(sphere(0.1, 20, 12), top, 0, -0.19, -0.07);
+  const trap = add2(sphere(0.1, 20, 12), outerM || top, 0, -0.19, -0.07);
   trap.scale.set((F3 ? 1.45 : 1.75) * tsx, 0.42, 0.62 * tsz);
   topParts.push(trap);
   shellSrc.push(trap);
@@ -5021,7 +5395,7 @@ function buildDriver(look, opts = {}) {
   };
   const btnG = geo2("btn", () => new THREE12.CylinderGeometry(5.5e-3, 5.5e-3, 3e-3, 10).rotateX(Math.PI / 2));
   if (WR.outer) {
-    const O = WR.outer, puff = O.type === "puffer", kx = puff ? 1.14 : 1.07, kz = puff ? 1.24 : 1.12;
+    const hipW3 = 1 + 0.22 * bv("hipW") + 0.12 * BK, O = WR.outer, puff = O.type === "puffer", kx = puff ? 1.14 : 1.07, kz = puff ? 1.24 : 1.12;
     const shell = [];
     for (const o of shellSrc) {
       const flat = Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.3, ky = o === torso ? 1.01 : 1.09;
@@ -5032,9 +5406,9 @@ function buildDriver(look, opts = {}) {
       topParts.push(c);
       shell.push(c);
     }
-    const zipUp = puff || O.id === "mm_wind";
-    const strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, zipUp ? -0.19 : -0.2 - 0.2 * tsy, 0);
-    strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, zipUp ? 0.04 : O.id === "kc_denim" ? 0.12 * tsy : 0.34 * tsy, 1);
+    const zipUp = puff || O.id === "mm_wind" || O.type === "rain" || O.type === "varsity", dm2 = mat3("#15161a", { roughness: 0.5 }), silver = mat3("#c3c8ce", { roughness: 0.22, metalness: 0.9 });
+    const shut = zipUp || O.type === "vest" || O.id === "kc_denim", strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, shut ? -0.19 : -0.2 - 0.2 * tsy, 0);
+    strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, shut ? 0.04 : 0.34 * tsy, 1);
     strip3.position.z = surfZ(shell, 0, strip3.position.y) - 3e-3;
     strip3.rotation.x = tRot;
     topParts.push(strip3);
@@ -5073,20 +5447,96 @@ function buildDriver(look, opts = {}) {
       lp.rotation.set(tRot, 0, s2 * 0.35);
       topParts.push(lp);
     }
+    if (O.type === "leather") {
+      /* biker jacket: wide lapels with a snap on each, a zip slanting across, zipped pockets, a belt with a buckle */
+      for (const s2 of [-1, 1]) {
+        const lp = stick(geo2("lpB", () => new THREE12.BoxGeometry(0.062, 0.12, 7e-3)), outerM, s2 * 0.05, -0.245, shell, 7e-3);
+        lp.rotation.z = s2 * 0.42;
+        stick(btnG, silver, s2 * 0.062, -0.285, shell, 0.013);
+        const pz = stick(geo2("lzP", () => new THREE12.BoxGeometry(0.07, 5e-3, 4e-3)), silver, s2 * 0.085 * tsx, -0.2 - 0.32 * tsy, shell, 3e-3);
+        pz.rotation.z = s2 * 0.35;
+        const ep = add2(geo2("epau", () => new THREE12.BoxGeometry(0.035, 6e-3, 0.09)), outerM, s2 * sw * 0.86, -0.172, -0.058);
+        ep.rotation.z = -s2 * 0.3;
+        topParts.push(ep);
+      }
+      for (let i = 0; i < 7; i++) {
+        const z3 = stick(geo2("lzS", () => new THREE12.BoxGeometry(6e-3, 0.05, 4e-3)), silver, 0.045 - i * 0.012, -0.3 - i * 0.045 * tsy, shell, 4e-3);
+        z3.rotation.z = -0.26;
+      }
+      const bt2 = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), outerM, 0, hemY + 0.02, -0.06);
+      bt2.rotation.x = Math.PI / 2;
+      bt2.scale.set(tsx * kx * 1.04, 0.62 * tsz * kz * 1.07, 2);
+      topParts.push(bt2);
+      stick(geo2("lzB", () => new THREE12.BoxGeometry(0.04, 0.034, 6e-3)), silver, 0, hemY + 0.02, shell, 0.012);
+    }
+    if (O.type === "varsity") {
+      const w3 = mat3(O.sleeve, { roughness: 0.8 });
+      for (const [yy, kk, mm] of [[hemY + 4e-3, 1.8, w3], [hemY + 0.014, 0.6, outerM], [hemY - 6e-3, 0.6, outerM]]) {
+        const h2 = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), mm, 0, yy, -0.06);
+        h2.rotation.x = Math.PI / 2;
+        h2.scale.set(tsx * kx * (mm === w3 ? 1.03 : 1.05), 0.62 * tsz * kz * (mm === w3 ? 1.05 : 1.08), kk);
+        topParts.push(h2);
+      }
+      for (const [bx2, by, bw, bh] of [[0.055, -0.3, 0.012, 0.07], [0.09, -0.3, 0.012, 0.07], [0.0725, -0.272, 0.04, 0.012], [0.0725, -0.328, 0.04, 0.012]]) stick(geo2("vo" + bw + bh, () => new THREE12.BoxGeometry(bw, bh, 5e-3)), w3, bx2 * tsx, by, shell, 3e-3);
+      for (let i = 0; i < 5; i++) stick(btnG, silver, 0.012, -0.25 - i * 0.075 * tsy, shell, 4e-3);
+    }
+    if (O.type === "trench" || O.type === "rain") {
+      /* the coat carries on down past the hips, open at the front, when you're on your feet */
+      const long = O.type === "trench";
+      if (opts.stand) {
+        const Ln = long ? 0.44 : 0.2, sk = add2(geo2("coat" + O.type, () => new THREE12.CylinderGeometry(0.183, long ? 0.245 : 0.215, Ln, 36, 4, true, 0.1, Math.PI * 2 - 0.2)), O.dm || (O.dm = Object.assign(outerM.clone(), { side: THREE12.DoubleSide })), 0, hemY - Ln / 2 + 0.03, -0.05);
+        sk.scale.set((F3 ? 1.08 : 1) * Math.max(tsx, hipW3) * kx, 1, 0.7 * tsz * kz);
+        topParts.push(sk);
+      }
+      if (long) {
+        for (const s2 of [-1, 1]) {
+          const lp = stick(geo2("trL", () => new THREE12.BoxGeometry(0.066, 0.13, 7e-3)), outerM, s2 * 0.052, -0.25, shell, 7e-3);
+          lp.rotation.z = s2 * 0.38;
+          for (let i = 0; i < 3; i++) stick(btnG, mat3("#4a3524", { roughness: 0.3 }), s2 * 0.045, -0.36 - i * 0.085 * tsy, shell, 4e-3).scale.setScalar(1.5);
+        }
+        const bt2 = add2(geo2("trB", () => new THREE12.TorusGeometry(0.15, 0.013, 6, 30)), outerM, 0, -0.2 - 0.27 * tsy, -0.06);
+        bt2.rotation.x = Math.PI / 2 + tRot;
+        bt2.scale.set(tsx * kx * (F3 ? 0.86 : 0.98), 0.62 * tsz * kz * 1, 1.7);
+        topParts.push(bt2);
+        stick(geo2("trK", () => new THREE12.BoxGeometry(0.044, 0.042, 6e-3)), mat3("#6b4a2a", { roughness: 0.35 }), 0.012, -0.2 - 0.27 * tsy, shell, 0.014);
+      } else for (let i = 0; i < 4; i++) stick(geo2("rnT", () => new THREE12.CylinderGeometry(6e-3, 6e-3, 0.04, 8).rotateZ(Math.PI / 2)), mat3("#e9e2cf", { roughness: 0.6 }), 0, -0.27 - i * 0.08 * tsy, shell, 7e-3);
+    }
+    if (O.type === "rain" || O.fur) {
+      const hd = add2(geo2("hood3", () => new THREE12.SphereGeometry(0.105, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateX(-2.3)), O.dm || (O.dm = Object.assign(outerM.clone(), { side: THREE12.DoubleSide })), 0, -0.135, -0.115);
+      hd.scale.set(1.18, 0.85, 0.85);
+      topParts.push(hd);
+      if (O.fur) for (let i = 0; i < 18; i++) {
+        const a = i / 18 * Math.PI * 1.7 - Math.PI * 0.35;
+        const fq = add2(sphere(0.024, 8, 6), mat3(O.fur, { roughness: 1 }), Math.cos(a) * 0.1, -0.145 + Math.sin(a * 2) * 6e-3, -0.045 - Math.sin(a) * 0.075);
+        fq.scale.set(1, 0.85 + (i % 3) * 0.12, 1);
+        topParts.push(fq);
+      }
+    }
+    if (O.type === "vest") for (let i = 0; i < 2; i++) stick(geo2("hvC", () => new THREE12.BoxGeometry(0.03, 0.014, 6e-3)), dm2, 0, -0.33 - i * 0.12 * tsy, shell, 4e-3);
     if (puff) for (let i = 0; i < 4; i++) {
       const r = add2(geo2("puffR", () => new THREE12.TorusGeometry(0.15, 0.016, 6, 28)), outerM, 0, -0.27 - i * 0.085 * tsy, -0.055);
       r.rotation.x = Math.PI / 2 + tRot;
       r.scale.set(tsx * 1.15, 0.62 * tsz * 1.28, 1);
       topParts.push(r);
     }
+    if (O.type !== "vest") for (const s2 of [-1, 1]) if (!/^(trench|rain|leather|blazer)$/.test(O.type)) {
+      /* slanted hand pockets */
+      const hp = stick(geo2("hpkt", () => new THREE12.BoxGeometry(7e-3, 0.075, 4e-3)), dm2, s2 * 0.095 * tsx, -0.2 - 0.33 * tsy, shell, 1e-3);
+      hp.rotation.z = s2 * 0.32;
+    }
     const cl3 = add2(geo2("jcol", () => new THREE12.TorusGeometry(0.06, 0.018, 6, 18)), outerM, 0, -0.17, -0.05);
     cl3.rotation.x = Math.PI / 2 + 0.25;
     topParts.push(cl3);
   }
   if (WR.top && WR.top.type === "hoodie") {
-    const hd = add2(sphere(0.09, 16, 10), top, 0, -0.14, -0.15);
-    hd.scale.set(1.25, 0.7, 0.6);
+    const hm2 = WR.top.hm || (WR.top.hm = Object.assign(top.clone(), { side: THREE12.DoubleSide }));
+    const hd = add2(geo2("hoodB", () => new THREE12.SphereGeometry(0.1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.6).rotateX(-2.35)), hm2, 0, -0.135, -0.115);
+    hd.scale.set(1.2, 0.82, 0.85);
     topParts.push(hd);
+    const hr = add2(geo2("hoodR", () => new THREE12.TorusGeometry(0.075, 0.017, 8, 24)), top, 0, -0.163, -0.062);
+    hr.rotation.x = Math.PI / 2 + 0.2;
+    hr.scale.set(1.08, 1.1, 1);
+    topParts.push(hr);
     if (!WR.outer) {
       const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), top, 0, -0.2 - 0.38 * tsy, frontZ2 - 0.01);
       pk.rotation.x = tRot;
@@ -5125,6 +5575,39 @@ function buildDriver(look, opts = {}) {
       ck.rotation.x = Math.PI / 2;
       ck.scale.set(1.12, 1.12, 1.8);
       topParts.push(ck);
+    }
+    if ((tt === "dshirt" || tt === "polo" || tt === "hawaii") && (!WR.outer || /^(blazer|trench|leather|vest)$/.test(WR.outer.type))) {
+      /* a proper pointed collar; and with no jacket on, the button band and the buttons */
+      const wide = tt === "hawaii";
+      for (const s2 of [-1, 1]) {
+        const cp = add2(geo2("cPt" + wide, () => {
+          const g3 = new THREE12.BoxGeometry(wide ? 0.052 : 0.042, 0.05, 5e-3, 2, 2), P = g3.attributes.position;
+          for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setX(i, P.getX(i) * 0.5);
+          g3.computeVertexNormals();
+          return g3;
+        }), top, s2 * (wide ? 0.045 : 0.034), wide ? -0.2 : -0.19, surfZ(shirt, s2 * 0.034, -0.2) + (WR.outer ? 0.02 : 7e-3));
+        cp.rotation.set(tRot - 0.35, s2 * 0.25, s2 * (wide ? 0.75 : 0.5));
+        topParts.push(cp);
+      }
+      if (!WR.outer) {
+        const n3 = tt === "polo" ? 2 : 6, bm = mat3(tt === "hawaii" ? "#5a3a22" : "#f7f6f2", { roughness: 0.3 }), ln3 = tt === "polo" ? 0.1 : 0.4 * tsy;
+        stick(geo2("plkt", () => new THREE12.BoxGeometry(0.024, 1, 4e-3)), top, 0, -0.205 - ln3 / 2, shirt, 1e-3).scale.y = ln3;
+        for (let i = 0; i < n3; i++) stick(btnG, bm, 0, -0.235 - i * (tt === "polo" ? 0.035 : 0.067 * tsy), shirt, 35e-4).scale.setScalar(0.75);
+        if (tt !== "polo") {
+          stick(geo2("fpock", () => new THREE12.BoxGeometry(0.055, 0.06, 4e-3)), top, 0.07 * tsx, -0.31, shirt, 2e-3);
+        }
+      }
+    }
+    if (tt === "turtle") {
+      const nkR = add2(geo2("turt", () => new THREE12.CylinderGeometry(0.062, 0.068, 0.07, 22)), top, 0, -0.145, -0.045), nk2 = add2(geo2("turt2", () => new THREE12.TorusGeometry(0.0625, 9e-3, 8, 22)), top, 0, -0.114, -0.045);
+      nk2.rotation.x = Math.PI / 2;
+      topParts.push(nkR, nk2);
+    }
+    if (tt === "wetsuit" && !WR.outer) {
+      const nkR = add2(geo2("wetN", () => new THREE12.CylinderGeometry(0.06, 0.066, 0.045, 20)), top, 0, -0.16, -0.045);
+      topParts.push(nkR);
+      const zb = add2(geo2("wetZ", () => new THREE12.BoxGeometry(8e-3, 0.3, 5e-3)), mat3("#c3c8ce", { roughness: 0.3, metalness: 0.8 }), 0, -0.36, surfZ(shirt, 0, -0.36, true) - 2e-3);
+      topParts.push(zb);
     }
     if (tt === "jersey" && !WR.outer) {
       /* V-neck trim */
@@ -5172,6 +5655,61 @@ function buildDriver(look, opts = {}) {
       md.add(star);
       const bail = add2(geo2("medalB", () => new THREE12.TorusGeometry(5e-3, 1.6e-3, 5, 12)), am, 0, lowP.y - 2e-3, lowP.z + 4e-3);
       bail.rotation.y = Math.PI / 2;
+    }
+    if (A.type === "tie" || A.type === "bowtie") {
+      const tl = WR.outer ? 0.03 : 0.012, tz = surfZ([torso], 0, -0.2) + tl;
+      if (A.type === "tie") {
+        const kn = add2(geo2("tieK", () => {
+          const g3 = new THREE12.BoxGeometry(0.034, 0.034, 0.02), P = g3.attributes.position;
+          for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setX(i, P.getX(i) * 0.55);
+          g3.computeVertexNormals();
+          return g3;
+        }), clothMat(A), 0, -0.192, tz + 6e-3);
+        const bl = add2(geo2("tieB", () => {
+          const g3 = new THREE12.BoxGeometry(0.056, 0.3, 7e-3, 2, 8), P = g3.attributes.position;
+          for (let i = 0; i < P.count; i++) {
+            const q = (0.15 - P.getY(i)) / 0.3;
+            if (q > 0.99 && Math.abs(P.getX(i)) > 1e-3) P.setY(i, -0.118);
+            P.setX(i, P.getX(i) * (0.4 + 0.6 * Math.min(1, q * 1.15)));
+          }
+          g3.computeVertexNormals();
+          return g3;
+        }), clothMat(A), 0, -0.352, Math.max(surfZ([torso], 0, -0.25), surfZ([torso], 0, -0.35), surfZ([torso], 0, -0.44)) + (WR.outer ? 0.012 : 6e-3));
+        topParts.push(kn, bl);
+      } else {
+        for (const s2 of [-1, 1]) {
+          const w3 = add2(geo2("bowW", () => new THREE12.CylinderGeometry(8e-3, 0.022, 0.044, 14)), clothMat(A), s2 * 0.028, -0.187, tz + (WR.outer ? 0.022 : 8e-3));
+          w3.rotation.z = s2 * Math.PI / 2;
+          w3.scale.z = 0.55;
+          topParts.push(w3);
+        }
+        topParts.push(add2(geo2("bowK", () => new THREE12.BoxGeometry(0.014, 0.018, 0.016)), clothMat(A), 0, -0.187, tz + (WR.outer ? 0.025 : 0.01)));
+      }
+    }
+    if (A.type === "lei") {
+      const cols3 = ["#ff5f8a", "#ffd23f", "#ffffff", "#ff9a3c", "#c86bff"], fz = frontZ2 + (WR.outer ? 0.03 : 0.012);
+      for (let i = 0; i < 30; i++) {
+        const a = i / 30 * Math.PI * 2, f3 = Math.max(0, Math.cos(a)), f2 = f3 * f3, o = add2(geo2("leiF", () => new THREE12.SphereGeometry(0.02, 7, 5)), mat3(cols3[i % 5], { roughness: 0.9 }), Math.sin(a) * (0.082 + 0.02 * f3), -0.17 - 0.15 * f2 * f3, -0.045 + Math.cos(a) * 0.075 + f2 * (fz + 0.045 - 0.075));
+        o.scale.set(1, 0.75 + (i % 3) * 0.15, 0.9);
+        o.rotation.set(i, i * 2, 0);
+      }
+    }
+    if (A.type === "headphones") {
+      const hb = add2(geo2("hpB", () => new THREE12.TorusGeometry(0.113, 8e-3, 8, 28, Math.PI)), am, 0, 0.03, -6e-3, head);
+      hb.scale.set(1, 1.12, 1.6);
+      for (const s2 of [-1, 1]) {
+        const cu = add2(geo2("hpC", () => new THREE12.CylinderGeometry(0.037, 0.037, 0.024, 22).rotateZ(Math.PI / 2)), am, s2 * 0.112, 0.014, -6e-3, head), pd = add2(geo2("hpP", () => new THREE12.TorusGeometry(0.029, 0.011, 8, 20).rotateY(Math.PI / 2)), mat3("#1b1c20", { roughness: 0.9 }), s2 * 0.099, 0.014, -6e-3, head);
+        const dt2 = add2(geo2("hpD", () => new THREE12.CylinderGeometry(0.016, 0.016, 4e-3, 18).rotateZ(Math.PI / 2)), mat3("#d8dde2", { roughness: 0.2, metalness: 0.8 }), s2 * 0.126, 0.014, -6e-3, head);
+        void cu, pd, dt2;
+      }
+    }
+    if (A.type === "fanny") {
+      const bz = surfZ([torso], 0.05, hemY + 0.03) + 0.02, st2 = add2(geo2("fnS", () => new THREE12.TorusGeometry(0.15, 0.012, 6, 28)), mat3("#1b1c20", { roughness: 0.9 }), 0, hemY + 0.02, -0.06);
+      st2.rotation.x = Math.PI / 2;
+      st2.scale.set(tsx * 1.06, 0.62 * tsz * 1.12, 1.5);
+      const bg = add2(sphere(0.07, 18, 12), clothMat(A), 0.04, hemY + 0.015, bz), zp = add2(geo2("fnZ", () => new THREE12.BoxGeometry(0.1, 5e-3, 5e-3)), mat3("#c3c8ce", { roughness: 0.3, metalness: 0.8 }), 0.04, hemY + 0.034, bz + 0.029);
+      bg.scale.set(1.2, 0.6, 0.45);
+      void zp;
     }
     if (A.type === "scarf") {
       const c = add2(geo2("scarf", () => new THREE12.TorusGeometry(0.062, 0.026, 8, 20)), am, 0, -0.165, -0.045);
@@ -5245,7 +5783,22 @@ function buildDriver(look, opts = {}) {
       add2(geo2("bclip", () => new THREE12.BoxGeometry(0.03, 0.018, 0.01)), mat3("#111214", { roughness: 0.4 }), 0, -0.3, fz + 0.024);
     }
   }
-  if (WR.bottom && WR.bottom.type === "skirt") {
+  const skirt = !!(WR.bottom && /^(skirt|maxi)$/.test(WR.bottom.type)), maxi = skirt && WR.bottom.type === "maxi" && opts.stand;
+  if (maxi) {
+    const sm = WR.bottom.dm || (WR.bottom.dm = Object.assign(pants.clone(), { side: THREE12.DoubleSide }));
+    const sk = add2(geo2("maxi", () => {
+      const c = new THREE12.CylinderGeometry(0.15, 0.31, 0.72, 48, 8, true), P = c.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), z = P.getZ(i), t2 = (0.36 - P.getY(i)) / 0.72, a = Math.atan2(z, x), k = 1 + 0.07 * t2 * t2 * Math.sin(a * 9 + t2 * 2);
+        P.setX(i, x * k);
+        P.setZ(i, z * k);
+      }
+      c.computeVertexNormals();
+      return c;
+    }), sm, 0, -0.2 - 0.46 * tsy - 0.36, -0.045);
+    sk.scale.set(tsx * 1.12, 1, 0.78 * tsz);
+    pantParts.push(sk);
+  } else if (skirt) {
     const sk = add2(geo2("skirt2", () => {
       /* pleated: the hem zig-zags in and out, the pleats opening up towards the bottom */
       const c = new THREE12.CylinderGeometry(0.15, 0.24, 0.3, 64, 3, true), P = c.attributes.position;
@@ -5257,22 +5810,23 @@ function buildDriver(look, opts = {}) {
       }
       c.computeVertexNormals();
       return c;
-    }), mat3(WR.bottom.col, { roughness: 0.85, side: THREE12.DoubleSide }), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
-    sk.scale.set(tsx, 1, 0.75 * tsz);
+    }), WR.bottom.dm || (WR.bottom.dm = Object.assign(pants.clone(), { side: THREE12.DoubleSide })), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
+    sk.scale.set(tsx * 1.22 * (1 + 0.15 * bv("hipW") + 0.1 * BK), 1, 0.86 * tsz * (1 + 0.1 * BK));
     pantParts.push(sk);
   }
   const hipY = -0.2 - 0.52 * tsy, hipW = (F3 ? 0.095 : 0.09) * (1 + 0.22 * bv("hipW") + 0.12 * BK), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
-  const legs = [], shoeKind = WR.shoes && WR.shoes.id === "kc_loafers" ? "loafer" : "sneaker";
-  const shoeAcc = WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
+  const legs = [], shoeKind = WR.shoes && WR.shoes.kind || (WR.shoes && WR.shoes.id === "kc_loafers" ? "loafer" : "sneaker");
+  const shoeAcc = WR.shoes && WR.shoes.acc ? mat3(WR.shoes.acc, { roughness: 0.55 }) : WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
   for (const s of [-1, 1]) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const bt = WR.bottom && WR.bottom.type, th = add2(limbGeo("thigh"), bt === "skirt" ? skin : pants, 0, 0, 0);
+    const bt = WR.bottom && WR.bottom.type, th = add2(limbGeo("thigh"), skirt ? skin : pants, 0, 0, 0);
     limbT(th, hip, knee, (F3 ? 0.092 : 0.088) * legR, 0.95);
-    const sh = add2(limbGeo("shin"), bt === "skirt" || bt === "shorts" ? skin : pants, 0, 0, 0);
+    if (maxi) th.visible = false;
+    const sh = add2(limbGeo("shin"), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbT(sh, knee, ankle, 0.064 * legR);
-    const ft = shoeGroup(shoe, sole, lace, shoeKind, shoeAcc);
+    const ft = opts.barefoot ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, shoeKind === "flop" ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -5354,8 +5908,8 @@ function buildDriver(look, opts = {}) {
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
     const sh = new THREE12.Vector3(s * sw, -0.235, -0.05);
-    const tt = WR.top && WR.top.type, longM = outerM || (tt === "hoodie" || tt === "flannel" || tt === "sweater" ? top : null);
-    const up = add2(limbGeo("upper"), longM || skin, 0, 0, 0), fo = add2(limbGeo("fore"), longM || skin, 0, 0, 0), sl = add2(limbGeo("sleeve"), tt === "tank" && !outerM ? skin : longM || top, 0, 0, 0);
+    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
+    const up = add2(limbGeo("upper"), longM || skin, 0, 0, 0), fo = add2(limbGeo("fore"), longM || skin, 0, 0, 0), sl = add2(limbGeo("sleeve"), tt === "tank" && !outerS ? skin : longM || top, 0, 0, 0);
     topParts.push(sl);
     const hand = new THREE12.Group();
     g.add(hand);
@@ -5409,7 +5963,7 @@ function buildDriver(look, opts = {}) {
       parent.add(o);
       return o;
     };
-    const tt = WR.top && WR.top.type, longM = outerM || (tt === "hoodie" || tt === "flannel" || tt === "sweater" ? top : null);
+    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
     for (const A of arms) {
       if (longM) {
         const c = band(A.fo, longM, 0.95, 0.86);
@@ -5421,8 +5975,23 @@ function buildDriver(look, opts = {}) {
     const bt = WR.bottom && WR.bottom.type;
     for (let i = 0; i < 2; i++) {
       const th = legs[i * 3], sh = legs[i * 3 + 1];
+      const cg3 = WR.bottom && WR.bottom.cargo;
+      if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.93, 1], ...bt === "shorts" ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
+        /* flap pockets on the outside of the leg */
+        const sd3 = i ? 1 : -1, pk3 = new THREE12.Mesh(geo2("cgP", () => new THREE12.BoxGeometry(0.22, 0.32, 0.95)), pants), fl3 = new THREE12.Mesh(geo2("cgF", () => new THREE12.BoxGeometry(0.27, 0.08, 1.02)), pants);
+        pk3.position.set(sd3 * x3, y3, 0);
+        pk3.scale.setScalar(k3);
+        fl3.position.set(sd3 * x3, y3 + 0.16 * k3, 0);
+        fl3.scale.setScalar(k3);
+        for (const q of [pk3, fl3]) {
+          q.castShadow = true;
+          par.add(q);
+          pantParts.push(q);
+        }
+      }
       if (bt === "shorts") pantParts.push(band(th, pants, 0.9, 0.78));
-      else if (bt !== "skirt") {
+      else if (bt === "tights") {
+      } else if (!skirt) {
         const c = band(sh, pants, 0.97, 0.62);
         c.scale.y = 1.4;
         pantParts.push(c);
@@ -5718,6 +6287,29 @@ var init_avatar = __esm({
       { id: "kc_scarf", store: "kcl", slot: "acc", type: "scarf", col: "#c9a227", name: "Mustard scarf", price: 30 },
       { id: "kc_chain", store: "kcl", slot: "acc", type: "chain", col: "#e3b341", name: "Gold chain", price: 120 },
       { id: "kc_loafers", store: "kcl", slot: "shoes", type: "shoes", col: "#5a3a22", name: "Leather loafers", price: 65 },
+      { id: "kc_oxford", store: "kcl", slot: "top", type: "dshirt", col: "#f6f7f9", name: "White dress shirt", price: 65 },
+      { id: "kc_blueox", store: "kcl", slot: "top", type: "dshirt", col: "#9fbfe6", pat: "pin", name: "Blue pinstripe shirt", price: 65 },
+      { id: "kc_polo", store: "kcl", slot: "top", type: "polo", col: "#1f3a6b", name: "Navy polo", price: 45 },
+      { id: "kc_turtle", store: "kcl", slot: "top", type: "turtle", col: "#17181b", name: "Black turtleneck", price: 60 },
+      { id: "kc_breton", store: "kcl", slot: "top", type: "longtee", col: "#f4f1e8", col2: "#22345c", pat: "stripes", name: "Breton stripe top", price: 40 },
+      { id: "kc_leather", store: "kcl", slot: "outer", type: "leather", col: "#1c1a1b", name: "Leather biker jacket", price: 260 },
+      { id: "kc_trench", store: "kcl", slot: "outer", type: "trench", col: "#c2a878", name: "Trench coat", price: 220 },
+      { id: "kc_varsity", store: "kcl", slot: "outer", type: "varsity", col: "#8b1e2b", sleeve: "#f1ead9", name: "Varsity jacket", price: 130 },
+      { id: "kc_whiteblz", store: "kcl", slot: "outer", type: "blazer", col: "#efece4", name: "White dinner jacket", price: 180 },
+      { id: "kc_jeans", store: "kcl", slot: "bottom", type: "pants", col: "#34558a", pat: "denim", name: "Blue jeans", price: 60 },
+      { id: "kc_blackj", store: "kcl", slot: "bottom", type: "pants", col: "#24262c", pat: "denim", name: "Black jeans", price: 60 },
+      { id: "kc_suitp", store: "kcl", slot: "bottom", type: "pants", col: "#2c313c", pat: "pin", name: "Pinstripe suit trousers", price: 75 },
+      { id: "kc_maxi", store: "kcl", slot: "bottom", type: "maxi", col: "#a3263a", pat: "floral", name: "Floral maxi skirt", price: 70 },
+      { id: "kc_kilt", store: "kcl", slot: "bottom", type: "skirt", col: "#1f5a3a", pat: "plaid", name: "Tartan kilt", price: 80 },
+      { id: "kc_ballcap", store: "kcl", slot: "hat", type: "ballcap", col: "#1d2740", badge: "#d9422b", name: "Baseball cap", price: 28 },
+      { id: "kc_tophat", store: "kcl", slot: "hat", type: "tophat", col: "#15161a", col2: "#8b1e2b", name: "Top hat", price: 95 },
+      { id: "kc_aviator", store: "kcl", slot: "eyes", type: "aviator", col: "#d8b04a", col2: "#2a3a34", metal: 1, name: "Gold aviators", price: 85 },
+      { id: "kc_round", store: "kcl", slot: "eyes", type: "round", col: "#2a1d14", col2: "#dfeaf0", op: 0.25, name: "Round glasses", price: 55 },
+      { id: "kc_tie", store: "kcl", slot: "acc", type: "tie", col: "#8b1e2b", pat: "pin", name: "Burgundy tie", price: 35 },
+      { id: "kc_bowtie", store: "kcl", slot: "acc", type: "bowtie", col: "#15161a", name: "Black bow tie", price: 30 },
+      { id: "kc_phones", store: "kcl", slot: "acc", type: "headphones", col: "#e9e6df", name: "Big headphones", price: 140 },
+      { id: "kc_boots", store: "kcl", slot: "shoes", type: "shoes", kind: "boot", col: "#7a4a26", acc: "#5a3318", name: "Leather work boots", price: 110 },
+      { id: "kc_hitops", store: "kcl", slot: "shoes", type: "shoes", kind: "hitop", col: "#c42b2b", acc: "#ffffff", name: "Red high-tops", price: 75 },
       // Mall Mart: the big-box store (cheap)
       { id: "mm_tank", store: "mm", slot: "top", type: "tank", col: "#f2f2f2", name: "White tank top", price: 8 },
       { id: "mm_jersey", store: "mm", slot: "top", type: "jersey", col: "#1d4ed8", name: "Sports jersey", price: 25 },
@@ -5730,7 +6322,32 @@ var init_avatar = __esm({
       { id: "mm_cowboy", store: "mm", slot: "hat", type: "cowboy", col: "#8b5a2b", name: "Cowboy hat", price: 22 },
       { id: "mm_shades", store: "mm", slot: "eyes", type: "shades", col: "#111111", name: "Sunglasses", price: 9 },
       { id: "mm_backpack", store: "mm", slot: "acc", type: "backpack", col: "#b91c1c", name: "Backpack", price: 20 },
-      { id: "mm_sneakers", store: "mm", slot: "shoes", type: "shoes", col: "#f4f4f4", name: "White sneakers", price: 20 }
+      { id: "mm_sneakers", store: "mm", slot: "shoes", type: "shoes", col: "#f4f4f4", name: "White sneakers", price: 20 },
+      { id: "mm_hawaii", store: "mm", slot: "top", type: "hawaii", col: "#1f8fb8", pat: "hawaii", name: "Hawaiian shirt", price: 18 },
+      { id: "mm_tiedye", store: "mm", slot: "top", type: "tee", col: "#ff9a2e", pat: "tiedye", name: "Tie-dye tee", price: 12 },
+      { id: "mm_band", store: "mm", slot: "top", type: "tee", col: "#17181b", pat: "band", col2: "#f2c14e", name: "Overpass tour tee", price: 15 },
+      { id: "mm_camoh", store: "mm", slot: "top", type: "hoodie", col: "#55613a", pat: "camo", name: "Camo hoodie", price: 25 },
+      { id: "mm_pinkh", store: "mm", slot: "top", type: "hoodie", col: "#e88fb0", name: "Pink hoodie", price: 22 },
+      { id: "mm_xmas", store: "mm", slot: "top", type: "sweater", col: "#b3202c", pat: "xmas", name: "Ugly Christmas sweater", price: 20 },
+      { id: "mm_wetsuit", store: "mm", slot: "top", type: "wetsuit", col: "#16181c", pat: "wetsuit", col2: "#1f9ed1", name: "Wetsuit top", price: 40 },
+      { id: "mm_hivis", store: "mm", slot: "outer", type: "vest", col: "#d8f03a", pat: "hivis", name: "Hi-vis vest", price: 10 },
+      { id: "mm_rain", store: "mm", slot: "outer", type: "rain", col: "#ffc81f", name: "Yellow raincoat", price: 28 },
+      { id: "mm_parka", store: "mm", slot: "outer", type: "puffer", col: "#4a5a3a", fur: "#cbb089", name: "Fur-hood parka", price: 60 },
+      { id: "mm_trunks", store: "mm", slot: "bottom", type: "shorts", col: "#e8483a", pat: "hawaii", name: "Swim trunks", price: 12 },
+      { id: "mm_wetleg", store: "mm", slot: "bottom", type: "tights", col: "#16181c", pat: "wetsuit", col2: "#1f9ed1", name: "Wetsuit bottoms", price: 35 },
+      { id: "mm_legg", store: "mm", slot: "bottom", type: "tights", col: "#5a2f7a", name: "Purple leggings", price: 14 },
+      { id: "mm_cargo", store: "mm", slot: "bottom", type: "pants", col: "#55613a", pat: "camo", cargo: 1, name: "Camo cargo pants", price: 24 },
+      { id: "mm_snap", store: "mm", slot: "hat", type: "ballcap", col: "#17181b", col2: "#e0322a", back: 1, badge: "#ffffff", name: "Backwards snapback", price: 14 },
+      { id: "mm_beanie", store: "mm", slot: "hat", type: "beanie", col: "#d9822b", pat: "knit", col2: "#f4f1e8", name: "Bobble beanie", price: 9 },
+      { id: "mm_straw", store: "mm", slot: "hat", type: "straw", col: "#e3c27a", col2: "#d9422b", name: "Straw sun hat", price: 11 },
+      { id: "mm_santa", store: "mm", slot: "hat", type: "santa", col: "#c4202b", name: "Santa hat", price: 6 },
+      { id: "mm_heart", store: "mm", slot: "eyes", type: "heart", col: "#ff3b6b", col2: "#7a1030", name: "Heart sunglasses", price: 8 },
+      { id: "mm_goggles", store: "mm", slot: "eyes", type: "goggles", col: "#17181b", col2: "#ff8a2a", name: "Ski goggles", price: 22 },
+      { id: "mm_lei", store: "mm", slot: "acc", type: "lei", col: "#ff5f8a", name: "Flower lei", price: 5 },
+      { id: "mm_fanny", store: "mm", slot: "acc", type: "fanny", col: "#2fc4b2", pat: "tiedye", name: "Bum bag", price: 12 },
+      { id: "mm_flops", store: "mm", slot: "shoes", type: "shoes", kind: "flop", col: "#1f9ed1", acc: "#ffd23f", name: "Flip-flops", price: 6 },
+      { id: "mm_wellies", store: "mm", slot: "shoes", type: "shoes", kind: "rain", col: "#2f8a4a", acc: "#1f6a35", name: "Green wellies", price: 16 },
+      { id: "mm_neon", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#17181b", acc: "#39ff5a", name: "Neon high-tops", price: 24 }
     ];
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
@@ -13206,10 +13823,12 @@ function buildBoat(t2) {
     box9(B2 * 0.66, 0.08, L * 0.34, M2(acc), 0, top + 1.09, 0);
     box9(B2 * 0.6, 0.6, L * 0.2, white, 0, top + 1.4, -L * 0.05);
     for (const sd of [-1, 1]) {
-      box9(0.03, 0.5, L * 0.2, chrome, sd * B2 * 0.3, top + 1.95, -L * 0.05);
+      /* a proper flybridge: a windscreen, a roof on four posts, high enough to sit under */
+      for (const q of [-0.145, 0.045]) cyl3(0.022, 0.022, 1.3, chrome, sd * B2 * 0.28, top + 2.35, L * q);
     }
-    box9(B2 * 0.6, 0.03, L * 0.2, chrome, 0, top + 2.2, -L * 0.05);
-    cyl3(0.025, 0.025, 1.3, chrome, 0, top + 2.6, -L * 0.1);
+    box9(B2 * 0.58, 0.34, 0.04, glass, 0, top + 1.87, L * 0.052).rotation.x = -0.3;
+    box9(B2 * 0.64, 0.05, L * 0.23, white, 0, top + 3.02, -L * 0.05);
+    cyl3(0.025, 0.025, 1.1, chrome, 0, top + 3.55, -L * 0.1);
     const ring = new THREE65.Mesh(new THREE65.TorusGeometry(0.28, 0.07, 8, 18), M2("#f04a2a"));
     ring.position.set(B2 * 0.375, top + 0.6, -L * 0.1);
     ring.rotation.y = Math.PI / 2;
@@ -13296,7 +13915,7 @@ function buildBoat(t2) {
   const red = lamp2("#ff2a2a"), green = lamp2("#2aff6a"), whiteL = lamp2("#fff6d8");
   red.position.set(-B2 * 0.46, top + 0.1, L * 0.22);
   green.position.set(B2 * 0.46, top + 0.1, L * 0.22);
-  whiteL.position.set(0, t2.id === "sail" ? top + 9 : big ? (g.userData.deckTop || top) + 6.2 : top + (t2.id === "tug" ? 4 : t2.id === "cabin" ? 3.25 : 1.3), big ? L * 0.1 : -L * 0.3);
+  whiteL.position.set(0, t2.id === "sail" ? top + 9 : big ? (g.userData.deckTop || top) + 6.2 : top + (t2.id === "tug" ? 4 : t2.id === "cabin" ? 4.15 : 1.3), big ? L * 0.1 : -L * 0.3);
   if (big) for (const l of [red, green, whiteL]) l.scale.setScalar(4);
   body.add(red, green, whiteL);
   g.userData.navs = [red, green, whiteL];
@@ -13377,10 +13996,11 @@ var init_boats = __esm({
             }
           }
           if (type.len > 9 && !this.roomy(x, z, 26)) type = TYPES2[0];
-          const mesh = buildBoat(type);
+          const seed = 1 + (rnd6() * 9e4 | 0), mesh = seedBoat(TYPES2.indexOf(type), seed);
           this.scene.add(mesh);
           const b = {
             type,
+            seed,
             mesh,
             x,
             z,
@@ -13631,8 +14251,8 @@ var init_boats = __esm({
         }
         const hurt2 = b.hp / T3.hp;
         if (b.scared > 0) b.scared -= dt;
-        const target = (ahead ? b.want : b.want * 0.45) * (hurt2 < 0.5 ? 0.6 : 1) * (b.scared > 0 && hurt2 >= 0.5 ? 1.35 : 1);
-        b.sp += (target - b.sp) * Math.min(1, dt * 0.6);
+        const target = (ahead ? b.want : b.want * 0.45) * (hurt2 < 0.5 ? 0.6 : 1) * (b.scared > 0 && hurt2 >= 0.5 ? 1.35 : 1) * (this.swimmer && !(b.scared > 0) && Math.hypot(this.swimmer.x - b.x, this.swimmer.z - b.z) < 45 ? 0.04 : 1);
+        b.sp += (target - b.sp) * Math.min(1, dt * (target < 1 ? 1.6 : 0.6));
         const rate = Math.max(-0.55, Math.min(0.55, steer)) * Math.min(1, 0.25 + b.sp / 8);
         b.yaw += rate * dt;
         b.roll += (-rate * Math.min(1, b.sp / 10) * (T3.id === "sail" ? 0.4 : 0.25) - b.roll) * Math.min(1, dt * 2);
@@ -28497,7 +29117,7 @@ function decorMaterials() {
     x.fillStyle = "#c8261d";
     x.fillRect(px, py, w2, 64);
     T3("WICDONALD'S MENU", px + w2 / 2, py + 34, 40, "#ffc72c", 900);
-    const cols = [["BURGERS", [["Wic Burger", "1.50"], ["Double Cheese Wic", "2.20"], ["Bacon Stacker", "2.80"], ["Crispy Chicken", "2.40"]]], ["SIDES", [["Golden Fries", "0.90"], ["Wicnuggets (6)", "1.80"], ["Onion Rings", "1.20"], ["Apple Pie", "0.99"]]], ["DRINKS", [["Wic Cola", "0.70"], ["Strawberry Shake", "1.20"], ["Wic Coffee", "0.80"], ["Orange Juice", "0.90"]]]];
+    const cols = [["BURGERS", [["Wic Burger", "1.50"], ["Double Cheese Wic", "2.20"], ["Bacon Stacker", "2.80"], ["Crispy Chicken", "2.10"]]], ["SIDES", [["Golden Fries", "0.90"], ["Wicnuggets (6)", "1.80"], ["Onion Rings", "1.20"], ["Apple Pie", "0.99"]]], ["DRINKS", [["Wic Cola", "0.70"], ["Strawberry Shake", "1.20"], ["Wic Coffee", "0.80"], ["Orange Juice", "0.90"]]]];
     cols.forEach(([hd, items], i) => {
       const cx = px + 20 + i * (w2 - 40) / 3, cw2 = (w2 - 40) / 3 - 20;
       T3(hd, cx + cw2 / 2, py + 100, 30, "#ffc72c", 900);
@@ -29755,6 +30375,7 @@ var SUNDOLLAR_MENU = [
   { id: "sd_matcha", name: "Green Flash Matcha", price: 110, kind: "drink", speed: 50, hp: 10, icon: "🍵", desc: "Faster for a bit · +10 health" },
   { id: "sd_cocoa", name: "Hot Cocoa Corona", price: 80, kind: "drink", hp: 16, icon: "☕", desc: "With a marshmallow sun · +16 health" },
   { id: "sd_sunwich", name: "Bacon & Egg Sunwich", price: 130, kind: "food", hp: 28, bites: 4, icon: "🥯", desc: "On a toasted bun · +28 health" },
+  { id: "sd_wrap", name: "Sunrise Egg Wrap", price: 140, kind: "food", hp: 30, bites: 4, icon: "🌯", desc: "Egg, bacon, spinach · +30 health" },
   { id: "sd_crois", name: "Butter Croissant", price: 70, kind: "food", hp: 15, bites: 3, icon: "🥐", desc: "+15 health" },
   { id: "muffin", name: "Blueberry Muffin", price: 65, kind: "food", hp: 14, bites: 3, icon: "🧁", desc: "+14 health" },
   { id: "sd_pop", name: "Solar Flare Cake Pop", price: 45, kind: "food", hp: 8, bites: 2, icon: "🍭", desc: "+8 health · gone in two bites" },
@@ -36550,13 +37171,375 @@ var SongPlayer = class {
 // js/main.js
 init_car();
 
+// js/sea.js
+/* ---------- the sea: OpenStreetMap doesn't store the ocean as an area, only as coastlines (land on the left, water on the right).
+   The world is cut into cells of about 4.4 km; for every cell near you that touches the coast, its coastline is fetched once, closed
+   along the edges of the cell and added to the world's water like any lake, so boats, waves, swimming and the submarine all just work ---------- */
+var SEA_C = 0.04;
+function seaRings(ways, s, w, n, e) {
+  const K = (p) => p[0].toFixed(7) + "," + p[1].toFixed(7), byId = /* @__PURE__ */ new Map();
+  for (const y of ways) if (y.geom && y.geom.length > 1) byId.set(y.id, y.geom.map(([la, lo]) => [lo, la]));
+  const L = [...byId.values()], start = /* @__PURE__ */ new Map(), ends = /* @__PURE__ */ new Set(), used = /* @__PURE__ */ new Set(), chains = [];
+  for (const c of L) {
+    start.set(K(c[0]), c);
+    ends.add(K(c[c.length - 1]));
+  }
+  const grow = (c) => {
+    used.add(c);
+    const pts = c.slice();
+    for (; ; ) {
+      const nx = start.get(K(pts[pts.length - 1]));
+      if (!nx || used.has(nx)) break;
+      used.add(nx);
+      for (let i = 1; i < nx.length; i++) pts.push(nx[i]);
+    }
+    chains.push(pts);
+  };
+  for (const c of L) if (!used.has(c) && !ends.has(K(c[0]))) grow(c);
+  for (const c of L) if (!used.has(c)) grow(c);
+  /* the part of a segment inside the cell, as fractions of its length */
+  const clip = (a, b) => {
+    let t0 = 0, t1 = 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - w], [dx, e - a[0]], [-dy, a[1] - s], [dy, n - a[1]]]) {
+      if (p === 0) {
+        if (q < 0) return null;
+        continue;
+      }
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return null;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return null;
+        if (r < t1) t1 = r;
+      }
+    }
+    return t1 > t0 ? [t0, t1] : null;
+  };
+  const pieces = [], loops = [];
+  for (const pts of chains) {
+    const closed = K(pts[0]) === K(pts[pts.length - 1]), list = [];
+    let cur = null;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1], r = clip(a, b);
+      if (!r) {
+        if (cur) {
+          cur.out = true;
+          list.push(cur);
+          cur = null;
+        }
+        continue;
+      }
+      const at = (t2) => [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2];
+      if (!cur) cur = { p: [at(r[0])], in: r[0] > 0 || i > 0 };
+      cur.p.push(at(r[1]));
+      if (r[1] < 1) {
+        cur.out = true;
+        list.push(cur);
+        cur = null;
+      }
+    }
+    if (cur) list.push(cur);
+    if (!list.length) continue;
+    const f = list[0], l = list[list.length - 1];
+    if (closed && list.length === 1 && !f.in && !f.out) {
+      loops.push(f.p);
+      continue;
+    }
+    if (closed && list.length > 1 && !f.in && !l.out) {
+      l.p.push(...f.p.slice(1));
+      l.out = f.out;
+      list.shift();
+    }
+    for (const q of list) {
+      if (!q.in || !q.out) return null;
+      pieces.push(q);
+    }
+  }
+  const area = (r) => {
+    let a = 0;
+    for (let i = 0; i < r.length; i++) {
+      const p = r[i], q = r[(i + 1) % r.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a / 2;
+  };
+  const corner = [[w, n], [e, n], [e, s], [w, s]], rings = loops.slice();
+  if (!pieces.length) {
+    if (!loops.length) return [];
+    /* only whole loops: islands in open sea if the biggest one goes round anticlockwise (land inside) */
+    let big = loops[0];
+    for (const r of loops) if (Math.abs(area(r)) > Math.abs(area(big))) big = r;
+    if (area(big) > 0) rings.push(corner.slice());
+    return rings;
+  }
+  /* how far round the edge of the cell a point is, clockwise from the north-west corner: 0..4 */
+  const par = ([x, y]) => {
+    const d = [Math.abs(y - n), Math.abs(x - e), Math.abs(y - s), Math.abs(x - w)], k = d.indexOf(Math.min(...d));
+    return k === 0 ? (x - w) / (e - w) : k === 1 ? 1 + (n - y) / (n - s) : k === 2 ? 2 + (e - x) / (e - w) : 3 + (y - s) / (n - s);
+  };
+  const left = new Set(pieces);
+  for (const first of pieces) {
+    if (!left.has(first)) continue;
+    const ring = [];
+    let p = first;
+    for (let g = 0; ; g++) {
+      if (g > pieces.length) return null;
+      left.delete(p);
+      ring.push(...p.p);
+      const t2 = par(p.p[p.p.length - 1]);
+      let best = null, bd = 9;
+      for (const q of pieces) {
+        const d = ((par(q.p[0]) - t2) % 4 + 4) % 4;
+        if (d < bd) {
+          bd = d;
+          best = q;
+        }
+      }
+      for (let k = Math.floor(t2) + 1; k < t2 + bd; k++) ring.push(corner[k % 4]);
+      if (best === first) break;
+      if (!left.has(best)) return null;
+      p = best;
+    }
+    rings.push(ring);
+  }
+  return rings;
+}
+var SEA_EL = /* @__PURE__ */ new Map();
+/* a coarse height picture (zoom 10) of the ground round a cell: tells inland from coast without asking the map server */
+function seaElev(s, w, n, e) {
+  const Z10 = 1024, px = (la, lo) => {
+    const q = Math.sin(la * Math.PI / 180);
+    return [(lo + 180) / 360 * Z10, (0.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * Z10];
+  };
+  const [cx, cy2] = px((s + n) / 2, (w + e) / 2), tx2 = Math.floor(cx), ty = Math.floor(cy2), key2 = tx2 + "," + ty;
+  let p = SEA_EL.get(key2);
+  if (!p) {
+    p = new Promise((res) => {
+      const img = new Image(), to = setTimeout(() => res(null), 12e3);
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        clearTimeout(to);
+        try {
+          const c = document.createElement("canvas");
+          c.width = c.height = 256;
+          const x = c.getContext("2d", { willReadFrequently: true });
+          x.drawImage(img, 0, 0);
+          res(x.getImageData(0, 0, 256, 256).data);
+        } catch {
+          res(null);
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(to);
+        res(null);
+      };
+      img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/10/${tx2}/${ty}.png`;
+    });
+    SEA_EL.set(key2, p);
+    p.then((d) => {
+      if (!d) SEA_EL.delete(key2);
+    });
+  }
+  return p.then((d) => d ? (la, lo) => {
+    const [x, y] = px(la, lo), i = Math.max(0, Math.min(255, Math.floor((x - tx2) * 256))), j = Math.max(0, Math.min(255, Math.floor((y - ty) * 256))), k = (j * 256 + i) * 4;
+    return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768;
+  } : null);
+}
+async function seaFetch(s, w, n, e) {
+  const q = `[out:json][timeout:25];way["natural"="coastline"](${s.toFixed(5)},${w.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)});out geom;`;
+  const ck = `https://overpass-sea.local/v1/${s.toFixed(3)}_${w.toFixed(3)}`;
+  try {
+    const c = await caches.open("overpass-sea"), r = await c.match(ck);
+    if (r) return await r.json();
+  } catch {
+  }
+  for (const url of OVERPASS) try {
+    const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
+    const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
+    clearTimeout(to);
+    if (!r.ok) continue;
+    const j = await r.json();
+    if (j.remark && /timed out|runtime error|out of memory|runtime limit/i.test(j.remark)) continue;
+    const ways = (j.elements || []).filter((el) => el.type === "way" && el.geometry).map((el) => ({ id: el.id, geom: el.geometry.filter(Boolean).map((p) => [+p.lat.toFixed(6), +p.lon.toFixed(6)]) }));
+    try {
+      const c2 = await caches.open("overpass-sea");
+      await c2.put(ck, new Response(JSON.stringify(ways), { headers: { "Content-Type": "application/json" } }));
+    } catch {
+    }
+    return ways;
+  } catch {
+  }
+  return null;
+}
+/* one cell: is it coast, all sea or all land? */
+function seaCell(W3, i, j) {
+  const key2 = i + ":" + j;
+  let c = W3.sea.get(key2);
+  if (c) return c;
+  const s = i * SEA_C, w = j * SEA_C, n = s + SEA_C, e = w + SEA_C, gen = W3.gen;
+  c = { i, j, key: key2, s, w, n, e, st: "wait", kind: null, tries: 0 };
+  W3.sea.set(key2, c);
+  c.p = (async () => {
+    const el = await seaElev(s, w, n, e);
+    if (gen !== W3.gen) return;
+    let lo = 1e9, sum = 0, m = 0, hi = 0;
+    if (el) {
+      for (let a = 0; a <= 12; a++) for (let b = 0; b <= 12; b++) {
+        const h = el(s + (a / 12) * SEA_C, w + (b / 12) * SEA_C);
+        lo = Math.min(lo, h);
+        sum += h;
+        m++;
+      }
+      hi = sum / m;
+      if (lo > 6) {
+        c.st = "done";
+        c.kind = "land";
+        return;
+      }
+    }
+    const ways = await (W3.seaQ = (W3.seaQ || Promise.resolve()).then(() => gen === W3.gen ? seaFetch(s, w, n, e) : null, () => null));
+    if (gen !== W3.gen) return;
+    if (!ways) {
+      c.st = "failed";
+      c.again = performance.now() + 2e4 * ++c.tries;
+      return;
+    }
+    const rings = seaRings(ways, s, w, n, e);
+    c.st = "done";
+    if (!rings) {
+      c.kind = "broken";
+      console.warn("[overpass] coastline with a gap, left as land:", key2);
+      return;
+    }
+    if (!rings.length) {
+      c.kind = el && hi < -3 ? "sea" : "open";
+      if (c.kind === "sea") seaAdd(W3, c, [[[w, n], [e, n], [e, s], [w, s]]]);
+      seaSpread(W3);
+      return;
+    }
+    c.kind = "coast";
+    /* a coastline drawn the wrong way round would flood the town: if most of the "sea" stands well above sea level, leave it */
+    if (el) {
+      const T3 = new WaterIndex(SEA_C / 40);
+      T3.addGroup("t", rings);
+      let wet = 0, high = 0;
+      for (let a = 0; a < 24; a++) for (let b = 0; b < 24; b++) {
+        const la = s + (a + 0.5) / 24 * SEA_C, lo2 = w + (b + 0.5) / 24 * SEA_C;
+        if (!T3.inside(lo2, la)) continue;
+        wet++;
+        if (el(la, lo2) > 14) high++;
+      }
+      if (wet > 8 && high > wet * 0.35) {
+        c.kind = "broken";
+        console.warn("[overpass] coastline looks inside out, left as land:", key2);
+        return;
+      }
+    }
+    seaAdd(W3, c, rings);
+    seaSpread(W3);
+  })().catch((e2) => {
+    c.st = "failed";
+    c.again = performance.now() + 3e4;
+    console.warn("[overpass] sea", e2);
+  });
+  return c;
+}
+/* cells with no coastline at all take after their neighbours: whatever is just across the shared edge */
+function seaSpread(W3) {
+  for (let go = true; go; ) {
+    go = false;
+    for (const c of W3.sea.values()) {
+      if (c.kind !== "open") continue;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const o = W3.sea.get(c.i + di + ":" + (c.j + dj));
+        if (!o || o.kind !== "coast" && o.kind !== "sea" && o.kind !== "land") continue;
+        let wet = 0;
+        for (const f of [0.2, 0.5, 0.8]) {
+          const la = di ? (di > 0 ? c.n + 2e-5 : c.s - 2e-5) : c.s + f * SEA_C, lo = dj ? (dj > 0 ? c.e + 2e-5 : c.w - 2e-5) : c.w + f * SEA_C, [x, z] = W3.proj(la, lo);
+          if (W3.seaIdx.inside(x, z)) wet++;
+        }
+        c.kind = wet >= 2 ? "sea" : "land";
+        if (c.kind === "sea") seaAdd(W3, c, [[[c.w, c.n], [c.e, c.n], [c.e, c.s], [c.w, c.s]]]);
+        go = true;
+        break;
+      }
+    }
+  }
+}
+function seaAdd(W3, c, ringsLL) {
+  const rings = ringsLL.map((r) => r.map(([lo, la]) => W3.proj(la, lo))), bb = W3.water.addGroup("sea:" + c.key, rings);
+  W3.seaIdx.addGroup("sea:" + c.key, rings);
+  if (!bb) return;
+  /* heights already worked out in there came from the sea bed (or nonsense): sea level instead, and redraw what's loaded */
+  const E2 = W3.elev, pad3 = 60;
+  for (const k of [...E2.nodes.keys()]) {
+    const x = (Math.floor(k / 12e4) - 6e4) * GS, z = (k % 12e4 - 6e4) * GS;
+    if (x > bb.x0 - pad3 && x < bb.x1 + pad3 && z > bb.z0 - pad3 && z < bb.z1 + pad3 && (W3.seaIdx.inside(x, z) || E2.nodes.get(k) + E2.h0 < 0.4)) E2.nodes.delete(k);
+  }
+  W3.sinkCache && W3.sinkCache.clear();
+  W3.sinkFar && W3.sinkFar.clear();
+  for (const ch of W3.chunks.values()) {
+    const x0 = ch.i * TILE, z0 = ch.j * TILE;
+    if (ch.state === "ready" && !(bb.x1 < x0 || bb.x0 > x0 + TILE || bb.z1 < z0 || bb.z0 > z0 + TILE)) W3.wantBuild(ch);
+  }
+  W3.pruneTreesInWater(bb);
+  for (const t2 of W3.tiles.values()) {
+    const x0 = t2.i * TILE, z0 = t2.j * TILE;
+    if (t2.state === "ready" && !(bb.x1 < x0 || bb.x0 > x0 + TILE || bb.z1 < z0 || bb.z0 > z0 + TILE)) (W3.seaRedraw || (W3.seaRedraw = /* @__PURE__ */ new Set())).add(t2);
+  }
+}
+function seaStep(W3, x, z) {
+  /* water sheets that need redrawing: one a frame, nearest first */
+  const R5 = W3.seaRedraw;
+  if (R5 && R5.size) {
+    let best = null, bd = Infinity;
+    for (const t2 of R5) {
+      const d = Math.hypot((t2.i + 0.5) * TILE - x, (t2.j + 0.5) * TILE - z);
+      if (d < bd) {
+        bd = d;
+        best = t2;
+      }
+    }
+    R5.delete(best);
+    if (best.state === "ready" && W3.tiles.get(best.key || best.i + "," + best.j) === best) W3.renderWater(best);
+  }
+  const now = performance.now();
+  if (W3.seaOff || now - (W3.seaT || 0) < 900) return;
+  W3.seaT = now;
+  const L = [];
+  for (const [dx, dz] of [[0, 0], [2200, 0], [-2200, 0], [0, 2200], [0, -2200], [1600, 1600], [-1600, 1600], [1600, -1600], [-1600, -1600]]) {
+    const [la, lo] = W3.unproj(x + dx, z + dz);
+    L.push([Math.floor(la / SEA_C), Math.floor(lo / SEA_C)]);
+  }
+  for (const [i, j] of L) {
+    const c = seaCell(W3, i, j);
+    if (c.st === "failed" && now > c.again) W3.sea.delete(c.key);
+  }
+}
+/* map tiles by the coast wait a moment for it, so nothing gets built on the sea first */
+function seaWait(W3, x, z, ms) {
+  if (W3.seaOff) return Promise.resolve();
+  const [la, lo] = W3.unproj(x, z);
+  return Promise.race([seaCell(W3, Math.floor(la / SEA_C), Math.floor(lo / SEA_C)).p, new Promise((r) => setTimeout(r, ms))]).catch(() => {
+  });
+}
+var isSea = (x, z) => {
+  try {
+    return !!(world.seaIdx && world.seaIdx.inside(x, z));
+  } catch {
+    return false;
+  }
+};
 // js/water.js
 import * as THREE19 from "three";
 var BAND = 16;
 var ROW = 2;
 var WATER_TAGS = (t2) => t2 && (t2.natural === "water" || t2.waterway === "riverbank" || t2.landuse === "reservoir" || t2.landuse === "basin" || t2.water);
 var WaterIndex = class {
-  constructor() {
+  constructor(band = BAND) {
+    this.band = band;
     this.bands = /* @__PURE__ */ new Map();
     this.groups = 0;
     this.ids = /* @__PURE__ */ new Set();
@@ -36585,7 +37568,7 @@ var WaterIndex = class {
         if (a[1] === b[1]) continue;
         const seg = [a[0], a[1], b[0], b[1], g];
         n++;
-        const lo = Math.floor(Math.min(a[1], b[1]) / BAND), hi = Math.floor(Math.max(a[1], b[1]) / BAND);
+        const lo = Math.floor(Math.min(a[1], b[1]) / this.band), hi = Math.floor(Math.max(a[1], b[1]) / this.band);
         for (let k = lo; k <= hi; k++) {
           let l = this.bands.get(k);
           if (!l) {
@@ -36604,7 +37587,7 @@ var WaterIndex = class {
   }
   // crossings of the line z=const, grouped -> sorted x lists
   crossings(z) {
-    const l = this.bands.get(Math.floor(z / BAND));
+    const l = this.bands.get(Math.floor(z / this.band));
     if (!l) return null;
     const out = /* @__PURE__ */ new Map();
     for (const s of l) {
@@ -36620,15 +37603,29 @@ var WaterIndex = class {
     }
     return out;
   }
+  /* (no lists made: this is asked hundreds of thousands of times while the sea bed is worked out) */
   inside(x, z) {
-    const c = this.crossings(z);
-    if (!c) return false;
-    for (const xs of c.values()) {
-      let n = 0;
-      for (const v of xs) if (v > x) n++;
-      if (n & 1) return true;
+    const l = this.bands.get(Math.floor(z / this.band));
+    if (!l) return false;
+    let P = this._par;
+    if (!P || P.length < this.groups) P = this._par = new Int32Array(this.groups * 2 + 16);
+    const st = this._st = (this._st || 0) + 2;
+    let odd = 0;
+    for (let i = 0; i < l.length; i++) {
+      const s = l[i], az = s[1], bz = s[3];
+      if (az > z === bz > z) continue;
+      if (s[0] + (z - az) / (bz - az) * (s[2] - s[0]) > x) {
+        const g = s[4], v = P[g];
+        if (v === st) {
+          P[g] = st + 1;
+          odd--;
+        } else {
+          P[g] = st;
+          odd++;
+        }
+      }
     }
-    return false;
+    return odd > 0;
   }
   // union of water intervals along row z, clipped to [xa,xb]
   intervals(z, xa, xb) {
@@ -39637,7 +40634,12 @@ var Elevation = class {
     let h = this.nodes.get(k);
     if (h !== void 0) return h;
     if (!this.enabled) return 0;
-    const [lat, lon] = this.world.unproj(i * GS, j * GS);
+    const SI = this.world.seaIdx && this.world.seaIdx.groups ? this.world.seaIdx : null, nx = i * GS, nz = j * GS;
+    if (SI && SI.inside(nx, nz)) {
+      this.nodes.set(k, -this.h0);
+      return -this.h0;
+    }
+    const [lat, lon] = this.world.unproj(nx, nz);
     const r = this.rawLL(lat, lon);
     if (r == null) {
       this.misses = (this.misses || 0) + 1;
@@ -39653,6 +40655,13 @@ var Elevation = class {
       }
     }
     h = s / n - this.h0;
+    /* beaches: the height data often has the sea bed creeping in under the shore; keep the first bit of land above the water */
+    if (SI && s / n < 0.45) {
+      for (let a = 0; a < 8; a++) if (SI.inside(nx + Math.cos(a * 0.785) * 45, nz + Math.sin(a * 0.785) * 45)) {
+        h = 0.45 - this.h0;
+        break;
+      }
+    }
     this.nodes.set(k, h);
     return h;
   }
@@ -43671,6 +44680,8 @@ var World = class {
     this.flatOrig = /* @__PURE__ */ new Map();
     this.pavedPads = [];
     this.water = new WaterIndex();
+    this.seaIdx = new WaterIndex();
+    this.sea = /* @__PURE__ */ new Map();
     this.relQueue = [];
     this.relBusy = false;
     this.elev = new Elevation();
@@ -43754,6 +44765,23 @@ var World = class {
   heightAt(x, z) {
     return this.mw ? this.mw.heightAt(x, z) : this.elev.at(x, z);
   }
+  // how much clear water there certainly is round (x, z): worked out once for every 160 m square of open water
+  farOut(x, z) {
+    const F3 = this.sinkFar || (this.sinkFar = /* @__PURE__ */ new Map()), i = Math.round(x / 160), j = Math.round(z / 160), k = i + "," + j;
+    let c = F3.get(k);
+    if (c === void 0) {
+      c = 0;
+      if (this.water.inside(i * 160, j * 160)) {
+        c = 260;
+        lp: for (const r of [30, 60, 90, 120, 150, 185, 220, 260]) for (let a = 0; a < 16; a++) if (!this.water.inside(i * 160 + Math.cos(a * 0.3927) * r, j * 160 + Math.sin(a * 0.3927) * r)) {
+          c = r - 30;
+          break lp;
+        }
+      }
+      F3.set(k, c);
+    }
+    return c - Math.hypot(x - i * 160, z - j * 160) - 5;
+  }
   // How deep the water is at a point, in metres: 0 at the bank, ~1.4 m ten metres out, then the bed keeps falling away with
   // distance from shore (rivers end up a few metres deep, lakes tens of metres, the open sea ~45 m), with gentle ridges and hollows.
   // The terrain under water IS the seabed (the submarine drives along it).
@@ -43764,7 +44792,8 @@ var World = class {
     v = 0;
     if (this.water.inside(x, z)) {
       let d = 240;
-      outer: for (const r of [2.5, 5, 7.5, 10, 15, 22, 32, 48, 70, 100, 150, 220]) for (let a = 0; a < 8; a++) {
+      const far0 = this.farOut(x, z);
+      outer: for (const r of [2.5, 5, 7.5, 10, 15, 22, 32, 48, 70, 100, 150, 220]) for (let a = r < far0 ? 8 : 0; a < 8; a++) {
         const an = a * Math.PI / 4 + r * 0.37;
         if (!this.water.inside(x + Math.cos(an) * r, z + Math.sin(an) * r)) {
           d = Math.max(0, r - (r < 12 ? 1.5 : r * 0.18));
@@ -44037,7 +45066,11 @@ var World = class {
   }
   clear() {
     this.sinkCache = null;
+    this.sinkFar = null;
     this.water.clear();
+    this.seaIdx.clear();
+    this.sea.clear();
+    this.seaRedraw = null;
     this.relQueue = [];
     this.areas = [];
     this.minH = 0;
@@ -44357,6 +45390,8 @@ var World = class {
     }
     this.stepFades();
     if (!this.active || !this.elevReady) return;
+    this.seaOff = S.realSea === false;
+    seaStep(this, x, z);
     {
       const ti2 = Math.floor(x / TILE), tj2 = Math.floor(z / TILE), R6 = Math.ceil(this.rTerr / TILE), gen = this.gen;
       for (let i = ti2 - R6; i <= ti2 + R6; i++) for (let j = tj2 - R6; j <= tj2 + R6; j++) {
@@ -44501,7 +45536,7 @@ var World = class {
       [ways] = await Promise.all([this.cache.get(ck).then((c) => c || this.fetchWays(south, west, north, east, t2).then((w3) => {
         this.cache.put(ck, w3);
         return w3;
-      })), this.elev.ensure(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40)]);
+      })), this.elev.ensure(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), seaWait(this, (t2.i + 0.5) * TILE, (t2.j + 0.5) * TILE, 6e3)]);
       if (ways && gen === this.gen && this.elev.state !== "off") {
         const pts = [...this.elev.boxLL(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), ...await this.ensureWaysElevation(t2, ways) || []];
         t2.elevPts = pts;
@@ -49455,6 +50490,7 @@ var World = class {
   }
   refreshWater(bb, except) {
     if (this.sinkCache) this.sinkCache.clear();
+    if (this.sinkFar) this.sinkFar.clear();
     this.refreshChunks(bb);
     this.pruneTreesInWater(bb);
     for (const t2 of this.tiles.values()) {
@@ -51531,6 +52567,7 @@ var UI_ITEMS = [
   ["fjump", "#fJump", "Jump", "foot"],
   ["frun", "#fRun", "Sprint", "foot"],
   ["fcrouch", "#fCrouch", "Crouch", "foot"],
+  ["fview", "#fView", "First person", "foot"],
   ["fkiss", "#fKiss", "Kiss", "foot"],
   ["fatk", "#fAtk", "Attack", "foot"]
 ];
@@ -59568,7 +60605,21 @@ var PhoneOS = class {
     const st = this.wicMsg && performance.now() - this.wicMsg.t < 4e3 ? this.wicMsg.s : W3.serving ? "Your order is coming…" : W3.pending ? `${W3.pending} waiting at the counter` : W3.bag ? `${W3.bag} in your bag` : "";
     if (st) this.txt(st, 506, y + 84, 18, "rgba(255,255,255,.75)", 150, "right", 600);
     y += 132;
+    const tabs = [["meal", "🍱 Meals"], ["food", "🍔 Food"], ["drink", "🥤 Drinks & more"]], tabOf = (m) => m.kind === "meal" ? "meal" : m.kind === "food" ? "food" : "drink";
+    const tabbed = W3.menu.some((m) => m.kind === "meal");
+    if (tabbed) {
+      if (this.wicT !== W3.title) {
+        this.wicT = W3.title;
+        this.wicTab = "meal";
+      }
+      tabs.forEach(([k, n], i) => this.btn(20 + i * 169, y, 162, 58, n, () => {
+        this.wicTab = k;
+        this.dirty = true;
+      }, this.wicTab === k ? bc : "#3a3f4a", 19, true));
+      y += 72;
+    }
     for (const m of W3.menu) {
+      if (tabbed && tabOf(m) !== this.wicTab) continue;
       const can = m.own || !!W3.where && W3.score >= m.price;
       this.card(20, y, 500, 88, 0.5);
       if (!this.picDraw(m.pic, 54, y + 44, 64)) this.txt(m.icon, 54, y + 58, 38, "#fff", 60, "center", 400);
@@ -68572,7 +69623,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22e";
+var GAME_VER = "2026.12.22f";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -68591,7 +69642,7 @@ var touchDevice = matchMedia("(pointer:coarse)").matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev;
 BS("1 settings & progress");
-var S = { refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -71559,7 +72610,7 @@ var saveWings = () => {
 var wingsActive = () => !!WNG.Wings && myWings.own && myWings.on;
 var HOVER_COST = 6e3;
 var hoverOwned = () => wingsActive() && myWings.hover;
-var canFly = () => S.flyCars || inJet() || wingsActive() && !stolenRide();
+var canFly = () => !inBoat() && (S.flyCars || inJet() || wingsActive() && !stolenRide());
 var flightMode = () => inJet() || (W2.flightMode ?? !!S.flyCars);
 var wingLift = () => wingsActive() ? 1 + 0.12 * myWings.lift : 1;
 var wingAir = () => wingsActive() ? 1 + 0.08 * myWings.air : 1;
@@ -72694,6 +73745,12 @@ function syncDriver(mesh, model2, look) {
   return ud.drv || null;
 }
 function placeDriver(d, mesh, seat, own) {
+  if (mesh.userData.boatLook) {
+    const h = boatHelm(+mesh.userData.boatLook[0]);
+    d.g.position.set(h[0], h[1], h[2]);
+    d.g.scale.setScalar(1);
+    return;
+  }
   const e = d.cfg.eye, c = !own && (!!mesh.userData.customKey || String(mesh.userData.model || "").split("+")[0] === "custom") && seat ? seat : null;
   d.g.position.set(e[0] + (c ? c.x : 0), e[1] + (c ? c.y : 0), e[2] + (c ? c.z : 0));
   d.g.scale.setScalar(c ? c.s : 1);
@@ -75368,7 +76425,7 @@ function hoverOn() {
   return S.model === "custom" && myBuild.frame === "hover";
 }
 function waterOK() {
-  return !!S.waterDrive || hoverOn() && mode === "world" || floatOn() && !myFloat.flat && mode === "world" || subOn() && mode === "world";
+  return !!S.waterDrive || inBoat() || hoverOn() && mode === "world" || floatOn() && !myFloat.flat && mode === "world" || subOn() && mode === "world";
 }
 function setFloatFlat(flat, who) {
   if (!myFloat.own || !myFloat.on) {
@@ -76478,7 +77535,8 @@ function readPad() {
   }
   if (P.up("y") && W2.padYT) {
     W2.padYT = 0;
-    if (play) {
+    if (play && foot && !vr.presenting) fpToggle();
+    else if (play) {
       S.cam = (S.cam + 1) % 4;
       hudMsg(["CHASE CAM", "FAR CAM", "HOOD CAM", "COCKPIT CAM"][S.cam], 900);
     }
@@ -78236,11 +79294,11 @@ function renderSettings() {
     const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
     const C2 = {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume"),
-      controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
+      controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working bedroom mirror", "The one over the dresser in your houses. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose points for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points`, "Off: teleport anywhere for free") + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -80341,11 +81399,15 @@ function remoteOne(id, pl, dt) {
           if (o.isMesh) o.castShadow = true;
         });
         r.car.mesh.userData.jetLook = null;
+        r.car.mesh.userData.boatDressed = null;
       }
     } catch (e) {
       remErr("model", e);
     }
     try {
+      const bm = /\+boat([0-4]s\d{1,6})/.exec(String(pl.model || ""));
+      r.car.mesh.userData.boatLook = bm ? bm[1] : null;
+      if (bm || r.car.mesh.userData.boatDressed) dressBoat(r.car.mesh, bm ? bm[1] : null);
       const jm = /\+jet(747|lux)/.exec(String(pl.model || ""));
       if (jm || r.car.mesh.userData.jetLook) dressJet(r.car.mesh, jm ? jm[1] : null);
     } catch (e) {
@@ -81005,7 +82067,7 @@ addEventListener("blur", () => {
     if (!lk || e.pointerId !== lk.id || !foot) return;
     const k = 3.2 / Math.max(320, Math.min(innerWidth, innerHeight * 1.6));
     footCam.yaw -= (e.clientX - lk.x) * k;
-    footCam.pitch = Math.max(-0.35, Math.min(1.2, footCam.pitch + (e.clientY - lk.y) * k));
+    footCam.pitch = Math.max(fpOn() ? -1.2 : -0.35, Math.min(fpOn() ? 1.5 : 1.2, footCam.pitch + (e.clientY - lk.y) * k));
     lk.x = e.clientX;
     lk.y = e.clientY;
     footJoy.look = true;
@@ -81198,16 +82260,28 @@ function footToggle() {
     hudMsg("CAN'T GET OUT HERE", 1400);
     return;
   }
-  if (W2.onWater) {
-    hudMsg("CAN'T GET OUT ON THE WATER", 1400);
-    return;
-  }
-  if (Math.abs(player.speed) > 2.5) {
+  const outWet = !!W2.onWater && !world.frozen || inBoat();
+  if (Math.abs(player.speed) > (outWet ? 4 : 2.5)) {
     hudMsg("STOP THE CAR TO GET OUT", 1400);
     return;
   }
-  const c = Math.cos(player.yaw), sn = Math.sin(player.yaw), ok = (x2, z2) => !world.collide(x2, z2, 0.4) && !world.inWater(x2, z2);
-  let x = player.x + c * 1.9, z = player.z - sn * 1.9;
+  const c = Math.cos(player.yaw), sn = Math.sin(player.yaw), ok = (x2, z2) => !world.collide(x2, z2, 0.4) && (!world.inWater(x2, z2) || dockAt(x2, z2) != null), bw = inBoat() ? TYPES2[boatType()].beam / 2 + 0.7 : 1.9;
+  let x = player.x + c * bw, z = player.z - sn * bw;
+  if (outWet) {
+    /* onto a jetty or dry land if there's any within reach of the boat, else over the side for a swim */
+    let bd = Infinity, bx2 = x, bz = z;
+    const R5 = inBoat() ? TYPES2[boatType()].len / 2 + 2.5 : 4.5;
+    for (let a = 0; a < 24; a++) for (let r = bw; r <= R5; r += 0.7) {
+      const X = player.x + Math.sin(a * 0.2618) * r, Z4 = player.z + Math.cos(a * 0.2618) * r;
+      if (r < bd && ok(X, Z4) && (!inBoat() || hullDist(X, Z4, player.x, player.z, player.yaw, boatType()) > 0.2)) {
+        bd = r;
+        bx2 = X;
+        bz = Z4;
+      }
+    }
+    x = bx2;
+    z = bz;
+  } else {
   if (!ok(x, z)) {
     x = player.x - c * 1.9;
     z = player.z + sn * 1.9;
@@ -81215,6 +82289,7 @@ function footToggle() {
   if (!ok(x, z)) {
     x = player.x - sn * 3.6;
     z = player.z - cn(player.yaw) * 3.6;
+  }
   }
   foot = { x, z, y: world.groundY(x, z, player.y || 0), yaw: player.yaw, body: player.yaw, ph: 0, sp: 0, jy: 0, jv: 0, atkT: 0 };
   {
@@ -81231,7 +82306,10 @@ function footToggle() {
   player.vx *= 0.2;
   player.vz *= 0.2;
   vr.recenterAt = performance.now() + 30;
-  if (!vr.presenting) carOutStart(x, z);
+  if (outWet) {
+    foot.y = (player.y || 0) + 0.3;
+    W2.snapCam = true;
+  } else if (!vr.presenting) carOutStart(x, z);
   else {
     try {
       Audio2.door(true);
@@ -81915,7 +82993,8 @@ function footEnter(force, anim = !force) {
   }
   if (foot.room) foot.room = null;
   if (foot.anim) return;
-  const d = Math.hypot(foot.x - player.x, foot.z - player.z);
+  const d = inBoat() ? 4 * hullDist(foot.x, foot.z, player.x, player.z, player.yaw, boatType()) / 3 : Math.hypot(foot.x - player.x, foot.z - player.z);
+  if (inBoat() || foot.swim) anim = false;
   if (!force && d <= 4.5 && (player.mesh.userData.burnt || player.mesh.userData.fire)) {
     hudMsg(player.mesh.userData.fire ? "IT'S ON FIRE! GET AWAY FROM IT" : "IT'S BURNT OUT · CALL REX'S COLLISION ON YOUR PHONE", 2e3);
     return;
@@ -81937,6 +83016,14 @@ function footEnter(force, anim = !force) {
       const jo = jetNear();
       if (jo) {
         stealJet(jo);
+        return footEnter(true, false);
+      }
+    }
+    {
+      const bo = boatNear(2.8);
+      if (bo) {
+        if (bo.m) takeMoored(bo.m);
+        else takeSailing(bo.b);
         return footEnter(true, false);
       }
     }
@@ -82104,21 +83191,16 @@ function footMove(dt, mx, my, h, top) {
   }
   const m = Math.min(1, Math.hypot(mx, my));
   let sp2 = 0;
+  if (foot.swim) top = swimTop(top);
+  else if (foot.wade > 0.1) top *= 1 - 0.45 * Math.min(1, foot.wade / 1.2);
   if (m > 0.02) {
     sp2 = m * top;
     const fx = Math.sin(h), fz = Math.cos(h), k = sp2 * dt / Math.hypot(mx, my);
     const dx = (fx * my - Math.cos(h) * mx) * k, dz = (fz * my + Math.sin(h) * mx) * k;
     let nx = foot.x + dx, nz = foot.z + dz;
-    if (!world.frozen && world.inWater(nx, nz) && !(garage && garage.floorAt && garage.floorAt(nx, nz, foot.y))) {
-      if ((W2.wetT = (W2.wetT || 0) - dt) <= 0) {
-        W2.wetT = 2;
-        hudMsg("TOO DEEP TO WADE IN", 1200);
-      }
-    } else {
-      foot.x = nx;
-      foot.z = nz;
-      foot.dir = Math.atan2(dx, dz);
-    }
+    foot.x = nx;
+    foot.z = nz;
+    foot.dir = Math.atan2(dx, dz);
   }
   foot.sp += (sp2 - foot.sp) * Math.min(1, dt * 8);
   foot.ph += foot.sp * dt * (foot.sp > 2.6 ? 2.6 : 3.2);
@@ -82140,8 +83222,8 @@ function footMove(dt, mx, my, h, top) {
   if (!foot.room) {
     const c = Math.cos(player.yaw), sn = Math.sin(player.yaw), dx = foot.x - player.x, dz = foot.z - player.z;
     let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
-    const hw = 1.2, hl = 2.55;
-    if (Math.abs(lx) < hw && Math.abs(lz) < hl && foot.jy < 1.2) {
+    const bT = inBoat() ? TYPES2[boatType()] : null, hw = bT ? bT.beam / 2 + 0.25 : 1.2, hl = bT ? bT.len / 2 + 0.25 : 2.55;
+    if (Math.abs(lx) < hw && Math.abs(lz) < hl && foot.jy < 1.2 && !(foot.dv > 1.4)) {
       if (hw - Math.abs(lx) < hl - Math.abs(lz)) lx = Math.sign(lx || 1) * hw;
       else lz = Math.sign(lz || 1) * hl;
       foot.x = player.x + lx * c + lz * sn;
@@ -82160,7 +83242,19 @@ function footMove(dt, mx, my, h, top) {
       else if (Number.isFinite(gy) && world.surfaceLift) gy += world.surfaceLift(foot.x, foot.z, gy);
     }
   }
-  if (Number.isFinite(gy)) foot.y += (gy - foot.y) * Math.min(1, dt * 12);
+  {
+    const dk = !foot.room && !foot.tram ? dockAt(foot.x, foot.z) : null, sw = dk == null ? swimStep(dt) : null;
+    if (dk != null) {
+      if (foot.swim) {
+        foot.swim = false;
+        foot.dv = 0;
+        setSneak(false);
+      }
+      foot.wade = 0;
+      gy = Number.isFinite(gy) && !world.water.inside(foot.x, foot.z) ? Math.max(gy, dk) : dk;
+    } else if (sw != null) gy = sw;
+  }
+  if (Number.isFinite(gy)) foot.y += (gy - foot.y) * Math.min(1, dt * (foot.swim ? 8 : 12));
   if (foot.jy > 0 || foot.jv > 0) {
     foot.jv -= 18 * dt;
     foot.jy += foot.jv * dt;
@@ -82199,7 +83293,7 @@ function vaultCheck(col3, dt) {
     const lx = foot.x + Math.sin(foot.dir) * 1.7, lz = foot.z + Math.cos(foot.dir) * 1.7, hf = garage && garage.floorAt ? garage.floorAt(lx, lz, foot.y) : null, gy = hf ? hf.y : world.groundY(lx, lz, foot.y + 0.7);
     let blocked = false;
     for (let t2 = 0.4; t2 <= 1.7 && !blocked; t2 += 0.3) blocked = !!world.collide(foot.x + Math.sin(foot.dir) * t2, foot.z + Math.cos(foot.dir) * t2, 0.2, foot.y + h + 0.3);
-    if (blocked || !Number.isFinite(gy) || Math.abs(gy - foot.y) > 0.8 || world.collide(lx, lz, 0.32, gy + 0.3) || !world.frozen && world.inWater(lx, lz) && !hf) {
+    if (blocked || !Number.isFinite(gy) || Math.abs(gy - foot.y) > 0.8 || world.collide(lx, lz, 0.32, gy + 0.3) || foot.swim) {
       foot.vPush = 0;
       return;
     }
@@ -86507,7 +87601,7 @@ function setSneak(on) {
   if (b) b.classList.toggle("on", foot.sneak);
   if (on && !W2.sneakHint) {
     W2.sneakHint = 1;
-    hudMsg("🧎 CROUCHED · SLOW AND QUIET · HARDER TO SPOT", 1800);
+    if (!foot.swim) hudMsg("🧎 CROUCHED · SLOW AND QUIET · HARDER TO SPOT", 1800);
   }
 }
 function lineOfSight(ax, az, bx2, bz, y) {
@@ -87573,6 +88667,11 @@ function clerkStep(dt) {
 }
 function footJump() {
   if (!foot || foot.jy > 0 || foot.anim) return;
+  if (foot.swim) {
+    setSneak(false);
+    foot.surf = true;
+    return;
+  }
   foot.jv = 5.2;
   foot.jy = 1e-3;
   try {
@@ -87719,6 +88818,10 @@ var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross"
 function footAttack() {
   if (foot && foot.anim) return;
   if (!foot || paused || foot.down > 0) return;
+  if (foot.swim) {
+    hudMsg("NOT WHILE YOU'RE SWIMMING", 1200);
+    return;
+  }
   {
     const bw = footWeapon();
     if (bw && bw.bomb && (pack.bombs | 0) > 0) {
@@ -87737,6 +88840,10 @@ function footAttack() {
     if (wfx.cd > 0) return;
     const o = new THREE76.Vector3(foot.x + fx * 0.55 - fz * -0.22, foot.y + foot.jy + (w2.id === "rpg" ? 1.55 : 1.35), foot.z + fz * 0.55 + fx * -0.22);
     let dir = new THREE76.Vector3(fx, 0.02, fz);
+    if (fpOn()) {
+      camera.getWorldDirection(dir);
+      o.set(camera.position.x + dir.x * 0.6 - fz * 0.1, camera.position.y + dir.y * 0.6 - 0.12, camera.position.z + dir.z * 0.6 + fx * 0.1);
+    }
     const aim2 = lockAim();
     if (aim2) {
       const lead = w2.speed ? o.distanceTo(aim2.p) / w2.speed : 0;
@@ -87866,10 +88973,17 @@ function footFlat(dt) {
   foot.loud = foot.sneak ? 0 : sprint && m > 0.2 ? 2 : m > 0.2 ? 1 : 0;
   if (touchKeys.fAtk && (foot.atkHeld = (foot.atkHeld || 0) + dt) > 0.18 && footWeapon() && footWeapon().auto) footAttack();
   if (!touchKeys.fAtk) foot.atkHeld = 0;
-  if (!footJoy.look && foot.sp > 0.6 && foot.body != null) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 0.9);
+  if (fpOn()) {
+    if (!W2.sitP && !W2.swingP && !foot.lockT && !W2.slotOn) foot.body = footCam.yaw;
+  } else if (!footJoy.look && foot.sp > 0.6 && foot.body != null) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 0.9);
 }
 function footCamStep(dt) {
   if (W2.flight && flightCam()) return;
+  if (fpOn()) {
+    fpCam(dt);
+    return;
+  }
+  if (footCam.pitch < -0.35) footCam.pitch = -0.35;
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && (foot.room.kind === "den" || foot.room.kind === "airport" || foot.room.kind === "mall") ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
   const hf = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
   let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : footCam.dist;
@@ -87993,7 +89107,12 @@ function footBody(dt) {
     return;
   } else if (myWalker.vr) {
     myWalker.vr = false;
-    d.view(false, false);
+    myWalker.fp = null;
+  }
+  const fpv = fpOn();
+  if (myWalker.fp !== fpv) {
+    myWalker.fp = fpv;
+    d.view(fpv, false);
   }
   /* a target locked with a gun in your hand: turn to face it and raise the gun at it (up or down to its height) */
   let aimPitch = 0;
@@ -88017,8 +89136,10 @@ function footBody(dt) {
     }
   }
   const h = foot.body ?? foot.yaw;
-  const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, footAiming() ? footWeapon().id : false);
-  if (aimPitch && footAiming() && !foot.mel) {
+  const fpGun = fpv && !foot.swim && !food.held && footWeapon() && !footWeapon().melee && !footWeapon().bomb;
+  if (fpGun && !foot.lockT) aimPitch = Math.max(-1, Math.min(0.9, fpPitch()));
+  const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, footAiming() || fpGun ? footWeapon().id : false);
+  if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
     const c = Math.cos(aimPitch), sn = Math.sin(aimPitch);
     for (const v of _wa2) {
@@ -88053,7 +89174,7 @@ function footBody(dt) {
   }
   {
     const hw = footWeapon();
-    holdGun(d, hw && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], footAiming() && !foot.mel);
+    holdGun(d, hw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel);
   }
   if (foot.atm) {
     holdGun(d, null, _wa2[0]);
@@ -88106,6 +89227,14 @@ function footBody(dt) {
     d.g.position.set(P.sx - fx * 0.06, P.sy + 0.06 + hipDrop, P.sz - fz * 0.06);
     d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
   }
+  if (foot.swim && !dn) {
+    const k = foot.swK = (foot.swK || 0) + (Math.min(1, foot.sp / 1.1) - (foot.swK || 0)) * Math.min(1, dt * 3);
+    foot.swT = (foot.swT || 0) + dt * (0.8 + foot.sp * 0.35);
+    swimPose(d, foot.swT, k, h, foot.x, foot.y + (d.standH || 1.64), foot.z);
+    foot.armsNet[0].copy(_swA[0]);
+    foot.armsNet[1].copy(_swA[1]);
+    if (food.held) holdFood(d, food.held, _swA[0]);
+  }
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
   if (W2.showerP) showerPose(d);
@@ -88114,6 +89243,9 @@ BS("68 Wicdonalds");
 var WIC_MENU = [
   { id: "burger", name: "Wic Burger", price: 150, kind: "food", hp: 25, icon: "🍔", desc: "+25 health" },
   { id: "cheese", name: "Double Cheese Wic", price: 220, kind: "food", hp: 40, icon: "🍔", desc: "+40 health" },
+  { id: "wicbacon", name: "Bacon Stacker", price: 280, kind: "food", hp: 50, bites: 5, icon: "🥓", desc: "Two patties, two cheese, bacon · +50 health" },
+  { id: "wicchick", name: "Crispy Chicken Wic", price: 210, kind: "food", hp: 34, bites: 4, icon: "🍔", desc: "+34 health" },
+  { id: "wicwrap", name: "Crispy Chicken Wrap", price: 170, kind: "food", hp: 26, bites: 4, icon: "🌯", desc: "+26 health" },
   { id: "nuggets", name: "Wicnuggets (6)", price: 180, kind: "food", hp: 22, icon: "🍗", desc: "+22 health" },
   { id: "fries", name: "Golden Fries", price: 90, kind: "food", hp: 12, icon: "🍟", desc: "+12 health" },
   { id: "cola", name: "Wic Cola", price: 70, kind: "drink", boost: 0.5, icon: "🥤", desc: "Refills half your nitrous" },
@@ -88130,6 +89262,7 @@ var SHOP_MENU = [
 var BABKA_MENU = [
   { id: "hotdog", name: "Båbka Hot-Dog", price: 60, kind: "food", hp: 18, bites: 3, icon: "🌭", desc: "Off the roller grill in a crusty roll · +18 health" },
   { id: "zapiek", name: "Zapiekanka", price: 75, kind: "food", hp: 24, bites: 4, icon: "🥖", desc: "Toasted half-baguette, mushrooms, cheese, ketchup · +24 health" },
+  { id: "bwrap", name: "Tortilla z kurczakiem", price: 80, kind: "food", hp: 25, bites: 4, icon: "🌯", desc: "Chicken wrap, warmed up at the counter · +25 health" },
   { id: "bpierogi", name: "Pierogi ruskie", price: 85, kind: "food", hp: 28, bites: 6, icon: "🥟", desc: "Potato & twaróg, heated at the counter · +28 health" },
   { id: "kanapka", name: "Kanapka z szynką", price: 50, kind: "food", hp: 16, bites: 3, icon: "🥪", desc: "Ham, cheese and cucumber on a roll · +16 health" },
   { id: "kabanos", name: "Kabanosy", price: 40, kind: "food", hp: 12, bites: 4, icon: "🥓", desc: "Thin dry pork sausages · +12 health" },
@@ -88160,14 +89293,19 @@ var ONLINE_MENU = [
 var BQ_MENU = [
   { id: "whopr", name: "The Wopper", price: 190, kind: "food", hp: 32, bites: 4, icon: "🍔", desc: "Flame-grilled-ish · +32 health" },
   { id: "dwhopr", name: "Double Wopper", price: 260, kind: "food", hp: 48, bites: 5, icon: "🍔", desc: "+48 health" },
+  { id: "bqchick", name: "Royal Crispy Chicken", price: 220, kind: "food", hp: 36, bites: 4, icon: "🍔", desc: "Chicken, bacon, cheese · +36 health" },
+  { id: "bqwrap", name: "Royal Chicken Wrap", price: 175, kind: "food", hp: 27, bites: 4, icon: "🌯", desc: "+27 health" },
   { id: "crown", name: "Crown Fries", price: 90, kind: "food", hp: 10, bites: 4, icon: "🍟", desc: "+10 health" },
   { id: "onionr", name: "Onion Rings", price: 95, kind: "food", hp: 12, bites: 4, icon: "🧅", desc: "+12 health" },
+  { id: "qcola", name: "Royal Cola", price: 70, kind: "drink", boost: 0.4, icon: "🥤", desc: "Refills some nitrous" },
   { id: "qshake", name: "Royal Shake", price: 130, kind: "drink", hp: 8, boost: 0.3, icon: "🥤", desc: "+8 health, some nitrous" }
 ];
 var SUB_MENU = [
   { id: "footsub", name: "Footlong-ish Sub", price: 210, kind: "food", hp: 36, bites: 5, icon: "🥖", desc: "A foot, give or take · +36 health" },
   { id: "sixsub", name: "6-Inch Sub", price: 130, kind: "food", hp: 20, bites: 3, icon: "🥪", desc: "+20 health" },
   { id: "meatball", name: "Meatball Marinara", price: 170, kind: "food", hp: 28, bites: 4, icon: "🥖", desc: "+28 health" },
+  { id: "subwrap", name: "Turkey Club Wrap", price: 160, kind: "food", hp: 25, bites: 4, icon: "🌯", desc: "+25 health" },
+  { id: "subchips", name: "Kettle Chips", price: 50, kind: "food", hp: 9, bites: 4, icon: "🥔", desc: "+9 health" },
   { id: "subcookie", name: "Cookie", price: 45, kind: "food", hp: 6, icon: "🍪", desc: "+6 health" },
   { id: "fountain", name: "Fountain Drink", price: 60, kind: "drink", boost: 0.35, icon: "🥤", desc: "Refills a third of your nitrous" }
 ];
@@ -88175,6 +89313,9 @@ var LFC_MENU = [
   { id: "bucket", name: "8-Piece Bucket", price: 520, kind: "food", hp: 90, bites: 8, icon: "🍗", desc: "Eight pieces of the Colonel-adjacent recipe · +90 health" },
   { id: "drum", name: "Drumstick", price: 90, kind: "food", hp: 15, icon: "🍗", desc: "+15 health" },
   { id: "tenders", name: "Crispy Tenders (3)", price: 160, kind: "food", hp: 24, bites: 3, icon: "🍗", desc: "+24 health" },
+  { id: "lfcburger", name: "Crunch Fillet Burger", price: 210, kind: "food", hp: 35, bites: 4, icon: "🍔", desc: "+35 health" },
+  { id: "twist", name: "Lexington Twister Wrap", price: 180, kind: "food", hp: 28, bites: 4, icon: "🌯", desc: "+28 health" },
+  { id: "lfcfries", name: "Seasoned Fries", price: 85, kind: "food", hp: 11, bites: 4, icon: "🍟", desc: "+11 health" },
   { id: "popcorn", name: "Popcorn Chicken", price: 130, kind: "food", hp: 18, bites: 4, icon: "🍿", desc: "+18 health" },
   { id: "mash", name: "Mash & Gravy", price: 80, kind: "food", hp: 12, icon: "🥣", desc: "+12 health" },
   { id: "biscuit", name: "Buttermilk Biscuit", price: 60, kind: "food", hp: 8, icon: "🥯", desc: "+8 health" },
@@ -88184,10 +89325,73 @@ var PIZZA_MENU = [
   { id: "slice", name: "Pepperoni Slice", price: 90, kind: "food", hp: 18, icon: "🍕", desc: "+18 health" },
   { id: "cslice", name: "Cheese Slice", price: 75, kind: "food", hp: 15, icon: "🍕", desc: "+15 health" },
   { id: "pie", name: "Whole Pizza", price: 480, kind: "food", hp: 80, bites: 8, icon: "🍕", desc: "Eight slices · +80 health" },
+  { id: "calzone", name: "Calzone", price: 230, kind: "food", hp: 38, bites: 5, icon: "🥟", desc: "Folded, stuffed, molten inside · +38 health" },
+  { id: "pwrap", name: "Chicken Caesar Wrap", price: 170, kind: "food", hp: 26, bites: 4, icon: "🌯", desc: "+26 health" },
   { id: "knots", name: "Garlic Knots", price: 110, kind: "food", hp: 16, bites: 4, icon: "🧄", desc: "+16 health" },
   { id: "wings", name: "Hot Wings (8)", price: 240, kind: "food", hp: 35, bites: 4, icon: "🍗", desc: "+35 health" },
   { id: "pcola", name: "Fountain Soda", price: 60, kind: "drink", boost: 0.4, icon: "🥤", desc: "Refills some nitrous" }
 ];
+/* whole meals: a main or two, something on the side and a drink, a good bit cheaper than one by one. You get all of it: the tray is
+   emptied into your hands and your bag */
+var MEAL_BY = {};
+function addMeals(menu, tray, list) {
+  const by = Object.fromEntries([...menu, ...SHOP_MENU].map((m) => [m.id, m]));
+  const out = list.map(([id, name, meal, icon]) => {
+    const P = meal.map((q) => by[q]).filter(Boolean), full = P.reduce((n, p) => n + p.price, 0), hp = P.reduce((n, p) => n + (p.hp || 0), 0), cnt = {};
+    for (const p of P) cnt[p.name] = (cnt[p.name] || 0) + 1;
+    const m = { id, name, price: Math.round(full * 0.82 / 5) * 5, kind: "meal", meal: P.map((p) => p.id), tray, icon, hp, desc: Object.entries(cnt).map(([n, k]) => (k > 1 ? k + "× " : "") + n.replace(/ \((\d+)\)/, "")).join(" + ") + ` · +${hp}` };
+    MEAL_BY[id] = m;
+    return m;
+  });
+  menu.unshift(...out);
+}
+addMeals(WIC_MENU, "#a3261d", [
+  ["ml_w1", "Wic Burger Meal", ["burger", "fries", "cola"], "🍔"],
+  ["ml_w2", "Double Cheese Meal", ["cheese", "fries", "cola"], "🍔"],
+  ["ml_w3", "Bacon Stacker Meal", ["wicbacon", "fries", "shake"], "🥓"],
+  ["ml_w4", "Crispy Chicken Meal", ["wicchick", "fries", "cola"], "🍔"],
+  ["ml_w5", "Chicken Wrap Meal", ["wicwrap", "fries", "cola"], "🌯"],
+  ["ml_w6", "Wicnuggets Meal", ["nuggets", "fries", "cola"], "🍗"],
+  ["ml_w7", "Two Burger Big Box", ["burger", "burger", "nuggets", "fries", "fries", "cola"], "🍱"]
+]);
+addMeals(BQ_MENU, "#1b4d8a", [
+  ["ml_q1", "Wopper Meal", ["whopr", "crown", "qcola"], "🍔"],
+  ["ml_q2", "Double Wopper Meal", ["dwhopr", "crown", "qcola"], "🍔"],
+  ["ml_q3", "Royal Chicken Meal", ["bqchick", "onionr", "qcola"], "🍔"],
+  ["ml_q4", "Royal Wrap Meal", ["bqwrap", "crown", "qcola"], "🌯"],
+  ["ml_q5", "King Size Feast", ["whopr", "whopr", "crown", "onionr", "qshake", "qcola"], "👑"]
+]);
+addMeals(LFC_MENU, "#8c0f22", [
+  ["ml_l1", "Crunch Fillet Meal", ["lfcburger", "lfcfries", "sweettea"], "🍔"],
+  ["ml_l2", "Twister Wrap Meal", ["twist", "lfcfries", "sweettea"], "🌯"],
+  ["ml_l3", "Tenders Meal", ["tenders", "lfcfries", "sweettea"], "🍗"],
+  ["ml_l4", "Two Drum Dinner", ["drum", "drum", "mash", "biscuit", "sweettea"], "🍗"],
+  ["ml_l5", "Family Bucket Meal", ["bucket", "lfcfries", "lfcfries", "mash", "sweettea", "sweettea"], "🪣"]
+]);
+addMeals(SUB_MENU, "#0b5c25", [
+  ["ml_s1", "Footlong Meal", ["footsub", "subchips", "fountain"], "🥖"],
+  ["ml_s2", "6-Inch Meal", ["sixsub", "subchips", "fountain"], "🥪"],
+  ["ml_s3", "Meatball Meal", ["meatball", "subcookie", "fountain"], "🥖"],
+  ["ml_s4", "Turkey Wrap Meal", ["subwrap", "subchips", "fountain"], "🌯"]
+]);
+addMeals(PIZZA_MENU, "#0c5a35", [
+  ["ml_p1", "Two Slice Meal", ["slice", "slice", "knots", "pcola"], "🍕"],
+  ["ml_p2", "Calzone Meal", ["calzone", "knots", "pcola"], "🥟"],
+  ["ml_p3", "Caesar Wrap Meal", ["pwrap", "knots", "pcola"], "🌯"],
+  ["ml_p4", "Wings & Slice Meal", ["wings", "slice", "pcola"], "🍗"],
+  ["ml_p5", "Pizza Night", ["pie", "wings", "knots", "pcola", "pcola"], "🍕"]
+]);
+addMeals(SUNDOLLAR_MENU, "#5a2c0e", [
+  ["ml_d1", "Sunrise Breakfast", ["sd_sunwich", "sd_crois", "latte"], "🌅"],
+  ["ml_d2", "Egg Wrap Breakfast", ["sd_wrap", "muffin", "sd_cold"], "🌯"],
+  ["ml_d3", "Afternoon Treat", ["sd_loaf", "sd_pop", "sd_pink"], "🍋"]
+]);
+addMeals(BABKA_MENU, "#4a2a14", [
+  ["ml_b1", "Zestaw Hot-Dog", ["hotdog", "chips", "oranzada"], "🌭"],
+  ["ml_b2", "Zestaw Zapiekanka", ["zapiek", "paczek", "oranzada"], "🥖"],
+  ["ml_b3", "Zestaw Tortilla", ["bwrap", "chips", "bkompot"], "🌯"],
+  ["ml_b4", "Obiad z pierogami", ["bpierogi", "kabanos", "kefir"], "🥟"]
+]);
 var GROCERIES = [
   { id: "milk", name: "Milk", price: 45, kind: "drink", hp: 8, icon: "🥛", place: "fridge", shape: "carton", col: "#f4f6f8", col2: "#2f6fd1", desc: "+8 health" },
   { id: "ojuice", name: "Orange Juice", price: 50, kind: "drink", hp: 6, boost: 0.15, icon: "🧃", place: "fridge", shape: "carton", col: "#ff9f1c", col2: "#2e8b3a", desc: "+6 health, a little nitrous" },
@@ -88634,6 +89838,17 @@ function clothShopOpen(p) {
   }
   return true;
 }
+function clothSwatch(c) {
+  if (!c.sw) try {
+    const m = clothMat(c).map, v = document.createElement("canvas");
+    v.width = v.height = 48;
+    v.getContext("2d").drawImage(m.image, 40, 40, 176, 176, 0, 0, 48, 48);
+    c.sw = v.toDataURL("image/jpeg", 0.8);
+  } catch {
+    c.sw = "";
+  }
+  return c.sw;
+}
 function clothRender() {
   const p = clothAt, store = p.mm ? "mm" : "kcl", list = CLOTHES.filter((c) => c.store === store);
   clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Clothing" : "🏷️ KC Lenny's · Apparel";
@@ -88641,7 +89856,7 @@ function clothRender() {
   const slotN = Object.fromEntries(WEAR_SLOTS);
   clothEl.querySelector(".gr-body").innerHTML = `<div class="gr-shelf">${list.map((c) => {
     const own = wardrobe.has(c.id), bag = bagged(c.id);
-    return `<div class="gr-item"><i style="background:${c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+    return `<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
   }).join("")}</div>`;
 }
 function clothBuy(id) {
@@ -89066,7 +90281,8 @@ function give(ids) {
   } catch {
   }
   const it = wicItem(ids[0]);
-  hudMsg(`${it ? it.icon : "🍔"} ORDER UP! · ${matchMedia("(pointer:coarse)").matches ? "TAP" : "PRESS E"} ${it && it.kind === "drink" ? "TO DRINK" : "TO EAT"}`, 2200);
+  if (it && it.kind === "meal") hudMsg(`${it.icon} ${it.name.toUpperCase()} · ${it.meal.length} THINGS IN YOUR BAG · ${matchMedia("(pointer:coarse)").matches ? "TAP" : "PRESS E"} TO DIG IN`, 2600);
+  else hudMsg(`${it ? it.icon : "🍔"} ORDER UP! · ${matchMedia("(pointer:coarse)").matches ? "TAP" : "PRESS E"} ${it && it.kind === "drink" ? "TO DRINK" : "TO EAT"}`, 2200);
   try {
     let best = null, bd = 5;
     for (const [, ck] of clerks) {
@@ -89079,7 +90295,7 @@ function give(ids) {
     if (best) {
       if (food.pass) scene.remove(food.pass.m);
       const m = foodProp(ids[0]);
-      m.scale.setScalar(1.4);
+      m.scale.setScalar(MEAL_BY[ids[0]] ? 1.05 : 1.4);
       m.position.set(best.sp.position.x, best.sp.position.y + 1.15, best.sp.position.z);
       scene.add(m);
       food.pass = { m, from: m.position.clone(), t: 0 };
@@ -89101,6 +90317,10 @@ function passStep(dt) {
 }
 function footEat() {
   if (!foot || !food.held || food.eat || foot.down > 0) return;
+  if (foot.swim) {
+    hudMsg("NOT WHILE YOU'RE SWIMMING", 1200);
+    return;
+  }
   const it = wicItem(food.held);
   food.eat = { t: 0, n: 0, nb: eatPlan(it).nb, it };
 }
@@ -89145,6 +90365,12 @@ function foodStep(dt) {
     }
   }
   if (!food.held && food.bag.length) food.held = food.bag.shift();
+  if (food.held && MEAL_BY[food.held]) {
+    const P = MEAL_BY[food.held].meal;
+    food.bag.unshift(...P.slice(1));
+    food.held = P[0];
+    food.eat = null;
+  }
   const o = foot ? orderSpot() : null, k = o ? o.type + o.i : "";
   if (k !== food.spotWas) {
     food.spotWas = k;
@@ -89195,6 +90421,7 @@ function foodStep(dt) {
       }
     }
   }
+  if (food.eat && foot && foot.swim) food.eat = null;
   if (food.eat && !vr.presenting && !food.eat.car) {
     const e = food.eat, cyc = eatPlan(e.it).cyc;
     e.t += dt;
@@ -89219,9 +90446,844 @@ function foodStep(dt) {
     }
   }
 }
+/* ---------- food models: every item is shaped point by point (domed buns with seeds, frilly lettuce, melting cheese, crusts, foil,
+   cups with lids and straws), coloured per point, then joined into one or two meshes and kept, so each thing you hold costs a
+   draw call or two however detailed it is ---------- */
+var FDG = /* @__PURE__ */ new Map(), FDM = null, _fdC = new THREE76.Color(), _fdCC = /* @__PURE__ */ new Map();
+var fdRgb = (c) => {
+  if (Array.isArray(c)) return c;
+  let v = _fdCC.get(c);
+  if (!v) {
+    _fdC.set(c);
+    _fdCC.set(c, v = [_fdC.r, _fdC.g, _fdC.b]);
+  }
+  return v;
+};
+var fdMix = (a, b, k) => {
+  const p = fdRgb(a), q = fdRgb(b);
+  k = Math.max(0, Math.min(1, k));
+  return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+};
+var fdN = (x, y = 0, z = 0) => {
+  const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/* smooth bumps, -1..1 */
+var fdB = (x, y, z) => (Math.sin(x * 1.7 + y * 2.3 + 1.3) + Math.sin(y * 3.1 - z * 1.9 + 4.1) + Math.sin(z * 2.7 + x * 2.9 + 2.2)) / 3;
+function FdKit() {
+  const L = { m: [[], [], []], g: [[], [], []] };
+  /* a surface f(u, v) -> [x, y, z], on an nu x nv grid. o: x y z rx ry rz s (or sx sy sz), k: "m" matt or "g" glossy */
+  const surf = (nu, nv, f, col3, o = {}) => {
+    const B2 = L[o.k || "m"], cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy2 = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0), S0 = o.s || 1, kx = o.sx || S0, ky = o.sy || S0, kz = o.sz || S0;
+    const T3 = ([x, y, z]) => {
+      x *= kx;
+      y *= ky;
+      z *= kz;
+      let a = x * cz - y * sz, b = x * sz + y * cz;
+      x = a;
+      y = b;
+      a = y * cx - z * sx;
+      b = y * sx + z * cx;
+      y = a;
+      z = b;
+      a = x * cy2 + z * sy;
+      b = -x * sy + z * cy2;
+      return [a + (o.x || 0), y + (o.y || 0), b + (o.z || 0)];
+    };
+    const P = [], N = [], C2 = [], E2 = 1e-3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, p = T3(f(u, v));
+      let n = null;
+      for (const vv of [v, v < 0.5 ? v + 0.02 : v - 0.02]) {
+        const a = T3(f(u - E2, vv)), b = T3(f(u + E2, vv)), c = T3(f(u, vv - E2)), d = T3(f(u, vv + E2)), U4 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], V2 = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+        const q = [U4[1] * V2[2] - U4[2] * V2[1], U4[2] * V2[0] - U4[0] * V2[2], U4[0] * V2[1] - U4[1] * V2[0]], l = Math.hypot(q[0], q[1], q[2]);
+        if (l > 1e-12) {
+          n = [q[0] / l, q[1] / l, q[2] / l];
+          break;
+        }
+      }
+      P.push(p);
+      N.push(n || [0, 1, 0]);
+      C2.push(fdRgb(typeof col3 === "function" ? col3(u, v, p) : col3));
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+      /* o.flat: one colour per little face, for crisp printed stripes */
+      const fc = o.flat && typeof col3 === "function" ? fdRgb(col3((i + 0.5) / nu, (j + 0.5) / nv, P[a])) : null;
+      for (const q of [a, b, d, a, d, c]) {
+        B2[0].push(...P[q]);
+        B2[1].push(...N[q]);
+        B2[2].push(...fc || C2[q]);
+      }
+    }
+  };
+  const TAU = Math.PI * 2;
+  const K = {
+    L,
+    surf,
+    /* turned on a lathe: pr = [[radius, height], ...] top to bottom; bump(u, v) scales the radius */
+    lathe: (pr, col3, o = {}, n = 18, bump = null) => surf(n, pr.length - 1, (u, v) => {
+      const q = Math.max(0, Math.min(1, v)) * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(q)), k = q - i, a = u * TAU, r = (pr[i][0] + (pr[i + 1][0] - pr[i][0]) * k) * (bump ? bump(u, v) : 1);
+      return [Math.sin(a) * r, pr[i][1] + (pr[i + 1][1] - pr[i][1]) * k, Math.cos(a) * r];
+    }, col3, o),
+    /* an egg shape; b = how lumpy */
+    ball: (rx, ry, rz, col3, o = {}, n = 12, b = 0, sd = 0) => surf(n, Math.max(4, Math.round(n * 0.6)), (u, v) => {
+      const a = u * TAU, t2 = v * Math.PI, x = Math.sin(a) * Math.sin(t2), y = Math.cos(t2), z = Math.cos(a) * Math.sin(t2), k = 1 + b * fdB(x * 3 + sd, y * 3 + sd * 2, z * 3 - sd);
+      return [x * rx * k, y * ry * k, z * rz * k];
+    }, col3, o),
+    /* a round bar along points; r = number or (t) => radius */
+    tube: (pts, r, col3, o = {}, n = 8, seg = 0, ends = true) => {
+      const M2 = pts.length - 1, at = (t2) => {
+        const q = Math.max(0, Math.min(1, t2)) * M2, i = Math.min(M2 - 1, Math.floor(q)), k = q - i, p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(M2, i + 2)];
+        return [0, 1, 2].map((d) => 0.5 * (2 * p1[d] + (p2[d] - p0[d]) * k + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * k * k + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * k * k * k));
+      };
+      const R5 = typeof r === "function" ? r : () => r;
+      surf(n, seg || M2 * 5, (u, v) => {
+        const t2 = Math.max(0, Math.min(1, v)), p = at(t2), a = at(Math.max(0, t2 - 0.01)), b = at(Math.min(1, t2 + 0.01));
+        let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        const l = Math.hypot(dx, dy, dz) || 1;
+        dx /= l;
+        dy /= l;
+        dz /= l;
+        const h = Math.abs(dy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        let ax = dy * h[2] - dz * h[1], ay = dz * h[0] - dx * h[2], az = dx * h[1] - dy * h[0];
+        const m = Math.hypot(ax, ay, az) || 1;
+        ax /= m;
+        ay /= m;
+        az /= m;
+        const bx2 = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, q = u * TAU, e = ends ? Math.min(1, Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(2 * t2 - 1), 14))) + 1e-3) : 1, rr3 = R5(t2, u) * e, c = Math.cos(q) * rr3, s = Math.sin(q) * rr3;
+        return [p[0] + ax * c + bx2 * s, p[1] + ay * c + by * s, p[2] + az * c + bz * s];
+      }, col3, o);
+    },
+    box: (w2, h, d, col3, o = {}) => {
+      const X = w2 / 2, Y = h / 2, Z4 = d / 2, F3 = (f) => surf(1, 1, f, col3, o);
+      F3((u, v) => [X, Y - v * h, Z4 - u * d]);
+      F3((u, v) => [-X, Y - v * h, -Z4 + u * d]);
+      F3((u, v) => [-X + u * w2, Y, -Z4 + v * d]);
+      F3((u, v) => [-X + u * w2, -Y, Z4 - v * d]);
+      F3((u, v) => [-X + u * w2, Y - v * h, Z4]);
+      F3((u, v) => [X - u * w2, Y - v * h, -Z4]);
+    },
+    disc: (r, col3, o = {}, n = 16) => surf(n, 1, (u, v) => [Math.sin(u * TAU) * r * v, 0, Math.cos(u * TAU) * r * v], col3, o),
+    /* a frilly leaf ring sticking out of a sandwich */
+    leaf: (r, col3, o = {}, sd = 0, sx = 1) => surf(48, 3, (u, v) => {
+      const a = u * TAU, w2 = Math.sin(a * 9 + sd) * 0.5 + Math.sin(a * 5 + sd * 2) * 0.5, q = r * (0.6 + 0.4 * v) * (1 + v * v * 0.1 * Math.sin(a * 4 + sd));
+      return [Math.sin(a) * q * sx, w2 * 6e-3 * v * v - v * v * 4e-3, Math.cos(a) * q];
+    }, col3 || ((u, v) => fdMix("#cfe58a", fdN(Math.round(u * 24), sd) > 0.5 ? "#5fae35" : "#4b9a2c", v)), o),
+    /* a square slice of cheese, its corners melting down over the edge */
+    cheese: (w2, r, col3, o = {}, drop = 0.014) => surf(8, 8, (u, v) => {
+      const x = (u - 0.5) * w2, z = (v - 0.5) * w2, q = Math.hypot(x, z), k = Math.max(0, q - r * 0.92) / (w2 * 0.707 - r * 0.92 + 1e-6), sh = k > 0 ? 1 - 0.16 * k : 1;
+      return [x * sh, -drop * Math.pow(k, 1.3), z * sh];
+    }, col3 || "#ffb928", { k: "g", ...o })
+  };
+  /* ---- the building blocks ---- */
+  K.crust = (a, b) => (u, v, p) => fdMix(a, b, 0.5 + 0.5 * fdB(p[0] * 60, p[1] * 60, p[2] * 60));
+  K.bunTop = (r, y, seeds = 26, sx = 1, c = ["#e6b266", "#b8742f"]) => {
+    const pr = [];
+    for (let i = 0; i <= 9; i++) {
+      const t2 = i / 9 * Math.PI * 0.5;
+      pr.push([Math.sin(t2) * r, Math.cos(t2) * r * 0.62]);
+    }
+    pr.push([r * 0.985, -4e-3], [r * 0.9, -6e-3], [0, -6e-3]);
+    K.lathe(pr, (u, v) => v > 0.9 ? "#f3dcae" : fdMix(c[1], c[0], Math.pow(v, 1.4) * 1.15 + 0.06 * fdB(u * 20, v * 9, 1)), { y, sx, sy: 1, sz: 1 }, 24);
+    for (let i = 0; i < seeds; i++) {
+      const t2 = Math.acos(1 - (i + 0.5) / seeds * 0.62), a = i * 2.39996 + fdN(i) * 0.5, x = Math.sin(t2) * Math.sin(a) * r, z = Math.sin(t2) * Math.cos(a) * r, h = Math.cos(t2) * r * 0.62;
+      K.ball(17e-4, 9e-4, 27e-4, "#fbeec6", { x: x * sx, y: y + h + 4e-4, z, ry: fdN(i, 3) * 6, rx: Math.cos(a) * t2 * 0.6, rz: -Math.sin(a) * t2 * 0.6 }, 5);
+    }
+  };
+  K.bunBot = (r, y, h = 0.018, sx = 1, c = ["#e3ad60", "#b9762f"]) => K.lathe([[0, h], [r * 0.93, h], [r, h * 0.72], [r, h * 0.3], [r * 0.9, 0], [0, 0]], (u, v) => v < 0.3 ? "#f3dcae" : fdMix(c[0], c[1], (v - 0.3) * 1.4), { y, sx, sy: 1, sz: 1 }, 24);
+  K.patty = (r, y, h = 0.013, sx = 1) => K.lathe([[0, h], [r * 0.9, h], [r, h * 0.7], [r, h * 0.3], [r * 0.9, 0], [0, 0]], (u, v, p) => fdMix("#5b2f1a", "#2f160c", 0.5 + 0.6 * fdB(p[0] * 190, p[1] * 90, p[2] * 190)), { y, sx, sy: 1, sz: 1 }, 26, (u, v) => 1 + 0.035 * fdB(u * 38, v * 8, 2));
+  K.fried = (r, y, h = 0.017, sx = 1, sd = 0) => K.lathe([[0, h], [r * 0.85, h * 1.05], [r, h * 0.75], [r * 1.02, h * 0.35], [r * 0.88, 0], [0, 0]], (u, v, p) => fdMix("#e0a044", "#a85f1d", 0.5 + 0.7 * fdB(p[0] * 170 + sd, p[1] * 170, p[2] * 170)), { y, sx, sy: 1, sz: 1 }, 26, (u, v) => 1 + 0.07 * fdB(u * 44 + sd, v * 10, 3));
+  K.toms = (r, y, n = 3) => {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + 0.4;
+      K.lathe([[0, 5e-3], [r * 0.5, 5e-3], [r * 0.54, 25e-4], [r * 0.5, 0], [0, 0]], (u, v) => v < 0.2 ? "#ff7a55" : "#d92b1c", { x: Math.sin(a) * r * 0.48, y, z: Math.cos(a) * r * 0.48, rz: 0.06 * Math.sin(a), k: "g" }, 12);
+    }
+  };
+  K.bacon = (r, y) => {
+    for (const s of [-1, 1]) K.surf(14, 2, (u, v) => [(u - 0.5) * r * 2.5, Math.sin(u * 17 + s) * 27e-4, (v - 0.5) * 0.019], (u, v) => fdMix("#7d2115", "#e8a583", Math.abs(v - 0.5) < 0.2 ? 0.85 : 0.1 + 0.2 * Math.sin(u * 30)), { y, z: s * r * 0.36, ry: 0.18 * s, k: "g" });
+  };
+  K.sauce = (r, y, c, sd = 0) => K.surf(30, 1, (u, v) => {
+    const a = u * TAU, q = r * (0.98 + 0.05 * Math.sin(a * 5 + sd));
+    return [Math.sin(a) * q * (v ? 1 : 0.7), v ? -5e-3 * Math.max(0, Math.sin(a * 4 + sd)) : 0, Math.cos(a) * q * (v ? 1 : 0.7)];
+  }, c, { y, k: "g" });
+  /* a stack from the bottom up: o.l = list of layers */
+  K.burger = (layers, r = 0.052, o = {}) => {
+    let y = -0.034;
+    K.bunBot(r, y, 0.017, 1, o.bun);
+    y += 0.0175;
+    for (const l of layers) {
+      if (l === "patty") {
+        K.patty(r * 1.03, y);
+        y += 0.013;
+      } else if (l === "chick") {
+        K.fried(r * 1.04, y, 0.018, 1, layers.length);
+        y += 0.018;
+      } else if (l === "cheese") {
+        K.cheese(r * 1.95, r, null, { y: y + 15e-4, ry: y * 90 });
+        y += 2e-3;
+      } else if (l === "leaf") {
+        K.leaf(r * 1.18, null, { y: y + 3e-3 }, y * 400);
+        y += 5e-3;
+      } else if (l === "tom") {
+        K.toms(r, y + 1e-3);
+        y += 6e-3;
+      } else if (l === "bacon") {
+        K.bacon(r, y + 3e-3);
+        y += 5e-3;
+      } else if (l === "bun") {
+        K.bunBot(r * 0.97, y, 0.012);
+        y += 0.012;
+      } else if (l === "onion") {
+        for (const q of [0.75, 0.52]) K.surf(20, 4, (u, v) => {
+          const a = u * TAU, b = v * TAU;
+          return [Math.sin(a) * (r * q + Math.cos(b) * 2e-3), Math.sin(b) * 2e-3, Math.cos(a) * (r * q + Math.cos(b) * 2e-3)];
+        }, "#efe2f2", { y: y + 2e-3 });
+        y += 3e-3;
+      } else if (l[0] === "#") {
+        K.sauce(r, y + 1e-3, l, y * 300);
+        y += 1e-3;
+      }
+    }
+    K.bunTop(r * 1.03, y + 5e-3, o.seeds ?? 26, 1, o.bun);
+    return y;
+  };
+  /* a chip box: curved scoop, low at the front and high at the back, stuffed with fries */
+  K.fries = (c, c2, o = {}) => {
+    const W3 = o.w || 0.078, front = (u) => 0.03 - 0.02 * Math.sin(u * Math.PI), sc2 = (x, y) => x * (0.72 + 0.28 * (y + 0.05) / 0.1), D = 0.017;
+    for (const s of [1, -1]) K.surf(12, 6, (u, v) => {
+      const x = (u - 0.5) * W3, top = s > 0 ? front(u) : 0.048 + 6e-3 * Math.sin(u * Math.PI), y = -0.05 + (top + 0.05) * (1 - v), b = Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2)));
+      return [sc2(x, y), y, s * D * (0.35 + 0.65 * b) * (0.8 + 0.2 * (y + 0.05) / 0.1)];
+    }, s > 0 ? (u, v) => {
+      const q = Math.hypot((u - 0.5) * 1.15, (v - 0.55) * 1);
+      return q < 0.2 ? c2 : c;
+    } : c);
+    K.surf(12, 1, (u, v) => [sc2((u - 0.5) * W3, -0.05), -0.05, (v * 2 - 1) * D * 0.8 * Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2)))], c);
+    for (let i = 0; i < 24; i++) {
+      const x = ((i % 8 + 0.5) / 8 - 0.5) * W3 * 0.66, z = (Math.floor(i / 8) - 1) * 6e-3, h = 0.062 + fdN(i, 1) * 0.028, t2 = fdN(i, 5);
+      K.box(66e-4, h, 66e-4, (u, v, p) => fdMix(t2 > 0.7 ? "#e8b23e" : "#f8cf5e", "#c98a2c", v > 0.5 ? 0 : 0.35), { x, y: 0.022 + fdN(i, 2) * 0.014 + z * -0.5, z, rz: (fdN(i, 3) - 0.5) * 0.24 - x * 4.5, rx: (fdN(i, 4) - 0.5) * 0.3, ry: fdN(i, 6) });
+    }
+  };
+  /* a takeaway cup. o: h height, hot (domed sip lid, sleeve), dome (clear dome, cream), straw colour, logo */
+  K.cup = (c, o = {}) => {
+    const h = o.h || 0.13, R5 = o.r || 0.037, r0 = R5 * 0.76, y0 = -h / 2, wall = (v) => R5 + (r0 - R5) * v;
+    K.lathe([[R5, h / 2], [wall(0.25), h * 0.25], [wall(0.5), 0], [wall(0.75), -h * 0.25], [r0, y0], [r0 * 0.92, y0 + 3e-3], [0, y0 + 3e-3]], typeof c === "function" ? c : (u, v) => o.band && v > 0.2 && v < 0.6 ? o.band : c, { k: o.hot ? "m" : "g", flat: !!o.band || o.flat }, 24);
+    if (o.sleeve) K.lathe([[wall(0.22) + 1e-3, h * 0.28], [wall(0.24) + 22e-4, h * 0.26], [wall(0.72) + 22e-4, -h * 0.22], [wall(0.74) + 1e-3, -h * 0.24]], o.sleeve, {}, 24);
+    if (o.logo) for (const s of [1, -1]) {
+      const zz = wall(0.4) + (o.sleeve ? 36e-4 : 16e-4);
+      K.surf(20, 5, (u, v) => {
+        const a = u * TAU, q = v * R5 * 0.42, x = Math.sin(a) * q;
+        return [x, Math.cos(a) * q, Math.sqrt(Math.max(0, zz * zz - x * x)) + Math.cos(a) * q * (R5 - r0) / h];
+      }, (u, v) => v > 0.7 ? o.logo[1] || "#ffffff" : o.logo[0], { ry: s > 0 ? 0 : Math.PI, k: "g" });
+    }
+    if (o.dome) {
+      K.ball(R5 * 0.93, R5 * 0.55, R5 * 0.93, o.cream || "#fffaf0", { y: h / 2 + 4e-3 }, 16, 0.05, 1);
+      for (let i = 0; i < 3; i++) K.surf(20, 5, (u, v) => {
+        const a = u * TAU, b = v * TAU, q = R5 * (0.62 - i * 0.2);
+        return [Math.sin(a) * (q + Math.cos(b) * 7e-3), Math.sin(b) * 6e-3 + a * 1e-3, Math.cos(a) * (q + Math.cos(b) * 7e-3)];
+      }, o.cream || "#fffaf0", { y: h / 2 + 0.018 + i * 8e-3 });
+      if (o.cherry) K.ball(8e-3, 8e-3, 8e-3, "#d3122a", { y: h / 2 + 0.048, k: "g" }, 10);
+      K.lathe([[R5 * 1.05, h / 2 + 4e-3], [R5 * 1.07, h / 2], [R5 * 1.03, h / 2 - 4e-3]], "#e9f1f4", { k: "g" }, 24);
+    } else if (o.hot) {
+      K.lathe([[0, h / 2 + 9e-3], [R5 * 0.78, h / 2 + 9e-3], [R5 * 0.84, h / 2 + 0.014], [R5 * 0.95, h / 2 + 0.013], [R5 * 1.02, h / 2 + 4e-3], [R5 * 1.09, h / 2 + 2e-3], [R5 * 1.08, h / 2 - 5e-3], [R5, h / 2 - 5e-3]], o.lid || "#f7f6f2", { k: "g" }, 24);
+      K.box(0.011, 1e-3, 4e-3, "#1a1412", { y: h / 2 + 0.0145, z: R5 * 0.86 });
+    } else K.lathe([[0, h / 2 + 6e-3], [R5 * 0.86, h / 2 + 6e-3], [R5 * 0.92, h / 2 + 9e-3], [R5 * 1.06, h / 2 + 5e-3], [R5 * 1.08, h / 2 - 2e-3], [R5, h / 2 - 4e-3]], o.lid || "#eef3f6", { k: "g" }, 24);
+    if (o.straw) {
+      const y1 = h / 2;
+      K.tube([[4e-3, y1 - 5e-3, 0], [6e-3, y1 + 0.04, 0], [7e-3, y1 + 0.062, 0], [0.02, y1 + 0.083, 0]], 31e-4, (u, v) => Math.floor(v * 16) % 2 ? o.straw : "#ffffff", { k: "g" }, 8, 24, false);
+    }
+  };
+  /* a wrap: tortilla rolled round its filling, cut open at the top, the bottom half in printed paper */
+  K.wrap = (fill, paper, stripe, o = {}) => {
+    const R5 = o.r || 0.026;
+    K.lathe([[R5 * 0.8, 0.074], [R5, 0.066], [R5 * 1.05, 0.03], [R5 * 1.02, 0]], (u, v, p) => fdB(p[0] * 210, p[1] * 150, p[2] * 210) > 0.36 ? "#b87a38" : fdMix("#f3dfb2", "#e4c388", v), { rz: 0.04 }, 20, (u, v) => 1 + 0.03 * Math.sin(u * TAU + v * 4));
+    K.lathe([[R5 * 1.1, 0.026], [R5 * 1.13, 0.02], [R5 * 1.1, -0.02], [R5 * 0.95, -0.066], [R5 * 0.55, -0.078], [0, -0.08]], (u, v) => (u * 7 + v * 2.2) % 1 < 0.42 ? stripe : paper, { flat: 1 }, 42, (u, v) => 1 + 0.025 * Math.sin(u * 60 + v * 9));
+    K.surf(28, 1, (u, v) => {
+      const a = u * TAU;
+      return [Math.sin(a) * R5 * 1.12, 0.026 + v * (6e-3 + 4e-3 * Math.sin(u * 40)), Math.cos(a) * R5 * 1.12];
+    }, paper);
+    K.leaf(R5 * 1.02, null, { y: 0.074 }, 3);
+    fill.forEach((c, i) => {
+      const a = i * 2.4, q = i ? R5 * 0.48 : 0;
+      K.ball(9e-3, 0.011, 9e-3, (u, v, p) => fdMix(c, "#ffffff", 0.12 * fdB(p[0] * 300, p[1] * 300, 1)), { x: Math.sin(a) * q, y: 0.077 + fdN(i) * 5e-3, z: Math.cos(a) * q, rz: a }, 9, 0.18, i);
+    });
+  };
+  /* a long roll, split, with everything in it. fill: list of ["ham"|"cheese"|"leaf"|"tom"|"ball"|"sauce"|"cuke"|"dog", colour] */
+  K.sub = (L2, fill, o = {}) => {
+    const r = o.r || 0.03, c = o.c || ["#e2ad60", "#b67430"], body = (h0, ht, lo) => K.surf(18, 14, (u, v) => {
+      const x = (v - 0.5) * L2, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * v - 1), 3.2)), 0.5), a = (u - 0.5) * Math.PI * (lo ? 1.25 : 1), s = lo ? -1 : 1;
+      return [x, h0 + s * Math.cos(a) * ht * e, Math.sin(a) * r * e];
+    }, (u, v, p) => {
+      const cut2 = !lo && Math.abs(u - 0.5) < 0.24 && Math.abs((v * 5.5 + (u - 0.5) * 1.1) % 1 - 0.5) < 0.09;
+      return cut2 ? "#f4dfb0" : fdMix(c[0], c[1], lo ? 0.35 : 1 - Math.abs(u - 0.5) * 2.1 + 0.12 * fdB(p[0] * 90, 1, p[2] * 90));
+    });
+    body(-4e-3, 0.021, true);
+    K.surf(1, 1, (u, v) => [(u - 0.5) * L2 * 0.9, -5e-3, (v - 0.5) * r * 1.8], "#f6e5bd");
+    let y = 0;
+    for (const [k, c2] of fill) {
+      if (k === "leaf") for (const s of [-1, 1]) K.surf(40, 2, (u, v) => [(u - 0.5) * L2 * 0.9, y + Math.sin(u * 60 * L2 / 0.2 + s) * 3e-3 * v, s * (r * 0.5 + v * r * 0.72 + 2e-3 * Math.sin(u * 33))], (u, v) => fdMix("#cfe58a", "#4f9d2e", v));
+      if (k === "ham") for (const s of [-1, 1]) K.surf(26, 2, (u, v) => [(u - 0.5) * L2 * 0.86, y + 4e-3 * Math.sin(u * 40 + s) * v, s * (v * r * 1.06)], (u, v) => fdMix(c2 || "#e8909a", "#fbd9d6", v > 0.9 ? 0.8 : 0.2 * Math.sin(u * 50)), { k: "g" });
+      if (k === "cheese") for (let i = 0, n = Math.max(2, Math.round(L2 / 0.05)); i < n; i++) K.surf(2, 2, (u, v) => [(i + 0.5 + (u - 0.5) * 1.25) / n * L2 * 0.84 - L2 * 0.42, y + 1e-3 - 7e-3 * Math.pow(Math.abs(2 * v - 1), 3), (v - 0.5) * r * 2.25 * (1 - 0.25 * u)], c2 || "#ffc53a", { k: "g" });
+      if (k === "tom" || k === "cuke") for (let i = 0, n = Math.max(2, Math.round(L2 / 0.036)); i < n; i++) for (const s of [-1, 1]) K.lathe([[0, 2e-3], [0.0125, 2e-3], [0.0135, 0], [0, 0]], (u, v) => k === "tom" ? v < 0.4 ? "#ff7a55" : "#d92b1c" : v < 0.4 ? "#d8ecb0" : "#3f7d2c", { x: (i + 0.5) / n * L2 * 0.82 - L2 * 0.41, y: y + 1e-3, z: s * r * 0.62, rz: 0.12 * s, k: "g" }, 10);
+      if (k === "ball") for (let i = 0, n = Math.max(3, Math.round(L2 / 0.036)); i < n; i++) K.ball(0.0165, 0.0155, 0.0165, (u, v, p) => fdMix("#6b3218", "#a8321e", 0.4 + 0.6 * fdB(p[0] * 200, p[1] * 200, p[2] * 200)), { x: (i + 0.5) / n * L2 * 0.84 - L2 * 0.42, y: y + 8e-3 }, 12, 0.1, i);
+      if (k === "sauce") K.surf(40, 1, (u, v) => [(u - 0.5) * L2 * 0.88, y + 1e-3 - v * 3e-3 * (1 + Math.sin(u * 50)), (v ? 1 : -1) * r * (0.96 + 0.08 * Math.sin(u * 47))], c2, { k: "g" });
+      if (k === "dog") K.tube([[-L2 * 0.56, y + 6e-3, 0], [0, y + 9e-3, 0], [L2 * 0.56, y + 6e-3, 0]], 0.0145, (u, v, p) => fdMix(c2 || "#a8452a", "#6e2413", Math.abs((v * 9) % 1 - 0.5) < 0.12 ? 0.9 : 0.15), { k: "g" }, 12, 26);
+      if (k === "zig") K.tube(Array.from({ length: 15 }, (_, i) => [(i / 14 - 0.5) * L2 * 0.95, y + 0.0245, (i % 2 ? 1 : -1) * 7e-3]), 22e-4, c2, { k: "g" }, 6, 42);
+      y += k === "ball" ? 0.012 : 3e-3;
+    }
+    if (!o.open) body(y + 1e-3, o.ht || 0.027, false);
+  };
+  K.tray = (w2, h, d, c, o = {}) => {
+    const t2 = 2e-3, y = o.y || 0;
+    K.box(w2, t2, d, o.in || c, { y: y - h / 2 });
+    for (const s of [-1, 1]) {
+      K.surf(1, 1, (u, v) => [(u - 0.5) * (w2 + v * 0.012), y - h / 2 + v * h, s * (d / 2 + v * 6e-3)], c);
+      K.surf(1, 1, (u, v) => [s * (w2 / 2 + v * 6e-3), y - h / 2 + v * h, (u - 0.5) * (d + v * 0.012)], c);
+    }
+  };
+  /* turned bottles, cans, jars; label = [colour, from, to] of the height */
+  K.bottle = (pr, c, o = {}) => {
+    K.lathe(pr, (u, v, p) => c, { k: "g" }, 20);
+    if (o.label) {
+      const [lc, y0, y1, r, lc2] = o.label;
+      K.lathe([[r, y1], [r, y0]], (u, v) => lc, {}, 24);
+      for (const s of [1, -1]) K.surf(20, 4, (u, v) => {
+        const a = u * TAU, q = v * Math.min(r * 0.62, (y1 - y0) * 0.36), x = Math.sin(a) * q;
+        return [x, (y0 + y1) / 2 + Math.cos(a) * q, Math.sqrt(Math.max(0, r * r - x * x)) + 9e-4];
+      }, lc2 || c, { ry: s > 0 ? 0 : Math.PI });
+    }
+    if (o.cap) K.lathe([[0, pr[0][1] + 6e-3], [pr[0][0] * 1.12, pr[0][1] + 6e-3], [pr[0][0] * 1.16, pr[0][1] - 7e-3], [pr[0][0], pr[0][1] - 7e-3]], o.cap, { k: "g" }, 16);
+  };
+  K.can = (c, o = {}) => {
+    const h = o.h || 0.118, r = o.r || 0.032;
+    K.lathe([[r * 0.82, h / 2], [r * 0.86, h / 2 + 2e-3], [r * 0.9, h / 2], [r, h / 2 - 0.01], [r, h * 0.2], [r, 0], [r, -h * 0.2], [r, -h / 2 + 0.01], [r * 0.86, -h / 2], [0, -h / 2]], (u, v) => v < 0.34 || v > 0.78 ? "#c9ced4" : typeof c === "function" ? c(u, v) : (u * 2 + v * 1.4) % 1 < 0.5 ? c : o.c2 || c, { k: "g", flat: 1 }, 30);
+    K.disc(r * 0.83, "#d9dde1", { y: h / 2 - 2e-3, k: "g" });
+    K.box(9e-3, 1e-3, 0.017, "#aeb4bb", { y: h / 2 + 1e-3, z: 4e-3, k: "g" });
+  };
+  /* a pillow bag of crisps and the like */
+  K.bag = (c, o = {}) => {
+    const W3 = o.w || 0.12, H4 = o.h || 0.165;
+    for (const s of [1, -1]) K.surf(22, 26, (u, v) => {
+      const x = u * 2 - 1, y = v * 2 - 1, b = Math.pow(Math.max(0, 1 - x * x), 0.6) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y), 3)), 0.8), pin = Math.abs(y) > 0.86 ? 1e-3 * Math.sin(u * 90) : 0;
+      return [x * W3 / 2 * (1 - 0.06 * (1 - Math.abs(y))), -y * H4 / 2, s * (b * (o.d || 0.03) + 5e-4) + pin + 14e-4 * fdB(x * 5, y * 5, s)];
+    }, (u, v) => {
+      if (v < 0.07 || v > 0.93) return o.seal || "#d8dce0";
+      const q = Math.hypot((u - 0.5) * 1, (v - 0.62) * 1.35);
+      if (q < 0.24) return q < 0.2 && Math.sin(u * 26) * Math.sin(v * 31) > 0 ? o.pic2 || "#f8d978" : o.pic || "#f3c23c";
+      if (v > 0.2 && v < 0.36) return o.c2 || "#d62828";
+      return c;
+    }, { k: "g", flat: 1 });
+  };
+  K.flush = () => {
+    const out = [];
+    for (const k of ["m", "g"]) {
+      if (!L[k][0].length) continue;
+      const g = new THREE76.BufferGeometry();
+      ["position", "normal", "color"].forEach((n, i) => g.setAttribute(n, new THREE76.BufferAttribute(new Float32Array(L[k][i]), 3)));
+      out.push([k, g]);
+    }
+    return out;
+  };
+  return K;
+}
+/* what each thing looks like */
+var FD_SHAPES = {
+  burger: (K) => K.burger(["patty", "cheese", "leaf", "#d9301f"]),
+  cheese: (K) => K.burger(["patty", "cheese", "patty", "cheese", "onion", "#d9301f"]),
+  wicbacon: (K) => K.burger(["patty", "cheese", "bacon", "patty", "cheese", "#c9722a"]),
+  wicchick: (K) => K.burger(["leaf", "chick", "tom", "#fff4d6"], 0.052, { seeds: 0, bun: ["#e9b768", "#a9642a"] }),
+  whopr: (K) => K.burger(["patty", "onion", "tom", "leaf", "#fff4d6", "#d9301f"], 0.059, { seeds: 34 }),
+  dwhopr: (K) => K.burger(["patty", "cheese", "patty", "cheese", "tom", "leaf", "#fff4d6"], 0.059, { seeds: 34 }),
+  bqchick: (K) => K.burger(["leaf", "chick", "cheese", "bacon", "#fff4d6"], 0.055),
+  lfcburger: (K) => K.burger(["#fff4d6", "chick", "cheese", "leaf"], 0.054, { seeds: 30 }),
+  sd_sunwich: (K) => {
+    K.bunBot(0.047, -0.028, 0.014);
+    K.lathe([[0, 8e-3], [0.046, 8e-3], [0.05, 4e-3], [0.046, 0], [0, 0]], (u, v) => v < 0.35 && Math.sin(u * 6) > -2 ? v < 0.12 ? "#ffc12e" : "#fff8e6" : "#fff3d2", { y: -0.013, k: "g" }, 24, (u) => 1 + 0.08 * Math.sin(u * 19));
+    K.bacon(0.046, -1e-3);
+    K.cheese(0.09, 0.047, null, { y: 3e-3, ry: 0.5 });
+    K.bunTop(0.048, 8e-3, 0);
+  },
+  fries: (K) => K.fries("#d3221b", "#ffc72c"),
+  crown: (K) => K.fries("#1f5fa8", "#f7a400"),
+  lfcfries: (K) => K.fries("#f4f2ec", "#c8102e"),
+  nuggets: (K) => {
+    K.tray(0.1, 0.026, 0.075, "#ffc72c", { in: "#f8f4e8" });
+    K.surf(1, 1, (u, v) => [(u - 0.5) * 0.112, 0.013 + v * 0.07, -0.0435 - v * 0.022], (u, v) => "#d3221b");
+    for (let i = 0; i < 6; i++) K.ball(0.0165, 0.0105, 0.0125, K.crust("#e6a845", "#ab6320"), { x: -0.031 + i % 3 * 0.028, y: 0.002 + (i > 2 ? 7e-3 : 0) + fdN(i) * 3e-3, z: -0.018 + Math.floor(i / 3) * 0.026, ry: i * 1.3, rz: (fdN(i, 2) - 0.5) * 0.4 }, 12, 0.2, i);
+    K.lathe([[0.0125, 0.012], [0.0135, 0.013], [0.011, -8e-3], [0, -8e-3]], "#f4f4f2", { x: 0.043, y: 0.004, z: 0.022, k: "g" }, 14);
+    K.disc(0.0118, "#a3301a", { x: 0.043, y: 0.0135, z: 0.022, k: "g" });
+  },
+  tenders: (K) => {
+    K.tray(0.12, 0.022, 0.07, "#f4f2ec", { in: "#c8102e" });
+    for (let i = 0; i < 3; i++) K.ball(0.045, 0.0115, 0.0135, K.crust("#e2a043", "#9c561a"), { x: -4e-3 + i * 4e-3, y: 4e-3 + i % 2 * 6e-3, z: -0.02 + i * 0.02, ry: 0.15 * (i - 1) }, 16, 0.24, i * 3);
+  },
+  drum: (K) => {
+    K.lathe([[0, 0.062], [0.018, 0.056], [0.029, 0.04], [0.032, 0.022], [0.027, 0], [0.017, -0.02], [0.0105, -0.034], [0.006, -0.038]], K.crust("#d8923a", "#8f4a15"), {}, 20, (u, v) => 1 + 0.09 * fdB(u * 34, v * 13, 1));
+    K.tube([[0, -0.03, 0], [0, -0.05, 0], [0, -0.066, 0]], 6e-3, "#f1e6cf", {}, 10, 6);
+    for (const s of [-1, 1]) K.ball(6e-3, 7e-3, 6e-3, "#f6ecd8", { x: s * 5e-3, y: -0.068 }, 9);
+  },
+  bucket: (K) => {
+    K.lathe([[0.088, 0.075], [0.09, 0.07], [0.066, -0.075], [0, -0.075]], (u, v) => v < 0.36 ? "#c8102e" : Math.floor(u * 22) % 2 ? "#c8102e" : "#f8f5ee", { flat: 1 }, 44);
+    for (const s of [0, Math.PI]) K.surf(18, 1, (u, v) => [Math.sin(u * 6.2832) * 0.03 * v, Math.cos(u * 6.2832) * 0.03 * v, Math.sqrt(Math.max(0, 0.081 * 0.081 - Math.pow(Math.sin(u * 6.2832) * 0.03 * v, 2))) + 1e-3 + Math.cos(u * 6.2832) * 0.03 * v * 0.17], (u, v) => v > 0.85 ? "#c8102e" : "#fdfaf2", { ry: s, y: 4e-3 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4, q = i ? 0.045 : 0;
+      K.ball(0.03, 0.023, 0.023, K.crust("#d8923a", "#8f4a15"), { x: Math.sin(a) * q, y: 0.082 + (i ? 0 : 0.018) + fdN(i) * 8e-3, z: Math.cos(a) * q, ry: a, rz: 0.3 * Math.sin(i * 3) }, 14, 0.2, i);
+    }
+    K.tube([[0.03, 0.09, 0.02], [0.05, 0.118, 0.03], [0.058, 0.13, 0.034]], 6e-3, "#f1e6cf", {}, 8, 8);
+  },
+  popcorn: (K) => {
+    K.lathe([[0.041, 0.04], [0.042, 0.038], [0.031, -0.045], [0, -0.045]], (u, v) => Math.floor(u * 18) % 2 ? "#c8102e" : "#f8f5ee", { flat: 1 }, 36);
+    for (let i = 0; i < 24; i++) {
+      const a = i * 2.4, q = 0.034 * Math.sqrt(i / 24);
+      K.ball(0.0092, 0.008, 0.0088, K.crust("#e6a845", "#a35a1c"), { x: Math.sin(a) * q, y: 0.053 - q * 0.42 + fdN(i) * 5e-3, z: Math.cos(a) * q }, 8, 0.25, i);
+    }
+  },
+  mash: (K) => {
+    K.lathe([[0.046, 0.022], [0.048, 0.023], [0.034, -0.024], [0, -0.024]], (u, v) => v > 0.35 && v < 0.62 ? "#c8102e" : "#f8f5ee", {}, 24);
+    K.lathe([[0, 0.034], [0.012, 0.032], [0.026, 0.026], [0.038, 0.02], [0.044, 0.016]], (u, v, p) => fdMix("#fbeec0", "#f0dc9a", 0.5 + 0.5 * fdB(p[0] * 120, 1, p[2] * 120)), {}, 24, (u, v) => 1 + 0.06 * Math.sin(u * 25 + v * 9));
+    K.ball(0.02, 7e-3, 0.018, "#6b3512", { x: 2e-3, y: 0.032, k: "g" }, 16, 0.12, 2);
+    K.surf(8, 1, (u, v) => [0.018 + u * 0.018, 0.033 - u * 0.012, (v - 0.5) * (0.012 - u * 6e-3)], "#6b3512", { k: "g" });
+  },
+  biscuit: (K) => {
+    K.lathe([[0, 0.024], [0.03, 0.023], [0.036, 0.018], [0.0345, 0.012], [0.037, 8e-3], [0.0345, 2e-3], [0.037, -3e-3], [0.034, -9e-3], [0, -0.01]], (u, v, p) => v < 0.25 ? fdMix("#d99a45", "#efc57c", 0.5 + 0.6 * fdB(p[0] * 90, 2, p[2] * 90)) : fdMix("#f6e3b4", "#e0b468", 0.5 + 0.5 * fdB(u * 40, v * 20, 1)), {}, 22, (u, v) => 1 + 0.025 * fdB(u * 30, v * 9, 1));
+    K.box(0.017, 6e-3, 0.013, "#ffe36e", { y: 0.026, ry: 0.4, k: "g" });
+  },
+  onionr: (K) => {
+    K.tray(0.1, 0.022, 0.075, "#1f5fa8", { in: "#f8f4e8", y: -0.012 });
+    for (let i = 0; i < 6; i++) K.surf(18, 8, (u, v) => {
+      const a = u * 6.2832, b = v * 6.2832, R5 = 0.0205 - i % 3 * 2e-3, r = 65e-4 * (1 + 0.2 * fdB(u * 22 + i, v * 8, i));
+      return [Math.sin(a) * (R5 + Math.cos(b) * r), Math.sin(b) * r, Math.cos(a) * (R5 + Math.cos(b) * r)];
+    }, K.crust("#e2a043", "#a8611f"), { x: -0.026 + i % 3 * 0.026, y: -7e-3 + Math.floor(i / 3) * 0.012, z: (Math.floor(i / 3) - 0.5) * 0.024 + (i % 2) * 6e-3, rx: 0.35 * Math.sin(i * 2), rz: 0.35 * Math.cos(i * 3) });
+  },
+  cola: (K) => K.cup("#d3221b", { straw: "#d3221b", logo: ["#ffc72c", "#ffffff"] }),
+  qcola: (K) => K.cup("#1f5fa8", { straw: "#f7a400", logo: ["#f7a400", "#ffffff"] }),
+  pcola: (K) => K.cup((u, v) => Math.floor(u * 12) % 2 ? "#0e7c47" : "#f8f5ee", { straw: "#d3221b", flat: 1, logo: ["#d3221b", "#f8f5ee"] }),
+  fountain: (K) => K.cup("#0a7d2c", { straw: "#ffc20e", band: "#ffc20e" }),
+  sweettea: (K) => K.cup((u, v) => v < 0.1 ? "#e9f1f4" : fdMix("#c8782a", "#8f4a12", v), { straw: "#c8102e", logo: ["#f8f5ee", "#c8102e"] }),
+  shake: (K) => K.cup((u, v) => fdMix("#f7a8c4", "#ef7fa8", 0.5 + 0.5 * Math.sin(u * 13 + v * 9)), { dome: 1, cherry: 1, straw: "#d3221b" }),
+  qshake: (K) => K.cup((u, v) => fdMix("#7a4526", "#5a2e16", 0.5 + 0.5 * Math.sin(u * 13 + v * 9)), { dome: 1, cherry: 1, straw: "#f7a400" }),
+  coffee: (K) => K.cup("#6b3a1f", { h: 0.1, hot: 1, sleeve: "#c8a27a", logo: ["#ffc72c", "#6b3a1f"] }),
+  latte: (K) => K.cup("#fffaf0", { h: 0.115, hot: 1, lid: "#2b1a10", sleeve: "#7a3b12", logo: ["#ffc53a", "#7a3b12"] }),
+  sd_cocoa: (K) => K.cup("#fffaf0", { h: 0.105, hot: 1, lid: "#fffaf0", sleeve: "#a3263a", logo: ["#ffc53a", "#a3263a"] }),
+  sd_matcha: (K) => K.cup("#fffaf0", { h: 0.115, hot: 1, lid: "#2b1a10", sleeve: "#6f9a3a", logo: ["#ffc53a", "#6f9a3a"] }),
+  frapp: (K) => K.cup((u, v) => fdMix("#b98a5e", "#5a3018", 0.5 + 0.5 * Math.sin(u * 19 + v * 14)), { h: 0.135, dome: 1, straw: "#3b8a4a", logo: ["#ffc53a", "#7a3b12"] }),
+  sd_cold: (K) => K.cup((u, v) => v < 0.12 ? "#e9f1f4" : fdMix("#5a3018", "#1f0f08", v * 1.3), { h: 0.135, straw: "#3b8a4a", logo: ["#ffc53a", "#7a3b12"] }),
+  sd_pink: (K) => K.cup((u, v) => fdN(Math.round(u * 24), Math.round(v * 5)) > 0.86 ? "#c8253a" : fdMix("#ffb1c4", "#ff5f8a", v), { h: 0.135, straw: "#3b8a4a", logo: ["#ffc53a", "#7a3b12"] }),
+  wicwrap: (K) => K.wrap(["#d9963a", "#c98a45", "#d92b1c", "#fff4d6"], "#f8f5ee", "#d3221b"),
+  bqwrap: (K) => K.wrap(["#d9963a", "#7d2115", "#fff4d6", "#d9963a"], "#f8f5ee", "#1f5fa8"),
+  twist: (K) => K.wrap(["#d8923a", "#d92b1c", "#fff4d6", "#d8923a"], "#f8f5ee", "#c8102e"),
+  subwrap: (K) => K.wrap(["#e8b8a0", "#ffc53a", "#d92b1c", "#7d2115"], "#f8f5ee", "#0a7d2c"),
+  pwrap: (K) => K.wrap(["#e8c8a0", "#fff4d6", "#e8c8a0", "#c98a45"], "#f8f5ee", "#0e7c47"),
+  sd_wrap: (K) => K.wrap(["#ffd24a", "#7d2115", "#fff8e6", "#3f7d2c"], "#fffaf0", "#7a3b12"),
+  bwrap: (K) => K.wrap(["#d9963a", "#e8dcc3", "#d92b1c", "#a3263a"], "#f8f5ee", "#8a1c22"),
+  footsub: (K) => K.sub(0.27, [["leaf"], ["ham"], ["cheese"], ["tom"], ["cuke"]]),
+  sixsub: (K) => K.sub(0.15, [["leaf"], ["ham", "#d9b48a"], ["cheese"], ["tom"]]),
+  meatball: (K) => K.sub(0.18, [["sauce", "#b3261e"], ["ball"], ["sauce", "#b3261e"], ["cheese", "#fdf0c4"]]),
+  kanapka: (K) => K.sub(0.13, [["leaf"], ["ham"], ["cheese"], ["cuke"]], { r: 0.036, ht: 0.03, c: ["#dca055", "#a8642a"] }),
+  hotdog: (K) => K.sub(0.15, [["dog"], ["zig", "#f2c230"]], { open: 1, r: 0.028 }),
+  slice: (K) => FD_SHAPES._slice(K, 1),
+  cslice: (K) => FD_SHAPES._slice(K, 0),
+  _slice: (K, pep) => {
+    const L2 = 0.17, W3 = 0.115, e = (v) => W3 * (1 - v) * 0.5;
+    K.surf(14, 14, (u, v) => [(u - 0.5) * 2 * e(v), 6e-3 + 18e-4 * fdB(u * 14, v * 14, 1) - 0.02 * Math.pow(v, 3), L2 * (v - 0.45) + Math.cos((u - 0.5) * 1.1) * 8e-3 * (1 - v)], (u, v, p) => fdMix("#ffd35c", fdB(u * 11, v * 13, 4) > 0.42 ? "#c9601e" : "#f3a934", 0.5 + 0.7 * fdB(u * 17, v * 19, 2)), { k: "g" });
+    K.surf(10, 6, (u, v) => [(u - 0.5) * 2 * e(v) * 0.99, -1e-3 - 0.02 * Math.pow(v, 3), L2 * (v - 0.45) + Math.cos((u - 0.5) * 1.1) * 8e-3 * (1 - v)], K.crust("#dba65a", "#a8682c"));
+    for (const s of [-1, 1]) K.surf(12, 1, (u, v) => [s * e(u), (v ? -1e-3 : 6e-3) - 0.02 * Math.pow(u, 3), L2 * (u - 0.45)], (u, v) => v ? "#d9a35a" : "#d9582a");
+    K.tube([[-W3 * 0.52, 5e-3, -L2 * 0.44], [0, 7e-3, -L2 * 0.41], [W3 * 0.52, 5e-3, -L2 * 0.44]], (t2, u) => 0.0125 * (1 + 0.1 * fdB(t2 * 22, u * 6, 1)), (u, v, p) => fdB(v * 30, u * 9, 3) > 0.45 ? "#8f4e1c" : fdMix("#e9b466", "#c4853a", 0.5 + 0.5 * fdB(v * 14, u * 5, 1)), {}, 12, 22);
+    if (pep) for (const [x, z] of [[-0.02, -0.042], [0.024, -0.03], [-2e-3, -4e-3], [0.012, 0.026], [-9e-3, 0.04]]) K.lathe([[0, 16e-4], [8e-3, 12e-4], [0.0115, 3e-3], [0.0122, 0]], (u, v) => v > 0.6 ? "#8c1a12" : fdN(Math.round(u * 9), Math.round(v * 3)) > 0.7 ? "#e07a5a" : "#c22d1c", { x, y: 7e-3 - 0.02 * Math.pow(Math.max(0, (z + 0.0765) / L2), 3), z, k: "g" }, 14);
+    else for (const [x, z, a] of [[-0.015, -0.03, 0.4], [0.014, 2e-3, 2]]) K.ball(9e-3, 1e-3, 5e-3, "#3f8a2c", { x, y: 0.0085, z, ry: a }, 8);
+  },
+  pie: (K) => {
+    K.tray(0.21, 0.022, 0.21, "#f4efe4", { in: "#e6d8bc", y: 0 });
+    K.surf(1, 1, (u, v) => [(u - 0.5) * 0.22, 0.012 + v * 0.17, -0.11 - v * 0.07], (u, v) => "#f8f4ea");
+    K.surf(20, 1, (u, v) => [Math.sin(u * 6.2832) * 0.055 * v, 0.1 + Math.cos(u * 6.2832) * 0.05 * v, -0.1445 - Math.cos(u * 6.2832) * 0.05 * v * 0.41], (u, v) => v > 0.8 ? "#0e7c47" : "#d3221b");
+    K.surf(64, 8, (u, v) => {
+      const a = u * 6.2832, r = v * 0.084;
+      return [Math.sin(a) * r, 5e-3 + 15e-4 * fdB(Math.sin(a) * r * 110, Math.cos(a) * r * 110, 1), Math.cos(a) * r];
+    }, (u, v, p) => Math.abs((u * 8) % 1 - 0.5) > 0.5 - 0.03 / Math.max(0.12, v) ? "#c4702a" : fdMix("#ffd35c", fdB(p[0] * 130, 1, p[2] * 130) > 0.4 ? "#c9601e" : "#f3a934", 0.5 + 0.6 * fdB(p[0] * 160, 2, p[2] * 160)), { k: "g" });
+    K.surf(56, 8, (u, v) => {
+      const a = u * 6.2832, b = v * 6.2832, r = 0.0105 * (1 + 0.1 * fdB(u * 40, v * 6, 2));
+      return [Math.sin(a) * (0.088 + Math.cos(b) * r), 4e-3 + Math.sin(b) * r, Math.cos(a) * (0.088 + Math.cos(b) * r)];
+    }, (u, v) => fdB(u * 70, v * 8, 3) > 0.45 ? "#8f4e1c" : fdMix("#e9b466", "#c4853a", 0.5 + 0.5 * fdB(u * 30, v * 5, 1)));
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.floor(i / 2) + (i % 2 ? 0.32 : 0.68)) / 8 * 6.2832, r = i % 2 ? 0.062 : 0.036;
+      K.lathe([[0, 14e-4], [7e-3, 1e-3], [96e-4, 26e-4], [0.0102, 0]], (u, v) => v > 0.6 ? "#8c1a12" : "#c22d1c", { x: Math.sin(a) * r, y: 65e-4, z: Math.cos(a) * r, k: "g" }, 10);
+    }
+  },
+  calzone: (K) => {
+    K.surf(24, 14, (u, v) => {
+      const a = (u - 0.5) * Math.PI, r = Math.pow(v, 0.9), h = Math.sqrt(Math.max(0, 1 - Math.pow(r, 2.4))) * 0.032;
+      return [Math.sin(a) * r * 0.085, h, Math.cos(a) * r * 0.062 - 0.02];
+    }, (u, v, p) => fdB(p[0] * 80, p[1] * 60, p[2] * 80) > 0.45 ? "#9a5420" : fdMix("#efbd6e", "#c9873a", v * 0.8));
+    K.surf(24, 2, (u, v) => [Math.sin((u - 0.5) * Math.PI) * v * 0.085, -2e-3, Math.cos((u - 0.5) * Math.PI) * v * 0.062 - 0.02], "#d9a35a");
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 12 - 0.5) * Math.PI;
+      K.ball(9e-3, 6e-3, 7e-3, "#d9973f", { x: Math.sin(a) * 0.086, y: 1e-3, z: Math.cos(a) * 0.063 - 0.02, ry: a }, 8);
+    }
+    for (const x of [-0.02, 0.01]) K.ball(0.012, 2e-3, 3e-3, "#c22d1c", { x, y: 0.031, z: -5e-3, ry: 0.5, k: "g" }, 8);
+  },
+  knots: (K) => {
+    K.tray(0.115, 0.026, 0.08, "#f8f5ee", { in: "#e6d8bc" });
+    for (let i = 0; i < 5; i++) {
+      const x = -0.034 + i % 3 * 0.034 + (i > 2 ? 0.017 : 0), z = i > 2 ? 0.017 : -0.015, y = 5e-3 + (i > 2 ? 4e-3 : 0);
+      K.tube(Array.from({ length: 15 }, (_, k) => {
+        const t2 = k / 14 * 6.2832 * 0.97;
+        return [x + (Math.sin(t2) + 1.5 * Math.sin(2 * t2)) * 52e-4, y - Math.sin(3 * t2) * 4e-3, z + (Math.cos(t2) - 1.5 * Math.cos(2 * t2)) * 48e-4];
+      }), 62e-4, (u, v, p) => fdN(Math.round(v * 40), Math.round(u * 6), i) > 0.88 ? "#4b8a2c" : fdMix("#f0c073", "#c07a2e", 0.5 + 0.6 * fdB(v * 30, u * 5, i)), {}, 8, 46);
+    }
+  },
+  wings: (K) => {
+    K.tray(0.125, 0.026, 0.085, "#0e7c47", { in: "#f8f4e8" });
+    for (let i = 0; i < 7; i++) {
+      const a = i * 1.9;
+      K.tube([[-0.021, 0, 0], [-4e-3, 3e-3, 2e-3], [0.02, 0, 0]], (t2, u) => (0.0105 - 45e-4 * t2) * (1 + 0.16 * fdB(t2 * 12, u * 6, i)), (u, v, p) => fdMix("#d9481a", "#7a1c08", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, p[2] * 150)), { x: -0.036 + i % 4 * 0.022, y: 5e-3 + Math.floor(i / 4) * 0.012, z: -0.014 + (i % 2) * 0.022, ry: a, k: "g" }, 9, 12);
+    }
+    K.lathe([[0.015, 0.014], [0.016, 0.015], [0.013, -8e-3], [0, -8e-3]], "#f4f4f2", { x: 0.043, z: 0.02, y: 4e-3, k: "g" }, 14);
+    K.disc(0.0142, "#eef2e4", { x: 0.043, y: 0.0155, z: 0.02 });
+    for (const z of [-0.024, -0.014]) K.box(0.05, 6e-3, 7e-3, "#8cc45a", { x: 0.034, y: 0.016, z, ry: 0.15 });
+  },
+  subcookie: (K) => {
+    K.lathe([[0, 9e-3], [0.026, 8e-3], [0.038, 5e-3], [0.0425, 0], [0.036, -3e-3], [0, -3e-3]], (u, v, p) => fdMix("#d9a05b", "#b3732f", 0.5 + 0.7 * fdB(p[0] * 100, 1, p[2] * 100)), {}, 22, (u, v) => 1 + 0.05 * fdB(u * 26, v * 5, 1));
+    for (let i = 0; i < 11; i++) K.ball(48e-4, 38e-4, 42e-4, "#3b1d0e", { x: Math.sin(i * 2.4) * 0.033 * Math.sqrt((i + 0.4) / 11), y: 82e-4 - i * 2e-4, z: Math.cos(i * 2.4) * 0.033 * Math.sqrt((i + 0.4) / 11), k: "g" }, 7, 0.1, i);
+  },
+  subchips: (K) => K.bag("#0a7d2c", { c2: "#ffc20e", pic: "#f3c23c" }),
+  chips: (K) => K.bag("#ffcc33", { c2: "#d62828", pic: "#f0b93a", pic2: "#fae08a" }),
+  sd_crois: (K) => K.tube(Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 8 - 0.5) * 2.5;
+    return [Math.sin(a) * 0.056, 0, Math.cos(a) * 0.05 - 0.036];
+  }), (t2, u) => 0.026 * Math.pow(Math.sin(Math.PI * (0.06 + 0.88 * t2)), 0.7) * (0.86 + 0.14 * Math.abs(Math.sin(t2 * 22 + 0.3 * Math.sin(u * 6.28)))), (u, v, p) => fdMix("#f0b95e", "#9c5a1c", 0.35 + 0.65 * Math.pow(Math.abs(Math.cos(v * 22 + 0.3 * Math.sin(u * 6.28))), 3)), { k: "g" }, 14, 60),
+  sd_pop: (K) => {
+    K.tube([[0, -0.085, 0], [0, 0, 0]], 26e-4, "#fffaf0", {}, 8, 3);
+    K.ball(0.027, 0.027, 0.027, (u, v) => v > 0.62 + 0.06 * Math.sin(u * 25) ? "#ffb347" : "#ff8a1f", { y: 0.022, k: "g" }, 18);
+    for (let i = 0; i < 22; i++) {
+      const t2 = Math.acos(1 - (i + 0.5) / 22 * 1.1), a = i * 2.4;
+      K.box(5e-3, 17e-4, 17e-4, ["#ffffff", "#ff3b6b", "#7a3b12", "#59c3ff"][i % 4], { x: Math.sin(t2) * Math.sin(a) * 0.0275, y: 0.022 + Math.cos(t2) * 0.0275, z: Math.sin(t2) * Math.cos(a) * 0.0275, ry: a + 1, rz: a });
+    }
+  },
+  sd_loaf: (K) => {
+    K.surf(16, 1, (u, v) => {
+      const a = u * 6.2832, x = Math.sin(a), y = Math.cos(a);
+      return [Math.sign(x) * Math.pow(Math.abs(x), 0.6) * 0.045, (y > 0 ? Math.pow(y, 0.8) * 0.034 : -Math.pow(-y, 0.35) * 0.028), (v - 0.5) * 0.03];
+    }, (u) => u < 0.2 || u > 0.8 ? "#fffdf4" : "#b8762e");
+    for (const s of [-1, 1]) K.surf(24, 5, (u, v) => {
+      const a = u * 6.2832, x = Math.sin(a), y = Math.cos(a);
+      return [Math.sign(x) * Math.pow(Math.abs(x), 0.6) * 0.045 * v, (y > 0 ? Math.pow(y, 0.8) * 0.034 : -Math.pow(-y, 0.35) * 0.028) * v, s * 0.0152];
+    }, (u, v, p) => v > 0.9 ? p[1] > 0.012 ? "#fffdf4" : "#c98a3a" : fdMix("#f9dd72", "#eec145", 0.5 + 0.6 * fdB(p[0] * 200, p[1] * 200, s)));
+    for (let i = 0; i < 4; i++) K.ball(4e-3, 7e-3, 2e-3, "#fffdf4", { x: -0.027 + i * 0.018, y: 0.026, z: 0.0155 }, 7);
+  },
+  muffin: (K) => {
+    K.lathe([[0.034, 6e-3], [0.026, -0.03], [0, -0.03]], (u, v) => Math.floor(u * 36) % 2 ? "#e9d6b0" : "#cdb283", {}, 36, (u) => 1 + 0.03 * Math.sin(u * 6.2832 * 18));
+    K.ball(0.04, 0.03, 0.04, (u, v, p) => fdMix("#e2ab58", "#a96a2a", 0.5 + 0.7 * fdB(p[0] * 90, p[1] * 90, p[2] * 90)), { y: 9e-3 }, 20, 0.08, 1);
+    for (let i = 0; i < 9; i++) {
+      const t2 = 0.25 + i / 9 * 1.05, a = i * 2.4;
+      K.ball(55e-4, 5e-3, 55e-4, "#3a2f6b", { x: Math.sin(t2) * Math.sin(a) * 0.038, y: 9e-3 + Math.cos(t2) * 0.028, z: Math.sin(t2) * Math.cos(a) * 0.038, k: "g" }, 8);
+    }
+  },
+  pretzel: (K) => {
+    const P = [[-0.012, 0.028], [0.004, 6e-3], [0.026, -0.014], [0.046, 6e-3], [0.034, 0.032], [8e-3, 0.03], [-6e-3, 6e-3]], pts = [[-0.022, 0.03], [-6e-3, 4e-3], [0.014, -0.012], [0.034, -0.03], [0.05, -4e-3], [0.034, 0.026], [0, 0.034], [-0.034, 0.026], [-0.05, -4e-3], [-0.034, -0.03], [-0.014, -0.012], [6e-3, 4e-3], [0.022, 0.03]];
+    void P;
+    K.tube(pts.map(([x, y], i) => [x, y, i === 1 || i === 2 || i === 11 ? (i === 11 ? -6e-3 : 6e-3) : 0]), (t2) => 85e-4 * (0.65 + 0.35 * Math.sin(Math.PI * t2)), (u, v) => u > 0.12 && u < 0.38 && fdN(Math.round(v * 60), Math.round(u * 14)) > 0.8 ? "#ffffff" : fdMix("#b3682a", "#743a12", 0.5 + 0.5 * fdB(v * 40, u * 5, 1)), { k: "g" }, 10, 90);
+  },
+  zapiek: (K) => {
+    const L2 = 0.23;
+    K.sub(L2, [], { open: 1, r: 0.034, c: ["#dca055", "#a8642a"] });
+    K.surf(30, 6, (u, v) => [(u - 0.5) * L2 * 0.92, 1e-3 + 3e-3 * fdB(u * 40, v * 9, 1), (v - 0.5) * 0.06], (u, v) => fdMix("#ffd978", "#e09a3a", 0.5 + 0.8 * fdB(u * 30, v * 9, 2)), { k: "g" });
+    for (let i = 0; i < 14; i++) K.ball(8e-3, 25e-4, 6e-3, i % 3 ? "#8a6240" : "#5e3f28", { x: (i / 13 - 0.5) * 0.19, y: 5e-3, z: (fdN(i) - 0.5) * 0.042, ry: i }, 8, 0.2, i);
+    K.tube(Array.from({ length: 17 }, (_, i) => [(i / 16 - 0.5) * 0.195, 0.0085, (i % 2 ? 1 : -1) * 0.017]), 24e-4, "#c8201a", { k: "g" }, 6, 48);
+    for (let i = 0; i < 16; i++) K.box(5e-3, 1e-3, 15e-4, "#4f9d2e", { x: (fdN(i, 7) - 0.5) * 0.19, y: 0.0095, z: (fdN(i, 8) - 0.5) * 0.044, ry: i * 2 });
+  },
+  bpierogi: (K) => {
+    K.tray(0.135, 0.024, 0.1, "#f8f5ee", { y: -0.01 });
+    for (let i = 0; i < 6; i++) {
+      const o = { x: -0.04 + i % 3 * 0.04, y: -0.012 + (i % 2) * 2e-3, z: -0.028 + Math.floor(i / 3) * 0.046, ry: 0.3 * Math.sin(i * 5) };
+      K.surf(16, 6, (u, v) => {
+        const a = (u - 0.5) * Math.PI, h = Math.sqrt(Math.max(0, 1 - v * v)) * 0.012;
+        return [Math.sin(a) * v * 0.021, h, Math.cos(a) * v * 0.021 - 6e-3];
+      }, (u, v, p) => fdB(p[0] * 140, 1, p[2] * 140) > 0.4 ? "#d9a85a" : "#f6e8c4", o);
+      K.surf(24, 1, (u, v) => {
+        const a = (u - 0.5) * Math.PI, r = 0.02 + v * 5e-3;
+        return [Math.sin(a) * r, 2e-3 + v * 2e-3 * Math.sin(u * 60), Math.cos(a) * r - 6e-3];
+      }, "#efdcae", o);
+    }
+    for (let i = 0; i < 12; i++) K.box(5e-3, 35e-4, 5e-3, i % 3 ? "#c77d2e" : "#8a4a1c", { x: (fdN(i) - 0.5) * 0.1, y: 4e-3, z: (fdN(i, 4) - 0.5) * 0.07, ry: i });
+    K.ball(0.014, 6e-3, 0.013, "#ffffff", { x: 0.048, y: 1e-3, z: 0.03, k: "g" }, 12, 0.12, 1);
+  },
+  kabanos: (K) => {
+    for (let i = 0; i < 5; i++) K.tube([[-0.012 + i * 6e-3, -0.085, 0], [-0.012 + i * 6e-3 + 4e-3 * Math.sin(i), 0, i % 2 * 7e-3], [-0.016 + i * 8e-3, 0.085, i % 2 * 5e-3]], (t2, u) => 5e-3 * (1 + 0.09 * fdB(t2 * 40, u * 6, i)), (u, v, p) => fdMix("#8c3018", "#4d150a", 0.5 + 0.6 * fdB(v * 50, u * 5, i)), { k: "g" }, 8, 26);
+    K.surf(16, 1, (u, v) => {
+      const a = u * 6.2832;
+      return [Math.sin(a) * 0.021, -0.035 + v * 0.028, Math.cos(a) * 0.012 + 3e-3];
+    }, "#e8d8a8");
+  },
+  paczek: (K) => {
+    K.ball(0.04, 0.029, 0.04, (u, v) => Math.abs(v - 0.52) < 0.05 ? "#efc987" : fdMix("#c98a45", "#96551f", Math.abs(v - 0.5) * 1.6), {}, 22, 0.02, 1);
+    K.surf(24, 6, (u, v) => {
+      const a = u * 6.2832, t2 = v * (1.02 + 0.13 * Math.sin(a * 5));
+      return [Math.sin(a) * Math.sin(t2) * 0.0412, Math.cos(t2) * 0.0302, Math.cos(a) * Math.sin(t2) * 0.0412];
+    }, "#fff6e4", { k: "g" });
+    for (let i = 0; i < 12; i++) {
+      const t2 = 0.12 + i * 0.055, a = i * 2.4;
+      K.box(6e-3, 2e-3, 2e-3, "#f0962a", { x: Math.sin(t2) * Math.sin(a) * 0.041, y: Math.cos(t2) * 0.031, z: Math.sin(t2) * Math.cos(a) * 0.041, ry: a * 2, k: "g" });
+    }
+  },
+  candy: (K) => {
+    K.surf(16, 12, (u, v) => {
+      const a = u * 6.2832, p = Math.abs(v * 2 - 1), q = p > 0.84 ? 1 - (p - 0.84) * 1.5 : 1;
+      return [(v - 0.5) * 0.13, Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.5) * 9e-3 * q * (p > 0.9 ? 0.3 : 1), Math.sin(a) * 0.0185 * (p > 0.86 ? 1.12 : 1)];
+    }, (u, v) => v < 0.1 || v > 0.9 ? "#d8b04a" : v > 0.3 && v < 0.7 ? "#fff3d8" : "#c8202a", { k: "g", flat: 1 });
+  },
+  orangech: (K) => {
+    K.lathe([[0.062, 0.03], [0.064, 0.031], [0.042, -0.03], [0, -0.03]], (u, v) => v > 0.4 && v < 0.6 ? "#d3221b" : "#f8f5ee", {}, 26);
+    K.disc(0.06, "#fbf8ee", { y: 0.022 });
+    for (let i = 0; i < 14; i++) K.ball(0.0125, 0.01, 0.0115, (u, v, p) => fdMix("#f08a24", "#b8440e", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, i)), { x: Math.sin(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), y: 0.03 + fdN(i) * 6e-3, z: Math.cos(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), k: "g" }, 10, 0.2, i);
+    for (let i = 0; i < 10; i++) K.box(6e-3, 1e-3, 2e-3, "#5fae35", { x: (fdN(i) - 0.5) * 0.07, y: 0.044, z: (fdN(i, 3) - 0.5) * 0.07, ry: i });
+    for (const x of [-4e-3, 6e-3]) K.tube([[x, 0.035, 0.02], [x * 3 + 0.05, 0.075, -0.07]], 2e-3, "#d8a868", {}, 6, 4);
+  },
+  cinnabun: (K) => {
+    K.surf(90, 3, (u, v) => {
+      const a = u * 6.2832 * 3.1, r = 6e-3 + u * 0.04, q = v < 0.5 ? 0.019 : -0.016;
+      return [Math.sin(a) * (r + (v > 0.2 && v < 0.8 ? 5e-3 : 0)), v < 0.34 ? 0.017 : v < 0.67 ? 0.019 : q, Math.cos(a) * (r + (v > 0.2 && v < 0.8 ? 5e-3 : 0))];
+    }, (u, v) => v < 0.2 ? "#6b3512" : fdMix("#e2a85a", "#b8742f", v));
+    K.surf(30, 6, (u, v) => [Math.sin(u * 6.2832) * v * 0.042 * (1 + 0.12 * Math.sin(u * 31)), 0.0225 - 5e-3 * v * v + 1e-3 * Math.sin(v * 19), Math.cos(u * 6.2832) * v * 0.042 * (1 + 0.12 * Math.sin(u * 31))], "#fff8ea", { k: "g" });
+  },
+  s32_sushi: (K) => {
+    K.tray(0.15, 0.014, 0.08, "#1b1c1f", { y: -0.012 });
+    for (let i = 0; i < 6; i++) {
+      const x = -0.054 + i % 3 * 0.034, z = -0.018 + Math.floor(i / 3) * 0.036;
+      K.lathe([[0, 0.013], [0.0125, 0.013], [0.0135, 0.0115], [0.0135, -0.013], [0, -0.013]], (u, v) => v < 0.12 ? ["#ff8a5a", "#ffb0a0", "#8cc45a"][i % 3] : v < 0.3 ? "#fbfaf4" : "#16241c", { x, z }, 14);
+    }
+    K.ball(0.011, 7e-3, 0.01, "#8fbf4a", { x: 0.052, y: -6e-3, z: 0.02 }, 10, 0.15, 1);
+    for (let i = 0; i < 4; i++) K.ball(0.012, 2e-3, 8e-3, "#f8b8a8", { x: 0.052, y: -8e-3 + i * 2e-3, z: -0.018, ry: i * 0.6 }, 9);
+  },
+  gummies: (K) => K.bag("#f2d43a", { w: 0.1, h: 0.13, c2: "#d2232a", pic: "#3fae4a", pic2: "#ff5a3c" }),
+  mints: (K) => {
+    K.surf(24, 5, (u, v) => {
+      const a = u * 6.2832, r = [0, 0.03, 0.032, 0.032, 0.03, 0][Math.round(Math.max(0, Math.min(1, v)) * 5)], y = [7e-3, 7e-3, 5e-3, -5e-3, -7e-3, -7e-3][Math.round(Math.max(0, Math.min(1, v)) * 5)];
+      return [Math.sin(a) * r, y, Math.cos(a) * r];
+    }, (u, v) => v < 0.3 ? "#2f9ed1" : "#d9e4ea", { k: "g" });
+    for (let i = 0; i < 3; i++) K.lathe([[0, 3e-3], [6e-3, 2e-3], [6e-3, -2e-3], [0, -3e-3]], "#ffffff", { x: 0.012 * (i - 1), y: 0.01, z: 4e-3 * (i % 2) }, 10);
+  },
+  energy: (K) => K.can((u, v) => Math.abs(Math.sin(u * 6.28 + v * 9)) > 0.72 ? "#39ff5a" : "#111214", { h: 0.155, r: 0.027 }),
+  soda: (K) => K.can("#1f5fa8", { c2: "#f4f6f8" }),
+  seltzer: (K) => K.can("#ff6fae", { h: 0.15, r: 0.027, c2: "#ffe36e" }),
+  water: (K) => K.bottle([[0.011, 0.105], [0.012, 0.09], [0.027, 0.066], [0.0275, 0.03], [0.026, 0.02], [0.0275, 0.01], [0.026, -0.03], [0.0275, -0.04], [0.026, -0.075], [0, -0.075]], "#bfe3f7", { label: ["#1f6fd1", -0.01, 0.045, 0.0282, "#ffffff"], cap: "#1f6fd1" }),
+  lager: (K) => K.bottle([[0.011, 0.135], [0.0125, 0.128], [0.012, 0.09], [0.029, 0.055], [0.0305, 0.04], [0.0305, -0.07], [0.027, -0.075], [0, -0.075]], "#5a3412", { label: ["#e8c547", -0.045, 0.02, 0.0312, "#8a1c22"], cap: "#c9ccd2" }),
+  piwo: (K) => K.bottle([[0.011, 0.135], [0.0125, 0.128], [0.012, 0.09], [0.029, 0.055], [0.0305, 0.04], [0.0305, -0.07], [0.027, -0.075], [0, -0.075]], "#2f5a22", { label: ["#e8c547", -0.045, 0.02, 0.0312, "#2f5a22"], cap: "#d9b84a" }),
+  oranzada: (K) => K.bottle([[0.011, 0.128], [0.012, 0.1], [0.022, 0.075], [0.03, 0.05], [0.028, 0.03], [0.0305, 0], [0.0305, -0.06], [0.027, -0.066], [0, -0.066]], "#ff8a1f", { label: ["#ffe36e", -0.04, 5e-3, 0.0312, "#e0481f"], cap: "#e0481f" }),
+  bkompot: (K) => K.bottle([[0.014, 0.12], [0.015, 0.1], [0.029, 0.07], [0.0305, 0.05], [0.0305, -0.06], [0.027, -0.066], [0, -0.066]], "#a3263a", { label: ["#f4e3c4", -0.04, 0.012, 0.0312, "#a3263a"], cap: "#f4f1ea" }),
+  kefir: (K) => K.bottle([[0.016, 0.115], [0.017, 0.1], [0.028, 0.075], [0.0305, 0.05], [0.0305, -0.06], [0.027, -0.066], [0, -0.066]], "#f7f7f2", { label: ["#2f6fd1", -0.03, 0.02, 0.0312, "#ffffff"], cap: "#2f6fd1" }),
+  cologne: (K) => {
+    K.box(0.055, 0.065, 0.028, "#d8a94a", { k: "g" });
+    K.box(0.05, 0.02, 0.0285, "#f8f0d8", { y: -4e-3 });
+    K.lathe([[0, 0.058], [0.012, 0.056], [0.012, 0.034], [0, 0.034]], "#1c1d22", { k: "g" }, 14);
+  },
+  whiskey: (K) => {
+    K.surf(24, 10, (u, v) => {
+      const a = u * 6.2832, t2 = Math.max(0, Math.min(1, v)), e = t2 < 0.12 || t2 > 0.93 ? 0.86 : 1;
+      return [Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.7) * 0.039 * e, 0.052 - 0.105 * t2, Math.cos(a) * 0.0125 * e + 4e-3 * Math.pow(Math.sin(a), 2)];
+    }, (u, v) => v > 0.35 && v < 0.78 ? "#6b3a1f" : "#c6cad0", { k: "g" });
+    K.lathe([[0, 0.074], [0.01, 0.074], [0.01, 0.052], [0, 0.052]], "#8f949b", { k: "g" }, 14);
+  }
+};
+for (const [id, c, g] of [["cas_martini", "#59d98a", "#e9f5ff"], ["cas_jackpot", "#d98a2a", "#fff"]]) FD_SHAPES[id] = id === "cas_martini" ? (K) => {
+  K.lathe([[0.046, 0.06], [0.004, 0.012], [0.003, -0.045], [0.03, -0.055], [0, -0.056]], (u, v) => v > 0.3 ? "#dbe9f2" : fdMix(c, "#dbe9f2", v < 0.05 ? 0.7 : 0), { k: "g" }, 24);
+  K.disc(0.041, c, { y: 0.0545, k: "g" });
+  K.tube([[-0.03, 0.05, 0], [0.034, 0.075, 0]], 1e-3, "#c9a24a", {}, 5, 3);
+  K.ball(7e-3, 7e-3, 7e-3, "#6f8a2a", { x: 2e-3, y: 0.062, k: "g" }, 9);
+} : (K) => {
+  K.lathe([[0.036, 0.04], [0.033, -0.04], [0, -0.04]], (u, v) => v < 0.12 ? "#dbe9f2" : c, { k: "g" }, 24);
+  K.disc(0.034, c, { y: 0.024, k: "g" });
+  K.box(0.024, 0.024, 0.024, "#e9f5ff", { y: 0.026, ry: 0.5, k: "g" });
+  K.ball(7e-3, 7e-3, 7e-3, "#8c0f1f", { x: 0.018, y: 0.034, z: 0.01, k: "g" }, 9);
+};
+/* the supermarket's shapes */
+function grocKit(K, g) {
+  const c = g.col, c2 = g.col2 || "#ffffff", dot = (r, x, y, z, col3, ry = 0) => K.surf(16, 1, (u, v) => [Math.sin(u * 6.2832) * r * v, Math.cos(u * 6.2832) * r * v, 0], col3, { x, y, z, ry });
+  switch (g.shape) {
+    case "carton":
+      K.box(0.07, 0.16, 0.07, (u, v) => v > 0.5 ? c : c, { y: -5e-3 });
+      K.box(0.0715, 0.055, 0.0715, c2, { y: -0.03 });
+      for (const s of [-1, 1]) {
+        K.surf(1, 1, (u, v) => [(u - 0.5) * 0.07, 0.075 + v * 0.03, s * 0.035 * (1 - v)], c);
+        K.surf(2, 1, (u, v) => [s * 0.035 * (1 - v * 0.3), 0.075 + v * 0.028, (u - 0.5) * 0.07 * (1 - v)], c);
+        dot(0.019, 0, 0.025, s * 0.0355, c2, s > 0 ? 0 : Math.PI);
+      }
+      K.box(0.07, 0.016, 3e-3, c2, { y: 0.112 });
+      K.lathe([[0, 0.012], [0.011, 0.012], [0.012, 0], [0, 0]], c2, { x: 0, y: 0.086, z: 0.02, rx: 0.86, k: "g" }, 14);
+      break;
+    case "eggs":
+      K.surf(24, 6, (u, v) => [(u - 0.5) * 0.25, -0.03 + 0.03 * v + (v > 0.9 ? 5e-3 * Math.cos(u * 6.2832 * 6) : 0), 0.045 + 5e-3 * v], "#b9a57e");
+      K.surf(24, 6, (u, v) => [(u - 0.5) * 0.25, -0.03 + 0.03 * v, -0.045 - 5e-3 * v], "#b9a57e");
+      for (const s of [-1, 1]) K.surf(6, 2, (u, v) => [s * 0.125, -0.03 + 0.03 * v, (u - 0.5) * 0.1], "#b9a57e");
+      K.surf(1, 1, (u, v) => [(u - 0.5) * 0.25, 4e-3 + v * 0.045, -0.05 - v * 0.05], "#c9b68e");
+      for (let i = 0; i < 12; i++) K.ball(0.0175, 0.0225, 0.0175, i % 5 ? c : "#f4ead2", { x: -0.104 + i % 6 * 0.0416, y: -2e-3, z: i < 6 ? -0.022 : 0.022 }, 12);
+      break;
+    case "block":
+      if (/chedd|gouda|brie|manch|feta|mozz|twar/.test(g.id)) {
+        /* a wedge, with its rind */
+        const E2 = [[-0.05, 0.035], [0.055, 0], [-0.05, -0.035]];
+        for (const s of [1, -1]) K.surf(1, 1, (u, v) => {
+          const a = [E2[0][0] + (E2[2][0] - E2[0][0]) * u, E2[0][1] + (E2[2][1] - E2[0][1]) * u];
+          return [a[0] + (E2[1][0] - a[0]) * v, s * 0.024, a[1] + (E2[1][1] - a[1]) * v];
+        }, c, { k: "g" });
+        for (const [p, q, r] of [[0, 1, c], [2, 1, c], [0, 2, g.col2 || fdMix(c, "#7a4a1a", 0.4)]]) K.surf(6, 4, (u, v) => [E2[p][0] + (E2[q][0] - E2[p][0]) * u, 0.024 - v * 0.048, E2[p][1] + (E2[q][1] - E2[p][1]) * u], (u, v) => r !== c || fdN(Math.round(u * 6), Math.round(v * 4), p) < 0.8 ? r : fdMix(c, "#a86a1a", 0.35), { k: "g" });
+      } else if (/wurst|kielb|chor|jamb|prosc/.test(g.id)) {
+        if (/jamb|prosc/.test(g.id)) for (let i = 0; i < 5; i++) K.surf(10, 5, (u, v) => [(u - 0.5) * 0.1, i * 3e-3 + 5e-3 * Math.sin(u * 9 + i) * v, (v - 0.5) * 0.07 + i * 3e-3], (u, v) => v < 0.16 ? "#fbe6df" : fdMix(c, "#ffffff", 0.12 * Math.sin(u * 20 + v * 14)), { k: "g" });
+        else for (let i = 0; i < 3; i++) K.tube([[-0.06, 0, -0.022 + i * 0.022], [0, 9e-3, -0.022 + i * 0.022], [0.06, 0, -0.022 + i * 0.022]], (t2) => 0.0115 * (1 + 0.04 * Math.sin(t2 * 40)), (u, v) => fdMix(c, "#5a1f10", 0.35 + 0.35 * Math.sin(v * 30 + u * 6)), { k: "g" }, 10, 22);
+      } else {
+        K.surf(20, 8, (u, v) => {
+          const a = u * 6.2832, q = Math.pow(Math.sin(Math.max(1e-3, Math.min(0.999, v)) * Math.PI), 0.25), X = Math.sin(a), Z4 = Math.cos(a);
+          return [Math.sign(X) * Math.pow(Math.abs(X), 0.45) * 0.05 * q, 0.022 * Math.cos(v * Math.PI) * 1.05, Math.sign(Z4) * Math.pow(Math.abs(Z4), 0.45) * 0.034 * q];
+        }, (u, v) => g.col2 && v < 0.35 ? g.col2 : c, { k: "g" });
+      }
+      break;
+    case "tub":
+      K.lathe([[0.049, 0.038], [0.042, -0.04], [0, -0.04]], (u, v) => v < 0.5 && Math.abs(Math.sin(u * 6.2832)) < 0.75 ? c2 : c, { k: "g", flat: 1 }, 28);
+      K.lathe([[0, 0.047], [0.047, 0.047], [0.053, 0.044], [0.053, 0.036], [0.049, 0.036]], c2, { k: "g" }, 28);
+      break;
+    case "sandwich":
+      K.box(0.115, 0.013, 0.105, c, { y: -0.017 });
+      K.leaf(0.062, null, { y: -7e-3 }, 2);
+      for (let i = 0; i < 2; i++) K.box(0.11, 3e-3, 0.1, i ? "#ffc53a" : "#e8909a", { y: -4e-3 + i * 4e-3, ry: 0.06 * i, k: "g" });
+      K.toms(0.045, 1e-3, 3);
+      K.box(0.115, 0.013, 0.105, (u, v, p) => fdMix(c, "#f6e3b4", 0.4 + 0.4 * fdB(p[0] * 60, 1, p[2] * 60)), { y: 0.014 });
+      break;
+    case "flat":
+      if (/tortilla|roll/.test(g.id)) K.lathe([[0, 0.016], [0.07, 0.014], [0.085, 4e-3], [0.082, -0.014], [0, -0.016]], (u, v, p) => fdMix(c, "#b8742f", 0.4 + 0.6 * fdB(p[0] * 50, 1, p[2] * 50)), {}, 24);
+      else {
+        K.box(0.23, 0.024, 0.23, c);
+        K.surf(28, 4, (u, v) => [Math.sin(u * 6.2832) * v * 0.085, 0.0125, Math.cos(u * 6.2832) * v * 0.085], (u, v, p) => v > 0.88 ? "#d9a35a" : fdN(Math.round(p[0] * 90), Math.round(p[2] * 90)) > 0.8 ? "#c22d1c" : "#f5c04a");
+        K.box(0.231, 0.01, 0.12, "#ffffff", { y: 0 });
+      }
+      break;
+    case "bag":
+      K.bag(c, { w: 0.15, h: 0.19, d: 0.034, c2, seal: c, pic: "#f0c878", pic2: "#d9962f" });
+      break;
+    case "box":
+      K.box(0.14, 0.2, 0.05, c);
+      for (const s of [1, -1]) {
+        K.surf(1, 1, (u, v) => [(u - 0.5) * 0.126, 0.035 + v * 0.045, s * 0.0255], c2, { ry: 0 });
+        dot(0.043, 0, -0.03, s * 0.0256, "#fbf4e2", s > 0 ? 0 : Math.PI);
+        dot(0.033, 0, -0.03, s * 0.0259, fdMix(c2, c, 0.3), s > 0 ? 0 : Math.PI);
+        for (let i = 0; i < 7; i++) dot(75e-4, Math.sin(i * 2.4) * 0.02 * s, -0.03 + Math.cos(i * 2.4) * 0.02, s * 0.0262, i % 2 ? "#e8b04a" : "#c9822e", s > 0 ? 0 : Math.PI);
+        for (let i = 0; i < 3; i++) K.surf(1, 1, (u, v) => [(u - 0.5) * (0.09 - i * 0.02), 0.045 + i * 0.011 + v * 6e-3, s * 0.0258], i === 2 ? "#ffffff" : c);
+      }
+      break;
+    case "loaf":
+      if (/baguette/.test(g.id)) K.sub(0.42, [], { r: 0.028, ht: 0.026, c: ["#e2ad60", "#a8642a"] });
+      else if (/brezel/.test(g.id)) FD_SHAPES.pretzel(K);
+      else {
+        K.surf(24, 12, (u, v) => {
+          const a = u * 6.2832, X = Math.sin(a), Y = Math.cos(a), e = v < 0.04 || v > 0.96 ? 0.9 : 1;
+          return [Math.sign(X) * Math.pow(Math.abs(X), 0.55) * 0.054 * e, (Y > 0 ? Math.pow(Y, 0.7) * 0.052 : -Math.pow(-Y, 0.3) * 0.04) * e, (v - 0.5) * 0.2];
+        }, (u, v) => u > 0.3 && u < 0.7 ? fdMix(c, "#f2d8a4", 0.4) : fdMix(c, "#8a4a1c", 0.35 + 0.3 * fdB(u * 9, v * 14, 1)));
+        for (const s of [-1, 1]) K.surf(20, 3, (u, v) => {
+          const a = u * 6.2832, X = Math.sin(a), Y = Math.cos(a);
+          return [Math.sign(X) * Math.pow(Math.abs(X), 0.55) * 0.049 * v, (Y > 0 ? Math.pow(Y, 0.7) * 0.047 : -Math.pow(-Y, 0.3) * 0.036) * v, s * 0.1005];
+        }, (u, v, p) => v > 0.9 ? c : fdMix("#fbeccb", "#efd6a2", 0.5 + 0.6 * fdB(p[0] * 140, p[1] * 140, 1)));
+      }
+      break;
+    case "can":
+      K.lathe([[0.034, 0.05], [0.0365, 0.05], [0.0365, 0.047], [0.035, 0.045], [0.035, -0.045], [0.0365, -0.047], [0.0365, -0.05], [0, -0.05]], (u, v) => v < 0.4 || v > 0.6 ? "#c9ced4" : c, { k: "g", flat: 1 }, 24);
+      K.lathe([[0.0354, 0.016], [0.0354, -0.02]], c2, {}, 24);
+      K.disc(0.034, "#d9dde1", { y: 0.0475, k: "g" });
+      break;
+    case "jar":
+      K.lathe([[0.034, 0.045], [0.041, 0.035], [0.042, 0.02], [0.042, -0.04], [0.038, -0.047], [0, -0.047]], c, { k: "g" }, 24);
+      K.lathe([[0.0425, 0.02], [0.0425, -0.03]], "#fbf4e2", {}, 24);
+      K.lathe([[0.0428, 6e-3], [0.0428, -0.014]], c2, {}, 24);
+      K.lathe([[0, 0.07], [0.037, 0.07], [0.039, 0.066], [0.039, 0.046], [0.035, 0.045]], c2, { k: "g" }, 24, (u) => 1 + 0.01 * Math.sin(u * 200));
+      break;
+    case "round": {
+      const or = g.id === "orange";
+      K.surf(20, 14, (u, v) => {
+        const a = u * 6.2832, t2 = v * Math.PI, r = 0.039 * (or ? 1 : 1 + 0.05 * Math.cos(a * 5) * Math.pow(v, 3)), dip = or ? 0 : 0.0125 * Math.exp(-Math.pow(v / 0.13, 2)) - 7e-3 * Math.exp(-Math.pow((1 - v) / 0.1, 2));
+        return [Math.sin(a) * Math.sin(t2) * r, Math.cos(t2) * 0.038 - dip, Math.cos(a) * Math.sin(t2) * r];
+      }, (u, v, p) => or ? fdMix(c, "#e0650a", 0.4 + 0.4 * fdB(p[0] * 400, p[1] * 400, p[2] * 400)) : fdMix(c, "#f2c14e", Math.max(0, 0.55 - v * 2.2) + 0.12 * Math.max(0, Math.sin(u * 60))), { k: "g" });
+      K.tube([[0, 0.024, 0], [2e-3, 0.036, 0], [5e-3, 0.05, 0]], 16e-4, "#4e3a24", {}, 6, 6);
+      K.surf(8, 2, (u, v) => [5e-3 + u * 0.024, 0.042 + 6e-3 * Math.sin(u * 3), (v - 0.5) * 0.015 * Math.sin(u * Math.PI)], "#4f9d2e");
+      break;
+    }
+    case "banana":
+      for (let i = 0; i < 4; i++) K.tube([[0, 0.07, 0], [0.012 + i * 2e-3, 0.045, (i - 1.5) * 0.012], [0.024, 0, (i - 1.5) * 0.02], [0.01, -0.045, (i - 1.5) * 0.024], [-0.012, -0.07, (i - 1.5) * 0.025]], (t2) => t2 < 0.12 ? 5e-3 : t2 > 0.95 ? 5e-3 : 0.0135, (u, v) => v > 0.965 || v < 0.03 ? "#4a3a1a" : v < 0.12 ? "#9aa83a" : fdN(Math.round(v * 40), Math.round(u * 8), i) > 0.95 ? "#8a6a2a" : c, {}, 7, 24);
+      break;
+    case "grapes":
+      for (let i = 0; i < 26; i++) {
+        const y = 0.045 - Math.floor(i / 6) * 0.021, r = 0.03 * (1 - Math.floor(i / 6) / 5.2), a = i * 1.047 + Math.floor(i / 6) * 0.5;
+        K.ball(0.0125, 0.0135, 0.0125, fdMix(c, "#ffffff", 0.08 * (i % 3)), { x: Math.sin(a) * r, y, z: Math.cos(a) * r, k: "g" }, 9);
+      }
+      K.tube([[0, 0.05, 0], [4e-3, 0.08, 0]], 2e-3, "#6b7a2e", {}, 5, 4);
+      break;
+    case "roll":
+      K.lathe([[0.02, 0.05], [0.05, 0.05], [0.0515, 0.045], [0.0515, -0.045], [0.05, -0.05], [0.02, -0.05]], (u, v, p) => fdMix(c, "#d9d9d4", 0.25 + 0.25 * fdB(u * 30, v * 20, 1)), {}, 26);
+      K.lathe([[0.02, 0.05], [0.02, -0.05]], "#b9a27a", {}, 14);
+      break;
+    case "bottle":
+      K.bottle([[0.012, 0.105], [0.013, 0.09], [0.029, 0.065], [0.0305, 0.045], [0.0305, -0.07], [0.027, -0.076], [0, -0.076]], c, { label: ["#fbf6ea", -0.045, 0.025, 0.0312, c], cap: "#f4f1ea" });
+      break;
+    case "tube":
+      K.surf(20, 8, (u, v) => {
+        const a = u * 6.2832, k = 1 - v;
+        return [Math.sin(a) * 0.021, 0.08 - v * 0.155, Math.cos(a) * (0.002 + 0.016 * k)];
+      }, (u, v) => v > 0.93 ? "#d8dce0" : v > 0.3 && v < 0.45 ? c2 : c, { k: "g" });
+      K.lathe([[0, 0.1], [0.012, 0.1], [0.014, 0.08], [0, 0.08]], c2, { k: "g" }, 14);
+      break;
+    case "jug":
+      K.surf(24, 10, (u, v) => {
+        const a = u * 6.2832, X = Math.sin(a), Z4 = Math.cos(a), e = v < 0.12 ? 0.6 + v * 3.3 : 1;
+        return [Math.sign(X) * Math.pow(Math.abs(X), 0.6) * 0.06 * e, 0.095 - v * 0.19, Math.sign(Z4) * Math.pow(Math.abs(Z4), 0.6) * 0.04 * e];
+      }, (u, v) => v > 0.4 && v < 0.78 ? c2 : c, { k: "g" });
+      K.tube([[-0.02, 0.09, 0], [-0.05, 0.1, 0], [-0.066, 0.07, 0], [-0.058, 0.03, 0]], 9e-3, c, { k: "g" }, 9, 18);
+      K.lathe([[0, 0.125], [0.02, 0.125], [0.022, 0.1], [0, 0.095]], c2, { x: 0.022, k: "g" }, 16);
+      break;
+    default:
+      K.box(0.1, 0.1, 0.1, c);
+  }
+}
+/* a meal on its tray, everything in it */
+function mealKit(K, m) {
+  K.tray(0.34, 0.016, 0.24, m.tray || "#6b3a1f", { y: -0.012 });
+  K.surf(1, 1, (u, v) => [(u - 0.5) * 0.31, -0.018, (v - 0.5) * 0.21], "#f8f5ee");
+}
+function fdBuild(id) {
+  const K = FdKit(), g = GROC_BY[id], m = MEAL_BY[id];
+  if (m) mealKit(K, m);
+  else if (FD_SHAPES[id]) FD_SHAPES[id](K);
+  else if (g && !g.cloth) grocKit(K, g);
+  else return null;
+  return K.flush();
+}
+var fdHas = (id) => !!(MEAL_BY[id] || FD_SHAPES[id] && id[0] !== "_" || GROC_BY[id] && !GROC_BY[id].cloth);
+function fdModel(id) {
+  let L = FDG.get(id);
+  if (!L) {
+    L = fdBuild(id) || [];
+    FDG.set(id, L);
+  }
+  if (!FDM) FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
+  const G4 = new THREE76.Group();
+  for (const [k, geo4] of L) {
+    const o = new THREE76.Mesh(geo4, FDM[k]);
+    o.castShadow = true;
+    G4.add(o);
+  }
+  const m = MEAL_BY[id];
+  if (m) {
+    const n = m.meal.length;
+    m.meal.forEach((q, i) => {
+      const o = fdModel(q), a = i / n;
+      o.position.set(-0.115 + 0.23 * (n > 1 ? (i % 3) / 2 : 0.5), 0.03 + (FD_TALL.test(q) ? 0.035 : 0.004), n > 3 ? i < 3 ? 0.055 : -0.055 : 0.02 - 0.03 * (i % 2));
+      void a;
+      G4.add(o);
+    });
+  }
+  G4.userData.id = id;
+  return G4;
+}
+var FD_TALL = /cola|shake|fountain|tea$|latte|frapp|sd_c|sd_pink|sd_matcha|fries|crown|wrap|twist|chips|kompot|oranz|soda|coffee|water|kefir/;
 var FD = {};
 var fdMat = (c) => FD["m" + c] || (FD["m" + c] = new THREE76.MeshStandardMaterial({ color: c, roughness: 0.7 }));
 function foodProp(id) {
+  if (fdHas(id)) return fdModel(id);
   const g = new THREE76.Group(), add2 = (geo4, col3, x = 0, y = 0, z = 0) => {
     const m = new THREE76.Mesh(geo4, fdMat(col3));
     m.position.set(x, y, z);
@@ -89483,7 +91545,7 @@ function foodPose(d, dt) {
         puffSmoke(_fk, Math.sin(h), Math.cos(h), e.it.kind === "vape");
       }
     }
-  } else if (food.held) _wa2[0].set(-0.19, -0.58, 0.2);
+  } else if (food.held) fpOn() ? _wa2[0].set(-0.15, -0.3, 0.34) : _wa2[0].set(-0.19, -0.58, 0.2);
   d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
   return { ordering, eatLift };
@@ -90749,6 +92811,8 @@ function footKey(e) {
   else if (e.code === "KeyE" && !e.repeat) footEat();
   else if (e.code === "Digit4" && !e.repeat) pocketTap();
   else if (e.code === "KeyB" && !e.repeat) shopOpen();
+  else if ((e.code === "KeyV" || e.code === "KeyC") && !e.repeat) fpToggle();
+  else if (e.code === "KeyX" && !e.repeat) setSneak(!foot.sneak);
   else if (e.code === "KeyJ" || e.code === "Enter") footAttack();
   return !["Escape", "Tab", "KeyP", "KeyM", "Backquote"].includes(e.code);
 }
@@ -90770,7 +92834,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel, run = Math.max(0, Math.min(1, (foot.sp - 2.2) / 3.5));
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
+    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -90786,7 +92850,7 @@ function vrNet() {
     const loc2 = (p) => p ? [(p.x - _vpH.x) * c - (p.z - _vpH.z) * sn, p.y - _vpH.y, (p.x - _vpH.x) * sn + (p.z - _vpH.z) * c] : [0, -9, 0];
     const [la, lo] = world.unproj(_vpH.x, _vpH.z);
     const fi = food.held ? ITEMS.findIndex((m) => m.id === food.held) + 1 : 0, gi = handIdx();
-    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
+    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
   }
   const mesh = vr.rig.parent;
   if (!mesh || mesh === scene) return {};
@@ -90835,6 +92899,10 @@ function roomAt(x, z) {
   return null;
 }
 function walkerGround(x, z, fw, y) {
+  if (!(fw && fw[3])) {
+    const dk = dockAt(x, z);
+    if (dk != null) return dk;
+  }
   if (fw && fw[3]) {
     const p = roomAt(x, z);
     if (p) return p.shop.y;
@@ -90972,6 +93040,13 @@ function walkerStep(r, id, look, vp, fw, dt) {
   }
   d.g.position.y += P.bob;
   d.g.rotation.set(vp.length > 10 ? vp[10] : P.lean, W22.h, 0, "YXZ");
+  if (fw[2] <= -10 && !tc) {
+    /* swimming: fw[2] = -10 minus how deep they've dived */
+    W22.swK = (W22.swK || 0) + (Math.min(1, W22.sp / 1.1) - (W22.swK || 0)) * Math.min(1, dt * 3);
+    W22.swT = (W22.swT || 0) + dt * (0.8 + W22.sp * 0.35);
+    W22.dv = (W22.dv || 0) + (-10 - fw[2] - (W22.dv || 0)) * Math.min(1, dt * 5);
+    swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z);
+  }
   d.setParts(partsFor(id));
 }
 function posePassengers(dt) {
@@ -91006,7 +93081,7 @@ var offPulseT = 0;
 var cockpitView = () => (vr.presenting || S.cam === 3) && (mode === "world" || mode === "story") && !ride?.riding && !foot;
 function ensureCockpit() {
   const want = cockpitView();
-  if (want && (!cockpit || cockpit.model !== player.model || cockpit.group.parent !== player.mesh || cockpit.ck !== (player.mesh.userData.customKey || ""))) {
+  if (want && (!cockpit || cockpit.model !== player.model || cockpit.group.parent !== player.mesh || cockpit.ck !== (player.mesh.userData.customKey || "") || cockpit.boat !== boatKey())) {
     if (cockpit) {
       cockpit.group.parent && cockpit.group.parent.remove(cockpit.group);
       cockpit.group.traverse((o) => {
@@ -91016,6 +93091,7 @@ function ensureCockpit() {
     }
     for (const o of cockpit && cockpit.hide || []) o.visible = true;
     cockpit = buildCockpit(player.model, mini);
+    if (inBoat()) boatCockpit(cockpit);
     try {
       ignitionAttach(cockpit);
     } catch (e) {
@@ -91024,6 +93100,7 @@ function ensureCockpit() {
     cockpit.group.userData.cockpit = true;
     player.mesh.add(cockpit.group);
     cockpit.ck = player.mesh.userData.customKey || "";
+    cockpit.boat = boatKey();
     cockpit.hide = cabinIntruders(player.mesh, cockpit);
     try {
       dressCockpit(cockpit);
@@ -96342,6 +98419,11 @@ function frame(now) {
             const E = subOn() ? subEng() : null;
             player.boatTop = E ? E.top : 1;
             player.boatAcc = E ? E.acc : 1;
+            if (inBoat()) {
+              const q = BOATS[boatType()];
+              player.boatTop = q.top / Math.max(1, player.maxSpeed * (player.stats && player.stats.top || 1) * 0.6);
+              player.boatAcc = q.acc;
+            }
           }
           if (!player.boat) {
             player.bowUp = 0;
@@ -96365,6 +98447,7 @@ function frame(now) {
             }
           }
           if (!rolled) player.update(dt, wet ? 0.55 : onIce ? 0.35 : 1);
+          if (loaded) boatShore(px0, pz0, dt);
           player.input.steer = rawIn[0];
           player.input.throttle = rawIn[1];
           if (player.tripped) {
@@ -102773,6 +104856,923 @@ BS("98 HUD declutter");
     }
   });
 })();
+BS("99 first person, swimming, boats");
+/* ---------- first person on foot: the camera sits at your eyes, your own head is hidden, the rest of you (hands, clothes, feet)
+   stays. The scenes with a camera of their own (falling over, getting in the car, golf, a flight...) stay third person ---------- */
+function fpOn() {
+  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.photo && !W2.showerP && !bongAnim && myDriver.on !== false);
+}
+function fpToggle() {
+  S.footFP = !S.footFP;
+  try {
+    saveSettings();
+  } catch {
+  }
+  try {
+    renderSettings();
+  } catch {
+  }
+  W2.snapCam = true;
+  if (foot && foot.body != null) footCam.yaw = foot.body;
+  footCam.pitch = S.footFP ? 0.12 : 0.28;
+  hudMsg(S.footFP ? "👁 FIRST PERSON" : "THIRD PERSON", 1100);
+  try {
+    Audio2.click();
+  } catch {
+  }
+}
+var fpPitch = () => -(footCam.pitch - 0.12);
+var _fpE = new THREE76.Vector3();
+function fpCam(dt) {
+  const d = myWalker && myWalker.d, st = d && d.standH || 1.64, h = foot.body ?? foot.yaw, posed = d && (W2.sitP || W2.swingP), p = fpPitch(), y = footCam.yaw;
+  if (posed) _fpE.set(d.g.position.x + Math.sin(h) * 0.1, d.g.position.y + 0.02, d.g.position.z + Math.cos(h) * 0.1);
+  else {
+    const bob = foot.swim ? 0 : Math.sin(foot.ph * 2) * 0.012 * Math.min(1, foot.sp / 2);
+    _fpE.set(foot.x + Math.sin(h) * 0.12, foot.y + foot.jy + st + 0.02 - (foot.crouch || 0) + bob, foot.z + Math.cos(h) * 0.12);
+  }
+  if (W2.snapCam || Math.hypot(camera.position.x - _fpE.x, camera.position.z - _fpE.z) > 2.5) {
+    W2.snapCam = false;
+    camera.position.copy(_fpE);
+  } else {
+    camera.position.x = _fpE.x;
+    camera.position.z = _fpE.z;
+    camera.position.y += (_fpE.y - camera.position.y) * (1 - Math.exp(-dt * 22));
+  }
+  const c = Math.cos(p);
+  camera.lookAt(camera.position.x + Math.sin(y) * c, camera.position.y + Math.sin(p), camera.position.z + Math.cos(y) * c);
+  const fov = innerWidth < innerHeight ? 82 : 70;
+  if (camera.fov !== fov || camera.near !== 0.05) {
+    camera.fov = fov;
+    camera.near = 0.05;
+    camera.updateProjectionMatrix();
+  }
+}
+/* the button (kept out of the way on the left; "Move & resize" in the settings can move it) and the little aiming dot */
+function fpUi() {
+  let b = $("#fView");
+  const ui = $("#footUi");
+  if (!b && ui) {
+    b = document.createElement("button");
+    b.id = "fView";
+    b.className = "fb fb-view";
+    b.setAttribute("aria-label", "First or third person");
+    b.textContent = "👁";
+    b.style.cssText = "position:absolute;left:max(18px,env(safe-area-inset-left));bottom:226px;right:auto;top:auto;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;pointer-events:auto";
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fpToggle();
+    });
+    ui.appendChild(b);
+    const dot = document.createElement("i");
+    dot.id = "fpDot";
+    dot.style.cssText = "position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.55);pointer-events:none;display:none";
+    ui.appendChild(dot);
+  }
+  if (b) b.classList.toggle("on", !!S.footFP);
+  const dot = $("#fpDot");
+  if (dot) {
+    const v = fpOn() && footWeapon() && !food.held && !foot.swim ? "block" : "none";
+    if (dot.style.display !== v) dot.style.display = v;
+  }
+}
+/* ---------- swimming ---------- */
+var AIR_S = 28;
+/* water you're actually in (not under a bridge you're standing on, not a jetty) */
+function footWet(x, z, y) {
+  try {
+    if (world.mw || !world.water.inside(x, z) || world.frozen) return false;
+    if (dockAt(x, z) != null) return false;
+    if (garage && garage.floorAt && garage.floorAt(x, z, y)) return false;
+    const h = world.heightAt(x, z);
+    for (const s of world.nearbySegs(x, z)) if (segDist(x, z, s) < s.hw + 0.8) {
+      if (!s.bridge) return false;
+      if (world.groundY(x, z, y + 0.7) > h + 0.4) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+/* how fast you go through the water for a given walking pace */
+var swimTop = (top) => top > 5 ? 3.3 : top > 2.5 ? 2.3 : 1.6;
+/* called every frame you're on foot: returns the height your feet should be at if you're in water, else null */
+function swimStep(dt) {
+  const wet = !foot.room && !foot.tram && footWet(foot.x, foot.z, foot.y);
+  if (!wet) {
+    if (foot.swim) {
+      foot.swim = false;
+      foot.dv = 0;
+      setSneak(false);
+      hudMsg("💧 OUT OF THE WATER", 900);
+    }
+    foot.wade = 0;
+    foot.air = Math.min(1, (foot.air ?? 1) + dt / 3);
+    return null;
+  }
+  const wy = world.heightAt(foot.x, foot.z) - 0.25, depth = Math.max(0, wy - world.terrainY(foot.x, foot.z));
+  if (depth < (foot.swim ? 1.05 : 1.2)) {
+    if (foot.swim) setSneak(false);
+    foot.swim = false;
+    foot.dv = 0;
+    foot.wade = depth;
+    if (depth > 0.25 && foot.sp > 0.8 && (foot.wadeT = (foot.wadeT || 0) - dt) <= 0) {
+      foot.wadeT = 0.55;
+      swimFx(wy, 0.02);
+    }
+    return wy - depth;
+  }
+  foot.wade = 0;
+  if (!foot.swim) {
+    foot.swim = true;
+    foot.dv = foot.y + foot.jy > wy + 0.6 ? 0.9 : 0;
+    foot.air = foot.air ?? 1;
+    setSneak(false);
+    swimFx(wy, 0.35);
+    try {
+      Audio2.splash(false, 0.45);
+    } catch {
+    }
+    foot.jy = foot.jv = 0;
+    if (!W2.swimHint) {
+      W2.swimHint = 1;
+      hudMsg(vr.presenting ? "🏊 SWIMMING · LEFT STICK TO SWIM" : matchMedia("(pointer:coarse)").matches ? "🏊 SWIMMING · RUN TO GO FASTER · CROUCH TO DIVE · JUMP TO COME UP" : "🏊 SWIMMING · SHIFT FASTER · CROUCH BUTTON OR X TO DIVE · SPACE TO COME UP", 3600);
+    }
+  }
+  /* diving: down while you're "crouched", back up on your own when you're not */
+  const deep = Math.max(0, Math.min(14, depth - 1.1)), want = foot.sneak ? deep : 0, v = foot.sneak ? 1.5 : foot.surf ? 2.6 : 1.1;
+  const D = foot.dv || 0;
+  foot.dv = D + Math.sign(want - D) * Math.min(Math.abs(want - D), dt * v);
+  if (foot.dv < 0.05) foot.surf = false;
+  if (foot.dv > 0.3) {
+    const a0 = foot.air;
+    foot.air = Math.max(0, foot.air - dt / AIR_S);
+    for (const [k, t2] of [[0.5, "🫧 HALF YOUR AIR LEFT"], [0.2, "🫧 ALMOST OUT OF AIR · COME UP!"]]) if (a0 > k && foot.air <= k) hudMsg(t2, 1600);
+    if (foot.air <= 0 && (foot.chokeT = (foot.chokeT || 0) - dt) <= 0) {
+      foot.chokeT = 1;
+      hurt(9);
+      setSneak(false);
+      foot.surf = true;
+    }
+  } else {
+    if (foot.air < 0.35 && foot.gasp) {
+      foot.gasp = false;
+      hudMsg("😮‍💨 DEEP BREATH", 900);
+    }
+    foot.air = Math.min(1, foot.air + dt / 4);
+    foot.strokeT = (foot.strokeT || 0) - dt * (0.4 + foot.sp);
+    if (foot.strokeT <= 0 && foot.sp > 0.4) {
+      foot.strokeT = 1.25;
+      swimFx(wy, 0.03);
+      try {
+        Audio2.wash && Audio2.wash(0.12 + foot.sp * 0.04);
+      } catch {
+      }
+    }
+  }
+  if (foot.air < 0.3) foot.gasp = true;
+  const st = vr.presenting ? FOOT_EYE : myWalker && myWalker.d && myWalker.d.standH || 1.64;
+  return wy + 0.17 + swellAt(foot.x, foot.z) - st - foot.dv;
+}
+function swimFx(wy, k) {
+  try {
+    const h = foot.body ?? foot.yaw;
+    boats.fx.splash(foot.x + Math.sin(h) * 0.5, foot.z + Math.cos(h) * 0.5, wy, k);
+  } catch {
+  }
+}
+var _swA = [new THREE76.Vector3(), new THREE76.Vector3()];
+/* the body in the water: k = 0 treading water upright, 1 = front crawl, lying flat with the face up to look ahead */
+function swimPose(d, t2, k, h, x, eyeY, z) {
+  const lean = 0.2 + 1.2 * k, p = t2 * (2.2 + 1.6 * k);
+  for (let i = 0; i < 2; i++) {
+    const f = Math.sin(t2 * (3 + 6 * k) + i * Math.PI);
+    d.leg(i, f * (0.34 - 0.12 * k) + (1 - k) * 0.45, (1 - k) * (0.75 + 0.35 * f) + k * (0.12 + 0.12 * f));
+    const s = i ? 1 : -1, q = p + i * Math.PI, m = Math.sin(t2 * 2.4) * 0.12;
+    /* crawl: reach out ahead (up along the body), pull down under the chest, back over the water */
+    const cx = s * (0.2 + 0.06 * Math.max(0, -Math.sin(q))), cy2 = -0.2 + 0.5 * Math.cos(q), cz = -0.02 + 0.36 * Math.sin(q);
+    _swA[i].set(s * (0.36 + m) * (1 - k) + cx * k, -0.42 * (1 - k) + cy2 * k, (0.3 + m * 0.6 * s) * (1 - k) + cz * k);
+  }
+  d.setArms(_swA);
+  d.head.rotation.x = -(lean - 0.2) * 0.78;
+  d.g.position.set(x, eyeY - 0.02, z);
+  d.g.rotation.set(lean, h, Math.sin(p) * 0.1 * k, "YXZ");
+}
+/* ---------- jetties and moored boats: along the shore of lakes, rivers and the sea, at the same places for everybody (worked out
+   from the map position), with a boat tied up at the end that you can take. Boats sailing about can be taken too ---------- */
+var MB = /* @__PURE__ */ new Map(), moorT = 0, MB_LA = 2e-3, MB_LO = 28e-4, dockMats = null;
+var mbH = (a, b, c) => {
+  let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c + 11, 1274126177);
+  h = Math.imul(h ^ h >>> 13, 1103515245);
+  h = Math.imul(h ^ h >>> 16, 668265263);
+  return ((h ^ h >>> 15) >>> 0) / 4294967296;
+};
+/* the boats: top speed (m/s), pull, seat of whoever's driving (share of the beam, height over the deck, share of the length), camera */
+var BOATS = [
+  { top: 24, acc: 1.1, seat: [0.18, 1.02, -0.1], cam: 1.05 },
+  { top: 9, acc: 0.5, seat: [-0.2, 0.98, -0.32], cam: 1.6 },
+  { top: 16, acc: 0.7, seat: [0, 2.46, -0.07], cam: 1.5 },
+  { top: 36, acc: 1.7, seat: [0.18, 1.02, -0.1], cam: 1.1 },
+  { top: 11, acc: 0.6, seat: [0, 2.05, 0.1], cam: 1.7 }
+];
+/* the same boat for the same number, on everybody's screen */
+function seedBoat(ti, seed) {
+  const keep = rs;
+  rs = 1 + (seed * 7919 + ti * 131) % 2147483e3;
+  try {
+    return buildBoat(TYPES2[ti]);
+  } finally {
+    rs = keep;
+  }
+}
+function boatKey() {
+  return player && player.mesh && player.mesh.userData.boatLook || null;
+}
+function inBoat() {
+  return !!boatKey();
+}
+var boatType = () => {
+  const k = boatKey();
+  return k ? +k[0] : 0;
+};
+var boatTop = (ti) => {
+  const T3 = TYPES2[ti];
+  return (T3.id === "tug" ? 1.6 : 1.1) - 0.45 + 0.02;
+};
+/* where the driver's eyes are, in the boat's own space (the look sits 0.15 above the car it's drawn on) */
+function boatHelm(ti) {
+  const T3 = TYPES2[ti], q = BOATS[ti].seat;
+  return [T3.beam * q[0], boatTop(ti) + q[1] + 0.15, T3.len * q[2]];
+}
+function dressBoat(mesh, key2) {
+  const U3 = mesh.userData;
+  if ((U3.boatDressed || null) !== (key2 || null)) {
+    const old = mesh.getObjectByName("boatlook");
+    if (old) mesh.remove(old);
+    U3.boatDressed = key2 || null;
+    if (key2) {
+      const g = seedBoat(+key2[0], +key2.slice(2) || 1);
+      g.name = "boatlook";
+      g.position.y = 0.15;
+      /* the crew's gone over the side */
+      for (const P of g.userData.people || []) P.sp.parent && P.sp.parent.remove(P.sp);
+      g.userData.people = [];
+      mesh.add(g);
+    } else for (const c of mesh.children) if (c.userData.boatHid) {
+      c.visible = true;
+      c.userData.boatHid = false;
+    }
+  }
+  if (key2) {
+    for (const c of mesh.children) if (c.name !== "boatlook" && c.visible && !c.userData.cockpit) {
+      c.visible = false;
+      c.userData.boatHid = true;
+    }
+    const g = mesh.getObjectByName("boatlook");
+    if (g) for (const n of g.userData.navs || []) n.visible = (W2.nightK || 0) > 0.35;
+  }
+}
+/* sitting at the wheel in cockpit view (and VR): the open roadster's dashboard and steering wheel, moved to the boat's helm */
+function boatCockpit(ck) {
+  const h = boatHelm(boatType()), ox = h[0] - ck.eye.x, oy = h[1] - ck.eye.y, oz = h[2] - ck.eye.z;
+  ck.group.position.x += ox;
+  ck.group.position.y += oy;
+  ck.group.position.z += oz;
+  ck.eye.x += ox;
+  ck.eye.y += oy;
+  ck.eye.z += oz;
+}
+function takeBoat(o) {
+  const c = new Car("#f4f6f8", "roadster");
+  c.place(o.x, o.z, o.yaw, world.heightAt(o.x, o.z) - 0.4);
+  scene.add(c.mesh);
+  try {
+    syncDriver(player.mesh, player.model, null);
+  } catch {
+  }
+  if (!ownCar) ownCar = carSnap();
+  else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
+  takeMesh(c.mesh, "roadster", o.x, o.z, world.heightAt(o.x, o.z) - 0.4, o.yaw);
+  player.hp = HP_MAX;
+  player.vx = player.vz = 0;
+  const key2 = o.ti + "s" + o.seed;
+  player.mesh.userData.boatLook = key2;
+  dressBoat(player.mesh, key2);
+  if (net.me) net.me.model = "roadster+boat" + key2;
+  W2.flightMode = null;
+  W2.boatDry = 0;
+  police.crime("steal");
+  try {
+    Audio2.thud(0.3);
+  } catch {
+  }
+}
+function takeMoored(m) {
+  garTaken.add(m.key);
+  garSendTaken(m.key);
+  const at = { x: m.bx, z: m.bz, yaw: m.yaw, ti: m.ti, seed: m.seed };
+  mbDropBoat(m);
+  takeBoat(at);
+  hudMsg(`🚤 YOU TOOK THE ${TYPES2[m.ti].name.toUpperCase()} · ★ THE POLICE ARE ON TO YOU`, 2800);
+}
+function takeSailing(b) {
+  const i = boats.list.indexOf(b), ti = TYPES2.indexOf(b.type);
+  if (i < 0 || ti < 0) return false;
+  boats.list.splice(i, 1);
+  const n = (b.mesh.userData.people || []).length;
+  boats.remove(b);
+  for (let k = 0; k < Math.max(1, n); k++) setTimeout(() => {
+    try {
+      boats.fx.splash(b.x + (Math.random() - 0.5) * 5, b.z + (Math.random() - 0.5) * 5, world.heightAt(b.x, b.z) - 0.25, 0.3);
+      Audio2.splash(false, 0.3);
+    } catch {
+    }
+  }, 150 + k * 220);
+  takeBoat({ x: b.x, z: b.z, yaw: b.yaw, ti, seed: b.seed || 1 });
+  hudMsg(`🏴‍☠️ PIRATE! THE CREW JUMPS OVERBOARD · THE ${b.type.name.toUpperCase()}'S YOURS · ★`, 2800);
+  return true;
+}
+/* distance from a point to a boat's side */
+function hullDist(x, z, bx2, bz, yaw, ti) {
+  const T3 = TYPES2[ti], fx = Math.sin(yaw), fz = Math.cos(yaw), dx = x - bx2, dz = z - bz, lz = dx * fx + dz * fz, lx = dx * fz - dz * fx;
+  return Math.hypot(Math.max(0, Math.abs(lx) - T3.beam / 2), Math.max(0, Math.abs(lz) - T3.len / 2));
+}
+function boatNear(r = 2.4) {
+  if (!foot || foot.room) return null;
+  let best = null, bd = r;
+  for (const m of MB.values()) if (m && m.mesh) {
+    const d = hullDist(foot.x, foot.z, m.bx, m.bz, m.yaw, m.ti);
+    if (d < bd) {
+      bd = d;
+      best = { m, name: TYPES2[m.ti].name };
+    }
+  }
+  if (foot.swim || dockAt(foot.x, foot.z) != null) for (const b of boats.list) {
+    const ti = TYPES2.indexOf(b.type);
+    if (ti < 0 || b.sink) continue;
+    const d = hullDist(foot.x, foot.z, b.x, b.z, b.yaw, ti);
+    if (d < bd + 0.8) {
+      bd = d;
+      best = { b, name: b.type.name };
+    }
+  }
+  return best;
+}
+var boatHintK = "";
+function boatHint() {
+  const o = foot && mode === "world" ? boatNear() : null, k = o ? o.m ? o.m.key : "npc" : "";
+  if (k === boatHintK) return;
+  boatHintK = k;
+  if (o) hudMsg(`🚤 ${o.name.toUpperCase()} · ${vr.presenting ? "GET IN" : matchMedia("(pointer:coarse)").matches ? "TAP 🚗" : "I"} TO TAKE IT`, 2e3);
+}
+/* the walking surface of a jetty at a point, or null */
+function dockAt(x, z) {
+  for (const m of MB.values()) {
+    if (!m) continue;
+    const dx = x - m.dx, dz = z - m.dz;
+    if (dx * dx + dz * dz > 400) continue;
+    const l = dx * m.ox + dz * m.oz, s = dx * m.oz - dz * m.ox;
+    if (l > -2.6 && l < m.L && Math.abs(s) < 1.05) return m.top;
+  }
+  return null;
+}
+function dockGeo(m, drop) {
+  const A = [];
+  const b = (w2, h, d, x, y, z, c) => box(A, w2, h, d, x, y, z, c);
+  const n = Math.round((m.L + 2.4) / 0.32);
+  for (let i = 0; i < n; i++) b(2.05 + mbH(m.i, m.j, i) * 0.06, 0.05, 0.28, 0, -0.03 + (mbH(m.i, m.j, i + 90) - 0.5) * 8e-3, -2.4 + (i + 0.5) * 0.32, ["#9a7a55", "#8d6f4e", "#a4855f", "#86694a"][Math.floor(mbH(m.i, m.j, i + 40) * 4)]);
+  for (const sx of [-0.85, 0.85]) b(0.12, 0.14, m.L + 2.3, sx, -0.13, m.L / 2 - 1.2, "#6b5238");
+  for (let k = 0; k <= 3; k++) for (const sx of [-1, 1]) {
+    const z = 0.6 + (m.L - 0.8) * k / 3, h = k === 3 || k === 1 ? 0.75 : 0.1;
+    const g = new THREE76.CylinderGeometry(0.1, 0.11, drop + h, 10);
+    put(A, g, "#5e4a35", sx * 1, (h - drop) / 2, z);
+    if (h > 0.5) put(A, new THREE76.CylinderGeometry(0.115, 0.115, 0.06, 10), "#e9e6df", sx * 1, h, z);
+  }
+  /* a tyre fender, cleats, a coil of rope and a lifebelt on its post */
+  for (const z of [m.L * 0.45, m.L * 0.8]) {
+    const t2 = new THREE76.TorusGeometry(0.2, 0.075, 8, 16);
+    t2.rotateY(Math.PI / 2);
+    put(A, t2, "#1b1c1e", m.side * 1.12, -0.2, z);
+    b(0.06, 0.05, 0.22, m.side * 0.85, 0.03, z, "#9aa0a8");
+  }
+  for (let k = 0; k < 3; k++) {
+    const t2 = new THREE76.TorusGeometry(0.17 - k * 0.035, 0.022, 6, 16);
+    t2.rotateX(Math.PI / 2);
+    put(A, t2, "#d9cba6", -m.side * 0.6, 0.02 + k * 0.03, m.L * 0.72);
+  }
+  b(0.08, 1.15, 0.08, -m.side * 0.95, 0.55, 0.5, "#e9e6df");
+  for (let k = 0; k < 8; k++) {
+    const t2 = new THREE76.TorusGeometry(0.22, 0.05, 6, 5, Math.PI / 4);
+    t2.rotateZ(k * Math.PI / 4);
+    t2.rotateY(Math.PI / 2);
+    put(A, t2, k % 2 ? "#f4f4f2" : "#e23b2a", -m.side * 0.95 + m.side * 0.08, 0.86, 0.5);
+  }
+  return finish(A, [], []);
+}
+/* find a jetty spot in one square of the map (or null when it has no shore fit for one) */
+function moorSpot(i, j) {
+  if (mbH(i, j, 1) > 0.55) return null;
+  const wet = (x, z) => world.water.inside(x, z);
+  for (let k = 0; k < 14; k++) {
+    const [x, z] = world.proj((i + mbH(i, j, 10 + k)) * MB_LA, (j + mbH(i, j, 40 + k)) * MB_LO);
+    if (!wet(x, z)) continue;
+    let bd = 48, ba = -1;
+    for (let a = 0; a < 16; a++) {
+      const an = a * Math.PI / 8;
+      for (let d = 3; d < bd; d += 3) if (!wet(x + Math.sin(an) * d, z + Math.cos(an) * d)) {
+        bd = d;
+        ba = an;
+        break;
+      }
+    }
+    if (ba < 0) continue;
+    /* out from the shore = back towards the water we came from */
+    const ox = -Math.sin(ba), oz = -Math.cos(ba);
+    let sx = x + Math.sin(ba) * bd, sz = z + Math.cos(ba) * bd;
+    for (let q = 0; q < 12 && !wet(sx, sz); q++) {
+      sx += ox * 0.3;
+      sz += oz * 0.3;
+    }
+    const L = 11, side = mbH(i, j, 5) < 0.5 ? -1 : 1, land = (d) => !wet(sx - ox * d, sz - oz * d);
+    if (!land(1.2) || !land(3) || !land(6)) continue;
+    const bankH = world.heightAt(sx - ox * 2.5, sz - oz * 2.5), wy = world.heightAt(sx + ox * 7, sz + oz * 7) - 0.25;
+    if (bankH - wy > 2.6 || bankH - wy < -0.6) continue;
+    let ok = !world.collide(sx - ox * 3, sz - oz * 3, 1.2);
+    for (let d = -2; d <= 26 && ok; d += 2) {
+      const px = sx + ox * d, pz = sz + oz * d;
+      if (d > 1 && !wet(px, pz) || world.onRoad(px, pz, 2)) ok = false;
+    }
+    if (!ok) continue;
+    const r = mbH(i, j, 6);
+    let ti = r < 0.34 ? 0 : r < 0.66 ? 3 : r < 0.8 ? 1 : r < 0.95 ? 2 : 4;
+    const place = (ti2) => {
+      const T4 = TYPES2[ti2], off = 1.35 + T4.beam / 2, along = Math.max(L - T4.len * 0.42, T4.len * 0.5 + 2.5);
+      return [sx + ox * along + oz * side * off, sz + oz * along - ox * side * off];
+    };
+    let [bx2, bz] = place(ti);
+    const deep = world.sinkDepth(bx2, bz);
+    if (deep < 1.2 && ti > 0 && ti !== 3) {
+      ti = 0;
+      [bx2, bz] = place(0);
+    }
+    const yaw = Math.atan2(ox, oz), T3 = TYPES2[ti];
+    for (const f of [-0.5, 0, 0.5]) for (const g of [-0.5, 0.5]) if (!wet(bx2 + ox * T3.len * f + oz * T3.beam * g, bz + oz * T3.len * f - ox * T3.beam * g)) ok = false;
+    if (!ok || world.sinkDepth(bx2, bz) < 0.5) continue;
+    return { key: "mb:" + i + "," + j, i, j, dx: sx, dz: sz, ox, oz, L, side, top: wy + 0.62, bx: bx2, bz, yaw, ti, seed: 1 + Math.floor(mbH(i, j, 7) * 9e4), mesh: null, dock: null };
+  }
+  return null;
+}
+function mbDropBoat(m) {
+  if (!m.mesh) return;
+  scene.remove(m.mesh);
+  m.mesh.traverse((o) => {
+    if (o.geometry && !o.isSprite) o.geometry.dispose();
+  });
+  for (const q of m.mesh.userData.mats || []) q.dispose();
+  m.mesh = null;
+}
+function mbDrop(k) {
+  const m = MB.get(k);
+  if (m) {
+    mbDropBoat(m);
+    if (m.dock) {
+      scene.remove(m.dock);
+      m.dock.traverse((o) => o.geometry && o.geometry.dispose());
+    }
+  }
+  MB.delete(k);
+}
+function mbClear() {
+  for (const k of [...MB.keys()]) mbDrop(k);
+}
+function moorStep(dt) {
+  const on = mode === "world" && !W2.spawning && !world.mw && world.elevReady, me = foot || player;
+  if (!on || W2.mbGen !== world.gen) {
+    if (MB.size) mbClear();
+    W2.mbGen = world.gen;
+    if (!on) return;
+  }
+  /* bobbing at the mooring */
+  const t2 = performance.now() / 1e3;
+  for (const m of MB.values()) if (m && m.mesh) {
+    m.mesh.position.set(m.bx, world.heightAt(m.bx, m.bz) - 0.25 + 0.05 * Math.sin(t2 * 1.4 + m.i), m.bz);
+    m.mesh.rotation.set(0.012 * Math.sin(t2 * 1.1 + m.j), m.yaw, 0.02 * Math.sin(t2 * 0.9 + m.i), "YXZ");
+  }
+  if ((moorT -= dt) > 0) return;
+  moorT = 0.35;
+  const [la, lo] = world.unproj(me.x, me.z), ci = Math.floor(la / MB_LA), cj = Math.floor(lo / MB_LO), R5 = 330;
+  let made = 0;
+  for (let q = 0; q < 49 && !made; q++) {
+    const i = ci + q % 7 - 3, j = cj + Math.floor(q / 7) - 3, k = "mb:" + i + "," + j, had = MB.get(k);
+    if (had || had === null && t2 < (moorT0.get(k) || 0)) continue;
+    const [x, z] = world.proj((i + 0.5) * MB_LA, (j + 0.5) * MB_LO);
+    if (Math.hypot(x - me.x, z - me.z) > R5 || !tileReadyAt(x, z)) continue;
+    let m = null;
+    try {
+      m = moorSpot(i, j);
+    } catch (e) {
+      if (!W2.mbErr) {
+        W2.mbErr = 1;
+        console.warn("[overpass] jetty", e);
+      }
+    }
+    MB.set(k, m);
+    if (!m) {
+      moorT0.set(k, t2 + 9);
+      continue;
+    }
+    made = 1;
+    const drop = Math.max(1.2, Math.min(6, m.top - world.terrainY(m.dx + m.ox * m.L, m.dz + m.oz * m.L) + 0.4));
+    m.dock = dockGeo(m, drop);
+    m.dock.position.set(m.dx, m.top, m.dz);
+    m.dock.rotation.y = m.yaw;
+    scene.add(m.dock);
+    if (!garTaken.has(k)) {
+      m.mesh = seedBoat(m.ti, m.seed);
+      /* nobody aboard a boat that's tied up */
+      for (const P of m.mesh.userData.people || []) P.sp.parent && P.sp.parent.remove(P.sp);
+      for (const n of m.mesh.userData.navs || []) n.visible = false;
+      scene.add(m.mesh);
+    }
+  }
+  for (const [k, m] of MB) {
+    if (m && m.mesh && garTaken.has(k)) mbDropBoat(m);
+    const x = m ? m.dx : null;
+    if (m ? Math.hypot(x - me.x, m.dz - me.z) > R5 + 120 : MB.size > 160) mbDrop(k);
+  }
+}
+var moorT0 = /* @__PURE__ */ new Map();
+/* driving a boat: it stays on the water. Called after every step with where it was before */
+function boatShore(px0, pz0, dt) {
+  if (!inBoat()) return;
+  const wet = (x, z) => world.water.inside(x, z);
+  if (wet(player.x, player.z)) {
+    W2.boatDry = 0;
+    const T3 = TYPES2[boatType()], b = T3.len * 0.4 * Math.sign(player.speed || 1);
+    /* the bow touches bottom first */
+    if (!wet(player.x + Math.sin(player.yaw) * b, player.z + Math.cos(player.yaw) * b) && Math.abs(player.speed) > 0.5 && !W2.spawning) {
+      if (Math.abs(player.speed) > 4) {
+        try {
+          Audio2.thud(Math.min(2, Math.abs(player.speed) / 9));
+        } catch {
+        }
+        camShake = Math.max(camShake, Math.min(0.4, Math.abs(player.speed) * 0.02));
+      }
+      player.x = px0;
+      player.z = pz0;
+      player.vx *= -0.25;
+      player.vz *= -0.25;
+    }
+    return;
+  }
+  if (wet(px0, pz0)) {
+    player.x = px0;
+    player.z = pz0;
+    player.vx *= -0.3;
+    player.vz *= -0.3;
+    return;
+  }
+  /* stranded on land (a teleport, a respawn): it won't move, and after a moment you're back in your own car */
+  player.vx *= Math.exp(-dt * 6);
+  player.vz *= Math.exp(-dt * 6);
+  if (!foot && !W2.spawning && (W2.boatDry = (W2.boatDry || 0) + dt) > 2.5 && ownCar) {
+    W2.boatDry = 0;
+    try {
+      syncDriver(player.mesh, player.model, null);
+    } catch {
+    }
+    const o = ownCar, m = player.mesh, x = player.x, z = player.z, y = player.y || 0, yaw = player.yaw;
+    ownCar = null;
+    scene.remove(m);
+    takeMesh(o.mesh, o.model, x, z, y, yaw);
+    player.hp = o.hp ?? HP_MAX;
+    hudMsg("🚤 A BOAT'S NO USE HERE · BACK IN YOUR OWN CAR", 2400);
+  }
+}
+/* swimmers don't swim through hulls */
+function hullPush() {
+  if (!foot || !foot.swim || foot.dv > 1.6) return;
+  const push = (bx2, bz, yaw, ti) => {
+    const T3 = TYPES2[ti], fx = Math.sin(yaw), fz = Math.cos(yaw), dx = foot.x - bx2, dz = foot.z - bz;
+    let lz = dx * fx + dz * fz, lx = dx * fz - dz * fx;
+    const hw = T3.beam / 2 + 0.25, hl = T3.len / 2 + 0.25;
+    if (Math.abs(lx) >= hw || Math.abs(lz) >= hl) return;
+    if (hw - Math.abs(lx) < hl - Math.abs(lz)) lx = Math.sign(lx || 1) * hw;
+    else lz = Math.sign(lz || 1) * hl;
+    foot.x = bx2 + fx * lz + fz * lx;
+    foot.z = bz + fz * lz - fx * lx;
+  };
+  for (const m of MB.values()) if (m && m.mesh) push(m.bx, m.bz, m.yaw, m.ti);
+  for (const b of boats.list) {
+    const ti = TYPES2.indexOf(b.type);
+    if (ti >= 0 && !b.sink) push(b.x, b.z, b.yaw, ti);
+  }
+}
+/* ---------- surfers: off tropical beaches while the sun's up. They paddle out lying on the board, sit and wait, then ride a wave in,
+   carving from side to side, and sometimes wipe out. Where and when is worked out from the map and the clock, so friends see the same
+   ones. Up close they're full people in swimwear; further off a simple figure stands in ---------- */
+var SURF = /* @__PURE__ */ new Map(), surfT = 0, surfNo = /* @__PURE__ */ new Map(), surfGeo = null;
+var SURF_CYC = 58;
+function surfParts() {
+  if (surfGeo) return surfGeo;
+  const board = (() => {
+    /* a longboard: pointed nose with a bit of lift, rounded tail, a stripe down the middle and three fins */
+    const P = [], C2 = [], N = 20, M2 = 8, c = new THREE76.Color(), at = (i, j, top) => {
+      const t2 = i / N, z = (t2 - 0.5) * 2.5, w3 = 0.29 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(0.02 + 0.98 * t2, 0.82))), 0.55), x = (j / M2 * 2 - 1) * w3, e = Math.sqrt(Math.max(0, 1 - Math.pow(j / M2 * 2 - 1, 2)));
+      return [x, (top ? 1 : -1) * 0.034 * e + 0.16 * Math.pow(Math.max(0, t2 - 0.6) / 0.4, 2) + 0.03 * Math.pow(Math.max(0, 0.2 - t2) / 0.2, 2), z];
+    };
+    for (const top of [1, 0]) for (let i = 0; i < N; i++) for (let j = 0; j < M2; j++) {
+      const q = [at(i, j, top), at(i + 1, j, top), at(i + 1, j + 1, top), at(i, j + 1, top)], mid = Math.abs(j - 3.5) < 1;
+      for (const k of top ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+        P.push(...q[k]);
+        c.set(mid ? "#fff6e0" : "#ffffff");
+        C2.push(mid ? 0.95 : c.r * 0.999, mid ? 0.92 : c.g * 0.5 + 0.5, mid ? 0.82 : 1);
+      }
+    }
+    for (const x of [-0.12, 0, 0.12]) for (const s of [1, -1]) {
+      const T3 = [[x, -0.02, -1.08], [x, -0.02, -0.9], [x, -0.17, -1.12]];
+      for (const k of s > 0 ? [0, 1, 2] : [0, 2, 1]) {
+        P.push(...T3[k]);
+        C2.push(0.12, 0.13, 0.15);
+      }
+    }
+    const g = new THREE76.BufferGeometry();
+    g.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(P), 3));
+    g.setAttribute("color", new THREE76.BufferAttribute(new Float32Array(C2), 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  /* the wave: a moving hump of water, steep and hollow in front with white water spilling along the top */
+  const wave = (() => {
+    const P = [], C2 = [], A = 22, B2 = 14, at = (i, j) => {
+      const u = i / A * 2 - 1, v = j / B2, h = 1.55 * Math.pow(Math.cos(u * Math.PI / 2), 0.8), a = v * Math.PI;
+      const z = v < 0.62 ? -4.6 + 4.4 * v / 0.62 : -0.2 + Math.sin((v - 0.62) / 0.38 * Math.PI) * 0.75 * h / 1.55, y = v < 0.62 ? h * Math.pow(v / 0.62, 1.7) : h * Math.cos((v - 0.62) / 0.38 * Math.PI / 2);
+      void a;
+      return [u * 9, y - 0.12, z + 0.8 * u * u * -2.2];
+    };
+    const col3 = (i, j) => {
+      const v = j / B2, u = Math.abs(i / A * 2 - 1), f = Math.max(0, 1 - Math.abs(v - 0.62) * 7) + Math.max(0, u - 0.45) * 1.1 + (fdN(i, j) > 0.8 ? 0.25 : 0) * (v > 0.5 ? 1 : 0.3), k = Math.min(1, f);
+      return [0.03 + 0.92 * k, 0.32 + 0.66 * k, 0.4 + 0.59 * k];
+    };
+    for (let i = 0; i < A; i++) for (let j = 0; j < B2; j++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      P.push(...at(i + a, j + b));
+      C2.push(...col3(i + a, j + b));
+    }
+    const g = new THREE76.BufferGeometry();
+    g.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(P), 3));
+    g.setAttribute("color", new THREE76.BufferAttribute(new Float32Array(C2), 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  /* the stand-in people for further off: standing, sitting and lying (built from the food kit's round bars) */
+  const fig = (pose) => {
+    const K = FdKit(), sk = "#b07850", sh = "#e8483a", y0 = 0.06;
+    if (pose === "stand") {
+      K.tube([[0, y0, 0.34], [0.07, 0.46, 0.3], [0, 0.8, 0.02]], 0.062, sk);
+      K.tube([[0, y0, -0.34], [0.09, 0.44, -0.2], [0, 0.8, -0.02]], 0.062, sk);
+      K.ball(0.16, 0.15, 0.14, sh, { y: 0.8 });
+      K.tube([[0, 0.8, 0], [0.05, 1.08, 0.05], [0.02, 1.3, 0.1]], 0.12, "#16181c");
+      K.tube([[0.02, 1.27, 0.2], [0.05, 1.2, 0.5], [0.05, 1.3, 0.75]], 0.042, sk);
+      K.tube([[0, 1.27, -0.02], [-0.03, 1.12, -0.32], [-0.04, 1.22, -0.58]], 0.042, sk);
+      K.ball(0.1, 0.13, 0.11, sk, { x: 0.05, y: 1.5, z: 0.16 });
+      K.ball(0.108, 0.1, 0.118, "#2b1a10", { x: 0.045, y: 1.545, z: 0.145 });
+    } else if (pose === "sit") {
+      for (const s of [-1, 1]) K.tube([[s * 0.1, 0.12, -0.1], [s * 0.27, 0.06, 0.16], [s * 0.3, -0.3, 0.2]], 0.065, sk);
+      K.ball(0.17, 0.14, 0.15, sh, { y: 0.13, z: -0.1 });
+      K.tube([[0, 0.14, -0.1], [0, 0.42, -0.08], [0, 0.64, -0.03]], 0.12, "#16181c");
+      for (const s of [-1, 1]) K.tube([[s * 0.17, 0.6, -0.04], [s * 0.24, 0.36, 0.04], [s * 0.12, 0.17, 0.2]], 0.042, sk);
+      K.ball(0.1, 0.13, 0.11, sk, { y: 0.83 });
+      K.ball(0.108, 0.1, 0.118, "#2b1a10", { y: 0.875, z: -0.015 });
+    } else {
+      for (const s of [-1, 1]) K.tube([[s * 0.09, 0.12, -0.35], [s * 0.1, 0.11, -0.75], [s * 0.11, 0.13, -1.12]], 0.06, sk);
+      K.ball(0.16, 0.12, 0.17, sh, { y: 0.13, z: -0.3 });
+      K.tube([[0, 0.13, -0.3], [0, 0.17, 0.02], [0, 0.26, 0.28]], 0.12, "#16181c");
+      for (const s of [-1, 1]) K.tube([[s * 0.17, 0.24, 0.26], [s * 0.36, 0.1, 0.42], [s * 0.34, -0.1, 0.62 - s * 0.35]], 0.042, sk);
+      K.ball(0.1, 0.12, 0.11, sk, { y: 0.4, z: 0.42 });
+      K.ball(0.108, 0.1, 0.115, "#2b1a10", { y: 0.44, z: 0.4 });
+    }
+    return K.flush();
+  };
+  surfGeo = { board, wave, stand: fig("stand"), sit: fig("sit"), prone: fig("prone") };
+  return surfGeo;
+}
+var surfMats = null;
+function surfM() {
+  return surfMats || (surfMats = { wave: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.9, side: THREE76.DoubleSide }), fig: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE76.DoubleSide }) });
+}
+/* a surf spot in one square of the map: a point on the shore with open sea in front */
+function surfSpot(i, j) {
+  if (mbH(i, j, 71) > 0.6) return null;
+  for (let k = 0; k < 10; k++) {
+    const [x, z] = world.proj((i + mbH(i, j, 80 + k)) * 4e-3, (j + mbH(i, j, 95 + k)) * 4e-3);
+    if (!isSea(x, z)) continue;
+    let bd = 1e9, ba = 0;
+    for (let a = 0; a < 16; a++) {
+      const an = a * Math.PI / 8;
+      for (let d = 6; d < 150; d += 6) if (!world.water.inside(x + Math.sin(an) * d, z + Math.cos(an) * d)) {
+        if (d < bd) {
+          bd = d;
+          ba = an;
+        }
+        break;
+      }
+    }
+    if (bd > 150) continue;
+    const ix = Math.sin(ba), iz = Math.cos(ba), sx = x + ix * bd, sz = z + iz * bd, clear = (d, s) => isSea(sx - ix * d + iz * s, sz - iz * d - ix * s) && !world.onRoad(sx - ix * d + iz * s, sz - iz * d - ix * s, 3);
+    let ok = true;
+    for (const d of [18, 45, 75, 110]) for (const s of [-28, 0, 28]) if (!clear(d, s)) ok = false;
+    if (ok) return { i, j, sx, sz, ix, iz, yaw: ba, n: 2 + Math.floor(mbH(i, j, 72) * 4), L: [] };
+  }
+  return null;
+}
+var SURF_LOOKS = [
+  { b: "m", skin: "tan", hair: "curly", hc: "#d8b46a", wear: { bottom: "mm_trunks" }, bare: 1 },
+  { b: "f", skin: "medium", hair: "pony", hc: "#6b4428", wear: { top: "mm_wetsuit", bottom: "mm_wetleg" } },
+  { b: "m", skin: "brown", hair: "short", hc: "#1c1714", wear: { top: "mm_wetsuit", bottom: "mm_trunks" } },
+  { b: "f", skin: "tan", hair: "braid", hc: "#a5703b", wear: { top: "mm_wetsuit", bottom: "mm_wetleg" } },
+  { b: "m", skin: "dark", hair: "buzz", hc: "#1c1714", wear: { bottom: "mm_trunks" }, bare: 1 }
+];
+var SURF_COLS = ["#ffd23f", "#ff6b5e", "#4fc3d9", "#ffffff", "#8fd16a", "#ff9ac0"];
+function surfMake(S2, k) {
+  const g = new THREE76.Group(), G4 = surfParts(), M2 = surfM(), h = mbH(S2.i, S2.j, 200 + k), bm = new THREE76.MeshStandardMaterial({ vertexColors: true, color: SURF_COLS[Math.floor(h * 6)], roughness: 0.3, side: THREE76.DoubleSide });
+  const board = new THREE76.Mesh(G4.board, bm), rig = new THREE76.Group();
+  rig.add(board);
+  g.add(rig);
+  const F3 = {};
+  for (const p of ["stand", "sit", "prone"]) {
+    F3[p] = new THREE76.Group();
+    for (const [, q] of G4[p]) F3[p].add(new THREE76.Mesh(q, M2.fig));
+    F3[p].visible = false;
+    rig.add(F3[p]);
+  }
+  const wave = new THREE76.Mesh(G4.wave, M2.wave);
+  wave.visible = false;
+  g.add(wave);
+  scene.add(g);
+  return { g, rig, F: F3, wave, bm, d: null, k, off: mbH(S2.i, S2.j, 210 + k) * SURF_CYC, lane: (k - (S2.n - 1) / 2) * 15 + (mbH(S2.i, S2.j, 220 + k) - 0.5) * 6, look: SURF_LOOKS[Math.floor(mbH(S2.i, S2.j, 230 + k) * 5)] };
+}
+function surfUnbody(s) {
+  if (!s.d) return;
+  s.rig.remove(s.d.g);
+  try {
+    s.d.dispose();
+  } catch {
+  }
+  s.d = null;
+}
+function surfDrop(k) {
+  const S2 = SURF.get(k);
+  if (S2) for (const s of S2.L) {
+    surfUnbody(s);
+    scene.remove(s.g);
+    s.bm.dispose();
+  }
+  SURF.delete(k);
+}
+/* where surfer s is in its round, at time t: metres out from the shore, sideways, heading, and what it's doing */
+function surfAt(s, t2) {
+  const n = Math.floor((t2 + s.off) / SURF_CYC), u = (t2 + s.off) % SURF_CYC, r = mbH(n, s.k, 300), far = 82 + r * 18, near = 24, e = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k)), sgn = r < 0.5 ? -1 : 1;
+  if (u < 22) return { act: "prone", out: e(near, far, u / 22), side: Math.sin(u * 0.2) * 3, head: Math.PI, u };
+  if (u < 34) return { act: "sit", out: far + Math.sin(u * 1.2) * 0.5 * Math.sin((u - 22) / 12 * Math.PI), side: Math.sin(22 * 0.2) * 3, head: u < 32 ? Math.PI + (u - 22) / 10 * Math.PI : 0, u };
+  if (u < 36) return { act: "prone", out: far - (u - 34) * 2.4, side: Math.sin(4.4) * 3, head: 0, u, wave: (u - 34) / 2 };
+  const T3 = 13, q = (u - 36) / T3, wipe = r > 0.72 ? 0.7 : 1;
+  if (q < wipe) {
+    /* the ride: down the line, carving */
+    const side = Math.sin(4.4) * 3 + sgn * (q * 26 + Math.sin(q * 15) * 2.6), ds = sgn * (26 + Math.cos(q * 15) * 39) / T3, dv = (far - 4.8 - near) / T3;
+    return { act: "stand", out: e(far - 4.8, near, q), side, head: Math.atan2(ds, dv), lean: sgn * -Math.sin(q * 15) * 0.42, u, wave: 1 - Math.max(0, (q - 0.86) / 0.14), q };
+  }
+  const q0 = Math.min(q, wipe), side0 = Math.sin(4.4) * 3 + sgn * (q0 * 26 + Math.sin(q0 * 15) * 2.6), w3 = u - 36 - wipe * T3;
+  return { act: w3 < 2.2 && wipe < 1 ? "fall" : "sit", out: e(e(far - 4.8, near, wipe), near, (w3 - 3) / Math.max(1, SURF_CYC - 36 - wipe * T3 - 3)), side: e(side0, Math.sin(0) * 3, (w3 - 3) / Math.max(1, SURF_CYC - 36 - wipe * T3 - 3)), head: Math.PI, u, fall: w3 };
+}
+function surfPose(d, a, t2) {
+  const H4 = d.standH || 1.64;
+  if (a.act === "stand") {
+    const b = 0.34 + 0.05 * Math.sin(t2 * 5);
+    d.leg(0, 0.75, 1.15);
+    d.leg(1, 0.55, 1.25);
+    _swA[0].set(-0.6, -0.1 + 0.1 * Math.sin(t2 * 2.2), 0.14);
+    _swA[1].set(0.6, -0.04 + 0.1 * Math.cos(t2 * 2.6), 0.2);
+    d.setArms(_swA);
+    d.g.position.set(0, H4 - b + 0.04, 0);
+    d.g.rotation.set(0.16, Math.PI / 2 - 0.25, 0, "YXZ");
+    d.head.rotation.set(0.02, -1.05, 0);
+  } else if (a.act === "sit") {
+    d.leg(0, 0.95, 0.95);
+    d.leg(1, 0.95, 0.95);
+    _swA[0].set(-0.24, -0.62, 0.28);
+    _swA[1].set(0.24, -0.62, 0.28);
+    d.setArms(_swA);
+    d.g.position.set(0, H4 * 0.47 + 0.12, -0.12);
+    d.g.rotation.set(0.05, 0, 0, "YXZ");
+    d.head.rotation.set(0, Math.sin(t2 * 0.4) * 0.5, 0);
+  } else {
+    const p = t2 * 3.4;
+    d.leg(0, -0.05, 0.12);
+    d.leg(1, -0.05, 0.16);
+    for (let i = 0; i < 2; i++) {
+      const q = p + i * Math.PI, s = i ? 1 : -1;
+      _swA[i].set(s * 0.32, -0.2 + 0.42 * Math.cos(q), 0.1 + 0.26 * Math.sin(q));
+    }
+    d.setArms(_swA);
+    d.g.position.set(0, 0.33, 0.62);
+    d.g.rotation.set(1.42, 0, 0, "YXZ");
+    d.head.rotation.set(-1.0, 0, 0);
+  }
+}
+function surfStep(dt) {
+  const me = foot || player, on = mode === "world" && !W2.spawning && !world.mw && !world.frozen && world.seaIdx && world.seaIdx.groups && (W2.nightK || 0) < 0.3 && Math.abs(world.lat0) < 40;
+  if (!on || W2.sfGen !== world.gen) {
+    if (SURF.size) for (const k of [...SURF.keys()]) surfDrop(k);
+    surfNo.clear();
+    W2.sfGen = world.gen;
+    if (!on) return;
+  }
+  const now = Date.now() / 1e3, lo = LOW_END();
+  if ((surfT -= dt) <= 0) {
+    surfT = 1.1;
+    const [la, ln] = world.unproj(me.x, me.z);
+    if (Math.abs(la) <= 29) {
+      const ci = Math.floor(la / 4e-3), cj = Math.floor(ln / 4e-3);
+      for (let q = 0; q < 9; q++) {
+        const i = ci + q % 3 - 1, j = cj + Math.floor(q / 3) - 1, k = i + "," + j;
+        if (SURF.has(k) || now < (surfNo.get(k) || 0)) continue;
+        const S2 = surfSpot(i, j);
+        if (!S2) {
+          surfNo.set(k, now + 12);
+          continue;
+        }
+        if (Math.hypot(S2.sx - me.x, S2.sz - me.z) > 480 || SURF.size >= (lo ? 2 : 4)) continue;
+        for (let n = 0; n < S2.n; n++) S2.L.push(surfMake(S2, n));
+        SURF.set(k, S2);
+        break;
+      }
+    }
+    for (const [k, S2] of SURF) if (Math.hypot(S2.sx - me.x, S2.sz - me.z) > 620) surfDrop(k);
+  }
+  const all = [];
+  for (const S2 of SURF.values()) for (const s of S2.L) {
+    const a = surfAt(s, now), side = s.lane + a.side, x = S2.sx - S2.ix * a.out + S2.iz * side, z = S2.sz - S2.iz * a.out - S2.ix * side, sy = world.heightAt(x, z) - 0.25, yaw = S2.yaw + a.head;
+    const wv = Math.max(0, Math.min(1, a.wave || 0)), lift = a.act === "stand" ? 0.75 * wv : 0.5 * wv * (a.wave ? 1 : 0);
+    s.g.position.set(x, sy + swellAt(x, z) * 0.6, z);
+    s.rig.position.y = 0.04 + lift;
+    s.rig.rotation.set(a.act === "stand" ? 0.14 * wv : a.act === "sit" ? -0.05 : -0.03, yaw, a.act === "stand" ? a.lean : 0.05 * Math.sin(now * 1.3 + s.k), "YXZ");
+    if (a.act === "fall") s.rig.rotation.z = Math.min(2.6, a.fall * 2.4);
+    s.wave.visible = wv > 0.02;
+    if (s.wave.visible) {
+      s.wave.scale.set(1, wv, 1);
+      s.wave.rotation.y = S2.yaw;
+      s.wave.position.set(-S2.ix * 0.9, 0, -S2.iz * 0.9);
+    }
+    const d = Math.hypot(x - me.x, z - me.z);
+    all.push([d, s, a, sy, x, z]);
+    if (a.act === "stand" && d < 220 && (s.spT = (s.spT || 0) - dt) <= 0) {
+      s.spT = 0.35;
+      try {
+        boats.fx.splash(x - Math.sin(yaw) * 1.2, z - Math.cos(yaw) * 1.2, sy + 0.3, 0.02);
+      } catch {
+      }
+    }
+    if (a.act === "fall" && !s.fell) {
+      s.fell = true;
+      try {
+        boats.fx.splash(x, z, sy, 0.3);
+        if (d < 90) Audio2.splash(false, 0.3);
+      } catch {
+      }
+    } else if (a.act !== "fall") s.fell = false;
+  }
+  all.sort((p, q) => p[0] - q[0]);
+  const cap2 = lo ? 2 : 4;
+  let made = 0;
+  all.forEach(([d, s, a], i) => {
+    const full = i < cap2 && d < (s.d ? 75 : 62), act = a.act === "fall" ? "prone" : a.act;
+    if (full && !s.d && !made) {
+      made = 1;
+      const b = buildDriver({ ...defaultDriver(s.look.b), ...s.look }, { stand: true, undress: false, barefoot: true });
+      s.d = b;
+      s.rig.add(b.g);
+    } else if (!full && s.d) surfUnbody(s);
+    for (const p of ["stand", "sit", "prone"]) s.F[p].visible = !s.d && act === p;
+    if (s.d) surfPose(s.d, { act }, now + s.k);
+  });
+}
+function playStep(dt) {
+  try {
+    surfStep(dt);
+  } catch (e) {
+    if (!W2.sfErr) {
+      W2.sfErr = 1;
+      console.warn("[overpass] surfers", e);
+    }
+  }
+  fpUi();
+  if (player && player.mesh && player.mesh.userData.boatLook) dressBoat(player.mesh, player.mesh.userData.boatLook);
+  for (const o of dumped) if (o.mesh && o.mesh.userData.boatLook) dressBoat(o.mesh, o.mesh.userData.boatLook);
+  boats.swimmer = foot && foot.swim ? foot : null;
+  hullPush();
+  moorStep(dt);
+  boatHint();
+}
 BS("90 airports, flights, jets, kissing");
 var airOf = () => foot && foot.room && (foot.room.kind === "airport" || foot.room.kind === "mall") && foot.room.airport ? foot.room : null;
 var airW = (p, q) => shopW(p, q[0], q[1]);
@@ -102780,7 +105780,7 @@ var AIR_MENU = {
   sunbucks: SUNDOLLAR_MENU,
   hudsun: [{ id: "water", name: "Bottled Water", price: 40, kind: "drink", hp: 6, icon: "💧", desc: "Airport prices · +6 health" }, { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }, { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }, "chips", "soda"],
   dutyfree: ["whiskey", "lager", "cigs", { id: "cologne", name: "Jet Set Cologne", price: 260, kind: "drink", icon: "🧴", desc: "Duty free · smells like first class (don't drink it)", hp: 1 }],
-  wicx: ["burger", "nuggets", "cola", "coffee"],
+  wicx: ["ml_w1", "ml_w5", "burger", "nuggets", "cola", "coffee"],
   mfood: [{ id: "orangech", name: "Orange Chicken Bowl", price: 160, kind: "food", hp: 30, bites: 4, icon: "🍱", desc: "+30 health" }, { id: "cinnabun", name: "Giant Cinnamon Roll", price: 90, kind: "food", hp: 16, bites: 3, icon: "🥐", desc: "+16 health" }, { id: "pretzel", name: "Soft Pretzel", price: 75, kind: "food", hp: 20, icon: "🥨", desc: "+20 health" }, "cola", { id: "frapp", name: "Mocha Frappé", price: 110, kind: "drink", boost: 0.3, icon: "🧋", desc: "Iced, sweet · some nitrous" }],
   mgeneral: ["chips", "soda", "water", { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }, { id: "mints", name: "Breath Mints", price: 30, kind: "food", hp: 2, icon: "🍬", desc: "For kissing" }],
   mtech: [{ id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }, "soda", "chips"],
@@ -102793,7 +105793,7 @@ var AIR_MENU = {
   msub: SUB_MENU.map((m) => m.id),
   mlfc: LFC_MENU.map((m) => m.id),
   mbq: BQ_MENU.map((m) => m.id),
-  mbabka: BABKA_MENU.filter((m) => m.kind === "food" || m.kind === "drink").map((m) => m.id),
+  mbabka: BABKA_MENU.filter((m) => m.kind === "meal" || m.kind === "food" || m.kind === "drink").map((m) => m.id),
   m258: SHOP_MENU.filter((m) => m.kind === "food" || m.kind === "drink").map((m) => m.id),
   ms32: ["chips", "soda", "water", { id: "s32_sushi", name: "Supermarket Sushi", price: 90, kind: "food", hp: 18, bites: 4, icon: "🍣", desc: "+18 health · made this morning, probably" }, { id: "s32_bouquet", name: "Bouquet of Flowers", price: 60, kind: "gadget", gadget: true, icon: "💐", desc: "For the kitchen table" }, { id: "candy", name: "Choc Bar", price: 45, kind: "food", hp: 10, icon: "🍫", desc: "+10 health" }],
   mblicks: [{ id: "bl_ball", name: "Football", price: 45, kind: "gadget", gadget: true, icon: "🏈", desc: "For the yard" }, { id: "bl_yoga", name: "Yoga Mat", price: 40, kind: "gadget", gadget: true, icon: "🧘", desc: "Will be used twice" }, { id: "bl_rod", name: "Fishing Rod", price: 130, kind: "gadget", gadget: true, icon: "🎣", desc: "The one that got away" }, { id: "energy", name: "Gamer Energy Drink", price: 70, kind: "drink", speed: 50, boost: 0.2, icon: "⚡", desc: "Faster for a bit, a bit of nitrous" }],
@@ -103893,6 +106893,7 @@ function inJet() {
   }
 }
 function jetCamK() {
+  if (inBoat()) return BOATS[boatType()].cam;
   const k = inJet() ? player.mesh.userData.jet : null;
   return k === "747" ? 5.2 : k === "lux" ? 2.3 : 1;
 }
@@ -106843,6 +109844,7 @@ function airStep(dt) {
   try {
     airJets(dt);
     jetHint();
+    playStep(dt);
   } catch (e) {
     if (!W2.ajErr) {
       W2.ajErr = 1;
