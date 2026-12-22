@@ -57620,6 +57620,7 @@ var PhoneOS = class {
   }
   open(app) {
     if (app !== this.app) {
+      this.setV = null;
       this.payTo = void 0;
       this.payConf = null;
     }
@@ -58395,8 +58396,107 @@ var PhoneOS = class {
     }
     this.web.draw();
   }
+  /* a list of categories, then the rows of the one you picked, a page at a time */
   app_settings() {
-    this.header("Settings");
+    const A = this.api, V = this.setV || (this.setV = { cat: null, pg: 0 }), cats = A.setCats ? A.setCats() : [], W3 = 500;
+    if (!V.cat) {
+      this.header("Settings");
+      [...cats, ["wall", "🖼️", "Wallpaper"]].forEach(([id, ic, n], i) => {
+        const y = 156 + i * 88;
+        this.card(20, y, W3, 78, 0.55);
+        this.txt(ic, 66, y + 51, 34, "#fff", 60, "center", 400);
+        this.txt(n, 108, y + 50, 29, "#fff", 340, "left", 700);
+        this.txt("›", 494, y + 53, 40, "rgba(255,255,255,.55)", 30, "center", 400);
+        this.hit(20, y, W3, 78, () => {
+          V.cat = id;
+          V.pg = 0;
+        });
+      });
+      return;
+    }
+    const back = () => {
+      V.cat = null;
+      V.pg = 0;
+    };
+    if (V.cat === "wall") {
+      this.wallpaper();
+      this.hit(0, 70, 130, 80, back);
+      return;
+    }
+    this.header((cats.find((c) => c[0] === V.cat) || [0, 0, "Settings"])[2]);
+    this.hit(0, 70, 130, 80, back);
+    /* re-read when something changed (and once a second, for the clock and the "tap again" buttons) */
+    const key2 = V.cat + A.setRev() + (Date.now() / 1e3 | 0);
+    if (V.key !== key2) {
+      V.key = key2;
+      V.rows = A.setRows(V.cat);
+    }
+    const H3 = (r) => r.head ? 46 : 104, pages = [[]];
+    let u = 0;
+    V.rows.forEach((r, i) => {
+      const need = H3(r) + (r.head ? 104 : 0);
+      if (u + need > 712 && u) {
+        pages.push([]);
+        u = 0;
+      }
+      pages[pages.length - 1].push(r);
+      u += H3(r);
+    });
+    V.pg = Math.max(0, Math.min(pages.length - 1, V.pg));
+    let y = 156;
+    for (const r of pages[V.pg]) {
+      if (r.head) {
+        this.txt(r.head.toUpperCase(), 34, y + 32, 20, "#ffc531", 460, "left", 800);
+        y += 46;
+        continue;
+      }
+      this.card(20, y, W3, 94, 0.55);
+      const press = (fn) => () => {
+        fn();
+        V.key = "";
+      };
+      if (r.kind === "tog") {
+        this.txt(r.name, 40, y + (r.sub ? 34 : 56), 24, "#fff", 370, "left", 700);
+        if (r.sub) this.wrap(r.sub, 40, y + 59, 370, 17, "rgba(255,255,255,.65)", 1.2, 2);
+        this.rr(424, y + 24, 80, 46, 23);
+        this.g.fillStyle = r.on ? "#34c46a" : "rgba(255,255,255,.2)";
+        this.g.fill();
+        this.rr(r.on ? 462 : 428, y + 28, 38, 38, 19);
+        this.g.fillStyle = "#fff";
+        this.g.fill();
+        this.hit(20, y, W3, 94, press(r.go));
+      } else if (r.kind === "btn") {
+        const n = r.btns.length;
+        if (r.sub) {
+          this.txt(r.name, 40, y + 34, 22, "#fff", n > 1 ? 230 : 316, "left", 700);
+          this.wrap(r.sub, 40, y + 59, n > 1 ? 230 : 316, 17, "rgba(255,255,255,.65)", 1.2, 2);
+        } else this.wrap(r.name, 40, y + 42, n > 1 ? 230 : 316, 21, "#fff", 1.25, 2);
+        const bw = n > 1 ? 112 : 138;
+        r.btns.slice(0, 2).forEach((b, i) => this.btn(508 - (Math.min(n, 2) - i) * (bw + 6), y + 18, bw, 58, b.t, press(b.go), b.bad ? "#b3392c" : "#3d7bff", 20));
+      } else {
+        this.txt(r.name, 40, y + 34, 23, "#fff", 460, "left", 700);
+        this.btn(34, y + 45, 74, 42, r.kind === "seg" ? "‹" : "−", press(() => r.go(-1)), "#3d7bff", 30);
+        this.btn(432, y + 45, 74, 42, r.kind === "seg" ? "›" : "+", press(() => r.go(1)), "#3d7bff", 30);
+        if (r.kind === "seg") this.txt(r.value, 270, y + 74, 22, "#ffd98a", 300, "center", 700);
+        else {
+          this.rr(124, y + 60, 292, 12, 6);
+          this.g.fillStyle = "rgba(255,255,255,.2)";
+          this.g.fill();
+          this.rr(124, y + 60, Math.max(12, 292 * r.frac), 12, 6);
+          this.g.fillStyle = "#3d7bff";
+          this.g.fill();
+        }
+      }
+      y += 104;
+    }
+    if (pages.length > 1) {
+      this.btn(20, 886, 150, 68, "▲ Back", () => V.pg--, "#3d7bff", 24, V.pg > 0);
+      this.txt(`${V.pg + 1} of ${pages.length}`, 270, 928, 24, "rgba(255,255,255,.8)", 160, "center", 700);
+      this.btn(370, 886, 150, 68, "More ▼", () => V.pg++, "#3d7bff", 24, V.pg < pages.length - 1);
+    }
+  }
+  wallpaper() {
+    this.header("Wallpaper");
     const A = this.api, g = this.g;
     let y = 150;
     this.txt("Wallpaper", 40, y + 34, 26, "#fff", 400, "left", 800);
@@ -67712,7 +67812,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22a";
+var GAME_VER = "2026.12.22b";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -77273,12 +77373,68 @@ vr.onEnd = () => {
   renderSettings();
   resize();
 };
+/* settings, sorted into categories: tabs on the settings screen, a list of categories on the phone (that's also how you reach
+   them in VR). The phone reads the rows from the settings screen itself, so both always show the same things */
+var SET_CATS = [["sound", "🔊", "Sound"], ["controls", "🎮", "Controls"], ["driving", "🚗", "Driving"], ["graphics", "🖥️", "Graphics"], ["vr", "🥽", "VR"], ["world", "🌍", "World & weather"], ["game", "🎯", "Game rules"], ["mp", "👥", "Multiplayer"]];
+var setRev = 0;
+var setCat = "sound";
+try {
+  const c = localStorage.getItem("osm.setcat");
+  if (SET_CATS.some((q) => q[0] === c)) setCat = c;
+} catch {
+}
+function setPhone(cat) {
+  const c = document.querySelector(`#s-settings [data-setcat="${cat}"]`);
+  if (!c) return [];
+  const txt = (e) => (e ? e.textContent : "").replace(/\s+/g, " ").trim(), rows = [];
+  for (const el of c.querySelectorAll(".set, h4")) {
+    if (el.tagName === "H4") {
+      rows.push({ head: txt(el) });
+      continue;
+    }
+    const lab = el.querySelector("label"), l2 = lab.cloneNode(true);
+    l2.querySelectorAll("small").forEach((q) => q.remove());
+    const R = { name: txt(l2), sub: txt(lab.querySelector("small")), kind: "", value: "", go: null }, tg = el.querySelector(".toggle"), sg = [...el.querySelectorAll("[data-seg]")], rg = el.querySelector("input[type=range]"), bt = [...el.querySelectorAll("button:not(.toggle):not([data-seg])")];
+    if (tg) {
+      R.kind = "tog";
+      R.on = tg.getAttribute("aria-pressed") === "true";
+      R.go = () => tg.click();
+    } else if (sg.length) {
+      R.kind = "seg";
+      const i = Math.max(0, sg.findIndex((b) => b.classList.contains("on")));
+      R.value = txt(sg[i]);
+      R.go = (d = 1) => sg[(i + d + sg.length) % sg.length].click();
+    } else if (rg) {
+      R.kind = "rng";
+      const a = +rg.min, b = +rg.max, st = Math.max(+rg.step, (b - a) / 10);
+      R.frac = (+rg.value - a) / (b - a);
+      R.go = (d = 1) => {
+        const v = Math.max(a, Math.min(b, +rg.value + d * st));
+        rg.value = String(v);
+        if (rg.oninput) rg.oninput();
+        if (rg.onchange) rg.onchange();
+        renderSettings();
+      };
+    } else if (bt.length) {
+      /* these open windows over the page, which a headset can't show */
+      if (vr.presenting && el.querySelector("[data-uiedit],[data-padsetup],[data-fedlog],[data-vrtab]")) continue;
+      R.kind = "btn";
+      R.btns = bt.filter((b) => !b.disabled).map((b) => ({ t: txt(b), bad: b.classList.contains("danger"), go: () => {
+        if (!vr.presenting && b.matches("[data-uiedit],[data-padsetup],[data-fedlog]")) phoneScr && phoneScr.close();
+        b.click();
+      } }));
+    } else continue;
+    rows.push(R);
+  }
+  return rows;
+}
 function renderSettings() {
+  setRev++;
   const gfxRow = () => {
     const d = gfxDev || {}, L = GFX[S.gfxLvl] || null;
     return `<div class="set"><label>Auto graphics<small class="sub">Picks settings for this device and eases them down if it starts to struggle</small></label><button class="toggle" data-tog="gfxAuto" aria-pressed="${!!S.gfxAuto}" aria-label="Auto graphics"></button></div><div class="set"><label>This device · <b>${(d.gpu || "unknown").replace(/[<>&"]/g, "")}</b><small class="sub">${S.gfxAuto && L ? `Auto: <b>${L.n}</b> now · best for this device: ${GFX[d.lvl ?? 2].n}` : "Auto graphics is off: your own settings are used"}</small></label><button data-gfxre>Re-detect</button></div>`;
   };
-  const tog = (k, label2) => `<div class="set"><label>${label2}</label><button class="toggle" data-tog="${k}" aria-pressed="${!!S[k]}" aria-label="${label2}"></button></div>`;
+  const tog = (k, label2, sub) => `<div class="set"><label>${label2}${sub ? `<small class="sub">${sub}</small>` : ""}</label><button class="toggle" data-tog="${k}" aria-pressed="${!!S[k]}" aria-label="${label2}"></button></div>`;
   const rng8 = (k, label2) => `<div class="set"><label>${label2}</label><input type="range" min="0" max="1" step="0.05" value="${S[k]}" data-rng="${k}" aria-label="${label2}"></div>`;
   const viewRow = () => {
     const v = S.viewDist, txt = S.units === "kmh" ? `${v} m` : `${Math.round(v * 3.281 / 10) * 10} ft`, now = Math.round(vdEff);
@@ -77286,9 +77442,9 @@ function renderSettings() {
   };
   const resRows = () => {
     const ft = (v) => S.units === "kmh" ? `${v} m` : `${Math.round(v * 3.281 / 10) * 10} ft`;
-    return `<div class="set"><label>Screen resolution · <b data-res-label="res">${Math.round(S.res * 100)}%</b><small class="sub">Lower = faster on phones and laptops</small></label><input type="range" min="0.5" max="1" step="0.05" value="${S.res}" data-res="res" aria-label="Screen resolution"></div><div class="set"><label>VR resolution · <b data-res-label="vrRes">${Math.round(S.vrRes * 100)}%</b><small class="sub">Meta Quest: 100% is the headset's normal sharpness. Lower it if VR stutters, raise it for crisper text. Applies when you enter VR</small></label><input type="range" min="0.5" max="1.2" step="0.05" value="${S.vrRes}" data-res="vrRes" aria-label="VR resolution"></div><div class="set"><label>VR draw distance · <b data-res-label="vrDist">${ft(S.vrDist)}</b><small class="sub">How far you see in VR (never more than the draw distance above)</small></label><input type="range" min="200" max="1400" step="50" value="${S.vrDist}" data-res="vrDist" aria-label="VR draw distance"></div>`;
+    return [`<div class="set"><label>Screen resolution · <b data-res-label="res">${Math.round(S.res * 100)}%</b><small class="sub">Lower = faster on phones and laptops</small></label><input type="range" min="0.5" max="1" step="0.05" value="${S.res}" data-res="res" aria-label="Screen resolution"></div>`, `<div class="set"><label>VR resolution · <b data-res-label="vrRes">${Math.round(S.vrRes * 100)}%</b><small class="sub">Meta Quest: 100% is the headset's normal sharpness. Lower it if VR stutters, raise it for crisper text. Applies when you enter VR</small></label><input type="range" min="0.5" max="1.2" step="0.05" value="${S.vrRes}" data-res="vrRes" aria-label="VR resolution"></div><div class="set"><label>VR draw distance · <b data-res-label="vrDist">${ft(S.vrDist)}</b><small class="sub">How far you see in VR (never more than the draw distance above)</small></label><input type="range" min="200" max="1400" step="50" value="${S.vrDist}" data-res="vrDist" aria-label="VR draw distance"></div>`];
   };
-  const seg = (k, label2, opts) => `<div class="set"><label>${label2}</label><div class="seg">${opts.map(([v, t2]) => `<button data-seg="${k}" data-v="${v}" class="${String(S[k]) === String(v) ? "on" : ""}">${t2}</button>`).join("")}</div></div>`;
+  const seg = (k, label2, opts, sub) => `<div class="set"><label>${label2}${sub ? `<small class="sub">${sub}</small>` : ""}</label><div class="seg">${opts.map(([v, t2]) => `<button data-seg="${k}" data-v="${v}" class="${String(S[k]) === String(v) ? "on" : ""}">${t2}</button>`).join("")}</div></div>`;
   const padRow = () => {
     try {
       pad.pick(false);
@@ -77297,14 +77453,41 @@ function renderSettings() {
     const id = pad.gp ? pad.id.replace(/\(.*?\)/g, "").trim().slice(0, 40) || "Gamepad" : "";
     return `<div class="set"><label>Controller · ${id ? `<b>${id.replace(/[<>&"]/g, "")}</b> (${pad.custom ? "your layout" : pad.std ? "recognised" : "auto-detected"})` : "none connected (press a button on it)"}</label><div class="seg"><button data-padsetup>Set up controller</button>${pad.custom ? "<button data-padreset>Reset</button>" : ""}</div></div>`;
   };
-  const fedRow = () => tog("noFed", "No Federation (no carriers, shield generators or jets · your liberated towns are kept for when you turn it back on)") + `<div class="set"><label>Federation progress · ${fed ? fed.count : 0} ${fed && fed.count === 1 ? "town" : "towns"} liberated</label><div class="seg"><button data-fedlog>Liberation Log</button><button class="danger" data-resetfed>Reset</button></div></div>`;
+  const fedRow = () => tog("noFed", "No Federation", "No carriers, shield generators or jets. Your liberated towns are kept for when you turn it back on") + `<div class="set"><label>Federation progress · ${fed ? fed.count : 0} ${fed && fed.count === 1 ? "town" : "towns"} liberated</label><div class="seg"><button data-fedlog>Liberation Log</button><button class="danger" data-resetfed>Reset</button></div></div>`;
   const layoutRow = () => {
     const n = uiLay.count();
     return `<div class="set"><label>Screen layout${n ? ` · <b>your own</b>` : ""}<small class="sub">Move and resize the buttons, minimap, speedo and the rest. Landscape and portrait are kept separately</small></label><div class="seg"><button data-uiedit>Move &amp; resize</button>${n ? '<button class="danger" data-uireset>Reset</button>' : ""}</div></div>`;
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
-    el.innerHTML = vrRow() + padRow() + tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("steerUi", "Touch steering (on-screen controls)", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]]) + layoutRow() + seg("trees", "Trees (new areas)", [["all", "Real + filled in"], ["real", "Only real mapped trees"]]) + seg("winds", "Windmills (new areas)", [["all", "Real + a few in open country"], ["real", "Only real mapped ones"], ["off", "Off"]]) + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])) + tog("mirror", "Working rear-view mirror (cockpit / VR)") + tog("hmirror", "Working bedroom mirror (the one over the dresser in your houses · off runs faster)") + tog("openRide", "Let friends hop in as passengers without asking (multiplayer)") + tog("lookRecenter", "Swipe-to-look snaps back to straight ahead (off: it stays put · double-tap to centre)") + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists (traction & stability control)") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + seg("refl", "Reflections on cars (Pretty graphics)", [["live", "Live: reflects the world"], ["static", "Static (faster)"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("bldDist", "Distant buildings", [["auto", "Unrender far ones when the frame rate dips"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + tog("perfHud", "Show performance stats (frame rate, what's taking the time, draw calls)") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style (flat screen only, not in VR)", STYLES2) + viewRow() + resRows() + tog("viewAuto", "Auto draw distance: pulls it in when the frame rate drops (great for flying)") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("autoCruise", "Auto drive holds its own speed (cruise control). Off = you control speed with gas and brake") + tog("infNitro", "Unlimited nitrous (World Drive and multiplayer)") + tog("infGas", "Unlimited gas (World Drive and multiplayer)") + tog("infHealth", "Unlimited health for all players (World Drive and multiplayer; the host's setting covers everyone)") + tog("livePlanes", "Live 747s: real Boeing 747s flying right now pass over World Drive (live flight data from airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s whenever there is no live flight data, or Live 747s is off (made-up flights you can still tag). With both 747 options off, little prop planes and biplanes fly over instead: shoot them down for +250") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points (off: teleport anywhere for free)`) + tog("police", "Police: crimes earn a wanted level (up to five stars) and cops come after you") + tog("policePenalty", "Lose 1,000 points when your car is destroyed (and 250 when you get busted)") + tog("realTrees", "Real trees from the global canopy height map (Meta / WRI): every tree where it really stands, at its real height") + tog("satGround", "Ground coloured from Sentinel-2 satellite imagery (fields, bare earth, car parks as they really are)") + seg("roofPhotos", "Real roofs: aerial photos on the map buildings' roofs (roofs only: the photos look straight down)", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]]) + `<p class="note" data-realdata>${realDataStatus()}</p>` + tog("balloons", "Balloons to pop floating around the world (off runs smoother)") + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky (live cloud cover: none when it's clear)") + tog("flyClouds", "Low clouds you can fly through (1,000 ft)") + tog("unlockAll", "Unlock all story races") + storyRow() + tog("storyMp", "Multiplayer in Story mode (friends can join your Michigan; off keeps Story solo)") + fedRow() + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
+    const C2 = {
+      sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume"),
+      controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
+      driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
+      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working bedroom mirror", "The one over the dresser in your houses. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
+      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose points for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points`, "Off: teleport anywhere for free") + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
+      mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
+    };
+    /* Enter VR stays on top whenever this device can do it: it's the one people come looking for */
+    el.innerHTML = `<style>[data-settings] .setcats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}[data-settings] .setcats button{padding:9px 13px;border-radius:11px;border:1px solid var(--line-2,rgba(255,255,255,.16));background:rgba(255,255,255,.04);font-size:var(--t-sm);font-weight:600;white-space:nowrap}[data-settings] .setcats button.on{background:var(--accent,#ff5a3c);border-color:var(--accent,#ff5a3c);color:#fff}[data-settings] h4{margin:20px 0 2px;font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--gold,#ffc531)}[data-settings] [data-setcat]>h4:first-child{margin-top:8px}[data-settings] .seg{flex-wrap:wrap}[data-settings] .set>.seg{max-width:62%;flex:none}@media(max-width:560px){[data-settings] .set:has(>.seg){flex-direction:column;align-items:stretch;gap:9px}[data-settings] .set>.seg{max-width:none}}</style>` + (xrState === "yes" ? vrRow() : "") + `<div class="setcats" role="tablist">${SET_CATS.map(([id, ic, n]) => `<button role="tab" data-cat="${id}" class="${id === setCat ? "on" : ""}" aria-selected="${id === setCat}">${ic} ${n}</button>`).join("")}</div>` + SET_CATS.map(([id]) => `<div data-setcat="${id}"${id === setCat ? "" : " hidden"}>${C2[id]}</div>`).join("") + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    el.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+      setCat = b.dataset.cat;
+      try {
+        localStorage.setItem("osm.setcat", setCat);
+      } catch {
+      }
+      Audio2.click();
+      $$("[data-settings]").forEach((e) => {
+        e.querySelectorAll("[data-cat]").forEach((q) => {
+          q.classList.toggle("on", q.dataset.cat === setCat);
+          q.setAttribute("aria-selected", String(q.dataset.cat === setCat));
+        });
+        e.querySelectorAll("[data-setcat]").forEach((q) => q.hidden = q.dataset.setcat !== setCat);
+      });
+    });
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       gfxDetect(true);
@@ -97885,64 +98068,9 @@ var phoneApi = {
   handWeapons: () => (WPN.HAND_WEAPONS || []).filter((w2) => !w2.loot).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, icon: WICON[w2.id] || "🔫", pic: WPN.iconUrl ? WPN.iconUrl(w2.id) : "", own: pack.own.includes(w2.id), coming: mailOrders.list.some((o) => o.id === w2.id) })),
   orderHand: (id) => orderToMailbox(id),
   hasMailbox: () => !!(garage && garage.hasMailbox()),
-  settings: () => [
-    { name: "Music", value: S.music ? "On" : "Off", btn: S.music ? "Turn off" : "Turn on", fn: () => {
-      S.music = !S.music;
-      Audio2.init();
-      Audio2.setMusic && Audio2.setMusic(S.music);
-      renderSettings();
-    } },
-    { name: "Units", value: S.units === "kmh" ? "km/h" : "mph", btn: "Switch", fn: () => {
-      S.units = S.units === "kmh" ? "mph" : "kmh";
-      renderSettings();
-    } },
-    { name: "Rear-view mirror", value: S.mirror !== false ? "Working" : "Off", btn: S.mirror !== false ? "Turn off" : "Turn on", fn: () => {
-      S.mirror = S.mirror === false;
-      try {
-        localStorage.setItem("osm.mirror", S.mirror ? "1" : "0");
-      } catch {
-      }
-      renderSettings();
-    } },
-    { name: "Bedroom mirror", value: S.hmirror !== false ? "Working" : "Off", btn: S.hmirror !== false ? "Turn off" : "Turn on", fn: () => {
-      S.hmirror = S.hmirror === false;
-      try {
-        localStorage.setItem("osm.hmirror", S.hmirror ? "1" : "0");
-      } catch {
-      }
-      renderSettings();
-    } },
-    { name: "Passengers", value: S.openRide ? "Hop straight in" : "Ask me first", btn: S.openRide ? "Ask first" : "Let them in", fn: () => {
-      S.openRide = !S.openRide;
-      try {
-        saveSettings();
-      } catch {
-      }
-      renderSettings();
-    } },
-    ...vr.presenting ? [
-      { name: "VR draw distance", value: S.units === "kmh" ? `${S.vrDist} m` : `${Math.round(S.vrDist * 3.281 / 10) * 10} ft`, btn: "Change", fn: () => {
-        const L = [300, 450, 600, 700, 850, 1e3, 1200, 1400];
-        S.vrDist = L[(L.findIndex((v) => v >= S.vrDist) + 1) % L.length];
-        saveRes();
-        world.setViewDist(viewCap());
-        vdEff = Math.min(S.vrDist, S.viewDist);
-        renderSettings();
-      } },
-      { name: "VR resolution", value: `${Math.round(S.vrRes * 100)}% (next time you enter VR)`, btn: "Change", fn: () => {
-        const L = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2];
-        S.vrRes = L[(L.findIndex((v) => v >= S.vrRes - 0.01) + 1) % L.length];
-        saveRes();
-        renderSettings();
-      } }
-    ] : [{ name: "Camera", value: ["Chase", "Far", "Hood", "Cockpit"][S.cam], btn: "Switch", fn: () => {
-      S.cam = (S.cam + 1) % 4;
-      renderSettings();
-    } }, { name: "All settings", value: "Graphics, sound, controls…", btn: "Open", fn: () => {
-      phoneScr && phoneScr.close();
-      openPause("settings");
-    } }]
-  ],
+  setCats: () => SET_CATS,
+  setRows: (c) => setPhone(c),
+  setRev: () => setRev,
   host: () => {
     if (mode !== "world") {
       toast("Host from World Drive");
