@@ -43242,6 +43242,9 @@ var Elevation = class {
     this.tiles = /* @__PURE__ */ new Map();
     this.nodes = /* @__PURE__ */ new Map();
     this.graded = /* @__PURE__ */ new Map();
+    this.fixed = /* @__PURE__ */ new Map();
+    this.orig = /* @__PURE__ */ new Map();
+    this.around = /* @__PURE__ */ new Map();
     this.enabled = false;
     this.h0 = 0;
     this.state = "idle";
@@ -43252,6 +43255,9 @@ var Elevation = class {
     this.tiles.clear();
     this.nodes.clear();
     this.graded.clear();
+    this.fixed.clear();
+    this.orig.clear();
+    this.around.clear();
     this.waiting = [];
     this.enabled = false;
     this.h0 = 0;
@@ -43302,6 +43308,18 @@ var Elevation = class {
           if (!ok) {
             t2.failed = true;
             t2.retryAt = performance.now() + Math.min(3e4, 2e3 * 2 ** Math.min(4, tries));
+            /* won't come after several goes: the same ground from a map three steps out will do */
+            if (tries > 2 && !t2.data) this.coarse(tx2 >> 3, ty >> 3).then((co) => {
+              if (!co || t2.data || this.tiles.get(key2) !== t2) return;
+              try {
+                t2.data = elevDecode(new Uint8ClampedArray(262144), co, (tx2 & 7) * 32, (ty & 7) * 32, 8);
+              } catch {
+              }
+              if (t2.data) {
+                t2.failed = false;
+                this.version = (this.version || 0) + 1;
+              }
+            });
           } else this.version = (this.version || 0) + 1;
           res();
           this.pump();
@@ -43455,6 +43473,8 @@ var Elevation = class {
     if (!this.enabled) return 0;
     const gr = this.graded.get(k);
     if (gr) return gr.h;
+    const fx = this.fixed.get(k);
+    if (fx !== void 0) return fx;
     const SI = this.world.seaIdx && this.world.seaIdx.groups ? this.world.seaIdx : null, nx = i * GS, nz = j * GS;
     if (SI && SI.inside(nx, nz)) {
       this.nodes.set(k, -this.h0);
@@ -43464,7 +43484,7 @@ var Elevation = class {
     const r = this.rawLL(lat, lon);
     if (r == null) {
       this.misses = (this.misses || 0) + 1;
-      return 0;
+      return this.guess(nx, nz);
     }
     let s = r * 2, n = 2;
     for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
@@ -43484,7 +43504,24 @@ var Elevation = class {
       }
     }
     this.nodes.set(k, h);
+    this.around.set(Math.floor(nx / 160) * 1e5 + Math.floor(nz / 160), h);
     return h;
+  }
+  /* no height for this spot yet: carry on level with the nearest ground there is a height for, never drop to where you started */
+  guess(x, z) {
+    const a = Math.floor(x / 160), b = Math.floor(z / 160), A = this.around;
+    let s = 0, w2 = 0;
+    for (let r = 0; r <= 14; r++) {
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : Math.max(1, 2 * r)) {
+        const h = A.get((a + i) * 1e5 + b + j);
+        if (h === void 0) continue;
+        const q = 1 / ((x - (a + i + 0.5) * 160) ** 2 + (z - (b + j + 0.5) * 160) ** 2 + 6400);
+        s += h * q;
+        w2 += q;
+      }
+      if (w2 && r > 1) break;
+    }
+    return w2 ? s / w2 : 0;
   }
   key(i, j) {
     return (i + 6e4) * 12e4 + (j + 6e4);
@@ -48507,6 +48544,11 @@ var World = class {
       console.warn("[overpass] road levels", e2);
     }
     try {
+      this.levelCity(t2, ways);
+    } catch (e2) {
+      console.warn("[overpass] ground check", e2);
+    }
+    try {
       this.gradeRoads(t2, ways);
     } catch (e2) {
       console.warn("[overpass] road slopes", e2);
@@ -48787,6 +48829,265 @@ var World = class {
     };
     this.lv.register(ways, (la, lo) => this.proj(la, lo), ok, (wy) => this.tunWay(wy.tags, "road"));
   }
+  // ---------- slices, pits and dropped squares in built-up ground ----------
+  // The height data has the odd strip or square that's suddenly far lower than the town around it. Ground is split wherever it jumps
+  // by more than any street or yard could; a patch that's cut off all round by such jumps and lies below its bigger neighbour is
+  // lifted by the height of the jump, keeping its own shape. Real hills don't count: there's always a street up them, so they're
+  // joined on, not cut off. Rivers, railway cuttings, open country and rugged ground are left exactly as they are
+  levelCity(t2, ways) {
+    const EL = this.elev;
+    if (!EL.enabled || this.mw) return 0;
+    const MG = 24, i0 = Math.round(t2.i * TILE / GS) - MG, j0 = Math.round(t2.j * TILE / GS) - MG, N = Math.round(TILE / GS) + 2 * MG + 1, H3 = new Float32Array(N * N).fill(NaN), town = new Uint8Array(N * N), wet = new Uint8Array(N * N), rail = new Uint8Array(N * N), LIM = 5;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (EL.have((i0 + a) * GS, (j0 + b) * GS)) {
+      /* always from the ground as the data has it, so it comes out the same whichever bit of map loads first */
+      const K4 = EL.key(i0 + a, j0 + b), g = EL.graded.get(K4);
+      H3[b * N + a] = EL.orig.get(K4) ?? (g ? g.nat : EL.node(i0 + a, j0 + b));
+    }
+    const mark = (M2, x, z, r) => {
+      const a0 = Math.max(0, Math.ceil((x - r) / GS) - i0), a1 = Math.min(N - 1, Math.floor((x + r) / GS) - i0), b0 = Math.max(0, Math.ceil((z - r) / GS) - j0), b1 = Math.min(N - 1, Math.floor((z + r) / GS) - j0);
+      for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) M2[b * N + a] = 1;
+    };
+    for (const wy of ways) {
+      const tg = wy.tags, g = wy.geom;
+      if (!g || g.length < 2) continue;
+      const road = GRADE_MAX[tg.highway] && !(tg.bridge && tg.bridge !== "no") && !this.tunWay(tg, "road"), track = tg.railway && !tg.highway && !/^(tram|abandoned|razed|disused|platform)$/.test(tg.railway), M2 = tg.building || road ? town : track ? rail : /^(river|canal|stream|ditch|drain)$/.test(tg.waterway || "") ? wet : null;
+      if (!M2) continue;
+      const r = tg.building ? 22 : road ? 34 : 22;
+      let p = null;
+      for (const [la, lo] of g) {
+        const q = this.proj(la, lo), l = p ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0, n = Math.max(1, Math.ceil(l / 18));
+        if (!p) mark(M2, q[0], q[1], r);
+        else for (let k = 1; k <= n; k++) mark(M2, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n, r);
+        p = q;
+      }
+    }
+    /* anything drastic here at all? (nearly always no, and then that's it) */
+    let jumps = 0, inTown = 0, pairs = 0, soft = 0;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+      const k = b * N + a;
+      for (const q of [a < N - 1 ? k + 1 : -1, b < N - 1 ? k + N : -1]) {
+        if (q < 0 || H3[k] !== H3[k] || H3[q] !== H3[q]) continue;
+        pairs++;
+        if (Math.abs(H3[k] - H3[q]) > 2.6 && town[k] && town[q]) soft++;
+        if (Math.abs(H3[k] - H3[q]) > LIM) jumps++, inTown += town[k] | town[q];
+      }
+    }
+    if (inTown < 2 && soft < 6) return 0;
+    if (jumps > pairs * 0.08) return 0;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) if (this.water.inside((i0 + a) * GS, (j0 + b) * GS)) mark(wet, (i0 + a) * GS, (j0 + b) * GS, 16);
+    const h0 = H3.slice(), moved = new Uint8Array(N * N);
+    /* patches of ground joined by slopes you could walk */
+    const id = new Int32Array(N * N).fill(-1), C2 = [], NB = (k, f) => {
+      const a = k % N;
+      if (a) f(k - 1);
+      if (a < N - 1) f(k + 1);
+      if (k >= N) f(k - N);
+      if (k < N * N - N) f(k + N);
+    };
+    for (let s = 0; s < N * N; s++) {
+      if (id[s] >= 0 || H3[s] !== H3[s]) continue;
+      const c = { n: 0, town: 0, wet: 0, rail: 0, k: [], bad: false }, Q = [s];
+      id[s] = C2.length;
+      while (Q.length) {
+        const k = Q.pop();
+        c.n++;
+        c.town += town[k];
+        c.wet += wet[k];
+        c.rail += rail[k];
+        c.k.push(k);
+        NB(k, (m) => {
+          if (id[m] >= 0 || !(Math.abs(H3[m] - H3[k]) <= LIM)) return;
+          id[m] = C2.length;
+          Q.push(m);
+        });
+      }
+      C2.push(c);
+    }
+    /* which of them have dropped: lower than the ground beside them nearly all the way round. The deepest go first and then stop
+       counting as ground, so a slot inside a dropped square doesn't hide the square */
+    /* (the thin rims halfway down the side of a drop belong with what's at the bottom of it) */
+    for (let round = 0, any = true; any && round < 8; round++) {
+      any = false;
+      for (const c of [...C2].sort((a, b) => a.n - b.n)) {
+        if (!c.n) continue;
+        const me = id[c.k[0]], dn = /* @__PURE__ */ new Map();
+        let up = 0, down = 0;
+        for (const k of c.k) NB(k, (m) => {
+          if (H3[m] !== H3[m] || id[m] === me) return;
+          if (H3[m] > H3[k]) up++;
+          else {
+            down++;
+            dn.set(id[m], (dn.get(id[m]) || 0) + 1);
+          }
+        });
+        if (up + down < c.n * 0.9 || up < (up + down) * 0.2 || down < (up + down) * 0.2) continue;
+        let to = -1, bn = 0;
+        for (const [o, n] of dn) if (n > bn) bn = n, to = o;
+        const T3 = C2[to];
+        for (const k of c.k) id[k] = to, T3.k.push(k);
+        for (const q of ["n", "town", "wet", "rail"]) T3[q] += c[q], c[q] = 0;
+        c.k = [];
+        any = true;
+      }
+    }
+    const cand = C2.filter((c) => c.n && !(c.town < c.n * 0.3 || c.wet > c.n * 0.35 || c.rail > c.n * 0.6)).sort((a, b) => a.n - b.n);
+    for (let round = 0, any = true; any && round < 12; round++) {
+      any = false;
+      for (const c of cand) {
+        if (c.bad) continue;
+        const me = id[c.k[0]], l = [], by = /* @__PURE__ */ new Set();
+        for (const k of c.k) NB(k, (m) => {
+          if (H3[m] !== H3[m] || id[m] === me || C2[id[m]].bad) return;
+          l.push(H3[m] - H3[k]);
+          by.add(id[m]);
+        });
+        if (!l.length) continue;
+        let size = 0;
+        for (const o of by) size += C2[o].n;
+        if (size <= c.n) continue;
+        l.sort((a, b) => a - b);
+        const up = l[l.length >> 1], low = l[Math.floor(l.length * 0.15)];
+        /* (a lone spike a few metres across goes the same way) */
+        if (up > LIM * 0.9 && low > 1.5 || c.n <= 6 && up < -LIM * 1.6) c.bad = any = true;
+      }
+    }
+    const bad = [];
+    for (const c of C2) if (c.bad) for (const k of c.k) bad.push(k), moved[k] = 1;
+    /* the lip of a drop, where it's only just started down, goes with it */
+    for (let it = 0, q0 = 0; it < 2; it++) {
+      const add2 = [], q1 = bad.length;
+      for (let q = q0; q < q1; q++) NB(bad[q], (k) => {
+        if (moved[k] || wet[k] || rail[k] || H3[k] !== H3[k]) return;
+        let mx = -1e9;
+        NB(k, (m) => {
+          if (!moved[m] && H3[m] === H3[m]) mx = Math.max(mx, H3[m]);
+        });
+        if (mx - H3[k] > 1.3) add2.push(k);
+      });
+      for (const k of add2) if (!moved[k]) moved[k] = 1, bad.push(k);
+      q0 = q1;
+    }
+    if (bad.length) {
+      /* lift it all at once: it keeps every natural slope it has inside, loses the jumps, and meets the good ground all round */
+      const src3 = H3.slice();
+      let s = 0, n = 0;
+      for (const k of bad) NB(k, (m) => {
+        if (!moved[m] && H3[m] === H3[m] && !wet[m]) s += H3[m], n++;
+      });
+      if (n) {
+        for (const k of bad) H3[k] = s / n;
+        for (let it = 0; it < 260; it++) {
+          let most = 0;
+          for (const k of bad) {
+            let t3 = 0, w2 = 0;
+            NB(k, (m) => {
+              if (H3[m] !== H3[m] || !moved[m] && wet[m]) return;
+              const g = moved[m] ? src3[m] - src3[k] : 0;
+              /* gentle slopes are kept whole, steep ones are more likely the side of the drop */
+              t3 += H3[m] - g * Math.max(0, Math.min(1, (3 - Math.abs(g)) / 1.6));
+              w2++;
+            });
+            if (!w2) continue;
+            const d = (t3 / w2 - H3[k]) * 1.75;
+            H3[k] += d;
+            most = Math.max(most, Math.abs(d));
+          }
+          if (most < 0.02) break;
+        }
+      } else for (const k of bad) moved[k] = 0;
+    }
+    /* narrow slots with sides just too gentle for that: in flat towns, anything under 60 m wide and over 4 m deep is filled level */
+    {
+      const R5 = 3, pass = (src2, mx) => {
+        const row = new Float32Array(N * N), out = new Float32Array(N * N), f = mx ? Math.max : Math.min;
+        for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+          let v = NaN;
+          for (let d = -R5; d <= R5; d++) {
+            const q = src2[b * N + Math.max(0, Math.min(N - 1, a + d))];
+            if (q === q) v = v === v ? f(v, q) : q;
+          }
+          row[b * N + a] = v;
+        }
+        for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+          let v = NaN;
+          for (let d = -R5; d <= R5; d++) {
+            const q = row[Math.max(0, Math.min(N - 1, b + d)) * N + a];
+            if (q === q) v = v === v ? f(v, q) : q;
+          }
+          out[b * N + a] = v;
+        }
+        return out;
+      }, full = pass(pass(H3, true), false), cut = pass(pass(H3, false), true);
+      /* where a patch was lifted, bumps and dents left along the join go too */
+      for (let k = 0; k < N * N; k++) if (moved[k] && !wet[k]) {
+        if (H3[k] - cut[k] > 1) H3[k] = cut[k];
+        else if (full[k] - H3[k] > 1) H3[k] = full[k];
+      }
+      for (let b = 8; b < N - 8; b++) for (let a = 8; a < N - 8; a++) {
+        const k = b * N + a;
+        if (!(full[k] - H3[k] > 4) || !town[k] || wet[k] || rail[k]) continue;
+        let mn = 1e9, mx = -1e9;
+        for (const [x, y] of [[-8, 0], [8, 0], [0, -8], [0, 8], [-6, -6], [6, 6], [-6, 6], [6, -6]]) {
+          const q = full[(b + y) * N + a + x];
+          mn = Math.min(mn, q);
+          mx = Math.max(mx, q);
+        }
+        if (mx - mn > 7) continue;
+        H3[k] = full[k];
+        moved[k] = 1;
+      }
+    }
+    /* soften the join, and hold what sticks out into open country back to where it was over the next 80 m */
+    const seam = [];
+    for (let b = 1; b < N - 1; b++) for (let a = 1; a < N - 1; a++) {
+      const k = b * N + a;
+      if (H3[k] === H3[k] && !wet[k] && (moved[k] !== moved[k + 1] || moved[k] !== moved[k - 1] || moved[k] !== moved[k + N] || moved[k] !== moved[k - N])) seam.push(k);
+    }
+    for (let it = 0; it < 4; it++) for (const k of seam) {
+      let s = H3[k] * 2, n = 2;
+      for (const q of [k - 1, k + 1, k - N, k + N]) if (H3[q] === H3[q] && Math.abs(H3[q] - H3[k]) < 25 && !wet[q]) s += H3[q], n++;
+      H3[k] = s / n;
+    }
+    const D = new Uint8Array(N * N).fill(99), Q2 = [];
+    for (let k = 0; k < N * N; k++) if (town[k]) D[k] = 0, Q2.push(k);
+    for (let q = 0; q < Q2.length; q++) {
+      const k = Q2[q], a = k % N;
+      if (D[k] >= 9) continue;
+      for (const m of [a ? k - 1 : -1, a < N - 1 ? k + 1 : -1, k - N, k + N]) if (m >= 0 && m < N * N && D[m] === 99) D[m] = D[k] + 1, Q2.push(m);
+    }
+    const bb = { x0: 1e18, x1: -1e18, z0: 1e18, z1: -1e18 }, touched = /* @__PURE__ */ new Set();
+    let n2 = 0;
+    for (let k = 0; k < N * N; k++) {
+      let d = H3[k] - h0[k];
+      if (!(Math.abs(d) > 0.05) || D[k] > 8) continue;
+      d *= 1 - D[k] / 9;
+      const a = k % N, i = i0 + a, j = j0 + (k - a) / N, K4 = EL.key(i, j), x = i * GS, z = j * GS;
+      const mine = Math.floor(x / TILE) === t2.i && Math.floor(z / TILE) === t2.j;
+      /* each bit of map settles its own ground; just over the edge it's only a first go, till that bit loads */
+      if (!mine && (EL.fixed.has(K4) || a < MG - 9 || a > N - MG + 8 || (k - a) / N < MG - 9 || (k - a) / N > N - MG + 8)) continue;
+      if (EL.graded.has(K4) || this.flatOrig && this.flatOrig.has(K4) || Math.abs((EL.fixed.get(K4) ?? 1e9) - h0[k] - d) < 0.02) continue;
+      EL.orig.set(K4, h0[k]);
+      EL.fixed.set(K4, h0[k] + d);
+      EL.nodes.set(K4, h0[k] + d);
+      n2++;
+      bb.x0 = Math.min(bb.x0, x);
+      bb.x1 = Math.max(bb.x1, x);
+      bb.z0 = Math.min(bb.z0, z);
+      bb.z1 = Math.max(bb.z1, z);
+      if (Math.abs(d) > 1) for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) touched.add(Math.floor((x + u * GS) / TILE) + "," + Math.floor((z + v * GS) / TILE));
+    }
+    if (!n2) return 0;
+    console.info("[overpass] ground put back up:", n2, "spots in", t2.key);
+    for (const ch of this.chunks.values()) {
+      const a = ch.i * TILE, b = ch.j * TILE;
+      if (ch.state === "ready" && !(bb.x1 + GS < a || bb.x0 - GS > a + TILE || bb.z1 + GS < b || bb.z0 - GS > b + TILE)) this.wantBuild(ch);
+    }
+    for (const k of touched) {
+      const o = this.tiles.get(k);
+      if (o && o !== t2 && o.state === "ready" && o.ways) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(k);
+    }
+    return n2;
+  }
   // ---------- roads that keep to a slope a road could have ----------
   // Roads lie on the ground, and the height data has pits, spikes and ledges in it that no real road runs through. Before a tile's
   // built, every drivable road in and around it is checked. Where one climbs or drops faster than that sort of road ever does, the
@@ -48998,6 +49299,11 @@ var World = class {
     this.disposeTile(t2);
     t2.ids = [];
     t2.cells = [];
+    try {
+      this.levelCity(t2, ways);
+    } catch (e2) {
+      console.warn("[overpass] ground check", e2);
+    }
     try {
       this.gradeRoads(t2, ways);
     } catch (e2) {
@@ -75480,7 +75786,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22o";
+var GAME_VER = "2026.12.22p";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
