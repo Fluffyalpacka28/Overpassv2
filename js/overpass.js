@@ -3290,6 +3290,456 @@ function clearSkin(carMesh, color2) {
   carMesh.userData.skinTex = null;
   carMesh.userData.skinKey = "";
 }
+/* ---------- liveries: a design, up to three colours, a race number, a name and a finish, printed on the bodywork. Every painted
+   panel is given new texture coordinates by looking at the car from the left, the right and above, so a stripe runs the length of
+   the car whatever the panels are, and writing reads the right way round on both sides ---------- */
+var LV_DESIGNS = [["none", "Plain"], ["twin", "Racing stripes"], ["offset", "Offset stripe"], ["side", "Side stripes"], ["swoosh", "Swoosh"], ["twotone", "Two-tone"], ["fade", "Fade"], ["flames", "Flames"], ["rally", "Rally blocks"], ["checker", "Checkers"], ["bolt", "Lightning"], ["camo", "Camo"], ["splat", "Paint splatter"], ["hex", "Hexagons"], ["tiger", "Tiger"], ["stars", "Stars"], ["waves", "Waves"], ["pixel", "Pixels"], ["pin", "Pinstripes"], ["galaxy", "Galaxy"]];
+var LV_FIN = [["gloss", "Gloss"], ["matte", "Matte"], ["metal", "Metallic"], ["chrome", "Chrome"], ["pearl", "Pearl"]];
+var LV_NUM = [["circle", "Circle"], ["square", "Square"], ["bare", "No plate"]];
+var LV_FONT = [["race", "Racing"], ["slab", "Slab"], ["hand", "Script"], ["block", "Block"]];
+var LV_SW = ["#ffffff", "#111214", "#d7262b", "#ff7a1a", "#ffd21f", "#36b24a", "#12b5c9", "#1f5fd6", "#7a3fd0", "#ff5fa2", "#c9a24a", "#9aa1ab"];
+function cleanLivery(v) {
+  if (!v || typeof v !== "object") return null;
+  const has = (L, x, d) => L.some((q) => q[0] === x) ? x : d, hx = (c, d) => /^#[0-9a-f]{6}$/i.test(c || "") ? String(c).toLowerCase() : d;
+  const o = { d: has(LV_DESIGNS, v.d, "none"), a: hx(v.a, "#ffffff"), b: hx(v.b, "#111214"), t: hx(v.t, "#111214"), n: String(v.n ?? "").replace(/[^0-9]/g, "").slice(0, 3), ns: has(LV_NUM, v.ns, "circle"), w: String(v.w || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, 16), f: has(LV_FONT, v.f, "race"), fin: has(LV_FIN, v.fin, "gloss") };
+  return o.d === "none" && !o.n && !o.w.trim() && o.fin === "gloss" ? null : o;
+}
+var lvFont = (f, px) => f === "slab" ? `900 ${px}px Rockwell, "Roboto Slab", Georgia, serif` : f === "hand" ? `italic 700 ${px}px "Brush Script MT", "Segoe Script", "Dancing Script", cursive` : f === "block" ? `900 ${px}px Impact, "Arial Narrow", sans-serif` : `italic 900 ${px}px "Arial Black", Arial, sans-serif`;
+function lvRnd(s) {
+  return () => {
+    s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0;
+    let t2 = Math.imul(s ^ s >>> 13, 3266489917);
+    return ((t2 ^ t2 >>> 16) >>> 0) / 4294967296;
+  };
+}
+/* one panel of the design. The front of the car is at the right-hand end; top: seen from above, else from the side */
+function lvPanel(x, W3, H3, L, base, top) {
+  const A = L.a, B2 = L.b, R5 = lvRnd(top ? 77 : 31), poly = (P, c) => {
+    x.fillStyle = c;
+    x.beginPath();
+    P.forEach(([a, b], i) => i ? x.lineTo(a * W3, b * H3) : x.moveTo(a * W3, b * H3));
+    x.closePath();
+    x.fill();
+  }, band = (y, h, c) => {
+    x.fillStyle = c;
+    x.fillRect(0, y * H3, W3, h * H3);
+  };
+  x.fillStyle = base;
+  x.fillRect(0, 0, W3, H3);
+  switch (L.d) {
+    case "twin":
+      if (top) {
+        band(0.36, 0.1, A);
+        band(0.54, 0.1, A);
+        band(0.335, 0.012, B2);
+        band(0.653, 0.012, B2);
+      } else {
+        band(0.84, 0.035, A);
+        band(0.89, 0.015, B2);
+      }
+      break;
+    case "offset":
+      if (top) {
+        band(0.2, 0.15, A);
+        band(0.375, 0.025, B2);
+      } else band(0.86, 0.03, A);
+      break;
+    case "side":
+      if (top) break;
+      band(0.6, 0.075, A);
+      band(0.69, 0.02, B2);
+      band(0.565, 0.012, B2);
+      break;
+    case "swoosh":
+      if (top) {
+        poly([[1, 0.3], [0.55, 0.44], [0.55, 0.56], [1, 0.7]], A);
+        break;
+      }
+      x.beginPath();
+      x.moveTo(W3, H3 * 0.62);
+      x.bezierCurveTo(W3 * 0.6, H3 * 0.52, W3 * 0.45, H3 * 0.98, 0, H3 * 0.46);
+      x.lineTo(0, H3 * 0.7);
+      x.bezierCurveTo(W3 * 0.42, H3 * 1.12, W3 * 0.62, H3 * 0.68, W3, H3 * 0.68);
+      x.fillStyle = A;
+      x.fill();
+      x.beginPath();
+      x.moveTo(W3, H3 * 0.7);
+      x.bezierCurveTo(W3 * 0.6, H3 * 0.7, W3 * 0.45, H3 * 1.16, 0, H3 * 0.74);
+      x.lineTo(0, H3 * 0.79);
+      x.bezierCurveTo(W3 * 0.45, H3 * 1.2, W3 * 0.6, H3 * 0.76, W3, H3 * 0.735);
+      x.fillStyle = B2;
+      x.fill();
+      break;
+    case "twotone":
+      if (top) break;
+      band(0.66, 0.34, A);
+      band(0.645, 0.018, B2);
+      break;
+    case "fade": {
+      const g = x.createLinearGradient(0, 0, W3, 0);
+      g.addColorStop(0.08, B2);
+      g.addColorStop(0.36, A);
+      g.addColorStop(0.78, base);
+      x.fillStyle = g;
+      x.fillRect(0, 0, W3, H3);
+      break;
+    }
+    case "flames": {
+      const lick = (k, c, n) => {
+        x.fillStyle = c;
+        x.beginPath();
+        x.moveTo(W3 * 1.02, -4);
+        const m = top ? 9 : 6, y0 = top ? 0 : 0.36, y1 = 1.02;
+        x.lineTo(W3 * (1 - 0.1 * k), y0 * H3);
+        for (let i = 0; i < m; i++) {
+          const a = y0 + (y1 - y0) * i / m, b = y0 + (y1 - y0) * (i + 1) / m, c2 = (a + b) / 2, l = (0.34 + ((i * 7 + n) % 5) * 0.075) * k, r = 0.13 * k;
+          x.bezierCurveTo(W3 * (1 - r), a * H3, W3 * (1 - l * 0.6), (a + 0.01) * H3, W3 * (1 - l), (c2 - 0.03) * H3);
+          x.bezierCurveTo(W3 * (1 - l * 0.55), (c2 + 0.03) * H3, W3 * (1 - r * 1.3), (b - 0.03) * H3, W3 * (1 - r * 0.8), b * H3);
+        }
+        x.lineTo(W3 * 1.02, H3 * 1.02);
+        x.closePath();
+        x.fill();
+      };
+      lick(1.25, B2, 1);
+      lick(1.05, A, 1);
+      lick(0.55, top ? B2 : base, 3);
+      break;
+    }
+    case "rally":
+      if (top) {
+        poly([[0.72, 0], [0.86, 0], [0.98, 1], [0.84, 1]], A);
+        poly([[0.88, 0], [0.92, 0], [1.04, 1], [1, 1]], B2);
+        poly([[0, 0], [0.12, 0], [0.24, 1], [0, 1]], A);
+        break;
+      }
+      poly([[0, 0], [0.26, 0], [0.4, 1], [0, 1]], A);
+      poly([[0.29, 0], [0.34, 0], [0.48, 1], [0.43, 1]], B2);
+      poly([[0.86, 0], [1, 0], [1, 1], [0.96, 1]], A);
+      break;
+    case "checker": {
+      const n = top ? 26 : 30, s = W3 / n, rows = Math.ceil(H3 / s);
+      for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) {
+        const v = (j + 0.5) * s / H3, u = (i + 0.5) / n, on = top ? u < 0.3 : v > 0.6 && v < 0.88;
+        if (on) {
+          x.fillStyle = (i + j) % 2 ? A : B2;
+          x.fillRect(i * s, j * s, s + 1, s + 1);
+        }
+      }
+      break;
+    }
+    case "bolt":
+      if (top) {
+        poly([[1, 0.38], [0.62, 0.3], [0.66, 0.47], [0.3, 0.4], [0.36, 0.55], [0, 0.5], [0.42, 0.68], [0.38, 0.55], [0.72, 0.63], [0.68, 0.48], [1, 0.6]], A);
+        break;
+      }
+      poly([[1, 0.5], [0.63, 0.56], [0.68, 0.7], [0.36, 0.62], [0.42, 0.78], [0, 0.72], [0.52, 0.94], [0.47, 0.8], [0.78, 0.86], [0.73, 0.7], [1, 0.64]], B2);
+      poly([[1, 0.53], [0.65, 0.585], [0.7, 0.72], [0.38, 0.645], [0.44, 0.795], [0.08, 0.745], [0.5, 0.905], [0.455, 0.775], [0.76, 0.84], [0.715, 0.685], [1, 0.615]], A);
+      break;
+    case "camo":
+      for (let i = 0; i < 74; i++) {
+        x.fillStyle = [A, B2, A, base][i % 4];
+        const cx = R5() * W3, cy2 = R5() * H3, r = 26 + R5() * 42;
+        x.beginPath();
+        for (let k = 0; k <= 9; k++) {
+          const a = k / 9 * 6.283, q = r * (0.55 + R5() * 0.6);
+          x.lineTo(cx + Math.cos(a) * q * 1.5, cy2 + Math.sin(a) * q * 0.75);
+        }
+        x.fill();
+      }
+      break;
+    case "splat":
+      for (let i = 0; i < 26; i++) {
+        x.fillStyle = i % 2 ? A : B2;
+        const cx = R5() * W3, cy2 = (top ? R5() : 0.4 + R5() * 0.6) * H3, r = 8 + R5() * 30;
+        x.beginPath();
+        x.arc(cx, cy2, r, 0, 7);
+        x.fill();
+        for (let k = 0; k < 12; k++) {
+          const a = R5() * 6.283, d = r * (0.9 + R5() * 1.5), q = r * (0.08 + R5() * 0.22);
+          x.beginPath();
+          x.ellipse(cx + Math.cos(a) * d, cy2 + Math.sin(a) * d, q * 2.2, q, a, 0, 7);
+          x.fill();
+        }
+      }
+      break;
+    case "hex": {
+      const r = 21;
+      for (let j = -1; j * r * 1.5 < H3 + r; j++) for (let i = -1; i * r * 1.732 < W3 + r; i++) {
+        const cx = (i + (j & 1) * 0.5) * r * 1.732, cy2 = j * r * 1.5, u = cx / W3;
+        if (R5() > 1.15 - u * 1.25) continue;
+        x.fillStyle = R5() < 0.65 ? A : B2;
+        x.beginPath();
+        for (let k = 0; k < 6; k++) x.lineTo(cx + Math.cos(k * 1.0472 + 0.5236) * r * 0.92, cy2 + Math.sin(k * 1.0472 + 0.5236) * r * 0.92);
+        x.fill();
+      }
+      break;
+    }
+    case "tiger":
+      x.fillStyle = A;
+      for (let i = 0; i < 17; i++) {
+        const cx = (i + 0.3 + R5() * 0.4) / 17 * W3, up = i % 2, l = (0.45 + R5() * 0.3) * H3, w2 = 11 + R5() * 15, y0 = up ? -4 : H3 + 4, y1 = up ? l : H3 - l, bend = (R5() - 0.3) * 60;
+        x.beginPath();
+        x.moveTo(cx - w2, y0);
+        x.quadraticCurveTo(cx + bend, (y0 + y1) / 2, cx + bend * 0.6, y1);
+        x.quadraticCurveTo(cx + bend + w2 * 1.2, (y0 + y1) / 2, cx + w2, y0);
+        x.fill();
+      }
+      if (top) band(0.47, 0.06, B2);
+      else band(0.93, 0.03, B2);
+      break;
+    case "stars":
+      for (let i = 0; i < 30; i++) {
+        const cx = R5() * W3, cy2 = R5() * H3, r = 7 + R5() * 25;
+        x.fillStyle = i % 3 ? A : B2;
+        x.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = k * 0.6283 - 1.5708, q = k % 2 ? r * 0.42 : r;
+          x.lineTo(cx + Math.cos(a) * q, cy2 + Math.sin(a) * q);
+        }
+        x.fill();
+      }
+      break;
+    case "waves":
+      for (let k = 0; k < 4; k++) {
+        x.fillStyle = [A, base, B2, A][k];
+        x.beginPath();
+        const y = (top ? 0.2 : 0.56) + k * (top ? 0.2 : 0.11);
+        x.moveTo(0, H3);
+        for (let a = 0; a <= 60; a++) x.lineTo(a / 60 * W3, (y + Math.sin(a / 60 * 14 + k * 1.1) * 0.035) * H3);
+        x.lineTo(W3, H3);
+        x.fill();
+      }
+      break;
+    case "pixel": {
+      const s = 17;
+      for (let i = 0; i * s < W3; i++) for (let j = 0; j * s < H3; j++) {
+        const q = R5();
+        if (q < 1.1 - i * s / W3 * 1.7) {
+          x.fillStyle = R5() < 0.7 ? A : B2;
+          x.fillRect(i * s, j * s, s + 1, s + 1);
+        }
+      }
+      break;
+    }
+    case "pin":
+      if (top) for (const y of [0.16, 0.19, 0.81, 0.84]) band(y, 9e-3, y === 0.19 || y === 0.81 ? B2 : A);
+      else {
+        band(0.6, 0.011, A);
+        band(0.625, 5e-3, B2);
+        x.strokeStyle = A;
+        x.lineWidth = 3;
+        x.beginPath();
+        x.moveTo(W3 * 0.98, H3 * 0.6);
+        x.bezierCurveTo(W3 * 0.9, H3 * 0.46, W3 * 0.84, H3 * 0.74, W3 * 0.78, H3 * 0.6);
+        x.stroke();
+      }
+      break;
+    case "galaxy": {
+      for (const [c, u, v, r] of [[A, 0.25, 0.6, 0.4], [B2, 0.7, 0.4, 0.45], [A, 0.95, 0.85, 0.3], [B2, 0.05, 0.2, 0.3]]) {
+        const g = x.createRadialGradient(u * W3, v * H3, 0, u * W3, v * H3, r * W3);
+        g.addColorStop(0, c + "e0");
+        g.addColorStop(1, c + "00");
+        x.fillStyle = g;
+        x.fillRect(0, 0, W3, H3);
+      }
+      x.fillStyle = "#ffffff";
+      for (let i = 0; i < 170; i++) {
+        x.globalAlpha = 0.35 + R5() * 0.65;
+        const r = R5() < 0.08 ? 2.8 : 1.2;
+        x.beginPath();
+        x.arc(R5() * W3, R5() * H3, r, 0, 7);
+        x.fill();
+      }
+      x.globalAlpha = 1;
+      break;
+    }
+  }
+}
+/* the number and the name, on top of the design. k = how much wider than tall a pixel really is on the car */
+function lvWords(x, W3, H3, L, k, top) {
+  const lum = (c) => parseInt(c.slice(1, 3), 16) * 0.3 + parseInt(c.slice(3, 5), 16) * 0.59 + parseInt(c.slice(5, 7), 16) * 0.11, plate = lum(L.t) > 140 ? "#111214" : "#ffffff";
+  const put4 = (s, u, v, h, wmax, c, edge) => {
+    x.save();
+    x.translate(u * W3, v * H3);
+    x.scale(k, 1);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    let px = h * H3;
+    x.font = lvFont(L.f, px);
+    const w2 = x.measureText(s).width, m = wmax * W3 / k;
+    if (w2 > m) x.font = lvFont(L.f, px *= m / w2);
+    if (edge) {
+      x.lineWidth = px * 0.14;
+      x.lineJoin = "round";
+      x.strokeStyle = edge;
+      x.strokeText(s, 0, px * 0.04);
+    }
+    x.fillStyle = c;
+    x.fillText(s, 0, px * 0.04);
+    x.restore();
+  };
+  const w2 = L.w.trim();
+  if (L.n) {
+    const u = top ? 0.44 : w2 ? 0.645 : 0.52, v = top ? 0.5 : w2 ? 0.66 : 0.69, r = top ? 0.2 : w2 ? 0.17 : 0.2;
+    if (L.ns !== "bare") {
+      x.save();
+      x.translate(u * W3, v * H3);
+      x.scale(k, 1);
+      x.fillStyle = plate;
+      x.beginPath();
+      if (L.ns === "circle") x.arc(0, 0, r * H3, 0, 7);
+      else x.roundRect(-r * H3 * 1.15, -r * H3 * 0.9, r * H3 * 2.3, r * H3 * 1.8, r * H3 * 0.2);
+      x.fill();
+      x.lineWidth = r * H3 * 0.1;
+      x.strokeStyle = L.t;
+      x.stroke();
+      x.restore();
+    }
+    put4(L.n, u, v, r * (L.n.length > 2 ? 0.95 : 1.35), r * H3 * k * (L.ns === "square" ? 2 : 1.6) / W3, L.t, L.ns === "bare" ? plate : null);
+  }
+  if (w2 && !top) put4(w2, L.n ? 0.415 : 0.5, L.n ? 0.67 : 0.71, 0.17, L.n ? 0.29 : 0.4, L.t, plate);
+}
+var LV_S = 1024;
+function liveryCanvas(L, base, len = 4.6, hgt = 1.3, wid = 1.95) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), P = LV_S / 3;
+  c.width = c.height = LV_S;
+  const mk = (i, flip, real, top) => {
+    x.save();
+    x.beginPath();
+    x.rect(0, i * P, LV_S, P);
+    x.clip();
+    x.translate(0, i * P);
+    x.save();
+    if (flip) {
+      x.translate(LV_S, 0);
+      x.scale(-1, 1);
+    }
+    lvPanel(x, LV_S, P, L, base, top);
+    x.restore();
+    lvWords(x, LV_S, P, L, LV_S / len / (P / real), top);
+    x.restore();
+  };
+  mk(0, false, wid, true);
+  mk(1, false, hgt, false);
+  mk(2, true, hgt, false);
+  return c;
+}
+/* new coordinates for one painted mesh. bb is the painted bodywork's box in the car's own space, to = this mesh into that space */
+function liveryUv(geo4, to, bb) {
+  const g = geo4.index ? geo4.toNonIndexed() : geo4.clone(), P = g.attributes.position, n = P.count, U3 = new Float32Array(n * 2), e = to.elements, L = bb.x1, V2 = [];
+  const X = (i) => {
+    const a = P.getX(i), b = P.getY(i), c = P.getZ(i);
+    return [e[0] * a + e[4] * b + e[8] * c + e[12], e[1] * a + e[5] * b + e[9] * c + e[13], e[2] * a + e[6] * b + e[10] * c + e[14]];
+  }, cl = (v) => Math.max(4e-3, Math.min(0.996, v));
+  for (let i = 0; i < n; i += 3) {
+    const a = X(i), b = X(i + 1), c = X(i + 2), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    const mx = (a[0] + b[0] + c[0]) / 3, side = Math.abs(nx) > 0.62 || Math.abs(ny) < 0.5 && Math.abs(nx) >= Math.abs(nz), left = Math.abs(nx) > 0.05 ? nx > 0 : mx > 0;
+    [a, b, c].forEach((q, k) => {
+      const fz = (q[2] - bb.z0) / (bb.z1 - bb.z0), fx = (q[0] - bb.x0) / (bb.x1 - bb.x0), fy = (bb.y1 - q[1]) / (bb.y1 - bb.y0);
+      let u, v, row;
+      if (side) {
+        /* seen from the car's left (+x) the front is on the left of the picture; from its right, on the right */
+        u = left ? 1 - fz : fz;
+        v = fy;
+        row = left ? 2 : 1;
+      } else {
+        u = Math.abs(ny) < 0.5 ? nz > 0 ? 0.99 : 0.01 : fz;
+        v = 1 - fx;
+        row = 0;
+      }
+      U3[(i + k) * 2] = cl(u);
+      U3[(i + k) * 2 + 1] = 1 - (row + cl(v)) / 3;
+    });
+  }
+  g.setAttribute("uv", new THREE9.BufferAttribute(U3, 2));
+  return g;
+}
+function liveryMeshes(mesh) {
+  const p = mesh.userData.paint, out = [];
+  mesh.traverse((o) => {
+    if (o.isMesh && o.material === p && o.geometry && o.geometry.attributes.position) out.push(o);
+  });
+  return out;
+}
+function applyLivery(mesh, L, base, key2) {
+  const ud = mesh.userData, p = ud.paint;
+  if (!p) return;
+  const list = liveryMeshes(mesh);
+  if (list.some((o) => !o.userData.lvGeo)) {
+    mesh.updateWorldMatrix(true, true);
+    const inv = new THREE9.Matrix4().copy(mesh.matrixWorld).invert(), T3 = [], bb = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }, v = new THREE9.Vector3();
+    for (const o of list) {
+      const m = new THREE9.Matrix4().multiplyMatrices(inv, o.matrixWorld), g = o.userData.lvGeo || o.geometry, P = g.attributes.position;
+      T3.push([o, m, g]);
+      for (let i = 0; i < P.count; i++) {
+        v.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m);
+        bb.x0 = Math.min(bb.x0, v.x);
+        bb.x1 = Math.max(bb.x1, v.x);
+        bb.y0 = Math.min(bb.y0, v.y);
+        bb.y1 = Math.max(bb.y1, v.y);
+        bb.z0 = Math.min(bb.z0, v.z);
+        bb.z1 = Math.max(bb.z1, v.z);
+      }
+    }
+    const mid = Math.max(-bb.x0, bb.x1);
+    bb.x0 = -mid;
+    bb.x1 = mid;
+    ud.lvBox = bb;
+    for (const [o, m, g] of T3) {
+      const q = liveryUv(g, m, bb);
+      if (o.userData.lvGeo) o.geometry.dispose();
+      else o.userData.lvGeo = g;
+      o.geometry = q;
+    }
+  }
+  const bb = ud.lvBox, t2 = new THREE9.CanvasTexture(liveryCanvas(L, base, bb.z1 - bb.z0, bb.y1 - bb.y0, bb.x1 - bb.x0));
+  t2.colorSpace = THREE9.SRGBColorSpace;
+  t2.anisotropy = 8;
+  if (ud.lvTex) ud.lvTex.dispose();
+  ud.lvTex = t2;
+  if (!ud.lvWas) ud.lvWas = { r: p.roughness, m: p.metalness, c: p.clearcoat, i: p.iridescence || 0, cr: p.clearcoatRoughness };
+  const F3 = { gloss: [0.3, 0.3, 1, 0.05, 0], matte: [0.88, 0.05, 0, 0.5, 0], metal: [0.32, 0.82, 1, 0.08, 0], chrome: [0.06, 1, 1, 0.02, 0], pearl: [0.25, 0.4, 1, 0.04, 1] }[L.fin];
+  p.roughness = F3[0];
+  p.metalness = F3[1];
+  p.clearcoat = F3[2];
+  p.clearcoatRoughness = F3[3];
+  p.iridescence = F3[4];
+  p.map = t2;
+  p.color.set("#ffffff");
+  p.needsUpdate = true;
+  ud.baseColor = base;
+  ud.livKey = key2;
+}
+function clearLivery(mesh, color2) {
+  const ud = mesh.userData, p = ud.paint;
+  if (!ud.livKey || !p) return;
+  mesh.traverse((o) => {
+    if (o.isMesh && o.userData.lvGeo) {
+      o.geometry.dispose();
+      o.geometry = o.userData.lvGeo;
+      o.userData.lvGeo = null;
+    }
+  });
+  if (ud.lvWas) {
+    p.roughness = ud.lvWas.r;
+    p.metalness = ud.lvWas.m;
+    p.clearcoat = ud.lvWas.c;
+    p.clearcoatRoughness = ud.lvWas.cr;
+    p.iridescence = ud.lvWas.i;
+    ud.lvWas = null;
+  }
+  p.map = null;
+  p.color.set(color2 || ud.baseColor || "#ff5a3c");
+  p.needsUpdate = true;
+  if (ud.lvTex) ud.lvTex.dispose();
+  ud.lvTex = null;
+  ud.livKey = "";
+}
 function imageToSkin(file, size = 512) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -4570,7 +5020,7 @@ function defaultDriver(build3 = "m") {
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...v.hide ? { hide: 1 } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.hide ? { hide: 1 } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
 var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
 /* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
@@ -60065,9 +60515,27 @@ var PhoneWeb = class {
       sec("FOOD & DRINK · FROM WICDONALD'S", "food", "#fde3d6");
       sec("SNACKS & SMOKES", "snacks", "#fde3d6");
       sec("DRINKS TO GO", "drinks", "#f6e2c4");
-      sec("CLOTHES · FROM KC LENNY'S (+5%)", "cl_kcl", "#f3dede");
-      sec("CLOTHES · FROM MALL MART (+5%)", "cl_mm", "#dbe8f7");
-      if (BG.items.some((m) => m.cat === "cl_kcl")) B2.push(this.bP(BG.mailbox ? "👕 Clothes come to your mailbox: collect them and carry the bag inside to your closet to put them away." : "👕 Clothes need a house with a mailbox to be delivered to.", S2, 18));
+      sec("CAMPING · FROM MALL MART (+5%)", "camp", "#d9efd2");
+      B2.push(this.bP("⛺ Camping gear goes into the Camping app on your phone. Pick your tent and lantern colors there.", S2, 18));
+      /* every piece of clothing from both shops: pick a department, or it'd be a very long page */
+      const CL = BG.items.filter((m) => m.slot), dept = this.clDept;
+      B2.push(this.bH("CLOTHES & MASKS (+5%)", S2, 28), this.bP(`Everything KC Lenny's and Mall Mart sell: ${CL.length} pieces, shop price plus 5%. Tap a department.`, S2, 18));
+      const DI = { top: "👕", outer: "🧥", bottom: "👖", hat: "🧢", mask: "🎭", eyes: "🕶️", acc: "🧣", shoes: "👟" };
+      B2.push(this.bTiles((BG.slots || []).map(([k, n]) => {
+        const L = CL.filter((m) => m.slot === k);
+        return { icon: DI[k] || "👕", col: dept === k ? S2.acc : "#dbe3ee", name: n, sub: dept === k ? "Tap to close" : `${L.length} · from $${Math.min(...L.map((m) => m.price))}`, fn: () => {
+          this.clDept = dept === k ? "" : k;
+          this.os.dirty = true;
+        } };
+      }), S2, 2, 150));
+      if (dept) {
+        B2.push(this.bH(((BG.slots || []).find((q) => q[0] === dept) || ["", ""])[1].toUpperCase(), S2, 26));
+        for (const m of CL.filter((q) => q.slot === dept)) {
+          const k = "b:" + m.id, c = isConf(k);
+          card(m.icon, m.cat === "cl_mm" ? "#dbe8f7" : "#f3dede", m.name, m.desc, m.own ? "You've got this ✓" : c ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, m.own ? "#efe6dc" : c ? "#ffb02e" : S2.acc, m.own ? S2.ink : c ? "#1a1408" : "#fff", m.own ? () => this.toast("It's yours already: wear it from your closet") : buyFn(k, () => A.bungleBuy ? A.bungleBuy(m.id) : ""));
+        }
+      }
+      B2.push(this.bP(BG.mailbox ? "Clothes come to your mailbox: collect them and carry the bag inside to your closet to put them away." : "No house yet? Clothes come straight to your shopping bags. Put them away at a closet when you have one.", S2, 18));
       const CS3 = A.cases ? A.cases() : [];
       if (CS3.length) {
         const cost = A.caseCost ? A.caseCost() : 30;
@@ -60848,9 +61316,10 @@ var APPS = [
   ["maps", "Maps"],
   ["radio", "Radio"],
   ["stash", "Stash"],
-  ["jobs", "Fish4Jobs"]
+  ["jobs", "Fish4Jobs"],
+  ["camp", "Camping"]
 ];
-var APP_EMOJI = { jobs: "🎣" };
+var APP_EMOJI = { jobs: "🎣", camp: "⛺" };
 var WALLS2 = ["wall1.jpg", "wall2.jpg", "wall3.jpg"];
 var QUICK = ["On my way!", "Race me!", "Nice one!", "GG", "Help!", "Where are you?"];
 var FONT2 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -61056,7 +61525,7 @@ var PhoneOS = class {
     }
     this.drawT -= dt;
     if (this.app === "jobs" && this.fj && (this.fj.st === "cast" || this.fj.st === "reel" || this.fj.st === "fight")) this.dirty = true;
-    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
+    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" || this.app === "camp" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
       this.dirty = true;
@@ -61298,10 +61767,10 @@ var PhoneOS = class {
       g.fill();
       if (im.complete && im.naturalWidth) g.drawImage(im, cx - 48, y + 8, 96, 96);
       else if (APP_EMOJI[k]) {
-        if (k === "jobs") {
+        if (k === "jobs" || k === "camp") {
           const gr = g.createLinearGradient(0, y, 0, y + 112);
-          gr.addColorStop(0, "#2bb5e8");
-          gr.addColorStop(1, "#0b5fa5");
+          gr.addColorStop(0, k === "camp" ? "#7ccf6a" : "#2bb5e8");
+          gr.addColorStop(1, k === "camp" ? "#1f6a3a" : "#0b5fa5");
           this.rr(cx - 56, y, 112, 112, 28);
           g.fillStyle = gr;
           g.fill();
@@ -62205,6 +62674,82 @@ var PhoneOS = class {
     this.wrap("Buyers pay far more than the police, but someone may be watching. The police pay less, and they clear your wanted level.", 30, y + 22, 480, 19, "rgba(255,255,255,.55)", 1.3, 3);
   }
   /* Fish4Jobs: cast your line, a job bites, reel it in; take it or throw it back and cast again */
+  /* Camping: your gear, the colours, setting up, and your saved camps */
+  app_camp() {
+    const A = this.api, C2 = A.camp ? A.camp() : null;
+    this.header("Camping");
+    if (!C2) return;
+    const g = this.g, do2 = (op, a) => () => {
+      const m = A.campOp ? A.campOp(op, a) : "";
+      if (m) this.cpMsg = { s: m, t: performance.now() };
+      this.dirty = true;
+    };
+    let y = 150;
+    const msg = this.cpMsg && performance.now() - this.cpMsg.t < 5e3 ? this.cpMsg.s : "";
+    this.card(20, y, 500, 128, 0.7);
+    if (msg) this.wrap(msg, 44, y + 42, 452, 23, "#ffd28a", 1.25, 3);
+    else if (C2.here) {
+      this.txt("⛺ You're at camp", 44, y + 44, 27, "#8fe3b0", 450, "left", 800);
+      this.txt(C2.here.n, 44, y + 78, 22, "#fff", 450, "left", 600);
+      this.txt("This spot is saved.", 44, y + 108, 19, "rgba(255,255,255,.65)", 450, "left", 500);
+    } else this.wrap(C2.tents.length ? C2.foot ? "Find a patch of grass off the road and set up. The spot is saved, so you can get off and start from it next time." : "Get out of the car somewhere nice, then set up camp." : "You need a tent. They sell them at Mall Mart, and on Bungle in the Browser app.", 44, y + 42, 452, 22, "#fff", 1.25, 3);
+    y += 142;
+    if (C2.here) {
+      this.btn(20, y, 300, 66, "🚪 Save and get off", do2("off"), "#2f9e6a", 25);
+      const cf = this.cpDel === C2.here.id && performance.now() - this.cpDelT < 4e3;
+      this.btn(334, y, 186, 66, cf ? "Sure?" : "🎒 Pack up", () => {
+        if (cf) return do2("pack", C2.here.id)();
+        this.cpDel = C2.here.id;
+        this.cpDelT = performance.now();
+        this.dirty = true;
+      }, "#8a4a3a", 24);
+    } else this.btn(20, y, 500, 66, "⛺ Set up camp here", do2("up"), "#2f9e6a", 27, C2.tents.length > 0 && C2.foot);
+    y += 82;
+    const sw = (k, L, cur, name) => {
+      this.txt(name, 30, y + 20, 21, "rgba(255,255,255,.8)", 300, "left", 700);
+      const n = L.length, st = 480 / n;
+      L.forEach(([c], i) => {
+        const cx = 30 + st * (i + 0.5), cy2 = y + 52;
+        g.beginPath();
+        g.arc(cx, cy2, Math.min(18, st / 2 - 2), 0, 6.283);
+        g.fillStyle = c;
+        g.fill();
+        g.lineWidth = c === cur ? 5 : 2;
+        g.strokeStyle = c === cur ? "#5ee0ff" : "rgba(255,255,255,.45)";
+        g.stroke();
+        this.hit(cx - st / 2, cy2 - 26, st, 52, do2(k, c));
+      });
+      y += 82;
+    };
+    if (C2.tents.length > 1) {
+      C2.tents.forEach((t2, i) => this.btn(20 + i * 255, y, 245, 48, t2 === "cg_ridge" ? "Ridge tent" : "Dome tent", do2("tent", t2), t2 === C2.tent ? "#3d7bff" : "#3a4250", 21));
+      y += 60;
+    }
+    sw("tc", C2.tcs, C2.tc, "Tent color");
+    sw("lc", C2.lcs, C2.lc, "Lantern light");
+    this.txt("Your gear", 30, y + 20, 21, "rgba(255,255,255,.8)", 300, "left", 700);
+    C2.gear.forEach((q, i) => {
+      const x = 20 + i * 72;
+      this.rr(x, y + 32, 66, 66, 16);
+      g.fillStyle = q.own ? "rgba(90,200,140,.35)" : "rgba(255,255,255,.1)";
+      g.fill();
+      g.globalAlpha = q.own ? 1 : 0.35;
+      this.txt(q.ic, x + 33, y + 78, 34, "#fff", 66, "center", 400);
+      g.globalAlpha = 1;
+    });
+    y += 112;
+    if (C2.sites.length) {
+      this.txt("Your camps · start from any in World Drive", 30, y + 18, 20, "rgba(255,255,255,.7)", 490, "left", 600);
+      y += 30;
+      for (const s of C2.sites.slice(0, Math.max(1, Math.floor((1020 - y) / 60)))) {
+        this.card(20, y, 500, 54, 0.55);
+        this.txt("⛺ " + s.n, 36, y + 35, 21, "#fff", 290, "left", 700);
+        this.txt(s.d, 402, y + 35, 18, "rgba(255,255,255,.65)", 90, "right", 600);
+        this.btn(412, y + 6, 100, 42, "GPS", do2("gps", s.id), "#3a6fc4", 20);
+        y += 60;
+      }
+    }
+  }
   app_jobs() {
     const A = this.api, g = this.g, J = A.jobNow ? A.jobNow() : null;
     this.header("Fish4Jobs");
@@ -71121,7 +71666,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22g";
+var GAME_VER = "2026.12.22h";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -75119,7 +75664,7 @@ var myDriver = (() => {
 delete myDriver.look.seat;
 delete myDriver.look.pseat;
 delete myDriver.look.hide;
-var driverNet = () => ({ ...myDriver.look, ...watchNet() ? { watch: watchNet() } : {}, seat: myDriver.seat, pseat: myDriver.pseat, ...myDriver.on ? {} : { hide: 1 }, ...petNet() ? { pet: petNet() } : {} });
+var driverNet = () => ({ ...myDriver.look, ...watchNet() ? { watch: watchNet() } : {}, seat: myDriver.seat, pseat: myDriver.pseat, ...liveryNow() ? { lv: liveryNow() } : {}, ...myDriver.on ? {} : { hide: 1 }, ...petNet() ? { pet: petNet() } : {} });
 var drvSeatT = 0;
 var saveDriver = (quiet) => {
   try {
@@ -75210,7 +75755,7 @@ function syncDriver(mesh, model2, look) {
   const ud = mesh.userData, base = String(model2 || "").split("+")[0], cfg = cockpitFor(base);
   let sig = "";
   if (look && !look.hide && cfg && !NO_DRIVER.has(base)) {
-    const { seat, pseat, pet, watch, ...rest } = look;
+    const { seat, pseat, pet, watch, lv, ...rest } = look;
     sig = base + JSON.stringify(rest);
   }
   if (ud.drvSig !== sig || ud.drv && ud.drv.g.parent !== mesh) {
@@ -76884,6 +77429,191 @@ drvFile.addEventListener("change", async (e) => {
     toast(ext === "gltf" ? "Could not read that file. GLTF files need their textures embedded, so a single .glb usually works better." : "Could not read that model: " + (err && err.message || err), 4500);
   }
 });
+/* ---------- your livery: the design panel in the garage. Kept with your look, so friends see it ---------- */
+var LIVERY_KEY = "osm.livery.v1";
+var myLivery = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LIVERY_KEY) || "null") || {};
+    return { d: "none", a: "#ffffff", b: "#111214", t: "#111214", n: "", ns: "circle", w: "", f: "race", fin: "gloss", ...cleanLivery(v.cur || v) || {}, saved: (Array.isArray(v.saved) ? v.saved : []).map(cleanLivery).filter(Boolean).slice(0, 6) };
+  } catch {
+    return { d: "none", a: "#ffffff", b: "#111214", t: "#111214", n: "", ns: "circle", w: "", f: "race", fin: "gloss", saved: [] };
+  }
+})();
+function liveryNow() {
+  return cleanLivery(myLivery);
+}
+function liverySave() {
+  const { saved, ...cur } = myLivery;
+  try {
+    localStorage.setItem(LIVERY_KEY, JSON.stringify({ cur, saved }));
+  } catch {
+  }
+  myLivery.memo = null;
+  saveDriver(true);
+}
+setTimeout(() => {
+  try {
+    if (liveryNow()) net.setDriver(driverNet());
+  } catch {
+  }
+}, 0);
+function liveryHtml() {
+  if (!myLivery) return "";
+  const L = myLivery, sw = (k, name) => `<h5 class="orn-h">${name}</h5><div class="swatches dsw">${LV_SW.map((c) => `<button class="swatch ${c === L[k] ? "on" : ""}" data-lv="${k}:${c}" aria-label="colour ${c}"><i style="background:${c}"></i></button>`).join("")}<label class="swatch ${LV_SW.includes(L[k]) ? "" : "on"}" title="Any color" style="position:relative;overflow:hidden"><i style="background:conic-gradient(red,#ff0,#0c0,#0cf,#00f,#f0f,red)"></i><input type="color" value="${L[k]}" data-lv-in="${k}" aria-label="${name}: any color" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label></div>`, seg = (k, list) => `<div class="dseg">${list.map(([id, n]) => `<button class="${id === L[k] ? "on" : ""}" data-lv="${k}:${id}">${n}</button>`).join("")}</div>`;
+  const on = !!liveryNow();
+  return `<div class="gsec" data-lv-sec><h4>Livery <small>${on ? "on your car" : "none"}</small></h4>
+    <canvas data-lv-prev width="600" height="300" style="width:100%;height:auto;border-radius:12px;background:#49546a"></canvas>
+    <h5 class="orn-h">Design</h5><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px">${LV_DESIGNS.map(([id, n]) => `<button class="ghost sm" data-lv="d:${id}" aria-pressed="${id === L.d}" style="padding:5px;display:flex;flex-direction:column;gap:4px;align-items:stretch;border-color:${id === L.d ? "var(--accent,#ff5a3c)" : "transparent"};border-width:2px;border-style:solid"><canvas data-lv-th="${id}" width="112" height="48" style="width:100%;border-radius:6px"></canvas><span style="font-size:11px">${n}</span></button>`).join("")}</div>
+    ${L.d !== "none" ? sw("a", "Design color") + sw("b", "Second color") : ""}
+    <p class="note">The color underneath is the one picked in Paint.</p>
+    <h5 class="orn-h">Finish</h5>${seg("fin", LV_FIN)}
+    <h5 class="orn-h">Race number</h5><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="field" style="width:90px;margin:0"><input data-lv-txt="n" inputmode="numeric" maxlength="3" placeholder="None" value="${escapeHtml(L.n)}" aria-label="Race number"></label>${seg("ns", LV_NUM)}</div>
+    <h5 class="orn-h">Name or slogan</h5><label class="field" style="margin:0 0 8px"><input data-lv-txt="w" maxlength="16" placeholder="Up to 16 letters" value="${escapeHtml(L.w)}" autocomplete="off" aria-label="Name or slogan"></label>
+    ${L.n || L.w ? sw("t", "Lettering color") + `<h5 class="orn-h">Lettering</h5>` + seg("f", LV_FONT) : ""}
+    <div class="av-actions"><button class="ghost sm" data-lv-rand>🎲 Surprise me</button><button class="ghost sm" data-lv-save ${on && L.saved.length < 6 ? "" : "disabled"}>Save this one</button>${on ? '<button class="ghost sm" data-lv-off>Take it off</button>' : ""}</div>
+    ${L.saved.length ? `<h5 class="orn-h">Saved liveries</h5><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">${L.saved.map((s, i) => `<div style="display:flex;flex-direction:column;gap:4px"><canvas data-lv-sv="${i}" width="112" height="48" style="width:100%;border-radius:6px"></canvas><div class="av-actions" style="margin:0"><button class="ghost sm" data-lv-use="${i}">Use</button><button class="ghost sm" data-lv-del="${i}" aria-label="Delete">✕</button></div></div>`).join("")}</div>` : ""}
+    <p class="note">${looks.skin && on ? "Your livery is showing instead of your picture paint job: take the livery off to see the picture again. " : ""}${looks.glb ? "Your own 3D model keeps its own colors, so the livery shows on the built-in cars. " : ""}Friends see your livery in multiplayer.</p></div>
+    `;
+}
+/* the side of a car cut out of the design, for the little pictures */
+function liveryThumb(cv, L, base, big) {
+  const x = cv.getContext("2d"), W3 = cv.width, H3 = cv.height, c = liveryCanvas(cleanLivery(L) || { ...L, d: "none", n: "", w: "" }, base, 4.6, 1.3, 1.95), P = LV_S / 3;
+  x.clearRect(0, 0, W3, H3);
+  if (!big) {
+    x.drawImage(c, 0, P + P * 0.35, LV_S, P * 0.65, 0, 0, W3, H3);
+    return;
+  }
+  const car = (y, h) => {
+    const X = (u) => W3 * (0.05 + u * 0.9), Y = (v) => y + v * h;
+    x.save();
+    x.beginPath();
+    x.moveTo(X(0), Y(0.72));
+    x.lineTo(X(5e-3), Y(0.42));
+    x.quadraticCurveTo(X(0.08), Y(0.36), X(0.2), Y(0.34));
+    x.quadraticCurveTo(X(0.3), Y(0.02), X(0.42), Y(0));
+    x.lineTo(X(0.55), Y(0));
+    x.quadraticCurveTo(X(0.64), Y(0.04), X(0.74), Y(0.38));
+    x.quadraticCurveTo(X(0.94), Y(0.42), X(0.99), Y(0.58));
+    x.lineTo(X(1), Y(0.84));
+    x.lineTo(X(0.92), Y(0.9));
+    x.arc(X(0.81), Y(0.88), W3 * 0.074, 0.05, Math.PI - 0.05, true);
+    x.lineTo(X(0.28), Y(0.92));
+    x.arc(X(0.185), Y(0.88), W3 * 0.074, 0.05, Math.PI - 0.05, true);
+    x.lineTo(X(0.02), Y(0.88));
+    x.closePath();
+    x.clip();
+    x.drawImage(c, 0, P, LV_S, P, X(0), y, W3 * 0.9, h);
+    x.fillStyle = "rgba(255,255,255,.12)";
+    x.fillRect(0, Y(0.38), W3, h * 0.05);
+    x.restore();
+    x.fillStyle = "#18222e";
+    x.beginPath();
+    x.moveTo(X(0.27), Y(0.35));
+    x.quadraticCurveTo(X(0.33), Y(0.09), X(0.42), Y(0.07));
+    x.lineTo(X(0.47), Y(0.07));
+    x.lineTo(X(0.47), Y(0.37));
+    x.closePath();
+    x.moveTo(X(0.49), Y(0.07));
+    x.lineTo(X(0.55), Y(0.07));
+    x.quadraticCurveTo(X(0.62), Y(0.12), X(0.69), Y(0.38));
+    x.lineTo(X(0.49), Y(0.37));
+    x.closePath();
+    x.fill();
+    for (const u of [0.185, 0.81]) {
+      x.fillStyle = "#0d0f13";
+      x.beginPath();
+      x.arc(X(u), Y(0.88), W3 * 0.063, 0, 7);
+      x.fill();
+      x.fillStyle = "#aab2bd";
+      x.beginPath();
+      x.arc(X(u), Y(0.88), W3 * 0.036, 0, 7);
+      x.fill();
+    }
+  };
+  car(8, H3 * 0.6);
+  x.save();
+  x.beginPath();
+  x.roundRect(W3 * 0.2, H3 * 0.76, W3 * 0.6, H3 * 0.21, 22);
+  x.clip();
+  x.drawImage(c, 0, 0, LV_S, P, W3 * 0.2, H3 * 0.76, W3 * 0.6, H3 * 0.21);
+  x.fillStyle = "rgba(20,30,42,.88)";
+  x.fillRect(W3 * 0.545, H3 * 0.785, W3 * 0.05, H3 * 0.16);
+  x.fillRect(W3 * 0.3, H3 * 0.79, W3 * 0.028, H3 * 0.15);
+  x.restore();
+}
+function bindLivery(el) {
+  const sec = el.querySelector("[data-lv-sec]");
+  if (!sec) return;
+  const base = PAINTS[S.paint].color, L = myLivery, done = (redraw = true) => {
+    liverySave();
+    Audio2.click();
+    if (redraw) renderGarage();
+  }, prev = () => {
+    const c = sec.querySelector("[data-lv-prev]");
+    if (c) liveryThumb(c, myLivery, base, true);
+  };
+  prev();
+  sec.querySelectorAll("[data-lv-th]").forEach((c) => liveryThumb(c, { ...L, d: c.dataset.lvTh, n: "", w: "", fin: "matte" }, base));
+  sec.querySelectorAll("[data-lv-sv]").forEach((c) => liveryThumb(c, L.saved[+c.dataset.lvSv], base));
+  sec.querySelectorAll("[data-lv]").forEach((b) => b.onclick = () => {
+    const i = b.dataset.lv.indexOf(":");
+    L[b.dataset.lv.slice(0, i)] = b.dataset.lv.slice(i + 1);
+    done();
+  });
+  sec.querySelectorAll("[data-lv-in]").forEach((i) => {
+    i.oninput = () => {
+      L[i.dataset.lvIn] = i.value;
+      prev();
+    };
+    i.onchange = () => {
+      L[i.dataset.lvIn] = i.value;
+      done();
+    };
+  });
+  sec.querySelectorAll("[data-lv-txt]").forEach((i) => {
+    i.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") i.blur();
+    });
+    i.oninput = () => {
+      const k = i.dataset.lvTxt;
+      L[k] = k === "n" ? i.value.replace(/[^0-9]/g, "").slice(0, 3) : i.value.slice(0, 16);
+      if (k === "n" && i.value !== L.n) i.value = L.n;
+      prev();
+    };
+    i.onchange = () => done();
+  });
+  const on = (q, f) => sec.querySelectorAll(q).forEach((b) => b.onclick = () => f(b));
+  on("[data-lv-rand]", () => {
+    const p = (a) => a[Math.random() * a.length | 0];
+    L.d = p(LV_DESIGNS.slice(1))[0];
+    L.a = p(LV_SW);
+    do L.b = p(LV_SW);
+    while (L.b === L.a);
+    L.n = String(1 + Math.floor(Math.random() * 99));
+    L.ns = p(LV_NUM)[0];
+    L.f = p(LV_FONT)[0];
+    L.fin = p(LV_FIN)[0];
+    done();
+  });
+  on("[data-lv-off]", () => {
+    Object.assign(L, { d: "none", n: "", w: "", fin: "gloss" });
+    done();
+  });
+  on("[data-lv-save]", () => {
+    const c = liveryNow();
+    if (c && L.saved.length < 6) L.saved.push(c);
+    done();
+  });
+  on("[data-lv-use]", (b) => {
+    Object.assign(L, L.saved[+b.dataset.lvUse]);
+    done();
+  });
+  on("[data-lv-del]", (b) => {
+    L.saved.splice(+b.dataset.lvDel, 1);
+    done();
+  });
+}
 BS("24 custom cockpit interiors");
 var INT_KEY = "osm.interior.v1";
 var INT_COLORS = ["#ffffff", "#111215", "#2a2b30", "#55575e", "#9a9da5", "#e9e6df", "#c9b38c", "#7a4a2a", "#3b2218", "#8e1b1b", "#d6402f", "#e07a1f", "#e8c02a", "#2f8a4c", "#1f5f9e", "#3a2f8a", "#b04fa8", "#0e6b6b"];
@@ -77158,7 +77888,7 @@ function interiorHtml() {
   const v = intSlotV(intSlot), nat = INT_NATURAL.has(v.f);
   const tabs = `<div class="dseg">${INT_SLOTS.map(([k, n]) => `<button class="${k === intSlot ? "on" : ""}" data-int-slot="${k}">${n}</button>`).join("")}</div>`;
   const fins = `<div class="int-fins">${INT_FINISHES.map(([id, n]) => `<button class="int-fin ${v.f === id ? "on" : ""}" data-int-fin="${id}"><i style="${id === "car" || id === "plain" || id === "pic" ? `background:${id === "plain" ? v.c : id === "pic" && v.h && intPics.get(v.h) ? `url(${intPics.get(v.h)}) center/cover` : "repeating-linear-gradient(45deg,#2a2b30 0 6px,#34363c 6px 12px)"}` : `background:url(${finishThumb(id)}) center/cover`}">${id === "pic" && !(v.h && intPics.get(v.h)) ? "+" : id === "car" ? "↺" : ""}</i><span>${n}</span></button>`).join("")}</div>`;
-  const cols = v.f === "car" ? "" : `<h5 class="orn-h">Colour <small>${nat ? "the first one (white) shows the pattern in its own colours; any other tints it" : "tap one or pick any colour"}</small></h5><div class="swatches dsw">${INT_COLORS.map((c) => `<button class="swatch ${c === v.c ? "on" : ""}" data-int-col="${c}" aria-label="colour ${c}"><i style="background:${c}${c === "#ffffff" ? ";box-shadow:inset 0 0 0 1px #0003" : ""}"></i></button>`).join("")}<label class="swatch int-any" title="Any colour"><i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i><input type="color" value="${v.c}" data-int-any></label></div>`;
+  const cols = v.f === "car" ? "" : `<h5 class="orn-h">Colour <small>${nat ? "the first one (white) shows the pattern in its own colours; any other tints it" : "tap one or pick any color"}</small></h5><div class="swatches dsw">${INT_COLORS.map((c) => `<button class="swatch ${c === v.c ? "on" : ""}" data-int-col="${c}" aria-label="colour ${c}"><i style="background:${c}${c === "#ffffff" ? ";box-shadow:inset 0 0 0 1px #0003" : ""}"></i></button>`).join("")}<label class="swatch int-any" title="Any color"><i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i><input type="color" value="${v.c}" data-int-any></label></div>`;
   const size = v.f === "car" || v.f === "plain" ? "" : `<h5 class="orn-h">Pattern size</h5><div class="dseg">${INT_TILES.map(([t2, n]) => `<button class="${Math.abs((v.s || 0.55) - t2) < 0.01 ? "on" : ""}" data-int-tile="${t2}">${n}</button>`).join("")}</div>`;
   const pic = v.f === "pic" ? `<div class="av-actions"><button class="ghost sm" data-int-pic>${v.h ? "Change picture" : "Upload picture"}</button></div><p class="note">Any photo or image works: it's wrapped round the ${INT_SLOTS.find((x) => x[0] === intSlot)[1].toLowerCase()} as a repeating pattern. Make it bigger with Pattern size.</p>` : "";
   const sm = interior.seatModel;
@@ -80406,7 +81136,7 @@ $("#skinFile").addEventListener("change", async (e) => {
 });
 var validGlb = (a) => a && typeof a.data === "string" && a.data.length < MAX_MODEL_BYTES * 1.4 && a.m && ["glb", "gltf", "obj", "stl"].includes(a.m.ext);
 var validSkin = (a) => a && typeof a.data === "string" && a.data.length < 6e5 && /^data:image\/(jpeg|png|webp);base64,/.test(a.data);
-function syncLooks(car, glb, skin, color2, mine = false, lt = null, wh = null) {
+function syncLooks(car, glb, skin, color2, mine = false, lt = null, wh = null, lv = null) {
   const mesh = car.mesh, ud = mesh.userData;
   const wm = validGlb(wh) ? cleanWheelM(wh.m) : null, wk = wm ? wh.h + ":" + [wm.sz, wm.wd, wm.axle, wm.flip ? 1 : 0].join(",") : "";
   if ((ud.wheelKey || "") !== wk && ud.wheelBusy !== wk) {
@@ -80448,7 +81178,22 @@ function syncLooks(car, glb, skin, color2, mine = false, lt = null, wh = null) {
       });
     }
   }
-  const sk = validSkin(skin) ? skin.h + ":" + (skin.m.scale || 1) : "";
+  /* a livery goes over a picture paint job */
+  if (lv) {
+    const lk = (ud.lvLast === lv ? ud.lvStr : ud.lvStr = JSON.stringify(ud.lvLast = lv)) + color2;
+    if (ud.livKey === lk && (ud.lvT = (ud.lvT | 0) + 1) > 90) {
+      ud.lvT = 0;
+      if (liveryMeshes(mesh).some((o) => !o.userData.lvGeo)) ud.livKey += "*";
+    }
+    if ((ud.livKey || "") !== lk) try {
+      if (ud.skinKey) clearSkin(mesh, color2);
+      applyLivery(mesh, lv, color2, lk);
+    } catch (e) {
+      console.warn("livery", e);
+      ud.livKey = lk;
+    }
+  } else if (ud.livKey) clearLivery(mesh, color2);
+  const sk = !lv && validSkin(skin) ? skin.h + ":" + (skin.m.scale || 1) : "";
   if ((ud.skinKey || "") !== sk) {
     if (!sk) clearSkin(mesh, color2);
     else applySkin(mesh, skinTexture(skin.h, skin.data), skin.m.scale || 1, sk);
@@ -80477,7 +81222,7 @@ function renderGarage() {
       <div class="models">${MODELS.map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)} · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 Infinite Autoworks · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div></div>
       `;
   const sPaint = `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
-      `;
+      ` + liveryHtml();
   $$("[data-garage]").forEach((el) => {
     const variant = el.dataset.variant || (el.closest("#pause") ? "pause" : "menu"), tab2 = garage && garage.shop && garage.shop.tab || "lights";
     const sFrame = S.model === "custom" ? frameHtml() : "";
@@ -80542,6 +81287,11 @@ function renderGarage() {
     });
     garage?.bindPanel(el, renderGarage);
     bindLibrary(el);
+    try {
+      bindLivery(el);
+    } catch (e) {
+      console.warn("[overpass] livery panel", e);
+    }
     bindLights(el);
     bindNitro(el);
     bindWings(el);
@@ -81216,6 +81966,10 @@ function renderLocPickers() {
     el.querySelectorAll("[data-pre]").forEach((b) => b.onclick = () => setLoc({ ...PRESETS[+b.dataset.pre] }));
     el.querySelector(".chosen").innerHTML = `Starting point: <b>${escapeHtml(chosenLoc.name)}</b> · ${chosenLoc.lat.toFixed(4)}, ${chosenLoc.lon.toFixed(4)}`;
   });
+  try {
+    campUi();
+  } catch {
+  }
 }
 function setLoc(l) {
   chosenLoc = l;
@@ -81509,6 +82263,7 @@ function clearMode() {
   if (W2.dive) endDive(true);
 }
 function startMenu() {
+  campAuto();
   clearMode();
   mode = "menu";
   ride?.reset();
@@ -81528,6 +82283,10 @@ function startMenu() {
   attract.onHit = null;
   $("#hud").hidden = true;
   show("menu");
+  try {
+    campUi();
+  } catch {
+  }
 }
 var storyGrass = null;
 function storyScene() {
@@ -81603,6 +82362,9 @@ function startWorld(lat, lon, name = "") {
     console.warn("[overpass] garage slot", e);
   }
   W2.storyNext = false;
+  /* starting where one of your camps is: wake up beside it */
+  W2.campGo = campFind(lat, lon);
+  W2.campFresh = mode !== "world";
   ride?.reset();
   clearMode();
   mode = "world";
@@ -82909,6 +83671,7 @@ function remoteOne(id, pl, dt) {
       r = { car: c, x, z, yaw: pl.yaw, color: pl.color, model: c.model, tagKey: null };
       W2.remotes.set(id, r);
       setTimeout(() => garSendList(id), 1500);
+      setTimeout(() => campSend(id), 2200);
       c.place(x, z, pl.yaw);
     }
     try {
@@ -82948,7 +83711,7 @@ function remoteOne(id, pl, dt) {
       remErr("fire", e);
     }
     try {
-      syncLooks(r.car, net.assets.get(id + "|glb"), net.assets.get(id + "|skin"), pl.color, false, net.lightsFor(id), net.assets.get(id + "|wh"));
+      syncLooks(r.car, net.assets.get(id + "|glb"), net.assets.get(id + "|skin"), pl.color, false, net.lightsFor(id), net.assets.get(id + "|wh"), (net.driverFor(id) || {}).lv || null);
     } catch (e) {
       remErr("looks", e);
     }
@@ -91313,7 +92076,7 @@ function grocStep(dt) {
     if (a === "load") hudMsg(`🚗 THE TRUNK · ${btn} TO PUT YOUR BAGS IN`, 2e3);
     else if (a === "unload") hudMsg(`🚗 THE TRUNK · ${groc.trunk.length} BAG${groc.trunk.length > 1 ? "S" : ""} · ${btn} TO TAKE THEM OUT`, 2e3);
     else if (a === "putaway") hudMsg(`🏠 HOME · ${btn} TO PUT THE SHOPPING AWAY`, 2200);
-    else if (a === "cloth") hudMsg(`🏷️ THE CHECKOUT · ${btn} TO BROWSE THE CLOTHES`, 2e3);
+    else if (a === "cloth") hudMsg(`🏷️ THE CHECKOUT · ${btn} TO BROWSE THE CLOTHES${(clothShopHere() || {}).mm ? " AND CAMPING GEAR" : ""}`, 2e3);
     else if (a === "wipe") hudMsg(`🖥️ THE SECURITY COMPUTER · ${btn} TO WIPE THE FOOTAGE`, 2e3);
     else if (!a && groc.hand.some((b) => b.some(isCloth)) && homeLook()) hudMsg("👕 CARRY THE CLOTHES TO YOUR CLOSET TO PUT THEM AWAY", 2200);
     else if (a === "store") {
@@ -91335,7 +92098,7 @@ var clothEl = null;
 var clothAt = null;
 function clothShopOpen(p) {
   if (vr.presenting) {
-    hudMsg("TAKE THE HEADSET OFF TO BROWSE THE CLOTHES", 2e3);
+    hudMsg("TAKE THE HEADSET OFF TO BROWSE, OR ORDER THE SAME THINGS ON BUNGLE FROM YOUR PHONE", 3200);
     return true;
   }
   clothAt = p;
@@ -91352,6 +92115,12 @@ function clothShopOpen(p) {
       clothClose();
     };
     clothEl.addEventListener("click", (e) => {
+      const cb = e.target.closest("[data-camp-buy]");
+      if (cb) {
+        toast(campBuy(cb.dataset.campBuy), 2600);
+        clothRender();
+        return;
+      }
       const b = e.target.closest("[data-cl-buy]");
       if (!b) return;
       toast(clothBuy(b.dataset.clBuy), 2200);
@@ -91382,13 +92151,14 @@ function clothSwatch(c) {
 }
 function clothRender() {
   const p = clothAt, store = p.mm ? "mm" : "kcl", list = CLOTHES.filter((c) => c.store === store);
-  clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Clothing" : "🏷️ KC Lenny's · Apparel";
+  clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Clothing & Camping" : "🏷️ KC Lenny's · Apparel";
   clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
   const slotN = Object.fromEntries(WEAR_SLOTS);
-  clothEl.querySelector(".gr-body").innerHTML = `<div class="gr-shelf">${list.map((c) => {
+  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? campShopHtml() : "") + `<div class="gr-shelf">${list.map((c) => {
     const own = wardrobe.has(c.id), bag = bagged(c.id);
     return `<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
   }).join("")}</div>`;
+  if (p.mm) campBindSw(clothEl.querySelector(".gr-body"));
 }
 function clothBuy(id) {
   const c = CLOTH_BY[id];
@@ -93385,13 +94155,13 @@ var saveBungle = () => {
   } catch {
   }
 };
-var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => !/_used$/.test(m.id)).map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: "👕", desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true }))];
+var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => !/_used$/.test(m.id)).map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: { hat: "🧢", mask: "🎭", eyes: "🕶️", shoes: "👟", bottom: "👖", outer: "🧥", acc: "🧣" }[c.slot] || "👕", slot: c.slot, desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true })), ...CAMP_GEAR.map((g) => ({ ...g, price: Math.ceil(g.price * 1.05), cat: "camp" }))];
 function bungleBuy(id) {
   const it = BUNGLE_ITEMS().find((m) => m.id === id);
   if (!it) return "Not sold on Bungle";
   if (wallet() < it.price) return `${it.name} is $${it.price.toLocaleString()}. You have $${wallet().toLocaleString()}.`;
   const g0 = garage && garage.hasMailbox() ? garage.mine.find((x) => x.m) : null;
-  if (it.cloth && !g0) return "Clothes are delivered to your mailbox: get a house with a mailbox first";
+  if (it.kind === "camp" && (campHas(id) || food.pocket.includes(id) || bungleOrders.some((o) => o.ids.includes(id)))) return campHas(id) ? `You've already got the ${it.name}` : `Your ${it.name} is already on its way`;
   if (it.cloth && (wardrobe.has(id) || bagged(id) || bungleOrders.some((o) => o.ids.includes(id)))) return `You've already got the ${it.name}`;
   if (id === "bong" && (bong.own || bungleOrders.some((o) => o.ids.includes("bong")) || food.pocket.includes("bong"))) return bong.own ? "You already have a bong on your coffee table at home" : "Your bong is already on its way";
   if (it.kind === "hgame") return hboxGetGame(it);
@@ -93404,7 +94174,7 @@ function bungleBuy(id) {
     Audio2.chime(5);
   } catch {
   }
-  return g ? `Ordered! ${it.icon} ${it.name} will be in your mailbox at ${g.n} in about 40 seconds` : `Ordered! ${it.icon} ${it.name} arrives in about 40 seconds, straight in your pocket (🎒)`;
+  return g ? `Ordered! ${it.icon} ${it.name} will be in your mailbox at ${g.n} in about 40 seconds` : it.cloth ? `Ordered! ${it.icon} ${it.name} arrives in about 40 seconds, straight into your shopping bags` : `Ordered! ${it.icon} ${it.name} arrives in about 40 seconds, straight in your pocket (🎒)`;
 }
 var bungleReady = (id) => bungleOrders.filter((o) => o.to === id && Date.now() >= o.at);
 function bungleStep() {
@@ -93438,10 +94208,10 @@ function bungleStep() {
     ch = true;
     savePocket();
     try {
-      phoneOS && phoneOS.notify(`📦 Your Bungle order arrived: ${itemName(o.ids[0])} · it's in your pocket`, true);
+      phoneOS && phoneOS.notify(`📦 Your Bungle order arrived: ${itemName(o.ids[0])} · it's in your ${isCloth(o.ids[0]) ? "shopping bags" : "pocket"}`, true);
     } catch {
     }
-    hudMsg(`📦 BUNGLE · ${itemName(o.ids[0]).toUpperCase()} · IN YOUR POCKET 🎒`, 2400);
+    hudMsg(`📦 BUNGLE · ${itemName(o.ids[0]).toUpperCase()} · ${isCloth(o.ids[0]) ? "IN YOUR SHOPPING BAGS 🛍️" : "IN YOUR POCKET 🎒"}`, 2400);
   }
   if (ch) {
     for (let i = bungleOrders.length - 1; i >= 0; i--) if (bungleOrders[i].done) bungleOrders.splice(i, 1);
@@ -93480,8 +94250,8 @@ var bedHere = () => {
   } else if (!b) W2.bedHint = 0;
   return b;
 };
-function sleepStart() {
-  const b = bedHere();
+function sleepStart(at) {
+  const b = at || bedHere();
   if (!b || W2.sleep || W2.flight || W2.board || W2.arrive) return false;
   if (S.timeMode === "real") {
     hudMsg('THE CLOCK IS ON REAL TIME · SWITCH TIME OF DAY TO "10 MIN DAY/NIGHT" IN SETTINGS TO SLEEP', 3200);
@@ -93492,12 +94262,12 @@ function sleepStart() {
     return true;
   }
   const h = daynight.hour, night = h >= 19 || h < 6, target = night ? 7 / 24 : (h + 4) % 24 / 24, gap = ((target - daynight.t % 1) % 1 + 1) % 1;
-  const [x, z] = garage.toWorld(b.o, b.cx, b.cz);
+  const [x, z] = at ? [at.x, at.z] : garage.toWorld(b.o, b.cx, b.cz);
   foot.x = x;
   foot.z = z;
   foot.sp = 0;
   foot.jy = 0;
-  foot.y = b.top - 0.1;
+  foot.y = at ? at.y : b.top - 0.1;
   foot.down = 99;
   foot.kvx = foot.kvz = 0;
   let ov = document.getElementById("sleepOv");
@@ -96297,7 +97067,7 @@ function crewSprite(pose, design) {
   sp2.userData.set = set;
   return sp2;
 }
-/* ---------- the roadside crew are real 3D people (in their company colours), and the truck has a real driver ---------- */
+/* ---------- the roadside crew are real 3D people (in their company colors), and the truck has a real driver ---------- */
 var _crA = [new THREE76.Vector3(), new THREE76.Vector3()];
 function crewLook(seed, rex) {
   let s = seed * 9301 + 49297;
@@ -97136,6 +97906,13 @@ net.onEvent = (type, data) => {
   if (type === "ride" && data && data.m && data.m.k === "rbk") {
     try {
       rbMsg(data.m.j);
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "camp") {
+    try {
+      campMsg(data.from, data.m.j);
     } catch {
     }
     return;
@@ -99662,7 +100439,7 @@ function frame(now) {
     } catch (e) {
     }
   }
-  if (!ownCar) syncLooks(player, looks.glb, looks.skin, PAINTS[S.paint].color, true, myLights, looks.wheel);
+  if (!ownCar) syncLooks(player, looks.glb, looks.skin, PAINTS[S.paint].color, true, myLights, looks.wheel, myLivery.memo === void 0 || myLivery.memo === null ? myLivery.memo = liveryNow() || false : myLivery.memo);
   W2.floatInf = W2.floatInf ?? (myFloat.flat ? 0 : 1);
   W2.floatInf += Math.sign((myFloat.flat ? 0 : 1) - W2.floatInf) * Math.min(Math.abs((myFloat.flat ? 0 : 1) - W2.floatInf), dt / 1.2);
   try {
@@ -99848,7 +100625,7 @@ function frame(now) {
     }
     if (W2.spawning) {
       W2.spawnT += dt;
-      const p = world.tileCount() > 0 ? world.nearestRoadPoint(0, 0, W2.spawnT > 8 ? 1500 : 450) : null;
+      const p = W2.campGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? campSpawn() : null : world.tileCount() > 0 ? world.nearestRoadPoint(0, 0, W2.spawnT > 8 ? 1500 : 450) : null;
       if (p) {
         placeW(p.x, p.z, p.yaw);
         W2.spawning = false;
@@ -99856,10 +100633,12 @@ function frame(now) {
         hideLoading();
         hudMsg(p.seg.name ? p.seg.name.toUpperCase() : "GO EXPLORE", 2e3);
         camera.position.set(p.x - Math.sin(p.yaw) * 30, player.y + 18, p.z - Math.cos(p.yaw) * 30);
+        if (W2.campGo) campArrive();
       } else if (W2.spawnT > 25) {
         W2.spawning = false;
         $("#wLoading").hidden = true;
         hideLoading();
+        if (W2.campGo) campArrive();
         toast("Map data is slow to load here — drive on, streets will appear as they arrive", 4500);
       }
       if (!vr.presenting) {
@@ -102687,8 +103466,10 @@ var phoneApi = {
   },
   weapons: () => (WPN.WEAPONS || []).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, stats: wStats(w2), own: arsenal.own.includes(w2.id), on: arsenal.cfg.w === w2.id })),
   buyWeapon: (id) => buyWeaponOnline(id),
-  bungle: () => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat })), mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
+  bungle: () => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, slot: m.slot, own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
   bungleBuy: (id) => bungleBuy(id),
+  camp: () => campApi(),
+  campOp: (op, a) => campOp(op, a),
   cases: () => [...myCase.custom ? [{ id: "custom", name: "Your custom case", col: myCase.custom.c1, own: true, on: myCase.on === "custom" }] : [], ...CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id }))],
   caseCost: () => CASE_COST,
   caseOp: (id) => caseOp(id),
@@ -106397,6 +107178,728 @@ BS("98 HUD declutter");
   });
 })();
 BS("99 first person, swimming, boats");
+/* ---------- camping. Buy a tent (and a lantern, a fire, a chair...) at Mall Mart or on Bungle, pitch it somewhere off the road and
+   that spot is yours: get off there and it's a starting point next time, with your car, cash, fuel, health, the time of day and
+   where you were heading all as you left them. The gear is kept for good; the colours can be changed whenever you like ---------- */
+var CAMP_KEY = "osm.camp.v1";
+var CAMP_GEAR = [
+  { id: "cg_dome", name: "Trail Dome Tent", price: 160, kind: "camp", icon: "⛺", desc: "Two people, two minutes to put up. Pick any color" },
+  { id: "cg_ridge", name: "Classic Ridge Tent", price: 120, kind: "camp", icon: "🏕️", desc: "Canvas, ropes and pegs, like grandad's. Pick any color" },
+  { id: "cg_lamp", name: "Camping Lantern", price: 35, kind: "camp", icon: "🏮", desc: "Lights up the camp at night. Pick any color of light" },
+  { id: "cg_bag", name: "Sleeping Bag", price: 45, kind: "camp", icon: "🛌", desc: "Sleep in your tent: skips the night and heals you up" },
+  { id: "cg_fire", name: "Campfire Kit", price: 25, kind: "camp", icon: "🔥", desc: "Logs, stones, matches and marshmallows to roast" },
+  { id: "cg_chair", name: "Folding Chair", price: 30, kind: "camp", icon: "🪑", desc: "Has a cup holder. Sit by the fire" },
+  { id: "cg_cool", name: "Cooler", price: 40, kind: "camp", icon: "🧊", desc: "Cold drinks at camp" }
+];
+var CAMP_BY = Object.fromEntries(CAMP_GEAR.map((g) => [g.id, g]));
+ITEMS.push(...CAMP_GEAR);
+var TENT_COLS = [["#e8622c", "Orange"], ["#d7262b", "Red"], ["#f2c21f", "Yellow"], ["#3f8f4f", "Forest"], ["#7a8a4a", "Olive"], ["#1fa3a3", "Teal"], ["#2a6fd6", "Blue"], ["#22335f", "Navy"], ["#7a4fc8", "Purple"], ["#ef7fb0", "Pink"], ["#d9c9a5", "Canvas"], ["#2a2d33", "Black"]];
+var LAMP_COLS = [["#ffd9a0", "Warm"], ["#ffffff", "White"], ["#ffb03a", "Amber"], ["#ff4a3a", "Red"], ["#ff6ab8", "Pink"], ["#b06aff", "Purple"], ["#4a8aff", "Blue"], ["#4ae8ff", "Cyan"], ["#5aff8a", "Green"]];
+var campHex = (c, d) => /^#[0-9a-f]{6}$/i.test(c || "") ? c.toLowerCase() : d;
+var campS = (() => {
+  const d = { own: [], tent: "cg_dome", tc: "#e8622c", lc: "#ffd9a0", sites: [] };
+  try {
+    const v = JSON.parse(localStorage.getItem(CAMP_KEY) || "null");
+    if (v) {
+      d.own = (Array.isArray(v.own) ? v.own : []).filter((x) => CAMP_BY[x]);
+      d.tent = v.tent === "cg_ridge" ? "cg_ridge" : "cg_dome";
+      d.tc = campHex(v.tc, d.tc);
+      d.lc = campHex(v.lc, d.lc);
+      d.sites = (Array.isArray(v.sites) ? v.sites : []).filter((s) => s && Number.isFinite(s.la) && Number.isFinite(s.lo)).slice(0, 6);
+    }
+  } catch {
+  }
+  return d;
+})();
+var CAMP_MAX = 6;
+var campSes = Math.random().toString(36).slice(2, 9);
+var campObjs = /* @__PURE__ */ new Map();
+var campFar = /* @__PURE__ */ new Map();
+var campT = 0;
+var campHas = (id) => campS.own.includes(id);
+var campTents = () => campS.own.filter((x) => x === "cg_dome" || x === "cg_ridge");
+function campSave() {
+  try {
+    localStorage.setItem(CAMP_KEY, JSON.stringify(campS));
+  } catch {
+  }
+}
+function campGain(id) {
+  if (!CAMP_BY[id]) return;
+  if (!campHas(id)) campS.own.push(id);
+  if (id === "cg_dome" || id === "cg_ridge") campS.tent = id;
+  campSave();
+  campDirty();
+}
+function campBuy(id) {
+  const g = CAMP_BY[id];
+  if (!g) return "Not sold here";
+  if (campHas(id)) return `You've already got the ${g.name}`;
+  if (wallet() < g.price) return `The ${g.name} is $${g.price}. You have $${wallet().toLocaleString()}.`;
+  pay(g.price);
+  campGain(id);
+  try {
+    Audio2.chime(4);
+  } catch {
+  }
+  return `${g.icon} ${g.name} is in your camping gear · set up camp from the Camping app on your phone`;
+}
+/* gear that came in the post */
+function campPocket() {
+  const i = food.pocket.findIndex((id) => CAMP_BY[id]);
+  if (i < 0) return;
+  const id = food.pocket.splice(i, 1)[0];
+  savePocket();
+  campGain(id);
+  hudMsg(`${CAMP_BY[id].icon} ${CAMP_BY[id].name.toUpperCase()} · IN YOUR CAMPING GEAR`, 2400);
+}
+/* everything a friend's game needs to draw a camp */
+var campPack = (s) => [s.id, +s.la.toFixed(6), +s.lo.toFixed(6), +s.yaw.toFixed(2), s.tent === "cg_ridge" ? 1 : 0, s.tc, s.lc, ["cg_lamp", "cg_bag", "cg_fire", "cg_chair", "cg_cool"].map((g) => campHas(g) ? 1 : 0).join(""), s.off ? 1 : 0];
+function campSend(to) {
+  if (!net.active) return;
+  const j = JSON.stringify(campS.sites.map(campPack));
+  for (const id of to ? [to] : W2.remotes.keys()) try {
+    net.sendTo(id, { k: "camp", j });
+  } catch {
+  }
+}
+function campMsg(from, j) {
+  const a = JSON.parse(j);
+  if (!Array.isArray(a)) return;
+  campFar.set(from, a.slice(0, CAMP_MAX).filter((q) => Array.isArray(q) && Number.isFinite(q[1]) && Number.isFinite(q[2]) && Number.isFinite(q[3])).map((q) => ({ id: String(q[0]).slice(0, 12), la: q[1], lo: q[2], yaw: q[3], tent: q[4] ? "cg_ridge" : "cg_dome", tc: campHex(q[5], "#e8622c"), lc: campHex(q[6], "#ffd9a0"), g: String(q[7] || "").slice(0, 5), off: !!q[8] })));
+}
+function campDirty() {
+  for (const o of campObjs.values()) o.sig = "";
+  campT = 0;
+  campSend();
+}
+var campGear = (s) => s.g != null ? s.g : ["cg_lamp", "cg_bag", "cg_fire", "cg_chair", "cg_cool"].map((g) => campHas(g) ? 1 : 0).join("");
+var campTexs = {};
+function campGlow() {
+  if (campTexs.glow) return campTexs.glow;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.25, "rgba(255,255,255,.45)");
+  g.addColorStop(0.6, "rgba(255,255,255,.12)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const t2 = campTexs.glow = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  return t2;
+}
+/* a camp, facing +z (the way in): the tent in the middle, fire out front, chair beside it, lantern by the door */
+function campMake(kind, tc, lc, gear) {
+  const G4 = new THREE76.Group(), [lamp, bag, fire, chair, cool] = [0, 1, 2, 3, 4].map((i) => gear[i] === "1"), M2 = (c, o = {}) => new THREE76.MeshStandardMaterial({ color: c, roughness: 0.85, ...o }), add2 = (g, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const o = new THREE76.Mesh(g, m);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, rz);
+    o.castShadow = true;
+    G4.add(o);
+    return o;
+  }, shade = (c, k) => {
+    const q = parseInt(c.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1))));
+    return "#" + [q >> 16 & 255, q >> 8 & 255, q & 255].map((v) => f(v).toString(16).padStart(2, "0")).join("");
+  }, rod = (a, b, r, m) => {
+    const d = new THREE76.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), o = add2(new THREE76.CylinderGeometry(r, r, l, 6), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    o.quaternion.setFromUnitVectors(new THREE76.Vector3(0, 1, 0), d.normalize());
+    return o;
+  };
+  const cloth = M2(tc, { side: THREE76.DoubleSide, emissive: lc, emissiveIntensity: 0 }), low = M2(shade(tc, 0.62), { side: THREE76.DoubleSide, emissive: lc, emissiveIntensity: 0 }), pole = M2("#d5d9de", { metalness: 0.5, roughness: 0.4 }), rope = M2("#e8e2d0"), peg = M2("#c0c6cd", { metalness: 0.6, roughness: 0.4 }), dark = M2("#23262c");
+  if (kind === "cg_ridge") {
+    const w2 = 1.15, h = 1.45, d = 1.35, tri = (P, m) => {
+      const g = new THREE76.BufferGeometry();
+      g.setAttribute("position", new THREE76.Float32BufferAttribute(P.flat(), 3));
+      g.computeVertexNormals();
+      return add2(g, m, 0, 0, 0);
+    }, quad = (a, b, c, e, m) => tri([a, b, c, a, c, e], m);
+    for (const s of [-1, 1]) {
+      quad([0, h, d + 0.12], [s * w2, 0.12, d], [s * w2, 0.12, -d], [0, h, -d - 0.12], cloth);
+      quad([s * w2, 0.12, d], [s * w2 * 1.03, 0, d], [s * w2 * 1.03, 0, -d], [s * w2, 0.12, -d], low);
+      /* the front flaps, tied back */
+      tri([[0, h, d], [s * w2, 0.05, d], [s * w2 * 0.66, 0.05, d + 0.16]], low);
+      for (const z of [-d * 0.7, 0, d * 0.7]) {
+        rod([s * w2 * 0.95, 0.16, z], [s * (w2 + 0.5), 0.02, z], 6e-3, rope);
+        rod([s * (w2 + 0.52), 0, z], [s * (w2 + 0.49), 0.12, z], 0.012, peg);
+      }
+    }
+    tri([[0, h, -d], [-w2, 0.03, -d], [w2, 0.03, -d]], low);
+    for (const z of [-d, d]) rod([0, 0, z], [0, h + 0.1, z], 0.02, M2("#8a6a42"));
+    for (const s of [-1, 1]) rod([0, h, s * d], [0, 0.02, s * (d + 0.8)], 7e-3, rope);
+    add2(new THREE76.BoxGeometry(w2 * 1.95, 0.02, d * 1.95), dark, 0, 0.012, 0);
+  } else {
+    const sph = (p0, p1, t0, t1, k, m) => add2(new THREE76.SphereGeometry(1, 30, 12, p0, p1, t0, t1), m, 0, 0, 0).scale.set(1.28 * k, 1.34 * k, 1.38 * k), op = 0.44, P2 = Math.PI;
+    sph(P2 / 2 + op, P2 * 2 - op * 2, 0, P2 / 2, 1, cloth);
+    sph(P2 / 2 - op, op * 2, 0, 0.62, 1, cloth);
+    sph(P2 / 2 + op, P2 * 2 - op * 2, P2 * 0.37, P2 * 0.13, 1.012, low);
+    /* the fly over the top, the poles crossing under it, the door rolled up at the side */
+    sph(0, P2 * 2, 0, 0.42, 1.035, low);
+    for (const a of [P2 / 4, -P2 / 4]) {
+      const t2 = add2(new THREE76.TorusGeometry(1, 0.012, 5, 30, P2), pole, 0, 0, 0, 0, a, 0);
+      t2.scale.set(1.36, 1.36, 1.36);
+    }
+    rod([0.62, 0.1, 1.2], [0.5, 0.86, 0.98], 0.05, low);
+    for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      rod([a * 0.92, 0.35, b * 0.98], [a * 1.42, 0.02, b * 1.46], 6e-3, rope);
+      rod([a * 1.44, 0, b * 1.48], [a * 1.41, 0.12, b * 1.45], 0.012, peg);
+    }
+    const fl = add2(new THREE76.CylinderGeometry(1.27, 1.27, 0.02, 26), dark, 0, 0.012, 0);
+    fl.scale.z = 1.07;
+  }
+  if (bag) {
+    const b = M2("#2f5f9f"), l = add2(new THREE76.CapsuleGeometry(0.26, 1.25, 4, 12), b, 0.28, 0.13, -0.05, Math.PI / 2, 0, 0);
+    l.scale.set(1.25, 1, 0.45);
+    const p = add2(new THREE76.CapsuleGeometry(0.09, 0.3, 4, 10), M2("#e8e4da"), 0.28, 0.2, -0.82, 0, 0, Math.PI / 2);
+    p.scale.set(1, 1, 1.3);
+  }
+  const FX = [];
+  let L4 = null, F4 = null;
+  const glow = (c, s, x, y, z, flat) => {
+    const m = flat ? new THREE76.Mesh(new THREE76.PlaneGeometry(s, s), new THREE76.MeshBasicMaterial({ map: campGlow(), color: c, transparent: true, blending: THREE76.AdditiveBlending, depthWrite: false, toneMapped: false })) : new THREE76.Sprite(new THREE76.SpriteMaterial({ map: campGlow(), color: c, transparent: true, blending: THREE76.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    if (flat) m.rotation.x = -Math.PI / 2;
+    else m.scale.set(s, s, 1);
+    m.position.set(x, y, z);
+    m.renderOrder = 3;
+    G4.add(m);
+    return m;
+  };
+  if (cool) {
+    add2(new THREE76.BoxGeometry(0.62, 0.34, 0.38), M2("#c8322c"), -1.75, 0.19, 1.15, 0, 0.35, 0);
+    add2(new THREE76.BoxGeometry(0.65, 0.08, 0.41), M2("#f2f2ee"), -1.75, 0.4, 1.15, 0, 0.35, 0);
+  }
+  if (lamp) {
+    const y = cool ? 0.44 : 0, x = cool ? -1.75 : -1.35, z = 1.15 + (cool ? 0 : 0.25), lm = new THREE76.MeshBasicMaterial({ color: lc, toneMapped: false });
+    add2(new THREE76.CylinderGeometry(0.085, 0.1, 0.07, 14), dark, x, y + 0.035, z);
+    const gl2 = add2(new THREE76.CylinderGeometry(0.065, 0.065, 0.15, 14), lm, x, y + 0.145, z);
+    gl2.castShadow = false;
+    add2(new THREE76.CylinderGeometry(0.035, 0.09, 0.055, 14), dark, x, y + 0.247, z);
+    add2(new THREE76.TorusGeometry(0.075, 6e-3, 5, 16, Math.PI), dark, x, y + 0.265, z);
+    L4 = { x, y: y + 0.15, z, m: lm, col: lc, s: glow(lc, 1.5, x, y + 0.16, z), g: glow(lc, 7.5, x, 0.05, z, true) };
+  }
+  if (fire) {
+    const z = 3.05, st = M2("#7d7a74"), log2 = M2("#5a3c22"), fm = [["#ff5a12", 0.16, 0.5], ["#ffab2a", 0.11, 0.38], ["#fff0a8", 0.06, 0.24]];
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 6.283, s = add2(new THREE76.IcosahedronGeometry(0.1 + i % 3 * 0.015, 0), st, Math.cos(a) * 0.4, 0.05, z + Math.sin(a) * 0.4, i, i * 2, 0);
+      s.scale.y = 0.75;
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = i * 0.785 + 0.3;
+      rod([Math.cos(a) * 0.32, 0.03, z + Math.sin(a) * 0.32], [-Math.cos(a) * 0.1, 0.24, z - Math.sin(a) * 0.1], 0.04, log2);
+    }
+    F4 = { z, f: fm.map(([c, r, h]) => {
+      const g = new THREE76.ConeGeometry(r, h, 8, 1, true);
+      g.translate(0, h / 2, 0);
+      const m = add2(g, new THREE76.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, blending: THREE76.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE76.DoubleSide }), 0, 0.09, z);
+      m.castShadow = false;
+      return m;
+    }), s: glow("#ff8a2a", 1.8, 0, 0.35, z), g: glow("#ff7a22", 8, 0, 0.045, z, true) };
+  }
+  if (chair) {
+    const c = new THREE76.Group(), cl3 = M2(shade(tc, 0.8), { side: THREE76.DoubleSide }), m = M2("#3a3f47", { metalness: 0.5, roughness: 0.4 }), put4 = (g, mt, x, y, z, rx = 0, rz = 0) => {
+      const o = new THREE76.Mesh(g, mt);
+      o.position.set(x, y, z);
+      o.rotation.set(rx, 0, rz);
+      o.castShadow = true;
+      c.add(o);
+    };
+    put4(new THREE76.BoxGeometry(0.5, 0.03, 0.46), cl3, 0, 0.42, 0, 0.08);
+    put4(new THREE76.BoxGeometry(0.5, 0.52, 0.03), cl3, 0, 0.7, -0.27, -0.22);
+    for (const s of [-1, 1]) {
+      put4(new THREE76.CylinderGeometry(0.013, 0.013, 0.66, 6), m, s * 0.25, 0.22, 0, 0.75);
+      put4(new THREE76.CylinderGeometry(0.013, 0.013, 0.66, 6), m, s * 0.25, 0.22, 0, -0.75);
+      put4(new THREE76.BoxGeometry(0.06, 0.03, 0.46), cl3, s * 0.28, 0.62, 0);
+      put4(new THREE76.CylinderGeometry(0.013, 0.013, 0.5, 6), m, s * 0.27, 0.72, -0.24, -0.22);
+    }
+    c.position.set(1.45, 0, 2.5);
+    c.rotation.y = Math.atan2(-1.45, 0.55);
+    G4.add(c);
+  }
+  return { g: G4, cloth, low, lamp: L4, fire: F4, chair, dispose() {
+    G4.traverse((o) => {
+      if (o.geometry && !o.isSprite) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+  } };
+}
+var campAll = () => [...campS.sites.map((s) => ["me:" + s.id, s, true]), ...[...campFar].flatMap(([from, L]) => L.map((s) => [from + ":" + s.id, s, false]))];
+function campDrop(k) {
+  const o = campObjs.get(k);
+  if (!o) return;
+  if (o.m) {
+    scene.remove(o.m.g);
+    o.m.dispose();
+  }
+  if (o.bench) world.benches = (world.benches || []).filter((b) => b !== o.bench);
+  campObjs.delete(k);
+}
+function campW(o, x, z) {
+  const c = Math.cos(o.s.yaw), s = Math.sin(o.s.yaw);
+  return [o.x + x * c + z * s, o.z - x * s + z * c];
+}
+function campStep(dt) {
+  const on = mode === "world" && !W2.spawning && !world.mw;
+  if (!on) {
+    for (const k of [...campObjs.keys()]) campDrop(k);
+    return;
+  }
+  const P = foot || player;
+  if ((campT -= dt) <= 0) {
+    campT = 0.7;
+    campPocket();
+    for (const id of [...campFar.keys()]) if (!net.active || !net.players.has(id)) campFar.delete(id);
+    const seen = /* @__PURE__ */ new Set();
+    for (const [k, s, mine] of campAll()) {
+      const [x, z] = world.proj(s.la, s.lo), d = Math.hypot(x - P.x, z - P.z);
+      if (d > (campObjs.has(k) ? 330 : 280)) continue;
+      seen.add(k);
+      const g = campGear(s), sig = [s.tent, s.tc, s.lc, g, s.yaw].join();
+      let o = campObjs.get(k);
+      if (!o || o.sig !== sig) {
+        campDrop(k);
+        o = { s, mine, sig, m: campMake(s.tent, s.tc, s.lc, g), x, z, y: 0 };
+        scene.add(o.m.g);
+        campObjs.set(k, o);
+      }
+      o.s = s;
+      o.x = x;
+      o.z = z;
+      const y = world.groundY(x, z, null);
+      o.y = Number.isFinite(y) ? y : o.y;
+      o.m.g.position.set(x, o.y, z);
+      o.m.g.rotation.y = s.yaw;
+      /* the chair is a seat like any park bench */
+      if (o.m.chair) {
+        const [a, b] = campW(o, 1.45, 2.5);
+        if (!o.bench) (world.benches = world.benches || []).push(o.bench = { x: a, z: b, y: 0, ry: 0, tile: "camp" });
+        else if (!(world.benches || []).includes(o.bench)) (world.benches = world.benches || []).push(o.bench);
+        Object.assign(o.bench, { x: a, z: b, y: o.y + 0.46, ry: s.yaw + Math.atan2(-1.45, 0.55) });
+      }
+    }
+    for (const k of [...campObjs.keys()]) if (!seen.has(k)) campDrop(k);
+  }
+  const now = performance.now() / 1e3, nk = Math.max(0.12, Math.min(1, W2.nightK || 0));
+  for (const o of campObjs.values()) {
+    const L = o.m.lamp, F3 = o.m.fire, lit = L && !o.s.off;
+    if (L) {
+      L.m.color.set(lit ? L.col : "#55585e");
+      L.s.visible = L.g.visible = lit;
+      L.s.material.opacity = 0.35 + 0.6 * nk;
+      L.g.material.opacity = 0.5 * nk;
+    }
+    o.m.cloth.emissiveIntensity = o.m.low.emissiveIntensity = lit ? 0.32 * nk : 0;
+    if (F3) {
+      F3.f.forEach((m, i) => {
+        const q = 1 + Math.sin(now * (9 + i * 3.7) + i) * 0.13 + Math.sin(now * (17 + i * 5)) * 0.08;
+        m.scale.set(1 + Math.sin(now * (11 + i * 2)) * 0.09, q, 1 + Math.cos(now * (10 + i * 3)) * 0.09);
+        m.rotation.y = now * (1 + i * 0.6);
+      });
+      const q = 0.88 + Math.sin(now * 13) * 0.07 + Math.sin(now * 23) * 0.05;
+      F3.s.material.opacity = q * (0.4 + 0.4 * nk);
+      F3.g.material.opacity = q * 0.6 * nk;
+    }
+    /* the fire slowly warms you back to health */
+    if (F3 && foot && !foot.room && (W2.me ?? ME_MAX) < ME_MAX) {
+      const [a, b] = campW(o, 0, F3.z);
+      if (Math.hypot(a - foot.x, b - foot.z) < 3.2) W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + dt * 1.5);
+    }
+  }
+}
+function campNear(r = 4.2) {
+  if (!foot || foot.room || foot.tram) return null;
+  let best = null, bd = r;
+  for (const [k, o] of campObjs) {
+    const d = Math.hypot(o.x - foot.x, o.z - foot.z);
+    if (d < bd && Math.abs(o.y - foot.y) < 3) {
+      bd = d;
+      best = { k, o };
+    }
+  }
+  return best;
+}
+/* room for a tent here? returns why not, or "" */
+function campBad(x, z) {
+  if (world.inWater(x, z)) return "THAT'S WATER";
+  if (world.onRoad(x, z, 2.2)) return "TOO CLOSE TO THE ROAD";
+  if (world.collide(x, z, 1.9)) return "NOT ENOUGH ROOM";
+  if (world.nearTrack && world.nearTrack(x, z, 3)) return "TOO CLOSE TO THE TRACKS";
+  const y = world.groundY(x, z, null);
+  for (const [a, b] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) {
+    if (Math.abs(world.groundY(x + a, z + b, null) - y) > 0.9) return "TOO STEEP";
+    if (world.inWater(x + a, z + b)) return "TOO CLOSE TO THE WATER";
+  }
+  return "";
+}
+function campSnap(s, cash) {
+  const [cla, clo] = world.unproj(player.x, player.z), far = Math.hypot(player.x - world.proj(s.la, s.lo)[0], player.z - world.proj(s.la, s.lo)[1]);
+  Object.assign(s, { at: Date.now(), hp: Math.round(player.hp ?? HP_MAX), fuel: +(player.fuel ?? 1).toFixed(3), me: Math.round(W2.me ?? ME_MAX), dist: Math.round(W2.dist || 0), t: +(daynight.t % 1).toFixed(4), car: far < 600 && !player.fly ? [+cla.toFixed(6), +clo.toFixed(6), +player.yaw.toFixed(3)] : null, gps: gps.active && gps.dest ? { d: [gps.dest[0], gps.dest[1]], l: String(gps.label || "").slice(0, 40) } : null });
+  if (cash) {
+    s.cash = Math.floor(W2.score || 0);
+    s.ss = campSes;
+  }
+  campSave();
+}
+function campSetUp() {
+  if (mode !== "world" || W2.spawning || world.mw) return "You can only camp in World Drive";
+  if (!campTents().length) return "You need a tent first: Mall Mart or Bungle";
+  if (!foot) return "Get out of the car first";
+  if (foot.room || foot.tram || foot.swim || foot.anim) return "Find some open ground outside first";
+  if (police.stars > 0) return "Not with the police after you";
+  if (campS.sites.length >= CAMP_MAX) return `You've got ${CAMP_MAX} camps already: pack one up first`;
+  const h = foot.body ?? foot.yaw;
+  let spot = null, why = "";
+  for (const [a, d] of [[0, 3.4], [0.5, 3.6], [-0.5, 3.6], [1, 4], [-1, 4], [0, 6], [1.6, 4.5], [-1.6, 4.5], [Math.PI, 4], [2.3, 5], [-2.3, 5], [0, 9]]) {
+    const x = foot.x + Math.sin(h + a) * d, z = foot.z + Math.cos(h + a) * d, bad = campBad(x, z);
+    if (!bad) {
+      spot = [x, z];
+      break;
+    }
+    why = why || bad;
+  }
+  if (!spot) return "Can't pitch it here: " + why.toLowerCase();
+  if (campAll().some(([, s]) => {
+    const [x, z] = world.proj(s.la, s.lo);
+    return Math.hypot(x - spot[0], z - spot[1]) < 9;
+  })) return "There's a camp here already";
+  const [la, lo] = world.unproj(spot[0], spot[1]), hr = scrapbook && scrapbook.here || {}, st = W2.street && !/^(Off road|On the water|In the air|Unnamed)/.test(W2.street) ? W2.street : "", n = [st, hr.name || (st ? "" : W2.originName)].filter(Boolean).join(", ") || `${la.toFixed(3)}, ${lo.toFixed(3)}`;
+  const tent = campTents().includes(campS.tent) ? campS.tent : campTents()[0], s = { id: Math.random().toString(36).slice(2, 8), n: n.slice(0, 44), la, lo, yaw: Math.atan2(foot.x - spot[0], foot.z - spot[1]), tent, tc: campS.tc, lc: campS.lc };
+  campS.sites.unshift(s);
+  campSnap(s, false);
+  campT = 0;
+  campSend();
+  try {
+    Audio2.chime(6);
+  } catch {
+  }
+  hudMsg(`⛺ CAMP SET UP · ${s.n.toUpperCase()} · THIS SPOT IS SAVED`, 3200);
+  return "Camp's up! This spot is saved: you can start from here next time.";
+}
+function campPackUp(id) {
+  const i = campS.sites.findIndex((s) => s.id === id);
+  if (i < 0) return "";
+  const s = campS.sites.splice(i, 1)[0];
+  /* cash left at a camp from another day comes back with you (what was noted down today is still in your pocket) */
+  if (s.cash > 0 && s.ss !== campSes && mode === "world") W2.score = (W2.score || 0) + s.cash;
+  campSave();
+  campDrop("me:" + id);
+  campSend();
+  campUi();
+  return `Packed up the camp at ${s.n}`;
+}
+function campColor(k, c) {
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return;
+  campS[k] = c.toLowerCase();
+  /* the camp you're at changes too */
+  const h = campNear(14);
+  if (h && h.o.mine) h.o.s[k] = campS[k];
+  campSave();
+  campDirty();
+}
+function campTent(id) {
+  if (!campHas(id)) return;
+  campS.tent = id;
+  const h = campNear(14);
+  if (h && h.o.mine) h.o.s.tent = id;
+  campSave();
+  campDirty();
+}
+var campMineNear = (r = 160) => {
+  if (mode !== "world" || W2.spawning || world.mw) return null;
+  const P = foot || player;
+  let b = null, bd = r;
+  for (const s of campS.sites) {
+    const [x, z] = world.proj(s.la, s.lo), d = Math.hypot(x - P.x, z - P.z);
+    if (d < bd) {
+      bd = d;
+      b = s;
+    }
+  }
+  return b;
+};
+/* leaving the game near one of your camps saves everything there, whichever way you leave */
+function campAuto() {
+  try {
+    const s = campMineNear();
+    if (s && !(police.stars > 0)) campSnap(s, true);
+  } catch {
+  }
+}
+addEventListener("pagehide", campAuto);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) campAuto();
+});
+function campOff() {
+  const s = campMineNear();
+  if (!s) return "Go back to your camp first";
+  if (police.stars > 0) return "Not with the police after you";
+  try {
+    phoneScr && phoneScr.open_ && phoneScr.close();
+  } catch {
+  }
+  campSnap(s, true);
+  const n = s.n;
+  startMenu();
+  toast(`⛺ Saved at ${n}. Pick your camp in World Drive to carry on.`, 5e3);
+  return "";
+}
+function campSleep(o) {
+  const [x, z] = campW(o, 0.28, 0);
+  if (o.mine) campSnap(o.s, false);
+  if (S.timeMode === "real") {
+    if (police.stars > 0) {
+      hudMsg("YOU CAN'T SLEEP WITH THE COPS AFTER YOU", 1800);
+      return true;
+    }
+    W2.me = ME_MAX;
+    hudMsg("😴 A GOOD REST IN THE TENT · FULLY HEALED", 2400);
+    return true;
+  }
+  return sleepStart({ x, z, y: o.y + 0.05 });
+}
+function campRoast() {
+  if ((W2.roastT || 0) > performance.now()) {
+    hudMsg("🔥 LET IT TOAST A MINUTE", 1200);
+    return true;
+  }
+  W2.roastT = performance.now() + 6e3;
+  W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + 8);
+  const r = Math.random();
+  try {
+    Audio2.chime(r < 0.2 ? 1 : 5);
+  } catch {
+  }
+  hudMsg(r < 0.2 ? "🔥 IT CAUGHT FIRE. YOU ATE IT ANYWAY · +8" : r < 0.6 ? "🍡 GOLDEN BROWN. PERFECT · +8" : "🍫 S'MORES! · +8", 1800);
+  return true;
+}
+function campDrink() {
+  if ((W2.coolT || 0) > performance.now()) {
+    hudMsg("🧊 ONE AT A TIME", 1200);
+    return true;
+  }
+  W2.coolT = performance.now() + 2e4;
+  W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + 6);
+  hudMsg("🥤 ICE COLD · +6", 1400);
+  return true;
+}
+function campLamp(o) {
+  o.s.off = !o.s.off;
+  campSave();
+  campSend();
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function campPanel(o) {
+  const g = campGear(o.s), R5 = [], row = (ic, name, desc, go, close = true) => R5.push({ ic, name, desc, price: "", close, go });
+  if (o.mine) row("🚪", "Save and get off", "Back to the menu. Start from this camp next time", () => campOff());
+  if (g[1] === "1") row("😴", "Sleep in the tent", "Skip ahead and heal up", () => (campSleep(o), ""));
+  if (g[2] === "1") row("🍡", "Roast a marshmallow", "+8 health", () => (campRoast(), ""), false);
+  if (g[4] === "1") row("🥤", "Grab a drink", "From the cooler", () => (campDrink(), ""), false);
+  if (g[0] === "1" && o.mine) row("🏮", o.s.off ? "Turn the lantern on" : "Turn the lantern off", "", () => (campLamp(o), ""));
+  if (o.mine) row("🎒", "Pack up", "Take the camp down. This saved spot goes too", () => campPackUp(o.s.id));
+  airPanelShow(o.mine ? "Your camp" : "A friend's camp", o.mine ? `${o.s.n} · saved` : "Make yourself at home", R5);
+  if (!o.mine) return true;
+  const el = document.getElementById("airPanel"), d = document.createElement("div");
+  d.innerHTML = campSwatches();
+  el.appendChild(d);
+  campBindSw(d);
+  return true;
+}
+/* colour buttons, used at the camp and in the shop */
+function campSwatches() {
+  const one = (k, L, n) => `<div style="margin:8px 2px 4px;font-size:12px;opacity:.75">${n}</div><div style="display:flex;flex-wrap:wrap;gap:7px">${L.map(([c, nm]) => `<button data-camp-col="${k}:${c}" aria-label="${nm}" title="${nm}" style="width:34px;height:34px;border-radius:50%;padding:0;cursor:pointer;background:${c};border:3px solid ${campS[k] === c ? "#5ee0ff" : "rgba(128,128,128,.45)"}"></button>`).join("")}<label title="Any color" style="position:relative;width:34px;height:34px;border-radius:50%;overflow:hidden;box-sizing:border-box;background:conic-gradient(red,#ff0,#0c0,#0cf,#00f,#f0f,red);border:3px solid ${L.some(([c]) => c === campS[k]) ? "rgba(128,128,128,.45)" : "#5ee0ff"}"><input type="color" data-camp-any="${k}" value="${campS[k]}" aria-label="${n}: any color" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label></div>`;
+  const both = campTents().length > 1 ? `<div style="margin:8px 2px 4px;font-size:12px;opacity:.75">Tent</div><div class="dseg">${campTents().map((t2) => `<button data-camp-tent="${t2}" class="${campS.tent === t2 ? "on" : ""}">${CAMP_BY[t2].name}</button>`).join("")}</div>` : "";
+  return `<div data-camp-sw>${both}${one("tc", TENT_COLS, "Tent color")}${one("lc", LAMP_COLS, "Lantern light")}</div>`;
+}
+function campBindSw(d) {
+  const again = () => {
+    const q = d.querySelector("[data-camp-sw]");
+    if (q) q.outerHTML = campSwatches();
+    campBindSw(d);
+  };
+  d.querySelectorAll("[data-camp-col]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    const [k, c] = b.dataset.campCol.split(":");
+    campColor(k, c);
+    Audio2.click();
+    again();
+  });
+  d.querySelectorAll("[data-camp-tent]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    campTent(b.dataset.campTent);
+    Audio2.click();
+    again();
+  });
+  d.querySelectorAll("[data-camp-any]").forEach((i) => i.onchange = () => {
+    campColor(i.dataset.campAny, i.value);
+    again();
+  });
+}
+/* Mall Mart's camping aisle, at the top of the clothes counter's list */
+function campShopHtml() {
+  return `<h5 class="orn-h" style="margin-top:0">⛺ Camping</h5><div class="gr-shelf">${CAMP_GEAR.map((g) => `<div class="gr-item"><i style="border-radius:10px;width:34px;height:34px;display:inline-grid;place-items:center;font-style:normal;font-size:22px">${g.icon}</i><b>${g.name}<small>${g.desc} · $${g.price}</small></b><span>${campHas(g.id) ? '<button class="ghost sm" disabled>Owned</button>' : `<button class="primary" data-camp-buy="${g.id}">Buy · $${g.price}</button>`}</span></div>`).join("")}</div><div style="padding:0 2px 14px">${campSwatches()}</div><h5 class="orn-h">👕 Clothing</h5>`;
+}
+/* the button on foot */
+function campAct() {
+  if (W2.sitP || W2.sleep) return null;
+  const h = campNear(3.6);
+  if (!h) return null;
+  return { ic: "⛺", label: h.o.mine ? "Your camp" : "Friend's camp", go: () => vr.presenting ? campVr(h.o) : campPanel(h.o) };
+}
+/* in VR the button steps through what there is to do; press again to do it */
+function campVr(o) {
+  const g = campGear(o.s), L = [...g[1] === "1" ? [["😴 SLEEP", () => campSleep(o)]] : [], ...g[2] === "1" ? [["🍡 ROAST A MARSHMALLOW", campRoast]] : [], ...o.mine ? [["🚪 SAVE AND GET OFF", () => {
+    const m = campOff();
+    if (m) hudMsg(m.toUpperCase(), 2e3);
+  }]] : []], B2 = W2.campV || (W2.campV = { i: -1, t: 0 }), now = performance.now();
+  if (!L.length) return true;
+  if (B2.i >= 0 && now - B2.t < 2600) {
+    L[B2.i % L.length][1]();
+    B2.i = -1;
+    return true;
+  }
+  B2.n = ((B2.n ?? -1) + 1) % L.length;
+  B2.i = B2.n;
+  B2.t = now;
+  hudMsg(`${L[B2.i][0]} · PRESS AGAIN NOW TO DO IT`, 2600);
+  return true;
+}
+function campPoint(out, fx, fz) {
+  if (foot.room) return;
+  for (const o of campObjs.values()) {
+    if (Math.hypot(o.x - fx, o.z - fz) > 9) continue;
+    const g = campGear(o.s), at = (x, y, z, r, label, use) => {
+      const [a, b] = campW(o, x, z);
+      out.push({ x: a, y: o.y + y, z: b, r, label, use });
+    };
+    if (g[1] === "1") at(0, 0.6, 0.9, 0.55, "😴 SLEEP IN THE TENT", () => campSleep(o));
+    if (g[2] === "1") at(0, 0.3, 3.05, 0.45, "🍡 ROAST A MARSHMALLOW", campRoast);
+    if (g[4] === "1") at(-1.75, 0.25, 1.15, 0.35, "🥤 GRAB A DRINK", campDrink);
+    if (g[0] === "1" && o.mine) at(o.m.lamp.x, o.m.lamp.y + 0.12, o.m.lamp.z, 0.16, o.s.off ? "🏮 LANTERN ON" : "🏮 LANTERN OFF", () => campLamp(o));
+    if (o.mine) at(0, 1.5, 0, 0.35, "🚪 SAVE AND GET OFF", () => {
+      const m = campOff();
+      if (m) hudMsg(m.toUpperCase(), 2e3);
+    });
+  }
+}
+/* ---- starting from a camp ---- */
+function campFind(la, lo) {
+  return campS && campS.sites.find((s) => Math.abs(s.la - la) < 1e-6 && Math.abs(s.lo - lo) < 1e-6) || null;
+}
+function campSpawn() {
+  const s = W2.campGo, a = s.car ? world.proj(s.car[0], s.car[1]) : null;
+  if (a && Math.hypot(a[0], a[1]) < 700) return { x: a[0], z: a[1], yaw: s.car[2], seg: { name: "" } };
+  const p = world.nearestRoadPoint(0, 0, 1500);
+  return p || { x: 6, z: 6, yaw: 0, seg: { name: "" } };
+}
+function campArrive() {
+  const s = W2.campGo, fresh = W2.campFresh;
+  W2.campGo = null;
+  if (!s) return;
+  if (fresh) {
+    if (s.hp > 0) player.hp = Math.min(HP_MAX, s.hp);
+    if (s.fuel != null) player.fuel = Math.max(0.12, s.fuel);
+    if (s.me > 0) W2.me = Math.min(ME_MAX, s.me);
+    W2.dist = s.dist || 0;
+    if (s.cash > 0) W2.score = Math.max(W2.score || 0, s.cash);
+    s.cash = 0;
+    if (S.timeMode !== "real" && Number.isFinite(s.t)) daynight.t = s.t;
+    if (s.gps && Array.isArray(s.gps.d)) setTimeout(() => {
+      if (mode === "world" && !gps.active) setGps(s.gps.d, s.gps.l || "Where you were heading");
+    }, 3500);
+  }
+  s.at = Date.now();
+  campSave();
+  campT = 0;
+  /* out of the car, in front of the tent */
+  try {
+    if (!foot) footToggle();
+    if (foot) {
+      const [cx, cz] = world.proj(s.la, s.lo), x = cx + Math.sin(s.yaw) * 1.9 + Math.cos(s.yaw) * 0.3, z = cz + Math.cos(s.yaw) * 1.9 - Math.sin(s.yaw) * 0.3;
+      foot.anim = null;
+      foot.x = x;
+      foot.z = z;
+      foot.y = world.groundY(x, z, null);
+      foot.body = foot.yaw = s.yaw;
+      foot.dir = foot.body;
+      foot.sp = 0;
+      footCam.yaw = s.yaw;
+      W2.snapCam = true;
+    }
+  } catch (e) {
+    console.warn("[overpass] camp start", e);
+  }
+  hudMsg(`⛺ BACK AT CAMP · ${String(s.n).toUpperCase()}${s.gps ? " · PICKING UP YOUR ROUTE" : ""}`, 3600);
+}
+function campGoto(id) {
+  const s = campS.sites.find((q) => q.id === id);
+  if (!s) return;
+  Audio2.click();
+  chosenLoc = { name: "⛺ " + s.n, lat: s.la, lon: s.lo };
+  if (mode === "menu") startWorld(s.la, s.lo, s.n);
+  else teleport(s.la, s.lo, s.n);
+}
+/* the start screen's camp button and the camps at the top of every place picker */
+function campUi() {
+  if (typeof campS === "undefined" || !campS) return;
+  const hero = document.querySelector(".mhero"), last = [...campS.sites].sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  let b = document.getElementById("mCamp");
+  if (!last) {
+    if (b) b.remove();
+  } else if (hero) {
+    if (!b) {
+      b = document.createElement("button");
+      b.id = "mCamp";
+      b.className = "mbtn big alt";
+      b.style.cssText = "grid-column:1/-1;width:100%";
+      hero.appendChild(b);
+    }
+    b.innerHTML = `<i class="mi" aria-hidden="true" style="display:grid;place-items:center;font-style:normal;font-size:34px">⛺</i><span>Continue from camp</span><small>${escapeHtml(last.n)}${last.cash > 0 ? " · $" + last.cash.toLocaleString() : ""}</small>`;
+    b.onclick = () => campGoto(last.id);
+  }
+  document.querySelectorAll("[data-locpick] .chips").forEach((c) => {
+    c.querySelectorAll("[data-camp-loc]").forEach((q) => q.remove());
+    for (const s of [...campS.sites].reverse()) {
+      const q = document.createElement("button");
+      q.dataset.campLoc = s.id;
+      q.textContent = "⛺ " + s.n;
+      if (Math.abs(chosenLoc.lat - s.la) < 1e-6 && Math.abs(chosenLoc.lon - s.lo) < 1e-6) q.className = "on";
+      q.onclick = () => setLoc({ name: "⛺ " + s.n, lat: s.la, lon: s.lo });
+      c.prepend(q);
+    }
+  });
+}
+setTimeout(() => {
+  try {
+    campUi();
+  } catch (e) {
+    console.warn("[overpass] camp menu", e);
+  }
+}, 0);
+/* what the phone's Camping app shows and does */
+function campApi() {
+  const s = campMineNear(), P = foot || player;
+  return { gear: CAMP_GEAR.map((g) => ({ id: g.id, name: g.name, ic: g.icon, own: campHas(g.id), price: Math.ceil(g.price * 1.05) })), tent: campS.tent, tents: campTents(), tc: campS.tc, lc: campS.lc, tcs: TENT_COLS, lcs: LAMP_COLS, here: s ? { id: s.id, n: s.n } : null, foot: !!foot, sites: campS.sites.map((q) => {
+    const [x, z] = world.lat0 != null && mode === "world" ? world.proj(q.la, q.lo) : [0, 0], d = Math.hypot(x - P.x, z - P.z);
+    return { id: q.id, n: q.n, d: mode === "world" ? d > 2e5 ? "far away" : fmtDist(d) : "" };
+  }) };
+}
+function campOp(op, a) {
+  if (op === "up") return campSetUp();
+  if (op === "off") return campOff();
+  if (op === "pack") return campPackUp(a);
+  if (op === "tc" || op === "lc") campColor(op, a);
+  if (op === "tent") campTent(a);
+  if (op === "gps") {
+    const s = campS.sites.find((q) => q.id === a);
+    if (s) setGps([s.la, s.lo], "⛺ " + s.n);
+    return s ? "Route set" : "";
+  }
+  return "";
+}
 /* ---------- robbing the walk-in places that have things worth taking (jewelry stores, hospitals): cases to smash, shelves to
    clear, safes to crack, and an alarm. Touch anything while it's armed and it goes off: bells, strobes, and more police for as
    long as it rings. Shut it up at the panel (the button on screen, a press with your hand or the pointer in VR) or put a bullet
@@ -107688,6 +109191,7 @@ function playStep(dt) {
   }
   fpUi();
   rbStep(dt);
+  campStep(dt);
   if (player && player.mesh && player.mesh.userData.boatLook) dressBoat(player.mesh, player.mesh.userData.boatLook);
   for (const o of dumped) if (o.mesh && o.mesh.userData.boatLook) dressBoat(o.mesh, o.mesh.userData.boatLook);
   boats.swimmer = foot && foot.swim ? foot : null;
@@ -107764,6 +109268,7 @@ var airMenu = (id) => (AIR_MENU[id] || []).map((x) => typeof x === "string" ? wi
 function airAct() {
   if (W2.flight) return { ic: "😴", label: "Sleep till you land", go: flightSleep };
   const p = airOf();
+  if (!p && !W2.board && foot && !foot.room) return campAct();
   if (!p || W2.board) return null;
   const A = p.airport, near = (q, r = 1.5) => {
     const [x, z] = airW(p, q);
@@ -109708,6 +111213,10 @@ function vrPointTargets() {
         } });
       }
     }
+  } catch {
+  }
+  try {
+    campPoint(out, fx, fz);
   } catch {
   }
   try {
