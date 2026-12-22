@@ -73145,7 +73145,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22i";
+var GAME_VER = "2026.12.22j";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -85533,6 +85533,46 @@ function tileReadyAt(x, z) {
 BS("48 input");
 var keys = {};
 var touchKeys = {};
+/* a menu that opens while you're driving: fit it between the steering and the pedals, or above them on a tall screen */
+function panelDodge(el) {
+  if (!el || foot || vr.presenting) return;
+  const W3 = innerWidth, H3 = innerHeight, k = W3 + "x" + H3;
+  if (el._dodge === k) return;
+  let L = 0, R5 = W3, T3 = H3, n = 0;
+  for (const b of document.querySelectorAll("#touch button,#tWheel")) {
+    const r = b.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || r.bottom < H3 * 0.3) continue;
+    n++;
+    T3 = Math.min(T3, r.top);
+    if (r.left + r.width / 2 < W3 / 2) L = Math.max(L, r.right);
+    else R5 = Math.min(R5, r.left);
+  }
+  if (!n) return;
+  el._dodge = k;
+  /* the horn and start button sit down the left side */
+  let L2 = 0;
+  for (const id of ["hornBtn", "keyBtn"]) {
+    const b = document.getElementById(id), r = b && b.getBoundingClientRect();
+    if (r && r.width && r.left + r.width / 2 < W3 / 2) L2 = Math.max(L2, r.right);
+  }
+  L = Math.max(L, Math.min(L2, W3 * 0.3));
+  const s = el.style, gap = R5 - L - 20, side = W3 - L2 - 16;
+  if (gap >= 280) {
+    s.left = (L + R5) / 2 + "px";
+    s.width = Math.min(430, gap) + "px";
+    s.top = "50%";
+    s.transform = "translate(-50%,-50%)";
+    s.maxHeight = H3 - 20 + "px";
+  } else {
+    const w2 = Math.min(430, side >= 260 ? side : W3 - 16);
+    s.left = (side >= 260 ? Math.max(W3 / 2, L2 + 8 + w2 / 2) : W3 / 2) + "px";
+    s.width = w2 + "px";
+    s.top = "max(8px,env(safe-area-inset-top))";
+    s.transform = "translateX(-50%)";
+    s.maxHeight = Math.max(170, T3 - 24) + "px";
+  }
+  s.boxSizing = "border-box";
+}
 /* typing on a keyboard (a real one, not a text box): hide the on-screen touch controls until the screen is touched again */
 (() => {
   const st = document.createElement("style");
@@ -85540,10 +85580,13 @@ var touchKeys = {};
 #uiEdit{z-index:2147483000!important}
 body.uiedit #hornBtn,body.uiedit #keyBtn,body.uiedit #tvRemote,body.uiedit #garageBtn,body.uiedit #hubBtn,body.uiedit #carFood,body.uiedit #bridgeBtn,body.uiedit #touch button,body.uiedit #footUi button,body.uiedit #fJoy{pointer-events:none!important}
 body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.uiedit.ue-car #carFood>button{display:flex!important}body.uiedit.ue-car #boomBtn{display:flex!important}body.uiedit.ue-foot #fCrouch,body.uiedit.ue-foot #fKiss{display:flex!important}
-body.inmenu #hornBtn,body.inmenu #keyBtn,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn,body.inmenu #touch,body.inmenu #footUi{visibility:hidden!important;pointer-events:none!important}
+body.nodrive #hornBtn,body.nodrive #keyBtn,body.nodrive #touch,body.nodrive #footUi,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn{visibility:hidden!important;pointer-events:none!important}
+body.inmenu #hornBtn,body.inmenu #keyBtn{z-index:6!important}
 body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uiedit.ue-foot #tvRemote{display:flex!important}body.uiedit.ue-foot #hornBtn,body.uiedit.ue-foot #keyBtn,body.uiedit.ue-car #tvRemote{display:none!important}`;
   document.head.appendChild(st);
-  /* any menu or full-screen panel open: hide every on-screen button until it's closed. A panel only counts when it's really
+  /* any menu or full-screen panel open: hide the extra on-screen buttons until it's closed. The DRIVING controls never go
+     while you're in a car, whatever pops up: menus sit on top of them, or shuffle over to leave them clear (panelDodge). They
+     only go in the workshop and on the games console, where there's nothing to drive. A panel only counts when it's really
      up: on screen, not see-through, and with buttons of its own showing (closed panels that just sit in the page invisible, or
      an empty wrapper, don't count) */
   /* (the gas pump panel isn't here: it's a little card that pops up while you're parked at a pump, and you still need the
@@ -85579,6 +85622,9 @@ body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uied
     if (why && why !== told) console.info("[overpass] buttons hidden for menu:", why);
     told = why;
     if (document.body.classList.contains("inmenu") !== !!why) document.body.classList.toggle("inmenu", !!why);
+    const nd = !!why && (!!foot || why === "hbox" || why === "workshop");
+    if (document.body.classList.contains("nodrive") !== nd) document.body.classList.toggle("nodrive", nd);
+    if (why === "airPanel" || why === "hubPanel") panelDodge(document.getElementById(why));
   }, 150);
   const GAME = /^(Key[A-Z]|Arrow|Space|Shift|Digit|Enter|Tab)/;
   addEventListener("keydown", (e) => {
@@ -111064,6 +111110,7 @@ function airPanelShow(title, sub, rows) {
   el.querySelector("[data-x]").onclick = airPanelClose;
   document.body.appendChild(el);
   airPanel = el;
+  panelDodge(el);
 }
 function airPanelClose() {
   if (airPanel) {
@@ -113295,7 +113342,7 @@ function engineSet(on) {
   }
 }
 function keyBtnStep(dt) {
-  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !(garage && (garage.shop || garage.insideId));
+  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !W2.hboxOn && !(garage && (garage.shop || garage.insideId));
   if (!carKey.el) {
     const b = carKey.el = document.createElement("button");
     b.id = "keyBtn";
@@ -114744,7 +114791,7 @@ function carEat() {
 var hornEl = null;
 function hornBtnStep() {
   const inGarage = !!(garage && (garage.shop || garage.insideId));
-  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !paused && !W2.hboxOn && !inGarage && (touchDevice || navigator.maxTouchPoints > 0);
+  const show2 = (mode === "world" || mode === "story") && !foot && !vr.presenting && !W2.hboxOn && !inGarage && (touchDevice || navigator.maxTouchPoints > 0);
   if (!hornEl) {
     hornEl = document.createElement("button");
     hornEl.id = "hornBtn";
