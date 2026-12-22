@@ -34117,7 +34117,8 @@ function restaurant(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY =
     }
   }
   logo(acc, M2, kind, 0, full ? H3 + 2.4 : roofY + 1.4, 0, 1.3);
-  const px = W3 / 2 + 2, pz = D / 2 + 3.5;
+  if (POLE_AT === null) return inside;
+  const [px, pz] = POLE_AT || [W3 / 2 + 2, D / 2 + 3.5];
   push2(acc, "solid", new THREE15.CylinderGeometry(0.22, 0.28, 9, 8), "#9aa0a8", M2, px, 4.5, pz);
   B(acc, "solid", M2, 4.2, 3, 0.6, px, 9.8, pz, b.pylon);
   PL(acc, sq, M2, 2.9, 2.9, px, 9.8, pz + 0.31);
@@ -35278,18 +35279,21 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
     B(acc, "solid", M2, sh * 4 + 0.6, sh + 0.5, 0.5, 0, roofY + sh / 2 + 0.3, D / 2 - 0.4, NAVY);
     PL(acc, C2.sign, M2, sh * 4, sh, 0, roofY + sh / 2 + 0.3, D / 2 - 0.12);
   }
-  const px = W3 / 2 + 2.5, pz = D / 2 + 3.5;
+  if (POLE_AT === null) return;
+  const [px, pz] = POLE_AT || [W3 / 2 + 2.5, D / 2 + 3.5];
   push2(acc, "solid", new THREE15.CylinderGeometry(0.25, 0.3, 10, 8), "#9aa0a8", M2, px, 5, pz);
   B(acc, "solid", M2, 4.4, 4.4, 0.6, px, 11.5, pz, NAVY);
   PL(acc, C2.sq, M2, 4, 4, px, 11.5, pz + 0.31);
   PL(acc, C2.sq, M2, 4, 4, px, 11.5, pz - 0.31, Math.PI);
 }
+/* where the next shop's tall sign goes, in the shop's own frame (undefined = the usual corner, null = no room for one) */
+var POLE_AT;
 function brandBuilding(acc, M2, kind, W3, D, full, roofY, chain) {
   if (kind === "repair") return repairShop(acc, M2, W3, D, full, roofY);
   if (kind === "blicks") return blicksStore(acc, M2, W3, D);
   return kind === "store32" ? supermarket(acc, M2, W3, D, full, roofY, chain) : restaurant(acc, M2, kind, W3, D, full, roofY);
 }
-function gasStation(acc, M2, withShop = true, chain) {
+function gasStation(acc, M2, withShop = true, chain, sign = [10, 7.75]) {
   const MOON = chain === "moonoco", TRIM = MOON ? "#ffd86b" : "#ffd23f", SG2 = MOON ? "moonoco" : "gas", FAS = MOON ? "#141a46" : "#12704a";
   const cw2 = 15, cd = 9.5, ch = 5;
   B(acc, "solid", M2, cw2 + 6, 0.6, cd + 8, 0, -0.22, 0, "#b9b6ae");
@@ -35356,7 +35360,8 @@ function gasStation(acc, M2, withShop = true, chain) {
       console.warn("[overpass] interior detail", e);
     }
   }
-  const px = cw2 / 2 + 2.5, pz = cd / 2 + 3;
+  if (sign) {
+  const [px, pz] = sign;
   B(acc, "solid", M2, 0.3, 4.5, 0.3, px, 2.25, pz, "#9aa0a8");
   B(acc, "solid", M2, 2.6, 2.6, 0.4, px, 5.6, pz, "#0e5a3b");
   PL(acc, "price", M2, 2.4, 2.4, px, 5.6, pz + 0.21);
@@ -35366,6 +35371,7 @@ function gasStation(acc, M2, withShop = true, chain) {
     B(acc, "solid", M2, 2.6, 2.6, 0.4, px, 8.6, pz, "#141a46");
     PL(acc, "moonocoSq", M2, 2.4, 2.4, px, 8.6, pz + 0.21);
     PL(acc, "moonocoSq", M2, 2.4, 2.4, px, 8.6, pz - 0.21, Math.PI);
+  }
   }
   return { shop: withShop ? { x: 0, z: -cd / 2 - 7, w: 13, d: 6.5, h: 3.6, door: [2.5, -cd / 2 - 3.75], till: [3, -cd / 2 - 7 + 0.4], clerk: [4.75, -cd / 2 - 7 + 0.2] } : null, walls: walls2 };
 }
@@ -47815,6 +47821,11 @@ var World = class {
       }
     }
     t2.state = "ready";
+    try {
+      this.gasRecheck(t2);
+    } catch (e2) {
+      console.warn("[overpass] stations", e2);
+    }
     this.fadeIn(t2.meshes);
     {
       const [ti, tj] = t2.key.split(",").map(Number);
@@ -50398,6 +50409,124 @@ var World = class {
     }
     return best;
   }
+  // ---------- gas stations (and shop signs) that never stand in a road or a building ----------
+  // Everything drawn round a spot: the roads, the outlines of what's built there. wid = only real mapped buildings
+  aroundOf(x, z, r, widTile) {
+    const roads = /* @__PURE__ */ new Set(), polys = /* @__PURE__ */ new Set(), a = Math.floor((x - r) / CELL2), b = Math.floor((x + r) / CELL2), c = Math.floor((z - r) / CELL2), d = Math.floor((z + r) / CELL2);
+    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) {
+      const k = i + "," + j;
+      for (const s of this.roadCells.get(k) || []) if (!s.walk) roads.add(s);
+      for (const l of [this.bldCells.get(k), this.extraCells.get(k)]) if (l) for (const o of l) if (o.poly && o.poly.length > 2 && (!widTile || o.wid != null && o.tile === widTile)) polys.add(o);
+    }
+    return { roads: [...roads], polys: [...polys] };
+  }
+  /* does the box (lx0..lx1, lz0..lz1 in the frame x, z, yaw) touch any of those roads / buildings? big = through roads only */
+  boxRoad(N2, x, z, yaw, lx0, lx1, lz0, lz1, pad3, big) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), nx = Math.max(1, Math.ceil((lx1 - lx0) / 1.8)), nz = Math.max(1, Math.ceil((lz1 - lz0) / 1.8));
+    const mlx = (lx0 + lx1) / 2, mlz = (lz0 + lz1) / 2, mx = x + mlx * c + mlz * s, mz = z - mlx * s + mlz * c, mr = Math.hypot(lx1 - lx0, lz1 - lz0) / 2 + pad3;
+    for (const g of N2.roads) {
+      if (big && (g.type === "service" || g.type === "track")) continue;
+      if (segDist(mx, mz, g) > g.hw + mr) continue;
+      if (Math.max(g.x0, g.x1) < x - 26 || Math.min(g.x0, g.x1) > x + 26 || Math.max(g.z0, g.z1) < z - 26 || Math.min(g.z0, g.z1) > z + 26) continue;
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        const lx = lx0 + (lx1 - lx0) * i / nx, lz = lz0 + (lz1 - lz0) * j / nz;
+        if (segDist(x + lx * c + lz * s, z - lx * s + lz * c, g) < g.hw + pad3) return true;
+      }
+    }
+    return false;
+  }
+  boxBld(N2, x, z, yaw, lx0, lx1, lz0, lz1) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), nx = Math.max(1, Math.ceil((lx1 - lx0) / 1.8)), nz = Math.max(1, Math.ceil((lz1 - lz0) / 1.8));
+    for (const o of N2.polys) {
+      if (o.x1 < x - 26 || o.x0 > x + 26 || o.z1 < z - 26 || o.z0 > z + 26) continue;
+      const P = o.poly;
+      for (let q = 0; q < P.length; q++) {
+        const [ax, az] = P[q], [bx2, bz] = P[(q + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(bx2 - ax, bz - az) / 1.5));
+        for (let e = 0; e < n; e++) {
+          const dx = ax + (bx2 - ax) * e / n - x, dz = az + (bz - az) * e / n - z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+          if (lx > lx0 && lx < lx1 && lz > lz0 && lz < lz1) return true;
+        }
+      }
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        const lx = lx0 + (lx1 - lx0) * i / nx, lz = lz0 + (lz1 - lz0) * j / nz;
+        if (pip3(x + lx * c + lz * s, z - lx * s + lz * c, P)) return true;
+      }
+    }
+    return false;
+  }
+  /* room for a whole station here? The pumps and the shop keep off every road, driveways too; the forecourt itself may have a
+     driveway across it (that's how you get in) but never a proper road; and nothing may touch a building */
+  gasOk(x, z, yaw, shop, N2, again) {
+    for (const ix of [-3.6, 3.6]) if (this.boxRoad(N2, x, z, yaw, ix - 0.8, ix + 0.8, -3.1, 3.1, 0.25)) return false;
+    if (this.boxRoad(N2, x, z, yaw, -10.5, 10.5, -8.75, 8.75, 0.1, true)) return false;
+    if (shop && this.boxRoad(N2, x, z, yaw, -6.7, 6.7, -15.2, -8.2, 0.3)) return false;
+    if (this.boxBld(N2, x, z, yaw, -8.3, 8.3, -5.6, 5.6) || shop && this.boxBld(N2, x, z, yaw, -7, 7, -15.6, -7.2)) return false;
+    if (again) return true;
+    if (this.claimHit(...shop ? this.claimLocal(x, z, yaw, 0, -3, 20, 19) : this.claimLocal(x, z, yaw, 0, 0, 16, 9))) return false;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const [lx, lz] of [[0, 0], [-9, -8], [9, -8], [9, 8], [-9, 8], [0, 8], [-9, 0], [9, 0], ...shop ? [[0, -12], [-6.5, -15], [6.5, -15]] : []]) {
+      const px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+      if (this.water.inside(px, pz) || this.nearTrack(px, pz, 2.5)) return false;
+    }
+    return true;
+  }
+  /* the nearest spot to (x, z) with room for one: first where the map says, then further and further out; without its shop if
+     it has to be; null when there's truly nowhere */
+  gasFind(x, z, yaw, shop) {
+    const N2 = this.aroundOf(x, z, 122), go = (r0, r1, sh) => {
+      for (let r = r0; r <= r1; r += 4) {
+        const n = r ? Math.min(28, Math.max(8, Math.round(r * 1.1))) : 1;
+        for (let k = 0; k < n; k++) {
+          const a = yaw + k / n * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, Y = r ? [] : [yaw], nr = this.nearRoad(px, pz);
+          if (r && (!nr || nr.d > 60)) continue;
+          if (nr) {
+            const f = Math.atan2(nr.px - px, nr.pz - pz), al = Math.atan2(nr.seg.x1 - nr.seg.x0, nr.seg.z1 - nr.seg.z0) + Math.PI / 2, m = Math.cos(al - f) >= 0 ? al : al + Math.PI;
+            Y.push(m, m + Math.PI / 2, m - Math.PI / 2, m + Math.PI);
+          }
+          let bs = null, bd = 20;
+          for (const g of N2.roads) if (g.type === "service") {
+            const d = segDist(px, pz, g);
+            if (d < bd) bd = d, bs = g;
+          }
+          if (bs) {
+            const al = Math.atan2(bs.x1 - bs.x0, bs.z1 - bs.z0);
+            Y.push(al, al + Math.PI, al + Math.PI / 2, al - Math.PI / 2);
+          }
+          /* only what's within reach of this spot */
+          const N3 = { roads: N2.roads.filter((g) => Math.max(g.x0, g.x1) > px - 26 && Math.min(g.x0, g.x1) < px + 26 && Math.max(g.z0, g.z1) > pz - 26 && Math.min(g.z0, g.z1) < pz + 26), polys: N2.polys.filter((o) => o.x1 > px - 26 && o.x0 < px + 26 && o.z1 > pz - 26 && o.z0 < pz + 26) };
+          for (const y of Y) if (this.gasOk(px, pz, y, sh, N3)) return { x: px, z: pz, yaw: y, shop: sh, moved: r > 0 };
+        }
+      }
+      return null;
+    };
+    return shop && go(0, 48, true) || go(0, 40, false) || shop && go(52, 96, true) || go(44, 96, false);
+  }
+  /* where round a shop its tall sign can stand: the first of these spots that's clear of roads and buildings, or null for none */
+  signSpot(x, z, yaw, list, hw) {
+    const N2 = this.aroundOf(x, z, 60), c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const [lx, lz] of list) {
+      const px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+      if (this.boxRoad(N2, px, pz, yaw, -0.3, 0.3, -0.3, 0.3, 0.6) || this.boxRoad(N2, px, pz, yaw, -hw, hw, -0.3, 0.3, 0.1, true)) continue;
+      if (this.boxBld(N2, px, pz, yaw, -hw, hw, -0.6, 0.6) || this.water.inside(px, pz) || this.nearTrack(px, pz, 2)) continue;
+      return [lx, lz];
+    }
+    return null;
+  }
+  poleSpot(x, z, yaw, W3, D) {
+    const a = W3 / 2 + 2.5, b = D / 2 + 3.5;
+    return this.signSpot(x, z, yaw, [[a, b], [-a, b], [a, D / 2 - 1], [-a, D / 2 - 1], [a, 0], [-a, 0], [a + 3, b + 2], [-a - 3, b + 2], [a, -D / 2], [-a, -D / 2]], 2.2);
+  }
+  /* a map tile has just come in: does one of its roads or buildings run through a station that was already standing next door?
+     Then lay that station's tile again, now that everything round it is known */
+  gasRecheck(t2) {
+    const x0 = t2.i * TILE - 30, z0 = t2.j * TILE - 30, L = x0 + TILE + 60, B2 = z0 + TILE + 60, seen = this._gasRe || (this._gasRe = /* @__PURE__ */ new Map());
+    for (const p of this.pois) {
+      if (p.kind !== "fuel" || p.tile === t2.key || p.x < x0 || p.x > L || p.z < z0 || p.z > B2 || (seen.get(p.key) || 0) >= 2) continue;
+      if (this.gasOk(p.x, p.z, p.yaw, !!p.shop, this.aroundOf(p.x, p.z, 26, t2.key), true)) continue;
+      seen.set(p.key, (seen.get(p.key) || 0) + 1);
+      (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(p.tile);
+    }
+  }
   // where a gas station with no mapped building goes: at its map point, pushed back off the road, facing it (same as placePoi did)
   fuelSpot(p) {
     const near = this.nearRoad(p.x, p.z);
@@ -50643,6 +50772,41 @@ var World = class {
       return b;
     };
     let cx, cz, yaw, r, gasShop = null;
+    /* a gas station: at (cx, cz, yaw) if the whole thing fits there, or else at the nearest place it does */
+    const placeGas = (shop) => {
+      const f = this.gasFind(cx, cz, yaw, shop);
+      if (!f) {
+        console.info("[overpass] no room for a gas station", p.key);
+        return false;
+      }
+      cx = f.x;
+      cz = f.z;
+      yaw = f.yaw;
+      this.claimAdd(t2.key, ...f.shop ? this.claimLocal(cx, cz, yaw, 0, -3, 20, 19) : this.claimLocal(cx, cz, yaw, 0, 0, 16, 9));
+      if (f.moved) {
+        /* it's not where the ground was cleared for it: clear the trees here, and keep buildings that load later off it */
+        const zn = { x: cx - 3.5 * Math.sin(yaw), z: cz - 3.5 * Math.cos(yaw), r: 13, tile: t2.key }, q = [[-10, -16], [10, -16], [10, 9], [-10, 9]].map(([a, b]) => toW(cx, cz, yaw, a, b)), cut = () => {
+          try {
+            this.pruneTreesIn(q);
+          } catch {
+          }
+        };
+        this.clearZones.push(zn);
+        cut();
+        setTimeout(cut, 1500);
+        setTimeout(cut, 5e3);
+      }
+      const sign = this.signSpot(cx, cz, yaw, [[10, 7.75], [-10, 7.75], [10, -6.5], [-10, -6.5], [10, 0], [-10, 0]], 1.4), back = f.shop ? -15 : -4;
+      const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, back), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, back), toW(cx, cz, yaw, -9, 6)]) - 0.05;
+      M2.makeRotationY(yaw).setPosition(cx, base, cz);
+      this._fb = base;
+      const gs = gasStation(acc, M2, f.shop, p.chain, sign);
+      for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
+      if (gs.shop) gasShop = { ...gs.shop, y: base };
+      if (sign) rectCell(cx, cz, yaw, ...sign, 0.5, 0.5);
+      r = 8;
+      return true;
+    };
     if (p.poly) {
       const P = p.poly;
       let best = 0, ang = 0;
@@ -50726,7 +50890,7 @@ var World = class {
           this.claimAdd(t2.key, ...cl);
         }
         M2.makeRotationY(yaw).setPosition(cx, base, cz);
-        const bk = p.c258 ? "c258" : p.kind, bi = shopOnly ? null : brandBuilding(acc, M2, bk, Wc, Dc, !p.decorOnly, roofY, p.chain);
+        const bk = p.c258 ? "c258" : p.kind, bi = shopOnly ? null : (POLE_AT = this.poleSpot(cx, cz, yaw, Wc, Dc), brandBuilding)(acc, M2, bk, Wc, Dc, !p.decorOnly, roofY, p.chain);
         if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc" || p.kind === "bq" || (p.kind === "subclose" || p.kind === "sundollar")) && !p.decorOnly) {
           if (bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
@@ -50744,40 +50908,15 @@ var World = class {
           if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, lx + uw * 0.3, D / 2, bk);
           if (p.kind === "pizza" || p.kind === "sundollar") gasShop = this.babkaInside(acc, cx, cz, yaw, lx + uw * 0.3, D / 2, p.kind);
         }
-        if (!shopOnly) {
-          const [qx, qz] = toW(cx, cz, yaw, Wc / 2 + 2, Dc / 2 + 3.5);
+        if (!shopOnly && POLE_AT) {
+          const [qx, qz] = toW(cx, cz, yaw, ...POLE_AT);
           rectCell(qx, qz, yaw, 0, 0, 0.7, 0.7);
         }
         r = Math.max(Wd, D) / 2 + 7;
-      } else if (p.replace) {
-        const off = 11.75;
-        [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
-        {
-          const cl = this.claimLocal(cx, cz, yaw, 0, -4.5, 20, 22);
-          if (this.claimHit(...cl)) return;
-          this.claimAdd(t2.key, ...cl);
-        }
-        const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -15), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -15), toW(cx, cz, yaw, -9, 6)]) - 0.05;
-        M2.makeRotationY(yaw).setPosition(cx, base, cz);
-        this._fb = base;
-        const gs = gasStation(acc, M2, true, p.chain);
-        for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
-        gasShop = { ...gs.shop, y: base };
-        rectCell(cx, cz, yaw, 10, 7.75, 0.5, 0.5);
-        r = 8;
       } else {
-        const off = D / 2 + 6.5;
+        const off = p.replace ? 11.75 : D / 2 + 6.5;
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
-        {
-          const cl = this.claimLocal(cx, cz, yaw, 0, 0, 16, 9);
-          if (this.claimHit(...cl)) return;
-          this.claimAdd(t2.key, ...cl);
-        }
-        const base = baseAt([[cx, cz], toW(cx, cz, yaw, -7, -4), toW(cx, cz, yaw, 7, 4), toW(cx, cz, yaw, 7, -4), toW(cx, cz, yaw, -7, 4)]) - 0.05;
-        M2.makeRotationY(yaw).setPosition(cx, base, cz);
-        this._fb = base;
-        gasStation(acc, M2, false, p.chain);
-        r = 8;
+        if (!placeGas(!!p.replace)) return;
       }
     } else {
       cx = p.x;
@@ -50904,6 +51043,7 @@ var World = class {
         }
         const by = baseAt([[dx, dz]]) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
+        POLE_AT = this.poleSpot(cx, cz, yaw, 24, 1.2);
         brandBuilding(acc, M2, "store32", 24, 1.2, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6), p.chain);
         gasShop = this.babkaInside(acc, cx, cz, yaw, 0, 0.6, "store32", p.chain);
         r = 30;
@@ -50929,18 +51069,20 @@ var World = class {
           const foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
           const by = baseAt(foot2) - 0.3;
           M2.makeRotationY(yaw).setPosition(cx, by, cz);
+          POLE_AT = this.poleSpot(cx, cz, yaw, W3, D);
           const bi = brandBuilding(acc, M2, p.c258 ? "c258" : p.kind, W3, D, true, void 0, p.chain);
           if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc" || p.kind === "bq" || (p.kind === "subclose" || p.kind === "sundollar")) && bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
             gasShop = { ...bi.shop, y: by + bi.shop.fy };
           } else rectCell(cx, cz, yaw, 0, 0, W3, D);
-          rectCell(cx, cz, yaw, W3 / 2 + 2, D / 2 + 3.5, 0.7, 0.7);
+          if (POLE_AT) rectCell(cx, cz, yaw, ...POLE_AT, 0.7, 0.7);
           r = 15;
         } else {
           M2.makeRotationY(yaw).setPosition(p.x, baseAt([[p.x, p.z]]) - 0.3, p.z);
+          POLE_AT = this.poleSpot(p.x, p.z, yaw, W3, D);
           brandBuilding(acc, M2, p.c258 ? "c258" : p.kind, W3, D, false, Math.max(4, (p.mallLevels || 1) * 3.2 + 0.6), p.chain);
-          const [qx, qz] = toW(p.x, p.z, yaw, W3 / 2 + 2, D / 2 + 3.5);
-          rectCell(qx, qz, yaw, 0, 0, 0.7, 0.7);
+          const [qx, qz] = toW(p.x, p.z, yaw, ...POLE_AT || [0, 0]);
+          if (POLE_AT) rectCell(qx, qz, yaw, 0, 0, 0.7, 0.7);
           cx = p.x;
           cz = p.z;
           r = 16;
@@ -50973,6 +51115,7 @@ var World = class {
         const big = p.kind === "store32", sm = p.kind === "babka", W3 = big ? 56 : sm ? 11 : 16, D = big ? 38 : sm ? 8 : 11, foot2 = [toW(cx, cz, yaw, -W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, -D / 2), toW(cx, cz, yaw, W3 / 2, D / 2), toW(cx, cz, yaw, -W3 / 2, D / 2)];
         const by = baseAt(foot2) - 0.3;
         M2.makeRotationY(yaw).setPosition(cx, by, cz);
+        POLE_AT = this.poleSpot(cx, cz, yaw, W3, D);
         const bi = brandBuilding(acc, M2, p.c258 ? "c258" : p.kind, W3, D, true, void 0, p.chain);
         if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc" || p.kind === "bq" || (p.kind === "subclose" || p.kind === "sundollar")) && bi && bi.walls) {
           for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
@@ -50983,7 +51126,7 @@ var World = class {
           const [ddx, dfz] = store32Door(W3, D, true);
           gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32", p.chain);
         }
-        rectCell(cx, cz, yaw, W3 / 2 + 2.5, D / 2 + 3.5, 0.7, 0.7);
+        if (POLE_AT) rectCell(cx, cz, yaw, ...POLE_AT, 0.7, 0.7);
         r = big ? 38 : 15;
       } else {
         if (p.spot) {
@@ -50991,22 +51134,7 @@ var World = class {
           cz = p.spot.z;
           yaw = p.spot.yaw;
         }
-        {
-          const cl = this.claimLocal(cx, cz, yaw, 0, -3, 20, 19);
-          if (this.claimHit(...cl)) return;
-          this.claimAdd(t2.key, ...cl);
-        }
-        const base = baseAt([[cx, cz], toW(cx, cz, yaw, -9, -12), toW(cx, cz, yaw, 9, 6), toW(cx, cz, yaw, 9, -12), toW(cx, cz, yaw, -9, 6)]) - 0.05;
-        const shopFree = true;
-        M2.makeRotationY(yaw).setPosition(cx, base, cz);
-        this._fb = base;
-        const gs = gasStation(acc, M2, shopFree, p.chain);
-        if (shopFree) {
-          for (const [wx, wz, ww, wd] of gs.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
-          gasShop = { ...gs.shop, y: base };
-        }
-        rectCell(cx, cz, yaw, 10, 7.75, 0.5, 0.5);
-        r = 8;
+        if (!placeGas(true)) return;
       }
     }
     if (gasShop && !gasShop.room && Number.isFinite(gasShop.y)) {
@@ -73515,7 +73643,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22k";
+var GAME_VER = "2026.12.22l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -101394,13 +101522,194 @@ function renderMpTab() {
 BS("89 minimap");
 var mini = $("#mini");
 var mctx = mini.getContext("2d");
+/* drawn at 200 x 200, shown sharp: the canvas really has 2.2 times the dots */
+var MINI_K = 2.2;
+mini.width = mini.height = Math.round(200 * MINI_K);
+mini.style.cssText += ";border:0;background:transparent;box-shadow:0 4px 18px rgba(0,0,0,.45)";
+/* the map itself (ground, parks, water, buildings, roads) is painted once onto a north-up sheet round you, and only the sheet's
+   turned and slid each frame. It's painted again when you near its edge or more of the world has loaded */
+var ML = { c: null, x: 1e9, z: 1e9, sig: "", t: 0, half: 360, k: 1.6 };
+var ML_ROAD = { motorway: [6, "#f39c3d"], trunk: [5, "#f5b454"], primary: [4, "#f7d774"], secondary: [3, "#f3ecc6"], tertiary: [2, "#dfe5f3"], service: [0, "#76819d"], track: [0, "#8a7858"] };
+function miniSheet(PC) {
+  let n = 0;
+  for (const t2 of world.tiles.values()) if (t2.state === "ready") n++;
+  const sig = n + ":" + (world.water.groups || 0) + ":" + world.areas.length, now = performance.now(), far = Math.hypot(PC.x - ML.x, PC.z - ML.z);
+  if (!ML.job) {
+    if (ML.c && far < 60 && (sig === ML.sig || now - ML.t < 1500) && now - ML.t < 2e4) return;
+    ML.sig = sig;
+    ML.job = miniPaint(PC.x, PC.z);
+  }
+  /* a couple of milliseconds a go, on a spare sheet, so it never holds up a frame. Swapped in when it's done */
+  const end = now + (lowDev ? 1.6 : 2.5);
+  let steps = 0;
+  try {
+    do {
+      const q = ML.job.next();
+      if (!q.done) continue;
+      ML.job = null;
+      ML.spare = ML.c;
+      [ML.c, ML.x, ML.z] = q.value;
+      ML.t = performance.now();
+      break;
+    } while (++steps < 14 && performance.now() < end);
+    /* copying one dot makes the browser really paint what's been asked for so far, instead of saving it all up for the last frame */
+    if (ML.job && ML.cv) mctx.drawImage(ML.cv, 0, 0, 1, 1, 0, 0, 1, 1);
+  } catch (e) {
+    ML.job = null;
+    ML.t = performance.now();
+    throw e;
+  }
+}
+function* miniPaint(px, pz) {
+  let cv = ML.spare;
+  ML.spare = null;
+  if (!cv) {
+    ML.k = lowDev ? 1.25 : 1.6;
+    cv = document.createElement("canvas");
+    cv.width = cv.height = Math.round(ML.half * 2 * ML.k);
+  }
+  ML.cv = cv;
+  const g = cv.getContext("2d"), k = ML.k, X0 = px - ML.half, Z0 = pz - ML.half, X1 = X0 + ML.half * 2, Z1 = Z0 + ML.half * 2;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = "#1d2538";
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(k, 0, 0, k, -X0 * k, -Z0 * k);
+  const shape = (P) => {
+    g.beginPath();
+    for (let i = 0; i < P.length; i++) i ? g.lineTo(P[i][0], P[i][1]) : g.moveTo(P[i][0], P[i][1]);
+    g.closePath();
+  }, off = (o) => o.x1 < X0 || o.x0 > X1 || o.z1 < Z0 || o.z0 > Z1;
+  /* parks, woods, fields: their own colour, sunk into the dark */
+  g.globalAlpha = 0.36;
+  let n = 0;
+  for (const pri of [false, true]) for (const a of world.areas.slice()) if (!!a.pri === pri && !off(a)) {
+    g.globalAlpha = 0.36;
+    shape(a.poly);
+    g.fillStyle = "#" + a.col.getHexString();
+    g.fill();
+    if (++n % 8 === 0) yield;
+  }
+  g.globalAlpha = 1;
+  if (world.water.groups) {
+    const st = 1 / k * 1.5;
+    g.fillStyle = "#2f78c4";
+    for (let z = Z0; z < Z1; z += st) {
+      for (const [a, b] of world.water.intervals(z, X0, X1)) g.fillRect(a, z - st * 0.55, b - a, st * 1.15);
+      if (++n % 12 === 0) yield;
+    }
+  }
+  const C2 = 24, i0 = Math.floor(X0 / C2), i1 = Math.floor(X1 / C2), j0 = Math.floor(Z0 / C2), j1 = Math.floor(Z1 / C2), bl = /* @__PURE__ */ new Set(), rd = /* @__PURE__ */ new Set();
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    if (j === j0) yield;
+    const key2 = i + "," + j;
+    for (const o of world.bldCells.get(key2) || []) if (o.wid != null && o.poly) bl.add(o);
+    for (const o of world.roadCells.get(key2) || []) rd.add(o);
+  }
+  g.lineJoin = g.lineCap = "round";
+  g.fillStyle = "#3d4967";
+  g.strokeStyle = "#56648a";
+  g.lineWidth = 0.9;
+  for (const o of bl) {
+    shape(o.poly);
+    g.fill();
+    g.stroke();
+    if (++n % 12 === 0) yield;
+  }
+  for (const T3 of (world.tunnels || []).slice()) if (T3.kind === "road") {
+    g.beginPath();
+    T3.dp.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.setLineDash([5, 6]);
+    g.strokeStyle = "rgba(190,200,225,.55)";
+    g.lineWidth = 5;
+    g.stroke();
+    g.setLineDash([]);
+  }
+  /* roads: every dark edge first, then the fills, big roads last, so crossings join up cleanly */
+  const L = {};
+  for (const s of rd) {
+    const q = s.walk ? "w" : (ML_ROAD[(s.type || "").replace("_link", "")] ? (s.type || "").replace("_link", "") : "other"), w2 = s.walk ? 1.7 : Math.max(s.hw * 2, q === "service" || q === "track" ? 3 : 5), id = q + ":" + Math.round(w2);
+    const p = L[id] || (L[id] = { q, w: w2, r: s.walk ? -1 : ML_ROAD[q] ? ML_ROAD[q][0] : 1, c: s.walk ? "rgba(170,182,212,.45)" : ML_ROAD[q] ? ML_ROAD[q][1] : "#c6cee2", p: [], n: 0 });
+    if (p.n++ % 120 === 0) p.p.push(new Path2D());
+    const T3 = p.p[p.p.length - 1];
+    T3.moveTo(s.x0, s.z0);
+    T3.lineTo(s.x1, s.z1);
+    if (++n % 200 === 0) yield;
+  }
+  const O = Object.values(L).sort((a, b) => a.r - b.r);
+  g.strokeStyle = "#0f1420";
+  for (const p of O) if (p.r >= 0) {
+    g.lineWidth = p.w + 3.2;
+    for (const q of p.p) {
+      g.stroke(q);
+      yield;
+    }
+  }
+  for (const p of O) {
+    g.lineWidth = p.w;
+    g.strokeStyle = p.c;
+    for (const q of p.p) {
+      g.stroke(q);
+      yield;
+    }
+  }
+  return [cv, px, pz];
+}
+/* the ring round the edge, with a mark for each compass point */
+function miniRing(c, yaw) {
+  c.beginPath();
+  c.arc(100, 100, 96.5, 0, 7);
+  c.lineWidth = 7;
+  c.strokeStyle = "#0e1322";
+  c.stroke();
+  c.beginPath();
+  c.arc(100, 100, 92.6, 0, 7);
+  c.lineWidth = 1.2;
+  c.strokeStyle = "rgba(255,255,255,.28)";
+  c.stroke();
+  c.beginPath();
+  c.arc(100, 100, 99, 0, 7);
+  c.lineWidth = 1.4;
+  c.strokeStyle = "rgba(140,170,255,.5)";
+  c.stroke();
+  if (yaw == null) return;
+  for (let i = 0; i < 24; i++) {
+    /* i = 0 is north, going round clockwise */
+    const a = i / 24 * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a), sx = -x * Math.cos(yaw) + z * Math.sin(yaw), sy = -(x * Math.sin(yaw) + z * Math.cos(yaw)), main2 = i % 6 === 0;
+    if (main2) {
+      const n = i === 0;
+      c.beginPath();
+      c.arc(100 + sx * 91, 100 + sy * 91, n ? 9 : 6.6, 0, 7);
+      c.fillStyle = n ? "#ff4d3a" : "#0e1322";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = n ? "#fff" : "rgba(255,255,255,.35)";
+      c.stroke();
+      c.fillStyle = "#fff";
+      c.font = `800 ${n ? 12 : 9}px "Chakra Petch", system-ui`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("NESW"[i / 6], 100 + sx * 91, 100 + sy * 91 + 0.6);
+    } else {
+      c.beginPath();
+      c.moveTo(100 + sx * 94, 100 + sy * 94);
+      c.lineTo(100 + sx * 98, 100 + sy * 98);
+      c.lineWidth = 1;
+      c.strokeStyle = "rgba(255,255,255,.4)";
+      c.stroke();
+    }
+  }
+}
 function drawMini() {
-  const w2 = mini.width, h = mini.height, c = mctx;
+  const w2 = 200, h = 200, c = mctx;
+  let ringYaw = null;
+  c.setTransform(MINI_K, 0, 0, MINI_K, 0, 0);
   c.clearRect(0, 0, w2, h);
   c.save();
   c.beginPath();
-  c.arc(w2 / 2, h / 2, w2 / 2 - 2, 0, 7);
+  c.arc(w2 / 2, h / 2, w2 / 2 - 4, 0, 7);
   c.clip();
+  c.fillStyle = "#1d2538";
+  c.fillRect(0, 0, w2, h);
   if (mode === "story" && track) {
     if (!track._mm) {
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -101444,35 +101753,26 @@ function drawMini() {
     }
   } else if (mode === "world") {
     const PC = foot ? { x: foot.x, z: foot.z, yaw: foot.body ?? foot.yaw } : player;
-    const R5 = 170, s = w2 / 2 / R5, yaw = PC.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    /* on foot it's close in; the faster you drive the further you see */
+    const wantR = foot ? 105 : Math.min(235, 135 + Math.abs(player.speed || 0) * 2.6);
+    ML.r = ML.r ? ML.r + (wantR - ML.r) * 0.05 : wantR;
+    const R5 = ML.r * 1.25, s = w2 / 2 / ML.r, hy = h * 0.6, yaw = PC.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
+    ringYaw = yaw;
     const P = (x, z) => {
       const dx = x - PC.x, dz = z - PC.z;
-      return [w2 / 2 + (dx * rx + dz * rz) * s, h / 2 - (dx * fx + dz * fz) * s];
+      return [w2 / 2 + (dx * rx + dz * rz) * s, hy - (dx * fx + dz * fz) * s];
     };
-    const ci = Math.floor(PC.x / 24), cj = Math.floor(PC.z / 24), n = Math.ceil(R5 / 24) + 1, seen = /* @__PURE__ */ new Set();
+    c.save();
+    try {
+      miniSheet(PC);
+      c.transform(rx * s, -fx * s, rz * s, -fz * s, w2 / 2, hy);
+      c.imageSmoothingQuality = "high";
+      if (ML.c) c.drawImage(ML.c, ML.x - ML.half - PC.x, ML.z - ML.half - PC.z, ML.half * 2, ML.half * 2);
+    } catch (e) {
+      if (!ML.bad) console.warn("[overpass] minimap", ML.bad = e);
+    }
+    c.restore();
     c.lineCap = "round";
-    if (world.water.groups) {
-      const st = 12;
-      c.fillStyle = "rgba(80,150,220,.55)";
-      const gx = Math.round(PC.x / st) * st, gz = Math.round(PC.z / st) * st;
-      for (let x = gx - R5; x <= gx + R5; x += st) for (let z = gz - R5; z <= gz + R5; z += st) if (world.water.inside(x, z)) {
-        const [a, b] = P(x, z);
-        c.beginPath();
-        c.arc(a, b, st * s * 0.78, 0, 7);
-        c.fill();
-      }
-    }
-    for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const sg of world.roadCells.get(i + "," + j) || []) {
-      if (seen.has(sg)) continue;
-      seen.add(sg);
-      const [a, b] = P(sg.x0, sg.z0), [d, e] = P(sg.x1, sg.z1);
-      c.strokeStyle = sg.walk ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.7)";
-      c.lineWidth = Math.max(1.2, sg.hw * 2 * s);
-      c.beginPath();
-      c.moveTo(a, b);
-      c.lineTo(d, e);
-      c.stroke();
-    }
     for (const L of world.trackLines.values()) {
       if (L.tunnel) continue;
       const q0 = L.pts[0], q1 = L.pts[L.pts.length - 1];
@@ -101524,14 +101824,18 @@ function drawMini() {
         on ? c.lineTo(a, b) : c.moveTo(a, b);
         on = true;
       }
-      c.strokeStyle = "rgba(10,40,90,.7)";
-      c.lineWidth = 7;
+      const gw = Math.max(5, Math.min(9, 9 * s));
+      c.strokeStyle = "#08325f";
+      c.lineWidth = gw + 3;
       c.stroke();
-      c.strokeStyle = "#3aa8ff";
-      c.lineWidth = 4;
+      c.strokeStyle = "#35a7ff";
+      c.lineWidth = gw;
+      c.stroke();
+      c.strokeStyle = "rgba(255,255,255,.55)";
+      c.lineWidth = 1.2;
       c.stroke();
       let [ea, eb] = P(gps.endPt[0], gps.endPt[1]);
-      const dd = Math.hypot(ea - w2 / 2, eb - h / 2), lim = w2 / 2 - 10;
+      const dd = Math.hypot(ea - w2 / 2, eb - h / 2), lim = w2 / 2 - 17;
       if (dd > lim) {
         ea = w2 / 2 + (ea - w2 / 2) * lim / dd;
         eb = h / 2 + (eb - h / 2) * lim / dd;
@@ -101558,12 +101862,17 @@ function drawMini() {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
       const ic = POI_ICON[p.lm ? "landmark" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      if (Math.hypot(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
+      c.fillStyle = "rgba(0,0,0,.4)";
+      c.beginPath();
+      c.arc(a, b + 1.4, 8.6, 0, 7);
+      c.fill();
       c.fillStyle = ic[0];
       c.beginPath();
-      c.arc(a, b, 6.5, 0, 7);
+      c.arc(a, b, 7.4, 0, 7);
       c.fill();
       c.strokeStyle = "#fff";
-      c.lineWidth = 1.3;
+      c.lineWidth = 1.5;
       c.stroke();
       c.fillStyle = ic[1];
       c.fillText(ic[2], a, b + 0.5);
@@ -101589,7 +101898,7 @@ function drawMini() {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
       for (const v of drugVans()) {
         let [a, b] = P(v.x, v.z);
-        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 12, edge = dd > lim;
+        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 19, edge = dd > lim;
         if (edge) {
           a = w2 / 2 + (a - w2 / 2) * lim / dd;
           b = h / 2 + (b - h / 2) * lim / dd;
@@ -101621,7 +101930,7 @@ function drawMini() {
       if (!f) continue;
       const clampP = (x, z, pad3) => {
         let [a2, b2] = P(x, z);
-        const dd = Math.hypot(a2 - w2 / 2, b2 - h / 2), lim = w2 / 2 - pad3;
+        const dd = Math.hypot(a2 - w2 / 2, b2 - h / 2), lim = w2 / 2 - pad3 - 7;
         if (dd > lim) {
           a2 = w2 / 2 + (a2 - w2 / 2) * lim / dd;
           b2 = h / 2 + (b2 - h / 2) * lim / dd;
@@ -101669,7 +101978,7 @@ function drawMini() {
     if (fed && !S.noFed) for (const f of fed.dots()) {
       if (f.kind === "gen") {
         let [a2, b2] = P(f.x, f.z);
-        const dd2 = Math.hypot(a2 - w2 / 2, b2 - h / 2), lim2 = w2 / 2 - 8;
+        const dd2 = Math.hypot(a2 - w2 / 2, b2 - h / 2), lim2 = w2 / 2 - 15;
         if (dd2 > lim2) {
           a2 = w2 / 2 + (a2 - w2 / 2) * lim2 / dd2;
           b2 = h / 2 + (b2 - h / 2) * lim2 / dd2;
@@ -101711,7 +102020,7 @@ function drawMini() {
         continue;
       }
       let [a, b] = P(f.x, f.z);
-      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 10;
+      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 17;
       if (dd > lim) {
         if (f.dead) continue;
         a = w2 / 2 + (a - w2 / 2) * lim / dd;
@@ -101737,7 +102046,7 @@ function drawMini() {
     }
     if (skyPlanes) for (const pl of skyPlanes.dots()) {
       let [a, b] = P(pl.x, pl.z);
-      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 8;
+      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 15;
       if (dd > lim) {
         a = w2 / 2 + (a - w2 / 2) * lim / dd;
         b = h / 2 + (b - h / 2) * lim / dd;
@@ -101755,7 +102064,7 @@ function drawMini() {
     }
     if (planes) for (const pl of planes.dots()) {
       let [a, b] = P(pl.x, pl.z);
-      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 8;
+      const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 15;
       if (dd > lim) {
         a = w2 / 2 + (a - w2 / 2) * lim / dd;
         b = h / 2 + (b - h / 2) * lim / dd;
@@ -101776,7 +102085,7 @@ function drawMini() {
       for (const cp of police.cops) {
         if (cp.leave) continue;
         let [a, b] = P(cp.car.x, cp.car.z);
-        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 8;
+        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 15;
         if (dd > lim) {
           a = w2 / 2 + (a - w2 / 2) * lim / dd;
           b = h / 2 + (b - h / 2) * lim / dd;
@@ -101794,7 +102103,7 @@ function drawMini() {
       const oc = ownCar || (foot ? player : null);
       if (oc) {
         let [a, b] = P(oc.x, oc.z);
-        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 12;
+        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 19;
         if (dd > lim) {
           a = w2 / 2 + (a - w2 / 2) * lim / dd;
           b = h / 2 + (b - h / 2) * lim / dd;
@@ -101816,7 +102125,7 @@ function drawMini() {
       }
       if (ownCar && foot) {
         let [a, b] = P(player.x, player.z);
-        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 10;
+        const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 17;
         if (dd > lim) {
           a = w2 / 2 + (a - w2 / 2) * lim / dd;
           b = h / 2 + (b - h / 2) * lim / dd;
@@ -101830,22 +102139,37 @@ function drawMini() {
         c.stroke();
       }
     }
-    const [na, nb] = [w2 / 2 + (0 * rx + -1 * rz) * (w2 / 2 - 12), h / 2 - (0 * fx + -1 * fz) * (w2 / 2 - 12)];
-    c.fillStyle = "#ff5a3c";
-    c.font = "700 14px Chakra Petch";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText("N", na, nb);
-    c.fillStyle = "#fff";
+    /* you: the way you're looking fans out ahead of the arrow */
+    const fan = c.createRadialGradient(w2 / 2, hy, 4, w2 / 2, hy, 58);
+    fan.addColorStop(0, "rgba(120,190,255,.5)");
+    fan.addColorStop(1, "rgba(120,190,255,0)");
+    c.fillStyle = fan;
     c.beginPath();
-    c.moveTo(w2 / 2, h / 2 - 9);
-    c.lineTo(w2 / 2 + 6, h / 2 + 6);
-    c.lineTo(w2 / 2, h / 2 + 3);
-    c.lineTo(w2 / 2 - 6, h / 2 + 6);
+    c.moveTo(w2 / 2, hy);
+    c.arc(w2 / 2, hy, 58, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
     c.closePath();
     c.fill();
+    c.save();
+    c.translate(w2 / 2, hy);
+    c.shadowColor = "rgba(0,0,0,.6)";
+    c.shadowBlur = 6;
+    c.beginPath();
+    c.moveTo(0, -12);
+    c.lineTo(8.5, 9);
+    c.lineTo(0, 4.5);
+    c.lineTo(-8.5, 9);
+    c.closePath();
+    c.fillStyle = "#fff";
+    c.fill();
+    c.shadowBlur = 0;
+    c.lineJoin = "round";
+    c.lineWidth = 2;
+    c.strokeStyle = "#1677ff";
+    c.stroke();
+    c.restore();
   }
   c.restore();
+  miniRing(c, ringYaw);
 }
 BS("90 camera");
 var camTarget = new THREE76.Vector3();
