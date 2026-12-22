@@ -2943,13 +2943,20 @@ function db() {
     try {
       const r = indexedDB.open("overpass-garage", 1);
       r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        r.result.onclose = () => dbp = null;
+        res(r.result);
+      };
       r.onerror = () => rej(r.error);
       r.onblocked = () => rej(new Error("blocked"));
     } catch (e) {
       rej(e);
     }
-  }).catch(() => null);
+  }).catch(() => {
+    /* couldn't open it this time: try again on the next read instead of giving up for good */
+    dbp = null;
+    return null;
+  });
   return dbp;
 }
 async function idbSet(k, v) {
@@ -2982,6 +2989,8 @@ async function idbGet(k) {
       };
       rq.onerror = () => res(null);
     } catch {
+      /* the browser closed the storage behind our back (phones do that in the background): open it afresh next time */
+      dbp = null;
       res(null);
     }
   });
@@ -3073,8 +3082,17 @@ function capTextures(mt, MAX5 = 2048) {
     }
   }
 }
+/* a fresh mesh unpacker: after a failed download the old one would go on failing for ever */
+var dracoTries = 0;
+function dracoFresh() {
+  if (dracoTries++ > 5) return;
+  draco = new DRACOLoader();
+  draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.6/");
+  gltf.setDRACOLoader(draco);
+}
 function modelTemplate(a) {
-  if (!templates.has(a.h)) templates.set(a.h, parseModel(a.ext, b64ToBuf(a.data)).then((o) => {
+  if (!templates.has(a.h)) {
+    const tp = Promise.race([new Promise((r) => r(parseModel(a.ext, b64ToBuf(a.data)))), new Promise((r, no) => setTimeout(() => no(new Error("took too long")), 45e3))]).then((o) => {
     o.traverse((m) => {
       if (!m.isMesh) return;
       m.castShadow = true;
@@ -3090,7 +3108,14 @@ function modelTemplate(a) {
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) capTextures(mt);
     });
     return o;
-  }));
+    });
+    templates.set(a.h, tp);
+    /* a load that failed isn't remembered, so the next try really tries again */
+    tp.catch(() => {
+      if (templates.get(a.h) === tp) templates.delete(a.h);
+      dracoFresh();
+    });
+  }
   return templates.get(a.h);
 }
 async function testModel(ext, buf) {
@@ -5420,6 +5445,11 @@ function buildDriver(look, opts = {}) {
     }
     if (custom.head && custom.head.g) custom.head.g.visible = showHead && !!custom.head.on;
   }
+  /* a face (or clothes) model that didn't load: try again in 3 s, 6 s, 12 s… up to once a minute */
+  function partAgain(me) {
+    me.fails = (me.fails || 0) + 1;
+    me.again = me.fails > 10 ? 0 : performance.now() + Math.min(6e4, 1500 * 2 ** me.fails);
+  }
   function syncParts(list) {
     let changed = false;
     for (const [id, , big, anchor] of PART_SLOTS) {
@@ -5428,9 +5458,12 @@ function buildDriver(look, opts = {}) {
         let c = custom.shoes;
         if (!c || c.key !== key2) {
           if (c && c.mounts) for (const mt of c.mounts) if (mt.parent) mt.parent.remove(mt);
-          c = custom.shoes = { key: key2, mounts: null, adj: null, on: 0 };
+          c = custom.shoes = { key: key2, mounts: null, adj: null, on: 0, again: ok ? -1 : 0 };
           changed = true;
-          if (ok) {
+        }
+        {
+          if (ok && c.again && performance.now() > c.again) {
+            c.again = 0;
             const me = c, m0 = cleanPart(a.m);
             modelTemplate({ h: a.h, ext: m0.ext, data: a.data }).then((tpl) => {
               if (custom.shoes !== me) return;
@@ -5440,6 +5473,7 @@ function buildDriver(look, opts = {}) {
               vis();
             }).catch((e) => {
               console.warn("[overpass] custom shoes", e);
+              partAgain(me);
             });
           }
         }
@@ -5454,9 +5488,12 @@ function buildDriver(look, opts = {}) {
       let c = custom[id];
       if (!c || c.key !== key2) {
         if (c && c.g) g.remove(c.g);
-        c = custom[id] = { key: key2, g: null, on: 0 };
+        c = custom[id] = { key: key2, g: null, on: 0, again: ok ? -1 : 0 };
         changed = true;
-        if (ok) {
+      }
+      {
+        if (ok && c.again && performance.now() > c.again) {
+          c.again = 0;
           const me = c, m0 = cleanPart(a.m);
           modelTemplate({ h: a.h, ext: m0.ext, data: a.data }).then((tpl) => {
             if (custom[id] !== me) return;
@@ -5503,6 +5540,7 @@ function buildDriver(look, opts = {}) {
             vis();
           }).catch((e) => {
             console.warn("[overpass] driver part", id, e);
+            partAgain(me);
           });
         }
       }
@@ -6445,17 +6483,62 @@ float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       vec2 cid = floor(cellF);
       vec2 f = fract(cellF);
       dir.z = min(dir.z, -0.02);
+      vec2 seed = cid + floor(vIWP.xz / 23.0) * 7.31 + floor(vIWP.y / 3.2) * 3.7;
+      float r1 = rHash(seed), r2 = rHash(seed + 1.7), r3 = rHash(seed + 4.1), r4 = rHash(seed + 7.3), r5 = rHash(seed + 9.9);
+      float lit = step(0.62, r1 * 0.5 + r3 * 0.5), ng = clamp(uNightGlow, 0.0, 1.0), rc = rHash(seed + 12.7);
+      /* three kinds of window: curtains shut (nothing to see), thin net curtains (only shapes through them), and open ones with
+         the whole room behind. The first two skip nearly all the work of drawing a room */
+      vec3 col, fabC = r2 < 0.2 ? vec3(0.80, 0.74, 0.62) : r2 < 0.38 ? vec3(0.52, 0.58, 0.66) : r2 < 0.54 ? vec3(0.62, 0.36, 0.32) : r2 < 0.7 ? vec3(0.46, 0.55, 0.44) : r2 < 0.86 ? vec3(0.86, 0.84, 0.79) : vec3(0.42, 0.38, 0.46);
+      float shut = 0.0;
+      if (rc < 0.27) {
+        shut = 1.0;
+        if (r5 < 0.5) {
+          /* a pair of heavy curtains, meeting in the middle */
+          float mid = 0.5 + (r1 - 0.5) * 0.12, cw = f.x < mid ? f.x : 1.0 - f.x;
+          float fold = sin(cw * 74.0 + sin(f.y * 5.0 + r3 * 6.0) * 0.9);
+          col = fabC * (0.74 + 0.2 * fold + 0.06 * sin(cw * 190.0));
+          float gap = abs(f.x - mid);
+          col *= 0.55 + 0.45 * smoothstep(0.0, 0.03, gap);
+          col += vec3(1.0, 0.8, 0.5) * (1.0 - smoothstep(0.0, 0.012, gap)) * lit * ng * 1.6;
+          col *= 0.86 + 0.14 * smoothstep(0.95, 0.7, f.y);
+        } else if (r5 < 0.76) {
+          /* a roller blind, all the way down */
+          col = mix(fabC, vec3(0.88, 0.86, 0.80), 0.55) * (0.95 + 0.05 * step(0.5, fract(f.y * 46.0)));
+          col *= 0.86 + 0.14 * smoothstep(0.0, 0.12, min(f.x, 1.0 - f.x));
+          if (abs(f.y - 0.2) < 0.012) col *= 0.7;
+        } else {
+          /* venetian blinds, shut */
+          float sl = fract(f.y * 26.0);
+          col = mix(vec3(0.84, 0.84, 0.81), vec3(0.50, 0.36, 0.24), step(0.9, r5)) * (0.66 + 0.4 * sl);
+          if (abs(f.x - 0.32) < 0.006 || abs(f.x - 0.68) < 0.006) col *= 0.72;
+        }
+        /* lit from behind at night they glow dully; by day it's just cloth */
+        col *= mix(1.0, 0.5, ng * lit);
+      } else if (rc < 0.47) {
+        /* net curtains: the shapes of the room, soft and pale, sliding a little as you go past */
+        vec2 q = clamp(f + dir.xy / -dir.z * 0.55, 0.0, 1.0);
+        float fx0 = 0.12 + r3 * 0.3, fw = 0.34 + r2 * 0.26, fh = r3 < 0.4 ? 0.3 : r3 < 0.7 ? 0.42 : 0.68, s = 0.0;
+        s = smoothstep(fx0 - 0.03, fx0 + 0.03, q.x) * smoothstep(fx0 + fw + 0.03, fx0 + fw - 0.03, q.x) * smoothstep(fh + 0.04, fh - 0.04, q.y) * 0.8;
+        if (r4 > 0.6) {
+          float px = 0.3 + r5 * 0.4, hx = abs(q.x - px);
+          s = max(s, max(smoothstep(0.085, 0.045, hx) * smoothstep(0.53, 0.47, q.y), smoothstep(0.075, 0.04, length(vec2(hx, q.y - 0.57)))));
+        }
+        float lamp = smoothstep(0.3, 0.0, length(vec2(q.x - 0.5, q.y - 0.86)));
+        float fold = 0.5 + 0.5 * sin(f.x * 96.0 + sin(f.y * 4.0 + r1 * 6.0) * 1.1);
+        vec3 net = mix(vec3(0.90, 0.89, 0.86), fabC, 0.14);
+        /* by day the cloth is bright and the room dim behind it; with the lamp on at night the shapes stand out dark */
+        float see = mix(0.42, 0.72, ng * lit);
+        col = net * (0.80 + 0.16 * fold) * (1.0 - s * see) + vec3(1.0, 0.86, 0.6) * lamp * lit * (0.12 + 0.5 * ng);
+        col *= mix(1.0, 0.72, ng * lit);
+        if (f.x < 0.26 + 0.05 * r1 || f.x > 0.74 - 0.05 * r1) col = fabC * (0.72 + 0.2 * sin(f.x * 150.0));
+      } else {
       float tx = ((dir.x > 0.0 ? 1.0 : 0.0) - f.x) / (abs(dir.x) < 1e-4 ? 1e-4 : dir.x);
       float ty = ((dir.y > 0.0 ? 1.0 : 0.0) - f.y) / (abs(dir.y) < 1e-4 ? 1e-4 : dir.y);
       float tz = -1.0 / dir.z;
       float t = min(tx, min(ty, tz));
       vec3 h = vec3(f, 0.0) + dir * t;
-      vec2 seed = cid + floor(vIWP.xz / 23.0) * 7.31 + floor(vIWP.y / 3.2) * 3.7;
-      float r1 = rHash(seed), r2 = rHash(seed + 1.7), r3 = rHash(seed + 4.1);
       vec3 wallC = r1 < 0.25 ? vec3(0.86, 0.82, 0.74) : r1 < 0.45 ? vec3(0.70, 0.78, 0.80) : r1 < 0.6 ? vec3(0.78, 0.83, 0.70) : r1 < 0.75 ? vec3(0.92, 0.90, 0.86) : r1 < 0.88 ? vec3(0.83, 0.70, 0.62) : vec3(0.62, 0.64, 0.70);
       vec3 floorC = r2 < 0.5 ? vec3(0.45, 0.32, 0.22) : r2 < 0.8 ? vec3(0.62, 0.58, 0.52) : vec3(0.30, 0.30, 0.34);
-      float r4 = rHash(seed + 7.3), r5 = rHash(seed + 9.9);
-      vec3 col;
       if (t == tz) {
         /* the back wall: skirting board, a big piece of furniture, a picture or a doorway, sometimes a lamp, a plant or a
            person standing about */
@@ -6538,18 +6621,18 @@ float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       /* soft shadow in the corners and along the edges of the room */
       float edge = min(min(h.x, 1.0 - h.x), min(h.y, 1.0 - h.y));
       col *= 0.78 + 0.22 * smoothstep(0.0, 0.12, edge);
-      /* curtains or blinds just behind the glass in some windows */
-      if (r4 < 0.35 && (f.x < 0.14 || f.x > 0.86)) col = mix(col, (r1 < 0.5 ? vec3(0.75, 0.68, 0.55) : vec3(0.45, 0.5, 0.62)) * (0.75 + 0.25 * sin(f.x * 120.0)), 0.92);
+      /* curtains drawn back, or a half-lowered blind, in some of the open ones */
+      if (r4 < 0.35 && (f.x < 0.28 || f.x > 0.72)) col = mix(col, (r1 < 0.5 ? vec3(0.75, 0.68, 0.55) : vec3(0.45, 0.5, 0.62)) * (0.75 + 0.25 * sin(f.x * 120.0)), 0.92);
       else if (r4 > 0.35 && r4 < 0.5 && f.y > 0.62) col = mix(col, vec3(0.86, 0.85, 0.8) * (fract(f.y * 40.0) < 0.5 ? 1.0 : 0.82), 0.9);
       /* depth darkening, and the light being on or off */
       col *= mix(1.0, 0.62, clamp(-h.z, 0.0, 1.0));
-      float lit = step(0.62, r1 * 0.5 + r3 * 0.5);
+      }
       vec3 room = col * mix(0.8, 1.0, lit);
       float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
       float k = smoothstep(uRoomFar, uRoomFar * 0.7, dI);
       /* the room is lit by its own lamps, not by the sun on the facade: mostly self-light, a little reflection on the glass */
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.08) + vec3(0.25, 0.3, 0.36) * fres, k);
-      roomGlowV = mix(room * (0.42 + 0.2 * r2), vec3(0.5, 0.58, 0.68), 0.1 + 0.5 * fres) * k * mix(1.0 - 0.8 * clamp(uNightGlow, 0.0, 1.0), 1.0 + 0.6 * clamp(uNightGlow, 0.0, 1.0), lit) * mix(vec3(1.0), vec3(1.0, 0.86, 0.66), lit * clamp(uNightGlow, 0.0, 1.0));
+      roomGlowV = mix(room * mix(0.42 + 0.2 * r2, 0.5, shut), vec3(0.5, 0.58, 0.68), 0.1 + 0.5 * fres) * k * mix(1.0 - 0.8 * clamp(uNightGlow, 0.0, 1.0), 1.0 + 0.6 * clamp(uNightGlow, 0.0, 1.0), lit) * mix(vec3(1.0), vec3(1.0, 0.86, 0.66), lit * clamp(uNightGlow, 0.0, 1.0));
       }
     }
   }
@@ -11437,29 +11520,10 @@ function shared6() {
   };
   return _S;
 }
-/* ---------- street poles, signal poles, street lights and road signs: real 3D up close, flat stand-ins in the distance (like the
-   trees). The stand-ins are traced from the real shapes, front and side. The lamp heads, the pools of light on the road and the
-   signal bulbs stay real at every distance, so the lights still glow at night and the signals still change ---------- */
-var STREET_LOD = { value: 150 };
-function streetLodHook(m, card) {
-  if (!m || m.userData.stLod) return m;
-  m.userData.stLod = true;
-  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
-  m.onBeforeCompile = (sh, r) => {
-    if (prev) prev.call(m, sh, r);
-    sh.uniforms.uStLod = STREET_LOD;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uStLod;").replace("#include <project_vertex>", `#include <project_vertex>
-#ifdef USE_INSTANCING
-  { vec4 slC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    float slD = distance(slC.xz, cameraPosition.xz) + (fract(sin(dot(slC.xz, vec2(41.31, 17.77))) * 43758.5453) - 0.5) * 24.0;
-    if (${card ? "slD < uStLod" : "slD > uStLod"}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
-#endif`);
-  };
-  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + (card ? "|stC" : "|st3");
-  m.needsUpdate = true;
-  return m;
-}
-/* trace the parts' silhouettes from the front (x, y) and the side (z, y) into one texture, and make two crossed cards for them */
+/* ---------- street poles, signal poles, street lights and road signs: always flat cut-outs, near and far. They're traced from
+   the real shapes: a front, a back and a side. The lamp heads, the pools of light on the road and the signal bulbs are still
+   real, so the lights glow at night and the signals change ---------- */
+/* trace the parts' silhouettes from the front (x, y), the side (z, y) and the back into one texture, and stand cards up for them */
 var ST_CARDS = /* @__PURE__ */ new Map();
 function streetCard(kind, parts) {
   let C2 = ST_CARDS.get(kind);
@@ -11471,19 +11535,20 @@ function streetCard(kind, parts) {
   }
   const pad = 0.06, x0 = bb.min.x - pad, x1 = bb.max.x + pad, z0 = bb.min.z - pad, z1 = bb.max.z + pad, y0 = bb.min.y, y1 = bb.max.y + pad;
   const W3 = 256, H3 = 512, cv = document.createElement("canvas");
-  cv.width = W3 * 2;
+  cv.width = W3 * 3;
   cv.height = H3;
   const g = cv.getContext("2d");
-  const fx = (x) => (x - x0) / (x1 - x0) * W3, sx = (z) => W3 + (z - z0) / (z1 - z0) * W3, py = (y) => (1 - (y - y0) / (y1 - y0)) * H3;
-  for (const view of [0, 1]) {
-    for (const p of parts) {
+  const fx = (x, v = 0) => v * W3 + (x - x0) / (x1 - x0) * W3, sx = (z) => W3 + (z - z0) / (z1 - z0) * W3, py = (y) => (1 - (y - y0) / (y1 - y0)) * H3;
+  for (const view of [0, 1, 2]) {
+    /* from behind, the back is in front of the face */
+    for (const p of view === 2 ? parts.filter((q) => !q.img) : parts) {
       const pos = p.geo.attributes.position, idx = p.geo.index, n = idx ? idx.count : pos.count, at = (i) => idx ? idx.getX(i) : i;
       /* every triangle wound the same way, so front and back faces add up instead of cancelling */
       g.beginPath();
       for (let t2 = 0; t2 < n; t2 += 3) {
         const P = [0, 1, 2].map((k) => {
           const v = at(t2 + k);
-          return [view ? sx(pos.getZ(v)) : fx(pos.getX(v)), py(pos.getY(v))];
+          return [view === 1 ? sx(pos.getZ(v)) : fx(pos.getX(v), view), py(pos.getY(v))];
         });
         const ar = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]);
         if (Math.abs(ar) < 1e-3) continue;
@@ -11511,12 +11576,16 @@ function streetCard(kind, parts) {
   const tex4 = new THREE62.CanvasTexture(cv);
   tex4.colorSpace = THREE62.SRGBColorSpace;
   tex4.anisotropy = 4;
-  const front = new THREE62.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), side = new THREE62.PlaneGeometry(z1 - z0, y1 - y0).rotateY(-Math.PI / 2).translate(0, (y0 + y1) / 2, (z0 + z1) / 2);
-  const uvF = front.attributes.uv, uvS = side.attributes.uv;
-  for (let i = 0; i < uvF.count; i++) uvF.setX(i, uvF.getX(i) * 0.5);
-  for (let i = 0; i < uvS.count; i++) uvS.setX(i, 0.5 + uvS.getX(i) * 0.5);
-  const geo4 = mergeGeometries17([front, side]);
-  const mat5 = streetLodHook(new THREE62.MeshLambertMaterial({ map: tex4, alphaTest: 0.45, side: THREE62.DoubleSide }), true);
+  const card = (w2, turn, x, z, col3, flip) => {
+    const q = new THREE62.PlaneGeometry(w2, y1 - y0).rotateY(turn).translate(x, (y0 + y1) / 2, z), uv = q.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (col3 + (flip ? 1 - uv.getX(i) : uv.getX(i))) / 3);
+    return q;
+  }, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, hasFace = parts.some((p) => p.img), zf = hasFace ? 0.03 : 0;
+  const geo4 = mergeGeometries17([card(x1 - x0, 0, mx, zf, 0, false), card(x1 - x0, Math.PI, mx, zf - 0.01, 2, true), card(z1 - z0, -Math.PI / 2, 0, mz, 1, false), card(z1 - z0, Math.PI / 2, 0, mz, 1, true)]);
+  /* solid cut-outs lit evenly from every side, so a pole doesn't go dark when you drive round it */
+  const nm = geo4.attributes.normal;
+  for (let i = 0; i < nm.count; i++) nm.setXYZ(i, nm.getX(i) * 0.45, 0.8, nm.getZ(i) * 0.45);
+  const mat5 = new THREE62.MeshLambertMaterial({ map: tex4, alphaTest: 0.45 });
   C2 = { geo: geo4, mat: mat5 };
   ST_CARDS.set(kind, C2);
   return C2;
@@ -11529,12 +11598,6 @@ function streetCardFor(kind) {
   if (kind === "long") return streetCard(kind, [{ geo: S2.longPost, col: col(S2.mastMat) }]);
   const face = kind === "stop" ? S2.stopFace : S2.yieldFace, back = kind === "stop" ? S2.stopBack : S2.yieldBack, fm = kind === "stop" ? S2.stopMat : kind === "yieldUS" ? S2.yieldUsMat : S2.yieldMat;
   return streetCard(kind, [{ geo: S2.signPole, col: col(S2.postMat) }, { geo: back, col: col(S2.signBackMat) }, { geo: face, col: "#c8102e", img: fm.map.image }]);
-}
-/* the real ones: their own copies of the materials, so only the poles and signs fade out (never the arms over the road,
-   the lamp heads, the signal heads or bulbs) */
-function streetLodMat(S2, k) {
-  const key = k + "L";
-  return S2[key] || (S2[key] = streetLodHook(S2[k].clone(), false));
 }
 function signTex2(kind) {
   const c = document.createElement("canvas");
@@ -11766,7 +11829,6 @@ var init_lights = __esm({
         }
         if (lamps.length) {
           const base = lamps.map(([x, z, yaw]) => matrix(x, w2.elev.at(x, z), z, yaw).clone());
-          add2(instanced(S2.post, streetLodMat(S2, "postMat"), base));
           {
             const cd = streetCardFor("lamp");
             add2(instanced(cd.geo, cd.mat, base));
@@ -11871,13 +11933,11 @@ var init_lights = __esm({
           rec.sigs.push(sig);
         }
         if (sigPosts.length) {
-          add2(instanced(S2.sigPost, streetLodMat(S2, "sigMat"), sigPosts));
           if (sigPosts.length) {
             const cd = streetCardFor("sig");
             add2(instanced(cd.geo, cd.mat, sigPosts));
           }
           rec.bulbs = add2(instanced(S2.bulb, S2.bulbMat, sigBulbs, sigColors));
-          add2(instanced(S2.mastPost, streetLodMat(S2, "mastMat"), mastPosts));
           if (mastPosts.length) {
             const cd = streetCardFor("mast");
             add2(instanced(cd.geo, cd.mat, mastPosts));
@@ -11918,7 +11978,6 @@ var init_lights = __esm({
           }
           if (longs.length) {
             const ms = longs.map(([px, pz, yaw, py]) => matrix(px, py, pz, yaw).clone());
-            add2(instanced(S2.longPost, streetLodMat(S2, "mastMat"), ms));
             {
               const cd = streetCardFor("long");
               add2(instanced(cd.geo, cd.mat, ms));
@@ -12007,18 +12066,12 @@ var init_lights = __esm({
           console.warn("[overpass] stop signs", e);
         }
         if (stops.length) {
-          add2(instanced(S2.signPole, streetLodMat(S2, "postMat"), stops));
-          add2(instanced(S2.stopFace, streetLodMat(S2, "stopMat"), stops));
-          add2(instanced(S2.stopBack, streetLodMat(S2, "signBackMat"), stops));
           {
             const cd = streetCardFor("stop");
             add2(instanced(cd.geo, cd.mat, stops));
           }
         }
         if (yields.length) {
-          add2(instanced(S2.signPole, streetLodMat(S2, "postMat"), yields));
-          add2(instanced(S2.yieldFace, streetLodMat(S2, EU ? "yieldMat" : "yieldUsMat"), yields));
-          add2(instanced(S2.yieldBack, streetLodMat(S2, "signBackMat"), yields));
           {
             const cd = streetCardFor(EU ? "yield" : "yieldUS");
             add2(instanced(cd.geo, cd.mat, yields));
@@ -12064,15 +12117,10 @@ var init_lights = __esm({
           const face2 = new THREE62.Mesh(new THREE62.PlaneGeometry(W3, H3), new THREE62.MeshStandardMaterial({ map: exitTex({ ...o, eu: EU }), roughness: 0.55 }));
           face2.position.set(0, up + H3 / 2, 0.08);
           gp.add(face2);
-          const back = new THREE62.Mesh(new THREE62.BoxGeometry(W3 + 0.1, H3 + 0.1, 0.1), backMat);
-          back.position.set(0, up + H3 / 2, 0);
-          gp.add(back);
-          for (const sx of [-W3 * 0.32, W3 * 0.32]) {
-            const p = new THREE62.Mesh(postGeo, postMat);
-            p.scale.y = up + H3 * 0.9;
-            p.position.set(sx, (up + H3 * 0.9) / 2, -0.15);
-            gp.add(p);
-          }
+          const flat2 = [new THREE62.PlaneGeometry(W3 + 0.1, H3 + 0.1).rotateY(Math.PI).translate(0, up + H3 / 2, 0.05)];
+          for (const sx of [-W3 * 0.32, W3 * 0.32]) for (const r of [0, Math.PI / 2]) flat2.push(new THREE62.PlaneGeometry(0.2, up + H3 * 0.9).rotateY(r).translate(sx, (up + H3 * 0.9) / 2, -0.1));
+          gp.add(new THREE62.Mesh(mergeGeometries17(flat2), this.world._exitFlat || (this.world._exitFlat = new THREE62.MeshLambertMaterial({ color: "#8c949b", side: THREE62.DoubleSide }))));
+          flat2.forEach((q) => q.dispose());
           signs.add(gp);
         };
         for (const p of ex) {
@@ -30666,9 +30714,21 @@ ${roomGlsl(th)}`).replace("#include <color_fragment>", `#include <color_fragment
   vec3 d = vec3(dot(R, Tu), dot(R, Tv), -dot(R, N));
   vec3 p0 = vec3(vRmUv.x * W, vRmUv.y * vRmF.x, 0.0);
   vec2 org = vRmP.xz - Tu.xz * vRmUv.x * W;
-  float sd = fract(dot(floor(org * 0.5), vec2(0.1371, 0.0713)));
-  vec3 col = rmRoom(p0, d, W, vRmF.x, vRmF.y, vRmF.z, diffuseColor.rgb, sd);
-  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+  float sd = fract(dot(floor(org * 0.5 + 0.37), vec2(0.1371, 0.0713)));
+${th === 6 ? `  /* some homes have the curtains shut, some have nets you can only make shapes out through */
+  float cq = rmH1(vec2(sd * 91.7, 3.3)), cu = vRmUv.x;
+  vec3 fabC = mix(mix(vec3(0.78, 0.7, 0.58), vec3(0.5, 0.56, 0.64), step(0.4, rmH1(vec2(sd, 5.5)))), vec3(0.6, 0.38, 0.34), step(0.75, rmH1(vec2(sd, 5.5))));
+  vec3 col;
+  if (cq < 0.24) {
+    float cw = min(cu, 1.0 - cu) * W;
+    col = fabC * (0.74 + 0.2 * sin(cw * 34.0 + sin(vRmUv.y * 4.0) * 0.8)) * (0.6 + 0.4 * smoothstep(0.0, 0.05, abs(cu - 0.5) * W));
+  } else if (cq < 0.44) {
+    vec2 q = p0.xy + d.xy / max(-d.z, 0.05) * 1.4;
+    float fx0 = W * (0.15 + 0.3 * rmH1(vec2(sd, 7.0))), s = smoothstep(fx0 - 0.1, fx0 + 0.1, q.x) * smoothstep(fx0 + 1.6, fx0 + 1.4, q.x) * smoothstep(vRmF.x * 0.42, vRmF.x * 0.32, q.y);
+    col = vec3(0.88, 0.87, 0.84) * (0.86 + 0.1 * sin(cu * W * 42.0)) * (1.0 - 0.42 * s);
+    if (min(cu, 1.0 - cu) * W < 0.16) col = fabC * (0.75 + 0.2 * sin(cu * W * 60.0));
+  } else col = rmRoom(p0, d, W, vRmF.x, vRmF.y, vRmF.z, diffuseColor.rgb, sd);
+` : "  vec3 col = rmRoom(p0, d, W, vRmF.x, vRmF.y, vRmF.z, diffuseColor.rgb, sd);\n"}  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
   col = mix(col * 0.9, vec3(0.6, 0.68, 0.78), 0.06 + 0.6 * fres);
   float e = min(min(vRmUv.x, 1.0 - vRmUv.x) * W, min(vRmUv.y, 1.0 - vRmUv.y) * vRmF.x);
   col *= mix(0.55, 1.0, smoothstep(0.0, 0.08, e));
@@ -37045,7 +37105,7 @@ function paintVerge(ch, x0, z0, size, segs) {
   x.fillRect(0, 0, VS2, VS2);
   x.lineCap = "round";
   x.lineJoin = "round";
-  for (const [extra, a] of [[10, 0.2], [6, 0.3], [2.8, 0.5]]) {
+  for (const [extra, a] of [[4, 0.22], [1.7, 0.55]]) {
     x.strokeStyle = `rgba(255,255,255,${a})`;
     for (const s of segs) {
       if (s.bridge) continue;
@@ -44127,7 +44187,7 @@ var World = class {
       } else {
         const Hg = (x, z) => E(x, z);
         (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hg, false), soft ? 4 : 9));
-        if (!soft) o.shoulderGeos.push(planarUV(ribbon(sd, w2 + (MAJOR.has(type) ? 4.4 : bike ? 1.2 : 3.4), 0.07, "#a39b8e", Hg), 7));
+        if (!soft && MAJOR.has(type)) o.shoulderGeos.push(planarUV(ribbon(sd, w2 + 2.6, 0.07, "#a39b8e", Hg), 7));
       }
       if (MAJOR.has(type) && sd.length > 1) {
         o.lineGeos.push(dashes(sd, y + 0.02, sh));
@@ -44823,7 +44883,8 @@ var World = class {
         }
         if (!lvl) {
           (soft ? pathGeos : roadGeos).push(planarUV(ribbon(dp, w2, y, roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft), H3, bridge), soft ? 4 : 9));
-          if (!soft && !bridge) shoulderGeos.push(planarUV(ribbon(dp, w2 + (MAJOR.has(type) ? 4.4 : bike ? 1.2 : 3.4), 0.07, "#a39b8e", H3), 7));
+          /* a thin strip of dirt beside the big roads only; everywhere else the ground's own worn edge does the job */
+          if (!soft && !bridge && MAJOR.has(type)) shoulderGeos.push(planarUV(ribbon(dp, w2 + 2.6, 0.07, "#a39b8e", H3), 7));
           if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y), 4));
           if (MAJOR.has(type) && dp.length > 1) {
             lineGeos.push(dashes(dp, y + 0.02, hs));
@@ -45521,12 +45582,12 @@ var World = class {
       if (px == null) continue;
       const gy = this.elev.at(px, pz);
       {
-        const g = new THREE33.CylinderGeometry(0.05, 0.06, 2.87, 6);
-        g.translate(px, gy + 1.435, pz);
-        poles.push(g);
-        const br = new THREE33.CylinderGeometry(0.03, 0.03, 0.08, 6);
-        br.translate(px, gy + 3.16, pz);
-        poles.push(br);
+        for (const r of [0, Math.PI / 2]) {
+          const g = new THREE33.PlaneGeometry(0.1, 3.2);
+          g.rotateY(r);
+          g.translate(px, gy + 1.6, pz);
+          poles.push(g);
+        }
       }
       [[na, A, 3], [nb, B2, 3.32]].forEach(([n, D, h]) => {
         const i = slot.get(n);
@@ -45552,9 +45613,8 @@ var World = class {
     }
     const bm = new THREE33.Mesh(mergeGeometries11(blades, false), new THREE33.MeshBasicMaterial({ map: tex4, toneMapped: false }));
     blades.forEach((g) => g.dispose());
-    const pm2 = new THREE33.Mesh(mergeGeometries11(poles, false), new THREE33.MeshStandardMaterial({ color: "#4a5058", roughness: 0.5, metalness: 0.6 }));
+    const pm2 = new THREE33.Mesh(mergeGeometries11(poles, false), this._nmPole || (this._nmPole = new THREE33.MeshLambertMaterial({ color: "#5a6068", side: THREE33.DoubleSide })));
     poles.forEach((g) => g.dispose());
-    pm2.castShadow = true;
     const grp = new THREE33.Group();
     grp.add(bm, pm2);
     grp.userData.far = 260;
@@ -46913,7 +46973,6 @@ var World = class {
   lodStep(x, z, vrOn) {
     const low = this.lowGfx, far = vrOn ? 260 : low ? 290 : 380, shadow = vrOn ? 110 : low ? 140 : 200, fk = vrOn ? 0.7 : low ? 0.8 : 1;
     TREE_LOD.value = vrOn ? 110 : low ? 140 : 210;
-    STREET_LOD.value = vrOn ? 90 : low ? 110 : 160;
     for (const t2 of this.tiles.values()) {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
@@ -53818,6 +53877,8 @@ var Net = class {
   // what a guest does with the line to the host (direct or relayed)
   wireGuest(c, code, onWelcome, res, openAssets) {
     const me = this.me;
+    this.reAc = openAssets;
+    this.acBad = 0;
     c.on("open", () => c.send({ t: "hello", name: me.name, color: me.color, model: me.model, av: me.av }));
     c.on("data", (d) => {
       if (!d || typeof d !== "object") return;
@@ -53912,6 +53973,7 @@ var Net = class {
     this.sendT += dt;
     if (this.sendT < 1 / 15) return;
     this.sendT = 0;
+    this.assetHello();
     if (this.garDirty || performance.now() - (this.garTs || 0) > 4e3) {
       this.garTs = performance.now();
       this.garDirty = false;
@@ -53971,12 +54033,15 @@ var Net = class {
       }
     });
     c.on("data", (d) => this.onAsset(d, c.peer));
-    const drop = () => this.aconns.delete(c.peer);
+    const drop = () => {
+      if (this.aconns.get(c.peer) === c) this.aconns.delete(c.peer);
+    };
     c.on("close", drop);
     c.on("error", drop);
   }
   // from = sender's peer id when we are host (guests can only send their own stuff)
   onAsset(d, from) {
+    if (d && d.t === "al") return this.assetCheck(d.l, from);
     if (!d || typeof d !== "object" || !ASSET_KEYS.includes(d.k)) return;
     if (d.t === "ar") {
       /* someone is missing pieces of a model: send them again (mine, or, as host, one I hold for someone else) */
@@ -54024,10 +54089,55 @@ var Net = class {
     if (pt.got < pt.n) return;
     this.partial.delete(pk);
     const a = { h: String(d.h), m, data: pt.parts.join("") };
+    /* a face or clothes model that arrived damaged: throw it away, the next list asks for it again */
+    if (/^d[htps]$/.test(d.k) && hashStr(a.data) !== a.h) {
+      console.warn("[net] a model arrived damaged, asking again", d.k);
+      return;
+    }
     this.assets.set(key2, a);
     this.onEvent("asset", { o, k: d.k });
     if (from) {
       for (const [id, c] of this.aconns) if (id !== from && c.open) this.pushAsset(c, o, d.k, a);
+    }
+  }
+  /* every few seconds each side says which models it holds (just their names); whatever the other side is missing, it asks for.
+     So a face that never started to arrive, or got lost when the line dropped, still turns up */
+  assetHello() {
+    const now = performance.now();
+    if (now - (this.alT || 0) < 8e3) return;
+    this.alT = now;
+    if (this.role === "guest" && this.reAc) {
+      if (this.ac && this.ac.open) this.acBad = 0;
+      else if (!this.acBad) this.acBad = now;
+      else if (now - this.acBad > 15e3) {
+        this.acBad = now;
+        try {
+          this.reAc();
+        } catch {
+        }
+      }
+    }
+    const row = (o, k, a) => [o, k, a.h, Math.max(1, Math.ceil(a.data.length / 16e3))], mine = ASSET_KEYS.filter((k) => this.mine[k] && this.mine[k].data).map((k) => row(this.myId, k, this.mine[k]));
+    const say = (c, l) => {
+      if (l.length && c && c.open) try {
+        c.send({ t: "al", l });
+      } catch {
+      }
+    };
+    if (this.role === "guest") say(this.ac, mine);
+    else for (const [id, c] of this.aconns) say(c, [...mine, ...[...this.assets].filter(([q]) => q.split("|")[0] !== id).map(([q, a]) => row(q.split("|")[0], q.split("|")[1], a))]);
+  }
+  assetCheck(l, from) {
+    if (!Array.isArray(l)) return;
+    for (const r of l.slice(0, 400)) {
+      if (!Array.isArray(r)) continue;
+      const o = from || String(r[0] || ""), k = r[1], h = String(r[2] || ""), n = r[3] | 0;
+      if (!o || o === this.myId || !h || !ASSET_KEYS.includes(k) || n < 1 || n > 1e3 || (k === "wo" || k === "wi" || /^pf\d+$/.test(k)) && n > 48) continue;
+      const cur = this.assets.get(o + "|" + k), pk = o + "|" + k + "|" + h;
+      if (cur && cur.h === h || this.partial.has(pk)) continue;
+      /* give the first send a few seconds to start before asking */
+      this.partial.set(pk, { n, got: 0, parts: new Array(n), o, k, h, from, t: performance.now() + 6e3 });
+      this.repairWatch();
     }
   }
   /* the relay (and a shaky connection) can lose pieces of a big model (a face scan is hundreds of them): every few seconds,
@@ -67812,7 +67922,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.22b";
+var GAME_VER = "2026.12.22c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -71863,20 +71973,33 @@ var partShare = (id, metaOnly) => {
     if (myParts[id]) net.setAssetMeta(k, myParts[id].m);
   }, 200);
 };
-for (const [id] of PART_SLOTS) {
-  const a = myParts[id];
-  if (a) idbGet("drvp:" + a.h).then((d) => {
-    if (myParts[id] !== a) return;
+/* your own models come out of this device's storage. If it isn't ready (or gives nothing back) keep asking; never forget a model
+   because one read failed, which is what used to make custom faces vanish */
+function partLoad(id, a, n = 0) {
+  idbGet("drvp:" + a.h).catch(() => null).then((d) => {
+    if (myParts[id] !== a || a.data) return;
     if (typeof d === "string") {
       a.data = d;
+      a.miss = false;
       partShare(id);
-    } else {
-      myParts[id] = null;
-      saveParts();
+      renderGarage();
+      return;
     }
+    if (n < 8) {
+      setTimeout(() => partLoad(id, a, n + 1), Math.min(3e4, 800 * 2 ** n));
+      return;
+    }
+    a.miss = true;
+    toast(`Couldn't load your ${id === "head" ? "face" : id} model. It may have been cleared from this device: add it again in the garage`, 5e3);
     renderGarage();
-  }).catch(() => {
   });
+}
+for (const [id] of PART_SLOTS) if (myParts[id]) partLoad(id, myParts[id]);
+if (PART_SLOTS.some(([id]) => myParts[id])) try {
+  /* ask the browser not to clear saved models when it's short of space */
+  navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {
+  });
+} catch {
 }
 var validPart = (a) => a && typeof a.data === "string" && a.data.length < MAX_PART_BYTES * 1.4 && a.h ? { h: a.h, m: cleanPart(a.m), data: a.data } : null;
 var partsFor = (id) => {
