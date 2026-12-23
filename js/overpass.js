@@ -44449,7 +44449,7 @@ var WaterIndex = class {
   // T (optional): the terrain mesh's real height; the surface is kept just above it, so near the bank the edge you see is this
   // mesh's smooth outline rather than wherever the ground's 10 m triangles happen to cross the water.
   geometry(x0, z0, size, y, H3 = () => 0, T3 = null) {
-    const pos = [], uv = [], sh = [], STEP3 = 10, CAP3 = 12, RADII = [2, 4, 6, 8, 12];
+    const pos = [], sh = [], STEP3 = 10, CAP3 = 12, RADII = [2, 4, 6, 8, 12];
     const rowArr = [], OFF = 8, rowIv = (z) => {
       const k = Math.round((z - z0) / ROW) + OFF;
       let r = rowArr[k];
@@ -44485,13 +44485,44 @@ var WaterIndex = class {
       const w2 = y + H3(x, z);
       return T3 ? Math.max(w2, T3(x, z) + 0.07) : w2;
     };
-    const xa0 = x0, xb0 = x0 + size;
+    const xa0 = x0, xb0 = x0 + size, idx = [];
+    const V = (x, y2, z, s) => (pos.push(x, y2, z), sh.push(s), sh.length - 1);
+    /* nothing but water for 12 m all round these ten metres? */
+    const openRow = (z) => {
+      for (let q = z - 12; q <= z + 22; q += ROW) {
+        const L = rowIv(q);
+        if (!L.some(([a, b]) => a <= xa0 - 12 && b >= xb0 + 12)) return false;
+      }
+      return true;
+    };
     const match2 = (zr, a, b) => {
       const L = this.intervals(zr, xa0, xb0).filter(([p, q]) => Math.min(b, q) > Math.max(a, p));
       if (!L.length) return "none";
       return L.length === 1 ? L[0] : [a, b];
     };
     for (let z = z0; z < z0 + size - 1e-6; z += ROW) {
+      if (Math.round(z - z0) % 10 === 0 && z + 10 <= z0 + size + 1e-6 && openRow(z)) {
+        /* one long strip; its two ends keep every short step, so it meets the next square's edge exactly */
+        const n = Math.max(1, Math.ceil((size - 5) / STEP3)), A = [], B = [], zb2 = z + 10;
+        /* (the same steps across as an ordinary row, so the two share their corners) */
+        for (let k = 0; k <= n; k++) {
+          const x = xa0 + size * ((2.5 + (size - 5) * k / n) / size);
+          A.push(V(x, Y2(x, z), z, CAP3));
+          B.push(V(x, Y2(x, zb2), zb2, CAP3));
+        }
+        for (let k = 0; k + 1 < A.length; k++) idx.push(A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]);
+        for (const [x, a, b, f] of [[xa0, A[0], B[0], 0], [xb0, A[A.length - 1], B[B.length - 1], 1]]) {
+          const E = [];
+          for (let q = 0; q <= 5; q++) E.push(V(x, Y2(x, z + q * 2), z + q * 2, CAP3));
+          for (let q = 0; q < 5; q++) {
+            const o = q < 2 ? a : b;
+            f ? idx.push(o, E[q + 1], E[q]) : idx.push(E[q], E[q + 1], o);
+          }
+          f ? idx.push(a, b, E[2]) : idx.push(E[2], b, a);
+        }
+        z += 10 - ROW;
+        continue;
+      }
       const za = z, zb = z + ROW, iv = this.intervals(z + ROW / 2, xa0, xb0);
       for (const [a, b] of iv) {
         const mA = match2(za, a, b), mB = match2(zb, a, b), mid = (a + b) / 2;
@@ -44514,27 +44545,18 @@ var WaterIndex = class {
         fr2.push(1);
         const XA = fr2.map((t2) => aA + (bA - aA) * t2), XB = fr2.map((t2) => aB + (bB - aB) * t2);
         const SA = XA.map((x) => shore(x, za)), SB = XB.map((x) => shore(x, zb)), YA = XA.map((x) => Y2(x, za)), YB = XB.map((x) => Y2(x, zb));
+        const IA = XA.map((x, k) => V(x, YA[k], za, SA[k])), IB = XB.map((x, k) => V(x, YB[k], zb, SB[k]));
         for (let k = 0; k + 1 < fr2.length; k++) {
-          const p1 = [XA[k], YA[k], za], p2 = [XB[k], YB[k], zb], p3 = [XB[k + 1], YB[k + 1], zb], p4 = [XA[k + 1], YA[k + 1], za];
-          const deg1 = Math.abs(p2[0] - p3[0]) < 1e-4, deg2 = Math.abs(p1[0] - p4[0]) < 1e-4;
-          if (!deg1) {
-            pos.push(...p1, ...p2, ...p3);
-            sh.push(SA[k], SB[k], SB[k + 1]);
-          }
-          if (!deg2) {
-            pos.push(...p1, ...p3, ...p4);
-            sh.push(SA[k], SB[k + 1], SA[k + 1]);
-          }
+          if (Math.abs(XB[k] - XB[k + 1]) >= 1e-4) idx.push(IA[k], IB[k], IB[k + 1]);
+          if (Math.abs(XA[k] - XA[k + 1]) >= 1e-4) idx.push(IA[k], IB[k + 1], IA[k + 1]);
         }
       }
     }
     if (!pos.length) return null;
-    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 24, pos[i + 2] / 24);
     const g = new THREE19.BufferGeometry();
     g.setAttribute("position", new THREE19.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE19.Float32BufferAttribute(uv, 2));
     g.setAttribute("shore", new THREE19.Float32BufferAttribute(sh, 1));
-    g.computeVertexNormals();
+    g.setIndex(idx);
     return g;
   }
 };
@@ -44592,7 +44614,6 @@ function relationRings(rel, ways, nodes, proj) {
   const inner = assembleRings(pick6("inner")).map(toXY).filter((r) => r && outer.some((O) => inPoly(O, r[0][0], r[0][1])));
   return outer.concat(inner);
 }
-var MAT4 = null;
 var NORM = null;
 var WAVES = [
   // dir x, dir z, amplitude m, wavelength m
@@ -44605,10 +44626,10 @@ var WK = WAVES.map(([dx, dz, a, L]) => {
   const k = 2 * Math.PI / L, l = Math.hypot(dx, dz);
   return [dx / l, dz / l, a, k, Math.sqrt(9.8 * k) * 0.8];
 });
-var WGLSL = WK.map(([dx, dz, a, k, w2]) => `  ph = dot(p, vec2(${dx.toFixed(4)}, ${dz.toFixed(4)})) * ${k.toFixed(5)} - t * ${w2.toFixed(5)}; h += ${a.toFixed(4)} * sin(ph); g += ${(a * k).toFixed(5)} * cos(ph) * vec2(${dx.toFixed(4)}, ${dz.toFixed(4)});`).join("\n");
-var WAVE_FN = `vec3 swell(vec2 p, float t) { float h = 0.0, ph; vec2 g = vec2(0.0);
-${WGLSL}
-  return vec3(h, g); }`;
+var WV4 = (f) => `vec4(${WK.map((w2) => f(w2).toFixed(5)).join(", ")})`;
+var WAVE_FN = `vec3 swell(vec2 p, float t) {
+  vec4 ph = p.x * ${WV4((w2) => w2[0] * w2[3])} + p.y * ${WV4((w2) => w2[1] * w2[3])} - t * ${WV4((w2) => w2[4])}, c = cos(ph);
+  return vec3(dot(sin(ph), ${WV4((w2) => w2[2])}), dot(c, ${WV4((w2) => w2[2] * w2[3] * w2[0])}), dot(c, ${WV4((w2) => w2[2] * w2[3] * w2[1])})); }`;
 function waveAt(x, z, amp = 1) {
   const t2 = U.uTime.value, A = U.uWave.value * amp * (1 - U.uIce.value);
   let h = 0, gx = 0, gz = 0;
@@ -44636,7 +44657,6 @@ var U = {
   uTime: { value: 0 },
   uNorm: { value: null },
   uCrack: { value: null },
-  uBub: { value: null },
   uSkyTop: { value: new THREE19.Color("#3a6fc4") },
   uSkyHor: { value: new THREE19.Color("#bcd3ea") },
   uSunDir: { value: new THREE19.Vector3(0.4, 0.8, 0.3).normalize() },
@@ -44654,9 +44674,7 @@ var U = {
   uCabMin: { value: new THREE19.Vector3() },
   uCabMax: { value: new THREE19.Vector3() }
 };
-var BUB = null;
-function bubbleTexture() {
-  if (BUB) return BUB;
+function bubbleCanvas() {
   const S2 = 256, c = document.createElement("canvas");
   c.width = c.height = S2;
   const x = c.getContext("2d");
@@ -44688,11 +44706,7 @@ function bubbleTexture() {
       x.stroke();
     });
   }
-  BUB = new THREE19.CanvasTexture(c);
-  BUB.wrapS = BUB.wrapT = THREE19.RepeatWrapping;
-  BUB.anisotropy = 4;
-  BUB.generateMipmaps = true;
-  return BUB;
+  return c;
 }
 function crackTexture() {
   const N = 512, c = document.createElement("canvas");
@@ -44740,67 +44754,72 @@ function crackTexture() {
   t2.colorSpace = THREE19.NoColorSpace;
   return t2;
 }
+/* the ripples, all on one small picture: slope in x and z, bubbly foam, and a soft noise. Built from wind waves of every size that
+   fits the tile (longer = taller, most of them running with the wind, crests a bit sharper than troughs), so it repeats seamlessly */
 function normalTexture() {
   if (NORM) return NORM;
-  const N = 256, hgt = new Float32Array(N * N), foam2 = new Float32Array(N * N), TAU = Math.PI * 2;
-  const waves = [];
-  let seed2 = 7;
-  const rnd11 = () => (seed2 = seed2 * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 22; i++) {
-    const f = 1 + Math.floor(rnd11() * (i < 8 ? 4 : 11)), a = rnd11() * TAU;
-    waves.push([Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), 1 / (0.6 + f), rnd11() * TAU]);
+  const N = 512, M2 = N - 1, T3 = 1024, TAU = Math.PI * 2, tab = new Float32Array(T3), sn = new Float32Array(T3);
+  for (let i = 0; i < T3; i++) {
+    const s = Math.sin(i / T3 * TAU);
+    sn[i] = s;
+    tab[i] = 2 * ((s + 1) / 2) ** 1.55 - 0.86;
   }
-  const fw = [];
+  let seed2 = 7;
+  const rnd11 = () => (seed2 = seed2 * 16807 % 2147483647) / 2147483647, hgt = new Float32Array(N * N), noise = new Float32Array(N * N), WD = 0.62;
+  const add = (out, kx2, ky, a, ph, T4) => {
+    const step3 = T3 / N;
+    for (let y = 0; y < N; y++) {
+      let i = ky * y * step3 + ph;
+      const row = y * N;
+      for (let x = 0; x < N; x++, i += kx2 * step3) out[row + x] += a * T4[i & T3 - 1];
+    }
+  };
+  for (let i = 0, got = 0; got < 52 && i < 600; i++) {
+    const f = 1.5 * 34 ** ((got + rnd11()) / 52), a = WD + (rnd11() + rnd11() + rnd11() - 1.5) * 1.5, kx2 = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), k = Math.hypot(kx2, ky);
+    if (!k) continue;
+    got++;
+    add(hgt, kx2, ky, 1 / k ** 1.08, rnd11() * T3 | 0, tab);
+  }
   for (let i = 0; i < 9; i++) {
     const f = 3 + Math.floor(rnd11() * 9), a = rnd11() * TAU;
-    fw.push([Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), rnd11() * TAU]);
+    add(noise, Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), 1, rnd11() * T3 | 0, sn);
   }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N * TAU, v = y / N * TAU;
-    let h = 0, f = 0;
-    for (const [kx2, ky, a, ph] of waves) {
-      const s = Math.sin(kx2 * u + ky * v + ph);
-      h += a * (1 - Math.abs(s)) ** 1.6;
-    }
-    for (const [kx2, ky, ph] of fw) f += Math.sin(kx2 * u + ky * v + ph);
-    hgt[y * N + x] = h;
-    foam2[y * N + x] = f;
+  let bub2 = null;
+  try {
+    bub2 = bubbleCanvas().getContext("2d").getImageData(0, 0, 256, 256).data;
+  } catch {
   }
-  const c = document.createElement("canvas");
-  c.width = c.height = N;
-  const x2 = c.getContext("2d"), img = x2.createImageData(N, N), d = img.data;
-  let fmin = 1e9, fmax = -1e9;
-  for (const v of foam2) {
+  let fmin = 1e9, fmax = -1e9, v2 = 0;
+  for (const v of noise) {
     fmin = Math.min(fmin, v);
     fmax = Math.max(fmax, v);
   }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const at = (i, j) => hgt[(j + N) % N * N + (i + N) % N], k = 2.2;
-    let nx = (at(x - 1, y) - at(x + 1, y)) * k, ny = (at(x, y - 1) - at(x, y + 1)) * k, nz = 1;
-    const l = Math.hypot(nx, ny, nz);
-    nx /= l;
-    ny /= l;
-    nz /= l;
-    const o = (y * N + x) * 4;
-    d[o] = (nx * 0.5 + 0.5) * 255;
-    d[o + 1] = (ny * 0.5 + 0.5) * 255;
-    d[o + 2] = (nz * 0.5 + 0.5) * 255;
-    d[o + 3] = (foam2[y * N + x] - fmin) / (fmax - fmin) * 255;
+  for (let i = 0; i < N * N; i += 7) {
+    const x = i & M2, y = i / N | 0, gx = hgt[y * N + (x + 1 & M2)] - hgt[y * N + (x - 1 & M2)];
+    v2 += gx * gx;
   }
-  x2.putImageData(img, 0, 0);
-  NORM = new THREE19.CanvasTexture(c);
+  const k9 = 0.33 / Math.sqrt(v2 / (N * N / 7) || 1), d = new Uint8Array(N * N * 4), b8 = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const o = (y * N + x) * 4;
+    d[o] = b8(((hgt[y * N + (x - 1 & M2)] - hgt[y * N + (x + 1 & M2)]) * k9 * 0.5 + 0.5) * 255);
+    d[o + 1] = b8(((hgt[(y - 1 & M2) * N + x] - hgt[(y + 1 & M2) * N + x]) * k9 * 0.5 + 0.5) * 255);
+    d[o + 2] = bub2 ? bub2[((y & 255) * 256 + (x & 255)) * 4] : 128;
+    d[o + 3] = b8((noise[y * N + x] - fmin) / (fmax - fmin) * 255);
+  }
+  NORM = new THREE19.DataTexture(d, N, N, THREE19.RGBAFormat);
   NORM.wrapS = NORM.wrapT = THREE19.RepeatWrapping;
   NORM.colorSpace = THREE19.NoColorSpace;
-  NORM.premultiplyAlpha = false;
   NORM.generateMipmaps = true;
+  NORM.magFilter = THREE19.LinearFilter;
   NORM.minFilter = THREE19.LinearMipmapLinearFilter;
   NORM.anisotropy = 4;
+  NORM.needsUpdate = true;
   return NORM;
 }
 var VERT = `
 attribute float shore;
 uniform float uTime, uWave, uIce;
-varying float vShore; varying vec3 vW;
+varying float vShore, vH; varying vec3 vW;
 ${WAVE_FN}
 #include <common>
 #include <fog_pars_vertex>
@@ -44809,7 +44828,8 @@ void main() {
   vShore = shore;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   // the swell lifts and drops the surface (none at the bank, so the shoreline doesn't move)
-  wp.y += swell(wp.xz, uTime).x * uWave * (1.0 - uIce) * smoothstep(1.0, 10.0, shore);
+  vH = swell(wp.xz, uTime).x * uWave * (1.0 - uIce) * smoothstep(1.0, 10.0, shore);
+  wp.y += vH;
   vW = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
@@ -44817,14 +44837,17 @@ void main() {
   #include <fog_vertex>
 }`;
 var FRAG = `
-uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhite; uniform sampler2D uNorm, uCrack, uBub; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
+uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhite; uniform sampler2D uNorm;
+#ifdef FULL
+uniform sampler2D uCrack; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
+#endif
 uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol, uAmb, uDeep, uShallow;
-varying float vShore; varying vec3 vW;
+varying float vShore, vH; varying vec3 vW;
 #include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 ${WAVE_FN}
-vec2 nm(vec2 p) { return texture2D(uNorm, p).xy * 2.0 - 1.0; }
+#ifdef FULL
 // holes cut in the ice: x, z, radius, k (0..1 = the flame still cutting round, >= 1 = open). hole: inside an open hole;
 // rim: the broken edge; glow: the red-hot cut line
 void iceHoles(vec2 p, float wob, out float hole, out float rim, out float glow) {
@@ -44844,18 +44867,39 @@ void iceHoles(vec2 p, float wob, out float hole, out float rim, out float glow) 
     }
   }
 }
+#endif
 void main() {
   #include <logdepthbuf_fragment>
+#ifdef FULL
   // a dry cabin: no water surface inside your car's body (cockpit view and VR while you float or dive)
   if (uCabOn > 0.5) { vec3 cl = (uCabInv * vec4(vW, 1.0)).xyz; if (all(greaterThan(cl, uCabMin)) && all(lessThan(cl, uCabMax))) discard; }
-  vec2 p = vW.xz; float t = uTime * (1.0 - uIce);
+  float t = uTime * (1.0 - uIce);
+#else
+  float t = uTime;
+#endif
+  vec2 p = vW.xz;
   vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
-  // three ripple layers drifting different ways = no visible tiling
-  vec2 n2 = nm(p / 21.0 + vec2(t * 0.013, t * 0.008)) + nm(p / 8.3 + vec2(-t * 0.021, t * 0.017)) * 0.75 + nm(p / 57.0 + vec2(-t * 0.004, -t * 0.007)) * 0.9;
-  float calm = mix(1.0, 0.18, clamp(dist / 700.0, 0.0, 1.0)) * uRough;          // smooth out far away so it doesn't shimmer
+  // ripples of three sizes drifting different ways, one of them turned, so you never see it repeat. Each lookup also brings foam and
+  // noise with it (z, w). Far off only the big ones are left: the rest would only be shimmer
+  vec4 A = texture2D(uNorm, p / 61.0 + vec2(-t * 0.006, -t * 0.0085));
+#ifdef FAR
+  vec2 n2 = (A.xy * 2.0 - 1.0) * 1.15;
+#else
+  vec4 B = texture2D(uNorm, p / 19.3 + vec2(t * 0.017, -t * 0.024));
+  vec4 C = texture2D(uNorm, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) / 4.4 + vec2(-t * 0.084, -t * 0.055));
+  float nearK = 1.0 - smoothstep(110.0, 330.0, dist);
+  vec2 cn = C.xy * 2.0 - 1.0;
+  vec2 n2 = (A.xy * 2.0 - 1.0) * mix(1.15, 0.6, nearK) + ((B.xy * 2.0 - 1.0) * 0.8 + vec2(cn.x * 0.8 - cn.y * 0.6, cn.y * 0.8 + cn.x * 0.6) * (1.0 - smoothstep(30.0, 200.0, dist)) * 1.05) * nearK;
+#endif
+  // gusts: smoother and rougher patches wandering over the surface
+  float gust = mix(0.62, 1.3, A.w), calm = mix(1.0, 0.45, clamp(dist / 800.0, 0.0, 1.0)) * uRough * gust;
+  vec2 sl = n2 * 0.21 * calm;
+#ifndef FAR
   // the swell's own slope, per pixel, so the big waves read smoothly even where the mesh is coarse
-  vec2 sg = swell(p, t).yz * uWave * smoothstep(1.0, 10.0, vShore);
-  vec3 n = normalize(vec3(n2.x * 0.34 * calm - sg.x, 1.0, n2.y * 0.34 * calm - sg.y));
+  sl += swell(p, t).yz * uWave * smoothstep(1.0, 10.0, vShore) * (1.0 - smoothstep(80.0, 340.0, dist));
+#endif
+  vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y));
+#ifdef FULL
   if (!gl_FrontFacing) {
     // seen from below: a bright, rippling window to the sky straight up, and the dark underside mirroring the depths further out
     vec3 nd = normalize(vec3(n2.x * 0.5, -1.0, n2.y * 0.5)); float up = max(dot(-nd, -V), 0.0);
@@ -44878,41 +44922,54 @@ void main() {
     #include <fog_fragment>
     return;
   }
+#endif
   float ndv = max(dot(n, V), 0.0);
-  float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  // a rough surface never turns into a perfect mirror at the horizon, which is why the sea is darker than the sky above it
+  float sg = 0.05 + 0.055 * uRough * gust + 0.05 * clamp(dist / 900.0, 0.0, 1.0);
+  float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0 - 11.0 * sg) / (1.0 + 7.4 * sg);
   vec3 R = reflect(-V, n); R.y = abs(R.y);
-  float h = clamp(R.y * 1.6 + 0.08, 0.0, 1.0);
-  vec3 sky = mix(uSkyHor, uSkyTop, pow(h, 0.7));
-  // water body: teal in the shallows, deep blue in the middle, lit by the ambient light of the time of day
-  float deep = smoothstep(0.5, 11.0, vShore);
-  vec3 body = mix(uShallow, uDeep, deep) * uAmb;
-  body += uShallow * uAmb * 0.22 * pow(max(dot(uSunDir, n), 0.0), 3.0) * (1.0 - deep * 0.6); // light scattering through the shallows
-  vec3 col = mix(body, sky, clamp(fres * 0.9 + 0.06, 0.0, 1.0));
-  // sun / moon glint: a tight hotspot plus a broad sheen
-  float sd = max(dot(R, uSunDir), 0.0);
-  vec3 glint = uSunCol * (pow(sd, 420.0) * 5.0 + pow(sd, 48.0) * 0.16) * smoothstep(-0.05, 0.12, uSunDir.y); col += glint;
-  // foam: lapping lines along the bank that come and go
-  float fn = texture2D(uNorm, p / 4.7 + vec2(t * 0.02, -t * 0.015)).a;
+  float sd = max(dot(R, uSunDir), 0.0), sunUp = smoothstep(-0.05, 0.12, uSunDir.y);
+  vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(R.y * 1.5 + 0.05, 0.0, 1.0), 0.65)) + uSunCol * exp2((sd - 1.0) * 14.0) * 0.1 * sunUp;
+  // close to the bank you see the bank in it, not the sky
+  sky = mix(sky, vec3(0.075, 0.1, 0.06) * uAmb, (1.0 - smoothstep(0.02, 0.4, R.y)) * (1.0 - smoothstep(2.0, 12.0, vShore)) * 0.6);
+  // the water itself: red light goes first, so sand, then green, then blue as it gets deeper
+  float dk = vShore / 12.0; dk = dk * dk * 4.5;
+  vec3 tr = exp(-dk * vec3(1.1, 0.5, 0.62));
+  vec3 body = mix(uDeep * (0.8 + 0.4 * A.w), uShallow * vec3(1.25, 1.06, 0.82), tr) * uAmb;
+  // sunlight coming through the backs of the waves when you look towards it
+  float back = max(dot(-V, uSunDir), 0.0);
+  body += uShallow * uSunCol * (0.03 + max(vH, 0.0) * 1.2) * (0.15 + back * back) * 0.45 * sunUp;
+  vec3 col = mix(body, sky, clamp(fres, 0.0, 1.0));
+  // sun and moon: a hot sparkle broken up by the ripples in a broad soft path of light
+  vec3 glint = uSunCol * (exp2((sd - 1.0) * 620.0) * 5.0 + exp2((sd - 1.0) * 70.0) * 0.28) * sunUp; col += glint;
+#ifdef FAR
+  float fn = A.w;
+  float foam = (1.0 - smoothstep(0.0, 1.6 + fn, vShore)) * 0.75;
+  col = mix(col, vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08), foam);
+#else
+  float fn = C.w, fn3 = B.w, fn2 = C.z * 0.7 + B.z * 0.5;
   // surf: lines of white water rolling in to the bank (and breaking up into bubbly lace as they come), a churned white
   // fringe right at the water's edge that swells and draws back with each wave, and lacy scum drifting a few metres out
-  float fn2 = texture2D(uBub, p / 2.3 + vec2(-t * 0.03, t * 0.024)).r * 0.65 + texture2D(uBub, p / 5.7 + vec2(t * 0.012, -t * 0.02)).r * 0.55, fn3 = texture2D(uNorm, p / 13.0 + vec2(t * 0.006, t * 0.009)).a;
-  float band = 1.0 - smoothstep(0.0, 6.0, vShore);
-  float lace = smoothstep(0.30, 0.72, fn * 0.35 + fn2 * 0.65);
-  float ph = vShore * 1.35 + t * 1.25 + fn3 * 5.0, front = pow(0.5 + 0.5 * sin(ph), 5.0), front2 = pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 9.0);
-  float surf = band * ((front * 0.75 + front2 * 0.5) * (0.45 + 0.75 * lace) * (1.0 - smoothstep(3.0, 6.0, vShore)) + lace * 0.5 * (1.0 - smoothstep(0.5, 4.0, vShore)));
-  float swash = 0.6 + 0.6 * sin(t * 1.25 + fn3 * 5.0 + 1.2);                 // the edge foam pushes up and drains back with the waves
-  float fringe = (1.0 - smoothstep(0.0, 0.7 + swash * 0.9 + fn * 0.7, vShore)) * (0.7 + 0.3 * fn2);
-  float scum = (1.0 - smoothstep(2.0, 9.0, vShore)) * smoothstep(0.62, 0.85, fn3 * 0.6 + fn2 * 0.4) * 0.35;
-  float foam = max(max(surf, fringe), scum);
-  vec3 foamCol = vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08) + uSunCol * 0.12 * max(uSunDir.y, 0.0) * fn2;
-  col = mix(col, foamCol, clamp(foam, 0.0, 0.94));
-  col = mix(col, col * 0.88 + uShallow * uAmb * 0.15, band * (1.0 - foam) * 0.4 * (1.0 - smoothstep(0.0, 3.0, vShore))); // stirred-up, sandy shallows just inside
+  float foam = 0.0;
+  if (vShore < 9.5) {
+    float band = 1.0 - smoothstep(0.0, 6.0, vShore), lace = smoothstep(0.30, 0.72, fn * 0.35 + fn2 * 0.65);
+    float ph = vShore * 1.35 + t * 1.25 + fn3 * 5.0, front = 0.5 + 0.5 * sin(ph), front2 = 0.5 + 0.5 * sin(ph * 0.53 + 1.7);
+    front *= front * front * front; front2 *= front2; front2 *= front2; front2 *= front2;
+    float surf = band * ((front * 0.75 + front2 * 0.5) * (0.45 + 0.75 * lace) * (1.0 - smoothstep(3.0, 6.0, vShore)) + lace * 0.5 * (1.0 - smoothstep(0.5, 4.0, vShore)));
+    float swash = 0.6 + 0.6 * sin(t * 1.25 + fn3 * 5.0 + 1.2);               // the edge foam pushes up and drains back with the waves
+    float fringe = (1.0 - smoothstep(0.0, 0.7 + swash * 0.9 + fn * 0.7, vShore)) * (0.7 + 0.3 * fn2);
+    float scum = (1.0 - smoothstep(2.0, 9.0, vShore)) * smoothstep(0.62, 0.85, fn3 * 0.6 + fn2 * 0.4) * 0.35;
+    foam = max(max(surf, fringe), scum);
+    col = mix(col, col * 0.88 + uShallow * uAmb * 0.15, band * (1.0 - foam) * 0.4 * (1.0 - smoothstep(0.0, 3.0, vShore))); // stirred-up, sandy shallows just inside
+  }
   // whitecaps: in a strong wind the crests of the swell break into foam (streaky, drifting, thinning out far away)
   if (uWhite > 0.01 && uIce < 0.5) {
-    float crest = swell(p, t).x / 0.39, wn = texture2D(uNorm, p / 6.1 + vec2(t * 0.05, t * 0.03)).a, wn2 = texture2D(uNorm, p / 2.3 - vec2(t * 0.08, -t * 0.02)).a;
-    float cap = smoothstep(0.35, 0.85, crest * 0.75 + wn * 0.55 + wn2 * 0.25 - (1.0 - uWhite) * 0.6) * smoothstep(2.0, 12.0, vShore) * (1.0 - smoothstep(250.0, 900.0, dist));
-    col = mix(col, vec3(0.92, 0.95, 0.97) * (uAmb * 0.85 + 0.1), clamp(cap * uWhite * 0.85, 0.0, 0.8));
+    float cap = smoothstep(0.5, 0.86, vH / 0.39 * 0.55 + fn3 * 0.45 + fn2 * 0.75 - (1.0 - uWhite) * 0.6 - 0.12) * smoothstep(2.0, 12.0, vShore) * (0.35 + 0.65 * nearK) * (0.6 + 0.5 * fn2);
+    foam = max(foam, clamp(cap * uWhite * 0.85, 0.0, 0.8));
   }
+  col = mix(col, vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08) + uSunCol * 0.12 * max(uSunDir.y, 0.0) * fn2, clamp(foam, 0.0, 0.94));
+#endif
+#ifdef FULL
   // frozen: a thick sheet of ice. Clear black ice where it froze still (you see down into it: cracks and bubbles at different
   // depths shift as you move), white frosted patches, glossy reflections with frost sparkles, snow drifts when there's snow about
   if (uIce > 0.001) {
@@ -44954,37 +45011,44 @@ void main() {
     col = mix(col, mix(ice, inHole, hole), uIce); foam *= 1.0 - uIce * (1.0 - hole);
     col += vec3(1.0, 0.42, 0.1) * glow * 2.2 * uIce;
   }
+#endif
+#ifdef FAR
+  gl_FragColor = vec4(col, 1.0);
+#else
   // the very edge thins out over the bank (with the foam line staying visible), so water and ground blend instead of meeting in a hard line
   float edge = smoothstep(0.0, 1.6, vShore + fn * 0.35);
   // see-through: looking down into it close by you can see the bed (and anything sitting in the water); the deeper the water and the
   // flatter you look across it, the more it turns to a reflective, opaque surface. Ice, foam and glints stay solid.
   float wd = 1.4 * smoothstep(0.0, 10.0, vShore) + max(0.0, vShore - 10.0) * 0.16;
-  float clear = exp(-(wd + 0.3) / max(V.y, 0.08) * 0.3) * (1.0 - fres) * (1.0 - smoothstep(35.0, 240.0, dist)) * uClear * (1.0 - uIce);
+  float clear = exp(-(wd + 0.3) / max(V.y, 0.08) * 0.3) * (1.0 - fres) * (1.0 - smoothstep(35.0, 240.0, dist)) * uClear * (1.0 - uIce) * (1.0 - 0.55 * smoothstep(9.0, 12.0, vShore));
+  // the net of light on the bottom
+  float ca = 1.0 - min(1.0, abs(B.w * 0.4 + C.w * 0.6 - 0.5 + n2.x * 0.05) * 9.0); ca = ca * ca * clear * (1.0 - foam) * max(uSunDir.y, 0.0) * smoothstep(0.4, 2.5, vShore) * (1.0 - smoothstep(7.0, 11.0, vShore));
+  col += uSunCol * vec3(0.75, 1.0, 0.85) * ca * 0.2;
   float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.8, 0.0, 1.0);
   float alpha = a0 * (1.0 - clear * 0.82 * (1.0 - clamp(foam * 1.4, 0.0, 1.0)));
-  alpha = max(alpha, clamp(max(glint.r, max(glint.g, glint.b)), 0.0, 1.0) * a0);
+  alpha = max(alpha, clamp(max(max(glint.r, max(glint.g, glint.b)), ca * 0.35), 0.0, 1.0) * a0);
   gl_FragColor = vec4(col, alpha);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-function waterMaterial() {
-  if (MAT4) return MAT4;
+/* the water comes in three weights: near (everything), far (past 340 m: one lookup, solid, no surf) and full (frozen, or with you under
+   it or floating in it: the ice, the ceiling seen from below and the dry cabin, which cost the most and are hardly ever needed) */
+var WMATS = {};
+function waterMaterial(kind = "full") {
+  if (WMATS[kind]) return WMATS[kind];
   U.uNorm.value = normalTexture();
-  try {
-    U.uBub.value = bubbleTexture();
-  } catch (e) {
-    U.uBub.value = U.uNorm.value;
-  }
-  try {
+  if (!U.uCrack.value) try {
     U.uCrack.value = crackTexture();
   } catch (e) {
     U.uCrack.value = U.uNorm.value;
   }
-  MAT4 = new THREE19.ShaderMaterial({ uniforms: THREE19.UniformsUtils.merge([THREE19.UniformsLib.fog, {}]), vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: true, depthWrite: true, side: THREE19.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  Object.assign(MAT4.uniforms, U);
-  return MAT4;
+  const far = kind === "far", m = WMATS[kind] = new THREE19.ShaderMaterial({ uniforms: THREE19.UniformsUtils.merge([THREE19.UniformsLib.fog, {}]), defines: kind === "full" ? { FULL: 1 } : far ? { FAR: 1 } : {}, vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: !far, depthWrite: true, side: kind === "full" ? THREE19.DoubleSide : THREE19.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  Object.assign(m.uniforms, U);
+  return m;
 }
+var waterNeedsAll = () => U.uIce.value > 1e-3 || U.uCabOn.value > 0.5;
 var _sky = new THREE19.Color();
 var _a3 = new THREE19.Color();
 var _d = new THREE19.Vector3();
@@ -52447,10 +52511,43 @@ var World = class {
     }
     const g = this.water.geometry(ch.i * TILE, ch.j * TILE, TILE, -0.25, (x, z) => this.elev.at(x, z), (x, z) => this.terrainY(x, z));
     if (!g) return;
-    const m = new THREE33.Mesh(g, waterMaterial());
-    m.receiveShadow = true;
+    const m = new THREE33.Mesh(g, waterMaterial(ch.wFar ? "far" : "near"));
     this.group.add(m);
     ch.water = m;
+    this._wT = 0;
+  }
+  // which weight of water each square of it needs from here (a few times a second)
+  waterLod(cam, under) {
+    const now = performance.now(), all = under || waterNeedsAll() || this.water.inside(cam.x, cam.z) && cam.y < this.elev.at(cam.x, cam.z) + 0.6;
+    if (all === this._wAll && now - (this._wT || 0) < 250) return;
+    this._wAll = all;
+    this._wT = now;
+    let any = false;
+    for (const ch of this.chunks.values()) {
+      if (!ch.water) continue;
+      any = true;
+      const x0 = ch.i * TILE, z0 = ch.j * TILE, dx = Math.max(0, x0 - cam.x, cam.x - x0 - TILE), dz = Math.max(0, z0 - cam.z, cam.z - z0 - TILE), d = Math.hypot(dx, dz, cam.y - this.elev.at(Math.max(x0, Math.min(x0 + TILE, cam.x)), Math.max(z0, Math.min(z0 + TILE, cam.z))));
+      const m = waterMaterial(all ? "full" : d > (ch.wFar ? 335 : 350) ? "far" : "near");
+      ch.wFar = !all && d > (ch.wFar ? 335 : 350);
+      if (ch.water.material !== m) ch.water.material = m;
+    }
+    /* get the other two ready while the place loads, so going under (or the first frost) doesn't stutter */
+    if (any && !this._wWarm) {
+      const g = new THREE33.BufferGeometry(), l = [];
+      g.setAttribute("position", new THREE33.Float32BufferAttribute(new Float32Array(9), 3));
+      g.setAttribute("shore", new THREE33.Float32BufferAttribute(new Float32Array(3), 1));
+      for (const k of ["full", "far"]) {
+        const o = new THREE33.Mesh(g, waterMaterial(k));
+        o.frustumCulled = false;
+        this.scene.add(o);
+        l.push(o);
+      }
+      this._wWarm = { l, n: 0 };
+    } else if (this._wWarm && this._wWarm.l && ++this._wWarm.n > 4) {
+      for (const o of this._wWarm.l) this.scene.remove(o);
+      this._wWarm.l[0].geometry.dispose();
+      this._wWarm.l = null;
+    }
   }
   // worn ground beside roads + loose rocks on steep ground. Runs again whenever road data near this chunk arrives.
   decorateChunk(ch) {
@@ -80864,7 +80961,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23l";
+var GAME_VER = "2026.12.23m";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -93156,6 +93253,7 @@ function railHit(car, rc) {
   car.sync(0);
 }
 var CAR_G = 16;
+var _wlP = new THREE76.Vector3();
 function swellAt(x, z) {
   try {
     const d = world.sinkDepth(x, z), f = Math.max(0, Math.min(1, (d - 0.12) / 1.3));
@@ -117219,6 +117317,7 @@ function frame(now) {
   }
   try {
     updateWater(dt, { sun, hemi, skyTop: skyMat.uniforms.top.value, skyBottom: skyMat.uniforms.bottom.value, calm: S.quality !== "high" });
+    if (mode === "world" && world.waterLod) world.waterLod(vr.presenting ? camera.getWorldPosition(_wlP) : camera.position, !!W2.dive || !!W2.camWasUnder);
   } catch (e) {
     if (!W2.waterFail) {
       W2.waterFail = true;
