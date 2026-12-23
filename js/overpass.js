@@ -6825,32 +6825,32 @@ var _gs = (t2) => (t2 = Math.max(0, Math.min(1, t2)), t2 * t2 * (3 - 2 * t2));
 var _gK = {};
 function gaitStep(sp, cr = 0) {
   const r = _gs((sp - 2.1) / 0.9), k = Math.min(1, cr / 0.42), a = Math.min(0.8, 0.35 + 0.175 * sp), b = Math.min(1.95, 0.3 + 0.234 * sp);
-  return (a + (b - a) * r) * (1 - k) + Math.min(0.62, 0.34 + 0.16 * sp) * k;
+  return (a + (b - a) * r) * (1 - k) + Math.min(0.8, 0.34 + 0.16 * sp) * k;
 }
 /* how fast the stride turns over at this speed (radians a second per m/s, so distance covered = steps taken) */
 var gaitRate = (sp, cr = 0) => Math.PI / gaitStep(Math.max(0, sp), cr);
 var gaitLean = (sp) => 0.02 + 0.02 * _gs(sp / 1.5) + 0.08 * _gs((sp - 2.1) / 0.9) + 0.1 * _gs((sp - 3.2) / 3);
 function gaitK(sp, cr) {
-  const K = _gK, r = _gs((sp - 2.1) / 0.9), q = _gs((sp - 3.2) / 3), k = Math.min(1, cr / 0.42), m = (w2, j, s, c) => (w2 + (j + (s - j) * q - w2) * r) * (1 - k) + c * k;
+  const K = _gK, fq = _gs((sp - 1.3) / 1.3), r = _gs((sp - 2.1) / 0.9), q = _gs((sp - 3.2) / 3), k = Math.min(1, cr / 0.42), m = (w2, j, s, c) => (w2 + (j + (s - j) * q - w2) * r) * (1 - k) + c * k;
   K.w = _gs(sp / 0.7);
   K.r = r * (1 - k);
   K.q = q * (1 - k);
   K.k = k;
   K.step = gaitStep(sp, cr);
-  K.D = m(0.63 - 0.03 * Math.min(sp, 2.6), 0.39, 0.24, 0.66);
+  K.D = m(0.62 - 0.028 * Math.min(sp, 2.6), 0.36, 0.22, 0.66 - 0.16 * fq);
   K.S = K.D * 2 * K.step;
-  K.f = m(0.46, 0.42, 0.38, 0.5);
+  K.f = m(0.42, 0.355, 0.34, 0.5);
   K.hs = m(0.34, 0.14, -0.06, -0.12);
   K.to = m(0.62, 0.8, 0.95, 0.42);
   K.ho = m(0.56, 0.45, 0.4, 0.62);
-  K.lift = m(0.04, 0.13, 0.33, 0.075);
+  K.lift = m(0.04, 0.13, 0.33, 0.075 + 0.05 * fq);
   K.sw = m(0.8, 1.05, 1.4, 0.35);
   K.sk = m(0.75, 0.7, 0.66, 0.9);
   K.tw = m(0.07, 0.11, 0.17, 0.05);
   K.ro = m(-0.018, -0.012, -0.012, -0.03);
-  K.d0 = m(0.004, 0.022, 0.03, 0);
-  K.A = m(0.01, 0.028, 0.038, 0.008);
-  K.p0 = m(0.35, Math.PI * 0.39, Math.PI * 0.24, 0.5);
+  K.d0 = m(0.026, 0.05, 0.042, 0);
+  K.A = m(9e-3, 0.015, 0.019, 8e-3);
+  K.p0 = m(0.25, Math.PI * 0.36, Math.PI * 0.22, 0.5);
   K.tr = m(0.62, 0.42, 0.3, 1.2);
   return K;
 }
@@ -7799,28 +7799,21 @@ function buildDriver(look, opts = {}) {
   }
   /* the whole body for one moment of a stride (see gait.js). o: { lean, cr (crouch), bank (into a bend) }. Gives back how far the
      body has risen or sunk; the caller stands the figure at standH + that, minus the crouch, tipped forward by lean */
-  const _gq = new THREE12.Quaternion(), _gh = new THREE12.Vector3(), _gt = [new THREE12.Vector3(), new THREE12.Vector3()], _gp = [0, 0];
+  const _gq = new THREE12.Quaternion(), _gt = [new THREE12.Vector3(), new THREE12.Vector3()], _gp = [0, 0];
   function gait(ph, sp, o = {}) {
-    const cr = o.cr || 0, lean = o.lean || 0, bank = o.bank || 0, K = gaitK(Math.max(0, sp), cr), w2 = K.w, c = Math.cos(lean), sl = Math.sin(lean), Lm = 2 * L1 * HT * 0.997, tw = -K.tw * Math.cos(ph) * w2, ro = bank + K.ro * Math.sin(ph) * w2;
+    const cr = o.cr || 0, lean = o.lean || 0, bank = o.bank || 0, K = gaitK(Math.max(0, sp), cr), w2 = K.w, c = Math.cos(lean), sl = Math.sin(lean), tw = -K.tw * Math.cos(ph) * w2, ro = bank + K.ro * Math.sin(ph) * w2;
     g.rotation.set(0, tw, ro);
     _gq.setFromEuler(g.rotation);
     /* eyes stay on where they're going while the shoulders turn under them */
     if (head) head.rotation.set(-Math.max(0, lean - 0.04) * 0.7, -tw * 0.9, -ro * 0.8);
     api.hx = head ? head.rotation.x : 0;
-    const u0 = ph / (Math.PI * 2), E = [], hy0 = legRig[0] ? legRig[0].hip.y * HT : 0;
-    let B = -cr + w2 * (-K.d0 - K.A * Math.cos(2 * (ph - K.p0))), sum = Math.exp(-70 * B);
+    const u0 = ph / (Math.PI * 2), hy0 = legRig[0] ? legRig[0].hip.y * HT : 0;
+    const Lr = Math.min(1.1, L1 * HT / 0.42), B = -cr - 6e-3 - w2 * (K.d0 + K.A * Math.cos(2 * (ph - K.p0))) * Lr;
     legRig.forEach((L2, i) => {
       const u = u0 + i * 0.5, F3 = gaitFoot(K, u - Math.floor(u), fK), T3 = _gt[i];
-      _gh.copy(L2.hip).multiplyScalar(HT).applyQuaternion(_gq);
-      const hy = _gh.y * c - _gh.z * sl, hz = _gh.y * sl + _gh.z * c;
-      T3.set(L2.hip.x * HT * (1 + (K.tr - 1) * Math.max(w2, K.k)) - Math.sin(bank) * hy0, (L2.hip.y - 2 * L1) * HT + F3.y * w2, hy0 * sl + L2.hip.z * HT * c + 0.13 * K.k + F3.z * w2);
+      T3.set(L2.hip.x * HT * (1 + (K.tr - 1) * Math.max(w2, K.k)) - Math.sin(bank) * hy0, (L2.hip.y - 2 * L1) * HT + F3.y * w2, hy0 * sl + L2.hip.z * HT * c + 0.13 * K.k + F3.z * w2 * Math.min(1, Lr));
       _gp[i] = F3.p * w2;
-      const dx = T3.x - _gh.x, dz = T3.z - hz, cap3 = Math.sqrt(Math.max(0.01, Lm * Lm - dx * dx - dz * dz)) - hy + T3.y + (1 - F3.on) * 0.2;
-      sum += Math.exp(-70 * cap3);
-      void E;
     });
-    /* never higher than the planted leg can reach: that's what gives a walk its rise and fall */
-    B = -Math.log(sum) / 70 + (1 - w2) * 0.008;
     _gq.invert();
     legRig.forEach((L2, i) => {
       const T3 = _gt[i], y = T3.y - B, z = T3.z;
@@ -80961,7 +80954,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23m";
+var GAME_VER = "2026.12.23n";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -101551,15 +101544,18 @@ function footFlat(dt) {
   if (k.KeyA || k.ArrowLeft) mx = -1;
   if (k.KeyD || k.ArrowRight) mx = 1;
   const kb = k.KeyW || k.KeyS || k.KeyA || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight;
-  const m = Math.hypot(mx, my), sprint = !!(touchKeys.fRun || k.ShiftLeft || k.ShiftRight), jog = !kb && m > 0.85;
-  if (sprint && foot.sneak) setSneak(false);
+  const m = Math.hypot(mx, my), sprint = !!(touchKeys.fRun || k.ShiftLeft || k.ShiftRight), jog = foot.jog = !kb && m > (foot.jog ? 0.74 : 0.86);
+  if (sprint && foot.sneak && m > 0.2 && !W2.fastHint && !foot.swim) {
+    W2.fastHint = 1;
+    hudMsg("🧎 FAST CROUCH · STILL LOW, BUT THEY CAN HEAR YOU", 1800);
+  }
   if (!foot.anim && !foot.dump && !foot.van && !foot.atm && !foot.mbx && !(foot.down > 0)) {
     const want = foot.sneak ? 0.42 : 0;
     if (foot.sneak || foot.crouch) foot.crouch = (foot.crouch || 0) + Math.sign(want - (foot.crouch || 0)) * Math.min(Math.abs(want - (foot.crouch || 0)), dt * 1.6);
   }
   const caf = food.caffeine > 0 ? 1.25 : 1;
-  footMove(dt, mx, my, footCam.yaw, (foot.sneak ? 1.15 : sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
-  foot.loud = foot.sneak ? 0 : sprint && m > 0.2 ? 2 : m > 0.2 ? 1 : 0;
+  footMove(dt, mx, my, footCam.yaw, (foot.sneak ? sprint ? 2.7 : 1.15 : sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
+  foot.loud = foot.sneak ? sprint && m > 0.2 && !foot.swim ? 1 : 0 : sprint && m > 0.2 ? 2 : m > 0.2 ? 1 : 0;
   if (touchKeys.fAtk && (foot.atkHeld = (foot.atkHeld || 0) + dt) > 0.18 && footWeapon() && footWeapon().auto) footAttack();
   if (!touchKeys.fAtk) foot.atkHeld = 0;
   if (fpOn()) {
@@ -101616,10 +101612,21 @@ function footCamStep(dt) {
     want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4, Math.min(want.y, sh.y + sh.h - 0.35)), p.z - lx * sn + lz * c);
   }
   if (hf) want.y = Math.min(want.y, hf.y + 2.8);
-  if (W2.snapCam) {
-    W2.snapCam = false;
-    camera.position.copy(want);
-  } else camera.position.lerp(want, 1 - Math.exp(-dt * (tight || hf ? 30 : 12)));
+  {
+    const L = footCam.last || (footCam.last = new THREE76.Vector3().copy(want)), k = tight || hf ? 30 : 12, e = Math.exp(-dt * k);
+    if (W2.snapCam) {
+      W2.snapCam = false;
+      camera.position.copy(want);
+    } else if (dt > 1e-4 && L.distanceToSquared(want) < 1) {
+      /* follow a target that moved steadily during the frame, not one that jumped at the end of it: a long frame and two short ones
+         then come out the same, and the player stays put on screen */
+      const q = 1 / (dt * k), C2 = camera.position;
+      C2.x = want.x - (want.x - L.x) * q + (C2.x - L.x + (want.x - L.x) * q) * e;
+      C2.y = want.y - (want.y - L.y) * q + (C2.y - L.y + (want.y - L.y) * q) * e;
+      C2.z = want.z - (want.z - L.z) * q + (C2.z - L.z + (want.z - L.z) * q) * e;
+    } else camera.position.lerp(want, 1 - e);
+    L.copy(want);
+  }
   camera.lookAt(tx2, ty, tz);
   if (camera.fov !== 62) {
     camera.fov = 62;
