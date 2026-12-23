@@ -80864,7 +80864,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23k";
+var GAME_VER = "2026.12.23l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -97019,180 +97019,385 @@ function vanEmpty(c) {
   c.n = 0;
 }
 var vanCargos = /* @__PURE__ */ new Set();
-var brickTex = null;
-function brickTexture() {
-  if (brickTex) return brickTex;
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 192;
-  const x = c.getContext("2d");
-  x.fillStyle = "#ece7da";
-  x.fillRect(0, 0, 256, 192);
-  x.globalAlpha = 0.15;
-  for (let i = 0; i < 40; i++) {
-    x.fillStyle = i % 2 ? "#fff" : "#a9a190";
-    x.fillRect(Math.random() * 256, Math.random() * 192, 30 + Math.random() * 60, 2 + Math.random() * 3);
-  }
-  x.globalAlpha = 1;
-  x.fillStyle = "#9c7a4c";
-  x.fillRect(0, 0, 256, 16);
-  x.fillRect(0, 176, 256, 16);
-  x.fillStyle = "#fff";
-  x.fillRect(10, 26, 236, 140);
-  x.strokeStyle = "#b00d24";
-  x.lineWidth = 6;
-  x.strokeRect(13, 29, 230, 134);
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "#b00d24";
-  x.font = "900 40px Arial, sans-serif";
-  x.fillText("ILLICIT", 128, 62, 220);
-  x.font = "900 34px Arial, sans-serif";
-  x.fillText("SUBSTANCE", 128, 99, 222);
-  x.fillStyle = "#111";
-  x.font = "900 30px Arial, sans-serif";
-  x.fillText("(COCAINE)", 128, 136, 220);
-  brickTex = new THREE76.CanvasTexture(c);
-  brickTex.colorSpace = THREE76.SRGBColorSpace;
-  brickTex.anisotropy = 4;
-  return brickTex;
-}
-var leafTex = null;
-function leafTexture() {
-  if (leafTex) return leafTex;
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 192;
-  const x = c.getContext("2d");
-  x.fillStyle = "#4f7d3a";
-  x.fillRect(0, 0, 256, 192);
-  x.globalAlpha = 0.18;
-  for (let i = 0; i < 40; i++) {
-    x.fillStyle = i % 2 ? "#bfe3a5" : "#24401a";
-    x.fillRect(Math.random() * 256, Math.random() * 192, 30 + Math.random() * 60, 2 + Math.random() * 3);
-  }
-  x.globalAlpha = 1;
-  x.fillStyle = "#f4f1e6";
-  x.fillRect(14, 24, 228, 144);
-  x.strokeStyle = "#2f6b2a";
-  x.lineWidth = 6;
-  x.strokeRect(17, 27, 222, 138);
-  x.save();
-  x.translate(64, 96);
-  x.fillStyle = "#2f8a3a";
-  for (let k = -3; k <= 3; k++) {
-    x.save();
-    x.rotate(k * 0.42);
+/* ---- the packages ----
+   Four kinds, all painted on one picture and sharing one material, each a single shape: a taped-up brick with a torn corner, a zip bag of
+   crystal, a zip bag of pills and a vacuum-packed bale. (They used to be boxes drawn one side at a time, six jobs each) */
+var PKG = { tex: null, mat: null, geo: {} };
+function pkgArt(x, k, W3, H3, r) {
+  /* what's inside, seen through the wrap */
+  const blob = (px, py, rx, ry, a, c) => {
+    x.fillStyle = c;
     x.beginPath();
-    x.ellipse(0, -30 + Math.abs(k) * 5, 7 - Math.abs(k), 34 - Math.abs(k) * 6, 0, 0, Math.PI * 2);
+    x.ellipse(px, py, rx, ry, a, 0, 7);
+    x.fill();
+  };
+  if (k === "n") {
+    x.fillStyle = "#ebe4d2";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 26; i++) {
+      x.strokeStyle = i % 2 ? "rgba(255,255,255,.55)" : "rgba(120,104,74,.16)";
+      x.lineWidth = 1 + r() * 5;
+      x.beginPath();
+      const y = r() * H3;
+      x.moveTo(-10, y);
+      x.bezierCurveTo(W3 * 0.3, y + r() * 50 - 25, W3 * 0.6, y + r() * 50 - 25, W3 + 10, y + r() * 60 - 30);
+      x.stroke();
+    }
+  } else if (k === "m") {
+    x.fillStyle = "#a8d3e2";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 260; i++) {
+      const px = r() * W3, py = r() * H3, s = 8 + r() * 26, a = r() * 7, L = 72 + r() * 25;
+      x.save();
+      x.translate(px, py);
+      x.rotate(a);
+      for (const [q, dl] of [[1, 0], [-1, -13]]) {
+        x.fillStyle = `hsl(195,52%,${L + dl}%)`;
+        x.beginPath();
+        x.moveTo(0, -s);
+        x.lineTo(q * s * 0.42, -s * 0.3);
+        x.lineTo(q * s * 0.36, s * 0.55);
+        x.lineTo(0, s);
+        x.fill();
+      }
+      x.restore();
+    }
+  } else if (k === "p") {
+    x.fillStyle = "#b9c0cb";
+    x.fillRect(0, 0, W3, H3);
+    const C2 = [["#ffffff", "#ffffff"], ["#4d8fe0", "#f7f7f7"], ["#ef8aa8", "#ef8aa8"], ["#ffd24a", "#ffd24a"], ["#e2503f", "#ffe9b0"], ["#7ed391", "#ffffff"]];
+    for (let i = 0; i < 330; i++) {
+      const px = r() * W3, py = r() * H3, a = r() * 7, c = C2[i % 6], s = 10 + r() * 3;
+      x.save();
+      x.translate(px, py);
+      x.rotate(a);
+      blob(2, 4, s * 1.75, s, 0, "rgba(30,36,50,.28)");
+      blob(0, 0, s * 1.7, s * 0.92, 0, c[0]);
+      if (c[1] !== c[0]) {
+        x.save();
+        x.beginPath();
+        x.rect(0, -s * 2, s * 3, s * 4);
+        x.clip();
+        blob(0, 0, s * 1.7, s * 0.92, 0, c[1]);
+        x.restore();
+      }
+      blob(-s * 0.2, -s * 0.4, s * 1, s * 0.2, 0, "rgba(255,255,255,.6)");
+      x.restore();
+    }
+  } else {
+    x.fillStyle = "#2c4a1f";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 150; i++) {
+      const px = r() * W3, py = r() * H3, s = 22 + r() * 24;
+      blob(px + 3, py + 5, s, s * 0.8, 0, "rgba(14,28,8,.4)");
+      for (let q = 0; q < 16; q++) {
+        const a = r() * 7, d = r() * s * 0.75;
+        blob(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.8, s * 0.3, s * 0.15, a, `hsl(${88 + r() * 24},${38 + r() * 18}%,${26 + r() * 26 - d / s * 8}%)`);
+      }
+      x.strokeStyle = "rgba(214,128,44,.75)";
+      x.lineWidth = 1.6;
+      for (let q = 0; q < 4; q++) {
+        const a = r() * 7, d = r() * s * 0.5, qx = px + Math.cos(a) * d, qy = py + Math.sin(a) * d;
+        x.beginPath();
+        x.moveTo(qx, qy);
+        x.quadraticCurveTo(qx + r() * 12 - 6, qy - 6, qx + r() * 16 - 8, qy - 9);
+        x.stroke();
+      }
+    }
+  }
+  /* the plastic over it: long soft shines */
+  if (k !== "n") for (let i = 0; i < 9; i++) {
+    x.save();
+    x.translate(r() * W3, r() * H3);
+    x.rotate(-0.5 + r() * 0.5);
+    const gr = x.createLinearGradient(0, -14, 0, 14);
+    gr.addColorStop(0, "rgba(255,255,255,0)");
+    gr.addColorStop(0.5, `rgba(255,255,255,${0.16 + r() * 0.2})`);
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = gr;
+    x.fillRect(-120, -14, 150 + r() * 120, 28);
+    x.restore();
+  }
+}
+function pkgLeaf(x, cx, cy2, s, c) {
+  x.fillStyle = c;
+  for (let k = -3; k <= 3; k++) {
+    const L = s * (1 - Math.abs(k) * 0.17), w2 = L * 0.15;
+    x.save();
+    x.translate(cx, cy2);
+    x.rotate(k * 0.5);
+    x.beginPath();
+    x.moveTo(0, 0);
+    for (let q = 0; q <= 14; q++) {
+      const t2 = q / 14, b = Math.sin(Math.PI * Math.min(1, t2 * 0.9 + 0.08)) * w2;
+      x.lineTo(b * (q % 2 ? 1.25 : 0.85), -t2 * L);
+    }
+    for (let q = 14; q >= 0; q--) {
+      const t2 = q / 14, b = Math.sin(Math.PI * Math.min(1, t2 * 0.9 + 0.08)) * w2;
+      x.lineTo(-b * (q % 2 ? 1.25 : 0.85), -t2 * L);
+    }
     x.fill();
     x.restore();
   }
-  x.fillRect(-2, 0, 4, 30);
-  x.restore();
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "#2f6b2a";
-  x.font = "900 30px Arial, sans-serif";
-  x.fillText("ILLICIT", 170, 64, 140);
-  x.font = "900 24px Arial, sans-serif";
-  x.fillText("SUBSTANCE", 170, 96, 140);
-  x.fillStyle = "#111";
-  x.font = "900 20px Arial, sans-serif";
-  x.fillText("(GREEN LEAF)", 170, 128, 140);
-  leafTex = new THREE76.CanvasTexture(c);
-  leafTex.colorSpace = THREE76.SRGBColorSpace;
-  leafTex.anisotropy = 4;
-  return leafTex;
+  x.fillRect(cx - s * 0.02, cy2 - 2, s * 0.04, s * 0.32);
 }
-var pillTex = null;
-var methTex = null;
-function pillTexture() {
-  if (pillTex) return pillTex;
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 192;
-  const x = c.getContext("2d");
-  x.fillStyle = "#eef1f6";
-  x.fillRect(0, 0, 256, 192);
-  for (let i = 0; i < 70; i++) {
-    const px = Math.random() * 256, py = Math.random() * 192, r = 5 + Math.random() * 4;
-    x.fillStyle = ["#ffffff", "#7fb3e8", "#f2a0b8", "#ffd84a", "#9be3a0"][i % 5];
+function pkgTex() {
+  if (PKG.tex) return PKG.tex;
+  const c = document.createElement("canvas"), r = mulberry32(4207);
+  c.width = c.height = 1024;
+  const x = c.getContext("2d"), T3 = { n: ["#b00d24", "COCAINE"], m: ["#136f8c", "CRYSTAL METH"], p: ["#3350c4", "PILLS"], w: ["#2a6a2a", "GREEN LEAF"] };
+  DK.forEach((k, i) => {
+    x.save();
+    x.translate(i % 2 * 512, (i >> 1) * 512);
     x.beginPath();
-    x.ellipse(px, py, r * 1.6, r, Math.random() * 3, 0, Math.PI * 2);
-    x.fill();
-    x.strokeStyle = "rgba(0,0,0,.15)";
-    x.lineWidth = 1;
-    x.stroke();
-  }
-  x.fillStyle = "rgba(255,255,255,.92)";
-  x.fillRect(22, 40, 212, 112);
-  x.strokeStyle = "#3a5bd1";
-  x.lineWidth = 6;
-  x.strokeRect(25, 43, 206, 106);
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "#3a5bd1";
-  x.font = "900 34px Arial, sans-serif";
-  x.fillText("ILLICIT", 128, 72, 200);
-  x.font = "900 26px Arial, sans-serif";
-  x.fillText("SUBSTANCE", 128, 102, 200);
-  x.fillStyle = "#111";
-  x.font = "900 24px Arial, sans-serif";
-  x.fillText("(PILLS)", 128, 130, 200);
-  pillTex = new THREE76.CanvasTexture(c);
-  pillTex.colorSpace = THREE76.SRGBColorSpace;
-  pillTex.anisotropy = 4;
-  return pillTex;
-}
-function methTexture() {
-  if (methTex) return methTex;
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 192;
-  const x = c.getContext("2d");
-  const gr = x.createLinearGradient(0, 0, 256, 192);
-  gr.addColorStop(0, "#d9f1f8");
-  gr.addColorStop(1, "#9fd2e6");
-  x.fillStyle = gr;
-  x.fillRect(0, 0, 256, 192);
-  for (let i = 0; i < 90; i++) {
-    const px = Math.random() * 256, py = Math.random() * 192, r = 4 + Math.random() * 10;
-    x.fillStyle = `rgba(${200 + Math.random() * 55 | 0},${235 + Math.random() * 20 | 0},255,${0.5 + Math.random() * 0.5})`;
+    x.rect(0, 0, 512, 384);
+    x.clip();
+    pkgArt(x, k, 512, 384, r);
+    x.restore();
+    x.save();
+    x.translate(i % 2 * 512, (i >> 1) * 512 + 392);
     x.beginPath();
-    x.moveTo(px, py - r);
-    x.lineTo(px + r * 0.6, py);
-    x.lineTo(px, py + r * 0.8);
-    x.lineTo(px - r * 0.5, py + r * 0.1);
-    x.closePath();
-    x.fill();
-  }
-  x.fillStyle = "rgba(255,255,255,.9)";
-  x.fillRect(22, 40, 212, 112);
-  x.strokeStyle = "#1b7f9c";
-  x.lineWidth = 6;
-  x.strokeRect(25, 43, 206, 106);
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "#1b7f9c";
-  x.font = "900 34px Arial, sans-serif";
-  x.fillText("ILLICIT", 128, 72, 200);
-  x.font = "900 26px Arial, sans-serif";
-  x.fillText("SUBSTANCE", 128, 102, 200);
-  x.fillStyle = "#111";
-  x.font = "900 22px Arial, sans-serif";
-  x.fillText("(CRYSTAL METH)", 128, 130, 200);
-  methTex = new THREE76.CanvasTexture(c);
-  methTex.colorSpace = THREE76.SRGBColorSpace;
-  methTex.anisotropy = 4;
-  return methTex;
+    x.rect(0, 0, 512, 72);
+    x.clip();
+    x.scale(0.34, 0.4);
+    pkgArt(x, k, 1506, 180, r);
+    x.restore();
+    x.save();
+    x.translate(i % 2 * 512, (i >> 1) * 512);
+    x.fillStyle = "#fff";
+    x.fillRect(0, 472, 90, 40);
+    /* the label, a little crooked and scuffed */
+    x.translate(256, 192);
+    x.rotate([-0.02, 0.03, -0.035, 0.02][i]);
+    const [col3, nm] = T3[k], w2 = k === "n" ? 330 : 296, h = k === "n" ? 208 : 172;
+    x.fillStyle = "rgba(0,0,0,.22)";
+    x.fillRect(-w2 / 2 + 4, -h / 2 + 6, w2, h);
+    x.fillStyle = "#faf8f1";
+    x.fillRect(-w2 / 2, -h / 2, w2, h);
+    x.fillStyle = col3;
+    x.fillRect(-w2 / 2, -h / 2, w2, h * 0.27);
+    x.strokeStyle = col3;
+    x.lineWidth = 5;
+    x.strokeRect(-w2 / 2 + 2.5, -h / 2 + 2.5, w2 - 5, h - 5);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fff";
+    x.font = `900 ${h * 0.17}px Arial, sans-serif`;
+    x.fillText("ILLICIT SUBSTANCE", 0, -h / 2 + h * 0.145, w2 - 26);
+    const ix = -w2 / 2 + w2 * 0.2, iy = h * 0.13;
+    if (k === "w") pkgLeaf(x, ix, iy + h * 0.17, h * 0.42, col3);
+    else if (k === "n") {
+      x.lineWidth = 6;
+      x.beginPath();
+      x.arc(ix, iy, h * 0.24, 0, 7);
+      x.stroke();
+      x.fillStyle = col3;
+      x.beginPath();
+      for (let q = 0; q < 10; q++) x.lineTo(ix + Math.sin(q * Math.PI / 5) * h * (q % 2 ? 0.085 : 0.2), iy - Math.cos(q * Math.PI / 5) * h * (q % 2 ? 0.085 : 0.2));
+      x.fill();
+    } else if (k === "m") {
+      x.fillStyle = col3;
+      for (const [a, b, s] of [[-14, 4, 30], [12, -8, 42], [34, 12, 24]]) {
+        x.beginPath();
+        x.moveTo(ix + a - 10, iy + b - s);
+        x.lineTo(ix + a - 1, iy + b - s - 9);
+        x.lineTo(ix + a + 9, iy + b - s + 3);
+        x.lineTo(ix + a + 9, iy + 36);
+        x.lineTo(ix + a - 10, iy + 36);
+        x.fill();
+      }
+    } else {
+      for (const [a, b, s] of [[-14, -14, 0.5], [12, 18, -0.4]]) {
+        x.save();
+        x.translate(ix + a, iy + b);
+        x.rotate(s);
+        x.fillStyle = col3;
+        x.beginPath();
+        x.roundRect(-34, -13, 68, 26, 13);
+        x.fill();
+        x.fillStyle = "#ffd24a";
+        x.beginPath();
+        x.roundRect(0, -13, 34, 26, [0, 13, 13, 0]);
+        x.fill();
+        x.restore();
+      }
+    }
+    x.fillStyle = "#15161a";
+    x.font = `900 ${h * 0.19}px Arial, sans-serif`;
+    x.fillText(nm, w2 * 0.15, h * 0.04, w2 * 0.56);
+    x.fillStyle = "#777";
+    x.font = `700 ${h * 0.085}px Arial, sans-serif`;
+    x.fillText("NET WT 1 KG · DO NOT", w2 * 0.15, h * 0.2, w2 * 0.56);
+    for (let q = 0; q < 22; q++) x.fillRect(w2 * -0.06 + q * w2 * 0.0195, h * 0.28, q * 7 % 3 + 1.5, h * 0.12);
+    x.restore();
+  });
+  const t2 = PKG.tex = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
 }
-var drugTex = (k) => k === "w" ? leafTexture() : k === "p" ? pillTexture() : k === "m" ? methTexture() : brickTexture();
-var _pkgMats = {};
-function pkgMats(k) {
-  if (_pkgMats[k]) return _pkgMats[k];
-  const side = new THREE76.MeshStandardMaterial({ color: DRUGS[k].side, roughness: k === "m" ? 0.25 : 0.6, metalness: k === "m" ? 0.1 : 0 }), top = new THREE76.MeshStandardMaterial({ map: drugTex(k), roughness: k === "m" ? 0.3 : 0.7 });
-  return _pkgMats[k] = [side, side, top, side, side, side];
+var pkgMat = () => PKG.mat || (PKG.mat = new THREE76.MeshStandardMaterial({ map: pkgTex(), vertexColors: true, roughness: 0.42 }));
+/* one package, 34 x 11 x 25.5 cm. lite: for the ones buried in a stack (no lumps, fewer corners) */
+function pkgGeo(k, lite = false) {
+  const id = k + (lite ? "-" : "");
+  if (PKG.geo[id]) return PKG.geo[id];
+  const P = [], U3 = [], C2 = [], I3 = [], r = mulberry32(91 + DK.indexOf(k) * 17), ci = DK.indexOf(k), ox = ci % 2 * 512, oy = (ci >> 1) * 512, W3 = 0.34, D = 0.255;
+  const put3 = (x, y, z, px, py, s, col3) => {
+    P.push(x, y, z);
+    U3.push((ox + px) / 1024, 1 - (oy + py) / 1024);
+    const c = col3 || _pkgC.setRGB(1, 1, 1);
+    C2.push(c.r * s, c.g * s, c.b * s);
+    return P.length / 3 - 1;
+  }, topUV = (x, z, ex = 0, hw = 1, hd = 1) => k === "n" ? [(x / W3 + 0.5) * 508 + 2, (z / D + 0.5) * 380 + 2] : [(x * (1 + ex / hw) / 0.4 + 0.5) * 508 + 2, (Math.max(-0.5, Math.min(0.5, z * (1 + ex / hd) / 0.332)) + 0.5) * 380 + 2];
+  const tri = (a, b, c, cx, cy2, cz) => {
+    /* outwards, whichever way it was given */
+    const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], [A, B2, E] = [v(a), v(b), v(c)], u = B2.map((q, i) => q - A[i]), w2 = E.map((q, i) => q - A[i]), n = [u[1] * w2[2] - u[2] * w2[1], u[2] * w2[0] - u[0] * w2[2], u[0] * w2[1] - u[1] * w2[0]];
+    (A[0] + B2[0] + E[0]) / 3 * n[0] - cx * n[0] + ((A[1] + B2[1] + E[1]) / 3 - cy2) * n[1] + ((A[2] + B2[2] + E[2]) / 3 - cz) * n[2] < 0 ? I3.push(a, c, b) : I3.push(a, b, c);
+  };
+  /* a rounded shape made of rings stacked up: [how far in from the edge, height, corner radius, shade, use the top picture] */
+  const loaf = (w2, d, rings, cx = 0, cz = 0, wob = 0, plain = null) => {
+    const q = lite ? 2 : 3, prev = [], n = q * 4;
+    let last = null, mid = 0;
+    /* how much further it is over the shoulder of the bag than straight across: the picture is laid along it, not stretched down it */
+    const over = rings.map(() => 0);
+    for (let i = rings.length - 2; i >= 0; i--) {
+      const a = rings[i], b = rings[i + 1], run2 = b[0] - a[0];
+      over[i] = over[i + 1] + Math.max(0, Math.hypot(run2, b[1] - a[1]) - Math.abs(run2));
+    }
+    for (const [inset, y, rad, sh, top] of rings) mid += y / rings.length;
+    rings.forEach(([inset, y, rad, sh, top], ri) => {
+      const hw = w2 / 2 - inset, hd = d / 2 - inset, rr3 = Math.min(rad, hw, hd), cur = [];
+      let run = 0, px = null, pz = null;
+      for (let e = 0; e <= n; e++) {
+        const m = e % n, s = Math.floor(m / q), a = (s + m % q / (q - 1)) * Math.PI / 2, sx = s === 0 || s === 3 ? 1 : -1, sz = s < 2 ? 1 : -1;
+        const x = sx * (hw - rr3) + Math.cos(a) * rr3, z = sz * (hd - rr3) + Math.sin(a) * rr3, bump = wob && top && y > 0 ? Math.sin(x * 47 + z * 31) * Math.cos(z * 52 - x * 19) * wob : 0;
+        if (px != null) run += Math.hypot(x - px, z - pz);
+        px = x;
+        pz = z;
+        const uv = plain ? [40, 492] : top ? topUV(x, z, over[ri], hw, hd) : [run / 1.2 * 506 + 3, 396 + (1 - Math.max(0, Math.min(1, y / 0.11 + 0.5))) * 64];
+        cur.push(put3(cx + x, y + bump, cz + z, uv[0], uv[1], sh, plain));
+      }
+      if (last) for (let e = 0; e < n; e++) {
+        tri(last[e], last[e + 1], cur[e + 1], cx, mid, cz);
+        tri(last[e], cur[e + 1], cur[e], cx, mid, cz);
+      }
+      last = cur;
+      if (ri === rings.length - 1) {
+        const uv = plain ? [40, 492] : topUV(0, 0), c = put3(cx, y, cz, uv[0], uv[1], sh, plain);
+        for (let e = 0; e < n; e++) tri(last[e], last[e + 1], c, cx, mid, cz);
+      }
+    });
+  };
+  /* small lumps: pills, shards, buds */
+  const lump = (x, y, z, a, b, c, yaw, tip2, c0, c1, seg = 6, rows = 3, jag = 0) => {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), ct = Math.cos(tip2), st = Math.sin(tip2), R5 = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) {
+      const t2 = j / rows * Math.PI, p = i % seg / seg * Math.PI * 2, jj = 1 + (jag ? ((i % seg * 7 + j * 13) % 5 / 5 - 0.4) * jag : 0), lx = Math.cos(t2) * a, ly = Math.sin(t2) * Math.cos(p) * b * jj, lz = Math.sin(t2) * Math.sin(p) * c * jj, mx = lx * ct - ly * st, my = lx * st + ly * ct;
+      R5.push(put3(x + mx * cs + lz * sn, y + my, z - mx * sn + lz * cs, 40, 492, 0.72 + 0.28 * Math.max(0, Math.cos(p) * Math.sin(t2)) + 0.1, j <= rows / 2 ? c0 : c1));
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
+      const q = j * (seg + 1) + i;
+      if (j > 0) tri(R5[q], R5[q + 1], R5[q + seg + 1], x, y, z);
+      if (j < rows - 1) tri(R5[q + 1], R5[q + seg + 2], R5[q + seg + 1], x, y, z);
+    }
+  }, K = (h) => new THREE76.Color(h);
+  if (k === "n") {
+    loaf(W3, D, lite ? [[0.012, -0.055, 0.012, 0.6, 0], [0, -0.045, 0.014, 0.75, 0], [0, 0.044, 0.014, 0.95, 0], [0.012, 0.054, 0.012, 1, 1]] : [[0.014, -0.055, 0.012, 0.55, 0], [0.002, -0.046, 0.016, 0.72, 0], [0, 0, 0.018, 0.84, 0], [0.002, 0.043, 0.016, 0.95, 0], [2e-3, 0.043, 0.016, 0.95, 1], [0.012, 0.0525, 0.014, 1, 1]]);
+    if (!lite) {
+      /* packing tape right round it both ways, and a torn corner with some of it spilling out */
+      const tp = K("#a87f48"), t22 = K("#8f6a39");
+      loaf(0.034, D + 4e-3, [[1e-3, -0.054, 2e-3, 0.6, 0], [0, -0.046, 2e-3, 0.7, 0], [0, 0.046, 2e-3, 0.95, 0], [5e-3, 0.0545, 2e-3, 1, 0]], -0.128, 0, 0, tp);
+      loaf(0.034, D + 4e-3, [[1e-3, -0.054, 2e-3, 0.6, 0], [0, -0.046, 2e-3, 0.7, 0], [0, 0.046, 2e-3, 0.95, 0], [5e-3, 0.0545, 2e-3, 1, 0]], 0.128, 0, 0, t22);
+      const wh = K("#ffffff");
+      lump(0.158, 0.041, 0.116, 0.021, 0.015, 0.017, 0.7, 0, wh, wh, 7, 4, 0.35);
+      lump(0.171, 0.024, 0.127, 0.011, 0.014, 8e-3, 0.4, 0, wh, wh, 6, 3, 0.4);
+    }
+  } else {
+    /* a soft bag: fat in the middle, pressed flat to a seal at both ends */
+    const w2 = W3 - 0.03;
+    loaf(w2, D, lite ? [[0.03, -0.055, 0.03, 0.5, 0], [0, -0.012, 0.04, 0.78, 0], [0.016, 0.03, 0.04, 0.95, 1], [0.05, 0.05, 0.03, 1, 1]] : [[0.035, -0.055, 0.03, 0.5, 0], [6e-3, -0.036, 0.04, 0.66, 0], [0, -8e-3, 0.045, 0.82, 0], [0, -8e-3, 0.045, 0.82, 1], [6e-3, 0.02, 0.045, 0.93, 1], [0.026, 0.04, 0.045, 1, 1], [0.055, 0.0475, 0.04, 1, 1], [0.09, 0.049, 0.02, 1, 1]], 0, 0, 25e-4);
+    const seal = K(k === "w" ? "#b9c9a8" : "#dfe8ee"), zip2 = K(k === "w" ? "#3b6a2c" : k === "m" ? "#1b87a6" : "#4a68d8");
+    for (const s of [-1, 1]) loaf(0.03, D - 0.03, [[0, -0.013, 4e-3, 0.75, 0], [0, -8e-3, 4e-3, 1, 0]], s * 0.156, 0, 0, seal);
+    if (!lite) loaf(7e-3, D - 0.034, [[0, -8e-3, 2e-3, 0.8, 0], [1e-3, -4e-3, 2e-3, 1, 0]], 0.156, 0, 0, zip2);
+    if (!lite) {
+      /* round the edge of the label, where they'd push the plastic up */
+      const spot2 = (i, n) => {
+        const a = i / n * Math.PI * 2 + r() * 0.3, x = Math.cos(a) * 0.121, z = Math.sin(a) * 0.092;
+        return [x + (r() - 0.5) * 0.014, z + (r() - 0.5) * 0.012];
+      };
+      if (k === "m") for (let i = 0; i < 13; i++) {
+        const [x, z] = spot2(i, 13), c = K(["#eafaff", "#c4e9f5", "#a6dcee"][i % 3]);
+        lump(x, 0.034 + r() * 5e-3, z, 0.017 + r() * 0.012, 8e-3, 7e-3, r() * 6.3, 0.2 + r() * 0.5, c, K("#ffffff"), 5, 3);
+      }
+      else if (k === "p") for (let i = 0; i < 15; i++) {
+        const [x, z] = spot2(i, 15), c = [["#ffffff", "#ffffff"], ["#4d8fe0", "#ffffff"], ["#ef8aa8", "#ef8aa8"], ["#ffd24a", "#ffd24a"], ["#e2503f", "#ffe9b0"]][i % 5];
+        lump(x, 0.036 + r() * 4e-3, z, 0.0135, 7e-3, 7e-3, r() * 6.3, (r() - 0.5) * 0.4, K(c[0]), K(c[1]), 6, 4);
+      }
+      else for (let i = 0; i < 12; i++) {
+        const [x, z] = spot2(i, 12), h = 0.26 + r() * 0.05, c = new THREE76.Color().setHSL(h, 0.42, 0.2 + r() * 0.1), c9 = new THREE76.Color().setHSL(h - 0.02, 0.45, 0.28 + r() * 0.08);
+        lump(x, 0.03 + r() * 5e-3, z, 0.021 + r() * 6e-3, 0.013, 0.015, r() * 6.3, 0, c, c9, 6, 4, 0.5);
+      }
+    }
+  }
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new THREE76.Float32BufferAttribute(U3, 2));
+  g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+  g.setIndex(I3);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return PKG.geo[id] = fuseKeep(g);
+}
+var _pkgC = new THREE76.Color();
+/* n[kind] of them stacked nine to a layer on a pallet: one draw per kind, plus one for the ones underneath that you barely see */
+function pkgStack(grp, cnt, rot) {
+  const L = [], M2 = new THREE76.Matrix4(), q = new THREE76.Quaternion(), e = new THREE76.Euler(), one = new THREE76.Vector3(1, 1, 1);
+  for (const k of DK) for (let j = 0; j < (cnt[k] | 0); j++) L.push(k);
+  const by = {};
+  L.forEach((k, i) => {
+    const id = k + (i + 9 < L.length ? "-" : "");
+    (by[id] = by[id] || []).push(i);
+  });
+  for (const id in by) {
+    const im = new THREE76.InstancedMesh(pkgGeo(id[0], id.length > 1), pkgMat(), by[id].length);
+    im.castShadow = true;
+    by[id].forEach((i, j) => {
+      const l = Math.floor(i / 9), r = i % 9;
+      q.setFromEuler(e.set(0, (l % 2 && rot ? Math.PI : 0) + (i * 37 % 7 - 3) * 0.025, 0));
+      im.setMatrixAt(j, M2.compose(new THREE76.Vector3(-0.36 + r % 3 * 0.36, 0.215 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, one));
+    });
+    grp.add(im);
+  }
+  return L.length;
+}
+/* a proper pallet in one piece: five boards on three bearers, three more underneath; with a folded tarp in the corner in a barn */
+function palletMesh(tarp = false) {
+  const g = new THREE76.Group(), W3 = ["#a17c54", "#94704a", "#a98459"].map((c) => new THREE76.MeshStandardMaterial({ color: c, roughness: 0.92 })), bx2 = (w2, h, d, x, y, z, m) => {
+    const o = new THREE76.Mesh(new THREE76.BoxGeometry(w2, h, d), m);
+    o.position.set(x, y, z);
+    g.add(o);
+    return o;
+  };
+  for (let k = 0; k < 6; k++) bx2(1.2, 0.022, 0.13, 0, 0.143, -0.42 + k * 0.168, W3[k % 3]);
+  for (let k = 0; k < 3; k++) {
+    bx2(0.1, 0.09, 0.97, -0.5 + k * 0.5, 0.087, 0, W3[(k + 1) % 3]);
+    bx2(1.2, 0.02, 0.12, 0, 0.031, -0.42 + k * 0.42, W3[(k + 2) % 3]);
+  }
+  if (tarp) {
+    /* a folded tarp in the empty corner, tied with orange cord */
+    const T3 = new THREE76.MeshStandardMaterial({ color: "#3a5f8a", roughness: 0.7 }), T4 = new THREE76.MeshStandardMaterial({ color: "#31537b", roughness: 0.7 }), cord = new THREE76.MeshStandardMaterial({ color: "#e8842c", roughness: 0.8 });
+    for (let k = 0; k < 4; k++) bx2(0.31 - k * 8e-3, 0.018, 0.23 - k * 0.012, 0.37 + k % 2 * 5e-3, 0.165 + k * 0.0185, 0.27, k % 2 ? T4 : T3).rotation.y = 0.12 + k * 0.03;
+    bx2(0.014, 0.082, 0.236, 0.3, 0.193, 0.28, cord).rotation.y = 0.14;
+    bx2(0.014, 0.082, 0.236, 0.44, 0.193, 0.262, cord).rotation.y = 0.14;
+  }
+  g.traverse((o) => {
+    if (o.isMesh) o.castShadow = o.receiveShadow = true;
+  });
+  try {
+    fuseStatic(g);
+  } catch {
+  }
+  return g;
 }
 var VAN_DECALS = [[39e-4, 0.6767, 0.4922, 0.3133, 1.241], [0.5039, 0.6698, 0.4912, 0.3272, 1.186], [39e-4, 0.3974, 0.4922, 0.2052, 1.895], [0.5039, 0.3974, 0.4922, 0.206, 1.888], [39e-4, 0.044, 0.4922, 0.2461, 1.58], [0.5039, 0.0563, 0.4922, 0.2215, 1.756]];
 var decalAtlas = null;
@@ -97267,9 +97472,11 @@ function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
     return r < 0.35 ? "n" : r < 0.58 ? "p" : r < 0.78 ? "m" : "w";
   }, main = pick6(), decal = Math.floor(rnd11() * VAN_DECALS.length);
   const body = mesh.userData.body, white = new THREE76.MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.45, metalness: 0.15 }), dark = new THREE76.MeshStandardMaterial({ color: "#2a2c30", roughness: 0.9 }), glass = new THREE76.MeshStandardMaterial({ color: "#16222e", roughness: 0.05, metalness: 0.7 });
-  const g = new THREE76.Group();
+  const g = new THREE76.Group(), load = new THREE76.Group();
   g.name = "van-cargo";
   body.add(g);
+  g.add(load);
+  load.visible = false;
   const bx2 = (w2, h, d, m, x, y, z, p = g) => {
     const o = new THREE76.Mesh(new THREE76.BoxGeometry(w2, h, d), m);
     o.position.set(x, y, z);
@@ -97280,15 +97487,15 @@ function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
   for (const s of [-1, 1]) bx2(0.14, 2, 0.1, white, s * 0.92, 1.5, -2.6);
   bx2(1.98, 0.12, 0.1, white, 0, 2.5, -2.6);
   bx2(1.98, 0.14, 0.1, white, 0, 0.56, -2.58);
-  bx2(1.86, 0.08, 2.1, dark, 0, 0.84, -1.58);
-  bx2(1.9, 1.7, 0.06, dark, 0, 1.7, -0.55);
-  bx2(0.04, 1.58, 2.1, dark, 0.91, 1.66, -1.58);
-  bx2(0.04, 1.58, 2.1, dark, -0.91, 1.66, -1.58);
-  bx2(1.84, 0.04, 2.1, dark, 0, 2.44, -1.58);
+  bx2(1.86, 0.08, 2.1, dark, 0, 0.84, -1.58, load);
+  bx2(1.9, 1.7, 0.06, dark, 0, 1.7, -0.55, load);
+  bx2(0.04, 1.58, 2.1, dark, 0.91, 1.66, -1.58, load);
+  bx2(0.04, 1.58, 2.1, dark, -0.91, 1.66, -1.58, load);
+  bx2(1.84, 0.04, 2.1, dark, 0, 2.44, -1.58, load);
   const card = new THREE76.MeshStandardMaterial({ color: "#b48a55", roughness: 0.95 });
-  bx2(0.6, 0.45, 0.5, card, -0.55, 1.11, -0.95);
-  bx2(0.5, 0.35, 0.45, card, 0.5, 1.06, -0.9);
-  bx2(0.45, 0.3, 0.4, card, -0.5, 1.5, -0.95);
+  bx2(0.6, 0.45, 0.5, card, -0.55, 1.11, -0.95, load);
+  bx2(0.5, 0.35, 0.45, card, 0.5, 1.06, -0.9, load);
+  bx2(0.45, 0.3, 0.4, card, -0.5, 1.5, -0.95, load);
   for (const o of body.children) {
     if (o.userData.stockLamp === "t" && o.position.z < 0) {
       o.position.x = Math.sign(o.position.x) * 0.92;
@@ -97308,14 +97515,25 @@ function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
     bx2(0.03, 0.18, 0.05, dark, -s * 0.78, 1.4, -0.08, p);
     return p;
   });
+  /* the frame, each door and the inside are one piece each */
+  load.visible = true;
+  for (const p of [load, ...doors2]) try {
+    fuseStatic(p);
+  } catch {
+  }
+  try {
+    fuseStatic(g, /* @__PURE__ */ new Set([load, ...doors2]));
+  } catch {
+  }
+  load.visible = false;
   const bricks = VAN_SLOTS.slice(0, n).map(([x, z, l]) => {
     const kind = rnd11() < 0.62 ? main : pick6();
-    const o = new THREE76.Mesh(new THREE76.BoxGeometry(0.34, 0.11, 0.255), pkgMats(kind).map((m) => m.clone()));
+    const o = new THREE76.Mesh(pkgGeo(kind), pkgMat());
     o.userData.kind = kind;
     o.position.set(x, 0.935 + l * 0.111, z);
     o.rotation.y = Math.PI + (Math.random() - 0.5) * 0.2;
     o.castShadow = true;
-    g.add(o);
+    load.add(o);
     o.userData.home = o.position.clone();
     return o;
   });
@@ -97325,7 +97543,7 @@ function vanCargo(mesh, n, seed2 = Math.random() * 1e9 | 0) {
   } catch (e) {
     console.warn("[overpass] van decal", e);
   }
-  const cargo = { mesh, body, g, doors: doors2, bricks, n, door: [0, 0], want: 0, held: [null, null], hold: null, plane: new THREE76.Plane(), shell };
+  const cargo = { mesh, body, g, load, doors: doors2, bricks, n, door: [0, 0], want: 0, held: [null, null], hold: null, plane: new THREE76.Plane(), shell };
   mesh.userData.drug = cargo;
   vanCargos.add(cargo);
   return cargo;
@@ -97376,26 +97594,36 @@ function vanNear(R5 = 1.5) {
 }
 function duffelMesh() {
   if (duffel.mesh) return duffel.mesh;
-  const g = new THREE76.Group(), cloth = new THREE76.MeshStandardMaterial({ color: "#1f2a1f", roughness: 0.85 }), strap = new THREE76.MeshStandardMaterial({ color: "#111", roughness: 0.7 });
-  const b = new THREE76.Mesh(new THREE76.CylinderGeometry(0.15, 0.15, 0.56, 12), cloth);
-  b.rotation.x = Math.PI / 2;
-  b.scale.set(1, 1, 0.85);
-  b.castShadow = true;
-  g.add(b);
-  for (const z of [-0.29, 0.29]) {
-    const e = new THREE76.Mesh(new THREE76.CircleGeometry(0.15, 12), cloth);
-    e.position.z = z;
-    e.rotation.y = z > 0 ? 0 : Math.PI;
-    e.scale.y = 0.85;
-    g.add(e);
+  /* a holdall: soft barrel, end panels, a pocket on the outside, webbing round it into two carry handles, zip, and the shoulder strap.
+     All one piece once it's made */
+  const g = new THREE76.Group(), M5 = (c, r = 0.85, m = 0) => new THREE76.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), cloth = M5("#26331f"), cloth2 = M5("#1c2618"), web = M5("#0f110f", 0.75), metal = M5("#b9bec4", 0.3, 0.8), add2 = (geo4, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const o = new THREE76.Mesh(geo4, m);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, rz);
+    o.castShadow = true;
+    g.add(o);
+    return o;
+  }, V = (r, y) => new THREE76.Vector2(r, y);
+  const b = add2(new THREE76.LatheGeometry([V(1e-3, -0.29), V(0.125, -0.288), V(0.146, -0.27), V(0.153, -0.2), V(0.15, -0.12), V(0.156, 0), V(0.15, 0.12), V(0.153, 0.2), V(0.146, 0.27), V(0.125, 0.288), V(1e-3, 0.29)], 16), cloth, 0, 0, 0, Math.PI / 2);
+  b.scale.set(1, 1, 0.84);
+  for (const z of [-0.277, 0.277]) add2(new THREE76.TorusGeometry(0.139, 7e-3, 5, 18), cloth2, 0, 0, z).scale.y = 0.84;
+  add2(new THREE76.BoxGeometry(0.03, 0.12, 0.24), cloth2, 0.15, -0.015, 0);
+  add2(new THREE76.BoxGeometry(6e-3, 0.01, 0.2), metal, 0.167, 0.03, 0);
+  for (const z of [-0.13, 0.13]) add2(new THREE76.TorusGeometry(0.157, 0.012, 4, 20), web, 0, 0, z).scale.set(1, 0.85, 1.1);
+  for (const s of [-1, 1]) {
+    const h = add2(new THREE76.TorusGeometry(0.13, 9e-3, 5, 14, Math.PI), web, s * 0.055, 0.115, 0, 0, Math.PI / 2, 0);
+    h.scale.y = 0.62;
+    h.rotation.z = 0;
   }
-  const zip = new THREE76.Mesh(new THREE76.BoxGeometry(0.02, 0.02, 0.5), strap);
-  zip.position.y = 0.13;
-  g.add(zip);
-  const s = new THREE76.Mesh(new THREE76.BoxGeometry(0.04, 0.7, 0.012), strap);
-  s.position.set(-0.17, 0.42, 0);
-  s.rotation.z = 0.55;
-  g.add(s);
+  add2(new THREE76.BoxGeometry(0.022, 0.012, 0.5), web, 0, 0.131, 0);
+  add2(new THREE76.BoxGeometry(9e-3, 5e-3, 0.49), metal, 0, 0.138, 0);
+  add2(new THREE76.BoxGeometry(0.014, 8e-3, 0.03), metal, 0, 0.143, 0.2);
+  add2(new THREE76.BoxGeometry(0.04, 0.7, 0.012), web, -0.17, 0.42, 0, 0, 0, 0.55);
+  add2(new THREE76.BoxGeometry(0.05, 0.03, 0.018), metal, -0.03, 0.19, 0, 0, 0, 0.55);
+  try {
+    fuseStatic(g);
+  } catch {
+  }
   duffel.mesh = g;
   return g;
 }
@@ -97644,6 +97872,7 @@ function vanCargoStep(dt) {
       c.doors[i].rotation.y = -s * c.door[i];
     }
     const open = c.door[0] > 0.03 || c.door[1] > 0.03;
+    if (c.load) c.load.visible = open;
     if (open) vanClip(c);
     if (c.shell && c.shell.material.userData.vanClip === c) {
       c.body.updateMatrixWorld(true);
@@ -98510,32 +98739,8 @@ function stashVisStep() {
     const grp = new THREE76.Group();
     grp.position.set(-3.3, 0, -6.05);
     o.g.add(grp);
-    const wood = new THREE76.MeshStandardMaterial({ color: "#9b7650", roughness: 0.9 });
-    for (let k = 0; k < 3; k++) {
-      const s = new THREE76.Mesh(new THREE76.BoxGeometry(1.2, 0.04, 0.22), wood);
-      s.position.set(0, 0.13, -0.38 + k * 0.38);
-      grp.add(s);
-      const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.1, 0.1, 1), wood);
-      b.position.set(-0.5 + k * 0.5, 0.05, 0);
-      grp.add(b);
-    }
-    if (n) {
-      const geo4 = new THREE76.BoxGeometry(0.34, 0.11, 0.255), M2 = new THREE76.Matrix4(), q = new THREE76.Quaternion(), e = new THREE76.Euler();
-      let i = 0;
-      for (const k of DK) {
-        if (!cnt[k]) continue;
-        const im = new THREE76.InstancedMesh(geo4, pkgMats(k), cnt[k]);
-        im.castShadow = true;
-        grp.add(im);
-        for (let j = 0; j < cnt[k]; j++, i++) {
-          const l = Math.floor(i / 9), r = i % 9;
-          e.set(0, (l % 2 ? Math.PI / 2 : 0) + (i * 37 % 7 - 3) * 0.02, 0);
-          q.setFromEuler(e);
-          M2.compose(new THREE76.Vector3(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, new THREE76.Vector3(1, 1, 1));
-          im.setMatrixAt(j, M2);
-        }
-      }
-    }
+    grp.add(palletMesh());
+    if (n) pkgStack(grp, cnt, true);
     stashVis.set(g.i, { g: grp, n, sig });
   }
 }
@@ -100092,16 +100297,20 @@ function denEnter(p) {
     b.position.set(-0.12 + k % 2 * 0.2, 0.025 + Math.floor(k / 2) * 0.05, -0.3);
     g.add(b);
   }
-  const bt = new THREE76.MeshStandardMaterial({ map: brickTexture(), roughness: 0.6 }), lf = new THREE76.MeshStandardMaterial({ map: leafTexture(), roughness: 0.6 });
-  for (let k = 0; k < 2; k++) {
-    const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.24, 0.07, 0.17), k ? lf : bt);
-    b.position.set(0, 0.035, 0.05 + k * 0.25);
-    b.rotation.y = k * 0.4;
+  try {
+    fuseStatic(g);
+  } catch {
+  }
+  for (let k = 0; k < 4; k++) {
+    const b = new THREE76.Mesh(pkgGeo(["n", "w", "m", "p"][k]), pkgMat());
+    b.scale.setScalar(k < 2 ? 0.7 : 0.48);
+    b.position.set(k < 2 ? 0 : k === 2 ? 0.17 : -0.17, 0.055 * b.scale.y, k < 2 ? 0.05 + k * 0.25 : 0.16 + (k - 2) * 0.17);
+    b.rotation.y = k < 2 ? k * 0.4 : k * 1.3;
     g.add(b);
   }
   scene.add(g);
   g.visible = !(st.rob && Date.now() - st.rob < DEN_ROB);
-  W2.denOcc = { p, list, stash: g, mats: [bt, lf] };
+  W2.denOcc = { p, list, stash: g, mats: [] };
   if (st.alert && Date.now() - st.alert < 12e4) for (const o of list) {
     if (o.st === "sleep" && Math.random() < 0.6) {
       o.st = "idle";
@@ -104943,27 +105152,9 @@ function farmStep() {
         }
       }
       if (st.kind === "drugs") {
-        const g = new THREE76.Group(), wood = new THREE76.MeshStandardMaterial({ color: "#9b7650", roughness: 0.9 });
-        for (let k = 0; k < 3; k++) {
-          const sl = new THREE76.Mesh(new THREE76.BoxGeometry(1.2, 0.04, 0.22), wood);
-          sl.position.set(0, 0.13, -0.38 + k * 0.38);
-          g.add(sl);
-          const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.1, 0.1, 1), wood);
-          b.position.set(-0.5 + k * 0.5, 0.05, 0);
-          g.add(b);
-        }
-        const side = new THREE76.MeshStandardMaterial({ color: st.weed ? "#4f7d3a" : "#e2dccb", roughness: 0.6 }), top = new THREE76.MeshStandardMaterial({ map: st.weed ? leafTexture() : brickTexture(), roughness: 0.7 }), geo4 = new THREE76.BoxGeometry(0.34, 0.11, 0.255);
-        for (let i = 0; i < st.n; i++) {
-          const m = new THREE76.Mesh(geo4, [side, side, top, side, side, side]), l = Math.floor(i / 9), r = i % 9;
-          m.position.set(-0.36 + r % 3 * 0.36, 0.21 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27);
-          m.rotation.y = (i * 37 % 7 - 3) * 0.03;
-          m.castShadow = true;
-          g.add(m);
-        }
-        const tarp = new THREE76.Mesh(new THREE76.BoxGeometry(0.55, 0.02, 0.45), new THREE76.MeshStandardMaterial({ color: "#3a5f8a", roughness: 0.8 }));
-        tarp.position.set(0.35, 0.21 + Math.ceil(st.n / 9) * 0.111 + 0.01, 0.3);
-        tarp.rotation.z = 0.08;
-        g.add(tarp);
+        const g = new THREE76.Group();
+        g.add(palletMesh(true));
+        pkgStack(g, { [st.weed ? "w" : "n"]: st.n }, false);
         g.position.set(f.pallet.x, f.y, f.pallet.z);
         g.rotation.y = f.yaw;
         scene.add(g);
@@ -122525,44 +122716,44 @@ function bongArrived() {
   }
 }
 function bongModel() {
-  const g = new THREE76.Group(), glass = new THREE76.MeshStandardMaterial({ color: "#bfe9d6", transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1, depthWrite: false }), water = new THREE76.MeshStandardMaterial({ color: "#4fb8a0", transparent: true, opacity: 0.55, roughness: 0.1 }), smoke2 = new THREE76.MeshBasicMaterial({ color: "#b9bec4", transparent: true, opacity: 0, depthWrite: false }), bowlM = new THREE76.MeshStandardMaterial({ color: "#2e5a4c", roughness: 0.3, metalness: 0.2 }), ember = new THREE76.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, opacity: 0 });
-  const base = new THREE76.Mesh(new THREE76.SphereGeometry(0.085, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), glass);
-  base.scale.y = 0.9;
-  base.position.y = 0.075;
-  base.rotation.x = Math.PI;
-  g.add(base);
-  const foot0 = new THREE76.Mesh(new THREE76.CylinderGeometry(0.075, 0.08, 0.01, 18), glass);
-  foot0.position.y = 5e-3;
-  g.add(foot0);
-  const wat = new THREE76.Mesh(new THREE76.CylinderGeometry(0.068, 0.072, 0.05, 18), water);
-  wat.position.y = 0.035;
-  g.add(wat);
-  const tube3 = new THREE76.Mesh(new THREE76.CylinderGeometry(0.03, 0.034, 0.34, 16, 1, true), glass);
-  tube3.position.y = 0.3;
-  g.add(tube3);
-  const fill = new THREE76.Mesh(new THREE76.CylinderGeometry(0.027, 0.03, 0.33, 12), smoke2);
-  fill.position.y = 0.3;
+  /* the glass is one blown shape (beaker, neck, ice pinch, lip, stem), everything solid is another, then the water. The smoke and the
+     ember are only there while you're using it */
+  const g = new THREE76.Group(), glass = new THREE76.MeshStandardMaterial({ color: "#c4efe0", transparent: true, opacity: 0.34, roughness: 0.04, metalness: 0.15, depthWrite: false }), water = new THREE76.MeshStandardMaterial({ color: "#4fb8a0", transparent: true, opacity: 0.55, roughness: 0.1 }), smoke2 = new THREE76.MeshBasicMaterial({ color: "#b9bec4", transparent: true, opacity: 0, depthWrite: false }), ember = new THREE76.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, opacity: 0 });
+  const V = (r, y) => new THREE76.Vector2(r, y), std = (c, o) => new THREE76.MeshStandardMaterial({ color: c, roughness: 0.35, ...o }), add2 = (geo4, m, x = 0, y = 0, z = 0, rx = 0, rz = 0) => {
+    const o = new THREE76.Mesh(geo4, m);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, 0, rz);
+    g.add(o);
+    return o;
+  };
+  const shell = [new THREE76.LatheGeometry([V(1e-3, 6e-3), V(0.072, 4e-3), V(0.081, 0.012), V(0.082, 0.024), V(0.074, 0.06), V(0.058, 0.1), V(0.041, 0.137), V(0.033, 0.165), V(0.031, 0.2), V(0.026, 0.222), V(0.031, 0.245), V(0.031, 0.44), V(0.034, 0.462), V(0.036, 0.47), V(0.032, 0.474)], 22).toNonIndexed()];
+  const st2 = new THREE76.CylinderGeometry(85e-4, 85e-4, 0.115, 10, 1, true);
+  st2.rotateZ(-0.9);
+  st2.translate(0.052, 0.1, 0);
+  shell.push(st2.toNonIndexed());
+  st2.dispose();
+  const gg = mergeGeometries16(shell, false) || shell[0];
+  add2(gg, glass).renderOrder = 3;
+  /* bowl packed with green, rubber grommet, coloured rings on the neck and lip, a base ring */
+  const teal = std("#1f8f7c"), dk = std("#1d2422", { roughness: 0.7 }), gr = std("#4c7a34", { roughness: 0.95 }), gr2 = std("#7a9a45", { roughness: 0.95 });
+  add2(new THREE76.LatheGeometry([V(8e-3, -0.017), V(0.011, -6e-3), V(0.021, 6e-3), V(0.0235, 0.015), V(0.021, 0.016), V(0.017, 8e-3), V(1e-3, 6e-3)], 14), teal, 0.095, 0.135);
+  for (let i = 0; i < 6; i++) add2(new THREE76.IcosahedronGeometry(8e-3, 0), i % 2 ? gr : gr2, 0.095 + Math.cos(i * 1.05) * 9e-3 * (i ? 1 : 0), 0.146 + (i % 3) * 1e-3, Math.sin(i * 1.05) * 9e-3 * (i ? 1 : 0), i, i * 2);
+  add2(new THREE76.CylinderGeometry(4e-3, 4e-3, 0.02, 6), teal, 0.121, 0.143, 0, 0, Math.PI / 2 - 0.3);
+  add2(new THREE76.CylinderGeometry(0.014, 0.016, 0.014, 12), dk, 0.066, 0.111, 0, 0, -0.9);
+  for (const [r, y, w2] of [[0.0325, 0.18, 4e-3], [0.0315, 0.262, 3e-3], [0.0315, 0.274, 3e-3], [0.0355, 0.467, 38e-4]]) add2(new THREE76.TorusGeometry(r, w2, 6, 20), y > 0.25 && y < 0.27 ? std("#e0a83a") : teal, 0, y, 0, Math.PI / 2);
+  add2(new THREE76.TorusGeometry(0.079, 5e-3, 6, 24), teal, 0, 8e-3, 0, Math.PI / 2);
+  try {
+    for (const o of fuseStatic(g)) if (o.material === fusePplMat()) o.material = o.material.clone();
+  } catch {
+  }
+  const wat = add2(new THREE76.CylinderGeometry(0.065, 0.074, 0.05, 20), water, 0, 0.035);
+  wat.renderOrder = 1;
+  const fill = add2(new THREE76.CylinderGeometry(0.026, 0.028, 0.33, 12), smoke2, 0, 0.3);
   fill.scale.y = 0.01;
-  g.add(fill);
-  const lip = new THREE76.Mesh(new THREE76.TorusGeometry(0.031, 5e-3, 6, 18), glass);
-  lip.rotation.x = Math.PI / 2;
-  lip.position.y = 0.47;
-  g.add(lip);
-  const stem = new THREE76.Mesh(new THREE76.CylinderGeometry(8e-3, 8e-3, 0.11, 8), glass);
-  stem.position.set(0.05, 0.1, 0);
-  stem.rotation.z = -0.9;
-  g.add(stem);
-  const bowl = new THREE76.Mesh(new THREE76.CylinderGeometry(0.022, 0.01, 0.03, 12), bowlM);
-  bowl.position.set(0.095, 0.135, 0);
-  g.add(bowl);
-  const emb = new THREE76.Mesh(new THREE76.CircleGeometry(0.018, 12), ember);
-  emb.rotation.x = -Math.PI / 2;
-  emb.position.set(0.095, 0.151, 0);
-  g.add(emb);
-  const ice = new THREE76.Mesh(new THREE76.TorusGeometry(0.03, 3e-3, 4, 12), glass);
-  ice.rotation.x = Math.PI / 2;
-  ice.position.y = 0.22;
-  g.add(ice);
+  fill.visible = false;
+  fill.renderOrder = 2;
+  const emb = add2(new THREE76.CircleGeometry(0.018, 12), ember, 0.095, 0.156, 0, -Math.PI / 2);
+  emb.visible = false;
   g.scale.setScalar(1.25);
   g.userData = { fill, emb, smokeM: smoke2, emberM: ember, water: wat };
   return g;
@@ -123067,6 +123258,8 @@ function bongStep(dt) {
   if (U3) {
     U3.emberM.opacity = t2 < 2.4 ? 0.6 + 0.4 * Math.sin(t2 * 30) * Math.random() : Math.max(0, U3.emberM.opacity - dt * 2);
     const f = t2 < 2.2 ? Math.min(1, t2 / 2) : Math.max(0, 1 - (t2 - 2.2) / 0.35);
+    U3.fill.visible = f > 0.01;
+    U3.emb.visible = U3.emberM.opacity > 0.01;
     U3.fill.scale.y = Math.max(0.01, f);
     U3.fill.position.y = 0.135 + 0.165 * f;
     U3.smokeM.opacity = 0.9 * f;
