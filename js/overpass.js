@@ -37507,9 +37507,9 @@ function houseLayout(rec) {
     pr("btv", px - 0.06, px, z0 + 2, z0 + 3.2, F3 + 1, F3 + 1.68, false, { face: -1, axis: "x" });
     pr("closet", x0 + wt, x0 + wt + 0.62, z0 + 0.45, z0 + 1.95, F3, F3 + 2.2, true);
     pr("tub", x1 - wt - 1.7, x1 - wt, z0 + wt, z0 + wt + 0.8, F3, F3 + 0.55, true);
-    pr("toilet", px + 0.25, px + 0.75, z0 + 1.7, z0 + 2.3, F3, F3 + 0.45);
-    pr("sink", x1 - wt - 0.5, x1 - wt, z0 + 2.4, z0 + 3, F3, F3 + 0.85);
-    pr("counter", x0 + wt, x0 + wt + 0.65, pz + 0.6, z1 - 0.6, F3, F3 + 0.9, true, { stove: 0.45, sinkAt: 0.75 });
+    pr("toilet", px + 0.35, px + 0.85, z0 + wt, z0 + wt + 0.68, F3, F3 + 0.45);
+    pr("sink", x1 - wt - 0.5, x1 - wt, z0 + 2.65, z0 + 3.35, F3, F3 + 0.85, false, { face: -1 });
+    pr("counter", x0 + wt, x0 + wt + 0.65, pz + 0.87, z1 - 0.6, F3, F3 + 0.9, true, { stove: 0.45, sinkAt: 0.75 });
     pr("fridge", x0 + wt, x0 + wt + 0.75, pz + 0.12, pz + 0.85, F3, F3 + 1.85, true);
     pr("table", x0 + 2, x0 + 3.1, pz + 1.6, pz + 2.5, F3, F3 + 0.75, true);
     pr("chair", x0 + 1.5, x0 + 1.9, pz + 1.85, pz + 2.25, F3, F3 + 0.9);
@@ -37531,13 +37531,13 @@ function houseLayout(rec) {
   } else {
     const sx0 = x0 + wt + 0.2, run = 4.4, sz0 = z0 + wt, sz1 = sz0 + 1.15;
     L.stairs = { x0: sx0, x1: sx0 + run, z0: sz0, z1: sz1, run };
-    wl(sx0 + 1.3, sx0 + run, sz1, sz1 + 0.08, 0, 1);
+    wl(sx0 + 1.3, sx0 + run, sz1, sz1 + 0.08, E, F3 + 0.55);
     const bx2 = x1 - 2.8, bz = z0 + 2.8;
-    wl(bx2, bx2 + 0.12, z0 + wt, z0 + 1.6, 0, T1);
-    wl(bx2, bx2 + 0.12, z0 + 2.6, bz + 0.12, 0, T1);
-    wl(bx2, x1 - wt, bz, bz + 0.12, 0, T1);
-    pr("toilet", x1 - wt - 0.7, x1 - wt - 0.2, z0 + 0.6, z0 + 1.2, F3, F3 + 0.45);
-    pr("sink", x1 - wt - 0.55, x1 - wt, z0 + 1.6, z0 + 2.2, F3, F3 + 0.85);
+    wl(bx2, bx2 + 0.12, z0 + wt, z0 + 1.6, E, T1);
+    wl(bx2, bx2 + 0.12, z0 + 2.6, bz + 0.12, E, T1);
+    wl(bx2, x1 - wt, bz, bz + 0.12, E, T1);
+    pr("toilet", x1 - wt - 1.6, x1 - wt - 1.1, z0 + wt, z0 + wt + 0.68, F3, F3 + 0.45);
+    pr("sink", x1 - wt - 0.5, x1 - wt, z0 + 1.7, z0 + 2.4, F3, F3 + 0.85, false, { face: -1 });
     pr("counter", x0 + 5.6, x0 + 10.6, z0 + wt, z0 + wt + 0.65, F3, F3 + 0.9, true, { stove: 0.35, sinkAt: 0.7, along: "x" });
     pr("fridge", x0 + 4.8, x0 + 5.55, z0 + wt, z0 + wt + 0.75, F3, F3 + 1.9, true);
     pr("island", x0 + 6.6, x0 + 9.2, z0 + 2.2, z0 + 3.1, F3, F3 + 0.92, true);
@@ -37567,8 +37567,8 @@ function houseLayout(rec) {
     pr("btv", x1 - wt - 2.55, x1 - wt - 1.45, hz - 0.32, hz - 0.26, U3 + 1.07, U3 + 1.65, false, { face: -1, stand: 1, bot: U3 });
     pr("stand", x1 - wt - 0.5, x1 - wt, z0 + wt + 2.1, z0 + wt + 2.6, U3, U3 + 0.55);
     pr("tub", mx + 0.3, x1 - wt, z1 - wt - 0.85, z1 - wt, U3, U3 + 0.55, true, { bot: U3 });
-    pr("toilet", x1 - wt - 0.7, x1 - wt - 0.2, hz + 0.5, hz + 1.1, U3, U3 + 0.45);
-    pr("sink", mx + 0.12, mx + 0.62, hz + 0.6, hz + 1.2, U3, U3 + 0.85);
+    pr("toilet", x1 - wt - 0.8, x1 - wt - 0.3, hz + 0.12, hz + 0.8, U3, U3 + 0.45);
+    pr("sink", mx + 0.12, mx + 0.62, hz + 0.7, hz + 1.4, U3, U3 + 0.85, false, { face: 1 });
     L.lamps.push([x0 + 3.2, U1, z1 - 2.6], [x1 - 2.6, U1, z1 - 2.4], [x1 - 4, U1, z0 + 2.4], [x0 + 3, U1, z0 + 2.8]);
     pr("shelf", x1 - 4.6, x1 - 3.5, z1 - wt - 0.36, z1 - wt, F3, F3 + 1.9, true, { face: -1, along: "x" });
     pr("plant", x0 + 3.45, x0 + 3.9, z1 - wt - 0.55, z1 - wt - 0.1, F3, F3 + 1.2);
@@ -37595,10 +37595,8 @@ function houseLayout(rec) {
     pr("armchair", mx - 1, mx - 0.15, z1 - wt - 1.1, z1 - wt - 0.25, U3, U3 + 0.95, true, { face: "z", ...ub });
     pr("lamp", mx - 0.45, mx - 0.15, z1 - wt - 1.5, z1 - wt - 1.2, U3, U3 + 1.6, false, ub);
     pr("pic", x0 + 2.4, x0 + 4.4, z1 - wt - 0.03, z1 - wt, U3 + 1.55, U3 + 2.25, false, { face: -1, along: "x", col: "#8a5a7a", wide: 1, ...ub });
-    pr("bathcab", mx + 0.12, mx + 0.5, hz + 1.4, hz + 2.4, U3, U3 + 0.9, true, { along: "z", ...ub });
+    pr("bathcab", mx + 0.12, mx + 0.6, hz + 1.44, hz + 2.3, U3, U3 + 0.9, true, { along: "z", ...ub });
     pr("towel", x1 - wt - 0.06, x1 - wt, hz + 1.5, hz + 2.3, U3 + 0.9, U3 + 1.6, false, { along: "z", ...ub });
-    pr("mat", mx + 1.2, mx + 2.4, z1 - wt - 1.45, z1 - wt - 0.9, U3, U3 + 0.01, false, ub);
-    pr("curtain", mx + 0.3, x1 - wt, z1 - wt - 0.9, z1 - wt - 0.86, U3 + 0.55, U3 + 2.6, false, ub);
     pr("hamper", x1 - wt - 0.5, x1 - wt - 0.05, hz + 2.6, hz + 3.05, U3, U3 + 0.6, false, ub);
     /* the plushie display: upstairs in the den, along the wall */
     pr("plush", x0 + 6.3, x0 + 8.9, hz - 0.34, hz, U3, U3 + 1.92, true, { along: "x", face: -1, ...ub });
@@ -37699,735 +37697,1153 @@ var mulberry = (a) => () => {
   return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
 };
 var BOOKS = ["#8c2f2f", "#2f4f7a", "#d9c27a", "#3c6b4a", "#6b3a5a", "#e0dccf", "#1f2a36", "#b5643c", "#4a6b8c", "#7a6a3a"];
-function buildHouse(g, L, rec, put4, S2, M2) {
-  M2 = /* @__PURE__ */ ((f, cache3) => (c, o = {}) => {
-    const k = c + JSON.stringify(o);
-    if (!cache3.has(k)) cache3.set(k, f(c, o));
-    return cache3.get(k);
-  })(M2, /* @__PURE__ */ new Map());
-  const sideM = M2(L.hs === 2 ? "#dfe3e6" : "#e9e2d0"), inM = M2("#f2ede4"), floorM = M2("#a3784d", { roughness: 0.7 }), tileM = M2("#d9dcdf", { roughness: 0.4 }), roofM = M2("#4a3f3a", { roughness: 0.9 }), trimM = M2("#f7f4ee");
-  const doorM = M2(rec.c || "#7a2a22", { roughness: 0.5 }), brick = M2("#9b4b3c"), wood = M2("#6b4a2e"), dark = M2("#1c1d22"), white = M2("#f7f7f5"), counterTop = M2("#3b3f46", { roughness: 0.35 }), cab = M2("#f4f1ea");
-  const closetM = M2("#e9e1d2", { roughness: 0.6 }), doorPanel = M2("#f1ebdf", { roughness: 0.55 }), rug2M = M2("#c9b79a", { roughness: 1 });
-  const fabric = M2("#56688a", { roughness: 0.95 }), sheet = M2("#ece8df"), blanket = M2(rec.c || "#7a2a22", { roughness: 0.9 }), rugM = M2("#8a5a4a", { roughness: 1 }), screen2 = M2("#0c0e14", { roughness: 0.15, metalness: 0.4, emissive: "#16203a", emissiveIntensity: 0.6 });
-  const acc = /* @__PURE__ */ new Map(), _mt = new THREE16.Matrix4();
-  const B2 = (m, a0, a1, y0, y1, b0, b1, sh2 = true) => {
-    const k = m.uuid + (sh2 ? "s" : "");
-    let e = acc.get(k);
-    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
-    const gm = S2.box.clone();
-    _mt.makeScale(Math.max(5e-3, a1 - a0), Math.max(5e-3, y1 - y0), Math.max(5e-3, b1 - b0)).setPosition((a0 + a1) / 2, (y0 + y1) / 2, (b0 + b1) / 2);
-    gm.applyMatrix4(_mt);
-    e.list.push(gm);
-  };
-  const Cy = (m, x, y0, y1, z, r0, r1 = r0, sh2 = true, n = 10) => {
-    const k = m.uuid + (sh2 ? "s" : "");
-    let e = acc.get(k);
-    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
-    const gm = new THREE16.CylinderGeometry(r1, r0, y1 - y0, n);
-    gm.translate(x, (y0 + y1) / 2, z);
-    e.list.push(gm.index ? gm : gm);
-  };
-  const R5 = (m, x, y, z, sx, sy, sz, ry, sh2 = true) => {
-    const k = m.uuid + (sh2 ? "s" : "");
-    let e = acc.get(k);
-    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
-    const gm = S2.box.clone();
-    gm.applyMatrix4(new THREE16.Matrix4().compose(new THREE16.Vector3(x, y, z), new THREE16.Quaternion().setFromAxisAngle(new THREE16.Vector3(0, 1, 0), ry), new THREE16.Vector3(sx, sy, sz)));
-    e.list.push(gm);
-  };
-  const Sp = (m, x, y, z, r, sy = 1, sh2 = true) => {
-    const k = m.uuid + (sh2 ? "s" : "");
-    let e = acc.get(k);
-    if (!e) acc.set(k, e = { m, sh: sh2, list: [] });
-    const gm = new THREE16.IcosahedronGeometry(r, 1);
-    gm.scale(1, sy, 1);
-    gm.translate(x, y, z);
-    e.list.push(gm);
-  };
-  const { x0, x1, z0, z1, fy, wt, H: H3, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0, E = L.elev || 0;
-  B2(M2("#a9a39a"), x0 - 0.15, x1 + 0.15, E ? E : -2, E + 0.05, z0 - 0.15, z1 + 0.15);
-  B2(floorM, x0 + wt, x1 - wt, E + 0.05, fy, z0 + wt, z1 - wt, false);
-  for (const w2 of L.walls) {
-    if (w2.kind !== "ext") {
-      B2(inM, w2.x0, w2.x1, w2.y0 + (w2.bot != null ? 0 : 0), w2.y1, w2.z0, w2.z1);
-      continue;
+/* ---- house models: every house is a handful of merged meshes that share their materials (colours live in the vertices),
+   with the inside in its own group so it can be left out when nobody is near ---- */
+var HSM = null;
+function hsTex(kind) {
+  const c = document.createElement("canvas"), N = 256, x = (c.width = c.height = N, c.getContext("2d")), r = mulberry(kind.length * 97 + 11), G = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  x.fillStyle = "#fff";
+  x.fillRect(0, 0, N, N);
+  if (kind === "wood") {
+    for (let i = 0; i < 8; i++) {
+      const y = i * 32, off = [0, 150, 70, 210, 110, 30, 180, 90][i];
+      for (const k of [0, 1]) {
+        const x0 = (off + k * 128) % N, v = 205 + r() * 48 | 0;
+        x.fillStyle = `rgb(${v},${v - 6},${v - 14})`;
+        x.fillRect(x0, y, 128, 32);
+        if (x0 > 128) x.fillRect(x0 - N, y, 128, 32);
+        for (let g = 0; g < 7; g++) {
+          x.fillStyle = `rgba(90,60,30,${0.05 + r() * 0.08})`;
+          x.fillRect(x0, y + 2 + r() * 28, 128, 1 + r() * 1.5);
+        }
+        x.fillStyle = "rgba(60,38,20,.55)";
+        x.fillRect(x0, y, 1.5, 32);
+      }
+      x.fillStyle = "rgba(60,38,20,.5)";
+      x.fillRect(0, y, N, 1.5);
     }
-    const alongX = w2.x1 - w2.x0 > w2.z1 - w2.z0;
-    if (alongX) {
-      const outFront = (w2.z0 + w2.z1) / 2 > czH, m = (w2.z0 + w2.z1) / 2;
-      B2(sideM, w2.x0, w2.x1, w2.y0, w2.y1, outFront ? m : w2.z0, outFront ? w2.z1 : m);
-      B2(inM, w2.x0, w2.x1, w2.y0, w2.y1, outFront ? w2.z0 : m, outFront ? m : w2.z1);
-    } else {
-      const outRight = (w2.x0 + w2.x1) / 2 > cxH, m = (w2.x0 + w2.x1) / 2;
-      B2(sideM, outRight ? m : w2.x0, outRight ? w2.x1 : m, w2.y0, w2.y1, w2.z0, w2.z1);
-      B2(inM, outRight ? w2.x0 : m, outRight ? m : w2.x1, w2.y0, w2.y1, w2.z0, w2.z1);
+  } else if (kind === "tile") {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const v = 238 + r() * 17 | 0;
+      x.fillStyle = G(v);
+      x.fillRect(i * 64, j * 64, 64, 64);
+    }
+    x.fillStyle = "#b4bac0";
+    for (let i = 0; i < 4; i++) x.fillRect(i * 64, 0, 2.5, N), x.fillRect(0, i * 64, N, 2.5);
+  } else if (kind === "side") {
+    for (let i = 0; i < 8; i++) {
+      const g = x.createLinearGradient(0, i * 32, 0, i * 32 + 32);
+      g.addColorStop(0, "#d9d9d9");
+      g.addColorStop(0.12, "#f3f3f3");
+      g.addColorStop(0.86, "#ffffff");
+      g.addColorStop(0.93, "#a9a9a9");
+      g.addColorStop(1, "#8f8f8f");
+      x.fillStyle = g;
+      x.fillRect(0, i * 32, N, 32);
+      x.fillStyle = "rgba(0,0,0,.13)";
+      x.fillRect((i * 97) % N, i * 32, 1.5, 29);
+    }
+  } else {
+    for (let i = 0; i < 8; i++) for (let j = -1; j < 8; j++) {
+      const v = 178 + r() * 77 | 0;
+      x.fillStyle = G(v);
+      x.fillRect(j * 32 + (i % 2) * 16, i * 32, 31, 32);
+      x.fillStyle = "rgba(0,0,0,.35)";
+      x.fillRect(j * 32 + (i % 2) * 16 + 30, i * 32, 2, 32);
+      x.fillStyle = "rgba(0,0,0,.4)";
+      x.fillRect(j * 32 + (i % 2) * 16, i * 32 + 28, 32, 4);
     }
   }
-  B2(inM, x0 + wt, x1 - wt, H3 - 0.02, H3 + 0.08, z0 + wt, z1 - wt, false);
-  if (L.up) {
-    const s = L.stairs, uy0 = L.up - 0.2, uy1 = L.up;
-    B2(floorM, x0 + wt, x1 - wt, uy0, uy1, s.z1, z1 - wt, false);
-    B2(floorM, s.x1, x1 - wt, uy0, uy1, z0 + wt, s.z1, false);
-    B2(inM, x0 + wt, x1 - wt, uy0 - 0.03, uy0, s.z1, z1 - wt, false);
-    B2(inM, s.x1, x1 - wt, uy0 - 0.03, uy0, z0 + wt, s.z1, false);
-    const n = 16, rise = (L.up - fy) / n, tread = s.run / n;
-    for (let i = 0; i < n; i++) B2(wood, s.x0 + i * tread, s.x0 + (i + 1) * tread + 0.02, fy, fy + (i + 1) * rise, s.z0, s.z1);
-    for (let i = 0; i <= 6; i++) B2(dark, s.x0 + i * (s.run - 0.2) / 6 - 0.02, s.x0 + i * (s.run - 0.2) / 6 + 0.02, L.up, L.up + 0.95, s.z1 + 0.04, s.z1 + 0.08);
-    B2(wood, s.x0, s.x1 - 0.2, L.up + 0.92, L.up + 0.98, s.z1 + 0.02, s.z1 + 0.1);
-    B2(trimM, x0 - 0.02, x1 + 0.02, up - 0.12, up + 0.05, z1 - 0.03, z1 + 0.06, false);
+  const t2 = new THREE16.CanvasTexture(c);
+  t2.colorSpace = THREE16.SRGBColorSpace;
+  t2.wrapS = t2.wrapT = THREE16.RepeatWrapping;
+  t2.anisotropy = 4;
+  return t2;
+}
+function hsMats() {
+  if (HSM) return HSM;
+  const L = (o = {}) => new THREE16.MeshLambertMaterial({ vertexColors: true, ...o });
+  return HSM = { flat: L(), glow: new THREE16.MeshBasicMaterial({ vertexColors: true }), wood: L({ map: hsTex("wood") }), tile: L({ map: hsTex("tile") }), side: L({ map: hsTex("side") }), roof: L({ map: hsTex("roof") }) };
+}
+var _hsC = /* @__PURE__ */ new Map();
+var hsCol = (c) => {
+  let v = _hsC.get(c);
+  if (!v) {
+    const q = new THREE16.Color(c);
+    if (_hsC.size > 400) _hsC.clear();
+    _hsC.set(c, v = [q.r, q.g, q.b]);
   }
-  for (const [lx, ly, lz] of L.lamps) B2(S2.lamp, lx - 0.25, lx + 0.25, ly - 0.08, ly - 0.02, lz - 0.25, lz + 0.25, false);
-  for (const p of L.props) {
-    const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2;
-    if (p.k === "plush") {
-      /* a white case: cupboard at the bottom, four lit shelves, a header board for the sign (the plushies and sign are drawn live) */
-      const f = p.face < 0 ? -1 : 1, back = f > 0 ? b0 : b1, fr = f > 0 ? b1 : b0, zz = (a, b) => [Math.min(a, b), Math.max(a, b)], pk = M2("#ffd3e2", { roughness: 0.8 }), led = M2("#fff6e0", { emissive: "#fff0cf", emissiveIntensity: 1.2 });
-      B2(white, a0, a1, y0, y0 + 0.4, b0, b1);
-      B2(pk, a0, a1, y0 + 0.4, y1, ...zz(back, back + f * 0.02), false);
-      for (const u of [a0, a1 - 0.03]) B2(white, u, u + 0.03, y0 + 0.4, y1, b0, b1);
-      B2(white, a0, a1, y1 - 0.02, y1 + 0.02, b0, b1);
-      for (let r = 0; r < 4; r++) {
-        if (r) B2(white, a0, a1, y0 + 0.4 + r * 0.38, y0 + 0.42 + r * 0.38, b0, b1, false);
-        B2(led, a0 + 0.04, a1 - 0.04, y0 + 0.768 + r * 0.38, y0 + 0.778 + r * 0.38, ...zz(back + f * 0.03, back + f * 0.05), false);
-      }
-      B2(white, a0, a1, y1 + 0.02, y1 + 0.25, ...zz(fr - f * 0.06, fr - f * 0.02));
-      for (let i = 1; i < 4; i++) B2(dark, a0 + (a1 - a0) * i / 4 - 3e-3, a0 + (a1 - a0) * i / 4 + 3e-3, y0 + 0.04, y0 + 0.37, ...zz(fr, fr + f * 4e-3), false);
-    } else if (p.k === "bed") {
-      B2(wood, a0, a1, y0, y0 + 0.3, b0, b1);
-      B2(sheet, a0 + 0.05, a1 - 0.05, y0 + 0.3, y0 + 0.52, b0 + 0.05, b1 - 0.05);
-      const sideHead = p.head === "side", frontHead = p.head === "front";
-      if (sideHead) {
-        B2(blanket, a0 + 0.05, a1 - 0.55, y0 + 0.52, y0 + 0.58, b0 + 0.04, b1 - 0.04);
-        B2(white, a1 - 0.5, a1 - 0.1, y0 + 0.52, y0 + 0.66, b0 + 0.15, b1 - 0.15);
-        B2(wood, a1 - 0.06, a1, y0, y0 + 1.1, b0, b1);
-      } else if (frontHead) {
-        B2(blanket, a0 + 0.04, a1 - 0.04, y0 + 0.52, y0 + 0.58, b0 + 0.05, b1 - 0.55);
-        B2(white, a0 + 0.15, a1 - 0.15, y0 + 0.52, y0 + 0.66, b1 - 0.5, b1 - 0.1);
-        B2(wood, a0, a1, y0, y0 + 1.1, b1 - 0.06, b1);
-      } else {
-        B2(blanket, a0 + 0.04, a1 - 0.04, y0 + 0.52, y0 + 0.58, b0 + 0.55, b1 - 0.05);
-        B2(white, a0 + 0.15, a1 - 0.15, y0 + 0.52, y0 + 0.66, b0 + 0.1, b0 + 0.5);
-        B2(wood, a0, a1, y0, y0 + 1.1, b0, b0 + 0.06);
-      }
-    } else if (p.k === "stand") {
-      B2(wood, a0, a1, y0, y1, b0, b1);
-      B2(S2.lamp, mx - 0.08, mx + 0.08, y1, y1 + 0.3, mz - 0.08, mz + 0.08, false);
-    } else if (p.k === "wardrobe") {
-      B2(wood, a0, a1, y0, y1, b0, b1);
-      B2(dark, a1, a1 + 0.01, y0 + 0.1, y1 - 0.1, mz - 0.01, mz + 0.01, false);
-    } else if (p.k === "closet") {
-      B2(closetM, a0, a1, y0, y1, b0, b1);
-      B2(trimM, a0, a1 + 0.05, y1, y1 + 0.08, b0 - 0.03, b1 + 0.03);
-      B2(trimM, a0, a1 + 0.03, y0, y0 + 0.1, b0, b1);
-      B2(doorPanel, a1, a1 + 0.025, y0 + 0.12, y1 - 0.06, mz + 0.01, b1 - 0.04);
-      B2(dark, a1 + 0.025, a1 + 0.05, y0 + 0.95, y0 + 1.2, mz + 0.06, mz + 0.08, false);
-      B2(dark, a1, a1 + 4e-3, y0 + 0.12, y1 - 0.06, mz - 5e-3, mz + 5e-3, false);
-      B2(dark, a0 + 0.06, a1 - 0.02, y0 + 0.12, y1 - 0.08, b0 + 0.04, mz - 0.02, false);
-      B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a0 + 0.3, a0 + 0.32, y1 - 0.45, y1 - 0.42, b0 + 0.05, mz - 0.05, false);
-      ["#c8253a", "#2f5d8c", "#e8e2d0", "#3c6b3a", "#1c1d22"].forEach((c, i) => {
-        const zz = b0 + 0.12 + i * ((mz - b0 - 0.2) / 5);
-        B2(M2(c, { roughness: 0.95 }), a0 + 0.12, a0 + 0.5, y1 - 1.25, y1 - 0.45, zz, zz + 0.07, false);
-      });
-      {
-        const ang = 0.45, dw = mz - b0 - 0.04, cx = a1 + Math.sin(ang) * dw / 2, cz = b0 + 0.02 + Math.cos(ang) * dw / 2;
-        const d = put4(S2.box, doorPanel, cx, (y0 + y1) / 2, cz, 0.025, y1 - y0 - 0.18, dw);
-        d.rotation.y = -ang;
-      }
-      B2(M2("#bfe0ef", { roughness: 0.05, metalness: 0.6 }), a1 + 0.026, a1 + 0.03, y0 + 0.55, y1 - 0.35, mz + 0.12, b1 - 0.16, false);
-    } else if (p.k === "shelf") {
-      const fx = p.along === "x", out = p.face;
-      B2(wood, a0, a1, y0, y1, b0, b1);
-      const back = fx ? out < 0 ? b1 : b0 : out < 0 ? a1 : a0, bw = fx ? a1 - a0 : b1 - b0, n = 4;
-      for (let r = 0; r < n; r++) {
-        const yb = y0 + 0.12 + r * (y1 - y0 - 0.15) / n;
-        let u = 0.06;
-        const rnd11 = mulberry(r * 31 + Math.round(a0 * 7));
-        while (u < bw - 0.12) {
-          const w2 = 0.03 + rnd11() * 0.04, h = 0.2 + rnd11() * 0.16, col3 = BOOKS[rnd11() * BOOKS.length | 0];
-          if (rnd11() < 0.12) {
-            u += 0.12;
-            continue;
-          }
-          if (fx) B2(M2(col3), a0 + u, a0 + u + w2, yb, yb + h, Math.min(b0, b1) + 0.04, Math.max(b0, b1) - 0.04, false);
-          else B2(M2(col3), Math.min(a0, a1) + 0.04, Math.max(a0, a1) - 0.04, yb, yb + h, b0 + u, b0 + u + w2, false);
-          u += w2 + 5e-3;
+  return v;
+};
+/* the geometry collector. Buckets: "in:flat", "out:side"... base = floor height used for the soft shading near the ground */
+function hsBatch() {
+  const bk = /* @__PURE__ */ new Map(), S5 = { where: "in", base: 0, soft: true, lit: false };
+  const at = (mat5) => {
+    const k = S5.where + ":" + mat5;
+    let b = bk.get(k);
+    if (!b) bk.set(k, b = { p: [], n: [], c: [], u: [], i: [], tex: mat5 !== "flat" && mat5 !== "glow", glow: mat5 === "glow" });
+    return b;
+  };
+  const vtx = (b, x, y, z, nx, ny, nz, c, u = 0, v = 0) => {
+    let s = b.glow || S5.lit ? 1 : ny > 0.6 ? 1 : ny < -0.6 ? 0.72 : 0.95 - Math.abs(nx) * 0.05;
+    if (S5.soft && !b.glow && ny < 0.6) s *= Math.min(1, 0.76 + Math.max(0, y - S5.base) * 0.6);
+    b.p.push(x, y, z);
+    b.n.push(nx, ny, nz);
+    b.c.push(c[0] * s, c[1] * s, c[2] * s);
+    if (b.tex) b.u.push(u, v);
+    return b.p.length / 3 - 1;
+  };
+  const mt = (m) => typeof m === "string" ? [hsCol(m), "flat"] : [hsCol(m[0]), m[1]];
+  /* four corners, counter-clockwise seen from the front; uv in metres */
+  const quad = (m, a, b2, c2, d, uv = null) => {
+    const [c, t2] = mt(m), b = at(t2), e = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const l = Math.hypot(...n) || 1;
+    n = n.map((q) => q / l);
+    const P = [a, b2, c2, d], i = P.map((q, k) => vtx(b, q[0], q[1], q[2], n[0], n[1], n[2], c, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0));
+    b.i.push(i[0], i[1], i[2], i[0], i[2], i[3]);
+  };
+  const tri = (m, a, b2, c2, uv) => {
+    const [c, t2] = mt(m), b = at(t2), e = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], f = [c2[0] - a[0], c2[1] - a[1], c2[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1;
+    const i = [a, b2, c2].map((q, k) => vtx(b, q[0], q[1], q[2], n[0] / l, n[1] / l, n[2] / l, c, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0));
+    b.i.push(...i);
+  };
+  /* a box; skip = faces left out ("x" "X" "y" "Y" "z" "Z": small letter = the low side) */
+  const box = (m, x0, x1, y0, y1, z0, z1, skip = "") => {
+    if (x1 < x0) [x0, x1] = [x1, x0];
+    if (z1 < z0) [z0, z1] = [z1, z0];
+    if (y0 <= S5.base + 2e-3 && y0 >= S5.base - 0.02) skip += "y";
+    const h = (k) => !skip.includes(k);
+    if (h("X")) quad(m, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
+    if (h("x")) quad(m, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+    if (h("Y")) quad(m, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
+    if (h("y")) quad(m, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+    if (h("Z")) quad(m, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+    if (h("z")) quad(m, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+  };
+  /* a box with rounded edges: only 24 points, but the shading rolls round the corners */
+  const soft = (m, x0, x1, y0, y1, z0, z1, r = 0.04) => {
+    if (x1 < x0) [x0, x1] = [x1, x0];
+    if (z1 < z0) [z0, z1] = [z1, z0];
+    const [c, t2] = mt(m), b = at(t2), hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, q = Math.min(r, hx * 0.95, hy * 0.95, hz * 0.95), I = {};
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (let a = 0; a < 3; a++) {
+      const px = sx * (hx - (a === 0 ? 0 : q)), py = sy * (hy - (a === 1 ? 0 : q)), pz = sz * (hz - (a === 2 ? 0 : q));
+      I[sx + "," + sy + "," + sz + "," + a] = vtx(b, cx + px, cy + py, cz + pz, a === 0 ? sx : 0, a === 1 ? sy : 0, a === 2 ? sz : 0, c);
+    }
+    const g = (x, y, z, a) => I[x + "," + y + "," + z + "," + a], f = (i, j, k, l2, fl) => fl ? b.i.push(i, k, j, i, l2, k) : b.i.push(i, j, k, i, k, l2);
+    for (const s of [-1, 1]) {
+      f(g(s, -1, -1, 0), g(s, 1, -1, 0), g(s, 1, 1, 0), g(s, -1, 1, 0), s < 0);
+      f(g(-1, s, -1, 1), g(-1, s, 1, 1), g(1, s, 1, 1), g(1, s, -1, 1), s < 0);
+      f(g(-1, -1, s, 2), g(1, -1, s, 2), g(1, 1, s, 2), g(-1, 1, s, 2), s < 0);
+      for (const t3 of [-1, 1]) {
+        f(g(s, t3, -1, 0), g(s, t3, -1, 1), g(s, t3, 1, 1), g(s, t3, 1, 0), s * t3 < 0);
+        f(g(s, -1, t3, 2), g(s, -1, t3, 0), g(s, 1, t3, 0), g(s, 1, t3, 2), s * t3 < 0);
+        f(g(-1, s, t3, 1), g(-1, s, t3, 2), g(1, s, t3, 2), g(1, s, t3, 1), s * t3 < 0);
+        for (const w2 of [-1, 1]) {
+          const A = [g(s, t3, w2, 0), g(s, t3, w2, 1), g(s, t3, w2, 2)];
+          s * t3 * w2 > 0 ? b.i.push(A[0], A[1], A[2]) : b.i.push(A[0], A[2], A[1]);
         }
       }
-      void back;
-    } else if (p.k === "plant") {
-      Cy(M2("#b5643c", { roughness: 0.9 }), mx, y0, y0 + 0.35, mz, 0.13, 0.17);
-      Cy(M2("#3b2a1e"), mx, y0 + 0.33, y0 + 0.36, mz, 0.155, 0.155, false);
-      Cy(M2("#4e3a24"), mx, y0 + 0.35, y1 - 0.35, mz, 0.015, 0.02, false);
-      const leaf2 = M2("#3e7d3a", { roughness: 0.85 });
-      Sp(leaf2, mx, y1 - 0.3, mz, 0.26, 1.1);
-      Sp(leaf2, mx + 0.12, y1 - 0.48, mz - 0.05, 0.17);
-      Sp(leaf2, mx - 0.1, y1 - 0.42, mz + 0.08, 0.18);
-    } else if (p.k === "tub") {
-      B2(white, a0, a1, y0, y1, b0, b1);
-      B2(M2("#9fc7d9", { roughness: 0.1, metalness: 0.2 }), a0 + 0.08, a1 - 0.08, y1 - 0.12, y1 - 0.06, b0 + 0.08, b1 - 0.08, false);
+    }
+  };
+  /* a turned shape: rows of [radius, height]; ax = "y" (standing), "x" or "z" (lying along that axis) */
+  const turn = (m, x, y, z, rows, n = 10, kx = 1, kz = 1, ax = "y") => {
+    const [c, t2] = mt(m), b = at(t2), st = [];
+    for (let r = 0; r < rows.length - 1; r++) {
+      const [ra, ya] = rows[r], [rb, yb] = rows[r + 1], dl = Math.hypot(rb - ra, yb - ya) || 1, nr = (yb - ya) / dl, ny = -(rb - ra) / dl, base = b.p.length / 3;
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * Math.PI * 2, s = Math.sin(a), co = Math.cos(a);
+        for (const [q, h] of [[ra, ya], [rb, yb]]) {
+          const lx = s * q * kx, lz = co * q * kz, nx = s * nr, nz = co * nr;
+          if (ax === "y") vtx(b, x + lx, y + h, z + lz, nx, ny, nz, c);
+          else if (ax === "x") vtx(b, x + h, y + lx, z + lz, ny, nx, nz, c);
+          else vtx(b, x + lz, y + lx, z + h, nz, nx, ny, c);
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const k = base + i * 2;
+        if (ax === "x") {
+          if (ra > 1e-4) b.i.push(k, k + 3, k + 2);
+          if (rb > 1e-4) b.i.push(k, k + 1, k + 3);
+        } else {
+          if (ra > 1e-4) b.i.push(k, k + 2, k + 3);
+          if (rb > 1e-4) b.i.push(k, k + 3, k + 1);
+        }
+      }
+    }
+  };
+  const cyl = (m, x, y0, y1, z, r0, r1 = r0, n = 10, top = true) => turn(m, x, y0, z, top ? [[r0, 0], [r1, y1 - y0], [0, y1 - y0]] : [[r0, 0], [r1, y1 - y0]], n);
+  const rod = (m, ax, a, b2, p, q, r, n = 6) => ax === "x" ? turn(m, a, p, q, [[0, 0], [r, 0], [r, b2 - a], [0, b2 - a]], n, 1, 1, "x") : turn(m, p, q, a, [[0, 0], [r, 0], [r, b2 - a], [0, b2 - a]], n, 1, 1, "z");
+  const ball = (m, x, y, z, r, ky = 1, n = 7) => {
+    const [c, t2] = mt(m), b = at(t2), rows = 5, base = b.p.length / 3;
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
+      const v = j / rows * Math.PI, a = i / n * Math.PI * 2, s = Math.sin(v), nx = s * Math.sin(a), ny = -Math.cos(v), nz = s * Math.cos(a);
+      vtx(b, x + nx * r, y + ny * r * ky, z + nz * r, nx, ny, nz, c);
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      const k = base + j * (n + 1) + i, l2 = k + n + 1;
+      if (j) b.i.push(k, k + 1, l2 + 1);
+      if (j < rows - 1) b.i.push(k, l2 + 1, l2);
+    }
+  };
+  /* a box turned about the upright axis, by its middle */
+  const boxR = (m, x, y, z, sx, sy, sz, ry) => {
+    const s = Math.sin(ry), c = Math.cos(ry), w2 = (a, h, d) => [x + a * sx / 2 * c + d * sz / 2 * s, y + h * sy / 2, z - a * sx / 2 * s + d * sz / 2 * c];
+    quad(m, w2(1, -1, 1), w2(1, -1, -1), w2(1, 1, -1), w2(1, 1, 1));
+    quad(m, w2(-1, -1, -1), w2(-1, -1, 1), w2(-1, 1, 1), w2(-1, 1, -1));
+    quad(m, w2(-1, 1, 1), w2(1, 1, 1), w2(1, 1, -1), w2(-1, 1, -1));
+    quad(m, w2(-1, -1, -1), w2(1, -1, -1), w2(1, -1, 1), w2(-1, -1, 1));
+    quad(m, w2(-1, -1, 1), w2(1, -1, 1), w2(1, 1, 1), w2(-1, 1, 1));
+    quad(m, w2(1, -1, -1), w2(-1, -1, -1), w2(-1, 1, -1), w2(1, 1, -1));
+  };
+  /* a four-sided outline ([a, y], counter-clockwise seen from the high end) pushed along "x" or "z" */
+  const prism = (m, ax, P, u0, u1, sides = m) => {
+    const V3 = (q, u) => ax === "z" ? [q[0], q[1], u] : [u, q[1], -q[0]], n = P.length;
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b2 = P[(i + 1) % n], l2 = Math.hypot(b2[0] - a[0], b2[1] - a[1]);
+      quad(m, V3(a, u1), V3(a, u0), V3(b2, u0), V3(b2, u1), [[u1, 0], [u0, 0], [u0, l2], [u1, l2]].map((q) => [q[0] / 1.6, q[1] / 1.6]));
+    }
+    for (let i = 1; i < n - 1; i++) {
+      const uv = (q) => [q[0] / 1.6, q[1] / 1.6];
+      tri(sides, V3(P[0], u1), V3(P[i], u1), V3(P[i + 1], u1), [uv(P[0]), uv(P[i]), uv(P[i + 1])]);
+      tri(sides, V3(P[0], u0), V3(P[i + 1], u0), V3(P[i], u0), [uv(P[0]), uv(P[i + 1]), uv(P[i])]);
+    }
+  };
+  const meshes = () => {
+    const out = [], M5 = hsMats();
+    for (const [k, b] of bk) {
+      if (!b.i.length) continue;
+      const g = new THREE16.BufferGeometry(), [w2, m] = k.split(":");
+      g.setAttribute("position", new THREE16.BufferAttribute(new Float32Array(b.p), 3));
+      g.setAttribute("normal", new THREE16.BufferAttribute(new Float32Array(b.n), 3));
+      g.setAttribute("color", new THREE16.BufferAttribute(new Float32Array(b.c), 3));
+      if (b.tex) g.setAttribute("uv", new THREE16.BufferAttribute(new Float32Array(b.u), 2));
+      g.setIndex(new THREE16.BufferAttribute(b.p.length / 3 > 65535 ? new Uint32Array(b.i) : new Uint16Array(b.i), 1));
+      const mesh = new THREE16.Mesh(g, M5[m]);
+      mesh.name = "house-" + w2 + "-" + m;
+      mesh.castShadow = w2 === "out" && m !== "glow";
+      out.push({ mesh, where: w2 });
+    }
+    return out;
+  };
+  return { S: S5, quad, tri, box, soft, turn, cyl, rod, ball, boxR, prism, meshes };
+}
+/* where the windows go: each wall has places it would like one, and each is slid along (or narrowed) until it clears the inner
+   walls, the stairs, tall furniture and mirrors. If nowhere is clear the window only shows on the outside, blinds down. */
+function houseWins(L) {
+  const { x0, x1, z0, z1, wt, hs, sd, doorX } = L, E = L.elev || 0, out = [], big = hs === 2, sink = L.props.find((p) => p.k === "counter");
+  const rows = L.up ? [[E + 1.02, E + 2.2, L.fy], [L.up + 0.9, L.up + 2.08, L.up]] : [[E + 1.02, E + 2.2, L.fy]];
+  const cs = sink ? sink.along === "x" ? sink.x0 + (sink.x1 - sink.x0) * sink.sinkAt : sink.z0 + (sink.z1 - sink.z0) * sink.sinkAt : 0;
+  const side = big ? [z0 + 3.9, z1 - 2] : [z0 + 1.7, z1 - 2.5];
+  const want = { f: big ? [x0 + 1.6, x0 + 8.1, x0 + 11.6] : [x0 + 1.6, x1 - 1.6], b: big ? [cs, x0 + 12.5] : [x0 + 4.1, x0 + 6.2] };
+  if (sd !== 1) want.l = big ? side : [z0 + 3, cs];
+  if (sd !== -1) want.r = side;
+  for (const s of Object.keys(want)) {
+    const alongX = s === "f" || s === "b", W3 = s === "f" ? z1 : s === "b" ? z0 : s === "r" ? x1 : x0, dir = s === "f" || s === "r" ? -1 : 1, lo = (alongX ? x0 : z0) + 0.45, hi = (alongX ? x1 : z1) - 0.45;
+    const near = (q, d) => alongX ? dir < 0 ? q.z1 > z1 - d : q.z0 < z0 + d : dir < 0 ? q.x1 > x1 - d : q.x0 < x0 + d;
+    for (const [y0, y1, F3] of rows) {
+      const no = [], add2 = (q, m = 0.1) => no.push(alongX ? [q.x0 - m, q.x1 + m] : [q.z0 - m, q.z1 + m]);
+      if (s === "f") no.push([doorX - 0.75, doorX + 0.75]);
+      for (const w2 of L.walls) if (w2.kind === "int" && near(w2, 0.3) && w2.y1 > y0 && (w2.bot ?? L.elev ?? 0) < y1 && (alongX ? w2.x1 - w2.x0 < 0.3 : w2.z1 - w2.z0 < 0.3)) add2(w2, 0.12);
+      if (L.stairs && F3 === L.fy) {
+        const t2 = L.stairs;
+        if (s === "b") no.push([t2.x0, t2.x1 + 0.1]);
+        if (s === "l") no.push([t2.z0, t2.z1 + 0.1]);
+      }
+      for (const p of L.props) {
+        if (Math.abs(p.y0 - F3) > 2 || !near(p, 0.75)) continue;
+        const headHere = p.k === "bed" && (p.head === "side" ? s === "r" : p.head === "front" ? s === "f" : s === "b");
+        const mir = p.k === "sink" && (p.face > 0 ? s === "l" : s === "r") || p.k === "dresser" && p.mirror && alongX && (p.face > 0 ? s === "b" : s === "f");
+        if (p.k === "counter") {
+          if ((p.along === "x") !== alongX) continue;
+          no.push([-1e3, cs - 0.95], [cs + 0.95, alongX ? p.x1 : p.z1]);
+        } else if (mir || headHere || /^(tub|closet|shelf|fridge|pantry|fire|towel|pic|plush|btv)$/.test(p.k) || p.k === "tv" && p.y0 > L.fy + 0.5) add2(p);
+      }
+      if (big && F3 === L.fy) {
+        if (s === "l") no.push([z0 + 3.45, z0 + 4.75]);
+        if (s === "r") no.push([z1 - 1.8, z1 - 1]);
+      }
+      for (const u0 of want[s]) {
+        let best = null;
+        for (const hw of [0.75, 0.6, 0.48]) for (let d = -1.6; d <= 1.61; d += 0.05) {
+          const u = u0 + d, c = Math.abs(d) + (0.75 - hw) * 2;
+          if (best && c >= best.c || u - hw < lo || u + hw > hi) continue;
+          if (no.some(([a, b]) => u + hw > a && u - hw < b)) continue;
+          best = { u, hw, c };
+        }
+        const w2 = { s, alongX, wall: W3, dir, u: best ? best.u : u0, hw: best ? best.hw : 0.6, y0, y1, floor: F3, open: !!best };
+        w2.curtains = !!best && !no.some(([a, b]) => w2.u + w2.hw + 0.34 > a && w2.u - w2.hw - 0.34 < b) && w2.u - w2.hw - 0.36 > lo - 0.25 && w2.u + w2.hw + 0.36 < hi + 0.25 && !L.props.some((p) => p.k === "counter" && (p.along === "x") === alongX && near(p, 0.75));
+        w2.bath = L.baths.some((b) => Math.abs(b.y - F3) < 1 && (alongX ? w2.u > b.x0 && w2.u < b.x1 && (dir < 0 ? b.z1 > z1 - 0.5 : b.z0 < z0 + 0.5) : w2.u > b.z0 && w2.u < b.z1 && (dir < 0 ? b.x1 > x1 - 0.5 : b.x0 < x0 + 0.5)));
+        if (w2.open && sink && Math.abs(sink.y0 - F3) < 0.3 && (sink.along === "x") === alongX && near(sink, 0.75) && w2.u > (alongX ? sink.x0 : sink.z0) && w2.u < (alongX ? sink.x1 : sink.z1)) {
+          /* over the kitchen sink: it starts above the taps' splashback */
+          w2.y0 = F3 + 1.16;
+          w2.y1 = Math.max(w2.y1, F3 + 2.14);
+        }
+        no.push([w2.u - w2.hw - 0.35, w2.u + w2.hw + 0.35]);
+        out.push(w2);
+      }
+    }
+  }
+  return out;
+}
+/* the glass over a bathroom sink: middle, size and which way it looks (used for the model and for the working mirror) */
+function sinkMirror(p) {
+  const f = p.face > 0 ? 1 : -1;
+  return { x: f > 0 ? p.x0 + 0.036 : p.x1 - 0.036, y: p.y1 + 0.72, z: (p.z0 + p.z1) / 2, w: Math.min(0.7, p.z1 - p.z0), h: 0.86, f };
+}
+function buildHouse(g, L, rec, put4, S2, M2) {
+  const B = hsBatch(), { box, soft, turn, cyl, rod, ball, quad, tri, prism, boxR } = B, big = L.hs === 2, E = L.elev || 0;
+  const { x0, x1, z0, z1, fy, wt, H: H3, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0, own = rec.c || "#7a2a22";
+  const P = {
+    white: "#f6f5f1", trim: "#f8f6f0", oak: "#a97c50", oakD: "#7c5535", walnut: "#5f4029", dark: "#22242a", steel: "#b9bec4", chrome: "#d3d8dc", brass: "#c79a4b", cab: big ? "#e9ece8" : "#eef0ea", base: big ? "#3f5a5c" : "#6f8a7a", stone: "#e4e1da", top: big ? "#e9e6df" : "#4a4d52",
+    sofa: big ? "#5b6f7f" : "#7f8f78", cush: big ? "#6e8393" : "#93a28b", cream: "#efe7d8", rug: big ? "#7f9296" : "#b06a4d", leaf: "#4f8a48", leafD: "#3b6d38", pot: "#c8704a", ink: "#15171c", glassy: "#c6dbe4", linen: "#efeade"
+  };
+  const wins = L.wins || (L.wins = houseWins(L)), side = [big ? "#dfe6ea" : "#efe6cf", "side"], roofC = [big ? "#5a5f68" : "#7a5d4e", "roof"], stoneC = "#a8a296", brick = "#9c5140";
+  /* rooms: their floor, walls and paint */
+  const rooms = [], room = (a0, a1, b0, b1, y, wall, k = "") => rooms.push({ x0: a0, x1: a1, z0: b0, z1: b1, y, wall, k });
+  if (!big) {
+    const pz = z0 + 4.2, px = x0 + 5;
+    room(x0 + wt, px, z0 + wt, pz, fy, "#cfdbe0", "bed");
+    room(px + 0.12, x1 - wt, z0 + wt, pz, fy, "#dfeae6", "bath");
+    room(x0 + wt, x1 - wt, pz + 0.12, z1 - wt, fy, "#f1e9da");
+  } else {
+    const bx = x1 - 2.8, bz = z0 + 2.8, hz = z0 + 5, hx = x0 + 5.6, mx = x0 + 9;
+    room(bx + 0.12, x1 - wt, z0 + wt, bz, fy, "#d9e6e4", "bath");
+    room(x0 + wt, bx, z0 + wt, z1 - wt, fy, "#efe8db");
+    room(bx - 0.1, x1 - wt, bz + 0.12, z1 - wt, fy, "#efe8db");
+    room(x0 + wt, hx, z0 + wt, hz, up, "#efe8db");
+    room(hx + 0.12, x1 - wt, z0 + wt, hz, up, "#d5dfd2", "bed");
+    room(x0 + wt, mx, hz + 0.12, z1 - wt, up, "#cfd9e2", "bed");
+    room(mx + 0.12, x1 - wt, hz + 0.12, z1 - wt, up, "#dfeae6", "bath");
+  }
+  const levels = up ? [[fy, up - 0.23], [up, H3 - 0.02]] : [[fy, H3 - 0.02]];
+  const flr = (m, a0, a1, b0, b1, y, k = 2.4) => quad(m, [a0, y, b1], [a1, y, b1], [a1, y, b0], [a0, y, b0], [[a0, b1], [a1, b1], [a1, b0], [a0, b0]].map((q) => [q[0] / k, -q[1] / k]));
+  const ceil = (a0, a1, b0, b1, y) => {
+    B.S.lit = true;
+    quad("#fdfbf6", [a0, y, b0], [a1, y, b0], [a1, y, b1], [a0, y, b1]);
+    B.S.lit = false;
+  };
+  /* ---------- outside ---------- */
+  B.S.where = "out";
+  B.S.base = E;
+  B.S.soft = false;
+  box(stoneC, x0 - 0.06, x1 + 0.06, E ? E : -2, E + 0.32, z0 - 0.06, z1 - 0.01, "Y");
+  if (!E) for (const [a, b] of [[x0 - 0.06, L.doorX - 0.6], [L.doorX + 0.6, x1 + 0.06]]) box(stoneC, a, b, -0.02, 0.32, z1 - 0.01, z1 + 0.06);
+  else for (const [a, b] of [[x0 - 0.06, L.doorX - 0.6], [L.doorX + 0.6, x1 + 0.06]]) box(stoneC, a, b, E, E + 0.32, z1 - 0.01, z1 + 0.06);
+  box("#8d877b", L.doorX - 0.6, L.doorX + 0.6, E, fy - 0.01, z1 - wt, z1 + 0.04);
+  for (const w2 of L.walls) if (w2.kind === "ext") {
+    const ax = w2.x1 - w2.x0 > w2.z1 - w2.z0, y0 = w2.y0, y1 = w2.y1, uv = (a, b) => [[a, y0], [b, y0], [b, y1], [a, y1]].map((q) => [q[0] / 1.6, q[1] / 1.6]);
+    if (ax) (w2.z0 + w2.z1) / 2 > czH ? quad(side, [w2.x0, y0, z1], [w2.x1, y0, z1], [w2.x1, y1, z1], [w2.x0, y1, z1], uv(w2.x0, w2.x1)) : quad(side, [w2.x1, y0, z0], [w2.x0, y0, z0], [w2.x0, y1, z0], [w2.x1, y1, z0], uv(w2.x1, w2.x0));
+    else (w2.x0 + w2.x1) / 2 > cxH ? quad(side, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], uv(-z1, -z0)) : quad(side, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], uv(z0, z1));
+  }
+  for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(P.trim, cx - 0.09 + (cx < cxH ? 0.05 : -0.05), cx + 0.09 + (cx < cxH ? 0.05 : -0.05), E + 0.32, H3, cz - 0.09 + (cz < czH ? 0.05 : -0.05), cz + 0.09 + (cz < czH ? 0.05 : -0.05), "yY");
+  if (up) for (const [a0, a1, b0, b1] of [[x0, x1, z1, z1 + 0.05], [x0, x1, z0 - 0.05, z0], [x0 - 0.05, x0, z0, z1], [x1, x1 + 0.05, z0, z1]]) box(P.trim, a0, a1, up - 0.16, up + 0.04, b0, b1);
+  /* the roof: siding in the gables, thick shingled slopes with a white edge */
+  {
+    const rh = big ? 2.8 : 2.3, e = 0.45, hd = D / 2 + e, y0 = H3 + 0.02, sl = rh / hd, t2 = 0.15, X0 = x0 - 0.32, X1 = x1 + 0.32, ins = e * sl;
+    for (const [x, s] of [[x0, -1], [x1, 1]]) {
+      const a = [x, H3 - 0.02, czH + s * D / 2], b = [x, H3 - 0.02, czH - s * D / 2], c = [x, y0 + rh - 0.02, czH], uv = (q) => [q[2] / 1.6, q[1] / 1.6];
+      quad(side, a, b, [x, y0 + ins, czH - s * D / 2], [x, y0 + ins, czH + s * D / 2], [uv(a), uv(b), [b[2] / 1.6, (y0 + ins) / 1.6], [a[2] / 1.6, (y0 + ins) / 1.6]]);
+      tri(side, [x, y0 + ins, czH + s * D / 2], [x, y0 + ins, czH - s * D / 2], c, [[a[2] / 1.6, (y0 + ins) / 1.6], [b[2] / 1.6, (y0 + ins) / 1.6], uv(c)]);
+      turn(P.trim, x, y0 + rh * 0.52, czH, s > 0 ? [[0.34, 0], [0.34, 0.07], [0, 0.07]] : [[0, -0.07], [0.34, -0.07], [0.34, 0]], 14, 1, 1, "x");
+      turn(P.dark, x, y0 + rh * 0.52, czH, s > 0 ? [[0.25, 0.075], [0, 0.075]] : [[0, -0.075], [0.25, -0.075]], 12, 1, 1, "x");
+    }
+    for (const s of [-1, 1]) {
+      const Z = (d) => czH + s * d, lo = [y0, Z(hd)], hi = [y0 + rh, czH], len = Math.hypot(rh, hd), up5 = t2, q = (x, p2, dy) => [x, p2[0] + dy, p2[1]];
+      const A = s > 0 ? [X0, X1] : [X1, X0], uv = [[A[0], 0], [A[1], 0], [A[1], len], [A[0], len]].map((v) => [v[0] / 2.2, v[1] / 2.2]);
+      quad(roofC, q(A[0], lo, up5), q(A[1], lo, up5), q(A[1], hi, up5), q(A[0], hi, up5), uv);
+      quad("#e6e3dc", q(A[1], lo, 0), q(A[0], lo, 0), q(A[0], hi, 0), q(A[1], hi, 0));
+      quad(P.trim, q(A[0], lo, -0.04), q(A[1], lo, -0.04), q(A[1], lo, up5), q(A[0], lo, up5));
+      quad(P.trim, q(X1, s > 0 ? lo : hi, -0.05), q(X1, s > 0 ? hi : lo, -0.05), q(X1, s > 0 ? hi : lo, up5), q(X1, s > 0 ? lo : hi, up5));
+      quad(P.trim, q(X0, s > 0 ? hi : lo, -0.05), q(X0, s > 0 ? lo : hi, -0.05), q(X0, s > 0 ? lo : hi, up5), q(X0, s > 0 ? hi : lo, up5));
+      rod(P.trim, "x", X0, X1, y0 + 0.02, Z(hd) + s * 0.05, 0.065, 6);
+    }
+    rod(roofC[0], "x", X0, X1, y0 + rh + t2 - 0.02, czH, 0.1, 6);
+    for (const x of [x0 + 0.12, x1 - 0.12]) rod(P.trim, "z", z1 + 0.05, z1 + e, x, y0 - 0.06, 0.035, 5), cyl(P.trim, x, E + 0.1, y0 - 0.06, z1 + 0.07, 0.035, 0.035, 5, false);
+    /* the chimney: over the fireplace in the big house */
+    const fp = L.props.find((p) => p.k === "fire"), chx = fp ? fp.x1 - 0.35 : cxH + (L.sd < 0 ? -1 : 1) * (L.W / 2 - 1.6), chz = fp ? (fp.z0 + fp.z1) / 2 : czH - 1.8, ct = y0 + rh + 0.65, cb = y0 + rh - Math.abs(chz - czH) * sl - 0.5;
+    box(brick, chx - 0.36, chx + 0.36, cb, ct, chz - 0.42, chz + 0.42, "yY");
+    box("#b8674f", chx - 0.42, chx + 0.42, ct, ct + 0.12, chz - 0.48, chz + 0.48);
+    for (const d of [-0.18, 0.18]) cyl("#c27a52", chx, ct + 0.12, ct + 0.4, chz + d, 0.11, 0.09, 8);
+  }
+  /* windows from the outside */
+  const RP = {}, I4 = new THREE16.Matrix4(), RI = {};
+  for (const w2 of wins) {
+    const { u, hw, y0, y1, wall, dir, alongX, s } = w2, yc = (y0 + y1) / 2, o = -dir, ry = s === "f" ? 0 : s === "b" ? Math.PI : s === "r" ? Math.PI / 2 : -Math.PI / 2;
+    const fb = (m, a, b, ya, yb, d0, d1, sk) => alongX ? box(m, u + a, u + b, ya, yb, wall + o * d0, wall + o * d1, sk) : box(m, wall + o * d0, wall + o * d1, ya, yb, u + a, u + b, sk);
+    B.S.where = "out";
+    fb(P.trim, -hw - 0.1, -hw, y0 - 0.02, y1 + 0.1, 0, 0.07);
+    fb(P.trim, hw, hw + 0.1, y0 - 0.02, y1 + 0.1, 0, 0.07);
+    fb(P.trim, -hw - 0.15, hw + 0.15, y1 + 0.1, y1 + 0.2, 0, 0.1);
+    fb(P.trim, -hw - 0.15, hw + 0.15, y0 - 0.1, y0 - 0.02, 0, 0.14);
+    fb(P.trim, -hw, hw, yc - 0.025, yc + 0.025, 0.02, 0.055);
+    fb(P.trim, -0.02, 0.02, yc, y1, 0.02, 0.045, "yY");
+    const px = alongX ? u : wall + o * 0.02, pz = alongX ? wall + o * 0.02 : u;
+    roomPane(RP, I4, "home", hw * 2, y1 - y0, px, yc, pz, ry, own, y0 - w2.floor, 0.9);
+    if (s === "f") for (const e of [-1, 1]) {
+      const c = u + e * (hw + 0.32);
+      if (Math.abs(c - L.doorX) < 1.3 && y0 < E + 2) continue;
+      box(own, c - 0.19, c + 0.19, y0 - 0.05, y1 + 0.13, wall, wall + 0.05);
+      for (const [a, b] of [[y0 + 0.04, yc - 0.03], [yc + 0.03, y1 + 0.04]]) for (let k = 0; k < 4; k++) quad(own, [c - 0.13, a + (b - a) * k / 4, wall + 0.075], [c + 0.13, a + (b - a) * k / 4, wall + 0.075], [c + 0.13, a + (b - a) * (k + 1) / 4, wall + 0.052], [c - 0.13, a + (b - a) * (k + 1) / 4, wall + 0.052]);
+    }
+    if (!w2.open) continue;
+    /* ...and from the inside */
+    B.S.where = "in";
+    B.S.base = w2.floor;
+    const wi = wall + dir * wt, ib = (m, a, b, ya, yb, d0, d1, sk) => alongX ? box(m, u + a, u + b, ya, yb, wi + dir * d0, wi + dir * d1, sk) : box(m, wi + dir * d0, wi + dir * d1, ya, yb, u + a, u + b, sk);
+    ib(P.trim, -hw - 0.09, -hw, y0, y1, 0, 0.035);
+    ib(P.trim, hw, hw + 0.09, y0, y1, 0, 0.035);
+    ib(P.trim, -hw - 0.09, hw + 0.09, y1, y1 + 0.09, 0, 0.04);
+    ib(P.trim, -hw - 0.13, hw + 0.13, y0 - 0.05, y0, 0, 0.1);
+    ib(P.trim, -hw, hw, yc - 0.02, yc + 0.02, 0.008, 0.03);
+    if (w2.bath) {
+      /* frosted glass */
+      const a = [-hw, y0], q = (e, y) => alongX ? [u + e * dir * hw, y, wi + dir * 6e-3] : [wi + dir * 6e-3, y, u - e * dir * hw];
+      quad(["#dcecf0", "glow"], q(-1, a[1]), q(1, a[1]), q(1, y1), q(-1, y1));
+    } else roomPane(RI, I4, "out", hw * 2, y1 - y0, alongX ? u : wi + dir * 6e-3, yc, alongX ? wi + dir * 6e-3 : u, ry + Math.PI, "#ffffff", y0 - E, 1);
+    const cloth = w2.floor > fy + 1 ? "#d9cdb8" : big ? "#8fa3a6" : "#c98f6c";
+    if (w2.curtains && !w2.bath) {
+      const top = y1 + 0.2, bot = w2.floor + 0.06, blk = L.props.some((p) => Math.abs(p.y0 - w2.floor) < 0.5 && !/^(rug|mat|pic|btv)$/.test(p.k) && (alongX ? p.x1 > u - hw - 0.4 && p.x0 < u + hw + 0.4 && (dir < 0 ? p.z1 > wi - 0.2 : p.z0 < wi + 0.2) : p.z1 > u - hw - 0.4 && p.z0 < u + hw + 0.4 && (dir < 0 ? p.x1 > wi - 0.2 : p.x0 < wi + 0.2))), yb = blk ? y0 - 0.12 : bot;
+      for (const e of [-1, 1]) {
+        const a = e < 0 ? -hw - 0.33 : hw - 0.06, n = 8, w5 = 0.39 / n;
+        for (let i = 0; i < n; i++) {
+          const da = i % 2 ? 0.11 : 0.05, db = i % 2 ? 0.05 : 0.11, p2 = (k, d, y) => alongX ? [u + dir * (a + k * w5), y, wi + dir * d] : [wi + dir * d, y, u - dir * (a + k * w5)], tone = i % 2 ? cloth : cloth;
+          quad(tone, p2(i, da, yb), p2(i + 1, db, yb), p2(i + 1, db, top), p2(i, da, top));
+        }
+      }
+      const ra = u - hw - 0.42, rb = u + hw + 0.42;
+      alongX ? rod(P.brass, "x", ra, rb, top + 0.01, wi + dir * 0.08, 0.014, 6) : rod(P.brass, "z", ra, rb, wi + dir * 0.08, top + 0.01, 0.014, 6);
+    } else if (!w2.bath) ib(P.linen, -hw + 0.02, hw - 0.02, y1 - 0.26, y1, 0.012, 0.03);
+  }
+  /* ---------- the shell inside ---------- */
+  B.S.where = "in";
+  for (const [F3, C2] of levels) {
+    B.S.base = F3;
+    B.S.soft = true;
+    for (const w2 of L.walls) {
+      const wy1 = Math.min(w2.y1, C2), wy0 = Math.max(w2.y0, F3);
+      if (wy1 - wy0 < 0.3) continue;
+      const ax = w2.x1 - w2.x0 > w2.z1 - w2.z0, ext = w2.kind === "ext", u0 = ax ? w2.x0 : w2.z0, u1 = ax ? w2.x1 : w2.z1, full = w2.y1 >= C2 - 0.05 && w2.y0 <= F3 + 0.1;
+      const mid = ax ? (w2.z0 + w2.z1) / 2 > czH : (w2.x0 + w2.x1) / 2 > cxH;
+      for (const s of [-1, 1]) {
+        if (ext && (mid ? -1 : 1) !== s) continue;
+        const f = ax ? s > 0 ? w2.z1 : w2.z0 : s > 0 ? w2.x1 : w2.x0;
+        const rs = rooms.filter((r) => Math.abs(r.y - F3) < 0.2 && (ax ? Math.abs((s > 0 ? r.z0 : r.z1) - f) < 0.13 || r.z0 < f - 0.2 && r.z1 > f + 0.2 : Math.abs((s > 0 ? r.x0 : r.x1) - f) < 0.13 || r.x0 < f - 0.2 && r.x1 > f + 0.2));
+        const cuts = [u0, u1];
+        for (const r of rs) for (const c of ax ? [r.x0, r.x1] : [r.z0, r.z1]) if (c > u0 + 0.02 && c < u1 - 0.02) cuts.push(c);
+        cuts.sort((a, b) => a - b);
+        for (let i = 0; i < cuts.length - 1; i++) {
+          const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2;
+          if (b - a < 0.02) continue;
+          const r = rs.find((q) => ax ? m > q.x0 && m < q.x1 : m > q.z0 && m < q.z1);
+          const bath = r && r.k === "bath", wn = bath && wy0 < F3 + 0.1 ? F3 + 1.12 : wy0, strip = (c, y0, y1, d = 0, uv = 0) => {
+            const e = f + s * d, V3 = ax ? s > 0 ? [[a, y0, e], [b, y0, e], [b, y1, e], [a, y1, e]] : [[b, y0, e], [a, y0, e], [a, y1, e], [b, y1, e]] : s > 0 ? [[e, y0, b], [e, y0, a], [e, y1, a], [e, y1, b]] : [[e, y0, a], [e, y0, b], [e, y1, b], [e, y1, a]];
+            quad(c, ...V3, uv ? V3.map((q) => [(ax ? q[0] : q[2]) / uv, (q[1] - F3) / uv]) : null);
+          };
+          if (wn > wy0) strip(["#f4f8f8", "tile"], wy0, Math.min(wn, wy1), 0, 0.8);
+          if (wy1 > wn) strip(r ? r.wall : "#efe8db", wn, wy1);
+          const lay = (c, y0, y1, d) => {
+            strip(c, y0, y1, d);
+            const e = f + s * d, yy = y0 > F3 + 1.5 ? y0 : y1;
+            const Q = ax ? [[a, yy, Math.max(f, e)], [b, yy, Math.max(f, e)], [b, yy, Math.min(f, e)], [a, yy, Math.min(f, e)]] : [[Math.min(f, e), yy, b], [Math.max(f, e), yy, b], [Math.max(f, e), yy, a], [Math.min(f, e), yy, a]];
+            y0 > F3 + 1.5 ? quad(c, ...Q.reverse()) : quad(c, ...Q);
+          };
+          if (wn > wy0 && wy1 > wn) lay("#8fb0ae", wn - 0.05, wn, 0.012);
+          else if (wy0 < F3 + 0.1 && !bath) lay(P.trim, F3, F3 + 0.13, 0.018);
+          if (w2.y1 >= C2 - 0.05) lay(P.trim, C2 - 0.09, C2, 0.03);
+        }
+      }
+      if (!ext) box(P.trim, w2.x0, w2.x1, wy0, wy1, w2.z0, w2.z1, ax ? "zZ" + (full ? "yY" : "") : "xX" + (full ? "yY" : ""));
+    }
+    /* tops and frames for the doorways between rooms */
+    const iw = L.walls.filter((w2) => w2.kind === "int" && Math.min(w2.y1, C2) - Math.max(w2.y0, F3) > 2);
+    for (const a of iw) for (const b of iw) {
+      const ax = a.x1 - a.x0 > a.z1 - a.z0;
+      if (a === b || ax !== b.x1 - b.x0 > b.z1 - b.z0 || Math.abs(ax ? a.z0 - b.z0 : a.x0 - b.x0) > 0.02) continue;
+      const u0 = ax ? a.x1 : a.z1, u1 = ax ? b.x0 : b.z0;
+      if (u1 - u0 < 0.7 || u1 - u0 > 1.4) continue;
+      const v0 = ax ? a.z0 : a.x0, v1 = ax ? a.z1 : a.x1, hb = (m, p, q, y0, y1, d) => ax ? box(m, p, q, y0, y1, v0 - d, v1 + d) : box(m, v0 - d, v1 + d, y0, y1, p, q), h = F3 + 2.2;
+      hb("#efe8db", u0, u1, h, C2, 0);
+      hb(P.trim, u0 - 0.08, u0 + 0.015, F3, h, 0.022);
+      hb(P.trim, u1 - 0.015, u1 + 0.08, F3, h, 0.022);
+      hb(P.trim, u0 - 0.1, u1 + 0.1, h - 0.015, h + 0.09, 0.028);
+    }
+  }
+  const woodF = [big ? "#c39a6b" : "#cda274", "wood"], tileF = ["#eef2f2", "tile"];
+  flr(woodF, x0 + wt, x1 - wt, z0 + wt, z1 - wt, fy);
+  ceil(x0 + wt, x1 - wt, z0 + wt, z1 - wt, H3 - 0.02);
+  if (up) {
+    const s = L.stairs;
+    flr(woodF, x0 + wt, x1 - wt, s.z1, z1 - wt, up);
+    flr(woodF, s.x1, x1 - wt, z0 + wt, s.z1, up);
+    ceil(x0 + wt, x1 - wt, s.z1, z1 - wt, up - 0.23);
+    ceil(s.x1, x1 - wt, z0 + wt, s.z1, up - 0.23);
+    quad(P.trim, [x0 + wt, up - 0.23, s.z1], [x0 + wt, up, s.z1], [s.x1, up, s.z1], [s.x1, up - 0.23, s.z1]);
+    quad(P.trim, [s.x1, up - 0.23, s.z1], [s.x1, up, s.z1], [s.x1, up, s.z0], [s.x1, up - 0.23, s.z0]);
+    /* the wall between the floors, in the stairwell */
+    quad("#efe8db", [x0 + wt, up - 0.24, z0 + wt], [s.x1, up - 0.24, z0 + wt], [s.x1, up + 0.01, z0 + wt], [x0 + wt, up + 0.01, z0 + wt]);
+    quad("#efe8db", [x0 + wt, up - 0.24, s.z1], [x0 + wt, up - 0.24, z0 + wt], [x0 + wt, up + 0.01, z0 + wt], [x0 + wt, up + 0.01, s.z1]);
+    B.S.base = fy;
+    const n = 16, rise = (up - fy) / n, tread = s.run / n;
+    for (let i = 0; i < n; i++) {
+      const a = s.x0 + i * tread, y = fy + (i + 1) * rise;
+      quad(P.trim, [a, y - rise, s.z0], [a, y - rise, s.z1], [a, y, s.z1], [a, y, s.z0]);
+      box(P.oak, a - 0.025, a + tread, y - 0.035, y, s.z0, s.z1 + 0.02, "Xz");
+      quad("#ece6da", [a, fy, s.z1], [a + tread, fy, s.z1], [a + tread, y - 0.03, s.z1], [a, y - 0.03, s.z1]);
+      if (i % 2 === 0 && i > 0) cyl(P.trim, a + tread / 2, y, y + 0.86, s.z1 - 0.04, 0.014, 0.014, 5, false);
+    }
+    quad("#ece6da", [s.x1, fy, s.z1], [s.x1, fy, s.z0], [s.x1, up - 0.2, s.z0], [s.x1, up - 0.2, s.z1]);
+    const k = (up - fy) / s.run, hy = (x) => fy + rise + (x - s.x0) * k + 0.86, xa = s.x0 + 0.1, xb = s.x1 - 0.15;
+    prism(P.walnut, "z", [[xa, hy(xa)], [xb, hy(xb)], [xb, hy(xb) + 0.06], [xa, hy(xa) + 0.06]], s.z1 - 0.075, s.z1 - 5e-3);
+    soft(P.walnut, s.x0 - 0.02, s.x0 + 0.1, fy, fy + 1.12, s.z1 - 0.1, s.z1 + 0.02, 0.02);
+    ball(P.walnut, s.x0 + 0.04, fy + 1.17, s.z1 - 0.04, 0.065);
+    B.S.base = up;
+    for (let i = 0; i <= 14; i++) cyl(P.trim, s.x0 + i * (s.run - 0.2) / 14, up, up + 0.92, s.z1 + 0.06, 0.013, 0.013, 5, false);
+    soft(P.walnut, s.x0 - 0.05, s.x1 - 0.18, up + 0.91, up + 0.97, s.z1 + 0.02, s.z1 + 0.1, 0.02);
+  }
+  for (const b of L.baths) flr(tileF, b.x0, b.x1, b.z0, b.z1, b.y + 0.012, 1.4);
+  for (const [lx, ly, lz] of L.lamps) {
+    const y = up && ly < up ? up - 0.23 : H3 - 0.02;
+    cyl(P.brass, lx, y - 0.03, y, lz, 0.2, 0.2, 16, false);
+    turn(["#fff3d6", "glow"], lx, y - 0.13, lz, [[0, 0], [0.12, 0.02], [0.17, 0.06], [0.18, 0.1]], 16);
+  }
+  /* ---------- furniture. fr(p, face): a frame on the piece: u along its front (left to right, facing it), d from its back towards you */
+  const fr = (p, face) => {
+    const W3 = face[1] === "z" ? p.x1 - p.x0 : p.z1 - p.z0, D5 = face[1] === "z" ? p.z1 - p.z0 : p.x1 - p.x0, Y = p.y0;
+    const at = (u, d) => face === "+z" ? [p.x0 + u, p.z0 + d] : face === "-z" ? [p.x1 - u, p.z1 - d] : face === "+x" ? [p.x0 + d, p.z1 - u] : [p.x1 - d, p.z0 + u];
+    const two = (fn) => (m, u0, u1, y0, y1, d0, d1, x) => {
+      const [a, b] = at(u0, d0), [c, d] = at(u1, d1);
+      fn(m, Math.min(a, c), Math.max(a, c), Y + y0, Y + y1, Math.min(b, d), Math.max(b, d), x);
+    };
+    return { W: W3, D: D5, at, b: two(box), s: two(soft), c: (m, u, y0, y1, d, r0, r1, n, t2) => { const [x, z] = at(u, d); cyl(m, x, Y + y0, Y + y1, z, r0, r1, n, t2); }, t: (m, u, y, d, rows, n = 10, ku = 1, kd = 1) => { const [x, z] = at(u, d); turn(m, x, Y + y, z, rows, n, face[1] === "z" ? ku : kd, face[1] === "z" ? kd : ku); }, o: (m, u, y, d, r, ky, n) => { const [x, z] = at(u, d); ball(m, x, Y + y, z, r, ky, n); }, r: (m, u0, u1, y, d, r, n) => { const [a, b] = at(u0, d), [c, e] = at(u1, d); face[1] === "z" ? rod(m, "x", Math.min(a, c), Math.max(a, c), Y + y, b, r, n) : rod(m, "z", Math.min(b, e), Math.max(b, e), a, Y + y, r, n); } };
+  };
+  const plantAt = (x, y, z, h, s = 1) => {
+    turn(P.pot, x, y, z, [[0.12 * s, 0], [0.17 * s, 0.26 * s], [0.185 * s, 0.26 * s], [0.185 * s, 0.31 * s], [0.15 * s, 0.31 * s]], 10);
+    cyl("#3b2a1e", x, y + 0.27 * s, y + 0.29 * s, z, 0.16 * s, 0.16 * s, 10);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4, r = (0.16 + i % 3 * 0.07) * s, ht = h * (0.62 + i % 4 * 0.12), c = Math.cos(a), q = Math.sin(a), w2 = 0.055 * s, by = y + 0.28 * s, m = [x + c * Math.min(r, 0.17), y + ht, z + q * Math.min(r, 0.17)], far = Math.min(r * 2, 0.27 / Math.max(Math.abs(c), Math.abs(q))), t2 = [x + c * far, y + ht - 0.1 * s, z + q * far], col3 = i % 2 ? P.leaf : P.leafD;
+      const l2 = [m[0] - q * w2 * 1.6, m[1] - 0.02, m[2] + c * w2 * 1.6], r2 = [m[0] + q * w2 * 1.6, m[1] - 0.02, m[2] - c * w2 * 1.6], b2 = [x + c * 0.03, by, z + q * 0.03];
+      quad(col3, b2, l2, t2, r2);
+      quad(col3, b2, r2, t2, l2);
+    }
+  };
+  const lampAt = (x, y, z, s = 1) => {
+    turn(P.brass, x, y, z, [[0.06 * s, 0], [0.06 * s, 0.015], [0.018 * s, 0.03], [0.045 * s, 0.09 * s], [0.018 * s, 0.17 * s], [0.012 * s, 0.22 * s]], 9);
+    turn(["#ffe9bf", "glow"], x, y + 0.18 * s, z, [[0.12 * s, 0], [0.075 * s, 0.17 * s], [0, 0.17 * s]], 12);
+  };
+  const legs = (m, p, h, r = 0.022, ins = 0.05) => {
+    for (const x of [p.x0 + ins, p.x1 - ins]) for (const z of [p.z0 + ins, p.z1 - ins]) cyl(m, x, p.y0, p.y0 + h, z, r * 0.7, r, 6, false);
+  };
+  const art = (F, u0, u1, y0, y1, i) => {
+    /* a framed print: hills and a sun */
+    const A = [["#3d6f8c", "#e9dcc0", "#f2c14e"], ["#b5643c", "#f0dfc2", "#c0453a"], ["#6b8c5c", "#dfe6d4", "#efc75e"], ["#7a5a7c", "#ecd9dc", "#f0a35a"]][i % 4], w2 = u1 - u0, h = y1 - y0;
+    F.b(P.walnut, u0, u1, y0, y1, 0, 0.026);
+    F.b("#fbf8f0", u0 + 0.03, u1 - 0.03, y0 + 0.03, y1 - 0.03, 0.026, 0.0275);
+    F.b(A[1], u0 + 0.07, u1 - 0.07, y0 + 0.07, y1 - 0.07, 0.0275, 0.029);
+    F.b(A[0], u0 + 0.07, u1 - 0.07, y0 + 0.07, y0 + h * 0.4, 0.029, 0.0305);
+    F.b(A[2], u0 + w2 * 0.62, u0 + w2 * 0.76, y0 + h * 0.58, y0 + h * 0.58 + w2 * 0.14 * (h > w2 ? 1 : 0.9), 0.029, 0.0305);
+  };
+  const tvBox = (F, u0, u1, y0, y1, d0, d1) => {
+    F.b(P.ink, u0, u1, y0, y1, d0, d1);
+    F.b("#0b0d13", u0 + 0.02, u1 - 0.02, y0 + 0.03, y1 - 0.02, d1, d1 + 2e-3);
+  };
+  const towelOn = (F, u0, u1, y0, y1, d, c) => {
+    F.s(c, u0, u1, y0, y1, d - 0.02, d + 0.025, 0.02);
+    F.b(P.cream, u0 + 0.01, u1 - 0.01, y0 + 0.06, y0 + 0.1, d + 0.024, d + 0.027);
+  };
+  const pic2 = L.props.filter((p) => p.k === "pic");
+  let nArt = 0;
+  for (const p of L.props) {
+    const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, h = y1 - y0;
+    B.S.base = up && y0 > up - 0.3 ? up : fy;
+    B.S.where = B.S.base === fy ? "dn" : "up";
+    if (p.k === "plush") {
+      /* the toy case: cupboard at the bottom, four lit shelves, a header board for the sign (the plushies and sign are drawn live) */
+      const F = fr(p, p.face < 0 ? "-z" : "+z"), W3 = F.W, D5 = F.D;
+      F.b(P.white, 0, W3, 0, 0.4, 0, D5);
+      F.b("#ffd3e2", 0, W3, 0.4, h, 0, 0.02);
+      for (const u of [0, W3 - 0.03]) F.b(P.white, u, u + 0.03, 0.4, h, 0, D5);
+      F.b(P.white, 0, W3, h - 0.02, h + 0.02, 0, D5);
+      for (let r = 0; r < 4; r++) {
+        if (r) F.b(P.white, 0.03, W3 - 0.03, 0.4 + r * 0.38, 0.42 + r * 0.38, 0, D5);
+        F.b(["#fff0cf", "glow"], 0.04, W3 - 0.04, 0.768 + r * 0.38, 0.778 + r * 0.38, 0.03, 0.05);
+      }
+      F.b(P.white, 0, W3, h + 0.02, h + 0.25, D5 - 0.06, D5 - 0.02);
+      for (let i = 0; i < 4; i++) {
+        F.b("#fbe7ee", W3 * i / 4 + 0.03, W3 * (i + 1) / 4 - 0.03, 0.05, 0.36, D5, D5 + 0.01);
+        F.o(P.brass, W3 * (i + (i % 2 ? 0.14 : 0.86)) / 4, 0.24, D5 + 0.02, 0.014, 1, 5);
+      }
+    } else if (p.k === "bed") {
+      const F = fr(p, p.head === "side" ? "-x" : p.head === "front" ? "-z" : "+z"), W3 = F.W, D5 = F.D, m = own;
+      for (const u of [0.07, W3 - 0.07]) for (const d of [0.1, D5 - 0.08]) F.c(P.walnut, u, 0, 0.14, d, 0.025, 0.035, 6, false);
+      F.s(P.oakD, 0, W3, 0.12, 0.31, 0.02, D5, 0.03);
+      F.s("#f3f0e8", 0.03, W3 - 0.03, 0.29, 0.51, 0.06, D5 - 0.03, 0.07);
+      F.s(m, 0.005, W3 - 5e-3, 0.24, 0.58, 0.62, D5 - 5e-3, 0.07);
+      F.s(P.linen, 0, W3, 0.4, 0.595, 0.52, 0.78, 0.05);
+      F.s(P.cush, 0.01, W3 - 0.01, 0.25, 0.605, D5 - 0.62, D5 - 0.24, 0.05);
+      for (const e of W3 > 1.3 ? [0.26, 0.74] : [0.5]) {
+        F.s("#fdfcf8", W3 * e - 0.33, W3 * e + 0.33, 0.49, 0.67, 0.1, 0.5, 0.08);
+        F.s(P.cush, W3 * e - 0.2, W3 * e + 0.2, 0.52, 0.8, 0.4, 0.52, 0.06);
+      }
+      F.s(P.cream, 0, W3, 0.1, 1.12, 0, 0.09, 0.04);
+      for (let i = 1; i < 5; i++) F.b("#d8cdb8", W3 * i / 5 - 4e-3, W3 * i / 5 + 4e-3, 0.6, 1.08, 0.088, 0.092);
+      if (!pic2.some((q) => p.head === "front" && Math.abs((q.x0 + q.x1) / 2 - mx) < 0.6 && Math.abs(q.y0 - y0 - 1.5) < 0.6)) art(F, W3 / 2 - 0.45, W3 / 2 + 0.45, 1.25, 1.85, nArt++);
+    } else if (p.k === "stand") {
+      const F = fr(p, p.x1 > x1 - wt - 0.02 ? "-x" : b0 < z0 + 1 ? "+z" : "-z");
+      F.s(P.oak, 0, F.W, 0.14, h, 0, F.D, 0.02);
+      for (const u of [0.05, F.W - 0.05]) for (const d of [0.05, F.D - 0.05]) F.c(P.oakD, u, 0, 0.15, d, 0.014, 0.02, 6, false);
+      for (const y of [0.18, 0.36]) F.b("#bd9063", 0.03, F.W - 0.03, y, y + 0.15, F.D, F.D + 0.012), F.o(P.brass, F.W / 2, y + 0.075, F.D + 0.022, 0.014, 1, 5);
+      lampAt(mx, y1, mz, 1.05);
+      F.b("#c25b4a", F.W - 0.16, F.W - 0.03, h, h + 0.025, F.D - 0.2, F.D - 0.03);
+    } else if (p.k === "closet") {
+      /* a sliding-door wardrobe: a mirror door shut, the other half open on the clothes */
+      const F = fr(p, "+x"), W3 = F.W, D5 = F.D, md = W3 / 2;
+      F.b(P.oak, 0, W3, 0, 0.09, 0, D5);
+      F.b(P.white, 0, 0.04, 0.09, h, 0, D5);
+      F.b(P.white, W3 - 0.04, W3, 0.09, h, 0, D5);
+      F.b(P.white, 0, W3, h - 0.06, h + 0.04, 0, D5 + 0.02);
+      F.b("#e3ddd0", 0.04, W3 - 0.04, 0.09, h - 0.06, 0, 0.02);
+      F.b(P.white, md - 0.02, md + 0.02, 0.09, h - 0.06, 0.02, D5 - 0.05);
+      F.b(P.trim, 0.03, md + 0.03, 0.09, h - 0.06, D5 - 0.03, D5 + 5e-3);
+      F.b(P.glassy, 0.09, md - 0.03, 0.17, h - 0.14, D5 + 5e-3, D5 + 8e-3);
+      F.b("#eef5f7", 0.16, 0.2, 0.3, h - 0.5, D5 + 8e-3, D5 + 9e-3);
+      F.r(P.chrome, md + 0.02, W3 - 0.04, h - 0.32, D5 / 2, 0.014, 6);
+      ["#b3473f", "#2f5d8c", "#e8e2d0", "#4f7a55", "#2a2c33", "#d29a4a"].forEach((c, i) => {
+        const u = md + 0.08 + i * (md - 0.16) / 5.4, len = [0.85, 0.7, 0.95, 0.75, 1, 0.65][i];
+        F.s(c, u, u + 0.075, h - 0.38 - len, h - 0.37, 0.1, D5 - 0.08, 0.03);
+      });
+      F.b(P.oak, md + 0.02, W3 - 0.04, 0.42, 0.45, 0.02, D5 - 0.06);
+      for (const [i, c] of ["#f3f1ec", "#2a2c33", "#b3473f"].entries()) F.s(c, md + 0.1 + i * 0.2, md + 0.2 + i * 0.2, 0.09, 0.18, D5 - 0.36, D5 - 0.08, 0.03);
+      for (const [i, c] of ["#d9c7a8", "#8fa3a6"].entries()) F.s(c, md + 0.08 + i * 0.32, md + 0.34 + i * 0.32, 0.45, 0.6, 0.14, D5 - 0.1, 0.02);
+    } else if (p.k === "shelf") {
+      const F = fr(p, p.along === "x" ? p.face < 0 ? "-z" : "+z" : p.face < 0 ? "-x" : "+x"), W3 = F.W, D5 = F.D, n = 5, sh = (h - 0.1) / n, r = mulberry(Math.round((a0 + b0) * 7));
+      F.b("#8a6240", 0, W3, 0.06, h, 0, 0.02);
+      for (const u of [0, W3 - 0.03]) F.b(P.oak, u, u + 0.03, 0, h, 0, D5);
+      for (let i = 0; i <= n; i++) F.b(P.oak, 0.03, W3 - 0.03, 0.06 + i * sh, 0.085 + i * sh, 0, D5 - 5e-3);
+      F.b(P.oak, -0.015, W3 + 0.015, h, h + 0.03, 0, D5 + 0.015);
+      for (let i = 0; i < n; i++) {
+        const yb = 0.085 + i * sh;
+        let u = 0.05;
+        const stop = i % 2 ? W3 * 0.62 : W3 - 0.06;
+        while (u < stop - 0.05) {
+          const w2 = 0.028 + r() * 0.03, hb = sh * (0.55 + r() * 0.3);
+          F.b(BOOKS[r() * BOOKS.length | 0], u, u + w2, yb, yb + hb, 0.05, D5 - 0.06 - r() * 0.04, "y");
+          u += w2 + 3e-3;
+        }
+        if (i % 2) {
+          const u2 = (stop + W3) / 2 - 0.02;
+          i === 1 ? F.t("#d9a679", u2, yb, D5 / 2, [[0.05, 0], [0.085, 0.09], [0.04, 0.17], [0.05, 0.2]], 10) : (F.t(P.pot, u2, yb, D5 / 2, [[0.045, 0], [0.065, 0.1], [0, 0.1]], 8), F.o(P.leaf, u2, yb + 0.16, D5 / 2, 0.085, 0.9, 7));
+        }
+      }
+    } else if (p.k === "plant") plantAt(mx, y0, mz, h, 1.05);
+    else if (p.k === "tub") {
+      /* a real basin: rounded skirt, a rim you can see into, taps, shower head, rail and a gathered curtain */
+      const upT = p.bot != null, F = fr(p, upT ? "-z" : "+z"), W3 = F.W, D5 = F.D, uu = (x) => upT ? a1 - x : x - a0, r0 = 0.07;
+      F.b("#e9eef0", 0.01, W3 - 0.01, 0, h - 0.04, 0.01, D5 - 0.015, "Y");
+      F.s(P.white, 0, W3, h - 0.07, h, 0, r0, 0.025);
+      F.s(P.white, 0, W3, h - 0.07, h, D5 - r0, D5 + 0.005, 0.025);
+      F.s(P.white, 0, r0, h - 0.07, h, 0, D5, 0.025);
+      F.s(P.white, W3 - r0, W3, h - 0.07, h, 0, D5, 0.025);
+      {
+        /* the inside: sloping sides down to the water */
+        const Q = (u, y, d) => { const [x, z] = F.at(u, d); return [x, y0 + y, z]; }, O = [[r0, r0], [W3 - r0, r0], [W3 - r0, D5 - r0], [r0, D5 - r0]], I5 = [[r0 + 0.16, r0 + 0.09], [W3 - r0 - 0.16, r0 + 0.09], [W3 - r0 - 0.16, D5 - r0 - 0.09], [r0 + 0.16, D5 - r0 - 0.09]];
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          quad("#f1f4f5", Q(O[i][0], h - 0.02, O[i][1]), Q(I5[i][0], 0.2, I5[i][1]), Q(I5[j][0], 0.2, I5[j][1]), Q(O[j][0], h - 0.02, O[j][1]));
+        }
+        const w5 = I5.map(([u, d]) => Q(u, 0.2, d));
+        quad("#dfe8ea", w5[3], w5[2], w5[1], w5[0]);
+      }
+      /* tiled wall round the tub */
+      const T1 = (B.S.base === fy && up ? up - 0.23 : H3) - B.S.base - 0.1;
+      {
+        const Q = (u, y, d) => { const [x, z] = F.at(u, d); return [x, y0 + y, z]; };
+        quad(["#cfe3e2", "tile"], Q(0, h, 0.012), Q(W3, h, 0.012), Q(W3, T1, 0.012), Q(0, T1, 0.012), [[0, h], [W3, h], [W3, T1], [0, T1]].map((q) => [q[0] / 0.8, q[1] / 0.8]));
+      }
+      const hu = uu(a0 + 0.32), eu = upT ? 1 : -1;
+      F.c(P.chrome, hu, 1, 1.86, 0.05, 0.012, 0.012, 6, false);
+      F.b(P.chrome, hu - 0.012, hu + 0.012, 1.84, 1.865, 0.04, 0.16);
+      F.t(P.chrome, hu, 1.7, 0.15, [[0, 0], [0.075, 0], [0.07, 0.02], [0.018, 0.05], [0.012, 0.15]], 12);
+      F.s(P.chrome, hu - 0.13, hu + 0.13, 0.92, 0.98, 0.012, 0.06, 0.02);
+      for (const e of [-0.1, 0.1]) F.t(P.chrome, hu + e, 0.97, 0.04, [[0.02, 0], [0.024, 0.04], [0, 0.04]], 8);
+      F.s(P.chrome, hu - 0.025, hu + 0.025, h + 0.08, h + 0.12, 0.012, 0.15, 0.015);
+      F.r(P.chrome, 0, W3, 2, D5 + 0.01, 0.013, 7);
+      for (let i = 0, n = 10, cu = uu(a1 - 0.02), w5 = 0.05; i < n; i++) {
+        const da = i % 2 ? 0.045 : 0, db = i % 2 ? 0 : 0.045, ua = cu + eu * i * w5, ub = cu + eu * (i + 1) * w5, Q = (u, y, d) => { const [x, z] = F.at(u, D5 + d); return [x, y0 + y, z]; }, c = i % 4 < 2 ? "#eaf1f2" : "#a9c9c8", V3 = [Q(ua, 0.16, da), Q(ub, 0.16, db), Q(ub, 1.98, db), Q(ua, 1.98, da)];
+        quad(c, ...V3);
+        quad(c, V3[1], V3[0], V3[3], V3[2]);
+      }
+      for (const [i, c] of ["#e4b04a", "#7fb8c9", "#e59aa8"].entries()) F.t(c, uu(a1 - 0.62) - eu * i * -0.1, h, 0.036, [[0.026, 0], [0.026, 0.11], [0.012, 0.13], [0.012, 0.155], [0, 0.155]], 7);
+      F.s("#7fb0ae", uu(a0 + 0.25), uu(a0 + 1.05), 0.012, 0.035, D5 + 0.1, D5 + 0.58, 0.011);
     } else if (p.k === "toilet") {
-      B2(white, a0 + 0.05, a1 - 0.05, y0, y0 + 0.4, b0 + 0.1, b1);
-      B2(white, a0, a1, y0 + 0.4, y1, b0 + 0.05, b1);
-      B2(white, a0, a1, y0 + 0.4, y0 + 0.95, b0, b0 + 0.15);
+      const F = fr(p, "+z"), W3 = F.W, D5 = F.D, c = W3 / 2;
+      F.t(P.white, c, 0, D5 - 0.27, [[0.12, 0], [0.11, 0.05], [0.12, 0.17], [0.185, 0.34], [0.2, 0.39], [0.19, 0.4], [0.14, 0.4], [0.09, 0.27], [0, 0.25]], 16, 0.95, 1.24);
+      F.s(P.white, c - 0.1, c + 0.1, 0, 0.36, 0.05, D5 - 0.25, 0.04);
+      F.t("#fbfbf8", c, 0.4, D5 - 0.27, [[0.205, 0], [0.21, 0.018], [0.195, 0.03], [0.14, 0.03], [0.135, 0]], 16, 0.95, 1.24);
+      F.s(P.white, c - 0.22, c + 0.22, 0.38, 0.8, 0, 0.18, 0.04);
+      F.s("#fbfbf8", c - 0.235, c + 0.235, 0.8, 0.84, 0, 0.195, 0.018);
+      F.c(P.chrome, c, 0.84, 0.852, 0.1, 0.025, 0.025, 8);
+      /* the lid, up against the tank */
+      F.s("#fbfbf8", c - 0.18, c + 0.18, 0.42, 0.82, 0.185, 0.215, 0.014);
+      F.r(P.chrome, W3 + 0.02, W3 + 0.2, 0.72, 0.05, 0.01, 6);
+      F.r("#fdfcf8", W3 + 0.05, W3 + 0.16, 0.72, 0.06, 0.052, 10);
+      F.c("#5e8f8b", -0.08, 0.012, 0.16, 0.08, 0.04, 0.05, 8);
+      F.c(P.white, -0.08, 0.16, 0.42, 0.08, 0.009, 0.009, 5);
     } else if (p.k === "sink") {
-      B2(white, a0, a1, y0, y1, b0, b1);
-      B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.25 }), mx - 0.03, mx + 0.03, y1, y1 + 0.2, mz - 0.03, mz + 0.03, false);
-      B2(M2("#bfe0ef", { roughness: 0.05, metalness: 0.6 }), a0, a1, y1 + 0.35, y1 + 1.05, mz - 0.01, mz + 0.01, false);
+      /* a small vanity with a round basin, and the mirror flat on the wall behind it */
+      const F = fr(p, p.face > 0 ? "+x" : "-x"), W3 = F.W, D5 = F.D, c = W3 / 2, m = sinkMirror(p), wood5 = big ? P.oak : P.base;
+      F.b(P.dark, 0.03, W3 - 0.03, 0, 0.08, 0, D5 - 0.06);
+      F.s(wood5, 0, W3, 0.07, h - 0.07, 0, D5 - 0.02, 0.012);
+      for (const e of [0, 1]) {
+        F.b(big ? "#b98b5e" : "#7f998a", c * e + 0.025, c * (e + 1) - 0.025, 0.12, h - 0.12, D5 - 0.02, D5 - 6e-3);
+        F.b(P.brass, c + (e ? 0.045 : -0.06), c + (e ? 0.06 : -0.045), h - 0.38, h - 0.22, D5 - 6e-3, D5 + 0.016);
+      }
+      F.s(P.stone, -0.02, W3 + 0.02, h - 0.07, h - 0.03, 0, D5 + 0.015, 0.012);
+      F.b(P.stone, -0.02, W3 + 0.02, h - 0.03, h + 0.07, 0, 0.018);
+      F.t(P.white, c, h - 0.03, D5 * 0.56, [[0.1, 0], [0.155, 0.055], [0.19, 0.11], [0.18, 0.118], [0.165, 0.11], [0.12, 0.045], [0, 0.028]], 18, 1.12, 0.88);
+      F.c(P.chrome, c, h - 0.029, h - 1e-3, D5 * 0.56, 0.02, 0.02, 8);
+      F.c(P.chrome, c, h - 0.03, h + 0.2, 0.06, 0.016, 0.014, 8);
+      F.b(P.chrome, c - 0.013, c + 0.013, h + 0.185, h + 0.21, 0.05, D5 * 0.44);
+      F.c(P.chrome, c, h + 0.15, h + 0.19, D5 * 0.42, 0.012, 0.012, 7);
+      for (const e of [-0.1, 0.1]) F.t(P.chrome, c + e, h - 0.03, 0.06, [[0.02, 0], [0.014, 0.03], [0.026, 0.05], [0, 0.06]], 8);
+      F.t("#8fc1b5", W3 - 0.07, h - 0.03, 0.1, [[0.032, 0], [0.032, 0.1], [0.01, 0.12], [0.01, 0.15], [0, 0.15]], 9);
+      F.t("#f2ede2", 0.075, h - 0.03, 0.1, [[0.03, 0], [0.034, 0.09], [0.028, 0.09]], 9);
+      F.b("#4a90c2", 0.07, 0.08, h - 0.01, h + 0.14, 0.095, 0.105);
+      const yc = m.y - y0, hw = m.w / 2, hh = m.h / 2, fw = 0.035;
+      for (const [u0, u1, v0, v1] of [[c - hw - fw, c + hw + fw, yc + hh, yc + hh + fw], [c - hw - fw, c + hw + fw, yc - hh - fw, yc - hh], [c - hw - fw, c - hw, yc - hh, yc + hh], [c + hw, c + hw + fw, yc - hh, yc + hh]]) F.b(P.brass, u0, u1, v0, v1, 0, 0.045);
+      F.b(P.glassy, c - hw, c + hw, yc - hh, yc + hh, 0, 0.032);
+      F.b(P.brass, c - 0.2, c + 0.2, yc + hh + 0.09, yc + hh + 0.12, 0, 0.08);
+      for (const e of [-0.14, 0, 0.14]) F.o(["#fff3d2", "glow"], c + e, yc + hh + 0.15, 0.08, 0.04, 1, 8);
+    } else if (p.k === "bathcab") {
+      const F = fr(p, "+x"), W3 = F.W, D5 = F.D;
+      F.b(P.dark, 0.03, W3 - 0.03, 0, 0.08, 0, D5 - 0.05);
+      F.s(big ? P.oak : P.base, 0, W3, 0.07, h - 0.04, 0, D5, 0.012);
+      F.s(P.stone, -0.02, W3 + 0.02, h - 0.04, h, 0, D5 + 0.02, 0.012);
+      for (const e of [0, 1]) {
+        F.b("#b98b5e", W3 / 2 * e + 0.03, W3 / 2 * (e + 1) - 0.03, 0.12, h - 0.09, D5, D5 + 0.014);
+        F.b(P.brass, W3 / 2 + (e ? 0.05 : -0.065), W3 / 2 + (e ? 0.065 : -0.05), h - 0.36, h - 0.2, D5 + 0.014, D5 + 0.036);
+      }
+      for (const [i, c] of ["#f7f3ea", "#8fb7b4", "#f7f3ea"].entries()) F.s(c, W3 - 0.4, W3 - 0.1, h + i * 0.065, h + 0.06 + i * 0.065, 0.06, D5 - 0.06, 0.028);
+      F.t("#7fb8d9", 0.2, h, D5 / 2, [[0.035, 0], [0.035, 0.15], [0.012, 0.17], [0.012, 0.2], [0, 0.2]], 9);
+      F.t("#e8a7b8", 0.32, h, D5 / 2, [[0.03, 0], [0.03, 0.11], [0.02, 0.13], [0, 0.13]], 9);
     } else if (p.k === "counter") {
-      B2(cab, a0, a1, y0, y1 - 0.05, b0, b1);
-      B2(counterTop, a0 - 0.02, a1 + 0.02, y1 - 0.05, y1, b0, b1 + 0.02);
-      const ax = p.along === "x", at = (t2) => ax ? [a0 + (a1 - a0) * t2, mz] : [mx, b0 + (b1 - b0) * t2];
-      {
-        const [sx, sz] = at(p.stove);
-        B2(dark, sx - 0.32, sx + 0.32, y1, y1 + 0.02, sz - 0.28, sz + 0.28, false);
+      const ax = p.along === "x", F = fr(p, ax ? "+z" : "+x"), W3 = F.W, D5 = F.D, fu = (t2) => ax ? W3 * t2 : W3 * (1 - t2), su = fu(p.stove), ku = fu(p.sinkAt), n = Math.max(3, Math.round(W3 / 0.55)), cw = W3 / n;
+      F.b(P.dark, 0, W3, 0, 0.09, 0, D5 - 0.07);
+      F.b(P.base, 0, W3, 0.09, h - 0.05, 0, D5);
+      F.s(P.top, -0.02, W3 + 0.02, h - 0.045, h, 0, D5 + 0.03, 0.012);
+      for (let i = 0; i < n; i++) {
+        const u0 = i * cw, um = u0 + cw / 2;
+        if (Math.abs(um - su) < 0.3 + cw / 2 - 0.12) continue;
+        F.b(big ? "#4b6a6c" : "#7d998a", u0 + 0.018, u0 + cw - 0.018, 0.12, h - 0.25, D5, D5 + 0.016);
+        F.b(big ? "#43605f" : "#718c7d", u0 + 0.075, u0 + cw - 0.075, 0.18, h - 0.31, D5 + 0.016, D5 + 0.018);
+        F.b(big ? "#4b6a6c" : "#7d998a", u0 + 0.018, u0 + cw - 0.018, h - 0.225, h - 0.065, D5, D5 + 0.016);
+        F.b(P.brass, um - 0.07, um + 0.07, h - 0.15, h - 0.138, D5 + 0.016, D5 + 0.04);
+        F.b(P.brass, u0 + cw - 0.075, u0 + cw - 0.063, h - 0.44, h - 0.3, D5 + 0.018, D5 + 0.04);
       }
-      {
-        const [sx, sz] = at(p.sinkAt);
-        B2(M2("#a7adb3", { metalness: 0.8, roughness: 0.3 }), sx - 0.3, sx + 0.3, y1 - 0.01, y1 + 5e-3, sz - 0.22, sz + 0.22, false);
+      /* oven, hob and hood */
+      F.s("#c4c8cc", su - 0.3, su + 0.3, 0.09, h - 0.03, D5 - 0.1, D5 + 0.03, 0.015);
+      F.b(P.ink, su - 0.24, su + 0.24, 0.22, h - 0.27, D5 + 0.03, D5 + 0.034);
+      F.r(P.chrome, su - 0.24, su + 0.24, h - 0.2, D5 + 0.065, 0.011, 6);
+      for (let i = 0; i < 4; i++) F.o(P.dark, su - 0.21 + i * 0.14, h - 0.105, D5 + 0.035, 0.02, 1, 6);
+      F.b(P.ink, su - 0.3, su + 0.3, h, h + 0.012, 0.05, D5 - 0.03);
+      for (const [a, d] of [[-0.14, 0.18], [0.14, 0.18], [-0.14, 0.45], [0.14, 0.45]]) F.t("#4c4f56", su + a, h + 0.012, d * D5 / 0.65, [[0.085, 0], [0.085, 6e-3], [0.05, 8e-3], [0, 6e-3]], 12);
+      F.t("#b9483c", su + 0.14, h + 0.02, 0.18 * D5 / 0.65, [[0.075, 0], [0.095, 0.03], [0.095, 0.11], [0.06, 0.14], [0.012, 0.145], [0.018, 0.17], [0, 0.17]], 12);
+      F.b("#c4c8cc", su - 0.3, su + 0.3, 1.58, 1.66, 0, 0.45);
+      F.b("#cfd3d6", su - 0.14, su + 0.14, 1.66, 2.5, 0, 0.24);
+      /* splashback, wall cupboards either side of the window and the hood */
+      const gaps = [[su - 0.33, su + 0.33]];
+      for (const w2 of wins) if (w2.open && w2.alongX === ax && Math.abs(w2.floor - y0) < 0.5 && (ax ? w2.s === "b" : w2.s === "l")) {
+        const c = ax ? w2.u - a0 : b1 - w2.u;
+        gaps.push([c - w2.hw - 0.13, c + w2.hw + 0.13]);
       }
-      if (ax) B2(cab, a0, a1, y0 + 1.5, y0 + 2.2, b0, b0 + 0.35);
-      else B2(cab, a0, a0 + 0.35, y0 + 1.5, y0 + 2.2, b0, b1);
-    } else if (p.k === "fridge") {
-      B2(white, a0, a1, y0, y1, b0, b1);
-    } else if (p.k === "island") {
-      B2(cab, a0, a1, y0, y1 - 0.05, b0, b1);
-      B2(counterTop, a0 - 0.1, a1 + 0.1, y1 - 0.05, y1, b0 - 0.1, b1 + 0.1);
-    } else if (p.k === "table") {
-      B2(wood, a0, a1, y1 - 0.05, y1, b0, b1);
-      for (const [u, v] of [[a0 + 0.05, b0 + 0.05], [a1 - 0.1, b0 + 0.05], [a0 + 0.05, b1 - 0.1], [a1 - 0.1, b1 - 0.1]]) B2(wood, u, u + 0.05, y0, y1 - 0.05, v, v + 0.05);
-    } else if (p.k === "chair") {
-      B2(wood, a0, a1, y0 + 0.42, y0 + 0.47, b0, b1);
-      if (p.back === "front") B2(wood, a0, a1, y0 + 0.47, y1, b1 - 0.05, b1);
-      else B2(wood, a0, a1, y0 + 0.47, y1, b0, b0 + 0.05);
-      for (const [u, v] of [[a0, b0], [a1 - 0.04, b0], [a0, b1 - 0.04], [a1 - 0.04, b1 - 0.04]]) B2(wood, u, u + 0.04, y0, y0 + 0.42, v, v + 0.04, false);
-    } else if (p.k === "sofa") {
-      if (p.face === "x") {
-        B2(fabric, a0, a1, y0, y0 + 0.45, b0, b1);
-        B2(fabric, a0, a0 + 0.25, y0, y1, b0, b1);
-        B2(fabric, a0, a1, y0, y0 + 0.65, b0, b0 + 0.2);
-        B2(fabric, a0, a1, y0, y0 + 0.65, b1 - 0.2, b1);
-      } else {
-        B2(fabric, a0, a1, y0, y0 + 0.45, b0, b1);
-        B2(fabric, a0, a1, y0, y1, b0, b0 + 0.25);
-        B2(fabric, a0, a0 + 0.2, y0, y0 + 0.65, b0, b1);
-        B2(fabric, a1 - 0.2, a1, y0, y0 + 0.65, b0, b1);
-      }
-    } else if (p.k === "coffee") B2(wood, a0, a1, y0, y1, b0, b1);
-    else if (p.k === "tv") {
-      if (y0 > fy + 0.5) B2(screen2, a0, a1, y0, y1, b0, b1);
-      else {
-        B2(dark, a0 + 0.1, a1 - 0.1, y0, y0 + 0.5, b0, b1);
-        B2(screen2, a0, a1, y0 + 0.74, y1 + 0.1, mz - 0.03, mz + 0.03);
-      }
-    } else if (p.k === "rug") {
-      const r = new THREE16.Mesh(S2.plane, p.tone ? rug2M : rugM);
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(mx, y0 + 0.012, mz);
-      r.scale.set(a1 - a0, b1 - b0, 1);
-      g.add(r);
-    } else if (p.k === "lamp") {
-      B2(dark, mx - 0.03, mx + 0.03, y0, y1 - 0.3, mz - 0.03, mz + 0.03, false);
-      B2(S2.lamp, mx - 0.15, mx + 0.15, y1 - 0.3, y1, mz - 0.15, mz + 0.15, false);
-    } else if (p.k === "armchair") {
-      const arm = M2("#7a4a3a", { roughness: 0.95 });
-      if (p.face === "x") {
-        B2(arm, a0, a1, y0 + 0.12, y0 + 0.45, b0, b1);
-        B2(arm, a0, a0 + 0.2, y0 + 0.12, y1, b0, b1);
-        B2(arm, a0, a1, y0 + 0.12, y0 + 0.65, b0, b0 + 0.14);
-        B2(arm, a0, a1, y0 + 0.12, y0 + 0.65, b1 - 0.14, b1);
-        B2(fabric, a0 + 0.2, a1 - 0.05, y0 + 0.45, y0 + 0.52, b0 + 0.14, b1 - 0.14, false);
-      } else {
-        B2(arm, a0, a1, y0 + 0.12, y0 + 0.45, b0, b1);
-        B2(arm, a0, a1, y0 + 0.12, y1, b1 - 0.2, b1);
-        B2(arm, a0, a0 + 0.14, y0 + 0.12, y0 + 0.65, b0, b1);
-        B2(arm, a1 - 0.14, a1, y0 + 0.12, y0 + 0.65, b0, b1);
-        B2(fabric, a0 + 0.14, a1 - 0.14, y0 + 0.45, y0 + 0.52, b0 + 0.05, b1 - 0.2, false);
-      }
-      for (const [u, v] of [[a0 + 0.04, b0 + 0.04], [a1 - 0.08, b0 + 0.04], [a0 + 0.04, b1 - 0.08], [a1 - 0.08, b1 - 0.08]]) B2(dark, u, u + 0.04, y0, y0 + 0.12, v, v + 0.04, false);
-    } else if (p.k === "btv") {
-      /* flat TV: frame and screen (the picture itself is laid over the screen when it's on) */
-      const fr = M2("#15171c", { roughness: 0.35, metalness: 0.3 });
-      B2(fr, a0, a1, y0, y1, b0, b1, false);
-      if (p.axis === "x") {
-        const fx = p.face > 0 ? a1 : a0;
-        B2(screen2, p.face > 0 ? fx : fx - 2e-3, p.face > 0 ? fx + 2e-3 : fx, y0 + 0.03, y1 - 0.03, b0 + 0.03, b1 - 0.03, false);
-      } else {
-        const fz = p.face > 0 ? b1 : b0;
-        B2(screen2, a0 + 0.03, a1 - 0.03, y0 + 0.03, y1 - 0.03, p.face > 0 ? fz : fz - 2e-3, p.face > 0 ? fz + 2e-3 : fz, false);
-      }
-      if (p.stand) {
-        B2(fr, mx - 0.04, mx + 0.04, y0 - 0.1, y0, mz - 0.02, mz + 0.02, false);
-        B2(fr, mx - 0.2, mx + 0.2, y0 - 0.12, y0 - 0.1, mz - 0.1, mz + 0.1, false);
-      }
-    } else if (p.k === "console") {
-      B2(wood, a0, a1, y1 - 0.05, y1, b0, b1);
-      B2(wood, a0, a1, y0 + 0.15, y0 + 0.19, b0 + 0.04, b1 - 0.04, false);
-      for (const v of [b0 + 0.02, b1 - 0.06]) for (const u of [a0 + 0.02, a1 - 0.06]) B2(wood, u, u + 0.04, y0, y1 - 0.05, v, v + 0.04, false);
-      /* a flat TV on the console, facing the armchair (the -x side) */
-      const tvM = M2("#1a1c22", { roughness: 0.35, metalness: 0.3 });
-      B2(tvM, a0 + 0.17, a0 + 0.33, y1, y1 + 0.02, mz - 0.14, mz + 0.14, false);
-      B2(tvM, a0 + 0.24, a0 + 0.27, y1 + 0.02, y1 + 0.14, mz - 0.03, mz + 0.03, false);
-      B2(screen2, a0 + 0.2, a0 + 0.245, y1 + 0.12, y1 + 0.66, b0 + 0.03, b1 - 0.03);
-    } else if (p.k === "pic") {
-      const fr2 = M2("#2b2420"), art2 = M2(p.col || "#3d6f8c", { roughness: 0.8 }), art22 = M2("#e9dcc0", { roughness: 0.8 }), o = p.face > 0 ? 1 : -1;
-      if (p.along === "z") {
-        const xa = o > 0 ? a0 : a1 - 0.03;
-        B2(fr2, Math.min(xa, xa + o * 0.03), Math.max(xa, xa + o * 0.03), y0, y1, b0, b1, false);
-        const xi = xa + o * 0.03;
-        B2(art22, Math.min(xi, xi + o * 5e-3), Math.max(xi, xi + o * 5e-3), y0 + 0.05, y1 - 0.05, b0 + 0.05, b1 - 0.05, false);
-        B2(art2, Math.min(xi, xi + o * 8e-3), Math.max(xi, xi + o * 8e-3), y0 + 0.08, (y0 + y1) / 2, b0 + 0.08, b1 - 0.08, false);
-        Sp(M2("#f2c14e"), xi + o * 0.01, y1 - 0.18, b1 - 0.18, 0.05, 1, false);
-      } else {
-        const za = o > 0 ? b0 : b1 - 0.03;
-        B2(fr2, a0, a1, y0, y1, Math.min(za, za + o * 0.03), Math.max(za, za + o * 0.03), false);
-        const zi = o > 0 ? za + 0.03 : za - 0.03;
-        B2(art22, a0 + 0.05, a1 - 0.05, y0 + 0.05, y1 - 0.05, Math.min(zi, zi + o * 5e-3), Math.max(zi, zi + o * 5e-3), false);
-        B2(art2, a0 + 0.08, a1 - 0.08, y0 + 0.08, (y0 + y1) / 2 + 0.05, Math.min(zi, zi + o * 8e-3), Math.max(zi, zi + o * 8e-3), false);
-        if (p.wide) B2(M2("#3e7d3a"), a0 + 0.08, (a0 + a1) / 2, y0 + 0.08, y0 + 0.3, Math.min(zi, zi + o * 0.01), Math.max(zi, zi + o * 0.01), false);
-      }
-    } else if (p.k === "desk") {
-      const d = p.face < 0 ? -1 : 1, bk = d < 0 ? b1 : b0, fr2 = d < 0 ? b0 : b1, Zr = (u, v) => [Math.min(bk + d * u, bk + d * v), Math.max(bk + d * u, bk + d * v)], ZB = (m, xa, xb, ya, yb, u, v, sh2) => {
-        const [za, zb] = Zr(u, v);
-        B2(m, xa, xb, ya, yb, za, zb, sh2);
+      const spl = (a, b, t2) => {
+        const Q = (u, y) => { const [x, z] = F.at(u, 0.01); return [x, y0 + y, z]; };
+        if (b - a > 0.01) quad([big ? "#d5e2e0" : "#f3ead8", "tile"], Q(a, h), Q(b, h), Q(b, t2), Q(a, t2), [[a, h], [b, h], [b, t2], [a, t2]].map((q) => [q[0] / 0.6, q[1] / 0.6]));
       };
-      B2(wood, a0, a1, y1 - 0.04, y1, b0, b1);
-      B2(wood, a0, a0 + 0.04, y0, y1 - 0.04, b0, b1);
-      B2(cab, a1 - 0.45, a1, y0, y1 - 0.04, b0, b1);
-      for (let i = 0; i < 3; i++) B2(dark, a1 - 0.3, a1 - 0.15, y0 + 0.15 + i * 0.22, y0 + 0.17 + i * 0.22, Math.min(fr2, fr2 + d * 0.015), Math.max(fr2, fr2 + d * 0.015), false);
-      const bez = M2("#23262d", { roughness: 0.4, metalness: 0.3 });
-      ZB(bez, mx - 0.12, mx + 0.12, y1, y1 + 0.015, 0.06, 0.24, false);
-      ZB(bez, mx - 0.03, mx + 0.03, y1, y1 + 0.16, 0.1, 0.14, false);
-      ZB(bez, mx - 0.335, mx + 0.335, y1 + 0.14, y1 + 0.575, 0.12, 0.165);
-      ZB(screen2, mx - 0.31, mx + 0.31, y1 + 0.165, y1 + 0.5525, 0.165, 0.168, false);
-      ZB(M2("#2b2f3a"), mx - 0.22, mx + 0.22, y1, y1 + 0.02, 0.32, 0.46, false);
-      ZB(M2("#2b2f3a"), mx + 0.3, mx + 0.36, y1, y1 + 0.03, 0.35, 0.45, false);
-      const [mz0, mz1] = Zr(0.3, 0.4);
-      Cy(M2("#c8253a"), a0 + 0.2, y1, y1 + 0.1, (mz0 + mz1) / 2, 0.04, 0.04, false);
+      {
+        /* the splashback dips under the window */
+        const g2 = gaps[1];
+        if (g2) spl(0, Math.max(0, g2[0] + 0.03), 1.5), spl(Math.max(0, g2[0] + 0.03), Math.min(W3, g2[1] - 0.03), 1.11), spl(Math.min(W3, g2[1] - 0.03), W3, 1.5);
+        else spl(0, W3, 1.5);
+      }
+      gaps.sort((a, b) => a[0] - b[0]);
+      let u = 0;
+      const upper = (a, b) => {
+        if (b - a < 0.22) return;
+        const k = Math.max(1, Math.round((b - a) / 0.5));
+        F.b(P.cab, a, b, 1.5, 2.25, 0, 0.33);
+        F.b(P.trim, a - 0.01, b + 0.01, 2.25, 2.31, 0, 0.36);
+        F.b(["#fff0cc", "glow"], a + 0.05, b - 0.05, 1.492, 1.5, 0.12, 0.16);
+        for (let i = 0; i < k; i++) {
+          const v0 = a + (b - a) * i / k, v1 = a + (b - a) * (i + 1) / k;
+          F.b("#f7f8f4", v0 + 0.015, v1 - 0.015, 1.52, 2.23, 0.33, 0.345);
+          F.b("#dfe3dd", v0 + 0.07, v1 - 0.07, 1.58, 2.17, 0.345, 0.347);
+          F.b(P.brass, i % 2 ? v0 + 0.03 : v1 - 0.042, i % 2 ? v0 + 0.042 : v1 - 0.03, 1.56, 1.7, 0.347, 0.368);
+        }
+      };
+      for (const [a, b] of gaps) {
+        upper(u, Math.min(a, W3));
+        u = Math.max(u, b);
+      }
+      upper(u, W3);
+      /* sink and tap */
+      F.b("#8f969c", ku - 0.27, ku + 0.27, h, h + 4e-3, 0.13, D5 - 0.09);
+      F.b("#5f666c", ku - 0.24, ku + 0.24, h + 4e-3, h + 6e-3, 0.16, D5 - 0.12);
+      F.c(P.chrome, ku, h, h + 0.3, 0.08, 0.016, 0.013, 8);
+      F.b(P.chrome, ku - 0.012, ku + 0.012, h + 0.29, h + 0.312, 0.07, 0.29);
+      F.c(P.chrome, ku, h + 0.23, h + 0.3, 0.28, 0.013, 0.013, 7);
+      F.t("#7fae5a", ku + 0.34, h, 0.12, [[0.03, 0], [0.03, 0.13], [0.01, 0.15], [0.01, 0.18], [0, 0.18]], 8);
+      /* microwave, kettle, board and knives, jars */
+      const mu = fu(0.12);
+      F.s("#d7dadc", mu - 0.25, mu + 0.25, h, h + 0.29, 0.05, 0.42, 0.015);
+      F.b(P.ink, mu - 0.21, mu + 0.1, h + 0.045, h + 0.245, 0.42, 0.424);
+      F.b(P.chrome, mu + 0.12, mu + 0.135, h + 0.05, h + 0.24, 0.42, 0.445);
+      const eu = fu(0.93);
+      F.t("#d6dadd", eu, h, 0.25, [[0.09, 0], [0.085, 0.06], [0.055, 0.19], [0.02, 0.21], [0.02, 0.235], [0, 0.235]], 12);
+      const ju = fu(0.27);
+      for (const [i, c] of ["#c98f6c", "#8fa3a6", "#e6d3a8"].entries()) F.t(c, ju - 0.1 + i * 0.105, h, 0.1, [[0.042, 0], [0.042, 0.1 + i * 0.025], [0.046, 0.1 + i * 0.025], [0.046, 0.125 + i * 0.025], [0, 0.125 + i * 0.025]], 9);
+    } else if (p.k === "fridge") {
+      const F = fr(p, Math.abs(b1 - z0) < Math.abs(a1 - x0) ? "+z" : "+x"), W3 = F.W, D5 = F.D, c = big ? "#c3c8cc" : "#e8efe9";
+      F.s(c, 0, W3, 0.03, h, 0, D5 - 0.05, 0.02);
+      F.s(c, 0.005, W3 - 5e-3, 0.05, h * 0.38 - 5e-3, D5 - 0.05, D5 + 0.01, 0.022);
+      for (const [a, b] of [[0.005, W3 / 2 - 4e-3], [W3 / 2 + 4e-3, W3 - 5e-3]]) F.s(c, a, b, h * 0.38 + 5e-3, h - 0.01, D5 - 0.05, D5 + 0.01, 0.022);
+      for (const e of [-0.05, 0.05]) F.s(P.steel, W3 / 2 + e - 0.011, W3 / 2 + e + 0.011, h * 0.48, h * 0.85, D5 + 0.01, D5 + 0.05, 0.01);
+      F.s(P.steel, W3 * 0.2, W3 * 0.8, h * 0.31, h * 0.31 + 0.022, D5 + 0.01, D5 + 0.05, 0.01);
+      F.b("#f2c84b", W3 * 0.16, W3 * 0.27, h * 0.75, h * 0.75 + 0.1, D5 + 0.01, D5 + 0.013);
+      F.b("#e58aa0", W3 * 0.22, W3 * 0.33, h * 0.66, h * 0.66 + 0.09, D5 + 0.011, D5 + 0.014);
+    } else if (p.k === "island") {
+      const F = fr(p, "+z"), W3 = F.W, D5 = F.D;
+      F.b(P.dark, 0.06, W3 - 0.06, 0, 0.09, 0.05, D5 - 0.05);
+      F.b(P.base, 0, W3, 0.09, h - 0.05, 0, D5);
+      F.s(P.top, -0.1, W3 + 0.1, h - 0.045, h, -0.1, D5 + 0.1, 0.015);
+      for (let i = 0; i < 4; i++) for (const [d0, d1] of [[D5, D5 + 0.014], [-0.014, 0]]) F.b("#4b6a6c", W3 * i / 4 + 0.03, W3 * (i + 1) / 4 - 0.03, 0.14, h - 0.1, d0, d1);
+      F.t("#d9a679", W3 / 2, h, D5 / 2, [[0.06, 0], [0.13, 0.03], [0.19, 0.09], [0.18, 0.09], [0.11, 0.035], [0, 0.025]], 16);
+      for (const [a, b, c] of [[0, 0, "#c8352f"], [0.08, 0.03, "#e9b93a"], [-0.07, 0.04, "#e98b2f"], [0.02, -0.08, "#7bb043"]]) F.o(c, W3 / 2 + a, h + 0.085, D5 / 2 + b, 0.045, 1, 8);
+      for (const k of [-0.7, 0, 0.7]) {
+        const [sx, sz] = F.at(W3 / 2 + k, D5 + 0.32);
+        cyl(P.oak, sx, y0 + 0.66, y0 + 0.71, sz, 0.17, 0.18, 14);
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + 0.78;
+          boxR(P.oakD, sx + Math.cos(a) * 0.13, y0 + 0.33, sz + Math.sin(a) * 0.13, 0.03, 0.66, 0.03, -a);
+        }
+        turn(P.brass, sx, y0 + 0.22, sz, [[0.15, 0], [0.16, 0.012], [0.15, 0.024]], 12);
+      }
+      const C2 = (up ? up - 0.23 : H3) - y0;
+      for (const k of [-0.6, 0.6]) {
+        F.c(P.dark, W3 / 2 + k, 1.98, C2, D5 / 2, 6e-3, 6e-3, 4, false);
+        F.t(big ? "#3f5a5c" : P.brass, W3 / 2 + k, 1.72, D5 / 2, [[0.16, 0], [0.13, 0.12], [0.04, 0.22], [0.025, 0.27], [0, 0.27]], 14);
+        F.t(["#ffedc4", "glow"], W3 / 2 + k, 1.7, D5 / 2, [[0, 0], [0.05, 0.02], [0.13, 0.025]], 12);
+      }
+    } else if (p.k === "table") {
+      soft(P.oak, a0, a1, y1 - 0.05, y1, b0, b1, 0.02);
+      box(P.oakD, a0 + 0.08, a1 - 0.08, y1 - 0.12, y1 - 0.05, b0 + 0.08, b1 - 0.08, "yY");
+      legs(P.oakD, p, h - 0.05, 0.036, 0.08);
+      const wide = a1 - a0 > b1 - b0 && a1 - a0 > 1.5;
+      for (const t2 of wide ? [0.25, 0.75] : [0.5]) for (const s of [-1, 1]) {
+        const x = wide ? a0 + (a1 - a0) * t2 : mx + s * (a1 - a0) * 0.29, z = wide ? mz + s * (b1 - b0) * 0.29 : mz;
+        box(P.cush, x - 0.18, x + 0.18, y1, y1 + 5e-3, z - 0.14, z + 0.14);
+        turn(P.white, x, y1 + 5e-3, z, [[0.06, 0], [0.12, 0.015], [0.115, 0.018], [0.05, 6e-3], [0, 6e-3]], 14);
+      }
+      turn("#6f98a8", mx, y1, mz, [[0.04, 0], [0.065, 0.06], [0.035, 0.15], [0.045, 0.19]], 10);
+      for (const [a, b, c, q] of [[0, 0, "#e05a55", 0.3], [0.06, 0.03, "#f2c14e", 0.27], [-0.05, 0.04, "#f7f3ea", 0.28], [0.02, -0.06, "#ef9ab2", 0.26]]) ball(c, mx + a, y1 + q, mz + b, 0.038, 0.8, 6), ball(P.leaf, mx + a * 0.7, y1 + q - 0.06, mz + b * 0.7, 0.04, 0.7, 5);
+    } else if (p.k === "chair") {
+      const F = fr(p, p.back === "front" ? "-z" : "+z"), W3 = F.W, D5 = F.D;
+      for (const u of [0.035, W3 - 0.035]) F.c(P.oakD, u, 0, 0.44, D5 - 0.04, 0.014, 0.02, 6, false), F.c(P.oakD, u, 0, h - 0.02, 0.035, 0.018, 0.018, 6);
+      F.s(P.oak, 0, W3, 0.43, 0.455, 0, D5, 0.012);
+      F.s(P.cush, 0.02, W3 - 0.02, 0.45, 0.485, 0.04, D5 - 0.01, 0.017);
+      F.s(P.oak, 0.02, W3 - 0.02, h - 0.17, h, 0.02, 0.05, 0.014);
+      F.s(P.oak, 0.04, W3 - 0.04, 0.58, 0.63, 0.022, 0.046, 0.01);
+    } else if (p.k === "sofa") {
+      const F = fr(p, p.face === "x" ? "+x" : "+z"), W3 = F.W, D5 = F.D, n = W3 > 2 ? 3 : 2, cw = (W3 - 0.36) / n;
+      for (const u of [0.08, W3 - 0.08]) for (const d of [0.08, D5 - 0.08]) F.c(P.walnut, u, 0, 0.12, d, 0.016, 0.026, 6, false);
+      F.s(P.sofa, 0.02, W3 - 0.02, 0.1, 0.34, 0.02, D5 - 0.03, 0.04);
+      F.s(P.sofa, 0.02, W3 - 0.02, 0.12, h, 0, 0.2, 0.08);
+      for (const u of [0, W3 - 0.19]) F.s(P.sofa, u, u + 0.19, 0.1, 0.63, 0.02, D5, 0.07);
+      for (let i = 0; i < n; i++) {
+        F.s(P.cush, 0.185 + i * cw, 0.175 + (i + 1) * cw, 0.33, 0.49, 0.2, D5 + 0.01, 0.055);
+        F.s(P.cush, 0.19 + i * cw, 0.17 + (i + 1) * cw, 0.47, h + 0.02, 0.13, 0.3, 0.07);
+      }
+      F.s("#dda94f", 0.22, 0.56, 0.49, 0.8, 0.27, 0.39, 0.06);
+      F.s(P.cream, W3 - 0.55, W3 - 0.22, 0.49, 0.79, 0.27, 0.39, 0.06);
+      F.s("#c9b79a", W3 - 0.46, W3 - 0.2 + 0.03, 0.62, 0.645, 0.1, D5 - 0.1, 0.012);
+    } else if (p.k === "armchair") {
+      const F = fr(p, p.face === "x" ? "+x" : "-z"), W3 = F.W, D5 = F.D, c = big ? "#b8694a" : "#8a6a52";
+      for (const u of [0.07, W3 - 0.07]) for (const d of [0.07, D5 - 0.07]) F.c(P.walnut, u, 0, 0.15, d, 0.014, 0.024, 6, false);
+      F.s(c, 0.02, W3 - 0.02, 0.13, 0.38, 0.03, D5 - 0.02, 0.05);
+      F.s(c, 0.03, W3 - 0.03, 0.15, h, 0, 0.19, 0.08);
+      for (const u of [0, W3 - 0.14]) F.s(c, u, u + 0.14, 0.13, 0.62, 0.03, D5, 0.06);
+      F.s("#cb7f5f", 0.14, W3 - 0.14, 0.36, 0.53, 0.17, D5 + 5e-3, 0.06);
+      F.s(P.cream, 0.2, W3 - 0.2, 0.53, 0.8, 0.18, 0.3, 0.06);
+    } else if (p.k === "coffee") {
+      soft(P.oak, a0, a1, y1 - 0.045, y1, b0, b1, 0.02);
+      soft(P.oakD, a0 + 0.06, a1 - 0.06, y0 + 0.13, y0 + 0.155, b0 + 0.06, b1 - 0.06, 0.01);
+      legs(P.oakD, p, h - 0.04, 0.028, 0.07);
+      box("#c25b4a", mx + 0.02, mx + 0.2, y0 + 0.155, y0 + 0.19, mz - 0.12, mz + 0.12);
+      box("#e8e2d0", mx + 0.03, mx + 0.19, y0 + 0.19, y0 + 0.215, mz - 0.11, mz + 0.1);
+      const px = a1 - 0.14, pz = b1 - 0.14;
+      turn(P.white, px, y1, pz, [[0.03, 0], [0.04, 0.085], [0.034, 0.085], [0.028, 0.012], [0, 0.012]], 10);
+      box(P.dark, a1 - 0.24, a1 - 0.19, y1, y1 + 0.018, b0 + 0.1, b0 + 0.27);
+    } else if (p.k === "tv") {
+      if (y0 > fy + 0.5) {
+        const F = fr(p, "-x");
+        tvBox(F, 0, F.W, 0, h, 0, F.D - 2e-3);
+      } else {
+        const F = fr(p, "-z"), W3 = F.W, D5 = F.D;
+        for (const u of [0.18, W3 - 0.18]) for (const d of [0.06, D5 - 0.06]) F.c(P.walnut, u, 0, 0.12, d, 0.014, 0.022, 6, false);
+        F.s(P.oak, 0.06, W3 - 0.06, 0.11, 0.5, 0, D5, 0.015);
+        for (let i = 0; i < 3; i++) F.b(i === 1 ? P.dark : "#bd9063", 0.09 + i * (W3 - 0.18) / 3 + 0.01, 0.09 + (i + 1) * (W3 - 0.18) / 3 - 0.01, 0.14, 0.47, D5, D5 + 0.01);
+        F.s(P.ink, W3 / 2 - 0.2, W3 / 2 + 0.2, 0.5, 0.515, D5 / 2 - 0.1, D5 / 2 + 0.1, 7e-3);
+        F.b(P.ink, W3 / 2 - 0.03, W3 / 2 + 0.03, 0.51, 0.78, D5 / 2 - 0.05, D5 / 2 - 0.02);
+        tvBox(F, 0, W3, 0.74, h + 0.1, D5 / 2 - 0.03, D5 / 2 + 0.028);
+      }
+    } else if (p.k === "btv") {
+      const F = fr(p, p.axis === "x" ? p.face > 0 ? "+x" : "-x" : p.face > 0 ? "+z" : "-z");
+      tvBox(F, 0, F.W, 0, h, 0, F.D);
+      if (p.stand) F.b(P.ink, F.W / 2 - 0.04, F.W / 2 + 0.04, -0.1, 0, 0.01, 0.05), F.b(P.ink, F.W / 2 - 0.2, F.W / 2 + 0.2, -0.12, -0.1, -0.07, 0.13);
+    } else if (p.k === "rug") {
+      const c = p.tone === 1 ? ["#e7dcc6", "#8fa3a6", "#f3ecdd"] : p.tone === 2 ? ["#c98f6c", "#f0e4cf", "#b8694a"] : big ? ["#4f6a72", "#e6dcc8", "#7f9aa0"] : ["#a9573c", "#efe0c6", "#c2724f"], q = (m, e, y) => box(m, a0 + e, a1 - e, y0 + y - 0.012, y0 + y, b0 + e, b1 - e, "y");
+      q(c[0], 0, 0.014);
+      quad(c[1], [a0 + 0.12, y0 + 0.019, b1 - 0.12], [a1 - 0.12, y0 + 0.019, b1 - 0.12], [a1 - 0.12, y0 + 0.019, b0 + 0.12], [a0 + 0.12, y0 + 0.019, b0 + 0.12]);
+      quad(c[2], [a0 + 0.19, y0 + 0.024, b1 - 0.19], [a1 - 0.19, y0 + 0.024, b1 - 0.19], [a1 - 0.19, y0 + 0.024, b0 + 0.19], [a0 + 0.19, y0 + 0.024, b0 + 0.19]);
+      const lx = a1 - a0 > b1 - b0, ln = (lx ? a1 - a0 : b1 - b0) - 0.6, wd = (lx ? b1 - b0 : a1 - a0) - 0.6, n = Math.max(3, Math.round(ln / 0.42)), dm = ln / n / 2, dia = (m, x, z, k, y) => quad(m, [x - k, y, z], [x, y, z + k], [x + k, y, z], [x, y, z - k]);
+      for (let i = 0; i < n; i++) for (const e of [-1, 0, 1]) {
+        const u = -ln / 2 + (i + 0.5) * ln / n, v = e * wd * 0.36, k = dm * (e ? 0.5 : 0.92);
+        dia(c[1], lx ? mx + u : mx + v, lx ? mz + v : mz + u, k, y0 + 0.029);
+        if (!e) dia(c[0], lx ? mx + u : mx, lx ? mz : mz + u, k * 0.5, y0 + 0.033);
+      }
+    } else if (p.k === "lamp") {
+      turn(P.brass, mx, y0, mz, [[0.14, 0], [0.14, 0.015], [0.02, 0.03], [0.012, 0.05], [0.012, h - 0.25]], 12);
+      turn(["#ffe9bf", "glow"], mx, y1 - 0.32, mz, [[0.2, 0], [0.13, 0.3], [0, 0.3]], 14);
+    } else if (p.k === "console") {
+      box(P.oak, a0, a1, y1 - 0.05, y1, b0, b1);
+      box(P.oak, a0 + 0.02, a1 - 0.02, y0 + 0.15, y0 + 0.18, b0 + 0.04, b1 - 0.04);
+      legs(P.oakD, p, h - 0.05, 0.022, 0.04);
+      for (const [i, c] of ["#d9c7a8", "#8fa3a6"].entries()) soft(c, a0 + 0.08, a1 - 0.08, y0 + 0.18, y0 + 0.38, b0 + 0.1 + i * 0.42, b0 + 0.46 + i * 0.42, 0.02);
+      const F = fr(p, "-x"), D5 = F.D;
+      F.b(P.ink, F.W / 2 - 0.14, F.W / 2 + 0.14, h, h + 0.02, D5 - 0.33, D5 - 0.17);
+      F.b(P.ink, F.W / 2 - 0.03, F.W / 2 + 0.03, h + 0.02, h + 0.14, D5 - 0.27, D5 - 0.24);
+      tvBox(F, 0.03, F.W - 0.03, h + 0.12, h + 0.66, D5 - 0.245, D5 - 0.202);
+    } else if (p.k === "pic") {
+      const o = p.face > 0 ? 1 : -1, z5 = p.along === "z", q = z5 ? { ...p, x0: o > 0 ? a0 : a1 - 0.06, x1: o > 0 ? a0 + 0.03 : a1 - 0.03 } : { ...p, z0: o > 0 ? b0 : b1 - 0.06, z1: o > 0 ? b0 + 0.03 : b1 - 0.03 };
+      const F = fr(q, z5 ? o > 0 ? "+x" : "-x" : o > 0 ? "+z" : "-z");
+      if (o < 0) F.b(P.walnut, 0.02, F.W - 0.02, 0.02, h - 0.02, -0.03, 0);
+      art(F, 0, F.W, 0, h, nArt++);
+    } else if (p.k === "desk") {
+      const F = fr(p, p.face < 0 ? "-z" : "+z"), W3 = F.W, D5 = F.D, c = W3 / 2;
+      F.s(P.oak, 0, W3, h - 0.04, h, 0, D5, 0.012);
+      F.b(P.white, 0.02, 0.06, 0, h - 0.04, 0.02, D5 - 0.03);
+      F.b(P.white, W3 - 0.44, W3 - 0.02, 0.04, h - 0.04, 0.02, D5 - 0.03);
+      F.b("#e4ded0", 0.06, W3 - 0.44, h - 0.34, h - 0.04, 0.02, 0.04);
+      for (let i = 0; i < 3; i++) F.b("#fbfaf6", W3 - 0.425, W3 - 0.035, 0.07 + i * 0.215, 0.265 + i * 0.215, D5 - 0.03, D5 - 0.016), F.b(P.brass, W3 - 0.29, W3 - 0.17, 0.2 + i * 0.215, 0.212 + i * 0.215, D5 - 0.016, D5 + 5e-3);
+      F.s(P.ink, c - 0.13, c + 0.13, h, h + 0.014, 0.05, 0.24, 6e-3);
+      F.b(P.ink, c - 0.025, c + 0.025, h, h + 0.2, 0.1, 0.13);
+      F.b(P.ink, c - 0.33, c + 0.33, h + 0.145, h + 0.57, 0.125, 0.165);
+      F.b("#0b0d13", c - 0.31, c + 0.31, h + 0.165, h + 0.5525, 0.165, 0.1665);
+      F.s("#33363e", c - 0.22, c + 0.22, h, h + 0.018, 0.32, 0.46, 7e-3);
+      F.b("#5a5e68", c - 0.2, c + 0.2, h + 0.018, h + 0.0195, 0.335, 0.445);
+      F.s("#33363e", c + 0.28, c + 0.34, h, h + 0.028, 0.34, 0.44, 0.012);
+      F.t("#c8553d", 0.2, h, 0.3, [[0.034, 0], [0.04, 0.095], [0.034, 0.095], [0.028, 0.012], [0, 0.012]], 10);
+      const [lx, lz] = F.at(W3 - 0.16, 0.17);
+      lampAt(lx, y0 + h, lz, 0.95);
     } else if (p.k === "dresser") {
-      B2(wood, a0, a1, y0 + 0.06, y1, b0, b1);
-      B2(dark, a0 + 0.03, a1 - 0.03, y0, y0 + 0.06, b0 + 0.03, b1 - 0.03, false);
-      const fz = p.face > 0 ? b1 : b0 - 0.012;
-      for (let r = 0; r < 3; r++) for (let c2 = 0; c2 < 2; c2++) {
-        const u0 = a0 + 0.05 + c2 * (a1 - a0 - 0.1) / 2, u1 = u0 + (a1 - a0 - 0.1) / 2 - 0.03, v0 = y0 + 0.12 + r * 0.27;
-        B2(cab, u0, u1, v0, v0 + 0.24, fz, fz + 0.012, false);
-        B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), (u0 + u1) / 2 - 0.06, (u0 + u1) / 2 + 0.06, v0 + 0.11, v0 + 0.13, p.face > 0 ? fz + 0.012 : fz - 0.012, p.face > 0 ? fz + 0.03 : fz, false);
+      const F = fr(p, p.face > 0 ? "+z" : "-z"), W3 = F.W, D5 = F.D;
+      for (const u of [0.06, W3 - 0.06]) for (const d of [0.06, D5 - 0.06]) F.c(P.oakD, u, 0, 0.12, d, 0.014, 0.024, 6, false);
+      F.s(P.oak, 0, W3, 0.11, h, 0, D5 - 0.014, 0.015);
+      for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) {
+        const u0 = 0.03 + q * (W3 - 0.06) / 2 + 0.008, u1 = u0 + (W3 - 0.06) / 2 - 0.016, v0 = 0.15 + r * 0.26;
+        F.b("#bd9063", u0, u1, v0, v0 + 0.245, D5 - 0.014, D5);
+        for (const e of [0.25, 0.75]) F.o(P.brass, u0 + (u1 - u0) * e, v0 + 0.12, D5 + 0.012, 0.016, 1, 6);
       }
       if (p.mirror) {
-        const zb = p.face > 0 ? b0 : b1 - 0.04;
-        B2(wood, a0 + 0.2, a1 - 0.2, y1, y1 + 0.95, zb, zb + 0.04);
-        B2(M2("#bfe0ef", { roughness: 0.05, metalness: 0.6 }), a0 + 0.28, a1 - 0.28, y1 + 0.08, y1 + 0.87, p.face > 0 ? zb + 0.04 : zb - 5e-3, p.face > 0 ? zb + 0.045 : zb, false);
-      } else {
-        B2(dark, mx - 0.35, mx + 0.35, y1, y1 + 0.42, mz - 0.03, mz + 0.03);
-        B2(screen2, mx - 0.33, mx + 0.33, y1 + 0.02, y1 + 0.4, p.face > 0 ? mz + 0.03 : mz - 0.035, p.face > 0 ? mz + 0.035 : mz - 0.03, false);
+        F.s(P.walnut, 0.2, W3 - 0.2, h, h + 0.95, 0, 0.038, 0.012);
+        F.b(P.glassy, 0.28, W3 - 0.28, h + 0.08, h + 0.87, 0.038, 0.044);
+        const [lx, lz] = F.at(W3 - 0.12, D5 / 2);
+        lampAt(lx, y1, lz, 1.1);
+        F.t("#e8a7b8", 0.12, h, D5 / 2, [[0.03, 0], [0.045, 0.05], [0.014, 0.09], [0.02, 0.12], [0, 0.12]], 9);
+        F.s("#7a5a7c", 0.2, 0.4, h, h + 0.08, D5 / 2 - 0.02, D5 / 2 + 0.12, 0.015);
       }
-      Sp(M2("#f7f4ee"), a0 + 0.15, y1 + 0.06, mz, 0.06, 1, false);
     } else if (p.k === "bench") {
-      B2(M2("#56688a", { roughness: 0.95 }), a0, a1, y0 + 0.32, y1, b0, b1);
-      for (const u of [a0 + 0.04, a1 - 0.08]) for (const v of [b0 + 0.04, b1 - 0.08]) B2(wood, u, u + 0.04, y0, y0 + 0.32, v, v + 0.04, false);
-    } else if (p.k === "bathcab") {
-      B2(white, a0, a1, y0 + 0.08, y1 - 0.04, b0, b1);
-      B2(counterTop, a0, a1 + 0.02, y1 - 0.04, y1, b0 - 0.02, b1 + 0.02);
-      B2(dark, a0 + 0.02, a1 - 0.02, y0, y0 + 0.08, b0 + 0.02, b1 - 0.02, false);
-      B2(dark, a1, a1 + 4e-3, y0 + 0.12, y1 - 0.08, mz - 3e-3, mz + 3e-3, false);
-      for (const v of [mz - 0.08, mz + 0.06]) B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a1, a1 + 0.02, y1 - 0.25, y1 - 0.12, v, v + 0.02, false);
-      Cy(M2("#7fb8d9"), mx, y1, y1 + 0.18, b0 + 0.2, 0.035, 0.035, false);
-      Cy(M2("#f2a0b8"), mx, y1, y1 + 0.13, b0 + 0.32, 0.03, 0.03, false);
-      B2(M2("#f7f4ee"), mx - 0.08, mx + 0.08, y1, y1 + 0.1, b1 - 0.3, b1 - 0.12, false);
+      legs(P.walnut, p, h - 0.1, 0.024, 0.06);
+      soft(P.oakD, a0, a1, y1 - 0.14, y1 - 0.09, b0, b1, 0.015);
+      soft(P.cush, a0 + 0.01, a1 - 0.01, y1 - 0.1, y1 + 5e-3, b0 + 0.01, b1 - 0.01, 0.04);
+      soft(own, a0 + 0.2, a0 + 0.62, y1 - 0.09, y1 + 0.015, b0 - 5e-3, b1 + 5e-3, 0.015);
     } else if (p.k === "towel") {
-      const rod2 = M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 });
-      B2(rod2, a0 - 0.08, a0, y1 - 0.04, y1, b0, b1, false);
-      B2(M2("#5aa0a8", { roughness: 1 }), a0 - 0.1, a0 - 0.06, y0, y1 - 0.02, b0 + 0.06, mz - 0.02, false);
-      B2(M2("#f7f4ee", { roughness: 1 }), a0 - 0.1, a0 - 0.06, y0 + 0.15, y1 - 0.02, mz + 0.02, b1 - 0.06, false);
-    } else if (p.k === "mat") {
-      const r = new THREE16.Mesh(S2.plane, M2("#5aa0a8", { roughness: 1 }));
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(mx, y0 + 0.012, mz);
-      r.scale.set(a1 - a0, b1 - b0, 1);
-      g.add(r);
-    } else if (p.k === "curtain") {
-      B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), a0, a1, y1 - 0.03, y1, b0 - 0.01, b1 + 0.01, false);
-      B2(M2("#e8eef2", { roughness: 0.9, side: THREE16.DoubleSide, transparent: true, opacity: 0.85 }), a1 - 1, a1, y0, y1 - 0.06, b0, b1, false);
-      for (let k = 0; k < 4; k++) B2(M2("#b8c8d2"), a1 - 1 + k * 0.25, a1 - 0.98 + k * 0.25, y0, y1 - 0.06, b0 - 5e-3, b1 + 5e-3, false);
+      const F = fr(p, "-x");
+      F.r(P.chrome, 0, F.W, h, 0.07, 0.012, 7);
+      for (const u of [0.02, F.W - 0.02]) F.b(P.chrome, u - 0.012, u + 0.012, h - 0.012, h + 0.012, 0, 0.07);
+      towelOn(F, 0.05, F.W / 2 - 0.02, 0, h + 0.015, 0.075, "#6fa5a3");
+      towelOn(F, F.W / 2 + 0.02, F.W - 0.05, 0.14, h + 0.015, 0.075, "#f1ebdd");
     } else if (p.k === "hamper") {
-      Cy(M2("#b89a6a", { roughness: 1 }), mx, y0, y1 - 0.05, mz, 0.2, 0.22);
-      Cy(M2("#8a6f48"), mx, y1 - 0.05, y1, mz, 0.23, 0.23, false);
-      B2(M2("#c8253a", { roughness: 1 }), mx - 0.1, mx + 0.05, y1 - 0.02, y1 + 0.05, mz - 0.05, mz + 0.1, false);
+      turn("#c4a474", mx, y0, mz, [[0.17, 0], [0.21, h * 0.55], [0.2, h - 0.04], [0.215, h - 0.03], [0.215, h], [0.18, h], [0.17, h - 0.08], [0, h - 0.08]], 12);
+      ball("#d86b5c", mx + 0.03, y1 - 0.04, mz, 0.11, 0.6, 7);
+      ball("#6f8fae", mx - 0.07, y1 - 0.05, mz + 0.04, 0.09, 0.6, 7);
     } else if (p.k === "pantry") {
-      B2(cab, a0, a1, y0, y1, b0, b1);
-      B2(trimM, a0 - 0.02, a1 + 0.02, y1, y1 + 0.06, b0, b1 + 0.03);
-      B2(dark, mx - 3e-3, mx + 3e-3, y0 + 0.1, y1 - 0.05, b1, b1 + 4e-3, false);
-      for (const u of [mx - 0.06, mx + 0.04]) B2(M2("#c9ccd0", { metalness: 0.8, roughness: 0.3 }), u, u + 0.02, y0 + 0.95, y0 + 1.2, b1, b1 + 0.02, false);
+      const F = fr(p, "+z"), W3 = F.W, D5 = F.D;
+      F.b(P.dark, 0, W3, 0, 0.09, 0, D5 - 0.06);
+      F.b(P.cab, 0, W3, 0.09, h, 0, D5);
+      F.b(P.trim, -0.02, W3 + 0.02, h, h + 0.07, 0, D5 + 0.03);
+      for (const e of [0, 1]) for (const [v0, v1] of [[0.12, 0.92], [0.95, h - 0.03]]) {
+        F.b("#f7f8f4", W3 / 2 * e + 0.01, W3 / 2 * (e + 1) - 0.01, v0, v1, D5, D5 + 0.014);
+        F.b("#dfe3dd", W3 / 2 * e + 0.05, W3 / 2 * (e + 1) - 0.05, v0 + 0.05, v1 - 0.05, D5 + 0.014, D5 + 0.016);
+        F.b(P.brass, W3 / 2 + (e ? 0.022 : -0.034), W3 / 2 + (e ? 0.034 : -0.022), v0 < 0.5 ? v1 - 0.2 : v0 + 0.05, v0 < 0.5 ? v1 - 0.06 : v0 + 0.2, D5 + 0.016, D5 + 0.036);
+      }
     } else if (p.k === "fire") {
-      B2(brick, a0, a1, y0, y1, b0, b1);
-      B2(dark, a0 - 0.01, a0 + 0.3, y0 + 0.1, y0 + 0.7, b0 + 0.35, b1 - 0.35, false);
-      B2(M2("#ff8a3a", { emissive: "#ff6a1a", emissiveIntensity: 1.6 }), a0 + 0.1, a0 + 0.35, y0 + 0.12, y0 + 0.35, b0 + 0.5, b1 - 0.5, false);
-      B2(wood, a0 - 0.1, a1, y1, y1 + 0.08, b0 - 0.1, b1 + 0.1);
+      /* fireplace: brick chimney breast to the ceiling, a dark opening with logs and a fire, a thick mantel */
+      const F = fr(p, "-x"), W3 = F.W, D5 = F.D, C2 = (up ? up - 0.23 : H3) - y0, o0 = W3 / 2 - 0.42, o1 = W3 / 2 + 0.42;
+      F.b(brick, 0, o0, 0, h, 0, D5);
+      F.b(brick, o1, W3, 0, h, 0, D5);
+      F.b(brick, o0, o1, 0.78, h, 0, D5);
+      F.b("#1d1a19", o0, o1, 0, 0.78, 0.12, 0.16);
+      for (const [u0, u1] of [[o0, o0 + 0.01], [o1 - 0.01, o1]]) F.b("#2b2523", u0, u1, 0, 0.78, 0.16, D5 - 0.01);
+      for (let i = 0; i < 8; i++) for (const [a, b] of [[0, o0], [o1, W3]]) F.b("#b8876f", a, b, 0.13 + i * 0.14, 0.138 + i * 0.14, D5, D5 + 2e-3);
+      F.b("#6f6a66", -0.1, W3 + 0.1, 0, 0.06, D5 - 0.1, D5 + 0.32);
+      for (let i = 0; i < 5; i++) F.b("#b8876f", o0 + 0.02 + i * 0.165, o0 + 0.17 + i * 0.165, 0.79, 0.95, D5, D5 + 0.018);
+      for (const [d, y] of [[0.26, 0.12], [0.4, 0.12], [0.33, 0.2]]) F.r("#5b3d28", o0 + 0.12, o1 - 0.12, y, d, 0.055, 7);
+      for (const [u, c, s] of [[-0.16, "#ff7a2a", 0.8], [0, "#ffb63d", 1.15], [0.15, "#ff8f2e", 0.9], [0.05, "#ffe08a", 0.6]]) F.t([c, "glow"], W3 / 2 + u, 0.2, 0.33 + u * 0.2, [[0.05 * s, 0], [0.085 * s, 0.08 * s], [0.045 * s, 0.2 * s], [0, 0.32 * s]], 7);
+      F.s(P.walnut, -0.1, W3 + 0.1, h, h + 0.08, 0, D5 + 0.1, 0.02);
+      F.b("#efe8db", 0.1, W3 - 0.1, h + 0.08, C2, 0, 0.03);
+      F.t(P.white, 0.08, h + 0.08, D5 - 0.1, [[0.025, 0], [0.025, 0.13], [0, 0.13]], 8);
+      F.t(P.white, 0.16, h + 0.08, D5 - 0.06, [[0.025, 0], [0.025, 0.09], [0, 0.09]], 8);
     }
   }
-  const glass = S2.glass, rows = L.up ? [[1, 2.2], [L.up + 0.9, L.up + 2.1]] : [[E + 1, E + 2.2]];
-  const RP = {}, I4 = new THREE16.Matrix4(), hc = rec.c || "#7a2a22";
-  for (const [y0, y1] of rows) {
-    const yc = (y0 + y1) / 2, wh = y1 - y0, fl = y0 > (L.up || 1e9) - 0.5 ? L.up : fy, yb = y0 - fl, gyb = y0 - E;
-    for (const wx of L.hs === 2 ? [x0 + 1.6, x0 + 8.4, x0 + 11.5] : [x0 + 1.6, x1 - 1.6]) if (Math.abs(wx - L.doorX) > 1.4) {
-      B2(trimM, wx - 0.85, wx + 0.85, y0 - 0.08, y1 + 0.08, z1 - 5e-3, z1 + 0.06, false);
-      B2(glass, wx - 0.75, wx + 0.75, y0, y1, z1 + 0.06, z1 + 0.08, false);
-      B2(glass, wx - 0.75, wx + 0.75, y0, y1, z1 - wt - 0.02, z1 - wt, false);
-      roomPane(RP, I4, "home", 1.5, wh, wx, yc, z1 + 0.085, 0, hc, yb, 0.9);
-      roomPane(RP, I4, "out", 1.5, wh, wx, yc, z1 - wt - 0.025, Math.PI, "#ffffff", gyb, 1);
-    }
-    for (const wx of L.hs === 2 ? [x0 + 7.5, x0 + 11] : [x0 + 2.5]) {
-      B2(glass, wx - 0.7, wx + 0.7, y0, y1, z0 - 0.06, z0 - 0.04, false);
-      B2(glass, wx - 0.7, wx + 0.7, y0, y1, z0 + wt, z0 + wt + 0.02, false);
-      roomPane(RP, I4, "home", 1.4, wh, wx, yc, z0 - 0.065, Math.PI, hc, yb, 0.9);
-      roomPane(RP, I4, "out", 1.4, wh, wx, yc, z0 + wt + 0.025, 0, "#ffffff", gyb, 1);
-    }
-    const outerX = L.sd < 0 ? x0 : x1, inX = L.sd < 0 ? x0 + wt : x1 - wt, o = L.sd < 0 ? -1 : 1;
-    for (const wz of [z0 + 2.5, z1 - 2.5]) {
-      B2(glass, outerX + o * 0.04, outerX + o * 0.06, y0, y1, wz - 0.75, wz + 0.75, false);
-      B2(glass, inX - o * 0.02, inX, y0, y1, wz - 0.75, wz + 0.75, false);
-      roomPane(RP, I4, "home", 1.5, wh, outerX + o * 0.065, yc, wz, o * Math.PI / 2, hc, yb, 0.9);
-      roomPane(RP, I4, "out", 1.5, wh, inX - o * 0.025, yc, wz, -o * Math.PI / 2, "#ffffff", gyb, 1);
-    }
-  }
-  for (const k in RP) {
-    const mg = mergeGeometries6(RP[k], false);
-    RP[k].forEach((x) => x.dispose());
-    if (mg) g.add(new THREE16.Mesh(mg, roomMat(k.slice(5))));
-  }
-  const skirt = M2("#f7f4ee", { roughness: 0.5 });
-  const shut = M2("#2f4a3c", { roughness: 0.7 }), curt = M2(L.hs === 2 ? "#c9b79a" : "#9c6b5a", { roughness: 0.95, side: THREE16.DoubleSide }), rod = M2("#3b3f46", { metalness: 0.6, roughness: 0.4 });
-  const blocked = (u0, u1, y0, onBack) => L.props.some((q) => (q.k === "counter" || q.k === "fridge" || q.k === "shelf") && q.y0 <= y0 + 1 && q.y1 > y0 - 0.5 && q.x1 > u0 && q.x0 < u1 && (onBack ? q.z0 < z0 + 1.2 : q.z1 > z1 - 1.2));
-  for (const [y0, y1] of rows) {
-    for (const wx of L.hs === 2 ? [x0 + 1.6, x0 + 8.4, x0 + 11.5] : [x0 + 1.6, x1 - 1.6]) {
-      if (Math.abs(wx - L.doorX) <= 1.4) continue;
-      B2(trimM, wx - 0.9, wx + 0.9, y0 - 0.14, y0 - 0.06, z1, z1 + 0.14);
-      B2(trimM, wx - 0.025, wx + 0.025, y0, y1, z1 + 0.08, z1 + 0.095, false);
-      B2(trimM, wx - 0.75, wx + 0.75, (y0 + y1) / 2 - 0.025, (y0 + y1) / 2 + 0.025, z1 + 0.08, z1 + 0.095, false);
-      B2(shut, wx - 1.28, wx - 0.9, y0 - 0.05, y1 + 0.05, z1 + 0.02, z1 + 0.06);
-      B2(shut, wx + 0.9, wx + 1.28, y0 - 0.05, y1 + 0.05, z1 + 0.02, z1 + 0.06);
-      B2(skirt, wx - 0.85, wx + 0.85, y0 - 0.05, y0, z1 - wt - 0.12, z1 - wt, false);
-      if (!blocked(wx - 1.1, wx + 1.1, y0, false)) {
-        B2(curt, wx - 1.1, wx - 0.72, y0 - 0.25, y1 + 0.3, z1 - wt - 0.09, z1 - wt - 0.05, false);
-        B2(curt, wx + 0.72, wx + 1.1, y0 - 0.25, y1 + 0.3, z1 - wt - 0.09, z1 - wt - 0.05, false);
-        B2(rod, wx - 1.18, wx + 1.18, y1 + 0.3, y1 + 0.33, z1 - wt - 0.11, z1 - wt - 0.08, false);
-      }
-    }
-    for (const wx of L.hs === 2 ? [x0 + 7.5, x0 + 11] : [x0 + 2.5]) {
-      B2(trimM, wx - 0.8, wx + 0.8, y0 - 0.14, y0 - 0.06, z0 - 0.14, z0, false);
-      B2(trimM, wx - 0.025, wx + 0.025, y0, y1, z0 - 0.095, z0 - 0.08, false);
-      if (!blocked(wx - 1, wx + 1, y0, true)) {
-        B2(skirt, wx - 0.8, wx + 0.8, y0 - 0.05, y0, z0 + wt, z0 + wt + 0.12, false);
-        B2(curt, wx - 1.05, wx - 0.68, y0 - 0.25, y1 + 0.3, z0 + wt + 0.05, z0 + wt + 0.09, false);
-        B2(curt, wx + 0.68, wx + 1.05, y0 - 0.25, y1 + 0.3, z0 + wt + 0.05, z0 + wt + 0.09, false);
-        B2(rod, wx - 1.12, wx + 1.12, y1 + 0.3, y1 + 0.33, z0 + wt + 0.08, z0 + wt + 0.11, false);
-      }
-    }
-    const outerX = L.sd < 0 ? x0 : x1, inX = L.sd < 0 ? x0 + wt : x1 - wt, o = L.sd < 0 ? -1 : 1;
-    for (const wz of [z0 + 2.5, z1 - 2.5]) {
-      const a = Math.min(outerX, outerX + o * 0.14), b2 = Math.max(outerX, outerX + o * 0.14);
-      B2(trimM, a, b2, y0 - 0.14, y0 - 0.06, wz - 0.8, wz + 0.8, false);
-      B2(trimM, Math.min(outerX + o * 0.08, outerX + o * 0.095), Math.max(outerX + o * 0.08, outerX + o * 0.095), y0, y1, wz - 0.025, wz + 0.025, false);
-      const ci = inX - o * 0.07;
-      B2(curt, Math.min(ci, ci - o * 0.04), Math.max(ci, ci - o * 0.04), y0 - 0.25, y1 + 0.3, wz - 1.05, wz - 0.68, false);
-      B2(curt, Math.min(ci, ci - o * 0.04), Math.max(ci, ci - o * 0.04), y0 - 0.25, y1 + 0.3, wz + 0.68, wz + 1.05, false);
-    }
-  }
-  const levels = L.up ? [[fy, L.up - 0.2], [L.up, H3]] : [[fy, H3]];
-  for (const w2 of L.walls) for (const [F3, C2] of levels) {
-    if (w2.y0 > F3 + 0.3 || w2.y1 < F3 + 0.5) continue;
-    const alongX = w2.x1 - w2.x0 > w2.z1 - w2.z0, ext = w2.kind === "ext";
-    const faces = alongX ? [[w2.z0 - 0.02, w2.z0, -1], [w2.z1, w2.z1 + 0.02, 1]] : [[w2.x0 - 0.02, w2.x0, -1], [w2.x1, w2.x1 + 0.02, 1]];
-    for (const [f0, f1, dir] of faces) {
-      if (ext) {
-        const inward = alongX ? (w2.z0 + w2.z1) / 2 > (z0 + z1) / 2 ? -1 : 1 : (w2.x0 + w2.x1) / 2 > (x0 + x1) / 2 ? -1 : 1;
-        if (dir !== inward) continue;
-      }
-      if (alongX) {
-        B2(skirt, w2.x0, w2.x1, F3, F3 + 0.1, f0, f1, false);
-        if (w2.y1 >= C2 - 0.05) B2(skirt, w2.x0, w2.x1, C2 - 0.1, C2 - 0.02, f0 - 0.01 * dir, f1 + 0.01 * dir, false);
-      } else {
-        B2(skirt, f0, f1, F3, F3 + 0.1, w2.z0, w2.z1, false);
-        if (w2.y1 >= C2 - 0.05) B2(skirt, f0 - 0.01 * dir, f1 + 0.01 * dir, C2 - 0.1, C2 - 0.02, w2.z0, w2.z1, false);
-      }
-    }
-  }
-  const tile = M2("#e6e9ec", { roughness: 0.35 }), grout = M2("#b9bec4", { roughness: 0.6 });
-  for (const b of L.baths) {
-    B2(tile, b.x0, b.x1, b.y, b.y + 0.012, b.z0, b.z1, false);
-    for (let u = b.x0 + 0.3; u < b.x1; u += 0.3) B2(grout, u - 5e-3, u + 5e-3, b.y + 0.012, b.y + 0.014, b.z0, b.z1, false);
-    for (let v = b.z0 + 0.3; v < b.z1; v += 0.3) B2(grout, b.x0, b.x1, b.y + 0.012, b.y + 0.014, v - 5e-3, v + 5e-3, false);
-  }
-  for (const p of L.props) {
-    const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2;
-    if (p.k === "tub") {
-      const chrome = M2("#c9ccd0", { metalness: 0.85, roughness: 0.25 }), up = p.bot != null, o = up ? -1 : 1, fz = up ? b0 : b1, wz = up ? b1 : b0;
-      B2(chrome, a0, a1, y0 + 1.95, y0 + 1.98, Math.min(fz - o * 0.02, fz + o * 0.01), Math.max(fz - o * 0.02, fz + o * 0.01), false);
-      B2(M2("#dfeef5", { roughness: 0.9, side: THREE16.DoubleSide }), a0 + 1.2, a1, y0 + 0.4, y0 + 1.95, Math.min(fz, fz - o * 0.01), Math.max(fz, fz - o * 0.01), false);
-      B2(chrome, mx - 0.04, mx + 0.04, y1 + 0.02, y1 + 0.3, Math.min(wz + o * 0.01, wz + o * 0.05), Math.max(wz + o * 0.01, wz + o * 0.05), false);
-      /* shower head and its arm on the wall */
-      B2(chrome, a0 + 0.3, a0 + 0.34, y0 + 1.75, y0 + 1.95, Math.min(wz + o * 0.01, wz + o * 0.05), Math.max(wz + o * 0.01, wz + o * 0.05), false);
-      B2(chrome, a0 + 0.26, a0 + 0.38, y0 + 1.7, y0 + 1.76, Math.min(wz + o * 0.05, wz + o * 0.16), Math.max(wz + o * 0.05, wz + o * 0.16), false);
-      B2(M2("#7fb3c9", { roughness: 1 }), a0 + 0.2, a0 + 0.9, y0 + 3e-3, y0 + 0.015, Math.min(fz + o * 0.05, fz + o * 0.55), Math.max(fz + o * 0.05, fz + o * 0.55), false);
-      B2(chrome, a0 - 0.02, a0 + 0.01, y0 + 1.2, y0 + 1.23, b0 + 0.1, b0 + 0.7, false);
-      B2(M2("#f2c84b", { roughness: 1 }), a0 - 0.05, a0 + 0.04, y0 + 0.7, y0 + 1.22, b0 + 0.15, b0 + 0.65, false);
-    } else if (p.k === "toilet") B2(M2("#f7f7f5"), a0 - 0.12, a0 - 0.02, y0 + 0.7, y0 + 0.8, b0 + 0.25, b0 + 0.35, false);
-    else if (p.k === "counter") {
-      const ax = p.along === "x", fr2 = ax ? b1 : a1, n = Math.max(2, Math.round((ax ? a1 - a0 : b1 - b0) / 0.6)), seam = M2("#c9c2b4"), handle = M2("#3b3f46", { metalness: 0.7, roughness: 0.3 });
-      for (let i = 0; i <= n; i++) {
-        const t2 = i / n;
-        if (ax) {
-          const u = a0 + (a1 - a0) * t2;
-          B2(seam, u - 4e-3, u + 4e-3, y0 + 0.08, y1 - 0.08, fr2, fr2 + 6e-3, false);
-          if (i < n) B2(handle, u + 0.25, u + 0.33, y1 - 0.2, y1 - 0.17, fr2 + 6e-3, fr2 + 0.03, false);
-        } else {
-          const v = b0 + (b1 - b0) * t2;
-          B2(seam, fr2, fr2 + 6e-3, y0 + 0.08, y1 - 0.08, v - 4e-3, v + 4e-3, false);
-          if (i < n) B2(handle, fr2 + 6e-3, fr2 + 0.03, y1 - 0.2, y1 - 0.17, v + 0.25, v + 0.33, false);
-        }
-      }
-      if (ax) B2(M2("#d8e3e8", { roughness: 0.3 }), a0, a1, y1, y1 + 0.6, b0 - 0.02, b0 + 0.01, false);
-      else B2(M2("#d8e3e8", { roughness: 0.3 }), a0 - 0.02, a0 + 0.01, y1, y1 + 0.6, b0, b1, false);
-      const at = (t2) => ax ? [a0 + (a1 - a0) * t2, mz] : [mx, b0 + (b1 - b0) * t2], [sx, sz] = at(p.stove), steel = M2("#a7adb3", { metalness: 0.85, roughness: 0.3 });
-      if (ax) {
-        B2(dark, sx - 0.3, sx + 0.3, y0 + 0.12, y1 - 0.12, fr2, fr2 + 0.01, false);
-        B2(steel, sx - 0.25, sx + 0.25, y1 - 0.2, y1 - 0.17, fr2 + 0.01, fr2 + 0.04, false);
-        B2(steel, sx - 0.35, sx + 0.35, y0 + 1.55, y0 + 1.75, b0, b0 + 0.5);
-        B2(steel, sx - 0.12, sx + 0.12, y0 + 1.75, y0 + 2.4, b0, b0 + 0.25);
-      } else {
-        B2(dark, fr2, fr2 + 0.01, y0 + 0.12, y1 - 0.12, sz - 0.3, sz + 0.3, false);
-        B2(steel, fr2 + 0.01, fr2 + 0.04, y1 - 0.2, y1 - 0.17, sz - 0.25, sz + 0.25, false);
-        B2(steel, a0, a0 + 0.5, y0 + 1.55, y0 + 1.75, sz - 0.35, sz + 0.35);
-        B2(steel, a0, a0 + 0.25, y0 + 1.75, y0 + 2.4, sz - 0.12, sz + 0.12);
-      }
-      for (const [dxk, dzk] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) Cy(M2("#2a2c31"), sx + (ax ? dxk : dzk), y1 + 0.02, y1 + 0.03, sz + (ax ? dzk : dxk), 0.08, 0.08, false, 14);
-      const [mwx, mwz] = at(0.12);
-      if (ax) {
-        B2(M2("#e9e9e6"), mwx - 0.25, mwx + 0.25, y1, y1 + 0.3, b0 + 0.05, b0 + 0.42);
-        B2(dark, mwx - 0.2, mwx + 0.08, y1 + 0.05, y1 + 0.25, b0 + 0.42, b0 + 0.43, false);
-      } else {
-        B2(M2("#e9e9e6"), a0 + 0.05, a0 + 0.42, y1, y1 + 0.3, mwz - 0.25, mwz + 0.25);
-        B2(dark, a0 + 0.42, a0 + 0.43, y1 + 0.05, y1 + 0.25, mwz - 0.2, mwz + 0.08, false);
-      }
-      const [kx2, kz2] = at(0.92);
-      Cy(M2("#c8253a", { roughness: 0.4 }), kx2, y1, y1 + 0.2, kz2, 0.08, 0.06, true, 12);
-      Cy(dark, kx2, y1 + 0.2, y1 + 0.23, kz2, 0.04, 0.04, false, 8);
-      for (let i = 0; i <= n; i++) {
-        const t2 = i / n;
-        if (ax) {
-          const u = a0 + (a1 - a0) * t2;
-          B2(seam, u - 4e-3, u + 4e-3, y0 + 1.52, y0 + 2.18, b0 + 0.35, b0 + 0.356, false);
-        } else {
-          const v = b0 + (b1 - b0) * t2;
-          B2(seam, a0 + 0.35, a0 + 0.356, y0 + 1.52, y0 + 2.18, v - 4e-3, v + 4e-3, false);
-        }
-      }
-    } else if (p.k === "fridge") {
-      const steel = M2("#c9ccd0", { metalness: 0.6, roughness: 0.35 }), fz2 = Math.abs(b1 - z0) < Math.abs(a1 - x0) ? "z" : "x";
-      if (fz2 === "z") {
-        B2(dark, a0, a1, y0 + 1.25, y0 + 1.26, b1, b1 + 5e-3, false);
-        B2(steel, a1 - 0.12, a1 - 0.08, y0 + 0.5, y0 + 1.15, b1, b1 + 0.04, false);
-        B2(steel, a1 - 0.12, a1 - 0.08, y0 + 1.35, y0 + 1.7, b1, b1 + 0.04, false);
-      } else {
-        B2(dark, a1, a1 + 5e-3, y0 + 1.25, y0 + 1.26, b0, b1, false);
-        B2(steel, a1, a1 + 0.04, y0 + 0.5, y0 + 1.15, b1 - 0.12, b1 - 0.08, false);
-        B2(steel, a1, a1 + 0.04, y0 + 1.35, y0 + 1.7, b1 - 0.12, b1 - 0.08, false);
-      }
-      B2(M2("#f2c84b"), mx - 0.06, mx + 0.02, y0 + 1.5, y0 + 1.58, fz2 === "z" ? b1 + 4e-3 : b0 + 0.3, fz2 === "z" ? b1 + 8e-3 : b0 + 0.36, false);
-    } else if (p.k === "table") {
-      const pl = M2("#f7f7f5", { roughness: 0.4 }), mat5 = M2("#b9a27a", { roughness: 0.95 }), sx2 = a1 - a0 > b1 - b0;
-      for (const t2 of sx2 ? [0.25, 0.75] : [0.5]) for (const side of [-1, 1]) {
-        const px = sx2 ? a0 + (a1 - a0) * t2 : mx + side * (a1 - a0) * 0.28, pz2 = sx2 ? mz + side * (b1 - b0) * 0.28 : b0 + (b1 - b0) * t2;
-        B2(mat5, px - 0.18, px + 0.18, y1, y1 + 4e-3, pz2 - 0.13, pz2 + 0.13, false);
-        Cy(pl, px, y1 + 4e-3, y1 + 0.02, pz2, 0.1, 0.12, false, 14);
-      }
-      Cy(M2("#3f6f8f", { roughness: 0.2 }), mx, y1, y1 + 0.2, mz, 0.05, 0.035, true, 10);
-      for (const [u, v, c] of [[0, 0, "#e8484f"], [0.04, 0.02, "#ffd34d"], [-0.03, 0.03, "#f7f7f5"], [0.02, -0.04, "#ff8ab8"]]) Sp(M2(c, { roughness: 0.9 }), mx + u, y1 + 0.27, mz + v, 0.04, 1, false);
-    } else if (p.k === "sofa") {
-      const cush = M2("#6b7fa3", { roughness: 0.95 }), pil = [M2("#e8b04a", { roughness: 0.95 }), M2("#e9e2d0", { roughness: 0.95 })];
-      if (p.face === "x") {
-        const n = 3, w2 = (b1 - b0 - 0.4) / n;
-        for (let i = 0; i < n; i++) B2(cush, a0 + 0.27, a1 - 0.04, y0 + 0.45, y0 + 0.55, b0 + 0.2 + i * w2 + 0.02, b0 + 0.2 + (i + 1) * w2 - 0.02);
-        B2(pil[0], a0 + 0.25, a0 + 0.38, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.6, false);
-        B2(pil[1], a0 + 0.25, a0 + 0.38, y0 + 0.55, y0 + 0.85, b1 - 0.6, b1 - 0.25, false);
-      } else {
-        const n = 2, w2 = (a1 - a0 - 0.4) / n;
-        for (let i = 0; i < n; i++) B2(cush, a0 + 0.2 + i * w2 + 0.02, a0 + 0.2 + (i + 1) * w2 - 0.02, y0 + 0.45, y0 + 0.55, b0 + 0.27, b1 - 0.04);
-        B2(pil[0], a0 + 0.25, a0 + 0.6, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.38, false);
-        B2(pil[1], a1 - 0.6, a1 - 0.25, y0 + 0.55, y0 + 0.85, b0 + 0.25, b0 + 0.38, false);
-      }
-    } else if (p.k === "coffee") {
-      B2(M2("#2a2c31"), mx - 0.12, mx + 0.12, y1, y1 + 0.03, mz - 0.08, mz + 0.08, false);
-      Cy(M2("#f7f7f5"), mx + 0.2, y1, y1 + 0.09, mz + 0.05, 0.04, 0.04, false, 10);
-    } else if (p.k === "bed") {
-      const pic = M2("#d9c27a", { roughness: 0.6 }), art2 = M2(rec.c || "#7a2a22", { roughness: 0.8 });
-      if (p.head === "side") {
-        B2(pic, a1 - 0.02, a1, y0 + 1.25, y0 + 1.85, mz - 0.45, mz + 0.45, false);
-        B2(art2, a1 - 0.03, a1 - 0.02, y0 + 1.3, y0 + 1.8, mz - 0.4, mz + 0.4, false);
-      } else if (p.head === "front") {
-        B2(pic, mx - 0.45, mx + 0.45, y0 + 1.25, y0 + 1.85, b1 - 0.02, b1, false);
-        B2(art2, mx - 0.4, mx + 0.4, y0 + 1.3, y0 + 1.8, b1 - 0.03, b1 - 0.02, false);
-      } else {
-        B2(pic, mx - 0.45, mx + 0.45, y0 + 1.25, y0 + 1.85, b0, b0 + 0.02, false);
-        B2(art2, mx - 0.4, mx + 0.4, y0 + 1.3, y0 + 1.8, b0 + 0.02, b0 + 0.03, false);
-      }
-    } else if (p.k === "tv" && y0 < fy + 0.5) {
-      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.18, mx + 0.18, y0 + 0.5, y0 + 0.52, mz - 0.12, mz + 0.12, false);
-      B2(M2("#2a2c31", { roughness: 0.4 }), mx - 0.05, mx + 0.05, y0 + 0.52, y0 + 0.76, mz + 0.03, mz + 0.06, false);
-    }
-  }
+  /* ---------- the things on the walls and by the door ---------- */
+  B.S.where = "in";
   {
-    const frame2 = M2("#2b2420", { roughness: 0.6 }), ART2 = ["#3d6f8c", "#b5643c", "#6b8c3c", "#8a5a7a", "#c9a24a"];
-    const picZ = (x, y, z, w2, h, dir, i) => {
-      const z0w = dir > 0 ? z : z - 0.03;
-      B2(frame2, x - w2 / 2, x + w2 / 2, y - h / 2, y + h / 2, z0w, z0w + 0.03, false);
-      const zi2 = dir > 0 ? z + 0.03 : z - 0.035;
-      B2(M2("#efe6d2", { roughness: 0.8 }), x - w2 / 2 + 0.05, x + w2 / 2 - 0.05, y - h / 2 + 0.05, y + h / 2 - 0.05, zi2, zi2 + 5e-3, false);
-      B2(M2(ART2[i % 5], { roughness: 0.8 }), x - w2 / 2 + 0.1, x + w2 / 2 - 0.1, y - h / 2 + 0.1, y + 0.02, zi2 + (dir > 0 ? 4e-3 : -2e-3), zi2 + (dir > 0 ? 9e-3 : 3e-3), false);
-      B2(M2(ART2[(i + 2) % 5], { roughness: 0.8 }), x - w2 / 4, x + w2 / 4, y - 0.02, y + h / 2 - 0.12, zi2 + (dir > 0 ? 4e-3 : -2e-3), zi2 + (dir > 0 ? 9e-3 : 3e-3), false);
-    };
-    const picX = (x, y, z, w2, h, dir, i) => {
-      const x0w = dir > 0 ? x : x - 0.03;
-      B2(frame2, x0w, x0w + 0.03, y - h / 2, y + h / 2, z - w2 / 2, z + w2 / 2, false);
-      const xi = dir > 0 ? x + 0.03 : x - 0.035;
-      B2(M2("#efe6d2", { roughness: 0.8 }), xi, xi + 5e-3, y - h / 2 + 0.05, y + h / 2 - 0.05, z - w2 / 2 + 0.05, z + w2 / 2 - 0.05, false);
-      B2(M2(ART2[i % 5], { roughness: 0.8 }), xi + (dir > 0 ? 4e-3 : -2e-3), xi + (dir > 0 ? 9e-3 : 3e-3), y - h / 2 + 0.1, y + 0.02, z - w2 / 2 + 0.1, z + w2 / 2 - 0.1, false);
-      B2(M2(ART2[(i + 3) % 5], { roughness: 0.8 }), xi + (dir > 0 ? 4e-3 : -2e-3), xi + (dir > 0 ? 9e-3 : 3e-3), y - 0.02, y + h / 2 - 0.12, z - w2 / 4, z + w2 / 4, false);
-    };
-    const F0 = fy, dX = L.doorX, zi = z1 - wt;
-    {
-      const cx = dX + 0.95, cz = zi - 0.3;
-      Cy(M2("#3b2a1e"), cx, F0, F0 + 1.75, cz, 0.025, 0.025, true, 6);
-      Cy(M2("#3b2a1e"), cx, F0, F0 + 0.04, cz, 0.22, 0.22, false, 10);
-      for (const [a, c] of [[0, "#2f5d8c"], [2.1, "#7a2a22"], [4.2, "#e8b04a"]]) {
-        const hx = cx + Math.cos(a) * 0.12, hz = cz + Math.sin(a) * 0.12;
-        B2(M2(c, { roughness: 1 }), hx - 0.13, hx + 0.13, F0 + 0.95, F0 + 1.62, hz - 0.06, hz + 0.06);
-      }
-      B2(M2("#4a3f3a", { roughness: 1 }), dX - 0.55, dX + 0.55, F0, F0 + 0.012, zi - 0.95, zi - 0.1, false);
-      B2(white, dX - 0.95, dX - 0.87, F0 + 1.2, F0 + 1.32, zi - 0.012, zi, false);
-      B2(wood, dX - 1.6, dX - 0.95, F0 + 0.85, F0 + 0.88, zi - 0.25, zi, false);
-      Sp(M2("#c9a24a", { metalness: 0.8, roughness: 0.3 }), dX - 1.3, F0 + 0.9, zi - 0.12, 0.025, 0.6, false);
-      Cy(M2("#3f6f8f", { roughness: 0.3 }), dX - 1.5, F0 + 0.88, F0 + 1.05, zi - 0.12, 0.04, 0.03, false, 8);
+    B.S.base = fy;
+    const dX = L.doorX, zi = z1 - wt, FX = (a0, a1, b0, b1, y, f) => fr({ x0: a0, x1: a1, z0: b0, z1: b1, y0: y }, f);
+    const cx = dX + 0.95, cz = zi - 0.3;
+    turn(P.walnut, cx, fy, cz, [[0.2, 0], [0.2, 0.02], [0.03, 0.05], [0.022, 0.08], [0.02, 1.7], [0.035, 1.74], [0, 1.78]], 10);
+    for (const [a, c] of [[0, "#3f6a94"], [2.1, "#8a3d36"], [4.2, "#d8a548"]]) {
+      const hx = cx + Math.cos(a) * 0.12, hz = cz + Math.sin(a) * 0.12;
+      soft(c, hx - 0.12, hx + 0.12, fy + 0.85, fy + 1.6, hz - 0.055, hz + 0.055, 0.05);
+      ball(P.walnut, cx + Math.cos(a) * 0.1, fy + 1.64, cz + Math.sin(a) * 0.1, 0.025, 1, 5);
     }
-    if (L.hs === 1) {
-      const pz = z0 + 4.2;
-      picZ(x1 - 1.6, F0 + 1.55, pz + 0.12, 1, 0.65, 1, 0);
-      {
-        const cx = x0 + 3.9, cyy = F0 + 2.62, cz = pz + 0.13;
-        Cy(M2("#2b2b2b"), cx, cyy - 0.18, cyy + 0.18, cz + 0.01, 0.01, 0.01, false, 4);
-        B2(M2("#f7f5ef"), cx - 0.17, cx + 0.17, cyy - 0.17, cyy + 0.17, cz, cz + 0.02, false);
-        B2(dark, cx - 5e-3, cx + 5e-3, cyy, cyy + 0.12, cz + 0.02, cz + 0.025, false);
-        B2(dark, cx, cx + 0.09, cyy - 5e-3, cyy + 5e-3, cz + 0.02, cz + 0.025, false);
-      }
+    box("#5d5148", dX - 0.55, dX + 0.55, fy, fy + 0.014, zi - 0.95, zi - 0.12);
+    box("#8d7f70", dX - 0.47, dX + 0.47, fy + 0.014, fy + 0.017, zi - 0.87, zi - 0.2);
+    const W5 = FX(dX - 1.6, dX - 0.95, zi - 0.25, zi, fy, "-z");
+    W5.s(P.oak, 0, 0.65, 0.84, 0.88, 0, 0.25, 0.012);
+    W5.t("#6f98a8", 0.55, 0.88, 0.12, [[0.03, 0], [0.045, 0.08], [0.028, 0.16], [0.034, 0.18]], 9);
+    W5.t(P.brass, 0.28, 0.88, 0.13, [[0.05, 0], [0.07, 0.025], [0.06, 0.025], [0, 8e-3]], 10);
+    const sw = (F, u, y) => (F.b(P.white, u - 0.04, u + 0.04, y - 0.06, y + 0.06, 0, 0.012), F.b("#dcd8cf", u - 0.012, u + 0.012, y - 0.025, y + 0.025, 0.012, 0.018));
+    const clock = (F, u, y) => {
+      const [x, z] = F.at(u, 0);
+      turn(P.walnut, x, fy + y, z, [[0.19, 0], [0.19, 0.03], [0.165, 0.035], [0, 0.035]], 18, 1, 1, "z");
+      turn("#fbf8f0", x, fy + y, z, [[0.16, 0.037], [0, 0.037]], 18, 1, 1, "z");
+      F.b(P.dark, u - 6e-3, u + 6e-3, y, y + 0.12, 0.038, 0.042);
+      F.b(P.dark, u, u + 0.085, y - 6e-3, y + 6e-3, 0.038, 0.042);
+    };
+    if (!big) {
+      const pz = z0 + 4.32, F = FX(x0 + wt, x1 - wt, pz, pz + 1, fy, "+z"), o = x0 + wt;
+      art(F, x1 - 2.1 - o, x1 - 1.1 - o, 1.22, 1.88, 0);
+      clock(F, x0 + 6.15 - o, 2.55);
+      sw(F, x0 + 1.6 - o, 1.25);
     } else {
-      picX(x0 + wt, F0 + 1.7, z0 + 4.1, 1.1, 0.75, 1, 1);
-      picX(x1 - wt, F0 + 1.6, z1 - 1.4, 0.6, 0.8, -1, 4);
-      {
-        const cx = x0 + 8.2, cyy = F0 + 2.75, cz = z0 + wt + 0.01;
-        B2(M2("#f7f5ef"), cx - 0.18, cx + 0.18, cyy - 0.18, cyy + 0.18, cz, cz + 0.025, false);
-        B2(dark, cx - 6e-3, cx + 6e-3, cyy, cyy + 0.13, cz + 0.025, cz + 0.03, false);
-        B2(dark, cx, cx + 0.1, cyy - 6e-3, cyy + 6e-3, cz + 0.025, cz + 0.03, false);
-      }
-      for (const p of L.props) if (p.k === "island") {
-        const mx = (p.x0 + p.x1) / 2, mz = (p.z0 + p.z1) / 2;
-        Cy(M2("#e9e1d2", { roughness: 0.6 }), mx, p.y1, p.y1 + 0.08, mz, 0.16, 0.1, false, 14);
-        for (const [u, v, c] of [[0, 0, "#c8253a"], [0.07, 0.03, "#f2d43a"], [-0.06, 0.04, "#ff8a1f"], [0.02, -0.07, "#7bc043"]]) Sp(M2(c, { roughness: 0.6 }), mx + u, p.y1 + 0.11, mz + v, 0.045, 1, false);
-        for (const e of [1]) for (const k of [-0.6, 0.6]) {
-          const sx = mx + k, sz = mz + e * 0.75;
-          Cy(M2("#3b3f46", { metalness: 0.6, roughness: 0.4 }), sx, p.y0, p.y0 + 0.7, sz, 0.02, 0.02, false, 6);
-          Cy(wood, sx, p.y0 + 0.7, p.y0 + 0.75, sz, 0.18, 0.18, true, 12);
-        }
-      }
-    }
-    for (const [lx, ly, lz] of L.lamps) {
-      Cy(M2("#f2f2f2"), lx + 0.9, ly - 0.03, ly, lz, 0.07, 0.07, false, 12);
-    }
-    for (const w2 of L.walls) if (w2.kind === "int" && w2.x1 - w2.x0 > w2.z1 - w2.z0 && w2.x1 - w2.x0 < 3) {
-      const yb = w2.bot != null ? w2.bot : F0;
-      B2(white, w2.x1 - 0.12, w2.x1 - 0.04, yb + 1.2, yb + 1.32, w2.z1, w2.z1 + 0.012, false);
+      art(FX(x0 + wt, x0 + wt + 1, z0 + 3.55, z0 + 4.65, fy, "+x"), 0, 1.1, 1.32, 2.08, 1);
+      art(FX(x1 - wt - 1, x1 - wt, z1 - 1.7, z1 - 1.1, fy, "-x"), 0, 0.6, 1.2, 2, 2);
+      clock(FX(x0, x1, z0 + wt, z0 + 1, fy, "+z"), 5.18, 2.35);
+      B.S.base = up;
+      sw(fr({ x0, x1, z0: z0 + 5.12, z1: z0 + 6, y0: up }, "+z"), 3.6, 1.25);
     }
   }
-  const sh = new THREE16.Shape();
-  sh.moveTo(-D / 2 - 0.4, 0);
-  sh.lineTo(D / 2 + 0.4, 0);
-  sh.lineTo(0, L.hs === 2 ? 2.8 : 2.3);
-  sh.lineTo(-D / 2 - 0.4, 0);
-  const rg = new THREE16.ExtrudeGeometry(sh, { depth: L.W + 0.6, bevelEnabled: false });
-  rg.translate(0, 0, -(L.W + 0.6) / 2);
-  rg.rotateY(Math.PI / 2);
-  const roof = new THREE16.Mesh(rg, roofM);
-  roof.position.set(cxH, H3 + 0.08, czH);
-  roof.castShadow = true;
-  g.add(roof);
-  g.userData.houseGeo = rg;
-  B2(brick, cxH + L.sd * (L.W / 2 - 1.6) - 0.4, cxH + L.sd * (L.W / 2 - 1.6) + 0.4, H3, H3 + (L.hs === 2 ? 3.4 : 2.9), czH - 2.2, czH - 1.4);
-  const dx = L.doorX, door = put4(S2.box, doorM, dx, (fy + E + 2.3) / 2, z1 - wt - 0.02, 1.1, 2.3 - fy, 0.04);
-  door.position.y = E + 2.3 / 2 + 0.07;
-  door.position.x = dx - 0.55 + 0.03;
-  door.position.z = z1 - wt - 0.55;
-  door.scale.set(0.05, 2.15, 1.1);
-  B2(trimM, dx - 0.68, dx - 0.6, E, E + 2.4, z1 - 0.02, z1 + 0.05, false);
-  B2(trimM, dx + 0.6, dx + 0.68, E, E + 2.4, z1 - 0.02, z1 + 0.05, false);
-  B2(trimM, dx - 0.68, dx + 0.68, E + 2.33, E + 2.45, z1 - 0.02, z1 + 0.05, false);
+  /* ---------- the front of the house ---------- */
+  B.S.where = "out";
+  B.S.base = E;
+  B.S.soft = false;
+  const dx = L.doorX, stone = "#c5beb0";
+  /* the front door, standing open inside: panels, a window and a handle */
+  B.S.where = "in";
+  {
+    const F = fr({ x0: dx - 0.57, x1: dx - 0.52, z0: z1 - wt - 1.1, z1: z1 - wt, y0: fy }, "+x"), W3 = F.W;
+    for (const [d0, d1] of [[0, 0.05]]) F.b(own, 0, W3, 0.01, 2.16, d0, d1);
+    for (const [d0, d1] of [[0.05, 0.06], [-0.01, 0]]) {
+      for (const [u0, u1, v0, v1] of [[0.12, 0.5, 0.18, 0.95], [0.6, 0.98, 0.18, 0.95]]) F.b(own, u0, u1, v0, v1, d0, d1);
+      F.b(["#cfe4ea", "glow"], 0.2, 0.9, 1.35, 1.95, d0, d1);
+      F.b(own, 0.53, 0.57, 1.35, 1.95, d0 - 2e-3, d1 + 2e-3);
+    }
+    for (const d of [0.085, -0.035]) F.o(P.brass, W3 - 0.09, 1.08, d, 0.032, 1, 8);
+  }
+  B.S.where = "out";
+  for (const s of [-1, 1]) box(P.trim, dx + s * 0.6, dx + s * 0.72, E, E + 2.35, z1 - wt - 0.02, z1 + 0.06);
+  box(P.trim, dx - 0.78, dx + 0.78, E + 2.33, E + 2.5, z1 - wt - 0.02, z1 + 0.1);
+  const lantern = (x, y, z) => {
+    box(P.dark, x - 0.02, x + 0.02, y + 0.26, y + 0.3, z - 0.1, z);
+    box(["#ffe3a3", "glow"], x - 0.05, x + 0.05, y, y + 0.2, z - 0.05, z + 0.05);
+    turn(P.dark, x, y + 0.2, z, [[0.1, 0], [0.02, 0.09], [0, 0.09]], 4);
+    box(P.dark, x - 0.065, x + 0.065, y - 0.025, y, z - 0.065, z + 0.065);
+  };
+  for (const s of E ? [-1] : [-1, 1]) lantern(dx + s * 0.98, E + 1.85, z1 + 0.12);
   if (E) {
-    B2(S2.lamp, dx - 1.05, dx - 0.87, E + 2, E + 2.3, z1 + 0.06, z1 + 0.16, false);
-    B2(M2("#6b4a2e", { roughness: 1 }), dx - 0.45, dx + 0.45, E + 5e-3, E + 0.02, z1 + 0.06, z1 + 0.66, false);
-    roofStairs(L, B2, M2, Cy, R5);
+    box("#6b5644", dx - 0.45, dx + 0.45, E + 5e-3, E + 0.022, z1 + 0.06, z1 + 0.66);
+    roofStairs(L, (m, a0, a1, y0, y1, b0, b1) => box(m, a0, a1, y0, y1, b0, b1), (c) => c, (m, x, y0, y1, z, r0, r1, sh2, n) => cyl(m, x, y0, y1, z, r0, r1, n), (m, x, y, z, sx, sy, sz, ry) => B.boxR(m, x, y, z, sx, sy, sz, ry));
   } else {
-    B2(M2("#b9b2a6"), dx - 1.7, dx + 1.7, 0, 0.24, z1, z1 + 2);
-    B2(M2("#b9b2a6"), dx - 0.8, dx + 0.8, 0, 0.1, z1 + 2, z1 + 2.5);
-    for (const px of [-1.5, 1.5]) B2(trimM, dx + px - 0.07, dx + px + 0.07, 0.24, 2.75, z1 + 1.78, z1 + 1.92);
-    B2(roofM, dx - 1.9, dx + 1.9, 2.75, 2.89, z1 - 0.1, z1 + 2.2);
-    B2(S2.lamp, dx - 1.05, dx - 0.87, 2, 2.3, z1 + 0.06, z1 + 0.16, false);
-    const lawn = new THREE16.Mesh(S2.plane, M2("#5f8f3e", { roughness: 1 }));
-    lawn.rotation.x = -Math.PI / 2;
-    lawn.position.set(cxH, 0.02, (z1 + PD / 2) / 2 + 0.4);
-    lawn.scale.set(L.W, PD / 2 - z1 + 0.8, 1);
-    g.add(lawn);
-    const path = new THREE16.Mesh(S2.plane, M2("#c9c2b4"));
-    path.rotation.x = -Math.PI / 2;
-    path.position.set(dx, 0.03, (z1 + 2.5 + PD / 2) / 2);
-    path.scale.set(1.3, PD / 2 - z1 - 2.5 + 0.4, 1);
-    g.add(path);
-  }
-  {
-    const soil = M2("#4a3527", { roughness: 1 }), hedge = M2("#3d6b34", { roughness: 0.95 }), FL = ["#e8484f", "#ffd34d", "#f7f7f5", "#ff8ab8", "#a98bff"].map((c) => M2(c, { roughness: 0.9 })), rnd11 = mulberry(L.hs * 17 + 3);
-    if (!E) for (const [u0, u1] of [[x0 + 0.25, L.doorX - 1.85], [L.doorX + 1.85, x1 - 0.25]]) {
+    /* the porch: stone floor, tapered posts, rails and a little gable */
+    const p0 = dx - 1.7, p1 = dx + 1.7, zf = z1 + 2;
+    box(stone, p0, p1, 0, 0.2, z1 + 0.06, zf);
+    box("#d8d2c5", p0 - 0.05, p1 + 0.05, 0.19, 0.24, z1 + 0.06, zf + 0.05);
+    box(stone, dx - 0.85, dx + 0.85, 0, 0.12, zf + 0.05, zf + 0.5);
+    for (const s of [-1, 1]) {
+      const c = dx + s * 1.5, cz = z1 + 1.85;
+      box(stone, c - 0.16, c + 0.16, 0.24, 0.85, cz - 0.16, cz + 0.16);
+      box("#d8d2c5", c - 0.19, c + 0.19, 0.85, 0.91, cz - 0.19, cz + 0.19);
+      turn(P.trim, c, 0.91, cz, [[0.15, 0], [0.11, 1.74], [0.17, 1.76], [0.17, 1.84]].map((q) => q), 4);
+      box(P.trim, c - 0.03, c + 0.03, 0.92, 0.98, z1 + 0.07, cz - 0.15);
+      for (let i = 0; i < 9; i++) box(P.trim, c - 0.014, c + 0.014, 0.26, 0.93, z1 + 0.2 + i * 0.17, z1 + 0.228 + i * 0.17, "yY");
+    }
+    box(P.trim, p0 - 0.02, p1 + 0.02, 2.75, 2.92, z1, zf + 0.02);
+    const yb = 2.92, rh = 0.85, hw = 1.95, z5 = zf + 0.14;
+    prism(P.trim, "z", [[dx - 1.72, yb], [dx + 1.72, yb], [dx, yb + rh * 0.88]], z1, zf, side);
+    for (const s of [-1, 1]) {
+      const A = [dx + s * hw, yb - 0.08], C2 = [dx, yb + rh], l2 = Math.hypot(hw, rh + 0.08), t2 = 0.1, Q = (q, d, z) => [q[0], q[1] + d, z], zz = s > 0 ? [z5, z1] : [z1, z5];
+      quad(roofC, Q(A, t2, zz[0]), Q(A, t2, zz[1]), Q(C2, t2, zz[1]), Q(C2, t2, zz[0]), [[zz[0], 0], [zz[1], 0], [zz[1], l2], [zz[0], l2]].map((q) => [q[0] / 2.2, q[1] / 2.2]));
+      quad("#e6e3dc", Q(A, 0, zz[1]), Q(A, 0, zz[0]), Q(C2, 0, zz[0]), Q(C2, 0, zz[1]));
+      quad(P.trim, Q(A, -0.03, zz[0]), Q(A, -0.03, zz[1]), Q(A, t2, zz[1]), Q(A, t2, zz[0]));
+      const [a, b] = s > 0 ? [C2, A] : [A, C2];
+      quad(P.trim, Q(a, -0.03, z5), Q(b, -0.03, z5), Q(b, t2, z5), Q(a, t2, z5));
+    }
+    turn(["#fff0cf", "glow"], dx, 2.66, z1 + 1, [[0, 0], [0.1, 0.03], [0.12, 0.09]], 10);
+    box("#6b5644", dx - 0.45, dx + 0.45, 0.24, 0.258, z1 + 0.1, z1 + 0.7);
+    /* lawn, a path of flags, beds of shrubs and flowers */
+    const lz = PD / 2 + 0.4;
+    flr("#6a9a48", x0, x1, z1, lz, 0.02);
+    flr("#5f8d40", x0 + 0.15, x1 - 0.15, z1 + 0.1, lz - 0.15, 0.024);
+    for (let z = zf + 0.62, i = 0; z < lz - 0.15; z += 0.62, i++) {
+      const w2 = i % 2 ? 0.02 : -0.02;
+      flr("#cdc6b7", dx - 0.62 + w2, dx - 0.03 + w2, z, Math.min(lz, z + 0.55), 0.034);
+      flr("#c0b9a9", dx + 0.03 + w2, dx + 0.62 + w2, z, Math.min(lz, z + 0.55), 0.034);
+    }
+    const r = mulberry(L.hs * 17 + 3), FL = ["#e0605a", "#f5cf57", "#f7f4ec", "#ee93b4", "#a48fdc"];
+    for (const [u0, u1] of [[x0 + 0.25, dx - 1.95], [dx + 1.95, x1 - 0.25]]) {
       if (u1 - u0 < 0.6) continue;
-      B2(soil, u0, u1, 0, 0.16, z1 + 0.08, z1 + 0.62);
-      for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.42) {
-        Sp(hedge, u, 0.3, z1 + 0.34, 0.2, 0.8);
-        Sp(FL[rnd11() * FL.length | 0], u + 0.1, 0.42 + rnd11() * 0.06, z1 + 0.5, 0.06, 1, false);
-        Sp(FL[rnd11() * FL.length | 0], u - 0.08, 0.4 + rnd11() * 0.06, z1 + 0.52, 0.055, 1, false);
+      box("#8f8878", u0, u1, 0, 0.17, z1 + 0.08, z1 + 0.72, "Y");
+      flr("#4c3829", u0, u1, z1 + 0.08, z1 + 0.72, 0.165);
+      for (let u = u0 + 0.28, i = 0; u < u1 - 0.15; u += 0.52, i++) {
+        const q = 0.2 + r() * 0.07;
+        ball(i % 2 ? "#4d7d3e" : "#3f6d38", u, 0.17 + q * 0.75, z1 + 0.32, q, 0.95, 8);
+        for (const e of [-0.14, 0.05, 0.2]) ball(FL[r() * FL.length | 0], u + e, 0.27 + r() * 0.07, z1 + 0.56 + r() * 0.08, 0.045, 0.8, 5);
       }
     }
-    if (!E) B2(M2("#6b4a2e", { roughness: 1 }), L.doorX - 0.45, L.doorX + 0.45, 0.24, 0.255, z1 + 0.06, z1 + 0.66, false);
-    B2(M2("#1c1d22"), L.doorX + 0.78, L.doorX + 1.08, E + 1.85, E + 2.08, z1 + 0.05, z1 + 0.07, false);
-    B2(M2("#d9b77a", { metalness: 0.7, roughness: 0.3 }), L.doorX + 0.82, L.doorX + 1.04, E + 1.9, E + 2.03, z1 + 0.07, z1 + 0.075, false);
-    const gut = M2("#e9e9e6", { roughness: 0.5 });
-    for (const zz of [z1 + 0.42, z0 - 0.42]) B2(gut, x0 - 0.3, x1 + 0.3, H3 - 0.02, H3 + 0.1, Math.min(zz, zz + 0.1), Math.max(zz, zz + 0.1));
-    for (const xx of [x0 - 0.22, x1 + 0.22]) B2(gut, xx - 0.05, xx + 0.05, E + 0.05, H3, z1 + 0.42, z1 + 0.5);
-    const chx = cxH + L.sd * (L.W / 2 - 1.6), chTop = H3 + (L.hs === 2 ? 3.4 : 2.9);
-    B2(M2("#5c5a58"), chx - 0.48, chx + 0.48, chTop, chTop + 0.1, czH - 2.28, czH - 1.32);
-    Cy(M2("#3b3836"), chx, chTop + 0.1, chTop + 0.35, czH - 1.8, 0.1, 0.1, true, 8);
   }
-  {
-    const hg = g.userData.houseGeos = [];
-    for (const e of acc.values()) {
-      const list = e.list.map((x) => {
-        if (!x.index) return x;
-        const n = x.toNonIndexed();
-        x.dispose();
-        return n;
-      });
-      const mg = mergeGeometries6(list, false);
-      list.forEach((x) => x.dispose());
-      if (!mg) continue;
-      const mesh = new THREE16.Mesh(mg, e.m);
-      mesh.castShadow = e.sh;
-      g.add(mesh);
-      hg.push(mg);
-    }
+  box(P.dark, dx + 1.14, dx + 1.4, E + 1.62, E + 1.78, z1, z1 + 0.02);
+  box(P.brass, dx + 1.16, dx + 1.38, E + 1.64, E + 1.76, z1 + 0.02, z1 + 0.025);
+  /* ---------- put it all in ---------- */
+  const inside = new THREE16.Group(), geos5 = g.userData.houseGeos = [];
+  inside.name = "house-inside";
+  /* the furniture of each floor is apart, so the floor you aren't on can be left out */
+  const floors = { dn: new THREE16.Group(), up: new THREE16.Group() };
+  inside.add(floors.dn, floors.up);
+  for (const { mesh, where } of B.meshes()) {
+    (where === "in" ? inside : floors[where] || g).add(mesh);
+    geos5.push(mesh.geometry);
   }
+  for (const [A, to] of [[RP, g], [RI, inside]]) for (const k in A) {
+    const mg = mergeGeometries6(A[k], false);
+    A[k].forEach((x) => x.dispose());
+    if (mg) to.add(new THREE16.Mesh(mg, roomMat(k.slice(5)))), geos5.push(mg);
+  }
+  g.add(inside);
+  g.userData.inside = inside;
+  g.userData.floors = floors;
 }
 var WT = /* @__PURE__ */ new Map();
 function wallTex(a) {
@@ -38597,7 +39013,6 @@ function buildExterior(rec, ownerName, pics = null) {
       return m;
     };
     buildHouse(g, houseLayout(rec), rec, put4, S2, own2);
-    if (g.userData.houseGeo) geos3.push(g.userData.houseGeo);
     if (g.userData.houseGeos) geos3.push(...g.userData.houseGeos);
   }
   if (rec.m) {
@@ -38681,6 +39096,29 @@ function buildExterior(rec, ownerName, pics = null) {
   put4(S2.drum, S2.drumA, -7.15, 0.5, ZBC + 2.2, 1, 1, 1);
   for (const y of [0.5, 1.2, 1.9]) put4(S2.box, S2.metal, -7.35, y, ZBC - 2, 0.5, 0.05, 3, false);
   for (const [y, dz] of [[0.72, -3], [0.72, -1.4], [1.42, -2.2], [1.42, -0.9]]) put4(S2.box, S2.wood, -7.35, y, ZBC + dz + 0.7, 0.4, 0.36, 0.7);
+  {
+    /* everything on the garage that never moves and shares a material becomes one mesh */
+    const by = /* @__PURE__ */ new Map();
+    for (const m of [...g.children]) {
+      if (!m.isMesh || Array.isArray(m.material) || m.children.length || m.name.startsWith("house-") || !m.geometry.index || !m.geometry.attributes.uv || Object.keys(m.geometry.attributes).length !== 3) continue;
+      const k = m.material.uuid + (m.castShadow ? "s" : "");
+      by.has(k) ? by.get(k).push(m) : by.set(k, [m]);
+    }
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const parts = list.map((m) => {
+        m.updateMatrix();
+        return m.geometry.clone().applyMatrix4(m.matrix);
+      }), mg = mergeGeometries6(parts, false);
+      parts.forEach((q) => q.dispose());
+      if (!mg) continue;
+      const one = new THREE16.Mesh(mg, list[0].material);
+      one.castShadow = list[0].castShadow;
+      geos3.push(mg);
+      list.forEach((m) => g.remove(m));
+      g.add(one);
+    }
+  }
   g.userData = { ...g.userData, tex: tex4, face: face2, accent, dispose() {
     tex4.dispose();
     face2.dispose();
@@ -39303,6 +39741,24 @@ var GarageSystem = class {
               w2.addInteriorK(o2.key + ":house", hx, hz, o2.yaw, L.W - 0.1, L.z1 - L.z0 - 0.1, y + L.fy);
             }
           }
+        }
+      }
+    }
+    if ((this.tIn = (this.tIn || 0) - dt) <= 0) {
+      /* nobody can see the inside of a house from down the road: leave it out */
+      this.tIn = 0.2;
+      const cp = this.c.camera.matrixWorld.elements;
+      for (const o2 of this.objs.values()) if (o2.g.userData.inside) {
+        const L = houseLayout(o2.rec);
+        if (!L) continue;
+        const [lx, lz] = this.toLocal(o2, cp[12], cp[14]), ex = Math.max(L.x0 - lx, 0, lx - L.x1), ez = Math.max(L.z0 - lz, 0, lz - L.z1), v = o2.g.userData.inside;
+        /* through the open front door you can see in from further away */
+        v.visible = Math.hypot(ex, ez) < (v.visible ? 3 : 0) + (lz > L.z1 ? 24 : 5);
+        const fl = o2.g.userData.floors;
+        if (fl && L.up) {
+          const cy = cp[13] - o2.y;
+          fl.up.visible = cy > L.up - 0.6;
+          fl.dn.visible = cy < L.up + 0.9;
         }
       }
     }
@@ -77462,7 +77918,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23d";
+var GAME_VER = "2026.12.23e";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -87376,7 +87832,7 @@ function renderSettings() {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume"),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
-      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working bedroom mirror", "The one over the dresser in your houses. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose points for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
@@ -112398,6 +112854,12 @@ function hMirSpots() {
     } catch {
     }
     for (const p of L ? L.props : []) {
+      if (p.k === "sink") {
+        /* bathroom mirrors, flat on the wall over each sink */
+        const q = sinkMirror(p), [sx, sz] = garage.toWorld(o, q.x + q.f * 4e-3, q.z);
+        out.push({ x: sx, z: sz, y: o.y + q.y, floor: o.y + p.y0, yaw: o.yaw + q.f * Math.PI / 2, w: q.w, h: q.h });
+        continue;
+      }
       if (p.k !== "dresser" || !p.mirror) continue;
       const lz = p.face > 0 ? p.z0 + 0.047 : p.z1 - 0.047, [x, z] = garage.toWorld(o, (p.x0 + p.x1) / 2, lz), yaw = o.yaw + (p.face > 0 ? 0 : Math.PI);
       out.push({ x, z, y: o.y + p.y1 + 0.475, floor: o.y + p.y0, yaw, w: p.x1 - p.x0 - 0.56, h: 0.79 });
