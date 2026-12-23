@@ -1316,6 +1316,457 @@ var init_x9models = __esm({
 // js/car.js
 import * as THREE8 from "three";
 import { mergeGeometries as mergeGeometries5, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+/* ---- one-piece models ----
+   A car used to be 60 to 80 little meshes (every handle, lamp, door line and wheel spoke), each one a separate job for the graphics
+   chip. Here the pieces are welded into a few: the paint, the glass, everything else, and a wheel each. What a piece was made of
+   (its colour, shine, metal, glow) is kept on its corners, so it looks the same. The welded shapes are kept per model and shared
+   by every car of that model */
+var FUSE = { cars: /* @__PURE__ */ new Map(), whl: /* @__PURE__ */ new Map(), mats: {}, raw: 0, noop: () => {
+} };
+/* geometry everyone shares: throwing one car away mustn't take it off the graphics card for the rest */
+var fuseKeep = (g) => {
+  g.dispose = FUSE.noop;
+  return g;
+};
+function fuseMat(env, hide = null) {
+  const m = new THREE8.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 1, metalness: 1, emissive: env ? "#ff1f2f" : "#ffffff" });
+  const U3 = { value: hide ? hide.clone() : new THREE8.Vector2() };
+  m.userData.fuse = 1;
+  m.userData.envK = 1;
+  Object.defineProperty(m, "fuseHide", { value: U3, enumerable: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uHide = U3;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aS; attribute vec3 aEm; varying vec4 vS; varying vec3 vEm; uniform vec2 uHide;").replace("#include <begin_vertex>", `#include <begin_vertex>
+  vS = aS; vEm = aEm * 4.0;
+  if (aS.w > 0.9 ? uHide.y > 0.5 : aS.w > 0.3 && aS.w < 0.6 && uHide.x > 0.5) transformed = vec3(0.0, 0.5, 0.0);`);
+    let f = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vS; varying vec3 vEm;").replace("#include <roughnessmap_fragment>", "float roughnessFactor = vS.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vS.y;").replace("vec3 totalEmissiveRadiance = emissive;", "vec3 totalEmissiveRadiance = vEm * (vS.w > 0.7 ? min(emissive.r, 2.2) : 1.0);");
+    if (env) f = f.replace("#include <envmap_physical_pars_fragment>", THREE8.ShaderChunk.envmap_physical_pars_fragment.replace(/\benvMapIntensity\b/g, "(envMapIntensity * vS.z * 2.0)"));
+    sh.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => "fuse1" + (env ? "e" : "");
+  /* a copy of its own (three.js doesn't copy the shader change by itself) */
+  m.clone = () => {
+    const c = fuseMat(env, U3.value);
+    c.opacity = m.opacity;
+    c.transparent = m.transparent;
+    c.emissiveIntensity = m.emissiveIntensity;
+    if (env) trackCarMat(c);
+    return c;
+  };
+  return m;
+}
+var fuseCarMat = () => FUSE.mats.car || (FUSE.mats.car = trackCarMat(fuseMat(true)));
+var fusePplMat = () => FUSE.mats.ppl || (FUSE.mats.ppl = fuseMat(false));
+var fuseOk = (m, vc) => !!m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.map && !m.normalMap && !m.bumpMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && !m.alphaMap && !m.aoMap && !m.transparent && !(m.opacity < 1) && !(m.alphaTest > 0) && !m.flatShading && !m.wireframe && !m.userData.dmg && !m.userData.fuse && m.visible !== false && m.depthWrite !== false && (vc || !m.vertexColors) && m.onBeforeCompile === THREE8.Material.prototype.onBeforeCompile;
+var _fzV = new THREE8.Vector3(), _fzN = new THREE8.Matrix3();
+/* parts: [{ g geometry, M matrix, m material, tag }]. kind: "std" keeps what each was made of; "uv" keeps texture coordinates; "" just the shape */
+function fuseGeo(parts, kind) {
+  let nv = 0, ni = 0;
+  for (const p of parts) {
+    const n = p.g.attributes.position.count, d = kind === "std" && p.m.side === THREE8.DoubleSide ? 2 : 1;
+    nv += n * d;
+    ni += (p.g.index ? p.g.index.count : n) * d;
+  }
+  const P = new Float32Array(nv * 3), N3 = new Float32Array(nv * 3), I3 = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), std = kind === "std", U3 = kind === "uv" ? new Float32Array(nv * 2) : null, C2 = std ? new Uint16Array(nv * 4) : null, S2 = std ? new Uint8Array(nv * 4) : null, E = std ? new Uint16Array(nv * 4) : null;
+  let v = 0, k = 0;
+  const q16 = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535))), q8 = (x) => Math.max(0, Math.min(255, Math.round(x * 255)));
+  for (const p of parts) {
+    const g = p.g, A = g.attributes.position, B2 = g.attributes.normal, UV = U3 && g.attributes.uv, VC = std && p.m.vertexColors && g.attributes.color, n = A.count, ix = g.index, m = p.m, flip = p.M.determinant() < 0;
+    _fzN.getNormalMatrix(p.M);
+    p.v0 = v;
+    p.i0 = k;
+    const box9 = p.box = new THREE8.Box3();
+    for (const back of std && m.side === THREE8.DoubleSide ? [0, 1] : [0]) {
+      const b0 = v;
+      for (let i = 0; i < n; i++, v++) {
+        _fzV.fromBufferAttribute(A, i).applyMatrix4(p.M);
+        P[v * 3] = _fzV.x;
+        P[v * 3 + 1] = _fzV.y;
+        P[v * 3 + 2] = _fzV.z;
+        box9.expandByPoint(_fzV);
+        if (B2) {
+          _fzV.fromBufferAttribute(B2, i).applyMatrix3(_fzN).normalize();
+          const s = back ? -1 : 1;
+          N3[v * 3] = _fzV.x * s;
+          N3[v * 3 + 1] = _fzV.y * s;
+          N3[v * 3 + 2] = _fzV.z * s;
+        }
+        if (UV) U3[v * 2] = UV.getX(i), U3[v * 2 + 1] = UV.getY(i);
+        if (std) {
+          const c = m.color;
+          C2[v * 4] = q16(c.r * (VC ? VC.getX(i) : 1));
+          C2[v * 4 + 1] = q16(c.g * (VC ? VC.getY(i) : 1));
+          C2[v * 4 + 2] = q16(c.b * (VC ? VC.getZ(i) : 1));
+          C2[v * 4 + 3] = 65535;
+          const e = m.emissive, ei = (m.emissiveIntensity ?? 1) / 4, glow = (e.r + e.g + e.b) * ei > 1e-3;
+          S2[v * 4] = q8(m.roughness);
+          S2[v * 4 + 1] = q8(m.metalness);
+          S2[v * 4 + 2] = q8((m.userData.envK ?? 0) / 2);
+          /* 1: a stock tail lamp, 0.45: a stock headlamp, 0.8: any other red light (they all blink with the hazards) */
+          S2[v * 4 + 3] = p.tag === "t" ? 255 : p.tag === "h" ? 115 : glow && e.r > 0.5 && e.g < 0.3 && e.b < 0.3 ? 204 : 0;
+          if (glow) E[v * 4] = q16(e.r * ei), E[v * 4 + 1] = q16(e.g * ei), E[v * 4 + 2] = q16(e.b * ei);
+        }
+      }
+      const turn = flip !== !!back, c = ix ? ix.count : n;
+      for (let i = 0; i < c; i += 3) {
+        const a = b0 + (ix ? ix.getX(i) : i), b = b0 + (ix ? ix.getX(i + 1) : i + 1), d = b0 + (ix ? ix.getX(i + 2) : i + 2);
+        I3[k++] = a;
+        I3[k++] = turn ? d : b;
+        I3[k++] = turn ? b : d;
+      }
+    }
+    p.v1 = v;
+    p.i1 = k;
+  }
+  const o = new THREE8.BufferGeometry();
+  o.setAttribute("position", new THREE8.BufferAttribute(P, 3));
+  o.setAttribute("normal", new THREE8.BufferAttribute(N3, 3));
+  if (U3) o.setAttribute("uv", new THREE8.BufferAttribute(U3, 2));
+  if (std) {
+    o.setAttribute("color", new THREE8.BufferAttribute(C2, 4, true));
+    o.setAttribute("aS", new THREE8.BufferAttribute(S2, 4, true));
+    o.setAttribute("aEm", new THREE8.BufferAttribute(E, 4, true));
+  }
+  o.setIndex(new THREE8.BufferAttribute(I3, 1));
+  o.computeBoundingBox();
+  o.computeBoundingSphere();
+  return o;
+}
+/* weld a finished car body (and remember the result for the next one of its kind) */
+function fuseBody(g, body, model2, paint2) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE8.Matrix4().copy(body.matrixWorld).invert(), L = { paint: [], glass: [], trim: [] }, root0 = body.children[0], main = new THREE8.Box3(), bb = new THREE8.Box3();
+  let rest = 0;
+  const go = (o, held, first) => {
+    if (o.userData.keep || o.userData.rider || !o.visible) held = true;
+    if (o.isMesh) {
+      const M2 = new THREE8.Matrix4().multiplyMatrices(inv, o.matrixWorld), m = o.material, tag = o.userData.stockLamp;
+      if (first && !tag) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        main.union(bb.copy(o.geometry.boundingBox).applyMatrix4(M2));
+      }
+      const k = held || Array.isArray(m) || o.children.length || !o.geometry.attributes.normal ? null : m === paint2 ? "paint" : m.userData.glass && !tag ? "glass" : fuseOk(m) ? "trim" : null;
+      if (k) L[k].push({ g: o.geometry, M: M2, m, tag, o, top: o.parent === body });
+      else rest++;
+    }
+    for (const c of o.children) go(c, held, first);
+  };
+  for (const c of body.children) go(c, false, c === root0);
+  let C2 = FUSE.cars.get(model2);
+  if (!C2) {
+    C2 = { rest, main, parts: {}, bump: [], glassM: L.glass[0] && L.glass[0].m };
+    for (const [k, kind] of [["paint", "uv"], ["glass", ""], ["trim", "std"]]) if (L[k].length) {
+      C2[k] = fuseKeep(fuseGeo(L[k], kind));
+      C2.parts[k] = L[k].map((p) => ({ i0: p.i0, i1: p.i1, v0: p.v0, v1: p.v1, box: p.box, top: p.top }));
+    }
+    /* which pieces are the front bumper: they droop when the car's badly smashed */
+    let maxZ = -1e9;
+    for (const k in C2.parts) for (const p of C2.parts[k]) maxZ = Math.max(maxZ, p.box.max.z);
+    for (const k in C2.parts) for (const p of C2.parts[k]) if (p.top && (p.box.min.z + p.box.max.z) / 2 > maxZ - 0.45 && (p.box.min.y + p.box.max.y) / 2 < 0.75 && p.box.max.x - p.box.min.x > 0.8 && p.box.max.y - p.box.min.y < 0.6) C2.bump.push([k, p.v0, p.v1, (p.box.min.x + p.box.max.x) / 2]);
+    C2.far = L.trim.filter((p) => {
+      const s = p.g.boundingBox || (p.g.computeBoundingBox(), p.g.boundingBox), b = s.clone().applyMatrix4(p.M), a = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((x, y) => y - x);
+      return a[0] * a[1] > 0.02 || p.tag;
+    }).concat(L.glass).map((p) => ({ g: p.g, M: p.M, m: p.m, tag: p.tag }));
+    FUSE.cars.set(model2, C2);
+  }
+  for (const k in L) for (const p of L[k]) p.o.parent.remove(p.o);
+  fuseAdd(g, body, C2, paint2);
+  return C2;
+}
+/* hang the welded pieces on a car */
+function fuseAdd(g, body, C2, paint2) {
+  const F3 = { C: C2 }, add2 = (k, m) => {
+    if (!C2[k]) return;
+    const o = F3[k] = new THREE8.Mesh(C2[k], m);
+    o.castShadow = true;
+    o.userData.fuse = k;
+    body.add(o);
+  };
+  add2("paint", paint2);
+  add2("glass", C2.glassM);
+  add2("trim", fuseCarMat());
+  const first = F3.paint || F3.trim;
+  if (first) {
+    /* add-on lights and guns are placed by the size of the main shell, as before */
+    first.userData.mainBox = C2.main;
+    body.children.splice(body.children.indexOf(first), 1);
+    body.children.unshift(first);
+  }
+  g.userData.fuse = F3;
+}
+/* the far-off version: everything but the paint in one piece (wheels and windows too, without the tiny bits) */
+function fuseFar(C2, wheels) {
+  if (C2.farG) return C2.farG;
+  const L = C2.far.map((p) => {
+    if (!p.m.userData.glass) return p;
+    /* you see a bit of daylight through the windows: mix it in */
+    const m = new THREE8.MeshStandardMaterial({ color: p.m.color.clone().lerp(new THREE8.Color("#8a929a"), 0.13), roughness: 0.12, metalness: 0.6, emissive: p.m.emissive, emissiveIntensity: p.m.emissiveIntensity });
+    m.userData.envK = 1.4;
+    return { ...p, m };
+  });
+  for (const w2 of wheels) {
+    const G5 = new THREE8.CylinderGeometry(w2.r, w2.r, w2.w || 0.34, 14);
+    G5.rotateZ(Math.PI / 2);
+    const H4 = new THREE8.CylinderGeometry(w2.r * 0.58, w2.r * 0.58, (w2.w || 0.34) + 0.02, 12);
+    H4.rotateZ(Math.PI / 2);
+    const M2 = new THREE8.Matrix4().makeTranslation(w2.pivot.position.x, w2.pivot.position.y, w2.pivot.position.z);
+    L.push({ g: G5, M: M2, m: mat("#15171c", { roughness: 0.92, envK: 0.15 }) }, { g: H4, M: M2, m: mat(w2.col || "#8a8f98", { metalness: 0.5, roughness: 0.4 }) });
+  }
+  return C2.farG = fuseKeep(fuseGeo(L, "std"));
+}
+/* how much of a car to draw at this distance: brake calipers and the driver only up close; far away it's two pieces */
+function carDetail(car, d) {
+  const ud = car.mesh.userData, F3 = ud.fuse;
+  if (car.rider3) personLod(car.rider3, d);
+  if (car.drv3) personLod(car.drv3, d), car.drv3.g.visible = d < 48 && !car.drv3.gone;
+  if (!F3 || car.riderKind || ud.bigLook || ud.customHolder) return;
+  const lv = d < (F3.lv === 0 ? 30 : 26) ? 0 : d < (F3.lv <= 1 ? 62 : 56) ? 1 : d < (F3.lv <= 2 ? 84 : 77) ? 2 : 3;
+  if (lv === F3.lv) return;
+  F3.lv = lv;
+  for (const c of F3.cal || []) c.visible = lv < 1;
+  const far = lv > 2 && ud.wheels && ud.wheels.length > 3 && F3.trim && !(ud.dmgLv > 0.01);
+  if (far !== !!F3.farOn) {
+    F3.farOn = far;
+    F3.trim.geometry = far ? fuseFar(F3.C, ud.wheels) : F3.C.trim;
+    if (F3.glass) F3.glass.visible = !far;
+    for (const w2 of ud.wheels) w2.pivot.visible = !far;
+    if (F3.blob) F3.blob.visible = !far;
+  }
+}
+/* stock lamps on and off (when you've fitted your own) */
+function fuseLamps(ud, h, t2) {
+  const T3 = ud.fuse && ud.fuse.trim;
+  if (!T3) return;
+  if (T3.material === FUSE.mats.car) {
+    if (!h && !t2) return;
+    T3.material = FUSE.mats.car.clone();
+  }
+  if (T3.material.fuseHide) T3.material.fuseHide.value.set(h ? 1 : 0, t2 ? 1 : 0);
+}
+/* first person: only the pieces of a welded mesh that are in the way of your view are left out. Returns what's left as a mesh */
+function fuseCut(o, gone) {
+  const C2 = o.parent && fuseOf(o), parts = C2 && C2.parts[o.userData.fuse];
+  if (!parts) return null;
+  const keep = parts.filter((p) => !gone(p.box));
+  if (keep.length === parts.length) return { all: true };
+  if (!keep.length) return { none: true };
+  const g = new THREE8.BufferGeometry(), src = o.geometry, I3 = [];
+  for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+  for (const p of keep) for (let i = p.i0; i < p.i1; i++) I3.push(src.index ? src.index.getX(i) : i);
+  g.setIndex(I3);
+  g.boundingSphere = src.boundingSphere;
+  g.boundingBox = src.boundingBox;
+  const r = new THREE8.Mesh(g, o.material);
+  r.castShadow = false;
+  r.visible = false;
+  r.userData.cockpit = true;
+  r.name = "ck-rest";
+  return { rest: r, main: parts[0] && gone(parts[0].box) };
+}
+var fuseOf = (o) => {
+  for (let q = o; q; q = q.parent) if (q.userData.fuse && q.userData.fuse.C) return q.userData.fuse.C;
+  return null;
+};
+/* anything that doesn't move inside itself: weld what's plain into one mesh, and the rest by material */
+function fuseStatic(root, keep = null, env = false) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE8.Matrix4().copy(root.matrixWorld).invert(), std = [], by = /* @__PURE__ */ new Map(), drop = [];
+  let sh = false;
+  const go = (o) => {
+    if (keep && keep.has(o) || !o.visible || o.userData.keep) return;
+    if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.geometry.attributes.normal && !o.children.length) {
+      const p = { g: o.geometry, M: new THREE8.Matrix4().multiplyMatrices(inv, o.matrixWorld), m: o.material, o };
+      if (fuseOk(o.material, true)) std.push(p);
+      else if (o.material.isMeshStandardMaterial && !o.material.vertexColors) (by.get(o.material) || by.set(o.material, []).get(o.material)).push(p);
+      return;
+    }
+    for (const c of o.children) go(c);
+  };
+  for (const c of root.children) go(c);
+  const put3 = (L, kind, m) => {
+    if (L.length < 2) return null;
+    sh = L.some((p) => p.o.castShadow);
+    const o = new THREE8.Mesh(fuseGeo(L, kind), m);
+    o.castShadow = sh;
+    o.receiveShadow = L.some((p) => p.o.receiveShadow);
+    for (const p of L) drop.push(p.o);
+    root.add(o);
+    return o;
+  };
+  const out = [];
+  let r = put3(std, "std", fusePplMat());
+  if (r) out.push(r);
+  for (const [m, L] of by) if (r = put3(L, "uv", m)) out.push(r);
+  for (const o of drop) o.parent.remove(o);
+  void env;
+  return out;
+}
+/* ---- a person in one piece ----
+   A dressed passer-by is 25 to 50 little meshes and about 25,000 triangles, which nobody can see from across the street. From a few
+   metres off they're drawn as one mesh with the detail you couldn't make out left out: every corner remembers which limb it rides on, so
+   they still walk, wave and steer. Close up you get the full version back */
+var _fpW = /* @__PURE__ */ new WeakMap();
+function fuseTexels(map) {
+  const im = map.image;
+  if (!im) return null;
+  let t2 = _fpW.get(im);
+  if (t2 === void 0) {
+    t2 = null;
+    try {
+      const S2 = 96, c = document.createElement("canvas");
+      c.width = c.height = S2;
+      const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(im, 0, 0, S2, S2);
+      const d = x.getImageData(0, 0, S2, S2).data, o = t2 = new Float32Array(S2 * S2 * 3);
+      for (let i = 0; i < S2 * S2; i++) for (let k = 0; k < 3; k++) {
+        const s = d[i * 4 + k] / 255;
+        o[i * 3 + k] = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      }
+      o.S = S2;
+    } catch {
+    }
+    _fpW.set(im, t2);
+  }
+  return t2;
+}
+function fuseSkinMat() {
+  if (!FUSE.mats.skin) {
+    const make = () => {
+      const m = fuseMat(false), c0 = m.clone;
+      m.side = THREE8.DoubleSide;
+      m.clone = () => {
+        const c = c0();
+        c.side = THREE8.DoubleSide;
+        return c;
+      };
+      return m;
+    };
+    FUSE.mats.skin = make();
+  }
+  return FUSE.mats.skin;
+}
+function fusePerson(d) {
+  const root = d.g, inv = new THREE8.Matrix4(), M2 = new THREE8.Matrix4(), N9 = new THREE8.Matrix3(), V = new THREE8.Vector3(), W3 = new THREE8.Vector3(), P0 = [], heads = d.head;
+  root.updateMatrixWorld(true);
+  inv.copy(root.matrixWorld).invert();
+  let top3 = 0;
+  const go = (o, hd, off) => {
+    if (o === heads) hd = true;
+    off = off || !o.visible;
+    if (o.isMesh && !off && o.userData.body1) {
+      const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;
+      if (m && m.visible !== false && !(m.transparent && m.opacity < 0.35) && g.attributes.position && g.attributes.normal && P0.length < 63) {
+        P0.push({ o, m, g, hd });
+        top3 += g.attributes.position.count;
+      }
+    }
+    for (const c of o.children) go(c, hd, off);
+  };
+  go(root, false, false);
+  if (!P0.length) return null;
+  const bits = 15, H = 1 << bits, keys = new Float64Array(H).fill(-1), vals = new Uint16Array(H), P = [], N3 = [], C2 = [], S2 = [], E = [], J = [], I3 = [], binv = [];
+  let nv = 0;
+  P0.forEach((p, b) => {
+    const { o, m, g, hd } = p, A = g.attributes.position, B2 = g.attributes.normal, UV = g.attributes.uv, VC = m.vertexColors && g.attributes.color, aS = m.userData.fuse && g.attributes.aS, aE = aS && g.attributes.aEm;
+    M2.multiplyMatrices(inv, o.matrixWorld);
+    binv.push(new THREE8.Matrix4().copy(M2).invert());
+    N9.getNormalMatrix(M2);
+    const flip = M2.determinant() < 0, n = A.count, tx = m.map && UV ? fuseTexels(m.map) : null, map = new Int32Array(n), std = m.roughness !== void 0, e = m.emissive, ei = (m.emissiveIntensity ?? 1) / 4, glow = !!e && (e.r + e.g + e.b) * ei > 1e-3;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    W3.copy(g.boundingSphere.center).applyMatrix4(M2);
+    const sz = g.boundingSphere.radius * M2.getMaxScaleOnAxis(), q0 = sz < 0.022 ? 170 : hd ? 76 : 36;
+    for (let i = 0; i < n; i++) {
+      V.fromBufferAttribute(A, i).applyMatrix4(M2);
+      const x = V.x, y = V.y, z = V.z;
+      V.fromBufferAttribute(B2, i).applyMatrix3(N9).normalize();
+      /* corners in the same tiny cube on the same limb become one (but not the inside and the outside of a collar) */
+      /* eyes and glasses are small and shiny: they keep more of their shape */
+      const fine = aS && hd && aS.getX(i) < 0.4 && VC, q = fine ? 190 : q0, tone = VC && hd ? Math.min(7, (VC.getX(i) + VC.getY(i) + VC.getZ(i)) * 6 | 0) : 0;
+      const key2 = ((Math.round(x * q) & 255) + (Math.round(y * q) & 255) * 256 + (Math.round(z * q) & 255) * 65536) * 2048 + (fine ? 1024 : 0) + tone * 128 + b * 2 + (V.x * (x - W3.x) + V.y * (y - W3.y) + V.z * (z - W3.z) < 0 ? 1 : 0);
+      let h = (Math.imul(key2 | 0, 2654435761) ^ Math.imul(key2 / 4294967296 | 0, 40503)) >>> 32 - bits;
+      while (keys[h] !== -1 && keys[h] !== key2) h = h + 1 & H - 1;
+      if (keys[h] === key2) {
+        map[i] = vals[h];
+        continue;
+      }
+      if (nv > H * 0.8) return;
+      keys[h] = key2;
+      map[i] = vals[h] = nv++;
+      P.push(x, y, z);
+      N3.push(V.x, V.y, V.z);
+      let r = m.color ? m.color.r : 1, gg = m.color ? m.color.g : 1, bb = m.color ? m.color.b : 1;
+      if (VC) r *= VC.getX(i), gg *= VC.getY(i), bb *= VC.getZ(i);
+      if (tx) {
+        const rp = m.map.repeat, of = m.map.offset;
+        let u = UV.getX(i) * rp.x + of.x, v = UV.getY(i) * rp.y + of.y;
+        u -= Math.floor(u);
+        v -= Math.floor(v);
+        if (m.map.flipY !== false) v = 1 - v;
+        const k = (Math.min(tx.S - 1, v * tx.S | 0) * tx.S + Math.min(tx.S - 1, u * tx.S | 0)) * 3;
+        r *= tx[k], gg *= tx[k + 1], bb *= tx[k + 2];
+      }
+      C2.push(Math.min(65535, r * 65535), Math.min(65535, gg * 65535), Math.min(65535, bb * 65535), 65535);
+      if (aS) S2.push(aS.getX(i) * 255, aS.getY(i) * 255, 0, 0), E.push(aE.getX(i) * 65535, aE.getY(i) * 65535, aE.getZ(i) * 65535, 0);
+      else S2.push(std ? m.roughness * 255 : 255, std ? m.metalness * 255 : 0, 0, 0), glow ? E.push(Math.min(65535, e.r * ei * 65535), Math.min(65535, e.g * ei * 65535), Math.min(65535, e.b * ei * 65535), 0) : E.push(0, 0, 0, 0);
+      J.push(b);
+    }
+    const ix = g.index, c = ix ? ix.count : n;
+    for (let i = 0; i < c; i += 3) {
+      const a = map[ix ? ix.getX(i) : i], f = map[ix ? ix.getX(i + 1) : i + 1], k = map[ix ? ix.getX(i + 2) : i + 2];
+      if (a !== f && f !== k && a !== k) flip ? I3.push(a, k, f) : I3.push(a, f, k);
+    }
+  });
+  const o = new THREE8.BufferGeometry(), si = new Uint8Array(nv * 4), sw2 = new Float32Array(nv * 4);
+  for (let i = 0; i < nv; i++) si[i * 4] = J[i], sw2[i * 4] = 1;
+  o.setAttribute("position", new THREE8.BufferAttribute(new Float32Array(P), 3));
+  o.setAttribute("normal", new THREE8.BufferAttribute(new Float32Array(N3), 3));
+  o.setAttribute("color", new THREE8.BufferAttribute(new Uint16Array(C2), 4, true));
+  o.setAttribute("aS", new THREE8.BufferAttribute(new Uint8Array(S2), 4, true));
+  o.setAttribute("aEm", new THREE8.BufferAttribute(new Uint16Array(E), 4, true));
+  o.setAttribute("skinIndex", new THREE8.BufferAttribute(si, 4));
+  o.setAttribute("skinWeight", new THREE8.BufferAttribute(sw2, 4));
+  o.setIndex(new THREE8.BufferAttribute(new Uint16Array(I3), 1));
+  o.boundingSphere = new THREE8.Sphere(new THREE8.Vector3(0, -0.6, 0), 1.9);
+  o.boundingBox = new THREE8.Box3(new THREE8.Vector3(-1, -2, -1), new THREE8.Vector3(1, 0.5, 1));
+  const mesh = new THREE8.SkinnedMesh(o, fuseSkinMat()), sk = new THREE8.Skeleton(P0.map((p) => p.o), binv);
+  /* limbs are worked out relative to the person, not the world, so nothing shakes a long way from the start */
+  sk.update = () => {
+    inv.copy(root.matrixWorld).invert();
+    for (let i = 0; i < P0.length; i++) M2.multiplyMatrices(inv, P0[i].o.matrixWorld).multiply(binv[i]).toArray(sk.boneMatrices, i * 16);
+    if (sk.boneTexture) sk.boneTexture.needsUpdate = true;
+  };
+  mesh.bindMode = "detached";
+  mesh.bind(sk, new THREE8.Matrix4());
+  mesh.boundingSphere = o.boundingSphere;
+  mesh.boundingBox = o.boundingBox;
+  mesh.castShadow = P0[0].o.castShadow;
+  mesh.name = "person-far";
+  root.add(mesh);
+  d.farM = mesh;
+  d.farP = P0.map((p) => [p.o, p.o.layers.mask]);
+  return mesh;
+}
+/* the light version from a few metres away */
+function personLod(d, dist) {
+  if (!d || d.farBad) return;
+  const far = dist > (d.farOn ? 7 : 8.5);
+  if (far === !!d.farOn) return;
+  if (far && !d.farM) try {
+    if (!fusePerson(d)) d.farBad = 1;
+  } catch (e) {
+    d.farBad = 1;
+    console.warn("[overpass] person weld", e);
+  }
+  if (d.farBad) return;
+  d.farOn = far;
+  d.farM.visible = far;
+  for (const [o, k] of d.farP) o.layers.mask = far ? 0 : k;
+}
+function personDrop(d) {
+  if (!d || !d.farM) return;
+  d.farM.geometry.dispose();
+  d.farM.skeleton.dispose();
+}
 function reg(m, envK) {
   m.userData.envK = envK;
   m.envMap = ENV;
@@ -1444,6 +1895,7 @@ function crumple(carMesh, d, F3, R5) {
   C2.key = key2;
   C2.ck = ck;
   if (key2 === "0") return;
+  if (ud.fuse && ud.fuse.farOn && !C2.list.length) carDetail({ mesh: carMesh }, 0);
   if (!C2.list.length) {
     body.updateMatrixWorld(true);
     const inv = new THREE8.Matrix4().copy(body.matrixWorld).invert();
@@ -1476,6 +1928,8 @@ function crumple(carMesh, d, F3, R5) {
       A[i + 1] = B2[i + 1] + _cd.y;
       A[i + 2] = B2[i + 2] + _cd.z;
     }
+    const sagK = Math.max(0, (d - 0.55) / 0.45);
+    if (sagK > 0 && ud.fuse && e.o.userData.fuse) for (const [k, v0, v1, cx] of ud.fuse.C.bump) if (k === e.o.userData.fuse) for (let i = v0; i < v1; i++) A[i * 3 + 1] += (B2[i * 3] - cx) * 0.22 * sagK - 0.12 * sagK;
     P.needsUpdate = true;
     e.g.computeBoundingSphere();
   }
@@ -1547,6 +2001,7 @@ function setDamage(car, d, front = 0, rear = 0) {
     });
   }
   if (ud.dmgGlass) for (const c of ud.dmgGlass.values()) c.userData.dmg.value = d;
+  if (ud.fuse && !ud.bumper) ud.bumper = [];
   if (!ud.bumper) {
     const box9 = new THREE8.Box3(), parts = [];
     let maxZ = -1e9;
@@ -1881,30 +2336,54 @@ function setFloaties(mesh, on, cfg) {
     }
   }
 }
+/* a wheel in one piece: tyre, rim, hub and spokes, with a dark cap on the side you never see */
+function fuseWheel(rr3, ww, spokes, sides, rimCol) {
+  const k = [rr3, ww, spokes, sides.join(""), rimCol].join("_");
+  let g = FUSE.whl.get(k);
+  if (g) return g;
+  const I4 = new THREE8.Matrix4(), L = [{ g: tireGeo(rr3, ww), M: I4, m: mat("#15171c", { roughness: 0.92, envK: 0.15 }) }], metalM = mat(rimCol, { metalness: 0.9, roughness: 0.22, envK: 1.3 }), darkM = mat("#20232a", { roughness: 0.5, metalness: 0.6 });
+  for (const sg of sides) {
+    const [mg, dg] = rimGeos(rr3, ww, spokes, sg);
+    L.push({ g: mg, M: I4, m: metalM }, { g: dg, M: I4, m: darkM });
+  }
+  if (sides.length === 1) {
+    const c = new THREE8.CircleGeometry(rr3 * 0.6, 14);
+    c.rotateY(-sides[0] * Math.PI / 2);
+    c.translate(-sides[0] * ww * 0.45, 0, 0);
+    L.push({ g: c, M: I4, m: darkM });
+  }
+  FUSE.whl.set(k, g = fuseKeep(fuseGeo(L, "std")));
+  return g;
+}
+function fuseCaliper(rr3, ww, sg) {
+  const k = ["cal", rr3, ww, sg].join("_");
+  let g = FUSE.whl.get(k);
+  if (!g) {
+    const b = new THREE8.BoxGeometry(0.07, rr3 * 0.22, rr3 * 0.34);
+    b.translate(sg * ww / 2 * 0.62, rr3 * 0.3, -rr3 * 0.12);
+    FUSE.whl.set(k, g = fuseKeep(fuseGeo([{ g: b, M: new THREE8.Matrix4(), m: mat("#c8322c", { roughness: 0.4 }) }], "std")));
+  }
+  return g;
+}
 function addWheels(g, list, model2 = "coupe", r = 0.42, w2 = 0.34) {
-  const wheels = [], [spokes, rimCol] = WSTYLE[model2] || [5, "#c9ced8"];
-  const tireM = mat("#15171c", { roughness: 0.92, envK: 0.15, side: THREE8.DoubleSide }), metalM = mat(rimCol, { metalness: 0.9, roughness: 0.22, envK: 1.3, side: THREE8.DoubleSide }), darkM = mat("#20232a", { roughness: 0.5, metalness: 0.6, side: THREE8.DoubleSide }), calM = mat("#c8322c", { roughness: 0.4 });
+  const wheels = [], cal = [], [spokes, rimCol] = WSTYLE[model2] || [5, "#c9ced8"], M2 = fuseCarMat();
   list.forEach(([x, z, rr3 = r, ww = w2]) => {
     const pivot = new THREE8.Group();
     pivot.position.set(x, rr3, z);
     const spin = new THREE8.Group();
     pivot.add(spin);
-    const tire = new THREE8.Mesh(tireGeo(rr3, ww), tireM);
+    const sides = Math.abs(x) < 0.05 ? [1, -1] : [Math.sign(x)], tire = new THREE8.Mesh(fuseWheel(rr3, ww, spokes, sides, rimCol), M2);
     tire.castShadow = true;
     spin.add(tire);
-    const sides = Math.abs(x) < 0.05 ? [1, -1] : [Math.sign(x)];
-    for (const sg of sides) {
-      const [mg, dg] = rimGeos(rr3, ww, spokes, sg);
-      spin.add(new THREE8.Mesh(mg, metalM), new THREE8.Mesh(dg, darkM));
-      if (rr3 < 0.6) {
-        const cal = new THREE8.Mesh(new THREE8.BoxGeometry(0.07, rr3 * 0.22, rr3 * 0.34), calM);
-        cal.position.set(sg * ww / 2 * 0.62, rr3 * 0.3, -rr3 * 0.12);
-        pivot.add(cal);
-      }
+    if (rr3 < 0.6) for (const sg of sides) {
+      const c = new THREE8.Mesh(fuseCaliper(rr3, ww, sg), M2);
+      pivot.add(c);
+      cal.push(c);
     }
     g.add(pivot);
-    wheels.push({ pivot, spin, front: z > 0, r: rr3 });
+    wheels.push({ pivot, spin, front: z > 0, r: rr3, w: ww, col: rimCol });
   });
+  wheels.cal = cal;
   return wheels;
 }
 function finish2(model2, body, paint2, P, wl) {
@@ -1981,15 +2460,21 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   const P = { dark: mat("#1d2029"), trim: mat("#101218", { roughness: 0.6 }), line: mat("#0c0d12", { roughness: 0.8 }), glass: mat("#16222e", { roughness: 0.04, metalness: 0.7, emissive: "#0b1a28", emissiveIntensity: 0.35, envK: 1.6, transparent: true, opacity: 0.6 }), white: mat("#ffffff", { roughness: 0.5 }), chrome: mat("#d9dde4", { metalness: 1, roughness: 0.12, envK: 1.4 }) };
   P.glass.userData.glass = true;
   CUR = BUILDERS[model2] ? model2 : "coupe";
-  const build3 = BUILDERS[CUR];
-  const wl = build3(body, paint2, P);
-  try {
-    finish2(CUR, body, paint2, P, wl);
-  } catch (e) {
-    console.warn("car finish", e);
+  const done = !FUSE.raw && FUSE.cars.get(CUR), quick = done && done.rest === 0 && done.wl;
+  let wl;
+  if (quick) {
+    wl = done.wl;
+    fuseAdd(g, body, done, paint2);
+  } else {
+    wl = BUILDERS[CUR](body, paint2, P);
+    try {
+      finish2(CUR, body, paint2, P, wl);
+    } catch (e) {
+      console.warn("car finish", e);
+    }
   }
   /* motorbikes used to come with a built-in dark stand-in rider: the real 3D people ride them now, so take it off entirely */
-  if (CUR === "bike" || CUR === "apex") {
+  if (!quick && (CUR === "bike" || CUR === "apex")) {
     const rid = [];
     body.traverse((o) => {
       if (o.userData && o.userData.rider) rid.push(o);
@@ -2002,6 +2487,11 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   body.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
+  if (!quick && !FUSE.raw) try {
+    fuseBody(g, body, CUR, paint2).wl = wl;
+  } catch (e) {
+    console.warn("[overpass] weld", e);
+  }
   const wheels = addWheels(g, wl, CUR);
   const len = { hatch: 4.2, muscle: 5.4, pickup: 5.4, van: 5.4, monster: 5.6, buggy: 3.8, bike: 2.4, apex: 2.3, vortex: 4.6 }[model2] || 5, bw = { monster: 3.6, bike: 0.9, apex: 0.8, trail: 2.9 }[model2] || 2.6;
   const blob3 = new THREE8.Mesh(new THREE8.PlaneGeometry(bw * 1.3, len * 1.18), new THREE8.MeshBasicMaterial({ color: 0, map: contactTex(), transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -2009,7 +2499,9 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   blob3.position.y = 0.04;
   blob3.renderOrder = 1;
   g.add(blob3);
-  g.userData = { body, wheels, paint: paint2, model: model2, lean: isBike(model2) ? 0.42 : 0 };
+  const F3 = g.userData.fuse;
+  if (F3) F3.cal = wheels.cal, F3.blob = blob3;
+  g.userData = { body, wheels, paint: paint2, model: model2, lean: isBike(model2) ? 0.42 : 0, fuse: F3 || null };
   if (hover) {
     try {
       dressHover(g, body, wheels);
@@ -7546,7 +8038,7 @@ function buildDriver(look, opts = {}) {
   const baked = [];
   if (opts.crowd) try {
     outer.updateMatrixWorld(true);
-    const moving = new Set([head, ...legs]);
+    const moving = new Set(opts.stand ? [head, ...legs] : [head]);
     for (const A of arms) for (const o of [A.up, A.fo, A.sl, A.hand]) moving.add(o);
     const melt = (root, roots) => {
       root.updateWorldMatrix(true, false);
@@ -7563,7 +8055,15 @@ function buildDriver(look, opts = {}) {
         o.children.forEach(go);
       };
       roots.forEach(go);
-      const add5 = [];
+      const add5 = [], plain = [...by].filter(([m]) => fuseOk(m, true));
+      if (plain.length > 1) {
+        const L5 = [], I5 = new THREE12.Matrix4();
+        for (const [m, list] of plain) {
+          for (const g3 of list) L5.push({ g: g3, M: I5, m });
+          by.delete(m);
+        }
+        add5.push(new THREE12.Mesh(fuseGeo(L5, "std"), fusePplMat()));
+      }
       for (const [m, list] of by) {
         const mg = list.length > 1 ? mergeGeometries2(list, false) : list[0];
         if (!mg) return;
@@ -7578,6 +8078,10 @@ function buildDriver(look, opts = {}) {
     };
     melt(g, g.children.filter((o) => !moving.has(o)));
     if (!real) melt(head, [...head.children]);
+    if (opts.stand) for (const i of [2, 5]) if (legs[i] && legs[i].children.length > 1) melt(legs[i], [...legs[i].children]);
+    outer.traverse((o) => {
+      if (o.isMesh) o.userData.body1 = 1;
+    });
   } catch (e) {
     console.warn("[overpass] crowd bake", e);
   }
@@ -7615,6 +8119,7 @@ function buildDriver(look, opts = {}) {
       OWN_RIGS.delete(this);
       if (real && real.own) for (const x of real.own) x.dispose();
       for (const x of baked) x.dispose();
+      personDrop(this);
     }
   };
 }
@@ -11895,6 +12400,7 @@ var init_people = __esm({
           }
         } else if (p.d3 && (p._d > R3D + 10 || near.length > CAP3D + 2)) this._drop3D(p);
         p.sprite.visible = !p.d3;
+        if (p.d3) personLod(p.d3, Math.hypot(p._d, (player2.y || p.y || 0) - (p.y || 0)));
       }
     };
     PedestrianSystem.prototype._pose = function(p, dt, s, len) {
@@ -15756,6 +16262,11 @@ function buildBoat(t2) {
   whiteL.position.set(0, t2.id === "sail" ? top + 9 : big ? (g.userData.deckTop || top) + 6.2 : top + (t2.id === "tug" ? 4 : t2.id === "cabin" ? 4.15 : 1.3), big ? L * 0.1 : -L * 0.3);
   if (big) for (const l of [red, green, whiteL]) l.scale.setScalar(4);
   body.add(red, green, whiteL);
+  try {
+    fuseStatic(body, new Set([red, green, whiteL, ...g.userData.sail || []]));
+  } catch (e) {
+    console.warn("[overpass] boat weld", e);
+  }
   g.userData.navs = [red, green, whiteL];
   g.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
@@ -17210,7 +17721,7 @@ function bounds2(mesh) {
     if (!o.isMesh || !o.geometry || o.userData.carLights || o.userData.stockLamp || o.userData.weapon) return;
     if (o.parent && o.parent.userData && (o.parent.userData.weapon || o.parent.userData.carLights)) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    _b3.copy(o.geometry.boundingBox).applyMatrix4(_m42.multiplyMatrices(_inv, o.matrixWorld));
+    _b3.copy(o.userData.mainBox || o.geometry.boundingBox).applyMatrix4(_m42.multiplyMatrices(_inv, o.matrixWorld));
     box9.union(_b3);
   });
   return box9;
@@ -42701,7 +43212,7 @@ function bounds(mesh, root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry || o.userData.carLights || o.userData.stockLamp) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    _b2.copy(o.geometry.boundingBox).applyMatrix4(_m4.multiplyMatrices(_i, o.matrixWorld));
+    _b2.copy(o.userData.mainBox || o.geometry.boundingBox).applyMatrix4(_m4.multiplyMatrices(_i, o.matrixWorld));
     box9.union(_b2);
   });
   return box9;
@@ -42733,6 +43244,7 @@ function applyCarLights(mesh, cfg) {
   if (!custom) body.traverse((o) => {
     if (o.userData && o.userData.stockLamp) o.visible = !(o.userData.stockLamp === "h" ? c.h.on : c.t.on);
   });
+  if (!custom) fuseLamps(ud, c.h.on, c.t.on);
   if (!anyOn(c)) return;
   const root = custom ? ud.customHolder : body.children[0] || body, bb = bounds(mesh, root);
   if (bb.isEmpty()) return;
@@ -61057,7 +61569,7 @@ var Trains = class {
       const [x, z] = c.slots[pax.length];
       let d3 = null;
       try {
-        d3 = buildDriver(PPL.randomLook(), { stand: true, fast: true });
+        d3 = buildDriver(PPL.randomLook(), { stand: true, fast: true, crowd: true });
       } catch {
       }
       if (!d3) break;
@@ -80055,7 +80567,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23h";
+var GAME_VER = "2026.12.23i";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -81419,6 +81931,51 @@ function trafficSafeSpot(x, z, pl) {
   }
   return true;
 }
+/* the glow round every traffic car's lamps, all drawn together (heads in one go, tails in another) */
+var trafficLamps = (car) => ({ visible: false, L: lampLayout(car) });
+var lampFld = { h: null, t: null, m: new THREE76.Matrix4(), p: new THREE76.Vector3(), s: new THREE76.Vector3(), q: new THREE76.Quaternion() };
+function lampFieldStep() {
+  const F3 = lampFld, S2 = lampShared(), on = mode === "world" && (W2.lamp || 0) > 0.05;
+  if (!on) {
+    if (F3.h) F3.h.visible = F3.t.visible = false;
+    return;
+  }
+  if (!F3.h) for (const [k, m] of [["h", S2.headT], ["t", S2.tailT]]) {
+    const o = F3[k] = new THREE76.InstancedMesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ map: m.map, color: m.color, transparent: true, blending: THREE76.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), 96);
+    o.frustumCulled = false;
+    o.renderOrder = 8;
+    scene.add(o);
+  }
+  let nh = 0, nt = 0;
+  camera.getWorldQuaternion(F3.q);
+  const one = (car) => {
+    const L = car.lamps && car.lamps.visible && car.lamps.L;
+    if (!L || nh >= 96) return;
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), tp = Math.sin(car.pitch || 0), y = car.y || 0;
+    for (const x of L.xs) {
+      const zf = L.zf + 0.1, zr = L.zr - 0.1;
+      if (nh >= 96) return;
+      F3.h.setMatrixAt(nh++, F3.m.compose(F3.p.set(car.x + x * c + zf * s, y + L.y - zf * tp, car.z - x * s + zf * c), F3.q, F3.s.setScalar(1.4)));
+      F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c), F3.q, F3.s.setScalar(0.9)));
+    }
+  };
+  for (const a of W2.traffic) one(a.car);
+  for (const m of mcars.values()) one(m.car);
+  for (const [o, n, m] of [[F3.h, nh, S2.headT], [F3.t, nt, S2.tailT]]) {
+    o.count = n;
+    o.visible = n > 0;
+    o.material.opacity = m.opacity;
+    if (n) o.instanceMatrix.needsUpdate = true;
+  }
+}
+function rawCar(col3, model2) {
+  FUSE.raw++;
+  try {
+    return new Car(col3, model2);
+  } finally {
+    FUSE.raw--;
+  }
+}
 function trafficFadePrep(car) {
   const map = /* @__PURE__ */ new Map();
   car.mesh.traverse((o) => {
@@ -81545,22 +82102,28 @@ function makeRiderCar(kind, col3) {
   if (kind !== "moto") {
     for (const c of car.mesh.children) c.visible = false;
     const m = kind === "scooter" ? scooterMesh(col3) : bicycleMesh(col3);
+    try {
+      fuseStatic(m);
+    } catch {
+    }
     m.name = "rider-vehicle";
     car.mesh.add(m);
     try {
-      const d = buildDriver(PPL.randomLook(), { stand: true, fast: true }), sh = d.standH || 1.64;
+      const d = buildDriver(PPL.randomLook(), { stand: true, fast: true, crowd: true }), sh = d.standH || 1.64;
       d.g.name = "npc-rider";
       d.g.position.set(0, kind === "scooter" ? 0.18 + sh : 0.92 + 0.06 + sh * 0.47, kind === "scooter" ? -0.05 : -0.16);
       d.g.rotation.x = kind === "scooter" ? 0.05 : 0.32;
       riderPose(d, kind, 0);
+      personLod(d, 99);
       car.mesh.add(d.g);
       car.rider3 = d;
     } catch {
     }
   }
   trafficFadePrep(car);
+  car.riderKind = kind;
   if (kind === "moto") trafficDriver(car);
-  car.lamps = kind === "moto" ? addLampGlows2(car) : new THREE76.Group();
+  car.lamps = kind === "moto" ? trafficLamps(car) : { visible: false };
   car.riderKind = kind;
   return car;
 }
@@ -81576,7 +82139,7 @@ function riderKnock(a, closing, mine = true) {
     car.rider3.g.visible = false;
     look = car.rider3.look || null;
   }
-  if (car.drv3) car.drv3.g.visible = false;
+  if (car.drv3) car.drv3.g.visible = false, car.drv3.gone = 1;
   try {
     pedestrians._ragdoll({ x: car.x, z: car.z, y: car.y || 0, look: look || PPL.randomLook(), dog: null }, { vx: (player.vx || 0) * 0.9 + car.vx * 0.2, vz: (player.vz || 0) * 0.9 + car.vz * 0.2 });
   } catch {
@@ -81611,19 +82174,43 @@ function riderFallStep(a, dt) {
   car.sync(dt, 0, 0);
   if (F3.t > 20) a.doomed = true;
 }
+/* drivers waiting for their next car */
+var cd9 = 0, DRV_POOL = [], drvFrame = 0;
+/* a car's driver is only made once you're near enough to see one, and never two in the same breath */
+function driverDue(car, d) {
+  if (!car.drvDue || d > 45 || car.mesh.userData.bigLook) return;
+  const now = performance.now();
+  if (now - drvFrame < 140) return;
+  drvFrame = now;
+  car.drvDue = false;
+  trafficDriver(car);
+}
 function trafficDriver(car) {
   const model2 = car.mesh.userData.model || car.model, cfg = cockpitFor(model2);
   if (cfg && !NO_DRIVER.has(model2)) try {
-    const d = buildDriver(PPL.randomLook(), {});
+    const old = DRV_POOL.length > (car.riderKind === "moto" ? 0 : 5) ? DRV_POOL.splice(Math.random() * DRV_POOL.length | 0, 1)[0] : null, d = old || buildDriver(PPL.randomLook(), { crowd: true, fast: true });
     d.g.name = "npc-driver";
+    d.g.rotation.set(0, 0, 0);
+    d.g.visible = true;
+    d.gone = 0;
+    if (!old) try {
+      personLod(d, 99);
+    } catch {
+    }
     d.g.position.set(...cfg.eye);
     d.g.rotation.x = cfg.lean || 0;
     d.cfg = cfg;
     d.steer = null;
     car.mesh.add(d.g);
     driverArms(d, 0);
-    const map = /* @__PURE__ */ new Map();
-    d.g.traverse((o) => {
+    const map = /* @__PURE__ */ new Map(), al = car.fadeAlpha || 0;
+    if (old) for (const m of d.mats) {
+      const tr = al >= 0.999 ? m.userData.tr : true;
+      m.opacity = m.userData.opq * al;
+      if (m.transparent !== tr) m.transparent = tr, m.needsUpdate = true;
+      map.set(m, m);
+    }
+    else d.g.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = false;
       const swap = (m) => {
@@ -81632,15 +82219,16 @@ function trafficDriver(car) {
           c = m.clone();
           c.userData.opq = m.opacity;
           c.userData.tr = m.transparent;
-          c.transparent = true;
-          c.opacity = car.fadeAlpha || 0;
+          c.transparent = al < 0.999 || m.transparent;
+          c.opacity = m.opacity * al;
           map.set(m, c);
         }
         return c;
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
-    car.fadeMats.push(...map.values());
+    d.mats = [...map.values()];
+    car.fadeMats.push(...d.mats);
     car.drv3 = d;
     return;
   } catch (e) {
@@ -81681,8 +82269,13 @@ function dropTrafficDriver(car) {
     car.rider3 = null;
   }
   if (car.drv3) {
-    try {
-      car.drv3.dispose();
+    const d = car.drv3;
+    if (d.mats && DRV_POOL.length < 14) {
+      if (d.g.parent) d.g.parent.remove(d.g);
+      car.fadeMats = (car.fadeMats || []).filter((m) => !d.mats.includes(m));
+      DRV_POOL.push(d);
+    } else try {
+      d.dispose();
     } catch {
     }
     car.drv3 = null;
@@ -82107,11 +82700,11 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     }
     const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), model2 = drug ? "van" : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
-    const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model2);
+    const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = drug ? rawCar(col3, model2) : new Car(col3, model2);
     const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4), W2.npcId + 1) : null;
     trafficFadePrep(car);
-    trafficDriver(car);
-    car.lamps = addLampGlows2(car);
+    car.drvDue = true;
+    car.lamps = trafficLamps(car);
     let big = null, ref = "";
     if (!drug) {
       const nb = W2.traffic.filter((t2) => t2.big === "bus").length, ns = W2.traffic.filter((t2) => t2.big === "semi").length, rr3 = Math.random();
@@ -82276,11 +82869,11 @@ function guestNpcStep(dt) {
       let m = mcars.get(id);
       if (!m) {
         const rk = mi === 200 ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
-        const model2 = mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
+        const model2 = mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : fl & 1 ? rawCar("#f4f4f2", model2) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
         if (!rk) {
           trafficFadePrep(car);
-          trafficDriver(car);
-          car.lamps = addLampGlows2(car);
+          car.drvDue = true;
+          car.lamps = trafficLamps(car);
         }
         if (mi >= 100 && mi < 200) try {
           dressBig(car.mesh, mi === 100 ? "bus" : "semi", "", 7);
@@ -82343,6 +82936,8 @@ function guestNpcStep(dt) {
       continue;
     }
     trafficSetAlpha(car, m.alpha);
+    carDetail(car, cd9 = Math.hypot(car.x - camera.position.x, car.z - camera.position.z));
+    driverDue(car, cd9);
     car.lamps.visible = (W2.lamp || 0) > 0.05 && m.alpha > 0.6;
     m.tx += Math.sin(m.tyaw) * m.sp * dt;
     m.tz += Math.cos(m.tyaw) * m.sp * dt;
@@ -82467,6 +83062,8 @@ function updateTraffic(dt) {
       continue;
     }
     trafficSetAlpha(car, a.alpha);
+    carDetail(car, cd9 = Math.hypot(car.x - camera.position.x, car.z - camera.position.z));
+    driverDue(car, cd9);
     car.lamps.visible = (W2.lamp || 0) > 0.05 && a.alpha > 0.6;
     if (a.fallen) {
       riderFallStep(a, dt);
@@ -93905,6 +94502,9 @@ function stealCar(a) {
   const car = a.car;
   for (const c of [...car.mesh.children]) if (c.name === "npc-driver") car.mesh.remove(c);
   trafficSetAlpha(car, 1);
+  car.drvDue = false;
+  car.drv3 = null;
+  carDetail(car, 0);
   car.fadeAlpha = 1;
   if (car.lamps) car.lamps.visible = false;
   try {
@@ -93977,7 +94577,7 @@ function ownerSprite(seed2) {
       t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
       return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
     };
-    const look = PPL.randomLook(r), d2 = buildDriver(look, { stand: true, fast: true });
+    const look = PPL.randomLook(r), d2 = buildDriver(look, { stand: true, fast: true, crowd: true });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -94047,6 +94647,7 @@ function puppetStep(dt) {
     }
     sp2.rotation.set(0, P.yaw, 0);
     sp2.visible = (M2.opacity ?? 1) > 0.4;
+    personLod(d, Math.hypot(x - camera.position.x, sp2.position.y - camera.position.y, z - camera.position.z));
     if (Math.abs(M2.rotation || 0) > 1.2) {
       d.walk(0, 0);
       _wa2[0].set(-0.45, -0.35, 0.1);
@@ -96960,6 +97561,7 @@ var _gv = new THREE76.Vector3();
 var _gt = new THREE76.Vector3();
 function spawnGuards(a) {
   const car = a.car, n = Math.random() < 0.35 ? 3 : 2, f = [Math.sin(car.yaw), Math.cos(car.yaw)], r = [Math.cos(car.yaw), -Math.sin(car.yaw)];
+  car.drvDue = false;
   for (const c of [...car.mesh.children]) if (c.name === "npc-driver") car.mesh.remove(c);
   for (let k = 0; k < n; k++) {
     const o = ownerSprite(car.x * 7 + car.z * 13 + k * 101 | 0);
@@ -104895,6 +105497,7 @@ function ensureCockpit() {
       cockpit.tex.dispose();
     }
     for (const o of cockpit && cockpit.hide || []) o.visible = true;
+    for (const [o] of cockpit && cockpit.rest || []) o.parent && o.parent.remove(o);
     cockpit = buildCockpit(player.model, mini);
     if (inBoat()) boatCockpit(cockpit);
     try {
@@ -104916,6 +105519,7 @@ function ensureCockpit() {
   if (cockpit) {
     cockpit.group.visible = want;
     for (const o of cockpit.hide) o.visible = !want;
+    for (const [o] of cockpit.rest || []) o.visible = want;
   }
   player.mesh.userData.ckHide = want;
   player.mesh.traverse((o) => {
@@ -104945,7 +105549,7 @@ function cabinIntruders(car, ck) {
     fwd.max.x = 1.3;
   }
   car.updateMatrixWorld(true);
-  const inv = _m43.copy(car.matrixWorld).invert(), out = [], whole = new THREE76.Box3();
+  const inv = _m43.copy(car.matrixWorld).invert(), out = [], rests = ck.rest = [], whole = new THREE76.Box3();
   let paintHidden = false;
   const shown = (o) => {
     for (let q = o; q && q !== car; q = q.parent) if (!q.visible) return false;
@@ -104956,12 +105560,27 @@ function cabinIntruders(car, ck) {
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     _bx.copy(o.geometry.boundingBox).applyMatrix4(new THREE76.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     whole.union(_bx);
+    const cutM = o.userData.fuse && o.userData.fuse !== "glass" ? fuseCut(o, (b) => {
+      _bx.copy(b).applyMatrix4(new THREE76.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      return _bx.intersectsBox(cab) || _bx.intersectsBox(fwd);
+    }) : null;
+    if (cutM) {
+      if (cutM.all) return;
+      out.push(o);
+      if (cutM.rest) rests.push([o, cutM.rest]);
+      if (o.material === car.userData.paint) paintHidden = true;
+      return;
+    }
     const glass = o.material && (o.material.transparent || o.material.userData.glass);
     if (glass || _bx.intersectsBox(cab) || _bx.intersectsBox(fwd)) {
       out.push(o);
       if (o.material === car.userData.paint) paintHidden = true;
     }
   });
+  for (const q of rests) {
+    q[0].parent.add(q[1]);
+    q.splice(0, 2, q[1]);
+  }
   if (paintHidden && c.dash) {
     const len = Math.max(0.3, whole.max.z - frontZ2), w2 = Math.min(whole.max.x - whole.min.x, 2.2) * 0.94;
     const hood = new THREE76.Mesh(new THREE76.BoxGeometry(w2, 0.08, len), car.userData.paint);
@@ -116542,6 +117161,14 @@ function frame(now) {
     W2.shF = ((W2.shF || 0) + 1) % every;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = W2.shF === 0 && !(paused && !W2.photo) && !(foot && foot.room);
+  }
+  try {
+    lampFieldStep();
+  } catch (e) {
+    if (!W2.lampErr) {
+      W2.lampErr = 1;
+      console.warn("[overpass] lamps", e);
+    }
   }
   PF.m("birds/hud/other");
   if (post && look !== "off" && !renderer.xr.isPresenting) {
