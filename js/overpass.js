@@ -34384,11 +34384,15 @@ function poiChain(t2) {
   if (!t2.shop) return null;
   if (/^(Q125054|Q41171373|Q41171672|Q11199)$/.test(q) || /\baldi\b/i.test(nm)) return "somdis";
   if (q === "Q151954" || /\blidl\b/i.test(nm)) return "bigle";
+  if (!/^(mobile_phone|optician|florist|car|car_repair|tyres|vacant|travel_agency|clothes|hairdresser)$/.test(t2.shop)) {
+    if (q === "Q537781" || /^\s*billa\b/i.test(t2.brand || "") || /^(supermarket|convenience|grocery)$/.test(t2.shop) && /^\s*billa\b/i.test(t2.name || "")) return "milla";
+    if (/^(Q487494|Q98456772|Q25172225|Q65954217)$/.test(q) || /^\s*tesco\b/i.test(t2.brand || "") || /^(supermarket|convenience|grocery|department_store|general|wholesale)$/.test(t2.shop) && /^\s*tesco\b/i.test(t2.name || "")) return "mesco";
+  }
   if (q === "Q54078" || /^\s*ikea\b/i.test(t2.brand || "") || /^\s*ikea\b/i.test(t2.name || "")) return "iseea";
   return null;
 }
-var CHAIN_NAME = { iseea: "ISEEA", somdis: "Somdis", bigle: "Bigle", moonoco: "Moonoco", store32: "Store 32" };
-var CHAINS = { iseea: { dark: "#1f4fa0", acc: "#ffd23f", sign: "iseea", sq: "iseeaSq" }, store32: { dark: "#14305f", acc: "#ff8a1f", sign: "store32", sq: "store32Sq" }, somdis: { dark: "#0c5a6a", acc: "#c9e03a", sign: "somdis", sq: "somdisSq" }, bigle: { dark: "#4b2a7a", acc: "#ff8a1f", sign: "bigle", sq: "bigleSq" } };
+var CHAIN_NAME = { milla: "Milla", mesco: "Mesco", iseea: "ISEEA", somdis: "Somdis", bigle: "Bigle", moonoco: "Moonoco", store32: "Store 32" };
+var CHAINS = { milla: { dark: "#b5123a", acc: "#f2b24a", sign: "milla", sq: "millaSq" }, mesco: { dark: "#12356b", acc: "#ff6a4d", sign: "mesco", sq: "mescoSq" }, iseea: { dark: "#1f4fa0", acc: "#ffd23f", sign: "iseea", sq: "iseeaSq" }, store32: { dark: "#14305f", acc: "#ff8a1f", sign: "store32", sq: "store32Sq" }, somdis: { dark: "#0c5a6a", acc: "#c9e03a", sign: "somdis", sq: "somdisSq" }, bigle: { dark: "#4b2a7a", acc: "#ff8a1f", sign: "bigle", sq: "bigleSq" } };
 var CH = (c) => CHAINS[c] || CHAINS.store32;
 function signTexture(draw, w2 = 512, h = 128) {
   const c = document.createElement("canvas");
@@ -34774,6 +34778,98 @@ function poiMaterials() {
       x.fillRect(cx + Math.cos(a) * d - 2, cy2 + Math.sin(a) * d - 1, 4, 2.5);
     }
   };
+  /* Milla and Mesco */
+  const milla = signTexture((x, w2, h) => {
+    x.fillStyle = "#fff4dc";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#b5123a";
+    x.fillRect(0, h - 16, w2, 16);
+    /* a little windmill, for the flour */
+    x.save();
+    x.translate(76, h / 2 - 8);
+    x.beginPath();
+    x.moveTo(-18, 46);
+    x.lineTo(18, 46);
+    x.lineTo(10, -8);
+    x.lineTo(-10, -8);
+    x.fill();
+    x.rotate(0.5);
+    for (let i = 0; i < 4; i++) {
+      x.rotate(Math.PI / 2);
+      x.fillStyle = i % 2 ? "#e8912a" : "#b5123a";
+      x.fillRect(2, -7, 44, 13);
+    }
+    x.restore();
+    x.fillStyle = "#b5123a";
+    x.font = "italic 900 92px Georgia, serif";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("Milla", 156, h / 2 - 2, 330);
+  });
+  const millaSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#b5123a";
+    x.fillRect(0, 0, w2, h);
+    x.save();
+    x.translate(w2 / 2, h * 0.36);
+    x.fillStyle = "#fff4dc";
+    x.beginPath();
+    x.moveTo(-26, 60);
+    x.lineTo(26, 60);
+    x.lineTo(14, -10);
+    x.lineTo(-14, -10);
+    x.fill();
+    x.rotate(0.5);
+    for (let i = 0; i < 4; i++) {
+      x.rotate(Math.PI / 2);
+      x.fillStyle = i % 2 ? "#f2b24a" : "#fff4dc";
+      x.fillRect(3, -9, 62, 17);
+    }
+    x.restore();
+    x.fillStyle = "#fff4dc";
+    x.font = "italic 900 70px Georgia, serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("Milla", w2 / 2, h * 0.82, w2 - 20);
+  }, 256, 256);
+  const mescoL = (x, cx, cy2, s, c, step) => {
+    /* the letters have been knocked about a bit */
+    x.font = `900 ${s}px Satoshi, Arial, sans-serif`;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    [..."MESCO"].forEach((l, i) => {
+      x.save();
+      x.translate(cx + (i - 2) * step, cy2 + [4, -7, 6, -4, 5][i] * s / 90);
+      x.rotate([-0.09, 0.07, -0.13, 0.1, -0.06][i]);
+      x.fillStyle = c;
+      x.fillText(l, 0, 0);
+      x.restore();
+    });
+  };
+  const mesco = signTexture((x, w2, h) => {
+    x.fillStyle = "#12356b";
+    x.fillRect(0, 0, w2, h);
+    mescoL(x, w2 / 2, h * 0.44, 84, "#ffffff", 84);
+    x.strokeStyle = "#ff6a4d";
+    x.lineWidth = 9;
+    x.lineCap = "round";
+    x.beginPath();
+    for (let i = 0; i <= 60; i++) x.lineTo(60 + i * (w2 - 120) / 60, h * 0.86 + Math.sin(i * 1.1) * 5);
+    x.stroke();
+  });
+  const mescoSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#12356b";
+    x.fillRect(0, 0, w2, h);
+    mescoL(x, w2 / 2, h * 0.42, 58, "#ffffff", 47);
+    x.strokeStyle = "#ff6a4d";
+    x.lineWidth = 8;
+    x.lineCap = "round";
+    x.beginPath();
+    for (let i = 0; i <= 40; i++) x.lineTo(26 + i * (w2 - 52) / 40, h * 0.64 + Math.sin(i * 1.1) * 5);
+    x.stroke();
+    x.fillStyle = "#ffffff";
+    x.font = "700 21px Satoshi, Arial";
+    x.fillText("EVERY LITTLE MESS", w2 / 2, h * 0.84, w2 - 20);
+  }, 256, 256);
   /* ISEEA: a big blue shed with a yellow eye on it */
   const iseeaEye = (x, cx, cy2, r) => {
     x.fillStyle = "#ffd23f";
@@ -34814,6 +34910,22 @@ function poiMaterials() {
     x.font = "700 19px Satoshi, Arial";
     x.fillText("SOME ASSEMBLY REQUIRED", w2 / 2, h * 0.91, w2 - 20);
   }, 256, 256);
+  const iseeaMenuT = signTexture((x, w2, h) => {
+    x.fillStyle = "#14233f";
+    x.fillRect(0, 0, w2, h);
+    x.textBaseline = "middle";
+    [["Meatballs, mash & jam", "95"], ["Veggie balls & mash", "85"], ["Salmon, lemon & dill", "130"], ["Crispy chicken", "105"], ["Elk pasta", "40"], ["Hot dog", "10"], ["Veggie dog", "10"], ["Almond crunch cake", "35"], ["Cinnamon knot", "30"], ["Soft serve", "10"], ["Fizz", "25"], ["Coffee", "15"]].forEach(([n, p], i) => {
+      const X = (i / 6 | 0) * w2 / 2 + 26, y = 34 + i % 6 * (h - 40) / 6 + 10;
+      x.fillStyle = "#ffffff";
+      x.textAlign = "left";
+      x.font = "700 30px Satoshi, Arial, sans-serif";
+      x.fillText(n, X, y, 360);
+      x.fillStyle = "#ffd23f";
+      x.textAlign = "right";
+      x.font = "900 34px Satoshi, Arial, sans-serif";
+      x.fillText("$" + p, X + w2 / 2 - 52, y);
+    });
+  }, 1024, 320);
   const iseeaTagT = signTexture((x, w2, h) => {
     ISEEA_TAGS.forEach(([n, d, p], i) => {
       const cw2 = w2 / 4, ch = h / 3, X = i % 4 * cw2, Y = Math.floor(i / 4) * ch;
@@ -35379,7 +35491,12 @@ function poiMaterials() {
     somdis: new THREE15.MeshBasicMaterial({ map: somdis }),
     somdisSq: new THREE15.MeshBasicMaterial({ map: somdisSq }),
     iseea: new THREE15.MeshBasicMaterial({ map: iseea }),
+    milla: new THREE15.MeshBasicMaterial({ map: milla }),
+    millaSq: new THREE15.MeshBasicMaterial({ map: millaSq }),
+    mesco: new THREE15.MeshBasicMaterial({ map: mesco }),
+    mescoSq: new THREE15.MeshBasicMaterial({ map: mescoSq }),
     iseeaSq: new THREE15.MeshBasicMaterial({ map: iseeaSq }),
+    iseeaMenu: new THREE15.MeshBasicMaterial({ map: iseeaMenuT }),
     iseeaTags: new THREE15.MeshBasicMaterial({ map: iseeaTagT }),
     bigle: new THREE15.MeshBasicMaterial({ map: bigle }),
     bigleSq: new THREE15.MeshBasicMaterial({ map: bigleSq }),
@@ -37413,15 +37530,42 @@ function iseeaShow(acc, M2, o) {
   iseeaTag(acc, M2, 7, px - 0.4, 1.6, pz, 0, 1);
   iseeaTag(acc, M2, 10, px + 0.75, 1.6, pz, 0, 1);
   for (const s of [-0.4, 0.75]) B(acc, "solid", M2, 0.03, 0.9, 0.03, px + s, 0.95, pz - 0.04, "#8d8a82");
-  const cx = W3 / 2 - 2.4;
-  B(acc, "solid", M2, 0.9, 1, 3, W3 / 2 - 0.55, 0.5, fz - 2.6, "#1f4fa0");
-  B(acc, "solid", M2, 1, 0.06, 3.1, W3 / 2 - 0.6, 1.03, fz - 2.6, "#f2efe8");
-  walls2.push([W3 / 2 - 0.6, fz - 2.6, 1, 3.1]);
-  for (let i = 0; i < 3; i++) {
-    push2(acc, "solid", new THREE15.CylinderGeometry(0.2, 0.17, 0.03, 16), "#ffffff", M2, W3 / 2 - 0.6, 1.08, fz - 3.6 + i * 0.95);
-    for (let k = 0; k < 6; k++) push2(acc, "solid", new THREE15.SphereGeometry(0.045, 6, 5), "#7a4a2a", M2, W3 / 2 - 0.6 + Math.cos(k) * 0.09, 1.13, fz - 3.6 + i * 0.95 + Math.sin(k) * 0.09);
+  /* the food hall: a long counter with everything on it, the menu overhead, freezers of boxes to take home */
+  const cx = W3 / 2 - 2.4, cw5 = W3 / 2 - 0.6;
+  B(acc, "solid", M2, 0.9, 1, 3.4, cw5 + 0.05, 0.5, fz - 2.5, "#1f4fa0");
+  B(acc, "solid", M2, 0.02, 0.16, 3.4, cw5 - 0.41, 0.82, fz - 2.5, "#ffd23f");
+  B(acc, "solid", M2, 1, 0.06, 3.5, cw5, 1.03, fz - 2.5, "#f2efe8");
+  walls2.push([cw5, fz - 2.5, 1, 3.5]);
+  for (let i = 0; i < 2; i++) {
+    const z = fz - 3.95 + i * 0.42;
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.18, 0.14, 0.03, 16), "#ffffff", M2, cw5 - 0.1, 1.08, z);
+    push2(acc, "solid", new THREE15.SphereGeometry(0.07, 8, 5), "#fbf0c8", M2, cw5 - 0.04, 1.1, z - 0.07);
+    push2(acc, "solid", new THREE15.SphereGeometry(0.03, 6, 5), "#b3142a", M2, cw5 - 0.17, 1.11, z - 0.06);
+    for (let k = 0; k < 6; k++) push2(acc, "solid", new THREE15.SphereGeometry(0.032, 6, 5), i ? "#9a7a34" : "#7a4a2a", M2, cw5 - 0.12 + Math.cos(k * 1.05) * 0.055, 1.115, z + 0.05 + Math.sin(k * 1.05) * 0.045);
   }
-  PL(acc, "iseea", M2, 2.4, 0.6, W3 / 2 - 0.06, 2.4, fz - 2.6, -Math.PI / 2);
+  /* hot dogs turning on their rollers */
+  B(acc, "solid", M2, 0.5, 0.12, 0.7, cw5, 1.12, fz - 2.85, "#8f969c");
+  for (let k = 0; k < 6; k++) {
+    const r = new THREE15.CylinderGeometry(0.024, 0.024, 0.56, 7);
+    r.rotateX(Math.PI / 2);
+    push2(acc, "solid", r, k % 2 ? "#a8452a" : "#c06a3a", M2, cw5 - 0.19 + k * 0.075, 1.21, fz - 2.85);
+  }
+  /* cakes under a dome, the soft serve machine, the drinks */
+  push2(acc, "solid", new THREE15.CylinderGeometry(0.2, 0.2, 0.03, 18), "#ffffff", M2, cw5, 1.08, fz - 2.2);
+  push2(acc, "solid", new THREE15.SphereGeometry(0.17, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#a9cf6a", M2, cw5, 1.09, fz - 2.2);
+  push2(acc, "solid", new THREE15.SphereGeometry(0.03, 7, 5), "#f7a8c4", M2, cw5, 1.27, fz - 2.2);
+  push2(acc, "solid", new THREE15.CylinderGeometry(0.17, 0.17, 0.09, 18), "#c98a45", M2, cw5, 1.11, fz - 1.75);
+  push2(acc, "solid", new THREE15.CylinderGeometry(0.172, 0.172, 0.02, 18), "#6a3a1c", M2, cw5, 1.165, fz - 1.75);
+  B(acc, "solid", M2, 0.4, 0.62, 0.34, cw5 + 0.12, 1.37, fz - 1.3, "#e8ebee");
+  B(acc, "solid", M2, 0.02, 0.16, 0.3, cw5 - 0.09, 1.56, fz - 1.3, "#ffd23f");
+  B(acc, "solid", M2, 0.1, 0.14, 0.05, cw5 - 0.12, 1.36, fz - 1.3, "#2b2c30");
+  push2(acc, "solid", new THREE15.ConeGeometry(0.045, 0.13, 9).rotateX(Math.PI), "#d9a35a", M2, cw5 - 0.14, 1.13, fz - 1.3);
+  push2(acc, "solid", new THREE15.SphereGeometry(0.048, 8, 6), "#fffaf0", M2, cw5 - 0.14, 1.22, fz - 1.3);
+  B(acc, "solid", M2, 0.4, 0.7, 0.36, cw5 + 0.12, 1.41, fz - 0.92, "#2b2c30");
+  ["#d8283c", "#a9bf4a", "#5a3018"].forEach((c, i) => B(acc, "glow", M2, 0.02, 0.22, 0.09, cw5 - 0.09, 1.56, fz - 1.03 + i * 0.11, c));
+  /* the menu */
+  B(acc, "solid", M2, 0.06, 1.1, 3.4, W3 / 2 - 0.05, 2.5, fz - 2.5, "#14233f");
+  PL(acc, "iseeaMenu", M2, 3.3, 1.03, W3 / 2 - 0.085, 2.5, fz - 2.5, -Math.PI / 2);
   for (const z of [fz - 1.4, fz - 3.4]) {
     push2(acc, "solid", new THREE15.CylinderGeometry(0.4, 0.4, 0.05, 16), "#f2efe8", M2, cx - 0.4, 0.74, z);
     push2(acc, "solid", new THREE15.CylinderGeometry(0.05, 0.25, 0.7, 10), "#2b2c30", M2, cx - 0.4, 0.36, z);
@@ -38155,7 +38299,7 @@ var DOOR_H = 3.9;
 var FH = 3.6;
 var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
 var heightOf = (f) => BH + 0.3 + (f - 1) * (FH + 0.3);
-var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
+var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
 var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
 var mailboxAt = (rec) => rec.h && rec.h !== 2 ? [rec.h * (PW2 / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW2 / 2 + 0.7, PD / 2 - 0.35];
@@ -38231,75 +38375,52 @@ var ATM_Z = ZF - 3;
 function shared() {
   if (SH) return SH;
   const std = (color2, o = {}) => new THREE16.MeshStandardMaterial({ color: color2, roughness: 0.75, metalness: 0.05, ...o });
-  const floor = canvasTex(512, 512, (x, w2, h) => {
-    x.fillStyle = "#8c9199";
+  const floor = canvasTex(1024, 640, (x, w2, h) => {
+    /* sealed grey floor with flecks, a check border, two marked bays and their numbers */
+    const X = (m) => (m + 7.65) / 15.3 * w2, Y = (m) => (m + 4.65) / 9.3 * h, S5 = w2 / 15.3;
+    x.fillStyle = "#a3a8ae";
     x.fillRect(0, 0, w2, h);
-    for (let i = 0; i < 2400; i++) {
-      x.fillStyle = `rgba(${i % 2 ? 255 : 40},${i % 2 ? 255 : 40},${i % 2 ? 255 : 44},.05)`;
-      x.fillRect(Math.random() * w2, Math.random() * h, 2, 2);
+    for (let i = 0; i < 5200; i++) {
+      x.fillStyle = ["rgba(255,255,255,.22)", "rgba(40,44,52,.2)", "rgba(90,110,130,.22)"][i % 3];
+      x.fillRect(Math.random() * w2, Math.random() * h, 1.6, 1.6);
     }
-    for (const [px, py, r] of [[150, 210, 38], [330, 330, 30], [260, 140, 22]]) {
-      const g = x.createRadialGradient(px, py, 2, px, py, r);
-      g.addColorStop(0, "rgba(20,20,24,.35)");
-      g.addColorStop(1, "rgba(20,20,24,0)");
-      x.fillStyle = g;
-      x.fillRect(px - r, py - r, r * 2, r * 2);
+    const q = 0.5 * S5;
+    for (let i = 0; i * q < w2; i++) for (let j = 0; j < 2; j++) {
+      x.fillStyle = (i + j) % 2 ? "#23262c" : "#e9e9e5";
+      x.fillRect(i * q, j * q, q + 1, q + 1);
     }
-    x.strokeStyle = "#e6c229";
-    x.lineWidth = 6;
-    x.strokeRect(34, 34, w2 - 68, h - 68);
-    x.setLineDash([26, 18]);
-    x.beginPath();
-    x.moveTo(w2 / 2, 40);
-    x.lineTo(w2 / 2, h - 40);
-    x.stroke();
-  });
-  const peg = canvasTex(256, 128, (x, w2, h) => {
-    x.fillStyle = "#2b2f38";
-    x.fillRect(0, 0, w2, h);
-    x.fillStyle = "rgba(0,0,0,.45)";
-    for (let i = 8; i < w2; i += 14) for (let j = 8; j < h; j += 14) x.fillRect(i, j, 3, 3);
-    x.strokeStyle = "#c3c8d2";
-    x.lineWidth = 4;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(30, 30);
-    x.lineTo(30, 90);
-    x.moveTo(60, 28);
-    x.lineTo(80, 90);
-    x.moveTo(110, 30);
-    x.lineTo(150, 30);
-    x.moveTo(110, 50);
-    x.lineTo(150, 50);
-    x.moveTo(190, 25);
-    x.lineTo(190, 100);
-    x.stroke();
-    x.fillStyle = "#c94a3d";
-    x.fillRect(176, 22, 28, 12);
-  });
-  const chest = canvasTex(128, 128, (x, w2, h) => {
-    x.fillStyle = "#b3261e";
-    x.fillRect(0, 0, w2, h);
-    x.strokeStyle = "#6e1712";
-    x.lineWidth = 3;
-    for (let i = 1; i < 5; i++) {
-      x.beginPath();
-      x.moveTo(6, i * 24);
-      x.lineTo(w2 - 6, i * 24);
-      x.stroke();
+    for (const s of [-1, 1]) {
+      const cx = X(s * 4.4);
+      x.fillStyle = "#8b9198";
+      x.fillRect(cx - 1.75 * S5, Y(-3.2), 3.5 * S5, 7.3 * S5);
+      x.strokeStyle = "#f2c230";
+      x.lineWidth = 6;
+      x.strokeRect(cx - 1.75 * S5, Y(-3.2), 3.5 * S5, 7.3 * S5);
+      for (const [px5, pz, r] of [[0.4, -0.6, 0.55], [-0.6, 1.2, 0.35]]) {
+        const gx = cx + px5 * S5, gy = Y(pz), g = x.createRadialGradient(gx, gy, 2, gx, gy, r * S5);
+        g.addColorStop(0, "rgba(20,20,24,.32)");
+        g.addColorStop(1, "rgba(20,20,24,0)");
+        x.fillStyle = g;
+        x.fillRect(gx - r * S5, gy - r * S5, r * 2 * S5, r * 2 * S5);
+      }
+      x.fillStyle = "rgba(242,194,48,.95)";
+      x.font = `900 ${1.5 * S5}px Arial, sans-serif`;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(s < 0 ? "1" : "2", cx, Y(3.1));
+      x.strokeStyle = "rgba(30,30,34,.16)";
+      x.lineWidth = 0.22 * S5;
+      for (const e of [-0.78, 0.78]) {
+        x.beginPath();
+        x.moveTo(cx + e * S5, Y(-2));
+        x.lineTo(cx + e * S5, h);
+        x.stroke();
+      }
     }
-    x.fillStyle = "#d9dde4";
-    for (let i = 0; i < 5; i++) x.fillRect(w2 / 2 - 16, 6 + i * 24 + 5, 32, 4);
-  });
-  const door = canvasTex(256, 256, (x) => {
-    x.fillStyle = "#d3d7de";
-    x.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 21) {
-      x.fillStyle = "rgba(0,0,0,.22)";
-      x.fillRect(0, y, 256, 3);
-      x.fillStyle = "rgba(255,255,255,.35)";
-      x.fillRect(0, y + 3, 256, 2);
-    }
+    x.fillStyle = "#3a3e45";
+    x.fillRect(X(-0.18), Y(-3), 0.36 * S5, 6.6 * S5);
+    x.fillStyle = "#83898f";
+    for (let i = 0; i < 40; i++) x.fillRect(X(-0.15), Y(-2.95 + i * 0.163), 0.3 * S5, 3);
   });
   SH = {
     box: new THREE16.BoxGeometry(1, 1, 1),
@@ -38315,12 +38436,9 @@ function shared() {
     roof: std("#34373e", { roughness: 0.9 }),
     dark: std("#1b1d23"),
     frame: std("#2a2d35", { metalness: 0.3 }),
-    shutter: new THREE16.MeshStandardMaterial({ map: door, roughness: 0.5, metalness: 0.35 }),
     glass: std("#6fa6c9", { roughness: 0.1, metalness: 0.6, emissive: "#2a4a63", emissiveIntensity: 0.5 }),
     lamp: std("#fff2c4", { emissive: "#ffe08a", emissiveIntensity: 1.4 }),
     strip: std("#f6fbff", { emissive: "#eef7ff", emissiveIntensity: 2.2, roughness: 0.3 }),
-    peg: std("#ffffff", { map: peg, roughness: 0.8 }),
-    chest: std("#ffffff", { map: chest, roughness: 0.55, metalness: 0.2 }),
     cone2: std("#ff7a1a"),
     white: std("#f2f2f2"),
     drumA: std("#2e6bd1", { metalness: 0.4 }),
@@ -38595,6 +38713,17 @@ function hsTex(kind) {
     }
     x.fillStyle = "#b4bac0";
     for (let i = 0; i < 4; i++) x.fillRect(i * 64, 0, 2.5, N), x.fillRect(0, i * 64, N, 2.5);
+  } else if (kind === "brick") {
+    x.fillStyle = "#cfc6ba";
+    x.fillRect(0, 0, N, N);
+    for (let i = 0; i < 16; i++) for (let j = -1; j < 6; j++) {
+      const v = 196 + r() * 59 | 0, x0 = j * 42.67 + (i % 2) * 21.33;
+      if (j === 5 && !(i % 2)) continue;
+      x.fillStyle = `rgb(${v},${v - r() * 14 | 0},${v - r() * 18 | 0})`;
+      x.fillRect(x0 + 1, i * 16 + 1, 40.67, 14);
+      x.fillStyle = "rgba(0,0,0,.14)";
+      x.fillRect(x0 + 1, i * 16 + 13, 40.67, 2);
+    }
   } else if (kind === "side") {
     for (let i = 0; i < 8; i++) {
       const g = x.createLinearGradient(0, i * 32, 0, i * 32 + 32);
@@ -38628,7 +38757,7 @@ function hsTex(kind) {
 function hsMats() {
   if (HSM) return HSM;
   const L = (o = {}) => new THREE16.MeshLambertMaterial({ vertexColors: true, ...o });
-  return HSM = { flat: L(), glow: new THREE16.MeshBasicMaterial({ vertexColors: true }), wood: L({ map: hsTex("wood") }), tile: L({ map: hsTex("tile") }), side: L({ map: hsTex("side") }), roof: L({ map: hsTex("roof") }) };
+  return HSM = { flat: L(), glow: new THREE16.MeshBasicMaterial({ vertexColors: true }), wood: L({ map: hsTex("wood") }), tile: L({ map: hsTex("tile") }), side: L({ map: hsTex("side") }), brick: L({ map: hsTex("brick") }), roof: L({ map: hsTex("roof") }) };
 }
 var _hsC = /* @__PURE__ */ new Map();
 var hsCol = (c) => {
@@ -38856,6 +38985,393 @@ function sinkMirror(p) {
   const f = p.face > 0 ? 1 : -1;
   return { x: f > 0 ? p.x0 + 0.036 : p.x1 - 0.036, y: p.y1 + 0.72, z: (p.z0 + p.z1) / 2, w: Math.min(0.7, p.z1 - p.z0), h: 0.86, f };
 }
+/* ---------- single pieces of furniture from ISEEA. Each fits the exact space of the piece it replaces, so sitting, sleeping and
+   walking round it all still work. A house keeps its choices as a short code: "s2b1" = sofa 2, bed 1 ---------- */
+var FURN_SLOTS = [["s", "Sofa", "🛋️"], ["a", "Armchair", "💺"], ["b", "Beds", "🛏️"], ["t", "Dining table", "🍽️"], ["h", "Chairs", "🪑"], ["o", "Coffee table", "☕"], ["l", "Lamps", "💡"], ["r", "Rugs", "🟫"], ["k", "Bookcase", "📚"], ["p", "Plants", "🪴"]];
+var FURN = [
+  ["s1", "KLÅMPA", 249, "A cloud you can nap on"], ["s2", "BÄNKEL", 329, "Teak frame, mustard cushions"], ["s3", "GLÄMSK", 890, "Buttoned green velvet, gold feet"], ["s4", "PÅLLET", 119, "It is a pallet. With cushions"],
+  ["a1", "GRÜMPY", 129, "Tartan wingback for grumbling in"], ["a2", "ÄGGA", 349, "The egg chair. Villain not included"], ["a3", "BÖNPÅSE", 49, "Beanbag. Good luck getting up"],
+  ["b1", "SNÖRKEL", 199, "Low oak platform, slatted headboard"], ["b2", "KUNGLIG", 1290, "Four-poster, for royalty"], ["b3", "RÅKKET", 450, "A race car bed. Obviously"],
+  ["t1", "BLØRB", 89, "White tulip table, round-ish"], ["t2", "FÄSTA", 299, "Farmhouse planks on trestles"], ["t3", "GLÄSS", 189, "Glass top, black steel"],
+  ["h1", "PINNE", 39, "Black spindle back"], ["h2", "TÜLP", 29, "Moulded shell in sky blue"], ["h3", "BISTRÖ", 45, "Bent steel, very yellow"],
+  ["o1", "TRÄD", 119, "One slab of one tree"], ["o2", "HJÜL", 149, "A tire with a glass top"], ["o3", "MÅRMOR", 279, "A heavy marble block"],
+  ["l1", "RISBOLL", 25, "Three paper moons"], ["l2", "TRÄFIK", 139, "A real-ish traffic light"], ["l3", "LÅVA", 79, "Tall lava lamp"],
+  ["r1", "VÄGEN", 59, "It's a road. For the floor"], ["r2", "PRICKIG", 49, "Spots in every color"], ["r3", "FÅRSKIN", 99, "Extremely fluffy"],
+  ["k1", "WÖBBLA", 39, "Leans on the wall on purpose"], ["k2", "KUBBE", 159, "Cubes, baskets, order at last"], ["k3", "RÖRMOKARE", 219, "Pipes and planks"],
+  ["p1", "KÅKTUS", 19, "Needs water never"], ["p2", "PALMA", 69, "A small holiday"], ["p3", "PLASTIK", 7, "Proudly, visibly fake"]
+].map(([id, name, price, desc]) => ({ id, name, price, desc, slot: id[0] }));
+var FURN_BY = Object.fromEntries(FURN.map((f) => [f.id, f]));
+var FURN_OK = /^([a-z][1-9]){1,12}$/;
+var furnOf = (fp) => {
+  const o = {};
+  if (typeof fp === "string" && FURN_OK.test(fp)) for (let i = 0; i < fp.length; i += 2) if (FURN_BY[fp.slice(i, i + 2)]) o[fp[i]] = fp.slice(i, i + 2);
+  return o;
+};
+var furnCode = (o) => FURN_SLOTS.map(([s]) => o[s] || "").join("") || void 0;
+var FURN_KIND = { sofa: "s", armchair: "a", bed: "b", table: "t", chair: "h", coffee: "o", lamp: "l", rug: "r", shelf: "k", plant: "p" };
+/* draws one bought piece where the house's own would be. c: { B, fr, up, fy, art, books } */
+function furnDraw(id, p, c) {
+  const { B, fr } = c, { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, h = y1 - y0, W1 = a1 - a0, D1 = b1 - b0;
+  const face = { sofa: p.face === "x" ? "+x" : "+z", armchair: p.face === "x" ? "+x" : "-z", bed: p.head === "side" ? "-x" : p.head === "front" ? "-z" : "+z", chair: p.back === "front" ? "-z" : "+z", shelf: p.along === "x" ? p.face < 0 ? "-z" : "+z" : p.face < 0 ? "-x" : "+x" }[p.k] || "+z";
+  const F = fr(p, face), W3 = F.W, D = F.D, map = B.S.map;
+  B.S.map = null;
+  const four = (m, y, r, iu = 0.07, id2 = 0.07) => {
+    for (const u of [iu, W3 - iu]) for (const d of [id2, D - id2]) F.c(m, u, 0, y, d, r * 0.7, r, 6, false);
+  };
+  switch (id) {
+    case "s1": {
+      const c1 = "#eee7da", c2 = "#f7f2e8", n = W3 > 2 ? 3 : 2, cw = (W3 - 0.4) / n;
+      F.s(c1, 0.01, W3 - 0.01, 0.05, 0.36, 0.02, D, 0.12);
+      F.s(c1, 0, W3, 0.1, h - 0.03, 0, 0.27, 0.13);
+      for (const u of [0, W3 - 0.25]) F.s(c1, u, u + 0.25, 0.06, 0.62, 0.02, D, 0.12);
+      for (let i = 0; i < n; i++) F.s(c2, 0.2 + i * cw, 0.2 + (i + 1) * cw, 0.31, 0.5, 0.22, D + 0.02, 0.09), F.s(c2, 0.21 + i * cw, 0.19 + (i + 1) * cw, 0.46, h + 0.03, 0.15, 0.36, 0.1);
+      F.o("#c98a6a", 0.42, 0.62, 0.42, 0.14, 1, 10);
+      F.o("#8fa58a", W3 - 0.44, 0.6, 0.42, 0.12, 1, 10);
+      break;
+    }
+    case "s2": {
+      const w2 = "#8a5230", m = "#d99a2b", n = W3 > 2 ? 3 : 2, cw = (W3 - 0.2) / n;
+      for (const u of [0.05, W3 - 0.05]) {
+        F.c(w2, u, 0, 0.6, D - 0.06, 0.016, 0.026, 7);
+        F.c(w2, u, 0, h - 0.06, 0.06, 0.016, 0.026, 7);
+        F.s(w2, u - 0.045, u + 0.045, 0.58, 0.62, 0.02, D, 0.018);
+      }
+      F.b(w2, 0.03, W3 - 0.03, 0.24, 0.3, 0.06, D - 0.04);
+      F.b(w2, 0.05, W3 - 0.05, h - 0.12, h - 0.06, 0.03, 0.07);
+      for (let i = 1; i < 12; i++) F.b(w2, W3 * i / 12 - 0.01, W3 * i / 12 + 0.01, 0.3, h - 0.1, 0.035, 0.055, "yY");
+      for (let i = 0; i < n; i++) F.s(m, 0.1 + i * cw + 0.006, 0.1 + (i + 1) * cw - 0.006, 0.3, 0.46, 0.12, D - 0.02, 0.045), F.s(m, 0.1 + i * cw + 0.006, 0.1 + (i + 1) * cw - 0.006, 0.44, h, 0.07, 0.22, 0.055);
+      break;
+    }
+    case "s3": {
+      const g = "#1f6a4e", g2 = "#2a7d5e", au = "#d3a94e";
+      for (const u of [0.1, W3 - 0.1]) for (const d of [0.1, D - 0.09]) F.t(au, u, 0, d, [[0.018, 0], [0.036, 0.05], [0.026, 0.11]], 9);
+      F.s(g, 0.02, W3 - 0.02, 0.1, 0.34, 0.02, D - 0.02, 0.05);
+      F.s(g2, 0.18, W3 - 0.18, 0.32, 0.48, 0.18, D + 0.005, 0.06);
+      F.s(g, 0.04, W3 - 0.04, 0.12, h - 0.1, 0, 0.17, 0.05);
+      F.r(g2, 0.02, W3 - 0.02, h - 0.1, 0.1, 0.1, 12);
+      for (const u of [0.1, W3 - 0.1]) {
+        F.s(g, u - 0.09, u + 0.09, 0.11, 0.58, 0.02, D - 0.01, 0.05);
+        const [ax, az] = F.at(u, 0.02), [bx, bz] = F.at(u, D);
+        face[1] === "z" ? B.rod(g2, "z", Math.min(az, bz), Math.max(az, bz), ax, y0 + 0.6, 0.095, 12) : B.rod(g2, "x", Math.min(ax, bx), Math.max(ax, bx), y0 + 0.6, az, 0.095, 12);
+      }
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) F.o(au, 0.3 + (W3 - 0.6) * (i + r % 2 * 0.5) / 8.5, 0.56 + r * 0.12, 0.172, 0.013, 1, 5);
+      F.s(au, 0.24, 0.56, 0.48, 0.76, 0.2, 0.31, 0.05);
+      break;
+    }
+    case "s4": {
+      const w2 = "#c9a06a", w3 = "#b58b55";
+      for (const y of [0, 0.15]) {
+        for (const d of [0.04, D / 2, D - 0.08]) F.b(w3, 0.01, W3 - 0.01, y, y + 0.1, d - 0.04, d + 0.04);
+        for (let i = 0; i < 7; i++) F.b(i % 2 ? w2 : "#d2ab77", W3 * i / 7 + 0.012, W3 * (i + 1) / 7 - 0.012, y + 0.1, y + 0.125, 0, D);
+      }
+      for (let i = 0; i < 9; i++) F.b(i % 2 ? w2 : "#d2ab77", W3 * i / 9 + 0.014, W3 * (i + 1) / 9 - 0.014, 0.27, h - 0.04, 0, 0.03);
+      F.s("#5e7f9e", 0.02, W3 - 0.02, 0.275, 0.46, 0.06, D, 0.05);
+      const C = ["#e4d8c0", "#d0604a", "#e9b949", "#e4d8c0", "#5e7f9e"], n = W3 > 2 ? 5 : 4;
+      for (let i = 0; i < n; i++) F.s(C[i], 0.03 + (W3 - 0.06) * i / n, 0.03 + (W3 - 0.06) * (i + 1) / n - 0.015, 0.45, h + 0.01, 0.04, 0.24, 0.07);
+      break;
+    }
+    case "a1": {
+      const r = "#8f2b2b", l = "#d8b45a", k = "#2b3f33";
+      four("#4a2f20", 0.16, 0.026);
+      F.s(r, 0.03, W3 - 0.03, 0.14, 0.4, 0.04, D - 0.02, 0.05);
+      F.s(r, 0.05, W3 - 0.05, 0.2, h + 0.1, 0, 0.18, 0.07);
+      for (const u of [0, W3 - 0.13]) F.s(r, u, u + 0.13, 0.14, 0.62, 0.05, D, 0.055), F.s(r, u, u + 0.11, 0.55, h + 0.06, 0.03, 0.34, 0.05);
+      F.s(r, 0.14, W3 - 0.14, 0.38, 0.53, 0.16, D, 0.05);
+      for (const u of [0.3, 0.5, 0.7]) F.b(k, W3 * u - 0.025, W3 * u + 0.025, 0.531, 0.533, 0.2, D - 0.04), F.b(l, W3 * u - 0.004, W3 * u + 0.004, 0.533, 0.535, 0.2, D - 0.04), F.b(k, W3 * u - 0.025, W3 * u + 0.025, 0.56, h + 0.03, 0.181, 0.184), F.b(l, W3 * u - 0.004, W3 * u + 0.004, 0.56, h + 0.03, 0.184, 0.186);
+      for (const y of [0.66, 0.84]) F.b(k, 0.13, W3 - 0.13, y - 0.02, y + 0.02, 0.182, 0.185);
+      break;
+    }
+    case "a2": {
+      F.t("#c9ced4", W3 / 2, 0, D / 2, [[0.27, 0], [0.26, 0.015], [0.04, 0.03], [0.028, 0.2], [0.08, 0.24]], 18);
+      const n = 18, rows = 9, P = (i, j, k) => {
+        /* a shell open at the front: the seat's direction is d */
+        const a = (i / n * 1.44 - 0.72) * Math.PI, ph = (0.16 + 0.84 * j / rows) * Math.PI, y = 0.2 + (Math.cos(0.16 * Math.PI) - Math.cos(ph)) / 1.876 * h * (k < 1 ? 0.985 : 1), r = 0.4 * Math.pow(Math.max(0, Math.sin(ph)), 0.75) * k, u = Math.sin(a) * r * Math.min(1, W3 / 0.8), d = -Math.cos(a) * r, [x, z] = F.at(W3 / 2 + u, D / 2 + d);
+        return [x, y0 + y, z];
+      };
+      for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+        const A = P(i, j, 1), Q = P(i + 1, j, 1), R = P(i + 1, j + 1, 1), S = P(i, j + 1, 1), a = P(i, j, 0.9), q = P(i + 1, j, 0.9), r = P(i + 1, j + 1, 0.9), s = P(i, j + 1, 0.9);
+        B.quad("#f7f7f4", A, Q, R, S);
+        B.quad("#f7f7f4", S, R, Q, A);
+        B.quad("#e0642f", a, s, r, q);
+        B.quad("#e0642f", q, r, s, a);
+        if (i === 0) B.quad("#ffffff", A, S, s, a), B.quad("#ffffff", a, s, S, A);
+        if (i === n - 1) B.quad("#ffffff", Q, R, r, q), B.quad("#ffffff", q, r, R, Q);
+      }
+      F.t("#f7f7f4", W3 / 2, 0.2, D / 2, [[0.08, 0], [0.3, 0.07], [0.38, 0.2]], 18, Math.min(1, W3 / 0.8));
+      F.t("#e0642f", W3 / 2, 0.36, D / 2 + 0.02, [[0.3, 0], [0.35, 0.07], [0.32, 0.15], [0.2, 0.17], [0, 0.17]], 18, Math.min(1, W3 / 0.8));
+      break;
+    }
+    case "a3": {
+      /* a teardrop: wide and squashed at the bottom, leaning back to a gathered top, with a dent to sit in */
+      const n = 16, R = [[0.3, 0, 0], [0.4, 0.07, 0], [0.42, 0.2, 0], [0.4, 0.34, -0.02], [0.33, 0.48, -0.07], [0.24, 0.62, -0.13], [0.14, 0.75, -0.18], [0.05, 0.84, -0.21], [0, 0.86, -0.21]], kx2 = Math.min(1, W3 / 0.85), kz2 = Math.min(1, D / 0.85);
+      const P = (i, j) => {
+        const a = i / n * Math.PI * 2, [r, y, lean] = R[j], fr2 = Math.max(0, Math.cos(a)), dent = j > 2 && j < 7 ? fr2 * fr2 * 0.17 : 0, [x, z] = F.at(W3 / 2 + Math.sin(a) * r * kx2, D / 2 + (Math.cos(a) * r * (1 - dent) + lean) * kz2);
+        return [x, y0 + y - dent * 0.5, z];
+      };
+      for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) B.quad(["#3f7fae", "#3a77a5"][i >> 2 & 1], P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
+      F.o("#2f6488", W3 / 2, 0.86, D / 2 - 0.21 * kz2, 0.03, 1, 6);
+      break;
+    }
+    case "b1": {
+      const w2 = "#caa06a", w3 = "#b08650", q = "#7d8f86";
+      F.b("#6f5334", 0.12, W3 - 0.12, 0, 0.14, 0.1, D - 0.14);
+      F.s(w2, -0.0, W3, 0.14, 0.24, 0, D, 0.02);
+      F.s("#f6f3ec", 0.06, W3 - 0.06, 0.24, 0.5, 0.08, D - 0.06, 0.06);
+      F.s("#dfe4da", 0.035, W3 - 0.035, 0.3, 0.555, 0.62, D - 0.035, 0.06);
+      F.s(q, 0.03, W3 - 0.03, 0.3, 0.575, D - 0.75, D - 0.03, 0.05);
+      for (let i = 0; i < 12; i++) F.b(i % 2 ? w2 : w3, W3 * i / 12 + 0.01, W3 * (i + 1) / 12 - 0.01, 0.2, 1.05 + (i % 3) * 0.04, 0, 0.045);
+      for (const e of W3 > 1.3 ? [0.26, 0.74] : [0.5]) F.s("#ffffff", W3 * e - 0.33, W3 * e + 0.33, 0.48, 0.66, 0.1, 0.48, 0.08), F.s("#a9b8ad", W3 * e - 0.22, W3 * e + 0.22, 0.52, 0.78, 0.38, 0.5, 0.05);
+      c.art && c.art(F, W3 / 2 - 0.45, W3 / 2 + 0.45, 1.3, 1.9, 2);
+      break;
+    }
+    case "b2": {
+      const w2 = "#4a2c1d", v = "#7a2338", au = "#d3a94e", T1 = 2.1;
+      for (const u of [0.05, W3 - 0.05]) for (const d of [0.05, D - 0.05]) F.t(w2, u, 0, d, [[0.045, 0], [0.045, 0.45], [0.022, 0.55], [0.034, 0.8], [0.022, 1.1], [0.03, T1]], 8), F.o(au, u, T1 + 0.04, d, 0.042, 1, 8);
+      for (const [u0, u1, d0, d1] of [[0, W3, 0, 0.08], [0, W3, D - 0.08, D], [0, 0.08, 0, D], [W3 - 0.08, W3, 0, D]]) F.b(w2, u0, u1, T1 - 0.05, T1, d0, d1), F.b(v, u0 + 0.01, u1 - 0.01, T1 - 0.2, T1 - 0.05, d0 + 0.012, d1 - 0.012);
+      F.b(v, 0.02, W3 - 0.02, T1, T1 + 0.012, 0.02, D - 0.02);
+      for (const u of [0.05, W3 - 0.05]) for (const [d, s] of [[0.05, 1], [D - 0.05, -1]]) F.s(v, u - 0.04, u + 0.04, 0.5, T1 - 0.1, Math.min(d, d + s * 0.2), Math.max(d, d + s * 0.2), 0.035);
+      F.s(w2, 0, W3, 0.12, 0.32, 0, D, 0.02);
+      F.s(w2, 0.05, W3 - 0.05, 0.3, 1.25, 0, 0.06, 0.02);
+      F.s("#8f3a4e", 0.16, W3 - 0.16, 0.7, 1.15, 0.05, 0.09, 0.03);
+      F.s("#f6f0e4", 0.05, W3 - 0.05, 0.3, 0.52, 0.08, D - 0.05, 0.06);
+      F.s(v, 0.02, W3 - 0.02, 0.33, 0.6, 0.66, D - 0.02, 0.06);
+      F.b(au, 0.04, W3 - 0.04, 0.6, 0.604, 0.74, 0.79);
+      for (const e of W3 > 1.3 ? [0.26, 0.74] : [0.5]) F.s("#fffaf0", W3 * e - 0.33, W3 * e + 0.33, 0.5, 0.7, 0.1, 0.5, 0.08), F.s(au, W3 * e - 0.17, W3 * e + 0.17, 0.55, 0.82, 0.42, 0.54, 0.05);
+      break;
+    }
+    case "b3": {
+      const r = "#d3281e", k = "#17191d", y = "#ffd23f";
+      for (const u of [0.02, W3 - 0.14]) for (const d of [0.42, D - 0.45]) {
+        const [ax, az] = F.at(u, d), [bx, bz] = F.at(u + 0.12, d), z5 = face[1] === "z", lo = z5 ? Math.min(ax, bx) : Math.min(az, bz);
+        B.turn(k, z5 ? lo : ax, y0 + 0.2, z5 ? az : lo, [[0, 0], [0.2, 0], [0.2, 0.12], [0, 0.12]], 14, 1, 1, z5 ? "x" : "z");
+        B.turn("#d9dde2", z5 ? lo - 0.004 : ax, y0 + 0.2, z5 ? az : lo - 0.004, [[0, 0], [0.1, 0], [0.1, 0.128], [0, 0.128]], 10, 1, 1, z5 ? "x" : "z");
+      }
+      F.s(r, 0.06, W3 - 0.06, 0.1, 0.5, 0.02, D - 0.1, 0.06);
+      for (const u of [0.02, W3 - 0.12]) F.s(r, u, u + 0.1, 0.3, 0.64, 0.05, D - 0.12, 0.045), F.b(y, u - 1e-3, u + 0.101, 0.44, 0.5, 0.65, D - 0.7);
+      F.s(r, 0.03, W3 - 0.03, 0.12, 0.52, D - 0.24, D, 0.09);
+      F.b(k, W3 * 0.3, W3 * 0.7, 0.17, 0.27, D - 0.01, D + 4e-3);
+      for (const e of [0.17, 0.83]) F.o(["#fff4c9", "glow"], W3 * e, 0.4, D - 0.02, 0.055, 1, 9);
+      F.s("#ffffff", 0.12, W3 - 0.12, 0.42, 0.56, 0.1, D - 0.2, 0.05);
+      F.s("#2a3f6e", 0.11, W3 - 0.11, 0.44, 0.6, 0.62, D - 0.19, 0.05);
+      for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) F.b((i + j) % 2 ? "#ffffff" : k, 0.13 + (W3 - 0.26) * i / 10, 0.13 + (W3 - 0.26) * (i + 1) / 10, 0.6, 0.604, 0.66 + j * 0.08, 0.74 + j * 0.08);
+      F.s("#fdfcf8", W3 / 2 - 0.34, W3 / 2 + 0.34, 0.54, 0.72, 0.14, 0.5, 0.08);
+      for (const e of [0.2, 0.8]) F.b(k, W3 * e - 0.025, W3 * e + 0.025, 0.4, 1.05, 0.02, 0.08);
+      F.s(r, 0, W3, 1.03, 1.09, 0, 0.24, 0.02);
+      for (const u of [0, W3 - 0.03]) F.b(y, u, u + 0.03, 0.96, 1.16, 0, 0.26);
+      F.b("#ffffff", W3 / 2 - 0.13, W3 / 2 + 0.13, 1.09, 1.093, 0.03, 0.21);
+      break;
+    }
+    case "t1": case "t2": case "t3": {
+      const wide = W1 > D1 && W1 > 1.5;
+      if (id === "t1") {
+        const kx2 = W1 / D1;
+        B.turn("#f6f6f3", mx, y0, mz, [[D1 * 0.3, 0], [D1 * 0.28, 0.015], [0.05, 0.08], [0.04, 0.4], [0.06, h - 0.1], [0.16, h - 0.035]], 22, kx2 > 1.5 ? 1.5 : 1);
+        B.turn("#fbfbf9", mx, y1 - 0.035, mz, [[D1 * 0.46, 0], [D1 * 0.5, 0.02], [D1 * 0.49, 0.035], [0, 0.035]], 28, kx2);
+      } else if (id === "t2") {
+        const w2 = ["#b98a55", "#a97b48", "#c2945f"], n = 5;
+        for (let i = 0; i < n; i++) B.box(w2[i % 3], a0, a1, y1 - 0.05, y1, b0 + D1 * i / n + 3e-3, b0 + D1 * (i + 1) / n - 3e-3);
+        for (const x of [a0 + W1 * 0.16, a1 - W1 * 0.16]) {
+          B.box("#7a5330", x - 0.04, x + 0.04, y1 - 0.13, y1 - 0.05, b0 + 0.1, b1 - 0.1);
+          B.box("#7a5330", x - 0.04, x + 0.04, y0, y0 + 0.07, b0 + 0.08, b1 - 0.08);
+          B.box("#7a5330", x - 0.045, x + 0.045, y0 + 0.07, y1 - 0.13, mz - 0.07, mz + 0.07);
+        }
+        B.box("#7a5330", a0 + W1 * 0.16, a1 - W1 * 0.16, y0 + 0.24, y0 + 0.31, mz - 0.025, mz + 0.025);
+      } else {
+        B.soft("#bfe0e2", a0, a1, y1 - 0.022, y1, b0, b1, 0.01);
+        for (const x of [a0 + 0.1, a1 - 0.1]) {
+          for (const z of [b0 + 0.08, b1 - 0.08]) B.box("#1d1f24", x - 0.02, x + 0.02, y0, y1 - 0.022, z - 0.02, z + 0.02);
+          B.box("#1d1f24", x - 0.02, x + 0.02, y1 - 0.06, y1 - 0.022, b0 + 0.1, b1 - 0.1);
+        }
+        for (const z of [b0 + 0.08, b1 - 0.08]) B.box("#1d1f24", a0 + 0.12, a1 - 0.12, y1 - 0.06, y1 - 0.022, z - 0.02, z + 0.02);
+      }
+      const pc = { t1: "#e59aa8", t2: "#6f94ad", t3: "#ffffff" }[id];
+      for (const t2 of wide ? [0.28, 0.72] : [0.5]) for (const s of [-1, 1]) {
+        const x = wide ? a0 + W1 * t2 : mx + s * W1 * 0.27, z = wide ? mz + s * D1 * 0.27 : mz;
+        B.turn(pc, x, y1, z, [[0.06, 0], [0.12, 0.015], [0.115, 0.018], [0.05, 6e-3], [0, 6e-3]], 14);
+      }
+      if (id === "t2") B.turn("#d8c7a4", mx, y1, mz, [[0.07, 0], [0.13, 0.07], [0.12, 0.07], [0.06, 0.02], [0, 0.02]], 14), [["#c8352f", 0, 0], ["#7bb043", 0.05, 0.02], ["#e9b93a", -0.04, 0.04]].forEach(([q, a, b]) => B.ball(q, mx + a, y1 + 0.075, mz + b, 0.04, 1, 7));
+      else B.turn(id === "t1" ? "#e0a23a" : "#3a6f7a", mx, y1, mz, [[0.03, 0], [0.055, 0.06], [0.025, 0.14], [0.035, 0.17]], 10), [[0, 0.24], [0.04, 0.22], [-0.04, 0.21]].forEach(([a, y]) => B.ball(id === "t1" ? "#ffffff" : "#e0605a", mx + a, y1 + y, mz, 0.035, 0.9, 6));
+      break;
+    }
+    case "h1": {
+      const k = "#1f2126";
+      for (const u of [0.05, W3 - 0.05]) for (const d of [0.05, D - 0.05]) F.c(k, u, 0, 0.44, d, 0.011, 0.018, 6, false);
+      F.s(k, 0, W3, 0.43, 0.47, 0, D, 0.018);
+      for (let i = 0; i < 6; i++) F.c(k, 0.05 + (W3 - 0.1) * i / 5, 0.46, h - 0.03, 0.03, 8e-3, 8e-3, 5, false);
+      F.s(k, 0, W3, h - 0.06, h, 0.01, 0.05, 0.018);
+      F.s("#d8cbb2", 0.03, W3 - 0.03, 0.465, 0.49, 0.05, D - 0.02, 0.012);
+      break;
+    }
+    case "h2": {
+      const q = "#69b3d6";
+      for (const u of [0.06, W3 - 0.06]) for (const d of [0.06, D - 0.05]) F.c("#c49a64", u, 0, 0.42, d, 0.01, 0.018, 6, false);
+      F.t(q, W3 / 2, 0.38, D / 2 + 0.01, [[0.1, 0], [0.19, 0.05], [0.205, 0.1], [0.19, 0.1], [0.12, 0.075], [0, 0.07]], 16);
+      F.s(q, 0.03, W3 - 0.03, 0.44, h - 0.04, 0.0, 0.05, 0.024);
+      for (const u of [0, W3 - 0.045]) F.s(q, u, u + 0.045, 0.44, 0.64, 0.01, D * 0.6, 0.02);
+      break;
+    }
+    case "h3": {
+      const q = "#f0b719";
+      four(q, 0.45, 0.02, 0.03, 0.03);
+      F.s(q, 0.01, W3 - 0.01, 0.44, 0.465, 0.01, D - 0.01, 0.012);
+      for (const u of [0.03, W3 - 0.03]) F.c(q, u, 0.45, h, 0.025, 0.013, 0.013, 6, false);
+      F.s(q, 0.02, W3 - 0.02, h - 0.05, h, 0.01, 0.04, 0.014);
+      F.b(q, W3 / 2 - 0.06, W3 / 2 + 0.06, 0.46, h - 0.04, 0.018, 0.03);
+      F.b(q, 0.03, W3 - 0.03, 0.2, 0.22, 0.03, 0.05);
+      break;
+    }
+    case "o1":
+      B.turn("#6a4526", mx, y1 - 0.09, mz, [[0.46 * D1, 0], [0.5 * D1, 0.03], [0.49 * D1, 0.09]], 13, W1 / D1);
+      B.turn("#d9ac6c", mx, y1 - 1e-3, mz, [[0.49 * D1, 0], [0, 1e-3]], 13, W1 / D1);
+      for (const [r, q] of [[0.38, "#c08f50"], [0.26, "#cfa05f"], [0.13, "#b98546"]]) B.turn(q, mx + 0.02, y1 + 5e-4 + (0.4 - r) * 2e-3, mz, [[r * D1, 0], [0, 2e-4]], 13, W1 / D1);
+      for (const e of [-1, 1]) for (const s of [-1, 1]) B.cyl("#1d1f24", mx + e * W1 * 0.28, y0, y1 - 0.09, mz + s * D1 * 0.26, 9e-3, 9e-3, 5, false);
+      B.box("#3d6f8c", mx - 0.18, mx + 0.02, y1 + 2e-3, y1 + 0.025, mz - 0.12, mz + 0.12);
+      break;
+    case "o2": {
+      const R = Math.min(W1, D1) / 2;
+      for (const y of [0, 0.19]) {
+        B.turn("#1c1d20", mx, y0 + y, mz, [[R * 0.6, 0], [R * 0.93, 0.01], [R, 0.05], [R, 0.13], [R * 0.93, 0.175], [R * 0.6, 0.18]], 20);
+        for (let i = 0; i < 16; i++) B.boxR("#0f1012", mx + Math.cos(i * 0.3927) * R * 0.995, y0 + y + 0.09, mz - Math.sin(i * 0.3927) * R * 0.995, 0.012, 0.1, 0.035, i * 0.3927);
+      }
+      B.turn("#c9ced4", mx, y0 + 0.05, mz, [[R * 0.6, 0], [R * 0.6, 0.3], [R * 0.5, 0.3], [R * 0.45, 0.2], [0, 0.22]], 16);
+      B.turn("#cfe6ea", mx, y1 - 0.03, mz, [[R * 1.02, 0], [R * 1.04, 0.012], [R * 1.02, 0.025], [0, 0.025]], 24);
+      B.turn("#e0605a", mx + 0.1, y1 - 4e-3, mz, [[0.03, 0], [0.04, 0.085], [0.034, 0.085], [0, 0.03]], 10);
+      break;
+    }
+    case "o3":
+      B.soft("#ecebe8", a0, a1, y0, y1, b0, b1, 0.02);
+      for (let i = 0; i < 5; i++) {
+        const z = b0 + D1 * (0.12 + i * 0.18), k = (i % 2 ? 1 : -1) * 0.07;
+        B.quad(i % 2 ? "#b9b9bb" : "#cfcdca", [a0 + 0.02, y1 + 1e-3, z + 0.012], [a1 - 0.02, y1 + 1e-3, z + k + 0.008], [a1 - 0.02, y1 + 1e-3, z + k], [a0 + 0.02, y1 + 1e-3, z]);
+      }
+      B.turn("#d3a94e", mx, y1, mz, [[0.1, 0], [0.15, 0.03], [0.14, 0.03], [0, 0.01]], 16);
+      break;
+    case "l1":
+      B.turn("#1d1f24", mx, y0, mz, [[0.13, 0], [0.13, 0.02], [0.012, 0.03], [0.012, h - 0.2]], 10);
+      for (const [y, r, dx, dz] of [[h - 0.17, 0.17, 0, 0], [h - 0.55, 0.12, 0.05, 0.03], [h - 0.83, 0.09, -0.05, -0.03]]) B.ball(["#fff4dc", "glow"], mx + dx, y0 + y, mz + dz, r, 0.92, 12), B.turn("#d9cdb4", mx + dx, y0 + y - 4e-3, mz + dz, [[r * 1.01, 0], [r * 1.01, 8e-3]], 12);
+      break;
+    case "l2": {
+      B.turn("#2b2d32", mx, y0, mz, [[0.14, 0], [0.14, 0.05], [0.03, 0.07], [0.03, h - 0.6]], 10);
+      B.soft("#e8b21c", mx - 0.12, mx + 0.12, y0 + h - 0.64, y1 + 0.04, mz - 0.1, mz + 0.1, 0.03);
+      ["#ff3b30", "#ffc72c", "#34d058"].forEach((q, i) => {
+        for (const s of [-1, 1]) B.turn([q, "glow"], mx, y0 + h - 0.09 - i * 0.2, mz + s * 0.1, s > 0 ? [[0.068, 0], [0.05, 0.015], [0, 0.02]] : [[0, -0.02], [0.05, -0.015], [0.068, 0]], 12, 1, 1, "z");
+      });
+      break;
+    }
+    case "l3":
+      B.turn("#c9ced4", mx, y0, mz, [[0.14, 0], [0.09, 0.28], [0.07, 0.3]], 14);
+      B.turn(["#7a2fd0", "glow"], mx, y0 + 0.3, mz, [[0.075, 0], [0.12, 0.35], [0.11, 0.75], [0.07, h - 0.42]], 14);
+      for (const [y, r, e] of [[0.45, 0.06, 0.055], [0.72, 0.05, -0.06], [0.98, 0.04, 0.05], [1.15, 0.03, -0.035]]) for (const s of [-1, 1]) B.ball(["#ff8ad8", "glow"], mx + e * s, y0 + y, mz + s * 0.075, r, 1.35, 8);
+      B.turn("#c9ced4", mx, y1 - 0.13, mz, [[0.075, 0], [0.03, 0.13], [0, 0.13]], 14);
+      break;
+    case "r1": case "r2": case "r3": {
+      const lx = W1 > D1, L = lx ? W1 : D1, w2 = lx ? D1 : W1, q = (m, u0, u1, v0, v1, y) => {
+        const [x, X, z, Z] = lx ? [a0 + u0, a0 + u1, b0 + v0, b0 + v1] : [a0 + v0, a0 + v1, b0 + u0, b0 + u1];
+        B.quad(m, [x, y0 + y, Z], [X, y0 + y, Z], [X, y0 + y, z], [x, y0 + y, z]);
+      };
+      const base = { r1: "#4a4d53", r2: "#f3ede0", r3: "#e2d7c4" }[id];
+      B.box(base, a0, a1, y0 + 2e-3, y0 + 0.014, b0, b1, "y");
+      if (id === "r1") {
+        for (const v of [0.07, w2 - 0.11]) q("#f2f2ee", 0.02, L - 0.02, v, v + 0.04, 0.019);
+        for (let u = 0.12; u < L - 0.3; u += 0.5) q("#ffc72c", u, u + 0.28, w2 / 2 - 0.025, w2 / 2 + 0.025, 0.019);
+        for (let i = 0; i < 6; i++) q("#f2f2ee", L - 0.62, L - 0.2, 0.16 + (w2 - 0.32) * i / 6 + 0.02, 0.16 + (w2 - 0.32) * (i + 1) / 6 - 0.03, 0.021);
+      } else if (id === "r2") {
+        const C = ["#e0605a", "#f2b632", "#4f9a8a", "#5b8fd0", "#e08ab0", "#8a6ac0"], nu = Math.max(3, Math.round(L / 0.42)), nv = Math.max(2, Math.round(w2 / 0.42));
+        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+          const u = (i + 0.5) * L / nu, v = (j + 0.5) * w2 / nv, r = 0.13 + (i * 7 + j * 3) % 3 * 0.012;
+          B.turn(C[(i * 2 + j * 3) % 6], lx ? a0 + u : a0 + v, y0 + 0.017, lx ? b0 + v : b0 + u, [[r, 0], [0, 2e-3]], 12);
+        }
+      } else {
+        const r = mulberry(Math.round(W1 * 90 + D1 * 7)), n = Math.min(260, Math.round(W1 * D1 * 90));
+        for (let i = 0; i < n; i++) {
+          const x = a0 + 0.06 + r() * (W1 - 0.12), z = b0 + 0.06 + r() * (D1 - 0.12), s = 0.05 + r() * 0.05, a = r() * 6.28, k = ["#fffdf8", "#d9cdb8", "#efe6d6", "#e4d9c6"][i % 4], t = [x, y0 + 0.055, z];
+          for (const g of [0, 2.09, 4.19]) B.tri(k, [x + Math.cos(a + g) * s, y0 + 0.012, z - Math.sin(a + g) * s], [x + Math.cos(a + g + 2.09) * s, y0 + 0.012, z - Math.sin(a + g + 2.09) * s], t);
+        }
+      }
+      break;
+    }
+    case "k1": {
+      const w2 = "#e2c08e", n = 5;
+      for (const u of [0.01, W3 - 0.04]) for (let i = 0; i < 6; i++) F.b(w2, u, u + 0.03, h * i / 6, h * (i + 1) / 6, (D - 0.06) * (1 - (i + 0.5) / 6), (D - 0.06) * (1 - (i + 0.5) / 6) + 0.06);
+      for (let i = 0; i < n; i++) {
+        const y = 0.12 + i * (h - 0.25) / (n - 0.6), dp = 0.05 + (D - 0.05) * (1 - i / (n + 0.5));
+        F.b(w2, 0.03, W3 - 0.03, y, y + 0.025, 0, dp);
+        c.books(F, 0.06, W3 * (i % 2 ? 0.55 : 0.8), y + 0.025, 0.24, 0.01, dp - 0.02, i + 3);
+        if (i % 2) F.t("#d9806a", W3 * 0.78, y + 0.025, dp / 2, [[0.03, 0], [0.05, 0.08], [0.02, 0.14]], 9);
+      }
+      break;
+    }
+    case "k2": {
+      const w2 = "#fbfbf8", nu = Math.max(2, Math.round(W3 / 0.42)), nv = 4, cu = W3 / nu, cv = h / nv;
+      F.b("#e3e3de", 0.01, W3 - 0.01, 0.01, h, 0, 0.015);
+      for (let i = 0; i <= nu; i++) F.b(w2, Math.min(W3 - 0.03, i * cu), Math.min(W3 - 0.03, i * cu) + 0.03, 0, h, 0, D);
+      for (let j = 0; j <= nv; j++) F.b(w2, 0, W3, Math.min(h - 0.03, j * cv), Math.min(h - 0.03, j * cv) + 0.03, 0, D);
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const k = (i * 2 + j * 3) % 5, u = i * cu, y = j * cv + 0.03;
+        if (k < 2) F.s(["#c9a36a", "#5f8f8a"][k], u + 0.045, u + cu - 0.015, y, y + cv - 0.09, 0.03, D - 0.01, 0.02), F.b("#6b4a2e", u + cu / 2 - 0.05, u + cu / 2 + 0.07, y + cv - 0.19, y + cv - 0.16, D - 0.01, D - 6e-3);
+        else if (k === 2) F.t("#d9b45a", u + cu / 2, y, D / 2, [[0.05, 0], [0.07, 0.1], [0.03, 0.2], [0.04, 0.24]], 10);
+        else c.books(F, u + 0.045, u + cu - 0.05, y, cv - 0.09, 0.03, D - 0.05, i + j * 3);
+      }
+      break;
+    }
+    case "k3": {
+      const k = "#2a2c31", w2 = "#8d6238";
+      for (const u of [0.05, W3 - 0.05]) for (const d of [0.05, D - 0.05]) F.t(k, u, 0, d, [[0.035, 0], [0.035, 0.012], [0.014, 0.015], [0.014, h]], 7), F.o(k, u, h, d, 0.022, 1, 6);
+      for (let i = 0; i < 5; i++) {
+        const y = 0.14 + i * (h - 0.2) / 4.2;
+        F.s(w2, 0, W3, y, y + 0.035, 0.01, D - 0.005, 0.01);
+        for (const u of [0.05, W3 - 0.05]) F.c(k, u, y - 0.03, y, 0.05, 0.022, 0.022, 7);
+        if (i === 1) F.s("#5a6b52", W3 * 0.18, W3 * 0.6, y + 0.035, y + 0.22, 0.05, D - 0.05, 0.02);
+        else if (i === 3) F.s("#20242c", W3 * 0.3, W3 * 0.75, y + 0.035, y + 0.2, 0.06, D - 0.04, 0.02), F.o("#d9a441", W3 * 0.66, y + 0.12, D - 0.035, 0.025, 1, 7);
+        else if (i < 4) c.books(F, 0.1, W3 * (i ? 0.85 : 0.6), y + 0.035, 0.26, 0.05, D - 0.06, i * 5 + 1);
+        else F.t("#c8704a", W3 * 0.7, y + 0.035, D / 2, [[0.05, 0], [0.06, 0.09], [0, 0.09]], 9), F.o("#4f8a48", W3 * 0.7, y + 0.19, D / 2, 0.09, 0.9, 8);
+      }
+      break;
+    }
+    case "p1": {
+      const g = "#4c8a55", r = Math.min(W1, D1) / 2;
+      B.turn("#e9e3d6", mx, y0, mz, [[r * 0.6, 0], [r * 0.8, 0.28], [r * 0.72, 0.28], [0, 0.25]], 12);
+      const col = (x, z, q, a, b) => {
+        B.turn(g, x, y0 + a, z, [[q * 0.8, 0], [q, 0.05], [q, b - a - q], [q * 0.8, b - a - q * 0.35], [0, b - a]], 10);
+        for (let i = 0; i < 5; i++) B.boxR("#6fae72", x + Math.cos(i * 1.257) * q, y0 + (a + b) / 2, z - Math.sin(i * 1.257) * q, 0.012, (b - a) * 0.8, 0.012, i * 1.257);
+      };
+      col(mx, mz, 0.075, 0.25, h);
+      for (const [s, y, t2] of [[-1, h * 0.5, 0.25], [1, h * 0.62, 0.2]]) B.rod(g, "x", mx + (s < 0 ? -r * 0.72 : 0), mx + (s < 0 ? 0 : r * 0.72), y0 + y, mz, 0.042, 8), col(mx + s * r * 0.72, mz, 0.042, y - 0.03, y + t2);
+      B.ball("#ff6fa5", mx, y0 + h + 0.01, mz, 0.035, 0.8, 7);
+      break;
+    }
+    case "p2": {
+      const r = Math.min(W1, D1) / 2, ht = h * 1.35;
+      B.turn("#b99a68", mx, y0, mz, [[r * 0.62, 0], [r * 0.85, 0.16], [r * 0.8, 0.3], [r * 0.7, 0.3], [0, 0.27]], 12);
+      B.turn("#8a6a42", mx, y0 + 0.27, mz, [[0.04, 0], [0.028, ht * 0.35], [0.024, ht * 0.62]], 7);
+      const ty = y0 + 0.27 + ht * 0.6;
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.698 + (i % 2) * 0.2, co = Math.cos(a), s = Math.sin(a), R = 0.27 / Math.max(Math.abs(co), Math.abs(s)), k = i % 2 ? "#3f8a4a" : "#56a55a", P = (t2, w2) => [mx + co * R * t2 - s * w2, ty + Math.sin(t2 * 2.4) * 0.2 * (1 + i % 3 * 0.3), mz + s * R * t2 + co * w2];
+        for (let j = 0; j < 3; j++) {
+          const t0 = j / 3, t1 = (j + 1) / 3, w0 = [0.01, 0.07, 0.06][j], w1 = [0.07, 0.06, 0][j];
+          B.quad(k, P(t0, w0), P(t0, -w0), P(t1, -w1 - 1e-3), P(t1, w1 + 1e-3));
+          B.quad(k, P(t0, -w0), P(t0, w0), P(t1, w1 + 1e-3), P(t1, -w1 - 1e-3));
+        }
+      }
+      break;
+    }
+    default: {
+      /* PLASTIK: big shiny leaves in a pot with the price still on it */
+      const r = Math.min(W1, D1) / 2;
+      B.turn("#2f6fb0", mx, y0, mz, [[r * 0.6, 0], [r * 0.82, 0.3], [r * 0.7, 0.3], [0, 0.28]], 12);
+      B.box("#ffd23f", mx - 0.05, mx + 0.05, y0 + 0.12, y0 + 0.2, mz + r * 0.7, mz + r * 0.78);
+      for (let i = 0; i < 8; i++) {
+        const a = i * 2.4, co = Math.cos(a), s = Math.sin(a), t2 = 0.35 + i / 8 * (h - 0.42), x = mx + co * 0.15, z = mz + s * 0.15, y = y0 + t2 + 0.1, w2 = 0.11, k = i % 2 ? "#1fae4b" : "#23c456";
+        B.boxR("#1b7a38", mx + co * 0.07, y0 + 0.28 + (t2 - 0.2) / 2, mz + s * 0.07, 0.012, t2 - 0.15, 0.012, -a);
+        const tip = [mx + co * 0.26, y - 0.09, mz + s * 0.26], L = [x - s * w2, y + 0.02, z + co * w2], R = [x + s * w2, y + 0.02, z - co * w2], bk = [mx + co * 0.05, y, mz + s * 0.05];
+        B.quad(k, bk, L, tip, R);
+        B.quad(k, bk, R, tip, L);
+      }
+    }
+  }
+  B.S.map = map;
+}
+var FURN_SHEET = "data:image/webp;base64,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";
 function buildHouse(g, L, rec, put4, S2, M2) {
   const B = hsBatch(), { box, soft, turn, cyl, rod, ball, quad, tri, prism, boxR } = B, big = L.hs === 2, E = L.elev || 0;
   const { x0, x1, z0, z1, fy, wt, H: H3, up } = L, cxH = (x0 + x1) / 2, czH = (z0 + z1) / 2, D = z1 - z0, own = rec.c || "#7a2a22";
@@ -39118,12 +39634,23 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     F.s(c, u0, u1, y0, y1, d - 0.02, d + 0.025, 0.02);
     F.b(P.cream, u0 + 0.01, u1 - 0.01, y0 + 0.06, y0 + 0.1, d + 0.024, d + 0.027);
   };
-  const pic2 = L.props.filter((p) => p.k === "pic");
+  const pic2 = L.props.filter((p) => p.k === "pic"), fset = furnOf(rec.fp), bookRow = (F, u0, u1, y, hm, d0, d1, sd) => {
+    const r = mulberry(sd * 31 + 7);
+    for (let u = u0; u < u1 - 0.05; ) {
+      const w2 = 0.028 + r() * 0.03;
+      F.b(BOOKS[r() * BOOKS.length | 0], u, u + w2, y, y + hm * (0.62 + r() * 0.3), d0, d1 - r() * 0.03, "y");
+      u += w2 + 3e-3;
+    }
+  };
   let nArt = 0;
   for (const p of L.props) {
     const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, h = y1 - y0;
     B.S.base = up && y0 > up - 0.3 ? up : fy;
     B.S.where = B.S.base === fy ? "dn" : "up";
+    if (FURN_KIND[p.k] && fset[FURN_KIND[p.k]]) {
+      furnDraw(fset[FURN_KIND[p.k]], p, { B, fr, books: bookRow, art: p.k === "bed" && !pic2.some((q) => p.head === "front" && Math.abs((q.x0 + q.x1) / 2 - mx) < 0.6 && Math.abs(q.y0 - y0 - 1.5) < 0.6) ? art : null });
+      continue;
+    }
     if (p.k === "plush") {
       /* the toy case: cupboard at the bottom, four lit shelves, a header board for the sign (the plushies and sign are drawn live) */
       const F = fr(p, p.face < 0 ? "-z" : "+z"), W3 = F.W, D5 = F.D;
@@ -39766,16 +40293,6 @@ function buildExterior(rec, ownerName, pics = null) {
     return m;
   };
   const TO = pic(pics && pics.wo), TI = pic(pics && pics.wi);
-  const uvBox = (sx, sy, sz) => {
-    const gm = S2.box.clone(), uv = gm.attributes.uv, d = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
-    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
-      const i = f * 4 + v;
-      uv.setXY(i, uv.getX(i) * d[f][0] / 3, uv.getY(i) * d[f][1] / 3);
-    }
-    uv.needsUpdate = true;
-    geos3.push(gm);
-    return gm;
-  };
   const put4 = (geo4, mat5, x, y, z, sx, sy, sz, shadow = true) => {
     const m = new THREE16.Mesh(geo4, mat5);
     m.position.set(x, y, z);
@@ -39784,84 +40301,309 @@ function buildExterior(rec, ownerName, pics = null) {
     g.add(m);
     return m;
   };
-  const wall = (x0, x1, z0, z1, y0, y1, mat5 = S2.wall, face3 = null) => {
-    if (face3 && mat5 === S2.wall && (TO || TI)) {
-      const m = [S2.wall, S2.wall, S2.wall, S2.wall, S2.wall, S2.wall], O = { b: 5, l: 1, r: 0, f: 4 }[face3], I = { b: 4, l: 0, r: 1, f: 5 }[face3];
-      if (TO) m[O] = TO;
-      if (TI) m[I] = TI;
-      return put4(uvBox(x1 - x0, y1 - y0, z1 - z0), m, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
-    }
-    return put4(S2.box, mat5, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0);
+  /* ---------- the building: a brick-fronted workshop, all of it collected into a handful of merged meshes. Buckets: "out" is the
+     building itself (walls, floor lines, ceiling), "in" the workshop's clutter, left out when nobody can see in ---------- */
+  const GB = hsBatch(), { box: bx5, soft: sf5, turn: tn5, cyl: cy5, rod: rd5, ball: bl5, quad: qd5, boxR: br5 } = GB, big5 = PW2 / 2, acc5 = /^#[0-9a-f]{6}$/i.test(rec.c || "") ? rec.c : "#ff5a3c", accG = [acc5, "glow"];
+  const BR = ["#a65a45", "brick"], CO = "#c9c5bc", COD = "#a9a59c", DK = "#25282f", ST = "#8d949c", SID = ["#dcdad2", "side"], WI = "#e9e7e1", WD = "#3d434d", GLS = "#33485a", GL2 = "#55728a", WARM = ["#ffe2a6", "glow"], TUB = ["#f4faff", "glow"];
+  const px = DOOR_X + DOOR_W / 2, pw = DOOR_X - DOOR_W / 2, hs5 = rec.h === 1 ? 1 : rec.h === -1 ? -1 : 0, roof5 = rec.h === 2;
+  GB.S.where = "out";
+  GB.S.soft = false;
+  /* a flat piece of wall. side: which way it looks (f b l r); u runs along it */
+  const face5 = (m, side, u0, u1, y0, y1, at, k = 1.6) => {
+    const uv = [[u0, y0], [u1, y0], [u1, y1], [u0, y1]].map((q) => [q[0] / k, q[1] / k]);
+    if (side === "f") qd5(m, [u0, y0, at], [u1, y0, at], [u1, y1, at], [u0, y1, at], uv);
+    else if (side === "b") qd5(m, [u1, y0, at], [u0, y0, at], [u0, y1, at], [u1, y1, at], uv);
+    else if (side === "r") qd5(m, [at, y0, u1], [at, y0, u0], [at, y1, u0], [at, y1, u1], uv);
+    else qd5(m, [at, y0, u0], [at, y0, u1], [at, y1, u1], [at, y1, u0], uv);
   };
-  const accent = new THREE16.MeshStandardMaterial({ color: rec.c || "#ff5a3c", roughness: 0.5, emissive: rec.c || "#ff5a3c", emissiveIntensity: 0.18 });
+  const PO = ["#ffffff", "picO"], PI5 = ["#ffffff", "picI"], brickTop = 1.15;
+  /* outside walls of the ground floor */
+  const outer = (side, u0, u1, y0, y1, at, front = false) => {
+    if (TO) return face5(PO, side, u0, u1, y0, y1, at, 3);
+    if (front) return face5(BR, side, u0, u1, y0, y1, at);
+    if (y0 < brickTop) face5(BR, side, u0, u1, y0, Math.min(y1, brickTop), at);
+    if (y1 > brickTop) face5(SID, side, u0, u1, Math.max(y0, brickTop), y1, at);
+  };
+  outer("b", -big5, big5, 0, BH, ZB0);
+  if (hs5 !== -1) outer("l", ZB0, ZF, 0, BH, -big5);
+  if (hs5 !== 1) outer("r", ZB0, ZF, 0, BH, big5);
+  for (const [a, b, y] of [[-big5, -px, 0], [-pw, pw, 0], [px, big5, 0], [-px, -pw, DOOR_H], [pw, px, DOOR_H]]) outer("f", a, b, y, BH, ZF, true);
+  /* inside walls: pale, with a dark band at the bottom and a line in the garage's colour */
+  const inner = (side, u0, u1, y0, y1, at) => {
+    if (TI) return face5(PI5, side, u0, u1, y0, y1, at, 3);
+    if (y0 < 1.2) face5(WD, side, u0, u1, y0, 1.2, at), face5(acc5, side, u0, u1, 1.2, 1.3, at), face5(WI, side, u0, u1, 1.3, y1, at);
+    else face5(WI, side, u0, u1, y0, y1, at);
+  };
+  const iz0 = ZB0 + T, iz1 = ZF - T, ix = big5 - T;
+  inner("f", -ix, ix, 0, BH, iz0);
+  inner("r", iz0, iz1, 0, BH, -ix);
+  inner("l", iz0, iz1, 0, BH, ix);
+  for (const [a, b, y] of [[-ix, -px, 0], [-pw, pw, 0], [px, ix, 0], [-px, -pw, DOOR_H], [pw, px, DOOR_H]]) inner("b", a, b, y, BH, iz1);
+  /* the thickness of the walls round the two doorways */
+  for (const s of [-1, 1]) for (const [x, sd] of [[s * DOOR_X - DOOR_W / 2, "r"], [s * DOOR_X + DOOR_W / 2, "l"]]) face5(COD, sd, iz1, ZF, 0, DOOR_H, x);
+  for (const s of [-1, 1]) qd5(COD, [s * DOOR_X - DOOR_W / 2, DOOR_H, iz1], [s * DOOR_X + DOOR_W / 2, DOOR_H, iz1], [s * DOOR_X + DOOR_W / 2, DOOR_H, ZF], [s * DOOR_X - DOOR_W / 2, DOOR_H, ZF]);
+  qd5("#d4d3ce", [-ix, BH, iz0], [ix, BH, iz0], [ix, BH, iz1], [-ix, BH, iz1]);
   const fl = new THREE16.Mesh(S2.plane, S2.floor);
   fl.rotation.x = -Math.PI / 2;
   fl.position.set(0, 0.03, ZBC);
   fl.scale.set(PW2 - 2 * T, BLD_D - 2 * T, 1);
+  fl.receiveShadow = true;
   g.add(fl);
-  const ap = new THREE16.Mesh(S2.plane, S2.apron);
-  ap.rotation.x = -Math.PI / 2;
-  ap.position.set(0, 0.025, (ZF + PD / 2) / 2);
-  ap.scale.set(PW2, PD / 2 - ZF, 1);
-  g.add(ap);
-  for (const sx of [-6.4, -1, 1, 6.4]) put4(S2.box, S2.white, sx, 0.05, (ZF + PD / 2) / 2, 0.12, 0.03, PD / 2 - ZF - 0.6, false);
-  wall(-PW2 / 2, PW2 / 2, ZB0, ZB0 + T, 0, BH, S2.wall, "b");
-  wall(-PW2 / 2, -PW2 / 2 + T, ZB0, ZF, 0, BH, S2.wall, "l");
-  wall(PW2 / 2 - T, PW2 / 2, ZB0, ZF, 0, BH, S2.wall, "r");
-  const px = DOOR_X + DOOR_W / 2, pw = DOOR_X - DOOR_W / 2;
-  wall(-PW2 / 2, -px, ZF - T, ZF, 0, BH, S2.wall, "f");
-  wall(px, PW2 / 2, ZF - T, ZF, 0, BH, S2.wall, "f");
-  wall(-pw, pw, ZF - T, ZF, 0, BH, S2.wall, "f");
-  wall(-px, -pw, ZF - T, ZF, DOOR_H, BH, S2.wall, "f");
-  wall(pw, px, ZF - T, ZF, DOOR_H, BH, S2.wall, "f");
-  if (!TI) {
-    wall(-PW2 / 2 + T, PW2 / 2 - T, ZB0 + T, ZB0 + T + 0.05, 0, 1.25, S2.wains);
-    wall(-PW2 / 2 + T, -PW2 / 2 + T + 0.05, ZB0 + T, ZF - T, 0, 1.25, S2.wains);
-    wall(PW2 / 2 - T - 0.05, PW2 / 2 - T, ZB0 + T, ZF - T, 0, 1.25, S2.wains);
-  }
-  for (const sx of [-4.5, -1.5, 1.5, 4.5]) put4(S2.box, S2.strip, sx, BH - 0.3, ZBC, 0.3, 0.08, 7, false);
-  for (const z of [ZB0 + 2.2, ZBC, ZF - 2.2]) put4(S2.box, S2.dark, 0, BH - 0.15, z, PW2 - 2 * T, 0.3, 0.25, false);
-  for (let k = 0; k < F3; k++) put4(S2.box, S2.roof, 0, BH + 0.15 + k * (FH + 0.3), ZBC, PW2 + 0.2, 0.3, BLD_D + 0.2);
-  wall(-PW2 / 2 - 0.1, PW2 / 2 + 0.1, ZB0 - 0.1, ZB0 + 0.1, HT, HT + 0.5);
-  wall(-PW2 / 2 - 0.1, -PW2 / 2 + 0.1, ZB0, ZF, HT, HT + 0.5);
-  wall(PW2 / 2 - 0.1, PW2 / 2 + 0.1, ZB0, ZF, HT, HT + 0.5);
+  /* the forecourt: concrete slabs with joints, a drain, bay lines in the garage's colour */
   {
-    const ax = rec.h === 2 ? 6.6 : 5.2, sw = rec.h === 2 ? 0.55 : 1;
-    put4(S2.box, S2.metal, ax, HT + 0.45, ZBC - 2, 1.8 * sw, 0.9, 1.3);
-    put4(S2.box, S2.dark, ax, HT + 0.93, ZBC - 2, 1.2 * sw, 0.06, 0.9);
+    const z0 = ZF - T, z1 = PD / 2, up5 = (m, a, b, c, d, y) => qd5(m, [a, y, d], [b, y, d], [b, y, c], [a, y, c]);
+    up5("#7d8085", -big5, big5, z0, z1, 0.022);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) up5((i + j) % 2 ? "#8e9196" : "#96999d", -big5 + i * 2 + 0.02, -big5 + i * 2 + 1.98, z0 + (z1 - z0) * j / 2 + 0.02, z0 + (z1 - z0) * (j + 1) / 2 - 0.02, 0.027);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) up5(acc5, s * DOOR_X + e * DOOR_W / 2 - 0.06, s * DOOR_X + e * DOOR_W / 2 + 0.06, ZF + 0.3, z1 - 0.3, 0.034);
+    for (const s of [-1, 1]) up5("#3a3d42", s * DOOR_X - DOOR_W / 2 + 0.1, s * DOOR_X + DOOR_W / 2 - 0.1, ZF + 0.02, ZF + 0.2, 0.034);
   }
-  for (let k = 1; k < F3; k++) {
-    const y0 = BH + 0.3 + (k - 1) * (FH + 0.3), y1 = y0 + FH, ym = (y0 + y1) / 2;
-    wall(-PW2 / 2, PW2 / 2, ZB0, ZB0 + T, y0, y1, S2.wall, "b");
-    wall(-PW2 / 2, -PW2 / 2 + T, ZB0, ZF, y0, y1, S2.wall, "l");
-    wall(PW2 / 2 - T, PW2 / 2, ZB0, ZF, y0, y1, S2.wall, "r");
-    wall(-PW2 / 2, PW2 / 2, ZF - T, ZF, y0, y1, S2.wall, "f");
-    for (const sx of [-6, -2, 2, 6]) {
-      put4(S2.box, S2.frame, sx, ym, ZF + 0.01, 1.9, 1.7, 0.08, false);
-      put4(S2.box, S2.glass, sx, ym, ZF + 0.05, 1.7, 1.5, 0.05, false);
-      put4(S2.box, S2.frame, sx, ym, ZB0 - 0.01, 1.9, 1.7, 0.08, false);
-      put4(S2.box, S2.glass, sx, ym, ZB0 - 0.05, 1.7, 1.5, 0.05, false);
-    }
-    for (const sx of [-1, 1]) for (const dz of [-2.4, 0.2, 2.8]) {
-      put4(S2.box, S2.frame, sx * (PW2 / 2 + 0.01), ym, ZBC + dz, 0.08, 1.7, 1.9, false);
-      put4(S2.box, S2.glass, sx * (PW2 / 2 + 0.05), ym, ZBC + dz, 0.05, 1.5, 1.7, false);
-    }
-    put4(S2.box, S2.strip, 0, y1 - 0.25, ZBC, PW2 - 2, 0.08, 0.3, false);
-    put4(S2.box, accent, 0, y1 - 0.12, ZF + 0.02, PW2 + 0.06, 0.2, 0.08, false);
+  /* plinth, pilasters, the concrete band over the doors and the cornice */
+  const pil = (x, z, w2, d, y1) => {
+    bx5(BR[0], x - w2 / 2, x + w2 / 2, 0.24, y1, z - d / 2, z + d / 2, "yY");
+    bx5(CO, x - w2 / 2 - 0.05, x + w2 / 2 + 0.05, 0, 0.26, z - d / 2 - 0.05, z + d / 2 + 0.05);
+    bx5(CO, x - w2 / 2 - 0.05, x + w2 / 2 + 0.05, y1 - 0.12, y1, z - d / 2 - 0.05, z + d / 2 + 0.05);
+  };
+  if (!TO) {
+    for (const x of [-big5 + 0.32, big5 - 0.32]) pil(x, ZF + 0.05, 0.62, 0.16, 4.45);
+    for (const x of [-pw + 0.05, pw - 0.05]) pil(x, ZF + 0.05, 0.36, 0.16, 4.45);
   }
+  bx5(CO, -big5 - 0.04, big5 + 0.04, 4.45, 4.62, ZF, ZF + 0.16);
+  bx5(DK, -big5, big5, 4.62, 5.12, ZF, ZF + 0.07, "yY");
+  bx5(accG, -big5 - 0.02, big5 + 0.02, 5.12, 5.18, ZF, ZF + 0.1);
+  bx5(acc5, -big5 - 0.02, big5 + 0.02, 5.18, 5.32, ZF, ZF + 0.12);
+  for (const [s, x] of [[-1, -big5], [1, big5]]) if (hs5 !== s) {
+    bx5(CO, Math.min(x, x + s * 0.06), Math.max(x, x + s * 0.06), brickTop, brickTop + 0.09, ZB0, ZF);
+    bx5(acc5, Math.min(x, x + s * 0.05), Math.max(x, x + s * 0.05), 5.12, 5.32, ZB0, ZF);
+    for (const z of [ZB0 + 0.12, ZF - 0.12]) bx5("#f1efe9", Math.min(x, x + s * 0.05), Math.max(x, x + s * 0.05), brickTop + 0.09, 5.12, z - 0.12, z + 0.12, "yY");
+  }
+  bx5(CO, -big5, big5, brickTop, brickTop + 0.09, ZB0 - 0.06, ZB0);
+  bx5(acc5, -big5, big5, 5.12, 5.32, ZB0 - 0.05, ZB0);
+  /* a window: frame, sill, glass with a slanting reflection. side as above */
+  const win = (side, u, y0, y1, hw, at, lit = false) => {
+    const o = side === "f" || side === "r" ? 1 : -1, al = side === "f" || side === "b", b5 = (m, a, b, c, d, d0, d1) => {
+      const p = at + o * d0, q = at + o * d1;
+      al ? bx5(m, a, b, c, d, Math.min(p, q), Math.max(p, q)) : bx5(m, Math.min(p, q), Math.max(p, q), c, d, a, b);
+    };
+    b5(DK, u - hw - 0.08, u + hw + 0.08, y1, y1 + 0.08, 0, 0.07);
+    b5(DK, u - hw - 0.08, u - hw, y0, y1, 0, 0.07);
+    b5(DK, u + hw, u + hw + 0.08, y0, y1, 0, 0.07);
+    b5(CO, u - hw - 0.16, u + hw + 0.16, y0 - 0.09, y0, 0, 0.13);
+    const s2 = side === "r" || side === "b" ? -1 : 1, F5 = (m, a, b, c, d, e) => face5(m, side, a, b, c, d, at + o * e);
+    F5(GLS, u - hw, u + hw, y0, y1, 0.012);
+    void s2;
+    const G5 = (m, p) => {
+      const V3 = p.map(([a, y]) => al ? [a, y, at + o * 0.016] : [at + o * 0.016, y, a]);
+      side === "f" || side === "l" ? qd5(m, ...V3) : qd5(m, V3[1], V3[0], V3[3], V3[2]);
+    }, w5 = hw * 2, h5 = y1 - y0;
+    G5(GL2, [[u - hw + w5 * 0.12, y0], [u - hw + w5 * 0.42, y0], [u - hw + w5 * 0.72, y1], [u - hw + w5 * 0.42, y1]]);
+    G5("#7f9cb2", [[u - hw + w5 * 0.5, y0], [u - hw + w5 * 0.58, y0], [u - hw + w5 * 0.88, y1], [u - hw + w5 * 0.8, y1]]);
+    if (lit) F5(WARM, u - hw, u + hw, y1 - h5 * 0.14, y1, 0.02);
+    for (let i = 1; i < 3; i++) b5(DK, u - hw + w5 * i / 3 - 0.02, u - hw + w5 * i / 3 + 0.02, y0, y1, 0.012, 0.045);
+    b5(DK, u - hw, u + hw, (y0 + y1) / 2 - 0.02, (y0 + y1) / 2 + 0.02, 0.012, 0.045);
+  };
+  /* pale daylight panes on the inside of the same windows */
+  const pane = (side, u, y0, y1, hw, at) => {
+    const o = side === "f" || side === "r" ? 1 : -1;
+    face5(DK, side, u - hw - 0.07, u + hw + 0.07, y0 - 0.07, y1 + 0.07, at + o * 0.012);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) face5(["#bcd3df", "glow"], side, u - hw + hw * 2 * i / 3 + 0.02, u - hw + hw * 2 * (i + 1) / 3 - 0.02, y0 + (y1 - y0) * j / 2 + 0.02, y0 + (y1 - y0) * (j + 1) / 2 - 0.02, at + o * 0.02);
+  };
+  for (const s of [-1, 1]) if (hs5 !== s) for (const dz of [-2.4, 1.6]) win(s > 0 ? "r" : "l", ZBC + dz, 2.45, 3.7, 0.95, s * big5), pane(s > 0 ? "l" : "r", ZBC + dz, 2.45, 3.7, 0.95, s * ix);
+  for (const x of [-5.2, -1.4]) win("b", x, 2.55, 3.7, 0.95, ZB0);
+  /* roller doors, wound up into their boxes, with tracks, a hazard edge and a big bay number */
   for (const s of [-1, 1]) {
-    const cx = s * DOOR_X, bar2 = put4(S2.barrel, S2.shutter, cx, DOOR_H + 0.42, ZF + 0.22, 1, DOOR_W - 0.3, 1);
-    bar2.rotation.z = Math.PI / 2;
-    for (const e of [-1, 1]) put4(S2.box, S2.frame, cx + e * (DOOR_W / 2 + 0.04), DOOR_H / 2, ZF + 0.02, 0.16, DOOR_H, 0.34);
-    put4(S2.box, S2.frame, cx, DOOR_H + 0.05, ZF + 0.02, DOOR_W + 0.3, 0.12, 0.34);
-    put4(S2.box, S2.lamp, cx, DOOR_H + 0.95, ZF + 0.3, 0.7, 0.22, 0.3, false);
+    const cx = s * DOOR_X, x0 = cx - DOOR_W / 2, x1 = cx + DOOR_W / 2;
+    for (const e of [x0 - 0.09, x1 - 0.05]) bx5(DK, e, e + 0.14, 0, DOOR_H, ZF, ZF + 0.12, "yY");
+    bx5(DK, x0 - 0.09, x1 + 0.09, DOOR_H, DOOR_H + 0.1, ZF, ZF + 0.16);
+    for (let i = 0; i < 4; i++) bx5(i % 2 ? "#c3c8ce" : "#d6dade", x0 + 0.02, x1 - 0.02, DOOR_H - 0.44 + i * 0.11, DOOR_H - 0.34 + i * 0.11, iz1 + 0.12, iz1 + 0.16);
+    bx5(DK, x0 + 0.02, x1 - 0.02, DOOR_H - 0.52, DOOR_H - 0.44, iz1 + 0.1, iz1 + 0.18);
+    for (let i = 0; i < 14; i++) if (i % 2) bx5("#f0c02c", x0 + 0.05 + i * 0.393, x0 + 0.05 + (i + 0.6) * 0.393, DOOR_H - 0.51, DOOR_H - 0.45, iz1 + 0.18, iz1 + 0.186, "xXyYz");
+    rd5("#c9cdd3", "x", x0 + 0.05, x1 - 0.05, DOOR_H + 0.32, iz1 - 0.34, 0.3, 14);
+    for (const e of [x0, x1 - 0.06]) bx5(DK, e, e + 0.06, DOOR_H, DOOR_H + 0.66, iz1 - 0.66, iz1);
+    /* gooseneck lamps over each door */
+    for (const e of [-1.5, 1.5]) {
+      rd5(DK, "z", ZF + 0.07, ZF + 0.62, cx + e, 4.98, 0.022, 6);
+      tn5(DK, cx + e, 4.74, ZF + 0.62, [[0.21, 0], [0.16, 0.1], [0.05, 0.18], [0.03, 0.26]], 12);
+      tn5(WARM, cx + e, 4.735, ZF + 0.62, [[0, 0], [0.17, 0.012]], 10);
+    }
   }
-  put4(S2.box, accent, 0, 4.78, ZF + 0.02, PW2 + 0.06, 0.36, 0.08, false);
-  put4(S2.box, accent, -PW2 / 2 - 0.02, 4.78, ZBC, 0.08, 0.36, BLD_D + 0.06, false);
-  put4(S2.box, accent, PW2 / 2 + 0.02, 4.78, ZBC, 0.08, 0.36, BLD_D + 0.06, false);
-  put4(S2.box, S2.frame, 0, 1.15, ZF + 0.03, 1.3, 2.3, 0.18);
-  put4(S2.box, S2.glass, 0, 1.55, ZF + 0.14, 0.7, 0.9, 0.06, false);
-  for (const sx of [-1, 1]) for (const dz of [-2.2, 1.6]) put4(S2.box, S2.glass, sx * (PW2 / 2 - 0.02), 2.9, ZBC + dz, 0.1, 1.1, 1.6, false);
+  /* the staff door in the middle, with a glazed top, a step and a number plate */
+  bx5(CO, -0.75, 0.75, 0, 0.05, ZF, ZF + 0.5);
+  bx5(DK, -0.62, 0.62, 0.05, 2.42, ZF, ZF + 0.08);
+  bx5(acc5, -0.5, 0.5, 0.06, 2.3, ZF + 0.08, ZF + 0.12);
+  face5(GLS, "f", -0.34, 0.34, 1.15, 2.1, ZF + 0.125);
+  qd5(GL2, [-0.22, 1.15, ZF + 0.128], [0.02, 1.15, ZF + 0.128], [0.26, 2.1, ZF + 0.128], [0.02, 2.1, ZF + 0.128]);
+  bx5(ST, -0.3, 0.3, 0.85, 0.9, ZF + 0.12, ZF + 0.18);
+  bx5(WARM, -0.3, 0.3, 2.62, 2.72, ZF + 0.02, ZF + 0.16);
+  bx5(DK, -0.36, 0.36, 2.72, 2.78, ZF, ZF + 0.18);
+  for (const x of [-1.08, 1.08]) {
+    /* planters either side */
+    if (roof5) break;
+    bx5(DK, x - 0.24, x + 0.24, 0, 0.42, ZF + 0.14, ZF + 0.56);
+    bx5("#3b2a1e", x - 0.21, x + 0.21, 0.42, 0.425, ZF + 0.17, ZF + 0.53);
+    bl5("#3f7a3f", x, 0.72, ZF + 0.35, 0.27, 1.1, 9);
+    bl5("#4f8f4a", x + 0.05, 0.98, ZF + 0.33, 0.17, 1, 8);
+  }
+  /* upper floors: siding, a concrete band and tall workshop windows, some with the lights on */
+  for (let k = 1; k < F3; k++) {
+    const y0 = BH + 0.3 + (k - 1) * (FH + 0.3), y1 = y0 + FH, SU = [k % 2 ? "#5b6470" : "#dcdad2", "side"], put5 = (side, a, b, at) => TO ? face5(PO, side, a, b, y0 - 0.3, y1, at, 3) : face5(SU, side, a, b, y0 - 0.3, y1, at);
+    put5("b", -big5, big5, ZB0);
+    put5("l", ZB0, ZF, -big5);
+    put5("r", ZB0, ZF, big5);
+    put5("f", -big5, big5, ZF);
+    const bnd = (m, a, b, d) => {
+      bx5(m, -big5 - d, big5 + d, a, b, ZF, ZF + d);
+      bx5(m, -big5 - d, big5 + d, a, b, ZB0 - d, ZB0);
+      bx5(m, -big5 - d, -big5, a, b, ZB0, ZF);
+      bx5(m, big5, big5 + d, a, b, ZB0, ZF);
+    };
+    bnd(CO, y0 - 0.32, y0 - 0.1, 0.08);
+    bnd(accG, y1 - 0.2, y1 - 0.15, 0.05);
+    for (const x of [-6, -2, 2, 6]) win("f", x, y0 + 0.75, y1 - 0.65, 1.15, ZF, (k + x / 2) % 3 === 0 || x === -2), win("b", x, y0 + 0.75, y1 - 0.65, 1.15, ZB0, x === 6);
+    for (const s of [-1, 1]) for (const dz of [-2.7, 0.3, 3.2]) win(s > 0 ? "r" : "l", ZBC + dz, y0 + 0.75, y1 - 0.65, 0.9, s * big5, dz * s > 3);
+  }
+  /* the top: ceiling slab, roof, parapet with a coping, brackets under the front edge */
+  {
+    const yR = HT;
+    for (const [sd, a, b, at] of [["f", -big5, big5, ZF], ["b", -big5, big5, ZB0], ["l", ZB0, ZF, -big5], ["r", ZB0, ZF, big5]]) face5(CO, sd, a, b, yR - 0.3, yR, at);
+    qd5(roof5 ? "#8b8f94" : "#565a61", [-big5, yR, ZF], [big5, yR, ZF], [big5, yR, ZB0], [-big5, yR, ZB0]);
+    const par = (a, b, c, d) => {
+      bx5(CO, a, b, yR, yR + 0.44, c, d);
+      bx5(DK, a - 0.05, b + 0.05, yR + 0.44, yR + 0.5, c - 0.05, d + 0.05);
+    };
+    par(-big5 - 0.1, big5 + 0.1, ZB0 - 0.1, ZB0 + 0.1);
+    par(-big5 - 0.1, -big5 + 0.1, ZB0 + 0.1, ZF);
+    par(big5 - 0.1, big5 + 0.1, ZB0 + 0.1, ZF);
+    if (!roof5) {
+      par(-big5 - 0.1, big5 + 0.1, ZF - 0.12, ZF + 0.12);
+      bx5(CO, -big5 - 0.12, big5 + 0.12, yR - 0.1, yR, ZF, ZF + 0.26);
+      for (let i = 0; i < 17; i++) bx5(COD, -big5 + 0.1 + i * 0.97, -big5 + 0.34 + i * 0.97, yR - 0.3, yR - 0.1, ZF, ZF + 0.2, "zY");
+      /* skylights over the bays */
+      for (const s of [-1, 1]) {
+        const x = s * 3.2, z = ZBC + 1;
+        bx5("#e9e7e1", x - 1.5, x + 1.5, yR, yR + 0.25, z - 0.8, z + 0.8, "yY");
+        for (const e of [-1, 1]) qd5(["#a9cde0", "glow"], ...e > 0 ? [[x - 1.5, yR + 0.25, z + 0.8], [x + 1.5, yR + 0.25, z + 0.8], [x + 1.5, yR + 0.62, z], [x - 1.5, yR + 0.62, z]] : [[x + 1.5, yR + 0.25, z - 0.8], [x - 1.5, yR + 0.25, z - 0.8], [x - 1.5, yR + 0.62, z], [x + 1.5, yR + 0.62, z]]);
+        for (const e of [-1.5, 1.5]) (e > 0) ? GB.tri("#e9e7e1", [x + e, yR + 0.25, z + 0.8], [x + e, yR + 0.25, z - 0.8], [x + e, yR + 0.62, z]) : GB.tri("#e9e7e1", [x + e, yR + 0.25, z - 0.8], [x + e, yR + 0.25, z + 0.8], [x + e, yR + 0.62, z]);
+      }
+    }
+    /* the air conditioner, a vent and a pipe */
+    const ax = roof5 ? 6.6 : 5.6, sw = roof5 ? 0.55 : 1, az = ZBC - 2.6;
+    bx5("#c9cdd2", ax - 0.9 * sw, ax + 0.9 * sw, yR + 0.12, yR + 0.95, az - 0.65, az + 0.65);
+    for (let i = 0; i < 6; i++) bx5("#7f868e", ax - 0.8 * sw, ax + 0.8 * sw, yR + 0.24 + i * 0.1, yR + 0.29 + i * 0.1, az + 0.65, az + 0.67, "xXz");
+    tn5(DK, ax, yR + 0.95, az, [[0.42 * sw + 0.08, 0], [0.42 * sw + 0.08, 0.05], [0, 0.03]], 14);
+    if (!roof5) cy5(ST, -5.4, yR, yR + 0.8, ZBC - 2.8, 0.16, 0.16, 10), tn5(ST, -5.4, yR + 0.85, ZBC - 2.8, [[0.28, 0], [0, 0.16]], 10), cy5(ST, -4.6, yR, yR + 0.5, ZBC - 3.2, 0.07, 0.07, 8);
+  }
+  /* downpipes at the back corners, a meter box, and the bins round the side */
+  for (const x of [-big5 + 0.18, big5 - 0.18]) cy5(DK, x, 0.1, HT - 0.1, ZB0 - 0.09, 0.05, 0.05, 6, false);
+  bx5(ST, 2.4, 2.95, 1.35, 2.1, ZB0 - 0.18, ZB0);
+  /* cones and drums on the forecourt */
+  const cone5 = (x, z) => {
+    bx5("#2a2c31", x - 0.2, x + 0.2, 0.03, 0.07, z - 0.2, z + 0.2);
+    tn5("#ff7a1a", x, 0.07, z, [[0.15, 0], [0.1, 0.24]], 10);
+    tn5("#f6f6f2", x, 0.31, z, [[0.1, 0], [0.07, 0.14]], 10);
+    tn5("#ff7a1a", x, 0.45, z, [[0.07, 0], [0.03, 0.2], [0, 0.2]], 10);
+  }, drum5 = (c, x, z) => tn5(c, x, 0.03, z, [[0.4, 0], [0.42, 0.02], [0.4, 0.05], [0.4, 0.29], [0.42, 0.31], [0.4, 0.33], [0.4, 0.6], [0.42, 0.62], [0.4, 0.64], [0.4, 0.88], [0.42, 0.9], [0.39, 0.93], [0.38, 0.9], [0, 0.9]], 14);
+  for (const [x, z] of [[-7.2, ZF + 1.4], [7.2, ZF + 1.4], [-1.4, ZF + 3.2]]) cone5(x, z);
+  drum5("#2e6bd1", -7.2, ZF + 2.6);
+  drum5("#c94a3d", -6.3, ZF + 2.8);
+  /* ---------- the workshop ---------- */
+  GB.S.where = "in";
+  GB.S.soft = true;
+  GB.S.base = 0.03;
+  /* lights: long tubes in the ceiling, beams between them */
+  for (const sx of [-4.5, -1.5, 1.5, 4.5]) bx5("#f1f1ee", sx - 0.17, sx + 0.17, BH - 0.12, BH, ZBC - 3.6, ZBC + 3.4, "Y"), bx5(TUB, sx - 0.12, sx + 0.12, BH - 0.15, BH - 0.12, ZBC - 3.5, ZBC + 3.3, "Y");
+  for (const z of [ZB0 + 2.2, ZBC, ZF - 2.2]) bx5("#4a505a", -ix, ix, BH - 0.32, BH, z - 0.1, z + 0.1, "Y");
+  if (!TI) {
+    /* a chevron of light on the back wall in the garage's colour */
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+      const x = -1.2 + k * 0.62, V3 = (a, y) => [a, y, iz0 + 0.02], y = 3.35;
+      const A = s > 0 ? [V3(x, y + 0.65), V3(x + 0.45, y), V3(x + 0.62, y), V3(x + 0.17, y + 0.65)] : [V3(x + 0.17, y - 0.65), V3(x + 0.62, y), V3(x + 0.45, y), V3(x, y - 0.65)];
+      s > 0 ? qd5(accG, ...A) : qd5(accG, ...A);
+    }
+  }
+  /* the red tool chest */
+  {
+    const x = -5.2, z = iz0 + 0.06, w2 = 0.65, d = 0.6;
+    sf5("#b3261e", x - w2, x + w2, 0.14, 0.86, z, z + d, 0.02);
+    sf5("#b3261e", x - w2 + 0.05, x + w2 - 0.05, 0.87, 1.24, z, z + d - 0.12, 0.02);
+    for (const a of [-0.52, 0.52]) for (const b of [0.1, d - 0.1]) cy5(DK, x + a, 0.03, 0.14, z + b, 0.05, 0.05, 8, false);
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) bx5("#c9352b", x + (s < 0 ? -w2 + 0.04 : 0.02), x + (s < 0 ? -0.02 : w2 - 0.04), 0.19 + i * 0.165, 0.335 + i * 0.165, z + d, z + d + 0.012), bx5("#d9dde2", x + (s < 0 ? -w2 + 0.1 : 0.08), x + (s < 0 ? -0.08 : w2 - 0.1), 0.3 + i * 0.165, 0.32 + i * 0.165, z + d + 0.012, z + d + 0.03);
+    for (let i = 0; i < 2; i++) bx5("#c9352b", x - w2 + 0.1, x + w2 - 0.1, 0.92 + i * 0.15, 1.05 + i * 0.15, z + d - 0.12, z + d - 0.108), bx5("#d9dde2", x - w2 + 0.2, x + w2 - 0.2, 1.02 + i * 0.15, 1.035 + i * 0.15, z + d - 0.108, z + d - 0.09);
+  }
+  /* the workbench: oak top, steel drawers, a vice, and tools on the pegboard above */
+  {
+    const x0 = 2.6, x1 = 7, z0 = iz0 + 0.02, z1 = iz0 + 0.98, oak = "#b98a55", y = 1.05;
+    bx5(oak, x0, x1, y - 0.07, y, z0, z1);
+    for (const x of [x0 + 0.05, x1 - 0.13, 4.75]) for (const z of [z0 + 0.04, z1 - 0.12]) bx5("#4a505a", x, x + 0.08, 0.03, y - 0.07, z, z + 0.08, "yY");
+    bx5("#4a505a", x0 + 0.05, x1 - 0.05, 0.3, 0.34, z0 + 0.06, z1 - 0.06);
+    sf5(acc5, x1 - 1.5, x1 - 0.2, 0.42, y - 0.09, z0 + 0.08, z1 - 0.1, 0.015);
+    for (let i = 0; i < 3; i++) bx5("#e9e7e1", x1 - 1.44, x1 - 0.26, 0.45 + i * 0.17, 0.6 + i * 0.17, z1 - 0.1, z1 - 0.088), bx5(DK, x1 - 1.0, x1 - 0.7, 0.54 + i * 0.17, 0.56 + i * 0.17, z1 - 0.088, z1 - 0.07);
+    for (const [i, c] of ["#c94a3d", "#2e6bd1", "#e0b030", "#4f8a48"].entries()) sf5(c, x0 + 0.2 + i * 0.52, x0 + 0.62 + i * 0.52, 0.34, 0.6, z0 + 0.2, z1 - 0.2, 0.02);
+    /* vice, toolbox, radio, spray cans */
+    bx5("#2f5f8f", 3.1, 3.3, y, y + 0.1, z1 - 0.35, z1 - 0.12);
+    bx5("#2f5f8f", 3.06, 3.34, y + 0.1, y + 0.2, z1 - 0.3, z1 - 0.22);
+    bx5("#2f5f8f", 3.06, 3.34, y + 0.1, y + 0.2, z1 - 0.16, z1 - 0.1);
+    rd5(ST, "z", z1 - 0.34, z1 + 0.08, 3.2, y + 0.1, 0.018, 6);
+    sf5("#d23a2a", 5.1, 5.65, y, y + 0.2, z0 + 0.25, z0 + 0.52, 0.02);
+    bx5(DK, 5.22, 5.53, y + 0.24, y + 0.27, z0 + 0.37, z0 + 0.4);
+    for (const x of [5.22, 5.5]) bx5(DK, x, x + 0.03, y + 0.2, y + 0.25, z0 + 0.37, z0 + 0.4);
+    sf5("#33373f", 6.1, 6.6, y, y + 0.26, z0 + 0.18, z0 + 0.34, 0.02);
+    for (const x of [6.22, 6.48]) tn5("#9aa1a9", x, y + 0.12, z0 + 0.34, [[0.08, 0], [0.07, 0.01], [0, 0.004]], 10, 1, 1, "z");
+    for (const [i, c] of ["#e0605a", "#4f9ad0", "#e6c33a", acc5].entries()) cy5(c, 3.75 + i * 0.12, y, y + 0.19, z0 + 0.2, 0.035, 0.035, 8), cy5("#f1f1ee", 3.75 + i * 0.12, y + 0.19, y + 0.23, z0 + 0.2, 0.02, 0.016, 6);
+    if (!TI) {
+      const zb = iz0 + 0.012, zt = iz0 + 0.04;
+      bx5("#c8a878", x0, x1, 1.45, 2.85, iz0, zb + 0.02);
+      for (const yy of [1.45, 2.81]) bx5(oak, x0 - 0.04, x1 + 0.04, yy, yy + 0.05, iz0, zt + 0.01);
+      const tool = (c, a, b, c0, d) => bx5(c, a, b, c0, d, zt, zt + 0.03);
+      for (let i = 0; i < 6; i++) {
+        /* a row of spanners, big to small */
+        const x = x0 + 0.25 + i * 0.17, l2 = 0.62 - i * 0.07;
+        tool(ST, x - 0.018, x + 0.018, 2.65 - l2, 2.65);
+        for (const yy of [2.65, 2.65 - l2]) tn5(ST, x, yy, zt, [[0.05 - i * 4e-3, 0], [0.05 - i * 4e-3, 0.03], [0, 0.03]], 7, 1, 1, "z");
+      }
+      tool("#a5713f", 3.95, 3.99, 1.95, 2.55);
+      tool("#50565e", 3.85, 4.09, 2.55, 2.66);
+      tool("#a5713f", 4.25, 4.29, 2.0, 2.55);
+      tool("#c94a3d", 4.2, 4.34, 2.5, 2.68);
+      tool("#c9cdd2", 4.6, 5.2, 2.42, 2.58);
+      tool("#a5713f", 5.2, 5.38, 2.38, 2.64);
+      for (const [i, c] of ["#d23a2a", "#e0b030", "#2e6bd1", "#4f8a48", "#d23a2a"].entries()) tool(c, 4.6 + i * 0.12, 4.64 + i * 0.12, 2.05, 2.2), tool(ST, 4.612 + i * 0.12, 4.628 + i * 0.12, 1.85, 2.05);
+      tn5(DK, 5.95, 2.3, iz0 + 0.03, [[0.26, 0], [0.26, 0.06], [0.19, 0.06], [0.19, 0]], 16, 1, 1, "z");
+      for (const [i, c] of ["#e0b030", "#c94a3d", "#2e6bd1"].entries()) sf5(c, 6.35, 6.62, 1.62 + i * 0.32, 1.84 + i * 0.32, iz0 + 0.03, iz0 + 0.2, 0.015);
+      bx5(TUB, x0 + 0.3, x1 - 0.3, 2.9, 2.93, iz0 + 0.06, iz0 + 0.1);
+    }
+  }
+  /* tires: rounded treads round a pale rim */
+  for (const [tx2, tz] of [[-7.05, iz0 + 0.5], [-6.15, iz0 + 0.5], [-7.05, iz0 + 1.4]]) for (let i = 0; i < 4; i++) {
+    const y = 0.03 + i * 0.255;
+    tn5("#1f2024", tx2, y, tz, [[0.26, 0.01], [0.39, 0], [0.43, 0.05], [0.43, 0.2], [0.39, 0.25], [0.26, 0.24]], 16);
+    if (i === 3) tn5("#b9bfc6", tx2, y + 0.1, tz, [[0.26, 0.14], [0.22, 0.08], [0.06, 0.1], [0, 0.12]], 14);
+  }
+  drum5("#c94a3d", -7.15, ZBC + 1.2);
+  drum5("#2e6bd1", -7.15, ZBC + 2.2);
+  tn5(ST, -7.15, 0.93, ZBC + 1.2, [[0.05, 0], [0.05, 0.12], [0.02, 0.2], [0.02, 0.32]], 8);
+  /* the steel shelves: boxes, oil and a helmet */
+  for (const y of [0.45, 1.15, 1.85]) bx5(ST, -7.62, -7.1, y, y + 0.04, ZBC - 3.5, ZBC - 0.5);
+  for (const x of [-7.6, -7.14]) for (const z of [ZBC - 3.48, ZBC - 0.54]) bx5("#4a505a", x, x + 0.04, 0.03, 2.1, z, z + 0.04, "y");
+  for (const [y, dz, c] of [[0.49, -3.25, "#c49a64"], [0.49, -2.3, "#b98d58"], [1.19, -3.1, "#c49a64"], [1.19, -1.2, "#5a6b52"]]) sf5(c, -7.56, -7.16, y, y + 0.42, ZBC + dz - 0.22, ZBC + dz + 0.42, 0.015);
+  for (let i = 0; i < 7; i++) sf5(["#e0b030", "#c94a3d", "#2e6bd1"][i % 3], -7.45, -7.25, 0.49, 0.8, ZBC - 1.55 + i * 0.13, ZBC - 1.44 + i * 0.13, 0.015);
+  for (let i = 0; i < 5; i++) cy5(["#e6c33a", "#4f9ad0", "#e0605a"][i % 3], -7.35, 1.19, 1.44, ZBC - 2.35 + i * 0.17, 0.06, 0.06, 9);
+  bl5(acc5, -7.36, 2.05, ZBC - 2.6, 0.17, 0.95, 12);
+  bx5("#15171c", -7.24, -7.18, 1.98, 2.1, ZBC - 2.71, ZBC - 2.49);
+  sf5("#c49a64", -7.56, -7.16, 1.89, 2.2, ZBC - 1.7, ZBC - 1.0, 0.015);
+  if (hs5 !== 1 || !TI) {
+    /* right wall: hose reel, extinguisher, fuse box, clock */
+    const x = ix;
+    tn5("#d23a2a", x - 0.16, 1.9, ZBC - 3.2, [[0.3, 0], [0.3, 0.03], [0.17, 0.03], [0.17, 0.12], [0.3, 0.12], [0.3, 0.15]], 16, 1, 1, "x");
+    tn5("#1b1d23", x - 0.13, 1.9, ZBC - 3.2, [[0.24, 0], [0.24, 0.09]], 16, 1, 1, "x");
+    cy5("#d23a2a", x - 0.12, 0.75, 1.2, ZBC + 3.7, 0.08, 0.08, 10);
+    tn5(DK, x - 0.12, 1.2, ZBC + 3.7, [[0.05, 0], [0.03, 0.06], [0.05, 0.1], [0, 0.12]], 8);
+    bx5("#8d949c", x - 0.1, x, 1.5, 2.1, ZBC - 0.75, ZBC - 0.3);
+    bx5("#f0c02c", x - 0.104, x - 0.1, 1.72, 1.88, ZBC - 0.61, ZBC - 0.44);
+  }
+  tn5(DK, 0, 3.4, iz1, [[0, -0.05], [0.33, -0.05], [0.33, 0]], 20, 1, 1, "z");
+  tn5("#fbfaf6", 0, 3.4, iz1 - 0.055, [[0, 0], [0.29, 0.002]], 20, 1, 1, "z");
+  bx5(DK, -0.012, 0.012, 3.4, 3.62, iz1 - 0.065, iz1 - 0.058);
+  bx5(DK, -0.15, 0.01, 3.39, 3.41, iz1 - 0.065, iz1 - 0.058);
   {
     const A = atmParts(), a = new THREE16.Group();
     a.position.set(ATM_X(rec), 0, ATM_Z);
@@ -39882,114 +40624,78 @@ function buildExterior(rec, ownerName, pics = null) {
     buildHouse(g, houseLayout(rec), rec, put4, S2, own2);
     if (g.userData.houseGeos) geos3.push(...g.userData.houseGeos);
   }
+  GB.S.where = "out";
+  GB.S.soft = false;
   if (rec.m) {
-    const [mx, mz] = mailboxAt(rec), MB = new THREE16.Group();
-    MB.position.set(mx, 0, mz);
-    g.add(MB);
-    const mb = (c, o = {}) => {
-      const m = new THREE16.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
-      own.push(m);
-      return m;
-    };
-    const body = mb("#2b2d33", { metalness: 0.5, roughness: 0.4 }), postM = mb("#6b4a2e", { roughness: 0.9 });
-    const add2 = (geo4, m, x, y, z) => {
+    const [mx, mz] = mailboxAt(rec);
+    bx5("#6b4a2e", mx - 0.05, mx + 0.05, 0, 1.08, mz - 0.05, mz + 0.05);
+    bx5("#6b4a2e", mx - 0.1, mx + 0.1, 1.05, 1.09, mz - 0.23, mz + 0.23);
+    bx5("#2b2d33", mx - 0.125, mx + 0.125, 1.09, 1.24, mz - 0.25, mz + 0.25, "YZ");
+    for (let i = 0; i < 8; i++) {
+      const p5 = (k) => [mx + Math.cos(k * Math.PI / 8) * 0.125, 1.24 + Math.sin(k * Math.PI / 8) * 0.125], [ax, ay] = p5(i), [cx, cy2] = p5(i + 1);
+      qd5(i > 2 && i < 5 ? "#3d4048" : "#2b2d33", [ax, ay, mz + 0.25], [ax, ay, mz - 0.25], [cx, cy2, mz - 0.25], [cx, cy2, mz + 0.25]);
+      GB.tri("#1a1b1f", [mx, 1.24, mz - 0.24], [ax, ay, mz - 0.24], [cx, cy2, mz - 0.24]);
+      GB.tri("#2b2d33", [mx, 1.24, mz - 0.25], [cx, cy2, mz - 0.25], [ax, ay, mz - 0.25]);
+    }
+    bx5("#1a1b1f", mx - 0.12, mx + 0.12, 1.1, 1.24, mz - 0.245, mz - 0.24);
+    bx5("#17181c", mx - 0.11, mx + 0.11, 1.095, 1.1, mz - 0.23, mz + 0.24);
+    const door = new THREE16.Group(), flag3 = new THREE16.Group(), mb = (parts, m, to) => {
+      const geo4 = mergeGeometries6(parts, false);
+      parts.forEach((q) => q.dispose());
       const o = new THREE16.Mesh(geo4, m);
-      o.position.set(x, y, z);
-      o.castShadow = true;
-      MB.add(o);
+      to.add(o);
       geos3.push(geo4);
       return o;
-    };
-    add2(new THREE16.BoxGeometry(0.1, 1.08, 0.1), postM, 0, 0.54, 0);
-    add2(new THREE16.BoxGeometry(0.2, 0.04, 0.46), postM, 0, 1.07, 0);
-    add2(new THREE16.BoxGeometry(0.25, 0.15, 0.5), body, 0, 1.165, 0);
-    const top = add2(new THREE16.CylinderGeometry(0.125, 0.125, 0.5, 14, 1, false, -Math.PI / 2, Math.PI), body, 0, 1.24, 0);
-    top.rotation.x = Math.PI / 2;
-    add2(new THREE16.BoxGeometry(0.2, 0.025, 0.4), mb("#1a1b1f"), 0, 1.1, 0);
-    const door = new THREE16.Group();
-    door.position.set(0, 1.09, 0.255);
-    MB.add(door);
-    const dm = new THREE16.Mesh(new THREE16.BoxGeometry(0.24, 0.27, 0.014), body);
-    dm.position.set(0, 0.135, 0);
-    door.add(dm);
-    geos3.push(dm.geometry);
-    const kn = new THREE16.Mesh(new THREE16.BoxGeometry(0.04, 0.025, 0.03), mb("#c9c9c9", { metalness: 0.8 }));
-    kn.position.set(0, 0.22, 0.015);
-    door.add(kn);
-    geos3.push(kn.geometry);
-    const flag3 = new THREE16.Group();
-    flag3.position.set(0.135, 1.16, -0.12);
-    MB.add(flag3);
-    const fp = new THREE16.Mesh(new THREE16.BoxGeometry(0.015, 0.22, 0.015), mb("#d23a2a")), ff = new THREE16.Mesh(new THREE16.BoxGeometry(0.012, 0.08, 0.13), mb("#d23a2a", { emissive: "#7a1008", emissiveIntensity: 0.4 }));
-    fp.position.set(0, 0.11, 0);
-    ff.position.set(0, 0.19, 0.06);
-    flag3.add(fp, ff);
+    }, bg = (a, b, c, x, y, z) => new THREE16.BoxGeometry(a, b, c).translate(x, y, z), rd = new THREE16.MeshStandardMaterial({ color: "#d23a2a", emissive: "#7a1008", emissiveIntensity: 0.4, roughness: 0.55 });
+    own.push(rd);
+    door.position.set(mx, 1.09, mz + 0.255);
+    mb([bg(0.24, 0.27, 0.014, 0, 0.135, 0), bg(0.04, 0.025, 0.03, 0, 0.22, 0.015)], S2.frame, door).castShadow = true;
+    flag3.position.set(mx + 0.135, 1.16, mz - 0.12);
+    mb([bg(0.015, 0.22, 0.015, 0, 0.11, 0), bg(0.012, 0.08, 0.13, 0, 0.19, 0.06)], rd, flag3);
     flag3.rotation.x = Math.PI / 2;
-    geos3.push(fp.geometry, ff.geometry);
+    g.add(door, flag3);
     g.userData.mb = { door, flag: flag3, x: mx, z: mz };
   }
-  const tex4 = signTexture2(rec.n, ownerName, rec.c || "#ff5a3c");
-  const face2 = new THREE16.MeshStandardMaterial({ map: tex4, emissiveMap: tex4, emissive: "#ffffff", emissiveIntensity: 0.5, roughness: 0.6 });
-  if (rec.h === 2) {
-    const L = houseLayout(rec), ry = L.H + 0.08 + 2.3, cz = (L.z0 + L.z1) / 2;
-    for (const sx of [-2.6, 2.6]) put4(S2.box, S2.dark, sx, ry + 0.25, cz, 0.12, 0.7, 0.12);
-    const sign2 = new THREE16.Mesh(S2.box, [S2.dark, S2.dark, S2.dark, S2.dark, face2, S2.dark]);
-    sign2.position.set(0, ry + 1.25, cz);
-    sign2.scale.set(7.2, 1.3, 0.2);
-    sign2.castShadow = true;
-    g.add(sign2);
-  } else {
-    for (const sx of [-4.6, 4.6]) put4(S2.box, S2.dark, sx, HT + 0.7, ZF - 0.6, 0.18, 1.4, 0.18);
-    const sign2 = new THREE16.Mesh(S2.box, [S2.dark, S2.dark, S2.dark, S2.dark, face2, S2.dark]);
-    sign2.position.set(0, HT + 1.9, ZF - 0.6);
-    sign2.scale.set(11, 2, 0.26);
-    sign2.castShadow = true;
-    g.add(sign2);
-  }
-  for (const [x, z] of [[-7.2, ZF + 1.4], [7.2, ZF + 1.4], [-1.2, ZF + 3.2]]) put4(S2.cone, S2.cone2, x, 0.4, z, 1, 1, 1);
-  put4(S2.drum, S2.drumA, -7.2, 0.5, ZF + 2.6, 1, 1, 1);
-  put4(S2.drum, S2.drumB, -6.3, 0.5, ZF + 2.8, 1, 1, 1);
-  put4(S2.box, S2.chest, -5.2, 0.62, ZB0 + T + 0.4, 1.3, 1.2, 0.65);
-  put4(S2.box, S2.wood, 4.8, 1, ZB0 + T + 0.5, 4.4, 0.1, 0.95);
-  for (const [dx, dz] of [[-2.05, -0.4], [2.05, -0.4], [-2.05, 0.4], [2.05, 0.4]]) put4(S2.box, S2.metal, 4.8 + dx, 0.5, ZB0 + T + 0.5 + dz, 0.1, 1, 0.1);
-  put4(S2.box, S2.wood, 4.8, 0.4, ZB0 + T + 0.5, 4.2, 0.05, 0.8);
-  put4(S2.box, S2.dark, 3.4, 1.14, ZB0 + T + 0.55, 0.25, 0.18, 0.2);
-  put4(S2.box, S2.peg, 4.8, 2.15, ZB0 + T + 0.04, 4.4, 1.4, 0.05, false);
-  for (const [tx2, tz] of [[-7.05, ZB0 + T + 0.5], [-6.15, ZB0 + T + 0.5], [-7.05, ZB0 + T + 1.4]]) for (let i = 0; i < 4; i++) {
-    const t2 = put4(S2.tire, S2.rubber, tx2, 0.14 + i * 0.26, tz, 1, 1, 1);
-    t2.rotation.x = Math.PI / 2;
-  }
-  put4(S2.drum, S2.drumB, -7.15, 0.5, ZBC + 1.2, 1, 1, 1);
-  put4(S2.drum, S2.drumA, -7.15, 0.5, ZBC + 2.2, 1, 1, 1);
-  for (const y of [0.5, 1.2, 1.9]) put4(S2.box, S2.metal, -7.35, y, ZBC - 2, 0.5, 0.05, 3, false);
-  for (const [y, dz] of [[0.72, -3], [0.72, -1.4], [1.42, -2.2], [1.42, -0.9]]) put4(S2.box, S2.wood, -7.35, y, ZBC + dz + 0.7, 0.4, 0.36, 0.7);
+  /* the sign: a dark board on a steel frame, a row of bulbs round the edge and two lamps shining up at it */
+  const tex4 = signTexture2(rec.n, ownerName, acc5);
+  const face2 = new THREE16.MeshBasicMaterial({ map: tex4 });
   {
-    /* everything on the garage that never moves and shares a material becomes one mesh */
-    const by = /* @__PURE__ */ new Map();
-    for (const m of [...g.children]) {
-      if (!m.isMesh || Array.isArray(m.material) || m.children.length || m.name.startsWith("house-") || !m.geometry.index || !m.geometry.attributes.uv || Object.keys(m.geometry.attributes).length !== 3) continue;
-      const k = m.material.uuid + (m.castShadow ? "s" : "");
-      by.has(k) ? by.get(k).push(m) : by.set(k, [m]);
+    const L = roof5 ? houseLayout(rec) : null, sw = roof5 ? 7.2 : 11, sh = roof5 ? 1.3 : 2, yb = roof5 ? L.H + 0.08 + 2.3 + 0.6 : HT + 0.9, z = roof5 ? (L.z0 + L.z1) / 2 : ZF - 0.6, foot5 = roof5 ? L.H + 2.3 : HT;
+    for (const sx of [-0.4, 0, 0.4]) bx5(DK, sx * sw - 0.05, sx * sw + 0.05, foot5, yb + sh, z - 0.2, z - 0.1);
+    if (!roof5) for (const sx of [-0.4, 0, 0.4]) {
+      const x = sx * sw;
+      qd5(DK, [x + 0.04, HT, z - 1.2], [x - 0.04, HT, z - 1.2], [x - 0.04, yb + sh * 0.7, z - 0.18], [x + 0.04, yb + sh * 0.7, z - 0.18]);
+      qd5(DK, [x - 0.04, HT, z - 1.1], [x + 0.04, HT, z - 1.1], [x + 0.04, yb + sh * 0.6, z - 0.18], [x - 0.04, yb + sh * 0.6, z - 0.18]);
     }
-    for (const list of by.values()) {
-      if (list.length < 2) continue;
-      const parts = list.map((m) => {
-        m.updateMatrix();
-        return m.geometry.clone().applyMatrix4(m.matrix);
-      }), mg = mergeGeometries6(parts, false);
-      parts.forEach((q) => q.dispose());
-      if (!mg) continue;
-      const one = new THREE16.Mesh(mg, list[0].material);
-      one.castShadow = list[0].castShadow;
-      geos3.push(mg);
-      list.forEach((m) => g.remove(m));
-      g.add(one);
+    bx5(DK, -sw / 2 - 0.1, sw / 2 + 0.1, yb - 0.1, yb + sh + 0.1, z - 0.1, z + 0.1);
+    for (const [a, b, c, d] of [[-sw / 2 - 0.12, sw / 2 + 0.12, yb - 0.12, yb - 0.02], [-sw / 2 - 0.12, sw / 2 + 0.12, yb + sh + 0.02, yb + sh + 0.12], [-sw / 2 - 0.12, -sw / 2 - 0.02, yb, yb + sh], [sw / 2 + 0.02, sw / 2 + 0.12, yb, yb + sh]]) bx5(acc5, a, b, c, d, z + 0.1, z + 0.15);
+    const nb = roof5 ? 14 : 22;
+    for (let i = 0; i <= nb; i++) for (const y of [yb - 0.07, yb + sh + 0.07]) {
+      const x = -sw / 2 - 0.07 + (sw + 0.14) * i / nb;
+      qd5(WARM, [x - 0.035, y - 0.035, z + 0.155], [x + 0.035, y - 0.035, z + 0.155], [x + 0.035, y + 0.035, z + 0.155], [x - 0.035, y + 0.035, z + 0.155]);
     }
+    if (!roof5) for (const s of [-3, 3]) bx5(DK, s - 0.15, s + 0.15, HT + 0.5, HT + 0.62, z + 0.5, z + 0.72), qd5(WARM, [s - 0.12, HT + 0.625, z + 0.7], [s + 0.12, HT + 0.625, z + 0.7], [s + 0.12, HT + 0.625, z + 0.52], [s - 0.12, HT + 0.625, z + 0.52]);
+    const sign2 = new THREE16.Mesh(S2.plane, face2);
+    sign2.position.set(0, yb + sh / 2, z + 0.106);
+    sign2.scale.set(sw, sh, 1);
+    g.add(sign2);
   }
-  g.userData = { ...g.userData, tex: tex4, face: face2, accent, dispose() {
+  /* ---------- put it together ---------- */
+  const shop5 = new THREE16.Group();
+  shop5.name = "garage-inside";
+  for (const { mesh, where } of GB.meshes()) {
+    const k = mesh.name.split("-")[2];
+    if (k === "picO") mesh.material = TO;
+    else if (k === "picI") mesh.material = TI;
+    if (where === "out" && k !== "glow") mesh.receiveShadow = true;
+    (where === "in" ? shop5 : g).add(mesh);
+    geos3.push(mesh.geometry);
+  }
+  g.add(shop5);
+  g.userData.shop = shop5;
+  g.userData = { ...g.userData, tex: tex4, face: face2, dispose() {
     tex4.dispose();
     face2.dispose();
-    accent.dispose();
     own.forEach((m) => m.dispose());
     geos3.forEach((x) => x.dispose());
   } };
@@ -40168,7 +40874,7 @@ var GarageSystem = class {
   }
   sigOf(rec, ownerName, own) {
     const t2 = this.texOf(rec, own);
-    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0, rec.fs || ""].join("|");
+    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0, rec.fs || "", rec.fp || ""].join("|");
   }
   // a look change (name, colour, floors, wall pictures): swap the building's model, leave the ground and colliders alone
   rebuildLook(o, rec, ownerName) {
@@ -40615,6 +41321,11 @@ var GarageSystem = class {
       /* nobody can see the inside of a house from down the road: leave it out */
       this.tIn = 0.2;
       const cp = this.c.camera.matrixWorld.elements;
+      /* the workshop shows through the two doorways: only from the front, and not from far off */
+      for (const o2 of this.objs.values()) if (o2.g.userData.shop) {
+        const [lx, lz] = this.toLocal(o2, cp[12], cp[14]), v = o2.g.userData.shop, q = v.visible ? 4 : 0;
+        v.visible = lz > ZF ? Math.hypot(lx, lz - ZF) < 60 + q && cp[13] - o2.y < 14 : Math.abs(lx) < PW2 / 2 + 0.3 && lz > ZB0 - 0.3 && cp[13] - o2.y < BH + 0.2;
+      }
       for (const o2 of this.objs.values()) if (o2.g.userData.inside) {
         const L = houseLayout(o2.rec);
         if (!L) continue;
@@ -52113,7 +52824,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -52140,7 +52851,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -56692,7 +57403,7 @@ var World = class {
           const la = el.lat ?? (el.center && el.center.lat), lo = el.lon ?? (el.center && el.center.lon);
           if (!Number.isFinite(la)) continue;
           seen.add(sig);
-          const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
+          const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA", milla: "MILLA", mesco: "MESCO" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
           if (br && out.some((q2) => q2.brand === br)) continue;
           const [x, z] = this.proj(la, lo), c = k === "store32" && poiChain(t2) !== "iseea" ? "ms32" : cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
           out.push({ name: br || parody(n, t2).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
@@ -63609,7 +64320,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -67078,9 +67789,10 @@ var APPS = [
   ["radio", "Radio"],
   ["stash", "Stash"],
   ["jobs", "Fish4Jobs"],
-  ["camp", "Camping"]
+  ["camp", "Camping"],
+  ["decor", "My Home"]
 ];
-var APP_EMOJI = { jobs: "🎣", camp: "⛺" };
+var APP_EMOJI = { jobs: "🎣", camp: "⛺", decor: "🛋️" };
 var WALLS2 = ["wall1.jpg", "wall2.jpg", "wall3.jpg"];
 var QUICK = ["On my way!", "Race me!", "Nice one!", "GG", "Help!", "Where are you?"];
 var FONT2 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -67286,7 +67998,7 @@ var PhoneOS = class {
     }
     this.drawT -= dt;
     if (this.app === "jobs" && this.fj && (this.fj.st === "cast" || this.fj.st === "reel" || this.fj.st === "fight")) this.dirty = true;
-    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" || this.app === "camp" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
+    const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" || this.app === "camp" || this.app === "decor" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
       this.dirty = true;
@@ -67528,10 +68240,10 @@ var PhoneOS = class {
       g.fill();
       if (im.complete && im.naturalWidth) g.drawImage(im, cx - 48, y + 8, 96, 96);
       else if (APP_EMOJI[k]) {
-        if (k === "jobs" || k === "camp") {
+        if (k === "jobs" || k === "camp" || k === "decor") {
           const gr = g.createLinearGradient(0, y, 0, y + 112);
-          gr.addColorStop(0, k === "camp" ? "#7ccf6a" : "#2bb5e8");
-          gr.addColorStop(1, k === "camp" ? "#1f6a3a" : "#0b5fa5");
+          gr.addColorStop(0, k === "decor" ? "#ffd23f" : k === "camp" ? "#7ccf6a" : "#2bb5e8");
+          gr.addColorStop(1, k === "decor" ? "#1f4fa0" : k === "camp" ? "#1f6a3a" : "#0b5fa5");
           this.rr(cx - 56, y, 112, 112, 28);
           g.fillStyle = gr;
           g.fill();
@@ -68436,6 +69148,73 @@ var PhoneOS = class {
   }
   /* Fish4Jobs: cast your line, a job bites, reel it in; take it or throw it back and cast again */
   /* Camping: your gear, the colours, setting up, and your saved camps */
+  /* My Home: pick a house, pick what to change, tap a piece to swap it in or out */
+  app_decor() {
+    const A = this.api, C2 = A.home ? A.home(this.dcH) : null, g = this.g;
+    this.header("My Home");
+    if (!C2) return;
+    const say = (m) => {
+      if (m) this.dcMsg = { s: m, t: performance.now() };
+      this.dirty = true;
+    };
+    let y = 140;
+    const msg = this.dcMsg && performance.now() - this.dcMsg.t < 5e3 ? this.dcMsg.s : "";
+    this.card(20, y, 500, 74, 0.7);
+    this.wrap(msg || (C2.houses.length ? C2.shop ? "You're at the till: tap a piece to buy it, and it goes straight in." : "Tap a piece to swap it in. Tap again to bring the old one back." : "No house yet. Add one to a garage, then furnish it here."), 40, y + 32, 460, 21, msg ? "#ffd28a" : "#fff", 1.25, 2);
+    y += 84;
+    if (C2.houses.length > 1) {
+      const w2 = 500 / C2.houses.length;
+      C2.houses.forEach((h, i) => this.btn(20 + i * w2, y, w2 - 8, 46, h.name, () => {
+        this.dcH = h.id;
+        this.dirty = true;
+      }, h.id === C2.cur ? "#3d7bff" : "#3a4250", 20));
+      y += 54;
+    }
+    const tabs = [...C2.slots, { id: "set", name: "Colors", icon: "🎨", fits: true }], cur = this.dcS || "s", tw = 500 / 6;
+    tabs.forEach((s, i) => {
+      const x = 20 + i % 6 * tw, ty = y + Math.floor(i / 6) * 74;
+      this.rr(x, ty, tw - 6, 68, 14);
+      g.fillStyle = s.id === cur ? "#3d7bff" : "rgba(12,16,28,.62)";
+      g.fill();
+      g.globalAlpha = s.fits ? 1 : 0.35;
+      this.txt(s.icon, x + tw / 2 - 3, ty + 36, 28, "#fff", tw, "center", 400);
+      this.txt(s.name.split(" ")[0], x + tw / 2 - 3, ty + 58, 15, "#fff", tw - 10, "center", 700);
+      g.globalAlpha = 1;
+      this.hit(x, ty, tw - 6, 68, () => {
+        this.dcS = s.id;
+        this.dirty = true;
+      });
+    });
+    y += 158;
+    if (cur === "set") {
+      C2.sets.forEach((s, i) => {
+        const x = 20 + i % 2 * 254, ty = y + Math.floor(i / 2) * 118;
+        this.card(x, ty, 246, 110, s.on ? 0.85 : 0.55);
+        if (s.on) this.rr(x, ty, 246, 110, 22), g.lineWidth = 4, g.strokeStyle = "#5ee0ff", g.stroke();
+        this.txt(s.icon + " " + s.name, x + 16, ty + 34, 21, "#fff", 216, "left", 800);
+        s.c.forEach((c, k) => {
+          this.rr(x + 16 + k * 40, ty + 46, 34, 24, 7);
+          g.fillStyle = c;
+          g.fill();
+        });
+        this.txt(s.on ? "In your house" : s.own ? "Tap to use" : "$" + s.price.toLocaleString() + (C2.shop ? " · tap to buy" : " at ISEEA"), x + 16, ty + 96, 18, s.on ? "#8fe3b0" : s.own ? "#fff" : "#ffd23f", 216, "left", 700);
+        this.hit(x, ty, 246, 110, () => say(s.own || C2.shop ? A.homeSet(s.id, C2.cur) : `${s.name} is $${s.price.toLocaleString()} at ISEEA`));
+      });
+      return;
+    }
+    const L = C2.items.filter((q) => q.slot === cur), old = !L.some((q) => q.on);
+    L.forEach((q, i) => {
+      const x = 20 + i % 2 * 254, ty = y + Math.floor(i / 2) * 236;
+      this.card(x, ty, 246, 228, q.on ? 0.85 : 0.55);
+      if (q.on) this.rr(x, ty, 246, 228, 22), g.lineWidth = 4, g.strokeStyle = "#5ee0ff", g.stroke();
+      if (C2.img && C2.img.complete && C2.img.naturalWidth) g.globalAlpha = q.own || C2.shop ? 1 : 0.6, g.drawImage(C2.img, q.ix % 8 * 128, Math.floor(q.ix / 8) * 128, 128, 128, x + 53, ty + 6, 140, 140), g.globalAlpha = 1;
+      this.txt(q.name, x + 123, ty + 168, 22, "#fff", 226, "center", 800);
+      this.txt(q.desc, x + 123, ty + 191, 15, "rgba(255,255,255,.7)", 226, "center", 500);
+      this.txt(q.on ? "In your house ✓" : q.own ? "Tap to swap in" : "$" + q.price.toLocaleString() + (C2.shop ? " · tap to buy" : " at ISEEA"), x + 123, ty + 216, 18, q.on ? "#8fe3b0" : q.own ? "#fff" : "#ffd23f", 226, "center", 700);
+      this.hit(x, ty, 246, 228, () => say(A.homeTap(q.id, C2.cur)));
+    });
+    if (!old) this.btn(20, y + Math.ceil(L.length / 2) * 236 + 4, 500, 52, "↩ Bring the old one back", () => say(A.homePut(cur, null, C2.cur)), "#3a4250", 22);
+  }
   app_camp() {
     const A = this.api, C2 = A.camp ? A.camp() : null;
     this.header("Camping");
@@ -78331,7 +79110,13 @@ var ScratchShop = class {
     this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo" style="background:#1f4fa0;color:#ffd23f">👁</b><div><h3>ISEEA</h3><small>Checkout · you have ${fmt(A.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
       <h4 class="s32-h">Hot food <small>handed over at the till · tap the item button (or E) to eat</small></h4>
       <div class="s32-goods">${A.cafe().map((g) => `<button class="s32-good" data-s32-good="${g.id}" ${A.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>${g.desc}</small><em>Buy · ${fmt(g.price)}</em></button>`).join("")}</div>
-      <h4 class="s32-h">Furniture for your house <small>${H3.length ? "a set changes the wood, sofas, beds, kitchen and rugs · friends see it too" : "you don't have a house yet · sets you buy wait for you"}</small></h4>
+      ${(() => {
+      const M5 = A.home(this.isH);
+      return `<h4 class="s32-h">Furniture to swap in <small>${M5.houses.length ? "buy it once, then swap it in and out here or in the My Home app on your phone" : "no house yet: what you buy waits for you"}</small></h4>
+      ${M5.houses.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${M5.houses.map((h) => `<button class="${h.id === M5.cur ? "primary" : "ghost"} sm" data-is-house="${h.id}">${String(h.name).replace(/[<>&"]/g, "")}</button>`).join("")}</div>` : ""}
+      ${M5.slots.map((s) => `<h4 class="s32-h" style="font-size:.95em;opacity:.9">${s.icon} ${s.name}${s.fits ? "" : " <small>no room in this house</small>"}</h4><div class="s32-goods">${M5.items.filter((q) => q.slot === s.id).map((q) => `<button class="s32-good" data-is-furn="${q.id}" ${!q.own && A.score() < q.price ? "disabled" : ""} style="${q.on ? "outline:3px solid #ffd23f" : ""}"><span style="display:block;margin:0 auto;width:96px;height:96px;background:url(${M5.img.src}) ${-(q.ix % 8) * 96}px ${-Math.floor(q.ix / 8) * 96}px / 768px auto no-repeat"></span><b>${q.name}</b><small>${q.desc}</small><em>${q.on ? "In your house ✓" : q.own ? "Swap in" : "Buy · " + fmt(q.price)}</em></button>`).join("")}</div>`).join("")}`;
+    })()}
+      <h4 class="s32-h">Whole-house color sets <small>${H3.length ? "one color scheme for the wood, fabrics and kitchen · friends see it too" : "you don't have a house yet · sets you buy wait for you"}</small></h4>
       <div class="s32-goods">${A.sets().map((s) => {
       const has = own.has(s.id), sw = `<span style="display:flex;gap:4px;justify-content:center;margin:4px 0">${s.c.map((c) => `<span style="width:18px;height:18px;border-radius:5px;background:${c};border:1px solid rgba(255,255,255,.35)"></span>`).join("")}</span>`;
       return has && H3.length ? `<div class="s32-good" style="cursor:default"><i>${s.icon}</i><b>${s.name}</b>${sw}${H3.map((g) => {
@@ -78354,6 +79139,15 @@ var ScratchShop = class {
     on("[data-s32-groc]", (b) => {
       const r = A.buyGrocery(b.dataset.s32Groc);
       if (r) A.toast(r, 1600);
+      redo();
+    });
+    on("[data-is-house]", (b) => {
+      this.isH = b.dataset.isHouse;
+      redo();
+    });
+    on("[data-is-furn]", (b) => {
+      const r = A.homeTap(b.dataset.isFurn, this.isH);
+      if (r) A.toast(r, 2400);
       redo();
     });
     on("[data-set-id]", (b) => {
@@ -78849,7 +79643,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23f";
+var GAME_VER = "2026.12.23g";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -83054,6 +83848,8 @@ var s32 = new ScratchShop({
     if (garage && garage.shop) renderGarage();
   },
   iseea: () => iseeaHere(),
+  home: (h) => homeApi(h),
+  homeTap: (id, h) => furnTap(id, h),
   cafe: () => ISEEA_CAFE,
   sets: () => HOUSE_SETS,
   setsOwn: () => setsOwn,
@@ -99559,6 +100355,19 @@ addMeals(BABKA_MENU, "#4a2a14", [
   ["ml_b4", "Obiad z pierogami", ["bpierogi", "kabanos", "kefir"], "🥟"]
 ]);
 var GROCERIES = [
+  { id: "mi_wafer", ch: "milla", name: "Hazelnut Wafers", price: 25, kind: "food", hp: 9, bites: 4, icon: "🍫", place: "pantry", shape: "box", col: "#f0a8b8", col2: "#7a4a2a", desc: "Pink packet, very crumbly · +9 health" },
+  { id: "mi_herb", ch: "milla", name: "Alpine Herb Soda", price: 25, kind: "drink", boost: 0.3, icon: "🥤", place: "fridge", shape: "bottle", col: "#8fb03a", col2: "#b5123a", desc: "Tastes like a mountain. Some nitrous" },
+  { id: "mi_leber", ch: "milla", name: "Meatloaf Roll", price: 45, kind: "food", hp: 18, bites: 3, icon: "🥪", place: "fridge", shape: "sandwich", col: "#d99a55", desc: "Hot, with mustard · +18 health" },
+  { id: "mi_punch", ch: "milla", name: "Pink Punch Cake", price: 35, kind: "food", hp: 12, bites: 3, icon: "🧁", place: "fridge", shape: "block", col: "#f28ab0", col2: "#7a3a1c", desc: "Mostly rum · +12 health" },
+  { id: "me_deal", ch: "mesco", name: "Meal Deal Sandwich", price: 40, kind: "food", hp: 15, bites: 3, icon: "🥪", place: "fridge", shape: "sandwich", col: "#e8d3a6", desc: "Egg and cress, triangle · +15 health" },
+  { id: "me_beans", ch: "mesco", name: "Baked Beans", price: 15, kind: "food", hp: 11, bites: 3, icon: "🥫", place: "pantry", shape: "can", col: "#2a9aa0", col2: "#e8842a", desc: "+11 health" },
+  { id: "me_custard", ch: "mesco", name: "Custard Cookies", price: 15, kind: "food", hp: 8, bites: 5, icon: "🍪", place: "pantry", shape: "box", col: "#f2d27a", col2: "#12356b", desc: "The whole packet. Again · +8 health" },
+  { id: "me_tea", ch: "mesco", name: "Builder's Tea", price: 25, kind: "drink", boost: 0.3, icon: "🫖", place: "pantry", shape: "box", col: "#c8302a", col2: "#ffffff", desc: "Strong enough to stand a spoon in. Some nitrous" },
+  { id: "is_vballs", ch: "iseea", name: "Frozen Veggie Balls (1 kg)", price: 70, kind: "food", hp: 27, bites: 6, icon: "🥦", place: "freezer", shape: "bag", col: "#3f8a4a", desc: "+27 health" },
+  { id: "is_sauce", ch: "iseea", name: "Cream Sauce Mix", price: 15, kind: "food", hp: 5, bites: 2, icon: "🥛", place: "pantry", shape: "box", col: "#ffd23f", col2: "#1f4fa0", desc: "For the meatballs. Or a spoon · +5 health" },
+  { id: "is_fish", ch: "iseea", name: "Chewy Candy Fish", price: 30, kind: "food", hp: 7, bites: 6, icon: "🐠", place: "pantry", shape: "bag", col: "#e0405a", desc: "Pick and mix, but only fish · +7 health" },
+  { id: "is_ginger", ch: "iseea", name: "Ginger Thins", price: 35, kind: "food", hp: 9, bites: 6, icon: "🍪", place: "pantry", shape: "box", col: "#b3142a", col2: "#fff3d6", desc: "+9 health" },
+  { id: "is_elder", ch: "iseea", name: "Elderflower Syrup", price: 40, kind: "drink", boost: 0.35, icon: "🌼", place: "pantry", shape: "bottle", col: "#e3e8a0", col2: "#1f4fa0", desc: "A third of your nitrous" },
   { id: "is_fballs", ch: "iseea", name: "Frozen Meatballs (1 kg)", price: 75, kind: "food", hp: 30, bites: 6, icon: "🧆", place: "freezer", shape: "bag", col: "#1f4fa0", desc: "+30 health" },
   { id: "is_almond", ch: "iseea", name: "Almond Crunch Cake", price: 80, kind: "food", hp: 20, bites: 4, icon: "🍰", place: "freezer", shape: "box", col: "#c8893e", col2: "#fff3d6", desc: "+20 health" },
   { id: "is_salmon", ch: "iseea", name: "Smoked Salmon", price: 90, kind: "food", hp: 24, bites: 3, icon: "🐟", place: "fridge", shape: "flat", col: "#f0906a", desc: "+24 health" },
@@ -99664,7 +100473,7 @@ var grocHere = () => {
   const sp2 = foot ? shopAt(foot.x, foot.z, 0.2) : null;
   return groceriesFor(sp2 && sp2.p.chain || "store32", hereCC());
 };
-var CHAIN_LOOK = { iseea: ["ISEEA", "#1f4fa0", "👁", "#ffd23f"], somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
+var CHAIN_LOOK = { milla: ["Milla", "#b5123a", "M", "#fff4dc"], mesco: ["Mesco", "#12356b", "M", "#ff6a4d"], iseea: ["ISEEA", "#1f4fa0", "👁", "#ffd23f"], somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
 var s32Name = (p) => p && p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : "Store 32";
 /* ---------- plushies: what the claw machines give you: twenty-eight characters, each its own material. (The first twelve also come as
    minis, from when the gumball machines had capsules: anyone who won some keeps them.) They go in your shopping bags like groceries, and live on the display at home ---------- */
@@ -99777,11 +100586,29 @@ function setMap(id, big) {
 }
 /* ---------- the ISEEA till: hot food, the food hall's boxes for the fridge at home, and furniture sets for your houses ---------- */
 var ISEEA_CAFE = [
-  { id: "is_balls", name: "Meatballs, Mash & Jam", price: 95, kind: "food", hp: 34, bites: 5, icon: "🍽️", shape: "tub", col: "#7a4a2a", col2: "#1f4fa0", desc: "Ten of them, or is it nine · +34 health" },
-  { id: "is_dog", name: "The One-Dollar Hot Dog", price: 10, kind: "food", hp: 10, bites: 3, icon: "🌭", shape: "loaf", col: "#d98a45", desc: "The real reason you came · +10 health" },
-  { id: "is_bun", name: "Cinnamon Bun", price: 30, kind: "food", hp: 12, bites: 3, icon: "🥐", shape: "round", col: "#b5733a", desc: "+12 health" },
-  { id: "is_ling", name: "Lingonberry Fizz", price: 25, kind: "drink", hp: 4, boost: 0.25, icon: "🍹", shape: "can", col: "#b0202e", col2: "#ffd23f", desc: "A quarter of your nitrous, +4 health" }
+  { id: "is_balls", name: "Meatballs, Mash & Jam", price: 95, kind: "food", hp: 34, bites: 5, icon: "🍽️", desc: "Eight meatballs, cream sauce, peas · +34 health" },
+  { id: "is_veg", name: "Veggie Balls & Mash", price: 85, kind: "food", hp: 30, bites: 5, icon: "🥦", desc: "All the jam, none of the cow · +30 health" },
+  { id: "is_salm", name: "Salmon, Lemon & Dill", price: 130, kind: "food", hp: 40, bites: 5, icon: "🐟", desc: "With new potatoes · +40 health" },
+  { id: "is_chick", name: "Crispy Chicken & Fries", price: 105, kind: "food", hp: 32, bites: 5, icon: "🍗", desc: "+32 health" },
+  { id: "is_kids", name: "Elk Pasta (kids' plate)", price: 40, kind: "food", hp: 16, bites: 4, icon: "🫎", desc: "Nobody checks your age · +16 health" },
+  { id: "is_dog", name: "The One-Dollar Hot Dog", price: 10, kind: "food", hp: 10, bites: 3, icon: "🌭", desc: "The real reason you came · +10 health" },
+  { id: "is_vdog", name: "Veggie Dog", price: 10, kind: "food", hp: 10, bites: 3, icon: "🌭", desc: "Red cabbage, crispy onions · +10 health" },
+  { id: "is_fries", name: "Fries", price: 25, kind: "food", hp: 9, bites: 4, icon: "🍟", desc: "+9 health" },
+  { id: "is_almcake", name: "Almond Crunch Cake", price: 35, kind: "food", hp: 13, bites: 3, icon: "🍰", desc: "+13 health" },
+  { id: "is_prin", name: "Green Princess Cake", price: 40, kind: "food", hp: 14, bites: 3, icon: "👸", desc: "Marzipan, cream, one pink rose · +14 health" },
+  { id: "is_bun", name: "Cinnamon Knot", price: 30, kind: "food", hp: 12, bites: 3, icon: "🥐", desc: "+12 health" },
+  { id: "is_ice", name: "Soft Serve Cone", price: 10, kind: "food", hp: 7, bites: 3, icon: "🍦", desc: "Get it on the way out · +7 health" },
+  { id: "is_ling", name: "Lingonberry Fizz", price: 25, kind: "drink", hp: 4, boost: 0.25, icon: "🍹", desc: "A quarter of your nitrous, +4 health" },
+  { id: "is_pear", name: "Pear Fizz", price: 25, kind: "drink", hp: 4, boost: 0.25, icon: "🍐", desc: "A quarter of your nitrous, +4 health" },
+  { id: "is_coffee", name: "Filter Coffee", price: 15, kind: "drink", hp: 2, boost: 0.3, icon: "☕", desc: "Refills some nitrous" }
 ];
+addMeals(ISEEA_CAFE, "#1f4fa0", [
+  ["is_mball", "The Meatball Tray", ["is_balls", "is_almcake", "is_ling"], "🍽️"],
+  ["is_mveg", "The Veggie Tray", ["is_veg", "is_prin", "is_pear"], "🥦"],
+  ["is_msal", "The Salmon Tray", ["is_salm", "is_bun", "is_coffee"], "🐟"],
+  ["is_mdog", "Two Dogs & a Fizz", ["is_dog", "is_dog", "is_fries", "is_ling"], "🌭"],
+  ["is_mfika", "Coffee Break", ["is_coffee", "is_bun", "is_prin"], "☕"]
+]);
 var SETS_KEY = "osm.housesets.v1";
 var setsOwn = (() => {
   try {
@@ -99792,6 +100619,75 @@ var setsOwn = (() => {
   }
 })();
 setsOwn.add("klassik");
+/* ---- swapping furniture: bought once at ISEEA, then put in and taken out of any of your houses, from the till or from the
+   My Home app on the phone ---- */
+var FURN_KEY = "osm.housefurn.v1";
+var furnOwn = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(FURN_KEY) || "[]");
+    return new Set(Array.isArray(a) ? a.filter((x) => FURN_BY[x]) : []);
+  } catch {
+    return /* @__PURE__ */ new Set();
+  }
+})();
+/* does this house have anywhere to put it? */
+var furnFits = (g, slot) => {
+  const L = houseLayout(g);
+  return !!L && L.props.some((p) => FURN_KIND[p.k] === slot);
+};
+var houseNow = (gid = null) => {
+  const H3 = setHouses();
+  return gid && H3.find((q) => q.i === gid) || H3[0] || null;
+};
+function furnPut(slot, id, gid = null) {
+  const g = houseNow(gid);
+  if (!g) return "You need a house first (add one to a garage)";
+  if (!furnFits(g, slot)) return `${g.n || "This house"} has no room for one of those`;
+  if (id && !furnOwn.has(id)) return "You don't own that yet";
+  const o = furnOf(g.fp);
+  if (id) o[slot] = id;
+  else delete o[slot];
+  g.fp = furnCode(o);
+  garage.save();
+  garage.syncMine();
+  try {
+    Audio2.chime(6);
+  } catch {
+  }
+  return id ? `${FURN_BY[id].name} is in ${g.n || "your house"}` : `The old one is back in ${g.n || "your house"}`;
+}
+/* tap a piece: buy it if it isn't yours (at a till), put it in, or swap back to the old one if it's in already */
+function furnTap(id, gid = null) {
+  const f = FURN_BY[id];
+  if (!f) return "Not sold here";
+  const g = houseNow(gid);
+  if (furnOwn.has(id)) return furnPut(f.slot, g && furnOf(g.fp)[f.slot] === id ? null : id, gid);
+  if (!iseeaHere() || !tillSpot()) return `${f.name} costs $${f.price.toLocaleString()} at ISEEA. Take it to a till there`;
+  if (wallet() < f.price) return `${f.name} costs $${f.price.toLocaleString()}`;
+  pay(f.price);
+  furnOwn.add(id);
+  try {
+    localStorage.setItem(FURN_KEY, JSON.stringify([...furnOwn]));
+  } catch {
+  }
+  if (!g) return `${f.name} is yours. It goes in as soon as you have a house`;
+  return furnFits(g, f.slot) ? furnPut(f.slot, id, g.i) : `${f.name} is yours, but ${g.n || "this house"} has no room for one`;
+}
+var furnImg = null;
+function furnSheet() {
+  if (!furnImg) {
+    furnImg = new Image();
+    furnImg.src = FURN_SHEET;
+    furnImg.onload = () => {
+      phoneOS && (phoneOS.dirty = true);
+    };
+  }
+  return furnImg;
+}
+function homeApi(gid) {
+  const H3 = setHouses(), g = houseNow(gid), on = g ? furnOf(g.fp) : {}, shop2 = iseeaHere() && !!tillSpot();
+  return { houses: H3.map((q) => ({ id: q.i, name: q.n || "House" })), cur: g ? g.i : null, shop: shop2, cash: wallet(), slots: FURN_SLOTS.map(([id, name, icon]) => ({ id, name, icon, fits: !g || furnFits(g, id) })), items: FURN.map((f, i) => ({ ...f, ix: i, own: furnOwn.has(f.id), on: on[f.slot] === f.id })), sets: HOUSE_SETS.map((s) => ({ ...s, own: setsOwn.has(s.id), on: !!g && (g.fs || "klassik") === s.id })), img: furnSheet() };
+}
 var iseeaHere = () => {
   const s = foot ? shopAt(foot.x, foot.z, 0.2) : null;
   return !!(s && s.p.chain === "iseea");
@@ -99865,7 +100761,7 @@ var bagCount = (bags) => bags.reduce((n, b) => n + b.length, 0);
 function grocBuy(id) {
   const g = GROC_BY[id], s = tillSpot();
   if (!g) return "Not sold here";
-  if (!s || s.p.kind !== "store32") return "Walk up to one of the checkouts at a supermarket (Store 32, Somdis or Bigle)";
+  if (!s || s.p.kind !== "store32") return "Walk up to one of the checkouts at a supermarket";
   if (!grocHere().some((x) => x.id === id)) return `${s32Name(s.p)} doesn't sell ${g.name} here`;
   let bag = groc.hand[groc.hand.length - 1];
   if (!bag || bag.length >= BAG_CAP) {
@@ -100571,6 +101467,10 @@ function wicBuy(id) {
     return "Opening the counter…";
   }
   if (WPN.handById && WPN.handById(id)) return handBuy(id);
+  if (id === "go:home") {
+    phoneOS.open("decor");
+    return "";
+  }
   if (/^fs:/.test(id)) return setTap(id.slice(3));
   if (/^ig:/.test(id)) return grocBuy(id.slice(3));
   if (SHOP_MENU.some((m) => m.id === id) || BABKA_MENU.some((m) => m.id === id) || ISEEA_CAFE.some((m) => m.id === id)) return shopBuy(id);
@@ -101112,6 +102012,104 @@ function FdKit() {
 }
 /* what each thing looks like */
 var FD_SHAPES = {
+  /* ISEEA's food hall */
+  _isplate: (K, c = "#ffffff") => {
+    K.lathe([[0, -0.018], [0.058, -0.018], [0.088, -8e-3], [0.092, -9e-3], [0.06, -0.024], [0, -0.024]], (u, v) => v > 0.42 && v < 0.62 ? "#2f6fb0" : c, { k: "g" }, 30);
+  },
+  _ismash: (K, x, z, r = 0.028) => K.lathe([[0, 0.012], [r * 0.5, 0.011], [r * 0.85, 3e-3], [r, -0.012], [0, -0.016]], (u, v, p) => fdMix("#fbf0c8", "#efdca0", 0.5 + 0.5 * fdB(p[0] * 150, 1, p[2] * 150)), { x, z }, 20, (u, v) => 1 + 0.07 * Math.sin(u * 31 + v * 7)),
+  _isjam: (K, x, z) => {
+    for (let i = 0; i < 9; i++) K.ball(5e-3, 45e-4, 5e-3, i % 3 ? "#b3142a" : "#d8283c", { x: x + Math.sin(i * 2.4) * 0.0035 * Math.sqrt(i) * 1.3, y: -0.011 + (i < 3 ? 4e-3 : 0), z: z + Math.cos(i * 2.4) * 0.0035 * Math.sqrt(i) * 1.3, k: "g" }, 7);
+  },
+  _ispeas: (K, x, z) => {
+    for (let i = 0; i < 13; i++) K.ball(48e-4, 48e-4, 48e-4, i % 2 ? "#6fb23a" : "#5a9c2e", { x: x + Math.sin(i * 2.4) * 55e-4 * Math.sqrt(i), y: -0.0125 + (i < 4 ? 5e-3 : 0), z: z + Math.cos(i * 2.4) * 55e-4 * Math.sqrt(i), k: "g" }, 7);
+  },
+  _isballs: (K, a, b, sauce) => {
+    FD_SHAPES._isplate(K);
+    FD_SHAPES._ismash(K, -0.036, -0.018);
+    FD_SHAPES._ispeas(K, -0.02, 0.036);
+    FD_SHAPES._isjam(K, 0.018, 0.047);
+    K.surf(26, 3, (u, v) => [0.03 + Math.sin(u * 6.2832) * v * 0.036 * (1 + 0.1 * Math.sin(u * 19)), -0.0155 + 1e-3 * (1 - v), -0.01 + Math.cos(u * 6.2832) * v * 0.036 * (1 + 0.1 * Math.sin(u * 13))], sauce, { k: "g" });
+    for (let i = 0; i < 8; i++) {
+      const t2 = i * 2.4, r = i ? 0.0095 * Math.sqrt(i) + 5e-3 : 0;
+      K.ball(0.0115, 0.0105, 0.0115, (u, v, p) => fdMix(a, b, 0.5 + 0.6 * fdB(p[0] * 210, p[1] * 210, p[2] * 210)), { x: 0.03 + Math.sin(t2) * r, y: -7e-3 + (i < 2 ? 0.012 : 0), z: -0.01 + Math.cos(t2) * r }, 11, 0.12, i);
+    }
+    K.tube([[0.02, 0.012, -0.01], [0.03, 0.017, -0.014], [0.042, 0.013, -8e-3]], 12e-4, "#4b8f35", {}, 5, 8);
+  },
+  is_balls: (K) => FD_SHAPES._isballs(K, "#8a4d2a", "#532a14", "#d9b98a"),
+  is_veg: (K) => FD_SHAPES._isballs(K, "#b98a3a", "#5f7a34", "#e3cf9a"),
+  is_salm: (K) => {
+    FD_SHAPES._isplate(K);
+    K.surf(16, 10, (u, v) => {
+      const x = (u - 0.5) * 0.098, e = Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 4)));
+      return [x, -0.013 + 0.019 * Math.sin(v * Math.PI) * e, (v - 0.5) * 0.046 * (1 - 0.3 * u) - 0.012];
+    }, (u, v) => Math.abs((u * 9 + Math.abs(v - 0.5) * 2) % 1 - 0.5) < 0.1 ? "#ffd2ba" : fdMix("#f58a62", "#e26a44", v), { k: "g" });
+    for (let i = 0; i < 6; i++) K.ball(0.0105, 9e-3, 0.0105, "#eed98c", { x: -0.044 + i * 0.015, y: -9e-3, z: 0.036 + (i % 2) * 7e-3 }, 9, 0.08, i);
+    K.lathe([[0, 2e-3], [0.015, 2e-3], [0.017, 0], [0, 0]], (u, v) => v < 0.45 ? "#fff3a8" : "#f2cf2e", { x: 0.02, y: 8e-3, z: -0.012, rx: 0.2 }, 16);
+    for (let i = 0; i < 4; i++) K.tube([[-0.02 + i * 5e-3, 7e-3, -0.014], [-0.012 + i * 5e-3, 0.014, -0.018 + i * 4e-3], [-4e-3 + i * 5e-3, 8e-3, -4e-3]], 9e-4, "#3f8f35", {}, 4, 8);
+  },
+  is_chick: (K) => {
+    FD_SHAPES._isplate(K);
+    K.ball(0.047, 9e-3, 0.03, K.crust("#e2a043", "#a5621f"), { x: -0.012, y: -7e-3, z: -0.02, ry: 0.3 }, 20, 0.16, 5);
+    for (let i = 0; i < 18; i++) K.box(48e-4, 48e-4, 0.042, i % 3 ? "#f5cf5e" : "#e6b544", { x: 0.02 + fdN(i) * 0.045, y: -0.012 + fdN(i, 2) * 0.013, z: 0.02 + fdN(i, 4) * 0.02, ry: fdN(i, 7) * 3 });
+    FD_SHAPES._ispeas(K, -0.036, 0.035);
+    K.lathe([[0, 2e-3], [0.013, 2e-3], [0.015, 0], [0, 0]], (u, v) => v < 0.45 ? "#fff3a8" : "#f2cf2e", { x: -0.012, y: 4e-3, z: -0.02 }, 14);
+  },
+  is_kids: (K) => {
+    FD_SHAPES._isplate(K, "#ffd23f");
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, r = 75e-4 * Math.sqrt(i), x = Math.sin(a) * r, z = Math.cos(a) * r, y = -0.012 + fdN(i) * 0.012, q = fdN(i, 3) * 6;
+      K.ball(6e-3, 28e-4, 4e-3, "#eac873", { x, y, z, ry: q }, 7);
+      for (const s of [-1, 1]) K.tube([[x, y + 1e-3, z], [x + s * 5e-3, y + 6e-3, z + 2e-3], [x + s * 8e-3, y + 9e-3, z]], 9e-4, "#dcb45a", {}, 4, 5);
+    }
+    K.ball(0.02, 6e-3, 0.018, "#c23a22", { y: 4e-3, k: "g" }, 14, 0.14, 2);
+  },
+  is_dog: (K) => K.sub(0.15, [["dog", "#b4502e"], ["zig", "#f2c230"]], { open: 1, r: 0.025 }),
+  is_vdog: (K) => {
+    K.sub(0.15, [["dog", "#c9823a"], ["zig", "#f2c230"]], { open: 1, r: 0.026 });
+    for (let i = 0; i < 26; i++) K.tube([[-0.062 + i * 5e-3, 0.024, (fdN(i) - 0.5) * 0.026], [-0.058 + i * 5e-3, 0.03, (fdN(i, 2) - 0.5) * 0.03], [-0.052 + i * 5e-3, 0.024, (fdN(i, 3) - 0.5) * 0.034]], 13e-4, i % 3 ? "#8a2f78" : "#c98a3a", {}, 4, 5);
+  },
+  is_fries: (K) => K.fries("#1f4fa0", "#ffd23f"),
+  is_almcake: (K) => {
+    const wedge = (y0, y1, c, r = 0.1) => {
+      const P = (a, y, q = 1) => [Math.sin(a) * r * q, y, Math.cos(a) * r * q - 0.055];
+      K.surf(8, 1, (u, v) => P((u - 0.5) * 0.75, y1, v), c);
+      K.surf(8, 1, (u, v) => P((u - 0.5) * 0.75, y1 + (y0 - y1) * v), c);
+      for (const s of [-1, 1]) K.surf(1, 1, (u, v) => P(s * 0.375, y1 + (y0 - y1) * v, u), c);
+    };
+    for (const [i, c] of ["#b87a3a", "#f3dc9a", "#c98a45", "#f6e2a6", "#b87a3a"].entries()) wedge(-0.022 + i * 8e-3, -0.014 + i * 8e-3, c);
+    wedge(0.018, 0.024, "#6a3a1c", 0.101);
+    for (let i = 0; i < 14; i++) K.ball(5e-3, 2e-3, 3e-3, i % 2 ? "#e9c88a" : "#caa05e", { x: (fdN(i) - 0.5) * 0.05 * (0.3 + fdN(i, 2)), y: 0.0255, z: -0.02 + fdN(i, 2) * 0.055, ry: i }, 6);
+  },
+  is_prin: (K) => {
+    const P = (a, y, r) => [Math.sin(a) * r, y, Math.cos(a) * r - 0.05];
+    K.surf(12, 8, (u, v) => {
+      const t2 = v * 1.5, a = (u - 0.5) * 0.85;
+      return P(a, -0.022 + Math.cos(t2) * 0.056, Math.sin(t2) * 0.097);
+    }, "#a9cf6a", {});
+    for (const s of [-1, 1]) K.surf(12, 10, (u, v) => {
+      const t2 = u * 1.5;
+      return P(s * 0.425, -0.022 + Math.cos(t2) * 0.056 * (1 - v), Math.sin(t2) * 0.097);
+    }, (u, v, p) => p[1] > 0.004 ? "#fffdf4" : Math.abs(p[1] + 4e-3) < 35e-4 ? "#d8283c" : "#f4dc98");
+    K.ball(0.012, 7e-3, 0.012, "#f7a8c4", { y: 0.03, z: -0.03 }, 10, 0.2, 2);
+    K.leaf(0.012, "#5fae35", { y: 0.027, z: -0.024 }, 1);
+  },
+  is_ice: (K) => {
+    K.lathe([[0.03, 5e-3], [0.028, -4e-3], [0.022, -0.012], [6e-3, -0.085], [0, -0.087]], (u, v) => (Math.floor(u * 14 + v * 7) + Math.floor(u * 14 - v * 7)) % 2 ? "#dba55a" : "#c98a3e", {}, 28);
+    K.tube(Array.from({ length: 30 }, (_, i) => {
+      const t2 = i / 29, a = t2 * 19, r = 0.021 * (1 - t2 * 0.92);
+      return [Math.sin(a) * r, 0.01 + t2 * 0.062, Math.cos(a) * r];
+    }), (t2) => 0.0125 * (1 - t2 * 0.72), "#fffaf0", { k: "g" }, 9, 110);
+  },
+  is_bun: (K) => {
+    for (let i = 0; i < 4; i++) K.tube(Array.from({ length: 22 }, (_, j) => {
+      const t2 = j / 21, a = t2 * 6.2832 * 1.1 + i * 1.57, r = 0.016 + 0.022 * Math.sin(t2 * Math.PI);
+      return [Math.sin(a) * r, -6e-3 + 0.014 * Math.sin(t2 * 9 + i), Math.cos(a) * r];
+    }), 0.0105, (u, v) => Math.abs(u - 0.5) < 0.1 ? "#6b3512" : fdMix("#d9963f", "#a8602a", u), {}, 9, 44);
+    for (let i = 0; i < 24; i++) K.box(3e-3, 25e-4, 3e-3, "#ffffff", { x: Math.sin(i * 2.4) * 62e-4 * Math.sqrt(i), y: 0.0125 + fdN(i) * 4e-3, z: Math.cos(i * 2.4) * 62e-4 * Math.sqrt(i), ry: i });
+  },
+  is_ling: (K) => K.cup((u, v) => v < 0.1 ? "#f4d8dc" : fdMix("#d8283c", "#8f0f24", v), { h: 0.12, straw: "#1f4fa0", logo: ["#ffd23f", "#1f4fa0"] }),
+  is_pear: (K) => K.cup((u, v) => v < 0.1 ? "#f2f6dc" : fdMix("#d9e48a", "#a9bf4a", v), { h: 0.12, straw: "#1f4fa0", logo: ["#ffd23f", "#1f4fa0"] }),
+  is_coffee: (K) => K.cup("#1f4fa0", { h: 0.1, hot: 1, lid: "#ffffff", sleeve: "#ffd23f", logo: ["#1f4fa0", "#ffd23f"] }),
   burger: (K) => K.burger(["patty", "cheese", "leaf", "#d9301f"]),
   cheese: (K) => K.burger(["patty", "cheese", "patty", "cheese", "onion", "#d9301f"]),
   wicbacon: (K) => K.burger(["patty", "cheese", "bacon", "patty", "cheese", "#c9722a"]),
@@ -101603,7 +102601,7 @@ function fdModel(id) {
   G4.userData.id = id;
   return G4;
 }
-var FD_TALL = /cola|shake|fountain|tea$|latte|frapp|sd_c|sd_pink|sd_matcha|fries|crown|wrap|twist|chips|kompot|oranz|soda|coffee|water|kefir/;
+var FD_TALL = /is_ling|is_pear|is_ice|cola|shake|fountain|tea$|latte|frapp|sd_c|sd_pink|sd_matcha|fries|crown|wrap|twist|chips|kompot|oranz|soda|coffee|water|kefir/;
 var FD = {};
 var fdMat = (c) => FD["m" + c] || (FD["m" + c] = new THREE76.MeshStandardMaterial({ color: c, roughness: 0.7 }));
 function foodProp(id) {
@@ -104196,7 +105194,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -107283,7 +108281,7 @@ try {
     for (const e of j.p) if (Array.isArray(e) && e[1] === "bank" && /emerald heights casino/i.test(String(e[4] || ""))) e[1] = "casino";
     for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
   }
-  if (j && j.c && typeof j.c === "object" && j.v === 5) {
+  if (j && j.c && typeof j.c === "object" && j.v === 6) {
     for (const k in j.c) if (Number.isFinite(j.c[k])) placeCells.set(k, j.c[k]);
   }
 } catch {
@@ -107306,7 +108304,7 @@ function placeSave() {
     const c = {};
     for (const [k, t2] of placeCells) if (Date.now() - t2 < PLACE_STALE) c[k] = t2;
     try {
-      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 5, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
+      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 6, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
     } catch {
     }
   }, 800);
@@ -114901,7 +115899,7 @@ function waterPointsStep(dt) {
   }
 }
 var SHOP_Q = {
-  store32: (la, lo, r) => `nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan)",i](around:${r},${la},${lo});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama)|Lewiatan",i](around:${r},${la},${lo});nwr["shop"]["name"~"Price Chopper|Market 32",i](around:${r},${la},${lo});nwr["shop"]["brand"~"Price Chopper|Market 32",i](around:${r},${la},${lo});`,
+  store32: (la, lo, r) => `nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|Billa|Tesco)",i](around:${r},${la},${lo});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Billa|Tesco)|Lewiatan",i](around:${r},${la},${lo});nwr["shop"]["name"~"Price Chopper|Market 32",i](around:${r},${la},${lo});nwr["shop"]["brand"~"Price Chopper|Market 32",i](around:${r},${la},${lo});`,
   blicks: (la, lo, r) => `nwr["brand:wikidata"="Q5272601"](around:${r},${la},${lo});nwr["shop"]["name"~"Dick'?s Sporting",i](around:${r},${la},${lo});`
 };
 var SHOP_NAME = { store32: "Store 32", blicks: "Blick's Shooting Goods" };
@@ -115328,7 +116326,7 @@ var phoneApi = {
       bag: (food.held ? 1 : 0) + food.bag.length,
       pending: 0,
       serving: !!food.serve,
-      menu: sp2.p.chain === "iseea" ? [...ISEEA_CAFE, ...HOUSE_SETS.map((s) => ({ id: "fs:" + s.id, name: s.name + " furniture", price: setsOwn.has(s.id) ? 0 : s.price, icon: s.icon, desc: setsOwn.has(s.id) ? "Yours · tap to put it in a house" : s.desc })), ...groceriesFor("iseea", hereCC()).map((g) => ({ id: "ig:" + g.id, name: g.name, price: g.price, icon: g.icon, desc: g.desc }))] : [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
+      menu: sp2.p.chain === "iseea" ? [{ id: "go:home", name: "Shop furniture", price: 0, kind: "meal", icon: "🛋️", desc: "Sofas, beds, tables, lamps, rugs: opens My Home" }, ...ISEEA_CAFE, ...groceriesFor("iseea", hereCC()).map((g) => ({ id: "ig:" + g.id, name: g.name, price: g.price, icon: g.icon, desc: g.desc }))] : [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
     };
     if (k) {
       const mo = k === "fuel" && sp2.p.chain === "moonoco";
@@ -115428,6 +116426,10 @@ var phoneApi = {
   bungle: () => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, slot: m.slot, own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
   bungleBuy: (id) => bungleBuy(id),
   camp: () => campApi(),
+  home: (h) => homeApi(h),
+  homeTap: (id, h) => furnTap(id, h),
+  homePut: (s, id, h) => furnPut(s, id, h),
+  homeSet: (id, h) => setTap(id, h),
   campOp: (op, a) => campOp(op, a),
   cases: () => [...myCase.custom ? [{ id: "custom", name: "Your custom case", col: myCase.custom.c1, own: true, on: myCase.on === "custom" }] : [], ...CASES.map(([id, name, col3]) => ({ id, name, col: col3, own: myCase.own.includes(id), on: myCase.on === id }))],
   caseCost: () => CASE_COST,
