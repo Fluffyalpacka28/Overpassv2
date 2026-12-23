@@ -40065,7 +40065,9 @@ function shared() {
 var HOUSE_SMALL = 5e3;
 var HOUSE_BIG = 25e3;
 var HOUSE_ABOVE = 12500;
-var SPI = { cx: 0, cz: ZF + 1.15, r: 1.05, rise: 0.21, per: 14, top: -Math.PI / 2 };
+/* the flat's spiral stairs stand at the front left corner, on the brick pier beside bay 1: clear of both bays and the red staff door, and
+   still inside the strip a garage always has free round it. They come up facing the building and step off to the right, onto the roof */
+var SPI = { cx: -PW2 / 2 - 0.2, cz: ZF + 1.15, r: 1.05, rise: 0.21, per: 14, top: -Math.PI / 2 };
 var HOUSE_W = { 1: 9, 2: 14 };
 var houseSize = (rec) => rec && rec.h ? rec.hs === 2 ? 2 : 1 : 0;
 var houseW = (rec) => HOUSE_W[houseSize(rec)] || 0;
@@ -40241,10 +40243,12 @@ function roofStairs(L, B2, M2, Cy, R5) {
     Cy(steel, px, E, E + 0.95, pz, 0.016, 0.016, false, 5);
     R5(steel, px, E + 0.95, pz, 0.035, 0.035, 2 * Math.sin(Math.PI / 16) * S2.r + 0.04, -a);
   }
-  B2(tread, S2.cx - 1.15, S2.cx + 1.15, E - 0.06, E - 0.01, ZF - 0.05, ZF + 0.22);
-  for (const sx of [-1, 1]) {
-    B2(steel, S2.cx + sx * 1.15 - 0.025, S2.cx + sx * 1.15 + 0.025, E, E + 1, ZF + 0.05, ZF + 0.22, false);
-  }
+  /* a concrete footing (half of it's off the forecourt), the step across to the roof, and a rail at the end of it */
+  Cy("#a9a59c", S2.cx, -0.3, 0.045, S2.cz, S2.r + 0.12, S2.r + 0.12, false, 24);
+  B2(tread, S2.cx, S2.cx + 1.4, E - 0.06, E - 0.01, ZF - 0.05, ZF + 0.22);
+  B2(steel, S2.cx + 1.375, S2.cx + 1.425, E, E + 1, ZF, ZF + 0.22, false);
+  /* brackets tying the pole back to the corner */
+  for (const y of [2.2, E - 0.5]) B2(steel, S2.cx - 0.03, S2.cx + 0.03, y, y + 0.06, ZF - 0.02, S2.cz, false);
   const rail = (x0, x1, z0, z1) => {
     const ax = x1 - x0 > z1 - z0;
     B2(steel, x0, x1, E + 0.98, E + 1.03, z0, z1);
@@ -40257,8 +40261,7 @@ function roofStairs(L, B2, M2, Cy, R5) {
     }
   };
   const hx = PW2 / 2 - 0.04;
-  rail(-hx, S2.cx - 1.15, ZF - 0.05, ZF);
-  rail(S2.cx + 1.15, hx, ZF - 0.05, ZF);
+  rail(S2.cx + 1.4, hx, ZF - 0.05, ZF);
   rail(-hx, hx, ZB0, ZB0 + 0.05);
   rail(-hx - 0.05, -hx, ZB0, ZF);
   rail(hx, hx + 0.05, ZB0, ZF);
@@ -40267,7 +40270,7 @@ function roofFloor(L, lx, lz, ry) {
   const E = L.elev, up = ry > E - 1.1;
   if (up && lx > L.x0 + 0.05 && lx < L.x1 - 0.05 && lz > L.z0 + 0.05 && lz < L.z1 - 0.02) return L.fy;
   if (up && Math.abs(lx) < PW2 / 2 - 0.12 && lz > ZB0 + 0.12 && lz < ZF + 0.05) return E;
-  if (up && Math.abs(lx - SPI.cx) < 1.15 && lz > ZF - 0.2 && lz < ZF + 0.22) return E;
+  if (up && lx > SPI.cx - 0.15 && lx < SPI.cx + 1.35 && lz > ZF - 0.2 && lz < ZF + 0.22) return E;
   const S2 = L.spiral;
   if (!S2) return null;
   const dx = lx - S2.cx, dz = lz - S2.cz, rad = Math.hypot(dx, dz);
@@ -42115,9 +42118,9 @@ function buildExterior(rec, ownerName, pics = null) {
     tn5("#f6f6f2", x, 0.31, z, [[0.1, 0], [0.07, 0.14]], 10);
     tn5("#ff7a1a", x, 0.45, z, [[0.07, 0], [0.03, 0.2], [0, 0.2]], 10);
   }, drum5 = (c, x, z) => tn5(c, x, 0.03, z, [[0.4, 0], [0.42, 0.02], [0.4, 0.05], [0.4, 0.29], [0.42, 0.31], [0.4, 0.33], [0.4, 0.6], [0.42, 0.62], [0.4, 0.64], [0.4, 0.88], [0.42, 0.9], [0.39, 0.93], [0.38, 0.9], [0, 0.9]], 14);
-  for (const [x, z] of [[-7.2, ZF + 1.4], [7.2, ZF + 1.4], [-1.4, ZF + 3.2]]) cone5(x, z);
-  drum5("#2e6bd1", -7.2, ZF + 2.6);
-  drum5("#c94a3d", -6.3, ZF + 2.8);
+  for (const [x, z] of [[roof5 ? 1.4 : -7.2, ZF + (roof5 ? 3.2 : 1.4)], [7.2, ZF + 1.4], [-1.4, ZF + 3.2]]) cone5(x, z);
+  drum5("#2e6bd1", roof5 ? 7.2 : -7.2, ZF + 2.6);
+  drum5("#c94a3d", roof5 ? 6.3 : -6.3, ZF + 2.8);
   /* ---------- the workshop ---------- */
   GB.S.where = "in";
   GB.S.soft = true;
@@ -42417,7 +42420,7 @@ var GarageSystem = class {
         else {
           const E = L.elev, S2 = L.spiral, hx = PW2 / 2 - 0.02;
           out.push({ poly: rect(S2.cx - 0.12, S2.cz - 0.12, S2.cx + 0.12, S2.cz + 0.12), top: E + 1.05 });
-          for (const [a, b, c2, d] of [[-hx, ZF - 0.12, S2.cx - 1.15, ZF + 0.02], [S2.cx + 1.15, ZF - 0.12, hx, ZF + 0.02], [-hx, ZB0 - 0.05, hx, ZB0 + 0.1], [-hx - 0.1, ZB0, -hx + 0.05, ZF], [hx - 0.05, ZB0, hx + 0.1, ZF], [S2.cx - 1.2, ZF, S2.cx - 1.1, ZF + 0.25], [S2.cx + 1.1, ZF, S2.cx + 1.2, ZF + 0.25]]) out.push({ poly: rect(a, b, c2, d), top: E + 1.05, bot: E - 0.3 });
+          for (const [a, b, c2, d] of [[S2.cx + 1.4, ZF - 0.12, hx, ZF + 0.02], [-hx, ZB0 - 0.05, hx, ZB0 + 0.1], [-hx - 0.1, ZB0, -hx + 0.05, ZF], [hx - 0.05, ZB0, hx + 0.1, ZF], [S2.cx + 1.35, ZF, S2.cx + 1.45, ZF + 0.25]]) out.push({ poly: rect(a, b, c2, d), top: E + 1.05, bot: E - 0.3 });
         }
         return out;
       })(),
@@ -42617,8 +42620,8 @@ var GarageSystem = class {
         const [tx2, tz] = this.toWorld(o, 0, L.z1 - 1.2);
         return { o, up: true, x: tx2, z: tz, y: o.y + L.fy, face: o.yaw + Math.PI };
       }
-      if (ry > L.elev - 0.8 && ry < L.elev + 1.2 && Math.abs(lx - S2.cx) < 1.6 && lz > ZF - 1 && lz < ZF + 0.6) {
-        const [tx2, tz] = this.toWorld(o, S2.cx, S2.cz + S2.r + 1);
+      if (ry > L.elev - 0.8 && ry < L.elev + 1.2 && lx > S2.cx - 0.4 && lx < S2.cx + 2.1 && lz > ZF - 1.2 && lz < ZF + 0.6) {
+        const [tx2, tz] = this.toWorld(o, S2.cx, S2.cz + S2.r + 0.6);
         return { o, up: false, x: tx2, z: tz, y: o.y, face: o.yaw };
       }
     }
@@ -43510,7 +43513,7 @@ var GarageSystem = class {
     c.audio && c.audio.chime && c.audio.chime(7);
     c.shake && c.shake(0.3);
     c.hudMsg && c.hudMsg(`FLAT BUILT ON THE ROOF · −${HOUSE_ABOVE.toLocaleString()}`, 2200);
-    c.toast(`Your flat is up on the roof of ${g.n} · take the spiral stairs in front of the doors`, 3400);
+    c.toast(`Your flat is up on the roof of ${g.n} · take the spiral stairs at the front left corner`, 3400);
     c.renderGarage && c.renderGarage();
   }
   addMailbox(id) {
@@ -43626,7 +43629,7 @@ var GarageSystem = class {
     const g = this.shop && this.mine.find((x) => "me:" + x.i === this.shop.id);
     if (!g) return '<p class="note">Drive into your garage to change the building.</p>';
     const can = this.c.mode() === "world" && !this.c.spawning(), pts = this.c.score();
-    const hz = houseSize(g), above = g.h === 2, house = `<div class="cl-card gcard"><div class="ic">⌂</div><div class="tx"><b>House</b><small>${above ? "A flat on the garage roof, up the metal spiral staircase in front of the doors: kitchen, living room, a bedroom with a desk and computer, and a bathroom, with a railed roof terrace round it." : hz === 2 ? `A big two-storey house on the ${g.h < 0 ? "left" : "right"}: open-plan kitchen, dining and living room with a fireplace, stairs up to two bedrooms (one with a desk and computer) and a bathroom. Walk in the front door.` : hz === 1 ? `A small house on the ${g.h < 0 ? "left" : "right"}: kitchen, living room, a bedroom with a desk and computer, and a bathroom. Walk in the front door.` : `Built onto the side of the garage (left, or right if there's no room), and you can walk around inside. Small: one storey, kitchen, living room, bedroom, bathroom. Big: two storeys with stairs, open-plan downstairs, two bedrooms and a bathroom up. Squeezed in? Build a flat on the roof instead, up a metal spiral staircase: it needs no room beside the garage.`}</small>
+    const hz = houseSize(g), above = g.h === 2, house = `<div class="cl-card gcard"><div class="ic">⌂</div><div class="tx"><b>House</b><small>${above ? "A flat on the garage roof, up the metal spiral staircase at the front left corner: kitchen, living room, a bedroom with a desk and computer, and a bathroom, with a railed roof terrace round it." : hz === 2 ? `A big two-storey house on the ${g.h < 0 ? "left" : "right"}: open-plan kitchen, dining and living room with a fireplace, stairs up to two bedrooms (one with a desk and computer) and a bathroom. Walk in the front door.` : hz === 1 ? `A small house on the ${g.h < 0 ? "left" : "right"}: kitchen, living room, a bedroom with a desk and computer, and a bathroom. Walk in the front door.` : `Built onto the side of the garage (left, or right if there's no room), and you can walk around inside. Small: one storey, kitchen, living room, bedroom, bathroom. Big: two storeys with stairs, open-plan downstairs, two bedrooms and a bathroom up. Squeezed in? Build a flat on the roof instead, up a metal spiral staircase: it needs no room beside the garage.`}</small>
       ${hz === 2 || above ? "" : `<div class="gx">${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" ${!can || pts < HOUSE_SMALL ? "disabled" : ""}>Small house · ${HOUSE_SMALL.toLocaleString()}</button>`}<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="1" ${!can || pts < HOUSE_BIG ? "disabled" : ""}>${hz ? "Swap for a big house" : "Big house"} · ${HOUSE_BIG.toLocaleString()}</button>${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="above" ${!can || pts < HOUSE_ABOVE ? "disabled" : ""}>Above the garage · ${HOUSE_ABOVE.toLocaleString()}</button>`}</div>`}</div></div>`;
     const mbox = `<div class="cl-card gcard"><div class="ic">📬</div><div class="tx"><b>Mailbox</b><small>${g.m ? "At the kerb. Things you order online (guns from Blick's website) are delivered here: the red flag goes up, walk over and open it" : `At the kerb${g.h ? " in front of the house" : ""}. Things you order online get delivered to it · ${MAILBOX_COST.toLocaleString()}`}</small>
       ${g.m ? "" : `<div class="gx"><button class="ghost sm" data-gar-mbox="${esc2(g.i)}" ${!can || pts < MAILBOX_COST ? "disabled" : ""}>Put up a mailbox · ${MAILBOX_COST.toLocaleString()}</button></div>`}</div></div>`;
@@ -62827,16 +62830,33 @@ var UI_ITEMS = [
   ["bridge", "#bridgeBtn", "Bridge", "hud"],
   ["gbuild", "#garageBtn", "Build garage", "hud"],
   ["races", "#hubBtn", "Races", "hud"],
-  ["steer", "#touch .tl", "Steering", "car"],
-  ["tricks", "#touch .tup", "Tricks", "car"],
-  ["carbtns", "#touch .tcol3", "Car buttons", "car"],
+  ["radio", "#rTuner", "Radio", "hud"],
+  ["boom", "#boomBtn", "Detonate", "hud"],
+  ["left", "#touch .tl [data-k=left]", "Left", "car"],
+  ["right", "#touch .tl [data-k=right]", "Right", "car"],
+  ["wheel", "#touch .twheel", "Steering wheel", "car"],
+  ["tjump", "#tJump", "Jump", "car"],
+  ["tside", "#tSide", "Two wheels", "car"],
+  ["tflip", "#tFlip", "Front flip", "car"],
+  ["tbflip", "#tBflip", "Back flip", "car"],
+  ["troll", "#tRoll", "Barrel roll", "car"],
+  ["tfloat", "#tFloat", "Floaties", "car"],
+  ["tdive", "#tDive", "Dive", "car"],
+  ["twings", "#tWings", "Wings", "car"],
+  ["tout", "#tOut", "Get out", "car"],
+  ["tauto", "#touch [data-auto-drive]", "Auto drive", "car"],
+  ["tfire", "#tFire", "Shoot", "car"],
+  ["tboost", "#touch [data-k=boost]", "Nitro", "car"],
+  ["thand", "#touch [data-k=hand]", "Handbrake", "car"],
   ["brake", "#touch [data-k=brake]", "Brake", "car"],
   ["gas", "#touch [data-k=gas]", "Gas", "car"],
-  ["fly", "#tFly", "Nose up / down", "car"],
+  ["dn", "#tFly [data-k=dn]", "Nose down", "car"],
+  ["up", "#tFly [data-k=up]", "Nose up", "car"],
   ["horn", "#hornBtn", "Horn", "car"],
   ["ign", "#keyBtn", "Start / stop button", "car"],
-  ["carfood", "#carFood", "Order / eat in car", "car"],
-  ["boom", "#boomBtn", "Detonate", "car"],
+  ["corder", "#carFood [data-k=order]", "Order food", "car"],
+  ["ceat", "#carFood [data-k=eat]", "Eat in car", "car"],
+  ["cpocket", "#carFood [data-k=pocket]", "Put food away", "car"],
   ["tvr", "#tvRemote", "TV remote", "foot"],
   ["joy", "#fJoy", "Joystick", "foot"],
   ["fin", "#fIn", "Get in", "foot"],
@@ -62847,10 +62867,16 @@ var UI_ITEMS = [
   ["fjump", "#fJump", "Jump", "foot"],
   ["frun", "#fRun", "Sprint", "foot"],
   ["fcrouch", "#fCrouch", "Crouch", "foot"],
-  ["fview", "#fView", "First person", "foot"],
+  ["fview2", "#fView", "First person", "foot"],
+  ["tram", "#tramStop", "Tram stop bell", "foot"],
   ["fkiss", "#fKiss", "Kiss", "foot"],
   ["fatk", "#fAtk", "Attack", "foot"]
 ];
+/* these used to move as one lump: a lump you'd already moved hands its place on to each button that was in it */
+var UI_SPLIT = { steer: ["left", "right", "wheel"], tricks: ["tjump", "tside", "tflip", "tbflip", "troll", "tfloat", "tdive", "twings"], carbtns: ["tout", "tauto", "tfire", "tboost", "thand"], fly: ["dn", "up"], carfood: ["corder", "ceat", "cpocket"] };
+/* buttons that stand in a stack: once you've moved any of them, ones you haven't got yet still keep their gap, so the rest stay where
+   the editor showed them */
+var UI_STACK = [...UI_SPLIT.tricks, ...UI_SPLIT.carbtns], UI_FOOD = UI_SPLIT.carfood;
 var UiLayout = class {
   constructor({ toast: toast2, touch, onFoot } = {}) {
     this.toast = toast2 || (() => {
@@ -62861,6 +62887,10 @@ var UiLayout = class {
       this.data = JSON.parse(localStorage.getItem(KEY3) || "{}") || {};
     } catch {
       this.data = {};
+    }
+    for (const o of [this.data.land, this.data.port]) if (o) for (const g in UI_SPLIT) if (o[g]) {
+      for (const id of UI_SPLIT[g]) o[id] = o[id] || o[g].slice();
+      delete o[g];
     }
     this.on = false;
     this.sel = null;
@@ -62899,7 +62929,9 @@ var UiLayout = class {
   }
   // put every control where it was saved for this screen shape
   apply() {
-    const W3 = innerWidth, H3 = innerHeight, L = this.data[this.orient] || {};
+    const W3 = innerWidth, H3 = innerHeight, L = this.data[this.orient] || {}, C2 = document.body.classList;
+    C2.toggle("uistack", UI_STACK.some((k) => L[k]));
+    C2.toggle("uifood", UI_FOOD.some((k) => L[k]));
     for (const it of UI_ITEMS) {
       const e = this.el(it);
       if (!e) continue;
@@ -63068,7 +63100,9 @@ var UiLayout = class {
     const r = D.r, W3 = innerWidth, H3 = innerHeight;
     if (r.width < W3) dx = Math.max(-r.left, Math.min(W3 - r.right, dx));
     if (r.height < H3) dy = Math.max(-r.top, Math.min(H3 - r.bottom, dy));
-    this.set(D.it, D.tx + dx, D.ty + dy, D.s);
+    /* inside something that's been resized itself, a pixel on screen isn't a pixel to it */
+    const k = r.width / ((this.el(D.it).offsetWidth || r.width) * D.s) || 1;
+    this.set(D.it, D.tx + dx / k, D.ty + dy / k, D.s);
   }
   up(e) {
     this.ptrs.delete(e.pointerId);
@@ -81528,7 +81562,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23p";
+var GAME_VER = "2026.12.23q";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -94075,7 +94109,7 @@ function panelDodge(el) {
   st.textContent = `body.kbd #touch,body.kbd #footUi,body.kbd #hornBtn,body.kbd #keyBtn,body.kbd #actBtn,body.kbd .act-btn{display:none!important}
 #uiEdit{z-index:2147483000!important}
 body.uiedit #hornBtn,body.uiedit #keyBtn,body.uiedit #tvRemote,body.uiedit #garageBtn,body.uiedit #hubBtn,body.uiedit #carFood,body.uiedit #bridgeBtn,body.uiedit #touch button,body.uiedit #footUi button,body.uiedit #fJoy{pointer-events:none!important}
-body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.uiedit.ue-car #carFood>button{display:flex!important}body.uiedit.ue-car #boomBtn{display:flex!important}body.uiedit.ue-foot #fCrouch,body.uiedit.ue-foot #fKiss{display:flex!important}
+body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.uiedit.ue-car #carFood>button{display:flex!important}body.uiedit #boomBtn{display:flex!important;pointer-events:none!important}body.uiedit.ue-foot #tramStop{display:block!important}body.uiedit.ue-car #tramStop{display:none!important}body.uiedit #tramStop,body.uiedit #rTuner,body.uiedit .twheel{pointer-events:none!important}body:not(.uiedit).uistack #touch .tr button[hidden]{display:inline-block!important;visibility:hidden!important;pointer-events:none!important}body:not(.uiedit).uifood #carFood>button[hidden]{display:flex!important;visibility:hidden!important;pointer-events:none!important}body.uifood #carFood{pointer-events:none}body.uifood #carFood>button{pointer-events:auto}.touch .fbtns .fb-kiss{position:absolute;right:68px;bottom:calc(100% + 10px);width:58px;height:58px}body.uiedit.ue-foot #fCrouch,body.uiedit.ue-foot #fKiss{display:flex!important}
 body.nodrive #hornBtn,body.nodrive #keyBtn,body.nodrive #touch,body.nodrive #footUi,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn{visibility:hidden!important;pointer-events:none!important}
 body.inmenu #hornBtn,body.inmenu #keyBtn{z-index:6!important}
 body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uiedit.ue-foot #tvRemote{display:flex!important}body.uiedit.ue-foot #hornBtn,body.uiedit.ue-foot #keyBtn,body.uiedit.ue-car #tvRemote{display:none!important}`;
@@ -126663,6 +126697,8 @@ function editLayout() {
     keyBtnStep(0);
     homeTvUi(null);
     carFoodEnsure();
+    W2.tramBtnMake = true;
+    tramCordStep(0);
   } catch {
   }
   uiLay.edit(() => {
@@ -128010,7 +128046,7 @@ function fpCam(dt) {
     camera.updateProjectionMatrix();
   }
 }
-/* the button (kept out of the way on the left; "Move & resize" in the settings can move it) and the little aiming dot */
+/* the button ("Move & resize" in the settings can put it anywhere) and the little aiming dot */
 function fpUi() {
   let b = $("#fView");
   const ui = $("#footUi");
@@ -128020,13 +128056,21 @@ function fpUi() {
     b.className = "fb fb-view";
     b.setAttribute("aria-label", "First or third person");
     b.textContent = "👁";
-    b.style.cssText = "position:absolute;left:max(18px,env(safe-area-inset-left));bottom:226px;right:auto;top:auto;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;pointer-events:auto";
+    b.style.cssText = "width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;pointer-events:auto";
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
       fpToggle();
     });
     ui.appendChild(b);
+    /* upright phone: in the gap between the map and the health bars. Wider: beside the joystick. Never over the map */
+    const st = document.createElement("style");
+    st.textContent = ".touch .fui .fb-view{position:absolute;top:auto;right:auto;left:calc(max(18px,env(safe-area-inset-left)) + 154px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 232px)}@media (max-width:440px){.touch .fui .fb-view{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 172px)}}@media (min-width:640px){.touch .fui .fb-view{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 4px)}}";
+    document.head.appendChild(st);
+    try {
+      uiLay.apply();
+    } catch {
+    }
     const dot = document.createElement("i");
     dot.id = "fpDot";
     dot.style.cssText = "position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.55);pointer-events:none;display:none";
@@ -133156,8 +133200,9 @@ function tramPull() {
 function tramCordStep(dt) {
   if (W2.cordCd > 0) W2.cordCd -= dt;
   const R5 = foot && foot.tram, on = !!(R5 && R5.c && R5.c.m.cord) && mode === "world";
-  if (!tramBtnEl && on && !vr.presenting) {
+  if (!tramBtnEl && (on || W2.tramBtnMake) && !vr.presenting) {
     tramBtnEl = document.createElement("button");
+    tramBtnEl.id = "tramStop";
     tramBtnEl.textContent = "🔔 STOP";
     tramBtnEl.style.cssText = "position:fixed;right:max(14px,env(safe-area-inset-right));top:42%;z-index:20;border:3px solid rgba(255,255,255,.85);border-radius:16px;padding:12px 14px;background:rgba(214,40,40,.85);color:#fff;font:800 16px/1 Satoshi,system-ui,sans-serif;touch-action:none";
     tramBtnEl.addEventListener("pointerdown", (e) => {
@@ -133166,6 +133211,10 @@ function tramCordStep(dt) {
       tramPull();
     });
     document.body.appendChild(tramBtnEl);
+    try {
+      uiLay.apply();
+    } catch {
+    }
   }
   if (tramBtnEl) tramBtnEl.hidden = !on || vr.presenting;
   if (!on || !vr.presenting) return;
