@@ -14484,244 +14484,337 @@ var init_daynight = __esm({
 });
 
 // js/clouds.js
+/* The sky's clouds. A picture of the whole sky is worked out properly (marching through a kilometre of cloud, with the sun shining into
+   it), but only a thin strip of it each frame: it takes most of a second to come round. What's on screen just looks that picture up, slid
+   along for the wind and for however far you've moved, and fades from each one to the next. No cards, nothing to sort. */
 var clouds_exports = {};
 __export(clouds_exports, {
-  Clouds: () => Clouds,
-  altoCanvas: () => altoCanvas,
-  cirrusCanvas: () => cirrusCanvas,
-  cumulusCanvas: () => cumulusCanvas
+  Clouds: () => Clouds
 });
 import * as THREE61 from "three";
-function rng6(seed2) {
-  let a = seed2 * 2654435761 >>> 0;
-  return () => {
-    a += 1831565813;
-    let t2 = a;
-    t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
-    t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
-    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
-  };
-}
-function hash24(i, j, s) {
-  let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
-  h = Math.imul(h ^ h >>> 13, 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-function vnoise4(x, y, s) {
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = hash24(xi, yi, s), b = hash24(xi + 1, yi, s), c = hash24(xi, yi + 1, s), d = hash24(xi + 1, yi + 1, s);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function newCanvas(w2, h) {
-  const c = document.createElement("canvas");
-  c.width = w2;
-  c.height = h;
-  return [c, c.getContext("2d")];
-}
-function fbm3(x, y, s, oct = 5) {
-  let v = 0, a = 0.5, f = 1, n = 0;
-  for (let o = 0; o < oct; o++) {
-    v += a * vnoise4(x * f, y * f, s + o * 17);
-    n += a;
-    a *= 0.5;
-    f *= 2.03;
-  }
-  return v / n;
-}
-function shade4(W3, H3, dens, lo, hi, opts = {}) {
-  const [c, x] = newCanvas(W3, H3), img = x.createImageData(W3, H3), D = new Float32Array(W3 * H3);
-  for (let j = 0; j < H3; j++) for (let i = 0; i < W3; i++) D[j * W3 + i] = dens(i / W3, j / H3);
-  const sh = opts.shadow ?? 9, top = opts.top || [255, 255, 255], bot = opts.bot || [150, 160, 180], g = opts.grain ?? 10;
-  for (let j = 0; j < H3; j++) for (let i = 0; i < W3; i++) {
-    const k = j * W3 + i, d = D[k], al = smooth5(lo, hi, d);
-    if (al <= 3e-3) continue;
-    let occ = 0;
-    for (let t2 = 1; t2 <= 4; t2++) {
-      const jj = j - t2 * sh;
-      if (jj >= 0) occ += Math.max(0, D[jj * W3 + Math.min(W3 - 1, i + t2 * 2)] - lo);
+/* r: heaped, cauliflower shapes; g: the same, finer; b: big soft patches; a: long wisps. cdf: what share of the sky each level covers */
+var CLOUD_NZ = null;
+function cloudNoise() {
+  if (CLOUD_NZ) return CLOUD_NZ;
+  const N = 256, rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647, sm = (t2) => t2 * t2 * (3 - 2 * t2);
+  const val = (px, py, seed2) => {
+    const r = rnd(seed2 * 7919 + 13), g = Float32Array.from({ length: px * py }, r), o = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x / N * px, fy = y / N * py, i = fx | 0, j = fy | 0, u = sm(fx - i), v = sm(fy - j), i1 = (i + 1) % px, j1 = (j + 1) % py;
+      const a = g[j * px + i], b = g[j * px + i1], c = g[j1 * px + i], d = g[j1 * px + i1];
+      o[y * N + x] = a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
     }
-    const lit = Math.max(0, Math.min(1, 1 - occ * (opts.occK ?? 0.55) + (1 - j / H3) * 0.25)), nz = (hash24(i, j, 99) - 0.5) * g;
-    const o = k * 4;
-    img.data[o] = bot[0] + (top[0] - bot[0]) * lit + nz;
-    img.data[o + 1] = bot[1] + (top[1] - bot[1]) * lit + nz;
-    img.data[o + 2] = bot[2] + (top[2] - bot[2]) * lit + nz;
-    img.data[o + 3] = 255 * al * (opts.alpha ?? 1);
+    return o;
+  };
+  /* round lumps: how near the closest of a scatter of points is */
+  const lump = (p, seed2) => {
+    const r = rnd(seed2 * 104729 + 7), P = Float32Array.from({ length: p * p * 2 }, r), o = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x / N * p, fy = y / N * p, i = fx | 0, j = fy | 0;
+      let m = 9;
+      for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+        const k = ((j + b + p) % p * p + (i + a + p) % p) * 2, dx = i + a + P[k] - fx, dy = j + b + P[k + 1] - fy, d = dx * dx + dy * dy;
+        if (d < m) m = d;
+      }
+      o[y * N + x] = 1 - Math.min(1, Math.sqrt(m));
+    }
+    return o;
+  };
+  const a1 = val(4, 4, 1), a2 = val(9, 9, 2), l1 = lump(7, 3), l2 = lump(15, 4), l3 = lump(31, 5), d1 = lump(8, 6), d2 = lump(19, 7), d3 = lump(41, 8), b1 = val(3, 3, 9), b2 = val(7, 7, 10), w1 = val(5, 24, 11), w2 = val(11, 60, 12), w3 = val(4, 3, 13);
+  const D = new Uint8Array(N * N * 4), R5 = new Float32Array(N * N);
+  let lo = 9, hi = -9;
+  for (let i = 0; i < N * N; i++) {
+    const v = R5[i] = a1[i] * 0.5 + a2[i] * 0.22 + l1[i] * 0.42 + l2[i] * 0.2 + l3[i] * 0.1;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
   }
-  x.putImageData(img, 0, 0);
-  return c;
+  const H3 = new Uint32Array(256), c8 = (v) => Math.max(0, Math.min(255, v * 255)) | 0;
+  for (let i = 0; i < N * N; i++) {
+    const r = D[i * 4] = c8((R5[i] - lo) / (hi - lo));
+    H3[r]++;
+    D[i * 4 + 1] = c8((d1[i] * 0.5 + d2[i] * 0.32 + d3[i] * 0.18) * 1.25);
+    D[i * 4 + 2] = c8(b1[i] * 0.62 + b2[i] * 0.38);
+    D[i * 4 + 3] = c8((w1[i] * 0.55 + w2[i] * 0.45) * (0.35 + w3[i] * 0.95));
+  }
+  /* cdf[k]: the level that k/32 of the sky is above */
+  const cdf = [];
+  let n = 0, l = 255;
+  for (let k = 0; k <= 32; k++) {
+    while (l > 0 && n < k / 32 * N * N) n += H3[l--];
+    cdf.push(l / 255);
+  }
+  const t2 = new THREE61.DataTexture(D, N, N, THREE61.RGBAFormat);
+  t2.wrapS = t2.wrapT = THREE61.RepeatWrapping;
+  t2.minFilter = THREE61.LinearMipmapLinearFilter;
+  t2.magFilter = THREE61.LinearFilter;
+  t2.generateMipmaps = true;
+  t2.needsUpdate = true;
+  return CLOUD_NZ = { tex: t2, D, N, cdf };
 }
-function cumulusCanvas(seed2 = 1) {
-  const W3 = 320, H3 = 160, s = seed2 * 31, r = rng6(seed2), lumps = [];
-  for (let i = 0; i < 5; i++) lumps.push([0.22 + 0.56 * r(), 0.18 + 0.22 * r(), 0.14 + 0.12 * r()]);
-  return shade4(W3, H3, (u, v) => {
-    const base = 1 - smooth5(0.6, 0.8, v + (fbm3(u * 6, 0, s + 5, 3) - 0.5) * 0.08);
-    let dome = Math.max(0, 1 - Math.pow((u - 0.5) / 0.44, 2) - Math.pow((v - 0.74) / 0.5, 2));
-    for (const [lx, ly, lr] of lumps) dome = Math.max(dome, Math.max(0, 1 - Math.hypot((u - lx) / lr, (v - ly - 0.22) / (lr * 1.25))));
-    const n = fbm3(u * 5 + 3, v * 3.4, s, 5);
-    return (dome * 0.9 + (n - 0.5) * 0.85) * base;
-  }, 0.22, 0.62, { shadow: 7, occK: 0.42, top: [255, 253, 250], bot: [142, 150, 168], grain: 5 });
+/* looking a point up in the noise as if it were solid, not flat */
+var CLOUD_N3 = `uniform sampler2D uN;
+float n3(vec3 p, float l) { float z = floor(p.y), f = p.y - z; f = f * f * (3.0 - 2.0 * f); vec2 q = p.xz + z * vec2(0.377, 0.171);
+  return mix(texture2DLodEXT(uN, q, l).g, texture2DLodEXT(uN, q + vec2(0.377, 0.171), l).g, f); }
+`;
+var CLOUD_QV = `varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+/* one strip of the picture: rho = sqrt(1 - up), so the middle's overhead and the rim's the horizon */
+var CLOUD_MAP = CLOUD_N3 + `uniform vec2 uO1, uO3, uO4; uniform vec3 uThr, uBase, uHaze, uSky, uSun, uSunC; uniform float uH, uPx; varying vec2 vQ;
+float den(vec3 p, float thr, float l, out float h) {
+  h = clamp(p.y / THICK, 0.0, 1.0);
+  float s = texture2DLodEXT(uN, uO1 + p.xz / 13000.0, max(0.0, l - 5.67)).r - thr;
+  if (s < -0.02) return -1.0;
+  // the thicker the cloud is on the map, the taller it stands; round shoulders, flat feet
+  float top = clamp(s * 5.2, 0.0, 1.0); top = 0.16 + 0.84 * sqrt(top);
+  float d = min(s * 9.0, 1.0) * smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(top * 0.45, top, h));
+  if (d <= 0.0) return -1.0;
+  float e = n3(vec3(p.x / 2600.0, p.y / 150.0, p.z / 2600.0) + vec3(uO4.x, 0.0, uO4.y), max(0.0, l - 3.3)) * 0.68 + n3(vec3(p.x / 760.0, p.y / 48.0 + 7.0, p.z / 760.0), max(0.0, l - 1.6)) * 0.32;
+  return d - (1.0 - e) * (0.62 + 0.25 * h) + 0.08;
 }
-function altoCanvas(seed2 = 2) {
-  const W3 = 288, H3 = 128, s = seed2 * 41;
-  return shade4(W3, H3, (u, v) => {
-    const env = Math.max(0, 1 - Math.hypot((u - 0.5) / 0.5, (v - 0.5) / 0.48));
-    const cells = fbm3(u * 14, v * 7, s, 3), big = fbm3(u * 3, v * 2, s + 9, 3);
-    return env * 1.7 * (cells * 0.7 + big * 0.5) - 0.1;
-  }, 0.24, 0.6, { shadow: 3, occK: 0.5, top: [250, 251, 255], bot: [176, 184, 200], alpha: 0.75, grain: 4 });
+float thick(vec3 p, float thr, float l) {
+  float h = p.y / THICK, s = texture2DLodEXT(uN, uO1 + p.xz / 13000.0, max(0.0, l - 5.67)).r - thr;
+  return h > 1.0 ? 0.0 : clamp(s * 7.0, 0.0, 1.0) * (1.0 - smoothstep(0.1, 1.0, h / (0.16 + 0.84 * sqrt(clamp(s * 5.2, 0.0, 1.0)))));
 }
-function cirrusCanvas(seed2 = 3) {
-  const W3 = 320, H3 = 72, s = seed2 * 53;
-  return shade4(W3, H3, (u, v) => {
-    const env = Math.max(0, 1 - Math.pow((u - 0.5) / 0.5, 2)) * Math.max(0, 1 - Math.pow((v - 0.5) / 0.5, 2));
-    const streak = fbm3(u * 2.5, v * 9 + fbm3(u * 2, 0, s + 3, 2) * 3, s, 5), breakup = fbm3(u * 7, v * 3, s + 11, 3);
-    return env * (streak * 1.2 + breakup * 0.5 - 0.42);
-  }, 0.18, 0.58, { shadow: 1, occK: 0.2, top: [255, 255, 255], bot: [220, 226, 238], alpha: 0.65, grain: 3 });
+void main() {
+  float q2 = dot(vQ, vQ) * 1.0412; if (q2 > 1.0) { gl_FragColor = vec4(0.0); return; }
+  float up = max(1.0 - q2, 0.0); vec3 v = vec3(normalize(vQ + vec2(1e-6, 0.0)) * sqrt(max(0.0, 1.0 - up * up)), up);   // x, z, up
+  float mu = max(dot(vec3(v.x, up * sign(uH), v.y), uSun), 0.0), m2 = mu * mu, m8 = m2 * m2 * m2 * m2, r = 1.0 / (up + 0.028), t0 = abs(uH) * r, l = log2(max(1.0, t0 * uPx * (0.35 + 0.3 * sqrt(r))));
+  vec3 col = vec3(0.0); float T = 1.0;
+  if (uThr.x < 0.985 && t0 < 42000.0) {
+    vec2 g = v.xy * r; vec3 L = normalize(vec3(uSun.x, max(0.12, uSun.y), uSun.z));
+    float big = texture2DLodEXT(uN, uO3 + g * abs(uH) / 47000.0, 0.0).b, thr = uThr.x - (big - 0.5) * 0.3 * smoothstep(0.0, 0.25, uThr.x);
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dl = THICK / float(STEPS), h;
+    float wet = 0.0, seg = min(dl * r, 1500.0 + dl * 4.0);
+    for (int i = 0; i < STEPS; i++) {
+      float y = (float(i) + 0.3 + j * 0.4) * dl; vec3 p = vec3(g.x * (abs(uH) + y), uH < 0.0 ? THICK - y : y, g.y * (abs(uH) + y));
+      float d = den(p, thr, l, h); if (d <= 0.0) { wet = 0.0; continue; }
+      // just come into cloud: feel back for where it really starts, so edges are clean
+      float part = 1.0; if (wet == 0.0) { float lo = 0.0, hi = 1.0, hh; for (int k = 0; k < 3; k++) { float md = (lo + hi) * 0.5, yy = y - dl * md; vec3 pp = vec3(g.x * (abs(uH) + yy), uH < 0.0 ? THICK - yy : yy, g.y * (abs(uH) + yy)); if (den(pp, thr, l, hh) > 0.0) lo = md; else hi = md; } part = lo + 0.12; wet = 1.0; }
+      float a = 1.0 - exp(-min(d * 3.2, 1.0) * seg * part * 0.0105);
+      // how much cloud's between here and the sun
+      float o = thick(p + L * 120.0, thr, l + 1.0) * 0.5 + thick(p + L * 420.0, thr, l + 1.5) * 0.9 + (0.6 - d) * -0.35;
+      o = max(o, 0.0);
+      float s = exp(-o * 1.9) * 0.72 + exp(-o * 0.45) * 0.28, pow8 = 1.0 - exp(-d * 9.0);
+      vec3 c = mix(uBase * vec3(0.36, 0.41, 0.5), uBase * vec3(0.7, 0.76, 0.86), h) + uSky * 0.05 + uBase * (0.75 * s * (0.55 + 0.45 * pow8)) + uSunC * (m8 * m8 * 0.9 + m8 * 0.18) * exp(-o * 3.0) * (1.0 - a * 0.5);
+      col += T * a * c; T *= 1.0 - a; if (T < 0.02) { T = 0.0; break; }
+    }
+    float far = 1.0 - exp(-t0 / 21000.0); col = mix(col, uHaze * (1.0 - T), far); float k = 1.0 - smoothstep(26000.0, 42000.0, t0); col *= k; T = 1.0 - (1.0 - T) * k;
+  }
+  // the sheets above: rippled mid cloud, then high wisps
+  if (T > 0.02 && uThr.y < 0.985) {
+    vec2 p = v.xy * r * 4600.0; float m = l + 1.4, s = texture2DLodEXT(uN, uO3 + p.yx / 26000.0, 0.0).b, e = texture2DLodEXT(uN, uO4 + p / 9000.0, max(0.0, m - 5.1)).g * 0.66 + texture2DLodEXT(uN, uO4 * 3.0 + p.yx / 3000.0, max(0.0, m - 3.5)).g * 0.34;
+    float d = s * 0.75 + e * 0.6 - uThr.y - 0.16, a = (1.0 - exp(-max(0.0, d) * 5.5)) * 0.85, f = 1.0 - exp(-4600.0 * r / 48000.0);
+    vec3 c = mix(uBase, uBase * vec3(0.66, 0.7, 0.79), smoothstep(0.12, 0.5, d)) + uSunC * m8 * 0.25 * (1.0 - a);
+    a *= 1.0 - f * 0.55; col += T * a * mix(c, uHaze, f * 0.8); T *= 1.0 - a;
+  }
+  if (T > 0.02 && uThr.z < 0.985) {
+    vec2 p = vec2(v.x * 0.94 + v.y * 0.34, v.y * 0.94 - v.x * 0.34) * r * 9000.0; float m = max(0.0, l + 2.6 - 7.9);
+    p.y += (texture2DLodEXT(uN, p.yx / 70000.0, 0.0).b - 0.5) * 9000.0;
+    float s = texture2DLodEXT(uN, uO4 * 0.5 + p / vec2(64000.0, 52000.0), m).a * 0.7 + texture2DLodEXT(uN, uO4 * 0.5 + p / vec2(23000.0, 17000.0) + 0.3, m + 1.0).a * 0.3, f = 1.0 - exp(-9000.0 * r / 80000.0);
+    float a = smoothstep(uThr.z, uThr.z + 0.5, s) * 0.55 * (1.0 - f * 0.6);
+    col += T * a * mix(uBase * 0.98 + uSunC * m8 * 0.3, uHaze, f * 0.8); T *= 1.0 - a;
+  }
+  float hz = smoothstep(0.004, 0.06, up);
+  gl_FragColor = vec4(sqrt(clamp(col * hz, 0.0, 1.0)), (1.0 - T) * hz);
+}`;
+var CLOUD_VS = `uniform vec4 uCA, uCB; uniform vec2 uO2; uniform float uH; varying vec4 vA; varying vec3 vP;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+// where in the picture taken at c (x, z, height below the cloud) this bit of cloud is
+vec2 at(vec2 p, vec4 c) { vec2 q = (p + c.xy) / c.z; float R = dot(q, q), u = (-R * 0.028 + sqrt(1.0 + R * 0.99922)) / (1.0 + R); return 0.5 + q * inversesqrt(max(R, 1e-9)) * sqrt(max(0.0, 1.0 - u)) * 0.49; }
+void main() {
+  vec3 v = position; v.y *= sign(uH);
+  vec2 p = v.xz / (position.y + 0.028) * abs(uH);
+  vA = vec4(at(p, uCA), at(p, uCB)); vP = vec3(uO2 + p / 1300.0, smoothstep(0.03, 0.3, position.y) * 2.2);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(v, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
+var CLOUD_FS = `uniform sampler2D uN, uA, uB; uniform float uK; varying vec4 vA; varying vec3 vP;
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  vec4 c = mix(texture2D(uA, vA.xy), texture2D(uB, vA.zw), uK);
+  float a = c.a;
+#ifdef FINE
+  // the picture's a little soft: fray thin edges with some finer detail
+  a += (texture2D(uN, vP.xy).g - 0.5) * vP.z * a * (1.0 - a);
+#endif
+  gl_FragColor = vec4(c.rgb * c.rgb / max(c.a, 0.004), a);
+  #include <colorspace_fragment>
+}`;
+/* the sky's half of a ball, with its rings bunched towards the horizon, where the picture changes fastest */
+function cloudDome() {
+  const P = [], I = [], n = 48, m = 18;
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+    const e = Math.PI / 2 * Math.pow(j / m, 1.7), a = i / n * Math.PI * 2;
+    P.push(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+    if (j < m && i < n) {
+      const k = j * (n + 1) + i;
+      I.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2);
+    }
+  }
+  const g = new THREE61.BufferGeometry();
+  g.setAttribute("position", new THREE61.Float32BufferAttribute(P, 3));
+  g.setIndex(I);
+  return g;
 }
-var WIND2, CAP2, LAYERS, smooth5, _cp3, _cq, _qi, _q5, _p4, _s5, _m6, _v0, _v1, _z, _UP, _col, CX, CY, CZ, CD, CH3, CS, CV, Clouds;
+var WIND2, _cp3, Clouds, CLOUD_QS = null;
+/* draw a full-screen shader into a texture, leaving the renderer as it was */
+function cloudPass(R5, mat, rt) {
+  if (!CLOUD_QS) {
+    CLOUD_QS = { s: new THREE61.Scene(), c: new THREE61.Camera(), m: new THREE61.Mesh(new THREE61.PlaneGeometry(2, 2)) };
+    CLOUD_QS.m.frustumCulled = false;
+    CLOUD_QS.s.add(CLOUD_QS.m);
+  }
+  const xr = R5.xr.enabled, su = R5.shadowMap.autoUpdate, ac = R5.autoClear, prev = R5.getRenderTarget();
+  CLOUD_QS.m.material = mat;
+  try {
+    R5.xr.enabled = false;
+    R5.shadowMap.autoUpdate = false;
+    R5.autoClear = false;
+    R5.setRenderTarget(rt);
+    R5.render(CLOUD_QS.s, CLOUD_QS.c);
+  } finally {
+    R5.xr.enabled = xr;
+    R5.shadowMap.autoUpdate = su;
+    R5.autoClear = ac;
+    R5.setRenderTarget(prev);
+  }
+}
 var init_clouds = __esm({
   "js/clouds.js"() {
     WIND2 = [0.94, 0.34];
-    CAP2 = 900;
-    LAYERS = [
-      { name: "cirrus", alt: 9e3, altJit: 0.1, cell: 7e3, range: 42e3, occ: 0.4, size: [6e3, 12e3], aspect: 0.2, wind: 28, order: 1, variants: 2, align: true, seed: 11, tex: cirrusCanvas },
-      { name: "alto", alt: 4500, altJit: 0.1, cell: 3200, range: 3e4, occ: 0.35, size: [2e3, 4200], aspect: 0.44, wind: 16, order: 2, variants: 2, align: false, seed: 23, tex: altoCanvas },
-      { name: "cumulus", alt: 1800, altJit: 0.15, cell: 1500, range: 22e3, occ: 0.3, size: [1e3, 2100], aspect: 0.5, wind: 7, order: 3, variants: 4, align: false, seed: 37, tex: cumulusCanvas }
-    ];
-    smooth5 = (a, b, x) => {
-      const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
-      return t2 * t2 * (3 - 2 * t2);
-    };
     _cp3 = new THREE61.Vector3();
-    _cq = new THREE61.Quaternion();
-    _qi = new THREE61.Quaternion();
-    _q5 = new THREE61.Quaternion();
-    _p4 = new THREE61.Vector3();
-    _s5 = new THREE61.Vector3();
-    _m6 = new THREE61.Matrix4();
-    _v0 = new THREE61.Vector3();
-    _v1 = new THREE61.Vector3();
-    _z = new THREE61.Vector3(0, 0, 1);
-    _UP = new THREE61.Vector3(0, 1, 0);
-    _col = new THREE61.Color();
-    CX = new Float32Array(CAP2);
-    CY = new Float32Array(CAP2);
-    CZ = new Float32Array(CAP2);
-    CD = new Float32Array(CAP2);
-    CH3 = new Float32Array(CAP2);
-    CS = new Float32Array(CAP2);
-    CV = new Float32Array(CAP2);
     Clouds = class {
       constructor(scene2) {
         this.group = new THREE61.Group();
         scene2.add(this.group);
         this.on = true;
         this.ground = null;
-        this.reach = 1;
-        this.density = 1;
         this.overcast = 0;
         this.real = null;
-        this.realK = null;
+        this.sky = null;
+        /* the renderer: without it there's nothing to draw the picture with, and no clouds */
+        this.rd = null;
+        this.cov = null;
+        this.w = [0, 0];
+        this.low = false;
+        this.fine = false;
+        this.rt = null;
         this.base = new THREE61.Color("#ffffff");
         this.haze = new THREE61.Color("#cfe3f5");
-        this.idx = [];
-        this._cmp = (a, b) => CD[b] - CD[a];
-        const plane = new THREE61.PlaneGeometry(1, 1);
-        this.layers = LAYERS.map((d) => {
-          const L = { ...d, ox: 0, oz: 0, meshes: [] };
-          for (let v = 0; v < d.variants; v++) {
-            const tex4 = new THREE61.CanvasTexture(d.tex(d.seed + v * 7));
-            tex4.colorSpace = THREE61.SRGBColorSpace;
-            const mat5 = new THREE61.MeshBasicMaterial({ map: tex4, transparent: true, depthWrite: false, fog: false, toneMapped: false, side: THREE61.DoubleSide });
-            const mesh = new THREE61.InstancedMesh(plane, mat5, CAP2);
-            mesh.frustumCulled = false;
-            mesh.renderOrder = d.order;
-            mesh.count = 0;
-            mesh.instanceMatrix.setUsage(THREE61.DynamicDrawUsage);
-            mesh.setColorAt(0, _col.set("#ffffff"));
-            mesh.instanceColor.setUsage(THREE61.DynamicDrawUsage);
-            this.group.add(mesh);
-            L.meshes.push(mesh);
-          }
-          return L;
-        });
+        const v2 = () => ({ value: new THREE61.Vector2() }), c = () => ({ value: new THREE61.Color("#ffffff") });
+        this.nz = cloudNoise();
+        const uN = { value: this.nz.tex };
+        this.U = { uN, uO1: v2(), uO3: v2(), uO4: v2(), uThr: { value: new THREE61.Vector3(1, 1, 1) }, uBase: c(), uHaze: c(), uSky: c(), uSun: { value: new THREE61.Vector3(0.4, 0.8, 0.3) }, uSunC: c(), uH: { value: 1500 }, uPx: { value: 3e-3 } };
+        this.V = { uN, uA: { value: null }, uB: { value: null }, uCA: { value: new THREE61.Vector4(0, 0, 1, 0) }, uCB: { value: new THREE61.Vector4(0, 0, 1, 0) }, uO2: v2(), uK: { value: 0 }, uH: { value: 1500 } };
+        const mk = (n) => new THREE61.ShaderMaterial({ vertexShader: CLOUD_QV, fragmentShader: CLOUD_MAP, uniforms: this.U, defines: { STEPS: n, THICK: "1000.0" }, depthTest: false, depthWrite: false, blending: THREE61.NoBlending, fog: false, toneMapped: false });
+        this.mats = [mk(16), mk(30)];
+        this.mesh = new THREE61.Mesh(cloudDome(), new THREE61.ShaderMaterial({ vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, uniforms: this.V, transparent: true, depthWrite: false, fog: false, side: THREE61.DoubleSide }));
+        this.mesh.frustumCulled = false;
+        this.mesh.renderOrder = 1;
+        this.mesh.visible = false;
+        this.group.add(this.mesh);
       }
       // sky colours of the current theme: clouds fade into the horizon haze, and go dark at night
       setTheme(th) {
         this.base.set(th.cloudTint || (th.night ? "#4a5278" : "#ffffff"));
-        this.haze.set(th.fog).convertSRGBToLinear();
+        this.haze.set(th.fog);
       }
-      setQuality(low) {
-        this.reach = low ? 0.6 : 1;
-        this.density = low ? 0.7 : 1;
+      setQuality(low, fine = false) {
+        if (this.fine !== fine) {
+          this.fine = fine;
+          this.mesh.material.defines = fine ? { FINE: 1 } : {};
+          this.mesh.material.needsUpdate = true;
+        }
+        if (this.low === low) return;
+        this.low = low;
+        if (this.rt) for (const m of this.rt) m.t.dispose();
+        this.rt = null;
+      }
+      // the level the noise has to be above for this much of the sky to be cloud
+      thr(c) {
+        if (c < 0.015) return 1;
+        const k = Math.min(1, c) * 32, i = Math.min(31, k | 0), q = this.nz.cdf;
+        return q[i] + (q[i + 1] - q[i]) * (k - i) - (c > 0.8 ? (c - 0.8) * 1.6 : 0);
+      }
+      /* start a new picture: as things stand now, from here */
+      begin(m) {
+        const C2 = this.cov, U3 = this.U, s = this.sky, f = (v) => v - Math.floor(v), off = (u, w2, L) => u.value.set(f((_cp3.x - WIND2[0] * w2) / L), f((_cp3.z - WIND2[1] * w2) / L));
+        U3.uThr.value.set(this.thr(C2[0] * (0.6 + 0.4 * C2[0])), C2[1] < 0.015 ? 1 : 0.86 - C2[1] * 0.76, C2[2] < 0.015 ? 1 : 0.5 - C2[2] * 0.45);
+        off(U3.uO1, this.w[0], 13e3);
+        off(U3.uO3, this.w[0], 47e3);
+        off(U3.uO4, this.w[1], 9e3);
+        m.x = _cp3.x - WIND2[0] * this.w[0];
+        m.z = _cp3.z - WIND2[1] * this.w[0];
+        m.h = U3.uH.value = this.V.uH.value;
+        m.y = 0;
+        U3.uPx.value = 2.6 / m.t.width;
+        U3.uBase.value.copy(this.base);
+        U3.uHaze.value.copy(this.haze);
+        if (s) {
+          U3.uSky.value.copy(s.top.value);
+          U3.uSun.value.copy(s.sunDir.value).normalize();
+          U3.uSunC.value.copy(s.sunCol.value).multiplyScalar(Math.max(0, 1 - s.dark.value) * Math.max(0, Math.min(1, s.sunDir.value.y * 5 + 0.6)) * s.clear.value);
+        }
+      }
+      strip(m, n) {
+        const S2 = m.t.width, h = Math.min(S2 - m.y, Math.ceil(n));
+        m.t.scissorTest = true;
+        m.t.scissor.set(0, m.y, S2, h);
+        cloudPass(this.rd, this.mats[this.low ? 0 : 1], m.t);
+        m.y += h;
       }
       update(dt, camera2, groundY) {
         this.group.visible = this.on;
-        if (!this.on) return;
+        if (!this.on || !this.rd) return;
         camera2.getWorldPosition(_cp3);
-        camera2.getWorldQuaternion(_cq);
-        _v0.set(0, 0, -1).applyQuaternion(_cq);
-        _m6.lookAt(_v1.set(0, 0, 0), _v0, _UP);
-        _cq.setFromRotationMatrix(_m6);
-        _qi.copy(_cq).invert();
         this.ground = this.ground == null ? groundY : this.ground + (groundY - this.ground) * Math.min(1, dt * 0.3);
-        const RV = Math.min(2400, camera2.far * 0.8);
-        for (const L of this.layers) this._layer(L, dt, RV);
-      }
-      _layer(L, dt, RV) {
-        let rc = null;
-        if (this.real) {
-          const want = L.name === "cumulus" ? this.real.lo : L.name === "alto" ? this.real.mid : this.real.hi;
-          const K4 = this.realK || (this.realK = {});
-          K4[L.name] = K4[L.name] == null ? want : K4[L.name] + (want - K4[L.name]) * Math.min(1, dt * 0.25);
-          rc = K4[L.name];
-        } else this.realK = null;
-        L.ox += WIND2[0] * L.wind * dt;
-        L.oz += WIND2[1] * L.wind * dt;
-        const range2 = L.range * this.reach, cell = L.cell, ci = Math.floor((_cp3.x - L.ox) / cell), cj = Math.floor((_cp3.z - L.oz) / cell), n = Math.ceil(range2 / cell), s8 = L.seed * 8;
-        let m = 0;
-        for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
-          const cover = vnoise4(i * 0.16, j * 0.16, L.seed);
-          if (hash24(i, j, s8 + 1) > (rc != null ? rc < 0.015 ? -1 : Math.min(0.98, rc * (0.35 + 1.3 * cover) * (L.name === "cirrus" ? 0.85 : 1.05)) : Math.min(0.97, L.occ * (0.1 + 1.8 * cover) * (1 + 2.5 * this.overcast) + 0.55 * this.overcast) * this.density)) continue;
-          const x = (i + 0.5 + (hash24(i, j, s8 + 2) - 0.5) * 0.8) * cell + L.ox, z = (j + 0.5 + (hash24(i, j, s8 + 3) - 0.5) * 0.8) * cell + L.oz;
-          const dx = x - _cp3.x, dz = z - _cp3.z, hd = Math.hypot(dx, dz);
-          if (hd > range2 || m >= CAP2) continue;
-          const dy = this.ground + L.alt * (1 + (hash24(i, j, s8 + 4) - 0.5) * 2 * L.altJit) - _cp3.y;
-          CX[m] = dx;
-          CY[m] = dy;
-          CZ[m] = dz;
-          CH3[m] = hd;
-          CD[m] = Math.hypot(hd, dy);
-          CS[m] = hash24(i, j, s8 + 5);
-          CV[m] = hash24(i, j, s8 + 6);
-          m++;
-        }
-        const idx = this.idx;
-        idx.length = m;
-        for (let k = 0; k < m; k++) idx[k] = k;
-        idx.sort(this._cmp);
-        for (const mesh of L.meshes) mesh.count = 0;
-        for (let q = 0; q < m; q++) {
-          const k = idx[q], f = RV / CD[k], e = CH3[k] / range2, fade = 1 - smooth5(0.78, 1, e);
-          if (fade <= 0.02) continue;
-          const mesh = L.meshes[Math.min(L.meshes.length - 1, Math.floor(CV[k] * L.meshes.length))], slot = mesh.count++;
-          let roll = (CV[k] * 7.3 % 1 - 0.5) * 0.25;
-          if (L.align) {
-            _v0.set(CX[k], CY[k], CZ[k]).applyQuaternion(_qi);
-            _v1.set(CX[k] + WIND2[0] * 3e3, CY[k], CZ[k] + WIND2[1] * 3e3).applyQuaternion(_qi);
-            roll = _v0.z < -1 && _v1.z < -1 ? Math.atan2(_v1.y / -_v1.z - _v0.y / -_v0.z, _v1.x / -_v1.z - _v0.x / -_v0.z) : 0;
+        const o = this.overcast, R5 = this.real, want = R5 ? [R5.lo, R5.mid, R5.hi] : [Math.min(1, 0.3 + o * 0.85), Math.min(1, 0.22 + o * 0.6), 0.4], C2 = this.cov || (this.cov = want.slice()), V6 = this.V;
+        for (let i = 0; i < 3; i++) C2[i] += (want[i] - C2[i]) * Math.min(1, dt * 0.25);
+        this.w[0] += dt * 9;
+        this.w[1] += dt * 14;
+        /* a sky with nothing in it isn't drawn at all */
+        if (!(this.mesh.visible = C2[0] + C2[1] + C2[2] > 0.03)) return;
+        let h = this.ground + 1350 - _cp3.y;
+        if (h < 0) h = Math.min(-60, h + 1e3);
+        h = V6.uH.value = Math.abs(h) < 60 ? h < 0 ? -60 : 60 : h;
+        const px = _cp3.x - WIND2[0] * this.w[0], pz = _cp3.z - WIND2[1] * this.w[0], q = this.rt, last = q && q[1];
+        /* first time, or you've jumped somewhere else: do the lot now */
+        if (!q || last.h > 0 !== h > 0 || Math.hypot(px - last.x, pz - last.z) > Math.abs(h) * 0.6 || Math.abs(last.h / h - 1) > 0.5) {
+          if (!q) {
+            const N = this.low ? 768 : 1024;
+            this.rt = [0, 1, 2].map(() => ({ t: new THREE61.WebGLRenderTarget(N, N, { depthBuffer: false, generateMipmaps: false, minFilter: THREE61.LinearFilter, magFilter: THREE61.LinearFilter }), x: 0, z: 0, h: 1, y: 0 }));
           }
-          const sw = (L.size[0] + (L.size[1] - L.size[0]) * CS[k]) * f * fade;
-          _p4.set(_cp3.x + CX[k] * f, _cp3.y + CY[k] * f, _cp3.z + CZ[k] * f);
-          _q5.setFromAxisAngle(_z, roll).premultiply(_cq);
-          _s5.set(CS[k] > 0.5 ? -sw : sw, sw * L.aspect, 1);
-          mesh.setMatrixAt(slot, _m6.compose(_p4, _q5, _s5));
-          mesh.setColorAt(slot, _col.copy(this.base).lerp(this.haze, smooth5(0.2, 0.95, e) * 0.85));
+          this.begin(this.rt[1]);
+          this.strip(this.rt[1], 1e4);
+          this.rt[0] = this.rt[0] === this.rt[1] ? this.rt[2] : this.rt[0];
+          this.solo = true;
+          this.begin(this.rt[2]);
+        } else {
+          const m = q[2], N = m.t.width;
+          this.strip(m, Math.max(3, Math.min(N, N * dt / (this.v > 9 ? 2.2 : 4.5))));
+          if (m.y >= N) {
+            q.push(q.shift());
+            this.solo = false;
+            this.begin(q[2]);
+          }
         }
-        for (const mesh of L.meshes) {
-          mesh.instanceMatrix.needsUpdate = true;
-          mesh.instanceColor.needsUpdate = true;
-        }
+        /* the higher the cloud, the less it slides past as you move: allow for what's mostly up there. How fast you're going sets how often it's redone */
+        const sh2 = C2[0] / (C2[0] + (C2[1] + C2[2]) * 0.6 + 0.01), sl = 0.15 + 0.63 * sh2;
+        if (dt > 0) this.v = (this.v || 0) * 0.95 + Math.min(200, Math.hypot(px - (this.lx ?? px), pz - (this.lz ?? pz)) / dt) * 0.05;
+        this.lx = px;
+        this.lz = pz;
+        const [a, b, c] = this.rt, put = (U4, V7, m) => {
+          U4.value = m.t.texture;
+          V7.value.set((px - m.x) * sl, (pz - m.z) * sl, Math.abs(m.h), 0);
+        };
+        put(V6.uA, V6.uCA, this.solo ? b : a);
+        put(V6.uB, V6.uCB, b);
+        V6.uK.value = this.solo ? 1 : c.y / c.t.width;
+        const f = (v) => v - Math.floor(v);
+        V6.uO2.value.set(f(px / 1300), f(pz / 1300));
+        this.mesh.position.copy(_cp3);
+        this.mesh.scale.setScalar(Math.min(2400, camera2.far * 0.8));
       }
     };
   }
@@ -15600,6 +15693,9 @@ var init_lights = __esm({
 });
 
 // js/grass.js
+/* Real blades of grass around you, in one draw. A small map (64 m square, a metre a square) says how high the ground is, what colour, and
+   how thick the grass stands there: none on roads, car parks, water, floors or bare earth. It wraps round as you move, so only squares
+   you've just come to get worked out. The graphics chip does the rest: placing, bending, wind, and getting out of your feet's way. */
 var grass_exports = {};
 __export(grass_exports, {
   GrassField: () => GrassField
@@ -15616,164 +15712,243 @@ function vnoise5(x, z) {
   const a = hash25(i, j, 7), b = hash25(i + 1, j, 7), c = hash25(i, j + 1, 7), d = hash25(i + 1, j + 1, 7);
   return (a * (1 - sx) + b * sx) * (1 - sz) + (c * (1 - sx) + d * sx) * sz;
 }
-function bladeTexture() {
-  const S2 = 64, c = document.createElement("canvas");
-  c.width = c.height = S2;
-  const x = c.getContext("2d");
-  let s = 11;
+var GN = 64;
+/* by graphics level: how far it reaches (m), blades a square metre, how many bends each has */
+var GRASS_LV = [[22, 96, 2], [18, 84, 2], [15, 60, 1], [12, 48, 1], [9, 36, 1], [0, 0, 1]];
+function bladePatch(R5, n, seg) {
+  const P = [], B2 = [], I = [], cells = [];
+  let s = 4711;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 26; i++) {
-    const bx2 = 5 + r() * (S2 - 10), h = S2 * (0.45 + r() * 0.55), lean = (r() - 0.5) * 17, w2 = 1.6 + r() * 2;
-    const g = x.createLinearGradient(0, S2, 0, S2 - h);
-    g.addColorStop(0, "#2c4a1c");
-    g.addColorStop(0.55, r() < 0.3 ? "#8aa848" : "#5f8a35");
-    g.addColorStop(1, r() < 0.35 ? "#d4d48a" : "#a7c46a");
-    x.fillStyle = g;
-    x.beginPath();
-    x.moveTo(bx2 - w2, S2);
-    x.quadraticCurveTo(bx2 + lean * 0.4, S2 - h * 0.5, bx2 + lean, S2 - h);
-    x.quadraticCurveTo(bx2 + lean * 0.4 + w2 * 0.5, S2 - h * 0.5, bx2 + w2, S2);
-    x.fill();
+  for (let i = 0; i < n; i++) {
+    /* tufts: blades lean out from a few roots, with loose ones between */
+    const t2 = i % 6, bx2 = (i - t2) / 6 * 0.7549 % 1, bz = (i - t2) / 6 * 0.5698 % 1, x = t2 < 5 ? bx2 + (r() - 0.5) * 0.17 : r(), z = t2 < 5 ? bz + (r() - 0.5) * 0.17 : r(), q = (i + r()) / n, o = P.length / 3;
+    const a = r() * 6.283, v = r(), row = (side, up) => {
+      P.push(side, up, a);
+      B2.push(x, z, q, v);
+    };
+    row(-1, 0);
+    row(1, 0);
+    if (seg > 1) {
+      row(-0.72, 0.5);
+      row(0.72, 0.5);
+      row(0, 1);
+      I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3, o + 2, o + 3, o + 4);
+    } else {
+      row(0, 1);
+      I.push(o, o + 1, o + 2);
+    }
   }
-  const t2 = new THREE63.CanvasTexture(c);
-  t2.colorSpace = THREE63.SRGBColorSpace;
-  t2.generateMipmaps = true;
-  return t2;
-}
-function tuftGeometry() {
-  const pos = [], uv = [], sway = [], nrm = [], idx = [], W3 = 0.75, H3 = 0.62;
-  for (let k = 0; k < 2; k++) {
-    const a = k * Math.PI / 2 + 0.4, cx = Math.cos(a) * W3, cz = Math.sin(a) * W3, b = pos.length / 3;
-    pos.push(-cx, 0, -cz, cx, 0, cz, cx, H3, cz, -cx, H3, -cz);
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-    sway.push(0, 0, 1, 1);
-    for (let q = 0; q < 4; q++) nrm.push(0, 1, 0);
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-  const g = new THREE63.BufferGeometry();
-  g.setAttribute("position", new THREE63.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE63.Float32BufferAttribute(uv, 2));
-  g.setAttribute("normal", new THREE63.Float32BufferAttribute(nrm, 3));
-  g.setAttribute("sway", new THREE63.Float32BufferAttribute(sway, 1));
-  g.setIndex(idx);
+  const c = Math.ceil(R5);
+  for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) if (Math.hypot(i, j) <= R5 + 0.5) cells.push([i, j]);
+  const g = new THREE63.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE63.Float32BufferAttribute(P, 3));
+  g.setAttribute("aB", new THREE63.Float32BufferAttribute(B2, 4));
+  g.setAttribute("aC", new THREE63.InstancedBufferAttribute(new Float32Array(cells.flat()), 2));
+  g.setIndex(I);
+  g.instanceCount = cells.length;
   return g;
 }
-var CS2, GrassField;
+var GRASS_DECL = `#include <common>
+attribute vec4 aB; attribute vec2 aC; uniform highp sampler2D uGA, uGB; uniform sampler2D uGM; uniform vec4 uGC, uGP; uniform vec3 uGT; uniform vec4 uGS; varying vec3 vGc;`;
+/* uGC: middle x, z, reach, size. uGP: whoever's treading on it x, y, z, how wide. uGT: time, wind, unused. uGS: snow, dormant, autumn, plain */
+var GRASS_POS = `vec2 gc = floor(uGC.xy) + aC, gw = (mod(gc, 64.0) + 0.5) / 64.0; vec4 gA = texture2D(uGA, gw), gB = texture2D(uGB, gw);
+  float gh = fract(sin(dot(mod(gc, 512.0), vec2(12.9898, 78.233))) * 43758.5453);
+  vec2 gf = fract(aB.xy + vec2(gh, fract(gh * 57.0))); vec3 gp = vec3(gc.x + gf.x, gA.x + dot(gA.yz, gf - 0.5) - 0.02, gc.y + gf.y);
+  float gd = distance(gp.xz, cameraPosition.xz), gr = distance(gp.xz, uGC.xy) / uGC.z;
+  // the same patches of long and short, green and dry, as the ground under it
+  vec4 gm = texture2D(uGM, gp.xz / 61.0); float gl = smoothstep(0.3, 0.72, texture2D(uGM, gp.xz / 310.0).r * 0.7 + gm.r * 0.3);
+  float gH = (0.13 + 0.2 * gm.g + 0.17 * aB.w) * (0.75 + 0.5 * gl) * smoothstep(0.0, 0.16, gA.w - aB.z) * (1.0 - smoothstep(0.62, 1.0, gr)) * uGC.w * clamp(1.0 - uGS.x * 2.4, 0.0, 1.0);
+  float gt = position.y, ga = position.z + gh * 6.283; vec2 gs = vec2(cos(ga), sin(ga));
+  // wind: gusts crossing the field, and each blade's own shiver
+  float gu = sin(gp.x * 0.11 + gp.z * 0.07 - uGT.x * 1.1) * 0.5 + 0.5; gu = uGT.y * (0.25 + gu * gu) + sin(uGT.x * 3.1 + gh * 40.0 + gp.x * 1.7) * 0.07 * uGT.y;
+  vec2 gb = vec2(-gs.y, gs.x) * (0.25 + 0.4 * aB.w) + vec2(0.94, 0.34) * gu * 0.8;
+  // trodden down round your feet, or under the wheels
+  vec2 gq = gp.xz - uGP.xz; float gk = (1.0 - smoothstep(uGP.w * 0.35, uGP.w, length(gq))) * step(abs(gp.y - uGP.y), 1.5); gb += normalize(gq + 1e-3) * gk * 1.7; gH *= 1.0 - gk * 0.45;
+  float gW = (0.012 + 0.009 * aB.w) * (1.0 + gd * 0.12) * step(0.004, gH) * (1.0 - 0.45 * clamp(uGS.x * 2.4, 0.0, 1.0));`;
+var GRASS_COL = `vec3 gcol = gB.rgb * mix(mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), gl), vec3(mix(0.93, 1.05, gl)), uGS.w) * (0.88 + 0.22 * gm.g);
+  gcol = mix(gcol, vec3(dot(gcol, vec3(0.3, 0.59, 0.11))) * vec3(1.42, 1.12, 0.6), clamp(uGS.y * 0.95 + uGS.z * 0.2 + step(0.93, aB.w) * 0.3, 0.0, 0.9));
+  // dark at the root, light at the tip, and closer to the ground's own colour the further off it is
+  vGc = gcol * mix(mix(0.6, 1.22, gt) * (0.86 + 0.28 * fract(aB.w * 7.0)), 1.0 + 0.12 * gt, smoothstep(0.35, 0.95, gr));`;
+var GrassField;
 var init_grass = __esm({
   "js/grass.js"() {
     init_season();
-    CS2 = 2.5;
     GrassField = class {
       constructor(scene2, world2) {
         this.world = world2;
-        this.cells = /* @__PURE__ */ new Map();
-        this.cx = 1e9;
-        this.cz = 1e9;
-        this.dirty = true;
-        this.t = 0;
-        this.since = 0;
-        this.c = new THREE63.Color();
-        this.uTime = { value: 0 };
-        this.setQuality("high");
-        const m = new THREE63.MeshLambertMaterial({ map: bladeTexture(), alphaTest: 0.42, side: THREE63.DoubleSide });
-        if (false) m.onBeforeCompile = (sh) => {
-          sh.uniforms.uTime = this.uTime;
-          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float sway; uniform float uTime;").replace("#include <begin_vertex>", `#include <begin_vertex>
-  { vec4 ip = instanceMatrix[3]; float w = sin(uTime * 1.9 + ip.x * 0.31 + ip.z * 0.23) + 0.5 * sin(uTime * 3.7 + ip.x * 0.7); transformed.x += w * 0.09 * sway; transformed.z += cos(uTime * 1.4 + ip.z * 0.27) * 0.06 * sway; }`);
+        this.A = new Float32Array(GN * GN * 4);
+        this.B = new Float32Array(GN * GN * 4).fill(1);
+        this.key = new Int32Array(GN * GN * 2).fill(1 << 30);
+        const dt = (d) => {
+          const t2 = new THREE63.DataTexture(d, GN, GN, THREE63.RGBAFormat, THREE63.FloatType);
+          t2.wrapS = t2.wrapT = THREE63.RepeatWrapping;
+          t2.minFilter = t2.magFilter = THREE63.NearestFilter;
+          t2.needsUpdate = true;
+          return t2;
         };
-        m.customProgramCacheKey = () => "overpass-grass-v2";
-        this.mesh = new THREE63.InstancedMesh(tuftGeometry(), m, 1600);
-        this.mesh.count = 0;
+        this.tA = dt(this.A);
+        this.tB = dt(this.B);
+        /* squares nearest first, so what's at your feet comes in first */
+        this.order = [];
+        for (let i = -GN / 2; i < GN / 2; i++) for (let j = -GN / 2; j < GN / 2; j++) this.order.push([i, j]);
+        this.order.sort((a, b) => a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]);
+        this.at = 0;
+        this.redo = 0;
+        this.tint = /* @__PURE__ */ new Map();
+        this.c = new THREE63.Color();
+        this.fx = 0;
+        this.fz = 0;
+        this.size = 0;
+        this.lv = 2;
+        this.plain = 0;
+        const v4 = () => ({ value: new THREE63.Vector4() });
+        this.U = { uGA: { value: this.tA }, uGB: { value: this.tB }, uGM: { value: macroTexture() }, uGC: v4(), uGP: v4(), uGT: { value: new THREE63.Vector3() }, uGS: v4() };
+        const m = new THREE63.MeshLambertMaterial({ side: THREE63.DoubleSide });
+        m.onBeforeCompile = (sh) => {
+          Object.assign(sh.uniforms, this.U);
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", GRASS_DECL).replace("#include <beginnormal_vertex>", GRASS_POS + "\nvec3 objectNormal = normalize(vec3(-gA.y + gb.x * 0.25, 1.0, -gA.z + gb.y * 0.25));").replace("#include <begin_vertex>", `vec3 transformed = gp + vec3(gs.x * position.x * gW + gb.x * gH * gt * gt, gH * gt * (1.0 - 0.18 * dot(gb, gb) * gt), gs.y * position.x * gW + gb.y * gH * gt * gt);
+` + GRASS_COL);
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGc;").replace("#include <color_fragment>", "diffuseColor.rgb *= vGc;").replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
+        };
+        m.customProgramCacheKey = () => "overpass-grass-v3";
+        this.mesh = new THREE63.Mesh(new THREE63.BufferGeometry(), m);
         this.mesh.frustumCulled = false;
-        this.mesh.receiveShadow = false;
-        this.mesh.instanceMatrix.setUsage(THREE63.DynamicDrawUsage);
-        this.mesh.setColorAt(0, this.c.setRGB(1, 1, 1));
+        this.mesh.receiveShadow = true;
+        this.mesh.visible = false;
         scene2.add(this.mesh);
+        /* what the ground's grass picture comes to on average: the blades are tinted to match */
+        this.avg = [0.8, 0.8, 0.76];
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = cv.height = 1;
+          const x = cv.getContext("2d");
+          x.imageSmoothingQuality = "high";
+          x.drawImage(grassTexture().image, 0, 0, 1, 1);
+          const d = x.getImageData(0, 0, 1, 1).data, l = (v) => Math.pow(v / 255, 2.2);
+          this.avg = [l(d[0]), l(d[1]), l(d[2])];
+        } catch {
+        }
       }
       setQuality(q) {
-        this.R = q === "low" ? 34 : 55;
-        this.max = q === "low" ? 550 : 1600;
-        this.dirty = true;
+        this.level(q === "low" ? 3 : 1);
+      }
+      level(n) {
+        n = Math.max(0, Math.min(GRASS_LV.length - 1, n | 0));
+        if (n === this.lv && this.geo) return;
+        this.lv = n;
+        const [R5, k, seg] = GRASS_LV[n];
+        if (this.geo) this.geo.dispose();
+        this.geo = R5 ? this.mesh.geometry = bladePatch(R5, k, seg) : null;
+        this.R = R5;
       }
       clear() {
-        this.cells.clear();
-        this.mesh.count = 0;
-        this.dirty = true;
+        this.key.fill(1 << 30);
+        this.tint.clear();
+        this.at = 0;
       }
-      cell(ci, cj) {
-        const k = ci + "," + cj;
-        let e = this.cells.get(k);
-        if (e !== void 0) return e;
-        e = 0;
-        const w2 = this.world, x = (ci + hash25(ci, cj, 1)) * CS2, z = (cj + hash25(ci, cj, 2)) * CS2;
-        const patch = vnoise5(x / 32, z / 32) * 0.75 + vnoise5(x / 9, z / 9) * 0.25, p = Math.max(0, Math.min(1, (patch - 0.52) / 0.22)) * 0.5 + 0.01;
-        if (hash25(ci, cj, 3) < p && !w2.water.inside(x, z) && !w2.onRoad(x, z, 1.8) && !(w2.onLot && w2.onLot(x, z)) && !w2.collide(x, z, 0.6) && !(w2.interiorAt && w2.interiorAt(x, z, -0.8))) {
-          w2.colorAt(x, z, this.c);
-          const c = this.c;
-          const y = w2.heightAt(x, z), sl = Math.abs(w2.heightAt(x + 1.5, z) - y) + Math.abs(w2.heightAt(x, z + 1.5) - y);
-          if (c.g > c.r * 1.03 && c.g > c.b * 1.12 && sl < 1.2) e = { x, y: y - 0.05, z, s: 0.7 + hash25(ci, cj, 4) * 0.8, ry: hash25(ci, cj, 5) * 6.28, t: 0.82 + hash25(ci, cj, 6) * 0.3, h: hash25(ci, cj, 8) };
+      colour(x, z) {
+        const i = Math.floor(x / 5), j = Math.floor(z / 5), k = i + "," + j;
+        let e = this.tint.get(k);
+        if (!e) {
+          const w2 = this.world, c = this.c;
+          w2.colorSoft ? w2.colorSoft((i + 0.5) * 5, (j + 0.5) * 5, c) : w2.colorAt(x, z, c);
+          e = [c.r, c.g, c.b];
+          if (this.tint.size > 3e3) this.tint.clear();
+          this.tint.set(k, e);
         }
-        this.cells.set(k, e);
-        this.fresh++;
         return e;
       }
-      update(dt, px, pz, on) {
-        this.uTime.value = (this.uTime.value + dt) % 1e3;
-        if (!on) {
-          this.mesh.visible = false;
+      /* one square metre: how high, which way it slopes, its colour, and how thick the grass is */
+      cell(ci, cj) {
+        const w2 = this.world, o = ((cj % GN + GN) % GN * GN + (ci % GN + GN) % GN) * 4, x = ci + 0.5, z = cj + 0.5, A = this.A, B2 = this.B;
+        this.key[o / 2] = ci;
+        this.key[o / 2 + 1] = cj;
+        A[o + 3] = 0;
+        if (w2.water.inside(x, z) || w2.onRoad(x, z, 0.4) || w2.onLot && w2.onLot(x, z) || w2.nearTrack && w2.nearTrack(x, z, 0.8) || w2.collide(x, z, 0.45) || w2.interiorAt && w2.interiorAt(x, z, -0.6)) return;
+        const c = this.colour(x, z);
+        if (!w2.green && !(c[1] > c[0] * 1.03 && c[1] > c[2] * 1.12)) return;
+        const y = w2.heightAt(x, z), gx = w2.heightAt(x + 0.5, z) - w2.heightAt(x - 0.5, z), gz = w2.heightAt(x, z + 0.5) - w2.heightAt(x, z - 0.5);
+        /* too steep: that's rock */
+        if (!(gx * gx + gz * gz < 0.22)) return;
+        A[o] = y;
+        A[o + 1] = gx;
+        A[o + 2] = gz;
+        const p = vnoise5(x / 17, z / 17) * 0.65 + vnoise5(x / 4.3, z / 4.3) * 0.35;
+        A[o + 3] = Math.max(0.3, Math.min(1.16, (p - 0.12) * 2.1)) * (w2.onRoad(x, z, 1.5) ? 0.4 : 1);
+        B2[o] = c[0] * this.avg[0];
+        B2[o + 1] = c[1] * this.avg[1];
+        B2[o + 2] = c[2] * this.avg[2];
+      }
+      /* px, pz: you. o: { y, speed, yaw's fx/fz (which way you're looking), wide (what's flattening it), wind, cam } */
+      update(dt, px, pz, on, o = {}) {
+        const m = this.mesh, U3 = this.U;
+        if (this.lv && !this.geo && GRASS_LV[this.lv][0] || !this.geo && !this.lv) {
+          const n = this.lv;
+          this.lv = -1;
+          this.level(n);
+        }
+        /* going fast it's only a blur, and high up it's too small to see */
+        const want = on && this.geo && (o.speed || 0) < 24 && !(o.high > 25) && SEASON.uSnow.value < 0.4 ? 1 : 0;
+        this.size += Math.max(-dt * 2.5, Math.min(dt * 1.5, want - this.size));
+        if (!want && this.size <= 0.02) {
+          m.visible = false;
+          this.size = 0;
           return;
         }
-        this.mesh.visible = true;
-        this.since += dt;
-        if (this.cells.size > 8e4) this.cells.clear();
-        if (this.world.interiorVer !== this._iv) {
-          this._iv = this.world.interiorVer;
-          this.clear();
+        m.visible = true;
+        const w2 = this.world;
+        if (w2.interiorVer !== this._iv) {
+          this._iv = w2.interiorVer;
+          this.at = 0;
+          this.key.fill(1 << 30);
         }
-        const sn = SEASON.uSnow.value, dor = Math.min(0.8, SEASON.uDormant.value * 0.75 + SEASON.uAutumn.value * 0.15), sk = Math.round(sn * 25) + "," + Math.round(dor * 25);
-        if (sk !== this.seasonKey) {
-          this.seasonKey = sk;
-          this.dirty = true;
+        /* more of it in front of you than behind */
+        const k = Math.min(1, dt * 3), lead = this.R * 0.5;
+        if (Math.hypot(px - (this.px ?? 1e9), pz - this.pz) > 40) {
+          this.fx = 0;
+          this.fz = 0;
         }
-        const moved = Math.hypot(px - this.cx, pz - this.cz) > 5;
-        if (!(moved || this.dirty) || this.since < 0.25) return;
-        this.since = 0;
-        this.dirty = false;
-        this.fresh = 0;
-        const R5 = this.R, cr = Math.ceil(R5 / CS2), ci0 = Math.floor(px / CS2), cj0 = Math.floor(pz / CS2), M2 = new THREE63.Matrix4(), q = new THREE63.Quaternion(), P = new THREE63.Vector3(), S2 = new THREE63.Vector3(), Y2 = new THREE63.Vector3(0, 1, 0), col3 = this.c;
-        let n = 0, budget = 500;
-        for (let r = 0; r <= cr && n < this.max; r++) for (let di = -r; di <= r && n < this.max; di++) for (let dj = -r; dj <= r && n < this.max; dj++) {
-          if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-          const ci = ci0 + di, cj = cj0 + dj, k = ci + "," + cj;
-          let e = this.cells.get(k);
-          if (e === void 0) {
-            if (budget-- <= 0) {
-              this.dirty = true;
-              continue;
-            }
-            e = this.cell(ci, cj);
+        this.px = px;
+        this.pz = pz;
+        this.fx += ((o.fx || 0) * lead - this.fx) * k;
+        this.fz += ((o.fz || 0) * lead - this.fz) * k;
+        const mx = px + this.fx, mz = pz + this.fz, ci = Math.floor(mx), cj = Math.floor(mz), K3 = this.key, O2 = this.order;
+        if (ci !== this.ci || cj !== this.cj) {
+          this.ci = ci;
+          this.cj = cj;
+          this.at = 0;
+        }
+        const far = (this.R + 2) ** 2, t0 = performance.now();
+        let did = 0;
+        for (; this.at < O2.length; this.at++) {
+          const [i, j] = O2[this.at], a = ci + i, b = cj + j;
+          if (i * i + j * j > far) {
+            this.at = O2.length;
+            break;
           }
-          if (!e) continue;
-          if (sn > 0.04 && e.h < sn * 1.25) continue;
-          const d = Math.hypot(e.x - px, e.z - pz);
-          if (d > R5) continue;
-          const fade = Math.min(1, (R5 - d) / (R5 * 0.25));
-          P.set(e.x, e.y, e.z);
-          q.setFromAxisAngle(Y2, e.ry);
-          S2.setScalar(e.s * fade);
-          M2.compose(P, q, S2);
-          this.mesh.setMatrixAt(n, M2);
-          col3.setRGB(e.t * (1 + 0.55 * dor), e.t * (1 + 0.12 * dor), e.t * 0.95 * (1 - 0.35 * dor));
-          this.mesh.setColorAt(n, col3);
-          n++;
+          const q = ((b % GN + GN) % GN * GN + (a % GN + GN) % GN) * 2;
+          if (K3[q] === a && K3[q + 1] === b) continue;
+          if (did && (did & 7) === 0 && performance.now() - t0 > 1.2) break;
+          this.cell(a, b);
+          did++;
         }
-        this.mesh.count = n;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-        if (!this.dirty) {
-          this.cx = px;
-          this.cz = pz;
+        /* nothing new: look again at a few, in case a road or a house has loaded since */
+        if (!did) for (let n = 0; n < 5; n++) {
+          this.redo = (this.redo + 1) % O2.length;
+          const [i, j] = O2[this.redo];
+          if (i * i + j * j > far) {
+            this.redo = 0;
+            break;
+          }
+          this.cell(ci + i, cj + j);
+          did = 1;
         }
+        if (did) this.tA.needsUpdate = this.tB.needsUpdate = true;
+        U3.uGC.value.set(mx, mz, this.R, this.size);
+        U3.uGP.value.set(px, o.y || 0, pz, o.wide || 0.75);
+        U3.uGT.value.x = (U3.uGT.value.x + dt * (0.8 + (o.wind || 0) * 0.8)) % 6283.185;
+        U3.uGT.value.y = 0.3 + 0.5 * (o.wind || 0);
+        U3.uGS.value.set(SEASON.uSnow.value, SEASON.uDormant.value, SEASON.uAutumn.value, this.plain);
       }
     };
   }
@@ -43867,11 +44042,13 @@ function syncCarLights(mesh, cfg) {
 }
 
 // js/flycloud.js
+/* the low clouds you can fly through. From any distance a cloud is one card with its picture on it, lit from where the sun is; only when
+   you're nearly in it does it come apart into a handful of soft puffs */
 import * as THREE18 from "three";
 var ALT = 305;
 var CELL = 420;
 var RANGE = 2600;
-var MAXP = 1400;
+var MAXP = 320;
 var WIND = [0.94, 0.34];
 var WSPEED = 5;
 function hash22(i, j, s) {
@@ -43885,62 +44062,97 @@ function vnoise2(x, y, s) {
   const a = hash22(xi, yi, s), b = hash22(xi + 1, yi, s), c = hash22(xi, yi + 1, s), d = hash22(xi + 1, yi + 1, s);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-function fbm(x, y, s) {
-  let v = 0, a = 0.5, f = 1, n = 0;
-  for (let o = 0; o < 5; o++) {
-    v += a * vnoise2(x * f, y * f, s + o * 13);
-    n += a;
-    a *= 0.5;
-    f *= 2.1;
-  }
-  return v / n;
+/* eight pictures, each a lump of real cloud looked at from one side: four from beside, two from below, two loose puffs. Drawn once by the
+   graphics chip, one a frame. r: lit from above, g: lit from the right, b: lit from the left, a: how solid */
+var PUFF_FS = CLOUD_N3 + `uniform vec4 uL[14]; uniform float uK3; varying vec2 vQ;
+float den(vec3 p) {
+  float d = 0.0;
+  for (int i = 0; i < 14; i++) { vec4 b = uL[i]; if (b.w > 0.0) { vec3 q = (p - b.xyz) / b.w; float k = 1.0 - dot(q, q); if (k > 0.0) d = max(d, k) + min(d, k) * 0.35; } }
+  if (d <= 0.0) return 0.0;
+  vec3 w = p + uK3 * 3.7;
+  float e = n3(vec3(w.x * 0.2, w.y * 1.6 , w.z * 0.2), 0.0) * 0.42 + n3(vec3(w.x * 0.52, w.y * 4.2, w.z * 0.52), 0.0) * 0.34 + n3(vec3(w.x * 1.2, w.y * 9.0, w.z * 1.2), 0.0) * 0.24;
+  d = d * 1.9 - (1.0 - e) * 2.3 + 0.38;
+  if (uK3 < 3.5) d *= smoothstep(-0.52, -0.36, p.y + (e - 0.5) * 0.16);   // flat underneath
+  return clamp(d, 0.0, 1.0);
 }
-function puffTexture() {
-  const N = 128, c = document.createElement("canvas");
-  c.width = c.height = N;
-  const x = c.getContext("2d"), img = x.createImageData(N, N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const u = i / N - 0.5, v = j / N - 0.5, r = Math.hypot(u, v) * 2, n = fbm(i / N * 5, j / N * 5, 7);
-    const d = (1 - r) * 1.25 + (n - 0.5) * 0.9, a = Math.max(0, Math.min(1, (d - 0.12) / 0.5));
-    const lit = 0.78 + 0.22 * (0.5 - v) + (n - 0.5) * 0.2, k = (j * N + i) * 4;
-    img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, 255 * lit));
-    img.data[k + 3] = 255 * a * a * (3 - 2 * a);
+float sh(vec3 p, vec3 L) { return den(p + L * 0.1) * 0.13 + den(p + L * 0.27) * 0.2 + den(p + L * 0.55) * 0.3; }
+void main() {
+  vec2 q = vec2(fract((vQ.x * 0.5 + 0.5) * 4.0), fract((vQ.y * 0.5 + 0.5) * 2.0)) * 2.0 - 1.0; float T = 1.0; vec3 c = vec3(0.0);
+  bool below = uK3 > 3.5 && uK3 < 5.5;
+  for (int i = 0; i < 44; i++) {
+    float z = 1.0 - (float(i) + 0.5) / 22.0; vec3 p = below ? vec3(q.x, -z * 0.8, q.y) : vec3(q, z);
+    float d = den(p); if (d <= 0.0) continue;
+    float a = 1.0 - exp(-d * 1.1);
+    vec3 s = exp(-5.5 * vec3(sh(p, vec3(0.1, 0.98, 0.15)), sh(p, vec3(0.93, 0.3, 0.2)), sh(p, vec3(-0.93, 0.3, 0.2)))) * 0.9 + 0.14 * smoothstep(-0.6, 0.6, p.y);
+    c += T * a * s; T *= 1.0 - a; if (T < 0.01) break;
   }
-  x.putImageData(img, 0, 0);
-  const t2 = new THREE18.CanvasTexture(c);
-  t2.colorSpace = THREE18.SRGBColorSpace;
-  return t2;
+  vec2 m = 1.0 - smoothstep(0.86, 0.97, abs(q));
+  gl_FragColor = vec4(c / max(1.0 - T, 0.001), (1.0 - T) * m.x * m.y);
+}`;
+function puffShape(k) {
+  const L = [];
+  let sd = k * 977 + 31;
+  const r = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  r();
+  for (let i = 0; i < 14; i++) {
+    const v = new THREE18.Vector4(0, 0, 0, 0);
+    if (k < 4) {
+      if (i < 8) {
+        const u = (i / 7 - 0.5) * 1.24, e = 1 - Math.abs(u) / 0.8;
+        v.set(u + (r() - 0.5) * 0.1, -0.36 + e * 0.12 + r() * 0.06, (r() - 0.5) * 0.5, 0.2 + e * 0.17 + r() * 0.06);
+      } else v.set((r() - 0.5) * 0.8, -0.08 + r() * 0.36, (r() - 0.5) * 0.5, 0.2 + r() * 0.16);
+    } else if (k < 6) {
+      const a = i * 2.4 + r(), d = Math.sqrt(i / 14) * 0.56;
+      v.set(Math.cos(a) * d * 1.1, (r() - 0.3) * 0.3, Math.sin(a) * d * 0.8, 0.24 + r() * 0.12);
+    } else if (i < 5) v.set((r() - 0.5) * 0.6, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5, 0.42 + r() * 0.14);
+    L.push(v);
+  }
+  return L;
 }
 var VS = `
 attribute vec4 aPuff;   // xyz centre (world), w size
-attribute vec2 aInfo;   // x = opacity, y = rotation
-uniform float uNear;
-varying vec2 vUv; varying float vA; varying float vH;
+attribute vec3 aInfo;   // x = opacity, y = rotation, z = which picture (8+: a whole cloud, mirrored if .5)
+uniform float uNear, uFar; uniform vec3 uSunV;
+varying vec2 vUv, vUv2; varying float vA, vMix, vH; varying vec4 vL;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
-  vUv = uv;
+  float pic = floor(aInfo.z), whole = step(8.0, pic); pic -= whole * 8.0;
+  vec2 u = uv; if (fract(aInfo.z) > 0.25) u.x = 1.0 - u.x;
   vec4 c = viewMatrix * vec4(aPuff.xyz, 1.0);
   float cs = cos(aInfo.y), sn = sin(aInfo.y); vec2 p = position.xy * aPuff.w; p = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs);
-  c.xy += p;
   float d = length(c.xyz);
-  // soft near-fade: the puff dissolves as you reach it, so flying through never shows a flat card
-  vA = aInfo.x * smoothstep(aPuff.w * 0.15, aPuff.w * 0.9 + uNear, d);
-  vH = position.y; // -0.5 bottom .. 0.5 top
-  gl_Position = projectionMatrix * c;
+  vMix = 0.0;
+  if (whole > 0.5) {
+    // keep a cloud level, whichever way the camera's tipped; from underneath it's a different picture. No wider than it needs to be
+    vec3 t = normalize(aPuff.xyz - cameraPosition), rt = normalize(vec3(-t.z, 0.0, t.x) + vec3(1e-4, 0.0, 0.0)), uw = cross(rt, t);
+    vMix = smoothstep(0.45, 0.8, abs(t.y)); float k = mix(0.64, 0.86, vMix);
+    u.y = 0.5 + (u.y - 0.5) * k;
+    c = viewMatrix * vec4(aPuff.xyz + rt * p.x + uw * p.y * k, 1.0);
+    vA = aInfo.x * smoothstep(270.0, 390.0, d);
+  } else {
+    c.xy += p;
+    // the puff dissolves as you reach it, so flying through never shows a flat card
+    vA = aInfo.x * smoothstep(aPuff.w * 0.15, aPuff.w * 0.9 + uNear, d) * (1.0 - smoothstep(300.0, 430.0, d));
+  }
+  u = clamp(u, 0.004, 0.996);
+  vUv = (vec2(mod(pic, 4.0), floor(pic / 4.0)) + u) / vec2(4.0, 2.0);
+  vUv2 = (vec2(mod(pic, 2.0), 1.0) + u) / vec2(4.0, 2.0);
+  // sun high: lit from above. Sun low: lit from its own side. Sun behind: dark middle, bright rim
+  float sd = clamp(abs(uSunV.x) * (1.0 - uSunV.y * 0.8), 0.0, 1.0), bk = 1.0 - 0.28 * max(0.0, -uSunV.z), rs = step(0.0, uSunV.x * (fract(aInfo.z) > 0.25 ? -1.0 : 1.0));
+  vL = vec4(1.0 - sd, sd * rs, sd * (1.0 - rs), 0.0) * 1.12 * bk; vL.w = max(0.0, -uSunV.z) * 0.3;
+  vH = smoothstep(uFar * 0.3, uFar, d) * 0.85; vA *= 1.0 - smoothstep(uFar * 0.75, uFar, d);
+  gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * c;
   #include <logdepthbuf_vertex>
 }`;
 var FS = `
-uniform sampler2D uMap; uniform vec3 uTop, uBot, uHaze; uniform float uFar;
-varying vec2 vUv; varying float vA; varying float vH;
+uniform sampler2D uMap; uniform vec3 uTop, uBot, uHaze;
+varying vec2 vUv, vUv2; varying float vA, vMix, vH; varying vec4 vL;
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
-  vec4 t = texture2D(uMap, vUv);
-  float a = t.a * vA; if (a < 0.01) discard;
-  vec3 col = mix(uBot, uTop, clamp(vH + 0.6, 0.0, 1.0)) * t.r;
-  float fd = gl_FragCoord.z / gl_FragCoord.w; col = mix(col, uHaze, smoothstep(uFar * 0.45, uFar, fd) * 0.85); a *= 1.0 - smoothstep(uFar * 0.75, uFar, fd);
-  gl_FragColor = vec4(col, a);
+  vec4 t = texture2D(uMap, vUv); if (vMix > 0.01) t = mix(t, texture2D(uMap, vUv2), vMix);
+  gl_FragColor = vec4(mix(mix(uBot, uTop, min(1.0, dot(t.rgb, vL.rgb) * 1.1 + (1.0 - t.a) * vL.w)), uHaze, vH), t.a * vA);
   #include <colorspace_fragment>
 }`;
 var FlyClouds = class {
@@ -43951,7 +44163,7 @@ var FlyClouds = class {
     geo4.setAttribute("position", q.getAttribute("position"));
     geo4.setAttribute("uv", q.getAttribute("uv"));
     this.aPuff = new THREE18.InstancedBufferAttribute(new Float32Array(MAXP * 4), 4);
-    this.aInfo = new THREE18.InstancedBufferAttribute(new Float32Array(MAXP * 2), 2);
+    this.aInfo = new THREE18.InstancedBufferAttribute(new Float32Array(MAXP * 3), 3);
     this.aPuff.setUsage(THREE18.DynamicDrawUsage);
     this.aInfo.setUsage(THREE18.DynamicDrawUsage);
     geo4.setAttribute("aPuff", this.aPuff);
@@ -43962,7 +44174,7 @@ var FlyClouds = class {
       fragmentShader: FS,
       transparent: true,
       depthWrite: false,
-      uniforms: { uMap: { value: puffTexture() }, uTop: { value: new THREE18.Color("#ffffff") }, uBot: { value: new THREE18.Color("#aab4c6") }, uHaze: { value: new THREE18.Color("#cfe3f5") }, uFar: { value: RANGE }, uNear: { value: 4 } }
+      uniforms: { uMap: { value: null }, uTop: { value: new THREE18.Color("#ffffff") }, uBot: { value: new THREE18.Color("#aab4c6") }, uHaze: { value: new THREE18.Color("#cfe3f5") }, uSunV: { value: new THREE18.Vector3(0, 1, 0) }, uFar: { value: RANGE }, uNear: { value: 4 } }
     });
     this.mesh = new THREE18.Mesh(geo4, this.mat);
     this.mesh.frustumCulled = false;
@@ -43974,21 +44186,41 @@ var FlyClouds = class {
     this.oz = 0;
     this.t = 0;
     this.inside = 0;
-    this.cover = 0.4;
     this.P = [];
     this.cache = /* @__PURE__ */ new Map();
     this._v = new THREE18.Vector3();
     this.sortT = 0;
+    this.rd = null;
+    this.art = 0;
+    this.pU = { uN: { value: cloudNoise().tex }, uL: { value: puffShape(0) }, uK3: { value: 0 } };
+    this.pM = new THREE18.ShaderMaterial({ vertexShader: CLOUD_QV, fragmentShader: PUFF_FS, uniforms: this.pU, depthTest: false, depthWrite: false, blending: THREE18.NoBlending, fog: false, toneMapped: false });
+    this.rt = new THREE18.WebGLRenderTarget(1024, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE18.LinearMipmapLinearFilter, magFilter: THREE18.LinearFilter });
+    this.mat.uniforms.uMap.value = this.rt.texture;
+  }
+  paint() {
+    const k = this.art++;
+    this.pU.uL.value = puffShape(k);
+    this.pU.uK3.value = k;
+    this.rt.scissorTest = true;
+    this.rt.scissor.set(k % 4 * 256, (k >> 2) * 256, 256, 256);
+    cloudPass(this.rd, this.pM, this.rt);
   }
   // colours follow the sky: base = the high clouds' tint (white by day, orange at sunset, dark at night), haze = horizon fog
-  setColors(base, haze) {
-    this.mat.uniforms.uTop.value.copy(base);
-    this.mat.uniforms.uBot.value.copy(base).multiplyScalar(0.72).lerp(haze, 0.15);
-    this.mat.uniforms.uHaze.value.copy(haze);
+  setColors(base, haze, sun2, camera2) {
+    const U3 = this.mat.uniforms;
+    U3.uTop.value.copy(base);
+    U3.uBot.value.copy(base).multiplyScalar(0.56).lerp(haze, 0.2);
+    U3.uHaze.value.copy(haze);
+    if (sun2 && camera2) {
+      /* which side of the picture the sun's on */
+      U3.uSunV.value.copy(sun2).normalize().transformDirection(camera2.matrixWorldInverse);
+      U3.uSunV.value.y = Math.max(0, sun2.y);
+    }
   }
   // heightAt(x, z) -> surface height (ground or water); ready(x, z) -> is the map there yet
   update(dt, camera2, heightAt, ready, overcast = 0, real = null) {
-    this.mesh.visible = this.on;
+    if (this.on && this.rd && this.art < 8) this.paint();
+    this.mesh.visible = this.on && this.art > 7 && this.P.length > 0;
     if (!this.on) {
       this.inside = 0;
       return;
@@ -44000,22 +44232,21 @@ var FlyClouds = class {
     this.mat.uniforms.uFar.value = far;
     this.sortT -= dt;
     if (this.sortT <= 0) {
-      this.sortT = 0.12;
+      this.sortT = 0.15;
       const P = this.P;
       P.length = 0;
       const ci = Math.floor((cp.x - this.ox) / CELL), cj = Math.floor((cp.z - this.oz) / CELL), n = Math.ceil(far / CELL), cover = real != null ? real < 0.02 ? -1 : Math.min(0.85, real * 0.8) : Math.min(0.85, 0.28 + overcast * 0.6);
-      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
-        const field = vnoise2(i * 0.22, j * 0.22, 5);
-        if (hash22(i, j, 41) > cover * (0.35 + 1.3 * field)) continue;
+      if (cover > 0) for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
+        if (hash22(i, j, 41) > cover * (0.35 + 1.3 * vnoise2(i * 0.22, j * 0.22, 5))) continue;
         const key2 = i + "," + j;
         let C2 = this.cache.get(key2);
         if (!C2) {
-          const bx2 = (i + 0.5 + (hash22(i, j, 42) - 0.5) * 0.7) * CELL, bz = (j + 0.5 + (hash22(i, j, 43) - 0.5) * 0.7) * CELL, k2 = 7 + (hash22(i, j, 44) * 9 | 0), sz = 0.7 + hash22(i, j, 45) * 0.8, puffs = [];
-          for (let p = 0; p < k2; p++) {
-            const a = hash22(i * 7 + p, j, 46) * 6.283, r = Math.sqrt(hash22(i, j * 7 + p, 47)) * 120 * sz;
-            puffs.push([Math.cos(a) * r, (hash22(i + p, j - p, 48) - 0.35) * 40 * sz, Math.sin(a) * r * 0.75, (60 + hash22(p, i + j, 49) * 70) * sz * (1 - r / (200 * sz) * 0.4), hash22(i - p, j + p, 50) * 6.283]);
+          const sz = 0.7 + hash22(i, j, 45) * 0.8, puffs = [];
+          for (let p = 0; p < 6; p++) {
+            const a = p * 1.05 + hash22(i * 7 + p, j, 46), r = p ? (42 + hash22(i, j * 7 + p, 47) * 34) * sz : 0;
+            puffs.push([Math.cos(a) * r, (hash22(i + p, j - p, 48) - 0.3) * 34 * sz, Math.sin(a) * r * 0.75, (95 + hash22(p, i + j, 49) * 34) * sz * (p ? 0.85 : 1.15), (hash22(i - p, j + p, 50) - 0.5) * 1.6]);
           }
-          C2 = { bx: bx2, bz, puffs, y: null };
+          C2 = { bx: (i + 0.5 + (hash22(i, j, 42) - 0.5) * 0.7) * CELL, bz: (j + 0.5 + (hash22(i, j, 43) - 0.5) * 0.7) * CELL, sz, pic: 8 + (hash22(i, j, 51) * 4 | 0) + (hash22(i, j, 52) > 0.5 ? 0.5 : 0), puffs, y: null };
           this.cache.set(key2, C2);
         }
         const wx = C2.bx + this.ox, wz = C2.bz + this.oz;
@@ -44025,12 +44256,13 @@ var FlyClouds = class {
             C2.yT = this.t;
           } else if (C2.y == null) continue;
         }
-        const dx = wx - cp.x, dz = wz - cp.z, hd = Math.hypot(dx, dz);
-        if (hd > far + 200) continue;
-        for (const [px, py, pz, s, rot] of C2.puffs) {
+        const dx = wx - cp.x, dy = C2.y - cp.y, dz = wz - cp.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (dx * dx + dz * dz > (far + 200) ** 2) continue;
+        if (d2 > 270 * 270) P.push([wx, C2.y + 30 * C2.sz, wz, 300 * C2.sz, 0, d2, C2.pic]);
+        if (d2 < 540 * 540) C2.puffs.forEach(([px, py, pz, s, rot], k2) => {
           const x = wx + px, y = C2.y + py, z = wz + pz;
-          P.push([x, y, z, s, rot, (x - cp.x) ** 2 + (y - cp.y) ** 2 + (z - cp.z) ** 2]);
-        }
+          P.push([x, y, z, s, rot, (x - cp.x) ** 2 + (y - cp.y) ** 2 + (z - cp.z) ** 2, 6 + (k2 & 1)]);
+        });
       }
       if (this.cache.size > 1500) for (const k2 of this.cache.keys()) {
         this.cache.delete(k2);
@@ -44044,8 +44276,9 @@ var FlyClouds = class {
         A[k2 * 4 + 1] = p[1];
         A[k2 * 4 + 2] = p[2];
         A[k2 * 4 + 3] = p[3];
-        I[k2 * 2] = 0.92;
-        I[k2 * 2 + 1] = p[4];
+        I[k2 * 3] = 0.94;
+        I[k2 * 3 + 1] = p[4];
+        I[k2 * 3 + 2] = p[6];
       });
       this.geo.instanceCount = P.length;
       this.aPuff.needsUpdate = true;
@@ -44053,6 +44286,7 @@ var FlyClouds = class {
     }
     let k = 0;
     for (const p of this.P) {
+      if (p[6] >= 8) continue;
       const d = Math.sqrt((p[0] - cp.x) ** 2 + (p[1] - cp.y) ** 2 + (p[2] - cp.z) ** 2);
       if (d < p[3] * 0.62) k = Math.max(k, 1 - d / (p[3] * 0.62));
     }
@@ -45765,33 +45999,36 @@ float cauN(vec2 p, float t) { vec2 q = p + vec2(sin(t * 0.7 + p.y * 0.35), cos(t
 float caustics(vec2 p, float t) { float a = cauN(p * 0.9, t), b = cauN(p * 1.31 + 7.1, -t * 1.15); return pow(1.0 - min(a, b), 7.0); }
 varying vec3 vTW; varying vec3 vTN;`;
 var FRAG_COLOR = `{
-  vec2 wp = vTW.xz;
-  vec3 g1 = texture2D(map, wp / 14.0).rgb, g2 = texture2D(map, wp / 41.0 + 0.37).rgb;
-  vec4 mc = texture2D(uMacro, wp / 480.0), mc2 = texture2D(uMacro, wp / 110.0 + 0.5);
-  float bu = texture2D(uMacro, wp / 27.0).g;                                   // fine breakup noise
-  vec3 tint = vColor.rgb;
-  vec3 grass = mix(g1, g2, 0.4) * tint;
-  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3);
-  grass *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);           // dry yellow-green <-> deep green patches
-  grass *= 0.88 + 0.22 * mc2.g;
-  vec3 dirt = texture2D(uDirt, wp / 9.0).rgb * mix(vec3(1.0), tint * 1.35, 0.2);
-  float verge = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).r;
+  vec2 wp = vTW.xz; float gDist = distance(vTW, cameraPosition);
+  // two looks at the noise do for everything big: which patches are lush, dry, worn or snowed on
+  vec4 mc = texture2D(uMacro, wp / 310.0), mc2 = texture2D(uMacro, wp / 61.0); float bu = mc2.g;
+  vec3 tint = vColor.rgb, n = normalize(vTN);
+  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3), verge = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).r;
   float dk = clamp(verge * 1.85 - bu * 0.75 - 0.05, 0.0, 1.0);                 // ragged worn strip beside roads
-  dk = max(dk, smoothstep(0.8, 0.95, mc2.g) * 0.55 * smoothstep(0.55, 0.75, bu)); // the odd bare patch
-  vec3 col = mix(grass, dirt, dk);
-  vec3 n = normalize(vTN), an = pow(abs(n), vec3(4.0)); an /= (an.x + an.y + an.z);
-  vec3 rock = texture2D(uRock, vTW.zy / 12.0).rgb * an.x + texture2D(uRock, wp / 12.0).rgb * an.y + texture2D(uRock, vTW.xy / 12.0).rgb * an.z;
-  float slope = 1.0 - clamp(n.y, 0.0, 1.0);
-  float rk = smoothstep(0.1, 0.2, slope + (bu - 0.5) * 0.08);                   // steeper than ~27-37 degrees turns to rock
-  col = mix(col, rock * vec3(0.93, 0.91, 0.88), rk);
+  dk = max(dk, smoothstep(0.68, 0.84, mc.g) * 0.55 * smoothstep(0.5, 0.7, bu));   // the odd bare patch
+  float slope = 1.0 - clamp(n.y, 0.0, 1.0), rk = smoothstep(0.1, 0.2, slope + (bu - 0.5) * 0.08); // steeper than ~27-37 degrees turns to rock
+  // only what shows is looked up: grass (fine up close, broad far off), earth where it's worn, rock where it's steep
+  vec2 gx = dFdx(wp), gy = dFdy(wp); vec3 col = vec3(0.0);
+  if (dk < 0.995 && rk < 0.995) {
+    float f = smoothstep(45.0, 110.0, gDist); vec3 g = vec3(0.0);
+    if (f < 1.0) g += (1.0 - f) * texture2DGradEXT(map, wp / 9.0, gx / 9.0, gy / 9.0).rgb;
+    if (f > 0.0) g += f * texture2DGradEXT(map, wp.yx / 43.0 + 0.37, gx.yx / 43.0, gy.yx / 43.0).rgb;
+    // mown-in-a-breeze streaks: the light catches some of it more than the rest
+    col = g * tint * (0.88 + 0.22 * bu) * (0.93 + 0.14 * mc.g);
+    col *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);           // dry yellow-green <-> deep green patches
+  }
+  if (dk > 0.005) col = mix(col, texture2DGradEXT(uDirt, wp / 9.0, gx / 9.0, gy / 9.0).rgb * mix(vec3(1.0), tint * 1.35, 0.2), dk);
+  if (rk > 0.005) {
+    vec3 an = pow(abs(n), vec3(4.0)); float sd = an.x + an.z; bool ax = an.x > an.z; vec2 sp = ax ? vTW.zy : vTW.xy, dyv = vec2(dFdx(vTW.y), dFdy(vTW.y));
+    vec3 rock = mix(texture2DGradEXT(uRock, sp / 12.0, vec2(ax ? gx.y : gx.x, dyv.x) / 12.0, vec2(ax ? gy.y : gy.x, dyv.y) / 12.0).rgb, texture2DGradEXT(uRock, wp / 12.0, gx / 12.0, gy / 12.0).rgb, an.y / (sd + an.y));
+    col = mix(col, rock * vec3(0.93, 0.91, 0.88), rk);
+  }
   // seasons: grass goes straw-coloured while dormant (a little in autumn too), then snow lies on everything flat enough to hold it
-  float sGr = (1.0 - dk) * (1.0 - rk);
-  float sL = dot(col, vec3(0.3, 0.59, 0.11));
-  col = mix(col, vec3(sL) * vec3(1.42, 1.12, 0.6), clamp(uDormant * 0.95 + uAutumn * 0.2, 0.0, 0.9) * sGr * (0.8 + 0.2 * lush));
-  float sFlat = smoothstep(0.62, 0.9, n.y + (bu - 0.5) * 0.2);
-  float sCov = clamp(uSnow * 1.7 - (1.0 - mc2.r * 0.6 - bu * 0.4) * 0.9 * (1.0 - uSnow) - verge * 0.35, 0.0, 1.0) * sFlat;
-  vec3 snowC = mix(vec3(0.9, 0.92, 0.96), vec3(0.58, 0.56, 0.54), smoothstep(0.35, 0.9, verge) * 0.7) * (0.93 + 0.1 * bu);
-  col = mix(col, snowC, sCov);
+  if (uDormant + uAutumn > 0.004) col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.42, 1.12, 0.6), clamp(uDormant * 0.95 + uAutumn * 0.2, 0.0, 0.9) * (1.0 - dk) * (1.0 - rk) * (0.8 + 0.2 * lush));
+  if (uSnow > 0.004) {
+    float sFlat = smoothstep(0.62, 0.9, n.y + (bu - 0.5) * 0.2), sCov = clamp(uSnow * 1.7 - (1.0 - mc2.r * 0.6 - bu * 0.4) * 0.9 * (1.0 - uSnow) - verge * 0.35, 0.0, 1.0) * sFlat;
+    col = mix(col, mix(vec3(0.9, 0.92, 0.96), vec3(0.58, 0.56, 0.54), smoothstep(0.35, 0.9, verge) * 0.7) * (0.93 + 0.1 * bu), sCov);
+  }
   // the seabed: sand in the shallows, silt and weed further down, light fading and turning blue-green with depth, plus caustics
   if (vDepth > 0.05) {
     float dz = vDepth, sh = smoothstep(0.1, 1.6, dz), deepK = smoothstep(3.0, 40.0, dz);
@@ -45809,15 +46046,15 @@ var INTERIOR_DECL = "uniform vec4 uInA[24]; uniform vec4 uInB[24]; uniform int u
 var INTERIOR_CUT = `for (int ii = 0; ii < 24; ii++) { if (ii >= uInN) break; vec4 IA = uInA[ii]; vec2 dd = WPOS.xz - IA.xy; float lx = dd.x * IA.z - dd.y * IA.w, lz = dd.x * IA.w + dd.y * IA.z; if (abs(lx) < uInB[ii].x && abs(lz) < uInB[ii].y) discard; }`;
 function terrainMaterial(opts = {}) {
   const t2 = tex(), U3 = { uDirt: { value: t2.dirt }, uRock: { value: t2.rock }, uMacro: { value: t2.macro }, uVerge: { value: blank() }, uChunk: { value: new THREE21.Vector3(0, 0, 320) }, uSnow: SEASON.uSnow, uDormant: SEASON.uDormant, uAutumn: SEASON.uAutumn, uSeaT: SEA_T };
-  const m = new THREE21.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: opts.map || t2.grass });
-  const frag = opts.plain ? FRAG_COLOR.replace("grass *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);", "grass *= mix(0.93, 1.05, lush);") : FRAG_COLOR;
+  const m = new THREE21.MeshLambertMaterial({ vertexColors: true, map: opts.map || t2.grass });
+  const frag = opts.plain ? FRAG_COLOR.replace("col *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);", "col *= mix(0.93, 1.05, lush);") : FRAG_COLOR;
   m.userData.U = U3;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U3, INTERIOR);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag);
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v5" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v6" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
@@ -46721,8 +46958,9 @@ var Landscape = class {
   }
   // for grass tufts (grass.js): the same questions it asks World Drive
   grassWorld() {
-    const self = this, green = new THREE25.Color(this.kind === "palms" ? "#9cb874" : "#8fae78");
+    const self = this, green = new THREE25.Color(this.theme.tint || TINT[this.themeName()] || "#8fae78");
     return {
+      green: true,
       water: { inside: (x, z) => self.inWater(x, z) },
       onRoad: (x, z, pad3) => self.distAt(x, z) < self.inner + pad3,
       collide: (x, z) => self.taken(x, z),
@@ -81290,7 +81528,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23o";
+var GAME_VER = "2026.12.23p";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -81309,7 +81547,7 @@ var touchDevice = matchMedia("(pointer:coarse)").matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev;
 BS("1 settings & progress");
-var S = { plushAuto: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -81547,7 +81785,7 @@ function applyQuality() {
     ROOM_FAR.value = LOW_END() ? S.gfxLvl >= 4 ? 45 : 70 : S.gfxLvl >= 4 ? 70 : S.gfxLvl >= 2 ? 110 : 140;
   } catch {
   }
-  clouds.setQuality(!hi);
+  clouds.setQuality(!hi, S.gfxLvl === 0);
   if (Math.abs(pxRatio() - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(pxRatio());
   const ms = hi ? 2048 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
   renderer.shadowMap.enabled = true;
@@ -91299,7 +91537,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose points for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -92011,6 +92249,19 @@ function startMenu() {
   }
 }
 var storyGrass = null;
+/* the blades of grass: how many there's room for, which way you're looking, and what's treading on them */
+var _grDir = null;
+function grassStep(G4, dt, on) {
+  let lv = S.gfxLvl >= 0 ? S.gfxLvl : S.quality === "low" ? 3 : 1;
+  if (S.quality === "low") lv = Math.max(lv, 2);
+  if (vr.presenting) lv = Math.max(lv, 3);
+  G4.level(lv);
+  _grDir = _grDir || new THREE76.Vector3();
+  camera.getWorldDirection(_grDir);
+  const l = Math.hypot(_grDir.x, _grDir.z) || 1, me = foot || player, cy = camera.getWorldPosition(_cloudV).y, y = G4.world.heightAt(me.x, me.z);
+  if (foot && (foot.tram || foot.room)) on = false;
+  G4.update(dt, me.x, me.z, on && S.grass3d !== false, { fx: _grDir.x / l, fz: _grDir.z / l, speed: foot ? 0 : Math.abs(player.speed || 0), high: cy - y, y: Math.abs((me.y ?? y) - y) < 2 ? y : -1e4, wide: foot ? 0.7 : 1.9, wind: weather && mode === "world" ? Math.min(1, weather.cur.cloud * 0.7) : 0.2 });
+}
 function storyScene() {
   ground.visible = !(track && track.land);
   try {
@@ -119697,22 +119948,17 @@ function frame(now) {
       speedFx.hide();
     }
     try {
-      if (grass._q !== S.quality) {
-        grass._q = S.quality;
-        grass.setQuality(S.quality);
-      }
       PF.m("weather/lights/misc");
-      /* grass tufts removed: not worth the frame rate */
-      grass.update(dt, player.x, player.z, false);
+      grassStep(grass, dt, mode === "world" && !W2.spawning && !W2.dive && tileReadyAt(player.x, player.z));
     } catch (e) {
+      if (!W2.grassFail) {
+        W2.grassFail = 1;
+        console.warn("[overpass] grass:", e);
+      }
     }
     try {
       if (storyGrass) {
-        if (storyGrass._q !== S.quality) {
-          storyGrass._q = S.quality;
-          storyGrass.setQuality(S.quality);
-        }
-        storyGrass.update(dt, player.x, player.z, mode !== "world" && !!track && !!storyGrass.on);
+        grassStep(storyGrass, dt, mode !== "world" && !!track && !!storyGrass.on);
       }
       updateLava(dt);
     } catch (e) {
@@ -119936,6 +120182,8 @@ function frame(now) {
   }
   try {
     clouds.on = S.clouds;
+    clouds.rd = renderer;
+    clouds.sky = skyMat.uniforms;
     clouds.overcast = weather && mode === "world" ? weather.cur.cloud : 0;
     clouds.real = realSky();
     clouds.update(dt, camera, mode === "world" && tileReadyAt(player.x, player.z) ? world.heightAt(player.x, player.z) : 0);
@@ -119947,7 +120195,8 @@ function frame(now) {
   }
   if (flyClouds) try {
     flyClouds.on = S.clouds && S.flyClouds && mode === "world" && !W2.spawning;
-    flyClouds.setColors(clouds.base, fogBase.c);
+    flyClouds.rd = renderer;
+    flyClouds.setColors(clouds.base, fogBase.c, skyMat.uniforms.sunDir.value, camera);
     flyClouds.update(dt, camera, (x, z) => world.heightAt(x, z), (x, z) => tileReadyAt(x, z), weather && mode === "world" ? weather.cur.cloud : 0, clouds.real ? clouds.real.lo : null);
     const k = flyClouds.on ? flyClouds.inside : 0;
     if (!W2.cloudShell) {
