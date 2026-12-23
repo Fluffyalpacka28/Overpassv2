@@ -6817,6 +6817,98 @@ function beardSkin(S2, key2, full) {
   });
 }
 var OWN_RIGS = /* @__PURE__ */ new Set();
+/* ---- how people walk, jog, sprint and creep ----
+   One stride runs from ph = 0 (left heel lands) round to 2 pi; the right foot is half a stride behind. The feet are worked out first,
+   on the ground, and the hips, knees, shoulders and arms follow from them, so a planted foot stays planted and every knee bends
+   because it has to. Speeds in m/s, cr = how far down they're crouching (0.42 is all the way) */
+var _gs = (t2) => (t2 = Math.max(0, Math.min(1, t2)), t2 * t2 * (3 - 2 * t2));
+var _gK = {};
+function gaitStep(sp, cr = 0) {
+  const r = _gs((sp - 2.1) / 0.9), k = Math.min(1, cr / 0.42), a = Math.min(0.8, 0.35 + 0.175 * sp), b = Math.min(1.95, 0.3 + 0.234 * sp);
+  return (a + (b - a) * r) * (1 - k) + Math.min(0.62, 0.34 + 0.16 * sp) * k;
+}
+/* how fast the stride turns over at this speed (radians a second per m/s, so distance covered = steps taken) */
+var gaitRate = (sp, cr = 0) => Math.PI / gaitStep(Math.max(0, sp), cr);
+var gaitLean = (sp) => 0.02 + 0.02 * _gs(sp / 1.5) + 0.08 * _gs((sp - 2.1) / 0.9) + 0.1 * _gs((sp - 3.2) / 3);
+function gaitK(sp, cr) {
+  const K = _gK, r = _gs((sp - 2.1) / 0.9), q = _gs((sp - 3.2) / 3), k = Math.min(1, cr / 0.42), m = (w2, j, s, c) => (w2 + (j + (s - j) * q - w2) * r) * (1 - k) + c * k;
+  K.w = _gs(sp / 0.7);
+  K.r = r * (1 - k);
+  K.q = q * (1 - k);
+  K.k = k;
+  K.step = gaitStep(sp, cr);
+  K.D = m(0.63 - 0.03 * Math.min(sp, 2.6), 0.39, 0.24, 0.66);
+  K.S = K.D * 2 * K.step;
+  K.f = m(0.46, 0.42, 0.38, 0.5);
+  K.hs = m(0.34, 0.14, -0.06, -0.12);
+  K.to = m(0.62, 0.8, 0.95, 0.42);
+  K.ho = m(0.56, 0.45, 0.4, 0.62);
+  K.lift = m(0.04, 0.13, 0.33, 0.075);
+  K.sw = m(0.8, 1.05, 1.4, 0.35);
+  K.sk = m(0.75, 0.7, 0.66, 0.9);
+  K.tw = m(0.07, 0.11, 0.17, 0.05);
+  K.ro = m(-0.018, -0.012, -0.012, -0.03);
+  K.d0 = m(0.004, 0.022, 0.03, 0);
+  K.A = m(0.01, 0.028, 0.038, 0.008);
+  K.p0 = m(0.35, Math.PI * 0.39, Math.PI * 0.24, 0.5);
+  K.tr = m(0.62, 0.42, 0.3, 1.2);
+  return K;
+}
+/* a foot tipped by p (toes up is plus): it turns about its heel, or up on the ball of the foot. How far that moves the ankle */
+var _gP = [0, 0];
+function gaitTip(p, fk) {
+  const s = Math.sin(Math.abs(p)), c = 1 - Math.cos(p);
+  if (p > 0) _gP[0] = (-0.05 * c - 0.07 * s) * fk, _gP[1] = Math.max(0, 0.05 * s - 0.07 * c) * fk;
+  else _gP[0] = (0.13 * c + 0.07 * s) * fk, _gP[1] = Math.max(0, 0.13 * s - 0.07 * c) * fk;
+  return _gP;
+}
+/* where one foot is at u (0..1 round its own stride): ahead of the hips, off the ground, tipped, and how firmly it's planted */
+var _gF = { z: 0, y: 0, p: 0, on: 0 };
+function gaitFoot(K, u, fk) {
+  const F3 = _gF, { D, S: S2, f } = K;
+  if (u < D) {
+    const t3 = u / D, p = K.hs * (1 - _gs(t3 / 0.2)) - K.to * _gs((t3 - K.ho) / (1 - K.ho)) , T3 = gaitTip(p, fk);
+    F3.z = S2 * (f - t3) + T3[0];
+    F3.y = T3[1];
+    F3.p = p;
+    F3.on = 1;
+    return F3;
+  }
+  const t2 = (u - D) / (1 - D), a = gaitTip(-K.to, fk), z0 = S2 * (f - 1) + a[0], y0 = a[1], b = gaitTip(K.hs, fk), z1 = S2 * f + b[0], y1 = b[1], m = -S2 / D * (1 - D) * 0.45, t22 = t2 * t2, t3 = t22 * t2;
+  F3.z = (2 * t3 - 3 * t22 + 1) * z0 + (t3 - 2 * t22 + t2) * m + (3 * t22 - 2 * t3) * z1 + (t3 - t22) * m;
+  F3.y = y0 * (1 - _gs(t2 * 1.5)) + y1 * _gs((t2 - 0.6) / 0.4) + K.lift * Math.sin(Math.PI * Math.pow(t2, K.sk)) ** 1.25;
+  F3.p = t2 < 0.35 ? -K.to - (K.sw - K.to) * _gs(t2 / 0.35) : -K.sw + (K.sw + K.hs) * _gs((t2 - 0.35) / 0.58);
+  F3.on = Math.max(0, 1 - Math.min(t2, 1 - t2) / 0.3);
+  return F3;
+}
+/* where the hands go: loose and nearly straight walking, elbows bent and pumping running, out in front creeping. amp = how much
+   this person swings their arms */
+function gaitArms(out, ph, sp, cr = 0, amp = 1) {
+  const K = gaitK(sp, cr), c0 = -Math.cos(ph - 0.18);
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, c = i ? -c0 : c0;
+    /* walking: from the shoulder, a bit further forward than back, the elbow giving as it comes through */
+    const th = 0.1 + (0.24 + 0.05 * Math.min(2, sp)) * c * amp, l = 0.542 - 0.022 * Math.max(0, c) - 0.008 * Math.min(1, sp / 2);
+    let x = 0.245 - 0.035 * Math.max(0, c), y = -0.25 - l * Math.cos(th), z = -0.04 + l * Math.sin(th);
+    if (K.r > 0) {
+      /* running: upper arm drives back and forth, forearm at about a right angle, hands cheek to hip */
+      const al = -0.22 + (0.5 + 0.38 * K.q) * c * (0.85 + 0.15 * amp), be = 1.5 + (0.12 + 0.3 * K.q) * c, ry = -0.25 - 0.28 * Math.cos(al) - 0.255 * Math.cos(al + be), rz = -0.052 + 0.28 * Math.sin(al) + 0.255 * Math.sin(al + be), rx = 0.235 - 0.075 * Math.max(-0.3, c);
+      x += (rx - x) * K.r;
+      y += (ry - y) * K.r;
+      z += (rz - z) * K.r;
+    }
+    if (K.k > 0) {
+      x += (0.255 - x) * K.k;
+      y += (-0.57 + 0.03 * c * K.w - y) * K.k;
+      z += (0.27 + 0.075 * c * K.w - z) * K.k;
+    }
+    const w2 = Math.max(K.w, K.k);
+    out[i].set(s * (0.24 + (x - 0.24) * w2), -0.72 + (y + 0.72) * w2, 0.02 + (z - 0.02) * w2);
+  }
+  /* elbows stay in and behind you when you run */
+  out.tuck = K.r * K.w;
+  return out;
+}
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
   const WR = {};
@@ -7667,6 +7759,7 @@ function buildDriver(look, opts = {}) {
     L2.ft.rotation.set(Math.PI / 2 - (w2 - bend) * 0.5, 0, 0);
   }
   function walk(ph, amt) {
+    if (opts.stand) g.rotation.set(0, 0, 0);
     const run = Math.max(0, Math.min(1, (amt - 1) / 0.6));
     for (const L2 of legRig) {
       const p = ph + (L2.s > 0 ? Math.PI : 0), w2 = Math.sin(p) * 0.5 * amt + run * 0.12, bend = Math.max(0, Math.sin(p + 1.2)) * (0.8 + run * 0.9) * amt;
@@ -7704,6 +7797,58 @@ function buildDriver(look, opts = {}) {
       L2.ft.rotation.set(Math.PI / 2 - lean - (swing ? Math.sin(p) * 0.25 * a : 0), 0, 0);
     }
   }
+  /* the whole body for one moment of a stride (see gait.js). o: { lean, cr (crouch), bank (into a bend) }. Gives back how far the
+     body has risen or sunk; the caller stands the figure at standH + that, minus the crouch, tipped forward by lean */
+  const _gq = new THREE12.Quaternion(), _gh = new THREE12.Vector3(), _gt = [new THREE12.Vector3(), new THREE12.Vector3()], _gp = [0, 0];
+  function gait(ph, sp, o = {}) {
+    const cr = o.cr || 0, lean = o.lean || 0, bank = o.bank || 0, K = gaitK(Math.max(0, sp), cr), w2 = K.w, c = Math.cos(lean), sl = Math.sin(lean), Lm = 2 * L1 * HT * 0.997, tw = -K.tw * Math.cos(ph) * w2, ro = bank + K.ro * Math.sin(ph) * w2;
+    g.rotation.set(0, tw, ro);
+    _gq.setFromEuler(g.rotation);
+    /* eyes stay on where they're going while the shoulders turn under them */
+    if (head) head.rotation.set(-Math.max(0, lean - 0.04) * 0.7, -tw * 0.9, -ro * 0.8);
+    api.hx = head ? head.rotation.x : 0;
+    const u0 = ph / (Math.PI * 2), E = [], hy0 = legRig[0] ? legRig[0].hip.y * HT : 0;
+    let B = -cr + w2 * (-K.d0 - K.A * Math.cos(2 * (ph - K.p0))), sum = Math.exp(-70 * B);
+    legRig.forEach((L2, i) => {
+      const u = u0 + i * 0.5, F3 = gaitFoot(K, u - Math.floor(u), fK), T3 = _gt[i];
+      _gh.copy(L2.hip).multiplyScalar(HT).applyQuaternion(_gq);
+      const hy = _gh.y * c - _gh.z * sl, hz = _gh.y * sl + _gh.z * c;
+      T3.set(L2.hip.x * HT * (1 + (K.tr - 1) * Math.max(w2, K.k)) - Math.sin(bank) * hy0, (L2.hip.y - 2 * L1) * HT + F3.y * w2, hy0 * sl + L2.hip.z * HT * c + 0.13 * K.k + F3.z * w2);
+      _gp[i] = F3.p * w2;
+      const dx = T3.x - _gh.x, dz = T3.z - hz, cap3 = Math.sqrt(Math.max(0.01, Lm * Lm - dx * dx - dz * dz)) - hy + T3.y + (1 - F3.on) * 0.2;
+      sum += Math.exp(-70 * cap3);
+      void E;
+    });
+    /* never higher than the planted leg can reach: that's what gives a walk its rise and fall */
+    B = -Math.log(sum) / 70 + (1 - w2) * 0.008;
+    _gq.invert();
+    legRig.forEach((L2, i) => {
+      const T3 = _gt[i], y = T3.y - B, z = T3.z;
+      _ik.set(T3.x, y * c + z * sl, -y * sl + z * c).applyQuaternion(_gq).multiplyScalar(1 / HT);
+      _dr.subVectors(_ik, L2.hip);
+      let D = _dr.length();
+      const mx = 2 * L1 * 0.998;
+      if (D > mx) {
+        _dr.multiplyScalar(mx / D);
+        D = mx;
+        _ik.copy(L2.hip).add(_dr);
+      }
+      _dr.divideScalar(D || 1);
+      const h = Math.sqrt(Math.max(0, L1 * L1 - D * D / 4)), pl = Math.hypot(_dr.z, _dr.y) || 1;
+      /* knees go forward, and a touch outward when they're well bent */
+      _kn.copy(L2.hip).addScaledVector(_dr, D / 2);
+      _kn.x += L2.s * h * (0.05 + 0.16 * K.k);
+      _kn.y += _dr.z / pl * h;
+      _kn.z += -_dr.y / pl * h;
+      aim(L2.th, L2.hip, _kn);
+      aim(L2.sh, _kn, _ik);
+      const a = -_gp[i] - lean, ca = Math.cos(a), sa = Math.sin(a);
+      L2.ft.position.set(_ik.x, _ik.y + (-0.04 * ca - 0.05 * sa) * fK, _ik.z + (-0.04 * sa + 0.05 * ca) * fK);
+      L2.ft.rotation.set(Math.PI / 2 + a, 0, 0);
+    });
+    return B + cr;
+  }
+  const api = {};
   function leg(i, w2, bend) {
     const L2 = legRig[i];
     if (L2) setLeg(L2, w2, bend);
@@ -7751,6 +7896,7 @@ function buildDriver(look, opts = {}) {
       dist = Math.max(dist, 0.08);
       const a = (U3 * U3 + dist * dist - Fa * Fa) / (2 * U3 * dist), ang = Math.acos(Math.max(-1, Math.min(1, a)));
       const dir = _d2.clone().normalize(), hang = step1(-0.72, -0.94, dir.y), pole = _w.set(A.s * (0.6 - 0.42 * hang), -1 + 0.8 * hang, -0.2 - 0.8 * hang).normalize();
+      if (T3 && T3.tuck > 0) pole.lerp(_pf.set(A.s * 0.22, -0.35, -1), T3.tuck);
       pole.addScaledVector(dir, -pole.dot(dir)).normalize();
       _e4.copy(A.sh).addScaledVector(dir, Math.cos(ang) * U3).addScaledVector(pole, Math.sin(ang) * U3);
       _pf.copy(pole).multiplyScalar(-1);
@@ -8093,6 +8239,8 @@ function buildDriver(look, opts = {}) {
     arms,
     setArms,
     walk,
+    gait,
+    gaitS: api,
     leg,
     crouchLegs,
     standH,
@@ -12200,7 +12348,7 @@ var init_people = __esm({
     };
     /* 2 = fists up, 3 = winding up, 4 = reeling, 5 = the punch */
     PedestrianSystem.prototype._fightPose = function(p, dt, sp, st) {
-      p.ph += dt * (sp > 0.2 ? sp * 3.2 : 5);
+      p.ph += dt * (sp > 0.2 ? sp * gaitRate(sp) : 5);
       const bob = sp > 0.2 ? 0 : Math.abs(Math.sin(p.ph)) * 0.03;
       p.sprite.position.set(p.x, p.y + p.lift + bob, p.z);
       p.frameT += dt * (sp || 1.2) / WALK_SPEED * 5.5;
@@ -12211,7 +12359,8 @@ var init_people = __esm({
       }
       const d = p.d3;
       if (!d) return;
-      d.walk(p.ph, sp > 0.2 ? Math.min(1.65, sp / 1.9) : 0.12);
+      const fl9 = st === 4 ? -0.38 : st === 5 ? 0.16 : 0.05, bb9 = sp > 0.2 ? d.gait(p.ph, sp, { lean: fl9 }) : (d.walk(p.ph, 0.12), 0);
+      _wa.tuck = 0;
       const arm = p.foe ? p.foe.arm || 0 : (p.farm = st === 5 && p.fst !== 5 ? 1 - (p.farm || 0) : p.farm || 0);
       p.fst = st;
       _wa[0].set(-0.17, -0.24 + bob, 0.34);
@@ -12222,7 +12371,7 @@ var init_people = __esm({
       } else if (st === 3) _wa[arm].set(arm ? 0.34 : -0.34, -0.16, -0.16);
       else if (st === 5) _wa[1 - arm].set((1 - arm ? 1 : -1) * 0.05, -0.1, 0.68);
       d.setArms(_wa);
-      d.g.position.set(p.x, p.y + d.standH + bob, p.z);
+      d.g.position.set(p.x, p.y + d.standH + bob + bb9, p.z);
       d.g.rotation.set(st === 4 ? -0.38 : st === 5 ? 0.16 : 0.05, p.fyaw || 0, 0, "YXZ");
     };
     /* it's over: back to the pavement they were on, at a run if they're running from you */
@@ -12405,19 +12554,18 @@ var init_people = __esm({
     };
     PedestrianSystem.prototype._pose = function(p, dt, s, len) {
       const d = p.d3, dx = (s.x1 - s.x0) / len * p.dir, dz = (s.z1 - s.z0) / len * p.dir, yaw = Math.atan2(dx, dz), sp2 = p.speed;
-      p.ph += dt * sp2 * 3.2;
-      d.walk(p.ph, Math.min(1.65, sp2 / 1.9));
-      const a = Math.sin(p.ph), sw = Math.min(1, sp2 / 2) * 0.22;
-      _wa[0].set(-0.24, -0.72, -a * sw + 0.02);
-      _wa[1].set(0.24, -0.72, a * sw + 0.02);
+      p.ph += dt * sp2 * gaitRate(sp2);
+      const a = Math.sin(p.ph), lean = gaitLean(sp2), bob = d.gait(p.ph, sp2, { lean });
+      gaitArms(_wa, p.ph, sp2, 0, 0.6 + (p.id * 0.37 % 1) * 0.65);
       if (p.dog) _wa[1].set(0.26, -0.6, 0.2);
       if (p.panic > 0) {
+        _wa.tuck = 0;
         _wa[0].set(-0.16, -0.02 + a * 0.04, 0.02);
         _wa[1].set(0.16, -0.02 - a * 0.04, 0.02);
       }
       d.setArms(_wa);
-      d.g.position.set(p.x, p.y + d.standH + Math.abs(Math.sin(p.ph)) * 0.025, p.z);
-      d.g.rotation.set(0, yaw, 0);
+      d.g.position.set(p.x, p.y + d.standH + bob, p.z);
+      d.g.rotation.set(lean, yaw, 0, "YXZ");
       const D = p.dog;
       if (!D || !D.o) return;
       const px = s.z1 - s.z0, pz = -(s.x1 - s.x0), pl = Math.hypot(px, pz) || 1, out = Math.sign(p.side) || 1;
@@ -80716,7 +80864,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23j";
+var GAME_VER = "2026.12.23k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -82728,7 +82876,7 @@ function tramWalk(dt, mx, my, h, top) {
     R5.lz = nz;
   }
   foot.sp += (sp2 - foot.sp) * Math.min(1, dt * 8);
-  foot.ph += foot.sp * dt * 3.2;
+  foot.ph += foot.sp * dt * gaitRate(foot.sp);
   if (foot.dir != null && foot.sp > 0.3) foot.body = (foot.body ?? foot.yaw) + wrapA2(foot.dir - (foot.body ?? foot.yaw)) * Math.min(1, dt * 10);
   {
     const v = R5.tr.v || 0, a = (v - (R5.v0 ?? v)) / Math.max(1e-3, dt);
@@ -94544,7 +94692,7 @@ function carAnimStep(dt) {
     foot.crouch = A.c0 * (1 - k1);
     foot.body = LA(LA(player.yaw, player.yaw + S2.side * Math.PI / 2, k1), A.b1, k2);
     foot.sp = t3 > 0.3 && t3 < 1.1 ? 1.1 : 0;
-    foot.ph += foot.sp * dt * 3.2;
+    foot.ph += foot.sp * dt * gaitRate(foot.sp);
     if (t3 > 1 && !A.shut) {
       A.shut = true;
       shutDoor();
@@ -94606,7 +94754,7 @@ function carAnimStep(dt) {
   foot.crouch = A.c0 * _ease(t2 / 0.5);
   foot.body = LA(A.b1, player.yaw, k);
   foot.sp = t2 < 0.4 ? 0.9 : 0;
-  foot.ph += foot.sp * dt * 3.2;
+  foot.ph += foot.sp * dt * gaitRate(foot.sp);
   if (t2 >= 0.62) {
     foot.anim = null;
     foot.crouch = 0;
@@ -94807,10 +94955,11 @@ function puppetStep(dt) {
       continue;
     }
     const pose = M2.map && M2.map.k || "stand", gun = P.gun && pose === "angry";
-    P.ph += dt * P.sp * 3.2;
+    P.ph += dt * P.sp * gaitRate(P.sp);
     const R5 = standPose(d, P.ph, P.sp, 0, null, gun), t2 = performance.now() / 1e3;
     if (!gun) {
       if (pose === "panic") {
+        _wa2.tuck = 0;
         _wa2[0].set(-0.3, 0.12 + Math.sin(t2 * 14) * 0.04, 0.08);
         _wa2[1].set(0.3, 0.12 + Math.cos(t2 * 13) * 0.04, 0.08);
         d.setArms(_wa2);
@@ -94824,7 +94973,7 @@ function puppetStep(dt) {
         d.setArms(_wa2);
       }
     }
-    d.g.rotation.set(0, 0, 0);
+    d.g.rotation.set(R5 ? R5.lean : 0, 0, 0);
     d.g.position.set(0, d.standH + (R5 ? R5.bob : 0), 0);
     if (P.cue) plPose(d, P.cue);
   }
@@ -95286,7 +95435,7 @@ function footMove(dt, mx, my, h, top) {
     foot.dir = Math.atan2(dx, dz);
   }
   foot.sp += (sp2 - foot.sp) * Math.min(1, dt * 8);
-  foot.ph += foot.sp * dt * (foot.sp > 2.6 ? 2.6 : 3.2);
+  foot.ph += foot.sp * dt * gaitRate(foot.sp, foot.crouch || 0);
   if (foot.dir != null && foot.sp > 0.3) foot.body = (foot.body ?? foot.yaw) + wrapA2(foot.dir - (foot.body ?? foot.yaw)) * Math.min(1, dt * 10);
   if (foot.room) roomClamp();
   else {
@@ -101194,8 +101343,8 @@ function vrBody(d, dt) {
   const by = myWalker.vyaw, sh = d.standH || 1.64, ey = Math.min(_vbH.y, foot.y + foot.jy + sh + 0.08);
   d.g.position.set(_vbH.x - Math.sin(by) * 0.1, ey, _vbH.z - Math.cos(by) * 0.1);
   d.g.rotation.set(0, by, 0, "YXZ");
-  const P = standPose(d, foot.ph, foot.sp, foot.jy, 0, false);
-  d.g.position.y += (P.bob || 0) * 0.5;
+  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, 0, false, 0, Math.max(0, Math.min(0.6, foot.y + foot.jy + sh - ey - 0.05)), 0);
+  d.g.position.y += P.bob || 0;
   d.g.updateMatrixWorld(true);
   const T3 = [null, null];
   for (const hd of vr.hands || []) {
@@ -101274,7 +101423,15 @@ function footBody(dt) {
   const h = foot.body ?? foot.yaw;
   const fpGun = fpv && !foot.swim && !food.held && footWeapon() && !footWeapon().melee && !footWeapon().bomb;
   if (fpGun && !foot.lockT) aimPitch = Math.max(-1, Math.min(0.9, fpPitch()));
-  const P = standPose(d, foot.ph, foot.sp, foot.jy, foot.mel, footAiming() || fpGun ? footWeapon().id : false);
+  /* lean into the bends at a run */
+  {
+    let tn = wrapA2(h - (foot.bodyL ?? h)) / Math.max(1e-3, dt);
+    foot.bodyL = h;
+    tn = Math.max(-3.5, Math.min(3.5, tn)) * Math.max(0, Math.min(1, (foot.sp - 1.6) / 3)) * 0.05;
+    foot.bank = (foot.bank || 0) + (tn - (foot.bank || 0)) * Math.min(1, dt * 7);
+  }
+  const crOk = !foot.anim && !(foot.jy > 0.05) && !foot.swim && !W2.sitP && !W2.swingP ? foot.crouch || 0 : 0;
+  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, footAiming() || fpGun ? footWeapon().id : false, 0, crOk, null, fpv ? 0 : foot.bank);
   if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
     const c = Math.cos(aimPitch), sn = Math.sin(aimPitch);
@@ -101283,12 +101440,6 @@ function footBody(dt) {
       v.y = y * c + z * sn - 0.24;
       v.z = -y * sn + z * c;
     }
-    d.setArms(_wa2);
-  }
-  if (foot.sneak && !foot.mel && !footAiming() && (foot.crouch || 0) > 0.05) {
-    const k = Math.min(1, foot.crouch / 0.42), a = Math.sin(foot.ph) * 0.07 * Math.min(1, foot.sp / 1.1);
-    _wa2[0].lerp(_fk2.set(-0.26, -0.62, 0.3 - a), k);
-    _wa2[1].lerp(_fk2.set(0.26, -0.62, 0.3 + a), k);
     d.setArms(_wa2);
   }
   const FP = foodPose(d, dt);
@@ -101333,11 +101484,9 @@ function footBody(dt) {
   (foot.armsNet || (foot.armsNet = [new THREE76.Vector3(), new THREE76.Vector3()]))[0].copy(_wa2[0]);
   foot.armsNet[1].copy(_wa2[1]);
   {
-    const cr = foot.crouch || 0, sn = foot.sneak && !foot.anim, legsOk = cr > 0.02 && !foot.anim && !(foot.jy > 0.05) && d.crouchLegs;
-    const cLean = sn ? Math.min(0.55, cr * 1.3) : Math.min(0.25, cr * 0.4), bob = sn ? Math.abs(Math.sin(foot.ph)) * 0.018 * Math.min(1, foot.sp / 1.1) : P.bob, lean = (sn ? Math.min(P.lean, 0.05) : P.lean) + cLean;
-    if (legsOk) d.crouchLegs(foot.ph, foot.sp / 1.15, cr, lean, bob);
-    d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + bob - cr, foot.z);
-    d.g.rotation.set(lean, h, 0, "YXZ");
+    d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + P.bob - (foot.crouch || 0), foot.z);
+    d.g.rotation.set(P.lean, h, 0, "YXZ");
+    foot.leanNet = P.lean;
   }
   const dn = Math.max(0, foot.down || 0), lie = Math.min(1, dn / 0.5) * (foot.jy > 0.05 ? 0.8 : 1);
   if (dn > 0) {
@@ -105242,33 +105391,43 @@ function phonePose(d, k) {
 var _phv = new THREE76.Vector3();
 var _wa2 = [new THREE76.Vector3(), new THREE76.Vector3()];
 var _wa22 = [new THREE76.Vector3(), new THREE76.Vector3()];
-function standPose(d, ph, sp2, jy, mel, gun, kickIn) {
-  const run = Math.max(0, Math.min(1, (sp2 - 2.2) / 3.5)), air = jy > 0.05;
-  let lean = 0.03 + run * 0.24, bob = air ? 0 : Math.abs(Math.sin(ph)) * (0.025 + run * 0.05) - run * 0.04, kick = kickIn || 0;
-  d.walk(air ? 0.9 : ph, air ? 0.7 : Math.min(1.65, sp2 / 1.9 * (1 + run * 0.15)));
-  const sw = Math.min(1, sp2 / 2) * 0.22, a = Math.sin(ph);
-  _wa2[0].set(-0.24 + run * 0.06, -0.72 + run * (0.28 + 0.07 * a), -a * (sw + run * 0.22) + 0.02 + run * 0.12);
-  _wa2[1].set(0.24 - run * 0.06, -0.72 + run * (0.28 - 0.07 * a), a * (sw + run * 0.22) + 0.02 + run * 0.12);
+function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, bank = 0) {
+  const air = jy > 0.05, k0 = Math.min(1, cr / 0.42);
+  let lean = gaitLean(sp2) * (1 - k0) + (0.5 + 0.06 * Math.min(1, sp2)) * k0, bob = 0, kick = kickIn || 0;
+  if (gun && !mel) lean = Math.min(lean, 0.06 + 0.4 * k0);
+  if (mel) {
+    const ext = Math.sin(Math.PI * Math.min(1, Math.min(1, mel.t / mel.T) * 1.4));
+    lean = (mel.k === "jab" ? 0.08 + 0.1 * ext : mel.k === "cross" ? 0.1 + 0.14 * ext : -0.12 * ext) + 0.4 * k0;
+  }
+  if (leanSet != null) lean = leanSet;
+  gaitArms(_wa2, ph, sp2, cr);
+  if (air) {
+    /* up in the air: front knee driving up, the other leg trailing, arms up and out for balance */
+    const j = Math.min(1, jy / 0.35), f = Math.min(1, sp2 / 4), u = Math.cos(ph) >= 0 ? 0 : 1;
+    d.walk(0, 0);
+    d.leg(u, (0.5 + 0.5 * f) * j, (0.85 + 0.35 * f) * j);
+    d.leg(1 - u, (0.12 - 0.55 * f) * j, (0.45 + 0.4 * f) * j);
+    _wa2.tuck = 0;
+    _wa2[0].lerp(_fk2.set(-0.4, -0.42, 0.08 + (u ? 0.22 : -0.16) * f), j);
+    _wa2[1].lerp(_fk2.set(0.4, -0.42, 0.08 + (u ? -0.16 : 0.22) * f), j);
+  } else bob = d.gait(ph, sp2, { lean, cr, bank });
+  if (mel || gun) _wa2.tuck = 0;
   if (mel) {
     const u = Math.min(1, mel.t / mel.T), ext = Math.sin(Math.PI * Math.min(1, u * 1.4));
     const guard = (v, s) => v.set(s * 0.12, -0.3, 0.26);
     if (mel.k === "jab") {
       guard(_wa2[1], 1);
       _wa2[0].set(-0.1 + 0.04 * ext, -0.28 + 0.06 * ext, 0.24 + 0.36 * ext);
-      lean = 0.08 + 0.1 * ext;
     } else if (mel.k === "cross") {
       guard(_wa2[0], -1);
       _wa2[1].set(0.1 - 0.12 * ext, -0.27 + 0.06 * ext, 0.24 + 0.38 * ext);
-      lean = 0.1 + 0.14 * ext;
     } else {
       guard(_wa2[0], -1);
       guard(_wa2[1], 1);
       kick = ext;
-      lean = -0.12 * ext;
     }
   } else if (gun) {
     aimHands(typeof gun === "string" ? gun : "pistol", _wa2);
-    lean = Math.min(lean, 0.06);
   }
   if (kick > 0) {
     d.leg(0, 1.35 * kick, 0.25 * (1 - kick));
@@ -105339,9 +105498,9 @@ var _vpQ = new THREE76.Quaternion();
 var _vpP = new THREE76.Vector3();
 function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
-    const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel, run = Math.max(0, Math.min(1, (foot.sp - 2.2) / 3.5));
+    const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel;
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, 1.62, A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(0.03 + run * 0.24).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
+    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -105518,7 +105677,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     W22.h = o.rotation.y + T4.rh;
     const v = Math.hypot(T4.lx - olx, T4.lz - olz) / Math.max(1e-3, dt);
     W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
-    W22.ph += W22.sp * dt * 3.2;
+    W22.ph += W22.sp * dt * gaitRate(W22.sp, W22.cr || 0);
   } else {
     if (W22.tram) {
       W22.tram = null;
@@ -105537,7 +105696,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     }
     const v = Math.hypot(W22.x - ox, W22.z - oz) / Math.max(1e-3, dt);
     W22.sp += (v - W22.sp) * Math.min(1, dt * 6);
-    W22.ph += W22.sp * dt * 3.2;
+    W22.ph += W22.sp * dt * gaitRate(W22.sp, W22.cr || 0);
     W22.h += wrapA2(vp[1] + (RP ? RP.dy : 0) - W22.h) * k;
     const gy = gnd(W22.x, W22.z, fw, W22.y);
     if (Number.isFinite(gy)) {
@@ -105560,7 +105719,10 @@ function walkerStep(r, id, look, vp, fw, dt) {
     cur.z += (a[2] - cur.z) * k;
     T3[i === 1 ? 0 : 1] = cur.clone();
   }
-  const P = standPose(d, W22.ph, W22.sp, fw[2] || 0, null, false, vp[11] || 0);
+  const crN = fw[2] <= -10 ? 0 : Math.max(0, Math.min(0.6, (d.standH || 1.64) - eye2 - (vp.length > 10 && vp[10] ? 0.01 : 0.06)));
+  W22.cr = crN;
+  const P = standPose(d, W22.ph, fw[2] <= -10 ? 0 : W22.sp, fw[2] || 0, null, false, vp[11] || 0, crN, vp.length > 10 ? vp[10] : null);
+  d.head.rotation.x = (d.gaitS.hx || 0) - vp[2] * 0.85;
   if (T3[0] || T3[1]) d.setArms(T3);
   {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
@@ -107383,16 +107545,15 @@ function crewAnim(c, dt, working, fx, fz) {
   U3.lx = c.position.x;
   U3.lz = c.position.z;
   if (sp2 > 0.3) {
-    U3.ph += dt * sp2 * 3.2;
+    U3.ph += dt * sp2 * gaitRate(sp2);
     c.rotation.y = Math.atan2(mx, mz);
-    d.walk(U3.ph, Math.min(1.4, sp2 / 1.9));
-    d.g.position.y = d.standH + Math.abs(Math.sin(U3.ph)) * 0.025;
-    const a = Math.sin(U3.ph) * 0.2;
-    _crA[0].set(-0.24, -0.72, -a);
-    _crA[1].set(0.24, -0.72, a);
+    d.g.position.y = d.standH + d.gait(U3.ph, Math.min(7, sp2));
+    gaitArms(_crA, U3.ph, Math.min(7, sp2));
   } else if (working) {
     U3.ph += dt * 6;
     if (fx != null) c.rotation.y = Math.atan2(fx - c.position.x, fz - c.position.z);
+    d.walk(0, 0);
+    _crA.tuck = 0;
     d.crouchLegs(0, 0, 0.42, 0.25);
     d.g.position.y = d.standH - 0.42;
     const w2 = Math.sin(U3.ph) * 0.12;
@@ -118874,7 +119035,7 @@ function golfPlaceMe(force, dt = 0) {
     foot.x += (tx2 - foot.x) / d * st;
     foot.z += (tz - foot.z) / d * st;
     foot.sp = d > 0.2 ? 2.2 : 0;
-    foot.ph = (foot.ph || 0) + st * 3.2;
+    foot.ph = (foot.ph || 0) + st * gaitRate(2.2);
   } else {
     foot.x = tx2;
     foot.z = tz;
@@ -124940,7 +125101,7 @@ function fpCam(dt) {
   const d = myWalker && myWalker.d, st = d && d.standH || 1.64, h = foot.body ?? foot.yaw, posed = d && (W2.sitP || W2.swingP), p = fpPitch(), y = footCam.yaw;
   if (posed) _fpE.set(d.g.position.x + Math.sin(h) * 0.1, d.g.position.y + 0.02, d.g.position.z + Math.cos(h) * 0.1);
   else {
-    const bob = foot.swim ? 0 : Math.sin(foot.ph * 2) * 0.012 * Math.min(1, foot.sp / 2);
+    const bob = foot.swim || foot.jy > 0.05 ? 0 : -Math.cos(foot.ph * 2 - 0.7) * (0.011 + 0.012 * Math.min(1, foot.sp / 6)) * Math.min(1, foot.sp / 1.4);
     _fpE.set(foot.x + Math.sin(h) * 0.12, foot.y + foot.jy + st + 0.02 - (foot.crouch || 0) + bob, foot.z + Math.cos(h) * 0.12);
   }
   if (W2.snapCam || Math.hypot(camera.position.x - _fpE.x, camera.position.z - _fpE.z) > 2.5) {
@@ -126748,7 +126909,7 @@ function boardStep(dt) {
     foot.body = foot.yaw = foot.dir = Math.atan2(dx, dz);
   }
   foot.sp = 1.5;
-  foot.ph += dt * 1.5 * 3.2;
+  foot.ph += dt * 1.5 * gaitRate(1.5);
   foot.y = B2.p.shop.y;
   if (!vr.presenting) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 2);
   if (B2.t > 20) {
