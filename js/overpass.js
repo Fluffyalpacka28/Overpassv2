@@ -6077,6 +6077,18 @@ function buildDriver(look, opts = {}) {
   } catch (e) {
     console.warn("[overpass] mask", e);
   }
+  /* a beanie sits on the brow, not over it: the rim goes above the eyebrows of this face, tipped back so it covers the ears' tops
+     and the back of the head */
+  const beanie2 = (m, cuff, pom) => {
+    const eye2 = real ? (real.C + real.P.ey) / hairG.scale.y : 0.018 + 6e-3 * fv("eyeH"), T5 = 0.27, zr = 0.113 * hs, b = new THREE12.Group();
+    b.position.set(0, eye2 + 0.043 - zr * Math.sin(T5) + 4e-3, -5e-3);
+    b.rotation.x = -T5;
+    hairG.add(b);
+    add2(geo2("bnD2", () => new THREE12.SphereGeometry(0.1, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5)), m, 0, 0, 0, b).scale.set(1.06 * hs, 1.16 * hs, 1.13 * hs);
+    const f2 = add2(geo2("bnF2", () => new THREE12.TorusGeometry(0.1, 0.0125, 8, 32).rotateX(Math.PI / 2)), cuff, 0, 8e-3, 0, b);
+    f2.scale.set(1.06 * hs, 1.35, 1.13 * hs);
+    if (pom) for (let i = 0; i < 7; i++) add2(sphere(0.017, 8, 6), pom, Math.sin(i * 2.4) * 0.012, 0.122 * hs + Math.cos(i * 1.7) * 8e-3, Math.cos(i * 2.4) * 0.012, b);
+  };
   if (L.hat === "cap" && !WR.hat) {
     const c = add2(geo2("hatcap", () => new THREE12.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), top, 0, 0.03, -4e-3, hairG);
     c.scale.set(1.04 * hs, 1.1 * hs, 1.12 * hs);
@@ -6084,9 +6096,7 @@ function buildDriver(look, opts = {}) {
     brim.scale.set(1, 1, 1.1);
   }
   if (L.hat === "beanie" && !WR.hat) {
-    const c = add2(geo2("beanie", () => new THREE12.SphereGeometry(0.1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), top, 0, 0.026, -6e-3, hairG);
-    c.scale.set(1.04 * hs, 1.2 * hs, 1.12 * hs);
-    add2(sphere(0.022), white, 0, 0.16 * hs, -0.01, hairG);
+    beanie2(top, top, white);
   }
   if (L.glasses && !WR.eyes) {
     const gl2 = mat3("#111", { roughness: 0.2, metalness: 0.4 });
@@ -6159,11 +6169,7 @@ function buildDriver(look, opts = {}) {
       }
     }
     if (H3.type === "beanie") {
-      const c = add2(geo2("bnD", () => new THREE12.SphereGeometry(0.1, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55)), clothMat(H3), 0, 0.03, -6e-3, hairG);
-      c.scale.set(1.06 * hs, 1.28 * hs, 1.14 * hs);
-      const f2 = add2(geo2("bnF", () => new THREE12.CylinderGeometry(0.105, 0.107, 0.04, 30, 1)), clothMat(H3), 0, 0.044, -6e-3, hairG);
-      f2.scale.set(1.03 * hs, 1, 1.12 * hs);
-      if (H3.col2) for (let i = 0; i < 9; i++) add2(sphere(0.018, 8, 6), mat3(H3.col2, { roughness: 1 }), Math.sin(i * 2.4) * 0.014, 0.168 * hs + Math.cos(i * 1.7) * 9e-3, Math.cos(i * 2.4) * 0.014 - 6e-3, hairG);
+      beanie2(clothMat(H3), clothMat(H3), H3.col2 ? mat3(H3.col2, { roughness: 1 }) : null);
     }
     if (H3.type === "tophat") {
       add2(geo2("thC", () => cyl3(0.099, 0.092, 0.17, 28)), hm, 0, 0.155 * hs, -4e-3, hairG);
@@ -10169,9 +10175,9 @@ function personFrames(d) {
       round(x, d.hatColor, cx - 17, headY - 23, 34, 14, 7);
       round(x, d.hatColor, cx - 18, headY - 12, 45, 5, 2);
     } else if (d.hat === "beanie") {
-      ellipse(x, d.hatColor, cx, headY - 17, 18, 14);
-      round(x, d.accent, cx - 18, headY - 13, 36, 7, 2);
-      ellipse(x, d.hatColor, cx, headY - 32, 5, 5);
+      round(x, d.hatColor, cx - 17, headY - 30, 34, 20, 14);
+      round(x, d.accent, cx - 18, headY - 15, 36, 7, 3);
+      ellipse(x, d.accent, cx, headY - 32, 5, 5);
     } else if (d.hat === "sunhat") {
       round(x, d.hatColor, cx - 14, headY - 27, 28, 18, 5);
       ellipse(x, d.hatColor, cx, headY - 9, 30, 5);
@@ -10314,8 +10320,8 @@ function crowdPerson(x, d, pose) {
     round(x, d.hatColor, cx - 17, headY - 23, 34, 14, 7);
     round(x, d.hatColor, cx - 18, headY - 12, 45, 5, 2);
   } else if (d.hat === "beanie") {
-    ellipse(x, d.hatColor, cx, headY - 17, 18, 14);
-    round(x, d.accent, cx - 18, headY - 13, 36, 7, 2);
+    round(x, d.hatColor, cx - 17, headY - 30, 34, 20, 14);
+    round(x, d.accent, cx - 18, headY - 15, 36, 7, 3);
   } else if (d.hat === "sunhat") {
     round(x, d.hatColor, cx - 14, headY - 27, 28, 18, 5);
     ellipse(x, d.hatColor, cx, headY - 9, 30, 5);
@@ -19332,164 +19338,879 @@ void main() {
   }
 });
 
+// js/fauna.js
+/* ---------- the animals' pictures. Every beast is built the same way: a skeleton of joints with a thickness at each, drawn as one
+   smooth outline, then coloured, patterned, given fur, shaded round and finished with a face. Deer, squirrels and birds use it, and so
+   does every animal in the zoos. ---------- */
+function fnCanvas(w2, h) {
+  const c = document.createElement("canvas");
+  c.width = w2;
+  c.height = h;
+  return c;
+}
+var fnRnd = (s) => {
+  s = Math.abs(s | 0) % 2147483646 + 1;
+  return () => (s = s * 16807 % 2147483647) / 2147483647;
+};
+function fnShade(hex2, d) {
+  const n = parseInt(hex2.slice(1), 16), c = (v) => Math.max(0, Math.min(255, Math.round(v + d)));
+  return "#" + [c(n >> 16), c(n >> 8 & 255), c(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+/* a smooth limb through [x, y, radius] joints */
+function fnLimb(x, pts) {
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay, ar] = pts[i];
+    x.beginPath();
+    x.arc(ax, ay, Math.max(0.3, ar), 0, 7);
+    x.fill();
+    if (!i) continue;
+    const [bx2, by, br] = pts[i - 1], dx = ax - bx2, dy = ay - by, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    x.beginPath();
+    x.moveTo(bx2 + nx * br, by + ny * br);
+    x.lineTo(ax + nx * ar, ay + ny * ar);
+    x.lineTo(ax - nx * ar, ay - ny * ar);
+    x.lineTo(bx2 - nx * br, by - ny * br);
+    x.fill();
+  }
+}
+/* soft joints: more points along a bend, so a neck or a tail curves instead of kinking */
+function fnSmooth(p, n = 5) {
+  const o = [];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+    for (let k = 0; k < n; k++) {
+      const t2 = k / n;
+      o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t2 + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t2 * t2 * t2)));
+    }
+  }
+  o.push(p[p.length - 1]);
+  return o;
+}
+var FN_T = null;
+/* round it off: darker underneath, a light edge along the top, a thin dark line round the outside */
+function fnFinish(c, o = {}) {
+  const w2 = c.width, h = c.height, x = c.getContext("2d");
+  if (!FN_T || FN_T[0].width < w2 || FN_T[0].height < h) FN_T = [fnCanvas(Math.max(w2, 256), Math.max(h, 256)), fnCanvas(Math.max(w2, 256), Math.max(h, 256))];
+  const [A, B2] = FN_T, a = A.getContext("2d"), b = B2.getContext("2d"), put2d = (q, k) => {
+    q.globalCompositeOperation = k;
+  };
+  put2d(a, "source-over");
+  a.clearRect(0, 0, A.width, A.height);
+  a.drawImage(c, 0, 0);
+  const cres = (dx, dy, col3, al) => {
+    put2d(b, "source-over");
+    b.clearRect(0, 0, B2.width, B2.height);
+    b.drawImage(A, 0, 0);
+    put2d(b, "destination-out");
+    b.drawImage(A, dx, dy);
+    put2d(b, "source-in");
+    b.fillStyle = col3;
+    b.fillRect(0, 0, B2.width, B2.height);
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    put2d(x, "source-atop");
+    x.globalAlpha = al;
+    x.drawImage(B2, 0, 0);
+    x.restore();
+  }, u = (o.u || h) / 100, k = o.k ?? 1;
+  for (const d of [1.8, 4.2, 7.8]) cres(-d * u * 0.25, -d * u, "#0c0810", 0.145 * k);
+  for (const d of [1.2, 3.2]) cres(d * u * 0.2, d * u, o.light || "#fff6dc", 0.14 * k);
+  if (o.edge !== 0) {
+    put2d(b, "source-over");
+    b.clearRect(0, 0, B2.width, B2.height);
+    b.drawImage(c, 0, 0);
+    put2d(b, "source-in");
+    b.fillStyle = "#1a120c";
+    b.fillRect(0, 0, B2.width, B2.height);
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    put2d(x, "destination-over");
+    x.globalAlpha = 0.5;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.drawImage(B2, dx * 0.9, dy * 0.9);
+    x.restore();
+  }
+}
+function fnFur(x, n, box4, light, dark, len, seed2 = 3, ang = 2.7) {
+  const r = fnRnd(seed2 * 977 + 5);
+  x.save();
+  x.globalCompositeOperation = "source-atop";
+  x.lineWidth = 1;
+  x.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const a = box4[0] + r() * (box4[2] - box4[0]), b = box4[1] + r() * (box4[3] - box4[1]), t2 = ang + (r() - 0.5) * 0.9, l = len * (0.5 + r());
+    x.strokeStyle = i % 2 ? light : dark;
+    x.globalAlpha = (i % 2 ? 0.05 : 0.07) + r() * 0.1;
+    x.beginPath();
+    x.moveTo(a, b);
+    x.lineTo(a + Math.cos(t2) * l, b + Math.sin(t2) * l);
+    x.stroke();
+  }
+  x.restore();
+}
+/* S: the animal in metres (see BEASTS). pose stand | graze | walk | run, k 0..1 through the stride. Faces right */
+function fnBeast(S2, pose, k, W3 = 256, H3 = 256, G4 = 0, px = 0, ox = 0) {
+  G4 = G4 || H3 - 10;
+  const nk = S2.neck, hd = S2.head, low = pose === "graze", na = low ? S2.low ?? -0.5 : nk[0], nl = nk[1], ha = low ? S2.lowHead ?? -1 : na * (S2.follow ?? 0) + hd[3];
+  if (!px) {
+    const top = Math.max(S2.hip + S2.r[0], S2.sho + S2.r[2], S2.sho + Math.sin(nk[0]) * nl + hd[1] + (S2.up || 0.1)), w2 = S2.len + S2.r[0] + (S2.back || 0.15) + S2.r[2] * 0.25 + Math.max(Math.cos(nk[0]), Math.cos(S2.low ?? -0.5)) * nl + hd[0] * 0.95 + hd[2] * 1.1 + (S2.fwd || 0);
+    px = Math.min((W3 - 14) / w2, (G4 - 5) / top);
+    S2.px = px;
+    ox = (S2.r[0] + (S2.back || 0.15)) * px + 6;
+  }
+  const c = fnCanvas(W3, H3), x = c.getContext("2d"), X = (m) => ox + m * px, Y2 = (m) => G4 - m * px, C2 = S2.coat, run = pose === "run", amp = run ? 0.72 : pose === "walk" ? S2.straight ? 0.24 : 0.36 : 0, bob = run ? Math.sin(k * Math.PI * 4) * 0.03 * S2.hip : 0;
+  /* one leg, from the hip or shoulder to the ground */
+  const leg = (q, fx, hy2, back, ph) => {
+    const a = Math.sin(ph) * amp, lift = Math.max(0, Math.cos(ph)) * amp, w2 = S2.legs, B2 = S2.straight ? [0.04, -0.04, 0] : back ? [0.34, -0.5, 0.1] : [0.02, -0.03, 0.03], ang = [B2[0] + a, B2[1] + a * 0.75 - lift * (back ? 0.5 : 1.15), B2[2] + a * 0.6 - lift * 0.7], fr = back ? [0.36, 0.36, 0.28] : [0.42, 0.34, 0.24], tot = fr[0] * Math.cos(B2[0]) + fr[1] * Math.cos(B2[1]) + fr[2] * Math.cos(B2[2]), L = (hy2 - w2[3] * 0.5) / tot;
+    const P = [[fx, hy2, w2[0]]];
+    let u = fx, v = hy2;
+    for (let i = 0; i < 3; i++) {
+      u += Math.sin(ang[i]) * fr[i] * L;
+      v -= Math.cos(ang[i]) * fr[i] * L;
+      P.push([u, Math.max(w2[3] * 0.45, v), [w2[1], w2[2], w2[3] * 0.75][i]]);
+    }
+    fnLimb(q, P.map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
+    return P[3];
+  }, foot2 = (q, p, col3) => {
+    q.fillStyle = col3;
+    if (S2.paw) {
+      q.beginPath();
+      q.ellipse(X(p[0] + S2.legs[3] * 0.45), Y2(p[1]) + S2.legs[3] * 0.05 * px, S2.legs[3] * 1.25 * px, S2.legs[3] * 0.62 * px, 0, 0, 7);
+      q.fill();
+    } else {
+      const h = S2.legs[3] * px;
+      q.beginPath();
+      q.moveTo(X(p[0]) - h * 0.75, Y2(p[1]) - h * 0.7);
+      q.lineTo(X(p[0]) + h * 0.75, Y2(p[1]) - h * 0.7);
+      q.lineTo(X(p[0]) + h * 1.15, Y2(p[1]) + h * 0.45);
+      q.lineTo(X(p[0]) - h * 0.9, Y2(p[1]) + h * 0.45);
+      q.fill();
+    }
+  };
+  const ph = k * Math.PI * 2, hipX = S2.len * 0.02, shoX = S2.len, PH = run ? [0, 0.5, Math.PI, Math.PI + 0.5] : [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5], hipY = S2.hip + bob, shoY = S2.sho - bob;
+  /* the far legs, in shadow */
+  const legC = fnShade(C2.leg, -34);
+  x.fillStyle = legC;
+  const st = amp ? 0.5 : 1.15, f1 = leg(x, hipX + S2.legs[0] * st, hipY, true, ph + PH[1]), f2 = leg(x, shoX - S2.legs[0] * (amp ? -0.4 : 0.95), shoY, false, ph + PH[3]);
+  for (const f of [f1, f2]) foot2(x, f, S2.paw ? legC : fnShade(C2.hoof || "#2a211b", -8));
+  fnFinish(c, { u: 180, k: 0.7 });
+  /* body, neck, head and the near legs on a sheet of their own */
+  const c2 = fnCanvas(W3, H3), q = c2.getContext("2d"), neck0 = [shoX + S2.r[2] * 0.25, shoY + S2.r[2] * (S2.nup ?? 0.28)], neck2 = [neck0[0] + Math.cos(na) * nl, neck0[1] + Math.sin(na) * nl], nm = [(neck0[0] + neck2[0]) / 2 - Math.sin(na) * nl * (S2.arch ?? 0.06), (neck0[1] + neck2[1]) / 2 + Math.cos(na) * nl * (S2.arch ?? 0.06)], muz = [neck2[0] + Math.cos(ha) * hd[0], neck2[1] + Math.sin(ha) * hd[0]];
+  const top = Math.max(S2.hip + S2.r[0], S2.sho + S2.r[2]), bot = Math.min(S2.hip - S2.r[0], S2.sho - S2.r[2]), grad = q.createLinearGradient(0, Y2(top), 0, Y2(bot));
+  grad.addColorStop(0, C2.back);
+  grad.addColorStop(0.42, C2.body);
+  grad.addColorStop(0.8, fnShade(C2.body, 6));
+  grad.addColorStop(1, C2.belly || fnShade(C2.body, 20));
+  const g = { x: q, X, Y: Y2, px, neck0, neck2, nm, muz, ha, na, hipX, hipY, shoX, shoY, low, pose, S: S2, seed: 7 };
+  if (S2.tail) S2.tail(g, Math.sin(ph * (amp ? 1 : 0)) * 0.12);
+  if (S2.behind) S2.behind(g);
+  q.fillStyle = C2.leg;
+  const n1 = leg(q, hipX, hipY, true, ph + PH[0]), n2 = leg(q, shoX, shoY, false, ph + PH[2]);
+  q.fillStyle = grad;
+  fnLimb(q, fnSmooth([[hipX, hipY, S2.r[0]], [S2.len * 0.5, (hipY + shoY) / 2 + (S2.sag || 0), S2.r[1]], [shoX, shoY, S2.r[2]]]).map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
+  if (S2.torso) S2.torso(g);
+  q.fillStyle = C2.neck || grad;
+  fnLimb(q, fnSmooth([[neck0[0], neck0[1], nk[2]], [nm[0], nm[1], (nk[2] * 0.42 + nk[3] * 0.58)], [neck2[0], neck2[1], nk[3]]]).map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
+  /* the thigh and shoulder, over the body */
+  const gl2 = q.createLinearGradient(0, Y2(hipY + S2.r[0] * 0.5), 0, Y2(hipY - S2.r[0] * 1.1));
+  gl2.addColorStop(0, C2.body);
+  gl2.addColorStop(1, C2.leg);
+  q.fillStyle = S2.thigh === 0 ? C2.body : gl2;
+  fnLimb(q, [[X(hipX), Y2(hipY - S2.r[0] * 0.15), S2.r[0] * 0.78 * px], [X(hipX + S2.legs[0] * 0.3), Y2(hipY - S2.r[0] * 0.85), S2.legs[0] * px]]);
+  q.fillStyle = C2.head || C2.body;
+  fnLimb(q, [[X(neck2[0]), Y2(neck2[1]), hd[1] * px], [X(neck2[0] + (muz[0] - neck2[0]) * 0.45), Y2(neck2[1] + (muz[1] - neck2[1]) * 0.45), (hd[1] * 0.52 + hd[2] * 0.48) * px], [X(muz[0]), Y2(muz[1]), hd[2] * px]]);
+  for (const f of [n1, n2]) foot2(q, f, S2.paw ? C2.paw || C2.leg : C2.hoof || "#2a211b");
+  /* the coat */
+  q.save();
+  q.globalCompositeOperation = "source-atop";
+  if (S2.pattern) S2.pattern(g);
+  q.restore();
+  if (S2.fur !== 0) fnFur(q, S2.fur || 420, [2, Y2(Math.max(top, neck2[1] + hd[1])), W3, G4], S2.furL || "#fff4dc", "#1c1208", (S2.furLen || 0.05) * px, 11);
+  /* a crease where the leg joins the body */
+  q.save();
+  q.globalCompositeOperation = "source-atop";
+  q.strokeStyle = "rgba(20,12,6,.2)";
+  q.lineWidth = Math.max(1, 0.018 * px);
+  q.beginPath();
+  q.arc(X(hipX - 0.02), Y2(hipY - S2.r[0] * 0.1), S2.r[0] * 0.86 * px, -0.7, 1.25);
+  q.stroke();
+  q.beginPath();
+  q.arc(X(shoX - S2.r[2] * 0.1), Y2(shoY - S2.r[2] * 0.2), S2.r[2] * 0.7 * px, 1.9, 3.5);
+  q.stroke();
+  q.restore();
+  fnFinish(c2, { u: 200, light: S2.furL });
+  if (S2.face !== 0) fnFace(g);
+  if (S2.extra) S2.extra(g);
+  x.drawImage(c2, 0, 0);
+  return c;
+}
+/* along the head: u from the back of the skull (0) to the nose (1), v up from the middle, in head widths */
+var fnHead = (g, u, v) => {
+  const c = Math.cos(g.ha), s = Math.sin(g.ha), l = g.S.head[0] + g.S.head[2] * 0.6, r = g.S.head[1];
+  return [g.X(g.neck2[0] + c * l * u - s * v * r), g.Y(g.neck2[1] + s * l * u + c * v * r)];
+};
+function fnEar(g, kind, s, u, v, col3, inn, back) {
+  const { x, px } = g, [a, b] = fnHead(g, u, v), r = s * px;
+  x.save();
+  x.translate(a, b);
+  x.rotate(-g.ha * (kind === "long" ? 0.6 : 1) + (back ? 0.35 : 0));
+  x.fillStyle = back ? fnShade(col3, -30) : col3;
+  const shape = (k) => {
+    x.beginPath();
+    if (kind === "round") x.arc(0, 0, r * k, 0, 7);
+    else if (kind === "point") {
+      x.moveTo(-r * 0.62 * k, r * 0.4);
+      x.quadraticCurveTo(-r * 0.5 * k, -r * 0.9 * k, r * 0.05, -r * 1.5 * k);
+      x.quadraticCurveTo(r * 0.6 * k, -r * 0.6 * k, r * 0.62 * k, r * 0.4);
+    } else x.ellipse(-r * 0.7, -r * 0.55, r * 1.25 * k, r * 0.5 * k, 0.72, 0, 7);
+    x.fill();
+  };
+  shape(1);
+  if (!back) {
+    x.fillStyle = inn;
+    shape(0.58);
+  }
+  x.restore();
+}
+function fnFace(g) {
+  const { x, px, S: S2 } = g, C2 = S2.coat, E = S2.ear, r = S2.head[1] * px;
+  if (E) fnEar(g, E[0], E[1], E[2], E[3], C2.ear || C2.back, C2.earIn || "#d9b8a0", false);
+  if (C2.muzzle) {
+    const [a, b] = fnHead(g, 0.93, -0.12);
+    x.save();
+    x.globalAlpha = 0.9;
+    x.fillStyle = C2.muzzle;
+    x.beginPath();
+    x.ellipse(a, b, S2.head[2] * 1.02 * px, S2.head[2] * 0.86 * px, -g.ha, 0, 7);
+    x.fill();
+    x.restore();
+  }
+  /* nose, nostril and mouth */
+  const [na, nb] = fnHead(g, 1.02, S2.head[2] / S2.head[1] * 0.35), nr = Math.max(1.4, S2.head[2] * (S2.nose ?? 0.42) * px);
+  x.fillStyle = C2.nose || "#1d1614";
+  x.beginPath();
+  x.ellipse(na, nb, nr, nr * 0.72, -g.ha, 0, 7);
+  x.fill();
+  const [m0, m1] = fnHead(g, 1.02, -S2.head[2] / S2.head[1] * 0.42), [q0, q1] = fnHead(g, 0.66, -S2.head[2] / S2.head[1] * 0.55);
+  x.strokeStyle = "rgba(24,12,8,.6)";
+  x.lineWidth = Math.max(0.9, r * 0.07);
+  x.beginPath();
+  x.moveTo(m0, m1);
+  x.quadraticCurveTo((m0 + q0) / 2, (m1 + q1) / 2 + r * 0.08, q0, q1);
+  x.stroke();
+  /* the eye: lid, iris, pupil and a glint */
+  const [ea, eb] = fnHead(g, S2.eyeAt ? S2.eyeAt[0] : 0.4, S2.eyeAt ? S2.eyeAt[1] : 0.3), er = Math.max(1.7, (S2.eye || 0.16) * r);
+  x.fillStyle = "rgba(20,10,6,.75)";
+  x.beginPath();
+  x.ellipse(ea, eb, er * 1.35, er * 1.12, -g.ha, 0, 7);
+  x.fill();
+  x.fillStyle = C2.eye || "#5a3414";
+  x.beginPath();
+  x.arc(ea, eb, er * 0.86, 0, 7);
+  x.fill();
+  x.fillStyle = "#070505";
+  x.beginPath();
+  x.arc(ea + er * 0.08, eb, er * 0.54, 0, 7);
+  x.fill();
+  x.fillStyle = "#ffffff";
+  x.beginPath();
+  x.arc(ea + er * 0.3, eb - er * 0.35, er * 0.27, 0, 7);
+  x.fill();
+}
+/* tails */
+var fnTail = (kind, len, w2, col3, tip) => (g, sw) => {
+  const { x, X, Y: Y2, px, hipX, hipY, S: S2 } = g, r = S2.r[0], a = [hipX - r * 0.86, hipY + r * 0.42];
+  x.fillStyle = col3;
+  if (kind === "bush") fnLimb(x, fnSmooth([[a[0] + r * 0.2, a[1], w2 * 0.6], [a[0] - len * 0.4 + sw, a[1] - len * 0.35, w2], [a[0] - len * 0.62 + sw * 2, a[1] - len * 0.85, w2 * 0.35]]).map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
+  else if (kind === "short") {
+    x.beginPath();
+    x.ellipse(X(a[0]), Y2(a[1]), w2 * px, len * px, 0.5, 0, 7);
+    x.fill();
+  } else {
+    const e = [a[0] - len * 0.24 + sw * 2, a[1] - len * 0.9];
+    fnLimb(x, fnSmooth([[a[0] + r * 0.2, a[1], w2], [a[0] - len * 0.22 + sw, a[1] - len * 0.35, w2 * 0.8], [e[0], e[1], w2 * 0.6]]).map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
+    if (tip) {
+      x.fillStyle = tip;
+      x.beginPath();
+      x.ellipse(X(e[0]), Y2(e[1]) + w2 * 2.4 * px, w2 * 1.7 * px, w2 * 4 * px, 0.15, 0, 7);
+      x.fill();
+    }
+  }
+};
+/* stripes across the body, neck and legs, each a curved wedge */
+function fnStripes(g, col3, n, wid, o = {}) {
+  const { x, X, Y: Y2, px, S: S2 } = g, r = fnRnd(o.seed || 21);
+  x.fillStyle = col3;
+  const wedge = (ax, ay, bx2, by, w2, bend) => {
+    const dx = bx2 - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, mx = (ax + bx2) / 2 + nx * bend, my = (ay + by) / 2 + ny * bend;
+    x.beginPath();
+    x.moveTo(ax - nx * w2, ay - ny * w2);
+    x.quadraticCurveTo(mx - nx * w2 * 0.9, my - ny * w2 * 0.9, bx2, by);
+    x.quadraticCurveTo(mx + nx * w2 * 0.9, my + ny * w2 * 0.9, ax + nx * w2, ay + ny * w2);
+    x.fill();
+  };
+  for (let i = 0; i < n; i++) {
+    const t2 = (i + 0.5) / n, u = -S2.r[0] * 0.9 + t2 * (S2.len + S2.r[0] * 0.9 + S2.r[2] * 0.6), cy2 = S2.hip + (S2.sho - S2.hip) * t2, rr3 = S2.r[1] * 1.12, w2 = wid * px * (0.8 + r() * 0.5), sl = (0.5 - t2) * (o.slant ?? 0.25);
+    wedge(X(u), Y2(cy2 + rr3), X(u + sl), Y2(cy2 - rr3 * (o.full ? 1.05 : 0.15 + r() * 0.35)), w2, (r() - 0.5) * 6);
+    if (!o.full && r() < 0.6) wedge(X(u + sl * 1.2), Y2(cy2 - rr3 * 1.05), X(u + sl * 0.8), Y2(cy2 - rr3 * 0.25), w2 * 0.7, (r() - 0.5) * 5);
+  }
+  /* round the neck and legs */
+  const N2 = o.neck || 5, dx = g.neck2[0] - g.neck0[0], dy = g.neck2[1] - g.neck0[1], l = Math.hypot(dx, dy) || 1;
+  for (let i = 0; i < N2; i++) {
+    const t2 = (i + 0.3) / N2, cx = g.neck0[0] + dx * t2, cy2 = g.neck0[1] + dy * t2, h = S2.neck[2] * 1.15;
+    wedge(X(cx - dy / l * h), Y2(cy2 + dx / l * h), X(cx + dy / l * h * 0.8), Y2(cy2 - dx / l * h * 0.8), wid * px * 0.8, 2);
+  }
+  for (const [fx, hy2] of [[g.hipX, S2.hip], [g.shoX, S2.sho]]) for (let i = 0; i < (o.legs || 6); i++) {
+    const y = hy2 * (0.72 - i * 0.11);
+    x.fillRect(X(fx - 0.3), Y2(y), 0.6 * px, Math.max(1.2, wid * px * 0.75));
+  }
+}
+/* a shaggy fringe: tufts of hair along a line */
+function fnTuft(g, pts, len, col3, dark, dens = 26, dir = null, seed2 = 5) {
+  const { x, px } = g, r = fnRnd(seed2), P = fnSmooth(pts.map((p) => [p[0], p[1], 0]), 6);
+  x.lineCap = "round";
+  for (let lay = 0; lay < 3; lay++) for (let i = 0; i < dens * 2; i++) {
+    const t2 = r() * (P.length - 1), a = P[Math.floor(t2)], b = P[Math.min(P.length - 1, Math.floor(t2) + 1)], f = t2 % 1, ax = a[0] + (b[0] - a[0]) * f, ay = a[1] + (b[1] - a[1]) * f, d = dir ? dir(ax, ay) : [0, 1], s = (r() - 0.5) * 0.7, l = len * px * (0.6 + r() * 0.6);
+    x.strokeStyle = [dark, col3, fnShade(col3, 26)][lay];
+    x.lineWidth = Math.max(1.2, len * px * (0.2 - lay * 0.04));
+    x.globalAlpha = 0.9;
+    x.beginPath();
+    x.moveTo(ax, ay);
+    const ex = d[0] * Math.cos(s) - d[1] * Math.sin(s), ey = d[0] * Math.sin(s) + d[1] * Math.cos(s);
+    x.quadraticCurveTo(ax + ex * l * 0.5, ay + ey * l * 0.35, ax + ex * l, ay + ey * l + l * 0.12);
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+}
+var fnHorn = (g, pts, col3, dark) => {
+  const { x, px } = g, P = fnSmooth(pts.map(([u, v, r]) => [...fnHead(g, u, v), r * px]), 5);
+  x.fillStyle = dark;
+  fnLimb(x, P.map((p) => [p[0], p[1], p[2] + 1]));
+  x.fillStyle = col3;
+  fnLimb(x, P);
+};
+/* patches with pale gaps between (giraffe), or rings (big cats) */
+function fnPatches(g, col3, size, gap, y0 = 0.35) {
+  const { x, X, Y: Y2, px, S: S2 } = g, r = fnRnd(31), s = size * px;
+  x.fillStyle = col3;
+  const x0 = X(-S2.r[0] - 0.1), x1 = X(S2.len + S2.neck[1] + 0.4), top = Y2(S2.sho + S2.neck[1] + 0.3), bot = Y2(S2.hip * y0);
+  for (let j = 0, y = bot; y > top; j++, y -= s * 0.92) for (let a = x0 + j % 2 * s * 0.5; a < x1; a += s) {
+    const cx = a + (r() - 0.5) * s * 0.22, cy2 = y + (r() - 0.5) * s * 0.22, q = s * (0.5 - gap) * (y < Y2(S2.sho + S2.r[2]) ? 0.86 : 1);
+    x.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const u = i / 6 * 6.283 + r() * 0.4, d = q * (0.92 + r() * 0.22);
+      x.lineTo(cx + Math.cos(u) * d, cy2 + Math.sin(u) * d);
+    }
+    x.fill();
+  }
+}
+/* ---- the animals, in metres: body length (hip to shoulder), heights and thicknesses, neck [angle, length, thick, thin], head
+   [length, skull, muzzle, tilt], legs [thigh, knee, ankle, foot] ---- */
+var FN_DEER = (coat, buck) => ({
+  len: 0.8, hip: 0.88, sho: 0.87, r: [0.2, 0.185, 0.205], neck: [0.98, 0.5, 0.14, 0.078], head: [0.2, 0.08, 0.042, -0.32], legs: [0.085, 0.036, 0.026, 0.034], ear: ["long", 0.075, 0.02, 0.75], back: 0.16, up: 0.3, low: -0.62, lowHead: -1.15, eye: 0.24, furLen: 0.045,
+  coat: { back: coat.back, body: coat.body, belly: "#e9dcc6", leg: coat.leg, head: coat.body, ear: fnShade(coat.body, -8), earIn: "#ead6c2", muzzle: "#efe6da", nose: "#17110f", hoof: "#1d1712" },
+  tail: (g) => {
+    const up = g.pose === "run";
+    g.x.fillStyle = up ? "#fdfaf4" : coat.back;
+    g.x.beginPath();
+    g.x.ellipse(g.X(g.hipX - 0.2), g.Y(g.hipY + (up ? 0.2 : 0.06)), 0.04 * g.px, 0.11 * g.px, up ? -0.35 : 0.35, 0, 7);
+    g.x.fill();
+  },
+  pattern: (g) => {
+    const { x, X, Y: Y2, px } = g;
+    x.fillStyle = "rgba(250,246,238,.9)";
+    x.beginPath();
+    x.ellipse(X(g.hipX - 0.19), Y2(g.hipY - 0.02), 0.045 * px, 0.12 * px, 0.15, 0, 7);
+    x.fill();
+    const t2 = [g.nm[0] + 0.07, g.nm[1] - 0.09];
+    x.beginPath();
+    x.ellipse(X(t2[0]), Y2(t2[1]), 0.045 * px, 0.08 * px, 0.7 - g.na * 0.4, 0, 7);
+    x.fill();
+  },
+  extra: (g) => {
+    if (!buck) return;
+    for (const s of [0, 1]) {
+      const o = s ? 0.12 : -0.02, c = s ? "#d9c49a" : "#b39c72";
+      fnHorn(g, [[o, 0.8, 0.014], [o - 0.35, 2.1, 0.013], [o + 0.05, 3.5, 0.011], [o + 0.5, 4.5, 6e-3]], c, "#6b5636");
+      for (const [u, v, l] of [[-0.28, 2, 0.42], [-0.08, 3, 0.5], [0.08, 0.95, 0.5]]) fnHorn(g, [[o + u, v, 0.01], [o + u + l * 0.75, v + 0.75, 8e-3], [o + u + l, v + 1.55, 4e-3]], c, "#6b5636");
+    }
+  }
+});
+var BEASTS = {
+  lion: { n: "Lion", len: 1.12, hip: 0.8, sho: 0.86, r: [0.22, 0.2, 0.26], neck: [0.5, 0.36, 0.22, 0.17], head: [0.2, 0.155, 0.095, -0.12], legs: [0.13, 0.075, 0.062, 0.075], paw: 1, back: 0.35, fwd: 0.05, up: 0.2, low: -0.15, lowHead: -0.35, ear: ["round", 0.055, -0.08, 0.95], eye: 0.13, coat: { back: "#b8864a", body: "#cf9f5c", belly: "#ecd3a4", leg: "#cda05f", head: "#d3a563", ear: "#c08d4e", earIn: "#5e3a1e", muzzle: "#f1e0c0", nose: "#5b2f28", eye: "#c98a1c" }, tail: fnTail("rope", 0.85, 0.032, "#c2914f", "#3d2413"), extra: (g) => {
+    /* the mane goes all the way round, over the neck and under the chin, with the face in the middle */
+    const [cx, cy2] = fnHead(g, 0.02, -0.1), R5 = g.S.head[1] * g.px, c = fnCanvas(g.x.canvas.width, g.x.canvas.height), q = { ...g, x: c.getContext("2d") }, ring = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = 0.95 + i / 14 * 4.25;
+      ring.push([cx + Math.cos(a) * R5 * 0.92 - R5 * 0.12, cy2 + Math.sin(a) * R5 * 0.92]);
+    }
+    fnTuft(q, ring, 0.27, "#6b3d1a", "#351c0c", 95, (a, b) => {
+      const l = Math.hypot(a - cx, b - cy2) || 1;
+      return [(a - cx) / l - 0.25, (b - cy2) / l + 0.2];
+    });
+    fnTuft(q, ring, 0.14, "#a5672c", "#6b3d1a", 60, (a, b) => {
+      const l = Math.hypot(a - cx, b - cy2) || 1;
+      return [(a - cx) / l - 0.2, (b - cy2) / l + 0.15];
+    }, 9);
+    g.x.drawImage(c, 0, 0);
+    fnEar(g, "round", 0.05, -0.05, 0.92, "#b17c40", "#4c2d15", false);
+  } },
+  tiger: { n: "Tiger", len: 1.25, hip: 0.8, sho: 0.84, r: [0.23, 0.22, 0.27], neck: [0.42, 0.36, 0.23, 0.18], head: [0.19, 0.165, 0.1, -0.1], legs: [0.14, 0.08, 0.066, 0.08], paw: 1, back: 0.35, up: 0.12, low: -0.2, lowHead: -0.35, ear: ["round", 0.055, -0.1, 0.95], eye: 0.13, coat: { back: "#c4641c", body: "#e08532", belly: "#fbf1de", leg: "#df8a3c", head: "#e08a38", ear: "#2a1810", earIn: "#f6eede", muzzle: "#fdf7ea", nose: "#c26a62", eye: "#d6a82a" }, tail: fnTail("rope", 0.95, 0.045, "#d87f30", "#21130c"), pattern: (g) => {
+    fnStripes(g, "#21130c", 12, 0.022, { slant: 0.2, legs: 5 });
+    const { x } = g;
+    x.strokeStyle = "#21130c";
+    x.lineWidth = 0.02 * g.px;
+    for (const [u, v, w2, z] of [[0.16, 0.9, 0.34, 0.75], [0.02, 0.62, 0.2, 0.55], [0.05, 0.05, 0.28, 0.1], [0.05, -0.4, 0.3, -0.3]]) {
+      x.beginPath();
+      x.moveTo(...fnHead(g, u - 0.12, v));
+      x.lineTo(...fnHead(g, w2, z));
+      x.stroke();
+    }
+    x.fillStyle = "#fffaf0";
+    x.beginPath();
+    x.arc(...fnHead(g, 0.44, 0.66), 0.035 * g.px, 0, 7);
+    x.fill();
+  } },
+  elephant: { n: "Elephant", len: 1.65, hip: 2.05, sho: 2.15, r: [0.68, 0.74, 0.76], sag: -0.05, neck: [0.22, 0.75, 0.62, 0.52], head: [0.42, 0.52, 0.3, -0.75], legs: [0.34, 0.25, 0.24, 0.27], straight: 1, back: 0.2, fwd: 0.15, up: 0.1, low: 0.05, lowHead: -0.95, eye: 0.09, eyeAt: [0.6, 0.45], nose: 0, fur: 260, furLen: 0.06, coat: { back: "#8b8680", body: "#99948d", belly: "#8d8780", leg: "#918c85", head: "#9b968f", hoof: "#b9b2a6", nose: "#9b968f", eye: "#5a3a1c" }, tail: fnTail("rope", 1.15, 0.05, "#857f78", "#2b2724"), pattern: (g) => {
+    /* wrinkles */
+    const { x, X, Y: Y2 } = g, r = fnRnd(8);
+    x.strokeStyle = "rgba(48,42,38,.24)";
+    x.lineWidth = 1;
+    for (let i = 0; i < 90; i++) {
+      const a = X(-0.6 + r() * 3.6), b = Y2(0.1 + r() * 2.8), l = 5 + r() * 12;
+      x.beginPath();
+      x.moveTo(a, b);
+      x.quadraticCurveTo(a + l * 0.5, b + (r() - 0.5) * 5, a + l, b + (r() - 0.5) * 6);
+      x.stroke();
+    }
+  }, extra: (g) => {
+    const { x, X, Y: Y2, px } = g, [ta, tb] = fnHead(g, 0.86, 0.1), sw = g.pose === "walk" ? Math.sin(g.ha) * 4 : 0, end = g.low ? [ta + 0.12 * px, Y2(0.1)] : [ta + 0.1 * px, Y2(0.55)];
+    const c = fnCanvas(x.canvas.width, x.canvas.height), q = c.getContext("2d");
+    q.fillStyle = "#98938c";
+    fnLimb(q, fnSmooth([[ta - 0.1 * px, tb - 0.08 * px, 0.3 * px], [ta + 0.12 * px, tb + 0.42 * px, 0.19 * px], [ta + 0.1 * px + sw, (tb + end[1]) / 2 + 0.2 * px, 0.14 * px], [end[0], end[1] - 0.1 * px, 0.1 * px], [end[0] + 0.2 * px, end[1] - 0.04 * px, 0.075 * px]], 6));
+    q.globalCompositeOperation = "source-atop";
+    q.strokeStyle = "rgba(48,42,38,.3)";
+    for (let b = tb; b < end[1]; b += 4) {
+      q.beginPath();
+      q.moveTo(ta - 0.3 * px, b);
+      q.quadraticCurveTo(ta + 0.1 * px, b + 3, ta + 0.45 * px, b);
+      q.stroke();
+    }
+    q.globalCompositeOperation = "source-over";
+    fnFinish(c, { u: 150, k: 0.7 });
+    x.drawImage(c, 0, 0);
+    fnHorn(g, [[0.72, -0.42, 0.06], [0.98, -0.62, 0.05], [1.24, -0.32, 0.02]], "#f4ecd8", "#8f846c");
+    /* the ear, a big fan */
+    const e = fnCanvas(x.canvas.width, x.canvas.height), y = e.getContext("2d"), [ea, eb] = fnHead(g, -0.12, 0.4);
+    y.fillStyle = "#8d8780";
+    y.beginPath();
+    y.moveTo(ea + 0.1 * px, eb - 0.3 * px);
+    y.bezierCurveTo(ea - 0.55 * px, eb - 0.62 * px, ea - 1.02 * px, eb - 0.05 * px, ea - 0.72 * px, eb + 0.55 * px);
+    y.bezierCurveTo(ea - 0.52 * px, eb + 0.98 * px, ea - 0.1 * px, eb + 0.8 * px, ea + 0.1 * px, eb + 0.3 * px);
+    y.fill();
+    fnFinish(e, { u: 170 });
+    x.drawImage(e, 0, 0);
+  } },
+  giraffe: { n: "Giraffe", len: 1.2, hip: 2.3, sho: 2.6, r: [0.34, 0.36, 0.42], neck: [1.17, 2.15, 0.3, 0.13], head: [0.36, 0.15, 0.085, -0.42], legs: [0.17, 0.085, 0.066, 0.09], back: 0.2, fwd: -0.55, up: 0.35, low: 0.35, lowHead: -0.35, arch: 0.02, nup: 0.4, ear: ["long", 0.1, 0, 0.7], eye: 0.2, furLen: 0.04, coat: { back: "#e4c58c", body: "#ecd29e", belly: "#f7ebcf", leg: "#f0dcb0", neck: "#ecd29e", head: "#e3c288", ear: "#dcb97c", earIn: "#f7ebcf", muzzle: "#cdb494", nose: "#4d3a30", hoof: "#3a2c22" }, tail: fnTail("rope", 1, 0.03, "#dcb97c", "#231812"), pattern: (g) => fnPatches(g, "#9a5722", 0.3, 0.07, 0.42), extra: (g) => {
+    for (const u of [0.02, 0.2]) fnHorn(g, [[u, 0.8, 0.028], [u - 0.06, 1.75, 0.026], [u - 0.07, 2, 0.042]], "#7a4a22", "#3a2210");
+    const { X, Y: Y2 } = g;
+    fnTuft(g, [[X(g.neck0[0] - 0.24), Y2(g.neck0[1] + 0.3)], [X(g.nm[0] - 0.2), Y2(g.nm[1] + 0.09)], [X(g.neck2[0] - 0.12), Y2(g.neck2[1] + 0.05)]], 0.1, "#8a4f24", "#5a3014", 46, () => [-1, -0.35]);
+  } },
+  zebra: { n: "Zebra", len: 1.02, hip: 0.98, sho: 0.98, r: [0.29, 0.275, 0.29], neck: [0.82, 0.56, 0.23, 0.13], head: [0.34, 0.135, 0.08, -0.62], legs: [0.13, 0.06, 0.046, 0.062], back: 0.2, up: 0.24, low: -0.62, lowHead: -1.2, ear: ["point", 0.07, -0.05, 0.95], eye: 0.17, fur: 220, coat: { back: "#f3f0ea", body: "#f8f6f1", belly: "#ffffff", leg: "#f5f2ec", head: "#f6f3ed", ear: "#e9e5dd", earIn: "#2a2624", muzzle: "#35302d", nose: "#151211", hoof: "#1c1917" }, tail: fnTail("rope", 0.7, 0.026, "#efeae2", "#191615"), pattern: (g) => {
+    fnStripes(g, "#1b1817", 13, 0.034, { slant: 0.55, full: 1, neck: 8, legs: 7 });
+    g.x.strokeStyle = "#1b1817";
+    g.x.lineWidth = 0.022 * g.px;
+    for (let i = 0; i < 6; i++) {
+      g.x.beginPath();
+      g.x.moveTo(...fnHead(g, 0.12 + i * 0.12, 0.95 - i * 0.07));
+      g.x.quadraticCurveTo(...fnHead(g, 0.06 + i * 0.12, 0.1), ...fnHead(g, 0.16 + i * 0.1, -0.7));
+      g.x.stroke();
+    }
+  }, extra: (g) => {
+    const { X, Y: Y2 } = g;
+    fnTuft(g, [[X(g.neck0[0] - 0.18), Y2(g.neck0[1] + 0.2)], [X(g.nm[0] - 0.13), Y2(g.nm[1] + 0.13)], [X(g.neck2[0] - 0.04), Y2(g.neck2[1] + 0.13)]], 0.12, "#2a2523", "#141110", 60, () => [-0.72, -0.72]);
+  } },
+  rhino: { n: "Rhino", len: 1.65, hip: 0.98, sho: 1.02, r: [0.52, 0.56, 0.56], neck: [-0.02, 0.6, 0.48, 0.34], head: [0.62, 0.31, 0.2, -0.34], legs: [0.26, 0.17, 0.155, 0.18], straight: 1, back: 0.1, fwd: 0.05, up: 0.4, low: -0.35, lowHead: -0.55, ear: ["point", 0.1, 0, 1.05], eye: 0.1, eyeAt: [0.42, 0.35], fur: 200, coat: { back: "#8a857d", body: "#97928a", belly: "#8c867e", leg: "#8b867e", head: "#96918a", ear: "#7d7870", earIn: "#c4b6a8", nose: "#4c4641", hoof: "#5a544d" }, tail: fnTail("rope", 0.6, 0.035, "#837d75", "#2f2a26"), pattern: (g) => {
+    const { x, X, Y: Y2, px } = g;
+    x.strokeStyle = "rgba(38,32,28,.32)";
+    x.lineWidth = 0.03 * px;
+    for (const [a, b, c, d, e, f] of [[1.28, 1.62, 1.18, 1.1, 1.3, 0.55], [0.36, 1.5, 0.5, 1, 0.34, 0.55], [1.9, 1.45, 1.82, 1.1, 1.95, 0.8]]) {
+      x.beginPath();
+      x.moveTo(X(a), Y2(b));
+      x.quadraticCurveTo(X(c), Y2(d), X(e), Y2(f));
+      x.stroke();
+    }
+  }, extra: (g) => {
+    fnHorn(g, [[0.84, 0.45, 0.1], [0.98, 1.2, 0.07], [0.92, 2.3, 0.018]], "#b8ab96", "#5f5546");
+    fnHorn(g, [[0.6, 0.62, 0.075], [0.64, 1.1, 0.05], [0.58, 1.6, 0.015]], "#b8ab96", "#5f5546");
+  } },
+  hippo: { n: "Hippo", len: 1.6, hip: 0.82, sho: 0.82, r: [0.55, 0.62, 0.58], sag: -0.03, neck: [0.02, 0.5, 0.5, 0.4], head: [0.55, 0.34, 0.32, -0.16], legs: [0.24, 0.17, 0.15, 0.17], straight: 1, back: 0.08, up: 0.15, low: -0.25, lowHead: -0.35, ear: ["round", 0.06, -0.05, 1.02], eye: 0.1, eyeAt: [0.24, 0.72], nose: 0.12, fur: 90, coat: { back: "#6f5f63", body: "#84706f", belly: "#d3a79c", leg: "#7d6a69", head: "#86716f", ear: "#7a6666", earIn: "#d9a79c", muzzle: "#a88580", nose: "#3d3032", hoof: "#5d4c4c" }, tail: fnTail("rope", 0.35, 0.045, "#6f5f63"), extra: (g) => {
+    for (const v of [0.62, 0.55]) {
+      const [a, b] = fnHead(g, v === 0.62 ? 0.9 : 1, v === 0.62 ? 0.72 : 0.62);
+      g.x.fillStyle = "#3a2d2f";
+      g.x.beginPath();
+      g.x.ellipse(a, b, 0.045 * g.px, 0.03 * g.px, 0.4, 0, 7);
+      g.x.fill();
+    }
+  } },
+  bear: { n: "Brown Bear", len: 1.05, hip: 0.72, sho: 0.8, r: [0.36, 0.35, 0.41], neck: [0.12, 0.42, 0.34, 0.25], head: [0.27, 0.2, 0.1, -0.16], legs: [0.21, 0.14, 0.115, 0.125], paw: 1, back: 0.05, up: 0.1, low: -0.5, lowHead: -0.6, ear: ["round", 0.065, -0.12, 0.95], eye: 0.1, fur: 1300, furLen: 0.08, coat: { back: "#4c2f1b", body: "#6b452a", belly: "#5a3922", leg: "#4a2e1b", head: "#76502f", ear: "#4c2f1b", earIn: "#8a6547", muzzle: "#a4805a", nose: "#17110f" }, tail: fnTail("short", 0.06, 0.06, "#4c2f1b") },
+  polar: { n: "Polar Bear", len: 1.2, hip: 0.8, sho: 0.86, r: [0.38, 0.36, 0.38], neck: [0.2, 0.55, 0.3, 0.2], head: [0.28, 0.17, 0.09, -0.24], legs: [0.21, 0.14, 0.12, 0.135], paw: 1, back: 0.05, up: 0.1, low: -0.45, lowHead: -0.55, ear: ["round", 0.045, -0.12, 0.95], eye: 0.11, fur: 900, furLen: 0.08, furL: "#ffffff", coat: { back: "#efe9da", body: "#f7f3e8", belly: "#e6dfcd", leg: "#ece6d7", head: "#f8f5ec", ear: "#e9e2d1", earIn: "#8f8a80", nose: "#15110f", eye: "#1c120a" }, tail: fnTail("short", 0.06, 0.05, "#efe9da") },
+  panda: { n: "Giant Panda", thigh: 0, len: 0.88, hip: 0.6, sho: 0.66, r: [0.35, 0.36, 0.36], neck: [0.3, 0.36, 0.3, 0.25], head: [0.16, 0.235, 0.12, -0.2], legs: [0.19, 0.135, 0.12, 0.125], paw: 1, back: 0.05, up: 0.14, low: -0.25, lowHead: -0.5, ear: ["round", 0.075, -0.12, 0.98], eye: 0.09, eyeAt: [0.5, 0.18], fur: 900, furLen: 0.07, coat: { back: "#f2eee4", body: "#f7f4ec", belly: "#eae4d6", leg: "#221f1e", head: "#f8f5ee", ear: "#1c1a19", earIn: "#2c2927", nose: "#151211", paw: "#1c1a19", eye: "#1c120a" }, tail: fnTail("short", 0.06, 0.06, "#f2eee4"), pattern: (g) => {
+    const { x, X, Y: Y2, px } = g;
+    x.fillStyle = "#242120";
+    x.beginPath();
+    x.ellipse(X(g.shoX + 0.02), Y2(g.shoY + 0.02), 0.2 * px, 0.46 * px, 0.1, 0, 7);
+    x.fill();
+    const [a, b] = fnHead(g, 0.48, 0.12);
+    x.beginPath();
+    x.ellipse(a, b, 0.052 * px, 0.072 * px, 0.6, 0, 7);
+    x.fill();
+  } },
+  camel: { n: "Bactrian Camel", len: 1.15, hip: 1.3, sho: 1.34, r: [0.36, 0.37, 0.39], neck: [0.72, 0.95, 0.22, 0.13], head: [0.34, 0.125, 0.085, -0.5], legs: [0.16, 0.095, 0.066, 0.1], back: 0.1, up: 0.25, low: -0.2, lowHead: -0.8, arch: -0.16, ear: ["point", 0.05, -0.05, 0.95], eye: 0.18, fur: 900, furLen: 0.07, coat: { back: "#9a6a3a", body: "#b98850", belly: "#a87843", leg: "#b88b58", head: "#bf925c", ear: "#8f6236", earIn: "#dcbf96", muzzle: "#d9bc94", nose: "#4a3426", hoof: "#7b5b3c" }, tail: fnTail("rope", 0.6, 0.03, "#a87843", "#5a3a1e"), torso: (g) => {
+    const { x, X, Y: Y2, px } = g;
+    for (const u of [0.28, 0.88]) fnLimb(x, [[X(u), Y2(1.6), 0.26 * px], [X(u - 0.02), Y2(1.92), 0.13 * px], [X(u + 0.02), Y2(2.02), 0.07 * px]]);
+  }, extra: (g) => {
+    const { X, Y: Y2 } = g;
+    for (const u of [0.28, 0.88]) fnTuft(g, [[X(u - 0.1), Y2(1.93)], [X(u + 0.1), Y2(1.93)]], 0.13, "#6f4522", "#4d2e14", 18, () => [0.1, -1]);
+    fnTuft(g, [[X(g.neck0[0] + 0.12), Y2(g.neck0[1] - 0.2)], [X(g.nm[0] + 0.08), Y2(g.nm[1] - 0.12)], [X(g.neck2[0] + 0.02), Y2(g.neck2[1] - 0.13)]], 0.17, "#7a4d27", "#55341a", 44, () => [0, 1]);
+  } },
+  wolf: { n: "Grey Wolf", len: 0.72, hip: 0.6, sho: 0.61, r: [0.15, 0.14, 0.185], neck: [0.52, 0.26, 0.175, 0.13], head: [0.22, 0.105, 0.045, -0.2], legs: [0.085, 0.045, 0.034, 0.042], paw: 1, back: 0.32, up: 0.14, low: -0.35, lowHead: -0.5, ear: ["point", 0.055, -0.05, 0.95], eye: 0.15, fur: 1000, furLen: 0.06, coat: { back: "#55524e", body: "#8d877e", belly: "#d9d2c4", leg: "#b3ab9e", head: "#968f85", ear: "#5d5953", earIn: "#cdbfae", muzzle: "#efe9dc", nose: "#14110f", eye: "#d9a62a" }, tail: fnTail("bush", 0.55, 0.075, "#726d66") },
+  gorilla: { n: "Gorilla", len: 0.55, hip: 0.6, sho: 1, r: [0.3, 0.35, 0.37], neck: [0.55, 0.3, 0.3, 0.25], head: [0.13, 0.215, 0.14, -0.3], legs: [0.19, 0.13, 0.105, 0.11], paw: 1, back: 0, up: 0.12, low: 0.1, lowHead: -0.6, eye: 0.09, eyeAt: [0.72, 0.3], nose: 0.5, fur: 1100, furLen: 0.09, furL: "#6a6664", coat: { back: "#8a8784", body: "#33302f", belly: "#211f1e", leg: "#242221", head: "#2a2726", nose: "#0e0c0b", paw: "#191716", eye: "#5a3414" }, pattern: (g) => {
+    const { x, px } = g, [a, b] = fnHead(g, 0.82, 0.02);
+    x.fillStyle = "#4b4340";
+    x.beginPath();
+    x.ellipse(a, b, 0.125 * px, 0.175 * px, 0.2, 0, 7);
+    x.fill();
+    x.strokeStyle = "#221d1b";
+    x.lineWidth = 0.035 * px;
+    x.beginPath();
+    x.moveTo(...fnHead(g, 0.5, 0.52));
+    x.lineTo(...fnHead(g, 1.05, 0.5));
+    x.stroke();
+  }, extra: (g) => {
+    const [a, b] = fnHead(g, 0.05, 0.1);
+    g.x.fillStyle = "#3b3431";
+    g.x.beginPath();
+    g.x.ellipse(a, b, 0.03 * g.px, 0.05 * g.px, 0, 0, 7);
+    g.x.fill();
+  } },
+  bison: { n: "Bison", len: 1.35, hip: 1, sho: 1.22, r: [0.38, 0.45, 0.6], neck: [-0.12, 0.55, 0.5, 0.33], head: [0.36, 0.27, 0.15, -0.95], legs: [0.18, 0.1, 0.075, 0.095], back: 0.12, up: 0.3, low: -0.55, lowHead: -1.2, eye: 0.11, fur: 1300, furLen: 0.1, coat: { back: "#5a3a22", body: "#6d4729", belly: "#4a2e1a", leg: "#3a2415", neck: "#4a2c18", head: "#38210f", nose: "#120d0a", hoof: "#1a120c" }, tail: fnTail("rope", 0.6, 0.03, "#4a2e1a", "#1f130a"), extra: (g) => {
+    const { X, Y: Y2 } = g;
+    fnTuft(g, [[X(g.shoX - 0.1), Y2(g.shoY - 0.35)], [X(g.neck2[0] - 0.1), Y2(g.neck2[1] - 0.25)], [X(g.muz[0] - 0.12), Y2(g.muz[1] - 0.02)]], 0.3, "#3a2210", "#1f1108", 70, () => [0.05, 1]);
+    fnTuft(g, [[X(g.neck2[0] - 0.2), Y2(g.neck2[1] + 0.24)], [X(g.neck2[0] + 0.1), Y2(g.neck2[1] + 0.2)]], 0.14, "#4a2c16", "#28160a", 30, () => [0.4, -0.3]);
+    fnHorn(g, [[0.02, 0.9, 0.045], [-0.25, 1.35, 0.035], [-0.05, 1.9, 0.01]], "#2f2824", "#0f0b09");
+  } },
+  llama: { n: "Llama", len: 0.68, hip: 0.84, sho: 0.86, r: [0.27, 0.265, 0.26], neck: [1.22, 0.68, 0.17, 0.12], head: [0.2, 0.1, 0.06, -0.15], legs: [0.12, 0.055, 0.042, 0.055], back: 0.12, up: 0.25, low: -0.4, lowHead: -0.9, ear: ["point", 0.075, 0, 1.05], eye: 0.2, fur: 1100, furLen: 0.09, furL: "#ffffff", coat: { back: "#efe6d4", body: "#f6efe0", belly: "#e8dcc4", leg: "#eadfc8", head: "#f3ebdb", ear: "#e2d4ba", earIn: "#d9b8a0", muzzle: "#c9a988", nose: "#4a342a", hoof: "#5b4a3a" }, tail: fnTail("short", 0.13, 0.08, "#efe6d4") },
+  sheep: { n: "Sheep", thigh: 0, len: 0.5, hip: 0.52, sho: 0.53, r: [0.24, 0.255, 0.24], neck: [0.45, 0.25, 0.17, 0.11], head: [0.17, 0.085, 0.055, -0.55], legs: [0.07, 0.035, 0.028, 0.036], back: 0.1, up: 0.12, low: -0.55, lowHead: -1, eye: 0.18, fur: 0, ear: ["long", 0.055, -0.02, 0.45], coat: { back: "#f3eee2", body: "#f8f4ea", belly: "#ddd4c2", leg: "#2c2522", neck: "#f3eee2", head: "#352c28", ear: "#2c2522", earIn: "#6b5348", nose: "#120e0c", hoof: "#17120f", eye: "#c9a23a" }, tail: fnTail("short", 0.08, 0.07, "#f3eee2"), torso: (g) => {
+    /* a woolly edge */
+    const r = fnRnd(4);
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * 6.283;
+      g.x.beginPath();
+      g.x.arc(g.X(0.25 + Math.cos(a) * 0.43), g.Y(0.55 + Math.sin(a) * 0.235), (0.06 + r() * 0.03) * g.px, 0, 7);
+      g.x.fill();
+    }
+  }, pattern: (g) => {
+    const r = fnRnd(6);
+    g.x.strokeStyle = "rgba(150,132,104,.4)";
+    g.x.lineWidth = 1.3;
+    for (let i = 0; i < 130; i++) {
+      g.x.beginPath();
+      g.x.arc(g.X(-0.25 + r()), g.Y(0.3 + r() * 0.52), 2 + r() * 3.4, r() * 6, r() * 6 + 3.4);
+      if (g.Y(0) > 0) g.x.stroke();
+    }
+  } },
+  goat: { n: "Goat", thigh: 0, len: 0.52, hip: 0.52, sho: 0.54, r: [0.17, 0.18, 0.18], neck: [0.85, 0.32, 0.13, 0.085], head: [0.19, 0.075, 0.048, -0.55], legs: [0.07, 0.034, 0.028, 0.036], back: 0.1, up: 0.24, low: -0.55, lowHead: -1, eye: 0.2, ear: ["long", 0.06, 0, 0.55], furLen: 0.05, coat: { back: "#6a4a30", body: "#c9a87c", belly: "#efe3cc", leg: "#4a3322", head: "#8a6442", ear: "#6a4a30", earIn: "#d9b8a0", muzzle: "#e9dcc4", nose: "#2a1c16", hoof: "#1d1510", eye: "#d6b03a" }, tail: fnTail("short", 0.09, 0.03, "#6a4a30"), extra: (g) => {
+    fnHorn(g, [[0.02, 0.85, 0.02], [-0.18, 1.9, 0.017], [-0.6, 2.5, 6e-3]], "#8f8570", "#4a4234");
+    const [a, b] = fnHead(g, 0.86, -0.75);
+    fnTuft(g, [[a - 2, b], [a + 3, b]], 0.11, "#efe3cc", "#b39b78", 10, () => [-0.1, 1]);
+  } }
+};
+/* ---- the ones that aren't on four legs like that ---- */
+function fnCroc(pose, k) {
+  const c = fnCanvas(256, 256), x = c.getContext("2d"), px = 62, G4 = 246, X = (m) => 116 + m * px, Y2 = (m) => G4 - m * px, w2 = pose === "walk" ? Math.sin(k * 6.283) : 0, leg = (a, s, d) => fnLimb(x, [[X(a), Y2(0.24), 7], [X(a + s * 0.12 + d * 0.1), Y2(0.16), 5.5], [X(a + d * 0.16), Y2(0.04), 5]]);
+  x.fillStyle = "#3d4a28";
+  leg(0.1, 1, -w2);
+  leg(0.86, 1, w2);
+  x.fillStyle = "#56683a";
+  fnLimb(x, fnSmooth([[X(-1.75), Y2(0.07 + w2 * 0.02), 1.5], [X(-1.1), Y2(0.14 - w2 * 0.02), 7], [X(-0.3), Y2(0.26), 13], [X(0.4), Y2(0.3), 17], [X(0.95), Y2(0.3), 14], [X(1.25), Y2(0.32), 11.5]]));
+  const op = pose === "graze" ? 0.2 : 0.02;
+  fnLimb(x, [[X(1.25), Y2(0.36), 10], [X(1.6), Y2(0.36 + op * 0.7), 6], [X(1.98), Y2(0.36 + op * 1.6), 4.4]]);
+  x.fillStyle = "#c9c08c";
+  fnLimb(x, [[X(1.25), Y2(0.26), 7], [X(1.6), Y2(0.25), 4], [X(1.94), Y2(0.25), 3]]);
+  x.fillStyle = "#4e6033";
+  leg(-0.02, 1, w2);
+  leg(0.98, 1, -w2);
+  x.save();
+  x.globalCompositeOperation = "source-atop";
+  x.fillStyle = "rgba(214,204,150,.8)";
+  x.fillRect(X(-1.2), Y2(0.17), 2.6 * px, 8);
+  const r = fnRnd(9);
+  for (let i = 0; i < 260; i++) {
+    x.fillStyle = i % 2 ? "rgba(24,32,12,.34)" : "rgba(150,170,104,.4)";
+    x.fillRect(X(-1.7 + r() * 3.6), Y2(0.1 + r() * 0.5), 4, 2.6);
+  }
+  x.restore();
+  fnFinish(c, { u: 120 });
+  x.fillStyle = "#35421f";
+  for (let i = 0; i < 26; i++) {
+    const m = -1.55 + i * 0.1, y = m < -0.3 ? 0.1 + (m + 1.55) / 1.25 * 0.36 : 0.46 + Math.sin((m + 0.3) / 1.35 * 3) * 0.11;
+    x.beginPath();
+    x.moveTo(X(m), Y2(y) + 2);
+    x.lineTo(X(m + 0.05), Y2(y + 0.075));
+    x.lineTo(X(m + 0.1), Y2(y) + 2);
+    x.fill();
+  }
+  x.fillStyle = "#fdf9ea";
+  for (let i = 0; i < 12; i++) {
+    const m = 1.42 + i * 0.045;
+    x.beginPath();
+    x.moveTo(X(m), Y2(0.31 + op * (0.6 + i * 0.05)));
+    x.lineTo(X(m + 0.02), Y2(0.255 + op * (0.4 + i * 0.05)));
+    x.lineTo(X(m + 0.04), Y2(0.31 + op * (0.6 + i * 0.05)));
+    x.fill();
+  }
+  x.fillStyle = "#56683a";
+  x.beginPath();
+  x.arc(X(1.3), Y2(0.52), 5, 0, 7);
+  x.fill();
+  x.fillStyle = "#e9c83a";
+  x.beginPath();
+  x.arc(X(1.32), Y2(0.53), 3, 0, 7);
+  x.fill();
+  x.fillStyle = "#0b0906";
+  x.fillRect(X(1.32) - 0.8, Y2(0.53) - 2.6, 1.6, 5.2);
+  return [c, px];
+}
+function fnTortoise(pose, k) {
+  const c = fnCanvas(256, 256), x = c.getContext("2d"), px = 150, G4 = 246, X = (m) => 128 + m * px, Y2 = (m) => G4 - m * px, w2 = pose === "walk" ? Math.sin(k * 6.283) * 0.05 : 0, low = pose === "graze", SK = "#8f8a68";
+  x.fillStyle = fnShade(SK, -34);
+  fnLimb(x, [[X(-0.3), Y2(0.2), 15], [X(-0.33 - w2), Y2(0.06), 12]]);
+  fnLimb(x, [[X(0.34), Y2(0.2), 15], [X(0.38 + w2), Y2(0.06), 12]]);
+  x.fillStyle = SK;
+  fnLimb(x, fnSmooth([[X(0.32), Y2(0.26), 14], [X(0.5), Y2(low ? 0.2 : 0.36), 10], [X(0.64), Y2(low ? 0.1 : 0.46), 13], [X(0.7), Y2(low ? 0.08 : 0.45), 9]]));
+  fnLimb(x, [[X(-0.2), Y2(0.2), 18], [X(-0.2 + w2), Y2(0.07), 15]]);
+  fnLimb(x, [[X(0.24), Y2(0.2), 18], [X(0.26 - w2), Y2(0.07), 15]]);
+  fnLimb(x, [[X(-0.48), Y2(0.2), 6], [X(-0.57), Y2(0.13), 2]]);
+  fnFinish(c, { u: 120 });
+  const s = fnCanvas(256, 256), y = s.getContext("2d");
+  y.fillStyle = "#6b5226";
+  y.beginPath();
+  y.moveTo(X(-0.52), Y2(0.2));
+  y.bezierCurveTo(X(-0.5), Y2(0.74), X(0.42), Y2(0.78), X(0.5), Y2(0.2));
+  y.quadraticCurveTo(X(0), Y2(0.1), X(-0.52), Y2(0.2));
+  y.fill();
+  y.globalCompositeOperation = "source-atop";
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
+    const a = X(-0.46 + i * 0.19 + j % 2 * 0.095), b = Y2(0.22 + j * 0.17);
+    for (const [q, cl2] of [[15.5, "#3a2a10"], [12.5, "#a07e3a"], [8, "#c4a254"], [4, "#8a6a2c"]]) {
+      y.fillStyle = cl2;
+      y.beginPath();
+      for (let u = 0; u < 6; u++) y.lineTo(a + Math.cos(u * 1.047 + 0.52) * q, b + Math.sin(u * 1.047 + 0.52) * q * 0.95);
+      y.fill();
+    }
+  }
+  y.globalCompositeOperation = "source-over";
+  fnFinish(s, { u: 220 });
+  x.drawImage(s, 0, 0);
+  x.fillStyle = "#120d08";
+  x.beginPath();
+  x.arc(X(0.67), Y2(low ? 0.13 : 0.5), 2.6, 0, 7);
+  x.fill();
+  x.fillStyle = "#fff";
+  x.beginPath();
+  x.arc(X(0.673), Y2(low ? 0.137 : 0.507), 0.9, 0, 7);
+  x.fill();
+  return [c, px];
+}
+/* long-legged birds: o = { px, leg, body, neck, col, ... } */
+function fnWader(o, pose, k) {
+  const c = fnCanvas(256, 256), x = c.getContext("2d"), px = o.px, G4 = 246, X = (m) => (o.x || 104) + m * px, Y2 = (m) => G4 - m * px, a = pose === "walk" ? Math.sin(k * 6.283) : 0, low = pose === "graze", H3 = o.leg, leg = (s, col3, tuck) => {
+    x.fillStyle = col3;
+    const f = tuck ? [[X(0), Y2(H3), o.lw * 1.5], [X(0.02), Y2(H3 * 0.52), o.lw * 1.15], [X(-o.leg * 0.3), Y2(H3 * 0.68), o.lw]] : [[X(0), Y2(H3), o.lw * 1.5], [X(-0.05 * s * H3 + s * a * 0.14 * H3), Y2(H3 * 0.5), o.lw * 1.2], [X(s * a * 0.26 * H3), Y2(0.02), o.lw]];
+    fnLimb(x, f);
+    if (!tuck) fnLimb(x, [[f[2][0], f[2][1], o.lw], [f[2][0] + o.lw * 4.4, f[2][1] + 1, o.lw * 0.6]]);
+  };
+  leg(-1, fnShade(o.legC, -30), false);
+  leg(1, o.legC, pose === "stand" && o.tuck);
+  const by = H3 + o.r * 0.7, n0 = [o.bl * 0.62, by + o.r * 0.3], hd = low ? [o.bl * 1.15, 0.13] : [o.bl * 0.95, by + o.neck];
+  x.fillStyle = o.col;
+  fnLimb(x, fnSmooth([[X(-o.bl), Y2(by + o.r * 0.15), o.r * 0.18 * px], [X(-o.bl * 0.4), Y2(by), o.r * 0.86 * px], [X(o.bl * 0.15), Y2(by), o.r * px], [X(n0[0]), Y2(n0[1]), o.r * 0.6 * px]]));
+  x.fillStyle = o.neckC || o.col;
+  fnLimb(x, fnSmooth(low ? [[X(n0[0]), Y2(n0[1]), o.nw * 1.9 * px], [X(o.bl * 1.2), Y2(by + o.neck * 0.16), o.nw * 1.1 * px], [X(o.bl * 1.32), Y2(by * 0.55), o.nw * px], [X(hd[0]), Y2(hd[1] + o.hr), o.nw * px]] : [[X(n0[0]), Y2(n0[1]), o.nw * 1.9 * px], [X(o.bl * 1.12), Y2(by + o.neck * 0.32), o.nw * 1.15 * px], [X(o.bl * (o.s || 0.72)), Y2(by + o.neck * 0.68), o.nw * px], [X(hd[0] - o.hr * 0.6), Y2(hd[1]), o.nw * px]], 7));
+  x.fillStyle = o.headC || o.col;
+  fnLimb(x, [[X(hd[0]), Y2(hd[1]), o.hr * px]]);
+  fnFur(x, 260, [0, 0, 256, 246], "#ffffff", o.dark, 8, 5, 2.9);
+  fnFinish(c, { u: 190 });
+  /* folded wing: rows of feathers */
+  x.save();
+  x.globalAlpha = 0.95;
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 8 - j; i++) {
+    x.fillStyle = j === 0 ? o.tip : i % 2 ? o.wing : fnShade(o.wing, -14);
+    x.beginPath();
+    x.ellipse(X(-o.bl * 0.86 + i * o.bl * 0.19 + j * o.bl * 0.1), Y2(by - o.r * 0.12 + j * o.r * 0.27), o.bl * 0.24 * px, o.r * 0.2 * px, 0.34, 0, 7);
+    x.fill();
+  }
+  x.restore();
+  if (o.plume) {
+    x.fillStyle = o.plume;
+    for (let i = 0; i < 9; i++) {
+      x.beginPath();
+      x.ellipse(X(-o.bl * 0.98 + i % 3 * 0.05), Y2(by + 0.16 - i * 0.035), 0.13 * px, 0.045 * px, 0.6 - i * 0.12, 0, 7);
+      x.fill();
+    }
+  }
+  o.beak(x, X(hd[0]), Y2(hd[1]), px, low);
+  x.fillStyle = o.eyeC || "#f4d23a";
+  x.beginPath();
+  x.arc(X(hd[0] + o.hr * 0.2), Y2(hd[1] + o.hr * 0.2), o.hr * 0.38 * px, 0, 7);
+  x.fill();
+  x.fillStyle = "#0b0907";
+  x.beginPath();
+  x.arc(X(hd[0] + o.hr * 0.24), Y2(hd[1] + o.hr * 0.2), o.hr * 0.22 * px, 0, 7);
+  x.fill();
+  return [c, px];
+}
+var FN_WADERS = {
+  flamingo: { px: 158, x: 108, leg: 0.62, lw: 2, legC: "#f08a94", r: 0.145, bl: 0.27, neck: 0.62, nw: 0.026, hr: 0.045, col: "#f58ea0", neckC: "#f79aab", wing: "#f26f88", tip: "#2a1f22", dark: "#b83f58", tuck: 1, s: 0.55, beak: (x, a, b, px, low) => {
+    x.save();
+    x.translate(a, b);
+    x.rotate(low ? 1.9 : 0.25);
+    x.fillStyle = "#f7d9cf";
+    x.beginPath();
+    x.moveTo(3, -4);
+    x.quadraticCurveTo(15, -4, 17, 5);
+    x.lineTo(12, 7);
+    x.lineTo(3, 5);
+    x.fill();
+    x.fillStyle = "#1c1718";
+    x.beginPath();
+    x.moveTo(14, -1);
+    x.quadraticCurveTo(20, 5, 15, 13);
+    x.quadraticCurveTo(11, 9, 11, 5);
+    x.fill();
+    x.restore();
+  } },
+  ostrich: { px: 96, x: 100, leg: 1.12, lw: 3.6, legC: "#d9a99a", r: 0.36, bl: 0.52, neck: 0.98, nw: 0.044, hr: 0.075, col: "#211c1b", neckC: "#d8aa9c", headC: "#cda294", wing: "#2b2523", tip: "#f6f3ec", dark: "#000000", plume: "#f8f5ee", s: 0.9, eyeC: "#4a2c14", beak: (x, a, b, px, low) => {
+    x.save();
+    x.translate(a, b);
+    x.rotate(low ? 1.2 : 0.08);
+    x.fillStyle = "#c9956b";
+    x.beginPath();
+    x.moveTo(4, -5);
+    x.lineTo(18, 0);
+    x.lineTo(4, 4);
+    x.fill();
+    x.restore();
+  } }
+};
+function fnPenguin(pose, k) {
+  const c = fnCanvas(256, 256), x = c.getContext("2d"), px = 215, G4 = 246, a = pose === "walk" ? Math.sin(k * 6.283) : 0, low = pose === "graze";
+  x.save();
+  x.translate(128, G4);
+  x.rotate(a * 0.1);
+  x.fillStyle = "#ef9c2f";
+  for (const s of [-1, 1]) {
+    x.beginPath();
+    x.ellipse(s * 21 + 8, -6 - Math.max(0, a * s) * 9, 25, 8, 0, 0, 7);
+    x.fill();
+  }
+  x.restore();
+  const b = fnCanvas(256, 256), q = b.getContext("2d");
+  q.translate(128, G4);
+  q.rotate(a * 0.1);
+  q.fillStyle = "#1d2430";
+  fnLimb(q, fnSmooth([[-34, -14, 9], [-6, -44, 43], [-2, -96, 47], [4, -142, 33], [low ? 16 : 8, low ? -160 : -176, 28]], 8));
+  q.save();
+  q.globalCompositeOperation = "source-atop";
+  q.fillStyle = "#fbfaf4";
+  q.beginPath();
+  q.ellipse(24, -76, 36, 66, 0.06, 0, 7);
+  q.fill();
+  const g = q.createLinearGradient(0, -160, 0, -116);
+  g.addColorStop(0, "#ffb52e");
+  g.addColorStop(1, "rgba(255,226,140,0)");
+  q.fillStyle = g;
+  q.beginPath();
+  q.ellipse(24, -138, 19, 24, 0.2, 0, 7);
+  q.fill();
+  q.restore();
+  fnFur(q, 500, [-60, -210, 60, 0], "#8fa0b8", "#05070b", 7, 4, 1.7);
+  fnFinish(b, { u: 230 });
+  /* flipper, beak, eye */
+  q.fillStyle = "#161c26";
+  fnLimb(q, fnSmooth([[-18, -124, 12], [-30 - a * 5, -84, 12], [-34 - a * 12, -46, 5]], 6));
+  const hx = low ? 16 : 8, hy = low ? -160 : -176;
+  q.fillStyle = "#ffb52e";
+  q.beginPath();
+  q.ellipse(hx + 4, hy + 8, 10, 13, 0.3, 0, 7);
+  q.fill();
+  q.fillStyle = "#1a1d22";
+  q.beginPath();
+  q.moveTo(hx + 23, hy - 9);
+  q.quadraticCurveTo(hx + 48, hy - 8 + (low ? 10 : 0), hx + 62, hy + (low ? 16 : 2));
+  q.quadraticCurveTo(hx + 42, hy + 4 + (low ? 8 : 0), hx + 23, hy + 5);
+  q.fill();
+  q.strokeStyle = "#f0803c";
+  q.lineWidth = 3;
+  q.beginPath();
+  q.moveTo(hx + 27, hy + 3);
+  q.quadraticCurveTo(hx + 42, hy + 2 + (low ? 8 : 0), hx + 54, hy + 3 + (low ? 11 : 0));
+  q.stroke();
+  q.fillStyle = "#0a0a0a";
+  q.beginPath();
+  q.arc(hx + 14, hy - 6, 4.6, 0, 7);
+  q.fill();
+  q.fillStyle = "#fff";
+  q.beginPath();
+  q.arc(hx + 15.6, hy - 7.6, 1.5, 0, 7);
+  q.fill();
+  x.drawImage(b, 0, 0);
+  return [c, px];
+}
+var FN_FRAMES = [["stand", 0], ["graze", 0], ["walk", 0], ["walk", 0.25], ["walk", 0.5], ["walk", 0.75]];
+var FN_SHEET = /* @__PURE__ */ new Map();
+var FN_NAMES = { croc: "Crocodile", tortoise: "Giant Tortoise", flamingo: "Flamingo", ostrich: "Ostrich", penguin: "Penguin" };
+var fnName = (k) => FN_NAMES[k] || BEASTS[k].n;
+/* one animal's whole sheet (six frames in a row). Painted one frame per call, so meeting a new animal never makes the game hitch:
+   null until it's done, then { c: canvas, m: how many metres wide a frame is } */
+function fnSheet(k) {
+  let S2 = FN_SHEET.get(k);
+  if (!S2) FN_SHEET.set(k, S2 = { c: fnCanvas(256 * FN_FRAMES.length, 256), n: 0, m: 2 });
+  if (S2.n >= FN_FRAMES.length) return S2;
+  const [pose, t2] = FN_FRAMES[S2.n];
+  let f, px;
+  if (BEASTS[k]) {
+    f = fnBeast(BEASTS[k], pose, t2);
+    px = BEASTS[k].px;
+  } else [f, px] = k === "croc" ? fnCroc(pose, t2) : k === "tortoise" ? fnTortoise(pose, t2) : k === "penguin" ? fnPenguin(pose, t2) : fnWader(FN_WADERS[k], pose, t2);
+  S2.c.getContext("2d").drawImage(f, S2.n * 256, 0);
+  S2.m = 256 / px;
+  return ++S2.n >= FN_FRAMES.length ? S2 : null;
+}
+
 // js/deer.js
 var deer_exports = {};
 __export(deer_exports, {
   Deer: () => Deer
 });
 import * as THREE73 from "three";
-function drawDeer(ctx, pose, k, buck, coat) {
-  ctx.clearRect(0, 0, W, H2);
-  const body = coat.body, back = coat.back, belly = "#efe4d2", leg = coat.leg, hoof = "#1d1712", ground2 = 178;
-  const legs = [[86, 108, 0, 0], [96, 108, Math.PI, 1], [170, 104, Math.PI * 0.5, 0], [180, 104, Math.PI * 1.5, 1]];
-  const amp = pose === "run" ? 0.75 : pose === "walk" ? 0.38 : 0;
-  const drawLeg = ([hx2, hy2, ph, near]) => {
-    const a = Math.sin(k * Math.PI * 2 + ph) * amp, bend = Math.max(0, Math.sin(k * Math.PI * 2 + ph + 1.2)) * amp * 1.1;
-    const L1 = 38, L2 = ground2 - hy2 - L1 + 4;
-    const kx2 = hx2 + Math.sin(a) * L1, ky = hy2 + Math.cos(a) * L1;
-    const fx = kx2 + Math.sin(a - bend) * L2, fy = Math.min(ground2, ky + Math.cos(a - bend) * L2);
-    ctx.strokeStyle = near ? leg : shade5(leg, -18);
-    ctx.lineCap = "round";
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(hx2, hy2 - 6);
-    ctx.lineTo(kx2, ky);
-    ctx.stroke();
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    ctx.moveTo(kx2, ky);
-    ctx.lineTo(fx, fy);
-    ctx.stroke();
-    ctx.fillStyle = hoof;
-    ctx.beginPath();
-    ctx.ellipse(fx + 2, fy, 5, 3.5, 0, 0, 7);
-    ctx.fill();
-  };
-  for (const l of legs) if (!l[3]) drawLeg(l);
-  const g = ctx.createLinearGradient(0, 62, 0, 128);
-  g.addColorStop(0, back);
-  g.addColorStop(0.55, body);
-  g.addColorStop(1, shade5(body, 18));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(132, 96, 64, 27, -0.03, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = belly;
-  ctx.beginPath();
-  ctx.ellipse(130, 114, 46, 9, 0, 0, Math.PI);
-  ctx.fill();
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.ellipse(78, 92, 24, 25, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#f6f1e8";
-  ctx.beginPath();
-  ctx.ellipse(62, 92, 8, 14, 0.2, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = pose === "run" ? "#fbf8f2" : back;
-  ctx.beginPath();
-  if (pose === "run") ctx.ellipse(56, 70, 6, 14, -0.5, 0, 7);
-  else ctx.ellipse(58, 82, 6, 11, 0.4, 0, 7);
-  ctx.fill();
-  for (const l of legs) if (l[3]) drawLeg(l);
-  const graze = pose === "graze", hx = graze ? 214 : 210, hy = graze ? 150 : 40;
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.moveTo(176, 84);
-  ctx.quadraticCurveTo(graze ? 196 : 186, graze ? 110 : 64, hx - 10, hy + 2);
-  ctx.lineTo(hx + 4, hy + 12);
-  ctx.quadraticCurveTo(graze ? 206 : 200, graze ? 126 : 82, 190, 108);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#f2ebe0";
-  ctx.beginPath();
-  ctx.ellipse(graze ? 200 : 196, graze ? 122 : 74, 7, 5, 0.8, 0, 7);
-  ctx.fill();
-  ctx.save();
-  ctx.translate(hx, hy);
-  ctx.rotate(graze ? 1.2 : 0.18);
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.ellipse(6, 4, 17, 11, 0, 0, 7);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(22, 9, 10, 7, 0.15, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#1b1512";
-  ctx.beginPath();
-  ctx.ellipse(30, 8, 4, 3.4, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#f3ede4";
-  ctx.beginPath();
-  ctx.ellipse(22, 14, 7, 3, 0.1, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#120d0a";
-  ctx.beginPath();
-  ctx.arc(8, 0, 2.8, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(8.8, -0.8, 0.9, 0, 7);
-  ctx.fill();
-  for (const [ex, ey, r] of [[-6, -10, -0.9], [-1, -12, -0.5]]) {
-    ctx.fillStyle = shade5(body, -10);
-    ctx.beginPath();
-    ctx.ellipse(ex, ey, 6, 13, r, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#d9c2aa";
-    ctx.beginPath();
-    ctx.ellipse(ex + 0.5, ey, 3, 8, r, 0, 7);
-    ctx.fill();
+/* six looks (three coats, with and without antlers), ten frames each: painted one frame at a time in the background */
+function deerArt(i, paint) {
+  if (!ATLAS2) ATLAS2 = [];
+  let A = ATLAS2[i];
+  if (A && A.tex) return A.tex;
+  if (!paint) return null;
+  if (!A) {
+    A = ATLAS2[i] = { c: fnCanvas(W * FRAMES4.length, H2), n: 0, tex: null };
+    A.spec = FN_DEER(COATS2[i >> 1], !!(i & 1));
   }
-  if (buck) {
-    ctx.strokeStyle = "#d8c6a0";
-    ctx.lineCap = "round";
-    ctx.lineWidth = 3.6;
-    for (const s of [0, 1]) {
-      const ox = s ? 2 : -3;
-      ctx.beginPath();
-      ctx.moveTo(ox, -8);
-      ctx.quadraticCurveTo(ox - 14, -26, ox + 2, -44);
-      ctx.stroke();
-      ctx.lineWidth = 2.6;
-      for (const [t1, t2] of [[-20, -6], [-30, -2], [-38, 2]]) {
-        ctx.beginPath();
-        ctx.moveTo(ox - 6, t1);
-        ctx.lineTo(ox + t2 + 6, t1 - 12);
-        ctx.stroke();
-      }
-      ctx.lineWidth = 3.6;
-    }
-  }
-  ctx.restore();
-}
-function shade5(hex2, d) {
-  const n = parseInt(hex2.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d));
-  return "#" + [c(n >> 16), c(n >> 8 & 255), c(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("");
-}
-function atlas3() {
-  if (ATLAS2) return ATLAS2;
-  ATLAS2 = [];
-  for (const coat of COATS2) for (const buck of [false, true]) {
-    const c = document.createElement("canvas");
-    c.width = W * FRAMES4.length;
-    c.height = H2;
-    const x = c.getContext("2d");
-    FRAMES4.forEach(([pose, k], i) => {
-      x.save();
-      x.translate(i * W, 0);
-      x.beginPath();
-      x.rect(0, 0, W, H2);
-      x.clip();
-      drawDeer(x, pose, k, buck, coat);
-      x.restore();
-    });
-    const t2 = new THREE73.CanvasTexture(c);
-    t2.colorSpace = THREE73.SRGBColorSpace;
-    t2.anisotropy = 4;
-    ATLAS2.push(t2);
-  }
-  return ATLAS2;
+  const [pose, k] = FRAMES4[A.n];
+  A.c.getContext("2d").drawImage(fnBeast(A.spec, pose, k, W, H2, 178, 98, 62), A.n * W, 0);
+  if (++A.n < FRAMES4.length) return null;
+  const t2 = A.tex = new THREE73.CanvasTexture(A.c);
+  t2.colorSpace = THREE73.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
 }
 var MAX_DEER, FAR2, W, H2, rnd10, COATS2, ATLAS2, FRAMES4, Deer;
 var init_deer = __esm({
@@ -19509,6 +20230,7 @@ var init_deer = __esm({
         this.list = [];
         this.spawnT = 2;
         this.t = 0;
+        this.artI = this.artK = 0;
         this.quietT = 0;
         this.quiet = 0;
       }
@@ -19561,13 +20283,17 @@ var init_deer = __esm({
         }
       }
       _add(x, z, o) {
-        const tex4 = atlas3(), ci = o ? Math.max(0, o.c >> 1) % COATS2.length : Math.floor(rnd10() * COATS2.length), buck = o ? !!(o.c & 1) : rnd10() < 0.35, map = tex4[ci * 2 + (buck ? 1 : 0)].clone();
+        let look = o ? (Math.max(0, o.c >> 1) % COATS2.length) * 2 + (o.c & 1) : Math.floor(rnd10() * COATS2.length) * 2 + (rnd10() < 0.35 ? 1 : 0);
+        /* its picture isn't painted yet: one that is, or come back in a moment */
+        if (!deerArt(look)) look = [0, 1, 2, 3, 4, 5].find((q) => deerArt(q)) ?? -1;
+        if (look < 0) return;
+        const ci = look >> 1, buck = !!(look & 1), map = deerArt(look).clone();
         map.repeat.set(1 / FRAMES4.length, 1);
         map.needsUpdate = true;
         const mat5 = new THREE73.SpriteMaterial({ map, alphaTest: 0.4, transparent: true, depthWrite: true, fog: true });
         const sprite = new THREE73.Sprite(mat5), s = o ? o.s : 0.9 + rnd10() * 0.2;
         sprite.center.set(0.5, (H2 - 178) / H2);
-        sprite.scale.set(2.2 * s, 2.2 * s * H2 / W, 1);
+        sprite.scale.set(2.61 * s, 2.61 * s * H2 / W, 1);
         this.scene.add(sprite);
         this.list.push({ nid: o ? o.id : this.nid = (this.nid || 0) + 1, look: ci * 2 + (buck ? 1 : 0), sprite, mat: mat5, x, z, y: this.world.heightAt(x, z), yaw: rnd10() * 6.28, state: rnd10() < 0.6 ? "graze" : "walk", st: 2 + rnd10() * 6, k: rnd10(), sp: 0, s, dead: 0, vx: 0, vy: 0, vz: 0, spin: 0, fade: 1 });
       }
@@ -19602,7 +20328,9 @@ var init_deer = __esm({
           seen.add(id);
           let d = this.list.find((q) => q.nid === id);
           if (!d) {
+            const n0 = this.list.length;
             this._add(x, z, { id, c: look | 0, s: Math.max(0.6, Math.min(1.4, +s || 1)) });
+            if (this.list.length === n0) continue;
             d = this.list[this.list.length - 1];
           }
           Object.assign(d, { tx: x, tz: z, tyaw: yaw, tsp: sp2, state: ["graze", "stand", "walk", "run"][st] || "graze", gone: false });
@@ -19626,6 +20354,7 @@ var init_deer = __esm({
           return null;
         }
         this.t += dt;
+        if (this.artI < 6 && (this.artK = (this.artK + 1) % 5) === 0 && deerArt(this.artI, true)) this.artI++;
         let hit = null;
         if (!this.net && (this.spawnT -= dt) <= 0) {
           this.spawnT = 2.5 + rnd10() * 2;
@@ -33045,6 +33774,7 @@ function poiKind(t2) {
   if (t2.leisure === "amusement_arcade" || t2.amenity === "arcade" || /dave\s*(&|and)\s*buster|\bround\s*1\b|chuck\s*e\.?\s*cheese/i.test((t2.brand || "") + " " + (t2.name || "")) && !t2.highway && !t2.railway) return "arcade";
   if (/^(bar|pub|biergarten)$/.test(t2.amenity || "") && !t2.highway) return "bar";
   if (t2.leisure === "miniature_golf" && !t2.highway) return "minigolf";
+  if (t2.tourism === "zoo") return "zoo";
   if (t2.shop === "video_games" || t2["brand:wikidata"] === "Q202210" || t2.shop && /game\s*stop/i.test((t2.brand || "") + " " + (t2.name || ""))) return "gamazon";
   if (t2.shop && (t2["brand:wikidata"] === "Q533415" || /\bbest\s*buy\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "goodbuy";
   if (t2["brand:wikidata"] === "Q483551" || /wal-?\s*mart/i.test((t2.brand || "") + " " + (t2.name || ""))) return "mallmart";
@@ -44783,173 +45513,532 @@ function addGraves(world2, t2, polys, tileBounds, max = 2200) {
 import * as THREE30 from "three";
 import { mergeGeometries as mergeGeometries9 } from "three/addons/utils/BufferGeometryUtils.js";
 init_season();
-var NI2 = (g) => g.index ? g.toNonIndexed() : g;
-var two = (trunk, crown) => mergeGeometries9([mergeGeometries9(trunk.map(NI2)), mergeGeometries9(crown.map(NI2))], true);
-var blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, det = 0) => {
-  const g = new THREE30.IcosahedronGeometry(r, det);
-  g.scale(sx, sy, sz);
-  g.translate(x, y, z);
-  return g;
-};
-var cyl = (r0, r1, h, y, x = 0, z = 0, seg = 6) => {
-  const g = new THREE30.CylinderGeometry(r0, r1, h, seg);
-  g.translate(x, y, z);
-  return g;
-};
-var cone = (r, h, y, seg = 8) => {
-  const g = new THREE30.ConeGeometry(r, h, seg);
-  g.translate(0, y, 0);
-  return g;
-};
-function branches(y0, y1, n, len, tilt, r0 = 0.11, seed2 = 1) {
-  const out = [];
-  let s = seed2 * 9301 + 49297;
-  const rr3 = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let k = 0; k < n; k++) {
-    const a = k * 2.39996 + rr3() * 0.6, y = y0 + (y1 - y0) * (k + 0.5) / n, l = len * (0.75 + rr3() * 0.4), t2 = tilt * (0.8 + rr3() * 0.4);
-    const g = new THREE30.CylinderGeometry(r0 * 0.35, r0, l, 4);
-    g.translate(0, l / 2, 0);
-    g.rotateZ(t2);
-    g.rotateY(a);
-    g.translate(0, y, 0);
-    out.push(g);
-    const bx2 = -Math.sin(t2) * l * 0.66, by = Math.cos(t2) * l * 0.66, tw = new THREE30.CylinderGeometry(r0 * 0.18, r0 * 0.45, l * 0.5, 3);
-    tw.translate(0, l * 0.25, 0);
-    tw.rotateZ(t2 * 0.35);
-    tw.rotateY(a + (rr3() < 0.5 ? 0.7 : -0.7));
-    tw.translate(Math.cos(a) * bx2, y + by, -Math.sin(a) * bx2);
-    out.push(tw);
+/* ---- how a tree is made. Up close: a tapered trunk that bends a little, real boughs, and a crown of leafy sprigs (flat pictures of a
+   clump of leaves, cut out round the edges) laid over the shape of the crown and lit as if it were round. Everything, bark and leaves
+   of every species, is on one picture, so a kind of tree in a tile is one draw. Further off: one flat card that always faces you, with
+   a picture taken of that same tree. ---- */
+var TRL = 256, TRW = 1024, TRH = 512;
+var TR_CELL = { oak: [0, 0], maple: [1, 0], birch: [2, 0], skirt: [3, 0], willow: [0, 1], palm: [1, 1] };
+var TR_BARK = { brown: 0, grey: 1, white: 2, palmBark: 3 };
+var TR_ART = null;
+function treeRnd(s) {
+  s = Math.abs(s * 9301 + 49297 | 0) % 2147483646 + 1;
+  return () => (s = s * 16807 % 2147483647) / 2147483647;
+}
+function treeArt() {
+  if (TR_ART) return TR_ART;
+  const c = document.createElement("canvas");
+  c.width = TRW;
+  c.height = TRH;
+  const x = c.getContext("2d", { willReadFrequently: true }), r = treeRnd(5), grey = (v) => {
+    const g = Math.max(0, Math.min(255, v | 0));
+    return `rgb(${g},${g},${g})`;
+  };
+  const cell = (k, f) => {
+    const [a, b] = TR_CELL[k];
+    x.save();
+    x.translate(a * TRL, b * TRL);
+    x.beginPath();
+    x.rect(2, 2, TRL - 4, TRL - 4);
+    x.clip();
+    f();
+    x.restore();
+  };
+  /* one leaf: a pointed blade with a lighter half and a rib */
+  const blade = (px, py, a, l, w2, v) => {
+    x.save();
+    x.translate(px, py);
+    x.rotate(a);
+    x.fillStyle = grey(v);
+    x.beginPath();
+    x.moveTo(-l, 0);
+    x.quadraticCurveTo(-l * 0.1, -w2 * 1.5, l, 0);
+    x.quadraticCurveTo(-l * 0.1, w2 * 1.5, -l, 0);
+    x.fill();
+    x.fillStyle = grey(v + 26);
+    x.beginPath();
+    x.moveTo(-l, 0);
+    x.quadraticCurveTo(-l * 0.1, -w2 * 1.5, l, 0);
+    x.fill();
+    x.restore();
+  }, star = (px, py, a, l, v) => {
+    x.save();
+    x.translate(px, py);
+    x.rotate(a);
+    x.fillStyle = grey(v);
+    x.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const u = i / 10 * Math.PI * 2, q = i % 2 ? l * 0.45 : l * (i === 0 ? 1.15 : 0.95);
+      x.lineTo(Math.cos(u) * q, Math.sin(u) * q);
+    }
+    x.fill();
+    x.strokeStyle = grey(v + 30);
+    x.lineWidth = 1;
+    x.beginPath();
+    x.moveTo(-l * 0.4, 0);
+    x.lineTo(l, 0);
+    x.stroke();
+    x.restore();
+  };
+  /* a clump: leaves at the back dark, leaves on top light, a ragged edge */
+  const clump = (n, R5, one) => {
+    const lob = [];
+    for (let i = 0; i < 9; i++) lob.push(0.74 + r() * 0.26);
+    const edge = (a) => {
+      const u = (a / (Math.PI * 2) % 1 + 1) % 1 * 9, i = Math.floor(u), k = u - i;
+      return lob[i % 9] * (1 - k) + lob[(i + 1) % 9] * k;
+    };
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R5 * edge(a), px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d, lay = i / n;
+      one(px, py, a + (r() - 0.5) * 2.2, 96 + lay * 118 + (r() - 0.5) * 40 - (py - 128) * 0.16);
+    }
+  };
+  cell("oak", () => clump(430, 108, (a, b, u, v) => blade(a, b, u, 13 + r() * 5, 5.2, v)));
+  cell("maple", () => clump(330, 108, (a, b, u, v) => star(a, b, u, 12 + r() * 4, v)));
+  cell("birch", () => {
+    x.strokeStyle = "rgb(120,104,84)";
+    x.lineWidth = 2;
+    for (let i = 0; i < 9; i++) {
+      x.beginPath();
+      x.moveTo(128, 128);
+      x.quadraticCurveTo(128 + (r() - 0.5) * 120, 128 + (r() - 0.5) * 120, 128 + Math.cos(i * 0.7) * 98, 128 + Math.sin(i * 0.7) * 98);
+      x.stroke();
+    }
+    clump(400, 110, (a, b, u, v) => blade(a, b, u, 7.5 + r() * 3, 4.2, v + 8));
+  });
+  /* fir boughs hanging off a ring: solid where they join, fingers at the bottom */
+  cell("skirt", () => {
+    const g = x.createLinearGradient(0, 0, 0, 200);
+    g.addColorStop(0, grey(92));
+    g.addColorStop(1, grey(150));
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 118);
+    const finger = (px, y0, len, w2, v) => {
+      for (let k = 0; k < len; k += 2.6) {
+        const q = k / len, ww = w2 * (0.55 + 0.45 * Math.sin(Math.min(1, q * 1.5) * Math.PI * 0.6)) * (1 - q * q * 0.86);
+        for (const s of [-1, 1]) {
+          x.strokeStyle = grey(v + q * 52 + (r() - 0.5) * 34);
+          x.lineWidth = 1.7;
+          x.beginPath();
+          x.moveTo(px, y0 + k);
+          x.lineTo(px + s * ww * (0.8 + r() * 0.35), y0 + k + ww * 0.62);
+          x.stroke();
+        }
+      }
+    };
+    for (let lay = 0; lay < 4; lay++) for (let i = 0; i < 9; i++) {
+      const px = (i + (lay % 2 ? 0.5 : 0) + (r() - 0.5) * 0.35) * 31, y0 = 6 + lay * 26 + r() * 14;
+      finger(px, y0, 108 + r() * 38, 21, 104 + lay * 22);
+    }
+  });
+  cell("willow", () => {
+    for (let i = 0; i < 44; i++) {
+      const px = 14 + i / 44 * 228 + (r() - 0.5) * 8, len = 120 + r() * 124, sway = (r() - 0.5) * 20, v = 118 + r() * 80;
+      x.strokeStyle = "rgb(150,132,92)";
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(px, 0);
+      x.quadraticCurveTo(px + sway, len / 2, px + sway * 0.6, len);
+      x.stroke();
+      for (let k = 2; k < len; k += 6) {
+        const q = k / len, a = px + sway * (q < 0.5 ? q * 1.6 : 0.8 - (q - 0.5) * 0.4);
+        for (const s of [-1, 1]) blade(a + s * 3.4, k + 3, Math.PI / 2 - s * 0.55, 6.5, 2.3, v + (r() - 0.5) * 40);
+      }
+    }
+  });
+  /* a palm frond along the cell: the stem in the middle, long leaflets swept back */
+  cell("palm", () => {
+    for (const s of [-1, 1]) for (let i = 0; i < 46; i++) {
+      const q = i / 46, a = 8 + q * 236, l = 104 * Math.sin(Math.min(1, 0.22 + q * 1.1) * Math.PI * 0.92) * (1 - q * 0.25) + 10;
+      x.strokeStyle = grey(116 + r() * 84 + (s > 0 ? 18 : 0));
+      x.lineWidth = 5.4;
+      x.beginPath();
+      x.moveTo(a, 128);
+      x.quadraticCurveTo(a + l * 0.28, 128 + s * l * 0.5, a + l * 0.5, 128 + s * l);
+      x.stroke();
+    }
+    x.strokeStyle = "rgb(196,186,112)";
+    x.lineWidth = 6;
+    x.beginPath();
+    x.moveTo(0, 128);
+    x.lineTo(250, 128);
+    x.stroke();
+  });
+  /* four barks, side by side */
+  const bark = (i, base, dark, light, f) => {
+    x.save();
+    x.translate(512 + i * 128, 256);
+    x.beginPath();
+    x.rect(0, 0, 128, 256);
+    x.clip();
+    x.fillStyle = base;
+    x.fillRect(0, 0, 128, 256);
+    f(dark, light);
+    x.restore();
+  }, ridges = (n, w2) => (dark, light) => {
+    for (let i = 0; i < n; i++) {
+      const px = r() * 128, wv = (r() - 0.5) * 18, y0 = r() * 200 - 20;
+      for (const [q, o] of [[dark, 0], [light, 2]]) {
+        x.strokeStyle = q;
+        x.globalAlpha = 0.35 + r() * 0.4;
+        x.lineWidth = w2 * (0.5 + r());
+        x.beginPath();
+        x.moveTo(px + o, y0);
+        x.bezierCurveTo(px + wv + o, y0 + 30, px - wv + o, y0 + 60, px + o, y0 + 60 + r() * 90);
+        x.stroke();
+      }
+    }
+    x.globalAlpha = 1;
+  };
+  bark(0, "#76583c", "#3f2c1b", "#a07f5c", ridges(70, 3));
+  bark(1, "#86796a", "#4d443a", "#b0a491", ridges(60, 2.4));
+  bark(2, "#ece4d4", "#2b2622", "#fffaf0", (dark) => {
+    for (let i = 0; i < 74; i++) {
+      x.fillStyle = dark;
+      x.globalAlpha = 0.4 + r() * 0.5;
+      x.fillRect(r() * 128 - 8, r() * 256, 6 + r() * 26, 1 + r() * 2.6);
+    }
+    x.globalAlpha = 0.25;
+    x.fillStyle = "#c8a884";
+    for (let i = 0; i < 12; i++) x.fillRect(r() * 128, r() * 256, 10 + r() * 30, 5 + r() * 12);
+    x.globalAlpha = 1;
+  });
+  bark(3, "#93795a", "#54422c", "#bda37e", (dark, light) => {
+    for (let k = 0; k < 256; k += 13) {
+      x.fillStyle = dark;
+      x.fillRect(0, k, 128, 4);
+      x.fillStyle = light;
+      x.fillRect(0, k + 4, 128, 2);
+    }
+  });
+  TR_ART = { canvas: c, tex: treeTex(c, 6) };
+  return TR_ART;
+}
+/* a cut-out picture as a texture whose small versions keep their leaves: colour averaged by what's really there (so no dark halo),
+   and the edges held where they were, so trees don't thin out with distance */
+function treeTex(c, levels) {
+  const W3 = c.width, H3 = c.height, src = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W3, H3).data, M2 = [{ data: new Uint8Array(src.buffer.slice(0)), width: W3, height: H3 }];
+  const cover = (d, k) => {
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] * k > 107) n++;
+    return n / (d.length / 4);
+  }, c0 = cover(M2[0].data, 1);
+  for (let l = 1; l < levels; l++) {
+    const A = M2[l - 1], w2 = A.width >> 1, h = A.height >> 1, d = new Uint8Array(w2 * h * 4), s = A.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w2; i++) {
+      let R5 = 0, G4 = 0, B2 = 0, a = 0;
+      for (const o of [(j * 2 * A.width + i * 2) * 4, (j * 2 * A.width + i * 2 + 1) * 4, ((j * 2 + 1) * A.width + i * 2) * 4, ((j * 2 + 1) * A.width + i * 2 + 1) * 4]) {
+        const q = s[o + 3];
+        R5 += s[o] * q;
+        G4 += s[o + 1] * q;
+        B2 += s[o + 2] * q;
+        a += q;
+      }
+      const o = (j * w2 + i) * 4;
+      if (a) {
+        d[o] = R5 / a;
+        d[o + 1] = G4 / a;
+        d[o + 2] = B2 / a;
+        d[o + 3] = a / 4;
+      }
+    }
+    M2.push({ data: d, width: w2, height: h });
   }
-  return out;
+  for (let l = 1; l < levels; l++) {
+    let lo = 0.5, hi = 4;
+    const d = M2[l].data;
+    for (let k = 0; k < 9; k++) {
+      const m = (lo + hi) / 2;
+      cover(d, m) < c0 ? lo = m : hi = m;
+    }
+    for (let i = 3; i < d.length; i += 4) d[i] = Math.min(255, d[i] * lo);
+  }
+  /* empty spots take the colour next to them */
+  for (let l = levels - 2; l >= 0; l--) {
+    const A = M2[l], B2 = M2[l + 1];
+    for (let j = 0; j < A.height; j++) for (let i = 0; i < A.width; i++) {
+      const o = (j * A.width + i) * 4;
+      if (A.data[o + 3] > 3) continue;
+      const q = ((j >> 1) * B2.width + (i >> 1)) * 4;
+      A.data[o] = B2.data[q];
+      A.data[o + 1] = B2.data[q + 1];
+      A.data[o + 2] = B2.data[q + 2];
+    }
+  }
+  const t2 = new THREE30.DataTexture(M2[0].data, W3, H3, THREE30.RGBAFormat);
+  t2.mipmaps = M2;
+  t2.generateMipmaps = false;
+  t2.minFilter = THREE30.LinearMipmapLinearFilter;
+  t2.magFilter = THREE30.LinearFilter;
+  t2.colorSpace = THREE30.SRGBColorSpace;
+  t2.anisotropy = 2;
+  t2.needsUpdate = true;
+  return t2;
+}
+/* ---- the shapes ---- */
+function treeMaker(seed2, barkK) {
+  const P = [], N2 = [], U3 = [], A = [], r = treeRnd(seed2), bx2 = 512 + TR_BARK[barkK] * 128;
+  const nrm = (v) => {
+    const l = Math.hypot(...v) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const vert = (p, n, u, v, kind, sh, sw) => {
+    P.push(p[0], p[1], p[2]);
+    N2.push(n[0], n[1], n[2]);
+    U3.push(u / TRW, v / TRH);
+    A.push(kind, sh, sw);
+  }, quad = (a, b, c, d) => {
+    for (const q of [a, b, c, a, c, d]) vert(...q);
+  };
+  const T5 = {
+    r,
+    /* pts: [x, y, z, radius] from the bottom up */
+    tube(pts, seg, sw = 0) {
+      const rings = pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), s = nrm(cross(d, Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0])), t2 = cross(s, d), R5 = [];
+        for (let k = 0; k <= seg; k++) {
+          const q = k / seg * Math.PI * 2, c = Math.cos(q), e = Math.sin(q), n = [s[0] * c + t2[0] * e, s[1] * c + t2[1] * e, s[2] * c + t2[2] * e];
+          R5.push([[p[0] + n[0] * p[3], p[1] + n[1] * p[3], p[2] + n[2] * p[3]], n]);
+        }
+        return R5;
+      });
+      for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < seg; k++) {
+        const v = (l) => 256 + 4 + 246 * (1 - l / (pts.length - 1)), u = (q) => bx2 + 4 + 120 * q / seg, f = (l, q) => [rings[l][q][0], rings[l][q][1], u(q), v(l), 0, 0.92 + 0.08 * (l / pts.length), sw * l];
+        quad(f(i, k), f(i, k + 1), f(i + 1, k + 1), f(i + 1, k));
+      }
+    },
+    /* boughs growing up and out of the trunk */
+    boughs(y0, y1, n, len, tilt, r0, cx = 0, cz = 0) {
+      for (let k = 0; k < n; k++) {
+        const a = k * 2.39996 + r() * 0.6, y = y0 + (y1 - y0) * (k + 0.4) / n, l = len * (0.75 + r() * 0.45), t2 = tilt * (0.8 + r() * 0.4), c = Math.cos(a), s = Math.sin(a), h = Math.sin(t2) * l, v = Math.cos(t2) * l;
+        const mid = [cx + c * h * 0.5, y + v * 0.42, cz + s * h * 0.5, r0 * 0.6], end = [cx + c * h, y + v, cz + s * h, r0 * 0.16];
+        this.tube([[cx, y, cz, r0], mid, end], 3);
+        const b = a + (r() < 0.5 ? 0.8 : -0.8), l2 = l * 0.5;
+        this.tube([[mid[0], mid[1], mid[2], r0 * 0.4], [mid[0] + Math.cos(b) * l2 * 0.75, mid[1] + l2 * 0.62, mid[2] + Math.sin(b) * l2 * 0.75, r0 * 0.1]], 3);
+      }
+    },
+    /* one sprig: a flat clump at c looking along d. Lit from the middle of the crown (o) outwards */
+    sprig(k, c, d, w2, h, o, sh, roll = r() * 6.283) {
+      const [i, j] = TR_CELL[k], n = nrm(d), s0 = nrm(cross(Math.abs(n[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0], n)), t0 = cross(n, s0), cr = Math.cos(roll), sr = Math.sin(roll), s = s0.map((v, q) => v * cr + t0[q] * sr), t2 = s0.map((v, q) => -v * sr + t0[q] * cr);
+      const f = (a, b) => {
+        const p = [0, 1, 2].map((q) => c[q] + s[q] * a * w2 / 2 + t2[q] * b * h / 2);
+        return [p, nrm([p[0] - o[0], (p[1] - o[1]) * 1.15 + 0.25, p[2] - o[2]]), i * TRL + 6 + 244 * (a + 1) / 2, j * TRL + 6 + 244 * (1 - (b + 1) / 2), 1, sh, 1];
+      };
+      quad(f(-1, -1), f(1, -1), f(1, 1), f(-1, 1));
+    },
+    /* a round mass of leaves: sprigs over its outside, tipped every which way */
+    mass(k, cx, cy2, cz, rx, ry, rz, n, size, o, y0, y1) {
+      const sp2 = r() * 6;
+      for (let q = 0; q < n; q++) {
+        const v = 1 - 2 * (q + 0.5) / n, e = Math.sqrt(1 - v * v), a = q * 2.39996 + sp2, d = [Math.cos(a) * e, v, Math.sin(a) * e];
+        if (v < -0.72) continue;
+        const c = [cx + d[0] * rx * 0.7, cy2 + d[1] * ry * 0.72, cz + d[2] * rz * 0.7], g = (Math.max(y0, Math.min(y1, c[1])) - y0) / (y1 - y0), s = size * (0.86 + r() * 0.3);
+        this.sprig(k, c, [d[0] + (r() - 0.5) * 1.1, d[1] * 0.75 + (r() - 0.5) * 0.9, d[2] + (r() - 0.5) * 1.1], s, s, o, (0.58 + 0.42 * g) * (0.9 + r() * 0.16));
+      }
+    },
+    /* a ring of fir boughs */
+    skirt(y, h, r0, r1, seg, sh) {
+      const a0 = r() * 6, [i, j] = TR_CELL.skirt, wob = [];
+      for (let k = 0; k < seg; k++) wob.push(0.88 + r() * 0.24);
+      wob.push(wob[0]);
+      for (let k = 0; k < seg; k++) {
+        const f = (q, dn) => {
+          const a = a0 + (k + q) / seg * Math.PI * 2, R5 = dn ? r1 * wob[k + q] : r0, c = Math.cos(a), s = Math.sin(a), u = (k % 2 ? 1 - q : q) * 0.5 + (k % 4 > 1 ? 0.5 : 0);
+          return [[c * R5, dn ? y - (wob[k + q] - 1) * h * 0.5 : y + h, s * R5], nrm([c, 0.62, s]), i * TRL + 4 + 248 * u, j * TRL + (dn ? 252 : 4), 1, sh * (dn ? 1 : 0.7), dn ? 1 : 0.4];
+        };
+        quad(f(1, 1), f(0, 1), f(0, 0), f(1, 0));
+      }
+    },
+    frond(x, y, z, a, len, up, w2, sh) {
+      const [i, j] = TR_CELL.palm, c = Math.cos(a), s = Math.sin(a), n = 4, at = (q) => {
+        const h = Math.sin(q * 1.35) * len * 0.82, v = up * q * len - q * q * len * (0.62 + up * 0.55);
+        return [x + c * h, y + v, z + s * h];
+      };
+      for (let k = 0; k < n; k++) for (const sd of [-1, 1]) {
+        const f = (q, out) => {
+          const p = at(q), wd = out ? w2 * sd : 0;
+          return [[p[0] - s * wd, p[1] - (out ? w2 * 0.42 : 0), p[2] + c * wd], nrm([c * 0.5 - s * sd * 0.35, 1, s * 0.5 + c * sd * 0.35]), i * TRL + 4 + 248 * q, j * TRL + 128 + (out ? sd * 122 : 0), 1, sh, 0.5 + q];
+        }, q0 = k / n, q1 = (k + 1) / n;
+        sd > 0 ? quad(f(q0, 0), f(q0, 1), f(q1, 1), f(q1, 0)) : quad(f(q0, 1), f(q0, 0), f(q1, 0), f(q1, 1));
+      }
+    },
+    done() {
+      const g = new THREE30.BufferGeometry();
+      g.setAttribute("position", new THREE30.BufferAttribute(new Float32Array(P), 3));
+      g.setAttribute("normal", new THREE30.BufferAttribute(new Float32Array(N2), 3));
+      g.setAttribute("uv", new THREE30.BufferAttribute(new Float32Array(U3), 2));
+      g.setAttribute("aTree", new THREE30.BufferAttribute(new Float32Array(A), 3));
+      return g;
+    }
+  };
+  return T5;
 }
 var EVERGREEN = /* @__PURE__ */ new Set(["pine", "spruce", "cypress", "palm"]);
 var SPECIES = {
-  pine: { geo: () => two([cyl(0.28, 0.42, 2.4, 1.2)], [cone(2.3, 3.8, 3.6), cone(1.8, 3.2, 5.2), cone(1.1, 2.4, 6.7, 7)]), bark: "brown", leaf: ["#2f6a3c", "#3f7a45"] },
-  spruce: { geo: () => two([cyl(0.22, 0.34, 2, 1)], [cone(2, 3.2, 2.6), cone(1.7, 3, 4.1), cone(1.35, 2.8, 5.6), cone(0.95, 2.4, 7), cone(0.55, 1.8, 8.3, 7)]), bark: "brown", leaf: ["#244f36", "#2f5e40"] },
-  oak: { geo: () => two([cyl(0.3, 0.48, 3, 1.5), cyl(0.12, 0.18, 1.8, 3.4, 0.7, 0.2), cyl(0.12, 0.26, 2.2, 4), ...branches(2.9, 4.6, 7, 2.5, 0.95, 0.14, 3)], [blob(2.4, 0, 4.8, 0, 1.15, 0.85, 1.1), blob(1.6, 1.6, 4.3, 0.6), blob(1.7, -1.4, 4.4, -0.7), blob(1.5, 0.3, 5.9, -0.3), blob(1.3, -0.6, 4.6, 1.5)]), bark: "brown", leaf: ["#4e8a3c", "#6b9a3a"] },
-  maple: { geo: () => two([cyl(0.25, 0.4, 2.8, 1.4), cyl(0.1, 0.24, 2.6, 4), ...branches(2.8, 5.2, 7, 2.2, 0.75, 0.12, 5)], [blob(2.3, 0, 4.9, 0, 1, 1.05, 1), blob(1.5, 1.3, 5.1, 0.5), blob(1.5, -1.2, 5, -0.4), blob(1.3, 0, 6.4, 0)]), bark: "grey", leaf: ["#5d9a3a", "#8aa63a", "#c98a2e", "#c4552c"] },
-  birch: { geo: () => two([cyl(0.14, 0.2, 5.5, 2.75), cyl(0.05, 0.12, 1.6, 6.2), ...branches(3.2, 6, 7, 1.25, 0.55, 0.07, 7)], [blob(1.25, 0, 5.2, 0, 0.9, 1.7, 0.9), blob(0.9, 0.5, 4.2, 0.3, 0.9, 1.4, 0.9), blob(0.8, -0.4, 6.3, -0.2)]), bark: "white", leaf: ["#7fae46", "#9cbc52"] },
-  poplar: { geo: () => two([cyl(0.18, 0.28, 2, 1), cyl(0.07, 0.18, 5.6, 4.8), ...branches(2.2, 7.4, 8, 1.6, 0.3, 0.08, 9)], [blob(1.25, 0, 5.4, 0, 0.9, 3.4, 0.9)]), bark: "grey", leaf: ["#4f8a3e", "#5f9640"] },
-  cypress: { geo: () => two([cyl(0.15, 0.22, 1.2, 0.6)], [blob(0.95, 0, 4.2, 0, 1, 3.8, 1, 1)]), bark: "brown", leaf: ["#2e5a33", "#3a6638"] },
-  willow: { geo: () => {
-    const crown = [blob(2.4, 0, 4.4, 0, 1.15, 0.7, 1.15)], bough = branches(3.2, 4.4, 7, 2.1, 1.05, 0.13, 11);
-    for (let k = 0; k < 9; k++) {
-      const a = k / 9 * Math.PI * 2, g = new THREE30.CylinderGeometry(0.75, 0.25, 3.4, 5, 1, true);
-      g.translate(Math.cos(a) * 2.1, 2.8, Math.sin(a) * 2.1);
-      crown.push(g);
-    }
-    return two([cyl(0.32, 0.5, 3.4, 1.7), ...bough], crown);
-  }, bark: "brown", leaf: ["#88aa4a", "#9ab85a"] },
-  palm: { geo: () => {
-    const t2 = [];
-    let x = 0, y = 0;
+  pine: { geo: () => {
+    const T5 = treeMaker(3, "brown");
+    T5.tube([[0, 0, 0, 0.36], [0.06, 2.6, 0.04, 0.25], [-0.04, 5.6, 0, 0.14], [0, 8, 0, 0.04]], 6);
+    T5.boughs(2.2, 3, 3, 1, 1.3, 0.06);
+    for (const [y, h, a, b, s] of [[2.5, 1.9, 0.5, 2.3, 7], [3.8, 1.9, 0.4, 1.95, 7], [5.1, 1.8, 0.3, 1.5, 6], [6.3, 1.9, 0.02, 1.05, 6]]) T5.skirt(y, h, a, b, s, 0.74 + y * 0.042);
+    return T5.done();
+  }, bark: "brown", leaf: ["#3a7a48", "#4d8a50"] },
+  spruce: { geo: () => {
+    const T5 = treeMaker(5, "brown");
+    T5.tube([[0, 0, 0, 0.3], [0, 3, 0, 0.2], [0, 9, 0, 0.03]], 5);
+    for (let k = 0; k < 7; k++) T5.skirt(0.9 + k * 1.16, 1.75 - k * 0.06, 0.42 * (1 - k / 7), 2.05 * (1 - k / 7.6), k < 4 ? 7 : 5, 0.7 + k * 0.05);
+    return T5.done();
+  }, bark: "brown", leaf: ["#2c5c40", "#38704c"] },
+  oak: { geo: () => {
+    const T5 = treeMaker(7, "brown"), o = [0, 4.1, 0];
+    T5.tube([[0, 0, 0, 0.56], [0.03, 0.5, 0, 0.42], [-0.05, 2.6, 0.05, 0.34], [0.05, 4.6, 0, 0.16]], 7);
+    T5.boughs(2.3, 4.2, 6, 2.6, 0.95, 0.17);
+    T5.mass("oak", 0, 4.9, 0, 2.6, 2, 2.5, 13, 2.75, o, 2.8, 6.6);
+    T5.mass("oak", 1.75, 4.2, 0.7, 1.5, 1.15, 1.5, 6, 2.15, o, 2.8, 6.6);
+    T5.mass("oak", -1.6, 4.3, -0.8, 1.55, 1.2, 1.5, 6, 2.15, o, 2.8, 6.6);
+    T5.mass("oak", -0.4, 4, 1.8, 1.4, 1.1, 1.3, 5, 2.1, o, 2.8, 6.6);
+    return T5.done();
+  }, bark: "brown", leaf: ["#5d8f3c", "#739e46", "#54883e"] },
+  maple: { geo: () => {
+    const T5 = treeMaker(11, "grey"), o = [0, 4.3, 0];
+    T5.tube([[0, 0, 0, 0.44], [0, 0.5, 0, 0.33], [0.05, 2.8, 0, 0.25], [0, 5.4, 0.05, 0.09]], 6);
+    T5.boughs(2.3, 4.8, 6, 2.2, 0.75, 0.13);
+    T5.mass("maple", 0, 4.6, 0, 2.3, 2, 2.3, 13, 2.45, o, 2.6, 7.3);
+    T5.mass("maple", 0.1, 6.1, 0, 1.5, 1.3, 1.5, 7, 2, o, 2.6, 7.3);
+    T5.mass("maple", 1.2, 4.1, -0.9, 1.3, 1.1, 1.3, 5, 1.9, o, 2.6, 7.3);
+    T5.mass("maple", -1.2, 4.2, 0.9, 1.3, 1.1, 1.3, 5, 1.9, o, 2.6, 7.3);
+    return T5.done();
+  }, bark: "grey", leaf: ["#6fa040", "#83ae4a", "#5f9540"] },
+  birch: { geo: () => {
+    const T5 = treeMaker(13, "white"), o = [0, 4.6, 0];
+    T5.tube([[0, 0, 0, 0.22], [0.08, 2.4, 0, 0.17], [-0.06, 4.9, 0.05, 0.1], [0, 7, 0, 0.03]], 6);
+    T5.boughs(2.7, 5.8, 6, 1.5, 0.6, 0.06);
+    T5.mass("birch", 0, 4.5, 0, 1.35, 2.1, 1.35, 11, 1.85, o, 2.4, 7.4);
+    T5.mass("birch", 0, 6.1, 0, 0.9, 1.4, 0.9, 7, 1.5, o, 2.4, 7.4);
+    T5.mass("birch", 0.5, 3.6, 0.3, 0.9, 1, 0.9, 4, 1.5, o, 2.4, 7.4);
+    return T5.done();
+  }, bark: "white", leaf: ["#8dbb52", "#a0c65c"] },
+  poplar: { geo: () => {
+    const T5 = treeMaker(17, "grey"), o = [0, 5.4, 0];
+    T5.tube([[0, 0, 0, 0.32], [0, 3, 0, 0.2], [0, 8.4, 0, 0.03]], 6);
+    T5.boughs(1.6, 7, 7, 1.6, 0.3, 0.07);
+    for (let k = 0; k < 5; k++) T5.mass("oak", 0, 2.5 + k * 1.55, 0, 1.05 - Math.abs(k - 1.4) * 0.13, 1.25, 1.05 - Math.abs(k - 1.4) * 0.13, 6, 1.9 - k * 0.12, o, -2.5, 9.4);
+    return T5.done();
+  }, bark: "grey", leaf: ["#5e9a44", "#70a748"] },
+  cypress: { geo: () => {
+    const T5 = treeMaker(19, "brown");
+    T5.tube([[0, 0, 0, 0.2], [0, 1.4, 0, 0.14], [0, 6, 0, 0.03]], 5);
     for (let k = 0; k < 7; k++) {
-      const g = new THREE30.CylinderGeometry(0.2 - k * 0.01, 0.28 - k * 0.01, 1.4, 6);
-      g.rotateZ(-k * 0.05);
-      g.translate(x, y + 0.7, 0);
-      t2.push(g);
-      x += Math.sin(k * 0.05) * 1.4 + 0.07;
-      y += 1.36;
+      const w2 = Math.sin(Math.min(1, 0.32 + k * 0.17) * Math.PI * 0.62 + (k > 3 ? (k - 3) * 0.24 : 0)) * 0.98;
+      T5.skirt(0.45 + k * 1.03, 1.75, w2 * (k > 5 ? 0.05 : 0.6), w2, 6, 0.76 + k * 0.035);
     }
-    const fr2 = [];
-    for (let k = 0; k < 9; k++) {
-      const f = new THREE30.ConeGeometry(0.55, 3.9, 4, 1);
-      f.scale(1, 1, 0.18);
-      f.rotateZ(Math.PI / 2 + 0.55);
-      f.translate(1.75, -0.4, 0);
-      f.rotateY(k / 9 * Math.PI * 2);
-      f.translate(x, y + 0.2, 0);
-      fr2.push(f);
+    return T5.done();
+  }, bark: "brown", leaf: ["#386b3f", "#467a46"] },
+  willow: { geo: () => {
+    const T5 = treeMaker(23, "brown"), o = [0, 3.6, 0];
+    T5.tube([[0, 0, 0, 0.6], [0.05, 0.6, 0, 0.44], [-0.06, 2.4, 0.06, 0.36], [0, 4, 0, 0.16]], 7);
+    T5.boughs(2.3, 3.6, 6, 2.3, 1, 0.15);
+    T5.mass("oak", 0, 4.25, 0, 3.1, 1.5, 3.1, 15, 2.5, o, 2.6, 5.7);
+    for (const [n, R5, y, h] of [[9, 2.7, 2.2, 3.1], [6, 1.8, 2.4, 2.8]]) for (let k = 0; k < n; k++) {
+      const a = (k + T5.r() * 0.4) / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      T5.sprig("willow", [c * R5, y + (T5.r() - 0.5) * 0.7, s * R5], [c + (T5.r() - 0.5) * 0.7, 0, s + (T5.r() - 0.5) * 0.7], 2.1, h, o, R5 > 2 ? 0.96 : 0.72, 0);
     }
-    fr2.push(blob(0.45, x, y, 0, 1, 1, 1, 0));
-    return two(t2, fr2);
-  }, bark: "palm", leaf: ["#4f9a44", "#79ad4a"] },
-  fruit: { geo: () => two([cyl(0.18, 0.26, 1.6, 0.8), ...branches(1.5, 2.6, 6, 1.45, 0.85, 0.1, 13)], [blob(1.6, 0, 2.7, 0, 1.1, 0.85, 1.1), blob(1, 0.8, 2.4, 0.4)]), bark: "brown", leaf: ["#5e9a3c", "#7aa846"] },
-  bush: { geo: () => two([cyl(0.08, 0.12, 0.4, 0.2)], [blob(1, 0, 0.75, 0, 1.25, 0.8, 1.1, 1), blob(0.7, 0.8, 0.55, 0.3, 1, 0.8, 1, 1), blob(0.65, -0.7, 0.55, -0.3, 1, 0.8, 1, 1)]), bark: "brown", leaf: ["#4f7f3a", "#6f8a3e"] }
+    return T5.done();
+  }, bark: "brown", leaf: ["#9cba54", "#acc862"] },
+  palm: { geo: () => {
+    const T5 = treeMaker(29, "palmBark"), pts = [];
+    let x = 0;
+    for (let k = 0; k < 7; k++) {
+      pts.push([x, k * 1.5, 0, k === 0 ? 0.36 : 0.23 - k * 0.011]);
+      x += 0.05 + k * 0.05;
+    }
+    T5.tube(pts, 6, 0.04);
+    const [tx2, ty] = pts[6];
+    for (let k = 0; k < 13; k++) T5.frond(tx2, ty, 0, k * 2.39996, 3.5 + T5.r() * 0.6, k < 5 ? 0.95 : k < 9 ? 0.55 : 0.12, 0.62, k < 5 ? 1.05 : k < 9 ? 0.92 : 0.76);
+    return T5.done();
+  }, bark: "palmBark", leaf: ["#5fae4e", "#8cc055"] },
+  fruit: { geo: () => {
+    const T5 = treeMaker(31, "grey"), o = [0, 2.1, 0];
+    T5.tube([[0, 0, 0, 0.27], [0.06, 1.2, 0, 0.2], [0, 2.5, 0, 0.08]], 6);
+    T5.boughs(1, 2.1, 5, 1.5, 0.85, 0.1);
+    T5.mass("oak", 0, 2.75, 0, 1.75, 1.3, 1.75, 13, 1.85, o, 1.5, 4.1);
+    T5.mass("oak", 0.85, 2.35, 0.4, 1, 0.8, 1, 5, 1.45, o, 1.5, 4.1);
+    return T5.done();
+  }, bark: "grey", leaf: ["#6eab46", "#86b850"] },
+  bush: { geo: () => {
+    const T5 = treeMaker(37, "brown"), o = [0, 0.2, 0];
+    T5.tube([[0, 0, 0, 0.1], [0, 0.6, 0, 0.05]], 3);
+    T5.mass("oak", 0, 0.72, 0, 1.2, 0.85, 1.1, 9, 1.35, o, 0.1, 1.6);
+    T5.mass("oak", 0.75, 0.5, 0.3, 0.7, 0.6, 0.7, 4, 1.05, o, 0.1, 1.6);
+    T5.mass("oak", -0.7, 0.5, -0.3, 0.7, 0.6, 0.7, 4, 1.05, o, 0.1, 1.6);
+    return T5.done();
+  }, bark: "brown", leaf: ["#5d9042", "#7f9f48"] }
 };
 var MATS4 = null;
 var LEAF_HASH = "\nfloat leafHash(vec2 p) { return fract(sin(dot(floor(p * 4.0), vec2(12.9898, 78.233))) * 43758.5453); }\n";
 /* per-tree level of detail, decided on the GPU for every tree each frame: within uTreeLod of the camera a tree is drawn in 3D,
    past it as a flat card (each tree's switch point is nudged by its own hash so there's no visible ring) */
-var TREE_LOD = { value: 170 };
-function treeLodHook(m, card) {
-  if (!m || m.userData.treeLod) return m;
-  m.userData.treeLod = true;
-  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
-  m.onBeforeCompile = (sh, r) => {
-    if (prev) prev.call(m, sh, r);
-    sh.uniforms.uTreeLod = TREE_LOD;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTreeLod;").replace("#include <project_vertex>", `#include <project_vertex>
+var TREE_LOD = { value: 170 }, TREE_T = { value: 0 };
+var TREE_CUT = (card) => `
 #ifdef USE_INSTANCING
   { vec4 tlC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    float tlD = distance(tlC.xz, cameraPosition.xz) + (fract(sin(dot(tlC.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 30.0;
+    float tlD = distance(tlC.xz, cameraPosition.xz) + (fract(sin(dot(tlC.xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 24.0;
     if (${card ? "tlD < uTreeLod" : "tlD > uTreeLod"}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
-#endif`);
-  };
-  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + (card ? "|lodC" : "|lod3");
-  m.needsUpdate = true;
-  return m;
-}
-function treeMaterials() {
-  if (MATS4) return MATS4;
-  const bt = barkTexture(), ft = foliageTexture();
-  const bark = {
-    brown: new THREE30.MeshStandardMaterial({ color: "#8a6a4c", map: bt, roughness: 1 }),
-    grey: new THREE30.MeshStandardMaterial({ color: "#8d8a84", map: bt, roughness: 1 }),
-    white: new THREE30.MeshStandardMaterial({ color: "#ffffff", map: birchTexture(), roughness: 0.9 }),
-    palm: new THREE30.MeshStandardMaterial({ color: "#9c8160", map: bt, roughness: 1 })
-  };
-  for (const k in bark) {
-    bark[k].onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "");
-    };
-    bark[k].customProgramCacheKey = () => "tree-bark-notint";
-  }
-  const leaf2 = snowify(new THREE30.MeshStandardMaterial({ color: "#ffffff", map: ft, roughness: 0.95, flatShading: true }), "leaf-ever", { up: [0.25, 0.65] });
-  const decid = new THREE30.MeshStandardMaterial({ color: "#ffffff", map: ft, roughness: 0.95, flatShading: true });
-  decid.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn, uSpring: SEASON.uSpring });
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; varying float vLr;" + LEAF_HASH).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvLr = leafHash(instanceMatrix[3].xz);\nif (vLr < uBare) transformed *= 0.0;\n#else\nvLr = 0.5;\n#endif");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uAutumn, uSpring; varying float vLr;").replace("#include <color_fragment>", `#include <color_fragment>
-  { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float h = fract(vLr * 7.13);
+#endif`;
+/* what the seasons do to the leaves: gold, orange and red in autumn, fresh green in spring */
+var TREE_SEASON = (kind) => kind === "decid" ? `float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float h = fract(vLr * 7.13);
     vec3 ac = h < 0.38 ? vec3(1.0, 0.8, 0.2) : h < 0.72 ? vec3(1.0, 0.5, 0.13) : vec3(0.86, 0.2, 0.1);
     float at = clamp(uAutumn * 1.7 - fract(vLr * 3.71) * 0.7, 0.0, 1.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, ac * l * 2.1, at);
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.22, 1.32, 0.7), uSpring * (0.6 + 0.4 * fract(vLr * 5.3))); }`);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.22, 1.32, 0.7), uSpring * (0.6 + 0.4 * fract(vLr * 5.3)));` : kind === "bush" ? `float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.5, 1.05, 0.7), clamp(uAutumn * 0.45 + uBare * 0.8, 0.0, 0.85));` : "";
+function treeMaterials() {
+  if (MATS4) return MATS4;
+  const tex4 = treeArt().tex, mk = (kind) => {
+    const m = new THREE30.MeshLambertMaterial({ color: "#ffffff", map: tex4, alphaTest: 0.42, side: THREE30.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn, uSpring: SEASON.uSpring, uTreeLod: TREE_LOD, uTreeT: TREE_T });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare, uTreeLod, uTreeT; attribute vec3 aTree; varying float vLr; varying vec2 vTr;" + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
+  vTr = aTree.xy; vLr = 1.0;
+#ifdef USE_INSTANCING
+  vLr = leafHash(instanceMatrix[3].xz);
+  { float sw = aTree.z * 0.045, ph = uTreeT * 1.3 + instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.17;
+    transformed.x += (sin(ph) + 0.45 * sin(ph * 2.3 + position.y * 1.7 + position.z)) * sw;
+    transformed.z += (cos(ph * 0.83) + 0.45 * sin(ph * 2.1 + position.x * 1.9)) * sw; }
+  ${kind === "decid" ? "if (aTree.x > 0.5 && vLr < uBare) transformed = vec3(0.0);" : ""}
+#endif`).replace("#include <project_vertex>", "#include <project_vertex>" + TREE_CUT(false));
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn, uSpring; varying float vLr; varying vec2 vTr;").replace("#include <color_fragment>", `if (vTr.x > 0.5) {
+#include <color_fragment>
+    ${TREE_SEASON(kind)} }
+  diffuseColor.rgb *= vTr.y;`).replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+    };
+    m.customProgramCacheKey = () => "tree3-" + kind;
+    m.userData.treeLod = true;
+    return snowify(m, "leaf3-" + kind, { up: [0.35, 0.9], amt: 0.56 });
   };
-  decid.customProgramCacheKey = () => "tree-leaf-decid-v1";
-  snowify(decid, "leaf-decid", { up: [0.25, 0.65] });
-  const bush = new THREE30.MeshStandardMaterial({ color: "#ffffff", map: ft, roughness: 0.95, flatShading: true });
-  bush.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn });
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn;").replace("#include <color_fragment>", `#include <color_fragment>
-  { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.5, 1.05, 0.7), clamp(uAutumn * 0.45 + uBare * 0.8, 0.0, 0.85)); }`);
+  /* shadows with the same cut-out leaves; the bare trees' leaves are gone from these too */
+  const depth = (kind) => {
+    const d = new THREE30.MeshDepthMaterial({ depthPacking: THREE30.RGBADepthPacking, map: tex4, alphaTest: 0.42 });
+    d.onBeforeCompile = (sh) => {
+      sh.uniforms.uBare = SEASON.uBare;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; attribute vec3 aTree;" + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  ${kind === "decid" ? "if (aTree.x > 0.5 && leafHash(instanceMatrix[3].xz) < uBare) transformed = vec3(0.0);" : ""}
+#endif`);
+    };
+    d.customProgramCacheKey = () => "tree3-depth-" + kind;
+    return d;
   };
-  bush.customProgramCacheKey = () => "tree-leaf-bush-v1";
-  snowify(bush, "leaf-bush", { up: [0.25, 0.65] });
-  const decidDepth = new THREE30.MeshDepthMaterial({ depthPacking: THREE30.RGBADepthPacking });
-  decidDepth.onBeforeCompile = (sh) => {
-    sh.uniforms.uBare = SEASON.uBare;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; attribute float aCrown;" + LEAF_HASH).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (aCrown > 0.5 && leafHash(instanceMatrix[3].xz) < uBare) transformed *= 0.0;\n#endif");
-  };
-  decidDepth.customProgramCacheKey = () => "tree-decid-depth-v1";
-  for (const k in bark) treeLodHook(bark[k], false);
-  for (const mm of [leaf2, decid, bush]) treeLodHook(mm, false);
-  return MATS4 = { bark, leaf: leaf2, decid, bush, decidDepth };
+  return MATS4 = { ever: mk("ever"), decid: mk("decid"), bush: mk("bush"), depth: { ever: depth("ever"), decid: depth("decid") } };
 }
 var GEOS = null;
 function treeGeometries() {
   if (!GEOS) {
     GEOS = {};
-    for (const k in SPECIES) {
-      const g = GEOS[k] = SPECIES[k].geo(), n = g.attributes.position.count, a = new Float32Array(n), cr = g.groups[1];
-      if (cr) for (let i = cr.start; i < Math.min(n, cr.start + cr.count); i++) a[i] = 1;
-      g.setAttribute("aCrown", new THREE30.BufferAttribute(a, 1));
-    }
+    for (const k in SPECIES) GEOS[k] = SPECIES[k].geo();
   }
   return GEOS;
 }
+var treeKind = (sp2) => EVERGREEN.has(sp2) ? "ever" : sp2 === "bush" ? "bush" : "decid";
 var GENUS = [
   [/pinus|pine/i, "pine"],
   [/picea|abies|spruce|fir|tsuga|pseudotsuga|cedrus|larix|larch|cedar/i, "spruce"],
@@ -44999,8 +46088,8 @@ function buildTreeMeshes(trees, hash12) {
   for (const t2 of trees) (by[t2.sp] || (by[t2.sp] = [])).push(t2);
   const o = new THREE30.Object3D(), c = new THREE30.Color(), A = new THREE30.Color(), B2 = new THREE30.Color();
   for (const sp2 in by) {
-    const L = by[sp2], S2 = SPECIES[sp2], kind = EVERGREEN.has(sp2) ? "ever" : sp2 === "bush" ? "bush" : "decid", m = new THREE30.InstancedMesh(G4[sp2], [M2.bark[S2.bark], kind === "ever" ? M2.leaf : M2[kind]], L.length);
-    if (kind === "decid") m.customDepthMaterial = M2.decidDepth;
+    const L = by[sp2], S2 = SPECIES[sp2], kind = treeKind(sp2), m = new THREE30.InstancedMesh(G4[sp2], M2[kind], L.length);
+    m.customDepthMaterial = M2.depth[kind === "decid" ? "decid" : "ever"];
     L.forEach((t2, i) => {
       o.position.set(t2.x, t2.y - 0.2, t2.z);
       const s = t2.s;
@@ -45034,98 +46123,138 @@ function buildTreeMeshes(trees, hash12) {
   }
   return out;
 }
-var BBTEX = null, BBMAT_D = null;
-var BBGEO = /* @__PURE__ */ new Map();
-var BBMAT = null;
-function bbTexture() {
-  if (BBTEX) return BBTEX;
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 256;
-  const x = c.getContext("2d");
-  x.fillStyle = "#5a4632";
-  x.fillRect(53, 140, 22, 116);
-  x.fillStyle = "rgb(225,225,225)";
-  x.beginPath();
-  x.ellipse(64, 92, 50, 70, 0, 0, 7);
-  x.fill();
-  let s = 3;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()), px = 64 + Math.cos(a) * d * 52, py = 92 + Math.sin(a) * d * 72, rr3 = 10 + r() * 14, g = 200 + r() * 55 | 0;
-    x.fillStyle = `rgb(${g},${g},${g})`;
-    x.beginPath();
-    x.arc(px, py, rr3, 0, 7);
-    x.fill();
+/* ---- the far-off cards. Each species has its picture taken twice (from two sides), and once more without leaves for winter ---- */
+var TC_W = 128, TC_H = 256, TC_N = 1024;
+var TREE_CARDS = null;
+function treeCards() {
+  if (TREE_CARDS) return TREE_CARDS;
+  const art2 = treeArt(), G4 = treeGeometries(), c = document.createElement("canvas"), cells = {}, LV = 7;
+  c.width = c.height = TC_N;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  /* the leaf picture at seven brightnesses, to shade the sprigs with */
+  const shades = [];
+  for (let i = 0; i < LV; i++) {
+    const q = document.createElement("canvas");
+    q.width = TRW;
+    q.height = TRH;
+    const y = q.getContext("2d");
+    y.drawImage(art2.canvas, 0, 0);
+    y.globalCompositeOperation = "source-atop";
+    y.fillStyle = `rgba(0,0,0,${(0.56 * (1 - i / (LV - 1))).toFixed(3)})`;
+    y.fillRect(0, 0, TRW, TRH);
+    shades.push(q);
   }
-  BBTEX = new THREE30.CanvasTexture(c);
-  BBTEX.colorSpace = THREE30.SRGBColorSpace;
-  BBTEX.anisotropy = 4;
-  return BBTEX;
+  let n = 0;
+  const shoot = (g, dim, a, bare) => {
+    const i = n % 8, j = Math.floor(n / 8), P = g.attributes.position, U3 = g.attributes.uv, A = g.attributes.aTree, N2 = g.attributes.normal, ca = Math.cos(a), sa = Math.sin(a), T5 = [];
+    n++;
+    const px = (k) => (P.getX(k) * ca - P.getZ(k) * sa) / dim[0] * (TC_W - 6) + TC_W / 2, py = (k) => (1 - P.getY(k) / dim[1]) * (TC_H - 6) + 3, pz = (k) => P.getX(k) * sa + P.getZ(k) * ca;
+    for (let k = 0; k < P.count; k += 3) {
+      if (bare && A.getX(k) > 0.5) continue;
+      T5.push([(pz(k) + pz(k + 1) + pz(k + 2)) / 3, k]);
+    }
+    T5.sort((p, q) => p[0] - q[0]);
+    x.save();
+    x.translate(i * TC_W, j * TC_H);
+    x.beginPath();
+    x.rect(1, 1, TC_W - 2, TC_H - 2);
+    x.clip();
+    for (const [, k] of T5) {
+      const X = [px(k), px(k + 1), px(k + 2)], Y2 = [py(k), py(k + 1), py(k + 2)], S2 = [0, 1, 2].map((q) => U3.getX(k + q) * TRW), V3 = [0, 1, 2].map((q) => U3.getY(k + q) * TRH);
+      const D = (S2[1] - S2[0]) * (V3[2] - V3[0]) - (S2[2] - S2[0]) * (V3[1] - V3[0]);
+      if (Math.abs(D) < 1e-6 || Math.abs((X[1] - X[0]) * (Y2[2] - Y2[0]) - (X[2] - X[0]) * (Y2[1] - Y2[0])) < 0.02) continue;
+      const f = (Q2) => {
+        const d1 = Q2[1] - Q2[0], d2 = Q2[2] - Q2[0], m = (d1 * (V3[2] - V3[0]) - d2 * (V3[1] - V3[0])) / D, q = (d2 * (S2[1] - S2[0]) - d1 * (S2[2] - S2[0])) / D;
+        return [m, q, Q2[0] - m * S2[0] - q * V3[0]];
+      }, [a1, c1, e1] = f(X), [b1, d1, f1] = f(Y2);
+      const leaf2 = A.getX(k) > 0.5, li = A.getY(k) * (leaf2 ? 0.66 + 0.34 * (N2.getY(k) * 0.5 + 0.5) + 0.06 * (N2.getX(k) * ca - N2.getZ(k) * sa) : 0.9), lv = Math.max(0, Math.min(LV - 1, Math.round((li - 0.44) / 0.56 * (LV - 1))));
+      const mx = (X[0] + X[1] + X[2]) / 3, my = (Y2[0] + Y2[1] + Y2[2]) / 3;
+      x.save();
+      x.beginPath();
+      for (let q = 0; q < 3; q++) {
+        const dx = X[q] - mx, dy = Y2[q] - my, l = Math.hypot(dx, dy) || 1;
+        x.lineTo(X[q] + dx / l * 0.8, Y2[q] + dy / l * 0.8);
+      }
+      x.clip();
+      x.transform(a1, b1, c1, d1, e1, f1);
+      const u0 = Math.max(0, Math.min(...S2) - 3), v0 = Math.max(0, Math.min(...V3) - 3), uw = Math.min(TRW, Math.max(...S2) + 3) - u0, vh = Math.min(TRH, Math.max(...V3) + 3) - v0;
+      x.drawImage(shades[lv], u0, v0, uw, vh, u0, v0, uw, vh);
+      x.restore();
+    }
+    x.restore();
+    return [i * TC_W / TC_N, j * TC_H / TC_N];
+  };
+  for (const k in G4) {
+    const P = G4[k].attributes.position;
+    let R5 = 0.5, H3 = 0.5;
+    for (let i = 0; i < P.count; i++) {
+      R5 = Math.max(R5, Math.hypot(P.getX(i), P.getZ(i)));
+      H3 = Math.max(H3, P.getY(i));
+    }
+    const dim = [R5 * 2, H3];
+    if (n % 8 === 7) n++;
+    const a = shoot(G4[k], dim, 0.3, false), b = shoot(G4[k], dim, 1.9, false);
+    cells[k] = { dim, a, b };
+  }
+  for (const k in G4) if (treeKind(k) === "decid") cells[k].bare = shoot(G4[k], cells[k].dim, 0.3, true);
+  return TREE_CARDS = { canvas: c, tex: treeTex(c, 6), cells };
 }
+var BBGEO = /* @__PURE__ */ new Map(), BBMAT = {};
 function treeBillboard(m, sp2) {
-  const G4 = treeGeometries()[sp2] || m.geometry;
+  const TC = treeCards(), C2 = TC.cells[sp2] || TC.cells.oak, kind = treeKind(sp2);
   let geo4 = BBGEO.get(sp2);
   if (!geo4) {
-    if (!G4.boundingBox) G4.computeBoundingBox();
-    const b = G4.boundingBox, w2 = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.95, h = b.max.y - b.min.y;
-    const a = new THREE30.PlaneGeometry(w2, h), c = new THREE30.PlaneGeometry(w2, h);
-    c.rotateY(Math.PI / 2);
-    a.translate(0, b.min.y + h / 2, 0);
-    c.translate(0, b.min.y + h / 2, 0);
-    const a2 = a.clone(), c2 = c.clone();
-    a2.rotateY(Math.PI);
-    c2.rotateY(Math.PI);
-    geo4 = mergeGeometries9([a, c, a2, c2], false);
-    {
-      const nn = geo4.attributes.normal;
-      for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
-      nn.needsUpdate = true;
+    /* one upright card: where it stands is worked out on the GPU, this just says how big and which picture */
+    geo4 = new THREE30.PlaneGeometry(C2.dim[0], C2.dim[1]);
+    geo4.translate(0, C2.dim[1] / 2, 0);
+    const u = geo4.attributes.uv, cw2 = TC_W / TC_N, ch = TC_H / TC_N, q = new Float32Array(16), b = C2.bare || C2.a;
+    for (let i = 0; i < 4; i++) {
+      u.setXY(i, C2.a[0] + u.getX(i) * cw2, C2.a[1] + (1 - u.getY(i)) * ch);
+      q.set([C2.b[0] - C2.a[0], C2.a[0] * 2 + cw2, b[0] - C2.a[0], b[1] - C2.a[1]], i * 4);
     }
-    for (const g of [a, c, a2, c2]) g.dispose();
+    geo4.setAttribute("aCard", new THREE30.BufferAttribute(q, 4));
     BBGEO.set(sp2, geo4);
   }
-  if (!BBMAT) {
-    BBMAT = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
-    /* evergreen cards: snow settles on them in winter like on the real trees */
-    BBMAT.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnow = SEASON.uSnow;
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uSnow;").replace("#include <color_fragment>", `#include <color_fragment>
-  { float sk = 0.0;
-    #ifdef USE_MAP
-    sk = uSnow * smoothstep(0.35, 0.9, vMapUv.y) * 0.75;
-    #endif diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), sk); }`);
+  if (!BBMAT[kind]) {
+    const M5 = BBMAT[kind] = new THREE30.MeshLambertMaterial({ map: TC.tex, alphaTest: 0.42, side: THREE30.DoubleSide });
+    M5.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn, uSpring: SEASON.uSpring, uSnow: SEASON.uSnow, uTreeLod: TREE_LOD });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare, uTreeLod; attribute vec4 aCard; varying float vLr, vCy;" + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
+  vLr = 1.0; vCy = position.y;
+#ifdef USE_INSTANCING
+  vLr = leafHash(instanceMatrix[3].xz);
+  { float q = fract(vLr * 11.7);
+    if (q > 0.5) vMapUv.x = aCard.y - vMapUv.x;
+    ${kind === "decid" ? "if (vLr < uBare) vMapUv += aCard.zw; else " : ""}if (fract(q * 2.0) > 0.5) vMapUv.x += aCard.x; }
+#endif`).replace("#include <project_vertex>", `vec4 mvPosition = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  { mat4 tcW = modelMatrix * instanceMatrix; vec3 tcC = tcW[3].xyz; float tcX = length(tcW[0].xyz), tcY = length(tcW[1].xyz);
+    vec3 tcD = normalize(cameraPosition - tcC - vec3(0.0, tcY * 3.0, 0.0) + vec3(1e-4, 0.0, 0.0));
+    vec3 tcR = normalize(vec3(tcD.z, 0.0, -tcD.x) + vec3(1e-5, 0.0, 0.0));
+    /* from the air it leans back to face you */
+    vec3 tcU = normalize(mix(vec3(0.0, 1.0, 0.0), cross(tcD, tcR), 0.85 * smoothstep(0.3, 0.9, tcD.y)));
+    mvPosition = viewMatrix * vec4(tcC + tcR * position.x * tcX + tcU * position.y * tcY, 1.0); }
+#else
+  mvPosition = modelViewMatrix * mvPosition;
+#endif
+  gl_Position = projectionMatrix * mvPosition;` + TREE_CUT(true));
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn, uSpring, uSnow; varying float vLr, vCy;").replace("#include <color_fragment>", `
+  /* the leaves are grey in the picture (they take the tree's colour), the bark is brown (it doesn't) */
+  float tcL = 1.0 - smoothstep(1.06, 1.22, diffuseColor.r / max(diffuseColor.b, 0.003));
+  { vec3 tcB = diffuseColor.rgb;
+#include <color_fragment>
+    ${TREE_SEASON(kind)}
+    diffuseColor.rgb = mix(tcB, diffuseColor.rgb, tcL);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.98), uSnow * ${kind === "ever" ? "0.62 * smoothstep(0.5, 3.0, vCy) * smoothstep(0.1, 0.5, tcL * dot(tcB, vec3(0.45)))" : "0.07"}); }`).replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
     };
-    BBMAT.customProgramCacheKey = () => "tree-card-ever-v2";
-    treeLodHook(BBMAT, true);
+    M5.customProgramCacheKey = () => "tree-card3-" + kind;
   }
-  if (!BBMAT_D) {
-    /* deciduous cards follow the seasons like the real trees: same per-tree hash, so the trees that are bare up close are bare
-       (just the trunk) on the card too, and the autumn colours match */
-    BBMAT_D = new THREE30.MeshLambertMaterial({ map: bbTexture(), alphaTest: 0.4, side: THREE30.FrontSide });
-    BBMAT_D.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn });
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLr;" + LEAF_HASH).replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvLr = leafHash(instanceMatrix[3].xz);\n#else\nvLr = 0.5;\n#endif");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn; varying float vLr;").replace("#include <map_fragment>", `#include <map_fragment>
-  float bbLum = 0.0;
-  #ifdef USE_MAP
-  bbLum = dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-  #endif
-  if (bbLum > 0.45 && vLr < uBare) discard;`).replace("#include <color_fragment>", `#include <color_fragment>
-  if (bbLum > 0.45) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float h = fract(vLr * 7.13);
-    vec3 ac = h < 0.38 ? vec3(1.0, 0.8, 0.2) : h < 0.72 ? vec3(1.0, 0.5, 0.13) : vec3(0.86, 0.2, 0.1);
-    float at = clamp(uAutumn * 1.7 - fract(vLr * 3.71) * 0.7, 0.0, 1.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ac * l * 2.1, at); }`);
-    };
-    BBMAT_D.customProgramCacheKey = () => "tree-card-decid-v1";
-    treeLodHook(BBMAT_D, true);
+  /* lit from above whichever way it's turned */
+  {
+    const nn = geo4.attributes.normal;
+    if (nn.getY(0) !== 1) for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
   }
-  let decidK = false;
-  try {
-    decidK = Array.isArray(m.material) && m.material[1] === treeMaterials().decid;
-  } catch {
-  }
-  const bb = new THREE30.InstancedMesh(geo4, decidK ? BBMAT_D : BBMAT, m.count);
+  const bb = new THREE30.InstancedMesh(geo4, BBMAT[kind], m.count);
   bb.instanceMatrix = m.instanceMatrix;
   if (m.instanceColor) bb.instanceColor = m.instanceColor;
   bb.castShadow = false;
@@ -47732,7 +48861,7 @@ function treePlace(t2) {
   if (t2.landuse === "orchard") return "orchard";
   if (t2.natural === "scrub" || t2.natural === "heath") return "scrub";
   if (t2.natural === "wetland") return /swamp|mangrove|bog|fen/.test(t2.wetland || "swamp") ? "swamp" : null;
-  if (t2.leisure === "park") return "park";
+  if (t2.leisure === "park" || t2.tourism === "zoo") return "park";
   if (t2.leisure === "garden") return "garden";
   if (t2.landuse === "village_green") return "green";
   if (t2.landuse === "cemetery" || t2.amenity === "grave_yard") return "cemetery";
@@ -47786,7 +48915,7 @@ function collectPois(els, center) {
   for (const el of els) {
     if (!el.tags) continue;
     const kind = poiKind(el.tags);
-    if (el.type === "relation" && kind !== "bougie" && kind !== "hosp") continue;
+    if (el.type === "relation" && kind !== "bougie" && kind !== "hosp" && kind !== "zoo") continue;
     const key2 = el.type[0] + el.id;
     if (seen.has(key2)) continue;
     const c = center(el);
@@ -48469,6 +49598,7 @@ var World = class {
     if (this.claims) this.claims = this.claims.filter((q) => q.tile !== t2.key);
     if (this.garages) this.garages = this.garages.filter((q) => q.tile !== t2.key);
     if (this.golf) this.golf = this.golf.filter((q) => q.tile !== t2.key);
+    if (this.zoos) this.zoos = this.zoos.filter((q) => q.tile !== t2.key);
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
     if (this.benches) this.benches = this.benches.filter((q) => q.tile !== t2.key);
@@ -49660,7 +50790,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -49687,12 +50817,17 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     if (j.remark && /timed out|runtime error|out of memory|runtime limit/i.test(j.remark)) throw new Error("partial tile: " + j.remark);
     const out = j.elements.filter((el) => el.type === "way" && el.geometry).map((el) => ({ id: el.id, tags: el.tags || {}, geom: el.geometry.map((p) => [p.lat, p.lon]) }));
+    for (const el of j.elements) if (el.type === "relation" && el.tags && el.tags.tourism === "zoo" && el.members) {
+      const g = zooRing(el);
+      if (g) out.push({ id: "r" + el.id, tags: { tourism: "zoo", name: el.tags.name, "name:en": el.tags["name:en"] }, geom: g });
+    }
+    out.zooA = zooList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.rels = j.elements.filter((el) => el.type === "relation" && WATER_TAGS(el.tags)).map((el) => el.id);
     out.trees = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.natural === "tree").map((el) => [el.lat, el.lon, treeGenus(el.tags), ...treeSize(el.tags)]);
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
@@ -49716,11 +50851,12 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron)$/.test(t2.aeroway || "") || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || t2.leisure === "miniature_golf" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron)$/.test(t2.aeroway || "") || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || t2.leisure === "miniature_golf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
     }
+    out.zooA = zooList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.rels = j.elements.filter((el) => el.type === "relation" && el.tags && el.tags.type === "multipolygon" && WATER_TAGS(el.tags) && el.members.length < 3e3).map((el) => el.id);
     out.trees = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.natural === "tree").map((el) => [el.lat, el.lon, treeGenus(el.tags), ...treeSize(el.tags)]);
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
@@ -50862,6 +51998,11 @@ var World = class {
     } catch (e) {
       console.warn("[overpass] minigolf", e);
     }
+    if (!partial) try {
+      zooPlace(this, t2, ways);
+    } catch (e) {
+      console.warn("[overpass] zoo", e);
+    }
     if (!partial && ways.stops && ways.stops.length) {
       const x0 = t2.i * TILE, z0 = t2.j * TILE;
       for (const s0 of ways.stops) {
@@ -51570,7 +52711,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "hosp" || p0.kind === "minigolf" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -53114,7 +54255,7 @@ var World = class {
   // past ~200 m they stop casting shadows at all; small street furniture (signs, platforms...) is hidden past its own distance.
   lodStep(x, z, vrOn) {
     const low = this.lowGfx, far = vrOn ? 260 : low ? 290 : 380, shadow = vrOn ? 110 : low ? 140 : 200, fk = vrOn ? 0.7 : low ? 0.8 : 1;
-    TREE_LOD.value = vrOn ? 110 : low ? 140 : 210;
+    TREE_LOD.value = vrOn ? 62 : low ? 72 : 115;
     for (const t2 of this.tiles.values()) {
       if (!t2.meshes) continue;
       const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE, d = Math.max(0, Math.hypot(cx - x, cz - z) - TILE * 0.7);
@@ -61124,7 +62265,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.pl === "string" && /^[0-9a-z]{1,24}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -71289,19 +72430,17 @@ var canvasTex4 = (c) => {
   t2.anisotropy = 4;
   return t2;
 };
-var strip = (w2, h, n, draw) => {
-  const c = document.createElement("canvas");
-  c.width = w2 * n;
-  c.height = h;
-  const x = c.getContext("2d");
+/* n pictures side by side, each finished off with fur or feathers and shaded round (fin 0: left flat) */
+var strip = (w2, h, n, draw, fin = { fur: 260, len: 5, u: 100 }) => {
+  const c = fnCanvas(w2 * n, h), x = c.getContext("2d");
   for (let i = 0; i < n; i++) {
-    x.save();
-    x.translate(i * w2, 0);
-    x.beginPath();
-    x.rect(0, 0, w2, h);
-    x.clip();
-    draw(x, i);
-    x.restore();
+    const q = fnCanvas(w2, h), y = q.getContext("2d");
+    draw(y, i);
+    if (fin) {
+      if (fin.fur) fnFur(y, fin.fur, [0, 0, w2, h], "#fff6e4", "#140d08", fin.len, 5, fin.ang || 2.9);
+      fnFinish(q, { u: fin.u, k: fin.k });
+    }
+    x.drawImage(q, i * w2, 0);
   }
   return c;
 };
@@ -71510,7 +72649,7 @@ function puddleCanvas() {
 var SQ = null;
 function sqArt() {
   if (SQ) return SQ;
-  SQ = { coats: SQ_COATS.map((coat) => ({ tex: canvasTex4(strip(SW4, SH5, SQ_FRAMES.length, (x, i) => drawSquirrel(x, SQ_FRAMES[i], coat))), flat: canvasTex4(strip(SW4, SH5, 1, (x) => drawFlat(x, coat))) })), puddle: canvasTex4(puddleCanvas()) };
+  SQ = { coats: SQ_COATS.map((coat) => ({ tex: canvasTex4(strip(SW4, SH5, SQ_FRAMES.length, (x, i) => drawSquirrel(x, SQ_FRAMES[i], coat))), flat: canvasTex4(strip(SW4, SH5, 1, (x) => drawFlat(x, coat), 0)) })), puddle: canvasTex4(puddleCanvas()) };
   return SQ;
 }
 /* an animal that's really the host's: slide it along to where the host says it is */
@@ -71788,59 +72927,70 @@ var BIRD_KINDS = [
 var BIRD_FRAMES = [0, 0.25, 0.5, 0.75, "glide"];
 function drawBird(x, f, b) {
   x.clearRect(0, 0, BW, BH2);
-  const a = f === "glide" ? 0.12 : Math.sin(f * Math.PI * 2), tipY = 50 - a * 36, tipX = 40 + Math.abs(a) * 6;
-  const wing = (dx, dy, col3, tipCol) => {
-    x.fillStyle = col3;
-    x.beginPath();
-    x.moveTo(58 + dx, 48 + dy);
-    x.lineTo(76 + dx, 49 + dy);
-    x.quadraticCurveTo(62 + dx, (tipY + 50) / 2 + dy + 6, tipX + 6 + dx, tipY + 5 + dy);
-    x.lineTo(tipX + dx, tipY + dy);
-    x.quadraticCurveTo(48 + dx, (tipY + 48) / 2 + dy - 4, 58 + dx, 48 + dy);
-    x.fill();
-    x.fillStyle = tipCol;
-    x.beginPath();
-    x.moveTo(tipX + dx, tipY + dy);
-    x.lineTo(tipX + 9 + dx, tipY + 4 + dy + a * 2);
-    x.lineTo(tipX + 6 + dx, tipY + 5 + dy);
-    x.fill();
+  const a = f === "glide" ? 0.12 : Math.sin(f * Math.PI * 2);
+  /* a wing: the arm out to the wrist, then the long flight feathers fanned from it, small ones over the top */
+  const wing = (sx, sy, col3, tipC, far) => {
+    const wx = sx - 5 - Math.abs(a) * 2, wy = sy - a * 19, ax = -0.62, ay = -a * 0.95, blade = (px, py, dx, dy, l, w2, c) => {
+      const d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      x.fillStyle = c;
+      x.beginPath();
+      x.moveTo(px, py);
+      x.quadraticCurveTo(px + ux * l * 0.5 - uy * w2, py + uy * l * 0.5 + ux * w2, px + ux * l, py + uy * l);
+      x.quadraticCurveTo(px + ux * l * 0.5 + uy * w2, py + uy * l * 0.5 - ux * w2, px, py);
+      x.fill();
+    };
+    for (let i = 0; i < 11; i++) {
+      const t2 = i / 10, px = sx + 5 + (wx - sx - 5) * t2, py = sy + (wy - sy) * t2;
+      blade(px, py, -0.95 + t2 * (ax + 0.95), 0.3 + t2 * (ay - 0.3), 15 + t2 * 17, 3.2, i > 5 ? tipC : shade2(col3, i % 2 ? -12 : -22));
+    }
+    for (let i = 0; i < 9; i++) {
+      const t2 = i / 8, px = sx + 7 + (wx - sx - 7) * t2, py = sy + (wy - sy) * t2;
+      blade(px, py, -0.9 + t2 * (ax + 0.9), 0.24 + t2 * (ay - 0.24), 10 + t2 * 9, 3, shade2(col3, far ? -10 : i % 2 ? 10 : 0));
+    }
+    x.fillStyle = shade2(col3, far ? -14 : 8);
+    fnLimb(x, [[sx + 7, sy + 1, 4], [wx, wy, 2.2]]);
   };
-  wing(6, -2, shade2(b.wing, -24), shade2(b.tip, -10));
-  x.fillStyle = b.back;
-  x.beginPath();
-  x.moveTo(44, 50);
-  x.lineTo(22, 45);
-  x.lineTo(24, 55);
-  x.closePath();
-  x.fill();
-  const g = x.createLinearGradient(0, 40, 0, 60);
-  g.addColorStop(0, b.back);
-  g.addColorStop(1, b.body);
-  x.fillStyle = g;
-  x.beginPath();
-  x.ellipse(62, 51, 24, 8.5, -0.06, 0, 7);
-  x.fill();
-  if (b.neck) {
-    x.fillStyle = b.neck;
+  wing(68, 47, shade2(b.wing, -26), shade2(b.tip, -12), true);
+  for (let i = 0; i < 5; i++) {
+    x.fillStyle = shade2(b.back, i % 2 ? -14 : -4);
     x.beginPath();
-    x.ellipse(80, 48, 7, 6, 0, 0, 7);
+    x.ellipse(31, 48 + i * 1.7, 14, 2.6, 0.06 * (i - 2), 0, 7);
     x.fill();
   }
+  const g = x.createLinearGradient(0, 40, 0, 62);
+  g.addColorStop(0, b.back);
+  g.addColorStop(0.6, b.body);
+  g.addColorStop(1, shade2(b.body, 22));
+  x.fillStyle = g;
+  fnLimb(x, fnSmooth([[38, 51, 3.4], [54, 51.5, 8.2], [70, 50.5, 8.8], [82, 47, 6.4]]));
+  if (b.neck) {
+    const n = x.createLinearGradient(74, 40, 86, 56);
+    n.addColorStop(0, "#7a5a8e");
+    n.addColorStop(1, b.neck);
+    x.fillStyle = n;
+    fnLimb(x, [[78, 48.5, 6.6], [84, 46.5, 6]]);
+  }
   x.fillStyle = b.head;
-  x.beginPath();
-  x.arc(88, 45, 7.5, 0, 7);
-  x.fill();
+  fnLimb(x, [[86, 45.5, 6.4], [89, 44.6, 6.2]]);
   x.fillStyle = b.beak;
   x.beginPath();
-  x.moveTo(94, 43);
-  x.lineTo(104, 46);
-  x.lineTo(94, 48.5);
+  x.moveTo(94, 42.4);
+  x.quadraticCurveTo(101, 42.6, 105, 46.8);
+  x.quadraticCurveTo(99, 48, 94, 47.6);
   x.fill();
-  x.fillStyle = "#0e0e0e";
+  x.fillStyle = b.name === "crow" ? "#c9ccd2" : "#e8a13a";
   x.beginPath();
-  x.arc(90, 43.5, 1.7, 0, 7);
+  x.arc(90.6, 43.2, 2.1, 0, 7);
   x.fill();
-  wing(0, 0, b.wing, b.tip);
+  x.fillStyle = "#0c0c0c";
+  x.beginPath();
+  x.arc(90.9, 43.2, 1.4, 0, 7);
+  x.fill();
+  x.fillStyle = "#fff";
+  x.beginPath();
+  x.arc(91.3, 42.7, 0.5, 0, 7);
+  x.fill();
+  wing(64, 48, b.wing, b.tip, false);
 }
 function featherCanvas() {
   const c = document.createElement("canvas");
@@ -71864,7 +73014,7 @@ function featherCanvas() {
 var BIRD_ART = null;
 function birdArt() {
   if (BIRD_ART) return BIRD_ART;
-  BIRD_ART = { kinds: BIRD_KINDS.map((k) => canvasTex4(strip(BW, BH2, BIRD_FRAMES.length, (x, i) => drawBird(x, BIRD_FRAMES[i], k)))), feather: canvasTex4(featherCanvas()) };
+  BIRD_ART = { kinds: BIRD_KINDS.map((k) => canvasTex4(strip(BW, BH2, BIRD_FRAMES.length, (x, i) => drawBird(x, BIRD_FRAMES[i], k), { fur: 0, u: 90, k: 0.8 }))), feather: canvasTex4(featherCanvas()) };
   return BIRD_ART;
 }
 var MAX_FLOCKS = 4;
@@ -73063,18 +74213,12 @@ var tex2 = (c) => {
   return t2;
 };
 function strip2(w2, h, n, draw) {
-  const c = document.createElement("canvas");
-  c.width = w2 * n;
-  c.height = h;
-  const x = c.getContext("2d");
+  const c = fnCanvas(w2 * n, h), x = c.getContext("2d");
   for (let i = 0; i < n; i++) {
-    x.save();
-    x.translate(i * w2, 0);
-    x.beginPath();
-    x.rect(0, 0, w2, h);
-    x.clip();
-    draw(x, i);
-    x.restore();
+    const q = fnCanvas(w2, h);
+    draw(q.getContext("2d"), i);
+    fnFinish(q, { u: h, light: "#e6f6ff", edge: 0 });
+    x.drawImage(q, i * w2, 0);
   }
   return c;
 }
@@ -75309,14 +76453,12 @@ function atlas(coat) {
   c.height = F2 * GEARS;
   const x = c.getContext("2d");
   for (let g = 0; g < GEARS; g++) for (let f = 0; f < FRAMES3; f++) {
-    x.save();
-    x.translate(f * F2, g * F2);
-    x.beginPath();
-    x.rect(0, 0, F2, F2);
-    x.clip();
-    x.scale(U2, U2);
-    drawDog(x, f, C2, g);
-    x.restore();
+    const q = fnCanvas(F2, F2), y = q.getContext("2d");
+    y.scale(U2, U2);
+    drawDog(y, f, C2, g);
+    fnFur(y, 420, [0, 0, F2 / U2, F2 / U2], "#fff6e4", "#140d08", 5, 5, 1.8);
+    fnFinish(q, { u: F2 * 0.8, k: 0.75, edge: 0 });
+    x.drawImage(q, f * F2, g * F2);
   }
   t2 = new THREE55.CanvasTexture(c);
   t2.colorSpace = THREE55.SRGBColorSpace;
@@ -75333,14 +76475,12 @@ function catAtlas(coat) {
   c.height = F2 * GEARS;
   const x = c.getContext("2d");
   for (let g = 0; g < GEARS; g++) for (let f = 0; f < CAT_FRAMES; f++) {
-    x.save();
-    x.translate(f * F2, g * F2);
-    x.beginPath();
-    x.rect(0, 0, F2, F2);
-    x.clip();
-    x.scale(U2, U2);
-    drawCat(x, f, C2, g);
-    x.restore();
+    const q = fnCanvas(F2, F2), y = q.getContext("2d");
+    y.scale(U2, U2);
+    drawCat(y, f, C2, g);
+    fnFur(y, 420, [0, 0, F2 / U2, F2 / U2], "#fff6e4", "#140d08", 5, 5, 1.8);
+    fnFinish(q, { u: F2 * 0.8, k: 0.75, edge: 0 });
+    x.drawImage(q, f * F2, g * F2);
   }
   t2 = new THREE55.CanvasTexture(c);
   t2.colorSpace = THREE55.SRGBColorSpace;
@@ -76322,7 +77462,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23c";
+var GAME_VER = "2026.12.23d";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -89609,9 +90749,18 @@ function lifeFight(p, n, dt, y) {
   mood("angry");
   if (pu) pu.face = Math.atan2(dx, dz);
   if (d > 1.05) {
-    const st = Math.min(d - 0.95, 3.4 * dt);
-    n.x += dx / d * st;
-    n.z += dz / d * st;
+    let st = Math.min(d - 0.95, 3.4 * dt), ux = dx / d, uz = dz / d;
+    if (p.airport && p.airport.pool && foot) {
+      /* round the pool table to get at you, not through it */
+      const F5 = plFrame(p), me2 = plIn(F5, n.x, n.z), to = plIn(F5, foot.x, foot.z), q2 = plWalk(me2, to);
+      if (q2 !== to) {
+        const w3 = plOut(F5, q2[0], q2[1]), l3 = Math.hypot(w3[0] - n.x, w3[1] - n.z) || 1;
+        ux = (w3[0] - n.x) / l3;
+        uz = (w3[1] - n.z) / l3;
+      }
+    }
+    n.x += ux * st;
+    n.z += uz * st;
   } else if (F3.cd <= 0) {
     F3.cd = 0.9 + Math.random() * 0.7;
     n.lunge = 0.16;
@@ -97103,8 +98252,8 @@ var grocHere = () => {
 };
 var CHAIN_LOOK = { somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
 var s32Name = (p) => p && p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : "Store 32";
-/* ---------- plushies: what the claw machines and gumball machines give you. Twelve big ones (claw) and the same twelve as
-   capsule-sized minis (gumball machine). They go in your shopping bags like groceries, and live on the display at home ---------- */
+/* ---------- plushies: what the claw machines give you: twenty-eight characters, each its own material. (The first twelve also come as
+   minis, from when the gumball machines had capsules: anyone who won some keeps them.) They go in your shopping bags like groceries, and live on the display at home ---------- */
 var PLUSH = [
   ["grass", "Mossy Bunny", "Common", "🐰", 0.72, 0.18],
   ["glass", "Prism Kitty", "Epic", "🐱", 0.92, 0.62],
@@ -97117,10 +98266,29 @@ var PLUSH = [
   ["gold", "Gilded Duckling", "Legendary", "🐥", 1.55, 0.52],
   ["ice", "Frost Fox", "Legendary", "🦊", 1, 0.68],
   ["porcelain", "Kintsugi Shiba", "Epic", "🐕", 1.18, 0.54],
-  ["honeycomb", "Honeycomb Bee", "Rare", "🐝", 0.82, 0.26]
+  ["honeycomb", "Honeycomb Bee", "Rare", "🐝", 0.82, 0.26],
+  /* (new ones go on the end: a house's display is saved by place in this list) */
+  ["denim", "Denim Pup", "Common", "🐶", 0.9, 0.18],
+  ["knit", "Knitted Owl", "Common", "🦉", 0.7, 0.14],
+  ["choco", "Cocoa Mouse", "Common", "🐭", 0.95, 0.3],
+  ["patch", "Patchwork Turtle", "Common", "🐢", 1, 0.2],
+  ["tiedye", "Tie-Dye Sloth", "Common", "🦥", 0.85, 0.18],
+  ["corduroy", "Corduroy Moose", "Rare", "🫎", 1.05, 0.2],
+  ["velvet", "Velvet Bat", "Rare", "🦇", 0.75, 0.22],
+  ["leopard", "Leopard Cub", "Rare", "🐆", 0.9, 0.2],
+  ["bamboo", "Bamboo Panda", "Rare", "🐼", 1.1, 0.3],
+  ["sequin", "Sequin Flamingo", "Rare", "🦩", 0.85, 0.44],
+  ["jelly", "Jelly Octopus", "Epic", "🐙", 0.95, 0.62],
+  ["marble", "Marble Elephant", "Epic", "🐘", 1.5, 0.42],
+  ["candy", "Candy Unicorn", "Epic", "🦄", 1, 0.46],
+  ["chrome", "Chrome Shark", "Legendary", "🦈", 1.45, 0.6],
+  ["galaxy", "Galaxy Narwhal", "Legendary", "🌌", 1.1, 0.5],
+  ["holo", "Hologram Dino", "Legendary", "🦖", 1.05, 0.56]
 ].map(([t, name, rar, icon, wt, slip]) => ({ t, name, rar, icon, wt, slip }));
-var PLUSH_ITEMS = [...PLUSH.map((p) => ({ id: "pl_" + p.t, t: p.t, name: p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar })), ...PLUSH.map((p) => ({ id: "pm_" + p.t, t: p.t, mini: 1, name: "Mini " + p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar + " · capsule size" }))];
-var GUM_ITEM = { id: "gumball", name: "Gumball", icon: "🍬", price: 0, kind: "food", hp: 2, bites: 4, shape: "ball", col: "#ff4f8b", desc: "+2 health, lots of chewing" };
+var PLUSH_ITEMS = [...PLUSH.map((p) => ({ id: "pl_" + p.t, t: p.t, name: p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar })), ...PLUSH.slice(0, 12).map((p) => ({ id: "pm_" + p.t, t: p.t, mini: 1, name: "Mini " + p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar + " · capsule size" }))];
+/* the order a display is saved in: the first twelve, their minis, then everything since */
+PLUSH_ITEMS.splice(0, PLUSH_ITEMS.length, ...PLUSH_ITEMS.slice(0, 12), ...PLUSH_ITEMS.slice(PLUSH.length), ...PLUSH_ITEMS.slice(12, PLUSH.length));
+var GUM_ITEM = { id: "gumball", name: "Gumball", icon: "🍬", price: 0, kind: "food", hp: 1, bites: 3, shape: "ball", col: "#ff4f8b", desc: "+1 health" };
 /* a house's display as a short text for the other players: one character a plushie, 0-9a-z of each */
 var plushCode = (gid) => {
   const P = typeof groc === "object" && groc && groc.homes[gid] && groc.homes[gid].plush;
@@ -101527,7 +102695,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -104579,6 +105747,7 @@ var PLACE_KINDS = [
   ["sundollar", "Sundollar", 1],
   ["jewel", "Jewelry stores", 1],
   ["hosp", "Hospitals", 1],
+  ["zoo", "Zoos", 1],
   ["mall", "Malls", 1],
   ["bq", "Burger Queen", 0],
   ["lfc", "LFC", 0],
@@ -104612,7 +105781,7 @@ try {
     for (const e of j.p) if (Array.isArray(e) && e[1] === "bank" && /emerald heights casino/i.test(String(e[4] || ""))) e[1] = "casino";
     for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
   }
-  if (j && j.c && typeof j.c === "object" && j.v === 3) {
+  if (j && j.c && typeof j.c === "object" && j.v === 4) {
     for (const k in j.c) if (Number.isFinite(j.c[k])) placeCells.set(k, j.c[k]);
   }
 } catch {
@@ -104635,7 +105804,7 @@ function placeSave() {
     const c = {};
     for (const [k, t2] of placeCells) if (Date.now() - t2 < PLACE_STALE) c[k] = t2;
     try {
-      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 3, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
+      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 4, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
     } catch {
     }
   }, 800);
@@ -104662,10 +105831,14 @@ function placesFromWorld() {
     const [la, lo] = world.unproj(p.x, p.z);
     ch = placeNote(p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
   }
+  for (const q of world.zoos || []) {
+    const [la, lo] = world.unproj(q.x, q.z);
+    ch = placeNote(q.key, "zoo", la, lo, q.name) || ch;
+  }
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { jewel: "Jewelry store", hosp: "Hospital", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { jewel: "Jewelry store", hosp: "Hospital", zoo: "Zoo", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -105286,7 +106459,8 @@ function drawMini() {
     c.font = "800 9px Satoshi, Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    for (const p of world.pois) {
+    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" }));
+    for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
       const ic = POI_ICON[p.lm ? "landmark" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
@@ -106072,7 +107246,7 @@ function mallStaff(p, A, y, dt) {
    supermarkets in malls and the arcades. The machine is a real little 3D world: rails, a claw on a cable, a pile of plushies
    that settles and rolls, and a prize chute. ---------- */
 var ARC = { list: [], mach: /* @__PURE__ */ new Map(), mem: /* @__PURE__ */ new Map(), t: 0, on: null, was: "", show: null, busy: null, geo: {}, mat: {}, homes: /* @__PURE__ */ new Map(), ht: 0 };
-var CLAW_COST = 10, GUM_COST = 5, CLW = 0.165, CLW_RAIL = 5.3, CLW_CX = -2.18, CLW_CZ = 1.42;
+var CLAW_COST = 10, GUM_COST = 1, CLW = 0.165, CLW_RAIL = 5.3, CLW_CX = -2.18, CLW_CZ = 1.42;
 /* one sheet per plushie: its material pattern on the top half, its face on the bottom half, and a white strip for plain colours */
 function plushMat(t2) {
   if (ARC.mat[t2]) return ARC.mat[t2];
@@ -106187,6 +107361,235 @@ function plushMat(t2) {
       for (let k = 0; k < 5; k++) x.lineTo(a += r(-44, 44), b += r(-32, 32));
       x.stroke();
     }
+  } else if (t2 === "denim") {
+    fill("#3f6496");
+    x.lineWidth = 1.2;
+    for (let i = -256; i < 512; i += 3) {
+      x.strokeStyle = i % 2 ? "rgba(190,212,240,.34)" : "rgba(20,38,72,.34)";
+      x.beginPath();
+      x.moveTo(i, 256);
+      x.lineTo(i + 256, 0);
+      x.stroke();
+    }
+    blob(26, 14, 34, ["rgba(180,205,235,.13)"]);
+    x.setLineDash([9, 6]);
+    x.lineWidth = 2.6;
+    x.strokeStyle = "#e0a13c";
+    for (const q of [128, 136, 380, 388]) {
+      x.beginPath();
+      x.moveTo(q, 0);
+      x.lineTo(q, 256);
+      x.stroke();
+    }
+    x.setLineDash([]);
+  } else if (t2 === "corduroy") {
+    fill("#a2632c");
+    for (let i = 0; i < 512; i += 10) {
+      const g = x.createLinearGradient(i, 0, i + 10, 0);
+      g.addColorStop(0, "#6b3b16");
+      g.addColorStop(0.3, "#b9763a");
+      g.addColorStop(0.6, "#cd8c4e");
+      g.addColorStop(1, "#6b3b16");
+      x.fillStyle = g;
+      x.fillRect(i, 0, 10, 256);
+    }
+  } else if (t2 === "knit") {
+    fill("#8c3f5c");
+    x.lineCap = "round";
+    x.lineWidth = 5.4;
+    for (let j = 0; j < 24; j++) for (let i = 0; i < 32; i++) {
+      const band = j % 12;
+      x.strokeStyle = band === 3 || band === 5 || band === 4 && (i & 1) ? "#f6e9d2" : band === 9 && i % 4 < 2 ? "#f2b33d" : i + j & 1 ? "#a14b6c" : "#97456a";
+      const a = i * 16 + 8, b = j * 11;
+      x.beginPath();
+      x.moveTo(a - 6, b);
+      x.lineTo(a, b + 9);
+      x.lineTo(a + 6, b);
+      x.stroke();
+    }
+  } else if (t2 === "velvet") {
+    fill("#4a1f78");
+    blob(90, 20, 62, ["rgba(150,96,214,.16)", "rgba(28,8,56,.2)"]);
+    for (let i = 0; i < 2400; i++) {
+      x.fillStyle = i % 2 ? "rgba(206,164,255,.16)" : "rgba(18,4,40,.2)";
+      x.fillRect(r(0, 512), r(0, 256), 1.4, r(2, 5));
+    }
+  } else if (t2 === "leopard") {
+    fill("#e3ab5c");
+    for (let i = 0; i < 1500; i++) {
+      x.strokeStyle = i % 2 ? "rgba(255,226,170,.5)" : "rgba(160,100,40,.35)";
+      x.lineWidth = 1;
+      const a = r(0, 512), b = r(0, 256);
+      x.beginPath();
+      x.moveTo(a, b);
+      x.lineTo(a + r(-3, 3), b + r(4, 9));
+      x.stroke();
+    }
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 16; i++) {
+      const a = i * 32 + j % 2 * 16 + r(-6, 6), b = j * 33 + r(-6, 6), q = r(7, 11);
+      x.fillStyle = "#b8742e";
+      x.beginPath();
+      x.arc(a, b, q * 0.8, 0, 7);
+      x.fill();
+      x.strokeStyle = "#33200f";
+      x.lineWidth = q * 0.52;
+      for (let k = 0; k < 3; k++) {
+        const u = k * 2.09 + r(-0.3, 0.3);
+        x.beginPath();
+        x.arc(a, b, q, u, u + r(1, 1.6));
+        x.stroke();
+      }
+    }
+  } else if (t2 === "jelly") {
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    [["#ffb3dd", 0], ["#ff4fa3", 0.45], ["#c81f86", 1]].forEach(([q, o]) => g.addColorStop(o, q));
+    fill(g);
+    for (let i = 0; i < 90; i++) {
+      const a = r(0, 512), b = r(0, 256), q = r(3, 11);
+      x.fillStyle = "rgba(255,255,255,.2)";
+      x.beginPath();
+      x.arc(a, b, q, 0, 7);
+      x.fill();
+      x.fillStyle = "rgba(255,255,255,.7)";
+      x.beginPath();
+      x.arc(a - q * 0.35, b - q * 0.35, q * 0.25, 0, 7);
+      x.fill();
+    }
+  } else if (t2 === "marble") {
+    fill("#eceae6");
+    blob(40, 26, 70, ["rgba(196,196,200,.22)", "rgba(255,255,255,.3)"]);
+    for (let i = 0; i < 26; i++) {
+      let a = r(-40, 512), b = r(0, 256);
+      x.strokeStyle = i % 3 ? "rgba(120,122,130,.55)" : "rgba(70,72,82,.75)";
+      x.beginPath();
+      x.moveTo(a, b);
+      for (let k = 0; k < 7; k++) {
+        x.lineWidth = r(0.8, 3.4);
+        x.quadraticCurveTo(a + r(0, 30), b + r(-14, 14), a += r(20, 46), b += r(-20, 24));
+      }
+      x.stroke();
+    }
+  } else if (t2 === "galaxy") {
+    fill("#140a33");
+    for (let i = 0; i < 46; i++) {
+      const a = r(0, 512), b = r(0, 256), q = r(30, 86), g = x.createRadialGradient(a, b, 0, a, b, q);
+      g.addColorStop(0, ["rgba(196,60,214,.5)", "rgba(40,120,240,.5)", "rgba(255,110,160,.34)", "rgba(60,220,230,.3)"][i % 4]);
+      g.addColorStop(1, "rgba(20,10,51,0)");
+      x.fillStyle = g;
+      x.fillRect(a - q, b - q, q * 2, q * 2);
+    }
+    blob(420, 0.5, 1.7, ["#ffffff", "#cfe4ff", "#ffe9b8"]);
+    for (let i = 0; i < 16; i++) {
+      const a = r(6, 506), b = r(6, 250), q = r(4, 8);
+      x.strokeStyle = "#fff";
+      x.lineWidth = 1.3;
+      x.beginPath();
+      x.moveTo(a - q, b);
+      x.lineTo(a + q, b);
+      x.moveTo(a, b - q);
+      x.lineTo(a, b + q);
+      x.stroke();
+    }
+  } else if (t2 === "candy") {
+    fill("#fff7fb");
+    for (let i = -10; i < 22; i++) {
+      x.fillStyle = i % 2 ? "#ff7fb4" : "#8fdcff";
+      x.beginPath();
+      x.moveTo(i * 32, 0);
+      x.lineTo(i * 32 + 15, 0);
+      x.lineTo(i * 32 + 143, 256);
+      x.lineTo(i * 32 + 128, 256);
+      x.fill();
+    }
+    blob(260, 1, 2, ["rgba(255,255,255,.85)"]);
+  } else if (t2 === "choco") {
+    fill("#4a2816");
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) {
+      const a = i * 43, b = j * 32;
+      x.fillStyle = "#6d3f22";
+      x.fillRect(a + 3, b + 3, 37, 26);
+      x.fillStyle = "#87542f";
+      x.fillRect(a + 3, b + 3, 37, 4);
+      x.fillStyle = "#3a1e0f";
+      x.fillRect(a + 3, b + 25, 37, 4);
+    }
+    blob(60, 2, 4, ["#f7ecd8", "#ff8fb4", "#8fd8ff", "#ffd766"]);
+  } else if (t2 === "bamboo") {
+    fill("#cdb877");
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+      const a = i * 32, b = j * 16, h = (i + j) % 2;
+      x.fillStyle = h ? "#e2d093" : "#b69c58";
+      h ? x.fillRect(a, b + 2, 32, 12) : x.fillRect(a + 4, b, 24, 16);
+      x.fillStyle = "rgba(90,70,30,.3)";
+      for (let k = 0; k < 3; k++) h ? x.fillRect(a, b + 4 + k * 4, 32, 1) : x.fillRect(a + 8 + k * 7, b, 1, 16);
+    }
+  } else if (t2 === "chrome") {
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    [["#f7fbff", 0], ["#9fb1c2", 0.28], ["#e8f0f7", 0.44], ["#4a5a6b", 0.5], ["#8b9cad", 0.7], ["#dfe8f0", 1]].forEach(([q, o]) => g.addColorStop(o, q));
+    fill(g);
+    for (let i = 0; i < 90; i++) {
+      x.fillStyle = "rgba(255,255,255,.1)";
+      x.fillRect(0, r(0, 256), 512, r(0.5, 1.5));
+    }
+  } else if (t2 === "tiedye") {
+    fill("#ffd23f");
+    const C5 = ["#ff4f6d", "#ff9d2e", "#ffe14d", "#4fd18a", "#3f9dff", "#a05cff"];
+    for (const [a, b] of [[128, 128], [384, 128]]) for (let k = 170; k > 3; k -= 3) for (let q = 0; q < 6; q++) {
+      const u = q * 1.047 + k * 0.032;
+      x.fillStyle = C5[q];
+      x.globalAlpha = 0.55 + 0.4 * R5();
+      x.beginPath();
+      x.moveTo(a, b);
+      x.arc(a, b, k, u, u + 1.1);
+      x.fill();
+    }
+    x.globalAlpha = 1;
+    blob(240, 1, 5, ["rgba(255,255,255,.28)"]);
+  } else if (t2 === "holo") {
+    for (let j = 0; j < 17; j++) for (let i = 0; i < 33; i++) {
+      const a = i * 16 + j % 2 * 8, b = 256 - j * 16, g = x.createLinearGradient(a - 8, b - 8, a + 8, b + 10), h = (i * 23 + j * 31) % 360;
+      g.addColorStop(0, `hsl(${h},95%,84%)`);
+      g.addColorStop(0.55, `hsl(${(h + 70) % 360},90%,64%)`);
+      g.addColorStop(1, `hsl(${(h + 130) % 360},80%,40%)`);
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(a, b, 11, 0, 7);
+      x.fill();
+    }
+  } else if (t2 === "patch") {
+    const C5 = ["#d9534f", "#f0ad4e", "#5cb85c", "#5bc0de", "#7a62c9", "#e88bb0", "#f4ead2", "#3f7d6e"];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) {
+      const a = i * 64, b = j * 64, k = R5() * 3 | 0;
+      x.fillStyle = C5[(i * 3 + j * 5) % 8];
+      x.fillRect(a, b, 64, 64);
+      x.fillStyle = "rgba(255,255,255,.5)";
+      if (k === 0) for (let u = 8; u < 64; u += 16) for (let v = 8; v < 64; v += 16) x.beginPath(), x.arc(a + u, b + v, 3.6, 0, 7), x.fill();
+      if (k === 1) for (let u = 4; u < 64; u += 14) x.fillRect(a + u, b, 6, 64);
+      if (k === 2) for (let u = 0; u < 64; u += 16) x.fillRect(a + u, b, 8, 64), x.fillRect(a, b + u, 64, 8);
+    }
+    x.setLineDash([6, 5]);
+    x.lineWidth = 2.4;
+    x.strokeStyle = "#fffdf4";
+    for (let i = 0; i <= 8; i++) for (const o of [-4, 4]) {
+      x.beginPath();
+      x.moveTo(i * 64 + o, 0);
+      x.lineTo(i * 64 + o, 256);
+      x.moveTo(0, i * 64 + o);
+      x.lineTo(512, i * 64 + o);
+      x.stroke();
+    }
+    x.setLineDash([]);
+  } else if (t2 === "sequin") {
+    fill("#c02468");
+    for (let j = 0; j < 26; j++) for (let i = 0; i < 44; i++) {
+      const a = i * 12 + j % 2 * 6, b = j * 10, l = r(46, 84);
+      x.fillStyle = `hsl(${r(328, 346)},88%,${l}%)`;
+      x.beginPath();
+      x.arc(a, b, 6.3, 0, 7);
+      x.fill();
+      x.fillStyle = "rgba(255,255,255,.55)";
+      x.fillRect(a - 3, b - 3, 2.4, 2.4);
+    }
   } else {
     fill("#d98a10");
     const s = 13;
@@ -106237,10 +107640,10 @@ function plushMat(t2) {
   const tex = new THREE76.CanvasTexture(c);
   tex.colorSpace = THREE76.SRGBColorSpace;
   tex.anisotropy = 4;
-  const sh = { glass: [0.12, 0.1], ice: [0.14, 0.05], water: [0.15, 0.05], gold: [0.26, 0.5], porcelain: [0.18, 0.02], honeycomb: [0.45, 0], wood: [0.6, 0], lava: [0.7, 0] }[t2] || [0.92, 0];
+  const sh = { glass: [0.12, 0.1], ice: [0.14, 0.05], water: [0.15, 0.05], gold: [0.26, 0.5], porcelain: [0.18, 0.02], honeycomb: [0.45, 0], wood: [0.6, 0], lava: [0.7, 0], jelly: [0.08, 0.02], marble: [0.16, 0.04], candy: [0.2, 0.02], choco: [0.3, 0.02], chrome: [0.12, 0.72], holo: [0.18, 0.42], sequin: [0.24, 0.35], galaxy: [0.4, 0.1], velvet: [0.6, 0] }[t2] || [0.92, 0];
   return ARC.mat[t2] = new THREE76.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, roughness: sh[0], metalness: sh[1], emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: t2 === "lava" ? 0.5 : 0.22 });
 }
-var PLUSH_FACE = { grass: [205, 385, 1, "cat"], glass: [210, 385, 1.04, "cat"], water: [225, 380, 0.96, "u"], brick: [220, 335, 0.94, 0], stone: [230, 345, 1.02, "u"], wood: [215, 340, 0.95, 0], lava: [215, 335, 0.95, 0], wool: [210, 390, 0.98, "u"], gold: [215, 335, 0.96, 0], ice: [215, 335, 0.95, 0], porcelain: [215, 335, 0.95, 0], honeycomb: [210, 385, 1, "u"] };
+var PLUSH_FACE = { grass: [205, 385, 1, "cat"], glass: [210, 385, 1.04, "cat"], water: [225, 380, 0.96, "u"], brick: [220, 335, 0.94, 0], stone: [230, 345, 1.02, "u"], wood: [215, 340, 0.95, 0], lava: [215, 335, 0.95, 0], wool: [210, 390, 0.98, "u"], gold: [215, 335, 0.96, 0], ice: [215, 335, 0.95, 0], porcelain: [215, 335, 0.95, 0], honeycomb: [210, 385, 1, "u"], denim: [215, 335, 0.95, 0], knit: [190, 350, 1.12, 0], choco: [215, 345, 0.95, 0], patch: [215, 350, 0.96, "u"], tiedye: [200, 350, 0.82, "u"], corduroy: [235, 305, 0.82, 0], velvet: [215, 360, 1, "cat"], leopard: [215, 335, 0.98, 0], bamboo: [205, 345, 0.86, 0], sequin: [235, 330, 0.86, 0], jelly: [215, 390, 1.04, "u"], marble: [245, 320, 0.86, 0], candy: [225, 340, 0.98, 0], chrome: [250, 325, 0.86, 0], galaxy: [225, 380, 0.98, "u"], holo: [225, 335, 0.94, 0] };
 /* many little shapes into one: [geometry, colour, x, y, z, rx, ry, rz, sx, sy, sz, uv]. uv: "b" the pattern, "f" the face, else plain */
 function arcMerge(parts, uvs = true) {
   let nv = 0, ni = 0;
@@ -106372,6 +107775,135 @@ function plushGeo(t2, far) {
     h(Co(0.095, 0.17), 0, -0.09, 0.36, { rx: Math.PI / 2 });
     h(Sp(0.026, 7, 6), 0, -0.09, 0.45, { c: NOSE });
     add2(Sp(0.16, 9, 7), 0.13, 0.19, -0.34, { sx: 0.85, sy: 0.9, sz: 1.7, ry: 0.4 });
+  } else if (t2 === "denim" || t2 === "leopard" || t2 === "bamboo" || t2 === "choco") {
+    /* the four-legged ones: a muzzle and a nose, and each its own ears and tail */
+    if (t2 === "bamboo") {
+      both((s) => {
+        add2(Sp(0.105, 8, 6), s * 0.28, 0.33, 0.08, { sx: 0.95, sy: 1.25, sz: 0.95, rz: s * 0.45, c: "#26221f" });
+        add2(Sp(0.12, 8, 6), s * 0.16, 0.1, 0.21, { sx: 0.95, sy: 0.72, sz: 1.25, c: "#26221f" });
+      });
+    } else limbs();
+    both((s) => {
+      if (t2 === "denim") h(Sp(0.1, 8, 8), s * 0.31, 0.02, 0.02, { sx: 0.55, sy: 1.75, sz: 0.95, rz: s * 0.24 });
+      if (t2 === "leopard") h(Sp(0.095, 8, 7), s * 0.23, 0.27, 0), h(Sp(0.058, 7, 6), s * 0.225, 0.27, 0.06, { c: "#ffd9b0" });
+      if (t2 === "bamboo") h(Sp(0.105, 8, 7), s * 0.24, 0.27, 0, { c: "#26221f" });
+      if (t2 === "choco") h(Sp(0.17, 10, 8), s * 0.27, 0.27, -0.02, { sz: 0.32 }), h(Sp(0.12, 9, 7), s * 0.27, 0.27, 0.028, { sz: 0.24, c: "#ffb3c4" });
+    });
+    h(Sp(0.1, 10, 8), 0, -0.095, 0.31, { sx: 1.18, sy: 0.82, sz: 0.85, c: t2 === "denim" ? "#f3ead8" : t2 === "choco" ? "#d9a878" : "#fffaf0" });
+    h(Sp(0.032, 7, 6), 0, -0.05, 0.392, { c: t2 === "choco" ? "#ff7f9e" : NOSE });
+    if (t2 === "choco") add2(new THREE76.TubeGeometry(new THREE76.CatmullRomCurve3([new THREE76.Vector3(0, 0.14, -0.26), new THREE76.Vector3(0.16, 0.08, -0.44), new THREE76.Vector3(0.3, 0.2, -0.4)]), 8, 0.02, 5, false), 0, 0, 0, { c: "#ffb3c4" });
+    else if (t2 === "leopard") add2(new THREE76.TubeGeometry(new THREE76.CatmullRomCurve3([new THREE76.Vector3(0, 0.16, -0.25), new THREE76.Vector3(-0.13, 0.24, -0.42), new THREE76.Vector3(-0.18, 0.46, -0.34)]), 8, 0.046, 6, false), 0, 0, 0);
+    else add2(Sp(0.075, 7, 6), 0, 0.2, -0.29, t2 === "bamboo" ? { c: "#fffaf0" } : {});
+    if (t2 === "denim") add2(Cy(0.19, 0.2, 0.045, 14), 0, 0.42, 0.02, { c: "#d8422f" }), add2(Sp(0.032, 7, 6), 0, 0.39, 0.215, { c: "#ffd23f" });
+  } else if (t2 === "knit") {
+    both((s) => {
+      add2(Sp(0.12, 9, 7), s * 0.31, 0.3, 0, { sx: 0.55, sy: 1.5, sz: 1, rz: s * 0.2 });
+      add2(Sp(0.075, 7, 5), s * 0.12, 0.03, 0.18, { sx: 1.1, sy: 0.45, sz: 1.4, c: BEAK });
+      h(Co(0.08, 0.17, 7), s * 0.21, 0.31, 0.04, { rz: -s * 0.42 });
+    });
+    add2(Sp(0.2, 10, 8), 0, 0.27, 0.17, { sy: 1.1, sz: 0.62, c: "#f6e9d2" });
+    h(Co(0.05, 0.11, 6), 0, -0.07, 0.37, { rx: 2.2, c: BEAK });
+  } else if (t2 === "patch") {
+    /* the shell's the patchwork; the turtle inside is green */
+    add2(Sp(0.36, 14, 9), 0, 0.3, -0.1, { sx: 1.02, sy: 0.92, sz: 0.78 });
+    add2(new THREE76.TorusGeometry(0.33, 0.045, 6, 18), 0, 0.29, -0.02, { sx: 1.02, sy: 0.92, c: "#3f7d4e" });
+    both((s) => {
+      add2(Sp(0.11, 8, 6), s * 0.31, 0.3, 0.1, { sx: 1.25, sy: 0.7, sz: 0.7, rz: -s * 0.5, c: "#7cc36a" });
+      add2(Sp(0.12, 8, 6), s * 0.19, 0.08, 0.2, { sx: 0.95, sy: 0.66, sz: 1.2, c: "#7cc36a" });
+    });
+    add2(Sp(0.24, 10, 8), 0, 0.26, 0.12, { sz: 0.75, c: "#f0e3a8" });
+  } else if (t2 === "tiedye") {
+    both((s) => {
+      add2(Sp(0.085, 8, 6), s * 0.33, 0.36, 0.1, { sx: 0.85, sy: 2.1, sz: 0.85, rz: s * 0.75 });
+      add2(Sp(0.12, 8, 6), s * 0.17, 0.1, 0.2, { sx: 0.9, sy: 0.72, sz: 1.25 });
+      for (const q of [-0.03, 0, 0.03]) add2(Co(0.012, 0.07, 5), s * 0.46 + q, 0.21, 0.12, { rx: Math.PI, c: "#f4ead2" });
+    });
+    h(Sp(0.24, 12, 9), 0, -0.03, 0.15, { sx: 1.1, sy: 0.82, sz: 0.72, c: "#f0dcb8" });
+    h(Sp(0.034, 7, 6), 0, -0.055, 0.325, { sx: 1.3, c: NOSE });
+  } else if (t2 === "corduroy") {
+    limbs();
+    h(Sp(0.17, 12, 9), 0, -0.12, 0.26, { sx: 1.12, sy: 0.85, sz: 0.95, c: "#e6c79c" });
+    both((s) => {
+      h(Sp(0.022, 6, 5), s * 0.06, -0.075, 0.415, { c: NOSE });
+      h(Sp(0.085, 8, 6), s * 0.32, 0.12, 0, { sx: 1.25, sy: 0.6, sz: 0.5, rz: s * 0.3 });
+      h(Cy(0.022, 0.03, 0.2, 6), s * 0.2, 0.33, -0.02, { rz: -s * 0.85, c: "#f1dfbd" });
+      h(Sp(0.12, 9, 6), s * 0.35, 0.42, -0.02, { sx: 1.15, sy: 0.75, sz: 0.28, rz: s * 0.35, c: "#f1dfbd" });
+      for (const [a, b] of [[0.25, 0.5], [0.35, 0.53], [0.45, 0.49]]) h(Co(0.026, 0.1, 5), s * a, b, -0.02, { rz: -s * (a - 0.28) * 2, c: "#f1dfbd" });
+    });
+  } else if (t2 === "velvet") {
+    limbs(0.27, 0.19);
+    both((s) => {
+      h(Co(0.14, 0.32, 8), s * 0.21, 0.33, 0, { rz: -s * 0.24, sz: 0.5 });
+      h(Co(0.085, 0.22, 7), s * 0.205, 0.31, 0.045, { rz: -s * 0.24, sz: 0.4, c: "#ff9fc6" });
+      for (const [a, b, q] of [[0.36, 0.42, 0.17], [0.52, 0.38, 0.14], [0.66, 0.33, 0.1]]) add2(Sp(q, 9, 6), s * a, b, -0.14, { sy: 1.15, sz: 0.16 });
+      h(Co(0.016, 0.055, 5), s * 0.045, -0.155, 0.325, { rx: Math.PI, c: "#ffffff" });
+    });
+  } else if (t2 === "sequin") {
+    both((s) => {
+      add2(Sp(0.12, 9, 7), s * 0.3, 0.3, -0.03, { sx: 0.5, sy: 1.1, sz: 1.5, rz: s * 0.25 });
+      add2(Cy(0.018, 0.018, 0.16, 5), s * 0.11, 0.05, 0.1, { c: "#ff9fb8" });
+      add2(Sp(0.06, 7, 5), s * 0.11, 0.0, 0.15, { sy: 0.4, sz: 1.6, c: "#ff9fb8" });
+    });
+    h(Sp(0.1, 10, 7), 0, -0.06, 0.35, { sx: 0.95, sy: 0.75, sz: 1.35, c: "#fff1e6" });
+    h(Sp(0.065, 8, 6), 0, -0.115, 0.465, { sx: 0.9, sy: 0.95, sz: 0.75, c: "#26221f" });
+    for (let i = 0; i < 3; i++) add2(Sp(0.08, 7, 5), (i - 1) * 0.09, 0.32 + (i === 1 ? 0.05 : 0), -0.32, { sx: 0.6, sy: 1.5, sz: 0.6, rx: -0.7 });
+    h(Sp(0.05, 7, 5), 0, 0.35, -0.02, { sx: 0.6, sy: 1.5 });
+  } else if (t2 === "jelly") {
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + 0.39, c = Math.cos(a), s = Math.sin(a);
+      add2(new THREE76.TubeGeometry(new THREE76.CatmullRomCurve3([new THREE76.Vector3(c * 0.16, 0.2, s * 0.16), new THREE76.Vector3(c * 0.33, 0.07, s * 0.31), new THREE76.Vector3(c * 0.47, 0.06, s * 0.43), new THREE76.Vector3(c * 0.5, 0.17, s * 0.46)]), 7, 0.058, 6, false), 0, 0, 0);
+    }
+    h(Cy(0.09, 0.1, 0.05, 12), 0.09, 0.36, 0, { rz: -0.24, c: "#2b2140" });
+    h(Cy(0.065, 0.065, 0.11, 12), 0.108, 0.43, 0, { rz: -0.24, c: "#2b2140" });
+  } else if (t2 === "marble") {
+    limbs(0.32, 0.2);
+    both((s) => {
+      h(Sp(0.24, 12, 9), s * 0.4, 0.03, -0.04, { sx: 0.85, sy: 1.05, sz: 0.24, ry: -s * 0.3 });
+      h(Sp(0.17, 10, 8), s * 0.4, 0.02, 0.005, { sx: 0.8, sy: 1, sz: 0.2, ry: -s * 0.3, c: "#e8b9b4" });
+      h(Co(0.026, 0.13, 6), s * 0.11, -0.17, 0.34, { rx: 2.2, c: "#d9a520" });
+    });
+    h(new THREE76.TubeGeometry(new THREE76.CatmullRomCurve3([new THREE76.Vector3(0, -0.03, 0.3), new THREE76.Vector3(0, -0.17, 0.42), new THREE76.Vector3(0, -0.24, 0.52), new THREE76.Vector3(0.02, -0.13, 0.6)]), 10, 0.062, 8, false), 0, 0, 0);
+  } else if (t2 === "candy") {
+    limbs();
+    h(Sp(0.115, 10, 8), 0, -0.1, 0.3, { sx: 1.1, sy: 0.85, sz: 0.85, c: "#ffe3ee" });
+    h(Co(0.05, 0.27, 10), 0, 0.42, 0.13, { rx: 0.3, c: "#ffd23f" });
+    both((s) => {
+      h(Sp(0.018, 6, 5), s * 0.045, -0.09, 0.395, { c: "#d9668f" });
+      h(Co(0.075, 0.18, 7), s * 0.21, 0.31, -0.02, { rz: -s * 0.24 });
+    });
+    ["#ff6fa8", "#ffb04d", "#ffe45c", "#6fdc8c", "#5cb8ff", "#b07cff"].forEach((q, i) => {
+      h(Sp(0.082, 8, 6), 0.03 * (i % 2 ? 1 : -1), 0.33 - i * 0.075, -0.17 - Math.sin(i * 0.6) * 0.16, { c: q });
+      add2(Sp(0.06, 7, 5), 0.03 * (i % 2 ? 1 : -1), 0.3 - i * 0.03, -0.29 - i * 0.03, { c: q });
+    });
+  } else if (t2 === "chrome") {
+    add2(Sp(0.22, 10, 8), 0, 0.27, 0.16, { sz: 0.75, c: "#f3f6f8" });
+    both((s) => {
+      add2(Sp(0.13, 9, 6), s * 0.35, 0.27, 0.02, { sx: 1.35, sy: 0.3, sz: 0.75, rz: -s * 0.6 });
+      add2(Sp(0.1, 8, 6), s * 0.15, 0.05, 0.16, { sx: 1, sy: 0.5, sz: 1.3 });
+      h(Sp(0.019, 6, 5), s * 0.05, 0.05, 0.345, { c: "#2b333b" });
+    });
+    h(Co(0.12, 0.27, 8), 0, 0.4, -0.08, { rx: -0.45, sx: 0.35 });
+    both((s) => add2(Co(0.09, 0.26, 7), 0, 0.22 + s * 0.09, -0.4, { rx: s > 0 ? -0.75 : -2.3, sx: 0.35 }));
+    for (let i = 0; i < 7; i++) h(Co(0.022, 0.055, 4), (i - 3) * 0.045, -0.13 + Math.abs(i - 3) * 9e-3, 0.335 - Math.abs(i - 3) * 9e-3, { rx: Math.PI, c: "#ffffff" });
+  } else if (t2 === "galaxy") {
+    both((s) => {
+      add2(Sp(0.12, 9, 6), s * 0.33, 0.25, 0.08, { sx: 1.3, sy: 0.35, sz: 0.75, rz: -s * 0.55 });
+      add2(Sp(0.13, 9, 6), s * 0.12, 0.23, -0.42, { sx: 1.2, sy: 0.32, sz: 0.8, ry: s * 0.6 });
+    });
+    add2(Co(0.15, 0.34, 9), 0, 0.2, -0.27, { rx: -Math.PI / 2 });
+    add2(Sp(0.21, 10, 8), 0, 0.26, 0.165, { sz: 0.75, c: "#d9ccff" });
+    h(Co(0.042, 0.42, 8), 0, 0.47, 0.13, { rx: 0.32, c: "#fff3c4" });
+    for (let i = 0; i < 4; i++) h(new THREE76.TorusGeometry(0.036 - i * 7e-3, 7e-3, 4, 10), 0, 0.34 + i * 0.08, 0.087 + i * 0.027, { rx: Math.PI / 2 + 0.32, c: "#e0b64a" });
+  } else if (t2 === "holo") {
+    add2(Sp(0.23, 10, 8), 0, 0.27, 0.16, { sz: 0.72, c: "#f4fff6" });
+    both((s) => {
+      add2(Sp(0.06, 7, 6), s * 0.24, 0.35, 0.18, { sx: 0.8, sy: 0.8, sz: 1.5 });
+      add2(Sp(0.13, 8, 6), s * 0.18, 0.1, 0.17, { sx: 0.95, sy: 0.75, sz: 1.3 });
+      h(Sp(0.018, 6, 5), s * 0.05, -0.04, 0.42, { c: NOSE });
+    });
+    h(Sp(0.17, 12, 9), 0, -0.1, 0.25, { sx: 1.15, sy: 0.75, sz: 1 });
+    add2(Co(0.17, 0.46, 9), 0, 0.17, -0.34, { rx: -Math.PI / 2 + 0.12 });
+    for (const [y, z, q] of [[0.94, -0.14, 0.075], [0.78, -0.32, 0.085], [0.54, -0.33, 0.08], [0.38, -0.34, 0.075], [0.28, -0.46, 0.055]]) add2(Co(q, q * 1.9, 4), 0, y, z, { rx: -0.9, sx: 0.4, c: "#ff5fa2" });
   } else {
     limbs(0.28, 0.19);
     both((s) => {
@@ -106514,9 +108046,9 @@ function clawModel(M5) {
   return g;
 }
 var clawChute = (x, z) => x < -1.12 && z > 0.44;
-/* a machine's pile: six kinds, four of each, dropped in and left to settle. It's remembered while you play */
+/* a machine's pile: seven of the twenty-eight kinds (rarer ones turn up less), dropped in and left to settle. It's remembered while you play */
 function clawStock(M5) {
-  const h = nameHash(M5.key), R5 = mulberry(h ^ (M5.refill = (M5.refill || 0) + 1) * 7919), P = [], half = Math.abs(h) % 2, kinds = PLUSH.filter((_, i) => (i + half) % 2 === 0);
+  const h = nameHash(M5.key), R5 = mulberry(h ^ (M5.refill = (M5.refill || 0) + 1) * 7919), P = [], kinds = PLUSH.map((q) => [R5() * { Common: 1, Rare: 1.15, Epic: 1.35, Legendary: 1.7 }[q.rar], q]).sort((a, b) => a[0] - b[0]).slice(0, 7).map((q) => q[1]);
   for (let i = 0; i < 24; i++) {
     const tier = i < 10 ? 0 : i < 18 ? 1 : 2;
     let x = 0, z = 0;
@@ -106624,7 +108156,7 @@ function clawPose(M5) {
   for (const o of M5.pile) if (!o.out && !o.held && Math.hypot(o.x - c.x, o.z - c.z) < 0.52) y = Math.max(y, o.y + 0.96);
   M5.sh.position.set(c.x, y, c.z);
 }
-/* ---- the gumball machine: a red stand, a glass globe of gumballs and capsules with little plushies in ---- */
+/* ---- the gumball machine: a red stand, a glass globe full of gumballs ---- */
 function gumModel(M5) {
   const g = new THREE76.Group(), L = [], R5 = mulberry(nameHash(M5.key)), COL = ["#ff4f8b", "#ffd23f", "#3fc1ff", "#6bdc5a", "#ff8a1f", "#b06bff", "#ffffff"];
   arcCy(L, 0.2, 0.22, 0.05, 0, 0.025, 0, "#26262a", 0, 0, 18);
@@ -106635,13 +108167,9 @@ function gumModel(M5) {
   arcBx(L, 0.07, 0.05, 0.03, 0, 0.665, 0.2, "#26262a");
   arcCy(L, 0.09, 0.19, 0.06, 0, 1.28, 0, "#c62828", 0, 0, 18);
   L.push([new THREE76.SphereGeometry(0.03, 10, 8), "#cfd5db", 0, 1.325, 0]);
-  for (let i = 0; i < 74; i++) {
-    const a = R5() * 6.283, q = Math.sqrt(R5()), y = 0.885 + i / 74 * 0.22, rr3 = Math.sqrt(Math.max(0, 0.034 - (y - 1.07) ** 2)) * 0.95 * q;
-    if (i % 5) L.push([new THREE76.SphereGeometry(0.021, 7, 5), COL[i % 7], Math.cos(a) * rr3, y, Math.sin(a) * rr3]);
-    else {
-      L.push([new THREE76.SphereGeometry(0.034, 9, 5, 0, 7, 0, Math.PI / 2), COL[i % 6], Math.cos(a) * rr3, y, Math.sin(a) * rr3, a, 0, a]);
-      L.push([new THREE76.SphereGeometry(0.033, 9, 5, 0, 7, Math.PI / 2, Math.PI / 2), "#f4f7fa", Math.cos(a) * rr3, y, Math.sin(a) * rr3, a, 0, a]);
-    }
+  for (let i = 0; i < 150; i++) {
+    const a = R5() * 6.283, q = Math.sqrt(R5()), y = 0.885 + i / 150 * 0.25, rr3 = Math.sqrt(Math.max(0, 0.034 - (y - 1.07) ** 2)) * 0.95 * q;
+    L.push([new THREE76.SphereGeometry(0.025, 7, 5), COL[i % 7], Math.cos(a) * rr3, y, Math.sin(a) * rr3]);
   }
   const s0 = new THREE76.Mesh(arcMerge(L, false), arcSolid("s"));
   s0.castShadow = true;
@@ -106660,11 +108188,11 @@ function gumModel(M5) {
     x.fillRect(0, 0, w2, h);
     x.fillStyle = "#b91c1c";
     x.textAlign = "center";
-    x.font = "900 58px system-ui,sans-serif";
-    x.fillText("PLUSHIES", w2 / 2, 74);
-    x.font = "900 44px system-ui,sans-serif";
+    x.font = "900 62px system-ui,sans-serif";
+    x.fillText("GUMBALLS", w2 / 2, 84);
+    x.font = "900 54px system-ui,sans-serif";
     x.fillStyle = "#1f5fa8";
-    x.fillText("& GUM · $" + GUM_COST, w2 / 2, 142);
+    x.fillText("$" + GUM_COST, w2 / 2, 156);
   }), 0.23, 0.12, 0, 0.5, 0.075);
   Object.assign(M5, { g, kn });
   return g;
@@ -106799,6 +108327,27 @@ function gumTurn(m) {
   }
   return true;
 }
+/* it goes straight in your mouth (in a headset, into your hand: bring it up to your mouth) */
+function gumEat() {
+  const COL = ["#ff4f8b", "#ffd23f", "#3fc1ff", "#6bdc5a", "#ff8a1f", "#b06bff"];
+  GUM_ITEM.col = COL[Math.random() * 6 | 0];
+  try {
+    Audio2.chime(1);
+  } catch {
+  }
+  if (foot && !food.held && !food.eat && !(foot.down > 0)) {
+    food.held = "gumball";
+    if (vr.presenting) hudMsg("🍬 A GUMBALL · BRING IT TO YOUR MOUTH · +1 HEALTH", 2600);
+    else {
+      footEat();
+      hudMsg("🍬 A GUMBALL · CHEW CHEW · +1 HEALTH", 2e3);
+    }
+    return;
+  }
+  /* hands full: pop it in anyway */
+  biteDone(GUM_ITEM, 1);
+  hudMsg("🍬 A GUMBALL · CHEW CHEW · +1 HEALTH", 2e3);
+}
 function gumStep(dt) {
   const B2 = ARC.busy;
   if (!B2) return;
@@ -106807,28 +108356,7 @@ function gumStep(dt) {
   if (M5 && M5.kn) M5.kn.rotation.z = -Math.min(1, B2.t / 0.8) * Math.PI * 2;
   if (!B2.done && B2.t > 0.9) {
     B2.done = true;
-    if (Math.random() < 0.6) {
-      const W3 = { Common: 6, Rare: 3, Epic: 2, Legendary: 1 };
-      let r = Math.random() * PLUSH.reduce((a, p) => a + W3[p.rar], 0), q = PLUSH[0];
-      for (const p of PLUSH) if ((r -= W3[p.rar]) <= 0) {
-        q = p;
-        break;
-      }
-      arcReveal(B2.m, q.t, 0.2, 0.66);
-      hudMsg("🔮 A CAPSULE! " + plushWin("pm_" + q.t), 3400);
-      try {
-        Audio2.chime(q.rar === "Legendary" ? 7 : 5);
-      } catch {
-      }
-    } else {
-      food.pocket.push("gumball");
-      savePocket();
-      hudMsg("🍬 A GUMBALL · IT'S IN YOUR POCKET · TRY AGAIN FOR A PLUSHIE", 2400);
-      try {
-        Audio2.chime(1);
-      } catch {
-      }
-    }
+    gumEat();
   }
   if (B2.t > 1.3) ARC.busy = null;
 }
@@ -107237,7 +108765,7 @@ function arcStep(dt) {
     ARC.was = hk;
     if (h) {
       const btn = vr.presenting ? "POINT AND PULL THE TRIGGER" : matchMedia("(pointer:coarse)").matches ? "TAP " + (h.k === "claw" ? "🧸" : "🍬") : "PRESS B";
-      hudMsg(h.k === "claw" ? `🧸 CLAW MACHINE · $${CLAW_COST} · ${btn} TO PLAY` : `🍬 GUMBALLS AND PLUSHIE CAPSULES · $${GUM_COST} · ${btn} FOR ONE`, 2200);
+      hudMsg(h.k === "claw" ? `🧸 CLAW MACHINE · $${CLAW_COST} · ${btn} TO PLAY` : `🍬 GUMBALLS · $${GUM_COST} · ${btn} FOR ONE`, 2200);
     }
   }
 }
@@ -107247,6 +108775,569 @@ function arcPoint(out, fx, fz) {
     if (Math.hypot(m.x - foot.x, m.z - foot.z) > 1.3) vrStandAt(m.x, m.z, foot.y, m.k === "claw" ? 1 : 0.7);
     arcUse(m);
   } });
+}
+/* ---------- zoos (OpenStreetMap tourism=zoo), on their real grounds with their real names. The gate stands where a path really goes
+   in; enclosures line the paths inside, clear of roads, water and buildings. Where the map says which animal lives where, that's
+   what's there. The animals wander by the clock, so everybody sees the same ones in the same places. ---------- */
+var ZOO_K = {
+  /* half width, half depth, how many, ground, fence, pool, stroll m/s, fact */
+  lion: [9, 7, 3, "sand", "bars", 0, 0.8, "A roar carries eight kilometres"],
+  tiger: [9, 7, 2, "forest", "bars", 1, 0.8, "No two have the same stripes"],
+  elephant: [13, 9, 3, "sand", "bars", 1, 0.9, "Up to 40,000 muscles in that trunk"],
+  giraffe: [13, 9, 3, "savanna", "rail", 0, 1, "Same number of neck bones as you: seven"],
+  zebra: [11, 8, 4, "savanna", "rail", 0, 1.1, "A group is called a dazzle"],
+  rhino: [12, 8, 2, "sand", "bars", 1, 0.8, "The horn is made of the same stuff as your nails"],
+  hippo: [12, 8, 2, "mud", "bars", 2, 0.6, "Makes its own red sunscreen"],
+  bear: [10, 8, 2, "forest", "bars", 1, 0.8, "Can smell a snack from kilometres away"],
+  polar: [10, 8, 2, "snow", "bars", 2, 0.8, "Black skin under all that white fur"],
+  panda: [9, 7, 2, "forest", "bars", 0, 0.5, "Eats bamboo about twelve hours a day"],
+  camel: [11, 8, 3, "sand", "rail", 0, 0.9, "The humps are fat, not water"],
+  wolf: [10, 7, 4, "forest", "bars", 0, 1.2, "Every pack has its own howl"],
+  gorilla: [9, 7, 3, "forest", "bars", 0, 0.6, "Builds a fresh bed every night"],
+  bison: [12, 8, 4, "savanna", "rail", 0, 0.8, "Runs faster than a horse over short sprints"],
+  llama: [7, 6, 4, "savanna", "rail", 0, 0.8, "Hums when it's happy. Spits when it isn't"],
+  sheep: [6, 5, 5, "savanna", "rail", 0, 0.7, "Remembers faces for years"],
+  goat: [6, 5, 5, "savanna", "rail", 0, 0.9, "Rectangular pupils: it can nearly see behind itself"],
+  croc: [8, 6, 2, "mud", "bars", 2, 0.3, "Can't stick its tongue out"],
+  tortoise: [5, 4, 3, "sand", "rail", 0, 0.12, "Some alive today are over 180"],
+  flamingo: [7, 5, 8, "savanna", "rail", 2, 0.5, "Pink from what it eats"],
+  ostrich: [9, 7, 3, "savanna", "rail", 0, 1.2, "The biggest eyes of any land animal"],
+  penguin: [7, 5, 9, "snow", "rail", 2, 0.4, "Proposes with a pebble"]
+};
+var ZOO_GROUND = { sand: "#cdb07a", savanna: "#93a85a", forest: "#6f8a4a", mud: "#8d7150", snow: "#e9f1f6" };
+var ZOO_ICON = { lion: "🦁", tiger: "🐅", elephant: "🐘", giraffe: "🦒", zebra: "🦓", rhino: "🦏", hippo: "🦛", bear: "🐻", polar: "🐻‍❄️", panda: "🐼", camel: "🐫", wolf: "🐺", gorilla: "🦍", bison: "🦬", llama: "🦙", sheep: "🐑", goat: "🐐", croc: "🐊", tortoise: "🐢", flamingo: "🦩", ostrich: "🪶", penguin: "🐧" };
+/* which of ours a mapped enclosure is, from its name or species (English, Polish, Latin) */
+var ZOO_MATCH = [["polar", /polar bear|polarn|maritimus/i], ["panda", /giant panda|panda wielka|melanoleuca|^panda/i], ["lion", /\blions?\b|\blwy?\b|\blew\b|panthera leo/i], ["tiger", /tiger|tygrys|tigris/i], ["elephant", /elephant|s[łl]o[nń]|loxodonta|elephas/i], ["giraffe", /giraff|[żz]yraf/i], ["zebra", /zebra|equus (quagga|grevyi|zebra)/i], ["rhino", /rhino|nosoro[żz]/i], ["hippo", /hippo|hipopotam/i], ["camel", /camel|wielb[łl][ąa]d|dromedar/i], ["wolf", /\bwol(f|ves)\b|\bwilki?\b|canis lupus/i], ["gorilla", /gorill|goryl|chimp|szympans|orang/i], ["bison", /bison|[żz]ubr|buffalo|baw[óo][łl]/i], ["llama", /llama|alpa[ck]a|\blam[ay]\b|lama glama/i], ["sheep", /sheep|\bowc[ae]|muflon|mouflon/i], ["goat", /goat|\bkoz[aiy]|ibex|capra/i], ["croc", /croc|alligator|aligator|caiman|kajman/i], ["tortoise", /tortoise|turtle|[żz][óo][łl]w/i], ["flamingo", /flaming/i], ["ostrich", /ostrich|strus|stru[śs]|\bemu\b|nandu/i], ["penguin", /penguin|pingwin/i], ["bear", /\bbears?\b|nied[źz]wied|ursus/i]];
+function zooList(els, center) {
+  const out = [];
+  for (const el of els) {
+    const t2 = el.tags;
+    if (!t2 || t2.attraction !== "animal" && t2.zoo !== "enclosure") continue;
+    const s = [t2.name, t2["name:en"], t2.species, t2["species:en"], t2.animal, t2.genus, t2.taxon].filter(Boolean).join(" | "), m = ZOO_MATCH.find(([, re]) => re.test(s)), c = m && center(el);
+    if (c && out.length < 80) out.push([c[0], c[1], m[0]]);
+  }
+  return out;
+}
+/* a zoo mapped as a relation: join its outer pieces into one outline */
+function zooRing(el) {
+  const seg = (el.members || []).filter((m) => m.type === "way" && m.role !== "inner" && m.geometry).map((m) => m.geometry.filter(Boolean).map((p) => [p.lat, p.lon])).filter((g) => g.length > 1), near = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+  let best = null;
+  while (seg.length) {
+    let r = seg.shift().slice();
+    for (let go = true; go && !near(r[0], r[r.length - 1]); ) {
+      go = false;
+      for (let i = 0; i < seg.length; i++) {
+        const s = seg[i], e = r[r.length - 1];
+        if (near(s[0], e) || near(s[s.length - 1], e)) {
+          r = r.concat((near(s[0], e) ? s : s.slice().reverse()).slice(1));
+          seg.splice(i, 1);
+          go = true;
+          break;
+        }
+      }
+    }
+    if (r.length > 3 && (!best || r.length > best.length)) best = r;
+  }
+  return best;
+}
+/* the closest path or road to a spot */
+function zooPath(W5, x, z, R5 = 2) {
+  let best = null, bd = 1e9;
+  const ci = Math.floor(x / 24), cj = Math.floor(z / 24);
+  for (let i = ci - R5; i <= ci + R5; i++) for (let j = cj - R5; j <= cj + R5; j++) for (const s of W5.roadCells.get(i + "," + j) || []) {
+    if (s.tunnel || s.type === "rail") continue;
+    const ex = s.x1 - s.x0, ez = s.z1 - s.z0, k = Math.max(0, Math.min(1, ((x - s.x0) * ex + (z - s.z0) * ez) / (ex * ex + ez * ez || 1))), px = s.x0 + ex * k, pz = s.z0 + ez * k, d = Math.hypot(x - px, z - pz) - (s.hw || 1);
+    if (d < bd) {
+      bd = d;
+      best = { px, pz, d, hw: s.hw || 1, s };
+    }
+  }
+  return best;
+}
+/* is there room for a fenced yard here? */
+function zooRoom(W5, poly, x, z, yaw, hw, hd, B5) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  let lo = 1e9, hi = -1e9;
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const lx = a * (hw + 0.5), lz = b * (hd + 0.5), px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+    if (px < B5[0] || px > B5[1] || pz < B5[2] || pz > B5[3] || !pip3(px, pz, poly)) return false;
+  }
+  for (let a = -1; a <= 1.001; a += 0.25) for (let b = -1; b <= 1.001; b += 0.25) {
+    const lx = a * (hw + 0.5), lz = b * (hd + 0.5), px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
+    if (!pip3(px, pz, poly) || W5.water.inside(px, pz) || W5.onRoad(px, pz, 0.7) || W5.onLot(px, pz) || W5.nearTrack(px, pz, 2.5) || W5.builtAt(px, pz, 0.6)) return false;
+    for (const q of W5.nearbySegs(px, pz)) if (q.walk && segDist(px, pz, q) < (q.hw || 1) + 0.6) return false;
+    const y = W5.elev.at(px, pz);
+    lo = Math.min(lo, y);
+    hi = Math.max(hi, y);
+  }
+  return hi - lo < Math.max(3, hd * 0.55) && !W5.claimHit(x, z, yaw, hw, hd, 1.2);
+}
+var _zooTex = null;
+/* one picture, four full-width bands that repeat along the fence: wooden rails, steel bars, plain ground, thatch */
+function zooTex() {
+  if (_zooTex) return _zooTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const x = c.getContext("2d"), r = mulberry(77);
+  /* rails */
+  for (const y of [18, 54, 90]) {
+    x.fillStyle = "#8a6238";
+    x.fillRect(0, y, 512, 17);
+    x.fillStyle = "#a87c4a";
+    x.fillRect(0, y, 512, 5);
+    x.fillStyle = "#5e4022";
+    x.fillRect(0, y + 14, 512, 3);
+    for (let i = 0; i < 40; i++) {
+      x.fillStyle = "rgba(60,38,18,.35)";
+      x.fillRect(r() * 512, y + r() * 14, 20 + r() * 40, 1.2);
+    }
+  }
+  for (const a of [0, 256]) {
+    x.fillStyle = "#6e4c2a";
+    x.fillRect(a, 4, 24, 124);
+    x.fillStyle = "#94693c";
+    x.fillRect(a + 3, 4, 7, 124);
+  }
+  /* bars */
+  for (let i = 0; i < 16; i++) {
+    x.fillStyle = "#3f474d";
+    x.fillRect(i * 32 + 10, 134, 11, 120);
+    x.fillStyle = "#7d8890";
+    x.fillRect(i * 32 + 12, 134, 4, 120);
+  }
+  for (const y of [136, 186, 240]) {
+    x.fillStyle = "#4b545b";
+    x.fillRect(0, y, 512, 11);
+    x.fillStyle = "#8a959d";
+    x.fillRect(0, y, 512, 3);
+  }
+  x.fillStyle = "#30373c";
+  x.fillRect(0, 130, 22, 126);
+  /* ground */
+  x.fillStyle = "#e6e6e6";
+  x.fillRect(0, 256, 512, 128);
+  for (let i = 0; i < 2600; i++) {
+    const v = 190 + r() * 65 | 0;
+    x.fillStyle = `rgba(${v},${v},${v},.7)`;
+    x.fillRect(r() * 512, 257 + r() * 124, 1 + r() * 4, 1 + r() * 3);
+  }
+  /* thatch */
+  x.fillStyle = "#b08d4f";
+  x.fillRect(0, 384, 512, 128);
+  for (let i = 0; i < 1800; i++) {
+    x.strokeStyle = i % 2 ? "rgba(226,194,124,.6)" : "rgba(96,70,32,.5)";
+    x.lineWidth = 1.4;
+    const a = r() * 512, b = 386 + r() * 110;
+    x.beginPath();
+    x.moveTo(a, b);
+    x.lineTo(a + (r() - 0.5) * 6, b + 14);
+    x.stroke();
+  }
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.wrapS = THREE76.RepeatWrapping;
+  t2.anisotropy = 4;
+  return _zooTex = new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, alphaTest: 0.5, side: THREE76.DoubleSide });
+}
+/* all the yards' signs on one sheet, six across: [material, which one] */
+var ZOO_KEYS = Object.keys(ZOO_K), _zooSg = null;
+function zooSigns() {
+  if (_zooSg) return _zooSg;
+  const W3 = 256, H3 = 192, c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = W3 * 6;
+  c.height = H3 * 4;
+  ZOO_KEYS.forEach((k, i) => {
+    x.save();
+    x.translate(i % 6 * W3, Math.floor(i / 6) * H3);
+    x.fillStyle = "#2f5d3a";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#f7f0dc";
+    x.fillRect(6, 6, W3 - 12, H3 - 12);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#000";
+    x.font = "66px system-ui,sans-serif";
+    x.fillText(ZOO_ICON[k], W3 / 2, 52);
+    x.fillStyle = "#2f5d3a";
+    const nm = fnName(k).toUpperCase();
+    fitText(x, nm, W3 - 34, 36, void 0, 900);
+    x.fillText(nm, W3 / 2, 111);
+    x.fillStyle = "#4a3a24";
+    x.font = "600 17px system-ui,sans-serif";
+    const L = [""];
+    for (const s of ZOO_K[k][7].split(" ")) x.measureText(L[L.length - 1] + " " + s).width > W3 - 36 ? L.push(s) : L[L.length - 1] += (L[L.length - 1] ? " " : "") + s;
+    L.forEach((s, q) => x.fillText(s, W3 / 2, 144 + q * 20));
+    x.restore();
+  });
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return _zooSg = new THREE76.MeshBasicMaterial({ map: t2 });
+}
+function zooGateSign(name) {
+  const nm = String(name || "City Zoo").toUpperCase().slice(0, 34);
+  return signTex("zoogate:" + nm, (x, W3, H3) => {
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#2f7d4a");
+    g.addColorStop(1, "#1c5231");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "#ffd766";
+    x.lineWidth = 7;
+    x.strokeRect(8, 8, W3 - 16, H3 - 16);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fffbe9";
+    fitText(x, nm, W3 - 190, 74, void 0, 900);
+    x.fillText(nm, W3 / 2, H3 / 2 + 3);
+    x.font = "68px system-ui,sans-serif";
+    x.fillText("🦒", 56, H3 / 2);
+    x.fillText("🐘", W3 - 56, H3 / 2);
+  }, 1024, 160);
+}
+/* everything that stands still in one tile's share of a zoo: two meshes and the signs */
+function zooBuild(W5, t2, Z5) {
+  const P = [], N2 = [], U3 = [], C2 = [], L = [], SP = [], SU = [], g = new THREE76.Group(), h = (x, z) => W5.elev.at(x, z), vert = (p, u, v, c, n = [0, 1, 0]) => {
+    P.push(p[0] - Z5.ox, p[1], p[2] - Z5.oz);
+    N2.push(...n);
+    U3.push(u, v);
+    C2.push(c.r, c.g, c.b);
+  }, quad = (a, b, c, d) => {
+    for (const q of [a, b, c, a, c, d]) vert(...q);
+  }, white = new THREE76.Color("#ffffff"), solid = (geo4, c, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.push([geo4, c, x - Z5.ox, y, z - Z5.oz, rx, ry, rz, sx, sy, sz]);
+  for (const e of Z5.enc) {
+    const q = ZOO_K[e.k], cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), at = (lx, lz) => [e.x + lx * cs + lz * sn, e.z - lx * sn + lz * cs], R5 = mulberry(e.seed), base = new THREE76.Color(ZOO_GROUND[q[3]]), nx = Math.max(4, Math.round(e.hw / 1.4)), nz = Math.max(3, Math.round(e.hd / 1.4)), pool = q[5] ? { x: (R5() - 0.5) * e.hw * 0.7, z: -e.hd * (0.25 + R5() * 0.2), rx: e.hw * (q[5] > 1 ? 0.52 : 0.3), rz: e.hd * (q[5] > 1 ? 0.42 : 0.3) } : null;
+    e.pool = pool;
+    /* the ground: follows the lie of the land, with worn patches */
+    const gp = (i, j) => {
+      const lx = -e.hw + 2 * e.hw * i / nx, lz = -e.hd + 2 * e.hd * j / nz, [x, z] = at(lx, lz), k = 0.86 + 0.22 * ((hash4(i * 31 + j * 57 + e.seed) + hash4((i >> 1) * 13 + (j >> 1) * 7 + e.seed)) / 2);
+      return [[x, h(x, z) + 0.05, z], i * 0.35, j % 2 ? 0.262 : 0.488, base.clone().multiplyScalar(k)];
+    };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      quad(gp(i, j + 1), gp(i + 1, j + 1), gp(i + 1, j), gp(i, j));
+    }
+    if (pool) {
+      const wat = new THREE76.Color("#4f9fc4"), rim = new THREE76.Color("#8f8a7a"), ring = (f2, y, c) => {
+        const [mx, mz] = at(pool.x, pool.z), mid = [[mx, h(mx, mz) + y, mz], 0.1, 0.3, c];
+        for (let i = 0; i < 18; i++) {
+          const p = (k) => {
+            const a = k / 18 * Math.PI * 2, [x, z] = at(pool.x + Math.cos(a) * pool.rx * f2, pool.z + Math.sin(a) * pool.rz * f2);
+            return [[x, h(x, z) + y, z], 0.1 + Math.cos(a) * 0.1, 0.38 + Math.sin(a) * 0.08, c];
+          };
+          for (const v of [mid, p(i + 1), p(i)]) vert(...v);
+        }
+      };
+      ring(1.12, 0.09, rim);
+      ring(1, 0.13, wat);
+    }
+    /* the fence, all the way round */
+    const tall = q[4] === "bars", FH3 = tall ? 2.5 : 1.25, v0 = tall ? 0.502 : 0.752, v1 = tall ? 0.744 : 0.992, C4 = [[-e.hw, -e.hd], [e.hw, -e.hd], [e.hw, e.hd], [-e.hw, e.hd]];
+    for (let s = 0; s < 4; s++) {
+      const [ax, az] = C4[s], [bx2, bz] = C4[(s + 1) % 4], len = Math.hypot(bx2 - ax, bz - az), n = Math.max(2, Math.round(len / 2));
+      const [w0, w1] = [at(ax, az), at(bx2, bz)], nn = [(w1[1] - w0[1]) / len, 0.35, -(w1[0] - w0[0]) / len];
+      for (let i = 0; i < n; i++) {
+        const f = (k, up) => {
+          const x = w0[0] + (w1[0] - w0[0]) * k / n, z = w0[1] + (w1[1] - w0[1]) * k / n;
+          return [[x, h(x, z) + (up ? FH3 : -0.06), z], k * len / n / 4, up ? v1 : v0, white, nn];
+        };
+        quad(f(i, 0), f(i + 1, 0), f(i + 1, 1), f(i, 1));
+      }
+      const [px, pz] = w0;
+      solid(new THREE76.BoxGeometry(0.16, FH3 + 0.3, 0.16), tall ? "#363e43" : "#6e4c2a", px, h(px, pz) + FH3 / 2, pz, 0, e.yaw);
+    }
+    /* a shelter in a back corner, rocks, a log, something to eat */
+    const big = e.hw > 9 ? 1.5 : 1, tk = /^(giraffe|elephant)$/.test(e.k) ? 2.2 : big, side = R5() < 0.5 ? -1 : 1, [hx, hz] = at(side * (e.hw - 2.3 * big), -e.hd + 1.8 * big), hy = h(hx, hz);
+    if (e.hw > 5.5 && e.k !== "croc") {
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const [x, z] = at(side * (e.hw - 2.3 * big) + a * 1.7 * big, -e.hd + 1.8 * big + b * 1.2 * big);
+        solid(new THREE76.CylinderGeometry(0.09, 0.11, 2.3 * tk, 7), "#6b4a2a", x, h(x, z) + 1.1 * tk, z);
+      }
+      solid(new THREE76.ConeGeometry(2.9 * big, 1.15 * big, 4), "#b9924f", hx, hy + 2.3 * tk + 0.5 * big, hz, 0, e.yaw + Math.PI / 4, 0, 1, 1, 0.78);
+    }
+    for (let i = 0, n = 2 + (R5() * 3 | 0); i < n; i++) {
+      const [x, z] = at((R5() - 0.5) * e.hw * 1.7, -e.hd * (0.1 + R5() * 0.75)), s = 0.35 + R5() * 0.6;
+      solid(new THREE76.IcosahedronGeometry(s, 0), q[3] === "snow" ? "#dbe7ef" : ["#8d8a82", "#7b776e", "#9a958a"][i % 3], x, h(x, z) + s * 0.3, z, R5() * 3, R5() * 3, 0, 1.2, 0.8, 1);
+    }
+    if (q[3] === "forest" || e.k === "gorilla") {
+      const [x, z] = at(-side * e.hw * 0.45, -e.hd * 0.55);
+      solid(new THREE76.CylinderGeometry(0.24, 0.3, 3.4, 9), "#6b4a2c", x, h(x, z) + 0.26, z, 0, R5() * 3, Math.PI / 2);
+    }
+    if (q[4] === "rail" && !/^(penguin|flamingo|tortoise)$/.test(e.k)) {
+      const [x, z] = at(side * e.hw * 0.5, e.hd - 1);
+      solid(new THREE76.BoxGeometry(1.6, 0.45, 0.6), "#7a5530", x, h(x, z) + 0.3, z, 0, e.yaw);
+      solid(new THREE76.BoxGeometry(1.45, 0.16, 0.48), "#c9b04e", x, h(x, z) + 0.52, z, 0, e.yaw);
+    }
+    /* its sign, out by the path */
+    const [sx, sz] = at(-side * e.hw * 0.55, e.hd + 0.35), sy = h(sx, sz);
+    for (const a of [-0.55, 0.55]) solid(new THREE76.BoxGeometry(0.07, 1.25, 0.07), "#5a3d22", sx + a * cs, sy + 0.6, sz - a * sn, 0, e.yaw);
+    solid(new THREE76.BoxGeometry(1.3, 0.99, 0.04), "#5a3d22", sx, sy + 1.5, sz, 0, e.yaw);
+    {
+      const i = ZOO_KEYS.indexOf(e.k), u0 = i % 6 / 6, v0 = 1 - (Math.floor(i / 6) + 1) / 4, p = (a, b) => [sx - Z5.ox + sn * 0.03 + a * 0.62 * cs, sy + 1.5 + b * 0.465, sz - Z5.oz + cs * 0.03 - a * 0.62 * sn, u0 + (a + 1) / 12, v0 + (b + 1) / 8];
+      for (const q2 of [p(-1, -1), p(1, -1), p(1, 1), p(-1, -1), p(1, 1), p(-1, 1)]) SP.push(q2[0], q2[1], q2[2]), SU.push(q2[3], q2[4]);
+    }
+    e.sign = [sx, sz];
+  }
+  /* the way in: two striped towers with little roofs, the zoo's name across the top, and a ticket hut */
+  if (Z5.gate) {
+    const q = Z5.gate, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), w2 = q.w, y = q.y, at = (lx, lz) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs];
+    for (const s of [-1, 1]) {
+      const [x, z] = at(s * w2, 0), hy = Math.min(y, h(x, z)) - 0.2;
+      for (let i = 0; i < 6; i++) solid(new THREE76.BoxGeometry(1.1, 0.86, 1.1), i % 2 ? "#f3ead2" : "#2f7d4a", x, hy + 0.43 + i * 0.86, z, 0, q.yaw);
+      solid(new THREE76.ConeGeometry(1.05, 1.3, 4), "#c8452f", x, hy + 5.8, z, 0, q.yaw + Math.PI / 4);
+      solid(new THREE76.SphereGeometry(0.16, 8, 6), "#ffd766", x, hy + 6.5, z);
+    }
+    const [mx, mz] = at(0, 0), by = y + 4.55;
+    solid(new THREE76.BoxGeometry(w2 * 2 - 1, 1.12, 0.3), "#1c5231", mx, by, mz, 0, q.yaw);
+    for (const s of [1, -1]) {
+      const sg = sign(zooGateSign(Z5.name), Math.min(w2 * 2 - 1.2, 6.4), Math.min(w2 * 2 - 1.2, 6.4) * 0.156, mx - Z5.ox + sn * 0.17 * s, by, mz - Z5.oz + cs * 0.17 * s, q.yaw + (s < 0 ? Math.PI : 0));
+      g.add(sg);
+    }
+    if (q.hut) {
+      const [x, z] = q.hut, hy = h(x, z);
+      solid(new THREE76.BoxGeometry(2, 2.2, 1.8), "#f3ead2", x, hy + 1.1, z, 0, q.yaw);
+      solid(new THREE76.BoxGeometry(2.06, 0.5, 1.86), "#2f7d4a", x, hy + 0.25, z, 0, q.yaw);
+      solid(new THREE76.BoxGeometry(1.3, 0.8, 1.9), "#26343c", x, hy + 1.45, z, 0, q.yaw);
+      solid(new THREE76.ConeGeometry(1.9, 0.9, 4), "#c8452f", x, hy + 2.65, z, 0, q.yaw + Math.PI / 4);
+    }
+  }
+  if (P.length) {
+    const G4 = new THREE76.BufferGeometry();
+    for (const [k, a, n] of [["position", P, 3], ["normal", N2, 3], ["uv", U3, 2], ["color", C2, 3]]) G4.setAttribute(k, new THREE76.BufferAttribute(new Float32Array(a), n));
+    const m = new THREE76.Mesh(G4, zooTex());
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  if (SP.length) {
+    const G4 = new THREE76.BufferGeometry();
+    G4.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(SP), 3));
+    G4.setAttribute("uv", new THREE76.BufferAttribute(new Float32Array(SU), 2));
+    g.add(new THREE76.Mesh(G4, zooSigns()));
+  }
+  if (L.length) {
+    const m = new THREE76.Mesh(arcMerge(L, false), arcSolid("s"));
+    m.castShadow = m.receiveShadow = true;
+    for (const q of L) q[0].dispose();
+    g.add(m);
+  }
+  g.position.set(Z5.ox, 0, Z5.oz);
+  W5.group.add(g);
+  g.userData.far = 380;
+  t2.meshes.push(g);
+  return g;
+}
+/* one zoo's part of this tile */
+function zooTile(W5, t2, key2, name, poly, animals) {
+  const list = W5.zoos || (W5.zoos = []), seed0 = nameHash(key2), X0 = t2.i * TILE, Z0 = t2.j * TILE;
+  let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9, cx = 0, cz = 0;
+  for (const [x, z] of poly) {
+    bx0 = Math.min(bx0, x);
+    bx1 = Math.max(bx1, x);
+    bz0 = Math.min(bz0, z);
+    bz1 = Math.max(bz1, z);
+    cx += x / poly.length;
+    cz += z / poly.length;
+  }
+  if (bx1 < X0 || bx0 > X0 + TILE || bz1 < Z0 || bz0 > Z0 + TILE || list.some((q) => q.key === key2 && q.tile === t2.key)) return;
+  const Z5 = { key: key2, name: name || "City Zoo", tile: t2.key, x: cx, z: cz, ox: X0 + TILE / 2, oz: Z0 + TILE / 2, enc: [], gate: null, r: Math.hypot(bx1 - bx0, bz1 - bz0) / 2 }, corners = (e, m) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const c = Math.cos(e.yaw), s = Math.sin(e.yaw), lx = a * (e.hw + m), lz = b * (e.hd + m);
+    return [e.x + lx * c + lz * s, e.z - lx * s + lz * c];
+  }), solid = (C2, top) => {
+    const xs = C2.map((q) => q[0]), zs = C2.map((q) => q[1]), o = { poly: C2, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), top, tile: t2.key };
+    W5.addCell(W5.bldCells, o.x0, o.z0, o.x1, o.z1, o, t2);
+  };
+  /* the gate goes in first, so no yard is laid across the way in: where a path crosses the boundary, else where one comes closest */
+  const GB = /* @__PURE__ */ new Map(), RANK = /^(pedestrian|footway|path|steps|cycleway)$/;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let d = 1; d < l; d += 3) {
+      const x = a[0] + (b[0] - a[0]) * d / l, z = a[1] + (b[1] - a[1]) * d / l;
+      if (x < X0 + 9 || x > X0 + TILE - 9 || z < Z0 + 9 || z > Z0 + TILE - 9) continue;
+      const q = zooPath(W5, x, z, 1);
+      if (!q || q.d > 14) continue;
+      const sd = q.s, ry = Math.atan2(sd.x1 - sd.x0, sd.z1 - sd.z0), sc = Math.max(0, q.d) * 2 + (RANK.test(sd.type) || sd.walk ? 0 : sd.type === "service" ? 3 : 9) + (sd.hw > 4 ? 30 : 0);
+      const [ga, go2] = W5.unproj(x, z), gk = Math.floor(ga * 505) + "," + Math.floor(go2 * 505 * Math.cos(Math.round(ga * 2) / 2 * Math.PI / 180)), best = GB.get(gk);
+      if (!best || sc < best.sc) GB.set(gk, { sc, x: q.d < 2.5 ? q.px : x, z: q.d < 2.5 ? q.pz : z, on: q.d < 2.5, yaw: q.d < 2.5 ? ry : Math.atan2(q.px - x, q.pz - z), hw: sd.hw || 1 });
+    }
+  }
+  /* a big zoo can have a second way in, but only where a path truly crosses, and not next door to the first */
+  const gates = [...GB.values()].sort((p, q) => p.sc - q.sc).filter((q, i) => i === 0 && !list.some((o) => o.key === key2 && o.gate) || q.on && q.sc < 1), best = gates.find((g) => !list.some((q) => q.key === key2 && q.gate && Math.hypot(q.gate.x - g.x, q.gate.z - g.z) < 170));
+  if (best) {
+    const w2 = Math.max(2.7, (best.on ? best.hw : 1.5) + 1.3), G4 = { x: best.x, z: best.z, yaw: best.yaw, w: w2, y: W5.elev.at(best.x, best.z), hut: null }, c = Math.cos(G4.yaw), s = Math.sin(G4.yaw), at = (lx, lz) => [G4.x + lx * c + lz * s, G4.z - lx * s + lz * c], bad = (x, z, m) => W5.onRoad(x, z, m) || W5.builtAt(x, z, 0.7) || W5.water.inside(x, z) || W5.nearTrack(x, z, 2);
+    if (![-1, 1].some((k) => bad(...at(k * w2, 0), 0.3))) {
+      Z5.gate = G4;
+      const box = (x, z, r) => solid([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], W5.elev.at(x, z) + 5);
+      for (const k of [-1, 1]) box(...at(k * w2, 0), 0.6);
+      for (const [a, b] of [[w2 + 2.4, 2.2], [-w2 - 2.4, 2.2], [w2 + 2.4, -2.2], [-w2 - 2.4, -2.2]]) {
+        const [x, z] = at(a, b);
+        if (bad(x, z, 1.4) || W5.nearbySegs(x, z).some((q) => segDist(x, z, q) < (q.hw || 1) + 1.3) || W5.claimHit(x, z, G4.yaw, 1.2, 1.2, 0.3)) continue;
+        G4.hut = [x, z];
+        box(x, z, 1);
+        W5.claimAdd(t2.key, x, z, G4.yaw, 1.3, 1.3);
+        break;
+      }
+      W5.claimAdd(t2.key, G4.x, G4.z, G4.yaw, w2 + 0.8, 1.6);
+      try {
+        W5.pruneTreesIn([[-w2 - 1.5, -3], [w2 + 1.5, -3], [w2 + 1.5, 3], [-w2 - 1.5, 3]].map((q) => at(q[0], q[1])));
+      } catch {
+      }
+    }
+  }
+  const put = (x, z, k, seed2, B5) => {
+    const [w0, d0] = ZOO_K[k];
+    for (const f of [1, 0.78, 0.6]) for (const [ox, oz] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7], [6, 6], [-6, -6]]) {
+      let px = x + ox, pz = z + oz;
+      const hw = w0 * f, hd = d0 * f, q = zooPath(W5, px, pz), yaw = q ? Math.atan2(q.px - px, q.pz - pz) : seed2 % 7;
+      /* right up to the path, so you can see in (as far as its own square goes) */
+      const mv = q && q.d > hd + 1.2 && q.d < hd + 30 ? q.d - hd - 1.7 : 0;
+      for (const m of mv > 1 ? [mv, mv * 0.6, mv * 0.3, 0] : [mv]) {
+        const ax = px + Math.sin(yaw) * m, az = pz + Math.cos(yaw) * m;
+        if (!zooRoom(W5, poly, ax, az, yaw, hw, hd, B5)) continue;
+        const e = { k, x: ax, z: az, yaw, hw, hd, seed: seed2, n: Math.max(1, Math.round(ZOO_K[k][2] * (0.5 + f * 0.5))), key: t2.key + "|" + Z5.enc.length + "|" + key2, y: W5.elev.at(ax, az) };
+        Z5.enc.push(e);
+        W5.claimAdd(t2.key, ax, az, yaw, hw + 0.4, hd + 0.4);
+        const C2 = corners(e, 0);
+        solid(C2, Math.max(...C2.map((p) => W5.elev.at(p[0], p[1]))) + 3);
+        try {
+          W5.pruneTreesIn(corners(e, 1.2));
+        } catch {
+        }
+        return true;
+      }
+    }
+    return false;
+  };
+  /* one yard to a square, on a grid fixed to the globe (not to where you started), each worked out on its own: so it's the same zoo
+     on every phone. A square with a mapped animal in it gets that animal */
+  const small = (bx1 - bx0) * (bz1 - bz0) < 9e3, KS = (small ? ["goat", "sheep", "llama", "tortoise", "flamingo", "ostrich", "penguin"] : Object.keys(ZOO_K)).map((k, i) => [hash4(seed0 + i * 977), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), st = small ? 19 : 38, A = W5.unproj(X0, Z0), B2 = W5.unproj(X0 + TILE, Z0 + TILE), dLa = st / 111320, dLo = st / (111320 * Math.cos(Math.round(A[0] * 2) / 2 * Math.PI / 180)), known = /* @__PURE__ */ new Map();
+  for (const [la, lo, k] of animals || []) known.set(Math.floor(la / dLa) + "," + Math.floor(lo / dLo), [la, lo, k]);
+  for (let i = Math.floor(Math.min(A[0], B2[0]) / dLa); i <= Math.max(A[0], B2[0]) / dLa; i++) for (let j = Math.floor(Math.min(A[1], B2[1]) / dLo); j <= Math.max(A[1], B2[1]) / dLo; j++) {
+    const [x, z] = W5.proj((i + 0.5) * dLa, (j + 0.5) * dLo);
+    if (x < X0 || x >= X0 + TILE || z < Z0 || z >= Z0 + TILE) continue;
+    const [ax, az] = W5.proj(i * dLa, j * dLo), [cx2, cz2] = W5.proj((i + 1) * dLa, (j + 1) * dLo), B5 = [Math.min(ax, cx2), Math.max(ax, cx2), Math.min(az, cz2), Math.max(az, cz2)], kn = known.get(i + "," + j), sd = Math.abs(i * 73856093 ^ j * 19349663 ^ seed0) % 1e9;
+    if (kn) {
+      const [mx, mz] = W5.proj(kn[0], kn[1]);
+      if (put(mx, mz, kn[2], sd, B5) || put(x, z, kn[2], sd, B5)) continue;
+    }
+    /* leave room to breathe between them */
+    if (!small && hash4(sd + 5) > 0.46) continue;
+    put(x, z, KS[(((i * 5 + j * 8 + seed0) % KS.length) + KS.length) % KS.length], sd, B5);
+  }
+  if (!Z5.enc.length && !Z5.gate) return;
+  zooBuild(W5, t2, Z5);
+  list.push(Z5);
+}
+function zooPlace(W5, t2, ways) {
+  const done = [];
+  for (const w2 of ways) {
+    if (!w2.tags || w2.tags.tourism !== "zoo" || !w2.geom || w2.geom.length < 4) continue;
+    const P = w2.geom.map(([la, lo]) => W5.proj(la, lo));
+    if (Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1) P.pop();
+    done.push(P);
+    if (Math.abs(polyArea2(P)) < 500) continue;
+    zooTile(W5, t2, (String(w2.id)[0] === "r" ? "" : "w") + w2.id, w2.tags["name:en"] || w2.tags.name || "", P, ways.zooA);
+  }
+  /* mapped as a single point: a little petting zoo on the open ground round it */
+  for (const p0 of ways.pois || []) {
+    if (p0.kind !== "zoo") continue;
+    const [x, z] = W5.proj(p0.lat, p0.lon);
+    if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE || done.some((P) => pip3(x, z, P)) || p0.key[0] === "w" && ways.some((q) => "w" + q.id === p0.key)) continue;
+    const r = 34;
+    zooTile(W5, t2, p0.key, p0.name || "Petting Zoo", [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], ways.zooA);
+  }
+}
+/* ---- the animals ---- */
+var ZOO = { live: /* @__PURE__ */ new Map(), t: 0, pt: 0, pk: 0, was: "", in: "" }, _zoR = new THREE76.Vector3();
+/* where animal i of a yard is at time t (seconds since 1970): it strolls to a spot, stops there a while, strolls to the next */
+function zooAt(e, i, t2) {
+  const q = ZOO_K[e.k], T5 = 17 + hash4(e.seed + i * 91) * 11, off = hash4(e.seed + i * 17) * 100, c = Math.floor((t2 + off) / T5), u = (t2 + off) - c * T5, mg = Math.min(0.62, (FN_SHEET.get(e.k) || { m: 2 }).m * 0.42 / e.hw), spot = (n) => {
+    const a = hash4(e.seed * 3 + i * 7919 + n * 104729), b = hash4(e.seed * 5 + i * 6101 + n * 15485863 % 1e9);
+    let x = (a * 2 - 1) * e.hw * (1 - mg), z = (b * 1.75 - 0.8) * e.hd * (1 - 0.8 / e.hd);
+    const p = e.pool;
+    /* most keep out of the water; the ones that love it don't */
+    if (p && !/^(hippo|croc|flamingo|penguin|polar|elephant)$/.test(e.k) && ((x - p.x) / p.rx) ** 2 + ((z - p.z) / p.rz) ** 2 < 1.5) z = Math.min(e.hd * 0.9, p.z + p.rz * 1.35);
+    return [x, z];
+  }, A = spot(c - 1), B2 = spot(c), d = Math.hypot(B2[0] - A[0], B2[1] - A[1]), w2 = Math.min(T5 * 0.82, d / q[6]), k = w2 > 0 ? Math.min(1, u / w2) : 1;
+  return { x: A[0] + (B2[0] - A[0]) * k, z: A[1] + (B2[1] - A[1]) * k, dx: B2[0] - A[0], dz: B2[1] - A[1], go: k < 1 && d > 0.3, m: d * k, low: hash4(c * 31 + i * 7 + e.seed) < 0.62 && u - w2 > 0.6 && T5 - u > 0.7 };
+}
+function zooFree(v) {
+  for (const a of v.a) {
+    scene.remove(a);
+    a.material.map.dispose();
+    a.material.dispose();
+  }
+}
+function zooStep(dt) {
+  const at = foot || player, on = mode === "world" && at && !(foot && foot.room);
+  if ((ZOO.t -= dt) <= 0) {
+    ZOO.t = 0.5;
+    const want = /* @__PURE__ */ new Map(), R5 = vr.presenting ? 75 : 110;
+    if (on) for (const Z5 of world.zoos || []) for (const e of Z5.enc) if (Math.abs(e.x - at.x) < R5 && Math.abs(e.z - at.z) < R5) want.set(e.key, e);
+    for (const [k, v] of ZOO.live) if (want.get(k) !== v.e) {
+      zooFree(v);
+      ZOO.live.delete(k);
+    }
+    /* nearest first; their pictures are painted a frame at a time */
+    ZOO.todo = [...want.values()].filter((e) => !ZOO.live.has(e.key)).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z));
+    /* a word when you walk in, and at each yard */
+    if (on && foot) {
+      let near = null, bd = 5.5, inn = null;
+      for (const Z5 of world.zoos || []) {
+        for (const e of Z5.enc) {
+          const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = foot.x - e.x, dz = foot.z - e.z, lx = Math.abs(dx * c - dz * s) - e.hw, lz = Math.abs(dx * s + dz * c) - e.hd, d = Math.hypot(Math.max(0, lx), Math.max(0, lz));
+          if (d < bd) bd = d, near = e;
+          if (d < 40) inn = Z5;
+        }
+        if (Z5.gate && Math.hypot(Z5.gate.x - foot.x, Z5.gate.z - foot.z) < 12) inn = Z5;
+      }
+      const nk = near ? near.key : "", zk = inn ? inn.key : "";
+      if (zk && zk !== ZOO.in) toast(`🎟️ Welcome to ${inn.name}`, 3200);
+      if (zk || !(world.zoos || []).length) ZOO.in = zk;
+      if (nk !== ZOO.was) {
+        ZOO.was = nk;
+        if (near) hudMsg(`${ZOO_ICON[near.k]} ${fnName(near.k).toUpperCase()} · ${ZOO_K[near.k][7].toUpperCase()}`, 3e3);
+      }
+    }
+  }
+  if (ZOO.todo && ZOO.todo.length && (ZOO.pk = (ZOO.pk + 1) % 4) === 0) {
+    const e = ZOO.todo[0], S2 = fnSheet(e.k);
+    if (S2) {
+      ZOO.todo.shift();
+      if (!S2.tex) {
+        S2.tex = new THREE76.CanvasTexture(S2.c);
+        S2.tex.colorSpace = THREE76.SRGBColorSpace;
+        S2.tex.anisotropy = 4;
+      }
+      const v = { e, S: S2, a: [] };
+      for (let i = 0; i < e.n; i++) {
+        const map = S2.tex.clone();
+        map.repeat.set(1 / FN_FRAMES.length, 1);
+        map.needsUpdate = true;
+        const sp2 = new THREE76.Sprite(new THREE76.SpriteMaterial({ map, alphaTest: 0.4, transparent: true, depthWrite: true, fog: true })), k = 0.88 + hash4(e.seed + i * 13) * 0.2;
+        sp2.center.set(0.5, 10 / 256);
+        sp2.scale.set(S2.m * k, S2.m * k, 1);
+        scene.add(sp2);
+        v.a.push(sp2);
+      }
+      ZOO.live.set(e.key, v);
+    }
+  }
+  if (!ZOO.live.size) return;
+  _zoR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  const now = Date.now() / 1e3, fw = 1 / FN_FRAMES.length;
+  for (const { e, S: S2, a } of ZOO.live.values()) {
+    const c = Math.cos(e.yaw), s = Math.sin(e.yaw), far = Math.hypot(e.x - at.x, e.z - at.z) > 70;
+    /* the ones across the park move at half the rate */
+    if (far && (ZOO.pt = (ZOO.pt + 1) % 3)) continue;
+    a.forEach((sp2, i) => {
+      const q = zooAt(e, i, now), x = e.x + q.x * c + q.z * s, z = e.z - q.x * s + q.z * c, y = world.heightAt(x, z);
+      sp2.position.set(x, (Number.isFinite(y) ? y : e.y) + 0.05, z);
+      const wx = q.dx * c + q.dz * s, wz = -q.dx * s + q.dz * c, side = wx * _zoR.x + wz * _zoR.z;
+      if (Math.abs(side) > 0.15 * Math.hypot(wx, wz)) sp2.userData.flip = side < 0;
+      const f = q.go ? 2 + Math.floor(q.m / (S2.m * 0.3) * 4) % 4 : q.low ? 1 : 0, m = sp2.material.map;
+      m.repeat.x = sp2.userData.flip ? -fw : fw;
+      m.offset.x = sp2.userData.flip ? (f + 1) * fw : f * fw;
+    });
+  }
 }
 /* ---------- pool in the bars. Eight-ball on a real table: the balls roll, spin, bank and drop by the same physics on every phone.
    There's always a game on. Two locals play each other; walk up and you're in the next one, and if a friend's waiting too you play
@@ -115047,6 +117138,15 @@ function phoneStep(dt) {
       console.warn("[overpass] claw machines", e);
     }
   }
+  TREE_T.value = performance.now() / 1e3 % 3600;
+  try {
+    zooStep(dt);
+  } catch (e) {
+    if (!W2.zooErr) {
+      W2.zooErr = 1;
+      console.warn("[overpass] zoo animals", e);
+    }
+  }
   try {
     poolStep(dt);
   } catch (e) {
@@ -118285,6 +120385,7 @@ function airLife(dt) {
         n.z += dz * k;
         if (n.sp.userData.pu) n.sp.userData.pu.face = null;
         n.sp.position.set(n.x, y, n.z);
+        poolKeep(p, n);
       }
       continue;
     }
@@ -118348,6 +120449,7 @@ function airLife(dt) {
         b.sp.position.set(b.x, y, b.z);
       }
     }
+    if (A.pool) for (const n of Lf.ppl) poolKeep(p, n);
   }
 }
 /* a spot to go and stand at: one nobody else is heading for if there is one, and never exactly on the spot (a little either side) */
@@ -118358,6 +120460,20 @@ function airSpot(p, A, self) {
   if (self) self.spotI = i;
   const q = A.spots[i], a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.6;
   return airW(p, [q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r]);
+}
+/* a bar's floor for finding the way across it: the counter, the booths and the pool table are in the way */
+var barWay = (p, A) => A.barWay || (A.barWay = { x: p.x, z: p.z, yaw: p.yaw, shop: { w: 12, d: 14.5, z: -8.75, walls: A.walls } });
+/* whatever pushed them there (a crowd, a punch, a friend's phone catching up), nobody ends up in the pool table */
+function poolKeep(p, n) {
+  const c = p.airport.pool;
+  if (!c || n.pool) return;
+  const F3 = plFrame(p), [a, b] = plIn(F3, n.x, n.z), ex = PL_HLR + 0.24, ez = PL_HSR + 0.24;
+  if (Math.abs(a) >= ex || Math.abs(b) >= ez) return;
+  const q = ez - Math.abs(b) < ex - Math.abs(a) ? plOut(F3, a, (b < 0 ? -1 : 1) * ez) : plOut(F3, (a < 0 ? -1 : 1) * ex, b);
+  n.x = q[0];
+  n.z = q[1];
+  n.sp.position.x = q[0];
+  n.sp.position.z = q[1];
 }
 function airRoute(p, A, n) {
   const [tx2, tz] = airSpot(p, A, n), Z0 = A.spots[0][1] > -10 ? 0 : 0;
@@ -118370,7 +120486,8 @@ function airRoute(p, A, n) {
     const gx = Math.random() < 0.5 ? -4 : 4;
     n.path.push(airW(p, [gx, sec + 1.5]), airW(p, [gx, sec - 1.5]));
   }
-  if (p.lmPL || p.hosp) n.path.push(...lmWay(p, [n.x, n.z], [tx2, tz]) || []);
+  const bar2 = A.pool ? barWay(p, A) : null;
+  if (p.lmPL || p.hosp || bar2) n.path.push(...lmWay(bar2 || p, [n.x, n.z], [tx2, tz]) || []);
   if (p.plan) {
     /* out of the shop into the corridor, along it, and in at the next door: not through the walls */
     const lx = (v) => (v[0] - p.x) * Math.cos(p.yaw) - (v[1] - p.z) * Math.sin(p.yaw), x0 = lx([n.x, n.z]), x1 = lx([tx2, tz]);
@@ -118380,7 +120497,7 @@ function airRoute(p, A, n) {
   n.path.push([tx2, tz]);
   n.wait = 6 + Math.random() * 20;
   n.gone = Math.random() < 0.15;
-  if (n.gone && p.hosp) n.path.push(...lmWay(p, [tx2, tz], airW(p, [0, -2.2])) || []);
+  if (n.gone && (p.hosp || bar2)) n.path.push(...lmWay(bar2 || p, [tx2, tz], airW(p, [0, -2.2])) || []);
   if (n.gone && p.plan) n.path.push(airW(p, [2.6, b]));
   if (n.gone) n.path.push(p.plan && foot ? lifeExit(p, n) : airW(p, [0, -2.2]));
 }
