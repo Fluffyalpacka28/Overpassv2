@@ -21521,6 +21521,33 @@ var Audio2 = (() => {
       pluck(t2, high ? 84 : 72, 0.1, sfxBus, 0.6);
     },
     // a crash: power ~0.3 (a scrape) .. 3+ (a big smash). Metal crunch + a car impact + broken glass on the big ones
+    /* the pool table: balls clicking, cushions, a drop into the pocket, the cue */
+    pool(k, v = 0.5, near = 1) {
+      if (!ctx) return;
+      const t2 = ctx.currentTime + 3e-3, note = (type, f0, f1, len, vol, at = 0) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), a = t2 + at;
+        o.type = type;
+        o.frequency.setValueAtTime(f0, a);
+        o.frequency.exponentialRampToValueAtTime(f1, a + len);
+        g.gain.setValueAtTime(Math.max(2e-4, vol * near), a);
+        g.gain.exponentialRampToValueAtTime(1e-4, a + len);
+        o.connect(g);
+        g.connect(sfxBus);
+        o.start(a);
+        o.stop(a + len + 0.02);
+      }, q = Math.min(1, 0.15 + v), r = 0.94 + Math.random() * 0.12;
+      if (k === "ball") {
+        note("triangle", 2900 * r, 1700, 0.035, 0.3 * q);
+        note("sine", 1450 * r, 900, 0.05, 0.16 * q);
+      } else if (k === "rail") note("sine", 190 * r, 90, 0.11, 0.3 * q);
+      else if (k === "cue") {
+        note("triangle", 1100 * r, 420, 0.05, 0.28 * q);
+        note("sine", 240, 130, 0.07, 0.2 * q);
+      } else {
+        note("sine", 210 * r, 80, 0.16, 0.34);
+        for (let i = 0; i < 3; i++) note("triangle", 700 * r - i * 90, 300, 0.05, 0.1 - i * 0.025, 0.12 + i * 0.09);
+      }
+    },
     thud(power = 1) {
       if (!ctx) return;
       const p = Math.max(0.2, power), r = 0.9 + Math.random() * 0.2;
@@ -25259,20 +25286,9 @@ function barInterior(name) {
     box2(A, "glow", 0.1, 0.12, 0.1, x - 0.3, 0.85, z, "#ffd98a");
     wall(x, z, 1.4, 2.2);
   }
-  /* the pool table */
+  /* the pool table itself is a live one (see plModel): this is just where it stands */
   const px = 1, pz = -9.8;
-  box2(A, "solid", 1.4, 0.7, 2.5, px, 0.35, pz, dark);
-  box2(A, "solid", 1.2, 0.04, 2.3, px, 0.72, pz, "#1f6b3a");
-  for (const s2 of [-1, 1]) {
-    box2(A, "solid", 0.12, 0.1, 2.5, px + s2 * 0.64, 0.77, pz, wood);
-    box2(A, "solid", 1.4, 0.1, 0.12, px, 0.77, pz + s2 * 1.19, wood);
-  }
-  const BALL = ["#f2d43a", "#2e5ac8", "#c8253a", "#7a2ab8", "#ff8a1f", "#1e7a3a", "#8a1f22", "#111", "#f7f7f5"];
-  BALL.forEach((c, i) => put2(A, "solid", new THREE5.SphereGeometry(0.028, 8, 6), c, px - 0.2 + i % 3 * 0.06 + (i > 5 ? 0.03 : 0), 0.77, pz - 0.5 + Math.floor(i / 3) * 0.055));
-  box2(A, "solid", 0.02, 0.02, 1.4, px + 0.3, 0.76, pz + 0.3, "#d9b66a", 0.3);
-  box2(A, "solid", 0.01, 0.5, 0.01, px, H3 - 0.25, pz, "#111");
-  box2(A, "glow", 0.9, 0.12, 1.6, px, H3 - 0.55, pz, "#2a7a4a");
-  wall(px, pz, 1.4, 2.5);
+  wall(px, pz, 1.62, 2.76);
   /* the dart board on the back wall, with its throw line */
   const dx = 3.6, dy = 1.73, dz = -D + 0.06;
   [["#111", 0.25], ["#c8253a", 0.22], ["#e8e2d0", 0.17], ["#1e7a3a", 0.12], ["#111", 0.07], ["#c8253a", 0.02]].forEach(([c, r], i) => put2(A, i === 5 ? "glow" : "solid", new THREE5.CylinderGeometry(r, r, 0.03, 20), c, dx, dy, dz + i * 4e-3, Math.PI / 2, 0, 0));
@@ -25285,8 +25301,8 @@ function barInterior(name) {
   g.add(nn);
   shops.push({ id: "barbar", name: "The Bar", side: -1, z: -4.4, bg: "#2a1a10", fg: "#f4d58a", acc: "#c9a24a", stand: [bx0 + 1.2, -4.4], clerk: [bx0 - 0.9, -4.4], face: Math.PI / 2 });
   shops.push({ id: "barbar", name: "The Bar", side: -1, z: -8.6, bg: "#2a1a10", fg: "#f4d58a", acc: "#c9a24a", stand: [bx0 + 1.2, -8.6], clerk: [bx0 - 0.9, -8.6], face: Math.PI / 2 });
-  spots2.push([2.2, -3.5], [3.2, -6.5], [-0.6, -6], [2.8, -12.2], [-0.2, -11.8], [0.8, -2.6]);
-  return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2] } };
+  spots2.push([2.2, -3.5], [3.2, -6.5], [-0.6, -6], [3.4, -12.6], [-2.2, -12.4], [0.8, -2.6]);
+  return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], pool: [px, pz] } };
 }
 var GZ_DEPTS = [
   ["gzcon", "Consoles", -1, -6],
@@ -25401,7 +25417,7 @@ function mallCasino(A, L2, wall, zc, x0) {
 /* what the game needs to know about a mall-style interior, in the space its poi uses (2 m back from the door) */
 function mallAirport(I, y) {
   const L = I.L, sh = (q) => [q[0], q[1] - 2];
-  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o })) } : {} };
+  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk) })), y, ...L.pool ? { pool: sh(L.pool) } : {}, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o })) } : {} };
 }
 function mallBox(L) {
   const b = L.box || { x0: -L.W / 2, x1: L.W / 2, z0: -L.D, z1: 0 };
@@ -76306,7 +76322,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23b";
+var GAME_VER = "2026.12.23c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -89389,7 +89405,7 @@ function segBody(a, b, x, z, y0, y1) {
 var FIST_NPC = /^(deer|bird|squirrel|guard|teller|denp)$/;
 /* VR: watch how fast each hand's moving (compared with your head, so walking doesn't count) and what it goes through */
 function vrPunchStep(dt) {
-  if (!foot || !vr.presenting || paused || mode !== "world" || !(dt > 0) || foot.down > 0 || W2.sitP || W2.swingP || W2.flight) {
+  if (!foot || !vr.presenting || paused || mode !== "world" || !(dt > 0) || foot.down > 0 || W2.sitP || W2.swingP || W2.flight || POOL.vrOn) {
     fpPrev[0] = fpPrev[1] = null;
     return;
   }
@@ -90309,6 +90325,7 @@ function puppetStep(dt) {
     }
     d.g.rotation.set(0, 0, 0);
     d.g.position.set(0, d.standH + (R5 ? R5.bob : 0), 0);
+    if (P.cue) plPose(d, P.cue);
   }
 }
 function spawnOwner(x, z, y, mesh) {
@@ -90654,6 +90671,10 @@ var _fgA = new THREE76.Vector3(), _fgB = new THREE76.Vector3();
 function footStep(dt, v) {
   if (foot && foot.claw) {
     clawFoot(dt, v);
+    return;
+  }
+  if (foot && foot.pool) {
+    poolFoot(dt);
     return;
   }
   if (foot && foot.golf) {
@@ -96534,6 +96555,10 @@ function footFlat(dt) {
     clawFoot(dt);
     return;
   }
+  if (foot.pool) {
+    poolFoot(dt);
+    return;
+  }
   if (foot.golf) {
     golfFootStep(dt);
     return;
@@ -96563,6 +96588,7 @@ function footFlat(dt) {
 function footCamStep(dt) {
   if (W2.flight && flightCam()) return;
   if (foot.claw && clawCam(dt)) return;
+  if (foot.pool && poolCam(dt)) return;
   if (fpOn()) {
     fpCam(dt);
     return;
@@ -97726,7 +97752,9 @@ function shopOpen() {
   } catch {
   }
   if (foot && foot.claw) return true;
+  if (foot && foot.pool) return true;
   if (foot && arcHere()) return arcUse();
+  if (foot && poolHere()) return poolUse();
   {
     const t2 = foot && tillSpot();
     if (t2 && t2.p.kind === "store32") {
@@ -98010,7 +98038,7 @@ function foodStep(dt) {
     }
   }
   {
-    const t2 = foot && !o && !foot.claw && !arcHere() ? tillSpot() : null, tk = t2 ? t2.p.key : "";
+    const t2 = foot && !o && !foot.claw && !foot.pool && !arcHere() && !poolHere() ? tillSpot() : null, tk = t2 ? t2.p.key : "";
     if (tk !== food.tillWas) {
       food.tillWas = tk;
       if (t2) {
@@ -98023,7 +98051,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = foot && foot.claw ? "" : (foot && jobIcon()) || foot && arcIcon() || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && poolIcon() || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -100428,6 +100456,7 @@ function footKey(e) {
     flightSleep();
     return true;
   }
+  if (poolKey(e)) return true;
   if (ARC.on && (e.code === "Space" || e.code === "Enter" || e.code === "Escape" || e.code === "KeyQ" || e.code === "KeyV" || e.code === "KeyC")) {
     if (e.repeat) ;
     else if (e.code === "Space" || e.code === "Enter") clawDrop();
@@ -100729,6 +100758,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     W22.dv = (W22.dv || 0) + (-10 - fw[2] - (W22.dv || 0)) * Math.min(1, dt * 5);
     swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z);
   }
+  if (POOL.T && !T3[0] && !T3[1]) poolPose(id, d);
   d.setParts(partsFor(id));
 }
 function posePassengers(dt) {
@@ -103311,6 +103341,13 @@ net.onEvent = (type, data) => {
   if (type === "ride" && data && data.m && data.m.k === "prk") {
     try {
       ghostMsg(data.from, data.m.j);
+    } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "pool") {
+    try {
+      poolRemoteMsg(data.from, data.m.j);
     } catch {
     }
     return;
@@ -106655,7 +106692,7 @@ function arcSpots() {
   return out;
 }
 function arcHere() {
-  if (!foot || foot.claw || foot.anim || foot.down > 0 || foot.golf || foot.atm || W2.sitP) return null;
+  if (!foot || foot.claw || foot.pool || foot.anim || foot.down > 0 || foot.golf || foot.atm || W2.sitP) return null;
   let best = null, bd = 0.75;
   for (const m of ARC.list) {
     if (Math.abs(m.y - foot.y) > 1.2) continue;
@@ -107210,6 +107247,1371 @@ function arcPoint(out, fx, fz) {
     if (Math.hypot(m.x - foot.x, m.z - foot.z) > 1.3) vrStandAt(m.x, m.z, foot.y, m.k === "claw" ? 1 : 0.7);
     arcUse(m);
   } });
+}
+/* ---------- pool in the bars. Eight-ball on a real table: the balls roll, spin, bank and drop by the same physics on every phone.
+   There's always a game on. Two locals play each other; walk up and you're in the next one, and if a friend's waiting too you play
+   each other. One phone in the room looks after the table (who's playing, whose turn, the score), the others follow it. ---------- */
+var PL_W = 2.54, PL_D = 1.27, PL_HW = PL_W / 2, PL_HD = PL_D / 2, PL_R = 0.028575, PL_SC = 0.9, PL_TOP = 0.8;
+var PL_PK = [[-PL_HW - 8e-3, -PL_HD - 8e-3, 0.058], [0, -PL_HD - 0.02, 0.062], [PL_HW + 8e-3, -PL_HD - 8e-3, 0.058], [-PL_HW - 8e-3, PL_HD + 8e-3, 0.058], [0, PL_HD + 0.02, 0.062], [PL_HW + 8e-3, PL_HD + 8e-3, 0.058]];
+var PL_COL = ["#f5f2e9", "#f2c318", "#1d4ed8", "#dc2626", "#5b21b6", "#ea580c", "#15803d", "#7f1d1d", "#111317"];
+var PL_NAMES = ["Chalky", "Lefty", "Sully", "Dusty", "Ace", "Smokey", "Frankie", "Sam", "Alex", "Jessie", "Red", "Scratch", "Robin", "Lucky", "Charlie", "Mickey"];
+var POOL = { T: null, V: null, me: "me", in: false, ui: null, cam: 0, aim: 0, yw: 0, sx: 0, sy: 0, pull: 0, chg: false, slide: false, acc: 0, stT: 0, aimT: 0, abs: /* @__PURE__ */ new Map(), was: "", mv: 0, vrOn: false, st: null };
+/* ---- the balls ---- */
+var plBall = (x = 0, z = 0, p = 0) => ({ x, z, y: PL_R, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0, p, f: null });
+function plRack() {
+  const B2 = [plBall(-PL_W * 0.25, 0)], o = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15], s = PL_R * 2.02, dx = s * Math.cos(Math.PI / 6);
+  let i = 0;
+  for (let r = 0; r < 5; r++) for (let c = 0; c <= r; c++) B2[o[i++]] = plBall(PL_W * 0.25 + r * dx, (c - r / 2) * s);
+  return B2;
+}
+/* one 60th of a second, in twelve little steps. K: what happened this shot (first ball hit, what dropped, a cushion after contact) */
+function plStep(B2, K2, snd) {
+  const h = 1 / 720, G4 = 9.81;
+  let moving = false;
+  for (let st = 0; st < 12; st++) {
+    for (let i = 0; i < 16; i++) {
+      const b = B2[i];
+      if (b.p) continue;
+      if (b.f) {
+        moving = true;
+        b.vy -= G4 * h;
+        b.y += b.vy * h;
+        b.x += (b.f[0] - b.x) * 8.8 * h;
+        b.z += (b.f[1] - b.z) * 8.8 * h;
+        if (b.y < -0.13) Object.assign(b, { p: 1, f: null, vx: 0, vz: 0, vy: 0, wx: 0, wy: 0, wz: 0 });
+        continue;
+      }
+      const sp2 = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
+      if (sp2 > 4e-3 || Math.abs(b.wx) + Math.abs(b.wz) > 0.1) {
+        moving = true;
+        b.x += b.vx * h;
+        b.z += b.vz * h;
+        /* sliding turns into rolling: that's what makes follow, draw and stun shots work */
+        const sx = b.vx + b.wz * PL_R, sz = b.vz - b.wx * PL_R, s = Math.sqrt(sx * sx + sz * sz);
+        if (s > 0.014) {
+          const dv = Math.min(0.2 * G4 * h, s / 3.5), fx = -sx / s * dv, fz = -sz / s * dv;
+          b.vx += fx;
+          b.vz += fz;
+          b.wx -= 2.5 * fz / PL_R;
+          b.wz += 2.5 * fx / PL_R;
+        } else if (sp2 > 4e-3) {
+          const k = Math.max(0, sp2 - 0.23 * h) / sp2;
+          b.vx *= k;
+          b.vz *= k;
+          b.wx = b.vz / PL_R;
+          b.wz = -b.vx / PL_R;
+        } else {
+          b.vx = b.vz = 0;
+          b.wx *= 0.85;
+          b.wz *= 0.85;
+        }
+        if (Math.abs(b.wy) > 0.05) {
+          const q = b.wy * 18e-4 * h, vx = b.vx;
+          b.vx -= b.vz * q;
+          b.vz += vx * q;
+          b.wy = Math.abs(b.wy) <= 1.5 * h ? 0 : b.wy - Math.sign(b.wy) * 1.5 * h;
+        } else b.wy = 0;
+      } else b.vx = b.vz = b.wx = b.wy = b.wz = 0;
+      let mouth = false;
+      for (const k of PL_PK) {
+        const dx = k[0] - b.x, dz = k[1] - b.z, d = Math.sqrt(dx * dx + dz * dz);
+        if (d < k[2] * 0.96) {
+          b.f = k;
+          b.vy = -0.34;
+          K2.pot.push(i);
+          snd && snd("drop", 0.6);
+          mouth = true;
+          break;
+        }
+        if (d < k[2] * 1.4) {
+          mouth = true;
+          b.vx += dx / d * 0.45 * h;
+          b.vz += dz / d * 0.45 * h;
+        }
+      }
+      if (b.f || mouth) continue;
+      const mx = PL_HW - PL_R, mz = PL_HD - PL_R;
+      let hit = false;
+      if (Math.abs(b.x) > mx) {
+        const s = Math.sign(b.x);
+        b.x = s * mx;
+        b.vx = -s * Math.abs(b.vx) * 0.84;
+        b.vz -= s * b.wy * PL_R * 0.44;
+        b.wy *= 0.65;
+        hit = true;
+      }
+      if (Math.abs(b.z) > mz) {
+        const s = Math.sign(b.z);
+        b.z = s * mz;
+        b.vz = -s * Math.abs(b.vz) * 0.84;
+        b.vx += s * b.wy * PL_R * 0.44;
+        b.wy *= 0.65;
+        hit = true;
+      }
+      if (hit) {
+        if (K2.hit) K2.rail = 1;
+        const v = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
+        if (v > 0.12) snd && snd("rail", v / 4);
+      }
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = B2[i];
+      if (a.p || a.f) continue;
+      for (let j = i + 1; j < 16; j++) {
+        const b = B2[j];
+        if (b.p || b.f) continue;
+        const dx = b.x - a.x, dz = b.z - a.z, q = dx * dx + dz * dz;
+        if (q >= 4 * PL_R * PL_R || q < 1e-9) continue;
+        const d = Math.sqrt(q), nx = dx / d, nz = dz / d, o = (2 * PL_R - d) * 0.502, v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+        a.x -= nx * o;
+        a.z -= nz * o;
+        b.x += nx * o;
+        b.z += nz * o;
+        if (v <= 0) continue;
+        const m = v * 0.955;
+        a.vx -= m * nx;
+        a.vz -= m * nz;
+        b.vx += m * nx;
+        b.vz += m * nz;
+        if (!K2.hit) K2.hit = i === 0 ? j : K2.hit;
+        if (v > 0.06) snd && snd("ball", v / 4);
+      }
+    }
+  }
+  return moving;
+}
+/* the strike: 0..1 how hard, sx follow(+) / draw(-), sy side */
+function plStrike(b, a, pw, sx, sy) {
+  const v = Math.max(0.3, pw * 5.6), dx = Math.cos(a), dz = Math.sin(a), w2 = v / PL_R * sx * 2.1;
+  Object.assign(b, { vx: dx * v, vz: dz * v, wx: dz * w2, wz: -dx * w2, wy: -sy * v / PL_R * 1.15 });
+}
+var plLeft = (B2, g) => {
+  let n = 0;
+  for (let i = g ? 9 : 1, k = 0; k < 7; k++, i++) if (!B2[i].p) n++;
+  return n;
+};
+/* put the cue ball (or the 8) back on a free bit of cloth */
+function plSpot(B2, i, x, z) {
+  const free = (a, b) => B2.every((q, j) => j === i || q.p || Math.hypot(q.x - a, q.z - b) > PL_R * 2.1);
+  let best = [x, z];
+  for (let r = 0, ok = false; r < 0.6 && !ok; r += 0.03) for (let k = 0; k < 10; k++) {
+    const a = Math.max(-PL_HW + 0.05, Math.min(PL_HW - 0.05, x + Math.cos(k * 0.628) * r)), b = Math.max(-PL_HD + 0.05, Math.min(PL_HD - 0.05, z + Math.sin(k * 0.628) * r));
+    if (free(a, b)) {
+      best = [a, b];
+      ok = true;
+      break;
+    }
+  }
+  B2[i] = plBall(best[0], best[1]);
+}
+/* the rules: who's next after a shot. Changes the table, returns what to say */
+function plJudge(T3) {
+  const { B: B2, K: K2 } = T3, me = T3.turn, o = 1 - me, mine = T3.g[me], scratch = K2.pot.includes(0), who = T3.seats[me].n.toUpperCase();
+  if (K2.pot.includes(8)) {
+    if (T3.brk) {
+      plSpot(B2, 8, PL_W * 0.25, 0);
+      K2.pot = K2.pot.filter((q) => q !== 8);
+    } else {
+      const ok = mine != null && plLeft(B2, mine) === 0 && !scratch && K2.hit === 8;
+      T3.win = ok ? me : o;
+      T3.ph = "over";
+      T3.t = 0;
+      return ok ? `${who} SINKS THE 8 AND WINS` : scratch ? `${who} SCRATCHED ON THE 8 · ${T3.seats[o].n.toUpperCase()} WINS` : `${who} DROPPED THE 8 TOO EARLY · ${T3.seats[o].n.toUpperCase()} WINS`;
+    }
+  }
+  let foul = scratch || !K2.hit, say = "";
+  const obj = K2.pot.filter((q) => q && q !== 8);
+  /* on the ball: with your last one gone this shot, you were still shooting at your own */
+  if (!foul && mine != null) {
+    const left = plLeft(B2, mine) + obj.filter((q) => q > 8 === !!mine).length;
+    foul = left ? K2.hit === 8 || K2.hit > 8 !== !!mine : K2.hit !== 8;
+  }
+  if (!foul && !T3.brk && T3.g[0] == null && obj.length) {
+    const g = obj[0] > 8 ? 1 : 0;
+    T3.g[me] = g;
+    T3.g[o] = 1 - g;
+    say = `${who} HAS ${g ? "STRIPES" : "SOLIDS"}`;
+  }
+  const keep = !foul && obj.some((q) => T3.g[me] == null || q > 8 === !!T3.g[me]);
+  T3.brk = false;
+  if (scratch) plSpot(B2, 0, -PL_W * 0.25, 0);
+  T3.hand = foul;
+  if (!keep) T3.turn = o;
+  T3.ph = "aim";
+  T3.t = 0;
+  return foul ? `${scratch ? "SCRATCH" : K2.hit ? "WRONG BALL FIRST" : "HIT NOTHING"} · ${T3.seats[T3.turn].n.toUpperCase()} HAS BALL IN HAND` : say;
+}
+/* ---- how a local plays: every ball it may hit into every pocket, if nothing's in the way ---- */
+function plPick(T3, skill, rnd2 = Math.random) {
+  const B2 = T3.B, g = T3.g[T3.turn], c0 = B2[0], ids = [];
+  if (T3.brk) return { a: (rnd2() - 0.5) * 0.02, pw: 0.92 + rnd2() * 0.08, sx: 0, sy: 0 };
+  if (g == null) for (let i = 1; i < 16; i++) i !== 8 && !B2[i].p && ids.push(i);
+  else if (plLeft(B2, g)) for (let i = g ? 9 : 1, k = 0; k < 7; k++, i++) !B2[i].p && ids.push(i);
+  if (!ids.length) ids.push(8);
+  const clear = (x0, z0, x1, z1, skip, w2 = PL_R * 2) => {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
+    for (let i = 1; i < 16; i++) {
+      const b = B2[i];
+      if (b.p || i === skip) continue;
+      const t2 = ((b.x - x0) * dx + (b.z - z0) * dz) / l;
+      if (t2 < 0 || t2 > l) continue;
+      if (Math.abs((b.x - x0) * dz - (b.z - z0) * dx) / l < w2 * 0.98) return false;
+    }
+    return true;
+  }, from = (cx, cz) => {
+    let best = null;
+    for (const i of ids) for (const [px, pz, , ] of PL_PK) {
+      const t2 = B2[i], dx = px - t2.x, dz = pz - t2.z, d = Math.hypot(dx, dz), gx = t2.x - dx / d * PL_R * 2, gz = t2.z - dz / d * PL_R * 2, ax = gx - cx, az = gz - cz, e = Math.hypot(ax, az);
+      if (e < 0.01) continue;
+      const cut = (ax * dx + az * dz) / (e * d);
+      if (cut < 0.28 || px === 0 && Math.abs(dz) / d < 0.5) continue;
+      if (!clear(cx, cz, gx, gz, i) || !clear(t2.x, t2.z, px * 0.98, pz * 0.96, i)) continue;
+      const s = cut * 2.4 - d * 0.7 - e * 0.4;
+      if (!best || s > best.s) best = { s, a: Math.atan2(az, ax), pw: Math.min(0.8, Math.max(0.2, (e + d / cut) * 0.17 + 0.07)) };
+    }
+    return best;
+  };
+  let S2 = null, at = null;
+  if (T3.hand) for (let k = 0; k < 40; k++) {
+    const x = (rnd2() - 0.5) * (PL_W - 0.2), z = (rnd2() - 0.5) * (PL_D - 0.2);
+    if (B2.some((q, i) => i && !q.p && Math.hypot(q.x - x, q.z - z) < PL_R * 2.3)) continue;
+    const s = from(x, z);
+    if (s && (!S2 || s.s > S2.s)) S2 = s, at = [x, z];
+  }
+  else S2 = from(c0.x, c0.z);
+  if (!S2) {
+    /* nothing on: just hit one of its own, full in the face if it can see one */
+    const see = ids.filter((i) => clear(c0.x, c0.z, B2[i].x, B2[i].z, i)), i = see.length ? see[Math.floor(rnd2() * see.length)] : ids[0];
+    S2 = { a: Math.atan2(B2[i].z - c0.z, B2[i].x - c0.x), pw: 0.34 };
+  }
+  return { a: S2.a + (rnd2() + rnd2() - 1) * skill, pw: S2.pw, sx: 0.2, sy: 0, at };
+}
+/* ---- who's playing ---- */
+var plLocal = (T3, i) => ({ n: PL_NAMES[(nameHash(T3.k) + i * 5) % PL_NAMES.length], id: null, npc: i, sk: 0.012 + (nameHash(T3.k + i) % 100) / 100 * 0.026 });
+function plNew(key2, mid) {
+  const T3 = { k: key2, n: 0, game: 1, seats: [], q: [], g: [null, null], turn: 0, ph: "aim", brk: true, hand: false, B: plRack(), K: { pot: [], hit: 0, rail: 0 }, t: 0, win: null, say: "" };
+  T3.seats = [plLocal(T3, 0), plLocal(T3, 1)];
+  if (mid) {
+    /* they were already playing when you walked in: somewhere in the middle of a game */
+    const R5 = mulberry(nameHash(key2 + Math.floor(Date.now() / 6e4)));
+    T3.brk = false;
+    T3.g = R5() < 0.5 ? [0, 1] : [1, 0];
+    T3.turn = R5() < 0.5 ? 0 : 1;
+    for (const s of [1, 9]) {
+      const n = 2 + Math.floor(R5() * 3), I3 = [0, 1, 2, 3, 4, 5, 6].sort(() => R5() - 0.5);
+      for (let k = 0; k < 7; k++) T3.B[s + I3[k]].p = k < n ? 0 : 1;
+    }
+    for (let i = 0; i < 16; i++) if (!T3.B[i].p) {
+      T3.B[i].x = 99;
+      plSpot(T3.B, i, (R5() - 0.5) * (PL_W - 0.3), (R5() - 0.5) * (PL_D - 0.3));
+    }
+  }
+  return T3;
+}
+/* the next game: people before locals, whoever's been waiting before whoever just played, and the winner stays on */
+function plNext(T3) {
+  const was = T3.seats, W3 = T3.win ?? 0, hu = [], take = (s) => s && !hu.some((h) => h.id === s.id) && hu.push(s);
+  if (was[W3].id) take(was[W3]);
+  for (const q of T3.q) take(q);
+  if (was[1 - W3].id) take(was[1 - W3]);
+  const loc = [was[W3], was[1 - W3]].filter((s) => !s.id).concat([plLocal(T3, 0), plLocal(T3, 1)]).filter((s, i, a) => a.findIndex((q) => q.npc === s.npc) === i);
+  const two = [...hu.slice(0, 2), ...loc].slice(0, 2);
+  /* the challenger breaks */
+  if (two[0].id && two[0].id === was[W3].id && (T3.q.length || !two[1].id)) two.reverse();
+  T3.q = hu.slice(2).map((h) => ({ n: h.n, id: h.id }));
+  Object.assign(T3, { seats: two, g: [null, null], turn: 0, ph: "aim", brk: true, hand: false, B: plRack(), K: { pot: [], hit: 0, rail: 0 }, t: 0, win: null, game: T3.game + 1, n: T3.n + 1, plan: null, say: `${two[0].n.toUpperCase()} vs ${two[1].n.toUpperCase()} · ${two[0].n.toUpperCase()} BREAKS` });
+}
+function plJoin(T3, id, n) {
+  if (T3.seats.some((s) => s.id === id) || T3.q.some((q) => q.id === id) || T3.q.length > 5) return;
+  /* a friend who sits in before the break takes the local's cue there and then */
+  const h = T3.seats.findIndex((s) => s.id);
+  if (h >= 0 && T3.brk && T3.ph === "aim" && !T3.seats[1 - h].id) {
+    T3.seats[1 - h] = { id, n };
+    T3.plan = null;
+    T3.t = 0;
+    return;
+  }
+  T3.q.push({ id, n });
+}
+function plLeave(T3, id) {
+  T3.q = T3.q.filter((q) => q.id !== id);
+  T3.seats.forEach((s, i) => {
+    if (s.id !== id) return;
+    /* a local picks up the cue and finishes the game */
+    const o = T3.seats[1 - i];
+    T3.seats[i] = plLocal(T3, o.id ? i : 1 - o.npc);
+    T3.plan = null;
+    T3.t = 0;
+  });
+}
+/* the whole table in a line of text, and back */
+var plPack = (T3) => ({ k: T3.k, n: T3.n, gm: T3.game, s: T3.seats.map((s) => [s.n, s.id || "", s.npc ?? -1]), q: T3.q.map((q) => [q.n, q.id]), g: T3.g, u: T3.turn, ph: T3.ph, br: T3.brk ? 1 : 0, h: T3.hand ? 1 : 0, w: T3.win, y: T3.say, b: T3.B.map((b) => b.p ? 0 : [+b.x.toFixed(4), +b.z.toFixed(4)]) });
+var plBalls = (b) => Array.isArray(b) && b.length === 16 && b.every((q) => q === 0 || Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0]) < 1.5 && Math.abs(q[1]) < 0.9) ? b.map((q) => q ? plBall(q[0], q[1]) : plBall(0, 0, 1)) : null;
+var plQ = (q) => (Array.isArray(q) ? q : []).slice(0, 6).filter(Array.isArray).map((e) => ({ n: String(e[0] || "").slice(0, 16), id: String(e[1] || "").slice(0, 40) }));
+function plOpen(T3, m) {
+  const B2 = plBalls(m.b), str = (v, n) => String(v || "").slice(0, n);
+  if (!B2 || !Array.isArray(m.s) || m.s.length !== 2) return false;
+  Object.assign(T3, { n: m.n | 0, game: m.gm | 0, seats: m.s.map((s) => ({ n: str(s[0], 16), id: str(s[1], 40) || null, npc: s[1] ? void 0 : (s[2] | 0) & 1, sk: 0.02 })), q: plQ(m.q), g: [0, 1].map((i) => m.g && (m.g[i] === 0 || m.g[i] === 1) ? m.g[i] : null), turn: m.u ? 1 : 0, ph: m.ph === "over" ? "over" : "aim", brk: !!m.br, hand: !!m.h, win: m.w === 0 || m.w === 1 ? m.w : null, B: B2, K: { pot: [], hit: 0, rail: 0 }, t: 0 });
+  T3.say = str(m.y, 90);
+  return true;
+}
+
+/* ---- what you see: the table, sixteen balls, two cues, the aim line ---- */
+function plModel() {
+  const g = new THREE76.Group(), L = [], WD = "#5b2f16", DK = "#2b160a", CL = "#17683f", CU = "#1c7849", o = PL_HW + 0.044, oz = PL_HD + 0.044;
+  /* everything flat is made of slices round the middle: how far out the wood, the cloth and the rim of the pockets are that way */
+  const box = (x, z, c, s) => Math.min(x / Math.max(1e-6, Math.abs(c)), z / Math.max(1e-6, Math.abs(s))), pock = (c, s, grow) => {
+    for (const k of PL_PK) {
+      const b = c * k[0] + s * k[1], q = b * b - (k[0] * k[0] + k[1] * k[1] - (k[2] + grow) ** 2);
+      if (q > 0 && b > 0) return [b - Math.sqrt(q), b + Math.sqrt(q)];
+    }
+  }, rimR = (c, s) => {
+    const k = pock(c, s, 6e-3), r = box(o, oz, c, s);
+    return k ? Math.max(r, k[1]) : r;
+  }, bedR = (c, s) => {
+    const k = pock(c, s, 0), r = box(o, oz, c, s);
+    return k ? Math.min(r, k[0]) : r;
+  }, outR = (c, s) => {
+    const X = o + 0.12, Z = oz + 0.12, r = box(X, Z, c, s), R5 = 0.09, x = Math.abs(c * r), z = Math.abs(s * r);
+    if (x < X - R5 || z < Z - R5) return r;
+    const b = Math.abs(c) * (X - R5) + Math.abs(s) * (Z - R5), q = b * b - ((X - R5) ** 2 + (Z - R5) ** 2 - R5 * R5);
+    return b + Math.sqrt(Math.max(0, q));
+  }, ring = (r0, r1, y, y0) => {
+    /* the top between r0 and r1 at height y, and the sides down to y0 */
+    const P = [], N2 = [], U3 = [], quad = (a, b, c, d, n) => {
+      for (const v of [a, b, c, a, c, d]) P.push(...v), N2.push(...n), U3.push(0, 0);
+    }, n = 480;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), i0 = r0 ? r0(ca, sa) : 0, i1 = r0 ? r0(cb, sb) : 0, o0 = r1(ca, sa), o1 = r1(cb, sb);
+      const A = [ca * i0, y, sa * i0], B2 = [cb * i1, y, sb * i1], C2 = [cb * o1, y, sb * o1], D = [ca * o0, y, sa * o0], dn = (v) => [v[0], y0, v[2]];
+      quad(A, B2, C2, D, [0, 1, 0]);
+      if (y0 == null) continue;
+      const side = (p, q, s) => {
+        const x = (q[2] - p[2]) * s, z = -(q[0] - p[0]) * s, l = Math.hypot(x, z) || 1;
+        s > 0 ? quad(p, q, dn(q), dn(p), [x / l, 0, z / l]) : quad(q, p, dn(p), dn(q), [x / l, 0, z / l]);
+      };
+      side(D, C2, 1);
+      if (r0) side(A, B2, -1);
+    }
+    const G4 = new THREE76.BufferGeometry();
+    G4.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(P), 3));
+    G4.setAttribute("normal", new THREE76.BufferAttribute(new Float32Array(N2), 3));
+    G4.setAttribute("uv", new THREE76.BufferAttribute(new Float32Array(U3), 2));
+    return G4;
+  };
+  L.push([ring(rimR, outR, 0.046, -0.01), WD], [ring(null, bedR, 0, -0.03), CL], [ring((c, s) => outR(c, s) - 0.02, outR, -0.15, -0.27), DK]);
+  for (const k of PL_PK) arcCy(L, k[2] + 6e-3, k[2] * 0.8, 0.12, k[0], -0.105, k[1], "#0d0b0a", 0, 0, 20);
+  /* six cushions, cut back at the pocket mouths */
+  const cush = (x, z, len, ry) => {
+    const q = new THREE76.BoxGeometry(len, 0.036, 0.044), P = q.attributes.position;
+    for (let i = 0; i < P.count; i++) if (P.getZ(i) < 0) P.setX(i, P.getX(i) * (1 - 0.06 / len));
+    q.translate(0, 0.022, -0.022);
+    q.rotateY(ry);
+    L.push([q, CU, x, 0, z]);
+  };
+  for (const s of [-1, 1]) {
+    for (const u of [-1, 1]) cush(u * PL_HW / 2, s * (PL_HD + 0.044), PL_HW - 0.13, s > 0 ? 0 : Math.PI);
+    cush(s * (PL_HW + 0.044), 0, PL_D - 0.13, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+    /* diamonds let into the rails */
+    for (let i = 1; i < 8; i++) if (i !== 4) arcBx(L, 0.014, 2e-3, 0.014, -PL_HW + i * PL_W / 8, 0.0465, s * (oz + 0.06), "#efe6cf");
+    for (let i = 1; i < 4; i++) arcBx(L, 0.014, 2e-3, 0.014, s * (o + 0.06), 0.0465, -PL_HD + i * PL_D / 4, "#efe6cf");
+  }
+  arcBx(L, PL_W + 0.2, 0.14, 0.03, 0, -0.08, oz + 0.09, WD);
+  arcBx(L, PL_W + 0.2, 0.14, 0.03, 0, -0.08, -oz - 0.09, WD);
+  arcBx(L, 0.03, 0.14, PL_D + 0.2, o + 0.09, -0.08, 0, WD);
+  arcBx(L, 0.03, 0.14, PL_D + 0.2, -o - 0.09, -0.08, 0, WD);
+  const fl = -PL_TOP / PL_SC;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    arcCy(L, 0.075, 0.05, 0.5, sx * 1.05, -0.5, sz * 0.46, WD, 0, 0, 12);
+    arcCy(L, 0.05, 0.07, 0.08, sx * 1.05, -0.77, sz * 0.46, DK, 0, 0, 12);
+    arcCy(L, 0.075, 0.08, -0.81 - fl, sx * 1.05, (fl - 0.81) / 2, sz * 0.46, DK, 0, 0, 12);
+  }
+  /* the head string and the spot */
+  arcBx(L, 3e-3, 1e-3, PL_D, -PL_W / 4, 6e-4, 0, "#5fae86");
+  arcCy(L, 8e-3, 8e-3, 1e-3, PL_W / 4, 6e-4, 0, "#e8e2d0", 0, 0, 10);
+  const body = new THREE76.Mesh(arcMerge(L), arcSolid("s"));
+  body.castShadow = body.receiveShadow = true;
+  g.add(body);
+  for (const [q] of L) q.dispose();
+  /* the lamp hangs from the ceiling; it's put away while you look straight down */
+  const La = [], Lg = [], lamp = new THREE76.Group(), up = (3.6 - PL_TOP) / PL_SC;
+  arcCy(La, 0.012, 0.012, 0.7, -0.5, up - 0.35, 0, "#111", 0, 0, 6);
+  arcCy(La, 0.012, 0.012, 0.7, 0.5, up - 0.35, 0, "#111", 0, 0, 6);
+  arcBx(La, 1.5, 0.05, 0.05, 0, up - 0.72, 0, "#b58a3a");
+  for (const x of [-0.5, 0, 0.5]) {
+    arcCy(La, 0.06, 0.2, 0.17, x, up - 0.82, 0, "#14532d", 0, 0, 18);
+    arcCy(Lg, 0.17, 0.17, 0.012, x, up - 0.905, 0, "#fff0c4", 0, 0, 18);
+  }
+  lamp.add(new THREE76.Mesh(arcMerge(La), arcSolid("s")), new THREE76.Mesh(arcMerge(Lg), arcSolid("glow")));
+  for (const [q] of La.concat(Lg)) q.dispose();
+  g.add(lamp);
+  /* one picture holds all sixteen balls, each with its own patch */
+  const mat = POOL.bmat || (POOL.bmat = new THREE76.MeshStandardMaterial({ map: plBallTex(), roughness: 0.12, metalness: 0.02, emissive: "#ffffff", emissiveIntensity: 0.16 }));
+  mat.emissiveMap = mat.map;
+  const balls = [];
+  for (let i = 0; i < 16; i++) {
+    const q = new THREE76.SphereGeometry(PL_R, 24, 16), u = q.attributes.uv;
+    for (let k = 0; k < u.count; k++) u.setXY(k, (i % 4 + 0.004 + u.getX(k) * 0.992) / 4, (3 - (i >> 2) + 0.01 + u.getY(k) * 0.98) / 4);
+    const m = new THREE76.Mesh(q, mat);
+    m.castShadow = true;
+    m.rotation.set(i * 1.7, i * 2.3, i * 0.9);
+    g.add(m);
+    balls.push(m);
+  }
+  /* cues: the tip's at the middle of the group, the butt back along -x */
+  const cues = [0, 1].map((k) => {
+    const C2 = [], c = new THREE76.Group();
+    for (const [a, b, l, x, col3] of [[62e-4, 62e-4, 0.012, -6e-3, "#3b6fb5"], [62e-4, 62e-4, 0.022, -0.023, "#f4f1e6"], [65e-4, 0.0105, 0.72, -0.394, "#d9b878"], [0.0105, 0.0112, 0.03, -0.769, "#d8d8d8"], [0.0112, 0.0145, 0.36, -0.964, k ? "#1f2f5c" : "#5c1f1f"], [0.0146, 0.0148, 0.26, -1.274, "#191919"], [0.0148, 0.013, 0.03, -1.419, "#0a0a0a"]]) C2.push([new THREE76.CylinderGeometry(a, b, l, 10), col3, x, 0, 0, 0, 0, -Math.PI / 2]);
+    const m = new THREE76.Mesh(arcMerge(C2), arcSolid("s"));
+    for (const [q] of C2) q.dispose();
+    m.castShadow = true;
+    c.add(m);
+    c.rotation.order = "YXZ";
+    g.add(c);
+    return c;
+  });
+  const lm = POOL.lmat || (POOL.lmat = new THREE76.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8, depthWrite: false })), lg = new THREE76.PlaneGeometry(1, 1);
+  lg.rotateX(-Math.PI / 2);
+  lg.translate(0.5, 0, 0);
+  const line = () => {
+    const m = new THREE76.Mesh(lg, lm);
+    m.renderOrder = 3;
+    g.add(m);
+    return m;
+  }, rg = new THREE76.RingGeometry(PL_R * 0.84, PL_R, 28);
+  rg.rotateX(-Math.PI / 2);
+  const ghost = new THREE76.Mesh(rg, lm);
+  ghost.renderOrder = 3;
+  g.add(ghost);
+  g.scale.setScalar(PL_SC);
+  return { g, balls, cues, lamp, lines: [line(), line(), line()], ghost };
+}
+function plBallTex() {
+  const c = document.createElement("canvas"), W3 = 256, H3 = 128;
+  c.width = W3 * 4;
+  c.height = H3 * 4;
+  const x = c.getContext("2d");
+  for (let i = 0; i < 16; i++) {
+    x.save();
+    x.beginPath();
+    x.rect(i % 4 * W3, (i >> 2) * H3, W3, H3);
+    x.clip();
+    x.translate(i % 4 * W3, (i >> 2) * H3);
+    const col3 = i > 8 ? PL_COL[i - 8] : PL_COL[i];
+    x.fillStyle = i > 8 ? "#f8f5ec" : col3;
+    x.fillRect(0, 0, W3, H3);
+    if (i > 8) {
+      x.fillStyle = col3;
+      x.fillRect(0, H3 * 0.27, W3, H3 * 0.46);
+    }
+    if (i) for (const u of [W3 * 0.25, W3 * 0.75]) {
+      x.fillStyle = "#fbf9f2";
+      x.beginPath();
+      x.arc(u, H3 / 2, H3 * 0.17, 0, 7);
+      x.fill();
+      x.fillStyle = "#111";
+      x.font = `900 ${i > 9 ? 23 : 27}px Arial, sans-serif`;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(String(i), u, H3 / 2 + 1);
+    }
+    else {
+      x.fillStyle = "#c62828";
+      for (const [u, v] of [[0.125, 0.5], [0.375, 0.5], [0.625, 0.5], [0.875, 0.5]]) {
+        x.beginPath();
+        x.arc(u * W3, v * H3, 5, 0, 7);
+        x.fill();
+      }
+      x.fillRect(0, 0, W3, 7);
+      x.fillRect(0, H3 - 7, W3, 7);
+    }
+    x.restore();
+  }
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+/* ---- where things are: table (along, across) in its own metres, room in the world's ---- */
+function plFrame(p) {
+  const c = p.airport.pool, O3 = airW(p, c), E = airW(p, [c[0], c[1] - 1]), th = Math.atan2(-(E[1] - O3[1]), E[0] - O3[0]);
+  return { x: O3[0], z: O3[1], y: p.airport.y + 0.07 + PL_TOP, th, c: Math.cos(th), s: Math.sin(th) };
+}
+/* a spot by the table, in real metres along and across, to the world and back */
+var plOut = (F3, a, b) => [F3.x + a * F3.c + b * F3.s, F3.z - a * F3.s + b * F3.c];
+var plIn = (F3, x, z) => [(x - F3.x) * F3.c - (z - F3.z) * F3.s, (x - F3.x) * F3.s + (z - F3.z) * F3.c];
+var plYaw = (F3, a) => Math.PI / 2 - a + F3.th;
+var PL_HLR = (PL_HW + 0.164) * PL_SC, PL_HSR = (PL_HD + 0.164) * PL_SC;
+/* where to stand for a shot: behind the ball if you can, else beside the table as near as you'd get */
+function plStand(b, a) {
+  let x = b.x * PL_SC - Math.cos(a) * 1.02 - Math.sin(a) * 0.17, z = b.z * PL_SC - Math.sin(a) * 1.02 + Math.cos(a) * 0.17;
+  const ex = PL_HLR + 0.24, ez = PL_HSR + 0.24;
+  if (Math.abs(x) < ex && Math.abs(z) < ez) {
+    if (ez - Math.abs(z) < ex - Math.abs(x)) z = (z < 0 ? -1 : 1) * ez;
+    else x = (x < 0 ? -1 : 1) * ex;
+  }
+  return [x, z];
+}
+/* the next bit of floor to walk to, going round the table and not through it */
+function plWalk(p, q) {
+  const ex = PL_HLR + 0.2, ez = PL_HSR + 0.2, hit = (a, b) => {
+    for (let i = 1; i < 12; i++) {
+      const x = a[0] + (b[0] - a[0]) * i / 12, z = a[1] + (b[1] - a[1]) * i / 12;
+      if (Math.abs(x) < ex && Math.abs(z) < ez) return true;
+    }
+    return false;
+  };
+  if (!hit(p, q)) return q;
+  let best = q, bd = 1e9;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const c = [sx * (ex + 0.1), sz * (ez + 0.1)], d0 = Math.hypot(c[0] - p[0], c[1] - p[1]);
+    if (d0 < 0.12 || hit(p, c)) continue;
+    const d = d0 + Math.hypot(c[0] - q[0], c[1] - q[1]) + (hit(c, q) ? 1.5 : 0);
+    if (d < bd) {
+      bd = d;
+      best = c;
+    }
+  }
+  return best;
+}
+/* someone leaning over a shot, both hands on the cue (or stood waiting with it upright) */
+function plPose(d, C2) {
+  const g = d.g, h = d.standH || 1.64;
+  if (C2.up) {
+    _wa2[0].set(-0.3, -0.5, 0.2);
+    _wa2[1].set(0.24, -0.72, 0.03);
+    d.setArms(_wa2);
+    return;
+  }
+  /* bent over from the feet up, so they stay planted */
+  const L = 0.5 * C2.k;
+  g.translateZ(Math.sin(L) * h);
+  g.position.y += Math.cos(L) * h - h;
+  g.rotation.x = L;
+  g.updateWorldMatrix(true, false);
+  _wa2[0].copy(g.worldToLocal(_plA.copy(C2.grip)));
+  _wa2[1].copy(g.worldToLocal(_plA.copy(C2.bridge)));
+  d.setArms(_wa2);
+}
+var _plA = new THREE76.Vector3(), _plB = new THREE76.Vector3(), _plQ = new THREE76.Quaternion();
+/* ---- everybody in this bar ---- */
+var plMates = (p) => net.active ? [...net.players].filter(([, q]) => q.rm && q.rm.split("|")[0] === p.key).map(([id]) => id) : [];
+function plSend(m, to) {
+  const T3 = POOL.T;
+  if (!net.active || !T3) return;
+  const j = JSON.stringify({ r: T3.k, ...m });
+  for (const id of to ? [to] : plMates(T3.p)) try {
+    net.sendTo(id, { k: "pool", j });
+  } catch {
+  }
+}
+var plTell = (to) => plSend({ t: "st", ...plPack(POOL.T) }, to);
+var plSeat = () => POOL.T ? POOL.T.seats.findIndex((s) => s.id === POOL.me) : -1;
+var plMine = () => POOL.T && POOL.T.ph === "aim" && plSeat() === POOL.T.turn;
+var plCount = (T3, i) => T3.g[i] == null ? 7 : plLeft(T3.B, T3.g[i]);
+function poolRemoteMsg(from, j) {
+  const T3 = POOL.T;
+  if (!T3 || !j) return;
+  let m;
+  try {
+    m = JSON.parse(j);
+  } catch {
+    return;
+  }
+  if (!m || m.r !== T3.k || !plMates(T3.p).includes(from)) return;
+  const boss = T3.boss === POOL.me, seat = T3.seats[T3.turn], num = (...v) => v.every(Number.isFinite);
+  if (m.t === "hi") {
+    if (boss) plTell(from);
+  } else if (m.t === "st") {
+    /* two phones both looking after it: the lower number keeps it */
+    if (boss && POOL.me < from) return;
+    const first = T3.boss !== from;
+    T3.boss = from;
+    if (T3.ph === "roll" && !first) {
+      T3.next = m;
+      T3.q = plQ(m.q);
+      return;
+    }
+    plTake(T3, m, first);
+  } else if (m.t === "j" && boss) {
+    plJoin(T3, from, String(m.n || "Friend").slice(0, 14));
+    plTell();
+  } else if (m.t === "l" && boss) {
+    plLeave(T3, from);
+    plTell();
+  } else if (m.t === "go" && boss) plRush(from);
+  else if ((m.t === "shot" || m.t === "aim") && (seat.id ? seat.id === from : T3.boss === from) && (m.n | 0) === T3.n && T3.ph === "aim" && num(m.a)) {
+    if (m.t === "aim") {
+      T3.ra = { a: m.a, p: Math.max(0, Math.min(1, +m.p || 0)) };
+      if (Array.isArray(m.c) && num(m.c[0], m.c[1]) && T3.hand) Object.assign(T3.B[0], { x: Math.max(-1.2, Math.min(1.2, m.c[0])), z: Math.max(-0.6, Math.min(0.6, m.c[1])) });
+    } else if (num(m.p, m.x, m.y)) plGo(T3, m);
+  }
+}
+function plTake(T3, m, first) {
+  const was = T3.n, sig = JSON.stringify(plPack(T3)), pl = T3.plan;
+  if (!first && (m.n | 0) < was && (T3.low = (T3.low || 0) + 1) < 3) return;
+  T3.low = 0;
+  if (sig === JSON.stringify({ ...plPack(T3), ...Object.fromEntries(Object.entries(m).filter(([k]) => k !== "r" && k !== "t")) })) return;
+  const say = T3.say, hold = plMine() && T3.hand && (m.n | 0) === was ? T3.B[0] : null;
+  if (!plOpen(T3, m)) return;
+  if (hold && T3.hand) T3.B[0] = hold;
+  if (T3.n === was) T3.plan = pl;
+  else T3.plan = T3.ra = null;
+  if (T3.say && T3.say !== say) T3.sayT = 4;
+}
+function plRush(id) {
+  const T3 = POOL.T;
+  if (T3.ph === "roll" || T3.seats.some((s) => s.id) || !T3.q.some((q) => q.id === id)) return;
+  T3.win = plCount(T3, 0) <= plCount(T3, 1) ? 0 : 1;
+  plNext(T3);
+  T3.sayT = 4;
+  plTell();
+}
+/* a shot, played the same way on every phone from the same starting spots */
+function plGo(T3, m) {
+  const b = plBalls(m.b);
+  if (!b) return;
+  T3.B = b;
+  T3.K = { pot: [], hit: 0, rail: 0 };
+  T3.ph = "roll";
+  T3.t = 0;
+  T3.plan = T3.ra = null;
+  T3.hand = false;
+  POOL.acc = 0;
+  POOL.shotA = m.a;
+  plStrike(T3.B[0], m.a, Math.max(0, Math.min(1, m.p)), Math.max(-1, Math.min(1, m.x)), Math.max(-1, Math.min(1, m.y)));
+  plSnd("cue", m.p);
+}
+function plFire(T3, a, p, x, y) {
+  const m = { t: "shot", n: T3.n, a: +a.toFixed(5), p: +p.toFixed(3), x: +x.toFixed(2), y: +y.toFixed(2), b: plPack(T3).b };
+  plSend(m);
+  plGo(T3, m);
+}
+var plSndT = {};
+function plSnd(k, v) {
+  const now = performance.now(), F3 = POOL.V && POOL.V.F;
+  if (now - (plSndT[k] || 0) < (k === "ball" ? 28 : 55) || !F3) return;
+  plSndT[k] = now;
+  const me = foot || player;
+  try {
+    Audio2.pool(k, Math.min(1, v), Math.max(0.12, 1 - Math.hypot(me.x - F3.x, me.z - F3.z) / 14));
+  } catch {
+  }
+}
+/* ---- joining in ---- */
+function poolHere() {
+  const T3 = POOL.T, V3 = POOL.V;
+  if (!T3 || !V3 || !foot || foot.room !== T3.p || POOL.in || foot.claw || foot.anim || foot.down > 0 || foot.golf || foot.atm || W2.sitP) return false;
+  const [a, b] = plIn(V3.F, foot.x, foot.z);
+  return Math.abs(a) < PL_HLR + 1 && Math.abs(b) < PL_HSR + 1;
+}
+var poolIcon = () => poolHere() ? "🎱" : "";
+function poolUse() {
+  const T3 = POOL.T, me = POOL.me;
+  if (!T3) return true;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  if (plSeat() >= 0) {
+    poolEnter();
+    return true;
+  }
+  const boss = T3.boss === me;
+  if (T3.q.some((q) => q.id === me)) {
+    if (T3.seats.some((s) => s.id)) hudMsg("🎱 YOU'RE ON NEXT · THEY'RE FINISHING UP", 2200);
+    else if (T3.ph === "roll") hudMsg("🎱 LET THE BALLS STOP FIRST", 1500);
+    else if (wallet() < 20) hudMsg("🎱 YOU'RE ON NEXT · $20 WOULD HURRY THEM UP", 2200);
+    else {
+      pay(20);
+      if (boss) plRush(me);
+      else plSend({ t: "go" }, T3.boss);
+    }
+    return true;
+  }
+  if (boss) {
+    plJoin(T3, me, plName());
+    plTell();
+  } else if (T3.boss) {
+    plSend({ t: "j", n: plName() }, T3.boss);
+    plJoin(T3, me, plName());
+  }
+  if (T3.seats.some((s) => s.id)) hudMsg("🎱 YOU'RE IN · GRAB A CUE", 2600);
+  else hudMsg(vr.presenting ? "🎱 YOU'RE ON NEXT · PRESS AGAIN: $20 STARTS NOW" : "🎱 YOU'RE ON NEXT · TAP AGAIN TO SLIP THEM $20 AND START NOW", 4200);
+  return true;
+}
+var plName = () => String(net.active && net.me && net.me.name || S.name || "You").slice(0, 14);
+function poolEnter() {
+  const T3 = POOL.T;
+  if (POOL.in || !foot || !T3) return;
+  POOL.in = true;
+  POOL.pull = POOL.sx = POOL.sy = POOL.quitT = 0;
+  POOL.chg = POOL.slide = POOL.snap = false;
+  POOL.aimN = -1;
+  POOL.cam = 0;
+  W2.sitP = null;
+  if (!vr.presenting) {
+    foot.pool = true;
+    foot.sp = 0;
+    POOL.yw = footCam.yaw;
+  }
+  hudMsg(vr.presenting ? "🎱 POINT YOUR RIGHT HAND AT THE WHITE, HOLD THE TRIGGER, PULL BACK AND PUSH THROUGH" : matchMedia("(pointer:coarse)").matches ? "🎱 DRAG TO AIM · PULL THE CUE DOWN AND LET GO" : "🎱 DRAG OR ←→ TO AIM · HOLD SPACE FOR POWER, LET GO TO SHOOT", 5e3);
+}
+function poolLeave(quiet) {
+  const T3 = POOL.T, me = POOL.me;
+  if (T3 && (plSeat() >= 0 || T3.q.some((q) => q.id === me))) {
+    if (T3.boss === me) {
+      plLeave(T3, me);
+      plTell();
+    } else if (T3.boss) plSend({ t: "l" }, T3.boss);
+    /* don't wait to be told */
+    plLeave(T3, me);
+  }
+  poolOut();
+  if (!quiet) hudMsg("🎱 YOU PUT THE CUE BACK", 1500);
+}
+function poolOut() {
+  if (!POOL.in) return;
+  POOL.in = POOL.vrOn = false;
+  POOL.vs = null;
+  if (foot && foot.pool) {
+    foot.pool = false;
+    footCam.yaw = foot.yaw = foot.body ?? foot.yaw;
+    W2.snapCam = true;
+  }
+  if (myWalker && !vr.presenting) myWalker.d.g.visible = true;
+  if (POOL.V) POOL.V.lamp.visible = true;
+  poolUi(false);
+}
+/* ---- your shot ---- */
+function poolFoot(dt) {
+  const T3 = POOL.T;
+  if (!POOL.in || !T3 || vr.presenting) {
+    foot.pool = false;
+    return;
+  }
+  Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+  foot.sp = 0;
+  const k = keys, d = wrapA2(footCam.yaw - POOL.yw);
+  footCam.pitch = 0.2;
+  if (plMine()) {
+    POOL.aim -= d * (POOL.pull > 0.02 ? 0.06 : 0.36);
+    const jx = Math.abs(footJoy.x) < 0.15 ? 0 : footJoy.x, jy = Math.abs(footJoy.y) < 0.15 ? 0 : footJoy.y;
+    let mx = jx, my = jy, tn = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0);
+    const kx = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), ky = (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0);
+    if (T3.hand) {
+      mx = mx || kx;
+      my = my || ky;
+      if (mx || my) {
+        const c = Math.cos(POOL.aim), s = Math.sin(POOL.aim);
+        plHand(T3, T3.B[0].x + (-my * c - mx * s) * 0.55 * dt, T3.B[0].z + (-my * s + mx * c) * 0.55 * dt);
+      }
+    } else tn = tn || kx || jx;
+    /* a tap nudges it, holding swings it round */
+    POOL.tnT = tn ? (POOL.tnT || 0) + dt : 0;
+    if (tn) POOL.aim += tn * dt * Math.min(0.9, 0.05 + POOL.tnT * POOL.tnT * 0.9) * (k.ShiftLeft || k.ShiftRight ? 0.2 : 1);
+    if (POOL.chg) {
+      if (k.Space) POOL.pull = Math.min(1, POOL.pull + dt * 0.75);
+      else {
+        POOL.chg = false;
+        poolShoot();
+      }
+    }
+  }
+  const V3 = POOL.V;
+  footCam.yaw = POOL.yw = plYaw(V3.F, POOL.aim);
+  /* your friends see you at the table, stood where the shot is */
+  const at = plMine() ? plStand(T3.B[0], POOL.aim) : [plSeat() ? PL_HLR + 0.6 : -PL_HLR - 0.6, PL_HSR + 0.5], [fa, fb] = plIn(V3.F, foot.x, foot.z), q = plWalk([fa, fb], at), l = Math.hypot(q[0] - fa, q[1] - fb), st = Math.min(l, 2.6 * dt);
+  if (l > 0.02) {
+    const w2 = plOut(V3.F, fa + (q[0] - fa) / l * st, fb + (q[1] - fb) / l * st);
+    foot.x = w2[0];
+    foot.z = w2[1];
+  }
+  foot.y = T3.p.airport.y + 0.07;
+  foot.yaw = foot.body = POOL.yw;
+}
+/* ball in hand: it goes where there's room for it */
+function plHand(T3, x, z) {
+  const m = PL_R + 4e-3, b = T3.B[0];
+  x = Math.max(-PL_HW + m, Math.min(PL_HW - m, x));
+  z = Math.max(-PL_HD + m, Math.min(PL_HD - m, z));
+  for (let r = 0; r < 3; r++) for (let i = 1; i < 16; i++) {
+    const o = T3.B[i], dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+    if (o.p || d >= PL_R * 2.06) continue;
+    x = o.x + dx / (d || 1) * PL_R * 2.07;
+    z = o.z + (d ? dz / d : 1) * PL_R * 2.07;
+  }
+  if (Math.abs(x) > PL_HW - PL_R || Math.abs(z) > PL_HD - PL_R || T3.B.some((o, i) => i && !o.p && Math.hypot(o.x - x, o.z - z) < PL_R * 2.01) || PL_PK.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] * 1.4)) return;
+  b.x = x;
+  b.z = z;
+}
+function poolShoot(pw = POOL.pull) {
+  const T3 = POOL.T;
+  POOL.pull = 0;
+  if (!plMine() || pw < 0.03) return;
+  plFire(T3, POOL.aim, pw, POOL.sx, POOL.sy);
+  POOL.sx = POOL.sy = 0;
+  if (vr.presenting) try {
+    vr.pulse(0.4 + pw * 0.6, 45, "right");
+  } catch {
+  }
+}
+function poolKey(e) {
+  if (!POOL.in || !foot || !foot.pool) return false;
+  if (e.code === "Space") {
+    if (!e.repeat && plMine()) {
+      POOL.chg = true;
+      POOL.pull = 0.02;
+    }
+    return true;
+  }
+  if (e.code === "KeyV" || e.code === "KeyC") {
+    if (!e.repeat) POOL.cam ^= 1;
+    return true;
+  }
+  if (e.code === "Escape" || e.code === "KeyQ") {
+    if (!e.repeat) {
+      if (POOL.chg) {
+        POOL.chg = false;
+        POOL.pull = 0;
+      } else poolLeave();
+    }
+    return true;
+  }
+  return /^(Arrow|Key[WASD])/.test(e.code);
+}
+/* what the white will hit, for the line on the cloth */
+function plRay(B2, a) {
+  const c = B2[0], dx = Math.cos(a), dz = Math.sin(a), mx = PL_HW - PL_R, mz = PL_HD - PL_R;
+  let l = 9, hit = 0;
+  if (dx) l = Math.min(l, ((dx > 0 ? mx : -mx) - c.x) / dx);
+  if (dz) l = Math.min(l, ((dz > 0 ? mz : -mz) - c.z) / dz);
+  for (let i = 1; i < 16; i++) {
+    const b = B2[i];
+    if (b.p) continue;
+    const t2 = (b.x - c.x) * dx + (b.z - c.z) * dz, q = (b.x - c.x) ** 2 + (b.z - c.z) ** 2 - t2 * t2, r = 4 * PL_R * PL_R;
+    if (t2 <= 0 || q >= r) continue;
+    const e = t2 - Math.sqrt(r - q);
+    if (e < l) {
+      l = Math.max(0, e);
+      hit = i;
+    }
+  }
+  return { l, hit, x: c.x + dx * l, z: c.z + dz * l };
+}
+/* the camera: down the cue on your shot, up over the table to watch, or straight down */
+function poolCam(dt) {
+  const T3 = POOL.T, V3 = POOL.V;
+  if (!POOL.in || !T3 || !V3 || vr.presenting) return false;
+  const F3 = V3.F, b = T3.B[0], my = plMine(), tall = camera.aspect < 1;
+  let fov = 62;
+  _clA.set(0, 0, 0);
+  if (POOL.cam) {
+    const tv = Math.tan(35 * Math.PI / 180), h = Math.min(2.62, Math.max(tall ? 1.52 / tv : 0.88 / tv, (tall ? 0.86 : 1.52) / (tv * camera.aspect)));
+    fov = 70;
+    _clA.set(F3.x, F3.y + h, F3.z);
+    _clB.set(F3.x, F3.y, F3.z);
+    const up = plOut({ ...F3, x: 0, z: 0 }, tall ? 1 : 0, tall ? 0 : -1);
+    camera.up.set(up[0], 0, up[1]);
+  } else {
+    const a = T3.ph === "roll" ? POOL.shotA ?? POOL.aim : POOL.aim, c = Math.cos(a), s = Math.sin(a), k = my ? 1 : 0;
+    const back = my ? 1.02 + POOL.pull * 0.12 : 0, bx = my ? b.x * PL_SC - c * back : -c * (1.75 + (tall ? 0.35 : 0)), bz = my ? b.z * PL_SC - s * back : -s * (1.75 + (tall ? 0.35 : 0));
+    let w2 = plOut(F3, bx, bz);
+    _clA.set(w2[0], F3.y + (k ? 0.44 : 1.35), w2[1]);
+    w2 = my ? plOut(F3, b.x * PL_SC + c * 0.55, b.z * PL_SC + s * 0.55) : plOut(F3, c * 0.12, s * 0.12);
+    _clB.set(w2[0], F3.y + (my ? 0.02 : -0.05), w2[1]);
+    camera.up.set(0, 1, 0);
+  }
+  const L = POOL.look || (POOL.look = new THREE76.Vector3());
+  if (!POOL.snap || POOL.snap !== 1 + POOL.cam) {
+    camera.position.copy(_clA);
+    L.copy(_clB);
+    POOL.snap = 1 + POOL.cam;
+  } else {
+    /* quick when you turn, gentle when the view changes */
+    const q = 1 - Math.exp(-dt * (my && T3.t > 0.9 ? 16 : 4.5));
+    camera.position.lerp(_clA, q);
+    L.lerp(_clB, q);
+  }
+  camera.lookAt(L);
+  camera.up.set(0, 1, 0);
+  V3.lamp.visible = !POOL.cam && camera.position.y < F3.y + 1.75;
+  if (camera.fov !== fov || camera.near !== 0.1) {
+    camera.fov = fov;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+  }
+  return true;
+}
+/* in a headset the cue's in your hands: your right hand and the white make the line. Trigger holds it still, then it's your arm */
+function poolVr(dt) {
+  const T3 = POOL.T, V3 = POOL.V, b = T3.B[0];
+  POOL.vrOn = false;
+  if (!vr.presenting || !POOL.in || !foot) return;
+  const hand = (s) => vr.hands.find((x) => x.src && x.src.handedness === s), trig = (h) => !!h && (h.tracked ? (h.pinch || 0) > 0.8 : !!(h.src.gamepad && h.src.gamepad.buttons[0] && h.src.gamepad.buttons[0].value > 0.5));
+  const R5 = hand("right"), L = hand("left");
+  POOL.quitT = vr.hands.filter((x) => x.src && vr.squeezing(x)).length >= 2 ? (POOL.quitT || 0) + dt : 0;
+  if (POOL.quitT > 0.9) return poolLeave();
+  if (!plMine() || !R5 || R5.phone || footWeapon()) {
+    POOL.vs = null;
+    return;
+  }
+  if (T3.hand && L && trig(L) && !L.phone) {
+    vr.palmPos(L, _plA);
+    const q = plIn(V3.F, _plA.x, _plA.z);
+    if (Math.abs(q[0]) < PL_HLR + 0.2 && Math.abs(q[1]) < PL_HSR + 0.2) plHand(T3, q[0] / PL_SC, q[1] / PL_SC);
+  }
+  vr.palmPos(R5, _plA);
+  const [ha, hb] = plIn(V3.F, _plA.x, _plA.z), dx = b.x * PL_SC - ha, dz = b.z * PL_SC - hb, d = Math.hypot(dx, dz), up = _plA.y - V3.F.y;
+  if (!POOL.vs && (d > 1.9 || d < 0.1 || up > 0.75 || up < -0.45)) return;
+  POOL.vrOn = true;
+  const pull = trig(R5);
+  if (!pull) {
+    if (POOL.vs) {
+      POOL.vs = null;
+      POOL.pull = 0;
+    }
+    const a = Math.atan2(dz, dx), e = wrapA2(a - POOL.aim);
+    /* steady hands: small shakes are smoothed right out, a real turn follows at once */
+    POOL.aim += e * Math.min(1, dt * (Math.abs(e) > 0.12 ? 14 : 2 + Math.abs(e) * 90));
+    return;
+  }
+  const c = Math.cos(POOL.aim), s = Math.sin(POOL.aim), u = ha * c + hb * s;
+  if (!POOL.vs) {
+    POOL.vs = { u0: u, u, v: 0, min: u };
+    try {
+      vr.pulse(0.3, 20, "right");
+    } catch {
+    }
+    return;
+  }
+  const S2 = POOL.vs;
+  S2.v += ((u - S2.u) / Math.max(4e-3, dt) - S2.v) * Math.min(1, dt * 45);
+  S2.u = u;
+  S2.min = Math.min(S2.min, u);
+  POOL.pull = Math.max(0, Math.min(1, (S2.u0 - u) / 0.38));
+  if (S2.u0 - S2.min > 0.04 && u >= S2.u0 - 5e-3 && S2.v > 0.12) {
+    POOL.vs = null;
+    poolShoot(Math.max(0.05, Math.min(1, S2.v / 3.4)));
+  }
+}
+/* ---- the buttons ---- */
+function poolUi(show2) {
+  if (!show2 || vr.presenting) {
+    if (POOL.ui) POOL.ui.style.display = POOL.bar.style.display = "none";
+    return;
+  }
+  if (!POOL.ui) {
+    const U3 = POOL.ui = document.createElement("div");
+    U3.style.cssText = "position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));z-index:55;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none";
+    const st = POOL.uiT = document.createElement("div");
+    st.style.cssText = "background:rgba(8,28,18,.88);border:2px solid #d4af6a;border-radius:12px;padding:6px 14px;max-width:min(92vw,520px);font:800 13px/1.35 system-ui;color:#fff;text-align:center";
+    U3.appendChild(st);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;align-items:center;pointer-events:auto";
+    const mk = (t2, bg, fn) => {
+      const q = document.createElement("button");
+      q.textContent = t2;
+      q.style.cssText = `width:46px;height:46px;padding:0;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:${bg};color:#fff;font:900 20px system-ui`;
+      q.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fn();
+      });
+      row.appendChild(q);
+      return q;
+    };
+    mk("👁️", "rgba(20,60,40,.9)", () => POOL.cam ^= 1);
+    /* the white ball: put your finger where the tip should hit it */
+    const sp2 = POOL.uiS = document.createElement("div");
+    sp2.style.cssText = "position:relative;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e9e4d6 60%,#b9b3a2);box-shadow:0 2px 10px rgba(0,0,0,.5);touch-action:none";
+    const dot = POOL.uiD = document.createElement("div");
+    dot.style.cssText = "position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#c62828;pointer-events:none";
+    sp2.appendChild(dot);
+    const spin = (e) => {
+      const r = sp2.getBoundingClientRect();
+      let x = (e.clientX - r.left - r.width / 2) / (r.width * 0.42), y = -(e.clientY - r.top - r.height / 2) / (r.height * 0.42);
+      const l = Math.hypot(x, y);
+      if (l > 1) x /= l, y /= l;
+      if (l < 0.2) x = y = 0;
+      POOL.sy = x;
+      POOL.sx = y;
+    };
+    plGrab(sp2, spin, spin, () => 0);
+    row.appendChild(sp2);
+    mk("✕", "rgba(90,20,24,.9)", () => poolLeave());
+    U3.appendChild(row);
+    document.body.appendChild(U3);
+    /* the cue: pull it down, let go */
+    const B2 = POOL.bar = document.createElement("div");
+    B2.style.cssText = "position:fixed;z-index:56;width:58px;border-radius:18px;background:rgba(8,28,18,.78);border:2px solid #d4af6a;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:grab";
+    const fl = POOL.barF = document.createElement("div");
+    fl.style.cssText = "position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(180deg,#3ddc84,#ffd23f 55%,#ff4b3a);opacity:.75";
+    const q = POOL.barQ = document.createElement("div");
+    q.style.cssText = "position:absolute;left:50%;top:8px;width:12px;height:100%;margin-left:-6px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#3b6fb5 0 6px,#f4f1e6 6px 16px,#d9b878 16px 60%,#5c1f1f 60%)";
+    const tx2 = document.createElement("div");
+    tx2.textContent = "PULL";
+    tx2.style.cssText = "position:absolute;left:0;right:0;bottom:6px;text-align:center;font:900 11px system-ui;color:#fff;text-shadow:0 1px 3px #000";
+    B2.append(fl, q, tx2);
+    let y0 = 0;
+    plGrab(B2, (e) => {
+      y0 = e.clientY;
+      POOL.slide = !!plMine();
+    }, (e) => {
+      if (POOL.slide) POOL.pull = Math.max(0, Math.min(1, (e.clientY - y0) / (B2.clientHeight * 0.72)));
+    }, (ok) => {
+      if (POOL.slide) {
+        POOL.slide = false;
+        if (ok) poolShoot();
+        else POOL.pull = 0;
+      }
+    });
+    document.body.appendChild(B2);
+  }
+  POOL.ui.style.display = "flex";
+  POOL.bar.style.display = "block";
+}
+function plGrab(el2, down, move2, up) {
+  let id = null;
+  el2.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    id = e.pointerId;
+    try {
+      el2.setPointerCapture(id);
+    } catch {
+    }
+    down(e);
+  });
+  el2.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== id) return;
+    e.stopPropagation();
+    move2(e);
+  });
+  for (const [k, ok] of [["pointerup", true], ["pointercancel", false]]) el2.addEventListener(k, (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    up(ok);
+  });
+  el2.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+function plLine(T3) {
+  const me = plSeat(), nm = (i) => i === me ? "YOU" : T3.seats[i].n.toUpperCase(), g = (i) => T3.g[i] == null ? "" : plCount(T3, i) ? ` · ${plCount(T3, i)} ${T3.g[i] ? "STRIPES" : "SOLIDS"}` : " · ON THE 8";
+  if (T3.sayT > 0 && T3.say) return T3.say;
+  if (T3.ph === "over") return "RACKING UP THE NEXT ONE…";
+  const o = 1 - me, w2 = me >= 0 ? `YOU${g(me)}  —  ${nm(o)}${g(o)}` : `${nm(0)}${g(0)}  —  ${nm(1)}${g(1)}`;
+  return `${w2}${T3.ph !== "aim" ? "" : T3.turn === me ? T3.hand ? " · YOUR SHOT, PLACE THE WHITE" : T3.brk ? " · YOUR BREAK" : " · YOUR SHOT" : ` · ${nm(T3.turn)} TO SHOOT`}`;
+}
+/* ---- the two locals ---- */
+function plLocals(p, T3, V3, dt) {
+  const L = p.airport.life, y = p.airport.y + 0.07, F3 = V3.F;
+  if (!L) return;
+  for (let i = 0; i < 2; i++) {
+    let n = V3.np[i];
+    if (n && !L.ppl.includes(n)) {
+      /* knocked out cold: someone else turns up in a while */
+      V3.np[i] = n = null;
+      V3.npT[i] = 12;
+    }
+    const seat = T3.seats.findIndex((s) => !s.id && s.npc === i), idle = [i ? PL_HLR + 0.55 : -PL_HLR - 0.55, (i ? 1 : -1) * (PL_HSR + (seat < 0 ? 0.75 : 0.35))];
+    if (!n) {
+      if ((V3.npT[i] -= dt) > 0) continue;
+      const sd = nameHash(T3.k + "pool" + i) % 1e9 | 0, o = ownerSprite(sd);
+      if (!o) continue;
+      const [x, z] = plOut(F3, idle[0], idle[1]);
+      n = V3.np[i] = { nid: -(900 + i), seed: sd, sp: o.sp, T: o.T, staff: true, pool: true, face: 0, x, z, path: [] };
+      o.sp.position.set(x, y, z);
+      if (o.sp.userData.pu) o.sp.userData.pu.first = true;
+      L.ppl.push(n);
+    }
+    const pu = n.sp.userData.pu;
+    n.ready = false;
+    if (pu) pu.cue = null;
+    if (n.fight || n.stun > 0) continue;
+    const up = seat >= 0 && seat === T3.turn && T3.ph !== "over", a = T3.ph === "roll" ? POOL.shotA ?? 0 : T3.plan ? T3.plan.a : T3.ra ? T3.ra.a : null, sh = up && a != null, at = sh ? T3.ph === "roll" ? V3.at || idle : V3.at = plStand(T3.B[0], a) : idle;
+    const me = plIn(F3, n.x, n.z), q = plWalk(me, at), dx = q[0] - me[0], dz = q[1] - me[1], l = Math.hypot(dx, dz), far = Math.hypot(at[0] - me[0], at[1] - me[1]);
+    if (l > 0.03) {
+      const st = Math.min(l, 1.7 * dt), w2 = plOut(F3, me[0] + dx / l * st, me[1] + dz / l * st);
+      n.x = w2[0];
+      n.z = w2[1];
+    }
+    n.sp.position.set(n.x, y, n.z);
+    n.ready = far < 0.05;
+    if (!pu) continue;
+    const c = T3.B[0], yw = sh ? plYaw(F3, a) : Math.atan2(F3.x + (c.p ? 0 : c.x * PL_SC * F3.c + c.z * PL_SC * F3.s) - n.x, F3.z + (c.p ? 0 : -c.x * PL_SC * F3.s + c.z * PL_SC * F3.c) - n.z);
+    pu.face = far > 0.12 ? null : yw;
+    n.lean = (n.lean || 0) + ((sh && far < 0.12 ? 1 : 0) - (n.lean || 0)) * Math.min(1, dt * 4);
+    if (seat >= 0) {
+      if (n.lean > 0.05 && sh) pu.cue = { k: n.lean, grip: V3.grip, bridge: V3.brid };
+      else pu.cue = { up: true };
+      n.cueUp = n.lean < 0.05 || !sh;
+    }
+  }
+}
+/* the friend whose shot it is leans over it too */
+function poolPose(id, d) {
+  const T3 = POOL.T, V3 = POOL.V;
+  if (!T3 || !V3 || T3.seats[T3.turn].id !== id || !(T3.ph === "aim" && T3.ra || T3.ph === "roll" && T3.t < 1)) return;
+  plPose(d, { k: 1, grip: V3.grip, bridge: V3.brid });
+}
+/* ---- every frame ---- */
+function poolGone() {
+  const V3 = POOL.V;
+  if (POOL.T) {
+    const T3 = POOL.T, me = POOL.me;
+    poolOut();
+    if (T3.boss === me && net.active) {
+      plLeave(T3, me);
+      plTell();
+    }
+  }
+  if (V3) {
+    scene.remove(V3.g);
+    const s = /* @__PURE__ */ new Set();
+    V3.g.traverse((m) => m.geometry && s.add(m.geometry));
+    for (const q of s) q.dispose();
+  }
+  POOL.T = POOL.V = null;
+}
+function poolStep(dt) {
+  const p = airOf(), at = p && p.airport.pool && mode === "world" ? p : null;
+  if (POOL.T && POOL.T.p !== at) poolGone();
+  if (!at) return;
+  if (!POOL.T) {
+    POOL.me = net.active ? net.myId : "me";
+    const T4 = POOL.T = plNew(p.key, true);
+    Object.assign(T4, { p, boss: null, ask: 2.5, sayT: 0, ra: null, plan: null });
+    const V4 = POOL.V = plModel();
+    Object.assign(V4, { F: plFrame(p), np: [null, null], npT: [0, 0], grip: new THREE76.Vector3(), brid: new THREE76.Vector3(), back: 0 });
+    V4.g.position.set(V4.F.x, V4.F.y, V4.F.z);
+    V4.g.rotation.y = V4.F.th;
+    scene.add(V4.g);
+    plSend({ t: "hi" });
+  }
+  const T3 = POOL.T, V3 = POOL.V, F3 = V3.F, id = net.active ? net.myId : "me";
+  /* going online or offline halfway: it's still you */
+  if (id && id !== POOL.me) {
+    for (const s of [...T3.seats, ...T3.q]) if (s.id === POOL.me) s.id = id;
+    if (T3.boss === POOL.me) T3.boss = id;
+    POOL.me = id;
+  }
+  const mates = plMates(p), me = POOL.me;
+  if (!T3.boss) {
+    if (!mates.length || (T3.ask -= dt) <= 0) T3.boss = me;
+  } else if (T3.boss !== me && !mates.includes(T3.boss) && (T3.lost = (T3.lost || 0) + dt) > 2.5) {
+    T3.boss = [me, ...mates].sort()[0];
+    T3.lost = 0;
+  } else if (T3.boss === me || mates.includes(T3.boss)) T3.lost = 0;
+  const boss = T3.boss === me;
+  T3.t += dt;
+  T3.sayT -= dt;
+  /* ---- the game ---- */
+  if (T3.ph === "roll") {
+    POOL.acc = Math.min(0.2, POOL.acc + dt);
+    let go = true;
+    while (go && POOL.acc >= 1 / 60) {
+      POOL.acc -= 1 / 60;
+      go = plStep(T3.B, T3.K, plSnd);
+    }
+    if (!go) {
+      const who = T3.turn;
+      T3.say = plJudge(T3);
+      T3.sayT = T3.say ? 4 : 0;
+      for (const b of T3.B) {
+        b.x = +b.x.toFixed(4);
+        b.z = +b.z.toFixed(4);
+      }
+      T3.n++;
+      if (T3.ph === "over" && plSeat() >= 0) {
+        const won = T3.win === plSeat(), vs = T3.seats[1 - plSeat()];
+        if (won && !vs.id) W2.score += 20;
+        hudMsg(won ? `🏆 YOU WIN${vs.id ? "" : " $20"}!` : `🎱 ${vs.n.toUpperCase()} WINS`, 3200);
+        try {
+          won ? Audio2.chime(6) : Audio2.click();
+        } catch {
+        }
+      }
+      const nx = T3.next;
+      T3.next = null;
+      if (boss) plTell();
+      else if (nx) plTake(T3, nx, false);
+      if (who !== T3.turn && plMine() && vr.presenting) hudMsg("🎱 YOUR SHOT", 1600);
+    }
+  } else if (boss) {
+    for (const s of [...T3.seats, ...T3.q]) if (s.id && s.id !== me) {
+      const t2 = mates.includes(s.id) ? 0 : (POOL.abs.get(s.id) || 0) + dt;
+      POOL.abs.set(s.id, t2);
+      if (t2 > 4) {
+        POOL.abs.delete(s.id);
+        plLeave(T3, s.id);
+        plTell();
+        break;
+      }
+    }
+    const s = T3.seats[T3.turn], n = s.id ? null : V3.np[s.npc], hurry = T3.q.length || T3.seats.some((q) => q.id);
+    if (T3.ph === "over") {
+      if (T3.t > 5) {
+        plNext(T3);
+        T3.sayT = 4;
+        plTell();
+      }
+    } else if (!s.id) {
+      if (!T3.plan && T3.t > (hurry ? 0.35 : 1.2)) {
+        T3.plan = plPick(T3, s.sk || 0.022);
+        if (T3.hand && T3.plan.at) Object.assign(T3.B[0], { x: T3.plan.at[0], z: T3.plan.at[1] });
+        T3.pt = 0;
+        plSend({ t: "aim", n: T3.n, a: +T3.plan.a.toFixed(4), p: 0, ...T3.hand ? { c: [+T3.B[0].x.toFixed(4), +T3.B[0].z.toFixed(4)] } : {} });
+      }
+      if (T3.plan && (n && n.ready || T3.t > 14 && n) && (T3.pt += dt) > (hurry ? 1.1 : 1.9)) plFire(T3, T3.plan.a, T3.plan.pw, T3.plan.sx, T3.plan.sy);
+    }
+    if ((POOL.stT -= dt) <= 0) {
+      POOL.stT = 4;
+      if (mates.length) plTell();
+    }
+  }
+  /* ---- you ---- */
+  const seat = plSeat();
+  if (seat < 0) {
+    if (POOL.in) poolOut();
+    T3.told = 0;
+  } else if (!POOL.in && T3.told !== T3.game) {
+    /* your game: the cue's in your hands if you're about, a shout if you've wandered off */
+    T3.told = T3.game;
+    if (foot && !W2.sitP && Math.hypot(foot.x - F3.x, foot.z - F3.z) < 4.5) poolEnter();
+    else hudMsg("🎱 YOU'RE UP! GET OVER TO THE POOL TABLE", 4e3);
+  }
+  /* wandered off and left them waiting: a local takes over */
+  T3.away = seat >= 0 && !POOL.in ? (T3.away || 0) + dt : 0;
+  if (T3.away > 40) poolLeave();
+  if (POOL.in && (!foot || foot.room !== p || foot.down > 0)) poolLeave(true);
+  if (plMine() && POOL.aimN !== T3.n) {
+    /* start off looking at something you can hit */
+    POOL.aimN = T3.n;
+    POOL.pull = 0;
+    const q = plPick({ ...T3, brk: false, hand: false }, 0);
+    POOL.aim = T3.brk ? 0 : q.a + 0.05;
+    POOL.yw = plYaw(F3, POOL.aim);
+    if (foot && foot.pool) footCam.yaw = POOL.yw;
+  }
+  if (POOL.in) {
+    if (vr.presenting) poolVr(dt);
+    else {
+      if (foot) foot.pool = true;
+      if (myWalker) myWalker.d.g.visible = false;
+    }
+    if (plMine() && (POOL.aimT -= dt) <= 0 && mates.length) {
+      const j = { t: "aim", n: T3.n, a: +POOL.aim.toFixed(3), p: +POOL.pull.toFixed(2), ...T3.hand ? { c: [+T3.B[0].x.toFixed(3), +T3.B[0].z.toFixed(3)] } : {} }, sg = JSON.stringify(j);
+      if (sg !== POOL.aimS) {
+        POOL.aimS = sg;
+        POOL.aimT = 0.22;
+        plSend(j);
+      }
+    }
+  }
+  plShow(T3, V3, dt);
+  plLocals(p, T3, V3, dt);
+  /* ---- the words ---- */
+  if (POOL.in && !vr.presenting) {
+    poolUi(true);
+    const my = plMine(), s = plLine(T3), B2 = POOL.bar, fb = document.querySelector(".fbtns"), r = fb && fb.offsetParent !== null && matchMedia("(pointer:coarse)").matches ? fb.getBoundingClientRect() : null;
+    if (POOL.uiT.textContent !== s) POOL.uiT.textContent = s;
+    const up = r && r.width ? innerHeight - r.top + 10 : 24, side = innerHeight - up < 260, h = Math.min(220, side ? innerHeight * 0.56 : innerHeight - up - 70), key2 = [side, up | 0, h | 0, innerWidth].join();
+    if (POOL.barK !== key2) {
+      POOL.barK = key2;
+      B2.style.height = h + "px";
+      B2.style.right = (side && r ? innerWidth - r.left + 12 : 14) + "px";
+      B2.style.bottom = (side ? 16 : up) + "px";
+    }
+    B2.style.opacity = my ? 1 : 0.35;
+    POOL.barF.style.height = POOL.pull * 100 + "%";
+    POOL.barQ.style.transform = `translateY(${POOL.pull * 60}%)`;
+    POOL.uiD.style.transform = `translate(${POOL.sy * 24}px,${-POOL.sx * 24}px)`;
+  } else if (vr.presenting && POOL.in) {
+    vrMsg.text = plLine(T3).replace(/ {2}— {2}/, " v ").slice(0, 60);
+    vrMsg.until = performance.now() + 300;
+  }
+  const h = poolHere() ? T3.q.some((q) => q.id === me) ? "q" : "h" : "";
+  if (h !== POOL.was) {
+    if (h === "h" && !POOL.was) hudMsg(`🎱 ${T3.seats[0].n.toUpperCase()} vs ${T3.seats[1].n.toUpperCase()} · ${vr.presenting ? "POINT AT THE TABLE" : matchMedia("(pointer:coarse)").matches ? "TAP 🎱" : "B"} TO PLAY NEXT`, 2800);
+    POOL.was = h;
+  }
+}
+function plShow(T3, V3, dt) {
+  const B2 = T3.B, F3 = V3.F;
+  for (let i = 0; i < 16; i++) {
+    const b = B2[i], m = V3.balls[i];
+    m.visible = !b.p;
+    if (b.p) continue;
+    m.position.set(b.x, b.y, b.z);
+    const w2 = Math.sqrt(b.wx * b.wx + b.wy * b.wy + b.wz * b.wz);
+    if (w2 > 0.05 && T3.ph === "roll") m.quaternion.premultiply(_plQ.setFromAxisAngle(_plA.set(b.wx / w2, b.wy / w2, b.wz / w2), w2 * dt)).normalize();
+  }
+  /* the shooter's cue */
+  const my = plMine(), seat = T3.seats[T3.turn], n = seat.id ? null : V3.np[seat.npc], aim = my ? POOL.aim : T3.plan ? T3.plan.a : T3.ra ? T3.ra.a : null, b = B2[0];
+  let back = my ? POOL.pull * 0.34 : T3.ra ? T3.ra.p * 0.34 : 0;
+  if (T3.ph === "aim" && !seat.id && T3.plan) {
+    /* a few practice strokes, then the real one */
+    const q = T3.pt || 0;
+    back = n && n.ready ? 0.05 + 0.05 * Math.sin(q * 7) + Math.min(1, q) * 0.06 : 0.1;
+  }
+  const thru = T3.ph === "roll" && T3.t < 0.55, on = T3.ph === "aim" && aim != null && !b.p && (seat.id || n && n.lean > 0.3) || thru;
+  if (T3.ph === "aim" && on) V3.tip = [b.x, b.z, V3.la = aim];
+  const c0 = V3.cues[T3.turn], c1 = V3.cues[1 - T3.turn];
+  c0.visible = !!(on && V3.tip);
+  c1.visible = false;
+  if (c0.visible) {
+    const [x, z, a] = V3.tip, d = thru ? PL_R - 0.09 + Math.min(1, T3.t * 9) * 0.02 : PL_R + 0.012 + back;
+    /* over the rail, and up a bit more when the white's tight against it */
+    const el2 = Math.min(0.3, 0.05 + Math.max(0, 0.16 - Math.min(PL_HW - Math.abs(x), PL_HD - Math.abs(z))) * 0.9), sg = my ? POOL.sx : 0, sd = my ? POOL.sy : 0, ca = Math.cos(a), sa = Math.sin(a);
+    c0.position.set(x - ca * d - sa * sd * PL_R * 0.55, PL_R + sg * PL_R * 0.55 + Math.sin(el2) * d, z - sa * d + ca * sd * PL_R * 0.55);
+    c0.rotation.set(0, -a, -el2, "YXZ");
+    const hold = (u, v) => {
+      const w2 = plOut(F3, (x - ca * (d + u)) * PL_SC, (z - sa * (d + u)) * PL_SC);
+      v.set(w2[0], F3.y + (PL_R + Math.sin(el2) * (d + u)) * PL_SC, w2[1]);
+    };
+    hold(0.3 - Math.min(0.2, back), V3.brid);
+    hold(0.78, V3.grip);
+  }
+  /* waiting your turn: cue upright in the other one's hand */
+  for (let i = 0; i < 2; i++) {
+    const s = T3.seats[i], q = s.id ? null : V3.np[s.npc], c = V3.cues[i];
+    if (!q || !q.cueUp || i === T3.turn && c.visible || q.fight || q.stun > 0) continue;
+    const yw = q.sp.userData.pu ? q.sp.userData.pu.yaw : 0, [u, w2] = plIn(F3, q.x + Math.sin(yw) * 0.2 - Math.cos(yw) * 0.3, q.z + Math.cos(yw) * 0.2 + Math.sin(yw) * 0.3);
+    c.visible = true;
+    c.position.set(u / PL_SC, (1.34 - PL_TOP) / PL_SC, w2 / PL_SC);
+    c.rotation.set(0, 0, Math.PI / 2);
+  }
+  /* the line on the cloth, only for whoever's shooting */
+  const [l0, l1, l2] = V3.lines, G4 = V3.ghost;
+  l0.visible = l1.visible = l2.visible = G4.visible = false;
+  if (my && !b.p) {
+    const R5 = plRay(B2, POOL.aim), y = 3e-3, put = (m, x, z, a, len, w2) => {
+      m.visible = len > 0.01;
+      m.position.set(x, y, z);
+      m.rotation.y = -a;
+      m.scale.set(Math.max(0.01, len), 1, w2);
+    };
+    put(l0, b.x + Math.cos(POOL.aim) * PL_R, b.z + Math.sin(POOL.aim) * PL_R, POOL.aim, R5.l - PL_R * 2, 4e-3);
+    G4.visible = true;
+    G4.position.set(R5.x, y, R5.z);
+    if (R5.hit) {
+      const o = B2[R5.hit], nx = (o.x - R5.x) / (2 * PL_R), nz = (o.z - R5.z) / (2 * PL_R), cut = Math.cos(POOL.aim) * nx + Math.sin(POOL.aim) * nz, tx2 = Math.cos(POOL.aim) - nx * cut, tz = Math.sin(POOL.aim) - nz * cut;
+      put(l1, o.x + nx * PL_R, o.z + nz * PL_R, Math.atan2(nz, nx), 0.06 + 0.3 * cut, 4e-3);
+      if (Math.hypot(tx2, tz) > 0.08) put(l2, R5.x + tx2 * 0.03, R5.z + tz * 0.03, Math.atan2(tz, tx2), 0.2 * Math.hypot(tx2, tz), 25e-4);
+    }
+    /* red on a ball that isn't yours */
+    const g = T3.g[T3.turn], bad = R5.hit && g != null && (plCount(T3, T3.turn) ? R5.hit === 8 || R5.hit > 8 !== !!g : R5.hit !== 8);
+    POOL.lmat.color.set(bad || g == null && R5.hit === 8 ? "#ff5a4d" : "#ffffff");
+  }
+  /* don't stand in front of the camera */
+  if (POOL.in && !vr.presenting) for (const q of V3.np) if (q && Math.hypot(q.x - camera.position.x, q.z - camera.position.z) < 0.75) q.sp.material.opacity = 0;
+  else if (q) q.sp.material.opacity = 1;
+}
+/* in a headset you point at the table */
+function poolPoint(out, fx, fz) {
+  const T3 = POOL.T, V3 = POOL.V;
+  if (!T3 || !V3 || POOL.in || Math.hypot(V3.F.x - fx, V3.F.z - fz) > 7) return;
+  const q = T3.q.some((s) => s.id === POOL.me);
+  out.push({ x: V3.F.x, y: V3.F.y + 0.1, z: V3.F.z, r: 0.7, label: plSeat() >= 0 ? "🎱 YOUR GAME" : q ? "🎱 $20 TO START NOW" : "🎱 PLAY NEXT", use: () => poolUse() });
 }
 BS("92 main loop");
 var last = performance.now();
@@ -113646,6 +115048,14 @@ function phoneStep(dt) {
     }
   }
   try {
+    poolStep(dt);
+  } catch (e) {
+    if (!W2.poolErr) {
+      W2.poolErr = 1;
+      console.warn("[overpass] pool table", e);
+    }
+  }
+  try {
     golfStep(dt);
   } catch (e) {
     if (!W2.golfErr) {
@@ -115248,7 +116658,7 @@ function rbHands(p, s, dt) {
 /* ---------- first person on foot: the camera sits at your eyes, your own head is hidden, the rest of you (hands, clothes, feet)
    stays. The scenes with a camera of their own (falling over, getting in the car, golf, a flight...) stay third person ---------- */
 function fpOn() {
-  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.claw && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.photo && !W2.showerP && !bongAnim && myDriver.on !== false);
+  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.photo && !W2.showerP && !bongAnim && myDriver.on !== false);
 }
 function fpToggle() {
   S.footFP = !S.footFP;
@@ -118136,6 +119546,7 @@ function vrPointTargets() {
   } catch {
   }
   try {
+    poolPoint(out, fx, fz);
     arcPoint(out, fx, fz);
   } catch {
   }
@@ -118233,7 +119644,7 @@ function vrPointTargets() {
   return out;
 }
 function vrPointStep(dt) {
-  const on = vr.presenting && foot && mode === "world" && !W2.pcLaser && !golf.on && !ARC.on && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
+  const on = vr.presenting && foot && mode === "world" && !W2.pcLaser && !golf.on && !ARC.on && !POOL.vrOn && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
   const h = on ? vr.hands.find((x) => x.src && x.src.handedness === "right") : null;
   let hit = null;
   if (h) {
