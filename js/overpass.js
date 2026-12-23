@@ -38607,15 +38607,62 @@ function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
   }
   return { ...IS ? { seats } : {}, play, walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H3, dx: DX, office: [dkx, dkz + 0.75], officeIn: [odx, oz], back: [bdx, bz + 0.5] };
 }
-function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
+var pip15 = (x, z, P) => {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+};
+/* an outline pushed out (d > 0) or in, corners kept square */
+function polyGrow(P, d) {
+  const n = P.length, ccw = P.reduce((a, q, i) => a + q[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * q[1], 0) > 0 ? 1 : -1, N = P.map((a, i) => {
+    const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / l * ccw, -(b[0] - a[0]) / l * ccw];
+  });
+  return P.map((p, i) => {
+    const a = N[(i + n - 1) % n], b = N[i], k = d / Math.max(0.35, 1 + a[0] * b[0] + a[1] * b[1]);
+    return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k];
+  });
+}
+/* an outline stood up as a solid block from y0 to y1 */
+function polyBlock(acc, M2, P, y0, y1, col3) {
+  const s = new THREE15.Shape(P.map(([x, z]) => new THREE15.Vector2(x, z))), g = new THREE15.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false, steps: 1 });
+  g.rotateX(Math.PI / 2);
+  g.clearGroups && g.clearGroups();
+  push2(acc, "solid", g, col3, M2, 0, y1, 0);
+}
+function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain, shell) {
   const H3 = 7.5, C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6), sw = tw - 1.4;
   if (full) {
+    if (shell) {
+      const P = shell.P, IS = chain === "iseea", n = P.length;
+      polyBlock(acc, M2, P, -shell.down, 0.02, "#8f8b84");
+      polyBlock(acc, M2, P, 0, H3, IS ? "#1f4fa0" : "#ece7dc");
+      polyBlock(acc, M2, polyGrow(P, 0.05), 0, 0.9, IS ? "#173c7d" : "#4a5568");
+      polyBlock(acc, M2, polyGrow(P, 0.4), H3, H3 + 1, NAVY);
+      polyBlock(acc, M2, polyGrow(P, 0.45), H3 + 0.94, H3 + 1.16, ORG);
+      polyBlock(acc, M2, polyGrow(P, -0.3), H3 + 1.1, H3 + 1.2, "#8d8a86");
+      /* plant on the roof, wherever there's roof under it */
+      let k = 0;
+      for (const [a, b] of [[0.2, -9], [-0.1, -16], [0.34, -20], [0, -30], [-0.3, -12]]) if (k < 3 && [[-3, -3], [3, -3], [3, 3], [-3, 3]].every(([u, v]) => pip15(W3 * a + u, D / 2 + b + v, P))) B(acc, "solid", M2, 5 - k, 1.5, 4 - k * 0.6, W3 * a, H3 + 1.9, D / 2 + b, "#9aa0a8"), k++;
+      /* its name on the other long walls */
+      const E = P.map((a2, q) => {
+        const b2 = P[(q + 1) % n];
+        return { l: Math.hypot(b2[0] - a2[0], b2[1] - a2[1]), a2, b2 };
+      }).filter((e) => e.l > 15).sort((a2, b2) => b2.l - a2.l), ccw = P.reduce((s, q, m) => s + q[0] * P[(m + 1) % n][1] - P[(m + 1) % n][0] * q[1], 0) > 0 ? 1 : -1;
+      let sg = 0;
+      for (const { l, a2, b2 } of E) {
+        const nx = (b2[1] - a2[1]) / l * ccw, nz = -(b2[0] - a2[0]) / l * ccw, mx = (a2[0] + b2[0]) / 2, mz = (a2[1] + b2[1]) / 2, w4 = Math.min(l * 0.5, 14);
+        if (nz > 0.9 && Math.abs(mz - D / 2) < 1 || sg++ > 2) continue;
+        PL(acc, C2.sign, M2, w4, w4 / 4, mx + nx * 0.12, H3 - 2, mz + nz * 0.12, Math.atan2(nx, nz));
+      }
+    } else {
     B(acc, "solid", M2, W3, H3, D, 0, H3 / 2, 0, chain === "iseea" ? "#1f4fa0" : "#ece7dc");
     B(acc, "solid", M2, W3 + 0.1, 0.9, D + 0.1, 0, 0.45, 0, chain === "iseea" ? "#173c7d" : "#4a5568");
     B(acc, "solid", M2, W3 + 0.8, 1, D + 0.8, 0, H3 + 0.5, 0, NAVY);
     B(acc, "solid", M2, W3 + 0.9, 0.22, D + 0.9, 0, H3 + 1.05, 0, ORG);
     B(acc, "solid", M2, W3 - 0.6, 0.3, D - 0.6, 0, H3 + 0.95, 0, "#8d8a86");
     for (const [a, b, c] of [[0.25, 0.2, 5], [-0.05, -0.15, 4], [0.38, -0.2, 3.4]]) B(acc, "solid", M2, c, 1.5, c * 0.8, W3 * a, H3 + 1.9, D * b, "#9aa0a8");
+    }
     B(acc, "solid", M2, W3 * 0.5, 2.6, 0.12, W3 * 0.18, 2.3, D / 2 + 0.04, "#1c2733");
     for (let k = -4; k <= 4; k++) B(acc, "solid", M2, 0.14, 2.7, 0.16, W3 * 0.18 + k * W3 * 0.055, 2.3, D / 2 + 0.06, "#d9d6d0");
     B(acc, "solid", M2, W3 * 0.58, 0.25, 2.6, W3 * 0.18, 4.2, D / 2 + 1.3, ORG);
@@ -38625,8 +38672,8 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
     B(acc, "solid", M2, 0.14, 3.4, 0.18, tx2, 1.9, D / 2 + 3.5, "#d9d6d0");
     B(acc, "glow", M2, tw - 2.2, 0.3, 0.1, tx2, 3.8, D / 2 + 3.5, "#fff1c9");
     PL(acc, C2.sign, M2, sw, sw / 4, tx2, H3 + 1.2, D / 2 + 3.43);
-    PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, -W3 / 2 - 0.45, H3 - 0.8, D * 0.2, -Math.PI / 2);
-    PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, W3 / 2 + 0.45, H3 - 0.8, D * 0.2, Math.PI / 2);
+    if (!shell) PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, -W3 / 2 - 0.45, H3 - 0.8, D * 0.2, -Math.PI / 2);
+    if (!shell) PL(acc, C2.sign, M2, Math.min(D * 0.5, 14), Math.min(D * 0.5, 14) / 4, W3 / 2 + 0.45, H3 - 0.8, D * 0.2, Math.PI / 2);
     for (const k of [0, 1]) {
       const x = tx2 + tw / 2 + 2.2 + k * 2.4;
       for (let i = 0; i < 4; i++) B(acc, "solid", M2, 0.9, 0.9, 1.3, x, 0.55 + i * 0.02, D / 2 + 2.6 + i * 0.5, "#aab2bd");
@@ -38645,10 +38692,10 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
 }
 /* where the next shop's tall sign goes, in the shop's own frame (undefined = the usual corner, null = no room for one) */
 var POLE_AT;
-function brandBuilding(acc, M2, kind, W3, D, full, roofY, chain) {
+function brandBuilding(acc, M2, kind, W3, D, full, roofY, chain, shell) {
   if (kind === "repair") return repairShop(acc, M2, W3, D, full, roofY);
   if (kind === "blicks") return blicksStore(acc, M2, W3, D);
-  return kind === "store32" ? supermarket(acc, M2, W3, D, full, roofY, chain) : restaurant(acc, M2, kind, W3, D, full, roofY);
+  return kind === "store32" ? supermarket(acc, M2, W3, D, full, roofY, chain, shell) : restaurant(acc, M2, kind, W3, D, full, roofY);
 }
 /* ---------- gas station brands: the real chain's colours, a made-up name ---------- */
 var FUEL_BRANDS = [
@@ -51920,6 +51967,7 @@ var World = class {
     this.tunWays = /* @__PURE__ */ new Map();
     this.tunNodes = /* @__PURE__ */ new Map();
     this.openPts = /* @__PURE__ */ new Map();
+    this.bedPts = /* @__PURE__ */ new Map();
     this.cuts = [];
     this._tunPrune = [];
     this.lv = new Levels();
@@ -52070,8 +52118,34 @@ var World = class {
       const n = Math.sin(x * 0.031 + Math.sin(z * 0.017) * 2) * 0.5 + Math.sin(z * 0.023 - x * 0.011) * 0.5;
       v = Math.min(46, near + far) * (1 + n * 0.12 * Math.min(1, d / 30));
     }
+    if (v > 1.2 && this.bedNear(x, z)) v = 1.2;
     sc2.set(k, v);
     return v;
+  }
+  // over a tunnel? The riverbed stays above its roof there
+  bedNear(x, z) {
+    const l = this.bedPts.get(Math.floor(x / 32) + "," + Math.floor(z / 32));
+    if (l) for (const q of l) if (Math.abs(q[0] - x) < q[2] && Math.abs(q[1] - z) < q[2]) return true;
+    return false;
+  }
+  tunBed(T3, own2) {
+    if (T3.bed) return;
+    T3.bed = 1;
+    const P = T3.plan, r = T3.w / 2 + GS * 1.5, tiles = /* @__PURE__ */ new Set();
+    for (let i = 0; i < T3.dp.length; i += 2) {
+      if (T3.cum[i] < P.sA - 8 || T3.cum[i] > P.sB + 8) continue;
+      const [x, z] = T3.dp[i], q = [x, z, r + 4];
+      for (let a = Math.floor((x - q[2]) / 32); a <= Math.floor((x + q[2]) / 32); a++) for (let b = Math.floor((z - q[2]) / 32); b <= Math.floor((z + q[2]) / 32); b++) {
+        const k = a + "," + b;
+        (this.bedPts.get(k) || this.bedPts.set(k, []).get(k)).push(q);
+      }
+      if (this.water.inside(x, z)) tiles.add(Math.floor(x / TILE) + "," + Math.floor(z / TILE));
+    }
+    if (this.sinkCache) this.sinkCache.clear();
+    for (const k of tiles) if (k !== own2) {
+      const t2 = this.tiles.get(k);
+      if (t2 && t2.state === "ready") (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(k);
+    }
   }
   // total water depth (surface to seabed) at a point, metres (0 on land)
   waterDepth(x, z) {
@@ -52380,6 +52454,7 @@ var World = class {
     this.tunWays.clear();
     this.tunNodes.clear();
     this.openPts.clear();
+    this.bedPts.clear();
     this.cuts = [];
     this._tunPrune = [];
     this.trackLines.clear();
@@ -55680,7 +55755,7 @@ var World = class {
       const p = { ...p0, x, z };
       let bw = null;
       if (p.wayId != null && p.building) bw = ways.find((w2) => w2.id === p.wayId);
-      else if (p.wayId == null) {
+      else if (p.wayId == null || p.kind === "store32") {
         for (const w2 of ways) {
           if (!w2.tags.building || w2.geom.length < 4) continue;
           let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
@@ -55708,7 +55783,7 @@ var World = class {
         } else if (p.kind === "bank" && area > cap2) {
           bw = null;
           p.inMall = true;
-        } else if (p.wayId == null && area > cap2) {
+        } else if ((p.wayId == null || !p.building && p.kind === "store32") && (area > cap2 || p.kind === "store32" && bw.tags.shop === "mall")) {
           if (p.kind === "fuel") bw = null;
           else if (p.kind === "blicks" || p.kind === "kclennys" || p.kind === "wic" || p.kind === "bq" || p.kind === "lfc" || (p.kind === "subclose" || p.kind === "sundollar") || p.kind === "pizza" || p.kind === "store32") {
             p.mallLevels = +(bw.tags["building:levels"] || 1);
@@ -56824,15 +56899,50 @@ var World = class {
       if (p.kind === "blicks") return this.placeBlicks(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (p.kind === "bank") return this.placeBank(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       if (p.kind === "kclennys") return this.placeKcl(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
+      /* a supermarket or an ISEEA: its door goes in one of the building's real walls, the best one you can walk (and see) up to */
+      let shell = null, P1 = P, far1 = 0;
+      const box0 = [cx, cz, yaw, Wd, D];
+      if (p.kind === "store32") {
+        if (!p.decorOnly) P1 = this.fitOffRoad(P) || P;
+        const out1 = p.decorOnly ? 0 : 3.4, L1 = this.wallFronts(P1, 26, p), rank = L1.map((c, i) => [c, i * 6 - Math.min(c[2], 60) * 0.6]).sort((a, b) => a[1] - b[1]).map((q) => q[0]).filter((c) => c[2] >= 14), at1 = (c) => {
+          const y1 = Math.atan2(c[0][0], c[0][1]), dx1 = store32Door(c[2], c[1], !p.decorOnly)[0];
+          return [...toW(c[3], c[4], y1, dx1, c[1] / 2 + out1), y1];
+        }, can1 = (c) => this.doorOpen(...at1(c), ownB, 1.2), c1 = rank.find((c) => can1(c) && !this.onRoad(at1(c)[0], at1(c)[1], 0.3)) || rank.find(can1) || rank[0] || L1.sort((a, b) => b[2] - a[2])[0];
+        if (c1) {
+          [fn, D, Wd, cx, cz] = c1;
+          yaw = Math.atan2(fn[0], fn[1]);
+          for (const [x, z] of P1) far1 = Math.max(far1, Math.hypot(x - cx, z - cz));
+          if (!p.decorOnly) {
+            const c = Math.cos(yaw), s = Math.sin(yaw);
+            shell = { P: P1.map(([x, z]) => [(x - cx) * c - (z - cz) * s, (x - cx) * s + (z - cz) * c]), down: 1 };
+          }
+        }
+      }
       if (FOOD.has(p.kind)) {
-        const base = baseAt(P, true) - 0.3, roofY = Math.max(4, (p.levels || 1) * 3.2), cap2 = p.kind === "store32" ? 140 : 60, Wc = Math.min(cap2, Math.max(p.kind === "store32" ? 20 : p.kind === "sundollar" ? 12 : 6, Wd)), Dc = Math.min(cap2, Math.max(p.kind === "store32" ? 16 : p.kind === "sundollar" ? 9.5 : 6, D));
+        let base = baseAt(P, true) - 0.3;
+        if (shell) {
+          /* level with the ground at its door, dug into the hill behind if there is one, with foundations down to the low side */
+          const [d1, z1] = store32Door(Wd, D, true), g1 = this.elev.at(...toW(cx, cz, yaw, d1, z1 + 0.8));
+          if (Number.isFinite(g1)) base = Math.min(base, g1 - 0.12);
+          shell.down = Math.max(1, Math.min(40, base - this.groundUnder(P1).vis + 2.5));
+        }
+        const roofY = Math.max(4, (p.levels || 1) * 3.2), cap2 = p.kind === "store32" ? 400 : 60, Wc = Math.min(cap2, Math.max(shell ? 8 : p.kind === "store32" ? 20 : p.kind === "sundollar" ? 12 : 6, Wd)), Dc = Math.min(cap2, Math.max(p.kind === "store32" ? 16 : p.kind === "sundollar" ? 9.5 : 6, D));
         const shopOnly = (p.kind === "babka" || p.kind === "sundollar") && p.decorOnly;
         if (!p.decorOnly) {
-          const cl = this.claimLocal(cx, cz, yaw, 0, 1.5, Wc, Dc + 3);
-          if (this.claimHit(...cl)) return;
+          const cl = shell ? this.claimLocal(box0[0], box0[1], box0[2], 0, 1.5, box0[3], box0[4] + 3) : this.claimLocal(cx, cz, yaw, 0, 1.5, Wc, Dc + 3);
+          if (this.claimHit(...cl) && !shell) return;
           this.claimAdd(t2.key, ...cl);
+          /* what you see is what you bump into, whatever became of the mapped building's own walls */
+          if (shell) {
+            const bb = bbOf(P1), [d1] = store32Door(Wc, Dc, true), tw = Math.min(Math.max(Wc * 0.26, 8), 16);
+            this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: P1, ...bb, top: base + 8.7, tile: t2.key, wid: p.bwId }, t2);
+            rectCell(cx, cz, yaw, d1, Dc / 2 + 1.7, tw, 3.4);
+          } else if (!/^(wic|pizza|lfc|bq|subclose|sundollar)$/.test(p.kind) && !this.collide((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2, 0.4)) {
+            const bb = bbOf(P);
+            this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: P, ...bb, tile: t2.key, wid: p.bwId }, t2);
+          }
           /* only now that it's really being built here: no bare slab where a shop turned out not to fit */
-          slab && slab();
+          slab && !shell && slab();
         } else if (p.kind === "store32" || p.kind === "repair") {
           const cl = this.claimLocal(cx, cz, yaw, 0, D / 2 + 1.2, Math.min(24, Wd), 5);
           if (this.claimHit(...cl)) return;
@@ -56847,7 +56957,7 @@ var World = class {
         }
         const roofF = roofY + Math.max(0, Math.min(6, base - fBase));
         M2.makeRotationY(yaw).setPosition(cx, fBase, cz);
-        const bk = p.c258 ? "c258" : p.kind, bi = shopOnly ? null : (POLE_AT = this.poleSpot(cx, cz, yaw, Wc, Dc), brandBuilding)(acc, M2, bk, Wc, Dc, !p.decorOnly, roofF, p.chain);
+        const bk = p.c258 ? "c258" : p.kind, bi = shopOnly ? null : (POLE_AT = this.poleSpot(cx, cz, yaw, Wc, Dc), brandBuilding)(acc, M2, bk, Wc, Dc, !p.decorOnly, roofF, p.chain, shell);
         if ((p.kind === "wic" || p.kind === "pizza" || p.kind === "lfc" || p.kind === "bq" || (p.kind === "subclose" || p.kind === "sundollar")) && !p.decorOnly) {
           if (bi && bi.walls) {
             for (const [wx, wz, ww, wd] of bi.walls) rectCell(cx, cz, yaw, wx, wz, ww, wd);
@@ -56871,7 +56981,7 @@ var World = class {
           const [qx, qz] = toW(cx, cz, yaw, ...POLE_AT);
           rectCell(qx, qz, yaw, 0, 0, 0.7, 0.7);
         }
-        r = Math.max(Wd, D) / 2 + 7;
+        r = Math.max(far1, Math.max(Wd, D) / 2) + 7;
       } else {
         const off = p.replace ? 11.75 : D / 2 + 6.5;
         [cx, cz] = [cx + fn[0] * off, cz + fn[1] * off];
@@ -57114,6 +57224,7 @@ var World = class {
         if (p.kind === "babka") gasShop = this.babkaInside(acc, cx, cz, yaw, W3 * 0.32, D / 2, p.c258 ? "c258" : "babka");
         if (big) {
           const [ddx, dfz] = store32Door(W3, D, true);
+          rectCell(cx, cz, yaw, ddx, D / 2 + 1.7, Math.min(Math.max(W3 * 0.26, 8), 16), 3.4);
           gasShop = this.babkaInside(acc, cx, cz, yaw, ddx, dfz, "store32", p.chain);
         }
         if (POLE_AT) rectCell(cx, cz, yaw, ...POLE_AT, 0.7, 0.7);
@@ -58797,6 +58908,7 @@ var World = class {
       if (T3.tile && T3.tile !== t2.key) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(T3.tile);
       if (!this.tunLong(T3)) continue;
       this.tunPlan(T3);
+      this.tunBed(T3, t2.key);
       if (T3.mouth[0] || T3.mouth[1]) this.tunCover(T3, t2.key);
     }
   }
@@ -59104,7 +59216,7 @@ var World = class {
       const toW = (lx, lz) => [a.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), a.z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
       /* the ends of the front stop short of a road running alongside */
       const wing = (sd) => {
-        for (const w3 of [3, 1.5, 0.6]) {
+        for (const w3 of [0.3]) {
           const [x, z] = toW(sd * (hw + WT2 + w3), 0.4);
           if (!this.lv || !this.lv.near(x, z, 6).some((h) => h.R.id !== o.id && !this.lv.isLong(h.R) && h.d < h.R.w / 2 + 0.9)) return w3;
         }
@@ -59200,16 +59312,48 @@ var World = class {
     for (const e of list) {
       const T3 = e.tun, i = e.i, a = T3.dp[i], b = T3.dp[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1;
       let k = ((x - a[0]) * ex + (z - a[1]) * ez) / l2;
-      if (k < 0 && i === 0 || k > 1 && i === T3.dp.length - 2) continue;
+      const lg = T3.sB - T3.sA > 1, jA = lg && T3.sA <= 0, jB = lg && T3.sB >= T3.L;
+      /* where it runs on into the next stretch there's no gap at the bend */
+      if (k < 0 && i === 0 && !jA || k > 1 && i === T3.dp.length - 2 && !jB) continue;
       k = Math.max(0, Math.min(1, k));
       const px = a[0] + ex * k, pz = a[1] + ez * k, l = Math.sqrt(l2), nx = -ez / l, nz = ex / l, d = (x - px) * nx + (z - pz) * nz;
       const dist = Math.hypot(x - px, z - pz);
       if (dist > T3.w / 2 + pad3) continue;
       if (best && dist >= best.dist) continue;
       const s = T3.cum[i] + (T3.cum[i + 1] - T3.cum[i]) * k;
-      best = { dist, tun: T3, s, d, floor: T3.hs[i] + (T3.hs[i + 1] - T3.hs[i]) * k, H: T3.H, w: T3.w, covered: s > T3.sA && s < T3.sB, px, pz, nx, nz };
+      best = { dist, tun: T3, s, d, floor: T3.hs[i] + (T3.hs[i + 1] - T3.hs[i]) * k, H: T3.H, w: T3.w, covered: lg && (s > T3.sA || jA) && (s < T3.sB || jB), px, pz, nx, nz };
     }
     return best;
+  }
+  // Down in a tunnel, the tunnel's own sides are the only walls there are: whatever stands on the ground above (or is drawn where two
+  // tubes, a side road or the next stretch meet) can't get in the way. How much room is there either side at (x, z) for something
+  // rad wide at height y? { room, covered, nx, nz } (nx, nz = back to the middle), or null when it isn't in a tunnel at all
+  tubeAt(x, z, y, rad = 0) {
+    if (y == null || !this.tunnels.length) return null;
+    const list = this.tunCells.get(Math.floor(x / CELL2) + "," + Math.floor(z / CELL2));
+    if (!list) return null;
+    let best = null;
+    for (const e of list) {
+      const T3 = e.tun, i = e.i, n = T3.dp.length, a = T3.dp[i], b = T3.dp[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1;
+      let k = ((x - a[0]) * ex + (z - a[1]) * ez) / l2;
+      const long2 = T3.sB - T3.sA > 1, jA = long2 && T3.sA <= 0, jB = long2 && T3.sB >= T3.L;
+      if (k < 0 && i === 0 && !jA || k > 1 && i === n - 2 && !jB) continue;
+      k = Math.max(0, Math.min(1, k));
+      const l = Math.sqrt(l2), ux = -ez / l, uz = ex / l, dx = x - a[0] - ex * k, dz = z - a[1] - ez * k, sd = dx * ux + dz * uz, d = Math.abs(sd);
+      if (Math.hypot(dx, dz) > T3.w / 2 + 2.5) continue;
+      const s = T3.cum[i] + (T3.cum[i + 1] - T3.cum[i]) * k, fl = T3.hs[i] + (T3.hs[i + 1] - T3.hs[i]) * k, cov = long2 && (s > T3.sA || jA) && (s < T3.sB || jB);
+      if (y < fl - 2.5 || y > (cov ? fl + T3.H - 0.3 : fl + 1.6)) continue;
+      /* out in the cutting, only once it's properly below the street */
+      if (!cov && this.elev.at(a[0] + ex * k, a[1] + ez * k) - fl < 0.5) continue;
+      const room = T3.w / 2 - (T3.kind === "road" ? 0.7 : 0.25) - rad - d;
+      if (!best || room > best.room) best = { room, covered: cov, nx: -Math.sign(sd) * ux, nz: -Math.sign(sd) * uz, half: T3.w / 2, d };
+    }
+    return best;
+  }
+  // underground, under a roof, at (x, y, z)?
+  under(x, z, y) {
+    const q = this.tubeAt(x, z, y);
+    return !!q && q.covered;
   }
   // a camera following something at (rx, ry, rz) down in a tunnel or its cut: keep it in there (between the walls, under the roof)
   tunnelCam(rx, ry, rz, cam) {
@@ -60076,11 +60220,14 @@ var World = class {
   }
   // Solid guard rails. Pass the previous position (px, pz) so fast cars can't tunnel through. Returns { nx, nz, depth } or null.
   railCollide(x, z, rad = 1.3, y = null, px = null, pz = null, tunOnly = false) {
+    const tq = this.tubeAt(x, z, y, rad);
+    /* under the roof only the tube's own sides count, and they only ever push you back to the middle of it */
+    if (tq && tq.covered) return tq.room < 0 ? { nx: tq.nx, nz: tq.nz, depth: -tq.room } : null;
     const list = this.railCells.get(Math.floor(x / CELL2) + "," + Math.floor(z / CELL2));
     if (!list) return null;
     let best = null;
     for (const r of list) {
-      if (tunOnly && !r.tun) continue;
+      if (tunOnly && !r.tun || tq && tq.room >= 0) continue;
       if (y != null && (y > r.y + 0.9 || y < r.y - 2.2)) continue;
       if (r.tun && y != null) {
         const rt = this.roadTop(x, z, y);
@@ -60113,6 +60260,8 @@ var World = class {
   }
   collide(x, z, rad = 1.3, y = null) {
     if (this.mw) return this.mw.collide(x, z, rad, y);
+    const tq = this.tubeAt(x, z, y);
+    if (tq && (tq.covered || tq.d < tq.half - 0.2)) return null;
     const ck = Math.floor(x / CELL2) + "," + Math.floor(z / CELL2);
     for (const list of [this.bldCells.get(ck), this.extraCells.get(ck)]) {
       if (!list) continue;
@@ -80567,7 +80716,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23i";
+var GAME_VER = "2026.12.23j";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -92871,7 +93020,7 @@ function swellAt(x, z) {
 }
 function terrainStep(dt) {
   const p = player, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), rx = fz, rz = -fx, cy2 = p.y || 0;
-  const G4 = waterOK() ? (x, z) => world.inWater(x, z) ? world.heightAt(x, z) - 0.4 + swellAt(x, z) : world.groundY(x, z, cy2) : (x, z) => world.groundY(x, z, cy2);
+  const G4 = waterOK() && !(!world.mw && world.under(p.x, p.z, cy2)) ? (x, z) => world.inWater(x, z) ? world.heightAt(x, z) - 0.4 + swellAt(x, z) : world.groundY(x, z, cy2) : (x, z) => world.groundY(x, z, cy2);
   const hF = G4(p.x + fx * 1.6, p.z + fz * 1.6), hB = G4(p.x - fx * 1.6, p.z - fz * 1.6), hR = G4(p.x + rx * 0.9, p.z + rz * 0.9), hL = G4(p.x - rx * 0.9, p.z - rz * 0.9);
   const ground2 = (hF + hB + hR + hL) / 4, slopeF = (hF - hB) / 3.2, slopeR = (hR - hL) / 1.8;
   if (p.vy == null) p.vy = 0;
@@ -92879,7 +93028,7 @@ function terrainStep(dt) {
     p.vy -= CAR_G * dt;
     p.y = cy2 + p.vy * dt;
     if (p.y <= ground2) {
-      const impact = -p.vy, wet = waterOK() && world.inWater(p.x, p.z);
+      const impact = -p.vy, wet = waterOK() && world.inWater(p.x, p.z) && (world.mw || !world.under(p.x, p.z, ground2));
       p.y = ground2;
       p.air = false;
       p.vy = 0;
@@ -98956,7 +99105,7 @@ function roomStep(dt) {
     if (!(p.kind === "fuel" && p.shop && p.shop.room) && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "sundollar" && p.kind !== "lfc" && p.kind !== "den" && p.kind !== "airport" && p.kind !== "mall" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
     if (p.kind === "den" && (denState[p.key] || {}).boom) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
-    if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" || p.kind === "airport" || p.kind === "mall" ? 1.6 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < 2) {
+    if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" || p.kind === "airport" || p.kind === "mall" || p.kind === "store32" ? 1.6 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < (p.kind === "store32" ? 3 : 2)) {
       if (p.kind === "store32" && !s32IsOpen() && !s32Unlocked.has(p.key)) {
         portalCd = 1.5;
         hudMsg(`🔒 ${s32Name(p).toUpperCase()} IS CLOSED · OPENS AT ${S32_OPEN} AM · ${matchMedia("(pointer:coarse)").matches ? "🔓" : "B"} TO PICK THE LOCK`, 2200);
@@ -115975,7 +116124,8 @@ function frame(now) {
           }
         }
         const loaded = tileReadyAt(player.x, player.z);
-        const wet = waterOK() && loaded && !player.fly && world.inWater(player.x, player.z);
+        const dryT = loaded && !player.fly && !world.mw && world.under(player.x, player.z, player.y || 0);
+        const wet = waterOK() && loaded && !player.fly && !dryT && world.inWater(player.x, player.z);
         W2.onWater = wet;
         if (W2.dive && (!subOn() || !world.water.inside(player.x, player.z))) endDive(true);
         player.offroad = loaded && world.roadCells.size > 0 && !wet && !world.onRoad(player.x, player.z, 1.4) && !world.onLot(player.x, player.z) && !(world.tunnelAt && (() => {
@@ -116090,7 +116240,7 @@ function frame(now) {
           if (flyOn() && !wingsTucked() && pitchInput() > 0.3 && player.speed > takeoffSpeed()) takeOff();
         }
         if (!player.fly) {
-          const bc = boats.collide(player.x, player.z, 1.5, player.y || 0);
+          const bc = dryT ? null : boats.collide(player.x, player.z, 1.5, player.y || 0);
           if (bc) {
             player.x += bc.nx * bc.depth;
             player.z += bc.nz * bc.depth;
@@ -116120,7 +116270,7 @@ function frame(now) {
         W2.dist += Math.abs(player.speed) * dt;
         W2.safeT -= dt;
         if (player.fly) {
-        } else if (loaded && !waterOK() && world.inWater(player.x, player.z) && world.inWater(player.x - Math.sin(player.yaw) * 1.8 * Math.sign(player.speed || 1), player.z - Math.cos(player.yaw) * 1.8 * Math.sign(player.speed || 1))) startSink();
+        } else if (loaded && !dryT && !waterOK() && world.inWater(player.x, player.z) && world.inWater(player.x - Math.sin(player.yaw) * 1.8 * Math.sign(player.speed || 1), player.z - Math.cos(player.yaw) * 1.8 * Math.sign(player.speed || 1))) startSink();
         else if (W2.safeT <= 0 && loaded && world.onRoad(player.x, player.z, 0) && !world.water.inside(player.x, player.z)) {
           W2.safeT = 0.4;
           W2.safe = { x: player.x, z: player.z, yaw: Math.abs(player.speed) > 1 && player.speed < 0 ? player.yaw + Math.PI : player.yaw };
@@ -124844,7 +124994,7 @@ var AIR_S = 28;
 /* water you're actually in (not under a bridge you're standing on, not a jetty) */
 function footWet(x, z, y) {
   try {
-    if (world.mw || !world.water.inside(x, z) || world.frozen) return false;
+    if (world.mw || !world.water.inside(x, z) || world.frozen || world.under(x, z, y)) return false;
     if (dockAt(x, z) != null) return false;
     if (garage && garage.floorAt && garage.floorAt(x, z, y)) return false;
     const h = world.heightAt(x, z);
