@@ -5876,6 +5876,454 @@ async function maskPicture(file) {
   const b = await new Promise((r) => c.toBlob(r, "image/png"));
   return b.arrayBuffer();
 }
+/* ---------- people: the body, the limbs, the head and the hair are each one sculpted skin (rows of points round the body),
+   worked out from the build sliders. Shapes are shared between people of the same build ---------- */
+var SHAPES = /* @__PURE__ */ new Map();
+function shapeOf(k, f) {
+  let g = SHAPES.get(k);
+  if (g) {
+    SHAPES.delete(k);
+    SHAPES.set(k, g);
+    return g;
+  }
+  g = f();
+  SHAPES.set(k, g);
+  if (SHAPES.size > 220) {
+    /* (a shape still in use just gets sent to the graphics card again) */
+    const [k0, old] = SHAPES.entries().next().value;
+    SHAPES.delete(k0);
+    old.dispose();
+  }
+  return g;
+}
+var bump1 = (v, c, w2) => Math.exp(-((v - c) * (v - c)) / (2 * w2 * w2));
+var step1 = (a, b, v) => {
+  const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t2 * t2 * (3 - 2 * t2);
+};
+/* rows x columns of points -> a skin. at(i, j) gives [x, y, z, shade | [r, g, b]] ; closed = the last column meets the first */
+function gridSkin(nu, nv, at, { colour = false, uv = null, flip = false, closed = true } = {}) {
+  const P = [], C2 = [], U4 = [], I = [], w2 = nu + 1;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const q = at(closed && i === nu ? 0 : i, j);
+    P.push(q[0], q[1], q[2]);
+    if (colour) {
+      const c = q[3] == null ? 1 : q[3];
+      Array.isArray(c) ? C2.push(c[0], c[1], c[2]) : C2.push(c, c, c);
+    }
+    const u = uv ? uv(i / nu, j / nv, q) : [i / nu, 1 - j / nv];
+    U4.push(u[0], u[1]);
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const k = j * w2 + i;
+    flip ? I.push(k, k + 1, k + w2, k + 1, k + w2 + 1, k + w2) : I.push(k, k + w2, k + 1, k + 1, k + w2, k + w2 + 1);
+  }
+  const g = new THREE12.BufferGeometry();
+  g.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new THREE12.Float32BufferAttribute(U4, 2));
+  if (colour) g.setAttribute("color", new THREE12.Float32BufferAttribute(C2, 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  if (closed) {
+    /* no crease where the skin meets itself */
+    const N4 = g.attributes.normal;
+    if (N4) for (let j = 0; j <= nv; j++) {
+      const a = j * w2, b = a + nu, x = N4.getX(a) + N4.getX(b), y = N4.getY(a) + N4.getY(b), z = N4.getZ(a) + N4.getZ(b), l = Math.hypot(x, y, z) || 1;
+      N4.setXYZ(a, x / l, y / l, z / l);
+      N4.setXYZ(b, x / l, y / l, z / l);
+    }
+  }
+  return g;
+}
+/* the numbers behind a build: how heavy and how muscular, from the sliders */
+function buildOf(F3, bv) {
+  const q = (v) => Math.round(v * 8) / 8, B2 = { F3, sh: q(bv("shoulderW")), ch: q(bv("chest")), be: q(bv("belly")), bk: q(bv("bulk")), hp: q(bv("hipW")) };
+  const arm = bv("armThk"), leg2 = bv("legThk");
+  B2.fat = q(Math.max(0, Math.min(1.3, Math.max(0, B2.be) * 0.75 + Math.max(0, B2.bk) * 0.5)));
+  B2.mus = q(Math.max(0, Math.min(1, B2.ch * 0.5 + B2.sh * 0.3 + Math.max(0, arm) * 0.45 - Math.max(0, B2.be) * 0.9 - Math.max(0, B2.bk - 0.5) * 0.4 - 0.15)));
+  B2.aFat = q(Math.max(0, Math.min(1, B2.fat * 0.7 + Math.max(0, arm) * 0.2 * (1 - B2.mus))));
+  B2.lMus = q(Math.max(0, Math.min(1, B2.mus * 0.7 + Math.max(0, leg2) * 0.3 * (B2.fat > 0.4 ? 0 : 1))));
+  B2.key = [F3 ? "f" : "m", B2.sh, B2.ch, B2.be, B2.bk, B2.hp].join();
+  return B2;
+}
+var TORSO_ROWS = {
+  /* y, half width, front depth, back depth */
+  m: [[0.038, 0.064, 0.056, 0.052], [0.03, 0.082, 0.06, 0.062], [0.02, 0.122, 0.066, 0.075], [4e-3, 0.17, 0.077, 0.083], [-0.03, 0.198, 0.09, 0.092], [-0.09, 0.193, 0.106, 0.1], [-0.14, 0.177, 0.11, 0.1], [-0.2, 0.163, 0.105, 0.091], [-0.27, 0.151, 0.097, 0.081], [-0.34, 0.147, 0.094, 0.079], [-0.4, 0.15, 0.094, 0.085], [-0.445, 0.153, 0.095, 0.091], [-0.46, 0.15, 0.092, 0.088], [-0.45, 0.13, 0.08, 0.076]],
+  f: [[0.036, 0.054, 0.049, 0.046], [0.028, 0.07, 0.053, 0.053], [0.018, 0.101, 0.058, 0.064], [2e-3, 0.14, 0.068, 0.073], [-0.03, 0.163, 0.077, 0.08], [-0.09, 0.16, 0.089, 0.086], [-0.14, 0.147, 0.092, 0.086], [-0.2, 0.133, 0.088, 0.078], [-0.27, 0.12, 0.082, 0.07], [-0.34, 0.125, 0.083, 0.073], [-0.4, 0.143, 0.086, 0.083], [-0.445, 0.155, 0.09, 0.092], [-0.46, 0.152, 0.088, 0.09], [-0.45, 0.132, 0.076, 0.078]]
+};
+var TORSO_V = [0.02, 0, -0.035, -0.1, -0.2, -0.28, -0.38, -0.46, -0.5, -0.52];
+function torsoAt(B2, y) {
+  /* the size of the body at a height: [half width, front, back] */
+  const R5 = TORSO_ROWS[B2.F3 ? "f" : "m"], n = R5.length - 3;
+  let k = 0;
+  while (k < n - 1 && y < R5[k + 1][0]) k++;
+  const t2 = Math.max(0, Math.min(1, (R5[k][0] - y) / (R5[k][0] - R5[k + 1][0]))), at = (i, c) => R5[Math.max(0, Math.min(n, i))][c];
+  const v = [1, 2, 3].map((c) => {
+    const a = at(k - 1, c), b = at(k, c), d = at(k + 1, c), e = at(k + 2, c);
+    return b + (d - b) * (t2 * t2 * (3 - 2 * t2)) * 0.6 + (d - b) * t2 * 0.4 + 0 * (a + e);
+  });
+  return torsoMod(B2, y, v);
+}
+function torsoMod(B2, y, [w2, f, b]) {
+  const { F3, sh, ch, be, bk, hp, fat, mus } = B2, up = step1(-0.26, -0.06, y) * (1 - 0.65 * step1(-0.01, 0.03, y)), lo = step1(-0.3, -0.44, y);
+  w2 *= (1 + 0.13 * sh * up) * (1 + 0.1 * bk) * (1 + 0.16 * hp * lo);
+  f *= 1 + 0.12 * bk;
+  b *= 1 + 0.12 * bk;
+  /* a broad back and chest over a narrow waist */
+  w2 += mus * (0.02 * bump1(y, -0.13, 0.055) - 6e-3 * bump1(y, -0.34, 0.07));
+  f += mus * 0.014 * bump1(y, -0.1, 0.05) + 0.016 * ch * bump1(y, -0.12, 0.06);
+  b += mus * 0.012 * bump1(y, -0.08, 0.06);
+  /* weight: a round belly low at the front, soft sides, a fuller back */
+  const bl = fat * (y > -0.31 ? bump1(y, -0.31, 0.105) : bump1(y, -0.31, 0.1));
+  f += 0.105 * bl;
+  w2 += 0.05 * fat * bump1(y, -0.34, 0.12) + 0.012 * fat * bump1(y, -0.1, 0.06);
+  b += 0.024 * fat * bump1(y, -0.3, 0.14);
+  if (be < 0) f += 8e-3 * be * bump1(y, -0.32, 0.08);
+  return [w2, f, b];
+}
+function torsoSkin(B2) {
+  return shapeOf("torso|" + B2.key, () => {
+    const { F3, ch, mus, fat } = B2, R5 = TORSO_ROWS[F3 ? "f" : "m"], ys = [], nu = 36;
+    for (let k = 0; k < R5.length - 3; k++) for (const t2 of k < 3 ? [0, 0.5] : [0, 1 / 3, 2 / 3]) ys.push(R5[k][0] + (R5[k + 1][0] - R5[k][0]) * t2);
+    const n0 = ys.length, tail = R5.slice(-3), nv = n0 + tail.length - 1, bust = F3 ? 0.036 * (1 + 0.35 * ch + 0.45 * fat) * (1 - 0.35 * mus) : 9e-3 * fat, bx2 = F3 ? 0.062 : 0.075, by = F3 ? -0.135 : -0.13;
+    return gridSkin(nu, nv, (i, j) => {
+      const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), last = j >= n0, y = last ? tail[j - n0][0] : ys[j], S2 = last ? torsoMod(B2, Math.max(-0.445, y), tail[j - n0].slice(1)) : torsoAt(B2, y);
+      if (j === nv) S2[0] *= 0.94;
+      const e = 0.88, x = Math.sign(s) * Math.abs(s) ** e * S2[0];
+      let z = Math.sign(c) * Math.abs(c) ** e * (c > 0 ? S2[1] : S2[2]);
+      if (c > 0.05 && !last) {
+        const ax = Math.abs(x), fr = Math.min(1, c * 2.2);
+        /* chest */
+        z += bust * fr * bump1(ax, bx2, 0.034) * (y > by ? bump1(y, by, 0.05) : bump1(y, by, 0.034));
+        if (!F3) z += fr * (3e-3 + 0.013 * mus) * bump1(ax, 0.075, 0.045) * (y > -0.12 ? bump1(y, -0.12, 0.05) : bump1(y, -0.12, 0.022)) - fr * 7e-3 * mus * bump1(ax, 0, 0.012) * bump1(y, -0.12, 0.05);
+        if (mus > 0.3) z -= fr * 25e-4 * mus * (bump1(ax, 0, 9e-3) * step1(-0.16, -0.2, y) * step1(-0.4, -0.36, y) + 0.7 * bump1(ax, 0.03, 0.03) * (bump1(y, -0.235, 7e-3) + bump1(y, -0.285, 7e-3) + bump1(y, -0.335, 7e-3)));
+        /* soft folds under a belly and across the front of the shirt */
+        z += fr * 2e-3 * Math.sin(y * 90 + ax * 30) * bump1(y, -0.4, 0.05) * (1 - 0.5 * fat);
+      } else if (c < -0.05 && !last) {
+        const bk = Math.min(1, -c * 2.2), ax = Math.abs(x);
+        /* the shoulder blades and the hollow of the back */
+        z -= bk * (3e-3 + 7e-3 * mus) * bump1(ax, 0.07, 0.035) * bump1(y, -0.09, 0.045);
+        z += bk * (4e-3 + 4e-3 * mus) * bump1(ax, 0, 0.014) * step1(-0.02, -0.08, y) * step1(-0.44, -0.36, y);
+      }
+      return [x, y, z];
+    }, { uv: (u, v, q) => {
+      let k = 0;
+      while (k < 8 && q[1] < TORSO_V[k + 1]) k++;
+      return [u, 1 - (k + Math.max(0, Math.min(1, (TORSO_V[k] - q[1]) / (TORSO_V[k] - TORSO_V[k + 1])))) / 9];
+    }, flip: false });
+  });
+}
+/* the seat of the trousers: waistband, hips, bottom, and in between the legs */
+function hipSkin(B2, hipW, thR, top, stand) {
+  const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0].join("|");
+  return shapeOf(k, () => {
+    const W0 = torsoAt(B2, -0.445), ww = hipW + thR * 0.98, gl2 = (B2.F3 ? 0.02 : 0.014) * (1 + 0.6 * B2.fat + 0.5 * B2.lMus), H3 = top + 0.105;
+    /* measured down from the waistband; 0 at the top, H3 at the crotch */
+    const rows = [[-6e-3, W0[0] * 0.93, W0[1] * 0.9, W0[2] * 0.92], [0, W0[0] * 0.965, W0[1] * 0.94, W0[2] * 0.955], [top * 0.4, (W0[0] * 0.98 + ww) / 2, W0[1] * 0.97, W0[2] * 1.02], [top, ww, 0.088 + thR * 0.12, 0.092 + thR * 0.16], [top + 0.035, ww * 1, 0.082 + thR * 0.12, 0.09 + thR * 0.16], [top + 0.075, ww * 0.93, 0.07, 0.078], [H3, ww * 0.62, 0.045, 0.05], [H3 + 0.012, 0.02, 0.012, 0.012]], nu = 28;
+    return gridSkin(nu, rows.length - 1, (i, j) => {
+      const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [d, w2, f, b] = rows[j], x = Math.sign(s) * Math.abs(s) ** 0.9 * w2;
+      let z = Math.sign(c) * Math.abs(c) ** 0.9 * (c > 0 ? f : b);
+      if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.45, ww * 0.26) * bump1(d, top + 0.02, 0.05);
+      /* in between the legs at the front */
+      z -= Math.sign(c) * 0.012 * bump1(x, 0, 0.018) * step1(top * 0.8, H3, d);
+      return [x, -d, z];
+    });
+  });
+}
+/* limbs: [t along the bone, half width, front, back] with the joints rounded off at both ends */
+var LIMB2 = {
+  upper: (m, f) => [[0, 0.98, 1, 0.98], [0.2, 1.01, 1.02, 1.02], [0.45, 0.98 + 0.04 * m, 1.04 + 0.26 * m, 1 + 0.18 * m + 0.14 * f], [0.7, 0.89, 0.95 + 0.12 * m, 0.94 + 0.12 * f], [1, 0.82, 0.8, 0.84]],
+  fore: (m, f) => [[0, 0.95, 0.93, 0.98], [0.25, 1.06 + 0.12 * m, 0.98 + 0.08 * m, 0.98], [0.5, 0.94 + 0.05 * m, 0.86, 0.86], [0.78, 0.74 + 0.07 * f, 0.64 + 0.07 * f, 0.64], [1, 0.65, 0.5, 0.5]],
+  sleeve: (m) => [[0, 1, 1, 1], [0.5, 1.03 + 0.05 * m, 1.05 + 0.13 * m, 1.05 + 0.06 * m], [0.98, 1.1 + 0.1 * m, 1.12 + 0.24 * m, 1.12 + 0.14 * m], [1, 1.08 + 0.1 * m, 1.1 + 0.23 * m, 1.1 + 0.14 * m], [0.98, 0.98, 0.98, 0.98]],
+  upperC: (m, f) => [[0, 1.02, 1.03, 1.02], [0.3, 1.05, 1.06 + 0.12 * m, 1.05], [0.6, 1, 1.02, 1.02], [0.85, 0.95, 0.97, 0.99], [1, 0.93, 0.92, 0.95]],
+  foreC: () => [[0, 1.1, 1.08, 1.12], [0.12, 1.12, 1.14, 1.1], [0.3, 1.08, 1.04, 1.05], [0.6, 0.98, 0.94, 0.94], [0.86, 0.95, 0.9, 0.9], [0.94, 0.92, 0.86, 0.86], [1, 0.9, 0.82, 0.82]],
+  thigh: (m, f) => [[0, 1, 1, 1], [0.15, 1, 1.03 + 0.05 * m, 1.02], [0.4, 0.93 + 0.05 * m, 1 + 0.12 * m, 0.96 + 0.08 * m], [0.65, 0.83 + 0.06 * m, 0.88 + 0.08 * m, 0.86], [0.85, 0.74, 0.77, 0.74], [1, 0.72, 0.76, 0.71]],
+  shin: (m, f) => [[0, 1, 1, 0.94], [0.12, 0.97, 0.93, 1.04], [0.3, 1.04 + 0.06 * m, 0.84, 1.24 + 0.24 * m], [0.5, 0.9, 0.75, 1.08 + 0.12 * m], [0.75, 0.64 + 0.1 * f, 0.6 + 0.08 * f, 0.68 + 0.1 * f], [1, 0.56 + 0.08 * f, 0.52 + 0.06 * f, 0.62 + 0.06 * f]],
+  thighC: (m) => [[0, 1, 1, 1.02], [0.2, 1.01, 1.03 + 0.04 * m, 1.02], [0.5, 0.94, 0.97 + 0.04 * m, 0.94], [0.75, 0.87, 0.88, 0.87], [0.9, 0.85, 0.86, 0.84], [1, 0.84, 0.86, 0.83]],
+  shinC: () => [[0, 1.14, 1.13, 1.12], [0.1, 1.12, 1.08, 1.16], [0.3, 1.1, 1, 1.16], [0.55, 1.04, 0.95, 1.08], [0.8, 0.99, 0.94, 1.02], [0.9, 1.01, 0.97, 1.05], [0.97, 1.03, 1, 1.08], [1, 1, 0.97, 1.04]]
+};
+var LIMB_CAP = { upper: 0.17, fore: 0.15, thigh: 0.2, shin: 0.15 };
+function limbSkin(kind, m = 0, f = 0) {
+  m = Math.round(m * 4) / 4;
+  f = Math.round(f * 2) / 2;
+  return shapeOf(["limb2", kind, m, f].join("|"), () => {
+    const R5 = LIMB2[kind](m, f), cloth = /C$/.test(kind), open = kind === "sleeve", cp = LIMB_CAP[kind.replace("C", "")] || 0.1, rows = [], n = 16;
+    if (!open) for (const u of [1, 0.92, 0.7, 0.38]) rows.push([-cp * u * 0.9, ...R5[0].slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
+    else for (const u of [1, 0.92, 0.7, 0.38]) rows.push([-0.33 * u, ...R5[0].slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
+    for (let k = 0; k < R5.length; k++) {
+      rows.push(R5[k]);
+      if (k < R5.length - 1 && !open && R5[k + 1][0] - R5[k][0] > 0.14) {
+        const a = R5[Math.max(0, k - 1)], b = R5[k], c = R5[k + 1], d = R5[Math.min(R5.length - 1, k + 2)];
+        rows.push([0, 1, 2, 3].map((q) => q ? (-a[q] + 9 * b[q] + 9 * c[q] - d[q]) / 16 : (b[0] + c[0]) / 2));
+      }
+    }
+    const E2 = R5[R5.length - 1];
+    if (!open) for (const u of [0.38, 0.7, 0.92, 1]) rows.push([1 + cp * u * (cloth && kind === "shinC" ? 0.05 : 0.75), ...E2.slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
+    return gridSkin(n, rows.length - 1, (i, j) => {
+      const a = i / n * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [t2, w2, fr, bk] = rows[j];
+      /* creases where cloth bunches: behind the knee, at the ankle, round the elbow */
+      let k = 1;
+      if (cloth) {
+        const amp = kind === "shinC" ? 0.035 * (bump1(t2, 0.93, 0.05) + 0.7 * bump1(t2, 0.05, 0.07)) : kind === "thighC" ? 0.028 * (bump1(t2, 0.93, 0.07) + bump1(t2, 0.08, 0.06)) : 0.04 * (kind === "foreC" ? bump1(t2, 0.08, 0.07) : bump1(t2, 0.92, 0.07));
+        k += amp * Math.sin(t2 * 95 + a * 2);
+      }
+      return [s * w2 * k, t2 - 0.5, c * (c > 0 ? fr : bk) * k];
+    }, { flip: true });
+  });
+}
+var _lx = new THREE12.Vector3(), _ly = new THREE12.Vector3(), _lz = new THREE12.Vector3(), _lm = new THREE12.Matrix4();
+/* put a limb between two joints with its front facing `fr` (a leg's front is up when it's stretched out ahead of you) */
+function limbA(m, a, b, r, fr = null) {
+  _ly.subVectors(b, a);
+  const L = Math.max(1e-3, _ly.length());
+  _ly.multiplyScalar(1 / L);
+  if (fr) _lz.copy(fr);
+  else _lz.set(0, _ly.z, -_ly.y);
+  _lz.addScaledVector(_ly, -_lz.dot(_ly));
+  if (_lz.lengthSq() < 1e-6) _lz.set(Math.abs(_ly.z) > 0.9 ? 0 : -_ly.z, Math.abs(_ly.z) > 0.9 ? 1 : 0, _ly.x).addScaledVector(_ly, -_lz.dot(_ly));
+  _lz.normalize();
+  _lx.crossVectors(_ly, _lz);
+  if (r) m.scale.set(r, L, r);
+  m.position.addVectors(a, b).multiplyScalar(0.5);
+  m.quaternion.setFromRotationMatrix(_lm.makeBasis(_lx, _ly, _lz));
+}
+/* a relaxed hand: palm, four fingers in two joints each, a thumb; all one piece */
+function handSkin(s) {
+  return shapeOf("hand2|" + s, () => {
+    const L = [], M5 = new THREE12.Matrix4(), Q2 = new THREE12.Quaternion(), put3 = (g, x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1) => {
+      const c = g.clone();
+      c.applyMatrix4(M5.compose(new THREE12.Vector3(x, y, z), Q2.setFromEuler(new THREE12.Euler(rx, ry, rz)), new THREE12.Vector3(sx, sy, sz)));
+      L.push(c.index ? c.toNonIndexed() : c);
+    }, bone = (r, l) => new THREE12.CapsuleGeometry(r, l, 3, 7);
+    const pm = new THREE12.SphereGeometry(1, 12, 9);
+    put3(pm, 0, 0, -0.01, 0, 0, 0, 0.0285, 0.0215, 0.036);
+    put3(pm, 0, -1e-3, 0.022, 0, 0, 0, 0.036, 0.0165, 0.036);
+    put3(pm, -s * 0.02, -6e-3, 6e-3, 0, s * 0.35, 0, 0.017, 0.016, 0.03);
+    for (let k = 0; k < 4; k++) {
+      const fl = [0.026, 0.03, 0.027, 0.02][k], r = [84e-4, 86e-4, 82e-4, 74e-4][k], x = (-0.0255 + k * 0.0168) * -s, b1 = 0.22 + k * 0.05, b2 = b1 + 0.55, z0 = 0.05 - Math.abs(k - 1.3) * 25e-4, y1 = -2e-3 - Math.sin(b1) * fl * 0.5, z1 = z0 + Math.cos(b1) * fl * 0.6, ye = -2e-3 - Math.sin(b1) * fl * 1.15, ze = z0 + Math.cos(b1) * fl * 1.15, l2 = fl * 0.8;
+      put3(bone(r, fl), x, y1, z1, Math.PI / 2 + b1, 0, 0);
+      put3(bone(r * 0.9, l2), x * 1.02, ye - Math.sin(b2) * l2 * 0.55, ze + Math.cos(b2) * l2 * 0.55, Math.PI / 2 + b2, 0, 0);
+    }
+    put3(bone(0.0108, 0.028), -s * 0.037, -8e-3, 0.03, Math.PI / 2 + 0.25, 0, s * 0.5);
+    put3(bone(96e-4, 0.018), -s * 0.046, -0.015, 0.058, Math.PI / 2 + 0.45, 0, s * 0.12);
+    const g = mergeGeometries2(L, false);
+    L.forEach((q) => q.dispose && q.dispose());
+    return g;
+  });
+}
+/* ---------- the drawn-style head ---------- */
+function toonHead(F3, fv, B2) {
+  /* a point on the head for any direction, features and all */
+  const hs = F3 ? 0.95 : 1, hw = 1 + 0.08 * fv("headW"), hh = 1 + 0.06 * fv("headH"), fat = Math.min(1, B2.fat), jx = (F3 ? 0.88 : 1.02) * (1 + 0.12 * fv("jawW")) * (1 + 0.14 * fat + 0.04 * B2.mus), jy = -0.043 - 6e-3 * fv("chinLen"), jz = 0.014 + 4e-3 * fv("chinPro");
+  const ex = 0.0335 + 4e-3 * fv("eyeSp"), ey = 0.016 + 6e-3 * fv("eyeH"), ny = -0.014 - 4e-3 * fv("noseLen"), my = -0.047 + 4e-3 * fv("mouthH"), mw = 1 + 0.25 * fv("mouthW"), lp = 1 + 0.5 * fv("lips"), nw = 1 + 0.3 * fv("noseW"), np = 1 + 0.3 * fv("nosePro"), sq = fv("jawLine") * 0.5 + (F3 ? 0 : 0.35) + 0.3 * B2.mus;
+  const ray = (dx, dy, dz, cy2, cz, rx, ry, rz) => {
+    const A2 = (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2, b = -(dy * cy2 / ry ** 2 + dz * cz / rz ** 2), c = (cy2 / ry) ** 2 + (cz / rz) ** 2 - 1, D = b * b - A2 * c;
+    return D < 0 ? 0 : (-b + Math.sqrt(D)) / A2;
+  };
+  const S2 = (dx, dy, dz, plain) => {
+    const l = Math.hypot(dx, dy, dz) || 1;
+    dx /= l;
+    dy /= l;
+    dz /= l;
+    const a = ray(dx, dy, dz, 0.024, -2e-3, 0.0905 * hs * hw, 0.108 * hs * hh, 0.1025 * hs), b = ray(dx, dy, dz, jy, jz, 0.063 * jx, 0.0655 + 4e-3 * fat, 0.069), k = 0.02, r = b ? Math.max(a, b) + k * Math.log(1 + Math.exp(-Math.abs(a - b) / k)) - 0.0075 : a + k * Math.log(1 + Math.exp(-a / k)) - 0.0075;
+    let x = dx * r, y = dy * r, z = dz * r;
+    /* the corner of the jaw */
+    const jc = sq * 45e-4 * bump1(y, -0.062, 0.016) * bump1(Math.abs(x), 0.05, 0.014) * (z > -0.02 ? 1 : 0);
+    x += Math.sign(x) * jc;
+    if (z > 0 && !plain) {
+      const ax = Math.abs(x), g = (cx, cy2, sx, sy) => bump1(ax, cx, sx) * bump1(y, cy2, sy), fz = Math.min(1, z / 0.03);
+      let d = 0;
+      d += (F3 ? 15e-4 : 4e-3) * bump1(y, ey + 0.02, 7e-3) * bump1(ax, 0.026, 0.024);
+      d -= 85e-4 * g(ex, ey - 1e-3, 0.0155, 0.0115);
+      d += 0.011 * bump1(ax, 0, 75e-4) * step1(ey + 0.022, ey - 8e-3, y) * step1(ny - 8e-3, ny + 6e-3, y);
+      d += (F3 ? 0.0145 : 0.018) * np * bump1(ax, 0, 0.0088 * nw) * (y > ny ? bump1(y, ny, 0.0115) : bump1(y, ny, 65e-4));
+      d += 7e-3 * bump1(ax, 0.0118 * nw, 5e-3) * bump1(y, ny - 25e-4, 55e-4);
+      d += (35e-4 + 35e-4 * fat + 3e-3 * fv("cheekFull")) * g(0.046, -0.018, 0.018, 0.017);
+      const q = Math.min(1, ax / (0.0185 * mw)), ly2 = my + 2e-3 * q * q, lt = 1 - q ** 2.4;
+      d += 48e-4 * lp * bump1(y, ly2 + 42e-4 * lt, 34e-4) * lt + 58e-4 * lp * bump1(y, ly2 - 5e-3 * lt, 4e-3) * lt;
+      d -= 4e-3 * bump1(y, ly2, 17e-4) * (1 - q ** 4);
+      d -= 3e-3 * bump1(y, my - 0.0155, 5e-3) * bump1(ax, 0, 0.016);
+      d += 55e-4 * bump1(ax, 0, 0.017) * bump1(y, -0.084, 0.012);
+      z += d * fz;
+    }
+    return [x, y, z];
+  };
+  S2.face = { ex, ey, my, ny, mw, lp, rx: 0.0885 * hs * hw, hs, hw, hh };
+  return S2;
+}
+/* the head's skin: finer at the front, with the lips, cheeks and eye hollows shaded in */
+function headSkin(S2, key2, F3, fv, B2, stub, fast, noEar = false) {
+  return shapeOf("head2|" + key2 + "|" + (stub ? 1 : 0) + (fast ? "q" : "") + (noEar ? "e" : ""), () => {
+    const F4 = S2.face, nu = fast ? 42 : 64, nv = fast ? 34 : 54, rows = [];
+    /* rows bunched up between the brow and the chin */
+    const W3 = [0];
+    for (let i = 0; i < 200; i++) W3.push(W3[i] + 0.55 + 1.7 * bump1(i / 200, 0.6, 0.13));
+    for (let j = 0, k = 0; j <= nv; j++) {
+      const q = j / nv * W3[200];
+      while (k < 199 && W3[k + 1] < q) k++;
+      rows.push((k + (q - W3[k]) / (W3[k + 1] - W3[k])) / 200 * Math.PI);
+    }
+    const ears = [], g = gridSkin(nu, nv, (i, j) => {
+      const u = i / nu * 2 - 1, az = Math.sign(u) * Math.abs(u) ** 1.6 * Math.PI, b = rows[j], s = Math.sin(b), p = S2(Math.sin(az) * s, Math.cos(b), Math.cos(az) * s), [x, y, z] = p, ax = Math.abs(x), front = z > 0.02 ? 1 : 0;
+      let c = [1, 1, 1];
+      const mix = (q, k) => {
+        c = c.map((v, n) => v * (1 + (q[n] - 1) * Math.max(0, Math.min(1, k))));
+      };
+      if (front) {
+        mix([1, 0.84, 0.8], 0.75 * bump1(ax, 0.044, 0.016) * bump1(y, -0.018, 0.013));
+        mix([0.72, 0.62, 0.6], 0.6 * bump1(ax, F4.ex, 0.017) * bump1(y, F4.ey + 2e-3, 0.012));
+        mix([1, 0.86, 0.82], 0.6 * bump1(ax, 0, 0.012) * bump1(y, F4.ny, 9e-3));
+        mix([0.45, 0.35, 0.33], 0.8 * bump1(ax, 65e-4, 28e-4) * bump1(y, F4.ny - 75e-4, 22e-4));
+        const q = Math.min(1, ax / (0.0192 * F4.mw)), ly2 = F4.my + 2e-3 * q * q, lt = Math.sqrt(1 - q * q), lk = q >= 1 ? 0 : y > ly2 ? step1(0.0105 * lt + 8e-4, 65e-4 * lt - 6e-4, y - ly2 + 12e-4 * bump1(ax, 0, 3e-3)) : step1(0.0128 * lt + 8e-4, 85e-4 * lt - 6e-4, ly2 - y);
+        mix(F3 ? [0.86, 0.42, 0.44] : [0.84, 0.62, 0.6], lk);
+        mix([0.45, 0.28, 0.28], 0.75 * bump1(y, ly2, 13e-4) * step1(0.023 * F4.mw, 0.017 * F4.mw, ax));
+      }
+      mix([0.82, 0.78, 0.77], 0.8 * step1(-0.085, -0.108, y));
+      if (stub && z > -0.03) mix([0.62, 0.6, 0.62], 0.85 * step1(-0.012, -0.034, y - Math.max(0, ax - 0.05) * 0.9) * (1 - step1(F4.my - 0.012, F4.my - 7e-3, y) * step1(F4.my + 0.011, F4.my + 7e-3, y) * step1(0.022, 0.017, ax)) * step1(-0.112, -0.09, y));
+      return [x, y, z, c];
+    }, { colour: true, flip: false });
+    for (const s of noEar ? [] : [-1, 1]) {
+      const es = 1 + 0.2 * fv("earSize"), out = 0.45 + 0.4 * fv("earOut"), X0 = F4.rx * 0.955;
+      ears.push(gridSkin(fast ? 10 : 16, fast ? 6 : 9, (i, j) => {
+        /* a shell with a rolled rim and a hollow */
+        const n = fast ? 10 : 16, m = fast ? 6 : 9, a = i / n * Math.PI * 2, t2 = j / m, r = t2 < 0.5 ? t2 * 2 : 1 - (t2 - 0.5) * 0.9, oy = Math.cos(a), oz = Math.sin(a), eg = 1 - 0.18 * Math.max(0, -oy) * 1.2, back = t2 > 0.5, h = back ? 5e-3 * (1 - (t2 - 0.5) * 2) : 7e-3 * bump1(r, 0.93, 0.16) + 1e-3, py = oy * 0.0265 * r * es, pz = -oz * 0.0165 * r * eg * es, xo = h + (pz < 0 ? -pz * out : 0);
+        return [s * (X0 + xo * (back ? 0.4 : 1)), 8e-3 + py, -6e-3 + pz, back ? 0.95 : r < 0.75 ? [0.8, 0.68, 0.66] : [1, 0.93, 0.92]];
+      }, { colour: true, flip: s > 0 }));
+    }
+    const L = [g, ...ears].map((q) => q.index ? q.toNonIndexed() : q), out = mergeGeometries2(L, false);
+    [g, ...ears].forEach((q) => q.dispose && q.dispose());
+    return out;
+  });
+}
+var EYE_TOON = ["#5b3a1f", "#4a2f1a", "#7d6a2c", "#4c7a3a", "#3f78b5", "#6d7a84", "#8a5a1e"];
+function eyeSkin(iris) {
+  return shapeOf("eye2|" + iris, () => {
+    const c = new THREE12.Color(iris), I = [c.r, c.g, c.b], R5 = [[0, "p"], [0.2, "p"], [0.24, "i"], [0.42, "i"], [0.52, "r"], [0.56, "w"], [0.9, "w"], [1.35, "s"], [1.9, "s"]], n = 18, r = 0.0132;
+    const g = gridSkin(n, R5.length - 1, (i, j) => {
+      const a = i / n * Math.PI * 2, [t2, k] = R5[j], s = Math.sin(t2), up = Math.cos(a) > 0.2 ? 0.86 : 1, col3 = k === "p" ? [6e-3, 5e-3, 5e-3] : k === "i" ? I.map((v) => v * (Math.cos(a) < 0 ? 1.5 : 0.8)) : k === "r" ? I.map((v) => v * 0.3) : k === "w" ? [0.9 * up, 0.88 * up, 0.86 * up] : [0.72, 0.62, 0.6];
+      return [Math.sin(a) * s * r, Math.cos(a) * s * r, Math.cos(t2) * r * 0.96, col3];
+    }, { colour: true, flip: true });
+    /* the light caught in the eye */
+    const gl3 = gridSkin(6, 1, (i, j) => {
+      const a = i / 6 * Math.PI * 2, q = j ? 17e-4 : 0;
+      return [35e-4 + Math.sin(a) * q, 38e-4 + Math.cos(a) * q, 0.0127, [1, 1, 1]];
+    }, { colour: true, flip: true }), L = [g, gl3].map((q) => q.toNonIndexed()), out = mergeGeometries2(L, false);
+    g.dispose && g.dispose();
+    return out;
+  });
+}
+/* upper and lower eyelids, with the lashes along the edge */
+function lidSkin(F3, s, tired) {
+  return shapeOf(["lid2", F3 ? 1 : 0, s, tired].join("|"), () => {
+    const r = 0.0141, part = (n, m, f, flip) => gridSkin(n, m, f, { colour: true, closed: false, flip }), lash = [0.05, 0.035, 0.035];
+    const up = part(14, 5, (i, j) => {
+      const u = i / 14 * 2 - 1, a = u * 1.5, e = (F3 ? 0.56 : 0.47) - 0.1 * tired - 0.42 * u * u + 0.06 * u * s, t2 = j / 5, el = 1.75 - (1.75 - e) * Math.min(1, t2 / 0.8), q = t2 > 0.8 ? r + (F3 ? 0.0032 : 9e-4) * (1 + (F3 ? 0.6 * Math.max(0, u * s) : 0)) : r;
+      return [Math.sin(a) * Math.cos(el) * q, Math.sin(el) * q + (t2 > 0.8 && F3 ? 12e-4 : 0), Math.cos(a) * Math.cos(el) * q, t2 > 0.78 ? lash : t2 > 0.55 ? [0.7, 0.58, 0.56] : [0.94, 0.86, 0.84]];
+    }), lo = part(12, 3, (i, j) => {
+      const u = i / 12 * 2 - 1, a = u * 1.45, e = -0.5 + 0.3 * u * u, el = -1.5 + (e + 1.5) * j / 3;
+      return [Math.sin(a) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(a) * Math.cos(el) * r * 0.985, j === 3 ? [0.62, 0.46, 0.44] : [0.95, 0.87, 0.85]];
+    }, true);
+    return mergeGeometries2([up.toNonIndexed(), lo.toNonIndexed()], false);
+  });
+}
+function browSkin(S2, key2, F3, fv) {
+  return shapeOf("brow2|" + key2, () => {
+    const F4 = S2.face, L = [], y0 = F4.ey + (F3 ? 0.0225 : 0.0205) + 5e-3 * fv("browH"), th2 = (F3 ? 0.0026 : 0.0042) * (1 + 0.5 * fv("browThk")), ang = (F3 ? 0.1 : 0.02) + 0.25 * fv("browAng");
+    for (const s of [-1, 1]) L.push(gridSkin(10, 3, (i, j) => {
+      const t2 = i / 10, x = F4.ex - 0.0165 + t2 * 0.037, arch = Math.sin(Math.PI * Math.min(1, t2 * 1.12) ** 1.3) * (F3 ? 55e-4 : 32e-4) - t2 * 25e-4 + (t2 - 0.4) * 0.02 * ang, w2 = th2 * (t2 < 0.12 ? 0.55 + t2 * 3.7 : 1 - 0.75 * ((t2 - 0.12) / 0.88) ** 1.6), y = y0 + arch + (j / 3 - 0.5) * -2 * w2, p = S2(x, y, 0.09), k = S2(x, y, p[2]);
+      return [s * k[0], k[1], k[2] + (j === 0 || j === 3 ? -4e-4 : 17e-4 + 6e-4 * Math.sin(i * 5 + j * 3)), 0.82 + 0.3 * ((i * 7 + j * 5) % 5) / 5];
+    }, { colour: true, closed: false, flip: s < 0 }).toNonIndexed());
+    return mergeGeometries2(L, false);
+  });
+}
+/* ---------- drawn-style hair: a shell grown from the head it's on, thick on top and thin at the edges, with the strands
+   shaded in; long styles hang down in a curtain that goes round the shoulders ---------- */
+var hNoise = (a, b = 0) => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+var strand = (az, k = 1) => 0.8 + 0.22 * hNoise(Math.round(az * 26 * k)) + 0.12 * Math.sin(az * 61 * k);
+/* where the hair stops, as an angle down from the crown, going round from the forehead (0) to the nape (PI) */
+function hairEdge(az, st) {
+  const K = st === "cover" ? [[0, 0.74], [0.5, 0.86], [0.95, 1.3], [1.25, 1.85], [1.7, 2.1], [2.3, 2.15], [Math.PI, 2.18]] : st === "back" ? [[0, 0.72], [0.5, 0.82], [0.9, 1.1], [1.2, 1.5], [1.5, 1.36], [1.85, 1.72], [2.3, 2.02], [Math.PI, 2.12]] : [[0, 0.78], [0.5, 0.84], [0.85, 1], [1.02, 1.36], [1.22, 1.72], [1.42, 1.62], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [Math.PI, 2.08]];
+  const a = Math.abs(az);
+  let k = 0;
+  while (k < K.length - 2 && a > K[k + 1][0]) k++;
+  const t2 = step1(K[k][0], K[k + 1][0], a);
+  return K[k][1] + (K[k + 1][1] - K[k][1]) * t2;
+}
+function hairShell(S2, key2, st, o) {
+  return shapeOf(["hair2", key2, st, JSON.stringify(o)].join("|"), () => {
+    const nu = o.curl ? 56 : 44, nv = o.curl ? 20 : 13;
+    return gridSkin(nu, nv, (i, j) => {
+      const az = (i / nu * 2 - 1) * Math.PI, v = j / nv, E2 = hairEdge(az, st), b = 0.02 + (E2 - 0.02) * v, s = Math.sin(b), d = [Math.sin(az) * s, Math.cos(b), Math.cos(az) * s], p = S2(...d, true), top2 = Math.max(0, Math.cos(b * 0.95)), front = Math.max(0, Math.cos(az)), edge = step1(1, 0.86, v);
+      let t2 = (o.side + (o.top - o.side) * top2 ** 0.8) * edge + 12e-4, sh2 = strand(az) * (0.72 + 0.28 * edge) * (0.9 + 0.14 * top2);
+      if (o.quiff) {
+        /* swept up and over to one side at the front */
+        const q = front ** 2 * step1(0.35, 0.8, v) * step1(1, 0.93, v);
+        t2 += o.quiff * q * (1 + 0.35 * Math.sin(az * 9 + v * 3));
+        t2 -= 5e-3 * bump1(az, -0.75, 0.05) * step1(0.15, 0.4, v) * step1(1, 0.9, v);
+      }
+      if (o.part) {
+        /* parted down the middle */
+        const x = p[0];
+        t2 -= o.top * 0.6 * bump1(x, 0, 5e-3) * (az * az < 2.4 ? 1 : 0) * step1(1, 0.9, v + 0.05) * step1(0.02, 0.3, v);
+        sh2 *= 1 - 0.3 * bump1(x, 0, 4e-3) * (az * az < 2.4 ? 1 : 0);
+      }
+      if (o.curl) {
+        const q = Math.abs(Math.sin(d[0] * 13 + d[1] * 5) * Math.sin(d[1] * 14 + d[2] * 4 + 1) * Math.sin(d[2] * 13 + d[0] * 6 + 2)) ** 0.6;
+        t2 += o.curl * q * edge;
+        sh2 = 0.6 + 0.65 * q;
+      } else t2 += (o.rid ?? 14e-4) * edge * (hNoise(Math.round(az * 13), 3) - 0.4);
+      const l = Math.hypot(...p) || 1, k = 1 + t2 / l;
+      return [p[0] * k, p[1] * k, p[2] * k + (o.quiff ? 4e-3 * front * step1(0.5, 0.9, v) * step1(1, 0.95, v) : 0), sh2];
+    }, { colour: true });
+  });
+}
+function hairFall(S2, key2, o) {
+  /* the hair hanging down: from ear to ear round the back, over the shoulders in front if it's long enough */
+  return shapeOf(["fall2", key2, JSON.stringify(o)].join("|"), () => {
+    const nu = 52, nv = o.wave ? 26 : 16, a0 = 0.95, rx = S2.face.rx + 0.013, sk = (deep) => gridSkin(nu, nv, (i, j) => {
+      const u = i / nu, az = a0 + u * (Math.PI * 2 - a0 * 2), c = Math.cos(az), s = Math.sin(az), v = j / nv, side2 = bump1(Math.abs(c), 0.05, 0.3), ln = Math.min(o.len, o.len > 0.17 ? 0.155 + (o.len - 0.155) * (1 - side2) * (c > 0 ? 0.8 : 1) : o.len) * (0.965 + 0.07 * hNoise(i, 5)), y0 = 0.055, y = y0 - (ln + y0) * v, dn = step1(-0.06, -0.19, y);
+      let X = s * (rx + 9e-3 * v + (o.wide || 0) * v), Z = c > 0 ? 0.012 + c * (0.078 + 0.03 * dn) : c * (0.106 + 0.05 * dn) - 2e-3;
+      /* over the chest in front, down the back behind */
+      const w2 = o.wave ? o.wave * Math.min(1, v * 2.2) : 0, k = 1 + (w2 * Math.sin(y * (o.wk || 62) + Math.round(u * 9) * 1.7) + 18e-4 * (hNoise(Math.round(u * 34), 2) - 0.5) * 2) / 0.1, tip = 1 - 0.14 * step1(0.8, 1, v), q = (deep ? 0.93 : 1) * k * (0.86 + 0.14 * step1(0, 0.24, v));
+      if (o.bob) X *= 1 + 0.05 * Math.sin(v * 3) - 0.1 * step1(0.75, 1, v), Z *= 1 - 0.08 * step1(0.75, 1, v);
+      return [X * q * tip, y, Z * q * (c < 0 ? 1 : tip), strand(u * 6, 1.3) * (0.78 + 0.3 * Math.sin(v * 3.1)) * (deep ? 0.55 : 1) * (o.wave ? 0.85 + 0.25 * Math.sin(y * (o.wk || 62) + Math.round(u * 9) * 1.7) : 1)];
+    }, { colour: true, closed: false, flip: deep });
+    return mergeGeometries2([sk(false).toNonIndexed(), sk(true).toNonIndexed()], false);
+  });
+}
+/* a tail, a plait or a bun: rings along a curve. pts: [x, y, z, radius] */
+function hairTail(key2, pts, o = {}) {
+  return shapeOf("tail2|" + key2, () => {
+    const n = 12, m = o.n || 18, V3 = (a) => new THREE12.Vector3(a[0], a[1], a[2]), at = (t2) => {
+      const f = t2 * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), q = f - i, g = (k, c) => pts[Math.max(0, Math.min(pts.length - 1, k))][c];
+      return [0, 1, 2, 3].map((c) => 0.5 * (2 * g(i, c) + (g(i + 1, c) - g(i - 1, c)) * q + (2 * g(i - 1, c) - 5 * g(i, c) + 4 * g(i + 1, c) - g(i + 2, c)) * q * q + (3 * g(i, c) - g(i - 1, c) - 3 * g(i + 1, c) + g(i + 2, c)) * q * q * q));
+    };
+    return gridSkin(n, m, (i, j) => {
+      const t2 = j / m, p = at(t2), a = V3(at(Math.max(0, t2 - 0.02))), b = V3(at(Math.min(1, t2 + 0.02))), d = b.sub(a).normalize(), x = new THREE12.Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), z = new THREE12.Vector3().crossVectors(d, x), an = i / n * Math.PI * 2, pl = o.plait ? 0.72 + 0.42 * Math.abs(Math.sin(t2 * o.plait * Math.PI + (Math.sin(an) > 0 ? 0 : Math.PI / 2))) : 1, r = Math.max(0, p[3]) * pl * (1 + 0.1 * Math.sin(an * 5) * (o.plait ? 0 : 1)) * (j === 0 || j === m ? 0.02 : 1), ca = Math.cos(an) * r, sa = Math.sin(an) * r * (o.flat || 1);
+      return [p[0] + x.x * sa + z.x * ca, p[1] + x.y * sa + z.y * ca, p[2] + x.z * sa + z.z * ca, o.plait ? 0.45 + 0.65 * (pl - 0.72) / 0.42 : strand(an * 1.2, 1.5)];
+    }, { colour: true });
+  });
+}
+function beardSkin(S2, key2, full) {
+  return shapeOf(["beard2", key2, full ? 1 : 0].join("|"), () => {
+    const F4 = S2.face, nu = 40, nv = full ? 18 : 6;
+    return gridSkin(nu, nv, (i, j) => {
+      const u = i / nu * 2 - 1, v = j / nv;
+      if (!full) {
+        /* a moustache */
+        const x2 = u * 0.027 * F4.mw, y2 = F4.my + 0.0135 - 6e-3 * u * u - v * 85e-4 * (1 - 0.55 * u * u), p2 = S2(x2, y2, 0.085), k3 = Math.sin(Math.PI * Math.min(1, v + 0.12)) * (1 - u ** 6);
+        return [p2[0], p2[1] - 1e-3 * k3, p2[2] + 1e-4 + 52e-4 * k3 * (0.85 + 0.3 * hNoise(i, 4)), 0.75 + 0.35 * hNoise(i, 1)];
+      }
+      /* from the sideburns down round the jaw; it thins out round the mouth */
+      const az = u * 1.62, au = Math.abs(az), top2 = 1.62 + (au < 0.95 ? 0.34 * step1(0.95, 0.42, au) : -0.02 * (au - 0.95)) + 0.13 * bump1(au, 0.8, 0.16), bot = 2.72 - 0.5 * step1(0.7, 1.62, au), b = top2 + (bot - top2) * v, s = Math.sin(b), p = S2(Math.sin(az) * s, Math.cos(b), Math.cos(az) * s), ax = Math.abs(p[0]), ed = step1(0, 0.14, v) * step1(1, 0.8, v) * step1(1.62, 1.35, au);
+      const lip2 = step1(0.024 * F4.mw, 0.0165 * F4.mw, ax) * step1(F4.my - 0.0165, F4.my - 0.0105, p[1]) * step1(F4.my + 0.0135, F4.my + 9e-3, p[1]), nose2 = step1(F4.my + 0.017, F4.my + 0.022, p[1]) * step1(0.026, 0.02, ax), t2 = 0.0125 * ed * (0.82 + 0.36 * hNoise(i, j)) * (0.7 + 0.5 * step1(-0.04, -0.09, p[1])) - 6e-3 * Math.max(lip2, nose2) - 8e-4, l = Math.hypot(...p) || 1, k = 1 + t2 * (1 - Math.max(lip2, nose2)) / l - 5e-3 * Math.max(lip2, nose2) / l;
+      return [p[0] * k, p[1] * k, p[2] * k, 0.7 + 0.4 * hNoise(i * 3, j)];
+    }, { colour: true, closed: false });
+  });
+}
 var OWN_RIGS = /* @__PURE__ */ new Set();
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
@@ -5904,7 +6352,8 @@ function buildDriver(look, opts = {}) {
   outer.userData.cockpit = true;
   outer.add(g);
   g.scale.setScalar(HT);
-  const armK = 1 + 0.15 * bv("armLen"), legK = 1 + 0.15 * bv("legLen"), armR = 1 + 0.3 * bv("armThk") + 0.2 * BK, legR = 1 + 0.3 * bv("legThk") + 0.25 * BK;
+  const BD = buildOf(F3, bv), armK = 1 + 0.15 * bv("armLen"), legK = 1 + 0.15 * bv("legLen"), armR = (1 + 0.2 * bv("armThk") + 0.1 * BK) * (1 + 0.14 * BD.fat + 0.08 * BD.mus), legR = (1 + 0.2 * bv("legThk") + 0.12 * BK) * (1 + 0.12 * BD.fat + 0.06 * BD.mus);
+  const vMat = (c, o = {}) => mat3(c, { ...o, vertexColors: true });
   const add2 = (geom, m, x, y, z, parent = g) => {
     const o = new THREE12.Mesh(geom, m);
     o.position.set(x, y, z);
@@ -5933,43 +6382,24 @@ function buildDriver(look, opts = {}) {
       real = null;
     }
   }
+  const tKey = [F3 ? "f" : "m", BD.fat, BD.mus, ...["headW", "headH", "chinLen", "chinPro", "jawW", "jawLine", "eyeSp", "eyeH", "noseLen", "noseW", "nosePro", "mouthH", "mouthW", "lips", "cheekFull", "earSize", "earOut", "browH", "browThk", "browAng"].map((k) => Math.round(fv(k) * 8) / 8)].join();
+  const fq = (k) => Math.round(fv(k) * 8) / 8, HS = real ? null : toonHead(F3, fq, BD), balac = !!(WR.mask && WR.mask.type === "balaclava");
   if (!real) {
-    const hw = 1 + 0.08 * fv("headW"), hh = 1 + 0.06 * fv("headH");
-    hairG.scale.set(hw, hh, 1);
-    const skull = add2(sphere(0.1, 22, 18), skin, 0, 0.02, 0, head);
-    skull.scale.set(0.9 * hs * hw, 1.1 * hs * hh, 1 * hs);
-    const jaw = add2(sphere(0.068, 18, 14), skin, 0, -0.05 - 6e-3 * fv("chinLen"), 0.014 + 4e-3 * fv("chinPro"), head);
-    jaw.scale.set((F3 ? 0.86 : 0.98) * (1 + 0.12 * fv("jawW")), 0.85, 0.95);
-    const ex = 0.034 + 4e-3 * fv("eyeSp"), ey = 0.018 + 6e-3 * fv("eyeH"), es = 1 + 0.15 * fv("eyeSize");
+    const { ex, ey } = HS.face, sd = [...String(L.hc + L.skin + L.hair)].reduce((q, c) => q * 31 + c.charCodeAt(0) & 65535, 7), iris = L.skin === "dark" || L.skin === "brown" ? EYE_TOON[sd % 2] : EYE_TOON[sd % EYE_TOON.length];
+    add2(headSkin(HS, tKey, F3, fq, BD, L.beard === "stubble", !!opts.fast, balac), vMat(skinC, { roughness: 0.6 }), 0, 0, 0, head);
+    const es = 1 + 0.15 * fv("eyeSize");
     for (const s of [-1, 1]) {
-      const eye2 = add2(sphere(0.0135, 12, 10), white, s * ex, ey, 0.083, head);
-      eye2.scale.set(1.1 * es, 0.85 * es, 0.6);
-      eye2.rotation.z = s * 0.15 * fv("eyeTilt");
-      add2(sphere(8e-3, 10, 8), dark, s * ex, ey, 0.091, head).scale.setScalar(es);
-      const brow = add2(geo2("brow" + F3, () => new THREE12.BoxGeometry(F3 ? 0.03 : 0.036, F3 ? 5e-3 : 8e-3, 8e-3)), hairM, s * (ex + 1e-3), ey + 0.026 + 5e-3 * fv("browH"), 0.088, head);
-      brow.rotation.z = s * ((F3 ? -0.12 : -0.06) - 0.25 * fv("browAng"));
-      brow.scale.y = 1 + 0.5 * fv("browThk");
-      if (WR.mask && WR.mask.type === "balaclava") brow.visible = false;
-      const ear = add2(sphere(0.022, 10, 8), skin, s * 0.09 * hs * hw, 0.012, -5e-3, head);
-      ear.scale.set(0.45, 1, 0.75).multiplyScalar(1 + 0.2 * fv("earSize"));
-      ear.rotation.y = s * 0.4 * fv("earOut");
+      const at = HS(s * ex, ey, 0.085), e = new THREE12.Group();
+      e.position.set(s * ex, ey, at[2] - 0.0085);
+      e.rotation.set(0, s * 0.16, s * 0.12 * fv("eyeTilt"));
+      e.scale.setScalar(es * (F3 ? 1.05 : 0.98));
+      head.add(e);
+      const ball = add2(eyeSkin(iris), vMat("#ffffff", { roughness: 0.22 }), 0, 0, 0, e);
+      ball.rotation.y = -s * 0.16;
+      add2(lidSkin(F3, s, L.face && L.face.age > 0.6 ? 1 : 0), vMat(skinC, { roughness: 0.6 }), 0, 0, 0, e);
     }
-    const nose = add2(geo2("nose", () => {
-      const c = new THREE12.ConeGeometry(0.014, 0.04, 10);
-      c.rotateX(Math.PI / 2 - 0.35);
-      return c;
-    }), skin, 0, -5e-3 - 4e-3 * fv("noseLen"), 0.1, head);
-    nose.scale.set(1 + 0.3 * fv("noseW"), 1 + 0.2 * fv("noseLen"), 1 + 0.3 * fv("nosePro"));
-    const mouth = add2(geo2("mouth" + F3, () => new THREE12.CapsuleGeometry(F3 ? 6e-3 : 5e-3, F3 ? 0.022 : 0.026, 4, 8)), lip, 0, -0.05 + 4e-3 * fv("mouthH"), 0.079, head);
-    mouth.rotation.z = Math.PI / 2;
-    mouth.scale.set(1 + 0.4 * fv("lips"), 1 + 0.25 * fv("mouthW"), 1);
-    if (WR.mask && WR.mask.holes !== 3) mouth.visible = false;
+    if (!balac) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
   }
-  const cap2 = (sy = 0.5, r = 1.04, tilt = 0.5) => {
-    const m = add2(geo2("hcap" + sy + "|" + tilt, () => new THREE12.SphereGeometry(0.1, 24, 16, 0, Math.PI * 2, 0, Math.PI * sy).rotateX(-tilt)), hairM, 0, 0.02, 0, hairG);
-    m.scale.set(0.9 * hs * r, 1.1 * hs * r, 1 * hs * r);
-    return m;
-  };
   const hatOn = L.hat !== "none" || !!WR.hat, hd0 = head.children.length, hg0 = hairG.children.length;
   if (real) {
     try {
@@ -5977,76 +6407,35 @@ function buildDriver(look, opts = {}) {
     } catch (e) {
       console.warn("[overpass] realistic hair", e);
     }
-  } else if (L.hair === "short" && hatOn) cap2(0.5, 1.02, 0.42);
-  else if (L.hair === "curly" && hatOn) cap2(0.52, 1.03, 0.4);
-  else if (L.hair === "short") {
-    cap2(0.5, 1.05, 0.42);
-    add2(sphere(0.05), hairM, 0.012, 0.098, 0.03, hairG).scale.set(1.3, 0.38, 0.9);
-  } else if (L.hair === "buzz") cap2(0.46, 1.015, 0.5);
-  else if (L.hair === "curly") {
-    cap2(0.52, 1.06, 0.4);
-    for (let i = 0; i < 14; i++) {
-      const a = i / 14 * Math.PI * 2, y = 0.07 + i % 3 * 0.02;
-      add2(sphere(0.03, 10, 8), hairM, Math.cos(a) * 0.075 * hs, y, Math.sin(a) * 0.075 * hs - 0.01, hairG);
+  } else if (L.hair !== "bald") {
+    const H3 = L.hair, hm = vMat(L.hc, { roughness: 0.62 }), sk = (st, o) => add2(hairShell(HS, tKey, st, hatOn ? { ...o, top: Math.min(o.top, 5e-3), side: Math.min(o.side, 5e-3), quiff: 0, curl: o.curl ? 4e-3 : 0 } : o), hm, 0, 0, 0, head), fall = (o) => add2(hairFall(HS, tKey, o), hm, 0, 0, 0, head), tail = (k, p, o) => add2(hairTail(k, p, o), hm, 0, 0, 0, head), tie = (x, y, z, c = "#22242a") => add2(sphere(0.0185, 10, 8), mat3(c, { roughness: 0.7 }), x, y, z, head);
+    if (H3 === "short") sk("crop", { top: 0.0165, side: 65e-4, quiff: 0.011 });
+    else if (H3 === "buzz") sk("crop", { top: 4e-3, side: 25e-4, rid: 3e-4 });
+    else if (H3 === "curly") sk(F3 ? "cover" : "crop", { top: 0.021, side: F3 ? 0.019 : 0.011, curl: 0.015 });
+    else if (/^(long|bob|wavy|waist|longcurls)$/.test(H3)) {
+      const curl = H3 === "longcurls";
+      sk("cover", { top: 0.0135, side: 0.012, part: 1 });
+      fall(H3 === "bob" ? { len: 0.125, bob: 1, wide: 4e-3 } : H3 === "long" ? { len: 0.27 } : H3 === "waist" ? { len: 0.46 } : curl ? { len: 0.29, wave: 0.012, wk: 95, wide: 0.016 } : { len: 0.31, wave: 65e-4, wide: 8e-3 });
+    } else {
+      sk("back", { top: 9e-3, side: 6e-3 });
+      if (H3 === "pony") tail("pony", [[0, 0.05, -0.1, 0.014], [0, 0.052, -0.128, 0.026], [0, 5e-3, -0.152, 0.031], [0, -0.07, -0.158, 0.028], [0, -0.14, -0.168, 0.019], [0, -0.19, -0.172, 4e-3]], { flat: 1.15 }), tie(0, 0.05, -0.106);
+      else if (H3 === "highpony") tail("hpony", [[0, 0.102, -0.062, 0.014], [0, 0.132, -0.09, 0.026], [0, 0.1, -0.142, 0.032], [0, 0, -0.166, 0.031], [0, -0.12, -0.17, 0.025], [0, -0.23, -0.176, 0.015], [0, -0.28, -0.176, 3e-3]], { flat: 1.15, n: 22 }), tie(0, 0.105, -0.068);
+      else if (H3 === "bun") {
+        const b = tail("bun", Array.from({ length: 13 }, (_, i) => {
+          const a = i / 12 * Math.PI * 3.6, r = 0.024 - i * 12e-4;
+          return [Math.cos(a) * r, Math.sin(a) * r * 0.95 + 0.085, -0.098 - i * 2e-3, i ? 0.0195 - i * 3e-4 : 8e-3];
+        }), { n: 40 });
+        void b;
+      } else if (H3 === "braid") tail("braid", [[0, 0.03, -0.1, 0.02], [0, -0.01, -0.128, 0.027], [0, -0.08, -0.142, 0.026], [0, -0.18, -0.166, 0.024], [0, -0.3, -0.176, 0.02], [0, -0.38, -0.176, 0.014], [0, -0.41, -0.176, 0.01]], { plait: 9, n: 54, flat: 1.1 }), tie(0, -0.385, -0.176, "#c8455a");
+      else if (H3 === "pigtails") for (const s of [-1, 1]) tail("pig" + s, [[s * 0.082, 0.02, -0.035, 0.014], [s * 0.112, 0.022, -0.045, 0.024], [s * 0.132, -0.035, -0.045, 0.027], [s * 0.135, -0.1, -0.03, 0.025], [s * 0.13, -0.17, -0.015, 0.016], [s * 0.128, -0.2, -0.01, 3e-3]]), tie(s * 0.09, 0.02, -0.038, "#d64b7a");
     }
-  } else if (L.hair === "long" || L.hair === "bob") {
-    cap2(0.56, 1.05, 0.38);
-    const long = L.hair === "long", len = long ? 0.24 : 0.12;
-    const back = add2(geo2("hback" + long, () => new THREE12.CapsuleGeometry(0.075, len, 6, 16)), hairM, 0, -0.03 - len * 0.35, -0.045, hairG);
-    back.scale.set(1.25, 1, 0.55);
-    for (const s of [-1, 1]) {
-      const side = add2(geo2("hside" + long, () => new THREE12.CapsuleGeometry(0.03, len * 0.8, 4, 10)), hairM, s * 0.085 * hs, -0.02 - len * 0.3, 0, hairG);
-      side.scale.set(0.8, 1, 1.2);
-    }
-  } else if (L.hair === "pony") {
-    cap2(0.5, 1.05, 0.36);
-    const p = add2(geo2("pony", () => new THREE12.CapsuleGeometry(0.03, 0.16, 4, 12)), hairM, 0, -0.04, -0.12, hairG);
-    p.rotation.x = 0.35;
-    add2(sphere(0.022), mat3("#222", {}), 0, 0.045, -0.1, hairG);
-  } else if (L.hair === "bun") {
-    cap2(0.5, 1.05, 0.36);
-    add2(sphere(0.045, 14, 12), hairM, 0, 0.1, -0.08, hairG);
-  } else if (L.hair === "wavy" || L.hair === "waist") {
-    cap2(0.56, 1.05, 0.38);
-    const len = L.hair === "waist" ? 0.5 : 0.3;
-    const back = add2(geo2("hback" + L.hair, () => new THREE12.CapsuleGeometry(0.075, len, 6, 16)), hairM, 0, -0.03 - len * 0.38, -0.05, hairG);
-    back.scale.set(1.3, 1, 0.55);
-    for (const s of [-1, 1]) {
-      const side = add2(geo2("hside" + L.hair, () => new THREE12.CapsuleGeometry(0.03, len * 0.7, 4, 10)), hairM, s * 0.088 * hs, -0.02 - len * 0.32, 5e-3, hairG);
-      side.scale.set(0.85, 1, 1.25);
-      if (L.hair === "wavy") side.rotation.z = s * 0.12;
-    }
-  } else if (L.hair === "longcurls") {
-    cap2(0.54, 1.07, 0.38);
-    for (let i = 0; i < 26; i++) {
-      const a = Math.PI * (0.15 + i % 9 / 8 * 0.7), row = Math.floor(i / 9);
-      add2(sphere(0.034, 10, 8), hairM, Math.cos(a) * 0.09 * hs, -0.02 - row * 0.07, -Math.sin(a) * 0.07 * hs, hairG);
-    }
-  } else if (L.hair === "braid") {
-    cap2(0.5, 1.05, 0.36);
-    for (let i = 0; i < 9; i++) add2(sphere(0.026 - i * 12e-4, 10, 8), hairM, i % 2 ? 6e-3 : -6e-3, -0.02 - i * 0.045, -0.12 - Math.min(i, 3) * 8e-3, hairG);
-  } else if (L.hair === "pigtails") {
-    cap2(0.5, 1.05, 0.36);
-    for (const s of [-1, 1]) {
-      const p = add2(geo2("pig", () => new THREE12.CapsuleGeometry(0.026, 0.2, 4, 10)), hairM, s * 0.105 * hs, -0.1, -0.02, hairG);
-      p.rotation.z = s * 0.25;
-      add2(sphere(0.018), mat3("#d64b7a", {}), s * 0.095 * hs, 0, -0.03, hairG);
-    }
-  } else if (L.hair === "highpony") {
-    cap2(0.5, 1.05, 0.36);
-    add2(sphere(0.022), mat3("#222", {}), 0, 0.1, -0.06, hairG);
-    const p = add2(geo2("hpony", () => new THREE12.CapsuleGeometry(0.032, 0.3, 4, 12)), hairM, 0, -0.02, -0.14, hairG);
-    p.rotation.x = 0.28;
   }
-  if (!real && (L.beard === "beard" || L.beard === "stubble")) {
-    const b = add2(geo2("beard", () => new THREE12.SphereGeometry(0.08, 18, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55)), L.beard === "beard" ? hairM : mat3(new THREE12.Color(L.hc).lerp(new THREE12.Color(skinC), 0.55).getHexString().replace(/^/, "#"), { roughness: 0.9 }), 0, -0.03, 0.012, hairG);
-    b.scale.set(1.12, L.beard === "beard" ? 1.05 : 0.95, 1.08);
-  }
-  if (L.beard === "mustache") {
-    const m = add2(geo2("stache", () => new THREE12.CapsuleGeometry(8e-3, 0.036, 4, 8)), hairM, 0, -0.035, 0.088, hairG);
-    m.rotation.z = Math.PI / 2;
-    if (real) {
-      m.position.set(0, real.mouthY / hairG.scale.y, (real.mouthZ + 4e-3) / hairG.scale.z);
+  if (!real && L.beard === "beard") add2(beardSkin(HS, tKey, true), vMat(L.hc, { roughness: 0.85 }), 0, 0, 0, head);
+  if (L.beard === "mustache" || !real && L.beard === "beard") {
+    if (!real) add2(beardSkin(HS, tKey, false), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
+    else {
+      const m = add2(geo2("stache", () => new THREE12.CapsuleGeometry(8e-3, 0.036, 4, 8)), hairM, 0, real.mouthY / hairG.scale.y, (real.mouthZ + 4e-3) / hairG.scale.z, hairG);
+      m.rotation.z = Math.PI / 2;
       m.scale.set(0.8, 1.15, 0.8);
     }
   }
@@ -6057,20 +6446,11 @@ function buildDriver(look, opts = {}) {
       for (const q of head.children.slice(hd0)) if (q !== hairG) head.remove(q);
       for (const q of hairG.children.slice(hg0)) hairG.remove(q);
     }
-    const _o = {}, hw = 1 + 0.08 * fv("headW"), hh = 1 + 0.06 * fv("headH"), jx = (F3 ? 0.86 : 0.98) * (1 + 0.12 * fv("jawW"));
-    const S2 = real ? (dx, dy, dz) => {
+    const _o = {}, S2 = real ? (dx, dy, dz) => {
       surf(dx, dy, dz, real.P, _o);
       return [_o.x, _o.y + real.C, _o.z];
-    } : (dx, dy, dz) => {
-      /* the cartoon head is a skull and a jaw stuck together (and a nose): go out along the ray to whichever is further */
-      const ray = (cy2, cz, rx, ry, rz) => {
-        const A2 = (dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2, B2 = -(dy * cy2 / ry ** 2 + dz * cz / rz ** 2), C3 = (cy2 / ry) ** 2 + (cz / rz) ** 2 - 1, D = B2 * B2 - A2 * C3;
-        return D < 0 ? 0 : (-B2 + Math.sqrt(D)) / A2;
-      };
-      const r = Math.max(ray(0.02, 0, 0.09 * hs * hw, 0.11 * hs * hh, 0.1 * hs), ray(-0.05 - 6e-3 * fv("chinLen"), 0.014 + 4e-3 * fv("chinPro"), 0.068 * jx, 0.058, 0.0646)), y = dy * r, z = dz * r, x = dx * r;
-      return [x, y, z + (dz > 0 ? 0.02 * (1 + 0.3 * fv("nosePro")) * Math.exp(-((x / 0.016) ** 2) - ((y + 0.01) / 0.02) ** 2) : 0)];
-    };
-    S2.face = real ? { ex: real.P.ex, ey: real.C + real.P.ey, my: real.mouthY, ny: real.C + real.P.ny, rx: real.P.Rx, ears: 1 } : { ex: 0.034 + 4e-3 * fv("eyeSp"), ey: 0.018 + 6e-3 * fv("eyeH"), my: -0.05 + 4e-3 * fv("mouthH"), ny: -8e-3, rx: 0.09 * hs * hw };
+    } : (dx, dy, dz) => HS(dx, dy, dz);
+    S2.face = real ? { ex: real.P.ex, ey: real.C + real.P.ey, my: real.mouthY, ny: real.C + real.P.ny, rx: real.P.Rx, ears: 1 } : { ex: HS.face.ex, ey: HS.face.ey, my: HS.face.my, ny: HS.face.ny, rx: HS.face.rx, ears: 1 };
     maskG = new THREE12.Group();
     maskBuild(maskG, WR.mask, S2, WR.mask.id);
     head.add(maskG);
@@ -6080,7 +6460,7 @@ function buildDriver(look, opts = {}) {
   /* a beanie sits on the brow, not over it: the rim goes above the eyebrows of this face, tipped back so it covers the ears' tops
      and the back of the head */
   const beanie2 = (m, cuff, pom) => {
-    const eye2 = real ? (real.C + real.P.ey) / hairG.scale.y : 0.018 + 6e-3 * fv("eyeH"), T5 = 0.27, zr = 0.113 * hs, b = new THREE12.Group();
+    const eye2 = real ? (real.C + real.P.ey) / hairG.scale.y : HS.face.ey, T5 = 0.27, zr = 0.113 * hs, b = new THREE12.Group();
     b.position.set(0, eye2 + 0.043 - zr * Math.sin(T5) + 4e-3, -5e-3);
     b.rotation.x = -T5;
     hairG.add(b);
@@ -6264,57 +6644,54 @@ function buildDriver(look, opts = {}) {
       a.rotation.y = s * 0.12;
     }
   }
-  const nk = real ? F3 ? [0.047, 0.055] : [0.057, 0.066] : F3 ? [0.045, 0.054] : [0.056, 0.067];
-  const neck = add2(geo2("neck" + nk, () => new THREE12.CylinderGeometry(nk[0], nk[1], 0.1, 18)), skin, 0, -0.12, -0.045);
+  /* the neck widens into the shoulders */
+  const nkR = (F3 ? 0.0445 : 0.055) * (1 + 0.1 * BK + 0.16 * BD.mus + 0.14 * BD.fat), nkK = Math.round(nkR * 500) / 500;
+  const neck = add2(shapeOf("neck2|" + nkK + F3, () => gridSkin(18, 8, (i, j) => {
+    const a = i / 18 * Math.PI * 2, t2 = j / 8, fl = step1(0.45, 1, t2), r = nkK * (1 + 0.04 * (1 - t2) + 0.1 * fl), s = Math.sin(a), c = Math.cos(a);
+    return [s * r * (1 + 0.12 * fl), 0.075 - t2 * 0.155, c * r * (0.98 - 0.1 * fl) - 8e-3 * t2 + (c > 0 ? 25e-4 * bump1(Math.abs(s), 0.35, 0.14) * step1(0.2, 0.7, t2) : 0), 1 - 0.18 * step1(0.35, 0, t2) * Math.max(0, c)];
+  }, { colour: true })), vMat(skinC, { roughness: 0.62 }), 0, -0.12, -0.045);
   const topParts = [], pantParts = [];
-  const torso = add2(torsoGeo(F3), top, 0, -0.2, -0.06);
+  const torso = add2(torsoSkin(BD), top, 0, -0.2, -0.06);
   topParts.push(torso);
   /* every piece that shapes the shirt; a jacket gets a slightly bigger copy of each, so nothing of the shirt pokes through */
   const shellSrc = [torso];
   torso.rotation.x = opts.stand ? 0 : -0.1;
-  const tsy = 1 + 0.15 * bv("torsoLen"), tsx = (1 + 0.15 * bv("shoulderW")) * (1 + 0.15 * bv("chest") + 0.15 * BK), tsz = 1 + 0.2 * bv("chest") + 0.2 * BK + 0.1 * Math.max(0, bv("belly"));
-  torso.scale.set(tsx, tsy, tsz);
-  if (bv("belly") > 0.05 || BK > 0.3) {
-    const bl = Math.max(0, bv("belly")) + Math.max(0, BK - 0.3) * 0.6, b = add2(sphere(0.13, 18, 14), top, 0, -0.2 - 0.36 * tsy, 0);
-    b.scale.set((F3 ? 1.05 : 1.15) * tsx, 0.95 * tsy, 0.55 + 0.55 * bl);
-    b.position.z = -0.03 + 0.07 * bl;
-    topParts.push(b);
-    shellSrc.push(b);
-  }
-  const sw = (F3 ? 0.165 : 0.2) * (1 + 0.18 * bv("shoulderW") + 0.08 * BK);
+  /* the body's size at a height below the neck, as the scale of a ring 0.15 across: what belts, hems and straps sit on */
+  const tsy = 1 + 0.15 * bv("torsoLen"), hemS = torsoAt(BD, -0.44), tsx = hemS[0] / 0.15, tsz = (hemS[1] + hemS[2]) / 2 / 0.093;
+  const ringAt = (o, y, kx = 1, kz = 1) => {
+    const q = torsoAt(BD, (y + 0.2) / tsy);
+    o.scale.x = q[0] / 0.15 * kx;
+    o.scale.y = (q[1] + q[2]) / 2 / 0.15 * kz;
+    o.position.z = -0.06 + (q[1] - q[2]) / 2;
+    return o;
+  };
+  torso.scale.set(1, tsy, 1);
+  const bareArm = !!(WR.top && WR.top.type === "tank") || top === skin;
+  const shY = -0.25 - 0.03 * (armR - 1), sw = (F3 ? 0.151 : 0.184) * (1 + 0.13 * bv("shoulderW") + 0.06 * BK + 0.035 * BD.mus + 0.05 * BD.fat);
   for (const s of [-1, 1]) {
-    const o = add2(sphere(F3 ? 0.048 : 0.054), outerS || top, s * sw, -0.228, -0.055);
-    o.scale.set(armR, armR * 0.9, armR);
+    const o = add2(sphere(F3 ? 0.0495 : 0.0575), outerS || (bareArm ? skin : top), s * sw * 0.96, shY - 6e-3, -0.054);
+    o.scale.set(armR * 1.03, armR * 0.96, armR * 1.03);
+    if (bareArm) o.scale.multiplyScalar(0.94);
     shellSrc.push(o);
+    topParts.push(o);
   }
-  if (F3) for (const s of [-1, 1]) {
-    const b = add2(bustGeo(s), top, s * 0.05, -0.325, 0);
-    b.scale.set(1.05, 0.85, 0.62);
-    topParts.push(b);
-    shellSrc.push(b);
-  }
-  const collar2 = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), top, 0, -0.18, -0.045);
-  collar2.rotation.x = Math.PI / 2;
+  const collar2 = add2(geo2("collar3", () => new THREE12.TorusGeometry(0.05, 75e-4, 7, 22)), top, 0, -0.166, -0.052);
+  collar2.rotation.x = Math.PI / 2 + 0.16;
+  collar2.scale.setScalar(nkR * 1.13 / 0.05);
+  collar2.scale.z = 1.3;
+  if (top === skin) collar2.visible = false, collar2.userData.off = 1;
   topParts.push(collar2);
-  const trap = add2(sphere(0.1, 20, 12), outerM || top, 0, -0.19, -0.07);
-  trap.scale.set((F3 ? 1.45 : 1.75) * tsx, 0.42, 0.62 * tsz);
-  topParts.push(trap);
-  shellSrc.push(trap);
-  const hemY = -0.2 - 0.44 * tsy, hem = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), top, 0, hemY, -0.06);
-  hem.rotation.x = Math.PI / 2;
-  hem.scale.set(tsx * (F3 ? 1.02 : 1), 0.62 * tsz * 1.02, 1);
-  topParts.push(hem);
-  shellSrc.push(hem);
-  const belt = add2(geo2("belt", () => new THREE12.TorusGeometry(0.15, 0.014, 6, 28)), mat3("#2a1d14", { roughness: 0.5 }), 0, hemY - 0.035, -0.06);
+  const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3("#2a1d14", { roughness: 0.5 }), 0, hemY - 0.03, -0.06);
   belt.rotation.x = Math.PI / 2;
-  belt.scale.set(tsx * (F3 ? 0.98 : 0.98), 0.6 * tsz, 1);
+  ringAt(belt, hemY, 0.925, 0.925);
+  belt.scale.z = 1.7;
   pantParts.push(belt);
   if (!opts.undress) {
-  const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.035, -0.06 + 0.6 * tsz * 0.15 * 0.98 + 0.012);
+  const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.03, belt.position.z + belt.scale.y * 0.15 + 9e-3);
   buckle.rotation.x = torso.rotation.x;
   pantParts.push(buckle);
   }
-  const tRot = torso.rotation.x, frontZ2 = -0.06 + 0.125 * tsz;
+  const tRot = torso.rotation.x, chS = torsoAt(BD, -0.1), frontZ2 = -0.06 + chS[1] + (F3 ? 0.012 : 4e-3), backZ2 = -0.06 - chS[2];
   /* where the front (or back) surface of a set of meshes is, found by casting a ray at them: so buttons, pockets and zips
      sit on the cloth instead of floating off it or sinking in */
   const _rc = new THREE12.Raycaster(), _ro = new THREE12.Vector3(), _rd = new THREE12.Vector3();
@@ -6329,7 +6706,7 @@ function buildDriver(look, opts = {}) {
       if (h) return g.worldToLocal(h.point.clone()).z;
     } catch {
     }
-    return back ? -0.06 - 0.125 * tsz : frontZ2;
+    return back ? backZ2 : frontZ2;
   };
   const stick = (geom, m, x, y, list, lift = 2e-3, tilt = tRot) => {
     const o = add2(geom, m, x, y, surfZ(list, x, y) + lift);
@@ -6339,11 +6716,11 @@ function buildDriver(look, opts = {}) {
   };
   const btnG = geo2("btn", () => new THREE12.CylinderGeometry(5.5e-3, 5.5e-3, 3e-3, 10).rotateX(Math.PI / 2));
   if (WR.outer) {
-    const hipW3 = 1 + 0.22 * bv("hipW") + 0.12 * BK, O = WR.outer, puff = O.type === "puffer", kx = puff ? 1.14 : 1.07, kz = puff ? 1.24 : 1.12;
+    const hipW3 = 1 + 0.2 * bv("hipW") + 0.1 * BK + 0.15 * BD.fat, O = WR.outer, puff = O.type === "puffer", KX = puff ? 1.12 : 1.055, KZ = puff ? 1.2 : 1.1, kx = KX, kz = KZ;
     const shell = [];
     for (const o of shellSrc) {
-      const flat = Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.3, ky = o === torso ? 1.01 : 1.09;
-      const c = add2(o.geometry, outerM, o.position.x * kx, o.position.y + (o === torso ? 0 : 4e-3), -0.06 + (o.position.z + 0.06) * kz);
+      const flat = Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.3, ky = o === torso ? 1.01 : 1.03, jt = o !== torso, kx = jt ? puff ? 1.07 : 1.03 : KX, kz = jt ? puff ? 1.08 : 1.04 : KZ;
+      const c = add2(o.geometry, outerM, o.position.x * (jt ? 1.01 : kx), o.position.y, -0.06 + (o.position.z + 0.06) * kz);
       c.rotation.copy(o.rotation);
       if (flat) c.scale.set(o.scale.x * kx, o.scale.y * kz, o.scale.z * ky);
       else c.scale.set(o.scale.x * kx, o.scale.y * ky, o.scale.z * kz);
@@ -6440,7 +6817,8 @@ function buildDriver(look, opts = {}) {
         }
         const bt2 = add2(geo2("trB", () => new THREE12.TorusGeometry(0.15, 0.013, 6, 30)), outerM, 0, -0.2 - 0.27 * tsy, -0.06);
         bt2.rotation.x = Math.PI / 2 + tRot;
-        bt2.scale.set(tsx * kx * (F3 ? 0.86 : 0.98), 0.62 * tsz * kz * 1, 1.7);
+        ringAt(bt2, -0.2 - 0.27 * tsy, kx * 1.02, kz * 1.03);
+        bt2.scale.z = 1.7;
         topParts.push(bt2);
         stick(geo2("trK", () => new THREE12.BoxGeometry(0.044, 0.042, 6e-3)), mat3("#6b4a2a", { roughness: 0.35 }), 0.012, -0.2 - 0.27 * tsy, shell, 0.014);
       } else for (let i = 0; i < 4; i++) stick(geo2("rnT", () => new THREE12.CylinderGeometry(6e-3, 6e-3, 0.04, 8).rotateZ(Math.PI / 2)), mat3("#e9e2cf", { roughness: 0.6 }), 0, -0.27 - i * 0.08 * tsy, shell, 7e-3);
@@ -6460,7 +6838,7 @@ function buildDriver(look, opts = {}) {
     if (puff) for (let i = 0; i < 4; i++) {
       const r = add2(geo2("puffR", () => new THREE12.TorusGeometry(0.15, 0.016, 6, 28)), outerM, 0, -0.27 - i * 0.085 * tsy, -0.055);
       r.rotation.x = Math.PI / 2 + tRot;
-      r.scale.set(tsx * 1.15, 0.62 * tsz * 1.28, 1);
+      ringAt(r, -0.27 - i * 0.085 * tsy, 1.15, 1.26);
       topParts.push(r);
     }
     if (O.type !== "vest") for (const s2 of [-1, 1]) if (!/^(trench|rain|leather|blazer)$/.test(O.type)) {
@@ -6482,11 +6860,11 @@ function buildDriver(look, opts = {}) {
     hr.scale.set(1.08, 1.1, 1);
     topParts.push(hr);
     if (!WR.outer) {
-      const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), top, 0, -0.2 - 0.38 * tsy, frontZ2 - 0.01);
+      const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), top, 0, -0.2 - 0.36 * tsy, surfZ([torso], 0, -0.2 - 0.36 * tsy) - 4e-3);
       pk.rotation.x = tRot;
       topParts.push(pk);
       for (const s2 of [-1, 1]) {
-        const st2 = add2(geo2("hstr", () => new THREE12.CylinderGeometry(4e-3, 4e-3, 0.1, 5)), white, s2 * 0.025, -0.24, frontZ2 + 0.012);
+        const st2 = add2(geo2("hstr", () => new THREE12.CylinderGeometry(4e-3, 4e-3, 0.1, 5)), white, s2 * 0.025, -0.24, surfZ([torso], s2 * 0.025, -0.27) + 5e-3);
         topParts.push(st2);
       }
     }
@@ -6658,7 +7036,7 @@ function buildDriver(look, opts = {}) {
     if (A.type === "scarf") {
       const c = add2(geo2("scarf", () => new THREE12.TorusGeometry(0.062, 0.026, 8, 20)), am, 0, -0.165, -0.045);
       c.rotation.x = Math.PI / 2;
-      const t2 = add2(geo2("scarfT", () => new THREE12.BoxGeometry(0.05, 0.2, 0.02)), am, 0.04, -0.26, frontZ2 + 0.02);
+      const t2 = add2(geo2("scarfT", () => new THREE12.BoxGeometry(0.05, 0.2, 0.02)), am, 0.04, -0.26, Math.max(surfZ([torso], 0.04, -0.2), surfZ([torso], 0.04, -0.34)) + (WR.outer ? 0.028 : 0.012));
       t2.rotation.set(tRot, 0, 0.08);
       topParts.push(t2);
     }
@@ -6680,7 +7058,7 @@ function buildDriver(look, opts = {}) {
         e.center();
         return e;
       };
-      const dark = mat3("#1f2124", { roughness: 0.9 }), zip = mat3("#b8bcc2", { roughness: 0.3, metalness: 0.8 }), backZ = -0.06 - 0.125 * tsz, bz = backZ - 0.075;
+      const dark = mat3("#1f2124", { roughness: 0.9 }), zip = mat3("#b8bcc2", { roughness: 0.3, metalness: 0.8 }), backZ = backZ2, bz = backZ - 0.07;
       const pack = new THREE12.Group();
       pack.position.set(0, -0.33, bz);
       pack.rotation.x = tRot;
@@ -6740,12 +7118,12 @@ function buildDriver(look, opts = {}) {
       c.computeVertexNormals();
       return c;
     }), sm, 0, -0.2 - 0.46 * tsy - 0.36, -0.045);
-    sk.scale.set(tsx * 1.12, 1, 0.78 * tsz);
+    sk.scale.set(((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * 1.03 / 0.15, 1, 0.84 * tsz);
     pantParts.push(sk);
   } else if (skirt) {
     const sk = add2(geo2("skirt2", () => {
       /* pleated: the hem zig-zags in and out, the pleats opening up towards the bottom */
-      const c = new THREE12.CylinderGeometry(0.15, 0.24, 0.3, 64, 3, true), P = c.attributes.position;
+      const c = new THREE12.CylinderGeometry(0.15, 0.205, 0.3, 64, 3, true), P = c.attributes.position;
       for (let i = 0; i < P.count; i++) {
         const x = P.getX(i), z = P.getZ(i), y = P.getY(i), a = Math.atan2(z, x), t2 = (0.15 - y) / 0.3, f = 16 * a / (Math.PI * 2), tri = Math.abs(f - Math.floor(f) - 0.5) * 2;
         const k = 1 + (tri - 0.5) * 0.09 * t2;
@@ -6755,21 +7133,25 @@ function buildDriver(look, opts = {}) {
       c.computeVertexNormals();
       return c;
     }), WR.bottom.dm || (WR.bottom.dm = Object.assign(pants.clone(), { side: THREE12.DoubleSide })), 0, -0.2 - 0.52 * tsy - 0.1, -0.04);
-    sk.scale.set(tsx * 1.22 * (1 + 0.15 * bv("hipW") + 0.1 * BK), 1, 0.86 * tsz * (1 + 0.1 * BK));
+    {
+      const hw3 = (F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR;
+      sk.position.y += 0.022;
+      sk.scale.set(hw3 * 1.06 / 0.15, 1, Math.max(0.84 * tsz, (0.1 + 0.03 * legR) / 0.15));
+    }
     pantParts.push(sk);
   }
-  const hipY = -0.2 - 0.52 * tsy, hipW = (F3 ? 0.095 : 0.09) * (1 + 0.22 * bv("hipW") + 0.12 * BK), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
+  const hipY = -0.2 - 0.52 * tsy, hipW = (F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR), L1 = 0.42 * legK, fK = 1 + 0.25 * bv("footSize");
   const legs = [], shoeKind = WR.shoes && WR.shoes.kind || (WR.shoes && WR.shoes.id === "kc_loafers" ? "loafer" : "sneaker");
   const shoeAcc = WR.shoes && WR.shoes.glow ? mat3(WR.shoes.acc, { roughness: 0.4, emissive: WR.shoes.acc, emissiveIntensity: 1.3 }) : WR.shoes && WR.shoes.acc ? mat3(WR.shoes.acc, { roughness: 0.55 }) : WR.shoes && WR.shoes.id === "mm_sneakers" ? mat3("#c9ced6", { roughness: 0.6 }) : WR.shoes ? lace : mat3("#d9d6cf", { roughness: 0.7 });
   for (const s of [-1, 1]) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const bt = WR.bottom && WR.bottom.type, th = add2(limbGeo("thigh"), skirt ? skin : pants, 0, 0, 0);
-    limbT(th, hip, knee, (F3 ? 0.092 : 0.088) * legR, 0.95);
+    const bt = WR.bottom && WR.bottom.type, bareL = skirt || opts.undress, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt ? skin : pants, 0, 0, 0);
+    limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
     if (maxi) th.visible = false;
-    const sh = add2(limbGeo("shin"), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
-    limbT(sh, knee, ankle, 0.064 * legR);
+    const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
+    limbA(sh, knee, ankle, 0.064 * legR);
     const ft = opts.barefoot ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
@@ -6783,11 +7165,7 @@ function buildDriver(look, opts = {}) {
     legRig.push({ s, th: legs[i * 3], sh: legs[i * 3 + 1], ft: legs[i * 3 + 2], hip: new THREE12.Vector3(s * (hipW + 0.01), hipY, -0.02) });
   }
   const _k = new THREE12.Vector3(), _an = new THREE12.Vector3();
-  const aim = (m, a, b) => {
-    _a2.subVectors(b, a);
-    m.position.addVectors(a, b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(_up, _a2.normalize());
-  };
+  const aim = (m, a, b) => limbA(m, a, b, 0);
   function setLeg(L2, w2, bend) {
     _k.set(L2.hip.x, L2.hip.y - L1 * Math.cos(w2), L2.hip.z + L1 * Math.sin(w2));
     _an.set(L2.hip.x, _k.y - L1 * Math.cos(w2 - bend), _k.z + L1 * Math.sin(w2 - bend));
@@ -6840,42 +7218,36 @@ function buildDriver(look, opts = {}) {
   }
   if (opts.stand) {
     for (const L2 of legRig) {
-      limbT(L2.th, L2.hip, _k.set(L2.hip.x, L2.hip.y - L1, L2.hip.z), (F3 ? 0.092 : 0.088) * legR, 0.95);
-      limbT(L2.sh, _k, _an.set(L2.hip.x, L2.hip.y - 2 * L1, L2.hip.z), 0.064 * legR);
+      limbA(L2.th, L2.hip, _k.set(L2.hip.x, L2.hip.y - L1, L2.hip.z), (F3 ? 0.09 : 0.087) * legR);
+      limbA(L2.sh, _k, _an.set(L2.hip.x, L2.hip.y - 2 * L1, L2.hip.z), 0.064 * legR);
     }
     walk(0, 0);
   }
   const standH = (-(hipY - 2 * L1) + 0.045 * fK) * HT;
-  const seatM = add2(sphere(0.15, 18, 12), pants, 0, hipY + 0.02, -0.03);
-  seatM.scale.set((F3 ? 1.18 : 1.1) * hipW / (F3 ? 0.095 : 0.09) * (opts.stand ? 0.88 : 1), opts.stand ? 0.52 : 0.6, (1 + 0.2 * BK) * (opts.stand ? 0.66 : 1));
-  if (opts.stand) seatM.position.z = -0.045;
+  const seatM = add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand), pants, 0, hemY, -0.057);
+  if (WR.bottom && WR.bottom.type === "shorts" || opts.undress) seatM.scale.set(1.01, 1, 1.01);
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
-    const sh = new THREE12.Vector3(s * sw, -0.235, -0.05);
+    const sh = new THREE12.Vector3(s * sw, shY, -0.052);
     const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
-    const up = add2(limbGeo("upper"), longM || skin, 0, 0, 0), fo = add2(limbGeo("fore"), longM || skin, 0, 0, 0), sl = add2(limbGeo("sleeve"), tt === "tank" && !outerS ? skin : longM || top, 0, 0, 0);
+    const up = add2(limbSkin(longM ? "upperC" : "upper", BD.mus, BD.aFat), longM || skin, 0, 0, 0), fo = add2(limbSkin(longM ? "foreC" : "fore", BD.mus, BD.aFat), longM || skin, 0, 0, 0), sl = add2(limbSkin("sleeve", BD.mus, BD.aFat), longM || top, 0, 0, 0);
+    if (longM || bareArm) sl.visible = false, sl.userData.off = 1;
     topParts.push(sl);
     const hand = new THREE12.Group();
     g.add(hand);
-    hand.scale.setScalar(1 + 0.25 * bv("handSize"));
-    const palm = add2(sphere(0.045, 14, 10), skin, 0, 0, 0, hand);
-    palm.scale.set(0.75, 0.42, 1);
-    for (let k = 0; k < 4; k++) {
-      const fl = [0.042, 0.048, 0.045, 0.036][k], fx = (-0.024 + k * 0.016) * -s, f1 = add2(geo2("fing" + k, () => new THREE12.CapsuleGeometry(85e-4, fl, 4, 8)), skin, fx, -0.012 - Math.abs(k - 1.5) * 2e-3, 0.058 + fl * 0.32, hand);
-      f1.rotation.x = Math.PI / 2 + 0.55;
-      f1.rotation.z = (k - 1.5) * 0.06 * s;
-    }
-    const thumb2 = add2(geo2("thumb", () => new THREE12.CapsuleGeometry(0.013, 0.035, 4, 8)), skin, -s * 0.035, 0, 0.02, hand);
-    thumb2.rotation.set(Math.PI / 2, 0, s * 0.6);
+    hand.scale.setScalar((1 + 0.25 * bv("handSize")) * (F3 ? 0.9 : 1) * (1 + 0.06 * BD.mus + 0.05 * BD.fat));
+    add2(handSkin(s), skin, 0, 0, 0, hand);
     return { s, sh, up, fo, sl, hand };
   });
-  const U3 = 0.29 * armK, Fa = 0.27 * armK, aR = armR;
-  const _t = new THREE12.Vector3(), _e4 = new THREE12.Vector3(), _d2 = new THREE12.Vector3(), _p6 = new THREE12.Vector3(), _w = new THREE12.Vector3();
+  const U3 = 0.29 * armK, Fa = 0.27 * armK, aR = armR, side3 = opts.stand ? Math.max(torsoAt(BD, -0.34)[0], hipW + 0.085 * legR) + 0.03 + 0.02 * armR : 0;
+  const _pf = new THREE12.Vector3(), _t = new THREE12.Vector3(), _e4 = new THREE12.Vector3(), _d2 = new THREE12.Vector3(), _p6 = new THREE12.Vector3(), _w = new THREE12.Vector3();
   function setArms(T3) {
     for (const A of arms) {
       const tgt = T3 && T3[A.s < 0 ? 0 : 1];
       if (tgt) _t.copy(tgt).multiplyScalar(1 / HT);
       else _t.copy(_p6.set(A.s * 0.12, hipY + 0.1, 0.25));
+      /* arms hanging at the sides stay clear of the hips and the belly */
+      if (side3 && _t.y < -0.42 && Math.abs(_t.z) < 0.17 && Math.abs(_t.x) > 0.1) _t.x = A.s * Math.max(_t.x * A.s, side3);
       _d2.subVectors(_t, A.sh);
       let dist = _d2.length();
       const reach = U3 + Fa - 5e-3;
@@ -6886,12 +7258,13 @@ function buildDriver(look, opts = {}) {
       }
       dist = Math.max(dist, 0.08);
       const a = (U3 * U3 + dist * dist - Fa * Fa) / (2 * U3 * dist), ang = Math.acos(Math.max(-1, Math.min(1, a)));
-      const dir = _d2.clone().normalize(), pole = _w.set(A.s * 0.6, -1, -0.2).normalize();
+      const dir = _d2.clone().normalize(), hang = step1(-0.72, -0.94, dir.y), pole = _w.set(A.s * (0.6 - 0.42 * hang), -1 + 0.8 * hang, -0.2 - 0.8 * hang).normalize();
       pole.addScaledVector(dir, -pole.dot(dir)).normalize();
       _e4.copy(A.sh).addScaledVector(dir, Math.cos(ang) * U3).addScaledVector(pole, Math.sin(ang) * U3);
-      limbT(A.up, A.sh, _e4, (F3 ? 0.043 : 0.05) * aR);
-      limbT(A.fo, _e4, _t, (F3 ? 0.036 : 0.042) * aR);
-      limbT(A.sl, A.sh, _p6.copy(A.sh).lerp(_e4, 0.5), (F3 ? 0.05 : 0.058) * aR);
+      _pf.copy(pole).multiplyScalar(-1);
+      limbA(A.up, A.sh, _e4, (F3 ? 0.0425 : 0.05) * aR, _pf);
+      limbA(A.fo, _e4, _t, (F3 ? 0.0355 : 0.0425) * aR, _pf);
+      if (A.sl.visible) limbA(A.sl, A.sh, _p6.copy(A.sh).lerp(_e4, 0.55), (F3 ? 0.0505 : 0.0585) * aR, _pf);
       A.hand.position.copy(_t);
       A.hand.quaternion.setFromUnitVectors(new THREE12.Vector3(0, 0, 1), _d2.subVectors(_t, _e4).normalize());
     }
@@ -6910,11 +7283,11 @@ function buildDriver(look, opts = {}) {
     const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
     for (const A of arms) {
       if (longM) {
-        const c = band(A.fo, longM, 0.95, 0.86);
-        c.scale.y = 1.6;
+        const c = band(A.fo, longM, 0.965, 0.87);
+        c.scale.y = 1.5;
         topParts.push(c);
         if (outerM && WR.outer.type === "puffer") topParts.push(band(A.up, outerM, 0.5, 1.07));
-      } else if (tt !== "tank") topParts.push(band(A.sl, tt === "jersey" ? mat3("#f4f4f2", { roughness: 0.6 }) : top, 0.97, 1.03));
+      } else if (tt === "jersey") topParts.push(band(A.sl, mat3("#f4f4f2", { roughness: 0.6 }), 0.95, 1.08));
     }
     const bt = WR.bottom && WR.bottom.type;
     for (let i = 0; i < 2; i++) {
@@ -6922,7 +7295,7 @@ function buildDriver(look, opts = {}) {
       const cg3 = WR.bottom && WR.bottom.cargo;
       if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.93, 1], ...bt === "shorts" ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
         /* flap pockets on the outside of the leg */
-        const sd3 = i ? 1 : -1, pk3 = new THREE12.Mesh(geo2("cgP", () => new THREE12.BoxGeometry(0.22, 0.32, 0.95)), pants), fl3 = new THREE12.Mesh(geo2("cgF", () => new THREE12.BoxGeometry(0.27, 0.08, 1.02)), pants);
+        const sd3 = i ? -1 : 1, pk3 = new THREE12.Mesh(geo2("cgP", () => new THREE12.BoxGeometry(0.22, 0.32, 0.95)), pants), fl3 = new THREE12.Mesh(geo2("cgF", () => new THREE12.BoxGeometry(0.27, 0.08, 1.02)), pants);
         pk3.position.set(sd3 * x3, y3, 0);
         pk3.scale.setScalar(k3);
         fl3.position.set(sd3 * x3, y3 + 0.16 * k3, 0);
@@ -6936,9 +7309,6 @@ function buildDriver(look, opts = {}) {
       if (bt === "shorts") pantParts.push(band(th, pants, 0.9, 0.78));
       else if (bt === "tights") {
       } else if (!skirt) {
-        const c = band(sh, pants, 0.97, 0.62);
-        c.scale.y = 1.4;
-        pantParts.push(c);
       }
     }
   }
@@ -6958,7 +7328,7 @@ function buildDriver(look, opts = {}) {
       maskG.scale.setScalar(H3.head ? 1.06 : 1);
     }
     if (cm) cm.visible = !!custom.mask.on;
-    for (const o of topParts) o.visible = !H3.top;
+    for (const o of topParts) o.visible = !H3.top && !o.userData.off;
     for (const o of pantParts) o.visible = !H3.pants;
     for (let i = 0; i < 2; i++) {
       const sg = legs[i * 3 + 2] && legs[i * 3 + 2].userData.shoe;
@@ -7171,6 +7541,46 @@ function buildDriver(look, opts = {}) {
     c.g.rotation.set(m.pitch * D, m.yaw * D, m.roll * D, "YXZ");
     c.g.scale.setScalar(m.s);
   }
+  /* passers-by: every still piece (buttons, zips, collar, hat, face...) that shares a material becomes one mesh, so a dressed-up
+     stranger costs about as little as a plain one */
+  const baked = [];
+  if (opts.crowd) try {
+    outer.updateMatrixWorld(true);
+    const moving = new Set([head, ...legs]);
+    for (const A of arms) for (const o of [A.up, A.fo, A.sl, A.hand]) moving.add(o);
+    const melt = (root, roots) => {
+      root.updateWorldMatrix(true, false);
+      const by = /* @__PURE__ */ new Map(), inv = new THREE12.Matrix4().copy(root.matrixWorld).invert(), M5 = new THREE12.Matrix4();
+      const go = (o) => {
+        if (!o.visible) return;
+        if (o.isMesh && !Array.isArray(o.material)) {
+          o.updateWorldMatrix(true, false);
+          const c = o.geometry.clone();
+          c.applyMatrix4(M5.multiplyMatrices(inv, o.matrixWorld));
+          const q = c.index ? c.toNonIndexed() : c, L5 = by.get(o.material) || by.set(o.material, []).get(o.material);
+          L5.push(q);
+        }
+        o.children.forEach(go);
+      };
+      roots.forEach(go);
+      const add5 = [];
+      for (const [m, list] of by) {
+        const mg = list.length > 1 ? mergeGeometries2(list, false) : list[0];
+        if (!mg) return;
+        add5.push(new THREE12.Mesh(mg, m));
+      }
+      roots.forEach((o) => root.remove(o));
+      for (const o of add5) {
+        o.castShadow = true;
+        root.add(o);
+        baked.push(o.geometry);
+      }
+    };
+    melt(g, g.children.filter((o) => !moving.has(o)));
+    if (!real) melt(head, [...head.children]);
+  } catch (e) {
+    console.warn("[overpass] crowd bake", e);
+  }
   return {
     g: outer,
     look: L,
@@ -7204,6 +7614,7 @@ function buildDriver(look, opts = {}) {
     dispose() {
       OWN_RIGS.delete(this);
       if (real && real.own) for (const x of real.own) x.dispose();
+      for (const x of baked) x.dispose();
     }
   };
 }
@@ -9898,6 +10309,74 @@ __export(people_exports, {
   randomLook: () => randomLook
 });
 import * as THREE24 from "three";
+/* builds you see in the street: how often, and the sliders (each one wobbles a little so no two are the same) */
+var BUILDS = [
+  [26, {}],
+  [12, { bulk: -0.75, belly: -0.5, armThk: -0.5, legThk: -0.5, shoulderW: -0.3 }],
+  [13, { bulk: 0.1, chest: 0.45, shoulderW: 0.4, armThk: 0.35, belly: -0.6, legThk: 0.2 }],
+  [9, { bulk: 0.35, chest: 1, shoulderW: 0.95, armThk: 1, belly: -0.9, legThk: 0.6 }],
+  [3, { bulk: 0.6, chest: 1, shoulderW: 1, armThk: 1, belly: -0.6, legThk: 1, height: 0.7, headSize: -0.3 }],
+  [13, { bulk: 0.35, belly: 0.55, hipW: 0.3, legThk: 0.2 }],
+  [11, { bulk: 0.8, belly: 0.9, hipW: 0.5, legThk: 0.4, armThk: 0.4 }],
+  [6, { bulk: 1, belly: 1, hipW: 0.9, legThk: 0.8, armThk: 0.7, chest: 0.4 }],
+  [4, { bulk: 0.7, belly: 0.4, shoulderW: 0.8, chest: 0.6, armThk: 0.6, legThk: 0.5, height: 0.8 }],
+  [3, { bulk: -0.4, height: -1, legLen: -0.5, armLen: -0.3 }]
+];
+var _npcW = null;
+/* what people wear: whole outfits picked piece by piece from the shops' own racks */
+function npcWear(b, r, old) {
+  const F3 = b === "f", pk = (a) => a[Math.floor(r() * a.length) % a.length], w2 = {}, put4 = (id) => {
+    const c = CLOTH_BY[id];
+    if (c) w2[c.slot] = id;
+  };
+  _npcW = _npcW || { run: ["mm_s_run1", "mm_s_run2", "mm_s_run3", "mm_s_chunk1", "mm_sneakers"], cas: ["mm_sneakers", "mm_s_skate1", "mm_s_skate2", "mm_s_check", "mm_s_slip", "mm_s_hiblk", "kc_hitops", "mm_s_chunk1"], smart: ["kc_loafers", "mm_s_oxf1", "mm_s_oxf2"], boot: ["kc_boots", "mm_s_combat", "mm_s_wheat"] };
+  const S5 = _npcW, k = r();
+  if (k < 0.3) return w2;
+  if (k < 0.58) {
+    /* everyday */
+    put4(pk(["", "", "", "mm_tee", "kc_hoodie", "kc_flannel", "kc_breton", "mm_band", "kc_polo", "kc_sweater", F3 ? "mm_pinkh" : "mm_camoh"]));
+    put4(pk(["kc_jeans", "kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers", ...F3 ? ["mm_legg", "kc_skirt", "kc_maxi"] : ["mm_shorts", "mm_cargo"]]));
+    put4(pk(S5.cas));
+    if (r() < 0.2) put4(pk(["kc_ballcap", "mm_snap", "mm_bucket"]));
+  } else if (k < 0.7) {
+    /* off to the office */
+    put4(pk(["kc_oxford", "kc_blueox", "kc_turtle"]));
+    put4(F3 && r() < 0.35 ? "kc_skirt" : pk(["kc_suitp", "kc_chinos", "kc_blackj"]));
+    put4(F3 ? pk(["mm_s_ballet", "kc_loafers"]) : pk(S5.smart));
+    if (r() < 0.55) put4(pk(["kc_blazer", "kc_trench", "kc_blazer"]));
+    if (!F3 && r() < 0.5 && w2.top !== "kc_turtle") put4("kc_tie");
+    if (r() < 0.25) put4("kc_round");
+  } else if (k < 0.8) {
+    /* the gym */
+    put4(pk(["mm_tank", "mm_jersey", "", ""]));
+    put4(F3 ? "mm_legg" : pk(["mm_shorts", "mm_joggers"]));
+    put4(pk(S5.run));
+    if (r() < 0.25) put4("kc_phones");
+  } else if (k < 0.93) {
+    /* wrapped up */
+    if (r() < 0.6) put4(pk(["kc_hoodie", "kc_sweater", "kc_flannel", "kc_turtle"]));
+    put4(pk(["kc_denim", "mm_puffer", "kc_leather", "mm_wind", "mm_puffer", "kc_varsity", "kc_trench"]));
+    put4(pk(["kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers"]));
+    put4(pk([...S5.cas, ...S5.boot]));
+    if (r() < 0.3) put4(pk(["mm_beanie", "kc_beret", "kc_ballcap"]));
+    if (r() < 0.2) put4("kc_scarf");
+  } else if (k < 0.97) {
+    /* on the job */
+    put4(pk(["kc_flannel", ""]));
+    put4("mm_hivis");
+    put4(pk(["kc_jeans", "mm_cargo"]));
+    put4(pk(S5.boot));
+  } else {
+    put4(pk(["mm_hawaii", "mm_tiedye", "mm_band"]));
+    put4(pk(["mm_shorts", "mm_trunks", "kc_jeans"]));
+    put4(pk(["mm_flops", "mm_s_clog1", "mm_s_slide1", "mm_s_cow1"]));
+    if (r() < 0.5) put4(pk(["mm_cowboy", "mm_straw", "mm_bucket", "kc_fedora"]));
+  }
+  if (r() < 0.1 && !w2.eyes) put4(pk(["mm_shades", "kc_aviator"]));
+  if (r() < 0.08 && !w2.acc) put4(pk(["mm_backpack", "kc_phones"]));
+  if (old && r() < 0.3) put4("kc_fedora");
+  return w2;
+}
 function randomLook(r0 = Math.random) {
   /* (a seed from a place on the map can be negative: keep every roll between 0 and 1) */
   const r = () => {
@@ -9917,7 +10396,7 @@ function randomLook(r0 = Math.random) {
     glasses: r() < 0.22 ? 1 : 0,
     top: pk(TOP_COLORS),
     pants: pk(PANTS_COLORS),
-    style: r() < 0.35 ? "r" : "s"
+    style: r() < 0.22 ? "r" : "s"
   };
   if (L.style === "r") {
     const f = {};
@@ -9925,29 +10404,49 @@ function randomLook(r0 = Math.random) {
     L.face = f;
   }
   const bd = {};
-  for (const [, k] of BODY_SLIDERS) bd[k] = (r() - 0.5) * (k === "height" || k === "bulk" ? 1.5 : k === "belly" ? old ? 1.4 : 0.9 : 0.6);
+  let n = r() * BUILDS.reduce((q, c) => q + c[0], 0), bi = 0;
+  while (bi < BUILDS.length - 1 && (n -= BUILDS[bi][0]) > 0) bi++;
+  const B0 = BUILDS[bi][1];
+  for (const [, k] of BODY_SLIDERS) bd[k] = Math.max(-1, Math.min(1, (B0[k] || 0) + (r() - 0.5) * (k === "height" ? 1.3 : k === "headSize" || k === "handSize" || k === "footSize" ? 0.4 : 0.35)));
+  if (old && !B0.chest) bd.belly = Math.min(1, bd.belly + 0.25);
   L.body = bd;
+  /* the drawn faces differ too: noses, jaws, eyes, mouths, brows */
+  if (L.style !== "r") {
+    const f = {};
+    for (const k of ["headW", "headH", "eyeSp", "eyeH", "eyeSize", "eyeTilt", "browH", "browAng", "browThk", "noseW", "noseLen", "nosePro", "mouthW", "mouthH", "lips", "jawW", "jawLine", "chinLen", "chinPro", "earSize", "earOut", "cheekFull"]) f[k] = Math.round((r() - 0.5) * 6.4) / 4;
+    for (const k in f) f[k] = Math.max(-1, Math.min(1, f[k]));
+    if (old) f.age = 0.8;
+    L.face = f;
+  }
+  const wr = npcWear(b, r, old);
+  if (Object.keys(wr).length) L.wear = wr;
   return L;
 }
 function designFromLook(L) {
   const hair = { short: "short", buzz: "short", curly: "curly", long: "long", pony: "ponytail", bun: "ponytail", bob: "long", bald: "bald", wavy: "long", waist: "long", longcurls: "long", braid: "ponytail", pigtails: "ponytail", highpony: "ponytail" }[L.hair] || "short";
-  const bk = L.body && L.body.bulk || 0, ht = L.body && L.body.height || 0;
+  const bk = L.body && L.body.bulk || 0, ht = L.body && L.body.height || 0, W3 = L.wear || {}, C3 = (k) => CLOTH_BY[W3[k]], tp = C3("outer") || C3("top"), bt = C3("bottom"), ht2 = C3("hat"), ey2 = C3("eyes"), bv = (k) => +(L.body || {})[k] || 0, B5 = buildOf(L.b === "f", bv);
   return {
+    fat: Math.min(1, B5.fat),
+    mus: B5.mus,
+    beard: L.beard === "beard" ? 1 : 0,
+    sleeves: !!(C3("outer") && C3("outer").type !== "vest" || C3("top") && LONG_TOPS.test(C3("top").type)),
+    shirt: C3("outer") && /^(blazer|leather|trench)$/.test(C3("outer").type) ? (C3("top") || {}).col || L.top : null,
+    long: !!(bt && bt.type === "maxi"),
     skin: (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2],
     hairColor: L.hc,
     hair,
-    hat: L.hat === "none" ? "none" : L.hat,
-    hatColor: "#3a3d44",
-    top: L.top,
-    pants: L.pants,
-    outfit: "trousers",
+    hat: ht2 ? { ballcap: "cap", beanie: "beanie", beret: "beanie" }[ht2.type] || "sunhat" : L.hat === "none" ? "none" : L.hat,
+    hatColor: ht2 ? ht2.col : "#3a3d44",
+    top: tp ? tp.col : L.top,
+    pants: bt ? bt.col : L.pants,
+    outfit: bt && /^(skirt|maxi)$/.test(bt.type) ? "skirt" : bt && bt.type === "shorts" ? "shorts" : "trousers",
     bag: "none",
     bagColor: "#333",
     accent: "#eadcc0",
     pattern: "plain",
-    glasses: !!L.glasses,
-    broad: bk > 0.25,
-    shoes: "#22242a",
+    glasses: !!L.glasses || !!ey2,
+    broad: bk > 0.25 && !B5.fat,
+    shoes: C3("shoes") ? C3("shoes").col : "#22242a",
     height: (L.b === "f" ? 1.66 : 1.76) + ht * 0.1,
     width: 0.95 + bk * 0.12,
     frames: null,
@@ -10111,82 +10610,152 @@ function round(x, color2, a, b, w2, h, r = 5) {
   x.fill();
 }
 function personFrames(d) {
-  const frames = [];
+  const frames = [], fat = d.fat || 0, mus = d.mus || 0, F5 = d.gender === "f", dk = (c, k) => {
+    const n = parseInt(String(c).slice(1), 16) || 0, q = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
+    return `rgb(${q(n >> 16 & 255)},${q(n >> 8 & 255)},${q(n & 255)})`;
+  };
   for (let f = 0; f < 4; f++) {
     const { c, x } = canvas2();
     const swing = Math.sin(f * Math.PI / 2), bob = Math.abs(swing) * 2;
     const cx = 96, headY = 44 - bob, shoulderY = 66 - bob;
-    const waist = 110 - bob, feet = 178, w2 = d.broad ? 21 : 16;
-    const leftFoot = cx - 10 + swing * 10, rightFoot = cx + 10 - swing * 10;
-    if (d.hair === "long") round(x, d.hairColor, cx - 20, headY - 15, 40, 59, 14);
+    const waist = 110 - bob, feet = 178, w2 = (d.broad ? 19 : F5 ? 14.5 : 16.5) + mus * 6 + fat * 5, ws = w2 * (F5 ? 0.8 : 0.9 - mus * 0.12) + fat * 7, hp = ws + (F5 ? 3 : 0), lw = 12 + fat * 6 + mus * 2, aw = 10 + mus * 5 + fat * 3, sp3 = 8 + fat * 4;
+    const leftFoot = cx - sp3 - 2 + swing * 10, rightFoot = cx + sp3 + 2 - swing * 10;
+    if (d.hair === "long") round(x, dk(d.hairColor, 0.85), cx - 18, headY - 15, 36, 57, 14);
     if (d.hair === "ponytail") {
-      ellipse(x, d.hairColor, cx + 17, headY + 5, 10, 15);
-      line(x, d.hairColor, 12, cx + 20, headY + 9, cx + 25, headY + 35);
+      ellipse(x, d.hairColor, cx + 15, headY - 2, 9, 11);
+      line(x, dk(d.hairColor, 0.9), 10, cx + 18, headY + 2, cx + 22, headY + 28);
     }
-    if (d.bag === "backpack") round(x, d.bagColor, cx - w2 - 8, shoulderY + 2, w2 * 2 + 16, 43, 9);
-    const legTop = d.outfit === "dress" ? waist + 29 : waist;
-    const legColor = d.outfit === "dress" || d.outfit === "shorts" ? d.skin : d.pants;
-    line(x, legColor, 12, cx - 8, legTop, leftFoot, feet - 6);
-    line(x, legColor, 12, cx + 8, legTop, rightFoot, feet - 6);
-    if (d.outfit === "shorts") {
-      line(x, d.pants, 16, cx - 8, waist - 3, cx - 10 + swing * 3, waist + 25);
-      line(x, d.pants, 16, cx + 8, waist - 3, cx + 10 - swing * 3, waist + 25);
+    if (d.bag === "backpack") round(x, d.bagColor, cx - w2 - 7, shoulderY + 2, w2 * 2 + 14, 43, 9);
+    const dress = d.outfit === "dress", skirt = d.outfit === "skirt", legTop = dress || skirt ? waist + 22 : waist, legColor = dress || skirt || d.outfit === "shorts" ? d.skin : d.pants;
+    /* the far leg is in the shade; each tapers to the ankle */
+    for (const [s, ft] of [[1, rightFoot], [-1, leftFoot]]) {
+      const kx = cx + s * sp3 + (ft - cx - s * sp3) * 0.35, ky = (legTop + feet) / 2 + 2, col3 = s > 0 ? dk(legColor, 0.82) : legColor;
+      line(x, col3, lw, cx + s * sp3, legTop, kx, ky);
+      line(x, col3, lw * 0.78, kx, ky, ft, feet - 7);
+      if (d.outfit === "shorts") line(x, s > 0 ? dk(d.pants, 0.85) : d.pants, lw + 4, cx + s * sp3, waist - 2, kx, waist + 27);
+      round(x, d.shoes, ft - 8 + s * 2, feet - 8, 17, 8, 4);
+      round(x, "rgba(255,255,255,.55)", ft - 8 + s * 2, feet - 2, 17, 2.4, 1);
     }
-    ellipse(x, d.shoes, leftFoot - 2, feet - 2, 11, 5);
-    ellipse(x, d.shoes, rightFoot + 2, feet - 2, 11, 5);
-    if (d.outfit === "dress") {
-      x.fillStyle = d.top;
+    /* arms behind, body, belly */
+    const leftHand = cx - w2 - 6 - fat * 5 - swing * 7, rightHand = cx + w2 + 6 + fat * 5 + swing * 7, handY = waist + 8, tee = !d.sleeves;
+    for (const [s, hx] of [[-1, leftHand], [1, rightHand]]) {
+      const ex = cx + s * (w2 + 3 + fat * 4), ey = shoulderY + 25;
+      line(x, tee ? d.skin : dk(d.top, s > 0 ? 0.8 : 0.95), aw * 0.82, ex, ey, hx, handY - 3);
+      line(x, dk(d.top, s > 0 ? 0.82 : 0.96), aw, cx + s * (w2 - 3), shoulderY + 7, ex, ey - (tee ? 5 : 0));
+      ellipse(x, d.skin, hx, handY + 1, 4.6, 5.6);
+    }
+    const body = (hem, hw) => {
       x.beginPath();
-      x.moveTo(cx - w2 + 3, shoulderY);
-      x.lineTo(cx + w2 - 3, shoulderY);
-      x.lineTo(cx + w2 + 11 + swing * 2, waist + 35);
-      x.lineTo(cx - w2 - 11 + swing * 2, waist + 35);
+      x.moveTo(cx - 7, shoulderY - 3);
+      x.quadraticCurveTo(cx - w2 + 1, shoulderY - 1, cx - w2, shoulderY + 9);
+      x.bezierCurveTo(cx - w2 + 1, shoulderY + 24, cx - ws, waist - 18, cx - hw, hem);
+      x.lineTo(cx + hw, hem);
+      x.bezierCurveTo(cx + ws, waist - 18, cx + w2 - 1, shoulderY + 24, cx + w2, shoulderY + 9);
+      x.quadraticCurveTo(cx + w2 - 1, shoulderY - 1, cx + 7, shoulderY - 3);
+      x.closePath();
+    };
+    if (skirt) {
+      x.fillStyle = d.pants;
+      x.beginPath();
+      x.moveTo(cx - ws, waist);
+      x.lineTo(cx + ws, waist);
+      x.lineTo(cx + ws + 11 + swing * 2, waist + (d.long ? 56 : 30));
+      x.lineTo(cx - ws - 11 + swing * 2, waist + (d.long ? 56 : 30));
       x.closePath();
       x.fill();
-      round(x, d.accent, cx - w2 - 1, waist - 8, w2 * 2 + 2, 5, 1);
-    } else {
-      round(x, d.top, cx - w2, shoulderY, w2 * 2, waist - shoulderY + 9, 7);
-      if (d.outfit === "jacket") {
-        line(x, d.accent, 3, cx, shoulderY + 4, cx, waist + 6);
-        round(x, d.accent, cx - w2 + 4, waist - 6, 8, 3, 1);
-        round(x, d.accent, cx + w2 - 12, waist - 6, 8, 3, 1);
+    } else if (!dress) round(x, d.pants, cx - hp, waist - 4, hp * 2, 17, 7);
+    x.fillStyle = d.top;
+    dress ? body(waist + 35, w2 + 9) : body(waist + 5, hp);
+    x.fill();
+    x.save();
+    x.clip();
+    const g = x.createLinearGradient(cx - w2, 0, cx + w2, 0);
+    g.addColorStop(0, "rgba(255,255,255,.16)");
+    g.addColorStop(0.45, "rgba(255,255,255,0)");
+    g.addColorStop(1, "rgba(0,0,0,.26)");
+    x.fillStyle = g;
+    x.fillRect(cx - 50, shoulderY - 6, 100, 90);
+    if (d.pattern === "stripes") for (let y = shoulderY + 14; y < waist - 5; y += 10) line(x, d.accent, 3, cx - 40, y, cx + 40, y);
+    if (d.shirt) {
+      x.fillStyle = d.shirt;
+      x.beginPath();
+      x.moveTo(cx - 7, shoulderY - 4);
+      x.lineTo(cx + 7, shoulderY - 4);
+      x.lineTo(cx, waist - 8);
+      x.fill();
+    }
+    if (d.outfit === "jacket" || d.shirt) line(x, "rgba(0,0,0,.35)", 1.5, cx, shoulderY + 10, cx, waist + 6);
+    if (fat > 0.45) {
+      x.strokeStyle = "rgba(0,0,0,.16)";
+      x.lineWidth = 3;
+      x.beginPath();
+      x.arc(cx, waist - 20, ws * 0.8, 0.35, Math.PI - 0.35);
+      x.stroke();
+    }
+    if (mus > 0.5) {
+      x.strokeStyle = "rgba(0,0,0,.14)";
+      x.lineWidth = 2.5;
+      for (const s of [-1, 1]) {
+        x.beginPath();
+        x.arc(cx + s * w2 * 0.42, shoulderY + 10, w2 * 0.42, 0.3, Math.PI - 0.3);
+        x.stroke();
       }
     }
-    if (d.pattern === "stripes") for (let y = shoulderY + 14; y < waist - 5; y += 10)
-      line(x, d.accent, 3, cx - w2 + 4, y, cx + w2 - 4, y);
-    const leftHand = cx - w2 - 9 - swing * 7, rightHand = cx + w2 + 9 + swing * 7, handY = waist + 6;
-    line(x, d.top, 11, cx - w2 + 2, shoulderY + 7, cx - w2 - 7, shoulderY + 27);
-    line(x, d.skin, 8, cx - w2 - 7, shoulderY + 27, leftHand, handY);
-    line(x, d.top, 11, cx + w2 - 2, shoulderY + 7, cx + w2 + 7, shoulderY + 27);
-    line(x, d.skin, 8, cx + w2 + 7, shoulderY + 27, rightHand, handY);
-    line(x, d.skin, 10, cx, headY + 10, cx, shoulderY + 3);
-    ellipse(x, d.skin, cx, headY, 15, 19);
+    x.restore();
+    line(x, dk(d.skin, 0.8), 10 + mus * 4 + fat * 3, cx, headY + 11, cx, shoulderY - 1);
+    /* the head: ears, jaw, face */
+    const hw2 = 12.5 + fat * 2;
+    ellipse(x, dk(d.skin, 0.88), cx - hw2, headY + 1, 3, 4.5);
+    ellipse(x, dk(d.skin, 0.8), cx + hw2, headY + 1, 3, 4.5);
+    ellipse(x, d.skin, cx, headY - 1, hw2, 16);
+    ellipse(x, d.skin, cx, headY + 7, hw2 - (F5 ? 3.4 : 1.6) + fat * 1.5, 10.5);
+    for (const s of [-1, 1]) {
+      ellipse(x, "#fff", cx + s * 5, headY, 2.6, 1.9);
+      ellipse(x, "#20160f", cx + s * 5, headY, 1.5, 1.7);
+      line(x, dk(d.hairColor === "#d8d8d4" ? "#9a9a9a" : d.hairColor, 0.8), F5 ? 1.2 : 2, cx + s * 2.6, headY - 4.4, cx + s * 7.6, headY - 5);
+    }
+    line(x, dk(d.skin, 0.72), 1.6, cx + 0.5, headY + 1, cx + 1.4, headY + 5.5);
+    line(x, F5 ? "#b2545a" : dk(d.skin, 0.62), 1.8, cx - 3, headY + 10, cx + 3, headY + 10);
+    if (d.beard) {
+      x.fillStyle = d.hairColor;
+      x.beginPath();
+      x.arc(cx, headY + 5, 12.4 + fat * 1.5, 0.12, Math.PI - 0.12);
+      x.quadraticCurveTo(cx, headY + 10, cx + 12, headY + 6);
+      x.fill();
+    }
     if (d.hair === "curly") {
-      for (let i = 0; i < 7; i++) {
-        const a = Math.PI + i * Math.PI / 6;
-        ellipse(x, d.hairColor, cx + Math.cos(a) * 15, headY - 6 + Math.sin(a) * 13, 8, 8);
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI * 0.96 + i * Math.PI * 1.08 / 8;
+        ellipse(x, i % 2 ? d.hairColor : dk(d.hairColor, 0.85), cx + Math.cos(a) * 12.5, headY - 6 + Math.sin(a) * 11, 6.5, 6.5);
       }
+      ellipse(x, d.hairColor, cx, headY - 13, 11, 6);
     } else if (d.hair !== "bald") {
-      ellipse(x, d.hairColor, cx, headY - 12, 16, 9);
-      round(x, d.hairColor, cx - 16, headY - 11, 7, 17, 3);
-      if (d.hair === "long") round(x, d.hairColor, cx + 10, headY - 10, 8, 35, 4);
+      x.fillStyle = d.hairColor;
+      x.beginPath();
+      x.moveTo(cx - hw2 - 1.5, headY + 2);
+      x.bezierCurveTo(cx - hw2 - 5, headY - 23, cx + hw2 + 5, headY - 23, cx + hw2 + 1.5, headY + 2);
+      x.quadraticCurveTo(cx + hw2 - 2, headY - 7, cx + 6, headY - 9);
+      x.quadraticCurveTo(cx - 5, headY - 10, cx - hw2 + 2, headY - 5);
+      x.closePath();
+      x.fill();
+      line(x, "rgba(255,255,255,.14)", 3, cx - 7, headY - 14, cx + 3, headY - 16);
+      if (d.hair === "long") for (const s of [-1, 1]) line(x, d.hairColor, 6, cx + s * (hw2 + 0.5), headY - 4, cx + s * (hw2 + 1.5), headY + 26);
     }
     if (d.hat === "cap") {
-      round(x, d.hatColor, cx - 17, headY - 23, 34, 14, 7);
-      round(x, d.hatColor, cx - 18, headY - 12, 45, 5, 2);
+      round(x, d.hatColor, cx - 14.5, headY - 20, 29, 14, 9);
+      round(x, dk(d.hatColor, 0.75), cx - 15, headY - 9, 32, 4, 2);
     } else if (d.hat === "beanie") {
-      round(x, d.hatColor, cx - 17, headY - 30, 34, 20, 14);
-      round(x, d.accent, cx - 18, headY - 15, 36, 7, 3);
-      ellipse(x, d.accent, cx, headY - 32, 5, 5);
+      round(x, d.hatColor, cx - 14.5, headY - 22, 29, 17, 12);
+      round(x, dk(d.hatColor, 0.8), cx - 15.5, headY - 10, 31, 6, 3);
     } else if (d.hat === "sunhat") {
-      round(x, d.hatColor, cx - 14, headY - 27, 28, 18, 5);
-      ellipse(x, d.hatColor, cx, headY - 9, 30, 5);
-      round(x, d.accent, cx - 14, headY - 15, 28, 4, 1);
+      round(x, d.hatColor, cx - 13, headY - 24, 26, 17, 6);
+      ellipse(x, dk(d.hatColor, 0.9), cx, headY - 8, 27, 4.5);
+      round(x, d.accent, cx - 13, headY - 13, 26, 3.4, 1);
     }
     if (d.glasses) {
-      round(x, "#252931", cx - 13, headY - 1, 11, 6, 2);
-      round(x, "#252931", cx + 2, headY - 1, 11, 6, 2);
-      line(x, "#252931", 2, cx - 2, headY + 1, cx + 2, headY + 1);
+      round(x, "#252931", cx - 9.5, headY - 2.4, 8, 5, 2);
+      round(x, "#252931", cx + 1.5, headY - 2.4, 8, 5, 2);
+      line(x, "#252931", 1.4, cx - 2, headY - 0.5, cx + 2, headY - 0.5);
     }
     if (d.bag === "purse") {
       line(x, d.bagColor, 3, cx - w2 + 3, shoulderY + 2, cx + w2 + 9, waist + 12);
@@ -10422,7 +10991,7 @@ var init_people = __esm({
       // their 3D body (and dog) on / off
       _build3D(p) {
         try {
-          const d = buildDriver(p.look, { stand: true });
+          const d = buildDriver(p.look, { stand: true, fast: true, crowd: true });
           d.g.traverse((o) => {
             if (o.isMesh) o.castShadow = true;
           });
@@ -33782,7 +34351,7 @@ function poiKind(t2) {
   if (t2.amenity === "bank") return "bank";
   if (isCasino(t2)) return "bank";
   if (t2.shop === "car_repair" || t2.shop === "tyres" || t2.craft === "mechanic" || t2.amenity === "car_repair") return "repair";
-  if (t2.shop && poiChain(t2)) return "store32";
+  if (t2.shop && (poiChain(t2) || isStore32(t2))) return "store32";
   if (t2.shop && /price\s*chopper|market\s*32/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "store32";
   if (t2.shop && (t2["brand:wikidata"] === "Q2589061" || /[żz]abka/i.test((t2.brand || "") + " " + (t2.name || "")))) return "babka";
   if ((t2.shop || t2.amenity === "fuel") && (t2["brand:wikidata"] === "Q259340" || /\b7[\s-]*eleven\b|\b7-11\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "c258";
@@ -33796,6 +34365,18 @@ function poiKind(t2) {
   if (q === "Q244457" || /\bsubway\b/i.test(nm) && t2.amenity === "fast_food") return "subclose";
   return null;
 }
+/* the Polish chains that are Store 32 here: Biedronka, Netto, Stokrotka, Dino, Kaufland, Castorama, Lewiatan */
+var S32_CHAINS = /^\s*(sklep\s+|market\s+|supermarket\s+|hipermarket\s+)?(biedronka|netto|stokrotka|kaufland|castorama|lewiatan)(?![a-z])/i;
+function isStore32(t2) {
+  if (!t2.shop || /^(car_repair|car|tyres|vacant|toys)$/.test(t2.shop)) return false;
+  const b = t2.brand || "", n = t2.name || "", o = t2.operator || "";
+  /* by name only for the right sort of shop: a florist called Stokrotka (Daisy) stays a florist */
+  if (S32_CHAINS.test(b)) return true;
+  if (!/^(supermarket|convenience|grocery|general|wholesale|department_store|doityourself|hardware|trade|discount|yes|variety_store|garden_centre)$/.test(t2.shop)) return false;
+  if (S32_CHAINS.test(n) || /^\s*(phu|pphu|psh|p\.?h\.?u\.?)?.{0,24}\blewiatan\b/i.test(n)) return true;
+  /* Dino is a common enough word: only the grocery kind */
+  return /^(supermarket|convenience|grocery)$/.test(t2.shop) && (/^\s*dino(\s+(market|polska|s\.?a\.?))?\s*$/i.test(b) || /^\s*(market\s+)?dino(\s+(market|polska))?\s*$/i.test(n) || /^dino polska/i.test(o));
+}
 function poiChain(t2) {
   if (!t2) return null;
   const nm = (t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""), q = t2["brand:wikidata"] || "";
@@ -33803,10 +34384,11 @@ function poiChain(t2) {
   if (!t2.shop) return null;
   if (/^(Q125054|Q41171373|Q41171672|Q11199)$/.test(q) || /\baldi\b/i.test(nm)) return "somdis";
   if (q === "Q151954" || /\blidl\b/i.test(nm)) return "bigle";
+  if (q === "Q54078" || /^\s*ikea\b/i.test(t2.brand || "") || /^\s*ikea\b/i.test(t2.name || "")) return "iseea";
   return null;
 }
-var CHAIN_NAME = { somdis: "Somdis", bigle: "Bigle", moonoco: "Moonoco", store32: "Store 32" };
-var CHAINS = { store32: { dark: "#14305f", acc: "#ff8a1f", sign: "store32", sq: "store32Sq" }, somdis: { dark: "#0c5a6a", acc: "#c9e03a", sign: "somdis", sq: "somdisSq" }, bigle: { dark: "#4b2a7a", acc: "#ff8a1f", sign: "bigle", sq: "bigleSq" } };
+var CHAIN_NAME = { iseea: "ISEEA", somdis: "Somdis", bigle: "Bigle", moonoco: "Moonoco", store32: "Store 32" };
+var CHAINS = { iseea: { dark: "#1f4fa0", acc: "#ffd23f", sign: "iseea", sq: "iseeaSq" }, store32: { dark: "#14305f", acc: "#ff8a1f", sign: "store32", sq: "store32Sq" }, somdis: { dark: "#0c5a6a", acc: "#c9e03a", sign: "somdis", sq: "somdisSq" }, bigle: { dark: "#4b2a7a", acc: "#ff8a1f", sign: "bigle", sq: "bigleSq" } };
 var CH = (c) => CHAINS[c] || CHAINS.store32;
 function signTexture(draw, w2 = 512, h = 128) {
   const c = document.createElement("canvas");
@@ -34192,6 +34774,63 @@ function poiMaterials() {
       x.fillRect(cx + Math.cos(a) * d - 2, cy2 + Math.sin(a) * d - 1, 4, 2.5);
     }
   };
+  /* ISEEA: a big blue shed with a yellow eye on it */
+  const iseeaEye = (x, cx, cy2, r) => {
+    x.fillStyle = "#ffd23f";
+    x.beginPath();
+    x.moveTo(cx - r * 1.5, cy2);
+    x.quadraticCurveTo(cx, cy2 - r * 1.7, cx + r * 1.5, cy2);
+    x.quadraticCurveTo(cx, cy2 + r * 1.7, cx - r * 1.5, cy2);
+    x.fill();
+    x.fillStyle = "#143a86";
+    x.beginPath();
+    x.arc(cx, cy2, r * 0.62, 0, 7);
+    x.fill();
+    x.fillStyle = "#ffffff";
+    x.beginPath();
+    x.arc(cx + r * 0.2, cy2 - r * 0.2, r * 0.18, 0, 7);
+    x.fill();
+  };
+  const iseea = signTexture((x, w2, h) => {
+    x.fillStyle = "#1f4fa0";
+    x.fillRect(0, 0, w2, h);
+    iseeaEye(x, 74, h / 2, 40);
+    x.fillStyle = "#ffd23f";
+    x.font = "900 96px Satoshi, Arial, sans-serif";
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.fillText("ISEEA", 158, h / 2 + 4, 330);
+  });
+  const iseeaSq = signTexture((x, w2, h) => {
+    x.fillStyle = "#1f4fa0";
+    x.fillRect(0, 0, w2, h);
+    iseeaEye(x, w2 / 2, h * 0.36, w2 * 0.2);
+    x.fillStyle = "#ffd23f";
+    x.font = "900 66px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("ISEEA", w2 / 2, h * 0.74, w2 - 20);
+    x.fillStyle = "#ffffff";
+    x.font = "700 19px Satoshi, Arial";
+    x.fillText("SOME ASSEMBLY REQUIRED", w2 / 2, h * 0.91, w2 - 20);
+  }, 256, 256);
+  const iseeaTagT = signTexture((x, w2, h) => {
+    ISEEA_TAGS.forEach(([n, d, p], i) => {
+      const cw2 = w2 / 4, ch = h / 3, X = i % 4 * cw2, Y = Math.floor(i / 4) * ch;
+      x.fillStyle = "#ffd23f";
+      x.fillRect(X, Y, cw2, ch);
+      x.fillStyle = "#16181c";
+      x.textAlign = "left";
+      x.textBaseline = "alphabetic";
+      x.font = "900 40px Satoshi, Arial, sans-serif";
+      x.fillText(n, X + 14, Y + 46, cw2 - 28);
+      x.font = "600 21px Satoshi, Arial, sans-serif";
+      x.fillText(d, X + 14, Y + 74, cw2 - 28);
+      x.font = "900 58px Satoshi, Arial, sans-serif";
+      x.textAlign = "right";
+      x.fillText(p, X + cw2 - 14, Y + ch - 16, cw2 - 28);
+    });
+  }, 1024, 480);
   const bigle = signTexture((x, w2, h) => {
     x.fillStyle = "#4b2a7a";
     x.fillRect(0, 0, w2, h);
@@ -34739,6 +35378,9 @@ function poiMaterials() {
     store32Sq: new THREE15.MeshBasicMaterial({ map: store32Sq }),
     somdis: new THREE15.MeshBasicMaterial({ map: somdis }),
     somdisSq: new THREE15.MeshBasicMaterial({ map: somdisSq }),
+    iseea: new THREE15.MeshBasicMaterial({ map: iseea }),
+    iseeaSq: new THREE15.MeshBasicMaterial({ map: iseeaSq }),
+    iseeaTags: new THREE15.MeshBasicMaterial({ map: iseeaTagT }),
     bigle: new THREE15.MeshBasicMaterial({ map: bigle }),
     bigleSq: new THREE15.MeshBasicMaterial({ map: bigleSq }),
     moonoco: new THREE15.MeshBasicMaterial({ map: moonoco }),
@@ -36577,8 +37219,224 @@ function store32Entrance(acc, M2, chain) {
     push2(acc, "solid", new THREE15.CylinderGeometry(0.12, 0.12, 0.9, 10), "#ffcc33", M2, x, 0.45, 1.5);
   }
 }
+/* ---------- ISEEA ("I see ya"): the flat-pack furniture place. A walk through made-up rooms, each with its name on a tag, then
+   the shelves of boxes, the food hall and the tills. Same walls, tills and back office as a supermarket ---------- */
+var ISEEA_TAGS = [["KLÅMPA", "sofa, three seats", "$249"], ["SNÖRKEL", "bed, no storage", "$199"], ["BLØRB", "round-ish table", "$89"], ["WÖBBLA", "shelf, leans left", "$39"], ["GRÜMPY", "armchair", "$129"], ["SKRÜLÖST", "desk (1 screw missing)", "$79"], ["HÅNGRIG", "kitchen, whole", "$1,999"], ["NATTLJÜS", "lamp, quite bright", "$19"], ["FLÅRP", "bathroom cabinet", "$59"], ["ZZZÖLA", "bunk bed", "$179"], ["KÅKTUS", "plant, pretend", "$7"], ["DÖRKNÖB", "wardrobe", "$149"]];
+function iseeaTag(acc, M2, i, x, y, z, ry = 0, w2 = 1.5) {
+  const g = new THREE15.PlaneGeometry(w2, w2 * 0.62), uv = g.attributes.uv, c = i % 4, r = Math.floor(i / 4) % 3;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, (c + uv.getX(k)) / 4, 1 - (r + 1 - uv.getY(k)) / 3);
+  push2(acc, "iseeaTags", g, "#ffffff", M2, x, y, z, 0, ry);
+}
+/* one made-up room, w wide and d deep, open at the front (+z of its own frame) */
+function iseeaBay(acc, M2, kind, pal, walls2, bx2, bz, face, w2 = 5.6, d = 3.2) {
+  const F5 = M2.clone().multiply(new THREE15.Matrix4().makeRotationY(face > 0 ? 0 : Math.PI).setPosition(bx2, 0, bz)), [wallC, soft2, wood, rug, pop] = pal;
+  const b = (a, h, e, x, y, z, c, ry = 0) => B(acc, "solid", F5, a, h, e, x, y, z, c, ry), gl2 = (a, h, e, x, y, z, c) => B(acc, "glow", F5, a, h, e, x, y, z, c), cy = (r0, r1, h, x, y, z, c, k = "solid", n = 12) => push2(acc, k, new THREE15.CylinderGeometry(r1, r0, h, n), c, F5, x, y, z);
+  const solid = (x, z, a, e) => walls2.push([bx2 + face * x, bz + face * z, a, e]);
+  /* back wall, a wing wall each side, the floor */
+  b(w2, 2.5, 0.08, 0, 1.25, -d / 2 + 0.04, wallC);
+  for (const s of [-1, 1]) b(0.08, 2.5, d * 0.72, s * (w2 / 2 - 0.04), 1.25, -d * 0.14, wallC), solid(s * (w2 / 2 - 0.04), -d * 0.14, 0.1, d * 0.72);
+  solid(0, -d / 2 + 0.04, w2, 0.12);
+  b(w2 - 0.1, 0.02, d - 0.1, 0, 0.012, 0, "#c9a878");
+  b(w2 * 0.55, 0.015, d * 0.5, 0, 0.03, 0.35, rug);
+  b(w2 * 0.55 - 0.25, 0.016, d * 0.5 - 0.25, 0, 0.032, 0.35, soft2);
+  const art = (x, y, a, h, c) => (b(a, h, 0.03, x, y, -d / 2 + 0.1, "#2b2622"), b(a - 0.08, h - 0.08, 0.01, x, y, -d / 2 + 0.12, "#f4efe4"), b((a - 0.08) * 0.7, (h - 0.08) * 0.4, 0.01, x, y - h * 0.15, -d / 2 + 0.127, c)), lamp = (x, z, h) => (cy(0.13, 0.13, 0.02, x, 0.02, z, "#2b2c30"), cy(0.012, 0.012, h, x, h / 2, z, "#2b2c30", "solid", 6), cy(0.17, 0.11, 0.24, x, h, z, "#ffe9bf", "glow")), plant = (x, z, h = 0.9) => {
+    cy(0.13, 0.17, 0.3, x, 0.15, z, "#e8e4da");
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05;
+      push2(acc, "solid", new THREE15.SphereGeometry(0.13, 6, 5), i % 2 ? "#4f8a48" : "#3b6d38", F5, x + Math.cos(a) * 0.13, h * (0.55 + i * 0.07), z + Math.sin(a) * 0.13);
+    }
+  };
+  if (kind === "sofa") {
+    b(2.1, 0.28, 0.85, -0.2, 0.28, -0.75, pop);
+    b(2.1, 0.55, 0.22, -0.2, 0.62, -1.08, pop);
+    for (const s of [-1, 1]) b(0.2, 0.55, 0.85, -0.2 + s * 1, 0.42, -0.75, pop);
+    for (const q of [-0.6, 0, 0.6]) b(0.56, 0.12, 0.62, -0.2 + q, 0.47, -0.66, soft2);
+    b(0.36, 0.34, 0.12, -0.85, 0.7, -0.88, wallC === "#ffd23f" ? "#1f4fa0" : "#ffd23f", 0.2);
+    solid(-0.2, -0.75, 2.2, 0.9);
+    b(0.9, 0.05, 0.5, -0.2, 0.4, 0.45, wood);
+    for (const [x, z] of [[-0.6, 0.25], [0.2, 0.25], [-0.6, 0.65], [0.2, 0.65]]) b(0.04, 0.38, 0.04, x, 0.19, z, wood);
+    solid(-0.2, 0.45, 0.9, 0.5);
+    lamp(1.5, -1, 1.5);
+    plant(-2.3, -1.1);
+    art(-0.2, 1.75, 1.2, 0.7, pop);
+  } else if (kind === "bed") {
+    b(1.6, 0.28, 2, -0.2, 0.24, -0.45, wood);
+    b(1.54, 0.2, 1.92, -0.2, 0.46, -0.45, "#f7f4ec");
+    b(1.62, 0.1, 1.3, -0.2, 0.55, -0.15, pop);
+    for (const s of [-1, 1]) b(0.6, 0.12, 0.38, -0.2 + s * 0.38, 0.62, -1.15, "#ffffff");
+    b(1.6, 0.95, 0.08, -0.2, 0.55, -1.46, wood);
+    solid(-0.2, -0.45, 1.6, 2);
+    b(0.45, 0.5, 0.4, 0.95, 0.25, -1.2, wood);
+    cy(0.1, 0.07, 0.16, 0.95, 0.68, -1.2, "#ffe9bf", "glow");
+    b(1.1, 2.1, 0.55, 2, 1.05, -1.2, "#f4f2ec");
+    b(0.02, 1.9, 0.02, 2, 1.05, -0.91, "#8d8a82");
+    solid(2, -1.2, 1.1, 0.6);
+    plant(-2.35, -1.1);
+    art(-0.2, 1.75, 1, 0.55, pop);
+  } else if (kind === "table") {
+    cy(0.72, 0.72, 0.05, 0, 0.74, -0.2, wood, "solid", 20);
+    cy(0.28, 0.06, 0.7, 0, 0.36, -0.2, wood);
+    solid(0, -0.2, 1.3, 1.3);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.78, x = Math.cos(a) * 1.05, z = -0.2 + Math.sin(a) * 1;
+      b(0.42, 0.05, 0.42, x, 0.45, z, i % 2 ? pop : soft2, -a);
+      b(0.05, 0.45, 0.42, x + Math.cos(a) * 0.2, 0.7, z + Math.sin(a) * 0.2, i % 2 ? pop : soft2, -a);
+      for (const [q, w3] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) b(0.03, 0.44, 0.03, x + q, 0.22, z + w3, wood);
+      cy(0.13, 0.14, 0.015, Math.cos(a) * 0.44, 0.775, -0.2 + Math.sin(a) * 0.44, "#ffffff");
+    }
+    cy(0.05, 0.07, 0.2, 0, 0.86, -0.2, pop);
+    push2(acc, "solid", new THREE15.SphereGeometry(0.13, 8, 6), "#e59aa8", F5, 0, 1.04, -0.2);
+    cy(6e-3, 6e-3, 0.7, 0, 2.15, -0.2, "#2b2c30", "solid", 5);
+    cy(0.24, 0.1, 0.2, 0, 1.75, -0.2, pop, "glow");
+    b(1.6, 0.8, 0.4, -1.8, 0.4, -1.3, "#f4f2ec");
+    solid(-1.8, -1.3, 1.6, 0.45);
+    art(-1.8, 1.55, 0.9, 0.6, pop);
+  } else if (kind === "desk") {
+    b(1.7, 0.05, 0.75, -0.5, 0.74, -1.05, wood);
+    for (const s of [-1, 1]) b(0.06, 0.72, 0.7, -0.5 + s * 0.8, 0.36, -1.05, "#f4f2ec");
+    solid(-0.5, -1.05, 1.7, 0.8);
+    b(0.7, 0.42, 0.04, -0.5, 1.08, -1.2, "#15171c");
+    gl2(0.64, 0.36, 0.01, -0.5, 1.08, -1.175, "#7fb4d8");
+    b(0.5, 0.02, 0.16, -0.5, 0.78, -0.9, "#2b2c30");
+    cy(0.26, 0.26, 0.07, -0.5, 0.48, -0.25, pop);
+    b(0.46, 0.5, 0.06, -0.5, 0.82, 0.02, pop);
+    cy(0.03, 0.03, 0.42, -0.5, 0.24, -0.25, "#2b2c30");
+    cy(0.28, 0.28, 0.03, -0.5, 0.04, -0.25, "#2b2c30");
+    for (let r = 0; r < 5; r++) {
+      b(1.2, 0.03, 0.32, 1.7, 0.1 + r * 0.45, -1.3, wood);
+      if (r < 4) for (let k = 0; k < 6; k++) b(0.07 + k % 3 * 0.02, 0.22 + (k * 7 + r) % 4 * 0.03, 0.2, 1.25 + k * 0.16, 0.24 + r * 0.45, -1.3, ["#c4473a", "#2f5d8c", "#e0b040", "#4f7a55", "#f1ebdd", pop][(k + r) % 6]);
+    }
+    for (const s of [-1, 1]) b(0.03, 1.95, 0.32, 1.7 + s * 0.6, 0.98, -1.3, wood);
+    solid(1.7, -1.3, 1.25, 0.4);
+    plant(-2.3, -1.1);
+  } else if (kind === "kitchen") {
+    b(w2 - 0.5, 0.86, 0.62, 0, 0.43, -1.22, pop);
+    b(w2 - 0.44, 0.05, 0.66, 0, 0.89, -1.2, "#f2efe8");
+    solid(0, -1.2, w2 - 0.4, 0.7);
+    const n = Math.round((w2 - 0.5) / 0.6);
+    for (let i = 0; i < n; i++) {
+      const x = -(w2 - 0.5) / 2 + (i + 0.5) * (w2 - 0.5) / n;
+      b(0.02, 0.8, 0.01, x + (w2 - 0.5) / n / 2, 0.45, -0.905, "#20242a");
+      b(0.2, 0.015, 0.03, x, 0.78, -0.9, "#d9b45a");
+      if (i !== 2) b((w2 - 0.5) / n - 0.03, 0.62, 0.34, x, 1.85, -1.38, "#f7f5ef");
+    }
+    b(0.58, 0.02, 0.5, -(w2 - 0.5) / 2 + 2.5 * (w2 - 0.5) / n, 0.925, -1.2, "#17191e");
+    b(0.6, 0.14, 0.45, -(w2 - 0.5) / 2 + 2.5 * (w2 - 0.5) / n, 1.62, -1.3, "#c4c8cc");
+    b(0.5, 0.015, 0.4, 1, 0.92, -1.2, "#8f969c");
+    cy(0.015, 0.015, 0.3, 1, 1.07, -1.42, "#d3d8dc");
+    b(1.5, 0.9, 0.6, 0, 0.45, 0.45, "#f4f2ec");
+    b(1.6, 0.05, 0.7, 0, 0.92, 0.45, wood);
+    solid(0, 0.45, 1.6, 0.7);
+    cy(0.1, 0.18, 0.07, 0.3, 0.98, 0.45, "#e8e4da");
+    for (const [q, c] of [[-0.05, "#c8352f"], [0.05, "#e9b93a"], [0, "#7bb043"]]) push2(acc, "solid", new THREE15.SphereGeometry(0.05, 7, 5), c, F5, 0.3 + q, 1.05, 0.45 + q * 0.6);
+  } else if (kind === "kids") {
+    for (const y of [0.45, 1.45]) b(1, 0.16, 1.95, -1.5, y, -0.45, "#f7f4ec"), b(1.02, 0.08, 1.3, -1.5, y + 0.1, -0.15, y > 1 ? pop : soft2), b(0.7, 0.1, 0.35, -1.5, y + 0.14, -1.15, "#ffffff");
+    for (const [x, z] of [[-2, -1.42], [-1, -1.42], [-2, 0.52], [-1, 0.52]]) b(0.07, 1.95, 0.07, x, 0.98, z, wood);
+    for (let i = 0; i < 5; i++) b(0.05, 0.05, 0.4, -0.93, 0.35 + i * 0.32, 0.25, wood);
+    solid(-1.5, -0.45, 1.1, 2);
+    /* the bin of blue sharks everyone goes home with */
+    cy(0.62, 0.7, 0.7, 0.9, 0.35, -0.6, "#f4f2ec", "solid", 16);
+    solid(0.9, -0.6, 1.3, 1.3);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9, r = i ? 0.36 : 0, x = 0.9 + Math.cos(a) * r, z = -0.6 + Math.sin(a) * r, y = 0.8 + (i ? 0 : 0.18), g = new THREE15.SphereGeometry(0.15, 9, 7);
+      g.scale(0.8, 0.75, 2);
+      push2(acc, "solid", g, i % 3 ? "#5b8fb8" : "#6da0c6", F5, x, y, z, -0.25, a);
+      const fn = new THREE15.ConeGeometry(0.06, 0.16, 5);
+      push2(acc, "solid", fn, "#4a7ba3", F5, x, y + 0.14, z, -0.2, a);
+      const by2 = new THREE15.SphereGeometry(0.12, 7, 5);
+      by2.scale(0.7, 0.5, 1.7);
+      push2(acc, "solid", by2, "#f4f6f8", F5, x + Math.sin(a) * 0.05, y - 0.05, z + Math.cos(a) * 0.05, -0.25, a);
+    }
+    for (let i = 0; i < 4; i++) b(0.36, 0.36, 0.36, 2.2, 0.18 + (i > 2 ? 0.36 : 0), -1.2 + i % 3 * 0.4, ["#e0605a", "#ffd23f", "#4f8a48", "#5b8fb8"][i]);
+    art(0.9, 1.75, 1.1, 0.6, pop);
+  } else {
+    /* the bathroom: cabinet, basin, a mirror flat on the wall */
+    b(1.3, 0.55, 0.5, -0.8, 0.5, -1.28, wood);
+    b(1.34, 0.05, 0.54, -0.8, 0.8, -1.27, "#f2efe8");
+    cy(0.13, 0.22, 0.12, -0.8, 0.88, -1.25, "#ffffff", "solid", 16);
+    cy(0.014, 0.014, 0.25, -0.8, 0.95, -1.45, "#d3d8dc");
+    b(0.95, 1, 0.03, -0.8, 1.6, -1.5, "#d9b45a");
+    gl2(0.88, 0.93, 0.01, -0.8, 1.6, -1.48, "#c9dde6");
+    solid(-0.8, -1.28, 1.35, 0.55);
+    b(0.7, 1.9, 0.4, 1, 0.95, -1.3, "#f4f2ec");
+    for (let r = 0; r < 4; r++) b(0.6, 0.12, 0.3, 1, 0.3 + r * 0.42, -1.18, [pop, "#ffffff", soft2, "#ffffff"][r]);
+    solid(1, -1.3, 0.75, 0.45);
+    plant(2.2, -1.1, 1.1);
+    cy(0.2, 0.24, 0.5, -2.2, 0.25, -1.1, "#c4a474");
+  }
+  const ti = { sofa: 0, bed: 1, table: 2, desk: 5, kitchen: 6, kids: 9, bath: 8 }[kind];
+  /* the tag hangs where you walk in */
+  const [tx2, tz] = [w2 / 2 - 0.95, d / 2 - 0.1];
+  b(0.02, 2.4, 0.02, tx2 - 0.55, 3.6, tz, "#8d8a82");
+  b(0.02, 2.4, 0.02, tx2 + 0.55, 3.6, tz, "#8d8a82");
+  iseeaTag(acc, F5, ti, tx2, 2.05, tz + 0.03);
+  iseeaTag(acc, F5, ti, tx2, 2.05, tz - 0.03, Math.PI);
+}
+function iseeaShow(acc, M2, o) {
+  const { W: W3, D, H: H3, walls: walls2, fz, bz, OX, DX, seats } = o, PAL = [["#dfe8ee", "#e8dcc6", "#c49a64", "#3f6f9a", "#2f6fb0"], ["#f3e3c8", "#f7f1e4", "#a97c50", "#b8694a", "#c8553d"], ["#d9e4d4", "#eef0e4", "#d0ab78", "#5f8a5c", "#4f7a55"], ["#ead9e2", "#f6ecf0", "#b98b5e", "#8a5a7a", "#a3608c"], ["#ffe9a8", "#fff6d8", "#c49a64", "#d99a2b", "#e0a020"], ["#dcdfe4", "#f0f1f3", "#6b4a2e", "#4a5058", "#3b4048"]];
+  /* along the back wall */
+  ["kitchen", "sofa", "bed", "table", "bath"].forEach((k, i) => iseeaBay(acc, M2, k, PAL[i % 6], walls2, -W3 / 2 + 3.3 + i * 5.75, bz + 1.75, 1, 5.6, 3.3));
+  /* the island in the middle: two rows, back to back */
+  ["desk", "kids", "sofa", "kitchen"].forEach((k, i) => iseeaBay(acc, M2, k, PAL[(i + 3) % 6], walls2, -W3 / 2 + 6 + i * 5.75, bz + 7.6, -1, 5.6, 3.1));
+  ["bed", "table", "desk", "sofa"].forEach((k, i) => iseeaBay(acc, M2, k, PAL[(i + 1) % 6], walls2, -W3 / 2 + 6 + i * 5.75, bz + 10.75, 1, 5.6, 3.1));
+  /* arrows on the floor: the long way round, as is traditional */
+  const arrow = (x, z, ry) => {
+    const s = Math.sin(ry), c = Math.cos(ry);
+    B(acc, "solid", M2, 0.22, 6e-3, 0.7, x - s * 0.2, 6e-3, z - c * 0.2, "#1f4fa0", ry);
+    for (const q of [-1, 1]) B(acc, "solid", M2, 0.2, 6e-3, 0.55, x + c * q * 0.15 + s * 0.12, 7e-3, z - s * q * 0.15 + c * 0.12, "#1f4fa0", ry - q * 0.75);
+  };
+  for (let i = 0; i < 4; i++) arrow(-W3 / 2 + 1.5, 1.5 - i * 3, Math.PI);
+  for (let i = 0; i < 6; i++) arrow(-W3 / 2 + 3 + i * 4.6, bz + 4.75, Math.PI / 2);
+  for (let i = 0; i < 3; i++) arrow(W3 / 2 - 7.2, bz + 6.5 + i * 2.8, 0);
+  for (let i = 0; i < 5; i++) arrow(W3 / 2 - 9 - i * 4.6, bz + 13.4, -Math.PI / 2);
+  /* the warehouse: tall blue racks stacked with flat brown boxes */
+  for (const [x, z0, z1] of [[W3 / 2 - 0.75, bz + 3.6, fz - 6.2], [W3 / 2 - 4.4, bz + 4.6, fz - 7.6]]) {
+    const L = z1 - z0, zc = (z0 + z1) / 2;
+    walls2.push([x, zc, 1.3, L]);
+    for (let k = 0; k <= 4; k++) for (const s of [-1, 1]) B(acc, "solid", M2, 0.09, 4.2, 0.09, x + s * 0.6, 2.1, z0 + k * L / 4, "#1f4fa0");
+    for (let r = 0; r < 4; r++) {
+      const y = 0.12 + r * 1.05;
+      for (const s of [-1, 1]) B(acc, "solid", M2, 0.06, 0.1, L, x + s * 0.6, y, zc, "#ff9a1f");
+      for (let k = 0; k < 8; k++) {
+        const z = z0 + (k + 0.5) * L / 8, h = 0.5 + (k * 7 + r * 3) % 4 * 0.1, n = 3 + (k + r) % 3;
+        for (let q = 0; q < n; q++) B(acc, "solid", M2, 1.05 - q % 2 * 0.06, h / n - 0.012, L / 8 - 0.16, x, y + 0.06 + (q + 0.5) * h / n, z, ["#c49a64", "#b98d58", "#cda571"][(q + k) % 3]);
+        B(acc, "solid", M2, 0.01, 0.12, 0.3, x - 0.54, y + 0.06 + h * 0.5, z, "#ffd23f");
+      }
+    }
+    iseeaTag(acc, M2, 3, x - 0.72, 3.2, zc, -Math.PI / 2, 1.8);
+  }
+  /* a bargain bin of lamps and plants by the way in, then the food hall by the tills */
+  const px = DX + 3.4, pz = fz - 4.6;
+  B(acc, "solid", M2, 1.6, 0.7, 1.2, px, 0.35, pz, "#ffd23f");
+  walls2.push([px, pz, 1.6, 1.2]);
+  for (let i = 0; i < 8; i++) push2(acc, i % 2 ? "glow" : "solid", i % 2 ? new THREE15.CylinderGeometry(0.06, 0.11, 0.18, 9) : new THREE15.SphereGeometry(0.13, 7, 5), i % 2 ? "#ffe9bf" : "#4f8a48", M2, px - 0.55 + i % 4 * 0.37, 0.82, pz - 0.25 + (i > 3 ? 0.5 : 0));
+  iseeaTag(acc, M2, 7, px - 0.4, 1.6, pz, 0, 1);
+  iseeaTag(acc, M2, 10, px + 0.75, 1.6, pz, 0, 1);
+  for (const s of [-0.4, 0.75]) B(acc, "solid", M2, 0.03, 0.9, 0.03, px + s, 0.95, pz - 0.04, "#8d8a82");
+  const cx = W3 / 2 - 2.4;
+  B(acc, "solid", M2, 0.9, 1, 3, W3 / 2 - 0.55, 0.5, fz - 2.6, "#1f4fa0");
+  B(acc, "solid", M2, 1, 0.06, 3.1, W3 / 2 - 0.6, 1.03, fz - 2.6, "#f2efe8");
+  walls2.push([W3 / 2 - 0.6, fz - 2.6, 1, 3.1]);
+  for (let i = 0; i < 3; i++) {
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.2, 0.17, 0.03, 16), "#ffffff", M2, W3 / 2 - 0.6, 1.08, fz - 3.6 + i * 0.95);
+    for (let k = 0; k < 6; k++) push2(acc, "solid", new THREE15.SphereGeometry(0.045, 6, 5), "#7a4a2a", M2, W3 / 2 - 0.6 + Math.cos(k) * 0.09, 1.13, fz - 3.6 + i * 0.95 + Math.sin(k) * 0.09);
+  }
+  PL(acc, "iseea", M2, 2.4, 0.6, W3 / 2 - 0.06, 2.4, fz - 2.6, -Math.PI / 2);
+  for (const z of [fz - 1.4, fz - 3.4]) {
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.4, 0.4, 0.05, 16), "#f2efe8", M2, cx - 0.4, 0.74, z);
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.05, 0.25, 0.7, 10), "#2b2c30", M2, cx - 0.4, 0.36, z);
+    walls2.push([cx - 0.4, z, 0.6, 0.6]);
+    for (const s of [-1, 1]) {
+      B(acc, "solid", M2, 0.4, 0.05, 0.4, cx - 0.4 + s * 0.72, 0.45, z, "#ffd23f");
+      B(acc, "solid", M2, 0.05, 0.42, 0.4, cx - 0.4 + s * 0.91, 0.68, z, "#ffd23f");
+      B(acc, "solid", M2, 0.3, 0.43, 0.3, cx - 0.4 + s * 0.72, 0.22, z, "#c49a64");
+      seats.push([cx - 0.4 + s * 0.72, z, -s * Math.PI / 2, 0.47, cx - 0.4 + s * 0.72, z + 0.7, "chair"]);
+    }
+  }
+  for (let i = 0; i < 3; i++) PL(acc, "iseea", M2, 4.8, 1.2, -W3 / 2 + 6 + i * 9.5, H3 - 0.8, bz + 13, 0), PL(acc, "iseea", M2, 4.8, 1.2, -W3 / 2 + 6 + i * 9.5, H3 - 0.8, bz + 12.94, Math.PI);
+}
 function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
-  const C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, walls2 = [], T3 = 0.25, fz = D / 2, bz = -D / 2, DX = -W3 / 2 + 4;
+  const IS = chain === "iseea", seats = [], C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, walls2 = [], T3 = 0.25, fz = D / 2, bz = -D / 2, DX = -W3 / 2 + 4;
   B(acc, "solid", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, -0.1, 0, "#e8e4dc");
   for (let i = -6; i <= 6; i++) B(acc, "solid", M2, 0.04, 5e-3, D, i * W3 / 13, 2e-3, 0, "#d4cfc5");
   B(acc, "glow", M2, W3 + 2 * T3, 0.2, D + 2 * T3, 0, H3 + 0.1, 0, "#bdb9b1");
@@ -36605,9 +37463,11 @@ function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
   }
   B(acc, "solid", M2, 0.06, 2.7, 0.08, DX, 1.35, fz - 0.03, "#c9c9c9");
   const OX = W3 / 2 - 5.5, OD = 2.4, fw2 = OX - (-W3 / 2 + 1);
-  B(acc, "solid", M2, fw2, 2.3, 0.9, (-W3 / 2 + 1 + OX) / 2, 1.15, bz + 0.45, "#dde2e7");
-  walls2.push([(-W3 / 2 + 1 + OX) / 2, bz + 0.45, fw2, 0.9]);
-  for (let k = 0; k < 9; k++) B(acc, "glow", M2, fw2 / 9 - 0.15, 1.9, 0.03, -W3 / 2 + 1 + (k + 0.5) * fw2 / 9, 1.2, bz + 0.92, k % 3 === 0 ? "#e6f6ff" : k % 3 === 1 ? "#fff6e0" : "#dff7ec");
+  if (!IS) {
+    B(acc, "solid", M2, fw2, 2.3, 0.9, (-W3 / 2 + 1 + OX) / 2, 1.15, bz + 0.45, "#dde2e7");
+    walls2.push([(-W3 / 2 + 1 + OX) / 2, bz + 0.45, fw2, 0.9]);
+  }
+  for (let k = 0; k < (IS ? 0 : 9); k++) B(acc, "glow", M2, fw2 / 9 - 0.15, 1.9, 0.03, -W3 / 2 + 1 + (k + 0.5) * fw2 / 9, 1.2, bz + 0.92, k % 3 === 0 ? "#e6f6ff" : k % 3 === 1 ? "#fff6e0" : "#dff7ec");
   const oz = bz + OD, odx = W3 / 2 - 3.6, odw = 1.2, wallC = "#d8d3c8";
   B(acc, "solid", M2, odx - odw / 2 - OX, 2.6, 0.12, (OX + odx - odw / 2) / 2, 1.3, oz, wallC);
   walls2.push([(OX + odx - odw / 2) / 2, oz, odx - odw / 2 - OX, 0.14]);
@@ -36636,7 +37496,7 @@ function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
   B(acc, "solid", M2, 0.7, 0.06, 0.1, bdx, 1, bz + 0.12, "#c9ced4");
   B(acc, "glow", M2, 0.5, 0.18, 0.03, bdx, 2.3, bz + 0.07, "#22c55e");
   const pal = ["#d62828", "#f77f00", "#fcbf49", "#2a9d8f", "#1f5fa8", "#7bc043", "#8e44ad", "#f4f1ea", "#e76f51", "#264653"], z0 = bz + 2.6, z1 = 3.2, L = z1 - z0, zc = (z0 + z1) / 2, aisles = [];
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < (IS ? 0 : 10); k++) {
     const x = -W3 / 2 + 1 + k * (W3 - 2) / 9, gw = k === 0 || k === 9 ? 0.6 : 1.1, gx = k === 0 ? x - 0.25 : k === 9 ? x + 0.25 : x;
     B(acc, "solid", M2, gw, 2, L, gx, 1, zc, "#c9c3b8");
     walls2.push([gx, zc, gw, L]);
@@ -36675,17 +37535,22 @@ function store32Room(acc, M2, W3 = 36, D = 26, H3 = 5, chain) {
   walls2.push([-W3 / 2 + 1.2, fz - 2.1, 0.8, 2.4]);
   PL(acc, C2.sign, M2, 8, 2, 0, H3 - 1, bz + 0.12);
   try {
-    detailStore32(acc, M2, { W: W3, D, H: H3, aisles, z0, L, walls: walls2, DX, till });
+    if (IS) {
+      iseeaShow(acc, M2, { W: W3, D, H: H3, walls: walls2, fz, bz, OX, DX, seats });
+      K.exit(acc, M2, DX, 2.9, fz - 0.08, Math.PI);
+      K.clock(acc, M2, 0, H3 - 2.2, fz - 0.06, Math.PI, 0.35);
+      K.mat(acc, M2, 2.4, 1.6, DX, fz - 0.85);
+    } else detailStore32(acc, M2, { W: W3, D, H: H3, aisles, z0, L, walls: walls2, DX, till });
   } catch (e) {
     console.warn("[overpass] interior detail", e);
   }
-  return { play, walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H3, dx: DX, office: [dkx, dkz + 0.75], officeIn: [odx, oz], back: [bdx, bz + 0.5] };
+  return { ...IS ? { seats } : {}, play, walls: walls2, till, clerk, door: [DX, fz - 0.8], atm: [ax, az, Math.PI], w: W3, d: D, h: H3, dx: DX, office: [dkx, dkz + 0.75], officeIn: [odx, oz], back: [bdx, bz + 0.5] };
 }
 function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
   const H3 = 7.5, C2 = CH(chain), NAVY = C2.dark, ORG = C2.acc, tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6), sw = tw - 1.4;
   if (full) {
-    B(acc, "solid", M2, W3, H3, D, 0, H3 / 2, 0, "#ece7dc");
-    B(acc, "solid", M2, W3 + 0.1, 0.9, D + 0.1, 0, 0.45, 0, "#4a5568");
+    B(acc, "solid", M2, W3, H3, D, 0, H3 / 2, 0, chain === "iseea" ? "#1f4fa0" : "#ece7dc");
+    B(acc, "solid", M2, W3 + 0.1, 0.9, D + 0.1, 0, 0.45, 0, chain === "iseea" ? "#173c7d" : "#4a5568");
     B(acc, "solid", M2, W3 + 0.8, 1, D + 0.8, 0, H3 + 0.5, 0, NAVY);
     B(acc, "solid", M2, W3 + 0.9, 0.22, D + 0.9, 0, H3 + 1.05, 0, ORG);
     B(acc, "solid", M2, W3 - 0.6, 0.3, D - 0.6, 0, H3 + 0.95, 0, "#8d8a86");
@@ -36693,7 +37558,7 @@ function supermarket(acc, M2, W3 = 56, D = 38, full = true, roofY = 8, chain) {
     B(acc, "solid", M2, W3 * 0.5, 2.6, 0.12, W3 * 0.18, 2.3, D / 2 + 0.04, "#1c2733");
     for (let k = -4; k <= 4; k++) B(acc, "solid", M2, 0.14, 2.7, 0.16, W3 * 0.18 + k * W3 * 0.055, 2.3, D / 2 + 0.06, "#d9d6d0");
     B(acc, "solid", M2, W3 * 0.58, 0.25, 2.6, W3 * 0.18, 4.2, D / 2 + 1.3, ORG);
-    B(acc, "solid", M2, tw, H3 + 3.6, 3.4, tx2, (H3 + 3.6) / 2, D / 2 + 1.7, NAVY);
+    B(acc, "solid", M2, tw, H3 + 3.6, 3.4, tx2, (H3 + 3.6) / 2, D / 2 + 1.7, chain === "iseea" ? ORG : NAVY);
     B(acc, "solid", M2, tw + 0.5, 0.35, 3.8, tx2, H3 + 3.75, D / 2 + 1.7, ORG);
     B(acc, "solid", M2, tw - 1.6, 3.4, 0.14, tx2, 1.9, D / 2 + 3.45, "#1c2733");
     B(acc, "solid", M2, 0.14, 3.4, 0.18, tx2, 1.9, D / 2 + 3.5, "#d9d6d0");
@@ -37290,7 +38155,7 @@ var DOOR_H = 3.9;
 var FH = 3.6;
 var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
 var heightOf = (f) => BH + 0.3 + (f - 1) * (FH + 0.3);
-var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
+var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
 var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
 var mailboxAt = (rec) => rec.h && rec.h !== 2 ? [rec.h * (PW2 / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW2 / 2 + 0.7, PD / 2 - 0.35];
@@ -37793,7 +38658,7 @@ function hsBatch() {
     if (b.tex) b.u.push(u, v);
     return b.p.length / 3 - 1;
   };
-  const mt = (m) => typeof m === "string" ? [hsCol(m), "flat"] : [hsCol(m[0]), m[1]];
+  const cm = (c) => S5.map && S5.map[c] || c, mt = (m) => typeof m === "string" ? [hsCol(cm(m)), "flat"] : [hsCol(cm(m[0])), m[1]];
   /* four corners, counter-clockwise seen from the front; uv in metres */
   const quad = (m, a, b2, c2, d, uv = null) => {
     const [c, t2] = mt(m), b = at(t2), e = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
@@ -38207,6 +39072,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     cyl(P.brass, lx, y - 0.03, y, lz, 0.2, 0.2, 16, false);
     turn(["#fff3d6", "glow"], lx, y - 0.13, lz, [[0, 0], [0.12, 0.02], [0.17, 0.06], [0.18, 0.1]], 16);
   }
+  B.S.map = rec.fs ? setMap(rec.fs, big) : null;
   /* ---------- furniture. fr(p, face): a frame on the piece: u along its front (left to right, facing it), d from its back towards you */
   const fr = (p, face) => {
     const W3 = face[1] === "z" ? p.x1 - p.x0 : p.z1 - p.z0, D5 = face[1] === "z" ? p.z1 - p.z0 : p.x1 - p.x0, Y = p.y0;
@@ -38747,6 +39613,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     }
   }
   /* ---------- the front of the house ---------- */
+  B.S.map = null;
   B.S.where = "out";
   B.S.base = E;
   B.S.soft = false;
@@ -39301,7 +40168,7 @@ var GarageSystem = class {
   }
   sigOf(rec, ownerName, own) {
     const t2 = this.texOf(rec, own);
-    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0].join("|");
+    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0, rec.fs || ""].join("|");
   }
   // a look change (name, colour, floors, wall pictures): swap the building's model, leave the ground and colliders alone
   rebuildLook(o, rec, ownerName) {
@@ -49393,7 +50260,7 @@ function collectPois(els, center) {
       lon: c[1],
       wayId: el.type === "way" ? el.id : null,
       building: !!el.tags.building,
-      name: chain ? CHAIN_NAME[chain] : c258 ? "25/8" : kind === "goodbuy" ? "GoodBuy" : kind === "subclose" ? "Subclose" : kind === "sundollar" ? "Sundollar" : kind === "bq" ? "Burger Queen" : kind === "lfc" ? "LFC" : kind === "wic" ? "Wicdonald's" : el.tags.name || "",
+      name: chain ? CHAIN_NAME[chain] : kind === "store32" && isStore32(el.tags) ? "Store 32" : c258 ? "25/8" : kind === "goodbuy" ? "GoodBuy" : kind === "subclose" ? "Subclose" : kind === "sundollar" ? "Sundollar" : kind === "bq" ? "Burger Queen" : kind === "lfc" ? "LFC" : kind === "wic" ? "Wicdonald's" : el.tags.name || "",
       /* (never the real chain's name) */
       sign: el.tags.traffic_sign || el.tags.highway || "",
       ...decor === "exit" ? { exRef: el.tags.ref || "", exTo: el.tags.exit_to || el.tags.name || "", nodeKey: el.type === "node" ? Math.round(el.lat * 1e5) + "," + Math.round(el.lon * 1e5) : "" } : {},
@@ -51246,7 +52113,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -51263,7 +52130,7 @@ var World = class {
           const ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null;
           if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
           const chain = poiChain(t2);
-          out.push({ key: el.type[0] + el.id, kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : kind === "sundollar" ? "Sundollar" : t2.name || t2.brand || "" });
+          out.push({ key: el.type[0] + el.id, kind: chain === "iseea" ? "iseea" : kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: isStore32(t2) && kind === "store32" ? "Store 32" : chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : kind === "sundollar" ? "Sundollar" : t2.name || t2.brand || "" });
         }
         return out;
       } catch (e2) {
@@ -51273,7 +52140,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"="miniature_golf"](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -53204,7 +54071,7 @@ var World = class {
       if (p.kind === "fuel") bw = null;
       if (bw) {
         const poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1), area = Math.abs(polyArea2(poly));
-        const cap2 = p.kind === "store32" ? 24e3 : p.kind === "blicks" ? 4e4 : p.kind === "kclennys" ? 6e4 : p.kind === "bank" ? 2600 : 1800;
+        const cap2 = p.chain === "iseea" ? 7e4 : p.kind === "store32" ? 24e3 : p.kind === "blicks" ? 4e4 : p.kind === "kclennys" ? 6e4 : p.kind === "bank" ? 2600 : 1800;
         p.front = p.kind === "babka" || p.kind === "sundollar" && area > 420 || p.kind === "pizza" && p.wayId == null && area > 260;
         if (p.front) {
         } else if (p.kind === "bank" && p.bb === CASINO) {
@@ -54645,7 +55512,28 @@ var World = class {
     const c = Math.cos(yaw), s = Math.sin(yaw), W3 = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c], big = kind === "store32";
     const R5 = big ? { w: 36, d: 26, h: 5, dx: -36 / 2 + 4 } : kind === "pizza" || kind === "sundollar" ? { w: 9, d: 7, h: 3.2, dx: 0 } : { w: 8, d: 6.5, h: 3, dx: 0 };
     const [ox, oz] = W3(dx, fz + 0.8), gy = this.elev.at(ox, oz), fy = gy - (big ? 70 : 40), rlx = dx - R5.dx, rlz = fz - R5.d / 2 - 0.5;
+    const t5 = this.tiles.get(this._tileKey), out5 = acc;
+    if (t5 && t5.meshes) acc = {};
     const [rx, rz] = W3(rlx, rlz), M2 = new THREE33.Matrix4().makeRotationY(yaw).setPosition(rx, fy, rz), L = big ? store32Room(acc, M2, R5.w, R5.d, R5.h, chain) : kind === "pizza" ? pizzaRoom(acc, M2, R5.w, R5.d, R5.h) : kind === "sundollar" ? sunRoom(acc, M2, R5.w, R5.d, R5.h) : babkaRoom(acc, M2, R5.w, R5.d, R5.h, kind);
+    if (acc !== out5) {
+      const PM2 = poiMaterials(), id5 = [rx, rz];
+      for (const k in acc) {
+        const g = mergeGeometries11(acc[k], false);
+        acc[k].forEach((q) => q.dispose());
+        if (!g) continue;
+        const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
+        m.castShadow = k === "solid";
+        m.receiveShadow = k === "solid" || k === "floorz";
+        m.matrixAutoUpdate = false;
+        m.updateMatrix();
+        m.visible = false;
+        m.userData.lodHide = true;
+        m.userData.roomAt = id5;
+        this.group.add(m);
+        t5.meshes.push(m);
+      }
+      acc = out5;
+    }
     if (big) {
       const [ex, ez] = W3(dx, fz);
       store32Entrance(acc, new THREE33.Matrix4().makeRotationY(yaw).setPosition(ex, gy - 0.02, ez), chain);
@@ -55804,9 +56692,9 @@ var World = class {
           const la = el.lat ?? (el.center && el.center.lat), lo = el.lon ?? (el.center && el.center.lon);
           if (!Number.isFinite(la)) continue;
           seen.add(sig);
-          const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
+          const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
           if (br && out.some((q2) => q2.brand === br)) continue;
-          const [x, z] = this.proj(la, lo), c = cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
+          const [x, z] = this.proj(la, lo), c = k === "store32" && poiChain(t2) !== "iseea" ? "ms32" : cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
           out.push({ name: br || parody(n, t2).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
     }
     return out;
@@ -59046,7 +59934,7 @@ var Trains = class {
       const [x, z] = c.slots[pax.length];
       let d3 = null;
       try {
-        d3 = buildDriver(PPL.randomLook(), { stand: true });
+        d3 = buildDriver(PPL.randomLook(), { stand: true, fast: true });
       } catch {
       }
       if (!d3) break;
@@ -62721,7 +63609,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -77432,7 +78320,50 @@ var ScratchShop = class {
     this.cur = null;
     if (this.onClose) this.onClose();
   }
+  /* ISEEA's till: what you can eat now, furniture for your houses, boxes for the kitchen */
+  iseeaShop() {
+    const A = this.api, own = A.setsOwn(), H3 = A.setHouses(), redo = () => {
+      const t2 = this.el.querySelector(".s32-box").scrollTop;
+      this.iseeaShop();
+      this.el.querySelector(".s32-box").scrollTop = t2;
+    };
+    this.el.hidden = false;
+    this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo" style="background:#1f4fa0;color:#ffd23f">👁</b><div><h3>ISEEA</h3><small>Checkout · you have ${fmt(A.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
+      <h4 class="s32-h">Hot food <small>handed over at the till · tap the item button (or E) to eat</small></h4>
+      <div class="s32-goods">${A.cafe().map((g) => `<button class="s32-good" data-s32-good="${g.id}" ${A.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>${g.desc}</small><em>Buy · ${fmt(g.price)}</em></button>`).join("")}</div>
+      <h4 class="s32-h">Furniture for your house <small>${H3.length ? "a set changes the wood, sofas, beds, kitchen and rugs · friends see it too" : "you don't have a house yet · sets you buy wait for you"}</small></h4>
+      <div class="s32-goods">${A.sets().map((s) => {
+      const has = own.has(s.id), sw = `<span style="display:flex;gap:4px;justify-content:center;margin:4px 0">${s.c.map((c) => `<span style="width:18px;height:18px;border-radius:5px;background:${c};border:1px solid rgba(255,255,255,.35)"></span>`).join("")}</span>`;
+      return has && H3.length ? `<div class="s32-good" style="cursor:default"><i>${s.icon}</i><b>${s.name}</b>${sw}${H3.map((g) => {
+        const on = (g.fs || "klassik") === s.id;
+        return `<button class="${on ? "primary" : "ghost"} sm" style="margin-top:4px;width:100%" data-set-id="${s.id}" data-set-g="${g.i}" ${on ? "disabled" : ""}>${on ? "In " : "Put in "}${String(g.n || "house").replace(/[<>&"]/g, "")}</button>`;
+      }).join("")}</div>` : `<button class="s32-good" data-set-id="${s.id}" ${has || A.score() < s.price ? "disabled" : ""}><i>${s.icon}</i><b>${s.name}</b>${sw}<small>${s.desc}</small><em>${has ? "Yours" : "Buy · " + fmt(s.price)}</em></button>`;
+    }).join("")}</div>
+      <h4 class="s32-h">Food hall <small>bagged as you buy · carry it to your trunk, then put it away at home</small></h4>
+      <div class="s32-goods s32-groc">${A.groceries().map((g) => `<button class="s32-good" data-s32-groc="${g.id}" ${A.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>Goes in: ${g.where}</small><em>Add · ${fmt(g.price)}</em></button>`).join("")}</div></div>`;
+    const on = (q, f) => this.el.querySelectorAll(q).forEach((b) => b.onclick = () => f(b));
+    on("[data-s32-close]", () => {
+      A.sound("click");
+      this.close();
+    });
+    on("[data-s32-good]", (b) => {
+      const r = A.buyGood(b.dataset.s32Good);
+      if (r) A.toast(r, 1800);
+      if (/thanks/i.test(r || "")) this.close();
+    });
+    on("[data-s32-groc]", (b) => {
+      const r = A.buyGrocery(b.dataset.s32Groc);
+      if (r) A.toast(r, 1600);
+      redo();
+    });
+    on("[data-set-id]", (b) => {
+      const r = A.setTap(b.dataset.setId, b.dataset.setG || null);
+      if (r) A.toast(r, 2400);
+      redo();
+    });
+  }
   shop() {
+    if (this.api.iseea && this.api.iseea()) return this.iseeaShop();
     const saved = this.api.tickets().length;
     this.el.hidden = false;
     this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo">3</b><div><h3>Store32</h3><small>Checkout · you have ${fmt(this.api.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
@@ -77918,7 +78849,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.23e";
+var GAME_VER = "2026.12.23f";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -79411,7 +80342,7 @@ function makeRiderCar(kind, col3) {
     m.name = "rider-vehicle";
     car.mesh.add(m);
     try {
-      const d = buildDriver(PPL.randomLook(), { stand: true }), sh = d.standH || 1.64;
+      const d = buildDriver(PPL.randomLook(), { stand: true, fast: true }), sh = d.standH || 1.64;
       d.g.name = "npc-rider";
       d.g.position.set(0, kind === "scooter" ? 0.18 + sh : 0.92 + 0.06 + sh * 0.47, kind === "scooter" ? -0.05 : -0.16);
       d.g.rotation.x = kind === "scooter" ? 0.05 : 0.32;
@@ -82122,6 +83053,12 @@ var s32 = new ScratchShop({
     saveTickets();
     if (garage && garage.shop) renderGarage();
   },
+  iseea: () => iseeaHere(),
+  cafe: () => ISEEA_CAFE,
+  sets: () => HOUSE_SETS,
+  setsOwn: () => setsOwn,
+  setHouses: () => setHouses(),
+  setTap: (id, g) => setTap(id, g),
   goods: () => SHOP_MENU.map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc })),
   buyGood: (id) => shopBuy(id),
   groceries: () => grocHere().map((g) => ({ id: g.id, name: g.name, price: g.price, icon: g.icon, where: GPLACE[g.place][1] })),
@@ -88622,6 +89559,7 @@ function startWorld(lat, lon, name = "") {
   /* starting where one of your camps is: wake up beside it */
   W2.campGo = campFind(lat, lon);
   W2.campFresh = mode !== "world";
+  W2.garGo = W2.campGo ? null : garFind(lat, lon);
   ride?.reset();
   clearMode();
   mode = "world";
@@ -91831,7 +92769,7 @@ function ownerSprite(seed2) {
       t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
       return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
     };
-    const look = PPL.randomLook(r), d2 = buildDriver(look, { stand: true });
+    const look = PPL.randomLook(r), d2 = buildDriver(look, { stand: true, fast: true });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -96105,6 +97043,18 @@ function backDoorOut(p) {
   }
   hudMsg(W2.heist && !W2.heist.del ? "🚪 OUT THE BACK · THE CAMERAS STILL HAVE YOU ON TAPE" : "🚪 OUT THE BACK DOOR", 2e3);
 }
+/* the room you're in is the only one drawn */
+function roomShow() {
+  const p = foot && foot.room, sh = p && p.shop && p.shop.room ? p.shop : null, at = sh ? shopW(p, sh.x, sh.z) : null, n = world.group.children.length;
+  if (p === W2.roomAt && n === W2.roomN && !(performance.now() > W2.roomChk)) return;
+  W2.roomChk = performance.now() + 500;
+  W2.roomAt = p;
+  W2.roomN = n;
+  for (const m of world.group.children) {
+    const r = m.userData.roomAt;
+    if (r) m.userData.lodHide = !(m.visible = !!at && Math.abs(r[0] - at[0]) < 1 && Math.abs(r[1] - at[1]) < 1);
+  }
+}
 function roomTo(p, inside) {
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
@@ -96157,6 +97107,7 @@ function roomTo(p, inside) {
   else if (inside) hudMsg(p.kind === "store32" ? s32Name(p).toUpperCase() + " · CHECKOUTS AT THE FRONT · CASH MACHINE BY THE DOOR" : `${p.name && !/[żz]abka/i.test(p.name) ? p.name.toUpperCase() : "BÅBKA"} · WALK UP TO THE TILL`, 2400);
 }
 function roomStep(dt) {
+  roomShow();
   if (portalCd > 0) portalCd -= dt;
   if (!foot || foot.anim || portalCd > 0 || mode !== "world" || W2.flight || W2.board) return;
   const moving = foot.sp > 0.3 && foot.dir != null, mx = moving ? Math.sin(foot.dir) : 0, mz = moving ? Math.cos(foot.dir) : 0;
@@ -98608,6 +99559,12 @@ addMeals(BABKA_MENU, "#4a2a14", [
   ["ml_b4", "Obiad z pierogami", ["bpierogi", "kabanos", "kefir"], "🥟"]
 ]);
 var GROCERIES = [
+  { id: "is_fballs", ch: "iseea", name: "Frozen Meatballs (1 kg)", price: 75, kind: "food", hp: 30, bites: 6, icon: "🧆", place: "freezer", shape: "bag", col: "#1f4fa0", desc: "+30 health" },
+  { id: "is_almond", ch: "iseea", name: "Almond Crunch Cake", price: 80, kind: "food", hp: 20, bites: 4, icon: "🍰", place: "freezer", shape: "box", col: "#c8893e", col2: "#fff3d6", desc: "+20 health" },
+  { id: "is_salmon", ch: "iseea", name: "Smoked Salmon", price: 90, kind: "food", hp: 24, bites: 3, icon: "🐟", place: "fridge", shape: "flat", col: "#f0906a", desc: "+24 health" },
+  { id: "is_jam", ch: "iseea", name: "Lingonberry Jam", price: 35, kind: "food", hp: 8, bites: 3, icon: "🫙", place: "pantry", shape: "jar", col: "#a3182b", col2: "#ffd23f", desc: "+8 health" },
+  { id: "is_crisp", ch: "iseea", name: "Crispbread", price: 30, kind: "food", hp: 12, bites: 5, icon: "🍘", place: "pantry", shape: "box", col: "#d8b06a", col2: "#1f4fa0", desc: "Loud · +12 health" },
+  { id: "is_elk", ch: "iseea", name: "Elk-Shaped Pasta", price: 40, kind: "food", hp: 18, bites: 4, icon: "🫎", place: "pantry", shape: "bag", col: "#e8c98a", desc: "+18 health" },
   { id: "milk", name: "Milk", price: 45, kind: "drink", hp: 8, icon: "🥛", place: "fridge", shape: "carton", col: "#f4f6f8", col2: "#2f6fd1", desc: "+8 health" },
   { id: "ojuice", name: "Orange Juice", price: 50, kind: "drink", hp: 6, boost: 0.15, icon: "🧃", place: "fridge", shape: "carton", col: "#ff9f1c", col2: "#2e8b3a", desc: "+6 health, a little nitrous" },
   { id: "eggs", name: "Eggs (dozen)", price: 40, kind: "food", hp: 14, bites: 3, icon: "🥚", place: "fridge", shape: "eggs", col: "#e9dcc0", desc: "+14 health" },
@@ -98695,6 +99652,7 @@ var US_ONLY = /* @__PURE__ */ new Set(["pbutter", "macncheese", "rootbeer", "del
 function groceriesFor(chain, cc) {
   const eu = EURO.has(cc), has = (g, c) => g.rg && g.rg.split(" ").includes(c);
   return GROCERIES.filter((g) => {
+    if (chain === "iseea" || g.ch) return g.ch === chain;
     if (!g.rg) return eu ? !US_ONLY.has(g.id) && (g.id !== "cheddar" || ["gb", "ie", "im"].includes(cc)) : true;
     if (g.rg === "us") return !eu;
     if (g.rg === "eu") return eu;
@@ -98706,7 +99664,7 @@ var grocHere = () => {
   const sp2 = foot ? shopAt(foot.x, foot.z, 0.2) : null;
   return groceriesFor(sp2 && sp2.p.chain || "store32", hereCC());
 };
-var CHAIN_LOOK = { somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
+var CHAIN_LOOK = { iseea: ["ISEEA", "#1f4fa0", "👁", "#ffd23f"], somdis: ["Somdis", "#0c5a6a", "S", "#c9e03a"], bigle: ["Bigle", "#4b2a7a", "B", "#ff8a1f"], moonoco: ["Moonoco", "#141a46", "☾", "#ffd86b"] };
 var s32Name = (p) => p && p.chain && CHAIN_LOOK[p.chain] ? CHAIN_LOOK[p.chain][0] : "Store 32";
 /* ---------- plushies: what the claw machines give you: twenty-eight characters, each its own material. (The first twelve also come as
    minis, from when the gumball machines had capsules: anyone who won some keeps them.) They go in your shopping bags like groceries, and live on the display at home ---------- */
@@ -98781,7 +99739,92 @@ function toBags(ids) {
 var atMyCloset = () => !!(foot && !foot.anim && !foot.room && garage && garage.closetNear && garage.closetNear(foot.x, foot.z, foot.y));
 var GPLACE = { fridge: ["🧊", "Fridge"], freezer: ["❄️", "Freezer"], pantry: ["🥫", "Pantry"], fruit: ["🍎", "Fruit bowl"], bath: ["🧴", "Bathroom cabinet"], clean: ["🧽", "Under the sink"], plush: ["🧸", "Plushie display"] };
 var GSPOT = { fridge: ["fridge", "freezer"], kitchen: ["pantry", "fruit", "clean"], bath: ["bath"], plush: ["plush"] };
-var ITEMS = [...HBOX_SHOP, ...SUNDOLLAR_MENU, ...WIC_MENU, ...PIZZA_MENU, ...LFC_MENU, ...BQ_MENU, ...SUB_MENU, ...SHOP_MENU, ...BABKA_MENU.filter((m) => m.id !== "cigs"), ...ONLINE_MENU, GUM_ITEM, ...GROCERIES.filter((g) => g.kind !== "use")];
+/* ---------- furniture you can buy at ISEEA: a set changes the wood, the fabrics, the kitchen and the rugs in one of your houses
+   (and your friends see it) ---------- */
+var HOUSE_SETS = [
+  { id: "klassik", name: "KLASSIK", price: 0, icon: "🏡", desc: "What the house came with", c: ["#a97c50", "#7f8f78", "#6f8a7a"] },
+  { id: "snoby", name: "SNÖBY", price: 900, icon: "🤍", desc: "White wood, pale blue, everything very calm", c: ["#e6dfd2", "#8fb0c4", "#dfe6ea"], wood: "#ddd3c2", woodD: "#b8ab95", fab: "#8fb0c4", fab2: "#b5cfdd", kit: "#e3e9ec", rug: "#7ea3b8" },
+  { id: "mork", name: "MÖRKHOLM", price: 1400, icon: "🖤", desc: "Black oak and leather", c: ["#3a302a", "#6a4630", "#2c3036"], wood: "#4a3b31", woodD: "#2f2621", fab: "#6a4630", fab2: "#84593d", kit: "#2c3036", rug: "#4b4f57" },
+  { id: "skog", name: "SKÖGNISSE", price: 1100, icon: "🌲", desc: "Pine, moss and mushrooms", c: ["#c99a5a", "#55704a", "#3f5b41"], wood: "#c99a5a", woodD: "#94683a", fab: "#55704a", fab2: "#7a9468", kit: "#3f5b41", rug: "#a8683a" },
+  { id: "rosa", name: "RÖSABELL", price: 1100, icon: "🌸", desc: "Pink. So pink", c: ["#e9d9cc", "#e08aa8", "#f2b8c8"], wood: "#e9d9cc", woodD: "#c9a898", fab: "#e08aa8", fab2: "#f2b8c8", kit: "#eec0cc", rug: "#d8708f" },
+  { id: "retro", name: "RETROSKÅP", price: 1300, icon: "🕺", desc: "Teak, orange and mustard, like it's 1973", c: ["#9a5a2c", "#d9772b", "#c99a2b"], wood: "#9a5a2c", woodD: "#6d3c1c", fab: "#d9772b", fab2: "#e6a23c", kit: "#c99a2b", rug: "#8a4a1c" },
+  { id: "hav", name: "HAVSKÖNK", price: 1300, icon: "🌊", desc: "Navy, brass and driftwood", c: ["#bda588", "#1f3f66", "#2f5d7a"], wood: "#bda588", woodD: "#8d765c", fab: "#1f3f66", fab2: "#3f6a92", kit: "#2f5d7a", rug: "#d8cbb4" },
+  { id: "lyx", name: "LYXIGHET", price: 4500, icon: "👑", desc: "Velvet, marble, gold on everything", c: ["#e8d7a8", "#5a2f7a", "#17181b"], wood: "#d8bb72", woodD: "#a8863f", fab: "#5a2f7a", fab2: "#7d4aa3", kit: "#1b1c20", rug: "#7a2338" }
+];
+var setOf = (id) => HOUSE_SETS.find((s) => s.id === id) || HOUSE_SETS[0];
+/* which of the house's own colours a set swaps, and for what */
+function setMap(id, big) {
+  const s = setOf(id);
+  if (!s.wood) return null;
+  const mix = (a, b, k) => {
+    const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), A = p(a), B2 = p(b);
+    return "#" + A.map((v, i) => Math.round(v + (B2[i] - v) * k).toString(16).padStart(2, "0")).join("");
+  };
+  const m = { "#a97c50": s.wood, "#7c5535": s.woodD, "#bd9063": mix(s.wood, "#ffffff", 0.14), "#b98b5e": mix(s.wood, "#ffffff", 0.1), "#8a6240": mix(s.wood, "#000000", 0.2), "#5f4029": mix(s.woodD, "#000000", 0.15) };
+  const fab = big ? ["#5b6f7f", "#6e8393"] : ["#7f8f78", "#93a28b"], kit = big ? ["#3f5a5c", "#4b6a6c", "#43605f"] : ["#6f8a7a", "#7d998a", "#718c7d"], rug = big ? ["#4f6a72", "#7f9aa0"] : ["#a9573c", "#c2724f"];
+  m[fab[0]] = s.fab;
+  m[fab[1]] = s.fab2;
+  m[kit[0]] = s.kit;
+  m[kit[1]] = mix(s.kit, "#ffffff", 0.1);
+  m[kit[2]] = mix(s.kit, "#ffffff", 0.04);
+  m[rug[0]] = mix(s.rug, "#000000", 0.15);
+  m[rug[1]] = s.rug;
+  for (const c of ["#c98f6c", "#b8694a", "#8a6a52"]) m[c] = s.fab;
+  m["#cb7f5f"] = s.fab2;
+  m["#8fa3a6"] = s.fab2;
+  m["#d9cdb8"] = mix(s.fab2, "#ffffff", 0.45);
+  return m;
+}
+/* ---------- the ISEEA till: hot food, the food hall's boxes for the fridge at home, and furniture sets for your houses ---------- */
+var ISEEA_CAFE = [
+  { id: "is_balls", name: "Meatballs, Mash & Jam", price: 95, kind: "food", hp: 34, bites: 5, icon: "🍽️", shape: "tub", col: "#7a4a2a", col2: "#1f4fa0", desc: "Ten of them, or is it nine · +34 health" },
+  { id: "is_dog", name: "The One-Dollar Hot Dog", price: 10, kind: "food", hp: 10, bites: 3, icon: "🌭", shape: "loaf", col: "#d98a45", desc: "The real reason you came · +10 health" },
+  { id: "is_bun", name: "Cinnamon Bun", price: 30, kind: "food", hp: 12, bites: 3, icon: "🥐", shape: "round", col: "#b5733a", desc: "+12 health" },
+  { id: "is_ling", name: "Lingonberry Fizz", price: 25, kind: "drink", hp: 4, boost: 0.25, icon: "🍹", shape: "can", col: "#b0202e", col2: "#ffd23f", desc: "A quarter of your nitrous, +4 health" }
+];
+var SETS_KEY = "osm.housesets.v1";
+var setsOwn = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(SETS_KEY) || "[]");
+    return new Set(Array.isArray(a) ? a.filter((x) => HOUSE_SETS.some((s) => s.id === x)) : []);
+  } catch {
+    return /* @__PURE__ */ new Set();
+  }
+})();
+setsOwn.add("klassik");
+var iseeaHere = () => {
+  const s = foot ? shopAt(foot.x, foot.z, 0.2) : null;
+  return !!(s && s.p.chain === "iseea");
+};
+var setHouses = () => garage ? garage.mine.filter((g) => g.h) : [];
+/* tap a set: buy it, then put it in a house (with more than one house, each tap moves on to the next) */
+function setTap(id, gid = null) {
+  const s = HOUSE_SETS.find((q) => q.id === id), H3 = setHouses();
+  if (!s) return "Not sold here";
+  if (!setsOwn.has(id)) {
+    if (!tillSpot()) return "Take it to a till";
+    if (wallet() < s.price) return `${s.name} costs ${s.price.toLocaleString()}`;
+    pay(s.price);
+    setsOwn.add(id);
+    try {
+      localStorage.setItem(SETS_KEY, JSON.stringify([...setsOwn]));
+      Audio2.chime(6);
+    } catch {
+    }
+    if (!H3.length) return `${s.icon} ${s.name} is yours · it goes in as soon as you have a house`;
+  }
+  if (!H3.length) return "You need a house first (add one to a garage)";
+  let g = gid && H3.find((q) => q.i === gid);
+  if (!g) {
+    const i = H3.findIndex((q) => (q.fs || "klassik") !== id);
+    g = H3[Math.max(0, i)];
+  }
+  g.fs = id === "klassik" ? void 0 : id;
+  garage.save();
+  garage.syncMine();
+  return `${s.icon} ${s.name} delivered to ${g.n || "your house"} · you didn't even need the little key`;
+}
+var ITEMS = [...ISEEA_CAFE, ...HBOX_SHOP, ...SUNDOLLAR_MENU, ...WIC_MENU, ...PIZZA_MENU, ...LFC_MENU, ...BQ_MENU, ...SUB_MENU, ...SHOP_MENU, ...BABKA_MENU.filter((m) => m.id !== "cigs"), ...ONLINE_MENU, GUM_ITEM, ...GROCERIES.filter((g) => g.kind !== "use")];
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
 var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape");
 var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
@@ -99466,7 +100509,7 @@ function shopOpen() {
   return true;
 }
 function shopBuy(id) {
-  const it = SHOP_MENU.find((m) => m.id === id) || BABKA_MENU.find((m) => m.id === id), s = tillSpot();
+  const it = SHOP_MENU.find((m) => m.id === id) || BABKA_MENU.find((m) => m.id === id) || ISEEA_CAFE.find((m) => m.id === id), s = tillSpot();
   if (!it) return "Not sold here";
   if (!s) return "Walk up to the till to buy something";
   if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
@@ -99528,7 +100571,9 @@ function wicBuy(id) {
     return "Opening the counter…";
   }
   if (WPN.handById && WPN.handById(id)) return handBuy(id);
-  if (SHOP_MENU.some((m) => m.id === id) || BABKA_MENU.some((m) => m.id === id)) return shopBuy(id);
+  if (/^fs:/.test(id)) return setTap(id.slice(3));
+  if (/^ig:/.test(id)) return grocBuy(id.slice(3));
+  if (SHOP_MENU.some((m) => m.id === id) || BABKA_MENU.some((m) => m.id === id) || ISEEA_CAFE.some((m) => m.id === id)) return shopBuy(id);
   const it = wicItem(id), o = orderSpot();
   if (!it) return "Not on the menu";
   if (!o) return "Walk up to the counter or a kiosk inside a Wicdonald's or a Slice Street to order";
@@ -100571,7 +101616,7 @@ function foodProp(id) {
   };
   const cyl3 = (r0, r1, h, n = 14) => new THREE76.CylinderGeometry(r0, r1, h, n);
   if (id === "gumball") add2(new THREE76.SphereGeometry(0.018, 14, 10), GUM_ITEM.col, 0, 0);
-  else if (GROC_BY[id]) grocShape(add2, cyl3, GROC_BY[id]);
+  else if (GROC_BY[id] || ISEEA_CAFE.some((m) => m.id === id)) grocShape(add2, cyl3, GROC_BY[id] || ISEEA_CAFE.find((m) => m.id === id));
   else if (id === "burger" || id === "cheese" || id === "whopr" || id === "dwhopr") {
     add2(cyl3(0.052, 0.05, 0.022), "#d9a05b", 0, -0.025);
     add2(cyl3(0.054, 0.054, 0.016), "#5a3220", 0, -6e-3);
@@ -103151,7 +104196,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -106189,6 +107234,7 @@ var PLACE_KINDS = [
   ["fuel", "Gas", 1],
   ["blicks", "Blick's", 1],
   ["store32", "Store 32", 1],
+  ["iseea", "ISEEA", 1],
   ["babka", "Båbka", 1],
   ["kclennys", "KC Lenny's", 1],
   ["mallmart", "Mall Mart", 1],
@@ -106237,7 +107283,7 @@ try {
     for (const e of j.p) if (Array.isArray(e) && e[1] === "bank" && /emerald heights casino/i.test(String(e[4] || ""))) e[1] = "casino";
     for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
   }
-  if (j && j.c && typeof j.c === "object" && j.v === 4) {
+  if (j && j.c && typeof j.c === "object" && j.v === 5) {
     for (const k in j.c) if (Number.isFinite(j.c[k])) placeCells.set(k, j.c[k]);
   }
 } catch {
@@ -106260,7 +107306,7 @@ function placeSave() {
     const c = {};
     for (const [k, t2] of placeCells) if (Date.now() - t2 < PLACE_STALE) c[k] = t2;
     try {
-      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 4, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
+      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 5, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
     } catch {
     }
   }, 800);
@@ -106282,7 +107328,7 @@ function placesFromWorld() {
   }
   for (const p of world.pois) {
     if (p.lm) continue;
-    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.kind;
+    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.chain === "iseea" ? "iseea" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
     const [la, lo] = world.unproj(p.x, p.z);
     ch = placeNote(p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
@@ -106294,7 +107340,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { jewel: "Jewelry store", hosp: "Hospital", zoo: "Zoo", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { iseea: "ISEEA", jewel: "Jewelry store", hosp: "Hospital", zoo: "Zoo", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -111521,7 +112567,7 @@ function frame(now) {
     }
     if (W2.spawning) {
       W2.spawnT += dt;
-      const p = W2.campGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? campSpawn() : null : world.tileCount() > 0 ? world.nearestRoadPoint(0, 0, W2.spawnT > 8 ? 1500 : 450) : null;
+      const p = W2.campGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? campSpawn() : null : W2.garGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? garSpawn() : null : world.tileCount() > 0 ? world.nearestRoadPoint(0, 0, W2.spawnT > 8 ? 1500 : 450) : null;
       if (p) {
         placeW(p.x, p.z, p.yaw);
         W2.spawning = false;
@@ -111530,11 +112576,13 @@ function frame(now) {
         hudMsg(p.seg.name ? p.seg.name.toUpperCase() : "GO EXPLORE", 2e3);
         camera.position.set(p.x - Math.sin(p.yaw) * 30, player.y + 18, p.z - Math.cos(p.yaw) * 30);
         if (W2.campGo) campArrive();
+        if (W2.garGo) garArrive();
       } else if (W2.spawnT > 25) {
         W2.spawning = false;
         $("#wLoading").hidden = true;
         hideLoading();
         if (W2.campGo) campArrive();
+        if (W2.garGo) garArrive();
         toast("Map data is slow to load here — drive on, streets will appear as they arrive", 4500);
       }
       if (!vr.presenting) {
@@ -113853,7 +114901,7 @@ function waterPointsStep(dt) {
   }
 }
 var SHOP_Q = {
-  store32: (la, lo, r) => `nwr["shop"]["name"~"Price Chopper|Market 32",i](around:${r},${la},${lo});nwr["shop"]["brand"~"Price Chopper|Market 32",i](around:${r},${la},${lo});`,
+  store32: (la, lo, r) => `nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan)",i](around:${r},${la},${lo});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama)|Lewiatan",i](around:${r},${la},${lo});nwr["shop"]["name"~"Price Chopper|Market 32",i](around:${r},${la},${lo});nwr["shop"]["brand"~"Price Chopper|Market 32",i](around:${r},${la},${lo});`,
   blicks: (la, lo, r) => `nwr["brand:wikidata"="Q5272601"](around:${r},${la},${lo});nwr["shop"]["name"~"Dick'?s Sporting",i](around:${r},${la},${lo});`
 };
 var SHOP_NAME = { store32: "Store 32", blicks: "Blick's Shooting Goods" };
@@ -113861,7 +114909,7 @@ async function routeToShop(kind) {
   if (mode !== "world") return "Only in World Drive";
   let b = null, bd = 1e9;
   for (const p of world.pois || []) {
-    if (p.kind !== kind) continue;
+    if (p.kind !== kind || p.chain === "iseea") continue;
     const d = Math.hypot(p.x - player.x, p.z - player.z);
     if (d < bd) {
       bd = d;
@@ -114280,7 +115328,7 @@ var phoneApi = {
       bag: (food.held ? 1 : 0) + food.bag.length,
       pending: 0,
       serving: !!food.serve,
-      menu: [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
+      menu: sp2.p.chain === "iseea" ? [...ISEEA_CAFE, ...HOUSE_SETS.map((s) => ({ id: "fs:" + s.id, name: s.name + " furniture", price: setsOwn.has(s.id) ? 0 : s.price, icon: s.icon, desc: setsOwn.has(s.id) ? "Yours · tap to put it in a house" : s.desc })), ...groceriesFor("iseea", hereCC()).map((g) => ({ id: "ig:" + g.id, name: g.name, price: g.price, icon: g.icon, desc: g.desc }))] : [...SHOP_MENU, { id: "s32tix", name: "Scratch-offs", price: Math.min(...TIERS.map((T3) => T3.cost)), icon: "🎟️", desc: `Win up to ${Math.max(...TIERS.flatMap((T3) => T3.prizes)).toLocaleString()} · ${myTickets.length} unscratched` }, { id: "s32case", name: "Phone cases", price: CASE_COST, icon: "📱", desc: `12 colours · ${myCase.own.length} owned` }]
     };
     if (k) {
       const mo = k === "fuel" && sp2.p.chain === "moonoco";
@@ -118779,7 +119827,67 @@ function campGoto(id) {
   else teleport(s.la, s.lo, s.n);
 }
 /* the start screen's camp button and the camps at the top of every place picker */
+/* ---- starting from your garage: in your car, in the bay, nose to the door ---- */
+var GAR_KEY = "osm.garages.v1";
+function garSaved() {
+  try {
+    const a = JSON.parse(localStorage.getItem(GAR_KEY) || "[]");
+    return Array.isArray(a) ? a.filter((g) => g && isFinite(g.la) && isFinite(g.lo)).slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+}
+function garFind(la, lo) {
+  return garSaved().find((g) => Math.abs(g.la - la) < 1e-6 && Math.abs(g.lo - lo) < 1e-6) || null;
+}
+function garSpawn() {
+  const g = W2.garGo, [x, z] = world.proj(g.la, g.lo), yaw = g.y || 0, s = Math.sin(yaw), c = Math.cos(yaw), lx = 4.4, lz = -1.6;
+  /* wait for the ground to be levelled and the building to be up, but not for ever */
+  if (!(garage && garage.objs && garage.objs.has("me:" + g.i)) && W2.spawnT < 20) return null;
+  return { x: x + lx * c + lz * s, z: z - lx * s + lz * c, yaw, seg: { name: "" } };
+}
+function garArrive() {
+  const g = W2.garGo;
+  W2.garGo = null;
+  if (g) hudMsg(`🏠 ${String(g.n || "YOUR GARAGE").toUpperCase()} · READY WHEN YOU ARE`, 2800);
+}
+function garGoto(i) {
+  const g = garSaved().find((q) => q.i === i);
+  if (!g) return;
+  Audio2.click();
+  chosenLoc = { name: "🏠 " + (g.n || "Garage"), lat: g.la, lon: g.lo };
+  if (mode === "menu") startWorld(g.la, g.lo, g.n || "Garage");
+  else teleport(g.la, g.lo, g.n || "Garage");
+}
+/* the button on the start screen, and your garages at the top of every place picker */
+function garUi() {
+  const L5 = garSaved(), hero = document.querySelector(".mhero");
+  let b = document.getElementById("mGar");
+  if (!L5.length) b && b.remove();
+  else if (hero) {
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "mGar";
+      b.style.cssText = "grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap";
+      hero.appendChild(b);
+    }
+    b.innerHTML = L5.map((g) => `<button class="mbtn big alt" style="flex:1 1 ${L5.length > 1 ? 40 : 100}%" data-gar-go="${escapeHtml(String(g.i))}"><i class="mi" aria-hidden="true" style="display:grid;place-items:center;font-style:normal;font-size:34px">${g.h ? "🏡" : "🏠"}</i><span>${L5.length > 1 ? escapeHtml(g.n || "Garage") : "Start from your garage"}</span><small>${L5.length > 1 ? "Start from this garage" : escapeHtml(g.n || "Garage")}</small></button>`).join("");
+    b.querySelectorAll("[data-gar-go]").forEach((q) => q.onclick = () => garGoto(q.dataset.garGo));
+  }
+  document.querySelectorAll("[data-locpick] .chips").forEach((c) => {
+    c.querySelectorAll("[data-gar-loc]").forEach((q) => q.remove());
+    for (const g of [...L5].reverse()) {
+      const q = document.createElement("button"), nm = (g.h ? "🏡 " : "🏠 ") + (g.n || "Garage");
+      q.dataset.garLoc = g.i;
+      q.textContent = nm;
+      if (Math.abs(chosenLoc.lat - g.la) < 1e-6 && Math.abs(chosenLoc.lon - g.lo) < 1e-6) q.className = "on";
+      q.onclick = () => setLoc({ name: nm, lat: g.la, lon: g.lo });
+      c.prepend(q);
+    }
+  });
+}
 function campUi() {
+  garUi();
   if (typeof campS === "undefined" || !campS) return;
   const hero = document.querySelector(".mhero"), last = [...campS.sites].sort((a, b) => (b.at || 0) - (a.at || 0))[0];
   let b = document.getElementById("mCamp");
