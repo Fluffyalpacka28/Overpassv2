@@ -34259,26 +34259,25 @@ function mallInterior(name, n, cas = false, plan = null) {
   }
   return { group: root, secG, plan, L: { W: W3, D: -zEnd, H: H3, walls: walls2, spots: spots2, shops, seats, cabs, checkin: [], gate: null, doorIn: [0, -1.2], units: n, secs, ...L2 } };
 }
-/* ---------- what's on: old films anybody may show, played straight from the Internet Archive (archive.org). All of these are out of
-   copyright in the US, or given away by whoever put them there (Plan 9's copy is marked CC0).
-   id = its page on the Archive, m = how long it is in minutes, f = the file, for when the Archive won't say ---------- */
+/* ---------- what's on: old films anybody may show, straight from Wikimedia Commons, which lets a page draw its videos (the Internet
+   Archive's own links don't, so a film from there could never reach the screen). All are out of copyright in the US.
+   id = the file's name there, h = the folder it's kept in, m = minutes, q = a silent film ---------- */
 var CINE_FILMS = [
-  { id: "plan-9-from-outer-space", t: "Plan 9 from Outer Space", y: 1959, m: 79, e: "🛸", c: "#2d6a4f", f: "plan-9-from-outer-space.mp4", s: "Aliens. Zombies. Wobbly gravestones" },
-  { id: "silent-santa-claus", t: "Santa Claus", y: 1925, m: 28, e: "🎅", c: "#a4161a", s: "Filmed in Alaska, with real reindeer", q: 1 },
-  { id: "The_House_On_Haunted_Hill", t: "House on Haunted Hill", y: 1959, m: 75, e: "🏚️", c: "#3c1642", f: "The_House_On_Haunted_Hill.mp4", s: "$10,000 if you last the night" },
-  { id: "TheGeneral1926", t: "The General", y: 1926, m: 79, e: "🚂", c: "#7f5539", f: "The_General_1926_720p.mp4", s: "Buster Keaton wants his train back", q: 1 },
-  { id: "Night.Of.The.Living.Dead_1080p", t: "Night of the Living Dead", y: 1968, m: 96, e: "🧟", c: "#212529", f: "NightOfTheLivingDead_720p.mp4", s: "They're coming to get you" },
-  { id: "silent-the-freshman", t: "The Freshman", y: 1925, m: 76, e: "🏈", c: "#1d4e89", s: "Harold Lloyd tries to be popular", q: 1 },
-  { id: "the-lost-world-1925", t: "The Lost World", y: 1925, m: 100, e: "🦕", c: "#386641", s: "Dinosaurs, a hundred years before yours", q: 1 },
-  { id: "ArcherProductionsInc", t: "Duck and Cover", y: 1951, m: 9, e: "🐢", c: "#bc6c25", f: "DuckandC1951.mp4", s: "A turtle explains the atom bomb" },
-  { id: "metropolis-1927-english-titles", t: "Metropolis", y: 1927, m: 148, e: "🤖", c: "#6c757d", s: "The future, from the past", q: 1 },
-  { id: "silent-his-wooden-wedding", t: "His Wooden Wedding", y: 1925, m: 25, e: "💍", c: "#b5838d", s: "Charley Chase hears a rumour", q: 1 },
-  { id: "thecabinetofdrcaligari", t: "The Cabinet of Dr. Caligari", y: 1920, m: 70, e: "🎩", c: "#432818", s: "Nothing in it is straight, including the plot", q: 1 },
-  { id: "silent-the-iron-mule", t: "The Iron Mule", y: 1925, m: 20, e: "🚃", c: "#606c38", s: "A very small railway", q: 1 },
-  { id: "the.unholy.three.1925", t: "The Unholy Three", y: 1925, m: 86, e: "🦜", c: "#540b0e", s: "Lon Chaney, a parrot and a crime", q: 1 },
-  { id: "silent-the-iron-horse", t: "The Iron Horse", y: 1924, m: 150, e: "🐎", c: "#9c6644", s: "They really built the railway", q: 1 },
-  { id: "silent-isnt-life-terrible", t: "Isn't Life Terrible?", y: 1925, m: 25, e: "🛳️", c: "#0077b6", s: "A holiday goes wrong", q: 1 },
-  { id: "silent-the-monster", t: "The Monster", y: 1925, m: 87, e: "🧪", c: "#344e41", s: "The sanatorium has a new doctor", q: 1 }
+  { id: "Night_of_the_Living_Dead_(1968).webm", h: "24", t: "Night of the Living Dead", y: 1968, m: 96, e: "🧟", c: "#212529", s: "They're coming to get you" },
+  { id: "Plan_9_from_Outer_Space_1959_640_x_480.webm", h: "4b", t: "Plan 9 from Outer Space", y: 1959, m: 78, e: "🛸", c: "#2d6a4f", s: "Aliens. Zombies. Wobbly gravestones" },
+  { id: "House_on_Haunted_Hill_(1959)_by_William_Castle.webm", h: "bb", t: "House on Haunted Hill", y: 1959, m: 75, e: "🏚️", c: "#3c1642", s: "$10,000 if you last the night" },
+  { id: "Carnival_of_Souls_(1962)_by_Herk_Harvey.webm", h: "69", t: "Carnival of Souls", y: 1962, m: 78, e: "🎠", c: "#1b4965", s: "Something's wrong at the old pavilion" },
+  { id: "His_Girl_Friday_(1940)_by_Howard_Hawks.webm", h: "df", t: "His Girl Friday", y: 1940, m: 92, e: "🗞️", c: "#7f5539", s: "The fastest talking in the movies" },
+  { id: "The_Devil_Bat_(1940)_(720p).webm", h: "f8", t: "The Devil Bat", y: 1940, m: 68, e: "🦇", c: "#432818", s: "Beware of the aftershave" },
+  { id: "Duck_And_Cover_(1951)_Bert_The_Turtle.webm", h: "d0", t: "Duck and Cover", y: 1951, m: 9, e: "🐢", c: "#bc6c25", s: "A turtle explains the atom bomb" },
+  { id: "The_General_1926_720p.webm", h: "ab", t: "The General", y: 1926, m: 79, e: "🚂", c: "#6c584c", s: "Buster Keaton wants his train back", q: 1 },
+  { id: "Sherlock_Jr._(1924).webm", h: "95", t: "Sherlock Jr.", y: 1924, m: 44, e: "🔎", c: "#1d4e89", s: "He falls asleep and walks into the film", q: 1 },
+  { id: "Safety_Last!_(1923)_by_Fred_C._Newmeyer.webm", h: "ef", t: "Safety Last!", y: 1923, m: 74, e: "🕰️", c: "#386641", s: "Yes, the one with the clock", q: 1 },
+  { id: "Nosferatu_(1922).webm", h: "78", t: "Nosferatu", y: 1922, m: 92, e: "🧛", c: "#2b2d42", s: "The first vampire, and still the worst guest", q: 1 },
+  { id: "The_Lost_World_(1925)_(640x480).webm", h: "0d", t: "The Lost World", y: 1925, m: 68, e: "🦕", c: "#588157", s: "Dinosaurs, a hundred years before yours", q: 1 },
+  { id: "The_Iron_Mule_(1925).webm", h: "2c", t: "The Iron Mule", y: 1925, m: 19, e: "🚃", c: "#606c38", s: "A very small railway", q: 1 },
+  { id: "Ben_Hur_A_Tale_of_the_Christ_(1925).webm", h: "c2", t: "Ben-Hur", y: 1925, m: 141, e: "🏇", c: "#9c6644", s: "That chariot race", q: 1 },
+  { id: "The_Big_Parade.webm", h: "8a", t: "The Big Parade", y: 1925, m: 150, e: "🎖️", c: "#4a5759", s: "Three friends go to war", q: 1 }
 ];
 /* one picture with a poster for every film on it */
 var CINE_ATLAS = null;
@@ -91102,7 +91101,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24v";
+var GAME_VER = "2026.12.24w";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -123929,9 +123928,9 @@ function hostPlaces(k, d) {
   const h = world.hostRoomIn(d);
   if (h && !h.ok) applyT = Math.min(applyT, 0.1);
 }
-/* ---------- the pictures: one film to a cinema, the same for everybody. Left alone, every cinema works through the list by the clock,
-   so two people walking in together see the same scene; anybody can put something else on, and it starts from the beginning for all
-   who are there. The film itself comes straight from archive.org ---------- */
+/* ---------- the pictures: one film to a cinema, the same for everybody. A film starts from the beginning when the first person
+   walks in, and just plays; friends who come in later join it where it's up to. Anybody can put something else on, for everyone there.
+   The film itself comes straight from Wikimedia Commons ---------- */
 function roomRise(p, x, z) {
   const H = p && p.airport && p.airport.hall;
   if (!H) return 0;
@@ -123944,25 +123943,10 @@ var roomOff = () => {
   return !p ? 0 : W2.escP && W2.escP.p === p ? foot.y - p.shop.y : W2.sitP ? roomRise(p, foot.x, foot.z) : roomRise(p, foot.x, foot.z);
 };
 var cineLen = (F2) => F2.m * 60;
-function cineSched(key2) {
-  const G = 90, tot = CINE_FILMS.reduce((a, q) => a + cineLen(q) + G, 0), now = Date.now() / 1e3;
-  let u = (now + nameHash(key2) % 5e4) % tot;
-  for (let i = 0; i < CINE_FILMS.length; i++) {
-    const l = cineLen(CINE_FILMS[i]) + G;
-    if (u < l) return { f: i, at: u - G * 0.5 };
-    u -= l;
-  }
-  return { f: 0, at: 0 };
-}
 /* what's playing there, and how far in */
 function cineShow(key2) {
   const s = CINE.st.get(key2);
-  if (s) {
-    const at = (performance.now() - s.t0) / 1e3, F2 = CINE_FILMS[s.f];
-    if (at < (CINE.f === s.f && CINE.dur > 60 ? CINE.dur : cineLen(F2)) + 8) return { f: s.f, at };
-    CINE.st.delete(key2);
-  }
-  return cineSched(key2);
+  return s ? { f: s.f, at: (performance.now() - s.t0) / 1e3 } : { f: 0, at: 0 };
 }
 /* the screen you can see from here: [place, how loud] */
 function cineHere() {
@@ -124015,10 +123999,16 @@ function cineEl() {
   v.setAttribute("playsinline", "");
   v.crossOrigin = "anonymous";
   v.preload = "auto";
-  v.addEventListener("error", () => v.getAttribute("src") && cineNext());
+  /* it broke: if it had been playing, pick it up where it was; if it never started, try the next copy */
+  v.addEventListener("error", () => v.getAttribute("src") && !CINE.redo && cineAgain());
   v.addEventListener("loadedmetadata", () => {
     CINE.dur = Number.isFinite(v.duration) ? v.duration : 0;
-    CINE.seekT = 0;
+    /* the only jump there is: once, to where it should start from */
+    if (CINE.from > 3 && (!CINE.dur || CINE.from < CINE.dur - 5)) try {
+      v.currentTime = CINE.from;
+      CINE.seekT = performance.now();
+    } catch {
+    }
   });
   CINE.vT = new THREE76.VideoTexture(v);
   CINE.vT.colorSpace = THREE76.SRGBColorSpace;
@@ -124028,49 +124018,70 @@ function cineEl() {
   }, { passive: true });
   return v;
 }
-/* the best copy of a film: not the enormous one, not the postage stamp */
-function cinePickFile(files) {
-  const L = (files || []).filter((q) => q && /\.mp4$/i.test(q.name || "") && !/trailer|sample|thumb/i.test(q.name)).map((q) => ({ n: q.name, s: +q.size || 4e8, h: +q.height || 0 })), k = (q) => Math.abs(Math.log(q.s / 3.5e8)) + (q.h && q.h < 300 ? 0.7 : 0) + (q.h > 800 ? 0.6 : 0) + (/512kb/i.test(q.n) ? 0.5 : 0) + (q.s > 11e8 ? 1.5 : 0);
-  return L.sort((a, b) => k(a) - k(b) || (a.n < b.n ? -1 : 1)).map((q) => q.n);
+/* the copies to try, best first: 480 lines is plenty for that screen and starts quickly */
+function cinePickFile(D) {
+  const k = (q) => {
+    const h = +q.height || 0;
+    return (h > 500 ? 3 + h / 500 : h > 400 ? 0 : h > 300 ? 1 : 2) + (/vp9|480p|360p|240p/.test(q.transcodekey || "") ? 0 : 0.5) + (+q.bandwidth > 2.5e6 ? 4 : 0);
+  };
+  return (D || []).filter((q) => q && /^https:\/\/upload\.wikimedia\.org\//.test(q.src || "") && /webm/.test(q.type || q.src) && !/^audio/.test(q.type || "")).sort((a, b) => k(a) - k(b)).map((q) => q.src);
 }
-async function cineLoad(i) {
+/* where Commons keeps the smaller copies, for when it can't be asked */
+var cineUrls = (F2) => {
+  const n = encodeURIComponent(F2.id);
+  return ["480p", "360p", "240p"].map((q) => `https://upload.wikimedia.org/wikipedia/commons/transcoded/${F2.h[0]}/${F2.h}/${n}/${n}.${q}.vp9.webm`);
+};
+async function cineLoad(i, from = 0) {
   const F2 = CINE_FILMS[i], tok = CINE.tok = (CINE.tok || 0) + 1, v = cineEl();
-  CINE.f = i;
-  CINE.fail = false;
-  CINE.dur = 0;
-  CINE.url = [];
+  Object.assign(CINE, { f: i, fail: false, dur: 0, url: [], from, tries: 0, best: 0, shown: false, stall: 0, redo: 0 });
   v.pause();
   v.removeAttribute("src");
   v.load();
-  cineSlate(F2, "THREADING THE PROJECTOR…", "from the Internet Archive");
-  let names = CINE.files[F2.id];
-  if (!names) {
-    names = F2.f ? [F2.f] : [];
-    try {
-      const c = new AbortController(), to = setTimeout(() => c.abort(), 12e3), r = await fetch(`https://archive.org/metadata/${encodeURIComponent(F2.id)}`, { signal: c.signal });
-      if (r.ok) {
-        const j = await r.json(), L = cinePickFile(j.files);
-        if (L.length) names = CINE.files[F2.id] = [...new Set([...L.slice(0, 2), ...names])];
-      }
-      clearTimeout(to);
-    } catch {
-    }
+  cineSlate(F2, "LOADING THE FILM…", F2.s);
+  let L = CINE.files[F2.id];
+  if (!L) try {
+    const c = new AbortController(), to = setTimeout(() => c.abort(), 7e3), r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=videoinfo&viprop=derivatives&titles=${encodeURIComponent("File:" + F2.id)}`, { signal: c.signal });
+    const j = await r.json(), pg = j.query && j.query.pages && j.query.pages[0], D = pg && pg.videoinfo && pg.videoinfo[0] && pg.videoinfo[0].derivatives;
+    clearTimeout(to);
+    L = cinePickFile(D);
+    if (L.length) CINE.files[F2.id] = L;
+  } catch {
   }
   if (CINE.tok !== tok) return;
-  const enc = (n) => n.split("/").map(encodeURIComponent).join("/");
-  /* the Archive has one door for pages that want to draw its films, and the ordinary one */
-  CINE.url = names.flatMap((n) => [`https://archive.org/cors/${F2.id}/${enc(n)}`, `https://archive.org/download/${F2.id}/${enc(n)}`]);
+  CINE.url = [...new Set([...(L || []).slice(0, 3), ...cineUrls(F2), ...(L || []).slice(3)])];
   cineNext();
 }
 function cineNext() {
   const v = cineEl(), u = CINE.url.shift(), F2 = CINE_FILMS[CINE.f];
+  CINE.tries = 0;
+  CINE.wait = 0;
   if (!u) {
     CINE.fail = true;
-    cineSlate(F2, "THIS SCREEN CAN'T GET THE REEL", vr.presenting ? "Try another film" : "Tap 🖵 to watch it on your own screen");
+    v.removeAttribute("src");
+    cineSlate(F2, "THIS FILM WON'T LOAD RIGHT NOW", vr.presenting ? "Try another one" : "Pick another with 🎬, or tap 🖵 to watch it on its own page");
     return;
   }
+  CINE.cur = u;
   v.src = u;
   cinePlay(v);
+}
+function cineAgain() {
+  const v = cineEl(), tok = CINE.tok;
+  CINE.stall = CINE.wait = 0;
+  if (CINE.best < 1 || CINE.tries >= 4) {
+    /* another copy, but from the same place: a film never goes back to the start by itself */
+    CINE.from = Math.max(CINE.from, CINE.best);
+    return cineNext();
+  }
+  CINE.tries++;
+  CINE.from = CINE.best;
+  CINE.redo = 1;
+  setTimeout(() => {
+    CINE.redo = 0;
+    if (CINE.tok !== tok || !CINE.on) return;
+    v.src = CINE.cur;
+    cinePlay(v);
+  }, 900 * CINE.tries);
 }
 function cinePlay(v) {
   v.muted = !!CINE.mute;
@@ -124086,18 +124097,29 @@ function cinePlay(v) {
   } catch {
   }
 }
+/* who keeps the time: whoever put the film on, while they're still in there. Their film just plays; everybody else's follows it */
+var cineMe = () => net.active ? net.myId : "me";
+function cineIn2(id, key2) {
+  const q = net.active && net.players.get(id);
+  return !!q && (/^(mall|cine):/.test(key2) ? !!q.rm && q.rm.split("|")[0] === key2 : true);
+}
+function cineLeads(key2) {
+  const s = CINE.st.get(key2);
+  return !s || s.by === cineMe() || !cineIn2(s.by, key2);
+}
 /* put a film on, for everybody in there */
-function cinePut(i, key2 = CINE.on && CINE.on.key) {
+function cinePut(i, key2 = CINE.on && CINE.on.key, auto) {
   if (!key2 || !CINE_FILMS[i]) return;
-  CINE.st.set(key2, { f: i, t0: performance.now() });
-  cineTell(key2);
-  hudMsg(`${CINE_FILMS[i].e} NOW SHOWING · ${CINE_FILMS[i].t.toUpperCase()} (${CINE_FILMS[i].y})`, 3e3);
+  CINE.st.set(key2, { f: i, t0: performance.now(), by: cineMe(), n: (CINE.n = (CINE.n || 0) + 1) });
+  cineTell(key2, null, false, !auto);
+  if (!auto) hudMsg(`${CINE_FILMS[i].e} NOW SHOWING · ${CINE_FILMS[i].t.toUpperCase()} (${CINE_FILMS[i].y})`, 3e3);
   return "";
 }
-function cineTell(key2, to, ask) {
+function cineTell(key2, to, ask, pick6) {
   if (!net.active) return;
-  const s = CINE.st.get(key2), j = JSON.stringify(ask ? { r: key2, q: 1 } : s ? { r: key2, f: s.f, e: +((performance.now() - s.t0) / 1e3).toFixed(1) } : null);
+  const s = CINE.st.get(key2);
   if (!ask && !s) return;
+  const j = JSON.stringify(ask ? { r: key2, q: 1 } : { r: key2, f: s.f, e: +Math.max(0, (performance.now() - s.t0) / 1e3).toFixed(1), ...pick6 ? { p: 1 } : {} });
   for (const id of to ? [to] : net.players.keys()) if (id !== net.myId) try {
     net.sendTo(id, { k: "cine", j });
   } catch {
@@ -124106,15 +124128,46 @@ function cineTell(key2, to, ask) {
 function cineMsg(from, j) {
   const m = JSON.parse(String(j || "null"));
   if (!m || typeof m.r !== "string" || m.r.length > 90) return;
-  if (m.q) return cineTell(m.r, from);
+  if (m.q) return cineLeads(m.r) || CINE.st.get(m.r).by === from ? cineTell(m.r, from) : void 0;
   if (!Number.isInteger(m.f) || !CINE_FILMS[m.f] || !(m.e >= 0 && m.e < 2e4)) return;
-  const o = CINE.st.get(m.r), t0 = performance.now() - m.e * 1e3;
-  if (o && o.f === m.f && Math.abs(o.t0 - t0) < 1500) return;
-  /* the later start wins, so everybody ends up on the same one */
-  if (o && o.t0 > t0 + 1500) return;
+  const o = CINE.st.get(m.r);
+  /* two people both keeping time: the lower number wins, so they agree. Somebody choosing a film always counts */
+  if (!m.p && o && performance.now() > (CINE.ask || 0) && o.by !== from && cineLeads(m.r) && String(from) > String(cineMe())) return;
   if (CINE.st.size > 60) CINE.st.clear();
-  CINE.st.set(m.r, { f: m.f, t0 });
-  if (CINE.on && CINE.on.key === m.r) hudMsg(`${CINE_FILMS[m.f].e} ${String(net.players.get(from)?.name || "A FRIEND").toUpperCase().slice(0, 16)} PUT ON ${CINE_FILMS[m.f].t.toUpperCase()}`, 3e3);
+  CINE.st.set(m.r, { f: m.f, t0: performance.now() - m.e * 1e3, by: from, n: o && o.f === m.f && !m.p ? o.n : CINE.n = (CINE.n || 0) + 1 });
+  if (m.p && CINE.on && CINE.on.key === m.r) hudMsg(`${CINE_FILMS[m.f].e} ${String(net.players.get(from)?.name || "A FRIEND").toUpperCase().slice(0, 16)} PUT ON ${CINE_FILMS[m.f].t.toUpperCase()}`, 3e3);
+}
+/* a piano for the silent ones that come without a sound: a stride left hand and a tune that wanders about over it */
+function cinePiano(vol) {
+  const P = CINE.pi || (CINE.pi = { b: 0, at: 0 });
+  try {
+    const a = P.ac || (P.ac = new (window.AudioContext || window.webkitAudioContext)());
+    if (a.state !== "running") a.resume();
+    if (P.at < a.currentTime) P.at = a.currentTime + 0.05;
+    const hit = (f, t2, d, g0) => {
+      for (const [k, g1] of [[1, 1], [2, 0.35], [3, 0.12]]) {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = "triangle";
+        o.frequency.value = f * k;
+        g.gain.setValueAtTime(1e-4, t2);
+        g.gain.linearRampToValueAtTime(Math.max(2e-4, g0 * g1 * vol), t2 + 8e-3);
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + d);
+        o.connect(g);
+        g.connect(a.destination);
+        o.start(t2);
+        o.stop(t2 + d);
+      }
+    }, N = (n) => 261.6 * 2 ** (n / 12);
+    while (P.at < a.currentTime + 1.1) {
+      const b = P.b++, bar = b >> 3, C2 = [[0, 4, 7], [0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14], [5, 9, 12], [0, 4, 7], [7, 11, 14]][(bar + (bar >> 3) * 3) % 8];
+      if (b % 4 === 0) hit(N(C2[b % 8 ? 2 : 0] - 24), P.at, 0.5, 0.1);
+      if (b % 4 === 2) for (const n of C2) hit(N(n - 12), P.at, 0.22, 0.035);
+      const r = Math.sin(b * 12.9898 + bar * 4.1) * 43758.5453 % 1;
+      if (b % 8 === 0 || Math.abs(r) < 0.62) hit(N(C2[Math.abs(r * 7 | 0) % 3] + (r > 0.3 ? 12 : 0) + (b % 2 ? 2 : 0)), P.at, 0.34, 0.06);
+      P.at += 0.19;
+    }
+  } catch {
+  }
 }
 function cineMenu() {
   if (!CINE.on) return false;
@@ -124134,7 +124187,7 @@ function cineMenu() {
   airPanelShow(CINE.on.name || "What's on", "Pick a film. It starts from the beginning for everyone here", CINE_FILMS.map((F2, i) => ({ ic: F2.e, name: `${F2.t} (${F2.y})`, desc: `${F2.s} · ${F2.m >= 60 ? Math.floor(F2.m / 60) + " h " : ""}${F2.m % 60} min${F2.q ? " · silent" : ""}${i === cur ? " · ON NOW" : ""}`, price: 0, go: () => cinePut(i) })));
   return true;
 }
-/* for a phone that won't let the film onto the big screen: the Archive's own player, over the game */
+/* for a phone that won't let the film onto the big screen: the film's own page, over the game */
 function cineOwn() {
   if (CINE.box) {
     CINE.box.remove();
@@ -124143,7 +124196,7 @@ function cineOwn() {
   }
   const s = cineShow(CINE.on.key), F2 = CINE_FILMS[s.f], b = CINE.box = document.createElement("div");
   b.style.cssText = "position:fixed;left:50%;top:max(64px,9vh);transform:translateX(-50%);z-index:41;width:min(94vw,860px);background:#000;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px #000a";
-  b.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;font:700 14px system-ui"><span style="flex:1">${F2.e} ${escapeHtml(F2.t)}</span><button data-x aria-label="Close" style="min-width:44px;min-height:40px;border:0;border-radius:10px;background:#3a4556;color:#fff;font:700 16px system-ui">✕</button></div><iframe allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;aspect-ratio:16/10;border:0" src="https://archive.org/embed/${encodeURIComponent(F2.id)}?autoplay=1&start=${Math.max(0, s.at | 0)}"></iframe>`;
+  b.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;font:700 14px system-ui"><span style="flex:1">${F2.e} ${escapeHtml(F2.t)}</span><button data-x aria-label="Close" style="min-width:44px;min-height:40px;border:0;border-radius:10px;background:#3a4556;color:#fff;font:700 16px system-ui">✕</button></div><iframe allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;aspect-ratio:16/10;border:0" src="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(F2.id)}?embedplayer=yes"></iframe>`;
   b.querySelector("[data-x]").onclick = cineOwn;
   document.body.appendChild(b);
 }
@@ -124235,16 +124288,33 @@ function cineStep(dt) {
   CINE.idle = 0;
   if (!was || was.key !== S3.key) {
     cineTell(S3.key, null, true);
+    CINE.ask = performance.now() + (net.active && net.players.size > 1 ? 2500 : 0);
+    const o = CINE.st.get(S3.key);
+    /* back again: carry on from where I left it, unless a friend who stayed says otherwise */
+    if (o && o.by === cineMe()) o.by = null, o.t0 = performance.now() - (o.pos || 0) * 1e3;
+    if (CINE.el && !CINE.el.paused) CINE.el.pause();
+    if (CINE.mesh) CINE.mesh.visible = false;
     if (S3.drive) hudMsg(`🎬 ${S3.name.toUpperCase()} · PARK FACING THE SCREEN`, 2800);
   }
-  const v = cineEl(), s = cineShow(S3.key), F2 = CINE_FILMS[s.f];
+  const v = cineEl();
+  /* nothing chosen here yet: ask the friends who are already in, give them a moment to answer, then start one from the beginning */
+  if (performance.now() < CINE.ask) return;
+  if (!CINE.st.get(S3.key)) {
+    if (!S3.inn && !S3.hall) return;
+    cinePut((nameHash(S3.key) + Math.floor(Date.now() / 72e5)) % CINE_FILMS.length, S3.key, true);
+  }
+  const st = CINE.st.get(S3.key), lead = cineLeads(S3.key), F2 = CINE_FILMS[st.f], now0 = performance.now();
   if (!CINE.mesh) {
     CINE.mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ toneMapped: false, fog: false }));
     CINE.mesh.name = "film";
     scene.add(CINE.mesh);
   }
-  if (CINE.f !== s.f) cineLoad(s.f);
-  const M2 = CINE.mesh, live = v.readyState >= 2 && !CINE.fail && s.at >= 0, tex4 = live ? CINE.vT : CINE.sT, ar = live && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9, w2 = Math.min(S3.w, S3.h * ar);
+  if (CINE.f !== st.f || CINE.sn !== st.n) {
+    CINE.sn = st.n;
+    cineLoad(st.f, Math.max(0, (now0 - st.t0) / 1e3));
+  }
+  if (v.readyState >= 2) CINE.shown = true;
+  const M2 = CINE.mesh, live = CINE.shown && !CINE.fail && v.readyState >= 1, tex4 = live ? CINE.vT : CINE.sT, ar = live && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9, w2 = Math.min(S3.w, S3.h * ar);
   M2.visible = true;
   if (M2.material.map !== tex4) {
     const need = !M2.material.map;
@@ -124277,31 +124347,52 @@ function cineStep(dt) {
   }
   if (S3.vol <= 0 && !v.paused) v.pause();
   if ((CINE.t -= dt) > 0) return;
+  const dt2 = CINE.t < -0.5 ? 0.5 : 0.5 - CINE.t;
   CINE.t = 0.5;
-  if (CINE.fail || !v.getAttribute("src")) return;
-  if (s.at < 0) {
-    cineSlate(F2, "STARTING IN A MINUTE", F2.s);
-    if (!v.paused) v.pause();
+  if (CINE.fail || CINE.redo || !v.getAttribute("src")) return;
+  if (v.ended) {
+    /* the end: whoever keeps the time puts the next one on */
+    CINE.endT = (CINE.endT || 0) + dt2;
+    if (lead ? CINE.endT > 6 : CINE.endT > 20) CINE.endT = 0, cinePut((st.f + 1) % CINE_FILMS.length, S3.key, true);
     return;
   }
-  if (v.paused && S3.vol > 0 && !v.ended) cinePlay(v);
-  if (v.readyState >= 1) {
-    const off = v.currentTime - s.at, now = performance.now();
-    if (v.duration && s.at > v.duration) return;
-    if (Math.abs(off) > 2.5) {
-      /* a long jump means waiting for more film to arrive, so not over and over */
-      if (now - (CINE.seekT || 0) > 9e3) {
-        CINE.seekT = now;
-        try {
-          v.currentTime = s.at + (CINE.seekN ? 1.5 : 0);
-          CINE.seekN = 1;
-        } catch {
-        }
-      }
-      v.playbackRate = 1;
-    } else v.playbackRate = off > 0.35 ? 0.97 : off < -0.35 ? 1.03 : 1;
+  CINE.endT = 0;
+  if (v.paused && S3.vol > 0) cinePlay(v);
+  if (S3.vol <= 0) return;
+  if (!v.seeking && v.readyState >= 2 && v.currentTime > CINE.best) CINE.best = v.currentTime;
+  /* is any film arriving? Slow is fine, it waits. Only when nothing at all has come for a good while does it try again */
+  let got = v.currentTime;
+  try {
+    for (let i = 0; i < v.buffered.length; i++) got += v.buffered.end(i) - v.buffered.start(i);
+  } catch {
   }
-  if (!live && CINE.slateK === "STARTING IN A MINUTE") cineSlate(F2, "THREADING THE PROJECTOR…", "from the Internet Archive");
+  if (v.readyState >= 3 || Math.abs(got - (CINE.got || 0)) > 0.01) CINE.stall = 0;
+  else CINE.stall += dt2;
+  CINE.got = got;
+  CINE.wait = v.readyState < 2 ? (CINE.wait || 0) + dt2 : 0;
+  if (!CINE.shown && CINE.wait > 8 && CINE.slateK !== "STILL LOADING…") cineSlate(F2, "STILL LOADING…", "Old films travel slowly. It'll start by itself");
+  if (CINE.stall > (CINE.shown ? 16 : 30)) return cineAgain();
+  if (lead) {
+    /* my film is the clock. It's never moved about to match anything */
+    v.playbackRate = 1;
+    st.by = cineMe();
+    if (CINE.shown) st.pos = v.currentTime;
+    st.t0 = now0 - Math.max(v.currentTime, v.seeking || !CINE.shown ? CINE.from : 0) * 1e3;
+    if (net.active && CINE.shown && now0 - (CINE.told || 0) > 7e3) {
+      CINE.told = now0;
+      cineTell(S3.key);
+    }
+  } else if (v.readyState >= 3 && !v.seeking) {
+    const off = v.currentTime - (now0 - st.t0) / 1e3;
+    if (Math.abs(off) > 6 && now0 - (CINE.seekT || 0) > 3e4) {
+      CINE.seekT = now0;
+      try {
+        v.currentTime = Math.max(0, (now0 - st.t0) / 1e3 + 1);
+      } catch {
+      }
+    } else v.playbackRate = off > 0.5 ? 0.95 : off < -0.5 ? 1.06 : 1;
+  }
+  if (F2.q && live && !v.paused && v.readyState >= 3 && !CINE.mute && v.currentTime - CINE.from > 3 && v.webkitAudioDecodedByteCount === 0) cinePiano(S3.vol * 0.7 * (Number.isFinite(+S.master) ? +S.master : 1));
 }
 /* what the button does in a cinema */
 /* are you inside the front of the mall's cinema? (deep: right at the doors at the back) */
