@@ -30403,8 +30403,126 @@ function mallLook(name, id) {
   const h = mallHash((name || "") + "|" + (id || ""));
   return { v: h % 4, P: MALL_PAL[(h >>> 4) % MALL_PAL.length] };
 }
-function mallEntrance(name, id) {
-  const A = Acc(), { v, P } = mallLook(name, id), nm = (name || "Shopping Mall").toUpperCase();
+/* ---------- what makes a mall look like one from outside: shop windows all round the bottom, big plain two-tone panels above them with posters of
+   what's inside, a band in the mall's own colour along the top, a glass roof over the middle and its name up on the roof. It goes on whatever
+   building the map has there. All of it's joined to the doors, so it's only two more things to draw: the sheet of posters and the roof sign ---------- */
+var MALL_AD = null;
+function mallAds() {
+  if (MALL_AD) return MALL_AD;
+  const c = document.createElement("canvas"), S2 = 256;
+  c.width = c.height = 1024;
+  const x = c.getContext("2d"), L = [["SUNDOLLAR", "FRESH. HOT. PROBABLY."], ["BOUGIE", "MORE THAN YOU NEED"], ["GAMAZON", "ONE MORE LEVEL"], ["SLICE STREET PIZZA", "BY THE SLICE"], ["BLICK'S SHOOTING GOODS", "GET OUTSIDE"], ["GOODBUY MOBILE", "NEW PHONE. WHO DIS"], ["LFC", "BUCKETS OF JOY"], ["KC LENNY'S", "UP TO 40% OFF"], ["BURGER QUEEN", "ALL HAIL"], ["BABKA", "WARM EVERY MORNING"], ["THE ARCADE", "PLAY LATE"], ["BIGLE", "BIG LITTLE PRICES"], ["SOMDIS", "OPEN AGAIN"], ["WICDONALD'S", "GO ON THEN"], ["SUBCLOSE", "ALMOST THERE"], ["MALL MART MINI", "JUST THE ONE THING"]];
+  L.forEach(([n, s], i) => {
+    const [bg, fg, ac] = (MALL_BRANDS.find((b) => b[0] === n) || [0, 0, "#26262c", "#ffffff", "#ffcf3a"]).slice(2), X = i % 4 * S2, Y2 = (i >> 2) * S2;
+    x.save();
+    x.translate(X, Y2);
+    x.beginPath();
+    x.rect(0, 0, S2, S2);
+    x.clip();
+    x.fillStyle = bg;
+    x.fillRect(0, 0, S2, S2);
+    /* a big simple shape behind the words, a different one each time */
+    x.fillStyle = ac;
+    x.globalAlpha = 0.9;
+    x.beginPath();
+    if (i % 4 === 0) x.arc(128, 84, 62, 0, 7);
+    else if (i % 4 === 1) x.moveTo(0, 150), x.lineTo(256, 20), x.lineTo(256, 96), x.lineTo(0, 226);
+    else if (i % 4 === 2) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * 6.2832, r = k % 2 ? 44 : 74;
+      x.lineTo(128 + Math.cos(a) * r, 84 + Math.sin(a) * r);
+    }
+    else x.roundRect(48, 26, 160, 116, 26);
+    x.fill();
+    x.globalAlpha = 0.28;
+    x.fillStyle = "#ffffff";
+    x.beginPath();
+    x.arc(214, 40, 90, 0, 7);
+    x.fill();
+    x.globalAlpha = 1;
+    x.fillStyle = bg;
+    x.fillRect(0, 156, S2, 100);
+    x.fillStyle = fg;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    fitText(x, n, 232, 44);
+    x.fillText(n, 128, 188);
+    fitText(x, s, 226, 19, void 0, 600);
+    x.fillText(s, 128, 226);
+    x.strokeStyle = "rgba(255,255,255,.85)";
+    x.lineWidth = 7;
+    x.strokeRect(3.5, 3.5, S2 - 7, S2 - 7);
+    x.restore();
+  });
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return MALL_AD = new THREE5.MeshBasicMaterial({ map: t2, toneMapped: false });
+}
+/* W: the walls, already seen from the front door: { x, z (its middle), nx, nz (outwards), l, y (ground there), top, door, bits: [which 8 m pieces are free] }.
+   R: the roof: { x, z, a (which way it runs), l, w, y } */
+function mallSkin(A, name, id, W3, R5) {
+  const { P } = mallLook(name, id), ads = [];
+  let n = 0, ai = mallHash(name || id) % 16;
+  for (const w2 of W3) {
+    const ry = Math.atan2(w2.nx, w2.nz), tx = Math.cos(ry), tz = -Math.sin(ry), H0 = w2.top - w2.y, H3 = H0 < 21 ? H0 : 14, y = w2.y, N2 = w2.bits.length, s = w2.l / N2;
+    const put9 = (k, w9, h, d, u, yy, o, c) => box2(A, k, w9, h, d, w2.x + tx * u + w2.nx * o, yy, w2.z + tz * u + w2.nz * o, c, ry);
+    if (H3 < 4.4) continue;
+    /* the band round the top */
+    put9("solid", w2.l + 0.5, 1.35, 0.5, 0, y + H3 - 0.5, 0.2, P.sign);
+    put9("glow", w2.l + 0.5, 0.16, 0.54, 0, y + H3 - 1.24, 0.2, P.acc);
+    for (let i = 0; i < N2 && n < 110; i++) {
+      if (!w2.bits[i]) continue;
+      n++;
+      const u = (i + 0.5) * s - w2.l / 2, near = w2.door && Math.abs(u) < 6.6 + s / 2, w9 = s;
+      if (!near) {
+        /* the shop window, its posts, the strip over it */
+        roomPane2(A, "mall", w9 - 0.5, 3, w2.x + tx * u + w2.nx * 0.13, y + 1.9, w2.z + tz * u + w2.nz * 0.13, ry, i % 2 ? P.acc : "#fff1d6", 0.05, 0.9);
+        put9("solid", w9, 0.5, 0.24, u, y + 0.2, 0.06, "#4a4d54");
+        for (const q of [-0.5, 0]) put9("solid", q ? 0.5 : 0.1, 3.4, q ? 0.3 : 0.18, u + q * w9, y + 1.9, 0.1, P.col);
+        put9("solid", w9, 0.5, 0.9, u, y + 3.75, 0.4, i % 2 ? P.sign : P.acc);
+      }
+      const h = H3 - 1.3 - 4;
+      if (h > 1.2) {
+        put9("solid", w9 - 0.12, h, 0.12, u, y + 4 + h / 2, 0.05, i % 2 ? P.wall : P.body);
+        if (h > 3.4 && i % 2 && !(w2.door && Math.abs(u) < 9)) ads.push([w2.x + tx * u + w2.nx * 0.16, y + 4 + h / 2, w2.z + tz * u + w2.nz * 0.16, ry, Math.min(5.4, h - 0.7, w9 - 1), ai++ % 16]);
+      }
+    }
+  }
+  if (R5) {
+    /* the glass roof: a long rounded vault with ribs, on a low kerb */
+    const { x, z, a, l, w: w9, y } = R5, r = w9 / 2, ca = Math.cos(a), sa = Math.sin(a), K9 = Math.max(3, Math.round(l / 5));
+    box2(A, "solid", w9 + 0.8, 0.8, l + 0.8, x, y + 0.3, z, P.col, a);
+    const vt = (rad, len, k, col3, o) => {
+      const g = new THREE5.CylinderGeometry(rad, rad, len, 12, 1, false, -Math.PI / 2, Math.PI);
+      g.rotateX(-Math.PI / 2);
+      g.scale(1, 0.62, 1);
+      put2(A, k, g, col3, x + sa * o, y + 0.6, z + ca * o, 0, a, 0);
+    };
+    vt(r, l, "glow", "#a9cfe2", 0);
+    for (let i = 0; i <= K9; i++) vt(r + 0.09, 0.22, "solid", P.wall, (i / K9 - 0.5) * l);
+  }
+  return ads;
+}
+/* the posters, as one piece */
+function mallPosters(ads) {
+  if (!ads.length) return null;
+  const P = [], U3 = [], I3 = [];
+  for (const [x, y, z, ry, s, k] of ads) {
+    const n = P.length / 3, c = Math.cos(ry), sn = Math.sin(ry), u = k % 4 / 4, v = 1 - (k >> 2) / 4;
+    for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) P.push(x + c * a * s, y + b * s, z - sn * a * s), U3.push(u + (a + 0.5) / 4, v - (0.5 - b) / 4);
+    I3.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new THREE5.Float32BufferAttribute(U3, 2));
+  g.setIndex(I3);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return new THREE5.Mesh(g, mallAds());
+}
+function mallEntrance(name, id, S9 = null) {
+  /* (what leads down to an underground one is always the plain glass front) */
+  const A = Acc(), { v: v9, P } = mallLook(name, id), v = S9 && S9.ug ? 0 : v9, nm = (name || "Shopping Mall").toUpperCase();
   /* glass doors and the shop-lit lobby behind them, the same on every front */
   box2(A, "glow", 8.4, 3.4, 0.08, 0, 1.7, 0.06, "#1a2836");
   roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.104, 0, P.acc, 0.02, 5);
@@ -30459,8 +30577,18 @@ function mallEntrance(name, id) {
     signY = 4.6;
     signW = 8.6;
   }
+  const ads = S9 && S9.W ? mallSkin(A, name, id, S9.W, S9.R) : [];
   const g = build(A);
-  g.add(sign(textSign("mall:" + nm + ":" + P.sign, nm, mallKnown(name) && mallKnown(name)[2] ? "SHOPS · FOOD COURT · CINEMA" : "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
+  {
+    const p9 = mallPosters(ads);
+    if (p9) g.add(p9);
+    if (S9 && S9.up) {
+      const w9 = S9.up.w, m = sign(textSign("mall:up:" + nm + ":" + P.sign, nm, null, P.sign, "#ffffff", P.acc, 1024, 160), w9, w9 * 0.156, 0, S9.up.y + 0.9 + w9 * 0.078, S9.up.z);
+      m.material.side = THREE5.DoubleSide;
+      g.add(m);
+    }
+  }
+  g.add(sign(textSign("mall:" + nm + ":" + P.sign + (S9 && S9.ug ? ":ug" : ""), nm, mallKnown(name) && mallKnown(name)[2] ? "SHOPS · FOOD COURT · CINEMA" : S9 && S9.ug ? "UNDER THE STREET · THIS WAY DOWN" : "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
   return g;
 }
 /* ---------- GoodBuy (a Best Buy parody): a human-sized glass door in a blue facade with the yellow price-tag logo; inside, a big
@@ -60853,6 +60981,8 @@ function joinRings(parts) {
   }
   return out;
 }
+/* is it under the ground? (a gallery beneath a roundabout, the shops down in a station) */
+var mallUnder = (g, nm) => g.location === "underground" || parseFloat(g.layer) < 0 || /^-\d+(;-\d+)*$/.test(String(g.level || "").replace(/\s/g, "")) && !(parseInt(g["building:levels"]) > 0) || /podziemn|pod rond|underground|unterirdisch|souterrain|subterr/i.test(nm || "");
 function mallList(els) {
   const L = [];
   for (const e of els) {
@@ -60887,7 +61017,7 @@ function mallList(els) {
       const s = Math.ceil(ll.length / 90);
       ll = ll.filter((_, i) => i % s === 0);
     }
-    L.push({ id, name: nm, sure, land, area, ll, lvls: Math.min(6, parseInt(g["building:levels"]) || 0) });
+    L.push({ id, name: nm, sure, land, area, ll, ug: mallUnder(g, nm), lvls: Math.min(6, parseInt(g["building:levels"]) || 0) });
   }
   /* the same mall is often on the map more than once (the land, the building, a pin): keep the surest, then the biggest */
   L.sort((a, b) => !!b.sure - !!a.sure || !!a.pin - !!b.pin || b.area - a.area || (a.id < b.id ? -1 : 1));
@@ -63686,6 +63816,12 @@ var World = class {
         this.wayIds.add(wy.id);
         t2.ids.push(wy.id);
         if (tg.building === "roof" || tg["building:part"]) continue;
+        if (tg.location === "underground" || parseFloat(tg.layer) < 0 && !(parseFloat(tg.min_height) > 0)) {
+          /* it's under the ground: nothing to see up here */
+          const so = t2.site && t2.site.ids.get(wy.id);
+          if (so) Object.assign(so, { poly: [], x0: 1e9, x1: -1e9 });
+          continue;
+        }
         const poly = pts.slice(0, -1);
         if (poly.length < 3) continue;
         {
@@ -67215,7 +67351,20 @@ var World = class {
       break;
     }
     let nM = t2.meshes.length, nC = (this.claims || []).length;
-    let cellO = null;
+    let cellO = null, under = !!(M2.host && M2.standalone && M2.half < 10);
+    if (!gb && !M2.host && !M2.standalone && this.mallBuried(P, M2.ug)) {
+      /* a mall under the street: putting its outline up as walls would close the road. All there is up here is a way down */
+      const s = this.wayDown(P);
+      if (!s) {
+        console.info("[overpass] no room up top for the way down to", M2.name);
+        return;
+      }
+      under = true;
+      M2 = { ...M2, standalone: true, half: s[2], areaPoly: M2.areaPoly || P, poly: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [s[0] + a * s[2], s[1] + b * s[2]]) };
+      P = M2.poly;
+      cx = s[0];
+      cz = s[1];
+    }
     if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && hyp2(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (hyp2(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
     /* a mall's doors don't have to keep clear of shops that are about to move into it */
     const mk = !gb && (M2.host ? M2.host.key : "mall:" + M2.id), eats = gb ? [] : this.mallEats(P);
@@ -67263,7 +67412,7 @@ var World = class {
     }
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       body.position.set(cx, y + H3 / 2 - 0.2, cz);
       body.rotation.y = yaw;
       this.footing(t2, cx, cz, yaw, W3 / 2 - 0.02, D / 2 - 0.02, y - 0.18);
@@ -67313,6 +67462,11 @@ var World = class {
       } catch (e) {
         console.warn("[overpass] mall body", e);
       }
+    }
+    if (!gb) try {
+      this.mallDress(t2, M2, P, ent, best, x, y, z, yaw, under);
+    } catch (e) {
+      console.warn("[overpass] mall front", e);
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => hyp2(a - q.x, b - q.z) < 60)) || null;
     const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
@@ -67516,6 +67670,90 @@ var World = class {
     for (const g of t2.meshes.slice(n0)) g.traverse((o) => o.isMesh && !o.isInstancedMesh && o.material && L.push(o));
     this.fadeIn(L);
   }
+  /* no walls stand on its outline, and either the map says it's underground or streets and tracks run across it */
+  mallBuried(P, ug) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0, road = 0, built = 0;
+    for (const [a, b] of P) x0 = Math.min(x0, a), x1 = Math.max(x1, a), z0 = Math.min(z0, b), z1 = Math.max(z1, b);
+    const st = Math.max(4, Math.sqrt((x1 - x0) * (z1 - z0) / 260));
+    for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) {
+      if (!pip3(x, z, P)) continue;
+      n++;
+      if (this.collide(x, z, 0.2, this.elev.at(x, z) + 3)) built++;
+      else if (this.onRoad(x, z, 0) || this.nearTrack(x, z, 0.5)) road++;
+    }
+    if (!n) return !!ug;
+    return built / n < 0.25 && (!!ug || road / n > 0.06);
+  }
+  /* a bit of open ground for its stairs: over it, else beside it */
+  wayDown(P) {
+    const c = P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]), at = [c, ...P.filter((_, i) => i % Math.max(1, Math.ceil(P.length / 8)) === 0)];
+    for (const h of [7, 6]) for (const [x, z] of at) {
+      const s = this.freeLot(x, z, h);
+      if (s) return [...s, h];
+    }
+    return null;
+  }
+  /* dress the building the doors are on: every outside wall of it that's free */
+  mallDress(t2, M2, P, ent, best, x, y, z, yaw, under) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw), loc2 = (a, b) => [(a - x) * c - (b - z) * sn, (a - x) * sn + (b - z) * c], put3 = (S9) => {
+      const g = mallEntrance(M2.name, M2.id, S9), i = t2.meshes.indexOf(ent);
+      g.position.copy(ent.position);
+      g.rotation.copy(ent.rotation);
+      this.group.remove(ent);
+      ent.traverse((o) => o.geometry && o.geometry.dispose());
+      this.group.add(g);
+      i < 0 ? t2.meshes.push(g) : t2.meshes[i] = g;
+    };
+    if (under) return put3({ ug: 1 });
+    /* what's standing there */
+    const seen = /* @__PURE__ */ new Set(), B2 = [], ix = best.mx - best.nx * 3, iz = best.mz - best.nz * 3;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [a, b] of P) x0 = Math.min(x0, a), x1 = Math.max(x1, a), z0 = Math.min(z0, b), z1 = Math.max(z1, b);
+    for (let i = Math.floor(x0 / CELL2); i <= Math.floor(x1 / CELL2); i++) for (let j = Math.floor(z0 / CELL2); j <= Math.floor(z1 / CELL2); j++) for (const o of this.bldCells.get(i + "," + j) || []) {
+      if (seen.has(o) || !o.poly || o.poly.length < 3 || !(o.top - y > 4)) continue;
+      seen.add(o);
+      const m = o.poly.reduce((a, q) => [a[0] + q[0] / o.poly.length, a[1] + q[1] / o.poly.length], [0, 0]), ar = Math.abs(polyArea2(o.poly));
+      if (ar > 150 && (pip3(m[0], m[1], P) || pip3(ix, iz, o.poly))) B2.push({ o, ar, m });
+    }
+    B2.sort((a, b) => b.ar - a.ar);
+    const W3 = [];
+    for (const { o } of B2.slice(0, 5)) for (let i = 0; i < o.poly.length && W3.length < 60; i++) {
+      const a = o.poly[i], b = o.poly[(i + 1) % o.poly.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
+      if (l < 4) continue;
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
+      let nx = tz, nz = -tx;
+      if (pip3(mx + nx * 0.6, mz + nz * 0.6, o.poly)) nx = -nx, nz = -nz;
+      const door = hyp2(mx - best.mx, mz - best.mz) < 1.5, N2 = Math.max(1, Math.round(l / 8)), bits = [], q = Math.atan2(nx, nz), ex = Math.cos(q), ez = -Math.sin(q);
+      let gy = 1e9;
+      for (let k = 0; k < N2; k++) {
+        const u = ((k + 0.5) / N2 - 0.5) * l, px = mx + ex * u + nx * 1.5, pz = mz + ez * u + nz * 1.5;
+        gy = Math.min(gy, this.elev.at(px, pz));
+        /* not where the next building's hard up against it, nor over somebody else's door */
+        bits.push(!this.builtAt(px, pz, 0.2) && !(!door && this.claimHit(px, pz, q, l / N2 / 2 - 0.6, 0.8)));
+      }
+      if (!bits.some(Boolean)) continue;
+      const [lx, lz] = loc2(mx, mz);
+      W3.push({ x: lx, z: lz, nx: nx * c - nz * sn, nz: nx * sn + nz * c, l, y: door ? 0 : gy - y, top: o.top - y, door, bits });
+    }
+    if (!W3.length) return;
+    /* the glass roof runs the way the building's longest wall does, if there's room for one and it isn't up on a tower */
+    let R5 = null;
+    const b0 = B2[0], up0 = b0.o.top - y;
+    if (up0 < 26 && b0.ar > 900) {
+      let bl = 0, a = 0;
+      b0.o.poly.forEach((p, i) => {
+        const q = b0.o.poly[(i + 1) % b0.o.poly.length], l = hyp2(q[0] - p[0], q[1] - p[1]);
+        if (l > bl) bl = l, a = Math.atan2(q[0] - p[0], q[1] - p[1]);
+      });
+      const w9 = Math.min(9, Math.sqrt(b0.ar) * 0.2), [lx, lz] = loc2(...b0.m);
+      for (let l = Math.min(70, bl * 0.6); l > w9 * 1.4 && !R5; l *= 0.75) {
+        const inn = [-1, -0.5, 0, 0.5, 1].every((s) => [-1, 1].every((e) => pip3(b0.m[0] + Math.sin(a) * s * l / 2 + Math.cos(a) * e * w9 * 0.8, b0.m[1] + Math.cos(a) * s * l / 2 - Math.sin(a) * e * w9 * 0.8, b0.o.poly)));
+        if (inn) R5 = { x: lx, z: lz, a: a - yaw, l, w: w9, y: up0 };
+      }
+    }
+    const dw = W3.find((w2) => w2.door), at = B2.find((b) => pip3(ix, iz, b.o.poly));
+    put3({ W: W3, R: R5, up: at && dw && at.o.top - y < 26 ? { y: at.o.top - y, w: Math.max(9, Math.min(24, dw.l * 0.55)), z: -0.4 } : null });
+  }
   mallTick(px, pz) {
     const now = performance.now(), cells = this.mallCells(px, pz);
     if (![...this.mallDir.values()].some((C) => C.st === "busy")) {
@@ -67572,7 +67810,7 @@ var World = class {
         this.roomDrop(q);
       }
       M3.tries++;
-      this.mallUp(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22, levels: M3.lvls || 0 }, M3.c);
+      this.mallUp(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22, levels: M3.lvls || 0, ug: M3.ug }, M3.c);
       if (this.poiKeys.has(key2)) return;
     }
     /* what the map tiles found by themselves: only used when the list couldn't be had, or doesn't know about it */
@@ -92732,7 +92970,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zd";
+var GAME_VER = "2026.12.24ze";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
