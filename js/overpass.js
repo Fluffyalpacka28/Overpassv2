@@ -53939,7 +53939,7 @@ function bankMap(wat, x0, z0, size) {
       if (h < 12) d = Math.min(d, h * h + q * q * 4);
     }
     const o = (j * N3 + i) * 4;
-    D3[o + 1] = 255 * Math.max(0, Math.min(1, 1 - (Math.sqrt(d) - 0.2) / 3.4));
+    D3[o + 1] = 255 * Math.max(0, Math.min(1, 1 - (Math.sqrt(d) - 0.2) / 6));
     D3[o + 3] = 255;
   }
   c.putImageData(im, 0, 0);
@@ -53953,6 +53953,9 @@ function paintVerge(ch, x0, z0, size, segs, wat = null) {
     ch.vergeCanvas = cv;
     const tx2 = new THREE21.CanvasTexture(cv);
     tx2.colorSpace = THREE21.NoColorSpace;
+    /* north is the top of the picture and stays there. (Pictures get turned upside down on their way to the graphics chip unless you say so, and
+       for a long time nobody had: every beach and every worn road edge was drawn mirrored, north to south, across its square of ground) */
+    tx2.flipY = false;
     tx2.wrapS = tx2.wrapT = THREE21.ClampToEdgeWrapping;
     tx2.generateMipmaps = false;
     tx2.minFilter = THREE21.LinearFilter;
@@ -74404,10 +74407,12 @@ var streetGlow = () => STREET_GLOW || (STREET_GLOW = glowMat(420, true));
 
 // js/envprobe.js
 import * as THREE37 from "three";
+/* (ordinary 8-bit colour, on purpose: the finer kind can hold "not a number", and a single pixel of that, blurred into the reflections, turned
+   every car black until the picture was next redone. Half the memory, too) */
 var EnvProbe = class {
   constructor(renderer2, size = 128) {
     this.r = renderer2;
-    this.rt = new THREE37.WebGLCubeRenderTarget(size, { type: THREE37.HalfFloatType, generateMipmaps: false, minFilter: THREE37.LinearFilter });
+    this.rt = new THREE37.WebGLCubeRenderTarget(size, { type: THREE37.UnsignedByteType, colorSpace: THREE37.SRGBColorSpace, generateMipmaps: false, minFilter: THREE37.LinearFilter });
     this.cam = new THREE37.CubeCamera(0.5, 200, this.rt);
     this.face = 0;
     this.ready = false;
@@ -92727,7 +92732,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zb";
+var GAME_VER = "2026.12.24zc";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -138652,6 +138657,10 @@ function frame(now) {
   try {
     if (probe) probe.every = (W2.ftAvg || 0) > 1 / 52 ? 4 : (W2.ftAvg || 0) > 1 / 58 ? 3 : 2;
     const live = probe && S.refl !== "static" && S.quality === "high" && !renderer.xr.isPresenting && (mode === "world" || mode === "story") && !W2.spawning;
+    /* on foot the picture isn't kept up, so don't go on using an old one (it might be of the inside of a garage): plain sky until you've driven a bit */
+    if (live && foot) {
+      if ((W2.footEnvT = (W2.footEnvT || 0) + dt) > 1.5) probe.ready = false, probe.face = 0;
+    } else W2.footEnvT = 0;
     if (live) {
       _probeP.set(player.x, (player.y || 0) + 1.2, player.z);
       if (!paused && !foot) {
