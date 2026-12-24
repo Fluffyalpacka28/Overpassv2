@@ -94392,7 +94392,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zh";
+var GAME_VER = "2026.12.24zi";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -107248,26 +107248,128 @@ function smokeStep(dt) {
 function smokePuff(x, y, z, vx, vz, col3) {
   tyres && tyres.puff(x, y, z, vx * 1.6, 2.3, vz * 1.6, col3, 0.8, 0.6, 2.7, 1.5);
 }
-function updateHealthHud() {
-  {
-    const w3 = $("#hMeW"), on2 = mode === "world";
-    if (w3) {
-      if (w3.hidden === on2) w3.hidden = !on2;
-      const f2 = Math.max(0, Math.min(1, (W2.me ?? ME_MAX) / ME_MAX)), inf2 = invincible();
-      $("#hMe").style.transform = `scaleX(${inf2 ? 1 : f2})`;
-      w3.classList.toggle("inf", inf2);
-      w3.classList.toggle("low", !inf2 && f2 < 0.25);
-      w3.classList.toggle("mid", !inf2 && f2 >= 0.25 && f2 < 0.5);
+/* ---------- health, car, gas and nitro: one small plate by the speedo, in the same style as the road signs. Each has its sign and a strip of
+   road that fills up. It's a single picture, painted again only when something on it has moved by at least a pixel. (It was twelve pieces
+   of page, about fifteen changes to them every frame, and glows that never stopped moving) ---------- */
+var HBAR = { el: null, w: 0, h: 0, rows: 0, last: [], ghost: null, hold: [0, 0] };
+var HBAR_ICON = {
+  hp: "M10 16.4 4.6 11C2.2 8.6 3.4 4.6 6.6 4.6c1.6 0 2.7.9 3.4 2.2.7-1.3 1.8-2.2 3.4-2.2 3.2 0 4.4 4 2 6.4z",
+  car: "M3.6 10.6 5.3 6q.5-1.3 1.9-1.3h5.6q1.4 0 1.9 1.3l1.7 4.6v5h-2.6V14H6.2v1.6H3.6zM6 9.6h8l-1.1-3.1H7.1z",
+  gas: "M4.6 4.2h6.6v5.2h.9q1.4 0 1.4 1.4v2.4q0 .7.6.7t.6-.7V8.6l-1.6-1.6 1-1 2.1 2.1v5.2q0 2.1-2.1 2.1t-2.1-2.1v-2.4h-.8v4.9H4.6zM6 5.8v2.8h3.8V5.8z",
+  batt: "M3.4 6.4h11.8v2h1.6v3.4h-1.6v2H3.4zM8.9 7.6 6.6 10.6h2l-.6 2.2 2.8-3.2h-2z",
+  nos: "M11.6 3 4.8 11.2h4L7.6 17l7-8.6h-4.1z"
+};
+function barsDraw(c, L) {
+  const H9 = HBAR, dpr = Math.min(2, window.devicePixelRatio || 1), P = 6, G5 = 6, R5 = 18, one = L.length % 2, rows = Math.ceil(L.length / 2), h = P * 2 + rows * R5 + (rows - 1) * 5;
+  if (H9.rows !== rows) H9.rows = rows, c.style.height = h + "px";
+  const W3 = Math.round(H9.w * dpr), H3 = Math.round(h * dpr);
+  if (c.width !== W3 || c.height !== H3) c.width = W3, c.height = H3;
+  const x = c.getContext("2d"), w2 = H9.w, box9 = (a, b, q, e, r, f) => {
+    x.beginPath();
+    x.roundRect(a, b, q, e, r);
+    x.fillStyle = f;
+    x.fill();
+  };
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.clearRect(0, 0, w2, h);
+  box9(0, 0, w2, h, 9, "rgba(18,20,24,.86)");
+  L.forEach((q, i) => {
+    /* three of them: the first gets a row to itself */
+    const n = one ? i ? i + 1 : 0 : i, full = one && !i, cw2 = full ? w2 - P * 2 : (w2 - P * 2 - G5) / 2, a = P + (n % 2) * (cw2 + G5), b = P + (n >> 1) * (R5 + 5), bx2 = a + R5 + 4, bw = cw2 - R5 - 4, by = b + 3, bh = R5 - 6;
+    box9(a, b, R5, R5, 4, q.lit ? "#fff" : q.sign);
+    x.beginPath();
+    x.roundRect(a + 1.2, b + 1.2, R5 - 2.4, R5 - 2.4, 3);
+    x.strokeStyle = q.lit ? q.sign : "rgba(255,255,255,.9)";
+    x.lineWidth = 1;
+    x.stroke();
+    x.save();
+    x.translate(a, b);
+    x.scale(R5 / 20, R5 / 20);
+    x.fillStyle = q.lit ? q.sign : q.ink || "#fff";
+    x.fill(H9.P[q.icon], "evenodd");
+    x.restore();
+    /* the road: tarmac, and the line down the middle where it's empty */
+    x.save();
+    x.beginPath();
+    x.roundRect(bx2, by, bw, bh, 3);
+    x.clip();
+    x.fillStyle = "#343941";
+    x.fillRect(bx2, by, bw, bh);
+    x.fillStyle = "rgba(255,255,255,.38)";
+    for (let d = bx2 + 4; d < bx2 + bw; d += 12) x.fillRect(d, by + bh / 2 - 0.75, 6, 1.5);
+    if (q.ghost > q.v) x.fillStyle = "#f7f8f5", x.fillRect(bx2, by, bw * q.ghost, bh);
+    const f = bw * q.v;
+    x.fillStyle = q.fill;
+    x.fillRect(bx2, by, f, bh);
+    if (q.icon === "nos") {
+      /* the arrows off a sharp bend */
+      x.beginPath();
+      x.rect(bx2, by, f, bh);
+      x.clip();
+      x.strokeStyle = q.on ? "#fff" : "rgba(0,0,0,.3)";
+      x.lineWidth = 2.6;
+      x.beginPath();
+      for (let d = bx2 + 3; d < bx2 + bw + 6; d += 9) x.moveTo(d, by - 1), x.lineTo(d + 4.5, by + bh / 2), x.lineTo(d, by + bh + 1);
+      x.stroke();
+    } else {
+      x.fillStyle = "rgba(18,20,24,.6)";
+      for (const k of [0.25, 0.5, 0.75]) x.fillRect(bx2 + bw * k - 0.6, by, 1.2, bh);
     }
+    x.restore();
+    if (q.inf) {
+      x.fillStyle = "#fff";
+      x.font = "800 13px system-ui,sans-serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.strokeStyle = "rgba(18,20,24,.85)";
+      x.lineWidth = 3;
+      x.strokeText("∞", bx2 + bw / 2, by + bh / 2 + 0.5);
+      x.fillText("∞", bx2 + bw / 2, by + bh / 2 + 0.5);
+    }
+  });
+}
+function barsHud(dt) {
+  const H9 = HBAR;
+  if (!H9.el) {
+    H9.el = $("#hBars");
+    if (!H9.el) return;
+    H9.P = Object.fromEntries(Object.entries(HBAR_ICON).map(([k, d]) => [k, new Path2D(d)]));
+    const fit = () => {
+      const w2 = H9.el.clientWidth;
+      if (w2 && w2 !== H9.w) H9.w = w2, H9.last.length = 0;
+    };
+    new ResizeObserver(fit).observe(H9.el);
+    fit();
   }
-  const w2 = $("#hHpW"), on = mode === "world";
-  if (w2.hidden === on) w2.hidden = !on;
-  const f = on ? Math.max(0, Math.min(1, (player.hp ?? HP_MAX) / HP_MAX)) : 1, inf = invincible();
-  $("#hHp").style.transform = `scaleX(${inf ? 1 : f})`;
-  w2.classList.toggle("inf", inf);
-  w2.classList.toggle("low", !inf && f < 0.25);
-  w2.classList.toggle("mid", !inf && f >= 0.25 && f < 0.5);
-  $("#hurtFlash").style.opacity = hurtFlash > 0.01 ? String(Math.min(0.85, hurtFlash)) : "0";
+  if (!H9.w || vr.presenting) return;
+  const world2 = mode === "world", inv = invincible(), cl = (v) => Math.max(0, Math.min(1, v)), me = cl((W2.me ?? ME_MAX) / ME_MAX), hp = cl((player.hp ?? HP_MAX) / HP_MAX), gas = world2 && !isPed(player.model), fu = cl(player.fuel ?? 1), bo = cl(player.boost || 0), elec = !!(player.stats && player.stats.electric), wink = Math.floor(performance.now() / 420) & 1;
+  /* what you just lost shows white for a moment, then drains away */
+  if (!H9.ghost) H9.ghost = [me, hp];
+  [me, hp].forEach((v, i) => {
+    if (v >= H9.ghost[i]) H9.ghost[i] = v, H9.hold[i] = 0.45;
+    else if ((H9.hold[i] -= dt) <= 0) {
+      H9.ghost[i] = Math.max(v, H9.ghost[i] - dt * 0.9);
+      if (H9.ghost[i] <= v) H9.hold[i] = 0.45;
+    }
+  });
+  /* has anything moved? */
+  const q9 = H9.w * 0.42, K4 = [world2 ? 1 : 0, gas ? 1 : 0, elec ? 1 : 0, inv ? 1 : 0, S.infGas ? 1 : 0, player.infBoost ? 1 : 0, player.boosting ? 1 : 0, world2 ? Math.ceil(me * q9) : 0, world2 ? Math.ceil(hp * q9) : 0, world2 ? Math.ceil(H9.ghost[0] * q9) : 0, world2 ? Math.ceil(H9.ghost[1] * q9) : 0, gas ? Math.ceil(fu * q9) : 0, Math.ceil(bo * q9), world2 && (!inv && (me < 0.25 || hp < 0.25) || gas && !S.infGas && fu < 0.2) ? wink : 2];
+  let same = K4.length === H9.last.length;
+  for (let i = 0; same && i < K4.length; i++) same = K4[i] === H9.last[i];
+  if (same) return;
+  H9.last = K4;
+  const lv = (v, c) => inv ? "#2aa58a" : v < 0.25 ? "#e23b2e" : v < 0.5 ? "#ef8a1d" : c, L = [];
+  if (world2) {
+    L.push({ icon: "hp", v: inv ? 1 : me, ghost: inv ? 0 : H9.ghost[0], fill: lv(me, "#1fa463"), sign: !inv && me < 0.25 ? "#c8281e" : "#00693e", inf: inv, lit: !inv && me < 0.25 && wink });
+    L.push({ icon: "car", v: inv ? 1 : hp, ghost: inv ? 0 : H9.ghost[1], fill: lv(hp, "#3b82d6"), sign: !inv && hp < 0.25 ? "#c8281e" : "#1b5aa6", inf: inv, lit: !inv && hp < 0.25 && wink });
+  }
+  if (gas) L.push({ icon: elec ? "batt" : "gas", v: S.infGas ? 1 : fu, fill: S.infGas ? "#2aa58a" : fu < 0.2 ? "#e23b2e" : "#f4b71e", sign: !S.infGas && fu < 0.2 ? "#c8281e" : "#f4b71e", ink: !S.infGas && fu < 0.2 ? "#fff" : "#1b1e24", inf: S.infGas, lit: !S.infGas && fu < 0.2 && wink });
+  L.push({ icon: "nos", v: player.infBoost ? 1 : bo, fill: player.boosting ? "#ff7a2e" : "#d9531e", sign: "#d9531e", inf: player.infBoost, on: player.boosting, lit: player.boosting });
+  barsDraw(H9.el, L);
+}
+function updateHealthHud() {
+  const v = hurtFlash > 0.01 ? Math.min(0.85, hurtFlash).toFixed(2) : "0";
+  if (W2.hurtV !== v) $("#hurtFlash").style.opacity = W2.hurtV = v;
 }
 BS("44 world");
 var orbGeo = new THREE76.OctahedronGeometry(1, 0);
@@ -123123,7 +123225,6 @@ function updateNitroHud(kind = mode) {
   const on = S.infNitro && kind === "world";
   player.infBoost = on;
   if (on) player.boost = 1;
-  $("#hBoost").parentElement.classList.toggle("inf", on);
 }
 BS("72 gas stations & Wicdonalds");
 BS("73 gas");
@@ -123238,29 +123339,16 @@ function useGasCan() {
 }
 var fuelHudT = 0;
 function updateFuelHud(dt) {
-  const w2 = $("#hFuelW"), on = mode === "world" && !isPed(player.model);
-  w2.hidden = !on;
-  if (!on) {
-    $("#hFuelHint").textContent = "";
-    return;
-  }
-  const inf = S.infGas, f = inf ? 1 : player.fuel ?? 1;
-  $("#hFuel").style.transform = `scaleX(${f})`;
-  w2.classList.toggle("low", !inf && f < 0.2);
-  w2.classList.toggle("inf", inf);
-  {
-    const fl = $("#hFuelL"), fv = player.stats.electric ? "BATT" : "GAS";
-    if (fl.textContent !== fv) fl.textContent = fv;
-  }
+  const on = mode === "world" && !isPed(player.model), inf = S.infGas, f = inf ? 1 : player.fuel ?? 1;
   if ((fuelHudT -= dt) > 0) return;
   fuelHudT = 0.5;
   let hint = "";
-  if (!inf && f < 0.2) {
+  if (on && !inf && f < 0.2) {
     const n = nearestFuel();
     hint = n ? `Gas station ${fmtDist(n.d)}` : "No gas station nearby";
     if (f <= 0.02) hint += wallet() >= 50 ? " · F: gas can ($50)" : " · F: roadside help";
   }
-  $("#hFuelHint").textContent = hint;
+  if (W2.fuelHintV !== hint) $("#hFuelHint").textContent = W2.fuelHintV = hint;
 }
 function updatePois() {
   if (!W2.poiT) W2.poiT = /* @__PURE__ */ new Map();
@@ -128339,8 +128427,7 @@ function updateHud(dt) {
     }
   }
   updateHealthHud();
-  if (W2.hbV !== player.boost) W2.hbV = player.boost, $("#hBoost").style.transform = `scaleX(${player.boost})`;
-  $("#hBoost").parentElement.classList.toggle("on", player.boosting);
+  barsHud(dt);
   if (mode === "story" && race) {
     const r = race.player, pos = r.pos || race.racers.length, hp = $("#hPos");
     setHtml(hp, `<b>${pos}</b><span>/${race.racers.length}</span>`);
