@@ -2573,7 +2573,15 @@ function catList() {
   C("sh_weird8", "Sleeper Cell", "Quick, in disguise", 3900, "wagon", [1.04, 1.06, 0.96, 14, "awd", "race"], { h: "sq", gr: "slot", t: "sq", bp: "black", ex: [0.45], rim: [0, STL], x: R(3) + " rails", g: { sq: 1 } }, "Beige outside. Unspeakable inside.", k);
   C("sh_weird9", "Mattress Included", "Home, sort of", 430, "sedan", [0.62, 0.54, 0.76, 22, "fwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "body", rim: [0, STL], x: R(3) + " mattress bungee hang", g: {} }, "Bed on the roof, breakfast in the seats.", k);
   rigCars(C, "Big rigs", "Big rigs, barely");
-  catList.by = Object.fromEntries(L.map((c) => [c.id, c]));
+  const COP9 = [
+    ["cop_cruiser", "sedan", { h: "sq", gr: "bars", t: "sq", bp: "black", rim: [0, "#22252b"], x: "whiteroof bull nobadge", g: { zf: 2.55, zr: -2.55, w: 0.97, sq: 1 } }],
+    ["cop_pursuit", "sedan", { h: "slim", gr: "big", t: "bar", bp: "black", sp: "lip", ex: [-0.45, 0.45], rim: [5, BLK], x: "bull nobadge split", g: { zf: 2.45, w: 0.97, r: 0.42, roof: 1.6 } }],
+    ["cop_suv", "suv", { h: "slim", gr: "slot", t: "vert", bp: "black", rim: [5, BLK], x: "whiteroof bull nobadge" }],
+    ["cop_swat_van", "van", { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [0, "#16181c"], x: "bull nobadge steps" }],
+    ["cop_unmarked", "sedan", { h: "slim", gr: "mouth", t: "slim", bp: "body", ex: [-0.5, 0.5], rim: [10, BLK], x: "blackroof split diff skirt nobadge bull", g: { zf: 2.45, w: 0.97, r: 0.43, roof: 1.58 } }]
+  ].map(([id, st, o]) => ({ id, name: "Patrol car", kind: "", price: 0, st, s: [1.1, 1.1, 1.05, 20, "rwd", "big"], ...o, blurb: "", cat: "" }));
+  catList.cop = COP9;
+  catList.by = Object.fromEntries([...L, ...COP9].map((c) => [c.id, c]));
   return catList.L = L;
 }
 /* ---------- the dealers' cars. Each one is a line of numbers and options in the lists above; this turns it into a car: a body shaped in
@@ -4465,7 +4473,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return Math.tanh(x) * (1 - 0.35 * Math.min(1, Math.max(0, (a - 1.6) / 2.4)));
     };
     DRIVE = { hatch: "fwd", van: "fwd", rally: "awd", trail: "awd", monster: "awd", hyper: "awd", veneno: "awd", vortex: "awd", pickup: "rwd", coupe: "rwd", muscle: "rwd", roadster: "rwd", formula: "rwd", buggy: "rwd", custom: "awd" };
-    for (const c of catList()) {
+    for (const c of [...catList(), ...catList.cop]) {
       DRIVE[c.id] = c.s[4];
       WSTYLE[c.id] = c.rim || [5, "#cfd4dc"];
       BUILDERS[c.id] = (body, paint2, P) => catBuild(c, body, paint2, P);
@@ -9917,6 +9925,8 @@ var init_avatar = __esm({
       { id: "mm_s_shark", store: "mm", slot: "shoes", type: "shoes", kind: "shark", col: "#7f95a8", acc: "#ffffff", name: "Shark slippers", price: 15, sole: "#5a6a78", lace: "#0d0f12" }
     ];
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
+    /* police uniforms: not for sale */
+    Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" } });
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]], ["mask", "Mask", 0.24, [0, -5e-3, 0.075]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl", "png"];
@@ -20169,63 +20179,63 @@ function haloTex() {
   HALO = new THREE68.CanvasTexture(c);
   return HALO;
 }
+/* a handful of plain shapes into one */
+function copWeld(L) {
+  const g = new THREE68.BufferGeometry(), S2 = L.map((q) => q.index ? q.toNonIndexed() : q);
+  for (const [k, n] of [["position", 3], ["normal", 3], ["uv", 2]]) {
+    const a = new Float32Array(S2.reduce((t2, q) => t2 + q.attributes[k].count * n, 0));
+    let i = 0;
+    for (const q of S2) a.set(q.attributes[k].array, i), i += q.attributes[k].array.length;
+    g.setAttribute(k, new THREE68.BufferAttribute(a, n));
+  }
+  for (const q of L) q.dispose();
+  return g;
+}
 function dressCop(car, T3, air = true) {
   const m = car.mesh;
   m.updateWorldMatrix(true, true);
   const inv = new THREE68.Matrix4().copy(m.matrixWorld).invert(), bb = new THREE68.Box3(), tmp3 = new THREE68.Box3(), rel = new THREE68.Matrix4();
   m.traverse((o) => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh || !o.geometry || o === (m.userData.fuse || {}).blob || o.material && o.material.transparent && o.renderOrder === 1) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     tmp3.copy(o.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld));
     bb.union(tmp3);
   });
+  const ct = catList() && catList.by[m.userData.model], cs = ct && catShape(ct);
+  if (cs) bb.min.x = -cs.w, bb.max.x = cs.w, bb.min.z = cs.zr, bb.max.z = cs.zf, bb.max.y = cs.roof;
   if (bb.isEmpty()) bb.set(new THREE68.Vector3(-0.9, 0, -2.2), new THREE68.Vector3(0.9, 1.4, 2.2));
   const W3 = bb.max.x - bb.min.x, H3 = bb.max.y - bb.min.y, L = bb.max.z - bb.min.z, cz = (bb.max.z + bb.min.z) / 2;
   const g = new THREE68.Group(), mats9 = [], glows = [];
-  const panelM = new THREE68.MeshStandardMaterial({ map: liveryTex(T3), roughness: 0.45, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 });
-  mats9.push(panelM);
-  for (const sd of [-1, 1]) {
-    const p = new THREE68.Mesh(new THREE68.PlaneGeometry(L * 0.5, H3 * 0.26), panelM);
-    p.position.set(sd * (W3 / 2 + 0.015), bb.min.y + H3 * 0.38, cz);
-    p.rotation.y = sd * Math.PI / 2;
-    g.add(p);
-  }
-  const dark = new THREE68.MeshStandardMaterial({ color: "#15171b", roughness: 0.5, metalness: 0.6 });
-  mats9.push(dark);
-  const push3 = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.62, 0.3, 0.14), dark);
-  push3.position.set(0, bb.min.y + H3 * 0.3, bb.max.z + 0.06);
-  g.add(push3);
+  /* what every car in the same livery shares, so there's less for the graphics chip to swap between */
+  const sh = DRESS[T3.word + T3.bg] || (DRESS[T3.word + T3.bg] = { panel: new THREE68.MeshStandardMaterial({ map: liveryTex(T3), roughness: 0.45, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 }), dark: new THREE68.MeshStandardMaterial({ color: "#15171b", roughness: 0.5, metalness: 0.6 }) });
+  if (!LAMPS) LAMPS = { r1: new THREE68.MeshBasicMaterial({ toneMapped: false }), r0: new THREE68.MeshBasicMaterial({ toneMapped: false }), b1: new THREE68.MeshBasicMaterial({ toneMapped: false }), b0: new THREE68.MeshBasicMaterial({ toneMapped: false }) }, LAMPS.r1.color.setRGB(1.6, 0.08, 0.08), LAMPS.r0.color.setRGB(0.25, 0.02, 0.02), LAMPS.b1.color.setRGB(0.1, 0.35, 1.8), LAMPS.b0.color.setRGB(0.02, 0.05, 0.3);
+  const dark = sh.dark, barY = bb.max.y + 0.02, barZ = cz - L * 0.05, G9 = [], side9 = [];
+  for (const sd of [-1, 1]) side9.push(new THREE68.PlaneGeometry(L * 0.5, H3 * 0.26).rotateY(sd * Math.PI / 2).translate(sd * (W3 / 2 + 0.015), bb.min.y + H3 * 0.38, cz));
+  g.add(new THREE68.Mesh(copWeld(side9), sh.panel));
+  if (air) G9.push(new THREE68.BoxGeometry(W3 * 0.62, 0.3, 0.14).translate(0, bb.min.y + H3 * 0.3, bb.max.z + 0.06));
+  G9.push(new THREE68.BoxGeometry(W3 * 0.66, 0.1, 0.34).translate(0, barY + 0.05, barZ));
+  if (!air) G9.push(new THREE68.CylinderGeometry(0.07, 0.05, 0.12, 10).rotateX(Math.PI / 2).translate(W3 / 2 - 0.02, bb.min.y + H3 * 0.68, cz + L * 0.14));
+  g.add(new THREE68.Mesh(copWeld(G9), dark));
   const bar2 = new THREE68.Group();
-  bar2.position.set(0, bb.max.y + 0.02, cz - L * 0.05);
+  bar2.position.set(0, barY, barZ);
   g.add(bar2);
-  const base = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.66, 0.1, 0.34), dark);
-  base.position.y = 0.05;
-  bar2.add(base);
-  const red = new THREE68.MeshBasicMaterial({ color: "#ff1a1a", toneMapped: false }), blue = new THREE68.MeshBasicMaterial({ color: "#1a5cff", toneMapped: false });
-  mats9.push(red, blue);
-  const rL = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.3, 0.13, 0.3), red);
+  const rL = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.3, 0.13, 0.3), LAMPS.r0), bR = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.3, 0.13, 0.3), LAMPS.b0);
   rL.position.set(-W3 * 0.17, 0.16, 0);
-  bar2.add(rL);
-  const bR = new THREE68.Mesh(new THREE68.BoxGeometry(W3 * 0.3, 0.13, 0.3), blue);
   bR.position.set(W3 * 0.17, 0.16, 0);
-  bar2.add(bR);
+  bar2.add(rL, bR);
   const hR = halo("#ff2020", 2.6), hB = halo("#2a6bff", 2.6);
   hR.position.set(-W3 * 0.17, 0.2, 0);
   hB.position.set(W3 * 0.17, 0.2, 0);
+  hR.visible = hB.visible = false;
   bar2.add(hR, hB);
   mats9.push(hR.material, hB.material);
+  if (!air) {
+    m.add(g);
+    return { g, rL, bR, hR, hB, mats: mats9, glows, roof: bb.max.y };
+  }
   const padM = new THREE68.MeshStandardMaterial({ color: "#2a2e35", metalness: 0.85, roughness: 0.3 }), ringM = new THREE68.MeshBasicMaterial({ color: T3.glow, toneMapped: false });
   mats9.push(padM, ringM);
   const wheels = m.userData.wheels || [];
-  if (!air) {
-    /* an ordinary patrol car: it keeps its wheels, and gets a spotlight by the driver's window */
-    const sp3 = new THREE68.Mesh(new THREE68.CylinderGeometry(0.07, 0.05, 0.12, 12), dark);
-    sp3.rotation.x = Math.PI / 2;
-    sp3.position.set(W3 / 2 - 0.02, bb.min.y + H3 * 0.68, cz + L * 0.14);
-    g.add(sp3);
-    m.add(g);
-    return { g, red, blue, hR, hB, mats: mats9, glows, roof: bb.max.y };
-  }
   const spots2 = wheels.length ? wheels.map((w2) => {
     const p = new THREE68.Vector3();
     w2.pivot.getWorldPosition(p);
@@ -20262,15 +20272,15 @@ function dressCop(car, T3, air = true) {
     }
   }
   m.add(g);
-  return { g, red, blue, hR, hB, mats: mats9, glows, roof: bb.max.y };
+  return { g, rL, bR, hR, hB, mats: mats9, glows, roof: bb.max.y };
 }
-var STAR_HEAT, CRIME, COPS, VBASE, KEEP, ACC, SEARCH_R, SEE_R, COP_HP, HOVER2, TIERS2, GTIERS, wrap, clamp2, LIVERY, HALO, halo, Police;
+var LAMPS = null, COP_POOL = [], DRESS = {}, STAR_HEAT, CRIME, COPS, VBASE, KEEP, ACC, SEARCH_R, SEE_R, COP_HP, HOVER2, TIERS2, GTIERS, wrap, clamp2, LIVERY, HALO, halo, Police;
 var init_police = __esm({
   "js/police.js"() {
     init_car();
     STAR_HEAT = [0, 10, 60, 140, 260, 420];
-    CRIME = { steal: 15, rob: 20, ped: 25, pedShot: 30, ram: 5, shotCar: 8, killCar: 35, shotCop: 10, ramCop: 8, killCop: 60, shotPlayer: 6 };
-    COPS = [0, 2, 3, 4, 5, 6];
+    CRIME = { steal: 15, rob: 20, ped: 25, pedShot: 30, ram: 5, shotCar: 8, killCar: 35, shotCop: 6, ramCop: 8, killCop: 45, shotPlayer: 6 };
+    COPS = [0, 2, 3, 3, 4, 5];
     VBASE = [0, 32, 42, 50, 58, 64];
     KEEP = [0, 0.72, 0.84, 0.92, 0.97, 0.99];
     ACC = [0, 20, 26, 34, 42, 52];
@@ -20289,11 +20299,11 @@ var init_police = __esm({
     /* the patrol cars with wheels, one step meaner per star */
     GTIERS = [
       null,
-      { model: "rally", paint: "#14161b", bg: "#f4f6f8", ink: "#10204a", band: "#1b3f8f", trim: "#c9a43a", word: "POLICE" },
-      { model: "coupe", paint: "#14161b", bg: "#f4f6f8", ink: "#10204a", band: "#1b3f8f", trim: "#c9a43a", word: "POLICE" },
-      { model: "muscle", paint: "#0e1b38", bg: "#f4f6f8", ink: "#10204a", band: "#c8202e", trim: "#c9a43a", word: "PATROL" },
-      { model: "trail", paint: "#1b1e24", bg: "#121418", ink: "#ffffff", band: "#8d959e", trim: "#c9a43a", word: "S.W.A.T." },
-      { model: "hyper", paint: "#09090b", bg: "#09090b", ink: "#f2c14e", band: "#ff2d55", trim: "#f2c14e", word: "PURSUIT" }
+      { model: "cop_cruiser", paint: "#14161b", bg: "#f4f6f8", ink: "#10204a", band: "#1b3f8f", trim: "#c9a43a", word: "POLICE" },
+      { model: "cop_suv", paint: "#14161b", bg: "#f4f6f8", ink: "#10204a", band: "#1b3f8f", trim: "#c9a43a", word: "POLICE" },
+      { model: "cop_pursuit", paint: "#0e1b38", bg: "#f4f6f8", ink: "#10204a", band: "#c8202e", trim: "#c9a43a", word: "PATROL" },
+      { model: "cop_swat_van", paint: "#1b1e24", bg: "#121418", ink: "#ffffff", band: "#8d959e", trim: "#c9a43a", word: "S.W.A.T." },
+      { model: "cop_unmarked", paint: "#09090b", bg: "#09090b", ink: "#f2c14e", band: "#ff2d55", trim: "#f2c14e", word: "PURSUIT" }
     ];
     wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20346,7 +20356,7 @@ var init_police = __esm({
         if (this.stars > prev) {
           this.spawnT = 0;
           for (const c of this.cops) {
-            if (c.tier < this.stars - 1) {
+            if (c.tier < this.stars - 1 && !(c.hold > 0)) {
               c.leave = true;
               c.leaveT = 0;
             } else c.leave = false;
@@ -20414,10 +20424,15 @@ var init_police = __esm({
         const i = this.cops.indexOf(c);
         if (i >= 0) this.cops.splice(i, 1);
         this.c.scene.remove(c.car.mesh);
-        c.car.mesh.traverse((o) => {
-          if (o.isMesh && o.geometry) o.geometry.dispose();
-        });
-        for (const m of c.dress.mats) m.dispose();
+        /* kept for next time: building a car is what used to make the game hitch when they turned up */
+        COP_POOL.push({ key: c.tier + (c.air ? "a" : "g"), car: c.car, dress: c.dress });
+        if (COP_POOL.length > 8) {
+          const o = COP_POOL.shift();
+          o.car.mesh.traverse((m) => {
+            if (m.isMesh && m.geometry) m.geometry.dispose();
+          });
+          for (const m of o.dress.mats) m.dispose();
+        }
       }
       ground(x, z, y) {
         const w2 = this.c.world;
@@ -20429,11 +20444,12 @@ var init_police = __esm({
       }
       // ---------- spawning ----------
       makeCop(tier, x, y, z, yaw, air = false) {
-        const T3 = (air ? TIERS2 : GTIERS)[tier], car = new Car(T3.paint, T3.model);
-        car.mesh.traverse((o) => {
+        const T3 = (air ? TIERS2 : GTIERS)[tier], pk = COP_POOL.findIndex((o) => o.key === tier + (air ? "a" : "g")), was = pk >= 0 ? COP_POOL.splice(pk, 1)[0] : null, car = was ? was.car : new Car(T3.paint, T3.model);
+        if (was) car.vx = car.vz = car.steer = car.speed = 0;
+        else car.mesh.traverse((o) => {
           if (o.isMesh) o.castShadow = false;
         });
-        const c = { car, tier, air, hv: air ? HOVER2 : 0, dress: dressCop(car, T3, air), hp: COP_HP[tier], mode: air ? "fly" : "road", speed: 0, vx: 0, vy: 0, vz: 0, stuck: 0, ramCd: 0, fireCd: 1 + Math.random() * 2, burst: 0, burstT: 0, rocketCd: 3 + Math.random() * 3, flipT: 0, visited: /* @__PURE__ */ new Map(), ph: Math.random() * 6, leave: false, py: null, cop: true, wander: Math.random() * 6 };
+        const c = { car, tier, air, hv: air ? HOVER2 : 0, dress: was ? was.dress : dressCop(car, T3, air), hp: COP_HP[tier], mode: air ? "fly" : "road", speed: 0, vx: 0, vy: 0, vz: 0, stuck: 0, ramCd: 0, fireCd: 1 + Math.random() * 2, burst: 0, burstT: 0, rocketCd: 3 + Math.random() * 3, flipT: 0, visited: /* @__PURE__ */ new Map(), ph: Math.random() * 6, leave: false, py: null, cop: true, wander: Math.random() * 6 };
         car.x = x;
         car.y = y;
         car.z = z;
@@ -20811,8 +20827,26 @@ var init_police = __esm({
           this.pv.y += (iv(P.y || 0, this.pp.y) - this.pv.y) * k;
           this.pv.z += (iv(P.z, this.pp.z) - this.pv.z) * k;
         }
-        this.pp = { x: P.x, y: P.y || 0, z: P.z };
-        if (this.stars === 0 && this.heat > 0) this.heat = Math.max(0, this.heat - dt * 1.2);
+        this.pp = this.pp || {};
+        this.pp.x = P.x;
+        this.pp.y = P.y || 0;
+        this.pp.z = P.z;
+        this.hot = Math.max(0, (this.hot || 0) - dt);
+        if (this.stars === 0) {
+          if (this.heat > 0) this.heat = Math.max(0, this.heat - dt * 1.2);
+          if (!this.cops.length) {
+            this.air = false;
+            this.airT = 0;
+            if (this.siren > 0) {
+              this.siren = 0;
+              try {
+                this.c.audio && this.c.audio.siren(0);
+              } catch {
+              }
+            }
+            return;
+          }
+        }
         const gP = this.c.world.heightAt(P.x, P.z), pv = this.pv, psp = Math.hypot(pv.x, pv.y, pv.z);
         /* flying means really flying: over the ground (or the bridge, or the roof) for a second and a half, so a jump off a ramp
            doesn't call in the sky units; and back down for three before they're sent home */
@@ -20821,38 +20855,68 @@ var init_police = __esm({
         if (this.airT >= 1.5) this.air = true;
         else if (this.airT <= 0) this.air = false;
         const airborne = !!this.air;
-        for (const c of this.cops) if (!c.leave && c.air !== airborne) {
-          c.leave = true;
-          c.leaveT = 0;
-          this.spawnT = Math.min(this.spawnT, 0.5);
+        let active = 0;
+        for (const c of this.cops) {
+          if (c.empty) continue;
+          if (!c.leave && c.air !== airborne && !c.hold) {
+            c.leave = true;
+            c.leaveT = 0;
+            this.spawnT = Math.min(this.spawnT, 0.5);
+          }
+          if (!c.leave) active++;
         }
         this.knowT = Math.max(0, this.knowT - dt);
-        const want = this.stars > 0 ? COPS[this.stars] : 0, active = this.cops.filter((c) => !c.leave).length;
         this.spawnT -= dt;
-        if (active < want && this.spawnT <= 0) {
-          this.spawnT = active === 0 ? 0.4 : 0.9;
+        if (active < (this.stars > 0 ? COPS[this.stars] : 0) && this.cops.length < 8 && this.spawnT <= 0) {
+          this.spawnT = active === 0 ? 0.4 : 1.4;
           this.spawn(P, airborne);
         }
+        /* who can see you: one car looks at a time, a few looks a second */
         this.losT -= dt;
-        const doLos = this.losT <= 0;
-        if (doLos) {
-          this.losT = 0.25;
-          this.seenNow = false;
+        if (this.losT <= 0 && this.cops.length) {
+          this.losT = Math.max(0.07, 0.3 / this.cops.length);
+          this.losI = ((this.losI || 0) + 1) % this.cops.length;
+          const c = this.cops[this.losI], d = Math.hypot(P.x - c.car.x, (P.y || 0) - (c.car.y || 0), P.z - c.car.z);
+          c.los = !c.leave && !c.empty && d < SEE_R && this.los(c, P);
         }
-        let sirenLvl = 0, closeStill = false;
+        this.seenNow = !!this.footSee;
+        let sirenLvl = 0, rank = 0;
         for (let i = this.cops.length - 1; i >= 0; i--) {
           const c = this.cops[i], car = c.car, dx = P.x - car.x, dz = P.z - car.z, dist = Math.hypot(dx, dz), dy = (P.y || 0) - (car.y || 0), d3 = Math.hypot(dist, dy);
           c.ramCd -= dt;
           c.shotCrimeT = (c.shotCrimeT || 0) - dt;
-          if (c.leave) {
+          if ((c.lodT = (c.lodT || 0) - dt) <= 0) {
+            c.lodT = 0.35 + i * 0.03;
+            try {
+              this.c.detail && this.c.detail(car);
+            } catch {
+            }
+          }
+          const parked = c.hold > 0 || c.empty;
+          if (parked) {
+            c.speed = c.sv = c.vx = c.vz = 0;
+            car.vx = car.vz = 0;
+            c.mode = "chase";
+            c.stuck = c.wedged = 0;
+          }
+          if (c.empty) {
+            c.leaveT = (c.leaveT || 0) + dt;
+            if (d3 > 260 || c.leaveT > 25 && !this.c.seen(car.x, car.y, car.z) || c.leaveT > 90) {
+              this.remove(c);
+              continue;
+            }
+          } else if (c.leave) {
             c.leaveT = (c.leaveT || 0) + dt;
             if (d3 > 240 && !this.c.seen(car.x, car.y, car.z) || c.leaveT > 25 || d3 > 900) {
               this.remove(c);
               continue;
             }
             const l = dist || 1;
-            if (!c.air) {
-              const away = { x: car.x - dx / l * 300, z: car.z - dz / l * 300 };
+            if (parked) {
+            } else if (!c.air) {
+              const away = this._aw || (this._aw = { x: 0, z: 0 });
+              away.x = car.x - dx / l * 300;
+              away.z = car.z - dz / l * 300;
               if (c.mode === "road") this.roadStep(c, dt, away, 16, 99);
               else this.rejoinRoad(c, dt, away);
             } else this.flyStep(c, dt, car.x - dx / l * 200, Math.max(car.y, this.ground(car.x, car.z)) + 30, car.z - dz / l * 200, 30);
@@ -20861,94 +20925,122 @@ var init_police = __esm({
               this.remove(c);
               continue;
             }
-            if (doLos) {
-              c.los = d3 < SEE_R && this.los(c, P);
-              if (c.los) this.seenNow = true;
-            }
-            const know = this.seen, goal = know ? { x: P.x, y: P.y || 0, z: P.z } : this.known || { x: P.x, y: P.y || 0, z: P.z };
-            let vmax = Math.max(VBASE[c.tier], psp * KEEP[c.tier]);
-            if (know) vmax *= d3 > 300 ? 1.35 : d3 > 120 ? 1.15 : 1 + Math.max(0, c.tier - 2) * 0.015;
-            else vmax *= 0.8;
-            if (c.mode === "road") {
-              let ahead = 99;
-              for (const o of this.cops) if (o !== c && o.mode === "road" && o.seg === c.seg && o.dir === c.dir && o.d > c.d) ahead = Math.min(ahead, o.d - c.d);
-              const lead = know ? Math.min(2, dist / 60) : 0;
-              this.roadStep(c, dt, { x: goal.x + pv.x * lead, z: goal.z + pv.z * lead }, vmax, ahead);
-              if (know && c.los && dist < 48 && Math.abs(dy) < 5) {
-                c.mode = "chase";
-                c.stuck = 0;
-                c.wedged = 0;
-                c.lostT2 = 0;
+            if (c.los) this.seenNow = true;
+            /* a long way off they're worked out every other frame */
+            let st = dt, go = !parked;
+            if (go && d3 > 120) {
+              c.acc = (c.acc || 0) + dt;
+              if ((c.tick = (c.tick | 0) + 1) & 1) go = false;
+              else {
+                st = Math.min(0.15, c.acc);
+                c.acc = 0;
               }
-            } else if (c.mode === "rejoin") {
-              this.rejoinRoad(c, dt, goal);
-              if (c.mode === "rejoin" && know && c.los && dist < 32) c.mode = "chase";
-              if (c.rejoinT > 14 && !this.c.seen(car.x, car.y, car.z)) {
-                this.remove(c);
-                continue;
-              }
-            } else if (c.mode === "chase") {
-              let tx2 = goal.x, tz = goal.z, vw = vmax;
-              const soft = this.stars <= 1 || P.foot && this.stars <= 2;
-              if (!know) vw = 18;
-              else if (soft) {
-                /* one star: box you in, front and back, and wait for you to stop */
-                const side = (i % 2 ? 1 : -1) * 2.4, fx = Math.sin(P.yaw || 0), fz = Math.cos(P.yaw || 0), fwd = psp > 3 ? 8 : i % 3 === 0 ? 5.5 : -6;
-                tx2 = P.x + fx * fwd + fz * side + pv.x * 0.5;
-                tz = P.z + fz * fwd - fx * side + pv.z * 0.5;
-                const dt2 = Math.hypot(tx2 - car.x, tz - car.z);
-                vw = Math.min(vmax, psp * 1.05 + dt2 * 1.1);
-                if (dist < 6.5 && psp < 3) vw = 0;
-              } else if (c.ramCd > 0) {
-                vw = 6;
-                if (dist < 7 && !(c.backT > 0)) c.backT = Math.min(0.9, c.ramCd);
+            } else c.acc = 0;
+            if (go) {
+              const know = this.seen, goal = know ? this.pp : this.known || this.pp;
+              let vmax = Math.max(VBASE[c.tier], psp * KEEP[c.tier]);
+              if (know) vmax *= d3 > 300 ? 1.35 : d3 > 120 ? 1.15 : 1 + Math.max(0, c.tier - 2) * 0.015;
+              else vmax *= 0.8;
+              const slot = rank++;
+              if (c.mode === "road") {
+                let ahead = 99;
+                for (const o of this.cops) if (o !== c && o.mode === "road" && o.seg === c.seg && o.dir === c.dir && o.d > c.d) ahead = Math.min(ahead, o.d - c.d);
+                const lead = know ? Math.min(2, dist / 60) : 0, ld = this._ld || (this._ld = { x: 0, z: 0 });
+                ld.x = goal.x + pv.x * lead;
+                ld.z = goal.z + pv.z * lead;
+                this.roadStep(c, st, ld, P.foot && know ? Math.min(vmax, 6 + dist * 0.5) : vmax, ahead);
+                if (know && c.los && dist < 48 && Math.abs(dy) < 5) {
+                  c.mode = "chase";
+                  c.stuck = 0;
+                  c.wedged = 0;
+                  c.lostT2 = 0;
+                }
+              } else if (c.mode === "rejoin") {
+                this.rejoinRoad(c, st, goal);
+                if (c.mode === "rejoin" && know && c.los && dist < 32) c.mode = "chase";
+                if (c.rejoinT > 14 && !this.c.seen(car.x, car.y, car.z)) {
+                  this.remove(c);
+                  continue;
+                }
+              } else if (c.mode === "chase") {
+                let tx2 = goal.x, tz = goal.z, vw = vmax;
+                const fx = Math.sin(P.yaw || 0), fz = Math.cos(P.yaw || 0), beh = -(dx * fx + dz * fz);
+                const at = (fwd, side, lead) => {
+                  tx2 = P.x + fx * fwd + fz * side + pv.x * lead;
+                  tz = P.z + fz * fwd - fx * side + pv.z * lead;
+                };
+                if (!know) vw = 18;
+                else if (P.foot) {
+                  /* you're on foot: nobody runs you down. They pull up short and get out */
+                  const stop = 9 + slot * 2.5;
+                  vw = dist < stop ? 0 : Math.min(vmax, 4 + (dist - stop) * 1.3);
+                } else if (this.stars <= 2 || this.stars === 3 && slot > 0) {
+                  /* one and two stars: tail you, come up alongside (two stars: pull across in front), and box you in when you stop */
+                  if (psp < 3) slot === 0 ? at(beh > 0 && dist < 16 ? 7 : -7, 1.2, 0) : slot === 1 ? at(-7, -0.8, 0) : at(-7 - (slot - 1) * 6, 0.6, 0);
+                  else if (slot === 0) at(-9, 0, 0.35);
+                  else if (slot === 1) at(this.stars > 1 ? 9 : 1, 3.7, 0.5);
+                  else at(-10 - slot * 5, slot & 1 ? 2 : -2, 0.35);
+                  const d2 = Math.hypot(tx2 - car.x, tz - car.z), ahead = (tx2 - car.x) * Math.sin(car.yaw) + (tz - car.z) * Math.cos(car.yaw);
+                  vw = Math.min(vmax, psp * 1.02 + d2 * 1.1);
+                  if (ahead < 0 && psp > 3) vw = Math.min(vw, Math.max(0, psp + ahead * 0.8));
+                  if (psp < 3 && (d2 < 2.6 || dist < 6.4)) vw = 0;
+                  else if (psp > 3 && beh > 3 && beh < 45 && Math.abs(dx * fz - dz * fx) < 4) {
+                    /* coming at you head on: get over to the side and swing in behind, not into your grille */
+                    const sd = dx * fz - dz * fx > 0 ? -1 : 1;
+                    at(Math.max(-2, beh - 14), sd * 5, 0);
+                    vw = Math.min(vw, 13);
+                  } else if (this.stars < 2 && dist < 7) vw = Math.min(vw, Math.max(0, psp - 1));
+                } else if (c.ramCd > 0) {
+                  vw = Math.max(0, psp - 3);
+                  if (dist < 7 && psp < 4 && !(c.backT > 0)) c.backT = Math.min(0.9, c.ramCd);
+                } else {
+                  const lead = clamp2(dist / (Math.abs(c.speed) + 12), 0, 1.1);
+                  at(0, 0, lead);
+                }
+                if (P.room && dist < 16) vw = 0;
+                this.chaseStep(c, st, tx2, tz, vw);
+                c.lostT2 = know && c.los && dist < 85 ? 0 : (c.lostT2 || 0) + st;
+                if (dist > 120 || c.lostT2 > 2.5 && !(dist < 40 && (P.room || P.foot)) || (c.wedged || 0) > 3) {
+                  c.mode = "rejoin";
+                  c.rejoinT = 0;
+                  c.stuck = 0;
+                  c.wedged = 0;
+                  c.lostT2 = 0;
+                }
               } else {
-                const lead = clamp2(dist / (Math.abs(c.speed) + 12), 0, 1.1);
-                tx2 = P.x + pv.x * lead;
-                tz = P.z + pv.z * lead;
-                if (P.foot) vw = Math.min(vw, 9 + dist * 0.6);
+                let tx2, ty, tz, vw = vmax;
+                if (!know) {
+                  c.wander += st * 0.4;
+                  const r = Math.min(SEARCH_R[this.stars] * 0.6, 40 + this.lostT * 8);
+                  tx2 = goal.x + Math.cos(c.wander + c.ph) * r;
+                  tz = goal.z + Math.sin(c.wander + c.ph) * r;
+                  ty = Math.max(goal.y, this.ground(tx2, tz)) + 18;
+                  vw = vmax * 0.7;
+                } else if (this.stars <= 2) {
+                  const side = (i % 2 ? 1 : -1) * 5, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = psp > 3 ? 9 : 5.5;
+                  tx2 = P.x + fx * fwd + fz * side + pv.x * 0.4;
+                  tz = P.z + fz * fwd - fx * side + pv.z * 0.4;
+                  ty = (P.y || 0) + 0.2;
+                  const dt2 = Math.hypot(tx2 - car.x, tz - car.z);
+                  vw = Math.min(vmax, psp * 1.05 + dt2 * 1.4);
+                  if (dt2 < 3) vw = Math.min(vw, psp);
+                } else if (c.ramCd > 0) {
+                  tx2 = car.x + Math.sin(car.yaw) * 25;
+                  tz = car.z + Math.cos(car.yaw) * 25;
+                  ty = car.y + 3;
+                  vw = Math.max(14, vmax * 0.45);
+                } else {
+                  const lead = clamp2(d3 / (c.speed + 15), 0, 1.2);
+                  tx2 = P.x + pv.x * lead;
+                  tz = P.z + pv.z * lead;
+                  ty = (P.y || 0) + pv.y * lead + 0.3;
+                  if (!airborne && dist > 140) ty = Math.max(ty, Math.max(this.ground(car.x, car.z), gP) + 22);
+                }
+                this.flyStep(c, st, tx2, ty, tz, vw);
               }
-              if (P.room && dist < 16) vw = 0;
-              this.chaseStep(c, dt, tx2, tz, vw);
-              c.lostT2 = know && c.los && dist < 85 ? 0 : (c.lostT2 || 0) + dt;
-              if (dist > 120 || c.lostT2 > 2.5 && !(P.room && dist < 40) || (c.wedged || 0) > 3) {
-                c.mode = "rejoin";
-                c.rejoinT = 0;
-                c.stuck = 0;
-                c.wedged = 0;
-                c.lostT2 = 0;
-              }
-            } else {
-              let tx2, ty, tz, vw = vmax;
-              if (!know) {
-                c.wander += dt * 0.4;
-                const r = Math.min(SEARCH_R[this.stars] * 0.6, 40 + this.lostT * 8);
-                tx2 = goal.x + Math.cos(c.wander + c.ph) * r;
-                tz = goal.z + Math.sin(c.wander + c.ph) * r;
-                ty = Math.max(goal.y, this.ground(tx2, tz)) + 18;
-                vw = vmax * 0.7;
-              } else if (this.stars <= 1) {
-                const side = (i % 2 ? 1 : -1) * 2.5, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = psp > 3 ? 9 : 5.5;
-                tx2 = P.x + fx * fwd + fz * side + pv.x * 0.4;
-                tz = P.z + fz * fwd - fx * side + pv.z * 0.4;
-                ty = (P.y || 0) + 0.2;
-                const dt2 = Math.hypot(tx2 - car.x, tz - car.z);
-                vw = Math.min(vmax, psp * 1.05 + dt2 * 1.4);
-                if (dt2 < 3) vw = Math.min(vw, psp);
-              } else if (c.ramCd > 0) {
-                tx2 = car.x + Math.sin(car.yaw) * 25;
-                tz = car.z + Math.cos(car.yaw) * 25;
-                ty = car.y + 3;
-                vw = Math.max(14, vmax * 0.45);
-              } else {
-                const lead = clamp2(d3 / (c.speed + 15), 0, 1.2);
-                tx2 = P.x + pv.x * lead;
-                tz = P.z + pv.z * lead;
-                ty = (P.y || 0) + pv.y * lead + 0.3;
-                if (!airborne && dist > 140) ty = Math.max(ty, Math.max(this.ground(car.x, car.z), gP) + 22);
-              }
-              this.flyStep(c, dt, tx2, ty, tz, vw);
             }
+          }
+          if (!c.leave || c.hold > 0) {
             const cx = P.x - car.x, cz = P.z - car.z, cd = Math.hypot(cx, cz);
             if (cd < 3.4 && cd > 0.01 && !P.foot && Math.abs((P.y || 0) - (car.y || 0) + (c.air ? 0.6 : 0)) < 2.6) {
               const nx = cx / cd, nz = cz / cd, closing = -((pv.x - car.vx) * nx + (pv.z - car.vz) * nz);
@@ -20956,41 +21048,50 @@ var init_police = __esm({
                 this.c.contact(c, nx, nz, closing, cd);
               } catch {
               }
-              if (closing > 4) c.ramCd = 1.4 + Math.random() * 0.8;
+              if (closing > 4) c.ramCd = (this.stars >= 5 ? 2 : this.stars === 4 ? 2.8 : 4.2) + Math.random();
               c.vx *= 0.5;
               c.vz *= 0.5;
               c.speed *= 0.55;
               c.sv = c.speed;
             }
-            if (cd < 9 && !P.room && (c.mode === "chase" || c.mode === "road" || c.air)) closeStill = true;
-            if ((this.stars >= 4 || P.foot && this.stars >= 3) && !P.room && c.los && d3 < 160) this.shoot(c, P, dt, d3);
-            sirenLvl = Math.max(sirenLvl, Math.max(0, 1 - d3 / 400) ** 1.6);
+            if (!parked && !P.foot && !P.room && c.los && d3 < 95 && (this.stars >= 4 || this.stars === 3 && this.hot > 0)) this.shoot(c, P, dt, d3);
+            if (!c.empty) sirenLvl = Math.max(sirenLvl, Math.max(0, 1 - d3 / 400) ** 1.6 * (c.hold > 0 ? 0.35 : 1));
           }
           for (let j = 0; j < i; j++) {
             const o = this.cops[j];
             if (o.mode === "road" && c.mode === "road" || o.air !== c.air) continue;
-            const ex = car.x - o.car.x, ey = car.y - o.car.y, ez = car.z - o.car.z, e = Math.hypot(ex, ey, ez);
+            const ex = car.x - o.car.x, ez = car.z - o.car.z;
+            if (ex > 4 || ex < -4 || ez > 4 || ez < -4) continue;
+            const ey = car.y - o.car.y, e = Math.hypot(ex, ey, ez);
             if (e < 4 && e > 0.01) {
-              const push3 = (4 - e) / 2;
-              if (c.mode !== "road") {
+              const a = c.mode !== "road" && !parked, b = o.mode !== "road" && !(o.hold > 0) && !o.empty, push3 = (4 - e) / (a && b ? 2 : 1);
+              if (a) {
                 car.x += ex / e * push3;
                 car.z += ez / e * push3;
               }
-              if (o.mode !== "road") {
+              if (b) {
                 o.car.x -= ex / e * push3;
                 o.car.z -= ez / e * push3;
               }
             }
           }
-          const L = c.dress, ph = (this.t * 3.2 + c.ph) % 1, on1 = !c.leave && (ph < 0.25 || ph > 0.32 && ph < 0.45), on2 = !c.leave && (ph > 0.5 && ph < 0.75 || ph > 0.82 && ph < 0.95);
-          L.red.color.setRGB(on1 ? 1.6 : 0.25, on1 ? 0.08 : 0.02, on1 ? 0.08 : 0.02);
-          L.blue.color.setRGB(on2 ? 0.1 : 0.02, on2 ? 0.35 : 0.05, on2 ? 1.8 : 0.3);
-          L.hR.visible = on1;
-          L.hB.visible = on2;
-          const gk = 0.7 + 0.3 * Math.sin(this.t * 18 + c.ph) + Math.min(0.6, c.speed / 80);
-          for (const gl2 of L.glows) gl2.material.opacity = clamp2(gk, 0.3, 1);
+          const L = c.dress, ph = (this.t * 3.2 + c.ph) % 1, lit = !c.leave || c.hold > 0, on1 = lit && (ph < 0.25 || ph > 0.32 && ph < 0.45), on2 = lit && (ph > 0.5 && ph < 0.75 || ph > 0.82 && ph < 0.95);
+          if (on1 !== c.on1) {
+            c.on1 = on1;
+            L.rL.material = on1 ? LAMPS.r1 : LAMPS.r0;
+            L.hR.visible = on1;
+          }
+          if (on2 !== c.on2) {
+            c.on2 = on2;
+            L.bR.material = on2 ? LAMPS.b1 : LAMPS.b0;
+            L.hB.visible = on2;
+          }
+          if (L.glows.length) {
+            const gk = 0.7 + 0.3 * Math.sin(this.t * 18 + c.ph) + Math.min(0.6, c.speed / 80);
+            for (const gl2 of L.glows) gl2.material.opacity = clamp2(gk, 0.3, 1);
+          }
           if (c.hp < COP_HP[c.tier] * 0.45 && (c.smokeT = (c.smokeT || 0) - dt) <= 0) {
-            c.smokeT = 0.15;
+            c.smokeT = 0.2;
             try {
               this.c.smoke(car.x + Math.sin(car.yaw) * 1.7, (car.y || 0) + 1.1, car.z + Math.cos(car.yaw) * 1.7, c.hp < COP_HP[c.tier] * 0.2);
             } catch {
@@ -21001,12 +21102,15 @@ var init_police = __esm({
         if (this.stars > 0) {
           if (this.seen) {
             this.lostT = 0;
-            this.known = { x: P.x, y: P.y || 0, z: P.z };
+            const K9 = this.known || (this.known = {});
+            K9.x = P.x;
+            K9.y = P.y || 0;
+            K9.z = P.z;
           } else {
             const out = !this.known || Math.hypot(P.x - this.known.x, P.z - this.known.z) > SEARCH_R[this.stars];
             this.lostT += dt * (out ? 1 : 0.15);
           }
-          if (this.lostT > 10 + this.stars * 3) {
+          if (this.lostT > 8 + this.stars * 3) {
             const n = this.stars;
             this.reset();
             try {
@@ -21015,21 +21119,31 @@ var init_police = __esm({
             }
           }
         }
-        if ((this.stars === 1 || P.foot && this.stars === 2) && closeStill && !airborne && psp < 2.5) this.bustT += dt;
-        else this.bustT = Math.max(0, this.bustT - dt * 1.5);
-        if (this.bustT >= 3) {
-          this.bustT = 0;
-          try {
-            this.c.busted && this.c.busted();
-          } catch {
-          }
-          this.reset();
-        }
         this.siren = sirenLvl;
         try {
           this.c.audio && this.c.audio.siren(sirenLvl);
         } catch {
         }
+      }
+      /* the cuffs are on */
+      bust() {
+        this.bustT = 0;
+        try {
+          this.c.busted && this.c.busted();
+        } catch {
+        }
+        this.reset();
+      }
+      /* at least this many stars (breaking free, driving off with an officer on your door) */
+      raise(n, hot = 0) {
+        this.hot = Math.max(this.hot || 0, hot);
+        const need = STAR_HEAT[Math.min(5, n)] - this.heat;
+        if (this.stars < n) this.crime("rob", Math.max(0.1, need / CRIME.rob));
+        else this.knowT = Math.max(this.knowT, 6);
+      }
+      /* the ring on the minimap: get out of it without being seen and they lose you */
+      get area() {
+        return this.stars > 0 && this.known ? { x: this.known.x, z: this.known.z, r: SEARCH_R[this.stars] } : null;
       }
       // HUD: stars blink while they've lost sight of you
       get searching() {
@@ -21053,14 +21167,14 @@ var init_police = __esm({
           if (c.burstT <= 0) {
             c.burst--;
             c.burstT = 0.11;
-            wfx2.copFire("mg", o, aimAt(300, this.stars >= 5 ? 1.6 : 2.4), car.vx, car.vz, 0.6);
+            wfx2.copFire("mg", o, aimAt(300, this.stars >= 5 ? 2 : 3), car.vx, car.vz, this.stars >= 5 ? 0.45 : 0.3);
           }
         } else if (c.fireCd <= 0 && dist < 130) {
-          c.burst = 6;
+          c.burst = this.stars >= 5 ? 5 : 3;
           c.burstT = 0;
-          c.fireCd = 2 + Math.random() * 1.5;
+          c.fireCd = 2.4 + Math.random() * 1.8;
         }
-        if (this.stars >= 5) {
+        if (this.stars >= 5 && c.air) {
           c.rocketCd -= dt;
           if (c.rocketCd <= 0 && dist > 25 && dist < 170) {
             c.rocketCd = 5 + Math.random() * 3;
@@ -37501,14 +37615,23 @@ function detailGasShop(acc, M2, o) {
   K.extinguisher(acc, M2, -W22 + T3 + 0.02, sz + 1.6, RY(1));
 }
 function detailBank(acc, M2, L) {
-  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, wood = "#5b3a22", brass = "#b08d3c", solids = [];
-  K.wainscot(acc, M2, -W3 / 2 + T3, L.vz + L.vw, -W3 / 2 + T3, F3 - T3, 1, 0, 1.3, "#6b4a2e", "#4a2f1c");
-  K.wainscot(acc, M2, W3 / 2 - T3, L.vz + L.vw, W3 / 2 - T3, F3 - T3, -1, 0, 1.3, "#6b4a2e", "#4a2f1c");
-  for (const sx of [-1, 1]) for (let z = L.vz + 2; z < F3 - 1; z += 4) bx(acc, M2, 0.3, H3 - 0.4, 0.6, sx * (W3 / 2 - T3 - 0.15), (H3 - 0.4) / 2, z, "#e6dfcf");
-  for (let x = -W3 / 2 + 2; x < W3 / 2 - 1; x += 3) bx(acc, M2, 0.2, 0.3, D - 2, x, H3 - 0.15, 0, "#e6dfcf");
-  for (let z = -F3 + 2; z < F3 - 1; z += 3) bx(acc, M2, W3 - 2, 0.3, 0.2, 0, H3 - 0.15, z, "#e6dfcf");
+  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, Q = bankLook(L.b), wood = Q.wood, brass = Q.metal, solids = [];
+  K.wainscot(acc, M2, -W3 / 2 + T3, L.vz + L.vw, -W3 / 2 + T3, F3 - T3, 1, 0, 1.3, Q.panel[0], Q.panel[1]);
+  K.wainscot(acc, M2, W3 / 2 - T3, L.vz + L.vw, W3 / 2 - T3, F3 - T3, -1, 0, 1.3, Q.panel[0], Q.panel[1]);
+  for (const sx of [-1, 1]) for (let z = L.vz + 2; z < F3 - 1; z += 4) bx(acc, M2, 0.3, H3 - 0.4, 0.6, sx * (W3 / 2 - T3 - 0.15), (H3 - 0.4) / 2, z, Q.col);
+  for (let x = -W3 / 2 + 2; x < W3 / 2 - 1; x += 3) bx(acc, M2, 0.2, 0.3, D - 2, x, H3 - 0.15, 0, Q.col);
+  for (let z = -F3 + 2; z < F3 - 1; z += 3) bx(acc, M2, W3 - 2, 0.3, 0.2, 0, H3 - 0.15, z, Q.col);
   for (const z of [(L.cz + F3) / 2, L.cz - 2.5]) {
     const x = 0, y = H3 - 1.4;
+    if (Q.light === "strip") {
+      /* long bars of light on wires */
+      for (const dx of [-2.2, 0, 2.2]) {
+        for (const e of [-1, 1]) cy(acc, M2, 8e-3, 8e-3, 1.1, x + dx, H3 - 0.75, z + e * 1, "#8d949b", 4);
+        bx(acc, M2, 0.16, 0.07, 2.6, x + dx, y + 0.06, z, "#d9dde0");
+        gl(acc, M2, 0.12, 0.03, 2.5, x + dx, y + 0.015, z, "#f4faff");
+      }
+      continue;
+    }
     cy(acc, M2, 0.01, 0.01, 1.1, x, H3 - 0.55, z, "#222", 4);
     cy(acc, M2, 0.5, 0.35, 0.18, x, y, z, brass, 16);
     for (let i = 0; i < 6; i++) {
@@ -37526,7 +37649,7 @@ function detailBank(acc, M2, L) {
     const x = sx * (L.vg / 2 + 1.2), z = L.vz + L.vw / 2 + 0.6;
     cy(acc, M2, 0.025, 0.025, 2.4, x, 1.2, z, brass, 6);
     cy(acc, M2, 0.15, 0.2, 0.08, x, 0.04, z, brass, 10);
-    bx(acc, M2, 0.02, 0.6, 0.9, x, 2, z + 0.45, sx < 0 ? "#1f3a6b" : "#8a1f26", 0);
+    bx(acc, M2, 0.02, 0.6, 0.9, x, 2, z + 0.45, sx < 0 ? Q.flags[0] : Q.flags[1], 0);
   }
   for (const t2 of L.tellers) {
     const x = t2.clerk[0];
@@ -37542,9 +37665,9 @@ function detailBank(acc, M2, L) {
     const x = W3 / 4, z = F3 - 3.5;
     for (const s of [-1, 1]) {
       const zz = z + s * 1.1;
-      bx(acc, M2, 2.2, 0.45, 0.75, x, 0.23, zz, "#3b2418");
-      bx(acc, M2, 2.2, 0.55, 0.18, x, 0.68, zz + s * 0.3, "#3b2418");
-      for (const e of [-1, 1]) bx(acc, M2, 0.18, 0.62, 0.75, x + e * 1.1, 0.31, zz, "#2e1c12");
+      bx(acc, M2, 2.2, 0.45, 0.75, x, 0.23, zz, Q.sofa);
+      bx(acc, M2, 2.2, 0.55, 0.18, x, 0.68, zz + s * 0.3, Q.sofa);
+      for (const e of [-1, 1]) bx(acc, M2, 0.18, 0.62, 0.75, x + e * 1.1, 0.31, zz, Q.sofa);
       solids.push([x, zz, 2.4, 0.8]);
     }
     bx(acc, M2, 1.2, 0.4, 0.6, x, 0.2, z, wood);
@@ -37572,13 +37695,14 @@ function detailBank(acc, M2, L) {
       bx(acc, M2, 0.45, 0.02, 0.15, x, 0.79, z - 0.05, "#2b2b2b");
       bx(acc, M2, 0.5, 0.08, 0.5, x, 0.48, z - 0.65, "#1c1d22");
       bx(acc, M2, 0.5, 0.55, 0.06, x, 0.78, z - 0.9, "#1c1d22");
-      for (const e of [-1, 1]) bx(acc, M2, 0.45, 0.08, 0.45, x + e * 0.55, 0.45, z + 0.95, "#3b2418");
+      for (const e of [-1, 1]) bx(acc, M2, 0.45, 0.08, 0.45, x + e * 0.55, 0.45, z + 0.95, Q.sofa);
       solids.push([x, z, 1.7, 0.9]);
     }
   }
+  if (Q.top === "gable") bankCoach(acc, M2, W3 / 4, 1.75, L.vz + L.vw / 2 + 0.28);
   K.exit(acc, M2, 0, 3.5, F3 - T3 - 0.05, Math.PI);
   for (const [x, z] of [[-W3 / 2 + 1.5, F3 - 1.5], [W3 / 2 - 1.5, F3 - 1.5], [0, L.cz - 1.6], [W3 / 2 - 1.5, L.vz + 1.5]]) K.cam(acc, M2, x, H3, z);
-  K.mat(acc, M2, dw - 0.4, 1.6, 0, F3 - T3 - 0.9, 0.06, "#8a1f26");
+  K.mat(acc, M2, dw - 0.4, 1.6, 0, F3 - T3 - 0.9, 0.06, Q.rug);
   K.extinguisher(acc, M2, W3 / 2 - T3 - 0.02, L.cz + 0.8, RY(-1));
   K.smoke(acc, M2, 0, H3, F3 / 2);
   K.smoke(acc, M2, 0, H3, L.vz + 2);
@@ -40587,66 +40711,222 @@ function casinoBuilding(acc, M2, L) {
   }
   for (let k = -3; k <= 3; k++) push2(acc, "solid", new THREE15.CylinderGeometry(0.18, 0.18, 0.06 + (k & 1) * 0.06, 14), k % 2 ? "#e2b23a" : "#c8253a", M2, k * 0.42, 0.05, -F3 + 2.4);
 }
+/* each chain's look. walls: what they're clad in (a kit finish), what holds up the porch, how the windows go, what's inside */
+var BANK_LOOK = [
+  /* A.C. Brennan: warm stone, a dark glass front, a tall stone entrance with a blue band and blue awnings */
+  { fac: 13, wall: "#d8cbb2", trim: "#f2eee4", base: "#8d8068", roof: "#4c4f55", post: "square", postC: "#d8cbb2", top: "tower", win: "wide", frame: "#2b3038", awn: "#0f3a73", glassIn: 1,
+    floor: "#e4e1da", line: "#c9c4b8", rug: "#0f3a73", panel: ["#ece8df", "#0f3a73"], wood: "#8a6a4a", metal: "#c3c8cd", counter: "#a98660", topC: "#f4f4f2", rail: 0, col: "#f1eee6", light: "strip", sofa: "#0f3a73", flags: ["#0f3a73", "#e9edf2"], stone: "#6d7278" },
+  /* Shiti Bank: white metal panels, floor to ceiling glass, a thin flat roof with a blue light under it and the arc over the name */
+  { fac: 15, wall: "#eef1f4", trim: "#ffffff", base: "#9aa5b1", roof: "#c9d0d7", post: "round", postC: "#c9ced4", top: "arc", win: "full", frame: "#aeb6be", glassIn: 1,
+    floor: "#eef1f3", line: "#d5dbe0", rug: "#1a3f8f", panel: ["#ffffff", "#1a5fd0"], wood: "#dfe5ea", metal: "#c3c8cd", counter: "#ffffff", topC: "#1a5fd0", rail: 0, col: "#ffffff", light: "strip", sofa: "#c62828", flags: ["#1a5fd0", "#7a4a22"], stone: "#8b97a3" },
+  /* Wells Fargone: red brick and cream stone, columns and a gable, arched windows, the red band with gold letters, the stagecoach */
+  { fac: 12, wall: "#8f4a37", trim: "#efe6d2", base: "#b9ab90", roof: "#4d3a34", post: "column", postC: "#efe6d2", top: "gable", win: "arch", frame: "#efe6d2", inner: "#efe3c8",
+    floor: "#ece2cc", line: "#b9a988", rug: "#8a1f26", panel: ["#6b4a2e", "#4a2f1c"], wood: "#5b3a22", metal: "#b08d3c", counter: "#5b3a22", topC: "#e9e1cf", rail: 1, col: "#e6dfcf", light: "lamp", sofa: "#3b2418", flags: ["#8a1f26", "#e2b23a"], stone: "#6d7278" },
+  /* Bank of Amerigo: pale limestone, a deep cornice over square piers, navy glass, the red and blue stripe */
+  { fac: 13, wall: "#e6ddca", trim: "#f6f1e6", base: "#a99f8a", roof: "#5b5d62", post: "square", postC: "#f6f1e6", top: "cornice", win: "tall", frame: "#1b3a6b", glassIn: 1,
+    floor: "#e9e2d3", line: "#cbbfa6", rug: "#1b3a6b", panel: ["#d9ceb8", "#1b3a6b"], wood: "#7a4b2e", metal: "#b8bdc2", counter: "#7a4b2e", topC: "#efece4", rail: 0, col: "#efe8d9", light: "lamp", sofa: "#1b3a6b", flags: ["#1b3a6b", "#d4202c"], stone: "#6d7278" },
+  /* TP Bank: glass all round, white frames, the big green box you walk in through */
+  { fac: 15, wall: "#e9ebe6", trim: "#ffffff", base: "#7d8a80", roof: "#e4e7e2", post: "slim", postC: "#ffffff", top: "cube", win: "full", frame: "#ffffff", glassIn: 1,
+    floor: "#e6e8e2", line: "#cfd4c9", rug: "#2e8b3a", panel: ["#2e8b3a", "#1f6a2a"], wood: "#c9a877", metal: "#c3c8cd", counter: "#2e8b3a", topC: "#ffffff", rail: 0, col: "#ffffff", light: "strip", sofa: "#1f6a2a", flags: ["#2e8b3a", "#ffffff"], stone: "#7f8a84" }
+];
+var bankLook = (b) => BANK_LOOK[b] || BANK_LOOK[0];
 function bankBuilding(...a) {
-  return kitRun(a[0], { fac: 13 }, () => bankBuildingK(...a));
+  const q = bankLook(a[3]);
+  return kitRun(a[0], { fac: a[2].casino ? 13 : q.fac }, () => bankBuildingK(...a));
+}
+/* the uprights either side of the door, for the brands that have them: [x, z, w, d] */
+function bankPiers(L, b) {
+  const t2 = bankLook(b).top, q = t2 === "tower" ? [L.dw / 2 + 0.75, L.F + 0.35, 1.1, 0.9] : t2 === "cube" ? [2.25, L.F + 0.55, 1.1, 1.5] : null;
+  return q ? [q, [-q[0], q[1], q[2], q[3]]] : [];
+}
+/* one window on a wall: n is which way it faces (0 front, 1 right, -1 left) */
+function bankWin(acc, M2, Q, n, u, face, w2, h, y0, arch) {
+  const ry = n * Math.PI / 2, P = (du, y, off) => n ? [n * (face + off), y, u - du * n] : [u + du, y, face + off], yc = y0 + h / 2;
+  const bar2 = (bw, bh, bd, du, y, off, c, k = "solid") => {
+    const [x, , z] = P(du, y, off);
+    B(acc, k, M2, n ? bd : bw, bh, n ? bw : bd, x, y, z, c);
+  };
+  bar2(w2, h, 0.06, 0, yc, 0.03, "#2a3a4c", "glow");
+  {
+    const [x, , z] = P(0, yc, 0.065);
+    roomPane(acc, M2, "bank", w2, h, x, yc, z, ry, Q.trim, 0.8, 0.8);
+  }
+  const f = Q.frame, t2 = 0.09;
+  for (const s of [-1, 1]) bar2(t2, h + t2, 0.12, s * w2 / 2, yc, 0.07, f);
+  bar2(w2 + t2, t2, 0.12, 0, y0 + h, 0.07, f);
+  bar2(w2 + 0.3, 0.12, 0.24, 0, y0 - 0.03, 0.1, Q.trim);
+  if (w2 > 2.2) bar2(0.07, h, 0.1, 0, yc, 0.08, f);
+  if (h > 3) bar2(w2, 0.07, 0.1, 0, y0 + h * 0.72, 0.08, f);
+  if (arch) {
+    const [x, , z] = P(0, 0, 0.04), g = new THREE15.CylinderGeometry(w2 / 2, w2 / 2, 0.08, 12, 1, false, 0, Math.PI);
+    g.rotateX(Math.PI / 2);
+    g.rotateZ(Math.PI / 2);
+    push2(acc, "glow", g, "#33465a", M2, x, y0 + h, z, 0, ry, 0);
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI * (k + 0.5) / 7, r = w2 / 2 + 0.13, du = Math.cos(a) * r, y = y0 + h + Math.sin(a) * r, q = P(du, y, 0.08);
+      const s = new THREE15.BoxGeometry(0.44, 0.26, 0.16);
+      s.rotateZ(a - Math.PI / 2);
+      push2(acc, "solid", s, Q.trim, M2, q[0], y, q[2], 0, ry, 0);
+    }
+  }
+}
+function bankFront(acc, M2, L, b, Q) {
+  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, P = L.porch, key2 = "bank" + b, B0 = BANKS[b], S2 = (w2, h, d, x, y, z, c, k = "solid") => B(acc, k, M2, w2, h, d, x, y, z, c);
+  /* windows: how many depends on the brand, always whole ones between the door and the corner */
+  const w2 = { wide: 2.7, full: 2.9, arch: 1.7, tall: 1.5 }[Q.win], gap = { wide: 0.5, full: 0.12, arch: 1.5, tall: 1.1 }[Q.win], h = { wide: 3, full: 4.3, arch: 2.6, tall: 4 }[Q.win], y0 = { wide: 0.75, full: 0.3, arch: 0.9, tall: 0.6 }[Q.win];
+  const run = (a, z1, fn) => {
+    const len = z1 - a, n = Math.max(1, Math.floor((len + gap) / (w2 + gap))), w9 = Math.min(w2, len - 0.2), pad3 = (len - n * w9 - (n - 1) * gap) / 2;
+    for (let k = 0; k < n; k++) fn(a + pad3 + w9 / 2 + k * (w9 + gap), w9);
+  };
+  const near = dw / 2 + (Q.top === "tower" || Q.top === "cube" ? 1 : 0.6), awn = (x, z, w9, n) => {
+    const g = new THREE15.BoxGeometry(w9 + 0.3, 0.06, 1.05);
+    g.rotateX(0.5);
+    push2(acc, "solid", g, Q.awn, M2, x + (n ? n * 0.45 : 0), y0 + h + 0.32, z + (n ? 0 : 0.45), 0, n * Math.PI / 2, 0);
+  };
+  for (const s of [-1, 1]) run(near, W3 / 2 - 0.5, (u, w9) => {
+    bankWin(acc, M2, Q, 0, s * u, F3, w9, h, y0, Q.win === "arch");
+    if (Q.awn) awn(s * u, F3, w9, 0);
+    if (Q.glassIn) roomPane(acc, M2, "out", w9, h - 0.3, s * u, y0 + h / 2, F3 - T3 - 0.02, Math.PI, "#ffffff", 0.6, 1);
+  });
+  for (const s of [-1, 1]) run(L.cz + 0.4, F3 - 0.6, (u, w9) => {
+    bankWin(acc, M2, Q, s, u, W3 / 2, w9, h, y0, Q.win === "arch");
+    if (Q.awn) awn(s * W3 / 2, u, w9, s);
+  });
+  if (Q.inner) for (const s of [-1, 1]) {
+    S2(0.04, H3 - 0.1, F3 - T3 - L.vz - L.vw / 2, s * (W3 / 2 - T3 - 0.02), H3 / 2, (F3 - T3 + L.vz + L.vw / 2) / 2, Q.inner);
+    S2((W3 - dw) / 2 - T3, H3 - 0.1, 0.04, s * (W3 / 2 - T3 + dw / 2) / 2, H3 / 2, F3 - T3 - 0.02, Q.inner);
+  }
+  /* the doors themselves, held open */
+  for (const s of [-1, 1]) {
+    S2(0.06, 2.75, 1.2, s * (dw / 2 + 0.06), 1.45, F3 + 0.62, "#b9d3df", "glow");
+    for (const y of [0.1, 2.8]) S2(0.08, 0.1, 1.24, s * (dw / 2 + 0.06), y, F3 + 0.62, Q.frame);
+    S2(0.05, 0.9, 0.05, s * (dw / 2 - 0.02), 1.2, F3 + 1.05, "#d9dde0");
+  }
+  for (let k = 0; k < 3; k++) S2(P + 1 - k * 0.3, 0.16, 3.4 - k * 0.5, 0, 0.08 + k * 0.16, F3 + 1.7 - k * 0.25, "#cfc8b8");
+  const top = Q.top === "gable" || Q.top === "cornice" ? H3 - 0.6 : 4.9, r = Q.post === "column" ? 0.32 : Q.post === "round" ? 0.16 : 0.13;
+  for (const [x, z] of L.cols) {
+    if (Q.post === "square") {
+      S2(0.62, top - 0.4, 0.62, x, 0.4 + (top - 0.4) / 2, z, Q.postC);
+      S2(0.78, 0.9, 0.78, x, 0.85, z, Q.base);
+    } else {
+      push2(acc, "solid", new THREE15.CylinderGeometry(r, r * 1.15, top - 0.4, Q.post === "column" ? 12 : 8), Q.postC, M2, x, 0.4 + (top - 0.4) / 2, z);
+      if (Q.post === "column") for (const y of [0.55, top - 0.15]) S2(0.92, 0.3, 0.92, x, y, z, Q.trim);
+      else S2(0.5, 0.08, 0.5, x, 0.44, z, "#8d949b");
+    }
+  }
+  const sign = (w9, y, z, back) => {
+    if (back) S2(w9 + 0.3, w9 / 4 + 0.3, 0.2, 0, y, z - 0.12, back);
+    PL(acc, key2, M2, w9, w9 / 4, 0, y, z);
+  };
+  if (Q.top === "gable") {
+    S2(P + 0.6, 1.2, 3.4, 0, H3 - 0.05, F3 + 1.6, Q.trim);
+    S2(P + 0.7, 0.95, 0.1, 0, H3 - 0.05, F3 + 3.33, B0.bg);
+    const g = new THREE15.CylinderGeometry(1, 1, 3.2, 3, 1);
+    g.scale((P / 2 + 0.3) / 0.866, 1, 1.4);
+    push2(acc, "solid", g, Q.trim, M2, 0, H3 + 1.25, F3 + 1.6, -Math.PI / 2);
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.55, 0.55, 0.1, 16), "#f8f4e8", M2, 0, H3 + 1.3, F3 + 3.24, Math.PI / 2);
+    for (const [q, l] of [[0.6, 0.3], [2.4, 0.42]]) {
+      const hand = new THREE15.BoxGeometry(0.05, l, 0.03);
+      hand.translate(0, l / 2, 0);
+      hand.rotateZ(q);
+      push2(acc, "solid", hand, "#22242a", M2, 0, H3 + 1.3, F3 + 3.31);
+    }
+    sign(Math.min(P - 1, 4.4), H3 - 0.05, F3 + 3.4);
+    for (const s of [-1, 1]) for (let y = 0.8; y < H3 - 0.6; y += 1) S2(0.7, 0.5, 0.7, s * (W3 / 2 - 0.2), y, F3 - 0.2, Q.trim);
+  } else if (Q.top === "tower") {
+    /* the tall stone frame round the door, through the roof */
+    for (const s of [-1, 1]) S2(1.1, H3 + 1.9, 0.9, s * (dw / 2 + 0.75), (H3 + 1.9) / 2 + 0.3, F3 + 0.35, Q.trim);
+    S2(dw + 2.6, 2.9, 0.9, 0, H3 + 0.8, F3 + 0.35, Q.trim);
+    S2(dw + 0.4, 1.4, 0.3, 0, 4.1, F3 + 0.3, "#2a3a4c", "glow");
+    S2(P + 0.6, 0.35, 3.2, 0, 5.05, F3 + 1.6, Q.trim);
+    S2(P + 0.66, 0.16, 3.26, 0, 5.05, F3 + 1.6, B0.bg);
+    S2(W3 + 0.12, 0.7, 0.14, 0, 5.75, F3 + 0.06, B0.bg);
+    sign(6.4, H3 + 0.95, F3 + 0.95, B0.bg);
+  } else if (Q.top === "arc") {
+    S2(P + 1.6, 0.22, 3.8, 0, 5, F3 + 1.7, Q.trim);
+    S2(P + 1.4, 0.05, 0.08, 0, 4.87, F3 + 3.5, "#4aa3ff", "glow");
+    S2(W3 + 0.12, 1.35, 0.12, 0, 5.75, F3 + 0.05, "#ffffff");
+    S2(W3 + 0.16, 0.07, 0.16, 0, 5.05, F3 + 0.06, "#4aa3ff", "glow");
+    sign(7, 6.25, F3 + 0.62, "#ffffff");
+    const g = new THREE15.TorusGeometry(5.4, 0.13, 6, 22, 1.5);
+    g.rotateZ(Math.PI / 2 - 0.75);
+    push2(acc, "glow", g, "#d8262e", M2, 0, 2.35, F3 + 0.62);
+  } else if (Q.top === "cornice") {
+    S2(P + 0.8, 1.5, 3.5, 0, H3 + 0.1, F3 + 1.65, Q.trim);
+    S2(P + 1.3, 0.25, 3.9, 0, H3 + 0.95, F3 + 1.75, Q.trim);
+    for (let x = -P / 2; x <= P / 2 + 0.01; x += 0.7) S2(0.3, 0.2, 0.14, x, H3 + 0.74, F3 + 3.45, Q.trim);
+    S2(P + 0.84, 0.12, 0.06, 0, H3 - 0.52, F3 + 3.42, "#d4202c");
+    S2(P + 0.84, 0.12, 0.06, 0, H3 - 0.38, F3 + 3.42, "#1b3a6b");
+    sign(4.4, H3 + 0.15, F3 + 3.44);
+    for (const [y, c] of [[5.5, "#d4202c"], [5.7, "#1b3a6b"]]) {
+      S2(W3 + 0.14, 0.14, 0.08, 0, y, F3 + 0.03, c);
+      for (const s of [-1, 1]) S2(0.08, 0.14, D, s * (W3 / 2 + 0.03), y, 0, c);
+    }
+  } else {
+    /* the green box */
+    const cw9 = 5.6, ch = H3 + 2.6;
+    for (const s of [-1, 1]) S2(1.1, ch, 1.5, s * (cw9 / 2 - 0.55), ch / 2, F3 + 0.55, B0.bg);
+    S2(cw9, ch - 4.4, 1.5, 0, 4.4 + (ch - 4.4) / 2, F3 + 0.55, B0.bg);
+    S2(cw9 - 2.2, 1.3, 0.2, 0, 3.75, F3 + 0.3, "#2a3a4c", "glow");
+    sign(5.3, ch - 1.35, F3 + 1.32);
+    S2(P + 0.8, 0.2, 3.3, 0, 5, F3 + 1.65, Q.trim);
+    S2(W3 + 0.14, 0.3, 0.14, 0, 5, F3 + 0.06, B0.bg);
+    for (const s of [-1, 1]) S2(0.14, 0.3, D * 0.6, s * (W3 / 2 + 0.01), 5, F3 - D * 0.3, B0.bg);
+  }
+}
+/* the old stagecoach on its shelf */
+function bankCoach(acc, M2, x, y, z) {
+  const c = "#8a1f26", g = "#e2b23a";
+  B(acc, "solid", M2, 1.9, 0.06, 0.5, x, y - 0.03, z, "#4a2f1c");
+  B(acc, "solid", M2, 0.62, 0.42, 0.34, x, y + 0.42, z, c);
+  B(acc, "solid", M2, 0.72, 0.05, 0.4, x, y + 0.65, z, "#2b1c14");
+  B(acc, "solid", M2, 0.2, 0.18, 0.36, x, y + 0.48, z, "#1c1d22");
+  B(acc, "solid", M2, 0.9, 0.05, 0.12, x + 0.12, y + 0.18, z, g);
+  B(acc, "solid", M2, 0.22, 0.2, 0.32, x + 0.44, y + 0.36, z, c);
+  for (const [dx, r] of [[-0.3, 0.2], [0.42, 0.15]]) for (const s of [-1, 1]) {
+    push2(acc, "solid", new THREE15.TorusGeometry(r, 0.022, 4, 12), g, M2, x + dx, y + r + 0.02, z + s * 0.2);
+    for (let k = 0; k < 3; k++) B(acc, "solid", M2, r * 2, 0.018, 0.018, x + dx, y + r + 0.02, z + s * 0.2, g, 0, k * Math.PI / 3);
+  }
 }
 function bankBuildingK(acc, M2, L, b) {
   if (L.casino) return casinoBuilding(acc, M2, L);
-  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, stone = "#d9d2c3", trim = "#efe9dc", B0 = BANKS[b];
+  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, Q = bankLook(b), stone = Q.wall, trim = Q.trim, B0 = BANKS[b];
+  L.b = b;
   for (const [x, z, w2, d] of L.walls) B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, stone);
   B(acc, "solid", M2, dw, H3 - 3.1, 0.5, 0, 3.1 + (H3 - 3.1) / 2, F3 - 0.25, stone);
-  B(acc, "solid", M2, W3 + 0.8, 0.6, D + 0.8, 0, H3 + 0.3, 0, trim);
-  B(acc, "solid", M2, W3 + 0.2, 0.5, D + 0.2, 0, H3 + 0.85, 0, "#5b5d62");
-  bankSkirt(acc, M2, W3, D, dw, "#bdb5a5");
-  B(acc, "solid", M2, W3 - 1, 0.06, D - 1, 0, 0.03, 0, "#ece6d8");
-  for (let z = -F3 + 1.5; z < F3 - 1; z += 2) B(acc, "solid", M2, W3 - 1.2, 0.012, 0.18, 0, 0.065, z, "#b9ac93");
-  B(acc, "solid", M2, 2.2, 0.02, F3 - L.cz - 1.4, 0, 0.075, (F3 + L.cz) / 2 + 0.3, "#8a1f26");
-  const P = L.porch;
-  for (let k = 0; k < 3; k++) B(acc, "solid", M2, P + 1 - k * 0.3, 0.16, 3.4 - k * 0.5, 0, 0.08 + k * 0.16, F3 + 1.7 - k * 0.25, "#cfc8b8");
-  for (const [x, z] of L.cols) {
-    push2(acc, "solid", new THREE15.CylinderGeometry(0.32, 0.38, H3 - 0.9, 14), "#f1ece2", M2, x, 0.5 + (H3 - 0.9) / 2, z);
-    B(acc, "solid", M2, 0.95, 0.3, 0.95, x, 0.6, z, trim);
-    B(acc, "solid", M2, 0.95, 0.3, 0.95, x, H3 - 0.45, z, trim);
-  }
-  B(acc, "solid", M2, P + 0.6, 1.3, 3.4, 0, H3 + 0.05, F3 + 1.6, trim);
-  {
-    const g = new THREE15.CylinderGeometry(1, 1, 3.2, 3, 1);
-    g.scale((P / 2 + 0.3) / 0.866, 1, 2.1 / 1.5);
-    push2(acc, "solid", g, "#ebe5d8", M2, 0, H3 + 0.7 + 0.5 * 2.1 / 1.5, F3 + 1.6, -Math.PI / 2);
-  }
-  PL(acc, "bank" + b, M2, Math.min(P - 0.6, 9.6), Math.min(P - 0.6, 9.6) / 4, 0, H3 + 0.05, F3 + 3.32);
+  B(acc, "solid", M2, W3 + 0.8, 0.45, D + 0.8, 0, H3 + 0.22, 0, trim);
+  B(acc, "solid", M2, W3 + 0.2, 0.5, D + 0.2, 0, H3 + 0.68, 0, Q.roof);
+  for (const [x, z] of [[-W3 / 4, -F3 * 0.3], [W3 / 5, F3 * 0.1]]) B(acc, "solid", M2, 2.2, 1.1, 1.6, x, H3 + 1.45, z, "#aeb4b8");
+  bankSkirt(acc, M2, W3, D, dw, Q.base);
+  B(acc, "solid", M2, W3 - 1, 0.06, D - 1, 0, 0.03, 0, Q.floor);
+  for (let z = -F3 + 1.5; z < F3 - 1; z += 2) B(acc, "solid", M2, W3 - 1.2, 0.012, 0.18, 0, 0.065, z, Q.line);
+  B(acc, "solid", M2, 2.2, 0.02, F3 - L.cz - 1.4, 0, 0.075, (F3 + L.cz) / 2 + 0.3, Q.rug);
+  bankFront(acc, M2, L, b, Q);
   PL(acc, "bank" + b, M2, 5.2, 1.3, 0, 4.5, L.vz + L.vw / 2 + 0.03);
-  for (const sx of [-1, 1]) for (let x = dw / 2 + 2; x < W3 / 2 - 1.2; x += 3.2) {
-    B(acc, "glow", M2, 1.6, 3.4, 0.06, sx * x, 2.5, F3 + 0.03, "#2a3a4c");
-    roomPane(acc, M2, "bank", 1.6, 3.4, sx * x, 2.5, F3 + 0.065, 0, trim, 0.8, 0.8);
-    B(acc, "solid", M2, 2, 0.25, 0.3, sx * x, 4.35, F3 + 0.12, trim);
-  }
-  for (const sx of [-1, 1]) for (let z = L.cz + 1; z < F3 - 1.5; z += 3.2) {
-    B(acc, "glow", M2, 0.06, 3.4, 1.6, sx * (W3 / 2 + 0.03), 2.5, z, "#2a3a4c");
-    roomPane(acc, M2, "bank", 1.6, 3.4, sx * (W3 / 2 + 0.065), 2.5, z, sx * Math.PI / 2, trim, 0.8, 0.8);
-  }
   for (let x = -W3 / 2 + 3; x < W3 / 2 - 2; x += 5) for (let z = -F3 + 2.5; z < F3 - 1; z += 4.5) B(acc, "glow", M2, 1.6, 0.06, 1.6, x, H3 - 0.1, z, "#fff3d6");
   const [kx2, kz, kw, kd] = L.counter;
-  B(acc, "solid", M2, kw, 1.1, kd, kx2, 0.55, kz, "#5b3a22");
-  B(acc, "solid", M2, kw + 0.1, 0.07, kd + 0.25, kx2, 1.13, kz + 0.05, "#e9e1cf");
+  B(acc, "solid", M2, kw, 1.1, kd, kx2, 0.55, kz, Q.counter);
+  B(acc, "solid", M2, kw + 0.1, 0.07, kd + 0.25, kx2, 1.13, kz + 0.05, Q.topC);
+  if (!Q.rail) B(acc, "glow", M2, kw - 0.2, 0.05, 0.02, kx2, 0.98, kz + kd / 2 + 0.012, B0.bg === "#ffffff" ? B0.fg : B0.bg);
   for (let k = 0; k <= 3; k++) {
     const x = kx2 - kw / 2 + kw * k / 3;
-    B(acc, "solid", M2, 0.1, 1.3, 0.1, x, 1.8, kz, "#b08d3c");
+    B(acc, "solid", M2, Q.rail ? 0.1 : 0.05, 1.3, Q.rail ? 0.1 : 0.05, x, 1.8, kz, Q.metal);
   }
-  B(acc, "solid", M2, kw, 0.1, 0.1, kx2, 2.45, kz, "#b08d3c");
-  B(acc, "glow", M2, kw, 1.2, 0.02, kx2, 1.82, kz + 0.02, "#9cc4c8");
+  B(acc, "solid", M2, kw, 0.1, 0.1, kx2, 2.45, kz, Q.metal);
+  if (Q.rail) for (let x = kx2 - kw / 2 + 0.25; x < kx2 + kw / 2; x += 0.42) B(acc, "solid", M2, 0.025, 0.5, 0.025, x, 2.18, kz + 0.04, Q.metal);
+  B(acc, "glow", M2, kw, 0.03, 0.03, kx2, 1.24, kz + 0.02, "#bfe0e6");
   for (const t2 of L.tellers) {
     B(acc, "solid", M2, 0.5, 0.35, 0.35, t2.clerk[0] + 0.4, 1.33, kz - 0.25, "#1d1f22");
     B(acc, "glow", M2, 0.44, 0.28, 0.02, t2.clerk[0] + 0.4, 1.36, kz - 0.07, "#5fa0ff");
   }
-  B(acc, "solid", M2, 2.4, 1, 0.9, -W3 / 4, 0.5, F3 - 3.4, "#5b3a22");
-  B(acc, "solid", M2, 2.5, 0.06, 1, -W3 / 4, 1.03, F3 - 3.4, "#e9e1cf");
+  B(acc, "solid", M2, 2.4, 1, 0.9, -W3 / 4, 0.5, F3 - 3.4, Q.wood);
+  B(acc, "solid", M2, 2.5, 0.06, 1, -W3 / 4, 1.03, F3 - 3.4, Q.topC);
   for (const sx of [-1, 1]) for (const z of [F3 - 1.6, F3 - 4.8]) {
-    push2(acc, "solid", new THREE15.CylinderGeometry(0.05, 0.05, 0.95, 8), "#b08d3c", M2, sx * 1.6, 0.48, z);
+    push2(acc, "solid", new THREE15.CylinderGeometry(0.05, 0.05, 0.95, 8), Q.metal, M2, sx * 1.6, 0.48, z);
   }
-  for (const sx of [-1, 1]) B(acc, "solid", M2, 0.04, 0.04, 3.2, sx * 1.6, 0.85, F3 - 3.2, "#8a1f26");
-  for (const [x, z, w2, d] of L.vaultWalls) B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, "#6d7278");
-  B(acc, "solid", M2, L.vg, H3 - 2.9, L.vw, 0, 2.9 + (H3 - 2.9) / 2, L.vz, "#6d7278");
+  for (const sx of [-1, 1]) B(acc, "solid", M2, 0.04, 0.04, 3.2, sx * 1.6, 0.85, F3 - 3.2, Q.rug);
+  for (const [x, z, w2, d] of L.vaultWalls) B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, Q.stone);
+  B(acc, "solid", M2, L.vg, H3 - 2.9, L.vw, 0, 2.9 + (H3 - 2.9) / 2, L.vz, Q.stone);
   for (const sx of [-1, 1]) B(acc, "solid", M2, 0.3, 2.9, L.vw + 0.1, sx * (L.vg / 2 + 0.15), 1.45, L.vz, "#9ea3a8");
   B(acc, "solid", M2, L.vg + 0.6, 0.3, L.vw + 0.1, 0, 2.95, L.vz, "#9ea3a8");
   for (const sx of [-1, 1]) for (let x = 1.8; x < W3 / 2 - 1; x += 2.6) {
@@ -62821,6 +63101,7 @@ var World = class {
     bankBuilding(acc, M2, L, b);
     for (const [x, z, w2, d] of [...L.walls, L.counter, ...L.vaultWalls, ...L.extra || []]) rectCell(cx, cz, yaw, x, z, w2, d);
     for (const [x, z] of L.cols) rectCell(cx, cz, yaw, x, z, 0.7, 0.7);
+    for (const q of b === CASINO ? [] : bankPiers(L, b)) rectCell(cx, cz, yaw, ...q);
     const toW = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c];
     const [gx, gz, gw, gd] = L.vaultGap, poly = [[-gw / 2, -gd / 2], [gw / 2, -gd / 2], [gw / 2, gd / 2], [-gw / 2, gd / 2]].map(([a, q]) => toW(gx + a, gz + q)), bb = bbOf(poly), gate = { poly, ...bb, tile: t2.key, vault: p.key };
     this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, gate, t2);
@@ -84474,7 +84755,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24d";
+var GAME_VER = "2026.12.24e";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -92636,6 +92917,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     }
     if (mode === "world") {
       for (const c of police.targets()) out.push({ id: "", npc: "cop", ref: c, x: c.car.x, y: c.car.y || 0, z: c.car.z });
+      offTargets(out);
       for (const a of W2.traffic) out.push({ id: "", npc: "car", ref: a, x: a.car.x, y: a.car.y || 0, z: a.car.z });
       try {
         for (const p of pedestrians.people || []) out.push({ id: "", npc: "ped", ref: p, x: p.x, y: (p.y || 0) - 0.1, z: p.z, r: 1 });
@@ -92779,6 +93061,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       guardHit(t2.ref, dmg);
       return;
     }
+    if (t2 && t2.npc === "offc") {
+      offHit(t2.ref, dmg);
+      return;
+    }
     if (t2 && t2.npc === "teller") {
       tellerHit(t2.ref, dmg);
       return;
@@ -92915,6 +93201,7 @@ var police = (() => {
       roadOk: (s) => trafficRoad(s),
       ready: (x, z) => tileReadyAt(x, z),
       seen: camSees,
+      detail: (car) => carDetail(car, Math.hypot(car.x - camera.position.x, (car.y || 0) - camera.position.y, car.z - camera.position.z)),
       solid: (x, y, z) => {
         try {
           return !!world.collide(x, z, 0.15, y);
@@ -92924,20 +93211,30 @@ var police = (() => {
       },
       contact: (c, nx, nz, closing, cd) => {
         if (foot || ride?.riding || W2.wreck > 0) return;
-        player.x += nx * (3.4 - cd);
-        player.z += nz * (3.4 - cd);
-        const hit = player.bump(nx, nz, 0.3);
-        if (police.stars >= 2 && closing > 3) {
-          player.vx += nx * closing * 0.35;
-          player.vz += nz * closing * 0.35;
+        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz), n = police.stars, gap = 3.4 - cd, still = c.hold > 0 || c.empty;
+        /* one star: it's their car that gives way, and it never hurts yours */
+        const k = still ? 0 : n <= 1 ? 1 : n === 2 ? 0.7 : 0.4;
+        c.car.x -= nx * gap * k;
+        c.car.z -= nz * gap * k;
+        if (k && c.mode === "road") c.offX = (c.offX || 0) - nx * gap * k, c.offZ = (c.offZ || 0) - nz * gap * k;
+        player.x += nx * gap * (1 - k);
+        player.z += nz * gap * (1 - k);
+        if (n > 1 || mine > 2 || still) {
+          const hit = player.bump(nx, nz, 0.3);
+          if (n >= 2 && closing > 3) {
+            const q = n === 2 ? 0.1 : n === 3 ? 0.25 : 0.35;
+            player.vx += nx * closing * q;
+            player.vz += nz * closing * q;
+          }
+          if (hit > 3) {
+            Audio2.thud(hit / 8);
+            camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
+            if (vr.presenting) vr.pulse(Math.min(1, hit / 15), 120);
+          }
         }
-        if (hit > 3) {
-          Audio2.thud(hit / 8);
-          camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-          if (vr.presenting) vr.pulse(Math.min(1, hit / 15), 120);
-        }
-        crashDamage(Math.max(0, closing), [0.5, 0.25, 0.8, 1.05, 1.25, 1.4][police.stars] ?? 1);
-        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz);
+        /* what it does to your car: nothing at one star, next to nothing at two; your own ramming still counts */
+        const theirs = Math.max(0, closing - Math.max(0, mine)), dm = theirs * ([0, 0, 0, 0.35, 0.7, 1][n] ?? 0) + Math.max(0, mine - 5) * (n < 2 ? 0.15 : 0.35);
+        if (dm > 0) crashDamage(dm, 1);
         if (mine > 6 && (c.ramT || 0) < performance.now()) {
           c.ramT = performance.now() + 1200;
           police.crime("ramCop");
@@ -92978,6 +93275,7 @@ var police = (() => {
         Audio2.beep && Audio2.beep(false);
         camShake = 0.2;
         if (autoDrive) setAutoDrive(false, true);
+        copBooked();
       },
       evaded: (n) => {
         const b = 150 * n;
@@ -93718,6 +94016,8 @@ function lockName(t2) {
       return "GUNMAN";
     case "cop":
       return "POLICE";
+    case "offc":
+      return "OFFICER";
     case "ped":
       return "PERSON";
     case "deer":
@@ -93764,6 +94064,7 @@ function lockVel(t2) {
     case "teller":
     case "denp":
     case "guard":
+    case "offc":
       return new THREE76.Vector3();
     case "bird":
       return birds ? birds.velOf(r) : new THREE76.Vector3();
@@ -99023,7 +99324,7 @@ var owners = [];
 var driveAways = [];
 var puppets = /* @__PURE__ */ new Set();
 var PZ = ["stand", "panic", "angry", "down"];
-function ownerSprite(seed2) {
+function ownerSprite(seed2, mod) {
   try {
     let a = Math.abs(seed2 | 0) * 2654435761 >>> 0 || 1;
     const r = () => {
@@ -99032,7 +99333,9 @@ function ownerSprite(seed2) {
       t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
       return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
     };
-    const look = PPL.randomLook(r), d2 = buildDriver(look, { stand: true, fast: true, crowd: true });
+    const look = PPL.randomLook(r);
+    if (mod) mod(look);
+    const d2 = buildDriver(look, { stand: true, fast: true, crowd: true });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -102439,6 +102742,548 @@ function guardsStep(dt) {
 }
 function guardTargets(out) {
   for (const g of guards) if (g.st !== "down") out.push({ id: "", npc: "guard", ref: g, x: g.x, y: g.y + 0.2, z: g.z, r: 0.9 });
+}
+BS("62b officers on foot");
+/* patrol cars pull up, officers get out. They come to your door, pull you out and cuff you if you let them; run, fight or shoot and
+   they fight back. The same few people are used over and over instead of being built each time */
+var offs = [];
+var offPool = { pd: [], swat: [] };
+var OFF_CAP = [0, 2, 3, 4, 5, 6];
+var offPt = { x: 0, z: 0 };
+function offMake(kind, seed2) {
+  let o = offPool[kind].pop();
+  if (!o) {
+    const sw = kind === "swat";
+    const q = ownerSprite(seed2, (L) => {
+      L.wear = sw ? { top: "_cop_swat", outer: "_cop_vest", hat: "_cop_swatcap", shoes: "mm_s_combat" } : { top: "_cop_shirt", outer: "_cop_vest", hat: "_cop_cap", shoes: "mm_s_combat" };
+      L.pants = sw ? "#14161a" : "#141a2b";
+      L.top = sw ? "#17191d" : "#22356b";
+      L.hat = "none";
+      L.glasses = 0;
+      if (!/^(short|buzz|bald|bun|bob|pony)$/.test(L.hair)) L.hair = L.b === "f" ? "bun" : "short";
+    });
+    if (!q) return null;
+    const gun = WPN.handGunModel ? WPN.handGunModel(sw ? "uzi" : "pistol") : new THREE76.Group();
+    gun.scale.setScalar(q.sp.isPuppet ? 1 : 1.6);
+    scene.add(gun);
+    o = { sp: q.sp, T: q.T, gun, kind, id: gun.userData.id || (sw ? "uzi" : "pistol") };
+  } else scene.add(o.sp);
+  o.sp.material.rotation = 0;
+  o.sp.material.opacity = 1;
+  o.gun.visible = false;
+  if (o.sp.userData.pu) {
+    o.sp.userData.pu.first = true;
+    o.sp.userData.pu.sp = 0;
+    o.sp.userData.pu.gun = false;
+  } else o.sp.center.set(0.5, 0.04);
+  return o;
+}
+function offDrop(i) {
+  const o = offs[i];
+  offs.splice(i, 1);
+  offHome(o);
+  if (W2.cuff && W2.cuff.o === o) offCuffEnd();
+  scene.remove(o.sp);
+  o.gun.visible = false;
+  const P = offPool[o.kind];
+  if (P.length < 6) P.push({ sp: o.sp, T: o.T, gun: o.gun, kind: o.kind, id: o.id });
+  else {
+    o.sp.material.dispose();
+    scene.remove(o.gun);
+  }
+}
+/* back in the car (or never coming back to it) */
+function offHome(o) {
+  const c = o.home;
+  o.home = null;
+  if (c) c.hold = Math.max(0, (c.hold || 0) - 1);
+}
+function offCuffEnd() {
+  W2.cuff = null;
+  police.bustT = 0;
+  if (foot) foot.cuffK = 0;
+}
+/* a car's stopped by you: its officers get out */
+function offOut(c, cap) {
+  let live = 0;
+  for (const o of offs) if (o.st !== "down") live++;
+  const n = Math.min(c.crew ?? 2, cap - live);
+  if (n < 1) return;
+  const car = c.car, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+  for (let k = 0; k < n; k++) {
+    const o = offMake(c.tier >= 4 ? "swat" : "pd", car.x * 7 + car.z * 13 + k * 101 + offs.length * 977 | 0);
+    if (!o) continue;
+    const sd = k ? -1 : 1;
+    offs.push(Object.assign(o, { home: c, side: sd, x: car.x + fz * 1.3 * sd + fx * 0.2, z: car.z - fx * 1.3 * sd + fz * 0.2, y: car.y || 0, hp: o.kind === "swat" ? 75 : 42, st: "out", t: 0, cd: 0.7 + Math.random(), burst: 0, face: car.yaw, ph: Math.random() * 6, sx: Math.random() < 0.5 ? -1 : 1, los: true, losT: Math.random() * 0.3, stuck: 0, flinch: 0 }));
+    c.hold = (c.hold || 0) + 1;
+  }
+  c.dep = 0;
+  try {
+    Audio2.door && Audio2.door(true, 0.7);
+  } catch {
+  }
+}
+function offHit(o, dmg) {
+  if (o.st === "down") return;
+  o.hp -= dmg;
+  W2.hitMark = 0.18;
+  o.flinch = 0.3;
+  if (W2.cuff && W2.cuff.o === o) offCuffEnd();
+  police.crime("shotCop");
+  police.raise(2, 20);
+  if (o.hp > 0) return;
+  o.st = "down";
+  o.t = 0;
+  o.sp.material.map = o.T.panic;
+  o.sp.material.rotation = Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1);
+  o.sp.center.set(0.5, 0.5);
+  o.gun.visible = false;
+  const c = o.home;
+  offHome(o);
+  if (c) {
+    c.crew = Math.max(0, (c.crew ?? 2) - 1);
+    if (!c.crew) {
+      c.empty = true;
+      police.spawnT = Math.max(police.spawnT, 5);
+      c.leaveT = 0;
+    }
+  }
+  police.crime("killCop");
+  try {
+    Audio2.thud && Audio2.thud(0.3);
+    dropGunAt(o.id, o.x, o.z);
+  } catch {
+  }
+  hudMsg("👮 OFFICER DOWN", 1400);
+}
+function offTargets(out) {
+  for (const o of offs) if (o.st !== "down") out.push({ id: "", npc: "offc", ref: o, x: o.x, y: o.y + 0.2, z: o.z, r: 0.9 });
+}
+/* round a box (a car, a bank) instead of through it: the corner that gets there soonest */
+function offRound(ox, oz, tx2, tz, bx2, bz, yaw, hw, hl, m) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), L = (x, z) => [(x - bx2) * c - (z - bz) * s, (x - bx2) * s + (z - bz) * c], a = L(ox, oz), b = L(tx2, tz);
+  const cross = (p, q) => {
+    let t0 = 0, t1 = 1;
+    for (const [i, h] of [[0, hw], [1, hl]]) {
+      const d = q[i] - p[i];
+      if (Math.abs(d) < 1e-6) {
+        if (Math.abs(p[i]) >= h) return false;
+        continue;
+      }
+      let u = (-h - p[i]) / d, v = (h - p[i]) / d;
+      if (u > v) [u, v] = [v, u];
+      t0 = Math.max(t0, u);
+      t1 = Math.min(t1, v);
+      if (t0 >= t1) return false;
+    }
+    return true;
+  };
+  if (!cross(a, b)) return null;
+  let best = null, bd = 1e9;
+  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const q = [i * (hw + m), j * (hl + m)], d0 = Math.hypot(q[0] - a[0], q[1] - a[1]);
+    if (d0 < 0.25 || cross(a, q)) continue;
+    const d = d0 + Math.hypot(q[0] - b[0], q[1] - b[1]) + (cross(q, b) ? hw + hl : 0);
+    if (d < bd) bd = d, best = q;
+  }
+  return best ? [bx2 + best[0] * c + best[1] * s, bz - best[0] * s + best[1] * c] : null;
+}
+/* the way into (and through) a bank: front door, the gap at the end of the counter, the vault door */
+function offBank(ox, oz, tx2, tz) {
+  for (const p of W2.offBanks || []) {
+    const L = p.L, zone = ([x, z]) => Math.abs(x) > L.W / 2 || Math.abs(z) > L.F ? 0 : z > L.cz ? 1 : z > L.vz ? 2 : 3, a = bankL(p, ox, oz), b = bankL(p, tx2, tz), za = zone(a), zb = zone(b);
+    const gx = L.W / 2 - L.T - 0.8, G2 = [[0, L.F], [gx, L.cz], [0, L.vz]], w2 = (x, z) => {
+      const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      return [p.x + x * c + z * s, p.z - x * s + z * c];
+    };
+    if (Math.hypot(tx2 - ox, tz - oz) < 1.6 && za === zb) continue;
+    /* part way through a doorway: straight on through before turning */
+    const i = G2.findIndex((g2, k) => Math.abs(a[1] - g2[1]) < 0.95 && Math.abs(a[0] - g2[0]) < [1.3, 0.75, 1.3][k]);
+    if (i >= 0) return w2(G2[i][0], G2[i][1] + (zb > i ? -1.4 : 1.4));
+    if (za === zb) {
+      if (!za) {
+        const q = offRound(ox, oz, tx2, tz, p.x, p.z, p.yaw, L.W / 2 + 0.3, L.F + 0.3, 1);
+        if (q) return q;
+      }
+      continue;
+    }
+    const up = zb > za, g = G2[up ? za : za - 1], side = up ? 1 : -1, near = Math.abs(a[0] - g[0]) < 0.3;
+    if (za === 0) {
+      const e = w2(0, L.F + 2), q = offRound(ox, oz, e[0], e[1], p.x, p.z, p.yaw, L.W / 2 + 0.3, L.F + 0.3, 1);
+      if (q) return q;
+    }
+    return near ? w2(g[0], g[1] - side * 1.3) : w2(g[0], g[1] + side * 1.3);
+  }
+  return null;
+}
+function offGo(o, tx2, tz, sp2, dt) {
+  const bk = offBank(o.x, o.z, tx2, tz);
+  if (bk) tx2 = bk[0], tz = bk[1];
+  if (o.stuck < 4) {
+    const cars = o.cars || (o.cars = []);
+    for (let k = 0; k < cars.length; k++) {
+      const a = cars[k], q = offRound(o.x, o.z, tx2, tz, a.x, a.z, a.yaw, 1.3, 2.7, 0.35);
+      if (q) {
+        tx2 = q[0];
+        tz = q[1];
+      }
+    }
+  }
+  const dx = tx2 - o.x, dz = tz - o.z, l = Math.hypot(dx, dz);
+  if (l < 0.05) return;
+  const v = Math.min(sp2, l / Math.max(1e-3, dt)) * dt, ox = o.x, oz = o.z;
+  let x = o.x + dx / l * v, z = o.z + dz / l * v;
+  const col3 = world.collide(x, z, 0.3, o.y + 0.7);
+  if (col3) {
+    x += col3.nx * col3.depth;
+    z += col3.nz * col3.depth;
+    /* slide along the wall */
+    const k = o.sx * v * 0.8;
+    if (!world.collide(x - col3.nz * k, z + col3.nx * k, 0.28, o.y + 0.7)) {
+      x -= col3.nz * k;
+      z += col3.nx * k;
+    }
+  }
+  if (world.water.inside(x, z) && !world.water.inside(ox, oz)) {
+    x = ox;
+    z = oz;
+  }
+  if (o.stuck < 4) {
+    const q = carBlock(x, z, 0.3);
+    if (q) x = q[0], z = q[1];
+  }
+  o.x = x;
+  o.z = z;
+  const mv = Math.hypot(x - ox, z - oz);
+  if (mv < v * 0.25) {
+    o.stuck += dt;
+    if (o.stuck > 1.2 && !(o.flipT > 0)) o.sx = -o.sx, o.flipT = 1.5;
+  } else o.stuck = Math.max(0, o.stuck - dt * 0.5);
+  o.flipT = Math.max(0, (o.flipT || 0) - dt);
+  o.moving = mv > 0.2 * dt;
+}
+/* out of the driver's seat and onto the road */
+function offDrag(o) {
+  const S2 = seatInfo(), free = (x, z) => !world.collide(x, z, 0.35, (player.y || 0) + 0.7) && !world.inWater(x, z);
+  let q = null;
+  for (const [a, b] of [[S2.side * 2.1, S2.z - 0.4], [S2.side * 2.1, S2.z - 1.8], [-S2.side * 2.1, S2.z - 0.4], [0, -3.8]]) {
+    const w2 = cw(a, b);
+    if (free(w2[0], w2[1])) {
+      q = w2;
+      break;
+    }
+  }
+  if (!q) q = cw(S2.side * 1.9, S2.z - 0.4);
+  const m = player.mesh;
+  player.vx = player.vz = 0;
+  footStartAt(q[0], q[1], player.yaw + S2.side * Math.PI / 2);
+  foot.y = world.groundY(q[0], q[1], (player.y || 0) + 0.7);
+  foot.down = 1;
+  foot.kvx = Math.cos(player.yaw) * S2.side * 1.6;
+  foot.kvz = -Math.sin(player.yaw) * S2.side * 1.6;
+  foot.jy = 0.01;
+  foot.jv = 1.4;
+  camShake = Math.max(camShake, 0.25);
+  try {
+    Audio2.thud(0.4);
+    if (vr.presenting) vr.pulse(0.8, 160);
+  } catch {
+  }
+  setTimeout(() => {
+    try {
+      if (carDoor.pivot && carDoor.mesh === m && !(foot && foot.anim)) shutDoor();
+    } catch {
+    }
+  }, 2600);
+  W2.cuff = { o, ph: "cuff", k: 0, mv: 0 };
+  hudMsg("👮 PULLED OUT! · STAND STILL AND THEY'LL CUFF YOU · RUN, SWING OR SHOOT TO RESIST", 3400);
+}
+function offStun(o, t2) {
+  o.st = "stun";
+  o.t = 0;
+  o.stunT = t2;
+  o.sp.material.rotation = Math.PI / 2;
+  o.sp.center.set(0.5, 0.5);
+}
+function offStep(dt) {
+  const n = police.stars, on = mode === "world" && S.police && !W2.spawning;
+  police.footSee = false;
+  if (!on) {
+    while (offs.length) offDrop(offs.length - 1);
+    if (W2.cuff) offCuffEnd();
+    return;
+  }
+  if (!n && !offs.length) return;
+  const me = foot || player, now = performance.now(), sp2 = foot ? foot.sp || 0 : Math.abs(player.speed || 0), myY = foot ? foot.y : player.y || 0;
+  const can = !ride?.riding && !(W2.wreck > 0) && !(W2.downT > 0) && !police.air && !W2.flight && (foot ? !foot.tram && !foot.room && !foot.swim : !inBoat() && !player.fly && !W2.onWater && !W2.dive);
+  /* keeping still with nothing pointed at anyone: that's giving yourself up */
+  const shot = W2.footShotAt && now - W2.footShotAt < 2500, fight = foot ? !!(foot.mel || shot || footAiming()) : false;
+  W2.calmT = sp2 < (foot ? 0.7 : 1.8) && !fight ? (W2.calmT || 0) + dt : 0;
+  const hostile = n >= 4 || (n === 3 || police.hot > 0) && W2.calmT < 1.4;
+  /* doors open */
+  if (n && can && police.seen) {
+    let live = 0;
+    for (const o of offs) if (o.st !== "down") live++;
+    if (live < OFF_CAP[n] && (foot || sp2 < 2.5)) for (const c of police.cops) {
+      if (c.leave || c.air || c.empty || c.hold > 0 || Math.abs(c.speed) > 3 || c.crew === 0) continue;
+      if (Math.hypot(c.car.x - me.x, c.car.z - me.z) > (foot ? 26 : 15) || Math.abs((c.car.y || 0) - myY) > 6) {
+        c.dep = 0;
+        continue;
+      }
+      if ((c.dep = (c.dep || 0) + dt) > 0.45) {
+        offOut(c, OFF_CAP[n]);
+        if (!W2.offHint) {
+          W2.offHint = 1;
+          hudMsg(foot ? "👮 “DON'T MOVE!” · STAND STILL TO GIVE UP, OR RUN" : "👮 “OUT OF THE CAR!” · STAY PUT TO GIVE UP, OR DRIVE", 3e3);
+        }
+        break;
+      }
+    }
+  }
+  if (!offs.length) return;
+  if ((W2.offT = (W2.offT || 0) - dt) <= 0) {
+    W2.offT = 0.5;
+    W2.offBanks = world.pois.filter((p) => p.kind === "bank" && p.L && Math.abs(p.x - me.x) < 60 && Math.abs(p.z - me.z) < 60);
+    for (const o of offs) o.cars = [player, ...police.cops.filter((c) => c.hold > 0 || c.empty).map((c) => c.car)].filter((c) => Math.abs(c.x - o.x) < 26 && Math.abs(c.z - o.z) < 26);
+  }
+  const C2 = W2.cuff;
+  /* the one who does the arresting: whoever's nearest and on their feet */
+  let lead = C2 ? C2.o : null;
+  if (!lead && n && can && !hostile) {
+    let bd = 1e9;
+    for (const o of offs) if (o.st === "go") {
+      const d = Math.hypot(o.x - me.x, o.z - me.z) - (o === W2.offLead ? 2 : 0);
+      if (d < bd) bd = d, lead = o;
+    }
+  }
+  W2.offLead = lead;
+  for (let i = offs.length - 1; i >= 0; i--) {
+    const o = offs[i];
+    o.t += dt;
+    const dx = me.x - o.x, dz = me.z - o.z, dist = Math.hypot(dx, dz);
+    o.moving = false;
+    if (dist > 220 || o.st === "down" && o.t > 16) {
+      offDrop(i);
+      continue;
+    }
+    o.y = world.groundY(o.x, o.z, o.y + 0.9);
+    if (!Number.isFinite(o.y)) o.y = world.heightAt(o.x, o.z);
+    if (o.st === "down" || o.st === "stun") {
+      o.sp.position.set(o.x, o.y + (o.sp.isPuppet ? 0.12 : 0.3), o.z);
+      o.gun.visible = false;
+      if (o.st === "stun" && o.t > o.stunT) {
+        o.st = "go";
+        o.t = 0;
+        o.sp.material.rotation = 0;
+        if (!o.sp.isPuppet) o.sp.center.set(0.5, 0.04);
+      }
+      continue;
+    }
+    if (!foot && dist < 2.1 && sp2 > 5.5) {
+      const w2 = toCar(o.x, o.z);
+      if (Math.abs(w2[0]) < 1.25) {
+        offHit(o, 999);
+        camShake = Math.max(camShake, 0.2);
+        continue;
+      }
+    }
+    if ((o.losT -= dt) <= 0) {
+      o.losT = 0.4;
+      _offL.car.x = o.x;
+      _offL.car.y = o.y + 0.4;
+      _offL.car.z = o.z;
+      _offP.x = me.x;
+      _offP.y = myY + 0.3;
+      _offP.z = me.z;
+      o.los = dist < 90 && police.los(_offL, _offP);
+    }
+    if (o.los && n && dist < 70) police.footSee = true;
+    const c = o.home, gone = !n || !can || (foot ? dist > 60 : dist > 34 || sp2 > 7 && dist > 12);
+    if (o.st === "out" && o.t > 0.45) {
+      o.st = "go";
+      o.t = 0;
+    }
+    if (o.st === "go" && gone) o.st = "back", o.t = 0;
+    else if (o.st === "back" && !gone && (foot ? dist < 45 : dist < 14 && sp2 < 3)) o.st = "go", o.t = 0;
+    let aim = false, grab = false;
+    if (o.st === "back") {
+      if (c && !c.empty && c.car.mesh.parent) {
+        const k = c.car, tx2 = k.x + Math.cos(k.yaw) * 1.5 * o.side, tz = k.z - Math.sin(k.yaw) * 1.5 * o.side, d = Math.hypot(tx2 - o.x, tz - o.z);
+        offGo(o, tx2, tz, 5.4, dt);
+        if (d < 0.6 || o.t > 9 || o.t > 3 && !camSees(o.x, o.y + 1, o.z)) {
+          offDrop(i);
+          try {
+            Audio2.door && Audio2.door(false, 0.6);
+          } catch {
+          }
+          continue;
+        }
+      } else {
+        offGo(o, o.x - dx, o.z - dz, 1.6, dt);
+        if (o.t > 12 || o.t > 3 && !camSees(o.x, o.y + 1, o.z)) {
+          offDrop(i);
+          continue;
+        }
+      }
+    } else if (o.st === "go") {
+      if (hostile) {
+        aim = true;
+        const far = o.kind === "swat" ? 16 : 20, want = !o.los || dist > far ? 1 : dist < 5 ? -0.7 : 0, s = Math.sin(o.t * 0.7 + o.ph) * 0.9 * o.sx;
+        if (want > 0) offGo(o, me.x, me.z, 4.6, dt);
+        else offGo(o, o.x + (dx / (dist || 1) * want * 2.2 + dz / (dist || 1) * s), o.z + (dz / (dist || 1) * want * 2.2 - dx / (dist || 1) * s), 2.2, dt);
+        if (o.los && dist < 60 && can && !(o.flinch > 0) && (o.cd -= dt) <= 0) {
+          o.face = Math.atan2(dx, dz);
+          if (o.burst <= 0) o.burst = o.kind === "swat" ? 3 : 1 + (Math.random() < 0.5 ? 1 : 0);
+          guardFire(o, dist);
+          o.burst--;
+          o.cd = o.burst > 0 ? o.kind === "swat" ? 0.11 : 0.4 : 1.2 + Math.random() * 1.7;
+        }
+      } else if (o === lead) {
+        grab = offArrest(o, dt, dist, sp2, fight, n);
+      } else {
+        /* the partner covers them from a few steps off */
+        const a = Math.atan2(-dx, -dz), tx2 = me.x + Math.sin(a) * 4.4, tz = me.z + Math.cos(a) * 4.4;
+        if (dist > 5.4 || !o.los) offGo(o, dist > 5.4 ? tx2 : me.x, dist > 5.4 ? tz : me.z, 5.2, dt);
+        else if (dist < 2.6) offGo(o, tx2, tz, 2.2, dt);
+        aim = n >= 2;
+      }
+    }
+    o.flinch = Math.max(0, o.flinch - dt);
+    o.sp.position.set(o.x, o.y, o.z);
+    const face = o.st === "go" && (!o.moving || hostile);
+    if (face) o.face = Math.atan2(dx, dz);
+    const pu = o.sp.userData.pu;
+    if (pu) {
+      pu.face = face ? o.face : null;
+      pu.gun = aim;
+    }
+    o.sp.material.map = o.flinch > 0 ? o.T.panic : aim || grab ? o.T.angry : o.T.stand;
+    o.gun.visible = aim;
+    if (aim) {
+      if (o.sp.userData.hand) o.sp.userData.hand(o.gun.position);
+      else o.gun.position.set(o.x + Math.sin(o.face) * 0.42, o.y + 1.25, o.z + Math.cos(o.face) * 0.42);
+      o.gun.lookAt(guardAim());
+    }
+  }
+}
+var _offL = { car: { x: 0, y: 0, z: 0 } };
+var _offP = { x: 0, y: 0, z: 0 };
+/* one officer's arrest: to your door, open it, out you come, hands behind your back */
+function offArrest(o, dt, dist, sp2, fight, n) {
+  let C2 = W2.cuff;
+  if (!foot) {
+    const S2 = seatInfo(), door = cw(S2.side * (S2.bike ? 1 : 1.75), S2.z - (S2.bike ? 0 : 0.35)), d = Math.hypot(door[0] - o.x, door[1] - o.z);
+    if (C2 && C2.ph === "door") {
+      if (sp2 > 3) {
+        offCuffEnd();
+        offStun(o, 1.8);
+        try {
+          if (carDoor.pivot) shutDoor();
+        } catch {
+        }
+        police.raise(2, 8);
+        hudMsg("YOU DROVE OFF WITH AN OFFICER ON YOUR DOOR!", 2e3);
+        return false;
+      }
+      C2.k += dt / (S2.bike ? 0.7 : 1.5);
+      police.bustT = 0;
+      if (C2.k >= 1) offDrag(o);
+      o.face = Math.atan2(player.x - o.x, player.z - o.z);
+      return true;
+    }
+    if (d > 0.55 && !(d < 1.3 && o.stuck > 1)) {
+      offGo(o, door[0], door[1], 5.2, dt);
+      return false;
+    }
+    if (sp2 < 2) {
+      W2.cuff = C2 = { o, ph: "door", k: 0, mv: 0 };
+      try {
+        if (makeDoor()) carDoor.want = 1.1;
+        if (!S2.bike) doorSound(true);
+      } catch {
+      }
+      hudMsg("👮 THEY'VE GOT YOUR DOOR · STAY PUT OR FLOOR IT", 1800);
+    }
+    return true;
+  }
+  if (foot.anim) {
+    if (dist > 2) offGo(o, foot.x, foot.z, 4, dt);
+    return false;
+  }
+  if (C2 && C2.ph === "door") offCuffEnd(), C2 = null;
+  if (dist > 1.15) offGo(o, foot.x, foot.z, 5.4, dt);
+  if (dist > 1.7) {
+    if (C2 && !(foot.down > 0) && (C2.k > 0 ? dist > 2.4 : dist > 7)) {
+      if (C2.k > 0) offFree(o, n);
+      else offCuffEnd();
+    }
+    return dist < 2.4;
+  }
+  if (foot.down > 0) return true;
+  if (!C2) {
+    if (fight || W2.calmT < 0.35) return true;
+    C2 = W2.cuff = { o, ph: "cuff", k: 0, mv: 0 };
+    hudMsg("👮 “HANDS BEHIND YOUR BACK!” · STAND STILL TO GIVE UP · RUN, SWING OR SHOOT TO RESIST", 3e3);
+  }
+  C2.mv = fight ? 1 : sp2 > 1 ? C2.mv + dt : Math.max(0, C2.mv - dt);
+  if (C2.mv > 0.3) {
+    offFree(o, n);
+    return false;
+  }
+  C2.k = Math.min(1, C2.k + dt / 3);
+  foot.cuffK = Math.max(0.01, C2.k);
+  police.bustT = C2.k * 3;
+  if (C2.k >= 1) {
+    offCuffEnd();
+    police.bust();
+  }
+  return true;
+}
+function offFree(o, n) {
+  offCuffEnd();
+  offStun(o, 1.5);
+  police.raise(2, 8);
+  camShake = Math.max(camShake, 0.15);
+  try {
+    Audio2.thud(0.3);
+  } catch {
+  }
+  hudMsg("YOU BROKE FREE! RUN!", 1800);
+}
+/* booked and let go: at the nearest police station if there's one about, else right where you were */
+function copBooked() {
+  if (!foot) return;
+  let best = null, bd = 900;
+  for (const p of world.police || []) {
+    const d = Math.hypot(p.x - foot.x, p.z - foot.z);
+    if (d < bd && tileReadyAt(p.x, p.z) && !world.collide(p.x, p.z, 0.4)) bd = d, best = p;
+  }
+  fadeSwap(() => {
+    if (!foot || foot.anim) return;
+    foot.down = 0;
+    foot.cuffK = 0;
+    foot.kvx = foot.kvz = 0;
+    if (!best) return;
+    foot.x = best.x;
+    foot.z = best.z;
+    foot.y = world.groundY(best.x, best.z, (best.y || 0) + 1);
+    foot.jy = foot.jv = 0;
+    foot.sp = 0;
+    W2.snapCam = true;
+    setTimeout(() => hudMsg(`🚓 RELEASED · ${best.name && best.name.length < 28 ? best.name.toUpperCase() : "THE POLICE STATION"} · YOUR CAR'S WHERE YOU LEFT IT`, 3400), 2700);
+  });
+}
+/* hands up, then behind your back */
+function cuffPose(d) {
+  const k = foot.cuffK, a = _ease(Math.min(1, k / 0.12)), b = _ease(Math.max(0, Math.min(1, (k - 0.4) / 0.25)));
+  _wa2.tuck = 0;
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    _wa2[i].lerp(_fk2.set(s * 0.27, 0.1, 0.1), a);
+    _wa2[i].lerp(_fk2.set(s * 0.07, -0.62, -0.17), b);
+  }
+  d.setArms(_wa2);
+  holdGun(d, null, _wa2[0]);
 }
 BS("62 what people drop");
 var drops = [];
@@ -106207,6 +107052,7 @@ function footBody(dt) {
     d.setArms(_wa2);
     holdGun(d, null, _wa2[0]);
   }
+  if (foot.cuffK > 0) cuffPose(d);
   if (foot.anim && foot.anim.arm > 0) {
     const A = foot.anim, i = A.armT[0] < 0 ? 0 : 1;
     _wa2[i].lerp(_fk2.set(A.armT[0], A.armT[1], A.armT[2]), A.arm);
@@ -115300,9 +116146,26 @@ function drawMini() {
       c.restore();
     }
     {
-      const blink = (performance.now() / 250 | 0) % 2;
+      const blink = (performance.now() / 250 | 0) % 2, AR = police.area;
+      if (AR) {
+        const [a, b] = P(AR.x, AR.z);
+        c.beginPath();
+        c.arc(a, b, AR.r * s, 0, 7);
+        c.fillStyle = police.searching ? blink ? "rgba(255,50,50,.2)" : "rgba(50,110,255,.2)" : "rgba(60,110,255,.1)";
+        c.fill();
+        c.strokeStyle = police.searching ? blink ? "rgba(255,80,80,.9)" : "rgba(90,150,255,.9)" : "rgba(110,160,255,.5)";
+        c.lineWidth = 2;
+        c.stroke();
+      }
+      for (const o of offs) if (o.st !== "down") {
+        const [a, b] = P(o.x, o.z);
+        c.fillStyle = "#8fbaff";
+        c.beginPath();
+        c.arc(a, b, 2.4, 0, 7);
+        c.fill();
+      }
       for (const cp of police.cops) {
-        if (cp.leave) continue;
+        if (cp.leave || cp.empty) continue;
         let [a, b] = P(cp.car.x, cp.car.z);
         const dd = Math.hypot(a - w2 / 2, b - h / 2), lim = w2 / 2 - 15;
         if (dd > lim) {
@@ -123379,7 +124242,10 @@ function frame(now) {
     try {
       PF.m("world/tiles");
       if (paused || W2.spawning || W2.sink) Audio2.siren && Audio2.siren(0);
-      else police.update(dt, !!S.police && !ride?.riding && !garage?.busy);
+      else {
+        police.update(dt, !!S.police && !ride?.riding && !garage?.busy);
+        if (dt > 0) offStep(dt);
+      }
     } catch (e) {
       if (!W2.polFail) {
         W2.polFail = true;
