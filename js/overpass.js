@@ -7225,6 +7225,18 @@ function clothMat(c) {
       x.fillRect(i, 0, 3, N);
       x.fillRect(0, i, N, 3);
     }
+  } else if (pat === "emo") {
+    x.fillStyle = c.ink || "#ffffff";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = "44px 'Segoe UI Emoji','Noto Color Emoji',Arial,sans-serif";
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      x.save();
+      x.translate(i * 64 + 32 + (j & 1 ? 14 : -14), j * 64 + 32);
+      x.rotate((i * 5 + j * 3) % 4 * 0.22 - 0.33);
+      x.fillText(c.emo, 0, 0);
+      x.restore();
+    }
   } else if (pat === "jersey") {
     x.fillStyle = c2;
     x.fillRect(0, 196, N, 14);
@@ -8575,6 +8587,93 @@ function gaitArms(out, ph, sp, cr = 0, amp = 1) {
   out.tuck = K.r * K.w;
   return out;
 }
+/* ---------- what's underneath, and what you swim in. It's close-fitting, so on the body it's drawn straight onto the skin (cut: how much the top half
+   covers) and on the legs it's a sleeve of cloth as long as it needs to be (leg: how far to the knee; loose: hangs clear) ---------- */
+var UNDER_DEF = { m: { id: "_u_m", slot: "under", type: "under", col: "#2b3140", band: "#4a5266", cut: "", leg: 0.42, name: "Plain boxer briefs" }, f: { id: "_u_f", slot: "under", type: "under", col: "#2f3a4a", band: "#4a5266", cut: "cami", leg: 0.3, name: "Plain set" } };
+var underOf = (L) => {
+  const c = CLOTH_BY[(L.wear || {}).under], d = UNDER_DEF[L.b === "f" ? "f" : "m"];
+  return c && c.slot === "under" ? c : d;
+};
+function underCovers(cut, y, az, x) {
+  const f = Math.cos(az), s = Math.sin(az), side = Math.abs(s);
+  if (cut === "full") return y < 0.004;
+  const strap = (a, b) => y > -0.12 && x > a && x < b;
+  if (cut === "cami") return y < (f > 0 ? -0.082 - 0.02 * f : -0.1) + 0.022 * side || strap(0.052, 0.066);
+  if (cut === "suit") return y < (f > 0 ? -0.09 - 0.018 * f : -0.2 + 0.1 * side) || strap(0.05, 0.07);
+  if (cut === "bra") return y < (f > 0 ? -0.078 - 0.014 * f : -0.095) + 0.018 * side && y > -0.232 || strap(0.05, 0.07);
+  if (cut === "band") return y < -0.088 + 0.012 * side && y > -0.226 || strap(0.054, 0.063);
+  return false;
+}
+function underPaint(x, U3, w2, h) {
+  /* the cloth itself, tiled from the same patterns the shirts use */
+  const src = clothMat({ ...U3, type: "tee" }).map.image, p = x.createPattern(src, "repeat");
+  p.setTransform && p.setTransform(new DOMMatrix().scale(U3.big ? 0.75 : 0.45));
+  x.fillStyle = p;
+  x.fillRect(0, 0, w2, h);
+}
+function underTorso(U3, skinC, BD) {
+  const k = ["uT", U3.id, skinC, BD.key].join("|");
+  let m = mats5.get(k);
+  if (m) return m;
+  const W3 = 256, H3 = 256, mk = () => {
+    const c = document.createElement("canvas");
+    c.width = W3;
+    c.height = H3;
+    return [c, c.getContext("2d", { willReadFrequently: true })];
+  }, [c, x] = mk(), [c2, x2] = mk(), T3 = TORSO_V;
+  x.fillStyle = skinC;
+  x.fillRect(0, 0, W3, H3);
+  underPaint(x2, U3, W3, H3);
+  const A = x.getImageData(0, 0, W3, H3), B2 = x2.getImageData(0, 0, W3, H3), tr = new THREE12.Color(U3.band || U3.col), tc = [tr.r, tr.g, tr.b].map((v) => Math.round(255 * (v <= 31308e-7 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+  for (let j = 0; j < H3; j++) {
+    const v = (j + 0.5) / H3 * 9, r = Math.min(8, Math.floor(v)), y = T3[r] + (T3[r + 1] - T3[r]) * (v - r), hw = torsoAt(BD, Math.max(-0.445, Math.min(0, y)))[0];
+    for (let i = 0; i < W3; i++) {
+      const az = (i + 0.5) / W3 * Math.PI * 2, X = Math.abs(Math.sin(az)) ** 0.88 * hw;
+      let n = 0;
+      for (const [oy, ox] of [[-15e-4, 0], [15e-4, 0], [0, -0.012], [0, 0.012]]) n += underCovers(U3.cut, y + oy, az + ox, X) ? 0.25 : 0;
+      if (!n) continue;
+      /* a stitched edge */
+      const edge = !(underCovers(U3.cut, y + 7e-3, az, X) && underCovers(U3.cut, y - 7e-3, az, X)) && y > -0.4, q = (j * W3 + i) * 4;
+      for (let e = 0; e < 3; e++) A.data[q + e] += ((edge ? tc[e] : B2.data[q + e]) - A.data[q + e]) * n;
+    }
+  }
+  x.putImageData(A, 0, 0);
+  const t2 = new THREE12.CanvasTexture(c);
+  t2.colorSpace = THREE12.SRGBColorSpace;
+  t2.anisotropy = 4;
+  t2.wrapS = THREE12.RepeatWrapping;
+  mats5.set(k, m = new THREE12.MeshStandardMaterial({ map: t2, roughness: 0.68 }));
+  return m;
+}
+/* the leg of a pair of shorts: the thigh's own shape a touch bigger, cut off where it ends */
+function underLeg(U3, mus, fat) {
+  const n = Math.round(U3.leg * 100) / 100, k = ["uleg", n, U3.loose ? 1 : 0, Math.round(mus * 4), Math.round(fat * 2)].join("|");
+  return shapeOf(k, () => {
+    const R5 = LIMB2[U3.loose ? "thighC" : "thigh"](Math.round(mus * 4) / 4, Math.round(fat * 2) / 2), at = (t2) => {
+      let i = 0;
+      while (i < R5.length - 2 && t2 > R5[i + 1][0]) i++;
+      const f = Math.max(0, Math.min(1, (t2 - R5[i][0]) / (R5[i + 1][0] - R5[i][0])));
+      return [1, 2, 3].map((q) => R5[i][q] + (R5[i + 1][q] - R5[i][q]) * f);
+    }, N3 = 9;
+    return gridSkin(16, N3 + 1, (i, j) => {
+      const last = j === N3 + 1, cp = 0.195, t2 = j < 5 ? -cp * [1, 0.94, 0.74, 0.42, 0][j] : n * Math.min(1, (j - 4) / (N3 - 4)), cap = t2 < 0 ? Math.sqrt(Math.max(0, 1 - (t2 / cp) ** 2)) : 1, a = i / 16 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [w2, f, b] = at(Math.max(0, t2)), g = last ? 0.99 : U3.loose ? 1.06 + 0.13 * Math.max(0, t2) / n + 0.02 * Math.sin(a * 5 + t2 * 9) : 1.045;
+      return [s * w2 * g * cap, t2 - 0.5, c * (c > 0 ? f : b) * g * cap];
+    }, { flip: true, uv: (u, v) => [u * 0.9, 1 - v * Math.max(0.25, n)] });
+  });
+}
+function underMat(U3) {
+  const k = "uM|" + U3.id;
+  let m = mats5.get(k);
+  if (m) return m;
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  underPaint(c.getContext("2d"), U3, 256, 256);
+  const t2 = new THREE12.CanvasTexture(c);
+  t2.colorSpace = THREE12.SRGBColorSpace;
+  t2.wrapS = t2.wrapT = THREE12.RepeatWrapping;
+  mats5.set(k, m = new THREE12.MeshStandardMaterial({ map: t2, roughness: U3.sheen ? 0.35 : 0.8, side: THREE12.DoubleSide }));
+  return m;
+}
 function buildDriver(look, opts = {}) {
   const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
   const WR = {};
@@ -8584,7 +8683,13 @@ function buildDriver(look, opts = {}) {
     WR.top = { id: "_under", type: "tank", col: "#2f3a4a" };
     WR.bottom = { id: "_under", type: "shorts", col: "#2b3140" };
   }
-  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = opts.undress ? F3 ? mat3("#2f3a4a", { roughness: 0.8 }) : skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
+  /* ...or whatever underwear or swimwear they've picked. A woman always has a top half to hers */
+  let UW9 = null;
+  if (opts.undress) {
+    UW9 = underOf(L);
+    if (F3 && !UW9.cut) UW9 = { ...UW9, id: UW9.id + "_b", cut: "bra" };
+  }
+  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
   const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : outerM;
@@ -8901,7 +9006,7 @@ function buildDriver(look, opts = {}) {
     return [s * r * (1 + 0.12 * fl), 0.075 - t2 * 0.155, c * r * (0.98 - 0.1 * fl) - 8e-3 * t2 + (c > 0 ? 25e-4 * bump1(Math.abs(s), 0.35, 0.14) * step1(0.2, 0.7, t2) : 0), 1 - 0.18 * step1(0.35, 0, t2) * Math.max(0, c)];
   }, { colour: true })), vMat(skinC, { roughness: 0.62 }), 0, -0.12, -0.045);
   const topParts = [], pantParts = [];
-  const torso = add2(torsoSkin(BD), top, 0, -0.2, -0.06);
+  const torso = add2(torsoSkin(BD), UW9 && UW9.cut ? underTorso(UW9, skinC, BD) : top, 0, -0.2, -0.06);
   topParts.push(torso);
   /* every piece that shapes the shirt; a jacket gets a slightly bigger copy of each, so nothing of the shirt pokes through */
   const shellSrc = [torso];
@@ -8931,11 +9036,12 @@ function buildDriver(look, opts = {}) {
   collar2.scale.z = 1.3;
   if (top === skin) collar2.visible = false, collar2.userData.off = 1;
   topParts.push(collar2);
-  const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3("#2a1d14", { roughness: 0.5 }), 0, hemY - 0.03, -0.06);
+  const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3(UW9 ? UW9.band || UW9.col : "#2a1d14", { roughness: UW9 ? 0.85 : 0.5 }), 0, hemY - 0.03, -0.06);
   belt.rotation.x = Math.PI / 2;
   ringAt(belt, hemY, 0.925, 0.925);
   belt.scale.z = 1.7;
   pantParts.push(belt);
+  if (UW9 && /suit|full/.test(UW9.cut)) belt.visible = false, belt.userData.off = 1;
   if (!opts.undress) {
   const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.03, belt.position.z + belt.scale.y * 0.15 + 9e-3);
   buckle.rotation.x = torso.rotation.x;
@@ -9397,12 +9503,13 @@ function buildDriver(look, opts = {}) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const bt = WR.bottom && WR.bottom.type, bareL = skirt || opts.undress, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt ? skin : pants, 0, 0, 0);
+    const bt = WR.bottom && WR.bottom.type, bareL = skirt || opts.undress, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt || UW9 ? skin : pants, 0, 0, 0);
     limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
+    if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (maxi) th.visible = false;
     const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbA(sh, knee, ankle, 0.064 * legR);
-    const ft = opts.barefoot ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
+    const ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -9628,7 +9735,7 @@ function buildDriver(look, opts = {}) {
           pantParts.push(q);
         }
       }
-      if (bt === "shorts") pantParts.push(band(th, pants, 0.9, 0.78));
+      if (bt === "shorts" && !UW9) pantParts.push(band(th, pants, 0.9, 0.78));
       else if (bt === "tights") {
       } else if (!skirt) {
       }
@@ -9651,7 +9758,7 @@ function buildDriver(look, opts = {}) {
     }
     if (cm) cm.visible = !!custom.mask.on;
     for (const o of topParts) o.visible = !H3.top && !o.userData.off;
-    for (const o of pantParts) o.visible = !H3.pants;
+    for (const o of pantParts) o.visible = !H3.pants && !o.userData.off;
     for (let i = 0; i < 2; i++) {
       const sg = legs[i * 3 + 2] && legs[i * 3 + 2].userData.shoe;
       if (sg) sg.visible = !H3.shoes;
@@ -10064,6 +10171,31 @@ var init_avatar = __esm({
       { id: "mm_straw", store: "mm", slot: "hat", type: "straw", col: "#e3c27a", col2: "#d9422b", name: "Straw sun hat", price: 11 },
       { id: "mm_santa", store: "mm", slot: "hat", type: "santa", col: "#c4202b", name: "Santa hat", price: 6 },
       { id: "mm_heart", store: "mm", slot: "eyes", type: "heart", col: "#ff3b6b", col2: "#7a1030", name: "Heart sunglasses", price: 8 },
+      /* underwear, and things to swim in */
+      { id: "kc_u_black", store: "kcl", slot: "under", type: "under", col: "#17181b", band: "#e9e9ec", cut: "", leg: 0.42, name: "Black boxer briefs", price: 14 },
+      { id: "kc_u_grey", store: "kcl", slot: "under", type: "under", col: "#8c9198", band: "#1d2026", cut: "", leg: 0.42, name: "Gray boxer briefs", price: 14 },
+      { id: "kc_u_plaid", store: "kcl", slot: "under", type: "under", col: "#a3282f", pat: "plaid", band: "#f1ece0", cut: "", leg: 0.52, loose: 1, name: "Plaid boxers", price: 16 },
+      { id: "kc_u_satin", store: "kcl", slot: "under", type: "under", col: "#6a1230", pat: "emo", emo: "♥", ink: "#ff7a9c", band: "#3a0a1a", cut: "", leg: 0.5, loose: 1, sheen: 1, name: "Satin heart boxers", price: 28 },
+      { id: "kc_u_sport", store: "kcl", slot: "under", type: "under", col: "#1b1d22", band: "#ff4f8a", cut: "bra", leg: 0.3, name: "Sports bra and shorts, black", price: 30 },
+      { id: "kc_u_sportb", store: "kcl", slot: "under", type: "under", col: "#1f6fd6", band: "#e9f1ff", cut: "bra", leg: 0.3, name: "Sports bra and shorts, blue", price: 30 },
+      { id: "kc_u_cami", store: "kcl", slot: "under", type: "under", col: "#c9b3e6", band: "#efe6fa", cut: "cami", leg: 0.22, name: "Lilac camisole set", price: 34 },
+      { id: "kc_u_camif", store: "kcl", slot: "under", type: "under", col: "#f0a9b8", pat: "floral", band: "#fff4f6", cut: "cami", leg: 0.22, name: "Floral camisole set", price: 34 },
+      { id: "mm_u_navy", store: "mm", slot: "under", type: "under", col: "#22325c", band: "#d7dcea", cut: "", leg: 0.42, name: "Navy boxer briefs", price: 6 },
+      { id: "mm_u_duck", store: "mm", slot: "under", type: "under", col: "#7cc6ee", pat: "emo", emo: "🦆", band: "#ffffff", cut: "", leg: 0.52, loose: 1, name: "Duck boxers", price: 9 },
+      { id: "mm_u_pizza", store: "mm", slot: "under", type: "under", col: "#1d1d22", pat: "emo", emo: "🍕", band: "#e0322a", cut: "", leg: 0.52, loose: 1, name: "Pizza boxers", price: 9 },
+      { id: "mm_u_nana", store: "mm", slot: "under", type: "under", col: "#2fa88f", pat: "emo", emo: "🍌", band: "#ffe14a", cut: "", leg: 0.42, name: "Banana boxer briefs", price: 8 },
+      { id: "mm_u_xmas", store: "mm", slot: "under", type: "under", col: "#b3202c", pat: "emo", emo: "🎄", band: "#ffffff", cut: "", leg: 0.52, loose: 1, name: "Christmas boxers", price: 10 },
+      { id: "mm_u_basic", store: "mm", slot: "under", type: "under", col: "#f1efe9", band: "#cfcac0", cut: "bra", leg: 0.22, name: "White everyday set", price: 12 },
+      { id: "mm_w_board", store: "mm", slot: "under", type: "under", swim: 1, col: "#176a9c", pat: "hawaii", band: "#ffffff", big: 1, cut: "", leg: 0.86, loose: 1, name: "Hibiscus board shorts", price: 18 },
+      { id: "mm_w_wave", store: "mm", slot: "under", type: "under", swim: 1, col: "#0f2a44", pat: "stripes", col2: "#28c4c9", band: "#28c4c9", cut: "", leg: 0.8, loose: 1, name: "Striped board shorts", price: 18 },
+      { id: "mm_w_short", store: "mm", slot: "under", type: "under", swim: 1, col: "#ff7a3d", band: "#fff2dc", cut: "", leg: 0.4, loose: 1, name: "Orange swim shorts", price: 14 },
+      { id: "kc_w_race", store: "kcl", slot: "under", type: "under", swim: 1, col: "#111318", band: "#d7262b", cut: "", leg: 0.62, name: "Racing jammers", price: 32 },
+      { id: "kc_w_one", store: "kcl", slot: "under", type: "under", swim: 1, col: "#16264d", band: "#f2f4fa", cut: "suit", leg: 0.15, name: "Navy one-piece", price: 38 },
+      { id: "mm_w_onef", store: "mm", slot: "under", type: "under", swim: 1, col: "#1f8f86", pat: "floral", band: "#ffe9a8", big: 1, cut: "suit", leg: 0.15, name: "Tropical one-piece", price: 22 },
+      { id: "mm_w_tank", store: "mm", slot: "under", type: "under", swim: 1, col: "#d8447e", band: "#ffd2e2", cut: "cami", leg: 0.24, name: "Pink tankini", price: 20 },
+      { id: "mm_w_two", store: "mm", slot: "under", type: "under", swim: 1, col: "#ff6b4a", band: "#ffe0b8", cut: "band", leg: 0.16, name: "Coral two-piece", price: 18 },
+      { id: "mm_w_1920", store: "mm", slot: "under", type: "under", swim: 1, col: "#f3efe6", pat: "stripes", col2: "#1c2b52", band: "#1c2b52", cut: "cami", leg: 0.62, name: "1920s striped swimsuit", price: 24 },
+      { id: "mm_w_shorty", store: "mm", slot: "under", type: "under", swim: 1, col: "#16181c", pat: "wetsuit", col2: "#1f9ed1", band: "#1f9ed1", big: 1, cut: "full", leg: 0.7, name: "Shorty wetsuit", price: 55 },
       { id: "mm_goggles", store: "mm", slot: "eyes", type: "goggles", col: "#17181b", col2: "#ff8a2a", name: "Ski goggles", price: 22 },
       { id: "mm_lei", store: "mm", slot: "acc", type: "lei", col: "#ff5f8a", name: "Flower lei", price: 5 },
       { id: "mm_fanny", store: "mm", slot: "acc", type: "fanny", col: "#2fc4b2", pat: "tiedye", name: "Bum bag", price: 12 },
@@ -10102,7 +10234,7 @@ var init_avatar = __esm({
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     /* police uniforms: not for sale */
     Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" } });
-    WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"]];
+    WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"], ["under", "Underwear & swimwear"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]], ["mask", "Mask", 0.24, [0, -5e-3, 0.075]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl", "png"];
     MAX_PART_BYTES = 6 * 1024 * 1024;
@@ -16015,58 +16147,26 @@ void main() {
         this.spots = [];
         this.brake = 0;
       }
+      /* one wide beam instead of two: every extra lamp is paid for by everything it could shine on */
       attach(car, count) {
         if (this.group && this.group.parent) this.group.parent.remove(this.group);
-        const S2 = lampShared(), L = lampLayout(car);
+        const L = lampLayout(car), sp2 = this.spots[0] || new THREE59.SpotLight("#fff1d6", 0, 78, 0.66, 0.75, 1.25), tg = sp2.target;
         this.group = new THREE59.Group();
-        this.spots = [];
         this.count = count;
-        const xs = count === 1 ? [0] : L.xs;
-        for (const x of xs) {
-          const sp2 = new THREE59.SpotLight("#fff3d6", 0, 85, count === 1 ? 0.62 : 0.5, 0.65, 1.3);
-          sp2.position.set(x, L.y, L.zf);
-          const tg = new THREE59.Object3D();
-          tg.position.set(x * 0.5, L.y - 0.7, L.zf + 20);
-          this.group.add(sp2, tg);
-          sp2.target = tg;
-          this.spots.push(sp2);
-        }
-        this.beams = [];
-        for (const x of L.xs) {
-          const b = new THREE59.Mesh(beamGeo(), beamMat());
-          b.position.set(x, L.y, L.zf + 0.05);
-          b.rotation.x = Math.PI / 2 + 0.05;
-          b.renderOrder = 7;
-          b.frustumCulled = false;
-          this.group.add(b);
-          this.beams.push(b);
-        }
-        for (const x of L.xs) {
-          const gf = new THREE59.Sprite(S2.head);
-          gf.position.set(x, L.y, L.zf + 0.1);
-          gf.scale.setScalar(1.5);
-          gf.renderOrder = 8;
-          this.group.add(gf);
-          const gr = new THREE59.Sprite(S2.tail);
-          gr.position.set(x, L.y + 0.04, L.zr - 0.1);
-          gr.scale.setScalar(1);
-          gr.renderOrder = 8;
-          this.group.add(gr);
-        }
+        sp2.position.set(0, L.y + 0.12, L.zf - 0.1);
+        tg.position.set(0, L.y - 0.9, L.zf + 20);
+        this.group.add(sp2, tg);
+        this.spots = [sp2];
         car.mesh.add(this.group);
         this.mesh = car.mesh;
       }
       // on: 0..1 how much the lights should be on; low: one wide beam instead of two (cheaper)
       update(dt, car, on, low) {
-        const want = low ? 1 : 2;
+        const want = 1;
         if (this.mesh !== car.mesh || this.count !== want) this.attach(car, want);
         this.lvl += (on - this.lvl) * Math.min(1, dt * 5);
-        const S2 = lampShared(), per = HL_INTENSITY * (this.count === 1 ? 1.7 : 1) * this.lvl;
-        for (const sp2 of this.spots) sp2.intensity = per;
-        BEAM_MAT && (BEAM_MAT.uniforms.uLvl.value = this.lvl * (low ? 0.7 : 1));
+        this.spots[0].intensity = HL_INTENSITY * 1.75 * this.lvl;
         this.brake += ((car.input && car.input.brake > 0.2 ? 1 : 0) - this.brake) * Math.min(1, dt * 12);
-        S2.head.opacity = this.lvl * 0.95;
-        S2.tail.opacity = this.lvl * (0.4 + 0.6 * this.brake) + this.brake * 0.35 * Math.min(1, 0.25 + this.lvl);
       }
     };
   }
@@ -16739,7 +16839,7 @@ function shared6() {
       new THREE62.CylinderGeometry(0.03, 0.03, 1.4, 5).rotateX(Math.PI / 2 - 0.42).translate(0, 7.6, 0.65)
     ]),
     mastHead: new THREE62.BoxGeometry(0.46, 0.16, 1).translate(0, 7.84, 3.1),
-    mastArm: new THREE62.CylinderGeometry(0.075, 0.12, 1, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+    mastArm: new THREE62.CylinderGeometry(0.075, 0.12, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5),
     mastTie: new THREE62.CylinderGeometry(0.02, 0.02, 1, 4).rotateX(Math.PI / 2).translate(0, 0, 0.5),
     // a signal head hanging under the arm (faces +z, toward the drivers it's for)
     hangHead: mergeGeometries17([new THREE62.BoxGeometry(0.38, 1.08, 0.32).translate(0, 0, 0.2), new THREE62.BoxGeometry(0.66, 1.36, 0.04).translate(0, 0, 0.04), new THREE62.BoxGeometry(0.06, 0.4, 0.06).translate(0, 0.86, 0.18)]),
@@ -16751,7 +16851,7 @@ function shared6() {
     ]),
     longHead: new THREE62.BoxGeometry(0.44, 0.15, 0.95).translate(0, 8.24, 3.75),
     pool: new THREE62.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    bulb: new THREE62.SphereGeometry(0.105, 8, 6).scale(1, 1, 0.55),
+    bulb: new THREE62.CircleGeometry(0.115, 12).translate(0, 0, 0.02),
     signPole: new THREE62.CylinderGeometry(0.045, 0.06, 2.6, 6).translate(0, 1.3, 0),
     signBoard: new THREE62.BoxGeometry(0.78, 0.78, 0.06).translate(0, 2.3, 0.03),
     postMat: new THREE62.MeshStandardMaterial({ color: "#4d5258", roughness: 0.8 }),
@@ -16964,6 +17064,34 @@ function instanced(geo4, mat5, mats9, colors) {
   if (mesh.boundingSphere) mesh.boundingSphere.radius += 3;
   return mesh;
 }
+/* parts that never move, stamped out where they go and welded into one */
+var BAKE_M = null;
+function bakeParts(L) {
+  const P = [], N3 = [], C2 = [], c = new THREE62.Color(), v = new THREE62.Vector3(), nm = new THREE62.Matrix3();
+  for (const [g0, mats9, col3] of L) {
+    const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = g.attributes.normal;
+    c.set(col3);
+    for (const M2 of mats9) {
+      nm.getNormalMatrix(M2);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(M2);
+        P.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
+        N3.push(v.x, v.y, v.z);
+        C2.push(c.r, c.g, c.b);
+      }
+    }
+    if (g !== g0) g.dispose();
+  }
+  const g = new THREE62.BufferGeometry();
+  g.setAttribute("position", new THREE62.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE62.Float32BufferAttribute(N3, 3));
+  g.setAttribute("color", new THREE62.Float32BufferAttribute(C2, 3));
+  g.computeBoundingSphere();
+  const m = new THREE62.Mesh(g, BAKE_M || (BAKE_M = new THREE62.MeshLambertMaterial({ vertexColors: true })));
+  m.dispose = () => g.dispose();
+  return m;
+}
 var TILE3, CELL7, CYCLE, GREEN, YELLOW, LAMP_SPACING, ROAD_WIDTH, MAX_LAMPS, hash9, COL, _S, _m7, _q6, _p5, _s6, _up4, _c8, LightSystem;
 var init_lights = __esm({
   "js/lights.js"() {
@@ -17033,7 +17161,12 @@ var init_lights = __esm({
           rec.meshes.push(m);
           return m;
         };
-        const lamps = [];
+        const lamps = [], GL = [];
+        /* a lamp: the glow at its head and the pool under it */
+        const shine = (x, y, z, up2, w3) => {
+          const on = 0.15 + hash9(x * 3 + z) * 0.75;
+          GL.push([x, y + up2, z, 0, 0, 0, 2.1, 0, 0.8, 0.66, 0.42, on], [x, y + 0.09, z, 1, 0, 1, w3, w3, 0.5, 0.42, 0.3, on]);
+        };
         const kerbOff = (x, z, preferYaw = null) => {
           const r = this.nearestRoad(x, z);
           if (!r) return preferYaw != null ? [x, z, preferYaw] : null;
@@ -17087,10 +17220,7 @@ var init_lights = __esm({
             add2(instanced(cd.geo, cd.mat, base));
           }
           add2(instanced(S2.lampHead, S2.headMat, base));
-          const pools = lamps.map(([x, z, yaw]) => matrix(x + Math.sin(yaw) * 1.9, w2.elev.at(x, z) + 0.09, z + Math.cos(yaw) * 1.9, hash9(x + z) * 6.28, 12).clone());
-          rec.pool = add2(instanced(S2.pool, S2.poolMat, pools));
-          rec.pool.visible = this.k > 0.02;
-          rec.pool.renderOrder = 3;
+          for (const [x, z, yaw] of lamps) shine(x + Math.sin(yaw) * 1.9, w2.elev.at(x, z), z + Math.cos(yaw) * 1.9, 7.32, 13);
         }
         const nodes = (pois || []).filter((p) => p.kind === "traffic_light").map((p) => [p.x, p.z]), groups = [];
         const junctions = [];
@@ -17195,15 +17325,9 @@ var init_lights = __esm({
             const cd = streetCardFor("mast");
             add2(instanced(cd.geo, cd.mat, mastPosts));
           }
-          add2(instanced(S2.mastArm, S2.mastMat, armMats));
-          add2(instanced(S2.mastTie, S2.mastMat, tieMats));
-          add2(instanced(S2.hangHead, S2.sigMat, hangHeads));
+          add2(bakeParts([[S2.mastArm, armMats, "#8c949b"], [S2.mastTie, tieMats, "#8c949b"], [S2.hangHead, hangHeads, "#1b1e21"]]));
           add2(instanced(S2.mastHead, S2.headMat, mastPosts));
-          const pools = mastLamps.map(([x, z, yaw, y]) => matrix(x + Math.sin(yaw) * 3.1, y + 0.09, z + Math.cos(yaw) * 3.1, hash9(x * 3 + z) * 6.28, 15).clone());
-          const pm2 = add2(instanced(S2.pool, S2.poolMat, pools));
-          pm2.visible = this.k > 0.02;
-          pm2.renderOrder = 3;
-          (rec.pools = rec.pools || []).push(pm2);
+          for (const [x, z, yaw, y] of mastLamps) shine(x + Math.sin(yaw) * 3.1, y, z + Math.cos(yaw) * 3.1, 7.74, 16);
         }
         for (const s of rec.sigs) this.sigs.push(s);
         this.grid = null;
@@ -17236,10 +17360,7 @@ var init_lights = __esm({
               add2(instanced(cd.geo, cd.mat, ms));
             }
             add2(instanced(S2.longHead, S2.headMat, ms));
-            const pm2 = add2(instanced(S2.pool, S2.poolMat, longs.map(([px, pz, yaw, py]) => matrix(px + Math.sin(yaw) * 3.7, py + 0.09, pz + Math.cos(yaw) * 3.7, hash9(px + pz * 3) * 6.28, 16).clone())));
-            pm2.visible = this.k > 0.02;
-            pm2.renderOrder = 3;
-            (rec.pools = rec.pools || []).push(pm2);
+            for (const [px, pz, yaw, py] of longs) shine(px + Math.sin(yaw) * 3.7, py, pz + Math.cos(yaw) * 3.7, 8.14, 17);
           }
         }
         const reg2 = t2.region || "", EU = /^(pl|nl|uk|nordic|med|ce|fr)$/.test(reg2), LHT2 = this.world.lht || reg2 === "uk" || reg2 === "jp", SD = LHT2 ? -1 : 1;
@@ -17334,6 +17455,11 @@ var init_lights = __esm({
           this.exitSigns(t2, ways, pois, rec, EU, reg2 === "uk", SD, add2);
         } catch (e) {
           console.warn("[overpass] exit signs", e);
+        }
+        if (GL.length) {
+          const f = add2(glowField(GL.length, streetGlow(), GL));
+          f.visible = this.k > 0.02;
+          rec.pools = [f];
         }
         this.tiles.set(t2.key, rec);
         this.sgrid = null;
@@ -17483,7 +17609,7 @@ var init_lights = __esm({
         this.k = k;
         const S2 = shared6();
         S2.headMat.color.copy(COL.headDay).lerp(COL.headNight, k);
-        S2.poolMat.opacity = 0.62 * k;
+        streetGlow().uniforms.uK.value = k;
         for (const r of this.tiles.values()) {
           if (r.pool) r.pool.visible = k > 0.02 && !r._far;
           if (r.pools) for (const m of r.pools) m.visible = k > 0.02 && !r._far;
@@ -42109,11 +42235,11 @@ function bankBuildingK(acc, M2, L, b) {
 }
 function vaultDoor() {
   const g = new THREE15.Group(), steel = new THREE15.MeshStandardMaterial({ color: "#a7adb3", metalness: 0.85, roughness: 0.3 }), dark = new THREE15.MeshStandardMaterial({ color: "#41464c", metalness: 0.7, roughness: 0.45 }), brass = new THREE15.MeshStandardMaterial({ color: "#c9a24a", metalness: 0.9, roughness: 0.3 });
-  const d = new THREE15.Mesh(new THREE15.CylinderGeometry(1.32, 1.32, 0.55, 40), steel);
+  const d = new THREE15.Mesh(new THREE15.CylinderGeometry(1.32, 1.32, 0.55, 28), steel);
   d.rotation.x = Math.PI / 2;
   d.position.set(1.4, 1.45, 0);
   g.add(d);
-  const rim = new THREE15.Mesh(new THREE15.TorusGeometry(1.15, 0.06, 8, 40), dark);
+  const rim = new THREE15.Mesh(new THREE15.TorusGeometry(1.15, 0.06, 5, 28), dark);
   rim.position.set(1.4, 1.45, 0.29);
   g.add(rim);
   const hub = new THREE15.Mesh(new THREE15.CylinderGeometry(0.16, 0.16, 0.3, 16), brass);
@@ -42133,6 +42259,26 @@ function vaultDoor() {
     const h = new THREE15.Mesh(new THREE15.BoxGeometry(0.3, 0.35, 0.4), dark);
     h.position.set(0.05, y, 0);
     g.add(h);
+  }
+  /* bolts all round, a step in the rim, two dials; then each half of it welded into one */
+  const vb = new THREE15.Group(), add9 = (geo4, m, x, y, z, rx = 0) => {
+    const o = new THREE15.Mesh(geo4, m);
+    o.position.set(x, y, z);
+    o.rotation.x = rx;
+    g.add(o);
+  };
+  for (let k = 0; k < 16; k++) {
+    const a = (k + 0.5) / 16 * Math.PI * 2;
+    add9(new THREE15.CylinderGeometry(0.05, 0.05, 0.08, 6), brass, 1.4 + Math.cos(a) * 0.98, 1.45 + Math.sin(a) * 0.98, 0.3, Math.PI / 2);
+  }
+  add9(new THREE15.CylinderGeometry(0.8, 0.86, 0.06, 28), dark, 1.4, 1.45, 0.3, Math.PI / 2);
+  for (const s of [-1, 1]) add9(new THREE15.CylinderGeometry(0.11, 0.12, 0.09, 14), steel, 1.4 + s * 0.36, 2.0, 0.34, Math.PI / 2);
+  for (const o of [...g.children]) if (o !== wheel2) vb.add(o);
+  g.add(vb);
+  try {
+    fuseStatic(vb);
+    fuseStatic(wheel2);
+  } catch {
   }
   g.userData.wheel = wheel2;
   g.userData.mats = [steel, dark, brass];
@@ -68706,218 +68852,396 @@ var Post = class {
 
 // js/skids.js
 import * as THREE36 from "three";
-var MARKS = 1400;
-var PUFFS = 110;
-var MARK_LIFE = 28;
-var MARK_FADE = 10;
+var MARKS = 640;
+var PUFFS = 150;
+var MARK_LIFE = 26;
+var MARK_FADE = 9;
 var PUFF_TEX = null;
 function puffTex() {
   if (PUFF_TEX) return PUFF_TEX;
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const x = c.getContext("2d");
-  for (let i = 0; i < 7; i++) {
-    const px = 32 + (Math.random() - 0.5) * 18, py = 32 + (Math.random() - 0.5) * 18, r = 14 + Math.random() * 12;
-    const g = x.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, "rgba(255,255,255,0.55)");
+  let sd = 5;
+  const R5 = () => (sd = sd * 16807 % 2147483647) / 2147483647 - 0.5;
+  for (let i = 0; i < 9; i++) {
+    const px = 32 + R5() * 22, py = 32 + R5() * 22, r = 11 + R5() * 8, g = x.createRadialGradient(px, py, 0, px, py, r + 6);
+    g.addColorStop(0, "rgba(255,255,255,0.5)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
   }
+  /* never quite reaches the edge, so no puff has a straight side */
+  const g = x.createRadialGradient(32, 32, 14, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(1, "rgba(0,0,0,1)");
+  x.globalCompositeOperation = "destination-out";
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
   PUFF_TEX = new THREE36.CanvasTexture(c);
-  PUFF_TEX.colorSpace = THREE36.SRGBColorSpace;
   return PUFF_TEX;
 }
-function markCol(c, dark, tint) {
-  if (tint === 1) return c.setRGB(1 - dark * 0.38, 1 - dark * 0.48, 1 - dark * 0.6);
-  const k = 1 - dark * 0.62;
-  return c.setRGB(k, k * 0.98, k * 0.96);
+/* only send the graphics chip the bit that changed */
+function attrSend(a, from, n) {
+  if (a.addUpdateRange) a.addUpdateRange(from, n);
+  else a.updateRange.offset = 0, a.updateRange.count = -1;
+  a.needsUpdate = true;
 }
+/* ---------- rubber on the road, and smoke. The marks are one long strip and all the smoke is one object: a puff is written down once when it
+   appears (where, how fast, how big, how long for) and the graphics chip works out the rest of its life, so a long drift costs the
+   processor nothing. Everything smoky in the game uses it: tyres, dust, burning cars, cigarettes ---------- */
 var TyreFX = class {
   constructor(scene2) {
     this.scene = scene2;
-    const g = new THREE36.PlaneGeometry(1, 1);
-    g.rotateX(-Math.PI / 2);
-    const m = new THREE36.MeshBasicMaterial({ color: "#ffffff", transparent: true, blending: THREE36.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false, toneMapped: false });
-    this.marks = new THREE36.InstancedMesh(g, m, MARKS);
-    this.marks.frustumCulled = false;
-    this.marks.renderOrder = 1;
-    this.marks.instanceMatrix.setUsage(THREE36.DynamicDrawUsage);
-    const white = new THREE36.Color(1, 1, 1), zero = new THREE36.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < MARKS; i++) {
-      this.marks.setMatrixAt(i, zero);
-      this.marks.setColorAt(i, white);
+    this.t0 = performance.now();
+    const now = () => (performance.now() - this.t0) / 1e3, fog = () => THREE36.UniformsUtils.merge([THREE36.UniformsLib.fog]);
+    this.now = now;
+    {
+      const g = new THREE36.BufferGeometry(), n = MARKS * 4, I = new Uint16Array(MARKS * 6), at = (k, s) => {
+        const a = new THREE36.BufferAttribute(new Float32Array(n * s), s);
+        a.setUsage(THREE36.DynamicDrawUsage);
+        g.setAttribute(k, a);
+        return a;
+      };
+      this.mP = at("position", 3);
+      this.mA = at("aM", 4);
+      for (let i = 0; i < MARKS; i++) I.set([0, 1, 2, 1, 3, 2].map((k) => k + i * 4), i * 6);
+      for (let i = 0; i < n; i++) this.mA.array[i * 4] = -1e6;
+      g.setIndex(new THREE36.BufferAttribute(I, 1));
+      const m = new THREE36.ShaderMaterial({
+        uniforms: { ...fog(), uT: { value: 0 } },
+        fog: true,
+        transparent: true,
+        depthWrite: false,
+        side: THREE36.DoubleSide,
+        blending: THREE36.MultiplyBlending,
+        premultipliedAlpha: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+        vertexShader: `uniform float uT; attribute vec4 aM; varying vec4 vM;
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  float age = uT - aM.x;
+  vM = vec4(aM.y * (1.0 - clamp((age - ${MARK_LIFE.toFixed(1)}) / ${MARK_FADE.toFixed(1)}, 0.0, 1.0)), aM.z, aM.w, 0.0);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = vM.x > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`,
+        fragmentShader: `varying vec4 vM;
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  // darker in two bands where the tread's shoulders bite, soft at the edges
+  float e = abs(vM.y), k = smoothstep(1.0, 0.72, e) * (0.78 + 0.22 * smoothstep(0.25, 0.6, e)) * vM.x;
+  #if defined(USE_FOG) && !defined(FOG_EXP2)
+    k *= 1.0 - smoothstep(fogNear + 20.0, max(fogNear + 60.0, fogFar * 0.6), vFogDepth);
+  #endif
+  vec3 c = vM.z > 0.5 ? vec3(1.0 - k * 0.38, 1.0 - k * 0.48, 1.0 - k * 0.6) : vec3(1.0 - k * 0.68, 1.0 - k * 0.7, 1.0 - k * 0.72);
+  gl_FragColor = vec4(c, 1.0);
+}`
+      });
+      this.marks = new THREE36.Mesh(g, m);
+      this.marks.frustumCulled = false;
+      this.marks.renderOrder = 1;
+      this.marks.visible = false;
+      this.marks.onBeforeRender = () => m.uniforms.uT.value = now();
+      this.marks.onAfterRender = () => {
+        if (now() > this.markEnd) this.marks.visible = false;
+      };
+      this.markEnd = 0;
+      this.mi = 0;
+      scene2.add(this.marks);
     }
-    this.age = new Float32Array(MARKS).fill(1e9);
-    this.dark = new Float32Array(MARKS);
-    this.tint = new Uint8Array(MARKS);
-    this.mi = 0;
-    this.fadeT = 0;
-    scene2.add(this.marks);
-    this.puffs = [];
-    const tex4 = puffTex();
-    for (let i = 0; i < PUFFS; i++) {
-      const sp2 = new THREE36.Sprite(new THREE36.SpriteMaterial({ map: tex4, transparent: true, depthWrite: false, opacity: 0, fog: true }));
-      sp2.visible = false;
-      scene2.add(sp2);
-      this.puffs.push({ sp: sp2, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 3, a: 0.5 });
+    {
+      const g = new THREE36.InstancedBufferGeometry(), at = (k, s) => {
+        const a = new THREE36.InstancedBufferAttribute(new Float32Array(PUFFS * s), s);
+        a.setUsage(THREE36.DynamicDrawUsage);
+        g.setAttribute(k, a);
+        return a;
+      };
+      g.setAttribute("position", new THREE36.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      this.pP = at("aP", 3);
+      this.pV = at("aV", 3);
+      this.pL = at("aL", 4);
+      this.pC = at("aC", 4);
+      this.pL.array.fill(-1e6);
+      g.instanceCount = PUFFS;
+      const m = new THREE36.ShaderMaterial({
+        uniforms: { ...fog(), uT: { value: 0 }, uMap: { value: puffTex() } },
+        fog: true,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `uniform float uT; attribute vec3 aP, aV; attribute vec4 aL, aC; varying vec2 vU; varying vec4 vC;
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  float age = uT - aL.x, k = age / aL.y;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vC = vec4(0.0); vU = position.xy + 0.5;
+  vec4 mvPosition = vec4(0.0, 0.0, -1.0, 1.0);
+  if (k >= 0.0 && k < 1.0) {
+    vec3 p = aP + vec3(aV.xz * (1.0 - exp(-1.6 * age)) / 1.6, 0.0).xzy;
+    p.y += aV.y * (1.0 - exp(-1.2 * age)) / 1.2 + 0.22 * age * age;
+    float s = mix(aL.z, aL.w, sqrt(k)), an = fract(sin(aL.x * 91.7 + aP.x * 7.1) * 437.5) * 6.283 + age * 0.3, c = cos(an), n = sin(an);
+    mvPosition = viewMatrix * vec4(p, 1.0);
+    // thins out as it comes right up to your face: that's what used to cover the whole screen
+    float a = aC.a * min(1.0, k * 7.0) * (1.0 - k) * (1.0 - k) * smoothstep(0.3, 0.3 + s, -mvPosition.z);
+    mvPosition.xy += mat2(c, n, -n, c) * position.xy * s;
+    vC = vec4(aC.rgb, a);
+    if (a > 0.008) gl_Position = projectionMatrix * mvPosition;
+  }
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`,
+        fragmentShader: `uniform sampler2D uMap; varying vec2 vU; varying vec4 vC;
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  float a = texture2D(uMap, vU).a * vC.a;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vC.rgb, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`
+      });
+      this.smoke = new THREE36.Mesh(g, m);
+      this.smoke.frustumCulled = false;
+      this.smoke.renderOrder = 6;
+      this.smoke.visible = false;
+      this.smoke.onBeforeRender = () => m.uniforms.uT.value = now();
+      this.smoke.onAfterRender = () => {
+        if (now() > this.puffEnd) this.smoke.visible = false;
+      };
+      this.puffEnd = 0;
+      this.pi = 0;
+      this.light = 1;
+      scene2.add(this.smoke);
     }
-    this.pi = 0;
     this.prev = [null, null];
     this.emitT = 0;
     this._v = new THREE36.Vector3();
-    this._m = new THREE36.Matrix4();
-    this._q = new THREE36.Quaternion();
-    this._s = new THREE36.Vector3();
-    this._p = new THREE36.Vector3();
-    this._up = new THREE36.Vector3(0, 1, 0);
+    this._c = new THREE36.Color();
   }
   clear() {
-    const zero = new THREE36.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < MARKS; i++) {
-      this.marks.setMatrixAt(i, zero);
-      this.age[i] = 1e9;
-    }
-    this.marks.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < MARKS * 4; i++) this.mA.array[i * 4] = -1e6, this.mA.array[i * 4 + 1] = 0;
+    this.pL.array.fill(-1e6);
+    this.mA.needsUpdate = this.pL.needsUpdate = true;
+    this.marks.visible = this.smoke.visible = false;
     this.prev = [null, null];
-    for (const p of this.puffs) {
-      p.life = 0;
-      p.sp.visible = false;
-    }
   }
-  // one streak of rubber from a to b (world positions on the ground), darkness 0..1
-  // tint: 0 = black rubber, 1 = brown dirt ruts
+  /* one stretch of rubber from a to b. It starts at the very edge the last one ended on, so the strip bends without gaps.
+     tint: 0 = black rubber, 1 = brown dirt ruts */
   mark(a, b, w2, dark, tint = 0) {
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
-    if (len < 0.05 || len > 4) return;
-    const i = this.mi;
+    if (len < 0.05 || len > 6) return;
+    const i = this.mi, t2 = this.now(), nx = -dz / len * w2 / 2, nz = dx / len * w2 / 2, y = 0.035, e = a.e, E = b.e = [b.x + nx, b.y + y, b.z + nz, b.x - nx, b.y + y, b.z - nz];
     this.mi = (this.mi + 1) % MARKS;
-    this._p.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.035, (a.z + b.z) / 2);
-    this._q.setFromAxisAngle(this._up, Math.atan2(dx, dz));
-    this._s.set(w2, 1, len + 0.01);
-    this._m.compose(this._p, this._q, this._s);
-    this.marks.setMatrixAt(i, this._m);
-    this.age[i] = 0;
-    this.dark[i] = dark;
-    this.tint[i] = tint;
-    this.marks.setColorAt(i, markCol(new THREE36.Color(), dark, tint));
-    this.marks.instanceMatrix.needsUpdate = true;
-    this.marks.instanceColor.needsUpdate = true;
+    this.mP.array.set(e || [a.x + nx, a.y + y, a.z + nz, a.x - nx, a.y + y, a.z - nz], i * 12);
+    this.mP.array.set(E, i * 12 + 6);
+    const d0 = a.dk == null ? 0 : a.dk;
+    b.dk = dark;
+    b.bt = t2;
+    this.mA.array.set([t2, Math.max(d0, 1e-3), -1, tint, t2, Math.max(d0, 1e-3), 1, tint, t2, dark, -1, tint, t2, dark, 1, tint], i * 16);
+    attrSend(this.mP, i * 12, 12);
+    attrSend(this.mA, i * 16, 16);
+    this.marks.visible = true;
+    this.markEnd = t2 + MARK_LIFE + MARK_FADE + 0.5;
   }
-  puff(x, y, z, vx, vy, vz, col3, a, s0, s1, life) {
-    const p = this.puffs[this.pi];
+  /* wait: seconds before it shows */
+  puff(x, y, z, vx, vy, vz, col3, a, s0, s1, life, wait = 0) {
+    const i = this.pi, t2 = this.now() + wait, c = this._c.set(col3);
     this.pi = (this.pi + 1) % PUFFS;
-    p.sp.position.set(x, y, z);
-    p.sp.material.color.set(col3);
-    p.sp.material.rotation = Math.random() * 6.28;
-    p.sp.visible = true;
-    Object.assign(p, { life, max: life, vx, vy, vz, s0, s1, a });
+    this.pP.array.set([x, y, z], i * 3);
+    this.pV.array.set([vx, vy, vz], i * 3);
+    this.pL.array.set([t2, life, s0, s1], i * 4);
+    this.pC.array.set([c.r * this.light, c.g * this.light, c.b * this.light, a], i * 4);
+    attrSend(this.pP, i * 3, 3);
+    attrSend(this.pV, i * 3, 3);
+    attrSend(this.pL, i * 4, 4);
+    attrSend(this.pC, i * 4, 4);
+    this.smoke.visible = true;
+    this.puffEnd = Math.max(this.puffEnd, t2 + life);
   }
   // ctx: { ground(x,z) -> y, slide 0..1, offroad, sand, wet 0..1, onWater, air, low }
   update(dt, car, ctx) {
-    this.fadeT -= dt;
-    for (let i = 0; i < MARKS; i++) this.age[i] += dt;
-    if (this.fadeT <= 0) {
-      this.fadeT = 0.4;
-      let any = false;
-      const c = new THREE36.Color(), zero = this._m.makeScale(0, 0, 0).clone();
-      for (let i = 0; i < MARKS; i++) {
-        const a = this.age[i];
-        if (a < MARK_LIFE || a > MARK_LIFE + MARK_FADE + 1) continue;
-        if (a > MARK_LIFE + MARK_FADE) {
-          this.marks.setMatrixAt(i, zero);
-          this.age[i] = 1e9;
-          any = true;
-          continue;
-        }
-        markCol(c, this.dark[i] * (1 - (a - MARK_LIFE) / MARK_FADE), this.tint[i]);
-        this.marks.setColorAt(i, c);
-        any = true;
-      }
-      if (any) {
-        this.marks.instanceMatrix.needsUpdate = true;
-        this.marks.instanceColor.needsUpdate = true;
-      }
-    }
-    for (const p of this.puffs) {
-      if (p.life <= 0) continue;
-      p.life -= dt;
-      if (p.life <= 0) {
-        p.sp.visible = false;
-        continue;
-      }
-      const t2 = 1 - p.life / p.max;
-      p.vx *= 1 - dt * 1.6;
-      p.vz *= 1 - dt * 1.6;
-      p.vy = p.vy * (1 - dt * 1.2) + dt * 0.5;
-      p.sp.position.x += p.vx * dt;
-      p.sp.position.y += p.vy * dt;
-      p.sp.position.z += p.vz * dt;
-      const s = p.s0 + (p.s1 - p.s0) * Math.sqrt(t2);
-      p.sp.scale.set(s, s, 1);
-      p.sp.material.opacity = p.a * Math.min(1, t2 * 6) * (1 - t2) * (1 - t2);
-    }
     if (!car || !car.mesh || !car.mesh.userData.wheels) return;
-    const W3 = car.mesh.userData.wheels, sp2 = Math.abs(car.speed), grounded = !ctx.air && !ctx.onWater;
-    const rear = W3.filter((w2) => !w2.front);
-    const wheels = rear.length ? rear.slice(0, 2) : W3.slice(0, 2);
-    const pos = wheels.map((w2) => {
-      w2.pivot.getWorldPosition(this._v);
-      const y = ctx.ground(this._v.x, this._v.z);
-      return { x: this._v.x, y: Number.isFinite(y) ? y : this._v.y - (w2.r || 0.4), z: this._v.z };
-    });
-    const burn = ctx.burn > 0 && grounded, dirt = !!ctx.offroad, slide = grounded && (!dirt || burn) ? ctx.slide : 0;
+    const sp2 = Math.abs(car.speed), grounded = !ctx.air && !ctx.onWater, burn = ctx.burn > 0 && !ctx.air, dirt = !!ctx.offroad, slide = grounded && (!dirt || burn) ? ctx.slide : 0, rub = slide > 0.15 && (sp2 > 2.5 || burn);
+    this.emitT -= dt;
     this.burnT = (this.burnT || 0) - dt;
-    for (let k = 0; k < pos.length; k++) {
-      const p = pos[k], prev = this.prev[k];
-      if (slide > 0.15 && (sp2 > 2.5 || burn)) {
-        const far = prev ? Math.hypot(p.x - prev.x, p.z - prev.z) : 0;
-        if (prev && far > 0.35) {
-          this.mark(prev, p, dirt ? 0.3 : 0.24, Math.min(1, 0.35 + slide * 0.7), dirt ? 1 : 0);
+    /* what the tyres are kicking up, if anything. Nothing: then there's no need to look at where the wheels are at all */
+    const kind = burn ? ctx.onWater ? "water" : dirt ? "mud" : "burn" : !grounded ? "" : slide > 0.35 && sp2 > 4 ? "slide" : dirt && sp2 > 7 ? "dust" : ctx.wet > 0.3 && sp2 > 11 ? "wet" : "", puffs = kind && this.emitT <= 0;
+    if (!rub) this.prev[0] = this.prev[1] = null;
+    if (!rub && !puffs) return;
+    const W3 = car.mesh.userData.wheels, rear = W3.filter((w2) => !w2.front), wheels = (rear.length ? rear : W3).slice(0, 2);
+    for (let k = 0; k < wheels.length; k++) {
+      const w2 = wheels[k];
+      w2.pivot.getWorldPosition(this._v);
+      const gy = ctx.ground(this._v.x, this._v.z), p = { x: this._v.x, y: Number.isFinite(gy) ? gy : this._v.y - (w2.r || 0.4), z: this._v.z };
+      if (rub) {
+        const prev = this.prev[k], far = prev ? Math.hypot(p.x - prev.x, p.z - prev.z) : 0;
+        if (!prev) this.prev[k] = p;
+        else if (far > 6) this.prev[k] = p;
+        else if (far > (Math.abs(car.yawRate || 0) > 0.9 ? 0.5 : 0.85)) {
+          this.mark(prev, p, dirt ? 0.32 : 0.25, Math.min(1, 0.35 + slide * 0.7), dirt ? 1 : 0);
           this.prev[k] = p;
-        } else if (!prev) this.prev[k] = p;
-        else if (burn && this.burnT <= 0) {
+        } else if (burn && this.burnT <= 0) {
           const fx = Math.sin(car.yaw) * 0.3, fz = Math.cos(car.yaw) * 0.3;
-          this.mark({ x: p.x - fx, y: p.y, z: p.z - fz }, { x: p.x + fx, y: p.y, z: p.z + fz }, dirt ? 0.34 : 0.27, Math.min(1, 0.25 + ctx.burn * 0.5), dirt ? 1 : 0);
+          this.mark({ x: p.x - fx, y: p.y, z: p.z - fz, dk: 0.3 }, { x: p.x + fx, y: p.y, z: p.z + fz }, dirt ? 0.34 : 0.27, Math.min(1, 0.25 + ctx.burn * 0.5), dirt ? 1 : 0);
         }
-      } else this.prev[k] = null;
+      }
+      if (!puffs) continue;
+      const j = () => Math.random() - 0.5, bx2 = -Math.sin(car.yaw), bz = -Math.cos(car.yaw), b = ctx.burn || 0, vx = car.vx || 0, vz = car.vz || 0;
+      if (kind === "slide") this.puff(p.x + j() * 0.3, p.y + 0.4, p.z + j() * 0.3, vx * 0.3 + j() * 1.3, 0.7, vz * 0.3 + j() * 1.3, "#e6e6e9", 0.62 * Math.min(1, slide), 0.7, 3.2 + slide * 1.4, 1.3 + Math.random() * 0.6);
+      else if (kind === "burn") this.puff(p.x + j() * 0.4, p.y + 0.4, p.z + j() * 0.4, bx2 * 2 + j() * 1.8, 0.8 + Math.random() * 0.6, bz * 2 + j() * 1.8, "#ececef", 0.74 * b, 0.9, 3.8 + b * 1.6, 1.8 + Math.random() * 0.8);
+      else if (kind === "water") this.puff(p.x + bx2 * 0.6 + j() * 0.4, p.y + 0.2, p.z + bz * 0.6 + j() * 0.4, bx2 * 3 + j() * 2, 1.6 + Math.random(), bz * 3 + j() * 2, "#dfeaf2", 0.5 * b, 0.6, 2.2, 0.6 + Math.random() * 0.4);
+      else if (kind === "mud") {
+        this.puff(p.x + bx2 * 0.5 + j() * 0.4, p.y + 0.3, p.z + bz * 0.5 + j() * 0.4, bx2 * 4 * b + j() * 2, 1.2, bz * 4 * b + j() * 2, ctx.sand ? "#d8c08a" : "#8a7154", 0.65 * b, 0.9, 3.2, 1.3 + Math.random() * 0.6);
+        if (Math.random() < 0.5) this.puff(p.x + bx2 * 0.4, p.y + 0.25, p.z + bz * 0.4, bx2 * 7 * b + j() * 3, 2.5 + Math.random() * 2, bz * 7 * b + j() * 3, "#5d4a35", 0.9, 0.18, 0.25, 0.5);
+      } else if (kind === "dust") this.puff(p.x + bx2 * 0.4 + j() * 0.4, p.y + 0.3, p.z + bz * 0.4 + j() * 0.4, vx * 0.25 + j() * 1.5, 0.9, vz * 0.25 + j() * 1.5, ctx.sand ? "#d8c08a" : "#9a8466", Math.min(0.55, (sp2 - 7) / 20 + 0.18), 0.8, 2.6 + Math.min(1.8, sp2 * 0.05), 1.1 + Math.random() * 0.6);
+      else this.puff(p.x + bx2 * 0.6 + j() * 0.3, p.y + 0.25, p.z + bz * 0.6 + j() * 0.3, vx * 0.4 + j() * 0.8, 0.5, vz * 0.4 + j() * 0.8, "#c8d0d8", Math.min(0.34, (sp2 - 11) / 30 * ctx.wet), 0.6, 2.3, 0.6 + Math.random() * 0.3);
     }
     if (burn && this.burnT <= 0) this.burnT = 0.3;
-    this.emitT -= dt;
-    if (this.emitT > 0) return;
-    if (ctx.burn > 0 && !ctx.air) {
-      this.emitT = ctx.low ? 0.06 : 0.035;
-      const b = ctx.burn, j = () => Math.random() - 0.5, bx3 = -Math.sin(car.yaw), bz2 = -Math.cos(car.yaw);
-      for (const p of pos) {
-        if (ctx.onWater) this.puff(p.x + bx3 * 0.6 + j() * 0.4, p.y + 0.2, p.z + bz2 * 0.6 + j() * 0.4, bx3 * 3 + j() * 2, 1.6 + Math.random(), bz2 * 3 + j() * 2, "#dfeaf2", 0.45 * b, 0.6, 2.2, 0.6 + Math.random() * 0.4);
-        else if (dirt) {
-          this.puff(p.x + bx3 * 0.5 + j() * 0.4, p.y + 0.3, p.z + bz2 * 0.5 + j() * 0.4, bx3 * 4 * b + j() * 2, 1.2, bz2 * 4 * b + j() * 2, ctx.sand ? "#d8c08a" : "#8a7154", 0.6 * b, 0.9, 3.4, 1.4 + Math.random() * 0.7);
-          if (Math.random() < 0.5) this.puff(p.x + bx3 * 0.4, p.y + 0.25, p.z + bz2 * 0.4, bx3 * 7 * b + j() * 3, 2.5 + Math.random() * 2, bz2 * 7 * b + j() * 3, "#5d4a35", 0.9, 0.18, 0.25, 0.5);
-        } else this.puff(p.x + j() * 0.4, p.y + 0.35, p.z + j() * 0.4, bx3 * 1.5 + j() * 1.5, 0.7 + Math.random() * 0.6, bz2 * 1.5 + j() * 1.5, "#ececef", 0.65 * b, 1, 4.5 + b * 2.5, 2.2 + Math.random());
-      }
-      return;
-    }
-    if (!grounded) return;
-    const busy = ctx.low ? 0.07 : 0.04;
-    this.emitT = busy;
-    const bx2 = -Math.sin(car.yaw) * 1.2, bz = -Math.cos(car.yaw) * 1.2;
-    for (const p of pos) {
-      const j = () => Math.random() - 0.5;
-      if (slide > 0.35 && sp2 > 4) this.puff(p.x + j() * 0.3, p.y + 0.35, p.z + j() * 0.3, car.vx * 0.15 + j() * 1.2, 0.6, car.vz * 0.15 + j() * 1.2, "#e8e8ea", 0.5 * Math.min(1, slide), 0.8, 3.6 + slide * 2, 1.6 + Math.random() * 0.8);
-      else if (ctx.offroad && sp2 > 7) this.puff(p.x + bx2 * 0.3 + j() * 0.4, p.y + 0.3, p.z + bz * 0.3 + j() * 0.4, car.vx * 0.2 + j() * 1.5, 0.9, car.vz * 0.2 + j() * 1.5, ctx.sand ? "#d8c08a" : "#9a8466", Math.min(0.5, (sp2 - 7) / 20 + 0.15), 0.9, 3 + sp2 * 0.06, 1.3 + Math.random() * 0.6);
-      else if (ctx.wet > 0.3 && sp2 > 11) this.puff(p.x + bx2 * 0.5 + j() * 0.3, p.y + 0.25, p.z + bz * 0.5 + j() * 0.3, car.vx * 0.35 + j() * 0.8, 0.5, car.vz * 0.35 + j() * 0.8, "#c8d0d8", Math.min(0.32, (sp2 - 11) / 30 * ctx.wet), 0.7, 2.6, 0.7 + Math.random() * 0.3);
-    }
+    if (puffs) this.emitT = ctx.low ? 0.095 : 0.06;
   }
   dispose() {
-    this.scene.remove(this.marks);
-    this.marks.geometry.dispose();
-    this.marks.material.dispose();
-    for (const p of this.puffs) {
-      this.scene.remove(p.sp);
-      p.sp.material.dispose();
-    }
+    for (const o of [this.marks, this.smoke]) this.scene.remove(o), o.geometry.dispose(), o.material.dispose();
   }
 };
+/* ---------- lights that shine: the glow round a lamp and the patch it throws on the road, as many as you like in one go. A glow always turns to you,
+   only shows from the side it shines, and never gets too small to see; a patch lies on the ground ---------- */
+var GLOW_TEX = null;
+function glowPic() {
+  if (GLOW_TEX) return GLOW_TEX;
+  const c = document.createElement("canvas");
+  c.width = 192;
+  c.height = 128;
+  const x = c.getContext("2d"), im = x.createImageData(192, 128), D = im.data;
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 192; i++) {
+    let v;
+    if (i < 64) {
+      /* the glow: a hot middle and a soft halo */
+      const r = Math.hypot((i - 31.5) / 31.5, ((j & 63) - 31.5) / 31.5);
+      v = j < 64 ? Math.max(0, 1 - r) ** 2.6 * 0.75 + Math.max(0, 1 - r * 3.4) * 1.2 : Math.max(0, 1 - r * r) ** 1.6 * 0.9;
+    } else {
+      /* two headlamps on the road: a lobe each, brightest a few metres out, cut off sharply at the sides near the car */
+      const u = (i - 127.5) / 63.5, t2 = 1 - (j + 0.5) / 128, lobe = (o) => {
+        const w2 = 0.1 + 0.62 * t2, d = (u - o * (0.3 + 0.12 * t2)) / w2;
+        return Math.exp(-d * d * 2.2);
+      };
+      v = (lobe(-1) + lobe(1)) * 0.72 * Math.min(1, t2 * 9) * Math.max(0, 1 - t2) ** 1.25 * Math.min(1, (1 - Math.abs(u)) * 5);
+    }
+    const k = (j * 192 + i) * 4;
+    D[k] = D[k + 1] = D[k + 2] = 255;
+    D[k + 3] = Math.max(0, Math.min(255, v * 255));
+  }
+  x.putImageData(im, 0, 0);
+  GLOW_TEX = new THREE36.CanvasTexture(c);
+  GLOW_TEX.minFilter = THREE36.LinearFilter;
+  GLOW_TEX.generateMipmaps = false;
+  return GLOW_TEX;
+}
+function glowMat(cut, sw) {
+  return new THREE36.ShaderMaterial({
+    uniforms: { uMap: { value: glowPic() }, uK: { value: 1 }, uCut: { value: cut }, uSw: { value: sw ? 1 : 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE36.DoubleSide,
+    blending: THREE36.CustomBlending,
+    blendSrc: THREE36.OneFactor,
+    blendDst: THREE36.OneFactor,
+    blendEquation: THREE36.AddEquation,
+    vertexShader: `uniform float uK, uCut, uSw; attribute vec4 iP, iD, iC; varying vec2 vU; varying vec3 vC;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); vU = vec2(0.0);
+  vec4 w = modelMatrix * vec4(iP.xyz, 1.0);
+  vec3 to = cameraPosition - w.xyz; float d = length(to);
+  // street lamps come on one after another at dusk, not all at once
+  float f = uSw > 0.5 ? smoothstep(iC.w * 0.7, iC.w * 0.7 + 0.25, uK) : uK;
+  if (iP.w < 0.5) {
+    if (dot(iD.xy, iD.xy) > 0.01) f *= smoothstep(-0.05, 0.45, dot(normalize(to.xz), iD.xy));
+    f *= smoothstep(1.2, 3.5, d) * (1.0 - smoothstep(uCut * 0.75, uCut, d));
+    if (f > 0.01) {
+      vec4 mv = viewMatrix * w;
+      mv.xyz *= 1.0 - min(0.3 / d, 0.2);
+      mv.xy += position.xy * iD.z * (0.8 + min(d, 260.0) * 0.011);
+      gl_Position = projectionMatrix * mv;
+      vU = vec2((position.x + 0.5) * 0.3333, 0.5 + (position.y + 0.5) * 0.5);
+    }
+  } else {
+    f *= 1.0 - smoothstep(uCut * 0.3, uCut * 0.5, d);
+    if (f > 0.01) {
+      float y = iP.w > 1.5 ? position.y + 0.5 : position.y;
+      vec3 p = w.xyz + vec3(iD.y, 0.0, -iD.x) * position.x * iD.z + vec3(iD.x, uSw > 0.5 ? 0.0 : iC.w, iD.y) * y * iD.w;
+      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      vU = iP.w > 1.5 ? vec2(0.3373 + (position.x + 0.5) * 0.6587, position.y + 0.5) : vec2((position.x + 0.5) * 0.3333, (position.y + 0.5) * 0.5);
+    }
+  }
+  vC = iC.rgb * f;
+  #include <logdepthbuf_vertex>
+}`,
+    fragmentShader: `uniform sampler2D uMap; varying vec2 vU; varying vec3 vC;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  float a = texture2D(uMap, vU).a;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vC * a, 1.0);
+}`
+  });
+}
+/* L: [x, y, z, kind (0 glow, 1 round patch, 2 headlamp patch), dx, dz, size or width, length, r, g, b, slope or when it comes on] */
+function glowField(n, material, L = null) {
+  const g = new THREE36.InstancedBufferGeometry(), at = (k) => {
+    const a = new THREE36.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+    if (!L) a.setUsage(THREE36.DynamicDrawUsage);
+    g.setAttribute(k, a);
+    return a;
+  };
+  g.setAttribute("position", new THREE36.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const A = [at("iP"), at("iD"), at("iC")], m = new THREE36.Mesh(g, material);
+  g.instanceCount = 0;
+  m.renderOrder = 8;
+  m.frustumCulled = false;
+  m.userData.noDispose = true;
+  let k = 0;
+  m.begin = () => k = 0;
+  m.put = (...v) => {
+    if (k >= n) return;
+    for (let q = 0; q < 3; q++) for (let e = 0; e < 4; e++) A[q].array[k * 4 + e] = v[q * 4 + e];
+    k++;
+  };
+  m.end = () => {
+    g.instanceCount = k;
+    m.visible = k > 0;
+    if (k) for (const a of A) attrSend(a, 0, k * 4);
+  };
+  m.dispose = () => g.dispose();
+  if (L) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0;
+    for (const v of L) m.put(...v), x0 = Math.min(x0, v[0]), x1 = Math.max(x1, v[0]), z0 = Math.min(z0, v[2]), z1 = Math.max(z1, v[2]), y += v[1] / L.length;
+    m.end();
+    g.boundingSphere = new THREE36.Sphere(new THREE36.Vector3((x0 + x1) / 2, y, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) / 2 + 30);
+    m.frustumCulled = true;
+  }
+  return m;
+}
+var STREET_GLOW = null;
+var streetGlow = () => STREET_GLOW || (STREET_GLOW = glowMat(420, true));
 
 // js/envprobe.js
 import * as THREE37 from "three";
@@ -86827,7 +87151,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24m";
+var GAME_VER = "2026.12.24n";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -88146,6 +88470,39 @@ var TRAFFIC_COLORS = ["#d64b42", "#3c83bd", "#d6d0c3", "#d1a33e", "#4c8b63", "#7
 var TRAFFIC_MODELS = ["coupe", "hatch", "pickup", "van", "muscle", "rally", "roadster"];
 var TRAFFIC_FAST = /* @__PURE__ */ new Set(["motorway", "trunk", "primary", "motorway_link", "trunk_link"]);
 var TRAFFIC_MID = /* @__PURE__ */ new Set(["secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link"]);
+/* the two dealers' cars turn up on the road as well, the cheap ones far more often. A handful of kinds are about at a time: each is put
+   together once, on a quiet frame, and a new one takes an old one's place every so often */
+var TCAT = { L: [], t: 6, made: /* @__PURE__ */ new Set() };
+function trafficCats(dt) {
+  if (mode !== "world" || W2.spawning || paused || (TCAT.t -= dt) > 0 || document.hidden) return;
+  const low = touchDevice || vr.presenting, want = low ? 9 : 16;
+  TCAT.t = TCAT.L.length < want ? 1.6 : 45;
+  const all = catList(), full = TCAT.made.size >= (low ? 26 : 60), P = all.filter((c) => !c.rig && !TCAT.L.includes(c.id) && (!full || TCAT.made.has(c.id)));
+  if (!P.length) return;
+  const w2 = (c) => Math.min(1, (14e3 / Math.max(2e3, c.price)) ** 0.85);
+  let r = Math.random() * P.reduce((n, c) => n + w2(c), 0), pick3 = P[0];
+  for (const c of P) if ((r -= w2(c)) <= 0) {
+    pick3 = c;
+    break;
+  }
+  try {
+    if (!TCAT.made.has(pick3.id)) {
+      const c = new Car("#8a8f96", pick3.id);
+      c.mesh.traverse((o) => o.isMesh && o.geometry && o.geometry.dispose());
+      TCAT.made.add(pick3.id);
+    }
+    TCAT.L.push(pick3.id);
+    if (TCAT.L.length > want) TCAT.L.shift();
+  } catch (e) {
+    TCAT.t = 1e9;
+    console.warn("[overpass] dealers' cars in traffic", e);
+  }
+}
+var trafficModel = () => TCAT.L.length && Math.random() < 0.3 + 0.35 * Math.min(1, TCAT.L.length / 9) ? TCAT.L[Math.floor(Math.random() * TCAT.L.length)] : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
+var trafficMi = (m) => {
+  const i = TRAFFIC_MODELS.indexOf(m);
+  return i >= 0 ? i : 300 + catList().findIndex((c) => c.id === m);
+};
 function trafficCruise(seg) {
   const r = Math.random();
   return TRAFFIC_FAST.has(seg.type) ? 14 + r * 8 : TRAFFIC_MID.has(seg.type) ? 10 + r * 6 : 6 + r * 5;
@@ -88196,44 +88553,57 @@ function trafficSafeSpot(x, z, pl) {
   }
   return true;
 }
-/* the glow round every traffic car's lamps, all drawn together (heads in one go, tails in another) */
+/* every lamp on every car, yours too, in one go: the glow round heads and tails, and what the headlamps throw on the road */
 var trafficLamps = (car) => ({ visible: false, L: lampLayout(car) });
-var lampFld = { h: null, t: null, m: new THREE76.Matrix4(), p: new THREE76.Vector3(), s: new THREE76.Vector3(), q: new THREE76.Quaternion() };
+var lampFld = null;
 function lampFieldStep() {
-  const F3 = lampFld, S2 = lampShared(), on = mode === "world" && (W2.lamp || 0) > 0.05;
-  if (!on) {
-    if (F3.h) F3.h.visible = F3.t.visible = false;
+  const lv = W2.lamp || 0, own = headlights && headlights.lvl || 0, brk = headlights && headlights.brake || 0, world2 = mode === "world", on = world2 && lv > 0.05;
+  if (!on && own < 0.02 && brk < 0.05) {
+    if (lampFld) lampFld.visible = false;
     return;
   }
-  if (!F3.h) for (const [k, m] of [["h", S2.headT], ["t", S2.tailT]]) {
-    const o = F3[k] = new THREE76.InstancedMesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ map: m.map, color: m.color, transparent: true, blending: THREE76.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), 96);
-    o.frustumCulled = false;
-    o.renderOrder = 8;
-    scene.add(o);
-  }
-  let nh = 0, nt = 0;
-  camera.getWorldQuaternion(F3.q);
-  const one = (car) => {
-    const L = car.lamps && car.lamps.visible && car.lamps.L;
-    if (!L || nh >= 96) return;
-    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), tp = Math.sin(car.pitch || 0), y = car.y || 0;
-    const rg = car.mesh.userData.rig, wy = rg && rg.wy != null ? rg.wy : car.yaw;
+  const F3 = lampFld || scene.add(lampFld = glowField(420, glowMat(520, false))) && lampFld;
+  F3.begin();
+  const cx = camera.position.x, cz = camera.position.z, one = (car, L, k, br, near) => {
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), tp = Math.sin(car.pitch || 0), y = car.y || 0, rg = car.mesh.userData.rig, wy = rg && rg.wy != null ? rg.wy : car.yaw, zf = L.zf + 0.06, zr = L.zr - 0.06, h = k * 0.95, t2 = Math.min(1, k * 0.5 + br * 0.75);
     for (const x of L.xs) {
-      const zf = L.zf + 0.1, zr = L.zr - 0.1;
-      if (nh >= 96) return;
-      F3.h.setMatrixAt(nh++, F3.m.compose(F3.p.set(car.x + x * c + zf * s, y + L.y - zf * tp, car.z - x * s + zf * c), F3.q, F3.s.setScalar(1.4)));
-      if (rg) F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + rg.hz * s + x * Math.cos(wy) - (rg.L + 0.1) * Math.sin(wy), y + 1 - rg.hz * tp + rg.L * Math.sin((rg.pt || 0) + (car.pitch || 0)), car.z + rg.hz * c - x * Math.sin(wy) - (rg.L + 0.1) * Math.cos(wy)), F3.q, F3.s.setScalar(0.9)));
-      else F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c), F3.q, F3.s.setScalar(0.9)));
+      if (h > 0.02) F3.put(car.x + x * c + zf * s, y + L.y - zf * tp, car.z - x * s + zf * c, 0, s, c, 1.25, 0, h, h * 0.9, h * 0.68, 0);
+      if (t2 < 0.03) continue;
+      if (rg) F3.put(car.x + rg.hz * s + x * Math.cos(wy) - (rg.L + 0.1) * Math.sin(wy), y + 1 - rg.hz * tp + rg.L * Math.sin((rg.pt || 0) + (car.pitch || 0)), car.z + rg.hz * c - x * Math.sin(wy) - (rg.L + 0.1) * Math.cos(wy), 0, -Math.sin(wy), -Math.cos(wy), 0.8 + br * 0.45, 0, t2, t2 * 0.06, t2 * 0.04, 0);
+      else F3.put(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c, 0, -s, -c, 0.8 + br * 0.45, 0, t2, t2 * 0.06, t2 * 0.04, 0);
     }
+    if (!near) return;
+    if (h > 0.05) {
+      const w2 = L.xs.length > 1 ? 7.2 : 4.6, p = h * 0.42;
+      F3.put(car.x + zf * s, y + 0.09 - zf * tp, car.z + zf * c, 2, s, c, w2, 21, p, p * 0.88, p * 0.64, -tp);
+    }
+    if (br > 0.2 && !rg) F3.put(car.x + (zr - 1.1) * s, y + 0.08 - (zr - 1.1) * tp, car.z + (zr - 1.1) * c, 1, -s, -c, 3.4, 3, br * 0.2, br * 0.012, br * 0.01, tp);
   };
-  for (const a of W2.traffic) one(a.car);
-  for (const m of mcars.values()) one(m.car);
-  for (const [o, n, m] of [[F3.h, nh, S2.headT], [F3.t, nt, S2.tailT]]) {
-    o.count = n;
-    o.visible = n > 0;
-    o.material.opacity = m.opacity;
-    if (n) o.instanceMatrix.needsUpdate = true;
+  /* yours: the headlight switch decides, and your brake lights work in daylight too */
+  if (player.mesh && player.mesh.visible && player.mesh.parent && !inBoat() && !player.fly && (own > 0.02 || brk > 0.05)) {
+    if (lampFld.pm !== player.mesh) lampFld.pm = player.mesh, lampFld.pl = lampLayout(player);
+    one(player, lampFld.pl, own, brk, true);
   }
+  if (on) {
+    const go = (car) => {
+      const L = car.lamps && car.lamps.visible && car.lamps.L;
+      if (!L) return;
+      /* they're braking if they've lost speed since the last look */
+      const v = Math.hypot(car.vx || 0, car.vz || 0);
+      car.brL = (car.brL || 0) + ((v < (car.lv9 ?? v) - 0.02 || v < 0.3 ? 1 : 0) - (car.brL || 0)) * 0.2;
+      car.lv9 = v;
+      one(car, L, lv, car.brL, (car.x - cx) ** 2 + (car.z - cz) ** 2 < 26e3);
+    };
+    for (const a of W2.traffic) go(a.car);
+    for (const m of mcars.values()) go(m.car);
+    for (const r of W2.remotes.values()) if (r.car && r.car.mesh && r.car.mesh.visible && !r.flying) {
+      if (!r.car.lampL || r.car.lampM !== r.car.mesh) r.car.lampM = r.car.mesh, r.car.lampL = { visible: true, L: lampLayout(r.car) };
+      r.car.lamps = r.car.lampL;
+      go(r.car);
+    }
+    if (garCars) for (const c of garCars.values()) if (c.lamps && c.lamps.visible && c.lamps.L) one(c, c.lamps.L, lv, 0, false);
+  }
+  F3.end();
 }
 function trafficFadePrep(car) {
   const map = /* @__PURE__ */ new Map();
@@ -89448,7 +89818,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       W2.traffic.push(a);
       return;
     }
-    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), isBus = world.busWays && world.busWays.has(seg.wid) && Math.random() < 0.5, rig = drug || isBus || W2.traffic.some((t2) => Math.hypot(t2.car.x - x, t2.car.z - z) < 40) ? null : rigPick(seg.type || "", W2.cc, rigN, rigMax), model2 = drug ? "van" : rig || TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
+    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), isBus = world.busWays && world.busWays.has(seg.wid) && Math.random() < 0.5, rig = drug || isBus || W2.traffic.some((t2) => Math.hypot(t2.car.x - x, t2.car.z - z) < 40) ? null : rigPick(seg.type || "", W2.cc, rigN, rigMax), model2 = drug ? "van" : rig || (isBus ? TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)] : trafficModel());
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
     const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model2);
     const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4), W2.npcId + 1) : null;
@@ -89468,12 +89838,18 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     } catch (e) {
       big = null;
     }
-    const a = { car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: TRAFFIC_MODELS.indexOf(model2), ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
+    const a = { car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: trafficMi(model2), half: 0, ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
     setTrafficSeg(a, seg, dir);
     if (cargo) {
       a.drug = cargo;
       cargo.a = a;
       a.hp = VAN_HP;
+    }
+    const ct9 = !rig && !a.big && catList() && catList.by[model2];
+    if (ct9) {
+      const q = catShape(ct9);
+      a.half = Math.max(0, q.zf - 2.2);
+      a.tail = Math.max(0, -q.zr - 2.2);
     }
     if (rig) {
       /* half: how far it sticks out in front of where a car would, tail: how far behind */
@@ -89627,7 +90003,7 @@ function guestNpcStep(dt) {
       let m = mcars.get(id);
       if (!m) {
         const rk = mi === 200 ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
-        const model2 = mi >= 110 && mi < 200 ? rigIds()[mi - 110] || "van" : mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
+        const model2 = mi >= 300 ? (catList()[mi - 300] || { id: "coupe" }).id : mi >= 110 && mi < 200 ? rigIds()[mi - 110] || "van" : mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
         if (!rk) {
           trafficFadePrep(car);
           car.drvDue = true;
@@ -89803,6 +90179,7 @@ function updateTraffic(dt) {
   const pl = trafficPlayers();
   W2.stillT = !foot && Math.abs(player.speed || 0) < 0.4 ? (W2.stillT || 0) + dt : 0;
   W2.trafficSpawn -= dt;
+  if (!W2.mirror) trafficCats(dt);
   if (W2.mirror) return;
   if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt((footCentre() || player).x, (footCentre() || player).z)) {
     W2.trafficSpawn = 0.7;
@@ -97947,6 +98324,7 @@ function burnScore(dt) {
   }
 }
 function tyreStep(dt) {
+  if (tyres) tyres.light = mode === "world" ? 1 - 0.7 * (W2.lamp || 0) : 1;
   if (!tyres || dt <= 0 || ride?.riding) return;
   try {
     const p = player, inp = p.input, sp2 = Math.abs(p.speed);
@@ -99251,42 +99629,16 @@ function updateHealth(dt) {
     }
   } else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8) W2.me = Math.min(50, W2.me + dt * 1);
 }
-var smoke = { parts: [], t: 0, geo: new THREE76.SphereGeometry(0.5, 6, 5) };
+var smoke = { t: 0 };
 function smokeStep(dt) {
-  const hp = player.hp ?? HP_MAX, on = mode === "world" && !W2.spawning && !invincible() && hp < 40;
-  if (on) {
-    smoke.t -= dt;
-    if (smoke.t <= 0 && smoke.parts.length < 28) {
-      smoke.t = 0.05 + hp / 40 * 0.12 + (W2.wreck > 0 ? -0.03 : 0);
-      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), m = new THREE76.Mesh(smoke.geo, new THREE76.MeshBasicMaterial({ color: W2.wreck > 0 || hp < 15 ? "#222" : "#777", transparent: true, opacity: 0.55, depthWrite: false }));
-      m.position.set(player.x + fx * 1.7 + (Math.random() - 0.5) * 0.6, (player.y || 0) + 1.1, player.z + fz * 1.7 + (Math.random() - 0.5) * 0.6);
-      scene.add(m);
-      smoke.parts.push({ m, age: 0, vx: player.vx * 0.5 + (Math.random() - 0.5) * 0.8, vz: player.vz * 0.5 + (Math.random() - 0.5) * 0.8 });
-    }
-  }
-  for (let i = smoke.parts.length - 1; i >= 0; i--) {
-    const q = smoke.parts[i];
-    q.age += dt;
-    const k = q.age / 1.3;
-    if (k >= 1) {
-      scene.remove(q.m);
-      q.m.material.dispose();
-      smoke.parts.splice(i, 1);
-      continue;
-    }
-    q.m.position.x += q.vx * dt;
-    q.m.position.z += q.vz * dt;
-    q.m.position.y += dt * 2.2;
-    q.m.scale.setScalar(0.5 + k * 2.2);
-    q.m.material.opacity = 0.55 * (1 - k);
-  }
+  const hp = player.hp ?? HP_MAX;
+  if (mode !== "world" || W2.spawning || hp >= 40 || invincible() || (smoke.t -= dt) > 0) return;
+  smoke.t = 0.07 + hp / 40 * 0.12 + (W2.wreck > 0 ? -0.03 : 0);
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), j = () => Math.random() - 0.5;
+  smokePuff(player.x + fx * 1.7 + j() * 0.6, (player.y || 0) + 1.1, player.z + fz * 1.7 + j() * 0.6, player.vx * 0.5 + j() * 0.8, player.vz * 0.5 + j() * 0.8, W2.wreck > 0 || hp < 15 ? "#222222" : "#777777");
 }
 function smokePuff(x, y, z, vx, vz, col3) {
-  if (smoke.parts.length >= 44) return;
-  const m = new THREE76.Mesh(smoke.geo, new THREE76.MeshBasicMaterial({ color: col3, transparent: true, opacity: 0.55, depthWrite: false }));
-  m.position.set(x, y, z);
-  scene.add(m);
-  smoke.parts.push({ m, age: 0, vx, vz });
+  tyres && tyres.puff(x, y, z, vx * 1.6, 2.3, vz * 1.6, col3, 0.8, 0.6, 2.7, 1.5);
 }
 function updateHealthHud() {
   {
@@ -101332,6 +101684,7 @@ function stealCar(a) {
   if (!ownCar) ownCar = carSnap();
   else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
   car.mesh.userData.stolenMats = car.fadeMats;
+  car.mesh.userData.npc9 = [a.mi, a.ci];
   takeMesh(car.mesh, car.model, car.x, car.z, car.y || 0, car.yaw);
   player.hp = HP_MAX;
   const cg = car.mesh.userData.drug;
@@ -101502,11 +101855,14 @@ function puppetStep(dt) {
     if (P.dart) daPose(d, P.dart.k);
   }
 }
+/* ---------- the person whose car you just took. Some run, and ring the police once they're clear. The rest come after you: if you're slow off
+   the mark they get hold of the door, and you've a moment to drive off before you're out on the road. Leave the car standing and they'll
+   come back for it. Either way they get in like anyone else, and it's an ordinary car in traffic again ---------- */
 function spawnOwner(x, z, y, mesh) {
   const o = ownerSprite(x * 13 + z * 7);
   if (!o) return;
-  const mood = Math.random() < 0.5 ? "flee" : "angry";
-  owners.push({ ...o, x, z, y, mood, t: 0, ph: Math.random() * 6, mesh, grab: 0, fx: x - player.x, fz: z - player.z });
+  const r = Math.random(), mood = r < 0.4 ? "flee" : "angry";
+  owners.push({ ...o, x, z, y, mood, tough: r > 0.8, t: 0, ph: Math.random() * 6, mesh, grab: 0, hp: r > 0.8 ? 3 : 2, fx: x - player.x, fz: z - player.z });
   hudMsg(mood === "flee" ? "THE DRIVER RUNS FOR IT!" : "THE DRIVER'S COMING FOR THEIR CAR! DRIVE!", 2e3);
 }
 function dropOwner(i) {
@@ -101527,123 +101883,287 @@ function footStartAt(x, z, yaw) {
   W2.vrSet = 0;
   vr.recenterAt = performance.now() + 30;
 }
-function reclaimCar(o, dragOut) {
-  const m = player.mesh, dx = Math.cos(player.yaw), dz = -Math.sin(player.yaw);
-  const away = { mesh: m, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, v: Math.max(0, player.speed || 0), t: 0, mats: m.userData.stolenMats || null };
+/* you're out on the tarmac; the car stays put with its door open while they get in */
+function ownerPull(o) {
+  const dx = Math.cos(player.yaw), dz = -Math.sin(player.yaw);
   try {
-    syncDriver(m, player.model, null);
+    syncDriver(player.mesh, player.model, null);
   } catch {
   }
-  if (dragOut) footStartAt(player.x + dx * 2.2, player.z + dz * 2.2, player.yaw + Math.PI / 2);
-  const own = ownerOwn();
-  if (own) {
+  footStartAt(player.x + dx * 2.4, player.z + dz * 2.4, player.yaw + Math.PI / 2);
+  foot.down = 1.3;
+  foot.kvx = dx * 3;
+  foot.kvz = dz * 3;
+  foot.jv = 2.5;
+  foot.jy = 0.01;
+  hurt(o.tough ? 14 : 8);
+  camShake = Math.max(camShake, 0.35);
+  try {
+    if (makeDoor()) carDoor.want = 1.1;
+    doorSound(true);
+    Audio2.thud(0.5);
+  } catch {
+  }
+  o.mood = "getin";
+  o.t = 0;
+  hudMsg("DRAGGED OUT! THEY'RE TAKING THEIR CAR BACK", 2400);
+}
+/* where the car they want is now, if it's still about: under you, or left standing somewhere */
+function ownerCar(o) {
+  if (player.mesh === o.mesh) return player;
+  return dumped.find((d) => d.mesh === o.mesh) || null;
+}
+/* it's theirs again: take it off you (or off the kerb) and put it back in traffic with them driving */
+function ownerTake(o) {
+  const c = ownerCar(o);
+  if (!c) return false;
+  const mesh = o.mesh, m = { mesh, x: c.x, z: c.z, y: c.y || 0, yaw: c.yaw, model: (mesh.userData.model || c.model || "coupe").split("+")[0], mats: mesh.userData.stolenMats || c.mats || null };
+  if (c === player) {
+    if (!foot) return false;
+    if (carDoor.pivot) removeDoor();
+    const own = ownCar;
+    ownCar = null;
+    if (!own) return false;
     takeMesh(own.mesh, own.model, own.x, own.z, own.y, own.yaw);
     player.hp = own.hp ?? HP_MAX;
+    if (!own.mesh.parent) scene.add(own.mesh);
+  } else dumped.splice(dumped.indexOf(c), 1);
+  if (!mesh.parent) scene.add(mesh);
+  try {
+    crumple(mesh, 0, 0, 0);
+  } catch {
   }
-  if (!m.parent) scene.add(m);
-  driveAways.push(away);
-  if (dragOut && foot) {
-    foot.down = 1.3;
-    foot.kvx = dx * 3;
-    foot.kvz = dz * 3;
-    foot.jv = 2.5;
-    foot.jy = 0.01;
-    hurt(8);
-    camShake = Math.max(camShake, 0.35);
-    try {
-      Audio2.thud(0.5);
-    } catch {
-    }
+  try {
+    if (!W2.mirror && backInTraffic(m, o)) return true;
+  } catch (e) {
+    console.warn("[overpass] owner drives off", e);
   }
-  hudMsg(dragOut ? "THE OWNER DRAGGED YOU OUT AND TOOK THEIR CAR BACK!" : "THE OWNER TOOK THEIR CAR BACK", 2600);
+  driveAways.push({ ...m, v: 0, t: 0 });
+  return true;
 }
-function ownerOwn() {
-  const o = ownCar;
-  ownCar = null;
-  return o;
+function backInTraffic(m, o) {
+  let best = null;
+  for (const s of [(world.nearRoad(m.x, m.z, 1) || {}).seg, ...world.nearbySegs(m.x, m.z)].filter(Boolean)) {
+    if (!trafficRoad(s)) continue;
+    const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = Math.hypot(dx, dz);
+    if (L < 3) continue;
+    const d = Math.max(0, Math.min(L, ((m.x - s.x0) * dx + (m.z - s.z0) * dz) / L)), off = Math.hypot(m.x - s.x0 - dx / L * d, m.z - s.z0 - dz / L * d);
+    if (!best || off < best.off) best = { s, d, L, off, dir: Math.sin(m.yaw) * dx + Math.cos(m.yaw) * dz >= 0 ? 1 : -1 };
+  }
+  if (!best || best.off > 9) return false;
+  const car = new Car("#ffffff", m.model), id = m.mesh.userData.npc9 || [0, 0];
+  car.mesh = m.mesh;
+  const a = { car, d: best.dir > 0 ? best.d : best.L - best.d, speed: 0, cruise: trafficCruise(best.s) * 1.15, laneCur: 0, py: null, alpha: 1, fade: 1, stuck: 0, nid: ++W2.npcId, mi: id[0], ci: id[1], half: 0, scared: 5 };
+  setTrafficSeg(a, best.s, best.dir);
+  const sx = best.dir > 0 ? best.s.x0 : best.s.x1, sz = best.dir > 0 ? best.s.z0 : best.s.z1;
+  /* start from exactly where it's standing and ease back into the lane */
+  a.laneCur = ((m.x - sx) * -a.dz + (m.z - sz) * a.dx) * (W2.lht ? -1 : 1);
+  Object.assign(car, { x: m.x, z: m.z, y: m.y, yaw: m.yaw, pitch: 0, roll: 0, fadeMats: m.mats || [], fadeAlpha: 1, drvDue: true });
+  if (!m.mats) trafficFadePrep(car), trafficSetAlpha(car, 1);
+  car.lamps = trafficLamps(car);
+  car.sync(0);
+  W2.traffic.push(a);
+  return true;
+}
+/* you hit one of them */
+function ownerPunch(px, pz, py, r, M2) {
+  let b = null, bd = r + 0.25;
+  for (const o of owners) {
+    const d = Math.hypot(o.x - px, o.z - pz);
+    if (d < bd && Math.abs((o.y || 0) + 1.1 - py) < 1.4 && o.mood !== "down") bd = d, b = o;
+  }
+  if (!b) return false;
+  const l = Math.hypot(b.x - foot.x, b.z - foot.z) || 1;
+  b.kx = (b.x - foot.x) / l * 4;
+  b.kz = (b.z - foot.z) / l * 4;
+  b.stun = 0.5;
+  b.hp -= M2.dmg > 24 ? 2 : 1;
+  try {
+    Audio2.body && Audio2.body(M2.k === "kick" ? "kick" : "punch", 1);
+    hitFx((b.x + px) / 2, py + 0.15, (b.z + pz) / 2, 4, b.hp <= 0);
+  } catch {
+  }
+  police.crime("ped");
+  if (b.hp <= 0) {
+    b.mood = "flee";
+    b.t = 0;
+    b.done = true;
+    b.fx = b.x - foot.x;
+    b.fz = b.z - foot.z;
+    hudMsg("THEY'VE HAD ENOUGH · THE CAR'S YOURS", 2e3);
+  }
+  return true;
 }
 function ownerStep(dt) {
   for (let i = owners.length - 1; i >= 0; i--) {
-    const o = owners[i];
+    const o = owners[i], car = ownerCar(o), inIt = player.mesh === o.mesh && !foot, me = foot || player;
     o.t += dt;
-    o.ph += dt * 11;
-    const inIt = player.mesh === o.mesh, ref = inIt ? player : null;
-    let tex4 = o.T.stand, sp2 = 0, tx2 = o.x, tz = o.z;
-    if (o.mood === "flee") {
-      const L2 = Math.hypot(o.fx, o.fz) || 1;
-      sp2 = 5.2;
-      tx2 = o.x + o.fx / L2;
-      tz = o.z + o.fz / L2;
-      tex4 = o.T.panic;
-      if (o.t > 8) {
-        dropOwner(i);
-        continue;
+    let T4 = o.T.stand, sp2 = 0, tx2 = o.x, tz = o.z;
+    const away = Math.hypot(o.x - me.x, o.z - me.z), doorX = car ? car.x + Math.cos(car.yaw) * 1.6 : o.x, doorZ = car ? car.z - Math.sin(car.yaw) * 1.6 : o.z, dd = Math.hypot(doorX - o.x, doorZ - o.z), still = car && (car !== player || Math.abs(player.speed || 0) < 1);
+    if (o.stun > 0) {
+      o.stun -= dt;
+      o.x += (o.kx || 0) * dt;
+      o.z += (o.kz || 0) * dt;
+      o.kx *= Math.exp(-5 * dt);
+      o.kz *= Math.exp(-5 * dt);
+      T4 = o.T.panic;
+    } else if (o.mood === "flee") {
+      T4 = o.T.panic;
+      if (o.t < 7) {
+        const L2 = Math.hypot(o.fx, o.fz) || 1;
+        sp2 = 5.2;
+        tx2 = o.x + o.fx / L2 * 3;
+        tz = o.z + o.fz / L2 * 3;
+      } else if (!o.rang) {
+        /* clear of you: on the phone about it */
+        o.rang = true;
+        if (away < 260 && !o.done) {
+          police.crime("steal");
+          hudMsg("📞 THE OWNER'S CALLED THE POLICE WITH YOUR PLATE", 2200);
+        }
+      } else if (o.t > 11) {
+        /* and if you've left it standing with nobody near, back they come */
+        if (!o.done && car && !inIt && still && dd < 70 && (!foot || Math.hypot(foot.x - doorX, foot.z - doorZ) > 9)) o.mood = "fetch", o.t = 0;
+        else if (away > 90 || o.t > 40) {
+          dropOwner(i);
+          continue;
+        } else T4 = o.T.down;
       }
-    } else if (o.mood === "angry") {
-      if (!inIt) {
+    } else if (o.mood === "angry" || o.mood === "fetch") {
+      T4 = o.T.angry;
+      if (!car || dd > 90 || o.t > (o.tough ? 55 : 35)) {
+        if (inIt && dd > 30) hudMsg("YOU GOT AWAY · THE OWNER GIVES UP", 1600);
         o.mood = "gave";
         o.t = 0;
       } else {
-        const doorX = player.x + Math.cos(player.yaw) * 1.7, doorZ = player.z - Math.sin(player.yaw) * 1.7, d = Math.hypot(doorX - o.x, doorZ - o.z);
         tx2 = doorX;
         tz = doorZ;
-        tex4 = o.T.angry;
-        sp2 = d > 1.2 ? 4.4 : 0;
-        if (Math.abs(player.speed || 0) > 7 && d > 14) {
+        const v = Math.abs(player.speed || 0);
+        if (dd > 0.6) sp2 = o.mood === "fetch" ? 2.6 : o.tough ? 5.4 : 4.6;
+        if (inIt && v > 7 && dd > 16) {
           o.mood = "gave";
           o.t = 0;
           hudMsg("YOU GOT AWAY · THE OWNER GIVES UP", 1600);
-        } else if (d < 1.6 && (foot || Math.abs(player.speed || 0) < 3)) {
-          o.grab += dt;
-          if (o.grab > 0.9) {
-            reclaimCar(o, !foot);
-            dropOwner(i);
-            continue;
+        } else if (dd < 1.1 && inIt) {
+          if (v < 3.2) {
+            /* hold of the handle: three good yanks */
+            const was = o.grab;
+            o.grab += dt / (o.tough ? 1.5 : 2.1);
+            if (!was) hudMsg("THEY'VE GOT THE DOOR · FLOOR IT!", 1500);
+            if (Math.floor(o.grab * 3) !== Math.floor(was * 3)) {
+              camShake = Math.max(camShake, 0.14);
+              try {
+                Audio2.thud(0.25);
+                vr.presenting && vr.pulse(0.5, 60);
+              } catch {
+              }
+            }
+            if (o.grab >= 1) {
+              if (ownCar) ownerPull(o);
+              else o.mood = "gave", o.t = 0;
+            }
+          } else if (o.grab > 0) {
+            /* and off you go, with them still holding on */
+            o.grab = 0;
+            o.stun = 0.9;
+            o.kx = (player.vx || 0) * 0.35;
+            o.kz = (player.vz || 0) * 0.35;
           }
-        } else o.grab = Math.max(0, o.grab - dt);
-        if (o.t > 30) {
-          o.mood = "gave";
+        } else if (dd < 1.1 && still) {
+          o.mood = "getin";
           o.t = 0;
+          if (car === player) {
+            try {
+              if (makeDoor()) carDoor.want = 1.1;
+              doorSound(true);
+            } catch {
+            }
+          }
+        } else if (dd > 2) o.grab = 0;
+      }
+    } else if (o.mood === "getin") {
+      T4 = o.T.stand;
+      if (!car || inIt) {
+        /* you got back in first */
+        o.mood = "angry";
+        o.t = 0;
+      } else if (dd > 0.35 && o.t < 0.9) {
+        tx2 = doorX;
+        tz = doorZ;
+        sp2 = 2.4;
+      } else {
+        const k = _ease((o.t - 0.9) / 0.6);
+        o.sink = k * 0.55;
+        tx2 = car.x + Math.cos(car.yaw) * 0.45;
+        tz = car.z - Math.sin(car.yaw) * 0.45;
+        sp2 = 1.9;
+        if (o.t > 1.5) {
+          const ok = ownerTake(o);
+          try {
+            doorSound(false);
+          } catch {
+          }
+          if (ok) hudMsg("THE OWNER'S GOT THEIR CAR BACK", 1800);
+          dropOwner(i);
+          continue;
         }
       }
     } else {
-      tex4 = o.T.down;
-      if (o.t > 5) {
+      T4 = o.T.down;
+      if (o.t > 6 && (away > 25 || o.t > 25)) {
         dropOwner(i);
         continue;
       }
     }
     const dx = tx2 - o.x, dz = tz - o.z, L = Math.hypot(dx, dz);
     if (sp2 > 0 && L > 0.05) {
-      const k = Math.min(L, sp2 * dt);
-      o.x += dx / L * k;
-      o.z += dz / L * k;
-      const c = world.collide(o.x, o.z, 0.3);
-      if (c) {
-        o.x += c.nx * c.depth;
-        o.z += c.nz * c.depth;
+      let ux = dx / L, uz = dz / L;
+      /* round the end of the car, not through it */
+      if (car && o.mood !== "getin" && o.mood !== "flee") {
+        const c = Math.cos(car.yaw), s = Math.sin(car.yaw), rx = o.x - car.x, rz = o.z - car.z, lx = rx * c - rz * s, lz = rx * s + rz * c;
+        if (lx < 1.25 && lx > -2.4 && Math.abs(lz) < 3.4) {
+          const e = lz >= 0 ? 3 : -3, gx = lx < -1.3 && Math.abs(lz) < 2.7 ? -1.9 : 1.9, wx = car.x + gx * c + e * s - o.x, wz = car.z - gx * s + e * c - o.z, wl = Math.hypot(wx, wz) || 1;
+          ux = wx / wl;
+          uz = wz / wl;
+        }
       }
+      const k = Math.min(L, sp2 * dt);
+      o.x += ux * k;
+      o.z += uz * k;
+    }
+    if (o.mood !== "getin") {
+      const c = world.collide(o.x, o.z, 0.3);
+      if (c) o.x += c.nx * c.depth, o.z += c.nz * c.depth;
     }
     const gy = world.groundY(o.x, o.z, (o.y || 0) + 0.7);
     if (Number.isFinite(gy)) o.y = gy;
-    if (o.sp.material.map !== tex4) {
-      o.sp.material.map = tex4;
+    if (o.sp.material.map !== T4) {
+      o.sp.material.map = T4;
       o.sp.material.needsUpdate = true;
     }
-    o.sp.position.set(o.x, o.y + (sp2 > 0 && !o.sp.isPuppet ? Math.abs(Math.sin(o.ph)) * 0.12 : 0), o.z);
-    o.sp.material.rotation = sp2 > 0 ? Math.sin(o.ph) * 0.08 : 0;
+    o.sp.position.set(o.x, o.y - (o.sink || 0), o.z);
   }
+  /* on a friend's game the traffic isn't yours to add to, so there it finds its own way off along the road and fades out of sight */
   for (let i = driveAways.length - 1; i >= 0; i--) {
-    const a = driveAways[i];
+    const a = driveAways[i], me = foot || player, far = Math.hypot(a.x - me.x, a.z - me.z);
     a.t += dt;
-    a.v = Math.min(14, a.v + 4 * dt);
-    a.x += Math.sin(a.yaw) * a.v * dt;
-    a.z += Math.cos(a.yaw) * a.v * dt;
+    let want = a.yaw, turn = 0;
+    const r = world.nearRoad(a.x + Math.sin(a.yaw) * 7, a.z + Math.cos(a.yaw) * 7, 1);
+    if (r && r.seg) {
+      const s = r.seg, dir = Math.sin(a.yaw) * (s.x1 - s.x0) + Math.cos(a.yaw) * (s.z1 - s.z0) >= 0 ? 1 : -1;
+      want = Math.atan2((s.x1 - s.x0) * dir, (s.z1 - s.z0) * dir);
+    }
+    turn = Math.max(-1, Math.min(1, wrapA2(want - a.yaw))) * 1.6;
+    a.v = Math.min(Math.abs(turn) > 0.5 ? 6 : 13, a.v + 4 * dt);
+    a.yaw += turn * dt * Math.min(1, a.v / 4);
+    const nx = a.x + Math.sin(a.yaw) * a.v * dt, nz = a.z + Math.cos(a.yaw) * a.v * dt;
+    if (world.collide(nx, nz, 1.1)) a.v = 0, a.yaw += dt * 0.9;
+    else a.x = nx, a.z = nz;
     const gy = world.groundY(a.x, a.z, a.y + 1);
     if (Number.isFinite(gy)) a.y = gy;
     a.mesh.position.set(a.x, a.y, a.z);
     a.mesh.rotation.set(0, a.yaw, 0);
-    if (a.t > 7) {
+    if (far > 140 || a.t > 25) {
       dumpMesh(a);
       driveAways.splice(i, 1);
     }
@@ -102045,34 +102565,133 @@ function footMove(dt, mx, my, h, top) {
     }
   }
 }
+/* ---------- getting over things. Low ones you hop, waist-high ones you put a hand on and swing your legs over, anything up to your chest you
+   haul yourself up and over. Push into it for a moment, run at it, or press jump. The way over is looked at once; if there isn't one, it
+   doesn't look again until you've moved on ---------- */
+function vaultFind(reach) {
+  const a = foot.dir ?? foot.body ?? foot.yaw, fx = Math.sin(a), fz = Math.cos(a), N3 = foot.vNo;
+  if (N3 && performance.now() < N3.t && Math.hypot(N3.x - foot.x, N3.z - foot.z) < 0.7 && Math.abs(wrapA2(N3.a - a)) < 0.5) return null;
+  const no = () => (foot.vNo = { x: foot.x, z: foot.z, a, t: performance.now() + 1500 }, null);
+  /* your own car, across the bonnet or the boot */
+  if (!inBoat() && !player.fly && Math.abs(player.speed || 0) < 0.6 && !rigSpec(player.model) && !isPed(player.model) && !isBike(player.model) && Math.abs((player.y || 0) - foot.y) < 0.6) {
+    const c = Math.cos(player.yaw), s = Math.sin(player.yaw), dx = foot.x - player.x, dz = foot.z - player.z, lx = dx * c - dz * s, lz = dx * s + dz * c, sd = Math.sign(lx), across = -(fx * c - fz * s) * sd;
+    if (Math.abs(lx) > 1 && Math.abs(lx) < 1.25 + reach && across > 0.75 && Math.abs(lz) > 0.95 && Math.abs(lz) < 2.3 && !/van|truck|monster|bus/.test(player.model)) {
+      const to = [player.x - sd * 1.75 * c + lz * s, player.z + sd * 1.75 * s + lz * c];
+      if (!world.collide(to[0], to[1], 0.32, foot.y + 0.3)) return { kind: "slide", h: 1, a: Math.atan2(to[0] - foot.x, to[1] - foot.z), to, y1: foot.y, d: 0.75 };
+    }
+  }
+  let on = -1, off = -1, h = 0;
+  for (let t2 = 0.2; t2 < 2.9; t2 += 0.25) {
+    const c = world.collide(foot.x + fx * t2, foot.z + fz * t2, 0.12, foot.y + 0.3);
+    if (c) {
+      if (on < 0) on = t2;
+      h = Math.max(h, c.top == null ? 99 : c.top - foot.y);
+      if (h > 1.5) return no();
+    } else if (on >= 0) {
+      off = t2;
+      break;
+    }
+    if (on < 0 && t2 > reach) return null;
+  }
+  if (on < 0 || off < 0 || h < 0.12) return on < 0 ? null : no();
+  const L = off + 0.42, x = foot.x + fx * L, z = foot.z + fz * L, hf = garage && garage.floorAt ? garage.floorAt(x, z, foot.y) : null, gy = hf ? hf.y : world.groundY(x, z, foot.y + 0.7);
+  if (!Number.isFinite(gy) || gy - foot.y > 0.8 || gy - foot.y < -2.2 || world.collide(x, z, 0.32, gy + 0.3)) return no();
+  return { kind: h < 0.5 ? "hop" : h < 1.02 ? "swing" : "climb", h, a, to: [x, z], y1: gy, d: (on + off) / 2 };
+}
+var VAULT_T = { hop: 0.5, swing: 0.66, climb: 1.05, slide: 0.85 };
+function vaultStart(V3) {
+  if (!V3 || foot.vlt) return false;
+  const run2 = foot.sp > 4;
+  foot.vlt = { ...V3, t: 0, T: VAULT_T[V3.kind] * (run2 && V3.kind !== "climb" ? 0.86 : 1), from: [foot.x, foot.z], y0: foot.y, b0: foot.body ?? foot.yaw, s: Math.random() < 0.5 ? 0 : 1, v: Math.max(1.5, foot.sp) };
+  foot.vPush = 0;
+  foot.jy = foot.jv = 0;
+  setSneak(false);
+  try {
+    Audio2.body && Audio2.body("jump", V3.kind === "climb" ? 1 : 0.7);
+  } catch {
+  }
+  return true;
+}
 function vaultCheck(col3, dt) {
-  const h = col3.top != null ? col3.top - foot.y : 99, push3 = foot.dir != null && foot.sp > 0.6 ? -(Math.sin(foot.dir) * col3.nx + Math.cos(foot.dir) * col3.nz) : 0;
-  if (h > 1.3 || h < 0.12 || push3 < 0.55 || foot.jy > 0 || foot.down > 0 || foot.anim || foot.tram) {
+  const push3 = foot.dir != null && foot.sp > 0.6 ? -(Math.sin(foot.dir) * col3.nx + Math.cos(foot.dir) * col3.nz) : 0;
+  if (col3.top == null || col3.top - foot.y > 1.5 || col3.top - foot.y < 0.12 || push3 < 0.55 || foot.jy > 0 || foot.down > 0 || foot.anim || foot.tram || foot.swim || foot.vlt) {
     foot.vPush = Math.max(0, (foot.vPush || 0) - dt);
     return;
   }
   foot.vPush = (foot.vPush || 0) + dt;
-  if (foot.vPush < 0.18) return;
-  {
-    const lx = foot.x + Math.sin(foot.dir) * 1.7, lz = foot.z + Math.cos(foot.dir) * 1.7, hf = garage && garage.floorAt ? garage.floorAt(lx, lz, foot.y) : null, gy = hf ? hf.y : world.groundY(lx, lz, foot.y + 0.7);
-    let blocked = false;
-    for (let t2 = 0.4; t2 <= 1.7 && !blocked; t2 += 0.3) blocked = !!world.collide(foot.x + Math.sin(foot.dir) * t2, foot.z + Math.cos(foot.dir) * t2, 0.2, foot.y + h + 0.3);
-    if (blocked || !Number.isFinite(gy) || Math.abs(gy - foot.y) > 0.8 || world.collide(lx, lz, 0.32, gy + 0.3) || foot.swim) {
-      foot.vPush = 0;
-      return;
+  if (foot.vPush < (foot.sp > 4 ? 0.03 : 0.2)) return;
+  foot.vPush = 0;
+  vaultStart(vaultFind(0.9));
+}
+/* where the body is, u (0 to 1) through it: how far along, how high the feet are carried, tipped forward, tipped sideways, legs [swing, bend] */
+function vaultPose(V3, u, sh = 1.64) {
+  const E = _ease, up2 = E(u / 0.4), dn = E((u - 0.55) / 0.45), air = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.8, h = V3.h, sd = V3.s ? 1 : -1;
+  if (V3.kind === "hop") return { p: u, y: (h + 0.16) * Math.sin(Math.PI * u) ** 0.75, lean: 0.16 * air, roll: 0, L: [[0.95 * air, 1.25 * air], [0.35 - 0.7 * u, 0.9 * air]], hand: 0 };
+  if (V3.kind === "climb") {
+    /* hands on top, pull, a knee up, through and down */
+    const pull = E((u - 0.12) / 0.38), over = E((u - 0.45) / 0.3), d = E((u - 0.72) / 0.28);
+    return { p: 0.18 * E(u / 0.15) + 0.27 * pull + 0.55 * E((u - 0.45) / 0.5), y: Math.max(0, h - 0.4) * pull * (1 - d) + 0.12 * over * (1 - d), lean: 0.5 * pull * (1 - over * 0.6) * (1 - d), roll: 0, L: [[1.7 * pull * (1 - d), 1.9 * pull * (1 - d)], [1.5 * over * (1 - d) - 0.15 * pull * (1 - over), 1.7 * over * (1 - d) + 0.4 * pull * (1 - over)]], hand: E(u / 0.12) * (1 - E((u - 0.68) / 0.16)), both: 1 };
+  }
+  if (V3.kind === "slide") {
+    /* on your hip across the bonnet, legs out in front */
+    const k = E(u / 0.28) * (1 - E((u - 0.72) / 0.28));
+    return { p: u, y: Math.max(0, 1.04 - sh * 0.47) * k + 0.1 * Math.sin(Math.PI * u), lean: -0.42 * k, roll: 0.16 * sd * k, L: [[1.35 * k, 0.25 * k], [1.15 * k, 0.75 * k]], hand: E(u / 0.18) * (1 - E((u - 0.6) / 0.2)) };
+  }
+  const k = up2 * (1 - dn);
+  return { p: u, y: Math.max(0.12, h - 0.42) * air, lean: 0.28 * k, roll: 0.42 * sd * k, L: [[1.45 * k, 1.5 * k], [1.3 * k, 1.25 * k]], hand: E(u / 0.18) * (1 - E((u - 0.62) / 0.2)) };
+}
+function vaultStep(dt) {
+  const V3 = foot.vlt;
+  V3.t += dt;
+  Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+  if (foot.down > 0 || foot.room || foot.anim) {
+    foot.vlt = null;
+    foot.jy = 0;
+    return;
+  }
+  const u = Math.min(1, V3.t / V3.T), P = vaultPose(V3, u, myWalker && myWalker.d.standH || 1.64);
+  foot.x = V3.from[0] + (V3.to[0] - V3.from[0]) * P.p;
+  foot.z = V3.from[1] + (V3.to[1] - V3.from[1]) * P.p;
+  foot.y = V3.y0 + (V3.y1 - V3.y0) * _ease((u - 0.5) / 0.5);
+  foot.jy = P.y;
+  foot.crouch = 0;
+  foot.body = foot.dir = V3.b0 + wrapA2(V3.a - V3.b0) * _ease(u / 0.25);
+  if (!fpOn()) foot.yaw = foot.body;
+  if (u >= 1) {
+    foot.vlt = null;
+    foot.jy = foot.jv = 0;
+    foot.sp = V3.v * 0.8;
+    try {
+      Audio2.body && Audio2.body("land", 0.4);
+      vr.presenting && vr.pulse(0.3, 40);
+    } catch {
     }
   }
-  foot.vPush = 0;
-  const up = h + 0.35;
-  foot.jv = Math.sqrt(2 * 18 * up);
-  foot.jy = 1e-3;
-  const air = 2 * foot.jv / 18, need = 1.5 / air;
-  foot.kvx = Math.sin(foot.dir) * need * 0.6;
-  foot.kvz = Math.cos(foot.dir) * need * 0.6;
-  try {
-    Audio2.body && Audio2.body("jump", 0.8);
-  } catch {
+}
+function vaultBody(d) {
+  const V3 = foot.vlt, u = Math.min(1, V3.t / V3.T), P = vaultPose(V3, u, d.standH || 1.64), b = V3.a, fx = Math.sin(b), fz = Math.cos(b);
+  d.g.position.y = foot.y + foot.jy + (d.standH || 1.64);
+  d.g.rotation.set(P.lean, foot.body, P.roll, "YXZ");
+  foot.leanNet = P.lean;
+  /* legs hold their walking stride at both ends and come round into the vault in between */
+  const w2 = _ease(u / 0.16) * (1 - _ease((u - 0.86) / 0.14));
+  if (w2 > 0.35) for (const i of [0, 1]) {
+    const L = P.L[V3.s ? 1 - i : i];
+    d.leg(i, L[0] + P.lean * 0.5, L[1]);
   }
+  d.g.updateMatrixWorld(true);
+  const top = V3.y0 + V3.h + 0.04, put9 = (i, s) => {
+    _dv.set(V3.from[0] + fx * V3.d + fz * s, top, V3.from[1] + fz * V3.d - fx * s);
+    _wa2[i].lerp(d.g.worldToLocal(_dv), P.hand);
+  };
+  if (P.hand > 0) {
+    if (P.both) put9(0, -0.24), put9(1, 0.24);
+    else put9(V3.s ? 1 : 0, V3.s ? 0.3 : -0.3), _wa2[V3.s ? 0 : 1].lerp(_fk2.set(V3.s ? -0.5 : 0.5, -0.18, 0.12), P.hand * 0.8);
+  }
+  _wa2.tuck = 0;
+  d.setArms(_wa2);
+  foot.armsNet[0].copy(_wa2[0]);
+  foot.armsNet[1].copy(_wa2[1]);
 }
 function footCarHit(cx, cz, cy2, yaw, sp2, hw, hl, onHit) {
   if (!foot || Math.abs(foot.y + foot.jy - (cy2 || 0)) > 2.2) return false;
@@ -108741,12 +109360,14 @@ function clerkStep(dt) {
   } else if (!t2) W2.robHintT = 0;
 }
 function footJump() {
-  if (!foot || foot.jy > 0 || foot.anim) return;
+  if (!foot || foot.jy > 0 || foot.anim || foot.vlt) return;
   if (foot.swim) {
     setSneak(false);
     foot.surf = true;
     return;
   }
+  /* something in front of you worth getting over? */
+  if (!foot.room && !foot.tram && !(foot.down > 0) && vaultStart(vaultFind(1.15))) return;
   foot.jv = 5.2;
   foot.jy = 1e-3;
   try {
@@ -108891,7 +109512,7 @@ function footFire(w2, o, dir) {
 }
 var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross", t: 0.3, dmg: 13, reach: 1.6, push: 1.6 }, { k: "kick", t: 0.46, dmg: 20, reach: 1.9, push: 2.4 }];
 function footAttack() {
-  if (foot && foot.anim) return;
+  if (foot && (foot.anim || foot.vlt)) return;
   if (!foot || paused || foot.down > 0) return;
   if (foot.swim) {
     hudMsg("NOT WHILE YOU'RE SWIMMING", 1200);
@@ -108949,6 +109570,7 @@ function meleeLand(M2) {
   const h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h), r = M2.reach, px = foot.x + fx * r * 0.6, pz = foot.z + fz * r * 0.6, py = foot.y + foot.jy + (M2.k === "kick" ? 0.8 : 1.15);
   foot.kvx = (foot.kvx || 0) + fx * M2.push;
   foot.kvz = (foot.kvz || 0) + fz * M2.push;
+  if (owners.length && ownerPunch(px, pz, py, r, M2)) return;
   let best = null, bd = r;
   if (wfx) for (const t2 of wfx.c.targets()) {
     if (t2.id === "__me") continue;
@@ -109027,7 +109649,12 @@ var footJoy = { x: 0, y: 0, id: null };
 var footCam = { yaw: 0, pitch: 0.28, dist: 4.2 };
 function footFlat(dt) {
   if (foot.anim) {
+    foot.vlt = null;
     carAnimStep(dt);
+    return;
+  }
+  if (foot.vlt) {
+    vaultStep(dt);
     return;
   }
   if (foot.atm) {
@@ -109217,7 +109844,18 @@ function footBody(dt) {
     }
     return;
   }
-  const undress = !!W2.showerP;
+  /* in the shower you're down to your underwear. Swimwear goes on by itself when you're in the water, and stays on a while after */
+  const swimsuit = (CLOTH_BY[(myDriver.look.wear || {}).under] || {}).swim;
+  W2.swimT = foot.swim ? 25 : Math.max(0, (W2.swimT || 0) - dt);
+  const undress = !!W2.showerP || !!swimsuit && W2.swimT > 0;
+  if (W2.undSent !== undress || undress && (W2.undT = (W2.undT || 0) - dt) <= 0) {
+    W2.undSent = undress;
+    W2.undT = 6;
+    if (net.active) for (const id of net.players.keys()) if (id !== net.myId) try {
+      net.sendTo(id, { k: "und", j: undress && !W2.showerP ? 1 : 0 });
+    } catch {
+    }
+  }
   const { seat, pseat, pet, watch, ...lk } = myDriver.look, sig = JSON.stringify(lk) + (undress ? ":shower" : "");
   if (!myWalker || myWalker.sig !== sig) {
     if (myWalker) {
@@ -109372,6 +110010,7 @@ function footBody(dt) {
     if (food.held) holdFood(d, food.held, _swA[0]);
   }
   if (foot.dump) dumpBody(d);
+  if (foot.vlt) vaultBody(d);
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
   if (W2.showerP) showerPose(d);
@@ -112056,50 +112695,12 @@ function foodPose(d, dt) {
 }
 var vrFood = null;
 var _fd2 = new THREE76.Vector3();
-var smokePuffs = [];
-var smokeTex = null;
 function puffSmoke(pos, fx, fz, big) {
-  if (!smokeTex) {
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
-    gr.addColorStop(0, "rgba(255,255,255,.9)");
-    gr.addColorStop(0.5, "rgba(255,255,255,.35)");
-    gr.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = gr;
-    x.fillRect(0, 0, 64, 64);
-    smokeTex = new THREE76.CanvasTexture(c);
-  }
-  const n = big ? 11 : 6;
-  for (let i = 0; i < n && smokePuffs.length < 90; i++) {
-    const m = new THREE76.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0, color: big ? "#f2f4ff" : "#cfd1d6" }), sp2 = new THREE76.Sprite(m);
-    sp2.position.copy(pos);
-    sp2.scale.setScalar(0.05);
-    scene.add(sp2);
-    const R5 = () => Math.random() - 0.5, v = (big ? 0.55 : 0.45) * (0.6 + Math.random() * 0.6);
-    smokePuffs.push({ sp: sp2, vx: fx * v + R5() * 0.15, vy: 0.06 + Math.random() * 0.1, vz: fz * v + R5() * 0.15, t: -i * 0.035, max: (big ? 3 : 2) * (0.8 + Math.random() * 0.4), grow: big ? 0.55 : 0.4, a: big ? 0.5 : 0.4 });
-  }
-}
-function puffStep(dt) {
-  for (let i = smokePuffs.length - 1; i >= 0; i--) {
-    const P = smokePuffs[i];
-    P.t += dt;
-    if (P.t < 0) continue;
-    const k = Math.exp(-1.4 * dt);
-    P.sp.position.x += P.vx * dt;
-    P.sp.position.y += P.vy * dt;
-    P.sp.position.z += P.vz * dt;
-    P.vx *= k;
-    P.vz *= k;
-    P.vy = P.vy * k + 0.09 * dt;
-    const f = P.t / P.max;
-    P.sp.scale.setScalar(0.05 + P.grow * Math.sqrt(P.t));
-    P.sp.material.opacity = P.a * Math.min(1, P.t * 8) * (1 - f) * (1 - f);
-    if (f >= 1) {
-      scene.remove(P.sp);
-      P.sp.material.dispose();
-      smokePuffs.splice(i, 1);
-    }
+  if (!tyres) return;
+  const n = big ? 9 : 5, R5 = () => Math.random() - 0.5;
+  for (let i = 0; i < n; i++) {
+    const v = (big ? 0.75 : 0.6) * (0.6 + Math.random() * 0.6);
+    tyres.puff(pos.x, pos.y, pos.z, fx * v + R5() * 0.2, 0.08 + Math.random() * 0.12, fz * v + R5() * 0.2, big ? "#f2f4ff" : "#cfd1d6", big ? 0.7 : 0.55, 0.05, big ? 0.95 : 0.6, (big ? 3 : 2) * (0.8 + Math.random() * 0.4), i * 0.045);
   }
 }
 function vrFoodStep(dt) {
@@ -113057,7 +113658,7 @@ function garCarsStep() {
         car.place(q.x, q.z, q.yaw, q.y);
         car.sync(0);
         try {
-          car.lamps = addLampGlows2(car);
+          car.lamps = trafficLamps(car);
           car.lamps.visible = false;
         } catch {
         }
@@ -113479,7 +114080,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     }
     return;
   }
-  const sig = JSON.stringify(look), RP = roomPlace(net.players.get(id), fw), gnd = (x, z, f2, y) => RP ? RP.y : walkerGround(x, z, f2, y);
+  const und9 = !!(W2.undR && performance.now() - (W2.undR.get(id) || -1e9) < 9e3), sig = JSON.stringify(look) + (und9 ? ":und" : ""), RP = roomPlace(net.players.get(id), fw), gnd = (x, z, f2, y) => RP ? RP.y : walkerGround(x, z, f2, y);
   if (!r.walker || r.walker.sig !== sig) {
     if (r.walker) {
       scene.remove(r.walker.d.g);
@@ -113489,7 +114090,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
       }
     }
     const { seat, pseat, pet, watch, ...lk } = look;
-    const d2 = buildDriver(lk, { stand: true });
+    const d2 = buildDriver(lk, { stand: true, undress: und9 });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -116302,6 +116903,12 @@ net.onEvent = (type, data) => {
       showerRemoteMsg(data.from, data.m.j);
     } catch {
     }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "und") {
+    /* a friend's changed into (or out of) their swimwear */
+    const M2 = W2.undR || (W2.undR = /* @__PURE__ */ new Map());
+    data.m.j === 1 ? M2.set(data.from, performance.now()) : M2.delete(data.from);
     return;
   }
   if (type === "ride" && data && data.m && data.m.k === "bkd") {
@@ -126978,7 +127585,6 @@ function frame(now) {
     try {
       foodStep(dt);
       vrFoodStep(dt);
-      puffStep(dt);
       roomStep(dt);
       try {
         lockpickStep(dt);
