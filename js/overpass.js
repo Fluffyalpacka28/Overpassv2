@@ -29456,26 +29456,289 @@ function routeTex(ref) {
   _tex.set(ref, t2);
   return t2;
 }
-function busModel(ref, livery = 0) {
-  const A = [], G4 = [], W3 = [], L = [["#f2f0ea", "#1f5fa8"], ["#f7c600", "#2b2d31"], ["#c8261d", "#f2f0ea"], ["#2e7d32", "#f2f0ea"], ["#1f5fa8", "#f2f0ea"]][livery % 5], len = 12, wd = 2.55;
-  box(A, wd, 2.4, len, 0, 1.75, 0, L[0]);
-  box(A, wd + 0.02, 0.45, len - 0.2, 0, 0.75, 0, L[1]);
-  box(A, wd - 0.1, 0.25, len - 0.5, 0, 3.05, 0, "#d9dce0");
-  for (const sx of [-1, 1]) put(W3, new THREE3.BoxGeometry(0.02, 1.05, len - 1.6), "#000", sx * (wd / 2 + 5e-3), 2.15, -0.4);
-  put(W3, new THREE3.BoxGeometry(wd - 0.2, 1.5, 0.02), "#000", 0, 1.95, len / 2 + 5e-3);
-  put(W3, new THREE3.BoxGeometry(wd - 0.3, 0.8, 0.02), "#000", 0, 2.35, -len / 2 - 5e-3);
-  for (const z of [len / 2 - 1.3, 0.2]) box(A, 0.03, 2.1, 1.2, wd / 2 + 0.015, 1.6, z, "#3a3d42");
-  for (const sx of [-1, 1]) {
-    put(G4, new THREE3.BoxGeometry(0.3, 0.18, 0.02), "#fff4cf", sx * 0.95, 0.95, len / 2 + 0.01);
-    put(G4, new THREE3.BoxGeometry(0.25, 0.3, 0.02), "#ff2a2a", sx * 1, 1, -len / 2 - 0.01);
+/* the city bus: a real hollow one. Doors on the pavement side, a flat floor, seats, poles, a stop cord and somebody driving.
+   Close up you see right in through the glass; further off it swaps to dark windows (four draws). The shapes are made once
+   for each paint job and shared by every bus */
+var BUS_IN = { wd: 2.55, hgt: 2.3, fl: 0.38, doors: [4.7, 0.2] };
+var BUS_G = /* @__PURE__ */ new Map();
+var busSideNow = () => {
+  try {
+    return W2.lht ? 1 : -1;
+  } catch {
+    return -1;
   }
-  for (const z of [len / 2 - 2.6, -len / 2 + 2.8]) for (const sx of [-1, 1]) wheel(A, sx * (wd / 2 - 0.15), 0.5, z, 0.52);
-  const g = finish(A, G4, W3);
-  const sign2 = new THREE3.Mesh(new THREE3.PlaneGeometry(1.7, 0.42), new THREE3.MeshBasicMaterial({ map: routeTex(ref), toneMapped: false }));
-  sign2.position.set(0, 2.82, len / 2 + 0.02);
-  g.add(sign2);
-  g.userData.len = len;
+};
+/* somewhere to sit: x (towards the pavement is +), z along the bus */
+var BUS_SEATS = [[-0.9, 2.2], [-0.9, 1.35], [-0.9, -0.95], [-0.9, -1.8], [-0.9, -4.25], [0.9, 2.2], [0.9, 1.35], [0.9, -1.15], [0.9, -2], [0.9, -4.25], [-0.92, -5.2], [-0.46, -5.2], [0, -5.2], [0.46, -5.2], [0.92, -5.2]];
+function busGeos(livery, S2) {
+  const key2 = livery % 6 + "|" + S2;
+  if (BUS_G.has(key2)) return BUS_G.get(key2);
+  const L = [["#f2f0ea", "#1f5fa8", "#f7c600"], ["#f7c600", "#2b2d31", "#c8261d"], ["#c8261d", "#f2f0ea", "#2b2d31"], ["#2e7d32", "#f2f0ea", "#f7c600"], ["#1f5fa8", "#f2f0ea", "#ff8a1f"], ["#e9ecef", "#12808a", "#ff8a1f"]][livery % 6];
+  const len = 12, h2 = len / 2, hw = 1.275, dk = "#16191d", F0 = 0.38, W0 = 1.15, W1 = 2.45, T0 = 2.62, A = [], G4 = [], far = [], In = [], Gl = [], D0 = [], D1 = [];
+  /* a flat shape pushed along an axis: P goes round it; "z" lies along the bus, "y" stands up */
+  const push3 = (O2, P, a, b, col3, ax, caps = 3) => {
+    const v = [], at = (p, t2) => ax === "z" ? [p[0], p[1], t2] : [p[0], t2, p[1]], n = P.length;
+    let ar = 0;
+    for (let i = 0; i < n; i++) ar += P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1];
+    const Q = ar > 0 === (ax === "z") ? P : P.slice().reverse(), tri = (...q) => q.forEach((p) => v.push(...p));
+    for (let i = 0; i < n; i++) {
+      const p = Q[i], q = Q[(i + 1) % n];
+      tri(at(p, b), at(p, a), at(q, a));
+      tri(at(p, b), at(q, a), at(q, b));
+    }
+    for (let i = 1; i < n - 1; i++) {
+      if (caps & 1) tri(at(Q[0], b), at(Q[i], b), at(Q[i + 1], b));
+      if (caps & 2) tri(at(Q[0], a), at(Q[i + 1], a), at(Q[i], a));
+    }
+    const g = new THREE3.BufferGeometry();
+    g.setAttribute("position", new THREE3.Float32BufferAttribute(v, 3));
+    g.setAttribute("normal", new THREE3.Float32BufferAttribute(new Float32Array(v.length), 3));
+    put(O2, g, col3, 0, 0, 0);
+  };
+  const rod3 = (O2, a, b, r, c) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), g = new THREE3.CylinderGeometry(r, r, l, 6);
+    if (Math.abs(d[2]) > l * 0.5) g.rotateX(Math.PI / 2);
+    else if (Math.abs(d[0]) > l * 0.5) g.rotateZ(Math.PI / 2);
+    put(O2, g, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  };
+  const disc = (O2, r, w2, x, y, z, c, n = 18) => {
+    const g = new THREE3.CylinderGeometry(r, r, w2, n);
+    g.rotateZ(Math.PI / 2);
+    put(O2, g, c, x, y, z);
+  };
+  /* ---- outside ---- */
+  const roof = [[-hw, T0 - 0.02], [-hw, 2.74], [-hw + 0.05, 2.86], [-hw + 0.17, 2.95], [-hw + 0.42, 3.0], [hw - 0.42, 3.0], [hw - 0.17, 2.95], [hw - 0.05, 2.86], [hw, 2.74], [hw, T0 - 0.02]];
+  push3(A, roof, -h2 + 0.04, h2 - 0.1, L[0], "z");
+  box(A, 1.7, 0.2, 2.6, 0, 3.09, -2.6, "#d9dce0");
+  box(A, 1.5, 0.16, 1.5, 0, 3.07, 2.2, "#d9dce0");
+  for (let i = 0; i < 5; i++) box(A, 1.4, 0.02, 0.06, 0, 3.2, -3.4 + i * 0.4, "#8f969d");
+  /* the sides, with gaps where the doors are */
+  const gap = [[4.09, 5.31], [-0.41, 0.81]], wz = [3.4, -3.2];
+  for (const s of [-1, 1]) {
+    const runs = s === S2 ? [[-h2 + 0.24, gap[1][0]], [gap[1][1], gap[0][0]], [gap[0][1], h2 - 0.24]] : [[-h2 + 0.24, h2 - 0.24]];
+    for (const [a, b] of runs) {
+      const m = (a + b) / 2, l = b - a;
+      box(A, 0.05, 0.36, l, s * (hw - 0.025), 0.46, m, L[1]);
+      box(A, 0.05, 0.49, l, s * (hw - 0.025), 0.885, m, L[0]);
+      box(A, 0.055, 0.07, l, s * (hw - 0.024), 0.68, m, L[2]);
+      box(A, 0.05, 0.05, l, s * (hw - 0.025), W0 - 0.005, m, dk);
+      box(In, 0.02, W0 - F0, l, s * (hw - 0.062), (W0 + F0) / 2, m, "#c4cad0");
+      if (l > 1) {
+        const n = Math.max(1, Math.round(l / 1.45)), p = l / n;
+        for (let i = 0; i <= n; i++) box(A, 0.05, W1 - W0, i % n ? 0.07 : 0.1, s * (hw - 0.03), (W0 + W1) / 2, a + i * p + (i ? i === n ? -0.05 : 0 : 0.05), dk);
+        for (let i = 0; i < n; i++) box(A, 0.03, 0.03, p - 0.06, s * (hw - 0.03), W1 - 0.32, a + (i + 0.5) * p, dk);
+      }
+      put(Gl, new THREE3.BoxGeometry(8e-3, W1 - W0, l), "#ffffff", s * (hw - 0.03), (W0 + W1) / 2, m);
+      box(far, 0.012, W1 - W0 - 0.02, l, s * (hw - 0.022), (W0 + W1) / 2, m, "#1b2633");
+    }
+    box(A, 0.05, T0 - W1 + 0.02, len - 0.48, s * (hw - 0.025), (T0 + W1) / 2, 0, L[0]);
+    for (const z of wz) {
+      disc(A, 0.64, 0.03, s * (hw - 0.012), 0.52, z, dk);
+      wheel(A, s * (hw - 0.16), 0.5, z, 0.5);
+      for (let k = 0; k < 6; k++) disc(A, 0.03, 0.02, s * (hw + 0.028), 0.5 + Math.sin(k * 1.047) * 0.14, z + Math.cos(k * 1.047) * 0.14, "#5a6068", 6);
+    }
+    for (const z of [-4.8, -1.8, 1.7]) put(G4, new THREE3.BoxGeometry(0.012, 0.05, 0.11), "#ff9a1f", s * (hw + 4e-3), 0.58, z);
+  }
+  /* front and back: rounded corners, a big screen, lamps, the engine grille */
+  const cap2 = (sz, y0, y1, c) => {
+    const P = [], z0 = h2 - 0.26;
+    P.push([-hw, z0 * sz]);
+    for (let i = 0; i <= 4; i++) P.push([-hw + 0.24 - Math.cos(i * 0.3927) * 0.24, (z0 + Math.sin(i * 0.3927) * 0.24) * sz]);
+    for (let i = 4; i >= 0; i--) P.push([hw - 0.24 + Math.cos(i * 0.3927) * 0.24, (z0 + Math.sin(i * 0.3927) * 0.24) * sz]);
+    P.push([hw, z0 * sz]);
+    push3(A, P, y0, y1, c, "y");
+  };
+  cap2(1, 0.28, 0.64, L[1]);
+  cap2(1, 0.64, 1.1, L[0]);
+  cap2(1, W1 - 0.06, T0 + 0.05, L[0]);
+  cap2(-1, 0.28, 0.64, L[1]);
+  cap2(-1, 0.64, 1.6, L[0]);
+  cap2(-1, W1, T0 + 0.05, L[0]);
+  for (const s of [-1, 1]) for (const [sz, y0, y1] of [[1, 1.1, W1 - 0.06], [-1, 1.6, W1]]) box(A, 0.07, y1 - y0, 0.1, s * (hw - 0.07), (y0 + y1) / 2, sz * (h2 - 0.12), dk);
+  box(A, 0.05, 1.3, 0.04, 0, 1.75, h2 - 0.05, dk);
+  put(Gl, new THREE3.BoxGeometry(2.36, 1.3, 0.01), "#ffffff", 0, 1.74, h2 - 0.05);
+  put(Gl, new THREE3.BoxGeometry(2.3, 0.86, 0.01), "#ffffff", 0, 2.02, -h2 + 0.06);
+  box(far, 2.36, 1.28, 0.012, 0, 1.74, h2 - 0.045, "#1b2633");
+  box(far, 2.3, 0.84, 0.012, 0, 2.02, -h2 + 0.055, "#1b2633");
+  for (const s of [-1, 1]) {
+    box(A, 0.56, 0.24, 0.02, s * 0.82, 0.88, h2 - 0.012, dk);
+    disc(A, 0.02, 0.02, s * 0.5, 0.5, h2, dk);
+    for (const k of [0.68, 0.94]) {
+      const g = new THREE3.CylinderGeometry(0.085, 0.085, 0.02, 14);
+      g.rotateX(Math.PI / 2);
+      put(G4, g, "#fff4cf", s * k, 0.88, h2 + 4e-3);
+    }
+    put(G4, new THREE3.BoxGeometry(0.2, 0.05, 0.02), "#ff9a1f", s * 0.95, 0.7, h2 - 4e-3);
+    put(G4, new THREE3.BoxGeometry(0.17, 0.42, 0.02), "#ff2a2a", s * 0.98, 1.16, -h2 - 4e-3);
+    put(G4, new THREE3.BoxGeometry(0.17, 0.1, 0.02), "#ff9a1f", s * 0.98, 1.46, -h2 - 4e-3);
+    /* wipers */
+    rod3(A, [s * 0.08, 1.14, h2 - 0.03], [s * 0.95, 1.16, h2 - 0.03], 0.012, dk);
+  }
+  box(A, 1.3, 0.12, 0.03, 0, 0.44, h2 - 0.01, dk);
+  box(A, 0.52, 0.13, 0.02, 0, 0.62, h2 - 6e-3, "#e8e8e2");
+  for (let i = 0; i < 6; i++) box(A, 1.3, 0.035, 0.03, 0, 0.72 + i * 0.09, -h2 - 4e-3, dk);
+  box(A, 2.3, 0.14, 0.1, 0, 0.36, -h2 - 0.02, dk);
+  box(A, 2.3, 0.05, len - 0.6, 0, 0.3, 0, dk);
+  /* ---- inside ---- */
+  const yl = "#f0b51c", st = "#3a6ea8", sb = "#e0892b";
+  box(In, 2.42, 0.05, len - 0.3, 0, F0 - 0.025, 0, "#5b6670");
+  box(In, 0.76, 6e-3, len - 1.4, 0, F0 + 2e-3, -0.1, "#78838d");
+  for (const z of BUS_IN.doors) box(In, 0.09, 8e-3, 1.16, S2 * (hw - 0.09), F0 + 4e-3, z, yl);
+  box(In, 2.4, 0.02, len - 0.4, 0, T0 - 0.035, 0, "#eceeee");
+  for (const s of [-1, 1]) {
+    put(G4, new THREE3.BoxGeometry(0.16, 0.012, 9.4), "#fff6e2", s * 0.62, T0 - 0.052, -0.3);
+    /* the adverts over the windows */
+    ["#e5383b", "#3fb4ff", "#ffc531", "#2f9e5a", "#7a4fc9", "#ff7a1a"].forEach((c, i) => {
+      const z = -4.6 + i * 1.5;
+      box(In, 0.01, 0.13, 1.1, s * (hw - 0.07), W1 + 0.08, z, c);
+      box(In, 0.012, 0.03, 0.7, s * (hw - 0.075), W1 + 0.09, z - 0.1, "#ffffff");
+    });
+    for (const z of wz) box(In, 0.44, 0.74, 1.24, s * 1, F0 + 0.37, z, "#8d969e");
+    /* hand rail and straps, and the stop cord along the glass */
+    rod3(In, [s * 0.5, 2.24, -4.6], [s * 0.5, 2.24, 4], 0.016, yl);
+    rod3(In, [s * 1.16, W1 - 0.05, -4.9], [s * 1.16, W1 - 0.05, 3.9], 7e-3, "#d3202a");
+    for (let i = 0; i < 7; i++) {
+      const z = -4.1 + i * 1.2;
+      box(In, 0.02, 0.2, 0.025, s * 0.5, 2.13, z, "#2a2e33");
+      box(In, 0.02, 0.025, 0.12, s * 0.5, 1.95, z, "#2a2e33");
+      for (const e of [-1, 1]) box(In, 0.02, 0.09, 0.02, s * 0.5, 2, z + e * 0.05, "#2a2e33");
+    }
+  }
+  for (const [x, z] of BUS_SEATS) {
+    const X = x * S2, bench = z < -5;
+    box(In, 0.44, 0.09, 0.44, X, F0 + 0.43, z, st);
+    box(In, 0.44, 0.6, 0.07, X, F0 + 0.78, z - 0.22, st);
+    box(In, 0.3, 0.36, 0.012, X, F0 + 0.8, z - 0.18, sb);
+    box(In, 0.4, 0.05, 0.075, X, F0 + 1.1, z - 0.22, "#24303c");
+    if (bench) continue;
+    box(In, 0.09, 0.4, 0.3, X, F0 + 0.2, z, "#4a525a");
+    rod3(In, [X - Math.sign(X) * 0.2, F0 + 1, z - 0.24], [X - Math.sign(X) * 0.2, F0 + 1.2, z - 0.24], 0.013, yl);
+  }
+  box(In, 2.3, 0.38, 0.5, 0, F0 + 0.19, -5.2, "#4a525a");
+  box(In, 2.4, 1.15, 0.06, 0, F0 + 0.57, -5.55, "#c4cad0");
+  for (const [x, z] of [[0.58, 0.95], [0.58, -0.55], [-0.52, 0.95], [-0.52, -0.45], [0.58, 3.95], [-0.52, -2.4], [0.52, -2.5]]) {
+    rod3(In, [x * S2, F0, z], [x * S2, T0 - 0.04, z], 0.017, yl);
+    box(In, 0.045, 0.1, 0.045, x * S2, F0 + 1.12, z, "#d3202a");
+    box(In, 0.03, 0.03, 0.055, x * S2, F0 + 1.13, z, "#ffffff");
+  }
+  /* the cab: half wall, dashboard, wheel, and the driver, who's done this route eleven thousand times */
+  const dx = -0.62 * S2;
+  box(In, 1.06, 1.05, 0.05, -0.7 * S2, F0 + 0.53, 4.05, "#39424a");
+  box(In, 0.04, 0.85, 1.1, -0.16 * S2, F0 + 0.43, 4.6, "#39424a");
+  box(In, 2.2, 0.55, 0.42, 0, F0 + 0.4, 5.55, "#22272c");
+  box(In, 0.62, 0.2, 0.1, dx, F0 + 0.78, 5.4, "#30373e");
+  put(G4, new THREE3.BoxGeometry(0.36, 0.1, 0.01), "#ffb020", dx, F0 + 0.8, 5.345);
+  box(In, 0.16, 0.3, 0.12, 0.3 * S2, F0 + 1.02, 4.25, "#2f6fd1");
+  rod3(In, [0.3 * S2, F0, 4.25], [0.3 * S2, F0 + 0.9, 4.25], 0.02, yl);
+  {
+    const w9 = new THREE3.TorusGeometry(0.22, 0.018, 6, 18);
+    w9.rotateX(-1.05);
+    put(In, w9, "#111316", dx, F0 + 0.9, 5.2);
+    const cyl = (r, r2, h, y, z, c, sx = 1, sz = 1) => {
+      const g = new THREE3.CylinderGeometry(r, r2, h, 12);
+      g.scale(sx, 1, sz);
+      put(In, g, c, dx, F0 + y, z);
+    }, ball = (r, x, y, z, c, sy = 1) => {
+      const g = new THREE3.SphereGeometry(r, 12, 9);
+      g.scale(1, sy, 1);
+      put(In, g, c, dx + x, F0 + y, z);
+    }, limb = (a, b, r, c) => {
+      const d = new THREE3.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), g = new THREE3.CylinderGeometry(r, r * 1.12, l, 8);
+      g.applyMatrix4(new THREE3.Matrix4().compose(new THREE3.Vector3(0, 0, 0), new THREE3.Quaternion().setFromUnitVectors(new THREE3.Vector3(0, 1, 0), d.normalize()), new THREE3.Vector3(1, 1, 1)));
+      put(In, g, c, dx + (a[0] + b[0]) / 2, F0 + (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    };
+    const skin2 = ["#c98f66", "#8a5a3b", "#efc4a2", "#6b432c", "#d9a57e", "#a86f4a"][livery % 6];
+    box(In, 0.5, 0.1, 0.48, dx, F0 + 0.44, 4.66, "#24303c");
+    box(In, 0.5, 0.8, 0.09, dx, F0 + 0.88, 4.42, "#24303c");
+    cyl(0.17, 0.155, 0.5, 0.76, 4.64, "#2d4a72", 1.15, 0.78);
+    ball(0.175, 0, 1.0, 4.64, "#2d4a72", 0.55);
+    cyl(0.05, 0.055, 0.12, 1.12, 4.65, skin2);
+    ball(0.108, 0, 1.25, 4.67, skin2, 1.18);
+    ball(0.115, 0, 1.31, 4.655, "#22335f", 0.75);
+    box(In, 0.17, 0.014, 0.1, dx, F0 + 1.31, 4.78, "#16213d");
+    box(In, 0.03, 0.03, 0.03, dx, F0 + 1.24, 4.785, skin2);
+    for (const s of [-1, 1]) {
+      limb([s * 0.2, 0.98, 4.64], [s * 0.26, 0.76, 4.82], 0.05, "#2d4a72");
+      limb([s * 0.26, 0.76, 4.82], [s * 0.2, 0.92, 5.1], 0.04, "#2d4a72");
+      ball(0.045, s * 0.2, 0.93, 5.12, skin2);
+      limb([s * 0.09, 0.53, 4.66], [s * 0.12, 0.54, 5.06], 0.075, "#23272e");
+      limb([s * 0.12, 0.54, 5.06], [s * 0.12, 0.08, 5.14], 0.055, "#23272e");
+    }
+  }
+  /* mirrors (out of the shape other cars hit) */
+  for (const s of [-1, 1]) {
+    rod3(In, [s * (hw - 0.1), 2.5, h2 - 0.1], [s * (hw + 0.2), 2.5, h2 - 0.08], 0.018, dk);
+    box(In, 0.07, 0.42, 0.2, s * (hw + 0.19), 2.24, h2 - 0.06, dk);
+  }
+  /* the door leaves: one mesh slides forward, the other back */
+  for (const z of BUS_IN.doors) for (const [O2, e] of [[D0, 1], [D1, -1]]) {
+    const c = z + e * 0.3, X = S2 * (hw - 0.02);
+    box(O2, 0.035, 2.08, 0.06, X, 1.4, c + 0.265, dk);
+    box(O2, 0.035, 2.08, 0.06, X, 1.4, c - 0.265, dk);
+    for (const [y, h] of [[0.42, 0.14], [2.4, 0.1], [1.2, 0.05]]) box(O2, 0.035, h, 0.5, X, y, c, dk);
+    rod3(O2, [X - S2 * 0.05, 0.9, c - e * 0.2], [X - S2 * 0.05, 1.7, c - e * 0.2], 0.013, yl);
+  }
+  for (const z of BUS_IN.doors) {
+    box(far, 0.02, 2.08, 1.2, S2 * (hw - 0.02), 1.4, z, "#1b2633");
+    box(far, 0.03, 2.08, 0.05, S2 * (hw - 0.014), 1.4, z, "#000000");
+  }
+  const done = (l) => {
+    const g = mergeGeometries(l, false);
+    l.forEach((x) => x.dispose());
+    g.computeVertexNormals();
+    /* shared by every bus in this paint: one leaving mustn't throw it away */
+    g.dispose = () => {
+    };
+    return g;
+  };
+  /* where it's going: over the screen, by the front door and on the back */
+  const sg = [[1.7, 0.27, 0, 2.52, h2 + 0.012, 0], [1.15, 0.18, S2 * (hw + 6e-3), 2.53, 2.9, S2 * Math.PI / 2], [0.8, 0.2, 0, 2.52, -h2 - 0.012, Math.PI]].map(([w2, h, x, y, z, r]) => {
+    const g = new THREE3.PlaneGeometry(w2, h).toNonIndexed();
+    g.rotateY(r);
+    g.translate(x, y, z);
+    return g;
+  }), out = { shell: done(A), glow: done(G4), far: done(far), inn: done(In), gl: done(Gl), d0: done(D0), d1: done(D1), sign: done(sg) };
+  BUS_G.set(key2, out);
+  return out;
+}
+function busModel(ref, livery = 0, side = busSideNow()) {
+  const Q = busGeos(Math.abs(livery | 0), side), M2 = mats2(), g = new THREE3.Group(), B2 = g.userData;
+  M2.far9 = M2.far9 || new THREE3.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.6 });
+  M2.gl9 = M2.gl9 || new THREE3.MeshBasicMaterial({ color: "#8fb6c4", transparent: true, opacity: 0.16, depthWrite: false, side: THREE3.DoubleSide });
+  M2.in9 = M2.in9 || new THREE3.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.02 });
+  const add = (geo4, m, nosh) => {
+    const o = new THREE3.Mesh(geo4, m);
+    o.userData.noSh = !!nosh;
+    g.add(o);
+    return o;
+  };
+  add(Q.shell, M2.s);
+  add(Q.glow, M2.g, 1);
+  const f = add(Q.far, M2.far9, 1), i = add(Q.inn, M2.in9, 1), c = add(Q.gl, M2.gl9, 1), a = add(Q.d0, M2.s, 1), b = add(Q.d1, M2.s, 1);
+  i.name = "ornaments";
+  c.renderOrder = 4;
+  add(Q.sign, new THREE3.MeshBasicMaterial({ map: routeTex(ref), toneMapped: false }), 1);
+  B2.len = 12;
+  B2.lod = { near: [i, c, a, b], far: f, d0: a, d1: b, on: null, k: 0 };
+  B2.side = side;
+  busLod(g, 99, 0);
   return g;
+}
+/* d: how far off you are; k: 0 shut to 1 wide open */
+function busLod(g, d, k) {
+  const L = g.userData.lod;
+  if (!L) return;
+  const on = d < (L.on ? 42 : 36);
+  if (on !== L.on) {
+    L.on = on;
+    for (const o of L.near) o.visible = on;
+    L.far.visible = !on;
+  }
+  if (!on || L.k === k) return;
+  L.k = k;
+  const o9 = Math.min(1, k * 4) * 0.07 * g.userData.side, s = Math.max(0, k - 0.12) / 0.88 * 0.57;
+  L.d0.position.set(o9, 0, s);
+  L.d1.position.set(o9, 0, -s);
 }
 function semiModel(seed2 = 0) {
   const A = [], G4 = [], W3 = [], cabC = ["#c8261d", "#1f5fa8", "#f2f0ea", "#2b2d31", "#f7c600", "#2e7d32"][seed2 % 6], trC = ["#f2f0ea", "#d9dce0", "#c9ced4", "#e8dcc0"][seed2 % 4], len = 20, f = len / 2;
@@ -29525,7 +29788,7 @@ function dressBig(mesh, kind, ref = "", seed2 = 0) {
   const g = kind === "bus" ? busModel(ref, seed2) : semiModel(seed2);
   g.name = "biglook";
   g.traverse((o) => {
-    if (o.isMesh) o.castShadow = true;
+    if (o.isMesh) o.castShadow = !o.userData.noSh;
   });
   for (const c of mesh.children) if (c.visible) {
     c.visible = false;
@@ -63277,6 +63540,7 @@ var World = class {
     if (this.casWait) this.casWait = this.casWait.filter((q) => q.tile !== t2.key);
     if (this.swings) this.swings = this.swings.filter((q) => q.tile !== t2.key);
     if (this.busStops) this.busStops = this.busStops.filter((q) => q.tile !== t2.key);
+    if (this.rents) this.rents = this.rents.filter((q) => q.tile !== t2.key);
     if (this.landmarksHere) this.landmarksHere = this.landmarksHere.filter((q) => q.tile !== t2.key);
     this.tunnels = this.tunnels.filter((q) => q.tile !== t2.key);
     this.deadEnds = this.deadEnds.filter((q) => q.tile !== t2.key);
@@ -64575,7 +64839,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -65709,6 +65973,11 @@ var World = class {
       this.busStopsBuild(t2, ways.busStops);
     } catch (e) {
       console.warn("[overpass] bus stops", e);
+    }
+    if (!partial) try {
+      this.rentsBuild(t2, ways);
+    } catch (e) {
+      console.warn("[overpass] scooter bays", e);
     }
     if (!partial) for (const q of lmNear) {
       if (q.x < t2.i * TILE || q.x >= (t2.i + 1) * TILE || q.z < t2.j * TILE || q.z >= (t2.j + 1) * TILE) continue;
@@ -68290,12 +68559,67 @@ var World = class {
         /* (you can sit on it: it runs along the shelter, facing the stop) */
         for (const e of [-0.5, 0.5]) (this.benches = this.benches || []).push({ x: x + a * Math.cos(yaw) + (d + e) * Math.sin(yaw), z: z - a * Math.sin(yaw) + (d + e) * Math.cos(yaw), y: y + b, ry: yaw - Math.PI / 2, tile: t2.key, bus: true });
       }
-      bs.push({ key: q.key, x, z, tile: t2.key, name: q.name });
+      bs.push({ key: q.key, x, z, tile: t2.key, name: q.name, bi: !!r && r.d < 1.2 });
     }
     if (!any) return;
     for (const m of stopMeshes(K9, THREE33.Mesh, 300)) {
       this.group.add(m);
       t2.meshes.push(m);
+    }
+  }
+  // ---------- rental e-scooters at the kerb ----------
+  /* where they really are on the map (scooter bays first, then bike-share docks); in a built-up square with none, by some of its bus and tram stops.
+     Picked from the map's own numbers, so everyone playing finds the same ones */
+  rentsBuild(t2, ways) {
+    const x0 = t2.i * TILE, z0 = t2.j * TILE, RS = this.rents || (this.rents = []), real = (ways.rents || []).slice().sort((a, b) => a.bike - b.bike || a.id - b.id), num = (k) => +String(k).replace(/\D/g, "") || 0;
+    let L = real.slice(0, 8), mx = 3;
+    if (!L.length) {
+      let n = 0;
+      for (const w2 of ways) if (w2.tags && w2.tags.building) n++;
+      if (n < 25) return;
+      L = (ways.busStops || []).concat(ways.stops || []).filter((q) => num(q.key) % 4 === 1).sort((a, b) => num(a.key) - num(b.key)).map((q) => ({ key: "rs" + q.key, id: num(q.key), lat: q.lat, lon: q.lon, op: "", up: 7.5 }));
+      mx = 1;
+    }
+    let k = 0;
+    for (const q of L) {
+      if (k >= mx) break;
+      const [px, pz] = this.proj(q.lat, q.lon);
+      if (px < x0 || px >= x0 + TILE || pz < z0 || pz >= z0 + TILE || RS.some((b) => b.key === q.key || hyp2(b.x - px, b.z - pz) < 25)) continue;
+      const r = this.nearRoad(px, pz, 2);
+      if (!r || r.seg.bridge || r.d > 45 || /^(motorway|trunk)/.test(r.seg.type || "")) continue;
+      const S0 = r.seg, ex = S0.x1 - S0.x0, ez = S0.z1 - S0.z0, l = hyp2(ex, ez) || 1, ux = ex / l, uz = ez / l, sd = (px - r.px) * -uz + (pz - r.pz) * ux >= 0 ? 1 : -1, off = (S0.hw || 3.5) + 1.35;
+      /* a clear bit of kerb: right there, or a few steps either way */
+      for (const u of [0, 4, -4, 8, -8]) {
+        const a = u + (q.up || 0), bx2 = r.px + ux * a - uz * sd * off, bz = r.pz + uz * a + ux * sd * off, rr = this.nearRoad(bx2, bz, 1);
+        if (this.onRoad(bx2, bz, 0.7) || rr && rr.d < (rr.seg.hw || 3.5) + 0.8) continue;
+        if (this.collide(bx2, bz, 1.5) || this.water.inside(bx2, bz) || this.nearTrack && this.nearTrack(bx2, bz, 3)) continue;
+        if ((this.busStops || []).some((b) => hyp2(b.x - bx2, b.z - bz) < 3.2)) continue;
+        /* frame: +x away from the road */
+        let yaw = Math.atan2(ux, uz);
+        if ((bx2 - r.px) * Math.cos(yaw) - (bz - r.pz) * Math.sin(yaw) < 0) yaw += Math.PI;
+        const c = Math.cos(yaw), s = Math.sin(yaw), y = Math.max(this.elev.at(bx2, bz), this.elev.at(bx2 + s * 1.4, bz + c * 1.4), this.elev.at(bx2 - s * 1.4, bz - c * 1.4)) + 0.02;
+        /* one company a neighbourhood, unless the map names one */
+        const nm = q.op.toLowerCase(), i9 = /lime/.test(nm) ? 0 : /bird|spin/.test(nm) ? 1 : /tier|dott|voi/.test(nm) ? 2 : /bolt|neuron/.test(nm) ? 3 : hash("rent" + Math.floor(t2.i / 4) + "," + Math.floor(t2.j / 4) + (real.length > 1 ? k % 2 : "")) % 4;
+        const o = { key: q.key, x: bx2, z: bz, y, yaw, co: i9, tile: t2.key, kind: "rent", slots: RENT_SLOTS.map((z) => ({ x: bx2 + 0.1 * c + z * s, z: bz - 0.1 * s + z * c, yaw: yaw - Math.PI / 2, gone: 0 })) };
+        const bay = new THREE33.Mesh(rentBay(i9), rentMat());
+        bay.position.set(bx2, y, bz);
+        bay.rotation.y = yaw;
+        bay.receiveShadow = true;
+        const g = rentGeo(i9), inst = o.inst = new THREE33.InstancedMesh(g, pedMesh.mat, 4);
+        inst.castShadow = true;
+        inst.frustumCulled = false;
+        rentShow(o);
+        bay.userData.far = 190;
+        inst.userData.far = 95;
+        bay.userData.bbXZ = inst.userData.bbXZ = [bx2 - 2, bx2 + 2, bz - 2, bz + 2];
+        for (const m of [bay, inst]) {
+          this.group.add(m);
+          t2.meshes.push(m);
+        }
+        RS.push(o);
+        k++;
+        break;
+      }
     }
   }
   // ---------- famous landmarks (landmarks.js), where they really stand ----------
@@ -72558,8 +72882,22 @@ var isGarage = (tg) => !!tg && ((tg.amenity === "parking" || tg.building === "pa
 function busesOf(els, out, W3) {
   const bw = W3.busWays || (W3.busWays = /* @__PURE__ */ new Map());
   out.busStops = [];
+  out.rents = [];
+  let pts = null;
+  const rs = (id) => {
+    if (!pts) {
+      pts = /* @__PURE__ */ new Map();
+      for (const e of els) if (e.type === "node") pts.set(e.id, [e.lat, e.lon]);
+    }
+    return pts.get(id);
+  };
   for (const el of els) {
     const t2 = el.tags || {};
+    if (el.type !== "relation" && /^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$/.test(t2.amenity || "") && t2.access !== "private") {
+      const c = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry && el.geometry[0] ? [el.geometry[0].lat, el.geometry[0].lon] : el.nodes ? rs(el.nodes[0]) : null;
+      if (c && Number.isFinite(c[0])) out.rents.push({ key: "rn" + el.id, id: +el.id || 0, lat: c[0], lon: c[1], bike: t2.amenity === "bicycle_rental", op: String(t2.brand || t2.operator || t2.network || "").slice(0, 40) });
+      continue;
+    }
     if (el.type === "relation" && /^(bus|trolleybus)$/.test(t2.route || "") && el.members) {
       const ref = String(t2.ref || t2.name || "BUS").slice(0, 4);
       for (const m of el.members) if (m.type === "way" && !bw.has(m.ref)) bw.set(m.ref, ref);
@@ -94392,7 +94730,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zi";
+var GAME_VER = "2026.12.24zj";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -95743,7 +96081,7 @@ function trafficRoute(a) {
   let dist = a.len - a.d;
   for (const q of R5) dist += q ? q.len : 0;
   while (dist < 42 && R5.length < 10 && R5[R5.length - 1] !== null) {
-    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz, stay: a.stay } : a, nx = trafficNext(from);
+    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz, stay: a.stay, bus: a.bus, rig: a.rig } : a, nx = trafficNext(from);
     if (!nx) {
       R5.push(null);
       break;
@@ -96418,6 +96756,250 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("pointerdown", (e) => {
   if (e.target && e.target.closest && e.target.closest('[data-k="gas"]')) W2.pedN = (W2.pedN || 0) + 1;
 }, true);
+/* ---------- rental e-scooters: a painted bay at the kerb with a sign and four of them lined up. Two draws a rack: the bay, and the scooters, which are all one shape ---------- */
+var RENT_CO = [
+  { id: "SLIME", tag: "Ride responsibly-ish", ink: "#12351a", bg: "#8bd450", code: () => pedCode({ st: 0, a: 3, b: 12, r: 15, p: 0, x: 12 }) },
+  { id: "NERD", tag: "Um, actually, it's a kick scooter", ink: "#ffffff", bg: "#17181b", code: () => pedCode({ st: 0, a: 15, b: 12, r: 15, p: 0, x: 12 }) },
+  { id: "TIRED", tag: "Why walk?", ink: "#ffffff", bg: "#19b5a5", code: () => pedCode({ st: 1, a: 5, b: 8, r: 15, p: 0, x: 12 }) },
+  { id: "DOLT", tag: "Helmet not included", ink: "#ffffff", bg: "#ff7a1a", code: () => pedCode({ st: 0, a: 1, b: 14, r: 15, p: 0, x: 12 }) }
+];
+var RENT_UNLOCK = 3, RENT_MIN = 1;
+var rentKit = { mat: null, geo: /* @__PURE__ */ new Map() };
+function rentMat() {
+  if (rentKit.mat) return rentKit.mat;
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const x = c.getContext("2d");
+  x.fillStyle = "#ffffff";
+  x.fillRect(0, 0, 1024, 512);
+  RENT_CO.forEach((q, i) => {
+    const X = i * 256 + 4;
+    x.fillStyle = q.bg;
+    x.fillRect(X, 0, 248, 372);
+    x.fillStyle = q.ink;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    const fit = (t2, y, px, w2, wt) => {
+      do x.font = `${wt} ${px}px Satoshi, Arial, sans-serif`;
+      while (x.measureText(t2).width > w2 && --px > 8);
+      x.fillText(t2, X + 124, y);
+    };
+    fit(q.id, 58, 74, 220, 900);
+    /* the scooter on the sign */
+    x.strokeStyle = q.ink;
+    x.lineWidth = 11;
+    x.lineCap = x.lineJoin = "round";
+    x.beginPath();
+    x.moveTo(X + 52, 214);
+    x.lineTo(X + 152, 214);
+    x.lineTo(X + 176, 122);
+    x.lineTo(X + 148, 116);
+    x.stroke();
+    for (const e of [52, 186]) {
+      x.beginPath();
+      x.arc(X + e, 222, 17, 0, 7);
+      x.fill();
+    }
+    fit("$" + RENT_UNLOCK + " TO UNLOCK", 272, 32, 220, 800);
+    fit("+ $" + RENT_MIN + " A MINUTE", 308, 26, 220, 700);
+    fit(q.tag, 346, 19, 224, 600);
+    /* and its name for the ground */
+    x.fillStyle = q.bg;
+    x.fillRect(X, 380, 248, 84);
+    x.fillStyle = q.ink;
+    fit(q.id, 424, 62, 220, 900);
+  });
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return rentKit.mat = new THREE76.MeshStandardMaterial({ map: t2, vertexColors: true, roughness: 0.7, metalness: 0.05 });
+}
+/* one company's scooter as a single shape */
+function rentGeo(b) {
+  if (rentKit.geo.has(b)) return rentKit.geo.get(b);
+  const g = pedMesh("#ffffff", "scoot+b" + RENT_CO[b].code()), P = [], N2 = [], C2 = [], v = new THREE76.Vector3(), n = new THREE76.Matrix3();
+  g.updateMatrixWorld(true);
+  g.traverse((o) => {
+    if (!o.isMesh || !o.geometry.attributes.color) return;
+    const q = o.geometry, A = q.attributes, I = q.index ? q.index.array : null, k = I ? I.length : A.position.count;
+    n.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < k; i++) {
+      const j = I ? I[i] : i;
+      v.fromBufferAttribute(A.position, j).applyMatrix4(o.matrixWorld);
+      P.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(A.normal, j).applyMatrix3(n).normalize();
+      N2.push(v.x, v.y, v.z);
+      C2.push(A.color.getX(j), A.color.getY(j), A.color.getZ(j));
+    }
+    q.dispose();
+  });
+  const G4 = new THREE76.BufferGeometry(), F3 = (a) => new THREE76.Float32BufferAttribute(a, 3);
+  G4.setAttribute("position", F3(P));
+  G4.setAttribute("normal", F3(N2));
+  G4.setAttribute("color", F3(C2));
+  /* every rack uses it, so one unloading mustn't throw it away */
+  G4.dispose = () => {
+  };
+  rentKit.geo.set(b, G4);
+  return G4;
+}
+/* the bay, in the rack's own frame: +x is away from the road, z runs along the kerb */
+function rentBay(b) {
+  const P = [], N2 = [], U3 = [], C2 = [], W3 = [0.5, 0.96, 0.5, 0.96], col3 = new THREE76.Color();
+  const q = (a, b2, c, d, uv, tint) => {
+    const e = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, u = [[uv[0], 1 - uv[3]], [uv[2], 1 - uv[3]], [uv[2], 1 - uv[1]], [uv[0], 1 - uv[1]]], V3 = [a, b2, c, d];
+    col3.set(tint);
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      P.push(...V3[i]);
+      N2.push(n[0] / l, n[1] / l, n[2] / l);
+      U3.push(...u[i]);
+      C2.push(col3.r, col3.g, col3.b);
+    }
+  };
+  const flat = (x0, x1, z0, z1, y, tint, uv = W3) => q([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], uv, tint);
+  const box5 = (w2, h, d, x, y, z, c) => {
+    const X = w2 / 2, Y3 = h / 2, Z4 = d / 2, p = (a, b2, e) => [x + a * X, y + b2 * Y3, z + e * Z4];
+    q(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), W3, c);
+    q(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), W3, c);
+    q(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), W3, c);
+    q(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), W3, c);
+    q(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), W3, c);
+  };
+  const Q = RENT_CO[b], u0 = (b * 256 + 6) / 1024, u1 = (b * 256 + 250) / 1024;
+  /* a slab a little proud of the ground, painted, with a white edge, and the name to read from the pavement */
+  box5(1.66, 0.12, 3.3, 0.1, -0.03, 0, "#6d737a");
+  flat(-0.7, 0.9, -1.62, 1.62, 0.034, Q.bg);
+  for (const e of [-1, 1]) flat(-0.7, 0.9, e * 1.6 - 0.03, e * 1.6 + 0.03, 0.037, "#ffffff"), flat(0.1 + e * 0.8 - 0.03, 0.1 + e * 0.8 + 0.03, -1.62, 1.62, 0.037, "#ffffff");
+  /* (lettering along z, right way up as you walk up from the pavement) */
+  q([0.88, 0.04, 0.55], [0.88, 0.04, -0.55], [0.5, 0.04, -0.55], [0.5, 0.04, 0.55], [u0, 384 / 512, u1, 462 / 512], "#ffffff");
+  /* front wheels rest against a low rail */
+  box5(0.06, 0.05, 2.7, -0.56, 0.2, -0.1, "#c3c8ce");
+  for (const z of [-1.4, -0.1, 1.2]) box5(0.05, 0.17, 0.05, -0.56, 0.1, z, "#8f969d");
+  /* the sign */
+  box5(0.07, 2.35, 0.07, 0.62, 1.18, 1.44, "#2b3138");
+  box5(0.07, 1.05, 0.7, 0.62, 1.86, 1.44, "#2b3138");
+  for (const e of [-1, 1]) q([0.62 + e * 0.038, 1.36, 1.44 + e * 0.33], [0.62 + e * 0.038, 1.36, 1.44 - e * 0.33], [0.62 + e * 0.038, 2.36, 1.44 - e * 0.33], [0.62 + e * 0.038, 2.36, 1.44 + e * 0.33], [u0, 0, u1, 372 / 512], "#ffffff");
+  const g = new THREE76.BufferGeometry(), F3 = (a, k) => new THREE76.Float32BufferAttribute(a, k);
+  g.setAttribute("position", F3(P, 3));
+  g.setAttribute("normal", F3(N2, 3));
+  g.setAttribute("uv", F3(U3, 2));
+  g.setAttribute("color", F3(C2, 3));
+  return g;
+}
+/* where the four stand: nose to the road, leaning a touch the same way */
+var RENT_SLOTS = [-1.12, -0.5, 0.12, 0.74];
+/* ---------- hiring one ---------- */
+function rentNear(r = 1.7) {
+  if (!foot || foot.room || foot.tram || foot.anim || foot.swim || foot.down > 0 || mode !== "world") return null;
+  let best = null, bd = r;
+  for (const k of world.rents || []) {
+    if (Math.abs(k.x - foot.x) > 6 || Math.abs(k.z - foot.z) > 6 || Math.abs(k.y - foot.y) > 2) continue;
+    for (const s of k.slots) {
+      if (s.gone) continue;
+      const d = hyp2(s.x - foot.x, s.z - foot.z);
+      if (d < bd) bd = d, best = { k, s };
+    }
+  }
+  return best;
+}
+function rentAct() {
+  const q = rentNear();
+  return q ? { ic: "🛴", label: `Rent a scooter · $${RENT_UNLOCK}`, go: () => rentTake(q) } : null;
+}
+/* put a rack's scooters where they stand (one that's out is folded away to nothing) */
+function rentShow(k) {
+  if (!k.inst) return;
+  const m = rentShow.m || (rentShow.m = new THREE76.Matrix4()), q = rentShow.q || (rentShow.q = new THREE76.Quaternion()), p = rentShow.p || (rentShow.p = new THREE76.Vector3()), s1 = rentShow.s || (rentShow.s = new THREE76.Vector3()), up = rentShow.u || (rentShow.u = new THREE76.Vector3(0, 1, 0));
+  k.slots.forEach((s, i) => {
+    const e = s.gone ? 1e-4 : 1;
+    k.inst.setMatrixAt(i, m.compose(p.set(s.x, k.y + 0.035, s.z), q.setFromAxisAngle(up, s.yaw), s1.set(e, e, e)));
+  });
+  k.inst.instanceMatrix.needsUpdate = true;
+}
+function rentTake(q) {
+  const { k, s } = q, C9 = RENT_CO[k.co];
+  if (wallet() < RENT_UNLOCK) {
+    hudMsg(`IT'S $${RENT_UNLOCK} TO UNLOCK · YOU'RE A BIT SHORT`, 1800);
+    return true;
+  }
+  pay(RENT_UNLOCK);
+  s.gone = performance.now();
+  rentShow(k);
+  try {
+    syncDriver(player.mesh, player.model, null);
+  } catch {
+  }
+  if (!ownCar) ownCar = carSnap();
+  else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
+  const car = new Car("#ffffff", "scoot+b" + C9.code());
+  scene.add(car.mesh);
+  car.mesh.userData.rent = k.co;
+  takeMesh(car.mesh, "scoot", s.x, s.z, world.groundY(s.x, s.z, k.y + 0.5), s.yaw);
+  player.hp = HP_MAX;
+  rentStart(k.co);
+  try {
+    Audio2.chime(4);
+  } catch {
+  }
+  footEnter(true, true);
+  return true;
+}
+function rentStart(co) {
+  W2.rent = { co, mesh: player.mesh, t: 0, cost: RENT_UNLOCK, on: false };
+  hudMsg(`🛴 ${RENT_CO[co].id} UNLOCKED · $${RENT_MIN} A MINUTE · GET OFF ANYWHERE TO END IT`, 2800);
+}
+function rentStep(dt) {
+  const now = performance.now();
+  if ((rentStep.t = (rentStep.t || 0) - dt) <= 0) {
+    rentStep.t = 1;
+    /* somebody always brings them back (while you're not looking) */
+    for (const k of world.rents || []) {
+      let ch = false;
+      for (const s of k.slots) if (s.gone && now - s.gone > 24e4 && hyp2(k.x - (foot || player).x, k.z - (foot || player).z) > 45) s.gone = 0, ch = true;
+      if (ch) rentShow(k);
+      if (foot && !foot.room && !foot.tram && hyp2(k.x - foot.x, k.z - foot.z) < 4.5 && !(now - (W2.rentSaid || -1e9) < 6e4)) {
+        W2.rentSaid = now;
+        hudMsg(`🛴 ${RENT_CO[k.co].id} · $${RENT_UNLOCK} TO UNLOCK, $${RENT_MIN} A MINUTE · WALK UP TO ONE`, 2600);
+      }
+    }
+  }
+  const R5 = W2.rent, co = player.mesh && player.mesh.userData.rent;
+  if (!R5) {
+    /* back on one you'd left: that's another ride */
+    if (co != null && !foot && mode === "world") {
+      pay(Math.min(RENT_UNLOCK, wallet()));
+      rentStart(co);
+    }
+    return;
+  }
+  if (player.mesh === R5.mesh && !foot) {
+    R5.on = true;
+    const m = Math.floor(R5.t / 60);
+    R5.t += dt;
+    if (Math.floor(R5.t / 60) > m) {
+      const n = Math.min(RENT_MIN, wallet());
+      pay(n);
+      R5.cost += n;
+    }
+    return;
+  }
+  if (player.mesh === R5.mesh && !R5.on) return;
+  W2.rent = null;
+  hudMsg(`🛴 RIDE OVER · ${Math.max(1, Math.ceil(R5.t / 60))} MIN · $${R5.cost}`, 2400);
+  /* a long way from where you left your car? it's brought round */
+  const o = ownCar, me = foot || player;
+  if (!o || player.mesh !== R5.mesh || hyp2(o.x - me.x, o.z - me.z) < 120) return;
+  const rp = world.nearestRoadPoint(me.x, me.z, 260);
+  if (!rp) return;
+  o.x = rp.x + Math.cos(rp.yaw) * 2.6;
+  o.z = rp.z - Math.sin(rp.yaw) * 2.6;
+  o.yaw = rp.yaw;
+  o.y = world.groundY(o.x, o.z);
+  o.mesh.position.set(o.x, o.y, o.z);
+  o.mesh.rotation.set(0, o.yaw, 0, "YXZ");
+  setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 2500);
+}
 /* ---------- buying and styling them ---------- */
 var PED_GOODS = [
   { id: "wh_cycle", kind: "wheels", ped: "cycle", name: "Kerbhopper Bicycle", price: 350, icon: "🚲", desc: "Tap to pedal, never needs gas. Five styles, any colors, your design" },
@@ -96988,6 +97570,14 @@ function trainStep(dt) {
   }
   trains.setMirror(!!W2.mirror && net.role === "guest");
   trains.update(dt, { x: me.x, z: me.z, players: pl });
+  try {
+    busesStep(dt);
+  } catch (e) {
+    if (!W2.busErr) {
+      W2.busErr = 1;
+      console.warn("[overpass] buses:", e);
+    }
+  }
   tramFollow();
   tramBoard();
   if (vr.presenting && foot && foot.tram) vr.place(scene, foot.x, foot.y + FOOT_EYE, foot.z, foot.yaw);
@@ -97052,12 +97642,343 @@ function trainStep(dt) {
 var _tv = new THREE76.Vector3();
 var _tv2 = new THREE76.Vector3();
 var tramOf = (c) => c && c.m && c.m.inner ? c.m : null;
+/* ---------- riding the bus. It works like the trams: walk in through the open doors, stand or sit, ring the bell, walk out at a
+   stop. A bus is one of the traffic (or, when you're visiting a friend, your copy of one of theirs), so everybody rides the same one ---------- */
+var BUS_M = {};
+var busCarM = (s) => BUS_M[s] || (BUS_M[s] = { wd: BUS_IN.wd, hgt: BUS_IN.hgt, y0: BUS_IN.fl, doors: BUS_IN.doors, side: s, inner: { fy: BUS_IN.fl, x: 0.72, z0: -4.62, z1: 4.8 }, cord: { x: 1.16, y: 2.4, z0: -4.9, z1: 3.9 }, seats: BUS_SEATS.map(([x, z]) => [x * s, z]) });
+var isBusMesh = (car) => car.mesh.userData.bigLook === "bus";
+function busOf(o, id, m) {
+  if (o.busR) return o.busR;
+  const look = o.car.mesh.getObjectByName("biglook"), s = look && look.userData.side || busSideNow();
+  return o.busR = { bus: true, tram: true, m, nid: id, o, car: o.car, look, doorK: 0, open9: false, cars: [{ obj: o.car.mesh, m: busCarM(s) }], get v() {
+    return (m ? o.sp : o.speed) || 0;
+  } };
+}
+function busAll() {
+  const L = [];
+  if (W2.mirror) {
+    for (const [id, m] of mcars) if (!m.gone && isBusMesh(m.car)) L.push(busOf(m, id, true));
+  } else for (const a of W2.traffic) if (a.big === "bus") L.push(busOf(a, a.nid, false));
+  return L;
+}
+var busFind = (nid) => {
+  if (W2.mirror) {
+    const m = mcars.get(nid);
+    return m && isBusMesh(m.car) ? busOf(m, nid, true) : null;
+  }
+  const a = W2.traffic.find((q) => q.nid === nid && q.big === "bus");
+  return a ? busOf(a, nid, false) : null;
+};
+var rideOpen = (tr) => tr.bus ? tr.doorK > 0.85 : trains.isOpen(tr);
+var rideLost = (R5) => R5.tr.bus ? !(R5.tr.m ? mcars.get(R5.tr.nid) === R5.tr.o : W2.traffic.includes(R5.tr.o)) : !trains.list.includes(R5.tr) || !R5.tr.cars.includes(R5.c);
+/* anybody aboard? (then it isn't cleared away, wherever it goes) */
+function busRidden(a) {
+  if (!a.busR) return false;
+  if (foot && foot.tram && foot.tram.tr === a.busR) return true;
+  for (const r of W2.remotes.values()) if (r.walker && r.walker.tram && r.walker.tram.c === a.busR.cars[0]) return true;
+  return false;
+}
+/* somebody by the doors: the driver waits a moment for them */
+function busWaitFor(a) {
+  const c = Math.cos(a.car.yaw), sn = Math.sin(a.car.yaw), s = a.busR ? a.busR.cars[0].m.side : busSideNow();
+  const by = (x, z) => {
+    const dx = x - a.car.x, dz = z - a.car.z, lx = (dx * c - dz * sn) * s, lz = dx * sn + dz * c;
+    return lx > 1 && lx < 7 && Math.abs(lz) < 9;
+  };
+  if (foot && !foot.tram && !foot.room && by(foot.x, foot.z)) return true;
+  for (const r of W2.remotes.values()) if (r.walker && !r.walker.tram && by(r.walker.x, r.walker.z)) return true;
+  return false;
+}
+/* what the driver's up to at a stop; gives the speed to aim for */
+function busDrive(a, dt, target, reach) {
+  const car = a.car, sd = W2.lht ? -1 : 1;
+  a.bsNear = false;
+  if (a.scared > 0 || a.pull) return target;
+  if ((a.bsWait || 0) > 0) {
+    a.bsNear = true;
+    a.bsT = (a.bsT || 0) + dt;
+    a.bsWait -= dt;
+    if (a.bsT < 25 && busWaitFor(a)) a.bsWait = Math.max(a.bsWait, 1.6);
+    return 0;
+  }
+  const halt = (t2, key2) => {
+    a.bsWait = t2;
+    a.bsT = 0;
+    a.bell9 = 0;
+    if (key2) a.lastBs = key2;
+  };
+  /* a bell's rung: pull in as soon as it's not in the middle of a turn */
+  if (a.bell9) {
+    a.bell9 += dt;
+    if (!a.turnSig || a.bell9 > 7) {
+      a.bsNear = true;
+      if (a.speed < 0.35) halt(9);
+      return Math.min(target, a.speed < 1 ? 0 : a.speed - 0.75);
+    }
+  }
+  for (const b of world.busStops || []) {
+    if (b.key === a.lastBs || Math.abs(b.x - car.x) > 60 || Math.abs(b.z - car.z) > 60) continue;
+    const rx = b.x - car.x, rz = b.z - car.z, f = rx * a.dx + rz * a.dz, lat = (rz * a.dx - rx * a.dz) * sd;
+    if (f < 1 || f > reach + 12 || (b.bi ? Math.abs(lat) > 9 : lat < -1.5 || lat > 9)) continue;
+    const d = f - 4.2;
+    a.bsNear = f < 24;
+    if (d < 1.8 && a.speed < 0.8) halt(7 + Math.random() * 4, b.key);
+    return Math.min(target, d < 0.8 ? 0 : Math.min(a.cruise, Math.sqrt(2 * 2.2 * d)));
+  }
+  return target;
+}
+/* one's called for a stop: it starts well back up the road and drives to you, along the street the stop's on */
+function busSend(stop) {
+  const r = world.nearRoad(stop.x, stop.z, 2);
+  if (!r) return false;
+  const s0 = r.seg, l0 = hyp2(s0.x1 - s0.x0, s0.z1 - s0.z0) || 1, ux = (s0.x1 - s0.x0) / l0, uz = (s0.z1 - s0.z0) / l0, sd = W2.lht ? -1 : 1;
+  const lat = ((stop.z - r.pz) * ux - (stop.x - r.px) * uz) * sd, first = lat >= 0 ? 1 : -1, go = (dir) => {
+    const L = [{ seg: s0, dir }];
+    let far = dir > 0 ? hyp2(r.px - s0.x0, r.pz - s0.z0) : hyp2(s0.x1 - r.px, s0.z1 - r.pz), at = { seg: s0, dir: -dir, dx: -ux * dir, dz: -uz * dir, stay: 1, bus: "" };
+    const seen = /* @__PURE__ */ new Set([s0]);
+    while (far < 170 && L.length < 60) {
+      const n = trafficNext(at);
+      if (!n || seen.has(n.o)) break;
+      seen.add(n.o);
+      const dx = (n.o.x1 - n.o.x0) * n.nd, dz = (n.o.z1 - n.o.z0) * n.nd, l = hyp2(dx, dz) || 1;
+      if (!tileReadyAt(n.o.x0, n.o.z0) || !tileReadyAt(n.o.x1, n.o.z1)) break;
+      L.push({ seg: n.o, dir: -n.nd });
+      far += l;
+      at = { seg: n.o, dir: n.nd, dx: dx / l, dz: dz / l, stay: 1, bus: "" };
+    }
+    return { L, far };
+  };
+  let P = null;
+  for (const dir of stop.bi ? [first, -first] : [first]) for (let k = 0; k < 4; k++) {
+    const q = go(dir);
+    if (!P || q.far > P.far) P = q;
+    if (P.far >= 150) break;
+  }
+  if (!P || P.far < 70) return false;
+  const start = P.L[P.L.length - 1], ref = world.busWays && (world.busWays.get(s0.wid) || world.busWays.get(start.seg.wid)) || String(1 + hashStr(stop.key) % 98);
+  const car = new Car(TRAFFIC_COLORS[0], "van");
+  trafficFadePrep(car);
+  car.drvDue = false;
+  car.lamps = trafficLamps(car);
+  const a = { stay: 1, car, d: 0.5, big: "bus", half: 6, bus: ref, speed: 0, cruise: trafficCruise(start.seg) * 0.8, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: 100, ci: 0 };
+  dressBig(car.mesh, "bus", ref, a.nid);
+  busLamps(car, 6);
+  setTrafficSeg(a, start.seg, start.dir);
+  /* its way to the stop is settled already */
+  a.route = [];
+  let px = a.dx, pz = a.dz;
+  for (let i = P.L.length - 2; i >= 0; i--) {
+    const q = P.L[i], dx = (q.seg.x1 - q.seg.x0) * q.dir, dz = (q.seg.z1 - q.seg.z0) * q.dir, len = hyp2(dx, dz) || 1;
+    a.route.push({ o: q.seg, nd: q.dir, dot: (dx * px + dz * pz) / len, n: 1, len, dx: dx / len, dz: dz / len, pdx: px, pdz: pz });
+    px = dx / len;
+    pz = dz / len;
+  }
+  a.routeFor = a.seg;
+  a.routeDir = a.dir;
+  a.speed = a.cruise * 0.8;
+  a.laneCur = a.lane;
+  const s = start.seg, x = start.dir > 0 ? s.x0 : s.x1, z = start.dir > 0 ? s.z0 : s.z1;
+  car.yaw = Math.atan2(a.dx, a.dz);
+  car.pitch = car.roll = 0;
+  car.x = x;
+  car.z = z;
+  car.y = s.bridge ? s.y0 : world.heightAt(x, z);
+  car.sync(0);
+  trafficSetAlpha(car, 0);
+  scene.add(car.mesh);
+  W2.traffic.push(a);
+  return true;
+}
+/* its lamps are where a bus has them, not where a van does */
+function busLamps(car, h2) {
+  if (car.lamps && car.lamps.L) car.lamps.L = { ...car.lamps.L, zf: h2 - 0.02, zr: -h2 - 0.02, xs: [-0.82, 0.82], y: 0.92 };
+}
+function busStopNear(x, z, r = 9) {
+  let best = null, bd = r;
+  for (const b of world.busStops || []) {
+    const d = hyp2(b.x - x, b.z - z);
+    if (d < bd) bd = d, best = b;
+  }
+  return best;
+}
+/* stand at a stop for a few seconds and, if there isn't one on its way already, a bus sets off for you */
+function busCallStep(dt) {
+  if ((W2.busCallT = (W2.busCallT || 0) - dt) > 0) return;
+  W2.busCallT = 1;
+  const me = foot && !foot.tram && !foot.room && !foot.anim ? foot : null, mine = me && busStopNear(me.x, me.z);
+  if (!mine) W2.busAt = null;
+  else if (W2.busAt !== mine.key) {
+    W2.busAt = mine.key;
+    if (!(performance.now() - (W2.busSaid || -1e9) < 45e3)) {
+      W2.busSaid = performance.now();
+      hudMsg(`🚏 ${mine.name ? mine.name.toUpperCase() + " · " : ""}WAIT HERE FOR A BUS`, 2200);
+    }
+  }
+  if (W2.mirror) return;
+  const L = mine ? [mine] : [];
+  if (net.role === "host") for (const r of W2.remotes.values()) {
+    const w2 = r.walker, q = w2 && !w2.tram && hyp2(w2.x - (foot || player).x, w2.z - (foot || player).z) < SHARE_R + 150 && busStopNear(w2.x, w2.z);
+    if (q && !L.includes(q)) L.push(q);
+  }
+  const W9 = W2.busWant || (W2.busWant = /* @__PURE__ */ new Map());
+  for (const k of [...W9.keys()]) if (!L.some((q) => q.key === k)) W9.delete(k);
+  for (const q of L) {
+    const n = (W9.get(q.key) || 0) + 1;
+    W9.set(q.key, n);
+    if (n < 4) continue;
+    const buses = W2.traffic.filter((a) => a.big === "bus" && !a.doomed);
+    /* one's there now, or it's coming this way */
+    if (buses.some((a) => {
+      const dx = q.x - a.car.x, dz = q.z - a.car.z, d = hyp2(dx, dz);
+      return d < 16 && a.bsWait > 0 || a.lastBs !== q.key && d < 200 && dx * a.dx + dz * a.dz > d * 0.6;
+    })) continue;
+    W9.set(q.key, -22);
+    if (buses.length >= 5) continue;
+    try {
+      if (busSend(q) && q === mine) hudMsg("🚌 A BUS IS ON ITS WAY", 1800);
+    } catch (e) {
+      console.warn("[overpass] bus", e);
+    }
+  }
+}
+function busesStep(dt) {
+  busCallStep(dt);
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const R5 of busAll()) {
+    const o = R5.o, car = R5.car, d = hyp2(car.x - cx, car.z - cz);
+    const open = R5.m ? !!(o.fl & 64) : Math.abs(o.speed) < 0.3 && ((o.bsWait || 0) > 0.7 && (o.bsT || 0) > 0.4 || !!o.pull || !!o.disabled);
+    if (open !== R5.open9) {
+      R5.open9 = open;
+      if (d < 30) try {
+        Audio2.door(open);
+      } catch {
+      }
+    }
+    R5.doorK = Math.max(0, Math.min(1, R5.doorK + (open ? dt : -dt) / 0.9));
+    const k = R5.doorK;
+    if (R5.look) busLod(R5.look, foot && foot.tram && foot.tram.tr === R5 ? 0 : d, k * k * (3 - 2 * k));
+  }
+}
+/* in through the doors. true once you're aboard */
+function busBoard() {
+  for (const R5 of busAll()) {
+    if (Math.abs(R5.car.x - foot.x) > 10 || Math.abs(R5.car.z - foot.z) > 10) continue;
+    const op = rideOpen(R5), c = R5.cars[0], M2 = c.m, o = c.obj;
+    if (!op) continue;
+    if ((W2.busHintT || 0) < performance.now()) {
+      W2.busHintT = performance.now() + 2e4;
+      hudMsg("🚌 WALK IN THROUGH THE OPEN DOORS TO RIDE", 2200);
+    }
+    o.updateMatrixWorld();
+    const L = o.worldToLocal(_tv.set(foot.x, foot.y + 0.3, foot.z));
+    if (L.x * M2.side < 0 || Math.abs(L.x) > M2.wd / 2 + 0.75 || Math.abs(L.y - M2.inner.fy) > 1.6) continue;
+    const dz = M2.doors.find((z) => Math.abs(L.z - z) < 0.62);
+    if (dz == null) continue;
+    const yw = o.rotation.y, ix = -M2.side * Math.cos(yw), iz = M2.side * Math.sin(yw);
+    if (Math.sin(foot.dir) * ix + Math.cos(foot.dir) * iz < 0.35) continue;
+    foot.tram = { tr: R5, c, lx: M2.side * (M2.wd / 2 - 0.35), lz: Math.min(dz, M2.inner.z1), yaw: null, sit: 0 };
+    foot.kvx = foot.kvz = 0;
+    foot.jy = foot.jv = 0;
+    W2.snapCam = true;
+    if (!R5.m) R5.o.bsWait = Math.max(R5.o.bsWait || 0, 2.5);
+    hudMsg(vr.presenting ? "🚌 ON THE BUS · PULL THE RED CORD TO STOP" : "🚌 ON THE BUS · 🪑 BY A SEAT TO SIT · 🔔 TO STOP", 2600);
+    try {
+      Audio2.chime(2);
+    } catch {
+    }
+    tramFollow();
+    return true;
+  }
+  return false;
+}
+/* the nearest free seat within reach */
+function busSeat() {
+  const R5 = foot && foot.tram;
+  if (!R5 || !R5.tr.bus || R5.sit) return null;
+  let best = null, bd = 1.1;
+  R5.c.m.seats.forEach(([x, z], i) => {
+    const d = hyp2(x - R5.lx, z - R5.lz);
+    if (d >= bd) return;
+    for (const r of W2.remotes.values()) {
+      const T3 = r.walker && r.walker.tram;
+      if (T3 && T3.c === R5.c && hyp2(T3.lx - x, T3.lz - z) < 0.35) return;
+    }
+    bd = d;
+    best = { bus: 1, kind: "chair", i, x, z };
+  });
+  return best;
+}
+function busSit(S2) {
+  const R5 = foot.tram;
+  R5.sit = S2.i + 1;
+  R5.lx = S2.x;
+  R5.lz = S2.z;
+  W2.sitP = { bus: 1, kind: "chair", t: 0, x: foot.x, z: foot.z, y: foot.y, yaw: R5.c.obj.rotation.y, floor: foot.y, ox: foot.x, oz: foot.z };
+  foot.yaw = foot.body = R5.c.obj.rotation.y;
+  if (!vr.presenting) footCam.yaw = foot.yaw;
+  foot.sp = 0;
+  foot.crouch = 0;
+  tramFollow();
+  hudMsg("🪑 SITTING · TAP 🧍 OR WALK TO GET UP", 1800);
+  return true;
+}
+function busStand() {
+  const R5 = foot && foot.tram;
+  W2.sitP = null;
+  if (!R5) return true;
+  R5.sit = 0;
+  const I = R5.c.m.inner, a = I.x - 0.38;
+  R5.lx = Math.max(-a, Math.min(a, R5.lx));
+  R5.lz = Math.max(I.z0, Math.min(I.z1, R5.lz));
+  tramFollow();
+  return true;
+}
+/* keeps you in the seat as the bus goes along (called once your feet have been put on its floor) */
+function busSeated(R5, yw) {
+  const P = W2.sitP;
+  if (!P || !P.bus) return void busStand();
+  P.floor = foot.y;
+  P.x = P.ox = P.hx = foot.x;
+  P.z = P.oz = P.hz = foot.z;
+  P.y = foot.y + 0.47;
+  P.yaw = yw;
+  foot.body = yw;
+  foot.y = P.y + 0.87 - FOOT_EYE;
+}
+/* a friend sitting on the same bus */
+function busSitRemote(W22, d, T3) {
+  const hip = (d.standH || 1.64) * 0.47;
+  if (d.leg) {
+    d.leg(0, Math.PI / 2 * 0.96, Math.PI / 2 * 0.98);
+    d.leg(1, Math.PI / 2 * 0.96, Math.PI / 2 * 0.98);
+  }
+  if (!T3[0] && !T3[1]) {
+    _wa2[0].set(-0.14, -0.62, 0.3);
+    _wa2[1].set(0.14, -0.62, 0.3);
+    d.setArms(_wa2);
+  }
+  d.g.position.set(W22.x, W22.y + 0.53 + hip, W22.z);
+  d.g.rotation.set(-0.02, W22.tram.c.obj.rotation.y, 0, "YXZ");
+}
+var busRing = (a) => {
+  if (!a || a.big !== "bus" || a.bsWait > 0) return;
+  a.bell9 = a.bell9 || 0.01;
+};
+/* the route number for your copy of a friend's bus, from the road it's on */
+function busRefAt(x, z) {
+  try {
+    const r = world.nearRoad(x, z, 1);
+    return r && world.busWays && world.busWays.get(r.seg.wid) || "";
+  } catch {
+    return "";
+  }
+}
 function tramHints() {
   if (!foot || foot.room) return;
   const R5 = foot.tram;
   if (R5) {
-    const o = trains.isOpen(R5.tr);
-    if (o && !W2.tramOpenSaid) hudMsg("🚋 DOORS OPEN · WALK OUT TO GET OFF", 2e3);
+    const o = rideOpen(R5.tr);
+    if (o && !W2.tramOpenSaid && !R5.sit) hudMsg((R5.tr.bus ? "🚌" : "🚋") + " DOORS OPEN · WALK OUT TO GET OFF", 2e3);
     W2.tramOpenSaid = o;
     return;
   }
@@ -97075,6 +97996,7 @@ function tramHints() {
 function tramBoard() {
   tramHints();
   if (!foot || foot.tram || foot.room || foot.anim || foot.atm || foot.dump || foot.van || foot.mbx || foot.down > 0 || !(foot.sp > 0.25) || foot.dir == null) return;
+  if (busBoard()) return;
   for (const k of trains.cars) {
     const M2 = tramOf(k.car);
     if (!M2 || !trains.isOpen(k.tr)) continue;
@@ -97103,7 +98025,7 @@ function tramBoard() {
 function tramFollow() {
   const R5 = foot && foot.tram;
   if (!R5) return;
-  if (!trains.list.includes(R5.tr) || !R5.tr.cars.includes(R5.c)) {
+  if (rideLost(R5)) {
     tramOff(true);
     return;
   }
@@ -97124,9 +98046,19 @@ function tramFollow() {
     }
   }
   R5.yaw = yw;
+  if (R5.sit) busSeated(R5, yw);
 }
 function tramWalk(dt, mx, my, h, top) {
   const R5 = foot.tram, M2 = R5.c.m, I = M2.inner, o = R5.c.obj;
+  if (R5.sit && W2.sitP) {
+    W2.sitP.t += dt;
+    foot.sp = 0;
+    foot.dir = null;
+    foot.crouch = 0;
+    if (W2.sitP.t > 0.6 && (Math.abs(mx) > 0.7 || Math.abs(my) > 0.7)) busStand();
+    else tramFollow();
+    return;
+  }
   if (foot.down > 0) {
     foot.down -= dt;
     mx = my = 0;
@@ -97140,9 +98072,9 @@ function tramWalk(dt, mx, my, h, top) {
     foot.dir = Math.atan2(dx, dz);
     const yw = o.rotation.y, c = Math.cos(yw), sn = Math.sin(yw), ldx = dx * c - dz * sn, ldz = dx * sn + dz * c;
     let nx = R5.lx + ldx, nz = Math.max(I.z0, Math.min(I.z1, R5.lz + ldz));
-    const door = M2.doors.find((z) => Math.abs(nz - z) < 0.5), aisle = I.x - 0.38, wall = M2.wd / 2 - 0.3;
+    const door = M2.side && (nx || M2.side) * M2.side < 0 ? void 0 : M2.doors.find((z) => Math.abs(nz - z) < 0.5), aisle = I.x - 0.38, wall = M2.wd / 2 - 0.3;
     if (door != null && Math.abs(nx) > wall && Math.sign(ldx) === Math.sign(nx)) {
-      if (trains.isOpen(R5.tr)) {
+      if (rideOpen(R5.tr)) {
         R5.lz = door;
         tramOff(false, Math.sign(nx));
         return;
@@ -97192,6 +98124,7 @@ function tramOff(lost, sx) {
   if (!R5) return;
   foot.tram = null;
   W2.tramCam = null;
+  if (W2.sitP && W2.sitP.bus) W2.sitP = null;
   if (!lost) {
     const M2 = R5.c.m, o = R5.c.obj;
     o.updateMatrixWorld();
@@ -97212,7 +98145,7 @@ function tramOff(lost, sx) {
       setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 900);
     }
   }
-  if (!lost) hudMsg("OFF THE TRAM", 1e3);
+  if (!lost) hudMsg(R5.tr.bus ? "OFF THE BUS" : "OFF THE TRAM", 1e3);
 }
 function tramCam(dt, want, tx2, ty, tz) {
   const R5 = foot.tram, M2 = R5.c.m, I = M2.inner, o = R5.c.obj;
@@ -97308,6 +98241,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     }
     if (big) try {
       dressBig(car.mesh, big, ref, W2.npcId + 1);
+      busLamps(car, big === "bus" ? 6 : 10);
     } catch (e) {
       big = null;
     }
@@ -97407,7 +98341,7 @@ function hostNpcSend(dt) {
     const k = a.car;
     if (a.alpha < 0.05 || far(k.x, k.z) || c.length >= 70) continue;
     const [la, lo] = world.unproj(k.x, k.z), gy = world.heightAt(k.x, k.z);
-    c.push([a.nid, a.mi, a.ci, q6(la), q6(lo), q2(k.yaw), Math.round(a.speed * 10) / 10, (a.drug ? 1 : 0) | (a.pull ? 2 : 0) | (a.fade < 0 ? 4 : 0) | (a.sig === -1 ? 8 : a.sig === 1 ? 16 : 0) | (a.burn ? 32 : 0), Math.round(((k.y || 0) - (Number.isFinite(gy) ? gy : k.y || 0)) * 10) / 10]);
+    c.push([a.nid, a.mi, a.ci, q6(la), q6(lo), q2(k.yaw), Math.round(a.speed * 10) / 10, (a.drug ? 1 : 0) | (a.pull ? 2 : 0) | (a.fade < 0 ? 4 : 0) | (a.sig === -1 ? 8 : a.sig === 1 ? 16 : 0) | (a.burn ? 32 : 0) | (a.busR && a.busR.open9 ? 64 : 0), Math.round(((k.y || 0) - (Number.isFinite(gy) ? gy : k.y || 0)) * 10) / 10]);
   }
   try {
     for (const e of pedestrians.snapshot ? pedestrians.snapshot() : []) {
@@ -97483,7 +98417,8 @@ function guestNpcStep(dt) {
           car.lamps = trafficLamps(car);
         }
         if (mi >= 100 && mi < 110) try {
-          dressBig(car.mesh, mi === 100 ? "bus" : "semi", "", 7);
+          dressBig(car.mesh, mi === 100 ? "bus" : "semi", mi === 100 ? busRefAt(x, z) : "", mi === 100 && typeof id === "number" ? id : 7);
+          busLamps(car, mi === 100 ? 6 : 10);
         } catch {
         }
         if (fl & 1) {
@@ -97660,6 +98595,7 @@ function updateTraffic(dt) {
     const a = W2.traffic[i], car = a.car;
     let near = 1e9;
     for (const p of pl) near = Math.min(near, hyp2(car.x - p.x, car.z - p.z));
+    if (a.busR && busRidden(a)) near = Math.min(near, 10), a.doomed = false;
     if (a.stuck > 30 && near > 200) a.doomed = true;
     /* once you've left one behind it goes sooner, so there's one to spare for the road ahead */
     const far9 = pl.length === 1 && Math.abs(player.speed || 0) > 6 && (car.x - player.x) * player.vx + (car.z - player.z) * player.vz < 0 ? 200 : TRAFFIC_FAR + Math.min(40, Math.abs(player.speed || 0)) * 3;
@@ -97686,6 +98622,7 @@ function updateTraffic(dt) {
     }
     let blk = null;
     const look = (ox, oz, oy, latMax = 2.4, park = false) => {
+      if (a.big === "bus" && latMax < 6) latMax = 1.75;
       const rx = ox - car.x, rz = oz - car.z, f = rx * a.dx + rz * a.dz - (a.half || 0), lat = Math.abs(rx * a.dz - rz * a.dx);
       if (f > 0.3 && f < reach && lat < latMax && Math.abs(oy - car.y) < 3) {
         if (park && a.pass) return;
@@ -97708,24 +98645,7 @@ function updateTraffic(dt) {
     for (const d of dumped) look(d.x, d.z, d.y, 2.4, true);
     for (const [, r] of W2.remotes) if (r.walker) look(r.walker.x, r.walker.z, r.walker.y, 3.4);
     for (const b of W2.traffic) if (b !== a && b.dx * a.dx + b.dz * a.dz > 0.3) look(b.car.x - b.dx * (b.tail ?? b.half ?? 0), b.car.z - b.dz * (b.tail ?? b.half ?? 0), b.car.y, b.pull ? 1.3 : 2.4, (b.pull || b.hold || b.disabled || a.scared > 0 && b.speed < 0.5) && b.speed < 0.5);
-    if (a.bus != null && world.busStops && !(a.scared > 0)) {
-      if ((a.bsWait || 0) > 0) {
-        a.bsWait -= dt;
-        target = 0;
-      } else for (const b of world.busStops) {
-        if (b.key === a.lastBs || Math.abs(b.x - car.x) > 40 || Math.abs(b.z - car.z) > 40) continue;
-        const rx = b.x - car.x, rz = b.z - car.z, f = rx * a.dx + rz * a.dz, lat = Math.abs(rx * a.dz - rz * a.dx);
-        if (f > -2 && f < reach + 6 && lat < 9) {
-          const d = f - 1;
-          target = Math.min(target, d < 0.8 ? 0 : Math.min(a.cruise, Math.sqrt(2 * 2.5 * d)));
-          if (d < 2.5 && a.speed < 0.8) {
-            a.bsWait = 6 + Math.random() * 5;
-            a.lastBs = b.key;
-          }
-          break;
-        }
-      }
-    }
+    if (a.big === "bus") target = busDrive(a, dt, target, reach);
     try {
       const stopD = a.drug || a.scared > 0 ? null : lights2.signalStop && lights2.signalStop(car.x, car.z, a.dx, a.dz, reach + 8, a.speed);
       if (stopD != null) target = Math.min(target, stopD < 6.5 ? 0 : (stopD - 6.5) / Math.max(0.01, reach - 6.5) * a.cruise);
@@ -97808,7 +98728,7 @@ function updateTraffic(dt) {
     if (!a.disabled) trafficRoute(a);
     {
       const sd0 = W2.lht ? -1 : 1;
-      a.sig = a.pull ? 0 : a.pass && a.pass.t < 3 ? -sd0 : a.yieldT > 0 ? sd0 : a.turnSig ? a.turnSig : a.sigHold > 0 ? a.sigHoldS : 0;
+      a.sig = a.pull ? 0 : a.pass && a.pass.t < 3 ? -sd0 : a.yieldT > 0 || a.bsNear && a.speed > 0.5 ? sd0 : a.turnSig ? a.turnSig : a.sigHold > 0 ? a.sigHoldS : 0;
       if (a.sigHold > 0) a.sigHold -= dt;
     }
     a.d += a.speed * dt;
@@ -97843,7 +98763,7 @@ function updateTraffic(dt) {
       }
     }
     const s = a.seg, sx = a.dir > 0 ? s.x0 : s.x1, sz = a.dir > 0 ? s.z0 : s.z1;
-    const laneT = a.rider && a.rider !== "moto" ? a.seg.bk ? Math.min(0.75, a.seg.hw * 0.45) : Math.max(a.lane, (a.seg.hw || 3) - (a.seg.bl ? 0.7 : 0.9)) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
+    const laneT = a.rider && a.rider !== "moto" ? a.seg.bk ? Math.min(0.75, a.seg.hw * 0.45) : Math.max(a.lane, (a.seg.hw || 3) - (a.seg.bl ? 0.7 : 0.9)) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.bsNear ? Math.max(a.lane, (a.seg.hw || 3) - 1.5) : a.lane;
     a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
     const sd = W2.lht ? -1 : 1, lc = a.laneCur * sd;
     const x = sx + a.dx * a.d - a.dz * lc, z = sz + a.dz * a.d + a.dx * lc, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
@@ -110330,7 +111250,7 @@ function footEnter(force, anim = !force) {
   }
   if (foot.tram) {
     if (!force) {
-      hudMsg("GET OFF THE TRAM FIRST", 1400);
+      hudMsg(foot.tram.tr.bus ? "GET OFF THE BUS FIRST" : "GET OFF THE TRAM FIRST", 1400);
       return;
     }
     tramOff(true);
@@ -110812,7 +111732,7 @@ var footBox = (mesh) => {
   return [O.hw + 0.05, Math.max(O.zf, -O.zr) + 0.05];
 };
 function footCarHit(cx, cz, cy2, yaw, sp2, hw, hl, onHit) {
-  if (!foot || Math.abs(foot.y + foot.jy - (cy2 || 0)) > 2.2) return false;
+  if (!foot || foot.tram || Math.abs(foot.y + foot.jy - (cy2 || 0)) > 2.2) return false;
   const c = Math.cos(yaw), sn = Math.sin(yaw), dx = foot.x - cx, dz = foot.z - cz;
   let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
   const W22 = hw + 0.3, L2 = hl + 0.3;
@@ -119633,6 +120553,7 @@ function shopOpen() {
       return true;
     }
   }
+  if (foot && foot.tram && foot.tram.tr.bus) return W2.sitP ? sitEnd() : seatHere() ? sitStart() : false;
   if (foot && !orderSpot() && !tillSpot() && grocAct()) return true;
   if (foot && !orderSpot() && !tillSpot()) {
     {
@@ -119917,7 +120838,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const b9 = foot && foot.tram && foot.tram.tr.bus, aa = !t2 && foot && !b9 ? airAct() : null, ga = !t2 && !b9 ? grocIcon(grocAction()) : "", a = b9 ? W2.sitP ? "🧍" : seatHere() ? "🪑" : "" : foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -122590,6 +123511,8 @@ function tramNet(x, z, h) {
   const o = R5.c.obj;
   o.updateMatrixWorld();
   const L = o.worldToLocal(_tv.set(x, 0, z));
+  /* (a bus goes as minus its number, in two halves so any number fits; ten more on the angle means sitting down) */
+  if (R5.tr.bus) return [-1 - Math.floor(R5.tr.nid / 300), R5.tr.nid % 300, +(R5.sit ? R5.lx : L.x).toFixed(2), +(R5.sit ? R5.lz : L.z).toFixed(2), +(wrapA2(h - o.rotation.y) + (R5.sit ? 10 : 0)).toFixed(3)];
   return [R5.tr.nid, ci, +L.x.toFixed(2), +L.z.toFixed(2), +wrapA2(h - o.rotation.y).toFixed(3)];
 }
 var _vpH = new THREE76.Vector3();
@@ -122758,18 +123681,22 @@ function walkerStep(r, id, look, vp, fw, dt) {
     r.walker = { d: d2, sig, x, z, y: gnd(x, z, fw, null), h: vp[1] + (RP ? RP.dy : 0), ph: 0, sp: 0, st: {} };
   }
   const W22 = r.walker, d = W22.d, [tx2, tz] = RP ? [RP.x, RP.z] : projLL(fw[0], fw[1]), k = 1 - Math.exp(-dt * 8);
-  const tc = fw.length >= 9 && fw[4] > 0 && (net.role === "host" || trains.mirror) ? (() => {
+  const tc = fw.length >= 9 && fw[4] < 0 ? (() => {
+    const b9 = busFind((-fw[4] - 1) * 300 + fw[5]);
+    return b9 ? b9.cars[0] : null;
+  })() : fw.length >= 9 && fw[4] > 0 && (net.role === "host" || trains.mirror) ? (() => {
     const tr = trains.find(fw[4] | 0), c = tr && tr.cars[fw[5] | 0];
     return c && tramOf(c) ? c : null;
   })() : null;
   if (tc) {
-    const o = tc.obj, M2 = tc.m;
+    const o = tc.obj, M2 = tc.m, sat9 = fw[8] > 5, rh9 = sat9 ? fw[8] - 10 : fw[8];
     o.updateMatrixWorld();
-    const T4 = W22.tram && W22.tram.c === tc ? W22.tram : W22.tram = { c: tc, lx: fw[6], lz: fw[7], rh: fw[8] };
+    W22.busSit = sat9;
+    const T4 = W22.tram && W22.tram.c === tc ? W22.tram : W22.tram = { c: tc, lx: fw[6], lz: fw[7], rh: rh9 };
     const olx = T4.lx, olz = T4.lz;
     T4.lx += (fw[6] - T4.lx) * k;
     T4.lz += (fw[7] - T4.lz) * k;
-    T4.rh += wrapA2(fw[8] - T4.rh) * k;
+    T4.rh += wrapA2(rh9 - T4.rh) * k;
     const p = o.localToWorld(_tv.set(T4.lx, M2.inner.fy, T4.lz));
     W22.x = p.x;
     W22.z = p.z;
@@ -122867,6 +123794,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   }
   if (POOL.T && !T3[0] && !T3[1]) poolPose(id, d);
   if (DART.T && !T3[0] && !T3[1]) dartPose(id, d);
+  if (tc && W22.busSit) busSitRemote(W22, d, T3);
   d.setParts(partsFor(id));
 }
 function posePassengers(dt) {
@@ -123688,7 +124616,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -125801,8 +126729,12 @@ net.onEvent = (type, data) => {
   if (type === "ride" && data && data.m && data.m.k === "tstop") {
     try {
       if (net.role === "host") {
-        const tr = trains.find(+data.m.s);
+        const s9 = String(data.m.s).slice(0, 12), tr = s9[0] === "b" ? null : trains.find(+s9);
         if (tr) trains.requestStop(tr);
+        else if (s9[0] === "b") {
+          const b9 = busFind(+s9.slice(1));
+          if (b9) busRing(b9.o);
+        }
       }
     } catch {
     }
@@ -127787,7 +128719,7 @@ function drawMini() {
     c.font = "800 9px Satoshi, Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })));
+    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })), world.rents || [], foot ? busAll().map((q) => ({ x: q.car.x, z: q.car.z, kind: "bus9" })) : []);
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
@@ -139541,6 +140473,14 @@ function frame(now) {
     }
     updateTraffic(dt);
     try {
+      rentStep(dt);
+    } catch (e) {
+      if (!W2.rentErr) {
+        W2.rentErr = 1;
+        console.warn("[overpass] rentals:", e);
+      }
+    }
+    try {
       signalStep(dt);
     } catch (e) {
       if (!W2.sigErr) {
@@ -139573,6 +140513,10 @@ function frame(now) {
     try {
       hostNpcSend(dt);
       guestNpcStep(dt);
+      if (foot && foot.tram && foot.tram.tr.bus && foot.tram.tr.m) {
+        tramFollow();
+        if (vr.presenting && foot.tram) vr.place(scene, foot.x, foot.y + FOOT_EYE, foot.z, foot.yaw);
+      }
       hostLiveSend(dt);
       aniNetStep();
       lifeNet(dt);
@@ -149575,7 +150519,7 @@ function airAct() {
   if (W2.flight) return { ic: "😴", label: W2.flight.mv ? "Skip the walk" : "Sleep till you land", go: flightSleep };
   const p = airOf();
   if (hoodNear()) return hoodAct();
-  if (!p && !W2.board && foot && !foot.room) return campAct();
+  if (!p && !W2.board && foot && !foot.room) return rentAct() || campAct();
   if (!p || W2.board) return null;
   const A = p.airport, near = (q, r = 1.5) => {
     const [x, z] = airW(p, q);
@@ -153261,6 +154205,7 @@ function benchNear(x, z, y) {
   return best;
 }
 function seatHere() {
+  if (foot && foot.tram) return !W2.sitP && !foot.anim && mode === "world" ? busSeat() : null;
   if (foot && !foot.anim && !foot.tram && !W2.sitP && !W2.swingP && !(foot.down > 0) && mode === "world") {
     /* not one a friend's already in */
     const q = seatsNear(1.15).find((e) => ![...W2.remotes.values()].some((r) => r.walker && Math.abs(r.walker.y - e.floor) < 2 && hyp2(r.walker.x - e.x, r.walker.z - e.z) < 0.42));
@@ -153277,6 +154222,7 @@ function seatHere() {
 function sitStart() {
   const S2 = seatHere();
   if (!S2) return false;
+  if (S2.bus) return busSit(S2);
   W2.sitP = { ...S2, t: 0, y0: foot.y };
   foot.yaw = foot.body = S2.yaw;
   foot.sp = 0;
@@ -153289,6 +154235,7 @@ function sitStart() {
 function sitEnd() {
   const P = W2.sitP;
   if (!P) return false;
+  if (P.bus) return busStand();
   W2.sitP = null;
   foot.x = P.ox;
   foot.z = P.oz;
@@ -154336,16 +155283,17 @@ function tramPull() {
   if ((W2.cordCd || 0) > 0) return true;
   W2.cordCd = 3;
   const tr = R5.tr;
-  if (tr.wait > 0 || trains.isOpen(tr)) {
+  if (tr.wait > 0 || rideOpen(tr)) {
     hudMsg("🔔 THE DOORS ARE OPEN", 1200);
     return true;
   }
   if (tr.m) {
     try {
-      if (net.hostId) net.sendTo(net.hostId, { k: "tstop", s: String(tr.nid) });
+      if (net.hostId) net.sendTo(net.hostId, { k: "tstop", s: (tr.bus ? "b" : "") + tr.nid });
     } catch {
     }
-  } else trains.requestStop(tr);
+  } else if (tr.bus) busRing(tr.o);
+  else trains.requestStop(tr);
   try {
     Audio2.bell ? Audio2.bell() : Audio2.chime(2);
   } catch {
@@ -154354,7 +155302,7 @@ function tramPull() {
     if (vr.presenting) vr.pulse(0.6, 70);
   } catch {
   }
-  hudMsg("🔔 STOP REQUESTED · THE TRAM WILL PULL UP", 1600);
+  hudMsg(`🔔 STOP REQUESTED · THE ${tr.bus ? "BUS" : "TRAM"} WILL PULL UP`, 1600);
   return true;
 }
 function tramCordStep(dt) {
