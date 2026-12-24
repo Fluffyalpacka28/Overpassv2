@@ -77301,7 +77301,6 @@ var PhoneWeb = class {
 var SW3 = 540;
 var SH4 = 1046;
 var BASE2 = new URL("../icons/phone/", import.meta.url).href;
-var MODEL = new URL("../models/phone.glb", import.meta.url).href;
 var APPS = [
   ["msg", "Messages"],
   ["call", "Phone"],
@@ -77318,7 +77317,9 @@ var APPS = [
   ["camp", "Camping"],
   ["decor", "My Home"]
 ];
-var APP_EMOJI = { jobs: "🎣", camp: "⛺", decor: "🛋️" };
+/* the four along the bottom, and the tiles for apps without a picture of their own */
+var HOME_DOCK = ["call", "msg", "travel", "camera"];
+var HOME_TILE = { jobs: ["#2bb5e8", "#0b5fa5", "🎣"], camp: ["#7ccf6a", "#1f6a3a", "⛺"], decor: ["#ffd23f", "#1f4fa0", "🛋️"], call: ["#6fe08a", "#17a34a", "📞"], msg: ["#6fd0ff", "#1f74e8", "💬"], travel: ["#e9f3ff", "#7db4f2", "🧭"], camera: ["#e6e8ec", "#8f97a5", "📷"], settings: ["#c3c8d1", "#6b7280", "⚙️"], friends: ["#ffb36b", "#e2552c", "👥"], overpass: ["#4b5a7a", "#141c30", "🛸"], bank: ["#5ee08e", "#0d7a45", "💵"], maps: ["#c8f0c0", "#3d9be0", "🗺️"], radio: ["#ff8ab0", "#b3246b", "📻"], stash: ["#c79a6a", "#6a4322", "📦"] };
 var WALLS2 = ["wall1.jpg", "wall2.jpg", "wall3.jpg"];
 var QUICK = ["On my way!", "Race me!", "Nice one!", "GG", "Help!", "Where are you?"];
 var FONT2 = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -77328,7 +77329,7 @@ var PhoneOS = class {
     this.c = document.createElement("canvas");
     this.c.width = SW3;
     this.c.height = SH4;
-    this.g = this.c.getContext("2d");
+    this.g = this.c.getContext("2d", { alpha: false });
     this.tex = new THREE43.CanvasTexture(this.c);
     this.tex.colorSpace = THREE43.SRGBColorSpace;
     this.tex.anisotropy = 4;
@@ -77377,6 +77378,7 @@ var PhoneOS = class {
     const im = new Image();
     im.onload = () => {
       this.dirty = true;
+      this.imgV = (this.imgV || 0) + 1;
     };
     im.src = BASE2 + name + (name === "stash.png" ? "?v=2" : "");
     return this.imgs[name] = im;
@@ -77495,7 +77497,6 @@ var PhoneOS = class {
       g.clip();
       g.drawImage(src, (sw - w2) / 2, (sh - h) / 2, w2, h, r.x, r.y, r.w, r.h);
       g.restore();
-      this.tex.needsUpdate = true;
     } catch {
     }
   }
@@ -77527,7 +77528,12 @@ var PhoneOS = class {
     const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "jobs" || this.app === "camp" || this.app === "decor" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
-      this.dirty = true;
+      if (this.app !== "home" || this.call || !this._home || this._home.k !== this.homeKey()) this.dirty = true;
+    }
+    /* in the headset every redraw is a whole picture sent to the graphics chip: thirty a second is plenty */
+    if (this.dirty && this.api.vr && this.api.vr()) {
+      if (this.t - (this.vrT || 0) < 0.032) return;
+      this.vrT = this.t;
     }
     if (this.dirty) {
       this.dirty = false;
@@ -77611,9 +77617,9 @@ var PhoneOS = class {
     this.regions.push({ x, y, w: w2, h, fn, drag });
   }
   // ---------- drawing helpers ----------
-  rr(x, y, w2, h, r) {
-    const g = this.g;
+  rr(x, y, w2, h, r, g = this.g) {
     g.beginPath();
+    if (g.roundRect) return g.roundRect(x, y, Math.max(0, w2), h, Math.max(0, Math.min(r, w2 / 2, h / 2)));
     g.moveTo(x + r, y);
     g.arcTo(x + w2, y, x + w2, y + h, r);
     g.arcTo(x + w2, y + h, x, y + h, r);
@@ -77628,9 +77634,20 @@ var PhoneOS = class {
     g.textAlign = align;
     g.textBaseline = "alphabetic";
     s = String(s);
-    if (g.measureText(s).width > w2) {
-      while (s.length > 1 && g.measureText(s + "…").width > w2) s = s.slice(0, -1);
-      s += "…";
+    /* does it fit? Worked out once for each bit of writing */
+    if (s.length * size * 0.3 > w2 || s.length > 2) {
+      const T3 = this.fitC || (this.fitC = /* @__PURE__ */ new Map()), k = g.font + w2 + "|" + s;
+      let f = T3.get(k);
+      if (f === void 0) {
+        f = s;
+        if (g.measureText(f).width > w2) {
+          while (f.length > 1 && g.measureText(f + "…").width > w2) f = f.slice(0, -1);
+          f += "…";
+        }
+        if (T3.size > 900) T3.clear();
+        T3.set(k, f);
+      }
+      s = f;
     }
     g.fillText(s, x, y);
   }
@@ -77658,22 +77675,42 @@ var PhoneOS = class {
   }
   btn(x, y, w2, h, label2, fn, col3 = "#3d7bff", size = 26, on = true) {
     const g = this.g;
-    this.rr(x, y, w2, h, Math.min(24, h / 2));
-    g.fillStyle = on ? col3 : "rgba(255,255,255,.08)";
+    this.rr(x, y, w2, h, Math.min(26, h / 2));
+    g.fillStyle = on ? col3 : "rgba(255,255,255,.1)";
     g.fill();
     this.txt(label2, x + w2 / 2, y + h / 2 + size * 0.36, size, on ? "#fff" : "rgba(255,255,255,.4)", w2 - 16, "center", 700);
     if (on && fn) this.hit(x, y, w2, h, fn);
   }
   card(x, y, w2, h, a = 0.62) {
     const g = this.g;
-    this.rr(x, y, w2, h, 26);
-    g.fillStyle = `rgba(12,16,30,${a})`;
+    /* a pane of lighter glass with a bright top edge; a = how solid it has to be */
+    this.rr(x, y, w2, h, 28);
+    g.fillStyle = a > 0.8 ? "rgba(34,38,50,.97)" : `rgba(74,82,106,${(a * 0.72).toFixed(2)})`;
     g.fill();
+    g.strokeStyle = "rgba(255,255,255,.1)";
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+  backBtn() {
+    const g = this.g;
+    g.beginPath();
+    g.arc(52, 110, 27, 0, 6.283);
+    g.fillStyle = "rgba(255,255,255,.16)";
+    g.fill();
+    g.beginPath();
+    g.moveTo(57, 98);
+    g.lineTo(45, 110);
+    g.lineTo(57, 122);
+    g.strokeStyle = "#fff";
+    g.lineWidth = 5;
+    g.lineCap = g.lineJoin = "round";
+    g.stroke();
+    g.lineCap = "butt";
   }
   header(title) {
-    this.txt("‹", 30, 128, 56, "#fff", 60, "left", 400);
+    this.backBtn();
     this.hit(0, 70, 130, 80, () => this.home());
-    this.txt(title, SW3 / 2, 122, 34, "#fff", 380, "center", 800);
+    this.txt(title, SW3 / 2, 122, 34, "#fff", 330, "center", 800);
   }
   row(y, title, sub, right, fn, rightCol) {
     this.card(20, y, 500, 92, 0.55);
@@ -77683,21 +77720,65 @@ var PhoneOS = class {
     else if (fn) this.hit(20, y, 500, 92, fn);
   }
   // ---------- screens ----------
+  /* the wallpaper, ready to lay down in one go: as it is for the home screen, and frosted and dimmed behind the apps. Made once, and
+     again only when you change it */
+  bg(app) {
+    const wall = this.wall === 3 ? this.customWall : this.imgs[WALLS2[this.wall]], ok = !!(wall && wall.complete && wall.naturalWidth);
+    if (!this._bg || this._bg.w !== wall || this._bg.ok !== ok) {
+      const mk = (w2, h) => Object.assign(document.createElement("canvas"), { width: w2, height: h }), A = this._bg && this._bg.A || mk(SW3, SH4), B2 = this._bg && this._bg.B || mk(SW3, SH4), a = A.getContext("2d"), b = B2.getContext("2d");
+      if (ok) {
+        const s2 = Math.max(SW3 / wall.naturalWidth, SH4 / wall.naturalHeight), w2 = wall.naturalWidth * s2, h = wall.naturalHeight * s2;
+        a.drawImage(wall, (SW3 - w2) / 2, (SH4 - h) / 2, w2, h);
+      } else {
+        const q = a.createLinearGradient(0, 0, SW3, SH4);
+        q.addColorStop(0, "#22406f");
+        q.addColorStop(1, "#7a3f6e");
+        a.fillStyle = q;
+        a.fillRect(0, 0, SW3, SH4);
+      }
+      /* frosted glass: shrink it to a stamp in steps and blow it up again */
+      let src = A, sw = SW3, sh = SH4;
+      for (let i = 0; i < 5; i++) {
+        const c = mk(Math.max(9, sw >> 1), Math.max(17, sh >> 1));
+        c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+        src = c;
+        sw = c.width;
+        sh = c.height;
+      }
+      for (let i = 0; i < 2; i++) {
+        const c = mk(sw * 3, sh * 3), x = c.getContext("2d");
+        x.imageSmoothingQuality = "high";
+        x.drawImage(src, 0, 0, c.width, c.height);
+        src = c;
+        sw = c.width;
+        sh = c.height;
+      }
+      b.imageSmoothingQuality = "high";
+      b.drawImage(src, 0, 0, SW3, SH4);
+      b.fillStyle = "rgba(9,11,19,.66)";
+      b.fillRect(0, 0, SW3, SH4);
+      this._bg = { w: wall, ok, A, B: B2, v: (this._bg ? this._bg.v : 0) + 1 };
+    }
+    return app ? this._bg.B : this._bg.A;
+  }
+  // a patch of the frosted wallpaper with a light edge: the dock and the widgets
+  glass(g, x, y, w2, h, r) {
+    this.rr(x, y, w2, h, r, g);
+    g.save();
+    g.clip();
+    g.drawImage(this.bg(1), 0, 0);
+    g.fillStyle = "rgba(255,255,255,.13)";
+    g.fillRect(x, y, w2, h);
+    g.restore();
+    this.rr(x + 1, y + 1, w2 - 2, h - 2, r - 1, g);
+    g.strokeStyle = "rgba(255,255,255,.22)";
+    g.lineWidth = 2;
+    g.stroke();
+  }
   draw() {
     const g = this.g;
     this.regions = [];
-    const wall = this.wall === 3 ? this.customWall : this.imgs[WALLS2[this.wall]];
-    if (wall && wall.complete && wall.naturalWidth) {
-      const s2 = Math.max(SW3 / wall.naturalWidth, SH4 / wall.naturalHeight), w2 = wall.naturalWidth * s2, h = wall.naturalHeight * s2;
-      g.drawImage(wall, (SW3 - w2) / 2, (SH4 - h) / 2, w2, h);
-    } else {
-      g.fillStyle = "#2a5f9e";
-      g.fillRect(0, 0, SW3, SH4);
-    }
-    if (this.app !== "home") {
-      g.fillStyle = "rgba(6,10,22,.55)";
-      g.fillRect(0, 0, SW3, SH4);
-    }
+    if (this.app !== "home" || this.call) g.drawImage(this.bg(1), 0, 0);
     try {
       if (this.call) this.drawCall();
       else if (this.app === "home") this.drawHome();
@@ -77743,49 +77824,119 @@ var PhoneOS = class {
     this.tex.needsUpdate = true;
   }
   drawStatus() {
-    const d = /* @__PURE__ */ new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, "0");
-    this.txt(`${hh}:${mm}`, 40, 42, 24, "#fff", 100, "left", 700);
-    const g = this.g;
+    const g = this.g, d = /* @__PURE__ */ new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, "0");
+    this.txt(`${hh}:${mm}`, 92, 45, 25, "#fff", 120, "center", 700);
+    /* the island, with the camera in it */
+    this.rr(SW3 / 2 - 72, 14, 144, 40, 20);
+    g.fillStyle = "#000";
+    g.fill();
+    g.beginPath();
+    g.arc(SW3 / 2 + 50, 34, 9, 0, 6.283);
+    g.fillStyle = "#141a2b";
+    g.fill();
+    g.beginPath();
+    g.arc(SW3 / 2 + 50, 34, 3.5, 0, 6.283);
+    g.fillStyle = "#33518c";
+    g.fill();
     g.fillStyle = "#fff";
-    for (let i = 0; i < 4; i++) g.fillRect(420 + i * 9, 36 - i * 5, 6, 6 + i * 5);
-    this.rr(462, 22, 46, 22, 5);
-    g.strokeStyle = "#fff";
-    g.lineWidth = 2.5;
+    for (let i = 0; i < 4; i++) {
+      this.rr(404 + i * 9, 39 - i * 5, 6, 6 + i * 5, 2);
+      g.fill();
+    }
+    this.rr(452, 23, 44, 23, 8);
+    g.strokeStyle = "rgba(255,255,255,.6)";
+    g.lineWidth = 2;
     g.stroke();
-    g.fillRect(466, 26, 34, 14);
-    g.fillRect(509, 28, 4, 10);
+    this.rr(455.5, 26.5, 34, 16, 5);
+    g.fill();
+    this.rr(499, 30, 4, 9, 2);
+    g.fill();
+  }
+  // anything on the home screen that could have changed: while it's the same, the finished picture is used again
+  homeKey() {
+    const d = /* @__PURE__ */ new Date(), A = this.api;
+    let cash = 0, n = 0;
+    try {
+      cash = Math.floor(A.cash ? A.cash() : 0);
+      n = A.players().length;
+    } catch {
+    }
+    this._hw = [cash, n];
+    this.bg();
+    return `${d.getHours()}:${d.getMinutes()}|${d.getDate()}|${this.unread}|${cash}|${n}|${this.imgV || 0}|${this._bg.v}`;
   }
   drawHome() {
-    const d = /* @__PURE__ */ new Date(), g = this.g;
-    this.txt(d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, ""), SW3 / 2, 210, 110, "#fff", 500, "center", 300);
-    this.txt(d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }), SW3 / 2, 256, 26, "rgba(255,255,255,.9)", 480, "center", 600);
-    APPS.forEach(([k, name], i) => {
-      const cx = 72 + i % 4 * 132, y = 320 + Math.floor(i / 4) * 178, im = this.imgs[k + ".png"];
-      this.rr(cx - 56, y, 112, 112, 28);
-      g.fillStyle = "rgba(255,255,255,.22)";
-      g.fill();
-      if (im.complete && im.naturalWidth) g.drawImage(im, cx - 48, y + 8, 96, 96);
-      else if (APP_EMOJI[k]) {
-        if (k === "jobs" || k === "camp" || k === "decor") {
-          const gr = g.createLinearGradient(0, y, 0, y + 112);
-          gr.addColorStop(0, k === "decor" ? "#ffd23f" : k === "camp" ? "#7ccf6a" : "#2bb5e8");
-          gr.addColorStop(1, k === "decor" ? "#1f4fa0" : k === "camp" ? "#1f6a3a" : "#0b5fa5");
-          this.rr(cx - 56, y, 112, 112, 28);
-          g.fillStyle = gr;
-          g.fill();
-        }
-        this.txt(APP_EMOJI[k], cx, y + 82, 62, "#fff", 112, "center", 400);
+    const key2 = this.homeKey();
+    if (!this._home || this._home.k !== key2) {
+      const c = this._home ? this._home.c : Object.assign(document.createElement("canvas"), { width: SW3, height: SH4 }), own = this.g;
+      this._home = { k: key2, c };
+      this.g = c.getContext("2d");
+      try {
+        this.homePaint(this.g);
+      } finally {
+        this.g = own;
       }
-      this.txt(name, cx, y + 146, 21, "#fff", 128, "center", 700);
+    }
+    this.g.drawImage(this._home.c, 0, 0);
+    this.hit(20, 244, 244, 100, () => this.open("bank"));
+    this.hit(276, 244, 244, 100, () => this.open("friends"));
+    for (const [k, x, y] of this.homeSpots()) this.hit(x - 62, y - 6, 124, 148, () => this.open(k));
+  }
+  homeSpots() {
+    const out = [];
+    let i = 0;
+    for (const [k, name] of APPS) {
+      const d = HOME_DOCK.indexOf(k);
+      if (d >= 0) out.push([k, 81 + d * 126, 868, ""]);
+      else out.push([k, 72 + i % 4 * 132, 366 + (i++ >> 2) * 162, name]);
+    }
+    return out;
+  }
+  homePaint(g) {
+    const d = /* @__PURE__ */ new Date(), [cash, n] = this._hw;
+    g.drawImage(this.bg(), 0, 0);
+    /* a little shade at the top and bottom, so white writing reads on any picture */
+    const q = g.createLinearGradient(0, 0, 0, SH4);
+    q.addColorStop(0, "rgba(0,0,0,.42)");
+    q.addColorStop(0.3, "rgba(0,0,0,.12)");
+    q.addColorStop(0.7, "rgba(0,0,0,.1)");
+    q.addColorStop(1, "rgba(0,0,0,.38)");
+    g.fillStyle = q;
+    g.fillRect(0, 0, SW3, SH4);
+    this.txt(d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }), SW3 / 2, 104, 27, "#fff", 480, "center", 600);
+    this.txt(d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, ""), SW3 / 2, 212, 122, "#fff", 500, "center", 700);
+    for (const [x, ic, a, b] of [[20, "💵", "Cash on you", "$" + cash.toLocaleString()], [276, "👥", n ? "In your game" : "Playing", n ? `${n + 1} drivers` : "On your own"]]) {
+      this.glass(g, x, 244, 244, 100, 30);
+      this.txt(ic, x + 40, 309, 38, "#fff", 60, "center", 400);
+      this.txt(a, x + 74, 284, 20, "rgba(255,255,255,.85)", 160, "left", 600);
+      this.txt(b, x + 74, 318, 28, "#fff", 160, "left", 800);
+    }
+    this.glass(g, 18, 856, SW3 - 36, 126, 44);
+    for (const [k, cx, y, name] of this.homeSpots()) {
+      const im = this.imgs[k + ".png"], S2 = 104;
+      this.rr(cx - S2 / 2, y, S2, S2, 27);
+      if (im && im.complete && im.naturalWidth) {
+        g.fillStyle = "rgba(255,255,255,.24)";
+        g.fill();
+        g.imageSmoothingQuality = "high";
+        g.drawImage(im, cx - 46, y + 6, 92, 92);
+      } else {
+        const [c0, c1, e] = HOME_TILE[k] || ["#7f8aa3", "#3d465c", name.slice(0, 1)], gr = g.createLinearGradient(0, y, 0, y + S2);
+        gr.addColorStop(0, c0);
+        gr.addColorStop(1, c1);
+        g.fillStyle = gr;
+        g.fill();
+        this.txt(e, cx, y + 74, 58, "#fff", 110, "center", 400);
+      }
+      if (name) this.txt(name, cx, y + 131, 21, "#fff", 130, "center", 600);
       if (k === "msg" && this.unread) {
         g.beginPath();
-        g.arc(cx + 50, y + 6, 18, 0, 6.283);
+        g.arc(cx + 46, y + 8, 19, 0, 6.283);
         g.fillStyle = "#ff3b30";
         g.fill();
-        this.txt(String(Math.min(99, this.unread)), cx + 50, y + 14, 20, "#fff", 40, "center", 800);
+        this.txt(String(Math.min(99, this.unread)), cx + 46, y + 16, 21, "#fff", 40, "center", 800);
       }
-      this.hit(cx - 64, y - 6, 128, 166, () => this.open(k));
-    });
+    }
   }
   drawCall() {
     const C2 = this.call, g = this.g;
@@ -77860,7 +78011,7 @@ var PhoneOS = class {
   }
   chatView() {
     const A = this.api, g = this.g, t2 = this.thread, id = this.threadId, live = A.players().some((p) => p.id === id);
-    this.txt("‹", 30, 128, 56, "#fff", 60, "left", 400);
+    this.backBtn();
     this.hit(0, 70, 130, 80, () => {
       this.thread = null;
     });
@@ -78315,8 +78466,8 @@ var PhoneOS = class {
       y += 80;
     }
     this.card(20, y + 10, 500, 120, 0.45);
-    this.txt("Overpass OS", 44, y + 58, 26, "#fff", 300, "left", 800);
-    this.txt("Version 1.0 · all apps up to date", 44, y + 96, 21, "rgba(255,255,255,.7)", 440, "left", 500);
+    this.txt("UPhone OS", 44, y + 58, 26, "#fff", 300, "left", 800);
+    this.txt("Version 2.0 · all apps up to date", 44, y + 96, 21, "rgba(255,255,255,.7)", 440, "left", 500);
   }
   upload() {
     const A = this.api;
@@ -79009,13 +79160,13 @@ var PhoneOS = class {
     const A = this.api, g = this.g;
     let y = 150;
     const on = Math.floor(A.cash ? A.cash() : A.score()), bank = A.banked ? A.banked() : 0, atm = A.atAtm ? A.atAtm() : true;
-    this.card(20, y, 242, 170, 0.7);
-    this.card(278, y, 242, 170, 0.7);
+    this.card(20, y, 242, 132, 0.7);
+    this.card(278, y, 242, 132, 0.7);
     this.txt("Cash on you", 141, y + 46, 24, "rgba(255,255,255,.7)", 220, "center", 700);
     this.txt("$" + on.toLocaleString(), 141, y + 112, on > 99999 ? 38 : 48, "#fff", 220, "center", 800);
     this.txt("CashYou balance", 399, y + 46, 24, "rgba(255,255,255,.7)", 220, "center", 700);
     this.txt("$" + bank.toLocaleString(), 399, y + 112, bank > 99999 ? 38 : 48, "#8fe3b0", 220, "center", 800);
-    this.txt(atm ? "💳 Card in a cash machine · withdraw below" : "Banked money is safe and kept for next time", SW3 / 2, y + 152, 19, atm ? "#8fe3b0" : "rgba(255,255,255,.6)", 480, "center", 600);
+    this.txt(atm ? "💳 Card in a cash machine · withdraw below" : "Banked money is safe and kept for next time", SW3 / 2, y + 165, 19, atm ? "#8fe3b0" : "rgba(255,255,255,.6)", 480, "center", 600);
     y += 186;
     if (A.bankOp) {
       const op = (o, a) => () => {
@@ -79277,7 +79428,7 @@ var PhoneScreen = class {
     const el = this.el = document.createElement("div");
     el.className = "phone-ui";
     el.hidden = true;
-    el.innerHTML = '<div class="ph-body"><div class="ph-notch"></div></div>';
+    el.innerHTML = '<div class="ph-body"></div>';
     const body = el.firstChild;
     body.appendChild(os.c);
     os.c.className = "ph-screen";
@@ -79325,7 +79476,126 @@ var PhoneScreen = class {
 };
 var PH_SCALE = 0.0507;
 var GRAB_R = 0.13;
-var SCR = { x0: -0.675, x1: 0.675, y0: -1.17, y1: 1.445, z: 0.1115 };
+/* ---------- the UPhone itself, built from numbers instead of downloaded: a rounded titanium slab, black glass on the front, three
+   lenses on an island round the back and the big U. W, H and Z are half sizes ---------- */
+var UPH = { W: 0.798, H: 1.482, Z: 0.105, R: 0.21 };
+function uphoneBody(T43, lo) {
+  const P = [], C2 = [], I = [], col3 = new T43.Color(), q = lo ? 2 : 6, out = (w2, h, r) => {
+    const L = [];
+    for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= q; i++) {
+      const a = (a0 + i / q) * Math.PI / 2;
+      L.push([sx * (w2 - r) + Math.cos(a) * r, sy * (h - r) + Math.sin(a) * r]);
+    }
+    return L;
+  }, v = (x, y, z, c) => {
+    col3.set(c);
+    P.push(x, y, z);
+    C2.push(col3.r, col3.g, col3.b);
+    return P.length / 3 - 1;
+  };
+  /* a rounded slab: rings from the back to the front ([z, how far in]), closed at either end */
+  const slab = (cx, cy2, w2, h, r, rings, c, back, front) => {
+    let prev = null;
+    for (const [z, inn] of rings) {
+      const L = out(w2 - inn, h - inn, Math.max(0.01, r - inn)).map(([x, y]) => v(cx + x, cy2 + y, z, c));
+      if (prev) L.forEach((a, i) => {
+        const j = (i + 1) % L.length;
+        I.push(prev[i], prev[j], L[j], prev[i], L[j], a);
+      });
+      prev = L;
+    }
+    for (const [cc, k, s] of [[back, 0, -1], [front, rings.length - 1, 1]]) {
+      if (!cc) continue;
+      const [z, inn] = rings[k], L = out(w2 - inn, h - inn, Math.max(0.01, r - inn)).map(([x, y]) => v(cx + x, cy2 + y, z, cc)), m = v(cx, cy2, z, cc);
+      L.forEach((a, i) => s > 0 ? I.push(m, a, L[(i + 1) % L.length]) : I.push(m, L[(i + 1) % L.length], a));
+    }
+  };
+  const done = () => {
+    const g = new T43.BufferGeometry();
+    g.setAttribute("position", new T43.Float32BufferAttribute(P.splice(0), 3));
+    g.setAttribute("color", new T43.Float32BufferAttribute(C2.splice(0), 3));
+    g.setIndex(I.splice(0));
+    g.computeVertexNormals();
+    return g;
+  };
+  const { W: W3, H: H3, Z: Z2, R: R5 } = UPH, tint = lo ? "#8d9096" : "#ffffff";
+  slab(0, 0, W3, H3, R5, lo ? [[-Z2, 0.02], [Z2, 0.02]] : [[-Z2, 0.045], [-Z2 * 0.72, 0.008], [-Z2 * 0.4, 0], [Z2 * 0.4, 0], [Z2 * 0.8, 0.01], [Z2, 0.04]], tint, tint, lo ? "#050608" : null);
+  if (lo) {
+    slab(0.4, 1.06, 0.31, 0.31, 0.12, [[-Z2 - 0.04, 0.02], [-Z2, 0]], "#22252b", "#22252b", null);
+    return done();
+  }
+  /* the switch, the volume and the power button */
+  for (const [s, y, h] of [[1, 0.98, 0.055], [1, 0.7, 0.12], [1, 0.38, 0.12], [-1, 0.56, 0.2]]) slab(s * (W3 + 0.004), y, 0.016, h, 0.014, [[-0.028, 0], [0.028, 0]], "#d8dade", "#d8dade", "#d8dade");
+  const body = done();
+  slab(0, 0, W3 - 0.036, H3 - 0.036, R5 - 0.036, [[Z2 - 4e-3, 0], [Z2 + 2e-3, 6e-3]], "#050608", null, "#050608");
+  slab(0.4, 1.06, 0.32, 0.32, 0.13, [[-Z2 - 0.05, 0.022], [-Z2 - 0.036, 0], [-Z2 + 0.01, 0]], "#30343c", "#30343c", null);
+  const disc = (x, y, r, z, c) => {
+    const n = 14, m = v(x, y, z, c), k = [];
+    for (let i = 0; i < n; i++) k.push(v(x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r, z, c));
+    k.forEach((a, i) => I.push(m, k[(i + 1) % n], a));
+  }, tube = (x, y, r, z0, z1, c) => {
+    const n = 14, a = [], b = [];
+    for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(i / n * 6.2832) * r, Y = y + Math.sin(i / n * 6.2832) * r;
+      a.push(v(X, Y, z0, c));
+      b.push(v(X, Y, z1, c));
+    }
+    a.forEach((p, i) => I.push(p, a[(i + 1) % n], b[(i + 1) % n], p, b[(i + 1) % n], b[i]));
+  };
+  for (const [x, y] of UPH_LENS) {
+    const z = -Z2 - 0.05;
+    tube(x, y, 0.118, z - 0.034, z, "#a9adb5");
+    disc(x, y, 0.118, z - 0.034, "#a9adb5");
+    disc(x, y, 0.098, z - 0.036, "#08090d");
+    disc(x, y, 0.05, z - 0.038, "#1b2c4e");
+    disc(x + 0.03, y + 0.034, 0.014, z - 0.04, "#9fc4ff");
+  }
+  disc(0.265, 0.925, 0.05, -Z2 - 0.052, "#fff3d0");
+  return [body, done()];
+}
+var UPH_LENS = [[0.545, 1.205], [0.545, 0.915], [0.265, 1.205]];
+/* the screen: a flat rounded rectangle, so its corners follow the glass */
+function uphoneScreen(T43, w2, h, r, n = 5) {
+  const P = [0, 0, 0], U3 = [0.5, 0.5], I = [];
+  for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= n; i++) {
+    const a = (a0 + i / n) * Math.PI / 2, x = sx * (w2 / 2 - r) + Math.cos(a) * r, y = sy * (h / 2 - r) + Math.sin(a) * r;
+    P.push(x, y, 0);
+    U3.push(x / w2 + 0.5, y / h + 0.5);
+  }
+  const k = P.length / 3 - 1;
+  for (let i = 0; i < k; i++) I.push(0, 1 + i, 1 + (i + 1) % k);
+  const g = new T43.BufferGeometry();
+  g.setAttribute("position", new T43.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new T43.Float32BufferAttribute(P.map((_, i) => i % 3 === 2 ? 1 : 0), 3));
+  g.setAttribute("uv", new T43.Float32BufferAttribute(U3, 2));
+  g.setIndex(I);
+  return g;
+}
+/* the badge: the U with a screen in it, and the name */
+function uphoneLogo(c, s) {
+  const x = c.getContext("2d"), g = x.createLinearGradient(s * 0.28, 0, s * 0.72, 0);
+  g.addColorStop(0, "#f4f6fa");
+  g.addColorStop(0.45, "#9fb6d8");
+  g.addColorStop(1, "#2a4d92");
+  x.strokeStyle = x.fillStyle = g;
+  x.lineCap = x.lineJoin = "round";
+  x.lineWidth = s * 0.075;
+  x.beginPath();
+  x.moveTo(s * 0.3, s * 0.14);
+  x.lineTo(s * 0.3, s * 0.44);
+  x.arc(s * 0.5, s * 0.44, s * 0.2, Math.PI, 0, true);
+  x.lineTo(s * 0.7, s * 0.14);
+  x.stroke();
+  x.lineWidth = s * 0.026;
+  x.beginPath();
+  x.moveTo(s * 0.3, s * 0.116);
+  x.lineTo(s * 0.7, s * 0.116);
+  x.stroke();
+  x.font = `600 ${s * 0.15}px Outfit, 'Avenir Next', 'Segoe UI', system-ui, sans-serif`;
+  x.textAlign = "center";
+  x.fillText("UPhone", s * 0.5, s * 0.88);
+}
+var SCR = { x0: -0.728, x1: 0.728, y0: -1.41, y1: 1.41, z: 0.11 };
 var PhoneVR = class {
   constructor(scene2, os, renderer2) {
     this.scene = scene2;
@@ -79348,25 +79618,31 @@ var PhoneVR = class {
     this._q = new THREE43.Quaternion();
     this._s = new THREE43.Vector3();
     this._v = new THREE43.Vector3();
-    new GLTFLoader2().loadAsync(MODEL).then((g) => {
-      const m = g.scene;
+    {
+      const m = new THREE43.Group();
       m.scale.setScalar(PH_SCALE);
       this.model = m;
       this.root.add(m);
-      m.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = false;
-          if (o.name === "Touchscreen_Display") o.visible = false;
-        }
-      });
-      const scr = new THREE43.Mesh(new THREE43.PlaneGeometry(SCR.x1 - SCR.x0, SCR.y1 - SCR.y0), new THREE43.MeshBasicMaterial({ map: os.tex, toneMapped: false }));
+      const [body, bits] = uphoneBody(THREE43), chassis = new THREE43.MeshStandardMaterial({ color: "#8d9096", vertexColors: true, metalness: 0.55, roughness: 0.34 });
+      m.add(new THREE43.Mesh(body, chassis), new THREE43.Mesh(bits, new THREE43.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.2 })));
+      this.caseMats = [{ m: chassis, base: chassis.color.clone(), r: chassis.roughness, met: chassis.metalness, accent: false }];
+      const lc = Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+      uphoneLogo(lc, 256);
+      const lt = new THREE43.CanvasTexture(lc);
+      lt.colorSpace = THREE43.SRGBColorSpace;
+      this.logo = new THREE43.Mesh(new THREE43.PlaneGeometry(0.88, 0.88), new THREE43.MeshBasicMaterial({ map: lt, transparent: true, opacity: 0.9, depthWrite: false }));
+      this.logo.position.set(0, -0.12, -UPH.Z - 4e-3);
+      this.logo.rotation.y = Math.PI;
+      m.add(this.logo);
+      const scr = new THREE43.Mesh(uphoneScreen(THREE43, SCR.x1 - SCR.x0, SCR.y1 - SCR.y0, 0.14), new THREE43.MeshBasicMaterial({ map: os.tex, toneMapped: false }));
       scr.position.set((SCR.x0 + SCR.x1) / 2, (SCR.y0 + SCR.y1) / 2, SCR.z);
       m.add(scr);
       this.screen = scr;
       this.rt = new THREE43.WebGLRenderTarget(300, 432);
       this.cam = new THREE43.PerspectiveCamera(62, 500 / 720, 0.05, 600);
-      const lens2 = m.getObjectByName("Camera_Lens_Primary");
-      this.lens = lens2 || m;
+      this.lens = new THREE43.Object3D();
+      this.lens.position.set(UPH_LENS[0][0], UPH_LENS[0][1], -UPH.Z - 0.09);
+      m.add(this.lens);
       this.vf = new THREE43.Mesh(new THREE43.PlaneGeometry(1, 1), new THREE43.MeshBasicMaterial({ map: this.rt.texture, toneMapped: false }));
       this.vf.visible = false;
       m.add(this.vf);
@@ -79376,15 +79652,9 @@ var PhoneVR = class {
       this.ball = new THREE43.Mesh(new THREE43.SphereGeometry(GRAB_R * 0.6, 20, 14), new THREE43.MeshBasicMaterial({ color: 10475775, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
       this.ball.renderOrder = 5;
       this.gripPt.add(this.ball);
-      m.traverse((o) => {
-        if (o.isMesh && o.material && /Chassis|Accent/.test(o.material.name || "")) {
-          o.material = o.material.clone();
-          (this.caseMats = this.caseMats || []).push({ m: o.material, base: o.material.color.clone(), r: o.material.roughness, met: o.material.metalness, accent: /Accent/.test(o.material.name) });
-        }
-      });
       this.ready = true;
       if (this.caseCol !== void 0) this.setCase(this.caseCol, this.caseClear, this.caseArt, this.caseFin);
-    }).catch((e) => console.warn("[phone] model:", e));
+    }
   }
   // a phone case: tint the body (col '' = no case)
   setCase(col3, clear, art2 = null, fin = "gloss") {
@@ -79393,6 +79663,7 @@ var PhoneVR = class {
     this.caseArt = art2;
     this.caseFin = fin;
     if (!this.caseMats) return;
+    if (this.logo) this.logo.visible = !art2 && (!col3 || !!clear);
     if (this.artPlate) {
       this.artPlate.visible = false;
       if (this.artPlate.material.map) this.artPlate.material.map.dispose();
@@ -79400,8 +79671,8 @@ var PhoneVR = class {
     }
     if (art2 && this.model) {
       if (!this.artPlate) {
-        this.artPlate = new THREE43.Mesh(new THREE43.PlaneGeometry(1.63, 3.17), new THREE43.MeshStandardMaterial({ transparent: true, alphaTest: 0.5 }));
-        this.artPlate.position.set(0.016, -3e-3, -0.141);
+        this.artPlate = new THREE43.Mesh(new THREE43.PlaneGeometry(1.52, 2.9), new THREE43.MeshStandardMaterial({ transparent: true, alphaTest: 0.5 }));
+        this.artPlate.position.set(0, 0, -UPH.Z - 6e-3);
         this.artPlate.rotation.y = Math.PI;
         this.model.add(this.artPlate);
       }
@@ -79671,8 +79942,12 @@ var PhoneVR = class {
     }
     const W3 = SCR.x1 - SCR.x0, H3 = SCR.y1 - SCR.y0, x = (best.l.x / W3 + 0.5) * SW3, y = (0.5 - best.l.y / H3) * SH4;
     const pressed = this.down ? best.l.z < 0.5 : best.l.z < 0.32;
-    os.cursor = { x, y, down: pressed };
-    os.dirty = true;
+    /* the finger's dot: only worth a new picture when it has really moved */
+    const C0 = os.cursor;
+    if (!C0 || C0.down !== pressed || Math.hypot(C0.x - x, C0.y - y) > 5) {
+      os.cursor = { x, y, down: pressed };
+      os.dirty = true;
+    }
     if (pressed && !this.down) {
       os.down(x, y);
       try {
@@ -89279,7 +89554,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24t";
+var GAME_VER = "2026.12.24u";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -116186,6 +116461,28 @@ function barnPileTake(st) {
   return true;
 }
 BS("69 the phone in your hand on foot");
+/* one little UPhone shared by everybody who's got theirs out, with a small picture of the home screen on it */
+var _hPh = null;
+function handPhone() {
+  if (_hPh) return _hPh;
+  const c = Object.assign(document.createElement("canvas"), { width: 128, height: 248 }), x = c.getContext("2d");
+  x.fillStyle = "#6d8fd0";
+  x.fillRect(0, 0, 128, 248);
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  const snap = () => {
+    try {
+      if (!phoneOS || !phoneOS._home) return false;
+      x.drawImage(phoneOS._home.c, 0, 0, 128, 248);
+      t2.needsUpdate = true;
+      return true;
+    } catch {
+      return true;
+    }
+  };
+  if (!snap()) setTimeout(snap, 2500);
+  return _hPh = { body: uphoneBody(THREE76, true), mat: new THREE76.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.4 }), scr: uphoneScreen(THREE76, SCR.x1 - SCR.x0, SCR.y1 - SCR.y0, 0.14, 2), lit: new THREE76.MeshBasicMaterial({ map: t2, toneMapped: false }) };
+}
 function phonePose(d, k) {
   if (k <= 1e-3) {
     if (d.phoneProp && d.phoneProp.visible) {
@@ -116200,10 +116497,10 @@ function phonePose(d, k) {
   if (e > 0.6) _wa2[1].lerp(_phv.set(0.02, -0.44, 0.3), (e - 0.6) / 0.4 * 0.6);
   d.head.rotation.x = 0.42 * e;
   if (!d.phoneProp) {
-    const g = new THREE76.Group(), body = new THREE76.Mesh(new THREE76.BoxGeometry(0.072, 0.15, 0.011), new THREE76.MeshStandardMaterial({ color: 1711396, roughness: 0.35, metalness: 0.6 }));
-    const scr = new THREE76.Mesh(new THREE76.PlaneGeometry(0.064, 0.138), new THREE76.MeshBasicMaterial({ color: 10475775, toneMapped: false }));
-    scr.position.z = 62e-4;
-    g.add(body, scr);
+    const g = new THREE76.Group(), K = handPhone();
+    g.add(new THREE76.Mesh(K.body, K.mat), new THREE76.Mesh(K.scr, K.lit));
+    for (const m of g.children) m.scale.setScalar(PH_SCALE);
+    g.children[1].position.z = (UPH.Z + 5e-3) * PH_SCALE;
     d.g.children[0].add(g);
     d.phoneProp = g;
   }
@@ -134036,7 +134333,7 @@ function frame(now) {
     }
     if (phoneScr && phoneScr.open_ && phoneOS.viewRect) {
       W2.phPrevT = (W2.phPrevT || 0) + 1;
-      if (W2.phPrevT % 2 === 0) phoneOS.preview(canvas4);
+      if (W2.phPrevT % 3 === 0) phoneOS.preview(canvas4);
     }
   }
 }
