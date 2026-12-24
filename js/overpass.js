@@ -40357,7 +40357,8 @@ function buildCockpit(modelId, miniCanvas) {
     else {
       fireBtn.position.set(0, D0.y - 0.235, D0.z - 0.27);
       fireBtn.rotation.x = -0.95;
-      box3(group, 0.2, 0.09, 0.2, dashM, 0, D0.y - 0.26, D0.z - 0.19);
+      /* the block it stands on belongs to it: no gun, no button, no lump under the dash */
+      box3(fireBtn, 0.2, 0.09, 0.2, dashM, 0, -0.0796, 0.0262).rotation.x = 0.95;
     }
     fireBtn.visible = false;
     group.add(fireBtn);
@@ -40437,9 +40438,9 @@ function buildCockpit(modelId, miniCanvas) {
       addBtn(c, "bflip", "BACK", 0.16, 0, "#ff3d3d");
       addBtn(c, "side", "SIDE", 0.22, 0, "#2ad4e0");
       addBtn(c, "jump", "JUMP", 0.28, 0, "#f2f6ff");
-      const tc = mount(0, ey - 0.668, ez + 0.64, 0);
-      box3(tc, 0.1, 6e-3, 0.11, M("#111317", { roughness: 0.4 }), 0, 0, 0);
-      addBtn(tc, "target", "TARGET", 0, 0, "#ff3355");
+      const tc = mount(Math.sign(dx || 1) * 0.165, D.y - 0.245, D.z - 0.147, -Math.PI / 2), tb = addBtn(tc, "target", "TARGET", 0, 0, "#ff3355");
+      tb.root.visible = false;
+      fireBtn.userData.tgt = tb.root;
     }
   } else if (D0) {
     const m = mount(0.3, ey - 0.135, ez + 0.32, 0);
@@ -92726,7 +92727,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24za";
+var GAME_VER = "2026.12.24zb";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -102107,6 +102108,7 @@ function switchStep(dt) {
       vr.poke(h, _swT);
       let best = null, bd = 0.065;
       for (const s of k.switches) {
+        if (!s.root.visible) continue;
         s.tip.getWorldPosition(_swP);
         const d = Math.min(_swH.distanceTo(_swP), _swT.distanceTo(_swP) * 1.25);
         if (d < bd && (!s.reach || d < s.reach)) {
@@ -102179,8 +102181,14 @@ function weaponStep(dt, live) {
   if (W2.hitMark > 0) W2.hitMark -= dt;
   if (W2.paxFireT > 0) W2.paxFireT -= dt;
   try {
-    if (cockpit && cockpit.fireBtn) cockpit.fireBtn.visible = !!myWeapon() && mode === "world";
-    if (ride?.ck && ride.ck.fireBtn) ride.ck.fireBtn.visible = !!(ride.riding && net.weaponFor(ride.riding.id));
+    if (cockpit && cockpit.fireBtn) {
+      cockpit.fireBtn.visible = !!myWeapon() && mode === "world";
+      if (cockpit.fireBtn.userData.tgt) cockpit.fireBtn.userData.tgt.visible = cockpit.fireBtn.visible;
+    }
+    if (ride?.ck && ride.ck.fireBtn) {
+      ride.ck.fireBtn.visible = !!(ride.riding && net.weaponFor(ride.riding.id));
+      if (ride.ck.fireBtn.userData.tgt) ride.ck.fireBtn.userData.tgt.visible = ride.ck.fireBtn.visible;
+    }
   } catch {
   }
   const press = keys.KeyE || touchKeys.fire || W2.padFire;
