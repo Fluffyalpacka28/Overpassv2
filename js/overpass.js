@@ -8588,8 +8588,8 @@ function limbA(m, a, b, r, fr = null) {
   m.quaternion.setFromRotationMatrix(_lm.makeBasis(_lx, _ly, _lz));
 }
 /* a relaxed hand: palm, four fingers in two joints each, a thumb; all one piece */
-function handSkin(s) {
-  return shapeOf("hand2|" + s, () => {
+function handSkin(s, shut = false) {
+  return shapeOf("hand2|" + s + (shut ? "g" : ""), () => {
     const L = [], M5 = new THREE12.Matrix4(), Q2 = new THREE12.Quaternion(), put3 = (g, x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1) => {
       const c = g.clone();
       c.applyMatrix4(M5.compose(new THREE12.Vector3(x, y, z), Q2.setFromEuler(new THREE12.Euler(rx, ry, rz)), new THREE12.Vector3(sx, sy, sz)));
@@ -8600,12 +8600,12 @@ function handSkin(s) {
     put3(pm, 0, -1e-3, 0.022, 0, 0, 0, 0.036, 0.0165, 0.036);
     put3(pm, -s * 0.02, -6e-3, 6e-3, 0, s * 0.35, 0, 0.017, 0.016, 0.03);
     for (let k = 0; k < 4; k++) {
-      const fl = [0.026, 0.03, 0.027, 0.02][k], r = [84e-4, 86e-4, 82e-4, 74e-4][k], x = (-0.0255 + k * 0.0168) * -s, b1 = 0.22 + k * 0.05, b2 = b1 + 0.55, z0 = 0.05 - Math.abs(k - 1.3) * 25e-4, y1 = -2e-3 - Math.sin(b1) * fl * 0.5, z1 = z0 + Math.cos(b1) * fl * 0.6, ye = -2e-3 - Math.sin(b1) * fl * 1.15, ze = z0 + Math.cos(b1) * fl * 1.15, l2 = fl * 0.8;
+      const fl = [0.026, 0.03, 0.027, 0.02][k], r = [84e-4, 86e-4, 82e-4, 74e-4][k], x = (-0.0255 + k * 0.0168) * -s, b1 = shut ? 1.15 + k * 0.04 : 0.22 + k * 0.05, b2 = b1 + (shut ? 1.45 : 0.55), z0 = 0.05 - Math.abs(k - 1.3) * 25e-4, y1 = -2e-3 - Math.sin(b1) * fl * 0.5, z1 = z0 + Math.cos(b1) * fl * 0.6, ye = -2e-3 - Math.sin(b1) * fl * 1.15, ze = z0 + Math.cos(b1) * fl * 1.15, l2 = fl * 0.8;
       put3(bone(r, fl), x, y1, z1, Math.PI / 2 + b1, 0, 0);
       put3(bone(r * 0.9, l2), x * 1.02, ye - Math.sin(b2) * l2 * 0.55, ze + Math.cos(b2) * l2 * 0.55, Math.PI / 2 + b2, 0, 0);
     }
     put3(bone(0.0108, 0.028), -s * 0.037, -8e-3, 0.03, Math.PI / 2 + 0.25, 0, s * 0.5);
-    put3(bone(96e-4, 0.018), -s * 0.046, -0.015, 0.058, Math.PI / 2 + 0.45, 0, s * 0.12);
+    shut ? put3(bone(96e-4, 0.018), -s * 0.036, -0.026, 0.05, Math.PI / 2 + 1, 0, -s * 0.5) : put3(bone(96e-4, 0.018), -s * 0.046, -0.015, 0.058, Math.PI / 2 + 0.45, 0, s * 0.12);
     const g = mergeGeometries2(L, false);
     L.forEach((q) => q.dispose && q.dispose());
     return g;
@@ -92732,7 +92732,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zc";
+var GAME_VER = "2026.12.24zd";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -115914,13 +115914,133 @@ function dropGun(d) {
     if (o.isMesh) o.geometry.dispose();
   });
   d.gunProp = null;
+  handGrip(d, 0, false);
+  handGrip(d, 1, false);
+}
+/* ---------- carrying a gun. Your arms don't pump with a rifle in them: at a walk it hangs low across you, muzzle down and to your left, and at a
+   run it comes up across your chest in both hands and rides there, rocking a little with your steps. A pistol's kept tucked in by your ribs while
+   the other arm does the running. A launcher stays on your shoulder ---------- */
+var _gcA = [new THREE76.Vector3(), new THREE76.Vector3()], _gcD = new THREE76.Vector3(), _gcX = new THREE76.Vector3(), _gcY = new THREE76.Vector3(), _gcM = new THREE76.Matrix4();
+var gcFg = (H3) => Math.min(H3.fg, 0.26);
+function gunCarry(d, id, T3, ph, sp2, cr, aim, air) {
+  const now = performance.now() / 1e3, el = Math.min(0.1, Math.max(0, now - (d.gunAt ?? now)));
+  d.gunAt = now;
+  if (d.gunFor !== id) d.gunFor = id, d.gunA = aim ? 1 : 0;
+  d.gunA = Math.max(0, Math.min(1, (d.gunA || 0) + (aim ? el / 0.13 : -el / 0.28)));
+  const H3 = WPN.HOLD && WPN.HOLD[id] || null, wk = Math.min(1, sp2 / 1.4), q = Math.max(0, Math.min(1, (sp2 - 2.1) / 1.6)), run = (air ? 1 : q * q * (3 - 2 * q)) * (1 - Math.min(1, cr / 0.42)), low = Math.min(1, cr / 0.42);
+  const s = Math.sin(ph), c2 = Math.cos(ph * 2), amp = air ? 0.2 : wk * (0.45 + 0.55 * run), a = d.gunA * d.gunA * (3 - 2 * d.gunA);
+  if (H3 && H3.shoulder) {
+    _gcA[0].set(-0.15, -0.31 + c2 * 0.012 * amp, 0.1);
+    _gcA[1].set(-0.13 + s * 0.01 * amp, -0.24 + c2 * 0.016 * amp, 0.36);
+    T3.tuck = 0;
+  } else if (H3) {
+    const heavy = id === "minigun" ? 1 : 0, up = run * (1 - heavy * 0.7);
+    /* where the grip is, and which way the barrel points */
+    _gcA[0].set(-0.17 + 0.015 * up, -0.55 + 0.075 * up + 0.12 * low, 0.17 + 0.02 * up + 0.05 * low);
+    _gcD.set(0.6 + 0.06 * up - 0.3 * low, -0.52 + 1.12 * up + 0.42 * low, 0.6 - 0.24 * up + 0.3 * low).normalize();
+    /* the shoulders turn against the hips and take the gun with them; it drops as each foot lands */
+    _gcA[0].x += s * 0.022 * amp;
+    _gcA[0].y += c2 * 0.016 * amp;
+    _gcA[0].z += -s * 0.014 * amp;
+    _gcD.x += c2 * 0.03 * amp;
+    _gcD.y += s * 0.07 * amp;
+    _gcD.normalize();
+    _gcA[1].copy(_gcA[0]).addScaledVector(_gcD, gcFg(H3));
+    _gcA[1].y -= 0.02;
+    _gcA[1].x += 0.015;
+    T3.tuck = 0;
+  } else {
+    const gz = T3[0].z;
+    _gcA[1].copy(T3[1]);
+    _gcA[0].copy(T3[0]).lerp(_gcX.set(-0.235, -0.73, 0.05), 0.62);
+    _gcA[0].lerp(_gcX.set(-0.185 + s * 0.012, -0.45 + c2 * 0.014, 0.2 + (gz - 0.08) * 0.16), Math.max(run, low));
+  }
+  if (a > 1e-3) {
+    aimHands(id, T3);
+    /* aimed on the move it still rides your steps, just less */
+    for (const v of T3) v.x += s * 0.009 * amp, v.y += c2 * 0.009 * amp;
+    for (let i = 0; i < 2; i++) T3[i].lerpVectors(_gcA[i], T3[i], a);
+    T3.tuck = (T3.tuck || 0) * (1 - a);
+  } else for (let i = 0; i < 2; i++) T3[i].copy(_gcA[i]);
+}
+/* fingers closed round something, or relaxed */
+function handGrip(d, i, on) {
+  const A = d.arms && d.arms[i], m = A && A.hand && A.hand.children[0];
+  if (!m || !m.isMesh || !!A.shut === !!on) return;
+  A.shut = !!on;
+  A.open9 = A.open9 || m.geometry;
+  m.geometry = on ? handSkin(A.s, true) : A.open9;
+}
+/* which way a hand faces: the back of it, and where the knuckles point */
+function handFace(d, i, back, fwd) {
+  const A = d.arms && d.arms[i];
+  if (!A || !A.hand) return;
+  _gcV.copy(fwd).addScaledVector(back, -back.dot(fwd)).normalize();
+  _gcW.crossVectors(back, _gcV);
+  A.hand.quaternion.setFromRotationMatrix(_gcM.makeBasis(_gcW, back, _gcV));
+}
+var _gcV = new THREE76.Vector3(), _gcW = new THREE76.Vector3(), _gcB = new THREE76.Vector3(), _gcU = new THREE76.Vector3();
+/* put the gun in your right hand, barrel along _gcD: grip in the palm, fingers round it */
+function gunSet(d, g, h0) {
+  _gcU.set(0, 1, Math.max(0, -_gcD.y) * 1.4);
+  _gcX.copy(_gcU).cross(_gcD).normalize();
+  _gcY.crossVectors(_gcD, _gcX);
+  const body = d.g.children[0], k = 1 / (body.scale.x || 1);
+  if (g.parent !== body) body.add(g);
+  g.position.copy(h0).multiplyScalar(k).addScaledVector(_gcY, 0.04).addScaledVector(_gcX, 0.022).addScaledVector(_gcD, 0.012);
+  g.quaternion.setFromRotationMatrix(_gcM.makeBasis(_gcX, _gcY, _gcD));
+  g.scale.setScalar(1);
+  handFace(d, 0, _gcB.copy(_gcX).multiplyScalar(-1), _gcD);
+  handGrip(d, 0, true);
+}
+/* a long gun lies along the line between your two hands, whatever they're doing. False if they aren't both on it */
+function gunLay(d, g, id, h0, h1) {
+  const H3 = WPN.HOLD && WPN.HOLD[id];
+  if (!H3 || !h0 || !h1) return false;
+  _gcD.subVectors(h1, h0);
+  _gcD.y += H3.shoulder ? 0 : 0.02;
+  _gcD.x -= 0.015;
+  const L = _gcD.length();
+  if (Math.abs(L - gcFg(H3)) > 0.11 || L < 0.04) return false;
+  _gcD.divideScalar(L);
+  gunSet(d, g, h0);
+  /* the left one's underneath, palm up, fingers coming round the far side */
+  handFace(d, 1, _gcB.copy(_gcY).multiplyScalar(-1), _gcU.copy(_gcX).multiplyScalar(-1).addScaledVector(_gcD, 0.55).normalize());
+  handGrip(d, 1, true);
+  return true;
+}
+/* a pistol: along your forearm when it's only being carried; out in front in both hands when it's aimed */
+function gunOne(d, g, h0, aim, h1) {
+  const A = d.arms && d.arms[0];
+  if (!A || !A.hand || !h0) return false;
+  if (aim) {
+    const p = d.gunPitch || 0;
+    _gcD.set(0, Math.sin(p), Math.cos(p));
+  } else {
+    _gcD.set(0, 0, 1).applyQuaternion(A.hand.quaternion);
+    _gcD.y += 0.22 * (1 + _gcD.y);
+    _gcD.normalize();
+  }
+  gunSet(d, g, h0);
+  if (aim && h1) handFace(d, 1, _gcB.copy(_gcX), _gcD);
+  handGrip(d, 1, aim && !!h1);
+  return true;
 }
 function holdGun(d, id, hp, aim, hp2) {
   if (d.gunProp && d.gunProp.userData.id !== id) dropGun(d);
-  if (!id || !WPN.handGunModel) return;
+  if (!id || !WPN.handGunModel) {
+    handGrip(d, 0, false);
+    handGrip(d, 1, false);
+    return;
+  }
   if (!d.gunProp) d.gunProp = WPN.handGunModel(id);
   const w2 = WPN.handById ? WPN.handById(id) : null, ranged = !!w2 && !w2.melee && !w2.bomb, hand = d.arms && d.arms[0] && d.arms[0].hand, g = d.gunProp;
-  if (aim === void 0) aim = !!(hp && hp2 && hp.y > -0.42 && hp2.y > -0.42 && hp.z > 0.1 && hp2.z > 0.1);
+  /* somebody else's: both hands together out in front means they're aiming */
+  if (aim === void 0) aim = !!(hp && hp2 && hp.y > -0.42 && hp2.y > -0.42 && hp.z > 0.1 && hp2.z > 0.1 && (WPN.HOLD && WPN.HOLD[id] || hp.distanceTo(hp2) < 0.12));
+  if (ranged && hp2 && gunLay(d, g, id, hp, hp2)) return;
+  if (ranged && !(WPN.HOLD && WPN.HOLD[id]) && gunOne(d, g, hp, aim, hp2)) return;
+  handGrip(d, 0, true);
+  handGrip(d, 1, false);
   if (ranged && aim || !hand) {
     const body = d.g.children[0], sc2 = body.scale.x || 1;
     if (g.parent !== body) body.add(g);
@@ -115943,7 +116063,7 @@ function aimHands(id, T3) {
     T3[1].set(-0.13, -0.3, Math.min(0.42, 0.1 + H3.fg));
   } else if (H3) {
     T3[0].set(-0.1, -0.3, 0.22);
-    T3[1].set(-0.085, -0.335, Math.min(0.44, 0.22 + H3.fg));
+    T3[1].set(-0.085, -0.32, Math.min(0.44, 0.22 + H3.fg));
   } else {
     T3[0].set(-0.07, -0.26, 0.5);
     T3[1].set(-0.045, -0.3, 0.46);
@@ -116445,6 +116565,16 @@ function footBody(dt) {
     foot.bank = (foot.bank || 0) + (tn - (foot.bank || 0)) * Math.min(1, dt * 7);
   }
   const crOk = !foot.anim && !(foot.jy > 0.05) && !foot.swim && !W2.sitP && !W2.swingP ? foot.crouch || 0 : 0;
+  {
+    const cw = footWeapon();
+    let hh = null;
+    try {
+      hh = holding();
+    } catch {
+    }
+    d.carry = cw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim && !foot.dump && !foot.atm && !foot.mbx && !foot.van && !(foot.cuffK > 0) && !hh && !W2.swingP && !W2.sitP ? cw.id : null;
+    d.gunPitch = aimPitch;
+  }
   const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
   if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
@@ -116475,7 +116605,7 @@ function footBody(dt) {
   }
   {
     const hw = footWeapon();
-    holdGun(d, hw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel);
+    holdGun(d, hw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel && (!d.carry || d.gunA > 0.6), d.carry && !foot.mel ? _wa2[1] : null);
   }
   if (foot.atm) {
     holdGun(d, null, _wa2[0]);
@@ -120525,7 +120655,7 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, ban
     _wa2[0].lerp(_fk2.set(-0.4, -0.42, 0.08 + (u ? 0.22 : -0.16) * f), j);
     _wa2[1].lerp(_fk2.set(0.4, -0.42, 0.08 + (u ? -0.16 : 0.22) * f), j);
   } else bob = d.gait(ph, sp2, { lean, cr, bank });
-  if (mel || gun) _wa2.tuck = 0;
+  if (mel || gun && !d.carry) _wa2.tuck = 0;
   if (mel) {
     const u = Math.min(1, mel.t / mel.T), ext = Math.sin(Math.PI * Math.min(1, u * 1.4));
     const guard = (v, s) => v.set(s * 0.12, -0.3, 0.26);
@@ -120540,6 +120670,8 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, ban
       guard(_wa2[1], 1);
       kick = ext;
     }
+  } else if (d.carry) {
+    gunCarry(d, d.carry, _wa2, ph, sp2, cr, !!gun, air);
   } else if (gun) {
     aimHands(typeof gun === "string" ? gun : "pistol", _wa2);
   }
