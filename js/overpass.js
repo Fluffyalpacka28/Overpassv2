@@ -59621,7 +59621,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -59632,6 +59632,7 @@ var World = class {
       if (g) out.push({ id: "r" + el.id, tags: el.tags.tourism === "zoo" ? { tourism: "zoo", name: el.tags.name, "name:en": el.tags["name:en"] } : { leisure: "miniature_golf", name: el.tags.name }, geom: g });
     }
     out.zooA = zooList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
+    out.funA = funList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.rels = j.elements.filter((el) => el.type === "relation" && WATER_TAGS(el.tags)).map((el) => el.id);
     out.trees = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.natural === "tree").map((el) => [el.lat, el.lon, treeGenus(el.tags), ...treeSize(el.tags)]);
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
@@ -59662,6 +59663,7 @@ var World = class {
       out.push({ id: el.id, tags: t2, geom });
     }
     out.zooA = zooList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
+    out.funA = funList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.rels = j.elements.filter((el) => el.type === "relation" && el.tags && el.tags.type === "multipolygon" && WATER_TAGS(el.tags) && el.members.length < 3e3).map((el) => el.id);
     out.trees = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.natural === "tree").map((el) => [el.lat, el.lon, treeGenus(el.tags), ...treeSize(el.tags)]);
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
@@ -59791,6 +59793,11 @@ var World = class {
     try {
       this.noteTracks(ways);
     } catch {
+    }
+    try {
+      funTile(this, t2, ways);
+    } catch (e) {
+      console.warn("[overpass] rides", e);
     }
     const lmNear = LANDMARKS.map((L) => {
       const [x, z] = this.proj(L.lat, L.lon);
@@ -60190,6 +60197,10 @@ var World = class {
         if (tg.building === "roof" || tg["building:part"]) continue;
         const poly = pts.slice(0, -1);
         if (poly.length < 3) continue;
+        {
+          /* a ride stands here: the plain building the map has for it would be in the way */
+          if (funBld(this, poly)) continue;
+        }
         if (lmNear.length) {
           let gx = 0, gz = 0;
           for (const [a, b] of poly) {
@@ -63560,7 +63571,7 @@ var World = class {
     return false;
   }
   claimHit(x, z, yaw, hw, hd, pad = 0.4) {
-    if (this.lmZoneHit(x, z, yaw, hw, hd, pad)) return true;
+    if (this.lmZoneHit(x, z, yaw, hw, hd, pad) || funHit(this, x, z, Math.max(hw, hd) * 0.8 + pad)) return true;
     const L = this.claims;
     if (!L || !L.length) return false;
     const R5 = Math.hypot(hw, hd) + pad;
@@ -88344,7 +88355,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24p";
+var GAME_VER = "2026.12.24q";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -103673,6 +103684,20 @@ function footStep(dt, v) {
       swingEnd();
     }
   }
+  /* by a ride: squeeze with either hand to get on */
+  if (!W2.swingP && vr.presenting && !FUN.wait && funNearRide()) {
+    for (const hh of vr.hands || []) if (hh.src && vr.squeezing(hh) && !hh.grabbed && !hh.phone) {
+      if (!FUN.sq) {
+        FUN.sq = true;
+        funBoard();
+        try {
+          vr.pulse(0.5, 60);
+        } catch {
+        }
+      }
+      break;
+    } else FUN.sq = false;
+  }
   /* grab a swing's chain to sit down on it */
   if (!W2.swingP && vr.presenting) {
     const S2 = swingNear();
@@ -110992,6 +111017,7 @@ function footCamStep(dt) {
   if (foot.cake && cakeCam(dt)) return;
   if (foot.bowl && bowlCam(dt)) return;
   if (foot.pool && poolCam(dt)) return;
+  if (W2.swingP && W2.swingP.fun && W2.swingP.sy != null && !vr.presenting && funCam(dt)) return;
   if (fpOn()) {
     fpCam(dt);
     return;
@@ -111263,6 +111289,7 @@ function footBody(dt) {
     const fx = Math.sin(h), fz = Math.cos(h), hipDrop = (d.standH || 1.64) * 0.47;
     d.g.position.set(P.sx - fx * 0.06, P.sy + 0.06 + hipDrop, P.sz - fz * 0.06);
     d.g.rotation.set(-0.12 + P.th * 0.35, h, 0, "YXZ");
+    if (P.fun) funBody(d, P);
   }
   if (foot.swim && !dn) {
     const k = foot.swK = (foot.swK || 0) + (Math.min(1, foot.sp / 1.1) - (foot.swK || 0)) * Math.min(1, dt * 3);
@@ -112444,6 +112471,7 @@ function shopOpen() {
     if (W2.showerP) return showerEnd();
     if (W2.swingP) return swingEnd();
     if (swingNear()) return swingStart();
+    if (FUN.wait || funNearRide()) return funBoard();
     if (golfHere()) return golfStart(golfCourseAt(foot.x, foot.z));
     if (hboxHere()) return hboxOpen();
     if (tvHere()) return tvPower();
@@ -112703,7 +112731,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : W2.swingP || swingNear() ? "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const aa = !t2 && foot ? airAct() : null, ga = !t2 ? grocIcon(grocAction()) : "", a = foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -116428,7 +116456,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -119497,6 +119525,7 @@ function vanAlert() {
   }, 600);
 }
 var PLACE_KINDS = [
+  ["fun", "Amusement parks", 1],
   ["garage", "Garages", 1],
   ["van", "Drug vans", 1],
   ["fuel", "Gas", 1],
@@ -119597,6 +119626,7 @@ function placesFromWorld() {
   let ch = false;
   if (!placesFromWorld.lm) {
     placesFromWorld.lm = true;
+    for (const p of FUN_PARKS) ch = placeNote("fun:" + p.id, "fun", p.la, p.lo, p.n) || ch;
     for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, L.nest ? "nest" : "landmark", L.lat, L.lon, L.name) || ch;
   }
   for (const p of world.pois) {
@@ -119617,7 +119647,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -122590,6 +122620,2574 @@ function arcPoint(out, fx, fz) {
     if (Math.hypot(m.x - foot.x, m.z - foot.z) > 1.3) vrStandAt(m.x, m.z, foot.y, m.k === "claw" ? 1 : 0.7);
     arcUse(m);
   } });
+}
+/* ---------- amusement parks ----------
+   Crispyland, Crispy World and friends, standing where the real parks do. One line per ride:
+   name | kind | how far north and east of the park's corner (in hundred-thousandths of a degree; left out: worked out from the map) |
+   size | what's in it | what it says inside. Every name, joke and building here is made up */
+var FUN_PARKS = [
+{ id: "cl", n: "Crispyland", tag: "THE CRUNCHIEST PLACE ON EARTH", la: 33.81, lo: -117.92, R: 480, hub: [215, 100], crisp: 1, c: "#e8b030", list: `
+Crispyland Gates|gate|-25,100
+Crispy Castle|castle|283,102|1.2|🏰🍟👑|A castle built entirely on spuds/The moat is gravy. No swimming/Every tower is hand cut and twice fried
+The Crispyland Railroad|train|118,-228|1|🚂🧂|Next stop: exactly where you got on
+Great Moments with Mr. Leghorn|show|45,158|.8|🐓🎩📜|Four score and seven nuggets ago.../A robot rooster stands up. The crowd gasps/He sits back down. Standing ovation
+Outer Space Hill|coaster|147,257|dome|🚀🌟|It's a hill. It's in space. It's dark
+Star Bores|show|178,200|1|🛸🤖🌠|Please stow your luggage, limbs and expectations/This is your pilot. It's my first day/We have arrived! We never left
+Fuzz Brightbeard Astro Zappers|dark|194,192|1|🔫👽🎯🪐|Zap the evil Emperor Zork's tax return/Your score: 300. The six year old: 900,000/To adequacy... and slightly past it
+Astro Orbiter-ish|spinner|215,142|1|🚀🪐
+Slow-topia|karts|268,362|1|🚗🚦|Experience the thrill of a traffic jam
+Lost My Nemo Submarines|boats|302,292|sub|🐠🐙🤿|Has anyone seen a fish? About so big?
+The Mono-Snail|train|238,322|mono|🐌🚝|Please stand clear of the doors, por favor-ish
+Doesn't Matterhorn Bobsleds|coaster|306,222|snow|🏔️🥶|A yeti lives here. He pays rent
+Alex in Blunderland|dark|325,166|.8|🐇🫖🃏🐛|I'm late! I'm late! I'm salaried, it's fine/Eat me. (The mushroom. Not the sign)/The Queen of Carts wants your parking ticket
+Mild Tea Party|cups|350,196|1|🫖☕|Caution: contents may be dizzy
+Mr. Load's Tame Ride|dark|316,146|.8|🐸🚙🚓⚖️|To nowhere in particular, at a sensible speed/The judge finds you: adorable/Objection! Overruled by a frog
+Peter Panini's Flight|dark|305,112|.8|🥪🧚🏴‍☠️🌙|Second toast to the right and straight on till lunch/Captain Hors d'Oeuvre wants his crust back/All it takes is faith, trust and melted cheese
+Snow Wide Awake|dark|308,84|.8|🍎🪞😴💤|Mirror, mirror on the wall, who's had eight hours? Nobody/Seven roommates. One bathroom/The apple was fine. She was just tired
+Pistachio's Daring Commute|dark|322,56|.8|🥜👃🐳🎪|His nose grows when he says he's nearly there/He wanted to be a real nut/Always let your parking be your guide
+King Arthur's Carrot-sel|carousel|340,105|1.1|🥕🐴
+Gumbo the Flying Elephant|spinner|376,106|1.1|🐘🍲
+Kasey Sr. Circus Train|train|362,48|.8|🎪🚂|I think I can. My knees say no
+Short Storybook Canal Boats|boats|378,160|1|📖🏘️|Once upon a time, the end
+It's a Medium-Sized Planet|dark|469,215|1.3|🌍🎎🪆🧸🎶|You will be humming this until 2041/Three hundred dolls. All of them blinking/It's a medium planet. After all, it's Earth
+Fantasy-ish Theatre|show|420,268|1|🎭👸🎶|Tonight: a musical about waiting in line/Act two is the same line, but indoors/The end. The exit is a gift shop
+Runaway Commuter Railway|dark|540,185|1|🚂🎨🙀🌪️|Who's driving this train? No, really/Turn left at the painted tunnel/We hit it. It was paint
+Rodger Dodger's Car Tune Spin|dark|556,222|.8|🚕🔨🎹|Spin the wheel! Lose the wheel!/P-p-p-please keep your arms inside/The anvil is decorative. Duck anyway
+Nip and Tail's Gadget-Go-Coaster|coaster|556,84|S|🐿️🔩|Built from things found in a couch
+Crispin's House|walk|530,40|1|🏠🥔|Crispin the Chip lives here. He's shy, and very salty
+Sort of Big Thunder Railroad|coaster|247,-43|mine|⛏️🐐|The goat has dynamite. The goat always has dynamite
+Mark Twain-ish Riverboat|boats|262,-128|river|⛴️🎩|Reports of this boat's sinking are exaggerated
+Tom Sawdust Island|walk|286,-90|1|🏝️🪵|A whole island of things that will give you splinters
+Frontierland Shootin' Expo-sigh|show|206,8|.7|🤠🎯🌵|The piano player ducks every time/The cactus has survived since 1957/You hit the skunk. Everyone knows
+Paddle-It-Yourself Canoes|boats|212,-188|S|🛶💪|You are the engine. Sorry
+Mildly Haunted Duplex|dark|166,-215|1.2|👻🪦🕯️🛋️🎃|999 happy haunts, and a shared driveway/Is this room stretching, or did you skip lunch?/The upstairs ghost is loud. The downstairs ghost complains
+Buccaneers of the Bathtub|dark|113,-84|1.3|🏴‍☠️🦜🛁⚓🍌|Yo ho, yo ho, a bubble bath for me/Dead men tell no tales. They just drip/The dog has the keys. The dog has always had the keys
+Tatiana's Bayou Detour|water|217,-254|L|🐊🎺🍲|A drop of fifty feet, for some soup
+The Many Adventures of Whiny the Poo|dark|228,-308|.8|🍯🐻🎈🐝|Oh, bother. Oh, seriously/The bees would like a word/It was honey all along. Mostly
+Jumbled Cruise|boats|128,8|1|🦛🌴🗿|And there it is: the back side of water. Again/The hippo has heard this joke before
+Enchanting-ish Tiki Room|show|182,12|.7|🦜🌺🗿🎶|Two hundred birds. One song. No escape/The flowers have joined in/The ceiling is singing. Tip your ceiling
+Montana Jones Adventure|dark|106,-46|1.2|🤠🐍🪨🗿|Don't look into the eye! You looked/It belongs in a gift shop!/The boulder is running late
+Adventureland Tree Fort|walk|138,-32|1|🌳🛖|Seventy steps up. Rent controlled
+Century Pigeon: Smuggler's Errand|show|535,-104|1.2|🐦🛸📦|She made the grocery run in under twelve parsnips/You're the pilot. You're also the insurance/Delivered! It was the wrong address
+Rise of the Reluctance|dark|375,-330|1.3|🚀🪖🔦🛸|We would rather not, but here we are/Fifty troopers. Not one can aim/Escape pod: seats four, fits two
+` },
+{ id: "ca", n: "Crispy Californication-Free Adventure", short: "Crispy Coast Adventure", tag: "NOW WITH 30% MORE PIER", la: 33.81, lo: -117.92, R: 330, hub: [-250, 0], crisp: 1, c: "#2aa0c8", list: `
+Crispy Coast Gates|gate|-75,100
+The Incredi-Toaster|coaster|-537,-72|L|🍞🦸|Pops up at 55 miles an hour
+Pal-Around-ish Wheel|wheel|-498,-214|1.5|🎡🌊
+Guardians of the Gallery: Mission Break Room|tower|-320,290|1.3|🖼️☕
+Radiator Leaks Racers|karts|-520,115|1.3|🏎️🌵|On your left! No, your other left
+Luigi-ish's Rolling Roadsters|cups|-476,88|1|🚗🎵
+Mater-ial's Junkyard Jamboree|cups|-492,182|1|🚜🎶
+Sorein' Around the World|show|-171,-14|1.2|🪂🗺️🌉🐘|Your feet are dangling. So is a stranger's/Smell that? That's an orange. Or a feature/We flew over everything in five minutes
+Grizzled River Run|water|-269,-122|L|🐻🌊|You may get wet. You will get wet. You are wet
+Toy Snorey Midway Meh-nia|dark|-545,-176|1|🧸🎯🥚🤠|Pull the string! There's a string!/Bonus points for the plate you missed/There's a snake in my scoreboard
+Mobsters, Ink.|dark|-177,268|1|👁️🚪🖋️|They scare because they invoice/Door 237 has filed a complaint/Kitty! ...is a cat. That's just a cat
+The Little Mermate's Undersea-ish|dark|-408,14|1|🧜🦀🐚🎶|Under the C, over the B flat/A crab conducts. Nobody asked/She traded her voice for free parking
+WEB LINGERS|show|-320,157|1|🕸️🕷️|Fling your wrists! It looks silly! It is silly/The robots are multiplying. Like your bill/City saved. Wrists: not
+Golden Zeppelin-ish|chairs|-455,-52|1|🚀✨
+Jumpin' Jelly Donut|tower|-438,-100|.6|🍩🪼
+Goofball's Sky Skool|coaster|-455,-228|S|✈️📚|You have a learner's permit to fly
+Silly Sympathy Swings|chairs|-474,-168|1|🎻🐝
+Midway Merry-Go-Around-Again|carousel|-505,-118|1|🐬🎠
+Inside Outhouse Whirlwind|spinner|-522,-228|1|😭😡🤢
+Redwoodn't Creek Trail|walk|-222,-184|1.2|🌲🦝|You wood. They woodn't
+The Doodle Academy|show|-190,205|.8|✏️🐭🎞️|Draw a circle. Draw two more. Stop! Lawyers!/Nobody can draw hands. It's fine/Take your masterpiece home. Please
+` },
+{ id: "mk", n: "Crispy World: Magic Crispdom", tag: "WHERE CRUNCHES COME TRUE", la: 28.42, lo: -81.58, R: 520, hub: [-120, -122], crisp: 1, c: "#e8b030", list: `
+Magic Crispdom Gates|gate|-398,-116
+The Castle of Cinder-Yella|castle|-49,-123|1.5|🏰🧀👠|She lost a slipper. It was a grilled cheese/Midnight: everything turns back into potatoes
+Outer Space Hill (The Original Sequel)|coaster|-91,278|dome|🚀🌌|Same hill. Different space
+Sort of Big Thunder Railroad East|coaster|12,-455|mine|⛏️🚂|This here's the wildest ride in the suburbs
+Tatiana's Bayou Bypass|water|-64,-504|L|🐸🎷|Dig a little deeper. Not there. That's a pipe
+Mildly Haunted Townhouse|dark|15,-289|1.2|👻🕸️🏚️🕰️|There's always room for one more. The lease says so/The clock strikes thirteen. We've called someone/Hurry baaaack. Bring the deposit
+It's a Medium-Sized Planet (East Wing)|dark|76,-203|1.2|🌎🪆🎶|Same song. More humidity/The dolls remember you
+Peter Panini Flies Coach|dark|30,-186|.8|🥪🧚✈️|No peanuts. One pirate/Tick tock goes the crocodile. He's a clock now
+Whiny the Poo Goes to Florida|dark|18,-18|.9|🍯🐻🌴|A blustery day. A hurricane, actually/Tut tut, it looks like rain. It's 3 pm. Of course it does
+Seven Dorks Mine Train|coaster|48,-38|mine|💎⛏️|Hi ho, hi ho, it's off to lunch we go
+Tomorrowland-ish Slowway|karts|-62,94|1|🏎️🐌|Top speed: maybe
+Mild Tea Party South|cups|8,16|1|🫖🌀
+Fuzz Brightbeard's Space Ranger Desk Job|dark|-170,35|1|👽📎🎯|Zap the paperwork!/Mission complete. Please fill in form 7B
+Astro Orbiter, Upstairs|spinner|-150,88|1|🚀🛗
+The Mover of Some People|train|-196,128|mono|🚝🧍|Now approaching: more of this
+Carousel of Regress|show|-238,216|1|🐶💡📺🛋️|There's a great big beautiful yesterday/The oven talks now. It burned the turkey out of spite/Same family. Same dog. New wifi password
+TRONG Lightcycle / Stop|coaster|45,276|L|🏍️💠|You are the user. The bike is unsure
+Gumbo the Flying Elephant (Twin Pack)|spinner|59,110|1.2|🐘🐘
+The Barn-Dormer|coaster|86,155|S|🛖🐔|A chicken signed the safety certificate
+Under the C Major|dark|110,2|1|🦀🎹🐚|The seaweed is always greener. It's algae/Everything's better, down where it's wetter paint
+Buccaneers of the Bathtub: Orlando|dark|-194,-424|1.2|🏴‍☠️🛁🦆|There be a rubber ducky off the port bow/We wants the red... towel
+Jumbled Cruise II: Cruise Harder|boats|-202,-346|1|🐘🛶|These jokes are 70 years old and so is the boat
+The Tiki Room, Under New Mismanagement|show|-160,-366|.7|🦜🥁🌋|The gods are angry. Mostly at the acoustics/Clap along or the parrot stares
+Al-Ad-In's Magic Rugs|spinner|-168,-322|1|🧞🧶
+The Country Bear-itone Jamboree|show|-134,-402|.9|🐻🪕🎶|Eighteen bears. Five banjos. No plan/The moose head has notes/He's a bear. He's a baritone. We're thrilled
+The Hall of Residents|show|-27,-232|.9|🧑‍💼🪑📜|Every tenant this building ever had/Number 14 still owes for the blinds/Please rise. Now sit. Lovely
+Liberty Smell Riverboat|boats|-92,-316|river|⛴️🦅|That's the river. We think
+Tom Sawdust Island II|walk|4,-392|1|🏝️🪚|Now with twice the sawdust
+Crispin's PhilharMagick|show|2,-154|1|🎻🦆🎺|3D glasses on. Hat off. Dignity: optional/The duck has the wrong hat again/Something wet hit you. Don't ask
+Prince Charmin' Regal Carrot-sel|carousel|22,-124|1.2|🧻🐴
+Swiss Cheese Family Treehouse|walk|-186,-298|1|🌳🧀|Full of holes, but the view's good
+Mobsters Ink Chuckle Floor|show|-206,2|.8|👁️🎤|He's one eye short of a two-eyed joke/That guy. Third row. That guy
+Magic Crispdom Railroad|train|-366,-60|1|🚂🌴|All aboard! All off! All aboard!
+` },
+{ id: "ep", n: "Crispy World: Epcrouton", tag: "EXPERIMENTAL PROTOTYPE CRUNCHY ONION OF TOMORROW", la: 28.37, lo: -81.55, R: 640, hub: [400, 55], crisp: 1, c: "#7a86c8", list: `
+Epcrouton Gates|gate|630,57
+Spaceship Dearth|dark|531,57|ball|🌐🦣📜💻🚀|Thank the Phoenicians! For the parking/We invented fire, writing, and then terms and conditions/The future: exactly this, but tilted
+Vest Track|karts|330,250|1.3|🚗🦺|Fastened? Tested? Vested
+Mission: Spaced Out|show|396,330|1|🚀😵🔴|You are the navigator. Press the button. Not that one/We've landed on Mars! It's a bit much
+Soarin' Prices|show|369,-241|1.2|🪂💸🗺️|Your chair lifts off. So does the total/The Great Wall, the Alps, the gift shop
+Livin' with the Lawn|boats|402,-268|S|🥬🚤|Behold: a nine pound lemon
+The C's with Lost My Nemo|dark|513,-78|1|🐠🫧🐢|Still looking. We've tried the big blue world/Found him! That's a carrot
+Cosmic Rewind-Up Toy|coaster|473,217|dome|🎸🌌|It goes backwards to go forwards to go sideways
+Journey Into Imaginary Figments|dark|299,-117|.9|🐉💭🎨|One little spark. Call the electrician/Imagination! It's in here somewhere
+Defrosted Ever After|dark|65,346|1|❄️⛄🎶|Let it thaw! Let it thaw!/Do you want to build a queue?/The snowman is fine. The snowman is NOT fine
+Gran Siesta Tour|dark|146,292|1|🪅🎺😴|Three birds. One nap/Wake up! It's a fiesta! Go back to sleep
+Remy-ish's Rat-atouille Scramble|dark|-190,-330|1.1|🐀🍳🧀|You are rat sized. The mop is not/Anyone can cook. Not everyone should
+The American-ish Adventure|show|-242,55|1.1|🦅📜🎆|Two statues chat about taxes/The golden dream: a shorter version of this
+` },
+{ id: "hs", n: "Crispy World: Follywood Studios", tag: "LIGHTS! CAMERA! SNACKS!", la: 28.36, lo: -81.56, R: 420, hub: [-330, 60], crisp: 1, c: "#c8463a", list: `
+Follywood Gates|gate|-165,162
+The Twilight-ish Tower of Terribly Slow Elevators|tower|-40,28|1.8|🛗👻
+Rock 'n' Rollercoaster-ish|coaster|-20,-64|L|🎸🚘|You have a backstage pass. You have a front row neck
+Toy Snorey Mania|dark|-375,-182|1|🧸🎯🐑|Pop the balloons! Pop the egos!/High score: a toddler
+Stinky Dog Dash|coaster|-372,-290|M|🌭🐕|Part toy. Part dog. All dash
+Alien Swirling Sauces|cups|-452,-240|1|👽🥫
+Star Bores: The Adventures Discontinue|show|-477,118|1|🛸🎭|You are the rebel spy. You're terrible at it/Hyperspace! Please hold
+Rise of the Reluctance (Matinee)|dark|-523,-38|1.3|🚀🪖|Bravely, we were already leaving/The door closed. The door always closes
+Century Pigeon: Second Errand|show|-618,-160|1.2|🐦🛸🥖|You came back with everything but milk/Punch it! Gently. It's a rental
+Crispin's Runaway Railway|dark|-325,-64|1.1|🚂🎨🎬|We went through the movie screen/There's no such thing as rails, apparently
+Montana Jones Stunt Lecture|show|-400,122|1.2|🤠💥🪂|This man falls off things for a living/That was a real explosion. That was a real invoice
+` },
+{ id: "ak", n: "Crispy World: Animal Crackerdom", tag: "NAH-TAH-ZU? WE'RE PRETTY SURE IT IS", la: 28.36, lo: -81.59, R: 520, hub: [-250, 0], crisp: 1, c: "#5f9a4a", list: `
+Crackerdom Gates|gate|-485,-60
+The Tree of Lifelike|walk|-211,-38|2|🌳🦁🐢|Three hundred animals carved in. One is a stapler
+Expedition Everrest|coaster|-179,263|snow|🏔️👣|The yeti is resting. He has been since 2006
+DINO-SNORE|dark|-468,165|1.1|🦖🌋☄️|We go back sixty five million years for one lizard/That's not our dino. THAT'S NOT OUR DINO/The meteor is on a schedule
+Collie River Rapids|water|-79,163|M|🐕🌊|Good boy. Wet dog
+Kilimanjaro So-Far-Aways|boats|-70,-262|kart|🦒🚙|If you look to the left: that was a giraffe
+A-Fur-tar Flight of Passable|show|-444,-236|1.2|🐉🔵🌿|You are now linked with a large blue chicken/It breathes. You can feel it. Weird, right?
+Nah-Vee River Drifting|dark|-482,-166|1|🌿🎶🔵|Glowing plants. No signal. Bliss/A blue lady sings. We nod respectfully
+` },
+{ id: "tk", n: "Crispyland Tokyo", tag: "KARI KARI!", la: 35.6326, lo: 139.8806, R: 420, crisp: 1, c: "#e8b030", list: `
+Crispyland Tokyo Gates|gate|-330,-40
+The Tempura Castle|castle|0,0|1.3|🏯🍤👑|Lightly battered since 1983
+Outer Space Hill, Bullet Edition|coaster||dome|🚅🌌
+Sort of Big Thunder Railroad West|coaster||mine|⛏️🦊
+Splish Splash Mountainette|water||L|🐇🌊
+Whiny the Poo's Hunny Hunt-ish|dark||1.1|🍯🐻🎈|This one has no rails and no idea where it's going/The pots are alive. Lovely
+Mildly Haunted Apartment 4B|dark||1.1|👻🏮|The ghosts are extremely polite
+Beauty and the Yeast|dark||1.2|🥀🍞🕯️|Tale as old as thyme/Be our guest. Take a number
+Buccaneers of the Onsen|dark||1.1|🏴‍☠️♨️|Please wash before boarding the ship
+Hiro-ish's Happy Little Ride|cups||1|🤖🎈
+Castle Carrot-sel|carousel||1.1|🐴🥕
+Western River-ish Railroad|train||1|🚂🦌
+` },
+{ id: "ts", n: "Crispy Sea Tokyo", tag: "THE CRUNCHIEST PLACE ON WATER", la: 35.6267, lo: 139.885, R: 400, crisp: 1, c: "#2a86c8", list: `
+Crispy Sea Gates|gate|60,300
+Journey to the Centre of the Bento|coaster|0,0|volcano|🌋🍱
+Twenty Leagues Is Plenty|dark||1|🐙🔭|Something is knocking. It wants to borrow sugar
+Tower of Terribly Nice Elevators|tower||1.6|🛗🗿
+Raging Spirited Debate|coaster||M|🗿🔥
+Montana Jones and the Crystal Dull|dark||1.2|🤠💀🐍|The skull is mildly disappointed in you
+Sindbad's Storybook Commute|boats||1|🐅⛵
+Gondolas of the Medium Canal|boats||S|🛶🎶
+Soarin': Fantastic Fright|show||1.2|🪂🗼
+Caravan Carrot-sel|carousel||1.3|🐪🐴
+` },
+{ id: "pr", n: "Crispyland Paris", tag: "L'ENDROIT LE PLUS CROUSTILLANT", la: 48.873, lo: 2.7761, R: 420, crisp: 1, c: "#e58fb0", list: `
+Crispyland Paris Gates|gate|-260,20
+Le Château de la Croquette|castle|0,0|1.4|🏰🥐🐉|There's a dragon downstairs. He's vegetarian
+Le Hyper Space Hill|coaster||dome|🚀🥖
+Le Grand Tonnerre-ish|coaster||mine|⛏️🌵
+Phantom Manner|dark||1.2|👻🎩🕯️|She waits. She's French. She's furious/The butler regrets nothing
+Pirates de la Baignoire|dark||1.3|🏴‍☠️🛁🧀|Yo ho ho et une bouteille de shampooing
+Montana Jones et le Temple du Péage|coaster||S|🤠🎢
+Peter Panini, Double Fromage|dark||.8|🥪🧚
+C'est une Planète Moyenne|dark||1.2|🌍🎶
+Le Carrousel du Lance-Lot of Carrots|carousel||1.1|🐴🥕
+Gumbo l'Éléphant Volant|spinner||1|🐘
+Tasses de Thé Folles-ish|cups||1|🫖
+Ratatouille-ish: L'Aventure Totalement Fromagée|dark||1.1|🐀🧀
+` },
+{ id: "hk", n: "Crispyland Hong Kong", tag: "WOK AND WONDER", la: 22.3127, lo: 114.0413, R: 380, crisp: 1, c: "#d8a040", list: `
+Crispyland Hong Kong Gates|gate|-210,60
+The Castle of Magical Dim Sum|castle|0,0|1.2|🏰🥟
+Big Grizzled Mountain Runaway Carts|coaster||mine|🐻⛏️
+Mystic Manners|dark||1.1|🐒🎼🏺|The monkey opened the box. Of course he did
+Frozen Peas Ever After|dark||1|❄️🫛
+Wandering Oaken-ish's Sliding Sleighs|coaster||S|🛷
+Iron-ish Man Experience|show||1|🤖🌃
+Cinder-Yella Carrot-sel|carousel||1|🐴
+Hyperspace Hill|coaster||dome|🚀
+` },
+{ id: "sh", n: "Crispyland Shanghai", tag: "XIANG CUI!", la: 31.1433, lo: 121.657, R: 480, crisp: 1, c: "#b070c0", list: `
+Crispyland Shanghai Gates|gate|-250,40
+The Enormously Enchanted Snack Castle|castle|0,0|1.8|🏰🥠
+TRONG Lightcycle Slightly-Power Run|coaster||L|🏍️💠
+Buccaneers: Battle for the Sunken Snacks|dark||1.4|🏴‍☠️🦑🥡|The screen is so big we lost a boat in it
+Roaring-ish Rapids|water||L|🐊🌊
+Soaring Over the Snack Bar|show||1.2|🪂🍜
+Seven Dorks Mine Train (Extra Dork)|coaster||mine|💎
+Zoo-topia: Hot Purr-suit|dark||1.2|🦊🐰🚓|License, registration, and carrot
+Fantasia-ish Carrot-sel|carousel||1.1|🐴🎼
+Honey Pot Spin Cycle|cups||1|🍯
+` },
+/* ---- and everyone else ---- */
+{ id: "uf", n: "Universally Studios Florida-ish", tag: "RIDE THE MOVIES YOU HALF REMEMBER", la: 28.4775, lo: -81.468, R: 330, c: "#3a62b0", list: `
+Universally Gates|gate|-170,40
+Harry Plodder and the Escape from Grin-gotts|dark||1.3|🧙🏦🐉|You're a wizard. You're also overdrawn/The dragon works in customer service
+Hollywood Rip-Off Rocket|coaster||L|🎸
+The Mummy's Revenge of the Mommy|coaster||dome|🧻⚱️|Did you call? You never call
+E.T.C. Adventure|dark||1|👽🚲🌕|Phone home. It's long distance/He came in peace. He left with the bike
+Men in Beige: Alien Tax|dark||1.1|🕶️👽🔫|The galaxy's dullest secret
+The Simpletons Ride|show||1.1|🍩📺🎢|Everything's yellow. Even the seatbelt
+Transfigurers: The Ride-ish|show||1.1|🤖🚛|More than meets the warranty
+Despicable-ish Minion Meh-hem|show||1|🍌🥽|Banana? Banana
+` },
+{ id: "ia", n: "Isles of Misadventure", tag: "NOW ENTERING: A LOT OF ISLANDS", la: 28.4717, lo: -81.4712, R: 340, c: "#2a9a8a", list: `
+Isles Gates|gate|-40,170
+VelociCoaster-ish|coaster||XL|🦖🎢|Clever ride
+The Incredible Bulk Coaster|coaster||L|💪🟢|You wouldn't like him when he's queueing
+Hagrid-ish's Magical Mechanical Motorbike Mishap|coaster||M|🏍️🐾
+Harry Plodder and the Forbidden Attic|dark||1.3|🧙🏰🕷️|Ten points from your lunch
+Jurassic-ish Park River Misadventure|water||L|🦕🌊|Life, uh, finds a way to get you wet
+Dudley Do-Wrong's Ripsore Falls|water||M|🪓🐴
+The Amazingly Average Spider-Guy|dark||1.1|🕷️🏙️|Friendly. Neighbourhood. Exits via gift shop
+Doctor Doomscroll's Fearfall|tower||1.6|🦹📱
+Skull-ish Island: Reign of Kong-ratulations|dark||1.2|🦍💀|Big ape. Bigger queue
+The Cat in the Flat|dark||.9|🎩🐱🐟|One fish, two fish, red fish, refund
+One Fish, Two Fish, Red Fish, Dish|spinner||1|🐟
+Caro-Seuss-ish-el|carousel||1|🐫
+` },
+{ id: "eu", n: "Epically Universe-ish", tag: "THE UNIVERSE, BUT EPIC-ISH", la: 28.4737, lo: -81.4525, R: 330, c: "#5a4ab0", list: `
+Universe-ish Gates|gate|-160,0
+Starlust Racers|coaster||XL|🌠🎢
+Plumber Kart: Browser's Challenge|dark||1.2|🍄🏎️🐢|Blue shell! It's always the blue shell
+Donkey-ish Kong's Mine Cart Badness|coaster||M|🦍🍌
+Hiccup-ish's Wing Gliders|coaster||M|🐉
+Curse of the Wear-wolf|coaster||S|🐺👕
+Mobsters Unchained|dark||1.3|🧟⚡|He's alive! He'd rather not be
+Harry Plodder and the Battle at the Ministry of Forms|dark||1.4|🧙📋|Please queue for the queue
+Constellation Carrot-sel|carousel||1.3|⭐🐴
+` },
+{ id: "uh", n: "Universally Studios Hollywood-ish", tag: "THE OTHER ONE", la: 34.1381, lo: -118.3535, R: 300, c: "#3a62b0", list: `
+Hollywood-ish Gates|gate|-90,-130
+The Studio Bore|train||1.2|🚋🦈🌊|On your left: the back of a building/That shark is on a timer. So are we
+Jurassic-ish Whirled|water||L|🦖🌊
+Plumber Kart, Hollywood Cut|dark||1.2|🍄🏎️
+The Mommy Returns|coaster||S|🧻
+Harry Plodder and the Forbidden Annex|dark||1.2|🧙🦉
+Secret Life of Pests: Off the Leash|dark||1|🐕🐇
+Fast-ish & Furious-ish: Hollywood Drift Off|coaster||M|🚗
+` },
+{ id: "wm", n: "Six Flagons Magic Molehill", tag: "SIX FLAGONS. NO REFILLS", la: 34.4255, lo: -118.5975, R: 480, c: "#c83a2a", list: `
+Molehill Gates|gate|-60,-330
+Twisted Colossal Mistake|coaster||wood|🎢🌀
+X2 Many|coaster||XL|❌
+Tatsu-daisy|coaster||L|🐉
+Full Throttle Back|coaster||L|🏍️
+Superman-ish: Escape from Kryptonite Tax|tower||2|🦸
+Golliwhopper Goliath|coaster||XL|🏛️
+The Riddler-ish's Revenge|coaster||L|❓
+Lex Loofah: Drop of Soap|tower||1.8|🧼
+Viper-ating|coaster||L|🐍
+Roaring Rapid-ish|water||M|🦦
+West Coast Racket|coaster||M|🏁
+` },
+{ id: "ga", n: "Six Flagons Pretty Good Adventure", tag: "NEW JERSEY'S SECOND LOUDEST THING", la: 40.1382, lo: -74.4408, R: 480, c: "#c83a2a", list: `
+Pretty Good Gates|gate|60,-330
+El Torso|coaster||wood|🐂
+Nitro-glycerine Lite|coaster||XL|💥
+Jersey Devil-ish Coaster|coaster||L|😈
+Batperson: The Ride|coaster||M|🦇
+Medusa's Bad Hair Day|coaster||L|🐍
+Big Wheel of New Jersey|wheel||1.7|🎡
+The Flash-ish: Vertical Velocity-ish|coaster||M|⚡
+Log Fume|water||M|🪵
+Justice Committee: Battle for Minutes|dark||1|🦸📋|All in favour? Motion carried
+` },
+{ id: "gm", n: "Six Flagons Great American-ish", tag: "ILLINOIS! IT'S LOUD!", la: 42.3702, lo: -87.9355, R: 420, c: "#c83a2a", list: `
+Great American-ish Gates|gate|0,320
+Raging Bull-ish|coaster||XL|🐂
+Goliath-ish|coaster||wood|🗿
+Maxx Farce|coaster||L|🏎️
+American Beagle|coaster||wood|🐕
+Batperson: The Original Ride|coaster||M|🦇
+Giant Drip|tower||1.8|💧
+Sky Whiner|chairs||1.3|😫
+Columbian-ish Carousel|carousel||1.4|🐴
+` },
+{ id: "ne", n: "Six Flagons New England-ish", tag: "WICKED LOUD", la: 42.0375, lo: -72.6155, R: 380, c: "#c83a2a", list: `
+New England-ish Gates|gate|0,240
+Superperson: The Ride-ish|coaster||XL|🦸
+Wicked Psych-lone|coaster||wood|🌀
+Thunderbolt-ish 1941|coaster||wood|⚡
+Batperson: The Darker Knight|coaster||M|🦇
+New England-ish SkyScreamer|chairs||1.8|😱
+Catwoman-ish's Whip|coaster||S|🐈
+1909 Carrot-sel|carousel||1.2|🐴
+` },
+{ id: "ge", n: "The Pretty Good Escape", tag: "UPSTATE'S FINEST GETAWAY FROM UPSTATE", la: 43.3506, lo: -73.6892, R: 300, c: "#2a8a5a", list: `
+Escape Gates|gate|-40,140
+The Commit (est. 1994)|coaster||wood|☄️|It commits. Hard
+Steamin' Demon-stration|coaster||M|😈
+Bobsled Oops|coaster||S|🛷
+Canyon Blaster-ish|coaster||mine|🤠
+Desperado Slump|water||M|🌵
+Condor-ish|spinner||1.2|🦅
+Sasquatch Drop|tower||1.5|🦶
+Raging River-ish|water||M|🌊
+` },
+{ id: "cp", n: "Cedar Pointless", tag: "OHIO'S ROLLER COAST-ISH", la: 41.4815, lo: -82.6835, R: 620, c: "#2a5aa8", list: `
+Pointless Gates|gate|-360,130
+Milli-ish Force|coaster||XL|🎢🌊
+Steel Vengeful|coaster||wood|🤠
+Top Thrill Two Late|coaster||XL|🏁
+Mega-nun|coaster||XL|⛪
+Raptured|coaster||L|🦖
+Valravn-ish|coaster||L|🐦
+Gate Creeper|coaster||L|🚪
+Blue Streaker|coaster||wood|💙|Please remain clothed
+Power Trowel|tower||2|🧱
+Giant Wheel-ish|wheel||1.5|🎡
+Cedar Down-ish Derby|carousel||1.4|🏇
+Cedar Point-less & Lake Eerie Railroad|train||1.2|🚂💀
+` },
+{ id: "ki", n: "Kings Peninsula", tag: "ALMOST AN ISLAND", la: 39.3447, lo: -84.2689, R: 480, c: "#2a5aa8", list: `
+Peninsula Gates|gate|-260,0
+The Feast|coaster||wood|🍖🌲|The longest wooden dinner in the world
+Orion-ish|coaster||XL|☄️
+Diamondbackpack|coaster||XL|🐍🎒
+Banshee-ish|coaster||L|👻
+Mystic Lumber|coaster||wood|🪵
+The Bat-ish|coaster||M|🦇
+Eyeful-ish Tower|walk||2|🗼|One third of a landmark
+Drop Zone-ish|tower||1.9|⬇️
+` },
+{ id: "kd", n: "Kings Dominoes", tag: "THIRTY MINUTES OR IT'S STILL A PARK", la: 37.8402, lo: -77.4448, R: 440, c: "#2a5aa8", list: `
+Dominoes Gates|gate|-250,0
+Pantherian-ish|coaster||XL|🐆
+Twisted Timbre|coaster||wood|🎻
+Dominator-ish|coaster||L|😤
+Rapterra-ish|coaster||L|🦅
+Grizzled|coaster||wood|🐻
+Drop Tower-ish|tower||1.9|⬇️
+Delirium Tremor|ship||1.2|🌀
+` },
+{ id: "cw", n: "Canada's Pretty Wonderful Land", tag: "SORRY ABOUT THE LINE", la: 43.843, lo: -79.5405, R: 480, c: "#c8302a", list: `
+Pretty Wonderful Gates|gate|0,280
+Leviathan-ish|coaster||XL|🐉
+Behemoth-ish|coaster||XL|🦣
+Yukon Striver|coaster||L|🥇
+Alpen Furry|coaster||snow|🏔️
+Wonder-ish Mountain|walk||2|⛰️|A mountain. In Vaughan
+Mighty Canadian Mine-ish Buster|coaster||wood|🍁
+Drop Tower, Eh|tower||1.7|🍁
+Splash Works-ish|water||M|💦
+` },
+{ id: "lr", n: "La Rond-ish", tag: "C'EST CORRECT", la: 45.5215, lo: -73.5345, R: 360, c: "#2a7ac0", list: `
+La Rond-ish Gates|gate|-160,-80
+Le Monstre Gentil|coaster||wood|👹
+Goliath-ish du Québec|coaster||XL|🗿
+Le Vampire Végétarien|coaster||M|🧛
+La Grande Roue-ish|wheel||1.5|🎡
+Le Splash Poutine|water||M|🍟
+Le Galopant-ish 1885|carousel||1.3|🐴
+` },
+{ id: "hp", n: "Hershey-ish Park", tag: "NOW 60% COCOA", la: 40.2885, lo: -76.6545, R: 420, c: "#6a3a22", list: `
+Cocoa Gates|gate|-200,-80
+Candy-ish Mountain|coaster||XL|🍬
+Skyrushed|coaster||L|🦅
+Fahrenheit-ish|coaster||L|🌡️
+Great Bearable|coaster||L|🐻
+Storm Runny|coaster||L|⛈️
+Comet-ish|coaster||wood|☄️
+Kissing-ish Tower|tower||1.5|💋
+Reese's-ish Cupfusion|dark||1|🥜🍫|Two great tastes in one legal dispute
+Hershey-ish Carrousel|carousel||1.3|🐴
+` },
+{ id: "dw", n: "Dollywouldn't", tag: "WORKIN' NINE TO CLOSE", la: 35.7953, lo: -83.5308, R: 440, c: "#b0508a", list: `
+Dollywouldn't Gates|gate|-150,-220
+Lightning Rodney|coaster||wood|🌩️
+Wild Beagle|coaster||L|🐕
+Big Bare Mountain|coaster||mine|🐻
+Thunderhead-ache|coaster||wood|🌲
+Mystery Mime|coaster||M|🤫
+Dollywouldn't Express|train||1.3|🚂🎶
+Daredevil-ish Falls|water||L|💦
+Blazing Furry|dark||1|🔥🧯🐿️|Fire in the hole! Fire in the wrong hole!
+` },
+{ id: "bt", n: "Bushy Gardens Tampa-ish", tag: "HEDGES. CHEETAHS. HEDGES", la: 28.0372, lo: -82.4215, R: 480, c: "#3a8a4a", list: `
+Bushy Gates|gate|-230,40
+Iron Gwah-zy|coaster||wood|🐊
+SheiKrap|coaster||XL|🕌
+Montu-esday|coaster||L|🦅
+Cheetah Hunch|coaster||L|🐆
+Kumbaya|coaster||L|🐅🎶|Everybody sing! On the loops!
+Tigris-ish|coaster||M|🐯
+Falcon's Furry|tower||2|🦅
+Congo Line River Rapids|water||M|💃🌊
+Serengeti-ish Express|train||1.3|🦓🚂
+` },
+{ id: "bw", n: "Bushy Gardens Williams-bourg", tag: "EUROPE, BUT NEARER", la: 37.2342, lo: -76.6462, R: 440, c: "#3a8a4a", list: `
+Williams-bourg Gates|gate|60,-180
+Pantheon-ish|coaster||XL|🏛️
+Apollo's Chariot Return Desk|coaster||XL|☀️
+Griffon-ish|coaster||L|🦅
+Alpengeist-ish|coaster||L|👻
+Loch Mess Monster|coaster||L|🦕🧹
+Verboten-ish|coaster||mine|🚫
+Le Scoot-ish|water||M|🪵
+` },
+{ id: "sw", n: "Sea Whirled Orlando-ish", tag: "THE FISH ARE FREELANCE", la: 28.4115, lo: -81.4615, R: 420, c: "#1a7ab8", list: `
+Sea Whirled Gates|gate|-60,-220
+Mako-ver|coaster||XL|🦈💄
+Kraken-ish|coaster||L|🐙
+Manta-ish|coaster||L|🐟
+Pipe-ish Dream|coaster||M|🏄
+Ice Breaker-ish|coaster||M|🧊
+Journey to Atlant-ish|water||L|🔱
+Sky-ish Tower|tower||1.8|🗼
+` },
+{ id: "kb", n: "Knot's Berry Farm-ish", tag: "BERRIES. KNOTS. COASTERS", la: 33.8442, lo: -118.0003, R: 340, c: "#7a2a6a", list: `
+Berry Gates|gate|-120,60
+GhostWriter|coaster||wood|👻✍️
+Xceler-ish|coaster||L|🏁
+HangTimeshare|coaster||L|🏄
+Silver Bullet Points|coaster||L|📋
+Supreme Scream-ish|tower||1.8|😱
+Calico-ish Mine Ride|dark||1.1|⛏️🔥|The dynamite is a prop. That candle isn't
+Timber Mountain-ish Log Ride|water||M|🪵
+Ghost Town & Calico-ish Railroad|train||1|🚂👻
+Dentzel-ish Carousel|carousel||1.1|🐴
+` },
+{ id: "ll", n: "Lego-ish-land California", tag: "WATCH YOUR FEET", la: 33.1264, lo: -117.3115, R: 380, c: "#d8b020", list: `
+Brick-ish Gates|gate|0,220
+The Dragon-ish|coaster||S|🐉🧱
+Coastersaurus-ish|coaster||S|🦕🧱
+Driving-ish School|karts||1|🚗🧱|First license. First fender bender
+Lost Kingdom-ish Adventure|dark||.9|🏺🧱|Every treasure in here is a choking hazard
+Coast-ish Cruise|boats||1|⛵🧱
+Technically Coaster|coaster||S|⚙️
+` },
+{ id: "lb", n: "Lego-ish-land Billund-ish", tag: "WHERE THE BRICKS COME FROM", la: 55.7357, lo: 9.1262, R: 340, c: "#d8b020", list: `
+Billund-ish Gates|gate|-150,0
+Polar X-ish-plorer|coaster||snow|🐧🧱
+The Dragon-ish (Danish Pastry)|coaster||S|🐉🥐
+Miniland-ish Boats|boats||1|⛵
+Ghost, The Haunted-ish House|dark||1|👻🧱|Even the ghosts step on them
+Atlantis-ish Submarines|boats||sub|🦈
+` },
+{ id: "ci", n: "Phony Island: Luna-ish Park", tag: "SINCE 1903, GIVE OR TAKE", la: 40.5744, lo: -73.9783, R: 200, c: "#d84a6a", list: `
+Phony Island Gates|gate|60,20
+The Cy-clone-ish|coaster|10,60|wood|🌪️🌭|Built in 1927. So was the hot dog
+The Wonder-ish Wheel|wheel|-35,-85|1.6|🎡🌊
+Thunderbolted|coaster|-50,-180|M|⚡
+Deno-ish's Spook-A-Little-Rama|dark|10,-40|.8|👻💀|A skeleton leans out. He's just hot
+B&B-ish Carousell|carousel|-60,-250|1|🐴
+Parachute Slump|tower|-110,-420|2|🪂
+` },
+{ id: "sc", n: "Santa Crude Beach Boardwalk-ish", tag: "SALT AIR. SALTIER FRIES", la: 36.9644, lo: -122.018, R: 240, c: "#d8703a", list: `
+Boardwalk-ish Gates|gate|20,-120
+Giant Dipper-ish|coaster|-10,40|wood|🌊🎢
+Looff-ish Carousel|carousel|10,-60|1.1|🐴
+Undertow-ish|coaster|20,120|S|🌊
+Double Shot-ish|tower|-20,-10|1.3|☕☕
+Sea Swings-ish|chairs|15,-20|1|🐚
+` },
+{ id: "ma", n: "Michigan's Misadventure", tag: "PURE. MUSKEGON.", la: 43.3437, lo: -86.2795, R: 360, c: "#2a6ab0", list: `
+Misadventure Gates|gate|-60,-180
+Shivering-ish Timbers|coaster||wood|🥶🪵
+Wolverine Mildcat|coaster||wood|🐈
+Thunderhawk-ish|coaster||M|🦅
+Mad Mousse|coaster||S|🐭🍫
+Corkscrewy|coaster||M|🍾
+Giant Gondola-ish Wheel|wheel||1.3|🎡
+Grand Rapid-ish|water||M|🌊
+` },
+{ id: "sl", n: "Storied Land", tag: "ONCE UPON A TIME IN GLEN, NH", la: 44.1163, lo: -71.1846, R: 240, c: "#c85a8a", list: `
+Storied Gates|gate|0,-120
+Roar-O-Snore-us|coaster||wood|🦖😴
+Polar-ish Coaster|coaster||S|🐻‍❄️
+Bamboo-ish Chute|water||S|🎋
+Cinder-Yella's Pumpkin Coach-ish|train||.7|🎃👠
+Swan-ish Boats|boats||S|🦢
+Antique-ish German Carousel|carousel||1|🐴
+` },
+{ id: "sv", n: "Santa's Village-ish", tag: "HO HO HOLD ON TIGHT", la: 44.4192, lo: -71.4995, R: 240, c: "#b8302a", list: `
+North Pole-ish Gates|gate|0,-110
+Rudy's Reindeer Rampage|coaster||S|🦌🎢|Olive, the other reindeer, is driving
+Yule-ish Log Flume|water||M|🎄🪵
+Santa Express-ish|train||1|🎅🚂|You're on the list. We checked it twice-ish
+Christmas Carrot-sel|carousel||1|🥕🦌
+Ho Ho Wheel|wheel||1|🎡🎅
+Little Drummer Boil|cups||1|🥁
+` },
+{ id: "lc", n: "Lake Compromise", tag: "EVERYONE'S EQUALLY HAPPY", la: 41.6419, lo: -72.9225, R: 280, c: "#2a7a6a", list: `
+Compromise Gates|gate|0,-140
+Boulder Dash-ish|coaster||wood|🪨
+Phobia-ish Phear|coaster||L|😨
+Wildcat-ish 1927|coaster||wood|🐱
+Down-ish Time|tower||1.5|⬇️
+Thunder-ish Rapids|water||M|🌩️
+` },
+/* Poland */
+{ id: "en", n: "Energy-ish-landia", tag: "WIĘCEJ KRZYKU NIŻ W PRACY", la: 49.9995, lo: 19.4085, R: 480, c: "#e0a020", list: `
+Energy-ish Gates|gate|-160,-160
+Hyper-Ion-ish|coaster||XL|🚀⚡|77 metres up. You can see your house. It's fine
+Zadra-snięcie|coaster||wood|🐉🪵
+Abyssus-ish|coaster||L|🌊
+Majan-ish|coaster||M|🗿
+Formuła-ish 1|coaster||M|🏎️
+Dragon-ish Roller Coaster|coaster||M|🐲
+Frutti di Pierogi Coaster|coaster||S|🥟
+Boomerang-ish|coaster||S|🪃
+Speed-ish Water Coaster|water||L|💦
+Aztec-ish Swing|ship||1.3|🗿
+Wielkie Koło, Raczej Średnie|wheel||1.4|🎡
+Monster-ish Attack|dark||1.1|👹🔫|Potwory proszą o ciszę po 22:00/Trafiony! Zatopiony! Zmęczony
+Karuzela z Pierogami|carousel||1.1|🥟🐴
+` },
+{ id: "lg", n: "Legend-ish-ia", tag: "ŚLĄSKIE, ALE Z PĘTLĄ", la: 50.2787, lo: 18.9912, R: 320, c: "#7a5ab0", list: `
+Legend-ish Gates|gate|-120,60
+Lech-ish Coaster|coaster||XL|🦅
+Dragon-ish Zone|coaster||S|🐲
+Diamond-ish River|water||M|💎🌊
+Bazyliszek Bez Okularów|dark||1.1|🐓👀🪞|Nie patrz mu w oczy! Patrz na cennik/Zamienił strażnika w kamień. Nadal na zmianie
+Basilisk-ish Wheel|wheel||1.2|🎡
+Zamroczenie Filiżanek|cups||1|☕
+` },
+/* the rest of Europe */
+{ id: "ep2", n: "Europa-ish-Park", tag: "ALL OF EUROPE. ONE PRETZEL", la: 48.2663, lo: 7.7215, R: 520, c: "#2a5ac0", list: `
+Europa-ish Gates|gate|-60,-260
+Silver Star-ish|coaster||XL|⭐
+Voltron-ish Nevera|coaster||L|⚡
+Wodan-ish Timbur Coaster|coaster||wood|🔨
+Blue Fire Drill|coaster||L|🧯
+Eurosat-ish|coaster||dome|🛰️
+Poseidon-ish|water||L|🔱
+Euro-Mire|coaster||M|🪆
+Piraten in Badewanne|dark||1.2|🏴‍☠️🛁|Arrr. Mit Schaum
+Matterhorn-Blitz-ish|coaster||snow|🏔️
+Voletarium-ish|show||1.2|🪂🏰|Europe from above. Ireland is behind the cloud
+` },
+{ id: "ph", n: "Phantasia-ish-land", tag: "TINY PARK. HUGE NOISE", la: 50.7995, lo: 6.8793, R: 280, c: "#7a3ab0", list: `
+Phantasia-ish Gates|gate|-90,-80
+Taron-tella|coaster||L|⚒️
+Black Mambo|coaster||L|🐍💃
+F.L.Y.-ish|coaster||L|🎩
+Chiapas-ish|water||L|🌶️
+Colorado-ish Adventure|coaster||mine|🤠
+Mystery-ish Castle|tower||1.5|🏰
+Maus au Chocolate-ish|dark||1|🐭🍫|The mice are in the cake. Again
+` },
+{ id: "ef", n: "Eftel-ish-ing", tag: "ER WAS EENS, SORT OF", la: 51.65, lo: 5.049, R: 520, c: "#2a8a6a", list: `
+Eftel-ish Gates|gate|220,40
+Baron 1898-ish|coaster||L|⛏️
+Joris en de Drank|coaster||wood|🐉🍺
+Danse Macabre-ish|dark||1.2|💀🎻⛪|Even the skeletons know the steps
+Droomvlucht-ish|dark||1.2|🧚🌙🌲|Dream Flight. Please don't snore
+Python-ish Monty|coaster||L|🐍
+De Vliegende Hollandaise|water||M|🚢🥚
+Fata Meh-gana|dark||1.2|🕌🧞|Boats. Bazaars. Bewildered robots
+Symbolica-lly Speaking|dark||1.1|👑🎩|The king is late. He's always late
+Fairy Tail Forest|walk||1.8|🌲🍄|Long Neck says hello. Very slowly
+Carnaval Festi-Meh|dark||1.1|🌍🥳|You will hear this in your sleep
+` },
+{ id: "at", n: "Altern Towers", tag: "YOU CAN SEE THEM FROM THE CAR PARK", la: 52.9875, lo: -1.8825, R: 560, c: "#5a3a7a", list: `
+Altern Gates|gate|120,200
+Nemesis-ish Reheated|coaster||L|👾
+Oblivious|coaster||M|🕳️|Don't look down. Too late
+The Smiler-ish|coaster||L|🙂|Join us. The paperwork is minimal
+Wicker Mansplain|coaster||wood|🔥
+TH13TEEN-ish|coaster||mine|1️⃣
+Galactica-ish|coaster||L|🌌
+Rita-ish|coaster||M|🏁
+Hex-ish|show||1|🌳⛓️|The room is turning. Or the lease is
+The Curse at Altern Manner|dark||1.2|👻🏚️|Emily is still in the attic. She pays no rent
+Congo River-ish Rapids|water||M|🌊
+` },
+{ id: "bp", n: "Blackpoole Pleasure-ish Beach", tag: "WRAP UP WARM", la: 53.7905, lo: -3.0555, R: 280, c: "#c8302a", list: `
+Blackpoole Gates|gate|0,-120
+The Big One-ish|coaster||XL|🎢🌧️|235 feet of sideways rain
+Icon-ish|coaster||L|✨
+Big Dippy|coaster||wood|🥚
+Grand-ish National|coaster||wood|🏇
+Valhalla-ish|dark||1.3|🪓❄️🔥|Fire! Ice! Damp socks!
+Ghost-ish Train 1930|dark||.9|👻🚂|The original spook. He gets a pension
+Derby-ish Racer|carousel||1.4|🐎
+` },
+{ id: "tp", n: "Thorped Park", tag: "AN ISLAND! NEAR STAINES!", la: 51.403, lo: -0.5135, R: 360, c: "#c8302a", list: `
+Thorped Gates|gate|120,40
+Hyperia-ventilating|coaster||XL|🪽
+Stealth-ish|coaster||L|🏁|You can hear it. That's the problem
+Nemesis-ish Inferno|coaster||L|🌋
+The Swarm-ish|coaster||L|🐝
+Saw-ish: The Ride|coaster||M|🪚|Do you want to play a board game?
+Tidal Wave Hello|water||L|👋
+Detonator-ish|tower||1.4|💣
+` },
+{ id: "tv", n: "Tivol-ish Gardens", tag: "HYGGE, WITH G-FORCES", la: 55.6737, lo: 12.5681, R: 160, c: "#c84a5a", list: `
+Tivol-ish Gates|gate|60,60
+Rutschebane-ish 1914|coaster|-20,-60|wood|🎢🧈|A man sits on the train and pulls the brake. He's very good
+The Demon-ish|coaster|-50,40|M|😈
+Star Flyer-ish|chairs|20,-10|1.8|⭐
+The Golden-ish Tower|tower|-30,90|1.4|🏆
+The Flying Trunk-ish|dark|40,-60|.9|🧳📖|Hans Christian Under-son's greatest-ish hits
+Danish Pastry-Go-Round|carousel|0,30|.9|🥐
+` },
+{ id: "li", n: "Lise-ish-berg", tag: "KANELBULLAR AND KINETIC ENERGY", la: 57.695, lo: 11.992, R: 280, c: "#d86a9a", list: `
+Lise-ish Gates|gate|90,-60
+Balder-dash|coaster||wood|🪵
+Helix-ish|coaster||XL|🧬
+Valkyria-ish|coaster||L|🪽
+Lisebergbanan-a|coaster||L|🍌
+AtmosFear-ish|tower||2|😨
+Kaffekoppen-ish|cups||1|☕
+Flum-ish Ride|water||M|🪵
+` },
+{ id: "pa", n: "PortAdventure-ish World", tag: "SEIS MUNDOS, UNA SIESTA", la: 41.087, lo: 1.157, R: 480, c: "#d86a2a", list: `
+PortAdventure-ish Gates|gate|-160,0
+Shambhala-ish|coaster||XL|🏔️
+Dragon Khan-ish|coaster||L|🐉
+Furius Baco-n|coaster||L|🥓🍷
+Stampida-ish|coaster||wood|🐂
+El Diablo-ish|coaster||mine|😈
+Tutuki Splash-ish|water||L|🌋
+Hurakan Condo|tower||2|🏢
+` },
+{ id: "gl", n: "Garda-ish-land", tag: "CIAO! TIENITI FORTE!", la: 45.455, lo: 10.7135, R: 380, c: "#2a9a5a", list: `
+Garda-ish Gates|gate|-120,0
+Oblivion-ish: The Black Mole|coaster||L|🐀
+Blue Tornado-ish|coaster||L|🌪️
+Raptor-ish|coaster||L|🦖
+Mammut-ish|coaster||mine|🦣
+Jungle-ish Rapids|water||M|🌿
+Corsari in Vasca da Bagno|dark||1.2|🏴‍☠️🛁|Mamma mia, che schiuma
+Flying Isle-ish|wheel||1.1|🏝️
+` },
+{ id: "pa2", n: "Parc Asterisk", tag: "THESE GAULS ARE CRAZY*", la: 49.1342, lo: 2.5715, R: 440, c: "#d8a020", list: `
+Asterisk Gates|gate|-160,-60
+Toutatis-ish|coaster||XL|⚡
+OzIris-ish|coaster||L|👁️
+Tonnerre de Zeus-ish|coaster||wood|🏛️
+Goudurix-ish|coaster||L|🌀
+Menhir Express-o|water||L|🪨☕
+La Trace du Hourra-ish|coaster||M|🛷
+Le Grand Splatch-ish|water||M|💦
+` },
+/* Asia, Australia, the Gulf */
+{ id: "uj", n: "Universally Studios Japan-ish", tag: "SUGOI-ISH", la: 34.6656, lo: 135.4325, R: 380, c: "#3a62b0", list: `
+Japan-ish Gates|gate|60,200
+Hollywood Dreamy: The Ride|coaster||XL|🎶
+The Flying Dino-snore|coaster||L|🦕
+Plumber Kart: Koopa-ish's Challenge|dark||1.2|🍄🏎️
+Harry Plodder and the Forbidden Futon|dark||1.2|🧙🛏️
+Jurassic-ish Park, The Wet One|water||L|🦖
+JAWS-ish|boats||1.2|🦈⛵|He's more scared of you. That's a lie
+Minion-ish Meh-hem|show||1|🍌
+` },
+{ id: "fq", n: "Fuji-Queue Highland", tag: "MOSTLY QUEUE", la: 35.487, lo: 138.78, R: 380, c: "#c8302a", list: `
+Fuji-Queue Gates|gate|60,-100
+Eejanai-ka-ish|coaster||XL|🎉
+Fujiyama-ma Mia|coaster||XL|🗻
+Taka-bishy-bashy|coaster||L|😵
+Do-Dodon't-pa|coaster||XL|🏁
+Red Tower-ish|tower||1.5|🗼
+Super Haunted Hospital Billing Department|dark||1.3|🏥🧾👻|The scariest part is the invoice
+Shining Flower-ish Wheel|wheel||1.3|🎡
+` },
+{ id: "ev", n: "Ever-ish-land", tag: "EVER SO SLIGHTLY DIFFERENT", la: 37.294, lo: 127.2025, R: 460, c: "#3a9a4a", list: `
+Ever-ish Gates|gate|80,-60
+T Express-o|coaster||wood|☕
+Rolling-ish X-Train|coaster||M|❌
+Amazon-ish Express|water||M|📦🌊|Free delivery. Of water
+Thunder-ish Falls|water||L|⛈️
+Double Rock Spinner|ship||1.2|🎸
+Royal Jubilee-ish Carousel|carousel||1.3|🐴
+` },
+{ id: "lw", n: "Lotta World Adventure-ish", tag: "INDOORS! OUTDOORS! A LOTTA DOORS!", la: 37.5111, lo: 127.0985, R: 260, c: "#c84a8a", list: `
+Lotta Gates|gate|-40,-120
+Gyro Drop-ish|tower||1.8|🌀
+Atlantis-ish Adventure|coaster||L|🔱
+French-ish Revolution|coaster||M|🥖
+Conquistador-ish|ship||1.2|⛵
+Camelot-ish Carousel|carousel||1.3|🐴
+Adventures of Sin-bad-ish|dark||1.2|🐅💎|Sin: mild. Bad: ish
+` },
+{ id: "ng", n: "Naga-Spa Land-ish", tag: "COASTERS, THEN SOUP, THEN COASTERS", la: 35.0299, lo: 136.7335, R: 420, c: "#2a7ac0", list: `
+Naga-Spa Gates|gate|100,-120
+Steel Dragon-ish 2000|coaster||XL|🐉
+Hakugei-ish|coaster||wood|🐋
+Acrobat-ish|coaster||L|🤸
+Aurora-ish Wheel|wheel||1.8|🎡
+Giant Frisbee-ish|ship||1.2|🥏
+Shoot the Shoots-ish|water||M|💦
+` },
+{ id: "dm", n: "Dreamt World", tag: "NO WORRIES. SOME WORRIES", la: -27.8638, lo: 153.3155, R: 380, c: "#2a8ac0", list: `
+Dreamt Gates|gate|0,-180
+Steel Taipan-ish|coaster||L|🐍
+The Gold-ish Coaster|coaster||L|🥇
+The Giant Slump|tower||2|😩
+Mick Do-Me-A-Favour's Wild Ride|coaster||S|🐊
+The Claw-ish|ship||1.4|🦀
+Vintage-ish Car Adventure|karts||1|🚗
+` },
+{ id: "ly", n: "Lunar-ish Park Sydney", tag: "JUST FOR FUN-ISH", la: -33.8477, lo: 151.2098, R: 150, c: "#d8b020", list: `
+The Big Grin|gate|-60,0
+Big Dippy Down Under|coaster|10,-20|M|🎢🌉
+Ferris-ish Wheel|wheel|40,10|1.3|🎡🌉
+Wild Mousse|coaster|-10,30|S|🐭
+Coney-ish Island Funhouse|walk|60,-30|1|🤡|The slides are from 1935. So are the burns
+Sledge-ish Hammer|ship|-35,-30|1.2|🔨
+` },
+{ id: "fw", n: "Ferrarish World", tag: "VROOM-ISH", la: 24.4838, lo: 54.6075, R: 360, c: "#c8201a", list: `
+Ferrarish Gates|gate|-160,0
+Formula Rosso-ish|coaster||XL|🏎️|0 to 150. Goggles on. Regret: optional
+Flying Aces-ish|coaster||XL|✈️
+Mission Ferrarish|coaster||dome|🏁
+Turbo Track-ish|coaster||M|🔧
+Junior-ish Grand Prix|karts||1.1|🏎️
+` }
+];
+/* names for rides the map knows about in every other park and fairground there is */
+var FUN_ANY = {
+  coaster: ["The Refund", "Lunch Reverser", "Mild Peril", "The Tax Return", "Grandma's Shortcut", "The Regretta", "Spine Tingler-ish", "The Unlicensed Dragon", "Whoops!", "The Big Wobbly", "Gravity's Fault", "Screamin' Beamin'"],
+  water: ["Soggy Bottom Falls", "The Wet Sock", "Log Off", "Damp Expectations", "Splash Decision"],
+  dark: ["Spooky-ish House", "The Boo-tique", "Ghost Train (Delayed)", "The Dim Corridor", "Haunted Tax Office"],
+  carousel: ["The Merry-Go-Again", "Horsing Around", "Round of Applause", "Neigh Problem"],
+  wheel: ["Wheel of Mild Fortune", "The Big Round One", "Ferris's Day Off", "What Goes Around"],
+  spinner: ["Dizzy Lizzy", "The Lunch Launcher", "Spin Doctor"],
+  tower: ["The Sudden Realisation", "Drop Everything", "Elevator Pitch"],
+  chairs: ["The Flying Furniture", "Chairs of Destiny", "Swing State"],
+  ship: ["The Seasick Viking", "H.M.S. Queasy", "Boatload of Regret"],
+  bumper: ["Insurance Claim", "Bumper to Bumper to Bumper", "No-Fault Dodgems"],
+  train: ["The Slow Train", "Choo Choose You", "The 4:15 From Over There"],
+  boats: ["Row Model", "Ducks in a Queue", "The Lazy-ish River"],
+  karts: ["Mild Max", "Learner Drivers", "Traffic: The Ride"],
+  show: ["The Shaky Room", "4D-ish Cinema", "Motion Sickness: The Movie"]
+};
+var FUN_OSM = { roller_coaster: "coaster", summer_toboggan: "coaster", log_flume: "water", river_rafting: "water", water_slide: "", dark_ride: "dark", haunted_house: "dark", carousel: "carousel", big_wheel: "wheel", ferris_wheel: "wheel", kiddie_ride: "spinner", drop_tower: "tower", swing_carousel: "chairs", pirate_ship: "ship", bumper_car: "bumper", train: "train", boat_ride: "boats", motion_simulator: "show" };
+/* what's said inside when a ride hasn't its own lines */
+var FUN_LINES = ["Please keep your hands, feet and opinions inside the ride", "If you can read this, the lights are broken", "This part was over budget", "You're doing great. The ride is doing okay", "The animatronic is on its break", "Smile! That was the camera. You blinked", "No refunds past this skeleton", "Exit through the gift shop, the café and the other gift shop"];
+/* ---- tracks ----
+   A coaster is a closed line in space. It's laid out from the ride's own number, so it's the same one for everybody; then a train is let
+   go at the top and only gravity decides how fast it goes and how far each corner has to lean */
+var FUN_CO = {
+  /* reach, height, times round, upside-down bits, kind of track */
+  S: [17, 8, 2, 0, "steel"], M: [25, 17, 2, 1, "steel"], L: [31, 27, 2, 2, "steel"], XL: [38, 42, 2, 1, "steel"], wood: [35, 23, 2, 0, "wood"], mine: [25, 14, 2, 0, "mine"], snow: [27, 19, 2, 0, "snow"], dome: [27, 14, 2, 0, "dome"], volcano: [30, 21, 2, 0, "volcano"]
+};
+function funTrack(seed0, R5, H3, laps, loops, wet) {
+  /* try a few layouts and keep the first whose track never brushes past itself */
+  let best = null, bc = -1;
+  for (let k = 0; k < 8; k++) {
+    const L = funTrack1(seed0 + k * 1009, R5, H3, laps, loops, wet);
+    let c = 99;
+    for (let i = 0; i < L.n; i += 2) for (let j = i + 9; j < L.n - Math.max(0, 9 - i); j += 2) {
+      const a = L.X[i], b = L.X[j], d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+      if (d < c) c = d;
+    }
+    if (c > bc) bc = c, best = L;
+    if (c > 7.3) break;
+  }
+  return best;
+}
+function funTrack1(seed0, R5, H3, laps, loops, wet) {
+  const rnd = mulberry(seed0 * 7919 + 13), N3 = 260, ph = rnd() * 6.283, k1 = 2 + (rnd() * 2 | 0), sq = 0.72 + rnd() * 0.2, P = [];
+  /* heights, as shares of the top: station, lift, the big drop, then hills that get smaller */
+  const K3 = wet ? [[0, 0.09], [0.1, 0.09], [0.2, 0.5], [0.3, 0.46], [0.42, 0.5], [0.52, 1], [0.6, 1], [0.665, 0.05], [0.72, 0.04], [0.8, 0.12], [0.92, 0.09], [1, 0.09]] : [[0, 0.09], [0.07, 0.09], [0.235, 1], [0.265, 0.985], [0.335, 0.05], [0.385, 0.05], [0.45, 0.62 + rnd() * 0.12], [0.515, 0.08], [0.545, 0.08], [0.6, 0.42 + rnd() * 0.12], [0.66, 0.07], [0.72, 0.3 + rnd() * 0.08], [0.78, 0.09], [0.84, 0.2], [0.91, 0.1], [1, 0.09]];
+  const hAt = (u) => {
+    let i = 0;
+    while (i < K3.length - 2 && u > K3[i + 1][0]) i++;
+    const a = K3[i], b = K3[i + 1], k = Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])));
+    return Math.max(1.6, H3 * (a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k)));
+  };
+  for (let i = 0; i < N3; i++) {
+    const u = i / N3, a = u * Math.PI * 2 * laps, w2 = Math.sin(u * Math.PI) ** 2, r = R5 * (0.94 - 0.44 * w2 + 0.1 * Math.sin(a * k1 / laps + ph) * w2), x = Math.sin(a) * r, z = Math.cos(a) * r * (sq + (1 - sq) * (1 - w2) * 0.4);
+    P.push([x, hAt(u), z]);
+  }
+  /* loops go in where it's low and quick */
+  const spots = [0.372, 0.535].slice(0, loops).map((u) => Math.round(u * N3)), out = [];
+  for (let i = 0; i < N3; i++) {
+    out.push(P[i]);
+    if (!spots.includes(i)) continue;
+    const a = P[i], b = P[(i + 1) % N3], c = P[(i + N3 - 1) % N3], tl = Math.hypot(b[0] - c[0], b[2] - c[2]) || 1, tx2 = (b[0] - c[0]) / tl, tz = (b[2] - c[2]) / tl, rl = Math.min(8.4, H3 * 0.27) * (spots.indexOf(i) ? 0.78 : 1), M2 = 26, side = 3.2;
+    for (let q = 1; q < M2; q++) {
+      const t2 = q / M2, th = t2 * Math.PI * 2, e = t2 * t2 * (3 - 2 * t2), x = Math.sin(th) * rl * 0.92 + t2 * 1.2, y = (1 - Math.cos(th)) * rl * 1.12;
+      out.push([a[0] + tx2 * x + tz * side * e, a[1] + y, a[2] + tz * x - tx2 * side * e]);
+    }
+    /* it comes out a little to one side: ease back onto the line */
+    for (let q = 1; q < 22; q++) {
+      const p = P[(i + q) % N3], e = 1 - q / 22, k = e * e * (3 - 2 * e);
+      P[(i + q) % N3] = [p[0] + (tz * side + tx2 * 1.2) * k, p[1], p[2] + (-tx2 * side + tz * 1.2) * k];
+    }
+  }
+  return funLine(out, H3, wet);
+}
+/* evenly spaced points along a closed line, with which way it runs, which way is up for whoever's on it, and when it gets there */
+function funLine(P, H3, wet, flat3 = 0) {
+  const n0 = P.length, cum = [0];
+  for (let i = 0; i < n0; i++) {
+    const a = P[i], b = P[(i + 1) % n0];
+    cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+  }
+  const len = cum[n0], n = Math.max(60, Math.min(420, Math.round(len / 1.25))), X = [];
+  for (let i = 0, j = 0; i < n; i++) {
+    const s = i / n * len;
+    while (cum[j + 1] < s) j++;
+    const k = (s - cum[j]) / (cum[j + 1] - cum[j] || 1), a = P[j], b = P[(j + 1) % n0];
+    X.push([0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * k));
+  }
+  for (let r = 0; r < 3; r++) {
+    const Y2 = X.map((p, i) => [0, 1, 2].map((q) => (X[(i + n - 1) % n][q] + p[q] * 2 + X[(i + 1) % n][q]) / 4));
+    for (let i = 0; i < n; i++) X[i] = Y2[i];
+  }
+  const ds = len / n, T3 = [], V3 = [], U3 = [];
+  let top = 0, hi = -1;
+  X.forEach((p, i) => p[1] > hi && (hi = p[1], top = i));
+  for (let i = 0; i < n; i++) {
+    const a = X[(i + n - 1) % n], b = X[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    T3.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]);
+    /* on the chain, a steady pull; after that whatever the fall gives it, less what the wheels rub off */
+    V3.push(flat3 ? flat3 * (0.15 + 0.85 * Math.min(1, Math.min(i, n - i) / (n * 0.07))) : (i <= top ? Math.min(4.6, 0.6 + 60 * i / n) : Math.max(i > n * 0.93 ? 0.8 + 60 * (n - i) / n : 5, Math.min(wet ? 13 : 31, Math.sqrt(Math.max(0, 25 + 19.6 * (hi - X[i][1]) * (wet ? 0.6 : 0.93 - 0.3 * (i - top) / (n - top))))))));
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, h = (i + n - 1) % n, v2 = V3[i] * V3[i], k = [0, 1, 2].map((q) => (T3[j][q] - T3[h][q]) / (2 * ds) * v2), g = [k[0], k[1] + 9.8, k[2]], d = g[0] * T3[i][0] + g[1] * T3[i][1] + g[2] * T3[i][2], u = g.map((x, q) => x - d * T3[i][q]), l = Math.hypot(...u);
+    U3.push(l > 0.6 ? u.map((x) => x / l) : i ? U3[i - 1] : [0, 1, 0]);
+  }
+  for (let r = 0; r < 7; r++) {
+    const Y2 = U3.map((p, i) => {
+      const q = [0, 1, 2].map((c) => U3[(i + n - 1) % n][c] + p[c] * 1.5 + U3[(i + 1) % n][c]), d = q[0] * T3[i][0] + q[1] * T3[i][1] + q[2] * T3[i][2], w2 = q.map((x, c) => x - d * T3[i][c]), l = Math.hypot(...w2);
+      return l > 0.05 ? w2.map((x) => x / l) : p;
+    });
+    for (let i = 0; i < n; i++) U3[i] = Y2[i];
+  }
+  const time = [0];
+  for (let i = 0; i < n; i++) time.push(time[i] + ds / Math.max(flat3 ? 0.3 : 0.6, (V3[i] + V3[(i + 1) % n]) / 2));
+  return { X, T: T3, U: U3, V: V3, time, n, ds, len, dur: time[n], top, hi };
+}
+/* where something is on it, s metres along: [position, forwards, up] */
+function funAt(L, s, o) {
+  s = (s % L.len + L.len) % L.len / L.ds;
+  const i = Math.floor(s) % L.n, j = (i + 1) % L.n, k = s - Math.floor(s);
+  for (let q = 0; q < 3; q++) {
+    o[q] = L.X[i][q] + (L.X[j][q] - L.X[i][q]) * k;
+    o[3 + q] = L.T[i][q] + (L.T[j][q] - L.T[i][q]) * k;
+    o[6 + q] = L.U[i][q] + (L.U[j][q] - L.U[i][q]) * k;
+  }
+  return o;
+}
+/* how far along after t seconds: it waits in the station first */
+function funDist(L, t2, wait) {
+  const T4 = L.dur + wait;
+  t2 = (t2 % T4 + T4) % T4;
+  if (t2 < wait) return 0;
+  t2 -= wait;
+  let a = 0, b = L.n;
+  while (b - a > 1) {
+    const m = a + b >> 1;
+    L.time[m] <= t2 ? a = m : b = m;
+  }
+  return (a + (t2 - L.time[a]) / (L.time[a + 1] - L.time[a] || 1)) * L.ds;
+}
+/* a round-cornered loop to potter along at walking pace: [half width, half depth, height] */
+function funLoop(hw, hd, y, v, wob = 0, seed0 = 1) {
+  const P = [], r = Math.min(hw, hd) * 0.72;
+  for (const [cx, cz, a0] of [[hw - r, hd - r, 0], [-hw + r, hd - r, 1], [-hw + r, -hd + r, 2], [hw - r, -hd + r, 3]]) for (let k = 0; k <= 9; k++) {
+    const a = (a0 + k / 9) * Math.PI / 2, w2 = 1 + wob * Math.sin(a * 3 + seed0);
+    P.push([(cx + Math.cos(a) * r) * w2, y, (cz + Math.sin(a) * r) * w2]);
+  }
+  /* starts at the front, in the middle */
+  let b = 0;
+  P.forEach((p, i) => p[2] > P[b][2] + 1e-6 && (b = i));
+  return funLine([...P.slice(b), ...P.slice(0, b)], 0, 0, v);
+}
+/* ---- building them. Each gives back what stands still, what turns, what rides round, and where you sit ---- */
+var FUN_PAL = ["#e0483c", "#2f86d8", "#f2b830", "#36a86a", "#9a56c4", "#ff7a3c", "#1fa8b0", "#e85a96"];
+var FUN_R = { gate: 9, castle: 19, dark: 16, show: 15, carousel: 9, cups: 11, spinner: 10, wheel: 15, tower: 9, chairs: 12, ship: 11, bumper: 11, karts: 24, train: 21, boats: 23, walk: 11 };
+function funR(t2, z) {
+  if (t2 === "coaster") return (FUN_CO[z] || FUN_CO.M)[0] + 3;
+  if (t2 === "water") return z === "L" ? 27 : z === "S" ? 17 : 22;
+  if (t2 === "boats") return z === "S" ? 16 : z === "river" ? 27 : z === "kart" ? 30 : 22;
+  if (t2 === "train") return z === "mono" ? 23 : 20 * (0.7 + 0.3 * (+z || 1));
+  return FUN_R[t2] * (0.55 + 0.45 * (+z || 1));
+}
+/* helpers on top of the boat builder's */
+var fCirc = (r, n = 20, cx = 0, cz = 0, a0 = 0) => Array.from({ length: n }, (_, k) => [cx + Math.sin(a0 + k / n * 6.28319) * r, cz + Math.cos(a0 + k / n * 6.28319) * r]);
+function fPad(G, r, col3 = "#cfc8b8", rim = "#e8b030") {
+  const P = fCirc(r, 24);
+  G.walls(P, P, -2.5, 0.05, "#9a9488", BM.flat);
+  G.walls(P, fCirc(r - 0.35, 24), 0.05, 0.14, rim);
+  G.cap(fCirc(r - 0.35, 24), 0.14, col3, BM.flat);
+}
+/* a striped tent roof */
+function fTent(G, r, y0, y1, a, b, n = 16, cx = 0, cz = 0, r1 = 0.15) {
+  for (let i = 0; i < n; i++) {
+    const p = (k, q, y) => [cx + Math.sin(k / n * 6.28319) * q, y, cz + Math.cos(k / n * 6.28319) * q], m = (i + 0.5) / n * 6.28319;
+    G.face([p(i, r, y0), p(i + 1, r, y0), p(i + 1, r1, y1), p(i, r1, y1)], [Math.sin(m), 0.8, Math.cos(m)], i & 1 ? a : b);
+    /* its scalloped edge */
+    G.face([p(i, r, y0), p(i + 1, r, y0), p(i + 0.5, r, y0 - 0.55)], [Math.sin(m), 0, Math.cos(m)], i & 1 ? b : a);
+  }
+  G.cap(fCirc(r, n, cx, cz), y0, "#8a7a6a", BM.flat, -1);
+}
+function fTower(G, x, z, r, y0, y1, c, roof, h, n = 10) {
+  G.walls(fCirc(r, n, x, z), fCirc(r * 0.94, n, x, z), y0, y1, c);
+  G.walls(fCirc(r * 1.16, n, x, z), fCirc(r * 1.16, n, x, z), y1, y1 + r * 0.5, c);
+  G.cap(fCirc(r * 1.16, n, x, z), y1, c, BM.gel, -1);
+  if (h) {
+    const P = fCirc(r * 1.3, n, x, z);
+    G.walls(P, fCirc(0.04, n, x, z), y1 + r * 0.5, y1 + r * 0.5 + h, roof);
+    G.cap(P, y1 + r * 0.5, roof, BM.gel, -1);
+  } else G.cap(fCirc(r * 1.16, n, x, z), y1 + r * 0.5, c);
+}
+function fTree(G, x, z, h, c = "#3f8a48") {
+  G.bar([[x, -0.5, z], [x, h * 0.45, z]], h * 0.045, "#6e4c2e", BM.flat, 5);
+  G.block(fCirc(h * 0.1, 7, x, z), fCirc(h * 0.3, 7, x, z, 0.3), h * 0.32, h * 0.6, c, BM.flat);
+  G.block(fCirc(h * 0.3, 7, x, z, 0.3), fCirc(h * 0.08, 7, x, z, 0.6), h * 0.6, h, c, BM.flat);
+}
+/* rock: a heap that narrows in uneven steps */
+function fRock(G, x, z, r, h, c, snow, rnd, crater) {
+  const n = 14, lv = 7, J = Array.from({ length: n }, () => 0.72 + rnd() * 0.5), ring = (k) => {
+    const f = k / lv, q = r * (1 - f ** 0.9 * (crater ? 0.72 : 0.97));
+    return Array.from({ length: n }, (_, i) => {
+      const a = i / n * 6.28319 + k * 0.13, w2 = q * (0.82 + 0.36 * (J[(i + k * 3) % n] - 0.72));
+      return [x + Math.sin(a) * w2, z + Math.cos(a) * w2];
+    });
+  }, col3 = bCol(c), sn = bCol("#f4f8fb");
+  let A = ring(0);
+  for (let k = 0; k < lv; k++) {
+    const B2 = ring(k + 1), m = snow && k / lv > 0.52 ? sn : col3.clone().multiplyScalar(0.82 + 0.05 * k + 0.08 * (k & 1));
+    G.walls(A, B2, -1.5 + (h + 1.5) * k / lv, -1.5 + (h + 1.5) * (k + 1) / lv, m, BM.flat);
+    A = B2;
+  }
+  crater ? G.cap(A, h - 0.6, "#ff6a1a", BM.gel) : G.cap(A, h, snow ? sn : col3, BM.flat);
+}
+/* rails, ties and legs under a line. wood: a forest of timber */
+function fRails(G, L, kind, col3, c2, gauge = 0.55, ground = -2) {
+  const wood = kind === "wood", side = (i, o, y) => {
+    const T3 = L.T[i], U3 = L.U[i], P = L.X[i], s = [U3[1] * T3[2] - U3[2] * T3[1], U3[2] * T3[0] - U3[0] * T3[2], U3[0] * T3[1] - U3[1] * T3[0]];
+    return [0, 1, 2].map((q) => P[q] + s[q] * o + U3[q] * y);
+  }, W4 = wood ? "#e9e3d3" : col3, step = 2, ids = [];
+  for (let i = 0; i <= L.n; i += step) ids.push(Math.min(i, L.n) % L.n);
+  if (ids[ids.length - 1] !== 0) ids.push(0);
+  /* two rails: a flat top and an outside each; steel has a spine, wood has planks */
+  for (const s of [-1, 1]) {
+    const a = ids.map((i) => side(i, s * (gauge - 0.07), 0)), b = ids.map((i) => side(i, s * (gauge + 0.07), 0)), c = ids.map((i) => side(i, s * (gauge + 0.07), -0.16)), d = ids.map((i) => side(i, s * (gauge - 0.07), -0.16));
+    fStrip(G, a, b, ids.map((i) => L.U[i]), W4);
+    fStrip(G, b, c, ids.map((i) => side(i, s, 0).map((v, q) => v - L.X[i][q])), wood ? "#b3422e" : W4);
+    fStrip(G, d, a, ids.map((i) => side(i, -s, 0).map((v, q) => v - L.X[i][q])), W4);
+  }
+  if (!wood) for (const [a, b, n] of [[-0.14, 0.14, -1]]) fStrip(G, ids.map((i) => side(i, a, -0.42)), ids.map((i) => side(i, b, -0.42)), ids.map((i) => L.U[i].map((v) => v * n)), c2), fStrip(G, ids.map((i) => side(i, a, -0.42)), ids.map((i) => side(i, 0, -0.18)), ids.map((i) => side(i, -1, 0).map((v, q) => v - L.X[i][q])), c2), fStrip(G, ids.map((i) => side(i, b, -0.42)), ids.map((i) => side(i, 0, -0.18)), ids.map((i) => side(i, 1, 0).map((v, q) => v - L.X[i][q])), c2);
+  for (let i = 0; i < L.n; i += wood ? 2 : 1) {
+    const j = (i + 1) % L.n, w2 = wood ? gauge + 0.35 : gauge, a = side(i, -w2, -0.1), b = side(i, w2, -0.1), k = 0.16 / L.ds, m = (p, q) => p.map((v, c) => v + (q[c] - v) * k);
+    G.face([a, b, m(b, side(j, w2, -0.1)), m(a, side(j, -w2, -0.1))], L.U[i], wood ? "#c9bfa6" : c2, BM.flat);
+  }
+  /* legs down to the ground */
+  let last = -9;
+  for (let i = 0; i < L.n; i++) {
+    if (L.U[i][1] < 0.25 || i - last < (wood ? 3 : 7) || L.X[i][1] < 1.2) continue;
+    last = i;
+    const h = L.X[i][1], a = side(i, 0, -0.42);
+    if (wood) {
+      const l = side(i, -gauge - 0.3, -0.2), r = side(i, gauge + 0.3, -0.2), sp2 = 0.12 * h, dx = (r[0] - l[0]) / 1.7, dz = (r[2] - l[2]) / 1.7, l0 = [l[0] - dx * sp2, ground, l[2] - dz * sp2], r0 = [r[0] + dx * sp2, ground, r[2] + dz * sp2], at = (p, q, y) => {
+        const k = (y - q[1]) / (p[1] - q[1] || 1);
+        return [q[0] + (p[0] - q[0]) * k, y, q[2] + (p[2] - q[2]) * k];
+      };
+      G.bar([l0, l], 0.1, "#e9e3d3", BM.flat, 3);
+      G.bar([r0, r], 0.1, "#e9e3d3", BM.flat, 3);
+      for (let y = 0.5; y < h - 1.5; y += 4) G.bar([at(l, l0, y), at(r, r0, Math.min(h - 0.3, y + 4))], 0.06, "#ddd5c0", BM.flat, 3);
+    } else {
+      G.bar([[a[0], ground, a[2]], a], h > 16 ? 0.26 : 0.17, c2, BM.gel, 5);
+      if (h > 13) G.bar([[a[0] + L.T[i][2] * h * 0.16, ground, a[2] - L.T[i][0] * h * 0.16], [a[0], a[1] * 0.75, a[2]]], 0.13, c2, BM.gel, 4);
+    }
+  }
+}
+function fStrip(G, a, b, N3, col3, m = BM.gel) {
+  const c = bCol(col3), o = G.P.length / 3;
+  for (let i = 0; i < a.length; i++) {
+    const n = N3[i], l = Math.hypot(...n) || 1, nn = [n[0] / l, n[1] / l, n[2] / l];
+    G.v(a[i], nn, c, m);
+    G.v(b[i], nn, c, m);
+    if (!i) continue;
+    const k = o + i * 2 - 2, u = [0, 1, 2].map((q) => a[i][q] - a[i - 1][q]), v = [0, 1, 2].map((q) => b[i - 1][q] - a[i - 1][q]), d = (u[1] * v[2] - u[2] * v[1]) * nn[0] + (u[2] * v[0] - u[0] * v[2]) * nn[1] + (u[0] * v[1] - u[1] * v[0]) * nn[2];
+    d > 0 ? G.I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3) : G.I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+}
+/* cars, horses, cups... one shape each, drawn many times */
+var fGeo = (f) => {
+  const G = new BoatGeo();
+  f(G);
+  return G.build();
+};
+var fShift = (P, x, z) => P.map((p) => [p[0] + x, p[1] + z]);
+var FUN_VEH = {
+  coaster: (c, c2) => fGeo((G) => {
+    const A = bRound(0.72, -1.15, 1.15, 0.2, 0.35, 2);
+    G.walls(bIn(A, 0.82), A, 0.05, 0.4, c2);
+    G.walls(A, A, 0.4, 0.82, c);
+    G.cap(bIn(A, 0.9), 0.42, "#2a2d33", BM.flat);
+    for (const z of [-0.75, 0.25]) G.box(1.1, 0.75, 0.16, "#2c3038", 0, 0.8, z - 0.2, BM.cloth), G.box(1.1, 0.14, 0.5, "#3a3f49", 0, 0.52, z + 0.1, BM.cloth), G.bar([[-0.55, 0.95, z + 0.42], [0.55, 0.95, z + 0.42]], 0.045, "#e8c040", BM.gel, 5);
+  }),
+  log: (c) => fGeo((G) => {
+    const P = (x) => Array.from({ length: 7 }, (_, k) => [Math.cos(Math.PI + k / 6 * Math.PI) * 0.62, 0.45 + Math.sin(Math.PI + k / 6 * Math.PI) * 0.42]).map(([a, b]) => [a, b, x]);
+    G.ribbon(P(-1.6), P(1.6), [0, -1, 0], c, BM.flat);
+    for (const s of [-1, 1]) G.face(P(1.6 * s), [0, 0, s], "#d9b483", BM.flat), G.box(0.12, 0.2, 3.2, c, s * 0.6, 0.5, 0, BM.flat);
+    G.flat9 = 0;
+    G.face([[-0.55, 0.3, -1.5], [0.55, 0.3, -1.5], [0.55, 0.3, 1.5], [-0.55, 0.3, 1.5]], [0, 1, 0], "#7a5a38", BM.flat);
+    for (const z of [-0.8, 0.3]) G.box(0.95, 0.12, 0.35, "#5e4328", 0, 0.42, z, BM.flat);
+  }),
+  buggy: (c, c2) => fGeo((G) => {
+    const A = bRound(0.85, -0.85, 0.85, 0.7, 0.4, 3);
+    G.walls(bIn(A, 0.9), A, 0.12, 0.62, c);
+    G.cap(bIn(A, 0.94), 0.42, "#2a2433", BM.cloth);
+    const back = bRound(0.85, -0.85, -0.1, 0.7, 0.02, 3);
+    G.walls(back, bIn(back, 0.92, -0.1), 0.6, 1.45, c2);
+    G.face([[-0.7, 0.5, -0.2], [0.7, 0.5, -0.2], [0.66, 1.4, -0.45], [-0.66, 1.4, -0.45]], [0, 0, 1], "#4a2a3a", BM.cloth);
+    G.bar([[-0.7, 0.85, 0.45], [0.7, 0.85, 0.45]], 0.04, "#d8dde2", BM.steel, 5);
+  }),
+  boat: (c, c2) => fGeo((G) => {
+    boatHull(G, { L: 4.4, B: 1.7, y0: -0.25, y1: 0.62, wl: 0.05, rise: 0.35, rake: 0.1, fine: 0.45, well: [-1.9, 0.9], wall: 0.14, sole: 0.16, n: 8, under: "#6a2a1a", line: c2, paint: c, trim: "#e8d9a8", trimM: BM.teak, deck: "#c99a62", deckM: BM.teak, soleC: "#a87a4a" });
+    for (const z of [-1.2, -0.2]) G.box(1.3, 0.1, 0.36, "#b98a52", 0, 0.42, z, BM.teak);
+    for (const [x, z] of [[-0.72, -1.7], [0.72, -1.7], [-0.72, 0.6], [0.72, 0.6]]) G.bar([[x, 0.6, z], [x, 1.95, z]], 0.03, "#e8e2d0", BM.gel, 4);
+    G.block(bRect(0.9, -1.9, 0.8), bRect(0.75, -1.75, 0.65), 1.95, 2.12, c, BM.cloth, c2, BM.cloth);
+  }),
+  kart: (c, c2) => fGeo((G) => {
+    const A = bRound(0.68, -1.15, 1.2, 0.25, 0.5, 2);
+    G.walls(bIn(A, 0.94), A, 0.16, 0.42, c2);
+    G.block(A, bIn(A, 0.84, -0.12, 0.05), 0.42, 0.66, c, BM.gel, c);
+    G.box(0.62, 0.55, 0.14, "#26292f", 0, 0.86, -0.5, BM.cloth);
+    G.box(0.62, 0.12, 0.55, "#26292f", 0, 0.68, -0.18, BM.cloth);
+    G.bar([[-0.17, 0.95, 0.24], [0, 1.08, 0.2], [0.17, 0.95, 0.24], [0, 0.84, 0.28], [-0.17, 0.95, 0.24]], 0.025, "#1a1c20", BM.rubber, 4);
+    for (const x of [-0.7, 0.7]) for (const z of [-0.75, 0.75]) G.bar([[x - 0.1, 0.26, z], [x + 0.1, 0.26, z]], 0.26, "#17191d", BM.rubber, 9), G.face(fCirc(0.24, 9).map(([a, b]) => [x + Math.sign(x) * 0.1, 0.26 + a, z + b]), [Math.sign(x), 0, 0], "#d8dce2");
+  }),
+  car: (c, c2) => fGeo((G) => {
+    const A = bRect(0.95, -1.7, 1.7);
+    G.walls(A, A, 0.35, 1, c);
+    G.cap(A, 0.45, "#6a4a2e", BM.teak);
+    for (const s of [-1, 1]) G.box(0.05, 0.1, 3.42, c2, s * 0.96, 0.95, 0);
+    for (const z of [-1, 0.1, 1.1]) G.box(1.6, 0.1, 0.4, "#9a6a3a", 0, 0.75, z, BM.teak);
+    for (const x of [-0.9, 0.9]) for (const z of [-1.6, 0, 1.6]) G.bar([[x, 1, z], [x, 2.15, z]], 0.035, c2, BM.gel, 4);
+    G.block(bRect(1.1, -1.85, 1.85), bRect(0.6, -1.75, 1.75), 2.15, 2.4, c, BM.gel, c2);
+    for (const x of [-0.7, 0.7]) for (const z of [-1.1, 1.1]) G.bar([[x - 0.06, 0.3, z], [x + 0.06, 0.3, z]], 0.3, "#2a2d33", BM.gel, 8);
+  }),
+  loco: (c, c2) => fGeo((G) => {
+    G.box(1.5, 0.2, 3.6, "#2a2d33", 0, 0.5, 0);
+    G.bar([[0, 1.15, -0.4], [0, 1.15, 1.7]], 0.56, c, BM.gel, 12);
+    G.face(fCirc(0.55, 12).map(([a, b]) => [a, 1.15 + b, 1.71]), [0, 0, 1], "#23262b");
+    G.bar([[0, 1.6, 1.25], [0, 2.5, 1.25], [0, 2.7, 1.25]], [0.16, 0.18, 0.3], "#23262b", BM.gel, 9);
+    G.bar([[0, 1.6, 0.45], [0, 1.95, 0.45]], 0.24, "#e0b040", BM.steel, 9);
+    G.walls(bRect(0.85, -1.75, -0.4), bRect(0.85, -1.75, -0.4), 0.6, 1.5, c);
+    for (const x of [-0.8, 0.8]) for (const z of [-1.7, -0.45]) G.bar([[x, 1.5, z], [x, 2.4, z]], 0.05, c2, BM.gel, 4);
+    G.block(bRect(1, -1.95, -0.2), bRect(0.7, -1.9, -0.25), 2.4, 2.6, c2);
+    for (const x of [-0.72, 0.72]) for (const z of [-1.1, 0, 1]) G.bar([[x - 0.07, 0.42, z], [x + 0.07, 0.42, z]], 0.42, "#b3322a", BM.gel, 10);
+    G.face([[-0.7, 0.5, 1.8], [0.7, 0.5, 1.8], [0, 0.1, 2.5]], [0, 0.5, 1], "#b3322a");
+  }),
+  pod: (c, c2) => fGeo((G) => {
+    /* a tubby little flying thing with a snout and ears: could be anything, really */
+    const A = bRound(0.62, -1, 1, 0.55, 0.5, 3);
+    G.walls(bIn(A, 0.55), A, 0, 0.55, c);
+    G.walls(A, bIn(A, 0.92), 0.55, 0.85, c);
+    G.cap(bIn(A, 0.88), 0.45, "#3a2f3f", BM.cloth);
+    G.box(0.9, 0.5, 0.12, c2, 0, 0.75, -0.45, BM.cloth);
+    G.bar([[0, 0.7, 0.9], [0, 0.75, 1.4], [0, 1.1, 1.62]], [0.26, 0.17, 0.1], c, BM.gel, 7);
+    for (const s of [-1, 1]) G.face([[s * 0.55, 0.85, 0.7], [s * 1.35, 1.35, 0.35], [s * 1.25, 0.6, 0.1]], [0, 0.4, 1], c2), G.face([[s * 0.55, 0.85, 0.7], [s * 1.35, 1.35, 0.35], [s * 1.25, 0.6, 0.1]], [0, -0.4, -1], c2);
+  }),
+  horse: (c, c2) => fGeo((G) => {
+    G.bar([[0, 0.95, -0.55], [0, 0.98, -0.2], [0, 0.95, 0.25], [0, 1, 0.55]], [0.2, 0.25, 0.23, 0.2], "#f6f1e6", BM.gel, 8);
+    G.bar([[0, 1.05, 0.5], [0, 1.45, 0.78], [0, 1.55, 0.86]], [0.19, 0.13, 0.12], "#f6f1e6", BM.gel, 7);
+    G.bar([[0, 1.58, 0.78], [0, 1.4, 1.16]], [0.13, 0.08], "#f6f1e6", BM.gel, 7);
+    for (const [x, z, b] of [[-0.12, 0.48, 0.25], [0.12, 0.42, 0.45], [-0.12, -0.5, -0.4], [0.12, -0.48, -0.2]]) G.bar([[x, 0.9, z], [x, 0.55, z + b], [x, 0.25, z + b * 0.6]], [0.09, 0.06, 0.05], "#f6f1e6", BM.gel, 5);
+    G.bar([[0, 1.05, -0.62], [0, 0.95, -0.9], [0, 0.6, -0.95]], [0.07, 0.1, 0.03], c, BM.cloth, 5);
+    G.bar([[0, 1.15, 0.4], [0, 1.5, 0.62], [0, 1.72, 0.76]], [0.06, 0.09, 0.04], c, BM.cloth, 5);
+    G.box(0.56, 0.1, 0.5, c2, 0, 1.2, -0.05);
+    G.box(0.6, 0.35, 0.36, c, 0, 1.02, -0.05, BM.cloth);
+    G.bar([[0, 0, -0.02], [0, 3, -0.02]], 0.035, "#e8c050", BM.steel, 5);
+  }),
+  cup: (c, c2) => fGeo((G) => {
+    G.walls(fCirc(0.75, 14), fCirc(1.25, 14), 0.1, 0.55, c);
+    G.walls(fCirc(1.25, 14), fCirc(1.38, 14), 0.55, 1.15, c);
+    G.walls([...fCirc(1.3, 14)].reverse(), [...fCirc(1.15, 14)].reverse(), 1.15, 0.4, c2);
+    G.walls(fCirc(1.38, 14), fCirc(1.3, 14), 1.15, 1.17, c2);
+    G.cap(fCirc(1.15, 14), 0.42, c2, BM.cloth);
+    G.block(fCirc(0.3, 10), fCirc(0.3, 10), 0.42, 0.98, "#d8dce2", BM.steel);
+    G.bar([[1.3, 1, 0], [1.75, 0.95, 0], [1.7, 0.55, 0], [1.22, 0.45, 0]], 0.09, c, BM.gel, 6);
+    G.walls(fCirc(1.5, 14), fCirc(0.9, 14), 0.08, 0.12, "#f4efe4");
+  }),
+  cabin: (c, c2) => fGeo((G) => {
+    const A = fCirc(0.95, 8);
+    G.block(fCirc(0.7, 8), A, -2.1, -1.75, c);
+    G.walls(A, A, -1.75, -1.15, c);
+    G.walls([...A].reverse(), [...A].reverse(), -1.75, -1.15, c2);
+    for (let k = 0; k < 8; k += 2) G.bar([[A[k][0], -1.15, A[k][1]], [A[k][0] * 0.9, -0.25, A[k][1] * 0.9]], 0.035, "#eef0f2", BM.gel, 4);
+    G.block(fCirc(1.05, 8), fCirc(0.15, 8), -0.25, 0.1, c2);
+  }),
+  seat: (c, c2) => fGeo((G) => {
+    G.box(0.55, 0.08, 0.45, c, 0, 0, 0, BM.gel);
+    G.box(0.55, 0.6, 0.07, c, 0, 0.3, -0.22, BM.gel);
+    for (const s of [-1, 1]) G.bar([[s * 0.27, 0, -0.1], [s * 0.2, 4.4, 0]], 0.014, "#c8cdd4", BM.steel, 3);
+    G.bar([[-0.27, 0.28, 0.2], [0.27, 0.28, 0.2]], 0.02, c2, BM.steel, 4);
+  })
+};
+/* ---- one ride. S: number it's made from; gives { G still, spin: [{ g, axis }], veh: [{ g, n, at(i, t, o) }], loop, seat, solid, box } ---- */
+function funBuild(q) {
+  const O = funBuild1(q), [x, y, z, w2, yaw = 0] = O.sign, t2 = q.t;
+  /* signs with no wall to hang on get a pair of posts */
+  if (/^(coaster|dark|show|castle|gate)$/.test(t2) && q.z !== "ball" || q.z === "mono") return O;
+  for (const s of [-1, 1]) {
+    const px = x + Math.cos(yaw) * s * w2 * 0.44 - Math.sin(yaw) * 0.14, pz = z - Math.sin(yaw) * s * w2 * 0.44 - Math.cos(yaw) * 0.14;
+    O.G.bar([[px, -1.5, pz], [px, y + w2 * 0.1, pz]], 0.11, "#f3ecd8", BM.gel, 6);
+    O.G.lamp(px, y + w2 * 0.12 + 0.1, pz, 0.2, "#ffd890");
+  }
+  return O;
+}
+/* how wide the dome is, that far up */
+var funDome = (f) => Math.max(0.3, Math.sqrt(1 - Math.min(1, Math.max(0, f)) ** 2.4 * 0.92));
+function funBuild1(q) {
+  const S2 = nameHash(q.key) >>> 0, rnd = mulberry(S2), G = new BoatGeo(), pc = FUN_PAL[S2 % 8], p2 = FUN_PAL[(S2 >>> 3) % 7 >= S2 % 8 ? (S2 >>> 3) % 7 + 1 : (S2 >>> 3) % 7], z = q.z, k = +z || 1, t2 = q.t, O = { G, spin: [], veh: [], solid: [], seat: [0, 0.9, 0], cyc: 0, sign: [0, 3.4, q.r - 1, 6.5] }, cream = "#f3ecd8", say = (o, x, y, zz, yaw = 0, pitch = 0, roll = 0) => (o[0] = x, o[1] = y, o[2] = zz, o[3] = yaw, o[4] = pitch, o[5] = roll, o[9] = 0, o);
+  const bulbs = (r, y, n) => {
+    for (let i = 0; i < n; i++) G.lamp(Math.sin(i / n * 6.283) * r, y, Math.cos(i / n * 6.283) * r, 0.16, i % 3 ? "#ffe9b0" : "#ffb0c8");
+  };
+  /* things on a line: n of them, spread out or coupled up into trains */
+  const onLine = (L, geo4, n, per, gap, wait, o = {}) => {
+    O.loop = { L, n, per, gap, wait, T: L.dur + wait };
+    O.veh.push({ g: geo4, n: n * per, at: (i, t3, m) => {
+      const tr = Math.floor(i / per), c = i % per;
+      funAt(L, funDist(L, t3 + tr * (L.dur + wait) / n, wait) - c * gap + (o.lead || 0), m);
+      m[9] = 1;
+      return m;
+    } });
+  };
+  if (t2 === "coaster") {
+    const [R5, H3, laps, loops, kind] = FUN_CO[z] || FUN_CO.M, hid = kind === "dome", L = funTrack(S2 % 99991, R5, H3, laps, loops), wood = kind === "wood";
+    fRails(G, L, wood ? "wood" : "steel", kind === "mine" ? "#7a5a3a" : pc, kind === "mine" ? "#6a4a30" : hid ? "#3a3f5a" : p2);
+    onLine(L, FUN_VEH.coaster(kind === "mine" ? "#8a5a34" : pc, kind === "mine" ? "#4a4e55" : p2), 2, hid ? 4 : 5, 2.5, 9, { lead: 5 });
+    O.sheer = 1;
+    /* the station: a roof over the start of the line */
+    const a = L.X[Math.round(4 / L.ds)], b = L.T[Math.round(4 / L.ds)], th = Math.atan2(b[0], b[2]), at = (x, zz) => [a[0] + x * Math.cos(th) + zz * Math.sin(th), a[2] - x * Math.sin(th) + zz * Math.cos(th)], R7 = (w2, z0, z1, x0 = 0) => [at(x0 - w2, z0), at(x0 + w2, z0), at(x0 + w2, z1), at(x0 - w2, z1)];
+    if (!hid) for (const s of [-1, 1]) {
+      G.block(R7(1, -8, 9, s * 2), R7(1, -8, 9, s * 2), -2, a[1] - 0.15, "#b8ab92", BM.flat, "#d8cdb4", BM.flat);
+      for (const zz of [-7, 0.5, 8]) {
+        const [x, y] = at(s * 2.8, zz);
+        G.bar([[x, a[1] - 0.2, y], [x, a[1] + 3.6, y]], 0.12, cream, BM.gel, 6);
+      }
+    }
+    if (!hid) G.block(R7(3.6, -8.8, 9.8), R7(0.4, -7.8, 8.8), a[1] + 3.6, a[1] + 5, pc, BM.gel, p2);
+    if (!hid) G.cap(R7(3.6, -8.8, 9.8), a[1] + 3.6, "#8a7a6a", BM.flat, -1);
+    O.door = [...at(-4.6, 0), Math.atan2(at(-9, 0)[0] - a[0], at(-9, 0)[1] - a[2])];
+    O.sign = [...[at(-3.7, 0)].flatMap(([x, y]) => [x, a[1] + 4.6, y]), 9, O.door[2]];
+    if (kind === "mine") {
+      fRock(G, 0, 0, R5 * 0.42, H3 * 1.25, "#b5683c", 0, rnd);
+      fRock(G, R5 * 0.4, -R5 * 0.3, R5 * 0.24, H3 * 0.8, "#c07a48", 0, rnd);
+      fRock(G, -R5 * 0.42, R5 * 0.12, R5 * 0.2, H3 * 0.62, "#a85e36", 0, rnd);
+    }
+    if (kind === "snow") fRock(G, 0, 0, R5 * 0.66, H3 * 1.75, "#8f8d8a", 1, rnd);
+    if (kind === "volcano") {
+      fRock(G, 0, 0, R5 * 0.7, H3 * 1.5, "#7a5646", 0, rnd, 1);
+      G.glow(fCirc(R5 * 0.18, 12).map(([x, y]) => [x, H3 * 1.5 - 0.4, y]), "#ff7a2a");
+      O.smoke = [0, H3 * 1.5, 0];
+    }
+    if (hid) {
+      /* the whole thing's under one big purple dome. Inside: stars, and nothing else to hold on to */
+      const n = 24, r0 = R5 + 1.8, h = H3 + 9, I = O.inside = new BoatGeo();
+      for (let j = 0; j < 4; j++) {
+        const f = [0, 0.35, 0.65, 0.88, 1], ra = r0 * funDome(f[j]), rb = r0 * funDome(f[j + 1]);
+        G.walls(fCirc(ra, n), fCirc(rb, n), j ? h * f[j] : -2, h * f[j + 1], ["#33246e", "#44328f", "#5843b0", "#6f58cf"][j]);
+        I.walls([...fCirc(ra - 0.4, n)].reverse(), [...fCirc(rb - 0.4, n)].reverse(), j ? h * f[j] - 0.4 : -1.9, h * f[j + 1] - 0.4, "#0a0d24", BM.flat);
+      }
+      for (let i = 0; i < 12; i++) {
+        const a2 = i / 12 * 6.283, x = Math.sin(a2), y = Math.cos(a2);
+        G.bar([-0.03, 0.35, 0.65, 0.88, 1].map((f) => [x * (r0 * funDome(f) + 0.1), h * f + 0.1, y * (r0 * funDome(f) + 0.1)]), 0.2, "#ffc93a", BM.gel, 4);
+      }
+      /* with a planet parked on the top, rings and all */
+      for (let k = 0; k < 6; k++) {
+        const a2 = -1.35 + k * 0.45, b2 = a2 + 0.45, py = h + 4.6;
+        G.walls(fCirc(Math.max(0.1, Math.cos(a2)) * 3.2, 14), fCirc(Math.max(0.1, Math.cos(b2)) * 3.2, 14), py + Math.sin(a2) * 3.2, py + Math.sin(b2) * 3.2, k & 1 ? "#ff9a4a" : "#ffc46a");
+      }
+      const rg = (q2, y) => fCirc(q2, 24).map(([x, z2]) => [x, h + 4.6 + x * 0.32 + y, z2]);
+      const r1 = rg(4.1, 0), r2 = rg(6, 0);
+      for (let k = 0; k < 24; k++) for (const u of [1, -1]) G.face([r1[k], r2[k], r2[(k + 1) % 24], r1[(k + 1) % 24]], [-0.3 * u, u, 0], "#7fe0e6");
+      G.bar([[0, h - 0.4, 0], [0, h + 2, 0]], [1.6, 0.6], "#ffd24a", BM.gel, 8);
+      I.cap(fCirc(r0 - 0.4, n), 0.1, "#05060f", BM.flat);
+      for (let i = 0; i < 240; i++) {
+        const a2 = rnd() * 6.283, f = rnd() ** 0.7, rr3 = (r0 - 1.2) * funDome(f);
+        I.lamp(Math.sin(a2) * rr3, 1 + f * (h - 3), Math.cos(a2) * rr3, 0.06 + rnd() * 0.09, ["#ffffff", "#a8c8ff", "#ffd8a8", "#c8a8ff"][rnd() * 4 | 0]);
+      }
+      O.solid.push([0, 0, r0 * 0.86, r0 * 0.86, h, 1]);
+      O.door = [0, r0 + 1.6, 0];
+      O.sign = [0, 4.6, r0 + 0.3, 10, 0];
+      G.block(bRect(4, r0 - 1.6, r0 + 0.2), bRect(4, r0 - 1.6, r0 + 0.2), -1, 6, "#e8e0ff");
+      G.face([[-1.6, 0, r0 + 0.24], [1.6, 0, r0 + 0.24], [1.6, 2.6, r0 + 0.24], [-1.6, 2.6, r0 + 0.24]], [0, 0, 1], "#1a1420", BM.flat);
+    }
+    bulbs(0.1, 0, 0);
+    for (let i = 0; i < L.n; i += 9) if (!hid) G.lamp(L.X[i][0], L.X[i][1] + 0.1, L.X[i][2], 0.13, i & 1 ? "#ffd890" : "#ff9ac0");
+    return O;
+  }
+  if (t2 === "water") {
+    const R5 = q.r - 4, H3 = z === "L" ? 16 : z === "S" ? 7 : 11, L = funTrack(S2 % 99991, R5, H3, 1, 0, 1);
+    for (let i = 0; i < L.n; i++) L.U[i] = [0, 1, 0].map((v, c) => v - L.T[i][1] * L.T[i][c]);
+    /* a trough with water in it, all the way round */
+    const ids = Array.from({ length: L.n + 1 }, (_, i) => i % L.n), sd = (i, o, y) => {
+      const T3 = L.T[i], l = Math.hypot(T3[0], T3[2]) || 1;
+      return [L.X[i][0] + T3[2] / l * o, L.X[i][1] + y, L.X[i][2] - T3[0] / l * o];
+    };
+    for (const s of [-1, 1]) {
+      const out = ids.map((i) => [L.T[i][2] * s, 0, -L.T[i][0] * s]);
+      fStrip(G, ids.map((i) => sd(i, s * 0.95, -0.35)), ids.map((i) => sd(i, s * 1.05, 0.65)), out, "#8a6a48", BM.flat);
+      fStrip(G, ids.map((i) => sd(i, s * 0.9, 0)), ids.map((i) => sd(i, s * 1, 0.65)), out.map((v) => v.map((x) => -x)), "#a58460", BM.flat);
+      fStrip(G, ids.map((i) => sd(i, s * 1, 0.65)), ids.map((i) => sd(i, s * 1.05, 0.65)), ids.map(() => [0, 1, 0]), "#c9a67a", BM.flat);
+    }
+    fStrip(G, ids.map((i) => sd(i, -0.92, 0.16)), ids.map((i) => sd(i, 0.92, 0.16)), ids.map(() => [0, 1, 0]), "#3f9fc8", BM.glass);
+    fStrip(G, ids.map((i) => sd(i, -0.95, -0.35)), ids.map((i) => sd(i, 0.95, -0.35)), ids.map(() => [0, -1, 0]), "#7a5c3c", BM.flat);
+    for (let i = 0; i < L.n; i += 6) if (L.X[i][1] > 1.6) for (const s of [-1, 1]) G.bar([[sd(i, s * 0.8, 0)[0], -2, sd(i, s * 0.8, 0)[2]], sd(i, s * 0.8, -0.35)], 0.13, "#8a6a48", BM.flat, 4);
+    /* the hill it falls off, and the pool it lands in */
+    const m = L.X[L.top];
+    fRock(G, m[0] * 0.55, m[2] * 0.55, R5 * 0.42, H3 * 1.15, "#9a6e4a", 0, rnd);
+    for (let i = 0; i < 6; i++) {
+      const a = rnd() * 6.283;
+      fTree(G, Math.sin(a) * R5 * 0.3, Math.cos(a) * R5 * 0.3, 3 + rnd() * 3);
+    }
+    let lo = L.top;
+    while (L.X[(lo + 1) % L.n][1] < L.X[lo][1] - 0.01) lo = (lo + 1) % L.n;
+    O.splash = lo * L.ds;
+    onLine(L, FUN_VEH.log("#8a5a30"), 5, 1, 0, 4);
+    O.seat = [0, 0.55, -0.3];
+    O.door = [...sd(3, 2.6, 0).filter((_, i) => i !== 1), 0];
+    O.door[2] = Math.atan2(O.door[0], O.door[1]);
+    O.sign = [Math.sin(O.door[2]) * (q.r - 1), 3.6, Math.cos(O.door[2]) * (q.r - 1), 7, O.door[2]];
+    return O;
+  }
+  if (t2 === "dark" || t2 === "show") {
+    const ball = z === "ball", W4 = ball ? 15 : (t2 === "show" ? 11 : 13) * (0.55 + 0.45 * k), D5 = ball ? 15 : W4 * 0.72, H3 = ball ? 9 : 7.5 + 2 * k, wall = ["#e9dcc4", "#d8e2ea", "#ecd3c9", "#d7e4cf", "#ddd2ea", "#f0dfae"][S2 % 6];
+    O.hall = { w: W4 - 0.7, d: D5 - 0.7, h: H3 - 0.8 };
+    if (ball) {
+      /* a golf ball for giants */
+      const n = 20, m = 11, r = 11;
+      for (let j = 0; j < m; j++) {
+        const a = -1.25 + 2.7 * j / m, b = -1.25 + 2.7 * (j + 1) / m;
+        G.walls(fCirc(Math.cos(a) * r, n, 0, 0, j * 0.157), fCirc(Math.max(0.05, Math.cos(b)) * r, n, 0, 0, (j + 1) * 0.157), 12.5 + Math.sin(a) * r, 12.5 + Math.sin(b) * r, j & 1 ? "#a9d8c2" : "#f3e6c4", [0.3, 0.35, 1.3]);
+      }
+      for (const a of [0.52, 2.62, 4.71]) G.bar([[Math.sin(a) * 9.5, -2, Math.cos(a) * 9.5], [Math.sin(a) * 6.4, 5, Math.cos(a) * 6.4]], 0.7, "#dfe4ea", BM.gel, 8);
+      O.hall = { w: 12, d: 9, h: 6 };
+      O.hallY = 7;
+      for (let i = 0; i < 40; i++) {
+        const a = rnd() * 6.283, b = (rnd() - 0.4) * 2;
+        G.lamp(Math.sin(a) * Math.cos(b) * 11.2, 12.5 + Math.sin(b) * 11.2, Math.cos(a) * Math.cos(b) * 11.2, 0.22, ["#9ad0ff", "#d0a0ff", "#ffd8a0"][i % 3]);
+      }
+      O.solid.push([0, 0, 1, 1, 3]);
+      O.door = [0, 9, 0];
+      O.sign = [0, 3.6, 10, 9, 0];
+    } else {
+      const A = bRect(W4, -D5, D5);
+      G.walls(A, A, -2.5, H3, wall);
+      G.block(bRect(W4 + 0.25, -D5 - 0.25, D5 + 0.25), bRect(W4 + 0.25, -D5 - 0.25, D5 + 0.25), H3, H3 + 0.45, pc, BM.gel, "#8f8a82", BM.flat);
+      const F3 = D5 + 0.06;
+      /* a front to make you want to go in: towers, an arch, a frill of pennants, windows with someone home */
+      const spook = /👻|💀|🧟|🏚/.test(q.e), arch = [[-3, 0], [3, 0]];
+      for (let i = 0; i <= 8; i++) arch.push([Math.cos(i / 8 * Math.PI) * 3, 2.7 + Math.sin(i / 8 * Math.PI) * 1.7]);
+      G.face(arch.map(([x, y]) => [x * 1.17, y * 1.08, F3 + 0.05]), [0, 0, 1], p2);
+      G.face(arch.map(([x, y]) => [x, y, F3 + 0.12]), [0, 0, 1], "#17131f", BM.flat);
+      if (spook) {
+        /* a crooked gabled front */
+        G.face([[-W4 * 0.55, H3 + 0.4, F3], [W4 * 0.5, H3 + 0.4, F3], [W4 * 0.06, H3 + 4.6, F3]], [0, 0, 1], "#6b6078");
+        G.face([[-W4 * 0.55, H3 + 0.4, F3 - 0.4], [W4 * 0.5, H3 + 0.4, F3 - 0.4], [W4 * 0.06, H3 + 4.6, F3 - 0.4]], [0, 0, -1], "#6b6078");
+        fTower(G, W4 * 0.86, D5 * 0.8, 1.7, -1, H3 + 3, "#7a6f86", "#3c3548", 5, 8);
+        fTower(G, -W4 * 0.86, D5 * 0.8, 1.4, -1, H3 + 1, "#7a6f86", "#3c3548", 4, 8);
+      } else if ((S2 >>> 6) % 4 === 1) {
+        /* a fat dome in the middle and a little one on each corner */
+        const dome = (x, z2, r, y, c) => {
+          G.walls(fCirc(r, 12, x, z2), fCirc(r, 12, x, z2), y, y + r * 0.5, cream);
+          for (let i = 0; i < 4; i++) G.walls(fCirc(r * [1.12, 1.2, 0.95, 0.5][i], 12, x, z2), fCirc(r * [1.2, 0.95, 0.5, 0.04][i], 12, x, z2), y + r * [0.5, 0.85, 1.35, 1.75][i], y + r * [0.85, 1.35, 1.75, 2.2][i], i & 1 ? c : c);
+          G.bar([[x, y + r * 2.1, z2], [x, y + r * 2.8, z2]], [0.12, 0.03], "#e8c050", BM.steel, 5);
+        };
+        dome(0, D5 * 0.35, W4 * 0.3, H3 + 0.3, pc);
+        for (const s of [-1, 1]) dome(s * W4 * 0.8, D5 * 0.75, 1.3, H3 + 0.3, p2);
+      } else if ((S2 >>> 6) % 4 === 2) {
+        /* rocks either side, as if the hill was here first */
+        for (const s of [-1, 1]) fRock(G, s * W4 * 0.9, D5 * 0.55, W4 * 0.36, H3 * (s > 0 ? 1.9 : 1.45), ["#a8764c", "#8f8a86", "#6f8f8a"][S2 % 3], 0, rnd), fTree(G, s * (W4 * 0.62), F3 + 1.6, 4.4);
+        fRock(G, W4 * 0.1, -D5 * 0.3, W4 * 0.5, H3 * 2.2, ["#a8764c", "#8f8a86", "#6f8f8a"][S2 % 3], 0, rnd);
+      } else if ((S2 >>> 6) % 4 === 3) {
+        /* a big round-topped front, striped like a sweet shop */
+        const n = 14, R4 = W4 * 0.62;
+        for (let i = 0; i < n; i++) {
+          const a = i / n * Math.PI, b = (i + 1) / n * Math.PI, p = (t3, r3) => [Math.cos(t3) * R4 * r3, H3 + 0.4 + Math.sin(t3) * R4 * 0.62 * r3, F3 - 0.1];
+          G.face([p(a, 0), p(a, 1), p(b, 1)], [0, 0, 1], i & 1 ? pc : cream);
+          G.face([p(a, 0), p(a, 1), p(b, 1)].map((v) => [v[0], v[1], v[2] - 0.5]), [0, 0, -1], cream);
+          G.face([p(a, 1), p(b, 1), [p(b, 1)[0], p(b, 1)[1], F3 - 0.6], [p(a, 1)[0], p(a, 1)[1], F3 - 0.6]], [Math.cos((a + b) / 2), Math.sin((a + b) / 2), 0], p2);
+          G.lamp(p(a, 1.02)[0], p(a, 1.02)[1], F3, 0.17, i & 1 ? "#ffe2a0" : "#ff9ac8");
+        }
+        G.face(fCirc(R4 * 0.2, 10).map(([x, y]) => [x, H3 + 0.5 + R4 * 0.2 + y, F3]), [0, 0, 1], "#ffd24a");
+      } else for (const s of [-1, 1]) fTower(G, s * W4 * 0.88, D5 * 0.86, 1.5 + 0.3 * k, -1, H3 + 1.5 + (s > 0 ? 1 : 0), cream, s > 0 ? pc : p2, 4, 10);
+      for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+        const x = s * (4.7 + i * 2.6), y = 2.5;
+        if (Math.abs(x) > W4 - 2.6) continue;
+        const w2 = [[-0.75, -1], [0.75, -1], [0.75, 0.6], [0, 1.25], [-0.75, 0.6]];
+        G.face(w2.map(([a, b]) => [x + a * 1.25, y + b * 1.2, F3 + 0.02]), [0, 0, 1], cream);
+        G.face(w2.map(([a, b]) => [x + a, y + b, F3 + 0.06]), [0, 0, 1], "#2a3448", BM.glass);
+        G.glow(w2.map(([a, b]) => [x + a, y + b, F3 + 0.1]), spook ? "#8aff9a" : "#ffd28a", 0.9);
+      }
+      for (let i = 0; i < 12; i++) {
+        const x = -W4 + (i + 0.5) * W4 / 6, w2 = W4 / 13;
+        G.face([[x - w2, H3 - 0.05, F3 + 0.1], [x + w2, H3 - 0.05, F3 + 0.1], [x, H3 - 1, F3 + 0.1]], [0, 0, 1], i & 1 ? pc : p2, BM.cloth);
+        G.lamp(x, H3 + 0.75, F3, 0.17, "#ffe2a0");
+      }
+      O.solid.push([0, 0, W4, D5, H3]);
+      O.door = [0, D5 + 2.2, 0];
+      O.sign = [0, 5.75, D5 + 0.3, Math.min(10, W4 * 1.1), 0];
+    }
+    const h = O.hall;
+    if (t2 === "dark") {
+      const L = funLoop(h.w - 3.4, h.d - 3.1, (O.hallY || 0) + 0.35, 1.7);
+      O.loop = { L, n: 7, per: 1, gap: 0, wait: 0, T: L.dur, laps: 1 };
+      O.inVeh = { g: FUN_VEH.buggy(pc, p2), n: 7, at: (i, t3, m) => (funAt(L, t3 * 1.7 + i * L.len / 7, m), m[9] = 1, m) };
+      O.seat = [0, 0.62, -0.1];
+    } else O.seat = [0, 0, 0];
+    return O;
+  }
+  if (t2 === "carousel") {
+    const r = 6.5 * (0.5 + 0.5 * k), sp2 = new BoatGeo(), n = 14;
+    fPad(G, r + 1.6);
+    sp2.cap(fCirc(r + 0.4, 20), 0.42, "#c08a52", BM.teak);
+    sp2.walls(fCirc(r + 0.4, 20), fCirc(r + 0.4, 20), 0.14, 0.42, pc);
+    sp2.walls(fCirc(r * 0.24, 10), fCirc(r * 0.24, 10), 0.4, 4.1, cream);
+    for (let i = 0; i < 10; i++) {
+      const a = (i + 0.5) / 10 * 6.283, x = Math.sin(a), y = Math.cos(a), w2 = r * 0.06;
+      sp2.face([[x * r * 0.241 - y * w2, 1.2, y * r * 0.241 + x * w2], [x * r * 0.241 + y * w2, 1.2, y * r * 0.241 - x * w2], [x * r * 0.241 + y * w2, 3.4, y * r * 0.241 - x * w2], [x * r * 0.241 - y * w2, 3.4, y * r * 0.241 + x * w2]].map((p) => [p[0] * 1.03, p[1], p[2] * 1.03]), [x, 0, y], "#a8d0e0", BM.glass);
+    }
+    fTent(sp2, r + 0.9, 4.1, 6.9, pc, cream, 20);
+    sp2.bar([[0, 6.8, 0], [0, 8.2, 0]], [0.18, 0.03], "#e8c050", BM.steel, 6);
+    for (let i = 0; i < 26; i++) sp2.lamp(Math.sin(i / 26 * 6.283) * (r + 0.95), 4.15, Math.cos(i / 26 * 6.283) * (r + 0.95), 0.13, i & 1 ? "#ffe9b0" : "#ffc0d0");
+    const w2 = 0.55, A = (t3) => t3 * w2;
+    O.spin.push({ G: sp2, at: (t3, o) => say(o, 0, 0, 0, A(t3)) });
+    O.veh.push({ g: FUN_VEH.horse(pc, p2), n, at: (i, t3, o) => {
+      const a = A(t3) + i / n * 6.283 * 1, q2 = r * (i & 1 ? 0.88 : 0.6);
+      return say(o, Math.sin(a) * q2, 0.42 + 0.32 + 0.3 * Math.sin(t3 * 2.1 + i * 2.4), Math.cos(a) * q2, a + Math.PI / 2);
+    } });
+    O.seat = [0, 1.28, -0.05];
+    O.solid.push([0, 0, r * 0.24, r * 0.24, 4]);
+  } else if (t2 === "cups") {
+    const r = 7.5 * (0.5 + 0.5 * k), n = 9, sp2 = new BoatGeo();
+    fPad(G, r + 1.8, "#e6dcc8", p2);
+    sp2.cap(fCirc(r + 0.7, 24), 0.2, "#d9c9ea");
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 6.283;
+      sp2.face([[0, 0.215, 0], [Math.sin(a) * (r + 0.6), 0.215, Math.cos(a) * (r + 0.6)], [Math.sin(a + 0.26) * (r + 0.6), 0.215, Math.cos(a + 0.26) * (r + 0.6)]], [0, 1, 0], i & 1 ? pc : "#f7f1e2");
+    }
+    /* a teapot in the middle */
+    sp2.walls(fCirc(0.7, 12), fCirc(1.3, 12), 0.2, 1, pc);
+    sp2.walls(fCirc(1.3, 12), fCirc(0.7, 12), 1, 2, pc);
+    sp2.block(fCirc(0.8, 12), fCirc(0.15, 12), 2, 2.4, p2);
+    sp2.bar([[1, 0.8, 0], [1.8, 1.2, 0], [2.1, 1.9, 0]], [0.28, 0.2, 0.13], pc, BM.gel, 7);
+    sp2.bar([[-0.9, 1.7, 0], [-1.7, 1.6, 0], [-1.6, 0.8, 0], [-1, 0.7, 0]], 0.12, p2, BM.gel, 6);
+    O.spin.push({ G: sp2, at: (t3, o) => say(o, 0, 0, 0, t3 * 0.5) });
+    O.veh.push({ g: FUN_VEH.cup(cream, pc), n, at: (i, t3, o) => {
+      const a = t3 * 0.5 + i / n * 6.283, q2 = r * (i % 3 === 0 ? 0.52 : 0.84);
+      return say(o, Math.sin(a) * q2, 0.2, Math.cos(a) * q2, t3 * (i & 1 ? -1.9 : 2.2) + i);
+    } });
+    O.seat = [0, 0.55, -0.72];
+    for (let i = 0; i < 16; i++) G.lamp(Math.sin(i / 16 * 6.283) * (r + 1.7), 0.3, Math.cos(i / 16 * 6.283) * (r + 1.7), 0.12, "#ffd0e8");
+    O.solid.push([0, 0, 1, 1, 2]);
+  } else if (t2 === "spinner") {
+    const r = 6.5 * (0.6 + 0.4 * k), n = 10, sp2 = new BoatGeo();
+    fPad(G, r + 2.4);
+    G.walls(fCirc(2, 12), fCirc(1.3, 12), 0.1, 1.7, cream);
+    sp2.block(fCirc(1.2, 12), fCirc(1.2, 12), 1.7, 3.2, pc);
+    sp2.walls(fCirc(1.5, 12), fCirc(0.3, 12), 3.2, 4.4, p2);
+    sp2.block(fCirc(0.6, 10), fCirc(0.6, 10), 4.4, 5, "#e8c050", BM.steel);
+    sp2.bar([[0, 5, 0], [0, 6.6, 0]], [0.3, 0.02], pc, BM.gel, 8);
+    const T4 = 26, h = (i, t3) => 0.36 + 0.3 * Math.sin(t3 / T4 * 6.283 * 2 + i * 0.63);
+    O.spin.push({ G: sp2, at: (t3, o) => say(o, 0, 0, 0, t3 * 0.75) });
+    O.veh.push({ g: fGeo((a) => a.bar([[0, 0, 0], [0, 0, r]], [0.13, 0.09], "#e6eaef", BM.gel, 6)), n, at: (i, t3, o) => say(o, 0, 2.5, 0, t3 * 0.75 + i / n * 6.283, -h(i, t3)) }, { g: FUN_VEH.pod(FUN_PAL[(S2 + 2) % 8], p2), n, at: (i, t3, o) => {
+      const a = t3 * 0.75 + i / n * 6.283, b = h(i, t3);
+      return say(o, Math.sin(a) * Math.cos(b) * r, 2.2 + Math.sin(b) * r, Math.cos(a) * Math.cos(b) * r, a + Math.PI / 2, 0, -0.12);
+    } });
+    O.ride = 1;
+    O.seat = [0, 0.55, -0.15];
+    bulbs(1.55, 3.3, 14);
+    O.solid.push([0, 0, 1.8, 1.8, 2]);
+  } else if (t2 === "wheel") {
+    const r = 11 * (0.45 + 0.55 * k) * 1.05, n = 16, sp2 = new BoatGeo(), y0 = r + 3.2, wd = 1.4;
+    fPad(G, Math.min(q.r - 0.6, 10));
+    for (const s of [-1, 1]) for (const x of [-1, 1]) G.bar([[x * r * 0.42, -1, s * (wd + 1.4)], [0, y0, s * (wd + 0.5)]], 0.34, cream, BM.gel, 6);
+    G.bar([[0, y0, -wd - 0.7], [0, y0, wd + 0.7]], 0.5, "#c8ced6", BM.steel, 10);
+    for (const s of [-1, 1]) {
+      const ring = (q2, w2) => sp2.bar(Array.from({ length: 33 }, (_, i) => [Math.sin(i / 32 * 6.28319) * q2, Math.cos(i / 32 * 6.28319) * q2, s * wd]), w2, pc, BM.gel, 4);
+      ring(r, 0.15);
+      ring(r * 0.72, 0.09);
+      for (let i = 0; i < n; i++) sp2.bar([[0, 0, s * wd], [Math.sin(i / n * 6.283) * r, Math.cos(i / n * 6.283) * r, s * wd]], 0.06, i & 1 ? p2 : "#eef1f4", BM.gel, 3);
+      for (let i = 0; i < n * 5; i++) {
+        const a = Math.ceil((i + 1) / n) / 5 * r, b = i % n / n * 6.283;
+        sp2.lamp(Math.sin(b) * a, Math.cos(b) * a, s * (wd + 0.1), 0.17, ["#ff6a8a", "#ffd060", "#70d8ff", "#a0ff90"][Math.ceil((i + 1) / n) % 4]);
+      }
+    }
+    for (let i = 0; i < n; i++) sp2.bar([[Math.sin(i / n * 6.283) * r, Math.cos(i / n * 6.283) * r, -wd], [Math.sin(i / n * 6.283) * r, Math.cos(i / n * 6.283) * r, wd]], 0.08, "#dfe4ea", BM.gel, 4);
+    const w2 = 0.11;
+    O.spin.push({ G: sp2, at: (t3, o) => (say(o, 0, y0, 0, 0, 0, -t3 * w2), o) });
+    O.veh.push({ g: FUN_VEH.cabin(pc, p2), n, at: (i, t3, o) => {
+      const a = t3 * w2 + i / n * 6.283;
+      return say(o, Math.sin(a) * r, y0 + Math.cos(a) * r, 0, 0, 0.03 * Math.sin(t3 * 1.3 + i));
+    } });
+    O.seat = [0, -1.62, -0.3];
+    O.long = 1;
+  } else if (t2 === "tower") {
+    const H3 = 17 + 17 * k, tw = 1.5 + 0.35 * k, spook = /👻|🏚|🗿|🏰/.test(q.e), n = 12;
+    fPad(G, q.r - 0.5);
+    if (spook) {
+      /* an old hotel that's seen things, with the lift shaft down the front */
+      const w2 = 6, d = 5;
+      G.walls(bRect(w2, -d - 3, -1.8), bRect(w2, -d - 3, -1.8), -2, H3 * 0.72, "#c99a86");
+      G.cap(bRect(w2, -d - 3, -1.8), H3 * 0.72, "#8a6a60", BM.flat);
+      fTower(G, -w2 + 1, -d - 1, 1.6, 0, H3 * 0.86, "#c08c78", "#5a7a72", 4, 8);
+      fTower(G, w2 - 1, -d - 1, 1.6, 0, H3 * 0.8, "#c08c78", "#5a7a72", 4, 8);
+      for (let y = 3; y < H3 * 0.66; y += 3) for (const x of [-4.2, 4.2]) G.face([[x - 0.6, y, -1.76], [x + 0.6, y, -1.76], [x + 0.6, y + 1.5, -1.76], [x - 0.6, y + 1.5, -1.76]], [0, 0, 1], "#2c2a38", BM.glass), rnd() < 0.5 && G.glow([[x - 0.6, y, -1.72], [x + 0.6, y, -1.72], [x + 0.6, y + 1.5, -1.72], [x - 0.6, y + 1.5, -1.72]], "#ffc070");
+      O.solid.push([0, -d + 0.6, w2, d * 0.5 + 0.7, H3 * 0.7]);
+    }
+    for (const x of [-1, 1]) for (const y of [-1, 1]) G.bar([[x * tw * 0.5, -1, y * tw * 0.5], [x * tw * 0.5, H3, y * tw * 0.5]], 0.17, cream, BM.gel, 4);
+    for (let y = 0; y < H3 - 2; y += 3) for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) G.bar([[a[0] * tw * 0.5, y, a[1] * tw * 0.5], [b[0] * tw * 0.5, y + 3, b[1] * tw * 0.5]], 0.07, (y / 3 | 0) & 1 ? pc : cream, BM.gel, 3);
+    G.block(fCirc(tw * 1.1, 10), fCirc(tw * 0.6, 10), H3, H3 + 1.6, pc);
+    G.bar([[0, H3 + 1.6, 0], [0, H3 + 5, 0]], [0.12, 0.03], "#e8c050", BM.steel, 5);
+    for (let y = 2; y < H3; y += 2.4) G.lamp(tw * 0.55, y, tw * 0.55, 0.17, (y / 2.4 | 0) & 1 ? "#ff5a7a" : "#ffe080"), G.lamp(-tw * 0.55, y, tw * 0.55, 0.17, (y / 2.4 | 0) & 1 ? "#ffe080" : "#ff5a7a");
+    const T4 = 26, yAt = (t3) => {
+      const u = (t3 % T4 + T4) % T4, top = H3 - 2.4, lo = 1.1;
+      if (u < 5) return lo;
+      if (u < 14) return lo + (top - lo) * _ease((u - 5) / 9);
+      if (u < 16.5) return top - 0.12 * Math.sin((u - 14) * 9);
+      /* let go; then the magnets catch it */
+      const f = u - 16.5, stop = lo + (top - lo) * 0.24, tf = Math.sqrt(2 * (top - stop) / 9.8), v = 9.8 * tf;
+      if (f < tf) return top - 4.9 * f * f;
+      const g = f - tf, tb = 2 * (stop - lo) / v;
+      return g < tb ? stop - v * g + v * g * g / (2 * tb) : lo;
+    };
+    O.cyc = T4;
+    O.board = 5;
+    O.veh.push({ g: fGeo((a) => {
+      a.walls(fCirc(tw + 0.5, 12), fCirc(tw + 0.5, 12), -0.5, 0.9, pc);
+      a.cap(fCirc(tw + 0.5, 12), 0.9, p2);
+      a.cap(fCirc(tw + 0.5, 12), -0.5, p2, BM.gel, -1);
+      for (let i = 0; i < n; i++) {
+        const b = i / n * 6.283, x = Math.sin(b), y = Math.cos(b), s = (u, v, h) => [x * (tw + u) + y * v, h, y * (tw + u) - x * v];
+        a.face([s(0.5, -0.24, 0), s(0.5, 0.24, 0), s(1, 0.24, 0), s(1, -0.24, 0)], [0, 1, 0], "#2a2d35", BM.cloth);
+        a.face([s(0.52, -0.24, 0), s(0.52, 0.24, 0), s(0.52, 0.24, 0.95), s(0.52, -0.24, 0.95)], [x, 0, y], "#2a2d35", BM.cloth);
+        a.bar([s(0.6, -0.17, 0.75), s(0.9, -0.17, 0.4), s(0.9, 0.17, 0.4), s(0.6, 0.17, 0.75)], 0.04, "#f0c030", BM.gel, 4);
+      }
+    }), n: 1, at: (i, t3, o) => say(o, 0, yAt(t3), 0) });
+    O.seat = [0, 0.05, tw + 0.72];
+    O.solid.push([0, 0, tw * 0.6, tw * 0.6, H3]);
+  } else if (t2 === "chairs") {
+    const H3 = 9 * (0.5 + 0.5 * k) + (k > 1.5 ? 16 : 0), r = 4.3, n = 16, sp2 = new BoatGeo();
+    fPad(G, Math.min(q.r - 0.6, 9.5));
+    G.walls(fCirc(1.5, 12), fCirc(0.9, 12), 0.1, H3, cream);
+    for (let y = 1.5; y < H3 - 1; y += 2) G.walls(fCirc(1.5 - 0.6 * y / H3 + 0.05, 12), fCirc(1.5 - 0.6 * (y + 0.5) / H3 + 0.05, 12), y, y + 0.5, (y / 2 | 0) & 1 ? pc : p2);
+    sp2.walls(fCirc(1.1, 16), fCirc(r + 0.5, 16), -0.6, 0.3, pc);
+    sp2.walls(fCirc(r + 0.5, 16), fCirc(r + 0.5, 16), 0.3, 1.1, cream);
+    fTent(sp2, r + 0.6, 1.1, 2.6, p2, cream, 16);
+    for (let i = 0; i < 24; i++) sp2.lamp(Math.sin(i / 24 * 6.283) * (r + 0.56), 0.7, Math.cos(i / 24 * 6.283) * (r + 0.56), 0.13, i & 1 ? "#ffe08a" : "#ff90b0");
+    const w2 = 1.15, th = 0.72;
+    O.spin.push({ G: sp2, at: (t3, o) => say(o, 0, H3, 0, t3 * w2) });
+    O.veh.push({ g: FUN_VEH.seat(pc, p2), n, at: (i, t3, o) => {
+      const a = t3 * w2 + i / n * 6.283, q2 = r + 4.4 * Math.sin(th);
+      return say(o, Math.sin(a) * q2, H3 - 0.4 - 4.4 * Math.cos(th) + 0.25 * Math.sin(t3 * 1.4 + i), Math.cos(a) * q2, a + Math.PI / 2, 0, -th);
+    } });
+    O.seat = [0, 0.1, 0.02];
+    O.solid.push([0, 0, 1.4, 1.4, H3]);
+  } else if (t2 === "ship") {
+    const H3 = 9 * (0.5 + 0.5 * k), Lk = H3 - 1.6;
+    fPad(G, Math.min(q.r - 0.6, 10));
+    for (const s of [-1, 1]) {
+      for (const x of [-1, 1]) G.bar([[s * 2.6, -1, x * 3.4], [s * 2, H3, 0]], 0.26, cream, BM.gel, 6);
+      G.bar([[s * 1.4, H3, 0], [s * 2.4, H3, 0]], 0.4, "#e8c050", BM.steel, 8);
+    }
+    O.veh.push({ g: fGeo((a) => {
+      const row = (zz) => {
+        const u = zz / 5, w3 = 1.3 * Math.sqrt(Math.max(0.02, 1 - u ** 4)), y = -Lk + 1.7 * u * u;
+        return [w3, y];
+      }, Z5 = Array.from({ length: 13 }, (_, i) => -5 + i / 12 * 10);
+      for (const s of [-1, 1]) {
+        a.ribbon(Z5.map((v) => [0, row(v)[1] - 0.9, v * 0.86]), Z5.map((v) => [s * row(v)[0], row(v)[1], v]), [s, -0.6, 0], "#7a4a2a", BM.teak);
+        a.ribbon(Z5.map((v) => [s * row(v)[0], row(v)[1], v]), Z5.map((v) => [s * row(v)[0] * 1.04, row(v)[1] + 0.65, v]), [s, 0, 0], pc);
+        a.ribbon(Z5.map((v) => [s * row(v)[0] * 0.95, row(v)[1], v]), Z5.map((v) => [s * row(v)[0] * 1.02, row(v)[1] + 0.65, v]), [-s, 0, 0], p2);
+        for (const v of [-2.2, 2.2]) a.bar([[s * 1.25, row(v)[1] + 0.5, v], [s * 1.25, 0, 0]], 0.09, "#e8e2d0", BM.gel, 5);
+      }
+      a.ribbon(Z5.map((v) => [-row(v)[0] * 0.95, row(v)[1], v]), Z5.map((v) => [row(v)[0] * 0.95, row(v)[1], v]), [0, 1, 0], "#a87a4a", BM.teak);
+      for (const v of [-4, -3, -2, -1, 1, 2, 3, 4]) a.box(row(v)[0] * 1.8, 0.1, 0.4, "#5a3a22", 0, row(v)[1] + 0.42, v, BM.teak);
+      a.bar([[0, row(5)[1] + 0.3, 5], [0, row(5)[1] + 1.4, 5.7], [0, row(5)[1] + 1.9, 5.3]], [0.35, 0.22, 0.16], "#e8c050", BM.gel, 7);
+      a.bar([[0, -Lk + 0.2, 0], [0, -0.5, 0]], 0.1, "#8a5a34", BM.teak, 5);
+    }), n: 1, at: (i, t3, o) => say(o, 0, H3, 0, 0, 1.15 * Math.sin(t3 * Math.sqrt(9.8 / Lk) * 0.8) * (0.55 + 0.45 * Math.sin(t3 * 0.12))) });
+    O.seat = [0, -Lk + 1.55, 3.1];
+    O.solid.push([0, 0, 2.8, 0.6, 2]);
+  } else if (t2 === "bumper") {
+    const w2 = 8, d = 5.6, n = 9;
+    fPad(G, q.r - 0.4);
+    G.block(bRect(w2, -d, d), bRect(w2, -d, d), 0.1, 0.24, "#4a4e58", BM.gel, "#5a5f6b", BM.gel);
+    for (const s of [-1, 1]) G.box(0.4, 0.4, d * 2 + 0.8, pc, s * (w2 + 0.2), 0.4, 0), G.box(w2 * 2 + 0.8, 0.4, 0.4, pc, 0, 0.4, s * (d + 0.2));
+    for (const x of [-1, 1]) for (const y of [-1, 1]) G.bar([[x * w2, 0, y * d], [x * w2, 3.8, y * d]], 0.16, cream, BM.gel, 6);
+    G.block(bRect(w2 + 0.9, -d - 0.9, d + 0.9), bRect(w2 * 0.4, -d * 0.4, d * 0.4), 3.8, 5, p2, BM.gel, pc);
+    G.cap(bRect(w2 + 0.9, -d - 0.9, d + 0.9), 3.8, "#6a6f7a", BM.flat, -1);
+    for (let i = 0; i < 20; i++) G.lamp(-w2 - 0.8 + i * (w2 + 0.8) / 9.5, 3.85, d + 0.95, 0.13, i & 1 ? "#ffd070" : "#80d8ff");
+    const at = (i, t3) => [Math.sin(t3 * 0.41 + i * 2.1) * (w2 - 1.4) * Math.cos(t3 * 0.13 + i), Math.sin(t3 * 0.53 + i * 1.3 + 1) * (d - 1.3)];
+    O.veh.push({ g: FUN_VEH.kart(pc, "#22252b"), n, at: (i, t3, o) => {
+      const a = at(i, t3), b = at(i, t3 + 0.15);
+      return say(o, a[0], 0.2, a[1], Math.atan2(b[0] - a[0], b[1] - a[1]));
+    } });
+    O.seat = [0, 0.5, -0.22];
+  } else if (t2 === "karts" || t2 === "boats" || t2 === "train") {
+    const R5 = q.r - 3, wet = t2 === "boats" && z !== "kart", mono = z === "mono", kart = t2 === "karts", saf = z === "kart", y = mono ? 5 : 0.16, sq = 0.62 + rnd() * 0.2, L = funLoop(R5, R5 * sq, y, kart ? 9 : wet ? 2.4 : saf ? 4 : mono ? 5.5 : 4.2, wet || kart || saf ? 0.13 : 0, S2 % 7), w2 = wet ? 2.5 : kart ? 2.2 : saf ? 2.2 : 1.1, ids = Array.from({ length: L.n + 1 }, (_, i) => i % L.n), sd = (i, o, h = 0) => [L.X[i][0] + L.T[i][2] * o, L.X[i][1] + h, L.X[i][2] - L.T[i][0] * o], up2 = ids.map(() => [0, 1, 0]);
+    for (let i = 0; i < L.n; i++) L.U[i] = [0, 1, 0];
+    const O2 = (s) => ids.map((i) => [L.T[i][2] * s, 0, -L.T[i][0] * s]);
+    if (mono) {
+      for (const s of [-1, 1]) fStrip(G, ids.map((i) => sd(i, s * 0.4, 0)), ids.map((i) => sd(i, s * 0.4, -0.8)), O2(s), cream);
+      fStrip(G, ids.map((i) => sd(i, -0.4)), ids.map((i) => sd(i, 0.4)), up2, "#e2dccb");
+      fStrip(G, ids.map((i) => sd(i, -0.4, -0.8)), ids.map((i) => sd(i, 0.4, -0.8)), up2.map(() => [0, -1, 0]), "#b8b09c");
+      for (let i = 0; i < L.n; i += 9) G.bar([[L.X[i][0], -2, L.X[i][2]], [L.X[i][0], y - 0.8, L.X[i][2]]], [0.3, 0.45], cream, BM.gel, 7);
+      G.block(bRect(5, L.X[0][2] + 0.8, L.X[0][2] + 4), bRect(5, L.X[0][2] + 0.8, L.X[0][2] + 4), -2, y - 0.1, "#d8cfba", BM.flat);
+      const z0 = L.X[0][2] + 2.4;
+      for (const s of [-1, 1]) G.bar([[s * 4.4, y, z0], [s * 4.4, y + 3.4, z0]], 0.14, p2, BM.gel, 6), G.bar([[s * 5.6, -1, z0 + 2.6], [s * 5.2, y - 0.2, z0 - 1]], 0.12, p2, BM.gel, 5);
+      G.block(bRect(5.6, z0 - 2.4, z0 + 2), bRect(3, z0 - 1, z0 + 0.6), y + 3.4, y + 4.4, pc, BM.gel, p2);
+    } else {
+      fStrip(G, ids.map((i) => sd(i, -w2)), ids.map((i) => sd(i, w2)), up2, wet ? "#3b98bf" : kart ? "#4c5058" : saf ? "#b08a5c" : "#a89a80", wet ? BM.glass : BM.flat);
+      for (const s of [-1, 1]) {
+        fStrip(G, ids.map((i) => sd(i, s * w2, wet ? 0.35 : 0.02)), ids.map((i) => sd(i, s * (w2 + 0.45), wet ? 0.35 : 0.02)), up2, kart ? "#f0f0ea" : "#c9bda2", BM.flat);
+        if (wet) fStrip(G, ids.map((i) => sd(i, s * w2, -0.1)), ids.map((i) => sd(i, s * w2, 0.35)), O2(-s), "#b3a68a", BM.flat);
+        fStrip(G, ids.map((i) => sd(i, s * (w2 + 0.45), wet ? 0.35 : 0.02)), ids.map((i) => sd(i, s * (w2 + 0.45), -2.6)), O2(s), "#9a8f78", BM.flat);
+        if (t2 === "train") fStrip(G, ids.map((i) => sd(i, s * 0.6, 0.1)), ids.map((i) => sd(i, s * 0.7, 0.1)), up2, "#c8ccd2", BM.steel);
+      }
+      if (kart) for (let i = 0; i < L.n; i += 4) G.face([sd(i, -0.07, 0.012), sd(i, 0.07, 0.012), sd((i + 1) % L.n, 0.07, 0.012), sd((i + 1) % L.n, -0.07, 0.012)], [0, 1, 0], "#f2d060", BM.flat);
+    }
+    /* the island in the middle, and something on it worth going round to look at */
+    const isl = fShift(fCirc(1, 18).map(([a, b]) => [a * (R5 * 0.66 - w2), b * (R5 * sq * 0.6 - w2)]), 0, 0);
+    if (!mono) G.block(isl, isl.map(([a, b]) => [a * 0.9, b * 0.9]), -1.5, 0.5, "#8a7a58", BM.flat, "#6f9a55", BM.flat);
+    for (let i = 0; i < 9; i++) {
+      const a = rnd() * 6.283, b = 0.35 + rnd() * 0.42;
+      fTree(G, Math.sin(a) * (R5 * 0.6 - w2) * b, Math.cos(a) * (R5 * sq * 0.55 - w2) * b, 3 + rnd() * 3.4, ["#3f8a48", "#5a9a4a", "#2f7a50"][i % 3]);
+    }
+    fRock(G, 0, 0, 2.4, 3.4, "#a08a6c", 0, rnd);
+    const river = z === "river", sub = z === "sub";
+    if (river) onLine(L, fGeo((a) => {
+      /* a whole paddle steamer */
+      const A = bRound(2.1, -5, 5.4, 0.5, 1.8, 3);
+      a.block(A, A, -0.3, 0.8, "#f4f1e8", BM.gel, "#b98a5a", BM.teak);
+      for (const [y1, s] of [[0.8, 0.86], [3, 0.8], [5.2, 0.5]]) {
+        const B2 = bIn(bRound(2, -4, 3.8, 0.3, 0.8, 2), s, s < 0.6 ? 0.5 : 0, s < 0.6 ? 2 : 0);
+        a.walls(B2, B2, y1, y1 + 2, "#ffffff");
+        a.walls(bIn(B2, 1.01), bIn(B2, 1.01), y1 + 0.8, y1 + 1.5, "#2c3a48", BM.glass);
+        const C2 = bIn(B2, 1.16, 0.3, -0.3);
+        a.block(C2, C2, y1 + 2, y1 + 2.2, pc, BM.gel, "#d8d0bc", BM.flat);
+      }
+      for (const s of [-1, 1]) a.bar([[s * 0.8, 5, 2.4], [s * 0.8, 9.4, 2.4], [s * 0.8, 10, 2.4]], [0.2, 0.2, 0.36], "#2a2d33", BM.gel, 8);
+      for (let i = 0; i < 10; i++) {
+        const b = i / 10 * 6.283, c = 1.5;
+        a.face([[-1.6, 0.9, -5.9], [1.6, 0.9, -5.9], [1.6, 0.9 + Math.sin(b) * c, -5.9 + Math.cos(b) * c], [-1.6, 0.9 + Math.sin(b) * c, -5.9 + Math.cos(b) * c]], [0, Math.cos(b), -Math.sin(b)], "#c8382e");
+        a.face([[-1.6, 0.9, -5.9], [1.6, 0.9, -5.9], [1.6, 0.9 + Math.sin(b) * c, -5.9 + Math.cos(b) * c], [-1.6, 0.9 + Math.sin(b) * c, -5.9 + Math.cos(b) * c]], [0, -Math.cos(b), Math.sin(b)], "#a82c24");
+      }
+    }), 1, 1, 0, 6), O.seat = [0, 2.45, 4.6], O.long = 1;
+    else if (sub) onLine(L, fGeo((a) => {
+      a.bar([[0, 0.5, -2.8], [0, 0.55, -1.6], [0, 0.55, 1.6], [0, 0.5, 2.7]], [0.2, 0.9, 0.95, 0.3], "#f2c230", BM.gel, 10);
+      a.block(bRound(0.5, -0.8, 0.6, 0.3, 0.4, 2), bRound(0.4, -0.7, 0.4, 0.3, 0.3, 2), 1.3, 2, "#e0a820");
+      for (const s of [-1, 1]) for (const v of [-1.1, 0, 1.1]) a.face(fCirc(0.24, 8).map(([b, c]) => [s * 0.96, 0.75 + b, v + c]), [s, 0, 0], "#2a5a78", BM.glass);
+      a.bar([[0, 2, 0.1], [0, 2.7, 0.1], [0, 2.7, 0.4]], 0.06, "#8a8f98", BM.steel, 5);
+    }), 4, 1, 0, 5), O.seat = [0, 0.95, -1];
+    else if (t2 === "boats" && !saf) onLine(L, FUN_VEH.boat(pc, p2), 6, 1, 0, 3), O.seat = [0, 0.48, -0.2];
+    else if (saf) onLine(L, FUN_VEH.car("#8a9a5a", "#e8dcb8"), 4, 1, 0, 5), O.seat = [0, 0.82, 0.1];
+    else if (kart) onLine(L, FUN_VEH.kart(pc, "#22252b"), 9, 1, 0, 2), O.seat = [0, 0.75, -0.22];
+    else {
+      const per = 4, T4 = L.dur + 8;
+      onLine(L, FUN_VEH.car(pc, p2), 1, per, 3.8, 8, { lead: 11 });
+      O.veh.push({ g: FUN_VEH.loco(mono ? cream : "#2a6a4a", pc), n: 1, at: (i, t3, m) => (funAt(L, funDist(L, t3, 8) + 15, m), m[9] = 1, m) });
+      void T4;
+      O.seat = [0, 0.82, 0.15];
+    }
+    const e = L.X[0];
+    O.door = [e[0], e[2] + w2 + (mono ? 5 : 1.8), 0];
+    O.sign = [0, mono ? 9.2 : 3.7, e[2] + w2 + 1.1, 7, 0];
+    if (mono) O.sign[2] = e[2] + 4.55;
+    O.path = 1;
+    for (let i = 0; i < L.n; i += 7) G.lamp(sd(i, w2 + 0.3, 0.5)[0], L.X[i][1] + 0.45, sd(i, w2 + 0.3)[2], 0.12, "#ffe0a0");
+    return O;
+  } else if (t2 === "castle") {
+    /* a castle, if castles came with fries: a striped carton keep, golden potato towers, dipping-sauce roofs (beetroot) */
+    const s = k * 0.9, red = "#1f9a94", gold = "#f4c04a", crisp2 = "#e0a23a", sauce = "#c93a78";
+    G.walls(fCirc(q.r - 0.5, 28), fCirc(q.r - 1, 28), -2, 0.2, "#c98a3a");
+    G.cap(fCirc(q.r - 1, 28), 0.2, "#7a4a24", BM.gel);
+    G.block(fCirc(q.r - 3.4, 24), fCirc(q.r - 3.8, 24), -1, 0.7, "#cbbfa4", BM.flat, "#dfd4ba", BM.flat);
+    const body = (w2, d, h, x, y, dz) => {
+      const n = 6;
+      for (let i = 0; i < n; i++) for (const f of [1, -1]) {
+        const a = -w2 + i * 2 * w2 / n, b = a + 2 * w2 / n, fl = 1.1;
+        G.face([[x + a, y, dz + f * d], [x + b, y, dz + f * d], [x + b * fl, y + h, dz + f * d * fl], [x + a * fl, y + h, dz + f * d * fl]], [0, -0.1, f], i & 1 ? "#fdf6e6" : red);
+      }
+      for (const f of [1, -1]) for (let i = 0; i < 4; i++) {
+        const a = -d + i * d / 2, b = a + d / 2, fl = 1.1;
+        G.face([[x + f * w2, y, dz + a], [x + f * w2, y, dz + b], [x + f * w2 * fl, y + h, dz + b * fl], [x + f * w2 * fl, y + h, dz + a * fl]], [f, -0.1, 0], i & 1 ? red : "#fdf6e6");
+      }
+      G.cap([[x - w2 * 1.08, dz - d * 1.08], [x + w2 * 1.08, dz - d * 1.08], [x + w2 * 1.08, dz + d * 1.08], [x - w2 * 1.08, dz + d * 1.08]], y + h * 0.94, "#a8742c", BM.flat);
+    };
+    body(6 * s, 4 * s, 8 * s, 0, 0.6, 0);
+    body(3.4 * s, 2.6 * s, 5 * s, 0, 8 * s, -0.4 * s);
+    /* fries for towers: square, a bit crooked, crisp at the ends, some of them dipped */
+    const fry = (x, zz, y0, y1, w2, dip, lean = 0) => {
+      const P = (g, dx) => [[x - w2 * g + dx, zz - w2 * g], [x + w2 * g + dx, zz - w2 * g], [x + w2 * g + dx, zz + w2 * g], [x - w2 * g + dx, zz + w2 * g]], m = y0 + (y1 - y0) * 0.86;
+      G.walls(P(1, 0), P(1, lean * 0.86), y0, m, gold, BM.gel);
+      G.block(P(1, lean * 0.86), P(0.9, lean), m, y1, dip ? sauce : crisp2);
+      if (dip) {
+        G.block(P(1.45, lean), P(0.06, lean), y1 - 0.1, y1 + w2 * 4.2, sauce);
+        G.bar([[x + lean, y1 + w2 * 4, zz], [x + lean, y1 + w2 * 4 + 1.8, zz]], 0.05, "#e8c050", BM.steel, 4);
+        G.face([[x + lean, y1 + w2 * 4 + 1.7, zz], [x + lean + 1.3, y1 + w2 * 4 + 1.35, zz], [x + lean, y1 + w2 * 4 + 1, zz]], [0, 0, 1], pc, BM.cloth);
+        G.face([[x + lean, y1 + w2 * 4 + 1.7, zz], [x + lean + 1.3, y1 + w2 * 4 + 1.35, zz], [x + lean, y1 + w2 * 4 + 1, zz]], [0, 0, -1], pc, BM.cloth);
+      }
+      for (let y = y0 + 3 * s; y < m - 1.5; y += 3.2 * s) G.face([[x - w2 * 0.35 + lean * 0.5, y, zz + w2 + 0.03], [x + w2 * 0.35 + lean * 0.5, y, zz + w2 + 0.03], [x + w2 * 0.35 + lean * 0.5, y + 0.9, zz + w2 + 0.03], [x + lean * 0.5, y + 1.3, zz + w2 + 0.03], [x - w2 * 0.35 + lean * 0.5, y + 0.9, zz + w2 + 0.03]], [0, 0, 1], "#3a2a4a", BM.glass), G.glow([[x - w2 * 0.35 + lean * 0.5, y, zz + w2 + 0.06], [x + w2 * 0.35 + lean * 0.5, y, zz + w2 + 0.06], [x + w2 * 0.35 + lean * 0.5, y + 0.9, zz + w2 + 0.06], [x - w2 * 0.35 + lean * 0.5, y + 0.9, zz + w2 + 0.06]], "#ffc86a");
+    };
+    for (const [x, zz, a, b, w2, d, l] of [[-7.2, 3.6, 0.5, 13, 1.05, 1, 0], [7.2, 3.6, 0.5, 13, 1.05, 1, 0], [-7, -3.6, 0.5, 15, 1, 1, 0], [7, -3.6, 0.5, 16, 1, 1, 0], [-2.2, -1.4, 9, 21, 0.9, 1, -0.3], [2.3, -1.2, 9, 23.5, 0.85, 1, 0.3], [0, -2.2, 9, 28, 1, 1, 0], [-0.9, 0.8, 9, 17.5, 0.6, 0, -0.6], [1.2, 0.9, 9, 16.6, 0.6, 0, 0.7], [-4.4, -1, 6, 14, 0.7, 0, -0.7], [4.5, -0.6, 6, 15, 0.7, 0, 0.8]]) fry(x * s, zz * s, a * s, b * s, w2 * s, d, l * s);
+    /* the way through */
+    const F3 = 4 * s, ar = [[-1.7, 0.7], [1.7, 0.7], [1.7, 3], [0, 4.6], [-1.7, 3]];
+    G.face(ar.map(([x, y]) => [x * s * 1.25, y * s + 0.3, F3 + 0.24 * s + y * 0.05 * s]), [0, 0, 1], gold);
+    G.face(ar.map(([x, y]) => [x * s, y * s, F3 + 0.3 * s + y * 0.05 * s]), [0, 0, 1], "#2a1a2e", BM.flat);
+    G.block(bRect(1.9 * s, F3, q.r + 1.2), bRect(1.9 * s, F3, q.r + 1.2), 0.1, 0.72, "#b08050", BM.teak);
+    for (let i = 0; i < 44; i++) {
+      const a = i / 44 * 6.283;
+      G.lamp(Math.sin(a) * (q.r - 0.7), 0.5, Math.cos(a) * (q.r - 0.7), 0.16, i & 1 ? "#ffd890" : "#ffa8d0");
+    }
+    O.solid.push([0, 0, 6.6 * s, 4.4 * s, 9 * s]);
+    for (const [x, zz] of [[-7.2, 3.6], [7.2, 3.6], [-7, -3.6], [7, -3.6]]) O.solid.push([x * s, zz * s, 1.1 * s, 1.1 * s, 13 * s]);
+    O.door = [0, q.r + 0.4, 0];
+    O.sign = [0, 6.6 * s, F3 + 0.75 * s, 8 * s, 0];
+    return O;
+  } else if (t2 === "gate") {
+    /* the way in: two ticket towers and a big banner between them */
+    for (const s of [-1, 1]) {
+      fTower(G, s * 6.4, 0, 1.9, -2, 7, cream, q.pc || pc, 3.6, 10);
+      G.walls(fCirc(2, 10, s * 6.4), fCirc(2, 10, s * 6.4), 2.4, 3, q.pc || pc);
+      G.face([[s * 6.4 - 0.8, 1, 1.86], [s * 6.4 + 0.8, 1, 1.86], [s * 6.4 + 0.8, 2.2, 1.86], [s * 6.4 - 0.8, 2.2, 1.86]], [0, 0, 1], "#2a3448", BM.glass);
+      O.solid.push([s * 6.4, 0, 1.9, 1.9, 7]);
+      for (let i = 0; i < 8; i++) G.lamp(s * 6.4 + Math.sin(i / 8 * 6.283) * 2.3, 7.1, Math.cos(i / 8 * 6.283) * 2.3, 0.16, "#ffe0a0");
+    }
+    G.box(9.4, 3, 0.7, q.pc || pc, 0, 7.6, 0);
+    for (let i = 0; i < 14; i++) G.lamp(-4.6 + i * 0.708, 9.25, 0.3, 0.16, i & 1 ? "#fff0b0" : "#ffa0c0");
+    O.sign = [0, 7.6, 0.4, 9, 0];
+    O.back = 1;
+    O.door = [0, 1.5, 0];
+    return O;
+  } else {
+    /* something to look at: a crooked house on a hill, a giant tree, a rock with a view */
+    const tree = /🌳|🌲|🍄/.test(q.e), hill = /⛰/.test(q.e), tw = /🗼/.test(q.e);
+    if (tree) {
+      const h = 11 * k;
+      G.bar([[0, -1, 0], [0.3, h * 0.25, 0.2], [-0.2, h * 0.55, 0], [0, h * 0.75, 0]], [2 * k, 1.2 * k, 0.9 * k, 0.5 * k], "#7a5636", BM.flat, 9);
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * 6.283 + rnd(), b = 2 + rnd() * 1.6;
+        G.bar([[Math.sin(a) * 1.2 * k, -0.8, Math.cos(a) * 1.2 * k], [0, h * 0.18, 0]], [0.5 * k, 0.3 * k], "#6e4c30", BM.flat, 5);
+        const x = Math.sin(a) * b * k * 1.2, y = Math.cos(a) * b * k * 1.2, yy = h * (0.62 + rnd() * 0.25);
+        G.bar([[0, h * 0.5, 0], [x, yy, y]], [0.35 * k, 0.15 * k], "#7a5636", BM.flat, 5);
+        G.block(fCirc(0.8 * k, 8, x, y), fCirc(2.4 * k, 8, x, y, 0.3), yy - 1.2 * k, yy + 0.4 * k, "#4f9a4c", BM.flat);
+        G.block(fCirc(2.4 * k, 8, x, y, 0.3), fCirc(0.7 * k, 8, x, y, 0.5), yy + 0.4 * k, yy + 2 * k, "#5caa55", BM.flat);
+        G.lamp(x, yy - 1.3 * k, y, 0.2, "#ffe08a");
+      }
+      G.block(bRect(1.9 * k, 0.2 * k, 3 * k), bRect(1.9 * k, 0.2 * k, 3 * k), h * 0.4, h * 0.4 + 1.9, "#b98a52", BM.teak);
+      G.block(bRect(2.3 * k, -0.1 * k, 3.4 * k), bRect(0.2 * k, 0.4 * k, 2.8 * k), h * 0.4 + 1.9, h * 0.4 + 3.4, "#c8a050", BM.flat);
+    } else if (hill) fRock(G, 0, 0, q.r - 2, 15 * k, "#9a8f80", 1, rnd);
+    else if (tw) {
+      const h = 24 * k;
+      for (const x of [-1, 1]) for (const y of [-1, 1]) G.bar([[x * 5, -1, y * 5], [x * 2.2, h * 0.35, y * 2.2], [x * 0.6, h, y * 0.6]], [0.4, 0.3, 0.15], "#8a6a4e", BM.gel, 5);
+      for (const [y, w2] of [[h * 0.35, 2.9], [h * 0.68, 1.7]]) G.block(bRect(w2, -w2, w2), bRect(w2, -w2, w2), y, y + 0.8, "#a07c5c");
+      for (let y = 1; y < h; y += 1.6) G.lamp(0.5 + (1 - y / h) * 3, y, 0.5 + (1 - y / h) * 3, 0.2, "#ffd890");
+      G.bar([[0, h, 0], [0, h + 4, 0]], [0.2, 0.03], "#8a6a4e", BM.gel, 5);
+    } else {
+      fPad(G, q.r - 0.5, "#b9c98a", "#c9a86a");
+      const w2 = 3.2 * k, h = 3.4 * k;
+      G.walls(bRect(w2, -w2, w2), bIn(bRect(w2, -w2, w2), 1.14), 0.1, h, cream);
+      G.block(bIn(bRect(w2, -w2, w2), 1.4, 0.8, -0.8), bIn(bRect(w2, -w2, w2), 0.1, -w2 * 0.9 + 0.6, w2 * 0.9 + 0.6), h, h * 2, pc);
+      G.cap(bIn(bRect(w2, -w2, w2), 1.4, 0.8, -0.8), h, "#8a6a5a", BM.flat, -1);
+      G.face([[-0.8, 0.12, w2 + 0.1], [0.8, 0.12, w2 + 0.1], [0.9, 2, w2 + 0.22], [0, 2.7, w2 + 0.26], [-0.9, 2, w2 + 0.22]], [0, 0, 1], p2);
+      for (const s of [-1, 1]) G.face(fCirc(0.6, 8).map(([a, b]) => [s * w2 * 0.62 + a, h * 0.62 + b, w2 + 0.26 * k]), [0, 0, 1], "#2a3448", BM.glass), G.glow(fCirc(0.55, 8).map(([a, b]) => [s * w2 * 0.62 + a, h * 0.62 + b, w2 + 0.32 * k]), "#ffd28a");
+      for (let i = 0; i < 5; i++) fTree(G, (i - 2) * 1.9, -w2 - 2.4, 2.6 + rnd() * 1.5);
+      O.solid.push([0, 0, w2 * 1.1, w2 * 1.1, h * 1.5]);
+    }
+    if (tree || hill || tw) O.solid.push([0, 0, tw ? 5 : tree ? 1.6 * k : (q.r - 2) * 0.72, tw ? 5 : tree ? 1.6 * k : (q.r - 2) * 0.72, 6]);
+  }
+  O.door = O.door || [0, q.r - 0.4, 0];
+  return O;
+}
+/* ---- where everything goes ----
+   Each park's rides are laid out once for the world you're in. The ones we know the spot of start there; the rest spread out from the
+   middle. When the live map arrives, a ride moves onto the nearest real one of its own kind. Then they're eased apart so none overlap */
+var FUN = { P: null, key: "", live: /* @__PURE__ */ new Map(), t: 0, any: /* @__PURE__ */ new Map(), wait: null, in: "", near: null, seen: null, ord: 0 }, _fM = new THREE76.Matrix4(), _fM2 = new THREE76.Matrix4(), _fE = new THREE76.Euler(), _fQ = new THREE76.Quaternion(), _fV = new THREE76.Vector3(), _fS = new THREE76.Vector3(1, 1, 1), _fO = new Array(10).fill(0), _fX = new THREE76.Vector3(), _fY = new THREE76.Vector3(), _fZ = new THREE76.Vector3();
+function funParks(W5) {
+  const [x0, z0] = W5.proj(FUN_PARKS[0].la, FUN_PARKS[0].lo), key2 = x0.toFixed(1) + "," + z0.toFixed(1);
+  if (FUN.P && FUN.key === key2) return FUN.P;
+  FUN.key = key2;
+  FUN.any.clear();
+  return FUN.P = FUN_PARKS.map((p) => {
+    const [x, z] = W5.proj(p.la, p.lo), q = { p, x, z, rides: null, snap: 0 };
+    if (Math.abs(x) < 9e4 && Math.abs(z) < 9e4) funLay(q);
+    return q;
+  });
+}
+function funLay(P) {
+  const p = P.p, sd = nameHash(p.id) >>> 0, co = Math.cos(p.la * Math.PI / 180) * 1.1132, L = p.list.trim().split("\n").map((s) => s.split("|"));
+  P.hx = P.x + (p.hub ? p.hub[1] * co : 0);
+  P.hz = P.z - (p.hub ? p.hub[0] * 1.1054 : 0);
+  let k = 0;
+  P.rides = L.map((f, i) => {
+    const o = { key: p.id + ":" + i, P, i, n: f[0], t: f[1], z: f[3] || "1", e: f[4] || "", cap: f[5] ? f[5].split("/") : [], r: 0, set: !!f[2] };
+    o.r = funR(o.t, o.z);
+    if (f[2]) {
+      const [a, b] = f[2].split(",").map(Number);
+      o.x = P.x + b * co;
+      o.z0 = P.z - a * 1.1054;
+    } else {
+      /* a sunflower: the big ones further out */
+      const a = ++k * 2.39996 + sd % 628 / 100, d = p.R * 0.2 + p.R * 0.66 * Math.sqrt(k / Math.max(1, L.length)) + (o.r > 24 ? p.R * 0.08 : 0);
+      o.x = P.hx + Math.sin(a) * d;
+      o.z0 = P.hz + Math.cos(a) * d;
+    }
+    o.ax = o.x;
+    o.az = o.z0;
+    return o;
+  });
+  P.R = Math.max(p.R, ...P.rides.map((o) => Math.hypot(o.x - P.x, o.z0 - P.z) + o.r)) + 20;
+  funEase(P);
+}
+function funEase(P) {
+  const L = P.rides;
+  for (const o of L) if (!o.up) o.x = o.ax, o.z0 = o.az;
+  for (let it = 0; it < 90; it++) {
+    let mv = 0;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j], need = a.r + b.r + 2.5;
+      let dx = b.x - a.x, dz = b.z0 - a.z0, d = Math.hypot(dx, dz);
+      if (d >= need || a.up && b.up) continue;
+      if (d < 0.01) dx = Math.sin(i * 7 + j), dz = Math.cos(i * 7 + j), d = 1;
+      const m = (need - Math.min(d, need)) * 0.52, ka = a.up ? 0 : b.up ? 1 : b.r / (a.r + b.r), kb = 1 - ka;
+      a.x -= dx / d * m * ka;
+      a.z0 -= dz / d * m * ka;
+      b.x += dx / d * m * kb;
+      b.z0 += dz / d * m * kb;
+      mv += m;
+    }
+    if (mv < 0.05) break;
+  }
+  /* front doors face the middle of the park, the gates face out */
+  for (const o of L) if (!o.up) o.yaw = o.t === "gate" ? Math.atan2(o.x - P.hx, o.z0 - P.hz) : Math.atan2(P.hx - o.x, P.hz - o.z0);
+}
+/* the live map's own list of rides on this tile: [lat, lon, kind] */
+function funList(els, center) {
+  const out = [];
+  for (const el of els) {
+    const k = el.tags && FUN_OSM[el.tags.attraction];
+    if (!k || out.length > 90) continue;
+    const c = center(el);
+    if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) out.push([c[0], c[1], k]);
+  }
+  return out;
+}
+function funTile(W5, t2, ways) {
+  if (!ways.funA || !ways.funA.length) return;
+  const L = ways.funA.map(([la, lo, k]) => [...W5.proj(la, lo), k, la, lo]);
+  for (const P of funParks(W5)) {
+    if (!P.rides) continue;
+    const mine = L.filter((q) => Math.hypot(q[0] - P.x, q[1] - P.z) < P.R + 60);
+    if (!mine.length) continue;
+    let ch = false;
+    for (const q of mine) {
+      q.used = 1;
+      /* only if each is the other's nearest: so it comes out the same whichever order the tiles arrive in */
+      const same = P.rides.filter((o) => o.t !== "gate" && (o.t === q[2] || q[2] === "coaster" && o.t === "water"));
+      let b = null, bd = 1e9;
+      for (const o of same) {
+        const d = Math.hypot((o.ox ?? o.ax) - q[0], (o.oz ?? o.az) - q[1]);
+        if (d < (o.set ? 95 : 600) && d < bd) bd = d, b = o;
+      }
+      if (!b || mine.some((u) => u[2] === q[2] && u !== q && Math.hypot((b.ox ?? b.ax) - u[0], (b.oz ?? b.az) - u[1]) < bd) || b.sd != null && b.sd <= bd) continue;
+      b.ox = b.ox ?? b.ax;
+      b.oz = b.oz ?? b.az;
+      b.sd = bd;
+      b.ax = q[0];
+      b.az = q[1];
+      ch = true;
+    }
+    if (ch) funEase(P);
+  }
+  /* rides in every other park and fairground on the map get one too */
+  for (const q of L) if (!q.used) {
+    const key2 = "o" + q[3].toFixed(4) + "," + q[4].toFixed(4);
+    if (FUN.any.has(key2)) continue;
+    const h = nameHash(key2) >>> 0, z = q[2] === "coaster" ? ["S", "S", "M", "wood"][h % 4] : q[2] === "water" ? "S" : "0.7", N3 = FUN_ANY[q[2]], o = { key: key2, P: null, n: N3[(h >>> 4) % N3.length], t: q[2], z, e: "", cap: [], r: funR(q[2], z), x: q[0], z0: q[1], ax: q[0], az: q[1], yaw: h % 628 / 100 };
+    if ([...FUN.any.values()].some((u) => Math.hypot(u.x - o.x, u.z0 - o.z0) < u.r + o.r)) continue;
+    FUN.any.set(key2, o);
+  }
+}
+/* is this spot taken by a ride? */
+function funHit(W5, x, z, pad3 = 0) {
+  for (const P of funParks(W5)) if (P.rides && Math.abs(x - P.x) < P.R + pad3 && Math.abs(z - P.z) < P.R + pad3) {
+    for (const o of P.rides) if (Math.hypot(x - o.x, z - o.z0) < o.r + pad3) return o;
+  }
+  for (const o of FUN.any.values()) if (Math.hypot(x - o.x, z - o.z0) < o.r * 0.8 + pad3) return o;
+  return null;
+}
+/* a mapped building that a ride stands on, or in: ours goes there instead */
+function funBld(W5, poly) {
+  let gx = 0, gz = 0;
+  for (const [a, b] of poly) gx += a / poly.length, gz += b / poly.length;
+  if (funHit(W5, gx, gz)) return true;
+  for (const P of funParks(W5)) if (P.rides && Math.abs(gx - P.x) < P.R && Math.abs(gz - P.z) < P.R) {
+    for (const o of P.rides) if (Math.hypot(gx - o.x, gz - o.z0) < 160 && (pip3(o.x, o.z0, poly) || poly.some(([a, b]) => Math.hypot(a - o.x, b - o.z0) < o.r * 0.75))) return true;
+  }
+  return false;
+}
+/* the exact spot, once the ground there is loaded: not in the water, not across a street */
+function funSettle(o) {
+  const bad = (x, z) => {
+    let n = 0;
+    for (const [a, b] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
+      const px = x + a * o.r, pz = z + b * o.r;
+      if (world.water.inside(px, pz)) n += a || b ? 1 : 2;
+      for (const s of world.nearbySegs(px, pz)) if (!s.walk && !/^(service|track|pedestrian|footway|path|steps|cycleway)$/.test(s.type || "") && segDist(px, pz, s) < (s.hw || 3) + 1) {
+        n += 1.5;
+        break;
+      }
+    }
+    return n;
+  };
+  let b = bad(o.x, o.z0), bx = o.x, bz = o.z0;
+  if (b < 2) return;
+  for (let k = 1; k < 34 && b >= 1; k++) {
+    const a = k * 2.39996, d = 9 * Math.sqrt(k), x = o.x + Math.sin(a) * d, z = o.z0 + Math.cos(a) * d;
+    if (o.P && o.P.rides.some((u) => u !== o && Math.hypot(u.x - x, u.z0 - z) < u.r + o.r)) continue;
+    const n = bad(x, z);
+    if (n < b - 0.4) b = n, bx = x, bz = z;
+  }
+  o.x = bx;
+  o.z0 = bz;
+}
+var FUN_SIGN_F = "800 {}px 'Trebuchet MS','Arial Rounded MT Bold',Arial,sans-serif";
+function funSign(o, w2) {
+  const c = document.createElement("canvas");
+  c.width = 768;
+  c.height = 192;
+  const x = c.getContext("2d"), h = nameHash(o.key) >>> 0, col3 = o.t === "gate" ? o.P.p.c : FUN_PAL[h % 8], gate = o.t === "gate";
+  x.fillStyle = "#fff4d8";
+  x.beginPath();
+  x.roundRect ? x.roundRect(3, 3, 762, 186, 44) : x.rect(3, 3, 762, 186);
+  x.fill();
+  x.fillStyle = col3;
+  x.beginPath();
+  x.roundRect ? x.roundRect(13, 13, 742, 166, 36) : x.rect(13, 13, 742, 166);
+  x.fill();
+  const nm = gate ? (o.P.p.short || o.P.p.n) : o.n, sub = gate ? o.P.p.tag : (o.e ? [...o.e].join("") : ""), words = nm.split(" ");
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#fff";
+  x.shadowColor = "rgba(0,0,0,.45)";
+  x.shadowBlur = 7;
+  x.shadowOffsetY = 4;
+  let lines = [nm], px = 78;
+  const fit = (s, p) => (x.font = FUN_SIGN_F.replace("{}", p), x.measureText(s).width);
+  if (fit(nm, 66) > 690 && words.length > 1) {
+    let a = "", b = nm;
+    for (let i = 1; i < words.length; i++) if (Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length) < Math.abs(a.length - b.length)) a = words.slice(0, i).join(" "), b = words.slice(i).join(" ");
+    lines = [a, b];
+    px = 62;
+  }
+  while (px > 24 && Math.max(...lines.map((s) => fit(s, px))) > 690) px -= 2;
+  x.font = FUN_SIGN_F.replace("{}", px);
+  const y = gate ? 74 : 92;
+  lines.forEach((s, i) => x.fillText(s, 384, lines.length > 1 ? y + (i ? px * 0.54 : -px * 0.54) : y));
+  if (gate) x.font = FUN_SIGN_F.replace("{}", 27), x.fillText(sub, 384, 152, 690);
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  const m = new THREE76.Mesh(new THREE76.BufferGeometry(), new THREE76.MeshBasicMaterial({ map: t2, alphaTest: 0.5 })), a = w2 / 2, b = w2 / 8;
+  /* readable from both sides */
+  m.geometry.setAttribute("position", new THREE76.Float32BufferAttribute([-a, -b, 0.03, a, -b, 0.03, a, b, 0.03, -a, b, 0.03, a, -b, -0.03, -a, -b, -0.03, -a, b, -0.03, a, b, -0.03], 3));
+  m.geometry.setAttribute("uv", new THREE76.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+  m.geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  m.userData.free = () => (t2.dispose(), m.material.dispose());
+  return m;
+}
+/* one lot of moving things: a single draw however many there are */
+function funInst(V3) {
+  const m = new THREE76.InstancedMesh(V3.g, FUN.mI || (FUN.mI = trackCarMat(fuseMat(true))), V3.n);
+  m.frustumCulled = false;
+  m.castShadow = false;
+  m.userData.V = V3;
+  return m;
+}
+/* what a thing's position list means, as a matrix */
+function funMat(o, M2) {
+  if (o[9]) {
+    _fZ.set(o[3], o[4], o[5]).normalize();
+    _fY.set(o[6], o[7], o[8]);
+    _fX.crossVectors(_fY, _fZ).normalize();
+    _fY.crossVectors(_fZ, _fX);
+    return M2.makeBasis(_fX, _fY, _fZ).setPosition(o[0], o[1], o[2]);
+  }
+  _fE.set(o[4], o[3], o[5], "YXZ");
+  return M2.compose(_fV.set(o[0], o[1], o[2]), _fQ.setFromEuler(_fE), _fS);
+}
+function funRaise(o) {
+  o.up = true;
+  funSettle(o);
+  if (o.P) o.yaw = o.t === "gate" ? Math.atan2(o.x - o.P.hx, o.z0 - o.P.hz) : Math.atan2(o.P.hx - o.x, o.P.hz - o.z0);
+  let y = -1e9, lo = 1e9;
+  for (let i = 0; i < 9; i++) {
+    const a = i / 8 * 6.283, d = i === 8 ? 0 : o.r * 0.8, e = world.elev.at(o.x + Math.sin(a) * d, o.z0 + Math.cos(a) * d);
+    if (Number.isFinite(e)) y = Math.max(y, e), lo = Math.min(lo, e);
+  }
+  if (y < -1e8) y = lo = 0;
+  o.y = lo + Math.min(1.6, (y - lo) * 0.75) + 0.03;
+  if (o.P && o.t === "gate") o.pc = o.P.p.c;
+  const B2 = funBuild(o), g = new THREE76.Group(), L = { o, g, B: B2, veh: [], spin: [], ids: [], decks: [] };
+  const still = new THREE76.Mesh(B2.G.build(), fuseCarMat());
+  still.castShadow = still.receiveShadow = true;
+  g.add(still);
+  L.still = still;
+  const lights = (G5, to, always) => {
+    if (!G5.G[2].length) return null;
+    const m = new THREE76.Mesh(G5.night(), boatNightMat());
+    m.userData.night = !always;
+    m.visible = !!always;
+    to.add(m);
+    return m;
+  };
+  L.night = [lights(B2.G, g)];
+  if (B2.inside) {
+    const m = new THREE76.Mesh(B2.inside.build(), fuseCarMat());
+    lights(B2.inside, m, true);
+    m.visible = false;
+    g.add(m);
+    L.dome = m;
+  }
+  for (const s of B2.spin) {
+    const m = new THREE76.Mesh(s.G.build(), fuseCarMat());
+    m.matrixAutoUpdate = false;
+    m.castShadow = true;
+    L.night.push(lights(s.G, m));
+    m.userData.at = s.at;
+    g.add(m);
+    L.spin.push(m);
+  }
+  for (const v of B2.veh) {
+    const m = funInst(v);
+    g.add(m);
+    L.veh.push(m);
+  }
+  const sg = B2.sign;
+  L.sign = funSign(o, sg[3]);
+  L.sign.position.set(sg[0], sg[1], sg[2]);
+  L.sign.rotation.y = sg[4] || 0;
+  g.add(L.sign);
+  g.position.set(o.x, o.y, o.z0);
+  g.rotation.y = o.yaw;
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  const c = Math.cos(o.yaw), s = Math.sin(o.yaw), at = (a, b) => [o.x + a * c + b * s, o.z0 - a * s + b * c];
+  B2.solid.forEach(([x, z, hw, hd, h, round], i) => {
+    const poly = round ? fCirc(hw, 12, x, z).map((q) => at(q[0], q[1])) : [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]].map((q) => at(q[0], q[1])), id = "fun:" + o.key + ":" + i;
+    world.addExtra({ id, poly, top: o.y + h });
+    L.ids.push(id);
+  });
+  try {
+    world.pruneTreesIn(fCirc(o.r + 1, 14, o.x, o.z0));
+  } catch {
+  }
+  if (/^(carousel|cups|spinner|wheel|tower|chairs|ship|bumper)$/.test(o.t)) {
+    const D = { x: o.x, z: o.z0, c, s, hw: o.r * 0.7, hd: o.r * 0.7, h: 0, base: o.y + 0.13, r: o.r, tile: "fun" };
+    world.decks.push(D);
+    L.decks.push(D);
+  }
+  const d = at(B2.door[0], B2.door[1]);
+  L.door = { x: d[0], z: d[1], yaw: o.yaw + (B2.door[2] || 0) };
+  /* a little queue of people who got here before you */
+  if (o.t !== "gate" && o.t !== "walk") try {
+    const h = nameHash(o.key) >>> 0, Q = [], n = 3 + h % 4, dy = B2.door[2] || 0;
+    for (let i = 0; i < n; i++) {
+      const a = 1.4 + i * 0.95, sd = (i % 2 ? 0.4 : -0.4) + (B2.sheer ? 0 : 2.1), lx = B2.door[0] + Math.sin(dy) * a + Math.cos(dy) * sd, lz = B2.door[1] + Math.cos(dy) * a - Math.sin(dy) * sd, [wx, wz] = at(lx, lz), e = world.elev.at(wx, wz);
+      Q.push({ x: lx, y: (Number.isFinite(e) ? e : o.y) - o.y, z: lz, seated: false });
+    }
+    const [m, P] = crewMesh(Q);
+    g.add(m);
+    L.crew = m;
+    L.people = P;
+  } catch (e) {
+    console.warn("[overpass] queue", e);
+  }
+  L.sd = o.sd;
+  FUN.live.set(o.key, L);
+  return L;
+}
+function funDrop(L) {
+  if (W2.swingP && W2.swingP.fun === L) funEnd(true);
+  if (FUN.wait && FUN.wait.L === L) FUN.wait = null;
+  funInside(L, false);
+  scene.remove(L.g);
+  L.g.traverse((m) => {
+    if (m.isInstancedMesh) m.dispose();
+    if (m.geometry) m.geometry.dispose();
+    m.userData.free && m.userData.free();
+  });
+  for (const id of L.ids) world.removeExtra(id);
+  if (L.decks.length) world.decks = world.decks.filter((d) => !L.decks.includes(d));
+  L.o.up = false;
+  FUN.live.delete(L.o.key);
+}
+/* ---- inside the dark ones: only there while you are ----
+   Black walls, a floor, and eight painted scenes round the track (or one big screen) with whatever the ride's supposed to be about */
+function funScenes(o, n, W4, H4) {
+  const c = document.createElement("canvas");
+  c.width = W4 * 4;
+  c.height = H4 * Math.ceil(n / 4);
+  const x = c.getContext("2d"), h = nameHash(o.key) >>> 0, rnd = mulberry(h), E = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(o.e || "🎪🎟️🤹")].map((s) => s.segment), cap3 = o.cap.length ? o.cap : [];
+  const lines = Array.from({ length: n }, (_, i) => i === 0 ? "WELCOME ABOARD" : i % 2 && cap3.length ? cap3[(i >> 1) % cap3.length] : FUN_LINES[(h + i) % FUN_LINES.length]);
+  /* its own lines, one after another, then the small print */
+  cap3.forEach((s, i) => lines[1 + i * (cap3.length > 3 ? 1 : 2)] = s);
+  lines[n - 1] = "MIND THE GAP. AND THE GIFT SHOP";
+  for (let i = 0; i < n; i++) {
+    x.save();
+    x.translate(i % 4 * W4, Math.floor(i / 4) * H4);
+    x.beginPath();
+    x.rect(0, 0, W4, H4);
+    x.clip();
+    const hue = (h + i * 47) % 360, g = x.createLinearGradient(0, 0, 0, H4);
+    g.addColorStop(0, `hsl(${hue},75%,9%)`);
+    g.addColorStop(0.62, `hsl(${(hue + 40) % 360},80%,34%)`);
+    g.addColorStop(0.63, `hsl(${(hue + 170) % 360},55%,22%)`);
+    g.addColorStop(1, `hsl(${(hue + 170) % 360},60%,10%)`);
+    x.fillStyle = g;
+    x.fillRect(0, 0, W4, H4);
+    for (let k = 0; k < 34; k++) x.fillStyle = `rgba(255,255,${180 + rnd() * 75 | 0},${0.25 + rnd() * 0.6})`, x.fillRect(rnd() * W4, rnd() * H4 * 0.5, 1 + rnd() * 2.4, 1 + rnd() * 2.4);
+    /* hills, or rooftops */
+    x.fillStyle = `hsl(${(hue + 60) % 360},60%,16%)`;
+    x.beginPath();
+    x.moveTo(0, H4 * 0.64);
+    for (let k = 0; k <= 8; k++) x.lineTo(k / 8 * W4, H4 * (0.6 - rnd() * 0.24)), i & 1 && x.lineTo((k + 0.6) / 8 * W4, H4 * (0.6 - rnd() * 0.1));
+    x.lineTo(W4, H4 * 0.64);
+    x.fill();
+    x.textAlign = "center";
+    x.textBaseline = "alphabetic";
+    const big = E[i % E.length], put9 = (s, px, py, sz, r) => {
+      x.save();
+      x.translate(px, py);
+      x.rotate(r);
+      x.font = sz + "px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+      x.shadowColor = `hsl(${hue},100%,70%)`;
+      x.shadowBlur = 24;
+      x.fillText(s, 0, 0);
+      x.restore();
+    };
+    for (let k = 0; k < 3; k++) put9(E[(i + 1 + k) % E.length], W4 * (0.12 + rnd() * 0.22 + (k & 1) * 0.55), H4 * (0.62 + rnd() * 0.1), 44 + rnd() * 34, (rnd() - 0.5) * 0.5);
+    put9(big, W4 * 0.5, H4 * 0.7, H4 * 0.42, (rnd() - 0.5) * 0.2);
+    /* the line, on a banner */
+    x.fillStyle = "rgba(8,6,16,.78)";
+    x.fillRect(0, H4 * 0.76, W4, H4 * 0.24);
+    x.fillStyle = "#ffe9a8";
+    let px = 30;
+    const wrap9 = () => {
+      x.font = "700 " + px + "px 'Trebuchet MS',Arial,sans-serif";
+      const out = [""];
+      for (const w2 of lines[i].split(" ")) x.measureText(out[out.length - 1] + " " + w2).width > W4 - 34 && out[out.length - 1] ? out.push(w2) : out[out.length - 1] += (out[out.length - 1] ? " " : "") + w2;
+      return out;
+    };
+    let T4 = wrap9();
+    while (T4.length > 2 && px > 17) px -= 2, T4 = wrap9();
+    T4.forEach((s, k) => x.fillText(s, W4 / 2, H4 * 0.88 + (k - (T4.length - 1) / 2) * px * 1.12 + px * 0.34, W4 - 20));
+    x.restore();
+  }
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  return t2;
+}
+function funInside(L, on) {
+  if (!on) {
+    if (L.inn) {
+      L.g.remove(L.inn.g);
+      L.inn.g.traverse((m) => {
+        if (m.isInstancedMesh) m.dispose();
+        if (m.geometry) m.geometry.dispose();
+      });
+      L.inn.tex.dispose();
+      for (const m of L.inn.m) m.dispose();
+      L.inn = null;
+    }
+    return;
+  }
+  if (L.inn) return;
+  const o = L.o, B2 = L.B, h = B2.hall, y0 = B2.hallY || 0.25, show2 = o.t === "show", g = new THREE76.Group(), n = 8, tex4 = funScenes(o, n, 512, 320), rows = 2, G = new BoatGeo(), A = bRect(h.w, -h.d, h.d), dkM = "#120e1c", P = [], U3 = [], I = [];
+  G.walls([...A].reverse(), [...A].reverse(), y0, y0 + h.h, dkM, BM.flat);
+  G.cap(A, y0, show2 ? "#4a1f2a" : "#1c1826", BM.flat);
+  G.cap(A, y0 + h.h, "#0a0812", BM.flat, -1);
+  const pic = (pts, i) => {
+    const k = P.length / 3, a = i % 4 / 4, b = 1 - Math.floor(i / 4) / rows, e = 3e-3;
+    for (const p of pts) P.push(...p);
+    U3.push(a + e, b - 1 / rows + e, a + 0.25 - e, b - 1 / rows + e, a + 0.25 - e, b - e, a + e, b - e);
+    I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }, rnd = mulberry(nameHash(o.key) >>> 0);
+  if (show2) {
+    const w2 = Math.min(h.w * 0.86, h.h * 1.45), h2 = w2 * 0.625, z = -h.d + 0.25;
+    pic([[-w2, y0 + 0.9, z], [w2, y0 + 0.9, z], [w2, y0 + 0.9 + h2 * 2 * 0.5 * 1.0, z], [-w2, y0 + 0.9 + h2, z]].map((p, i) => i > 1 ? [p[0], y0 + 0.9 + Math.min(h.h - 1.4, w2 * 1.25), p[2]] : p), 0);
+    /* curtains, a row of footlights, and the seats */
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) G.bar([[s * (w2 + 0.3 + i * 0.35), y0, z + 0.2 + (i & 1) * 0.2], [s * (w2 + 0.3 + i * 0.35), y0 + h.h, z + 0.2 + (i & 1) * 0.2]], 0.24, "#8a1c2a", BM.cloth, 6);
+    for (let i = 0; i < 14; i++) G.lamp(-w2 + i * w2 / 6.5, y0 + 0.5, z + 0.7, 0.1, i & 1 ? "#ffd070" : "#ff80a0");
+    for (let r = 0; r < 3; r++) for (let i = -3; i <= 3; i++) {
+      const x = i * 0.95, zz = 0.4 + r * 1.5, yy = y0 + r * 0.32;
+      if (zz > h.d - 0.8) continue;
+      G.box(0.7, 0.36, 0.6, "#a02a38", x, yy + 0.3, zz, BM.cloth);
+      G.box(0.7, 0.75, 0.14, "#a02a38", x, yy + 0.75, zz + 0.33, BM.cloth);
+    }
+    L.show = { y: y0 + 0.32, z: 1.9 };
+  } else {
+    const L9 = B2.loop.L;
+    /* the scenes stand along the outside of the track, turned a bit to meet you */
+    for (let i = 0; i < n; i++) {
+      const p = funAt(L9, (i + 0.35) / n * L9.len, []), w2 = 2.3, h2 = 2.9, sx = Math.sign(p[0]) || 1, sz = Math.sign(p[2]) || 1, long = Math.abs(p[5]) > Math.abs(p[3]);
+      const wx = long ? sx * (h.w - 0.35) : Math.max(-h.w + w2 + 0.4, Math.min(h.w - w2 - 0.4, p[0])), wz = long ? Math.max(-h.d + w2 + 0.4, Math.min(h.d - w2 - 0.4, p[2])) : sz * (h.d - 0.35);
+      const nx = long ? -sx : -p[3] * 0.35, nz = long ? -p[5] * 0.35 : -sz, l = Math.hypot(nx, nz), rx = nz / l, rz = -nx / l, bx = wx + nx / l * 0.5, bz = wz + nz / l * 0.5;
+      pic([[bx - rx * w2, y0 + 0.5, bz - rz * w2], [bx + rx * w2, y0 + 0.5, bz + rz * w2], [bx + rx * w2, y0 + 0.5 + h2, bz + rz * w2], [bx - rx * w2, y0 + 0.5 + h2, bz - rz * w2]], i);
+      for (const s of [-1, 1]) G.lamp(bx + rx * w2 * s, y0 + 0.4, bz + rz * w2 * s, 0.09, "#ff90d0");
+    }
+    /* the middle's walled off, with more to look at on the way round, so you never see what's coming */
+    const iw = h.w - 5.3, id = h.d - 5;
+    if (id > 0.8 && iw > 3) {
+      const B4 = bRect(iw, -id, id);
+      G.walls(B4, B4, y0, y0 + h.h, "#171226", BM.flat);
+      const pw = Math.min(2.3, iw * 0.44), ih = pw * 1.26, py = y0 + 0.5;
+      for (const f of [1, -1]) for (const e of [-1, 1]) pic([[e * iw * 0.5 - f * pw, py, f * (id + 0.05)], [e * iw * 0.5 + f * pw, py, f * (id + 0.05)], [e * iw * 0.5 + f * pw, py + ih, f * (id + 0.05)], [e * iw * 0.5 - f * pw, py + ih, f * (id + 0.05)]], (f > 0 ? 3 : 7) + (e > 0 ? 1 : 0) & 7);
+    }
+    /* two rails to follow, and glowing odds and ends either side */
+    const RI = Array.from({ length: L9.n + 1 }, (_, i) => i % L9.n), rl = (i, o, y) => [L9.X[i][0] + L9.T[i][2] * o, y, L9.X[i][2] - L9.T[i][0] * o];
+    for (const o of [-0.5, 0.5]) fStrip(G, RI.map((i) => rl(i, o - 0.06, y0 + 0.03)), RI.map((i) => rl(i, o + 0.06, y0 + 0.03)), RI.map(() => [0, 1, 0]), "#7a6aa8");
+    for (let i = 0; i < 34; i++) {
+      const p = funAt(L9, rnd() * L9.len, []), o = (rnd() < 0.5 ? -1 : 1) * (1.35 + rnd() * 0.25), x = p[0] + p[5] * o, z = p[2] - p[3] * o, hh = 0.25 + rnd() * 0.9, c = ["#4affc0", "#ff5ad0", "#6a8aff", "#ffe04a", "#ff7a3a"][rnd() * 5 | 0];
+      G.bar([[x, y0, z], [x + (rnd() - 0.5) * 0.2, y0 + hh, z + (rnd() - 0.5) * 0.2]], [0.07, 0.04], "#2a2238", BM.flat, 5);
+      G.lamp(x, y0 + hh + 0.1, z, 0.09 + rnd() * 0.12, c);
+    }
+    for (let i = 0; i < 70; i++) G.lamp((rnd() * 2 - 1) * h.w * 0.95, y0 + h.h * (0.72 + rnd() * 0.25), (rnd() * 2 - 1) * h.d * 0.95, 0.045, "#cfe0ff");
+    const m = funInst(B2.inVeh);
+    g.add(m);
+    L.innVeh = m;
+  }
+  const pg = new THREE76.BufferGeometry();
+  pg.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  pg.setAttribute("uv", new THREE76.Float32BufferAttribute(U3, 2));
+  pg.setIndex(I);
+  const pm = new THREE76.MeshBasicMaterial({ map: tex4, side: THREE76.DoubleSide, toneMapped: false, fog: false }), hall = new THREE76.Mesh(G.build(), fuseCarMat()), scr = new THREE76.Mesh(pg, pm);
+  g.add(hall, new THREE76.Mesh(G.night(), boatNightMat()), scr);
+  L.g.add(g);
+  L.inn = { g, tex: tex4, m: [pm], scr, n };
+}
+/* ---- on it ---- */
+var FUN_IC = { coaster: "🎢", water: "🌊", dark: "🎟️", show: "🎭", carousel: "🎠", cups: "☕", spinner: "🐘", wheel: "🎡", tower: "🗼", chairs: "🪑", ship: "🏴‍☠️", bumper: "💥", karts: "🏎️", train: "🚂", boats: "🛶", walk: "📸", castle: "🏰", gate: "🎪" };
+function funNearRide() {
+  if (!foot || foot.anim || foot.room || foot.tram || W2.swingP || W2.sitP || W2.showerP || foot.down > 0 || mode !== "world") return null;
+  let b = null, bd = 1e9;
+  for (const L of FUN.live.values()) {
+    if (Math.abs(foot.y - L.o.y) > 7) continue;
+    const d = Math.hypot(L.door.x - foot.x, L.door.z - foot.z), e = Math.hypot(L.o.x - foot.x, L.o.z0 - foot.z) - L.o.r - 1.5, open3 = !L.B.solid.length || !/^(dark|show|castle|coaster|gate)$/.test(L.o.t), k = Math.min(d < 5.5 ? d : 1e9, open3 && e < 0 ? 5 + e * 0.1 : 1e9);
+    if (k < bd) bd = k, b = L;
+  }
+  return b;
+}
+var funIcon = () => {
+  const L = W2.swingP && W2.swingP.fun || FUN.wait && FUN.wait.L || funNearRide();
+  return L ? W2.swingP ? "🧍" : FUN_IC[L.o.t] || "🎢" : "";
+};
+var funNow = () => Date.now() / 1e3 % 1e5;
+/* your seat: friends who get on together don't end up on each other's laps */
+function funSeatNo() {
+  try {
+    return net.active ? Math.max(0, [...net.players.keys(), net.myId].filter((v, i, a) => a.indexOf(v) === i).sort().indexOf(net.myId)) : 0;
+  } catch {
+    return 0;
+  }
+}
+function funBoard() {
+  if (FUN.wait) {
+    FUN.wait = null;
+    hudMsg("OUT OF THE QUEUE", 1200);
+    return true;
+  }
+  const L = funNearRide();
+  if (!L) return false;
+  const o = L.o, B2 = L.B, t2 = funNow(), me = funSeatNo();
+  if (/^(walk|castle|gate)$/.test(o.t)) {
+    const s = o.cap.length ? o.cap[(FUN.ord++) % o.cap.length] : o.t === "gate" && o.P ? o.P.p.tag : FUN_LINES[(FUN.ord++) % FUN_LINES.length];
+    hudMsg(`${FUN_IC[o.t]} ${o.n.toUpperCase()} · ${s.toUpperCase()}`, 3400);
+    if (o.t !== "gate") funStamp(o);
+    if (o.t === "castle") funFireworks(L);
+    return true;
+  }
+  /* on a line: the next one into the station. A tower: when it's down. Anything else, hop straight on */
+  if (B2.loop && B2.loop.per && !B2.inVeh) {
+    const Q = B2.loop;
+    let best = 0, bw = 1e9;
+    for (let i = 0; i < Q.n; i++) {
+      const u = ((t2 + i * Q.T / Q.n) % Q.T + Q.T) % Q.T, w2 = u < Q.wait - 1 ? 0 : Q.T - u + 0.4;
+      if (w2 < bw) bw = w2, best = i;
+    }
+    /* there's only the one and it's miles off: swing yourself aboard where it is */
+    if (bw > 28) return funOn(L, best, me), true;
+    FUN.wait = { L, tr: best, at: t2 + bw, x: foot.x, z: foot.z, me };
+    if (bw > 0) hudMsg(`${FUN_IC[o.t]} ${o.n.toUpperCase()} · NEXT ONE IN ${Math.ceil(bw)}s`, 2200);
+    return true;
+  }
+  if (B2.cyc) {
+    const u = t2 % B2.cyc, w2 = u < B2.board - 1 ? 0 : B2.cyc - u + 0.3;
+    FUN.wait = { L, tr: 0, at: t2 + w2, x: foot.x, z: foot.z, me };
+    if (w2) hudMsg(`${FUN_IC[o.t]} ${o.n.toUpperCase()} · COMING DOWN IN ${Math.ceil(w2)}s`, 2200);
+    return true;
+  }
+  /* whichever seat's nearest you now */
+  let i = 0;
+  if (B2.inVeh) {
+    let bw = 1e9;
+    for (let k = 0; k < B2.inVeh.n; k++) {
+      const u = (t2 * 1.7 + k * B2.loop.L.len / B2.inVeh.n) % B2.loop.L.len;
+      if (u < bw) bw = u, i = k;
+    }
+    i = (i + me) % B2.inVeh.n;
+  } else if (B2.veh.length) {
+    const V3 = B2.veh[B2.ride || 0];
+    let bd = 1e9;
+    for (let k = 0; k < V3.n; k++) {
+      V3.at(k, t2, _fO);
+      _fV.setFromMatrixPosition(funMat(_fO, _fM)).applyMatrix4(L.g.matrixWorld);
+      const d = Math.hypot(_fV.x - foot.x, _fV.z - foot.z) + _fV.y * 0.5;
+      if (d < bd) bd = d, i = k;
+    }
+    i = (i + me) % V3.n;
+  }
+  funOn(L, i, me);
+  return true;
+}
+function funOn(L, i, me) {
+  const o = L.o, B2 = L.B;
+  FUN.wait = null;
+  if (B2.hall) funInside(L, true);
+  W2.swingP = { fun: L, s: { busy: true }, i, me, t: 0, t0: funNow(), amp: 0, ph: 0, th: 0, y0: foot.y, ly: 0, lp: 0, first: true, fov: camera.fov, near: camera.near };
+  footCam.pitch = 0.1;
+  hudMsg(`${FUN_IC[o.t]} ${o.n.toUpperCase()} · DRAG TO LOOK ROUND · TAP TO GET OFF`, 2600);
+  try {
+    Audio2.chime(3);
+  } catch {
+  }
+}
+function funEnd(quiet) {
+  const P = W2.swingP;
+  if (!P || !P.fun) return false;
+  const L = P.fun, o = L.o, D = L.door;
+  W2.swingP = null;
+  funInside(L, false);
+  if (!vr.presenting) {
+    camera.fov = P.fov;
+    camera.near = P.near;
+    camera.updateProjectionMatrix();
+    if (myWalker) myWalker.d.g.visible = true;
+  }
+  if (foot) {
+    foot.x = D.x + Math.sin(D.yaw) * 1.2;
+    foot.z = D.z + Math.cos(D.yaw) * 1.2;
+    try {
+      foot.y = world.groundY(foot.x, foot.z, o.y + 1) ?? P.y0;
+    } catch {
+      foot.y = P.y0;
+    }
+    foot.yaw = foot.body = footCam.yaw = D.yaw;
+    footCam.pitch = 0.2;
+    foot.sp = foot.crouch = foot.jy = 0;
+    foot.dir = null;
+    W2.snapCam = true;
+    if (footCam.last) footCam.last.set(1e9, 0, 0);
+  }
+  if (!quiet && P.t > 12) funStamp(o);
+  return true;
+}
+/* every frame you're on: where the seat is, and you in it */
+var _fR = { p: new THREE76.Vector3(), q: new THREE76.Quaternion(), f: new THREE76.Vector3(), u: new THREE76.Vector3(), m: new THREE76.Matrix4() };
+function funSeat(P, t2) {
+  const L = P.fun, B2 = L.B, S3 = B2.seat;
+  if (L.o.t === "show") {
+    /* the seats tip about to match the picture */
+    const k = Math.min(1, P.t / 3), a = Math.sin(t2 * 0.9) * 0.05 * k + Math.sin(t2 * 2.3) * 0.02 * k, b = Math.sin(t2 * 1.3 + 1) * 0.045 * k;
+    _fE.set(a, Math.PI, b, "YXZ");
+    _fR.m.compose(_fV.set((P.me % 7 - 3) * 0.95 + 0, L.show.y + 0.5 + 0.06 * Math.sin(t2 * 3.1) * k, L.show.z), _fQ.setFromEuler(_fE), _fS);
+  } else {
+    const V3 = B2.inVeh || B2.veh[B2.ride || 0], i = B2.loop && B2.loop.per && !B2.inVeh ? P.i * B2.loop.per + Math.min(B2.loop.per - 1, Math.floor(P.me / 2)) : P.i;
+    V3.at(L.o.t === "train" ? P.i * 4 + 1 : i, t2, _fO);
+    funMat(_fO, _fR.m);
+    const two = /^(coaster|water|dark|karts)$/.test(L.o.t) || L.o.t === "boats";
+    let sx = S3[0] + (two ? (P.me % 2 ? 0.34 : -0.34) * (L.o.t === "karts" ? 0 : 1) : 0), sz = S3[2];
+    if (L.o.t === "tower") {
+      const a = (P.me * 0.5236 + 0) % 6.283, r = S3[2];
+      _fM2.makeRotationY(a);
+      _fR.m.multiply(_fM2);
+      sx = 0;
+      sz = r;
+    }
+    if (L.o.t === "coaster") sz = 0.12;
+    _fM2.makeTranslation(sx, S3[1], sz);
+    _fR.m.multiply(_fM2);
+  }
+  _fR.m.premultiply(L.g.matrixWorld);
+  _fR.p.setFromMatrixPosition(_fR.m);
+  _fR.q.setFromRotationMatrix(_fR.m);
+  _fR.f.set(0, 0, 1).applyQuaternion(_fR.q);
+  _fR.u.set(0, 1, 0).applyQuaternion(_fR.q);
+}
+function funRide(dt) {
+  const P = W2.swingP, L = P.fun, B2 = L.B, t2 = funNow();
+  P.t += dt;
+  funSeat(P, t2);
+  const { p, f } = _fR, flat3 = Math.hypot(f.x, f.z);
+  /* upside down, "forwards" on the ground swaps round: hold the last good heading through the top of a loop */
+  const yaw = flat3 > 0.25 && _fR.u.y > -0.1 ? Math.atan2(f.x, f.z) : P.yaw ?? Math.atan2(f.x, f.z);
+  P.yaw = yaw;
+  P.sx = p.x;
+  P.sy = p.y;
+  P.sz = p.z;
+  foot.x = p.x;
+  foot.z = p.z;
+  foot.y = vr.presenting ? p.y + 0.8 - FOOT_EYE : p.y - 0.5;
+  foot.yaw = foot.body = yaw;
+  foot.dir = null;
+  foot.sp = foot.crouch = foot.jy = 0;
+  foot.swim = false;
+  const v = P.lx != null ? Math.hypot(p.x - P.lx, p.y - P.ly9, p.z - P.lz) / Math.max(1e-3, dt) : 0;
+  P.lx = p.x;
+  P.ly9 = p.y;
+  P.lz = p.z;
+  P.v = (P.v || 0) + (Math.min(40, v) - (P.v || 0)) * Math.min(1, dt * 5);
+  if (L.o.t === "coaster" && P.v > 9) camShake = Math.max(camShake, 0.012 + P.v * 5e-4);
+  /* the big splash */
+  if (B2.splash) {
+    const Q = B2.loop, d = funDist(Q.L, t2 + P.i * Q.T / Q.n, Q.wait);
+    if (P.sd != null && P.sd < B2.splash && d >= B2.splash) {
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * 6.283, s = 3 + Math.random() * 5;
+        tyres && tyres.puff(p.x, p.y, p.z, Math.sin(a) * s, 5 + Math.random() * 6, Math.cos(a) * s, "#e8f6ff", 0.75, 0.5, 2.6, 1.3, Math.random() * 0.12);
+      }
+      try {
+        Audio2.splash && Audio2.splash(true, 1);
+      } catch {
+      }
+      camShake = Math.max(camShake, 0.3);
+    }
+    P.sd = d;
+  }
+  /* new things to read, and the end of the line */
+  if (L.inn && L.o.t === "show") {
+    const k = Math.floor(P.t / 5.2) % L.inn.n;
+    if (k !== P.k) {
+      P.k = k;
+      const at = L.inn.scr.geometry.attributes.uv, a = k % 4 / 4, b = 1 - Math.floor(k / 4) / 2, e = 3e-3;
+      [[a + e, b - 0.5 + e], [a + 0.25 - e, b - 0.5 + e], [a + 0.25 - e, b - e], [a + e, b - e]].forEach(([u, w2], i) => at.setXY(i, u, w2));
+      at.needsUpdate = true;
+    }
+  }
+  if (!P.gag && L.o.cap.length && !B2.hall && P.t > 7) P.gag = 1, hudMsg(L.o.cap[(FUN.ord++) % L.o.cap.length].toUpperCase(), 3200);
+  let end = 60;
+  if (L.o.t === "show") end = 5.2 * L.inn.n;
+  else if (B2.inVeh) end = B2.loop.T;
+  else if (B2.loop) end = B2.loop.L.dur + 1.5;
+  else if (B2.cyc) end = B2.cyc * 1 - 1;
+  else if (B2.long) end = 75;
+  if (P.t > end) {
+    const n = L.o.n;
+    funEnd();
+    hudMsg(`${n.toUpperCase()} · THANKS FOR RIDING. MIND YOUR HEAD, IT'S STILL SPINNING`, 2600);
+  }
+}
+/* your body: sat down, tipped over with the seat */
+function funBody(d, P) {
+  const st = d.standH || 1.64, hip = st * 0.47;
+  d.g.quaternion.copy(_fR.q);
+  d.g.position.copy(_fR.p).addScaledVector(_fR.u, hip + 0.06).addScaledVector(_fR.f, -0.06);
+  try {
+    if (P.fun.o.t === "coaster" && P.v > 10 || P.fun.o.t === "tower" || P.fun.o.t === "ship") {
+      /* hands up! */
+      _wa2[0].set(-0.34, 0.42, 0.1);
+      _wa2[1].set(0.34, 0.42, 0.1);
+      d.setArms(_wa2);
+    } else {
+      _wa2[0].set(-0.17, -0.38, 0.34);
+      _wa2[1].set(0.17, -0.38, 0.34);
+      d.setArms(_wa2);
+    }
+    d.leg(0, 1.45, 1.35);
+    d.leg(1, 1.45, 1.35);
+  } catch {
+  }
+}
+/* riding along: you can look round, and the world tips with you. First person on the dark ones (there's nowhere else to stand) */
+function funCam(dt) {
+  const P = W2.swingP, L = P.fun, dark = !!L.B.hall || !!L.B.inside, fp = dark || S.footFP, look = (k) => (k + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+  /* the drag turns the usual camera: take what's been added and keep it as "how far you've turned your head" */
+  if (P.first) P.first = false, P.ly = 0, P.lp = 0;
+  else {
+    P.ly = look(P.ly + look(footCam.yaw - P.cy));
+    P.lp = Math.max(-1.1, Math.min(1.1, P.lp + (footCam.pitch - P.cp)));
+  }
+  footCam.yaw = P.yaw + P.ly;
+  footCam.pitch = 0.1;
+  P.cy = footCam.yaw;
+  P.cp = 0.1;
+  const { p, q, u, f } = _fR;
+  _fE.set(P.lp, P.ly, 0, "YXZ");
+  _fQ.setFromEuler(_fE).premultiply(q);
+  const e = _fZ.set(0, 0, 1).applyQuaternion(_fQ), up2 = _fY.set(0, 1, 0).applyQuaternion(_fQ);
+  if (fp) camera.position.copy(p).addScaledVector(u, 0.86).addScaledVector(f, 0.1);
+  else {
+    const d = /^(wheel|tower|train|boats)$/.test(L.o.t) ? 6.4 : L.o.t === "carousel" || L.o.t === "bumper" || L.o.t === "karts" ? 3.8 : 4.8;
+    camera.position.copy(p).addScaledVector(u, 1.7).addScaledVector(e, -d);
+    const gy = world.heightAt(camera.position.x, camera.position.z);
+    if (Number.isFinite(gy) && camera.position.y < gy + 0.4) camera.position.y = gy + 0.4;
+  }
+  if (camShake > 0.004) camera.position.x += (Math.random() - 0.5) * camShake * 0.12, camera.position.y += (Math.random() - 0.5) * camShake * 0.12;
+  camera.up.copy(up2);
+  _fV.copy(fp ? camera.position : p).addScaledVector(fp ? e : u, fp ? 5 : 0.9);
+  if (!fp) _fV.addScaledVector(e, 2);
+  camera.lookAt(_fV);
+  camera.up.set(0, 1, 0);
+  const fov = (fp ? 74 : 64) + Math.min(14, (P.v || 0) * 0.45), near = fp ? 0.05 : 0.1;
+  if (Math.abs(camera.fov - fov) > 0.05 || camera.near !== near) {
+    camera.fov += (fov - camera.fov) * Math.min(1, dt * 4 + 0.02);
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
+  if (myWalker && !vr.presenting) myWalker.d.g.visible = !fp;
+  return true;
+}
+/* ---- the passport: a stamp for every ride, and something nice for finishing a park ---- */
+function funSeen() {
+  if (FUN.seen) return FUN.seen;
+  try {
+    FUN.seen = new Set(JSON.parse(localStorage.getItem("osm.fun") || "[]").filter((s) => typeof s === "string"));
+  } catch {
+    FUN.seen = /* @__PURE__ */ new Set();
+  }
+  return FUN.seen;
+}
+function funStamp(o) {
+  const S3 = funSeen();
+  if (!o.P || S3.has(o.key)) return;
+  S3.add(o.key);
+  try {
+    localStorage.setItem("osm.fun", JSON.stringify([...S3]));
+  } catch {
+  }
+  const all = o.P.rides.filter((q) => q.t !== "gate"), n = all.filter((q) => S3.has(q.key)).length, done = n === all.length, cash = done ? 500 * all.length : 50;
+  W2.score += cash;
+  setTimeout(() => {
+    toast(done ? `🏆 You've done EVERYTHING at ${o.P.p.n}! +$${cash.toLocaleString()}` : `🎟️ Stamp ${n} of ${all.length} · ${o.P.p.short || o.P.p.n} · +$${cash}`, done ? 6e3 : 3e3);
+    try {
+      Audio2.chime(done ? 8 : 5);
+    } catch {
+    }
+  }, 1200);
+}
+function funFireworks(L) {
+  if (!tyres) return;
+  const o = L.o, C2 = ["#ff5a7a", "#ffd24a", "#6ad0ff", "#a0ff7a", "#d08aff"];
+  for (let b = 0; b < 5; b++) {
+    const x = o.x + (Math.random() - 0.5) * 34, z = o.z0 + (Math.random() - 0.5) * 34, y = o.y + 36 + Math.random() * 16, c = C2[b % 5];
+    for (let i = 0; i < 24; i++) {
+      const a = Math.random() * 6.283, e = Math.acos(2 * Math.random() - 1), s = 11 + Math.random() * 3;
+      tyres.puff(x, y, z, Math.sin(e) * Math.cos(a) * s, Math.cos(e) * s, Math.sin(e) * Math.sin(a) * s, c, 0.95, 0.9, 0.35, 1.7, b * 0.75);
+    }
+    setTimeout(() => {
+      try {
+        Audio2.thud(0.7);
+      } catch {
+      }
+    }, b * 750);
+  }
+}
+/* ---- every frame ---- */
+function funStep(dt) {
+  const on = mode === "world" && !W2.spawning && !world.mw, me = foot || player;
+  if (!on || FUN.gen !== world.gen) {
+    if (FUN.live.size) for (const L of [...FUN.live.values()]) funDrop(L);
+    if (!on) return;
+    FUN.gen = world.gen;
+    FUN.P = null;
+  }
+  const t2 = funNow(), dark = (W2.nightK || 0) > 0.3;
+  if ((FUN.t -= dt) <= 0) {
+    FUN.t = 0.35;
+    const far = vr.presenting ? 260 : touchDevice ? 330 : 460, want = [], look = (o) => {
+      const d = Math.hypot(o.x - me.x, o.z0 - me.z) - o.r;
+      if (d < far && !FUN.live.has(o.key)) want.push([d, o]);
+    };
+    let inn = null;
+    for (const P of funParks(world)) {
+      if (!P.rides || Math.abs(P.x - me.x) > P.R + far || Math.abs(P.z - me.z) > P.R + far) continue;
+      if (Math.hypot(P.x - me.x, P.z - me.z) < P.R) inn = P;
+      P.rides.forEach(look);
+    }
+    for (const o of FUN.any.values()) look(o);
+    for (const L of [...FUN.live.values()]) if (Math.hypot(L.o.x - me.x, L.o.z0 - me.z) - L.o.r > far + 70) funDrop(L);
+    else if (L.sd !== L.o.sd && L.o.P && !(W2.swingP && W2.swingP.fun === L) && Math.hypot(L.o.x - me.x, L.o.z0 - me.z) > L.o.r + 60) {
+      /* the map turned out to know better where this one is */
+      funDrop(L);
+      funEase(L.o.P);
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    /* one at a time, nearest first, and only on ground that's finished loading */
+    for (const [, o] of want) {
+      const r = o.r + 45;
+      if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => tileReadyAt(o.x + a, o.z0 + b))) continue;
+      try {
+        funRaise(o);
+      } catch (e) {
+        console.warn("[overpass] ride", o.n, e);
+        FUN.live.set(o.key, { o, g: new THREE76.Group(), B: { solid: [], veh: [], sign: [] }, veh: [], spin: [], ids: [], decks: [], night: [], door: { x: 1e9, z: 1e9, yaw: 0 } });
+      }
+      break;
+    }
+    const k = inn ? inn.p.id : "";
+    if (k !== FUN.in) {
+      if (inn) toast(`🎢 Welcome to ${inn.p.n}! ${inn.p.tag}`, 4200);
+      FUN.in = k;
+    }
+    const nr = funNearRide(), nk = nr ? nr.o.key : "";
+    if (nk !== FUN.near && !W2.swingP) {
+      if (nr && !FUN.wait) hudMsg(`${FUN_IC[nr.o.t]} ${nr.o.n.toUpperCase()}`, 2200);
+      FUN.near = nk;
+    }
+  }
+  if (FUN.wait) {
+    const w2 = FUN.wait;
+    if (!foot || Math.hypot(foot.x - w2.x, foot.z - w2.z) > 9 || foot.down > 0) FUN.wait = null;
+    else if (t2 >= w2.at || w2.at - t2 > 400) funOn(w2.L, w2.tr, w2.me);
+    else if (Math.ceil(w2.at - t2) !== w2.s) w2.s = Math.ceil(w2.at - t2), w2.s <= 5 && hudMsg(`${FUN_IC[w2.L.o.t]} BOARDING IN ${w2.s}`, 900);
+  }
+  FUN.f = (FUN.f || 0) + 1;
+  let i9 = 0;
+  for (const L of FUN.live.values()) {
+    i9++;
+    const d = Math.hypot(L.o.x - me.x, L.o.z0 - me.z) - L.o.r, mine = W2.swingP && W2.swingP.fun === L, det = mine || d < 190;
+    if (L.inn && !mine) funInside(L, false);
+    if (L.still && L.B.hall) L.still.visible = !L.inn;
+    if (L.sign) L.sign.visible = d < 150 && !L.inn;
+    if (L.dome) L.dome.visible = !!mine;
+    if (L.crew) L.crew.visible = d < 60;
+    if (L.still) L.still.castShadow = d < 70;
+    for (const m of L.night) if (m) m.visible = dark && d < 420;
+    for (const m of L.veh) m.visible = det && (!L.dome || !!mine);
+    /* the ones across the park move at a third of the rate */
+    if (!mine && (d > 190 && L.done || d > 55 && (FUN.f + i9) % 3)) continue;
+    L.done = 1;
+    for (const m of L.spin) {
+      funMat(m.userData.at(t2, _fO), m.matrix);
+      m.matrixWorldNeedsUpdate = true;
+    }
+    for (const m of [...L.veh, ...mine && L.innVeh && L.inn ? [L.innVeh] : []]) {
+      if (!m.visible && m !== L.innVeh) continue;
+      const V3 = m.userData.V;
+      for (let i = 0; i < V3.n; i++) m.setMatrixAt(i, funMat(V3.at(i, t2, _fO), _fM));
+      m.instanceMatrix.needsUpdate = true;
+    }
+    if (L.people && d < 45 && (FUN.f + i9) % 20 === 0) for (const P of L.people) setPose(P, (t2 * 0.7 + P.ph | 0) % 5 ? 0 : 1 + (t2 + P.ph | 0) % 2);
+    if (L.B.smoke && d < 160 && Math.random() < dt * 2.5 && tyres) {
+      const [a, b, c] = L.B.smoke;
+      tyres.puff(L.o.x + a, L.o.y + b, L.o.z0 + c, 0.8, 2.6, 0.3, "#8a8078", 0.5, 2, 7, 3.6);
+    }
+  }
 }
 /* ---------- zoos (OpenStreetMap tourism=zoo), on their real grounds with their real names. The gate stands where a path really goes
    in; enclosures line the paths inside, clear of roads, water and buildings. Where the map says which animal lives where, that's
@@ -135756,6 +138354,14 @@ function phoneStep(dt) {
   }
   TREE_T.value = performance.now() / 1e3 % 3600;
   try {
+    funStep(dt);
+  } catch (e) {
+    if (!W2.funErr) {
+      W2.funErr = 1;
+      console.warn("[overpass] amusement parks", e);
+    }
+  }
+  try {
     zooStep(dt);
   } catch (e) {
     if (!W2.zooErr) {
@@ -140522,6 +143128,7 @@ function swingStart() {
 function swingEnd() {
   const P = W2.swingP;
   if (!P) return false;
+  if (P.fun) return funEnd();
   W2.swingP = null;
   P.s.busy = false;
   P.s.v = P.amp * 2.2 * Math.cos(P.ph);
@@ -140538,6 +143145,7 @@ function swingEnd() {
   return true;
 }
 function swingRide(dt, mx, my) {
+  if (W2.swingP.fun) return funRide(dt);
   const P = W2.swingP, S2 = P.s;
   P.t += dt;
   /* the real pendulum rate for that chain length; pumping (forward) builds it up, back slows it */
