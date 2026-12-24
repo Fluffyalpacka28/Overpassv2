@@ -2387,6 +2387,8 @@ function addWheels(g, list, model2 = "coupe", r = 0.42, w2 = 0.34) {
   return wheels;
 }
 function finish2(model2, body, paint2, P, wl) {
+  /* the dealers' cars come finished */
+  if (catList() && catList.by[model2]) return;
   const main = body.children[0];
   if (!main) return;
   main.updateMatrixWorld(true);
@@ -2423,6 +2425,917 @@ function finish2(model2, body, paint2, P, wl) {
   }
   const ex = EXHAUST[model2];
   if (ex) ex.forEach((x) => exhaustTip(body, P, x, y0 + 0.13, zr));
+}
+/* ---------- the two dealers' stock. Every maker and model here is made up. One line per car: id, name, what it is, price, body style,
+   [top speed, pull, grip, mpg, driven wheels, engine sound], options, the sales pitch, and which shelf it's on. An id with "van", "pickup" or
+   "trail" in it is a tall one, which the handling leans on ---------- */
+function catList() {
+  if (catList.L) return catList.L;
+  const L = [], C = (id, name, kind, price, st, s, o, blurb, cat2) => L.push({ id, name, kind, price, st, s, ...o, blurb, cat: cat2, shop: id[0] === "i" ? "infinite" : "shiti" });
+  const SLV = "#cfd4dc", BLK = "#1b1e25", GLD = "#c9a24a", BRZ = "#8a6a3c", STL = "#8f949a", CHR = "#e6e9ee";
+  /* ===== INFINITE AUTOWORKS: 45 ===== */
+  let k = "Hypercars";
+  C("ia_halcyon", "Halcyon Nine", "Quad-motor hypercar", 98e3, "super", [1.18, 1.22, 1.14, 118, "awd", "race"], { h: "bar", gr: "wide", t: "bar", sp: "lip", rim: [10, BLK], x: "split diff glassroof nobadge flush skirt", g: { nose: 0.46, hood: 0.6, roof: 1.22, zf: 2.3, tail: 0.94, tum: 0.36 }, e: 1 }, "Silent. Until you scream.", k);
+  C("ia_claw", "Obsidian Claw", "V12 hypercar", 112e3, "super", [1.19, 1.17, 1.15, 11, "awd", "race"], { h: "tri", gr: "mouth", t: "slim", sp: "wing", ex: [-0.14, 0.14], rim: [10, GLD], x: "split diff intake enginecover hoodvent skirt nobadge", g: { nose: 0.44, hood: 0.62, w: 1.02, roof: 1.2 } }, "Twelve cylinders, zero cupholders.", k);
+  C("ia_rift", "Kessler Rift", "Mid-engine supercar", 74e3, "super", [1.15, 1.15, 1.13, 14, "rwd", "race"], { h: "slim", gr: "mouth", t: "rd2", sp: "lip", ex: [-0.1, 0.1], rim: [5, SLV], x: "intake enginecover split winline", g: { roof: 1.28 } }, "Splits the road in half. Figuratively.", k);
+  C("ia_umbra", "Umbra Blackout", "Stealth wedge", 125e3, "super", [1.2, 1.16, 1.12, 10, "awd", "race"], { h: "slim", gr: "wide", t: "bar", sp: "duck", rim: [6, BLK], x: "split diff blackroof louvre skirt nobadge flush", g: { nose: 0.42, hood: 0.56, belt: 0.86, wt: 0.05, roof: 1.18, sq: 0, hip: 0, zf: 2.35 } }, "Your ex won't see it coming either.", k);
+  C("ia_burrasca", "Burrasca Nove", "Italian-ish supercar", 82e3, "super", [1.16, 1.15, 1.13, 13, "rwd", "race"], { h: "pop", gr: "slot", t: "rd2", sp: "wing", ex: [-0.34, -0.2, 0.2, 0.34], rim: [5, GLD], x: "intake louvre side sc:#101218", g: { nose: 0.5, roof: 1.26, w: 1 } }, "Pop-up headlights are back, baby.", k);
+  C("ia_splinter", "Fenwick Splinter", "Road-legal track car", 68e3, "open", [1.1, 1.2, 1.2, 19, "rwd", "race"], { h: "rd", gr: "mouth", t: "rd", sp: "big", ex: ["side"], rim: [8, BLK], x: "split diff hoops twin nodoors nomirror nobadge hoodvent", g: { belt: 0.82, nose: 0.5, hood: 0.66, tail: 0.8, roof: 1.16, w: 0.94, r: 0.4 } }, "Doors were heavy, so we left them off.", k);
+  C("ia_orrery", "Orrery One", "Concept hypercar", 15e4, "super", [1.2, 1.2, 1.16, 104, "awd", "race"], { h: "bar", gr: "blank", t: "bar", rim: [0, SLV], x: "fin glassroof split diff nomirror flush", g: { nose: 0.5, hood: 0.7, cw: 1.5, wt: 0.3, rb: -0.9, rg: -2, roof: 1.24, hip: 0.05, nf: 0.3 }, e: 1 }, "Escaped from a motor show. Please don't ask.", k);
+  C("ia_basilisk", "Basilisk 800", "Twin-turbo supercar", 77e3, "super", [1.16, 1.18, 1.1, 12, "rwd", "race"], { h: "tri", gr: "wide", t: "tri3", sp: "duck", ex: [0], rim: [5, BLK], x: "vent intake hoodvent stripe sc:#0f1013 skirt", g: { w: 1, hip: 0.05 } }, "One look and other cars stall.", k);
+  C("ia_nightjar", "Nightjar Longtail", "Le-something racer", 105e3, "super", [1.2, 1.12, 1.17, 12, "rwd", "race"], { h: "stack", gr: "wide", t: "slim", sp: "big", ex: [-0.12, 0.12], rim: [10, SLV], x: "fin split diff side sc:#ff9f1a nobadge", g: { zr: -2.7, tail: 0.78, rg: -1.9, rb: -0.6, roof: 1.2 } }, "24 hours of fuel bills.", k);
+  C("ia_ampere", "Ampersand &", "Electric supercar", 88e3, "super", [1.14, 1.22, 1.12, 122, "awd", "race"], { h: "slim", gr: "blank", t: "bar", sp: "lip", rim: [6, SLV], x: "blackroof split flush skirt", g: { nose: 0.52, roof: 1.27 }, e: 1 }, "And another one. And another one.", k);
+  k = "GTs and coupes";
+  C("ia_solenne", "Solenne Aria", "Grand tourer", 42e3, "gt", [1.11, 1.08, 1.08, 20, "rwd", "race"], { h: "slim", gr: "oval", t: "slim", ex: [-0.5, 0.5], rim: [10, SLV], x: "vent winline", g: {} }, "Sings in the tunnels. Cries at the pump.", k);
+  C("ia_marlowe", "Marlowe Grand", "Luxury coupe", 48e3, "gt", [1.08, 1.05, 1.05, 18, "awd", "big"], { h: "rd2", gr: "big", t: "sq", ex: [-0.5, 0.5], rim: [5, CHR], x: "chrome", g: { roof: 1.58, belt: 1.02, hood: 0.94, nose: 0.8, w: 1, zr: -2.35, cap: 3 } }, "Smells of leather and other people's money.", k);
+  C("ia_aldous", "Aldous Fastback", "Brave new fastback", 34e3, "gt", [1.07, 1.06, 1.07, 24, "rwd", "normal"], { h: "rd", gr: "mouth", t: "bar", sp: "duck", ex: [-0.45, 0.45], rim: [5, BLK], x: "louvre blackroof", g: { rg: -2.1, zf: 2.3 } }, "Fast. Also back.", k);
+  C("ia_kestrel", "Kestrel Six", "Rear-engine coupe", 46e3, "coupe", [1.1, 1.12, 1.14, 23, "rwd", "race"], { h: "rd", gr: "slot", t: "bar", sp: "duck", ex: [-0.38, 0.38], rim: [5, SLV], x: "winline", g: { nose: 0.66, hood: 0.84, belt: 0.96, roof: 1.5, wt: 0.2, rb: -0.7, rg: -1.95, tail: 0.86, hip: 0.07, zf: 2.1, zr: -2.1, nf: 0.24, nr: 0.24 } }, "The engine's in the wrong place on purpose.", k);
+  C("ia_brandt", "Brandt 4.0", "Executive coupe", 31e3, "coupe", [1.06, 1.07, 1.07, 23, "rwd", "normal"], { h: "slim", gr: "mouth", t: "slim", sp: "lip", ex: [-0.5, -0.36, 0.36, 0.5], rim: [10, BLK], x: "blackroof skirt split", g: { cap: 3, zf: 2.35 } }, "Never signals. Comes that way.", k);
+  C("ia_cinder", "Cinder Twin-Turbo", "Tuner coupe", 29e3, "coupe", [1.08, 1.12, 1.08, 19, "awd", "race"], { h: "rd2", gr: "mouth", t: "rd2", sp: "big", ex: [0.45], rim: [6, "#c9892e"], x: "scoop split bodyflares flares", g: { hip: 0.05 } }, "Pops, bangs, and noise complaints.", k);
+  C("ia_osprey", "Osprey GT", "Long-nose bruiser", 39e3, "gt", [1.12, 1.1, 1.02, 15, "rwd", "race"], { h: "rd2", gr: "egg", t: "tri3", ex: ["side"], rim: [6, CHR], x: "twin hoodvent vent nobadge", g: { zf: 2.7, f: 1.75, cw: 0.35, wt: -0.35, w: 1 } }, "The bonnet arrives five minutes before you do.", k);
+  C("ia_lumen", "Lumen Fastline", "Electric fastback", 36e3, "gt", [1.05, 1.13, 1.08, 128, "awd", "race"], { h: "bar", gr: "blank", t: "bar", rim: [0, SLV], x: "glassroof flush", g: { belt: 1.02, roof: 1.55, cw: 0.95, wt: 0.2, rb: -1, rg: -2.05, nose: 0.68, hood: 0.88, cap: 3, zf: 2.3, f: 1.45 }, e: 1 }, "Quiet enough to hear your regrets.", k);
+  k = "Luxury";
+  C("ia_windermere", "Windermere State", "Very important saloon", 56e3, "limo", [1.02, 1, 0.98, 15, "rwd", "big"], { h: "rd", gr: "tall", t: "vert", bp: "chrome", rim: [0, CHR], x: "chrome landau", g: { zf: 2.75 } }, "The clock is the loudest thing in it.", k);
+  C("ia_ostrova", "Ostrova Limousine", "Stretch limousine", 5e4, "limo", [0.98, 0.94, 0.9, 12, "rwd", "big"], { h: "sq", gr: "big", t: "bar", bp: "chrome", rim: [10, CHR], x: "chrome vinyl flag win3", g: { zf: 3.3, zr: -3.3, f: 2.35, b: -2.35, cw: 1.75, wt: 1.1, rb: -2, rg: -2.6 } }, "Turning circle: one postcode.", k);
+  C("ia_belgravia", "Belgravia Eight", "Gentleman's saloon", 38e3, "sedan", [1.04, 1.02, 1.02, 19, "rwd", "big"], { h: "rd2", gr: "egg", t: "sq", bp: "chrome", ex: [-0.45, 0.45], rim: [10, SLV], x: "chrome sunroof", g: { zf: 2.55, zr: -2.5, f: 1.55, b: -1.5, belt: 1, roof: 1.6 } }, "Comes with its own opinions on cheese.", k);
+  C("ia_vizier", "Grand Vizier", "Super-saloon", 52e3, "sedan", [1.1, 1.1, 1.06, 16, "awd", "race"], { h: "slim", gr: "big", t: "slim", sp: "lip", ex: [-0.5, -0.36, 0.36, 0.5], rim: [10, BLK], x: "blackroof split diff skirt vent", g: { zf: 2.45, w: 0.96, r: 0.43, roof: 1.62 } }, "Advises the sultan. Then overtakes him.", k);
+  C("ia_plutocrat", "Plutocrat", "Two-tone flagship", 72e3, "limo", [1.05, 1.03, 1, 14, "awd", "big"], { h: "sq", gr: "tall", t: "vert", bp: "body", rim: [0, SLV], x: "chrome whiteroof stripe sc:#efece2", g: { nose: 0.96, hood: 1.06, belt: 1.12, roof: 1.86, w: 1.02 } }, "If you have to ask, it's 72,000.", k);
+  C("ia_duchess", "Duchess Drophead", "Open-top tourer", 44e3, "open", [1.05, 1.04, 1.03, 19, "rwd", "big"], { h: "rd", gr: "egg", t: "sq", bp: "body", ex: [-0.5, 0.5], rim: [10, CHR], x: "chrome softtop seat:#e8dcc4", g: { zf: 2.5, zr: -2.4, w: 0.97, belt: 1, hood: 0.92, nose: 0.76, tail: 0.98, f: 1.5, b: -1.45, r: 0.44, rg: -1.45, cap: 1, roof: 1.5 } }, "Hats not included. Hats will be lost.", k);
+  C("ia_chancellor", "Chancellor Long", "Armored saloon", 64e3, "limo", [1, 0.98, 0.96, 10, "awd", "big"], { h: "sq", gr: "bars", t: "bar", rim: [5, BLK], x: "flag blackroof win3 clad", g: { zf: 2.95, zr: -2.95, f: 1.95, b: -2, cw: 1.4, wt: 0.75, rb: -1.7, rg: -2.25 } }, "Shrugs off potholes and paparazzi.", k);
+  k = "SUVs and trucks";
+  C("ia_mammut_trail", "Mammut", "Giant off-roader", 49e3, "box4", [0.98, 1.02, 0.98, 12, "awd", "big"], { h: "rd", gr: "slats", t: "vert", bp: "black", rim: [6, BLK], x: "flares spare snorkel rack steps", g: { r: 0.58, y0: 0.72, belt: 1.5, hood: 1.46, nose: 1.36, tail: 1.48, roof: 2.3, zf: 2.3, zr: -2.2, w: 1.02 }, off: 0 }, "Has its own weather.", k);
+  C("ia_ridgeback_trail", "Ridgeback 4x4", "Boxy trail truck", 33e3, "box4", [0.95, 1, 1, 17, "awd", "big"], { h: "rd", gr: "slats", t: "sq", bp: "black", rim: [6, "#d7dbe2"], x: "spare winch bull lightbar", off: 0 }, "The road is only a suggestion.", k);
+  C("ia_bulwark_trail", "Bulwark", "Military-ish SUV", 47e3, "box4", [0.96, 0.98, 0.96, 9, "awd", "big"], { h: "rd", gr: "slats", t: "rd2", bp: "black", rim: [8, "#3a3d42"], x: "flares hoodvent steps rack", g: { w: 1.14, zf: 2.4, zr: -2.35, f: 1.6, b: -1.55, r: 0.56, belt: 1.42, roof: 1.98, cw: 0.7, out: 0.04 }, off: 0 }, "Parallel parking is for civilians.", k);
+  C("ia_basalt_trail_pickup", "Basalt Brute 6x6", "Six-wheel pickup", 85e3, "pickup", [1, 1.08, 0.98, 8, "awd", "big"], { h: "sq", gr: "big", t: "vert", bp: "black", ex: ["stack"], rim: [8, BLK], x: "six flares lightbar bull steps", g: { zr: -3.6, b: -1.55, r: 0.54, y0: 0.66, belt: 1.38, hood: 1.34, nose: 1.2, roof: 2.12, w: 1.05, bed: -0.72, wt: 0.75, cw: 1.25, rb: -0.42 }, off: 0 }, "Four wheels are for quitters.", k);
+  C("ia_stampede_pickup", "Stampede HD", "Heavy-duty pickup", 28e3, "pickup", [0.96, 1.02, 0.96, 15, "rwd", "big"], { h: "stack", gr: "big", t: "vert", bp: "chrome", ex: [0.5], rim: [8, CHR], x: "chrome steps tonneau", g: { zr: -3, b: -1.8, bed: -0.95, rb: -0.65, rg: -0.85, cap: 3 }, off: 0.4 }, "Hauls boats, hay and ego.", k);
+  C("ia_outrider_trail", "Outrider", "Adventure SUV", 32e3, "suv", [1, 1.02, 1.02, 24, "awd", "normal"], { h: "sq", gr: "slot", t: "vert", bp: "black", rim: [5, BLK], x: "rails rack cases steps whiteroof", off: 0.15 }, "For people who own one tent.", k);
+  C("ia_crag", "Crag King", "Performance SUV", 54e3, "suv", [1.08, 1.1, 1.05, 17, "awd", "race"], { h: "slim", gr: "mouth", t: "bar", sp: "roof", ex: [-0.5, -0.36, 0.36, 0.5], rim: [10, GLD], x: "bodyflares flares blackroof split skirt", g: { clad: 0, y0: 0.42, belt: 1.18, hood: 1.08, nose: 0.88, roof: 1.84, rg: -2.15, rb: -1.5 }, off: 0.6 }, "Two tons, 600 horses, school run.", k);
+  C("ia_dunebaron_trail", "Dune Baron", "Desert racer", 41e3, "pickup", [1.03, 1.1, 1.02, 13, "awd", "race"], { h: "sq", gr: "bars", t: "rd", bp: "black", rim: [8, "#d9b455"], x: "flares lightbar bull twin sc:#ff9f1a bodyflares", g: { zr: -2.45, r: 0.55, y0: 0.7, belt: 1.32, hood: 1.24, nose: 1.1, roof: 2, w: 1.04, out: 0.06 }, off: 0 }, "Sand gets everywhere. So do you.", k);
+  k = "Electric";
+  C("ia_quiet", "Quietstorm", "Electric saloon", 27e3, "sedan", [1.04, 1.1, 1.05, 132, "awd", "race"], { h: "slim", gr: "blank", t: "bar", rim: [0, SLV], x: "glassroof flush", g: { nose: 0.7, hood: 0.86, cw: 1.2, wt: 0.4, rb: -1, rg: -1.95, roof: 1.6 }, e: 1 }, "Updates itself. Usually mid-corner.", k);
+  C("ia_ohm", "Ohm Mega", "Electric pickup", 45e3, "pickup", [1, 1.12, 1, 84, "awd", "race"], { h: "bar", gr: "blank", t: "bar", bp: "black", rim: [0, BLK], x: "tonneau flush glassroof nobadge", g: { nose: 0.92, hood: 1.04, belt: 1.28, wt: 0.3, cw: 1.7, rb: -0.3, rg: -0.6, roof: 1.98, hip: 0 }, e: 1, off: 0.35 }, "Designed with a ruler. Just the ruler.", k);
+  C("ia_static", "Static Shock", "Electric hot hatch", 23e3, "hatch", [0.99, 1.14, 1.1, 126, "fwd", "race"], { h: "rd", gr: "blank", t: "rd", sp: "roof", rim: [5, "#d7dbe2"], x: "blackroof side sc:#d7ff3a clad", g: { r: 0.42 }, e: 1 }, "Don't touch the door handle in socks.", k);
+  C("ia_zephyrine", "Zephyrine", "Electric roadster", 38e3, "open", [1.08, 1.18, 1.1, 116, "rwd", "race"], { h: "slim", gr: "blank", t: "slim", sp: "lip", rim: [6, BLK], x: "hoops split diff flush seat:#ece6dc", g: { belt: 0.86, nose: 0.54, hood: 0.7, tail: 0.88, roof: 1.24, w: 0.95 }, e: 1 }, "All of the wind, none of the noise.", k);
+  C("ia_monolith", "Monolith", "Electric luxury SUV", 58e3, "suv", [1.03, 1.12, 1.02, 92, "awd", "race"], { h: "bar", gr: "tall", t: "bar", rim: [0, CHR], x: "glassroof flush winline", g: { clad: 0, y0: 0.42, zf: 2.45, zr: -2.45, belt: 1.2, roof: 1.92 }, e: 1, off: 0.5 }, "Apes gather round it at the lights.", k);
+  k = "Classics";
+  C("ia_flamingo", "Flamingo Fin", "Fifties land yacht", 35e3, "fifty", [1, 0.98, 0.88, 11, "rwd", "big"], { h: "rd2", gr: "egg", t: "fin", bp: "chrome", rim: [0, CHR], x: "chrome over whiteroof", g: { zf: 2.75, zr: -2.95 } }, "Fins you could lose an eye on.", k);
+  C("ia_boulevardier", "Boulevardier", "Lowrider coupe", 3e4, "fifty", [0.98, 0.98, 0.94, 13, "rwd", "big"], { h: "rd2", gr: "bars", t: "tri3", bp: "chrome", ex: [-0.5, 0.5], rim: [10, GLD], x: "chrome over sunroof side sc:#efece2", g: { y0: 0.22, r: 0.38, belt: 0.94, hood: 0.88, nose: 0.76, tail: 0.92, roof: 1.46, cap: 1 } }, "Low and slow. Mostly low.", k);
+  C("ia_speakeasy", "Speakeasy", "Thirties roadster", 43e3, "rod", [0.99, 1.04, 0.94, 14, "rwd", "big"], { h: "pod", gr: "tall", t: "rd", bp: "chrome", rim: [10, CHR], x: "fenders chrome spare nomirror whiteroof", g: { r: 0.46 } }, "Knock twice, ask for Vinny.", k);
+  C("ia_paradiso", "Paradiso 62", "Coastal convertible", 37e3, "open", [1.03, 1.03, 1, 18, "rwd", "normal"], { h: "rd", gr: "oval", t: "rd2", bp: "chrome", rim: [10, SLV], x: "chrome softtop seat:#b5402e vent", g: { zf: 2.25, hood: 0.88, nose: 0.68, nf: 0.26, nr: 0.24 } }, "Best driven with someone else's scarf.", k);
+  C("ia_moonshine", "Moonshine Runner", "Blown hot rod", 32e3, "rod", [1.06, 1.16, 0.92, 7, "rwd", "race"], { h: "pod", gr: "tall", t: "rd", ex: ["side"], rim: [5, CHR], x: "blower nomirror flares", g: { r: 0.38, r2: 0.52, ww: 0.26, ww2: 0.46, roof: 1.56, rb: -0.75, out: 0.12 } }, "Runs on corn. So does the owner.", k);
+  C("ia_thunderhead", "Thunderhead 454", "Big-block muscle", 26e3, "muscle", [1.07, 1.14, 0.94, 9, "rwd", "race"], { h: "rd2", gr: "bars", t: "bar", bp: "chrome", sp: "duck", ex: [-0.5, 0.5], rim: [5, CHR], x: "twin scoop vinyl chrome", g: { r2: 0.47 } }, "Turns petrol into thunder and debt.", k);
+  C("ia_petit", "Le Petit Prix", "Vintage racer", 4e4, "open", [1.05, 1.1, 1, 16, "rwd", "race"], { h: "pod", gr: "oval", t: "rd", ex: ["side"], rim: [10, SLV], x: "nodoors nomirror stripe hoops chrome seat:#6b3f24", g: { w: 0.66, zf: 2.3, zr: -2.1, belt: 0.92, nose: 0.68, hood: 0.86, tail: 0.8, r: 0.44, ww: 0.2, nf: 0.45, nr: 0.45, out: 0.3, roof: 1.18, cap: 0 } }, "Goggles essential. Moustache advised.", k);
+  /* ===== SHITI AUTO: 78 ===== */
+  k = "Under $500";
+  const R = (n) => `rust:${n}`;
+  C("sh_wheezer", "Wheezer 1.1", "Asthmatic hatchback", 180, "hatch", [0.58, 0.5, 0.82, 34, "fwd", "small"], { h: "sq", gr: "bars", t: "sq", bp: "black", rim: [0, STL], x: R(5) + " hang onemirror", g: { sq: 1, r: 0.34 } }, "Takes a breather on hills.", k);
+  C("sh_lastlegs", "Last Legs LX", "Farewell sedan", 220, "sedan", [0.62, 0.52, 0.8, 21, "fwd", "normal"], { h: "sq", gr: "egg", t: "sq", bp: "chrome", rim: [0, STL], x: R(6) + " droop tape", g: { sq: 1 } }, "Doctor says it's had a good run.", k);
+  C("sh_maybe", "Maybe", "It might start", 95, "hatch", [0.55, 0.45, 0.78, 28, "fwd", "small"], { h: "rd", gr: "slot", t: "rd", bp: "black", rim: [4, STL], x: R(5) + " primer norear", g: { r: 0.35, zf: 1.85 } }, "50/50. We flipped a coin to list it.", k);
+  C("sh_tetanus", "Tetanus Coupe", "Mostly rust", 150, "coupe", [0.64, 0.56, 0.8, 22, "rwd", "normal"], { h: "pop", gr: "slot", t: "sq", bp: "black", rim: [5, STL], x: R(12) + " nofront", g: {} }, "Shots up to date? Great.", k);
+  C("sh_fourthhand", "Fourth-Hand", "Pre-pre-pre-owned", 260, "sedan", [0.66, 0.58, 0.82, 25, "fwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "body", rim: [0, STL], x: R(3) + " door:#3c83bd oddhood oh:#7a2b26" }, "Three other people already cried in it.", k);
+  C("sh_noreverse", "No Reverse", "Forward-only wagon", 210, "wagon", [0.63, 0.55, 0.82, 23, "fwd", "normal"], { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [0, STL], x: R(4) + " bungee rails", g: { sq: 1 } }, "Park somewhere you can drive out of.", k);
+  C("sh_checkengine", "Check Engine", "The light is the feature", 240, "sedan", [0.68, 0.6, 0.84, 24, "fwd", "normal"], { h: "slim", gr: "slot", t: "sq", bp: "body", rim: [5, STL], x: R(2) + " primer hang" }, "We checked. It's in there.", k);
+  C("sh_flood", "Flood Special", "Gently submerged", 130, "sedan", [0.6, 0.52, 0.76, 22, "fwd", "normal"], { h: "sq", gr: "egg", t: "sq", bp: "body", rim: [0, "#6d7a55"], x: R(7) + " side sc:#5d6b45", g: {} }, "Comes with a free fish.", k);
+  C("sh_onedoor", "One Good Door", "Three bad ones", 170, "sedan", [0.61, 0.54, 0.8, 23, "rwd", "normal"], { h: "rd", gr: "bars", t: "rd", bp: "chrome", rim: [0, STL], x: R(6) + " door:#e8c547 primer", g: { sq: 1, zf: 2.2, zr: -2.2 } }, "Guess which one. It's the yellow one.", k);
+  C("sh_pushstart", "Push Start", "You push, it starts", 110, "tiny", [0.5, 0.42, 0.8, 38, "fwd", "small"], { h: "rd", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: R(4) + " tape" }, "Bring two friends and a hill.", k);
+  C("sh_duct", "Duct & Cover", "Held by tape", 160, "hatch", [0.6, 0.52, 0.78, 29, "fwd", "small"], { h: "sq", gr: "slot", t: "vert", bp: "body", rim: [4, STL], x: R(3) + " tape droop bungee oddhood" }, "New tape in March!", k);
+  C("sh_smells", "It Smells", "Cheap for a reason", 75, "wagon", [0.62, 0.54, 0.82, 22, "fwd", "normal"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: R(4) + " curtain cases" }, "Windows stay down. Trust us.", k);
+  C("sh_beige", "Beige", "Just beige", 320, "sedan", [0.7, 0.62, 0.86, 28, "fwd", "normal"], { h: "sq", gr: "slot", t: "sq", bp: "body", rim: [0, "#b8b0a0"], x: "nobadge" }, "No known features.", k);
+  C("sh_evidence", "Evidence", "Police auction find", 450, "sedan", [0.8, 0.72, 0.88, 16, "rwd", "big"], { h: "sq", gr: "bars", t: "sq", bp: "black", rim: [0, "#1f2128"], x: R(2) + " whiteroof bull", g: { zf: 2.55, zr: -2.55, w: 0.97, sq: 1 } }, "Please ignore the stains. The judge did.", k);
+  k = "Mostly runs";
+  C("sh_accountant", "Sensible Dave", "Accountant's saloon", 680, "sedan", [0.76, 0.68, 0.9, 32, "fwd", "normal"], { h: "sq", gr: "slot", t: "sq", bp: "body", rim: [5, STL], x: "sunroof" }, "Every service stamp. Every single one.", k);
+  C("sh_grannys", "Granny's Sunday Best", "11 miles on it", 890, "sedan", [0.72, 0.64, 0.86, 27, "fwd", "normal"], { h: "sq", gr: "egg", t: "vert", bp: "chrome", rim: [0, CHR], x: "chrome vinyl", g: { sq: 1 } }, "Still smells of mints.", k);
+  C("sh_taxi", "Ex-Taxi", "Only 900,000 miles", 540, "sedan", [0.75, 0.66, 0.86, 20, "rwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "black", rim: [0, STL], x: R(2) + " taxi over", g: { zf: 2.5, zr: -2.5, sq: 1 } }, "The meter's still running.", k);
+  C("sh_firstcar", "First Car", "Everyone had one", 620, "hatch", [0.72, 0.64, 0.92, 33, "fwd", "small"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [5, SLV], x: R(1) + " side sc:#d62828 sp" , sp: "roof" }, "Kerb rash included. Memories extra.", k);
+  C("sh_boyracer", "Lil' Fast", "Loud, not quick", 950, "hatch", [0.82, 0.7, 0.94, 27, "fwd", "race"], { h: "rd2", gr: "mouth", t: "rd2", bp: "body", sp: "big", ex: [0.45], rim: [10, CHR], x: "skirt split scoop side sc:#d7ff3a", g: { y0: 0.22, hip: 0.04 } }, "Every sticker adds 5 horsepower.", k);
+  C("sh_divorce", "The Settlement", "Quick-sale coupe", 1400, "coupe", [0.92, 0.82, 0.96, 22, "rwd", "normal"], { h: "pop", gr: "slot", t: "bar", bp: "body", ex: [-0.4], rim: [5, SLV], x: "sunroof winline", sp: "lip" }, "She got the house.", k);
+  C("sh_rental", "Ex-Rental", "Driven by everyone", 780, "sedan", [0.78, 0.7, 0.88, 30, "fwd", "normal"], { h: "slim", gr: "slot", t: "slim", bp: "body", rim: [0, SLV], x: "droop" }, "Don't be gentle. Nobody else was.", k);
+  C("sh_salesrep", "Motorway Mike", "Rep's fastback", 820, "sedan", [0.84, 0.74, 0.9, 34, "fwd", "normal"], { h: "slim", gr: "slot", t: "sq", bp: "body", rim: [10, STL], x: "", g: { rb: -1.05, rg: -2.05, roof: 1.6 } }, "Jacket hook worn smooth.", k);
+  C("sh_diplomat", "Failed State", "Retired embassy car", 1250, "limo", [0.8, 0.68, 0.84, 13, "rwd", "big"], { h: "sq", gr: "tall", t: "vert", bp: "chrome", rim: [0, CHR], x: R(3) + " chrome flag vinyl", g: { sq: 1 } }, "The country's gone. The car's fine.", k);
+  C("sh_swede", "Flatpack Saloon", "Square and safe", 1100, "sedan", [0.8, 0.72, 0.92, 24, "rwd", "normal"], { h: "sq", gr: "egg", t: "vert", bp: "black", rim: [5, STL], x: "", g: { sq: 1, tum: 0.06, roof: 1.72, rb: -1.25, rg: -1.6, hood: 0.96, nose: 0.88 } }, "One bolt left over after assembly.", k);
+  C("sh_hearsay", "Hearsay Turbo", "Allegedly turbocharged", 1350, "coupe", [0.94, 0.86, 0.92, 21, "fwd", "normal"], { h: "pop", gr: "slot", t: "tri3", bp: "body", rim: [4, BLK], x: "louvre scoop side sc:#f2c21b", sp: "duck" }, "A guy told a guy it's quick.", k);
+  C("sh_unpaid", "Unpaid Parking", "142 tickets", 590, "coupe", [0.78, 0.7, 0.88, 25, "fwd", "normal"], { h: "slim", gr: "mouth", t: "rd2", bp: "body", rim: [5, STL], x: R(1) + " door:#f4f4f2" }, "It's your problem now!", k);
+  C("sh_learner", "Stall Machine", "Ex-driving school", 480, "hatch", [0.7, 0.6, 0.9, 36, "fwd", "small"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: "sign sc:#d62828" }, "Clutch? What clutch?", k);
+  C("sh_nosale", "Regret SE", "Impulse buy", 990, "coupe", [0.85, 0.76, 0.9, 23, "fwd", "normal"], { h: "rd", gr: "oval", t: "rd", bp: "body", rim: [5, SLV], x: "blackroof", g: { roof: 1.56, nf: 0.26, nr: 0.24 } }, "You'll love it until Tuesday.", k);
+  k = "Family haulers";
+  C("sh_minivan1", "Crumb Wagon", "Snack-based minivan", 760, "mini", [0.74, 0.64, 0.84, 24, "fwd", "normal"], { h: "sq", gr: "slot", t: "vert", bp: "body", rim: [0, STL], x: "rails " + R(1) }, "Vacuumed once, in 2009.", k);
+  C("sh_minivan2", "Soccer Dad 3000", "Seven-seat legend", 1150, "mini", [0.78, 0.7, 0.86, 23, "fwd", "normal"], { h: "slim", gr: "slot", t: "vert", bp: "body", rim: [5, SLV], x: "rails rack cases" }, "Turn it around? Don't tempt it.", k);
+  C("sh_woody", "Woody Would", "Wood-panel wagon", 980, "wagon", [0.76, 0.66, 0.84, 14, "rwd", "big"], { h: "rd2", gr: "egg", t: "vert", bp: "chrome", rim: [0, CHR], x: "wood chrome rails rack", g: { zf: 2.6, zr: -2.75, sq: 1, w: 0.97 } }, "The panels are load-bearing.", k);
+  C("sh_roadtrip", "Are We There Yet", "Holiday estate", 840, "wagon", [0.77, 0.68, 0.88, 27, "fwd", "normal"], { h: "sq", gr: "slot", t: "sq", bp: "body", rim: [5, STL], x: "rails rack cases" }, "No.", k);
+  C("sh_labrador", "Dog's Own", "Estate, some hair", 690, "wagon", [0.75, 0.66, 0.88, 26, "rwd", "normal"], { h: "sq", gr: "egg", t: "vert", bp: "black", rim: [5, STL], x: R(2) + " rails", g: { sq: 1, roof: 1.74 } }, "He still thinks it's his.", k);
+  C("sh_crossover", "Fine, I Guess", "Compromise crossover", 1850, "suv", [0.82, 0.72, 0.88, 28, "fwd", "normal"], { h: "slim", gr: "slot", t: "slim", bp: "body", rim: [5, SLV], x: "rails", g: { y0: 0.44, belt: 1.14, hood: 1.06, nose: 0.88, roof: 1.84, r: 0.42, w: 0.93 }, off: 0.8 }, "Nobody's first choice.", k);
+  C("sh_schoolrun", "School Run", "Double-parked SUV", 2200, "suv", [0.85, 0.74, 0.86, 18, "awd", "big"], { h: "sq", gr: "big", t: "vert", bp: "body", rim: [6, CHR], x: "chrome rails steps", off: 0.5 }, "Hazards wired permanently on.", k);
+  C("sh_mpv", "Beans Express", "Egg-shaped people mover", 640, "mini", [0.72, 0.62, 0.84, 29, "fwd", "small"], { h: "rd", gr: "slot", t: "rd", bp: "body", rim: [0, STL], x: R(1) + " door:#7a8f3a", g: { zf: 2, zr: -2.05, f: 1.3, b: -1.25, w: 0.88, nose: 0.82, hood: 1.02, cw: 1.45, wt: 0.65, roof: 1.96, rb: -1.7, rg: -2, nf: 0.24, nr: 0.18 } }, "Legumes sold separately.", k);
+  C("sh_hearse", "Final Destination", "Retired hearse", 1600, "wagon", [0.8, 0.68, 0.84, 13, "rwd", "big"], { h: "sq", gr: "tall", t: "vert", bp: "chrome", rim: [0, CHR], x: "chrome curtain landau vinyl", g: { zf: 2.7, zr: -3.1, f: 1.75, b: -1.75, w: 0.98, belt: 1.08, hood: 1, nose: 0.86, roof: 1.86, rb: -2.7, rg: -3.02, tail: 1.08 } }, "Very quiet passengers.", k);
+  C("sh_grill", "Tailgater", "Barbecue estate", 870, "wagon", [0.78, 0.7, 0.86, 20, "rwd", "big"], { h: "rd2", gr: "bars", t: "sq", bp: "black", ex: ["side"], rim: [5, STL], x: R(2) + " mattress side sc:#f77f00" }, "Smoke is coming from the right end.", k);
+  C("sh_compactsuv", "Pebble", "Off-road-ish", 1300, "box4", [0.74, 0.66, 0.86, 25, "awd", "small"], { h: "rd", gr: "slats", t: "sq", bp: "black", rim: [5, STL], x: "spare " + R(1), g: { zf: 1.6, zr: -1.55, f: 1.05, b: -1, w: 0.8, r: 0.4, y0: 0.5, belt: 1.18, hood: 1.12, nose: 1.02, tail: 1.16, roof: 1.84, cw: 0.6, wt: 0.42, rb: -1.45, rg: -1.52, cap: 1 }, off: 0.2 }, "Conquers gravel driveways.", k);
+  C("sh_tent", "Sleeps Four (Badly)", "Pop-top camper", 2600, "mini", [0.68, 0.56, 0.82, 19, "rwd", "normal"], { h: "rd", gr: "blank", t: "vert", bp: "chrome", rim: [0, CHR], x: "popbox curtain whiteroof side sc:#efece2", g: { cw: 2.1, wt: 1.8, nose: 1.12, hood: 1.2, belt: 1.22, tail: 1.2, zf: 2.25, zr: -2.25, f: 1.45, b: -1.35, sq: 1, roof: 2.05, w: 0.92 } }, "Peace, love, and roadside assistance.", k);
+  k = "Trucks";
+  C("sh_pickup1", "Dented Dependable", "Honest work truck", 1200, "pickup", [0.76, 0.72, 0.84, 17, "rwd", "big"], { h: "sq", gr: "egg", t: "vert", bp: "chrome", rim: [0, STL], x: R(4) + " primer", off: 0.4 }, "Every dent has a name.", k);
+  C("sh_pickup2", "Lawn & Order", "Landscaper's pickup", 990, "pickup", [0.74, 0.7, 0.82, 18, "rwd", "big"], { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [0, STL], x: R(3) + " junk", off: 0.4 }, "Mower not included. Grass is.", k);
+  C("sh_pickup3", "Lil' Hauler", "Mini pickup", 740, "pickup", [0.7, 0.62, 0.84, 28, "rwd", "small"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: R(2) + " stripe side sc:#f77f00", g: { zf: 2.05, zr: -2.15, f: 1.3, b: -1.3, w: 0.84, y0: 0.42, belt: 1.06, hood: 0.98, nose: 0.86, roof: 1.66, cw: 0.85, wt: 0.4, rb: -0.35, rg: -0.48, bed: -0.6, r: 0.38 }, off: 0.6 }, "Big dreams, small payload.", k);
+  C("sh_pickup4", "Tailgate Party", "Lifted party truck", 2400, "pickup", [0.84, 0.82, 0.82, 12, "awd", "big"], { h: "rd2", gr: "big", t: "rd2", bp: "chrome", ex: ["stack"], rim: [8, CHR], x: "chrome lightbar cooler twin", g: { r: 0.56, y0: 0.76, belt: 1.46, hood: 1.4, nose: 1.26, roof: 2.18 }, off: 0.1 }, "You'll need a ladder and a playlist.", k);
+  C("sh_pickup5", "Grandpa's Truck", "Fifties stepside", 2900, "pickup", [0.76, 0.74, 0.82, 14, "rwd", "big"], { h: "rd", gr: "bars", t: "rd", bp: "chrome", rim: [0, CHR], x: "chrome " + R(2), g: { sq: 0, nf: 0.24, nose: 1.1, hood: 1.22, roof: 1.9, w: 0.93, hip: 0.1, zf: 2.4, f: 1.55 }, off: 0.5 }, "Don't touch the radio.", k);
+  C("sh_pickup6", "Camper Than Ever", "Camper-top pickup", 1900, "pickup", [0.7, 0.62, 0.78, 13, "rwd", "big"], { h: "sq", gr: "egg", t: "vert", bp: "chrome", rim: [0, STL], x: "camper " + R(2), off: 0.5 }, "Previous owner still gets mail here.", k);
+  C("sh_pickup7", "Half Ton of Sadness", "Country-song pickup", 1050, "pickup", [0.76, 0.7, 0.82, 16, "rwd", "big"], { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [5, STL], x: R(5) + " door:#8a8f96 droop", off: 0.4 }, "Wife left. Dog left. Truck stayed.", k);
+  C("sh_pickup8", "Business in Front", "Car-truck hybrid", 1700, "pickup", [0.88, 0.84, 0.86, 16, "rwd", "big"], { h: "rd2", gr: "bars", t: "bar", bp: "chrome", rim: [5, CHR], x: "chrome twin", g: { y0: 0.36, belt: 1.02, hood: 0.94, nose: 0.8, roof: 1.56, w: 0.96, r: 0.42, cw: 0.7, wt: 0.15, rb: -0.55, rg: -0.85, bed: -0.9, sq: 0, f: 1.55, b: -1.5 } }, "The mullet of motoring.", k);
+  C("sh_trail1", "Mud Magnet", "Swamp 4x4", 1800, "box4", [0.76, 0.74, 0.88, 15, "awd", "big"], { h: "rd", gr: "slats", t: "sq", bp: "black", rim: [6, STL], x: R(5) + " snorkel spare winch side sc:#5a4326", off: 0 }, "There's a car under there somewhere.", k);
+  C("sh_trail2", "Farm Fresh", "Field-spec 4x4", 1450, "box4", [0.68, 0.66, 0.86, 17, "awd", "big"], { h: "rd", gr: "bars", t: "rd", bp: "black", rim: [0, "#d7d2c0"], x: R(4) + " spare whiteroof rack", g: { tum: 0.12, roof: 2.04 }, off: 0 }, "Hay in the vents. Sheep in the back.", k);
+  k = "Vans";
+  C("sh_van1", "Free Candy", "Poorly named van", 850, "van", [0.72, 0.62, 0.8, 18, "rwd", "big"], { h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, STL], x: R(4) + " cone" }, "It was an ICE CREAM van. Honestly.", k);
+  C("sh_van2", "White Van Man", "Fastest thing on the road", 1600, "van", [0.94, 0.82, 0.86, 26, "fwd", "big"], { h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, STL], x: "ladder " + R(1) }, "Physics doesn't apply to it.", k);
+  C("sh_van3", "Leaky Pipes", "Plumber's van", 1100, "van", [0.76, 0.66, 0.82, 21, "rwd", "big"], { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [0, STL], x: "ladder side sc:#1f6fb2 " + R(2) }, "The leak is not the plumbing.", k);
+  C("sh_van4", "Band Practice", "Tour van, no hits", 700, "van", [0.72, 0.62, 0.8, 17, "rwd", "big"], { h: "rd2", gr: "egg", t: "vert", bp: "chrome", rim: [5, CHR], x: R(3) + " primer curtain side sc:#8e44ad", g: { blank: 0.9 } }, "The drummer lived in it.", k);
+  C("sh_van5", "Bread Slicer", "Ex-bakery van", 930, "van", [0.7, 0.6, 0.8, 19, "fwd", "normal"], { h: "rd", gr: "slot", t: "rd", bp: "black", rim: [0, STL], x: "sign sc:#a5562a " + R(1), g: { zf: 2.1, zr: -2.3, w: 0.9, f: 1.45, b: -1.4, roof: 2.15, belt: 1.2, hood: 1.1, nose: 0.92, cw: 1.7, wt: 1.15, r: 0.38, rb: -2.15, rg: -2.28, blank: 0.3 } }, "Crumbs down every vent.", k);
+  C("sh_van6", "Mystery Meat", "Unmarked van", 890, "van", [0.76, 0.66, 0.8, 18, "rwd", "big"], { h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, "#1f2128"], x: "blackroof " + R(2) + " nobadge", g: { blank: 1.05 } }, "It hums. It isn't running.", k);
+  C("sh_van7", "Boxy Lady", "Moving truck", 1950, "van", [0.72, 0.62, 0.76, 11, "rwd", "big"], { h: "sq", gr: "egg", t: "vert", bp: "black", rim: [0, STL], x: "side sc:#f77f00 " + R(1), g: { zr: -3.4, b: -2.2, rb: -3.2, rg: -3.36, roof: 2.75, w: 1.04, r: 0.46, blank: 0.7 } }, "Still has someone's sofa.", k);
+  C("sh_van8", "Night Shift", "Conversion van", 1750, "van", [0.8, 0.72, 0.82, 15, "rwd", "big"], { h: "rd2", gr: "bars", t: "vert", bp: "chrome", ex: ["side"], rim: [5, CHR], x: "chrome curtain sunroof steps stripe side sc:#c8772a", g: { blank: 0.35, roof: 2.3 } }, "Shag carpet. All of it. Everywhere.", k);
+  C("sh_van9", "Post Haste", "Ex-mail van", 660, "van", [0.64, 0.54, 0.8, 16, "rwd", "small"], { h: "rd", gr: "slot", t: "rd", bp: "black", rim: [0, STL], x: "whiteroof side sc:#1f3f8f", g: { zf: 1.95, zr: -2, f: 1.35, b: -1.2, w: 0.86, nose: 0.96, hood: 1.1, belt: 1.24, cw: 1.45, wt: 1.2, roof: 2.12, rb: -1.9, rg: -1.98, tail: 1.24, r: 0.36, blank: 0.4 } }, "Some assembly undelivered.", k);
+  C("sh_van10", "Glamper Van", "Festival survivor", 2100, "van", [0.7, 0.6, 0.8, 20, "rwd", "normal"], { h: "rd", gr: "slot", t: "vert", bp: "black", rim: [0, CHR], x: "curtain rack cases " + R(2) + " door:#e86fb1", g: { blank: 0.5 } }, "Glitter is structural at this point.", k);
+  k = "Tiny";
+  C("sh_tiny1", "Lunchbox", "Pocket-size box", 520, "tiny", [0.6, 0.54, 0.9, 44, "fwd", "small"], { h: "rd", gr: "slot", t: "vert", bp: "black", rim: [0, CHR], x: "whiteroof", g: { sq: 1, tum: 0.06, roof: 1.8, cw: 1.15, wt: 0.85, rb: -1.2, rg: -1.34, cap: 3 } }, "Fits one sandwich.", k);
+  C("sh_tiny2", "Bubble & Squeak", "Three-wheeler", 470, "bubble", [0.48, 0.44, 0.7, 58, "rwd", "small"], { h: "rd", gr: "blank", t: "rd", bp: "body", rim: [0, CHR], x: "three nodoors" }, "Corners are more of a debate.", k);
+  C("sh_tiny3", "Shoebox SE", "City car", 610, "tiny", [0.64, 0.56, 0.92, 46, "fwd", "small"], { h: "sq", gr: "slot", t: "sq", bp: "body", rim: [4, STL], x: "blackroof" }, "Size 9. Wide fit.", k);
+  C("sh_tiny4", "Commie Cube", "People's car, allegedly", 390, "tiny", [0.54, 0.46, 0.8, 35, "rwd", "small"], { h: "rd", gr: "bars", t: "sq", bp: "chrome", rim: [0, STL], x: R(3) + " onemirror", g: { zf: 1.8, zr: -1.7, f: 1.15, b: -1.1, sq: 1, roof: 1.62, cw: 0.8, wt: 0.45, rb: -0.9, rg: -1.2, cap: 3, tail: 0.98 } }, "Delivered 11 years late. Still early.", k);
+  C("sh_tiny5", "Jellybean", "Nineties blob", 560, "hatch", [0.7, 0.62, 0.9, 40, "fwd", "small"], { h: "rd", gr: "oval", t: "rd", bp: "body", rim: [0, SLV], x: "", g: { zf: 1.75, zr: -1.6, f: 1.1, b: -1.05, w: 0.82, roof: 1.62, nf: 0.3, nr: 0.24, rb: -1.05, rg: -1.55 } }, "Tastes like it looks. Don't.", k);
+  C("sh_tiny6", "Two Seats, Too Many", "Micro coupe", 650, "tiny", [0.66, 0.6, 0.9, 48, "rwd", "small"], { h: "rd", gr: "slot", t: "rd2", bp: "black", rim: [6, SLV], x: "blackroof side sc:#2b2d33", g: { zf: 1.3, zr: -1.15, f: 0.86, b: -0.78, cw: 0.95, wt: 0.4, rb: -0.85, rg: -1.12, roof: 1.7, w: 0.78 } }, "Parks in a wardrobe.", k);
+  C("sh_tiny7", "Zapped", "Early electric, weak battery", 720, "tiny", [0.52, 0.6, 0.88, 104, "fwd", "small"], { h: "slim", gr: "blank", t: "vert", bp: "body", rim: [0, SLV], x: "flush", e: 1 }, "Range: to the shop. Not back.", k);
+  C("sh_tiny8", "Rollerskate GT", "Tiny roadster", 1480, "open", [0.86, 0.82, 0.98, 36, "rwd", "small"], { h: "pop", gr: "oval", t: "rd", bp: "body", rim: [6, SLV], x: "softtop hoops " + R(1), g: { zf: 1.75, zr: -1.7, f: 1.1, b: -1.08, w: 0.8, belt: 0.88, nose: 0.62, hood: 0.78, tail: 0.86, roof: 1.3, r: 0.36, cw: 0.45, wt: 0.1 } }, "Wear it, don't drive it.", k);
+  C("sh_tiny9", "Pickle Car", "Exactly what it says", 1330, "bubble", [0.6, 0.54, 0.84, 42, "fwd", "small"], { h: "rd", gr: "blank", t: "rd", bp: "chrome", rim: [0, CHR], x: "pickle onemirror", g: { zf: 1.7, zr: -1.7, f: 1.05, b: -1.05, w: 0.78, r: 0.34, belt: 1.02, nose: 0.78, hood: 0.94, tail: 0.9, cw: 0.9, wt: 0.35, rb: -0.5, rg: -1.15, roof: 1.62 } }, "Kind of a big dill.", k);
+  k = "Weird stuff";
+  C("sh_weird1", "Clown Commuter", "Seats 17 (unofficially)", 1010, "tiny", [0.62, 0.56, 0.84, 34, "fwd", "small"], { h: "rd", gr: "oval", t: "rd", bp: "chrome", rim: [0, "#e8c547"], x: "stripe door:#d62828 side sc:#ffd23f whiteroof" }, "Honks by itself at funerals.", k);
+  C("sh_weird2", "Shopping Kart", "Go-kart with plates", 880, "open", [0.8, 0.96, 1.02, 40, "rwd", "small"], { h: "rd", gr: "blank", t: "rd", bp: "black", ex: ["side"], rim: [5, STL], x: "nodoors nomirror hoops", g: { zf: 1.3, zr: -1.2, f: 0.95, b: -0.85, w: 0.62, y0: 0.2, belt: 0.52, nose: 0.38, hood: 0.46, tail: 0.5, roof: 0.82, r: 0.28, out: 0.2, cw: 0.5, wt: 0.35, rg: -0.75 } }, "One wheel always pulls left.", k);
+  C("sh_weird3", "Wrong Decade", "Seventies wedge", 1750, "super", [0.96, 0.84, 0.94, 15, "rwd", "normal"], { h: "pop", gr: "slot", t: "bar", bp: "black", rim: [5, GLD], x: R(2) + " louvre side sc:#c8772a", g: { nose: 0.5, hood: 0.7, roof: 1.28, sq: 1, tum: 0.3 } }, "Looks fast. Bless it.", k);
+  C("sh_weird4", "Prom Night", "Tired limousine", 1900, "limo", [0.76, 0.64, 0.78, 10, "rwd", "big"], { h: "sq", gr: "egg", t: "bar", bp: "chrome", rim: [0, CHR], x: "chrome win3 sunroof " + R(3), g: { zf: 3.3, zr: -3.3, f: 2.35, b: -2.35, cw: 1.75, wt: 1.1, rb: -2, rg: -2.6, sq: 1 } }, "The disco ball still works. The doors don't.", k);
+  C("sh_weird5", "Midlife Crisis", "Sun-faded convertible", 2300, "open", [0.95, 0.88, 0.94, 20, "rwd", "normal"], { h: "pop", gr: "slot", t: "rd2", bp: "body", ex: [-0.4, 0.4], rim: [5, CHR], x: "seat:#d9c9a8 winline hoops", sp: "lip", g: { zf: 2.25 } }, "Cheaper than therapy. Barely.", k);
+  C("sh_weird6", "Frankenstein", "Four cars in one", 1120, "muscle", [0.88, 0.86, 0.84, 13, "rwd", "big"], { h: "rd2", gr: "bars", t: "tri3", bp: "chrome", ex: [0.5], rim: [5, STL], x: R(4) + " primer door:#4c8b63 oddhood oh:#d1a33e scoop" }, "It's alive! Occasionally.", k);
+  C("sh_weird7", "Barn Find", "Forgotten hot rod", 3600, "rod", [0.94, 0.96, 0.84, 11, "rwd", "big"], { h: "pod", gr: "tall", t: "rd", rim: [0, "#8f4a22"], x: R(9) + " blower nomirror", g: { r: 0.38, r2: 0.48, ww: 0.24, ww2: 0.38, out: 0.08 } }, "Two chickens convey with the vehicle.", k);
+  C("sh_weird8", "Sleeper Cell", "Quick, in disguise", 3900, "wagon", [1.04, 1.06, 0.96, 14, "awd", "race"], { h: "sq", gr: "slot", t: "sq", bp: "black", ex: [0.45], rim: [0, STL], x: R(3) + " rails", g: { sq: 1 } }, "Beige outside. Unspeakable inside.", k);
+  C("sh_weird9", "Mattress Included", "Home, sort of", 430, "sedan", [0.62, 0.54, 0.76, 22, "fwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "body", rim: [0, STL], x: R(3) + " mattress bungee hang", g: {} }, "Bed on the roof, breakfast in the seats.", k);
+  catList.by = Object.fromEntries(L.map((c) => [c.id, c]));
+  return catList.L = L;
+}
+/* ---------- the dealers' cars. Each one is a line of numbers and options in the lists above; this turns it into a car: a body shaped in
+   slices with real wheel arches, a cabin of glass with painted roof and pillars, then lamps, grille, bumpers and whatever else it's got.
+   They're welded like every other car afterwards, so they cost the same to draw ---------- */
+function catBase(style) {
+  const B4 = {
+    coupe: { zf: 2.25, zr: -2.2, w: 0.92, y0: 0.32, belt: 1, nose: 0.7, hood: 0.86, tail: 0.96, cw: 0.85, wt: 0.08, rb: -0.95, rg: -1.6, roof: 1.6, f: 1.38, b: -1.36, r: 0.42, nf: 0.2, nr: 0.14, cap: 1 },
+    gt: { zf: 2.45, zr: -2.2, w: 0.96, y0: 0.3, belt: 0.98, nose: 0.66, hood: 0.86, tail: 0.92, cw: 0.55, wt: -0.2, rb: -1.05, rg: -1.95, roof: 1.5, f: 1.52, b: -1.36, r: 0.44, nf: 0.24, nr: 0.16, cap: 1 },
+    super: { zf: 2.2, zr: -2.15, w: 0.98, y0: 0.26, belt: 0.88, nose: 0.5, hood: 0.66, tail: 0.9, cw: 1.2, wt: 0.22, rb: -0.5, rg: -1.7, roof: 1.3, f: 1.38, b: -1.32, r: 0.43, nf: 0.2, nr: 0.1, cap: 1 },
+    muscle: { zf: 2.45, zr: -2.4, w: 0.98, y0: 0.36, belt: 1.04, nose: 0.84, hood: 0.98, tail: 1.02, cw: 0.5, wt: -0.1, rb: -1.05, rg: -1.7, roof: 1.6, f: 1.52, b: -1.42, r: 0.44, nf: 0.1, nr: 0.1, cap: 3 },
+    sedan: { zf: 2.35, zr: -2.35, w: 0.92, y0: 0.34, belt: 1.02, nose: 0.76, hood: 0.92, tail: 1, cw: 1, wt: 0.35, rb: -1, rg: -1.6, roof: 1.66, f: 1.45, b: -1.42, r: 0.4, nf: 0.15, nr: 0.12, cap: 3 },
+    limo: { zf: 2.7, zr: -2.75, w: 0.98, y0: 0.36, belt: 1.08, nose: 0.86, hood: 1, tail: 1.04, cw: 1.2, wt: 0.55, rb: -1.5, rg: -2.05, roof: 1.78, f: 1.75, b: -1.8, r: 0.44, nf: 0.1, nr: 0.1, cap: 3 },
+    hatch: { zf: 1.95, zr: -1.75, w: 0.86, y0: 0.32, belt: 0.99, nose: 0.74, hood: 0.92, tail: 1, cw: 0.95, wt: 0.3, rb: -1.3, rg: -1.72, roof: 1.68, f: 1.22, b: -1.15, r: 0.38, nf: 0.16, nr: 0.12, cap: 3 },
+    tiny: { zf: 1.6, zr: -1.4, w: 0.76, y0: 0.32, belt: 1, nose: 0.78, hood: 0.92, tail: 1, cw: 1.02, wt: 0.55, rb: -1.15, rg: -1.38, roof: 1.74, f: 1, b: -0.92, r: 0.33, nf: 0.18, nr: 0.12, cap: 1 },
+    wagon: { zf: 2.35, zr: -2.4, w: 0.91, y0: 0.34, belt: 1.02, nose: 0.76, hood: 0.92, tail: 1.02, cw: 1, wt: 0.35, rb: -2, rg: -2.34, roof: 1.68, f: 1.45, b: -1.4, r: 0.4, nf: 0.14, nr: 0.08, cap: 3 },
+    mini: { zf: 2.3, zr: -2.35, w: 0.94, y0: 0.34, belt: 1.08, nose: 0.78, hood: 0.98, tail: 1.06, cw: 1.55, wt: 0.75, rb: -2.1, rg: -2.32, roof: 1.92, f: 1.5, b: -1.42, r: 0.4, nf: 0.16, nr: 0.08, cap: 3 },
+    suv: { zf: 2.3, zr: -2.3, w: 0.98, y0: 0.5, belt: 1.24, nose: 0.98, hood: 1.16, tail: 1.22, cw: 0.95, wt: 0.4, rb: -1.85, rg: -2.24, roof: 1.98, f: 1.42, b: -1.4, r: 0.48, nf: 0.1, nr: 0.08, cap: 3, clad: 1 },
+    box4: { zf: 2.1, zr: -2.05, w: 0.94, y0: 0.62, belt: 1.36, nose: 1.22, hood: 1.32, tail: 1.34, cw: 0.72, wt: 0.52, rb: -1.95, rg: -2.02, roof: 2.12, f: 1.35, b: -1.3, r: 0.52, nf: 0.03, nr: 0.02, cap: 3, clad: 1, sq: 1 },
+    pickup: { zf: 2.6, zr: -2.7, w: 0.99, y0: 0.54, belt: 1.24, nose: 1.04, hood: 1.18, tail: 1.2, cw: 1.05, wt: 0.55, rb: -0.35, rg: -0.55, roof: 1.96, f: 1.68, b: -1.6, r: 0.48, nf: 0.07, nr: 0.02, cap: 1, bed: -0.68, sq: 1 },
+    van: { zf: 2.35, zr: -2.6, w: 0.99, y0: 0.44, belt: 1.32, nose: 0.98, hood: 1.18, tail: 1.32, cw: 1.92, wt: 1.35, rb: -2.45, rg: -2.58, roof: 2.4, f: 1.65, b: -1.6, r: 0.42, nf: 0.1, nr: 0.02, cap: 1, sq: 1, blank: 0.45 },
+    open: { zf: 2.1, zr: -2.05, w: 0.9, y0: 0.32, belt: 0.95, nose: 0.68, hood: 0.84, tail: 0.92, cw: 0.55, wt: 0.12, rb: -0.1, rg: -1.2, roof: 1.42, f: 1.32, b: -1.28, r: 0.4, nf: 0.2, nr: 0.16, cap: 1, open: 1 },
+    fifty: { zf: 2.6, zr: -2.75, w: 0.98, y0: 0.36, belt: 1.08, nose: 0.9, hood: 1.02, tail: 1.06, cw: 0.75, wt: 0.25, rb: -0.95, rg: -1.65, roof: 1.68, f: 1.62, b: -1.55, r: 0.42, nf: 0.08, nr: 0.08, cap: 3 },
+    rod: { zf: 2.2, zr: -2, w: 0.72, y0: 0.42, belt: 1.12, nose: 1.02, hood: 1.08, tail: 0.98, cw: 0.35, wt: 0.12, rb: -0.85, rg: -1.25, roof: 1.72, f: 1.6, b: -1.3, r: 0.42, nf: 0.1, nr: 0.25, cap: 1, sq: 1 },
+    bubble: { zf: 1.35, zr: -1.35, w: 0.7, y0: 0.34, belt: 0.96, nose: 0.72, hood: 0.9, tail: 0.86, cw: 1.05, wt: 0.45, rb: -0.55, rg: -1.05, roof: 1.58, f: 0.88, b: -0.86, r: 0.29, nf: 0.36, nr: 0.34, cap: 0 }
+  };
+  return B4[style] || B4.coupe;
+}
+/* a car's numbers: the style's, with its own on top */
+function catShape(c) {
+  if (c.S) return c.S;
+  const S2 = { ...catBase(c.st), ...c.g || {}, st: c.st }, x = " " + (c.x || "") + " ";
+  S2.has = (k) => x.includes(" " + k + " ");
+  S2.opt = (k, d) => (new RegExp(" " + k + ":(\\S+)").exec(x) || [0, d])[1];
+  if (S2.has("three")) S2.w3 = 1;
+  S2.ww = S2.ww || (S2.r > 0.5 ? 0.38 : S2.r < 0.36 ? 0.22 : 0.3);
+  const ss2 = (a, b, v) => {
+    const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  }, L = (P, z) => {
+    for (let i = 0; i < P.length - 1; i++) if (z <= P[i][0] && z >= P[i + 1][0]) return P[i][1] + (P[i + 1][1] - P[i][1]) * (P[i][0] - z) / (P[i][0] - P[i + 1][0] || 1);
+    return z > P[0][0] ? P[0][1] : P[P.length - 1][1];
+  };
+  const bedY = S2.y0 + 0.36, topP = [[S2.zf, S2.nose], [S2.zf - 0.06, S2.nose + (S2.hood - S2.nose) * 0.36], [S2.zf - 0.2, S2.nose + (S2.hood - S2.nose) * 0.72], [S2.zf - 0.55, S2.hood], [S2.cw, S2.belt], [S2.rg, S2.belt]];
+  if (S2.bed != null) topP.push([S2.bed + 0.02, S2.belt], [S2.bed, bedY], [S2.zr, bedY]);
+  else topP.push([Math.min(S2.rg - 0.01, S2.zr + 0.3), S2.tail + (S2.belt - S2.tail) * 0.3], [S2.zr + 0.08, S2.tail], [S2.zr, S2.tail - 0.07]);
+  S2.bedY = bedY;
+  S2.top = (z) => L(topP, z);
+  /* wheels: which z, on the sides or (three-wheelers) one in the middle */
+  S2.axles = [S2.f, S2.b, ...S2.has("six") ? [S2.b - S2.r * 2 - 0.12] : []];
+  S2.arch = S2.axles.filter((z) => !(S2.w3 && z === S2.f));
+  const Ra = S2.r + (S2.sq ? 0.1 : 0.065);
+  S2.Ra = Ra;
+  S2.W = (z) => {
+    let w2 = S2.w * (1 - S2.nf * Math.pow(Math.max(0, (z - S2.zf + 0.95) / 0.95), 2.3) - S2.nr * Math.pow(Math.max(0, (S2.zr + 0.85 - z) / 0.85), 2.3));
+    const hip = S2.hip ?? 0.025;
+    for (const a of S2.arch) w2 += hip * (1 - ss2(Ra * 0.8, Ra * 1.7, Math.abs(z - a)));
+    return w2;
+  };
+  S2.bot = (z) => {
+    let y = S2.y0 + 0.1 * Math.pow(Math.max(0, (z - S2.zf + 0.4) / 0.4), 2) + 0.14 * Math.pow(Math.max(0, (S2.zr + 0.5 - z) / 0.5), 2);
+    for (const a of S2.arch) {
+      const d = Math.abs(z - a);
+      if (d < Ra) y = Math.max(y, (a === S2.f ? S2.r : S2.r2 || S2.r) + Math.sqrt(Ra * Ra - d * d) * (S2.sq ? 0.96 : 1));
+    }
+    return Math.min(y, S2.wing(z) - 0.07);
+  };
+  /* the tops of the wings: always clear of the tyres, however low the bonnet between them is */
+  S2.wing = (z) => {
+    let y = S2.top(z);
+    for (const a of S2.arch) {
+      const hi = (a === S2.f ? S2.r : S2.r2 || S2.r) + Ra + 0.085, k = 1 - ss2(Ra * 0.55, Ra * 2.1, Math.abs(z - a));
+      if (hi > y && S2.bed == null) y += (hi - y) * k;
+    }
+    return y;
+  };
+  /* one slice, from the middle of the top round to the sill */
+  S2.sec = (z) => {
+    const w2 = S2.W(z), t0 = S2.top(z), t2 = S2.wing(z), b = S2.bot(z), rs = Math.min(S2.sq ? 0.07 : 0.15, (t2 - b) * 0.45), cr = S2.sq ? 0.012 : 0.035, m = b + (t2 - rs - b) * 0.52;
+    return [[0, t0 + cr], [w2 * 0.56, t0 + cr * 0.7 + (t2 - t0) * 0.12], [w2 - rs * 1.15, t2], [w2 - rs * 0.32, t2 - rs * 0.34], [w2, t2 - rs], [w2 + (S2.sq ? 0 : 0.012), m], [w2 - (S2.sq ? 0.015 : 0.05), b]];
+  };
+  S2.sideX = (z, y) => {
+    const q = S2.sec(z);
+    for (let i = 2; i < 6; i++) if (y <= q[i][1] && y >= q[i + 1][1]) return q[i][0] + (q[i + 1][0] - q[i][0]) * (q[i][1] - y) / (q[i][1] - q[i + 1][1] || 1);
+    return y > q[2][1] ? q[2][0] : q[6][0];
+  };
+  /* the cabin: its line from the foot of the windscreen, over the roof, down to the boot */
+  S2.gw = S2.w - (S2.sq ? 0.05 : 0.1);
+  S2.tum = S2.tum ?? (S2.sq ? 0.09 : 0.3);
+  S2.gx = (y) => S2.gw - S2.tum * Math.max(0, y - S2.belt);
+  const rd = S2.roof - (S2.drop ?? (S2.sq ? 0.02 : 0.05)), midR = (S2.wt + S2.rb) / 2;
+  S2.cabP = [[S2.cw, S2.belt - 0.02], [S2.cw + (S2.wt - S2.cw) * 0.5, S2.belt + (S2.roof - S2.belt) * 0.52], [S2.wt, S2.roof - 0.035], [S2.wt + (midR - S2.wt) * 0.5, S2.roof - 5e-3], [midR, S2.roof], [S2.rb, rd], [S2.rb + (S2.rg - S2.rb) * 0.5, S2.belt + (rd - S2.belt) * 0.54], [S2.rg, S2.belt - 0.02]];
+  S2.cab = (z) => L(S2.cabP, z);
+  return c.S = S2;
+}
+function catBuild(c, body, paint2, P) {
+  const S2 = catShape(c), T3 = THREE8, seedN = c.id.split("").reduce((a, q) => a * 31 + q.charCodeAt(0) | 0, 7), rnd = (() => {
+    let s = Math.abs(seedN) % 2147483646 + 1;
+    return () => (s = s * 16807 % 2147483647) / 2147483647;
+  })();
+  const dark = P.trim, black = P.dark, chrome = P.chrome || mat("#d9dde4", { metalness: 1, roughness: 0.14, envK: 1.4 }), M2 = (c2, o) => mat(c2, o);
+  const mesh = (geo4, m, tag) => {
+    const o = new T3.Mesh(geo4, m);
+    if (tag) o.userData.stockLamp = tag;
+    body.add(o);
+    return o;
+  };
+  /* corners in, a smooth welded surface out. Mirrored if asked */
+  const surf = (V3, I3, m, tag, crease = 0.6) => {
+    /* every panel is turned to face away from the middle of the car, whichever way round its corners were given */
+    {
+      const cy = (S2.y0 + S2.belt) / 2 - 0.05, cz = (S2.zf + S2.zr) / 2;
+      let sum = 0;
+      for (let i = 0; i < I3.length; i += 3) {
+        const [a, b, c2] = [I3[i] * 3, I3[i + 1] * 3, I3[i + 2] * 3], ux = V3[b] - V3[a], uy = V3[b + 1] - V3[a + 1], uz = V3[b + 2] - V3[a + 2], vx = V3[c2] - V3[a], vy = V3[c2 + 1] - V3[a + 1], vz = V3[c2 + 2] - V3[a + 2];
+        sum += (uy * vz - uz * vy) * (V3[a] + V3[b] + V3[c2]) * 2 + (uz * vx - ux * vz) * (V3[a + 1] + V3[b + 1] + V3[c2 + 1] - cy * 3) + (ux * vy - uy * vx) * (V3[a + 2] + V3[b + 2] + V3[c2 + 2] - cz * 3) * 0.4;
+      }
+      if (sum < 0) for (let i = 0; i < I3.length; i += 3) [I3[i + 1], I3[i + 2]] = [I3[i + 2], I3[i + 1]];
+    }
+    let g = new T3.BufferGeometry();
+    g.setAttribute("position", new T3.Float32BufferAttribute(V3, 3));
+    const uv = [];
+    for (let i = 0; i < V3.length; i += 3) uv.push(V3[i + 2], V3[i + 1]);
+    g.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2));
+    g.setIndex(I3);
+    g = toCreasedNormals(g, crease);
+    return mesh(g, m, tag);
+  };
+  const box5 = (w2, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0, tag) => {
+    const g = new T3.BoxGeometry(w2, h, d), o = mesh(g, m, tag);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, rz);
+    return o;
+  }, pair = (f) => [-1, 1].forEach(f), rod = (r, len, m, x, y, z, ax = "z", n = 10, tag) => {
+    const g = new T3.CylinderGeometry(r, r, len, n);
+    if (ax === "z") g.rotateX(Math.PI / 2);
+    else if (ax === "x") g.rotateZ(Math.PI / 2);
+    const o = mesh(g, m, tag);
+    o.position.set(x, y, z);
+    return o;
+  };
+  /* ---- the body ---- */
+  {
+    const Z = /* @__PURE__ */ new Set(), add2 = (z) => z <= S2.zf && z >= S2.zr && Z.add(Math.round(z * 1e3) / 1e3);
+    for (const z of [S2.zf, S2.zf - 0.06, S2.zf - 0.2, S2.zf - 0.36, S2.zf - 0.55, S2.cw, S2.rg, S2.zr + 0.3, S2.zr + 0.08, S2.zr]) add2(z);
+    if (S2.bed != null) add2(S2.bed + 0.02), add2(S2.bed);
+    for (const a of S2.arch) for (const k of [-1.002, -0.97, -0.82, -0.55, -0.2, 0.2, 0.55, 0.82, 0.97, 1.002]) add2(a + k * S2.Ra);
+    for (let z = S2.zr; z < S2.zf; z += 0.42) if (![...Z].some((q) => Math.abs(q - z) < 0.12)) add2(z);
+    const zs = [...Z].sort((a, b) => b - a), V3 = [], I3 = [], n = 13;
+    for (const z of zs) {
+      const q = S2.sec(z);
+      for (let i = 6; i > 0; i--) V3.push(-q[i][0], q[i][1], z);
+      for (let i = 0; i <= 6; i++) V3.push(q[i][0], q[i][1], z);
+    }
+    for (let s = 0; s < zs.length - 1; s++) for (let i = 0; i < n - 1; i++) {
+      const a = s * n + i, b = a + 1, d = a + n, e = d + 1;
+      I3.push(a, d, b, b, d, e);
+    }
+    for (const [s, f] of [[0, 1], [zs.length - 1, 0]]) for (let i = 0; i < 6; i++) {
+      const a = s * n + i, b = a + 1, d = s * n + 12 - i, e = d - 1;
+      if (i < 5) f ? I3.push(a, b, d, b, e, d) : I3.push(a, d, b, b, d, e);
+      else f ? I3.push(a, b, d) : I3.push(a, d, b);
+    }
+    surf(V3, I3, paint2);
+    /* underneath, and the dark insides of the arches */
+    const wi = S2.w - S2.ww - 0.1;
+    box5(wi * 2, 0.24, S2.zf - S2.zr - 0.3, dark, 0, S2.y0 + 0.13, (S2.zf + S2.zr) / 2);
+    for (const a of S2.arch) {
+      const mn = (f) => Math.min(f(a + S2.Ra * 0.95), f(a - S2.Ra * 0.95), f(a)), x = mn(S2.W) - 0.07, lo = S2.r * 0.8;
+      /* a wide one up to the bonnet, and a slim one right under the wing where that's higher */
+      for (const [hi, wd] of [[mn(S2.top) - 0.05, S2.ww + 0.18], [mn(S2.wing) - 0.085, 0.07]]) if (hi > lo) pair((s) => box5(wd, hi - lo, S2.Ra * 1.94, dark, s * (x - 0.02 - wd / 2), (hi + lo) / 2, a));
+    }
+  }
+  /* ---- the cabin ---- */
+  const cabQ = (za, zb, ya, yb, m, off, y0a = S2.belt, y0b = S2.belt) => pair((s) => {
+    /* a piece of the cabin's side between two uprights: za/zb front and back at the bottom, ya/yb the same up at the roofline */
+    const p = [[za, y0a], [zb, y0b], [yb[0], yb[1]], [ya[0], ya[1]]], V3 = [];
+    for (const [z, y] of p) V3.push(s * (S2.gx(y) + off), y, z);
+    surf(V3, s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3], m);
+  });
+  if (S2.open) {
+    /* an open one: windscreen in its frame, seats, and somewhere for the roof to go */
+    const x0 = S2.gx(S2.belt), x1 = S2.gx(S2.roof) - 0.04, hz = S2.wt - S2.cw;
+    surf([-x0, S2.belt - 0.03, S2.cw, x0, S2.belt - 0.03, S2.cw, x1, S2.roof, S2.wt, -x1, S2.roof, S2.wt], [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], P.glass);
+    const a = Math.atan2(-hz, S2.roof - S2.belt), l = Math.hypot(hz, S2.roof - S2.belt);
+    pair((s) => box5(0.05, l, 0.05, S2.has("chrome") ? chrome : black, s * (x0 + x1) / 2, (S2.belt + S2.roof) / 2, (S2.cw + S2.wt) / 2, -a, 0, s * 0.12));
+    box5(x1 * 2 + 0.04, 0.05, 0.06, S2.has("chrome") ? chrome : black, 0, S2.roof, S2.wt);
+    box5(S2.gw * 2 - 0.14, 0.03, S2.wt - S2.rg - 0.1, black, 0, S2.belt + 0.035, (S2.cw - 0.3 + S2.rg) / 2);
+    const lea = M2(S2.opt("seat", "#5a2f22"), { roughness: 0.7 });
+    pair((s) => {
+      box5(0.5, 0.14, 0.5, lea, s * 0.38, S2.belt + 0.1, S2.wt - 0.62);
+      box5(0.5, 0.46, 0.14, lea, s * 0.38, S2.belt + 0.28, S2.wt - 0.92, -0.14);
+      if (S2.has("hoops")) rod(0.035, 0.34, chrome, s * 0.38, S2.belt + 0.42, S2.rg + 0.05, "y");
+    });
+    if (S2.has("softtop")) box5(S2.gw * 1.8, 0.16, 0.4, M2("#26231f", { roughness: 0.95 }), 0, S2.belt + 0.09, S2.rg - 0.1);
+  } else {
+    const V3 = [], I3 = [], cp = S2.cabP, n = 6;
+    for (const [z, y] of cp) {
+      const xb = S2.gx(S2.belt), xt = S2.gx(y), r = Math.min(0.09, Math.max(0, (y - S2.belt) * 0.4)), xs = xt - (y > S2.belt + 0.1 ? r : 0);
+      V3.push(-xb, S2.belt - 0.03, z, -xt, Math.max(S2.belt - 0.02, y - r), z, -xs, y, z, xs, y, z, xt, Math.max(S2.belt - 0.02, y - r), z, xb, S2.belt - 0.03, z);
+    }
+    for (let s = 0; s < cp.length - 1; s++) for (let i = 0; i < n - 1; i++) {
+      const a = s * n + i, b = a + 1, d = a + n, e = d + 1;
+      I3.push(a, d, b, b, d, e);
+    }
+    surf(V3, I3, P.glass);
+    /* the roof skin, a hair proud of the glass, wrapping over the edges */
+    const RV = [], RI = [], rs = [cp[2], cp[3], cp[4], cp[5]], ov = 0.014, roofM = S2.has("vinyl") ? M2("#1d1b1a", { roughness: 0.95 }) : S2.has("whiteroof") ? M2("#efece2", { roughness: 0.35 }) : S2.has("blackroof") ? M2("#0f1013", { roughness: 0.2 }) : S2.has("glassroof") ? null : paint2;
+    if (roofM) {
+      const ext = [[rs[0][0] + 0.05, rs[0][1] - 0.02], ...rs, [rs[3][0] - 0.05, rs[3][1] - 0.03]];
+      for (const [z, y] of ext) {
+        const xt = S2.gx(y) + ov;
+        RV.push(-xt - 0.004, y - 0.11, z, -xt, y - 0.06, z, -xt + 0.1, y + ov, z, xt - 0.1, y + ov, z, xt, y - 0.06, z, xt + 0.004, y - 0.11, z);
+      }
+      for (let s = 0; s < ext.length - 1; s++) for (let i = 0; i < 5; i++) {
+        const a = s * 6 + i, b = a + 1, d = a + 6, e = d + 1;
+        RI.push(a, d, b, b, d, e);
+      }
+      surf(RV, RI, roofM);
+    }
+    /* pillars. The screen pillar follows the glass; the back one is as wide as the car says */
+    const py = S2.roof - 0.09, along = (t2) => [S2.cw + (S2.wt - S2.cw) * t2, S2.belt + (S2.roof - 0.035 - S2.belt) * t2], back = (t2) => [S2.rg + (S2.rb - S2.rg) * t2, S2.belt + (cp[5][1] - S2.belt) * t2], cpw = S2.cp ?? (S2.sq ? 0.2 : 0.16), pm = roofM || paint2, bw2 = 0.05;
+    cabQ(S2.cw - 0.01, S2.cw - 0.12, along(0.97), [along(0.97)[0] - 0.08, along(0.97)[1] - 0.02], S2.has("blackroof") ? pm : paint2, 0.012);
+    cabQ(S2.rg + cpw, S2.rg + 0.01, [back(0.97)[0] + cpw * 0.55, back(0.97)[1] - 0.02], back(0.97), S2.has("vinyl") ? pm : paint2, 0.012);
+    const win0 = S2.cw - 0.2, win1 = S2.rg + cpw, mids = [];
+    if (S2.blank != null) cabQ(S2.blank, S2.rg + 0.02, [S2.blank - 0.02, py + 0.02], [S2.rb + 0.02, py], paint2, 0.013), mids.push(S2.blank);
+    const nd = S2.cap > 1 ? 2 : 1, span = (S2.blank ?? S2.rb) - S2.wt;
+    if (nd === 2 && S2.blank == null) mids.push(S2.wt - 0.72 * Math.min(1, -span / 1.3) - 0.05);
+    if ((/wagon|mini|suv|limo/.test(c.st) || S2.has("win3")) && S2.blank == null) mids.push(S2.rb + Math.min(0.75, -span * 0.36));
+    if (nd === 1 && /tiny|pickup|van|bubble/.test(c.st) === false && S2.rb < S2.wt - 1.1 && S2.blank == null) mids.push(S2.wt - 0.9);
+    for (const z of mids) cabQ(z + bw2, z - bw2, [z + bw2 - 0.04, py], [z - bw2 - 0.04, py], S2.has("chrome") ? black : dark, 0.0125);
+    if (S2.has("chrome") || S2.has("winline")) pair((s) => box5(0.02, 0.025, win0 - win1 + 0.25, chrome, s * (S2.gx(S2.belt) + 0.02), S2.belt + 0.025, (win0 + win1) / 2));
+  }
+  /* ---- shut lines, handles, mirrors ---- */
+  const line2 = (z, y0, y1, m = P.line, w2 = 0.018) => pair((s) => {
+    const x = (y) => S2.sideX(z, y) + 5e-3, ys = [y1, (y0 + y1) / 2, y0], V3 = [];
+    for (const y of ys) V3.push(s * x(y), y, z + w2 / 2, s * x(y), y, z - w2 / 2);
+    surf(V3, s > 0 ? [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5] : [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4], m);
+  }), band = (z0, z1, y, h, m, off = 0.012) => pair((s) => {
+    const n = Math.max(1, Math.ceil((z0 - z1) / 0.5)), V3 = [], I3 = [];
+    for (let i = 0; i <= n; i++) {
+      const z = z0 + (z1 - z0) * i / n, x = S2.sideX(z, y) + off;
+      V3.push(s * x, y + h / 2, z, s * (x + 2e-3), y - h / 2, z);
+      if (i) {
+        const a = i * 2 - 2;
+        s > 0 ? I3.push(a, a + 1, a + 2, a + 2, a + 1, a + 3) : I3.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+      }
+    }
+    surf(V3, I3, m);
+  });
+  const dz0 = Math.min(S2.cw - 0.08, S2.f - S2.Ra - 0.05), dz1 = Math.max(S2.b + S2.Ra + 0.04, S2.bed != null ? S2.bed + 0.1 : S2.open ? S2.rg : S2.st === "van" ? S2.blank : -9), sy0 = S2.y0 + 0.09, sy1 = S2.belt - 0.1;
+  const cuts = S2.cap > 1 ? [dz0, (dz0 + dz1) / 2 - 0.02, dz1] : [dz0, Math.max(dz1, dz0 - 1.15)], hm = S2.has("chrome") ? chrome : S2.has("flush") ? P.line : /^s/.test(c.id) ? dark : black;
+  if (!S2.has("nodoors")) for (const z of cuts) line2(z, sy0, sy1);
+  for (let i = 1; i < cuts.length; i++) pair((s) => box5(0.03, 0.03, 0.16, hm, s * (S2.sideX(cuts[i] + 0.16, sy1 - 0.08) + 0.012), sy1 - 0.08, cuts[i] + 0.16));
+  if (S2.bed == null && c.st !== "van" && S2.rg > S2.zr + 0.35) {
+    const z = S2.rg - 0.06;
+    box5(S2.W(z) * 1.62, 6e-3, 0.016, P.line, 0, S2.top(z) + 0.034, z);
+  }
+  if (!S2.has("nomirror")) pair((s) => {
+    if (s > 0 && S2.has("onemirror")) return;
+    const z = S2.cw - 0.28, x = S2.gx(S2.belt) + 0.06;
+    box5(0.12, 0.025, 0.05, dark, s * (x + 0.02), S2.belt + 0.07, z);
+    box5(0.15, S2.sq ? 0.2 : 0.12, 0.09, S2.has("chrome") ? chrome : S2.sq ? dark : paint2, s * (x + 0.12), S2.belt + (S2.sq ? 0.16 : 0.12), z, 0, s * -0.15);
+  });
+  /* ---- the face ---- */
+  const wF = S2.W(S2.zf), wR = S2.W(S2.zr), nT = S2.nose - 0.02, bF = S2.bot(S2.zf), tT = S2.bed != null ? S2.belt : S2.top(S2.zr), bR = S2.bot(S2.zr), zf = S2.zf, zr = S2.zr;
+  const lit = M2("#fff6d8", { emissive: "#fff1c0", emissiveIntensity: 1.6 }), red = M2("#ff2a3a", { emissive: "#ff1f2f", emissiveIntensity: 1.2 }), amb = M2("#ff9a2a", { roughness: 0.4 }), hous = M2("#14161c", { roughness: 0.4 });
+  const hy = c.hy ?? bF + (nT - bF) * (S2.sq ? 0.62 : 0.66), hx = wF * 0.74, H3 = c.h || "sq", G4 = c.gr || "slot", ty = c.ty ?? bR + (tT - bR) * (S2.sq ? 0.52 : 0.68), T4 = c.t || "sq";
+  const round2 = (r, x, y, z, dir, m, tag, ring3 = chrome) => {
+    rod(r + 0.022, 0.05, ring3, x, y, z, "z", 16, tag);
+    rod(r, 0.02, m, x, y, z + dir * 0.03, "z", 16, tag);
+  };
+  pair((s) => {
+    if (H3 === "rd") round2(S2.r > 0.36 ? 0.115 : 0.095, s * hx, hy, zf + 0.01, 1, lit, "h");
+    else if (H3 === "rd2") for (const o of [0, 0.23]) round2(0.09, s * (hx + 0.02 - o), hy, zf + 0.01, 1, lit, "h");
+    else if (H3 === "pod") {
+      rod(0.13, 0.26, S2.has("chrome") ? chrome : paint2, s * (wF + 0.03), hy + 0.08, zf - 0.22, "z", 14);
+      round2(0.105, s * (wF + 0.03), hy + 0.08, zf - 0.08, 1, lit, "h");
+    } else if (H3 === "slim" || H3 === "bar") {
+      box5(0.44, 0.075, 0.05, hous, s * (wF - 0.26), hy + 0.03, zf + 5e-3, 0, 0, s * 0.12, "h");
+      box5(0.4, 0.03, 0.055, lit, s * (wF - 0.26), hy + 0.035, zf + 0.01, 0, 0, s * 0.12, "h");
+    } else if (H3 === "tri") {
+      box5(0.1, 0.06, 0.05, lit, s * (wF - 0.1), hy + 0.05, zf + 8e-3, 0, 0, 0, "h");
+      box5(0.1, 0.06, 0.05, lit, s * (wF - 0.23), hy + 0.02, zf + 8e-3, 0, 0, 0, "h");
+      box5(0.1, 0.06, 0.05, lit, s * (wF - 0.36), hy - 0.01, zf + 8e-3, 0, 0, 0, "h");
+    } else if (H3 === "stack") {
+      box5(0.24, 0.32, 0.05, hous, s * (wF - 0.15), hy, zf, 0, 0, 0, "h");
+      for (const o of [-0.08, 0.08]) box5(0.19, 0.12, 0.05, lit, s * (wF - 0.15), hy + o, zf + 0.012, 0, 0, 0, "h");
+    } else if (H3 === "pop") {
+      const z = zf - 0.36, y = S2.top(z);
+      box5(0.34, 0.13, 0.2, paint2, s * (wF - 0.24), y + 0.06, z);
+      box5(0.28, 0.085, 0.02, lit, s * (wF - 0.24), y + 0.07, z + 0.105, 0, 0, 0, "h");
+    } else {
+      box5(0.36, 0.17, 0.05, hous, s * (wF - 0.22), hy, zf - 2e-3, 0, 0, 0, "h");
+      box5(0.31, 0.125, 0.055, lit, s * (wF - 0.22), hy, zf + 0.01, 0, 0, 0, "h");
+    }
+    if (H3 !== "slim" && H3 !== "bar" && H3 !== "tri") box5(0.1, 0.05, 0.03, amb, s * (wF - 0.09), Math.max(bF + 0.07, hy - 0.15), zf + 0.01);
+  });
+  if (H3 === "bar") box5(wF * 1.2, 0.022, 0.05, lit, 0, hy + 0.05, zf + 0.012, 0, 0, 0, "h");
+  /* grilles */
+  const gw = wF * 2 - (H3 === "rd2" ? 1.08 : H3 === "slim" || H3 === "bar" || H3 === "pop" ? 0.5 : 0.92), gh = nT - bF;
+  const bars = (w2, h, x, y, n, m, vert) => {
+    for (let i = 0; i < n; i++) vert ? box5(0.022, h * 0.92, 0.04, m, x - w2 / 2 + (i + 0.5) * w2 / n, y, zf + 0.014) : box5(w2 * 0.96, 0.018, 0.04, m, x, y - h / 2 + (i + 0.5) * h / n, zf + 0.014);
+  };
+  if (G4 === "slot") box5(gw, 0.09, 0.04, dark, 0, hy, zf), box5(gw * 1.1, 0.12, 0.04, dark, 0, bF + gh * 0.24, zf);
+  else if (G4 === "egg") box5(gw, 0.2, 0.04, dark, 0, hy, zf), bars(gw, 0.2, 0, hy, 3, chrome), bars(gw, 0.2, 0, hy, 9, chrome, 1);
+  else if (G4 === "bars") box5(gw, 0.2, 0.04, dark, 0, hy, zf), bars(gw, 0.2, 0, hy, 4, chrome);
+  else if (G4 === "tall") {
+    const h = Math.min(0.5, gh * 0.86);
+    box5(0.62, h + 0.05, 0.05, chrome, 0, hy - 0.02, zf + 2e-3);
+    box5(0.56, h, 0.055, dark, 0, hy - 0.02, zf + 6e-3);
+    for (let i = 0; i < 9; i++) box5(0.018, h * 0.96, 0.03, chrome, -0.24 + i * 0.06, hy - 0.02, zf + 0.03);
+  } else if (G4 === "slats") for (let i = 0; i < 6; i++) box5(0.07, 0.26, 0.04, dark, -0.31 + i * 0.124, hy, zf + 4e-3);
+  else if (G4 === "mouth") box5(gw * 1.12, gh * 0.4, 0.05, dark, 0, bF + gh * 0.3, zf), bars(gw * 1.1, gh * 0.4, 0, bF + gh * 0.3, 3, black);
+  else if (G4 === "wide") box5(wF * 1.7, gh * 0.3, 0.05, dark, 0, bF + gh * 0.28, zf), pair((s) => box5(0.05, gh * 0.34, 0.09, dark, s * wF * 0.42, bF + gh * 0.28, zf));
+  else if (G4 === "big") {
+    box5(gw * 1.05, gh * 0.5, 0.05, chrome, 0, hy - 0.05, zf + 2e-3);
+    box5(gw * 1.05 - 0.08, gh * 0.5 - 0.07, 0.06, dark, 0, hy - 0.05, zf + 4e-3);
+    bars(gw, gh * 0.44, 0, hy - 0.05, 3, black);
+  } else if (G4 === "oval") {
+    rod(0.2, 0.05, chrome, 0, hy - 0.03, zf, "z", 18).scale.set(1.5, 0.75, 1);
+    rod(0.18, 0.06, dark, 0, hy - 0.03, zf + 5e-3, "z", 18).scale.set(1.5, 0.72, 1);
+  } else if (G4 === "blank") box5(0.12, 0.05, 0.03, chrome, 0, hy + 0.02, zf + 6e-3);
+  if (!S2.has("nobadge") && G4 !== "blank" && G4 !== "slats") rod(0.045, 0.02, chrome, 0, Math.min(nT - 0.05, hy + (G4 === "tall" ? 0.3 : 0.14)), zf + 0.02, "z", 12);
+  /* bumpers */
+  const bp = c.bp || "body", bm = bp === "chrome" ? chrome : dark, bh2 = S2.sq ? 0.2 : 0.13;
+  if (bp !== "body") for (const [z, w2, y, e] of [[zf, wF, bF + bh2 * 0.55, 1], [zr, wR, bR + bh2 * 0.35, -1]]) {
+    if (e < 0 && S2.has("norear") || e > 0 && S2.has("nofront")) continue;
+    const tilt = S2.has("droop") && e > 0 ? 0.07 : 0;
+    box5(w2 * 2 + 0.14, bh2, 0.13, bm, 0, y - tilt * 0.6, z + e * 0.06, 0, 0, tilt);
+    pair((s) => box5(0.12, bh2, 0.36, bm, s * (w2 + 0.045), y, z - e * 0.12, 0, s * e * -0.22));
+    if (S2.has("over")) pair((s) => box5(0.08, bh2 * 1.9, 0.1, bm, s * w2 * 0.45, y + 0.02, z + e * 0.13));
+  } else {
+    box5(wF * 1.9, 0.05, 0.12, dark, 0, bF + 0.02, zf - 0.02);
+    box5(wR * 1.8, 0.08, 0.1, dark, 0, bR + 0.03, zr + 0.01);
+  }
+  /* plates */
+  box5(0.5, 0.12, 0.02, M2("#f4f2ea", { roughness: 0.6 }), 0, bR + (tT - bR) * 0.3, zr - (bp === "body" ? 0.02 : 0.13));
+  box5(0.38, 0.045, 0.025, M2("#2a3a66", { roughness: 0.6 }), 0, bR + (tT - bR) * 0.3, zr - (bp === "body" ? 0.022 : 0.132));
+  /* tail lamps */
+  if (S2.bed != null) {
+    /* the bed: sides, tailgate, ribbed floor */
+    const L4 = S2.bed - zr, zc = (S2.bed + zr) / 2, h = S2.belt - S2.bedY + 0.02;
+    pair((s) => box5(0.08, h, L4, paint2, s * (S2.w - 0.05), S2.bedY + h / 2, zc)), pair((s) => box5(0.12, 0.03, L4, dark, s * (S2.w - 0.055), S2.belt + 0.03, zc));
+    box5(S2.w * 2 - 0.02, h, 0.07, paint2, 0, S2.bedY + h / 2, zr + 0.035);
+    box5(S2.w * 2 - 0.1, h, 0.06, paint2, 0, S2.bedY + h / 2, S2.bed - 0.02);
+    box5(S2.w * 2 - 0.18, 0.02, L4 - 0.1, dark, 0, S2.bedY + 0.03, zc);
+    for (let i = -3; i <= 3; i++) box5(0.05, 0.02, L4 - 0.14, black, i * 0.24, S2.bedY + 0.045, zc);
+    if (S2.has("tonneau")) box5(S2.w * 2 - 0.1, 0.04, L4 - 0.02, dark, 0, S2.belt + 0.05, zc);
+  }
+  const tw = S2.bed != null ? S2.w - 0.02 : wR;
+  pair((s) => {
+    if (T4 === "rd2") for (const o of [0, 0.24]) round2(0.085, s * (tw * 0.8 - o), ty, zr - 0.01, -1, red, "t", hous);
+    else if (T4 === "rd") round2(0.09, s * tw * 0.8, ty, zr - 0.01, -1, red, "t");
+    else if (T4 === "vert") box5(0.13, Math.min(0.42, (tT - bR) * 0.55), 0.05, red, s * (tw - 0.09), ty, zr - 0.012, 0, 0, 0, "t");
+    else if (T4 === "slim" || T4 === "bar") box5(0.46, 0.05, 0.05, red, s * (tw - 0.25), ty + 0.04, zr - 0.01, 0, 0, s * -0.08, "t");
+    else if (T4 === "tri3") for (let i = 0; i < 3; i++) box5(0.07, 0.16, 0.04, red, s * (tw - 0.1 - i * 0.12), ty, zr - 0.01, 0, 0, 0, "t");
+    else if (T4 === "fin") {
+      const z = zr + 0.5, y = S2.top(z);
+      for (let i = 0; i < 4; i++) box5(0.055, 0.1 + i * 0.07, 0.34, paint2, s * (S2.W(z) - 0.08), y + (0.1 + i * 0.07) / 2 - 0.02, z + 0.42 - i * 0.3, -0.12);
+      box5(0.07, 0.1, 0.12, chrome, s * (S2.W(z) - 0.08), y + 0.24, zr - 0.02);
+      const o = mesh(new T3.ConeGeometry(0.05, 0.2, 10), red, "t");
+      o.rotation.x = -Math.PI / 2;
+      o.position.set(s * (S2.W(z) - 0.08), y + 0.24, zr - 0.16);
+      round2(0.07, s * tw * 0.78, ty - 0.1, zr - 0.01, -1, red, "t");
+    } else {
+      box5(0.36, 0.15, 0.05, red, s * (tw - 0.2), ty, zr - 0.012, 0, 0, 0, "t");
+      box5(0.09, 0.12, 0.055, amb, s * (tw - 0.06), ty, zr - 0.013);
+      box5(0.09, 0.12, 0.056, M2("#e9e9ee", { roughness: 0.3 }), s * (tw - 0.32), ty, zr - 0.013);
+    }
+  });
+  if (T4 === "bar") box5(tw * 1.3, 0.03, 0.05, red, 0, ty + 0.05, zr - 0.01, 0, 0, 0, "t");
+  /* exhausts */
+  for (const x of c.ex || []) {
+    if (x === "side") pair((s) => rod(0.055, 1.5, chrome, s * (S2.w - 0.02), S2.y0 + 0.02, (S2.f + S2.b) / 2, "z", 10));
+    else if (x === "stack") pair((s) => rod(0.05, 1, chrome, s * (S2.gw - 0.06), S2.roof - 0.3, S2.bed != null ? S2.bed - 0.14 : S2.rg, "y", 10));
+    else exhaustTip(body, P, x, bR + 0.04, zr);
+  }
+  /* ---- everything else ---- */
+  const sp2 = c.sp, zt = zr + 0.18, yt = S2.top(zt);
+  if (sp2 === "lip" || sp2 === "duck") box5(wR * 1.9, sp2 === "duck" ? 0.1 : 0.05, 0.2, paint2, 0, yt + (sp2 === "duck" ? 0.07 : 0.05), zr + 0.12, 0.28);
+  else if (sp2 === "wing" || sp2 === "big") {
+    const h = sp2 === "big" ? 0.5 : 0.28, cf = sp2 === "big" ? dark : paint2;
+    pair((s) => box5(0.05, h, 0.2, dark, s * wR * 0.6, yt + h / 2, zr + 0.24));
+    box5(S2.w * (sp2 === "big" ? 2 : 1.84), 0.04, sp2 === "big" ? 0.42 : 0.3, cf, 0, yt + h, zr + 0.2, 0.08);
+    pair((s) => box5(0.03, 0.18, 0.4, cf, s * S2.w * (sp2 === "big" ? 1 : 0.92), yt + h + 0.02, zr + 0.2));
+  } else if (sp2 === "roof") box5(S2.gx(S2.roof) * 1.9, 0.05, 0.3, paint2, 0, S2.cabP[5][1] + 0.01, S2.rb - 0.1, 0.1);
+  if (S2.has("diff")) for (let i = -2; i <= 2; i++) box5(0.02, 0.14, 0.3, dark, i * 0.2, bR + 0.02, zr + 0.1);
+  if (S2.has("split")) box5(wF * 2 + 0.16, 0.025, 0.24, dark, 0, bF - 0.01, zf + 0.02);
+  if (S2.has("skirt")) box5(S2.w * 2 + 0.06, 0.06, S2.f - S2.b - S2.Ra * 2 - 0.05, dark, 0, S2.y0 + 0.03, (S2.f + S2.b) / 2);
+  if (S2.has("intake")) band(S2.b + S2.Ra + 0.42, S2.b + S2.Ra + 0.04, S2.belt - 0.26, 0.2, dark, 0.01);
+  if (S2.has("vent")) for (let i = 0; i < 3; i++) band(S2.f - S2.Ra - 0.06 - i * 0.09, S2.f - S2.Ra - 0.11 - i * 0.09, S2.belt - 0.24, 0.16, dark, 8e-3);
+  const hz = (S2.zf - 0.5 + S2.cw) / 2, hY = S2.top(hz) + 0.03;
+  if (S2.has("scoop")) box5(0.52, 0.12, 0.6, paint2, 0, hY + 0.05, hz), box5(0.46, 0.07, 0.03, dark, 0, hY + 0.06, hz + 0.3);
+  if (S2.has("blower")) {
+    box5(0.42, 0.24, 0.5, chrome, 0, hY + 0.14, hz);
+    box5(0.5, 0.16, 0.3, dark, 0, hY + 0.33, hz + 0.05);
+    for (const x of [-0.14, 0, 0.14]) rod(0.05, 0.04, chrome, x, hY + 0.34, hz + 0.21, "z", 10);
+  }
+  if (S2.has("hoodvent")) pair((s) => box5(0.22, 0.02, 0.42, dark, s * 0.36, hY + 0.012, hz, (S2.belt - S2.hood) * -0.3));
+  if (S2.has("louvre")) for (let i = 0; i < 5; i++) {
+    const t2 = (i + 0.6) / 5.4, z = S2.rb + (S2.rg - S2.rb) * t2;
+    box5(S2.gx(S2.cab(z)) * 1.72, 0.022, 0.15, dark, 0, S2.cab(z) + 0.035, z, 0.1);
+  }
+  if (S2.has("enginecover")) for (let i = 0; i < 4; i++) box5(S2.w * 1.05, 0.02, 0.09, dark, 0, S2.top(S2.rg - 0.12 - i * 0.02) + 0.04, S2.rg + 0.05 - i * 0.13);
+  const strM = M2(S2.opt("sc", "#f2efe6"), { roughness: 0.35 });
+  if (S2.has("stripe") || S2.has("twin")) {
+    const xs = S2.has("twin") ? [-0.17, 0.17] : [S2.has("off") ? 0.4 : 0], w2 = S2.has("twin") ? 0.17 : 0.34;
+    for (const x of xs) {
+      const run = (z0, z1, f) => {
+        const V3 = [], I3 = [], n = Math.max(2, Math.ceil(Math.abs(z0 - z1) / 0.12));
+        for (let i = 0; i <= n; i++) {
+          const z = z0 + (z1 - z0) * i / n;
+          V3.push(x - w2 / 2, f(z), z, x + w2 / 2, f(z), z);
+          if (i) I3.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+        }
+        surf(V3, I3, strM);
+      };
+      run(zf - 0.02, S2.cw + 0.02, (z) => S2.top(z) + 0.055 + (S2.nf > 0.15 ? 0.012 : 0));
+      if (!S2.open && !S2.has("vinyl") && !S2.has("glassroof")) run(S2.wt, S2.rb, (z) => S2.cab(z) + 0.022);
+      if (S2.bed == null && S2.rg > zr + 0.3) run(S2.rg - 0.02, zr + 0.01, (z) => S2.top(z) + 0.043);
+    }
+  }
+  if (S2.has("side")) band(S2.f - S2.Ra - 0.03, S2.b + S2.Ra + 0.03, S2.y0 + 0.26, 0.13, strM);
+  if (S2.has("wood")) {
+    band(S2.f - S2.Ra - 0.05, S2.b + S2.Ra + 0.05, (S2.y0 + S2.belt) / 2 + 0.03, S2.belt - S2.y0 - 0.32, M2("#7a5230", { roughness: 0.8 }), 0.01);
+    if (S2.b - S2.Ra > zr + 0.3) band(S2.b - S2.Ra - 0.06, zr + 0.16, (S2.y0 + S2.belt) / 2 + 0.1, S2.belt - S2.y0 - 0.44, M2("#7a5230", { roughness: 0.8 }), 0.01);
+  }
+  if (S2.has("chrome") || S2.has("trimline")) band(S2.f - S2.Ra - 0.02, S2.b + S2.Ra + 0.02, S2.belt - 0.3, 0.03, S2.has("chrome") ? chrome : dark, 0.016);
+  if (S2.clad || S2.has("clad")) band(S2.f - S2.Ra - 0.01, S2.b + S2.Ra + 0.01, S2.y0 + 0.13, 0.17, dark, 0.022);
+  if (S2.has("flares")) for (const a of S2.arch) pair((s) => {
+    const V3 = [], I3 = [], n = 9;
+    for (let i = 0; i <= n; i++) {
+      const t2 = Math.PI * i / n, z = a + Math.cos(t2) * S2.Ra, y = S2.r + Math.sin(t2) * S2.Ra, z2 = a + Math.cos(t2) * (S2.Ra + 0.09), y2 = S2.r + Math.sin(t2) * (S2.Ra + 0.09), x = S2.W(a);
+      V3.push(s * (x + 0.075), y, z, s * (x + 5e-3), y2, z2, s * (x - 0.1), y, z);
+      if (i) {
+        const q = i * 3 - 3;
+        for (const [m, k] of [[0, 1], [2, 0]]) s > 0 ? I3.push(q + m, q + k, q + m + 3, q + m + 3, q + k, q + k + 3) : I3.push(q + m, q + m + 3, q + k, q + m + 3, q + k + 3, q + k);
+      }
+    }
+    surf(V3, I3, S2.has("bodyflares") ? paint2 : dark, null, 0.5);
+  });
+  const rY = S2.roof + 0.02, rz = (S2.wt + S2.rb) / 2, rl = S2.wt - S2.rb, rx = S2.gx(S2.roof) - 0.12;
+  if (S2.has("rails") || S2.has("rack")) pair((s) => box5(0.04, 0.04, rl * 0.86, S2.has("chrome") ? chrome : dark, s * rx, rY + 0.07, rz)), [-1, 1].forEach((e) => pair((s) => box5(0.04, 0.07, 0.05, dark, s * rx, rY + 0.03, rz + e * rl * 0.38)));
+  if (S2.has("rack")) for (let i = 0; i < 5; i++) box5(rx * 2, 0.025, 0.04, dark, 0, rY + 0.09, rz + rl * (0.36 - i * 0.18));
+  if (S2.has("cases")) box5(0.7, 0.24, 0.5, M2("#6b3f24", { roughness: 0.8 }), -0.2, rY + 0.22, rz + 0.2), box5(0.5, 0.18, 0.6, M2("#3c5a4a", { roughness: 0.8 }), 0.35, rY + 0.19, rz - 0.3), box5(0.6, 0.16, 0.4, M2("#8a8272", { roughness: 0.9 }), -0.15, rY + 0.42, rz + 0.18);
+  if (S2.has("mattress")) box5(rx * 1.9, 0.2, rl * 1.1, M2("#d9d2c0", { roughness: 1 }), 0.05, rY + 0.13, rz, 0.02, 0.05), box5(rx * 2, 0.015, 0.05, M2("#c8772a"), 0, rY + 0.24, rz + 0.3), box5(rx * 2, 0.015, 0.05, M2("#c8772a"), 0, rY + 0.24, rz - 0.35);
+  if (S2.has("lightbar")) box5(rx * 1.8, 0.09, 0.08, dark, 0, rY + 0.09, S2.wt - 0.06), box5(rx * 1.7, 0.05, 0.03, lit, 0, rY + 0.09, S2.wt - 0.015, 0, 0, 0, "h");
+  if (S2.has("taxi")) box5(0.5, 0.16, 0.2, M2("#ffd84a", { emissive: "#ffc020", emissiveIntensity: 0.5 }), 0, rY + 0.1, rz + 0.1);
+  if (S2.has("sign")) box5(0.08, 0.42, 0.9, M2("#f4f1ea", { roughness: 0.6 }), 0, rY + 0.24, rz), pair((s) => box5(0.02, 0.24, 0.7, M2(S2.opt("sc", "#d62828"), { roughness: 0.6 }), s * 0.05, rY + 0.26, rz));
+  if (S2.has("cone")) {
+    const o = mesh(new T3.ConeGeometry(0.2, 0.5, 14), M2("#d39a55", { roughness: 0.9 }));
+    o.rotation.x = Math.PI;
+    o.position.set(0, rY + 0.3, rz + 0.4);
+    const q = mesh(new T3.SphereGeometry(0.24, 14, 10), M2("#f6d7e0", { roughness: 0.8 }));
+    q.position.set(0, rY + 0.64, rz + 0.4);
+  }
+  if (S2.has("pickle")) {
+    const pk = M2("#4f8f2f", { roughness: 0.45 }), o = mesh(new T3.SphereGeometry(0.34, 16, 12), pk);
+    o.scale.set(1, 0.95, 3.1);
+    o.position.set(0, rY + 0.3, -0.05);
+    for (let i = 0; i < 16; i++) {
+      const t2 = rnd() * 6.28, z = (rnd() - 0.5) * 1.6, q = 0.34 * Math.sqrt(Math.max(0, 1 - (z / 1.054) ** 2)), w2 = mesh(new T3.SphereGeometry(0.035, 6, 5), M2("#3c7422", { roughness: 0.5 }));
+      w2.position.set(Math.cos(t2) * q, rY + 0.3 + Math.sin(t2) * q * 0.95, z - 0.05);
+    }
+  }
+  if (S2.has("sunroof")) box5(rx * 1.2, 0.012, 0.5, M2("#0c1016", { roughness: 0.08, metalness: 0.5 }), 0, S2.cab(S2.wt - 0.5) + 0.02, S2.wt - 0.5);
+  if (S2.has("spare")) rod(S2.r * 0.92, 0.22, M2("#15171c", { roughness: 0.9 }), 0, S2.belt - 0.02, zr - 0.13, "z", 20), rod(S2.r * 0.5, 0.24, M2("#c9ced8", { metalness: 0.7, roughness: 0.3 }), 0, S2.belt - 0.02, zr - 0.13, "z", 14);
+  if (S2.has("bull")) {
+    pair((s) => box5(0.06, 0.62, 0.06, dark, s * 0.36, bF + 0.36, zf + 0.2, 0.08));
+    for (const y of [0.14, 0.36, 0.6]) rod(0.032, wF * 1.7, dark, 0, bF + y, zf + 0.21, "x", 8);
+  }
+  if (S2.has("winch")) box5(0.5, 0.14, 0.16, black, 0, bF + 0.08, zf + 0.12), rod(0.05, 0.34, M2("#b9bcc0", { metalness: 0.6 }), 0, bF + 0.1, zf + 0.2, "x", 10);
+  if (S2.has("snorkel")) box5(0.07, S2.roof - S2.hood - 0.02, 0.07, dark, -(S2.gx(S2.belt) + 0.05), (S2.roof + S2.hood) / 2, S2.cw - 0.02, -0.3), box5(0.09, 0.12, 0.12, dark, -(S2.gx(S2.roof) + 0.06), S2.roof + 0.03, S2.wt);
+  if (S2.has("steps")) pair((s) => rod(0.045, S2.f - S2.b - S2.Ra * 2 - 0.1, dark, s * (S2.w + 0.05), S2.y0 - 0.02, (S2.f + S2.b) / 2, "z", 8));
+  if (S2.has("camper")) {
+    /* a camper box sat in the bed */
+    const h = 1.15, z = (S2.bed + zr) / 2 + 0.1, l = S2.bed - zr + 0.5, cr2 = M2("#ece6d4", { roughness: 0.6 });
+    box5(S2.w * 2 + 0.1, h, l, cr2, 0, S2.belt + h / 2 + 0.03, z - 0.05);
+    box5(S2.w * 2 + 0.1, 0.5, 0.9, cr2, 0, S2.belt + h - 0.22, S2.bed + 0.5);
+    band(S2.bed, zr, S2.belt - 0.1, 0.02, dark);
+    pair((s) => box5(0.02, 0.4, 0.7, P.glass, s * (S2.w + 0.055), S2.belt + 0.7, z)), pair((s) => box5(0.022, 0.12, l, M2("#a5562a"), s * (S2.w + 0.055), S2.belt + 0.28, z));
+  }
+  if (S2.has("popbox")) box5(S2.w * 1.9, 0.5, 2.6, M2("#ece6d4", { roughness: 0.6 }), 0, rY + 0.24, rz - 0.1), pair((s) => box5(0.02, 0.2, 1.2, P.glass, s * (S2.w * 0.955), rY + 0.3, rz));
+  if (S2.has("ladder")) pair((s) => box5(0.04, 0.04, rl * 0.96, M2("#c9ced8", { metalness: 0.6, roughness: 0.4 }), 0.3 + s * 0.2, rY + 0.12, rz)), [0, 1, 2, 3, 4, 5].forEach((i) => box5(0.4, 0.03, 0.04, M2("#c9ced8", { metalness: 0.6, roughness: 0.4 }), 0.3, rY + 0.12, rz + rl * (0.42 - i * 0.165)));
+  if (S2.has("curtain")) pair((s) => box5(0.012, (S2.roof - S2.belt) * 0.5, 1.5, M2("#5a2f3a", { roughness: 1 }), s * (S2.gx(S2.belt + 0.3) - 0.02), S2.belt + 0.3, S2.rb + 0.95));
+  if (S2.has("landau")) pair((s) => box5(0.02, 0.05, 0.42, chrome, s * (S2.gx(S2.belt + 0.35) + 0.02), S2.belt + 0.36, S2.rb + 0.1, 0.6));
+  if (S2.has("flag")) box5(0.012, 0.012, 0.3, chrome, wF * 0.8, nT + 0.2, zf - 0.3, 1.57), box5(0.01, 0.12, 0.2, M2("#b3202a", { roughness: 0.8 }), wF * 0.8, nT + 0.28, zf - 0.41);
+  if (S2.has("fin")) box5(0.035, 0.36, 0.95, paint2, 0, S2.top(S2.rg) + 0.18, S2.rg - 0.05, 0.12);
+  if (S2.has("fenders")) {
+    /* separate pre-war wings and running boards */
+    for (const a of S2.axles) pair((s) => {
+      const V3 = [], I3 = [], n = 10, R5 = S2.r + 0.1, x0 = S2.w - 0.08, x1 = S2.w + 0.32;
+      for (let i = 0; i <= n; i++) {
+        const t2 = -0.15 + (Math.PI + 0.2) * i / n, z = a + Math.cos(t2) * R5 * 1.12, y = S2.r + Math.sin(t2) * R5;
+        V3.push(s * x0, y + 0.02, z, s * (x1 - 0.1), y + 0.03, z, s * x1, y - 0.05, z);
+        if (i) {
+          const q = i * 3 - 3;
+          for (const k of [0, 1]) s > 0 ? I3.push(q + k, q + k + 1, q + k + 3, q + k + 3, q + k + 1, q + k + 4) : I3.push(q + k, q + k + 3, q + k + 1, q + k + 3, q + k + 4, q + k + 1);
+          for (const k of [0, 1]) s > 0 ? I3.push(q + k, q + k + 3, q + k + 1, q + k + 3, q + k + 4, q + k + 1) : I3.push(q + k, q + k + 1, q + k + 3, q + k + 3, q + k + 1, q + k + 4);
+        }
+      }
+      surf(V3, I3, paint2, null, 0.8);
+    });
+    pair((s) => box5(0.34, 0.05, S2.f - S2.b - S2.r * 2 - 0.1, dark, s * (S2.w + 0.12), S2.y0 + 0.02, (S2.f + S2.b) / 2));
+  }
+  /* ---- the Shiti Auto finishing touches ---- */
+  const patch = (z, y, r, m, k = 7, off = 9e-3) => {
+    const s = rnd() < 0.5 ? -1 : 1, V3 = [], I3 = [], pt = (Z2, Y3) => {
+      const yy = Math.max(S2.bot(Z2) + 0.02, Math.min(S2.top(Z2) - 0.1, Y3));
+      V3.push(s * (S2.sideX(Z2, yy) + off), yy, Z2);
+    };
+    pt(z, y);
+    for (let i = 0; i < k; i++) {
+      const a = i / k * Math.PI * 2, q = r * (0.6 + rnd() * 0.6);
+      pt(z + Math.cos(a) * q * 1.4, y + Math.sin(a) * q);
+      I3.push(0, 1 + i, 1 + (i + 1) % k);
+    }
+    surf(V3, I3.flatMap((_, i) => i % 3 ? [] : s > 0 ? [I3[i], I3[i + 2], I3[i + 1]] : [I3[i], I3[i + 1], I3[i + 2]]), m);
+  };
+  const rust = +S2.opt("rust", 0);
+  for (let i = 0; i < rust; i++) {
+    const low = i % 3 !== 2, z = i % 2 ? S2.axles[i >> 1 & 1] + (rnd() - 0.5) * (S2.Ra * 2.6) : S2.zr + 0.4 + rnd() * (S2.zf - S2.zr - 0.8), y = low ? S2.bot(z) + 0.06 + rnd() * 0.1 : S2.belt - 0.2 - rnd() * 0.2, r = 0.07 + rnd() * 0.12;
+    patch(z, y, r, M2(["#7a3d1c", "#8f4a22", "#5e2f18"][i % 3], { roughness: 1 }));
+    if (rnd() < 0.5) patch(z, y, r * 0.5, M2("#3a2013", { roughness: 1 }), 6, 0.011);
+  }
+  if (S2.has("primer")) for (let i = 0; i < 4; i++) patch(S2.zr + 0.6 + rnd() * (S2.zf - S2.zr - 1.2), S2.belt - 0.28, 0.16 + rnd() * 0.1, M2("#8b8f92", { roughness: 1 }), 8, 8e-3);
+  if (S2.opt("door", 0)) {
+    /* a door off a different car */
+    const dm = M2(S2.opt("door", "#3c83bd"), { roughness: 0.45 }), z0 = cuts[0] - 0.02, z1 = cuts[1] + 0.02, V3 = [], I3 = [], nz = 6, ny = 5;
+    for (let i = 0; i <= ny; i++) for (let j = 0; j <= nz; j++) {
+      const z = z0 + (z1 - z0) * j / nz, y = S2.belt - 0.1 - (S2.belt - S2.y0 - 0.22) * i / ny;
+      V3.push(S2.sideX(z, Math.max(y, S2.bot(z) + 0.02)) + 0.024, Math.max(y, S2.bot(z) + 0.02), z);
+      if (i && j) {
+        const q = i * (nz + 1) + j;
+        I3.push(q - nz - 2, q - 1, q - nz - 1, q - nz - 1, q - 1, q);
+      }
+    }
+    surf(V3, I3, dm);
+  }
+  if (S2.has("oddhood")) box5(wF * 1.6, 0.02, zf - 0.5 - S2.cw - 0.04, M2(S2.opt("oh", "#2d2f33"), { roughness: 0.8 }), 0, (S2.hood + S2.belt) / 2 + 0.045, (zf - 0.5 + S2.cw) / 2, Math.atan2(S2.belt - S2.hood, zf - 0.5 - S2.cw));
+  if (S2.has("tape")) box5(0.012, 0.36, 0.5, M2("#aeb3b8", { roughness: 0.6 }), S2.gx(S2.belt + 0.25) + 0.02, S2.belt + 0.26, S2.wt - 1.05), box5(0.014, 0.05, 0.62, M2("#8d9297", { roughness: 0.6 }), S2.gx(S2.belt + 0.25) + 0.022, S2.belt + 0.3, S2.wt - 1.05, 0.5), box5(0.014, 0.05, 0.62, M2("#8d9297", { roughness: 0.6 }), S2.gx(S2.belt + 0.25) + 0.022, S2.belt + 0.24, S2.wt - 1.05, -0.5);
+  if (S2.has("bungee")) box5(0.02, 0.02, 0.62, M2("#d62828"), 0.1, S2.top(zr + 0.2) + 0.06, zr + 0.1, 0.5), box5(0.02, 0.4, 0.02, M2("#1f8f4a"), -0.15, ty, zr - 0.05, 0, 0, 0.3);
+  if (S2.has("hang")) rod(0.045, 0.7, M2("#6b5a4c", { roughness: 0.9 }), 0.3, S2.y0 - 0.08, zr + 0.1, "z", 8).rotation.x = -0.24;
+  if (S2.has("cooler")) box5(0.5, 0.34, 0.36, M2("#2f6fd1", { roughness: 0.6 }), 0.2, S2.bedY + 0.24, zr + 0.5), box5(0.5, 0.06, 0.36, M2("#f1f1ee"), 0.2, S2.bedY + 0.43, zr + 0.5);
+  if (S2.has("junk")) box5(0.6, 0.5, 0.5, M2("#d8d8d4", { roughness: 0.5 }), -0.35, S2.bedY + 0.3, S2.bed - 0.5), rod(0.3, 0.2, M2("#1b1c1e", { roughness: 0.95 }), 0.4, S2.bedY + 0.16, S2.bed - 0.7, "y", 14), box5(0.1, 0.1, 1.7, M2("#a9773f", { roughness: 0.9 }), 0.1, S2.belt + 0.1, S2.bed - 1, 0.18, 0.2);
+  /* where the wheels go */
+  const L4 = [], xo = S2.w - S2.ww / 2 + (S2.out ?? 0.005);
+  S2.axles.forEach((z, i) => {
+    const r = i ? S2.r2 || S2.r : S2.r;
+    if (S2.w3 && !i) L4.push([0, z, r, S2.ww]);
+    else L4.push([-xo, z, r, i && S2.ww2 || S2.ww], [xo, z, r, i && S2.ww2 || S2.ww]);
+  });
+  return L4;
+}
+/* where you sit in each of them, worked out from its shape */
+function catCockpit(c) {
+  const S2 = catShape(c), tall = S2.sq && S2.belt > 1.1, ex = S2.cap === 0 ? 0 : Math.min(0.46, S2.gw * 0.46), ey = S2.open ? S2.belt + 0.33 : Math.min(S2.roof - 0.2, Math.max(S2.belt + 0.24, Math.min(S2.roof - 0.3, S2.belt + 0.52))), ez = Math.max(S2.wt - (c.st === "super" ? 0.38 : 0.55), S2.rg + 0.45), dz0 = Math.min(S2.cw - 0.3, Math.max(ez + 0.8, S2.wt + 0.12)), wz = Math.max(ez + 0.42, Math.min(dz0 - 0.3, ez + 0.56)), dz = Math.max(dz0, wz + 0.22), dy = Math.min(S2.belt - 0.01, ey - 0.27), sty = tall || c.st === "van" || c.st === "limo" ? "big" : /fifty|rod/.test(c.st) || S2.has("chrome") ? "retro" : c.st === "super" ? "yoke" : "sport", shiti = c.shop === "shiti", trim = S2.has("chrome") ? "#d9dde4" : shiti ? "#8a8272" : (c.rim || [0, "#ff9f1a"])[1];
+  return {
+    eye: [ex, ey, ez],
+    dash: { y: dy, z: dz, w: Math.max(0.9, S2.gw * 2 - 0.08) },
+    wheel: { p: [ex, dy + 0.03, wz], R: sty === "big" ? 0.2 : sty === "yoke" ? 0.15 : 0.175, style: sty, tilt: tall ? 0.55 : 0.4 },
+    c: { dash: shiti ? ["#4a4438", "#5a564e", "#3a3c40"][c.name.length % 3] : "#1a1c22", trim, seat: S2.opt("seat", shiti ? ["#6b5f4c", "#4a5058", "#5b3f38"][c.name.length % 3] : "#23262e"), wood: "#6b3b1f" },
+    gauge: c.e || c.shop === "infinite" && !S2.has("chrome") ? "digital" : sty === "retro" ? "retro" : "analog",
+    roof: S2.open ? null : Math.max(S2.roof - 0.05, ey + 0.17),
+    ...S2.cap === 0 ? { single: true } : {},
+    ...S2.bed != null ? { cabBack: Math.max(0.4, ez - S2.rb + 0.02) } : c.st === "van" ? { cabBack: 0.72 } : c.st === "super" ? { cabBack: 0.62 } : {}
+  };
+}
+/* a side-on picture of one, for the websites: the same lines the real one is built from */
+function catArt(x, X, Y2, W3, H3, c, col3) {
+  const S2 = catShape(c), L = S2.zf - S2.zr + 0.5, hi = S2.roof + (/cases|cone|sign|pickle|popbox|mattress|camper|snorkel|rack/.test(c.x || "") ? 0.75 : 0.12), s = Math.min(W3 / L, H3 / hi), mid = (S2.zf + S2.zr) / 2, px = (z) => X + W3 / 2 + (z - mid) * s, py = (y) => Y2 + H3 - y * s, dark = "#15171c";
+  const path = (P, f) => {
+    x.beginPath();
+    P.forEach(([z, y], i) => i ? x.lineTo(px(z), py(y)) : x.moveTo(px(z), py(y)));
+    x.closePath();
+    x.fillStyle = f;
+    x.fill();
+  }, rc = (z, y, l, h, f) => {
+    x.fillStyle = f;
+    x.fillRect(px(z), py(y + h), l * s, h * s);
+  }, ci = (z, y, r, f) => {
+    x.beginPath();
+    x.arc(px(z), py(y), r * s, 0, 7);
+    x.fillStyle = f;
+    x.fill();
+  };
+  x.save();
+  x.globalAlpha = 0.28;
+  x.beginPath();
+  x.ellipse(px(mid), py(0), L * 0.47 * s, 0.09 * s, 0, 0, 7);
+  x.fillStyle = "#000";
+  x.fill();
+  x.globalAlpha = 1;
+  const roofC = S2.has("blackroof") || S2.has("vinyl") ? "#17181b" : S2.has("whiteroof") ? "#efece2" : S2.has("glassroof") ? "#24313c" : col3;
+  if (S2.open) {
+    const st = S2.opt("seat", "#5a2f22");
+    rc(S2.wt - 1, S2.belt, 0.2, 0.42, st);
+    x.strokeStyle = "#26303a";
+    x.lineWidth = Math.max(1.5, 0.06 * s);
+    x.beginPath();
+    x.moveTo(px(S2.cw), py(S2.belt));
+    x.lineTo(px(S2.wt), py(S2.roof));
+    x.stroke();
+    if (S2.has("softtop")) rc(S2.rg - 0.3, S2.belt, 0.45, 0.14, "#26231f");
+  } else {
+    path(S2.cabP, "#22303c");
+    x.save();
+    x.beginPath();
+    S2.cabP.forEach(([z, y], i) => i ? x.lineTo(px(z), py(y)) : x.moveTo(px(z), py(y)));
+    x.clip();
+    rc(S2.rg, S2.roof - 0.1, S2.cw - S2.rg, 0.2, roofC);
+    if (S2.blank != null) rc(S2.rg, S2.belt - 0.1, S2.blank - S2.rg, 2, col3);
+    const cp = S2.cabP, wd = Math.max(2, 0.11 * s);
+    x.strokeStyle = col3;
+    x.lineWidth = wd;
+    x.lineJoin = "round";
+    x.beginPath();
+    x.moveTo(px(cp[0][0]), py(cp[0][1]));
+    for (const [z, y] of [cp[1], cp[2]]) x.lineTo(px(z), py(y));
+    x.stroke();
+    x.lineWidth = wd * 2.2;
+    x.beginPath();
+    x.moveTo(px(cp[5][0]), py(cp[5][1]));
+    for (const [z, y] of [cp[6], cp[7]]) x.lineTo(px(z), py(y));
+    x.stroke();
+    if (S2.blank == null && (S2.cap > 1 || S2.rb < S2.wt - 1.3)) rc(S2.wt - 0.82, S2.belt, 0.09, 1, dark);
+    x.restore();
+  }
+  /* body, from the nose over the top to the tail and back along the sill round the wheel arches */
+  const P = [], n = 44;
+  for (let i = 0; i <= n; i++) {
+    const z = S2.zf + (S2.zr - S2.zf) * i / n;
+    P.push([z, S2.bed != null && z < S2.bed ? S2.belt : S2.wing(z)]);
+  }
+  for (let i = 0; i <= 60; i++) {
+    const z = S2.zr + (S2.zf - S2.zr) * i / 60;
+    P.push([z, S2.bot(z)]);
+  }
+  rc(S2.zr + 0.15, S2.y0 + 0.02, S2.zf - S2.zr - 0.3, 0.4, dark);
+  path(P, col3);
+  const m = S2.y0 + (S2.belt - S2.y0) * 0.2;
+  x.save();
+  x.clip();
+  x.globalAlpha = 0.2;
+  rc(S2.zr, 0, S2.zf - S2.zr, m + 0.05, "#000");
+  rc(S2.zr, S2.belt - 0.2, S2.zf - S2.zr, 0.07, "#fff");
+  x.globalAlpha = 1;
+  const sc2 = S2.opt("sc", "#f2efe6"), z1 = S2.f - S2.Ra - 0.03, z0 = S2.b + S2.Ra + 0.03;
+  if (S2.has("wood")) rc(S2.zr + 0.15, S2.y0 + 0.17, z1 - S2.zr - 0.1, S2.belt - S2.y0 - 0.35, "#7a5230");
+  if (S2.has("side")) rc(z0, S2.y0 + 0.2, z1 - z0, 0.13, sc2);
+  if (S2.has("chrome")) rc(S2.zr, S2.belt - 0.31, S2.zf - S2.zr, 0.035, "#dfe3e8");
+  if (S2.opt("door", 0)) rc((z0 + z1) / 2, S2.y0 + 0.1, z1 - (z0 + z1) / 2, S2.belt - S2.y0 - 0.2, S2.opt("door", "#3c83bd"));
+  if (S2.has("oddhood")) rc(S2.cw, S2.hood - 0.04, S2.zf - S2.cw - 0.5, 0.2, S2.opt("oh", "#2d2f33"));
+  for (let i = 0; i < +S2.opt("rust", 0); i++) {
+    const k = Math.sin(i * 37.7 + c.name.length) * 0.5 + 0.5;
+    x.beginPath();
+    x.ellipse(px(i % 2 ? S2.axles[i >> 1 & 1] + (k - 0.5) * 1.1 : S2.zr + 0.3 + k * (S2.zf - S2.zr - 0.6)), py(i % 3 === 2 ? S2.belt - 0.3 : S2.y0 + 0.16 + k * 0.1), (0.08 + k * 0.1) * s, (0.05 + k * 0.05) * s, k, 0, 7);
+    x.fillStyle = i % 2 ? "#7a3d1c" : "#8f4a22";
+    x.fill();
+  }
+  x.restore();
+  x.fillStyle = "rgba(0,0,0,.45)";
+  const cz = [z1, S2.cap > 1 ? (z0 + z1) / 2 : Math.max(z0, z1 - 1.15), ...S2.cap > 1 ? [z0] : []];
+  if (!S2.has("nodoors")) for (const z of cz) x.fillRect(px(z), py(S2.belt - 0.06), Math.max(1, 0.015 * s), (S2.belt - S2.y0 - 0.16) * s);
+  ci(S2.zf - 0.05, S2.bot(S2.zf) + (S2.nose - S2.bot(S2.zf)) * 0.66, 0.085, "#ffefb8");
+  rc(S2.zr - 0.01, (S2.tail + S2.bot(S2.zr)) / 2, 0.09, 0.16, "#ff2a3a");
+  if (c.bp && c.bp !== "body") rc(S2.zf - 0.22, S2.bot(S2.zf), 0.34, 0.13, c.bp === "chrome" ? "#dfe3e8" : dark), S2.has("norear") || rc(S2.zr - 0.12, S2.bot(S2.zr), 0.34, 0.13, c.bp === "chrome" ? "#dfe3e8" : dark);
+  const rz = (S2.wt + S2.rb) / 2, rl = S2.wt - S2.rb;
+  if (S2.has("rack") || S2.has("rails")) rc(S2.rb + 0.1, S2.roof + 0.06, rl - 0.2, 0.035, dark);
+  if (S2.has("cases")) rc(rz - 0.5, S2.roof + 0.1, 0.5, 0.2, "#3c5a4a"), rc(rz, S2.roof + 0.1, 0.5, 0.24, "#6b3f24"), rc(rz - 0.1, S2.roof + 0.34, 0.4, 0.14, "#8a8272");
+  if (S2.has("mattress")) rc(rz - rl * 0.55, S2.roof + 0.04, rl * 1.1, 0.2, "#d9d2c0");
+  if (S2.has("taxi")) rc(rz, S2.roof + 0.03, 0.2, 0.15, "#ffd84a");
+  if (S2.has("sign")) rc(rz - 0.45, S2.roof + 0.05, 0.9, 0.4, "#f4f1ea"), rc(rz - 0.35, S2.roof + 0.14, 0.7, 0.22, sc2);
+  if (S2.has("cone")) path([[rz + 0.2, S2.roof + 0.4], [rz + 0.6, S2.roof + 0.4], [rz + 0.4, S2.roof]], "#d39a55"), ci(rz + 0.4, S2.roof + 0.5, 0.22, "#f6d7e0");
+  if (S2.has("pickle")) x.beginPath(), x.ellipse(px(0), py(S2.roof + 0.3), 1.05 * s, 0.32 * s, 0, 0, 7), x.fillStyle = "#4f8f2f", x.fill();
+  if (S2.has("popbox")) rc(rz - 1.3, S2.roof, 2.6, 0.46, "#ece6d4");
+  if (S2.has("camper")) rc(S2.zr - 0.1, S2.belt, S2.bed - S2.zr + 0.2, 1.15, "#ece6d4"), rc(S2.bed, S2.belt + 0.74, 0.9, 0.42, "#ece6d4"), rc(S2.zr + 0.5, S2.belt + 0.5, 0.7, 0.35, "#22303c");
+  if (S2.has("ladder") || S2.has("lightbar")) rc(S2.has("ladder") ? S2.rb : S2.wt - 0.15, S2.roof + 0.05, S2.has("ladder") ? rl : 0.12, 0.05, "#c9ced8");
+  if (S2.has("spare")) rc(S2.zr - 0.22, S2.belt - S2.r, 0.2, S2.r * 1.8, dark);
+  if (S2.has("blower")) rc(S2.cw + 0.3, S2.hood, 0.5, 0.4, "#c9ced8");
+  if (S2.has("scoop")) rc(S2.cw + 0.2, S2.hood + 0.02, 0.6, 0.12, col3);
+  if (c.sp === "big" || c.sp === "wing") rc(S2.zr + 0.02, S2.tail + (c.sp === "big" ? 0.46 : 0.26), 0.42, 0.05, c.sp === "big" ? dark : col3), rc(S2.zr + 0.18, S2.tail, 0.06, c.sp === "big" ? 0.46 : 0.26, dark);
+  S2.axles.forEach((z, i) => {
+    const r = i ? S2.r2 || S2.r : S2.r, [sp2, rc2] = c.rim || [5, "#cfd4dc"];
+    ci(z, r, r, dark);
+    ci(z, r, r * 0.6, rc2);
+    if (sp2) {
+      x.strokeStyle = "rgba(0,0,0,.6)";
+      x.lineWidth = Math.max(1, r * 0.07 * s);
+      for (let k = 0; k < sp2; k++) {
+        const a = (k + 0.5) / sp2 * Math.PI * 2;
+        x.beginPath();
+        x.moveTo(px(z), py(r));
+        x.lineTo(px(z) + Math.cos(a) * r * 0.56 * s, py(r) + Math.sin(a) * r * 0.56 * s);
+        x.stroke();
+      }
+    }
+    ci(z, r, r * 0.13, "#5a5f66");
+  });
+  x.restore();
+}
+/* ---------- a dealer's shelves on the in-game web: tabs, then a card for each car ---------- */
+function dealerPage(W4, B2, S2, A, shop) {
+  const all = A.dealerCars ? A.dealerCars(shop) : [], cats = [...new Set(all.map((c) => c.cat))], T4 = W4.carTab || (W4.carTab = {}), shiti = shop === "shiti", dirty = () => {
+    W4.os.dirty = true;
+  };
+  if (!cats.includes(T4[shop])) T4[shop] = cats[0];
+  const rows = [];
+  let xx = 30, row = 0;
+  for (const c of cats) {
+    const w2 = 34 + c.length * 10.5;
+    if (xx + w2 > 510) xx = 30, row++;
+    rows.push([c, xx, row * 54, w2]);
+    xx += w2 + 10;
+  }
+  B2.push({ h: (row + 1) * 54 + 12, hits: rows.map(([c, x, y, w2]) => [x, y, w2, 46, () => {
+    T4[shop] = c;
+    dirty();
+  }]), draw: (y) => rows.forEach(([c, x, yy, w2]) => {
+    const on = T4[shop] === c;
+    W4.rr(x, y + yy, w2, 46, 23, on ? S2.acc : S2.card);
+    W4.t(c, x + w2 / 2, y + yy + 30, 18, on ? "#14151a" : S2.ink, w2 - 16, "center", 700);
+  }) });
+  const L = all.filter((c) => c.cat === T4[shop]), own = all.filter((c) => c.own).length;
+  B2.push(W4.bP(`${L.length} in ${T4[shop]} · ${all.length} cars in stock · you own ${own}`, S2, 18));
+  const pal = shiti ? ["#b9ad8c", "#7d8f9a", "#a5553f", "#6f8a5e", "#c2a23f", "#8c7a8f"] : ["#c8322c", "#2f6fd1", "#e8e6e1", "#e0a020", "#2f9e5a", "#7a4fc9"], bar2 = (x, y, label2, v) => {
+    const k = Math.max(0.06, Math.min(1, shiti ? (v - 0.36) / 0.72 : (v - 0.82) / 0.4));
+    W4.t(label2, x, y + 13, 15, S2.sub, 52, "left", 700);
+    W4.rr(x + 54, y + 2, 84, 12, 6, shiti ? "#d9cfae" : "#2c2f3a");
+    W4.rr(x + 54, y + 2, Math.max(8, 84 * k), 12, 6, S2.acc);
+  };
+  L.forEach((c, i) => {
+    const conf = W4.wConfirm && W4.wConfirm.id === "c:" + c.id && W4.os.t < W4.wConfirm.until, h = 300, fn = c.own ? () => {
+      W4.toast(c.on ? `You're driving the ${c.name}` : A.driveCar ? A.driveCar(c.id) : "");
+      dirty();
+    } : () => {
+      if (!conf) {
+        W4.wConfirm = { id: "c:" + c.id, until: W4.os.t + 3 };
+        dirty();
+        return;
+      }
+      W4.wConfirm = null;
+      W4.toast(A.buyCar && A.buyCar(c.id) || "Done");
+      dirty();
+    };
+    B2.push({ h: h + 14, hits: [[30, 0, 480, h, fn]], draw: (y) => {
+      W4.rr(30, y, 480, h, 18, S2.card);
+      W4.rr(42, y + 12, 456, 128, 14, shiti ? "#cfdbe0" : "#262935");
+      if (c.spec) catArt(W4.os.g, 60, y + 22, 420, 110, c.spec, c.on ? c.paint || pal[i % 6] : pal[(i * 5 + c.name.length) % 6]);
+      else W4.t(c.id === "apex" ? "🏍️" : "🏎️", 270, y + 100, 74, "#fff", 200, "center", 400);
+      if (shiti) W4.rr(388, y + 20, 100, 34, 8, "#ffe14a"), W4.t(c.price < 500 ? "AS IS" : c.price < 1200 ? "RUNS!" : "WOW", 438, y + 44, 19, "#a3180f", 92, "center", 900);
+      W4.t(c.name, 50, y + 170, 26, S2.ink, 290, "left", 800);
+      W4.t(c.price.toLocaleString() + " pts", 490, y + 170, 24, shiti ? "#a3180f" : S2.acc, 150, "right", 900);
+      W4.t(c.kind, 50, y + 193, 17, S2.sub, 430, "left", 600);
+      W4.t(c.blurb ? `"${c.blurb}"` : "", 50, y + 217, 17, S2.ink, 440, "left", 500);
+      bar2(50, y + 229, "Speed", c.top);
+      bar2(200, y + 229, "Accel", c.accel);
+      bar2(350, y + 229, "Grip", c.grip);
+      W4.rr(50, y + 255, 440, 34, 17, c.own ? shiti ? "#d9cfae" : "#2c2f3a" : conf ? "#ffd23a" : S2.acc);
+      W4.t(c.own ? c.on ? "Yours · driving it ✓" : "Yours · tap to drive" : conf ? "Tap again to buy" : shiti ? "I'll take it" : "Buy", 270, y + 279, 19, c.own ? S2.sub : "#14151a", 420, "center", 800);
+    } });
+  });
 }
 function contactTex() {
   if (CONTACT) return CONTACT;
@@ -2495,7 +3408,8 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   }
   const wheels = addWheels(g, wl, CUR);
   const len = { hatch: 4.2, muscle: 5.4, pickup: 5.4, van: 5.4, monster: 5.6, buggy: 3.8, bike: 2.4, apex: 2.3, vortex: 4.6 }[model2] || 5, bw = { monster: 3.6, bike: 0.9, apex: 0.8, trail: 2.9 }[model2] || 2.6;
-  const blob3 = new THREE8.Mesh(new THREE8.PlaneGeometry(bw * 1.3, len * 1.18), new THREE8.MeshBasicMaterial({ color: 0, map: contactTex(), transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const ct = catList() && catList.by[model2], cs = ct && catShape(ct);
+  const blob3 = new THREE8.Mesh(new THREE8.PlaneGeometry(cs ? cs.w * 2.75 : bw * 1.3, cs ? (cs.zf - cs.zr) * 1.2 : len * 1.18), new THREE8.MeshBasicMaterial({ color: 0, map: contactTex(), transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   blob3.rotation.x = -Math.PI / 2;
   blob3.position.y = 0.04;
   blob3.renderOrder = 1;
@@ -2626,14 +3540,15 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       { id: "scoot", name: "Zipstick", kind: "E-scooter", top: 0.18, accel: 0.24, grip: 1, off: 0.8, unlock: 520, ped: 1 },
       { id: "custom", name: "Custom frame", kind: "Your own build", top: 0.92, accel: 0.95, grip: 0.95, off: 1, custom: true }
     ];
+    for (const c of catList()) MODELS.push({ id: c.id, name: c.name, kind: c.kind, top: c.s[0], accel: c.s[1], grip: c.s[2], unlock: c.price, off: c.off, e: c.e, mpg0: c.s[3], cat: c.cat, shop: c.shop, blurb: c.blurb, spec: c });
     MODELS.forEach((m) => {
       if (m.off == null) m.off = m.id === "rally" ? 0.35 : m.id === "pickup" ? 0.5 : 1;
     });
     MPG = { coupe: 24, hatch: 36, muscle: 14, roadster: 30, pickup: 17, rally: 22, formula: 8, trail: 16, monster: 4, buggy: 20, hyper: 40, van: 18, bike: 52, veneno: 13, vortex: 15, apex: 42 };
     MODELS.forEach((m) => {
-      m.mpg = MPG[m.id] || 24;
+      m.mpg = m.mpg0 || MPG[m.id] || 24;
       m.range = (3e3 + m.mpg * 250) * 8;
-      m.electric = m.id === "hyper" || m.id === "scoot";
+      m.electric = m.id === "hyper" || m.id === "scoot" || !!m.e;
     });
     FRAMES = [["hatch", "Compact"], ["coupe", "Standard"], ["rally", "Wagon"], ["pickup", "Truck"], ["trail", "4x4"], ["formula", "Open-wheel"], ["bike", "Motorcycle"], ["hover", "Hover car"]];
     MPG_MAX = { gas: 57, electric: 146 };
@@ -2993,6 +3908,11 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return Math.tanh(x) * (1 - 0.35 * Math.min(1, Math.max(0, (a - 1.6) / 2.4)));
     };
     DRIVE = { hatch: "fwd", van: "fwd", rally: "awd", trail: "awd", monster: "awd", hyper: "awd", veneno: "awd", vortex: "awd", pickup: "rwd", coupe: "rwd", muscle: "rwd", roadster: "rwd", formula: "rwd", buggy: "rwd", custom: "awd" };
+    for (const c of catList()) {
+      DRIVE[c.id] = c.s[4];
+      WSTYLE[c.id] = c.rim || [5, "#cfd4dc"];
+      BUILDERS[c.id] = (body, paint2, P) => catBuild(c, body, paint2, P);
+    }
     Car = class {
       constructor(color2, model2 = "coupe") {
         this.mesh = buildCarMesh(color2, model2);
@@ -13773,6 +14693,11 @@ function lampShared() {
 }
 function lampLayout(car) {
   const ws = car.mesh.userData && car.mesh.userData.wheels || [], bike = isBike3(car.model);
+  const ct = catList() && catList.by[String(car.mesh.userData && car.mesh.userData.model || car.model).split("+")[0]];
+  if (ct) {
+    const q = catShape(ct), b = q.bot(q.zf);
+    return { zf: q.zf, zr: q.zr, xs: q.w < 0.7 ? [0] : [-q.W(q.zf) * 0.74, q.W(q.zf) * 0.74], y: b + (q.nose - b) * 0.66 };
+  }
   if (car.mesh.userData && car.mesh.userData.ped) return { zf: 0.5, zr: -0.62, xs: [0], y: 0.93 };
   return { zf: ws.length ? Math.max(...ws.map((w2) => w2.pivot.position.z)) + 0.95 : 2.3, zr: ws.length ? Math.min(...ws.map((w2) => w2.pivot.position.z)) - 0.95 : -2.2, xs: bike ? [0] : [-0.6, 0.6], y: bike ? 0.9 : 0.72 };
 }
@@ -32769,6 +33694,7 @@ var COCKPITS = {
   // (the rider leans forward 0.5 rad towards the bars: lean)
   bike: { eye: [0, 1.74, 0.06], lean: 0.5, dash: null, wheel: { p: [0, 1.2, 0.38], R: 0.3, style: "bars" }, c: { dash: "#1d2029", trim: "#ff5a3c", seat: "#22252c" }, gauge: "digital", roof: null, onWheel: true, single: true }
 };
+for (const c of catList()) COCKPITS[c.id] = catCockpit(c);
 var cockpitFor = (id) => COCKPITS[id] || COCKPITS.coupe;
 var maxRot = (cfg) => cfg.wheel.style === "bars" ? 0.55 : cfg.wheel.style === "yoke" ? 1.4 : 2.4;
 var mats3 = {};
@@ -34136,6 +35062,7 @@ var isBike2 = (m) => {
   return b === "bike" || b === "apex" || b === "cycle" || b === "scoot";
 };
 var CAP = { formula: 0, cycle: 0, scoot: 0, bike: 1, apex: 1, vortex: 1, veneno: 1, coupe: 1, roadster: 1, hyper: 1, buggy: 1, monster: 1, hatch: 3, muscle: 3, pickup: 2, rally: 3, trail: 3, van: 3 };
+for (const c of catList()) CAP[c.id] = catShape(c).cap;
 var ROWD = { pickup: 0.5, van: 1.1, hatch: 0.85 };
 var capacity = (m) => CAP[String(m).split("+")[0]] ?? 1;
 function seatEye(model2, seat, off) {
@@ -69431,7 +70358,8 @@ function askAddress(start, done) {
 }
 
 // js/web.js
-var IMG = (id) => new URL(`../icons/web/${id}.jpg`, import.meta.url).href;
+var SHITI_IMG = "data:image/jpeg;base64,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";
+var IMG = (id) => id === "shiti" ? SHITI_IMG : new URL(`../icons/web/${id}.jpg`, import.meta.url).href;
 var SW2 = 540;
 var SH3 = 1046;
 var TOP = 148;
@@ -69450,6 +70378,7 @@ var SITES = [
   { id: "carsino", name: "Carsino", url: "carsino.bet", bg: "#120a24", ink: "#fbf3ff", sub: "#c7a9ec", acc: "#ffcf3a", card: "#231343" },
   { id: "bespoke", name: "Bespoke Watches", url: "bespoke.watch", bg: "#0e1424", ink: "#f4ead6", sub: "#b9b2a2", acc: "#d9b77a", card: "#18203a" },
   { id: "infinite", name: "Infinite Autoworks", url: "infiniteautoworks.cars", bg: "#0d0e12", ink: "#f6f6f8", sub: "#b6b8c2", acc: "#ff9f1a", card: "#1a1c24" },
+  { id: "shiti", name: "Shiti Auto", url: "shitiauto.lol", bg: "#f6efd9", ink: "#3a2413", sub: "#7a6446", acc: "#f2b632", card: "#fffaf0" },
   { id: "tvmobile", name: "TV Mobile", url: "tvmobile.tv", bg: "#0b1d3a", ink: "#f2f8ff", sub: "#9ec9e6", acc: "#22d3d8", card: "#13294d" }
 ];
 var site = (id) => SITES.find((s) => s.id === id);
@@ -69517,7 +70446,7 @@ var PhoneWeb = class {
     this.BOT = D.BOT || BOT;
     this.VIEW = this.BOT - this.TOP;
     this.nHome = this.pc ? 6 : 4;
-    this.home4 = pick3(SITES.map((s) => s.id), this.nHome);
+    this.home4 = ["shiti", ...pick3(SITES.map((s) => s.id), this.nHome - 1, ["shiti"])];
     this.recos = [];
     this.cart = 0;
     this.breathe = true;
@@ -70359,47 +71288,22 @@ var PhoneWeb = class {
         });
       } });
       B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap Buy, then tap again to confirm. Your new ride is delivered straight to your garage (Garage › Car). Low rate finance means you pay it all now.`, S2, 20));
-      const ICO = { veneno: "🏎️", vortex: "🏎️", apex: "🏍️" };
-      const bar2 = (x, y, label2, v) => {
-        const k = Math.max(0.12, Math.min(1, (v - 0.82) / 0.32));
-        this.t(label2, x, y + 14, 15, S2.sub, 70, "left", 700);
-        this.rr(x + 70, y + 3, 150, 12, 6, "#2c2f3a");
-        this.rr(x + 70, y + 3, 150 * k, 12, 6, S2.acc);
-      };
-      for (const c of A.dealerCars ? A.dealerCars() : []) {
-        const conf = this.wConfirm && this.wConfirm.id === "c:" + c.id && this.os.t < this.wConfirm.until, h = 228;
-        const fn = c.own ? () => {
-          const r = c.on ? `You're driving the ${c.name}` : A.driveCar ? A.driveCar(c.id) : "";
-          this.toast(r);
-          this.os.dirty = true;
-        } : () => {
-          if (!conf) {
-            this.wConfirm = { id: "c:" + c.id, until: this.os.t + 3 };
-            this.os.dirty = true;
-            return;
-          }
-          this.wConfirm = null;
-          const r = A.buyCar ? A.buyCar(c.id) : "";
-          this.toast(r || "Done");
-          this.os.dirty = true;
-        };
-        B2.push({ h: h + 14, hits: [[30, 0, 480, h, fn]], draw: (y) => {
-          this.rr(30, y, 480, h, 18, S2.card);
-          this.rr(30, y, 8, h, 4, S2.acc);
-          this.rr(52, y + 18, 96, 96, 16, "#262935");
-          this.t(ICO[c.id] || "🚗", 100, y + 84, 50, "#fff", 90, "center", 400);
-          this.t(c.name, 164, y + 46, 27, S2.ink, 330, "left", 800);
-          this.t(c.kind, 164, y + 74, 18, S2.sub, 330, "left", 600);
-          this.t(`${c.price.toLocaleString()} pts`, 164, y + 104, 24, S2.acc, 330, "left", 800);
-          bar2(52, y + 126, "Speed", c.top);
-          bar2(282, y + 126, "Accel", c.accel);
-          bar2(52, y + 150, "Grip", c.grip);
-          const lab = c.own ? c.on ? "In your garage · driving it ✓" : "In your garage · tap to drive" : conf ? "Tap again to buy" : `Buy · ${c.price.toLocaleString()} pts`;
-          this.rr(52, y + 182, 436, 32, 16, c.own ? "#2c2f3a" : conf ? "#ffd23a" : S2.acc);
-          this.t(lab, 270, y + 205, 18, c.own ? "#c8cad4" : "#14151a", 420, "center", 800);
-        } });
-      }
+      dealerPage(this, B2, S2, A, "infinite");
+      B2.push(this.bBtn("On a budget? Try Shiti Auto →", S2.acc, () => this.open("shiti"), "#14151a"));
       B2.push(this.bP("Infinite Autoworks • Showroom open 24/7 online • All sales final • No test drives (you might not bring it back)", S2, 18));
+    } else if (id === "shiti") {
+      B2.push(this.bH("IF IT ROLLS, IT'S SOLD!", S2, 40));
+      B2.push({ h: 64, draw: (y) => {
+        [["🔧 Mostly Bolted", 30, 156], ["🚫 No Refunds", 194, 146], ["🤞 Good Luck", 348, 162]].forEach(([t2, x, w2]) => {
+          this.rr(x, y + 6, w2, 46, 23, "#a3180f");
+          this.t(t2, x + w2 / 2, y + 36, 16, "#fff6dc", w2 - 10, "center", 800);
+        });
+      } });
+      B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap a car, then tap again to buy. It gets pushed round to your garage (Garage › Car).`, S2, 20));
+      dealerPage(this, B2, S2, A, "shiti");
+      B2.push(this.bBtn("Got real money? Infinite Autoworks →", S2.acc, () => this.open("infinite"), "#14151a"));
+      B2.push(this.bP("★☆☆☆☆ \"Steering wheel came off. They said it was optional.\" · Phil", S2, 19), this.bP("★★★★★ \"Cheapest shed I ever bought.\" · Janet", S2, 19));
+      B2.push(this.bP("Shiti Auto • Behind the car wash • All cars sold as seen, smelled and heard • Proudly financed by Shiti Bank", S2, 18));
     } else if (id === "bespoke") {
       B2.push(this.bH("kinda good watches, you can wear on your wrist", S2, 34));
       B2.push({ h: 64, draw: (y) => {
@@ -70755,7 +71659,18 @@ var PhoneWeb = class {
       this.kb = { text: this.page === "real" ? tabUrl(this.realUrl) : "", shift: false };
       return;
     }
-    askAddress(this.page === "real" ? tabUrl(this.realUrl) : "", (u) => this.open("real:" + u));
+    askAddress(this.page === "real" ? tabUrl(this.realUrl) : "", (u) => {
+      /* one of the in-game sites, by its address or its name? */
+      let q = String(u);
+      try {
+        const L = new URL(q);
+        q = L.pathname === "/search" && L.searchParams.get("q") || L.hostname.replace(/^www\./, "");
+      } catch {
+      }
+      q = q.trim().toLowerCase();
+      const hit = SITES.find((S2) => q === S2.url || q === S2.name.toLowerCase());
+      this.open(hit ? hit.id : "real:" + u);
+    });
   }
   kbGo() {
     const v = (this.kb && this.kb.text || "").trim();
@@ -82724,7 +83639,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24a";
+var GAME_VER = "2026.12.24b";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -90429,7 +91344,7 @@ function buyCar(id) {
     Audio2.chime(7);
   } catch {
   }
-  hudMsg(`🔑 ${m.name.toUpperCase()} · BOUGHT FROM INFINITE AUTOWORKS · −${m.unlock.toLocaleString()}`, 2600);
+  hudMsg(`🔑 ${m.name.toUpperCase()} · BOUGHT FROM ${m.shop === "shiti" ? "SHITI AUTO, NO REFUNDS" : "INFINITE AUTOWORKS"} · −${m.unlock.toLocaleString()}`, 2600);
   try {
     renderGarage();
   } catch {
@@ -90443,12 +91358,13 @@ function dealerFor(id) {
     toast(`${g.icon} The ${g.name} is $${g.price} at the clothes counter in any Mall Mart, or on Bungle (+10%)`, 3600);
     return;
   }
-  toast(`🔒 The ${m ? m.name : "car"} is sold at Infinite Autoworks · open your phone › Web › Infinite Autoworks`, 3400);
+  const at = m && m.shop === "shiti" ? ["shiti", "Shiti Auto"] : ["infinite", "Infinite Autoworks"];
+  toast(`🔒 The ${m ? m.name : "car"} is sold at ${at[1]} · open your phone › Web › ${at[1]}`, 3400);
   try {
     if (phoneOS) {
       phoneOS.open("travel");
-      if (phoneOS.web) phoneOS.web.open("infinite");
-      else phoneOS.webStart = "infinite";
+      if (phoneOS.web) phoneOS.web.open(at[0]);
+      else phoneOS.webStart = at[0];
     }
   } catch {
   }
@@ -91648,7 +92564,7 @@ function driverSwitch(id, from) {
 }
 var _stH = new THREE76.Vector3();
 var _stP = new THREE76.Vector3();
-var engineKind = (m) => ({ bike: "small", apex: "small", vortex: "race", veneno: "race", buggy: "small", pickup: "big", van: "big", monster: "big", trail: "big", hyper: "race", formula: "race" })[m] || "normal";
+var engineKind = (m) => ({ bike: "small", apex: "small", vortex: "race", veneno: "race", buggy: "small", pickup: "big", van: "big", monster: "big", trail: "big", hyper: "race", formula: "race" })[m] || (catList.by[m] ? catList.by[m].s[5] : "normal");
 function stickStep(k, pax, dt) {
   const st = k.stick;
   if (!st) return;
@@ -92876,7 +93792,7 @@ function renderGarage() {
       </div><p class="note">Your picture shows next to your name in the HUD, in race results, and on your name tag for multiplayer friends.</p></div>
       `;
   const sCar = `<div class="gsec"><h4>Car <small>${escapeHtml(cur.name)} · ${escapeHtml(cur.kind)}</small></h4>
-      <div class="models">${MODELS.map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)}${m.ped ? m.id === "cycle" ? " · you're the engine" : " · never needs charging" : ` · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}`}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 ${m.ped ? "Mall Mart or Bungle" : "Infinite Autoworks"} · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div></div>
+      <div class="models">${MODELS.filter((m) => !m.shop || !carLocked(m.id)).map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)}${m.ped ? m.id === "cycle" ? " · you're the engine" : " · never needs charging" : ` · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}`}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 ${m.ped ? "Mall Mart or Bungle" : "Infinite Autoworks"} · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div><p class="note">Want more? ${MODELS.filter((m) => m.shop && carLocked(m.id)).length} other cars are for sale on your phone: Web › Infinite Autoworks (the good ones) and Web › Shiti Auto (the other ones).</p></div>
       ` + (isPed(S.model) ? `<div class="gsec"><h4>Your ${S.model === "cycle" ? "bike" : "scooter"}'s design</h4>${pedBench(S.model)}</div>` : "");
   const sPaint = `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
       ` + liveryHtml();
@@ -107531,7 +108447,7 @@ var farmState = /* @__PURE__ */ new Map();
 function farmWhat(f) {
   const taken = farmTaken[f.key] && Date.now() - farmTaken[f.key] < FARM_REFILL;
   if (taken) return { kind: "empty" };
-  const r = f.seed % 100, locked = MODELS.filter((m) => m.unlock && !m.ped && carLocked(m.id));
+  const r = f.seed % 100, locked = MODELS.filter((m) => m.unlock && !m.ped && m.shop !== "shiti" && m.unlock <= 6e4 && carLocked(m.id));
   if (r < 30 && locked.length) return { kind: "car", model: locked[(f.seed >>> 8) % locked.length].id, col: FARM_COLS[(f.seed >>> 5) % FARM_COLS.length] };
   if (r < 72) return { kind: "drugs", weed: (f.seed >>> 4) % 10 < 6, n: 3 + (f.seed >>> 12) % 6 };
   return { kind: "empty" };
@@ -108621,7 +109537,7 @@ function vrHold(inp, dt) {
   W2.vrSetAt = performance.now();
   inp.brake = W2.vrBrk;
 }
-var hornKind = () => S.model === "pickup" || S.model === "van" || S.model === "monster" || S.model === "semi" ? 2 : isBike(S.model) ? 1 : 0;
+var hornKind = () => S.model === "pickup" || S.model === "van" || S.model === "monster" || S.model === "semi" || engineKind(S.model) === "big" ? 2 : isBike(S.model) ? 1 : 0;
 var honkT = 0;
 function honk() {
   if (!foot && isPed(player.model) && (mode === "world" || mode === "story")) {
@@ -124746,7 +125662,7 @@ var phoneApi = {
     } catch {
     }
   },
-  dealerCars: () => MODELS.filter((m) => m.unlock && !m.ped).map((m) => ({ id: m.id, name: m.name, kind: m.kind, price: m.unlock, top: m.top, accel: m.accel, grip: m.grip, own: !carLocked(m.id), on: S.model === m.id })),
+  dealerCars: (shop = "infinite") => MODELS.filter((m) => m.unlock && !m.ped && (m.shop || "infinite") === shop).map((m) => ({ cat: m.cat || (m.id === "apex" ? "Bikes" : "Hypercars"), blurb: m.blurb || { veneno: "All angles. No storage.", vortex: "Pulls harder than your ex.", apex: "Two wheels, no excuses." }[m.id], spec: m.spec, paint: PAINTS[S.paint].color, id: m.id, name: m.name, kind: m.kind, price: m.unlock, top: m.top, accel: m.accel, grip: m.grip, own: !carLocked(m.id), on: S.model === m.id })),
   buyCar: (id) => buyCar(id),
   driveCar: (id) => {
     if (carLocked(id)) return "Buy it first";
