@@ -45727,30 +45727,18 @@ function buildExterior(rec, ownerName, pics = null) {
   GB.S.soft = false;
   if (rec.m) {
     const [mx, mz] = mailboxAt(rec);
-    bx5("#6b4a2e", mx - 0.05, mx + 0.05, 0, 1.08, mz - 0.05, mz + 0.05);
-    bx5("#6b4a2e", mx - 0.1, mx + 0.1, 1.05, 1.09, mz - 0.23, mz + 0.23);
-    bx5("#2b2d33", mx - 0.125, mx + 0.125, 1.09, 1.24, mz - 0.25, mz + 0.25, "YZ");
-    for (let i = 0; i < 8; i++) {
-      const p5 = (k) => [mx + Math.cos(k * Math.PI / 8) * 0.125, 1.24 + Math.sin(k * Math.PI / 8) * 0.125], [ax, ay] = p5(i), [cx, cy2] = p5(i + 1);
-      qd5(i > 2 && i < 5 ? "#3d4048" : "#2b2d33", [ax, ay, mz + 0.25], [ax, ay, mz - 0.25], [cx, cy2, mz - 0.25], [cx, cy2, mz + 0.25]);
-      GB.tri("#1a1b1f", [mx, 1.24, mz - 0.24], [ax, ay, mz - 0.24], [cx, cy2, mz - 0.24]);
-      GB.tri("#2b2d33", [mx, 1.24, mz - 0.25], [cx, cy2, mz - 0.25], [ax, ay, mz - 0.25]);
-    }
-    bx5("#1a1b1f", mx - 0.12, mx + 0.12, 1.1, 1.24, mz - 0.245, mz - 0.24);
-    bx5("#17181c", mx - 0.11, mx + 0.11, 1.095, 1.1, mz - 0.23, mz + 0.24);
-    const door = new THREE16.Group(), flag3 = new THREE16.Group(), mb = (parts, m, to) => {
-      const geo4 = mergeGeometries6(parts, false);
-      parts.forEach((q) => q.dispose());
-      const o = new THREE16.Mesh(geo4, m);
+    const door = new THREE16.Group(), flag3 = new THREE16.Group(), put9 = (k, to, x = 0, z = 0) => {
+      const o = mailPart(k, "#2b2d33", mx * 7 & 7);
+      o.position.set(x, 0, z);
       to.add(o);
-      geos3.push(geo4);
       return o;
-    }, bg = (a, b, c, x, y, z) => new THREE16.BoxGeometry(a, b, c).translate(x, y, z), rd = new THREE16.MeshStandardMaterial({ color: "#d23a2a", emissive: "#7a1008", emissiveIntensity: 0.4, roughness: 0.55 });
-    own.push(rd);
-    door.position.set(mx, 1.09, mz + 0.255);
-    mb([bg(0.24, 0.27, 0.014, 0, 0.135, 0), bg(0.04, 0.025, 0.03, 0, 0.22, 0.015)], S2.frame, door).castShadow = true;
-    flag3.position.set(mx + 0.135, 1.16, mz - 0.12);
-    mb([bg(0.015, 0.22, 0.015, 0, 0.11, 0), bg(0.012, 0.08, 0.13, 0, 0.19, 0.06)], rd, flag3);
+    };
+    put9("post", g, mx, mz);
+    put9("open", g, mx, mz);
+    put9("door", door);
+    put9("flag", flag3);
+    door.position.set(mx, 1.09, mz + 0.268);
+    flag3.position.set(mx + 0.146, 1.17, mz - 0.1);
     flag3.rotation.x = Math.PI / 2;
     g.add(door, flag3);
     g.userData.mb = { door, flag: flag3, x: mx, z: mz };
@@ -82244,7 +82232,7 @@ var Birds = class {
 
 // js/mailboxes.js
 import * as THREE50 from "three";
-var TILE2 = 400;
+var TILE2 = 320;
 var CELL5 = 24;
 var HOUSE2 = /* @__PURE__ */ new Set(["house", "detached", "semidetached_house", "bungalow", "terrace", "cabin", "farm", "villa", "static_caravan"]);
 var STREETS = /* @__PURE__ */ new Set(["residential", "unclassified", "living_street", "tertiary", "secondary", "service", "road"]);
@@ -82256,24 +82244,6 @@ var CAR_R = 1.25;
 var SH6 = null;
 function shared4() {
   if (SH6) return SH6;
-  const post2 = new THREE50.BoxGeometry(0.11, 1.05, 0.11);
-  post2.translate(0, 0.525, 0);
-  const plank = new THREE50.BoxGeometry(0.2, 0.04, 0.44);
-  plank.translate(0, 1.07, 0);
-  const pg = mergeSimple([post2, plank]);
-  const base = new THREE50.BoxGeometry(0.26, 0.15, 0.52);
-  base.translate(0, 1.165, 0);
-  const top = new THREE50.CylinderGeometry(0.13, 0.13, 0.52, 14, 1, false, -Math.PI / 2, Math.PI);
-  top.rotateX(Math.PI / 2);
-  top.translate(0, 1.24, 0);
-  const door = new THREE50.BoxGeometry(0.22, 0.2, 0.012);
-  door.translate(0, 1.2, 0.262);
-  const bg = mergeSimple([base, top, door]);
-  const pole = new THREE50.BoxGeometry(0.015, 0.2, 0.015);
-  pole.translate(0.142, 1.24, -0.08);
-  const flag3 = new THREE50.BoxGeometry(0.012, 0.07, 0.13);
-  flag3.translate(0.142, 1.33, -0.03);
-  const fg = mergeSimple([pole, flag3]);
   const cv = document.createElement("canvas");
   cv.width = 128;
   cv.height = 64;
@@ -82304,14 +82274,11 @@ function shared4() {
   const paperGeo = new THREE50.PlaneGeometry(1, 1);
   const uvA = paperGeo.attributes.uv;
   SH6 = {
-    pg,
-    bg,
-    fg,
+    one: {},
+    all: mailGeo(["post", "body", "flags"]),
+    mat: mailMat(),
     paperGeo,
     uvA,
-    postMat: new THREE50.MeshStandardMaterial({ color: 7230008, roughness: 0.9 }),
-    boxMat: new THREE50.MeshStandardMaterial({ color: 16777215, roughness: 0.45, metalness: 0.35 }),
-    flagMat: new THREE50.MeshStandardMaterial({ color: 14165532, roughness: 0.5, emissive: 2228224 }),
     paperMat: new THREE50.MeshBasicMaterial({ map: tex4, side: THREE50.DoubleSide, color: 15329769, transparent: true, alphaTest: 0.05 })
   };
   SH6.paperMat.onBeforeCompile = (s) => {
@@ -82319,26 +82286,159 @@ function shared4() {
   };
   return SH6;
 }
-function mergeSimple(geos3) {
-  const pos = [], nor = [], idx = [];
-  let off = 0;
-  for (const g of geos3) {
-    const gi = g.index ? g : g.toNonIndexed();
-    const p = gi.attributes.position.array, n = gi.attributes.normal.array;
-    for (let i = 0; i < p.length; i++) {
-      pos.push(p[i]);
-      nor.push(n[i]);
+/* one picture for everything on a mailbox: the pressed-metal body, its front, the wooden post, and eight house numbers */
+var MAIL_AT = { wrap: [0, 0, 124, 60], front: [128, 0, 60, 60], wood: [192, 0, 60, 44], red: [194, 50, 8, 8], dark: [208, 50, 8, 8], steel: [222, 50, 8, 8], num: [0, 64, 62, 30] };
+function mailTex() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const x = c.getContext("2d"), F3 = (q, a, b, w2, h, r = 0) => {
+    x.fillStyle = q;
+    if (!r) return x.fillRect(a, b, w2, h);
+    x.beginPath();
+    x.roundRect(a, b, w2, h, r);
+    x.fill();
+  };
+  F3("#ddd", 0, 0, 256, 128);
+  /* the body, pale (each box's own colour goes over it): a sheen along the top, pressed rims at both ends, a few scuffs */
+  const g = x.createLinearGradient(0, 0, 0, 60);
+  for (const [a, q] of [[0, "#a9a9a9"], [0.3, "#dcdcdc"], [0.48, "#ffffff"], [0.62, "#e6e6e6"], [1, "#a0a0a0"]]) g.addColorStop(a, q);
+  F3(g, 0, 0, 126, 62);
+  for (const a of [3, 9, 112, 118]) F3("rgba(0,0,0,.3)", a, 0, 2, 62), F3("rgba(255,255,255,.7)", a + 2, 0, 1.5, 62);
+  for (let i = 0; i < 24; i++) F3(i & 1 ? "rgba(90,50,24,.35)" : "rgba(0,0,0,.14)", i * 37 % 120, i % 2 ? 54 + i % 5 : i * 13 % 50, 2 + i % 5, 1.5);
+  F3("#d9d9d9", 127, 0, 63, 62);
+  F3("#f6f6f6", 134, 10, 48, 46, 5);
+  F3("#c4c4c4", 137, 13, 42, 40, 4);
+  F3("rgba(0,0,0,.55)", 151, 9, 14, 6, 2);
+  x.fillStyle = "rgba(0,0,0,.62)";
+  x.font = "800 13px Overpass, Arial, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText("MAIL", 158, 34);
+  F3("rgba(0,0,0,.4)", 143, 44, 30, 2);
+  F3("#8a6a45", 191, 0, 65, 48);
+  for (let i = 0; i < 15; i++) F3(i % 3 ? "rgba(50,30,12,.32)" : "rgba(230,200,150,.25)", 192 + i * 29 % 61, 0, 1 + i % 2, 48);
+  F3("#d3301f", 190, 47, 14, 14);
+  F3("#121316", 205, 47, 13, 14);
+  F3("#c9ced4", 219, 47, 14, 14);
+  [12, 47, 88, 103, 156, 219, 340, 1024].forEach((n, i) => {
+    const a = i % 4 * 64, b = 64 + (i >> 2) * 32;
+    F3("#0b6b3f", a, b, 64, 32);
+    F3("#ffffff", a + 2, b + 2, 58, 26, 3);
+    F3("#0b6b3f", a + 3.5, b + 3.5, 55, 23, 2);
+    x.fillStyle = "#fff";
+    x.font = "800 20px Overpass, Arial, sans-serif";
+    x.fillText(String(n), a + 31, b + 16.5, 48);
+  });
+  const t2 = new THREE50.CanvasTexture(c);
+  t2.colorSpace = THREE50.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+/* what each corner is: 0 as painted, 1 takes the box's colour, 2 the house number, 3 the flag lying down, 4 the flag up */
+function mailGeo(parts) {
+  const P = [], N = [], U3 = [], K9 = [], q = (k, v, kind = 0, nn = null, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => {
+    const [a, b, c] = v, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(...n) || 1, [cx, cy2, w2, h] = MAIL_AT[k];
+    n = n.map((e) => e / l);
+    for (const i of v.length > 3 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) P.push(...v[i]), N.push(...nn ? nn[i] : n), U3.push((cx + uv[i][0] * w2) / 256, 1 - (cy2 + (1 - uv[i][1]) * h) / 128), K9.push(kind);
+  }, R5 = 0.13, y0 = 1.09, y1 = 1.24, zf = 0.26, zb = -0.26, arc = (n) => Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * Math.PI) * R5, y1 + Math.sin(i / n * Math.PI) * R5]), A6 = arc(6);
+  for (const p of parts) {
+    if (p === "post") {
+      const a = 0.058, b = 0.05;
+      for (const [ux, uz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        const v = (s, y, r) => [-uz * s * r + ux * r, y, ux * s * r + uz * r];
+        q("wood", [v(1, -0.12, a), v(-1, -0.12, a), v(-1, 1.05, b), v(1, 1.05, b)]);
+      }
+      /* the brace under the shelf, and the shelf */
+      for (const s of [1, -1]) q("wood", s > 0 ? [[0.02, 0.78, 0.05], [0.02, 1.05, 0.21], [0.02, 1.05, 0.14], [0.02, 0.7, 0.05]].reverse() : [[-0.02, 0.78, 0.05], [-0.02, 1.05, 0.21], [-0.02, 1.05, 0.14], [-0.02, 0.7, 0.05]]);
+      q("wood", [[-0.02, 0.7, 0.05], [0.02, 0.7, 0.05], [0.02, 1.05, 0.21], [-0.02, 1.05, 0.21]]);
+      const X = 0.105, Z2 = 0.235, a0 = 1.05, a1 = 1.09;
+      q("wood", [[-X, a0, Z2], [X, a0, Z2], [X, a1, Z2], [-X, a1, Z2]]);
+      q("wood", [[X, a0, -Z2], [-X, a0, -Z2], [-X, a1, -Z2], [X, a1, -Z2]]);
+      q("wood", [[X, a0, Z2], [X, a0, -Z2], [X, a1, -Z2], [X, a1, Z2]]);
+      q("wood", [[-X, a0, -Z2], [-X, a0, Z2], [-X, a1, Z2], [-X, a1, -Z2]]);
+      q("wood", [[-X, a0, -Z2], [X, a0, -Z2], [X, a0, Z2], [-X, a0, Z2]]);
+    } else if (p === "body" || p === "open") {
+      /* over the top from one side to the other, the picture wrapped round it */
+      const w2 = [[R5, y0], ...A6, [-R5, y0]], n = w2.length - 1;
+      for (let i = 0; i < n; i++) {
+        const [ax, ay] = w2[i], [bx2, by] = w2[i + 1], nm = ([a, b], s) => b <= y1 + 1e-6 ? [s, 0, 0] : [a / R5, (b - y1) / R5, 0], na = nm(w2[i], ax > 0 ? 1 : -1), nb = nm(w2[i + 1], bx2 > 0 ? 1 : -1);
+        q("wrap", [[ax, ay, zf], [ax, ay, zb], [bx2, by, zb], [bx2, by, zf]], 1, [na, na, nb, nb], [[0, i / n], [1, i / n], [1, (i + 1) / n], [0, (i + 1) / n]]);
+      }
+      const cap = (z, s, k, kind) => {
+        q(k, s > 0 ? [[-R5, y0, z], [R5, y0, z], [R5, y1, z], [-R5, y1, z]] : [[R5, y0, z], [-R5, y0, z], [-R5, y1, z], [R5, y1, z]], kind, null, [[0, 0], [1, 0], [1, 0.54], [0, 0.54]]);
+        for (let i = 0; i < 6; i++) {
+          const a = A6[i], b = A6[i + 1], u = (e) => [0.5 + s * e[0] / R5 / 2, 0.54 + (e[1] - y1) / R5 * 0.46];
+          q(k, s > 0 ? [[0, y1, z], [a[0], a[1], z], [b[0], b[1], z]] : [[0, y1, z], [b[0], b[1], z], [a[0], a[1], z]], kind, null, s > 0 ? [[0.5, 0.54], u(a), u(b)] : [[0.5, 0.54], u(b), u(a)]);
+        }
+      };
+      cap(zb, -1, "wrap", 1);
+      if (p === "body") cap(zf, 1, "front", 1);
+      else {
+        /* the door's its own piece here: you see into it */
+        cap(zb + 0.02, 1, "dark", 0);
+        for (let i = 0; i < n; i++) q("dark", [[w2[i + 1][0] * 0.95, w2[i + 1][1], zf], [w2[i + 1][0] * 0.95, w2[i + 1][1], zb], [w2[i][0] * 0.95, w2[i][1], zb], [w2[i][0] * 0.95, w2[i][1], zf]]);
+        q("dark", [[-R5, y0 + 2e-3, zf], [R5, y0 + 2e-3, zf], [R5, y0 + 2e-3, zb], [-R5, y0 + 2e-3, zb]]);
+      }
+      for (const s of [1, -1]) {
+        const e = s * (R5 + 3e-3);
+        q("num", s > 0 ? [[e, 1.115, 0.12], [e, 1.115, -0.09], [e, 1.215, -0.09], [e, 1.215, 0.12]] : [[e, 1.115, -0.09], [e, 1.115, 0.12], [e, 1.215, 0.12], [e, 1.215, -0.09]], 2);
+      }
+      q("steel", [[-0.016, 1.345, zf + 8e-3], [0.016, 1.345, zf + 8e-3], [0.016, 1.378, zf - 0.02], [-0.016, 1.378, zf - 0.02]]);
+    } else if (p === "door") {
+      /* hinged at its foot (0, 0, 0) */
+      const v = (e, z) => [e[0], e[1] - y0, z];
+      for (const s of [1, -1]) {
+        const z = s * 6e-3;
+        q("front", s > 0 ? [[-R5, 0, z], [R5, 0, z], [R5, y1 - y0, z], [-R5, y1 - y0, z]] : [[R5, 0, z], [-R5, 0, z], [-R5, y1 - y0, z], [R5, y1 - y0, z]], 1, null, [[0, 0], [1, 0], [1, 0.54], [0, 0.54]]);
+        for (let i = 0; i < 6; i++) {
+          const a = A6[i], b = A6[i + 1], u = (e) => [0.5 + s * e[0] / R5 / 2, 0.54 + (e[1] - y1) / R5 * 0.46];
+          q("front", s > 0 ? [[0, y1 - y0, z], v(a, z), v(b, z)] : [[0, y1 - y0, z], v(b, z), v(a, z)], 1, null, s > 0 ? [[0.5, 0.54], u(a), u(b)] : [[0.5, 0.54], u(b), u(a)]);
+        }
+      }
+      q("steel", [[-0.014, 0.2, 0.024], [0.014, 0.2, 0.024], [0.014, 0.218, 7e-3], [-0.014, 0.218, 7e-3]]);
+    } else if (p === "flags" || p === "flag") {
+      /* both ways up; each box shows one. On its own ("flag") it stands on its pin at (0, 0, 0) */
+      const X = p === "flag" ? 0 : R5 + 0.014, by = p === "flag" ? 0 : 1.17, bz = p === "flag" ? 0 : -0.1;
+      for (const [kind, up2] of p === "flag" ? [[0, 1]] : [[3, 0], [4, 1]]) {
+        const v = (a, b) => up2 ? [X, by + a, bz + b] : [X, by + b * 0.6, bz + a], L = [[[0, -9e-3], [0, 9e-3], [0.24, 9e-3], [0.24, -9e-3]], [[0.15, 9e-3], [0.15, 0.12], [0.24, 0.12], [0.24, 9e-3]]];
+        for (const f of L) {
+          const w2 = f.map(([a, b]) => v(a, b));
+          q("red", w2, kind);
+          q("red", w2.map((e) => [e[0] - 4e-3, e[1], e[2]]).reverse(), kind);
+        }
+      }
     }
-    if (gi.index) for (const v of gi.index.array) idx.push(v + off);
-    off += p.length / 3;
-    g.dispose();
   }
-  const out = new THREE50.BufferGeometry();
-  out.setAttribute("position", new THREE50.Float32BufferAttribute(pos, 3));
-  out.setAttribute("normal", new THREE50.Float32BufferAttribute(nor, 3));
-  if (idx.length) out.setIndex(idx);
-  out.computeBoundingSphere();
-  return out;
+  const g = new THREE50.BufferGeometry();
+  g.setAttribute("position", new THREE50.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE50.Float32BufferAttribute(N, 3));
+  g.setAttribute("uv", new THREE50.Float32BufferAttribute(U3, 2));
+  g.setAttribute("aK", new THREE50.Float32BufferAttribute(K9, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+function mailMat() {
+  const m = new THREE50.MeshLambertMaterial({ map: mailTex() });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aK; attribute vec2 aI;").replace("#include <uv_vertex>", "#include <uv_vertex>\nif (aK > 1.5 && aK < 2.5) vMapUv += vec2(mod(aI.x, 4.0) * 0.25, -floor(aI.x * 0.25 + 0.01) * 0.25);").replace("#include <color_vertex>", "vColor = aK > 0.5 && aK < 1.5 ? instanceColor.xyz : vec3(1.0);").replace("#include <begin_vertex>", "#include <begin_vertex>\nif (aK > 2.5 && (aK < 3.5) == (aI.y > 0.5)) transformed = vec3(0.0);");
+  };
+  m.customProgramCacheKey = () => "mailbox1";
+  return m;
+}
+/* one mailbox piece on its own (yours at the garage, or bits flying off one you've hit) */
+function mailPart(k, tint, num = 0, up2 = 0) {
+  const S2 = shared4(), g = S2.one[k] || (S2.one[k] = mailGeo(k === "box" ? ["body", "flags"] : [k])), h = new THREE50.BufferGeometry();
+  for (const a in g.attributes) h.setAttribute(a, g.attributes[a]);
+  h.boundingSphere = g.boundingSphere;
+  h.setAttribute("aI", new THREE50.InstancedBufferAttribute(new Float32Array([num, up2]), 2));
+  const m = new THREE50.InstancedMesh(h, S2.mat, 1);
+  m.setMatrixAt(0, new THREE50.Matrix4());
+  m.setColorAt(0, new THREE50.Color(tint));
+  m.castShadow = true;
+  return m;
 }
 var hash8 = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -82406,31 +82506,31 @@ var Mailboxes = class {
       if (spots2.length >= 260) break;
     }
     if (!spots2.length) return;
-    const S2 = shared4(), n = spots2.length;
-    const mk = (geo4, mat5) => {
-      const m = new THREE50.InstancedMesh(geo4, mat5, n);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.name = "mailboxes";
-      W3.group.add(m);
-      return m;
-    };
-    const rec = { spots: spots2, post: mk(S2.pg, S2.postMat), box: mk(S2.bg, S2.boxMat), flag: mk(S2.fg, S2.flagMat), key: t2.key }, c = new THREE50.Color();
+    /* a whole street's worth in one go: same shape and picture, each with its own colour, number, and flag up or down */
+    const S2 = shared4(), n = spots2.length, geo4 = new THREE50.BufferGeometry(), aI = new Float32Array(n * 2), c = new THREE50.Color();
+    for (const k in S2.all.attributes) geo4.setAttribute(k, S2.all.attributes[k]);
+    spots2.forEach((s, i) => {
+      s.num = aI[i * 2] = Math.floor(hash8(s.x, s.z * 3.1) * 8);
+      s.up = aI[i * 2 + 1] = hash8(s.z, s.x * 2.7) < 0.28 ? 1 : 0;
+    });
+    geo4.setAttribute("aI", new THREE50.InstancedBufferAttribute(aI, 2));
+    const m = new THREE50.InstancedMesh(geo4, S2.mat, n), rec = { spots: spots2, m, key: t2.key };
+    m.castShadow = m.receiveShadow = true;
+    m.name = "mailboxes";
+    W3.group.add(m);
     spots2.forEach((s, i) => {
       s.rec = rec;
       s.i = i;
       this.place(rec, i);
-      rec.box.setColorAt(i, c.setHex(s.tint));
+      m.setColorAt(i, c.setHex(s.tint));
       const k = Math.floor(s.x / CELL5) + "," + Math.floor(s.z / CELL5);
       let L = this.grid.get(k);
       if (!L) this.grid.set(k, L = []);
       L.push(s);
     });
-    for (const m of [rec.post, rec.box, rec.flag]) {
-      m.instanceMatrix.needsUpdate = true;
-      m.computeBoundingSphere();
-    }
-    rec.box.instanceColor.needsUpdate = true;
+    m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+    m.geometry.boundingSphere = S2.all.boundingSphere;
+    m.computeBoundingSphere();
     this.tiles.set(t2.key, rec);
   }
   place(rec, i) {
@@ -82438,17 +82538,13 @@ var Mailboxes = class {
     this._q.setFromAxisAngle(this._p.set(0, 1, 0), s.yaw);
     this._s.setScalar(s.dead ? 0 : 1);
     this._m.compose(this._p.set(s.x, s.y, s.z), this._q, this._s);
-    rec.post.setMatrixAt(i, this._m);
-    rec.box.setMatrixAt(i, this._m);
-    rec.flag.setMatrixAt(i, this._m);
+    rec.m.setMatrixAt(i, this._m);
   }
   removeTile(t2) {
     const rec = this.tiles.get(t2.key);
     if (!rec) return;
-    for (const m of [rec.post, rec.box, rec.flag]) {
-      this.world.group.remove(m);
-      m.dispose();
-    }
+    this.world.group.remove(rec.m);
+    rec.m.dispose();
     for (const s of rec.spots) {
       const k = Math.floor(s.x / CELL5) + "," + Math.floor(s.z / CELL5), L = this.grid.get(k);
       if (L) {
@@ -82482,27 +82578,19 @@ var Mailboxes = class {
     s.dead = true;
     const rec = s.rec;
     this.place(rec, s.i);
-    for (const m of [rec.post, rec.box, rec.flag]) m.instanceMatrix.needsUpdate = true;
-    const sp2 = Math.hypot(vx, vz), S2 = shared4(), c = new THREE50.Color(s.tint);
-    const parts = [[S2.bg, new THREE50.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.35 }), 1], [S2.fg, S2.flagMat, 0], [S2.pg, S2.postMat, 0]];
-    const g = new THREE50.Group();
-    g.position.set(s.x, s.y, s.z);
-    g.rotation.y = s.yaw;
-    const box9 = new THREE50.Group();
-    box9.add(new THREE50.Mesh(parts[0][0], parts[0][1]), new THREE50.Mesh(parts[1][0], parts[1][1]));
+    rec.m.instanceMatrix.needsUpdate = true;
+    const sp2 = Math.hypot(vx, vz), box9 = mailPart("box", s.tint, s.num, s.up), bw = new THREE50.Group(), post2 = mailPart("post", "#ffffff");
     box9.position.set(0, -1.15, 0);
-    const bw = new THREE50.Group();
     bw.position.set(s.x, s.y + 1.15, s.z);
     bw.rotation.y = s.yaw;
     bw.add(box9);
     this.scene.add(bw);
-    const post2 = new THREE50.Mesh(S2.pg, S2.postMat);
     post2.position.set(s.x, s.y, s.z);
     post2.rotation.y = s.yaw;
     this.scene.add(post2);
     const kick = Math.min(1.6, 0.5 + sp2 / 18);
-    this.debris.push({ o: bw, mat: parts[0][1], vx: vx * 0.9 * kick + (Math.random() - 0.5) * 2, vy: 4 + Math.random() * 3 + sp2 * 0.12, vz: vz * 0.9 * kick + (Math.random() - 0.5) * 2, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 10, wz: (Math.random() - 0.5) * 14, life: 5, r: 0.15 });
-    this.debris.push({ o: post2, vx: vx * 0.5 + (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: vz * 0.5 + (Math.random() - 0.5), wx: (Math.random() - 0.5) * 8, wy: 0, wz: (Math.random() - 0.5) * 8, life: 5, r: 0.05 });
+    this.debris.push({ o: bw, im: box9, vx: vx * 0.9 * kick + (Math.random() - 0.5) * 2, vy: 4 + Math.random() * 3 + sp2 * 0.12, vz: vz * 0.9 * kick + (Math.random() - 0.5) * 2, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 10, wz: (Math.random() - 0.5) * 14, life: 5, r: 0.15 });
+    this.debris.push({ o: post2, im: post2, vx: vx * 0.5 + (Math.random() - 0.5), vy: 2 + Math.random() * 2, vz: vz * 0.5 + (Math.random() - 0.5), wx: (Math.random() - 0.5) * 8, wy: 0, wz: (Math.random() - 0.5) * 8, life: 5, r: 0.05 });
     while (this.debris.length > MAX_DEBRIS) this.dropDebris(this.debris.shift());
     const n = 34 + Math.floor(Math.random() * 18);
     for (let i = 0; i < n; i++) {
@@ -82516,7 +82604,7 @@ var Mailboxes = class {
   }
   dropDebris(d) {
     this.scene.remove(d.o);
-    if (d.mat) d.mat.dispose();
+    if (d.im) d.im.dispose();
   }
   addPaper(x, y, z, vx, vy, vz) {
     if (!this.paperMesh) {
@@ -82543,6 +82631,16 @@ var Mailboxes = class {
   // car: { x, z, y, vx, vz, speed }; returns the mailboxes it flattened this frame
   update(dt, car, on, camera2) {
     let hits = null;
+    /* far streets' boxes aren't drawn, and only the near ones throw a shadow */
+    if (camera2 && (this.lodT = (this.lodT || 0) - dt) <= 0) {
+      this.lodT = 0.4;
+      const cp = camera2.getWorldPosition(this._p);
+      for (const rec of this.tiles.values()) {
+        const b = rec.m.boundingSphere, d = b ? Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius : 0;
+        rec.m.visible = d < 230;
+        rec.m.castShadow = d < 45;
+      }
+    }
     if (on && car && dt > 0 && Math.abs(car.speed || 0) > 1.5 && !car.air) {
       const y = car.y || 0;
       this.near(car.x, car.z, CAR_R + HIT_R2, (s) => {
@@ -86447,7 +86545,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24j";
+var GAME_VER = "2026.12.24k";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -86688,7 +86786,7 @@ function applyEnv(th, fogNear, fogFar) {
 var dynRes = 1;
 function pxRatio() {
   const hi = S.quality === "high";
-  return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes);
+  return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes * (W2.menuRes && touchDevice ? 0.8 : 1));
 }
 /* resolution only: skip the shadow map, clouds and room settings, and do nothing if the ratio didn't really change */
 function applyRes() {
@@ -108781,6 +108879,7 @@ function footBody(dt) {
   }
   if (foot.dump) dumpPose(d);
   if (foot.van) vanPose(d);
+  if (W2.board) boardPose(d);
   if (foot.mbx) {
     const t2 = foot.mbx.t, k = t2 < 0.55 ? _ease(t2 / 0.45) : t2 < 1.4 ? 1 : 1 - _ease((t2 - 1.4) / 0.4);
     _wa2[0].lerp(_fk2.set(-0.12, -0.42, 0.55), k);
@@ -118125,10 +118224,20 @@ function updateCamera0(dt, car, cinematic) {
   /* the showroom only has room for the cab */
   if (car.mesh.userData.rig) car.mesh.userData.rig.piv.visible = !(cinematic && screen === "garage");
   const f = [Math.sin(car.yaw), Math.cos(car.yaw)];
+  {
+    /* on the main menu the car keeps to the part of the screen the signs don't cover */
+    const on = cinematic && screen === "menu" && !vr.presenting, W3 = innerWidth, H3 = innerHeight, k = on ? W3 + "x" + H3 : "";
+    if ((W2.menuView || "") !== k) {
+      W2.menuView = k;
+      if (!on) camera.clearViewOffset();
+      else if (W3 > H3) camera.setViewOffset(W3, H3, -W3 * (H3 < 520 ? 0.3 : 0.2), 0, W3, H3);
+      else camera.setViewOffset(W3, H3, 0, H3 * 0.27, W3, H3);
+    }
+  }
   if (cinematic) {
     camAngle += dt * 0.12;
-    const rg = rigSpec(car.model), r = screen === "garage" ? rg ? 12 : 7.5 : rg ? 17 : 11;
-    camPos.set(car.x + Math.cos(camAngle) * r, screen === "garage" ? rg ? 3.6 : 2.6 : 4.2, car.z + Math.sin(camAngle) * r);
+    const rg = rigSpec(car.model), r = screen === "garage" ? rg ? 12 : 7.5 : rg ? 16 : 8.5;
+    camPos.set(car.x + Math.cos(camAngle) * r, screen === "garage" ? rg ? 3.6 : 2.6 : 2.7 + Math.sin(camAngle * 0.7) * 1.1, car.z + Math.sin(camAngle) * r);
     camera.position.copy(camPos);
     camera.lookAt(car.x, rg ? 1.7 : 1, car.z);
     if (camera.fov !== 50) {
@@ -133366,6 +133475,21 @@ var lastDraw = 0;
 var gfxFr = 0;
 var gfxT0 = performance.now();
 function safeFrame(now, xr) {
+  /* behind the menus the race goes on at half the pace (barely ticking over behind a page of settings) and a little less sharp: it's
+     only a backdrop, and phones were getting hot on it */
+  const inMenu = mode === "menu" && !vr.presenting && $("#loadScr").hidden;
+  if (inMenu && now - lastDraw < (screen === "menu" || screen === "garage" ? 1e3 / 30 : 1e3 / 12) - 3) return;
+  if (W2.menuRes !== inMenu) {
+    W2.menuRes = inMenu;
+    if (!inMenu && W2.menuView) {
+      W2.menuView = "";
+      camera.clearViewOffset();
+    }
+    try {
+      applyRes();
+    } catch {
+    }
+  }
   if (W2.hboxOn && !vr.presenting && (!net.active || now - lastDraw < 100)) return;
   if (S.fpsCap && !vr.presenting && now - lastDraw < 1e3 / S.fpsCap - 3) return;
   lastDraw = now;
@@ -133374,7 +133498,7 @@ function safeFrame(now, xr) {
     W2.realFps = gfxFr * 1e3 / (now - gfxT0);
     gfxFr = 0;
     gfxT0 = now;
-    try {
+    if (!inMenu) try {
       gfxGovern();
     } catch {
     }
@@ -134928,7 +135052,7 @@ function rbHands(p, s, dt) {
 /* ---------- first person on foot: the camera sits at your eyes, your own head is hidden, the rest of you (hands, clothes, feet)
    stays. The scenes with a camera of their own (falling over, getting in the car, golf, a flight...) stay third person ---------- */
 function fpOn() {
-  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.photo && !W2.showerP && !bongAnim && myDriver.on !== false);
+  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.board && !W2.photo && !W2.showerP && !bongAnim && myDriver.on !== false);
 }
 function fpToggle() {
   S.footFP = !S.footFP;
@@ -135924,7 +136048,7 @@ var AIR_ITEMS = Object.values(AIR_MENU).flat().filter((x, i, a) => typeof x === 
 ITEMS.push(...AIR_ITEMS.filter((x) => !ITEMS.some((m) => m.id === x.id)));
 var airMenu = (id) => (AIR_MENU[id] || []).map((x) => typeof x === "string" ? wicItem(x) : x).filter(Boolean);
 function airAct() {
-  if (W2.flight) return { ic: "😴", label: "Sleep till you land", go: flightSleep };
+  if (W2.flight) return { ic: "😴", label: W2.flight.mv ? "Skip the walk" : "Sleep till you land", go: flightSleep };
   const p = airOf();
   if (!p && !W2.board && foot && !foot.room) return campAct();
   if (!p || W2.board) return null;
@@ -136720,11 +136844,71 @@ function boardStart() {
   }
   return true;
 }
+/* ---------- getting on and off. At the gate you hold out your pass and it's scanned, then you wheel your case down the jet bridge; on board you
+   come in at the front door, walk down the aisle to your row and sit down. After landing it's the same the other way about ---------- */
+var caseGeo = null;
+function boardCase(on) {
+  const C2 = W2.bcase;
+  if (!on) {
+    if (C2) C2.go = 1;
+    return;
+  }
+  if (C2) return;
+  if (!caseGeo) {
+    const K9 = airKit(), c = "#1f4fa8";
+    K9.box(0.36, 0.54, 0.22, 0, 0.35, 0, c, "fblrt");
+    for (const a of [-0.12, -0.04, 0.04, 0.12]) for (const s of [1, -1]) K9.up("w", 0.022, 0.48, a, 0.35, s * 0.1115, s > 0 ? 0 : Math.PI, "#173d85");
+    K9.box(0.37, 0.03, 0.23, 0, 0.37, 0, "#ffb52e", "fblr");
+    for (const a of [-0.09, 0.09]) K9.box(0.014, 0.4, 0.014, a, 0.81, -0.08, "#b9c0c7", "fblr");
+    K9.box(0.22, 0.03, 0.03, 0, 1.01, -0.08, "#1b1d21", "fblrt");
+    for (const a of [-0.13, 0.13]) for (const b of [-0.07, 0.07]) K9.box(0.03, 0.08, 0.06, a, 0.04, b, "#17191c", "fblr");
+    K9.up("w", 0.06, 0.1, 0.11, 0.52, 0.114, 0, "#f4f4f4");
+    caseGeo = K9.geo();
+  }
+  const m = new THREE76.Mesh(caseGeo, airMat());
+  m.castShadow = true;
+  scene.add(m);
+  W2.bcase = { m, x: foot.x - Math.sin(foot.body) * 0.7, z: foot.z - Math.cos(foot.body) * 0.7, go: 0 };
+}
+function caseStep(dt) {
+  const C2 = W2.bcase;
+  if (!C2) return;
+  if (!W2.board && !C2.go) C2.go = 1;
+  if (C2.go && (C2.go += dt * 3) > 2 || !foot || W2.flight) {
+    scene.remove(C2.m);
+    W2.bcase = null;
+    return;
+  }
+  /* it follows your hand on its handle, wherever that goes */
+  const b = foot.body || 0, hx = foot.x - Math.cos(b) * 0.3 - Math.sin(b) * 0.2, hz = foot.z + Math.sin(b) * 0.3 - Math.cos(b) * 0.2, dx = C2.x - hx, dz = C2.z - hz, d = Math.hypot(dx, dz) || 1, L = 0.52;
+  if (d > L) C2.x = hx + dx / d * L, C2.z = hz + dz / d * L;
+  const mv = foot.sp > 0.2 ? 1 : 0;
+  C2.tl = (C2.tl || 0) + (mv - (C2.tl || 0)) * Math.min(1, dt * 6);
+  C2.m.position.set(C2.x, foot.y + 0.01 + Math.abs(Math.sin(foot.ph * 2)) * 6e-3 * mv, C2.z);
+  C2.m.rotation.set(C2.tl * 0.42, Math.atan2(hx - C2.x, hz - C2.z), 0, "YXZ");
+  C2.m.scale.setScalar(C2.go ? Math.max(0.01, 2 - C2.go) : 1);
+}
+function boardPose(d) {
+  const B2 = W2.board, C2 = W2.bcase;
+  if (C2 && !C2.go) _wa2[0].lerp(_fk2.set(-0.27, -0.6, -0.16), 0.9);
+  if (B2 && B2.scan > 0) {
+    const e = 1.6 - B2.scan, k = _ease(Math.min(1, e / 0.45)) * (1 - _ease(Math.max(0, (e - 1.15) / 0.4)));
+    _wa2[1].lerp(_fk2.set(0.16, -0.26, 0.5), k);
+  }
+  d.setArms(_wa2);
+  holdGun(d, null, _wa2[0]);
+}
+function boardOver(B2) {
+  W2.board = null;
+  boardCase(false);
+  if (B2.dist) footCam.dist = B2.dist;
+}
 function boardStep(dt) {
   const B2 = W2.board;
+  caseStep(dt);
   if (!B2) return;
   if (!foot) {
-    W2.board = null;
+    boardOver(B2);
     return;
   }
   if (foot.room !== B2.p) {
@@ -136739,51 +136923,154 @@ function boardStep(dt) {
         foot.z = q[1];
         foot.y = B2.p.shop.y;
       } catch {
-        W2.board = null;
+        boardOver(B2);
         return;
       }
     } else {
-      W2.board = null;
+      boardOver(B2);
       return;
     }
   }
   foot.down = 0;
+  foot.y = B2.p.shop.y;
   B2.t += dt;
-  const tgt = B2.pts[B2.i];
-  if (!tgt) {
+  if (!B2.dist) {
+    B2.dist = footCam.dist;
+    B2.v = 0;
+    boardCase(true);
+  }
+  const cam = (yaw, pitch, dist, k) => {
+    if (vr.presenting) return;
+    footCam.yaw += wrapA2(yaw - footCam.yaw) * Math.min(1, dt * k);
+    footCam.pitch += (pitch - footCam.pitch) * Math.min(1, dt * k);
+    footCam.dist += (dist - footCam.dist) * Math.min(1, dt * k);
+  };
+  /* the pass goes under the reader */
+  if (!B2.deboard && B2.i === 1 && B2.scan == null) B2.scan = 1.6;
+  if (B2.scan > 0) {
+    const was = B2.scan, q = B2.pts[1] || B2.pts[0], a = Math.atan2(q[0] - foot.x, q[1] - foot.z);
+    B2.scan -= dt;
+    foot.sp = 0;
+    foot.body += wrapA2(a - foot.body) * Math.min(1, dt * 7);
+    foot.yaw = foot.dir = foot.body;
+    cam(foot.body + Math.PI - 0.65, 0.1, 2.3, 3);
+    if (was > 0.95 && B2.scan <= 0.95) {
+      hudMsg("✅ BOARDING PASS OK · HAVE A GOOD FLIGHT", 1800);
+      try {
+        Audio2.beep(true);
+        vr.presenting && vr.pulse(0.4, 40);
+      } catch {
+      }
+    }
+    return;
+  }
+  const tgt = B2.pts[B2.i], end = B2.pts[B2.pts.length - 1], rest = Math.hypot(end[0] - foot.x, end[1] - foot.z), last2 = B2.i >= B2.pts.length - 1;
+  if (!tgt || !B2.deboard && last2 && rest < 0.55) {
     if (B2.deboard) {
-      W2.board = null;
+      boardOver(B2);
       hudMsg("THE WAY OUT IS STRAIGHT AHEAD · PAST SECURITY AND CHECK-IN", 2400);
       return;
     }
     if (!B2.done) {
       B2.done = true;
-      fadeSwap(() => cabinStart());
+      fadeSwap(() => {
+        if (B2.dist) footCam.dist = B2.dist;
+        cabinStart();
+      });
     }
+    foot.sp = 0.6;
+    foot.x += Math.sin(foot.body) * dt * 0.6;
+    foot.z += Math.cos(foot.body) * dt * 0.6;
     return;
   }
-  const dx = tgt[0] - foot.x, dz = tgt[1] - foot.z, d = Math.hypot(dx, dz), st = 1.5 * dt;
-  if (d <= st) {
-    foot.x = tgt[0];
-    foot.z = tgt[1];
-    B2.i++;
-  } else {
-    foot.x += dx / d * st;
-    foot.z += dz / d * st;
-    foot.body = foot.yaw = foot.dir = Math.atan2(dx, dz);
+  const dx = tgt[0] - foot.x, dz = tgt[1] - foot.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz), off = Math.abs(wrapA2(a - foot.body)), want = (last2 && rest < 1.3 ? 1 : 1.75) * (off > 0.9 ? 0.45 : 1);
+  B2.v += (want - B2.v) * Math.min(1, dt * 4);
+  const st = B2.v * dt;
+  if (d <= Math.max(st, B2.i && !last2 ? 0.35 : 0.04)) B2.i++;
+  if (d > 1e-3) {
+    foot.x += dx / d * Math.min(d, st);
+    foot.z += dz / d * Math.min(d, st);
   }
-  foot.sp = 1.5;
-  foot.ph += dt * 1.5 * gaitRate(1.5);
-  foot.y = B2.p.shop.y;
-  if (!vr.presenting) footCam.yaw += wrapA2(foot.body - footCam.yaw) * Math.min(1, dt * 2);
-  if (B2.t > 20) {
+  foot.body += wrapA2(a - foot.body) * Math.min(1, dt * 6);
+  foot.yaw = foot.dir = foot.body;
+  foot.sp = B2.v;
+  foot.ph += dt * B2.v * gaitRate(B2.v);
+  /* off the plane you come towards the camera, then it swings round behind; going on, it follows you down the bridge */
+  if (B2.deboard && B2.t < 2.2) cam(foot.body + Math.PI + 0.22, 0.06, 2.5, B2.t < 0.1 ? 200 : 2);
+  else cam(foot.body + (last2 ? 0.05 : 0.24), last2 ? 0.06 : 0.16, last2 ? 2.2 : 3, 2.2);
+  if (B2.t > 30) {
     if (B2.deboard) {
-      W2.board = null;
+      boardOver(B2);
       return;
     }
     B2.done = true;
     fadeSwap(() => cabinStart());
+    B2.t = -1e3;
   }
+}
+/* the walk inside the plane: door, aisle, your row, and down into the seat (or up out of it and off) */
+function flyWalkMake(F3, out) {
+  const s = F3.seat, sx = cabin.seatX[s % 6], zr = cabin.rows[Math.floor(s / 6)], ex = F3.eye[0] - cabin.group.position.x, P = [[2.35, 15.75], [0.35, 15.62], [0, 14.9], [0, zr + 0.42], [ex * 0.4, zr + 0.06], [ex, zr - 0.02]], cum = [0];
+  if (out) P.reverse();
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const len = cum[cum.length - 1];
+  return { out, P, cum, len, t: 0, T: len / 2.5 + 2, W: len / 2.5 + 0.7, sx, yaw: out ? footCam.yaw : -Math.PI / 2 - 0.35, y: out ? 1.22 : 1.6, ph: 0 };
+}
+function flyWalkAt(M2) {
+  /* standing up (or sitting down) takes most of a second at the seat end; the rest's walking, easing off at both ends */
+  const e0 = Math.max(0, Math.min(1, (M2.t - (M2.out ? 0.7 : 0)) / M2.W)), e = e0 - Math.sin(e0 * 6.2832) / 6.2832 * 0.35, s = e * M2.len;
+  let i = 0;
+  while (i < M2.cum.length - 2 && M2.cum[i + 1] < s) i++;
+  const at = (q) => {
+    let j = 0;
+    q = Math.max(0, Math.min(M2.len, q));
+    while (j < M2.cum.length - 2 && M2.cum[j + 1] < q) j++;
+    const k = (q - M2.cum[j]) / (M2.cum[j + 1] - M2.cum[j] || 1), a = M2.P[j], b = M2.P[j + 1];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  }, p = at(s), q = at(s + 0.9), up2 = M2.out ? Math.min(1, M2.t / 0.8) : 1 - Math.max(0, Math.min(1, (M2.t - M2.T + 1) / 0.9));
+  return { x: p[0], z: p[1], a: Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05 ? Math.atan2(q[0] - p[0], q[1] - p[1]) : null, h: 1.22 + 0.4 * _ease(up2), go: e0 > 0 && e0 < 1 ? Math.min(1, Math.sin(e0 * Math.PI) * 4) : 0, sit: 1 - up2 };
+}
+function flyWalkStep(F3, dt) {
+  const M2 = F3.mv;
+  if (!M2) return false;
+  M2.t += dt;
+  const w2 = flyWalkAt(M2), o = cabin.group.position, seatYaw = (M2.sx < 0 ? -1 : 1) * (Math.abs(M2.sx) > 2 ? 0.75 : 0.5);
+  M2.ph += dt * w2.go * 9.5;
+  const st = Math.floor(M2.ph / Math.PI);
+  if (st !== M2.st) {
+    M2.st = st;
+    try {
+      Audio2.step && Audio2.step(0.25);
+    } catch {
+    }
+  }
+  /* look where you're going; at the row, turn round to face forward */
+  const want = !M2.out && w2.sit > 0 || w2.a == null ? M2.out ? M2.yaw : seatYaw : !M2.out && M2.t > M2.W - 1.1 ? 0.1 * Math.sign(M2.sx) : w2.a;
+  /* a gentle turn, never a whip round */
+  const tv = Math.max(-2.7, Math.min(2.7, wrapA2(want - M2.yaw) * 4.2));
+  M2.tv = (M2.tv || 0) + (tv - (M2.tv || 0)) * Math.min(1, dt * 9);
+  M2.yaw += M2.tv * dt;
+  footCam.yaw = M2.yaw;
+  footCam.pitch += ((w2.sit > 0.1 ? 0.05 : 0.1) - footCam.pitch) * Math.min(1, dt * 3);
+  F3.view = [o.x + w2.x + Math.sin(M2.ph) * 0.018 * w2.go * Math.cos(M2.yaw), o.y + w2.h - Math.abs(Math.sin(M2.ph)) * 0.03 * w2.go, o.z + w2.z];
+  if (cabin.me) cabin.me.g.visible = !M2.out && w2.sit > 0.97;
+  if (M2.t >= M2.T) {
+    F3.mv = null;
+    F3.view = null;
+    footCam.yaw = wrapA2(footCam.yaw);
+    if (M2.out) {
+      F3.left = true;
+      fadeSwap(() => W2.flight === F3 && flightLand());
+    } else {
+      if (cabin.me) cabin.me.g.visible = true;
+      try {
+        Audio2.click();
+      } catch {
+      }
+      hudMsg(`SEAT ${flySeatName(F3.seat)} · BUCKLED IN · ${vr.presenting ? "X" : matchMedia("(pointer:coarse)").matches ? "😴" : "B"} TO SLEEP TILL YOU LAND`, 2800);
+    }
+  }
+  return true;
 }
 var cabin = null;
 /* ---------- the flight itself, second by second: push back and taxi, the run down the runway, up through the cloud, cruise, down again, the
@@ -136797,7 +137084,8 @@ function flyPlan(T3) {
 }
 function flyAt(P, t2) {
   const sm = (a) => (a = Math.max(0, Math.min(1, a)), a * a * (3 - 2 * a)), o = { v: 0, h: 0, pitch: 0, roll: 0, shake: 0, hum: 0.35, flap: 0, ph: "taxi" };
-  if (t2 < P.t1) o.v = 5 * sm(t2 / 1.5), o.shake = 0.35, o.flap = 1;
+  if (t2 <= 0 || t2 >= P.T) o.shake = 0.015, o.flap = 1, o.hum = 0.22, o.ph = t2 > 0 ? "land" : "taxi";
+  else if (t2 < P.t1) o.v = 5 * sm(t2 / 1.5), o.shake = 0.35, o.flap = 1;
   else if (t2 < P.t2) {
     const e = (t2 - P.t1) / (P.t2 - P.t1);
     o.ph = "roll";
@@ -136840,7 +137128,7 @@ function flyAt(P, t2) {
   } else {
     const e = (t2 - P.t5) / (P.T - P.t5);
     o.ph = "land";
-    o.v = 5 + 69 * Math.pow(1 - Math.min(1, e), 1.7);
+    o.v = 74 * Math.pow(1 - Math.min(1, e), 1.7);
     o.pitch = 0.05 * (1 - sm(e * 5));
     o.shake = 2.6 * Math.exp(-e * 16) + 0.9 * (1 - e) + 0.15;
     o.hum = e > 0.08 && e < 0.55 ? 1 : 0.35;
@@ -136905,7 +137193,7 @@ function flyMsg(from, j) {
     return;
   }
   const e = +m.e, T3 = +m.T, s = m.s | 0;
-  if (!(e >= 0 && e < 400 && T3 >= 20 && T3 <= 400) || s < 0 || s >= 400) return;
+  if (!(e >= -20 && e < 400 && T3 >= 20 && T3 <= 400) || s < 0 || s >= 400) return;
   const o = flyers.get(from);
   flyers.set(from, { f: String(m.f || "").slice(0, 24), r: String(m.r || "").slice(0, 60), s, t0: performance.now() - e * 1e3, T: T3, at: performance.now() });
   const F3 = W2.flight, q = flyers.get(from);
@@ -136913,14 +137201,16 @@ function flyMsg(from, j) {
   /* both just boarded and neither knew about the other: the same plane after all */
   if (q.f !== F3.fid && q.f < F3.fid && F3.t < 15 && e < 25) {
     F3.fid = q.f;
-    F3.t = Math.max(0.1, flyEl(q));
+    F3.t = flyEl(q);
     F3.dur = q.T;
     F3.plan = flyPlan(F3.dur);
     flyTell();
   }
   if (q.f !== F3.fid) return;
   if (q.s === F3.seat && String(from) < String(net.myId)) {
+    const M2 = F3.mv;
     flySit(flyPick());
+    if (M2 && !M2.out) F3.mv = Object.assign(flyWalkMake(F3, false), { t: M2.t, yaw: M2.yaw, ph: M2.ph }), cabin.me && (cabin.me.g.visible = false);
     flyTell();
     hudMsg(`THAT SEAT'S TAKEN · YOU'RE IN ${flySeatName(F3.seat)}`, 2200);
   }
@@ -137051,6 +137341,12 @@ function cabinStart() {
   }).catch(() => {
   }));
   flySit(flyPick());
+  if (!vr.presenting) {
+    /* in at the front door and down the aisle; the plane waits for you, unless friends are already on their way */
+    F3.mv = flyWalkMake(F3, false);
+    if (!mate) F3.t = 1 - F3.mv.T;
+    if (cabin.me) cabin.me.g.visible = false;
+  }
   foot.x = F3.at[0];
   foot.z = F3.at[2];
   foot.y = cy2;
@@ -137062,7 +137358,7 @@ function cabinStart() {
     Audio2.cabin && Audio2.cabin(true);
   } catch {
   }
-  hudMsg(`✈️ WELCOME ABOARD · SEAT ${flySeatName(F3.seat)} · ${T3.dest.code} ${T3.dest.name.toUpperCase()} · ABOUT ${Math.round(F3.dur - F3.t)} S · ${vr.presenting ? "X" : matchMedia("(pointer:coarse)").matches ? "😴" : "B"} TO SLEEP`, 3600);
+  hudMsg(`✈️ WELCOME ABOARD · YOU'RE IN ${flySeatName(F3.seat)}, ${F3.seat % 6 === 0 || F3.seat % 6 === 5 ? "BY THE WINDOW" : "DOWN THE AISLE"} · ${T3.dest.code} ${T3.dest.name.toUpperCase()}`, 3600);
 }
 /* the seat-back screens: the flight map, with how high, how fast and how long; and a cartoon */
 function flyScreen(F3, o) {
@@ -137175,7 +137471,16 @@ function flightUi(on) {
 }
 function flightSleep() {
   const F3 = W2.flight;
-  if (!F3 || F3.sleep) return true;
+  if (!F3 || F3.sleep || F3.left) return true;
+  if (F3.mv) {
+    /* not in the mood for the walk: straight to the end of it */
+    F3.mv.t = F3.mv.T;
+    if (!F3.mv.out) {
+      if (!flyMates().length) F3.t = Math.max(F3.t, 0), flyTell();
+      flySit(F3.seat);
+    }
+    return true;
+  }
   F3.sleep = 1e-3;
   let ov = document.getElementById("sleepOv");
   if (!ov) {
@@ -137203,7 +137508,7 @@ function flightStep(dt) {
     return;
   }
   F3.t += dt;
-  const o = F3.now = flyAt(F3.plan, F3.t), U3 = cabin.U, P = F3.plan, nk = W2.nightK || 0, i = Math.min(P.d.length - 2, F3.t * 10), s = P.d[i | 0] + (P.d[(i | 0) + 1] - P.d[i | 0]) * (i % 1);
+  const o = F3.now = flyAt(F3.plan, F3.t), U3 = cabin.U, P = F3.plan, nk = W2.nightK || 0, i = Math.max(0, Math.min(P.d.length - 2, F3.t * 10)), s = P.d[i | 0] + (P.d[(i | 0) + 1] - P.d[i | 0]) * (i % 1);
   /* out of the window */
   const far = F3.t > (P.t3 + P.t4) / 2, a = far ? 1 : 0, set = (k, q, off) => {
     U3["uG" + k].value = q ? q.t : cabin.plain;
@@ -137242,10 +137547,11 @@ function flightStep(dt) {
     } catch {
     }
   }
+  flyWalkStep(F3, dt);
   /* drinks: the trolley comes up the aisle while you're level, and what it leaves goes when it's time to land */
   const row = cabin.rows[Math.floor(F3.seat / 6)], ce = (F3.t - P.t3) / (P.t4 - P.t3), cz = row + 6.5 - 13 * ce;
   cabin.cart.visible = ce > 0 && ce < 1;
-  if (cabin.cart.visible && !F3.crew) try {
+  if ((cabin.cart.visible || F3.mv) && !F3.crew) try {
     F3.crew = ownerSprite(77123);
     cabin.group.add(F3.crew.sp);
   } catch {
@@ -137253,8 +137559,9 @@ function flightStep(dt) {
   }
   if (cabin.cart.visible) cabin.cart.position.set(0, 0, cz);
   if (F3.crew && F3.crew.sp) {
-    F3.crew.sp.visible = cabin.cart.visible;
-    F3.crew.sp.position.set(0, 0.02, cz + 0.72);
+    /* at the front door to see you on and off, behind the trolley in between */
+    F3.crew.sp.visible = cabin.cart.visible || !!F3.mv;
+    F3.mv ? F3.crew.sp.position.set(-0.85, 0.02, 15.7) : F3.crew.sp.position.set(0, 0.02, cz + 0.72);
   }
   cabin.tray.visible = ce > 0.5 && F3.t < P.t4 + (P.t5 - P.t4) * 0.4;
   const sway = Math.sin(F3.t * 0.3);
@@ -137280,11 +137587,24 @@ function flightStep(dt) {
       flightLand();
       return;
     }
-  } else if (F3.t >= F3.dur) {
-    flightLand();
-    return;
+  } else if (F3.t >= F3.dur && !F3.mv && !F3.left) {
+    /* doors open: up, and off the front */
+    if (vr.presenting) {
+      F3.left = true;
+      fadeSwap(() => W2.flight === F3 && flightLand());
+      return;
+    }
+    F3.mv = flyWalkMake(F3, true);
+    F3.sleep = 0;
+    try {
+      Audio2.chime(6);
+    } catch {
+    }
+    hudMsg(`THIS WAY OUT · THANKS FOR FLYING · WELCOME TO ${F3.dest.name.toUpperCase()}`, 3e3);
   }
-  const left = Math.max(0, Math.ceil(F3.dur - F3.t)), tx2 = document.getElementById("flightTxt"), txt2 = `✈️ ${F3.dest.code} · ${F3.dest.name} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const zz = document.getElementById("flightZz"), zt = F3.mv ? "⏭ Skip" : "😴 Sleep";
+  if (zz && F3.zt !== zt) zz.textContent = F3.zt = zt;
+  const left = Math.max(0, Math.min(Math.ceil(F3.dur), Math.ceil(F3.dur - F3.t))), tx2 = document.getElementById("flightTxt"), txt2 = `✈️ ${F3.dest.code} · ${F3.dest.name} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   if (tx2 && F3.txt !== txt2) tx2.textContent = F3.txt = txt2;
   /* what the crew say, and the noises that go with it */
   if (o.ph !== F3.ph) {
@@ -137307,7 +137627,7 @@ function flightStep(dt) {
 function flightCam() {
   const F3 = W2.flight;
   if (!F3 || vr.presenting) return false;
-  const [ex, ey, ez] = F3.eye, o = F3.now || { shake: 0, roll: 0, pitch: 0 }, t2 = F3.t, k = o.shake * 4e-3, n = (f, p) => Math.sin(t2 * f + p) * 0.6 + Math.sin(t2 * f * 2.3 + p * 1.7) * 0.4;
+  const [ex, ey, ez] = F3.view || F3.eye, o = F3.now || { shake: 0, roll: 0, pitch: 0 }, t2 = F3.t, k = o.shake * 4e-3, n = (f, p) => Math.sin(t2 * f + p) * 0.6 + Math.sin(t2 * f * 2.3 + p * 1.7) * 0.4;
   F3.lean = (F3.lean || 0) + ((o.push || 0) - (F3.lean || 0)) * 0.04;
   camera.position.set(ex + n(17, 1) * k, ey + n(23, 0) * k * 1.6 + Math.sin(t2 * 1.3) * 3e-3, ez - F3.lean * 0.035);
   const cp = Math.cos(footCam.pitch * -1);
