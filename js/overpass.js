@@ -22833,7 +22833,7 @@ var init_scrapbook = __esm({
       }
     };
     CSS4 = `
-.sb-wrap{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(10,8,20,.62);backdrop-filter:blur(4px);opacity:0;transition:opacity .25s;padding:16px;touch-action:auto;user-select:text;-webkit-user-select:text}
+.sb-wrap{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(10,8,20,.62);opacity:0;transition:opacity .25s;padding:16px;touch-action:auto;user-select:text;-webkit-user-select:text}
 .sb-wrap.in{opacity:1}.sb-wrap[hidden]{display:none}
 .sb-book{width:min(1100px,100%);max-height:100%;overflow:auto;border-radius:14px;padding:26px 28px 22px;color:#3b2f22;position:relative;
   background:radial-gradient(circle at 20% 10%,rgba(255,255,255,.35),transparent 40%),repeating-linear-gradient(0deg,rgba(120,90,50,.035) 0 2px,transparent 2px 5px),linear-gradient(135deg,#efe2c6,#e6d3ad 55%,#dcc59a);
@@ -31971,6 +31971,8 @@ function mallBox(L) {
   return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 2, w: b.x1 - b.x0, d: b.z1 - b.z0 };
 }
 /* big malls the map doesn't say enough about: how many floors they really have, and whether there are films upstairs */
+/* what a business becomes when a mall goes up over it: [name] of one of the mall's brands, or [name, what it sells, fittings] */
+var MALL_FIT = { sundollar: ["SUNDOLLAR"], wic: ["WICDONALD'S"], pizza: ["SLICE STREET PIZZA"], lfc: ["LFC"], bq: ["BURGER QUEEN"], subclose: ["SUBCLOSE"], babka: ["BABKA"], blicks: ["BLICK'S SHOOTING GOODS"], kclennys: ["KC LENNY'S"], gb: ["GOODBUY MOBILE"], gamazon: ["GAMAZON"], arcade: ["THE ARCADE"], bar: ["The Local", "barbar", "food"], jewel: ["Jewelry", "mjewel", "jewel"], bakery: ["Bakery", "bakery", "food"], bowl: ["Bowling Alley", "arcplay", "arcade"], dispo: ["Dispensary", "mgeneral", "gen"], cine: ["The Picture House", "mcinema", "cinema"] };
 var MALL_KNOWN = [[/mall of america/i, 4, 1], [/king of prussia/i, 2, 1], [/crossgates/i, 2, 1], [/destiny usa|carousel center/i, 3, 1], [/walden galleria/i, 2, 1], [/roosevelt field/i, 2, 1], [/palisades center/i, 4, 1], [/champlain cent/i, 1, 1], [/university mall.*|umall/i, 1, 0], [/natick mall/i, 2, 0], [/burlington mall/i, 2, 0], [/south shore plaza/i, 2, 0], [/providence place/i, 4, 1], [/copley place/i, 2, 0], [/the galleria$|houston galleria/i, 3, 0], [/water tower place/i, 6, 0], [/woodfield/i, 2, 0], [/ala moana/i, 4, 0], [/aventura mall/i, 3, 1], [/dolphin mall/i, 1, 1], [/sawgrass mills/i, 1, 1], [/twelve oaks/i, 2, 0], [/somerset collection/i, 3, 0], [/great lakes crossing/i, 1, 1], [/fairlane/i, 3, 1], [/briarwood/i, 1, 1], [/lakeside mall/i, 2, 0], [/oakland mall/i, 2, 0], [/american dream/i, 3, 1], [/westfield (garden state|valley fair|century city|topanga)/i, 2, 1], [/garden state plaza/i, 2, 1], [/galleria at tyler|glendale galleria/i, 2, 0], [/del amo/i, 2, 1], [/eaton cent/i, 4, 1], [/west edmonton/i, 2, 1], [/yorkdale/i, 2, 1], [/galeria krakowska/i, 3, 0], [/bonarka/i, 2, 1, "CINEMA SILLY"], [/galeria kazimierz/i, 2, 1, "CINEMA SILLY"], [/z[łl]ote tarasy/i, 4, 1, "MULTIPINO"], [/arkadia|westfield arkadia/i, 3, 1, "CINEMA SILLY"], [/galeria mokot[oó]w|westfield mokot[oó]w/i, 3, 1, "CINEMA SILLY"], [/manufaktura/i, 2, 1, "CINEMA SILLY"], [/silesia city/i, 2, 1, "CINEMA SILLY"], [/stary browar/i, 3, 1, "MULTIPINO"], [/galeria ba[łl]tycka/i, 3, 0], [/forum gda[nń]sk/i, 3, 1, "HELLIOS"], [/wroclavia/i, 3, 1, "CINEMA SILLY"], [/pasa[zż] grunwaldzki/i, 3, 1, "MULTIPINO"], [/posnania/i, 2, 1, "HELLIOS"], [/blue city/i, 5, 1, "HELLIOS"], [/galeria katowicka/i, 3, 1, "MULTIPINO"], [/westfield london|westfield stratford/i, 3, 1], [/trafford centre/i, 2, 1], [/bluewater/i, 2, 1]];
 var mallKnown = (n) => MALL_KNOWN.find((q) => q[0].test(String(n || "")));
 /* ---- malls laid out from the map: every mapped shop in its real order along the building, on its real side and floor, big shops
@@ -38239,7 +38241,7 @@ function makeDummy(look, color2) {
 }
 var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var CSS = `#rideUI{position:fixed;top:max(64px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:94vw}
-.rideCard,.rideHint{pointer-events:auto;background:rgba(16,14,30,.9);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:10px 14px;display:flex;gap:10px;align-items:center;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 14px/1.2 var(--display,system-ui,sans-serif)}
+.rideCard,.rideHint{pointer-events:auto;background:rgba(16,14,30,.9);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 14px/1.2 var(--display,system-ui,sans-serif)}
 .rideHint{cursor:pointer;border-radius:999px;padding:8px 14px}
 .rideCard button{border:0;border-radius:10px;padding:7px 12px;font:inherit;font-weight:700;cursor:pointer;color:#fff}
 .rideCard .yes{background:#2fa36b}.rideCard .no{background:#5a5870}
@@ -45026,20 +45028,20 @@ var esc2 = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&l
 var snap = (a, q) => Math.round(a / q) * q;
 var CSS2 = `#garageUI{position:fixed;left:0;right:0;bottom:0;z-index:65;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 10px max(12px,env(safe-area-inset-bottom));pointer-events:none;font:600 14px/1.25 var(--display,system-ui,sans-serif);color:#fff}
 #garageUI>*{pointer-events:auto}
-.gbar{width:min(520px,100%);background:rgba(16,14,30,.93);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.gbar{width:min(520px,100%);background:rgba(16,14,30,.93);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .gbar .gt{display:flex;justify-content:space-between;align-items:center;gap:10px}.gbar .gt b{font-size:16px}.gbar .gc{opacity:.85}
 .gbar .gm{min-height:2.5em;opacity:.92}.gbar .gm.bad{color:#ff8d8d}.gbar .gm.ok{color:#7ff0b4}.gbar .gm.wait{color:#ffd28a}
 .gbar input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:600}
 .gbar .gr{display:flex;gap:8px;flex-wrap:wrap}.gbar .gr button{flex:1 1 auto;min-height:46px;min-width:64px;border:0;border-radius:12px;padding:8px 12px;font:inherit;font-weight:800;color:#fff;background:#5a5870;cursor:pointer;touch-action:manipulation}
 .gbar .gr .go{background:#2fa36b;flex:2 1 120px}.gbar .gr .go[disabled]{background:#4a4860;opacity:.65}.gbar .gr .no{background:#8b3c46}
 .gpill{pointer-events:auto;border:1px solid rgba(255,255,255,.16);background:rgba(16,14,30,.92);color:#fff;border-radius:999px;padding:12px 18px;min-height:46px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);touch-action:manipulation;margin-bottom:64px}
-.gbtn{position:fixed;right:10px;top:calc(50% + 34px);z-index:30;width:62px;padding:6px 4px 5px;border-radius:11px;background:var(--panel,rgba(22,18,44,.8));border:1px solid var(--line-2,rgba(255,255,255,.16));backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--muted,#b9b6c9);opacity:.8;pointer-events:auto;touch-action:manipulation;cursor:pointer;font:inherit;transition:opacity .2s,border-color .2s,color .2s,box-shadow .2s}
+.gbtn{position:fixed;right:10px;top:calc(50% + 34px);z-index:30;width:62px;padding:6px 4px 5px;border-radius:11px;background:var(--panel,rgba(22,18,44,.8));border:1px solid var(--line-2,rgba(255,255,255,.16));display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--muted,#b9b6c9);opacity:.8;pointer-events:auto;touch-action:manipulation;cursor:pointer;font:inherit;transition:opacity .2s,border-color .2s,color .2s,box-shadow .2s}
 .gbtn[hidden]{display:none}.gbtn svg{width:24px;height:15px}.gbtn b{font-family:var(--display,inherit);font-size:.62rem;letter-spacing:.08em}.gbtn small{font-size:.56rem;letter-spacing:.03em;opacity:.75}
 .gbtn.ready{opacity:1;color:var(--gold,#ffc531);border-color:rgba(255,197,49,.6);box-shadow:0 0 0 1px rgba(255,197,49,.25),0 6px 22px rgba(255,197,49,.18)}.gbtn:active{transform:scale(.95)}
 @media (pointer:coarse){.gbtn{top:calc(42% + 34px)}}@media (pointer:coarse) and (max-width:440px){.gbtn{top:calc(36% + 34px)}}
 .gcard small{display:block;opacity:.75;margin-top:2px}.gcard .gx{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .gcard input{flex:1 1 140px;min-width:0}
-#workshop{position:fixed;z-index:80;top:12px;right:12px;bottom:12px;width:min(400px,92vw);display:flex;flex-direction:column;background:rgba(14,12,28,.94);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.55);backdrop-filter:blur(10px);overflow:hidden;font:600 14px/1.3 var(--display,system-ui,sans-serif)}
+#workshop{position:fixed;z-index:80;top:12px;right:12px;bottom:12px;width:min(400px,92vw);display:flex;flex-direction:column;background:rgba(14,12,28,.94);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.55);overflow:hidden;font:600 14px/1.3 var(--display,system-ui,sans-serif)}
 #workshop[hidden]{display:none}
 #workshop .ws-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.1)}#workshop .ws-head b{font-size:16px}
 #workshop .ws-head button{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font:inherit;font-weight:800;color:#fff;background:#2fa36b;cursor:pointer;touch-action:manipulation}
@@ -59291,7 +59293,11 @@ var World = class {
       [ways] = await Promise.all([this.cache.get(ck).then((c) => c || this.fetchWays(south, west, north, east, t2).then((w3) => {
         this.cache.put(ck, w3);
         return w3;
-      })), this.elev.ensure(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), seaWait(this, (t2.i + 0.5) * TILE, (t2.j + 0.5) * TILE, 6e3)]);
+      })).then((w3) => {
+        t2.ph = 1;
+        if (!this.tileCount()) t2.lsWays = w3;
+        return w3;
+      }), this.elev.ensure(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), seaWait(this, (t2.i + 0.5) * TILE, (t2.j + 0.5) * TILE, 6e3)]);
       if (ways && gen === this.gen && this.elev.state !== "off") {
         const pts = [...this.elev.boxLL(t2.i * TILE - 40, t2.j * TILE - 40, (t2.i + 1) * TILE + 40, (t2.j + 1) * TILE + 40), ...await this.ensureWaysElevation(t2, ways) || []];
         t2.elevPts = pts;
@@ -59313,7 +59319,14 @@ var World = class {
     }
     this.failures = 0;
     if (!this.tiles.has(t2.key)) return;
+    t2.ph = 2;
     t2.chm = chmP ? await chmP : null;
+    /* the very first square: let the loading screen catch up before the heavy lifting */
+    if (!this.tileCount()) {
+      t2.ph = 3;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    t2.lsWays = null;
     if (!this.tiles.has(t2.key) || gen !== this.gen) return;
     t2.raw = ways.filter((w3) => w3.tags.highway || w3.tags.building || !WATER_TAGS(w3.tags));
     try {
@@ -59497,21 +59510,13 @@ var World = class {
     }
     this.poiKeys.add(P.key);
     (t2.poiKeys = t2.poiKeys || []).push(P.key);
-    const acc = {};
-    this.placePoi(t2, P, acc);
-    const PM2 = poiMaterials();
-    for (const k in acc) {
-      const g = mergeGeometries11(acc[k], false);
-      acc[k].forEach((q) => q.dispose());
-      if (!g) continue;
-      const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || PM2.solid);
-      m.castShadow = k === "solid";
-      m.receiveShadow = k === "solid" || k === "floorz";
-      m.matrixAutoUpdate = false;
-      m.updateMatrix();
-      this.group.add(m);
-      t2.meshes.push(m);
+    const acc = {}, T3 = this.trkOn(t2, P, acc);
+    try {
+      this.placePoi(t2, P, acc);
+    } finally {
+      this.trkOff(t2, T3, acc);
     }
+    this.accDone(t2, acc);
     this.interiorVer = (this.interiorVer || 0) + 1;
   }
   // what the map data near (x, z) says about the big stores, and whether they got built (Settings shows it, to find missing ones)
@@ -60406,6 +60411,7 @@ var World = class {
     return null;
   }
   addCell(map, x0, z0, x1, z1, obj, t2) {
+    if (this._trk && obj.poly && map === this.bldCells) this._trk.cells.push(obj);
     const a = Math.floor(Math.min(x0, x1) / CELL2), b = Math.floor(Math.max(x0, x1) / CELL2), c = Math.floor(Math.min(z0, z1) / CELL2), d = Math.floor(Math.max(z0, z1) / CELL2);
     for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) {
       const k = i + "," + j;
@@ -61096,12 +61102,14 @@ var World = class {
       const acc = {};
       for (const p of pois) {
         if (p.kind === "traffic_light" || p.kind === "road_sign" || p.kind === "exit") continue;
+        const T3 = this.trkOn(t2, p, acc);
         try {
           this.placePoi(t2, p, acc);
         } catch (e) {
           (this.poiErr = this.poiErr || {})[p.key] = String(e && e.message || e).slice(0, 100);
           console.warn("poi", p.key, e);
         }
+        this.trkOff(t2, T3, acc);
       }
       try {
         this.placeAtms(t2, ways.atms || [], acc);
@@ -61163,20 +61171,7 @@ var World = class {
         this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: d.y + 1.25, tile: t2.key }, t2);
         this.dumpsters.push({ ...d, tile: t2.key, key: "dump:" + d.wid });
       }
-      const PM2 = poiMaterials();
-      for (const k in acc) {
-        const g = mergeGeometries11(acc[k], false);
-        acc[k].forEach((x) => x.dispose());
-        if (!g) continue;
-        const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
-        m.userData.far = 480;
-        m.castShadow = k === "solid";
-        m.receiveShadow = k === "solid" || k === "floorz";
-        m.matrixAutoUpdate = false;
-        m.updateMatrix();
-        this.group.add(m);
-        t2.meshes.push(m);
-      }
+      this.accDone(t2, acc);
     }
     const airGates = partial ? [] : (ways.gates || []).map(([la, lo]) => this.proj(la, lo)), airLamps = airWays.length ? airKit() : null;
     t2.airLine = airWays.length || airStands.length ? airKit() : null;
@@ -61478,15 +61473,15 @@ var World = class {
           poly = [[qx - h, qz - h], [qx + h, qz - h], [qx + h, qz + h], [qx - h, qz + h]];
           standalone = true;
         }
-        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, half: h }, "dispo");
-        else if (p0.kind === "gamazon") this.placeMall(t2, { id: p0.key, poly, name: "Gamazon", area: 300, standalone, half: h }, "gamazon");
-        else if (p0.kind === "arcade") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Arcade", area: 300, standalone, half: h }, "arcade");
-        else if (p0.kind === "bowl") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bowling Alley", area: 900, standalone, half: h, near: [x, z] }, "bowl");
-        else if (p0.kind === "cinema") this.placeMall(t2, { id: p0.key, poly, name: cineName(p0.name), area: 900, standalone, half: h, near: [x, z] }, "cine");
-        else if (p0.kind === "jewel") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Jewelry", area: 200, standalone, half: h, near: [x, z] }, "jewel");
-        else if (p0.kind === "bakery") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bakery", area: 200, standalone, half: h, near: [x, z] }, "bakery");
-        else if (p0.kind === "bar") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "The Local", area: 200, standalone, half: h }, "bar");
-        else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3, standalone, half: h }, true);
+        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, at0: [x, z], half: h }, "dispo");
+        else if (p0.kind === "gamazon") this.placeMall(t2, { id: p0.key, poly, name: "Gamazon", area: 300, standalone, at0: [x, z], half: h }, "gamazon");
+        else if (p0.kind === "arcade") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Arcade", area: 300, standalone, at0: [x, z], half: h }, "arcade");
+        else if (p0.kind === "bowl") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bowling Alley", area: 900, standalone, at0: [x, z], half: h, near: [x, z] }, "bowl");
+        else if (p0.kind === "cinema") this.placeMall(t2, { id: p0.key, poly, name: cineName(p0.name), area: 900, standalone, at0: [x, z], half: h, near: [x, z] }, "cine");
+        else if (p0.kind === "jewel") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Jewelry", area: 200, standalone, at0: [x, z], half: h, near: [x, z] }, "jewel");
+        else if (p0.kind === "bakery") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bakery", area: 200, standalone, at0: [x, z], half: h, near: [x, z] }, "bakery");
+        else if (p0.kind === "bar") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "The Local", area: 200, standalone, at0: [x, z], half: h }, "bar");
+        else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3, standalone, at0: [x, z], half: h }, true);
       }
     } catch (e) {
       console.warn("[overpass] goodbuy", e);
@@ -64367,9 +64362,20 @@ var World = class {
       cz = P.reduce((a, q) => a + q[1], 0) / P.length;
       break;
     }
-    const nM = t2.meshes.length, nC = (this.claims || []).length;
+    let nM = t2.meshes.length, nC = (this.claims || []).length;
     let cellO = null;
     if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && Math.hypot(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (Math.hypot(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
+    /* a mall's doors don't have to keep clear of shops that are about to move into it */
+    const mk = !gb && (M2.host ? M2.host.key : "mall:" + M2.id), eats = gb ? [] : this.mallEats(P);
+    if (eats.length) {
+      const cs = new Set(eats.flatMap((q) => q.kind === "bank" ? [] : (q.own2 || q.own).claims));
+      this.claims = (this.claims || []).filter((c) => !cs.has(c));
+      if (!M2.host) for (const q of eats) {
+        if (q.kind === "bank") continue;
+        const u = this.mallUnit(q);
+        if (!this.mallHas(this.mallWith(mk, M2.stores), u)) this.mallJoin(mk, u);
+      }
+    }
     let best = null;
     if (M2.at) best = { mx: M2.at.x - Math.sin(M2.at.yaw) * 0.2, mz: M2.at.z - Math.cos(M2.at.yaw) * 0.2, nx: Math.sin(M2.at.yaw), nz: Math.cos(M2.at.yaw) };
     /* a mall always gets its doors: a good long wall if there is one, else a shorter one, else the longest there is */
@@ -64389,6 +64395,7 @@ var World = class {
       if (!best || score < best.score) best = { score, mx, mz, nx, nz };
     }
     if (!best) return;
+    nC = (this.claims || []).length;
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
     this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
@@ -64429,6 +64436,10 @@ var World = class {
         solid = !!this.collide(ix, iz, 0.3, y + 3);
       } catch {
       }
+      if (!solid && !gb) for (const [wid, sp2] of [...this.bldSpans]) {
+        const b2 = sp2.bb;
+        if (b2 && !sp2.hiddenBy && pip3((b2.x0 + b2.x1) / 2, (b2.z0 + b2.z1) / 2, P)) this.hideDrawn(wid, t2);
+      }
       if (!solid) try {
         const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" ? 5 : gb === "bowl" || gb === "golf" ? 6 : gb === "hosp" ? 13 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
         const dig = Math.max(0.3, y - this.groundUnder(P).vis + 1.5), geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3 + dig - 0.3, bevelEnabled: false });
@@ -64452,7 +64463,7 @@ var World = class {
       }
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => Math.hypot(a - q.x, b - q.z) < 60)) || null;
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, M2.stores || [], { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
       /* the outline as you'd see it from the front door */
       const dx = a - best.mx, dz = b - best.mz;
       return [dx * c - dz * sn, dx * sn + dz * c];
@@ -64476,6 +64487,8 @@ var World = class {
       airport: AL,
       mallI: I,
       roomG: I.group,
+      ...M2.at0 ? { at0: M2.at0 } : {},
+      ...gb ? {} : { stores: M2.stores || [], lvls: M2.levels || 0 },
       ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
       ...I.L.tall ? { tallWalls: I.L.tall.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]) } : {},
       ...gb ? {} : { mallN: units, plan },
@@ -64624,7 +64637,10 @@ var World = class {
           this.mallShops(M3, M3.pin ? poi.poly : M3.P);
         }
         /* the list of shops came after the doors opened: refit it once nobody's inside */
-        if (poi && !poi.fromHost && !poi.plan.real && M3.sh && M3.sh.list && M3.sh.list.length && !(this.roomBusy && this.roomBusy(poi))) this.mallRefit(poi, mallPlan(M3.name, poi.area, M3.sh.list, poi, M3.lvls || 0));
+        if (poi && !poi.fromHost && !poi.plan.real && M3.sh && M3.sh.list && M3.sh.list.length && !(this.roomBusy && this.roomBusy(poi))) {
+          poi.stores = M3.sh.list;
+          this.mallRefit(poi, mallPlan(M3.name, poi.area, this.mallWith(key2, M3.sh.list), poi, M3.lvls || 0));
+        }
         continue;
       }
       const t2 = this.tileAt(...M3.c);
@@ -64666,6 +64682,10 @@ var World = class {
         return false;
       });
     }
+    for (const m of this.pois.filter((q) => q.mallN && q.poly && q.airport && Math.hypot(q.x - px, q.z - pz) < 1800)) {
+      this.mallFit(m);
+      this.mallRooms(m);
+    }
     /* casinos still waiting for their mall: the nearest one takes them */
     for (const c of [...this.casWait || []]) {
       let best = null, bd = 380;
@@ -64698,6 +64718,200 @@ var World = class {
     }
     if (M3.land) return best && (M3.sure || best.area > 4500) ? best : M3.sure && M3.area < 6e4 ? { poly: M3.P, area: M3.area } : null;
     return best && best.area > M3.area * 0.5 ? best : { poly: M3.P, area: M3.area };
+  }
+  /* ---- a mall that's put up over a business: the business moves in. Ordinary shops become one of the mall's own units; the places
+     with rooms of their own (bars, bowling, jewellers, GoodBuy...) keep every bit of them, and their door is the unit's ---- */
+  /* everything one shop puts into the world, so it can be taken out again */
+  trkOn(t2, p, acc) {
+    if (!MALL_FIT[p.kind] && p.kind !== "store32" && !(p.kind === "bank" && p.bb !== CASINO)) return null;
+    const n = {};
+    for (const k in acc) n[k] = acc[k].length;
+    return this._trk = { p, n, r: {}, parts: [], cells: [], tile: t2.key, m0: t2.meshes.length, c0: (this.claims || []).length, i0: this.interiors.length, p0: this.pois.length };
+  }
+  trkOff(t2, T3, acc) {
+    this._trk = null;
+    if (!T3) return;
+    for (const k in acc) if (acc[k].length > (T3.n[k] || 0)) T3.r[k] = [T3.n[k] || 0, acc[k].length];
+    T3.mesh = t2.meshes.slice(T3.m0);
+    T3.claims = (this.claims || []).slice(T3.c0);
+    T3.inside = this.interiors.slice(T3.i0);
+    for (const q of this.pois.slice(T3.p0)) {
+      q.own2 = T3;
+      q.at0 = [T3.p.x, T3.p.z];
+    }
+    (acc.trks || Object.defineProperty(acc, "trks", { value: [], enumerable: false }).trks).push(T3);
+  }
+  /* which corners of the finished mesh are whose */
+  trkMesh(acc, k, cnt, m) {
+    for (const T3 of acc.trks || []) if (T3.r[k]) {
+      let s = 0, e = 0;
+      for (let i = 0; i < T3.r[k][1]; i++) {
+        if (i < T3.r[k][0]) s += cnt[i];
+        e += cnt[i];
+      }
+      T3.parts.push([m, s * 3, e * 3]);
+    }
+  }
+  cellsDrop(set) {
+    for (const [k, l] of this.bldCells) if (l.some((o) => set.has(o))) this.bldCells.set(k, l.filter((o) => !set.has(o)));
+  }
+  poiDrop(q) {
+    const T3 = q.own2, t2 = this.tiles.get(q.tile);
+    if (!T3) return;
+    for (const [m, s, e] of T3.parts) {
+      m.geometry.attributes.position.array.fill(0, s, e);
+      m.geometry.attributes.position.needsUpdate = true;
+    }
+    for (const m of T3.mesh) {
+      this.group.remove(m);
+      m.traverse && m.traverse((o) => o.geometry && o.geometry.dispose());
+    }
+    if (t2 && t2.meshes) t2.meshes = t2.meshes.filter((m) => !T3.mesh.includes(m));
+    if (this.claims) this.claims = this.claims.filter((c) => !T3.claims.includes(c));
+    this.interiors = this.interiors.filter((c) => !T3.inside.includes(c));
+    this.interiorVer = (this.interiorVer || 0) + 1;
+    this.cellsDrop(new Set(T3.cells));
+    this.pois = this.pois.filter((o) => o.own2 !== T3);
+    /* and the safety net for lost supermarkets leaves it alone */
+    (this._forced = this._forced || /* @__PURE__ */ new Set()).add(q.key);
+  }
+  /* what's standing where this mall is */
+  mallEats(P) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [a, b] of P) {
+      x0 = Math.min(x0, a);
+      x1 = Math.max(x1, a);
+      z0 = Math.min(z0, b);
+      z1 = Math.max(z1, b);
+    }
+    const inn = (q) => q && q[0] > x0 && q[0] < x1 && q[1] > z0 && q[1] < z1 && pip3(q[0], q[1], P);
+    /* the corners, pulled in a little: sharing a wall isn't standing in it */
+    const over = (R5) => {
+      const c = R5.reduce((a, q) => [a[0] + q[0] / R5.length, a[1] + q[1] / R5.length], [0, 0]);
+      return inn(c) || R5.some((q) => inn([c[0] + (q[0] - c[0]) * 0.85, c[1] + (q[1] - c[1]) * 0.85]));
+    };
+    return this.pois.filter((q) => {
+      if (q.inMall) {
+        const m = this.pois.find((o) => o.key === q.inMall);
+        if (m && m.airport && m.airport.shops.some((o) => o.name === q.unit)) return false;
+      }
+      if (q.mallN || Math.abs(q.x - (x0 + x1) / 2) > (x1 - x0) / 2 + 120 || Math.abs(q.z - (z0 + z1) / 2) > (z1 - z0) / 2 + 120) return false;
+      if (q.own2) return q.kind === "bank" ? inn([q.x, q.z]) || q.own2.cells.some((o) => over(o.poly)) : inn(q.at0) || inn([q.x, q.z]) || q.own2.cells.some((o) => over(o.poly));
+      return q.kind === "mall" && MALL_FIT[q.gbK] && q.own && q.poly ? inn(q.at0) || over(q.poly) : false;
+    });
+  }
+  /* the unit it'd have: its name over the door, what it sells, how it's fitted out */
+  mallUnit(q) {
+    const k = q.kind === "mall" ? q.gbK : q.kind, F2 = MALL_FIT[k], at = q.at0 || [q.x, q.z], big = k === "store32" || k === "blicks" || k === "kclennys" || k === "gb" || k === "bowl" || k === "cine";
+    let name, cat, kind;
+    if (k === "store32") name = { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA", milla: "MILLA", mesco: "MESCO" }[q.chain] || "STORE 32 EXPRESS", cat = q.chain === "iseea" ? "mhome" : "ms32", kind = q.chain === "iseea" ? "home" : "super";
+    else if (F2[1]) [, cat, kind] = F2, name = String(q.name || F2[0]).slice(0, 30);
+    else {
+      name = q.c258 ? "25/8" : F2[0];
+      cat = (MALL_BRANDS.find((b) => b[0] === name) || [0, "mgeneral"])[1];
+      kind = cat === "mclothes" ? "clothes" : /^(gb|gz)/.test(cat) ? "tech" : /^(ms32|m258|mbabka)$/.test(cat) ? "super" : cat === "arcplay" ? "arcade" : cat === "mblicks" ? "gen" : "food";
+    }
+    return { name, cat, kind, x: +at[0].toFixed(1), z: +at[1].toFixed(1), lv: null, big, ff: k === "wic" || k === "bq" || k === "lfc" };
+  }
+  /* the shops the map says are in it, and the ones that moved in */
+  mallWith(key2, list) {
+    const L = list || [], o = this.unproj(0, 0).join(), A = this.mallAdd && this.mallAdd.get(key2);
+    return A && A.o === o ? [...L, ...A.l.filter((u) => !this.mallHas(L, u))] : L;
+  }
+  /* is it on the list already? (by name, or something of the same sort in the same spot) */
+  mallHas(L, u) {
+    const n = u.name.toUpperCase();
+    return L.find((s) => s.name.toUpperCase() === n) || L.find((s) => s.cat === u.cat && Math.hypot(s.x - u.x, s.z - u.z) < 14) || null;
+  }
+  mallJoin(key2, u) {
+    const o = this.unproj(0, 0).join(), M2 = this.mallAdd = this.mallAdd || /* @__PURE__ */ new Map();
+    let A = M2.get(key2);
+    if (!A || A.o !== o) M2.set(key2, A = { o, l: [] });
+    if (this.mallHas(A.l, u)) return;
+    A.l.push(u);
+  }
+  mallFit(m) {
+    const E = this.mallEats(m.poly);
+    if (!E.length) return;
+    const names = new Map(m.airport.shops.map((s) => [s.name.toUpperCase(), s.name])), busy = (q) => this.roomBusy && this.roomBusy(q) || this.poiBusy && this.poiBusy(q);
+    let more = 0;
+    for (const q of E) {
+      if (busy(q)) continue;
+      if (q.kind === "bank") {
+        this.bankMove(q);
+        continue;
+      }
+      const u = this.mallUnit(q), s = this.mallHas(this.mallWith(m.key, m.stores), u), nm = names.get((s || u).name.toUpperCase()) || names.get(u.name.toUpperCase());
+      if (nm) {
+        this.mallTake(m, q, nm);
+        console.info("[overpass]", q.name || q.kind, "moved into", m.name);
+      } else if (!s) {
+        this.mallJoin(m.key, u);
+        more++;
+      } else more++;
+    }
+    if (more && !m.fromHost && (m.fitN || 0) < 4 && !(this.roomBusy && this.roomBusy(m))) {
+      m.fitN = (m.fitN || 0) + 1;
+      this.mallRefit(m, mallPlan(m.name === "Shopping Mall" ? "" : m.name, m.area, this.mallWith(m.key, m.stores), m, m.lvls || 0));
+    }
+  }
+  mallTake(m, q, nm) {
+    if (q.own2) return this.poiDrop(q);
+    /* the mall's cinema has its own big screen */
+    if (q.gbK === "cine") return this.roomDrop(q);
+    const O2 = q.own, t2 = this.tiles.get(q.tile), out = O2.mesh.filter((o) => o !== q.roomG);
+    for (const o of out) {
+      this.group.remove(o);
+      o.traverse && o.traverse((v) => v.geometry && v.geometry.dispose());
+    }
+    if (t2 && t2.meshes) t2.meshes = t2.meshes.filter((o) => !out.includes(o));
+    O2.mesh = O2.mesh.filter((o) => o === q.roomG);
+    if (this.claims) this.claims = this.claims.filter((c) => !O2.claims.includes(c));
+    O2.claims = [];
+    if (O2.cell) this.cellsDrop(/* @__PURE__ */ new Set([O2.cell]));
+    O2.cell = null;
+    q.inMall = m.key;
+    q.unit = nm;
+    q.frontAt = null;
+  }
+  /* the rooms of a mall and of what's moved into it share the same stretch of underground: only the one you're in is drawn */
+  mallRooms(m) {
+    const L = this.pois.filter((q) => q.inMall === m.key);
+    if (!L.length) return;
+    for (const q of [m, ...L]) if (q.roomG && q.shop) {
+      const c = Math.cos(q.yaw), s = Math.sin(q.yaw), a = q.shop.x, b = q.shop.z;
+      q.roomG.userData.roomAt = [q.x + a * c + b * s, q.z - a * s + b * c];
+    }
+  }
+  /* a bank keeps its own building (and its safe): it goes next door */
+  bankMove(q) {
+    const t2 = this.tiles.get(q.tile), p = q.own2.p;
+    if (!t2 || t2.state !== "ready" || q.moved || p.moved) return;
+    this.poiDrop(q);
+    const acc = {}, P = { ...p, poly: null, bwId: null, spot: null, inMall: true, decorOnly: false, again: true, moved: true }, T3 = this.trkOn(t2, P, acc);
+    try {
+      this.placePoi(t2, P, acc);
+    } finally {
+      this.trkOff(t2, T3, acc);
+    }
+    this.accDone(t2, acc);
+  }
+  accDone(t2, acc) {
+    const PM2 = poiMaterials();
+    for (const k in acc) {
+      const cnt = acc[k].map((q) => q.attributes.position.count), g = mergeGeometries11(acc[k], false);
+      acc[k].forEach((q) => q.dispose());
+      if (!g) continue;
+      const m = new THREE33.Mesh(g, k.startsWith("room:") ? roomMat(k.slice(5)) : PM2[k] || (k.startsWith("bank") ? bankMaterial(+k.slice(4) || 0) : PM2.solid));
+      m.userData.far = 480;
+      m.castShadow = k === "solid";
+      m.receiveShadow = k === "solid" || k === "floorz";
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
+      this.group.add(m);
+      t2.meshes.push(m);
+      this.trkMesh(acc, k, cnt, m);
+    }
   }
   /* take a walk-in place down again (the host's one is going up instead) */
   roomDrop(poi) {
@@ -89065,7 +89279,8 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24s";
+var GAME_VER = "2026.12.24t";
+window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -100534,11 +100749,12 @@ function beginSpawn() {
   W2.orbs = [];
   $("#wLoading").hidden = false;
   $("#wLoadTxt").textContent = "Loading streets from OpenStreetMap…";
-  showLoading("LOADING WORLD DRIVE", W2.originName || "Somewhere on Earth", "Streets, buildings and terrain from OpenStreetMap");
+  $("#lsStat").textContent = "";
+  showLoading("World Drive", W2.originName || "Somewhere on Earth", "Streets, buildings and terrain from OpenStreetMap");
   camera.position.set(30, 60, 30);
 }
 world.onStatus = (s) => {
-  if (W2.spawning && s) $("#wLoadTxt").textContent = s;
+  if (W2.spawning && s) $("#wLoadTxt").textContent = $("#lsStat").textContent = /^Loading map/.test(s) ? "" : s;
 };
 function setHud(kind) {
   $("#hud").hidden = false;
@@ -109144,6 +109360,44 @@ function roomShow() {
     if (r) m.userData.lodHide = !(m.visible = !!at && Math.abs(r[0] - at[0]) < 1 && Math.abs(r[1] - at[1]) < 1);
   }
 }
+/* a place that's inside a mall: its door is one of the mall's units */
+var innerUnit = (m, q) => m.airport.shops.find((s) => s.name === q.unit);
+function innerOut(p) {
+  const m = world.pois.find((q) => q.key === p.inMall), u = m && m.airport && innerUnit(m, p);
+  if (!u) return false;
+  const sd = Math.sign(u.stand[0]) || 0;
+  [foot.x, foot.z] = shopW(m, u.stand[0] - sd * 1.5, u.stand[1] + (sd ? 0 : 1));
+  foot.room = m;
+  foot.y = m.shop.y;
+  foot.body = foot.yaw = footCam.yaw = m.yaw - (sd || 0) * Math.PI / 2;
+  foot.dir = null;
+  foot.sp = 0;
+  W2.snapCam = true;
+  vr.recenterAt = performance.now() + 30;
+  mallFloorStep();
+  try {
+    Audio2.chime(5);
+  } catch {
+  }
+  hudMsg(`🛍️ BACK IN ${String(m.name || "THE MALL").toUpperCase()}`, 1800);
+  return true;
+}
+function innerAct(p) {
+  if (!p.mallN) return null;
+  for (const q of world.pois) {
+    if (q.inMall !== p.key) continue;
+    const u = innerUnit(p, q);
+    if (!u) continue;
+    const [x, z] = shopW(p, u.stand[0], u.stand[1]);
+    if (Math.hypot(foot.x - x, foot.z - z) < 2.6) return { ic: "🚪", label: "Go into " + (q.name || u.name), go: () => {
+      fadeSwap(() => {
+        if (foot && foot.room === p && world.pois.includes(q)) roomTo(q, true);
+      });
+      return true;
+    } };
+  }
+  return null;
+}
 function roomTo(p, inside) {
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
@@ -109158,7 +109412,8 @@ function roomTo(p, inside) {
     foot.z = z;
     foot.y = sh.y;
     foot.body = foot.yaw = fwd + Math.PI;
-  } else {
+  } else if (p.inMall && innerOut(p)) return;
+  else {
     const [x, z] = shopW(p, sh.doorOut[0] + ox * 1.2, sh.doorOut[1] + oz * 1.2);
     foot.room = null;
     foot.x = x;
@@ -109237,7 +109492,7 @@ function roomStep(dt) {
   if (!moving) return;
   for (const p of world.pois) {
     if (!(p.kind === "fuel" && p.shop && p.shop.room) && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "sundollar" && p.kind !== "lfc" && p.kind !== "den" && p.kind !== "airport" && p.kind !== "mall" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
-    if (p.kind === "den" && (denState[p.key] || {}).boom) continue;
+    if (p.kind === "den" && (denState[p.key] || {}).boom || p.inMall) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
     if (Math.hypot(foot.x - dx, foot.z - dz) < (p.kind === "den" || p.kind === "airport" || p.kind === "mall" || p.kind === "store32" ? 1.6 : 0.85) && -(mx * fx + mz * fz) > 0.3 && Math.abs(foot.y - sh.doorY) < (p.kind === "store32" ? 3 : 2)) {
       if (p.kind === "store32" && !s32IsOpen() && !s32Unlocked.has(p.key)) {
@@ -118791,7 +119046,7 @@ async function startModelWorld(m, data = null) {
     toast("The model file for this map is missing on this device. Import it again.", 4200);
     return false;
   }
-  showLoading("LOADING 3D MAP", m.name, "Your own model as a driveable world", (cv) => drawModelThumb(cv, m));
+  showLoading("Your 3D map", m.name, "Your own model as a driveable world", (cv) => drawModelThumb(cv, m));
   ride?.reset();
   clearMode();
   const mw = new ModelWorld(scene);
@@ -119715,62 +119970,119 @@ var TIPS = [
   "Stunts are upgrades in the garage: barrel roll, front flip, two-wheeler and jump.",
   "In VR, tap the arrows on the steering wheel to set a cruising speed."
 ];
+/* ---------- the loading screen: a big road sign, the real streets drawn on it as they arrive, and a bar that says how far it's really
+   got. The world behind it isn't drawn until the last moment, so the phone's whole attention is on loading ---------- */
+var LS_STEPS = ["Street map", "Hills", "Roads and buildings"];
 function showLoading(kind, name, sub, draw) {
   $("#lsKind").textContent = kind;
   $("#lsName").textContent = name || "";
   $("#lsSub").textContent = sub || "";
   W2.tipI = ((W2.tipI ?? Math.floor(Math.random() * TIPS.length)) + 1) % TIPS.length;
   $("#lsTip").innerHTML = TIPS[W2.tipI];
-  const cv = $("#lsMap");
+  const cv = $("#lsMap"), el = $("#loadScr"), world2 = !draw;
+  W2.lsOut = 0;
+  W2.lsN = -1;
+  W2.lsSeen = /* @__PURE__ */ new Set();
+  W2.lsT = 0;
   try {
-    draw ? draw(cv) : drawStreetsPreview(cv, name);
+    draw ? draw(cv) : lsBlank(cv);
   } catch {
   }
-  $("#loadScr").hidden = false;
+  $("#lsSteps").innerHTML = world2 ? LS_STEPS.map((s) => `<li>${s}</li>`).join("") : "";
+  el.classList.toggle("ls-any", !world2);
+  el.classList.remove("ls-out");
+  el.hidden = false;
+  lsGo(world2 ? 0.06 : 0.3, 0);
 }
+function lsGo(k, n) {
+  const b = $("#lsBar");
+  if (b) b.style.transform = `scaleX(${k})`;
+  if (n === W2.lsN) return;
+  W2.lsN = n;
+  document.querySelectorAll("#lsSteps li").forEach((e, i) => e.className = i < n ? "ok" : i === n ? "on" : "");
+}
+/* the last frames before it lifts are drawn underneath it, so the first thing you see is a finished picture */
 function hideLoading() {
-  $("#loadScr").hidden = true;
+  if ($("#loadScr").hidden || W2.lsOut) return;
+  lsGo(1, 3);
+  W2.lsOut = 3;
+  setTimeout(lsGone, 2500);
 }
-function drawStreetsPreview(cv, name) {
-  const x = cv.getContext("2d"), w2 = cv.width, h = cv.height;
-  let sd = 7;
-  for (const ch of String(name || "x")) sd = sd * 31 + ch.charCodeAt(0) >>> 0;
-  const r = () => (sd = sd * 1664525 + 1013904223 >>> 0) / 4294967296;
-  const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#1b1838");
-  g.addColorStop(1, "#0d0b1c");
-  x.fillStyle = g;
-  x.fillRect(0, 0, w2, h);
-  x.fillStyle = "rgba(70,140,210,.35)";
-  x.beginPath();
-  x.ellipse(w2 * (0.1 + r() * 0.3), h * (0.7 + r() * 0.3), w2 * 0.3, h * 0.25, r(), 0, 7);
-  x.fill();
-  x.lineCap = "round";
-  for (let i = 0; i < 70; i++) {
-    const major = i < 8;
-    x.strokeStyle = major ? "rgba(255,190,120,.75)" : "rgba(255,255,255,.18)";
-    x.lineWidth = major ? 3 : 1.2;
-    x.beginPath();
-    let px = r() * w2, py = r() * h;
-    x.moveTo(px, py);
-    const a = r() * 6.28;
-    for (let k = 0; k < 4; k++) {
-      px += Math.cos(a + (r() - 0.5) * 0.6) * (40 + r() * 90);
-      py += Math.sin(a + (r() - 0.5) * 0.6) * (40 + r() * 90);
-      x.lineTo(px, py);
+function lsGone() {
+  const el = $("#loadScr");
+  if (el.hidden || !W2.lsOut) return;
+  W2.lsOut = 0;
+  el.classList.add("ls-out");
+  setTimeout(() => {
+    if (el.classList.contains("ls-out")) el.hidden = true;
+  }, 240);
+}
+/* is the world covered up right now? (nothing's covered in VR) */
+var lsCover = () => !vr.presenting && !W2.lsOut && !$("#loadScr").hidden && !$("#loadScr").classList.contains("ls-out");
+function lsStep(dt) {
+  if ((W2.lsT -= dt) > 0) return;
+  W2.lsT = 0.2;
+  const t2 = world.tiles.get("0,0"), ph = t2 ? t2.state === "ready" ? 4 : t2.ph || 0 : 0;
+  /* creeping along while it waits for an answer, never past what's really done */
+  const base = [0.06, 0.45, 0.72, 0.8, 0.96][ph], room = [0.34, 0.24, 0.07, 0.1, 0][ph];
+  lsGo(base + room * (1 - Math.exp(-W2.spawnT / 7)), ph === 0 ? 0 : ph === 1 ? 1 : ph < 4 ? 2 : 3);
+  for (const q of world.tiles.values()) if (q.lsWays && !W2.lsSeen.has(q.key) && W2.lsSeen.size < 9) {
+    W2.lsSeen.add(q.key);
+    try {
+      lsStreets($("#lsMap"), q.lsWays);
+    } catch {
     }
+    break;
+  }
+}
+function lsBlank(cv) {
+  const x = cv.getContext("2d");
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.fillStyle = "#20242b";
+  x.fillRect(0, 0, cv.width, cv.height);
+  lsPin(x, cv);
+}
+function lsPin(x, cv) {
+  const a = cv.width / 2, b = cv.height / 2;
+  x.fillStyle = "#d9531e";
+  x.strokeStyle = "#fff";
+  x.lineWidth = 3;
+  x.beginPath();
+  x.arc(a, b, 9, 0, 7);
+  x.fill();
+  x.stroke();
+}
+function lsStreets(cv, ways) {
+  const x = cv.getContext("2d"), k = cv.width / 620, W3 = cv.width / 2, H3 = cv.height / 2, path = (g) => {
+    x.beginPath();
+    for (let i = 0; i < g.length; i++) {
+      const [a, b] = world.proj(g[i][0], g[i][1]);
+      i ? x.lineTo(W3 + a * k, H3 + b * k) : x.moveTo(W3 + a * k, H3 + b * k);
+    }
+  };
+  let n = 0;
+  for (const w2 of ways) {
+    const g = w2.geom, tg = w2.tags || {};
+    if (!g || g.length < 3 || n > 1500) continue;
+    const c = tg.building ? "#343a44" : tg.natural === "water" ? "#2a5f8f" : tg.leisure === "park" ? "#2c4a35" : null;
+    if (!c) continue;
+    n++;
+    path(g);
+    x.fillStyle = c;
+    x.fill();
+  }
+  x.lineCap = x.lineJoin = "round";
+  for (const pass of [0, 1]) for (const w2 of ways) {
+    const h = w2.tags && w2.tags.highway;
+    if (!h || !w2.geom || w2.geom.length < 2) continue;
+    const big = /^(motorway|trunk|primary|secondary)/.test(h), foot2 = /^(footway|path|steps|cycleway|track|pedestrian)$/.test(h);
+    if (big !== !!pass) continue;
+    path(w2.geom);
+    x.strokeStyle = big ? "#f4b71e" : foot2 ? "#4d545f" : "#cfd4da";
+    x.lineWidth = big ? 5 : foot2 ? 1 : 2.6;
     x.stroke();
   }
-  x.fillStyle = "#ff5a3c";
-  x.beginPath();
-  x.arc(w2 / 2, h / 2 - 8, 11, Math.PI, 0);
-  x.lineTo(w2 / 2, h / 2 + 14);
-  x.closePath();
-  x.fill();
-  x.fillStyle = "#fff";
-  x.beginPath();
-  x.arc(w2 / 2, h / 2 - 8, 4, 0, 7);
-  x.fill();
+  lsPin(x, cv);
 }
 function startStoryLoading(lv, after) {
   const I = (() => {
@@ -119780,13 +120092,13 @@ function startStoryLoading(lv, after) {
       return null;
     }
   })();
-  showLoading("LOADING RACE", lv.name, `${lv.place}${I ? " · " + distTxt(I.length) + " lap · " + lv.laps + " laps" : ""}`, (cv) => thumb(cv, lv, false));
+  showLoading("Next race", lv.name, `${lv.place}${I ? " · " + distTxt(I.length) + " lap · " + lv.laps + " laps" : ""}`, (cv) => thumb(cv, lv, false));
   requestAnimationFrame(() => requestAnimationFrame(() => {
     try {
       startStory(lv);
       if (after) after();
     } finally {
-      setTimeout(hideLoading, 250);
+      setTimeout(hideLoading, 60);
     }
   }));
 }
@@ -121669,6 +121981,11 @@ function updateHud(dt) {
 /* ---------- walk-in places are the same for everyone: the host's are sent round, and a friend's game puts its own right ---------- */
 var placeT = 0, roomsT = 0, roomsSent = /* @__PURE__ */ new Map(), applyT = 0;
 world.roomBusy = (p) => !!(foot && foot.room === p) || [...net.players.values()].some((q) => q.rm && q.rm.split("|")[0] === p.key);
+/* somebody's at an ordinary shop (or robbing the bank): it stays where it is till they've gone */
+world.poiBusy = (q) => {
+  const me = foot || player, r = q.kind === "bank" ? 90 : 26;
+  return !(foot && foot.room) && Math.hypot(me.x - q.x, me.z - q.z) < r && (q.kind === "bank" || !!foot) || !!W2.heist && q.kind !== "mall" && Math.hypot(me.x - q.x, me.z - q.z) < 300;
+};
 /* the room I'm standing in was swapped for the host's: same spot in the new one (or out of the door if it's gone) */
 world.onRoomSwap = (old, nw) => {
   if (old.airport && old.airport.life) {
@@ -132401,6 +132718,7 @@ function frame(now) {
     }
     if (W2.spawning) {
       W2.spawnT += dt;
+      lsStep(dt);
       const p = W2.campGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? campSpawn() : null : W2.garGo ? tileReadyAt(0, 0) || W2.spawnT > 20 && world.tileCount() > 0 ? garSpawn() : null : world.tileCount() > 0 ? world.nearestRoadPoint(0, 0, W2.spawnT > 8 ? 1500 : 450) : null;
       if (p) {
         placeW(p.x, p.z, p.yaw);
@@ -133668,7 +133986,9 @@ function frame(now) {
     }
   }
   PF.m("birds/hud/other");
-  if (post && look !== "off" && !renderer.xr.isPresenting) {
+  if (lsCover()) {
+    /* nothing to see behind the loading sign */
+  } else if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
       const nk = W2.nightK || 0, dth = daynight && daynight.th, moonOn = mode === "world" && nk > 0.5 && dth && dth.moonDir;
@@ -133698,6 +134018,8 @@ function frame(now) {
     }
   } else renderer.render(scene, camera);
   PF.m("render (draw)", true);
+  if (W2.lsOut > 1) W2.lsOut--;
+  else if (W2.lsOut === 1) lsGone();
   if (W2.photoSnap) {
     W2.photoSnap = false;
     photoSave();
@@ -139038,7 +139360,7 @@ function hboxOpen() {
 #hboxUi .hx-title{position:absolute;bottom:10px;left:6px;right:6px;font-size:.72rem;line-height:1.15;color:#cce;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #hboxUi .hx-play{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);font-size:.65rem;letter-spacing:.15em;color:#3cf}
 #hboxUi .hx-empty{max-width:440px;text-align:center;color:#a0d0ff;line-height:1.5;font-size:.9rem;padding:18px 22px;border-radius:14px;border:1px solid rgba(60,140,255,.25);background:rgba(10,25,50,.6);opacity:0;animation:hxtile .7s ease 2.6s forwards;transform:translateY(40px)}
-#hboxUi .hx-dock{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:32px;padding:12px 36px;background:rgba(10,25,50,.7);border:1px solid rgba(60,140,255,.2);border-radius:40px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;animation:hxfade .8s ease 3.5s forwards;z-index:25}
+#hboxUi .hx-dock{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:32px;padding:12px 36px;background:rgba(10,25,50,.7);border:1px solid rgba(60,140,255,.2);border-radius:40px;opacity:0;animation:hxfade .8s ease 3.5s forwards;z-index:25}
 #hboxUi .hx-di{display:flex;flex-direction:column;align-items:center;gap:6px;color:#8ab;font-size:.7rem;background:none;border:0;cursor:pointer;touch-action:manipulation;transition:color .2s;font-family:inherit}
 #hboxUi .hx-dic{width:28px;height:28px;border-radius:8px;background:rgba(40,100,200,.3);display:flex;align-items:center;justify-content:center;font-size:1rem}
 #hboxUi .hx-di.on{color:#def}
@@ -139824,8 +140146,8 @@ BS("ok");
 setTimeout(() => {
   const b = $("#boot");
   b.style.opacity = 0;
-  setTimeout(() => b.remove(), 500);
-}, 250);
+  setTimeout(() => b.remove(), 320);
+}, 60);
 window.__game = { THREE: THREE76, trains, arriveTest: () => {
   W2.arrive = { dest: { name: "Test", code: "TST" }, t: 0 };
 }, rollTest: (d, s) => tumble(d, s), airTest: { roomTo: (p, i) => roomTo(p, i), airAct, bookFlight, airDests, boardStart, cabinStart, flightSleep, flightLand, stealJet, jetNear, jets: () => AIRJ, kissStart, kissMsg, heartAt, footToggle: () => footToggle(), foot: () => foot, flight: () => W2.flight, board: () => W2.board, ticket: () => W2.ticket, inJet, friendCarNear }, mpTest: { pocket: () => food.pocket, payPlayer, payMsg, boomMsg, tellerMsg, tellerHit, tellerTargets, remoteFireSync, railSchedule, friendSpot, railRoutes, railByWay, clerks, get bank() {
@@ -142347,7 +142669,7 @@ function airAct() {
   }
   for (const k of A.checkin) if (near(k.stand, 1.8)) return { ic: "✈️", label: "Book a flight", go: vr.presenting ? vrGo : bookOpen };
   {
-    const fa = mallFloorAct(p) || cineAct(p);
+    const fa = mallFloorAct(p) || innerAct(p) || cineAct(p);
     if (fa) return fa;
   }
   for (const S2 of A.shops) if (S2.id !== "arcclaw" && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "arcplay" ? "Play at the " : S2.id === "barbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
@@ -142633,12 +142955,12 @@ function airPanelShow(title, sub, rows) {
   airPanelClose();
   const el = document.createElement("div");
   el.id = "airPanel";
-  el.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(92vw,430px);max-height:78vh;overflow:auto;background:rgba(14,22,34,.96);color:#fff;border-radius:16px;padding:14px 14px 10px;font:500 14px/1.35 Satoshi,Arial,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5)";
-  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:17px;flex:1">${escapeHtml(title)}</b><button data-x style="border:0;border-radius:10px;background:#3a4556;color:#fff;font-size:16px;padding:6px 12px">✕</button></div><div style="opacity:.7;font-size:12px;margin-bottom:8px">${escapeHtml(sub)}</div>`;
+  el.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(92vw,430px);max-height:78vh;overflow:auto;background:#1b1e24;color:#fff;border-radius:16px;padding:14px 14px 10px;font:500 14px/1.35 Satoshi,Arial,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5)";
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:17px;flex:1">${escapeHtml(title)}</b><button data-x style="border:0;border-radius:10px;background:#2b3038;color:#fff;font-size:16px;padding:6px 12px">✕</button></div><div style="opacity:.7;font-size:12px;margin-bottom:8px">${escapeHtml(sub)}</div>`;
   for (const r of rows) {
     const b = document.createElement("button");
-    b.style.cssText = "display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;border-radius:11px;margin:0 0 6px;padding:10px 12px;background:#22304a;color:#fff;font:inherit;min-height:44px";
-    b.innerHTML = `<span style="font-size:20px">${r.ic}</span><span style="flex:1"><b>${escapeHtml(r.name)}</b><br><small style="opacity:.7">${escapeHtml(r.desc || "")}</small></span><b style="color:#ffcf3a">${r.price.toLocaleString()}</b>`;
+    b.style.cssText = "display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;border-radius:11px;margin:0 0 6px;padding:10px 12px;background:#2b3038;color:#fff;font:inherit;min-height:44px";
+    b.innerHTML = `<span style="font-size:20px">${r.ic}</span><span style="flex:1"><b>${escapeHtml(r.name)}</b><br><small style="opacity:.7">${escapeHtml(r.desc || "")}</small></span><b style="color:#f4b71e">${r.price.toLocaleString()}</b>`;
     b.onclick = () => {
       const m = r.go();
       if (m) toast(m, 2200);
