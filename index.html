@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.24z">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.24za">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -62,10 +62,10 @@
    the colours they had ---------- */
 /* the glow and shadow behind the touch buttons: painted once and left, instead of worked out again over the moving picture on every frame */
 .touch button.ico,.touch button.ico-float:not(.on),.touch.tw-on .twheel:not([hidden]),.bridgebtn .bicon,.gbtn .bicon,.speedo .tfill,.speedo .sig.lit::before{filter:none}
-.touch button.ico{box-shadow:0 2px 7px rgba(0,0,0,.38);transition:transform .08s}
-.touch button.ico.on,.touch .fbtns .fb.ico.on{filter:none;box-shadow:0 0 0 2px rgba(255,226,140,.85),0 0 13px 4px rgba(255,205,80,.6)}
-.touch .fbtns .fb.ico.ico-crouch.on{filter:none;box-shadow:0 0 0 2px rgba(200,176,255,.85),0 0 13px 4px rgba(165,125,255,.6)}
-.touch .fbtns .fb.ico.ico-run.on{filter:none;box-shadow:0 0 0 2px rgba(255,190,140,.85),0 0 13px 4px rgba(255,135,55,.6)}
+.touch button.ico{box-shadow:none;transition:transform .08s}
+.touch button.ico.on,.touch .fbtns .fb.ico.on{filter:none;box-shadow:0 0 11px 1px rgba(255,205,80,.75),inset 0 0 12px 2px rgba(255,226,140,.45)}
+.touch .fbtns .fb.ico.ico-crouch.on{filter:none;box-shadow:0 0 11px 1px rgba(165,125,255,.8),inset 0 0 12px 2px rgba(200,176,255,.45)}
+.touch .fbtns .fb.ico.ico-run.on{filter:none;box-shadow:0 0 11px 1px rgba(255,135,55,.8),inset 0 0 12px 2px rgba(255,190,140,.45)}
 .touch .fbtns .fb.ico.ico-fridge:active,.touch .fbtns .fb.ico.ico-pocket:active,.touch .fbtns .fb.ico.ico-pc:active,.touch .fbtns .fb.ico.ico-bag:active{filter:none}
 .touch button.ico-float:not(.on){opacity:.72}
 .touch .twheel{border-radius:50%;box-shadow:0 3px 9px rgba(0,0,0,.4)}
@@ -435,7 +435,7 @@ kbd{background:#2b3038;border-color:#454c57}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.24z'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.24za'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.getElementById('btV'), bar = document.getElementById('btBar'), pct = document.getElementById('btPct'), txt = document.getElementById('btTxt');
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -446,7 +446,7 @@ kbd{background:#2b3038;border-color:#454c57}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":7623190};
+  var sizes = {"js/overpass.js":7694288};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -493,6 +493,6 @@ kbd{background:#2b3038;border-color:#454c57}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24z'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24za'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
