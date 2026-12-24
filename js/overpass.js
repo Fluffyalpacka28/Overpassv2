@@ -11106,7 +11106,7 @@ function winPlan(poly, style, isHouse, small, RG, bay, r) {
       q += e;
     }
   }
-  return { s: Math.floor(r() * 12), bay, run: run9.length ? run9 : null, lv: len.map((l, i) => run9[i] ? main : ((l, i) => l < bay * 0.7 ? 7 : square ? !isHouse && odd && i % 2 ? end : main : l < mx * 0.66 ? end : main)) };
+  return { s: Math.floor(r() * 12), bay, run: run9.length ? run9 : null, lv: len.map((l, i) => run9[i] ? main : l < bay * 0.7 ? 7 : square ? !isHouse && odd && i % 2 ? end : main : l < mx * 0.66 ? end : main) };
 }
 var WPL = null, FH = 3.2;
 /* is there a window at u metres along edge e, floor f? */
@@ -92970,7 +92970,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24ze";
+var GAME_VER = "2026.12.24zf";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
