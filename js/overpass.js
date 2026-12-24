@@ -2375,7 +2375,7 @@ function addWheels(g, list, model2 = "coupe", r = 0.42, w2 = 0.34) {
     const sides = Math.abs(x) < 0.05 ? [1, -1] : [Math.sign(x)], tire = new THREE8.Mesh(fuseWheel(rr3, ww, spokes, sides, rimCol), M2);
     tire.castShadow = true;
     spin.add(tire);
-    if (rr3 < 0.6) for (const sg of sides) {
+    if (rr3 < 0.6 && !/truck/.test(model2)) for (const sg of sides) {
       const c = new THREE8.Mesh(fuseCaliper(rr3, ww, sg), M2);
       pivot.add(c);
       cal.push(c);
@@ -2572,6 +2572,7 @@ function catList() {
   C("sh_weird7", "Barn Find", "Forgotten hot rod", 3600, "rod", [0.94, 0.96, 0.84, 11, "rwd", "big"], { h: "pod", gr: "tall", t: "rd", rim: [0, "#8f4a22"], x: R(9) + " blower nomirror", g: { r: 0.38, r2: 0.48, ww: 0.24, ww2: 0.38, out: 0.08 } }, "Two chickens convey with the vehicle.", k);
   C("sh_weird8", "Sleeper Cell", "Quick, in disguise", 3900, "wagon", [1.04, 1.06, 0.96, 14, "awd", "race"], { h: "sq", gr: "slot", t: "sq", bp: "black", ex: [0.45], rim: [0, STL], x: R(3) + " rails", g: { sq: 1 } }, "Beige outside. Unspeakable inside.", k);
   C("sh_weird9", "Mattress Included", "Home, sort of", 430, "sedan", [0.62, 0.54, 0.76, 22, "fwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "body", rim: [0, STL], x: R(3) + " mattress bungee hang", g: {} }, "Bed on the roof, breakfast in the seats.", k);
+  rigCars(C, "Big rigs", "Big rigs, barely");
   catList.by = Object.fromEntries(L.map((c) => [c.id, c]));
   return catList.L = L;
 }
@@ -2604,6 +2605,7 @@ function catBase(style) {
 /* a car's numbers: the style's, with its own on top */
 function catShape(c) {
   if (c.S) return c.S;
+  if (c.rig) return c.S = rigShape(c);
   const S2 = { ...catBase(c.st), ...c.g || {}, st: c.st }, x = " " + (c.x || "") + " ";
   S2.has = (k) => x.includes(" " + k + " ");
   S2.opt = (k, d) => (new RegExp(" " + k + ":(\\S+)").exec(x) || [0, d])[1];
@@ -2669,6 +2671,7 @@ function catShape(c) {
   return c.S = S2;
 }
 function catBuild(c, body, paint2, P) {
+  if (c.rig) return rigBuild(c, body, paint2, P);
   const S2 = catShape(c), T3 = THREE8, seedN = c.id.split("").reduce((a, q) => a * 31 + q.charCodeAt(0) | 0, 7), rnd = (() => {
     let s = Math.abs(seedN) % 2147483646 + 1;
     return () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -3130,6 +3133,7 @@ function catBuild(c, body, paint2, P) {
 }
 /* where you sit in each of them, worked out from its shape */
 function catCockpit(c) {
+  if (c.rig) return rigCockpit(c);
   const S2 = catShape(c), tall = S2.sq && S2.belt > 1.1, ex = S2.cap === 0 ? 0 : Math.min(0.46, S2.gw * 0.46), ey = S2.open ? S2.belt + 0.33 : Math.min(S2.roof - 0.2, Math.max(S2.belt + 0.24, Math.min(S2.roof - 0.3, S2.belt + 0.52))), ez = Math.max(S2.wt - (c.st === "super" ? 0.38 : 0.55), S2.rg + 0.45), dz0 = Math.min(S2.cw - 0.3, Math.max(ez + 0.8, S2.wt + 0.12)), wz = Math.max(ez + 0.42, Math.min(dz0 - 0.3, ez + 0.56)), dz = Math.max(dz0, wz + 0.22), dy = Math.min(S2.belt - 0.01, ey - 0.27), sty = tall || c.st === "van" || c.st === "limo" ? "big" : /fifty|rod/.test(c.st) || S2.has("chrome") ? "retro" : c.st === "super" ? "yoke" : "sport", shiti = c.shop === "shiti", trim = S2.has("chrome") ? "#d9dde4" : shiti ? "#8a8272" : (c.rim || [0, "#ff9f1a"])[1];
   return {
     eye: [ex, ey, ez],
@@ -3144,6 +3148,7 @@ function catCockpit(c) {
 }
 /* a side-on picture of one, for the websites: the same lines the real one is built from */
 function catArt(x, X, Y2, W3, H3, c, col3) {
+  if (c.rig) return rigArt(x, X, Y2, W3, H3, c, col3);
   const S2 = catShape(c), L = S2.zf - S2.zr + 0.5, hi = S2.roof + (/cases|cone|sign|pickle|popbox|mattress|camper|snorkel|rack/.test(c.x || "") ? 0.75 : 0.12), s = Math.min(W3 / L, H3 / hi), mid = (S2.zf + S2.zr) / 2, px = (z) => X + W3 / 2 + (z - mid) * s, py = (y) => Y2 + H3 - y * s, dark = "#15171c";
   const path = (P, f) => {
     x.beginPath();
@@ -3300,7 +3305,7 @@ function dealerPage(W4, B2, S2, A, shop) {
   const L = all.filter((c) => c.cat === T4[shop]), own = all.filter((c) => c.own).length;
   B2.push(W4.bP(`${L.length} in ${T4[shop]} · ${all.length} cars in stock · you own ${own}`, S2, 18));
   const pal = shiti ? ["#b9ad8c", "#7d8f9a", "#a5553f", "#6f8a5e", "#c2a23f", "#8c7a8f"] : ["#c8322c", "#2f6fd1", "#e8e6e1", "#e0a020", "#2f9e5a", "#7a4fc9"], bar2 = (x, y, label2, v) => {
-    const k = Math.max(0.06, Math.min(1, shiti ? (v - 0.36) / 0.72 : (v - 0.82) / 0.4));
+    const k = Math.max(0.06, Math.min(1, shiti || /rigs/.test(T4[shop]) ? (v - 0.36) / 0.72 : (v - 0.82) / 0.4));
     W4.t(label2, x, y + 13, 15, S2.sub, 52, "left", 700);
     W4.rr(x + 54, y + 2, 84, 12, 6, shiti ? "#d9cfae" : "#2c2f3a");
     W4.rr(x + 54, y + 2, Math.max(8, 84 * k), 12, 6, S2.acc);
@@ -3336,6 +3341,544 @@ function dealerPage(W4, B2, S2, A, shop) {
       W4.t(c.own ? c.on ? "Yours · driving it ✓" : "Yours · tap to drive" : conf ? "Tap again to buy" : shiti ? "I'll take it" : "Buy", 270, y + 279, 19, c.own ? S2.sub : "#14151a", 420, "center", 800);
     } });
   });
+}
+/* ---------- big trucks. Each is a cab the game treats like any other car (so you can drive it, steal it or buy it), and the long ones pull
+   a trailer that hangs off a real hitch: its wheels get dragged along behind, so it swings wide and cuts corners the way they do.
+   cab: "long" (long nose, sleeper), "flat" (cab over the engine), "short" (work truck), "face" (flat-nosed work truck) ---------- */
+var RIGK = {
+  long: { zf: 3.85, zr: -4.3, fa: 2.85, ra: [-2.35, -3.65], hz: -3, eye: [0.52, 2.42, 0.85], dz: 1.5, dy: 2.02, belt: 2.02, roof: 3.02, w: 1.22, y0: 0.62, hood: 1.98 },
+  flat: { zf: 3.3, zr: -2.7, fa: 2.05, ra: [-1.75], hz: -1.75, eye: [0.55, 2.55, 2.1], dz: 2.75, dy: 2.12, belt: 2.12, roof: 3.2, w: 1.24, y0: 0.5, hood: 2 },
+  short: { zf: 3.95, zr: -4.2, fa: 2.95, ra: [-2.05, -3.35], eye: [0.52, 2.3, 1.55], dz: 2.2, dy: 1.92, belt: 1.92, roof: 2.86, w: 1.18, y0: 0.62, hood: 1.8 },
+  face: { zf: 4.1, zr: -4.2, fa: 2.75, ra: [-2.05, -3.35], eye: [0.55, 2.3, 2.95], dz: 3.55, dy: 1.88, belt: 1.88, roof: 2.92, w: 1.2, y0: 0.5, hood: 1.8 }
+};
+function rigCars(C, k1, k2) {
+  const SLV = "#cfd4dc", CHR = "#e6e9ee", STL = "#8f949a", BLK = "#23262e";
+  /* id, name, kind, price, cab, load, speed/pull/grip, options */
+  const T4 = (id, name, kind, price, cab, load, s, x, blurb, shop) => C(id, name, kind, price, "rig", [...s, 7, "rwd", "big"], { rim: [shop === k2 ? 6 : 8, /rust/.test(x) ? STL : /black/.test(x) ? BLK : CHR], x, rig: { cab, load } }, blurb, shop);
+  T4("ia_truck_longhaul", "Kodiak Longhaul", "18-wheeler, box trailer", 58e3, "long", "box", [0.72, 0.5, 0.82], "fairing", "Eighteen wheels. One tiny parking space.", k1);
+  T4("ia_truck_king", "Interstate King", "18-wheeler, fridge trailer", 72e3, "long", "reefer", [0.75, 0.54, 0.82], "chrome stacks visor", "More chrome than a diner.", k1);
+  T4("ia_truck_tanker", "Big Thirsty", "18-wheeler, tanker", 66e3, "long", "tanker", [0.7, 0.48, 0.8], "stacks", "Please don't park it near the barbecue.", k1);
+  T4("ia_truck_flatbed", "Plank Sinatra", "18-wheeler, flatbed", 54e3, "long", "lumber", [0.72, 0.5, 0.82], "fairing black", "He did it his weigh station.", k1);
+  T4("ia_truck_cars", "Eight Cars Deep", "Car transporter", 69e3, "long", "cars", [0.7, 0.48, 0.8], "visor", "Buy one truck, look at six cars.", k1);
+  T4("ia_truck_euro", "Eurohaul Flatnose", "Cab-over, curtain side", 61e3, "flat", "curtain", [0.7, 0.52, 0.86], "fairing", "The nose is optional. So is lane discipline.", k1);
+  T4("ia_truck_box", "Boxed In", "Cab-over, container", 56e3, "flat", "container", [0.7, 0.5, 0.86], "", "Nobody knows what's in it. Including customs.", k1);
+  T4("ia_truck_digger", "Lowboy & Digger", "Heavy haulage", 84e3, "long", "digger", [0.64, 0.46, 0.8], "stacks chrome", "Comes with a digger you can't use. Yet.", k1);
+  T4("ia_truck_dump", "Gravel Baron", "Dump truck", 42e3, "short", "dump", [0.7, 0.54, 0.86], "", "Will ruin exactly one windshield per mile.", k1);
+  T4("ia_truck_mixer", "Spin Cycle", "Cement mixer", 46e3, "short", "mixer", [0.66, 0.5, 0.84], "", "Keep it moving or keep it forever.", k1);
+  T4("sh_truck_logs", "Timber!", "Logging truck, tired", 3900, "long", "logs", [0.62, 0.42, 0.7], "rust:5 stacks", "Straps were extra. You didn't get the straps.", k2);
+  T4("sh_truck_trash", "Trash Panda", "Garbage truck", 1900, "face", "trash", [0.62, 0.46, 0.78], "rust:6", "Smell included at no extra charge.", k2);
+  T4("sh_truck_moving", "Movin' Out", "Box truck", 1400, "short", "cube", [0.66, 0.5, 0.78], "rust:4 single", "Someone's couch is still in the back.", k2);
+  T4("sh_truck_haunted", "Haunted Haul", "18-wheeler, high miles", 4600, "long", "box", [0.64, 0.44, 0.7], "rust:8 stacks", "2.4 million miles. All of them bad.", k2);
+}
+var rigSpec = (id) => {
+  const c = catList() && catList.by[String(id || "").split("+")[0]];
+  return c && c.rig ? c : null;
+};
+var rigIds = () => rigIds.L || (rigIds.L = catList().filter((c) => c.rig).map((c) => c.id));
+function rigShape(c) {
+  const K4 = RIGK[c.rig.cab], hitch = K4.hz != null;
+  return { ...K4, has: (k) => (" " + (c.x || "") + " ").includes(" " + k + " "), cap: 1, W: () => K4.w, bot: () => 0.7, nose: 1.35, hitch, wt: 0, len: K4.zf - K4.zr };
+}
+function rigCockpit(c) {
+  const K4 = catShape(c), rusty = /rust/.test(c.x), [ex, ey, ez] = K4.eye;
+  return { eye: K4.eye, dash: { y: K4.dy, z: K4.dz, w: K4.w * 2 - 0.2 }, wheel: { p: [ex, K4.dy + 0.03, ez + 0.42], R: 0.23, style: "big", tilt: 0.75 }, c: { dash: rusty ? "#4a4438" : "#24262b", trim: rusty ? "#8a8272" : "#c9a24a", seat: rusty ? "#6b5f4c" : "#3b2f2a", wood: "#6b3b1f" }, gauge: "analog", roof: K4.roof - 0.06, cabBack: 0.62 };
+}
+/* parts are plain shapes in plain colours: they get welded into one piece */
+function rigKit(add2, T3) {
+  const K4 = {};
+  K4.o = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, tag) => {
+    const o = new T3.Mesh(g, m);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, rz);
+    if (tag) o.userData.stockLamp = tag;
+    add2(o);
+    return o;
+  };
+  K4.box = (w2, h, d, m, x, y, z, rx, ry, rz, tag) => K4.o(new T3.BoxGeometry(w2, h, d), m, x, y, z, rx, ry, rz, tag);
+  /* a round bar: "x", "y" or "z" says which way it points */
+  K4.rod = (r, l, m, x, y, z, ax = "y", n = 12, r2 = r, tag) => K4.o(new T3.CylinderGeometry(r2, r, l, n), m, x, y, z, ax === "z" ? Math.PI / 2 : 0, 0, ax === "x" ? Math.PI / 2 : 0, tag);
+  /* a body with soft edges, from cross-sections front to back: [z, half width at the bottom, at the top, bottom, top, corner radius] */
+  K4.loft = (S2, m, n = 3, crease = 0.6) => {
+    const ring = ([, wb, wt, y0, y1, r]) => {
+      const P = [];
+      for (const [sx, top, a0] of [[1, 1, 0], [-1, 1, Math.PI / 2], [-1, 0, Math.PI], [1, 0, Math.PI * 1.5]]) for (let i = 0; i <= n; i++) {
+        const a = a0 + i / n * Math.PI / 2, w2 = top ? wt : wb, rr3 = Math.min(r, w2, (y1 - y0) / 2);
+        P.push([sx * (w2 - rr3) + Math.cos(a) * rr3, (top ? y1 - rr3 : y0 + rr3) + Math.sin(a) * rr3]);
+      }
+      return P;
+    }, R = S2.map(ring), N3 = R[0].length, V3 = [], U3 = [], I3 = [];
+    R.forEach((q, i) => q.forEach(([x, y]) => (V3.push(x, y, S2[i][0]), U3.push(S2[i][0] * 0.12, y * 0.25 + x * 0.1))));
+    for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < N3; j++) {
+      const a = i * N3 + j, b = i * N3 + (j + 1) % N3;
+      I3.push(a, a + N3, b, b, a + N3, b + N3);
+    }
+    for (const [i, f] of [[0, 1], [R.length - 1, 0]]) {
+      const o = V3.length / 3, s = S2[i];
+      V3.push(0, (s[3] + s[4]) / 2, s[0]);
+      U3.push(0, 0);
+      for (let j = 0; j < N3; j++) {
+        const a = i * N3 + j, b = i * N3 + (j + 1) % N3;
+        f ? I3.push(o, a, b) : I3.push(o, b, a);
+      }
+    }
+    let g = new T3.BufferGeometry();
+    g.setAttribute("position", new T3.Float32BufferAttribute(V3, 3));
+    g.setAttribute("uv", new T3.Float32BufferAttribute(U3, 2));
+    g.setIndex(I3);
+    g = toCreasedNormals(g, crease);
+    return K4.o(g, m);
+  };
+  /* a mudguard over a wheel */
+  K4.arch = (x, z, R, w2, m, a0 = 0.1, a1 = Math.PI - 0.1, y = 0.52) => {
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (a1 - a0) * (i + 0.5) / n, l = R * (a1 - a0) / n + 0.03;
+      K4.box(w2, 0.05, l, m, x, y + Math.sin(a) * R, z + Math.cos(a) * R, Math.PI / 2 - a, 0, 0);
+    }
+  };
+  return K4;
+}
+function rigMats() {
+  return {
+    lit: mat("#fff6d8", { emissive: "#fff1c0", emissiveIntensity: 1.6 }), red: mat("#ff2a3a", { emissive: "#ff1f2f", emissiveIntensity: 1.2 }), amb: mat("#ffa02a", { emissive: "#ff8a10", emissiveIntensity: 1 }),
+    chr: mat("#d9dde4", { metalness: 1, roughness: 0.14, envK: 1.4 }), alu: mat("#b9bec6", { metalness: 0.7, roughness: 0.38 }), blk: mat("#15171b", { roughness: 0.75 }), frm: mat("#2a2d33", { roughness: 0.7 }), wht: mat("#eceae4", { roughness: 0.5 }), tyre: mat("#15171c", { roughness: 0.92, envK: 0.15 }), rust: mat("#7a3d1c", { roughness: 0.95 }), dk: mat("#0c0d10", { roughness: 0.6 })
+  };
+}
+/* the cab and everything bolted to its frame. Gives back where the wheels go */
+function rigBuild(c, body, paint2, P) {
+  const S2 = catShape(c), T3 = THREE8, K4 = rigKit((o) => body.add(o), T3), M2 = rigMats(), cab = c.rig.cab, { zf, zr, fa, ra, w: w2, roof, belt } = S2, sleeper = cab === "long", over = cab === "flat" || cab === "face", rusty = /rust/.test(c.x), metal = rusty ? M2.alu : M2.chr, glass = P.glass;
+  const cb = sleeper ? 0.25 : cab === "flat" ? 0.95 : cab === "short" ? 0.95 : 2.35, cf = over ? zf - 0.06 : cab === "long" ? 1.72 : 2.42, lo = over ? 0.72 : 1;
+  /* the shell: the lower half of the cab, with the nose in front of it */
+  if (over) K4.loft([[cf, w2 - 0.06, w2 - 0.03, lo, belt, 0.14], [cf - 0.16, w2, w2, lo, belt, 0.1], [cb, w2, w2, lo + 0.35, belt, 0.06]], paint2);
+  else K4.loft([[zf - 0.02, 0.62, 0.58, 0.98, S2.hood - 0.3, 0.16], [zf - 0.2, 0.7, 0.66, 0.96, S2.hood - 0.16, 0.2], [zf - 0.9, 0.78, 0.74, 0.96, S2.hood - 0.06, 0.2], [cf + 0.02, 0.96, 0.9, 0.96, S2.hood, 0.18]], paint2), K4.loft([[cf + 0.03, w2 - 0.05, w2 - 0.05, lo, belt, 0.1], [cf - 0.12, w2, w2, lo, belt, 0.08], [cb, w2, w2, lo, belt, 0.05]], paint2);
+  /* roof, posts, back wall */
+  const wsT = over ? 0.2 : 0.42, tw = w2 - 0.07;
+  K4.loft([[cf - wsT + 0.05, tw - 0.08, tw - 0.14, roof - 0.1, roof - 0.01, 0.045], [cf - wsT - 0.2, tw, tw - 0.08, roof - 0.12, roof + 0.05, 0.08], [cb, tw, tw - 0.06, roof - 0.12, roof + 0.06, 0.08]], paint2);
+  const slope = Math.atan2(wsT, roof - 0.1 - belt), ph = Math.hypot(wsT, roof - 0.1 - belt);
+  for (const s of [-1, 1]) K4.box(0.1, ph + 0.06, 0.1, paint2, s * (tw - 0.05), (belt + roof - 0.1) / 2, cf - wsT / 2 - 0.04, -slope), K4.box(0.07, roof - belt, 0.14, paint2, s * (tw - 0.03), (roof + belt) / 2 - 0.04, cb + 0.07);
+  if (!sleeper) K4.box(tw * 2, roof - belt, 0.05, paint2, 0, (roof + belt) / 2 - 0.03, cb + 0.02);
+  K4.box(tw * 2 - 0.2, ph - 0.02, 0.03, glass, 0, (belt + roof - 0.1) / 2, cf - wsT / 2 - 0.02, -slope);
+  K4.box(0.035, ph, 0.05, M2.blk, 0, (belt + roof - 0.1) / 2, cf - wsT / 2 - 0.005, -slope);
+  for (const s of [-1, 1]) K4.box(0.03, roof - belt - 0.14, cf - cb - wsT - 0.1, glass, s * (tw - 0.02), (belt + roof) / 2 - 0.05, (cb + cf - wsT) / 2 + 0.04);
+  /* doors, handles, steps, wipers */
+  for (const s of [-1, 1]) {
+    for (const z of [cb + 0.12, cf - 0.2]) K4.box(0.012, belt - lo - 0.16, 0.022, M2.dk, s * (w2 + 2e-3), (belt + lo) / 2 + (over ? 0.12 : 0), z);
+    K4.box(0.04, 0.04, 0.17, metal, s * (w2 + 0.015), belt - 0.17, cb + 0.3);
+    if (!over) K4.box(0.3, 0.05, 0.62, metal, s * (w2 - 0.12), 0.62, (cb + cf) / 2 - 0.1);
+    if (!over) K4.box(0.26, 0.05, 0.62, metal, s * (w2 - 0.1), 0.88, (cb + cf) / 2 - 0.1);
+    K4.box(0.55, 0.022, 0.022, M2.blk, s * 0.42, belt + 0.1, cf + 0.01, 0, 0, s * 0.16);
+    /* mirrors on long arms */
+    const mz = cf - (over ? 0.05 : 0.32);
+    K4.box(0.34, 0.03, 0.03, metal, s * (w2 + 0.13), belt + 0.68, mz), K4.box(0.34, 0.03, 0.03, metal, s * (w2 + 0.13), belt + 0.16, mz), K4.box(0.2, 0.56, 0.07, over ? M2.blk : metal, s * (w2 + 0.29), belt + 0.42, mz);
+  }
+  /* lamps along the roof, horns */
+  for (const x of [-0.8, -0.27, 0, 0.27, 0.8]) K4.box(0.13, 0.05, 0.07, M2.amb, x, roof + 0.07, cf - wsT - 0.14);
+  if (!over) for (const s of [-1, 1]) K4.rod(0.035, 0.6, metal, s * 0.5, roof + 0.12, cf - wsT - 0.55, "z", 10, 0.07);
+  if (S2.has("visor")) K4.box(tw * 2 - 0.1, 0.05, 0.3, metal, 0, roof - 0.08, cf - wsT + 0.18, 0.35);
+  /* the nose */
+  if (over) {
+    K4.box(1.7, 0.62, 0.05, M2.dk, 0, 1.42, zf - 0.03);
+    for (let i = 0; i < 5; i++) K4.box(1.62, 0.035, 0.05, metal, 0, 1.18 + i * 0.12, zf);
+    K4.loft([[zf + 0.12, w2 - 0.12, w2 - 0.12, 0.42, 0.86, 0.1], [zf - 0.1, w2, w2, 0.42, 0.88, 0.06], [zf - 0.45, w2, w2, 0.5, 0.88, 0.05]], cab === "flat" ? paint2 : M2.frm);
+    for (const s of [-1, 1]) K4.box(0.42, 0.2, 0.05, M2.dk, s * 0.9, 0.97, zf + 0.02), K4.box(0.17, 0.14, 0.05, M2.lit, s * 0.99, 0.97, zf + 0.035, 0, 0, 0, "h"), K4.box(0.17, 0.14, 0.05, M2.lit, s * 0.79, 0.97, zf + 0.035, 0, 0, 0, "h"), K4.box(0.07, 0.14, 0.06, M2.amb, s * 1.14, 0.97, zf);
+  } else {
+    const gh = S2.hood - 1.36, gy = 1.02 + gh / 2;
+    K4.box(1.02, gh + 0.08, 0.05, metal, 0, gy, zf - 0.02), K4.box(0.9, gh - 0.04, 0.05, M2.dk, 0, gy, zf - 5e-3);
+    for (let i = -4; i <= 4; i++) K4.box(0.03, gh - 0.04, 0.05, metal, i * 0.098, gy, zf + 6e-3);
+    K4.loft([[zf + 0.16, w2 - 0.2, w2 - 0.2, 0.46, 0.84, 0.07], [zf + 0.02, w2 - 0.02, w2 - 0.02, 0.46, 0.84, 0.05], [zf - 0.22, w2, w2, 0.46, 0.84, 0.04]], metal);
+    for (const s of [-1, 1]) {
+      K4.loft([[zf - 0.12, 0.26, 0.24, 0.94, 1.24, 0.08], [zf - 0.5, 0.26, 0.24, 0.98, 1.3, 0.06]], paint2).position.x = s * 0.93;
+      K4.box(0.34, 0.2, 0.05, M2.dk, s * 0.92, 1.08, zf - 0.11);
+      for (const o of [-0.08, 0.08]) K4.rod(0.075, 0.05, M2.lit, s * 0.92 + o, 1.08, zf - 0.09, "z", 14, 0.075, "h");
+      K4.box(0.06, 0.1, 0.12, M2.amb, s * 1.18, 1.08, zf - 0.25);
+      K4.arch(s * 0.98, fa, 0.66, 0.42, paint2, 0.25, Math.PI - 0.05);
+      K4.box(0.012, S2.hood - 1.2, 0.03, M2.dk, s * 0.88, (S2.hood + 1) / 2, cf + 0.1);
+      if (S2.has("stacks") || S2.has("chrome")) K4.rod(0.15, 0.66, metal, s * 1.02, 1.55, cf + 0.3, "y", 16);
+    }
+  }
+  if (cab === "flat") for (const s of [-1, 1]) K4.arch(s * 1.04, fa, 0.68, 0.36, M2.blk, 0.2, Math.PI - 0.2);
+  K4.box(0.5, 0.12, 0.02, M2.wht, 0, 0.62, zf + (over ? 0.13 : 0.17));
+  /* the bunk behind the cab, and the air dam that lifts the wind over the trailer */
+  const sb = sleeper ? -1.1 : cb;
+  if (sleeper) {
+    const st = roof + (S2.has("fairing") ? 0.55 : 0.2);
+    K4.loft([[cb + 0.02, w2, w2 - 0.02, 0.98, roof + 0.02, 0.08], [cb - 0.35, w2, w2 - 0.06, 0.98, st - 0.12, 0.14], [sb + 0.1, w2, w2 - 0.06, 0.98, st, 0.14], [sb, w2, w2 - 0.06, 0.98, st, 0.1]], paint2);
+    for (const s of [-1, 1]) K4.box(0.02, 0.42, 0.36, M2.dk, s * (w2 - 8e-3), 2.35, -0.45), K4.box(0.02, 0.5, 0.62, M2.frm, s * (w2 + 2e-3), 1.35, -0.5);
+  }
+  if (S2.has("fairing")) sleeper ? K4.loft([[cf - wsT - 0.25, 0.7, 0.5, roof, roof + 0.1, 0.05], [cb - 0.1, w2 - 0.12, w2 - 0.3, roof, roof + 0.48, 0.16], [cb - 0.6, w2 - 0.08, w2 - 0.2, roof, roof + 0.6, 0.16]], paint2) : K4.loft([[cf - wsT - 0.15, 0.7, 0.5, roof, roof + 0.12, 0.05], [cf - 1.2, w2 - 0.14, w2 - 0.3, roof, roof + 0.62, 0.16], [cb + 0.1, w2 - 0.1, w2 - 0.2, roof, roof + 0.8, 0.14]], paint2);
+  /* frame, tanks, pipes, back end */
+  for (const s of [-1, 1]) {
+    K4.box(0.12, 0.28, (over ? cb + 1.2 : cb + 0.6) - zr, M2.frm, s * 0.43, 0.9, (zr + (over ? cb + 1.2 : cb + 0.6)) / 2);
+    if (sleeper || cab === "flat") K4.rod(0.32, sleeper ? 1.25 : 0.95, metal, s * 0.95, 0.72, sleeper ? -0.65 : 0.15, "z", 18), [-0.3, 0.3].forEach((o) => K4.rod(0.33, 0.05, M2.blk, s * 0.95, 0.72, (sleeper ? -0.65 : 0.15) + o, "z", 18));
+    if (S2.has("stacks")) K4.rod(0.1, 2.5, metal, s * 1.06, 2.25, sb - 0.16, "y", 14), K4.rod(0.13, 1, M2.alu, s * 1.06, 1.75, sb - 0.16, "y", 14);
+    K4.box(0.42, 0.13, 0.06, M2.dk, s * 0.72, 0.9, zr - 0.01), K4.box(0.18, 0.1, 0.05, M2.red, s * 0.82, 0.9, zr - 0.03, 0, 0, 0, "t"), K4.box(0.12, 0.1, 0.05, M2.red, s * 0.62, 0.9, zr - 0.03, 0, 0, 0, "t");
+    K4.box(0.6, 0.5, 0.03, M2.blk, s * 0.9, 0.42, zr + (over && cab === "flat" ? 0.22 : 0.02));
+    if (S2.hitch) for (const z of ra) K4.arch(s * 0.93, z, 0.62, 0.56, rusty ? M2.rust : M2.blk, 0.55, Math.PI - 0.55);
+  }
+  if (!S2.has("stacks") && sleeper) K4.rod(0.09, 2.3, metal, 1.06, 2.1, sb - 0.14, "y", 14);
+  K4.box(1.1, 0.16, 0.12, M2.frm, 0, 0.9, zr + 0.06);
+  if (S2.hitch) K4.rod(0.46, 0.09, M2.blk, 0, 1.12, S2.hz, "y", 18), K4.box(0.7, 0.14, 0.8, M2.frm, 0, 1.03, S2.hz);
+  /* work bodies that sit right on the frame */
+  rigLoad(c.rig.load, K4, M2, { paint: paint2, front: cb - 0.12, back: zr, rusty, hitch: false });
+  /* years of salt */
+  let sd = c.id.length * 7 + 3;
+  const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, nr = rusty ? +/rust:(\d)/.exec(c.x)[1] : 0;
+  for (let i = 0; i < nr; i++) {
+    const s = i % 2 ? 1 : -1, z = sb + 0.2 + rnd() * (cf - sb - 0.4), g = new T3.CircleGeometry(0.1 + rnd() * 0.16, 7);
+    K4.o(g, i % 3 ? M2.rust : mat("#8f4a22", { roughness: 0.95 }), s * (w2 + 6e-3), lo + (over ? 0.62 : 0.15) + rnd() * 0.35, z, 0, s * Math.PI / 2, 0).scale.set(1.5, 0.8, 1);
+  }
+  const wl = [];
+  for (const s of [1, -1]) wl.push([s * 1, fa, 0.52, 0.32]);
+  for (const z of S2.has("single") ? [-2.7] : ra) for (const s of [1, -1]) wl.push([s * 0.9, z, 0.52, 0.62]);
+  return wl;
+}
+/* what's on the back. Lengths run from the hitch (0) backwards; on a work truck, from just behind the cab */
+function rigLoad(kind, K4, M2, o) {
+  const { front: f, back: b, paint: paint2 } = o, mid = (f + b) / 2, len = f - b, col = (c, r = 0.6) => mat(c, { roughness: r });
+  const lamps = (z, y = 1.02, w2 = 1.05) => [-1, 1].forEach((s) => (K4.box(0.34, 0.13, 0.05, M2.red, s * w2, y, z - 0.02, 0, 0, 0, "t"), K4.box(0.1, 0.13, 0.055, M2.wht, s * (w2 - 0.25), y, z - 0.02)));
+  if (kind === "dump") {
+    const Y = 1.2, m = o.rusty ? M2.rust : col("#d8a21e");
+    K4.box(2.4, 0.12, len, m, 0, Y, mid);
+    for (const s of [-1, 1]) {
+      K4.box(0.08, 1.15, len, m, s * 1.17, Y + 0.6, mid);
+      for (let i = 0; i < 6; i++) K4.box(0.09, 1.1, 0.12, m, s * 1.24, Y + 0.6, f - 0.25 - i * (len - 0.5) / 5);
+      K4.box(0.14, 0.12, len, m, s * 1.19, Y + 1.2, mid);
+    }
+    K4.box(2.4, 1.35, 0.08, m, 0, Y + 0.68, f - 0.04), K4.box(2.4, 0.08, 1.1, m, 0, Y + 1.38, f + 0.45), K4.box(2.3, 1.05, 0.08, m, 0, Y + 0.6, b + 0.05, 0.1);
+    K4.loft([[f - 0.12, 1.08, 0.7, Y, Y + 0.85, 0.2], [mid, 1.1, 0.5, Y, Y + 1.5, 0.4], [b + 0.25, 1.08, 0.7, Y, Y + 0.75, 0.2]], col("#8d8375", 1), 3, 0.3);
+    lamps(b);
+  } else if (kind === "mixer") {
+    const m = M2.wht, st = col("#c8261d");
+    const g = K4.loft([[2.15, 0.45, 0.45, -0.45, 0.45, 0.45], [1.7, 0.95, 0.95, -0.95, 0.95, 0.95], [0.6, 1.18, 1.18, -1.18, 1.18, 1.18], [-0.5, 1.12, 1.12, -1.12, 1.12, 1.12], [-2.1, 0.5, 0.5, -0.5, 0.5, 0.5]], m, 5, 0.5);
+    g.position.set(0, 2.42, mid + 0.1), g.rotation.x = 0.16;
+    for (const [z, r] of [[0.95, 1.115], [0.25, 1.175], [-0.75, 1.08], [-1.3, 0.86]]) {
+      const q = K4.rod(r + 0.02, 0.17, st, 0, 2.42 - Math.sin(0.16) * z, mid + 0.1 + Math.cos(0.16) * z, "z", 24);
+      q.rotation.x = Math.PI / 2 + 0.16;
+    }
+    K4.box(1.2, 1, 0.3, M2.frm, 0, 1.5, f - 0.25), K4.box(1.3, 1.5, 0.2, M2.frm, 0, 1.75, b + 0.75);
+    K4.rod(0.24, 0.6, M2.frm, 0, 3.2, b + 0.1, "y", 14, 0.5), K4.box(0.42, 0.08, 1.4, M2.alu, 0, 1.75, b - 0.15, -0.65);
+    for (const s of [-1, 1]) K4.rod(0.3, 0.9, M2.alu, s * 0.98, 1.3, f - 0.6, "z", 16), K4.box(0.55, 0.06, 2.9, M2.frm, s * 0.92, 1.18, -2.7);
+    lamps(b);
+  } else if (kind === "trash") {
+    const m = o.rusty ? col("#4f7a4a") : col("#2e7d32");
+    K4.loft([[f, 1.2, 1.15, 1.05, 3.1, 0.12], [f - 0.2, 1.22, 1.2, 1, 3.3, 0.16], [b + 1.5, 1.22, 1.2, 1, 3.3, 0.16]], m);
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) K4.box(0.07, 1.9, 0.1, m, s * 1.24, 2.1, f - 0.4 - i * (len - 2.2) / 5);
+    K4.loft([[b + 1.52, 1.24, 1.22, 0.85, 3.38, 0.12], [b + 0.7, 1.24, 1.22, 0.8, 3.1, 0.16], [b - 0.25, 1.2, 1.2, 0.8, 1.6, 0.1]], m);
+    K4.box(1.9, 1.05, 0.08, M2.dk, 0, 2.3, b + 0.17, 0.565), K4.box(2.3, 0.12, 0.35, M2.frm, 0, 0.72, b - 0.25);
+    lamps(b - 0.25, 1.05);
+  } else if (kind === "cube") {
+    K4.loft([[f + 0.75, 1.2, 1.1, 3, 3.5, 0.18], [f + 0.02, 1.22, 1.2, 2.96, 3.62, 0.06]], M2.wht), K4.loft([[f, 1.22, 1.22, 1.15, 3.62, 0.05], [b, 1.22, 1.22, 1.15, 3.62, 0.05]], M2.wht);
+    for (const s of [-1, 1]) K4.box(0.02, 0.35, len - 0.3, col("#e07b39"), s * 1.225, 1.6, mid), K4.box(0.02, 0.12, len - 0.3, col("#7a4a1e"), s * 1.226, 1.88, mid);
+    for (let i = 0; i < 7; i++) K4.box(2.2, 0.02, 0.03, M2.alu, 0, 1.4 + i * 0.3, b - 0.01);
+    K4.box(2.3, 0.1, 0.3, M2.frm, 0, 0.62, b + 0.05), lamps(b, 1.05);
+  }
+}
+/* ---------- trailers: the hitch is at 0, 0, 0 on the road and they run back from there ---------- */
+var RIGT = { box: 10.6, reefer: 10.6, tanker: 9.2, lumber: 10.4, cars: 9.8, curtain: 8.9, container: 9.2, digger: 10.2, logs: 9.4 };
+var RIGL = { box: 12.6, reefer: 12.6, tanker: 11.2, lumber: 12.4, cars: 12.4, curtain: 11.6, container: 11.4, digger: 12.2, logs: 11.2 };
+var RIGB = [["Gamazon", "#14151a", "#ff9a1f"], ["Mall Mart", "#1f5fa8", "#ffd23a"], ["ISEEA", "#1552a8", "#ffda1a"], ["Shiti Freight", "#a3180f", "#ffe14a"], ["Milla", "#f5f2ea", "#1f8a3c"], ["Sundollar", "#7a3b12", "#ffffff"], ["Bungle Express", "#f5f2ea", "#7a4fc9"], ["Cold Shoulder Meats", "#d9ecf5", "#c8261d"]];
+function rigBrand(i) {
+  const L = rigBrand.L || (rigBrand.L = []);
+  if (L[i]) return L[i];
+  const cv = document.createElement("canvas"), x = cv.getContext("2d"), [n, bg, fg] = RIGB[i];
+  cv.width = 1024, cv.height = 192;
+  x.fillStyle = bg;
+  x.fillRect(0, 0, 1024, 192);
+  x.fillStyle = fg;
+  x.fillRect(0, 164, 1024, 10);
+  x.font = "900 118px Satoshi, Arial, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(n, 512, 88, 940);
+  const t2 = new THREE8.CanvasTexture(cv);
+  t2.colorSpace = THREE8.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return L[i] = trackCarMat(new THREE8.MeshStandardMaterial({ map: t2, roughness: 0.55, metalness: 0.05 }));
+}
+function rigTrailerGeo(kind, v) {
+  const key2 = kind + v, C2 = rigTrailerGeo.C || (rigTrailerGeo.C = /* @__PURE__ */ new Map());
+  if (C2.has(key2)) return C2.get(key2);
+  const parts = [], T3 = THREE8, hold = [], K4 = rigKit((o) => hold.push(o), T3), M2 = rigMats(), ax = RIGT[kind], L = RIGL[kind], col = (c, r = 0.6) => mat(c, { roughness: r }), eu = kind === "curtain" || kind === "container", low = kind === "digger";
+  const wheel3 = (x, z, r = 0.52) => (K4.rod(r, 0.6, M2.tyre, x, r, z, "x", 18), K4.rod(r * 0.56, 0.62, M2.alu, x, r, z, "x", 14), K4.rod(r * 0.2, 0.66, M2.frm, x, r, z, "x", 8));
+  const lamps = (z, y = 0.98) => [-1, 1].forEach((s) => (K4.box(0.36, 0.14, 0.05, M2.red, s * 0.98, y, z - 0.02), K4.box(0.1, 0.14, 0.055, M2.wht, s * 0.7, y, z - 0.02)));
+  const legs = (z) => [-1, 1].forEach((s) => (K4.box(0.12, 0.8, 0.12, M2.frm, s * 0.8, 0.78, z), K4.box(0.3, 0.05, 0.3, M2.frm, s * 0.8, 0.38, z)));
+  /* axles, frame, bumper bar */
+  for (const z of eu ? [ax - 1.25, ax, ax + 1.25] : kind === "digger" ? [ax - 1.1, ax, ax + 1.1] : [ax - 0.65, ax + 0.65]) for (const s of [-1, 1]) wheel3(s * 0.94, -z, low ? 0.42 : 0.52);
+  if (!low) {
+    for (const s of [-1, 1]) K4.box(0.12, 0.24, L - 0.2, M2.frm, s * 0.45, 1.06, 0.5 - L / 2), K4.box(0.56, 0.45, 0.03, M2.blk, s * 0.94, 0.42, -ax - (eu ? 1.95 : 1.35));
+    K4.box(2.3, 0.1, 0.1, M2.wht, 0, 0.55, -L + 0.12), [-0.7, 0.7].forEach((x) => K4.box(0.08, 0.45, 0.08, M2.frm, x, 0.78, -L + 0.12));
+    legs(-2.6), lamps(-L);
+  }
+  /* red and white tape low down on both sides */
+  const tape = (y, x = 1.29) => {
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) K4.box(0.012, 0.055, 0.6, i % 2 ? M2.wht : M2.red, s * x, y, 0.2 - i * (L - 0.8) / 8.2);
+  };
+  if (kind === "box" || kind === "reefer") {
+    const wall = [M2.wht, M2.alu, col("#d9dce0"), col("#e8dfc8")][v % 4];
+    K4.loft([[0.72, 1.24, 1.22, 1.18, 4, 0.1], [0.55, 1.28, 1.27, 1.18, 4.04, 0.05], [-L, 1.28, 1.27, 1.18, 4.04, 0.04]], wall);
+    for (const s of [-1, 1]) K4.box(0.03, 0.14, L + 0.5, M2.alu, s * 1.285, 1.24, 0.3 - L / 2), K4.box(0.03, 0.09, L + 0.5, M2.alu, s * 1.275, 3.98, 0.3 - L / 2), K4.box(0.04, 0.55, 5.4, M2.frm, s * 1.2, 0.82, -5.9);
+    K4.box(2.42, 2.7, 0.04, wall, 0, 2.6, -L - 0.01), K4.box(0.03, 2.7, 0.05, M2.dk, 0, 2.6, -L - 0.02);
+    for (const x of [-0.75, -0.3, 0.3, 0.75]) K4.rod(0.025, 2.7, M2.alu, x, 2.6, -L - 0.05, "y", 6);
+    for (const x of [-1, 0, 1]) K4.box(0.14, 0.06, 0.04, M2.red, x, 3.94, -L - 0.03);
+    if (kind === "reefer") K4.loft([[1.12, 0.85, 0.8, 2.15, 3.75, 0.14], [0.7, 0.95, 0.92, 2.1, 3.85, 0.08]], M2.wht), K4.box(1.2, 0.7, 0.03, M2.dk, 0, 2.6, 1.12), K4.rod(0.3, 0.04, M2.frm, 0, 3.3, 1.13, "z", 18);
+    tape(1.24, 1.302);
+  } else if (kind === "curtain") {
+    const cl = col(["#1f5fa8", "#c8261d", "#2e7d32", "#e07b39"][v % 4], 0.8);
+    K4.loft([[0.72, 1.26, 1.26, 1.18, 3.95, 0.05], [-L, 1.26, 1.26, 1.18, 3.95, 0.05]], cl);
+    for (const s of [-1, 1]) for (let i = 0; i < 20; i++) K4.box(0.025, 2.6, 0.05, cl, s * 1.265, 2.6, 0.45 - i * (L + 0.1) / 19.4), K4.box(0.02, 0.18, 0.04, M2.dk, s * 1.272, 1.26, 0.45 - i * (L + 0.1) / 19.4);
+    for (const y of [1.2, 3.93]) for (const s of [-1, 1]) K4.box(0.05, 0.1, L + 0.72, M2.alu, s * 1.27, y, 0.36 - L / 2);
+    K4.box(2.45, 2.75, 0.04, M2.wht, 0, 2.57, -L - 0.01), [-0.6, 0.6].forEach((x) => K4.rod(0.025, 2.6, M2.alu, x, 2.57, -L - 0.04, "y", 6)), K4.box(0.03, 2.75, 0.05, M2.dk, 0, 2.57, -L - 0.02);
+  } else if (kind === "container") {
+    const cl = col(["#b5452f", "#2f6f8f", "#4c8b63", "#d1a33e"][v % 4], 0.7), z0 = 0.62, z1 = -L + 0.05, n = 26;
+    K4.box(2.36, 2.56, z0 - z1 - 0.1, cl, 0, 2.52, (z0 + z1) / 2);
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) K4.box(0.05, 2.36, (z0 - z1) / n * 0.5, cl, s * 1.19, 2.52, z0 - 0.25 - i * (z0 - z1 - 0.5) / (n - 1));
+    for (const y of [1.26, 3.78]) for (const s of [-1, 1]) K4.box(0.14, 0.14, z0 - z1, cl, s * 1.16, y, (z0 + z1) / 2);
+    for (const z of [z0, z1]) for (const s of [-1, 1]) K4.box(0.16, 2.6, 0.14, cl, s * 1.15, 2.52, z);
+    for (const x of [-0.8, -0.3, 0.3, 0.8]) K4.rod(0.03, 2.4, M2.alu, x, 2.5, z1 - 0.06, "y", 6);
+  } else if (kind === "tanker") {
+    const m = v % 2 ? M2.chr : M2.alu, e = (z, k) => [z, 1.22 * k, 1.22 * k, 2.2 - 1.02 * k, 2.2 + 1.02 * k, 1.02 * k];
+    K4.loft([e(0.75, 0.45), e(0.62, 0.8), e(0.3, 0.97), e(0, 1), e(-L + 0.7, 1), e(-L + 0.4, 0.95), e(-L + 0.1, 0.72), e(-L, 0.4)], m, 6, 0.7);
+    for (let i = 0; i < 5; i++) K4.loft([e(-0.6 - i * 2.35, 1.025), e(-0.7 - i * 2.35, 1.025)], M2.frm, 6);
+    K4.box(0.7, 0.05, L - 2, M2.frm, 0, 3.27, -L / 2 + 0.2);
+    for (let i = 0; i < 4; i++) K4.rod(0.26, 0.16, M2.alu, 0, 3.36, -1.4 - i * 2.6, "y", 16);
+    for (const s of [-1, 1]) K4.rod(0.025, 1.9, M2.alu, s * 0.2, 2.35, -L - 0.03, "y", 6), K4.rod(0.13, L - 4, M2.alu, s * 1.02, 1.18, -L / 2, "z", 10);
+    for (let i = 0; i < 6; i++) K4.box(0.4, 0.03, 0.03, M2.alu, 0, 1.5 + i * 0.32, -L - 0.03);
+    [-1, 1].forEach((s) => K4.box(0.02, 0.36, 0.36, col("#ff7a1a"), s * 1.235, 2.2, -5.4, Math.PI / 4)), tape(1.18, 1.17);
+  } else if (kind === "lumber" || kind === "logs") {
+    if (kind === "lumber") {
+      K4.box(2.55, 0.16, L + 0.6, col("#7a5a3a", 0.9), 0, 1.26, 0.3 - L / 2), [-1, 1].forEach((s) => K4.box(0.05, 0.18, L + 0.6, M2.alu, s * 1.28, 1.25, 0.3 - L / 2)), K4.box(2.4, 1.3, 0.08, M2.alu, 0, 1.95, 0.5);
+      const wd = ["#d9b98a", "#cfa873", "#e2c79c"];
+      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) for (let j = 0; j < 2; j++) {
+        const z = -1.9 - k * 3.85, y = 1.72 + j * 0.86;
+        K4.box(1.1, 0.74, 3.6, col(wd[(k + j + v) % 3], 0.9), s * 0.58, y, z);
+        for (let q = 0; q < 4; q++) K4.box(1.11, 0.012, 3.61, col("#9a7748", 1), s * 0.58, y - 0.28 + q * 0.18, z);
+        [-1.2, 1.2].forEach((d) => K4.box(1.13, 0.76, 0.05, M2.dk, s * 0.58, y, z + d));
+      }
+      for (let k = 0; k < 6; k++) K4.box(2.3, 0.02, 0.09, col("#ffb020"), 0, 2.97, -0.9 - k * 1.95), [-1, 1].forEach((s) => K4.box(0.02, 1.7, 0.09, col("#ffb020"), s * 1.15, 2.12, -0.9 - k * 1.95));
+    } else {
+      for (const z of [0.1, -2.4, -4.9, -7.6, -10.4]) K4.box(2.5, 0.2, 0.2, M2.rust, 0, 1.3, z), [-1, 1].forEach((s) => K4.box(0.12, 1.9, 0.12, M2.rust, s * 1.19, 2.3, z));
+      const bark = ["#5a4030", "#6b4c38", "#4c3728"];
+      let i = 0;
+      for (const [y, xs] of [[1.68, [-0.84, -0.28, 0.28, 0.84]], [2.16, [-0.56, 0, 0.56]], [2.62, [-0.8, -0.26, 0.28, 0.82]], [3.08, [-0.5, 0.05, 0.55]]]) for (const x of xs) {
+        const r = 0.255 + i * 7 % 5 * 0.012, l = L - 0.3 + i * 5 % 4 * 0.18, z = -L / 2 + 0.2 - i * 3 % 4 * 0.12;
+        K4.rod(r, l, col(bark[i % 3], 1), x, y, z, "z", 9), K4.rod(r * 0.93, l + 0.03, col("#d3b184", 0.9), x, y, z, "z", 9), i++;
+      }
+    }
+  } else if (kind === "cars") {
+    const fr2 = col(["#2a5fa8", "#c8261d", "#e8e6e1"][v % 3]);
+    for (const s of [-1, 1]) {
+      K4.box(0.12, 0.2, L + 0.4, fr2, s * 1.2, 1.12, 0.3 - L / 2), K4.box(0.1, 0.16, L + 0.8, fr2, s * 1.2, 2.85, 0.5 - L / 2);
+      for (const z of [0.4, -2.6, -5.6, -8.6, -L + 0.3]) K4.box(0.1, 1.75, 0.12, fr2, s * 1.2, 1.98, z);
+      for (const z of [-1.1, -4.1, -7.1, -10.2]) K4.box(0.05, 0.07, 3.35, fr2, s * 1.2, 1.98, z, (z === -4.1 || z === -10.2 ? 1 : -1) * 0.53);
+      K4.box(0.5, 0.06, L, M2.frm, s * 0.72, 1.2, 0.1 - L / 2), K4.box(0.5, 0.06, L + 0.7, M2.frm, s * 0.72, 2.92, 0.45 - L / 2);
+    }
+    const cc = ["#d64b42", "#3c83bd", "#e8e6e1", "#d1a33e", "#4c8b63", "#77717e", "#e07b39", "#2d3a4a"];
+    for (let i = 0; i < 6; i++) {
+      const z = -1.55 - i % 3 * 4.02, y = i < 3 ? 1.24 : 2.96, m = col(cc[(i * 3 + v) % 8], 0.3), n0 = hold.length, u = i % 2 ? 1 : 0;
+      K4.loft([[1.85, 0.7, 0.66, 0.24, 0.6, 0.12], [1.2, 0.82, 0.78, 0.2, 0.74, 0.12], [-1.3, 0.82, 0.78, 0.2, 0.78, 0.12], [-1.85, 0.72, 0.7, 0.26, 0.72, 0.12]], m, 2);
+      K4.loft([[0.85, 0.72, 0.7, 0.7, 0.74, 0.02], [0.25, 0.7, 0.56, 0.7, 1.16, 0.08], [-0.9, 0.7, 0.56, 0.7, 1.16, 0.08], [-1.45, 0.72, 0.68, 0.7, 0.76, 0.02]], col("#1a2630", 0.15), 2);
+      K4.box(1.14, 0.05, u ? 0.9 : 1.1, m, 0, 1.17, -0.32);
+      for (const a of [-1.15, 1.15]) for (const s of [-1, 1]) K4.rod(0.29, 0.2, M2.tyre, s * 0.74, 0.29, a, "x", 12), K4.rod(0.16, 0.22, M2.alu, s * 0.74, 0.29, a, "x", 10);
+      for (const s of [-1, 1]) K4.box(0.2, 0.08, 0.04, M2.wht, s * 0.5, 0.52, 1.84), K4.box(0.2, 0.08, 0.04, M2.red, s * 0.5, 0.6, -1.85);
+      for (const q of hold.slice(n0)) q.position.y += y, q.position.z += z;
+    }
+  } else if (kind === "digger") {
+    const ye = col("#e8a917", 0.5);
+    K4.loft([[0.8, 1.15, 1.15, 1.18, 1.45, 0.05], [-1.7, 1.2, 1.2, 1.18, 1.45, 0.05]], M2.frm), K4.box(2.4, 0.22, 1, M2.frm, 0, 0.98, -2.05, -0.75);
+    K4.box(2.6, 0.2, 6.4, M2.frm, 0, 0.62, -5.5), K4.box(2.6, 0.14, 4.1, M2.frm, 0, 0.98, -L + 2.1), K4.box(2.6, 0.2, 0.6, M2.frm, 0, 0.8, -8.5, 0.6), lamps(-L, 0.85);
+    for (const s of [-1, 1]) {
+      const g = K4.loft([[1.9, 0.27, 0.27, 0.22, 0.6, 0.18], [1.6, 0.28, 0.28, 0, 0.82, 0.12], [-1.6, 0.28, 0.28, 0, 0.82, 0.12], [-1.9, 0.27, 0.27, 0.22, 0.6, 0.18]], M2.blk);
+      g.position.set(s * 0.95, 0.72, -5.4);
+      for (let i = 0; i < 6; i++) K4.rod(0.16, 0.6, M2.frm, s * 0.95, 0.95, -4 - i * 0.56, "x", 10);
+    }
+    K4.rod(0.6, 0.3, M2.frm, 0, 1.65, -5.4, "y", 16), K4.loft([[-4.6, 1.15, 1.1, 1.8, 2.55, 0.1], [-6.9, 1.15, 1.05, 1.8, 2.75, 0.14], [-7.2, 1, 0.95, 1.85, 2.6, 0.14]], ye);
+    K4.loft([[-4.25, 0.42, 0.38, 1.82, 3.2, 0.08], [-5.5, 0.44, 0.42, 1.82, 3.35, 0.08]], col("#1a2630", 0.15)).position.x = 0.62, K4.box(0.88, 0.06, 1.3, ye, 0.62, 3.36, -4.9);
+    K4.box(0.36, 0.42, 2.9, ye, -0.3, 2.9, -3.55, -0.32), K4.box(0.3, 0.34, 2.5, ye, -0.3, 2.35, -2.1, 1.05), K4.box(0.95, 0.6, 0.65, M2.frm, -0.3, 1.65, -2.55, 0.4);
+    K4.rod(0.07, 1.9, M2.chr, -0.3, 2.4, -3.8, "z", 8), K4.box(2.2, 0.32, 0.03, col("#ffd23a"), 0, 0.98, -L - 0.03), K4.box(1.9, 0.1, 0.035, M2.dk, 0, 0.98, -L - 0.035);
+  }
+  for (const h of hold) h.updateMatrixWorld(true), parts.push({ g: h.geometry, M: h.matrixWorld.clone(), m: h.material });
+  const r = { geo: fuseKeep(fuseGeo(parts, "std")), L, ax };
+  for (const h of hold) h.geometry.dispose();
+  if (kind === "box" || kind === "reefer" || kind === "curtain") {
+    const w2 = 8.4, h = 1.58, x = kind === "curtain" ? 1.288 : 1.284, g = new T3.PlaneGeometry(w2, h), g2 = g.clone();
+    g.rotateY(Math.PI / 2), g.translate(x, 2.72, -L / 2 + 0.2), g2.rotateY(-Math.PI / 2), g2.translate(-x, 2.72, -L / 2 + 0.2);
+    r.sign = fuseKeep(fuseGeo([g, g2].map((q) => ({ g: q, M: new T3.Matrix4(), m: M2.wht })), "uv"));
+  }
+  C2.set(key2, r);
+  return r;
+}
+var rigHash = (s) => String(s || "").toLowerCase().split("").reduce((a, q) => a * 33 + q.charCodeAt(0) >>> 0, 5);
+/* hang the trailer on. Which one of its kind (and whose name is on the side) goes by the paint, so everyone in the room sees the same */
+function rigHitch(g, c, color2) {
+  const kind = c.rig.load, S2 = catShape(c);
+  if (!S2.hitch) return;
+  const h = rigHash(color2), T4 = rigTrailerGeo(kind, h % 4), piv = new THREE8.Group(), m = new THREE8.Mesh(T4.geo, fuseCarMat());
+  piv.name = "trailer";
+  piv.rotation.order = "YXZ";
+  piv.position.z = S2.hz;
+  m.castShadow = true;
+  piv.add(m);
+  if (T4.sign) piv.add(new THREE8.Mesh(T4.sign, rigBrand((h >>> 3) % RIGB.length)));
+  const bg = rigHitch.B || (rigHitch.B = fuseKeep(new THREE8.PlaneGeometry(1, 1))), sh = new THREE8.Mesh(bg, rigHitch.M || (rigHitch.M = new THREE8.MeshBasicMaterial({ color: 0, map: contactTex(), transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  sh.rotation.x = -Math.PI / 2;
+  sh.scale.set(3.3, T4.L + 1.6, 1);
+  sh.position.set(0, 0.04, -T4.L / 2 + 0.3);
+  sh.renderOrder = 1;
+  piv.add(sh);
+  g.add(piv);
+  g.userData.rig = { piv, hz: S2.hz, ax: T4.ax, L: T4.L, wy: null, s: 0, H: [] };
+}
+/* the trailer's wheels only roll forwards and back, so they get dragged towards wherever the hitch goes. Going backwards the driver
+   gets a little help, or it would fold up in a second */
+function rigStep(car, dt, vF) {
+  const R5 = car.mesh.userData.rig, x = car.x, z = car.z, y = car.y || 0, hx = x + Math.sin(car.yaw) * R5.hz, hz = z + Math.cos(car.yaw) * R5.hz, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  if (R5.wy == null || Math.hypot(hx - R5.hx, hz - R5.hzw) > 9) R5.wy = car.yaw, R5.s = 0, R5.H = [];
+  else R5.wy = Math.atan2(hx - R5.x, hz - R5.z);
+  let rel = wrap(R5.wy - car.yaw);
+  if (vF < -0.2) rel -= rel * Math.min(1, -vF * dt * 0.14);
+  rel = Math.max(-1.2, Math.min(1.2, rel));
+  R5.wy = car.yaw + rel;
+  R5.moved = R5.hx == null ? 0 : (hx - R5.hx) * Math.sin(car.yaw) + (hz - R5.hzw) * Math.cos(car.yaw);
+  R5.hx = hx, R5.hzw = hz;
+  R5.x = hx - Math.sin(R5.wy) * R5.ax, R5.z = hz - Math.cos(R5.wy) * R5.ax;
+  /* how high the road was back where the trailer's wheels are now (this way it works on bridges and ramps too) */
+  if (Math.abs(R5.moved) < 9) R5.s += R5.moved;
+  const H4 = R5.H;
+  while (H4.length && H4[H4.length - 1][0] > R5.s + 0.05) H4.pop();
+  if (!H4.length || R5.s - H4[H4.length - 1][0] > 0.8) H4.push([R5.s, y]);
+  if (H4.length > 30) H4.shift();
+  const at = R5.s + R5.hz - R5.ax, tp = Math.tan(Math.max(-0.4, Math.min(0.4, car.pitch || 0)));
+  let ya = H4[0][0] > at ? H4[0][1] : y;
+  for (let i = H4.length - 1; i > 0; i--) if (H4[i - 1][0] <= at) {
+    if (H4[i][0] >= at) ya = H4[i - 1][1] + (H4[i][1] - H4[i - 1][1]) * (at - H4[i - 1][0]) / Math.max(0.01, H4[i][0] - H4[i - 1][0]);
+    break;
+  }
+  /* before there's any road behind it, it lies the same way as the cab */
+  const yh = y - tp * R5.hz, want = H4[0][0] > at ? 0 : Math.atan2(ya - yh, R5.ax) - (car.pitch || 0) * Math.cos(rel);
+  R5.pt = (R5.pt || 0) + (Math.max(-0.22, Math.min(0.22, want)) - (R5.pt || 0)) * Math.min(1, dt * 14);
+  R5.piv.rotation.set(R5.pt, rel, 0);
+}
+/* the space a truck takes up, as one or two boxes: [x, z, heading, half width, half length] */
+function rigBoxes(car) {
+  const c = car && car.mesh && rigSpec(car.mesh.userData.model);
+  if (!c) return null;
+  const S2 = catShape(c), m = (S2.zf + S2.zr) / 2, sn = Math.sin(car.yaw), cs = Math.cos(car.yaw), B2 = [[car.x + sn * m, car.z + cs * m, car.yaw, 1.24, S2.len / 2]], R5 = car.mesh.userData.rig;
+  if (R5) {
+    const wy = R5.wy == null ? car.yaw : R5.wy, l = (R5.L + 0.7) / 2, o = R5.hz, k = 0.7 - l;
+    B2.push([car.x + sn * o + Math.sin(wy) * k, car.z + cs * o + Math.cos(wy) * k, wy, 1.29, l]);
+  }
+  return B2;
+}
+/* is a round thing (x, z, r) touching one of those boxes? gives the way out: [nx, nz, how far in] */
+function rigTouch(B2, x, z, r) {
+  let best = null;
+  for (const [bx, bz, yw, hw, hl] of B2) {
+    const c = Math.cos(yw), s = Math.sin(yw), dx = x - bx, dz = z - bz, lx = dx * c - dz * s, lz = dx * s + dz * c, ax = Math.abs(lx) - hw, az = Math.abs(lz) - hl;
+    if (ax >= r || az >= r) continue;
+    let nx, nz, d;
+    if (ax > 0 && az > 0) {
+      const h = Math.hypot(ax, az);
+      if (h >= r) continue;
+      nx = ax / h * Math.sign(lx), nz = az / h * Math.sign(lz), d = r - h;
+    } else if (ax > az) nx = Math.sign(lx) || 1, nz = 0, d = r - ax;
+    else nx = 0, nz = Math.sign(lz) || 1, d = r - az;
+    if (!best || d > best[2]) best = [nx * c + nz * s, -nx * s + nz * c, d];
+  }
+  return best;
+}
+/* two vehicles, at least one of them a truck: which way the player gets shoved */
+function rigClash(me, car) {
+  const B2 = rigBoxes(car), mb = rigBoxes(me);
+  if (!B2 && !mb) return null;
+  const fw = (c, d) => [c.x + Math.sin(c.yaw) * d, c.z + Math.cos(c.yaw) * d];
+  let best = null;
+  if (B2) {
+    const S2 = mb && catShape(rigSpec(me.mesh.userData.model));
+    for (const d of S2 ? [S2.zf - 1.2, S2.zf / 2 - 0.6, 0, S2.zr / 2, S2.zr + 1.2] : [1.25, -1.25]) {
+      const [x, z] = fw(me, d), h = rigTouch(B2, x, z, mb ? 1.22 : 1.02);
+      if (h && (!best || h[2] > best[2])) best = h;
+    }
+  } else for (const d of [1.25, -1.25]) {
+    const [x, z] = fw(car, d), h = rigTouch([mb[0]], x, z, 1.02);
+    if (h && (!best || h[2] > best[2])) best = [-h[0], -h[1], h[2]];
+  }
+  return best;
+}
+/* where the back of it is, measured from the middle of the cab: what's behind has to keep clear of that */
+var rigTail = (car) => {
+  const c = car && car.mesh && rigSpec(car.mesh.userData.model);
+  if (!c) return 0;
+  const R5 = car.mesh.userData.rig;
+  return (R5 ? R5.L - R5.hz : -catShape(c).zr) - 2.2;
+};
+/* ---------- which truck, if any, comes down this road next ---------- */
+function rigPick(type, cc, have, max) {
+  if (have >= max) return null;
+  const big = /^(motorway|trunk)/.test(type), main = /^primary/.test(type), mid = /^(secondary|tertiary)/.test(type), k = big ? 0.42 : main ? 0.3 : mid ? 0.17 : /^(residential|unclassified)$/.test(type) ? 0.07 : 0;
+  if (Math.random() > (have ? k : k * 1.7)) return null;
+  const long = Math.random() < (big ? 0.88 : main ? 0.66 : mid ? 0.4 : 0), na = !cc || /^(us|ca|mx|au|nz)$/.test(cc), L = catList().filter((c) => c.rig && !!RIGT[c.rig.load] === long);
+  const w2 = (c) => (c.rig.cab === "flat" ? na ? 0.35 : 4 : c.rig.cab === "long" ? na ? 1 : 0.12 : 1) * ({ box: 1.5, logs: 0.6, digger: 0.45, cars: 0.8 }[c.rig.load] || 1);
+  let r = Math.random() * L.reduce((a, c) => a + w2(c), 0);
+  for (const c of L) if ((r -= w2(c)) <= 0) return c.id;
+  return null;
+}
+/* the picture on the dealers' pages */
+function rigArt(x, X, Y2, W3, H3, c, col3) {
+  const S2 = catShape(c), t2 = S2.hitch, back = t2 ? S2.hz - RIGL[c.rig.load] : S2.zr - 0.3, L = S2.zf - back + 0.4, s = Math.min(W3 / L, H3 / 4.2), mid = (S2.zf + back) / 2, px = (z) => X + W3 / 2 + (z - mid) * s, py = (y) => Y2 + H3 - y * s;
+  const rc = (z, y, l, h, f) => {
+    x.fillStyle = f;
+    x.fillRect(px(z), py(y + h), l * s, h * s);
+  }, path = (P, f) => {
+    x.beginPath();
+    P.forEach(([z, y], i) => i ? x.lineTo(px(z), py(y)) : x.moveTo(px(z), py(y)));
+    x.closePath();
+    x.fillStyle = f;
+    x.fill();
+  }, ci = (z, y, r, f) => {
+    x.beginPath();
+    x.arc(px(z), py(y), r * s, 0, 7);
+    x.fillStyle = f;
+    x.fill();
+  }, wh = (z, r = 0.52) => (ci(z, r, r, "#15171c"), ci(z, r, r * 0.58, "#c3c8d0"), ci(z, r, r * 0.2, "#4a4f57"));
+  const { zf, zr, belt, roof, hood, fa } = S2, cab = c.rig.cab, over = cab === "flat" || cab === "face", sl = cab === "long", cb = sl ? 0.25 : cab === "face" ? 2.35 : 0.95, cf = over ? zf - 0.06 : sl ? 1.72 : 2.42, k = c.rig.load, steel = "#c3c8d0", dk = "#23262c";
+  x.save();
+  rc(zr, 0.76, zf - zr - 0.6, 0.26, dk);
+  if (sl) {
+    const st = roof + (S2.has("fairing") ? 0.55 : 0.2);
+    path([[cb + 0.05, 1], [cb + 0.05, roof], [cb - 0.4, st], [-1.1, st], [-1.1, 1]], col3), rc(-0.63, 2.15, 0.36, 0.4, "#22303c"), rc(-1.28, 0.42, 1.25, 0.62, steel);
+    if (S2.has("fairing")) path([[1, roof], [cb - 0.3, st], [cb - 0.3, roof]], col3);
+  } else if (S2.has("fairing")) path([[cf - 0.35, roof], [cb + 0.2, roof + 0.8], [cb + 0.1, roof]], col3);
+  path([[cf, belt], [cf - (over ? 0.2 : 0.42), roof], [cb, roof], [cb, belt]], col3), path([[cf - 0.13, belt + 0.03], [cf - (over ? 0.28 : 0.5), roof - 0.13], [cb + 0.16, roof - 0.13], [cb + 0.16, belt + 0.03]], "#22303c");
+  rc(cb, over ? 0.72 : 1, cf - cb, belt - (over ? 0.7 : 0.98), col3);
+  if (!over) path([[cf, 1], [cf, hood], [zf - 0.9, hood - 0.06], [zf - 0.1, hood - 0.25], [zf, 1]], col3);
+  rc(zf - 0.2, 0.46, 0.34, 0.38, steel), rc(zf - 0.12, 0.98, 0.14, 0.18, "#ffefb8"), rc(cb + 0.1, over ? 0.9 : 1.05, 0.03, 0.9, "rgba(0,0,0,.4)");
+  if (S2.has("stacks")) rc(-1.36, 1, 0.18, 2.6, steel);
+  const O = t2 ? S2.hz : cb - 0.12, l = t2 ? RIGL[k] : O - zr, z0 = O - l;
+  if (k === "box" || k === "reefer" || k === "curtain") {
+    rc(z0, 1.18, l + 0.7, 2.85, k === "curtain" ? "#1f5fa8" : "#eceae4"), rc(z0 + 1.6, 1.95, l - 2.6, 1.5, "#a3180f"), x.font = `900 ${1 * s}px sans-serif`, x.textAlign = "center", x.fillStyle = "#ffe14a", x.fillText("SHITI FREIGHT", px(z0 + l / 2 + 0.3), py(2.35), (l - 3.2) * s);
+    if (k === "reefer") rc(O + 0.7, 2.1, 0.4, 1.7, "#d9dce0");
+  } else if (k === "tanker") x.beginPath(), x.ellipse(px(O - l / 2 + 0.35), py(2.2), (l / 2 + 0.35) * s, 1.02 * s, 0, 0, 7), x.fillStyle = steel, x.fill(), rc(z0 + 1, 2.7, l - 1.4, 0.14, "#eef1f5"), rc(z0 + 1, 3.2, l - 2, 0.06, dk);
+  else if (k === "lumber") rc(z0, 1.18, l + 0.6, 0.16, "#7a5a3a"), [0, 1, 2].forEach((i) => (rc(z0 + 0.5 + i * 3.95, 1.36, 3.6, 0.76, "#cfa873"), rc(z0 + 0.5 + i * 3.95, 2.2, 3.6, 0.74, "#d9b98a"), rc(z0 + 2.2 + i * 3.95, 1.36, 0.1, 1.6, "#ffb020")));
+  else if (k === "logs") for (let i = 0; i < 4; i++) rc(z0 + 0.2 + i % 2 * 0.2, 1.42 + i * 0.46, l - 0.2, 0.44, ["#5a4030", "#6b4c38"][i % 2]), ci(z0 + 0.2 + i % 2 * 0.2, 1.64 + i * 0.46, 0.2, "#d3b184");
+  else if (k === "container") {
+    rc(z0, 1.2, l + 0.62, 2.6, "#b5452f");
+    for (let i = 0; i < 22; i++) rc(z0 + 0.25 + i * l / 21, 1.35, 0.16, 2.3, "rgba(0,0,0,.18)");
+  } else if (k === "cars") {
+    for (const y of [1.08, 2.84]) rc(z0, y, l + 0.6, 0.12, "#2a5fa8");
+    for (let i = 0; i < 5; i++) rc(z0 + 0.1 + i * l / 4.1, 1.1, 0.1, 1.8, "#2a5fa8");
+    for (let i = 0; i < 6; i++) {
+      const z = O - 1.6 - i % 3 * 4, y = i < 3 ? 1.2 : 2.96, f = ["#d64b42", "#d1a33e", "#4c8b63", "#e07b39", "#e8e6e1", "#77717e"][i];
+      path([[z + 1.85, y + 0.25], [z + 1.8, y + 0.6], [z + 0.9, y + 0.74], [z + 0.25, y + 1.16], [z - 0.9, y + 1.16], [z - 1.4, y + 0.76], [z - 1.85, y + 0.7], [z - 1.85, y + 0.25]], f), ci(z + 1.15, y + 0.28, 0.28, "#15171c"), ci(z - 1.15, y + 0.28, 0.28, "#15171c");
+    }
+  } else if (k === "digger") rc(O - 1.8, 1.18, 2.6, 0.27, dk), rc(z0, 0.6, l - 1.8, 0.3, dk), rc(O - 7.3, 0.9, 3.8, 0.8, "#15171c"), rc(O - 7.2, 1.8, 2.6, 0.9, "#e8a917"), rc(O - 5.5, 1.85, 1.2, 1.5, "#22303c"), path([[O - 5, 2.3], [O - 2.6, 3.6], [O - 2.3, 3.4], [O - 4.6, 2]], "#e8a917"), path([[O - 2.7, 3.5], [O - 2.3, 3.5], [O - 2.1, 1.7], [O - 2.6, 1.6]], "#e8a917");
+  else if (k === "dump") path([[O, 1.1], [O + 1, 2.6], [O + 1, 2.5], [z0, 2.4], [z0 - 0.1, 1.1]], "#d8a21e"), rc(z0, 1.1, l, 1.3, "#d8a21e"), [0, 1, 2, 3, 4].forEach((i) => rc(z0 + 0.3 + i * l / 5, 1.1, 0.12, 1.3, "rgba(0,0,0,.18)"));
+  else if (k === "mixer") path([[O - 0.1, 2], [O - 0.3, 2.9], [O - 1.7, 3.6], [z0 + 1, 3.5], [z0 + 0.3, 3], [z0 + 0.5, 2.3], [z0 + 1.6, 1.5], [O - 1, 1.3]], "#eceae4"), path([[O - 1.4, 3.5], [O - 1.9, 3.6], [O - 1.6, 1.4], [O - 1.1, 1.35]], "#c8261d"), path([[z0 + 1.9, 3.6], [z0 + 1.4, 3.55], [z0 + 1.7, 1.5], [z0 + 2.2, 1.4]], "#c8261d");
+  else if (k === "trash") rc(z0 + 1.4, 1, l - 1.4, 2.3, "#4f7a4a"), path([[z0 + 1.5, 0.8], [z0 + 1.5, 3.38], [z0 + 0.6, 3.1], [z0 - 0.3, 1.5], [z0 - 0.3, 0.8]], "#466d42");
+  else if (k === "cube") rc(z0, 1.15, l, 2.45, "#eceae4"), rc(O, 2.96, 0.75, 0.6, "#eceae4"), rc(z0, 1.4, l, 0.35, "#e07b39");
+  if (t2) for (const d of /curtain|container/.test(k) ? [-1.25, 0, 1.25] : k === "digger" ? [-1.1, 0, 1.1] : [-0.65, 0.65]) wh(O - RIGT[k] + d, k === "digger" ? 0.42 : 0.52);
+  if (t2) rc(z0 - 0.02, 0.9, 0.08, 0.16, "#ff2a3a");
+  for (const z of [fa, ...S2.has("single") ? [-2.7] : S2.ra]) wh(z);
+  x.restore();
 }
 function contactTex() {
   if (CONTACT) return CONTACT;
@@ -3417,6 +3960,11 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   const F3 = g.userData.fuse;
   if (F3) F3.cal = wheels.cal, F3.blob = blob3;
   g.userData = { body, wheels, paint: paint2, model: model2, lean: isBike(model2) ? 0.42 : 0, fuse: F3 || null };
+  if (ct && ct.rig) try {
+    rigHitch(g, ct, color2);
+  } catch (e) {
+    console.warn("[overpass] trailer", e);
+  }
   if (hover) {
     try {
       dressHover(g, body, wheels);
@@ -3430,6 +3978,15 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
 }
 function setPaint(mesh, color2) {
   mesh.userData.baseColor = color2;
+  if (mesh.userData.rig) try {
+    const o = mesh.userData.rig;
+    mesh.remove(o.piv);
+    rigHitch(mesh, rigSpec(mesh.userData.model), color2);
+    const { wy, x, z, hx, hzw, s, H, pt } = o;
+    Object.assign(mesh.userData.rig, { wy, x, z, hx, hzw, s, H, pt });
+  } catch (e) {
+    console.warn("[overpass] trailer", e);
+  }
   if (mesh.userData.paint.map) return;
   mesh.userData.paint.color.set(color2);
 }
@@ -4291,7 +4848,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           H3.jet.material.color.set(this.boosting ? "#9a7bff" : "#38d6ff");
         } else if (m.userData.ped) {
         } else if (this.sim === "real" && !isBike(this.model) && dt > 0) {
-          const S2 = this.susp || (this.susp = { r: 0, rv: 0, p: 0, pv: 0 }), tall = /pickup|van|monster|trail/.test(this.model) ? 1.5 : 1;
+          const S2 = this.susp || (this.susp = { r: 0, rv: 0, p: 0, pv: 0 }), tall = /pickup|van|monster|trail|truck/.test(this.model) ? 1.5 : 1;
           const tr = Math.max(-0.16, Math.min(0.16, (this.ayLast || 0) * 85e-4 * tall)), tp = Math.max(-0.07, Math.min(0.07, -(this.axLast || 0) * 45e-4 * tall));
           const sub = Math.max(1, Math.ceil(dt / 8e-3)), hh = dt / sub;
           for (let i = 0; i < sub; i++) {
@@ -4306,6 +4863,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           body.rotation.z += (-vR * 0.02 - this.steer * Math.min(1, Math.abs(vF) / 30) * 0.05 - body.rotation.z) * Math.min(1, dt * 6);
           body.rotation.x += (-this.prevAccel * 25e-4 - body.rotation.x) * Math.min(1, dt * 5);
         }
+        if (m.userData.rig) rigStep(this, dt, vF);
         this.wheelSpin += vF * dt / 0.42;
         const D = DRIVE[this.model] || "rwd", burn = this.burnout;
         wheels.forEach((w2) => {
@@ -83639,7 +84197,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24b";
+var GAME_VER = "2026.12.24c";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -84987,12 +85545,12 @@ function footCentre() {
   return c;
 }
 function trafficPlayers() {
-  const a = [{ x: player.x, z: player.z, yaw: player.yaw, vx: player.vx || 0, vz: player.vz || 0, y: player.y || 0 }];
+  const a = [{ x: player.x, z: player.z, yaw: player.yaw, vx: player.vx || 0, vz: player.vz || 0, y: player.y || 0, tail: rigTail(player) }];
   const fc = footCentre();
   if (fc) a.push({ ...fc });
   for (const [id, r] of W2.remotes) {
     if (net.players.get(id)?.rd) continue;
-    a.push({ x: r.x, z: r.z, yaw: r.yaw || 0, vx: 0, vz: 0, y: r.car.y || 0 });
+    a.push({ x: r.x, z: r.z, yaw: r.yaw || 0, vx: 0, vz: 0, y: r.car.y || 0, tail: rigTail(r.car) });
   }
   return a;
 }
@@ -85029,11 +85587,13 @@ function lampFieldStep() {
     const L = car.lamps && car.lamps.visible && car.lamps.L;
     if (!L || nh >= 96) return;
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw), tp = Math.sin(car.pitch || 0), y = car.y || 0;
+    const rg = car.mesh.userData.rig, wy = rg && rg.wy != null ? rg.wy : car.yaw;
     for (const x of L.xs) {
       const zf = L.zf + 0.1, zr = L.zr - 0.1;
       if (nh >= 96) return;
       F3.h.setMatrixAt(nh++, F3.m.compose(F3.p.set(car.x + x * c + zf * s, y + L.y - zf * tp, car.z - x * s + zf * c), F3.q, F3.s.setScalar(1.4)));
-      F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c), F3.q, F3.s.setScalar(0.9)));
+      if (rg) F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + rg.hz * s + x * Math.cos(wy) - (rg.L + 0.1) * Math.sin(wy), y + 1 - rg.hz * tp + rg.L * Math.sin((rg.pt || 0) + (car.pitch || 0)), car.z + rg.hz * c - x * Math.sin(wy) - (rg.L + 0.1) * Math.cos(wy)), F3.q, F3.s.setScalar(0.9)));
+      else F3.t.setMatrixAt(nt++, F3.m.compose(F3.p.set(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c), F3.q, F3.s.setScalar(0.9)));
     }
   };
   for (const a of W2.traffic) one(a.car);
@@ -86227,8 +86787,10 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     if (!s.bridge && world.water.inside(mx, mz)) continue;
     cand.push(s);
   }
+  /* big trucks: never more than a few at once, and if there hasn't been one for a bit, look for a main road to put one on */
+  const rigN = W2.traffic.reduce((n2, t2) => n2 + (t2.rig ? 1 : 0), 0), rigMax = vr.presenting ? 2 : S.quality === "high" ? 4 : 3, mains = !rigN && cand.length ? cand.filter((s) => /^(motorway|trunk|primary|secondary)$/.test(s.type || "")) : [];
   for (let tries = 0; tries < 14 && cand.length; tries++) {
-    const seg = cand[Math.floor(Math.random() * cand.length)], len = Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0);
+    const seg = mains.length && tries < 7 ? mains[Math.floor(Math.random() * mains.length)] : cand[Math.floor(Math.random() * cand.length)], len = Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0);
     let d0 = len * (0.1 + Math.random() * 0.8);
     let dir = Math.random() < 0.5 ? 1 : -1;
     const k = dir > 0 ? d0 / len : 1 - d0 / len, x = seg.x0 + (seg.x1 - seg.x0) * k, z = seg.z0 + (seg.z1 - seg.z0) * k;
@@ -86264,7 +86826,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       W2.traffic.push(a);
       return;
     }
-    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), model2 = drug ? "van" : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
+    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), isBus = world.busWays && world.busWays.has(seg.wid) && Math.random() < 0.5, rig = drug || isBus || W2.traffic.some((t2) => Math.hypot(t2.car.x - x, t2.car.z - z) < 40) ? null : rigPick(seg.type || "", W2.cc, rigN, rigMax), model2 = drug ? "van" : rig || TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
     const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = drug ? rawCar(col3, model2) : new Car(col3, model2);
     const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4), W2.npcId + 1) : null;
@@ -86272,12 +86834,12 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     car.drvDue = true;
     car.lamps = trafficLamps(car);
     let big = null, ref = "";
-    if (!drug) {
-      const nb = W2.traffic.filter((t2) => t2.big === "bus").length, ns = W2.traffic.filter((t2) => t2.big === "semi").length, rr3 = Math.random();
-      if (world.busWays && world.busWays.has(seg.wid) && nb < 3 && rr3 < 0.5) {
+    if (!drug && !rig) {
+      const nb = W2.traffic.filter((t2) => t2.big === "bus").length;
+      if (isBus && nb < 3) {
         big = "bus";
         ref = world.busWays.get(seg.wid);
-      } else if (/^(motorway|trunk|primary|secondary)$/.test(seg.type || "") && ns < 3 && rr3 < 0.2) big = "semi";
+      }
     }
     if (big) try {
       dressBig(car.mesh, big, ref, W2.npcId + 1);
@@ -86290,6 +86852,14 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       a.drug = cargo;
       cargo.a = a;
       a.hp = VAN_HP;
+    }
+    if (rig) {
+      /* half: how far it sticks out in front of where a car would, tail: how far behind */
+      a.rig = rig;
+      a.half = catShape(rigSpec(rig)).zf - 2.2;
+      a.tail = rigTail(car);
+      a.cruise *= 0.88;
+      a.mi = 110 + rigIds().indexOf(rig);
     }
     if (a.big) {
       a.cruise *= a.big === "bus" ? 0.8 : 0.9;
@@ -86323,7 +86893,7 @@ function trafficNext(a) {
     if (l < 0.5) continue;
     const dot = (dx * a.dx + dz * a.dz) / l;
     if (dot < -0.3) continue;
-    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.big === "semi" && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 4 : 1) });
+    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
   }
   if (!opts.length) return null;
   let tot = 0;
@@ -86435,13 +87005,13 @@ function guestNpcStep(dt) {
       let m = mcars.get(id);
       if (!m) {
         const rk = mi === 200 ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
-        const model2 = mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : fl & 1 ? rawCar("#f4f4f2", model2) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
+        const model2 = mi >= 110 && mi < 200 ? rigIds()[mi - 110] || "van" : mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : fl & 1 ? rawCar("#f4f4f2", model2) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
         if (!rk) {
           trafficFadePrep(car);
           car.drvDue = true;
           car.lamps = trafficLamps(car);
         }
-        if (mi >= 100 && mi < 200) try {
+        if (mi >= 100 && mi < 110) try {
           dressBig(car.mesh, mi === 100 ? "bus" : "semi", "", 7);
         } catch {
         }
@@ -86530,10 +87100,11 @@ function guestNpcStep(dt) {
       for (const q of m.hazMats) q.emissiveIntensity = on ? 2.8 : 0.15;
     }
     const x = car.x, z = car.z, y = car.y || 0, px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
-    if (!foot && !ride?.riding && pd < 3.2 && pd > 0.01 && (player.y || 0) - y < 1.55 && (player.y || 0) - y > -2.5) {
-      const nx = px / pd, nz = pz / pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
-      player.x += nx * (3.2 - pd);
-      player.z += nz * (3.2 - pd);
+    const rc9 = !foot && pd < 26 ? rigClash(player, car) : null, rk9 = rc9 || !!(rigSpec(car.mesh.userData.model) || rigSpec(player.model));
+    if (!foot && !ride?.riding && (rk9 ? rc9 : pd < 3.2 && pd > 0.01) && (player.y || 0) - y < (rk9 ? 3.6 : 1.55) && (player.y || 0) - y > (rk9 ? -3.6 : -2.5)) {
+      const nx = rc9 ? rc9[0] : px / pd, nz = rc9 ? rc9[1] : pz / pd, dp9 = rc9 ? rc9[2] : 3.2 - pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
+      player.x += nx * dp9;
+      player.z += nz * dp9;
       const hit = player.bump(nx, nz, 0.3);
       if (hit > 3) {
         Audio2.thud(hit / 8);
@@ -86550,7 +87121,7 @@ function guestNpcStep(dt) {
       }
       player.sync(0);
     }
-    if (foot) footCarHit(x, z, y, car.yaw, m.sp, 1.15, 2.45, () => {
+    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of rigBoxes(car) || [[x, z, car.yaw, 1.15, 2.45]]) footCarHit(bx9, bz9, y, yw9, m.sp, hw9, hl9, () => {
     });
   }
 }
@@ -86655,13 +87226,17 @@ function updateTraffic(dt) {
       }
     };
     const meParked = !!foot || (W2.stillT || 0) > 5;
-    pl.forEach((p, k2) => look(p.x, p.z, p.y, 2.4, k2 === 0 && meParked));
+    pl.forEach((p, k2) => {
+      look(p.x, p.z, p.y, 2.4, k2 === 0 && meParked);
+      /* a player's truck: mind its back end too */
+      if (p.tail > 0) look(p.x - Math.sin(p.yaw) * p.tail, p.z - Math.cos(p.yaw) * p.tail, p.y, 2.4, k2 === 0 && meParked);
+    });
     for (const xc of world.crossings) if (xc.on && Math.abs(xc.x - car.x) < 60 && Math.abs(xc.z - car.z) < 60) look(xc.x, xc.z, xc.y, 7);
     if (foot) look(foot.x, foot.z, foot.y, a.pass ? 1.45 : 3.4);
     if (ownCar) look(ownCar.x, ownCar.z, ownCar.y, 2.4, true);
     for (const d of dumped) look(d.x, d.z, d.y, 2.4, true);
     for (const [, r] of W2.remotes) if (r.walker) look(r.walker.x, r.walker.z, r.walker.y, 3.4);
-    for (const b of W2.traffic) if (b !== a && b.dx * a.dx + b.dz * a.dz > 0.3) look(b.car.x - b.dx * (b.half || 0), b.car.z - b.dz * (b.half || 0), b.car.y, b.pull ? 1.3 : 2.4, (b.pull || b.hold || b.disabled || a.scared > 0 && b.speed < 0.5) && b.speed < 0.5);
+    for (const b of W2.traffic) if (b !== a && b.dx * a.dx + b.dz * a.dz > 0.3) look(b.car.x - b.dx * (b.tail ?? b.half ?? 0), b.car.z - b.dz * (b.tail ?? b.half ?? 0), b.car.y, b.pull ? 1.3 : 2.4, (b.pull || b.hold || b.disabled || a.scared > 0 && b.speed < 0.5) && b.speed < 0.5);
     if (a.bus != null && world.busStops && !(a.scared > 0)) {
       if ((a.bsWait || 0) > 0) {
         a.bsWait -= dt;
@@ -86777,7 +87352,7 @@ function updateTraffic(dt) {
         a.speed *= 0.65 + 0.35 * Math.max(0, nx.dot);
         const rest = planned ? a.route : null;
         setTrafficSeg(a, nx.o, nx.nd);
-        a.cruise = trafficCruise(nx.o);
+        a.cruise = trafficCruise(nx.o) * (a.rig ? 0.88 : 1);
         a.d = over;
         if (rest) {
           a.route = rest;
@@ -86851,10 +87426,11 @@ function updateTraffic(dt) {
       continue;
     }
     const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
-    if (!ride?.riding && pd < 3.2 && pd > 0.01 && (player.y || 0) - y < 1.55 && (player.y || 0) - y > -2.5) {
-      const nx = px / pd, nz = pz / pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
-      player.x += nx * (3.2 - pd);
-      player.z += nz * (3.2 - pd);
+    const rc9 = pd < 26 ? rigClash(player, car) : null, rk9 = !!(a.rig || rigSpec(player.model));
+    if (!ride?.riding && (rk9 ? rc9 : pd < 3.2 && pd > 0.01) && (player.y || 0) - y < (rk9 ? 3.6 : 1.55) && (player.y || 0) - y > (rk9 ? -3.6 : -2.5)) {
+      const nx = rc9 ? rc9[0] : px / pd, nz = rc9 ? rc9[1] : pz / pd, dp9 = rc9 ? rc9[2] : 3.2 - pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
+      player.x += nx * dp9;
+      player.z += nz * dp9;
       const hit = player.bump(nx, nz, 0.3);
       if (hit > 3) {
         Audio2.thud(hit / 8);
@@ -86869,7 +87445,7 @@ function updateTraffic(dt) {
       a.speed *= 0.6;
       player.sync(0);
     }
-    if (foot) footCarHit(x, z, y, car.yaw, a.speed, 1.15, 2.45, () => {
+    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of a.rig && rigBoxes(car) || [[x, z, car.yaw, 1.15, 2.45]]) footCarHit(bx9, bz9, y, yw9, a.speed, hw9, hl9, () => {
       a.speed *= 0.3;
       a.shaken = 2;
     });
@@ -98067,7 +98643,7 @@ function nearNpcCar(r) {
   let best = null, bd = r;
   for (const a of W2.traffic) {
     if (a.alpha < 0.9) continue;
-    const d = Math.hypot(a.car.x - foot.x, a.car.z - foot.z);
+    const ey9 = a.rig ? cockpitFor(a.rig).eye[2] : 0, d = a.rig ? Math.hypot(a.car.x + Math.sin(a.car.yaw) * ey9 - foot.x, a.car.z + Math.cos(a.car.yaw) * ey9 - foot.z) - 0.4 : Math.hypot(a.car.x - foot.x, a.car.z - foot.z);
     if (d < bd) {
       bd = d;
       best = a;
@@ -98129,7 +98705,7 @@ function stealCar(a) {
     }, 2700);
   }
   police.crime("steal");
-  hudMsg(`${isPed(car.model) ? car.model === "scoot" ? "E-SCOOTER" : "BICYCLE" : "CAR"} STOLEN! ★ THE POLICE ARE ON TO YOU`, 2600);
+  hudMsg(`${isPed(car.model) ? car.model === "scoot" ? "E-SCOOTER" : "BICYCLE" : rigSpec(car.model) ? "BIG RIG" : "CAR"} STOLEN! ★ THE POLICE ARE ON TO YOU`, 2600);
   try {
     Audio2.thud(0.3);
   } catch {
@@ -101250,6 +101826,12 @@ function carBlock(x, z, r = 0.35) {
   let out = null;
   const test = (car, yaw, cx, cz, model2) => {
     const dx = x - cx, dz = z - cz;
+    if (rigSpec(model2)) {
+      if (Math.abs(dx) > 24 || Math.abs(dz) > 24) return;
+      const h = rigTouch(rigBoxes(car) || [], x, z, r);
+      if (h) x += h[0] * h[2], z += h[1] * h[2], out = [x, z];
+      return;
+    }
     if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return;
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
@@ -110129,7 +110711,11 @@ var LHT = /* @__PURE__ */ new Set(["gb", "ie", "im", "je", "gg", "mt", "cy", "jp
 var _avoid = { off: 0, brake: 0 };
 function autoObstacles() {
   const out = [];
-  for (const a of W2.traffic) out.push({ x: a.car.x, z: a.car.z, yaw: a.car.yaw, v: a.speed || 0, r: 1.15 });
+  for (const a of W2.traffic) {
+    const B2 = a.rig && rigBoxes(a.car);
+    if (B2) for (const [x, z, yaw, , hl] of B2) for (const k of [-1, 0, 1]) out.push({ x: x + Math.sin(yaw) * k * (hl - 1.2), z: z + Math.cos(yaw) * k * (hl - 1.2), yaw, v: a.speed || 0, r: 1.35 });
+    else out.push({ x: a.car.x, z: a.car.z, yaw: a.car.yaw, v: a.speed || 0, r: 1.15 });
+  }
   try {
     for (const c of police.cops || []) if (c.car) out.push({ x: c.car.x, z: c.car.z, yaw: c.car.yaw, v: c.car.speed || 0, r: 1.15 });
   } catch {
@@ -114293,13 +114879,15 @@ function updateCamera(dt, car, cinematic) {
   if (S.cam === 3) W2.blur *= 0.8;
 }
 function updateCamera0(dt, car, cinematic) {
+  /* the showroom only has room for the cab */
+  if (car.mesh.userData.rig) car.mesh.userData.rig.piv.visible = !(cinematic && screen === "garage");
   const f = [Math.sin(car.yaw), Math.cos(car.yaw)];
   if (cinematic) {
     camAngle += dt * 0.12;
-    const r = screen === "garage" ? 7.5 : 11;
-    camPos.set(car.x + Math.cos(camAngle) * r, screen === "garage" ? 2.6 : 4.2, car.z + Math.sin(camAngle) * r);
+    const rg = rigSpec(car.model), r = screen === "garage" ? rg ? 12 : 7.5 : rg ? 17 : 11;
+    camPos.set(car.x + Math.cos(camAngle) * r, screen === "garage" ? rg ? 3.6 : 2.6 : 4.2, car.z + Math.sin(camAngle) * r);
     camera.position.copy(camPos);
-    camera.lookAt(car.x, 1, car.z);
+    camera.lookAt(car.x, rg ? 1.7 : 1, car.z);
     if (camera.fov !== 50) {
       camera.fov = 50;
       camera.updateProjectionMatrix();
@@ -114342,6 +114930,12 @@ function updateCamera0(dt, car, cinematic) {
   if (camera.near !== 0.3) camera.near = 0.3;
   const sp2 = Math.abs(car.speed), cam = S.cam, cy2 = car.y || 0;
   let dist = cam === 1 ? 13 : 8.2, hgt = cam === 1 ? 5.5 : 3.3;
+  const rg9 = rigSpec(car.model);
+  if (rg9) {
+    const T9 = car.mesh.userData.rig;
+    dist = T9 ? cam === 1 ? 27 : 21 : cam === 1 ? 17 : 12.5;
+    hgt = T9 ? cam === 1 ? 11 : 7.6 : cam === 1 ? 7.4 : 5.2;
+  }
   const jk = jetCamK();
   dist *= jk;
   hgt *= jk > 1 ? jk * 1.45 : 1;
@@ -114355,9 +114949,10 @@ function updateCamera0(dt, car, cinematic) {
     }
   }
   if (cam === 2) {
-    camPos.set(car.x + f[0] * 0.3, cy2 + 1.55, car.z + f[1] * 0.3);
+    const hz9 = rg9 ? catShape(rg9).zf + 0.15 : 0.3;
+    camPos.set(car.x + f[0] * hz9, cy2 + (rg9 ? 2.2 : 1.55), car.z + f[1] * hz9);
     camera.position.copy(camPos);
-    camTarget.set(car.x + f[0] * 12, cy2 + 1.2 - (car.pitch || 0) * 12, car.z + f[1] * 12);
+    camTarget.set(car.x + f[0] * 12, cy2 + (rg9 ? 1.7 : 1.2) - (car.pitch || 0) * 12, car.z + f[1] * 12);
   } else {
     dist += sp2 * 0.03;
     {
@@ -122638,6 +123233,7 @@ function frame(now) {
         scrapbook.tick(la, lo);
         const cc = scrapbook.here && scrapbook.here.cc;
         if (cc) {
+          W2.cc = cc;
           W2.lht = LHT.has(cc);
           world.lht = W2.lht;
         }
