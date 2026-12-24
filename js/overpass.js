@@ -2107,7 +2107,8 @@ function carOutline(mesh) {
   if (!o) {
     try {
       const T3 = ud.boatLook && TYPES2[+ud.boatLook[0]];
-      if (T3) o = outlineOf([[T3.beam / 2, -T3.len / 2], [T3.beam / 2, T3.len * 0.1], [T3.beam * 0.3, T3.len * 0.34], [0, T3.len / 2], [-T3.beam * 0.3, T3.len * 0.34], [-T3.beam / 2, T3.len * 0.1], [-T3.beam / 2, -T3.len / 2]]);
+      if (isPlane(ud.model) && catList.by[baseId(ud.model)]) o = boxOutline(0.85, catShape(catList.by[baseId(ud.model)]).zf, catShape(catList.by[baseId(ud.model)]).zr);
+      else if (T3) o = outlineOf([[T3.beam / 2, -T3.len / 2], [T3.beam / 2, T3.len * 0.1], [T3.beam * 0.3, T3.len * 0.34], [0, T3.len / 2], [-T3.beam * 0.3, T3.len * 0.34], [-T3.beam / 2, T3.len * 0.1], [-T3.beam / 2, -T3.len / 2]]);
       else {
         const root = ud.bigLook && mesh.getObjectByName("biglook") || ud.body || mesh, V2 = [], pts = [], v = new THREE8.Vector3(), rel = new THREE8.Matrix4();
         mesh.updateMatrixWorld(true);
@@ -3078,6 +3079,7 @@ function catList() {
   C("sh_weird8", "Sleeper Cell", "Quick, in disguise", 3900, "wagon", [1.04, 1.06, 0.96, 14, "awd", "race"], { h: "sq", gr: "slot", t: "sq", bp: "black", ex: [0.45], rim: [0, STL], x: R(3) + " rails", g: { sq: 1 } }, "Beige outside. Unspeakable inside.", k);
   C("sh_weird9", "Mattress Included", "Home, sort of", 430, "sedan", [0.62, 0.54, 0.76, 22, "fwd", "normal"], { h: "sq", gr: "bars", t: "sq", bp: "body", rim: [0, STL], x: R(3) + " mattress bungee hang", g: {} }, "Bed on the roof, breakfast in the seats.", k);
   rigCars(C, "Big rigs", "Big rigs, barely");
+  fleetCars(C);
   const COP9 = [
     ["cop_cruiser", "sedan", { h: "sq", gr: "bars", t: "sq", bp: "black", rim: [0, "#22252b"], x: "whiteroof bull nobadge", g: { zf: 2.55, zr: -2.55, w: 0.97, sq: 1 } }],
     ["cop_pursuit", "sedan", { h: "slim", gr: "big", t: "bar", bp: "black", sp: "lip", ex: [-0.45, 0.45], rim: [5, BLK], x: "bull nobadge split", g: { zf: 2.45, w: 0.97, r: 0.42, roof: 1.6 } }],
@@ -3114,6 +3116,7 @@ function catBase(style) {
     box4: { zf: 2.1, zr: -2.05, w: 0.94, y0: 0.62, belt: 1.36, nose: 1.22, hood: 1.32, tail: 1.34, cw: 0.72, wt: 0.52, rb: -1.95, rg: -2.02, roof: 2.12, f: 1.35, b: -1.3, r: 0.52, nf: 0.03, nr: 0.02, cap: 3, clad: 1, sq: 1 },
     pickup: { zf: 2.6, zr: -2.7, w: 0.99, y0: 0.54, belt: 1.24, nose: 1.04, hood: 1.18, tail: 1.2, cw: 1.05, wt: 0.55, rb: -0.35, rg: -0.55, roof: 1.96, f: 1.68, b: -1.6, r: 0.48, nf: 0.07, nr: 0.02, cap: 1, bed: -0.68, sq: 1 },
     van: { zf: 2.35, zr: -2.6, w: 0.99, y0: 0.44, belt: 1.32, nose: 0.98, hood: 1.18, tail: 1.32, cw: 1.92, wt: 1.35, rb: -2.45, rg: -2.58, roof: 2.4, f: 1.65, b: -1.6, r: 0.42, nf: 0.1, nr: 0.02, cap: 1, sq: 1, blank: 0.45 },
+    bus: { zf: 4.6, zr: -4.6, w: 1.2, y0: 0.42, belt: 1.5, nose: 1.24, hood: 1.46, tail: 1.5, cw: 4.5, wt: 4.15, rb: -4.42, rg: -4.54, roof: 2.95, f: 2.9, b: -2.6, r: 0.5, nf: 0.04, nr: 0.02, cap: 3, sq: 1 },
     open: { zf: 2.1, zr: -2.05, w: 0.9, y0: 0.32, belt: 0.95, nose: 0.68, hood: 0.84, tail: 0.92, cw: 0.55, wt: 0.12, rb: -0.1, rg: -1.2, roof: 1.42, f: 1.32, b: -1.28, r: 0.4, nf: 0.2, nr: 0.16, cap: 1, open: 1 },
     fifty: { zf: 2.6, zr: -2.75, w: 0.98, y0: 0.36, belt: 1.08, nose: 0.9, hood: 1.02, tail: 1.06, cw: 0.75, wt: 0.25, rb: -0.95, rg: -1.65, roof: 1.68, f: 1.62, b: -1.55, r: 0.42, nf: 0.08, nr: 0.08, cap: 3 },
     rod: { zf: 2.2, zr: -2, w: 0.72, y0: 0.42, belt: 1.12, nose: 1.02, hood: 1.08, tail: 0.98, cw: 0.35, wt: 0.12, rb: -0.85, rg: -1.25, roof: 1.72, f: 1.6, b: -1.3, r: 0.42, nf: 0.1, nr: 0.25, cap: 1, sq: 1 },
@@ -3125,6 +3128,9 @@ function catBase(style) {
 function catShape(c) {
   if (c.S) return c.S;
   if (c.rig) return c.S = rigShape(c);
+  if (c.mb) return c.S = mbShape(c);
+  if (c.pl) return c.S = plShape(c);
+  if (c.kv) return c.S = kvShape(c);
   const S2 = { ...catBase(c.st), ...c.g || {}, st: c.st }, x = " " + (c.x || "") + " ";
   S2.has = (k) => x.includes(" " + k + " ");
   S2.opt = (k, d) => (new RegExp(" " + k + ":(\\S+)").exec(x) || [0, d])[1];
@@ -3191,6 +3197,9 @@ function catShape(c) {
 }
 function catBuild(c, body, paint2, P) {
   if (c.rig) return rigBuild(c, body, paint2, P);
+  if (c.mb) return mbBuild(c, body, paint2, P);
+  if (c.pl) return plBuild(c, body, paint2, P);
+  if (c.kv) return kvBuild(c, body, paint2, P);
   const S2 = catShape(c), T3 = THREE8, seedN = c.id.split("").reduce((a, q) => a * 31 + q.charCodeAt(0) | 0, 7), rnd = (() => {
     let s = Math.abs(seedN) % 2147483646 + 1;
     return () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -3333,6 +3342,10 @@ function catBuild(c, body, paint2, P) {
     if (nd === 2 && S2.blank == null) mids.push(S2.wt - 0.72 * Math.min(1, -span / 1.3) - 0.05);
     if ((/wagon|mini|suv|limo/.test(c.st) || S2.has("win3")) && S2.blank == null) mids.push(S2.rb + Math.min(0.75, -span * 0.36));
     if (nd === 1 && /tiny|pickup|van|bubble/.test(c.st) === false && S2.rb < S2.wt - 1.1 && S2.blank == null) mids.push(S2.wt - 0.9);
+    if (c.st === "bus") {
+      mids.length = S2.blank != null ? 1 : 0;
+      for (let z = S2.wt - 1.15; z > (S2.blank ?? S2.rb) + 0.6; z -= 1.12) mids.push(z);
+    }
     for (const z of mids) cabQ(z + bw2, z - bw2, [z + bw2 - 0.04, py], [z - bw2 - 0.04, py], S2.has("chrome") ? black : dark, 0.0125);
     if (S2.has("chrome") || S2.has("winline")) pair((s) => box5(0.02, 0.025, win0 - win1 + 0.25, chrome, s * (S2.gx(S2.belt) + 0.02), S2.belt + 0.025, (win0 + win1) / 2));
   }
@@ -3354,7 +3367,7 @@ function catBuild(c, body, paint2, P) {
     surf(V3, I3, m);
   });
   const dz0 = Math.min(S2.cw - 0.08, S2.f - S2.Ra - 0.05), dz1 = Math.max(S2.b + S2.Ra + 0.04, S2.bed != null ? S2.bed + 0.1 : S2.open ? S2.rg : S2.st === "van" ? S2.blank : -9), sy0 = S2.y0 + 0.09, sy1 = S2.belt - 0.1;
-  const cuts = S2.cap > 1 ? [dz0, (dz0 + dz1) / 2 - 0.02, dz1] : [dz0, Math.max(dz1, dz0 - 1.15)], hm = S2.has("chrome") ? chrome : S2.has("flush") ? P.line : /^s/.test(c.id) ? dark : black;
+  const cuts = c.st === "bus" ? [S2.cw - 0.35, S2.cw - 1.35] : S2.cap > 1 ? [dz0, (dz0 + dz1) / 2 - 0.02, dz1] : [dz0, Math.max(dz1, dz0 - 1.15)], hm = S2.has("chrome") ? chrome : S2.has("flush") ? P.line : /^s/.test(c.id) ? dark : black;
   if (!S2.has("nodoors")) for (const z of cuts) line2(z, sy0, sy1);
   for (let i = 1; i < cuts.length; i++) pair((s) => box5(0.03, 0.03, 0.16, hm, s * (S2.sideX(cuts[i] + 0.16, sy1 - 0.08) + 0.012), sy1 - 0.08, cuts[i] + 0.16));
   if (S2.bed == null && c.st !== "van" && S2.rg > S2.zr + 0.35) {
@@ -3759,7 +3772,10 @@ function catBuild(c, body, paint2, P) {
 /* where you sit in each of them, worked out from its shape */
 function catCockpit(c) {
   if (c.rig) return rigCockpit(c);
-  const S2 = catShape(c), tall = S2.sq && S2.belt > 1.1, ex = S2.cap === 0 ? 0 : Math.min(0.46, S2.gw * 0.46), ey = S2.open ? S2.belt + 0.33 : Math.min(S2.roof - 0.2, Math.max(S2.belt + 0.24, Math.min(S2.roof - 0.3, S2.belt + 0.52))), ez = Math.max(S2.wt - (c.st === "super" ? 0.38 : 0.55), S2.rg + 0.45), dz0 = Math.min(S2.cw - 0.3, Math.max(ez + 0.8, S2.wt + 0.12)), wz = Math.max(ez + 0.42, Math.min(dz0 - 0.3, ez + 0.56)), dz = Math.max(dz0, wz + 0.22), dy = Math.min(S2.belt - 0.01, ey - 0.27), sty = tall || c.st === "van" || c.st === "limo" ? "big" : /fifty|rod/.test(c.st) || S2.has("chrome") ? "retro" : c.st === "super" ? "yoke" : "sport", shiti = c.shop === "shiti", trim = S2.has("chrome") ? "#d9dde4" : shiti ? "#8a8272" : (c.rim || [0, "#ff9f1a"])[1];
+  if (c.mb) return mbCockpit(c);
+  if (c.pl) return plCockpit(c);
+  if (c.kv) return kvCockpit(c);
+  const S2 = catShape(c), tall = S2.sq && S2.belt > 1.1, ex = S2.cap === 0 ? 0 : Math.min(0.46, S2.gw * 0.46), ey = S2.open ? S2.belt + 0.33 : Math.min(S2.roof - 0.2, Math.max(S2.belt + 0.24, Math.min(S2.roof - 0.3, S2.belt + 0.52))), ez = Math.max(S2.wt - (c.st === "super" ? 0.38 : 0.55), S2.rg + 0.45), dz0 = Math.min(S2.cw - 0.3, Math.max(ez + 0.8, S2.wt + 0.12)), wz = Math.max(ez + 0.42, Math.min(dz0 - 0.3, ez + 0.56)), dz = Math.max(dz0, wz + 0.22), dy = Math.min(S2.belt - 0.01, ey - 0.27), sty = tall || c.st === "van" || c.st === "bus" || c.st === "limo" ? "big" : /fifty|rod/.test(c.st) || S2.has("chrome") ? "retro" : c.st === "super" ? "yoke" : "sport", shiti = c.shop === "shiti", trim = S2.has("chrome") ? "#d9dde4" : shiti ? "#8a8272" : (c.rim || [0, "#ff9f1a"])[1];
   return {
     eye: [ex, ey, ez],
     dash: { y: dy, z: dz, w: Math.max(0.9, S2.gw * 2 - 0.08) },
@@ -3774,6 +3790,7 @@ function catCockpit(c) {
 /* a side-on picture of one, for the websites: the same lines the real one is built from */
 function catArt(x, X, Y2, W3, H3, c, col3) {
   if (c.rig) return rigArt(x, X, Y2, W3, H3, c, col3);
+  if (c.mb || c.pl || c.kv) return meshArt(x, X, Y2, W3, H3, c, col3);
   const S2 = catShape(c), L = S2.zf - S2.zr + 0.5, hi = S2.roof + (/cases|cone|sign|pickle|popbox|mattress|camper|snorkel|rack/.test(c.x || "") ? 0.75 : 0.12), s = Math.min(W3 / L, H3 / hi), mid = (S2.zf + S2.zr) / 2, px = (z) => X + W3 / 2 + (z - mid) * s, py = (y) => Y2 + H3 - y * s, dark = "#15171c";
   const path = (P, f) => {
     x.beginPath();
@@ -3923,7 +3940,9 @@ function catArt(x, X, Y2, W3, H3, c, col3) {
 }
 /* the same picture for a button, drawn once */
 function catIcon(id, col3 = "#c8322c") {
-  const c = catList() && catList.by[id], C9 = catIcon.C || (catIcon.C = {}), k = id + col3;
+  const c = catList() && catList.by[id];
+  if (c && c.col) col3 = c.col;
+  const C9 = catIcon.C || (catIcon.C = {}), k = id + col3;
   if (!c) return "";
   if (!C9[k]) try {
     const v = document.createElement("canvas");
@@ -3983,7 +4002,7 @@ function dealerPage(W4, B2, S2, A, shop) {
     B2.push({ h: h + 14, hits: [[30, 0, 480, h, fn]], draw: (y) => {
       W4.rr(30, y, 480, h, 18, S2.card);
       W4.rr(42, y + 12, 456, 128, 14, shiti ? "#cfdbe0" : "#262935");
-      if (c.spec) catArt(W4.os.g, 60, y + 22, 420, 110, c.spec, c.on ? c.paint || pal[i % 6] : pal[(i * 5 + c.name.length) % 6]);
+      if (c.spec) catArt(W4.os.g, 60, y + 22, 420, 110, c.spec, c.on ? c.paint || pal[i % 6] : c.spec.col || pal[(i * 5 + c.name.length) % 6]);
       else W4.t(c.id === "apex" ? "🏍️" : "🏎️", 270, y + 100, 74, "#fff", 200, "center", 400);
       if (shiti) W4.rr(388, y + 20, 100, 34, 8, "#ffe14a"), W4.t(c.price < 500 ? "AS IS" : c.price < 1200 ? "RUNS!" : "WOW", 438, y + 44, 19, "#a3180f", 92, "center", 900);
       W4.t(c.name, 50, y + 170, 26, S2.ink, 290, "left", 800);
@@ -3997,6 +4016,826 @@ function dealerPage(W4, B2, S2, A, shop) {
       W4.t(c.own ? c.on ? "Yours · driving it ✓" : "Yours · tap to drive" : conf ? "Tap again to buy" : shiti ? "I'll take it" : "Buy", 270, y + 279, 19, c.own ? S2.sub : "#14151a", 420, "center", 800);
     } });
   });
+}
+/* ---------- two-wheelers, small planes, and the odd ones: anything that isn't a car body. All of them are made from three shapes: a skin
+   stretched over rings, a rod, and a box; then welded like the cars, so each is one or two things to draw ---------- */
+var isMotoId = (b) => b === "bike" || b === "apex" || /_mb_/.test(b);
+var baseId = (m) => String(m || "").split("+")[0];
+var isMoto = (m) => isMotoId(baseId(m));
+var isPlane = (m) => /_pl_/.test(baseId(m));
+/* no doors to open: you just climb on */
+var noDoor = (m) => /_(mb|pl|kv)_/.test(baseId(m));
+function kitTools(body, T3) {
+  const K = {}, put = (g, m, tag) => {
+    const o = new T3.Mesh(g, m);
+    if (tag) o.userData.stockLamp = tag;
+    body.add(o);
+    return o;
+  };
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], uni = (a) => {
+    const l = Math.hypot(...a) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  /* rings of points, joined up. ends: 1 closes the first, 2 the last */
+  K.skin = (R, m, ends = 3, tag, hard = 0.55, open = false) => {
+    const T9 = [], n = R[0].length, mid = (r) => r.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n], [0, 0, 0]), C9 = R.map(mid);
+    let sum = 0;
+    for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < (open ? n - 1 : n); j++) {
+      const a = R[i][j], b = R[i][(j + 1) % n], c = R[i + 1][j], d = R[i + 1][(j + 1) % n];
+      for (const t2 of [[a, c, b], [b, c, d]]) {
+        const v = crs(sub(t2[1], t2[0]), sub(t2[2], t2[0])), o = sub(t2[0], C9[i]);
+        sum += v[0] * o[0] + v[1] * o[1] + v[2] * o[2];
+        T9.push(...t2);
+      }
+    }
+    if (sum < 0) for (let i = 0; i < T9.length; i += 3) [T9[i + 1], T9[i + 2]] = [T9[i + 2], T9[i + 1]];
+    for (const [f, i, k] of [[1, 0, 1], [2, R.length - 1, R.length - 2]]) if (ends & f && !open) {
+      const c = C9[i], out = sub(c, C9[k]);
+      for (let j = 0; j < n; j++) {
+        const a = R[i][j], b = R[i][(j + 1) % n], v = crs(sub(a, c), sub(b, c));
+        v[0] * out[0] + v[1] * out[1] + v[2] * out[2] > 0 ? T9.push(c, a, b) : T9.push(c, b, a);
+      }
+    }
+    return put(dvWeld(T9, null, hard), m, tag);
+  };
+  K.ring = (c, d, r, n = 8, r2 = r) => {
+    const w2 = uni(d), u = uni(crs(Math.abs(w2[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], w2)), v = crs(w2, u), P = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.28318, x = Math.cos(a) * r, y = Math.sin(a) * r2;
+      P.push([c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y]);
+    }
+    return P;
+  };
+  K.rod = (a, b, r, m, n = 7, r2 = r, tag) => {
+    const d = sub(b, a);
+    return K.skin([K.ring(a, d, r, n), K.ring(b, d, r2, n)], m, 3, tag);
+  };
+  /* a bent pipe, curved smoothly through its points */
+  K.pipe = (P, r, m, n = 7, seg = 4, r1 = r) => {
+    const Q = [], g = (i) => P[Math.max(0, Math.min(P.length - 1, i))];
+    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < seg; k++) {
+      const t2 = k / seg, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+      Q.push([0, 1, 2].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t2 + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t2 * t2 + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t2 * t2 * t2)));
+    }
+    Q.push(P[P.length - 1]);
+    let u = null;
+    const R = Q.map((c, i) => {
+      const w2 = uni(sub(Q[Math.min(Q.length - 1, i + 1)], Q[Math.max(0, i - 1)]));
+      if (!u) u = uni(crs(Math.abs(w2[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], w2));
+      const v = uni(crs(w2, u)), rr3 = r + (r1 - r) * i / (Q.length - 1);
+      u = uni(crs(v, w2));
+      return Array.from({ length: n }, (_, j) => {
+        const a = j / n * 6.28318, x = Math.cos(a) * rr3, y = Math.sin(a) * rr3;
+        return [0, 1, 2].map((e) => c[e] + u[e] * x + v[e] * y);
+      });
+    });
+    return K.skin(R, m, 3);
+  };
+  /* front to back: [z, half width, bottom, top, how square (2 round, 5 boxy), sideways] */
+  K.loft = (S9, m, n = 12, tag, hard) => K.skin(S9.map(([z, w2, y0, y1, q = 2.4, x = 0]) => Array.from({ length: n }, (_, i) => {
+    const a = (i + 0.5) / n * 6.28318, c = Math.cos(a), s = Math.sin(a), p = 2 / q;
+    return [x + Math.sign(c) * Math.pow(Math.abs(c), p) * w2, (y0 + y1) / 2 + Math.sign(s) * Math.pow(Math.abs(s), p) * (y1 - y0) / 2, z];
+  })), m, 3, tag, hard);
+  /* side to side, with a wing's shape: [x, front edge, back edge, height, thickness] */
+  K.wing = (S9, m, tag) => K.skin(S9.map(([x, zl, zt, y, t2]) => [[0, 0], [0.08, 0.55], [0.3, 1], [0.65, 0.6], [1, 0.02], [0.65, -0.12], [0.3, -0.28], [0.08, -0.3]].map(([u, v]) => [x, y + v * t2, zl + (zt - zl) * u])), m, 3, tag, 0.45);
+  K.ball = (x, y, z, rx, ry, rz, m, tag, n = 10) => K.loft([-0.995, -0.8, -0.45, 0, 0.45, 0.8, 0.995].map((k) => {
+    const r = Math.sqrt(1 - k * k);
+    return [z + k * rz, rx * r, y - ry * r, y + ry * r, 2, x];
+  }), m, n, tag);
+  K.box = (w2, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0, tag) => {
+    const o = put(new T3.BoxGeometry(w2, h, d), m, tag);
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, rz);
+    return o;
+  };
+  /* a mudguard: follows a wheel from angle a0 to a1 (0 = straight ahead, 90 = the top) */
+  K.guard = (x, z, y, r, w2, a0, a1, m, n = 9) => K.skin(Array.from({ length: n + 1 }, (_, i) => {
+    const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [[-w2, r - 0.035], [-w2 * 0.8, r], [0, r + 0.02], [w2 * 0.8, r], [w2, r - 0.035], [w2 * 0.8, r - 0.014], [0, r + 4e-3], [-w2 * 0.8, r - 0.014]].map(([u, q]) => [x + u, y + s * q, z + c * q]);
+  }), m, 3);
+  K.two = (f) => [-1, 1].forEach(f);
+  return K;
+}
+var kitMats = (P) => ({
+  blk: P.trim, dark: P.dark, chr: P.chrome, glass: P.glass, tyre: mat("#15171b", { roughness: 0.92 }), alu: mat("#a9afb7", { metalness: 0.85, roughness: 0.32 }), eng: mat("#3a3d43", { metalness: 0.7, roughness: 0.42 }), gold: mat("#c79a35", { metalness: 0.9, roughness: 0.28 }), tan: mat("#8a5a34", { roughness: 0.75 }), seat: mat("#1d1e22", { roughness: 0.85 }), wood: mat("#8a5a30", { roughness: 0.7 }), white: P.white,
+  lit: mat("#fff6d8", { emissive: "#fff1c0", emissiveIntensity: 1.6 }), red: mat("#ff2a3a", { emissive: "#ff1f2f", emissiveIntensity: 2.1 }), glow: mat("#5fe0ff", { emissive: "#38cfff", emissiveIntensity: 1.8 }), amb: mat("#b8661a", { roughness: 0.25 })
+});
+/* ---- motorbikes ---- */
+var MBK = {
+  sport: { r: [0.31, 0.32], ww: [0.13, 0.19], wb: [0.74, -0.72], sh: 0.83, sz: -0.3, lean: 0.56, bar: [0.93, 0.4], eng: "i4", fair: "full", ex: "low", tail: "up", lamp: "twin", tank: 0.17 },
+  naked: { r: [0.31, 0.32], ww: [0.13, 0.18], wb: [0.74, -0.72], sh: 0.82, sz: -0.28, lean: 0.34, bar: [1.06, 0.36], eng: "i4", fair: "", ex: "stub", tail: "up", lamp: "slit", tank: 0.18 },
+  cafe: { r: [0.33, 0.33], ww: [0.11, 0.13], wb: [0.72, -0.72], sh: 0.8, sz: -0.3, lean: 0.46, bar: [0.96, 0.42], eng: "twin", fair: "", ex: "twin", tail: "hump", lamp: "rd", tank: 0.18, chr: 1 },
+  cruiser: { r: [0.34, 0.34], ww: [0.14, 0.2], wb: [0.92, -0.78], sh: 0.7, sz: -0.36, lean: 0.06, bar: [1.14, 0.16], eng: "v", fair: "", ex: "twin", tail: "fender", lamp: "rd", tank: 0.22, chr: 1, tear: 1 },
+  chopper: { r: [0.38, 0.33], ww: [0.09, 0.26], wb: [1.3, -0.74], sh: 0.62, sz: -0.4, lean: 0, bar: [1.24, 0.12], eng: "v", fair: "", ex: "twin", tail: "fender", lamp: "rd", tank: 0.18, chr: 1, tear: 1, hx: 0.22, hy: 0.98 },
+  bobber: { r: [0.34, 0.34], ww: [0.17, 0.2], wb: [0.82, -0.74], sh: 0.66, sz: -0.34, lean: 0.14, bar: [1.04, 0.24], eng: "v", fair: "", ex: "twin", tail: "bob", lamp: "rd", tank: 0.19, tear: 1, solo: 1 },
+  tourer: { r: [0.33, 0.33], ww: [0.15, 0.2], wb: [0.9, -0.8], sh: 0.75, sz: -0.34, lean: 0.06, bar: [1.14, 0.2], eng: "v", fair: "bat", ex: "twin", tail: "fender", lamp: "rd", tank: 0.22, chr: 1, tear: 1, bags: 1 },
+  adv: { r: [0.36, 0.34], ww: [0.12, 0.17], wb: [0.82, -0.76], sh: 0.93, sz: -0.3, lean: 0.14, bar: [1.24, 0.3], eng: "flat", fair: "beak", ex: "high", tail: "rack", lamp: "slit", tank: 0.23 },
+  dirt: { r: [0.38, 0.35], ww: [0.1, 0.13], wb: [0.78, -0.72], sh: 0.98, sz: -0.26, lean: 0.12, bar: [1.26, 0.32], eng: "one", fair: "plate", ex: "high", tail: "flick", lamp: "", tank: 0.13, knob: 1 },
+  scoot: { r: [0.24, 0.24], ww: [0.12, 0.13], wb: [0.66, -0.6], sh: 0.78, sz: -0.36, lean: 0.02, bar: [1.08, 0.26], eng: "", fair: "shield", ex: "stub", tail: "scoot", lamp: "rd", tank: 0 },
+  mini: { r: [0.22, 0.22], ww: [0.13, 0.14], wb: [0.5, -0.48], sh: 0.64, sz: -0.24, lean: 0.12, bar: [1, 0.22], eng: "one", fair: "", ex: "high", tail: "stub", lamp: "rd", tank: 0.12 },
+  elec: { r: [0.33, 0.34], ww: [0.14, 0.2], wb: [0.78, -0.76], sh: 0.8, sz: -0.3, lean: 0.36, bar: [1.02, 0.38], eng: "e", fair: "mask", ex: "", tail: "up", lamp: "slit", tank: 0.16, disc: 1 }
+};
+function mbDef(c) {
+  return c.D || (c.D = { ...MBK[c.mb], ...c.g || {}, x: " " + (c.x || "") + " " });
+}
+function mbShape(c) {
+  const D = mbDef(c), zf = D.wb[0] + D.r[0], zr = D.wb[1] - D.r[1];
+  return { has: (k) => D.x.includes(" " + k + " "), opt: (k, d) => (new RegExp(" " + k + ":(\\S+)").exec(D.x) || [0, d])[1], zf, zr, w: 0.35, gw: 0.3, W: () => 0.35, bot: () => 0.35, top: () => 0.9, sec: () => [], sideX: () => 0.2, nose: D.bar[0], hood: 0.8, belt: D.sh, tail: D.sh, roof: 1.5, y0: 0.2, f: D.wb[0], b: D.wb[1], r: D.r[0], r2: D.r[1], Ra: D.r[0], axles: D.wb, arch: D.wb, cap: 1, wt: 0, rb: -0.5, rg: -0.7, cw: 0.3, zs: [] };
+}
+function mbCockpit(c) {
+  const D = mbDef(c), L = D.lean;
+  return { eye: [0, D.sh + 0.05 + 0.72 * Math.cos(L), D.sz + 0.12 + 0.72 * Math.sin(L)], lean: L, dash: null, wheel: { p: [0, D.bar[0], D.bar[1]], R: D.x.includes(" wide ") ? 0.36 : 0.3, style: "bars" }, c: { dash: "#1d2029", trim: (c.rim || [0, "#ff5a3c"])[1], seat: "#22252c" }, gauge: D.chr ? "retro" : "digital", roof: null, onWheel: true, single: true };
+}
+function mbBuild(c, body, paint2, P) {
+  const D = mbDef(c), T3 = THREE8, K = kitTools(body, T3), M9 = kitMats(P), [f, b] = D.wb, [rf, rb] = D.r, [wf, wb] = D.ww, has = (k) => D.x.includes(" " + k + " "), opt = (k, d) => (new RegExp(" " + k + ":(\\S+)").exec(D.x) || [0, d])[1];
+  const met = D.chr ? M9.chr : has("goldfork") ? M9.gold : M9.alu, frame = has("paintframe") ? paint2 : opt("frame", "") ? mat(opt("frame", "#fff"), { roughness: 0.35, metalness: 0.3 }) : M9.blk, seatM = opt("seat", "") ? mat(opt("seat", "#5a3a22"), { roughness: 0.75 }) : M9.seat, acc = mat(opt("sc", "#f2efe6"), { roughness: 0.35 });
+  const { sh, sz } = D, [by, bz] = D.bar, hz = D.hx ?? Math.min(bz + 0.1, f - 0.24), hy = D.hy ?? by - 0.13, piv = [0, Math.max(rb + 0.06, 0.36), b + 0.42], g0 = 0.21;
+  /* front end: two legs from the yokes to the axle, and the bars your hands are on */
+  const fw = wf / 2 + 0.055, dy = rf - hy, dz = f - hz, at = (k, x = 0) => [x, hy + dy * k, hz + dz * k];
+  if (D.eng !== "" || !has("solofork")) K.two((s) => {
+    K.rod(at(-0.06, s * fw), at(0.55, s * fw), 0.03, D.chr ? M9.chr : has("goldfork") ? M9.gold : M9.blk, 8);
+    K.rod(at(0.5, s * fw), at(1.02, s * fw), 0.022, met, 8);
+  });
+  for (const k of [0, 0.2]) K.box(fw * 2 + 0.08, 0.035, 0.09, M9.blk, ...at(k), -Math.atan2(dz, -dy) * 0.8);
+  const R9 = has("wide") ? 0.36 : 0.3, apes = by - hy > 0.2;
+  K.pipe([[-R9 - 0.03, by, bz - 0.02], [-R9 * 0.6, by, bz + 0.02], [-0.09, by - (apes ? by - hy - 0.03 : 0.06), hz - 0.02], [0.09, by - (apes ? by - hy - 0.03 : 0.06), hz - 0.02], [R9 * 0.6, by, bz + 0.02], [R9 + 0.03, by, bz - 0.02]], 0.013, D.chr ? M9.chr : M9.blk, 6, 3);
+  K.two((s) => {
+    K.rod([s * (R9 - 0.1), by, bz - 5e-3], [s * (R9 + 0.045), by, bz - 0.022], 0.02, M9.blk, 7);
+    if (!has("nomirror")) K.rod([s * (R9 - 0.1), by, bz + 0.02], [s * (R9 + 0.02), by + 0.15, bz + 0.05], 6e-3, M9.blk, 5), K.ball(s * (R9 + 0.03), by + 0.17, bz + 0.05, 0.05, 0.034, 0.014, D.chr ? M9.chr : M9.blk, null, 8);
+  });
+  if (!has("nofender")) D.knob ? K.loft([[f - 0.34, 0.05, hy - 0.2, hy - 0.17], [f - 0.1, 0.07, hy - 0.2, hy - 0.16], [f + 0.22, 0.05, hy - 0.23, hy - 0.205]], paint2, 8) : K.guard(0, f, rf, rf + 0.03, wf / 2 + 0.03, D.tear ? 25 : 48, D.tear ? 185 : 150, paint2);
+  /* frame */
+  if (D.eng !== "") {
+    K.two((s) => {
+      K.pipe([[s * 0.05, hy - 0.06, hz - 0.03], [s * 0.11, Math.max(0.52, hy - 0.36), hz - 0.12], [s * 0.11, g0 + 0.02, 0.14], [s * 0.11, g0, -0.1], [s * 0.1, piv[1], piv[2]]], 0.018, frame, 6, 3);
+      K.pipe([[s * 0.05, hy - 0.1, hz - 0.05], [s * 0.1, sh - 0.08, 0], [s * 0.1, sh - 0.12, sz + 0.05], [s * 0.085, sh - 0.05, sz - 0.34]], 0.016, frame, 6, 3);
+      K.rod([s * 0.1, sh - 0.12, sz + 0.06], [s * 0.1, piv[1], piv[2]], 0.015, frame, 6);
+      /* swinging arm and dampers */
+      K.rod([s * (wb / 2 + 0.03), piv[1], piv[2]], [s * (wb / 2 + 0.035), rb, b], 0.026, has("hardtail") ? frame : M9.alu, 6);
+      if (!has("mono") && !has("hardtail")) K.rod([s * (wb / 2 + 0.05), rb + 0.04, b + 0.03], [s * 0.12, sh - 0.1, sz - 0.12], 0.024, D.chr ? M9.chr : M9.red.userData.x || M9.eng, 7);
+      K.rod([s * 0.1, g0 + 0.06, D.tear ? 0.22 : -0.14], [s * 0.24, g0 + 0.06, D.tear ? 0.22 : -0.14], 0.013, M9.blk, 5);
+    });
+    K.box(0.02, 0.05, Math.abs(b - piv[2]), M9.eng, wb / 2 + 0.01, (piv[1] + rb) / 2 + 0.05, (b + piv[2]) / 2, Math.atan2(piv[1] - rb, piv[2] - b));
+  }
+  /* engine */
+  const ey = 0.42, fins = (a, d, r, n) => {
+    const p = [0, 1, 2].map((e) => a[e] + d[e]);
+    K.rod(a, p, r * 0.8, M9.eng, 10);
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.7) / n, q = [0, 1, 2].map((e) => a[e] + d[e] * k), q3 = [0, 1, 2].map((e) => q[e] + d[e] * 0.07);
+      K.rod(q, q3, r, D.chr ? M9.alu : M9.blk, 10);
+    }
+  };
+  if (D.eng === "v") {
+    K.loft([[0.24, 0.1, 0.24, 0.44], [0.1, 0.13, 0.2, 0.5], [-0.14, 0.13, 0.2, 0.5], [-0.32, 0.1, 0.24, 0.46]], M9.eng, 10);
+    fins([0, 0.46, 0.05], [0, 0.23, 0.13], 0.088, 5);
+    fins([0, 0.46, -0.1], [0, 0.23, -0.12], 0.088, 5);
+    K.rod([0.12, 0.36, 0], [0.155, 0.36, 0], 0.1, D.chr ? M9.chr : M9.alu, 14);
+    K.rod([0.1, 0.62, -0.03], [0.17, 0.62, -0.03], 0.075, D.chr ? M9.chr : paint2, 14);
+  } else if (D.eng === "flat") {
+    K.loft([[0.22, 0.11, 0.24, 0.46], [0, 0.14, 0.2, 0.52], [-0.28, 0.1, 0.24, 0.5]], M9.eng, 10);
+    K.two((s) => fins([s * 0.1, 0.4, 0.1], [s * 0.19, 0.02, 0], 0.085, 4));
+  } else if (D.eng === "e") {
+    K.loft([[0.3, 0.09, 0.28, sh - 0.12, 5], [0.2, 0.13, 0.2, sh - 0.08, 5], [-0.2, 0.13, 0.2, sh - 0.1, 5], [-0.3, 0.1, 0.26, sh - 0.2, 5]], M9.dark, 12);
+    K.two((s) => K.box(6e-3, 0.02, 0.36, M9.glow, s * 0.133, 0.52, 0, 0.12)), K.two((s) => K.box(6e-3, 0.02, 0.3, M9.glow, s * 0.133, 0.36, 0, 0.12));
+  } else if (D.eng) {
+    const wide = D.eng === "i4" ? 0.17 : D.eng === "twin" ? 0.13 : 0.09;
+    K.loft([[0.22, wide * 0.8, 0.26, 0.42], [0.08, wide * 0.9, 0.2, 0.46], [-0.2, 0.12, 0.2, 0.48], [-0.32, 0.09, 0.26, 0.44]], M9.eng, 10);
+    K.box(wide * 2, 0.24, 0.19, M9.eng, 0, 0.55, 0.12, 0.4);
+    for (let i = 0; i < 4; i++) K.box(wide * 2 + 0.03, 0.014, 0.21, D.chr ? M9.alu : M9.blk, 0, 0.48 + i * 0.05, 0.09 + i * 0.022, 0.4);
+    K.rod([0.11, 0.35, -0.08], [0.14, 0.35, -0.08], 0.08, M9.alu, 12);
+    if (D.eng === "i4") K.box(0.28, 0.26, 0.035, M9.blk, 0, 0.6, Math.min(0.32, f - rf - 0.08), 0.18);
+  }
+  /* exhausts */
+  const xm = D.chr ? M9.chr : has("black") ? M9.blk : M9.alu, ez = Math.min(0.24, f - rf - 0.1);
+  if (D.ex === "twin") for (const [y, l] of [[0.3, -0.72], [0.2, -0.66]]) K.pipe([[0.08, 0.6, 0.18 - (y > 0.25 ? 0.24 : 0)], [0.17, 0.44, ez - (y > 0.25 ? 0.18 : 0)], [0.17, y, -0.06], [0.175, y + 0.01, b + l + 0.72]], 0.026, xm, 8, 4, 0.036), K.rod([0.176, y + 0.01, b + 0.14], [0.18, y + 0.02, b + l + 0.4], 0.042, xm, 10, 0.05);
+  else if (D.ex === "low" || D.ex === "stub") K.pipe([[0.06, 0.52, 0.22], [0.08, 0.3, ez + 0.02], [0.08, 0.17, 0], [0.1, 0.2, -0.26]], 0.03, xm, 8, 3), K.rod([0.12, 0.25, -0.24], [0.17, D.ex === "low" ? 0.44 : 0.33, D.ex === "low" ? b - 0.02 : b + 0.24], 0.045, has("black") ? M9.blk : xm, 10, 0.052);
+  else if (D.ex === "high") K.pipe([[0.06, 0.56, 0.2], [0.13, 0.4, ez], [0.15, 0.55, -0.06], [0.14, sh - 0.2, sz - 0.02]], 0.024, xm, 7, 4), K.rod([0.145, sh - 0.2, sz], [0.15, sh - 0.06, Math.max(sz - 0.4, b - 0.2)], 0.044, xm, 10);
+  /* tank, seat, tail */
+  if (D.tank) {
+    const t9 = D.tank, z1 = hz - 0.03, z0 = sz + 0.2, L = z1 - z0, y0 = sh - 0.07;
+    if (D.tear) K.loft([[z1, 0.04, hy - 0.1, hy], [z1 - L * 0.18, 0.12, y0 + 0.05, Math.max(hy + 0.03, sh + t9)], [z1 - L * 0.5, 0.15, y0, sh + t9 * 0.9], [z1 - L * 0.8, 0.09, y0 - 0.01, sh + t9 * 0.4], [z0 - 0.04, 0.035, y0 - 0.01, sh + 0.02]], paint2, 14);
+    else K.loft([[z1, 0.07, hy - 0.12, hy - 0.03], [z1 - L * 0.22, 0.15, y0 + 0.03, sh + t9], [z1 - L * 0.52, 0.155, y0, sh + t9 * 0.93], [z1 - L * 0.85, 0.085, y0 - 0.01, sh + t9 * 0.35], [z0 - 0.02, 0.07, y0, sh + 0.02]], paint2, 14);
+    if (has("stripe")) K.two((s) => K.loft([[z1 - L * 0.12, 0.013, sh + t9 - 0.07, sh + t9 - 0.01], [z1 - L * 0.4, 0.013, sh + t9 * 0.4, sh + t9 * 0.62], [z1 - L * 0.7, 0.013, sh + 0.02, sh + t9 * 0.28]].map((r, i) => [...r, 2.4, s * [0.115, 0.15, 0.118][i]]), acc, 8));
+    K.rod([0, sh + t9 * 0.85, z1 - L * 0.42], [0, sh + t9 + 0.012, z1 - L * 0.4], 0.028, met, 10);
+  }
+  const solo = D.solo || has("solo"), bz9 = solo ? sz - 0.2 : sz - 0.42;
+  if (D.fair !== "shield") {
+    K.loft([[sz + 0.2, 0.06, sh - 0.05, sh + 0.01, 3], [sz + 0.06, 0.11, sh - 0.07, sh + 0.02, 3], [sz - 0.12, 0.145, sh - 0.08, sh + 0.03, 3], [sz - 0.2, 0.14, sh - 0.07, sh + (solo ? 0.1 : 0.07), 3], ...solo ? [] : [[sz - 0.24, 0.11, sh - 0.02, sh + 0.09, 3], [bz9, 0.085, sh + 0.02, sh + 0.12, 3]]], seatM, 12);
+    if (D.tail === "up") K.loft([[sz - 0.02, 0.1, sh - 0.13, sh - 0.05], [sz - 0.25, 0.105, sh - 0.06, sh + 0.04], [sz - 0.46, 0.06, sh + 0.03, sh + 0.12], [sz - 0.58, 0.025, sh + 0.09, sh + 0.13]], paint2, 10), K.box(0.1, 0.018, 0.02, M9.red, 0, sh + 0.1, sz - 0.575, 0, 0, 0, "t");
+    else if (D.tail === "hump") K.loft([[sz - 0.2, 0.12, sh - 0.06, sh + 0.04], [sz - 0.32, 0.12, sh - 0.05, sh + 0.13], [sz - 0.5, 0.07, sh - 0.01, sh + 0.1], [sz - 0.56, 0.02, sh + 0.02, sh + 0.06]], paint2, 12), K.rod([0, sh + 0.03, sz - 0.54], [0, sh + 0.03, sz - 0.6], 0.036, M9.red, 10, 0.036, "t");
+    else if (D.tail === "flick") K.loft([[sz - 0.05, 0.08, sh - 0.12, sh - 0.04], [sz - 0.4, 0.07, sh - 0.03, sh + 0.03], [sz - 0.68, 0.045, sh + 0.06, sh + 0.09]], paint2, 8), K.box(0.06, 0.03, 0.02, M9.red, 0, sh + 0.05, sz - 0.66, 0, 0, 0, "t");
+    else if (D.tail === "rack") K.loft([[sz - 0.05, 0.09, sh - 0.12, sh - 0.04], [sz - 0.42, 0.08, sh - 0.05, sh + 0.05]], paint2, 8), K.box(0.24, 0.02, 0.4, M9.blk, 0, sh + 0.13, sz - 0.5), K.two((q) => (K.rod([q * 0.1, sh + 0.12, sz - 0.62], [q * 0.08, sh - 0.02, sz - 0.4], 0.012, M9.blk, 5), K.rod([q * 0.1, sh + 0.12, sz - 0.34], [q * 0.08, sh - 0.02, sz - 0.3], 0.012, M9.blk, 5))), K.box(0.11, 0.03, 0.02, M9.red, 0, sh + 0.02, sz - 0.44, 0, 0, 0, "t");
+    else if (D.tail === "stub") K.box(0.08, 0.04, 0.03, M9.red, 0, sh - 0.02, bz9 - 0.02, 0, 0, 0, "t");
+    if (/fender|bob|hump|stub|rack/.test(D.tail)) K.guard(0, b, rb, rb + 0.04, wb / 2 + 0.035, D.tail === "fender" ? 60 : 75, D.tail === "fender" ? 200 : D.tail === "bob" ? 165 : 150, D.tail === "rack" || D.tail === "hump" ? M9.blk : paint2, 10);
+    if (D.tail === "fender" || D.tail === "bob") {
+      const a = (D.tail === "fender" ? 178 : 158) * Math.PI / 180, q = rb + 0.07;
+      K.ball(0, rb + Math.sin(a) * q, b + Math.cos(a) * q, 0.05, 0.035, 0.03, M9.red, "t");
+    } else if (!has("noplate")) K.rod([0, sh - 0.02, bz9 + 0.04], [0, sh - 0.2, b - rb * 0.72], 0.012, M9.blk, 5), K.box(0.17, 0.11, 0.01, M9.white, 0, sh - 0.22, b - rb * 0.75, 0.3);
+  } else {
+    /* step-through: a shield for your knees, a floor, and a round behind with the engine in it */
+    K.loft([[hz + 0.1, 0.1, 0.4, hy - 0.02, 3], [hz + 0.04, 0.2, 0.3, hy - 0.08, 3.4], [hz - 0.03, 0.19, 0.24, hy - 0.12, 3.4]], paint2, 14);
+    K.loft([[hz, 0.17, 0.2, 0.3, 5], [hz - 0.2, 0.17, 0.18, 0.26, 5], [sz + 0.16, 0.16, 0.18, 0.27, 5]], M9.dark, 10);
+    K.loft([[sz + 0.2, 0.12, 0.24, sh - 0.12, 3], [sz + 0.08, 0.17, 0.26, sh - 0.05, 2.8], [sz - 0.16, 0.19, 0.3, sh - 0.04, 2.6], [sz - 0.4, 0.13, 0.38, sh - 0.04, 2.4], [sz - 0.52, 0.05, 0.5, sh - 0.1, 2.2]], paint2, 14);
+    K.loft([[sz + 0.2, 0.08, sh - 0.07, sh - 0.01, 3], [sz + 0.02, 0.14, sh - 0.06, sh + 0.02, 3], [sz - 0.24, 0.13, sh - 0.05, sh + 0.05, 3], [sz - 0.42, 0.08, sh - 0.04, sh + 0.05, 3]], seatM, 12);
+    K.ball(0, 0.56, sz - 0.51, 0.055, 0.04, 0.03, M9.red, "t");
+    K.box(0.17, 0.11, 0.01, M9.white, 0, 0.42, sz - 0.5, 0.2);
+    K.loft([[hz + 0.1, 0.06, by - 0.12, by - 0.02], [hz, 0.11, by - 0.13, by + 0.02], [hz - 0.1, 0.09, by - 0.11, by]], paint2, 10);
+  }
+  /* the face */
+  const ly = D.fair === "shield" ? by - 0.06 : hy - (D.fair === "full" ? 0.1 : 0.04), lz = hz + (D.fair === "shield" ? 0.12 : 0.15);
+  if (D.fair === "full") {
+    K.loft([[hz + 0.34, 0.03, hy - 0.2, hy - 0.13], [hz + 0.24, 0.12, hy - 0.26, hy - 0.03], [hz + 0.08, 0.18, hy - 0.3, hy + 0.05], [hz - 0.03, 0.19, hy - 0.26, hy + 0.02]], paint2, 14);
+    K.loft([[hz + 0.24, 0.06, hy - 0.04, hy - 0.01], [hz + 0.14, 0.12, hy, hy + 0.12], [hz + 0.05, 0.13, hy + 0.02, hy + 0.17]], M9.glass, 12);
+    K.two((s) => {
+      const q = [[hz + 0.12, hy - 0.14, 0.155], [0.16, 0.7, 0.185], [0.02, 0.62, 0.185], [-0.24, 0.42, 0.15], [-0.36, 0.24, 0.1], [0.12, 0.17, 0.09], [f - rf - 0.03, 0.32, 0.12], [f - rf - 0.01, 0.55, 0.15]];
+      K.skin([q.map(([z, y, x]) => [s * (x - 0.012), y, z]), q.map(([z, y, x]) => [s * (x + 4e-3), y, z])], paint2, 3);
+      if (has("side")) K.box(6e-3, 0.05, 0.42, acc, s * 0.178, 0.5, -0.04, 0.5);
+    });
+  } else if (D.fair === "mask") K.loft([[hz + 0.24, 0.04, hy - 0.16, hy - 0.02], [hz + 0.16, 0.1, hy - 0.2, hy + 0.05], [hz + 0.06, 0.1, hy - 0.14, hy + 0.1]], paint2, 12);
+  else if (D.fair === "bat") K.loft([[hz + 0.3, 0.08, hy - 0.12, hy + 0.04], [hz + 0.22, 0.24, hy - 0.16, hy + 0.12], [hz + 0.08, 0.34, hy - 0.08, hy + 0.17]], paint2, 16), K.loft([[hz + 0.2, 0.16, hy + 0.08, hy + 0.13], [hz + 0.1, 0.24, hy + 0.12, hy + 0.36]], M9.glass, 12);
+  else if (D.fair === "beak") K.loft([[f + 0.16, 0.02, hy - 0.24, hy - 0.21], [f - 0.1, 0.07, hy - 0.24, hy - 0.15], [hz + 0.14, 0.13, hy - 0.22, hy + 0.02], [hz + 0.02, 0.17, hy - 0.2, hy + 0.05]], paint2, 12), K.loft([[hz + 0.16, 0.1, hy + 0.02, hy + 0.05], [hz + 0.08, 0.13, hy + 0.04, hy + 0.32]], M9.glass, 10), K.two((s) => K.pipe([[s * 0.12, 0.66, hz], [s * 0.22, 0.6, 0.16], [s * 0.2, 0.3, 0.12], [s * 0.1, 0.24, 0.02]], 0.012, M9.blk, 5, 3));
+  else if (D.fair === "plate") K.loft([[hz + 0.15, 0.08, hy - 0.16, hy + 0.08, 4], [hz + 0.13, 0.09, hy - 0.17, hy + 0.09, 4]], acc, 10), K.two((s) => K.skin([[[hz, hy - 0.12], [0.22, 0.62], [-0.08, sh - 0.12], [0.05, sh + 0.02]].map(([z, y]) => [s * 0.11, y, z]), [[hz, hy - 0.12], [0.22, 0.62], [-0.08, sh - 0.12], [0.05, sh + 0.02]].map(([z, y]) => [s * 0.145, y, z])], paint2, 3));
+  if (has("bubble")) K.loft([[hz + 0.26, 0.09, hy - 0.05, hy + 0.02], [hz + 0.18, 0.14, hy - 0.04, hy + 0.16], [hz + 0.08, 0.14, hy, hy + 0.25]], M9.glass, 12);
+  if (D.lamp === "rd") K.ball(0, ly, lz - 0.02, 0.085, 0.085, 0.09, D.chr ? M9.chr : M9.blk, null, 12), K.rod([0, ly, lz + 0.03], [0, ly, lz + 0.075], 0.07, M9.lit, 14, 0.062, "h");
+  else if (D.lamp === "twin") K.two((s) => K.box(0.085, 0.024, 0.05, M9.lit, s * 0.066, hy - 0.13, hz + 0.275, 0.3, s * 0.5, s * 0.3, "h"));
+  else if (D.lamp === "slit") K.box(0.15, 0.1, 0.05, M9.blk, 0, ly - 0.03, hz + (D.fair ? 0.215 : 0.14)), K.box(0.13, 0.022, 0.02, M9.lit, 0, ly - 0.01, hz + (D.fair ? 0.245 : 0.17), 0, 0, 0, "h"), K.box(0.07, 0.022, 0.02, M9.lit, 0, ly - 0.055, hz + (D.fair ? 0.245 : 0.17), 0, 0, 0, "h");
+  /* luggage and the rest */
+  if (D.bags) K.two((s) => K.loft([[b + 0.28, 0.07, 0.34, sh - 0.14, 4, s * 0.25], [b + 0.2, 0.1, 0.28, sh - 0.08, 4, s * 0.26], [b - 0.3, 0.1, 0.28, sh - 0.09, 4, s * 0.26], [b - 0.4, 0.07, 0.34, sh - 0.14, 4, s * 0.25]], paint2, 12));
+  if (has("trunk")) K.loft([[sz - 0.46, 0.2, sh + 0.08, sh + 0.42, 4], [sz - 0.52, 0.24, sh + 0.06, sh + 0.46, 4], [sz - 0.82, 0.24, sh + 0.06, sh + 0.44, 4], [sz - 0.88, 0.19, sh + 0.1, sh + 0.38, 4]], paint2, 12), K.box(0.36, 0.03, 0.02, M9.red, 0, sh + 0.2, sz - 0.885, 0, 0, 0, "t");
+  if (has("cases")) K.two((s) => (K.rod([s * 0.08, sh - 0.04, sz - 0.34], [s * 0.2, sh - 0.1, b + 0.02], 0.014, M9.blk, 5), K.box(0.2, 0.32, 0.42, M9.alu, s * 0.28, sh - 0.2, b + 0.02))), K.box(0.36, 0.26, 0.32, M9.alu, 0, sh + 0.27, sz - 0.54);
+  if (has("crate")) K.box(0.34, 0.03, 0.46, M9.blk, 0, sh + 0.015, sz - 0.5), K.two((q) => K.rod([q * 0.14, sh, sz - 0.62], [q * 0.12, sh - 0.22, sz - 0.4], 0.013, M9.blk, 5));
+  if (has("crate")) K.box(0.42, 0.34, 0.4, opt("box", "") ? mat(opt("box", "#d33"), { roughness: 0.6 }) : M9.wood, 0, sh + 0.2, sz - 0.56), K.box(0.3, 0.05, 0.41, M9.white, 0, sh + 0.25, sz - 0.56);
+  if (has("saddle")) K.two((s) => K.loft([[b + 0.26, 0.05, 0.42, sh - 0.12, 3, s * 0.2], [b, 0.075, 0.36, sh - 0.1, 3, s * 0.21], [b - 0.2, 0.05, 0.42, sh - 0.14, 3, s * 0.2]], M9.tan, 10));
+  if (has("sissy")) K.pipe([[-0.11, sh, sz - 0.38], [-0.1, sh + 0.42, sz - 0.5], [0, sh + 0.56, sz - 0.53], [0.1, sh + 0.42, sz - 0.5], [0.11, sh, sz - 0.38]], 0.011, met, 6, 3);
+  if (has("flag")) K.rod([-0.14, sh, sz - 0.4], [-0.14, sh + 1.2, sz - 0.5], 7e-3, M9.white, 5), K.box(6e-3, 0.16, 0.26, acc, -0.14, sh + 1.12, sz - 0.63);
+  if (has("bar")) K.rod([-0.2, 0.32, 0.3], [0.2, 0.32, 0.3], 0.012, met, 6);
+  if (has("skull")) K.ball(0, hy + 0.06, hz + 0.1, 0.05, 0.06, 0.06, M9.white), K.two((s) => K.ball(s * 0.02, hy + 0.065, hz + 0.152, 0.013, 0.015, 0.01, M9.blk, null, 6));
+  if (has("horns")) K.two((s) => K.pipe([[s * 0.05, hy + 0.05, hz + 0.1], [s * 0.2, hy + 0.08, hz + 0.12], [s * 0.3, hy + 0.24, hz + 0.16]], 0.024, M9.white, 7, 4, 4e-3));
+  if (has("rocket")) K.two((s) => K.loft([[b + 0.5, 0.02, 0.62, 0.66, 2, s * 0.2], [b + 0.34, 0.07, 0.57, 0.71, 2, s * 0.2], [b - 0.3, 0.07, 0.57, 0.71, 2, s * 0.2], [b - 0.38, 0.05, 0.59, 0.69, 2, s * 0.2], [b - 0.48, 0.075, 0.565, 0.715, 2, s * 0.2]], M9.chr, 12));
+  const W9 = [[0, f, rf, wf], [0, b, rb, wb]];
+  if (has("trike")) {
+    W9.splice(1, 1, [-0.46, b, rb, wb], [0.46, b, rb, wb]);
+    K.rod([-0.46, rb, b], [0.46, rb, b], 0.045, M9.eng, 8);
+    K.two((s) => K.guard(s * 0.46, b, rb, rb + 0.05, wb / 2 + 0.03, 10, 175, paint2));
+    K.loft([[sz - 0.2, 0.24, 0.42, sh - 0.02, 4], [sz - 0.32, 0.34, 0.4, sh, 4], [b - 0.42, 0.34, 0.42, sh - 0.02, 4]], paint2, 12);
+  }
+  if (has("sidecar")) {
+    const X = -0.82;
+    W9.push([X - 0.42, -0.1, 0.3, 0.12]);
+    K.loft([[0.98, 0.05, 0.44, 0.52, 2.2, X], [0.8, 0.2, 0.34, 0.66, 2.4, X], [0.35, 0.29, 0.28, 0.8, 2.8, X], [0.05, 0.3, 0.28, 0.72, 2.8, X], [-0.4, 0.28, 0.28, 0.86, 2.8, X], [-0.72, 0.14, 0.4, 0.8, 2.4, X]], paint2, 14);
+    K.loft([[-0.02, 0.22, 0.68, 0.79, 3, X], [-0.36, 0.22, 0.72, 0.92, 3, X]], seatM, 10);
+    K.loft([[0.34, 0.18, 0.76, 0.8, 3, X], [0.24, 0.2, 0.78, 1.04, 3, X]], M9.glass, 10);
+    for (const z of [0.3, -0.4]) K.rod([X + 0.2, 0.36, z], [-0.08, 0.34, z * 0.7], 0.018, frame, 6);
+    K.guard(X - 0.42, -0.1, 0.3, 0.34, 0.09, 15, 170, paint2);
+    K.ball(X, 0.6, 0.86, 0.05, 0.05, 0.05, M9.lit, "h");
+  }
+  return W9;
+}
+/* ---- small planes ---- */
+function plDef(c) {
+  return c.D || (c.D = { y: 1.42, zf: 1.75, zr: -4.1, w: 0.44, span: 4.4, ch: 1.35, wz: 0.75, ey: 0.36, ez: -0.55, r: 0.34, ...c.g || {}, x: " " + (c.x || "") + " " });
+}
+function plShape(c) {
+  const D = plDef(c);
+  return { has: (k) => D.x.includes(" " + k + " "), opt: (k, d) => d, zf: D.zf, zr: D.zr, w: 0.8, gw: 0.6, W: () => 0.5, bot: () => 0.4, top: () => D.y + 0.3, sec: () => [], sideX: () => 0.5, nose: D.y, hood: D.y, belt: D.y, tail: D.y, roof: D.y + 1, y0: 0.4, f: 0.7, b: -2, r: 0.34, Ra: 0.34, axles: [], arch: [], cap: 0, wt: 0, rb: -1, rg: -1.4, cw: 0.4, zs: [] };
+}
+function plCockpit(c) {
+  const D = plDef(c), y = D.y + D.ey, z = D.ez;
+  return { eye: [0, y, z], dash: { y: y - 0.3, z: z + 0.74, w: Math.max(0.66, D.w * 1.7) }, wheel: { p: [0, y - 0.36, z + 0.42], R: 0.14, style: "yoke", tilt: 0.5 }, c: { dash: "#2a2622", trim: "#c9a24a", seat: "#6b3f24", wood: "#6b3b1f" }, gauge: "retro", roof: null, single: true, cabBack: 0.5 };
+}
+function plBuild(c, body, paint2, P) {
+  const D = plDef(c), K = kitTools(body, THREE8), M9 = kitMats(P), has = (k) => D.x.includes(" " + k + " "), acc = mat((/ sc:(\S+)/.exec(D.x) || [0, "#f3e9d2"])[1], { roughness: 0.5 }), wm = has("accwing") ? acc : paint2, { y, zf, zr, w: w2, span, ch, wz, ez } = D, hw = w2;
+  const strut = (a, b, r = 0.022) => K.rod(a, b, r, has("wood") ? M9.wood : M9.alu, 6);
+  const wing = (Y2, s0, S9, z, C9, m = wm, dih = 0.06, tip = 0.8) => K.two((s) => {
+    K.wing([[s * s0, z, z - C9, Y2, 0.085], [s * S9 * 0.7, z, z - C9, Y2 + dih * 0.7 * S9 / 4, 0.08], [s * S9 * 0.93, z - 0.04, z - C9 * 0.97, Y2 + dih * S9 / 4, 0.065], [s * S9, z - C9 * (1 - tip) * 0.8, z - C9 * 0.86, Y2 + dih * S9 / 4 + 0.01, 0.03]], m);
+    K.box(S9 * 0.36, 0.012, 0.012, M9.blk, s * S9 * 0.7, Y2 + 0.06 + dih * 0.7 * S9 / 4, z - C9 * 0.76);
+  });
+  if (has("ultra")) {
+    /* a seat, some tubes and a big sail */
+    const ty = y + 1.35;
+    K.rod([0, ty - 0.1, 1.2], [0, y - 0.35, zr], 0.035, M9.alu, 7);
+    K.two((s) => K.wing([[0, 1.1, -0.7, ty, 0.06], [s * span * 0.6, 0.75, -0.75, ty + 0.12, 0.05], [s * span, 0.2, -0.85, ty + 0.2, 0.03]], s > 0 || !has("two") ? paint2 : acc));
+    K.two((s) => (strut([s * 0.35, 0.5, 0.35], [s * span * 0.55, ty + 0.08, 0.1], 0.016), strut([s * 0.35, 0.5, 0.35], [0, ty, 0.3]), strut([s * 0.35, 0.5, -0.9], [0, ty - 0.15, -0.8]), K.rod([s * 0.35, 0.5, 0.8], [s * 0.35, 0.5, -0.9], 0.025, M9.alu, 6)));
+    K.box(0.5, 0.08, 0.5, M9.dark, 0, y - 0.4, ez), K.box(0.5, 0.55, 0.08, M9.dark, 0, y - 0.14, ez - 0.28, -0.2);
+    K.loft([[1.25, 0.12, 0.42, 0.66], [0.9, 0.3, 0.38, 0.86], [0.4, 0.32, 0.4, 0.8], [0, 0.2, 0.42, 0.6]], acc, 12);
+    K.box(0.34, 0.34, 0.4, M9.eng, 0, ty - 0.35, -0.95);
+  } else {
+    /* the body: round where the engine is, thinning to the tail */
+    const n = has("radial"), T4 = D.y, nose = n ? [[zf, hw * 0.72, T4 - hw * 0.72, T4 + hw * 0.72, 2], [zf - 0.12, hw * 1.05, T4 - hw * 1.05, T4 + hw * 1.05, 2], [zf - 0.62, hw * 1.08, T4 - hw * 1.08, T4 + hw * 1.08, 2]] : [[zf, 0.16, T4 - 0.16, T4 + 0.16, 2], [zf - 0.2, hw * 0.75, T4 - hw * 0.8, T4 + hw * 0.6, 2.6], [zf - 0.7, hw * 0.96, T4 - hw, T4 + hw * 0.76, 3]];
+    if (n) K.loft(nose, has("bare") ? M9.eng : acc, 16), K.rod([0, T4, zf - 0.02], [0, T4, zf + 0.12], 0.13, M9.eng, 12, 0.08);
+    K.loft([...n ? [[zf - 0.6, hw * 0.98, T4 - hw * 0.98, T4 + hw * 0.94, 2.2]] : nose, [zf - 1.2, hw, T4 - hw * 1.05, T4 + hw * 0.92, 3], [ez + 0.55, hw, T4 - hw * 1.05, T4 + hw * 0.95, 3], [ez - 0.75, hw * 0.94, T4 - hw, T4 + hw * 1.02, 2.8], [(ez + zr) / 2 - 0.4, hw * 0.55, T4 - hw * 0.55, T4 + hw * 0.72, 2.6], [zr + 0.3, 0.07, T4 - 0.04, T4 + 0.26, 2.4]], paint2, 16);
+    if (has("band")) K.loft([[ez - 1.35, hw * 0.8, T4 - hw * 0.84, T4 + hw * 0.96, 2.7], [ez - 1.6, hw * 0.74, T4 - hw * 0.77, T4 + hw * 0.92, 2.7]], acc, 16);
+    if (has("teeth")) K.two((s) => {
+      K.loft([[zf - 0.2, 0.02, T4 - hw * 0.5, T4 - hw * 0.1, 2.4, s * hw * 0.82], [zf - 0.75, 0.02, T4 - hw * 0.45, T4 - hw * 0.25, 2.4, s * hw * 0.97]], M9.red, 8);
+      for (let i = 0; i < 4; i++) K.box(0.03, 0.09, 0.06, M9.white, s * hw * (0.86 + i * 0.035), T4 - hw * 0.2, zf - 0.26 - i * 0.12, 0.78);
+      K.ball(s * hw * 0.86, T4 + hw * 0.34, zf - 0.42, 0.03, 0.09, 0.09, M9.white), K.ball(s * hw * 0.9, T4 + hw * 0.33, zf - 0.4, 0.03, 0.04, 0.04, M9.blk);
+    });
+    /* tail */
+    K.two((s) => K.wing([[0, zr + 0.95, zr + 0.12, T4 + 0.12, 0.06], [s * 1.05, zr + 0.8, zr + 0.1, T4 + 0.12, 0.05], [s * 1.35, zr + 0.5, zr + 0.16, T4 + 0.12, 0.03]], wm));
+    K.skin([-1, 1].map((s) => [[zr + 1.05, 0.1], [zr + 0.62, 0.62], [zr + 0.2, 0.98], [zr - 0.12, 0.92], [zr - 0.2, 0.4], [zr, -0.02]].map(([z, h]) => [s * 0.025, T4 + 0.12 + h, z])), has("acctail") ? acc : paint2, 3);
+    /* seats: open with a little screen, or a glass cabin */
+    if (has("cabin")) {
+      const tp = T4 + hw * 0.9 + 0.55;
+      K.loft([[ez + 1.15, hw * 0.8, T4 + hw * 0.5, T4 + hw * 0.92, 3], [ez + 0.62, hw * 0.92, T4 + hw * 0.5, tp, 4], [ez - 0.55, hw * 0.92, T4 + hw * 0.5, tp, 4], [ez - 1.5, hw * 0.5, T4 + hw * 0.4, T4 + hw * 0.95, 3]], P.glass, 14);
+      K.box(hw * 1.7, 0.05, 1.3, paint2, 0, tp + 0.01, ez + 0.02);
+      K.two((s) => (K.rod([s * hw * 0.9, T4 + hw * 0.8, ez + 0.95], [s * hw * 0.84, tp, ez + 0.62], 0.025, paint2, 6), K.rod([s * hw * 0.93, T4 + hw * 0.8, ez - 0.2], [s * hw * 0.88, tp, ez - 0.2], 0.03, paint2, 6)));
+    } else if (has("bubble")) K.loft([[ez + 0.95, 0.12, T4 + hw * 0.7, T4 + hw * 0.95, 2.2], [ez + 0.5, hw * 0.78, T4 + hw * 0.5, T4 + hw + 0.4, 2.2], [ez - 0.1, hw * 0.84, T4 + hw * 0.5, T4 + hw + 0.52, 2.2], [ez - 0.8, hw * 0.6, T4 + hw * 0.5, T4 + hw + 0.32, 2.2], [ez - 1.3, 0.1, T4 + hw * 0.7, T4 + hw * 0.98, 2.2]], P.glass, 14);
+    else for (const q of has("twoseat") ? [ez, ez + 0.95] : [ez]) {
+      K.loft([[q + 0.36, 0.2, T4 + hw * 0.86, T4 + hw * 0.99, 2.6], [q + 0.3, 0.3, T4 + hw * 0.8, T4 + hw + 0.04, 2.6], [q - 0.32, 0.29, T4 + hw * 0.8, T4 + hw + 0.06, 2.6], [q - 0.4, 0.2, T4 + hw * 0.9, T4 + hw * 1.02, 2.6]], M9.tan, 14);
+      K.loft([[q + 0.24, 0.23, T4 + hw * 0.8, T4 + hw + 0.066, 2.6], [q - 0.26, 0.23, T4 + hw * 0.8, T4 + hw + 0.07, 2.6]], M9.blk, 12);
+      K.loft([[q + 0.52, 0.16, T4 + hw * 0.95, T4 + hw * 0.95 + 0.04, 2.2], [q + 0.38, 0.25, T4 + hw * 0.9, T4 + hw + 0.27, 2.2]], P.glass, 10);
+      K.box(0.36, 0.3, 0.07, M9.tan, 0, T4 + hw + 0.06, q - 0.32, -0.15);
+    }
+    /* wings */
+    const lo = T4 - hw * 0.8, hi = T4 + hw + 0.78;
+    if (has("bi") || has("tri")) {
+      const L9 = has("tri") ? [lo, T4 + hw * 0.7, hi + 0.1] : [lo, hi], X = span * 0.72;
+      L9.forEach((Y2, i) => wing(Y2, i === L9.length - 1 ? 0 : hw * 0.8, span * (i === L9.length - 1 ? 1 : has("tri") ? 0.92 - 0.05 * (1 - i) : 0.94), wz + i * 0.22, ch, i % 2 && has("mix") ? acc : wm, 0.05, 0.7));
+      const top = L9.length - 1;
+      K.two((s) => {
+        for (const o of [0.12, ch * 0.66]) {
+          strut([s * X, lo + 0.06, wz - o], [s * X, L9[top] + 0.02, wz + top * 0.22 - o], 0.026);
+          strut([s * hw * 0.7, T4 + hw * 0.8, wz + 0.1 - o], [s * hw * 1.1, L9[top] + 0.02, wz + top * 0.22 - o], 0.02);
+        }
+        K.rod([s * hw, lo + 0.06, wz - ch * 0.4], [s * X, L9[top], wz + top * 0.22 - ch * 0.4], 5e-3, M9.blk, 4), K.rod([s * hw * 1.1, L9[top], wz + top * 0.22 - ch * 0.4], [s * X, lo + 0.06, wz - ch * 0.4], 5e-3, M9.blk, 4);
+      });
+    } else if (has("high")) {
+      const Y2 = T4 + hw * 0.9 + 0.62;
+      wing(Y2, 0, span, wz, ch, wm, 0.1, 0.8);
+      K.two((s) => strut([s * hw * 0.9, T4 - hw * 0.6, wz - 0.45], [s * span * 0.52, Y2 + 0.03, wz - 0.4], 0.03));
+    } else wing(lo + 0.02, hw * 0.6, span, wz, ch, wm, 0.42, 0.72);
+    if (has("twin")) K.two((s) => K.loft([[wz + 0.95, 0.12, lo + 0.02, lo + 0.26, 2, s * 1.5], [wz + 0.7, 0.25, lo - 0.14, lo + 0.36, 2.2, s * 1.5], [wz - 0.4, 0.24, lo - 0.12, lo + 0.34, 2.4, s * 1.5], [wz - 1.5, 0.05, lo + 0.06, lo + 0.2, 2, s * 1.5]], acc, 12));
+    if (has("spray")) K.rod([-span * 0.8, lo - 0.16, wz - ch - 0.02], [span * 0.8, lo - 0.16, wz - ch - 0.02], 0.02, M9.alu, 6), [-3, -2, -1, 1, 2, 3].forEach((i) => K.box(0.03, 0.1, 0.03, M9.blk, i * span * 0.24, lo - 0.22, wz - ch - 0.02));
+    if (has("guns")) K.two((s) => K.rod([s * 0.13, T4 + hw * 0.96, zf - 1.2], [s * 0.13, T4 + hw * 0.98, zf - 0.35], 0.035, M9.eng, 7));
+    K.two((s) => K.pipe([[s * hw * 0.7, T4 - hw * 0.5, zf - 0.4], [s * hw * 0.95, T4 - hw * 0.8, zf - 0.6], [s * hw * 0.95, T4 - hw * 0.95, zf - 1.1]], 0.035, M9.eng, 7, 3));
+  }
+  K.two((s) => K.ball(s * (has("ultra") ? 0.42 : span * 0.98), has("ultra") ? 0.6 : D.x.includes(" high ") ? y + hw + 0.72 : y - hw * 0.75 + (has("bi") || has("tri") ? 0.1 : 0.44 * span / 4.4), wz - 0.45, 0.04, 0.03, 0.06, s > 0 ? M9.red : mat("#2aff6a", { emissive: "#1fe05a", emissiveIntensity: 1.6 })));
+  /* what it stands on */
+  if (has("floats")) {
+    K.two((s) => {
+      K.loft([[1.9, 0.05, 0.42, 0.5, 2.4, s * 0.95], [1.4, 0.24, 0.22, 0.6, 3, s * 0.95], [0, 0.28, 0.14, 0.62, 3, s * 0.95], [-0.6, 0.26, 0.2, 0.6, 3, s * 0.95], [-2.2, 0.08, 0.42, 0.56, 2.4, s * 0.95]], acc, 12);
+      for (const z of [0.9, -0.7]) strut([s * 0.95, 0.58, z], [s * hw * 0.8, y - hw * 0.8, z * 0.8], 0.03);
+    });
+    for (const z of [0.9, -0.7]) strut([-0.95, 0.58, z], [0.95, 0.58, z], 0.022);
+    return [[-0.95, 0.95, 0.18, 0.12], [0.95, 0.95, 0.18, 0.12], [-0.95, -0.9, 0.18, 0.12], [0.95, -0.9, 0.18, 0.12]];
+  }
+  const gx = has("ultra") ? 0.62 : 0.82, gz = has("nosewheel") ? -0.25 : 0.62, r = D.r;
+  K.two((s) => (strut([s * gx, r, gz], [s * hw * 0.75, has("ultra") ? 0.5 : y - hw * 0.9, gz + 0.12], 0.032), strut([s * gx, r, gz], [s * hw * 0.75, has("ultra") ? 0.5 : y - hw * 0.9, gz - 0.35], 0.024)));
+  if (has("spats")) K.two((s) => K.loft([[gz + 0.42, 0.04, r - 0.04, r + 0.08, 2.2, s * gx], [gz + 0.18, 0.13, r - 0.14, r + 0.34, 2.4, s * gx], [gz - 0.2, 0.12, r - 0.12, r + 0.28, 2.4, s * gx], [gz - 0.62, 0.03, r + 0.02, r + 0.1, 2.2, s * gx]], paint2, 12));
+  if (!has("nosewheel")) strut([-gx, r, gz], [gx, r, gz], 0.02);
+  if (has("nosewheel")) {
+    strut([0, 0.24, zf - 0.75], [0, y - hw * 0.8, zf - 0.85], 0.03);
+    return [[-gx, gz, r, 0.16], [gx, gz, r, 0.16], [0, zf - 0.75, 0.24, 0.12]];
+  }
+  strut([0, 0.14, zr + 0.55], [0, y - 0.08, zr + 0.75], 0.022);
+  return [[-gx, gz, r, D.ww || 0.16], [gx, gz, r, D.ww || 0.16], [0, zr + 0.55, 0.14, 0.07]];
+}
+/* the propeller: two blades and, once it's going, just a shimmer */
+var PROP9 = null;
+function plProp(g, c) {
+  const D = plDef(c), ud = g.userData;
+  if (!PROP9) {
+    const t2 = new THREE8.Group(), K = kitTools(t2, THREE8), S9 = (q) => K.skin([[0.06, 0.05, 0.9], [0.3, 0.085, 0.6], [0.7, 0.08, 0.35], [1, 0.02, 0.2]].map(([r, w2, tw]) => [[-1, 0], [0, 1], [1, 0], [0, -1]].map(([u, v]) => [q * (u * w2 * Math.cos(tw) - v * 0.015 * Math.sin(tw)), q * r, u * w2 * Math.sin(tw) + v * 0.015])), null);
+    const L = [S9(1), S9(-1), K.loft([[0.2, 0.02, -0.02, 0.02, 2], [0.12, 0.08, -0.08, 0.08, 2], [-0.02, 0.1, -0.1, 0.1, 2]], null, 12)], P9 = [], N9 = [];
+    for (const o of L) {
+      const ix = o.geometry.index.array;
+      for (const i of ix) P9.push(...[0, 1, 2].map((e) => o.geometry.attributes.position.array[i * 3 + e])), N9.push(...[0, 1, 2].map((e) => o.geometry.attributes.normal.array[i * 3 + e]));
+    }
+    const q = new THREE8.BufferGeometry();
+    q.setAttribute("position", new THREE8.Float32BufferAttribute(P9, 3));
+    q.setAttribute("normal", new THREE8.Float32BufferAttribute(N9, 3));
+    PROP9 = { g: q, m: new THREE8.MeshStandardMaterial({ color: "#4a2f1a", roughness: 0.45, metalness: 0.1 }), dg: new THREE8.CircleGeometry(1, 28), dm: new THREE8.MeshBasicMaterial({ color: "#d9d3c4", transparent: true, opacity: 0.16, depthWrite: false, side: THREE8.DoubleSide }) };
+  }
+  const U3 = " ultra ", at = D.x.includes(" twin ") ? [[-1.5, D.y - D.w * 0.8 + 0.14, D.wz + 0.98], [1.5, D.y - D.w * 0.8 + 0.14, D.wz + 0.98]] : D.x.includes(U3) ? [[0, D.y + 1, -1.2]] : [[0, D.y, D.zf + 0.06]], L = [];
+  for (const p of at) {
+    const o = new THREE8.Group(), a = new THREE8.Mesh(PROP9.g, PROP9.m), d = new THREE8.Mesh(PROP9.dg, PROP9.dm), s = D.pr || (at.length > 1 ? 0.72 : 0.98);
+    o.position.set(...p);
+    o.scale.setScalar(s);
+    d.position.z = 0.03;
+    d.visible = false;
+    d.userData.keep = true;
+    o.userData.cockpit = true;
+    o.add(a, d);
+    ud.body.add(o);
+    L.push({ o, a, d });
+  }
+  ud.prop = { L, v: 0 };
+}
+function plSpin(car, dt) {
+  const p = car.mesh.userData.prop, off = typeof player !== "undefined" && car === player && (W2.engineOff || !!foot), thr = car.input ? Math.max(car.input.throttle || 0, car.boosting ? 1 : 0) : 0, want = off ? 0 : 16 + 34 * Math.max(thr, Math.min(1, Math.abs(car.speed || 0) / 30));
+  p.v += (want - p.v) * Math.min(1, dt * (want > p.v ? 1.6 : 0.8));
+  for (const q of p.L) {
+    q.o.rotation.z += p.v * dt;
+    q.d.visible = p.v > 14;
+    q.a.visible = p.v < 26;
+  }
+}
+/* ---- everything else with wheels: farm machines, buggies, and things that should not be on the road ---- */
+var KVK = {
+  quad: { f: 0.62, b: -0.62, tx: 0.46, r: 0.31, r2: 0.33, ww: 0.24, eye: [0, 1.58, -0.12], bars: [0, 1.12, 0.36], zf: 1, zr: -1 },
+  tractor: { f: 1.2, b: -0.95, tx: 0.62, tx2: 0.8, r: 0.42, r2: 0.78, ww: 0.22, ww2: 0.42, eye: [0, 2.1, -0.75], wheel: [0, 1.72, -0.2], zf: 1.85, zr: -1.75 },
+  cart: { f: 0.95, b: -0.78, tx: 0.52, r: 0.25, ww: 0.18, eye: [0.27, 1.52, -0.18], wheel: [0.27, 1.12, 0.3], zf: 1.35, zr: -1.35, cap: 1 },
+  tuk: { f: 1.08, b: -0.9, tx: 0.55, r: 0.27, ww: 0.13, three: 1, eye: [0, 1.52, 0.1], wheel: [0, 1.12, 0.56], bar9: 1, zf: 1.4, zr: -1.45 },
+  mower: { f: 0.6, b: -0.55, tx: 0.36, tx2: 0.42, r: 0.18, r2: 0.29, ww: 0.14, ww2: 0.24, eye: [0, 1.5, -0.42], wheel: [0, 1.04, 0.02], zf: 1, zr: -0.95 },
+  fork: { f: 0.75, b: -0.72, tx: 0.5, r: 0.32, r2: 0.26, ww: 0.24, eye: [0, 1.86, -0.14], wheel: [0, 1.44, 0.34], zf: 1.1, zr: -1.2 },
+  roll: { f: 1.05, b: -0.95, tx: 0, r: 0.55, ww: 1.3, eye: [0, 2.05, -0.2], wheel: [0, 1.62, 0.28], zf: 1.65, zr: -1.6 },
+  odd: { f: 0.85, b: -0.85, tx: 0.62, r: 0.28, ww: 0.2, eye: [0, 1.5, -0.2], wheel: [0, 1.08, 0.3], zf: 1.35, zr: -1.35 }
+};
+function kvDef(c) {
+  return c.D || (c.D = { ...KVK[c.kv.split(":")[0]], ...c.g || {}, x: " " + (c.x || "") + " ", k: c.kv.split(":")[1] || "" });
+}
+function kvShape(c) {
+  const D = kvDef(c), w2 = Math.max(D.tx || 0.6, D.tx2 || 0) + 0.12;
+  return { has: (k) => D.x.includes(" " + k + " "), opt: (k, d) => d, zf: D.zf, zr: D.zr, w: w2, gw: w2, W: () => w2, bot: () => 0.35, top: () => 0.9, sec: () => [], sideX: () => w2, nose: 0.85, hood: 0.9, belt: 1, tail: 0.95, roof: 1.8, y0: 0.3, f: D.f, b: D.b, r: D.r, Ra: D.r, axles: [D.f, D.b], arch: [D.f, D.b], cap: D.cap || 0, wt: 0, rb: -0.5, rg: -0.7, cw: 0.3, zs: [], open: 1 };
+}
+function kvCockpit(c) {
+  const D = kvDef(c), e = D.eye, bars = D.bars || D.bar9 && D.wheel;
+  return bars ? { eye: e, lean: D.bars ? 0.14 : 0, dash: null, wheel: { p: bars, R: 0.3, style: "bars" }, c: { dash: "#1d2029", trim: "#ff5a3c", seat: "#22252c" }, gauge: "digital", roof: null, onWheel: true, ...D.cap ? {} : { single: true } } : { eye: e, dash: { y: e[1] - 0.48, z: e[2] + 0.76, w: 0.55 }, wheel: { p: D.wheel, R: 0.17, style: "retro", tilt: 0.7 }, c: { dash: "#23262c", trim: "#c9a24a", seat: "#23262e", wood: "#6b3b1f" }, gauge: "analog", roof: null, ...D.cap ? {} : { single: true } };
+}
+function kvBuild(c, body, paint2, P) {
+  const D = kvDef(c), K = kitTools(body, THREE8), M9 = kitMats(P), has = (k) => D.x.includes(" " + k + " "), k = c.kv.split(":")[0], { f, b, tx: tx2, r } = D, r2 = D.r2 || r, bx2 = D.tx2 || tx2, ww = D.ww, w9 = D.ww2 || ww, acc = mat((/ sc:(\S+)/.exec(D.x) || [0, "#f2efe6"])[1], { roughness: 0.5 }), E = D.eye, W4 = [[-tx2, f, r, ww], [tx2, f, r, ww], [-bx2, b, r2, w9], [bx2, b, r2, w9]];
+  const lamps = (y, z, x, q = 0.07) => K.two((s) => (K.ball(s * x, y, z - 0.03, q * 1.15, q * 1.15, 0.07, M9.blk), K.rod([s * x, y, z + 0.01], [s * x, y, z + 0.05], q, M9.lit, 12, q * 0.9, "h"))), tails = (y, z, x) => K.two((s) => K.box(0.12, 0.06, 0.03, M9.red, s * x, y, z, 0, 0, 0, "t")), seat = (x, y, z, w2 = 0.5, m = M9.seat) => (K.loft([[z + 0.26, w2 * 0.42, y - 0.08, y, 4, x], [z + 0.2, w2 * 0.5, y - 0.1, y + 0.02, 4, x], [z - 0.24, w2 * 0.5, y - 0.1, y + 0.02, 4, x]], m, 12), K.box(w2 * 0.94, 0.5, 0.1, m, x, y + 0.24, z - 0.26, -0.14)), post = () => D.wheel && !D.bar9 && K.rod([D.wheel[0], D.wheel[1] - 0.02, D.wheel[2]], [D.wheel[0], D.wheel[1] - 0.45, D.wheel[2] + 0.3], 0.022, M9.blk, 7), sy = E[1] - 0.72;
+  post();
+  if (k === "quad") {
+    K.loft([[0.95, 0.12, 0.5, 0.66], [0.75, 0.2, 0.46, 0.84], [0.35, 0.19, 0.5, 0.98], [0.05, 0.15, 0.6, 0.92], [-0.1, 0.12, 0.6, 0.82]], paint2, 12);
+    K.loft([[0.06, 0.1, 0.78, 0.86, 3], [-0.2, 0.16, 0.76, 0.88, 3], [-0.75, 0.15, 0.8, 0.94, 3]], M9.seat, 12);
+    K.loft([[-0.3, 0.16, 0.6, 0.8], [-0.95, 0.12, 0.74, 0.86]], paint2, 10);
+    K.two((s) => (K.guard(s * tx2, f, r, r + 0.1, 0.16, 20, 155, paint2), K.guard(s * tx2, b, r2, r2 + 0.1, 0.17, 25, 165, paint2), K.rod([s * 0.1, 0.42, f], [s * tx2, r, f], 0.025, M9.blk, 6), K.rod([s * 0.12, 0.72, f], [s * (tx2 - 0.1), r + 0.05, f], 0.03, M9.red.x || acc, 7), K.box(0.2, 0.03, 0.42, M9.blk, s * 0.32, 0.36, 0)));
+    K.loft([[0.3, 0.13, 0.28, 0.6], [-0.3, 0.13, 0.28, 0.62]], M9.eng, 10);
+    K.rod([-tx2, r2, b], [tx2, r2, b], 0.03, M9.eng, 7);
+    K.rod([-0.33, 1.12, 0.35], [0.33, 1.12, 0.35], 0.015, M9.blk, 6), K.rod([0, 1.12, 0.36], [0, 0.8, 0.5], 0.03, M9.blk, 6);
+    K.two((s) => K.rod([s * 0.2, 1.12, 0.35], [s * 0.35, 1.12, 0.35], 0.022, M9.blk, 7));
+    if (has("rack")) for (const [z, y] of [[0.72, 0.93], [-0.72, 1]]) for (let i = -2; i <= 2; i++) K.rod([i * 0.14, y, z - 0.2], [i * 0.14, y, z + 0.2], 0.01, M9.blk, 5), i === 0 && [-0.2, 0.2].forEach((o) => K.two((q) => K.rod([q * 0.2, y, z + o], [q * 0.14, y - 0.18, z + o * 0.6], 0.012, M9.blk, 5)) || K.rod([-0.32, y, z + o], [0.32, y, z + o], 0.012, M9.blk, 5));
+    if (has("bull")) K.pipe([[-0.24, 0.42, 0.98], [-0.2, 0.8, 1.08], [0.2, 0.8, 1.08], [0.24, 0.42, 0.98]], 0.02, M9.blk, 6, 3);
+    if (has("box")) K.box(0.6, 0.35, 0.45, M9.wood, 0, 1.2, -0.75);
+    if (has("wing")) K.wing([[-0.55, -0.7, -1.05, 1.25, 0.04], [0.55, -0.7, -1.05, 1.25, 0.04]], paint2), K.two((s) => K.box(0.03, 0.4, 0.12, M9.blk, s * 0.3, 1.05, -0.85));
+    lamps(0.78, 0.84, 0.14, 0.05), tails(0.82, -0.96, 0.1);
+  } else if (k === "tractor") {
+    const h = 1.32, old = has("old");
+    K.loft([[1.72, 0.2, 0.72, h - 0.1, old ? 2.4 : 4], [1.6, 0.27, 0.62, h, old ? 2.6 : 4.5], [0.6, 0.28, 0.62, h + 0.05, old ? 2.6 : 4.5], [0.1, 0.28, 0.62, h + 0.08, old ? 2.8 : 4.5]], paint2, 14);
+    K.loft([[1.5, 0.16, 0.5, 0.8], [0, 0.2, 0.5, 0.85], [-1.2, 0.24, 0.55, 1, 3]], M9.eng, 10);
+    for (let i = 0; i < 5; i++) K.box(0.4, 0.025, 0.02, M9.blk, 0, 0.76 + i * 0.09, 1.71 - (i === 0 ? 0 : 0.01));
+    K.rod([-tx2, r, f], [tx2, r, f], 0.05, M9.eng, 7), K.rod([-bx2, r2, b], [bx2, r2, b], 0.09, M9.eng, 8);
+    K.two((s) => K.guard(s * bx2, b, r2, r2 + 0.08, 0.24, 5, 150, paint2, 11));
+    K.rod([0.17, h, 0.9], [0.17, h + 0.75, 0.9], 0.035, M9.blk, 8), K.rod([0.17, h + 0.72, 0.9], [0.17, h + 0.84, 0.82], 0.03, M9.chr, 8);
+    seat(0, sy, E[2] - 0.05, 0.46, M9.dark);
+    K.box(1.1, 0.05, 0.7, M9.blk, 0, sy - 0.42, E[2] + 0.4);
+    if (has("cab")) K.loft([[0.32, 0.6, 1.25, 2.55, 6], [0.25, 0.66, 1.2, 2.62, 7], [-1.25, 0.66, 1.3, 2.62, 7]], P.glass, 16), K.box(1.5, 0.12, 1.8, paint2, 0, 2.68, -0.5), K.two((s) => (K.rod([s * 0.64, 1.25, 0.24], [s * 0.64, 2.62, 0.2], 0.035, M9.blk, 6), K.rod([s * 0.64, 1.35, -1.22], [s * 0.64, 2.62, -1.22], 0.035, M9.blk, 6), K.box(0.12, 0.08, 0.06, M9.lit, s * 0.5, 2.7, 0.41, 0, 0, 0, "h")));
+    if (has("roof")) K.box(1.3, 0.06, 1.3, acc, 0, 2.5, -0.7), K.two((s) => [-1.3, -0.1].forEach((z) => K.rod([s * 0.6, 1.3, z], [s * 0.6, 2.5, z], 0.025, M9.blk, 6)));
+    if (has("loader")) K.two((s) => K.pipe([[s * 0.42, 1.35, 0.1], [s * 0.44, 1.45, 1.2], [s * 0.44, 0.6, 2.1]], 0.05, M9.dark, 6, 3)), K.skin([-1, 1].map((s) => [[2.15, 0.2], [2.7, 0.18], [2.75, 0.24], [2.3, 0.3], [2.2, 0.8], [2.1, 0.8]].map(([z, y]) => [s * 0.85, y, z])), M9.dark, 3);
+    if (has("hay")) K.rod([-0.6, 1.5, -1.9], [0.6, 1.5, -1.9], 0.55, mat("#c9a955", { roughness: 1 }), 16);
+    if (has("flame")) K.two((s) => K.loft([[1.2, 0.01, 0.95, 1.1, 2, s * 0.285], [0.3, 0.012, 0.8, 1.25, 2, s * 0.29]], acc, 6));
+    lamps(1.12, 1.68, 0.17, 0.065), tails(1.55, -1.5, 0.8);
+  } else if (k === "cart") {
+    K.loft([[1.34, 0.42, 0.36, 0.56, 3], [1.15, 0.52, 0.3, 0.8, 3], [0.72, 0.56, 0.32, 1, 3.4], [0.6, 0.55, 0.32, 0.98, 3.4]], paint2, 14);
+    K.box(1.1, 0.09, 1.5, M9.dark, 0, 0.36, 0.05), K.loft([[0.05, 0.54, 0.38, 0.74, 5], [-0.5, 0.56, 0.38, 0.76, 5], [-1.3, 0.5, 0.42, 0.78, 4]], paint2, 14);
+    K.box(1.02, 0.12, 0.5, acc, 0, 0.82, -0.2), K.box(1.02, 0.4, 0.1, acc, 0, 1.08, -0.5, -0.14);
+    if (!has("open")) K.loft([[0.72, 0.5, 1.98, 2.02, 5], [0.66, 0.58, 1.96, 2.06, 5], [-1.12, 0.58, 1.96, 2.06, 5]], has("awn") ? acc : M9.white, 14), K.two((s) => (K.rod([s * 0.52, 0.95, 0.72], [s * 0.52, 1.98, 0.5], 0.02, M9.alu, 6), K.rod([s * 0.52, 0.8, -1.05], [s * 0.52, 1.98, -0.98], 0.02, M9.alu, 6))), K.box(1.02, 0.9, 0.015, P.glass, 0, 1.48, 0.62, -0.2);
+    if (has("clubs")) for (const s of [-0.24, 0.24]) K.rod([s, 0.76, -1.2], [s, 1.5, -1.32], 0.13, s > 0 ? M9.blk : acc, 10), [0, 1, 2].forEach((i) => K.rod([s + i * 0.05 - 0.05, 1.5, -1.32], [s + i * 0.06 - 0.06, 1.72, -1.36], 0.012, M9.alu, 5));
+    if (has("lift")) K.two((s) => K.guard(s * tx2, f, r, r + 0.08, 0.13, 20, 160, M9.blk));
+    if (has("gold")) K.ball(0, 0.98, 1.05, 0.06, 0.08, 0.05, M9.gold);
+    lamps(0.68, 1.24, 0.34, 0.07), tails(0.6, -1.33, 0.36);
+  } else if (k === "tuk") {
+    W4.splice(0, 2, [0, f, r, ww]);
+    K.loft([[1.3, 0.2, 0.4, 0.72, 3], [1.14, 0.42, 0.34, 1.02, 3.2], [0.86, 0.52, 0.32, 1.14, 4], [0.76, 0.54, 0.32, 1.12, 4]], paint2, 14);
+    K.box(1.14, 0.1, 2.3, M9.dark, 0, 0.36, -0.3);
+    K.loft([[-0.55, 0.6, 0.38, 0.84, 6], [-1.3, 0.6, 0.38, 1.12, 6], [-1.42, 0.52, 0.42, 1.04, 5]], paint2, 14);
+    seat(0, sy, E[2] - 0.05, 0.5, acc);
+    if (has("pickup")) K.two((s) => K.box(0.05, 0.4, 1.3, paint2, s * 0.62, 0.95, -0.85)), K.box(1.24, 0.4, 0.05, paint2, 0, 0.95, -1.5), [0, 1, 2, 3, 4].forEach((i) => K.ball((i % 3 - 1) * 0.34, 1.06, -0.55 - i * 0.18, 0.2, 0.2, 0.2, mat(["#e8862a", "#d94f2a", "#8fae3a"][i % 3], { roughness: 0.6 })));
+    else K.box(1.04, 0.14, 0.42, acc, 0, 0.92, -0.82), K.box(1.04, 0.42, 0.1, acc, 0, 1.16, -1.06, -0.1);
+    const zz = has("pickup") ? -0.25 : -1.28;
+    K.loft([[0.92, 0.5, 1.92, 1.97, 4], [0.7, 0.6, 1.9, 2.05, 4], [zz, 0.6, 1.9, 2.05, 4], [zz - 0.1, 0.52, 1.9, 1.98, 4]], has("roofc") ? acc : paint2, 14);
+    K.two((s) => (K.rod([s * 0.5, 1.1, 0.86], [s * 0.54, 1.92, 0.7], 0.022, M9.blk, 6), K.rod([s * 0.56, 1, zz], [s * 0.56, 1.92, zz], 0.022, M9.blk, 6)));
+    K.box(1, 0.78, 0.015, P.glass, 0, 1.52, 0.8, -0.18);
+    if (has("fringe")) for (let i = 0; i < 13; i++) K.two((s) => K.ball(s * 0.62, 1.87, 0.7 - i * 0.165, 0.022, 0.035, 0.022, i % 2 ? acc : M9.red, null, 6));
+    K.rod([-0.3, 1.12, 0.55], [0.3, 1.12, 0.55], 0.015, M9.blk, 6), K.rod([0, 1.12, 0.56], [0, 0.6, 0.85], 0.025, M9.blk, 6);
+    K.ball(0, 0.88, 1.18, 0.1, 0.1, 0.08, M9.chr), K.rod([0, 0.88, 1.22], [0, 0.88, 1.27], 0.08, M9.lit, 12, 0.07, "h"), tails(0.7, -1.44, 0.42);
+  } else if (k === "mower") {
+    K.loft([[0.98, 0.2, 0.42, 0.7, 3], [0.85, 0.28, 0.36, 0.84, 3], [0.15, 0.28, 0.36, 0.9, 3.4], [0.05, 0.26, 0.36, 0.86, 3.4]], paint2, 14);
+    K.box(0.6, 0.06, 0.9, M9.dark, 0, 0.34, -0.1), K.loft([[-0.12, 0.28, 0.4, 0.68, 4], [-0.85, 0.32, 0.36, 0.7, 4]], paint2, 12);
+    K.loft([[0.42, 0.4, 0.1, 0.22, 4], [-0.2, 0.52, 0.09, 0.24, 4]], has("race") ? M9.blk : acc, 12);
+    seat(0, sy, E[2] - 0.02, 0.44, M9.seat);
+    K.two((s) => K.guard(s * bx2, b, r2, r2 + 0.05, 0.14, 20, 150, paint2));
+    if (has("race")) K.rod([0.3, 0.6, 0.7], [0.34, 0.95, 0.35], 0.04, M9.chr, 10), K.pipe([[-0.32, 0.6, -0.75], [-0.3, 1.6, -0.8], [0.3, 1.6, -0.8], [0.32, 0.6, -0.75]], 0.022, M9.blk, 6, 3), K.wing([[-0.5, -0.75, -1.05, 1.62, 0.04], [0.5, -0.75, -1.05, 1.62, 0.04]], acc);
+    if (has("bag")) K.loft([[-0.95, 0.34, 0.4, 1, 4], [-1.4, 0.32, 0.44, 0.92, 3]], M9.dark, 12);
+    lamps(0.72, 0.93, 0.12, 0.04), tails(0.6, -0.88, 0.2);
+  } else if (k === "fork") {
+    K.loft([[0.5, 0.42, 0.34, 0.7, 6], [0, 0.46, 0.34, 0.92, 6], [-0.8, 0.46, 0.34, 1.12, 5], [-1.15, 0.36, 0.4, 1.02, 4]], paint2, 14);
+    seat(0, sy, E[2] - 0.05, 0.44, M9.seat);
+    K.two((s) => (K.rod([s * 0.44, 0.7, 0.44], [s * 0.42, 2.25, 0.3], 0.028, M9.blk, 6), K.rod([s * 0.44, 1.05, -0.82], [s * 0.42, 2.25, -0.6], 0.028, M9.blk, 6), K.box(0.07, 2.1, 0.12, M9.dark, s * 0.28, 1.35, 0.95), K.box(0.11, 0.045, 1.05, M9.dark, s * 0.24, 0.24, 1.5)));
+    for (let i = 0; i < 5; i++) K.box(0.9, 0.03, 0.04, M9.blk, 0, 2.27, 0.28 - i * 0.21);
+    K.box(0.72, 0.4, 0.05, M9.dark, 0, 0.5, 1.02);
+    if (has("pallet")) K.box(1.05, 0.12, 0.95, M9.wood, 0, 0.34, 1.52), [0, 1, 2, 3, 4, 5].forEach((i) => K.box(0.42, 0.34, 0.42, acc, i % 2 * 0.46 - 0.23, 0.58 + (i > 3 ? 0.36 : 0), 1.3 + (i >> 1) % 2 * 0.44));
+    K.ball(0, 2.36, -0.3, 0.07, 0.07, 0.07, mat("#ff9a2a", { emissive: "#ff8a10", emissiveIntensity: 1.4 }));
+    lamps(2.14, 0.4, 0.34, 0.05), tails(0.9, -1.14, 0.26);
+  } else if (k === "roll") {
+    W4.length = 0;
+    W4.push([0, f, r, ww], [0, b, r, ww]);
+    K.loft([[0.9, 0.5, 1.12, 1.36, 5], [0.7, 0.62, 0.9, 1.5, 5], [-0.05, 0.62, 0.9, 1.5, 5], [-0.15, 0.6, 0.9, 1.15, 5], [-1.3, 0.6, 0.95, 1.2, 5]], paint2, 14);
+    K.two((s) => [f, b].forEach((z) => K.box(0.06, 0.62, 0.16, M9.dark, s * 0.7, 0.86, z)));
+    K.box(1.46, 0.12, 0.16, M9.dark, 0, 1.17, f), K.box(1.46, 0.12, 0.16, M9.dark, 0, 1.17, b);
+    seat(0, sy, E[2] - 0.05, 0.46, M9.seat);
+    K.box(1.3, 0.06, 1.5, acc, 0, 2.5, -0.3), K.two((s) => [0.35, -0.95].forEach((z) => K.rod([s * 0.58, 1.2, z], [s * 0.58, 2.5, z], 0.025, M9.blk, 6)));
+    lamps(1.28, 0.92, 0.3, 0.07), tails(1.1, -1.32, 0.4);
+  } else {
+    /* the ones that got out of hand: any old thing on a go-kart's chassis */
+    const o = D.k;
+    if (o !== "log") K.box(1, 0.07, 2.1, M9.dark, 0, 0.36, 0), [f, b].forEach((z) => K.rod([-tx2, r, z], [tx2, r, z], 0.03, M9.eng, 7));
+    const col3 = (h, q = {}) => mat(h, { roughness: 0.6, ...q });
+    if (o === "sofa") {
+      K.loft([[0.42, 0.78, 0.42, 0.78, 6], [0.34, 0.84, 0.4, 0.82, 6], [-0.5, 0.84, 0.4, 0.82, 6]], paint2, 16), K.loft([[-0.42, 0.84, 0.6, 1.36, 6], [-0.74, 0.8, 0.5, 1.4, 6]], paint2, 16), K.two((s) => K.loft([[0.46, 0.12, 0.42, 1.02, 3, s * 0.82], [-0.6, 0.12, 0.42, 1.06, 3, s * 0.82]], paint2, 12)), K.two((s) => K.box(0.66, 0.1, 0.72, paint2, s * 0.35, 0.86, -0.02)), K.box(0.36, 0.36, 0.12, acc, -0.46, 1.08, -0.36, -0.2, 0, 0.3);
+      K.box(0.5, 0.4, 0.4, M9.wood, 0, 0.6, 0.95), K.rod([0.12, 0.8, 0.95], [0.12, 0.96, 0.95], 0.05, M9.alu, 10);
+    } else if (o === "tub") {
+      K.loft([[1.2, 0.36, 0.5, 0.92, 2.6], [1.05, 0.52, 0.42, 1.02, 3], [-0.9, 0.56, 0.42, 1.08, 3], [-1.12, 0.4, 0.55, 1.12, 2.6]], paint2, 18), K.loft([[1, 0.44, 0.9, 1.06, 3], [-0.86, 0.48, 0.9, 1.1, 3]], col3("#eef7fb", { roughness: 0.3 }), 16);
+      for (let i = 0; i < 22; i++) K.ball(Math.sin(i * 7.7) * 0.38, 1.1 + (i % 3) * 0.05, 0.9 - i * 0.075, 0.09 + (i % 4) * 0.02, 0.08, 0.1, M9.white, null, 7);
+      K.pipe([[0, 1, 1.12], [0, 1.4, 1.14], [0, 1.42, 0.92], [0, 1.32, 0.88]], 0.03, M9.gold, 8, 3), K.ball(0.3, 1.24, 0.6, 0.09, 0.08, 0.11, col3("#ffd23a")), K.ball(0.3, 1.33, 0.66, 0.055, 0.055, 0.055, col3("#ffd23a")), K.box(0.05, 0.02, 0.05, col3("#ff7a1a"), 0.3, 1.33, 0.73);
+    } else if (o === "hottub") {
+      K.rod([0, 0.4, 0], [0, 1.05, 0], 0.98, M9.wood, 18), K.rod([0, 1.04, 0], [0, 1.1, 0], 1.02, M9.dark, 18), K.rod([0, 1.03, 0], [0, 1.112, 0], 0.86, M9.glow, 18), [0.55, 0.9].forEach((y) => K.rod([0, y, 0], [0, y + 0.05, 0], 0.995, M9.alu, 18));
+      K.pipe([[-0.7, 1.05, -0.72], [-0.72, 2.3, -0.74], [0, 2.5, -0.6]], 0.03, M9.alu, 7, 3), K.ball(0, 2.46, -0.55, 0.12, 0.05, 0.12, acc);
+    } else if (o === "trolley") {
+      const g9 = M9.alu;
+      for (let i = 0; i <= 6; i++) K.two((s) => K.rod([s * 0.5, 0.62, 1.1 - i * 0.33], [s * 0.62, 1.3, 1.25 - i * 0.37], 0.012, g9, 5));
+      for (const [y, w2] of [[0.62, 0.5], [0.85, 0.54], [1.08, 0.58], [1.3, 0.62]]) K.two((s) => K.rod([s * w2, y, 1.1 + (y - 0.62) * 0.22], [s * w2, y, -0.9 - (y - 0.62) * 0.1], 0.014, g9, 5)), K.rod([-w2, y, 1.1 + (y - 0.62) * 0.22], [w2, y, 1.1 + (y - 0.62) * 0.22], 0.014, g9, 5);
+      K.box(0.98, 0.02, 2, M9.dark, 0, 0.6, 0.1), K.rod([-0.62, 1.42, -1], [0.62, 1.42, -1], 0.035, paint2, 8), K.box(0.4, 0.3, 0.3, col3("#d9a45a"), -0.25, 0.78, 0.85), K.ball(0.25, 0.75, 0.85, 0.13, 0.13, 0.13, col3("#7fae3a")), K.rod([0.1, 0.7, 0.6], [0.4, 1.05, 0.7], 0.05, col3("#c9955a"), 7);
+      seat(0, sy, E[2] - 0.05, 0.5, acc);
+    } else if (o === "hotdog") {
+      const bun = col3("#d9964a"), dog = col3("#a8402a", { roughness: 0.35 });
+      K.two((s) => K.loft([[1.55, 0.1, 0.55, 0.7, 2, s * 0.3], [1.3, 0.3, 0.42, 0.98, 2.2, s * 0.34], [-1.3, 0.3, 0.42, 0.98, 2.2, s * 0.34], [-1.55, 0.1, 0.55, 0.7, 2, s * 0.3]], bun, 14));
+      K.loft([[1.95, 0.06, 0.82, 0.92, 2], [1.75, 0.22, 0.68, 1.1, 2], [0.5, 0.25, 0.66, 1.14, 2], [-1.75, 0.22, 0.7, 1.12, 2], [-1.95, 0.06, 0.84, 0.94, 2]], dog, 14);
+      K.pipe(Array.from({ length: 9 }, (_, i) => [i % 2 ? 0.1 : -0.1, 1.15, 1.6 - i * 0.12]), 0.035, col3("#ffcf1f"), 6, 3), K.pipe(Array.from({ length: 8 }, (_, i) => [i % 2 ? 0.1 : -0.1, 1.15, -0.75 - i * 0.12]), 0.035, col3("#ffcf1f"), 6, 3);
+    } else if (o === "banana") {
+      K.loft(Array.from({ length: 11 }, (_, i) => {
+        const q = i / 10 * 2 - 1, w2 = 0.38 * Math.pow(1 - Math.pow(Math.abs(q), 3.2), 0.55) + 0.05, y = 0.66 + q * q * 0.72;
+        return [q * 1.85, w2, y - w2 * 0.95, y + w2 * 0.95, 2.6];
+      }), paint2, 8, null, 0.8), K.rod([0, 1.5, 1.82], [0, 1.72, 1.98], 0.07, M9.wood, 7), K.ball(0, 1.42, -1.86, 0.08, 0.08, 0.06, M9.blk);
+    } else if (o === "shoe") {
+      K.loft([[1.5, 0.28, 0.38, 0.62, 3], [1.2, 0.48, 0.36, 0.86, 2.8], [0.5, 0.5, 0.36, 1.02, 2.8], [0.1, 0.46, 0.36, 1.25, 3], [-0.9, 0.48, 0.36, 1.35, 3], [-1.15, 0.36, 0.38, 1.3, 3]], paint2, 16), K.loft([[1.58, 0.3, 0.32, 0.46, 3], [1.2, 0.54, 0.3, 0.48, 3], [-1.1, 0.52, 0.3, 0.5, 3], [-1.22, 0.38, 0.32, 0.5, 3]], M9.white, 16), K.loft([[0.02, 0.36, 1.1, 1.29, 3], [-0.84, 0.38, 1.2, 1.385, 3]], M9.dark, 14);
+      for (let i = 0; i < 4; i++) K.pipe([[-0.24, 0.98 + i * 0.07, 0.75 - i * 0.17], [0, 1.09 + i * 0.07, 0.72 - i * 0.17], [0.24, 0.98 + i * 0.07, 0.75 - i * 0.17]], 0.03, acc, 6, 3);
+      K.two((s) => K.loft([[0.7, 0.01, 0.5, 0.6, 2, s * 0.505], [-0.5, 0.012, 0.75, 0.95, 2, s * 0.485]], acc, 6));
+    } else if (o === "bed") {
+      K.box(1.5, 0.3, 2.5, M9.wood, 0, 0.52, 0), K.loft([[1.18, 0.7, 0.66, 0.92, 5], [-1.12, 0.7, 0.66, 0.92, 5]], M9.white, 14), K.loft([[1.24, 0.76, 0.6, 0.97, 5], [0.3, 0.77, 0.6, 0.99, 5]], paint2, 14), K.box(1.6, 1, 0.1, M9.wood, 0, 1, -1.28), K.box(1.6, 0.6, 0.1, M9.wood, 0, 0.8, 1.28);
+      K.two((s) => (K.loft([[-0.75, 0.24, 0.92, 1.05, 3, s * 0.36], [-1.14, 0.24, 0.92, 1.14, 3, s * 0.36]], M9.white, 10), [1.28, -1.28].forEach((z) => K.ball(s * 0.76, z > 0 ? 1.16 : 1.56, z, 0.08, 0.08, 0.08, M9.gold))));
+    } else if (o === "toilet") {
+      const w3 = col3("#f7f8f8", { roughness: 0.12 });
+      K.loft([[0.5, 0.18, 0.72, 0.94, 2.4], [0.36, 0.34, 0.6, 1, 2.4], [0, 0.42, 0.52, 1.02, 2.4], [-0.4, 0.38, 0.5, 1.02, 2.6]], w3, 16), K.loft([[0.3, 0.2, 0.38, 0.64], [-0.4, 0.26, 0.38, 0.6]], w3, 12), K.loft([[0.52, 0.2, 1, 1.05, 2.4], [0.34, 0.38, 1, 1.07, 2.4], [-0.38, 0.42, 1, 1.07, 2.6]], paint2, 16), K.box(0.92, 0.72, 0.3, w3, 0, 1.38, -0.62), K.box(0.98, 0.08, 0.36, w3, 0, 1.78, -0.62), K.rod([0.2, 1.62, -0.46], [0.36, 1.62, -0.46], 0.025, M9.chr, 7), K.rod([-0.62, 1.1, 0.35], [-0.42, 1.1, 0.35], 0.11, M9.white, 12);
+      K.rod([-0.66, 1.1, 0.35], [-0.38, 1.1, 0.35], 0.03, M9.wood, 7), K.rod([-0.52, 0.4, 0.35], [-0.52, 1, 0.35], 0.015, M9.chr, 6);
+    } else if (o === "piano") {
+      K.skin([0.62, 1.02].map((y) => [[1.1, -0.7], [1.1, 0.7], [0.2, 0.72], [-0.3, 0.45], [-0.8, 0.3], [-1.3, 0.1], [-1.45, -0.35], [-1.3, -0.7]].map(([z, x]) => [x, y, z])), paint2, 3), K.box(1.36, 0.06, 0.3, M9.white, 0, 0.92, 1.2), K.box(1.4, 0.1, 0.34, paint2, 0, 0.84, 1.2);
+      for (let i = 0; i < 16; i++) i % 7 !== 2 && i % 7 !== 6 && K.box(0.035, 0.03, 0.18, M9.blk, -0.62 + i * 0.083, 0.96, 1.14);
+      K.skin([0, 0.04].map((q) => [[1, 0], [0.2, 0], [-0.8, 0], [-1.3, 0], [-1.35, 0.4], [-0.6, 0.85], [0.2, 1.2], [1, 1.2]].map(([z, h]) => [-0.68 + h * 0.62 + q, 1.06 + h * 0.75, z])), paint2, 3), K.rod([0.45, 1.02, -0.05], [0.02, 1.72, -0.02], 0.012, M9.gold, 5);
+      seat(0, sy, E[2] - 0.05, 0.5, M9.tan);
+    } else if (o === "cheese") {
+      K.skin([-1, 1].map((s) => [[1.6, 0.42], [1.6, 0.62], [-1.3, 1.02], [-1.3, 0.42]].map(([z, y]) => [s * (z > 0 ? 0.12 : 0.85), y, z])), paint2, 3);
+      for (let i = 0; i < 12; i++) {
+        const z = 0.9 - i * 0.18, w2 = 0.12 + (1.6 - z) / 2.9 * 0.73;
+        K.two((s) => K.ball(s * (w2 + 0.005), 0.56 + (i * 37 % 10) * 0.022, z, 0.03, 0.05 + i % 3 * 0.02, 0.05 + i % 3 * 0.02, acc, null, 8));
+      }
+      K.ball(0.4, 1.15, -1, 0.13, 0.12, 0.18, M9.alu), K.two((s) => K.ball(0.4 + s * 0.09, 1.28, -0.9, 0.07, 0.07, 0.02, col3("#e8a5a0")));
+    } else if (o === "log") {
+      K.loft([[1.5, 0.42, 0.42, 1.2, 2.2], [0.3, 0.46, 0.38, 1.24, 2.2], [-1.5, 0.44, 0.4, 1.22, 2.2]], M9.wood, 9, null, 0.85), [1.5, -1.5].forEach((z) => [0.36, 0.25, 0.13].forEach((q, i) => K.rod([0, 0.8, z], [0, 0.8, z + Math.sign(z) * (0.012 + i * 6e-3)], q, i % 2 ? M9.wood : col3("#d9b27a"), 12))), K.rod([0.2, 1.1, -0.9], [0.55, 1.65, -1.1], 0.08, M9.wood, 7, 0.05), K.ball(0.6, 1.72, -1.12, 0.2, 0.14, 0.2, col3("#4f7a34"));
+    } else if (o === "tank") {
+      K.loft([[1.35, 0.62, 0.5, 0.72, 6], [1.1, 0.68, 0.4, 0.95, 6], [-1.2, 0.68, 0.4, 0.98, 6], [-1.35, 0.6, 0.52, 0.9, 6]], paint2, 14), K.two((s) => K.loft([[1.35, 0.14, 0.32, 0.56, 4, s * 0.74], [1.1, 0.16, 0.1, 0.66, 4, s * 0.74], [-1.1, 0.16, 0.1, 0.66, 4, s * 0.74], [-1.35, 0.14, 0.32, 0.56, 4, s * 0.74]], M9.tyre, 10)), K.loft([[-0.42, 0.42, 0.95, 1.18, 4], [-0.6, 0.5, 0.95, 1.36, 4], [-1.1, 0.46, 0.95, 1.34, 4]], paint2, 14), K.rod([0.3, 1.16, -0.5], [0.3, 1.2, 1.5], 0.06, M9.dark, 10, 0.05), K.rod([0.3, 1.2, 1.4], [0.3, 1.2, 1.62], 0.085, M9.dark, 10);
+    } else if (o === "kart") {
+      K.loft([[1.42, 0.5, 0.2, 0.34, 4], [1.15, 0.56, 0.18, 0.44, 4], [0.95, 0.3, 0.2, 0.5, 3]], paint2, 12), K.two((s) => K.loft([[0.5, 0.12, 0.18, 0.42, 3, s * 0.62], [-0.45, 0.12, 0.18, 0.44, 3, s * 0.62]], paint2, 10)), seat(0, 0.36, E[2] - 0.05, 0.5, M9.blk), K.box(0.36, 0.34, 0.36, M9.eng, 0.4, 0.5, -0.75), K.rod([0.5, 0.42, -0.9], [0.56, 0.5, -1.35], 0.04, M9.chr, 8), K.loft([[0.72, 0.16, 0.34, 0.78, 3], [0.66, 0.18, 0.34, 0.8, 3]], acc, 10);
+      if (has("wing")) K.wing([[-0.6, -1, -1.35, 1, 0.04], [0.6, -1, -1.35, 1, 0.04]], paint2), K.two((s) => K.box(0.03, 0.6, 0.14, M9.blk, s * 0.35, 0.72, -1.15));
+    }
+    if (/hotdog|banana|log|cheese/.test(o)) K.loft([[E[2] + 0.42, 0.24, sy, sy + 0.12, 3], [E[2] + 0.3, 0.32, sy - 0.04, sy + 0.2, 3], [E[2] - 0.35, 0.32, sy - 0.04, sy + 0.22, 3]], M9.dark, 12), K.box(0.44, 0.42, 0.08, M9.dark, 0, sy + 0.3, E[2] - 0.32, -0.12);
+    const fz = /hotdog/.test(o) ? 1.52 : /banana/.test(o) ? 1.3 : /log|shoe|tank/.test(o) ? 1.4 : 1.1;
+    if (!/kart/.test(o)) K.rod([-0.42, 0.44, fz - 0.05], [0.42, 0.44, fz - 0.05], 0.02, M9.blk, 6), lamps(0.44, fz, 0.42, 0.06);
+    tails(o === "kart" ? 0.4 : 0.5, /hotdog/.test(o) ? -1.45 : -1.2, 0.4);
+  }
+  return W4;
+}
+/* ---- a picture of one from the side: the real thing, flattened. Drawn once for each color ---- */
+function meshArt(x, X, Y2, W3, H3, c, col3) {
+  const A = meshArt.C || (meshArt.C = /* @__PURE__ */ new Map()), key2 = c.id + col3;
+  let I = A.get(key2);
+  if (!I) {
+    const g = new THREE8.Group(), pm2 = mat("#0b0c0e", { roughness: 0.61 }), paint2 = new THREE8.MeshStandardMaterial({ color: col3 }), P = { dark: mat("#1d2029"), trim: mat("#101218", { roughness: 0.6 }), line: pm2, glass: mat("#5c7486", { roughness: 0.05 }), white: mat("#ffffff", { roughness: 0.5 }), chrome: mat("#d9dde4", { metalness: 1, roughness: 0.12, envK: 1.4 }) }, wl = BUILDERS[c.id](g, paint2, P), T9 = [], v = [new THREE8.Vector3(), new THREE8.Vector3(), new THREE8.Vector3()];
+    g.updateMatrixWorld(true);
+    let z0 = 1e9, z1 = -1e9, y1 = 0;
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, m = o.material, cl = m.color, em = m.emissiveIntensity > 0 && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.2;
+      for (let i = 0; i < n; i += 3) {
+        for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+        const [a, b, d] = v, ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = d.x - a.x, wy = d.y - a.y, wz = d.z - a.z, nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
+        if (nx / l < 0.02) continue;
+        T9.push([a.x + b.x + d.x, a.z, a.y, b.z, b.y, d.z, d.y, em ? 1.1 : 0.42 + 0.62 * Math.max(0, (nx * 0.5 + ny * 0.8 + nz * 0.25) / l), cl]);
+        for (const q of v) z0 = Math.min(z0, q.z), z1 = Math.max(z1, q.z), y1 = Math.max(y1, q.y);
+      }
+    });
+    for (const [wx, z, r, ww = 0.2] of wl) T9.push([(wx + ww / 2) * 3 + (wx > 0 ? 0.3 : -0.3), z, r, r]), z0 = Math.min(z0, z - r), z1 = Math.max(z1, z + r);
+    T9.sort((a, b) => a[0] - b[0]);
+    const s = Math.min(560 / (z1 - z0 + 0.2), 190 / (y1 + 0.1)), cv = document.createElement("canvas");
+    cv.width = Math.ceil((z1 - z0 + 0.2) * s);
+    cv.height = Math.ceil((y1 + 0.1) * s);
+    const q = cv.getContext("2d"), px = (z) => (z - z0 + 0.1) * s, py = (y) => cv.height - 3 - y * s, tc = new THREE8.Color(), rim = c.rim || [5, "#cfd4dc"];
+    q.lineWidth = 0.7;
+    for (const t2 of T9) {
+      if (t2.length === 4) {
+        for (const [k, f] of [[1, "#17181c"], [0.66, rim[1]], [0.52, rim[0] ? "#2a2c31" : rim[1]], [0.14, rim[1]]]) q.beginPath(), q.arc(px(t2[1]), py(t2[2]), t2[3] * k * s, 0, 7), q.fillStyle = f, q.fill();
+        q.strokeStyle = rim[1];
+        q.lineWidth = Math.max(1, t2[3] * 0.09 * s);
+        for (let i = 0; i < rim[0]; i++) {
+          const a = i / rim[0] * 6.2832 + 0.3;
+          q.beginPath();
+          q.moveTo(px(t2[1]), py(t2[2]));
+          q.lineTo(px(t2[1]) + Math.cos(a) * t2[3] * 0.6 * s, py(t2[2]) + Math.sin(a) * t2[3] * 0.6 * s);
+          q.stroke();
+        }
+        q.lineWidth = 0.7;
+        continue;
+      }
+      const f = "#" + tc.copy(t2[8]).multiplyScalar(t2[7]).getHexString();
+      q.beginPath();
+      q.moveTo(px(t2[1]), py(t2[2]));
+      q.lineTo(px(t2[3]), py(t2[4]));
+      q.lineTo(px(t2[5]), py(t2[6]));
+      q.closePath();
+      q.fillStyle = q.strokeStyle = f;
+      q.fill();
+      q.stroke();
+    }
+    paint2.dispose();
+    if (c.pl) {
+      const D = plDef(c);
+      if (!D.x.includes(" ultra ")) q.fillStyle = "rgba(230,225,210,.55)", q.fillRect(px(D.zf + 0.04), py(D.y + 0.98), Math.max(2, 0.05 * s), 1.96 * s);
+    }
+    I = cv;
+    A.set(key2, I);
+    if (A.size > 60) A.delete(A.keys().next().value);
+  }
+  const k = Math.min(W3 / I.width, H3 / I.height), w2 = I.width * k, h = I.height * k;
+  x.save();
+  x.globalAlpha = 0.28;
+  x.beginPath();
+  x.ellipse(X + W3 / 2, Y2 + H3 - 1, w2 * 0.46, 5, 0, 0, 7);
+  x.fillStyle = "#000";
+  x.fill();
+  x.globalAlpha = 1;
+  x.drawImage(I, X + (W3 - w2) / 2, Y2 + H3 - h, w2, h);
+  x.restore();
+}
+function fleetCars(C) {
+  const SLV = "#cfd4dc", BLK = "#1b1e25", GLD = "#c9a24a", BRZ = "#8a6a3c", STL = "#8f949a", CHR = "#e6e9ee", RED = "#b3262c", R5 = (n) => `rust:${n}`;
+  /* id, name, kind, price, sort, [speed, pull, grip, mpg, sound], options, line. ia_: Infinite Autoworks, sh_: Shiti Auto */
+  const M = (id, name, kind, price, mb, s, o, blurb) => C(id, name, kind, price, "moto", [s[0], s[1], s[2], s[3], "rwd", s[4] || "small"], { mb, ...o }, blurb, "Motorbikes");
+  M("ia_mb_hornetta", "Hornetta 1000", "Superbike", 19500, "sport", [1.14, 1.2, 1.02, 38, "race"], { rim: [5, BLK], x: "goldfork side" }, "Zero to regret in 2.6 seconds.");
+  M("ia_mb_yellowjack", "Yellowjack RR", "Track superbike", 24e3, "sport", [1.17, 1.22, 1.06, 34, "race"], { col: "#f2c21b", rim: [6, GLD], x: "goldfork nomirror noplate side sc:#1b1e25", g: { sh: 0.86 } }, "Mirrors removed. You won't look back.");
+  M("ia_mb_bladerun", "Blade Rummer", "Futuristic e-superbike", 32e3, "elec", [1.16, 1.24, 1.05, 130, "race"], { rim: [0, "#5fe0ff"], e: 1, x: "nomirror noplate", g: { fair: "full", sh: 0.76, lean: 0.52, bar: [0.92, 0.42], wb: [0.88, -0.84] } }, "Dreams of electric speeding tickets.");
+  M("ia_mb_volthog", "Volt Hog", "Electric streetbike", 16500, "elec", [1.06, 1.18, 1.02, 142, "small"], { rim: [5, SLV], e: 1 }, "Silent. Pedestrians hate it.");
+  M("ia_mb_streetrat", "Street Rat 750", "Naked streetbike", 9800, "naked", [1.04, 1.1, 1, 46, "small"], { rim: [5, BLK], x: "goldfork" }, "No fairing. No filter.");
+  M("ia_mb_gremlin", "Gremlin 900", "Hooligan naked", 13500, "naked", [1.08, 1.16, 1.01, 42, "race"], { col: "#3f8f2f", rim: [6, "#7ee04a"], x: "paintframe black", g: { fair: "mask" } }, "Don't feed it after midnight.");
+  M("ia_mb_tonup", "Ton-Up Teacup", "Café racer", 11500, "cafe", [1, 1.02, 0.99, 52, "small"], { rim: [16, CHR], x: "stripe seat:#6b3f24" }, "Runs on flat whites.");
+  M("ia_mb_espresso", "Double Espresso", "Twin café racer", 14200, "cafe", [1.05, 1.08, 1, 48, "small"], { rim: [16, GLD], x: "bubble black seat:#2a1a12 goldfork", g: { ww: [0.13, 0.17] } }, "Can't sleep. Won't slow down.");
+  M("ia_mb_boulevard", "Boulevard Baron", "Chrome cruiser", 17800, "cruiser", [0.98, 1.02, 0.92, 40, "big"], { rim: [16, CHR], x: "bar sissy" }, "Two wheels, one long exhale.");
+  M("ia_mb_midnight", "Midnight Mass", "Blacked-out cruiser", 18900, "cruiser", [1.02, 1.08, 0.94, 38, "big"], { col: "#1b1d22", rim: [10, BLK], x: "black", g: { chr: 0, ww: [0.17, 0.24], sh: 0.66 } }, "Wears sunglasses indoors.");
+  M("ia_mb_longfella", "Long Fella", "Stretched chopper", 21e3, "chopper", [0.99, 1.04, 0.84, 39, "big"], { rim: [16, CHR], x: "hardtail sissy nofender" }, "Turning circle: Ohio.");
+  M("ia_mb_apehanger", "Primate Hanger", "Ape-bar chopper", 19200, "chopper", [0.97, 1.03, 0.86, 40, "big"], { rim: [16, CHR], x: "hardtail skull stripe sc:#f0a81e", g: { bar: [1.42, 0.06], wb: [1.1, -0.74] } }, "Hands up. This is a motorcycle.");
+  M("ia_mb_nubbin", "Nubbin", "Bobber", 12800, "bobber", [1, 1.05, 0.95, 44, "big"], { rim: [16, BLK], x: "hardtail seat:#8a5a34" }, "They cut off everything fun, except the fun.");
+  M("ia_mb_roadhouse", "Roadhouse Grand", "Full-dress tourer", 26e3, "tourer", [1.01, 1.02, 0.92, 37, "big"], { rim: [10, CHR], x: "trunk bar" }, "Cup holders. On a motorbike. Yes.");
+  M("ia_mb_batwing", "Bat Out of Helsinki", "Bagger", 23500, "tourer", [1.04, 1.06, 0.94, 38, "big"], { rim: [5, BLK], x: "black", g: { chr: 0 } }, "Gone when the morning comes.");
+  M("ia_mb_wanderlust", "Wanderlost 1250", "Adventure bike", 20500, "adv", [1.03, 1.06, 1.02, 45, "small"], { col: "#d9572a", rim: [16, GLD], off: 0.15, x: "cases bar" }, "Built for mountains. Used for coffee.");
+  M("ia_mb_yakback", "Yak Attack", "Go-anywhere bike", 15800, "adv", [0.98, 1.04, 1, 50, "small"], { rim: [16, BLK], off: 0.05, x: "saddle", g: { eng: "twin" } }, "Smells faintly of campfire.");
+  M("ia_mb_mudwasp", "Mud Wasp 450", "Motocross bike", 8200, "dirt", [0.94, 1.14, 0.98, 48, "small"], { col: "#f2c21b", rim: [16, "#3a7bff"], off: 0, x: "nomirror noplate goldfork paintframe" }, "The ground is a suggestion.");
+  M("ia_mb_supermoto", "Kerb Hopper SM", "Supermoto", 9900, "dirt", [1, 1.12, 1.05, 47, "small"], { rim: [16, "#ff7a1a"], off: 0.2, x: "nomirror", g: { r: [0.31, 0.32], ww: [0.13, 0.17], sh: 0.93, knob: 0 } }, "Half dirt bike, half bad influence.");
+  M("ia_mb_trident", "Three's Company", "Power trike", 22500, "cruiser", [1.02, 1.06, 1, 34, "big"], { col: "#b3262c", rim: [5, CHR], x: "trike nolean bar flag sc:#d62828", g: { ww: [0.15, 0.3], wb: [1.02, -0.8] } }, "For people who fell off the last one.");
+  M("ia_mb_sidekick", "Sidekick", "Bike with sidecar", 17200, "cruiser", [0.92, 0.96, 0.92, 42, "big"], { rim: [16, CHR], x: "sidecar nolean seat:#6b3f24", g: { wb: [0.82, -0.76] } }, "Goggles for two. Dog optional.");
+  M("ia_mb_rocket", "Rocketeer's Regret", "Rocket-assisted oddity", 45e3, "cafe", [1.2, 1.25, 0.94, 11, "race"], { rim: [0, CHR], x: "rocket bubble nomirror", g: { wb: [0.86, -0.82], sh: 0.74, lean: 0.52 } }, "Street legal in none of the streets.");
+  M("sh_mb_vespula", "Vespula", "Retro scooter", 950, "scoot", [0.62, 0.66, 0.96, 88, "small"], { col: "#8fd0b8", rim: [0, CHR], x: "" }, "Ciao, traffic.");
+  M("sh_mb_pizza", "Thirty Minutes or Less", "Ex-delivery scooter", 640, "scoot", [0.58, 0.62, 0.92, 92, "small"], { col: "#c8322c", rim: [0, STL], x: "crate box:#c8322c onemirror" }, "Still smells of pepperoni.");
+  M("sh_mb_moped", "Mope Head", "Sulky moped", 280, "scoot", [0.42, 0.42, 0.9, 110, "small"], { rim: [16, STL], x: "nomirror", g: { r: [0.27, 0.27], ww: [0.07, 0.07], bar: [1.12, 0.24] } }, "Uphill? In this economy?");
+  M("sh_mb_monkey", "Cheeky Monkey", "Mini bike", 780, "mini", [0.6, 0.72, 0.92, 95, "small"], { rim: [5, CHR], x: "goldfork" }, "Knees by your ears, wind in your knees.");
+  M("sh_mb_pit", "Pit Stain", "Pit bike", 520, "mini", [0.64, 0.8, 0.9, 80, "small"], { rim: [16, BLK], off: 0.1, x: "nomirror noplate", g: { fair: "plate", tail: "flick", lamp: "", sh: 0.7 } }, "Your mum was right about it.");
+  M("sh_mb_ratbike", "Rat King", "Held together by rust", 890, "bobber", [0.86, 0.88, 0.84, 36, "big"], { col: "#6b4a35", rim: [16, "#7a4a2a"], x: "hardtail horns nomirror seat:#5a3a22 frame:#7a4a2a noplate" }, "The rust is load-bearing.");
+  M("sh_mb_courier", "Curry in a Hurry", "Workhorse 125", 720, "naked", [0.7, 0.74, 0.92, 98, "small"], { rim: [16, CHR], x: "crate box:#2f8f4a", g: { eng: "one", lamp: "rd", tail: "stub", ww: [0.09, 0.1], chr: 1, lean: 0.12, bar: [1.08, 0.28] } }, "Two million deliveries, one oil change.");
+  M("sh_mb_trikecargo", "Cargo Cult", "Cargo trike", 1650, "naked", [0.6, 0.7, 0.92, 70, "small"], { rim: [16, STL], x: "trike nolean crate", g: { eng: "one", lamp: "rd", tail: "stub", ww: [0.1, 0.16], lean: 0.1, bar: [1.08, 0.28] } }, "If you load it, they will come.");
+  /* ===== planes ===== */
+  const A = (id, name, kind, price, s, o, blurb) => C(id, name, kind, price, "plane", [s[0], s[1], 0.9, s[2], "rwd", "big"], { pl: 1, off: 0.35, rim: [0, SLV], ...o }, blurb, "Planes");
+  A("ia_pl_duster", "Crop Circler", "Crop-dusting biplane", 28e3, [0.9, 0.86, 9], { col: "#f2c21b", x: "bi radial spray mix sc:#1c1d22", g: { span: 4.7, w: 0.46 } }, "The aliens are blaming you.");
+  A("ia_pl_barn", "Barnstormer", "Open-cockpit biplane", 24e3, [0.92, 0.9, 12], { col: "#b3262c", x: "bi radial twoseat mix band wood sc:#f3e9d2" }, "Fits through a barn. Once.");
+  A("ia_pl_rouge", "Rouge Baron", "Triplane", 36e3, [0.94, 0.96, 10], { col: "#c4201e", x: "tri radial guns acctail wood sc:#efe6cf", g: { span: 3.7, ch: 1.05, w: 0.42, zf: 1.55, zr: -3.7 } }, "Curse you, parking attendant!");
+  A("ia_pl_moose", "Moose Hopper", "Bush plane", 31e3, [0.88, 0.94, 14], { x: "high cabin band sc:#f2efe6", off: 0.05, g: { span: 5.2, r: 0.5, ww: 0.3, y: 1.5 } }, "Lands on rivers, roads and moose.");
+  A("ia_pl_trainer", "Wobblewing 152", "Trainer", 19500, [0.86, 0.84, 18], { x: "high cabin nosewheel band spats sc:#d0262b", g: { span: 5, w: 0.46 } }, "Learn to fly! (Lessons not included.)");
+  A("ia_pl_puddle", "Puddle Jumper", "Floatplane", 38e3, [0.9, 0.9, 12], { x: "high cabin floats radial band sc:#e8e6df", g: { span: 5.2, y: 1.75 } }, "Its own boat. Its own plane. Its own problem.");
+  A("ia_pl_loop", "Loop Garou", "Stunt plane", 42e3, [1.06, 1.12, 9], { x: "bubble band spats acctail sc:#f2c21b", g: { span: 3.9, ch: 1.2, w: 0.42 } }, "Turns into something else at full moon.");
+  A("ia_pl_shark", "Loan Shark", "Old warbird", 58e3, [1.14, 1.12, 7], { col: "#5f6b45", x: "bubble teeth radial guns band sc:#c9c3a8", g: { span: 4.6, ch: 1.4, w: 0.5, zf: 2, zr: -4.3 } }, "It always collects.");
+  A("ia_pl_twice", "Twice as Likely", "Twin-prop", 47e3, [1.04, 1.02, 9], { x: "twin cabin nosewheel band sc:#1f56b8", g: { span: 5.4, w: 0.5, zf: 2.1, zr: -4.4 } }, "Two engines. Double the odds of something.");
+  A("sh_pl_lawn", "Lawn Chair One", "Ultralight", 3400, [0.62, 0.74, 40], { x: "ultra nosewheel two sc:#ffd23a", g: { span: 4.6, zr: -2.6, zf: 1.3, y: 1.1, ey: 0.3, ez: -0.3, r: 0.2, w: 0.4 } }, "Technically an aircraft. Technically.");
+  /* ===== a hundred more ===== */
+  const V = (id, name, kind, price, kv, s, o, blurb, cat2) => C(id, name, kind, price, "kit", [s[0], s[1], s[2], s[3], s[4] || "rwd", s[5] || "small"], { kv, rim: [5, STL], ...o }, blurb, cat2);
+  let k = "Off-road toys";
+  V("ia_kv_quad1", "Dirt Nap 700", "Sport quad", 9400, "quad", [0.88, 1.08, 0.98, 38, "awd"], { rim: [5, BLK], off: 0, x: "bull" }, "Wear the helmet. Please.", k);
+  V("ia_kv_quad2", "Chore Horse", "Utility quad", 7600, "quad", [0.76, 0.96, 0.96, 42, "awd"], { rim: [6, STL], off: 0, x: "rack bull" }, "Hauls hay, fences and grudges.", k);
+  V("ia_kv_quad3", "Dune Goon", "Racing quad", 12800, "quad", [0.98, 1.16, 1.02, 30, "awd", "race"], { rim: [8, GLD], off: 0, x: "wing sc:#ffd23a" }, "Sand in places you didn't know you had.", k);
+  V("sh_kv_quad4", "Quad Damage", "Well-used quad", 980, "quad", [0.68, 0.8, 0.9, 36, "awd"], { off: 0.05, x: "rack box" }, "Three previous owners. Two ambulances.", k);
+  V("ia_kv_kart1", "Shift Happens", "Racing kart", 6800, "odd:kart", [0.98, 1.12, 1.16, 44, "rwd", "race"], { rim: [0, GLD], x: "sc:#f2efe6", g: { f: 0.92, b: -0.72, tx: 0.6, r: 0.17, ww: 0.17, ww2: 0.24, eye: [0, 1.06, -0.2], wheel: [0, 0.76, 0.28] } }, "Your spine called. It's quitting.", k);
+  V("ia_kv_kart2", "Downforce Majeure", "Winged superkart", 14800, "odd:kart", [1.08, 1.18, 1.2, 38, "rwd", "race"], { rim: [0, SLV], x: "wing sc:#1b1e25", g: { f: 0.92, b: -0.72, tx: 0.6, r: 0.17, ww: 0.17, ww2: 0.24, eye: [0, 1.06, -0.2], wheel: [0, 0.76, 0.28] } }, "Legally a lawnmower with ambition.", k);
+  C("ia_duneskip_trail", "Dune Skipper", "Side-by-side", 18200, "open", [0.94, 1.08, 1.02, 26, "awd", "race"], { h: "slim", gr: "slats", t: "vert", bp: "black", rim: [6, BLK], x: "nodoors nomirror hoops flares lightbar seat:#1b1e25", g: { zf: 1.75, zr: -1.7, w: 0.84, y0: 0.55, belt: 1.12, nose: 0.88, hood: 1.02, tail: 1.05, roof: 1.62, r: 0.5, f: 1.2, b: -1.15, cw: 0.62 }, off: 0 }, "Doors are for quitters.", k);
+  C("ia_gila_trail", "Gila Monster", "Rock crawler", 36500, "box4", [0.86, 1.04, 1.04, 12, "awd", "big"], { h: "rd", gr: "slats", t: "rd", bp: "black", rim: [8, BLK], x: "flares winch snorkel lightbar blackroof nobadge steps", g: { r: 0.64, y0: 0.86, belt: 1.58, hood: 1.52, nose: 1.42, tail: 1.56, roof: 2.3 }, off: 0 }, "Climbs trees. Doesn't come down.", k);
+  C("ia_prerunner_trail_pickup", "Whoop Whoop", "Pre-runner truck", 39500, "pickup", [1.02, 1.12, 1, 11, "awd", "race"], { h: "slim", gr: "blank", t: "rd2", bp: "black", rim: [6, SLV], x: "flares bodyflares lightbar spare twin sc:#ff5a3c", g: { r: 0.56, y0: 0.72, belt: 1.34, hood: 1.26, nose: 1.06, roof: 2, w: 1.02, out: 0.08, sq: 0 }, off: 0 }, "Named after the bumps. Or the police.", k);
+  C("ia_marshmallow_trail", "Marsh Mellow", "Swamp SUV", 26800, "suv", [0.92, 1, 1, 18, "awd", "big"], { h: "rd", gr: "slot", t: "rd", bp: "black", rim: [5, "#d8d2c0"], x: "snorkel rack cases flares spare whiteroof", g: { r: 0.56, y0: 0.66 }, off: 0.05 }, "Toasts nicely. Sinks slowly.", k);
+  C("ia_moonunit_trail", "Moon Unit", "Lunar rover replica", 31500, "open", [0.7, 0.96, 0.92, 88, "awd", "small"], { h: "rd", gr: "blank", t: "sq", bp: "black", rim: [8, SLV], x: "nodoors nomirror flares hoops flag seat:#d8d2c0 sc:#c9a24a side", g: { zf: 1.7, zr: -1.75, w: 0.86, y0: 0.6, belt: 1.02, nose: 0.86, hood: 0.96, tail: 0.98, roof: 1.5, r: 0.5, f: 1.15, b: -1.15, cw: 0.62, sq: 1 }, e: 1, off: 0 }, "One small trip for man.", k);
+  k = "Farm and yard";
+  V("ia_kv_tractor1", "Field Marshal", "Big farm tractor", 34e3, "tractor", [0.5, 0.82, 0.96, 14, "awd", "big"], { col: "#2f8a3a", rim: [0, "#e8c547"], off: 0, x: "cab" }, "Outstanding in its field.", k);
+  V("ia_kv_tractor2", "Plow Chow", "Loader tractor", 29500, "tractor", [0.46, 0.8, 0.96, 15, "awd", "big"], { col: "#c8322c", rim: [0, "#e8c547"], off: 0, x: "loader roof sc:#2f7d32" }, "Bucket list: a bucket.", k);
+  V("sh_kv_tractor3", "Grandpappy", "Vintage tractor", 1900, "tractor", [0.4, 0.62, 0.9, 20, "rwd", "big"], { col: "#a8402a", rim: [0, "#c8322c"], off: 0, x: "old" }, "Older than the farm.", k);
+  V("ia_kv_tractor4", "Hot Rodney", "Pulling tractor", 27500, "tractor", [0.82, 1.2, 0.92, 4, "rwd", "race"], { rim: [8, CHR], off: 0, x: "old flame sc:#ffb01e", g: { r2: 0.84, ww2: 0.5 } }, "Pulls barns. While still attached.", k);
+  V("sh_kv_tractor5", "Hay Fever", "Tractor with a bale on it", 2300, "tractor", [0.42, 0.66, 0.92, 17, "awd", "big"], { rim: [0, "#d8d2c0"], off: 0, x: "hay roof sc:#d8d2c0" }, "Bless you.", k);
+  V("sh_kv_mower1", "Sunday Best", "Ride-on mower", 460, "mower", [0.24, 0.4, 0.94, 60], { rim: [0, "#e8c547"], off: 0, x: "bag sc:#1b1e25" }, "Your neighbor hears you at 7 AM.", k);
+  V("ia_kv_mower2", "Grass Hazard", "Racing mower", 8900, "mower", [0.86, 1.02, 1, 32, "rwd", "race"], { rim: [5, GLD], off: 0, x: "race sc:#f2efe6" }, "Zero to mulch in four seconds.", k);
+  V("ia_kv_forklift", "Uplifting Experience", "Forklift", 11500, "fork", [0.34, 0.6, 0.96, 24, "fwd", "big"], { col: "#f0a020", rim: [0, STL], x: "sc:#c9955a" }, "Certified? Sure you are.", k);
+  V("sh_kv_forklift2", "Pallet Cleanser", "Loaded forklift", 1800, "fork", [0.3, 0.52, 0.94, 22, "fwd", "big"], { rim: [0, STL], x: "pallet sc:#c9955a" }, "The boxes come with it. Don't open them.", k);
+  V("ia_kv_roller", "Steamy Roller", "Road roller", 23500, "roll", [0.22, 0.5, 0.98, 9, "awd", "big"], { col: "#f0b020", rim: [0, "#6b7078"], off: 0, x: "sc:#f0c030" }, "Flattery will get you nowhere. This might.", k);
+  k = "Little runabouts";
+  V("ia_kv_golf1", "Bogey Buggy", "Golf cart", 5200, "cart", [0.36, 0.52, 0.98, 120], { e: 1, rim: [5, SLV], off: 0.2, x: "clubs sc:#e6dcc8" }, "Fore! Also, brakes!", k);
+  V("ia_kv_golf2", "Mulligan GT", "Lifted golf cart", 9900, "cart", [0.62, 0.86, 0.98, 90], { e: 1, rim: [8, BLK], off: 0.05, x: "lift gold awn sc:#1b1e25", g: { r: 0.34, ww: 0.24, tx: 0.6 } }, "You get another go.", k);
+  V("sh_kv_golf3", "Course Correction", "Cart from a lake", 390, "cart", [0.3, 0.42, 0.9, 100], { e: 1, x: "open sc:#8fa06a" }, "Slightly damp. Slightly fishy.", k);
+  V("ia_kv_golf4", "Resort Royale", "Hotel shuttle cart", 7400, "cart", [0.4, 0.56, 0.96, 110], { e: 1, rim: [10, GLD], off: 0.2, x: "awn gold sc:#c8322c" }, "Towels stay at the pool.", k);
+  V("ia_kv_tuk1", "Tuk Everlasting", "Tuk-tuk taxi", 6200, "tuk", [0.56, 0.62, 0.92, 68], { rim: [0, CHR], x: "fringe roofc sc:#f2c21b" }, "Never grows old. Never goes fast.", k);
+  V("sh_kv_tuk2", "Tuk Shop", "Fruit tuk-tuk", 870, "tuk", [0.5, 0.54, 0.9, 64], { rim: [0, STL], x: "pickup sc:#e8e2d0" }, "The oranges are structural.", k);
+  V("ia_kv_tuk3", "Night Tuk", "Party tuk-tuk", 9800, "tuk", [0.72, 0.8, 0.94, 58], { rim: [5, "#ff4fd8"], x: "fringe sc:#3df0ff" }, "The bass is louder than the engine.", k);
+  C("ia_pistachio", "Pistachio", "Bubble city car", 8900, "bubble", [0.62, 0.66, 0.92, 76, "rwd", "small"], { col: "#9cc77a", h: "rd", gr: "blank", t: "rd", bp: "chrome", rim: [0, CHR], x: "chrome whiteroof" }, "Small, green, hard to open.", k);
+  C("ia_thimble", "Thimble EV", "Tiny electric", 10500, "tiny", [0.72, 0.84, 0.98, 138, "fwd", "small"], { h: "rd", gr: "blank", t: "rd", rim: [6, SLV], x: "blackroof flush side sc:#7cf3ff", e: 1 }, "Parks in a shoe.", k);
+  C("ia_dumpling", "Dumpling", "Round city car", 9700, "tiny", [0.74, 0.78, 0.96, 58, "fwd", "small"], { h: "rd", gr: "oval", t: "rd", rim: [5, "#f2efe6"], x: "whiteroof trimline", g: { roof: 1.68, tum: 0.36 } }, "Steamed, not fried.", k);
+  C("sh_cricket", "Cricket", "Noisy little hatch", 430, "tiny", [0.58, 0.5, 0.88, 47, "fwd", "small"], { h: "rd", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: R5(3) + " onemirror" }, "Chirps. Constantly.", k);
+  k = "Big and boxy";
+  C("ia_citybus", "Route 66½", "City bus", 46e3, "bus", [0.72, 0.6, 0.84, 9, "rwd", "big"], { col: "#2a6fb0", h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, STL], x: "winline side sc:#f2efe6 nobadge" }, "Almost gets its kicks.", k);
+  C("ia_schoolbus", "Detention Express", "School bus", 38500, "bus", [0.7, 0.58, 0.82, 8, "rwd", "big"], { col: "#f2b01e", h: "rd", gr: "bars", t: "rd2", bp: "black", rim: [0, "#e8b520"], x: "over trimline lightbar", g: { cw: 3, wt: 2.75, hood: 1.32, nose: 1.12, belt: 1.52 } }, "The back seat is taken.", k);
+  C("ia_coach", "Are We There Coach", "Touring coach", 64e3, "bus", [0.88, 0.66, 0.84, 8, "rwd", "big"], { h: "slim", gr: "mouth", t: "bar", bp: "body", rim: [10, CHR], x: "blackroof flush side sc:#c9a24a nobadge", g: { roof: 3.25, belt: 1.72, hood: 1.68, nose: 1.4, tail: 1.72, cw: 4.55, wt: 3.95 } }, "Movie on the way: nobody agrees.", k);
+  C("ia_partybus", "Last Call", "Party bus", 52500, "bus", [0.8, 0.66, 0.82, 7, "rwd", "big"], { h: "slim", gr: "big", t: "bar", bp: "black", rim: [10, BLK], x: "blackroof vinyl sunroof side sc:#ff4fd8 skirt nobadge" }, "What happens on it gets mopped off it.", k);
+  C("sh_hippiebus", "Peace Offering", "Repainted old bus", 2700, "bus", [0.56, 0.46, 0.76, 10, "rwd", "big"], { h: "rd", gr: "egg", t: "rd", bp: "chrome", rim: [0, CHR], x: "wood rack cases curtain whiteroof " + R5(4), g: { cw: 3, wt: 2.7, hood: 1.34, nose: 1.14 } }, "Powered by vibes and cooking oil.", k);
+  C("ia_firetruck", "Hose Before Bros", "Fire engine", 78e3, "bus", [0.86, 0.72, 0.86, 6, "rwd", "big"], { col: "#c4201e", h: "sq", gr: "big", t: "vert", bp: "chrome", rim: [0, CHR], x: "ladder lightbar chrome side sc:#f2efe6 steps", g: { blank: 2.1, zf: 4.2, zr: -4.2, cw: 4.1, wt: 3.75, rb: -4.05, rg: -4.15, roof: 2.7, f: 2.7, b: -2.4 } }, "Please don't actually answer calls.", k);
+  C("ia_ambulance", "Barely Breathing", "Ambulance", 41e3, "van", [0.96, 0.84, 0.88, 13, "rwd", "big"], { col: "#f4f4f0", h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, STL], x: "lightbar side sc:#e0402a steps nobadge", g: { roof: 2.65 } }, "Free ride if you need it enough.", k);
+  C("ia_icecream", "Brain Freeze", "Ice cream van", 22500, "van", [0.66, 0.6, 0.82, 18, "rwd", "normal"], { col: "#f7ead8", h: "rd", gr: "oval", t: "rd", bp: "chrome", rim: [0, "#f6a5c0"], x: "cone whiteroof side sc:#f6a5c0 sign", g: { roof: 2.5, sq: 0 } }, "The jingle never leaves you.", k);
+  C("ia_foodtruck", "Wok This Way", "Food truck", 27500, "van", [0.68, 0.58, 0.8, 14, "rwd", "big"], { col: "#e8402a", h: "sq", gr: "bars", t: "vert", bp: "chrome", rim: [0, STL], x: "sign sc:#e8402a rails steps", g: { roof: 2.75, zr: -3.1, rb: -2.95, rg: -3.08, b: -1.9 } }, "Noodles at forty miles an hour.", k);
+  C("ia_armored", "Interest Rate", "Armored cash van", 57e3, "van", [0.82, 0.7, 0.86, 7, "rwd", "big"], { col: "#3a4048", h: "sq", gr: "bars", t: "vert", bp: "black", rim: [6, STL], x: "bull steps nobadge snorkel", g: { w: 1.08, y0: 0.56, belt: 1.5, roof: 2.6, r: 0.52, gw: 0.98 } }, "Currently empty. Allegedly.", k);
+  C("ia_motorhome", "Home Is Where You Park It", "Motorhome", 49500, "bus", [0.74, 0.58, 0.8, 9, "rwd", "big"], { h: "sq", gr: "slot", t: "vert", bp: "body", rim: [0, CHR], x: "side sc:#a5562a rack cases ladder curtain", g: { zf: 3.7, zr: -3.9, cw: 3.5, wt: 3, rb: -3.75, rg: -3.86, f: 2.4, b: -2.2, roof: 2.85 } }, "Emptying the tank is your job.", k);
+  C("ia_towtruck_pickup", "Hooker's Revenge", "Tow truck", 33500, "pickup", [0.88, 1, 0.92, 11, "rwd", "big"], { h: "sq", gr: "big", t: "vert", bp: "chrome", ex: ["stack"], rim: [8, CHR], x: "lightbar chrome steps winch", g: { r: 0.54, y0: 0.6 } }, "It's a tow truck. What did you think?", k);
+  k = "Supercars";
+  C("ia_zenith", "Zenith Apparent", "Halo supercar", 91e3, "super", [1.17, 1.17, 1.13, 13, "rwd", "race"], { h: "sabre", gr: "mouth", t: "bar", sp: "lip", ex: [-0.12, 0.12], rim: [10, SLV], x: "split diff intake gills glassroof nobadge flush skirt", g: { nose: 0.42, hood: 0.56, hip: 0.07, zf: 2.3 } }, "It peaked. So will you.", k);
+  C("ia_scorpius", "Scorpius Sting", "Track hypercar", 118e3, "super", [1.19, 1.19, 1.18, 9, "rwd", "race"], { h: "fang", gr: "wide", t: "blade", sp: "big", ex: [0], rim: [6, "#ff5a1a"], x: "split diff canards hoodvent shoulders skirt side sc:#ff5a1a nobadge fin", g: { nose: 0.4, hood: 0.54, roof: 1.2, w: 1.03, hip: 0.09 } }, "The sharp end's at the back.", k);
+  C("ia_ghostpepper", "Ghost Pepper", "Hot V8 supercar", 72500, "super", [1.15, 1.16, 1.12, 13, "rwd", "race"], { h: "slim", gr: "mouth", t: "claw", sp: "duck", ex: [-0.3, -0.16, 0.16, 0.3], rim: [5, BLK], x: "split intake louvre vent nobadge" }, "Milk won't help.", k);
+  C("ia_meridian", "Meridian Spyder", "Open supercar", 83e3, "open", [1.14, 1.15, 1.12, 14, "rwd", "race"], { h: "fang", gr: "mouth", t: "slim", sp: "lip", ex: [-0.12, 0.12], rim: [10, GLD], x: "hoops split diff skirt nobadge seat:#8a2a22", g: { zf: 2.25, w: 0.98, belt: 0.86, nose: 0.46, hood: 0.62, tail: 0.9, roof: 1.2, r: 0.43, f: 1.38, b: -1.32, cw: 0.95, wt: 0.42 } }, "Hair by wind tunnel.", k);
+  C("ia_tesseract", "Tesseract", "Sharp-edged concept", 134e3, "super", [1.18, 1.21, 1.14, 116, "awd", "race"], { col: "#c9ced8", h: "bar", gr: "blank", t: "blade", rim: [0, "#8f6bff"], x: "glassroof flush nomirror diff split fin", g: { sq: 1, tum: 0.42, nose: 0.42, hood: 0.6, w: 1, cw: 1.45, roof: 1.2 }, e: 1 }, "Bigger inside. Maths can't explain it.", k);
+  C("ia_goldrush", "Gold Rush", "Look-at-me supercar", 99e3, "super", [1.14, 1.14, 1.1, 11, "awd", "race"], { col: "#d8a62a", h: "tri", gr: "wide", t: "rd2", sp: "wing", ex: [-0.4, -0.26, 0.26, 0.4], rim: [10, GLD], x: "split diff side sc:#c9a24a enginecover intake" }, "Subtle, it is not.", k);
+  C("ia_velvetant", "Velvet Ant", "Soft-looking supercar", 69e3, "super", [1.12, 1.12, 1.12, 17, "rwd", "race"], { h: "rd", gr: "oval", t: "rd", ex: [-0.1, 0.1], rim: [5, SLV], x: "vent stripe", g: { tum: 0.4, roof: 1.32, nf: 0.3, nr: 0.22, belt: 0.9 } }, "Cute. Stings like anything.", k);
+  C("ia_wavelength", "Wavelength", "Electric supercar", 86500, "super", [1.13, 1.23, 1.13, 120, "awd", "race"], { h: "sabre", gr: "blank", t: "bar", sp: "lip", rim: [6, "#7cf3ff"], x: "blackroof flush split diff side sc:#7cf3ff", e: 1 }, "You two are on the same one.", k);
+  k = "Sports and tuners";
+  C("ia_ronin", "Ronin Spec-R", "Rally-bred coupe", 33800, "coupe", [1.09, 1.13, 1.12, 19, "awd", "race"], { h: "slim", gr: "mouth", t: "rd2", sp: "big", ex: [0.45], rim: [6, GLD], x: "hoodvent split diff scoop nobadge" }, "Masterless. Muffler-less.", k);
+  C("ia_ember_gt", "Smolder GT", "Front-engine GT", 45500, "gt", [1.11, 1.1, 1.08, 17, "rwd", "race"], { h: "sabre", gr: "oval", t: "slim", sp: "duck", ex: [-0.48, -0.36, 0.36, 0.48], rim: [10, BLK], x: "vent hoodvent skirt" }, "Looks over its shoulder at you.", k);
+  C("ia_drizzle", "Drizzle MX", "Light roadster", 21500, "open", [1, 1.02, 1.12, 34, "rwd", "small"], { h: "pop", gr: "oval", t: "rd", rim: [5, SLV], x: "softtop hoops nobadge seat:#8a5a34" }, "Always the answer. Never the space.", k);
+  C("ia_hachi", "Tofu Express", "Drift hatch", 18800, "coupe", [1, 1.04, 1.02, 28, "rwd", "race"], { h: "pop", gr: "slot", t: "sq", sp: "duck", ex: [0.4], rim: [8, "#e6e2d6"], x: "blackroof side sc:#1b1e25", g: { sq: 1 } }, "Don't spill the water.", k);
+  C("ia_wasabi", "Wasabi Turbo", "Hot hatch", 24500, "hatch", [1.05, 1.1, 1.1, 27, "awd", "race"], { col: "#8fc24a", h: "slim", gr: "mouth", t: "tri3", sp: "roof", ex: [-0.4, 0.4], rim: [10, BLK], x: "blackroof split diff skirt nobadge" }, "Clears the sinuses.", k);
+  C("ia_riptide", "Riptide 5.0", "Modern muscle", 31800, "muscle", [1.09, 1.12, 1, 16, "rwd", "race"], { h: "slim", gr: "mouth", t: "tri3", sp: "duck", ex: [-0.5, -0.38, 0.38, 0.5], rim: [5, BLK], x: "twin hoodvent split diff" }, "Swim sideways.", k);
+  C("ia_hellbender", "Hellbender", "Supercharged muscle", 44800, "muscle", [1.13, 1.18, 0.98, 10, "rwd", "race"], { h: "rd2", gr: "bars", t: "bar", sp: "lip", ex: [-0.48, 0.48], rim: [5, BLK], x: "scoop bodyflares flares split nobadge", g: { r2: 0.48 } }, "Eats tires. And weekends.", k);
+  C("ia_sidewinder", "Sidewinder", "Wide-body drifter", 37200, "coupe", [1.08, 1.14, 0.96, 18, "rwd", "race"], { h: "fang", gr: "mouth", t: "rd2", sp: "big", ex: [-0.42, 0.42], rim: [6, "#ff4fd8"], x: "bodyflares flares canards split diff hoodvent nobadge", g: { hip: 0.05 } }, "Goes forwards by accident.", k);
+  C("ia_postcard", "Postcard GT", "Seventies fastback", 28800, "gt", [1.04, 1.04, 1.02, 21, "rwd", "normal"], { h: "rd", gr: "egg", t: "rd", bp: "chrome", ex: [-0.4, 0.4], rim: [10, SLV], x: "chrome stripe louvre" }, "Wish you were here. In it.", k);
+  C("sh_faded", "Faded Glory", "Sun-bleached sports car", 1650, "coupe", [0.92, 0.84, 0.92, 22, "rwd", "race"], { h: "pop", gr: "slot", t: "bar", bp: "body", sp: "duck", rim: [5, STL], x: R5(3) + " louvre oddhood oh:#9a9a92" }, "Peaked in high school.", k);
+  k = "Everyday";
+  C("ia_tuesday", "Tuesday", "Reliable saloon", 17500, "sedan", [0.94, 0.94, 0.98, 41, "fwd", "normal"], { h: "slim", gr: "mouth", t: "slim", rim: [5, SLV], x: "winline" }, "It's not Friday, but it'll do.", k);
+  C("ia_parallel", "Parallel Universe", "Self-parking hybrid", 22800, "sedan", [0.96, 1, 1, 66, "fwd", "normal"], { h: "bar", gr: "slot", t: "bar", rim: [0, SLV], x: "glassroof flush", g: { rb: -1.15, rg: -2, nose: 0.7 } }, "In another one, you hit the curb.", k);
+  C("ia_picnic", "Picnic Basket", "Family estate", 24200, "wagon", [0.98, 0.98, 1.02, 33, "awd", "normal"], { h: "slim", gr: "slot", t: "vert", rim: [10, SLV], x: "rails winline" }, "Ants sold separately.", k);
+  C("ia_sleeper", "Sleeper Agent", "Very fast estate", 47800, "wagon", [1.1, 1.12, 1.06, 18, "awd", "race"], { h: "slim", gr: "mouth", t: "slim", ex: [-0.48, -0.36, 0.36, 0.48], rim: [10, BLK], x: "split diff skirt nobadge bodyflares flares" }, "Groceries at 190.", k);
+  C("ia_nomad", "Weekend Nomad", "Compact SUV", 25500, "suv", [0.96, 0.98, 0.98, 31, "awd", "normal"], { h: "slim", gr: "slot", t: "bar", rim: [5, BLK], x: "rails rack blackroof", g: { zf: 2.1, zr: -2.05, roof: 1.86 }, off: 0.4 }, "Owns a kayak. Has never kayaked.", k);
+  C("ia_hatchback", "Hatchling", "Friendly hatch", 14500, "hatch", [0.9, 0.92, 1.02, 45, "fwd", "small"], { h: "rd", gr: "slot", t: "rd", rim: [5, SLV], x: "whiteroof" }, "Freshly laid.", k);
+  C("ia_accordion", "Accordion", "Folding-seat minivan", 27200, "mini", [0.92, 0.92, 0.94, 30, "fwd", "normal"], { h: "slim", gr: "mouth", t: "bar", rim: [10, SLV], x: "rails glassroof winline" }, "Squeeze everyone in.", k);
+  C("ia_static_wagon", "Quiet Riot", "Electric estate", 39500, "wagon", [1.06, 1.14, 1.04, 124, "awd", "race"], { h: "bar", gr: "blank", t: "bar", rim: [0, BLK], x: "glassroof flush diff", e: 1 }, "Bang your head. Softly.", k);
+  C("sh_loaner", "Loaner", "The one they gave you", 580, "sedan", [0.72, 0.62, 0.86, 29, "fwd", "normal"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [0, STL], x: "sign sc:#1f6fb2 " + R5(1) }, "Full tank? No. Never.", k);
+  C("sh_exwife", "Bitter End", "Keyed on both sides", 740, "coupe", [0.8, 0.72, 0.9, 25, "fwd", "normal"], { h: "slim", gr: "mouth", t: "sq", bp: "body", rim: [5, STL], x: "side sc:#dcdcd6 onemirror" }, "The scratches spell something.", k);
+  C("sh_garagesale", "Everything Must Go", "Packed estate", 690, "wagon", [0.66, 0.56, 0.8, 22, "rwd", "normal"], { h: "sq", gr: "egg", t: "vert", bp: "chrome", rim: [0, CHR], x: "rack cases mattress bungee " + R5(3) }, "Includes a lamp.", k);
+  C("sh_crumple", "Pre-Crumpled", "Zone already used", 230, "hatch", [0.58, 0.5, 0.78, 30, "fwd", "small"], { h: "sq", gr: "slot", t: "sq", bp: "black", rim: [4, STL], x: R5(5) + " droop hang tape oddhood oh:#3a5a8a" }, "Saves you the trouble.", k);
+  C("sh_secondchance", "Second Chance", "Fourth chance, really", 360, "sedan", [0.64, 0.56, 0.82, 24, "fwd", "normal"], { h: "rd", gr: "bars", t: "rd", bp: "chrome", rim: [0, STL], x: R5(5) + " primer door:#8a2a2a" }, "Everyone deserves one. Maybe not this one.", k);
+  k = "Old money";
+  C("ia_sovereign", "Sovereign Debt", "Pre-war limousine", 68e3, "rod", [0.94, 0.92, 0.88, 9, "rwd", "big"], { h: "pod", gr: "tall", t: "rd", bp: "chrome", rim: [16, CHR], x: "fenders chrome spare landau whiteroof", g: { zf: 2.7, zr: -2.6, cw: 0.5, wt: 0.3, rb: -1.7, rg: -2.1, f: 2, b: -1.7, w: 0.78, r: 0.48, cap: 3 } }, "Owes more than you do.", k);
+  C("ia_gatsby", "Green Light", "Twenties tourer", 53e3, "open", [0.96, 0.96, 0.9, 12, "rwd", "big"], { col: "#e8d9a0", h: "pod", gr: "tall", t: "rd", bp: "chrome", rim: [16, CHR], x: "fenders chrome spare softtop nomirror seat:#8a2a22", g: { zf: 2.55, zr: -2.2, w: 0.72, y0: 0.42, belt: 1.05, nose: 0.98, hood: 1.02, tail: 0.92, r: 0.48, roof: 1.5, f: 1.85, b: -1.4, nf: 0.1, cw: 0.5, wt: 0.3 } }, "Borne back ceaselessly to the gas pump.", k);
+  C("ia_tailfeather", "Tailfeather", "Finned convertible", 41e3, "open", [0.99, 0.97, 0.88, 11, "rwd", "big"], { h: "rd2", gr: "egg", t: "fin", bp: "chrome", rim: [0, CHR], x: "chrome over seat:#f2efe6 side sc:#f2efe6", g: { zf: 2.7, zr: -2.85, w: 0.98, belt: 1.04, nose: 0.88, hood: 0.98, tail: 1.02, roof: 1.52, f: 1.62, b: -1.6, cw: 0.7, wt: 0.3, rg: -1.5, cap: 3 } }, "Shake it.", k);
+  C("ia_monocle", "Monocle", "Twelve-cylinder coupe", 61e3, "gt", [1.06, 1.05, 1, 12, "rwd", "big"], { h: "rd", gr: "tall", t: "vert", bp: "chrome", ex: [-0.5, 0.5], rim: [10, CHR], x: "chrome landau vinyl flag", g: { zf: 2.7, cw: 0.35 } }, "Drops when it sees the bill.", k);
+  C("ia_consulate", "Diplomatic Baggage", "Ambassador's limousine", 59500, "limo", [1, 0.98, 0.96, 11, "awd", "big"], { h: "slim", gr: "big", t: "bar", rim: [10, SLV], x: "flag blackroof winline win3 nobadge" }, "Parks anywhere. Pays nothing.", k);
+  C("ia_yachtclub", "Yacht Club", "Seventies land yacht", 25800, "fifty", [0.96, 0.92, 0.84, 9, "rwd", "big"], { h: "sq", gr: "tall", t: "vert", bp: "chrome", rim: [0, CHR], x: "chrome vinyl landau over", g: { zf: 2.95, zr: -3, sq: 1, tum: 0.12, belt: 1.02 } }, "Needs a harbor pilot.", k);
+  k = "Trucks and vans";
+  C("ia_bison_pickup", "Bison Pro", "Crew-cab truck", 36800, "pickup", [0.98, 1.04, 0.94, 17, "awd", "big"], { col: "#2b3440", h: "stack", gr: "big", t: "vert", bp: "chrome", rim: [6, CHR], x: "chrome steps", g: { zr: -3, b: -1.85, bed: -1.35, rb: -1.05, rg: -1.25, cap: 3 }, off: 0.4 }, "Roams. Grazes. Tows.", k);
+  C("ia_slate_pickup", "Clean Slate", "Little electric truck", 21200, "pickup", [0.94, 1.02, 0.98, 112, "rwd", "small"], { h: "rd", gr: "blank", t: "sq", bp: "black", rim: [0, STL], x: "flush nobadge", g: { zf: 2.2, zr: -2.2, w: 0.9, f: 1.42, b: -1.3, r: 0.42, y0: 0.44, belt: 1.12, hood: 1.04, nose: 0.94, roof: 1.76, cw: 0.9, wt: 0.42 }, e: 1, off: 0.5 }, "No radio. No paint. No regrets.", k);
+  C("ia_parcel", "Parcel Tongue", "Electric delivery van", 29800, "van", [0.84, 0.9, 0.88, 96, "fwd", "normal"], { col: "#f2f2ee", h: "bar", gr: "blank", t: "bar", rim: [0, BLK], x: "blackroof side sc:#2f9e5a flush", g: { roof: 2.6, sq: 0 }, e: 1 }, "Left it with your neighbor. Hisss.", k);
+  C("ia_vanlife", "Influenza Van", "Camper conversion", 43500, "van", [0.86, 0.82, 0.88, 21, "awd", "normal"], { h: "slim", gr: "slot", t: "vert", bp: "black", rim: [6, BLK], x: "rack cases ladder curtain wood lightbar", g: { roof: 2.55 }, off: 0.3 }, "Goes viral every winter.", k);
+  C("sh_paintvan", "Drips and Drabs", "Painter's van", 760, "van", [0.7, 0.6, 0.8, 20, "rwd", "big"], { h: "sq", gr: "slot", t: "vert", bp: "black", rim: [0, STL], x: "ladder side sc:#7ab8d9 door:#e8a5b0 " + R5(2) }, "Magnolia inside. And outside. And on the dog.", k);
+  C("sh_scrapper_pickup", "One Man's Trash", "Scrap pickup", 880, "pickup", [0.68, 0.62, 0.8, 15, "rwd", "big"], { h: "sq", gr: "bars", t: "vert", bp: "black", rim: [0, STL], x: R5(8) + " junk tape droop" }, "Another man's truck.", k);
+  k = "Should not be on the road";
+  V("sh_kv_sofa", "Couch Potato", "Motorized sofa", 1250, "odd:sofa", [0.52, 0.66, 0.9, 40], { rim: [5, CHR], x: "sc:#e8c547", g: { eye: [0, 1.62, -0.1], wheel: [0, 1.16, 0.44] } }, "Lost: one remote. Found: the freeway.", k);
+  V("sh_kv_tub", "Rub-a-Dub", "Bathtub on wheels", 990, "odd:tub", [0.56, 0.7, 0.88, 38], { rim: [0, CHR], g: { eye: [0, 1.58, -0.36], wheel: [0, 1.2, 0.18] } }, "Rubber duck included. Dignity not.", k);
+  V("sh_kv_hottub", "Bubble Trouble", "Hot tub car", 2900, "odd:hottub", [0.5, 0.58, 0.84, 18], { rim: [0, CHR], x: "sc:#ffd23a", g: { tx: 0.86, eye: [0, 1.72, -0.2], wheel: [0, 1.28, 0.32] } }, "Turn gently.", k);
+  V("sh_kv_trolley", "Trolley Dolly", "Shopping trolley, motorized", 640, "odd:trolley", [0.6, 0.82, 0.8, 52], { rim: [0, STL], x: "sc:#c8322c", g: { r: 0.2, tx: 0.52, eye: [0, 1.6, -0.35], wheel: [0, 1.34, 0.12] } }, "Pulls to the left. They all do.", k);
+  V("sh_kv_hotdog", "Relish the Thought", "Giant hot dog", 3400, "odd:hotdog", [0.7, 0.72, 0.88, 20], { rim: [0, "#e8c547"], g: { f: 1.05, b: -1.05, tx: 0.68, zf: 1.95, zr: -1.95, eye: [0, 1.86, -0.25], wheel: [0, 1.42, 0.24] } }, "Frankly, it's a lot of car.", k);
+  V("sh_kv_banana", "Split Decision", "Giant banana", 2600, "odd:banana", [0.76, 0.8, 0.86, 44], { col: "#ffd52e", rim: [5, SLV], g: { f: 1, b: -1, zf: 1.95, zr: -1.95, eye: [0, 1.62, -0.25], wheel: [0, 1.18, 0.24] } }, "Do not leave the peel on the track.", k);
+  V("sh_kv_shoe", "Sole Trader", "Giant sneaker", 2100, "odd:shoe", [0.74, 0.78, 0.94, 36], { rim: [5, BLK], x: "sc:#f2efe6", g: { f: 0.98, b: -0.82, zf: 1.6, zr: -1.3, eye: [0, 1.86, -0.32], wheel: [0, 1.42, 0.14] } }, "Size 94. Lightly worn.", k);
+  V("sh_kv_bed", "Snooze Cruise", "Motorized bed", 1700, "odd:bed", [0.54, 0.6, 0.88, 46], { rim: [0, GLD], g: { f: 0.92, b: -0.95, tx: 0.76, eye: [0, 1.78, -0.62], wheel: [0, 1.32, -0.08] } }, "Asleep at the wheel. By design.", k);
+  V("sh_kv_toilet", "Royal Flush", "A toilet. It drives", 1400, "odd:toilet", [0.62, 0.8, 0.84, 48], { rim: [0, CHR], g: { eye: [0, 1.8, -0.12], wheel: [0, 1.36, 0.42] } }, "Number one on number two streets.", k);
+  V("ia_kv_piano", "Grand Theft Piano", "Concert grand, driven", 16800, "odd:piano", [0.66, 0.72, 0.86, 26], { rim: [0, GLD], g: { f: 0.9, b: -1, tx: 0.66, zf: 1.4, zr: -1.5, eye: [0, 1.76, -0.72], wheel: [0, 1.32, -0.22] } }, "Plays best in the key of E-brake.", k);
+  V("sh_kv_cheese", "Cheddar Getter", "Wedge of cheese", 1950, "odd:cheese", [0.72, 0.76, 0.9, 41], { rim: [0, "#8f949a"], col: "#f4c044", x: "sc:#c98a1a", g: { f: 1, b: -0.95, zf: 1.65, zr: -1.35, eye: [0, 1.76, -0.55], wheel: [0, 1.32, -0.05] } }, "The mouse is the navigator.", k);
+  V("sh_kv_log", "Log Jammin'", "Hollow log", 850, "odd:log", [0.58, 0.64, 0.9, 34], { rim: [0, "#8a5a30"], off: 0.05, g: { f: 1, b: -1, tx: 0.62, zf: 1.55, zr: -1.55, eye: [0, 1.94, -0.15], wheel: [0, 1.5, 0.35] } }, "Termites are considered passengers.", k);
+  V("ia_kv_tank", "Mini Tank", "Tiny tank (gun's fake)", 26500, "odd:tank", [0.5, 0.86, 1, 8, "awd", "big"], { col: "#5f6b45", rim: [0, "#4a5240"], off: 0, g: { f: 0.8, b: -0.8, tx: 0.74, r: 0.3, ww: 0.24, zf: 1.6, eye: [0, 1.82, -0.85], wheel: [0, 1.42, -0.42] } }, "Overcompensating? In this economy?", k);
 }
 /* ---------- big trucks. Each is a cab the game treats like any other car (so you can drive it, steal it or buy it), and the long ones pull
    a trailer that hangs off a real hitch: its wheels get dragged along behind, so it swings wide and cuts corners the way they do.
@@ -4615,7 +5454,8 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   g.add(blob3);
   const F3 = g.userData.fuse;
   if (F3) F3.cal = wheels.cal, F3.blob = blob3;
-  g.userData = { body, wheels, paint: paint2, model: model2, lean: isBike(model2) ? 0.42 : 0, fuse: F3 || null };
+  g.userData = { body, wheels, paint: paint2, model: model2, lean: isBike(model2) && !(catList.by[model2] && / nolean/.test(catList.by[model2].x || "")) ? 0.42 : 0, fuse: F3 || null };
+  if (ct && ct.pl) plProp(g, ct);
   if (ct && ct.rig) try {
     rigHitch(g, ct, color2);
   } catch (e) {
@@ -4781,7 +5621,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     setCustomBuild(null);
     isBike = (m) => {
       const b = String(m || "").split("+")[0];
-      return b === "bike" || b === "apex" || b === "cycle" || b === "scoot";
+      return isMotoId(b) || b === "cycle" || b === "scoot";
     };
     isHover = (m) => {
       const b = String(m || "").split("+")[0];
@@ -5182,8 +6022,16 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         const inp = this.input;
         /* your own car with the engine off: no drive and no nitro (steering and brakes still work) */
         if (typeof player !== "undefined" && this === player && W2.engineOff) {
-          W2.wantGas = inp.throttle;
+          const v9 = this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw);
+          W2.wantGas = Math.max(inp.throttle, v9 < 1 ? inp.brake : 0);
           inp.throttle = 0;
+          if (v9 < 1) {
+            /* the pedal's a brake, not reverse, with the engine off */
+            const k9 = Math.exp(-dt * (inp.brake > 0 ? 8 : 1.5));
+            inp.brake = 0;
+            this.vx *= k9;
+            this.vz *= k9;
+          }
           inp.boost = false;
         }
         const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -5510,6 +6358,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           body.rotation.x += (-this.prevAccel * 25e-4 - body.rotation.x) * Math.min(1, dt * 5);
         }
         if (m.userData.rig) rigStep(this, dt, vF);
+        if (m.userData.prop) plSpin(this, dt);
         this.wheelSpin += vF * dt / 0.42;
         const D = DRIVE[this.model] || "rwd", burn = this.burnout;
         wheels.forEach((w2) => {
@@ -16178,18 +17027,6 @@ function shared5() {
   _shared = { outerG: cone2(0.24, 1.75), midG: cone2(0.15, 1.35), coreG: cone2(0.075, 0.85), shellG: cone2(0.17, 1.45), dia: new THREE59.SphereGeometry(0.09, 10, 8), glowT: new THREE59.CanvasTexture(cv) };
   return _shared;
 }
-function flameMat(hot, alpha, seed2, rag = 1) {
-  return new THREE59.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uSeed: { value: seed2 }, uAmp: { value: 1 }, uRag: { value: rag }, uAlpha: { value: alpha }, uHot: { value: hot }, uCore: { value: new THREE59.Color() }, uMid: { value: new THREE59.Color() }, uOuter: { value: new THREE59.Color() } },
-    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\n" + FLAME_V,
-    fragmentShader: "#include <common>\n" + FLAME_F,
-    transparent: true,
-    blending: THREE59.AdditiveBlending,
-    depthWrite: false,
-    side: THREE59.DoubleSide,
-    fog: false
-  });
-}
 function buildThruster() {
   if (!THR) {
     const dark = new THREE59.MeshStandardMaterial({ color: "#2a2d33", metalness: 0.8, roughness: 0.35 }), metal = new THREE59.MeshStandardMaterial({ color: "#b9a27a", metalness: 1, roughness: 0.28, side: THREE59.DoubleSide }), steel = new THREE59.MeshStandardMaterial({ color: "#8e979f", metalness: 0.9, roughness: 0.3 });
@@ -16248,6 +17085,10 @@ function lampShared() {
 function lampLayout(car) {
   const ws = car.mesh.userData && car.mesh.userData.wheels || [], bike = isBike3(car.model);
   const ct = catList() && catList.by[String(car.mesh.userData && car.mesh.userData.model || car.model).split("+")[0]];
+  if (ct && ct.mb) {
+    const D = mbDef(ct), hz = D.hx ?? Math.min(D.bar[1] + 0.1, D.wb[0] - 0.24);
+    return { zf: hz + 0.16, zr: D.sz - 0.5, xs: [0], y: D.bar[0] - 0.17 };
+  }
   if (ct) {
     const q = catShape(ct), b = q.bot(q.zf);
     return { zf: q.zf, zr: q.zr, xs: q.w < 0.7 ? [0] : [-q.W(q.zf) * 0.74, q.W(q.zf) * 0.74], y: b + (q.nose - b) * 0.66 };
@@ -16305,7 +17146,7 @@ var init_fx = __esm({
   "js/fx.js"() {
     isBike3 = (m) => {
       const b = String(m || "").split("+")[0];
-      return b === "bike" || b === "apex" || b === "cycle" || b === "scoot";
+      return isMotoId(b) || b === "cycle" || b === "scoot";
     };
     NITRO_COLORS = [
       { id: "blue", name: "Blue", core: "#eef8ff", mid: "#5fb0ff", outer: "#2a5cff" },
@@ -16321,52 +17162,84 @@ var init_fx = __esm({
     nitroColor = (id) => NITRO_COLORS.find((c) => c.id === id) || NITRO_COLORS[0];
     _shared = null;
     FLAME_V = `
-attribute float k; uniform float uTime, uSeed, uAmp; varying float vK, vA;
+attribute vec3 aO; attribute vec4 aK; uniform float uTime, uLvl, uSp; varying vec2 vQ; varying float vT, vS, vF;
 void main() {
-  vK = k; float a = atan(position.y, position.x); vA = a;
-  // tongues: the cone bulges and twists more towards the tip
-  float w = 1.0 + uAmp * k * (0.5 * sin(a * 3.0 + k * 9.0 - uTime * 31.0 + uSeed) + 0.3 * sin(a * 5.0 - k * 13.0 - uTime * 23.0 + uSeed * 2.0) + 0.25 * sin(k * 21.0 - uTime * 40.0 + uSeed));
-  vec3 p = vec3(position.xy * w, position.z);
-  p.xy += vec2(sin(uTime * 17.0 + uSeed + k * 4.0), cos(uTime * 13.0 + uSeed * 1.7 + k * 3.0)) * 0.05 * k * uAmp; // whole flame wavers
-  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+  // aO: the pipe's mouth, aK: kind (0 flame, 1 flash at the pipe, 2 spark), size, seed, tilt
+  float kind = aK.x, s = aK.y, sd = aK.z; vT = kind; vS = sd; vQ = position.xy; vF = 1.0;
+  float fl = 0.93 + 0.07 * sin(uTime * 71.0 + sd * 9.0) + 0.05 * sin(uTime * 43.0 + sd * 4.0);
+  vec3 back = vec3(0.0, sin(aK.w), -cos(aK.w));
+  vec4 o = modelViewMatrix * vec4(aO, 1.0); vec3 d = normalize((modelViewMatrix * vec4(back, 0.0)).xyz), p = o.xyz;
+  if (kind < 0.5) {
+    float len = s * (1.5 + 1.5 * uSp) * uLvl * fl;
+    p += d * len * position.y;
+    // it always turns its flat side to you, so one card looks round from anywhere
+    vec3 sideV = cross(d, normalize(o.xyz)); float l = length(sideV);
+    p += (l > 0.02 ? sideV / l : vec3(1.0, 0.0, 0.0)) * position.x * s * 0.44 * (0.75 + 0.25 * uLvl);
+  } else if (kind < 1.5) {
+    p.xy += vec2(position.x, position.y * 2.0 - 1.0) * s * 0.5 * uLvl * fl; p += d * 0.05;
+  } else {
+    float t = fract(uTime * (1.7 + fract(sd * 7.3)) + sd); vF = (1.0 - t) * uLvl;
+    vec3 off = vec3(sin(sd * 91.0), cos(sd * 57.0), 0.0) * s * (0.05 + 0.4 * t);
+    vec3 q = aO + back * s * (0.3 + t * (3.0 + 3.0 * uSp)) + off + vec3(0.0, 0.25 * t * t * s, 0.0);
+    p = (modelViewMatrix * vec4(q, 1.0)).xyz + d * position.y * s * 0.22;
+    vec3 sideV = cross(d, normalize(p)); p += sideV / max(length(sideV), 0.05) * position.x * s * 0.014;
+  }
+  gl_Position = projectionMatrix * vec4(p, 1.0);
   #include <logdepthbuf_vertex>
 }`;
     FLAME_F = `
-uniform float uTime, uSeed, uAlpha, uHot, uRag; uniform vec3 uCore, uMid, uOuter; varying float vK, vA;
+uniform float uTime, uLvl; uniform vec3 uCore, uMid, uOuter; varying vec2 vQ; varying float vT, vS, vF;
 #include <logdepthbuf_pars_fragment>
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   #include <logdepthbuf_fragment>
-  vec2 q = vec2(vA * 2.1 + uSeed, vK * 4.2 - uTime * 11.0);
-  float n = noise(q * 2.0) * 0.55 + noise(q * 4.7 + 7.0) * 0.3 + noise(q * 9.1 + 3.0) * 0.15; // fire texture racing backwards
-  float body = pow(1.0 - vK, 1.1) * smoothstep(0.0, 0.12, vK);               // fades to the tip, soft where it leaves the pipe
-  float licks = mix(1.0, smoothstep(0.3, 0.72, n + 0.5 - vK * 0.95), uRag);     // ragged tongues that break up towards the end (the inner cone stays smooth)
-  float a = body * licks * uAlpha;
-  float heat = clamp(1.0 - vK * 1.45 + (n - 0.5) * 0.7 * uRag, 0.0, 1.0) * uHot;
-  vec3 c = mix(uOuter, uMid, smoothstep(0.1, 0.55, heat)); c = mix(c, uCore, smoothstep(0.62, 1.0, heat));
-  gl_FragColor = vec4(c * (0.85 + 0.75 * heat), a);
+  vec3 c; float a;
+  if (vT > 1.5) { a = vF * (1.0 - abs(vQ.x)) * smoothstep(0.0, 0.5, vQ.y); c = mix(uMid, uCore, 0.5) * 1.4; }
+  else if (vT > 0.5) {
+    float r = length(vec2(vQ.x, vQ.y * 2.0 - 1.0)); a = pow(max(0.0, 1.0 - r), 2.2) * uLvl;
+    c = mix(uOuter, uCore, smoothstep(0.55, 0.95, 1.0 - r)) * 1.3;
+  } else {
+    float v = vQ.y, x = vQ.x;
+    float n = noise(vec2(x * 2.2 + vS * 3.0, v * 6.0 - uTime * 15.0)) - 0.5;
+    x += n * 0.5 * v;                                                   // it wavers more towards the tip
+    float w = mix(0.42, 0.85, smoothstep(0.0, 0.16, v)) * pow(max(0.0, 1.0 - v), 0.62);
+    float e = 1.0 - smoothstep(0.0, 1.0, abs(x) / max(w, 0.02));        // soft plume
+    float in1 = 1.0 - smoothstep(0.0, 1.0, abs(x) / max(w * 0.42 * (1.0 - v * 0.6), 0.015));   // the hot jet inside it
+    // shock diamonds: bright beads down the jet, closer together and fainter as they go
+    float b = v * 7.5 - 0.35, bead = pow(max(0.0, cos((b - floor(b + 0.5)) * 3.14159)), 6.0) * step(0.0, b) * exp(-v * 3.4);
+    a = e * (0.55 + 0.5 * n) * smoothstep(0.0, 0.05, v) + in1 * exp(-v * 2.1) * 0.8 + bead * in1 * 1.1;
+    c = mix(uOuter, uMid, clamp(e * 1.2 - v * 0.55 + n * 0.5, 0.0, 1.0));
+    c = mix(c, uCore, clamp(in1 * exp(-v * 2.6) + bead, 0.0, 1.0)) * (1.0 + bead);
+    a *= uLvl;
+  }
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(c, min(a, 1.0));
   #include <colorspace_fragment>
 }`;
     THR = null;
-    PUFFS3 = 48;
-    _v2 = new THREE59.Vector3();
-    _c7 = new THREE59.Color();
+    /* ---------- the nitro. All of it, both pipes, the big booster, the flashes and the sparks, is one thing to draw: flat cards that turn
+       to face you, with the flame painted on by the shader. (It was seven shapes a pipe, plus 48 puffs of their own) ---------- */
     NitroFlames = class {
       constructor() {
         this.mesh = null;
         this.group = null;
-        this.flames = [];
         this.lvl = 0;
         this.t = 0;
         this.color = "blue";
         this.preview = 0;
-        this.puffs = [];
-        this.puffGroup = null;
-        this.emit = 0;
-        this.mats = [];
         this.bcfg = null;
         this.booster = null;
+        this.mat = new THREE59.ShaderMaterial({
+          uniforms: { uTime: { value: 0 }, uLvl: { value: 0 }, uSp: { value: 0 }, uCore: { value: new THREE59.Color() }, uMid: { value: new THREE59.Color() }, uOuter: { value: new THREE59.Color() } },
+          vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\n" + FLAME_V,
+          fragmentShader: "#include <common>\n" + FLAME_F,
+          transparent: true,
+          blending: THREE59.AdditiveBlending,
+          depthWrite: false,
+          side: THREE59.DoubleSide,
+          fog: false
+        });
       }
       // the second booster: a big thruster on the back of the car with its own huge flame. cfg: { dx, dy, dz, s, tilt } or null
       setBooster(cfg) {
@@ -16378,205 +17251,95 @@ void main() {
       }
       setColor(id) {
         this.color = nitroColor(id).id;
-        this.applyColor(0);
+        this.applyColor();
       }
       showOff(sec = 1.6) {
         this.preview = sec;
       }
       // fire the flames for a moment (garage colour picker)
-      applyColor(dt) {
-        const P = nitroColor(this.color);
-        let core = _c7.set(P.core).clone(), mid = new THREE59.Color(P.mid), outer = new THREE59.Color(P.outer);
+      applyColor() {
+        const P = nitroColor(this.color), U3 = this.mat.uniforms;
+        U3.uCore.value.set(P.core);
+        U3.uMid.value.set(P.mid);
+        U3.uOuter.value.set(P.outer);
         if (P.rainbow) {
           const h = this.t * 0.25 % 1;
-          mid.setHSL(h, 1, 0.62);
-          outer.setHSL((h + 0.12) % 1, 1, 0.5);
+          U3.uMid.value.setHSL(h, 1, 0.62);
+          U3.uOuter.value.setHSL((h + 0.12) % 1, 1, 0.5);
         }
-        for (const m of this.mats) {
-          m.uniforms.uCore.value.copy(core);
-          m.uniforms.uMid.value.copy(mid);
-          m.uniforms.uOuter.value.copy(outer);
+        if (this.ringM) this.ringM.color.copy(U3.uMid.value);
+      }
+      /* where the pipes are: the car's own if we know them */
+      pipes(car) {
+        const m = car.mesh, ud = m.userData || {}, ws = ud.wheels || [], ct = catList() && catList.by[String(ud.model || car.model || "").split("+")[0]];
+        if (ct && ct.pl) return plDef(ct).x.includes(" twin ") ? [[-1.5, 1.1, -0.8, 1], [1.5, 1.1, -0.8, 1]] : [[-0.42, plDef(ct).y - 0.42, 0.4, 0.8], [0.42, plDef(ct).y - 0.42, 0.4, 0.8]];
+        if (ct && ct.mb) return [[0.17, 0.42, catShape(ct).b - 0.42, 0.7]];
+        if (ct && !ct.rig && !ct.kv) {
+          const q = catShape(ct), y = q.bot(q.zr) + 0.05, X = (ct.ex || []).filter((v) => typeof v === "number");
+          return (X.length ? X : [-0.45, 0.45]).map((v) => [v, y, q.zr - 0.1, X.length > 2 ? 0.8 : 1]);
         }
-        if (this.diaM) this.diaM.color.copy(core);
-        if (this.glowM) this.glowM.color.copy(mid);
-        if (this.ringM) this.ringM.color.copy(mid);
-        this.cur = { core, mid, outer };
+        const rz = ws.length ? Math.min(...ws.map((w2) => w2.pivot.position.z)) - 0.95 : -2.2;
+        return isBike3(car.model) ? [[0.14, 0.5, rz + 0.3, 0.7]] : [[-0.5, 0.45, rz, 1], [0.5, 0.45, rz, 1]];
       }
       attach(car) {
         if (this.group && this.group.parent) this.group.parent.remove(this.group);
         if (this.booster && this.booster.parent) this.booster.parent.remove(this.booster);
+        this.group && this.group.geometry.dispose();
         this.booster = null;
-        for (const m2 of this.mats) m2.dispose();
-        this.mats = [];
-        const S2 = shared5(), m = car.mesh, ud = m.userData || {}, ws = ud.wheels || [];
-        const rz = ws.length ? Math.min(...ws.map((w2) => w2.pivot.position.z)) - 0.95 : -2.2, bike = isBike3(car.model);
-        this.group = new THREE59.Group();
-        this.flames = [];
-        if (!this.diaM) this.diaM = new THREE59.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.85, blending: THREE59.AdditiveBlending, depthWrite: false, fog: false });
-        if (!this.glowM) this.glowM = new THREE59.SpriteMaterial({ map: S2.glowT, color: "#fff", transparent: true, opacity: 0.9, blending: THREE59.AdditiveBlending, depthWrite: false, fog: false });
-        let seed2 = 0;
-        for (const x of bike ? [0.14] : [-0.5, 0.5]) {
-          const f = new THREE59.Group();
-          f.position.set(x, bike ? 0.5 : 0.45, rz);
-          const mo = flameMat(0.55, 0.5, seed2 += 1.7), mm = flameMat(0.85, 0.62, seed2 += 2.3), mc = flameMat(1.15, 0.9, seed2 += 3.1), ms = flameMat(0.95, 0.55, seed2 += 1.1, 0);
-          mo.uniforms.uAmp.value = 0.7;
-          mm.uniforms.uAmp.value = 0.6;
-          mc.uniforms.uAmp.value = 0.35;
-          ms.uniforms.uAmp.value = 0;
-          this.mats.push(mo, mm, mc, ms);
-          const shell = new THREE59.Mesh(S2.shellG, ms);
-          shell.renderOrder = 7;
-          const outer = new THREE59.Mesh(S2.outerG, mo), mid = new THREE59.Mesh(S2.midG, mm), core = new THREE59.Mesh(S2.coreG, mc);
-          const d1 = new THREE59.Mesh(S2.dia, this.diaM), d2 = new THREE59.Mesh(S2.dia, this.diaM);
-          d1.position.z = -0.42;
-          d2.position.z = -0.95;
-          d1.scale.set(1, 1, 1.8);
-          d2.scale.set(0.8, 0.8, 1.6);
-          const glow = new THREE59.Sprite(this.glowM);
-          glow.position.z = -0.12;
-          f.add(shell);
-          shell.frustumCulled = false;
-          for (const o of [outer, mid, core, d1, d2, glow]) {
-            o.frustumCulled = false;
-            o.renderOrder = 8;
-            f.add(o);
-          }
-          this.group.add(f);
-          this.flames.push({ f, outer, mid, core, d1, d2, glow, shell, k: 1 });
-        }
+        this.ringM = null;
+        const m = car.mesh, L = this.pipes(car).map((p) => [...p, 0]);
         if (this.bcfg) {
-          const B2 = this.bcfg, sc2 = B2.s || 1, th = buildThruster(), y0 = bike ? 0.95 : 0.98;
-          th.position.set(B2.dx || 0, y0 + (B2.dy || 0), rz + 0.75 + (B2.dz || 0));
-          th.rotation.x = (B2.tilt || 0) * Math.PI / 180;
+          const B2 = this.bcfg, sc2 = B2.s || 1, th = buildThruster(), ws = m.userData.wheels || [], rz = ws.length ? Math.min(...ws.map((w2) => w2.pivot.position.z)) - 0.95 : -2.2, a = (B2.tilt || 0) * Math.PI / 180;
+          th.position.set(B2.dx || 0, (isBike3(car.model) ? 0.95 : 0.98) + (B2.dy || 0), rz + 0.75 + (B2.dz || 0));
+          th.rotation.x = a;
           th.scale.setScalar(sc2);
           m.add(th);
           this.booster = th;
           this.ringM = th.userData.ringM;
-          const f = new THREE59.Group();
-          f.position.copy(th.position);
-          f.rotation.copy(th.rotation);
-          f.translateZ(-1.1 * sc2);
-          const mo = flameMat(0.55, 0.5, seed2 += 1.7), mm = flameMat(0.85, 0.62, seed2 += 2.3), mc = flameMat(1.15, 0.9, seed2 += 3.1), ms = flameMat(0.95, 0.55, seed2 += 1.1, 0);
-          mo.uniforms.uAmp.value = 0.8;
-          mm.uniforms.uAmp.value = 0.65;
-          mc.uniforms.uAmp.value = 0.4;
-          ms.uniforms.uAmp.value = 0;
-          this.mats.push(mo, mm, mc, ms);
-          const shell = new THREE59.Mesh(S2.shellG, ms);
-          shell.renderOrder = 7;
-          shell.frustumCulled = false;
-          f.add(shell);
-          const outer = new THREE59.Mesh(S2.outerG, mo), mid = new THREE59.Mesh(S2.midG, mm), core = new THREE59.Mesh(S2.coreG, mc);
-          const d1 = new THREE59.Mesh(S2.dia, this.diaM), d2 = new THREE59.Mesh(S2.dia, this.diaM), d3 = new THREE59.Mesh(S2.dia, this.diaM);
-          d1.position.z = -0.42;
-          d2.position.z = -0.95;
-          d3.position.z = -1.35;
-          d1.scale.set(1, 1, 1.8);
-          d2.scale.set(0.8, 0.8, 1.6);
-          const glow = new THREE59.Sprite(this.glowM);
-          glow.position.z = -0.12;
-          for (const o of [outer, mid, core, d1, d2, d3, glow]) {
-            o.frustumCulled = false;
-            o.renderOrder = 8;
-            f.add(o);
-          }
-          this.group.add(f);
-          this.flames.push({ f, outer, mid, core, d1, d2, glow, shell, k: 2.3 * sc2, big: true });
+          L.push([th.position.x, th.position.y + Math.sin(a) * 1.1 * sc2, th.position.z - Math.cos(a) * 1.1 * sc2, 2.3 * sc2, a]);
         }
+        const P = [], O2 = [], K4 = [], I3 = [], card = (o, k, s, sd, tl) => {
+          const v = P.length / 3;
+          for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) P.push(x, y, 0), O2.push(o[0], o[1], o[2]), K4.push(k, s, sd, tl);
+          I3.push(v, v + 1, v + 2, v, v + 2, v + 3);
+        };
+        L.forEach((p, i) => {
+          card(p, 1, p[3], i, p[4]);
+          card(p, 0, p[3], i + 0.37, p[4]);
+          for (let q = 0; q < 7; q++) card(p, 2, p[3], (i * 7 + q + 1) * 0.1373 % 1 + 0.01, p[4]);
+        });
+        const g = new THREE59.BufferGeometry();
+        g.setAttribute("position", new THREE59.Float32BufferAttribute(P, 3));
+        g.setAttribute("aO", new THREE59.Float32BufferAttribute(O2, 3));
+        g.setAttribute("aK", new THREE59.Float32BufferAttribute(K4, 4));
+        g.setIndex(I3);
+        this.group = new THREE59.Mesh(g, this.mat);
+        this.group.frustumCulled = false;
+        this.group.renderOrder = 8;
         this.group.visible = false;
+        this.group.userData.cockpit = true;
         m.add(this.group);
         this.mesh = m;
-        if (this.puffGroup && this.puffGroup.parent) this.puffGroup.parent.remove(this.puffGroup);
-        this.puffGroup = new THREE59.Group();
-        this.puffs = [];
-        for (let i = 0; i < PUFFS3; i++) {
-          const sp2 = new THREE59.Sprite(new THREE59.SpriteMaterial({ map: S2.glowT, transparent: true, blending: THREE59.AdditiveBlending, depthWrite: false, fog: false }));
-          sp2.visible = false;
-          sp2.renderOrder = 7;
-          sp2.frustumCulled = false;
-          this.puffGroup.add(sp2);
-          this.puffs.push({ sp: sp2, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s: 1 });
-        }
-        this.applyColor(0);
+        this.applyColor();
       }
       update(dt, car, active) {
         if (this.mesh !== car.mesh) this.attach(car);
-        if (this.puffGroup && !this.puffGroup.parent && this.mesh.parent) this.mesh.parent.add(this.puffGroup);
         this.t += dt;
         if (this.preview > 0) this.preview -= dt;
         const want = active && car.boosting || this.preview > 0 ? 1 : 0;
         this.lvl += (want - this.lvl) * Math.min(1, dt * (want ? 18 : 9));
-        this.applyColor(dt);
-        this.updatePuffs(dt, car, want);
         if (this.ringM) this.ringM.opacity = 0.25 + 0.75 * this.lvl;
-        const on = this.lvl > 0.03;
+        const on = this.lvl > 0.03, U3 = this.mat.uniforms;
         this.group.visible = on;
         if (!on) return;
-        const sp2 = Math.min(1, Math.abs(car.speed) / 45), L = this.lvl, R5 = Math.random;
-        for (const m of this.mats) m.uniforms.uTime.value = this.t;
-        for (const o of this.flames) {
-          const len = L * (0.8 + 0.35 * sp2) * (0.9 + R5() * 0.2), w2 = (0.62 + 0.4 * L) * (0.94 + R5() * 0.12);
-          o.f.scale.set(w2 * o.k, w2 * o.k, len * o.k * (o.big ? 1.25 : 1));
-          o.mid.scale.set(1, 1, 0.88 + R5() * 0.24);
-          o.core.scale.set(1, 1, 0.82 + R5() * 0.3);
-          o.shell.scale.set(1, 1, 0.97 + R5() * 0.06);
-          o.d1.visible = o.d2.visible = L > 0.5;
-          o.d1.scale.z = 1.5 + R5() * 0.7;
-          o.d2.scale.z = 1.3 + R5() * 0.6;
-          o.glow.scale.setScalar((0.8 + 0.6 * L) * (0.85 + R5() * 0.3) / Math.max(0.5, w2));
-          o.glow.scale.z = 1;
-        }
-      }
-      updatePuffs(dt, car, want) {
-        const P = this.puffs;
-        if (!P.length) return;
-        if (want && this.lvl > 0.4 && this.flames.length) {
-          this.emit += dt * 38;
-          const yaw = car.yaw || 0, bx2 = -Math.sin(yaw), bz = -Math.cos(yaw), v = car.speed || 0;
-          while (this.emit >= 1) {
-            this.emit -= 1;
-            const p = P.find((q) => q.life <= 0);
-            if (!p) break;
-            const fl = this.flames[Math.random() * this.flames.length | 0];
-            fl.f.updateWorldMatrix(true, false);
-            _v2.set(0, 0, -0.7 - Math.random() * 0.4).applyMatrix4(fl.f.matrixWorld);
-            p.sp.position.copy(_v2);
-            p.max = p.life = 0.09 + Math.random() * 0.1;
-            p.s = 0.28 + Math.random() * 0.2;
-            p.vx = (car.vx || Math.sin(yaw) * v) * 0.9 + bx2 * (1 + Math.random() * 1.5) + (Math.random() - 0.5) * 0.6;
-            p.vz = (car.vz || Math.cos(yaw) * v) * 0.9 + bz * (1 + Math.random() * 1.5) + (Math.random() - 0.5) * 0.6;
-            p.vy = 0.3 + Math.random() * 0.6;
-            p.sp.visible = true;
-          }
-        } else this.emit = 0;
-        const C2 = this.cur;
-        for (const p of P) {
-          if (p.life <= 0) continue;
-          p.life -= dt;
-          if (p.life <= 0) {
-            p.sp.visible = false;
-            continue;
-          }
-          const k = 1 - p.life / p.max;
-          p.sp.position.x += p.vx * dt;
-          p.sp.position.y += p.vy * dt;
-          p.sp.position.z += p.vz * dt;
-          p.vx *= 1 - dt * 3;
-          p.vz *= 1 - dt * 3;
-          p.sp.scale.setScalar(p.s * (0.8 + k * 0.8));
-          const m = p.sp.material;
-          m.color.copy(C2.core).lerp(C2.mid, Math.min(1, k * 2.2));
-          if (k > 0.45) m.color.lerp(C2.outer, (k - 0.45) / 0.55);
-          m.opacity = (1 - k) * 0.85;
-        }
+        if (this.color === "rainbow") this.applyColor();
+        U3.uTime.value = this.t % 600;
+        U3.uLvl.value = this.lvl;
+        U3.uSp.value = Math.min(1, Math.abs(car.speed || 0) / 45);
       }
       hide() {
         this.lvl = 0;
         if (this.group) this.group.visible = false;
-        for (const p of this.puffs) {
-          p.life = 0;
-          p.sp.visible = false;
-        }
       }
     };
     SpeedLines = class {
@@ -41312,7 +42075,7 @@ function drawScreenRadio(sg, text) {
 init_avatar();
 var isBike2 = (m) => {
   const b = String(m || "").split("+")[0];
-  return b === "bike" || b === "apex" || b === "cycle" || b === "scoot";
+  return isMotoId(b) || b === "cycle" || b === "scoot";
 };
 var CAP = { formula: 0, cycle: 0, scoot: 0, bike: 1, apex: 1, vortex: 1, veneno: 1, coupe: 1, roadster: 1, hyper: 1, buggy: 1, monster: 1, hatch: 3, muscle: 3, pickup: 2, rally: 3, trail: 3, van: 3 };
 for (const c of catList()) CAP[c.id] = catShape(c).cap;
@@ -48011,80 +48774,398 @@ function barnLayout() {
   const { W: W3, D, door } = BARN, T3 = 0.3, F3 = D / 2;
   return { walls: [[0, -F3 + T3 / 2, W3, T3], [-W3 / 2 + T3 / 2, 0, T3, D], [W3 / 2 - T3 / 2, 0, T3, D], [-(W3 / 2 + door / 2) / 2, F3 - T3 / 2, W3 / 2 - door / 2, T3], [(W3 / 2 + door / 2) / 2, F3 - T3 / 2, W3 / 2 - door / 2, T3], [BARN.silo[0], BARN.silo[1], 3.6, 3.6], [-W3 / 2 + 1.4, -F3 + 2.2, 2.2, 3.2]] };
 }
-function barnModel(acc, M2) {
-  const { W: W3, D, door, H: H3 } = BARN, F3 = D / 2, red = "#a5302a", white = "#f1ece2", roof = "#4b4643", wood = "#7a5232", hay = "#d8b75a";
-  for (const [x, z, w2, d] of barnLayout().walls.slice(0, 5)) B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, red);
-  B(acc, "solid", M2, door, 1, 0.3, 0, H3 - 0.5, F3 - 0.15, red);
-  const r1 = 2.4, r2 = 2, half = W3 / 2;
-  for (const s of [-1, 1]) {
-    B(acc, "solid", M2, 3.9, 0.18, D + 0.8, s * (half - 1.45), H3 + 1.15, 0, roof, 0, s * -1);
-    B(acc, "solid", M2, 4.6, 0.18, D + 0.8, s * (half - 4.9), H3 + r1 + 0.7, 0, roof, 0, s * -0.32);
-  }
-  for (const z of [-F3 + 0.15, F3 - 0.15]) {
-    B(acc, "solid", M2, W3 - 1.4, r1, 0.3, 0, H3 + r1 / 2, z, red);
-    B(acc, "solid", M2, W3 - 6.2, r2, 0.3, 0, H3 + r1 + r2 / 2 - 0.2, z, red);
-    B(acc, "solid", M2, 2.2, 0.8, 0.32, 0, H3 + r1 + 0.4, z, white);
-  }
-  for (const z of [-F3, F3]) {
-    B(acc, "solid", M2, W3 + 0.1, 0.2, 0.34, 0, H3 - 0.05, z, white);
-    for (const x of [-half, half]) B(acc, "solid", M2, 0.22, H3, 0.34, x, H3 / 2, z, white);
-  }
-  for (const s of [-1, 1]) {
-    const cx = s * (door / 2 + 1.35);
-    B(acc, "solid", M2, 2.6, H3 - 1.1, 0.12, cx, (H3 - 1.1) / 2, F3 + 0.12, red);
-    B(acc, "solid", M2, 2.6, 0.14, 0.14, cx, 0.2, F3 + 0.2, white);
-    B(acc, "solid", M2, 2.6, 0.14, 0.14, cx, H3 - 1.25, F3 + 0.2, white);
-    B(acc, "solid", M2, 3.6, 0.14, 0.14, cx, (H3 - 1.1) / 2, F3 + 0.2, white, 0, 0.82 * s);
-    B(acc, "solid", M2, 3.6, 0.14, 0.14, cx, (H3 - 1.1) / 2, F3 + 0.2, white, 0, -0.82 * s);
-  }
-  B(acc, "glow", M2, W3 - 0.6, 0.06, D - 0.6, 0, 0.03, 0, "#6e5c3e");
-  B(acc, "glow", M2, W3 - 0.7, H3 - 0.1, 0.04, 0, H3 / 2, -F3 + 0.34, "#5a3e2c");
-  for (const sx of [-1, 1]) B(acc, "glow", M2, 0.04, H3 - 0.1, D - 0.7, sx * (W3 / 2 - 0.34), H3 / 2, 0, "#5a3e2c");
-  for (const sx of [-1, 1]) B(acc, "glow", M2, (W3 - door) / 2 - 0.5, H3 - 0.1, 0.04, sx * (door / 2 + ((W3 - door) / 2 - 0.5) / 2 + 0.1), H3 / 2, F3 - 0.34, "#5a3e2c");
-  B(acc, "glow", M2, W3 - 0.7, 0.04, D - 0.7, 0, H3 - 0.05, 0, "#4a3324");
-  for (const z of [-4, 2, 7]) {
-    B(acc, "solid", M2, 0.02, 0.8, 0.02, 0, H3 - 0.45, z, "#1c1d22");
-    B(acc, "glow", M2, 0.18, 0.22, 0.18, 0, H3 - 0.95, z, "#ffe9a8");
-  }
-  B(acc, "solid", M2, W3 - 0.6, 0.2, 6, 0, H3 - 1.6, -F3 + 3.3, wood);
-  for (let i = 0; i < 6; i++) B(acc, "solid", M2, 0.1, 0.1, 1, -W3 / 2 + 0.9 + i * 0.03, 0.5 + i * 0.55, -F3 + 6.5, wood);
-  for (let i = 0; i < 9; i++) {
-    const x = -W3 / 2 + 1.2 + i % 6 * 1.25, y = H3 - 1.5 + 0.35 + Math.floor(i / 6) * 0.5;
-    B(acc, "solid", M2, 1.1, 0.5, 0.6, x, y, -F3 + 1.2 + i % 2 * 0.7, hay);
-  }
-  for (const [x, z, n] of [[-W3 / 2 + 1.4, -F3 + 1.4, 3], [-W3 / 2 + 1.4, -F3 + 3, 2]]) for (let k = 0; k < n; k++) B(acc, "solid", M2, 2.2, 0.55, 1.1, x, 0.28 + k * 0.55, z, hay);
-  B(acc, "solid", M2, 0.7, 0.9, 3.2, W3 / 2 - 0.7, 0.45, -2, wood);
-  B(acc, "solid", M2, 0.4, 0.5, 0.3, W3 / 2 - 0.7, 1.15, -2.6, "#5a5d62");
-  {
-    const [sx, sz] = BARN.silo, g = new THREE15.CylinderGeometry(1.8, 1.8, 11, 18);
-    push2(acc, "solid", g, "#c9c6bd", M2, sx, 5.5, sz);
-    const d2 = new THREE15.SphereGeometry(1.85, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    push2(acc, "solid", d2, "#8a9096", M2, sx, 11, sz);
-    for (let y = 1.5; y < 11; y += 1.6) push2(acc, "solid", new THREE15.CylinderGeometry(1.83, 1.83, 0.08, 18), "#9a978f", M2, sx, y, sz);
-  }
-  {
-    const tx2 = -W3 / 2 - 3.2, tz = F3 - 3, G4 = "#2f7d32";
-    B(acc, "solid", M2, 1.4, 1, 2.6, tx2, 1.2, tz, G4);
-    B(acc, "solid", M2, 1.2, 1.1, 1.1, tx2, 2.2, tz - 0.6, "#2a2c30");
-    B(acc, "solid", M2, 1.3, 0.08, 1.3, tx2, 2.8, tz - 0.6, G4);
-    B(acc, "solid", M2, 0.1, 0.9, 0.1, tx2 + 0.3, 2.2, tz + 0.9, "#3b3f46");
-    for (const s of [-1, 1]) {
-      B(acc, "solid", M2, 0.45, 1.5, 1.5, tx2 + s * 0.95, 0.75, tz - 0.7, "#1c1d22");
-      B(acc, "solid", M2, 0.3, 0.9, 0.9, tx2 + s * 0.8, 0.45, tz + 1.1, "#1c1d22");
-      B(acc, "solid", M2, 0.46, 0.55, 0.55, tx2 + s * 0.96, 0.75, tz - 0.7, "#e8c547");
+/* ---------- barns. One shape and one picture shared by every barn there is, so each is a single thing to draw: boards, roof, hay and all
+   painted on one sheet. The inside is lit by its lamps ---------- */
+var BARN9 = null;
+var BARN_T = { red: [0, 0, 1, 1], roof: [1, 0, 1, 1], in: [2, 0, 1, 1], white: [3, 0, 0.5, 0.5], wood: [3.5, 0, 0.5, 0.5], hay: [3, 0.5, 0.5, 0.5], steel: [3.5, 0.5, 0.5, 0.5], door: [0, 1, 1, 1], loft: [1, 1, 0.5, 0.5], quilt: [1.5, 1, 0.5, 0.5], win: [1, 1.5, 0.5, 0.5], tin: [1.5, 1.5, 0.5, 0.5], floor: [2, 1, 1, 1], lamp: [3, 1, 0.5, 0.5], green: [3.5, 1, 0.5, 0.5], tyre: [3, 1.5, 0.5, 0.5], yel: [3.5, 1.5, 0.5, 0.5] };
+function barnSheet() {
+  const S9 = 128, mk = () => {
+    const c = document.createElement("canvas");
+    c.width = S9 * 4;
+    c.height = S9 * 2;
+    return [c, c.getContext("2d")];
+  }, [c, x] = mk(), [e, y] = mk();
+  let s = 7;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, at = (k, f) => {
+    const [u, v, w2, h] = BARN_T[k].map((q) => q * S9);
+    x.save();
+    x.beginPath();
+    x.rect(u, v, w2, h);
+    x.clip();
+    x.translate(u, v);
+    f(w2, h);
+    x.restore();
+  }, boards = (col3, w2, h, n, dark, amp = 0.16) => {
+    x.fillStyle = col3;
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < n; i++) {
+      const a = i * w2 / n, q = rnd();
+      x.fillStyle = q < 0.5 ? `rgba(0,0,0,${q * amp})` : `rgba(255,235,210,${(q - 0.5) * amp})`;
+      x.fillRect(a, 0, w2 / n, h);
+      x.fillStyle = dark;
+      x.fillRect(a, 0, 1.4, h);
+      for (let j = 0; j < 3; j++) x.fillStyle = "rgba(0,0,0,.09)", x.fillRect(a + 2 + rnd() * (w2 / n - 4), rnd() * h, 1, 10 + rnd() * 34);
     }
+  };
+  at("red", (w2, h) => {
+    boards("#a23029", w2, h, 12, "rgba(50,8,6,.6)");
+    const g = x.createLinearGradient(0, h * 0.72, 0, h);
+    g.addColorStop(0, "rgba(60,40,25,0)");
+    g.addColorStop(1, "rgba(60,40,25,.42)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, w2, h);
+  });
+  at("roof", (w2, h) => {
+    x.fillStyle = "#565b60";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 8; i++) x.fillStyle = "rgba(255,255,255,.2)", x.fillRect(i * 16, 0, 2, h), x.fillStyle = "rgba(0,0,0,.28)", x.fillRect(i * 16 + 2, 0, 2, h);
+    for (let i = 0; i < 26; i++) x.fillStyle = `rgba(${rnd() < 0.5 ? "120,64,34" : "20,24,28"},${0.06 + rnd() * 0.12})`, x.fillRect(rnd() * w2, rnd() * h, 3 + rnd() * 9, 8 + rnd() * 40);
+  });
+  at("in", (w2, h) => {
+    boards("#7a5638", w2, h, 10, "rgba(25,14,8,.75)", 0.3);
+    x.fillStyle = "#4e3623";
+    x.fillRect(0, h * 0.46, w2, 8);
+    x.fillRect(0, 0, 7, h);
+    x.fillRect(w2 / 2 - 3, 0, 7, h);
+  });
+  at("white", (w2, h) => (x.fillStyle = "#efeae0", x.fillRect(0, 0, w2, h)));
+  at("wood", (w2, h) => boards("#7d5433", w2, h, 4, "rgba(25,14,8,.6)", 0.3));
+  at("hay", (w2, h) => {
+    x.fillStyle = "#cda64c";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 260; i++) {
+      x.strokeStyle = ["#e8c870", "#a8822f", "#d9b659", "#8f6c26"][i & 3];
+      const a = rnd() * w2, b = rnd() * h;
+      x.beginPath();
+      x.moveTo(a, b);
+      x.lineTo(a + (rnd() - 0.5) * 14, b + (rnd() - 0.5) * 6);
+      x.stroke();
+    }
+    x.fillStyle = "#7a3a2a";
+    x.fillRect(w2 * 0.28, 0, 2, h), x.fillRect(w2 * 0.7, 0, 2, h);
+  });
+  at("steel", (w2, h) => {
+    x.fillStyle = "#b9bdbf";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 8; i++) x.fillStyle = "rgba(255,255,255,.35)", x.fillRect(0, i * 8, w2, 2), x.fillStyle = "rgba(0,0,0,.2)", x.fillRect(0, i * 8 + 5, w2, 2);
+    for (let i = 0; i < 4; i++) x.fillStyle = "rgba(0,0,0,.22)", x.fillRect(i * 16, 0, 1, h);
+  });
+  const crossDoor = (w2, h, n, t2) => {
+    boards("#8e2822", w2, h, n, "rgba(40,6,5,.65)");
+    x.strokeStyle = "#efeae0";
+    x.lineWidth = t2;
+    x.strokeRect(t2 / 2, t2 / 2, w2 - t2, h - t2);
+    x.beginPath();
+    x.moveTo(t2, t2), x.lineTo(w2 - t2, h - t2), x.moveTo(w2 - t2, t2), x.lineTo(t2, h - t2);
+    x.stroke();
+  };
+  at("door", (w2, h) => crossDoor(w2, h, 9, 11));
+  at("loft", (w2, h) => crossDoor(w2, h, 5, 6));
+  at("quilt", (w2, h) => {
+    x.fillStyle = "#f2ecdc";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 8; i++) {
+      x.save();
+      x.translate(w2 / 2, h / 2);
+      x.rotate(i * Math.PI / 4);
+      x.fillStyle = i & 1 ? "#1f4f8f" : "#d9a520";
+      x.beginPath();
+      x.moveTo(0, 0), x.lineTo(9, -15), x.lineTo(0, -29), x.fill();
+      x.fillStyle = i & 1 ? "#3a78c8" : "#b8282a";
+      x.beginPath();
+      x.moveTo(0, 0), x.lineTo(-9, -15), x.lineTo(0, -29), x.fill();
+      x.restore();
+    }
+    x.strokeStyle = "#2a2c30";
+    x.lineWidth = 3;
+    x.strokeRect(1.5, 1.5, w2 - 3, h - 3);
+  });
+  at("win", (w2, h) => {
+    x.fillStyle = "#efeae0";
+    x.fillRect(0, 0, w2, h);
+    x.fillStyle = "#232c34";
+    for (const [a, b] of [[7, 7], [34, 7], [7, 34], [34, 34]]) x.fillRect(a, b, 23, 23);
+    x.fillStyle = "rgba(170,200,220,.35)";
+    x.fillRect(7, 7, 23, 10), x.fillRect(34, 7, 23, 10);
+  });
+  at("tin", (w2, h) => {
+    x.fillStyle = "#8f989e";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 8; i++) x.fillStyle = "rgba(0,0,0,.18)", x.fillRect(i * 8, 0, 1.5, h);
+  });
+  at("floor", (w2, h) => {
+    x.fillStyle = "#6e5b41";
+    x.fillRect(0, 0, w2, h);
+    for (let i = 0; i < 420; i++) x.fillStyle = ["#8a7350", "#58472f", "#c2a052", "#7c6747"][i & 3], x.fillRect(rnd() * w2, rnd() * h, 1 + rnd() * 6, 1 + rnd() * 1.5);
+  });
+  for (const [k, q] of [["lamp", "#fff0c0"], ["green", "#2f7d32"], ["tyre", "#1b1c20"], ["yel", "#e8c547"]]) at(k, (w2, h) => (x.fillStyle = q, x.fillRect(0, 0, w2, h)));
+  /* what the lamps light, day and night */
+  y.fillStyle = "#000";
+  y.fillRect(0, 0, e.width, e.height);
+  y.globalAlpha = 0.42;
+  for (const k of ["in", "floor"]) {
+    const [u, v, w2, h] = BARN_T[k].map((q) => q * S9);
+    y.drawImage(c, u, v, w2, h, u, v, w2, h);
   }
+  y.globalAlpha = 1;
+  {
+    const [u, v, w2, h] = BARN_T.lamp.map((q) => q * S9);
+    y.fillStyle = "#ffe9a8";
+    y.fillRect(u, v, w2, h);
+  }
+  return [c, e].map((q) => {
+    const t2 = new THREE15.CanvasTexture(q);
+    t2.colorSpace = THREE15.SRGBColorSpace;
+    t2.anisotropy = 4;
+    return t2;
+  });
 }
-function cornRows(acc, M2, rows, ground2) {
-  let k = 0;
-  for (const [x0, x1, z] of rows) {
-    for (let x = x0; x < x1 - 0.5; x += 3) {
-      const w2 = Math.min(3, x1 - x), h = 2 + k++ * 7919 % 5 * 0.1, y = ground2(x + w2 / 2, z), cx = x + w2 / 2;
-      B(acc, "solid", M2, w2, 0.95, 0.55, cx, y + 0.48, z, "#4f7f2c");
-      B(acc, "solid", M2, w2, h - 0.9, 0.24, cx, y + 0.9 + (h - 0.9) / 2, z, "#6f9a3a");
-      B(acc, "solid", M2, w2, 0.18, 0.12, cx, y + h + 0.05, z, "#d9c26a");
+function barnShape() {
+  const P = [], N3 = [], U3 = [], I3 = [], { W: W3, D, door, H: H3 } = BARN, F3 = D / 2, hw = W3 / 2;
+  /* four corners, and which piece of the sheet goes on it. rep: that piece again and again across it (cut up, as they all share one sheet) */
+  const quad = (a, b, c, d, k, ru = 1, rv = 1, U9 = null) => {
+    const [u0, v0, du, dv] = BARN_T[k], L = (p, q, t2) => p.map((v, i) => v + (q[i] - v) * t2), n = (() => {
+      const u = b.map((v, i) => v - a[i]), w2 = d.map((v, i) => v - a[i]), m = [u[1] * w2[2] - u[2] * w2[1], u[2] * w2[0] - u[0] * w2[2], u[0] * w2[1] - u[1] * w2[0]], l = Math.hypot(...m) || 1;
+      return m.map((v) => v / l);
+    })(), e = 0.012;
+    for (let i = 0; i < ru; i++) for (let j = 0; j < rv; j++) {
+      const v = P.length / 3;
+      for (const [p, q] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) P.push(...L(L(a, b, p / ru), L(d, c, p / ru), q / rv)), N3.push(...n);
+      for (const [p, q] of [[0, 1], [1, 1], [1, 0], [0, 0]]) U3.push((u0 + e + (U9 ? U9[0] + p * (U9[1] - U9[0]) : p) * (du - 2 * e)) / 4, 1 - (v0 + e + q * (dv - 2 * e)) / 2);
+      I3.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    }
+  }, box9 = (w2, h, d, x, y, z, k, rz = 0, skip = "") => {
+    const c = Math.cos(rz), s = Math.sin(rz), p = (a, b, e) => [x + a * w2 / 2 * c - b * h / 2 * s, y + a * w2 / 2 * s + b * h / 2 * c, z + e * d / 2];
+    if (!skip.includes("f")) quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), k);
+    if (!skip.includes("b")) quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), k);
+    if (!skip.includes("r")) quad(p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), k);
+    if (!skip.includes("l")) quad(p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), k);
+    if (!skip.includes("t")) quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), k);
+    if (!skip.includes("d")) quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), k);
+  };
+  const T3 = 0.3, ky = H3 + 2.5, kx = hw - 2.5, ry = H3 + 4.3;
+  /* walls: boards outside, planks inside */
+  for (const s of [-1, 1]) {
+    const O2 = [[s * hw, 0, s * F3], [s * hw, 0, -s * F3], [s * hw, H3, -s * F3], [s * hw, H3, s * F3]], a = s * (hw - T3);
+    quad(...O2, "red", 5, 1);
+    quad([a, 0, -s * F3], [a, 0, s * F3], [a, H3, s * F3], [a, H3, -s * F3], "in", 5, 1);
+    for (const z of [-5.5, 0, 5.5]) box9(0.08, 1.2, 1.2, s * (hw + 0.03), 2.6, z, "win", 0, s > 0 ? "lfbtd" : "rfbtd");
+    /* white boards at the corners and along the eaves */
+    for (const z of [-F3, F3]) box9(0.26, H3, 0.26, s * hw, H3 / 2, z, "white", 0, "td");
+    box9(0.12, 0.26, D + 0.5, s * (hw + 0.05), H3 - 0.1, 0, "white", 0, s > 0 ? "l" : "r");
+  }
+  /* the ends: the wall, and the barn-roof shape on top of it, with a hay door and a painted star */
+  for (const s of [-1, 1]) {
+    const z = s * F3, q = (a, b, c, d, k, ru, rv) => s > 0 ? quad(a, b, c, d, k, ru, rv) : quad(b, a, d, c, k, ru, rv);
+    if (s < 0) q([-hw, 0, z], [hw, 0, z], [hw, H3, z], [-hw, H3, z], "red", 3, 1);
+    else for (const e of [-1, 1]) {
+      const x0 = e < 0 ? -hw : door / 2, x1 = e < 0 ? -door / 2 : hw;
+      quad([x0, 0, z], [x1, 0, z], [x1, H3, z], [x0, H3, z], "red", 1, 1);
+      quad([x1, 0, z - T3], [x0, 0, z - T3], [x0, H3, z - T3], [x1, H3, z - T3], "in", 1, 1);
+      box9(0.14, H3 - 0.9, T3 + 0.12, e * door / 2, (H3 - 0.9) / 2, z - T3 / 2, "white", 0, "td");
+      /* the big doors, slid open along their rail */
+      box9(2.6, H3 - 1, 0.1, e * (door / 2 + 1.42), (H3 - 1) / 2 + 0.05, z + 0.13, "door", 0, "bd");
+    }
+    if (s > 0) box9(door, 0.9, T3, 0, H3 - 0.45, z - T3 / 2, "red", 0, "lrt"), box9(door + 5.6, 0.09, 0.09, 0, H3 - 0.88, z + 0.2, "tyre", 0, "bd");
+    /* the top of it, in upright strips, so the boards stay straight */
+    {
+      const X = [-hw, -kx, -hw / 3, 0, hw / 3, kx, hw], hy = (x) => Math.abs(x) <= kx ? ky + (ry - ky) * (1 - Math.abs(x) / kx) : H3 + (ky - H3) * (hw - Math.abs(x)) / (hw - kx), T9 = W3 / 3;
+      for (let i = 0; i < X.length - 1; i++) {
+        const [x0, x1] = [X[i], X[i + 1]], u = (x0 + hw) / T9, U9 = [u - Math.floor(u + 1e-6), u - Math.floor(u + 1e-6) + (x1 - x0) / T9], zi = z - s * T3;
+        for (const [zz, k, d] of [[z, "red", s], [zi, "in", -s]]) d > 0 ? quad([x0, H3, zz], [x1, H3, zz], [x1, hy(x1), zz], [x0, hy(x0) + 1e-3, zz], k, 1, 1, U9) : quad([x1, H3, zz], [x0, H3, zz], [x0, hy(x0) + 1e-3, zz], [x1, hy(x1), zz], k, 1, 1, [U9[1], U9[0]]);
+      }
+    }
+    box9(1.7, 1.7, 0.08, 0, H3 + 1.25, z + s * 0.05, "loft", 0, s > 0 ? "bd" : "fd");
+    box9(1.15, 1.15, 0.06, 0, H3 + 3, z + s * 0.05, "quilt", 0, s > 0 ? "bd" : "fd");
+    box9(W3, 0.18, 0.1, 0, H3, z + s * 0.05, "white", 0, "lrd");
+  }
+  quad([hw - T3, 0, -F3 + T3], [-hw + T3, 0, -F3 + T3], [-hw + T3, H3, -F3 + T3], [hw - T3, H3, -F3 + T3].slice(), "in", 3, 1);
+  {
+    /* (seen from inside) */
+    const n = P.length / 3 - 12;
+    for (let i = I3.length - 18; i < I3.length; i += 3) [I3[i + 1], I3[i + 2]] = [I3[i + 2], I3[i + 1]];
+    for (let i = n; i < n + 12; i++) N3[i * 3 + 2] = 1;
+  }
+  /* roof: two slopes a side, hanging over all round, with its edge boards and a little cupola and weather vane */
+  const o = 0.55, zo = F3 + 0.45, up = 0.12;
+  for (const s of [-1, 1]) {
+    const A = [s * (hw + o), H3 - o * 0.98 + up], B2 = [s * kx, ky + up], C2 = [0, ry + up], q = (a, b, k, n, dy = 0) => s > 0 ? quad([a[0], a[1] + dy, zo], [a[0], a[1] + dy, -zo], [b[0], b[1] + dy, -zo], [b[0], b[1] + dy, zo], k, n) : quad([a[0], a[1] + dy, -zo], [a[0], a[1] + dy, zo], [b[0], b[1] + dy, zo], [b[0], b[1] + dy, -zo], k, n), qi = (a, b, k, n) => s > 0 ? quad([a[0], a[1] - up, -zo], [a[0], a[1] - up, zo], [b[0], b[1] - up, zo], [b[0], b[1] - up, -zo], k, n) : quad([a[0], a[1] - up, zo], [a[0], a[1] - up, -zo], [b[0], b[1] - up, -zo], [b[0], b[1] - up, zo], k, n);
+    q(A, B2, "roof", 5);
+    q(B2, C2, "roof", 5);
+    qi(A, B2, "in", 4);
+    qi(B2, C2, "in", 4);
+    for (const z of [-1, 1]) for (const [a, b] of [[A, B2], [B2, C2]]) {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - up / 2], L = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      box9(L + 0.1, 0.22, 0.08, m[0], m[1], z * zo, "white", Math.atan2(b[1] - a[1], b[0] - a[0]), "lrd");
     }
   }
+  box9(1.3, 1.1, 1.3, 0, ry + 0.55, 0, "red", 0, "td");
+  for (const s of [-1, 1]) box9(0.05, 0.6, 0.8, s * 0.66, ry + 0.62, 0, "win", 0, s > 0 ? "lfbtd" : "rfbtd");
+  for (const [a, b] of [[[-0.85, 0.85], [0.85, 0.85]], [[0.85, 0.85], [0.85, -0.85]], [[0.85, -0.85], [-0.85, -0.85]], [[-0.85, -0.85], [-0.85, 0.85]]]) quad([a[0], ry + 1.05, a[1]], [b[0], ry + 1.05, b[1]], [0, ry + 1.75, 0], [0, ry + 1.75, 0], "roof");
+  box9(0.05, 0.9, 0.05, 0, ry + 2.1, 0, "tyre"), box9(0.9, 0.05, 0.04, 0, ry + 2.3, 0, "tyre"), box9(0.34, 0.26, 0.04, -0.28, ry + 2.5, 0, "yel");
+  /* inside: floor, loft on posts, ladder, hay, a trough, lamps */
+  quad([-hw + T3, 0.035, F3], [hw - T3, 0.035, F3], [hw - T3, 0.035, -F3 + T3], [-hw + T3, 0.035, -F3 + T3], "floor", 3, 4);
+  box9(W3 - 0.6, 0.2, 6, 0, H3 - 1.6, -F3 + 3.3, "wood", 0, "lrb");
+  for (const s of [-1, 1]) box9(0.24, H3 - 1.6, 0.24, s * 3.6, (H3 - 1.6) / 2, -F3 + 6.15, "wood", 0, "td"), box9(0.09, 3.6, 0.09, -hw + 0.6 + s * 0.24, 1.8, -F3 + 6.5, "wood", 0, "td");
+  for (let i = 0; i < 6; i++) box9(0.5, 0.07, 0.07, -hw + 0.6, 0.5 + i * 0.55, -F3 + 6.5, "wood", 0, "lr");
+  for (let i = 0; i < 9; i++) box9(1.15, 0.52, 0.68, -hw + 1.2 + i % 6 * 1.27 + (i > 5 ? 0.5 : 0), H3 - 1.24 + Math.floor(i / 6) * 0.52, -F3 + 1.2 + i % 2 * 0.75, "hay", 0, "d");
+  for (const [z, n] of [[-F3 + 1.4, 3], [-F3 + 3, 2]]) for (let k = 0; k < n; k++) box9(2.2, 0.55, 1.1, -hw + 1.4, 0.28 + k * 0.55, z, "hay", 0, "dl");
+  box9(0.7, 0.8, 3.2, hw - 0.7, 0.4, -2, "wood", 0, "dr"), box9(0.54, 0.05, 3, hw - 0.7, 0.72, -2, "hay", 0, "dlrfb");
+  for (const z of [-4, 2, 7]) box9(0.03, 0.9, 0.03, 0, H3 + 0.05, z, "tyre", 0, "td"), box9(0.2, 0.24, 0.2, 0, H3 - 0.5, z, "lamp"), box9(0.42, 0.05, 0.42, 0, H3 - 0.36, z, "tyre");
+  for (const z of [-5, 0, 5]) box9(W3 - 0.5, 0.24, 0.24, 0, H3 + 0.45, z, "wood", 0, "lr");
+  /* the silo, with its dome and the ladder in its cage */
+  {
+    const [sx, sz] = BARN.silo, n = 18, r = 1.8, h = 10.6, ring = (a, q, y) => [sx + Math.cos(a) * q, y, sz + Math.sin(a) * q];
+    for (let i = 0; i < n; i++) {
+      const a = -i / n * 6.28318, b = -(i + 1) / n * 6.28318, v0 = P.length / 3;
+      quad(ring(a, r, 0), ring(b, r, 0), ring(b, r, h), ring(a, r, h), "steel", 1, 6);
+      for (let k = v0; k < P.length / 3; k++) {
+        const q = [P[k * 3] - sx, P[k * 3 + 2] - sz], l = Math.hypot(...q);
+        N3[k * 3] = q[0] / l, N3[k * 3 + 1] = 0, N3[k * 3 + 2] = q[1] / l;
+      }
+      for (const [r0, y0, r1, y1] of [[1.88, h, 1.25, h + 1.05], [1.25, h + 1.05, 0.02, h + 1.65]]) quad(ring(a, r0, y0), ring(b, r0, y0), ring(b, r1, y1), ring(a, r1, y1), "tin");
+    }
+    box9(0.5, h, 0.05, sx, h / 2, sz + r + 0.12, "tyre", 0, "tdb");
+    box9(0.38, h, 0.055, sx, h / 2, sz + r + 0.13, "steel", 0, "tdb");
+  }
+  /* the tractor by the door */
+  {
+    const tx2 = -hw - 3.2, tz = F3 - 3, wh = (x, r, z, w2) => {
+      const n = 12, p = (i, s, q = r) => [x + s * w2 / 2, r + Math.sin(i / n * 6.28318) * q, z + Math.cos(i / n * 6.28318) * q];
+      for (let i = 0; i < n; i++) {
+        quad(p(i, 1), p(i, -1), p(i + 1, -1), p(i + 1, 1), "tyre");
+        for (const s of [-1, 1]) for (const [k, q0, q1] of [["tyre", r, r * 0.55], ["yel", r * 0.55, 0.02]]) s > 0 ? quad(p(i, s, q0), p(i + 1, s, q0), p(i + 1, s, q1), p(i, s, q1), k) : quad(p(i + 1, s, q0), p(i, s, q0), p(i, s, q1), p(i + 1, s, q1), k);
+      }
+    };
+    box9(0.8, 0.75, 1.7, tx2, 1.12, tz + 0.75, "green"), box9(0.86, 0.1, 1.74, tx2, 1.53, tz + 0.75, "green"), box9(0.6, 0.5, 0.06, tx2, 1.1, tz + 1.62, "tyre", 0, "b");
+    box9(0.9, 0.5, 1.2, tx2, 0.95, tz - 0.6, "tyre"), box9(0.5, 0.1, 0.5, tx2, 1.4, tz - 0.6, "yel"), box9(0.5, 0.45, 0.1, tx2, 1.6, tz - 0.86, "yel");
+    for (const s of [-1, 1]) box9(0.42, 0.08, 1.2, tx2 + s * 0.78, 1.62, tz - 0.75, "green"), wh(tx2 + s * 0.8, 0.76, tz - 0.75, 0.4), wh(tx2 + s * 0.62, 0.42, tz + 1.15, 0.24), box9(0.06, 1.2, 0.06, tx2 + s * 0.5, 2.05, tz - 0.95, "tyre", 0, "td");
+    box9(1.3, 0.07, 1.4, tx2, 2.66, tz - 0.6, "green"), box9(0.08, 0.9, 0.08, tx2 + 0.25, 1.95, tz + 1, "tyre", 0, "d");
+  }
+  const g = new THREE15.BufferGeometry();
+  g.setAttribute("position", new THREE15.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE15.Float32BufferAttribute(N3, 3));
+  g.setAttribute("uv", new THREE15.Float32BufferAttribute(U3, 2));
+  g.setIndex(I3);
+  return g;
+}
+function barnMesh() {
+  if (!BARN9) {
+    const [map, em] = barnSheet();
+    BARN9 = { g: barnShape(), m: new THREE15.MeshLambertMaterial({ map, emissiveMap: em, emissive: "#ffffff" }) };
+  }
+  const m = new THREE15.Mesh(BARN9.g, BARN9.m);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+/* ---------- the corn: real stalks, leaves and cobs, painted on three crossed cards, a whole field in one go. It sways, it bends out of your way,
+   and it turns gold in autumn and straw-colored in winter ---------- */
+var CORN9 = null;
+var cornU = { t: { value: 0 }, p: { value: null }, c: { value: null } };
+function cornKit() {
+  if (CORN9) return CORN9;
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = 256;
+  c.height = 256;
+  let s = 11;
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, leaf = (a, b, dx, dy, w2, f) => {
+    x.fillStyle = f;
+    x.beginPath();
+    x.moveTo(a, b);
+    x.quadraticCurveTo(a + dx * 0.45, b - dy - w2, a + dx, b + dy * 0.5);
+    x.quadraticCurveTo(a + dx * 0.45, b - dy + w2, a, b + w2 * 0.8);
+    x.fill();
+  };
+  for (let k = 0; k < 5; k++) {
+    const a = 28 + k * 50 + (rnd() - 0.5) * 12, top = 34 + rnd() * 26, g = x.createLinearGradient(0, 256, 0, top);
+    g.addColorStop(0, "#8fa04a");
+    g.addColorStop(1, "#7fae48");
+    x.strokeStyle = g;
+    x.lineWidth = 6;
+    x.beginPath();
+    x.moveTo(a, 256), x.lineTo(a + (rnd() - 0.5) * 6, top);
+    x.stroke();
+    for (let i = 0; i < 9; i++) {
+      const y = 236 - i * 21 - rnd() * 8, sd = i % 2 ? 1 : -1, L = 40 + rnd() * 26 - Math.abs(i - 4) * 3;
+      leaf(a, y, sd * L, 16 + rnd() * 12, 6.5 + rnd() * 2, ["#5c9034", "#6ea33c", "#4c7e2c", "#7cb046"][Math.floor(rnd() * 4)]);
+    }
+    for (const sd of rnd() < 0.6 ? [1] : [1, -1]) {
+      const y = 128 + rnd() * 24;
+      x.save();
+      x.translate(a + sd * 7, y);
+      x.rotate(sd * 0.32);
+      x.fillStyle = "#8dbb52";
+      x.beginPath();
+      x.ellipse(0, 0, 7.5, 21, 0, 0, 7);
+      x.fill();
+      x.fillStyle = "#f0c53a";
+      x.beginPath();
+      x.ellipse(0, -9, 5.2, 13, 0, 0, 7);
+      x.fill();
+      x.fillStyle = "#a8622c";
+      x.fillRect(-2.5, -27, 5, 7);
+      x.restore();
+    }
+    x.strokeStyle = "#dcc06a";
+    x.lineWidth = 2.2;
+    for (let i = -3; i <= 3; i++) x.beginPath(), x.moveTo(a, top + 6), x.quadraticCurveTo(a + i * 3, top - 14, a + i * 6.5, top - 20 + Math.abs(i) * 5), x.stroke();
+  }
+  const map = new THREE15.CanvasTexture(c);
+  map.colorSpace = THREE15.SRGBColorSpace;
+  const P = [], N3 = [], U3 = [], I3 = [];
+  /* two cards along the row, one across, each a little out of line */
+  for (const [x0, z0, x1, z1] of [[-0.95, -0.16, 0.95, 0.2], [-0.95, 0.24, 0.95, -0.2], [0.06, -0.62, -0.06, 0.62]]) {
+    const v = P.length / 3;
+    P.push(x0, 0, z0, x1, 0, z1, x1, 1, z1, x0, 1, z0);
+    for (let i = 0; i < 4; i++) N3.push(0, 1, 0);
+    const u = Math.abs(x1 - x0) > 1 ? 1 : 0.6;
+    U3.push(0, 0, u, 0, u, 1, 0, 1);
+    I3.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+  const g = new THREE15.BufferGeometry();
+  g.setAttribute("position", new THREE15.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE15.Float32BufferAttribute(N3, 3));
+  g.setAttribute("uv", new THREE15.Float32BufferAttribute(U3, 2));
+  g.setIndex(I3);
+  cornU.p.value = new THREE15.Vector3(0, -99, 0);
+  cornU.c.value = new THREE15.Vector3(0, 0, 0);
+  const m = new THREE15.MeshLambertMaterial({ map, alphaTest: 0.42, side: THREE15.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uCt: cornU.t, uCp: cornU.p, uCc: cornU.c });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uCt; uniform vec3 uCp; varying float vCh;").replace("#include <project_vertex>", `
+vCh = position.y;
+vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+{
+  vec3 root = instanceMatrix[3].xyz; float h2 = position.y * position.y;
+  mvPosition.xz += vec2(sin(uCt * 1.3 + root.x * 0.31 + root.z * 0.17), cos(uCt * 1.1 + root.x * 0.13 - root.z * 0.29)) * 0.11 * h2 + sin(uCt * 4.1 + root.x * 3.0) * 0.02 * h2;
+  vec2 aw = root.xz - uCp.xz; float l = length(aw), k = smoothstep(2.4, 0.5, l) * step(abs(root.y - uCp.y), 3.0);
+  mvPosition.xz += aw / max(l, 0.05) * k * 0.95 * position.y; mvPosition.y -= k * 0.75 * h2 * 1.4;
+}
+mvPosition = modelViewMatrix * mvPosition;
+gl_Position = projectionMatrix * mvPosition;`);
+    /* x: how gold, y: how dry, z: snow. Darker down between the rows */
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uCc; varying float vCh;").replace("#include <map_fragment>", `#include <map_fragment>
+{
+  float l = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.25, 0.86, 0.3) * (l * 1.35 + 0.05), uCc.x);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.12, 0.92, 0.62) * (l * 1.3 + 0.08), uCc.y);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), uCc.z * smoothstep(0.55, 1.0, vCh) * 0.7);
+  diffuseColor.rgb *= mix(0.42, 1.08, smoothstep(0.0, 0.75, vCh));
+}`);
+  };
+  return CORN9 = { g, m };
+}
+/* spots: [x, y, z, yaw]. Fields further off are thinned out by the game's own distance rules */
+function cornField(spots) {
+  const K4 = cornKit(), im = new THREE15.InstancedMesh(K4.g.clone(), K4.m, spots.length), M3 = new THREE15.Matrix4(), q = new THREE15.Quaternion(), up = new THREE15.Vector3(0, 1, 0), p = new THREE15.Vector3(), s = new THREE15.Vector3(), c = new THREE15.Color();
+  spots.forEach(([x, y, z, yaw], i) => {
+    const r = (i * 7919 % 97) / 97, h = 2.25 + r * 0.5;
+    im.setMatrixAt(i, M3.compose(p.set(x, y - 0.04, z), q.setFromAxisAngle(up, yaw + (i & 1 ? Math.PI : 0) + (r - 0.5) * 0.16), s.set(1, h, 1)));
+    im.setColorAt(i, c.setScalar(0.8 + r * 0.2));
+  });
+  im.computeBoundingSphere && im.computeBoundingSphere();
+  im.receiveShadow = true;
+  return im;
 }
 
 // js/garage.js
@@ -52160,7 +53241,7 @@ function applyCarLights(mesh, cfg) {
   const mats9 = [];
   const g = new THREE17.Group();
   g.userData = { carLights: true, cockpit: true, mats: mats9 };
-  const T9 = carSkin(mesh), ct = !custom && catList() && catList.by[String(ud.model || "").split("+")[0]], cs = ct && !ct.rig ? catShape(ct) : null;
+  const T9 = carSkin(mesh), ct = !custom && catList() && catList.by[String(ud.model || "").split("+")[0]], cs = ct && !ct.rig && !ct.mb && !ct.pl && !ct.kv ? catShape(ct) : null;
   if (c.h.on) {
     const w2 = 0.34 * k * c.h.s, h = 0.12 * k * c.h.s, y0 = cs ? cs.bot(cs.zf) + (cs.nose - cs.bot(cs.zf)) * 0.66 : bb.min.y + (custom ? 0.36 : 0.52) * H3;
     lampPair(g, mats9, ckPaint(), T9, c.h.c, { x: cx, half: (cs ? cs.W(cs.zf) - 0.24 : 0.31 * W3) + c.h.dx * W3 * 0.35, y: y0 + c.h.dy * H3 * 0.5, z: cs ? cs.zf : bb.max.z - 0.05, dz: c.h.dz * L * 0.25 }, w2, h, true);
@@ -61291,6 +62372,8 @@ var MAJOR = /* @__PURE__ */ new Set(["motorway", "trunk", "primary", "secondary"
 /* the steepest each sort of road is allowed to be (rise over run) */
 var GRADE_MAX = { motorway: 0.09, trunk: 0.1, primary: 0.13, secondary: 0.15, tertiary: 0.18, motorway_link: 0.12, trunk_link: 0.12, primary_link: 0.14, secondary_link: 0.15, tertiary_link: 0.18, residential: 0.3, unclassified: 0.25, living_street: 0.28, service: 0.32, road: 0.28 };
 var RAIL_TYPES = /* @__PURE__ */ new Set(["motorway", "trunk", "motorway_link", "trunk_link"]);
+/* a road with a painted lane or a track of its own for bikes */
+var BIKE_LANE = (t2) => t2 && /lane|track/.test([t2.cycleway, t2["cycleway:right"], t2["cycleway:left"], t2["cycleway:both"]].join()) ? 1 : 0;
 var WALK = /* @__PURE__ */ new Set(["footway", "path", "cycleway", "steps", "bridleway", "pedestrian"]);
 var SOFT_TAPS = [[0, 0, 0.36], [7, 0, 0.16], [-7, 0, 0.16], [0, 7, 0.16], [0, -7, 0.16]];
 function smoothNoise(x, z) {
@@ -62800,7 +63883,7 @@ var World = class {
     }
     for (let i = 0; i < n - 1; i++) {
       const own = raised(i) || raised(i + 1) || dug(i) || dug(i + 1) || L.deck[i] || L.deck[i + 1];
-      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id };
+      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id, bk: o.bike ? 1 : 0, bl: BIKE_LANE(wy.tags) };
       this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
     }
   }
@@ -64056,7 +65139,7 @@ var World = class {
           if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
           for (let i = 0; i < dp.length - 1; i++) {
             if (lying && (this.openAt(dp[i][0], dp[i][1]) || this.openAt(dp[i + 1][0], dp[i + 1][1]))) continue;
-            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id };
+            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, wid: wy.id, bk: bike ? 1 : 0, bl: BIKE_LANE(tg) };
             this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
           }
         } else try {
@@ -70287,37 +71370,42 @@ var World = class {
     }
     const base = fl ? fl.y : this.elev.at(f.x, f.z);
     const M2 = new THREE33.Matrix4().makeRotationY(f.yaw).setPosition(f.x, base, f.z);
-    barnModel(acc, M2);
+    {
+      const b9 = barnMesh();
+      M2.decompose(b9.position, b9.quaternion, b9.scale);
+      b9.updateMatrix();
+      this.group.add(b9);
+      t2.meshes.push(b9);
+    }
     for (const [x, z, w2, d] of barnLayout().walls) {
       const poly = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => toW(x + a, z + b)), bb = bbOf(poly);
       this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: base + 12, tile: t2.key }, t2);
     }
     this.addPaved(key2, f.x, f.z, f.yaw, BARN.W, BARN.D);
     this.pruneTreesIn([toW(-BARN.W / 2 - 6, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, -BARN.D / 2 - 2), toW(BARN.W / 2 + 13, BARN.D / 2 + 4), toW(-BARN.W / 2 - 6, BARN.D / 2 + 4)]);
-    const rows = [], FW2 = 56, FD2 = 44, fz0 = -BARN.D / 2 - 4;
-    for (let z = fz0; z > fz0 - FD2; z -= 1.25) {
-      let run = null;
-      for (let x = -FW2 / 2; x <= FW2 / 2; x += 3) {
-        const [wx, wz] = toW(x, z), ok = !this.onRoad(wx, wz, 1.2) && !this.water.inside(wx, wz) && !this.inBuilding(wx, wz);
-        if (ok) {
-          if (!run) run = [x, x];
-          run[1] = x + 3;
-        } else if (run) {
-          rows.push([run[0], run[1], z]);
-          run = null;
-        }
+    const spots = [], FW2 = 56, FD2 = 44, fz0 = -BARN.D / 2 - 4, ring9 = f.id % 3 === 0, mz9 = fz0 - FD2 / 2;
+    for (let z = fz0, r9 = 0; z > fz0 - FD2; z -= 1.25, r9++) for (let x = -FW2 / 2 + r9 % 2 * 0.9; x <= FW2 / 2; x += 1.8) {
+      /* one field in three has had visitors: rings pressed into the corn, best seen from a plane */
+      if (ring9) {
+        const d9 = hyp2(x, z - mz9), a9 = Math.atan2(x, z - mz9);
+        if (d9 < 4 || d9 > 9 && d9 < 11.6 || d9 >= 4 && d9 <= 9 && Math.abs(Math.sin(a9 * 1.5)) < 0.2 || [0, 1, 2].some((k9) => hyp2(x - Math.sin(k9 * 2.0944) * 15.4, z - mz9 - Math.cos(k9 * 2.0944) * 15.4) < 3)) continue;
       }
-      if (run) rows.push([run[0], run[1], z]);
+      const [wx, wz] = toW(x, z);
+      if (this.onRoad(wx, wz, 1.2) || this.water.inside(wx, wz) || this.inBuilding(wx, wz)) continue;
+      spots.push([wx, this.elev.at(wx, wz), wz, f.yaw]);
     }
-    cornRows(acc, M2, rows, (lx, lz) => {
-      const [wx, wz] = toW(lx, lz);
-      return this.elev.at(wx, wz) - base;
-    });
+    if (spots.length) {
+      const cf = cornField(spots);
+      cf.userData.far = 420;
+      cf.userData.bbXZ = spots.reduce((q, s9) => [Math.min(q[0], s9[0]), Math.max(q[1], s9[0]), Math.min(q[2], s9[2]), Math.max(q[3], s9[2])], [1e9, -1e9, 1e9, -1e9]);
+      this.group.add(cf);
+      t2.meshes.push(cf);
+    }
     this.pruneTreesIn([toW(-FW2 / 2, fz0), toW(FW2 / 2, fz0), toW(FW2 / 2, fz0 - FD2), toW(-FW2 / 2, fz0 - FD2)]);
     let h = f.id * 2654435761 >>> 0;
     h = (h ^ h >>> 13) >>> 0;
     const [cx, cz] = toW(BARN.car[0], BARN.car[1]), [px, pz] = toW(BARN.pallet[0], BARN.pallet[1]);
-    this.farms.push({ key: key2, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, pallet: { x: px, z: pz } });
+    this.farms.push({ key: key2, tile: t2.key, x: f.x, z: f.z, y: base, yaw: f.yaw, seed: h, car: { x: cx, z: cz, yaw: f.yaw }, plane: { x: toW(15.4, 7.6)[0], z: toW(15.4, 7.6)[1], yaw: f.yaw }, pallet: { x: px, z: pz } });
   }
   renderWater(t2) {
     return;
@@ -78615,7 +79703,7 @@ function blkMats() {
 }
 function layout(car) {
   const ud = car.mesh.userData || {}, ws = ud.wheels || [], ct = catList() && catList.by[String(ud.model || car.model || "").split("+")[0]];
-  if (ct && !ct.rig) {
+  if (ct && !ct.rig && !ct.mb && !ct.pl) {
     const q = catShape(ct), b = q.bot(q.zf), bR = q.bot(q.zr), tT = q.bed != null ? q.belt : q.top(q.zr);
     return { zf: q.zf, zr: q.zr, hw: q.w, yf: Math.max(b + 0.07, b + (q.nose - b) * 0.66 - 0.13), yr: Math.max(bR + 0.06, bR + (tT - bR) * (q.sq ? 0.52 : 0.68) - 0.13) };
   }
@@ -93304,7 +94392,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zg";
+var GAME_VER = "2026.12.24zh";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -94545,7 +95633,7 @@ var TS_SIG = (v) => v === 1 ? -1 : v === 2 ? 1 : v === 3 ? 2 : 0;
 function blinkFor(car) {
   const m = car && car.mesh;
   /* bicycles and scooters haven't any: the rider puts an arm out */
-  if (!m || m.userData.ped) return null;
+  if (!m || m.userData.ped || m.userData.prop) return null;
   let b = m.userData.blink;
   if (!b || b.g.parent !== m) b = m.userData.blink = addBlinkers(car);
   return b;
@@ -94723,7 +95811,7 @@ function trafficCats(dt) {
   if (mode !== "world" || W2.spawning || paused || (TCAT.t -= dt) > 0 || document.hidden) return;
   const low = touchDevice || vr.presenting, want = low ? 9 : 16;
   TCAT.t = TCAT.L.length < want ? 1.6 : 45;
-  const all = catList(), full = TCAT.made.size >= (low ? 26 : 60), P = all.filter((c) => !c.rig && !TCAT.L.includes(c.id) && (!full || TCAT.made.has(c.id)));
+  const all = catList(), full = TCAT.made.size >= (low ? 26 : 60), P = all.filter((c) => !c.rig && !c.mb && !c.pl && !(c.kv && !/^(quad|tractor|cart|tuk)/.test(c.kv)) && !TCAT.L.includes(c.id) && (!full || TCAT.made.has(c.id)));
   if (!P.length) return;
   const w2 = (c) => Math.min(1, (14e3 / Math.max(2e3, c.price)) ** 0.85);
   let r = Math.random() * P.reduce((n, c) => n + w2(c), 0), pick3 = P[0];
@@ -94755,6 +95843,33 @@ function trafficCruise(seg) {
 }
 function trafficRoad(s) {
   return s && !s.walk && s.type !== "track";
+}
+/* bicycles and e-scooters: a path made for them, when it's one they like */
+var bikeWay = (s) => !!(s && s.bk);
+/* one of them out on a bike path near you. The rest are in with the cars, because people don't listen */
+function spawnCyclist(pl, ctr) {
+  const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), n = 9, seen = /* @__PURE__ */ new Set(), L = [];
+  for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(cellKey(i, j)) || []) {
+    if (!s.bk || seen.has(s)) continue;
+    seen.add(s);
+    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - ctr.x, mz - ctr.z);
+    if (d > 55 && d < 210 && hyp2(s.x1 - s.x0, s.z1 - s.z0) > 2) L.push(s);
+  }
+  for (let q = 0; q < 6 && L.length; q++) {
+    const seg = L[Math.floor(Math.random() * L.length)], x = (seg.x0 + seg.x1) / 2, z = (seg.z0 + seg.z1) / 2;
+    if (!tileReadyAt(x, z) || !seg.bridge && world.water.inside(x, z) || W2.traffic.some((t2) => hyp2(t2.car.x - x, t2.car.z - z) < 16) || !trafficSafeSpot(x, z, pl)) continue;
+    const kind = Math.random() < 0.62 ? "bicycle" : "scooter", col3 = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)], car = makeRiderCar(kind, col3), a = { car, d: hyp2(seg.x1 - seg.x0, seg.z1 - seg.z0) / 2, speed: 0, cruise: kind === "bicycle" ? 4.5 + Math.random() * 2 : 5.5 + Math.random(), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0, good: 1 };
+    setTrafficSeg(a, seg, Math.random() < 0.5 ? 1 : -1);
+    a.speed = a.cruise * 0.8;
+    a.laneCur = a.lane;
+    Object.assign(car, { yaw: Math.atan2(a.dx, a.dz), pitch: 0, roll: 0, y: seg.bridge ? seg.y0 : world.heightAt(x, z), x, z });
+    car.sync(0);
+    trafficSetAlpha(car, 0);
+    scene.add(car.mesh);
+    W2.traffic.push(a);
+    return true;
+  }
+  return false;
 }
 function setTrafficSeg(a, seg, dir) {
   const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = hyp2(dx, dz) || 1;
@@ -95472,8 +96587,19 @@ function pedShopHtml() {
 /* ---------- two-wheelers in traffic: motorbikes, bicycles and e-scooters ride along the kerb side of the lane. Hit one and the
    rider is knocked off (a ragdoll that drops their cash once they stop) and the bike falls over and skids ---------- */
 var RIDER_MAX = 6;
-function makeRiderCar(kind, col3) {
-  const ped = kind !== "moto", car = new Car(col3, ped ? (kind === "scooter" ? "scoot" : "cycle") + "+b" + pedCode(pedRandom(kind === "scooter" ? "scoot" : "cycle")) : "bike");
+/* the motorbikes about at the moment: a few kinds at a time, a new one now and then */
+var MOTO9 = { L: [], t: 0 };
+function motoPick() {
+  const all = catList().filter((c) => c.mb), now = performance.now();
+  if (MOTO9.L.length < 3 || now > MOTO9.t && MOTO9.L.length < 14) {
+    const c = all[Math.floor(Math.random() * all.length)];
+    MOTO9.t = now + 4e4;
+    if (!MOTO9.L.includes(c.id)) MOTO9.L.push(c.id);
+  }
+  return Math.random() < 0.12 ? "bike" : MOTO9.L[Math.floor(Math.random() * MOTO9.L.length)];
+}
+function makeRiderCar(kind, col3, mb9 = "bike") {
+  const ped = kind !== "moto", car = new Car(col3, ped ? (kind === "scooter" ? "scoot" : "cycle") + "+b" + pedCode(pedRandom(kind === "scooter" ? "scoot" : "cycle")) : mb9);
   if (ped) {
     car.model = kind === "scooter" ? "scoot" : "cycle";
     try {
@@ -95554,7 +96680,7 @@ function driverDue(car, d) {
 function trafficDriver(car) {
   const model2 = car.mesh.userData.model || car.model, cfg = cockpitFor(model2);
   if (cfg && !NO_DRIVER.has(model2)) try {
-    const old = DRV_POOL.length > (car.riderKind === "moto" ? 0 : 5) ? DRV_POOL.splice(Math.random() * DRV_POOL.length | 0, 1)[0] : null, d = old || buildDriver(PPL.randomLook(), { crowd: true, fast: true });
+    const old = !isBike(model2) && DRV_POOL.length > 5 ? DRV_POOL.splice(Math.random() * DRV_POOL.length | 0, 1)[0] : null, d = old || buildDriver(PPL.randomLook(), { crowd: true, fast: true, bike: isBike(model2) });
     d.g.name = "npc-driver";
     d.g.rotation.set(0, 0, 0);
     d.g.visible = true;
@@ -96108,6 +97234,7 @@ function clearTraffic() {
 }
 function spawnTraffic(pl, ctr = player, cap2 = 1) {
   if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * cap2 * (vr.presenting ? 0.6 : 1)) return;
+  if (Math.random() < 0.3 && W2.traffic.reduce((n2, t2) => n2 + (t2.good ? 1 : 0), 0) < RIDER_MAX && spawnCyclist(pl, ctr)) return;
   const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), R9 = TRAFFIC_SPAWN_MAX + Math.min(40, hyp2(ctr.vx || 0, ctr.vz || 0)) * 3, n = Math.ceil(R9 / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
   for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(cellKey(i, j)) || []) {
     if (seen.has(s)) continue;
@@ -96145,9 +97272,9 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     }
     /* a quarter of new traffic on ordinary streets is a bike, a bicycle or an e-scooter */
     if (!/^(motorway|trunk)$/.test(seg.type || "") && W2.traffic.filter((t2) => t2.rider).length < RIDER_MAX && Math.random() < 0.28) {
-      const r = Math.random(), kind = r < 0.35 ? "moto" : r < 0.72 ? "bicycle" : "scooter", col3 = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
-      const car = makeRiderCar(kind, col3);
-      const a = { car, d: d0, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: kind === "moto" ? 200 : kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0 };
+      const r = Math.random(), kind = r < (seg.bl ? 0.3 : 0.6) ? "moto" : r < 0.82 ? "bicycle" : "scooter", col3 = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
+      const mb9 = kind === "moto" ? motoPick() : null, car = makeRiderCar(kind, col3, mb9 || void 0);
+      const a = { car, d: d0, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, good: kind !== "moto" && Math.random() < 0.7 ? 1 : 0, mi: kind === "moto" ? mb9 === "bike" ? 200 : trafficMi(mb9) : kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0 };
       setTrafficSeg(a, seg, dir);
       a.cruise = kind === "moto" ? Math.min(trafficCruise(seg), 16) : kind === "bicycle" ? 4.5 + Math.random() * 1.5 : 5.5 + Math.random();
       a.speed = a.cruise * 0.8;
@@ -96228,7 +97355,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
 function trafficNext(a) {
   const s = a.seg, ex = a.dir > 0 ? s.x1 : s.x0, ez = a.dir > 0 ? s.z1 : s.z0, opts = [];
   for (const o of world.nearbySegs(ex, ez)) {
-    if (o === s || !trafficRoad(o)) continue;
+    if (o === s || !trafficRoad(o) && !(a.rider && a.rider !== "moto" && a.good && bikeWay(o))) continue;
     let nd;
     if (hyp2(o.x0 - ex, o.z0 - ez) < 1.5) nd = 1;
     else if (hyp2(o.x1 - ex, o.z1 - ez) < 1.5) nd = -1;
@@ -96237,7 +97364,7 @@ function trafficNext(a) {
     if (l < 0.5) continue;
     const dot = (dx * a.dx + dz * a.dz) / l;
     if (dot < -0.3) continue;
-    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (dot > 0.9 ? a.stay ? 12 : 2.4 : 1) * (o.type === "service" ? 0.15 : 1) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
+    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (a.rider && a.rider !== "moto" ? o.bk ? 14 : o.bl ? 5 : /^(motorway|trunk|primary)/.test(o.type || "") ? 0.05 : 1 : 1) * (dot > 0.9 ? a.stay ? 12 : 2.4 : 1) * (o.type === "service" ? 0.15 : 1) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
   }
   if (!opts.length) return null;
   let tot = 0;
@@ -96348,8 +97475,8 @@ function guestNpcStep(dt) {
       const [x, z] = world.proj(la, lo);
       let m = mcars.get(id);
       if (!m) {
-        const rk = mi === 200 ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
-        const model2 = mi >= 300 ? (catList()[mi - 300] || { id: "coupe" }).id : mi >= 110 && mi < 200 ? rigIds()[mi - 110] || "van" : mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0]) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
+        const mb9 = mi >= 300 && catList()[mi - 300], rk = mi === 200 || mb9 && mb9.mb ? "moto" : mi === 201 ? "bicycle" : mi === 202 ? "scooter" : null;
+        const model2 = mi >= 300 ? (catList()[mi - 300] || { id: "coupe" }).id : mi >= 110 && mi < 200 ? rigIds()[mi - 110] || "van" : mi >= 100 ? "van" : TRAFFIC_MODELS[mi] || "coupe", car = rk ? makeRiderCar(rk, TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], mb9 && mb9.mb ? mb9.id : void 0) : new Car(ci < 0 ? "#f4f4f2" : TRAFFIC_COLORS[ci] || TRAFFIC_COLORS[0], model2);
         if (!rk) {
           trafficFadePrep(car);
           car.drvDue = true;
@@ -96696,7 +97823,7 @@ function updateTraffic(dt) {
         a.speed *= 0.65 + 0.35 * Math.max(0, nx.dot);
         const rest = planned ? a.route : null;
         setTrafficSeg(a, nx.o, nx.nd);
-        a.cruise = trafficCruise(nx.o) * (a.rig ? 0.88 : 1);
+        a.cruise = a.rider && a.rider !== "moto" ? a.cruise : trafficCruise(nx.o) * (a.rig ? 0.88 : 1);
         a.d = over;
         if (rest) {
           a.route = rest;
@@ -96716,7 +97843,7 @@ function updateTraffic(dt) {
       }
     }
     const s = a.seg, sx = a.dir > 0 ? s.x0 : s.x1, sz = a.dir > 0 ? s.z0 : s.z1;
-    const laneT = a.rider && a.rider !== "moto" ? Math.max(a.lane, (a.seg.hw || 3) - 0.9) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
+    const laneT = a.rider && a.rider !== "moto" ? a.seg.bk ? Math.min(0.75, a.seg.hw * 0.45) : Math.max(a.lane, (a.seg.hw || 3) - (a.seg.bl ? 0.7 : 0.9)) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.lane;
     a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
     const sd = W2.lht ? -1 : 1, lc = a.laneCur * sd;
     const x = sx + a.dx * a.d - a.dz * lc, z = sz + a.dz * a.d + a.dx * lc, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
@@ -97117,14 +98244,15 @@ var saveWings = () => {
   } catch {
   }
 };
-var wingsActive = () => !!WNG.Wings && myWings.own && myWings.on;
+var wingsActive = () => !!WNG.Wings && myWings.own && myWings.on && !isPlane(player && player.model);
 var HOVER_COST = 6e3;
 var hoverOwned = () => wingsActive() && myWings.hover;
-var canFly = () => !inBoat() && (S.flyCars || inJet() || wingsActive() && !stolenRide());
-var flightMode = () => inJet() || (W2.flightMode ?? !!S.flyCars);
-var wingLift = () => wingsActive() ? 1 + 0.12 * myWings.lift : 1;
+var canFly = () => !inBoat() && (S.flyCars || inJet() || isPlane(player.model) || wingsActive() && !stolenRide());
+var flightMode = () => inJet() || isPlane(player.model) || (W2.flightMode ?? !!S.flyCars);
+/* (a plane is mostly wing: it stays up at half the speed a car on wings does) */
+var wingLift = () => isPlane(player.model) ? 3 : wingsActive() ? 1 + 0.12 * myWings.lift : 1;
 var wingAir = () => wingsActive() ? 1 + 0.08 * myWings.air : 1;
-var takeoffSpeed = () => 18 - (wingsActive() ? 2.5 * myWings.lift : 0);
+var takeoffSpeed = () => isPlane(player.model) ? 15 : 18 - (wingsActive() ? 2.5 * myWings.lift : 0);
 var wingsOpenWant = () => W2.wingsManual === "out" || W2.wingsManual !== "in" && (flyOn() || W2.wingShow > 0);
 var wingsTucked = () => wingsActive() && !S.flyCars && W2.wingsManual === "in";
 function toggleWingsOut(who) {
@@ -101372,7 +102500,7 @@ function frameHtml() {
     <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with cash. Your uploaded 3D model (Custom tab) is fitted to the frame size.</p>
     <h4>Frame size</h4><div class="seg">${FRAMES.map(([id, n]) => `<button data-cb-frame="${id}" class="${b.frame === id ? "on" : ""}">${n}</button>`).join("")}</div>
     <h4>Or build on one of your cars <small>${isCarFrame(b.frame) ? "a copy of your " + (MODELS.find((m) => m.id === b.frame.slice(4)) || {}).name : ""}</small></h4>
-    <div class="seg wrap">${MODELS.filter((m) => !m.custom && !m.ped && !carLocked(m.id)).map((m) => `<button data-cb-frame="car:${m.id}" class="${b.frame === "car:" + m.id ? "on" : ""}">${m.name}</button>`).join("")}</div>
+    <div class="seg wrap">${MODELS.filter((m) => !m.custom && !m.ped && !noDoor(m.id) && !carLocked(m.id)).map((m) => `<button data-cb-frame="car:${m.id}" class="${b.frame === "car:" + m.id ? "on" : ""}">${m.name}</button>`).join("")}</div>
     <p class="note">Built on a real car, the custom frame starts from that car's own body, speed, acceleration and grip, and your upgrades and kits go on top. The car itself stays stock in its own slot (Car tab), so you can keep both.</p>${b.frame === "hover" ? `<p class="note">🛸 Hover car: glowing hover pads instead of wheels, like the police cruisers. No tyres means it slides through corners like a hovercraft (the handbrake is an air brake that swings the tail right out), it can spin on the spot, grass and dirt don't slow it, and it glides straight over lakes and the sea.</p>` : ""}
     <h4>Power</h4><div class="seg"><button data-cb-power="gas" class="${b.power === "gas" ? "on" : ""}">Gas</button><button data-cb-power="electric" class="${b.power === "electric" ? "on" : ""}">Electric</button></div>
     <h4>Mileage <small data-cb-mpgl>${b.mpg} ${b.power === "electric" ? "MPGe" : "mpg"}</small></h4>
@@ -104415,7 +105543,7 @@ function renderSettings() {
       }
       if (k === "flyCars") {
         W2.flightMode = S[k] ? true : wingsActive() ? W2.flightMode : false;
-        if (!S[k] && player.fly && !wingsActive()) {
+        if (!S[k] && player.fly && !canFly()) {
           player.fly = null;
           player.air = true;
         }
@@ -107809,7 +108937,9 @@ function yButton(v) {
   yWas = !!v.yDown;
 }
 function footToggle() {
+  if (foot && foot.chute) return chuteOpen();
   if (foot) return footEnter();
+  if (chuteCan()) return bailOut();
   if (mode !== "world" || W2.dive || player.fly || W2.sink || W2.spawning || player.air) {
     hudMsg("CAN'T GET OUT HERE", 1400);
     return;
@@ -107888,8 +109018,8 @@ var _fk2 = new THREE76.Vector3();
 var doorGlass = null;
 function seatInfo() {
   const base = String(player.model || "").split("+")[0], cfg = cockpitFor(base) || { eye: [0.4, 1.1, 0] }, e = cfg.eye;
-  const side = e[0] < -0.05 ? -1 : 1, bike = isBike(base);
-  return { x: bike ? 0 : e[0], ey: e[1], z: e[2], side, bike, out: bike ? 1.2 : 1.9 };
+  const side = e[0] < -0.05 ? -1 : 1, bike = isBike(base) || noDoor(base);
+  return { x: isBike(base) ? 0 : e[0], ey: e[1], z: e[2], side, bike, out: bike ? 1.2 : 1.9 };
 }
 function cw(lx, lz) {
   const c = Math.cos(player.yaw), s = Math.sin(player.yaw);
@@ -109090,6 +110220,7 @@ function parkedStep() {
 }
 function footEnter(force, anim = !force) {
   if (!foot) return;
+  if (foot.chute && !force) return chuteOpen();
   if (!force && mode === "world" && !autoDrive) {
     /* engine off when you get in, unless you remote-started it with the fob on the way over */
     W2.engineOff = !W2.remoteStart;
@@ -109317,6 +110448,10 @@ function footStep(dt, v) {
 function footMove(dt, mx, my, h, top) {
   const fpx = foot.x, fpz = foot.z;
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+  if (foot.chute) {
+    chuteStep(dt, mx, my, h);
+    return;
+  }
   if (foot.tram) {
     tramWalk(dt, mx, my, h, top);
     return;
@@ -109450,7 +110585,7 @@ function vaultFind(reach) {
   if (N3 && performance.now() < N3.t && hyp2(N3.x - foot.x, N3.z - foot.z) < 0.7 && Math.abs(wrapA2(N3.a - a)) < 0.5) return null;
   const no = () => (foot.vNo = { x: foot.x, z: foot.z, a, t: performance.now() + 1500 }, null);
   /* your own car, across the bonnet or the boot */
-  if (!inBoat() && !player.fly && Math.abs(player.speed || 0) < 0.6 && !rigSpec(player.model) && !isPed(player.model) && !isBike(player.model) && Math.abs((player.y || 0) - foot.y) < 0.6) {
+  if (!inBoat() && !player.fly && Math.abs(player.speed || 0) < 0.6 && !rigSpec(player.model) && !isPed(player.model) && !isBike(player.model) && !noDoor(player.model) && Math.abs((player.y || 0) - foot.y) < 0.6) {
     const c = Math.cos(player.yaw), s = Math.sin(player.yaw), dx = foot.x - player.x, dz = foot.z - player.z, lx = dx * c - dz * s, lz = dx * s + dz * c, sd = Math.sign(lx), across = -(fx * c - fz * s) * sd;
     if (Math.abs(lx) > 1 && Math.abs(lx) < 1.25 + reach && across > 0.75 && Math.abs(lz) > 0.95 && Math.abs(lz) < 2.3 && !/van|truck|monster|bus/.test(player.model)) {
       const to = [player.x - sd * 1.75 * c + lz * s, player.z + sd * 1.75 * s + lz * c];
@@ -116442,6 +117577,7 @@ function clerkStep(dt) {
   } else if (!t2) W2.robHintT = 0;
 }
 function footJump() {
+  if (foot && foot.chute) return chuteOpen();
   if (!foot || foot.jy > 0 || foot.anim || foot.vlt) return;
   if (foot.swim) {
     setSneak(false);
@@ -117204,6 +118340,14 @@ function footBody(dt) {
   {
     d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + P.bob - (foot.crouch || 0), foot.z);
     d.g.rotation.set(P.lean, h, 0, "YXZ");
+    if (foot.chute) {
+      /* hands up on the straps, or out wide and belly down on the way */
+      const o9 = foot.chute.k > 0.3, x9 = o9 ? 0.26 : 0.6, y9 = o9 ? 0.14 : -0.2;
+      d.setArms([_wa22[0].set(-x9, y9, 0.1), _wa22[1].set(x9, y9, 0.1)]);
+      foot.armsNet[0].copy(_wa22[0]);
+      foot.armsNet[1].copy(_wa22[1]);
+      d.g.rotation.set(o9 ? -0.08 : Math.min(1.1, foot.chute.t * 1.2), h, o9 ? -foot.chute.sway : 0, "YXZ");
+    }
     foot.leanNet = P.lean;
   }
   const dn = Math.max(0, foot.down || 0), lie = Math.min(1, dn / 0.5) * (foot.jy > 0.05 ? 0.8 : 1);
@@ -120582,12 +121726,33 @@ var farmState = /* @__PURE__ */ new Map();
 function farmWhat(f) {
   const taken = farmTaken[f.key] && Date.now() - farmTaken[f.key] < FARM_REFILL;
   if (taken) return { kind: "empty" };
-  const r = f.seed % 100, locked = MODELS.filter((m) => m.unlock && !m.ped && m.shop !== "shiti" && m.unlock <= 6e4 && carLocked(m.id));
+  const r = f.seed % 100, locked = MODELS.filter((m) => m.unlock && !m.ped && !isPlane(m.id) && !rigSpec(m.id) && !/bus|coach|firetruck|motorhome/.test(m.id) && m.shop !== "shiti" && m.unlock <= 6e4 && carLocked(m.id));
   if (r < 30 && locked.length) return { kind: "car", model: locked[(f.seed >>> 8) % locked.length].id, col: FARM_COLS[(f.seed >>> 5) % FARM_COLS.length] };
   if (r < 72) return { kind: "drugs", weed: (f.seed >>> 4) % 10 < 6, n: 3 + (f.seed >>> 12) % 6 };
   return { kind: "empty" };
 }
+/* two barns in three have an old plane parked in the grass beside them */
+var BARN_PLANES = ["ia_pl_barn", "ia_pl_duster", "ia_pl_barn", "ia_pl_rouge", "ia_pl_duster", "sh_pl_lawn", "ia_pl_moose", "ia_pl_trainer"];
+function farmPlane(f) {
+  const r = f.seed >>> 9, k = f.key + ":pl";
+  if (!f.plane || r % 3 === 2 || farmTaken[k] && Date.now() - farmTaken[k] < FARM_REFILL) return null;
+  try {
+    const id = BARN_PLANES[(r >>> 2) % BARN_PLANES.length], y = world.heightAt(f.plane.x, f.plane.z), car = new Car(["#d8a81e", "#b3262c", "#2f6fa8", "#3f7a45", "#d9d2bf"][(r >>> 5) % 5], id);
+    if (world.inBuilding && world.inBuilding(f.plane.x, f.plane.z) || world.onRoad && world.onRoad(f.plane.x, f.plane.z, 2)) return null;
+    car.mesh.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    car.place(f.plane.x, f.plane.z, f.plane.yaw, Number.isFinite(y) ? y : f.y);
+    car.sync(0);
+    scene.add(car.mesh);
+    return { f: { ...f, key: k, x: f.plane.x, z: f.plane.z }, kind: "car", model: id, car, plane: true };
+  } catch (e) {
+    console.warn("[overpass] barn plane", e);
+    return null;
+  }
+}
 function farmDrop(st) {
+  if (st.pl) farmDrop(st.pl);
   if (st.car && !st.taken) {
     scene.remove(st.car.mesh);
     dumpMesh({ mesh: st.car.mesh, mats: null });
@@ -120614,7 +121779,7 @@ function farmStep() {
     const d = hyp2(f.x - ref.x, f.z - ref.z);
     let st = farmState.get(f.key);
     if (d < 160 && !st) {
-      st = { f, ...farmWhat(f) };
+      st = { f, ...farmWhat(f), pl: farmPlane(f) };
       farmState.set(f.key, st);
       if (st.kind === "car") {
         try {
@@ -120650,6 +121815,16 @@ function farmStep() {
     farmState.delete(k);
   }
   }
+  cornU.t.value = performance.now() / 1e3 % 1e4;
+  if (cornU.p.value) {
+    const c = seasons.cur || {}, sn = c.snow || 0, w9 = Math.max(c.bare || 0, c.dormant || 0, sn);
+    cornU.p.value.set(ref.x, ref.y || 0, ref.z);
+    cornU.c.value.set((c.autumn || 0) * (1 - w9), w9, sn);
+  }
+  if (foot) for (const st of farmState.values()) if (st.pl && !st.pl.taken && W2.planeHint !== st.pl.f.key && hyp2(st.pl.f.x - foot.x, st.pl.f.z - foot.z) < 12) {
+    W2.planeHint = st.pl.f.key;
+    hudMsg(`🛩️ ${(modelById(st.pl.model).name || "A PLANE").toUpperCase()} · CLIMB IN, START IT, GET UP SPEED AND PULL UP`, 3600);
+  }
   if (foot) for (const st of farmState.values()) {
     const d = hyp2(st.f.x - foot.x, st.f.z - foot.z);
     if (d < 14 && W2.barnHint !== st.f.key) {
@@ -120673,8 +121848,11 @@ function farmStep() {
   }
   const bf = !foot && player.mesh && player.mesh.userData.barnFind;
   if (bf && garage && garage.mine.length) {
-    const h = garageHere(0);
-    if (h && garage.insideOf(h.o, player.x, player.z) && Math.abs(player.speed || 0) < 4) {
+    const h = garageHere(0), near9 = isPlane(bf) && !player.fly && garage.mine.some((g) => {
+      const [x, z] = garage.pos(g);
+      return hyp2(x - player.x, z - player.z) < 90;
+    });
+    if ((near9 || h && garage.insideOf(h.o, player.x, player.z)) && Math.abs(player.speed || 0) < 4) {
       player.mesh.userData.barnFind = null;
       unlocked[bf] = true;
       try {
@@ -121105,6 +122283,7 @@ function takeGarCar(car) {
 function barnCarNear(r) {
   if (!foot) return null;
   for (const st of farmState.values()) if (st.kind === "car" && st.car && !st.taken && hyp2(st.car.x - foot.x, st.car.z - foot.z) < r) return st;
+  for (const st of farmState.values()) if (st.pl && !st.pl.taken && hyp2(st.pl.car.x - foot.x, st.pl.car.z - foot.z) < r + 0.6) return st.pl;
   return null;
 }
 function takeBarnCar(st) {
@@ -121122,7 +122301,7 @@ function takeBarnCar(st) {
   player.hp = HP_MAX;
   player.mesh.userData.barnFind = car.model;
   const m = modelById(car.model);
-  hudMsg(`🚜 BARN FIND! A ${(m.name || "CAR").toUpperCase()} · DRIVE IT INTO ONE OF YOUR GARAGES TO KEEP IT`, 4e3);
+  hudMsg(`🚜 BARN FIND! A ${(m.name || "CAR").toUpperCase()} · ${st.plane ? "LAND IT BY ONE OF YOUR GARAGES" : "DRIVE IT INTO ONE OF YOUR GARAGES"} TO KEEP IT`, 4e3);
   if (garage && garage.mine.length) setTimeout(() => {
     try {
       garageGps();
@@ -121524,7 +122703,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     }
   }
   const eye2 = Math.max(0.9, Math.min(1.9, vp[3] || 1.62));
-  d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(4, fw[2] || 0)), W22.z);
+  d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(400, fw[2] || 0)), W22.z);
   if (RP && foot && foot.room) mallRemote(d.g, W22);
   d.g.rotation.set(0, W22.h, 0);
   d.head.rotation.set(-vp[2] * 0.85, 0, 0);
@@ -121663,7 +122842,7 @@ function ensureCockpit() {
     if (W2.flight) vr.place(scene, W2.flight.eye[0], W2.flight.eye[1], W2.flight.eye[2], 0);
     else if (W2.swingP && W2.swingP.sy != null) vr.place(scene, W2.swingP.sx, W2.swingP.sy + 0.8, W2.swingP.sz, foot.yaw);
     else if (W2.sitP && W2.sitP.hx != null) vr.place(scene, W2.sitP.hx, W2.sitP.y + 0.8, W2.sitP.hz, foot.yaw);
-    else vr.place(scene, foot.x, foot.y + FOOT_EYE, foot.z, foot.yaw);
+    else vr.place(scene, foot.x, foot.y + (foot.chute ? foot.jy : 0) + FOOT_EYE, foot.z, foot.yaw);
   }
   return want;
 }
@@ -122770,7 +123949,7 @@ function startDelivery(p) {
 function setFlyCheat(on) {
   S.flyCars = !!on;
   W2.flightMode = S.flyCars ? true : wingsActive() ? W2.flightMode : false;
-  if (!S.flyCars && player.fly && !wingsActive()) {
+  if (!S.flyCars && player.fly && !canFly()) {
     player.fly = null;
     player.air = true;
   }
@@ -123128,7 +124307,7 @@ function flyStep(dt) {
   F3.vy += ny * thrust * dt;
   F3.vz += nz * thrust * dt;
   const vf = F3.vx * nx + F3.vy * ny + F3.vz * nz, g = 19;
-  const lk = glide ? 0.6 : wingLift(), L = g * Math.min(1.15 * (glide ? 0.75 : Math.sqrt(lk)), lk * (Math.max(0, vf) / 30) ** 2) * Math.cos(F3.roll), spi = Math.sin(F3.pitch);
+  const lk = glide ? 0.6 : wingLift(), L = g * Math.min(1.15 * (glide ? 0.75 : isPlane(p.model) ? 0.885 : Math.sqrt(lk)), lk * (Math.max(0, vf) / 30) ** 2) * Math.cos(F3.roll), spi = Math.sin(F3.pitch);
   F3.vx -= spi * Math.sin(p.yaw) * L * dt;
   F3.vz -= spi * Math.cos(p.yaw) * L * dt;
   F3.vy += (-g + cp * L) * dt;
@@ -123209,6 +124388,211 @@ function flyStep(dt) {
   p.roll = F3.roll;
   p.sync(dt, vf, 0);
   W2.dist += sp2 * dt;
+}
+/* ---------- parachutes. Get out of anything that flies while it's up in the air and you fall; the chute opens by itself in good time, or when
+   you press jump. Under it you glide where you steer, and pulling back slows you down. What you jumped out of goes on without you ---------- */
+var CHUTE = { g: null, m: null, mine: null, others: /* @__PURE__ */ new Map() };
+function chuteMesh() {
+  if (!CHUTE.g) {
+    const P = [], C9 = [], I3 = [], col3 = ["#e8402a", "#f6f1e4", "#ffb01e", "#f6f1e4", "#2f6fd1", "#f6f1e4", "#ffb01e", "#f6f1e4", "#e8402a"].map((q) => new THREE76.Color(q)), n = 9, at = (u) => {
+      const a = (u - 0.5) * 1.9;
+      return [Math.sin(a) * 3.7, 6.1 + (Math.cos(a) - 1) * 3.3];
+    }, tri = (...p) => {
+      const v = P.length / 3;
+      for (const q of p[0]) P.push(...q);
+      for (let i = 0; i < p[0].length; i++) C9.push(p[1].r, p[1].g, p[1].b);
+      for (let i = 1; i < p[0].length - 1; i++) I3.push(v, v + i, v + i + 1);
+    };
+    /* nine puffed-up cells, top and underside, then the lines down to your shoulders */
+    for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) {
+      const [x0, y0] = at((i + k / 2) / n), [x1, y1] = at((i + (k + 1) / 2) / n), b0 = k ? 0.16 : 0, b1 = k ? 0 : 0.16, Z = [[1.15, 0.02], [0.75, 0.3], [-0.2, 0.26], [-1.25, 0.02]];
+      for (let j = 0; j < 3; j++) tri([[x0, y0 + Z[j][1] + b0, Z[j][0]], [x1, y1 + Z[j][1] + b1, Z[j][0]], [x1, y1 + Z[j + 1][1] + b1, Z[j + 1][0]], [x0, y0 + Z[j + 1][1] + b0, Z[j + 1][0]]], col3[i]);
+      tri([[x0, y0, 1.1], [x1, y1, 1.1], [x1, y1, -1.25], [x0, y0, -1.25]], col3[i].clone().multiplyScalar(0.6));
+    }
+    const dk = new THREE76.Color("#3a3c42");
+    for (let i = 0; i <= n; i += 1.5) for (const z of [0.8, -0.9]) {
+      const [x, y] = at(i / n), s = Math.sign(x) || 1;
+      tri([[x, y, z], [x + 0.022, y, z], [s * 0.2 + 0.022, 1.52, 0], [s * 0.2, 1.52, 0]], dk);
+    }
+    const g = CHUTE.g = new THREE76.BufferGeometry();
+    g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+    g.setAttribute("color", new THREE76.Float32BufferAttribute(C9, 3));
+    g.setIndex(I3);
+    g.computeVertexNormals();
+    CHUTE.m = new THREE76.MeshLambertMaterial({ vertexColors: true, side: THREE76.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.06 });
+  }
+  const m = new THREE76.Mesh(CHUTE.g, CHUTE.m);
+  m.castShadow = true;
+  return m;
+}
+/* k: how open. Fresh out of the pack it streams up thin, then snaps wide */
+function chutePlace(m, x, y, z, yaw, k, sway) {
+  const e = k * k * (3 - 2 * k), t2 = performance.now() / 1e3;
+  m.position.set(x, y, z);
+  m.rotation.set(Math.sin(t2 * 1.3) * 0.05, yaw, sway + Math.sin(t2 * 0.9) * 0.05, "YXZ");
+  m.scale.set(0.08 + 0.92 * e, 0.55 + 0.45 * e, 0.1 + 0.9 * e);
+}
+var chuteCan = () => !foot && mode === "world" && !!player.fly && !W2.dive && !W2.sink && !W2.spawning && !(ride && ride.riding);
+function bailOut() {
+  const p = player, F3 = p.fly, gy = world.groundY(p.x, p.z, p.y), h = p.y - gy;
+  if (h < 14) {
+    hudMsg("TOO LOW TO JUMP · CLIMB OR LAND", 1500);
+    return;
+  }
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + c * 2.2, z = p.z - s * 2.2, alt = p.y + 0.6;
+  foot = { x, z, y: gy, yaw: p.yaw, body: p.yaw, ph: 0, sp: 0, jy: h, jv: 0, atkT: 0 };
+  foot.chute = { alt, vx: F3.vx * 0.7 + c * 3, vz: F3.vz * 0.7 - s * 3, vy: Math.min(4, F3.vy), t: 0, k: 0, open: false, sway: 0 };
+  W2.pilotless = { mesh: p.mesh, vx: F3.vx, vy: F3.vy, vz: F3.vz, t: 0, yr: (Math.random() < 0.5 ? -1 : 1) * 0.25, y: p.y, x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch || 0, roll: p.roll || 0 };
+  p.fly = null;
+  p.boosting = false;
+  W2.engineOff = true;
+  footCam.yaw = p.yaw;
+  footCam.pitch = 0.42;
+  document.body.classList.add("on-foot");
+  $("#footUi").hidden = false;
+  footJoy.x = footJoy.y = 0;
+  if (autoDrive) setAutoDrive(false, true);
+  W2.vrSet = 0;
+  W2.snapCam = true;
+  vr.recenterAt = performance.now() + 30;
+  try {
+    Audio2.whoosh ? Audio2.whoosh(0.6) : Audio2.body && Audio2.body("jump", 1);
+  } catch {
+  }
+  hudMsg(vr.presenting ? "🪂 GERONIMO! IT OPENS BY ITSELF" : "🪂 GERONIMO! PRESS JUMP TO OPEN YOUR CHUTE", 2400);
+}
+function chuteOpen() {
+  const C2 = foot && foot.chute;
+  if (!C2 || C2.open) return;
+  C2.open = true;
+  camShake = Math.max(camShake, 0.22);
+  if (vr.presenting) try {
+    vr.pulse(0.8, 160);
+  } catch {
+  }
+  try {
+    Audio2.thud(0.6);
+  } catch {
+  }
+  if (!W2.chuteTip) {
+    W2.chuteTip = 1;
+    hudMsg("🪂 STEER TO GLIDE · PULL BACK TO SLOW DOWN", 2400);
+  }
+}
+function chuteStep(dt, mx, my, h) {
+  const C2 = foot.chute, m = Math.min(1, hyp2(mx, my)), wx = m > 0.05 ? Math.sin(h) * my - Math.cos(h) * mx : 0, wz = m > 0.05 ? Math.cos(h) * my + Math.sin(h) * mx : 0;
+  C2.t += dt;
+  C2.k = Math.min(1, C2.k + (C2.open ? dt / 0.7 : 0));
+  const back = C2.open && my < -0.3 ? Math.min(1, -my) : 0, b = foot.body ?? foot.yaw;
+  if (C2.open) {
+    /* always moving forwards; you turn it, it doesn't slide */
+    const want = m > 0.05 && !back ? Math.atan2(wx, wz) : b, d = wrapA2(want - b), sp2 = 8.5 - back * 4.5, k = 1 - Math.exp(-dt * 1.8 * C2.k);
+    foot.body = b + Math.max(-1.3, Math.min(1.3, d * 1.6)) * dt;
+    C2.sway += (Math.max(-0.4, Math.min(0.4, d * 0.5)) - C2.sway) * Math.min(1, dt * 2.5);
+    C2.vx += (Math.sin(foot.body) * sp2 - C2.vx) * k;
+    C2.vz += (Math.cos(foot.body) * sp2 - C2.vz) * k;
+    C2.vy += (-(5.2 - back * 2.4) - C2.vy) * (1 - Math.exp(-dt * 3.2 * C2.k));
+  } else {
+    C2.vy = Math.max(-46, C2.vy - 16 * dt);
+    C2.vx += (wx * 14 - C2.vx) * Math.min(1, dt * 0.5);
+    C2.vz += (wz * 14 - C2.vz) * Math.min(1, dt * 0.5);
+    if (hyp2(C2.vx, C2.vz) > 1) foot.body = b + wrapA2(Math.atan2(C2.vx, C2.vz) - b) * Math.min(1, dt * 2);
+  }
+  foot.x += C2.vx * dt;
+  foot.z += C2.vz * dt;
+  C2.alt += C2.vy * dt;
+  const c = world.collide(foot.x, foot.z, 0.5, C2.alt + 0.3);
+  if (c) {
+    foot.x += c.nx * c.depth;
+    foot.z += c.nz * c.depth;
+    const vn = C2.vx * c.nx + C2.vz * c.nz;
+    if (vn < 0) C2.vx -= vn * 1.4 * c.nx, C2.vz -= vn * 1.4 * c.nz;
+  }
+  const gy = world.groundY(foot.x, foot.z, C2.alt + 0.7);
+  if (Number.isFinite(gy)) foot.y = gy;
+  foot.jy = Math.max(0.02, C2.alt - foot.y);
+  foot.jv = 0;
+  foot.sp = 0;
+  foot.dir = null;
+  /* it opens itself with enough height left to work, however fast you're going */
+  if (!C2.open && foot.jy < Math.max(30, -C2.vy * 1.5)) chuteOpen();
+  if (C2.alt <= foot.y + 0.05 || C2.t > 240) {
+    foot.jy = 0;
+    foot.chute = null;
+    if (world.collide(foot.x, foot.z, 0.32, foot.y + 0.3)) {
+      const c2 = world.collide(foot.x, foot.z, 0.32, foot.y + 0.3);
+      foot.x += c2.nx * c2.depth;
+      foot.z += c2.nz * c2.depth;
+    }
+    try {
+      Audio2.body && Audio2.body("land", 0.6);
+    } catch {
+    }
+    hudMsg(world.inWater(foot.x, foot.z) ? "🪂 SPLASHDOWN" : "🪂 LANDED ON YOUR FEET", 1500);
+  }
+}
+/* everybody's canopies, and whatever's flying along with nobody in it */
+function chuteFrame(dt) {
+  const C2 = foot && foot.chute;
+  if (C2 && C2.k > 0.02) {
+    if (!CHUTE.mine) CHUTE.mine = chuteMesh();
+    if (CHUTE.mine.parent !== scene) scene.add(CHUTE.mine);
+    chutePlace(CHUTE.mine, foot.x, C2.alt, foot.z, foot.body ?? foot.yaw, C2.k, -C2.sway);
+  } else if (CHUTE.mine && CHUTE.mine.parent) CHUTE.mine.parent.remove(CHUTE.mine);
+  for (const [id, r] of W2.remotes) {
+    const pl = net.players.get(id), up9 = r.walker && pl && pl.fw ? pl.fw[2] || 0 : 0;
+    let q = CHUTE.others.get(id);
+    if (up9 > 5 || q && up9 > 0.5) {
+      if (!q) CHUTE.others.set(id, q = { m: chuteMesh(), k: 0, y: up9, v: -40 });
+      if (q.y !== up9) q.v += ((up9 - q.y) / Math.max(0.02, q.dt || 0.1) - q.v) * 0.3, q.y = up9, q.dt = 0;
+      q.dt = (q.dt || 0) + dt;
+      q.k = Math.min(1, q.k + (q.v > -16 || up9 < 26 ? dt / 0.7 : 0));
+      if (q.m.parent !== scene) scene.add(q.m);
+      q.m.visible = q.k > 0.02;
+      chutePlace(q.m, r.walker.x, r.walker.y + up9, r.walker.z, r.walker.h, q.k, 0);
+    } else if (q) {
+      scene.remove(q.m);
+      CHUTE.others.delete(id);
+    }
+  }
+  for (const [id, q] of CHUTE.others) if (!W2.remotes.has(id)) scene.remove(q.m), CHUTE.others.delete(id);
+  const G5 = W2.pilotless;
+  if (G5) {
+    if (G5.mesh !== player.mesh || !foot || G5.t > 90) {
+      W2.pilotless = null;
+      return;
+    }
+    G5.t += dt;
+    const pl9 = isPlane(player.model);
+    G5.vy = Math.max(pl9 ? -13 : -40, G5.vy - (pl9 ? 2.2 : 14) * dt);
+    G5.yaw += G5.yr * dt;
+    if (pl9) {
+      const v = Math.max(20, hyp2(G5.vx, G5.vz));
+      G5.vx = Math.sin(G5.yaw) * v;
+      G5.vz = Math.cos(G5.yaw) * v;
+    }
+    G5.pitch += (Math.min(0.6, -G5.vy * 0.03) - G5.pitch) * Math.min(1, dt);
+    G5.roll += ((pl9 ? -G5.yr * 1.4 : 0) - G5.roll) * Math.min(1, dt);
+    G5.x += G5.vx * dt;
+    G5.z += G5.vz * dt;
+    G5.y += G5.vy * dt;
+    const gy = world.groundY(G5.x, G5.z, G5.y), hit = !Number.isFinite(gy) || G5.y <= gy || world.collide(G5.x, G5.z, 1.4, G5.y);
+    Object.assign(player, { x: G5.x, y: G5.y, z: G5.z, yaw: G5.yaw, pitch: G5.pitch, roll: G5.roll, vx: 0, vz: 0, vy: 0, air: false });
+    if (hit) {
+      W2.pilotless = null;
+      const g2 = Number.isFinite(gy) ? gy : G5.y;
+      player.place(G5.x, G5.z, G5.yaw, g2);
+      player.pitch = player.roll = 0;
+      player.hp = Math.max(5, Math.min(player.hp ?? HP_MAX, HP_MAX * 0.2));
+      for (let i = 0; i < 9; i++) smokePuff(G5.x + (Math.random() - 0.5) * 3, g2 + 0.8 + Math.random(), G5.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, i % 3 ? "#444" : "#ff9a3a");
+      try {
+        Audio2.thud(Math.max(0.4, 3 - hyp2(G5.x - foot.x, G5.z - foot.z) / 120));
+      } catch {
+      }
+      hudMsg(pl9 ? "💥 YOUR PLANE CAME DOWN WITHOUT YOU" : "💥 THAT WAS YOUR CAR", 2200);
+    }
+    player.sync(0);
+  }
 }
 BS("77 bridge building");
 var BRIDGE_COST = 250;
@@ -138504,6 +139888,7 @@ function frame(now) {
     }
     try {
       farmStep();
+      chuteFrame(dt);
     } catch (e) {
       if (!W2.farmErr) {
         W2.farmErr = 1;
@@ -149797,6 +151182,8 @@ function inJet() {
 function jetCamK() {
   if (inBoat()) return BOATS[boatType()].cam;
   const k = inJet() ? player.mesh.userData.jet : null;
+  if (isPlane(player.model)) return 1.5;
+  if (catList.by[baseId(player.model)] && catList.by[baseId(player.model)].st === "bus") return 1.45;
   return k === "747" ? 5.2 : k === "lux" ? 2.3 : 1;
 }
 function dressJet(mesh, kind) {
