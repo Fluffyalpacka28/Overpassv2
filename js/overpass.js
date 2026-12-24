@@ -58629,6 +58629,11 @@ var World = class {
   }
   // a building you can walk into: (cx, cz) its middle, yaw, w x d, floor at y. Inside it only its own floor shows (no grass or dirt)
   addInterior(t2, cx, cz, yaw, w2, d, y) {
+    /* trees grow before the shops and banks are put up, so any that ended up under the roof go now */
+    {
+      const c = Math.cos(yaw), s = Math.sin(yaw), a = w2 / 2 + 1.8, b = d / 2 + 1.8;
+      this.pruneTreesIn([[-a, -b], [a, -b], [a, b], [-a, b]].map(([lx, lz]) => [cx + lx * c + lz * s, cz - lx * s + lz * c]));
+    }
     this.interiorVer = (this.interiorVer || 0) + 1;
     this.interiors.push({ tile: t2.key, x: cx, z: cz, c: Math.cos(yaw), s: Math.sin(yaw), hw: w2 / 2, hd: d / 2, y, r: Math.hypot(w2, d) / 2 });
   }
@@ -59588,6 +59593,8 @@ var World = class {
       this.relQueue.push(id);
     }
     this.pumpRelations();
+    /* and this square's own trees, which aren't standing yet */
+    for (let i = trees.length - 1; i >= 0; i--) if (this.interiorAt(trees[i].x, trees[i].z, -1.8)) trees.splice(i, 1);
     if (trees.length) {
       for (const tr of trees) tr.y = this.elev.at(tr.x, tr.z);
       t2.treeSets = [];
@@ -86545,7 +86552,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24k";
+var GAME_VER = "2026.12.24l";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -102929,7 +102936,7 @@ function dumpVisStep(dt) {
     if (Math.abs(d.x - ref.x) > 45 || Math.abs(d.z - ref.z) > 45) continue;
     near.add(d.key);
     const st = dumpGet(d), v = dumpVis.get(d.key) || dumpVisMake(d, st);
-    st.open += (st.want - st.open) * Math.min(1, dt * (st.want > st.open ? 5 : 8));
+    st.open += (st.want - st.open) * Math.min(1, dt * (st.want > st.open ? 3.6 : 8));
     if (st.lidHeld == null) for (const l of v.lids) l.rotation.x = -st.open * 1.95;
     else for (const l of v.lids) l.rotation.x = -st.lidHeld;
     if (st.want === 0 && st.open < 0.02 && st.closing) {
@@ -102979,6 +102986,73 @@ function dumpNear(R5 = 1.3) {
   }
   return best;
 }
+/* ---------- going through a dumpster: up with the lid, then one of three ways of searching it (never the same one twice running):
+   leaning in and digging with both hands, climbing halfway in with your legs in the air, or slinging the bags out one by one ---------- */
+var DUMP_T = { open: 1, look: 1.5, pull: 1.15, dig: 3.1, dive: 3.9, gun: 1.1 };
+var DUMP_X = 1.02;
+var dumpLast = -1;
+/* where everything is t seconds into one part of it. z and y: your eyes, out from the bin's middle and up from the ground; lean: how far
+   the body's tipped over; H: right and left hand in the bin's own space with how firmly they're held there; L: legs, once they're off the ground */
+function dumpMove(ph, t2, sh, hl, o = {}) {
+  const T3 = DUMP_T[ph], E = _ease, mix2 = (a, b, k) => a + (b - a) * k, inn = (a, b) => E((t2 - a) / (b - a)), rim = (s, w2 = 1) => [s * 0.42, 1.26, 0.6, w2];
+  const stand = (lean, sx = 0, tw = 0) => ({ z: DUMP_X - hl * Math.sin(lean), y: sh - hl * (1 - Math.cos(lean)) - 0.012, x: sx, lean, tw, H: [rim(1), rim(-1)], L: null });
+  if (ph === "open") {
+    /* fingers under the lid's edge, throw it up, and back onto the rim */
+    const a = (o.open || 0) * 1.95, up2 = inn(0.32, 0.5), off = inn(0.56, 0.7), q = stand(0.1 + 0.32 * inn(0, 0.28) * (1 - inn(0.36, 0.66)) + 0.12 * inn(0.7, 1)), A6 = Math.min(a, 1.15), ey = 1.23 + 1.12 * Math.sin(A6), ez = -0.56 + 1.16 * Math.cos(A6);
+    q.H = [1, -1].map((s) => [s * mix2(0.3, 0.42, off), mix2(ey, 1.26, off), mix2(ez + 0.03, 0.6, off), inn(0, 0.26) * (1 - 0.5 * Math.sin(Math.PI * off))]);
+    q.up = up2;
+    return q;
+  }
+  if (ph === "look") {
+    /* hands on the rim, a good look one end and then the other */
+    const k = inn(0, 0.35) * (1 - inn(T3 - 0.35, T3)), q = stand(mix2(0.22, 0.62, k), Math.sin((t2 - 0.35) * 4.4) * 0.12 * k, 0);
+    q.hy = Math.sin((t2 - 0.35) * 4.4) * 0.6 * k;
+    q.H = [rim(1, 1 - inn(T3 - 0.3, T3)), rim(-1, 1 - inn(T3 - 0.3, T3))];
+    return q;
+  }
+  if (ph === "dig") {
+    const k = inn(0, 0.4) * (1 - inn(T3 - 0.45, T3)), w2 = t2 * 7.4, q = stand(mix2(0.22, 0.8 + 0.04 * Math.sin(w2 * 2), k), Math.sin(t2 * 2.3) * 0.16 * k, Math.sin(w2) * 0.12 * k);
+    q.H = [0, 1].map((i) => {
+      const s = i ? -1 : 1, a = w2 + i * Math.PI, u = Math.max(0, Math.sin(a));
+      return [mix2(s * 0.42, q.x + s * (0.2 + 0.2 * u), k), mix2(1.26, 0.86 + 0.3 * u, k), mix2(0.6, 0.12 + 0.2 * Math.cos(a), k), 1 - inn(T3 - 0.3, T3)];
+    });
+    q.dig = k > 0.7 ? Math.floor(w2 / Math.PI) : -1;
+    return q;
+  }
+  if (ph === "dive") {
+    /* lean on the rim, hop, over on your belly, kick about, slide back out, dust your hands off */
+    const over = inn(0.42, 0.95) * (1 - inn(2.75, 3.2)), a = stand(mix2(0.22, 0.62, inn(0, 0.4)) * (1 - 0.8 * inn(3.2, 3.5))), th = 1.92 + 0.07 * Math.sin(t2 * 5.2), dig = inn(0.85, 1.1) * (1 - inn(2.5, 2.75));
+    const q = { ...a, x: Math.sin(t2 * 2.6) * 0.1 * over, lean: mix2(a.lean, th, over), tw: Math.sin(t2 * 5.2) * 0.1 * dig };
+    q.z = mix2(a.z, 0.6 - 0.72 * hl * Math.sin(th), over);
+    q.y = mix2(a.y, 1.37 + 0.72 * hl * Math.cos(th), over) + 0.16 * Math.sin(Math.PI * over) * (over < 1 ? 1 : 0);
+    q.H = [0, 1].map((i) => {
+      const s = i ? -1 : 1, b = t2 * 8 + i * Math.PI, dust = inn(3.25, 3.45) * (1 - inn(3.75, 3.9));
+      const p = [mix2(s * 0.42, q.x + s * (0.2 + 0.1 * Math.sin(b)), dig), mix2(1.24, 0.55 + 0.14 * Math.sin(b), dig), mix2(0.55, q.z - 0.12 + 0.14 * Math.cos(b), dig), 1 - inn(3.8, 3.9)], c = [s * 0.05, 1.2 + s * 0.05 * Math.sin(t2 * 26), 0.72];
+      return dust > 0 ? [mix2(p[0], c[0], dust), mix2(p[1], c[1], dust), mix2(p[2], c[2], dust), 1 - inn(3.75, 3.9)] : p;
+    });
+    if (over > 0.02) q.L = [0, 1].map((i) => {
+      const b = t2 * 10.5 + i * Math.PI, kk = dig;
+      return [mix2(a.lean, 0.3 + 0.38 * Math.sin(b) * kk, over), mix2(0.06, 0.45 + 0.4 * Math.cos(b) * kk, over)];
+    });
+    q.dig = dig > 0.9 ? Math.floor(t2 * 8 / Math.PI) : -1;
+    return q;
+  }
+  if (ph === "pull") {
+    /* one hand on the rim, the other takes a bag by its knot, heaves it up and slings it out to the side */
+    const i = o.side < 0 ? 1 : 0, s = i ? -1 : 1, [bx2, bz] = o.bag || [0, 0], k = inn(0, 0.34) * (1 - inn(0.42, 0.68)), q = stand(0.22 + 0.5 * k, (bx2 * 0.4) * k, -s * 0.22 * k + s * 0.5 * inn(0.5, 0.78) * (1 - inn(0.86, T3)));
+    const P = [[s * 0.42, 1.26, 0.6], [bx2, 0.92, bz], [bx2, 0.92, bz], [s * 0.4, 1.5, 0.62], [s * 0.86, 1.36, 1.0], [s * 0.42, 1.26, 0.6]], K9 = [0, 0.34, 0.42, 0.62, 0.8, T3];
+    let n = 0;
+    while (n < 4 && t2 > K9[n + 1]) n++;
+    const u = E((t2 - K9[n]) / (K9[n + 1] - K9[n]));
+    q.H[i] = [0, 1, 2].map((e) => mix2(P[n][e], P[n + 1][e], u)).concat(1);
+    q.H[1 - i] = rim(-s);
+    return q;
+  }
+  /* the gun: up from the bottom, held up to the light */
+  const k = 1 - inn(0.15, 0.6), q = stand(0.62 * k), u = inn(0.1, 0.6), f = 1 - inn(0.85, T3);
+  q.H = [[mix2(-0.05, 0.12, u), mix2(0.7, 1.36, u), mix2(0.1, 0.66, u), f], rim(-1, 1 - inn(0.3, 0.6))];
+  return q;
+}
 function dumpStart(d) {
   if (!foot || foot.dump) return false;
   const st = dumpGet(d);
@@ -102986,11 +103060,20 @@ function dumpStart(d) {
     hudMsg(st.empty ? "🗑️ STILL EMPTY" : "🗑️ NOTHING BUT TRASH · YOU ALREADY WENT THROUGH IT", 1800);
     return true;
   }
-  const plan = st.empty ? ["open", "look"] : st.gun ? ["open", ...st.bags.filter((b) => !b.out).map(() => "pull"), "reach", "gun"] : ["open", "rummage"];
-  foot.dump = { d, st, plan, ph: 0, t: 0, b0: foot.body ?? foot.yaw, from: [foot.x, foot.z], to: [d.x + Math.sin(d.yaw) * 0.84, d.z + Math.cos(d.yaw) * 0.84] };
+  let v = Math.floor(Math.random() * 3);
+  if (v === dumpLast) v = (v + 1 + Math.floor(Math.random() * 2)) % 3;
+  const plan = ["open"], bags = st.bags.filter((b) => !b.out);
+  if (st.empty) plan.push("look");
+  else {
+    dumpLast = v;
+    if (v === 0 || v === 2 && !bags.length) plan.push("dig");
+    else if (v === 1) plan.push("dive");
+    else plan.push(...bags.map(() => "pull"), "look");
+    if (st.gun) plan.push("gun");
+  }
+  foot.dump = { d, st, plan, ph: 0, t: 0, b0: foot.body ?? foot.yaw, from: [foot.x, foot.z], cs: wrapA2((footCam.yaw || 0) - d.yaw - Math.PI) < 0 ? -1 : 1, n: -1 };
   return true;
 }
-var DUMP_T = { open: 0.75, look: 1, pull: 0.95, reach: 0.9, gun: 0.75, rummage: 1.5 };
 function dumpGiveGun(st) {
   const id = st.gun, w2 = WPN.handById(id);
   st.gun = null;
@@ -103062,99 +103145,105 @@ function dumpRummageLoot(st) {
   }
 }
 function dumpStep(dt) {
-  const D = foot.dump, d = D.d, st = D.st;
+  const D = foot.dump, d = D.d, st = D.st, sound = (n, v) => {
+    try {
+      Audio2[n] && Audio2[n](v);
+    } catch {
+    }
+  };
   D.t += dt;
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
   foot.sp = 0;
+  const ph = D.plan[D.ph], T3 = DUMP_T[ph], t2 = D.t, w9 = myWalker && myWalker.d, sh = w9 && w9.standH || 1.64, k0 = D.ph === 0 ? _ease(t2 / 0.35) : 1, b = ph === "pull" ? st.bags.find((x) => !x.out) || D.b : null;
+  if (b) D.b = b;
+  const side = b && b.k % 2 ? -1 : 1, M2 = D.m = dumpMove(ph, t2, sh, w9 && w9.hipDrop || 0.75, { open: st.open, side, bag: b && [BAG_SLOTS[b.k % 3][0], BAG_SLOTS[b.k % 3][1]] });
+  foot.body = foot.yaw = D.b0 + wrapA2(d.yaw + Math.PI - D.b0) * k0;
   {
-    const k = _ease(Math.min(1, (D.ph === 0 ? D.t : 1) / 0.35));
-    foot.x = D.from[0] + (D.to[0] - D.from[0]) * k;
-    foot.z = D.from[1] + (D.to[1] - D.from[1]) * k;
-    foot.body = foot.yaw = D.b0 + wrapA2(d.yaw + Math.PI - D.b0) * k;
+    /* your head goes where the search takes it (not in VR: that's your own head) */
+    const vrOn = vr.presenting, z = vrOn ? 0.84 : M2.z, x = vrOn ? 0 : M2.x, c = Math.cos(d.yaw), s = Math.sin(d.yaw);
+    foot.x = D.from[0] + (d.x + x * c + z * s - D.from[0]) * k0;
+    foot.z = D.from[1] + (d.z - x * s + z * c - D.from[1]) * k0;
+    foot.crouch = vrOn ? 0 : Math.max(0, sh - M2.y);
+    /* swing the view round to the side, so you can see what you're up to */
+    if (!vrOn && D.ph === 0) footCam.yaw += wrapA2(d.yaw + Math.PI + D.cs * 0.95 - footCam.yaw) * Math.min(1, dt * 2.6);
   }
-  const ph = D.plan[D.ph], T3 = DUMP_T[ph], t2 = D.t;
-  if (ph === "open") {
-    if (t2 > 0.3 && st.want !== 1) {
-      st.want = 1;
-      try {
-        Audio2.thud && Audio2.thud(0.2);
-      } catch {
+  if (ph === "open" && t2 > 0.32 && st.want !== 1) {
+    st.want = 1;
+    sound("thud", 0.2);
+  }
+  if ((ph === "dig" || ph === "dive") && M2.dig >= 0) {
+    st.bags.forEach((q) => {
+      if (!q.out) q.wob = Math.max(q.wob || 0, Math.abs(Math.sin(t2 * 13 + q.k)) * 0.07);
+    });
+    if (M2.dig !== D.n) {
+      /* junk flying out over your shoulder */
+      D.n = M2.dig;
+      sound("thud", 0.07);
+      if (mail && mail.addPaper) for (let i = 0; i < 2; i++) {
+        const a = d.yaw + (Math.random() - 0.5) * 2.2, v = 0.8 + Math.random() * 1.4;
+        mail.addPaper(d.x + (Math.random() - 0.5) * 0.7, d.y + 1.25, d.z, Math.sin(a) * v, 2 + Math.random() * 1.4, Math.cos(a) * v);
       }
     }
-  } else if (ph === "look") foot.crouch = 0.25 * Math.sin(Math.PI * Math.min(1, t2 / T3));
-  else if (ph === "rummage") {
-    foot.crouch = 0.35 * Math.sin(Math.PI * Math.min(1, t2 / T3));
-    st.bags.forEach((b) => {
-      if (!b.out) b.wob = Math.max(b.wob || 0, Math.abs(Math.sin(t2 * 13 + b.k)) * 0.06);
-    });
-  } else if (ph === "pull") {
-    const b = st.bags.find((x) => !x.out);
-    foot.crouch = 0.3 * Math.sin(Math.PI * Math.min(1, t2 / 0.5));
-    if (b && t2 > 0.32 && t2 < 0.72 && myWalker) {
-      b.held = myWalker.d.g.localToWorld(_dv2.copy(_wa2[0])).clone();
-      b.held.y -= 0.25;
+  }
+  if (ph === "dive") {
+    if (t2 > 0.75 && !D.hop) D.hop = 1, sound("thud", 0.3);
+    if (t2 > 3.1 && D.hop === 1) D.hop = 2, sound("thud", 0.15);
+  }
+  if (ph === "pull" && b && !b.out) {
+    const A = w9 && w9.arms && w9.arms[side > 0 ? 0 : 1];
+    if (t2 > 0.38 && t2 < 0.8 && A && !vr.presenting) {
+      b.held = A.hand.getWorldPosition(new THREE76.Vector3());
+      b.held.y -= 0.3;
     }
-    if (b && t2 >= 0.72) {
+    if (t2 >= 0.8) {
       const v = dumpVis.get(d.key), m = v && v.bags[b.k];
       b.held = null;
       b.out = true;
       b.drop = 0;
+      b.at = [side * (1.5 + (b.k >> 1) * 0.5), 0.75 + b.k * 0.22];
       b.from = m ? [m.position.x, m.position.y, m.position.z] : null;
-      try {
-        Audio2.thud && Audio2.thud(0.12);
-      } catch {
-      }
-    }
-  } else if (ph === "reach") foot.crouch = 0.45 * Math.sin(Math.PI * Math.min(1, t2 / T3) * 0.5 + 0);
-  else if (ph === "gun") {
-    foot.crouch = 0.45 * (1 - Math.min(1, t2 / T3));
-    if (!D.gotGun && t2 > 0.35) {
-      D.gotGun = true;
-      dumpGiveGun(st);
+      sound("thud", 0.12);
     }
   }
+  if (ph === "gun" && !D.gotGun && t2 > 0.8) {
+    D.gotGun = true;
+    dumpGiveGun(st);
+  }
   if (t2 >= T3) {
-    if (ph === "look") {
-      st.looted = Date.now();
-      hudMsg("🗑️ EMPTY · NOTHING IN HERE", 1500);
-    }
-    if (ph === "rummage") dumpRummageLoot(st);
     D.ph++;
     D.t = 0;
     if (D.ph >= D.plan.length) {
+      if (st.empty) {
+        st.looted = Date.now();
+        hudMsg("🗑️ EMPTY · NOTHING IN HERE", 1500);
+      } else if (!D.gotGun) dumpRummageLoot(st);
       foot.dump = null;
       foot.crouch = 0;
     }
   }
 }
-function dumpPose(d) {
-  const D = foot.dump, dd = D.d, ph = D.plan[D.ph], t2 = D.t, T3 = DUMP_T[ph] || 1, v = dumpVis.get(dd.key);
+/* the body itself, once it's been put in its place: turned, tipped over, legs and hands where dumpMove says */
+function dumpBody(d) {
+  const D = foot.dump, M2 = D && D.m;
+  if (!M2) return;
+  const dd = D.d, ph = D.plan[D.ph], v = dumpVis.get(dd.key), k0 = D.ph === 0 ? _ease(D.t / 0.35) : 1, c = Math.cos(dd.yaw), s = Math.sin(dd.yaw);
+  d.g.position.y = foot.y + (d.standH || 1.64) - (foot.crouch || 0);
+  d.g.rotation.set(M2.lean * k0, foot.body + M2.tw * k0, 0, "YXZ");
+  foot.leanNet = M2.lean * k0;
+  if (M2.L) for (const i of [0, 1]) d.leg(i, M2.L[i][0], M2.L[i][1]);
+  if (d.head) d.head.rotation.set(M2.L ? 0.1 : -M2.lean * 0.25, M2.hy || 0, 0);
   d.g.updateMatrixWorld(true);
-  const toL = (x, y, z) => d.g.worldToLocal(v ? v.g.localToWorld(_dv.set(x, y, z)) : _dv.set(dd.x, dd.y + y, dd.z));
-  if (ph === "open") {
-    const k = Math.sin(Math.PI * Math.min(1, t2 / T3)), lift = Math.min(1, Math.max(0, (t2 - 0.25) / 0.4));
-    const tgt = toL(-0.3, 1.25 + lift * 0.7, 0.55 - lift * 0.6);
-    _wa2[0].lerp(tgt, k);
-  } else if (ph === "look") {
-    const k = Math.sin(Math.PI * Math.min(1, t2 / T3));
-    _wa2[0].lerp(toL(-0.35, 1.22, 0.5), k);
-    _wa2[1].lerp(toL(0.35, 1.22, 0.5), k);
-  } else if (ph === "rummage" || ph === "reach") {
-    const k = Math.sin(Math.PI * Math.min(1, t2 / T3)), w2 = Math.sin(t2 * 14) * 0.08;
-    _wa2[0].lerp(toL(-0.3 + w2, ph === "reach" ? 0.35 : 0.7, 0.1), k);
-    _wa2[1].lerp(toL(0.3 - w2, ph === "reach" ? 0.35 : 0.72 + w2, 0), k);
-  } else if (ph === "pull") {
-    const b = D.st.bags.find((x) => !x.out) || D.st.bags[D.st.bags.length - 1], [bx2, bz] = BAG_SLOTS[(b ? b.k : 0) % 3];
-    const a = t2 < 0.32 ? toL(bx2, 0.75, bz) : t2 < 0.72 ? toL(bx2 + (t2 - 0.32) * 2.2 * (b && b.k % 2 ? 1 : -1), 0.75 + (t2 - 0.32) * 2.2, bz + 0.2) : toL(0, 1.3, 0.8);
-    _wa2[0].lerp(a, Math.sin(Math.PI * Math.min(1, t2 / T3)) * 0.6 + 0.4 * (t2 < T3 * 0.85 ? 1 : 0));
-  } else if (ph === "gun") {
-    _wa2[0].lerp(toL(-0.1, 0.35 + Math.min(1, t2 / T3) * 1, 0.2 + Math.min(1, t2 / T3) * 0.4), Math.sin(Math.PI * Math.min(1, t2 / T3)));
-  }
+  M2.H.forEach(([x, y, z, w2], i) => {
+    _dv.set(dd.x + x * c + z * s, dd.y + y, dd.z - x * s + z * c);
+    _wa2[i].lerp(d.g.worldToLocal(_dv), w2 * k0);
+  });
+  _wa2.tuck = 0;
   d.setArms(_wa2);
-  holdGun(d, null, _wa2[0]);
+  foot.armsNet[0].copy(_wa2[0]);
+  foot.armsNet[1].copy(_wa2[1]);
   if (ph === "gun" && v && v.gun) {
-    v.gun.visible = t2 < 0.35;
-    if (t2 < 0.35) v.gun.position.copy(v.g.worldToLocal(d.g.localToWorld(_dv2.copy(_wa2[0]))));
+    v.gun.visible = !D.gotGun;
+    if (!D.gotGun) v.gun.position.copy(v.g.worldToLocal(d.arms[0].hand.getWorldPosition(_dv2)));
   }
 }
 var vrDump = [{}, {}];
@@ -106041,7 +106130,7 @@ function lockpickEnd(ok, quit) {
   if (pickVR) pickVR.visible = false;
   if (!P) return;
   if (ok) {
-    s32Unlocked.add(P.p.key);
+    P.p.kind === "bank" ? bankUnlock(P.p) : s32Unlocked.add(P.p.key);
     try {
       Audio2.chime(6);
     } catch {
@@ -106053,7 +106142,7 @@ var _pkV = new THREE76.Vector3();
 function lockpickStep(dt) {
   const P = pick5;
   if (!P) return;
-  if (!foot || foot.room || mode !== "world" || !s32DoorNear()) {
+  if (!foot || foot.room || mode !== "world" || !lockDoorNear()) {
     lockpickEnd(false, true);
     return;
   }
@@ -106084,9 +106173,9 @@ function lockpickStep(dt) {
       pickVR.userData = { cv, tex: tex4 };
       scene.add(pickVR);
     }
-    const p = P.p, [dx, dz] = shopW(p, p.shop.doorOut[0], p.shop.doorOut[1]), yaw = p.yaw + (p.shop.doorDir || 0);
+    const p = P.p, bk = p.kind === "bank", [dx, dz] = bk ? shopW(p, 0, p.L.F) : shopW(p, p.shop.doorOut[0], p.shop.doorOut[1]), yaw = p.yaw + (bk ? 0 : p.shop.doorDir || 0);
     pickVR.visible = true;
-    pickVR.position.set(dx + Math.sin(yaw) * 0.35, p.shop.doorY + 1.35, dz + Math.cos(yaw) * 0.35);
+    pickVR.position.set(dx + Math.sin(yaw) * 0.35, (bk ? p.y : p.shop.doorY) + 1.35, dz + Math.cos(yaw) * 0.35);
     pickVR.rotation.set(0, yaw, 0);
     const x = pickVR.userData.cv.getContext("2d");
     x.clearRect(0, 0, 512, 128);
@@ -106854,7 +106943,8 @@ function stickyBoom(s) {
       if (!st.boom) denBoom(p);
     }
     if (p.kind === "bank" && p.door) {
-      const st = bankOf(p.key);
+      const st = bankOf(p.key), BD9 = bankDoors.get(p.key);
+      if (BD9 && bankLocked(p) && Math.hypot(BD9.g.position.x - x, BD9.g.position.z - z) < 5.5) bankSmash(BD9, "💥 THE DOORS ARE GONE · THE ALARM'S GOING");
       if (!st.open && Math.hypot(p.door.position.x - x, p.door.position.z - z) < 4.5) {
         st.open = Date.now();
         st.loot = 0;
@@ -108085,7 +108175,7 @@ function bankSpot() {
   for (const p of world.pois) {
     if (p.kind !== "bank" || !p.L || Math.abs(p.x - foot.x) > 30 || Math.abs(p.z - foot.z) > 30) continue;
     const [lx, lz] = bankL(p, foot.x, foot.z), L = p.L, st = bankOf(p.key);
-    for (let k = 0; k < L.tellers.length; k++) {
+    if (!bankShut(p)) for (let k = 0; k < L.tellers.length; k++) {
       const [tx2, tz] = L.tellers[k].till;
       if (Math.hypot(lx - tx2, lz - tz) < 1.35) return { p, kind: "till", k };
     }
@@ -108214,12 +108304,151 @@ function bankStep(dt) {
     if (p.gate) p.gate.noCollide = u.k > 0.6;
   }
 }
+/* ---------- bank hours: open 8 to 8, then the tellers go home and the front doors slide shut. The vault's never out of reach though: pick the
+   lock, blow the doors or put a car through them. The casino never closes, and neither does anywhere else ---------- */
+var BANK_OPEN = 8;
+var BANK_CLOSE = 20;
+var bankUnl = /* @__PURE__ */ new Set();
+var bankDoors = /* @__PURE__ */ new Map();
+var bankDoorRes = null;
+function bankHours() {
+  const h = daynight && daynight.hour != null ? daynight.hour : 12;
+  return h >= BANK_OPEN && h < BANK_CLOSE;
+}
+var bankShut = (p) => p.kind === "bank" && !!p.L && !p.casino && !bankHours();
+var bankLocked = (p) => bankShut(p) && !bankUnl.has(p.key);
+function bankDoorNear() {
+  if (!foot || foot.room || foot.anim || bankHours()) return null;
+  for (const p of world.pois) {
+    if (p.kind !== "bank" || Math.abs(p.x - foot.x) > 40 || Math.abs(p.z - foot.z) > 40 || !bankLocked(p)) continue;
+    const [lx, lz] = bankL(p, foot.x, foot.z);
+    if (Math.abs(lx) < 1.9 && lz > p.L.F - 0.3 && lz < p.L.F + 2 && Math.abs(foot.y - p.y) < 2.5) return p;
+  }
+  return null;
+}
+var lockDoorNear = () => s32DoorNear() || bankDoorNear();
+function bankUnlock(p, tell = true) {
+  bankUnl.add(p.key);
+  if (tell && net.active) for (const id of net.players.keys()) if (id !== net.myId) try {
+    net.sendTo(id, { k: "bkd", j: p.key });
+  } catch {
+  }
+}
+function bankDoorMake(p) {
+  if (!bankDoorRes) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const x = c.getContext("2d"), F3 = (q, a, b, w2, h) => {
+      x.fillStyle = q;
+      x.fillRect(a, b, w2, h);
+    }, g = x.createLinearGradient(0, 0, 256, 256);
+    for (const [k, q] of [[0, "#33485a"], [0.35, "#16222d"], [0.5, "#3d566a"], [0.56, "#1a2833"], [1, "#0f1920"]]) g.addColorStop(k, q);
+    F3(g, 0, 0, 256, 256);
+    for (const s of [0, 128]) {
+      F3("#b7bec5", s, 0, 128, 9), F3("#b7bec5", s, 240, 128, 16), F3("#b7bec5", s, 0, 10, 256), F3("#b7bec5", s + 118, 0, 10, 256), F3("#8c949b", s + 10, 9, 108, 2);
+      F3("#9aa2a9", s, 232, 128, 8);
+    }
+    F3("#14171a", 126, 0, 4, 256);
+    F3("#e4e8eb", 102, 128, 7, 62), F3("#e4e8eb", 147, 128, 7, 62);
+    F3("#f7f6f2", 22, 66, 84, 50), F3("#b3202c", 22, 66, 84, 24);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fff";
+    x.font = "800 18px Overpass, Arial, sans-serif";
+    x.fillText("CLOSED", 64, 79);
+    x.fillStyle = "#1d1f22";
+    x.font = "700 12px Overpass, Arial, sans-serif";
+    x.fillText("OPEN 8AM–8PM", 64, 104, 80);
+    const t2 = new THREE76.CanvasTexture(c);
+    t2.colorSpace = THREE76.SRGBColorSpace;
+    t2.anisotropy = 4;
+    const leaf = (a) => {
+      /* the picture's on both sides, the right way round from the street */
+      const q = new THREE76.BoxGeometry(1.42, 3.1, 0.08), u = q.attributes.uv;
+      for (let i = 0; i < u.count; i++) u.setX(i, i >= 16 && i < 20 ? a + u.getX(i) * 0.5 : i >= 20 ? a + 0.5 - u.getX(i) * 0.5 : a + 0.01);
+      return q;
+    };
+    bankDoorRes = { m: new THREE76.MeshLambertMaterial({ map: t2, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.16 }), L: [leaf(0), leaf(0.5)] };
+  }
+  const g = new THREE76.Group(), L = p.L, R5 = bankDoorRes;
+  R5.L.forEach((q, i) => {
+    const m = new THREE76.Mesh(q, R5.m);
+    m.position.y = 1.56;
+    m.receiveShadow = true;
+    g.add(m);
+  });
+  g.position.set(p.x + (L.F - 0.25) * Math.sin(p.yaw), p.y, p.z + (L.F - 0.25) * Math.cos(p.yaw));
+  g.rotation.y = p.yaw;
+  scene.add(g);
+  const toW = (a, b) => [p.x + a * Math.cos(p.yaw) + b * Math.sin(p.yaw), p.z - a * Math.sin(p.yaw) + b * Math.cos(p.yaw)], id = "bkd:" + p.key;
+  world.addExtra({ id, top: p.y + 3.1, noCollide: true, poly: [[-L.dw / 2, L.F - 0.4], [L.dw / 2, L.F - 0.4], [L.dw / 2, L.F - 0.1], [-L.dw / 2, L.F - 0.1]].map((q) => toW(...q)) });
+  const D = { p, g, k: bankLocked(p) ? 1 : 0, id, box: world.extraById.get(id) };
+  bankDoors.set(p.key, D);
+  return D;
+}
+function bankDoorDrop(D) {
+  scene.remove(D.g);
+  world.removeExtra(D.id);
+  bankDoors.delete(D.p.key);
+}
+function bankDoorStep(dt) {
+  if (bankHours() && bankUnl.size) bankUnl.clear();
+  for (const D of [...bankDoors.values()]) if (!world.pois.includes(D.p)) bankDoorDrop(D);
+  if (mode !== "world") return;
+  const me = foot || player;
+  for (const p of world.pois) {
+    if (p.kind !== "bank" || !p.L || p.casino) continue;
+    const far = Math.hypot(p.x - me.x, p.z - me.z) > 170, lock2 = bankLocked(p);
+    let D = bankDoors.get(p.key);
+    if (D && (far || !lock2 && D.k <= 0)) {
+      bankDoorDrop(D);
+      continue;
+    }
+    if (far || !D && !lock2) continue;
+    if (!D) D = bankDoorMake(p);
+    const [lx, lz] = bankL(p, me.x, me.z), F3 = p.L.F, inn = Math.abs(lx) < p.L.W / 2 && lz < F3 - 0.25 && lz > -F3 && Math.abs((me.y || 0) - p.y) < 4, inWay = Math.abs(lx) < 1.9 && Math.abs(lz - F3 + 0.25) < (foot ? 0.65 : 2.6) && D.k < 0.5;
+    /* from the inside they always let you out */
+    const want = lock2 && !(inn && lz > F3 - 3.4) && !inWay ? 1 : 0, was = D.k;
+    D.k += Math.sign(want - D.k) * Math.min(Math.abs(want - D.k), dt / 0.8);
+    if (was === 0 && D.k > 0 || was === 1 && D.k < 1) try {
+      Math.abs(lx) + Math.abs(lz - F3) < 14 && Audio2.thud && Audio2.thud(0.12);
+    } catch {
+    }
+    D.g.children.forEach((m, i) => m.position.x = (i ? 1 : -1) * (0.7 + (1 - D.k) * 1.42));
+    D.box.noCollide = D.k < 0.5 || inn;
+    if (!lock2) continue;
+    if (foot) {
+      const by = !inn && Math.abs(lx) < 2.6 && lz < F3 + 3;
+      if (by && !D.said) {
+        D.said = 1;
+        hudMsg(`🔒 ${(BANKS[p.bb] || BANKS[0]).name.toUpperCase()} IS CLOSED · OPENS AT ${BANK_OPEN} AM · ${vr.presenting || matchMedia("(pointer:coarse)").matches ? "🔓" : "B"} TO PICK THE LOCK`, 3e3);
+      } else if (!by) D.said = 0;
+    } else if (D.k > 0.5 && !player.fly) {
+      /* straight through the front in a car */
+      const v = -((player.vx || 0) * Math.sin(p.yaw) + (player.vz || 0) * Math.cos(p.yaw)), L9 = 2.6 + v * 0.12;
+      if (v > 8 && Math.abs(lx) < 2.1 && lz > F3 - 1 && lz < F3 + L9) bankSmash(D, "💥 STRAIGHT THROUGH THE DOORS · THE ALARM'S GOING");
+    }
+  }
+}
+function bankSmash(D, msg) {
+  bankUnlock(D.p);
+  D.k = 0.001;
+  D.box.noCollide = true;
+  heat("rob", 3);
+  camShake = Math.max(camShake, 0.4);
+  try {
+    Audio2.thud(1.3);
+    Audio2.pop && Audio2.pop(0.8);
+  } catch {
+  }
+  hudMsg(msg, 2600);
+}
 function clerkStep(dt) {
   const ref = foot || player;
   for (const p of world.pois) {
     const SH8 = p.kind === "blicks" || p.kind === "kclennys" || p.kind === "bank" || p.kind === "den" ? p.desk : p.shop;
     if (p.kind !== "fuel" && p.kind !== "wic" && p.kind !== "pizza" && p.kind !== "lfc" && p.kind !== "bq" && p.kind !== "subclose" && p.kind !== "sundollar" && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "blicks" && p.kind !== "kclennys" && p.kind !== "bank" && p.kind !== "den" || !SH8 || !SH8.clerk) continue;
-    if (p.kind === "store32" && !s32IsOpen()) {
+    if (p.kind === "store32" && !s32IsOpen() || bankShut(p)) {
       for (let si = 0; si < 5; si++) {
         const ck = clerks.get(p.key + "#" + si);
         if (ck) {
@@ -108841,7 +109070,7 @@ function footBody(dt) {
     foot.bank = (foot.bank || 0) + (tn - (foot.bank || 0)) * Math.min(1, dt * 7);
   }
   const crOk = !foot.anim && !(foot.jy > 0.05) && !foot.swim && !W2.sitP && !W2.swingP ? foot.crouch || 0 : 0;
-  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, footAiming() || fpGun ? footWeapon().id : false, 0, crOk, null, fpv ? 0 : foot.bank);
+  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
   if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
     const c = Math.cos(aimPitch), sn = Math.sin(aimPitch);
@@ -108877,7 +109106,7 @@ function footBody(dt) {
     holdGun(d, null, _wa2[0]);
     atmPose(d);
   }
-  if (foot.dump) dumpPose(d);
+  if (foot.dump) holdGun(d, null, _wa2[0]);
   if (foot.van) vanPose(d);
   if (W2.board) boardPose(d);
   if (foot.mbx) {
@@ -108932,6 +109161,7 @@ function footBody(dt) {
     foot.armsNet[1].copy(_swA[1]);
     if (food.held) holdFood(d, food.held, _swA[0]);
   }
+  if (foot.dump) dumpBody(d);
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
   if (W2.showerP) showerPose(d);
@@ -109554,7 +109784,7 @@ function grocAction() {
   if (groc.hand.length && bagCount(groc.hand) && homeForPutAway()) return "putaway";
   if (t2 && (groc.hand.length || groc.trunk.length)) return groc.hand.length ? "load" : "unload";
   if (clothShopHere()) return "cloth";
-  if (s32DoorNear() && !pick5) return "pick";
+  if (!pick5 && lockDoorNear()) return "pick";
   if (officeNear() && !W2.heist.del && W2.heist.wipe == null) return "wipe";
   if (storeLook()) return "store";
   return "";
@@ -109611,7 +109841,7 @@ function grocAct() {
     if (p) return clothShopOpen(p);
   }
   if (a === "pick") {
-    const p = s32DoorNear();
+    const p = lockDoorNear();
     if (p) return lockpickStart(p);
   }
   if (a === "wipe") return footageWipe();
@@ -115862,6 +116092,11 @@ net.onEvent = (type, data) => {
       showerRemoteMsg(data.from, data.m.j);
     } catch {
     }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "bkd") {
+    /* a friend's got a bank's doors open */
+    if (typeof data.m.j === "string" && !bankHours() && bankUnl.size < 200) bankUnl.add(data.m.j.slice(0, 80));
     return;
   }
   if (type === "ride" && data && data.m && data.m.k === "fly") {
@@ -126537,6 +126772,7 @@ function frame(now) {
       roomStep(dt);
       try {
         lockpickStep(dt);
+        bankDoorStep(dt);
         s32HeistStep(dt);
       } catch (e) {
         if (!W2.heistErr) {
