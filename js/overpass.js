@@ -31971,12 +31971,12 @@ function mallBox(L) {
   return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 2, w: b.x1 - b.x0, d: b.z1 - b.z0 };
 }
 /* big malls the map doesn't say enough about: how many floors they really have, and whether there are films upstairs */
-var MALL_KNOWN = [[/mall of america/i, 4, 1], [/king of prussia/i, 2, 1], [/crossgates/i, 2, 1], [/destiny usa|carousel center/i, 3, 1], [/walden galleria/i, 2, 1], [/roosevelt field/i, 2, 1], [/palisades center/i, 4, 1], [/champlain cent/i, 1, 1], [/university mall.*|umall/i, 1, 0], [/natick mall/i, 2, 0], [/burlington mall/i, 2, 0], [/south shore plaza/i, 2, 0], [/providence place/i, 4, 1], [/copley place/i, 2, 0], [/the galleria$|houston galleria/i, 3, 0], [/water tower place/i, 6, 0], [/woodfield/i, 2, 0], [/ala moana/i, 4, 0], [/aventura mall/i, 3, 1], [/dolphin mall/i, 1, 1], [/sawgrass mills/i, 1, 1], [/twelve oaks/i, 2, 0], [/somerset collection/i, 3, 0], [/great lakes crossing/i, 1, 1], [/fairlane/i, 3, 1], [/briarwood/i, 1, 1], [/lakeside mall/i, 2, 0], [/oakland mall/i, 2, 0], [/american dream/i, 3, 1], [/westfield (garden state|valley fair|century city|topanga)/i, 2, 1], [/garden state plaza/i, 2, 1], [/galleria at tyler|glendale galleria/i, 2, 0], [/del amo/i, 2, 1], [/eaton cent/i, 4, 1], [/west edmonton/i, 2, 1], [/yorkdale/i, 2, 1], [/galeria krakowska/i, 3, 0], [/bonarka/i, 2, 1], [/galeria kazimierz/i, 2, 1], [/z[łl]ote tarasy/i, 4, 1], [/arkadia|westfield arkadia/i, 3, 1], [/galeria mokot[oó]w|westfield mokot[oó]w/i, 3, 1], [/manufaktura/i, 2, 1], [/silesia city/i, 2, 1], [/stary browar/i, 3, 1], [/galeria ba[łl]tycka/i, 3, 0], [/forum gda[nń]sk/i, 3, 1], [/wroclavia/i, 3, 1], [/pasa[zż] grunwaldzki/i, 3, 1], [/posnania/i, 2, 1], [/blue city/i, 5, 1], [/galeria katowicka/i, 3, 1], [/westfield london|westfield stratford/i, 3, 1], [/trafford centre/i, 2, 1], [/bluewater/i, 2, 1]];
+var MALL_KNOWN = [[/mall of america/i, 4, 1], [/king of prussia/i, 2, 1], [/crossgates/i, 2, 1], [/destiny usa|carousel center/i, 3, 1], [/walden galleria/i, 2, 1], [/roosevelt field/i, 2, 1], [/palisades center/i, 4, 1], [/champlain cent/i, 1, 1], [/university mall.*|umall/i, 1, 0], [/natick mall/i, 2, 0], [/burlington mall/i, 2, 0], [/south shore plaza/i, 2, 0], [/providence place/i, 4, 1], [/copley place/i, 2, 0], [/the galleria$|houston galleria/i, 3, 0], [/water tower place/i, 6, 0], [/woodfield/i, 2, 0], [/ala moana/i, 4, 0], [/aventura mall/i, 3, 1], [/dolphin mall/i, 1, 1], [/sawgrass mills/i, 1, 1], [/twelve oaks/i, 2, 0], [/somerset collection/i, 3, 0], [/great lakes crossing/i, 1, 1], [/fairlane/i, 3, 1], [/briarwood/i, 1, 1], [/lakeside mall/i, 2, 0], [/oakland mall/i, 2, 0], [/american dream/i, 3, 1], [/westfield (garden state|valley fair|century city|topanga)/i, 2, 1], [/garden state plaza/i, 2, 1], [/galleria at tyler|glendale galleria/i, 2, 0], [/del amo/i, 2, 1], [/eaton cent/i, 4, 1], [/west edmonton/i, 2, 1], [/yorkdale/i, 2, 1], [/galeria krakowska/i, 3, 0], [/bonarka/i, 2, 1, "CINEMA SILLY"], [/galeria kazimierz/i, 2, 1, "CINEMA SILLY"], [/z[łl]ote tarasy/i, 4, 1, "MULTIPINO"], [/arkadia|westfield arkadia/i, 3, 1, "CINEMA SILLY"], [/galeria mokot[oó]w|westfield mokot[oó]w/i, 3, 1, "CINEMA SILLY"], [/manufaktura/i, 2, 1, "CINEMA SILLY"], [/silesia city/i, 2, 1, "CINEMA SILLY"], [/stary browar/i, 3, 1, "MULTIPINO"], [/galeria ba[łl]tycka/i, 3, 0], [/forum gda[nń]sk/i, 3, 1, "HELLIOS"], [/wroclavia/i, 3, 1, "CINEMA SILLY"], [/pasa[zż] grunwaldzki/i, 3, 1, "MULTIPINO"], [/posnania/i, 2, 1, "HELLIOS"], [/blue city/i, 5, 1, "HELLIOS"], [/galeria katowicka/i, 3, 1, "MULTIPINO"], [/westfield london|westfield stratford/i, 3, 1], [/trafford centre/i, 2, 1], [/bluewater/i, 2, 1]];
 var mallKnown = (n) => MALL_KNOWN.find((q) => q[0].test(String(n || "")));
 /* ---- malls laid out from the map: every mapped shop in its real order along the building, on its real side and floor, big shops
    with big fronts, the real food counters. plan = { real, f: [{ t: floor name, l: [[name, menu, width, fittings]], r: [...], c: [[name, menu]] | null }] } ---- */
 function mallPlan(name, area, stores = [], door = null, lvls = 0) {
-  const base = Math.max(8, Math.min(16, Math.round((area || 12e3) / 1500))), PER = 56, KN = mallKnown(name), S2 = stores.map((s) => ({ ...s, x: s.x ?? 0, z: s.z ?? 0 }));
+  const base = Math.max(8, Math.min(16, Math.round((area || 12e3) / 1500))), PER = 56, KN = mallKnown(name), S2 = stores.map((s) => ({ ...s, lv0: s.lv, x: s.x ?? 0, z: s.z ?? 0 }));
   /* the way the mall runs, starting from the end nearest the doors */
   let ax = 0, az = 1;
   if (S2.length > 2) {
@@ -32011,9 +32011,20 @@ function mallPlan(name, area, stores = [], door = null, lvls = 0) {
       S2.forEach((s, i) => s.lv = s.ff ? want - 1 : Math.floor(i / 2) % want);
       if (S2.length < want * 4) for (let l = 0; l < want; l++) if (!S2.some((s) => s.lv === l)) S2.push({ name: MALL_BRANDS[(l * 7 + 3) % MALL_BRANDS.length][0], cat: MALL_BRANDS[(l * 7 + 3) % MALL_BRANDS.length][1], kind: "gen", lv: l, t: 0, s: 0, x: 0, z: 0, own: 1 });
     }
+    /* floors nobody's mapped a shop on are still there, or the third floor would turn up where the second should be */
+    const tg = S2.filter((s) => s.lv != null && s.lv >= 0).map((s) => s.lv);
+    if (seen && tg.length) {
+      const lo = Math.min(...tg), hi = Math.min(lo + 4, Math.max(...tg, lo + (KN ? KN[1] - 1 : 0)));
+      for (let l = lo; l <= hi; l++) if (!tg.includes(l)) {
+        const b = MALL_BRANDS[(l * 7 + 3) % MALL_BRANDS.length];
+        S2.push({ name: b[0], cat: b[1], kind: "gen", lv: l, t: 0, s: 0, x: 0, z: 0, own: 1 });
+      }
+    }
+    /* a cinema whose floor isn't written down goes at the top, where they nearly always are */
+    for (const s of S2) if (s.kind === "cinema" && (s.lv0 ?? null) == null) s.lv = Math.max(0, ...S2.filter((q) => q !== s).map((q) => q.lv ?? 0));
     if (KN && KN[2] && !S2.some((s) => s.kind === "cinema")) {
       const top = Math.max(0, ...S2.map((s) => s.lv ?? 0));
-      S2.push({ name: "LEGAL CINEMAS", cat: "mcinema", kind: "cinema", big: true, lv: top, t: 1e6, s: 1, x: 0, z: 0, own: 1 });
+      S2.push({ name: KN[3] || "LEGAL CINEMAS", cat: "mcinema", kind: "cinema", big: true, lv: top, t: 1e6, s: 1, x: 0, z: 0, own: 1 });
     }
   }
   const lv = [...new Set(S2.filter((s) => s.lv != null).map((s) => s.lv))].sort((a, b) => a - b), main2 = lv.find((l) => l >= 0) ?? lv[lv.length - 1] ?? 0;
@@ -64849,7 +64860,7 @@ var World = class {
           const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA", milla: "MILLA", mesco: "MESCO" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
           if (br && out.some((q2) => q2.brand === br)) continue;
           const [x, z] = this.proj(la, lo), c = k === "store32" && poiChain(t2) !== "iseea" ? "ms32" : cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
-          out.push({ name: br || parody(n, t2).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
+          out.push({ name: br || (c === "mcinema" && cineName(n) !== n ? cineName(n) : parody(n, t2)).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
     }
     return out;
   }
@@ -89054,7 +89065,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24r";
+var GAME_VER = "2026.12.24s";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
