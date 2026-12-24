@@ -63234,121 +63234,39 @@ var World = class {
       v0 = Math.min(v0, v);
       v1 = Math.max(v1, v);
     }
-    let L = u1 - u0, Wd = v1 - v0;
-    if (L < 24 || Wd < 18 || L > 170 || Wd > 130 || Math.abs(polyArea2(poly)) / (L * Wd) < 0.68) return false;
-    L -= 1;
-    Wd -= 1;
-    const um = (u0 + u1) / 2, vm = (v0 + v1) / 2, cx = um * ux + vm * vx, cz = um * uz + vm * vz;
-    const n = Math.max(2, Math.min(6, parseInt(tg["parking:levels"] || tg["building:levels"] || 3) || 3)), FH3 = 3.1;
-    const W22 = (lx, lz) => [cx + lx * ux + lz * vx, cz + lx * uz + lz * vz];
+    const L = u1 - u0 - 1, Wd = v1 - v0 - 1;
+    if (L < 23 || Wd < 17 || L > 169 || Wd > 129 || Math.abs(polyArea2(poly)) / ((L + 1) * (Wd + 1)) < 0.68) return false;
+    const um = (u0 + u1) / 2, vm = (v0 + v1) / 2, cx = um * ux + vm * vx, cz = um * uz + vm * vz, n = Math.max(2, Math.min(6, parseInt(tg["parking:levels"] || tg["building:levels"] || 3) || 3));
+    const W22 = (lx, lz) => [cx + lx * ux + lz * vx, cz + lx * uz + lz * vz], corners = [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]].map(([a, b]) => W22(a, b));
     let base = 1e9;
-    for (const [a, b] of [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]]) {
-      const [x, z] = W22(a, b);
-      base = Math.min(base, this.elev.at(x, z));
-    }
+    for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
     base += 0.02;
-    const pos = [], col3 = [], C2 = new THREE33.Color(), th = Math.atan2(-uz, ux);
-    const box9 = (w2, hgt, d, lx, ly, lz, hex2, slope = 0) => {
-      const g = new THREE33.BoxGeometry(w2, hgt, d).toNonIndexed(), a = g.attributes.position;
-      if (slope) for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) + slope * (a.getX(i) + w2 / 2) / w2);
-      C2.set(hex2);
-      for (let i = 0; i < a.count; i++) {
-        pos.push(a.getX(i) + lx, a.getY(i) + ly, a.getZ(i) + lz);
-        const shade6 = 0.82 + 0.18 * ((i / 6 | 0) === 2 ? 1 : 0.7);
-        col3.push(C2.r * shade6, C2.g * shade6, C2.b * shade6);
-      }
-      g.dispose();
-    };
-    const glow = [], gbox = (w2, hgt, d, lx, ly, lz, hex2) => {
-      const g = new THREE33.BoxGeometry(w2, hgt, d).toNonIndexed(), a = g.attributes.position;
-      C2.set(hex2);
-      for (let i = 0; i < a.count; i++) glow.push([a.getX(i) + lx, a.getY(i) + ly, a.getZ(i) + lz, C2.r, C2.g, C2.b]);
-      g.dispose();
-    };
-    const conc = "#a19c94", R5 = Math.min(30, L * 0.42), rw = 6.5, rx0 = -L / 2 + 1.5, rz = Wd / 2 - rw / 2 - 0.6;
     const [gla, glo] = this.unproj(cx, cz), gkey = gla.toFixed(4) + "," + glo.toFixed(4);
-    let hs = 2166136261;
-    for (let i = 0; i < gkey.length; i++) hs = Math.imul(hs ^ gkey.charCodeAt(i), 16777619);
-    const decks = [], cells = [], slots = [], rng8 = /* @__PURE__ */ ((k) => () => (k = k * 16807 % 2147483647) / 2147483647)((hs >>> 0) % 2147483646 + 1);
-    for (let i = 0; i < 7; i++) rng8();
-    const fill = 0.35 + rng8() * 0.5;
-    box9(L, 0.08, Wd, 0, 0.04, 0, "#4d4d52");
-    {
-      const dig = Math.max(0.5, base - this.groundUnder([W22(-L / 2, -Wd / 2), W22(L / 2, -Wd / 2), W22(L / 2, Wd / 2), W22(-L / 2, Wd / 2)]).vis + 1.5);
-      box9(L, dig, Wd, 0, -dig / 2, 0, "#8f8b84");
-    }
-    for (let k = 0; k < n; k++) {
-      const y = k * FH3;
-      if (k > 0) {
-        const xr1 = rx0 + R5, a = [[-L / 2 + (xr1 + L / 2) / 2 + 0, 0, 0]];
-        box9(L, 0.35, Wd - rw - 0.6, 0, y - 0.175, -(rw + 0.6) / 2, conc);
-        box9(L / 2 - xr1, 0.35, rw + 0.6, (xr1 + L / 2) / 2, y - 0.175, rz, conc);
-        box9(rx0 + L / 2, 0.35, rw + 0.6, (-L / 2 + rx0) / 2, y - 0.175, rz, conc);
-        decks.push({ lx: 0, lz: -(rw + 0.6) / 2, hw: L / 2, hd: (Wd - rw - 0.6) / 2, y }, { lx: (xr1 + L / 2) / 2, lz: rz, hw: (L / 2 - xr1) / 2, hd: (rw + 0.6) / 2, y }, { lx: (-L / 2 + rx0) / 2, lz: rz, hw: (rx0 + L / 2) / 2, hd: (rw + 0.6) / 2, y });
-        for (const [w2, d, lx, lz] of [[L, 0.25, 0, -Wd / 2], [L, 0.25, 0, Wd / 2], [0.25, Wd, -L / 2, 0], [0.25, Wd, L / 2, 0]]) {
-          box9(w2, 1.05, d, lx, y + 0.52, lz, "#b9b4ab");
-          box9(w2, 0.12, d + 0.04, lx, y + 1.08, lz, "#e8c33a");
-          const c4 = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a2, b]) => W22(lx + a2, lz + b));
-          cells.push({ poly: c4, ...bbOf(c4), top: base + y + 1.1, bot: base + y - 0.3 });
-        }
-      }
-      if (k < n - 1) for (let x = -L / 2 + 4; x < L / 2 - 2; x += 9) for (const z of [-Wd / 4, Wd / 4 - 2]) gbox(1.6, 0.05, 0.25, x, y + FH3 - 0.38, z, "#fff6de");
-      const bz = [-Wd / 2 + 2.6, Wd / 2 - rw - 0.6 - 2.6 - (k === 0 ? 0 : 0)];
-      for (const zc of bz) for (let x = -L / 2 + 2; x < L / 2 - 2.6; x += 2.6) {
-        if (zc > 0 && x < rx0 + R5 + 1 && x > rx0 - 1) continue;
-        box9(0.1, 0.012, 5, x, y + 0.012 + (k ? 0 : 0.08), zc, "#f2f2ee");
-        if (rng8() < fill) {
-          /* a real parked car (spawned when you're close), nose out to the aisle, unlocked enough to steal */
-          const cc = GAR_COLS[rng8() * GAR_COLS.length | 0], md = GAR_MODELS[rng8() * GAR_MODELS.length | 0], yy = y + (k ? 0 : 0.08);
-          const sd = rng8() < 0.85 ? zc < 0 ? 1 : -1 : zc < 0 ? -1 : 1, [wx, wz] = W22(x + 1.3, zc + sd * 0.15);
-          slots.push({ x: wx, z: wz, y: base + yy, yaw: Math.atan2(vx * sd, vz * sd), col: cc, model: md });
-        }
-      }
-      if (k < n - 1) {
-        box9(R5, 0.3, rw, rx0 + R5 / 2, y - 0.15, rz, "#8e8a83", FH3);
-        for (const sd of [-1, 1]) box9(R5, 0.9, 0.2, rx0 + R5 / 2, y + 0.45, rz + sd * (rw / 2 + 0.1), "#b9b4ab", FH3);
-        decks.push({ lx: rx0 + R5 / 2, lz: rz, hw: R5 / 2, hd: rw / 2, y, slope: FH3 });
-      }
-    }
-    const topY = (n - 1) * FH3;
-    for (let x = -L / 2 + 0.4; x <= L / 2 - 0.3; x += Math.max(7.5, (L - 0.8) / Math.ceil((L - 0.8) / 8.5))) for (const z of [-Wd / 2 + 0.4, Wd / 2 - 0.4, -(rw + 0.6) / 2 - 0.3]) {
-      if (z > Wd / 2 - 1 && x > rx0 - 0.5 && x < rx0 + R5 + 0.5) continue;
-      box9(0.6, topY + 0.2, 0.6, x, (topY + 0.2) / 2, z, "#bdb8af");
-      const c4 = [[-0.3, -0.3], [0.3, -0.3], [0.3, 0.3], [-0.3, 0.3]].map(([a, b]) => W22(x + a, z + b));
-      cells.push({ poly: c4, ...bbOf(c4), top: base + topY + 1 });
-    }
-    box9(0.2, 5.5, 0.2, -L / 2 - 1.2, 2.75, -Wd / 2 - 1.2, "#4a5058");
-    gbox(1.8, 1.8, 0.12, -L / 2 - 1.2, 5.4, -Wd / 2 - 1.2, "#1f5fd1");
-    gbox(0.25, 1.2, 0.14, -L / 2 - 1.55, 5.4, -Wd / 2 - 1.2, "#ffffff");
-    gbox(0.75, 0.25, 0.14, -L / 2 - 1.2, 5.85, -Wd / 2 - 1.2, "#ffffff");
-    gbox(0.75, 0.25, 0.14, -L / 2 - 1.2, 5.25, -Wd / 2 - 1.2, "#ffffff");
-    gbox(0.25, 0.85, 0.14, -L / 2 - 0.88, 5.55, -Wd / 2 - 1.2, "#ffffff");
-    const geo4 = new THREE33.BufferGeometry();
-    geo4.setAttribute("position", new THREE33.Float32BufferAttribute(pos, 3));
-    geo4.setAttribute("color", new THREE33.Float32BufferAttribute(col3, 3));
-    geo4.computeVertexNormals();
-    const mesh = new THREE33.Mesh(geo4, this._garMat || (this._garMat = new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 })));
+    const P = pgPlan(L, Wd, n, gkey), dig = Math.max(0.5, base - this.groundUnder(corners).vis + 1.5), B2 = pgBuild(P, dig), M2 = pgMats();
+    const grp = new THREE33.Group(), mesh = new THREE33.Mesh(B2.body, M2.body), dec = new THREE33.Mesh(B2.decal, M2.decal);
     mesh.castShadow = mesh.receiveShadow = true;
-    const gg = new THREE33.BufferGeometry();
-    gg.setAttribute("position", new THREE33.Float32BufferAttribute(glow.flatMap((q) => q.slice(0, 3)), 3));
-    gg.setAttribute("color", new THREE33.Float32BufferAttribute(glow.flatMap((q) => q.slice(3)), 3));
-    const gm = new THREE33.Mesh(gg, this._garGlow || (this._garGlow = new THREE33.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
-    const grp = new THREE33.Group();
-    grp.add(mesh, gm);
+    dec.receiveShadow = true;
+    dec.renderOrder = 1;
+    grp.add(mesh, dec);
     grp.position.set(cx, base, cz);
-    grp.rotation.y = th;
+    grp.rotation.y = Math.atan2(-uz, ux);
     this.group.add(grp);
     t2.meshes.push(grp);
-    const c = Math.cos(th), sn = Math.sin(th);
-    for (const D of decks) {
+    for (const D of P.decks) {
       const [x, z] = W22(D.lx, D.lz);
-      this.decks.push({ x, z, c, s: sn, hw: D.hw, hd: D.hd, h: D.slope || 0, base: base + D.y, ...D.slope ? { slopeX: true } : {}, multi: true, r: Math.max(D.hw, D.hd) + 1, tile: t2.key });
+      this.decks.push({ x, z, c: ux, s: -uz, hw: D.hw, hd: D.hd, h: D.slope || 0, base: base + D.y, ...D.slope ? { slopeX: true } : {}, multi: true, r: Math.hypot(D.hw, D.hd) + 0.5, tile: t2.key });
     }
-    for (const q of cells) this.addCell(this.bldCells, q.x0, q.z0, q.x1, q.z1, { ...q, tile: t2.key }, t2);
-    const fp = [[-L / 2, -Wd / 2], [L / 2, -Wd / 2], [L / 2, Wd / 2], [-L / 2, Wd / 2]].map(([a, b]) => W22(a, b));
-    this.lots.push({ poly: fp, ...bbOf(fp), tile: t2.key, garage: true });
+    for (const [x0, z0, x1, z1, y0, y1] of P.solid) {
+      const c4 = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([a, b]) => W22(a, b)), bb = bbOf(c4);
+      this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: c4, ...bb, top: base + y1, ...y0 > 0.5 ? { bot: base + y0 } : {}, tile: t2.key }, t2);
+    }
+    this.lots.push({ poly: corners, ...bbOf(corners), tile: t2.key, garage: true });
+    const slots = P.slots.map((q) => {
+      const [x, z] = W22(q.x, q.z);
+      return { x, z, y: base + q.y, k: q.k, yaw: Math.atan2(vx * q.d, vz * q.d), col: q.col, model: q.model };
+    });
     this.garages = (this.garages || []).filter((q) => q.key !== gkey);
-    this.garages.push({ x: cx, z: cz, tile: t2.key, n, name: tg.name || "", key: gkey, slots });
+    this.garages.push({ x: cx, z: cz, y: base, tile: t2.key, n, name: tg.name || "", key: gkey, slots, ux, uz, hl: L / 2, hw: Wd / 2, fh: P.FH, mesh, dec });
     return true;
   }
   // ---------- bus stops: a pole with a BUS flag (and a shelter where there is one), on the pavement by the road ----------
@@ -66595,6 +66513,597 @@ function obbOverlap(ax, az, ay, ahw, ahd, bx, bz, by, bhw, bhd) {
     if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
   }
   return true;
+}
+/* ---------- parking garages: the plan ----------
+   The ramp climbs along one long side with room to swing round at both ends of it. The rest is rows of bays with a lane between
+   each pair, a lane across at both ends, pillars only ever between bays, and a stair tower in one corner. Everyone gets the same
+   one: it all comes from where it stands */
+function pgPlan(L, Wd, n, key2) {
+  let hs = 2166136261;
+  for (let i = 0; i < key2.length; i++) hs = Math.imul(hs ^ key2.charCodeAt(i), 16777619);
+  let sd = (hs >>> 0) % 2147483646 + 1;
+  const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 7; i++) rnd();
+  const FH3 = 3.1, X = L / 2, Z2 = Wd / 2, rw = 6.5, strip = rw + 0.6, rx0 = -X + Math.min(7.5, L * 0.26), R5 = Math.min(30, L * 0.44), rx1 = rx0 + R5, rz = Z2 - rw / 2 - 0.35, zi = Z2 - strip;
+  const P = { L, W: Wd, n, FH: FH3, rx0, rx1, rw, rz, zi, rnd, decks: [], solid: [], slots: [], bays: [], rows: [], lanes: [], pillars: [], accent: ["#1f6fb2", "#d9502e", "#2a9d6b", "#e0a21a", "#7a4fb0", "#1b9aa6"][rnd() * 6 | 0] };
+  /* rows across the rest: a single one against the far wall, back-to-back pairs, a single one against the ramp */
+  const D = 5, room = zi - 0.35 - (-Z2 + 0.35), pairs = Math.max(0, Math.floor((room - 16) / 16.2)), both = room >= 16;
+  const lane = (room - (both ? 2 : 1) * D - pairs * 2 * D) / (pairs + 1);
+  let z = -Z2 + 0.35;
+  P.rows.push({ z: z + D / 2, d: 1, wall: 1 });
+  z += D;
+  for (let i = 0; i <= pairs; i++) {
+    P.lanes.push(z + lane / 2);
+    z += lane;
+    if (i < pairs) {
+      P.rows.push({ z: z + D / 2, d: -1 }, { z: z + D * 1.5, d: 1 });
+      P.pillars.push(z + D);
+      z += 2 * D;
+    } else if (both) P.rows.push({ z: z + D / 2, d: -1, ramp: 1 });
+  }
+  /* the stair tower */
+  P.tower = [X - 5.2, -Z2, X, -Z2 + 5.3];
+  const all = [];
+  for (let k = 0; k < n; k++) for (const [ri, r] of P.rows.entries()) {
+    const end = r.wall ? 0.6 : 6.6, b = Math.floor((L - 2 * end) / 2.6), x0 = -b * 1.3;
+    for (let i = 0; i < b; i++) {
+      const x = x0 + (i + 0.5) * 2.6;
+      if (r.wall && x + 1.3 > P.tower[0] - 0.4) continue;
+      /* beside the ramp's fine; where you drive on and off it isn't */
+      if (r.ramp && (x - 1.3 < rx0 + 0.4 || x + 1.3 > rx1 - 0.2 && x - 1.3 < rx1 + 7)) continue;
+      const q = { x, z: r.z, k, d: r.d, y: k * FH3 + (k ? 0 : 0.08), ri, first: !P.bays.some((o) => o.k === k && o.ri === ri && Math.abs(o.x - x + 2.6) < 0.1), special: k === 0 && r.wall && x > P.tower[0] - 9 ? "acc" : k === 0 && r.wall && x < -X + 9 ? "ev" : "" };
+      P.bays.push(q);
+      all.push(q);
+    }
+  }
+  const fill = Math.min(0.35 + rnd() * 0.45, 64 / Math.max(1, all.length));
+  for (const q of all) {
+    const a = rnd(), c = rnd(), m = rnd(), f = rnd();
+    if (a >= fill) continue;
+    P.slots.push({ x: q.x, z: q.z + q.d * (0.1 + f * 0.12), y: q.y, k: q.k, d: f < 0.85 ? q.d : -q.d, col: GAR_COLS[c * GAR_COLS.length | 0], model: GAR_MODELS[m * GAR_MODELS.length | 0] });
+  }
+  /* floors you can stand on */
+  for (let k = 0; k < n; k++) {
+    const y = k * FH3;
+    if (k) P.decks.push({ lx: 0, lz: (-Z2 + zi) / 2, hw: X, hd: (zi + Z2) / 2, y }, { lx: (rx1 + X) / 2, lz: Z2 - strip / 2, hw: (X - rx1) / 2, hd: strip / 2, y }, { lx: (-X + rx0) / 2, lz: Z2 - strip / 2, hw: (rx0 + X) / 2, hd: strip / 2, y });
+    if (k < n - 1) P.decks.push({ lx: (rx0 + rx1) / 2, lz: rz, hw: R5 / 2, hd: rw / 2, y, slope: FH3 });
+  }
+  /* and what you can't go through: the parapets, the ramp's sides, the hole at the top, the pillars, the stairs */
+  const S2 = P.solid;
+  for (let k = 1; k < n; k++) {
+    const y = k * FH3;
+    S2.push([-X, -Z2 - 0.12, X, -Z2 + 0.13, y - 0.3, y + 1.1], [-X, Z2 - 0.13, X, Z2 + 0.12, y - 0.3, y + 1.1], [-X - 0.12, -Z2, -X + 0.13, Z2, y - 0.3, y + 1.1], [X - 0.13, -Z2, X + 0.12, Z2, y - 0.3, y + 1.1]);
+  }
+  for (let k = 0; k < n - 1; k++) for (let i = 0; i < 6; i++) {
+    const a = rx0 + 0.6 + (R5 - 0.6) * i / 6, b = rx0 + 0.6 + (R5 - 0.6) * (i + 1) / 6, y = k * FH3 + FH3 * (a - rx0) / R5, y2 = k * FH3 + FH3 * (b - rx0) / R5;
+    S2.push([a, zi - 0.05, b, zi + 0.18, y - 0.3, y2 + 0.85]);
+    if (!k) S2.push([a, Z2 - 0.13, b, Z2 + 0.12, y - 0.3, y2 + 0.85]);
+  }
+  const yt = (n - 1) * FH3;
+  S2.push([rx0 - 0.1, zi - 0.12, rx1 - 0.3, zi + 0.13, yt - 0.3, yt + 1], [rx0 - 0.12, zi, rx0 + 0.13, Z2, yt - 0.3, yt + 1]);
+  P.posts = [];
+  const nx = Math.max(3, Math.round((L - 0.9) / 7.8)), px = Array.from({ length: nx + 1 }, (_, i) => -X + 0.45 + (L - 0.9) * i / nx);
+  for (const x of px) for (const zz of [-Z2 + 0.3, ...P.pillars, zi - 0.32, Z2 - 0.3]) {
+    if (zz > Z2 - 1 && x > rx0 - 1 && x < rx1 + 0.5) continue;
+    if (zz === zi - 0.32 && (x < rx0 + 0.3 || x > rx1 - 0.6 && x < rx1 + 7.4 || x > X - 5)) {
+      if (x > -X + 1 && x < X - 1) continue;
+    }
+    if (P.pillars.includes(zz) && Math.abs(x) > X - 6.2) continue;
+    if (x > P.tower[0] - 0.4 && zz < P.tower[3]) continue;
+    P.posts.push([x, zz]);
+    S2.push([x - 0.28, zz - 0.28, x + 0.28, zz + 0.28, 0, yt + (zz === zi - 0.32 || P.pillars.includes(zz) ? -0.2 : 1)]);
+  }
+  S2.push([P.tower[0], P.tower[1] - 0.15, P.tower[2] + 0.15, P.tower[3], 0, yt + 3.4]);
+  P.nx = nx;
+  P.px = px;
+  /* lamps along every lane, and one down the ramp side */
+  P.lamps = [];
+  for (const q of [...P.lanes, rz]) for (let i = 0; i < nx; i++) P.lamps.push([(px[i] + px[i + 1]) / 2, q]);
+  return P;
+}
+/* ---------- and the building: everything in one mesh, and what's painted on it in another ----------
+   Corners carry how much lamplight falls on them, so it's lit inside without a single real light */
+var PgGeo = class {
+  constructor(uv) {
+    this.P = [];
+    this.N = [];
+    this.U = [];
+    this.C = [];
+    this.G = [];
+    this.I = [];
+    this.uv = uv;
+  }
+  /* four corners going round, which way it faces, colour, light at each corner (or one for all), and where on the picture */
+  quad(p, nn, c, l = 0, uv = null) {
+    const o = this.P.length / 3, ax = Math.abs(nn[0]), ay = Math.abs(nn[1]), az = Math.abs(nn[2]);
+    for (let i = 0; i < 4; i++) {
+      const q = p[i];
+      this.P.push(q[0], q[1], q[2]);
+      this.N.push(nn[0], nn[1], nn[2]);
+      uv ? this.U.push(uv[i][0], uv[i][1]) : ay > 0.6 ? this.U.push(q[0] / 4, q[2] / 4) : ax > az ? this.U.push(q[2] / 4, q[1] / 4) : this.U.push(q[0] / 4, q[1] / 4);
+      this.C.push(c.r, c.g, c.b);
+      this.G.push(Array.isArray(l) ? l[i] : l);
+    }
+    const u = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], v = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+    (u[1] * v[2] - u[2] * v[1]) * nn[0] + (u[2] * v[0] - u[0] * v[2]) * nn[1] + (u[0] * v[1] - u[1] * v[0]) * nn[2] > 0 ? this.I.push(o, o + 1, o + 2, o, o + 2, o + 3) : this.I.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  }
+  flat(x0, z0, x1, z1, y, up2, c, l, uv) {
+    this.quad([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, up2, 0], c, l, uv);
+  }
+  /* upright, facing along z or along x */
+  faceZ(x0, x1, y0, y1, z, s, c, l, uv) {
+    this.quad([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, s], c, l, uv);
+  }
+  faceX(z0, z1, y0, y1, x, s, c, l, uv) {
+    this.quad([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [s, 0, 0], c, l, uv);
+  }
+  /* a box; skip: which sides nobody can see ("t" top, "b" bottom, "n" -z, "s" +z, "w" -x, "e" +x) */
+  box(x0, y0, z0, x1, y1, z1, c, l = 0, skip = "b") {
+    skip.includes("t") || this.flat(x0, z0, x1, z1, y1, 1, c, l);
+    skip.includes("b") || this.flat(x0, z0, x1, z1, y0, -1, c, l);
+    skip.includes("n") || this.faceZ(x0, x1, y0, y1, z0, -1, c, l);
+    skip.includes("s") || this.faceZ(x0, x1, y0, y1, z1, 1, c, l);
+    skip.includes("w") || this.faceX(z0, z1, y0, y1, x0, -1, c, l);
+    skip.includes("e") || this.faceX(z0, z1, y0, y1, x1, 1, c, l);
+  }
+  build() {
+    const g = new THREE33.BufferGeometry(), n = this.P.length / 3, f8 = (A, k) => Uint8Array.from(A, (v) => Math.max(0, Math.min(255, Math.round(v * k))));
+    g.setAttribute("position", new THREE33.Float32BufferAttribute(this.P, 3));
+    g.setAttribute("normal", new THREE33.Float32BufferAttribute(this.N, 3));
+    g.setAttribute("uv", new THREE33.Float32BufferAttribute(this.U, 2));
+    g.setAttribute("color", new THREE33.Float32BufferAttribute(this.C, 3));
+    g.setAttribute("aL", new THREE33.BufferAttribute(f8(this.G, 64), 1, true));
+    g.setIndex(new THREE33.BufferAttribute(n > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I), 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+};
+var PG_CELL = { white: 0, arrow: 1, blob: 2, streak: 3, haz: 4, P: 5, acc: 6, ev: 7, d1: 8, d2: 9, d3: 10, d4: 11, d5: 12, d6: 13, door: 14, turn: 15 }, PG_STRIP = { enter: 0, park: 1, stairs: 2, up: 3 };
+var pgUV = (name, pad3 = 4) => {
+  const e = pad3 / 1024, f = pad3 / 1536;
+  let x0, x1, y0, y1;
+  if (name in PG_STRIP) x0 = 0, x1 = 1, y0 = (1024 + PG_STRIP[name] * 128) / 1536, y1 = y0 + 128 / 1536;
+  else {
+    const k = PG_CELL[name];
+    x0 = k % 4 / 4, x1 = x0 + 0.25, y0 = (k >> 2) * 256 / 1536, y1 = y0 + 256 / 1536;
+    if (name === "white") return [[0.12, 1 - 0.08], [0.13, 1 - 0.08], [0.13, 1 - 0.09], [0.12, 1 - 0.09]];
+  }
+  /* bottom left, bottom right, top right, top left */
+  return [[x0 + e, 1 - y1 + f], [x1 - e, 1 - y1 + f], [x1 - e, 1 - y0 - f], [x0 + e, 1 - y0 - f]];
+};
+function pgBuild(P, dig) {
+  const { L, W: Wd, n, FH: FH3, rx0, rx1, rw, rz, zi, rnd } = P, X = L / 2, Z2 = Wd / 2, A = new PgGeo(), D = new PgGeo(), K3 = {}, col3 = (h, k = 1) => K3[h + k] || (K3[h + k] = new THREE33.Color(h).multiplyScalar(k)), acc = P.accent, yt = (n - 1) * FH3, WHITE = pgUV("white"), LV = ["#2f7fd0", "#e0572f", "#2fa36f", "#e3ab22", "#8a5cc4", "#20a4b0"];
+  const conc = col3("#c4beb3"), dark = col3("#77767a"), ceil3 = col3("#e9e5dc"), pale = col3("#e2ddd3"), slab = 0.32;
+  /* lamplight on a spot: how near the lamps are */
+  const lit = (x, z, k, up2 = 1) => {
+    if (k >= n - 1 && up2 > 0) return 0;
+    let s = 0;
+    for (const [lx, lz] of P.lamps) {
+      const d2 = (x - lx) ** 2 + (z - lz) ** 2;
+      if (d2 < 150) s += 1 / (1 + d2 / 7);
+    }
+    return up2 > 0 ? Math.min(0.75, 0.1 + s * 0.42) : Math.min(0.5, 0.07 + s * 0.2);
+  };
+  const floor3 = (x0, z0, x1, z1, y, k, up2, c, step) => {
+    if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return;
+    const a = Math.max(1, Math.round((x1 - x0) / step)), b = Math.max(1, Math.round((z1 - z0) / step));
+    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) {
+      const xa = x0 + (x1 - x0) * i / a, xb = x0 + (x1 - x0) * (i + 1) / a, za = z0 + (z1 - z0) * j / b, zb = z0 + (z1 - z0) * (j + 1) / b;
+      A.flat(xa, za, xb, zb, y, up2, c, [lit(xa, za, k, up2), lit(xb, za, k, up2), lit(xb, zb, k, up2), lit(xa, zb, k, up2)]);
+    }
+  };
+  const step = Math.max(3.9, Math.sqrt(L * Wd / 260));
+  /* the ground it stands on */
+  floor3(-X, -Z2, X, Z2, 0.08, 0, 1, dark, step);
+  A.box(-X, -dig, -Z2, X, 0.08, Z2, dark, 0, "tb");
+  for (let k = 0; k < n; k++) {
+    const y = k * FH3, roof = k === n - 1, fc = roof ? col3("#b3aea4") : dark, lv = LV[k];
+    if (k) {
+      for (const [x0, z0, x1, z1] of [[-X, -Z2, X, zi], [rx1, zi, X, Z2], [-X, zi, rx0, Z2]]) {
+        floor3(x0, z0, x1, z1, y, k, 1, fc, step);
+        floor3(x0, z0, x1, z1, y - slab, k - 1, -1, ceil3, step * 1.5);
+      }
+      /* edges of the hole */
+      A.faceZ(rx0, rx1, y - slab, y, zi, 1, conc, 0.15);
+      A.faceX(zi, Z2, y - slab, y, rx0, 1, conc, 0.15);
+      A.faceX(zi, Z2, y - slab, y, rx1, -1, conc, 0.15);
+      /* beams under it, from pillar to pillar */
+      for (const x of P.px.slice(1, -1)) {
+        const zE = x > rx0 - 0.3 && x < rx1 + 0.3 ? zi : Z2, l = 0.16;
+        A.faceX(-Z2, zE, y - slab - 0.3, y - slab, x - 0.2, -1, conc, l);
+        A.faceX(-Z2, zE, y - slab - 0.3, y - slab, x + 0.2, 1, conc, l);
+        A.flat(x - 0.2, -Z2, x + 0.2, zE, y - slab - 0.3, -1, conc, l * 0.7);
+      }
+      /* the front of each floor: a concrete band, a line of colour let into it, a steel rail along the top */
+      const xs = P.px, zs = [-Z2, Z2], y0 = y - 0.62, y1 = y + 0.98;
+      const skin = (put, a, b) => {
+        put(a, b, y0, y - 0.12, pale);
+        put(a, b, y - 0.12, y + 0.12, col3(acc));
+        put(a, b, y + 0.12, y1, pale);
+      };
+      for (const s of [-1, 1]) {
+        const z = s * (Z2 + 0.12), zin = s * (Z2 - 0.13), x = s * (X + 0.12), xin = s * (X - 0.13);
+        skin((a, b, c, d, cc) => A.faceZ(a, b, c, d, z, s, cc, 0), -X - 0.12, X + 0.12);
+        skin((a, b, c, d, cc) => A.faceX(a, b, c, d, x, s, cc, 0), -Z2 - 0.12, Z2 + 0.12);
+        A.faceZ(-X, X, y, y1, zin, -s, pale, roof ? 0 : 0.2);
+        A.faceX(-Z2, Z2, y, y1, xin, -s, pale, roof ? 0 : 0.2);
+        A.flat(-X - 0.12, Math.min(z, zin), X + 0.12, Math.max(z, zin), y1, 1, pale, 0);
+        A.flat(Math.min(x, xin), -Z2, Math.max(x, xin), Z2, y1, 1, pale, 0);
+        A.flat(-X - 0.12, Math.min(z, s * Z2), X + 0.12, Math.max(z, s * Z2), y0, -1, conc, 0);
+        A.box(-X, y1 + 0.1, z - s * 0.12 - 0.04, X, y1 + 0.18, z - s * 0.12 + 0.04, col3("#5c636b"), 0, "we");
+        A.box(x - s * 0.12 - 0.04, y1 + 0.1, -Z2, x - s * 0.12 + 0.04, y1 + 0.18, Z2, col3("#5c636b"), 0, "ns");
+      }
+    }
+    /* upright fins across some of the openings: the same ones up the whole front */
+    if (!roof) for (const s of [-1, 1]) for (let i = 0; i < P.nx; i++) {
+      if ((i + (s > 0 ? 1 : 0)) % 3 !== 1 || !k) continue;
+      const a = P.px[i], b = P.px[i + 1], m = Math.round((b - a) / 0.9);
+      for (let q = 1; q < m; q++) {
+        const x = a + (b - a) * q / m;
+        A.box(x - 0.035, y + 0.98, s * (Z2 + 0.02) - 0.13, x + 0.035, y + FH3 - 0.6, s * (Z2 + 0.02) + 0.13, col3(acc, q & 1 ? 1 : 0.8), 0, "tb");
+      }
+    }
+    /* lamps: a tray and a bright tube, along the lanes */
+    if (!roof) {
+      for (const [x, z] of P.lamps) {
+        if (z === rz && x > rx0 - 1 && x < rx1 + 1) continue;
+        const yy = y + FH3 - slab - 0.34;
+        A.box(x - 0.8, yy, z - 0.13, x + 0.8, yy + 0.07, z + 0.13, col3("#d8dadb"), 0.5, "tb");
+        A.flat(x - 0.74, z - 0.09, x + 0.74, z + 0.09, yy, -1, col3("#fff3d6"), 3.6);
+      }
+      /* a red sprinkler pipe and a cable tray down each lane */
+      for (const z of P.lanes) {
+        const yy = y + FH3 - slab - 0.42;
+        A.box(-X + 0.4, yy, z + 0.95, X - 0.4, yy + 0.09, z + 1.04, col3("#b5362c"), 0.25, "we");
+        A.box(-X + 0.4, yy + 0.04, z - 1.25, X - 0.4, yy + 0.1, z - 0.95, col3("#9aa0a4"), 0.2, "we");
+      }
+    } else for (const z of P.pillars.length ? P.pillars : [P.lanes[0]]) for (let i = 1; i < P.nx; i += 2) {
+      /* the roof has lamp posts */
+      const x = P.px[i] + (P.pillars.length ? 0 : 3.9);
+      A.box(x - 0.07, y, z - 0.07, x + 0.07, y + 5, z + 0.07, col3("#565d65"), 0, "tb");
+      for (const s of [-1, 1]) {
+        A.box(x - 0.16, y + 4.95, Math.min(z, z + s * 1.1), x + 0.16, y + 5.07, Math.max(z, z + s * 1.1), col3("#565d65"), 0, "b");
+        A.flat(x - 0.13, Math.min(z + s * 0.4, z + s * 1.05), x + 0.13, Math.max(z + s * 0.4, z + s * 1.05), y + 4.94, -1, col3("#fff3d6"), 3);
+      }
+    }
+    /* the ramp up */
+    if (!roof) {
+      const y2 = y + FH3, z0 = zi, z1 = Z2, R5 = rx1 - rx0, nn = [-FH3 / Math.hypot(FH3, R5), R5 / Math.hypot(FH3, R5), 0], m = 5, at = (u) => [rx0 + R5 * u, y + (k ? 0 : 0.08 * (1 - u)) + FH3 * u];
+      for (let i = 0; i < m; i++) {
+        const [xa, ya] = at(i / m), [xb, yb] = at((i + 1) / m), l = roof ? 0 : 0.3;
+        A.quad([[xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1]], nn, col3("#98958f"), l);
+        A.quad([[xa, ya - 0.3, z0], [xb, yb - 0.3, z0], [xb, yb - 0.3, z1], [xa, ya - 0.3, z1]], nn.map((v) => -v), conc, 0.15);
+      }
+      /* solid sides with a coloured cap */
+      for (const [zz, s] of [[zi + 0.06, 1], [Z2 - 0.06, -1]]) {
+        const a = at(0.02), b = at(1), h = 0.85;
+        for (const [o, sg, c] of [[0.11 * s, s, pale], [-0.11 * s, -s, pale]]) A.quad([[a[0], a[1] - 0.3, zz + o], [b[0], b[1] - 0.3, zz + o], [b[0], b[1] + h, zz + o], [a[0], a[1] + h, zz + o]], [0, 0, sg], c, 0.2);
+        A.quad([[a[0], a[1] + h, zz - 0.11], [b[0], b[1] + h, zz - 0.11], [b[0], b[1] + h, zz + 0.11], [a[0], a[1] + h, zz + 0.11]], nn, col3(acc), 0.25);
+        A.quad([[a[0], a[1] - 0.3, zz - 0.11], [a[0], a[1] - 0.3, zz + 0.11], [a[0], a[1] + h, zz + 0.11], [a[0], a[1] + h, zz - 0.11]], [-1, 0, 0], col3("#e8b923"), 0.35);
+      }
+      const ar = pgUV("arrow");
+      for (const u of [0.2, 0.5, 0.8]) {
+        const [xa, ya] = at(u - 1.3 / R5), [xb, yb] = at(u + 1.3 / R5), h = 0.025;
+        for (const [zc, f] of [[rz, 1]]) D.quad([[f > 0 ? xa : xb, (f > 0 ? ya : yb) + h, zc - 0.7], [f > 0 ? xa : xb, (f > 0 ? ya : yb) + h, zc + 0.7], [f > 0 ? xb : xa, (f > 0 ? yb : ya) + h, zc + 0.7], [f > 0 ? xb : xa, (f > 0 ? yb : ya) + h, zc - 0.7]], nn, col3("#f3f1ea"), 0.3, ar);
+      }
+    } else {
+      /* round the hole the last ramp comes up through */
+      A.box(rx0 - 0.1, y, zi - 0.12, rx1 - 0.3, y + 0.95, zi + 0.12, pale, 0, "b");
+      A.box(rx0 - 0.12, y, zi, rx0 + 0.12, y + 0.95, Z2, pale, 0, "b");
+      A.box(rx0 - 0.1, y + 1.02, zi - 0.04, rx1 - 0.3, y + 1.1, zi + 0.04, col3(acc), 0, "b");
+    }
+    /* ---- paint ---- */
+    const fy = y + (k ? 0 : 0.08) + 0.014, ink = col3(roof ? "#d9d6cd" : "#f0eee6"), ln = (x0, z0, x1, z1, c = ink, l) => D.flat(x0, z0, x1, z1, fy, 1, c, l ?? lit((x0 + x1) / 2, (z0 + z1) / 2, k), WHITE);
+    const on = (name, x, z, w2, h, turn, c, l, dy = 4e-3) => {
+      /* laid flat: turn 0 reads towards +z, in quarter turns */
+      const cs = [1, 0, -1, 0][turn], sn = [0, 1, 0, -1][turn], pt = (a, b) => [x + a * cs + b * sn, fy + dy, z - a * sn + b * cs];
+      D.quad([pt(-w2 / 2, h / 2), pt(w2 / 2, h / 2), pt(w2 / 2, -h / 2), pt(-w2 / 2, -h / 2)], [0, 1, 0], c, l ?? lit(x, z, k), pgUV(name));
+    };
+    for (const q of P.bays) if (q.k === k) {
+      ln(q.x + 1.25, q.z - 2.45, q.x + 1.35, q.z + 2.45);
+      if (q.first) ln(q.x - 1.35, q.z - 2.45, q.x - 1.25, q.z + 2.45);
+      if (q.special) {
+        ln(q.x - 1.25, q.z - 2.45, q.x + 1.25, q.z + 2.45, col3(q.special === "acc" ? "#2a62b8" : "#2c9a5b"));
+        on(q.special, q.x, q.z + q.d * 0.6, 1.7, 1.7, q.d > 0 ? 0 : 2, col3("#ffffff"), void 0, 9e-3);
+      }
+      /* a stop for the wheels at the back */
+      const zb = q.z - q.d * 2.05, r = P.rows[q.ri];
+      if ((r.wall || r.ramp) && P.bays.length < 1500) A.box(q.x - 0.85, fy - 0.02, zb - 0.08, q.x + 0.85, fy + 0.1, zb + 0.08, col3("#e0bd3a", 0.85), 0.2, "bwe");
+    }
+    for (const q of P.slots) if (q.k === k) on("blob", q.x, q.z, 2.7, 5.4, 0, col3("#ffffff"), 0, 2e-3);
+    P.lanes.forEach((z, i) => {
+      const f = i & 1 ? -1 : 1;
+      for (let x = -X + 9; x < X - 8; x += 15.6) on("arrow", x, z, 0.95, 2.3, f > 0 ? 3 : 1, ink);
+      on("streak", (rnd() - 0.5) * L * 0.5, z + (rnd() - 0.5), 1.9, Math.min(16, L * 0.4), 1, col3("#ffffff"), 0, 1e-3);
+    });
+    on("streak", rx1 + 3.4, zi - 1, 2, 8, 0, col3("#ffffff"), 0, 1e-3);
+    if (!roof) on("turn", rx0 - 3.2 > -X ? rx0 - 3.2 : -X + 2.4, zi - 0.4, 1.5, 2.4, 2, ink);
+    /* pillars: striped to knee height, the floor's number and colour on some of them */
+    P.posts.forEach(([x, z], i) => {
+      if (roof && Math.abs(z) < Z2 - 1) return;
+      const y1 = roof ? y + 1.02 : y + FH3 - slab, h = 0.27, l = roof ? 0 : 0.3, edge = Math.abs(z) > Z2 - 1;
+      A.box(x - h, y, z - h, x + h, y1, z + h, conc, l, roof ? "b" : "tb");
+      if (roof || P.bays.length > 1500 && i % 3) return;
+      const hz = pgUV("haz", 30), e = h + 0.012, c = col3("#ffffff"), a = fy + 0.12, b = fy + 0.85;
+      D.faceZ(x - h, x + h, a, b, z - e, -1, c, 0.3, hz);
+      D.faceZ(x - h, x + h, a, b, z + e, 1, c, 0.3, hz);
+      D.faceX(z - h, z + h, a, b, x - e, -1, c, 0.3, hz);
+      D.faceX(z - h, z + h, a, b, x + e, 1, c, 0.3, hz);
+      /* a band of the floor's colour round it higher up */
+      for (const s of [-1, 1]) {
+        D.faceZ(x - h, x + h, y + 1.55, y + 2.15, z + s * e, s, col3(lv), 0.35, WHITE);
+        D.faceX(z - h, z + h, y + 1.55, y + 2.15, x + s * e, s, col3(lv), 0.35, WHITE);
+        if (!edge && i % 2 === 0) {
+          const U3 = pgUV("d" + (k + 1)), M2 = [U3[1], U3[0], U3[3], U3[2]];
+          D.faceZ(x - 0.26, x + 0.26, y + 1.59, y + 2.11, z + s * (e + 0.01), s, c, 0.6, s > 0 ? U3 : M2);
+          D.faceX(z - 0.26, z + 0.26, y + 1.59, y + 2.11, x + s * (e + 0.01), s, c, 0.6, s > 0 ? M2 : U3);
+        }
+      }
+    });
+  }
+  /* ---- the stair tower: a tall slab in the building's colour, a strip of lit glass, and the big P ---- */
+  {
+    const [x0, z0, x1, z1] = P.tower, a = z0 - 0.16, b = x1 + 0.16, h = yt + 3.6, c = col3(acc), g = col3("#20303c");
+    A.box(x0, 0, a, b, h, z1, pale, 0.02, "bt");
+    A.box(x0 - 0.12, h, a - 0.12, b + 0.12, h + 0.25, z1 + 0.12, c, 0, "");
+    for (const [s0, s1, f] of [[x0 + 1.6, x1 - 0.5, "z"], [z0 + 1.2, z1 - 1, "x"]]) {
+      const F3 = (y0, y1, u0, u1, cc, l, o) => f === "z" ? A.faceZ(u0, u1, y0, y1, a - o, -1, cc, l) : A.faceX(u0, u1, y0, y1, b + o, 1, cc, l);
+      F3(0.5, yt + 2.5, s0, s1, g, 0.1, 0.02);
+      for (let k = 0; k < n; k++) {
+        F3(k * FH3 + 0.7, k * FH3 + 2.6, s0 + 0.15, s1 - 0.15, col3("#ffdf9e"), 0.55, 0.035);
+        /* the stairs going up behind it */
+        const m = 7;
+        if (k < n - 1) for (let i = 0; i < m; i++) F3(k * FH3 + 0.75 + i * 0.26, k * FH3 + 0.86 + i * 0.26, s0 + 0.15 + (s1 - s0 - 0.3) * i / m, s0 + 0.15 + (s1 - s0 - 0.3) * (i + 1.3) / m, col3("#5b5346"), 0.2, 0.05);
+        F3(k * FH3 + 2.6, k * FH3 + 2.72, s0, s1, pale, 0, 0.06);
+      }
+    }
+    const pu = pgUV("P"), py = h + 0.25;
+    /* up on the roof of it, seen from every side */
+    A.box((x0 + b) / 2 - 1.62, py, (a + z1) / 2 - 1.62, (x0 + b) / 2 + 1.62, py + 3.24, (a + z1) / 2 + 1.62, col3("#1a4fb0"), 0.4, "b");
+    const mx = (x0 + b) / 2, mz = (a + z1) / 2, r = 1.5, M2 = [pu[1], pu[0], pu[3], pu[2]], w9 = col3("#ffffff");
+    D.faceZ(mx - r, mx + r, py + 0.12, py + 3.12, mz - 1.64, -1, w9, 1.5, M2);
+    D.faceZ(mx - r, mx + r, py + 0.12, py + 3.12, mz + 1.64, 1, w9, 1.5, pu);
+    D.faceX(mz - r, mz + r, py + 0.12, py + 3.12, mx + 1.64, 1, w9, 1.5, M2);
+    D.faceX(mz - r, mz + r, py + 0.12, py + 3.12, mx - 1.64, -1, w9, 1.5, pu);
+    /* its door on each floor, and the sign over it */
+    const du = pgUV("door"), dm = [du[1], du[0], du[3], du[2]], su = pgUV("stairs");
+    for (let k = 0; k < n; k++) {
+      const y = k * FH3 + (k ? 0 : 0.08);
+      D.faceZ(x0 + 1.2, x0 + 3.3, y, y + 2.1, z1 + 0.02, 1, w9, 0.4, du);
+      D.faceZ(x0 + 0.4, x0 + 4.1, y + 2.2, y + 2.66, z1 + 0.02, 1, w9, 1, su);
+      D.faceX(z0 + 1.6, z0 + 3.7, y, y + 2.1, x0 - 0.02, -1, w9, 0.4, du);
+    }
+    void dm;
+  }
+  /* ---- the way in at both ends: a lit board over the lane, a height bar on chains, a ticket machine with its arm up ---- */
+  for (const s of [-1, 1]) {
+    const x = s * (X + 0.14), z = P.lanes[0], U3 = pgUV("enter"), M2 = [U3[1], U3[0], U3[3], U3[2]], PU = pgUV("park"), PM = [PU[1], PU[0], PU[3], PU[2]], w9 = col3("#ffffff");
+    D.faceX(z - 3.4, z + 3.4, FH3 + 0.1, FH3 + 0.95, x + s * 0.03, s, w9, 1.1, s > 0 ? M2 : U3);
+    A.box(Math.min(x + s * 0.5, x + s * 0.62), 2.3, z - 2.8, Math.max(x + s * 0.5, x + s * 0.62), 2.44, z + 2.8, col3("#e8b923"), 0.5, "");
+    for (const q of [-2.4, 2.4]) A.box(x + s * 0.56 - 0.015, 2.44, z + q - 0.015, x + s * 0.56 + 0.015, 2.62, z + q + 0.015, col3("#565d65"), 0, "tb");
+    const tx = x + s * 1.1, tz = z - 3.5;
+    A.box(tx - 0.22, 0, tz - 0.2, tx + 0.22, 1.35, tz + 0.2, col3(acc), 0.15, "b");
+    A.box(tx - 0.14, 0.8, tz + 0.2, tx + 0.14, 1.15, tz + 0.22, col3("#bfe6ff"), 1.2, "bn");
+    A.box(tx + s * 0.6 - 0.05, 0.9, tz - 0.05, tx + s * 0.6 + 0.05, 4.4, tz + 0.05, col3("#e8e6e0"), 0.1, "b");
+    for (let i = 0; i < 4; i++) A.box(tx + s * 0.6 - 0.055, 1.3 + i * 0.8, tz - 0.055, tx + s * 0.6 + 0.055, 1.65 + i * 0.8, tz + 0.055, col3("#d43a2f"), 0.15, "tb");
+    A.box(tx + s * 0.6 - 0.16, 0, tz - 0.16, tx + s * 0.6 + 0.16, 1, tz + 0.16, col3("#3a3f45"), 0, "b");
+    /* and the name along the top, on the side of the building */
+    if (n > 2) D.faceX(z - 4.4, z + 4.4, yt - 0.02 + 0.13, yt + 0.95, x + s * 0.03, s, w9, 0.8, s > 0 ? PM : PU);
+  }
+  return { body: A.build(), decal: D.build() };
+}
+/* the concrete (one square is 4 m), and the sheet of signs and markings */
+function pgMats() {
+  if (pgMats.M) return pgMats.M;
+  const cv = (w2, h) => {
+    const c = document.createElement("canvas");
+    c.width = w2;
+    c.height = h;
+    return [c, c.getContext("2d")];
+  };
+  let sd = 77;
+  const R5 = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const [c, x] = cv(512, 512);
+  x.fillStyle = "#d6d3cd";
+  x.fillRect(0, 0, 512, 512);
+  /* cloudy patches that run off one edge and on at the other, fine speckle, the boards it was cast in, tie holes */
+  for (let i = 0; i < 46; i++) {
+    const a = R5() * 512, b = R5() * 512, r = 30 + R5() * 90, d = R5() < 0.55;
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+      if (a + ox < -r || a + ox > 512 + r || b + oy < -r || b + oy > 512 + r) continue;
+      const g = x.createRadialGradient(a + ox, b + oy, 0, a + ox, b + oy, r);
+      g.addColorStop(0, d ? "rgba(70,66,60,.10)" : "rgba(255,255,250,.13)");
+      g.addColorStop(1, "rgba(128,128,128,0)");
+      x.fillStyle = g;
+      x.fillRect(0, 0, 512, 512);
+    }
+  }
+  for (let i = 0; i < 5200; i++) {
+    x.fillStyle = R5() < 0.6 ? `rgba(60,56,50,${0.05 + R5() * 0.13})` : `rgba(255,255,255,${0.05 + R5() * 0.16})`;
+    const s = 1 + R5() * 1.6;
+    x.fillRect(R5() * 512, R5() * 512, s, s);
+  }
+  x.fillStyle = "rgba(50,46,42,.34)";
+  x.fillRect(0, 0, 512, 2);
+  x.fillRect(0, 0, 2, 512);
+  x.fillStyle = "rgba(50,46,42,.13)";
+  x.fillRect(0, 256, 512, 1.5);
+  for (const [a, b] of [[96, 64], [416, 64], [96, 320], [416, 320]]) {
+    x.fillStyle = "rgba(40,36,32,.45)";
+    x.beginPath();
+    x.arc(a, b, 4, 0, 7);
+    x.fill();
+  }
+  const tex4 = new THREE33.CanvasTexture(c);
+  tex4.colorSpace = THREE33.SRGBColorSpace;
+  tex4.wrapS = tex4.wrapT = THREE33.RepeatWrapping;
+  tex4.anisotropy = 4;
+  const [e, y] = cv(1024, 1536), cell = (name, f) => {
+    const k = PG_CELL[name];
+    y.save();
+    y.translate(k % 4 * 256, (k >> 2) * 256);
+    y.beginPath();
+    y.rect(0, 0, 256, 256);
+    y.clip();
+    f();
+    y.restore();
+  }, txt = (s, px, a, b, col3 = "#fff", wide = 900) => {
+    y.fillStyle = col3;
+    y.font = `800 ${px}px "Arial Narrow",Arial,sans-serif`;
+    y.textAlign = "center";
+    y.textBaseline = "middle";
+    y.fillText(s, a, b, wide);
+  };
+  cell("white", () => (y.fillStyle = "#fff", y.fillRect(0, 0, 256, 256)));
+  const arrow = () => {
+    y.fillStyle = "#fff";
+    y.fillRect(104, 96, 48, 150);
+    y.beginPath();
+    y.moveTo(128, 8);
+    y.lineTo(214, 116);
+    y.lineTo(42, 116);
+    y.fill();
+  };
+  cell("arrow", arrow);
+  cell("turn", () => {
+    y.strokeStyle = "#fff";
+    y.lineWidth = 42;
+    y.beginPath();
+    y.moveTo(74, 250);
+    y.lineTo(74, 130);
+    y.quadraticCurveTo(74, 84, 122, 84);
+    y.lineTo(150, 84);
+    y.stroke();
+    y.fillStyle = "#fff";
+    y.beginPath();
+    y.moveTo(250, 84);
+    y.lineTo(146, 14);
+    y.lineTo(146, 154);
+    y.fill();
+  });
+  cell("blob", () => {
+    y.filter = "none";
+    for (let i = 0; i < 14; i++) {
+      const q = i / 14 * 62;
+      y.fillStyle = "rgba(8,8,10,.075)";
+      y.beginPath();
+      y.roundRect ? y.roundRect(8 + q, 8 + q, 240 - q * 2, 240 - q * 2, 60) : y.rect(8 + q, 8 + q, 240 - q * 2, 240 - q * 2);
+      y.fill();
+    }
+  });
+  cell("streak", () => {
+    for (const a of [38, 178]) for (let i = 0; i < 9; i++) {
+      y.fillStyle = `rgba(14,13,12,${0.05 + R5() * 0.07})`;
+      const w2 = 12 + R5() * 26, o = R5() * 14, h = 90 + R5() * 150;
+      y.fillRect(a + o, (256 - h) * R5(), w2, h);
+    }
+  });
+  cell("haz", () => {
+    y.fillStyle = "#f2c21c";
+    y.fillRect(0, 0, 256, 256);
+    y.fillStyle = "#1c1b19";
+    for (let i = -3; i < 6; i++) {
+      y.beginPath();
+      y.moveTo(i * 86, 256);
+      y.lineTo(i * 86 + 43, 256);
+      y.lineTo(i * 86 + 171, 0);
+      y.lineTo(i * 86 + 128, 0);
+      y.fill();
+    }
+  });
+  cell("P", () => {
+    y.fillStyle = "#1f5fd1";
+    y.fillRect(0, 0, 256, 256);
+    y.strokeStyle = "#fff";
+    y.lineWidth = 10;
+    y.strokeRect(12, 12, 232, 232);
+    txt("P", 214, 130, 138);
+  });
+  cell("acc", () => {
+    y.strokeStyle = y.fillStyle = "#fff";
+    y.lineWidth = 17;
+    y.lineCap = y.lineJoin = "round";
+    y.beginPath();
+    y.arc(112, 38, 19, 0, 7);
+    y.fill();
+    y.beginPath();
+    y.moveTo(112, 72);
+    y.lineTo(116, 140);
+    y.lineTo(172, 140);
+    y.lineTo(196, 206);
+    y.moveTo(114, 104);
+    y.lineTo(162, 104);
+    y.stroke();
+    y.beginPath();
+    y.arc(116, 172, 56, 2.6 + Math.PI * 1.35, 2.6 + Math.PI * 0.05, false);
+    y.stroke();
+  });
+  cell("ev", () => {
+    y.fillStyle = "#fff";
+    y.beginPath();
+    y.moveTo(146, 6);
+    y.lineTo(62, 142);
+    y.lineTo(122, 142);
+    y.lineTo(104, 250);
+    y.lineTo(196, 102);
+    y.lineTo(134, 102);
+    y.fill();
+  });
+  for (let i = 1; i <= 6; i++) cell("d" + i, () => txt(String(i), 236, 128, 140));
+  cell("door", () => {
+    y.fillStyle = "#4d5a66";
+    y.fillRect(0, 0, 256, 256);
+    y.fillStyle = "#8a97a3";
+    y.fillRect(14, 12, 110, 244);
+    y.fillRect(132, 12, 110, 244);
+    y.fillStyle = "#ffe6b0";
+    y.fillRect(32, 34, 74, 110);
+    y.fillRect(150, 34, 74, 110);
+    y.fillStyle = "#e9edf0";
+    y.fillRect(110, 140, 8, 46);
+    y.fillRect(138, 140, 8, 46);
+  });
+  const strip = (name, bg, f) => {
+    y.save();
+    y.translate(0, 1024 + PG_STRIP[name] * 128);
+    y.fillStyle = bg;
+    y.fillRect(0, 0, 1024, 128);
+    f();
+    y.restore();
+  };
+  strip("enter", "#16324f", () => {
+    y.fillStyle = "#1f8f4f";
+    y.fillRect(0, 0, 128, 128);
+    y.save();
+    y.scale(0.5, 0.5);
+    arrow();
+    y.restore();
+    txt("ENTRANCE", 86, 372, 68, "#fff", 430);
+    txt("MAX", 38, 700, 44, "#ffd34d", 150);
+    txt("HEIGHT", 38, 700, 88, "#ffd34d", 150);
+    txt("2.3 m", 84, 895, 68, "#ffd34d", 210);
+  });
+  strip("park", "#e9e5da", () => {
+    txt("PARKING", 100, 280, 68, "#27303a", 460);
+    txt("OPEN 24 HOURS", 60, 770, 70, "#b3402c", 440);
+  });
+  strip("stairs", "#1c6b3f", () => txt("STAIRS  ·  LIFT", 88, 512, 68));
+  strip("up", "#16324f", () => txt("MORE SPACES UP", 84, 512, 68));
+  const sheet = new THREE33.CanvasTexture(e);
+  sheet.colorSpace = THREE33.SRGBColorSpace;
+  sheet.anisotropy = 8;
+  const lamp2 = (m) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aL; varying float vPl;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vPl = aL * 3.984;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPl;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vPl * vec3(1.0, 0.93, 0.8);");
+    };
+    m.customProgramCacheKey = () => "pglamp1";
+    return m;
+  };
+  return pgMats.M = {
+    body: lamp2(new THREE33.MeshStandardMaterial({ map: tex4, vertexColors: true, roughness: 0.88, metalness: 0 })),
+    decal: lamp2(new THREE33.MeshStandardMaterial({ map: sheet, vertexColors: true, roughness: 0.8, metalness: 0, transparent: true, depthWrite: false }))
+  };
 }
 var isGarage = (tg) => !!tg && ((tg.amenity === "parking" || tg.building === "parking") && /multi.?stor(e)?y|multistorey|rooftop|underground_no/.test(tg.parking || "") || tg.building === "parking" && +(tg["building:levels"] || 0) >= 2);
 function busesOf(els, out, W3) {
@@ -87835,7 +88344,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24o";
+var GAME_VER = "2026.12.24p";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -114287,78 +114796,213 @@ function garCarsDrop(k) {
   }
   garCars.delete(k);
 }
-/* parked cars are drawn cheaply: every car in a garage is an instance of one body, one cabin and one wheel mesh (3 draw calls a
-   garage, however many cars). Only the few right next to you become real, stealable cars */
-var garProxies = /* @__PURE__ */ new Map(), _gpM = new THREE76.Matrix4(), _gpQ = new THREE76.Quaternion(), _gpE = new THREE76.Euler(), _gpV = new THREE76.Vector3(), _gpS = new THREE76.Vector3(), _gpC = new THREE76.Color();
-var GAR_REAL_R = 24, GAR_REAL_MAX = 6;
-function garProxyMats() {
-  return garProxyMats.m || (garProxyMats.m = {
-    body: new THREE76.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, metalness: 0.4 }),
-    cab: new THREE76.MeshStandardMaterial({ color: "#1d2228", roughness: 0.15, metalness: 0.5 }),
-    whl: new THREE76.MeshStandardMaterial({ color: "#151515", roughness: 0.9 }),
-    geo: {
-      body: (() => {
-        const g = new THREE76.BoxGeometry(1.8, 0.62, 4.3);
-        g.translate(0, 0.62, 0);
-        return g;
-      })(),
-      cab: (() => {
-        const g = new THREE76.BoxGeometry(1.56, 0.52, 2.2);
-        g.translate(0, 1.19, -0.15);
-        return g;
-      })(),
-      whl: (() => {
-        const g = new THREE76.CylinderGeometry(0.34, 0.34, 0.24, 10);
-        g.rotateZ(Math.PI / 2);
-        return g;
-      })()
+/* parked cars: each floor's are one piece, shaped from the real models. From across the street they're simpler, and one piece for the
+   whole garage. Only the one or two you could reach out and take, on foot, are real cars. */
+var garProxies = /* @__PURE__ */ new Map(), garTpls = /* @__PURE__ */ new Map(), _gpC = new THREE76.Color();
+var GAR_REAL_R = 7, GAR_REAL_MAX = 2;
+/* the few pieces that make a car look like itself: whatever's biggest for what it costs, up to a limit, on plain eight-sided wheels */
+function garTrim(parts, wheels) {
+  const L = [], out = [];
+  for (const p of parts) {
+    const a = p.g.attributes.position, b = new THREE76.Box3(), v = new THREE76.Vector3();
+    for (let i = 0; i < a.count; i++) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(p.M));
+    const d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((x, y) => y - x), t2 = (p.g.index ? p.g.index.count : a.count) / 3, ar = d[0] * d[1];
+    if (ar > 0.012) L.push({ p, t2, s: (ar + (p.tag || p.m.emissive && p.m.emissive.r > 0.2 ? 0.25 : 0) + (p.m.userData.glass ? 3 : 0)) / Math.max(12, t2) });
+  }
+  L.sort((x, y) => y.s - x.s);
+  let left = 330;
+  for (const q of L) if (q.t2 <= left) {
+    left -= q.t2;
+    let m = q.p.m;
+    if (m.userData.glass) {
+      m = new THREE76.MeshStandardMaterial({ color: m.color.clone().lerp(new THREE76.Color("#8a929a"), 0.1), roughness: 0.12, metalness: 0.6 });
+      m.userData.envK = 1.4;
     }
+    out.push({ g: q.p.g, M: q.p.M, m });
+  }
+  const tyre = mat("#15171c", { roughness: 0.92, envK: 0.15 });
+  for (const w2 of wheels) {
+    const p = w2.pivot.position, h = (w2.w || 0.34) / 2, s = Math.sign(p.x) || 1, M2 = new THREE76.Matrix4().makeTranslation(p.x, p.y, p.z), put9 = (P, N3, m) => {
+      const g = new THREE76.BufferGeometry();
+      g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+      g.setAttribute("normal", new THREE76.Float32BufferAttribute(N3, 3));
+      out.push({ g, M: M2, m });
+    }, ring = (k, r, x) => [x, Math.sin(k / 8 * 6.28319) * r, Math.cos(k / 8 * 6.28319) * r], P = [], N3 = [];
+    for (let i = 0; i < 8; i++) for (const [k, x] of [[i, -h], [i + 1, h], [i + 1, -h], [i, -h], [i, h], [i + 1, h]]) P.push(...ring(k, w2.r, x)), N3.push(...ring(k, 1, 0));
+    put9(P, N3, tyre);
+    for (const [r, x, m] of [[w2.r * 0.99, s * h, tyre], [w2.r * 0.62, s * (h + 0.012), mat(w2.col || "#8a8f98", { metalness: 0.5, roughness: 0.4 })]]) {
+      const D = [], E = [];
+      for (let i = 1; i < 7; i++) for (const k of s > 0 ? [0, i + 1, i] : [0, i, i + 1]) D.push(...ring(k, r, x)), E.push(s, 0, 0);
+      put9(D, E, m);
+    }
+  }
+  return fuseGeo(out, "std");
+}
+/* one model, ready to be stamped down: its shape with the wheels on, and which corners take the paint */
+function garTpl(model2) {
+  if (garTpls.has(model2)) return garTpls.get(model2);
+  let T3 = null;
+  try {
+    const m = buildCarMesh("#ffffff", model2), ud = m.userData, F3 = ud.fuse;
+    carOutline(m);
+    const G = [], far = F3 && F3.C && F3.C.far && ud.wheels && ud.wheels.length > 3 && garTrim(F3.C.far, ud.wheels), mb = ud.body.position;
+    if (F3 && F3.paint) G.push([F3.paint.geometry, true]);
+    if (far) G.push([far, false]);
+    let n = 0;
+    for (const [g] of G) n += g.attributes.position.count;
+    if (G.length === 2 && n < 6e3) {
+      T3 = { n, P: new Float32Array(n * 3), N: new Float32Array(n * 3), C: new Uint8Array(n * 4), S: new Uint8Array(n * 4), E: new Uint8Array(n * 4), I: [] };
+      let v = 0;
+      for (const [g, paint2] of G) {
+        const a = g.attributes;
+        for (const i of g.index ? g.index.array : Array.from({ length: a.position.count }, (_, k) => k)) T3.I.push(v + i);
+        for (let i = 0; i < a.position.count; i++, v++) {
+          T3.P[v * 3] = a.position.getX(i) + mb.x;
+          T3.P[v * 3 + 1] = a.position.getY(i) + mb.y;
+          T3.P[v * 3 + 2] = a.position.getZ(i) + mb.z;
+          T3.N[v * 3] = a.normal.getX(i);
+          T3.N[v * 3 + 1] = a.normal.getY(i);
+          T3.N[v * 3 + 2] = a.normal.getZ(i);
+          if (paint2) T3.C[v * 4 + 3] = 1, T3.S.set([66, 100, 128, 0], v * 4);
+          else {
+            /* (kept as square roots, so eight bits is plenty) */
+            for (let q = 0; q < 3; q++) T3.C[v * 4 + q] = Math.round(255 * Math.sqrt(Math.min(1, [a.color.getX(i), a.color.getY(i), a.color.getZ(i)][q])));
+            T3.S.set([a.aS.getX(i) * 255, a.aS.getY(i) * 255, a.aS.getZ(i) * 255, 0], v * 4);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.warn("[overpass] parked car", model2, e);
+  }
+  garTpls.set(model2, T3);
+  return T3;
+}
+/* the simple one: a body and a cabin with sloping glass */
+var GAR_LO = null;
+function garLo() {
+  if (GAR_LO) return GAR_LO;
+  const P = [], N3 = [], C2 = [], I = [], quad = (a, b, c, d, k) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], x = u[1] * w2[2] - u[2] * w2[1], y = u[2] * w2[0] - u[0] * w2[2], z = u[0] * w2[1] - u[1] * w2[0], l = Math.hypot(x, y, z) || 1, o = P.length / 3;
+    for (const p of [a, b, c, d]) P.push(...p), N3.push(x / l, y / l, z / l), C2.push(k);
+    I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }, shell = (R5, kinds) => {
+    for (let j = 0; j + 1 < R5.length; j++) {
+      const [y0, w0, f0, b0] = R5[j], [y1, w1, f1, b1] = R5[j + 1], k = kinds[j], A = [[-w0, y0, b0], [w0, y0, b0], [w0, y0, f0], [-w0, y0, f0]], B2 = [[-w1, y1, b1], [w1, y1, b1], [w1, y1, f1], [-w1, y1, f1]];
+      for (let i = 0; i < 4; i++) quad(A[(i + 1) % 4], A[i], B2[i], B2[(i + 1) % 4], k);
+    }
+    const [y, w2, f, b] = R5[R5.length - 1];
+    quad([-w2, y, f], [w2, y, f], [w2, y, b], [-w2, y, b], 1);
+  };
+  shell([[0.05, 0.8, 1.9, -1.9], [0.34, 0.86, 2.1, -2.1], [0.62, 0.9, 2.15, -2.15], [0.9, 0.84, 1.95, -2.05]], [0, 1, 1]);
+  shell([[0.88, 0.78, 0.95, -1.6], [1.36, 0.6, 0.25, -1.05]], [2]);
+  return GAR_LO = { P, N: N3, K: C2, I, n: P.length / 3 };
+}
+/* put a list of cars into one mesh. R: where each one's corners start, so any of them can be folded away */
+function garBake(G, list, hi) {
+  let n = 0, ni = 0;
+  const T3 = list.map((i) => hi ? garTpl(G.slots[i].model) || garTpl("coupe") : null), lo = garLo();
+  for (const t2 of T3) n += t2 ? t2.n : lo.n, ni += (t2 || lo).I.length;
+  const P = new Float32Array(n * 3), N3 = new Int8Array(n * 4), C2 = new Uint16Array(n * 4), S2 = new Uint8Array(n * 4), I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), R5 = /* @__PURE__ */ new Map();
+  let v = 0, w2 = 0;
+  list.forEach((si, li) => {
+    const q = G.slots[si], t2 = T3[li], src = t2 || lo, c = Math.cos(q.yaw), s = Math.sin(q.yaw), ox = q.x - G.x, oy = q.y - G.y, oz = q.z - G.z, v0 = v;
+    _gpC.set(q.col);
+    const pc = [_gpC.r, _gpC.g, _gpC.b].map((k) => Math.round(k * 65535));
+    for (const i of src.I) I[w2++] = v0 + i;
+    for (let i = 0; i < src.n; i++, v++) {
+      const x = src.P[i * 3], z = src.P[i * 3 + 2], a = src.N[i * 3], b = src.N[i * 3 + 2];
+      P[v * 3] = ox + x * c + z * s;
+      P[v * 3 + 1] = oy + src.P[i * 3 + 1];
+      P[v * 3 + 2] = oz - x * s + z * c;
+      N3[v * 4] = Math.round((a * c + b * s) * 127);
+      N3[v * 4 + 1] = Math.round(src.N[i * 3 + 1] * 127);
+      N3[v * 4 + 2] = Math.round((b * c - a * s) * 127);
+      C2[v * 4 + 3] = 65535;
+      if (t2) {
+        for (let k = 0; k < 3; k++) C2[v * 4 + k] = t2.C[i * 4 + 3] ? pc[k] : Math.round((t2.C[i * 4 + k] / 255) ** 2 * 65535);
+        for (let k = 0; k < 4; k++) S2[v * 4 + k] = t2.S[i * 4 + k];
+      } else {
+        const K3 = lo.K[i];
+        for (let k = 0; k < 3; k++) C2[v * 4 + k] = K3 === 1 ? pc[k] : K3 === 2 ? 900 : 600;
+        S2.set(K3 === 1 ? [72, 100, 120, 0] : K3 === 2 ? [30, 120, 170, 0] : [235, 0, 20, 0], v * 4);
+      }
+    }
+    R5.set(si, [v0, v - v0]);
   });
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE76.BufferAttribute(N3, 4, true));
+  g.setAttribute("color", new THREE76.BufferAttribute(C2, 4, true));
+  g.setAttribute("aS", new THREE76.BufferAttribute(S2, 4, true));
+  g.setAttribute("aEm", new THREE76.BufferAttribute(new Uint8Array(n * 4), 4, true));
+  g.setIndex(new THREE76.BufferAttribute(I, 1));
+  g.computeBoundingSphere();
+  const m = new THREE76.Mesh(g, fuseCarMat());
+  m.position.set(G.x, G.y, G.z);
+  m.receiveShadow = true;
+  m.visible = false;
+  m.name = "parked";
+  scene.add(m);
+  return { m, R: R5, P0: P.slice() };
+}
+/* fold one away, or put it back */
+function garFold(B2, i, show) {
+  const r = B2 && B2.R.get(i);
+  if (!r) return;
+  const at = B2.m.geometry.attributes.position, a = r[0] * 3, b = (r[0] + r[1]) * 3;
+  if (show) at.array.set(B2.P0.subarray(a, b), a);
+  else for (let k = a; k < b; k += 3) at.array[k] = B2.P0[a], at.array[k + 1] = B2.P0[a + 1], at.array[k + 2] = B2.P0[a + 2];
+  at.needsUpdate = true;
 }
 function garProxySet(P, i, show) {
-  const q = P.G.slots[i], s = show ? 1 : 0;
-  _gpE.set(0, q.yaw, 0);
-  _gpQ.setFromEuler(_gpE);
-  _gpS.set(s, s, s);
-  _gpV.set(q.x, q.y, q.z);
-  _gpM.compose(_gpV, _gpQ, _gpS);
-  P.body.setMatrixAt(i, _gpM);
-  P.cab.setMatrixAt(i, _gpM);
-  const c = Math.cos(q.yaw), sn = Math.sin(q.yaw);
-  let w = 0;
-  for (const [lx, lz] of [[-0.86, 1.35], [0.86, 1.35], [-0.86, -1.35], [0.86, -1.35]]) {
-    _gpV.set(q.x + lx * c + lz * sn, q.y + 0.34, q.z - lx * sn + lz * c);
-    _gpM.compose(_gpV, _gpQ, _gpS);
-    P.whl.setMatrixAt(i * 4 + w++, _gpM);
-  }
-  P.body.instanceMatrix.needsUpdate = P.cab.instanceMatrix.needsUpdate = P.whl.instanceMatrix.needsUpdate = true;
+  if (P.shown[i] === show) return;
   P.shown[i] = show;
+  garFold(P.lo, i, show);
+  garFold(P.hi[P.G.slots[i].k], i, show);
 }
 function garProxyMake(G) {
-  const M = garProxyMats(), n = G.slots.length;
-  const P = { G, body: new THREE76.InstancedMesh(M.geo.body, M.body, n), cab: new THREE76.InstancedMesh(M.geo.cab, M.cab, n), whl: new THREE76.InstancedMesh(M.geo.whl, M.whl, n * 4), shown: [] };
-  G.slots.forEach((q, i) => {
-    _gpC.set(q.col);
-    P.body.setColorAt(i, _gpC);
-  });
-  if (P.body.instanceColor) P.body.instanceColor.needsUpdate = true;
-  for (const m of [P.body, P.cab, P.whl]) {
-    m.castShadow = m === P.body;
-    m.receiveShadow = true;
-    m.frustumCulled = false;
-    scene.add(m);
-  }
-  for (let i = 0; i < n; i++) garProxySet(P, i, !garTaken.has(G.key + "#" + i));
+  const P = { G, lo: garBake(G, G.slots.map((_, i) => i), false), hi: [], shown: G.slots.map(() => true), lists: Array.from({ length: G.n }, () => []) };
+  G.slots.forEach((q, i) => P.lists[q.k].push(i));
+  G.slots.forEach((_, i) => garTaken.has(G.key + "#" + i) && garProxySet(P, i, false));
   return P;
 }
 function garProxyDrop(key2) {
   const P = garProxies.get(key2);
   if (!P) return;
-  for (const m of [P.body, P.cab, P.whl]) {
-    scene.remove(m);
-    m.dispose();
+  for (const B2 of [P.lo, ...P.hi]) if (B2) {
+    scene.remove(B2.m);
+    B2.m.geometry.dispose();
   }
   garProxies.delete(key2);
+}
+/* what to draw of a garage from here: just the floor you're on when you're in it (two, on a ramp), all of them from the pavement, the simple
+   ones from further off. One new piece at a time, so nothing stutters as you drive up */
+function garProxyShow(P, ref, budget) {
+  const G = P.G, dx = ref.x - G.x, dz = ref.z - G.z, u = Math.abs(dx * G.ux + dz * G.uz) - G.hl, v = Math.abs(dz * G.ux - dx * G.uz) - G.hw, out = Math.hypot(Math.max(0, u), Math.max(0, v)), kf = ((ref.y || 0) - G.y) / G.fh, near = out < 16, on = (k) => out >= 1 || Math.abs(k - kf) < 0.95;
+  let ready = near;
+  if (near) for (let k = 0; k < G.n; k++) {
+    if (!P.lists[k].length || P.hi[k]) continue;
+    if (on(k)) ready = false;
+    if (budget.n <= 0) continue;
+    const need = P.lists[k].map((i) => G.slots[i].model).find((m) => !garTpls.has(m));
+    budget.n--;
+    if (need) garTpl(need);
+    else {
+      P.hi[k] = garBake(G, P.lists[k], true);
+      for (const i of P.lists[k]) if (!P.shown[i]) garFold(P.hi[k], i, false);
+    }
+  }
+  P.lo.m.visible = !ready;
+  P.hi.forEach((B2, k) => B2 && (B2.m.visible = ready && on(k)));
+  if (out > 90) for (let k = 0; k < P.hi.length; k++) if (P.hi[k]) {
+    scene.remove(P.hi[k].m);
+    P.hi[k].m.geometry.dispose();
+    P.hi[k] = null;
+  }
+  /* markings and signs are too small to see from far away, and nor does its shadow matter */
+  if (G.dec) G.dec.visible = out < 170;
+  if (G.mesh) G.mesh.castShadow = out < 130;
 }
 function garCarsStep() {
   if (mode !== "world" || !world.garages) {
@@ -114369,7 +115013,7 @@ function garCarsStep() {
   const ref = foot || player;
   if ((W2.garScanT = (W2.garScanT || 0) - (W2.frameDt || 0.016)) <= 0) {
     W2.garScanT = 0.3;
-    const live = /* @__PURE__ */ new Set(), near = [];
+    const live = /* @__PURE__ */ new Set(), near = [], budget = { n: 1 };
     for (const G of world.garages) {
       if (!G.slots || !G.slots.length) continue;
       const dG = Math.hypot(G.x - ref.x, G.z - ref.z);
@@ -114386,11 +115030,13 @@ function garCarsStep() {
           continue;
         }
       }
-      if (dG < 140) G.slots.forEach((q, i) => {
+      garProxyShow(P, ref, budget);
+      /* sitting in your own car there's nothing to take, so none of them needs to be real */
+      if (foot && dG < 140) G.slots.forEach((q, i) => {
         const k = G.key + "#" + i;
         if (garTaken.has(k)) return;
         const d = Math.hypot(q.x - ref.x, q.z - ref.z);
-        if (d < GAR_REAL_R && Math.abs((ref.y || 0) - q.y) < 4) near.push([d, k, q, P, i]);
+        if (d < GAR_REAL_R && Math.abs((ref.y || 0) - q.y) < 2) near.push([d, k, q, P, i]);
       });
     }
     for (const k of [...garProxies.keys()]) if (!live.has(k)) garProxyDrop(k);
@@ -114437,7 +115083,7 @@ function garCarsStep() {
   for (const P of garProxies.values()) {
     if (Math.abs(P.G.x - ref.x) > 120 || Math.abs(P.G.z - ref.z) > 120) continue;
     P.G.slots.forEach((q, i) => {
-      if (P.shown[i] && Math.abs(q.x - ref.x) < 5 && Math.abs(q.z - ref.z) < 5) hitOne(q);
+      if (P.shown[i] && Math.abs(q.x - ref.x) < 6 && Math.abs(q.z - ref.z) < 6 && Math.abs((ref.y || 0) - q.y) < 2) hitOne(garTpls.get(q.model) ? { x: q.x, y: q.y, z: q.z, yaw: q.yaw, mesh: { userData: { model: q.model } } } : q);
     });
   }
 }
