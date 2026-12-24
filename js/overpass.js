@@ -17,7 +17,6 @@ var __export = (target, all) => {
 var planes_exports = {};
 __export(planes_exports, {
   LivePlanes: () => LivePlanes,
-  jumboGeo: () => jumboGeo
 });
 import * as THREE4 from "three";
 import { mergeGeometries as mergeGeometries2 } from "three/addons/utils/BufferGeometryUtils.js";
@@ -28,94 +27,6 @@ function haversine(la1, lo1, la2, lo2) {
 function bearing(la1, lo1, la2, lo2) {
   const r = Math.PI / 180, y = Math.sin((lo2 - lo1) * r) * Math.cos(la2 * r), x = Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos((lo2 - lo1) * r);
   return (Math.atan2(y, x) / r + 360) % 360;
-}
-function jumboGeo() {
-  return jumbo();
-}
-function jumbo() {
-  if (GEO) return GEO;
-  const white = [], grey = [], blue = [], glass = [];
-  const NI3 = (g) => g.index ? g.toNonIndexed() : g;
-  const put4 = (list, g) => list.push(NI3(g));
-  const fus = new THREE4.CylinderGeometry(3.2, 3.2, 52, 20);
-  fus.rotateX(Math.PI / 2);
-  put4(white, fus);
-  const nose = new THREE4.SphereGeometry(3.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-  nose.rotateX(Math.PI / 2);
-  nose.scale(1, 0.95, 2.4);
-  nose.translate(0, -0.15, 26);
-  put4(white, nose);
-  const tail = new THREE4.ConeGeometry(3.2, 16, 20);
-  tail.rotateX(-Math.PI / 2);
-  tail.scale(1, 0.7, 1);
-  tail.translate(0, 0.9, -34);
-  put4(white, tail);
-  const hump = new THREE4.CapsuleGeometry(2.3, 16, 6, 14);
-  hump.rotateX(Math.PI / 2);
-  hump.scale(1, 0.85, 1);
-  hump.translate(0, 2.4, 15);
-  put4(white, hump);
-  const cock = new THREE4.BoxGeometry(2.6, 0.7, 1.6);
-  cock.translate(0, 3.3, 24.3);
-  put4(glass, cock);
-  const belly = new THREE4.CylinderGeometry(3.25, 3.25, 50, 20, 1, true, -Math.PI * 0.38, Math.PI * 0.76);
-  belly.rotateX(Math.PI / 2);
-  put4(grey, belly);
-  const stripe = new THREE4.CylinderGeometry(3.28, 3.28, 52, 20, 1, true, Math.PI * 1.42, Math.PI * 0.08);
-  stripe.rotateX(Math.PI / 2);
-  put4(blue, stripe);
-  const stripe2 = stripe.clone();
-  stripe2.scale(-1, 1, 1);
-  put4(blue, stripe2);
-  const wing = (sd) => {
-    const s = new THREE4.Shape();
-    s.moveTo(0, 6);
-    s.lineTo(32 * sd, -14);
-    s.lineTo(32 * sd, -18);
-    s.lineTo(0, -6);
-    s.closePath();
-    const g = new THREE4.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false });
-    g.rotateX(Math.PI / 2);
-    g.translate(0, -1.2, 2);
-    return g;
-  };
-  put4(white, wing(1));
-  put4(white, wing(-1));
-  for (const [x, z] of [[-11, -1.5], [-21, -8], [11, -1.5], [21, -8]]) {
-    const e = new THREE4.CylinderGeometry(1.3, 1.1, 5.5, 14);
-    e.rotateX(Math.PI / 2);
-    e.translate(x, -3.2, z + 1);
-    put4(grey, e);
-    const py = new THREE4.BoxGeometry(0.4, 1.6, 3.5);
-    py.translate(x, -2, z + 0.5);
-    put4(white, py);
-  }
-  const fin = new THREE4.Shape();
-  fin.moveTo(0, 0);
-  fin.lineTo(-12, 0);
-  fin.lineTo(-16, 15);
-  fin.lineTo(-10.5, 15);
-  fin.closePath();
-  const fg = new THREE4.ExtrudeGeometry(fin, { depth: 0.6, bevelEnabled: false });
-  fg.rotateY(-Math.PI / 2);
-  fg.translate(0.3, 2.2, -22);
-  put4(blue, fg);
-  for (const sd of [1, -1]) {
-    const st = new THREE4.Shape();
-    st.moveTo(0, 0);
-    st.lineTo(11 * sd, -6);
-    st.lineTo(11 * sd, -9);
-    st.lineTo(0, -6);
-    st.closePath();
-    const g = new THREE4.ExtrudeGeometry(st, { depth: 0.5, bevelEnabled: false });
-    g.rotateX(Math.PI / 2);
-    g.translate(0, 1.2, -29);
-    put4(white, g);
-  }
-  const all = [white, grey, blue, glass].map((l) => mergeGeometries2(l));
-  GEO = mergeGeometries2(all, true);
-  GEO.computeBoundingSphere();
-  return GEO;
 }
 function makeTag() {
   const c = document.createElement("canvas");
@@ -176,19 +87,8 @@ var init_planes = __esm({
         this.source = "";
         this.failed = 0;
         this.status = "idle";
-        const mats9 = [
-          new THREE4.MeshStandardMaterial({ color: "#f4f6f8", roughness: 0.35, metalness: 0.2, fog: false }),
-          new THREE4.MeshStandardMaterial({ color: "#9aa3ad", roughness: 0.45, metalness: 0.5, fog: false }),
-          new THREE4.MeshStandardMaterial({ color: "#1f4fa8", roughness: 0.4, metalness: 0.2, fog: false, side: THREE4.DoubleSide }),
-          new THREE4.MeshStandardMaterial({ color: "#10161f", roughness: 0.1, metalness: 0.6, fog: false })
-        ];
-        this.mats = mats9;
-        this.flashMat = mats9.map((m) => {
-          const c = m.clone();
-          c.emissive = new THREE4.Color("#ff5a2a");
-          c.emissiveIntensity = 0.9;
-          return c;
-        });
+        this.mats = airSkin({ fog: false });
+        this.flashMat = airSkin({ fog: false, emissiveMap: null, emissive: "#ff5a2a", emissiveIntensity: 0.9 });
         const sc2 = document.createElement("canvas");
         sc2.width = sc2.height = 64;
         const x = sc2.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -299,7 +199,7 @@ var init_planes = __esm({
         p.taggedPass = false;
         p.smoke = 0;
         if (!p.mesh) {
-          p.mesh = new THREE4.Mesh(jumbo(), this.mats);
+          p.mesh = new THREE4.Mesh(jumboSkin(), this.mats);
           p.mesh.castShadow = false;
           this.scene.add(p.mesh);
           p.tag = makeTag();
@@ -11487,6 +11387,164 @@ function guessH(tags, type, area, id, isHouse, flats) {
   if (area < 45) return 3.3;
   return us ? d < 0.1 ? lv(q < 0.7 ? 1 : 2) : d < 0.2 ? lv(q < 0.5 ? 1 : q < 0.9 ? 2 : 3) : lv(2 + Math.floor(q * 2)) : d < 0.1 ? lv(q < 0.5 ? 1 : 2) : lv(2 + Math.floor(q * 2));
 }
+/* ---------- airport buildings, on the outlines they really have: glass terminals with a roof that floats out past the walls, control towers,
+   hangars. Same materials as every other building, so they cost nothing extra to draw ---------- */
+var AIR_STYLE = null;
+function roofSpan(Bs, o, u0, u1, v0, v1, y, rise, c, kind, n = 8) {
+  /* one curved (or peaked) piece of roof over part of a box, its ends glazed */
+  const P = (u, v, h) => {
+    const U3 = o.cu + u, V3 = o.cv + v;
+    return [U3 * o.dx - V3 * o.dz, y + h, U3 * o.dz + V3 * o.dx];
+  }, out = (su, sv, sy) => [su * o.dx - sv * o.dz, sy, su * o.dz + sv * o.dx], gl = new THREE22.Color("#b9d2de");
+  if (kind === "peak") {
+    const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, K9 = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], q = K9.map(([a, b]) => [(a + mu * 2) / 3, (b + mv * 2) / 3]);
+    for (let i = 0; i < 4; i++) {
+      const a = K9[i], b = K9[(i + 1) % 4], e = q[i], f = q[(i + 1) % 4], d = out((a[0] + b[0]) / 2 - mu, (a[1] + b[1]) / 2 - mv, 0.6 * (u1 - u0));
+      /* swept like a tent: shallow at the edge, steep at the pole */
+      face(Bs.trim, [P(a[0], a[1], 0), P(b[0], b[1], 0), P(f[0], f[1], rise * 0.38), P(e[0], e[1], rise * 0.38)], [[0, 0], [1, 0], [1, 1], [0, 1]], c.clone().multiplyScalar(1 - i % 2 * 0.05), d);
+      face(Bs.trim, [P(e[0], e[1], rise * 0.38), P(f[0], f[1], rise * 0.38), P(mu, mv, rise)], [[0, 0], [1, 0], [0.5, 1]], c.clone().multiplyScalar(0.97 - i % 2 * 0.05), d);
+    }
+    return;
+  }
+  for (let i = 0; i < n; i++) {
+    const a = i / n, b = (i + 1) / n, h = (t2) => rise * Math.sin(t2 * Math.PI), va = v0 + (v1 - v0) * a, vb = v0 + (v1 - v0) * b;
+    face(Bs.metal, [P(u0, va, h(a)), P(u1, va, h(a)), P(u1, vb, h(b)), P(u0, vb, h(b))], [[0, a], [(u1 - u0) / 8, a], [(u1 - u0) / 8, b], [0, b]], c, out(0, 0, 1));
+    for (const s of [0, 1]) face(Bs.trim, [P(s ? u1 : u0, va, -0.1), P(s ? u1 : u0, vb, -0.1), P(s ? u1 : u0, vb, h(b)), P(s ? u1 : u0, va, h(a))], [[0, 0], [1, 0], [1, 1], [0, 1]], gl, out(s ? 1 : -1, 0, 0));
+  }
+}
+function terminalBuilding(Bs, poly, tags, id, area) {
+  const LK = AIR_STYLE, h = Math.min(42, Math.max(area > 1500 ? 9 : 6.5, parseFloat(tags.height) || (parseFloat(tags["building:levels"]) || 0) * 4.4 + (tags["building:levels"] ? 1.6 : 0) || LK.h || 12)), C9 = (q) => new THREE22.Color(q), wc = C9(tags["building:colour"] || LK.c), rc = C9(LK.k), ac = C9(LK.a), wh = C9("#eef1f3");
+  walls(Bs.trim, offsetPoly(poly, 0.05), 0, 0.8, C9("#5f666d"), { band: true });
+  const lo = LK.w === "glass" ? 0.8 : h > 9 ? 4.6 : 3.4;
+  if (LK.w !== "glass") {
+    walls(Bs[LK.w] || Bs.modern, poly, 0.8, lo, wc, { win: { s: id % 12, bay: BAY, lv: poly.map(() => 7) }, floor: 3.8 });
+    walls(Bs.glass, offsetPoly(poly, 0.07), 1.3, lo - 1.7, C9("#cddfe8"), { band: true });
+    walls(Bs.trim, offsetPoly(poly, 0.12), lo - 0.25, lo + 0.1, wh, { band: true });
+  }
+  walls(Bs.glass, poly, lo, h - 1.2, LK.w === "glass" ? wc : C9("#cddfe8"), { win: null, bay: 3 });
+  /* white fins down the long walls */
+  let left = 70;
+  for (let i = 0; i < poly.length && left > 0; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 14) continue;
+    const n = Math.max(1, Math.round(l / 9)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+    for (let k = 1; k < n && left-- > 0; k++) box5(Bs.trim, a[0] + (b[0] - a[0]) * k / n + nx * 0.1, a[1] + (b[1] - a[1]) * k / n + nz * 0.1, 0.14, 0.18, 0, h - 1.2, wh, yaw);
+  }
+  /* the roof reaches out over the walls, its edge in the airport's own colour */
+  const e = offsetPoly(poly, h > 9 ? 2 : 1.2);
+  walls(Bs.metal, e, h - 1.2, h, rc, { band: true, shade: 0.02 });
+  walls(Bs.trim, offsetPoly(poly, h > 9 ? 2.04 : 1.24), h - 0.5, h - 0.25, ac, { band: true, shade: 0 });
+  capTris(Bs.trim, e, h - 1.2, 4, wh.clone().multiplyScalar(0.85), true);
+  capTris(Bs.flat, e, h, 6, rc.clone().multiplyScalar(0.92));
+  const o = obb(poly), rect = o ? area / o.A : 0;
+  if (!o) return;
+  if (rect > 0.74 && o.W > 9 && o.W < 130) {
+    const a = o.L / 2 - 1.5, b = o.W / 2 - 1.5, y = h + 0.02;
+    if (LK.r === "vault") roofSpan(Bs, o, -a, a, -b, b, y, Math.min(9, o.W * 0.15), rc);
+    else if (LK.r === "wave") {
+      /* waves run across the building, one after another */
+      const n = Math.max(1, Math.min(8, Math.round(o.L / 28))), t2 = { dx: -o.dz, dz: o.dx, cu: o.cv, cv: -o.cu };
+      for (let k = 0; k < n; k++) roofSpan(Bs, t2, -b, b, -a + 2 * a * k / n, -a + 2 * a * (k + 1) / n, y, Math.min(5.5, 2 * a / n * 0.17), rc, "", 6);
+    } else if (LK.r === "peaks" || LK.r === "domes") {
+      const m = Math.max(1, Math.min(3, Math.round(o.W / 30))), n = Math.max(1, Math.min(14, Math.round(2 * a / (2 * b / m)))), R5 = LK.r === "peaks" ? 0.62 : 0.3;
+      for (let k = 0; k < n; k++) for (let j = 0; j < m; j++) roofSpan(Bs, o, -a + 2 * a * k / n, -a + 2 * a * (k + 1) / n, -b + 2 * b * j / m, -b + 2 * b * (j + 1) / m, y, Math.min(13, 2 * b / m * R5), rc, "peak");
+    } else if (LK.r === "wing") {
+      /* a second roof hovering over a band of glass, tipped up along one side */
+      const P = (u, v, yy) => [(o.cu + u) * o.dx - (o.cv + v) * o.dz, yy, (o.cu + u) * o.dz + (o.cv + v) * o.dx], A = a * 0.86, B2 = b * 0.7, y1 = h + 2.2, y2 = h + 2.2 + Math.min(4.5, o.W * 0.1), gl = C9("#b9d2de"), up2 = [0, 1, 0], ov = 2.4;
+      const cr = [[-A, -B2, y1], [A, -B2, y1], [A, B2, y2], [-A, B2, y2]], D3 = [[o.dz, 0, -o.dx], [o.dx, 0, o.dz], [-o.dz, 0, o.dx], [-o.dx, 0, -o.dz]], U4 = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let i = 0; i < 4; i++) {
+        const p = cr[i], q = cr[(i + 1) % 4];
+        face(Bs.glass, [P(p[0], p[1], h), P(q[0], q[1], h), P(q[0], q[1], q[2]), P(p[0], p[1], p[2])], [[0, 0], [Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3) / GRID, 0], [Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3) / GRID, 1 / GRID], [0, 1 / GRID]], gl, D3[i]);
+      }
+      const T3 = [[-A - ov, -B2 - ov, y1 - 0.25], [A + ov, -B2 - ov, y1 - 0.25], [A + ov, B2 + ov, y2 + 0.25], [-A - ov, B2 + ov, y2 + 0.25]];
+      face(Bs.metal, T3.map((p) => P(p[0], p[1], p[2] + 0.5)), [[0, 0], [2 * A / 8, 0], [2 * A / 8, 1], [0, 1]], rc, up2);
+      face(Bs.trim, T3.map((p) => P(...p)), U4, wh, [0, -1, 0]);
+      for (let i = 0; i < 4; i++) {
+        const p = T3[i], q = T3[(i + 1) % 4];
+        face(Bs.trim, [P(...p), P(...q), P(q[0], q[1], q[2] + 0.5), P(p[0], p[1], p[2] + 0.5)], U4, i === 2 ? ac : wh, D3[i]);
+      }
+    }
+  }
+  if (LK.r === "flat" || rect <= 0.74) {
+    /* a raised strip of roof lights where there's room for one, and plant */
+    const r = rng2(id % 2147483647 ^ 77), q = offsetPoly(poly, -7);
+    if (poly.length <= 24 && q.every(([x, z]) => pip(x, z, poly)) && -polyArea(q) > 200 && -polyArea(q) < area) {
+      walls(Bs.glass, q, h, h + 2.2, C9("#b9d2de"), { win: null, bay: 3 });
+      walls(Bs.metal, offsetPoly(q, 0.8), h + 2.2, h + 2.7, rc, { band: true });
+      capTris(Bs.flat, offsetPoly(q, 0.8), h + 2.7, 6, rc);
+    } else for (let k = 0, n = 0; k < 40 && n < Math.min(9, area / 500); k++) {
+      const u = (r() - 0.5) * o.L, v = (r() - 0.5) * o.W, U3 = o.cu + u, V3 = o.cv + v, x = U3 * o.dx - V3 * o.dz, z = U3 * o.dz + V3 * o.dx;
+      if (![[4, 0], [-4, 0], [0, 4], [0, -4]].every(([a, b]) => pip(x + a, z + b, poly))) continue;
+      n++;
+      box5(Bs.metal, x, z, 1.5 + r() * 1.4, 1.2 + r(), h, 1.4 + r(), C9("#c3c8cc"), Math.atan2(o.dz, o.dx));
+    }
+  }
+}
+/* the tower: a shaft, a flare, a gallery, then the glass room leaning outwards with its roof and beacons */
+function towerBuilding(Bs, poly, tags, area) {
+  const LK = AIR_STYLE, kind = LK.t[1], o = obb(poly);
+  if (!o) return;
+  const C9 = (q) => new THREE22.Color(q), cx = o.cu * o.dx - o.cv * o.dz, cz = o.cu * o.dz + o.cv * o.dx, y9 = Math.atan2(o.dz, o.dx), h = Math.min(135, Math.max(16, parseFloat(tags.height) || (parseFloat(tags["building:levels"]) || 0) * 3.6 || LK.t[0])), cr = Math.max(3.8, Math.min(8, Math.min(o.W, o.L) / 2 * (area < 260 ? 1.1 : 0.5), h * 0.14)), n = kind === "square" ? 4 : 10, wh = C9("#e9ebec"), sh = C9(LK.w === "brick" ? LK.c : "#d9d8d3"), ac = C9(LK.a);
+  if (area > 160) {
+    walls(Bs.modern, poly, 0, 4.4, wh, { win: null, floor: 3.6 });
+    capTris(Bs.flat, poly, 4.4, 6, C9("#a9aeb2"));
+  }
+  const ring = (B2, r0, r1, a, b, c, x = cx, z = cz, k = 1) => {
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n * Math.PI * 2 + (n === 4 ? Math.PI / 4 - y9 : 0), t1 = t0 + Math.PI * 2 / n, q = n === 4 ? 1.35 : 1, p = (t2, r, y) => [x + Math.sin(t2) * r * q, y, z + Math.cos(t2) * r * q], m = (t0 + t1) / 2;
+      face(B2, [p(t0, r0, a), p(t1, r0, a), p(t1, r1, b), p(t0, r1, b)], [[i / GRID, 0], [(i + 1) / GRID, 0], [(i + 1) / GRID, k / GRID], [i / GRID, k / GRID]], c.clone().multiplyScalar(0.94 + 0.06 * Math.cos(m)), [Math.sin(m), r0 > r1 && b - a < 0.05 ? 1 : r1 > r0 && b - a < 0.05 ? -1 : 0, Math.cos(m)]);
+    }
+  }, top = h - 9.4, rs = cr * (kind === "slim" ? 0.5 : kind === "torch" ? 0.42 : 0.6);
+  if (kind === "twin") for (const s of [-1, 1]) box5(Bs.trim, cx + s * Math.cos(y9) * cr * 0.95, cz + s * Math.sin(y9) * cr * 0.95, cr * 0.3, cr * 0.62, 0, top + 1.5, sh, y9);
+  else {
+    ring(Bs.trim, rs * 1.18, rs, 0, top, sh);
+    for (const f of [0.35, 0.68]) ring(Bs.trim, rs * (1.2 - f * 0.18), rs * (1.2 - f * 0.18), top * f, top * f + 0.7, ac);
+  }
+  ring(Bs.trim, kind === "twin" ? cr * 0.9 : rs, cr, top, top + (kind === "torch" ? 3.4 : 2.2), wh);
+  ring(Bs.trim, cr, cr, top + (kind === "torch" ? 3.4 : 2.2), h - 4.6, wh);
+  ring(Bs.trim, cr * 1.16, cr * 1.16, h - 4.9, h - 4.5, ac);
+  ring(Bs.trim, cr * 1.16, cr * 0.8, h - 4.5, h - 4.49, C9("#8d959c"));
+  ring(Bs.trim, cr * 0.9, cr * 1.16, h - 4.91, h - 4.9, C9("#9aa1a7"));
+  ring(Bs.glass, cr * 0.86, cr * 1.04, h - 4.5, h - 1.5, C9("#7fa3b3"));
+  ring(Bs.trim, cr * 1.16, cr * 1.16, h - 1.5, h - 0.8, wh);
+  ring(Bs.trim, cr * 1.16, 0.01, h - 0.8, h - 0.4, wh.clone().multiplyScalar(0.9));
+  ring(Bs.trim, cr, cr * 1.16, h - 1.51, h - 1.5, C9("#9aa1a7"));
+  box5(Bs.trim, cx, cz, 0.12, 0.12, h - 0.5, 5, C9("#d2433a"), 0);
+  box5(Bs.trim, cx + cr * 0.4, cz, 0.7, 0.18, h - 0.4, 1.1, C9("#d2433a"), 0.6);
+}
+function hangarBuilding(Bs, poly, tags, id, area) {
+  const o = obb(poly), C9 = (q) => new THREE22.Color(q), h = Math.min(30, parseFloat(tags.height) || Math.max(6, Math.min(16, 4.5 + Math.sqrt(area) * 0.16))), r = rng2(id % 2147483647 ^ 91), wc = C9(tags["building:colour"] || pick(["#dfe3e6", "#c9d2d8", "#d8d2c4", "#b9c7d2"], r())), rc = C9(pick(["#8d979f", "#6f7f8a", "#a9afb3"], r()));
+  if (!o || area / o.A < 0.7) return false;
+  walls(Bs.ind, poly, 0, h, wc, { win: null, floor: 4.2, band: true });
+  const a = o.L / 2 + 0.4, b = o.W / 2 + 0.4;
+  if (o.W < 70) roofSpan(Bs, o, -a, a, -b, b, h, Math.min(8, o.W * 0.16), rc);
+  else capTris(Bs.metal, poly, h, 8, rc);
+  /* its big sliding doors: on the side away from the street */
+  const fi = BCTX && BCTX.front ? BCTX.front(poly) : 0, F9 = (i) => {
+    const p = poly[i], q = poly[(i + 1) % poly.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    return { p, q, l, nx: -(q[1] - p[1]) / l, nz: (q[0] - p[0]) / l };
+  }, s = F9(Math.max(0, fi));
+  let best = null, bs = 1e9;
+  for (let i = 0; i < poly.length; i++) {
+    const e = F9(i);
+    if (e.l < 9) continue;
+    const k = (e.nx * s.nx + e.nz * s.nz) * 40 - Math.min(60, e.l) * 0.5;
+    if (k < bs) bs = k, best = e;
+  }
+  if (best) {
+    const n = Math.max(3, Math.min(10, Math.round(best.l / 6))), m = Math.min(1.2, best.l * 0.06), dh = h * 0.8, tx2 = (best.q[0] - best.p[0]) / best.l, tz = (best.q[1] - best.p[1]) / best.l;
+    for (let k = 0; k < n; k++) {
+      const w2 = (best.l - 2 * m) / n, f = 0.1 + k % 2 * 0.08, at = (d) => [best.p[0] + tx2 * d + best.nx * f, best.p[1] + tz * d + best.nz * f], A = at(m + w2 * k), B2 = at(m + w2 * (k + 1)), c = C9(k % 2 ? "#eef1f3" : "#dde2e6"), gl = C9("#6f8b9a");
+      face(Bs.trim, [[A[0], 0, A[1]], [B2[0], 0, B2[1]], [B2[0], dh, B2[1]], [A[0], dh, A[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]], c, [best.nx, 0, best.nz]);
+      const A2 = at(m + w2 * (k + 0.12)), B3 = at(m + w2 * (k + 0.88)), z9 = [best.nx * 0.03, best.nz * 0.03];
+      face(Bs.trim, [[A2[0] + z9[0], dh * 0.62, A2[1] + z9[1]], [B3[0] + z9[0], dh * 0.62, B3[1] + z9[1]], [B3[0] + z9[0], dh * 0.8, B3[1] + z9[1]], [A2[0] + z9[0], dh * 0.8, A2[1] + z9[1]]], [[0, 0], [1, 0], [1, 1], [0, 1]], gl, [best.nx, 0, best.nz]);
+    }
+  }
+  return true;
+}
+function isTower(t2) {
+  return t2.aeroway === "control_tower" || t2.aeroway === "tower" || t2.building === "control_tower" || t2["service"] === "aircraft_control" || /aircraft_control|airport_control/.test(t2["tower:type"] || "") || /(air traffic )?control tower|wie[żz]a kontroli|tour de contr[oô]le/i.test(t2.name || "") && !/former|old|museum/i.test(t2.name || "");
+}
 var shopTag = (tags, type) => !!tags.shop || /^(retail|supermarket|kiosk)$/.test(type) || /^(fast_food|restaurant|cafe|fuel|bank|pharmacy|car_wash|veterinary|post_office|bar|pub)$/.test(tags.amenity || "");
 function addBuilding(Bs, poly, tags, id) {
   let area = 0;
@@ -11497,6 +11555,11 @@ function addBuilding(Bs, poly, tags, id) {
   if (Math.abs(area) < 4) return;
   if (area > 0) poly = poly.slice().reverse();
   area = Math.abs(area) / 2;
+  if (AIR_STYLE) {
+    if (area < 3e3 && isTower(tags)) return towerBuilding(Bs, poly, tags, area);
+    if (tags.aeroway === "terminal" && area > 350) return terminalBuilding(Bs, poly, tags, id, area);
+    if ((tags.building === "hangar" || tags.aeroway === "hangar") && area > 100 && hangarBuilding(Bs, poly, tags, id, area)) return;
+  }
   const r = rng2(id % 2147483647), type = tags.building;
   const levels = parseFloat(tags["building:levels"]);
   let h = parseFloat(tags.height) || (levels ? levels * FLOOR + 1 : 0);
@@ -27227,22 +27290,651 @@ function textSign(key2, txt, sub, bg = "#0d2a4a", fg = "#ffffff", acc = "#ffcf3a
     }
   }, w2, h);
 }
-function terminalEntrance(name) {
-  const A = Acc();
-  box2(A, "glow", 6.4, 3.3, 0.08, 0, 1.65, 0.06, "#1a2836");
-  for (const x of [-3.2, -1.6, 0, 1.6, 3.2]) box2(A, "solid", 0.12, 3.3, 0.14, x, 1.65, 0.1, "#c9ced4");
-  box2(A, "solid", 6.6, 0.18, 0.16, 0, 3.35, 0.1, "#c9ced4");
-  box2(A, "glow", 0.08, 1.8, 0.02, -0.25, 1.4, 0.15, "#cfe6f5");
-  box2(A, "glow", 0.08, 1.8, 0.02, 0.25, 1.4, 0.15, "#cfe6f5");
-  box2(A, "solid", 16, 0.4, 7, 0, 4.6, 3.5, "#e8ebee");
-  box2(A, "glow", 15, 0.05, 6.4, 0, 4.38, 3.5, "#fff4dc");
-  for (const x of [-7.3, 7.3]) cylY(A, "solid", 0.22, 4.6, x, 2.3, 6.4, "#9aa3ad");
-  box2(A, "solid", 18, 0.22, 3.2, 0, 0.11, 8.4, "#b9b5ac");
-  for (let x = -8; x <= 8; x += 4) box2(A, "glow", 2.2, 0.02, 0.18, x, 0.03, 10.6, "#ffffff");
-  const g = build(A);
-  const nm = (name || "International Airport").toUpperCase().replace(/ (INTERNATIONAL )?AIRPORT$/, "") + " AIRPORT";
-  g.add(sign(textSign("air:" + nm, nm, "✈  DEPARTURES · CHECK-IN · SHOPS", "#0d2a4a"), 14, 1.75, 0, 5.85, 0.25));
-  g.add(sign(textSign("air:dep", "✈ DEPARTURES", null, "#ffcf3a", "#14181d", "#0d2a4a", 512, 96), 5.5, 1, 0, 4.25, 7.05));
+/* ---------- planes and airports: one picture for the lot. Windows, liveries, seats, shop shelves, check-in desks and floors are all painted on
+   a single sheet, and the shapes are only as many flat panels as you can see, so a whole plane (or a whole terminal) is drawn in one go.
+   What glows has its own copy of the sheet ---------- */
+var AIR_AT = {
+  jl: [0, 0, 1024, 118], jr: [0, 120, 1024, 118], nl: [0, 240, 510, 64], nr: [514, 240, 510, 64], xl: [0, 306, 510, 60], xr: [514, 306, 510, 60],
+  fin: [0, 370, 126, 124], fin2: [130, 370, 126, 124], floor: [262, 372, 252, 252], carpet: [522, 372, 120, 120], ceil: [650, 372, 120, 120], cab: [780, 370, 120, 60], jetway: [780, 434, 244, 60],
+  seats: [0, 498, 126, 62], seatT: [0, 564, 126, 30], pback: [130, 498, 126, 62], pfront: [130, 564, 126, 58], curtain: [522, 498, 250, 122], view: [780, 498, 244, 122],
+  shelf0: [0, 628, 250, 106], shelf1: [256, 628, 250, 106], shelf2: [512, 628, 250, 106], shelf3: [768, 628, 250, 106],
+  desk: [0, 740, 160, 60], kiosk: [166, 740, 62, 96], scan: [234, 740, 62, 96], counter: [302, 740, 126, 60], bags: [434, 740, 126, 60], bin: [566, 740, 100, 60], tiles: [672, 740, 120, 120],
+  w: [820, 760, 24, 24], lit: [880, 760, 24, 24], half: [940, 760, 24, 24]
+};
+var AIR_SHEET = null;
+function airSheet() {
+  if (AIR_SHEET) return AIR_SHEET;
+  const mk = (lit) => {
+    const c = document.createElement("canvas"), K9 = lit ? 0.5 : 1;
+    c.width = c.height = 1024 * K9;
+    const x = c.getContext("2d");
+    x.scale(K9, K9);
+    let sd = 7;
+    const rnd9 = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    const F3 = (col3, a, b, w2, h, r = 0) => {
+      x.fillStyle = col3;
+      if (!r) return x.fillRect(a, b, w2, h);
+      x.beginPath();
+      x.roundRect(a, b, w2, h, r);
+      x.fill();
+    }, V3 = (b, h, ...cs) => {
+      const g = x.createLinearGradient(0, b, 0, b + h);
+      cs.forEach((q, i) => g.addColorStop(i / (cs.length - 1), q));
+      return g;
+    }, T3 = (s, a, b, px, col3, al = "center", max = 900, wt = 900) => {
+      x.fillStyle = col3;
+      x.font = `${wt} ${px}px Satoshi, Arial, sans-serif`;
+      x.textAlign = al;
+      x.textBaseline = "middle";
+      x.fillText(s, a, b, max);
+    }, P3 = (col3, pts) => {
+      x.fillStyle = col3;
+      x.beginPath();
+      pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p));
+      x.fill();
+    }, cell = (k, fn) => {
+      const [a, b, w2, h] = AIR_AT[k];
+      x.save();
+      x.beginPath();
+      x.rect(a - 2, b - 2, w2 + 4, h + 4);
+      x.clip();
+      x.translate(a, b);
+      fn(w2, h);
+      x.restore();
+    };
+    F3("#000", 0, 0, 1024, 1024);
+    /* a plane's side, drawn in metres: z along it from the nose (zn) to the tail (zt), y up. Only the writing isn't mirrored on the far side */
+    const side = (k, zn, zt, y0, y1, right, draw) => cell(k, (w2, h) => {
+      const X = (z) => right ? w2 - (zn - z) / (zn - zt) * w2 : (zn - z) / (zn - zt) * w2, Y = (y) => h - (y - y0) / (y1 - y0) * h, kx = w2 / (zn - zt), ky = h / (y1 - y0);
+      draw({ X, Y, kx, ky, w: w2, h, box: (col3, z, y, l, t2, r = 0) => F3(col3, X(z) - l * kx / 2, Y(y) - t2 * ky / 2, l * kx, t2 * ky, r), poly: (col3, pts) => P3(col3, pts.map(([z, y]) => [X(z), Y(y)])) });
+    });
+    for (const right of [0, 1]) {
+      side(right ? "jr" : "jl", 33.8, -42.2, -3.4, 5.3, right, (d) => {
+        if (!lit) {
+          F3(V3(0, d.h, "#ffffff", "#f7f9fb", "#eef1f4", "#aab3bc", "#8b949e"), -2, -2, d.w + 4, d.h + 4);
+          d.poly("#1f4fa8", [[-17, -3.6], [-30, 0.2], [-34, 5.6], [-43, 5.6], [-43, -3.6]]);
+          d.poly("#ffb52e", [[-14.6, -3.6], [-28.4, 0.2], [-32.6, 5.6], [-34, 5.6], [-30, 0.2], [-17, -3.6]]);
+          d.poly("#1f4fa8", [[34, -1.15], [-24, -1.15], [-22, -1.5], [34, -1.5]]);
+          for (const z of [17.2, 5, -9, -21, -31]) {
+            d.box("#8e98a3", z, 0.05, 1.3, 2.15, 2);
+            d.box("#f4f6f8", z, 0.05, 1.05, 1.95, 2);
+          }
+          d.poly("#12181f", [[29.5, 2.35], [27.9, 3.85], [26.2, 3.85], [26, 3.05], [28.1, 2.45]]);
+          for (const [a, b] of [[28.6, 27.9], [27.4, 27.1], [26.75, 26.7]]) d.poly("#dfe5ea", [[a, 2.4], [a - 0.14, 2.4], [b - 0.14, 3.9], [b, 3.9]]);
+          T3("OVERPASS", (d.X(2) + d.X(2)) / 2, d.Y(1.85), 25, "#1f4fa8", "center", 260);
+          T3("N747OP", d.X(-26), d.Y(-0.95), 8, "#ffffff", "center", 60, 700);
+        }
+        const win = lit ? "#b98e4e" : "#222b36";
+        for (let z = 27; z > -33; z -= 0.78) if (![17.2, 5, -9, -21, -31].some((q) => Math.abs(q - z) < 1)) d.box(lit && rnd9() < 0.22 ? "#231a0e" : win, z, 0.55, 0.3, 0.42, 1.5);
+        for (let z = 24.5; z > 5; z -= 0.78) d.box(lit && rnd9() < 0.3 ? "#231a0e" : win, z, 3.2, 0.3, 0.42, 1.5);
+      });
+      side(right ? "nr" : "nl", 18.2, -19.4, -2.2, 2.2, right, (d) => {
+        if (!lit) {
+          F3(V3(0, d.h, "#ffffff", "#f5f7f9", "#eef1f4", "#b3bbc3"), -2, -2, d.w + 4, d.h + 4);
+          d.poly("#c8253a", [[-8, -2.4], [-14, 0.4], [-16.4, 2.4], [-20, 2.4], [-20, -2.4]]);
+          d.poly("#f1a5ae", [[-6.8, -2.4], [-13, 0.4], [-15.6, 2.4], [-16.4, 2.4], [-14, 0.4], [-8, -2.4]]);
+          for (const z of [12.6, -13.4]) {
+            d.box("#8e98a3", z, 0.02, 1.05, 2, 2);
+            d.box("#ffffff", z, 0.02, 0.8, 1.8, 2);
+          }
+          d.poly("#12181f", [[16.7, 0.55], [15.6, 1.35], [14.6, 1.35], [14.5, 0.7]]);
+          d.poly("#dfe5ea", [[15.7, 0.6], [15.55, 0.6], [15.1, 1.4], [15.25, 1.4]]);
+          T3("BÅBKA AIR", d.X(4.6), d.Y(1.32), 14, "#c8253a", "center", 130);
+        }
+        for (let z = 11.2; z > -12.3; z -= 0.62) d.box(lit ? rnd9() < 0.25 ? "#231a0e" : "#b98e4e" : "#222b36", z, 0.42, 0.24, 0.36, 1);
+      });
+      side(right ? "xr" : "xl", 11.4, -14.6, -1.4, 1.6, right, (d) => {
+        if (!lit) {
+          F3(V3(0, d.h, "#ffffff", "#f7f6f2", "#f1efe8", "#c9c5b9"), -2, -2, d.w + 4, d.h + 4);
+          d.poly("#c9a24a", [[11.4, -0.5], [-6, -0.42], [-13, 0.7], [-13, 0.95], [-6, -0.2], [11.4, -0.36]]);
+          d.poly("#1c2733", [[11.4, -0.72], [-6, -0.6], [-13, 0.45], [-13, 0.62], [-6, -0.45], [11.4, -0.55]]);
+          d.poly("#12181f", [[9.6, 0.45], [8.6, 1.1], [7.7, 1.1], [7.6, 0.55]]);
+          d.poly("#f7f6f2", [[8.9, 0.4], [8.75, 0.4], [8.35, 1.2], [8.5, 1.2]]);
+          d.box("#b5b1a6", 6.4, 0.1, 0.95, 1.75, 2);
+          d.box("#f7f6f2", 6.4, 0.1, 0.8, 1.6, 2);
+        }
+        for (let z = 4.8; z > -5.4; z -= 1.3) {
+          if (!lit) d.box("#c9c5b9", z, 0.42, 0.66, 0.54, 6);
+          d.box(lit ? "#a9834c" : "#222b36", z, 0.42, 0.52, 0.4, 5);
+        }
+      });
+    }
+    const tail = (k, a, b, ch) => cell(k, (w2, h) => {
+      if (lit) return;
+      F3(a, -2, -2, w2 + 4, h + 4);
+      P3(b, [[0, h], [w2, h * 0.35], [w2, h * 0.62], [w2 * 0.35, h]]);
+      F3("#ffffff", w2 * 0.37, h * 0.22, w2 * 0.4, h * 0.4, 25);
+      T3(ch, w2 * 0.57, h * 0.43, 38, a);
+    });
+    tail("fin", "#1f4fa8", "#ffb52e", "O");
+    tail("fin2", "#c8253a", "#f1a5ae", "A");
+    cell("floor", (w2, h) => {
+      if (lit) return;
+      F3("#e9e6df", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 1500; i++) F3(["#ddd9cf", "#f1eee8", "#d3cdc1", "#e2ded5"][i & 3], rnd9() * w2, rnd9() * h, 1, 1);
+      for (let i = 0; i < 4; i++) F3("#cbc5b8", i * 63, 0, 1.4, h), F3("#cbc5b8", 0, i * 63, w2, 1.4);
+    });
+    cell("carpet", (w2, h) => {
+      if (lit) return;
+      F3("#c9ced6", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 900; i++) F3(i & 1 ? "#b4bac4" : "#dce0e6", rnd9() * w2, rnd9() * h, 2, 1);
+      for (let i = 0; i < 6; i++) P3("#aeb6c2", [[i * 20, 0], [i * 20 + 5, 0], [i * 20 + 15, h], [i * 20 + 10, h]]);
+    });
+    /* the ceiling: long slats either side of a strip light */
+    cell("ceil", (w2, h) => {
+      F3(lit ? "#9b9c9e" : "#5a5b5d", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 12; i++) F3(lit ? "#7a7b7d" : "#4a4b4d", i * 10, 0, 2, h);
+      F3(lit ? "#fff6e2" : "#000", 52, -2, 16, h + 4);
+    });
+    cell("cab", (w2, h) => {
+      if (lit) return F3("#20342f", 0, 6, w2, h - 12);
+      F3(V3(0, h, "#6f9fb3", "#28414d", "#1a2a33"), -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i <= 3; i++) F3("#dfe4e8", i * 40 - 1.5, 0, 3, h);
+    });
+    cell("jetway", (w2, h) => {
+      if (!lit) {
+        F3(V3(0, h, "#f1f3f5", "#dfe3e7", "#aeb6be"), -2, -2, w2 + 4, h + 4);
+        for (let i = 0; i < 40; i++) F3("rgba(60,70,80,.16)", i * 6.2, 0, 1.5, h);
+        F3("#2b3a48", 6, 14, w2 - 12, 20, 3);
+      }
+      for (let i = 0; i < 8; i++) F3(lit ? "#8a7a5a" : "#4a6274", 9 + i * 29, 16, 25, 16, 1);
+    });
+    cell("seats", (w2, h) => {
+      if (lit) return;
+      F3("#5a6068", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 4; i++) F3(V3(0, 36, "#ffffff", "#cfd3d9"), i * 31.5 + 2, 1, 27.5, 36, 5), F3("rgba(0,0,0,.18)", i * 31.5 + 4, 18, 23.5, 1.5), F3("#eceef1", i * 31.5 + 2, 39, 27.5, 7, 2);
+      F3("#8d969f", 0, 47, w2, 3);
+      for (const i of [8, 116]) F3("#8d969f", i, 48, 4, 14);
+    });
+    cell("seatT", (w2, h) => {
+      if (lit) return;
+      F3("#3a3f46", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 4; i++) F3("#f4f5f7", i * 31.5 + 2, 1, 27.5, h - 2, 4), F3("#9aa2ab", i * 31.5 - 1.5, 4, 3, h - 6);
+    });
+    cell("pback", (w2, h) => {
+      for (let i = 0; i < 3; i++) {
+        const a = i * 42;
+        if (!lit) {
+          F3("#1c2440", a, 0, 42, h);
+          F3(V3(0, h, "#3d52ab", "#26347a"), a + 2, 2, 38, h, 7);
+          F3("#1b2347", a + 7, 38, 28, 14, 2);
+        }
+        F3(lit ? ["#3e7fae", "#4b8f5f", "#a8763a"][i] : "#0c1016", a + 9, 11, 24, 17, 2);
+        if (lit) F3("#d5e6f2", a + 12, 14, 9, 3), F3("#9fc3da", a + 12, 20, 16, 2);
+      }
+    });
+    cell("pfront", (w2, h) => {
+      if (lit) return;
+      for (let i = 0; i < 3; i++) F3("#1c2440", i * 42, 0, 42, h), F3(V3(0, h, "#5468c4", "#33459a"), i * 42 + 2, 1, 38, h, 7), F3("#f4f2ec", i * 42 + 8, 2, 26, 15, 3), F3("rgba(0,0,0,.2)", i * 42 + 8, 30, 26, 1.5);
+    });
+    cell("curtain", (w2, h) => {
+      F3(lit ? V3(0, h, "#1c2a36", "#6d5d40", "#9c865c") : V3(0, h, "#9cc3dc", "#5f88a3", "#3f5f74"), -2, -2, w2 + 4, h + 4);
+      if (!lit) P3("rgba(255,255,255,.2)", [[20, 0], [70, 0], [10, h], [-40, h]]), P3("rgba(255,255,255,.14)", [[150, 0], [176, 0], [116, h], [90, h]]);
+      for (let i = 0; i <= 5; i++) F3(lit ? "#000" : "#e6eaee", i * 50 - 2, 0, 4, h);
+      for (const j of [0, 60, 119]) F3(lit ? "#000" : "#e6eaee", 0, j, w2, 3.5);
+    });
+    /* what you see out the front doors from inside: the kerb, a couple of cabs, the car park */
+    cell("view", (w2, h) => {
+      F3(V3(0, h, "#8fbfe6", "#d5e6f2", "#c9c5bb", "#8b8a86"), -2, -2, w2 + 4, h + 4);
+      F3("#7d9a6a", 0, 52, w2, 14);
+      for (let i = 0; i < 9; i++) F3(["#c9ced4", "#8a3a36", "#3c5c80", "#e8e6e0"][i & 3], 6 + i * 27, 62, 20, 8, 3);
+      F3("#5c5d60", 0, 74, w2, 30);
+      for (const a of [30, 140]) F3("#f2c12e", a, 72, 62, 18, 5), F3("#f2c12e", a + 14, 62, 32, 14, 5), F3("#25303a", a + 17, 65, 26, 9, 2), F3("#17191c", a + 9, 86, 11, 11, 5), F3("#17191c", a + 43, 86, 11, 11, 5);
+      F3("#d9d5cc", 0, 104, w2, 20);
+    });
+    /* four walls of stock */
+    const SH = [["#6b4a32", ["#f4efe6", "#7a3b12", "#ffc53a", "#3f2413", "#e9dcc6"]], ["#e6e6e2", ["#d2232a", "#2f5d8c", "#f0b429", "#3c8a4a", "#f7f7f7", "#8a4fb0"]], ["#2e2438", ["#c9a24a", "#e8b7c8", "#9fd0e0", "#f3ead2", "#b5475a"]], ["#c8261d", ["#ffc72c", "#ffffff", "#f29a2e", "#7a1812"]]];
+    SH.forEach(([bg, cs], s) => cell("shelf" + s, (w2, h) => {
+      F3(lit ? "#000" : bg, -2, -2, w2 + 4, h + 4);
+      if (s === 3 || s === 0) {
+        /* a menu over the counter, and what's behind it */
+        F3(lit ? s ? "#7c2a12" : "#4a2d14" : "#17130f", 4, 3, w2 - 8, 44, 3);
+        for (let i = 0; i < 5; i++) {
+          F3(cs[i % cs.length], 12 + i * 48, 9, 17, 17, s ? 4 : 8);
+          for (let k = 0; k < 3; k++) F3("#f4efe6", 33 + i * 48, 10 + k * 6, 20 - k * 4, 2.4);
+          T3("$" + (4 + i * 2), 30 + i * 48, 37, 10, "#ffd889", "center", 40, 800);
+        }
+        if (lit) return;
+        F3("#a9adb1", 0, 54, w2, h - 50);
+        for (let i = 0; i < 6; i++) F3("#3a3d42", 6 + i * 41, 60, 32, 30, 3), F3("#1b1d20", 10 + i * 41, 68, 24, 17, 2), F3(cs[(i + 1) % cs.length], 12 + i * 41, 48, 22, 8, 2);
+        return;
+      }
+      for (let r = 0; r < 4; r++) {
+        const yb = 24 + r * 26;
+        for (let a = 4; a < w2 - 10; ) {
+          const bw = s === 2 ? 6 + rnd9() * 5 : 7 + rnd9() * 9, bh = 13 + rnd9() * 7, q = cs[Math.floor(rnd9() * cs.length)];
+          if (!lit) F3(q, a, yb - bh, bw - 1.5, bh, s === 2 ? 2 : 0.5), F3("rgba(255,255,255,.55)", a + 1.5, yb - bh * 0.62, bw - 4.5, bh * 0.25);
+          a += bw;
+        }
+        F3(lit ? "#7a6a48" : s === 2 ? "#c9a24a" : "#b9bcc0", 0, yb, w2, 3);
+      }
+    }));
+    cell("desk", (w2, h) => {
+      if (lit) return F3("#2f7fc4", 8, 6, w2 - 16, 4);
+      F3(V3(0, h, "#f7f5f0", "#dedad1"), -2, -2, w2 + 4, h + 4);
+      F3("#bcd9ef", 8, 6, w2 - 16, 4);
+      F3("#c9a77a", 0, h - 22, w2, 14);
+      for (let i = 0; i < 8; i++) F3("#ab885c", i * 20, h - 22, 1.5, 14);
+      F3("#4a4f56", 0, h - 8, w2, 8);
+    });
+    cell("kiosk", (w2, h) => {
+      if (!lit) F3(V3(0, h, "#f2f4f6", "#c9ced4"), -2, -2, w2 + 4, h + 4), F3("#14181d", 6, 6, w2 - 12, 48, 4), F3("#2b3036", 14, 64, 34, 4), F3("#2b3036", 14, 74, 34, 10, 2);
+      F3(lit ? "#1d5c94" : "#123d6b", 9, 9, w2 - 18, 42, 2);
+      T3("CHECK-IN", w2 / 2, 18, 8, "#ffffff", "center", 40, 800);
+      F3("#ffcf3a", 14, 27, 15, 9, 2);
+      F3("#43c07a", 32, 27, 15, 9, 2);
+      F3("#8fd3ff", 14, 39, 33, 7, 2);
+    });
+    cell("scan", (w2, h) => {
+      if (!lit) F3(V3(0, h, "#e4e8ec", "#aab2ba"), -2, -2, w2 + 4, h + 4), F3("#30363d", 8, 12, w2 - 16, h - 24, 4);
+      F3("#2f8f5a", w2 / 2 - 2, 20, 4, h - 40);
+      F3("#43e07a", 10, 3, w2 - 20, 5, 2);
+    });
+    cell("counter", (w2, h) => {
+      if (lit) return F3("#fff0c9", 0, 2, w2, 3);
+      F3("#ffffff", -2, -2, w2 + 4, h + 4);
+      F3("#efe9dd", 0, 0, w2, 7);
+      for (let i = 0; i < 9; i++) F3("rgba(0,0,0,.1)", i * 14, 7, 1.5, h);
+      F3("rgba(0,0,0,.45)", 0, h - 7, w2, 7);
+    });
+    cell("bags", (w2, h) => {
+      if (lit) return;
+      F3("#25282c", -2, -2, w2 + 4, h + 4);
+      ["#2f5d8c", "#d2232a", "#3c6b3a", "#e8b04a", "#6d4a8a", "#22343f"].forEach((q, i) => {F3(q, 2 + i * 21, 12 + i % 3 * 7, 19, 60, 3), F3("rgba(255,255,255,.3)", 4 + i * 21, 24 + i % 3 * 7, 15, 2), F3("#0f1113", 8 + i * 21, 6 + i % 3 * 7, 7, 7, 1)});
+    });
+    cell("bin", (w2, h) => {
+      if (lit) return;
+      ["#2f7fc4", "#3c8a4a", "#6a6f76"].forEach((q, i) => {F3("#d8dce0", i * 34, 0, 32, h, 3), F3(q, i * 34 + 3, 4, 26, 14, 2), F3("#14181d", i * 34 + 9, 8, 14, 5, 2)});
+    });
+    cell("tiles", (w2, h) => {
+      if (lit) return;
+      F3("#d6d3cb", -2, -2, w2 + 4, h + 4);
+      for (let i = 0; i < 500; i++) F3(i & 1 ? "#cac6bc" : "#e1ded7", rnd9() * w2, rnd9() * h, 3, 2);
+      F3("#a9a59b", 0, 0, w2, 1.5);
+      F3("#a9a59b", 0, 0, 1.5, h);
+    });
+    const pl = (k, a) => F3(a, AIR_AT[k][0] - 14, AIR_AT[k][1] - 14, 52, 52);
+    pl("w", lit ? "#000" : "#fff");
+    pl("lit", lit ? "#fff" : "#000");
+    pl("half", lit ? "#8c8c8c" : "#9a9a9a");
+    const t2 = new THREE5.CanvasTexture(c);
+    t2.colorSpace = THREE5.SRGBColorSpace;
+    t2.anisotropy = 4;
+    return t2;
+  };
+  return AIR_SHEET = { map: mk(false), lit: mk(true) };
+}
+function airSkin(o = {}) {
+  const S2 = airSheet(), m = new THREE5.MeshLambertMaterial({ map: S2.map, emissive: "#ffffff", emissiveMap: S2.lit, vertexColors: true, ...o });
+  if (!o.emissiveMap && o.emissiveMap !== null) m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;");
+  };
+  m.customProgramCacheKey = () => "air-skin" + (o.emissiveMap === null ? "0" : "1");
+  return m;
+}
+var AIR_M = null;
+var airMat = () => AIR_M || (AIR_M = airSkin());
+/* a list of flat panels. q(cell, bottom left, bottom right, top right, top left as you look at it, colour) */
+var _ac = new THREE5.Color();
+function airKit() {
+  const P = [], N = [], U3 = [], C2 = [];
+  const tri = (pts, uvs, col3, ns = null) => {
+    _ac.set(col3 || "#ffffff");
+    const [a, b, c] = pts, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = Math.hypot(...n);
+    if (l < 1e-9) return;
+    n = n.map((q) => q / l);
+    for (let i = 0; i < 3; i++) P.push(...pts[i]), N.push(...ns ? ns[i] : n), U3.push(...uvs[i]), C2.push(_ac.r, _ac.g, _ac.b);
+  };
+  const uvAt = (k, u, v) => {
+    const [a, b, w2, h] = AIR_AT[k];
+    return [(a + 0.5 + (w2 - 1) * u) / 1024, 1 - (b + h - 0.5 - (h - 1) * v) / 1024];
+  };
+  const K9 = {
+    tri,
+    uv: uvAt,
+    q(k, a, b, c, d, col3, uv = null) {
+      const w2 = uv ? uv.map((e) => uvAt(k, ...e)) : k === "w" || k === "lit" || k === "half" ? Array(4).fill(uvAt(k, 0.5, 0.5)) : [uvAt(k, 0, 0), uvAt(k, 1, 0), uvAt(k, 1, 1), uvAt(k, 0, 1)];
+      tri([a, b, c], [w2[0], w2[1], w2[2]], col3);
+      tri([a, c, d], [w2[0], w2[2], w2[3]], col3);
+    },
+    /* an upright panel w wide and h high, its middle at x, y, z, facing ry (0: towards +z) */
+    up(k, w2, h, x, y, z, ry = 0, col3 = "#ffffff") {
+      const c = Math.cos(ry) * w2 / 2, s = -Math.sin(ry) * w2 / 2;
+      K9.q(k, [x - c, y - h / 2, z - s], [x + c, y - h / 2, z + s], [x + c, y + h / 2, z + s], [x - c, y + h / 2, z - s], col3);
+    },
+    /* a level panel, w by d, facing up (or down) */
+    lay(k, w2, d, x, y, z, col3 = "#ffffff", down = false, ry = 0) {
+      const c = Math.cos(ry), s = Math.sin(ry), p = (a, b) => [x + a * c + b * s, y, z - a * s + b * c], v = [p(-w2 / 2, d / 2), p(w2 / 2, d / 2), p(w2 / 2, -d / 2), p(-w2 / 2, -d / 2)];
+      down ? K9.q(k, v[3], v[2], v[1], v[0], col3) : K9.q(k, ...v, col3);
+    },
+    /* a box without the faces nobody sees: f says which it has (f front +z, b back, l -x, r +x, t top, u underneath) */
+    box(w2, h, d, x, y, z, col3, f = "fblrt", ry = 0, k = "w", top = "w") {
+      const c = Math.cos(ry), s = Math.sin(ry), at = (a, b) => [x + a * c + b * s, z - a * s + b * c];
+      const F9 = { f: [0, d / 2, w2, 0], b: [0, -d / 2, w2, Math.PI], r: [w2 / 2, 0, d, Math.PI / 2], l: [-w2 / 2, 0, d, -Math.PI / 2] };
+      for (const e of f) {
+        if (e === "t") K9.lay(top, w2, d, x, y + h / 2, z, col3, false, ry);
+        else if (e === "u") K9.lay("w", w2, d, x, y - h / 2, z, col3, true, ry);
+        else {
+          const [a, b, l, r] = F9[e], p = at(a, b);
+          K9.up(k, l, h, p[0], y, p[1], ry + r, col3);
+        }
+      }
+    },
+    post(r0, r1, y0, y1, x, z, col3, n = 6, k = "w") {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (t2, r, y) => [x + Math.sin(t2) * r, y, z + Math.cos(t2) * r];
+        K9.q(k, p(a, r0, y0), p(b, r0, y0), p(b, r1, y1), p(a, r1, y1), col3);
+      }
+    },
+    /* a straight tube from a to b (both [x, y, z]), like a jet bridge: sides, roof and underneath */
+    tube(a, b, w2, h, k, col3) {
+      const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * w2 / 2, nz = dx / l * w2 / 2, up2 = (p, s, y) => [p[0] + nx * s, p[1] + y, p[2] + nz * s];
+      K9.q(k, up2(a, 1, 0), up2(b, 1, 0), up2(b, 1, h), up2(a, 1, h), col3);
+      K9.q(k, up2(b, -1, 0), up2(a, -1, 0), up2(a, -1, h), up2(b, -1, h), col3);
+      K9.q("w", up2(a, 1, h), up2(b, 1, h), up2(b, -1, h), up2(a, -1, h), "#c3c9cf");
+      K9.q("w", up2(a, -1, 0), up2(b, -1, 0), up2(b, 1, 0), up2(a, 1, 0), "#6a727a");
+    },
+    get tris() {
+      return P.length / 9;
+    },
+    geo(M2 = null) {
+      const g = new THREE5.BufferGeometry();
+      g.setAttribute("position", new THREE5.Float32BufferAttribute(P, 3));
+      g.setAttribute("normal", new THREE5.Float32BufferAttribute(N, 3));
+      g.setAttribute("uv", new THREE5.Float32BufferAttribute(U3, 2));
+      g.setAttribute("color", new THREE5.Float32BufferAttribute(C2, 3));
+      if (M2) g.applyMatrix4(M2);
+      g.computeBoundingSphere();
+      return g;
+    },
+    mesh(shadow = true) {
+      const m = new THREE5.Mesh(K9.geo(), airMat());
+      m.castShadow = m.receiveShadow = shadow;
+      return m;
+    }
+  };
+  return K9;
+}
+/* a body from slices: each [z, bottom, top, half width, height of the widest part]. Its picture's laid on from the side, so windows
+   and writing stay true to size however the body narrows */
+function airHull(K9, S2, left, right, zn, zt, y0, y1, n = 8, oy = 0) {
+  const ring = (s, i) => {
+    const [z, b, t2, w2, m] = s, a = i / n * Math.PI, c = -Math.cos(a), h = t2 - m;
+    /* where there's an upper deck the body's an egg: narrower as it goes up */
+    return [w2 * Math.sin(a) * (c > 0 && h > w2 * 1.15 ? 1 - 0.22 * c * Math.min(1, h / w2 - 1) : 1), c < 0 ? m + (m - b) * c : m + h * c, z];
+  };
+  const G4 = S2.map((s) => Array.from({ length: n + 1 }, (_, i) => ring(s, i))), M2 = S2.length;
+  const nor = (j, i) => {
+    const a = G4[Math.max(0, j - 1)][i], b = G4[Math.min(M2 - 1, j + 1)][i], mir = (p) => [-p[0], p[1], p[2]], c = i > 0 ? G4[j][i - 1] : mir(G4[j][1]), d = i < n ? G4[j][i + 1] : mir(G4[j][n - 1]);
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...q) || 1, e = i === 0 || i === n ? 0 : 1;
+    return [q[0] / l * e, q[1] / l, q[2] / l];
+  };
+  const NN = G4.map((_, j) => _.map((__, i) => nor(j, i)));
+  for (const sd of [1, -1]) {
+    const k = sd > 0 ? left : right, uv = (p) => {
+      const u = (zn - p[2]) / (zn - zt);
+      return K9.uv(k, sd > 0 ? u : 1 - u, Math.max(0, Math.min(1, (p[1] - y0) / (y1 - y0))));
+    };
+    for (let j = 0; j < M2 - 1; j++) for (let i = 0; i < n; i++) {
+      const c = [[j, i], [j + 1, i], [j + 1, i + 1], [j, i + 1]], p = c.map(([a, b]) => G4[a][b]), w2 = p.map((q) => [q[0] * sd, q[1] + oy, q[2]]), t2 = p.map(uv), m = c.map(([a, b]) => [NN[a][b][0] * sd, NN[a][b][1], NN[a][b][2]]);
+      for (const f of sd > 0 ? [[0, 1, 2], [0, 2, 3]] : [[0, 2, 1], [0, 3, 2]]) K9.tri(f.map((q) => w2[q]), f.map((q) => t2[q]), "#ffffff", f.map((q) => m[q]));
+    }
+  }
+}
+/* a wing out of slices going outwards: each [x, y, front z, back z, thickness]. Both sides at once */
+function airWing(K9, S2, col3, under, cx = 0) {
+  for (const sd of [1, -1]) for (let i = 0; i < S2.length - 1; i++) {
+    const at = (s, f) => {
+      const [x, y, a, b, t2] = s, c = a - b;
+      return [[cx + x * sd, y, a], [cx + x * sd, y + t2 * 0.6, a - c * 0.34], [cx + x * sd, y, b], [cx + x * sd, y - t2 * 0.4, a - c * 0.34]][f];
+    }, A = S2[i], B2 = S2[i + 1];
+    for (const f of [0, 1, 2, 3]) {
+      const e = (f + 1) % 4, v = [at(A, f), at(A, e), at(B2, e), at(B2, f)];
+      if (sd > 0) v.reverse();
+      K9.q("w", ...v, f < 2 ? col3 : under);
+    }
+  }
+}
+function airEngine(K9, x, y, z0, z1, r, col3, pylon) {
+  const S2 = [[z0 - 0.5, r * 0.62], [z0, r * 0.95], [z0 - (z0 - z1) * 0.35, r], [z1 + (z0 - z1) * 0.12, r * 0.78], [z1, r * 0.5]], n = 10, p = (s, i) => [x + Math.sin(i / n * 6.2832) * s[1], y + Math.cos(i / n * 6.2832) * s[1], s[0]];
+  for (let j = 0; j < S2.length - 1; j++) for (let i = 0; i < n; i++) K9.q("w", p(S2[j + 1], i + 1), p(S2[j + 1], i), p(S2[j], i), p(S2[j], i + 1), j === 0 ? "#c9d0d7" : j === 3 ? "#6b727a" : col3);
+  for (let i = 0; i < n; i++) K9.tri([[x, y, z0 - 0.35], p(S2[0], i + 1), p(S2[0], i)], Array(3).fill(K9.uv("w", 0.5, 0.5)), i & 1 ? "#1b1e22" : "#2b2f35");
+  if (pylon) K9.box(0.32, pylon[0], pylon[1], x, y + r + pylon[0] / 2 - 0.25, pylon[2], "#d5dadf", "lrf");
+}
+function airFin(K9, k, root, tip, y0, y1, w2) {
+  /* root and tip: [front z, back z] */
+  const z0 = root[0], z1 = tip[1], uv = (z, y) => [(z0 - z) / (z0 - z1), (y - y0) / (y1 - y0)], V3 = [[root[0], y0], [root[1], y0], [tip[1], y1], [tip[0], y1]];
+  for (const sd of [1, -1]) {
+    const v = V3.map(([z, y], i) => [i === 1 || i === 2 ? 0 : sd * w2 / 2 * (y === y1 ? 0.4 : 1), y, z]), u = V3.map(([z, y]) => uv(z, y));
+    if (sd < 0) v.reverse(), u.reverse();
+    K9.q(k, ...v, "#ffffff", u);
+  }
+  K9.q("w", [w2 / 2, y0, root[0]], [w2 * 0.2, y1, tip[0]], [-w2 * 0.2, y1, tip[0]], [-w2 / 2, y0, root[0]], "#e3e7eb");
+}
+function airWheels(K9, x, z, top, r, w2, axles = [0], n = 8) {
+  K9.box(0.28, top - r, 0.28, x, r + (top - r) / 2, z, "#8a929a", "fblr");
+  for (const a of axles) for (const sd of [-1, 1]) {
+    const wx = x + sd * w2, h = r * 0.34, p = (i, s) => [wx + s * h, r + Math.cos(i / n * 6.2832) * r, z + a + Math.sin(i / n * 6.2832) * r];
+    for (let i = 0; i < n; i++) {
+      K9.q("w", p(i, -1), p(i, 1), p(i + 1, 1), p(i + 1, -1), "#1b1c1f");
+      K9.tri([[wx + sd * h, r, z + a], p(sd > 0 ? i : i + 1, sd), p(sd > 0 ? i + 1 : i, sd)], Array(3).fill(K9.uv("w", 0.5, 0.5)), "#4b4f55");
+    }
+  }
+}
+var AIR_GEO = {};
+/* the jumbo in the air: nose at +z, middle of the body at 0 */
+function jumboSkin() {
+  if (AIR_GEO.fly) return AIR_GEO.fly;
+  const K9 = airKit();
+  jumboBody(K9, 0);
+  return AIR_GEO.fly = K9.geo();
+}
+function jumboBody(K9, oy) {
+  /* slices of the body: the short upper deck, the chin, the tail sweeping up */
+  airHull(K9, [[33.7, -1.05, -0.9, 0.05, -0.98], [33.3, -1.85, 0, 0.95, -0.95], [32.1, -2.5, 1.05, 1.8, -0.75], [29.8, -2.75, 2.05, 2.3, -0.45], [28.1, -3, 3.75, 2.75, -0.2], [26, -3.15, 4.75, 3.05, 0], [22, -3.25, 5.1, 3.25, 0], [9, -3.25, 5.1, 3.25, 0], [4.5, -3.25, 4.65, 3.25, 0], [-1.5, -3.25, 3.3, 3.25, 0], [-18, -3.25, 3.25, 3.25, 0], [-25, -2.5, 3.25, 3.05, 0.2], [-32, -0.9, 3.2, 2.25, 0.9], [-38, 0.75, 3, 1.15, 1.8], [-42.1, 1.95, 2.45, 0.2, 2.2]], "jl", "jr", 33.8, -42.2, -3.4, 5.3, 9, oy);
+  const Y2 = (S2) => S2.map((s) => [s[0], s[1] + oy, ...s.slice(2)]);
+  airWing(K9, Y2([[1.5, -2, 10.6, -6.5, 1.5], [11.8, -0.7, 1.2, -8, 0.8], [30.5, 1.7, -14.2, -18.6, 0.3], [32.2, 3.7, -17, -19.4, 0.1]]), "#d3d8dd", "#aab2ba");
+  /* the flap fairings give the wing its stepped back edge */
+  for (const sd of [1, -1]) for (const [x, y, z] of [[7, -1.75, -7.4], [15, -0.65, -9.4], [18.5, -0.2, -11.3]]) K9.box(0.45, 0.55, 3.6, sd * x, y + oy, z, "#b9c0c7", "lrbu");
+  for (const sd of [1, -1]) {
+    airEngine(K9, sd * 11.8, -2.85 + oy, 5.4, -0.6, 1.42, "#1f4fa8", [0.95, 4.6, 0.6]);
+    airEngine(K9, sd * 20.8, -1.7 + oy, -1.8, -7.6, 1.42, "#1f4fa8", [0.95, 4.4, -6.4]);
+  }
+  airFin(K9, "fin", [-26.5, -40], [-38.6, -43.6], 2.6 + oy, 13.4 + oy, 0.9);
+  airWing(K9, Y2([[0.8, 1.6, -31.5, -39.5, 0.6], [11, 2.7, -40, -43.2, 0.15]]), "#d3d8dd", "#aab2ba");
+  K9.box(0.3, 0.3, 0.5, 32.2, 3.7 + oy, -17.4, "#ff2a2a", "flrt", 0, "lit");
+  K9.box(0.3, 0.3, 0.5, -32.2, 3.7 + oy, -17.4, "#2aff5a", "flrt", 0, "lit");
+  K9.box(0.4, 0.3, 0.5, 0, 5.2 + oy, 4, "#ff3a2a", "flrt", 0, "lit");
+}
+function planeMesh(kind) {
+  if (!AIR_GEO[kind]) {
+    const K9 = airKit();
+    if (kind === "747") {
+      jumboBody(K9, 5.8);
+      airWheels(K9, 0, 24.5, 3.1, 0.62, 0.4);
+      for (const [x, z] of [[-1.9, -3.2], [1.9, -3.2], [-5.4, -0.4], [5.4, -0.4]]) airWheels(K9, x, z, 3.6, 0.62, 0.55, [-0.75, 0.75]);
+    } else if (kind === "nb") {
+      const o = 3.75;
+      airHull(K9, [[18.1, -0.75, -0.6, 0.05, -0.68], [17.75, -1.3, 0.1, 0.8, -0.6], [16.8, -1.72, 0.75, 1.42, -0.35], [14.9, -1.92, 1.55, 1.82, -0.1], [13, -2.05, 1.98, 1.98, 0], [-6.5, -2.05, 1.98, 1.98, 0], [-11.5, -1.4, 1.98, 1.75, 0.2], [-16, -0.1, 1.9, 0.95, 0.9], [-19.3, 1, 1.4, 0.12, 1.2]], "nl", "nr", 18.2, -19.4, -2.2, 2.2, 7, o);
+      airWing(K9, [[0.9, 2.4, 5.6, -2.4, 0.8], [6, 2.95, 1.6, -3, 0.45], [16.4, 3.95, -4.4, -6, 0.18], [17.1, 5.9, -5.9, -6.8, 0.06]], "#d3d8dd", "#aab2ba");
+      for (const sd of [1, -1]) airEngine(K9, sd * 5.75, 1.75, 5.2, 0.6, 1.08, "#eef1f4", [0.42, 2.6, 1.9]);
+      airFin(K9, "fin2", [-11.6, -17.2], [-16.8, -19.2], 5.55, 11.7, 0.42);
+      airWing(K9, [[0.4, 4.9, -14, -18, 0.35], [6.1, 5.3, -17.6, -19.2, 0.1]], "#d3d8dd", "#aab2ba");
+      airWheels(K9, 0, 12.4, 2, 0.38, 0.24, [0], 7);
+      for (const sd of [1, -1]) airWheels(K9, sd * 3.75, -0.9, 2.6, 0.56, 0.45, [0], 7);
+      K9.box(0.25, 0.25, 0.4, 17.1, 5.9, -6.2, "#ff2a2a", "flrt", 0, "lit");
+      K9.box(0.25, 0.25, 0.4, -17.1, 5.9, -6.2, "#2aff5a", "flrt", 0, "lit");
+    } else {
+      const o = 2.6;
+      airHull(K9, [[11.3, -0.35, -0.22, 0.04, -0.3], [10.9, -0.7, 0.1, 0.42, -0.3], [9.8, -1, 0.5, 0.85, -0.2], [8.6, -1.17, 1.05, 1.1, -0.05], [7.2, -1.25, 1.25, 1.25, 0], [-6, -1.25, 1.25, 1.25, 0], [-10, -0.55, 1.22, 0.85, 0.3], [-14.5, 0.55, 0.85, 0.08, 0.7]], "xl", "xr", 11.4, -14.6, -1.4, 1.6, 7, o);
+      airWing(K9, [[0.6, 1.75, 3.4, -1.9, 0.5], [8.9, 2.25, -2.3, -3.6, 0.18], [9.3, 3.3, -3.2, -3.9, 0.05]], "#f7f6f2", "#cfccc2");
+      for (const sd of [1, -1]) {
+        airEngine(K9, sd * 2.05, 3.35, -5.2, -8.4, 0.6, "#eceae3", null);
+        K9.box(0.7, 0.16, 1.4, sd * 1.35, 3.3, -6.8, "#e3e0d7", "tuf");
+      }
+      airFin(K9, "w", [-8.8, -12.4], [-12.6, -14.4], 3.6, 7.5, 0.24);
+      airWing(K9, [[0.05, 7.5, -12.5, -14.5, 0.2], [3.2, 7.45, -13.4, -14.6, 0.06]], "#c9a24a", "#a8863a");
+      airWheels(K9, 0, 6.5, 1.6, 0.34, 0.16, [0], 7);
+      for (const sd of [1, -1]) airWheels(K9, sd * 1.6, -1.2, 1.6, 0.4, 0.18, [0], 7);
+    }
+    AIR_GEO[kind] = K9.geo();
+  }
+  const m = new THREE5.Mesh(AIR_GEO[kind], airMat());
+  m.castShadow = true;
+  return m;
+}
+function jet747() {
+  const g = new THREE5.Group();
+  g.add(planeMesh("747"));
+  g.userData.jet = "747";
+  g.userData.len = 70;
+  return g;
+}
+function luxJet() {
+  const g = new THREE5.Group();
+  g.add(planeMesh("lux"));
+  g.userData.jet = "lux";
+  g.userData.len = 25;
+  return g;
+}
+/* ---------- which airport it is: the walls, the roof, the colours, and its control tower's height (used when the map doesn't say) and
+   shape. w: walls, c: their colour, r: the roof's shape, k: the roof's colour, a: the airport's own colour, f: floor, t: [height, tower] ---------- */
+var AIR_LOOK = {
+  BTV: { w: "brick", c: "#a9765a", r: "wing", k: "#5d6a63", a: "#2f6b4a", f: "#e9dfcf", t: [27, "square"], h: 11 },
+  BOS: { w: "modern", c: "#c9c4ba", r: "vault", k: "#aeb6bd", a: "#1f4f8f", f: "#e6e2da", t: [87, "twin"] },
+  JFK: { w: "glass", c: "#c9dbe6", r: "wing", k: "#e4e8ec", a: "#ffcf3a", f: "#ecebe7", t: [98, "slim"], h: 20 },
+  LGA: { w: "glass", c: "#d3e3ec", r: "vault", k: "#f0f2f4", a: "#2a8fc8", f: "#f1efe9", t: [71, "round"], h: 18 },
+  EWR: { w: "modern", c: "#d5cdbf", r: "domes", k: "#c9c2b5", a: "#d9622b", f: "#e4dccd", t: [99, "slim"], h: 16 },
+  PHL: { w: "modern", c: "#d9d6cf", r: "vault", k: "#b9c0c6", a: "#1f5b8f", f: "#e6e3dc", t: [64, "round"] },
+  DCA: { w: "glass", c: "#d6e2e6", r: "domes", k: "#e8c14a", a: "#e8c14a", f: "#e9e1cf", t: [61, "square"], h: 16 },
+  YUL: { w: "glass", c: "#c3d6e0", r: "flat", k: "#8f989f", a: "#0f6fb0", f: "#e3e3df", t: [70, "round"] },
+  YYZ: { w: "glass", c: "#cfe0e8", r: "vault", k: "#eef1f3", a: "#0a7f7a", f: "#eeece6", t: [60, "round"], h: 18 },
+  ORD: { w: "glass", c: "#cbdde6", r: "vault", k: "#cfd8de", a: "#d9343a", f: "#e3e2de", t: [76, "round"], h: 16 },
+  ATL: { w: "modern", c: "#cfc8bb", r: "flat", k: "#8d8f8e", a: "#b5272d", f: "#ded9cf", t: [121, "slim"] },
+  MIA: { w: "modern", c: "#ece6d8", r: "flat", k: "#d5d1c6", a: "#1b9aa8", f: "#efe9da", t: [101, "slim"] },
+  MCO: { w: "stucco", c: "#f1ede2", r: "peaks", k: "#f6f5f0", a: "#2a9d6f", f: "#e9e4d6", t: [105, "slim"] },
+  DFW: { w: "modern", c: "#cbbfa8", r: "flat", k: "#9a948a", a: "#c8662b", f: "#e2dacb", t: [55, "square"] },
+  DEN: { w: "glass", c: "#cfdde2", r: "peaks", k: "#ffffff", a: "#3a6ea5", f: "#e8e4da", t: [100, "slim"], h: 15 },
+  PHX: { w: "stucco", c: "#d9b993", r: "flat", k: "#b59a78", a: "#7a3f8c", f: "#e6d5bd", t: [99, "slim"] },
+  LAS: { w: "stucco", c: "#dcc9aa", r: "vault", k: "#b98f5c", a: "#c8387a", f: "#ddd0bd", t: [107, "slim"] },
+  LAX: { w: "glass", c: "#cfe0ea", r: "wave", k: "#e9edf0", a: "#3b7fd0", f: "#ecebe6", t: [84, "round"], h: 18 },
+  SFO: { w: "glass", c: "#d3e2ea", r: "wing", k: "#e2e6ea", a: "#1f7fae", f: "#edebe5", t: [67, "torch"], h: 20 },
+  SEA: { w: "glass", c: "#b9cdd2", r: "flat", k: "#7d8a86", a: "#2f7d6a", f: "#d9d6cd", t: [71, "round"] },
+  ANC: { w: "modern", c: "#b8c0c4", r: "flat", k: "#6f7a80", a: "#1f5b8f", f: "#dad8d1", t: [40, "square"] },
+  HNL: { w: "stucco", c: "#eee3cc", r: "flat", k: "#a5714a", a: "#d9622b", f: "#e6d9c0", t: [61, "square"] },
+  MEX: { w: "modern", c: "#e9e6df", r: "flat", k: "#c4c0b6", a: "#0f7a55", f: "#e4e1d9", t: [40, "round"] },
+  CUN: { w: "stucco", c: "#f3efe4", r: "flat", k: "#e4dcc8", a: "#1b9aa8", f: "#efe7d6", t: [97, "slim"] },
+  KEF: { w: "glass", c: "#b4c6cc", r: "wing", k: "#6d7a78", a: "#2a5fa0", f: "#c9c4b8", t: [40, "square"] },
+  DUB: { w: "glass", c: "#c9dce2", r: "vault", k: "#dfe4e6", a: "#1f8f5a", f: "#e6e4dd", t: [87, "slim"], h: 18 },
+  LHR: { w: "glass", c: "#cddfe8", r: "vault", k: "#eef1f3", a: "#ffcf1f", f: "#e4e4e1", t: [87, "slim"], h: 24 },
+  CDG: { w: "modern", c: "#c4bfb5", r: "vault", k: "#b0b5b8", a: "#b5272d", f: "#dcd7cd", t: [80, "slim"], h: 16 },
+  AMS: { w: "glass", c: "#c6dae4", r: "flat", k: "#aab4ba", a: "#ffc917", f: "#dfe0de", t: [101, "slim"] },
+  FRA: { w: "glass", c: "#bfd0da", r: "vault", k: "#c4ccd2", a: "#1f5fae", f: "#d8d8d5", t: [70, "square"], h: 18 },
+  MAD: { w: "glass", c: "#d3e2e6", r: "wave", k: "#e9d59a", a: "#e8a21f", f: "#eae4d4", t: [71, "round"], h: 18, ci: "#f0c98a" },
+  FCO: { w: "glass", c: "#d3e0e4", r: "wing", k: "#e8e4da", a: "#1f7a4c", f: "#ece4d5", t: [56, "round"] },
+  WAW: { w: "glass", c: "#c3d8e2", r: "wing", k: "#c9d1d7", a: "#d2232a", f: "#e2e1dd", t: [46, "square"], h: 16 },
+  KRK: { w: "glass", c: "#cfe2ea", r: "wave", k: "#f0f2f3", a: "#0f7fb8", f: "#eceae4", t: [35, "round"], h: 14, ci: "#efe2cc" },
+  DXB: { w: "glass", c: "#c9e0ea", r: "vault", k: "#dfe6ea", a: "#c9a24a", f: "#f1e9d8", t: [87, "torch"], h: 20 },
+  SIN: { w: "glass", c: "#c6dcdf", r: "flat", k: "#8fa39a", a: "#7a4fa0", f: "#dcd3c2", t: [81, "round"] },
+  HKG: { w: "glass", c: "#d3e4ea", r: "wave", k: "#eef1f3", a: "#1f6f8f", f: "#dfe0dd", t: [88, "round"], h: 20 },
+  ICN: { w: "glass", c: "#cfe2ea", r: "wave", k: "#e6ebee", a: "#1f6fae", f: "#efede8", t: [100, "slim"], h: 20 },
+  HND: { w: "glass", c: "#cbdde6", r: "vault", k: "#dfe4e8", a: "#c8253a", f: "#e4e1da", t: [116, "slim"], h: 18 },
+  SYD: { w: "glass", c: "#cfe0e6", r: "wing", k: "#dfe3e6", a: "#d9622b", f: "#e2ddd2", t: [43, "torch"] }
+};
+var AIR_ANY = [{ w: "glass", c: "#cddfe8", r: "vault", k: "#dfe4e8", a: "#1f6fae", f: "#e8e5dd", t: [38, "round"], h: 13 }, { w: "brick", c: "#a8715a", r: "flat", k: "#7d8387", a: "#2f6b4a", f: "#e4dbcb", t: [30, "square"], h: 9 }, { w: "modern", c: "#d9d6cf", r: "wing", k: "#aab2ba", a: "#c8553a", f: "#e4e1da", t: [34, "square"], h: 11 }, { w: "glass", c: "#c4d8e0", r: "wave", k: "#e6eaed", a: "#0a7f7a", f: "#eceae4", t: [42, "torch"], h: 13 }];
+function airLook(lat, lon) {
+  let best = null, bd = 7;
+  for (const a of AIRPORTS) {
+    const d = Math.abs(a.lat - lat) > 0.2 ? 99 : kmBetween(lat, lon, a.lat, a.lon);
+    if (d < bd) bd = d, best = a;
+  }
+  return best && AIR_LOOK[best.code] ? { code: best.code, ...AIR_LOOK[best.code] } : AIR_ANY[Math.abs(Math.floor(lat * 7) * 3 + Math.floor(lon * 7)) % 4];
+}
+/* all of a place's signs on one picture and one mesh. list: [draw(x, w, h), picture w, picture h, w, h, x, y, z, ry] */
+function signBook(key2, list) {
+  const W3 = 1024;
+  let x0 = 0, y0 = 0, rh = 0;
+  const at = list.map((s) => {
+    if (x0 + s[1] > W3) x0 = 0, y0 += rh + 2, rh = 0;
+    const p = [x0, y0];
+    x0 += s[1] + 2;
+    rh = Math.max(rh, s[2]);
+    return p;
+  }), H3 = y0 + rh > 512 ? 1024 : 512, tex4 = signTex("book:" + key2, (x) => {
+    list.forEach((s, i) => {
+      x.save();
+      x.translate(...at[i]);
+      x.beginPath();
+      x.rect(0, 0, s[1], s[2]);
+      x.clip();
+      s[0](x, s[1], s[2]);
+      x.restore();
+    });
+  }, W3, H3), gs = list.map((s, i) => {
+    const g = new THREE5.PlaneGeometry(s[3], s[4]), uv = g.attributes.uv, [a, b] = at[i];
+    for (let k = 0; k < 4; k++) uv.setXY(k, (a + 1 + uv.getX(k) * (s[1] - 2)) / W3, 1 - (b + s[2] - 1 - uv.getY(k) * (s[2] - 2)) / H3);
+    g.rotateY(s[8] || 0);
+    g.translate(s[5], s[6], s[7]);
+    return g;
+  }), g = mergeGeometries3(gs, false);
+  gs.forEach((q) => q.dispose());
+  return new THREE5.Mesh(g, new THREE5.MeshBasicMaterial({ map: tex4, toneMapped: false }));
+}
+var signDraw = (txt, sub, bg = "#0d2a4a", fg = "#ffffff", acc = "#ffcf3a") => (x, W3, H3) => {
+  x.fillStyle = bg;
+  x.fillRect(0, 0, W3, H3);
+  x.fillStyle = acc;
+  x.fillRect(0, H3 - 7, W3, 7);
+  x.fillStyle = fg;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  fitText(x, txt, W3 - 30, sub ? H3 * 0.42 : H3 * 0.6);
+  x.fillText(txt, W3 / 2, sub ? H3 * 0.38 : H3 * 0.48);
+  if (sub) {
+    x.globalAlpha = 0.85;
+    fitText(x, sub, W3 - 30, H3 * 0.2, void 0, 600);
+    x.fillText(sub, W3 / 2, H3 * 0.74);
+    x.globalAlpha = 1;
+  }
+};
+function terminalEntrance(name, LK = AIR_ANY[0]) {
+  const K9 = airKit(), wh = "#eef1f3";
+  /* a glass lobby standing proud of the wall, with the doors in it */
+  K9.up("curtain", 7, 3.4, -5.1, 1.75, 0.5, 0, "#ffffff");
+  K9.up("curtain", 7, 3.4, 5.1, 1.75, 0.5, 0, "#ffffff");
+  for (const s of [-1, 1]) {
+    K9.up("curtain", 0.8, 3.4, s * 8.6, 1.75, 0.1, s * Math.PI / 2);
+    K9.box(0.16, 3.4, 0.2, s * 1.6, 1.7, 0.5, "#8d969f", "flr");
+    K9.up("curtain", 1.5, 2.6, s * 0.78, 1.32, 0.16, 0, "#ffffff");
+    K9.box(0.05, 1.1, 0.07, s * 0.14, 1.2, 0.2, "#dfe5ea", "flr");
+  }
+  K9.box(3.3, 0.75, 0.3, 0, 3.05, 0.36, LK.a, "fu");
+  /* the canopy over the kerb: a shallow curve, lit from underneath, on leaning posts */
+  const S2 = [[-0.1, 4.55, 5.1], [2.2, 4.62, 5.3], [4.6, 4.86, 5.4], [7, 5.3, 5.55]];
+  for (let i = 0; i < 3; i++) {
+    const [z0, u0, t0] = S2[i], [z1, u1, t1] = S2[i + 1];
+    K9.q("w", [-9, t1, z1], [9, t1, z1], [9, t0, z0], [-9, t0, z0], LK.k);
+    K9.q("ceil", [9, u1, z1], [-9, u1, z1], [-9, u0, z0], [9, u0, z0], "#fff2dc");
+    for (const s of [-1, 1]) K9.q("w", ...s > 0 ? [[9, u1, z1], [9, u0, z0], [9, t0, z0], [9, t1, z1]] : [[-9, u0, z0], [-9, u1, z1], [-9, t1, z1], [-9, t0, z0]], wh);
+  }
+  K9.q("w", [-9, 5.3, 7], [9, 5.3, 7], [9, 5.55, 7], [-9, 5.55, 7], LK.a);
+  K9.up("w", 14.1, 1.8, 0, 6.42, 7, Math.PI, "#3a4047");
+  for (const s of [-1, 1]) {
+    K9.post(0.24, 0.17, 0, 5.1, s * 7.3, 6.4, wh, 6);
+    K9.q("w", [s * 7.3 - 0.1, 3.2, 6.35], [s * 7.3 + 0.1, 3.2, 6.35], [s * 7.3 + 0.1, 4.7, 3], [s * 7.3 - 0.1, 4.7, 3], "#c3c9cf");
+  }
+  /* the kerb, tiled, with a yellow edge, bollards, bins and a crossing */
+  K9.box(18, 0.22, 3.2, 0, 0.11, 8.4, "#c4c0b7", "fblrt");
+  K9.lay("w", 18, 0.35, 0, 0.226, 9.8, "#f0c22e");
+  for (let x = -7.5; x <= 7.5; x += 3) if (Math.abs(x) > 2) K9.post(0.09, 0.09, 0.2, 1.05, x, 9.4, "#3a4047", 5);
+  K9.box(1.5, 1.1, 0.6, -6, 0.77, 7.5, "#ffffff", "fblrt", 0, "bin");
+  K9.box(2.2, 0.9, 0.9, 5.4, 0.67, 7.5, "#ffffff", "fblrt", 0, "bags");
+  for (let x = -3; x <= 3; x += 1.2) K9.lay("w", 0.6, 3, x, 0.03, 11.8, "#f4f4f4");
+  const g = new THREE5.Group(), nm = (name || "International Airport").toUpperCase().replace(/ (INTERNATIONAL )?AIRPORT$/, "") + " AIRPORT";
+  g.add(K9.mesh());
+  g.add(signBook("ent:" + nm + LK.a, [[signDraw(nm, "✈  DEPARTURES · CHECK-IN · SHOPS", "#0d2a4a", "#ffffff", LK.a), 1024, 128, 14, 1.75, 0, 6.42, 7.02], [signDraw("✈ DEPARTURES", null, "#ffcf3a", "#14181d", "#0d2a4a"), 512, 90, 5.5, 0.95, 0, 4.72, 7.06]]));
   return g;
 }
 var TERM = { W: 64, D: 44, H: 10 };
@@ -27252,328 +27944,295 @@ var AIR_SHOPS = [
   { id: "dutyfree", name: "Sky Duty Free", side: 1, z: -25.5, bg: "#3a1f5d", fg: "#f6e3b0", acc: "#c9a24a" },
   { id: "wicx", name: "Wicdonald's Express", side: 1, z: -34.5, bg: "#c8261d", fg: "#ffffff", acc: "#ffc72c" }
 ];
-function terminalInterior(name) {
-  const A = Acc(), { W: W3, D, H: H3 } = TERM, walls2 = [], spots2 = [], T3 = 0.4;
-  const wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
-  box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, "#d8d4cb");
-  for (let z = -4; z > -D; z -= 8) box2(A, "solid", W3 - 2, 0.01, 0.12, 0, 5e-3, z, "#b8b2a6");
-  box2(A, "solid", 3, 0.012, D - 2, 0, 6e-3, -D / 2, "#c7c1b5");
-  box2(A, "glow", W3, 0.3, D, 0, H3 + 0.15, -D / 2, "#c9d0d6");
-  for (let x = -24; x <= 24; x += 12) box2(A, "glow", 1.2, 0.06, D - 4, x, H3 - 0.02, -D / 2, "#fff8ea");
-  box2(A, "solid", (W3 - 4) / 2, H3, T3, -(W3 + 4) / 4, H3 / 2, T3 / 2, "#e4e1da");
-  box2(A, "solid", (W3 - 4) / 2, H3, T3, (W3 + 4) / 4, H3 / 2, T3 / 2, "#e4e1da");
-  box2(A, "solid", 4, H3 - 3.4, T3, 0, 3.4 + (H3 - 3.4) / 2, T3 / 2, "#e4e1da");
-  box2(A, "glow", 4, 3.4, 0.05, 0, 1.7, 0.02, "#cfe3f2");
-  roomPane2(A, "out", 4, 3.4, 0, 1.7, -0.01, Math.PI, "#ffffff", 0.02, 1);
-  for (const x of [-2, 0, 2]) box2(A, "solid", 0.1, 3.4, 0.12, x, 1.7, 0.05, "#9aa3ad");
-  for (const sx of [-1, 1]) box2(A, "solid", T3, H3, D, sx * (W3 / 2 + T3 / 2), H3 / 2, -D / 2, "#e4e1da");
-  box2(A, "solid", W3, 0.6, T3, 0, 0.3, -D - T3 / 2, "#6d7680");
-  box2(A, "solid", W3, H3 - 8.4, T3, 0, 8.4 + (H3 - 8.4) / 2, -D - T3 / 2, "#6d7680");
-  put2(A, "glass", new THREE5.PlaneGeometry(W3, 7.8), "#ffffff", 0, 4.5, -D - 0.05);
-  for (let x = -W3 / 2; x <= W3 / 2; x += 4) box2(A, "solid", 0.14, 7.8, 0.2, x, 4.5, -D - 0.05, "#5a636c");
-  box2(A, "solid", W3, 0.14, 0.2, 0, 4.5, -D - 0.05, "#5a636c");
+/* the inside. Everything you bump into, sit on or walk up to is exactly where it was; only what it's made of has changed */
+function terminalInterior(name, LK = AIR_ANY[0]) {
+  const soft = "#" + new THREE5.Color(LK.a).lerp(new THREE5.Color("#ffffff"), 0.3).getHexString();
+  const K9 = airKit(), G4 = Acc(), { W: W3, D, H: H3 } = TERM, walls2 = [], spots2 = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]), PI2 = Math.PI / 2;
+  const wt = "#e9e6df", st = "#c3c9cf", dk = "#5a636c", glass = (w2, h, x, y, z, ry = 0) => put2(G4, "glass", new THREE5.PlaneGeometry(w2, h), "#ffffff", x, y, z, 0, ry, 0);
+  /* floor: polished stone in the hall, carpet at the gate, a darker way through the middle */
+  for (let x = -W3 / 2; x < W3 / 2; x += 8) for (let z = 0; z > -D; z -= 8.8) K9.lay(z < -26 && Math.abs(x + 4) < 15 ? "carpet" : "floor", 8, 8.8, x + 4, 0, z - 4.4, z < -26 && Math.abs(x + 4) < 15 ? soft : LK.f);
+  K9.lay("w", 3, 18, 0, 6e-3, -9, "#cfc8ba");
+  /* ceiling: strips of light between slats, dropping to a coloured beam over each row of columns */
+  for (let x = -W3 / 2; x < W3 / 2; x += 8) for (let z = 0; z > -D; z -= 11) K9.lay("ceil", 8, 11, x + 4, H3, z - 5.5, LK.ci || "#f4f3f0", true);
+  for (const z of [-13, -27]) K9.box(W3, 0.5, 0.9, 0, H3 - 0.25, z, "#ffffff", "fbu", 0, "half");
+  /* walls */
+  for (const s of [-1, 1]) {
+    K9.up("w", (W3 - 4) / 2, H3, s * (W3 + 4) / 4, H3 / 2, 0, Math.PI, wt);
+    K9.up("w", D, H3, s * W3 / 2, H3 / 2, -D / 2, -s * PI2, wt);
+    K9.up("w", D, 0.9, s * (W3 / 2 - 0.02), 0.45, -D / 2, -s * PI2, LK.a);
+  }
+  K9.up("w", 4, H3 - 3.4, 0, 3.4 + (H3 - 3.4) / 2, 0, Math.PI, wt);
+  K9.q("view", [2, 0, 0.3], [-2, 0, 0.3], [-2, 3.4, 0.3], [2, 3.4, 0.3], "#ffffff");
+  for (const x of [-2, 0, 2]) K9.box(0.1, 3.4, 0.12, x, 1.7, 0.05, "#9aa3ad", "blr");
+  /* the glass wall onto the apron */
+  K9.up("w", W3, 0.6, 0, 0.3, -D, 0, "#6d7680");
+  K9.up("w", W3, H3 - 8.4, 0, 8.4 + (H3 - 8.4) / 2, -D, 0, "#6d7680");
+  glass(W3, 7.8, 0, 4.5, -D - 0.05);
+  for (let x = -W3 / 2; x <= W3 / 2; x += 4) K9.box(0.14, 7.8, 0.3, x, 4.5, -D - 0.05, x % 8 ? dk : LK.a, "flr");
+  K9.box(W3, 0.14, 0.2, 0, 4.5, -D - 0.05, dk, "ftu");
+  /* columns that branch out to hold the roof up, planted round the foot */
   for (const x of [-16, 16]) for (const z of [-13, -27]) {
-    box2(A, "solid", 0.9, H3, 0.9, x, H3 / 2, z, "#f2f0eb");
+    K9.post(0.45, 0.32, 0, 6.6, x, z, "#f2f0eb", 8);
+    K9.post(0.62, 0.62, 0, 0.5, x, z, LK.a, 8);
+    for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const p = [x + a * 0.15, 6.4, z + b * 0.15], q = [x + a * 3, H3 - 0.4, z + b * 2.6], o = 0.13;
+      K9.q("w", [p[0] - o, p[1], p[2]], [p[0] + o, p[1], p[2]], [q[0] + o, q[1], q[2]], [q[0] - o, q[1], q[2]], "#f2f0eb");
+      K9.q("w", [p[0] + o, p[1], p[2]], [p[0] - o, p[1], p[2]], [q[0] - o, q[1], q[2]], [q[0] + o, q[1], q[2]], "#dcd9d2");
+      K9.q("w", [p[0], p[1], p[2] - o], [p[0], p[1], p[2] + o], [q[0], q[1], q[2] + o], [q[0], q[1], q[2] - o], "#e6e3dc");
+      K9.q("w", [p[0], p[1], p[2] + o], [p[0], p[1], p[2] - o], [q[0], q[1], q[2] - o], [q[0], q[1], q[2] + o], "#e6e3dc");
+    }
     wall(x, z, 0.9, 0.9);
   }
+  /* check-in: desks with a light under the top, a belt behind them carrying bags off, the queue, and the machines */
   const checkin = [];
-  box2(A, "solid", 24, 2.6, 0.3, -16, 1.3, -10.4, "#123d6b");
-  box2(A, "glow", 23.6, 0.5, 0.05, -16, 2.3, -10.23, "#2c79c7");
-  box2(A, "solid", 24, 0.5, 1.1, -16, 0.25, -9.6, "#4a4f56");
-  box2(A, "solid", 24, 0.06, 0.9, -16, 0.53, -9.6, "#24272b");
+  K9.box(24, 2.6, 0.3, -16, 1.3, -10.4, LK.a, "fblrt");
+  K9.up("half", 23.6, 0.5, -16, 2.3, -10.24, 0, "#ffffff");
+  K9.box(24, 0.5, 1.1, -16, 0.25, -9.6, "#4a4f56", "ft");
+  K9.lay("w", 24, 0.9, -16, 0.56, -9.6, "#24272b");
+  for (const x of [-26, -20.5, -13, -7.6]) K9.box(1.5, 0.55, 0.5, x, 0.83, -9.6, "#ffffff", "ftlr", 0, "bags");
   for (let i = 0; i < 5; i++) {
     const x = -24 + i * 4;
-    box2(A, "solid", 2.8, 1.05, 0.9, x, 0.52, -8.2, "#e9e6df");
-    box2(A, "solid", 2.9, 0.06, 1, x, 1.08, -8.2, "#8a8f96");
-    box2(A, "solid", 0.5, 0.35, 0.06, x + 0.6, 1.3, -8.4, "#1d2029");
-    box2(A, "glow", 0.42, 0.28, 0.01, x + 0.6, 1.3, -8.36, "#8fd3ff");
-    box2(A, "solid", 0.6, 0.12, 0.6, x - 1.75, 0.06, -7.2, "#3a3d42");
+    K9.box(2.8, 1.08, 0.9, x, 0.54, -8.2, "#ffffff", "fblr", 0, "desk");
+    K9.box(2.95, 0.07, 1.05, x, 1.1, -8.2, "#8a8f96", "fblrt");
+    K9.box(0.5, 0.35, 0.06, x + 0.6, 1.33, -8.4, "#1d2029", "flrt");
+    K9.up("lit", 0.42, 0.28, x + 0.6, 1.33, -8.44, Math.PI, "#8fd3ff");
+    K9.lay("w", 0.8, 1.1, x - 1.8, 0.12, -7.6, "#3a3d42");
     checkin.push({ stand: [x, -6.9], clerk: [x, -9] });
   }
   wall(-16, -8.9, 21.8, 2.6);
   for (let k = 0; k < 9; k++) {
     const x = -24 + k * 2.4;
-    cylY(A, "solid", 0.05, 1, x, 0.5, -5.2, "#9aa3ad");
-    box2(A, "solid", 2.4, 0.05, 0.05, x + 1.2, 0.95, -5.2, "#1c4f8a");
+    K9.post(0.05, 0.05, 0, 1, x, -5.2, "#9aa3ad", 4);
+    if (k < 8) K9.box(2.4, 0.06, 0.03, x + 1.2, 0.95, -5.2, LK.a, "fbt");
   }
+  for (const x of [11, 13, 15, 17]) {
+    K9.box(0.72, 1.45, 0.5, x, 0.72, -5, "#ffffff", "fblrt", 0, "kiosk");
+    wall(x, -5, 0.72, 0.5);
+  }
+  /* security: a glass wall, two gates, and the trays going through the scanner */
   for (const [x0, x1] of [[-W3 / 2, -5.2], [-2.8, 2.8], [5.2, W3 / 2]]) {
     const w2 = x1 - x0, cx = (x0 + x1) / 2;
-    put2(A, "glass", new THREE5.PlaneGeometry(w2, 2), "#ffffff", cx, 1.1, -18);
-    box2(A, "solid", w2, 0.1, 0.16, cx, 2.1, -18, "#9aa3ad");
-    box2(A, "solid", w2, 0.12, 0.16, cx, 0.06, -18, "#9aa3ad");
+    glass(w2, 2, cx, 1.1, -18);
+    K9.box(w2, 0.1, 0.16, cx, 2.1, -18, "#9aa3ad", "fbt");
+    K9.box(w2, 0.14, 0.16, cx, 0.07, -18, LK.a, "fbt");
     wall(cx, -18, w2, 0.3);
   }
   for (const x of [-4, 4]) {
-    box2(A, "solid", 0.22, 2.3, 0.7, x - 0.85, 1.15, -18, "#d8dce0");
-    box2(A, "solid", 0.22, 2.3, 0.7, x + 0.85, 1.15, -18, "#d8dce0");
-    box2(A, "solid", 1.92, 0.3, 0.7, x, 2.45, -18, "#d8dce0");
-    box2(A, "glow", 0.06, 0.06, 0.06, x, 2.62, -17.7, "#43e07a");
+    for (const s of [-1, 1]) {
+      K9.box(0.22, 2.3, 0.7, x + s * 0.85, 1.15, -18, "#ffffff", "lr", 0, "scan");
+      K9.box(0.22, 2.3, 0.7, x + s * 0.85, 1.15, -18, "#d8dce0", "fb");
+    }
+    K9.box(1.92, 0.3, 0.7, x, 2.45, -18, "#d8dce0", "fbtulr");
+    K9.up("lit", 1.2, 0.08, x, 2.45, -17.64, 0, "#43e07a");
     const bx2 = x + (x < 0 ? -3.2 : 3.2);
-    box2(A, "solid", 1, 1.3, 2.4, bx2, 0.65, -18, "#cfd3d8");
-    box2(A, "solid", 0.7, 0.04, 5, bx2, 0.82, -18, "#2b2d31");
-    box2(A, "solid", 1.1, 0.5, 0.06, bx2, 1.6, -16.6, "#1d2029");
+    K9.box(1, 1.3, 2.4, bx2, 0.85, -18, "#dfe3e7", "fblrt");
+    K9.up("w", 0.75, 0.55, bx2, 1.12, -16.79, 0, "#14171b");
+    K9.box(0.8, 0.8, 5, bx2, 0.4, -18, "#6d7680", "fblr");
+    K9.lay("w", 0.7, 5, bx2, 0.81, -18, "#2b2d31");
+    K9.box(0.55, 0.16, 0.75, bx2, 0.89, -16.1, "#9fb0bd", "fblrt");
+    K9.box(0.5, 0.35, 0.06, bx2 + 0.75, 1.6, -16.9, "#1d2029", "fblrt");
+    K9.up("lit", 0.42, 0.28, bx2 + 0.75, 1.6, -16.86, 0, "#ff9a4a");
   }
+  /* four shops: a wall of stock, a counter, a lit name */
   const shops = [];
-  for (const S2 of AIR_SHOPS) {
-    const sx = S2.side, xw = sx * W3 / 2, xo = sx * (W3 / 2 - 9);
+  AIR_SHOPS.forEach((S2, n) => {
+    const sx = S2.side, xw = sx * W3 / 2, xo = sx * (W3 / 2 - 9), cx = sx * (W3 / 2 - 5.2), ry = -sx * PI2, fl = ["#8a6a4a", "#7c7f87", "#4a3d5c", "#8f4a40"][n];
     for (const dz of [-4, 4]) {
-      box2(A, "solid", 9, 4, 0.25, (xw + xo) / 2, 2, S2.z + dz, "#ece9e2");
+      K9.box(9, 4, 0.25, (xw + xo) / 2, 2, S2.z + dz, "#f1eee7", "fb" + (sx > 0 ? "l" : "r"));
       wall((xw + xo) / 2, S2.z + dz, 9, 0.3);
     }
-    box2(A, "solid", 9, 0.6, 8, (xw + xo) / 2, 4.3, S2.z, S2.bg);
-    box2(A, "solid", 9, 0.02, 7.6, (xw + xo) / 2, 0.012, S2.z, S2.id === "dutyfree" ? "#2e2a36" : S2.id === "sunbucks" ? "#8a6a4a" : "#5d5f66");
-    const cx = sx * (W3 / 2 - 5.2);
-    box2(A, "solid", 1, 1.05, 4.2, cx, 0.52, S2.z, S2.bg);
-    box2(A, "solid", 1.1, 0.06, 4.4, cx, 1.08, S2.z, "#efe9dd");
+    K9.box(9, 0.9, 8.25, (xw + xo) / 2, 4.3, S2.z, S2.bg, "fbtu" + (sx > 0 ? "l" : "r"));
+    K9.lay("lit", 0.35, 7, xo + sx * 1.6, 3.84, S2.z, "#fff3dc", true);
+    K9.lay("w", 9, 7.8, (xw + xo) / 2, 0.012, S2.z, fl);
+    K9.up("shelf" + [0, 1, 2, 3][n], 7.6, 3, xw - sx * 0.12, 2.05, S2.z, ry);
+    K9.box(1, 1.05, 4.2, cx, 0.53, S2.z, S2.bg, "fblr", 0, "counter");
+    K9.box(1.15, 0.07, 4.4, cx, 1.09, S2.z, "#efe9dd", "fblrt");
     wall(cx, S2.z, 1, 4.2);
-    box2(A, "solid", 0.4, 0.3, 0.35, cx, 1.26, S2.z - 1.2, "#1d2029");
-    box2(A, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, S2.z - 1.2, "#8fd3ff");
-    for (let k = 0; k < 3; k++) {
-      const y = 0.6 + k * 0.75;
-      box2(A, "solid", 0.5, 0.05, 7, xw - sx * 0.35, y, S2.z, "#c9c2b4");
-      for (let j2 = 0; j2 < 10; j2++) {
-        const c = ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cff", "#ff8ab8", "#22a3a8"][(j2 * 3 + k + S2.z | 0) & 7];
-        box2(A, "solid", 0.3, 0.32 + j2 % 3 * 0.08, 0.38, xw - sx * 0.38, y + 0.2, S2.z - 3.1 + j2 * 0.69, c);
-      }
-    }
-    if (S2.id === "sunbucks") {
-      box2(A, "solid", 0.7, 0.6, 0.6, cx, 1.4, S2.z + 1.1, "#3a3d42");
-      box2(A, "glow", 0.4, 0.1, 0.02, cx - sx * 0.31, 1.5, S2.z + 1.1, "#ffb060");
-    }
-    if (S2.id === "wicx") box2(A, "glow", 0.05, 1.4, 3.4, xw - sx * 0.1, 2.9, S2.z, "#ffd889");
+    K9.box(0.4, 0.32, 0.35, cx, 1.28, S2.z - 1.2, "#1d2029", "fblrt");
+    K9.up("lit", 0.3, 0.2, cx + sx * 0.21, 1.3, S2.z - 1.2, sx * PI2, "#8fd3ff");
+    if (n === 0) K9.box(0.6, 0.6, 0.7, cx, 1.42, S2.z + 1.1, "#a9adb1", "fblrt"), K9.up("lit", 0.4, 0.08, cx + sx * 0.31, 1.55, S2.z + 1.1, sx * PI2, "#ffb060");
     if (S2.id === "dutyfree") for (let j2 = 0; j2 < 3; j2++) {
       const zz = S2.z - 2 + j2 * 2;
-      box2(A, "solid", 1.2, 0.9, 1.2, xo - sx * 2.4, 0.45, zz, "#efe9dd");
-      box2(A, "glass", 1, 0.5, 1, xo - sx * 2.4, 1.15, zz, "#ffffff");
+      K9.box(1.2, 1.45, 1.2, xo - sx * 2.4, 0.72, zz, "#ffffff", "fblr", 0, "shelf2");
+      K9.lay("w", 1.2, 1.2, xo - sx * 2.4, 1.45, zz, "#c9a24a");
       wall(xo - sx * 2.4, zz, 1.2, 1.2);
     }
-    /* you stand on the concourse side of the counter, the clerk behind it (these were the wrong way round, so the "shop here"
-       spot was behind the counter where you couldn't get to it) */
-    shops.push({ ...S2, stand: [sx * (W3 / 2 - 6.9), S2.z], clerk: [sx * (W3 / 2 - 3.9), S2.z], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2 });
-  }
+    /* you stand on the concourse side of the counter, the clerk behind it */
+    shops.push({ ...S2, stand: [sx * (W3 / 2 - 6.9), S2.z], clerk: [sx * (W3 / 2 - 3.9), S2.z], face: sx > 0 ? -PI2 : PI2 });
+  });
+  /* the seats at the gate, four to a panel */
   const seatRows = [], seats = [];
   for (let r = 0; r < 4; r++) {
     const z = -29 - r * 3;
     for (const sd of [-1, 1]) {
-      const x0 = sd * 2.5, x1 = sd > 0 ? 9.2 : -13;
-      const w2 = Math.abs(x1 - x0), cx = (x0 + x1) / 2;
-      box2(A, "solid", w2, 0.08, 0.55, cx, 0.45, z, "#5a636c");
-      for (let x = Math.min(x0, x1) + 0.3; x < Math.max(x0, x1); x += 0.62) {
-        box2(A, "solid", 0.52, 0.1, 0.5, x, 0.5, z, "#2b4f8f");
-        box2(A, "solid", 0.52, 0.55, 0.08, x, 0.85, z + 0.26, "#2b4f8f");
-        seats.push([x, z, Math.PI, 0.55, x, z - 0.85, "chair"]);
+      const x0 = sd * 2.5, x1 = sd > 0 ? 9.2 : -13, w2 = Math.abs(x1 - x0), cx = (x0 + x1) / 2, a0 = Math.min(x0, x1);
+      for (let x = a0 + 0.3; x < Math.max(x0, x1); x += 0.62) seats.push([x, z, Math.PI, 0.55, x, z - 0.85, "chair"]);
+      const n = Math.max(1, Math.round(w2 / 2.48)), l = w2 / n;
+      for (let i = 0; i < n; i++) {
+        const x = a0 + l * (i + 0.5);
+        K9.q("seats", [x + l / 2, 0.05, z + 0.22], [x - l / 2, 0.05, z + 0.22], [x - l / 2, 1.12, z + 0.3], [x + l / 2, 1.12, z + 0.3], soft);
+        K9.q("seats", [x - l / 2, 0.05, z + 0.24], [x + l / 2, 0.05, z + 0.24], [x + l / 2, 1.12, z + 0.32], [x - l / 2, 1.12, z + 0.32], soft);
+        K9.lay("seatT", l, 0.52, x, 0.55, z, soft);
+        K9.lay("w", l, 0.52, x, 0.45, z, "#4a5058", true);
+        K9.up("w", l, 0.1, x, 0.5, z - 0.26, Math.PI, "#3a3f46");
       }
       wall(cx, z, w2, 0.8);
       seatRows.push([cx, z, w2]);
     }
   }
-  box2(A, "solid", 3.2, 1.1, 0.8, 7, 0.55, -41.6, "#123d6b");
-  box2(A, "solid", 3.3, 0.06, 0.9, 7, 1.1, -41.6, "#e9e6df");
+  /* the gate: its desk, the doors, the yellow way to it */
+  K9.box(3.2, 1.1, 0.8, 7, 0.55, -41.6, "#ffffff", "fblr", 0, "desk");
+  K9.box(3.35, 0.06, 0.95, 7, 1.12, -41.6, "#8a8f96", "fblrt");
   wall(7, -41.6, 3.2, 0.8);
-  box2(A, "solid", 0.4, 0.3, 0.35, 6.4, 1.28, -41.7, "#1d2029");
-  for (const x of [10.75, 13.25]) box2(A, "solid", 0.25, 3, 0.3, x, 1.5, -43.9, "#6d7680");
-  box2(A, "solid", 2.75, 0.4, 0.3, 12, 2.85, -43.9, "#6d7680");
-  put2(A, "glass", new THREE5.PlaneGeometry(2.25, 2.6), "#ffffff", 12, 1.3, -43.85);
-  box2(A, "solid", 0.06, 2.6, 0.06, 12, 1.3, -43.85, "#9aa3ad");
-  box2(A, "glow", 0.5, 0.18, 0.05, 12, 3.2, -43.7, "#43e07a");
+  K9.box(0.4, 0.3, 0.35, 6.4, 1.3, -41.7, "#1d2029", "fblrt");
+  for (const x of [10.75, 13.25]) K9.box(0.25, 3, 0.3, x, 1.5, -43.9, "#6d7680", "flr");
+  K9.box(2.75, 0.4, 0.3, 12, 2.85, -43.9, LK.a, "fu");
+  glass(2.25, 2.6, 12, 1.3, -43.85);
+  K9.up("lit", 0.5, 0.18, 12, 3.2, -43.7, 0, "#43e07a");
   {
     const path = [[-4, -20.2], [4, -20.2], [11.6, -26.5], [11.6, -40.8]];
     for (let i = 0; i < path.length - 1; i++) {
       const [ax, az] = path[i], [bx2, bz] = path[i + 1], l = Math.hypot(bx2 - ax, bz - az), a = Math.atan2(bx2 - ax, bz - az);
-      for (let d = 0.6; d < l; d += 1.4) put2(A, "glow", new THREE5.BoxGeometry(0.3, 0.012, 0.8), "#ffcf3a", ax + (bx2 - ax) * d / l, 6e-3, az + (bz - az) * d / l, 0, a, 0);
+      for (let d = 0.6; d < l; d += 1.4) K9.lay("lit", 0.3, 0.8, ax + (bx2 - ax) * d / l, 0.014, az + (bz - az) * d / l, "#ffcf3a", false, a);
     }
   }
-  box2(A, "glow", 2.4, 0.014, 0.08, 12, 8e-3, -41.4, "#43e07a");
-  box2(A, "glow", 2.4, 0.014, 0.08, 12, 8e-3, -43.4, "#43e07a");
-  box2(A, "glow", 0.08, 0.014, 2, 10.8, 8e-3, -42.4, "#43e07a");
-  box2(A, "glow", 0.08, 0.014, 2, 13.2, 8e-3, -42.4, "#43e07a");
+  for (const [w2, d, x, z] of [[2.4, 0.08, 12, -41.4], [2.4, 0.08, 12, -43.4], [0.08, 2, 10.8, -42.4], [0.08, 2, 13.2, -42.4]]) K9.lay("lit", w2, d, x, 0.016, z, "#43e07a");
   const gate = { stand: [12, -42.4], clerk: [7, -42.6], desk: [7, -41.6], door: [12, -44], bridge: [[12, -44.6], [12, -49], [12.6, -55.5], [12.8, -57.6]] };
-  box2(A, "solid", 3, 0.2, 14, 12, -0.1, -51, "#5b5f66");
-  box2(A, "solid", 0.15, 2.8, 14, 10.45, 1.3, -51, "#d9dde2");
-  box2(A, "solid", 0.15, 2.8, 14, 13.55, 1.3, -51, "#d9dde2");
-  box2(A, "solid", 3.3, 0.25, 14, 12, 2.75, -51, "#c9ced4");
-  box2(A, "solid", 0.6, 4.6, 0.6, 12, -2.3, -55, "#5a636c");
-  box2(A, "solid", 3, 0.5, 2.2, 12, -4.4, -55, "#3a3d42");
-  for (let z = -45; z > -58; z -= 2) box2(A, "glow", 0.8, 0.04, 0.3, 12, 2.6, z, "#fff3dc");
-  for (let z = -45; z > -57; z -= 1.5) box2(A, "glow", 0.25, 0.012, 0.7, 12, 0.012, z, "#ffcf3a");
-  box2(A, "glow", 1.15, 2, 0.05, 12, 1, -57.85, "#ffe3a8");
-  box2(A, "solid", 1.4, 0.12, 0.2, 12, 2.06, -57.8, "#c9ced4");
-  for (const x of [11.36, 12.64]) box2(A, "solid", 0.12, 2.1, 0.2, x, 1, -57.8, "#c9ced4");
-  box2(A, "solid", 0.9, 2.1, 0.12, 12.95, 1, -57.45, "#e9ecef");
-  box2(A, "solid", 300, 0.3, 220, 0, -4.75, -46 - 110, "#a7a49c");
-  for (let z = -60; z > -260; z -= 30) box2(A, "glow", 300, 0.01, 0.3, 0, -4.59, z, "#d8c04a");
-  box2(A, "glow", 0.3, 0.01, 60, 30, -4.59, -90, "#d8c04a");
-  box2(A, "solid", 300, 0.02, 45, 0, -4.58, -215, "#3d3e42");
-  for (let x = -140; x < 140; x += 12) box2(A, "glow", 6, 0.01, 0.6, x, -4.56, -215, "#f4f4f4");
-  box2(A, "solid", 2.4, 1.2, 4, -6, -4, -66, "#ffd23f");
-  box2(A, "solid", 1.6, 0.9, 1.6, -6, -3, -65, "#2b2d31");
-  for (let i = 0; i < 4; i++) {
-    box2(A, "solid", 1.6, 0.9, 2.6, -8 - i * 3, -4.05, -72, "#8a8f96");
-    box2(A, "solid", 1.5, 0.6, 2.4, -8 - i * 3, -3.3, -72, ["#2f5d8c", "#d2232a", "#3c6b3a", "#e8b04a"][i]);
-  }
-  box2(A, "solid", 2.6, 2.6, 9, 50, -3.3, -75, "#f2f0eb");
-  box2(A, "solid", 2.6, 1.6, 3, 50, -3.8, -69, "#2f5d8c");
-  box2(A, "solid", W3 + 40, 4.7, 1, 0, -2.3, -D - 0.9, "#8c96a0");
+  /* the jet bridge, inside and out */
+  K9.lay("w", 3, 14, 12, 0, -51, "#5b5f66");
+  K9.lay("half", 3, 14, 12, 2.62, -51, "#ffffff", true);
+  K9.box(3.3, 3.2, 14, 12, 1.25, -51, "#ffffff", "lr", 0, "jetway");
+  K9.lay("w", 3.3, 14, 12, 2.86, -51, "#c3c9cf");
+  for (const s of [-1, 1]) K9.up("jetway", 14, 2.62, 12 + s * 1.5, 1.31, -51, -s * PI2);
+  K9.box(0.6, 4.6, 0.6, 12, -2.3, -55, dk, "fblr");
+  K9.box(3, 0.5, 2.2, 12, -4.4, -55, "#f0c22e", "fblrt");
+  for (let z = -45; z > -58; z -= 2) K9.lay("lit", 0.8, 0.3, 12, 2.6, z, "#fff3dc", true);
+  for (let z = -45; z > -57; z -= 1.5) K9.lay("lit", 0.25, 0.7, 12, 0.014, z, "#ffcf3a");
+  K9.up("lit", 1.15, 2, 12, 1, -57.85, 0, "#ffe3a8");
+  K9.box(1.4, 0.12, 0.2, 12, 2.06, -57.8, "#c9ced4", "fu");
+  for (const x of [11.36, 12.64]) K9.box(0.12, 2.1, 0.2, x, 1, -57.8, "#c9ced4", "flr");
+  K9.box(0.9, 2.1, 0.12, 12.95, 1, -57.45, "#e9ecef", "fblr");
+  /* out on the apron: slabs near the glass, the taxiway's yellow line, the runway, and everybody who's busy round a plane */
+  for (let x = -60; x < 60; x += 24) for (let z = -46; z > -118; z -= 24) K9.lay("tiles", 24, 24, x + 12, -4.6, z - 12, "#c9c6be");
+  K9.lay("w", 300, 220, 0, -4.68, -156, "#a7a49c");
+  K9.lay("w", 300, 0.3, 0, -4.57, -128, "#d8c04a");
+  K9.lay("w", 0.3, 68, 30, -4.57, -94, "#d8c04a");
+  K9.lay("w", 300, 45, 0, -4.6, -215, "#3d3e42");
+  for (let x = -140; x < 140; x += 20) K9.lay("w", 11, 0.7, x, -4.56, -215, "#f4f4f4");
+  for (const z of [-194, -236]) K9.lay("w", 300, 0.8, 0, -4.56, z, "#f4f4f4");
+  airGround(K9, -6, -4.6, -66, 0, 4);
+  airGround(K9, 49, -4.6, -76, PI2, 3);
+  K9.box(W3 + 40, 4.7, 1, 0, -2.3, -D - 0.9, "#8c96a0", "b");
   for (let x = -26; x <= 26; x += 6.5) spots2.push([x, -42.6]);
   for (let x = -24; x <= -8; x += 4) spots2.push([x, -5.8]);
   for (const S2 of AIR_SHOPS) spots2.push([S2.side * (W3 / 2 - 10.5), S2.z + 1.5], [S2.side * (W3 / 2 - 10.5), S2.z - 1.5]);
   spots2.push([20, -6], [24, -12], [-27, -14], [0, -24], [-6, -22], [6, -22], [20, -20], [-20, -20]);
-  const g = build(A);
-  for (const S2 of shops) {
-    const xo = S2.side * (W3 / 2 - 9);
-    g.add(sign(textSign("air:shop:" + S2.id, S2.name, null, S2.bg, S2.fg, S2.acc, 512, 96), 7.4, 1.35, xo + S2.side * -0.04, 4.3, S2.z, S2.side > 0 ? -Math.PI / 2 : Math.PI / 2));
+  /* a round desk of bins and planters breaks up the big empty bits */
+  for (const [x, z] of [[24, -8], [-29, -16.8], [29, -16.8], [18.5, -41]]) {
+    K9.box(1.7, 0.6, 0.7, x, 0.3, z, "#f2f0eb", "fblrt");
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.4, r = 0.2 + k % 3 * 0.14, q = [x + Math.sin(a) * r * 1.6, 0.6, z + Math.cos(a) * r * 0.6], e = [q[0] + Math.sin(a) * 0.55, 1.35 + k % 3 * 0.22, q[2] + Math.cos(a) * 0.4], cs = Math.cos(a) * 0.13, sn = Math.sin(a) * 0.13, gc = ["#3f7d43", "#4f9150", "#35693a"][k % 3];
+      for (const s of [1, -1]) K9.tri([[q[0] - cs * s, q[1], q[2] + sn * s], [q[0] + cs * s, q[1], q[2] - sn * s], e], Array(3).fill(K9.uv("w", 0.5, 0.5)), gc);
+    }
+    wall(x, z, 1.7, 0.7);
   }
-  g.add(sign(textSign("air:checkin", "CHECK-IN · BOOK A FLIGHT", "DESKS 1–5 · " + (name || "AIRPORT").toUpperCase(), "#123d6b"), 12, 1.8, -16, 4.2, -10.2));
-  g.add(sign(textSign("air:sec", "SECURITY ▸ GATES", "HAVE YOUR BOARDING PASS READY", "#2b2d31", "#ffffff", "#ffcf3a"), 8, 1.4, 0, 4.6, -17.8));
-  g.add(sign(textSign("air:gate", "GATE A1", "BOARDING", "#0d2a4a", "#ffcf3a", "#ffcf3a"), 4.2, 1.6, 12, 3.9, -43.7));
-  g.add(sign(departuresBoard(), 9, 4.5, W3 / 2 - 0.22, 5.4, -8, -Math.PI / 2));
-  g.add(sign(departuresBoard(), 9, 4.5, -10, 6.6, -17.6));
+  K9.box(1.5, 1.05, 0.55, -30, 0.53, -5, "#ffffff", "fblrt", 0, "bin");
+  wall(-30, -5, 1.5, 0.55);
+  const g = build(G4);
+  g.add(K9.mesh());
+  const nm = (name || "AIRPORT").toUpperCase(), S9 = [];
+  for (const S2 of shops) S9.push([signDraw(S2.name, null, S2.bg, S2.fg, S2.acc), 508, 84, 7.4, 1.2, S2.side * (W3 / 2 - 9) - S2.side * 0.04, 4.3, S2.z, S2.side > 0 ? -PI2 : PI2]);
+  S9.push([signDraw("CHECK-IN · BOOK A FLIGHT", "DESKS 1–5 · " + nm, LK.a), 508, 84, 11, 1.8, -16, 4, -10.2, 0], [signDraw("SECURITY ▸ GATES", "HAVE YOUR BOARDING PASS READY", "#2b2d31"), 508, 84, 8, 1.3, 0, 4.6, -17.8, 0], [signDraw("GATE A1", "BOARDING", "#0d2a4a", "#ffcf3a"), 300, 110, 4.2, 1.54, 12, 3.9, -43.7, 0], [signDraw("WELCOME TO " + nm.replace(/ (INTERNATIONAL )?AIRPORT$/, ""), "BAGGAGE CLAIM AND WAY OUT, STRAIGHT ON", "#ffcf3a", "#14181d", "#14181d"), 508, 84, 8, 1.3, 0, 4.6, -18.1, Math.PI]);
+  S9.push([departuresDraw, 508, 420, 9, 7.44 * 0.6, W3 / 2 - 0.22, 5.4, -8, -PI2]);
+  S9.push([departuresDraw, 508, 420, 9, 7.44 * 0.6, -10, 6.6, -17.6, 0]);
+  g.add(signBook("hall:" + nm + LK.a, S9));
   const j = jet747();
   j.position.set(30, 1.2 - 5.8, -61.2);
-  j.rotation.y = -Math.PI / 2;
-  g.add(j);
+  j.rotation.y = -PI2;
   const lj = luxJet();
   lj.position.set(-30, -4.6, -95);
   lj.rotation.y = 0.9;
-  g.add(lj);
+  const nb = planeMesh("nb");
+  nb.position.set(-26, -4.6, -68);
+  g.add(j, lj, nb);
   return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, checkin, shops, gate, seatRows, seats, doorIn: [0, -1.2] } };
 }
-function departuresBoard() {
-  return signTex("air:board", (x, w2, h) => {
-    x.fillStyle = "#0b0f14";
-    x.fillRect(0, 0, w2, h);
+/* a tug and its string of baggage carts */
+function airGround(K9, x, y, z, ry, n = 3) {
+  const c = Math.cos(ry), s = Math.sin(ry), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], put9 = (w2, h, d, a, yy, b, col3, f, k) => {
+    const p = at(a, b);
+    K9.box(w2, h, d, p[0], y + yy, p[1], col3, f, ry, k);
+  };
+  put9(1.5, 0.75, 2.6, 0, 0.72, 0, "#f0c22e", "fblrt");
+  put9(1.3, 0.7, 1, 0, 1.45, -0.5, "#2b3036", "fblr", "cab");
+  put9(1.4, 0.08, 1.1, 0, 1.84, -0.5, "#f4f4f4", "fblrt");
+  put9(1.55, 0.35, 2.2, 0, 0.18, 0, "#1b1c1f", "fblr");
+  for (let i = 1; i <= n; i++) {
+    put9(1.6, 0.5, 2.5, 0, 0.3, -i * 3.1, "#30353b", "fblrt");
+    put9(1.45, 1, 2.3, 0, 1.05, -i * 3.1, "#ffffff", "fblr", "bags");
+    put9(1.65, 0.08, 2.5, 0, 1.95, -i * 3.1, "#dfe3e7", "fblrtu");
+    for (const [a, b] of [[-0.78, -1.2], [0.78, 1.2]]) put9(0.06, 1.4, 0.06, a, 1.25, -i * 3.1 + b, "#8d969f", "fblr");
+  }
+}
+function departuresDraw(x, w2, h) {
+  x.fillStyle = "#0b0f14";
+  x.fillRect(0, 0, w2, h);
+  x.fillStyle = "#ffcf3a";
+  x.fillRect(0, 0, w2, 46);
+  x.fillStyle = "#14181d";
+  x.font = "800 28px Satoshi, Arial, sans-serif";
+  x.textAlign = "left";
+  x.textBaseline = "middle";
+  x.fillText("✈ DEPARTURES", 16, 24);
+  ["JFK", "LHR", "CDG", "LAX", "MIA", "YUL", "KRK", "HND", "DXB", "SFO", "ORD", "KEF"].forEach((c, i) => {
+    const a = AIRPORTS.find((q) => q.code === c), y = 62 + i * 30;
+    x.fillStyle = i % 2 ? "#0b0f14" : "#141b23";
+    x.fillRect(0, y - 15, w2, 30);
+    x.font = "700 18px Satoshi, Arial, sans-serif";
     x.fillStyle = "#ffcf3a";
-    x.font = "800 30px Satoshi, Arial, sans-serif";
-    x.textBaseline = "top";
-    x.fillText("✈ DEPARTURES", 18, 14);
-    x.font = "600 20px monospace";
-    const pick6 = ["JFK", "LHR", "CDG", "LAX", "MIA", "YUL", "KRK", "HND", "DXB", "SFO", "ORD", "KEF"];
-    pick6.forEach((c, i) => {
-      const a = AIRPORTS.find((q) => q.code === c);
-      const y = 60 + i * 30;
-      x.fillStyle = "#e8e8e8";
-      x.fillText(`${String(9 + (i >> 1)).padStart(2, "0")}:${i % 2 ? "45" : "10"}  ${c}  ${a.name.slice(0, 16).padEnd(16)}`, 18, y);
-      x.fillStyle = i < 2 ? "#43e07a" : "#ffcf3a";
-      x.fillText(i < 2 ? "BOARDING" : "ON TIME", 400, y);
-    });
-  }, 512, 420);
-}
-function jet747() {
-  const g = new THREE5.Group(), body = new THREE5.Mesh(jumboGeo(), [
-    new THREE5.MeshStandardMaterial({ color: "#f4f6f8", roughness: 0.35, metalness: 0.2 }),
-    new THREE5.MeshStandardMaterial({ color: "#9aa3ad", roughness: 0.45, metalness: 0.5 }),
-    new THREE5.MeshStandardMaterial({ color: "#1f4fa8", roughness: 0.4, metalness: 0.2, side: THREE5.DoubleSide }),
-    new THREE5.MeshStandardMaterial({ color: "#10161f", roughness: 0.1, metalness: 0.6 })
-  ]);
-  body.position.y = 5.8;
-  body.castShadow = true;
-  g.add(body);
-  const A = Acc();
-  for (const [x, z] of [[0, 21], [-3, -2], [3, -2], [-5.5, 2], [5.5, 2]]) {
-    box2(A, "solid", 0.35, 3.4, 0.35, x, 1.9, z, "#7c838b");
-    for (const dx of [-0.45, 0.45]) put2(A, "solid", new THREE5.CylinderGeometry(0.62, 0.62, 0.42, 14), "#1c1d20", x + dx, 0.62, z, 0, 0, Math.PI / 2);
-  }
-  for (let z = -18; z <= 20; z += 1.6) for (const sx of [-1, 1]) box2(A, "glow", 0.05, 0.32, 0.36, sx * 3.18, 6.2, z, "#ffe9b8");
-  box2(A, "glow", 0.1, 0.12, 0.12, -32, 4.6, -13, "#ff2a2a");
-  box2(A, "glow", 0.1, 0.12, 0.12, 32, 4.6, -13, "#2aff5a");
-  g.add(build(A));
-  g.userData.jet = "747";
-  g.userData.len = 70;
-  return g;
-}
-function luxJet() {
-  const A = Acc(), W3 = "#f7f6f2", GOLD2 = "#c9a24a";
-  put2(A, "solid", new THREE5.CylinderGeometry(1.25, 1.25, 17, 18), W3, 0, 2.6, 0, Math.PI / 2);
-  {
-    const n = new THREE5.SphereGeometry(1.25, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-    n.rotateX(Math.PI / 2);
-    n.scale(1, 1, 2.2);
-    n.translate(0, 2.6, 8.5);
-    put2(A, "solid", n, W3, 0, 0, 0);
-  }
-  {
-    const t2 = new THREE5.ConeGeometry(1.25, 6, 18);
-    t2.rotateX(-Math.PI / 2);
-    t2.scale(1, 0.75, 1);
-    t2.translate(0, 2.9, -11.5);
-    put2(A, "solid", t2, W3, 0, 0, 0);
-  }
-  box2(A, "glow", 1.9, 0.5, 0.9, 0, 3.25, 9.6, "#14202c");
-  for (const sx of [-1, 1]) {
-    box2(A, "solid", 0.05, 0.12, 15, sx * 1.24, 2.35, -0.5, GOLD2);
-    for (let z = -5; z <= 5; z += 1.3) box2(A, "glow", 0.05, 0.42, 0.5, sx * 1.23, 2.95, z, "#dfeeff");
-  }
-  for (const sd of [-1, 1]) {
-    const s = new THREE5.Shape();
-    s.moveTo(0, 2.6);
-    s.lineTo(9 * sd, -2.6);
-    s.lineTo(9 * sd, -3.6);
-    s.lineTo(0, -1.6);
-    s.closePath();
-    const g2 = new THREE5.ExtrudeGeometry(s, { depth: 0.25, bevelEnabled: false });
-    g2.rotateX(Math.PI / 2);
-    g2.translate(0, 1.8, 0.4);
-    put2(A, "solid", g2, W3, 0, 0, 0);
-    box2(A, "solid", 0.12, 1.1, 0.7, sd * 9, 2.3, -3.4, W3);
-    put2(A, "solid", new THREE5.CylinderGeometry(0.55, 0.5, 2.8, 14), "#d9dce0", sd * 2, 3.3, -6.8, Math.PI / 2);
-    box2(A, "solid", 0.9, 0.2, 1.2, sd * 1.4, 3.1, -6.8, W3);
-  }
-  {
-    const f = new THREE5.Shape();
-    f.moveTo(0, 0);
-    f.lineTo(-3.4, 0);
-    f.lineTo(-5.4, 4.2);
-    f.lineTo(-3.6, 4.2);
-    f.closePath();
-    const g2 = new THREE5.ExtrudeGeometry(f, { depth: 0.22, bevelEnabled: false });
-    g2.rotateY(-Math.PI / 2);
-    g2.translate(0.11, 3.4, -8.8);
-    put2(A, "solid", g2, GOLD2, 0, 0, 0);
-  }
-  box2(A, "solid", 6.4, 0.16, 1.3, 0, 7.5, -13.6, W3);
-  for (const [x, z] of [[0, 6.5], [-1.6, -1.2], [1.6, -1.2]]) {
-    box2(A, "solid", 0.16, 1.4, 0.16, x, 1.05, z, "#7c838b");
-    put2(A, "solid", new THREE5.CylinderGeometry(0.36, 0.36, 0.26, 12), "#1c1d20", x, 0.36, z, 0, 0, Math.PI / 2);
-  }
-  const g = build(A);
-  g.userData.jet = "lux";
-  g.userData.len = 25;
-  return g;
+    x.fillText(`${String(9 + (i >> 1)).padStart(2, "0")}:${i % 2 ? "45" : "10"}`, 16, y);
+    x.fillStyle = "#ffffff";
+    x.fillText(a.name, 84, y, 200);
+    x.fillStyle = "#8fa3b5";
+    x.fillText(c, 296, y);
+    x.fillText("A" + (i * 5 % 14 + 1), 350, y);
+    x.fillStyle = i < 2 ? "#43e07a" : "#e8e8e8";
+    x.fillText(i < 2 ? "BOARDING" : "ON TIME", 402, y);
+  });
 }
 function cabinModel() {
-  const A = Acc(), L = 34, rows = [];
-  {
-    const c = new THREE5.CylinderGeometry(3.05, 3.05, L, 28, 1, true);
-    c.rotateX(Math.PI / 2);
-    c.translate(0, 1.15, 0);
-    put2(A, "solid", c, "#ece8e0", 0, 0, 0);
+  const K9 = airKit(), L = 34, rows = [], SEAT = [-2.15, -1.6, -1.05, 1.05, 1.6, 2.15], n = 14;
+  /* the walls: the inside of a tube, from the floor up over the top */
+  for (let i = 0; i < n; i++) {
+    const a = -2.15 + i * 4.3 / n, b = -2.15 + (i + 1) * 4.3 / n, p = (t2, z) => [Math.sin(t2) * 3.05, 1.15 + Math.cos(t2) * 3.05, z];
+    K9.q("w", p(b, L / 2), p(a, L / 2), p(a, -L / 2), p(b, -L / 2), i > 5 && i < 8 ? "#f4f2ec" : "#ece8e0");
   }
-  box2(A, "solid", 5.9, 0.12, L, 0, -0.06, 0, "#41465a");
-  box2(A, "solid", 0.55, 0.01, L, 0, 5e-3, 0, "#8a2e3a");
-  box2(A, "solid", 6.2, 4.5, 0.2, 0, 1.95, L / 2, "#d7d2c8");
-  box2(A, "solid", 6.2, 4.5, 0.2, 0, 1.95, -L / 2, "#d7d2c8");
-  box2(A, "glow", 3.7, 0.05, L - 0.4, 0, 2.72, 0, "#e9e5dc");
-  box2(A, "glow", 1.3, 0.75, 0.04, 0, 1.75, L / 2 - 0.12, "#1d3a5c");
-  for (const sx of [-1, 1]) {
-    box2(A, "solid", 0.9, 0.6, L - 0.4, sx * 2.25, 2.25, 0, "#f4f2ec");
-    box2(A, "glow", 0.3, 0.04, L - 1, sx * 1.6, 2.6, 0, "#fff6e4");
+  K9.lay("w", 5.9, L, 0, 0, 0, "#41465a");
+  K9.lay("w", 0.55, L, 0, 5e-3, 0, "#8a2e3a");
+  K9.up("w", 6.2, 4.5, 0, 1.95, L / 2 - 0.1, Math.PI, "#d7d2c8");
+  K9.up("w", 6.2, 4.5, 0, 1.95, -L / 2 + 0.1, 0, "#d7d2c8");
+  K9.lay("lit", 3.7, L - 0.4, 0, 2.7, 0, "#e9e5dc", true);
+  K9.up("lit", 1.3, 0.75, 0, 1.75, L / 2 - 0.14, Math.PI, "#1d3a5c");
+  /* the lockers, with a line for each door, and the mood light under them */
+  for (const s of [-1, 1]) {
+    K9.box(0.9, 0.6, L - 0.4, s * 2.25, 2.25, 0, "#f4f2ec", s > 0 ? "lu" : "ru");
+    for (let z = -15.4; z <= 15.4; z += 1.72) K9.up("w", 0.03, 0.56, s * 1.795, 2.25, z, -s * Math.PI / 2, "#c4bfb4");
+    K9.lay("lit", 0.3, L - 1, s * 1.62, 2.58, 0, "#fff6e4", true);
+    K9.up("lit", L - 1, 0.05, s * 2.62, 1.86, 0, -s * Math.PI / 2, "#7fb2ff");
   }
-  const SEAT = [-2.15, -1.6, -1.05, 1.05, 1.6, 2.15];
   for (let z = -15; z <= 14.5; z += 0.86) {
     rows.push(z);
-    for (const x of SEAT) {
-      box2(A, "solid", 0.5, 0.14, 0.5, x, 0.45, z, "#2c3e8f");
-      box2(A, "solid", 0.5, 0.62, 0.1, x, 0.82, z - 0.25, "#2c3e8f");
-      box2(A, "solid", 0.4, 0.16, 0.04, x, 1.06, z - 0.3, "#f4f2ec");
-      box2(A, "glow", 0.18, 0.12, 0.01, x, 0.88, z - 0.31, "#20344a");
+    for (const x of [-1.6, 1.6]) {
+      K9.up("pfront", 1.65, 0.85, x, 0.86, z - 0.2, 0);
+      K9.up("pback", 1.65, 0.95, x, 0.81, z - 0.3, Math.PI);
+      K9.lay("w", 1.65, 0.1, x, 1.285, z - 0.25, "#3d52ab");
+      K9.lay("w", 1.62, 0.5, x, 0.52, z + 0.02, "#33459a");
+      K9.up("w", 1.62, 0.16, x, 0.44, z + 0.27, 0, "#26347a");
+      for (const s of [-1, 1]) K9.box(0.05, 0.12, 0.45, x + s * 0.83, 0.66, z, "#9aa3ad", "lrt");
     }
-    for (const x of [-2.45, -1.33, 1.33, 2.45]) box2(A, "solid", 0.05, 0.12, 0.45, x, 0.66, z, "#9aa3ad");
   }
-  const g = build(A, false);
-  for (const m of g.children) if (m.material === airMats().solid) {
-    m.material = m.material.clone();
-    m.material.side = THREE5.DoubleSide;
-  }
+  const g = new THREE5.Group(), body = K9.mesh(false);
+  g.add(body);
   const tex4 = cloudTex(), wm = new THREE5.MeshBasicMaterial({ map: tex4, toneMapped: false }), wg = [];
   for (let z = -15; z <= 14.5; z += 0.86) for (const sx of [-1, 1]) {
     const p = new THREE5.PlaneGeometry(0.3, 0.42);
@@ -40979,7 +41638,7 @@ function vaultDoor() {
 }
 /* ---------- cash machines and gas pumps: everything small on them (screens, keys, slots, buttons) is one picture on a few flat
    panels instead of dozens of little boxes. What's lit has its own copy of the picture, so at night only the screens glow ---------- */
-var MACH_AT = { pump: [0, 0, 200, 408], low: [208, 0, 200, 230], scr: [208, 238, 200, 144], pad: [208, 388, 200, 40], head: [208, 434, 200, 76], body: [424, 4, 40, 24], dark: [424, 36, 40, 24], steel: [424, 68, 40, 24], hose: [424, 100, 40, 24], edge: [424, 132, 40, 24], white: [424, 164, 40, 24] };
+var MACH_AT = { pump: [0, 0, 200, 408], low: [208, 0, 200, 230], scr: [208, 238, 200, 144], pad: [208, 388, 200, 40], head: [208, 434, 200, 76], body: [424, 4, 40, 24], dark: [424, 36, 40, 24], steel: [424, 68, 40, 24], hose: [424, 100, 40, 24], edge: [424, 132, 40, 24], white: [424, 164, 40, 24], dump: [2, 412, 196, 98], dumpS: [426, 200, 84, 60], dumpP: [426, 266, 84, 38], dumpL: [426, 310, 84, 100] };
 var MACH_M = null;
 function machMat() {
   if (MACH_M) return MACH_M;
@@ -41070,6 +41729,40 @@ function machMat() {
       T3("Deposit · Withdraw", w2 / 2, 156, 13, "#c3ced8", "center", 150, 700);
       F3("#101317", 0, h - 14, w2, 14);
     });
+    /* a skip's sides, painted pale so its own colour shows through: ribs, scrapes, rust along the bottom, a sticker or two */
+    const skip = (k, front) => cell(k, (w2, h) => {
+      if (lit) return;
+      F3(G4(0, 0, h, "#ffffff", "#e6e6e6", "#b9b4ae"), 0, 0, w2, h);
+      const n = front ? 7 : 5;
+      for (let i = 0; i <= n; i++) {
+        const a = i * (w2 - 7) / n;
+        F3("#ffffff", a, 0, 5, h);
+        F3("rgba(0,0,0,.34)", a + 5, 0, 2.5, h);
+      }
+      for (let i = 0; i < 26; i++) F3(i & 1 ? "rgba(96,54,26,.38)" : "rgba(40,40,40,.2)", (i * 53.7) % w2, h - 3 - (i * 17.3) % (h * 0.32), 2 + i % 5, 3 + i % 9);
+      F3("rgba(110,60,28,.5)", 0, h - 4, w2, 4);
+      F3("rgba(255,255,255,.75)", 0, 0, w2, 3);
+      if (!front) return;
+      F3("#f3efe2", 52, 24, 92, 34, 3);
+      T3("BIG BIN CO.", 98, 36, 14, "#2a2d31", "center", 84, 900);
+      T3("NO PARKING IN FRONT", 98, 50, 7, "#a02a20", "center", 84, 800);
+      F3("#ffd23f", 160, 30, 22, 22, 2);
+      T3("!", 171, 42, 18, "#14181d", "center", 20, 900);
+    });
+    skip("dump", 1);
+    skip("dumpS", 0);
+    cell("dumpP", (w2, h) => {
+      if (lit) return;
+      F3("#e8e8e8", 0, 0, w2, h);
+      F3("rgba(0,0,0,.35)", 0, h - 6, w2, 6);
+      F3("rgba(255,255,255,.9)", 0, 0, w2, 4);
+    });
+    cell("dumpL", (w2, h) => {
+      if (lit) return;
+      F3("#26292e", 0, 0, w2, h);
+      for (let i = 0; i < 6; i++) F3("#363b41", 5 + i * 13.5, 4, 7, h - 10), F3("#17191c", 12 + i * 13.5, 4, 2, h - 10);
+      F3("#3f454c", 0, h - 5, w2, 5);
+    });
     /* a gas pump's face: the screen goes in the top, then the card reader, the three grades, and the nozzle's holster */
     cell("pump", (w2, h) => {
       /* (the bottom 72 of it is the dark kick plate) */
@@ -41110,7 +41803,7 @@ function machMat() {
     t2.anisotropy = 4;
     return t2;
   };
-  return MACH_M = new THREE15.MeshLambertMaterial({ map: mk(false), emissive: "#ffffff", emissiveMap: mk(true), side: THREE15.FrontSide });
+  return MACH_M = new THREE15.MeshLambertMaterial({ map: mk(false), emissive: "#ffffff", emissiveMap: mk(true), vertexColors: true });
 }
 /* flat panels: each is [cell, corner, corner, corner, corner] (bottom left, bottom right, top right, top left as you look at it) or
    three corners, which just take the middle of the cell's colour */
@@ -41127,6 +41820,14 @@ function machGeo(acc, M2, L) {
   g.setAttribute("normal", new THREE15.Float32BufferAttribute(N, 3));
   g.setAttribute("uv", new THREE15.Float32BufferAttribute(U3, 2));
   push2(acc, "mach", g, "#ffffff", M2, 0, 0, 0);
+  if (L.some((q) => q[5])) {
+    const ca = acc.mach[acc.mach.length - 1].attributes.color, c5 = new THREE15.Color();
+    let i = 0;
+    for (const q of L) {
+      c5.set(q[5] || "#ffffff");
+      for (let k = q[4] ? 6 : 3; k--; ) ca.setXYZ(i++, c5.r, c5.g, c5.b);
+    }
+  }
 }
 function atmModel(acc, M2) {
   const w2 = 0.39, S2 = [[-0.28, 0], [0.28, 0], [0.28, 0.9], [0.38, 0.97], [0.31, 1.085], [0.265, 1.64], [0.33, 1.68], [0.33, 1.98], [-0.28, 1.98]], K9 = [null, "low", "dark", "pad", "scr", "edge", "head", "body", "body"], L = [];
@@ -41248,19 +41949,45 @@ function store32Door(W3, D, full) {
   const tw = Math.min(Math.max(W3 * 0.26, 8), 16), tx2 = -W3 / 2 + tw / 2 + Math.min(W3 * 0.1, 6);
   return [tx2, D / 2 + 3.45];
 }
+/* a steel skip, the front-loading kind: ribbed sides, a sloping shoulder, pockets for the truck's forks. The ribs, rust and labels are
+   painted on; the lids are separate (they open) */
 function dumpsterModel(acc, M2, h = 0) {
-  const G4 = ["#2e6b3a", "#1f5b8f", "#3a3d44"][h % 3], D = "#1b1e22", T3 = 0.05;
-  B(acc, "solid", M2, 1.9, 0.08, 1.1, 0, 0.12, 0, "#141517");
-  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, 0.55 - T3 / 2, G4);
-  B(acc, "solid", M2, 1.9, 1.05, T3, 0, 0.62, -0.55 + T3 / 2, G4);
-  B(acc, "solid", M2, T3, 1.05, 1.1, -0.95 + T3 / 2, 0.62, 0, G4);
-  B(acc, "solid", M2, T3, 1.05, 1.1, 0.95 - T3 / 2, 0.62, 0, G4);
-  for (const [w2, d, x, z] of [[1.98, 0.08, 0, 0.55], [1.98, 0.08, 0, -0.55], [0.08, 1.18, -0.99, 0], [0.08, 1.18, 0.99, 0]]) B(acc, "solid", M2, w2, 0.08, d, x, 1.17, z, D);
-  B(acc, "solid", M2, 0.08, 0.5, 1.12, -1.03, 0.75, 0, D);
-  B(acc, "solid", M2, 0.08, 0.5, 1.12, 1.03, 0.75, 0, D);
-  B(acc, "solid", M2, 1.9, 0.1, 0.1, 0, 1.17, -0.6, D);
-  for (const x of [-0.8, 0.8]) for (const z of [-0.4, 0.4]) push2(acc, "solid", new THREE15.CylinderGeometry(0.07, 0.07, 0.06, 10), "#111", M2, x, 0.07, z, 0, 0, Math.PI / 2);
-  B(acc, "solid", M2, 1.4, 0.18, 0.02, 0, 0.75, 0.56, "#e8e2d0");
+  const G4 = ["#3f8a50", "#2f74ac", "#5a616b"][h % 3], D = "#24282d", L = [], q = (k, a, b, c, d, col3 = G4) => L.push([k, a, b, c, d, col3]), X = 0.95, F3 = 0.55, y0 = 0.14, yt = 1.17, i9 = 0.05;
+  q("dump", [-X, y0, F3], [X, y0, F3], [X, yt, F3], [-X, yt, F3]);
+  q("dumpS", [X, y0, -F3], [-X, y0, -F3], [-X, yt, -F3], [X, yt, -F3]);
+  for (const s of [1, -1]) {
+    const e = s * X;
+    q("dumpS", [e, y0, s * F3], [e, y0, -s * F3], [e, yt, -s * F3], [e, yt, s * F3]);
+    q("dark", [e - s * i9, y0 + 0.06, -s * 0.5], [e - s * i9, y0 + 0.06, s * 0.5], [e - s * i9, yt, s * 0.5], [e - s * i9, yt, -s * 0.5], "#9a9a9a");
+    /* the fork pocket */
+    const o = e + s * 0.11;
+    q("dumpP", [o, 0.6, s * 0.52], [o, 0.6, -s * 0.52], [o, 0.86, -s * 0.52], [o, 0.86, s * 0.52]);
+    q("white", s > 0 ? [e, 0.86, 0.52] : [o, 0.86, 0.52], s > 0 ? [o, 0.86, 0.52] : [e, 0.86, 0.52], s > 0 ? [o, 0.86, -0.52] : [e, 0.86, -0.52], s > 0 ? [e, 0.86, -0.52] : [o, 0.86, -0.52]);
+    q("dark", ...(s > 0 ? [[e, 0.6, 0.52], [o, 0.6, 0.52], [o, 0.86, 0.52], [e, 0.86, 0.52]] : [[o, 0.6, 0.52], [e, 0.6, 0.52], [e, 0.86, 0.52], [o, 0.86, 0.52]]), "#ffffff");
+    /* wheels */
+    for (const z of [0.42, -0.42]) q("dark", [s * 0.8 - 0.08, 0, z], [s * 0.8 + 0.08, 0, z], [s * 0.8 + 0.08, 0.16, z], [s * 0.8 - 0.08, 0.16, z], "#ffffff"), q("dark", [e, 0, z + s * 0.09], [e, 0, z - s * 0.09], [e, 0.16, z - s * 0.09], [e, 0.16, z + s * 0.09], "#ffffff");
+  }
+  /* inside, and the rim all round */
+  q("dark", [-X, y0 + 0.06, -0.5], [X, y0 + 0.06, -0.5], [X, yt, -0.5], [-X, yt, -0.5], "#9a9a9a");
+  q("dark", [X, y0 + 0.06, 0.5], [-X, y0 + 0.06, 0.5], [-X, yt, 0.5], [X, yt, 0.5], "#9a9a9a");
+  q("dark", [-X, y0 + 0.06, 0.5], [X, y0 + 0.06, 0.5], [X, y0 + 0.06, -0.5], [-X, y0 + 0.06, -0.5], "#6a6a6a");
+  const R5 = [[-1.01, 0.61], [1.01, 0.61], [1.01, -0.61], [-1.01, -0.61]], I = [[-0.89, 0.49], [0.89, 0.49], [0.89, -0.49], [-0.89, -0.49]];
+  for (let i = 0; i < 4; i++) {
+    const a = R5[i], b = R5[(i + 1) % 4], c = I[(i + 1) % 4], d = I[i];
+    q("white", [a[0], 1.2, a[1]], [b[0], 1.2, b[1]], [c[0], 1.2, c[1]], [d[0], 1.2, d[1]]);
+    q("white", [a[0], 1.1, a[1]], [b[0], 1.1, b[1]], [b[0], 1.2, b[1]], [a[0], 1.2, a[1]]);
+  }
+  machGeo(acc, M2, L);
+}
+/* both lids in one piece, hinged along the back */
+function dumpLidGeo() {
+  const acc = {}, L = [];
+  for (const s of [-1, 1]) {
+    const x0 = s * 0.47 - 0.455, x1 = s * 0.47 + 0.455, h = 0.075, y = 0.012, z1 = 1.15;
+    L.push(["dumpL", [x0, h, z1 - 0.05], [x1, h, z1 - 0.05], [x1, h, 0], [x0, h, 0], "#ffffff"], ["dark", [x0, y, z1], [x1, y, z1], [x1, h, z1 - 0.05], [x0, h, z1 - 0.05], "#ffffff"], ["dark", [x1, y, z1], [x1, y, 0], [x1, h, 0], [x1, h, z1 - 0.05], "#ffffff"], ["dark", [x0, y, 0], [x0, y, z1], [x0, h, z1 - 0.05], [x0, h, 0], "#ffffff"], ["dark", [x0, y, 0], [x1, y, 0], [x1, y, z1], [x0, y, z1], "#cccccc"], ["dark", [x1, y, 0], [x0, y, 0], [x0, h, 0], [x1, h, 0], "#ffffff"]);
+  }
+  machGeo(acc, new THREE15.Matrix4(), L);
+  return acc.mach[0];
 }
 function policeStation(acc, M2, W3 = 16, D = 11) {
   const H3 = 6.6, BL = "#123a8c", WH = "#e9ecef";
@@ -57574,7 +58301,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron)$"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -57590,6 +58317,7 @@ var World = class {
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.billboards = billboardsOf(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.stops = stopsOf(j.elements);
+    out.gates = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.aeroway === "gate").map((el) => [el.lat, el.lon]);
     busesOf(j.elements, out, this);
     out.lamps = j.elements.filter((el) => el.type === "node" && el.tags && (el.tags.highway === "street_lamp" || el.tags.light_source === "lantern")).map((el) => [el.lat, el.lon]);
     out.play = playList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null);
@@ -57608,7 +58336,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron)$/.test(t2.aeroway || "") || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -57619,6 +58347,7 @@ var World = class {
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.billboards = billboardsOf(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.stops = stopsOf(j.elements);
+    out.gates = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.aeroway === "gate").map((el) => [el.lat, el.lon]);
     busesOf(j.elements, out, this);
     out.lamps = j.elements.filter((el) => el.type === "node" && el.tags && (el.tags.highway === "street_lamp" || el.tags.light_source === "lantern")).map((el) => [el.lat, el.lon]);
     out.play = playList(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
@@ -57805,7 +58534,7 @@ var World = class {
     } catch (e) {
     }
     const garPre = partial ? [] : ways.filter((w2) => w2.geom && w2.geom.length >= 4 && isGarage(w2.tags)).map((w2) => w2.geom.map(([la, lo]) => this.proj(la, lo)));
-    const majors = [], lotPolys = [], aisles = [], airWays = [], terminals = [], mallAreas = [], bigBlds = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
+    const majors = [], lotPolys = [], aisles = [], airWays = [], airStands = [], airBridges = [], terminals = [], mallAreas = [], bigBlds = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
     const Bs = newBuilders();
     let areaBB = null;
     const dumps = [];
@@ -57985,8 +58714,10 @@ var World = class {
       }
       BCTX = { dens: a / (TILE * TILE), low, front: (P) => this.streetWall(P), homey: a / (TILE * TILE) < 0.2 ? (P) => this.homeStreet(P) : null };
     }
+    AIR_STYLE = airLook(...this.unproj((t2.i + 0.5) * TILE, (t2.j + 0.5) * TILE));
     for (const wy of ways) {
       const tg0 = wy.tags;
+      if (!tg0.building && !tg0.highway && isTower(tg0) && wy.geom.length > 3) tg0.building = "yes";
       if (!tg0.highway && !tg0.building) {
         if (tg0.natural === "tree_row") {
           if (!partial && wy.geom.length >= 2) treeRows.push(wy.geom.map(([la, lo]) => this.proj(la, lo)));
@@ -58035,15 +58766,17 @@ var World = class {
         if (Math.abs(polyArea2(poly)) > 40) lotPolys.push(poly);
         continue;
       }
-      if (/^(runway|taxiway|apron)$/.test(tg.aeroway || "") && !tg.building && !tg.highway && pts.length >= 2) {
+      if (/^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(tg.aeroway || "") && !tg.building && !tg.highway && pts.length >= 2) {
         this.wayIds.add(wy.id);
         t2.ids.push(wy.id);
-        if (tg.aeroway === "apron") {
+        if (tg.aeroway === "parking_position") airStands.push(pts);
+        else if (tg.aeroway === "jet_bridge") airBridges.push(pts);
+        else if (tg.aeroway === "apron") {
           if (pts.length >= 4) {
             const poly = pts.slice(0, -1), ar = Math.abs(polyArea2(poly));
             if (ar > 200 && ar < 4e5) lotPolys.push(poly);
           }
-        } else airWays.push({ pts, run: tg.aeroway === "runway", w: Math.max(10, Math.min(80, parseFloat(tg.width) || (tg.aeroway === "runway" ? 45 : 22))) });
+        } else airWays.push({ pts, ref: tg.ref, run: tg.aeroway === "runway", w: Math.max(10, Math.min(80, parseFloat(tg.width) || (tg.aeroway === "runway" ? 45 : 22))) });
         continue;
       }
       if (/^(motorway|trunk|primary)$/.test(tg.highway || "") && !tg.bridge && !tg.tunnel && !tg.covered && pts.length > 1) majors.push({ id: wy.id, pts, hw: (ROAD_W[tg.highway] || 10) / 2 });
@@ -58467,13 +59200,13 @@ var World = class {
         t2.meshes.push(m);
       }
     }
+    const airGates = partial ? [] : (ways.gates || []).map(([la, lo]) => this.proj(la, lo)), airLamps = airWays.length ? airKit() : null;
+    t2.airLine = airWays.length || airStands.length ? airKit() : null;
+    if (terminals.length) this.airTerms = (this.airTerms || []).filter((q) => this.tiles.has(q.tile)).concat(terminals.map((q) => ({ poly: q.poly, tile: t2.key })));
     for (const R5 of airWays) try {
       const dp = densify2(R5.pts, 6), hs = dp.map(([x, z]) => this.elev.at(x, z));
       roadGeos.push(planarUV(ribbon(dp, R5.w, R5.run ? 0.115 : 0.105, R5.run ? "#38393e" : "#45464b", (x, z) => this.elev.at(x, z)), 9));
-      if (R5.run) {
-        lineGeos.push(dashes(dp, 0.135, hs));
-        edgeGeos.push(edgeLines(dp, R5.w / 2 - 1.2, 0.135, hs));
-      }
+      this.paintAirway(R5, dp, hs, airWays, t2.airLine, airLamps);
       for (let i = 0; i < R5.pts.length - 1; i++) {
         const [ax, az] = R5.pts[i], [bx2, bz] = R5.pts[i + 1], l = Math.hypot(bx2 - ax, bz - az);
         if (l < 1) continue;
@@ -58554,6 +59287,24 @@ var World = class {
     } catch (e) {
       console.warn("[overpass] car parks", e);
     }
+    try {
+      const put9 = (k, mat5, far, sh) => {
+        if (!k || !k.tris) return;
+        const m = new THREE33.Mesh(k.geo(), mat5);
+        m.receiveShadow = true;
+        m.castShadow = sh;
+        m.userData.far = far;
+        m.matrixAutoUpdate = false;
+        this.group.add(m);
+        t2.meshes.push(m);
+      };
+      if (terminals.length || airStands.length || airBridges.length || airGates.length) put9(this.airDress(t2, terminals, airStands, airBridges, airGates), airMat(), 900, true);
+      put9(airLamps, airMat(), 1600, false);
+      put9(t2.airLine, this.airPaint || (this.airPaint = airSkin({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })), 1600, false);
+    } catch (e) {
+      console.warn("[overpass] airside", e);
+    }
+    t2.airLine = null;
     const tieGeos = [], trackSteel = [];
     if (!partial) try {
       this.buildTrack(t2, ways, { shoulder: shoulderGeos, side: sideGeos, rail: trackSteel, tie: tieGeos });
@@ -62209,6 +62960,207 @@ var World = class {
     }
     return out;
   }
+  /* ---------- airports outdoors ---------- */
+  /* a runway's paint and lights: threshold bars, its real number at each end, aiming points, touchdown marks, the centreline and
+     edges; taxiways get their yellow line and blue lights */
+  paintAirway(R5, dp, hs, all, K9, L9) {
+    const cum = [0];
+    for (let i = 1; i < dp.length; i++) cum.push(cum[i - 1] + Math.hypot(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]));
+    const len = cum[cum.length - 1], W3 = R5.w;
+    let hint = 0;
+    const at = (s, a, up2 = 0.14) => {
+      s = Math.max(0, Math.min(len, s));
+      while (hint > 0 && cum[hint] > s) hint--;
+      while (hint < cum.length - 2 && cum[hint + 1] < s) hint++;
+      const i = hint, l = cum[i + 1] - cum[i] || 1, k = (s - cum[i]) / l, tx2 = (dp[i + 1][0] - dp[i][0]) / l, tz = (dp[i + 1][1] - dp[i][1]) / l, x = dp[i][0] + (dp[i + 1][0] - dp[i][0]) * k - tz * a, z = dp[i][1] + (dp[i + 1][1] - dp[i][1]) * k + tx2 * a;
+      return [x, (Math.abs(a) < 1 ? hs[i] + (hs[i + 1] - hs[i]) * k : this.elev.at(x, z)) + up2, z];
+    };
+    const mark = (s0, s1, a0, a1, c, step = 12) => {
+      if (s1 - s0 < 0.05) return;
+      const n = Math.max(1, Math.ceil((s1 - s0) / step));
+      for (let i = 0; i < n; i++) {
+        const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n;
+        K9.q("w", at(a, a1), at(b, a1), at(b, a0), at(a, a0), c);
+      }
+    }, lamp = (s, a, c) => {
+      const p = at(s, a, 0.1), r = 0.17, t2 = [p[0], p[1] + 0.42, p[2]], q = [[p[0] - r, p[1], p[2] + r], [p[0] + r, p[1], p[2] + r], [p[0] + r, p[1], p[2] - r], [p[0] - r, p[1], p[2] - r]], uv = Array(3).fill(L9.uv("lit", 0.5, 0.5));
+      for (let i = 0; i < 4; i++) L9.tri([q[i], q[(i + 1) % 4], t2], uv, c);
+    };
+    if (!R5.run) {
+      mark(0, len, -0.17, 0.17, "#e8b81c", 9);
+      if (W3 > 14) for (let s = 20; s < len; s += 45) for (const sd of [-1, 1]) lamp(s, sd * (W3 / 2 + 0.6), "#2f6bff");
+      return;
+    }
+    const wh = "#f1f1ec", shared = (p) => all.some((q) => q !== R5 && q.run && [q.pts[0], q.pts[q.pts.length - 1]].some((e) => Math.hypot(e[0] - p[0], e[1] - p[1]) < 4)), big = W3 >= 28, nums = String(R5.ref || "").split("/").filter((q) => /^\d{1,2}[LRC]?$/.test(q)), ends = [shared(R5.pts[0]) || len < 350, shared(R5.pts[R5.pts.length - 1]) || len < 350];
+    for (let s = 0; s < len; s += 60) mark(s + (ends[0] ? 0 : 60), Math.min(len - (ends[1] ? 0 : 60), s + (ends[0] ? 0 : 60) + 36), -0.45, 0.45, wh);
+    for (const sd of [-1, 1]) mark(0, len, sd > 0 ? W3 / 2 - 1.9 : -W3 / 2 + 1, sd > 0 ? W3 / 2 - 1 : -W3 / 2 + 1.9, wh, 9);
+    for (let s = 0; s <= len; s += 60) for (const sd of [-1, 1]) lamp(s, sd * (W3 / 2 + 1), "#fff3cf");
+    ends.forEach((no, e) => {
+      if (no) return;
+      /* everything from here is measured from this end, looking down the runway */
+      const S2 = (a, b) => e ? [len - b, len - a] : [a, b], m = (a, b, u, v) => mark(...S2(a, b), ...e ? [-v, -u] : [u, v], wh), nb = big ? W3 >= 58 ? 8 : 6 : 3;
+      for (let k = 0; k < nb; k++) for (const sd of [-1, 1]) {
+        const u = 1.8 + k * ((W3 / 2 - 3) / nb), w2 = (W3 / 2 - 3) / nb * 0.55;
+        m(6, 36, sd > 0 ? u : -u - w2, sd > 0 ? u + w2 : -u);
+      }
+      const q0 = at(e ? len : 0, 0), q1 = at(e ? len - 60 : 60, 0), hd = (Math.atan2(q1[0] - q0[0], -(q1[2] - q0[2])) * 180 / Math.PI + 360) % 360, far = (n) => {
+        const d = Math.abs(n * 10 - hd) % 360;
+        return Math.min(d, 360 - d);
+      };
+      let tx3 = nums.slice().sort((a, b) => far(parseInt(a)) - far(parseInt(b)))[0];
+      if (!tx3) tx3 = String(Math.round(hd / 10) || 36);
+      tx3 = tx3.replace(/^\d(?!\d)/, (q) => "0" + q);
+      /* block figures, 9 m tall, feet towards you as you land */
+      const SEG = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg", L: "fed", C: "afed", R: "abgefc" };
+      const dig = (ch, u, b) => {
+        const w2 = 3.2, h = 9, t2 = 0.9, box = { a: [0, w2, h - t2, h], d: [0, w2, 0, t2], g: [0, w2, h / 2 - t2 / 2, h / 2 + t2 / 2], f: [0, t2, h / 2, h], e: [0, t2, 0, h / 2], b: [w2 - t2, w2, h / 2, h], c: [w2 - t2, w2, 0, h / 2] };
+        for (const g of SEG[ch] || "") {
+          const [u0, u1, v0, v1] = box[g];
+          m(b + v0, b + v1, u + u0, u + u1);
+        }
+      }, nm = tx3.slice(0, 2), lt = tx3[2];
+      if (lt) dig(lt, -1.6, 46);
+      const b0 = lt ? 61 : 48;
+      dig(nm[0], -4, b0);
+      dig(nm[1], 0.8, b0);
+      if (len > 900) {
+        const ap = big ? 300 : 150, aw = big ? 7 : 3.2;
+        for (const sd of [-1, 1]) {
+          m(ap, ap + (big ? 48 : 26), sd > 0 ? 6 : -6 - aw, sd > 0 ? 6 + aw : -6);
+          if (big && len > 1800) for (const [d, n] of [[150, 3], [450, 2], [600, 2], [750, 1]]) for (let k = 0; k < n; k++) {
+            const u = 8 + k * 3.2;
+            m(d, d + 22, sd > 0 ? u : -u - 1.8, sd > 0 ? u + 1.8 : -u);
+          }
+        }
+      }
+      for (let u = -W3 / 2 + 1.5; u <= W3 / 2 - 1; u += 3) lamp(e ? len : 0, u, "#2fe06a");
+      /* the slope lights by the touchdown point, and a windsock */
+      const sg = e ? -1 : 1, PA = big ? 310 : 160;
+      if (len > 700) for (let k = 0; k < 4; k++) lamp(e ? len - PA : PA, -sg * (W3 / 2 + 9 + k * 4), k < 2 ? "#ffffff" : "#ff3a2a");
+      const w9 = at(e ? len - 190 : 190, sg * (W3 / 2 + 24), 0);
+      if (len > 500 && !this.collide(w9[0], w9[2], 2) && !this.onRoad(w9[0], w9[2], 3) && !this.water.inside(w9[0], w9[2])) {
+        L9.post(0.08, 0.06, w9[1] - 0.3, w9[1] + 6, w9[0], w9[2], "#e9ebec", 4);
+        for (let k = 0; k < 4; k++) {
+          const r0 = 0.5 - k * 0.08, r1 = 0.42 - k * 0.08, y = w9[1] + 5.8, z0 = w9[2] + 0.1 + k * 0.9, z1 = z0 + 0.9, P = (r, i, z) => [w9[0] + Math.sin(i * Math.PI / 2 + 0.78) * r, y + Math.cos(i * Math.PI / 2 + 0.78) * r - (z - w9[2]) * 0.16, z];
+          for (let i = 0; i < 4; i++) L9.q("w", P(r0, i, z0), P(r0, i + 1, z0), P(r1, i + 1, z1), P(r1, i, z1), k % 2 ? "#f4f4f4" : "#ff7a1f");
+        }
+      }
+    });
+  }
+  /* round the terminals: airliners on the stands they're really mapped on (or nosed up to a gate, or along the apron side of the
+     building where the map says neither), a jet bridge to each, tugs and bags */
+  airDress(t2, terms, stands, bridges, gates) {
+    const K9 = airKit(), planes = [], P9 = [], jets = this.pois.filter((p) => p.jets).flatMap((p) => p.jets), hash9 = (a, b) => (Math.imul(Math.round(a) | 0, 374761393) ^ Math.imul(Math.round(b) | 0, 668265263)) >>> 0;
+    const wallAt = (x, z, r) => {
+      let best = null, bd = r;
+      for (const T3 of this.airTerms || terms) for (let i = 0, P = T3.poly; i < P.length; i++) {
+        const a = P[i], b = P[(i + 1) % P.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez);
+        if (l < 6) continue;
+        const k = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / l / l)), px = a[0] + ex * k, pz = a[1] + ez * k, d = Math.hypot(px - x, pz - z);
+        if (d >= bd) continue;
+        let nx = ez / l, nz = -ex / l;
+        if (pip3(px + nx * 1.5, pz + nz * 1.5, P)) nx = -nx, nz = -nz;
+        bd = d;
+        best = { x: px, z: pz, nx, nz, d };
+      }
+      return best;
+    };
+    /* fx, fz: the way its nose points */
+    const tryPlane = (nx9, nz9, fx, fz, must) => {
+      const x = nx9 - fx * 13, z = nz9 - fz * 13, y = this.elev.at(x, z), wx = -fz, wz = fx;
+      if (planes.length >= 9 || planes.some((q) => Math.hypot(q.x - x, q.z - z) < 37) || jets.some((j) => Math.hypot(j.x - x, j.z - z) < (j.kind === "747" ? 62 : 34))) return null;
+      if ((this.airPlanes || []).some((q) => this.tiles.has(q.tile) && Math.hypot(q.x - x, q.z - z) < 37)) return null;
+      for (const [a, b] of [[18, 0], [9, 0], [0, 0], [-10, 0], [-19, 0], [-5, 17], [-5, -17], [2, 9], [2, -9]]) {
+        const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;
+        if (this.collide(px, pz, 1) || this.onRoad(px, pz, 0) || this.water.inside(px, pz) || Math.abs(this.elev.at(px, pz) - y) > 1.6 || must && !this.onLot(px, pz)) return null;
+      }
+      const p = { x, z, y: y + 0.1, fx, fz, yaw: Math.atan2(fx, fz), tile: t2.key };
+      planes.push(p);
+      return p;
+    };
+    const bridge = (p) => {
+      if (P9.some((q) => Math.hypot(q[0] - p.x, q[1] - p.z) < 32)) return;
+      const w2 = wallAt(p.x + p.fx * 18, p.z + p.fz * 18, 34);
+      if (!w2) return;
+      /* the door's on the left, behind the nose */
+      const lx = p.fz, lz = -p.fx, dr = [p.x + p.fx * 12.6 + lx * 2.1, p.z + p.fz * 12.6 + lz * 2.1], el = [dr[0] + lx * 11, dr[1] + lz * 11], w3 = wallAt(el[0], el[1], 60);
+      if (!w3 || w3.d > 48) return;
+      const y = p.y + 2.65, a = [w3.x, y + 0.5, w3.z], b = [el[0], y, el[1]], c = [dr[0], y, dr[1]];
+      if (this.collide((a[0] + b[0]) / 2 + w3.nx, (a[2] + b[2]) / 2 + w3.nz, 0.5) && w3.d > 4) return;
+      K9.tube(a, b, 2.6, 2.7, "jetway", "#ffffff");
+      K9.tube(b, c, 2.6, 2.7, "jetway", "#ffffff");
+      K9.post(2, 2, y - 0.15, y + 2.95, b[0], b[2], "#eef1f3", 8);
+      K9.post(0, 2, y + 3.05, y + 2.94, b[0], b[2], "#c3c9cf", 8);
+      K9.post(0.4, 0.4, p.y - 0.1, y, b[0], b[2], "#8d969f", 6);
+      K9.box(2.6, 1, 1.1, b[0], p.y + 0.45, b[2], "#2b3036", "fblrt", p.yaw);
+      P9.push([p.x, p.z]);
+    };
+    for (const B2 of bridges) {
+      const y0 = this.elev.at(...B2[0]), L = B2.map(([x, z], i) => [x, y0 + 3.3 - i / Math.max(1, B2.length - 1) * 0.5, z]);
+      for (let i = 0; i < L.length - 1; i++) K9.tube(L[i], L[i + 1], 2.6, 2.7, "jetway", "#ffffff");
+      const e = L[L.length - 1], m = L.length > 2 ? L[1] : e;
+      K9.post(1.9, 1.9, e[1] - 0.1, e[1] + 2.9, e[0], e[2], "#eef1f3", 8);
+      K9.post(0.4, 0.4, y0 - 0.1, m[1], m[0], m[2], "#8d969f", 6);
+      P9.push([e[0], e[2]]);
+    }
+    for (const S2 of stands) {
+      const n = S2.length, l = (i, j) => Math.hypot(S2[i][0] - S2[j][0], S2[i][1] - S2[j][1]);
+      if (n < 2 || l(0, n - 1) < 4) continue;
+      /* lines are drawn either way: the nose goes at the end by the building */
+      const wa = wallAt(...S2[0], 90), wb = wallAt(...S2[n - 1], 90), rev = wa && (!wb || wa.d < wb.d), Q = rev ? S2.slice().reverse() : S2, a = Q[n - 2], b = Q[n - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / d, fz = (b[1] - a[1]) / d;
+      for (let i = 0; i < n - 1; i++) {
+        const p = Q[i], q = Q[i + 1], e = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.ceil(e / 9));
+        if (e < 0.3) continue;
+        const ox = -(q[1] - p[1]) / e * 0.15, oz = (q[0] - p[0]) / e * 0.15, H9 = (x, z) => [x, this.elev.at(x, z) + 0.15, z];
+        for (let k = 0; k < m; k++) {
+          const u = [p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m], v = [p[0] + (q[0] - p[0]) * (k + 1) / m, p[1] + (q[1] - p[1]) * (k + 1) / m];
+          t2.airLine.q("w", H9(u[0] + ox, u[1] + oz), H9(v[0] + ox, v[1] + oz), H9(v[0] - ox, v[1] - oz), H9(u[0] - ox, u[1] - oz), "#e8b81c");
+        }
+      }
+      if (hash9(b[0], b[1]) % 10 < 6) {
+        const p = tryPlane(b[0], b[1], fx, fz, false);
+        if (p) bridge(p);
+      }
+    }
+    if (!stands.length) for (const [x, z] of gates) {
+      const w2 = wallAt(x, z, 25);
+      if (!w2 || hash9(x, z) % 10 > 6) continue;
+      const p = tryPlane(w2.x + w2.nx * 13, w2.z + w2.nz * 13, -w2.nx, -w2.nz, false);
+      if (p) bridge(p);
+    }
+    if (!stands.length && !gates.length) for (const T3 of terms) for (let i = 0, P = T3.poly; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 34) continue;
+      for (let d = 19; d < l - 14; d += 42) {
+        const w2 = wallAt(a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l, 2);
+        if (!w2) continue;
+        const p = tryPlane(w2.x + w2.nx * 13, w2.z + w2.nz * 13, -w2.nx, -w2.nz, true);
+        if (p) bridge(p);
+      }
+    }
+    for (const p of planes) {
+      /* bags on its right side, cones by the wing tips, and it's solid to walk into */
+      const rx = -p.fz, rz = p.fx, gx3 = p.x + rx * 7.2 + p.fx * 8.5, gz = p.z + rz * 7.2 + p.fz * 8.5;
+      if (!this.collide(gx3, gz, 2)) airGround(K9, gx3, p.y, gz, p.yaw + Math.PI, 2);
+      for (const s of [-1, 1]) K9.post(0.24, 0.04, p.y, p.y + 0.7, p.x + rx * 17 * s - p.fx * 6, p.z + rz * 17 * s - p.fz * 6, "#ff6a1f", 5);
+      const box = (a, b, hw, top) => {
+        const poly = [[a, -hw], [b, -hw], [b, hw], [a, hw]].map(([q, r]) => [p.x + p.fx * q + rx * r, p.z + p.fz * q + rz * r]), bb = bbOf(poly);
+        this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: p.y + top, tile: t2.key }, t2);
+      };
+      box(-15, 17.5, 1.9, 5.7);
+      (this.airPlanes = (this.airPlanes || []).filter((q) => this.tiles.has(q.tile))).push(p);
+    }
+    if (planes.length) {
+      const src = planeMesh("nb"), im = new THREE33.InstancedMesh(src.geometry.clone(), src.material, planes.length), M3 = new THREE33.Matrix4();
+      planes.forEach((p, i) => im.setMatrixAt(i, M3.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z)));
+      im.castShadow = true;
+      im.computeBoundingSphere && im.computeBoundingSphere();
+      im.userData.far = 1100;
+      this.group.add(im);
+      t2.meshes.push(im);
+    }
+    return K9;
+  }
   // ---------- airports: glass doors on the terminal's road side into a big walk-around terminal (built under the ground, like the
   // other walk-in places), and a 747 and a luxury jet parked out on the airside to steal ----------
   placeAirport(t2, terms) {
@@ -62238,7 +63190,7 @@ var World = class {
       }
       if (!best) continue;
       const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
-      const ent = terminalEntrance(T3.name), eb = new THREE33.Box3().setFromObject(ent);
+      const LK = airLook(...this.unproj(cx, cz)), ent = terminalEntrance(T3.name, LK), eb = new THREE33.Box3().setFromObject(ent);
       if (Number.isFinite(eb.min.x)) {
         const hw = Math.min(40, Math.max(-eb.min.x, eb.max.x)) - 0.05, hd = Math.max(0.2, Math.min(10, eb.max.z) / 2 - 0.05);
         this.footing(t2, x + sn * hd, z + c * hd, yaw, hw, hd, y + Math.min(0, eb.min.y) + 0.01);
@@ -62251,7 +63203,7 @@ var World = class {
         const px = x + sx * c + 6.4 * sn, pz = z - sx * sn + 6.4 * c, poly = [[px - 0.3, pz - 0.3], [px + 0.3, pz - 0.3], [px + 0.3, pz + 0.3], [px - 0.3, pz + 0.3]];
         this.addCell(this.bldCells, px - 0.3, pz - 0.3, px + 0.3, pz + 0.3, { poly, x0: px - 0.3, x1: px + 0.3, z0: pz - 0.3, z1: pz + 0.3, top: y + 5, tile: t2.key }, t2);
       }
-      const fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = terminalInterior(T3.name), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
+      const fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = terminalInterior(T3.name, LK), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
       I.group.position.set(x + sn * Z0, fy, z + c * Z0);
       I.group.rotation.y = yaw;
       this.group.add(I.group);
@@ -85267,7 +86219,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24h";
+var GAME_VER = "2026.12.24i";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -101578,15 +102530,20 @@ var BAG_SLOTS = [[-0.45, 0.05], [0.25, -0.12], [0.62, 0.18]];
 var dumpRes = null;
 function dumpRes_() {
   if (!dumpRes) dumpRes = {
-    lid: (() => {
-      const g = new THREE76.BoxGeometry(0.92, 0.04, 1.14);
-      g.translate(0, 0.02, 0.57);
-      return g;
+    lid: dumpLidGeo(),
+    lidM: machMat(),
+    bag: (() => {
+      /* a tied bag: the sack and its knot in one */
+      const a = new THREE76.SphereGeometry(0.3, 9, 6), b = new THREE76.ConeGeometry(0.07, 0.16, 5), p = a.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = 1 + 0.07 * Math.sin(p.getX(i) * 23 + p.getZ(i) * 17);
+        p.setXYZ(i, p.getX(i) * k, p.getY(i) * (p.getY(i) < 0 ? 0.72 : 0.92), p.getZ(i) * 0.9 * k);
+      }
+      a.computeVertexNormals();
+      b.translate(0, 0.29, 0);
+      return mergeGeometries14([a, b], false);
     })(),
-    lidM: new THREE76.MeshStandardMaterial({ color: "#1b1e22", roughness: 0.6, metalness: 0.3 }),
-    bag: new THREE76.SphereGeometry(0.3, 12, 9),
-    bagM: new THREE76.MeshStandardMaterial({ color: "#111214", roughness: 0.35, metalness: 0.1 }),
-    knot: new THREE76.ConeGeometry(0.07, 0.14, 7)
+    bagM: worldMat({ color: "#1a1b1f", roughness: 0.35, metalness: 0.1 })
   };
   return dumpRes;
 }
@@ -101608,22 +102565,13 @@ function dumpVisMake(d, st) {
   g.position.set(d.x, d.y, d.z);
   g.rotation.y = d.yaw;
   scene.add(g);
-  const lids = [-0.47, 0.47].map((x) => {
-    const p = new THREE76.Group();
-    p.position.set(x, 1.2, -0.56);
-    const m = new THREE76.Mesh(R5.lid, R5.lidM);
+  const lid = new THREE76.Mesh(R5.lid, R5.lidM), lids = [lid];
+  lid.position.set(0, 1.2, -0.56);
+  lid.castShadow = true;
+  g.add(lid);
+  const bags = st.bags.map(() => {
+    const m = new THREE76.Mesh(R5.bag, R5.bagM);
     m.castShadow = true;
-    p.add(m);
-    g.add(p);
-    return p;
-  });
-  const bags = st.bags.map((b) => {
-    const m = new THREE76.Group(), s = new THREE76.Mesh(R5.bag, R5.bagM);
-    s.scale.set(1, 0.85, 0.9);
-    s.castShadow = true;
-    const kn = new THREE76.Mesh(R5.knot, R5.bagM);
-    kn.position.y = 0.29;
-    m.add(s, kn);
     g.add(m);
     return m;
   });
@@ -101668,6 +102616,8 @@ function dumpVisStep(dt) {
     st.bags.forEach((b, i) => {
       const m = v.bags[i];
       if (!m) return;
+      /* nothing to draw while the lid's shut */
+      m.visible = !!(b.held || b.out || st.open > 0.02 || st.lidHeld > 0.03);
       if (b.held) {
         m.position.copy(v.g.worldToLocal(_dv.copy(b.held)));
         m.rotation.z = Math.sin(performance.now() / 160) * 0.15;
@@ -101686,7 +102636,7 @@ function dumpVisStep(dt) {
       m.rotation.set(0, i * 1.7, 0);
       if (b.wob) b.wob *= 0.85;
     });
-    if (v.gun) v.gun.visible = !!st.gun;
+    if (v.gun) v.gun.visible = !!st.gun && (st.open > 0.02 || st.lidHeld > 0.03);
   }
   for (const k of [...dumpVis.keys()]) if (!near.has(k)) dumpVisDrop(k);
 }
@@ -101955,8 +102905,8 @@ function vrDumpStep(dt) {
       return;
     }
     if (st.open < 0.5) {
-      for (const l of v.lids) {
-        const f = l.localToWorld(_dv.set(0, 0.02, 1.12));
+      for (const x9 of [-0.47, 0.47]) {
+        const f = v.lids[0].localToWorld(_dv.set(x9, 0.02, 1.12));
         if (f.distanceTo(p) < 0.3) {
           H3.held = { type: "lid" };
           H3.d = d.key;
