@@ -2259,6 +2259,7 @@ function dentSplit(g) {
   return g;
 }
 function crumple(carMesh, d, F3, R5) {
+  if (carDoor && carDoor.mesh === carMesh) removeDoor();
   const ud = carMesh.userData, body = ud.body;
   if (!body) return;
   if (d < 0.02 && ud.dents && ud.dents.length) ud.dents.length = 0, ud.dentN = 0, ud.dMax = 0;
@@ -14994,51 +14995,6 @@ __export(spray_exports, {
   WaterWake: () => WaterWake
 });
 import * as THREE58 from "three";
-function curtainTex(seed2, plume) {
-  const S2 = 128, c = document.createElement("canvas");
-  c.width = c.height = S2;
-  const x = c.getContext("2d");
-  let s = seed2 * 9301 + 49297;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 90; i++) {
-    const ox = plume ? S2 / 2 + (r() - 0.5) * 18 : r() * 10, oy = S2, ang = plume ? -Math.PI / 2 + (r() - 0.5) * 1.1 : -0.15 - r() * 1.15, len = S2 * (0.45 + r() * 0.65);
-    const ex = ox + Math.cos(ang) * len, ey = oy + Math.sin(ang) * len, g = x.createLinearGradient(ox, oy, ex, ey);
-    g.addColorStop(0, "rgba(255,255,255,0)");
-    g.addColorStop(0.15, `rgba(255,255,255,${0.22 + r() * 0.3})`);
-    g.addColorStop(0.75, `rgba(255,255,255,${0.12 + r() * 0.15})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    x.strokeStyle = g;
-    x.lineWidth = 0.8 + r() * 2.6;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(ox, oy);
-    x.quadraticCurveTo((ox + ex) / 2 + (r() - 0.5) * 14, (oy + ey) / 2 - r() * 10, ex, ey);
-    x.stroke();
-    for (let k = 0; k < 4; k++) {
-      const t3 = 0.7 + r() * 0.45, px = ox + (ex - ox) * t3 + (r() - 0.5) * 8, py = oy + (ey - oy) * t3 + (r() - 0.5) * 8;
-      x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.4})`;
-      x.beginPath();
-      x.arc(px, py, 0.8 + r() * 1.6, 0, 6.283);
-      x.fill();
-    }
-  }
-  const m = plume ? x.createRadialGradient(S2 / 2, S2 * 0.85, 4, S2 / 2, S2 * 0.7, S2 * 0.5) : x.createRadialGradient(S2 * 0.2, S2 * 0.85, 4, S2 * 0.35, S2 * 0.7, S2 * 0.6);
-  m.addColorStop(0, "rgba(255,255,255,0.35)");
-  m.addColorStop(1, "rgba(255,255,255,0)");
-  x.fillStyle = m;
-  x.fillRect(0, 0, S2, S2);
-  x.globalCompositeOperation = "destination-in";
-  const f = plume ? x.createRadialGradient(S2 / 2, S2, 0, S2 / 2, S2, S2 * 0.98) : x.createRadialGradient(0, S2, 0, 0, S2, S2 * 1.05);
-  f.addColorStop(0, "rgba(0,0,0,1)");
-  f.addColorStop(0.55, "rgba(0,0,0,1)");
-  f.addColorStop(1, "rgba(0,0,0,0)");
-  x.fillStyle = f;
-  x.fillRect(0, 0, S2, S2);
-  x.globalCompositeOperation = "source-over";
-  const t2 = new THREE58.CanvasTexture(c);
-  t2.colorSpace = THREE58.SRGBColorSpace;
-  return t2;
-}
 function canvasTex5(draw) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -15089,85 +15045,107 @@ function noiseTex() {
   NOISE.colorSpace = THREE58.NoColorSpace;
   return NOISE;
 }
+var SHEET_NX = 9, SHEET_NY = 4, SHEET_V, SHEET_F;
 var MAX4, VERT3, FRAG2, WaterSpray, RN, _p3, _q4, _s4, _m5, _up3, _zero, _c6, Layer, WAKE_V, WAKE_F, NOISE, WMAX, _wl, HR_V, HR_F, HR_MAX, HR_SEG, HullRings, WaterWake;
 var init_spray = __esm({
   "js/spray.js"() {
     MAX4 = 2200;
+    /* every drop is written down once, when it's thrown (where, how fast, how big, how long for), and the graphics chip works out the rest of
+       its flight. It used to be 2200 sums and the whole lot sent across again on every frame, splash or no splash */
     VERT3 = `
-attribute float aSize; attribute float aAlpha; attribute float aMist;
-uniform float uScale; varying float vAlpha; varying float vMist;
+attribute vec4 aP, aV, aK;
+uniform float uScale, uTime; varying float vAlpha, vMist, vS, vR; varying vec2 vD;
 void main() {
-  vAlpha = aAlpha; vMist = aMist;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * uScale / max(0.5, -mv.z);
-  gl_Position = projectionMatrix * mv;
+  float t = uTime - aP.w, q = t / aV.w, m = step(0.5, aK.z), c = mix(0.9, 2.2, m), e = exp(-c * t), k = (1.0 - e) / c;
+  vec3 p = aP.xyz + aV.xyz * vec3(k, m > 0.5 ? k : t, k); vec3 v = aV.xyz * vec3(e, m > 0.5 ? e : 1.0, e);
+  if (m > 0.5) { p.y += 1.13636 * (k - t); v.y -= 1.13636 * (1.0 - e); } else { p.y -= 5.5 * t * t; v.y -= 11.0 * t; }
+  vMist = m; vR = fract(aP.x * 3.7 + aP.z * 9.1 + aK.x * 31.0);
+  vAlpha = aK.y * min(1.0, (1.0 - q) * 1.8) * mix(1.0, min(1.0, q * 6.0), m);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); float s = aK.x * mix(1.0 - q * 0.35, 1.0 + q * 1.8, m);
+  // fast drops smear along the way they're going
+  vec3 vv = mat3(modelViewMatrix) * v; vD = normalize(vv.xy * vec2(1.0, -1.0) + 1e-4); vS = m > 0.5 ? 1.0 : 1.0 + min(2.2, length(vv.xy) * 0.028 / max(s, 0.05));
+  gl_PointSize = s * vS * uScale / max(0.5, -mv.z);
+  gl_Position = q < 0.0 || q >= 1.0 || p.y < aK.w ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
 }`;
     FRAG2 = `
-uniform vec3 uLight; varying float vAlpha; varying float vMist;
+uniform vec3 uLight; varying float vAlpha, vMist, vS, vR; varying vec2 vD;
 void main() {
-  vec2 c = gl_PointCoord - 0.5; float d = length(c);
-  if (d > 0.5) discard;
-  if (vMist > 0.5) { // soft, slightly lumpy mist puff
-    float lump = 0.75 + 0.25 * sin(c.x * 19.0 + vAlpha * 40.0) * sin(c.y * 17.0 - vAlpha * 31.0);
-    float a = pow(1.0 - smoothstep(0.0, 0.5, d), 1.6) * lump * vAlpha;
-    gl_FragColor = vec4(vec3(0.9, 0.94, 0.97) * uLight, a);
-    return;
+  vec2 c = (gl_PointCoord - 0.5) * 2.0;
+  if (vMist > 0.5) { // a puff of mist: soft, lumpy, brighter on top
+    float d = length(c); if (d > 1.0) discard;
+    float a = vR * 6.28, l = sin(c.x * 5.0 + a) * sin(c.y * 4.3 - a * 1.7) + 0.5 * sin((c.x + c.y) * 9.0 + a * 3.0);
+    gl_FragColor = vec4(vec3(0.88, 0.93, 0.97) * (0.93 - 0.1 * c.y) * uLight, pow(1.0 - d * d, 2.0) * (0.78 + 0.22 * l) * vAlpha); return;
   }
-  // a droplet: tiny lit sphere of water, darker body, bright rim and a sharp highlight
-  vec2 q = c * 2.0; float z = sqrt(max(0.0, 1.0 - dot(q, q))); vec3 n = vec3(q.x, -q.y, z);
-  float hl = pow(max(dot(n, normalize(vec3(-0.45, 0.6, 0.65))), 0.0), 22.0);
-  float rim = pow(1.0 - z, 2.0);
-  vec3 col = mix(vec3(0.42, 0.6, 0.7), vec3(0.86, 0.94, 0.99), 0.35 + 0.4 * n.y + 0.4 * rim) * uLight + hl * vec3(1.0) * clamp(uLight.g * 1.2, 0.2, 1.2);
-  gl_FragColor = vec4(col, smoothstep(0.5, 0.36, d) * vAlpha * (0.6 + 0.4 * rim + hl));
+  // water in the air: clear in the middle, bright at the edge, with the sky caught in the top of it
+  vec2 q = vec2(dot(c, vD), dot(c, vec2(-vD.y, vD.x)) * vS); float r2 = dot(q, q); if (r2 > 1.0) discard;
+  float z = sqrt(1.0 - r2), up = -c.y * 0.5 + 0.5, rim = (1.0 - z) * (1.0 - z), hl = smoothstep(0.22, 0.0, length(q - vec2(-0.25, -0.35)));
+  vec3 col = mix(vec3(0.50, 0.67, 0.76), vec3(0.93, 0.98, 1.0), clamp(up * 0.55 + rim * 0.9 + (vS - 1.0) * 0.18, 0.0, 1.0)) * uLight + hl * 0.6 * uLight.g;
+  gl_FragColor = vec4(col, (1.0 - smoothstep(0.7, 1.0, r2)) * vAlpha * (0.5 + 0.5 * rim + 0.6 * hl + 0.14 * (vS - 1.0)));
+}`;
+    /* the sheets of water off the front wheels and the plume behind: all in one, torn and streaming, instead of five cards flicking between
+       pictures twenty times a second. uv: along, up. aO: strength, which one, how fast */
+    SHEET_V = "attribute vec3 aO; varying vec2 vU; varying vec3 vO; void main() { vU = uv; vO = aO; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
+    SHEET_F = `
+uniform vec3 uLight; uniform float uTime; varying vec2 vU; varying vec3 vO;
+float hs(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float t = uTime * (5.0 + vO.z * 5.0), s = vO.y * 17.0; vec2 u = vU;
+  float a = vn(vec2(u.x * 7.0 - t + s, u.y * 2.6 - t * 0.5)), b = vn(vec2(u.x * 21.0 - t * 2.1 + s, u.y * 7.0 - t * 1.3 + s)), n = a * 0.62 + b * 0.38;
+  // tall just behind the wheel, falling away, with a ragged lip
+  float top = vO.y > 3.5 ? 0.98 - 1.5 * abs(u.x - 0.5) : sqrt(u.x) * 1.9 * (1.0 - u.x * 0.78) + 0.06, h = u.y / max(0.05, top * (0.72 + 0.5 * a));
+  float body = smoothstep(-0.02, 0.16, u.y) * (1.0 - smoothstep(0.55, 1.0, h)) * smoothstep(0.0, 0.05, u.x) * (1.0 - smoothstep(0.75, 1.0, u.x)), hole = smoothstep(0.2 + 0.4 * h, 0.62 + 0.3 * h, n + 0.16), lip = smoothstep(0.35, 0.8, h) * (1.0 - smoothstep(0.85, 1.05, h));
+  float al = body * (hole * 0.85 + 0.12) * vO.x; if (al < 0.01) discard;
+  gl_FragColor = vec4(mix(vec3(0.62, 0.77, 0.84), vec3(0.96, 0.99, 1.0), clamp(lip * 0.7 + b * 0.6 + (1.0 - u.y) * 0.2, 0.0, 1.0)) * uLight, al);
 }`;
     WaterSpray = class {
       constructor(scene2) {
-        this.pos = new Float32Array(MAX4 * 3);
-        this.vel = new Float32Array(MAX4 * 3);
-        this.size = new Float32Array(MAX4);
-        this.alpha = new Float32Array(MAX4);
-        this.mistA = new Float32Array(MAX4);
-        this.life = new Float32Array(MAX4);
-        this.maxLife = new Float32Array(MAX4);
-        this.baseSize = new Float32Array(MAX4);
-        this.baseAlpha = new Float32Array(MAX4);
-        this.floorY = new Float32Array(MAX4);
-        this.mist = new Uint8Array(MAX4);
         this.head = 0;
-        this.alive = 0;
+        this.now = 0;
+        this.end = 0;
+        this.d0 = 1e9;
+        this.d1 = -1;
+        this.land = [];
         this.onLand = null;
         this.onBig = null;
         this.jets = [];
-        const g = new THREE58.BufferGeometry();
-        this.aPos = new THREE58.BufferAttribute(this.pos, 3).setUsage(THREE58.DynamicDrawUsage);
-        this.aSize = new THREE58.BufferAttribute(this.size, 1).setUsage(THREE58.DynamicDrawUsage);
-        this.aAlpha = new THREE58.BufferAttribute(this.alpha, 1).setUsage(THREE58.DynamicDrawUsage);
-        this.aMist = new THREE58.BufferAttribute(this.mistA, 1).setUsage(THREE58.DynamicDrawUsage);
-        g.setAttribute("position", this.aPos);
-        g.setAttribute("aSize", this.aSize);
-        g.setAttribute("aAlpha", this.aAlpha);
-        g.setAttribute("aMist", this.aMist);
+        const g = new THREE58.BufferGeometry(), at = (k) => {
+          const a = new THREE58.BufferAttribute(new Float32Array(MAX4 * 4), 4).setUsage(THREE58.DynamicDrawUsage);
+          g.setAttribute(k, a);
+          return a;
+        };
+        g.setAttribute("position", new THREE58.BufferAttribute(new Float32Array(MAX4 * 3), 3));
+        this.aP = at("aP");
+        this.aV = at("aV");
+        this.aK = at("aK");
+        for (let i = 0; i < MAX4; i++) this.aP.array[i * 4 + 3] = -1e3, this.aV.array[i * 4 + 3] = 1;
         this.light = new THREE58.Color(1, 1, 1);
-        this.material = new THREE58.ShaderMaterial({ uniforms: { uScale: { value: 800 }, uLight: { value: this.light } }, vertexShader: VERT3, fragmentShader: FRAG2, transparent: true, depthWrite: false });
+        this.material = new THREE58.ShaderMaterial({ uniforms: { uScale: { value: 800 }, uTime: { value: 0 }, uLight: { value: this.light } }, vertexShader: VERT3, fragmentShader: FRAG2, transparent: true, depthWrite: false });
         this.points = new THREE58.Points(g, this.material);
         this.points.frustumCulled = false;
         this.points.renderOrder = 6;
+        this.points.visible = false;
         scene2.add(this.points);
         this._v = new THREE58.Vector2();
         this.cam = null;
-        const texC = [1, 2, 3, 4].map((k) => curtainTex(k, false)), texP = [5, 6, 7].map((k) => curtainTex(k, true));
-        const geoC = new THREE58.PlaneGeometry(1, 1).translate(0.5, 0.5, 0), geoP = new THREE58.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-        const mk = (geo4, tex4) => {
-          const m = new THREE58.Mesh(geo4, new THREE58.MeshBasicMaterial({ map: tex4[0], transparent: true, depthWrite: false, side: THREE58.DoubleSide, opacity: 0 }));
-          m.visible = false;
-          m.renderOrder = 7;
-          m.frustumCulled = false;
-          m.userData.tex = tex4;
-          scene2.add(m);
-          return m;
-        };
-        this.curtains = [0, 1, 2, 3].map(() => mk(geoC, texC));
-        this.plume = mk(geoP, texP);
+        {
+          const NX = SHEET_NX, NY = SHEET_NY, n = 5 * (NX + 1) * (NY + 1), uv = new Float32Array(n * 2), I3 = [], h = new THREE58.BufferGeometry();
+          let v = 0;
+          for (let q = 0; q < 5; q++) for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++, v++) {
+            uv[v * 2] = i / NX;
+            uv[v * 2 + 1] = j / NY;
+            if (i < NX && j < NY) I3.push(v, v + 1, v + NX + 1, v + 1, v + NX + 2, v + NX + 1);
+          }
+          h.setAttribute("position", new THREE58.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE58.DynamicDrawUsage));
+          h.setAttribute("uv", new THREE58.BufferAttribute(uv, 2));
+          h.setAttribute("aO", new THREE58.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE58.DynamicDrawUsage));
+          h.setIndex(I3);
+          this.sheets = new THREE58.Mesh(h, new THREE58.ShaderMaterial({ uniforms: { uLight: { value: this.light }, uTime: this.material.uniforms.uTime }, vertexShader: SHEET_V, fragmentShader: SHEET_F, transparent: true, depthWrite: false, side: THREE58.DoubleSide }));
+          this.sheets.frustumCulled = false;
+          this.sheets.renderOrder = 7;
+          this.sheets.visible = false;
+          scene2.add(this.sheets);
+        }
         this.sheet = { k: 0, want: 0, car: null, wy: 0, flick: 0 };
       }
       // the scene's light on the water (THREE.Color, ~0..1+): day = white-ish, night = dark
@@ -15187,24 +15165,31 @@ void main() {
         this.material.uniforms.uScale.value = this._v.y / (2 * Math.tan(camera2.fov * Math.PI / 360));
       }
       _spawn(x, y, z, vx, vy, vz, life, size, alpha, floorY, mist) {
-        const i = this.head;
-        this.head = (this.head + 1) % MAX4;
-        if (this.life[i] <= 0) this.alive++;
-        const k = i * 3;
-        this.pos[k] = x;
-        this.pos[k + 1] = y;
-        this.pos[k + 2] = z;
-        this.vel[k] = vx;
-        this.vel[k + 1] = vy;
-        this.vel[k + 2] = vz;
-        this.life[i] = this.maxLife[i] = life;
-        this.baseSize[i] = size;
-        this.baseAlpha[i] = alpha;
-        this.size[i] = size;
-        this.alpha[i] = alpha;
-        this.floorY[i] = floorY;
-        this.mist[i] = mist ? 1 : 0;
-        this.mistA[i] = mist ? 1 : 0;
+        const i = this.head, k = i * 4, P = this.aP.array, V6 = this.aV.array, K9 = this.aK.array;
+        this.head = (i + 1) % MAX4;
+        P[k] = x;
+        P[k + 1] = y;
+        P[k + 2] = z;
+        P[k + 3] = this.now;
+        V6[k] = vx;
+        V6[k + 1] = vy;
+        V6[k + 2] = vz;
+        V6[k + 3] = life;
+        K9[k] = size;
+        K9[k + 1] = alpha;
+        K9[k + 2] = mist ? 1 : 0;
+        K9[k + 3] = floorY;
+        if (i < this.d0) this.d0 = i;
+        if (i > this.d1) this.d1 = i;
+        this.end = Math.max(this.end, this.now + life);
+        /* some of them make a ring where they come down, and it's known now when and where that'll be */
+        if (!mist && this.onLand && Math.random() < 0.12 && this.land.length < 260) {
+          const t2 = (vy + Math.sqrt(Math.max(0, vy * vy + 22 * (y - floorY)))) / 11;
+          if (t2 < life) {
+            const q = (1 - Math.exp(-0.9 * t2)) / 0.9;
+            this.land.push([this.now + t2, x + vx * q, floorY + 0.1, z + vz * q]);
+          }
+        }
       }
       // continuous spray off each tire; wy = water surface height
       emit(car, dt, wy) {
@@ -15417,41 +15402,41 @@ void main() {
         if (S2.seen > 0) S2.seen--;
         else S2.want = 0;
         S2.k += (S2.want - S2.k) * Math.min(1, dt * (S2.want > S2.k ? 6 : 3));
-        S2.flick -= dt;
-        const on = S2.k > 0.03 && S2.car, flick = S2.flick <= 0;
-        if (flick) S2.flick = 0.05;
-        for (const m of [...this.curtains, this.plume]) {
-          m.visible = !!on;
-          if (on) {
-            m.material.color.copy(this.light);
-            if (flick) {
-              const T3 = m.userData.tex;
-              m.material.map = T3[Math.random() * T3.length | 0];
-            }
-          }
-        }
+        const on = this.sheets.visible = !!(S2.k > 0.03 && S2.car);
         if (!on) return;
-        const c = S2.car, yaw = c.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), dir = S2.dir, k = S2.k, R5 = Math.random;
+        const c = S2.car, yaw = c.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), dir = S2.dir, k = S2.k, g = this.sheets.geometry, P = g.attributes.position.array, O2 = g.attributes.aO.array, NX = SHEET_NX, NY = SHEET_NY, t2 = this.now;
+        let v = 0;
+        /* one curved sheet: from (x, z), going (dx, dz), leaning (lx, lz) as it rises, long and tall */
+        const sheet = (x, z, dx, dz, lx, lz, L, H3, op, id, cen) => {
+          const w2 = 1 + 0.09 * Math.sin(t2 * 13 + id * 2.1) + 0.06 * Math.sin(t2 * 29 + id);
+          for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++, v++) {
+            const a = i / NX - cen, b = j / NY, out = b * b * 0.75 + (i / NX) * (i / NX) * 0.35 * (cen ? 0 : 1), h = H3 * w2 * b;
+            P[v * 3] = x + dx * a * L + lx * out * H3;
+            P[v * 3 + 1] = S2.wy + h;
+            P[v * 3 + 2] = z + dz * a * L + lz * out * H3;
+            O2[v * 3] = op;
+            O2[v * 3 + 1] = id;
+            O2[v * 3 + 2] = k;
+          }
+        };
         const lead = S2.pts.filter(([, lz]) => lz * dir > 0);
         for (let s = 0; s < 2; s++) {
           const side = s ? 1 : -1, w2 = lead.find(([lx]) => Math.sign(lx) === side) || lead[0] || [side * 0.8, 1.3 * dir];
           const bx2 = c.x + (w2[0] + side * 0.25) * rx + w2[1] * fx, bz = c.z + (w2[0] + side * 0.25) * rz + w2[1] * fz;
           for (let q = 0; q < 2; q++) {
-            const m = this.curtains[s * 2 + q], dxv = -fx * dir * (0.85 - q * 0.25) + rx * side * (0.55 + q * 0.3), dzv = -fz * dir * (0.85 - q * 0.25) + rz * side * (0.55 + q * 0.3);
-            m.position.set(bx2, S2.wy, bz);
-            m.rotation.set(0, Math.atan2(-dzv, dxv), 0);
-            m.rotateX(side * dir * (0.25 + q * 0.2));
-            m.scale.set((1.4 + 3.6 * k) * (0.9 + R5() * 0.2) * (q ? 0.8 : 1), (0.35 + 1.5 * k) * (0.9 + R5() * 0.2) * (q ? 0.75 : 1), 1);
-            m.material.opacity = Math.min(0.85, k * 1.1) * (q ? 0.7 : 0.9);
+            const a = 0.85 - q * 0.25, b = 0.55 + q * 0.3;
+            sheet(bx2, bz, -fx * dir * a + rx * side * b, -fz * dir * a + rz * side * b, rx * side, rz * side, (1.4 + 3.6 * k) * (q ? 0.8 : 1), (0.4 + 1.7 * k) * (q ? 0.75 : 1), Math.min(0.85, k * 1.1) * (q ? 0.7 : 0.9), s * 2 + q, 0);
           }
         }
-        const pk = Math.max(0, (k - 0.35) / 0.65), p = this.plume, tx2 = c.x - fx * dir * (2.6 + 1.5 * pk), tz = c.z - fz * dir * (2.6 + 1.5 * pk);
-        p.visible = pk > 0.02;
-        p.position.set(tx2, S2.wy, tz);
-        if (this.cam) p.rotation.set(0, Math.atan2(this.cam.position.x - tx2, this.cam.position.z - tz), 0);
-        const bk = this.boost ? 1.45 : 1;
-        p.scale.set((1.2 + 1.8 * pk) * (0.9 + R5() * 0.2) * (this.boost ? 1.2 : 1), (0.6 + 2.8 * pk) * (0.9 + R5() * 0.2) * bk, 1);
-        p.material.opacity = Math.min(0.8, pk * 1.2);
+        const pk = Math.max(0, (k - 0.35) / 0.65), tx2 = c.x - fx * dir * (2.6 + 1.5 * pk), tz = c.z - fz * dir * (2.6 + 1.5 * pk), bk = this.boost ? 1.45 : 1;
+        let cx = 1, cz = 0;
+        if (this.cam) {
+          const a = this.cam.position.x - tx2, b = this.cam.position.z - tz, l = hyp2(a, b) || 1;
+          cx = b / l;
+          cz = -a / l;
+        }
+        sheet(tx2, tz, cx, cz, -fx * dir * 0.6, -fz * dir * 0.6, (1.2 + 1.8 * pk) * (this.boost ? 1.2 : 1), (0.6 + 2.8 * pk) * bk, Math.min(0.8, pk * 1.2), 4, 0.5);
+        g.attributes.position.needsUpdate = g.attributes.aO.needsUpdate = true;
       }
       jet(J) {
         const R5 = Math.random, k = J.k;
@@ -15480,49 +15465,38 @@ void main() {
             }
           }
         }
-        if (!this.alive) return;
-        const drag = Math.exp(-dt * 0.9), md = Math.exp(-dt * 2.2);
-        let alive = 0;
-        for (let i = 0; i < MAX4; i++) {
-          if (this.life[i] <= 0) continue;
-          const k = i * 3, m = this.mist[i];
-          this.life[i] -= dt;
-          this.vel[k + 1] -= (m ? 2.5 : 11) * dt;
-          const d = m ? md : drag;
-          this.vel[k] *= d;
-          this.vel[k + 2] *= d;
-          if (m) this.vel[k + 1] *= d;
-          this.pos[k] += this.vel[k] * dt;
-          this.pos[k + 1] += this.vel[k + 1] * dt;
-          this.pos[k + 2] += this.vel[k + 2] * dt;
-          if (this.pos[k + 1] < this.floorY[i]) {
-            if (!m && this.onLand && Math.random() < 0.12) this.onLand(this.pos[k], this.floorY[i] + 0.1, this.pos[k + 2]);
-            this.life[i] = 0;
-          }
-          if (this.life[i] <= 0) {
-            this.life[i] = 0;
-            this.alpha[i] = 0;
-            this.size[i] = 0;
-            continue;
-          }
-          const t2 = 1 - this.life[i] / this.maxLife[i];
-          this.alpha[i] = this.baseAlpha[i] * Math.min(1, (1 - t2) * 1.8) * (m ? Math.min(1, t2 * 6) : 1);
-          this.size[i] = this.baseSize[i] * (m ? 1 + t2 * 1.8 : 1 - t2 * 0.35);
-          alive++;
+        this.now += dt;
+        /* rings where drops come down */
+        for (let i = this.land.length - 1; i >= 0; i--) {
+          const q = this.land[i];
+          if (q[0] > this.now) continue;
+          this.land[i] = this.land[this.land.length - 1];
+          this.land.pop();
+          this.onLand && this.onLand(q[1], q[2], q[3]);
         }
-        this.alive = alive;
-        this.aPos.needsUpdate = this.aSize.needsUpdate = this.aAlpha.needsUpdate = this.aMist.needsUpdate = true;
+        this.material.uniforms.uTime.value = this.now;
+        if (this.d1 >= 0) {
+          const a = this.d0 * 4, n = (this.d1 - this.d0 + 1) * 4;
+          for (const q of [this.aP, this.aV, this.aK]) attrSend(q, a, n);
+          this.d0 = 1e9;
+          this.d1 = -1;
+        }
+        /* nothing in the air: nothing drawn, and the clock goes back to the start (small numbers stay exact) */
+        this.points.visible = this.now < this.end;
+        if (!this.points.visible && this.now > 60 && !this.sheets.visible) this.clear();
       }
       clear() {
-        this.life.fill(0);
-        this.alpha.fill(0);
-        this.size.fill(0);
-        this.alive = 0;
+        this.now = this.end = 0;
+        const P = this.aP.array;
+        for (let i = 0; i < MAX4; i++) P[i * 4 + 3] = -1e3;
+        this.aP.needsUpdate = true;
+        this.d0 = 1e9;
+        this.d1 = -1;
+        this.land.length = 0;
         this.jets.length = 0;
         this.sheet.want = this.sheet.k = 0;
         this.sheet.car = null;
-        for (const m of [...this.curtains, this.plume]) m.visible = false;
-        this.aPos.needsUpdate = this.aSize.needsUpdate = this.aAlpha.needsUpdate = this.aMist.needsUpdate = true;
+        this.points.visible = this.sheets.visible = false;
       }
     };
     RN = 140;
@@ -23379,7 +23353,7 @@ function seeds(n, perDrop) {
   }
   return { s, e };
 }
-var URL2, smooth6, cl012, FORCED2, RAIN_V, RAIN_F, SNOW_V, SNOW_F, rs4, rnd9, Weather;
+var URL2, smooth6, cl012, FORCED2, RAIN_V, RAIN_F, SPL_V, SPL_F, SNOW_V, SNOW_F, rs4, rnd9, Weather;
 var init_weather = __esm({
   "js/weather.js"() {
     URL2 = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=temperature_2m,weather_code,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`;
@@ -23390,31 +23364,64 @@ var init_weather = __esm({
     cl012 = (v) => Math.max(0, Math.min(1, v));
     FORCED2 = { clear: 0, rain: 63, storm: 95, snow: 73, fog: 45 };
     RAIN_V = `
-attribute vec4 aSeed; attribute float aEnd;
-uniform float uTime, uFall, uLen, uAmount, uInside; uniform vec3 uCenter, uBox; uniform vec2 uWind;
-varying float vA, vEnd;
+attribute vec4 aSeed; attribute vec2 aC;
+uniform vec3 uOff[3]; uniform vec3 uCenter, uBox, uVel, uCam, uLp, uLd; uniform float uInside, uLk;
+varying vec2 vC; varying float vA; varying float vL;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
-  vec3 v = vec3(uWind.x, -uFall, uWind.y);
-  vec3 p = aSeed.xyz * uBox + v * uTime * (0.85 + 0.3 * aSeed.w);
-  vec3 rel = mod(p - uCenter + 0.5 * uBox, uBox) - 0.5 * uBox;          // drops stay put in the world and wrap around you
-  vec3 w = uCenter + rel - v * (aEnd * uLen / uFall);
-  float r = length(rel.xz) / (0.5 * uBox.x);
-  vA = (1.0 - smoothstep(0.55, 1.0, r)) * step(aSeed.w, uAmount);
+  vec3 off = aSeed.w < 0.333 ? uOff[0] : aSeed.w < 0.667 ? uOff[1] : uOff[2];
+  vec3 rel = mod(aSeed.xyz * uBox + off - uCenter + 0.5 * uBox, uBox) - 0.5 * uBox;     // drops stay put in the world and wrap around you
+  float r = length(rel.xz) / (0.5 * uBox.x), d = length(rel);
+  // a streak is where the drop went while your eye was open: straight down when you stand still, leaning at you when you drive
+  vec3 s = uVel * (0.85 + 0.3 * aSeed.w) - uCam * 0.8; float sl = length(s); s /= max(sl, 0.01);
+  vec3 p = uCenter + rel - s * aC.y * clamp(sl * 0.05, 0.35, 1.7);
+  vec3 side = normalize(cross(s, p - cameraPosition) + 1e-5);
+  float w = max(0.006, d * 0.0013);
+  p += side * aC.x * w;
+  vA = (1.0 - smoothstep(0.6, 1.0, r)) * smoothstep(0.5, 1.8, d) * (0.006 / w * 0.4 + 0.6);
   if (uInside > 0.5 && length(rel.xz) < 2.0 && rel.y < 1.2) vA = 0.0;   // nothing falling through the roof in the cockpit
-  vEnd = aEnd;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
-  if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // lit up as it falls through your headlights
+  vec3 l = p - uLp; float ld = length(l); vL = uLk * smoothstep(0.78, 0.97, dot(l / max(ld, 0.1), uLd)) / (1.0 + ld * ld * 0.006);
+  vC = aC;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  if (vA <= 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <logdepthbuf_vertex>
 }`;
     RAIN_F = `
-uniform vec3 uColor; uniform float uOpacity; varying float vA, vEnd;
+uniform vec3 uColor; uniform float uOpacity; varying vec2 vC; varying float vA, vL;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
-  gl_FragColor = vec4(uColor, uOpacity * vA * (0.25 + 0.75 * vEnd));
+  // soft at the edges, thin at the tail, brightest just behind its head
+  float e = 1.0 - vC.x * vC.x, a = e * smoothstep(0.0, 0.08, vC.y) * (1.0 - vC.y) * (1.25 - 0.35 * vC.y);
+  gl_FragColor = vec4(uColor + vec3(1.0, 0.95, 0.82) * vL * 0.8, min(1.0, a * vA * (uOpacity * 1.9 + vL * 0.8) * 1.5));
+}`;
+    SPL_V = `
+attribute vec4 aD; attribute float aT0;
+uniform float uTime, uScale; varying float vT, vR;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  float t = (uTime - aT0) / aD.w; vT = t; vR = fract(aD.x * 7.31 + aD.z * 3.17);
+  vec4 mv = viewMatrix * vec4(aD.xyz + vec3(0.0, 0.055, 0.0), 1.0);
+  gl_Position = projectionMatrix * mv; gl_PointSize = (0.17 + 0.1 * vR) * uScale / max(0.5, -mv.z);
+  if (t < 0.0 || t > 1.0 || gl_PointSize < 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
+    SPL_F = `
+uniform vec3 uColor; uniform float uOpacity; varying float vT, vR;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  vec2 p = (gl_PointCoord - 0.5) * 2.0; p.y = -p.y;
+  // the little crown: a flat ring spreading on the ground, and three beads thrown up out of it
+  float r = 0.25 + 0.7 * sqrt(vT), q = length(vec2(p.x, (p.y + 0.62) * 2.9)), a = (1.0 - smoothstep(0.0, 0.16, abs(q - r))) * 0.75;
+  for (int i = 0; i < 3; i++) { float k = float(i) - 1.0, h = 0.75 + 0.35 * fract(vR * (3.0 + k) * 5.7); vec2 b = vec2(k * (0.16 + 0.55 * vT) + (vR - 0.5) * 0.2, -0.6 + 4.0 * h * vT * (1.0 - vT)); a = max(a, 1.0 - smoothstep(0.05, 0.12, length(p - b))); }
+  a *= 1.0 - vT; if (a < 0.02) discard;
+  gl_FragColor = vec4(uColor * 1.25, a * uOpacity);
 }`;
     SNOW_V = `
 attribute vec4 aSeed;
@@ -23468,20 +23475,56 @@ void main() {
         this.box = new THREE72.Vector3(70, 34, 70);
         const common = () => ({ uTime: { value: 0 }, uCenter: { value: new THREE72.Vector3() }, uBox: { value: this.box }, uWind: { value: new THREE72.Vector2() }, uAmount: { value: 0 }, uInside: { value: 0 }, uColor: { value: new THREE72.Color("#b9c4d2") }, uOpacity: { value: 0.42 } });
         {
-          const N = 7e3, { s, e } = seeds(N, 2), g = new THREE72.BufferGeometry();
-          g.setAttribute("position", new THREE72.BufferAttribute(new Float32Array(N * 2 * 3), 3));
-          g.setAttribute("aSeed", new THREE72.BufferAttribute(s, 4));
-          g.setAttribute("aEnd", new THREE72.BufferAttribute(e, 1));
+          /* each drop a soft streak of its own, not a hard one-pixel line. A third as many as there were lines, kept closer in where you see them,
+             and only as many are drawn as it's raining hard enough for */
+          const N = 2600, S9 = new Float32Array(N * 16), C9 = new Float32Array(N * 8), I9 = new Uint16Array(N * 6), g = new THREE72.BufferGeometry();
+          for (let i = 0; i < N; i++) {
+            const a = rnd9(), b = rnd9(), c = rnd9(), d = rnd9();
+            for (let k = 0; k < 4; k++) {
+              S9.set([a, b, c, d], (i * 4 + k) * 4);
+              C9.set([k & 1 ? 1 : -1, k >> 1], (i * 4 + k) * 2);
+            }
+            I9.set([0, 1, 2, 2, 1, 3].map((k) => i * 4 + k), i * 6);
+          }
+          this.rainN = N;
+          g.setAttribute("position", new THREE72.BufferAttribute(new Float32Array(N * 12), 3));
+          g.setAttribute("aSeed", new THREE72.BufferAttribute(S9, 4));
+          g.setAttribute("aC", new THREE72.BufferAttribute(C9, 2));
+          g.setIndex(new THREE72.BufferAttribute(I9, 1));
           g.boundingSphere = new THREE72.Sphere(new THREE72.Vector3(), 1e7);
-          const m = new THREE72.ShaderMaterial({ uniforms: { ...common(), uFall: { value: 15 }, uLen: { value: 1.1 } }, vertexShader: RAIN_V, fragmentShader: RAIN_F, transparent: true, depthWrite: false, fog: false });
-          this.rain = new THREE72.LineSegments(g, m);
+          const u = common();
+          u.uBox = { value: new THREE72.Vector3(46, 24, 46) };
+          this.roff = [0, 1, 2].map(() => new THREE72.Vector3());
+          const m = new THREE72.ShaderMaterial({ uniforms: { ...u, uOff: { value: this.roff }, uVel: { value: new THREE72.Vector3(0, -14, 0) }, uCam: { value: new THREE72.Vector3() }, uLp: { value: new THREE72.Vector3() }, uLd: { value: new THREE72.Vector3(0, 0, 1) }, uLk: { value: 0 } }, vertexShader: RAIN_V, fragmentShader: RAIN_F, transparent: true, depthWrite: false, fog: false, side: THREE72.DoubleSide });
+          this.rain = new THREE72.Mesh(g, m);
           this.rain.frustumCulled = false;
           this.rain.renderOrder = 5;
           this.rain.visible = false;
           scene2.add(this.rain);
+          /* where it lands round you: written down once each, the graphics chip does the rest */
+          const n = this.splN = 200, h = new THREE72.BufferGeometry();
+          h.setAttribute("position", new THREE72.BufferAttribute(new Float32Array(n * 3), 3));
+          h.setAttribute("aD", this.splD = new THREE72.BufferAttribute(new Float32Array(n * 4).fill(1), 4).setUsage(THREE72.DynamicDrawUsage));
+          h.setAttribute("aT0", this.splT = new THREE72.BufferAttribute(new Float32Array(n).fill(-99), 1).setUsage(THREE72.DynamicDrawUsage));
+          h.boundingSphere = new THREE72.Sphere(new THREE72.Vector3(), 1e7);
+          this.spl = new THREE72.Points(h, new THREE72.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uScale: { value: 800 }, uColor: u.uColor, uOpacity: { value: 0.5 } }, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false, fog: false }));
+          this.spl.frustumCulled = false;
+          this.spl.renderOrder = 5;
+          this.spl.visible = false;
+          this.splI = 0;
+          this.splQ = 0;
+          this.splC = 0;
+          scene2.add(this.spl);
+          const vp = new THREE72.Vector4();
+          this.spl.onBeforeRender = (r, sc2, cam2) => {
+            this.spl.material.uniforms.uScale.value = r.getCurrentViewport(vp).w * cam2.projectionMatrix.elements[5] * 0.5;
+          };
+          this.lamp = { x: 0, y: 0, z: 0, yaw: 0, k: 0 };
         }
         {
-          const N = 5e3, { s } = seeds(N, 1), g = new THREE72.BufferGeometry();
+          const N = this.snowN9 = 5e3, { s } = seeds(N, 1), g = new THREE72.BufferGeometry();
+          /* in order, so only as many as it's snowing for need drawing */
+          for (let i = 0; i < N; i++) s[i * 4 + 3] = (i + 0.5) / N;
           g.setAttribute("position", new THREE72.BufferAttribute(new Float32Array(N * 3), 3));
           g.setAttribute("aSeed", new THREE72.BufferAttribute(s, 4));
           g.boundingSphere = new THREE72.Sphere(new THREE72.Vector3(), 1e7);
@@ -23602,10 +23645,52 @@ void main() {
           U3.uWind.value.copy(this.wind);
           U3.uInside.value = inside ? 1 : 0;
         }
-        rU.uAmount.value = cur.rain * amt;
-        rU.uFall.value = 13 + 6 * cur.rain;
-        rU.uOpacity.value = 0.25 + 0.25 * cur.rain + 0.4 * fl;
-        rU.uColor.value.setRGB(0.62 + 0.3 * fl, 0.68 + 0.3 * fl, 0.76 + 0.24 * fl).multiplyScalar(th ? 0.45 + 0.55 * (1 - th.dark) : 1);
+        if (this.rain.visible) {
+          const nr = Math.max(60, Math.round(this.rainN * Math.min(1, cur.rain * 1.1) * (this.lowQ ? 0.42 : 1))), fall = 13 + 4 * cur.rain, c0 = this.camP || (this.camP = cam.clone()), cv = rU.uCam.value, bx2 = rU.uBox.value;
+          this.rain.geometry.setDrawRange(0, nr * 6);
+          rU.uVel.value.set(this.wind.x, -fall, this.wind.y);
+          for (let q = 0; q < 3; q++) {
+            const o = this.roff[q], v = dt * (0.9 + 0.12 * q);
+            o.x = (o.x + this.wind.x * v) % bx2.x;
+            o.y = (o.y - fall * v) % bx2.y;
+            o.z = (o.z + this.wind.y * v) % bx2.z;
+          }
+          /* how fast you're going through it (not counting jumps) */
+          const mx = (cam.x - c0.x) / Math.max(dt, 1e-3), my = (cam.y - c0.y) / Math.max(dt, 1e-3), mz = (cam.z - c0.z) / Math.max(dt, 1e-3), kk = Math.min(1, dt * 7);
+          if (mx * mx + my * my + mz * mz < 8e3) cv.x += (mx - cv.x) * kk, cv.y += (my - cv.y) * kk, cv.z += (mz - cv.z) * kk;
+          c0.copy(cam);
+          const L9 = this.lamp;
+          rU.uLp.value.set(L9.x, L9.y, L9.z);
+          rU.uLd.value.set(Math.sin(L9.yaw), -0.04, Math.cos(L9.yaw)).normalize();
+          rU.uLk.value = L9.k;
+        } else this.camP = null;
+        /* and landing on the ground about you */
+        this.splC = Math.max(0, this.splC - dt);
+        if (this.rain.visible && !inside && this.o.ground && dt > 0) {
+          const pU = this.spl.material.uniforms, n = this.splN, D9 = this.splD.array, T9 = this.splT.array, fx = rU.uCam.value.x * 0.25, fz = rU.uCam.value.z * 0.25;
+          this.splQ = Math.min(14, this.splQ + dt * cur.rain * (this.lowQ ? 190 : 420));
+          let a = 1e9, b = -1;
+          while (this.splQ >= 1) {
+            this.splQ--;
+            const r = 1.2 + 13 * Math.sqrt(Math.random()), q = Math.random() * 6.283, x = cam.x + fx + Math.cos(q) * r, z = cam.z + fz + Math.sin(q) * r, y = this.o.ground(x, z, cam.y), i = this.splI;
+            if (!Number.isFinite(y) || y > cam.y + 1) continue;
+            this.splI = (i + 1) % n;
+            D9[i * 4] = x;
+            D9[i * 4 + 1] = y;
+            D9[i * 4 + 2] = z;
+            D9[i * 4 + 3] = 0.24 + Math.random() * 0.14;
+            T9[i] = this.t;
+            a = Math.min(a, i);
+            b = Math.max(b, i);
+          }
+          if (b >= 0) attrSend(this.splD, a * 4, (b - a + 1) * 4), attrSend(this.splT, a, b - a + 1), this.splC = 0.4;
+          pU.uTime.value = this.t;
+          pU.uOpacity.value = 0.42 + 0.33 * cur.rain;
+        }
+        this.spl.visible = this.rain.visible && !inside && this.splC > 0;
+        rU.uOpacity.value = 0.34 + 0.2 * cur.rain + 0.4 * fl;
+        rU.uColor.value.setRGB(0.74 + 0.26 * fl, 0.8 + 0.2 * fl, 0.88 + 0.12 * fl).multiplyScalar(th ? 0.42 + 0.58 * (1 - th.dark) : 1);
+        this.snow.geometry.setDrawRange(0, Math.ceil(this.snowN9 * Math.min(1, cur.snow * amt)));
         sU.uAmount.value = cur.snow * amt;
         sU.uOpacity.value = 0.85;
         return { rain: cur.rain, snow: cur.snow, gloom: g, flash: fl };
@@ -23613,6 +23698,7 @@ void main() {
       hide() {
         this.rain.visible = false;
         this.snow.visible = false;
+        this.spl.visible = false;
       }
     };
   }
@@ -65421,7 +65507,21 @@ var World = class {
         this.claimAdd(t2.key, ...got.cl);
       }
       if (p.kind === "blicks") return this.placeBlicks(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
-      if (p.kind === "bank") return this.placeBank(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
+      if (p.kind === "bank") {
+        /* a bank's never smaller than a bank: on a small building it's bigger than what was there, and used to end up in the street.
+           Back it away from the road, or shuffle it along; if there's no room at all, find it a spot nearby */
+        const L9 = bankLayout(Wd, D, p.bb === CASINO), sx9 = Math.cos(yaw), sz9 = -Math.sin(yaw), bad = (x, z) => this.boxOnRoad(x, z, yaw, L9.W / 2, L9.D / 2 + 1) || this.water.inside(x, z);
+        let at = bad(cx, cz) ? null : [cx, cz];
+        for (let k = 1; k <= 8 && !at; k++) for (const [a, b] of [[0, 1], [1, 0.5], [-1, 0.5], [1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+          const x = cx - fn[0] * b * k * 1.5 + sx9 * a * k * 1.5, z = cz - fn[1] * b * k * 1.5 + sz9 * a * k * 1.5;
+          if (!bad(x, z) && !this.claimHit(x, z, yaw, L9.W / 2, L9.D / 2)) {
+            at = [x, z];
+            break;
+          }
+        }
+        if (!at) return p.again ? void 0 : this.placePoi(t2, { ...p, poly: null, again: true }, acc);
+        return this.placeBank(t2, p, acc, at[0], at[1], yaw, Wd, D, rectCell);
+      }
       if (p.kind === "kclennys") return this.placeKcl(t2, p, acc, cx, cz, yaw, Wd, D, rectCell);
       /* a supermarket or an ISEEA: its door goes in one of the building's real walls, the best one you can walk (and see) up to */
       let shell = null, P1 = P, far1 = 0;
@@ -65566,8 +65666,19 @@ var World = class {
       if (p.kind === "bank") {
         const cas = p.bb === CASINO;
         let SZ = [32, 26];
-        const fits = (x, z, yw) => {
+        const x09 = t2.i * TILE, z09 = t2.j * TILE, fits = (x, z, yw) => {
           const c = Math.cos(yw), s2 = Math.sin(yw), a2 = SZ[0] / 2, b2 = SZ[1] / 2;
+          /* near the edge of this square of map the next one's streets might not be known yet, and would then be laid right through it */
+          if ([[-a2, -b2], [a2, -b2], [a2, b2 + 3], [-a2, b2 + 3]].some(([a, b]) => {
+            const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
+            if (X > x09 + 6 && X < x09 + TILE - 6 && Z2 > z09 + 6 && Z2 < z09 + TILE - 6) return false;
+            const n = this.tiles.get(cellKey(Math.floor(X / TILE), Math.floor(Z2 / TILE)));
+            return n !== t2 && !(n && n.state === "ready") || [[6, 0], [-6, 0], [0, 6], [0, -6]].some(([e, f]) => {
+              const q = this.tiles.get(cellKey(Math.floor((X + e) / TILE), Math.floor((Z2 + f) / TILE)));
+              return q !== t2 && !(q && q.state === "ready");
+            });
+          })) return false;
+          if (this.boxOnRoad(x, z, yw, a2, b2 + 1)) return false;
           return !(cas ? [[0, 0], [-a2, -b2], [a2, -b2], [a2, b2], [-a2, b2], [0, -b2], [0, b2 + 4], [-a2, 0], [a2, 0], [-a2 / 2, b2 / 2], [a2 / 2, -b2 / 2], [a2 / 2, b2], [-a2 / 2, b2], [a2 / 2, -b2], [-a2 / 2, -b2], [-a2, b2 / 2], [a2, b2 / 2], [-a2, -b2 / 2], [a2, -b2 / 2], [-a2 / 2, -b2 / 2], [a2 / 2, b2 / 2]] : [[0, 0], [-11, -10], [11, -10], [11, 10], [-11, 10], [0, -10], [0, 13], [-11, 0], [11, 0]]).some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1) || this.water.inside(X, Z2);
@@ -67422,7 +67533,7 @@ var World = class {
           if (d < bd) {
             const l = Math.sqrt(l2);
             bd = d;
-            best = { L: L2, px: px2, pz: pz2, py: a[1] + (b[1] - a[1]) * k, tx: ex / l, tz: ez / l, s: L2.cum[i] + k * l };
+            best = { L: L2, px: px2, pz: pz2, py: a[1] + (b[1] - a[1]) * k, tp: L2.tops ? L2.tops[i] + (L2.tops[i + 1] - L2.tops[i]) * k : L2.street ? 0.19 : 0.42, tx: ex / l, tz: ez / l, s: L2.cum[i] + k * l };
           }
         }
       }
@@ -67451,7 +67562,7 @@ var World = class {
       const mx = -tz * sd, mz = tx2 * sd, ox = px + mx * off, oz = pz + mz * off;
       let yaw = Math.atan2(tx2, tz);
       if (Math.cos(yaw) * mx - Math.sin(yaw) * mz < 0) yaw += Math.PI;
-      const base = best.py - (L.street ? 0.19 : 0.42), K9 = stopKit(), nm9 = q.name || (train ? "Station" : "Tram stop");
+      const base = best.py - best.tp, K9 = stopKit(), nm9 = q.name || (train ? "Station" : "Tram stop");
       K9.at(ox, base, oz, yaw);
       const live = (k) => k === q.key || this.stops.some((e) => e.key === k) || this.stopQ.some((e) => e.key === k), pl = stopParts(K9, q.kind, stopName(q.key, nm9, q.kind, live), len, Math.round(q.x * 3 + q.z * 7));
       for (const m of stopMeshes(K9, THREE33.Mesh, train ? 620 : 420)) {
@@ -68457,6 +68568,11 @@ var World = class {
     return Math.max(0, Math.min(1, Math.min(a.s - a.tun.sA, a.tun.sB - a.s) / 22));
   }
   // ---------- railways: ballast, sleepers and rails along the real lines; trams set into the street; the network the trains run on ----------
+  /* is there a street here that a track on the ground would run across? (not one on a bridge over it, or down in a tunnel) */
+  trackXing(x, z) {
+    for (const s of this.nearbySegs(x, z)) if (!s.walk && !s.bridge && !s.dug && s.type !== "track" && segDist(x, z, s) < (s.hw || 3) + 0.35) return true;
+    return false;
+  }
   buildTrack(t2, ways, G4) {
     const KINDS3 = /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/;
     const twins = /* @__PURE__ */ new Map(), tw = [];
@@ -68500,6 +68616,24 @@ var World = class {
         for (let k = 1; k <= n; k++) dp.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
         orig.push(dp.length - 1);
       }
+      /* where a street crosses: finer steps, so it changes over right at the road's edge and not a few metres off */
+      const lvl9 = !tunnel && !bridge, over9 = (x, z) => this.trackXing(x, z);
+      if (lvl9) {
+        const at9 = dp.map((q) => over9(q[0], q[1])), D9 = [dp[0]], O9 = orig.slice();
+        for (let i = 1; i < dp.length; i++) {
+          const a = dp[i - 1], b = dp[i], l = hyp2(b[0] - a[0], b[1] - a[1]), m = [1, 2, 3].map((k) => over9(a[0] + (b[0] - a[0]) * k / 4, a[1] + (b[1] - a[1]) * k / 4)), any = at9[i] || at9[i - 1] || m.some(Boolean), all = at9[i] && at9[i - 1] && m.every(Boolean);
+          if (any && !all && l > 0.6) {
+            const n = Math.ceil(l / 0.5);
+            for (let k = 1; k < n; k++) D9.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+          }
+          D9.push(b);
+          for (let k = 0; k < orig.length; k++) if (orig[k] === i) O9[k] = D9.length - 1;
+        }
+        dp.length = 0;
+        dp.push(...D9);
+        orig.length = 0;
+        orig.push(...O9);
+      }
       const cum = [0];
       for (let i = 1; i < dp.length; i++) cum.push(cum[i - 1] + hyp2(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]));
       const L = cum[cum.length - 1];
@@ -68537,6 +68671,21 @@ var World = class {
         });
       } else hs = dp.map((p) => this.elev.at(p[0], p[1]));
       const gauge = kind === "narrow_gauge" ? 1 : 1.435, top = street ? 0.19 : 0.42;
+      /* coming up to a road the whole track eases down to it, so the rails lie flush in the tarmac instead of standing proud of it */
+      let tops = null;
+      if (lvl9 && !tunnel && !street) {
+        const X9 = [];
+        for (let i = 0; i < dp.length - 1; i++) if (over9((dp[i][0] + dp[i + 1][0]) / 2, (dp[i][1] + dp[i + 1][1]) / 2)) X9.push([cum[i], cum[i + 1]]);
+        if (X9.length) {
+          tops = cum.map((s) => {
+            let d = 1e9;
+            for (const [a, b] of X9) d = Math.min(d, Math.max(0, a - s, s - b));
+            const k = Math.min(1, Math.max(0, d - 0.6) / 16);
+            return 0.2 + (top - 0.2) * k * k * (3 - 2 * k);
+          });
+          tops.x = X9;
+        }
+      }
       if (tunnel) {
         G4.rail.push(trackBed(dp, cum, hs, top, gauge, { svc: true, tunnel: true }));
         const T3 = this.tunnels[this.tunnels.length - 1];
@@ -68550,11 +68699,11 @@ var World = class {
         if (street) G4.rail.push(trackBed(dp, cum, hs, top, gauge, { street: true }));
         else {
           if (bridge) G4.side.push(wallUV(bridgeSides(dp, 4.6, hs, 0.12), 4));
-          G4.rail.push(trackBed(dp, cum, hs, top, gauge, { svc, bridge, wood: svc || wy.id % 3 === 0, gy: (x, z) => this.elev.at(x, z), cross: bridge ? null : (i) => this.onRoad((dp[i][0] + dp[i + 1][0]) / 2, (dp[i][1] + dp[i + 1][1]) / 2, 0.4) }));
+          G4.rail.push(trackBed(dp, cum, tops ? hs.map((h, i) => h + tops[i] - top) : hs, top, gauge, { svc, bridge, wood: svc || wy.id % 3 === 0, gy: (x, z) => this.elev.at(x, z), cross: bridge ? null : (i) => over9((dp[i][0] + dp[i + 1][0]) / 2, (dp[i][1] + dp[i + 1][1]) / 2) }));
           if (!svc && (tg.electrified === "contact_line" || kind === "tram" || kind === "light_rail")) G4.tie.push(this.trackMasts(t2, dp, cum, hs, top));
         }
       }
-      const line2 = { id: wy.id, kind, svc, street, tunnel, bridge, tile: t2.key, pts: dp.map((p, i) => [p[0], hs[i] + top, p[1]]), cum, L, nodes: orig, name: tg.name || "" };
+      const line2 = { id: wy.id, kind, svc, street, tunnel, bridge, tile: t2.key, pts: dp.map((p, i) => [p[0], hs[i] + (tops ? tops[i] : top), p[1]]), ...tops ? { tops } : {}, cum, L, nodes: orig, name: tg.name || "" };
       this.trackLines.set(wy.id, line2);
       for (const i of orig) {
         const k = trackKey(dp[i][0], dp[i][1]);
@@ -68689,6 +68838,29 @@ var World = class {
     }
   }
   // a parody bank: level floor, solid walls, counter and vault wall; the vault's doorway is blocked until it's been cracked (see main.js)
+  /* does a box hw by hd (half sizes) standing at (cx, cz, yaw) touch any street, however narrow? Measured properly, not at a few spots */
+  boxOnRoad(cx, cz, yaw, hw, hd, pad3 = 0.4) {
+    const R5 = hyp2(hw, hd) + 9, c = Math.cos(yaw), s = Math.sin(yaw), seen = /* @__PURE__ */ new Set();
+    for (let i = Math.floor((cx - R5) / CELL2); i <= Math.floor((cx + R5) / CELL2); i++) for (let j = Math.floor((cz - R5) / CELL2); j <= Math.floor((cz + R5) / CELL2); j++) for (const q of this.roadCells.get(cellKey(i, j)) || []) {
+      if (seen.has(q) || q.walk || q.bridge || q.dug) continue;
+      seen.add(q);
+      const ax = q.x0 - cx, az = q.z0 - cz, bx2 = q.x1 - cx, bz = q.z1 - cz, u0 = ax * c - az * s, v0 = ax * s + az * c, u1 = bx2 * c - bz * s, v1 = bx2 * s + bz * c, r = (q.hw || 3) + pad3, W3 = hw + r, D = hd + r;
+      /* (the street's own width added to the box, then: does the line cross it?) */
+      let t0 = 0, t1 = 1, out = false;
+      for (const [a, d, h] of [[u0, u1 - u0, W3], [v0, v1 - v0, D]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (Math.abs(a) > h) out = true;
+          continue;
+        }
+        const e = (-h - a) / d, f = (h - a) / d;
+        t0 = Math.max(t0, Math.min(e, f));
+        t1 = Math.min(t1, Math.max(e, f));
+      }
+      if (out || t0 > t1) continue;
+      return true;
+    }
+    return false;
+  }
   placeBank(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
     const b = p.bb ?? 0, L = bankLayout(W0, D0, b === CASINO), M2 = new THREE33.Matrix4(), key2 = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, q]) => [cx + a * L.W / 2 * c + q * L.D / 2 * s, cz - a * L.W / 2 * s + q * L.D / 2 * c]);
@@ -70369,8 +70541,24 @@ function trackBed(dp, cum, hs, top, gauge, o) {
       V3(p, h + yc, Nq, -hw, -0.12, 0.99, U4(-1.62 / Math.max(1, 0.9 * sc2)), v);
       V3(p, at(-toe), Nq, -toe, -0.35, 0.93, U4(-2.7 / sc2), v);
     }
+    if (road || roadB) {
+      /* across a road: a rubbery pad between and beside the rails, level with the street, the rails sunk in it */
+      const [a9, b9] = TRK.st, W9 = gauge / 2 + 0.72, y9 = h + top - 0.012;
+      here.p = pos.length / 3;
+      V3(p, y9 - 0.05, Nq, W9 + 0.3, 0.3, 0.95, a9 - 2, v, 1);
+      V3(p, y9, Nq, W9, 0, 1, a9 - 2, v, 1);
+      V3(p, y9, Nq, -W9, 0, 1, a9 - 2, v, 1);
+      V3(p, y9 - 0.05, Nq, -W9 - 0.3, -0.3, 0.95, a9 - 2, v, 1);
+      here.s = pos.length / 3;
+      for (const e of [-1, 1]) {
+        const g = e * (gauge / 2 + 0.036);
+        V3(p, h + top, Nq, g + 0.13, 0, 1, e > 0 ? a9 : b9, v, 1);
+        V3(p, h + top, Nq, g - 0.13, 0, 1, e > 0 ? b9 : a9, v, 1);
+      }
+      if (prev && roadB && prev.p != null) strip3(prev.p, here.p, 4), strip3(prev.s, here.s, 2), strip3(prev.s + 2, here.s + 2, 2);
+    }
     here.r = pos.length / 3;
-    const dn = road || roadB ? 0.36 : 0.2, [a, b] = TRK.rail, w3 = (b - a) / 3;
+    const dn = 0.2, [a, b] = TRK.rail, w3 = (b - a) / 3;
     for (const e of [-1, 1]) {
       const g = e * (gauge / 2 + 0.036);
       V3(p, h + top - dn, Nq, g + 0.036, 1, 0.1, a, v, 1);
@@ -70380,8 +70568,7 @@ function trackBed(dp, cum, hs, top, gauge, o) {
     }
     if (prev) {
       if (!cr[keep[q - 1]] && prev.b != null && here.b != null) strip3(prev.b, here.b, 4);
-      strip3(prev.r, here.r, 4);
-      strip3(prev.r + 4, here.r + 4, 4);
+      if (!cr[keep[q - 1]]) strip3(prev.r, here.r, 4), strip3(prev.r + 4, here.r + 4, 4);
     }
     prev = here;
   }
@@ -91660,7 +91847,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24y";
+var GAME_VER = "2026.12.24z";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -93011,7 +93198,7 @@ function trafficRoute(a) {
   let dist = a.len - a.d;
   for (const q of R5) dist += q ? q.len : 0;
   while (dist < 42 && R5.length < 10 && R5[R5.length - 1] !== null) {
-    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz } : a, nx = trafficNext(from);
+    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz, stay: a.stay } : a, nx = trafficNext(from);
     if (!nx) {
       R5.push(null);
       break;
@@ -93033,13 +93220,39 @@ function trafficRoute(a) {
   a.turnSig = sig;
 }
 BS("6 ambient traffic");
-var TRAFFIC_MAX = 14;
-var TRAFFIC_MAX_LOW = 8;
-var TRAFFIC_NEAR = 140;
-var TRAFFIC_FRONT = 300;
-var TRAFFIC_CONE = 460;
-var TRAFFIC_SPAWN_MAX = 480;
-var TRAFFIC_FAR = 560;
+var TRAFFIC_MAX = 20;
+var TRAFFIC_MAX_LOW = 12;
+/* where new cars may turn up: not this near, further off again in front of you (they fade in over a second or two), and no further than
+   you'd ever meet them. It used to be all but impossible for one to appear on the road ahead, so you hardly ever met any */
+var TRAFFIC_NEAR = 110;
+var TRAFFIC_FRONT = 170;
+var TRAFFIC_CONE = 215;
+var TRAFFIC_SPAWN_MAX = 340;
+var TRAFFIC_FAR = 440;
+/* how busy each sort of road is; hardly anybody's in a driveway or a car park */
+var TRAFFIC_BUSY = { motorway: 4, trunk: 4, primary: 3.6, secondary: 3, tertiary: 2.2, motorway_link: 1.4, trunk_link: 1.4, primary_link: 1.4, secondary_link: 1.4, tertiary_link: 1.2, living_street: 0.4, service: 0.05 };
+/* pick a stretch of road: busy ones first, and above all the road you're on and what's ahead of you */
+function trafficPick(cand, ctr) {
+  const sy = Math.sin(ctr.yaw || 0), cy2 = Math.cos(ctr.yaw || 0), on = world.roadInfo(ctr.x, ctr.z), wid = on && on.dist < 6 ? on.seg.wid : null, W3 = new Float32Array(cand.length);
+  let tot = 0;
+  for (let i = 0; i < cand.length; i++) {
+    const s = cand[i], dx = (s.x0 + s.x1) / 2 - ctr.x, dz = (s.z0 + s.z1) / 2 - ctr.z, f = dx * sy + dz * cy2, lat = Math.abs(dx * cy2 - dz * sy);
+    let w2 = (TRAFFIC_BUSY[s.type] ?? 1) * Math.min(40, hyp2(s.x1 - s.x0, s.z1 - s.z0));
+    if (wid != null && s.wid === wid) w2 *= f > 0 ? 26 : 4;
+    else if (f > 0 && lat < 26) w2 *= 14;
+    else if (f > 0 && lat < 90) w2 *= 1.8;
+    W3[i] = tot += w2;
+  }
+  return () => {
+    const r = Math.random() * tot;
+    let lo = 0, hi = cand.length - 1;
+    while (lo < hi) {
+      const m = lo + hi >> 1;
+      W3[m] < r ? lo = m + 1 : hi = m;
+    }
+    return cand[lo];
+  };
+}
 var TRAFFIC_FADE_IN = 1.8;
 var TRAFFIC_FADE_OUT = 1.4;
 var TRAFFIC_COLORS = ["#d64b42", "#3c83bd", "#d6d0c3", "#d1a33e", "#4c8b63", "#77717e", "#e07b39", "#2d3a4a"];
@@ -93124,8 +93337,10 @@ function trafficSafeSpot(x, z, pl) {
     let f = (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d;
     const sp2 = hyp2(p.vx, p.vz);
     if (sp2 > 4) f = Math.max(f, (dx * p.vx + dz * p.vz) / (d * sp2));
-    if (d < TRAFFIC_FRONT && f > 0) return false;
-    if (d < TRAFFIC_CONE && f > 0.6) return false;
+    /* at speed you see further and get there sooner */
+    const v9 = Math.min(40, sp2) * 2.2;
+    if (d < TRAFFIC_FRONT + v9 && f > 0) return false;
+    if (d < TRAFFIC_CONE + v9 && f > 0.6) return false;
   }
   return true;
 }
@@ -94436,28 +94651,35 @@ function clearTraffic() {
 }
 function spawnTraffic(pl, ctr = player, cap2 = 1) {
   if (W2.traffic.length >= (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * cap2 * (vr.presenting ? 0.6 : 1)) return;
-  const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), n = Math.ceil(TRAFFIC_SPAWN_MAX / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
+  const ci = Math.floor(ctr.x / 24), cj = Math.floor(ctr.z / 24), R9 = TRAFFIC_SPAWN_MAX + Math.min(40, hyp2(ctr.vx || 0, ctr.vz || 0)) * 3, n = Math.ceil(R9 / 24) + 1, seen = /* @__PURE__ */ new Set(), cand = [];
   for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(cellKey(i, j)) || []) {
     if (seen.has(s)) continue;
     seen.add(s);
     if (!trafficRoad(s) || hyp2(s.x1 - s.x0, s.z1 - s.z0) < 4) continue;
     const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - ctr.x, mz - ctr.z);
-    if (d < TRAFFIC_NEAR - 30 || d > TRAFFIC_SPAWN_MAX + 30) continue;
+    if (d < TRAFFIC_NEAR - 30 || d > R9 + 30) continue;
     if (!s.bridge && world.water.inside(mx, mz)) continue;
     cand.push(s);
   }
   /* big trucks: never more than a few at once, and if there hasn't been one for a bit, look for a main road to put one on */
   const rigN = W2.traffic.reduce((n2, t2) => n2 + (t2.rig ? 1 : 0), 0), rigMax = vr.presenting ? 2 : S.quality === "high" ? 4 : 3, mains = !rigN && cand.length ? cand.filter((s) => /^(motorway|trunk|primary|secondary)$/.test(s.type || "")) : [];
-  for (let tries = 0; tries < 14 && cand.length; tries++) {
-    const seg = mains.length && tries < 7 ? mains[Math.floor(Math.random() * mains.length)] : cand[Math.floor(Math.random() * cand.length)], len = hyp2(seg.x1 - seg.x0, seg.z1 - seg.z0);
+  if (!cand.length) return;
+  const pick9 = trafficPick(cand, ctr);
+  for (let tries = 0; tries < 24; tries++) {
+    const seg = mains.length && tries < 5 ? mains[Math.floor(Math.random() * mains.length)] : pick9(), len = hyp2(seg.x1 - seg.x0, seg.z1 - seg.z0);
     let d0 = len * (0.1 + Math.random() * 0.8);
     let dir = Math.random() < 0.5 ? 1 : -1;
     const k = dir > 0 ? d0 / len : 1 - d0 / len, x = seg.x0 + (seg.x1 - seg.x0) * k, z = seg.z0 + (seg.z1 - seg.z0) * k;
     const dp = hyp2(x - ctr.x, z - ctr.z);
-    if (dp > TRAFFIC_SPAWN_MAX || !tileReadyAt(x, z)) continue;
+    if (dp > R9 || !tileReadyAt(x, z)) continue;
     if (!trafficSafeSpot(x, z, pl)) continue;
     if (W2.traffic.some((t2) => hyp2(t2.car.x - x, t2.car.z - z) < 28)) continue;
-    if (dp < 260) {
+    /* close by, not straight at you. Further ahead, more than half are coming the other way, as you'd expect */
+    if (dp > 160 && (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.7 && Math.random() < 0.3 && ((seg.x1 - seg.x0) * (ctr.x - x) + (seg.z1 - seg.z0) * (ctr.z - z)) * dir < 0) {
+      dir = -dir;
+      d0 = len - d0;
+    }
+    if (dp < 160) {
       const tx2 = (seg.x1 - seg.x0) / len * dir, tz = (seg.z1 - seg.z0) / len * dir;
       if (tx2 * (ctr.x - x) + tz * (ctr.z - z) > 0.7 * dp) {
         dir = -dir;
@@ -94505,7 +94727,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     } catch (e) {
       big = null;
     }
-    const a = { car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: trafficMi(model2), half: 0, ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
+    const stay = (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.85, a = { stay, car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: trafficMi(model2), half: 0, ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
     setTrafficSeg(a, seg, dir);
     if (cargo) {
       a.drug = cargo;
@@ -94558,7 +94780,7 @@ function trafficNext(a) {
     if (l < 0.5) continue;
     const dot = (dx * a.dx + dz * a.dz) / l;
     if (dot < -0.3) continue;
-    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
+    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (dot > 0.9 ? a.stay ? 12 : 2.4 : 1) * (o.type === "service" ? 0.15 : 1) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
   }
   if (!opts.length) return null;
   let tot = 0;
@@ -94845,7 +95067,8 @@ function updateTraffic(dt) {
   if (!W2.mirror) trafficCats(dt);
   if (W2.mirror) return;
   if (W2.trafficSpawn <= 0 && world.roadCells.size && tileReadyAt((footCentre() || player).x, (footCentre() || player).z)) {
-    W2.trafficSpawn = 0.7;
+    /* a quiet road fills up quickly */
+    W2.trafficSpawn = W2.traffic.length < (S.quality === "high" ? TRAFFIC_MAX : TRAFFIC_MAX_LOW) * 0.7 ? 0.35 : 0.8;
     const C2 = shareCentres();
     spawnTraffic(pl, C2[Math.floor(Math.random() * C2.length)], Math.min(2, C2.length));
   }
@@ -94854,8 +95077,10 @@ function updateTraffic(dt) {
     let near = 1e9;
     for (const p of pl) near = Math.min(near, hyp2(car.x - p.x, car.z - p.z));
     if (a.stuck > 30 && near > 200) a.doomed = true;
-    if (a.fade > 0 && (near > TRAFFIC_FAR || a.doomed) && !a.hold) a.fade = -1;
-    else if (a.fade < 0 && !a.doomed && near < TRAFFIC_FAR * 0.9) a.fade = 1;
+    /* once you've left one behind it goes sooner, so there's one to spare for the road ahead */
+    const far9 = pl.length === 1 && Math.abs(player.speed || 0) > 6 && (car.x - player.x) * player.vx + (car.z - player.z) * player.vz < 0 ? 200 : TRAFFIC_FAR + Math.min(40, Math.abs(player.speed || 0)) * 3;
+    if (a.fade > 0 && (near > far9 || a.doomed) && !a.hold) a.fade = -1;
+    else if (a.fade < 0 && !a.doomed && near < far9 * 0.9) a.fade = 1;
     a.alpha = Math.max(0, Math.min(1, a.alpha + a.fade * dt / (a.fade > 0 ? TRAFFIC_FADE_IN : TRAFFIC_FADE_OUT)));
     if (a.fade < 0 && a.alpha <= 0) {
       removeTraffic(i);
@@ -106084,21 +106309,313 @@ function toCar(x, z) {
   const c = Math.cos(player.yaw), s = Math.sin(player.yaw), dx = x - player.x, dz = z - player.z;
   return [dx * c - dz * s, dx * s + dz * c];
 }
+/* ---------- the driver's door. It's the car's own door: the piece of its bodywork, window, handle and all, is cut out along the door line and
+   swung on its hinge, leaving a real opening with the cabin behind it. (It used to be a plain slab stuck on the side, found by firing rays at
+   every triangle of the car.) The cut is worked out once for a kind of car and kept; a dented one is cut afresh ---------- */
+var DOOR_CUTS = /* @__PURE__ */ new WeakMap(), DOOR_MAT = null;
+/* split a shape by a box: what's inside it and what isn't. Triangles across the line are cut in two, so both edges come out clean */
+function doorCarve(g, B2, whole, keep) {
+  const A = Object.entries(g.attributes), ix = g.index, P = g.attributes.position, n = ix ? ix.count : P.count, mk = () => ({ d: A.map(() => []), m: /* @__PURE__ */ new Map(), i: [], n: 0 }), IN = mk(), OUT = mk(), rim = [];
+  const PL = [[0, B2.s, B2.xin], [1, 1, B2.y0], [1, -1, -B2.y1], [2, 1, B2.z0], [2, -1, -B2.z1]], side = (p, v) => p[1] * v[p[0]] - p[2];
+  const old = (i) => {
+    const v = [P.array[i * 3], P.array[i * 3 + 1], P.array[i * 3 + 2]];
+    v.o = i;
+    return v;
+  };
+  const put3 = (O2, v) => {
+    if (v.o != null) {
+      let j = O2.m.get(v.o);
+      if (j == null) {
+        O2.m.set(v.o, j = O2.n++);
+        A.forEach(([, a], q) => {
+          for (let e = 0; e < a.itemSize; e++) O2.d[q].push(a.array[v.o * a.itemSize + e]);
+        });
+      }
+      return j;
+    }
+    A.forEach(([, a], q) => {
+      for (let e = 0; e < a.itemSize; e++) O2.d[q].push(v.a[q][e]);
+    });
+    return O2.n++;
+  };
+  const val = (v, q, e) => v.o != null ? A[q][1].array[v.o * A[q][1].itemSize + e] : v.a[q][e];
+  const mid = (a, b, t2) => {
+    const v = [0, 1, 2].map((e) => a[e] + (b[e] - a[e]) * t2);
+    v.a = A.map(([, at], q) => Array.from({ length: at.itemSize }, (_, e) => val(a, q, e) + (val(b, q, e) - val(a, q, e)) * t2));
+    return v;
+  };
+  const fan = (O2, L) => {
+    if (L.length < 3) return;
+    const I3 = L.map((v) => put3(O2, v));
+    for (let k = 1; k < I3.length - 1; k++) O2.i.push(I3[0], I3[k], I3[k + 1]);
+  };
+  for (let k = 0; k < n; k += 3) {
+    const T3 = [0, 1, 2].map((e) => old(ix ? ix.getX(k + e) : k + e)), w2 = whole ? whole(k) : 0;
+    if (w2) {
+      fan(w2 > 0 ? IN : OUT, T3);
+      continue;
+    }
+    let L = T3, gone = false;
+    for (const p of PL) if (side(p, T3[0]) <= 0 && side(p, T3[1]) <= 0 && side(p, T3[2]) <= 0) {
+      gone = true;
+      break;
+    }
+    if (gone) {
+      fan(OUT, T3);
+      continue;
+    }
+    for (const p of PL) {
+      const D = L.map((v) => side(p, v));
+      if (D.every((d) => d >= 0)) continue;
+      const a = [], b = [];
+      for (let q = 0; q < L.length; q++) {
+        const u = L[q], v = L[(q + 1) % L.length], du = D[q], dv = D[(q + 1) % L.length];
+        (du >= 0 ? a : b).push(u);
+        if (du >= 0 !== dv >= 0) {
+          const m = mid(u, v, du / (du - dv));
+          a.push(m);
+          b.push(m);
+        }
+      }
+      fan(OUT, b);
+      L = a;
+      if (L.length < 3) break;
+    }
+    if (L.length < 3 || keep && !keep(k, L)) continue;
+    fan(IN, L);
+    /* edges along the door line: the thickness of the door goes here */
+    for (let q = 0; q < L.length; q++) for (let e = 1; e < 5; e++) if (Math.abs(side(PL[e], L[q])) < 1e-4 && Math.abs(side(PL[e], L[(q + 1) % L.length])) < 1e-4) {
+      rim.push([L[q].slice(0, 3), L[(q + 1) % L.length].slice(0, 3)]);
+      break;
+    }
+  }
+  const out = (O2) => {
+    if (!O2.i.length) return null;
+    const o = new THREE76.BufferGeometry();
+    A.forEach(([k, a], q) => {
+      const T3 = a.array.constructor, r = T3 === Float32Array ? O2.d[q] : O2.d[q].map(Math.round);
+      o.setAttribute(k, new THREE76.BufferAttribute(new T3(r), a.itemSize, a.normalized));
+    });
+    o.setIndex(O2.n > 65535 ? new THREE76.BufferAttribute(new Uint32Array(O2.i), 1) : new THREE76.BufferAttribute(new Uint16Array(O2.i), 1));
+    o.computeBoundingBox();
+    o.computeBoundingSphere();
+    return o;
+  };
+  return { in: out(IN), out: out(OUT), rim };
+}
+/* plain coloured shapes for the inside of things */
+function doorKit() {
+  const P = [], C2 = [], N3 = [], c = new THREE76.Color(), K9 = {
+    tri(a, b, d, col3) {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = hyp3(n[0], n[1], n[2]) || 1;
+      c.set(col3);
+      for (const p of [a, b, d]) P.push(p[0], p[1], p[2]), N3.push(n[0] / l, n[1] / l, n[2] / l), C2.push(c.r, c.g, c.b);
+    },
+    quad(a, b, d, e, col3) {
+      K9.tri(a, b, d, col3);
+      K9.tri(a, d, e, col3);
+    },
+    box(x, y, z, w2, h, d, col3, rx = 0) {
+      const V3 = [], co = Math.cos(rx), si = Math.sin(rx);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) for (const e of [-1, 1]) V3.push([x + a * w2 / 2, y + b * h / 2 * co - e * d / 2 * si, z + b * h / 2 * si + e * d / 2 * co]);
+      for (const [a, b, e, f] of [[1, 5, 7, 3], [4, 0, 2, 6], [0, 1, 3, 2], [5, 4, 6, 7], [3, 7, 6, 2], [0, 4, 5, 1]]) K9.quad(V3[a], V3[b], V3[e], V3[f], col3);
+    },
+    geo() {
+      const g = new THREE76.BufferGeometry();
+      g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+      g.setAttribute("normal", new THREE76.Float32BufferAttribute(N3, 3));
+      g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+      return g;
+    }
+  };
+  return K9;
+}
+/* everything the open door needs, for this body and this seat (S2, in the body's own space) */
+function doorPlan(F3, S2, seat) {
+  const pg = F3.paint.geometry, sig = [pg.attributes.position.version, S2.side, S2.x.toFixed(2), S2.ey.toFixed(2), S2.z.toFixed(2)].join(), had = DOOR_CUTS.get(pg);
+  if (had && had.sig === sig) return had;
+  const s = S2.side, A = pg.attributes.position.array;
+  let roof = -9, low = 9, wide = 0;
+  for (let i = 0; i < A.length; i += 3) {
+    const x = A[i], y = A[i + 1], z = A[i + 2] - S2.z;
+    /* (a flat side only has corners at its ends, so look a bit further along for the sill) */
+    if (x * s > 0.5 && z > -1.5 && z < 1.4) low = Math.min(low, y);
+    if (z < -0.6 || z > 0.55) continue;
+    if (Math.abs(x) < 0.55) roof = Math.max(roof, y);
+    if (x * s > 0.5 && y < S2.ey - 0.15) wide = Math.max(wide, x * s);
+  }
+  if (wide < 0.4) for (let i = 0; i < A.length; i += 3) if (A[i + 2] > S2.z - 1.5 && A[i + 2] < S2.z + 1.4 && A[i + 1] < S2.ey - 0.15) wide = Math.max(wide, A[i] * s);
+  if (wide < 0.4 || low > S2.ey) wide = Math.max(wide, Math.abs(S2.x) + 0.35), low = Math.min(low, S2.ey - 0.8);
+  const B2 = { s, xin: wide * 0.5, y0: Math.max(low + 0.11, S2.ey - 1.15), y1: roof > S2.ey + 0.05 ? Math.min(S2.ey + 0.27, roof - 0.045) : S2.ey + 0.3, z0: S2.z - 0.66, z1: S2.z + 0.5 };
+  const R5 = { sig, paint: doorCarve(pg, B2, (k) => {
+    /* (a wall right across the car, like the back of a lorry's cab, stays put) */
+    const [a, b, c] = [0, 1, 2].map((e) => (pg.index ? pg.index.array[k + e] : k + e) * 3);
+    return Math.max(A[a], A[b], A[c]) - Math.min(A[a], A[b], A[c]) > 0.6 && Math.max(A[a + 2], A[b + 2], A[c + 2]) - Math.min(A[a + 2], A[b + 2], A[c + 2]) < 0.06 ? -1 : 0;
+  }), glass: F3.glass ? doorCarve(F3.glass.geometry, B2) : null, trim: null, B: B2, own: [] };
+  let area = 0;
+  if (R5.paint.in) {
+    const p = R5.paint.in.attributes.position.array, I3 = R5.paint.in.index.array;
+    for (let i = 0; i < I3.length; i += 3) {
+      const [a, b, c] = [I3[i] * 3, I3[i + 1] * 3, I3[i + 2] * 3];
+      area += Math.abs((p[b + 1] - p[a + 1]) * (p[c + 2] - p[a + 2]) - (p[c + 1] - p[a + 1]) * (p[b + 2] - p[a + 2])) / 2;
+    }
+  }
+  if (area > 0.22 && R5.paint.out) {
+    /* the bodies are closed boxes with a flat lid under the windows. The door keeps only its own width of it, and it's opened up over the seats.
+       Faces looking into the car go too: they'd lie on the door's lining */
+    const lid = (g, f) => {
+      const p = g.attributes.position.array, I3 = g.index.array;
+      return (k) => {
+        const [a, b, c] = [I3[k] * 3, I3[k + 1] * 3, I3[k + 2] * 3], u = [0, 1, 2].map((e) => p[b + e] - p[a + e]), v = [0, 1, 2].map((e) => p[c + e] - p[a + e]), nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], l = hyp3(nx, ny, nz) || 1;
+        return f(nx / l * s, ny / l, (p[a + 1] + p[b + 1] + p[c + 1]) / 3);
+      };
+    }, top = S2.ey - 0.1;
+    const I9 = R5.paint.in, rim = R5.paint.rim;
+    const slim = doorCarve(I9, { ...B2, xin: wide - 0.15, y0: B2.y0 - 1, y1: B2.y1 + 1, z0: B2.z0 - 1, z1: B2.z1 + 1 }, lid(I9, (nx, ny, y) => nx < -0.3 ? -1 : Math.abs(ny) > 0.6 && y < top ? 0 : 1)).in;
+    if (slim) R5.paint.in = slim;
+    const O9 = R5.paint.out, open9 = doorCarve(O9, { ...B2, xin: -(wide - 0.14), y1: top }, lid(O9, (nx, ny, y) => Math.abs(ny) > 0.6 && y < top && y > B2.y0 ? 0 : -1)).out;
+    if (open9) R5.paint.out = open9;
+    R5.paint.rim = rim.filter(([a, b]) => Math.max(a[0] * s, b[0] * s) > wide - 0.15 || Math.min(a[1], b[1]) > top);
+  }
+  if (F3.trim) {
+    /* small things (the handle, a mirror) go with the door whole or stay whole; long ones (a strip down the side) are cut like the paint */
+    const T3 = F3.C.parts && F3.C.parts.trim || [], own = T3.map((q) => {
+      const b = q.box, cx = (b.min.x + b.max.x) / 2 * s, cy2 = (b.min.y + b.max.y) / 2, cz = (b.min.z + b.max.z) / 2, dz = b.max.z - b.min.z;
+      if (b.max.x * s < B2.xin && b.min.x * s < B2.xin || dz < 0.7 && b.max.x - b.min.x < 0.6) return cx > B2.xin && cy2 > B2.y0 - 0.02 && cy2 < B2.y1 + 0.03 && cz > B2.z0 && cz < B2.z1 + 0.06 ? 1 : -1;
+      return b.max.x - b.min.x > 1 && dz < 0.7 ? -1 : 0;
+    });
+    let at = 0;
+    const part = (k) => {
+      while (at < T3.length - 1 && k >= T3[at].i1) at++;
+      while (at > 0 && k < T3[at].i0) at--;
+      return T3[at] && k >= T3[at].i0 && k < T3[at].i1 ? at : -1;
+    };
+    /* (a stripe painted round both sides is a bar right through the car: only its outside goes on the door) */
+    R5.trim = doorCarve(F3.trim.geometry, B2, (k) => part(k) < 0 ? 0 : own[at], (k, L) => {
+      /* the back of a badge or a stripe would show through on the inside */
+      const [a, b, c] = L;
+      if (((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) * s < -1e-7) return false;
+      return part(k) < 0 || T3[at].box.max.x - T3[at].box.min.x < 1 || L.every((v) => v[0] * s > wide - 0.13);
+    });
+  }
+  R5.ok = area > 0.22;
+  if (!R5.ok) {
+    DOOR_CUTS.set(pg, R5);
+    return R5;
+  }
+  /* the inside of the door: the same shape a hand's breadth in, turned to face you, with an armrest, a pocket and a pull; and its edges */
+  const K9 = doorKit(), E = doorKit(), th = 0.06, p = R5.paint.in.attributes.position.array, I3 = R5.paint.in.index.array, belt = S2.ey - 0.27, V3 = (i) => [p[i * 3] - s * th, p[i * 3 + 1], p[i * 3 + 2]];
+  for (let i = 0; i < I3.length; i += 3) {
+    const a = V3(I3[i]), b = V3(I3[i + 1]), c = V3(I3[i + 2]), nx = Math.abs((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])), ny = Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]));
+    if (ny < nx * 2) K9.tri(a, c, b, a[1] > belt ? "#22252a" : seat.card);
+  }
+  const wx = s * (wide - th - 0.05), mz = (B2.z0 + B2.z1) / 2;
+  K9.box(wx, belt - 0.17, mz - 0.05, 0.09, 0.06, 0.62, seat.trim);
+  K9.box(wx, B2.y0 + 0.13, mz, 0.07, 0.13, 0.72, "#1b1d21");
+  K9.box(wx + s * 0.01, belt - 0.06, mz + 0.26, 0.04, 0.03, 0.12, "#b9bec4");
+  for (const [a, b] of R5.paint.rim) {
+    const c = [b[0] - s * th, b[1], b[2]], d = [a[0] - s * th, a[1], a[2]];
+    E.quad(a, b, c, d, "#26292e");
+  }
+  /* the cabin you see through the doorway */
+  const C9 = doorKit(), x0 = s * (wide - 0.09), x1 = -s * (wide - 0.13), y0 = B2.y0 + 0.015, y1 = belt, z0 = B2.z0 - 0.32, z1 = B2.z1 + 0.16, dk = "#17191c", face5 = (a, b, c, d, col3) => (C9.quad(a, b, c, d, col3), C9.quad(d, c, b, a, col3));
+  face5([x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0], "#1d1f23");
+  face5([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], seat.card);
+  face5([x0, y0, z1], [x1, y0, z1], [x1, y1 + 0.02, z1], [x0, y1 + 0.02, z1], dk);
+  face5([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], dk);
+  C9.box(0, belt - 0.02, z1 - 0.12, wide * 2 - 0.3, 0.2, 0.26, seat.dash);
+  const sh = Math.min(0.24, Math.max(0.12, S2.ey - 0.72 - y0));
+  for (const e of [1, -1]) {
+    const sx = S2.x * e;
+    if (e < 0 && Math.abs(S2.x) < 0.2) break;
+    C9.box(sx, y0 + sh / 2, S2.z + 0.02, 0.46, sh, 0.5, seat.seat);
+    C9.box(sx, y0 + sh + 0.27, S2.z - 0.28, 0.44, 0.58, 0.12, seat.seat, 0.16);
+    C9.box(sx, y0 + sh + 0.62, S2.z - 0.35, 0.24, 0.15, 0.09, seat.seat, 0.16);
+  }
+  /* the wheel */
+  const cx = S2.x, cy2 = belt + 0.03, cz = S2.z + 0.34, rr3 = 0.17;
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832, q = (t2, r, o) => [cx + Math.cos(t2) * r, cy2 + Math.sin(t2) * r * 0.92, cz + Math.sin(t2) * r * 0.36 + o];
+    face5(q(a, rr3, 0), q(b, rr3, 0), q(b, rr3 - 0.028, -0.012), q(a, rr3 - 0.028, -0.012), "#0f1012");
+  }
+  C9.box(cx, cy2, cz, 0.3, 0.035, 0.02, "#15171a");
+  R5.card = K9.geo();
+  R5.edge = E.geo();
+  R5.cabin = C9.geo();
+  DOOR_CUTS.set(pg, R5);
+  return R5;
+}
 function removeDoor() {
   const D = carDoor;
   if (!D.pivot) return;
   if (D.pivot.parent) D.pivot.parent.remove(D.pivot);
-  D.pivot.traverse((o) => {
+  if (D.cut) {
+    /* put the body back in one piece (unless something's changed it meanwhile) */
+    for (const [o, whole, cut] of D.cut) if (o.geometry === cut) o.geometry = whole;
+    for (const o of D.extra) o.parent && o.parent.remove(o);
+    D.cut = D.extra = null;
+  } else D.pivot.traverse((o) => {
     if (o.isMesh) o.geometry.dispose();
   });
   D.pivot = null;
   D.mesh = null;
-  D.ang = D.want = 0;
+  D.ang = D.want = D.vel = 0;
 }
 function makeDoor() {
   removeDoor();
-  const m = player.mesh, S2 = seatInfo();
+  const m = player.mesh, S2 = seatInfo(), F3 = m && m.userData.fuse;
   if (S2.bike || !m) return false;
+  if (!F3 || !F3.paint || !F3.paint.parent || !F3.paint.visible || m.userData.customHolder) return makeDoorPanel(m, S2);
+  const body = F3.paint.parent;
+  m.updateMatrixWorld(true);
+  const at = body.worldToLocal(m.localToWorld(new THREE76.Vector3(S2.x, S2.ey, S2.z))), cfg = cockpitFor(String(player.model || "").split("+")[0]) || {}, c = cfg.c || {}, hex2 = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  let R5 = null;
+  try {
+    R5 = doorPlan(F3, { x: at.x, ey: at.y, z: at.z, side: S2.side }, { seat: hex2(c.seat, "#3a3f47"), dash: hex2(c.dash, "#202329"), trim: hex2(c.trim, "#6b7078"), card: hex2(c.dash, "#2a2e34") });
+  } catch (e) {
+    if (!W2.doorCutErr) console.warn("[overpass] door", W2.doorCutErr = e);
+    return makeDoorPanel(m, S2);
+  }
+  if (!R5.ok) return false;
+  if (!DOOR_MAT) DOOR_MAT = new THREE76.MeshLambertMaterial({ vertexColors: true, side: THREE76.DoubleSide });
+  const hx = S2.side * (R5.B.xin * 2 - 0.03), hz = R5.B.z1, piv = new THREE76.Group(), hang = (g, mat5, to = piv) => {
+    if (!g) return null;
+    const o = new THREE76.Mesh(g, mat5);
+    o.castShadow = true;
+    o.userData.cockpit = false;
+    if (to === piv) o.position.set(-hx, 0, -hz);
+    to.add(o);
+    return o;
+  };
+  piv.position.set(hx, 0, hz);
+  hang(R5.paint.in, F3.paint.material);
+  hang(R5.glass && R5.glass.in, F3.glass && F3.glass.material);
+  hang(R5.trim && R5.trim.in, F3.trim && F3.trim.material);
+  hang(R5.card, DOOR_MAT);
+  hang(R5.edge, DOOR_MAT);
+  const extra = [hang(R5.cabin, DOOR_MAT, body), hang(R5.edge, DOOR_MAT, body)], cut = [];
+  for (const k of ["paint", "glass", "trim"]) if (F3[k] && R5[k] && R5[k].in && R5[k].out) {
+    cut.push([F3[k], F3[k].geometry, R5[k].out]);
+    F3[k].geometry = R5[k].out;
+  }
+  body.add(piv);
+  Object.assign(carDoor, { pivot: piv, mesh: m, ang: 0, want: 0, vel: 0, side: S2.side, shutSnd: false, cut, extra, max: doorRoom(hx, hz, S2.side) });
+  return true;
+}
+/* how far it can swing before it meets a wall */
+function doorRoom(hx, hz, side) {
+  for (const a of [1.18, 0.95, 0.7, 0.45]) {
+    const [x, z] = cw(hx + side * Math.sin(a) * 1.1, hz - Math.cos(a) * 1.1);
+    try {
+      if (!world.collide(x, z, 0.12, (player.y || 0) + 0.3)) return a;
+    } catch {
+      return 1.1;
+    }
+  }
+  return 0.3;
+}
+/* somebody's own car model: there's no telling where its door is, so a plain one */
+function makeDoorPanel(m, S2) {
   m.updateMatrixWorld(true);
   const drv = m.userData.drv && m.userData.drv.g;
   const skip = (o) => {
@@ -106139,7 +106656,7 @@ function makeDoor() {
     if (o.isMesh) o.castShadow = true;
   });
   m.add(piv);
-  Object.assign(carDoor, { pivot: piv, mesh: m, ang: 0, want: 0, side: S2.side, shutSnd: false });
+  Object.assign(carDoor, { pivot: piv, mesh: m, ang: 0, want: 0, vel: 0, max: 1.1, side: S2.side, shutSnd: false });
   return true;
 }
 function doorSound(open) {
@@ -106156,8 +106673,15 @@ function doorStep(dt) {
     removeDoor();
     return;
   }
-  const sp2 = D.want > D.ang ? 4.2 : 7.5;
-  D.ang += Math.sign(D.want - D.ang) * Math.min(Math.abs(D.want - D.ang), sp2 * dt);
+  /* it swings: a push that eases onto its stop, and a proper slam coming back */
+  const want = Math.min(D.want, D.max ?? 1.1), h = Math.min(dt, 0.05);
+  if (want > 0) {
+    D.vel = (D.vel || 0) + ((want - D.ang) * 95 - (D.vel || 0) * 14.5) * h;
+    D.ang = Math.max(0, D.ang + D.vel * h);
+  } else {
+    D.vel = Math.max(-7.5, Math.min(0, D.vel || 0) - 26 * h);
+    D.ang = Math.max(0, D.ang + D.vel * h);
+  }
   D.pivot.rotation.y = -D.side * D.ang;
   if (D.want === 0 && D.ang <= 1e-3) {
     if (D.shutSnd) doorSound(false);
@@ -135406,6 +135930,11 @@ var PF = {
     this.calls = this.tris = 0;
   }
 };
+/* the ground (or the water) a raindrop lands on */
+function weatherGround(x, z, y) {
+  const g = world.groundY(x, z, y);
+  return Number.isFinite(g) ? g + (world.surfaceLift ? world.surfaceLift(x, z) : 0) : g;
+}
 function frame(now) {
   PF.begin();
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1e3));
@@ -136344,11 +136873,21 @@ function frame(now) {
         }
         PF.m("cars/people/physics");
         weather.lowQ = S.quality === "low";
+        weather.o.ground = weatherGround;
+        {
+          const L9 = weather.lamp, on9 = headlights && player.mesh && player.mesh.visible && !player.fly ? headlights.lvl || 0 : 0;
+          L9.x = player.x + Math.sin(player.yaw) * 1.6;
+          L9.y = (player.y || 0) + 0.8;
+          L9.z = player.z + Math.cos(player.yaw) * 1.6;
+          L9.yaw = player.yaw;
+          L9.k = on9;
+        }
         const wx = weather.update(dt, th, _camW, S.weather, S.weather !== "off" && !W2.spawning, cockpitView());
         /* indoors (houses, shops, malls, airports, trams, the plane, your garage): no rain or snow falling through the ceiling */
         if (W2.indoorNow) {
           weather.rain.visible = false;
           weather.snow.visible = false;
+          weather.spl.visible = false;
         }
         W2.wx = wx;
         if (wx.flash > 0) envT = 0;
