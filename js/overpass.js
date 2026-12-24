@@ -2009,7 +2009,7 @@ function damageShader(m, kind, CU = null) {
     // dents: patches where the surface normal is pushed around, so light and reflections ripple over them
     vec3 q = vDP * 2.6; float e = 0.06, n0 = dN(q), dPatch = smoothstep(1.0 - uDmg * 1.1, 1.05 - uDmg * 0.75, dN(vDP * 0.9 + 7.0));
     vec3 gr = vec3(dN(q + vec3(e, 0, 0)) - n0, dN(q + vec3(0, e, 0)) - n0, dN(q + vec3(0, 0, e)) - n0) / e;
-    normal = normalize(normal - (mat3(viewMatrix) * gr) * dPatch * 1.15 * uDmg);
+    normal = normalize(normal - (mat3(viewMatrix) * gr) * dPatch * 1.6 * uDmg);
     // scratches: thin streaks along the body, then soot and grime
     float st = abs(fract(vDP.z * 9.0 + dN(vDP * vec3(1.5, 6.0, 0.6)) * 3.0) - 0.5);
     sc = smoothstep(0.035, 0.0, st) * smoothstep(1.0 - uDmg * 0.75, 1.0, dN(vDP * 1.7 + 3.0));
@@ -2052,11 +2052,198 @@ function dNj(x, y, z) {
   const l = (a, b, t2) => a + (b - a) * t2, h = (a, b, c) => dHj(ix + a, iy + b, iz + c);
   return l(l(l(h(0, 0, 0), h(1, 0, 0), fx), l(h(0, 1, 0), h(1, 1, 0), fx), fy), l(l(h(0, 0, 1), h(1, 0, 1), fx), l(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
 }
+/* ---- where a car really ends ----
+   Its outline from above, taken off the bodywork itself (door mirrors, wings and trailers aside) and the wheels: up to sixteen corners.
+   Worked out once for each kind of car */
+var OUTL = /* @__PURE__ */ new Map(), OUT_BOX = null;
+function outlineOf(pts) {
+  const P = [];
+  for (let k = 0; k < 16; k++) {
+    const a = (k + 0.5) / 16 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+    let b = null, bd = -1e9;
+    for (const p of pts) {
+      const d = p[0] * dx + p[1] * dz;
+      if (d > bd + 1e-6) bd = d, b = p;
+    }
+    if (b && (!P.length || Math.hypot(b[0] - P[P.length - 1][0], b[1] - P[P.length - 1][1]) > 0.04)) P.push(b);
+  }
+  while (P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) <= 0.04) P.pop();
+  let hw = 0, zf = -1e9, zr = 1e9, R5 = 0;
+  for (const [x, z] of P) hw = Math.max(hw, Math.abs(x)), zf = Math.max(zf, z), zr = Math.min(zr, z), R5 = Math.max(R5, Math.hypot(x, z));
+  return { P, hw, zf, zr, R: R5 };
+}
+function boxOutline(hw, zf, zr) {
+  const c = Math.min(0.3, hw * 0.35);
+  return outlineOf([[hw, zf - c], [hw - c, zf], [c - hw, zf], [-hw, zf - c], [-hw, zr + c], [c - hw, zr], [hw - c, zr], [hw, zr + c]]);
+}
+function carOutline(mesh) {
+  const ud = mesh && mesh.userData, dflt = OUT_BOX || (OUT_BOX = boxOutline(0.93, 2.2, -2.2));
+  if (!ud) return dflt;
+  const key2 = (ud.model || "") + "|" + (ud.customKey || "") + "|" + (ud.bigLook || "") + "|" + (ud.boatLook ? ud.boatLook[0] : "");
+  if (ud.outlKey === key2 && ud.outl) return ud.outl;
+  let o = OUTL.get(key2);
+  if (!o) {
+    try {
+      const T3 = ud.boatLook && TYPES2[+ud.boatLook[0]];
+      if (T3) o = outlineOf([[T3.beam / 2, -T3.len / 2], [T3.beam / 2, T3.len * 0.1], [T3.beam * 0.3, T3.len * 0.34], [0, T3.len / 2], [-T3.beam * 0.3, T3.len * 0.34], [-T3.beam / 2, T3.len * 0.1], [-T3.beam / 2, -T3.len / 2]]);
+      else {
+        const root = ud.bigLook && mesh.getObjectByName("biglook") || ud.body || mesh, V2 = [], pts = [], v = new THREE8.Vector3(), rel = new THREE8.Matrix4();
+        mesh.updateMatrixWorld(true);
+        /* the body leans in corners: measured straight, as it stands on the road */
+        const inv = new THREE8.Matrix4().copy(root === ud.body ? root.matrixWorld : mesh.matrixWorld).invert();
+        let y0 = 1e9, y1 = -1e9;
+        const go = (q) => {
+          if (!q.visible || q.isSprite || q.isSkinnedMesh || q.isInstancedMesh || /^(ornaments|wings|floaties|cockpit|driver)$/.test(q.name) || q.userData.cockpit) return;
+          const A = q.isMesh && !(q.material && q.material.transparent) && q.geometry && q.geometry.attributes.position;
+          if (A) {
+            rel.multiplyMatrices(inv, q.matrixWorld);
+            for (let i = 0, st = Math.max(1, Math.floor(A.count / 9e3)); i < A.count; i += st) {
+              v.fromBufferAttribute(A, i).applyMatrix4(rel);
+              V2.push(v.x, v.y, v.z);
+              y0 = Math.min(y0, v.y);
+              y1 = Math.max(y1, v.y);
+            }
+          }
+          for (const c of q.children) go(c);
+        };
+        go(root);
+        const lo = y0 + (y1 - y0) * 0.04, hi = y0 + (y1 - y0) * 0.56;
+        for (let i = 0; i < V2.length; i += 3) if (V2[i + 1] >= lo && V2[i + 1] <= hi) pts.push([V2[i], V2[i + 2]]);
+        for (const w2 of ud.wheels || []) {
+          const p = w2.pivot.position, x = p.x + Math.sign(p.x) * (w2.w || 0.3) * 0.5;
+          pts.push([x, p.z + w2.r * 0.8], [x, p.z - w2.r * 0.8]);
+        }
+        if (pts.length > 5) o = outlineOf(pts);
+        if (!o || !(o.R < 9) || !(o.hw > 0.12) || !(o.zf - o.zr > 0.8)) o = null;
+      }
+    } catch (e) {
+      console.warn("[overpass] outline", e);
+    }
+    OUTL.set(key2, o = o || dflt);
+  }
+  ud.outlKey = key2;
+  return ud.outl = o;
+}
+/* do two cars touch? a and b: { mesh, x, z, yaw }; vx, vz: how fast a is going, seen from b. Gives [nx, nz, depth, cx, cz], the way out for
+   a and the spot where they met, or null. Of all the ways out it takes the side that was reached last, so a head-on hit at speed is a
+   head-on hit even when a slow phone only looked after they'd overlapped */
+function carTouch(a, b, vx = 0, vz = 0, pad3 = 0) {
+  const A = carOutline(a.mesh), B2 = carOutline(b.mesh), dx = a.x - b.x, dz = a.z - b.z;
+  if (dx * dx + dz * dz >= (A.R + B2.R + pad3) ** 2) return null;
+  const ca = Math.cos(a.yaw), sa = Math.sin(a.yaw), cb = Math.cos(b.yaw), sb = Math.sin(b.yaw);
+  const PA = A.P.map(([x, z]) => [dx + x * ca + z * sa, dz - x * sa + z * ca]), PB = B2.P.map(([x, z]) => [x * cb + z * sb, -x * sb + z * cb]);
+  let best = null, bs = 1e9, slow = Math.hypot(vx, vz) < 1.5;
+  for (const [P, sg] of [[PA, -1], [PB, 1]]) for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], ex = q[0] - p[0], ez = q[1] - p[1], l = Math.hypot(ex, ez);
+    if (l < 0.02) continue;
+    /* outward from its own car, then turned to point from b to a */
+    const nx = -ez / l * sg, nz = ex / l * sg;
+    let mn = 1e9, mx = -1e9;
+    for (const v of PA) mn = Math.min(mn, v[0] * nx + v[1] * nz);
+    for (const v of PB) mx = Math.max(mx, v[0] * nx + v[1] * nz);
+    const d = mx - mn + pad3;
+    if (d <= 0) return null;
+    const cl2 = -(vx * nx + vz * nz), s = slow ? d : cl2 > 0.2 ? d / cl2 : 1e3 + d;
+    if (s < bs) bs = s, best = [nx, nz, d];
+  }
+  if (!best) return null;
+  /* where: the middle of whatever's furthest in, from both sides */
+  const [nx, nz, d] = best, tx2 = -nz, tz = nx, span = (P, s) => {
+    let m = 1e9, lo = 1e9, hi = -1e9;
+    for (const v of P) m = Math.min(m, (v[0] * nx + v[1] * nz) * s);
+    for (const v of P) if ((v[0] * nx + v[1] * nz) * s < m + 0.12) {
+      const t2 = v[0] * tx2 + v[1] * tz;
+      lo = Math.min(lo, t2);
+      hi = Math.max(hi, t2);
+    }
+    return [lo, hi, m * s];
+  }, s1 = span(PA, 1), s2 = span(PB, -1), lo = Math.max(s1[0], s2[0]), hi = Math.min(s1[1], s2[1]), t2 = (lo + hi) / 2, n = s2[2];
+  return [nx, nz, d, b.x + nx * n + tx2 * t2, b.z + nz * n + tz * t2];
+}
+/* a dent: where on the car (its own space), which way it was pushed, how deep. The newest dozen are kept */
+function dentAdd(mesh, x, y, z, dx, dz, k) {
+  const ud = mesh.userData, L = ud.dents || (ud.dents = []);
+  k = Math.max(0.08, Math.min(0.5, k));
+  for (const q of L) if (Math.hypot(q.x - x, q.z - z) < 0.45 && Math.abs(q.y - y) < 0.4) {
+    /* hit in the same place again: deeper and wider */
+    q.k = Math.min(0.6, q.k + k * 0.55);
+    q.r = Math.min(1.05, q.r + 0.07);
+    ud.dentN = (ud.dentN || 0) + 1;
+    return;
+  }
+  L.push({ x, y, z, dx, dz, k, r: 0.44 + k * 0.85 });
+  if (L.length > 12) L.shift();
+  ud.dentN = (ud.dentN || 0) + 1;
+}
+/* the same from a hit in the world: car { mesh, x, z, yaw }, (px, pz) where or null, (nx, nz) the way it was thrown */
+function dentHit(car, px, pz, nx, nz, k) {
+  const O = carOutline(car.mesh), c = Math.cos(car.yaw), s = Math.sin(car.yaw), dx = nx * c - nz * s, dz = nx * s + nz * c;
+  let x, z;
+  if (px != null) {
+    const rx = px - car.x, rz = pz - car.z;
+    x = rx * c - rz * s;
+    z = rx * s + rz * c;
+    x = Math.max(-O.hw, Math.min(O.hw, x));
+    z = Math.max(O.zr, Math.min(O.zf, z));
+  } else {
+    let bd = -1e9;
+    for (const p of O.P) {
+      const d = -(p[0] * dx + p[1] * dz);
+      if (d > bd) bd = d, x = p[0], z = p[1];
+    }
+    if (Math.abs(dx) > 0.8) z *= 0.4;
+    if (Math.abs(dz) > 0.8) x *= 0.3;
+  }
+  dentAdd(car.mesh, x, 0.5 + Math.random() * 0.22, z, dx, dz, k);
+}
+/* a big flat door is only a few triangles: before its first dent, any longer than a hand and a half get halved, twice over */
+function dentSplit(g) {
+  if (!g.index || g.groups && g.groups.length || g.morphAttributes && Object.keys(g.morphAttributes).length) return g;
+  for (let pass = 0; pass < 2; pass++) {
+    const ix = g.index.array, names = Object.keys(g.attributes), P = g.attributes.position, n0 = P.count, mid = /* @__PURE__ */ new Map(), I = [];
+    if (names.some((k) => g.attributes[k].isInterleavedBufferAttribute) || ix.length > 36e3) return g;
+    const A = P.array;
+    const pairs = [], md = (a, b) => {
+      const dx = A[a * 3] - A[b * 3], dy = A[a * 3 + 1] - A[b * 3 + 1], dz = A[a * 3 + 2] - A[b * 3 + 2];
+      if (dx * dx + dy * dy + dz * dz < 0.055) return -1;
+      const k = a < b ? a * n0 + b : b * n0 + a;
+      let v = mid.get(k);
+      if (v === void 0) mid.set(k, v = n0 + pairs.length), pairs.push([a, b]);
+      return v;
+    };
+    for (let i = 0; i < ix.length; i += 3) {
+      let a = ix[i], b = ix[i + 1], c = ix[i + 2], x = md(a, b), y = md(b, c), z = md(c, a);
+      const n = (x >= 0) + (y >= 0) + (z >= 0);
+      if (!n) I.push(a, b, c);
+      else if (n === 3) I.push(a, x, z, x, b, y, z, y, c, x, y, z);
+      else {
+        /* turn it round until the first side's the one that matters */
+        for (let t2 = 0; t2 < 3 && !(n === 1 ? x >= 0 : z < 0); t2++) [a, b, c, x, y, z] = [b, c, a, y, z, x];
+        if (n === 1) I.push(a, x, c, x, b, c);
+        else I.push(a, x, c, x, y, c, x, b, y);
+      }
+    }
+    if (!pairs.length) break;
+    for (const k of names) {
+      const at = g.attributes[k], s = at.itemSize, B2 = new at.array.constructor((n0 + pairs.length) * s);
+      B2.set(at.array.subarray(0, n0 * s));
+      pairs.forEach(([a, b], i) => {
+        for (let q = 0; q < s; q++) B2[(n0 + i) * s + q] = (at.array[a * s + q] + at.array[b * s + q]) / 2;
+      });
+      g.setAttribute(k, new THREE8.BufferAttribute(B2, s, at.normalized));
+    }
+    g.setIndex(new THREE8.BufferAttribute(n0 + pairs.length > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
+  }
+  return g;
+}
 function crumple(carMesh, d, F3, R5) {
   const ud = carMesh.userData, body = ud.body;
   if (!body) return;
-  const C2 = ud.crumple || (ud.crumple = { list: [], key: "", ck: null });
-  const key2 = d < 0.02 ? "0" : [Math.round(d * 20), Math.round(F3 * 20), Math.round(R5 * 20)].join(","), ck = (ud.customKey || "") + "|" + (ud.model || "");
+  if (d < 0.02 && ud.dents && ud.dents.length) ud.dents.length = 0, ud.dentN = 0, ud.dMax = 0;
+  /* patched up part of the way: the dents come out by as much */
+  ud.dMax = d < 0.02 ? 0 : Math.max(ud.dMax || 0, d);
+  const C2 = ud.crumple || (ud.crumple = { list: [], key: "", ck: null }), DL = ud.dents || [], heal = ud.dMax > 0 ? Math.min(1, d / ud.dMax) : 1;
+  const key2 = d < 0.02 ? "0" : [Math.round(d * 20), Math.round(F3 * 20), Math.round(R5 * 20), ud.dentN || 0].join(","), ck = (ud.customKey || "") + "|" + (ud.model || "");
   if (key2 === C2.key && ck === C2.ck) return;
   if (ck !== C2.ck || key2 === "0") {
     for (const e of C2.list) {
@@ -2071,6 +2258,10 @@ function crumple(carMesh, d, F3, R5) {
   C2.ck = ck;
   if (key2 === "0") return;
   if (ud.fuse && ud.fuse.farOn && !C2.list.length) carDetail({ mesh: carMesh }, 0);
+  const sm = (a, b, t2) => {
+    const k = Math.max(0, Math.min(1, (t2 - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
   if (!C2.list.length) {
     body.updateMatrixWorld(true);
     const inv = new THREE8.Matrix4().copy(body.matrixWorld).invert();
@@ -2082,32 +2273,123 @@ function crumple(carMesh, d, F3, R5) {
         break;
       }
       if (!vis) return;
-      const M2 = new THREE8.Matrix4().multiplyMatrices(inv, o.matrixWorld), g0 = o.geometry, g = g0.clone();
+      const M2 = new THREE8.Matrix4().multiplyMatrices(inv, o.matrixWorld), g0 = o.geometry, g = o.material === ud.paint || ud.fuse && o === ud.fuse.paint ? dentSplit(g0.clone()) : g0.clone(), B2 = g.attributes.position, n = B2.count, W6 = new Float32Array(n * 7), wh = ud.wheels || [];
       o.geometry = g;
-      C2.list.push({ o, g0, g, M: M2, Mi: new THREE8.Matrix3().setFromMatrix4(M2).invert(), base: g0.attributes.position.array.slice() });
+      /* what never changes, once: where each corner is on the car, how it creases, how near a wheel it is */
+      for (let i = 0, k = 0; i < n; i++, k += 7) {
+        const v = _cv.fromBufferAttribute(B2, i).applyMatrix4(M2), x = v.x, y = v.y, z = v.z;
+        let wn = 0;
+        for (const w2 of wh) if (x * w2.pivot.position.x > 0 && Math.abs(x) > 0.42) wn = Math.max(wn, 1 - sm(w2.r + 0.1, w2.r + 0.34, Math.hypot(y - w2.r, z - w2.pivot.position.z)));
+        W6[k] = x;
+        W6[k + 1] = y;
+        W6[k + 2] = z;
+        W6[k + 3] = sm(0.2, 0.75, dNj(x * 1.5 + 3, y * 1.5 + 3, z * 1.5 + 3));
+        W6[k + 4] = dNj(x * 4.2 + 9, y * 4.2 + 9, z * 4.2 + 9);
+        W6[k + 5] = dNj(x * 9 + 1, y * 9 + 5, z * 9 + 2);
+        W6[k + 6] = wn;
+      }
+      C2.list.push({ o, g0, g, W6, Mi: new THREE8.Matrix3().setFromMatrix4(M2).invert(), base: Float32Array.from(B2.array), nor: g.attributes.normal && !g.attributes.normal.isInterleavedBufferAttribute && !B2.isInterleavedBufferAttribute ? Float32Array.from(g.attributes.normal.array) : null, nk: g.attributes.normal && g.attributes.normal.normalized });
     });
   }
+  /* up to half its health the wheels are left alone: the bodywork round them hardly gives. After that it can fold right down on them */
+  const arch = 0.93 - 0.55 * sm(0.5, 0.95, d), Ff = Math.max(F3, d * 0.3), Rr = Math.max(R5, d * 0.3), sagK = Math.max(0, (d - 0.55) / 0.45);
   for (const e of C2.list) {
-    const P = e.g.attributes.position, A = P.array, B2 = e.base;
-    for (let i = 0; i < A.length; i += 3) {
-      const v = _cv.set(B2[i], B2[i + 1], B2[i + 2]).applyMatrix4(e.M), x = v.x, y = v.y, z = v.z;
-      const sm = (a, b, t2) => {
-        const k = Math.max(0, Math.min(1, (t2 - a) / (b - a)));
-        return k * k * (3 - 2 * k);
-      };
-      const fz = sm(0.3, 2.3, z), rz = sm(0.3, 2.3, -z), sides = sm(0.45, 0.95, Math.abs(x)), Ff = Math.max(F3, d * 0.35), Rr = Math.max(R5, d * 0.35), ends = fz * Ff + rz * Rr;
-      const n1 = dNj(x * 1.5 + 3, y * 1.5 + 3, z * 1.5 + 3), n2 = dNj(x * 4.2 + 9, y * 4.2 + 9, z * 4.2 + 9), mask = sm(0.2, 0.75, n1) * 0.75 + n2 * 0.35;
-      const dent = (0.05 * d + 0.38 * ends + 0.14 * sides * d) * mask, w2 = Math.min(1, fz + rz);
-      _cd.set(-x * 0.9 * (1 - w2) + -x * 0.3 * w2, -0.35 * (1 - w2) + (-0.25 - n2 * 0.4) * w2, -z * 0.15 * (1 - w2) - Math.sign(z) * w2).normalize().multiplyScalar(dent).applyMatrix3(e.Mi);
+    const P = e.g.attributes.position, A = P.array, B2 = e.base, W6 = e.W6;
+    if (P.isInterleavedBufferAttribute) continue;
+    for (let i = 0, k = 0; i < A.length; i += 3, k += 7) {
+      const x = W6[k], y = W6[k + 1], z = W6[k + 2], n1 = W6[k + 3], n2 = W6[k + 4], n3 = W6[k + 5];
+      const fz = sm(0.3, 2.3, z), rz = sm(0.3, 2.3, -z), sides = sm(0.45, 0.95, Math.abs(x)), ends = fz * Ff + rz * Rr, w2 = Math.min(1, fz + rz);
+      const dent = (0.06 * d + 0.42 * ends + 0.17 * sides * d) * (n1 * 0.75 + n2 * 0.35);
+      _cd.set(-x * 0.9 * (1 - w2) - x * 0.3 * w2, -0.35 * (1 - w2) + (-0.25 - n2 * 0.4) * w2, -z * 0.15 * (1 - w2) - Math.sign(z) * w2).normalize().multiplyScalar(dent);
+      let hx = 0, hy = 0, hz = 0;
+      for (const q of DL) {
+        const ax = x - q.x, ay = y - q.y, az = z - q.z, r2 = (ax * ax + ay * ay * 0.8 + az * az) / (q.r * q.r);
+        if (r2 < 5) {
+          /* deepest where it was hit, with creases running through it */
+          const f = Math.exp(-r2 * 1.15) * q.k * (0.72 + 0.62 * n2 * n3 * 1.6);
+          hx += q.dx * f;
+          hz += q.dz * f;
+          hy -= f * (y > q.y ? 0.12 : -0.04);
+        }
+        /* hit square on the nose or the tail: the bonnet or the boot lid buckles up behind it */
+        if (Math.abs(q.dz) > 0.6 && y > 0.62 && q.k > 0.1) {
+          const bz = (z - (q.z + Math.sign(q.dz) * (0.5 + q.r * 0.6))) / 0.34, bx2 = ax / (q.r * 1.3);
+          hy += Math.exp(-bz * bz - bx2 * bx2) * q.k * 0.72;
+        }
+      }
+      const hl = Math.hypot(hx, hy, hz), hc = hl > 0.68 ? 0.68 / hl : 1, keep9 = 1 - W6[k + 6] * arch;
+      _cd.x = (_cd.x + hx * hc * heal) * keep9;
+      _cd.y = (_cd.y + hy * hc * heal) * keep9;
+      _cd.z = (_cd.z + hz * hc * heal) * keep9;
+      _cd.applyMatrix3(e.Mi);
       A[i] = B2[i] + _cd.x;
       A[i + 1] = B2[i + 1] + _cd.y;
       A[i + 2] = B2[i + 2] + _cd.z;
     }
-    const sagK = Math.max(0, (d - 0.55) / 0.45);
     if (sagK > 0 && ud.fuse && e.o.userData.fuse) for (const [k, v0, v1, cx] of ud.fuse.C.bump) if (k === e.o.userData.fuse) for (let i = v0; i < v1; i++) A[i * 3 + 1] += (B2[i * 3] - cx) * 0.22 * sagK - 0.12 * sagK;
     P.needsUpdate = true;
+    try {
+      dentLight(e);
+    } catch {
+    }
     e.g.computeBoundingSphere();
   }
+}
+/* bent metal catches the light differently: each corner's facing is turned by as much as the panels round it were */
+function dentLight(e) {
+  if (!e.nor) return;
+  const N4 = e.g.attributes.normal, O = N4.array, A = e.g.attributes.position.array, B2 = e.base, ix = e.g.index && e.g.index.array, n = ix ? ix.length : A.length / 3, D = e.dn || (e.dn = new Float32Array(A.length)), un = e.nk ? O instanceof Int8Array ? 127 : O instanceof Int16Array ? 32767 : 1 : 1;
+  D.fill(0);
+  const fn3 = (P, a, b, c, o) => {
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z);
+    if (l < 1e-9) return false;
+    o[0] = x / l;
+    o[1] = y / l;
+    o[2] = z / l;
+    return true;
+  }, q0 = [0, 0, 0], q1 = [0, 0, 0], cnt = e.cn || (e.cn = new Uint8Array(A.length / 3));
+  cnt.fill(0);
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = (ix ? ix[i] : i) * 3, b = (ix ? ix[i + 1] : i + 1) * 3, c = (ix ? ix[i + 2] : i + 2) * 3;
+    if (A[a] === B2[a] && A[a + 2] === B2[a + 2] && A[b] === B2[b] && A[b + 2] === B2[b + 2] && A[c] === B2[c]) continue;
+    if (!fn3(B2, a, b, c, q0) || !fn3(A, a, b, c, q1)) continue;
+    for (const k of [a, b, c]) {
+      D[k] += q1[0] - q0[0];
+      D[k + 1] += q1[1] - q0[1];
+      D[k + 2] += q1[2] - q0[2];
+      cnt[k / 3]++;
+    }
+  }
+  for (let i = 0; i < O.length; i += 3) {
+    const c = cnt[i / 3];
+    if (!c) {
+      O[i] = e.nor[i];
+      O[i + 1] = e.nor[i + 1];
+      O[i + 2] = e.nor[i + 2];
+      continue;
+    }
+    const x = e.nor[i] / un + D[i] / c, y = e.nor[i + 1] / un + D[i + 1] / c, z = e.nor[i + 2] / un + D[i + 2] / c, l = Math.hypot(x, y, z) || 1;
+    O[i] = x / l * un;
+    O[i + 1] = y / l * un;
+    O[i + 2] = z / l * un;
+  }
+  N4.needsUpdate = true;
+}
+/* wheels stay true until the car's lost half its health. From there they lean, splay and lose air, worst at the end that's been hit most */
+function bendWheels(carMesh, d, F3, R5) {
+  const ud = carMesh.userData, ws = ud.wheels;
+  if (!ws || ws.length < 4 || ud.hover) return;
+  const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5)), key2 = Math.round(k * 24) + "," + Math.round(F3 * 6) + "," + Math.round(R5 * 6);
+  if (ud.bendKey === key2 || !ud.bendKey && !k) return;
+  ud.bendKey = key2;
+  ws.forEach((w2, i) => {
+    const p = w2.pivot, y0 = w2.y0 ?? (w2.y0 = p.position.y), own = [1, 0.55, 0.8, 0.35, 0.6, 0.5][(i + (ud.bendS ?? (ud.bendS = Math.floor(Math.random() * 4)))) % 6], a = k * own * (0.45 + 0.55 * (w2.front ? F3 : R5)), s = Math.sign(p.position.x) || 1, flat3 = a > 0.42 ? 0.13 : a * 0.1;
+    p.rotation.z = s * 0.34 * a;
+    w2.toe = s * 0.2 * a * (i & 1 ? 1 : -1);
+    p.scale.y = 1 - flat3;
+    p.position.y = y0 - (w2.r || 0.4) * flat3;
+    if (!w2.front) p.rotation.y = w2.toe;
+  });
 }
 function glbDamage(carMesh, holder) {
   const ud = carMesh.userData, body = ud.body || carMesh, out = [];
@@ -2149,6 +2431,7 @@ function setDamage(car, d, front = 0, rear = 0) {
   }
   try {
     crumple(car.mesh, d, front, rear);
+    bendWheels(car.mesh, d, front, rear);
   } catch (e) {
     if (!ud.crErr) {
       ud.crErr = 1;
@@ -5052,7 +5335,7 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         wheels.forEach((w2) => {
           const driven = burn && (D === "awd" || D === "fwd" === !!w2.front);
           w2.spin.rotation.x = (this.wheelSpin + (driven ? this.burnSpin || 0 : 0)) * 0.42 / (w2.r || 0.42);
-          if (w2.front) w2.pivot.rotation.y = this.steer * 0.45;
+          if (w2.front) w2.pivot.rotation.y = this.steer * 0.45 + (w2.toe || 0);
         });
       }
       // guard rail: slide along it with a little bounce, keep most speed, swing the nose along the rail. Returns impact speed.
@@ -18303,307 +18586,710 @@ function hullTris(L, B2, H3) {
   }
   return tris;
 }
-function hullGeo(L, B2, H3, top, bottom, stripe) {
-  const g = new THREE65.BufferGeometry(), P = hullTris(L, B2, H3);
-  g.setAttribute("position", new THREE65.Float32BufferAttribute(P, 3));
-  g.computeVertexNormals();
-  const ct = new THREE65.Color(top), cb = new THREE65.Color(bottom), cs = new THREE65.Color(stripe), C2 = new Float32Array(P.length), wl = 0.42;
-  for (let i = 0; i < P.length; i += 9) {
-    const y = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, c = y < wl ? cb : y < wl + 0.12 ? cs : ct;
-    for (let k = 0; k < 9; k += 3) {
-      C2[i + k] = c.r;
-      C2[i + k + 1] = c.g;
-      C2[i + k + 2] = c.b;
+/* ---- boats ----
+   Each is one piece: a lofted hull with a flared, raked bow, crisp boot stripe and a cockpit you sit down into, and everything on deck
+   joined to it. The people aboard are one more, and the lamps and lit windows a third that's only there at night */
+var bCol = (c) => c.isColor ? c : new THREE65.Color(c), bMix = (a, b, k) => bCol(a).clone().lerp(bCol(b), k);
+var BoatGeo = class {
+  constructor() {
+    this.P = [];
+    this.N = [];
+    this.C = [];
+    this.S = [];
+    this.I = [];
+    this.G = [[], [], []];
+  }
+  v(p, n, c, m) {
+    this.P.push(p[0], p[1], p[2]);
+    this.N.push(n[0], n[1], n[2]);
+    this.C.push(c.r, c.g, c.b);
+    this.S.push(m[0], m[1], m[2]);
+    return this.P.length / 3 - 1;
+  }
+  /* a strip between two lines running along the boat, smooth along its length. out: roughly which way it faces */
+  ribbon(a, b, out, col3, m = BM.gel) {
+    const c = bCol(col3), n = a.length, N4 = [];
+    let sg = 0;
+    for (let i = 0; i < n; i++) {
+      const p = a[Math.max(0, i - 1)], q = a[Math.min(n - 1, i + 1)], p2 = b[Math.max(0, i - 1)], q2 = b[Math.min(n - 1, i + 1)], u = [q[0] - p[0] + q2[0] - p2[0], q[1] - p[1] + q2[1] - p2[1], q[2] - p[2] + q2[2] - p2[2]], v = [b[i][0] - a[i][0], b[i][1] - a[i][1], b[i][2] - a[i][2]];
+      let x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
+      const l = Math.hypot(x, y, z);
+      if (l < 1e-7) N4.push(null);
+      else {
+        N4.push([x / l, y / l, z / l]);
+        sg += (x * out[0] + y * out[1] + z * out[2]) / l;
+      }
+    }
+    const s = sg < 0 ? -1 : 1, o = this.P.length / 3;
+    for (let i = 0; i < n; i++) {
+      const w2 = N4[i] || N4[i - 1] || N4[i + 1] || out, nn = [w2[0] * s, w2[1] * s, w2[2] * s];
+      this.v(a[i], nn, c, m);
+      this.v(b[i], nn, c, m);
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      const k = o + i * 2;
+      s > 0 ? this.I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3) : this.I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
     }
   }
-  g.setAttribute("color", new THREE65.BufferAttribute(C2, 3));
-  return g;
+  /* a flat shape */
+  face(pts, out, col3, m = BM.gel) {
+    const c = bCol(col3), n = [0, 0, 0];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+      n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+      n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+    }
+    const l = Math.hypot(...n) || 1, s = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 ? -1 : 1, nn = n.map((x) => x / l * s), o = this.P.length / 3;
+    for (const p of pts) this.v(p, nn, c, m);
+    for (let i = 1; i + 1 < pts.length; i++) s > 0 ? this.I.push(o, o + i, o + i + 1) : this.I.push(o, o + i + 1, o + i);
+  }
+  /* something with a floor plan: poly at the bottom, poly at the top. Corners tighter than 45 degrees are left smooth */
+  walls(lo, hi, y0, y1, col3, m = BM.gel) {
+    const c = bCol(col3), n = lo.length, F3 = [];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, a = lo[i], b = lo[j], d = hi[i], dx = b[0] - a[0], dz = b[1] - a[1], ux = d[0] - a[0], uy = y1 - y0, uz = d[1] - a[1];
+      const x = -dz * uy, y = dz * ux - dx * uz, z = dx * uy, l = Math.hypot(x, y, z) || 1;
+      F3.push([x / l, y / l, z / l]);
+    }
+    let ar = 0;
+    for (let i = 0; i < n; i++) {
+      const a = lo[i], b = lo[(i + 1) % n];
+      ar += a[0] * b[1] - b[0] * a[1];
+    }
+    const s = ar > 0 ? -1 : 1;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, f = F3[i], sm = (g) => f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.7 ? [(f[0] + g[0]) / 2 * s, (f[1] + g[1]) / 2 * s, (f[2] + g[2]) / 2 * s] : [f[0] * s, f[1] * s, f[2] * s], na = sm(F3[(i + n - 1) % n]), nb = sm(F3[j]), o = this.P.length / 3;
+      if (Math.hypot(lo[i][0] - lo[j][0], lo[i][1] - lo[j][1]) < 1e-5 && Math.hypot(hi[i][0] - hi[j][0], hi[i][1] - hi[j][1]) < 1e-5) continue;
+      this.v([lo[i][0], y0, lo[i][1]], na, c, m);
+      this.v([lo[j][0], y0, lo[j][1]], nb, c, m);
+      this.v([hi[j][0], y1, hi[j][1]], nb, c, m);
+      this.v([hi[i][0], y1, hi[i][1]], na, c, m);
+      s > 0 ? this.I.push(o, o + 2, o + 1, o, o + 3, o + 2) : this.I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+  }
+  cap(poly, y, col3, m = BM.gel, up2 = 1) {
+    this.face(poly.map(([x, z]) => [x, y, z]), [0, up2, 0], col3, m);
+  }
+  block(lo, hi, y0, y1, col3, m = BM.gel, top = col3, mt = m) {
+    this.walls(lo, hi, y0, y1, col3, m);
+    this.cap(hi, y1, top, mt);
+  }
+  box(w2, h, d, col3, x, y, z, m = BM.gel, tilt = 0) {
+    const a = bRect(w2 / 2, z - d / 2, z + d / 2).map((p) => [p[0] + x, p[1]]), s = Math.sin(tilt) * h;
+    this.block(a, a.map((p) => [p[0], p[1] + s]), y - h / 2, y + h / 2, col3, m);
+  }
+  /* round bar along a line of points */
+  bar(pts, r, col3, m = BM.steel, n = 5) {
+    const c = bCol(col3), o = this.P.length / 3;
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, up2 = Math.abs(d[1] / l) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      let u = [d[1] * up2[2] - d[2] * up2[1], d[2] * up2[0] - d[0] * up2[2], d[0] * up2[1] - d[1] * up2[0]];
+      const ul = Math.hypot(...u) || 1;
+      u = u.map((x) => x / ul);
+      const v = [(d[1] * u[2] - d[2] * u[1]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (d[0] * u[1] - d[1] * u[0]) / l], rr3 = Array.isArray(r) ? r[i] : r;
+      for (let k = 0; k < n; k++) {
+        const t2 = k / n * Math.PI * 2, e = [0, 1, 2].map((q) => u[q] * Math.cos(t2) + v[q] * Math.sin(t2));
+        this.v([p[0] + e[0] * rr3, p[1] + e[1] * rr3, p[2] + e[2] * rr3], e, c, m);
+      }
+    });
+    for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < n; k++) {
+      const a = o + i * n + k, b = o + i * n + (k + 1) % n;
+      this.I.push(a, b, a + n, b, b + n, a + n);
+    }
+  }
+  /* a little patch stuck flat on a side: windows, portholes, stripes */
+  side(sd, x, y, z, w2, h, col3, m = BM.glass) {
+    this.face([[sd * x, y - h / 2, z - w2 / 2], [sd * x, y - h / 2, z + w2 / 2], [sd * x, y + h / 2, z + w2 / 2], [sd * x, y + h / 2, z - w2 / 2]], [sd, 0, 0], col3, m);
+  }
+  /* lit at night */
+  glow(pts, col3, k = 1) {
+    const c = bCol(col3), [P, C2, I] = this.G, o = P.length / 3;
+    for (const p of pts) P.push(...p), C2.push(c.r * k, c.g * k, c.b * k);
+    for (let i = 1; i + 1 < pts.length; i++) I.push(o, o + i, o + i + 1);
+  }
+  lamp(x, y, z, r, col3) {
+    for (const [a, b] of [[1, 0], [0, 1], [0.7, 0.7], [0.7, -0.7]]) this.glow([[x - a * r, y, z - b * r], [x, y - r, z], [x + a * r, y, z + b * r], [x, y + r, z]], col3);
+  }
+  glowSide(sd, x, y, z, w2, h, col3) {
+    this.glow([[sd * x, y - h / 2, z - w2 / 2], [sd * x, y - h / 2, z + w2 / 2], [sd * x, y + h / 2, z + w2 / 2], [sd * x, y + h / 2, z - w2 / 2]], col3);
+  }
+  build() {
+    const g = new THREE65.BufferGeometry(), n = this.P.length / 3, q16 = (x) => Math.max(0, Math.min(65535, Math.round(x * 65535))), q8 = (x) => Math.max(0, Math.min(255, Math.round(x * 255)));
+    const C2 = new Uint16Array(n * 4), S2 = new Uint8Array(n * 4), E = new Uint16Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) C2[i * 4 + k] = q16(this.C[i * 3 + k]), S2[i * 4 + k] = q8(k === 2 ? this.S[i * 3 + 2] / 2 : this.S[i * 3 + k]);
+      C2[i * 4 + 3] = 65535;
+    }
+    g.setAttribute("position", new THREE65.Float32BufferAttribute(this.P, 3));
+    g.setAttribute("normal", new THREE65.Float32BufferAttribute(this.N, 3));
+    g.setAttribute("color", new THREE65.BufferAttribute(C2, 4, true));
+    g.setAttribute("aS", new THREE65.BufferAttribute(S2, 4, true));
+    g.setAttribute("aEm", new THREE65.BufferAttribute(E, 4, true));
+    g.setIndex(new THREE65.BufferAttribute(n > 65535 ? new Uint32Array(this.I) : new Uint16Array(this.I), 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+  night() {
+    const [P, C2, I] = this.G, g = new THREE65.BufferGeometry();
+    g.setAttribute("position", new THREE65.Float32BufferAttribute(P, 3));
+    g.setAttribute("color", new THREE65.Float32BufferAttribute(C2, 3));
+    g.setIndex(I);
+    g.computeBoundingSphere();
+    return g;
+  }
+};
+/* what things are made of: [roughness, metalness, how much sky they mirror] */
+var BM = { gel: [0.22, 0.05, 1.1], flat: [0.85, 0, 0.3], teak: [0.7, 0, 0.45], steel: [0.18, 0.95, 1.3], glass: [0.06, 0.35, 1.7], cloth: [0.95, 0, 0.2], rubber: [0.92, 0, 0.2] };
+/* floor plans, going round: a rectangle, one with rounded ends, and one that comes to a rounded point at the front */
+var bRect = (hw, z0, z1) => [[-hw, z0], [hw, z0], [hw, z1], [-hw, z1]];
+function bRound(hw, z0, z1, rb, rf, n = 3) {
+  const P = [], arc2 = (cx, cz, r, a0) => {
+    for (let k = 0; k <= n; k++) {
+      const a = a0 + k / n * Math.PI / 2;
+      P.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+  };
+  rb = Math.min(rb, hw * 0.98);
+  rf = Math.min(rf, hw * 0.98);
+  arc2(-hw + rb, z0 + rb, rb, Math.PI);
+  arc2(hw - rb, z0 + rb, rb, Math.PI * 1.5);
+  arc2(hw - rf, z1 - rf, rf, 0);
+  arc2(-hw + rf, z1 - rf, rf, Math.PI / 2);
+  return P;
+}
+var bIn = (poly, k, dz = 0, dzB = dz) => {
+  let z0 = 1e9, z1 = -1e9;
+  for (const p of poly) z0 = Math.min(z0, p[1]), z1 = Math.max(z1, p[1]);
+  return poly.map(([x, z]) => [x * k, z + dzB + (dz - dzB) * (z - z0) / (z1 - z0)]);
+};
+var bLerp = (a, b, k) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]);
+/* the hull. o: L length, B beam, y0 keel, y1 sheer amidships, wl waterline, rise (bow higher by), rake, flare, sole (deck height you stand
+   on), well [z from, z to] left open, wall (side deck's width), fine (where it starts to narrow), n */
+function boatHull(G, o) {
+  const { L, B: B2, y0, y1, wl } = o, n = o.n || 18, T3 = [], fine = o.fine ?? 0.42, S2 = [];
+  for (let i = 0; i <= n; i++) T3.push(1 - (1 - i / n) ** 1.25);
+  const rowAt = (t2) => {
+    const s = Math.max(0, (t2 - fine) / (1 - fine)), b = Math.max(0.012, B2 / 2 * (t2 < fine ? 1 - (o.tuck ?? 0.08) * ((fine - t2) / fine) ** 2 : Math.max(0, 1 - s ** (o.full || 2.1)) ** 0.8)), bw = Math.max(8e-3, b * (0.93 - (o.flare ?? 0.42) * s ** 1.4)), ys = y1 + (o.rise ?? 0.3) * Math.max(0, (t2 - 0.3) / 0.7) ** 2, ky = y0 + (wl - 0.05 - y0) * Math.max(0, (t2 - 0.55) / 0.45) ** 2.4;
+    const ch = ky + (wl - ky) * (0.5 + 0.3 * s), z = -L / 2 + t2 * L, zz = (y) => z - (o.rake ?? 0.1) * L * s ** 2.2 * (1 - Math.max(0, (y - y0) / (ys - y0)));
+    const lv = [[0, ky], [bw * 0.88, ch], [bw, wl], [bw + (b - bw) * 0.12, wl + (o.stripe ?? 0.1)], [bw + (b - bw) * 0.5, wl + (ys - wl) * 0.62], [b, ys]];
+    return { t: t2, b, ys, z, p: lv.map(([x, y]) => [x, y, zz(y)]) };
+  };
+  for (const t2 of T3) S2.push(rowAt(t2));
+  const col3 = [o.under, o.under, o.line, o.paint, o.paint2 || o.paint], m = [BM.flat, BM.flat, BM.gel, BM.gel, BM.gel], X = (p, sd) => [p[0] * sd, p[1], p[2]];
+  for (const sd of [-1, 1]) {
+    for (let k = 0; k < 5; k++) G.ribbon(S2.map((r) => X(r.p[k], sd)), S2.map((r) => X(r.p[k + 1], sd)), k ? [sd, 0, 0] : [sd * 0.4, -1, 0], col3[k], m[k]);
+    /* rubbing strake along the edge */
+    const e = o.edge ?? 0.05, E = (dx, dy) => S2.map((r) => [sd * (r.b + dx), r.ys + dy, r.z + (r.t > 0.98 ? dx : 0)]);
+    G.ribbon(E(0, -e * 1.6), E(e * 0.8, -e * 0.8), [sd, -0.4, 0], o.trim, o.trimM || BM.steel);
+    G.ribbon(E(e * 0.8, -e * 0.8), E(0, 0), [sd, 0.6, 0], o.trim, o.trimM || BM.steel);
+  }
+  /* the flat stern */
+  const s0 = S2[0].p;
+  G.face([...s0.slice(1).reverse().map((p) => X(p, -1)), s0[0], ...s0.slice(1)], [0, 0, -1], o.stern || o.paint2 || o.paint);
+  /* decks: a crowned foredeck, side decks round the open part, its inside walls and floor */
+  const [w0, w1] = o.well || [1, 1], wall = o.wall ?? 0.2, sole = o.sole, zs = [...new Set([...S2.map((r) => r.z), ...w1 > w0 ? [w0, w1] : []])].sort((a, b) => a - b), R5 = (z) => rowAt(Math.max(0, Math.min(1, (z + L / 2) / L))), crown = o.crown ?? 0.05;
+  const deck = (list, x0, x1) => {
+    if (list.length < 2) return;
+    for (const sd of [-1, 1]) G.ribbon(list.map((r) => [sd * x0(r), r.ys + (x0(r) < 0.02 ? crown * Math.min(1, r.b) : 0), r.z]), list.map((r) => [sd * x1(r), r.ys, r.z]), [0, 1, 0], o.deck, o.deckM || BM.gel);
+  };
+  const rows = zs.map(R5), inn = (r) => Math.max(0.03, r.b - wall);
+  if (w1 > w0) {
+    deck(rows.filter((r) => r.z <= w0 + 1e-4), () => 0, (r) => r.b);
+    deck(rows.filter((r) => r.z >= w1 - 1e-4), () => 0, (r) => r.b);
+    const W4 = rows.filter((r) => r.z >= w0 - 1e-4 && r.z <= w1 + 1e-4);
+    deck(W4, inn, (r) => r.b);
+    /* down at the floor the hull's narrower than up at the edge: stay inside it */
+    const low = (r) => {
+      let x = r.b;
+      for (let k = 2; k < 5; k++) if (sole >= r.p[k][1] && sole <= r.p[k + 1][1]) x = r.p[k][0] + (r.p[k + 1][0] - r.p[k][0]) * (sole - r.p[k][1]) / (r.p[k + 1][1] - r.p[k][1] || 1);
+      return Math.max(0.02, Math.min(inn(r), x - 0.07));
+    };
+    for (const sd of [-1, 1]) G.ribbon(W4.map((r) => [sd * low(r), sole, r.z]), W4.map((r) => [sd * inn(r), r.ys, r.z]), [-sd, 0, 0], o.lining || "#e9e6dc", BM.gel);
+    G.ribbon(W4.map((r) => [-low(r), sole, r.z]), W4.map((r) => [low(r), sole, r.z]), [0, 1, 0], o.soleC || "#b08458", o.soleM || BM.teak);
+    const a = W4[0], b = W4[W4.length - 1];
+    G.face([[-low(a), sole, a.z], [low(a), sole, a.z], [inn(a), a.ys, a.z], [0, a.ys + crown * Math.min(1, a.b), a.z], [-inn(a), a.ys, a.z]], [0, 0, 1], o.lining || "#e9e6dc");
+    G.face([[-low(b), sole, b.z], [low(b), sole, b.z], [inn(b), b.ys, b.z], [0, b.ys + crown * Math.min(1, b.b), b.z], [-inn(b), b.ys, b.z]], [0, 0, -1], o.lining || "#e9e6dc");
+    /* laid planks: thin dark seams */
+    if (o.seams) for (let x = -Math.floor(B2 * 2) / 4; x <= B2 / 2; x += 0.25) {
+      const Z = W4.filter((r) => inn(r) > Math.abs(x) + 0.05);
+      if (Z.length > 1) G.face([[x - 9e-3, sole + 4e-3, Z[0].z], [x + 9e-3, sole + 4e-3, Z[0].z], [x + 9e-3, sole + 4e-3, Z[Z.length - 1].z], [x - 9e-3, sole + 4e-3, Z[Z.length - 1].z]], [0, 1, 0], "#4a3520", BM.flat);
+    }
+  } else deck(rows, () => 0, (r) => r.b);
+  return { row: R5, rows };
+}
+/* a curved line across the boat for windscreens and rails */
+var bArc = (hw, z, dz, y, n = 6) => Array.from({ length: n + 1 }, (_, k) => {
+  const u = k / n * 2 - 1;
+  return [u * hw, y, z + dz * (1 - u * u)];
+});
+function bScreen(G, hw, z, dz, y, h, lean) {
+  /* the glass faces forward: from the wheel you look out through the frame */
+  const a = bArc(hw, z, dz, y, 8), b = bArc(hw * 0.92, z - lean, dz * 0.9, y + h, 8), up2 = a.map((p, i) => [0, 1, 2].map((q) => p[q] + (b[i][q] - p[q]) * 0.97));
+  G.ribbon(a, up2, [0, 0.4, 1], "#22333f", BM.glass);
+  G.bar(b, 0.02, "#e2e6ea");
+  for (const i of [0, 4, 8]) G.bar([a[i], b[i]], 0.016, "#e2e6ea", BM.steel, 4);
+}
+function bSeat(G, x, y, z, w2, c, back = 1) {
+  const a = bRound(w2 / 2, z - 0.28, z + 0.3, 0.08, 0.14, 2).map((p) => [p[0] + x, p[1]]);
+  G.block(a, bIn(a.map((p) => [p[0] - x, p[1]]), 0.94).map((p) => [p[0] + x, p[1]]), y, y + 0.32, "#f0eee8", BM.gel, c, BM.cloth);
+  if (back) {
+    const b = bRound(w2 / 2, z - 0.36, z - 0.22, 0.05, 0.05, 1).map((p) => [p[0] + x, p[1]]);
+    G.block(b, b.map((p) => [p[0] * 0.98 + x * 0.02, p[1] - 0.1]), y + 0.2, y + 0.78, c, BM.cloth);
+  }
+}
+function bHelm(G, x, y, z) {
+  /* a console with a dial panel, and the wheel */
+  const a = bRound(0.34, z - 0.1, z + 0.3, 0.04, 0.12, 2).map((p) => [p[0] + x, p[1]]);
+  G.block(a, a.map((p) => [p[0], p[1] + 0.08]), y, y + 0.56, "#f0eee8", BM.gel, "#24272c", BM.flat);
+  const W4 = [];
+  for (let k = 0; k <= 10; k++) {
+    const t2 = k / 10 * Math.PI * 2;
+    W4.push([x + Math.cos(t2) * 0.17, y + 0.62 + Math.sin(t2) * 0.14, z - 0.17 - Math.sin(t2) * 0.09]);
+  }
+  G.bar(W4, 0.018, "#1d1f23", BM.rubber, 4);
+  G.bar([[x, y + 0.5, z - 0.06], [x, y + 0.62, z - 0.17]], 0.02, "#d8dde2", BM.steel, 4);
+}
+function bOutboard(G, x, y, z, c, c2) {
+  const at = (w2, z0, z1) => bRound(w2, z0, z1, 0.1, 0.12, 2).map((p) => [p[0] + x, p[1] + z]);
+  G.walls(at(0.17, -0.3, 0.16), at(0.23, -0.4, 0.22), y - 0.02, y + 0.14, c2);
+  G.block(at(0.23, -0.4, 0.22), at(0.2, -0.36, 0.14), y + 0.14, y + 0.56, c);
+  G.block(at(0.2, -0.36, 0.14), at(0.11, -0.26, 0.04), y + 0.56, y + 0.66, c);
+  G.box(0.13, 1, 0.24, "#2a2d32", x, y - 0.5, z - 0.06, BM.gel);
+  G.box(0.34, 0.03, 0.36, "#2a2d32", x, y - 0.72, z - 0.1, BM.gel);
+  G.bar([[x, y - 0.96, z + 0.12], [x, y - 0.96, z - 0.26]], [0.05, 0.075], "#2a2d32", BM.gel, 6);
+}
+/* ---- the people aboard, all in one draw: cut-outs that turn to face you, each with their own pose ---- */
+var CREW_M = null;
+function crewMat() {
+  if (CREW_M) return CREW_M;
+  const A = crowdAtlas();
+  return CREW_M = new THREE65.ShaderMaterial({
+    uniforms: THREE65.UniformsUtils.merge([THREE65.UniformsLib.fog, { uMap: { value: null }, uN: { value: new THREE65.Vector2(A.cols, A.rows) }, uDim: { value: 1 } }]),
+    fog: true,
+    vertexShader: `attribute vec4 iP; uniform vec2 uN; varying vec2 vU;
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(iP.xyz, 1.0);
+  mvPosition.xy += (position.xy - vec2(0.5, 0.06)) * 2.14;
+  gl_Position = projectionMatrix * mvPosition;
+  float c = mod(iP.w + 0.5, uN.x) - 0.5, r = floor((iP.w + 0.5) / uN.x);
+  vU = vec2((c + position.x) / uN.x, 1.0 - (r + 1.0 - position.y) / uN.y);
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`,
+    fragmentShader: `uniform sampler2D uMap; uniform float uDim; varying vec2 vU;
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  vec4 c = texture2D(uMap, vU);
+  if (c.a < 0.5) discard;
+  gl_FragColor = vec4(c.rgb * uDim, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`
+  });
+}
+function crewMesh(L) {
+  const A = crowdAtlas(), m = crewMat(), g = new THREE65.InstancedBufferGeometry(), D = new Float32Array(L.length * 4);
+  m.uniforms.uMap.value = A.tex;
+  g.setAttribute("position", new THREE65.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const at = new THREE65.InstancedBufferAttribute(D, 4);
+  g.setAttribute("iP", at);
+  g.instanceCount = L.length;
+  let R5 = 0;
+  L.forEach((p, i) => {
+    D[i * 4] = p.x;
+    D[i * 4 + 1] = p.y + 0.02;
+    D[i * 4 + 2] = p.z;
+    R5 = Math.max(R5, Math.hypot(p.x, p.y, p.z));
+  });
+  g.boundingSphere = new THREE65.Sphere(new THREE65.Vector3(), R5 + 2.5);
+  const mesh = new THREE65.Mesh(g, m);
+  mesh.name = "crew";
+  return [mesh, L.map((p, i) => {
+    const P = { sp: mesh, i, at, atlas: A, design: rnd6() * A.designs.length | 0, seated: p.seated, pose: -1, base: p.seated ? rnd6() < 0.5 ? 3 : 4 : 0, ph: rnd6() * 10 };
+    setPose(P, P.base);
+    return P;
+  })];
 }
 function setPose(P, pose) {
   if (P.pose === pose) return;
   P.pose = pose;
-  const A = P.atlas, k = P.design * CROWD_POSES + pose;
-  P.map.offset.set(k % A.cols / A.cols, 1 - (Math.floor(k / A.cols) + 1) / A.rows);
+  P.at.array[P.i * 4 + 3] = P.design * CROWD_POSES + pose;
+  P.at.needsUpdate = true;
+}
+var BNIGHT_M = null, CRUISE_G = /* @__PURE__ */ new Map();
+var boatNightMat = () => BNIGHT_M || (BNIGHT_M = new THREE65.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE65.DoubleSide }));
+/* ---- the ship ---- */
+function cruiseShip(G, L, B2, top, acc) {
+  const W4 = "#f7f7f4", GL2 = "#16222f", acc2 = bMix(acc, "#ffffff", 0.35), warm = ["#ffd89a", "#ffe9c4", "#ffc877"], R5 = () => rnd6();
+  const H3 = boatHull(G, { L, B: B2, y0: -4.2, y1: top, wl: 0.5, stripe: 0.55, rise: 2.4, rake: 0.13, flare: 0.5, fine: 0.66, full: 2.4, tuck: 0.1, n: 26, under: "#7a1f1f", line: acc, paint: W4, trim: W4, trimM: BM.gel, edge: 0.22, deck: "#b98d5e", deckM: BM.teak, crown: 0.02 });
+  /* a sweep of colour up the bow, and two rows of portholes */
+  for (const sd of [-1, 1]) {
+    const Z = H3.rows.filter((r) => r.z > -L * 0.1 && r.z < L * 0.46), at = (r, f) => {
+      const y = 1.05 + (r.ys - 1.05) * f, a = r.p[3], b = r.p[4], c = r.p[5], q = y < b[1] ? [a, b] : [b, c], k = (y - q[0][1]) / (q[1][1] - q[0][1] || 1);
+      return [sd * (q[0][0] + (q[1][0] - q[0][0]) * k + 0.05), y, q[0][2] + (q[1][2] - q[0][2]) * k];
+    }, u = (r) => (r.z + L * 0.1) / (L * 0.56);
+    G.ribbon(Z.map((r) => at(r, 0.3 + 0.42 * u(r) ** 2)), Z.map((r) => at(r, 0.34 + 0.62 * u(r) ** 2)), [sd, 0, 0], acc);
+    G.ribbon(Z.map((r) => at(r, 0.22 + 0.42 * u(r) ** 2)), Z.map((r) => at(r, 0.27 + 0.42 * u(r) ** 2)), [sd, 0, 0], acc2);
+    for (const [y, st] of [[2.4, 1.9], [4.5, 1.9]]) for (let z = -L * 0.46; z < L * 0.3; z += st) {
+      const r = H3.row(z), f = (y - r.p[3][1]) / (r.p[4][1] - r.p[3][1]), x = f < 1 ? r.p[3][0] + (r.p[4][0] - r.p[3][0]) * f : r.p[4][0] + (r.p[5][0] - r.p[4][0]) * (y - r.p[4][1]) / (r.p[5][1] - r.p[4][1]), O = [];
+      for (let k = 0; k < 6; k++) O.push([sd * (x + 0.04), y + Math.sin(k / 6 * 6.283) * 0.36, z + Math.cos(k / 6 * 6.283) * 0.36]);
+      G.face(O, [sd, 0, 0], GL2, BM.glass);
+      if (R5() < 0.55) G.glowSide(sd, x + 0.07, y, z, 0.42, 0.42, warm[R5() * 3 | 0]);
+    }
+  }
+  /* decks of cabins, each set back a little; every cabin with its balcony */
+  const lvl = 2.6;
+  let y = top;
+  for (let i = 0; i < 7; i++) {
+    const zF = L * 0.285 - i * 1.9 - (i > 4 ? 3 : 0), zB = -L * 0.44 + i * 1.15 + (i > 4 ? 2 : 0), hw = B2 / 2 * (0.965 - i * 0.012), P = bRound(hw, zB, zF, 1.4, hw * 0.82, 4), lounge = i === 0 || i === 6;
+    G.walls(P, bIn(P, 1, -0.5, 0.2), y, y + lvl, W4);
+    /* the lip of the deck above, throwing a line all the way round */
+    const lip = bIn(P, 1.045, 0.15, -0.35);
+    G.walls(lip, lip, y + lvl - 0.2, y + lvl + 0.14, i === 6 ? acc : W4);
+    G.cap(lip, y + lvl + 0.14, i > 4 ? "#b98d5e" : "#d9d6cb", BM.teak);
+    G.cap(lip, y + lvl - 0.2, "#aeb2b4", BM.flat, -1);
+    const w0 = zB + 1.8, w1 = zF - hw * 0.86;
+    for (const sd of [-1, 1]) {
+      if (lounge) {
+        G.side(sd, hw + 0.03, y + 1.35, (w0 + w1) / 2, w1 - w0, 1.5, GL2);
+        for (let z = w0 + 1; z < w1; z += 2.4) G.side(sd, hw + 0.05, y + 1.35, z, 0.16, 1.5, W4, BM.gel);
+        G.glowSide(sd, hw + 0.08, y + 1.35, (w0 + w1) / 2, w1 - w0 - 0.4, 1.1, "#c98f4a");
+        continue;
+      }
+      /* dark behind, a glass rail along the front, white walls between */
+      G.side(sd, hw + 0.03, y + 1.25, (w0 + w1) / 2, w1 - w0, 1.95, "#26323c", BM.glass);
+      G.side(sd, hw + 0.2, y + 0.62, (w0 + w1) / 2, w1 - w0, 0.72, "#7fa3b5", BM.glass);
+      for (let z = w0; z <= w1 + 0.01; z += (w1 - w0) / Math.round((w1 - w0) / 2.1)) {
+        G.side(sd, hw + 0.24, y + 1.25, z, 0.2, 2, W4, BM.gel);
+        if (z < w1 - 1 && R5() < 0.42) G.glowSide(sd, hw + 0.06, y + 1.5, z + 1, 1.5, 1, warm[R5() * 3 | 0]);
+      }
+    }
+    /* the front windows wrap round the curve */
+    if (i > 0) {
+      const f0 = P.filter((p) => p[1] > zF - hw * 0.84 - 1e-6), a = f0.map(([x, z]) => [x * 1.012, y + 0.75, z + 0.03]), b = f0.map(([x, z]) => [x * 1.012, y + 1.95, z - 0.2]);
+      a.length > 1 && G.ribbon(a, b, [0, 0, 1], GL2, BM.glass);
+    }
+    y += lvl;
+  }
+  const dt = y + 0.14, zq = -L * 0.02;
+  /* the bridge, wider than the ship, windows raked forward */
+  {
+    const by = top + lvl * 5, bz = L * 0.285 - 9.5 - 1.2, P = [[-B2 * 0.54, bz - 1.4], [B2 * 0.54, bz - 1.4], [B2 * 0.54, bz + 0.5], [B2 * 0.36, bz + 1.7], [-B2 * 0.36, bz + 1.7], [-B2 * 0.54, bz + 0.5]];
+    G.block(P, P, by + 0.1, by + 0.9, W4);
+    G.walls(bIn(P, 1, 0, 0), bIn(P, 1.01, 0.35, 0), by + 0.9, by + 1.9, "#101a24", BM.glass);
+    G.block(bIn(P, 1.02, 0.4, -0.1), bIn(P, 1.02, 0.4, -0.1), by + 1.9, by + 2.25, W4);
+    G.glow([[-B2 * 0.34, by + 1, bz + 1.9], [B2 * 0.34, by + 1, bz + 1.9], [B2 * 0.34, by + 1.75, bz + 2.1], [-B2 * 0.34, by + 1.75, bz + 2.1]], "#4a7f6a");
+  }
+  /* lifeboats hung along the side */
+  for (const sd of [-1, 1]) for (let k = 0; k < 8; k++) {
+    const z = -L * 0.33 + k * L * 0.07, x = sd * (B2 * 0.5 + 0.75), ly = top + lvl + 0.05, P = bRound(0.85, z - 2.6, z + 2.6, 0.8, 0.8, 2).map((p) => [p[0] + x, p[1]]), c = (k2) => P.map((p) => [x + (p[0] - x) * k2, z + (p[1] - z) * (k2 * 0.3 + 0.7)]);
+    G.walls(c(0.45), c(1), ly, ly + 0.8, "#f4f4ee");
+    G.block(c(1), c(0.7), ly + 0.8, ly + 1.55, "#ff7a1a");
+    G.side(sd, B2 * 0.5 + 0.75 + 0.8, ly + 1.1, z, 3.4, 0.24, GL2);
+    for (const q of [-1.9, 1.9]) G.bar([[sd * B2 * 0.47, ly + 2.4, z + q], [x, ly + 2.35, z + q], [x, ly + 1.5, z + q]], 0.09, "#d8dde2", BM.gel, 4);
+  }
+  /* up top: pool and hot tubs, rows of loungers, a slide, a court, the funnel, the mast */
+  const pool = bRound(B2 * 0.2, zq - 5, zq + 5, 1.6, 1.6, 3), rim = bIn(pool, 1.18, 0.6, -0.6);
+  G.block(rim, rim, dt, dt + 0.3, "#efe9da");
+  G.cap(pool, dt + 0.32, "#35b6e6", BM.glass);
+  G.glow(pool.map(([x, z]) => [x, dt + 0.36, z]), "#1f8fd0", 0.8);
+  for (const sd of [-1, 1]) {
+    const T3 = bRound(1, zq - 8.4, zq - 6.4, 0.95, 0.95, 2).map((p) => [p[0] + sd * B2 * 0.2, p[1]]);
+    G.block(T3, T3, dt, dt + 0.55, "#efe9da", BM.gel, "#58d0f0", BM.glass);
+    for (let k = 0; k < 11; k++) {
+      const z = zq - 7 + k * 1.35, x = sd * B2 * 0.35;
+      G.face([[x - 0.9, dt + 0.32, z - 0.3], [x - 0.9, dt + 0.32, z + 0.3], [x + 0.35, dt + 0.32, z + 0.3], [x + 0.35, dt + 0.32, z - 0.3]], [0, 1, 0], k % 3 ? "#ffffff" : acc2, BM.cloth);
+      G.face([[x + 0.35, dt + 0.32, z - 0.3], [x + 0.35, dt + 0.32, z + 0.3], [x + 0.85, dt + 0.8, z + 0.3], [x + 0.85, dt + 0.8, z - 0.3]], [-0.5, 1, 0], k % 3 ? "#ffffff" : acc2, BM.cloth);
+    }
+    /* the rail round the top */
+    G.bar([[sd * B2 * 0.44, dt + 1, -L * 0.34], [sd * B2 * 0.44, dt + 1, L * 0.1]], 0.07, "#ffffff", BM.gel, 4);
+    G.side(sd, B2 * 0.44, dt + 0.5, -L * 0.12, L * 0.44, 0.8, "#8fb3c4", BM.glass);
+  }
+  const sl = [], cx = -B2 * 0.12, cz = -L * 0.15;
+  for (let k = 0; k <= 34; k++) {
+    const a = k / 34 * Math.PI * 5, r = B2 * (0.1 + 0.08 * k / 34);
+    sl.push([cx + r * Math.cos(a), dt + 8.4 - k / 34 * 7.6, cz + r * Math.sin(a)]);
+  }
+  G.bar(sl, 0.55, "#ffd02a", BM.gel, 6);
+  G.bar([[cx, dt, cz], [cx, dt + 9, cz]], 0.35, W4, BM.gel, 6);
+  G.block(bRound(1.3, cz - 1.3, cz + 1.3, 1.2, 1.2, 2).map((p) => [p[0] + cx, p[1]]), bRound(1.3, cz - 1.3, cz + 1.3, 1.2, 1.2, 2).map((p) => [p[0] + cx, p[1]]), dt + 8.7, dt + 9.1, acc);
+  {
+    const z = -L * 0.323, P = bRect(B2 * 0.25, z - 2.5, z + 2.5);
+    G.cap(P, dt + 0.05, "#2f7f8f", BM.flat);
+    for (const q of [-2.4, 0, 2.4]) G.face([[-B2 * 0.24, dt + 0.07, z + q - 0.06], [B2 * 0.24, dt + 0.07, z + q - 0.06], [B2 * 0.24, dt + 0.07, z + q + 0.06], [-B2 * 0.24, dt + 0.07, z + q + 0.06]], [0, 1, 0], "#ffffff", BM.flat);
+  }
+  {
+    const z = -L * 0.24, F3 = (k, dz) => bRound(2.1 * k, z - 3.1 * k + dz, z + 3.1 * k + dz, 1.5 * k, 1.9 * k, 3);
+    G.walls(F3(1.25, 0.3), F3(1, 0), dt, dt + 2.2, W4);
+    G.walls(F3(1, 0), F3(0.96, -0.9), dt + 2.2, dt + 5.6, acc);
+    G.walls(F3(0.975, -0.9), F3(0.97, -1.15), dt + 5.6, dt + 6.4, W4);
+    G.block(F3(0.94, -1.15), F3(0.9, -1.5), dt + 6.4, dt + 7.8, "#24272c", BM.flat);
+    for (const sd of [-1, 1]) {
+      G.face([[sd * 1.9, dt + 5.4, z - 3.4], [sd * 4.4, dt + 6.6, z - 5.6], [sd * 4.4, dt + 6.6, z - 4.2], [sd * 1.9, dt + 5.6, z - 0.6]], [0, 1, 0], acc);
+      G.face([[sd * 1.9, dt + 5.3, z - 3.4], [sd * 4.4, dt + 6.5, z - 5.6], [sd * 4.4, dt + 6.5, z - 4.2], [sd * 1.9, dt + 5.5, z - 0.6]], [0, -1, 0], acc);
+      G.bar([[sd * 0.8, dt + 7.7, z - 2.2], [sd * 0.8, dt + 9, z - 2.9]], 0.32, "#33373c", BM.flat, 6);
+    }
+  }
+  const mz = L * 0.115;
+  G.bar([[0, dt, mz + 1], [0, dt + 6.4, mz]], [0.4, 0.14], W4, BM.gel, 6);
+  G.bar([[-1.9, dt + 3.8, mz + 0.3], [1.9, dt + 3.8, mz + 0.3]], 0.13, W4, BM.gel, 4);
+  G.box(3.4, 0.26, 0.42, "#30343a", 0, dt + 5.2, mz + 0.5);
+  for (const sd of [-1, 1]) G.block(bRound(1.05, mz - 6, mz - 3.9, 1, 1, 3).map((p) => [p[0] + sd * 3.4, p[1]]), bRound(0.55, mz - 5.5, mz - 4.4, 0.5, 0.5, 3).map((p) => [p[0] + sd * 3.4, p[1]]), dt + 0.2, dt + 1.9, "#ffffff");
+  /* strings of bulbs from the mast to the funnel and out to both ends */
+  const str = (a, b, n) => {
+    for (let k = 0; k <= n; k++) {
+      const u = k / n;
+      G.lamp(0, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * 1.6, a[2] + (b[2] - a[2]) * u, 0.17, "#fff0c4");
+    }
+  };
+  str([0, dt + 6.6, mz], [0, dt + 8, -L * 0.255], 22);
+  str([0, dt + 6.6, mz], [0, top + 3.2, L * 0.47], 24);
+  G.lamp(0, dt + 7, mz, 0.5, "#fff6d8");
+  G.lamp(-B2 * 0.55, top + lvl * 5 + 1.4, L * 0.285 - 10, 0.45, "#ff2a2a");
+  G.lamp(B2 * 0.55, top + lvl * 5 + 1.4, L * 0.285 - 10, 0.45, "#2aff6a");
+  /* on the foredeck: a helipad, winches */
+  {
+    const O = [], z = L * 0.375, y9 = H3.row(z).ys + 0.5;
+    for (let k = 0; k < 14; k++) O.push([Math.sin(k / 14 * 6.283) * 2.9, z + Math.cos(k / 14 * 6.283) * 2.9]);
+    G.block(O, O, y9 - 0.9, y9, "#dfe3e4", BM.gel, "#3d6b57", BM.flat);
+    for (const [x, w2, h] of [[-0.75, 0.3, 2.4], [0.75, 0.3, 2.4], [0, 1.3, 0.3]]) G.face([[x - w2 / 2, y9 + 0.03, z - h / 2], [x + w2 / 2, y9 + 0.03, z - h / 2], [x + w2 / 2, y9 + 0.03, z + h / 2], [x - w2 / 2, y9 + 0.03, z + h / 2]], [0, 1, 0], "#ffffff", BM.flat);
+  }
+  return dt;
 }
 function buildBoat(t2) {
-  const g = new THREE65.Group(), body = new THREE65.Group();
+  const g = new THREE65.Group(), body = new THREE65.Group(), G = new BoatGeo(), id = t2.id, big = id === "cruise", L = t2.len, B2 = t2.beam;
   g.add(body);
-  const big = t2.id === "cruise", hullC = big ? "#f7f7f4" : pick4(HULLS), acc = big ? pick4(["#1f3a7a", "#b3261e", "#0e6a8a"]) : pick4(ACCENT), L = t2.len, B2 = t2.beam, H3 = t2.id === "tug" ? 1.6 : big ? 11 : 1.1, hullY = big ? -4.2 : -0.45, top = H3 + hullY + (big ? 0 : 0.02);
-  const mats9 = [], M2 = (c, o = {}) => {
-    const m = new THREE65.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.05, ...o });
-    mats9.push(m);
-    return m;
-  };
-  const hullM = new THREE65.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-  mats9.push(hullM);
-  const hull = new THREE65.Mesh(hullGeo(L, B2, H3, hullC, t2.id === "tug" ? "#5a1414" : big ? "#7a1f1f" : pick4(BOTTOM), acc), hullM);
-  hull.position.y = hullY;
-  hull.castShadow = true;
-  body.add(hull);
-  const teak = M2("#b08458", { roughness: 0.75 }), white = M2("#f2f2ef", { roughness: 0.4 }), chrome = M2("#d8dde2", { metalness: 0.95, roughness: 0.18 }), dark = M2("#25282d", { roughness: 0.6 }), cushion = M2(pick4(["#eae3d2", "#d8d2c2", "#2f3a4a", "#8a2b26"]), { roughness: 0.85 });
-  const glass = new THREE65.MeshPhysicalMaterial({ color: "#2a3a48", roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.6, clearcoat: 1 });
-  mats9.push(glass);
-  const deck = new THREE65.Mesh(new THREE65.BoxGeometry(B2 * 0.84, 0.06, L * 0.66), t2.id === "tug" ? M2("#6a6a66", { roughness: 0.9 }) : teak);
-  deck.position.set(0, top, -L * 0.08);
-  body.add(deck);
-  const box9 = (w2, h, d, m, x, y, z, p = body) => {
-    const o = new THREE65.Mesh(new THREE65.BoxGeometry(w2, h, d), m);
-    o.position.set(x, y, z);
-    o.castShadow = true;
-    p.add(o);
-    return o;
-  };
-  const cyl3 = (r1, r2, h, m, x, y, z, rx = 0, rz = 0, seg = 12) => {
-    const o = new THREE65.Mesh(new THREE65.CylinderGeometry(r1, r2, h, seg), m);
-    o.position.set(x, y, z);
-    o.rotation.set(rx, 0, rz);
-    o.castShadow = true;
-    body.add(o);
-    return o;
-  };
-  const sheer = (sd) => {
-    const pts = [];
-    for (let k = 0; k <= 12; k++) {
-      const tt = k / 12, z = -L / 2 + tt * L * 0.97, b = B2 / 2 * (tt < 0.38 ? 1 : Math.pow(Math.cos((tt - 0.38) / 0.62 * Math.PI / 2), 0.85)), y = H3 + (tt > 0.65 ? 0.28 * Math.pow((tt - 0.65) / 0.35, 2) : 0) + hullY;
-      pts.push(new THREE65.Vector3(sd * (b + 0.02), y - 0.04, z));
-    }
-    return new THREE65.CatmullRomCurve3(pts);
-  };
-  try {
-    for (const sd of [-1, 1]) {
-      const rr3 = new THREE65.Mesh(new THREE65.TubeGeometry(sheer(sd), 24, 0.05, 5), t2.id === "tug" ? dark : M2(acc));
-      body.add(rr3);
-    }
-  } catch {
-  }
-  const people = [];
-  const person = (x, z, seated, y = top) => {
-    let atlas4 = null;
-    try {
-      atlas4 = crowdAtlas();
-    } catch {
-      return;
-    }
-    const design = rnd6() * atlas4.designs.length | 0, map = atlas4.tex.clone();
-    map.repeat.set(1 / atlas4.cols, 1 / atlas4.rows);
-    map.needsUpdate = true;
-    const m = new THREE65.SpriteMaterial({ map, alphaTest: 0.5, transparent: false, fog: true });
-    mats9.push(m);
-    mats9.push({ dispose: () => map.dispose() });
-    const sp2 = new THREE65.Sprite(m), H4 = 2.14;
-    sp2.center.set(0.5, 0.06);
-    sp2.scale.set(H4, H4, 1);
-    sp2.position.set(x, y + 0.02, z);
-    body.add(sp2);
-    const P = { sp: sp2, map, atlas: atlas4, design, seated, pose: -1, base: seated ? rnd6() < 0.5 ? 3 : 4 : 0, ph: rnd6() * 10 };
-    setPose(P, P.base);
-    people.push(P);
-  };
-  if (t2.id === "runabout" || t2.id === "speed") {
-    const sp2 = t2.id === "speed";
-    const ws = box9(B2 * 0.74, sp2 ? 0.32 : 0.45, 0.04, glass, 0, top + 0.27, L * 0.06);
-    ws.rotation.x = sp2 ? -0.75 : -0.5;
-    box9(B2 * 0.78, 0.04, 0.05, chrome, 0, top + (sp2 ? 0.38 : 0.46), L * 0.06 - 0.12);
-    box9(0.7, 0.55, 0.5, white, B2 * 0.18, top + 0.27, L * 0.02);
-    box9(0.32, 0.05, 0.32, dark, B2 * 0.18, top + 0.57, L * 0.02 - 0.05);
-    const wheel2 = new THREE65.Mesh(new THREE65.TorusGeometry(0.16, 0.025, 6, 16), dark);
-    wheel2.position.set(B2 * 0.18, top + 0.68, L * 0.02 - 0.22);
-    wheel2.rotation.x = -0.6;
-    body.add(wheel2);
-    for (const x of [-B2 * 0.2, B2 * 0.2]) {
-      box9(0.6, 0.3, 0.6, cushion, x, top + 0.18, -L * 0.12);
-      box9(0.6, 0.45, 0.14, cushion, x, top + 0.45, -L * 0.12 - 0.26);
-    }
-    box9(B2 * 0.78, 0.35, 0.7, cushion, 0, top + 0.18, -L * 0.36);
-    for (const x of sp2 ? [-0.45, 0.45] : [0]) {
-      const cw2 = box9(0.5, 0.62, 0.62, M2(sp2 ? "#111" : "#e9e9e9", { roughness: 0.3 }), x, top + 0.35, -L / 2 - 0.25);
-      cw2.scale.set(1, 1, 1);
-      box9(0.52, 0.12, 0.64, M2(acc), x, top + 0.12, -L / 2 - 0.25);
-      box9(0.16, 1, 0.22, dark, x, top - 0.45, -L / 2 - 0.3);
-      box9(0.06, 0.3, 0.3, dark, x, top - 1, -L / 2 - 0.28);
-    }
+  const hullC = pick4(HULLS), acc = big ? pick4(["#1f3a7a", "#b3261e", "#0e6a8a"]) : pick4(ACCENT), under = pick4(BOTTOM), cush = pick4(["#eae3d2", "#d8d2c2", "#2f3a4a", "#8a2b26"]), top = big ? 6.8 : (id === "tug" ? 1.6 : 1.1) - 0.45 + 0.02, people = [], sails = [];
+  const person = (x, z, seated, y = top) => people.push({ x, y, z, seated }), W4 = "#f4f3ee", base = { L, B: B2, y0: -0.45, wl: -0.02, sole: top, under, line: acc, paint: hullC, trim: "#dfe3e6", deck: W4, soleC: "#b08458", seams: true }, dk = bMix(hullC, "#10141a", 0.55);
+  let geo = null, night = null, mastY = top + 1.6, mastZ = -L * 0.3;
+  if (id === "runabout" || id === "speed") {
+    const sp2 = id === "speed", H3 = boatHull(G, { ...base, y1: top + 0.26, rise: sp2 ? 0.1 : 0.24, rake: sp2 ? 0.17 : 0.11, fine: sp2 ? 0.34 : 0.45, well: [-L * 0.44, L * 0.06], wall: 0.19, paint: sp2 ? hullC : W4, paint2: sp2 ? hullC : hullC, deck: sp2 ? hullC : W4, soleC: sp2 ? "#3a3f46" : "#b08458", soleM: sp2 ? BM.flat : BM.teak, seams: !sp2 }), dy = H3.row(L * 0.1).ys, e0 = L * 0.06;
+    bScreen(G, B2 * 0.38, e0 - 0.05, 0.42, dy, sp2 ? 0.3 : 0.44, sp2 ? 0.34 : 0.22);
+    bHelm(G, B2 * 0.18, top, L * 0.02 - 0.02);
+    for (const x of [-B2 * 0.2, B2 * 0.2]) bSeat(G, x, top, -L * 0.12, 0.58, cush);
+    bSeat(G, 0, top, -L * 0.36, B2 * 0.72, cush);
+    for (const x of sp2 ? [-0.42, 0.42] : [0]) bOutboard(G, x, top + 0.14, -L / 2 - 0.2, sp2 ? "#15171b" : "#e9e9e9", acc);
+    /* cleats and a swim platform */
+    G.block(bRound(B2 * 0.38, -L / 2 - 0.5, -L / 2 + 0.05, 0.1, 0.02, 1), bRound(B2 * 0.38, -L / 2 - 0.5, -L / 2 + 0.05, 0.1, 0.02, 1), 0.2, 0.27, W4, BM.gel, "#b08458", BM.teak);
+    const zR = [0.16, 0.24, 0.31, 0.38, 0.44, 0.48].map((k) => L * k);
     if (!sp2) {
-      try {
-        const pts = [];
-        for (let k = 0; k <= 8; k++) {
-          const a = k / 8 * Math.PI;
-          pts.push(new THREE65.Vector3(Math.cos(a) * B2 * 0.36, top + 0.38, L * 0.28 + Math.sin(a) * L * 0.15));
-        }
-        const rail = new THREE65.Mesh(new THREE65.TubeGeometry(new THREE65.CatmullRomCurve3(pts), 16, 0.025, 5), chrome);
-        body.add(rail);
-        for (const k of [0, 4, 8]) {
-          const p = pts[k];
-          cyl3(0.02, 0.02, 0.38, chrome, p.x, top + 0.19, p.z);
-        }
-      } catch {
-      }
+      const R5 = [];
+      for (const sd of [-1, 1]) (sd < 0 ? zR : [...zR].reverse()).forEach((z) => {
+        const r = H3.row(z);
+        R5.push([sd * Math.max(0.03, r.b - 0.09), r.ys + 0.3, r.z]);
+      });
+      G.bar(R5, 0.02, "#e2e6ea", BM.steel, 4);
+      for (const i of [0, 2, 4, 7, 9, 11]) G.bar([[R5[i][0], R5[i][1] - 0.3, R5[i][2]], R5[i]], 0.014, "#e2e6ea", BM.steel, 3);
     } else {
-      box9(0.1, 0.02, L * 0.5, M2(acc), -B2 * 0.3, top + 0.04, L * 0.1);
-      box9(0.1, 0.02, L * 0.5, M2(acc), B2 * 0.3, top + 0.04, L * 0.1);
+      /* racing stripes down the foredeck, scoops behind */
+      for (const x of [-0.24, 0.24]) {
+        const Z = [0.12, 0.2, 0.28, 0.36, 0.43].map((k) => H3.row(L * k)).filter((r) => r.b > Math.abs(x) + 0.12);
+        G.ribbon(Z.map((r) => [x - 0.09, r.ys + 0.052, r.z]), Z.map((r) => [x + 0.09, r.ys + 0.052, r.z]), [0, 1, 0], acc);
+      }
+      for (const sd of [-1, 1]) G.block(bRound(0.16, -L * 0.47, -L * 0.41, 0.04, 0.04, 1).map((p) => [p[0] + sd * B2 * 0.3, p[1]]), bRound(0.13, -L * 0.47, -L * 0.42, 0.03, 0.03, 1).map((p) => [p[0] + sd * B2 * 0.3, p[1]]), dy - 0.02, dy + 0.12, acc);
+      G.bar([[-B2 * 0.42, dy, -L * 0.3], [-B2 * 0.38, dy + 0.75, -L * 0.36], [B2 * 0.38, dy + 0.75, -L * 0.36], [B2 * 0.42, dy, -L * 0.3]], 0.045, "#e8ebee", BM.gel, 6);
     }
     person(B2 * 0.18, -L * 0.1 + 0.05, true);
     if (rnd6() < 0.7) person(-B2 * 0.2, -L * 0.1 + 0.05, true);
-    if (rnd6() < 0.5) person(B2 * (rnd6() - 0.5) * 0.5, -L * 0.36, rnd6() < 0.5);
+    if (rnd6() < 0.5) person(B2 * (rnd6() - 0.5) * 0.5, -L * 0.36, true);
   } else if (big) {
-    const lvl = 2.6, glassD = M2("#1b2a3c", { roughness: 0.15, metalness: 0.4 }), orange = M2("#ff7a1a", { roughness: 0.5 });
-    let y = top;
-    for (let i = 0; i < 7; i++) {
-      const zF = L * 0.27 - i * 1.7, zB = -L * 0.43 + i * 0.9, len = zF - zB, w2 = B2 * (0.97 - i * 0.012), zc = (zF + zB) / 2;
-      box9(w2, lvl, len, white, 0, y + lvl / 2, zc);
-      box9(w2 + 0.08, 0.95, len * 0.97, glassD, 0, y + lvl * 0.55, zc);
-      if (i % 2 === 0) box9(w2 + 0.12, 0.12, len * 0.98, M2(acc), 0, y + 0.06, zc);
-      if (i === 6) {
-        box9(B2 * 1.02, 1.6, 2.4, white, 0, y + lvl * 0.5, zc + len / 2 - 1.2);
-        box9(B2 * 1.03, 0.8, 2.45, glassD, 0, y + lvl * 0.62, zc + len / 2 - 1.2);
-      }
-      y += lvl;
+    const k = acc;
+    let c = CRUISE_G.get(k);
+    if (!c) {
+      const dt2 = cruiseShip(G, L, B2, top, acc);
+      CRUISE_G.set(k, c = { geo: G.build(), night: G.night(), dt: dt2 });
     }
-    for (const sd of [-1, 1]) for (let k = 0; k < 26; k++) box9(0.1, 0.55, 1.6, glassD, sd * (B2 / 2 + 0.02), top - 2.2, -L * 0.47 + k * 1.9);
-    const deckTop = y;
-    box9(B2 * 0.4, 0.4, L * 0.1, M2("#3fb7e8", { roughness: 0.1, metalness: 0.1 }), 0, deckTop + 0.15, -L * 0.02);
-    box9(B2 * 0.44, 0.3, L * 0.115, M2("#e9e2cf"), 0, deckTop + 0.05, -L * 0.02);
-    try {
-      const pts = [];
-      for (let k = 0; k <= 30; k++) {
-        const a = k / 30 * Math.PI * 3.2;
-        pts.push(new THREE65.Vector3(B2 * 0.18 * Math.cos(a), deckTop + 7 - k / 30 * 6.6, -L * 0.13 + B2 * 0.18 * Math.sin(a)));
-      }
-      body.add(new THREE65.Mesh(new THREE65.TubeGeometry(new THREE65.CatmullRomCurve3(pts), 80, 0.55, 8), M2("#ffd02a", { roughness: 0.35 })));
-      cyl3(0.3, 0.3, 7.2, white, B2 * 0.18, deckTop + 3.6, -L * 0.13);
-    } catch {
+    geo = c.geo;
+    night = c.night;
+    g.userData.deckTop = c.dt;
+    for (let i = 0; i < 14; i++) person((rnd6() < 0.5 ? -1 : 1) * B2 * (0.24 + rnd6() * 0.17), -L * 0.02 + (rnd6() - 0.5) * L * 0.24, rnd6() < 0.3, c.dt);
+    for (let i = 0; i < 3; i++) person((rnd6() < 0.5 ? -1 : 1) * B2 * 0.3, L * 0.31 + i * 2.2, false, top + 0.9);
+  } else if (id === "cabin") {
+    const H3 = boatHull(G, { ...base, y1: top + 0.3, rise: 0.38, rake: 0.13, well: [-L * 0.46, -L * 0.17], wall: 0.2, paint: W4, paint2: hullC }), dy = top + 0.3;
+    /* long low cabin, dark wrap-round windows, the bridge on top with its own screen and roof */
+    const C2 = bRound(B2 * 0.37, -L * 0.17 + 0.04, L * 0.27, 0.12, B2 * 0.33, 3), C3 = bIn(C2, 0.88, -0.85, 0.02);
+    G.block(C2, C3, dy - 0.1, top + 1.72, W4);
+    const Wn = (f, k) => bIn(bLerp(C2, C3, f), k, 0.02, 0.09);
+    G.walls(Wn(0.4, 1.015), Wn(0.82, 1.02), dy - 0.1 + (top + 1.72 - dy + 0.1) * 0.4, dy - 0.1 + (top + 1.72 - dy + 0.1) * 0.82, "#17232e", BM.glass);
+    for (const sd of [-1, 1]) for (const k of [0.3, 0.62]) {
+      const z = -L * 0.17 + k * L * 0.3;
+      G.bar([[sd * B2 * 0.372, top + 0.93, z], [sd * B2 * 0.346, top + 1.52, z - 0.05]], 0.035, W4, BM.gel, 4);
     }
-    const fun = cyl3(2.6, 3, 8, M2(acc), 0, deckTop + 4, -L * 0.25);
-    fun.rotation.x = -0.16;
-    fun.scale.set(0.75, 1, 1.25);
-    const cap2 = cyl3(2.62, 2.62, 1.4, dark, 0, deckTop + 8.2, -L * 0.25 - 0.65);
-    cap2.rotation.x = -0.16;
-    cap2.scale.set(0.75, 1, 1.25);
-    cyl3(0.18, 0.18, 6, chrome, 0, deckTop + 3, L * 0.1);
-    box9(3.2, 0.25, 0.5, dark, 0, deckTop + 5.6, L * 0.1);
-    for (const sd of [-1, 1]) for (let k = 0; k < 7; k++) {
-      const z = -L * 0.3 + k * L * 0.075;
-      const lb = box9(1.9, 1.5, 6.2, orange, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5, z);
-      box9(2, 0.25, 6.3, white, sd * (B2 * 0.5 + 0.9), top + lvl * 1.5 + 0.85, z);
-      lb.castShadow = false;
-    }
-    for (let k = 0; k < 7; k++) person((rnd6() - 0.5) * B2 * 0.7, -L * 0.08 + (rnd6() - 0.5) * L * 0.18, rnd6() < 0.3, deckTop + 0.1);
-    for (let k = 0; k < 3; k++) person((rnd6() < 0.5 ? -1 : 1) * B2 * 0.42, L * 0.22 + k * 3, false, top);
-    g.userData.deckTop = deckTop;
-  } else if (t2.id === "cabin") {
-    box9(B2 * 0.74, 1.05, L * 0.4, white, 0, top + 0.52, L * 0.02);
-    box9(B2 * 0.76, 0.32, L * 0.36, glass, 0, top + 0.72, L * 0.03);
-    box9(B2 * 0.5, 0.36, 0.05, glass, 0, top + 0.75, L * 0.22 + 0.02).rotation.x = -0.35;
-    box9(B2 * 0.66, 0.08, L * 0.34, M2(acc), 0, top + 1.09, 0);
-    box9(B2 * 0.6, 0.6, L * 0.2, white, 0, top + 1.4, -L * 0.05);
+    G.side(1, B2 * 0.372, top + 0.42, L * 0.02, L * 0.3, 0.07, acc, BM.gel);
+    G.side(-1, B2 * 0.372, top + 0.42, L * 0.02, L * 0.3, 0.07, acc, BM.gel);
+    const fb = bRound(B2 * 0.32, -L * 0.17, L * 0.09, 0.1, 0.5, 3);
+    G.walls(fb, bIn(fb, 1.02, 0.1, 0), top + 1.7, top + 2.02, W4);
+    bScreen(G, B2 * 0.27, L * 0.05, 0.3, top + 2, 0.3, 0.14);
+    bSeat(G, 0, top + 1.7, -L * 0.08, B2 * 0.42, cush);
+    bHelm(G, 0, top + 1.66, L * 0.01);
+    for (const sd of [-1, 1]) for (const q of [-0.155, 0.05]) G.bar([[sd * B2 * 0.29, top + 1.9, L * q], [sd * B2 * 0.29, top + 3.05, L * q - 0.1]], 0.025, "#e2e6ea", BM.steel, 4);
+    const rf = bRound(B2 * 0.34, -L * 0.19, L * 0.075, 0.2, 0.4, 3);
+    G.cap(rf, top + 3.05, "#c9ced2", BM.gel, -1);
+    G.block(rf, bIn(rf, 0.95, -0.06, 0.06), top + 3.05, top + 3.14, W4);
+    G.bar([[0, top + 3.1, -L * 0.1], [0, top + 4.1, -L * 0.12]], 0.025, "#e2e6ea", BM.steel, 4);
+    G.box(0.7, 0.1, 0.16, "#e9eaec", 0, top + 3.4, -L * 0.08);
+    G.bar(Array.from({ length: 11 }, (_, k) => [B2 * 0.38, top + 0.75 + Math.sin(k / 10 * 6.283) * 0.26, -L * 0.12 + Math.cos(k / 10 * 6.283) * 0.26]), 0.06, "#f04a2a", BM.cloth, 5);
+    bSeat(G, 0, top, -L * 0.42, B2 * 0.66, cush);
     for (const sd of [-1, 1]) {
-      /* a proper flybridge: a windscreen, a roof on four posts, high enough to sit under */
-      for (const q of [-0.145, 0.045]) cyl3(0.022, 0.022, 1.3, chrome, sd * B2 * 0.28, top + 2.35, L * q);
-    }
-    box9(B2 * 0.58, 0.34, 0.04, glass, 0, top + 1.87, L * 0.052).rotation.x = -0.3;
-    box9(B2 * 0.64, 0.05, L * 0.23, white, 0, top + 3.02, -L * 0.05);
-    cyl3(0.025, 0.025, 1.1, chrome, 0, top + 3.55, -L * 0.1);
-    const ring = new THREE65.Mesh(new THREE65.TorusGeometry(0.28, 0.07, 8, 18), M2("#f04a2a"));
-    ring.position.set(B2 * 0.375, top + 0.6, -L * 0.1);
-    ring.rotation.y = Math.PI / 2;
-    body.add(ring);
-    box9(B2 * 0.8, 0.4, 0.6, cushion, 0, top + 0.2, -L * 0.35);
-    try {
-      for (const sd of [-1, 1]) {
-        const pts = [new THREE65.Vector3(sd * B2 * 0.4, top + 0.45, -L * 0.42), new THREE65.Vector3(sd * B2 * 0.42, top + 0.45, -L * 0.25), new THREE65.Vector3(sd * B2 * 0.38, top + 0.45, L * 0.25), new THREE65.Vector3(sd * B2 * 0.1, top + 0.55, L * 0.46)];
-        body.add(new THREE65.Mesh(new THREE65.TubeGeometry(new THREE65.CatmullRomCurve3(pts), 20, 0.022, 5), chrome));
-      }
-    } catch {
+      const Z = [-0.15, 0, 0.12, 0.24, 0.34, 0.42, 0.475].map((k) => H3.row(L * k)), a = Z.map((r) => [sd * Math.max(0.05, r.b - 0.07), r.ys + 0.48, r.z]);
+      G.bar(a, 0.019, "#e2e6ea", BM.steel, 4);
+      for (const i of [0, 1, 2, 3, 4, 5]) G.bar([[a[i][0], a[i][1] - 0.48, a[i][2]], a[i]], 0.014, "#e2e6ea", BM.steel, 3);
+      G.glowSide(sd, B2 * 0.366, top + 1.22, L * 0.01, L * 0.24, 0.36, "#ffcf8a");
     }
     person(0, -L * 0.05, true, top + 1.7);
-    person(-B2 * 0.2, -L * 0.36, false);
-    if (rnd6() < 0.6) person(B2 * 0.22, -L * 0.33, rnd6() < 0.5);
-    if (rnd6() < 0.4) person(0, L * 0.34, true, top + 0.4);
-  } else if (t2.id === "tug") {
-    person(B2 * 0.25, -L * 0.3, false);
-    person(0, L * 0.1, false, top + 1.5);
-    box9(B2 * 0.66, 1.5, L * 0.3, M2("#e9e4d6"), 0, top + 0.75, L * 0.06);
-    box9(B2 * 0.6, 0.9, L * 0.2, M2("#e9e4d6"), 0, top + 1.95, L * 0.1);
-    box9(B2 * 0.62, 0.38, L * 0.21, glass, 0, top + 2.05, L * 0.1);
-    box9(B2 * 0.72, 0.08, L * 0.24, dark, 0, top + 2.45, L * 0.1);
-    cyl3(0.32, 0.38, 1.4, M2("#1d1d1d"), 0, top + 2.1, -L * 0.1);
-    cyl3(0.33, 0.33, 0.3, M2(acc), 0, top + 2.5, -L * 0.1);
-    cyl3(0.04, 0.04, 1.6, dark, 0, top + 3.2, L * 0.12);
-    for (const z of [-L * 0.3, -L * 0.38]) cyl3(0.12, 0.14, 0.35, dark, 0, top + 0.18, z);
-    const tyre2 = new THREE65.TorusGeometry(0.28, 0.12, 8, 14);
-    for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) {
-      const ty = new THREE65.Mesh(tyre2, M2("#1a1a1a", { roughness: 0.95 }));
-      ty.position.set(sd * (B2 * 0.5 + 0.08), top - 0.35, -L * 0.3 + k * L * 0.15);
-      ty.rotation.y = Math.PI / 2;
-      body.add(ty);
+    person(-B2 * 0.2, -L * 0.32, false);
+    if (rnd6() < 0.6) person(B2 * 0.22, -L * 0.4, true);
+    if (rnd6() < 0.4) person(0, L * 0.36, true, H3.row(L * 0.36).ys + 0.05);
+    mastY = top + 4.15;
+    mastZ = -L * 0.12;
+  } else if (id === "tug") {
+    const RB = "#c9b48a", H3 = boatHull(G, { ...base, y0: -0.5, y1: top + 0.55, rise: 0.75, rake: 0.05, flare: 0.3, fine: 0.5, full: 2.6, tuck: 0.16, well: [-L * 0.485, L * 0.37], wall: 0.1, under: "#5a1414", line: "#e8e2d0", paint: pick4(["#1f3a5f", "#7c1f1a", "#1d4a3c", "#22262b"]), paint2: "#1b1d21", trim: "#15161a", trimM: BM.rubber, edge: 0.13, deck: "#3a3d40", deckM: BM.flat, lining: RB, soleC: "#6a4a3a", soleM: BM.flat, seams: false });
+    /* a two-storey house: cabin below, wheelhouse on top with windows leaning out */
+    const C2 = bRound(B2 * 0.32, -L * 0.1, L * 0.23, 0.2, 0.7, 3);
+    G.block(C2, bIn(C2, 0.97), top, top + 1.55, W4, BM.gel, "#8d9296", BM.flat);
+    G.walls(bIn(C2, 1.01, 0.02, -0.02), bIn(C2, 1.01, 0.02, -0.02), top, top + 0.22, acc);
+    const D = bRound(B2 * 0.28, -L * 0.01, L * 0.21, 0.15, 0.6, 3), D2 = bIn(D, 1.09, 0.16, -0.03);
+    G.walls(D, D, top + 1.5, top + 2.05, W4);
+    G.walls(D, D2, top + 2.05, top + 2.75, "#1a2833", BM.glass);
+    for (let i = 0; i < D.length; i += 2) G.bar([[D[i][0] * 1.01, top + 2.03, D[i][1]], [D2[i][0] * 1.01, top + 2.77, D2[i][1]]], 0.045, W4, BM.gel, 4);
+    const rf = bIn(D, 1.24, 0.34, -0.2);
+    G.block(rf, bIn(rf, 0.94, -0.1, 0.1), top + 2.75, top + 2.93, acc);
+    G.cap(rf, top + 2.75, "#9aa0a4", BM.flat, -1);
+    for (const sd of [-1, 1]) {
+      for (const z of [0.0, 0.1]) {
+        const O = [];
+        for (let k = 0; k < 8; k++) O.push([sd * (B2 * 0.32 + 0.015), top + 0.98 + Math.sin(k / 8 * 6.283) * 0.19, L * z + Math.cos(k / 8 * 6.283) * 0.19]);
+        G.face(O, [sd, 0, 0], "#1a2833", BM.glass);
+        G.glowSide(sd, B2 * 0.32 + 0.04, top + 0.98, L * z, 0.24, 0.24, "#ffcf8a");
+      }
+      /* tyres down both sides */
+      for (let k = 0; k < 5; k++) {
+        const z = -L * 0.36 + k * L * 0.155, r = H3.row(z), T3 = Array.from({ length: 9 }, (_, i) => [sd * (r.b + 0.14), r.ys - 0.52 + Math.sin(i / 8 * 6.283) * 0.27, z + Math.cos(i / 8 * 6.283) * 0.27]);
+        G.bar(T3, 0.12, "#1a1b1d", BM.rubber, 5);
+        G.bar([[sd * r.b, r.ys, z], [sd * (r.b + 0.14), r.ys - 0.28, z]], 0.015, "#3a3a3a", BM.flat, 3);
+      }
+      G.box(0.1, 0.42, 0.75, acc, sd * B2 * 0.36, top + 1.75, -L * 0.04, BM.gel);
+      G.glowSide(sd, B2 * 0.32, top + 2.4, L * 0.1, L * 0.14, 0.42, "#ffcf8a");
     }
-    const bowF = new THREE65.Mesh(new THREE65.TorusGeometry(0.5, 0.2, 8, 14), M2("#1a1a1a", { roughness: 0.95 }));
-    bowF.position.set(0, top - 0.1, L / 2 - 0.1);
-    body.add(bowF);
-  } else if (t2.id === "sail") {
-    cyl3(0.07, 0.09, 9, M2("#d8d8d8", { metalness: 0.7, roughness: 0.3 }), 0, top + 4.5, L * 0.1);
-    const boom = cyl3(0.06, 0.06, L * 0.45, M2("#d8d8d8", { metalness: 0.7, roughness: 0.3 }), 0, top + 1.3, -L * 0.12, Math.PI / 2);
-    const sh = new THREE65.Shape();
-    sh.moveTo(0, 0);
-    sh.lineTo(0, 7.6);
-    sh.quadraticCurveTo(L * 0.2, 3.5, L * 0.44, 0);
-    sh.closePath();
-    const sailM = new THREE65.MeshStandardMaterial({ color: "#fbfaf5", roughness: 0.8, side: THREE65.DoubleSide });
-    mats9.push(sailM);
-    const sail = new THREE65.Mesh(new THREE65.ShapeGeometry(sh, 8), sailM);
-    sail.rotation.y = Math.PI / 2;
-    sail.position.set(0, top + 1.35, L * 0.1);
-    body.add(sail);
-    const jib = new THREE65.Shape();
-    jib.moveTo(0, 0);
-    jib.lineTo(0, 6.4);
-    jib.lineTo(-L * 0.36, 0);
-    jib.closePath();
-    const j = new THREE65.Mesh(new THREE65.ShapeGeometry(jib), sailM);
-    j.rotation.y = Math.PI / 2;
-    j.position.set(0, top + 0.6, L * 0.12);
-    body.add(j);
-    const line2 = (a, b) => {
-      const gg = new THREE65.BufferGeometry().setFromPoints([a, b]);
-      const l = new THREE65.Line(gg, new THREE65.LineBasicMaterial({ color: "#555" }));
-      body.add(l);
+    G.bar([[0, top + 1.4, -L * 0.075], [0, top + 3.4, -L * 0.085]], [0.42, 0.36], "#22252a", BM.flat, 10);
+    G.bar([[0, top + 2.6, -L * 0.081], [0, top + 3, -L * 0.083]], [0.41, 0.395], acc, BM.gel, 10);
+    G.bar([[0, top + 2.9, L * 0.1], [0, top + 4.5, L * 0.09]], 0.05, W4, BM.gel, 5);
+    G.bar([[-0.7, top + 3.75, L * 0.095], [0.7, top + 3.75, L * 0.095]], 0.035, W4, BM.gel, 4);
+    G.box(0.9, 0.1, 0.16, "#e9eaec", 0, top + 3.3, L * 0.12);
+    /* the towing gear and a big soft nose */
+    G.bar([[-0.55, top + 0.45, -L * 0.24], [0.55, top + 0.45, -L * 0.24]], 0.3, "#8f7a4a", BM.cloth, 8);
+    for (const x of [-0.6, 0.6]) G.box(0.1, 0.8, 0.7, "#2c3036", x, top + 0.4, -L * 0.24);
+    for (const x of [-0.35, 0.35]) G.bar([[x, top, -L * 0.36], [x, top + 0.6, -L * 0.36]], 0.09, "#2c3036", BM.gel, 6);
+    G.bar([[-0.6, top + 0.42, -L * 0.36], [0.6, top + 0.42, -L * 0.36]], 0.07, "#2c3036", BM.gel, 6);
+    const Z = [0.36, 0.43, 0.48, 0.499].map((k) => H3.row(L * k)), nose = [...Z.map((r) => [-r.b - 0.06, r.ys - 0.25, r.z]), ...Z.reverse().map((r) => [r.b + 0.06, r.ys - 0.25, r.z])];
+    G.bar(nose, 0.24, "#1a1b1d", BM.rubber, 7);
+    person(B2 * 0.3, -L * 0.3, false);
+    person(-B2 * 0.3, -L * 0.18, false);
+    mastY = top + 4.55;
+    mastZ = L * 0.09;
+  } else {
+    const H3 = boatHull(G, { ...base, y0: -0.4, y1: top + 0.22, rise: 0.26, rake: 0.16, flare: 0.36, fine: 0.36, full: 1.8, tuck: 0.3, well: [-L * 0.43, -L * 0.13], wall: 0.34, deck: W4, trim: "#8a6238", trimM: BM.teak }), dy = top + 0.22, al = "#d3d7da", mz = L * 0.1;
+    /* coachroof with long windows, the hatch, teak rails, the mast and its wires, the furled edge of the jib */
+    const C2 = bRound(B2 * 0.27, -L * 0.13, L * 0.25, 0.08, B2 * 0.25, 3), C3 = bIn(C2, 0.86, -0.4, 0.02);
+    G.block(C2, C3, dy - 0.04, dy + 0.36, W4);
+    for (const sd of [-1, 1]) {
+      G.face([[sd * B2 * 0.268, dy + 0.1, -L * 0.09], [sd * B2 * 0.268, dy + 0.1, L * 0.13], [sd * B2 * 0.246, dy + 0.26, L * 0.1], [sd * B2 * 0.246, dy + 0.26, -L * 0.09]], [sd, 0.2, 0], "#17232e", BM.glass);
+      G.glowSide(sd, B2 * 0.275, dy + 0.18, L * 0.01, L * 0.17, 0.12, "#ffcf8a");
+      G.bar([[sd * B2 * 0.19, dy + 0.42, -L * 0.1], [sd * B2 * 0.17, dy + 0.42, L * 0.12]], 0.022, "#8a6238", BM.teak, 4);
+      const Z = [-0.45, -0.3, -0.12, 0.06, 0.24, 0.38, 0.47].map((k) => H3.row(L * k)), a = Z.map((r) => [sd * Math.max(0.05, r.b - 0.06), r.ys + 0.5, r.z]);
+      G.bar(a, 0.01, "#c8cdd2", BM.steel, 3);
+      for (const q of a) G.bar([[q[0], q[1] - 0.5, q[2]], q], 0.014, "#e2e6ea", BM.steel, 3);
+      G.bar([[sd * B2 * 0.44, dy, mz - 0.1], [sd * 0.55, top + 5.4, mz], [0, top + 8.7, mz]], 0.011, "#5b6066", BM.flat, 3);
+      bSeat(G, sd * B2 * 0.24, top - 0.02, -L * 0.26, 0.34, cush, 0);
+      G.box(0.34, 0.32, L * 0.24, "#f0eee8", sd * B2 * 0.24, top + 0.16, -L * 0.28);
+      G.box(0.3, 0.05, L * 0.23, cush, sd * B2 * 0.24, top + 0.34, -L * 0.28, BM.cloth);
+    }
+    G.box(0.62, 0.05, 0.75, "#8a6238", 0, dy + 0.39, -L * 0.07, BM.teak);
+    G.bar([[0, dy + 0.3, mz], [0, top + 9, mz]], [0.085, 0.055], al, BM.gel, 7);
+    G.bar([[-0.55, top + 5.4, mz], [0.55, top + 5.4, mz]], 0.025, al, BM.gel, 4);
+    G.bar([[0, top + 9, mz], [0, H3.row(-L * 0.49).ys, -L * 0.49]], 0.011, "#5b6066", BM.flat, 3);
+    G.bar([[0, top + 8.6, mz], [0, H3.row(L * 0.485).ys + 0.05, L * 0.485]], 0.02, "#e8ebee", BM.gel, 4);
+    G.bar([[0, top + 0.1, -L * 0.42], [0, top + 0.55, -L * 0.4], [0, top + 0.62, -L * 0.31]], 0.028, "#8a6238", BM.teak, 5);
+    /* sails: curved, seamed, with the boat's colour along the edge. The jib stays put; the main swings with its boom */
+    const S3 = (Q, P0, wide, tall, belly, edge) => {
+      const nu = 6, nv = 9, at = (u, v) => {
+        const w2 = wide(v), b = Math.sin(Math.min(1, u * 0.9 + 0.06) * Math.PI) * belly * Math.sin(Math.min(1, v * 0.85 + 0.12) * Math.PI);
+        return P0(u * w2, v * tall, b, v);
+      };
+      for (let j = 0; j < nv; j++) for (const s of [1, -1]) {
+        const a = [], b = [];
+        for (let i = 0; i <= nu; i++) a.push(at(i / nu, j / nv)), b.push(at(i / nu, (j + 1) / nv));
+        Q.ribbon(a, b, [s, 0, 0], j === 0 && edge ? acc : j & 1 ? "#fbfaf5" : "#f1efe6", BM.cloth);
+      }
     };
-    const mt = new THREE65.Vector3(0, top + 9, L * 0.1);
-    line2(mt, new THREE65.Vector3(0, top, L * 0.48));
-    line2(mt, new THREE65.Vector3(0, top, -L * 0.48));
-    line2(mt, new THREE65.Vector3(-B2 * 0.45, top, L * 0.08));
-    line2(mt, new THREE65.Vector3(B2 * 0.45, top, L * 0.08));
-    box9(B2 * 0.6, 0.35, L * 0.25, white, 0, top + 0.18, L * 0.12);
-    box9(B2 * 0.62, 0.1, L * 0.2, glass, 0, top + 0.3, L * 0.12);
-    const tiller = box9(0.05, 0.05, 1, teak, 0, top + 0.45, -L * 0.4);
-    tiller.rotation.x = 0.2;
+    S3(G, (x, y, b, v) => [b, H3.row(L * 0.47).ys + 0.25 + y, L * 0.475 - (L * 0.475 - mz) * v * 0.93 - x], (v) => L * 0.37 * (1 - v) + 0.02, 7.2, 0.42, true);
+    const Q = new BoatGeo();
+    /* (drawn in the main's own space: x runs aft along the boom, as it's hung a quarter turn round) */
+    const nu = 6, nv = 10, at = (u, v) => [0.05 + u * (L * 0.42 * (1 - v ** 1.5) + 0.12), 0.12 + v * 7.4, Math.sin(Math.min(1, u * 0.9 + 0.06) * Math.PI) * 0.36 * Math.sin((v * 0.85 + 0.12) * Math.PI)];
+    for (let j = 0; j < nv; j++) for (const s of [1, -1]) {
+      const a = [], b = [];
+      for (let i = 0; i <= nu; i++) a.push(at(i / nu, j / nv)), b.push(at(i / nu, (j + 1) / nv));
+      Q.ribbon(a, b, [0, 0, s], j === 7 ? acc : j & 1 ? "#fbfaf5" : "#f1efe6", BM.cloth);
+    }
+    Q.bar([[0, 0, 0], [L * 0.45, 0, 0]], [0.06, 0.045], al, BM.gel, 6);
+    const main = new THREE65.Mesh(Q.build(), fuseCarMat());
+    main.rotation.y = Math.PI / 2;
+    main.position.set(0, top + 1.3, mz);
+    main.name = "mainsail";
+    body.add(main);
+    sails.push(main);
     person(-B2 * 0.2, -L * 0.3, true);
-    if (rnd6() < 0.6) person(B2 * 0.15, L * 0.3, false, top + 0.05);
-    g.userData.sail = [sail, j, boom];
+    if (rnd6() < 0.6) person(B2 * 0.2, -L * 0.22, true);
+    mastY = top + 9.1;
+    mastZ = mz;
   }
-  const lamp2 = (c) => {
-    const m = new THREE65.MeshBasicMaterial({ color: c, toneMapped: false });
-    mats9.push(m);
-    return new THREE65.Mesh(new THREE65.SphereGeometry(0.11, 8, 6), m);
-  };
-  const red = lamp2("#ff2a2a"), green = lamp2("#2aff6a"), whiteL = lamp2("#fff6d8");
-  red.position.set(-B2 * 0.46, top + 0.1, L * 0.22);
-  green.position.set(B2 * 0.46, top + 0.1, L * 0.22);
-  whiteL.position.set(0, t2.id === "sail" ? top + 9 : big ? (g.userData.deckTop || top) + 6.2 : top + (t2.id === "tug" ? 4 : t2.id === "cabin" ? 4.15 : 1.3), big ? L * 0.1 : -L * 0.3);
-  if (big) for (const l of [red, green, whiteL]) l.scale.setScalar(4);
-  body.add(red, green, whiteL);
-  try {
-    fuseStatic(body, new Set([red, green, whiteL, ...g.userData.sail || []]));
-  } catch (e) {
-    console.warn("[overpass] boat weld", e);
+  if (!big) {
+    const y = top + 0.36;
+    G.lamp(-B2 * 0.45, y, L * 0.2, 0.09, "#ff2a2a");
+    G.lamp(B2 * 0.45, y, L * 0.2, 0.09, "#2aff6a");
+    G.lamp(0, mastY, mastZ, 0.1, "#fff6d8");
+    geo = G.build();
+    night = G.night();
   }
-  g.userData.navs = [red, green, whiteL];
-  g.traverse((o) => {
-    if (o.isMesh) o.castShadow = true;
-  });
-  g.userData.mats = mats9;
+  void dk;
+  const hull = new THREE65.Mesh(geo, fuseCarMat()), nm = new THREE65.Mesh(night, boatNightMat());
+  hull.name = "hull";
+  hull.castShadow = true;
+  hull.receiveShadow = false;
+  if (sails[0]) sails[0].castShadow = true;
+  nm.visible = false;
+  body.add(hull, nm);
+  g.userData.navs = [nm];
+  g.userData.mats = [];
   g.userData.body = body;
-  g.userData.people = people;
+  g.userData.people = [];
+  if (sails.length) g.userData.sail = sails;
+  try {
+    const [m, P] = crewMesh(people);
+    body.add(m);
+    g.userData.people = P;
+  } catch (e) {
+    console.warn("[overpass] crew", e);
+  }
   return g;
+}
+/* scorched and sinking: its own copy of the paint, darkened */
+function boatDark(mesh) {
+  const m = fuseCarMat().clone();
+  m.color.multiplyScalar(0.28);
+  mesh.traverse((o) => {
+    if (o.isMesh && o.material && o.material.userData.fuse) o.material = m;
+  });
+  (mesh.userData.mats || (mesh.userData.mats = [])).push(m);
 }
 var TYPES2, CRUISE, HULLS, ACCENT, BOTTOM, CAR_MASS, rs, rnd6, pick4, Boats;
 var init_boats = __esm({
@@ -18807,10 +19493,7 @@ var init_boats = __esm({
         const wy = b.wy ?? this.world.heightAt(b.x, b.z);
         this.fx.boom && this.fx.boom(b.x, wy + 1.2, b.z, Math.min(12, 3 + b.type.len * 0.4));
         this.fx.splash && this.fx.splash(b.x, b.z, wy, 1);
-        for (const m of b.mesh.userData.mats || []) if (m.color && !m.isMeshBasicMaterial) {
-          m.color.multiplyScalar(0.28);
-          if (m.vertexColors) m.vertexColors = true;
-        }
+        boatDark(b.mesh);
         for (const n of b.mesh.userData.navs) n.visible = false;
         if (b.mesh.userData.sail) for (const sl of b.mesh.userData.sail.slice(0, 2)) sl.visible = false;
         const pts = b.type.pts;
@@ -18968,13 +19651,13 @@ var init_boats = __esm({
         const ppl = b.mesh.userData.people;
         if (!ppl || !ppl.length) return;
         const near = this.px != null && Math.hypot(this.px - b.x, this.pz - b.z) < 45, dim = 1 - Math.min(0.7, (this.night || 0) * 0.7);
+        crewMat().uniforms.uDim.value = dim;
         for (const P of ppl) {
           let pose = P.base;
           if (b.sink) pose = (tt * 2 + P.ph | 0) % 2 ? 6 : 7;
           else if (b.scared > 0) pose = P.seated ? 5 : 6;
           else if (near) pose = P.seated ? (tt * 1.5 + P.ph | 0) % 3 === 0 ? 5 : 4 : (tt * 2 + P.ph | 0) % 2 ? 1 : 2;
           setPose(P, pose);
-          P.sp.material.color.setScalar(dim);
         }
       }
       // push a circle (the player's car) out of any boat; returns { nx, nz, depth, boat, cx, cz } or null
@@ -21508,10 +22191,11 @@ var init_police = __esm({
           }
           if (!c.leave || c.hold > 0) {
             const cx = P.x - car.x, cz = P.z - car.z, cd = Math.hypot(cx, cz);
-            if (cd < 3.4 && cd > 0.01 && !P.foot && Math.abs((P.y || 0) - (car.y || 0) + (c.air ? 0.6 : 0)) < 2.6) {
-              const nx = cx / cd, nz = cz / cd, closing = -((pv.x - car.vx) * nx + (pv.z - car.vz) * nz);
+            const T9 = cd < 14 && !P.foot && this.c.touch ? this.c.touch(car) : null;
+            if (T9 && !P.foot && Math.abs((P.y || 0) - (car.y || 0) + (c.air ? 0.6 : 0)) < 2.6) {
+              const nx = T9[0], nz = T9[1], closing = -((pv.x - car.vx) * nx + (pv.z - car.vz) * nz);
               try {
-                this.c.contact(c, nx, nz, closing, cd);
+                this.c.contact(c, nx, nz, closing, T9);
               } catch {
               }
               if (closing > 4) c.ramCd = (this.stars >= 5 ? 2 : this.stars === 4 ? 2.8 : 4.2) + Math.random();
@@ -87151,7 +87835,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24n";
+var GAME_VER = "2026.12.24o";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -90098,17 +90782,13 @@ function guestNpcStep(dt) {
       for (const q of m.hazMats) q.emissiveIntensity = on ? 2.8 : 0.15;
     }
     const x = car.x, z = car.z, y = car.y || 0, px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
-    const rc9 = !foot && pd < 26 ? rigClash(player, car) : null, rk9 = rc9 || !!(rigSpec(car.mesh.userData.model) || rigSpec(player.model));
-    if (!foot && !ride?.riding && (rk9 ? rc9 : pd < 3.2 && pd > 0.01) && (player.y || 0) - y < (rk9 ? 3.6 : 1.55) && (player.y || 0) - y > (rk9 ? -3.6 : -2.5)) {
-      const nx = rc9 ? rc9[0] : px / pd, nz = rc9 ? rc9[1] : pz / pd, dp9 = rc9 ? rc9[2] : 3.2 - pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
-      player.x += nx * dp9;
-      player.z += nz * dp9;
-      const hit = player.bump(nx, nz, 0.3);
-      if (hit > 3) {
-        Audio2.thud(hit / 8);
-        camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-      }
-      crashDamage(Math.max(0, closing), m.fl & 1 ? 0.3 : 0.8);
+    const rk9 = !!(rigSpec(car.mesh.userData.model) || rigSpec(player.model)), up9 = (player.y || 0) - y, T9 = !foot && !ride?.riding && pd < 26 && up9 < (rk9 ? 3.6 : 1.55) && up9 > (rk9 ? -3.6 : -2.5) ? rk9 ? rigClash(player, car) : carTouch(player, car, player.vx - car.vx, player.vz - car.vz) : null;
+    if (T9) {
+      if (T9.length < 5) T9.push(player.x - T9[0] * 1.2, player.z - T9[1] * 1.2);
+      const closing = carKnock(T9, car.vx, car.vz, rk9 ? 0.95 : 0.7);
+      hitThud(closing);
+      if (!rk9) npcDent(car, T9, closing);
+      crashDamage(closing, m.fl & 1 ? 0.3 : 0.8);
       if (closing > 1.5 && performance.now() - (m.sentAt || 0) > 600) {
         m.sentAt = performance.now();
         net.npcEvent({ k: "car", id, c: Math.round(closing * 10) / 10 });
@@ -90119,7 +90799,7 @@ function guestNpcStep(dt) {
       }
       player.sync(0);
     }
-    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of rigBoxes(car) || [[x, z, car.yaw, 1.15, 2.45]]) footCarHit(bx9, bz9, y, yw9, m.sp, hw9, hl9, () => {
+    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of rigBoxes(car) || [[x, z, car.yaw, ...footBox(car.mesh)]]) footCarHit(bx9, bz9, y, yw9, m.sp, hw9, hl9, () => {
     });
   }
 }
@@ -90425,33 +91105,30 @@ function updateTraffic(dt) {
       continue;
     }
     const px = player.x - x, pz = player.z - z, pd = Math.hypot(px, pz);
-    const rc9 = pd < 26 ? rigClash(player, car) : null, rk9 = !!(a.rig || rigSpec(player.model));
-    if (!ride?.riding && (rk9 ? rc9 : pd < 3.2 && pd > 0.01) && (player.y || 0) - y < (rk9 ? 3.6 : 1.55) && (player.y || 0) - y > (rk9 ? -3.6 : -2.5)) {
-      const nx = rc9 ? rc9[0] : px / pd, nz = rc9 ? rc9[1] : pz / pd, dp9 = rc9 ? rc9[2] : 3.2 - pd, closing = -((player.vx - car.vx) * nx + (player.vz - car.vz) * nz);
-      player.x += nx * dp9;
-      player.z += nz * dp9;
-      const hit = player.bump(nx, nz, 0.3);
-      if (hit > 3) {
-        Audio2.thud(hit / 8);
-        camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-      }
-      crashDamage(Math.max(0, closing), a.drug ? 0.3 : 0.8);
+    const rk9 = !!(a.rig || rigSpec(player.model)), up9 = (player.y || 0) - y, T9 = !foot && !ride?.riding && pd < 26 && up9 < (rk9 ? 3.6 : 1.55) && up9 > (rk9 ? -3.6 : -2.5) ? rk9 ? rigClash(player, car) : carTouch(player, car, player.vx - car.vx, player.vz - car.vz) : null;
+    if (T9) {
+      if (T9.length < 5) T9.push(player.x - T9[0] * 1.2, player.z - T9[1] * 1.2);
+      const closing = carKnock(T9, car.vx, car.vz, a.rig || a.big ? 0.95 : 0.7);
+      hitThud(closing);
+      if (!rk9) npcDent(car, T9, closing);
+      crashDamage(closing, a.drug ? 0.3 : 0.8);
       if (closing > 1.5) npcHit(a, closing);
       if (closing > 6 && !a.crimed) {
         a.crimed = true;
         police.crime("ram");
       }
-      a.speed *= 0.6;
+      /* shoved from behind it's pushed along, met head-on it's stopped */
+      a.speed = Math.max(0, Math.min(28, a.speed - (T9[0] * a.dx + T9[1] * a.dz) * closing * 0.6)) * (closing > 1.5 ? 0.85 : 0.97);
       player.sync(0);
     }
-    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of a.rig && rigBoxes(car) || [[x, z, car.yaw, 1.15, 2.45]]) footCarHit(bx9, bz9, y, yw9, a.speed, hw9, hl9, () => {
+    if (foot) for (const [bx9, bz9, yw9, hw9, hl9] of a.rig && rigBoxes(car) || [[x, z, car.yaw, ...footBox(car.mesh)]]) footCarHit(bx9, bz9, y, yw9, a.speed, hw9, hl9, () => {
       a.speed *= 0.3;
       a.shaken = 2;
     });
     for (const [rid, r] of W2.remotes) {
       if (net.players.get(rid)?.rd) continue;
       const rx = r.x - x, rz = r.z - z, rd = Math.hypot(rx, rz);
-      if (rd >= 3.4 || rd < 0.01 || Math.abs((r.car.y || 0) - y) > 2.5) continue;
+      if (rd >= 9 || rd < 0.01 || Math.abs((r.car.y || 0) - y) > 2.5 || !(a.rig ? rd < 3.4 : carTouch({ mesh: r.car.mesh, x: r.x, z: r.z, yaw: r.yaw }, car, 0, 0, 0.35))) continue;
       const rsp = net.players.get(rid)?.speed || 0, rcx = Math.sin(r.yaw) * rsp, rcz = Math.cos(r.yaw) * rsp;
       const rc = -((rcx - car.vx) * (rx / rd) + (rcz - car.vz) * (rz / rd));
       if (rc > 1.5) npcHit(a, rc);
@@ -95648,9 +96325,10 @@ var police = (() => {
           return false;
         }
       },
-      contact: (c, nx, nz, closing, cd) => {
+      touch: (car) => foot || ride?.riding ? null : rigSpec(player.model) ? rigClash(player, car) : carTouch(player, car, player.vx - (car.vx || 0), player.vz - (car.vz || 0)),
+      contact: (c, nx, nz, closing, T9) => {
         if (foot || ride?.riding || W2.wreck > 0) return;
-        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz), n = police.stars, gap = 3.4 - cd, still = c.hold > 0 || c.empty;
+        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz), n = police.stars, gap = T9[2], still = c.hold > 0 || c.empty;
         /* one star: it's their car that gives way, and it never hurts yours */
         const k = still ? 0 : n <= 1 ? 1 : n === 2 ? 0.7 : 0.4;
         c.car.x -= nx * gap * k;
@@ -95660,6 +96338,8 @@ var police = (() => {
         player.z += nz * gap * (1 - k);
         if (n > 1 || mine > 2 || still) {
           const hit = player.bump(nx, nz, 0.3);
+          if (hit && player.lastBump && T9.length > 3) player.lastBump.x = T9[3], player.lastBump.z = T9[4];
+          if (T9.length > 3 && mine > 3.5 && !c.air) npcDent(c.car, T9, mine);
           if (n >= 2 && closing > 3) {
             const q = n === 2 ? 0.1 : n === 3 ? 0.25 : 0.35;
             player.vx += nx * closing * q;
@@ -99067,6 +99747,7 @@ function dmgWhere(amount) {
   }
   W2.dmgF = Math.min(1, (W2.dmgF || 0) + k * f);
   W2.dmgR = Math.min(1, (W2.dmgR || 0) + k * r);
+  if (b && performance.now() - b.t < 400) dentHit(player, b.x, b.z, b.nx, b.nz, 0.13 + amount * 0.015);
   if (f > 0.5 && !W2.steerPull) W2.steerPull = Math.random() < 0.5 ? -1 : 1;
 }
 function dmgHandling(dt) {
@@ -99982,15 +100663,12 @@ function remoteOne(id, pl, dt) {
     }
     r.car.sync(dt, pl.speed, 0);
     r.car.mesh.visible = !pl.rd;
-    const dx = player.x - r.x, dz = player.z - r.z, d = Math.hypot(dx, dz);
-    if (!pl.rd && !ride?.riding && (mode === "world" || W2.mpMap) && !paused && d < 3 && d > 0.01 && (player.y || 0) - (r.car.y || 0) < 1.55 && (player.y || 0) - (r.car.y || 0) > -2.5) {
-      const nx = dx / d, nz = dz / d, rsp = pl.speed || 0, rvx = Math.sin(r.yaw) * rsp, rvz = Math.cos(r.yaw) * rsp;
-      const closing = -((player.vx - rvx) * nx + (player.vz - rvz) * nz), a = Math.max(0, -(player.vx * nx + player.vz * nz)), b = Math.max(0, rvx * nx + rvz * nz);
-      player.x += nx * (3 - d);
-      player.z += nz * (3 - d);
-      const hit = player.bump(nx, nz, 0.3);
-      if (hit > 3) {
-        Audio2.thud(hit / 8);
+    const dx = player.x - r.x, dz = player.z - r.z, d = Math.hypot(dx, dz), rvx = Math.sin(r.yaw) * (pl.speed || 0), rvz = Math.cos(r.yaw) * (pl.speed || 0);
+    const T9 = !foot && !pl.rd && !ride?.riding && (mode === "world" || W2.mpMap) && !paused && d < 14 && r.car.mesh.visible && (player.y || 0) - (r.car.y || 0) < 1.55 && (player.y || 0) - (r.car.y || 0) > -2.5 ? carTouch(player, { mesh: r.car.mesh, x: r.x, z: r.z, yaw: r.yaw }, player.vx - rvx, player.vz - rvz) : null;
+    if (T9) {
+      const [nx, nz] = T9, a = Math.max(0, -(player.vx * nx + player.vz * nz)), b = Math.max(0, rvx * nx + rvz * nz), closing = carKnock(T9, rvx, rvz, 0.6);
+      if (closing > 3) {
+        Audio2.thud(closing / 8);
         camShake = 0.3;
       }
       if (closing > 5) {
@@ -100010,6 +100688,7 @@ function railHit(car, rc) {
   car.x += rc.nx * rc.depth;
   car.z += rc.nz * rc.depth;
   const hit = car.bumpRail(rc.nx, rc.nz);
+  if (hit > 3) car.lastBump = { nx: rc.nx, nz: rc.nz, t: performance.now() };
   if (hit > 3 && performance.now() - railT > 220) {
     railT = performance.now();
     crashDamage(hit, 0.5);
@@ -102202,6 +102881,90 @@ function resetStolen() {
   while (owners.length) dropOwner(owners.length - 1);
   while (driveAways.length) dumpMesh(driveAways.pop());
 }
+/* ---------- cars hitting things: the real outline of one against the real outline of the other ---------- */
+/* you've run into a car (T: what carTouch gave). ovx, ovz: how fast it's going; share: how much of the knock is yours. Gives how hard */
+function carKnock(T3, ovx = 0, ovz = 0, share = 0.8) {
+  const [nx, nz, d, cx, cz] = T3, p = player, vn = (p.vx - ovx) * nx + (p.vz - ovz) * nz;
+  p.x += nx * d;
+  p.z += nz * d;
+  if (vn >= 0) return 0;
+  const j = -1.22 * vn * share;
+  p.vx += j * nx;
+  p.vz += j * nz;
+  const rub = 1 - Math.min(0.2, -vn * 0.02);
+  p.vx *= rub;
+  p.vz *= rub;
+  p.lastBump = { nx, nz, x: cx, z: cz, t: performance.now() };
+  /* clipped on a corner it swings you round */
+  if (p.yawRate != null) {
+    const rx = cx - p.x, rz = cz - p.z;
+    p.yawRate = p.yawRate * 0.6 + Math.max(-1.3, Math.min(1.3, (rz * nx - rx * nz) * j * 0.13));
+  }
+  return -vn;
+}
+var hitThud = (hit) => {
+  if (hit > 3) {
+    Audio2.thud(hit / 8);
+    camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
+    if (vr.presenting) vr.pulse(Math.min(1, hit / 15), 100);
+  }
+};
+/* and the other one shows it too. Only up close, and not more than a few a second */
+var npcDentT = 0;
+function npcDent(car, T3, closing) {
+  const now = performance.now(), ud = car.mesh && car.mesh.userData;
+  if (closing < 3.5 || now < npcDentT || !ud || !ud.body || ud.bigLook || isBike(ud.model) || isPed(ud.model)) return;
+  npcDentT = now + 160;
+  try {
+    dentHit(car, T3[3], T3[4], -T3[0], -T3[1], 0.13 + closing * 0.017);
+    ud.npcD = Math.min(0.75, (ud.npcD || 0) + closing * 0.012);
+    /* (it keeps its full shape from here on, however far off) */
+    if (!(ud.dmgLv > 0.01)) ud.dmgLv = 0.02;
+    crumple(car.mesh, Math.max(0.05, ud.npcD), 0, 0);
+  } catch (e) {
+    ud.npcD = 0;
+    console.warn("[overpass] dent", e);
+  }
+}
+/* walls: three circles down the length of the car, as wide as it is, instead of one big one in the middle. Gives { nx, nz, depth, x, z } */
+function carWall() {
+  const p = player, y = p.y || 0;
+  if (world.mw || inBoat() || rigSpec(p.model) || isPed(p.model) || isBike(p.model)) return world.onDeck(p.x, p.z, y) ? null : world.collide(p.x, p.z, 1.4, y);
+  const O = carOutline(p.mesh), r = Math.max(0.6, Math.min(1.3, O.hw + 0.04)), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), at = [0, Math.min(2, O.zf - r), Math.max(-2, O.zr + r)];
+  let best = null, f = null, b = null;
+  for (let i = 0; i < 3; i++) {
+    const x = p.x + fx * at[i], z = p.z + fz * at[i], c = world.onDeck(x, z, y) ? null : world.collide(x, z, r, y);
+    if (!c) continue;
+    const q = { nx: c.nx, nz: c.nz, depth: c.depth, x: x - c.nx * r, z: z - c.nz * r };
+    if (i === 1) f = q;
+    else if (i === 2) b = q;
+    if (!best || q.depth > best.depth) best = q;
+  }
+  /* jammed across a gap that's shorter than the car: let it sit rather than bounce from one side to the other */
+  if (f && b && f.nx * b.nx + f.nz * b.nz < -0.5) {
+    best.nx = f.nx * f.depth + b.nx * b.depth;
+    best.nz = f.nz * f.depth + b.nz * b.depth;
+    const l = Math.hypot(best.nx, best.nz);
+    if (l < 0.02) return null;
+    best.nx /= l;
+    best.nz /= l;
+    best.depth = l * 0.5;
+  }
+  return best;
+}
+/* something standing still: a parked car, a dumped one, one in a garage. Gives how hard you hit it */
+function carParked(o) {
+  const dx = player.x - o.x, dz = player.z - o.z;
+  if (dx * dx + dz * dz > 120 || Math.abs((player.y || 0) - o.y) >= 1.6) return 0;
+  const rig = o.mesh && rigSpec(o.mesh.userData.model) || rigSpec(player.model), T3 = rig ? rigClash(player, o.mesh ? o : { ...o, mesh: { userData: {} } }) : carTouch(player, o, player.vx, player.vz);
+  if (!T3) return 0;
+  if (T3.length < 5) T3.push(player.x - T3[0] * 1.2, player.z - T3[1] * 1.2);
+  const hit = carKnock(T3, 0, 0, 0.85);
+  hitThud(hit);
+  if (hit > 3.5 && o.mesh && !rig) npcDent(o, T3, hit);
+  crashDamage(hit, 0.8);
+  return hit;
+}
 function parkedStep() {
   const list = [];
   if (ownCar) list.push(ownCar);
@@ -102216,21 +102979,8 @@ function parkedStep() {
     }
   }
   for (const o of list) {
-    if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, 1.15, 2.45);
-    else {
-      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz);
-      if (d < 3.2 && d > 0.01 && Math.abs((player.y || 0) - o.y) < 1.6) {
-        const nx = dx / d, nz = dz / d, closing = -(player.vx * nx + player.vz * nz);
-        player.x += nx * (3.2 - d);
-        player.z += nz * (3.2 - d);
-        const hit = player.bump(nx, nz, 0.3);
-        if (hit > 3) {
-          Audio2.thud(hit / 8);
-          camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-        }
-        crashDamage(Math.max(0, closing), 0.8);
-      }
-    }
+    if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, ...footBox(o.mesh));
+    else carParked(o);
   }
 }
 function footEnter(force, anim = !force) {
@@ -102693,6 +103443,10 @@ function vaultBody(d) {
   foot.armsNet[0].copy(_wa2[0]);
   foot.armsNet[1].copy(_wa2[1]);
 }
+var footBox = (mesh) => {
+  const O = carOutline(mesh);
+  return [O.hw + 0.05, Math.max(O.zf, -O.zr) + 0.05];
+};
 function footCarHit(cx, cz, cy2, yaw, sp2, hw, hl, onHit) {
   if (!foot || Math.abs(foot.y + foot.jy - (cy2 || 0)) > 2.2) return false;
   const c = Math.cos(yaw), sn = Math.sin(yaw), dx = foot.x - cx, dz = foot.z - cz;
@@ -105164,10 +105918,10 @@ function carBlock(x, z, r = 0.35) {
       if (h) x += h[0] * h[2], z += h[1] * h[2], out = [x, z];
       return;
     }
-    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return;
+    if (Math.abs(dx) > 8 || Math.abs(dz) > 8) return;
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
-    const hw = (model2 === "van" ? 1.12 : 1) + r, hl = (model2 === "van" ? 2.75 : 2.35) + r;
+    const [w9, l9] = footBox(car.mesh), hw = w9 + r, hl = l9 + r;
     if (Math.abs(lx) >= hw || Math.abs(lz) >= hl) return;
     if (hw - Math.abs(lx) < hl - Math.abs(lz)) lx = Math.sign(lx || 1) * hw;
     else lz = Math.sign(lz || 1) * hl;
@@ -113673,24 +114427,10 @@ function garCarsStep() {
   }
   /* they're all solid (real and instanced): you bump into them on foot and in a car */
   const hitOne = (o) => {
-    if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, 1.15, 2.45);
-    else {
-      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz);
-      if (d < 3.2 && d > 0.01 && Math.abs((player.y || 0) - o.y) < 1.6) {
-        const nx = dx / d, nz = dz / d, closing = -(player.vx * nx + player.vz * nz);
-        player.x += nx * (3.2 - d);
-        player.z += nz * (3.2 - d);
-        const hit = player.bump(nx, nz, 0.3);
-        if (hit > 3) {
-          Audio2.thud(hit / 8);
-          camShake = Math.max(camShake, Math.min(0.5, hit * 0.03));
-          if (hit > 6 && o.mesh && !(W2.alarmT > performance.now())) {
-            W2.alarmT = performance.now() + 4e3;
-            garAlarm(o);
-          }
-        }
-        crashDamage(Math.max(0, closing), 0.8);
-      }
+    if (foot) footCarHit(o.x, o.z, o.y, o.yaw, 0, ...footBox(o.mesh));
+    else if (carParked(o) > 6 && o.mesh && !(W2.alarmT > performance.now())) {
+      W2.alarmT = performance.now() + 4e3;
+      garAlarm(o);
     }
   };
   for (const o of garCars.values()) hitOne(o);
@@ -127356,11 +128096,12 @@ function frame(now) {
             player.vx = 0;
             player.vz = 0;
           }
-          const col3 = world.onDeck(player.x, player.z, player.y || 0) ? null : world.collide(player.x, player.z, 1.4, player.y || 0);
+          const col3 = carWall();
           if (col3) {
             player.x += col3.nx * col3.depth;
             player.z += col3.nz * col3.depth;
             const hit = player.bump(col3.nx, col3.nz, 0.25);
+            if (hit && player.lastBump) player.lastBump.x = col3.x, player.lastBump.z = col3.z;
             crashDamage(hit);
             if (hit > 4) {
               if (autoDrive) setAutoDrive(false, true);
