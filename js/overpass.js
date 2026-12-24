@@ -189,6 +189,7 @@ var init_planes = __esm({
       // a hit from our weapons; returns the points earned (only when it gets tagged)
       hit(p, dmg) {
         if (!p || !p.mesh || p.taggedPass) return 0;
+        p.hitT = this.t;
         p.hp -= dmg;
         p.flash = 0.12;
         if (p.hp > 0) return 0;
@@ -223,7 +224,8 @@ var init_planes = __esm({
           this.scene.add(p.tag);
           p.tagKey = "";
         }
-        p.mesh.visible = p.tag.visible = true;
+        p.mesh.visible = true;
+        p.tag.visible = false;
         p.mesh.rotation.set(0, Math.atan2(fx, fz), 0);
         p.announced = false;
       }
@@ -285,6 +287,9 @@ var init_planes = __esm({
           p.mesh.rotation.z = Math.sin(this.t * 0.3 + p.x * 1e-3) * 0.04;
           p.flash = Math.max(0, (p.flash || 0) - dt);
           p.mesh.material = p.flash > 0 ? this.flashMat : this.mats;
+          const dCam = hyp3(p.x - P.cx, p.y - P.cy, p.z - P.cz), hot = this.t - (p.hitT ?? -99) < 8;
+          p.tag.visible = dCam < (p.tag.visible ? 470 : 430) || hot && dCam < 1100;
+          if (p.tag.visible) {
           const dKm = haversine(P.lat, P.lon, p.lat, p.lon), key2 = p.taggedPass ? "T" + Math.round(dKm / 5) : Math.round(dKm / 5) + "|" + Math.round(p.hp / 30);
           if (key2 !== p.tagKey) {
             p.tagKey = key2;
@@ -292,8 +297,8 @@ var init_planes = __esm({
             drawTag(p.tag, p.taggedPass ? `${p.desc} · TAGGED` : p.desc, `${where}${p.taggedPass || !Number.isFinite(p.hp) ? "" : ` · ${Math.max(0, Math.round(p.hp / HP * 100))}%`}`, p.taggedPass);
           }
           p.tag.position.set(p.x, p.y + 16, p.z);
-          const dCam = hyp3(p.x - P.cx, p.y - P.cy, p.z - P.cz);
           p.tag.scale.set(80 * Math.max(0.5, dCam / 900) * (globalThis.__vrK || 1), 17.5 * Math.max(0.5, dCam / 900) * (globalThis.__vrK || 1), 1);
+          }
           if (!p.announced && hyp2(p.x - P.x, p.z - P.z) < 1300) {
             p.announced = true;
             this.o.onNear && this.o.onNear(p);
@@ -16600,34 +16605,26 @@ var init_daynight = __esm({
       constructor(scene2) {
         this.group = new THREE60.Group();
         scene2.add(this.group);
-        const n = 700, pos = new Float32Array(n * 3), col3 = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) {
-          const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - u * u), b = 0.45 + Math.random() * 0.55;
-          pos[i * 3] = Math.cos(a) * r * 1850;
-          pos[i * 3 + 1] = u * 1850;
-          pos[i * 3 + 2] = Math.sin(a) * r * 1850;
-          col3[i * 3] = b;
-          col3[i * 3 + 1] = b;
-          col3[i * 3 + 2] = Math.min(1, b + 0.12);
-        }
-        const g = new THREE60.BufferGeometry();
-        g.setAttribute("position", new THREE60.BufferAttribute(pos, 3));
-        g.setAttribute("color", new THREE60.BufferAttribute(col3, 3));
-        this.starMat = new THREE60.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false, toneMapped: false });
+        const [SP2, ST2, SI2] = starField(), g = new THREE60.BufferGeometry();
+        g.setAttribute("position", new THREE60.Float32BufferAttribute(SP2, 3));
+        g.setAttribute("tint", new THREE60.Float32BufferAttribute(ST2, 3));
+        g.setAttribute("info", new THREE60.Float32BufferAttribute(SI2, 3));
+        this.starMat = new THREE60.ShaderMaterial({ uniforms: { uRot: { value: new THREE60.Matrix3() }, uT: { value: 0 }, uPx: { value: 1 }, uA: { value: 0 } }, vertexShader: STAR_VS, fragmentShader: STAR_FS, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE60.AdditiveBlending });
         this.stars = new THREE60.Points(g, this.starMat);
         this.stars.renderOrder = -0.9;
         this.stars.frustumCulled = false;
+        const vp = new THREE60.Vector4();
+        this.stars.onBeforeRender = (r) => {
+          this.starMat.uniforms.uPx.value = Math.max(0.75, r.getCurrentViewport(vp).w / 900);
+        };
         this.group.add(this.stars);
-        const sunTex = discTexture((x, S2) => {
-          const g2 = x.createRadialGradient(S2 / 2, S2 / 2, 0, S2 / 2, S2 / 2, S2 / 2);
-          g2.addColorStop(0, "rgba(255,255,255,1)");
-          g2.addColorStop(0.1, "rgba(255,250,225,1)");
-          g2.addColorStop(0.16, "rgba(255,225,160,0.55)");
-          g2.addColorStop(0.5, "rgba(255,200,120,0.14)");
-          g2.addColorStop(1, "rgba(255,190,110,0)");
-          x.fillStyle = g2;
-          x.fillRect(0, 0, S2, S2);
-        });
+        /* now and then, a shooting star */
+        this.shot = new THREE60.Mesh(new THREE60.PlaneGeometry(1, 1), new THREE60.ShaderMaterial({ uniforms: { uH: { value: new THREE60.Vector3() }, uB: { value: new THREE60.Vector3() }, uA: { value: 0 } }, vertexShader: "uniform vec3 uH, uB; varying vec2 vS; void main() { vS = vec2(position.x + 0.5, position.y * 2.0); vec3 a = mix(uB, uH, vS.x), s = normalize(cross(uH - uB, uH)); vec4 p = projectionMatrix * modelViewMatrix * vec4(a * 900.0 + s * vS.y * 2.6, 1.0); gl_Position = p.xyww; }", fragmentShader: "uniform float uA; varying vec2 vS; void main() { float w = 1.0 - abs(vS.y); gl_FragColor = vec4(vec3(0.85, 0.93, 1.0) * uA * w * w * vS.x * vS.x * vS.x, 1.0); }", transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE60.AdditiveBlending, side: THREE60.DoubleSide }));
+        this.shot.renderOrder = -0.85;
+        this.shot.frustumCulled = false;
+        this.shot.visible = false;
+        this.shotT = 20;
+        this.group.add(this.shot);
         /* the moon: a proper grey face with seas and craters, lit from the side the sun's on. Redrawn only when the phase moves on */
         const moonCv = document.createElement("canvas");
         moonCv.width = moonCv.height = 256;
@@ -16680,20 +16677,39 @@ var init_daynight = __esm({
           this.group.add(s);
           return s;
         };
-        this.sun = sprite(sunTex, THREE60.AdditiveBlending);
-        this.sun.scale.setScalar(620);
         this.moon = sprite(moonTex, THREE60.NormalBlending);
         this.moon.scale.setScalar(190);
       }
-      update(cam, th) {
+      /* turn the stars to where they really are from here, at this hour, on this day of the year */
+      turn(lat, t2, gal) {
+        const d = /* @__PURE__ */ new Date(), day = (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5, R5 = skyTurn(lat, t2, day);
+        this.starMat.uniforms.uRot.value.set(...R5);
+        const m = [];
+        for (const G4 of [GAL_X, GAL_Y, GAL_Z]) for (let j = 0; j < 3; j++) m.push(G4[0] * R5[j * 3] + G4[1] * R5[j * 3 + 1] + G4[2] * R5[j * 3 + 2]);
+        gal && gal.set(...m);
+      }
+      update(cam, th, dt = 0, clear = 1) {
         this.group.visible = true;
         this.group.position.copy(cam);
-        this.starMat.opacity = th.dark * 0.95;
-        this.stars.visible = th.dark > 0.02;
-        this.sun.position.copy(th.sunDir).multiplyScalar(1700);
-        this.sun.visible = th.elev > -0.12;
-        this.sun.material.opacity = smooth4(-0.12, 0.06, th.elev);
-        this.sun.material.color.copy(th.sun);
+        const U3 = this.starMat.uniforms, a = Math.pow(th.dark, 1.5) * clear;
+        U3.uA.value = a;
+        U3.uT.value = (U3.uT.value + dt) % 628.3;
+        this.stars.visible = a > 0.01;
+        const s = this.shot, u = s.material.uniforms;
+        if ((this.shotT -= dt) <= 0 && a > 0.5) {
+          const az = Math.random() * 6.283, el = 0.5 + Math.random() * 0.6, go = Math.random() * 6.283, l = 0.25 + Math.random() * 0.3;
+          this.shotT = 22 + Math.random() * 70;
+          this.sg = { t: 0, a: [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)], d: [Math.cos(go) * l, -0.12 - Math.random() * 0.2, Math.sin(go) * l], n: 0.5 + Math.random() * 0.5 };
+        }
+        const q = this.sg;
+        if (s.visible = !!q && a > 0.3) {
+          q.t += dt;
+          const k = q.t / q.n, h = Math.min(1, k), b = Math.max(0, k - 0.45);
+          if (k > 1.4) this.sg = null;
+          u.uH.value.set(q.a[0] + q.d[0] * h, q.a[1] + q.d[1] * h, q.a[2] + q.d[2] * h).normalize();
+          u.uB.value.set(q.a[0] + q.d[0] * b, q.a[1] + q.d[1] * b, q.a[2] + q.d[2] * b).normalize();
+          u.uA.value = a * 1.6 * Math.min(1, k * 6) * Math.max(0, 1 - Math.max(0, k - 0.7) / 0.7);
+        } else if (q && a <= 0.3) this.sg = null;
         this.moon.position.copy(th.moonDir).multiplyScalar(1700);
         this.moon.visible = th.elev < 0.1;
         this.moon.material.opacity = smooth4(0.1, -0.1, th.elev) * 0.95;
@@ -16705,6 +16721,56 @@ var init_daynight = __esm({
   }
 });
 
+/* the brightest real stars: right ascension (hours), declination (degrees), how bright (lower is brighter), colour (b blue .. m red) */
+var STAR_CAT = "6.752,-16.72,-1.46,a 6.399,-52.7,-.74,f 14.261,19.18,-.05,k 14.66,-60.83,-.27,g 18.615,38.78,.03,a 5.278,46,.08,g 5.242,-8.2,.13,b 7.655,5.22,.34,f 5.919,7.41,.5,m 1.629,-57.24,.46,b 14.064,-60.37,.61,b 19.846,8.87,.76,a 12.443,-63.1,.76,b 4.599,16.51,.86,k 16.49,-26.43,1,m 13.42,-11.16,1,b 7.755,28.03,1.14,k 22.961,-29.62,1.16,a 20.69,45.28,1.25,a 12.795,-59.69,1.25,b 10.139,11.97,1.4,b 6.977,-28.97,1.5,b 7.577,31.89,1.58,a 12.519,-57.11,1.63,m 17.56,-37.1,1.62,b 5.419,6.35,1.64,b 5.438,28.61,1.65,b 9.22,-69.72,1.67,a 5.604,-1.2,1.69,b 5.679,-1.94,1.74,b 5.533,-.3,2.23,b 5.796,-9.67,2.07,b 11.062,61.75,1.79,k 11.031,56.38,2.37,a 11.897,53.69,2.44,a 12.257,57.03,3.31,a 12.9,55.96,1.77,a 13.399,54.93,2.04,a 13.792,49.31,1.86,b 2.53,89.26,1.98,f 14.845,74.16,2.08,k 15.345,71.83,3,a .675,56.54,2.24,k .153,59.15,2.27,f .945,60.72,2.47,b 1.43,60.24,2.68,a 1.907,63.67,3.37,b 20.37,40.26,2.2,f 20.77,33.97,2.5,k 19.75,45.13,2.87,b 19.512,27.96,3.1,k 23.063,28.08,2.42,m 23.079,15.21,2.48,b .22,15.18,2.83,b .14,29.09,2.06,b 1.162,35.62,2.05,m 2.065,42.33,2.1,k 3.405,49.86,1.8,f 3.136,40.96,2.1,b 3.791,24.11,2.87,b 3.748,24.11,3.7,b 3.772,24.37,3.9,b 3.765,23.95,4.1,b 3.82,24.05,3.6,b 11.818,14.57,2.1,a 10.333,19.84,2,k 11.235,20.52,2.56,a 10.122,16.76,3.5,a 10.278,23.42,3.4,f 16.005,-22.62,2.3,b 16.09,-19.8,2.6,b 17.622,-43,1.87,f 16.836,-34.29,2.3,k 18.403,-34.38,1.85,b 18.921,-26.3,2.05,b 19.044,-29.88,2.6,a 18.35,-29.83,2.7,k 18.466,-25.42,2.8,k 18.097,-30.42,3,k 18.761,-26.99,3.2,b 2.12,23.46,2,k .726,-17.99,2.04,k 9.46,-8.66,2,k 15.578,26.71,2.2,a 17.582,12.56,2.1,a 6.629,16.4,1.9,a 5.627,21.14,3,b 5.992,44.95,1.9,a";
+/* everything the night sky turns about, as unit vectors fixed among the stars */
+var skyStar = (ra, de) => {
+  const a = ra * Math.PI / 12, d = de * Math.PI / 180;
+  return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+};
+/* from the stars' own frame to ours (x east, y up, z south): which way they're turned depends on how far north you are, the hour and the day */
+function skyTurn(lat, t2, day) {
+  const p = Math.max(-89, Math.min(89, lat || 0)) * Math.PI / 180, L = ((day - 80) / 365.25 + t2 - 0.5) * Math.PI * 2, s = Math.sin(L), c = Math.cos(L), sp2 = Math.sin(p), cp2 = Math.cos(p);
+  return [-s, c, 0, cp2 * c, cp2 * s, sp2, sp2 * c, sp2 * s, -cp2];
+}
+var GAL_Z = skyStar(12.8573, 27.128), GAL_X = skyStar(17.7603, -28.936), GAL_Y = [GAL_Z[1] * GAL_X[2] - GAL_Z[2] * GAL_X[1], GAL_Z[2] * GAL_X[0] - GAL_Z[0] * GAL_X[2], GAL_Z[0] * GAL_X[1] - GAL_Z[1] * GAL_X[0]];
+function starField() {
+  let sd = 20261224;
+  const R5 = () => (sd = sd * 16807 % 2147483647) / 2147483647, P = [], C2 = [], A = [], hue = { b: [0.72, 0.82, 1], a: [0.86, 0.92, 1], f: [1, 0.98, 0.94], g: [1, 0.93, 0.8], k: [1, 0.8, 0.58], m: [1, 0.66, 0.46] };
+  const put = (v, m, k) => {
+    const h = hue[k], lum = Math.pow(10, -0.4 * (m - 2.4) * 0.62);
+    P.push(...v);
+    C2.push(...h);
+    /* size at a 900-line picture, brightness, where it is in its twinkle */
+    A.push(Math.max(1.5, Math.min(5.2, 1.7 + lum * 0.95)), Math.max(0.09, Math.min(1.6, lum * 0.8)), R5() * 6.283);
+  };
+  for (const q of STAR_CAT.split(" ")) {
+    const [a, d, m, k] = q.split(",");
+    put(skyStar(+a, +d), +m, k);
+  }
+  /* and the rest: more faint than bright, crowding in along the Milky Way */
+  for (let i = 0; i < 1500; i++) {
+    let v;
+    const m = 5.6 - 2.6 * Math.pow(R5(), 2.2), kk = R5();
+    if (i % 5 < 2) {
+      const l = (R5() - 0.5) * 6.283 * (R5() < 0.4 ? 0.35 : 1), b = (R5() + R5() + R5() - 1.5) * 0.34, c = Math.cos(b), x = c * Math.cos(l), y = c * Math.sin(l), z = Math.sin(b);
+      v = [0, 1, 2].map((j) => GAL_X[j] * x + GAL_Y[j] * y + GAL_Z[j] * z);
+    } else {
+      const u = R5() * 2 - 1, a = R5() * 6.283, r = Math.sqrt(1 - u * u);
+      v = [r * Math.cos(a), r * Math.sin(a), u];
+    }
+    put(v, m, kk < 0.25 ? "b" : kk < 0.55 ? "a" : kk < 0.72 ? "f" : kk < 0.84 ? "g" : kk < 0.95 ? "k" : "m");
+  }
+  return [P, C2, A];
+}
+var STAR_VS = `attribute vec3 tint, info; uniform mat3 uRot; uniform float uT, uPx, uA; varying vec4 vC;
+void main() {
+  vec3 v = uRot * position; float up = max(v.y, 0.0), tw = 1.0 + (0.42 - 0.34 * min(1.0, up * 1.6)) * sin(uT * (2.6 + info.z) + info.z * 9.0) * sin(uT * 1.7 + info.z * 5.0);
+  // thicker air low down: dimmer and yellower
+  float a = uA * info.y * tw * smoothstep(0.0, 0.32, v.y); vC = vec4(tint * mix(vec3(1.0, 0.8, 0.6), vec3(1.0), smoothstep(0.0, 0.4, up)), a);
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(v * 900.0, 1.0); gl_Position = v.y < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : p.xyww; gl_PointSize = info.x * uPx * (0.9 + 0.1 * tw);
+}`;
+var STAR_FS = `varying vec4 vC; void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard; gl_FragColor = vec4(vC.rgb * vC.a * (1.0 - r) * (1.0 - r * 0.5), 1.0); }`;
 /* ---------- the moon's phase. Real life: asked for online (MET Norway's free moon service), with the same thing worked out from the
    date by itself whenever that can't be reached. Or the game's own: a full cycle every eight nights ---------- */
 /* where the moon is round its month, 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter (good to well under half a day) */
@@ -29603,47 +29669,442 @@ function cabinModel() {
   g.add(cart);
   return { group: g, rows, seatX: SEAT, U: U3, belt, skin, screen: { c: sc2, t: st }, tray, cart, shades: wn, plain: pl };
 }
-function transitStop(kind, name, len) {
-  const A = Acc(), train = kind === "train", w2 = train ? 4.2 : 2.8, h = train ? 0.95 : 0.3, half = len / 2, ramp = train ? 7 : 0;
-  box2(A, "solid", w2, h, len - 2 * ramp, w2 / 2, h / 2, 0, "#b9b5ac");
-  if (ramp) for (const sd of [-1, 1]) {
-    const g2 = new THREE5.BoxGeometry(w2, h, ramp);
-    const p = g2.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      if (p.getY(i) > 0 && p.getZ(i) * sd > 0) p.setY(i, -h / 2 + 0.02);
-    }
-    g2.computeVertexNormals();
-    put2(A, "solid", g2, "#b9b5ac", w2 / 2, h / 2, sd * (half - ramp / 2));
-  }
-  box2(A, "glow", 0.35, 0.012, len - 2 * ramp, 0.55, h + 6e-3, 0, "#f2cc1b");
-  box2(A, "solid", 0.12, h, len - 2 * ramp, 0.06, h / 2, 0, "#e8e4da");
-  const shelter = (z) => {
-    const sx = w2 - 0.5;
-    box2(A, "solid", 0.1, 2.4, 3.6, sx, h + 1.2, z, "#5a636c");
-    put2(A, "glass", new THREE5.PlaneGeometry(3.4, 2.1), "#ffffff", sx - 0.07, h + 1.2, z, 0, Math.PI / 2, 0);
-    box2(A, "solid", 1.6, 0.12, 4.2, sx - 0.65, h + 2.45, z, "#2b3a55");
-    for (const dz of [-1.75, 1.75]) box2(A, "solid", 0.1, 2.4, 0.1, sx - 1.35, h + 1.2, z + dz, "#5a636c");
-    box2(A, "solid", 0.45, 0.08, 2.6, sx - 0.4, h + 0.48, z, "#8a6a4a");
-    box2(A, "solid", 0.06, 0.45, 2.4, sx - 0.4, h + 0.24, z, "#3a3d42");
+/* ---------- tram stops, station platforms and bus stops. A whole stop is one solid mesh and one sheet of glass, sharing one picture sheet (paving,
+   timber, posters, timetables and every stop's own name) and one material between every stop in town. The lit parts (the light under
+   the roof, the posters, the name) come up with the street lamps ---------- */
+var STOP_AT = { w: [2, 2, 12, 12], pave: [20, 2, 128, 128], tact: [152, 2, 64, 64], wood: [152, 70, 128, 32], hedge: [152, 106, 64, 64], tram: [284, 2, 96, 96], bus: [384, 2, 96, 96], train: [484, 2, 96, 96], tix: [220, 106, 60, 96], time: [584, 2, 120, 168], ad0: [708, 2, 152, 228], ad1: [864, 2, 152, 228], ad2: [2, 134, 146, 219], led: [284, 102, 256, 64], map: [284, 170, 256, 160], floor: [544, 174, 128, 128] };
+var STOPS_ = { s: null, names: new Map(), next: 0, m: null, g: null, by: null };
+function stopSheet() {
+  if (STOPS_.s) return STOPS_.s;
+  const c = document.createElement("canvas");
+  c.width = c.height = 1024;
+  const x = c.getContext("2d");
+  let sd = 77;
+  const R5 = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const F3 = (col3, a, b, w2, h, r = 0) => {
+    x.fillStyle = col3;
+    x.beginPath();
+    r ? x.roundRect(a, b, w2, h, r) : x.rect(a, b, w2, h);
+    x.fill();
+  }, T3 = (s, a, b, z, col3, al = "center", mx = 999, wt = 800) => {
+    x.fillStyle = col3;
+    x.font = `${wt} ${z}px Overpass, Satoshi, Arial, sans-serif`;
+    x.textAlign = al;
+    x.textBaseline = "middle";
+    x.fillText(s, a, b, mx);
+  }, cell = (k, f) => {
+    const [a, b, w2, h] = STOP_AT[k];
+    x.save();
+    x.beginPath();
+    x.rect(a - 1, b - 1, w2 + 2, h + 2);
+    x.clip();
+    x.translate(a, b);
+    f(w2, h);
+    x.restore();
+  }, V3 = (h, a, b) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, a);
+    g.addColorStop(1, b);
+    return g;
   };
-  if (train) {
-    for (const z of [-half * 0.45, half * 0.45]) shelter(z);
-    for (let z = -half + ramp + 3; z < half - ramp; z += 14) {
-      cylY(A, "solid", 0.07, 4.2, w2 - 0.35, h + 2.1, z, "#3a3d42", 8);
-      box2(A, "glow", 0.25, 0.12, 0.6, w2 - 0.55, h + 4.15, z, "#fff2d0");
+  F3("#3a3f45", 0, 0, 1024, 1024);
+  F3("#ffffff", 0, 0, 17, 17);
+  const slabs = (n, a, b) => (w2, h) => {
+    F3("#8d8a83", -1, -1, w2 + 2, h + 2);
+    for (let j = 0; j < n; j++) for (let i = -1; i < n; i++) {
+      const s = w2 / n, q = R5() * 14 - 7 | 0;
+      F3(`rgb(${a[0] + q},${a[1] + q},${a[2] + q})`, i * s + (j % 2) * s / 2 + 1, j * s + 1, s - 2, s - 2);
     }
-  } else shelter(0);
-  cylY(A, "solid", 0.06, 2.3, w2 - 0.3, h + 1.15, train ? 0 : 2.6, "#3a3d42", 8);
-  box2(A, "solid", 0.06, 0.6, 2.26, w2 - 0.3, h + 2.55, train ? 0 : 2.6, "#3a3d42");
-  const g = build(A), nm = name || (train ? "Station" : "Tram stop");
-  const tx2 = textSign("stop:" + kind + ":" + nm, nm, train ? "🚆 TRAINS" : "🚋 TRAMS", train ? "#1d3f7a" : "#0a6b4a", "#ffffff", "#ffffff", 512, 128);
-  for (const ry of [-Math.PI / 2, Math.PI / 2]) g.add(sign(tx2, 2.2, 0.55, w2 - 0.3 + (ry > 0 ? 0.04 : -0.04), h + 2.55, train ? 0 : 2.6, ry));
-  if (train) for (const z of [-half * 0.7, half * 0.7]) {
-    const s = sign(tx2, 3.6, 0.9, w2 - 0.75, h + 2.3, z, Math.PI / 2 + Math.PI);
-    g.add(s);
+    for (let i = 0; i < 900; i++) F3(R5() < 0.5 ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.08)", R5() * w2, R5() * h, 1.6, 1.6);
+    if (b) for (let i = 0; i < 7; i++) F3("rgba(40,38,36,.10)", R5() * w2, R5() * h, 5 + R5() * 5, 4 + R5() * 4, 3);
+  };
+  cell("pave", slabs(4, [184, 180, 172], true));
+  cell("floor", slabs(3, [158, 156, 152], false));
+  cell("tact", (w2, h) => {
+    F3("#e3b524", -1, -1, w2 + 2, h + 2);
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+      const a = (i + 0.5) * w2 / 5, b = (j + 0.5) * h / 5;
+      F3("rgba(90,60,0,.5)", a - 3.4, b - 2.4, 8, 8, 4);
+      F3("#f7d45a", a - 4, b - 4, 7.6, 7.6, 4);
+    }
+  });
+  cell("wood", (w2, h) => {
+    F3("#a87444", -1, -1, w2 + 2, h + 2);
+    for (let i = 0; i < 26; i++) F3(R5() < 0.5 ? "rgba(70,36,10,.22)" : "rgba(255,214,160,.2)", -4, R5() * h, w2 + 8, 0.8 + R5() * 1.2);
+  });
+  cell("hedge", (w2, h) => {
+    F3("#2f5a2c", -1, -1, w2 + 2, h + 2);
+    for (let i = 0; i < 420; i++) F3(["#3f7a38", "#28502a", "#559147", "#356a31"][i % 4], R5() * w2, R5() * h, 5, 3.4, 1.6);
+  });
+  const badge = (col3, f) => (w2, h) => {
+    F3("#ffffff", -1, -1, w2 + 2, h + 2);
+    F3(col3, 5, 5, w2 - 10, h - 10, 12);
+    x.fillStyle = "#ffffff";
+    x.strokeStyle = "#ffffff";
+    f(w2, col3);
+  }, body2 = (col3, a, w2, b, h) => {
+    F3("#ffffff", a, b, w2, h, 8);
+    F3(col3, a + 5, b + 7, w2 - 10, h * 0.42, 4);
+    F3(col3, a + 6, b + h - 13, 7, 6, 3);
+    F3(col3, a + w2 - 13, b + h - 13, 7, 6, 3);
+  };
+  cell("tram", badge("#0d6b4f", (w2, col3) => {
+    x.lineWidth = 3.5;
+    x.beginPath();
+    x.moveTo(30, 15);
+    x.lineTo(66, 15);
+    x.moveTo(48, 16);
+    x.lineTo(40, 24);
+    x.lineTo(48, 31);
+    x.stroke();
+    body2(col3, 29, 38, 30, 42);
+    x.beginPath();
+    x.moveTo(32, 80);
+    x.lineTo(64, 80);
+    x.stroke();
+  }));
+  cell("bus", badge("#1c4f9c", (w2, col3) => {
+    body2(col3, 24, 48, 22, 48);
+    F3("#ffffff", 29, 68, 9, 8, 2);
+    F3("#ffffff", 58, 68, 9, 8, 2);
+  }));
+  cell("train", badge("#24477f", (w2, col3) => {
+    body2(col3, 27, 42, 18, 50);
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(36, 70);
+    x.lineTo(28, 81);
+    x.moveTo(60, 70);
+    x.lineTo(68, 81);
+    x.stroke();
+  }));
+  cell("tix", (w2, h) => {
+    F3(V3(h, "#e24a2e", "#a92d18"), -1, -1, w2 + 2, h + 2);
+    F3("#10161c", 8, 10, w2 - 16, 30, 3);
+    F3("#7fd0ff", 11, 13, w2 - 22, 24, 2);
+    T3("TICKETS", w2 / 2, 25, 9, "#0b2a3e", "center", w2 - 26);
+    for (let i = 0; i < 9; i++) F3("#d6dade", 12 + i % 3 * 8, 48 + (i / 3 | 0) * 7, 6, 5, 1);
+    F3("#10161c", 40, 48, 12, 18, 2);
+    F3("#10161c", 12, 76, w2 - 24, 10, 3);
+  });
+  cell("time", (w2, h) => {
+    F3("#fbfaf5", -1, -1, w2 + 2, h + 2);
+    F3("#0d6b4f", 0, 0, w2, 24);
+    T3("TIMETABLE", w2 / 2, 13, 13, "#fff", "center", w2 - 12);
+    for (let i = 0; i < 17; i++) {
+      F3(i % 2 ? "#ffffff" : "#e9eee9", 5, 30 + i * 7.7, w2 - 10, 7.7);
+      T3(String(5 + i).padStart(2, "0"), 14, 34.4 + i * 7.7, 6.4, "#0d6b4f");
+      for (let k = 0; k < 5; k++) if (R5() > 0.12) T3(String(k * 12 + (R5() * 10 | 0)).padStart(2, "0"), 32 + k * 17, 34.4 + i * 7.7, 5.8, "#333", "center", 20, 600);
+    }
+  });
+  cell("map", (w2, h) => {
+    F3("#f7f5ee", -1, -1, w2 + 2, h + 2);
+    T3("TRAM NETWORK", 10, 13, 13, "#22303c", "left");
+    x.lineWidth = 6;
+    x.lineJoin = x.lineCap = "round";
+    [["#d62f3c", [[10, 60], [70, 60], [110, 95], [246, 95]]], ["#1f7fc4", [[30, 145], [80, 95], [140, 95], [190, 45], [246, 45]]], ["#2f9e58", [[128, 28], [128, 150]]], ["#f0a01e", [[10, 120], [60, 120], [110, 120], [160, 145], [240, 145]]]].forEach(([col3, P]) => {
+      x.strokeStyle = col3;
+      x.beginPath();
+      P.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p));
+      x.stroke();
+      P.forEach((p) => {
+        F3("#22303c", p[0] - 5, p[1] - 5, 10, 10, 5);
+        F3("#ffffff", p[0] - 3, p[1] - 3, 6, 6, 3);
+      });
+    });
+  });
+  cell("led", (w2, h) => {
+    F3("#0a0c0e", -1, -1, w2 + 2, h + 2);
+    T3("WELCOME", w2 / 2, 22, 21, "#ffab2e", "center", w2 - 16, 700);
+    T3("MIND THE STEP", w2 / 2, 47, 15, "#c87e16", "center", w2 - 16, 700);
+  });
+  /* posters. All made up */
+  cell("ad0", (w2, h) => {
+    F3(V3(h, "#f8c45a", "#e2603a"), -1, -1, w2 + 2, h + 2);
+    F3("#fff4dc", 22, 78, w2 - 44, 74, 37);
+    for (let i = 0; i < 5; i++) {
+      const a = 36 + i * 20, b = 112 + (i % 2) * 10;
+      x.fillStyle = "#f3dda6";
+      x.strokeStyle = "#b9843e";
+      x.lineWidth = 2;
+      x.beginPath();
+      x.arc(a, b, 13, Math.PI, 0);
+      x.closePath();
+      x.fill();
+      x.stroke();
+    }
+    T3("PIEROGI", w2 / 2, 32, 28, "#5a1c10", "center", w2 - 16, 900);
+    T3("NIGHT", w2 / 2, 57, 24, "#5a1c10", "center", w2 - 16, 900);
+    T3("EVERY THURSDAY", w2 / 2, 180, 14, "#fff", "center", w2 - 16);
+    T3("(and most other days)", w2 / 2, 200, 10, "#ffe9c4", "center", w2 - 16, 600);
+  });
+  cell("ad1", (w2, h) => {
+    F3(V3(h, "#1b2f6e", "#6a3f9c"), -1, -1, w2 + 2, h + 2);
+    for (let i = 0; i < 40; i++) F3("rgba(255,255,255,.7)", R5() * w2, R5() * 120, 1.4, 1.4);
+    F3("#ffe9a8", 100, 22, 28, 28, 14);
+    [[10, 120, 26], [38, 90, 20], [60, 108, 30], [92, 70, 18], [112, 100, 32]].forEach(([a, b, q]) => {
+      F3("#0d1436", a, b, q, 170 - b);
+      for (let i = 0; i < 12; i++) if (R5() < 0.6) F3("#ffd46a", a + 3 + R5() * (q - 8), b + 6 + R5() * (155 - b), 3, 3);
+    });
+    F3("#0d1436", 0, 166, w2, 66);
+    T3("LEAVE THE CAR.", w2 / 2, 184, 16, "#fff", "center", w2 - 14);
+    T3("Someone will steal it", w2 / 2, 204, 11, "#b9c4ff", "center", w2 - 14, 600);
+    T3("anyway.", w2 / 2, 217, 11, "#b9c4ff", "center", w2 - 14, 600);
+  });
+  cell("ad2", (w2, h) => {
+    F3(V3(h, "#e9f4ee", "#a9d6c0"), -1, -1, w2 + 2, h + 2);
+    F3("#c9966a", 34, 82, 78, 62, 4);
+    F3("#a87a50", 34, 82, 78, 12, 3);
+    F3("#e0b88e", 68, 82, 10, 62);
+    T3("BUNGLE", w2 / 2, 34, 28, "#14503a", "center", w2 - 14, 900);
+    T3("It's on its way.", w2 / 2, 60, 13, "#14503a", "center", w2 - 14, 700);
+    T3("To somewhere.", w2 / 2, 176, 16, "#14503a", "center", w2 - 14, 800);
+  });
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return STOPS_.s = { c, x, t: t2, F3, T3 };
+}
+/* a stop's own name on the sheet: its corner of it, or a plain one if every space is taken */
+function stopName(key2, name, kind, live) {
+  const S2 = stopSheet(), N9 = STOPS_.names, W3 = 338, H3 = 44, max = 39;
+  let q = N9.get(key2);
+  if (q && q.nm === name) return q.r;
+  let i = q ? q.i : -1;
+  if (i < 0 && N9.size < max) {
+    const used = new Set([...N9.values()].map((v) => v.i));
+    for (i = 0; used.has(i); ) i++;
   }
-  g.userData.platform = { w: w2, h, len, ramp };
-  return g;
+  /* no room: take the space of one that isn't on the map any more */
+  if (i < 0) {
+    for (const [k, v] of N9) if (!live || !live(k)) {
+      i = v.i;
+      N9.delete(k);
+      break;
+    }
+  }
+  if (i < 0) return null;
+  const a = 2 + i % 3 * 341, b = 400 + (i / 3 | 0) * 48, col3 = kind === "bus" ? "#1c4f9c" : kind === "train" ? "#24477f" : "#0d6b4f";
+  S2.F3(col3, a - 1, b - 1, W3 + 2, H3 + 2);
+  S2.F3("#ffffff", a, b + H3 - 4, W3, 2);
+  S2.T3(name, a + W3 / 2, b + H3 / 2 - 1, 27, "#ffffff", "center", W3 - 20);
+  S2.t.needsUpdate = true;
+  q = { i, nm: name, r: [a, b, W3, H3] };
+  N9.set(key2, q);
+  return q.r;
+}
+function stopMats() {
+  if (STOPS_.m) return STOPS_.m;
+  const m = new THREE5.MeshLambertMaterial({ map: stopSheet().t, vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uStopN = ROOM_NIGHT;
+    sh.vertexShader = "attribute float lit; varying float vLit;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vLit = lit;");
+    sh.fragmentShader = "varying float vLit; uniform float uStopN;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vLit * (0.12 + 0.88 * uStopN);");
+  };
+  m.customProgramCacheKey = () => "stop-1";
+  STOPS_.g = new THREE5.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, side: THREE5.DoubleSide });
+  return STOPS_.m = m;
+}
+/* build things standing at (ox, oy, oz) turned by yaw, straight into the world's own coordinates */
+function stopKit() {
+  const mk = () => ({ P: [], N: [], U: [], C: [], L: [] }), S2 = mk(), G4 = mk(), col3 = new THREE5.Color();
+  let ox = 0, oy = 0, oz = 0, cs = 1, sn = 0;
+  const v = (O2, p, n, u, l) => {
+    O2.P.push(ox + p[0] * cs + p[2] * sn, oy + p[1], oz - p[0] * sn + p[2] * cs);
+    O2.N.push(n[0] * cs + n[2] * sn, n[1], -n[0] * sn + n[2] * cs);
+    O2.U.push(u[0], u[1]);
+    O2.C.push(col3.r, col3.g, col3.b);
+    O2.L.push(l);
+  };
+  const K9 = {
+    at(x, y, z, yaw) {
+      ox = x, oy = y, oz = z, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    },
+    /* bottom left, bottom right, top right, top left as you look at it. l: how much it glows at night, all over or [bottom, top] */
+    q(k, a, b, c, d, tint = "#ffffff", l = 0, ns = null) {
+      const O2 = k === "glass" ? G4 : S2, r = Array.isArray(k) ? k : STOP_AT[k === "glass" ? "w" : k], pl = r === STOP_AT.w, e = pl ? 5 : 0.8;
+      const u0 = (r[0] + e) / 1024, u1 = (r[0] + r[2] - e) / 1024, w0 = 1 - (r[1] + r[3] - e) / 1024, w1 = 1 - (r[1] + e) / 1024;
+      const x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = d[0] - a[0], y2 = d[1] - a[1], z2 = d[2] - a[2];
+      let n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2];
+      const m = hyp3(n[0], n[1], n[2]) || 1, l0 = Array.isArray(l) ? l[0] : l, l1 = Array.isArray(l) ? l[1] : l;
+      n = [n[0] / m, n[1] / m, n[2] / m];
+      col3.set(tint);
+      const V6 = [[a, [u0, w0], l0, 0], [b, [u1, w0], l0, 0], [c, [u1, w1], l1, 1], [d, [u0, w1], l1, 1]];
+      for (const i of [0, 1, 2, 0, 2, 3]) v(O2, V6[i][0], ns ? ns[V6[i][3]] : n, V6[i][1], V6[i][2]);
+    },
+    up(k, w2, h, x, y, z, ry = 0, tint, l) {
+      const c = Math.cos(ry) * w2 / 2, s = -Math.sin(ry) * w2 / 2;
+      K9.q(k, [x - c, y - h / 2, z - s], [x + c, y - h / 2, z + s], [x + c, y + h / 2, z + s], [x - c, y + h / 2, z - s], tint, l);
+    },
+    lay(k, w2, d, x, y, z, tint, l, down = false) {
+      const a = [x - w2 / 2, y, z + d / 2], b = [x + w2 / 2, y, z + d / 2], c = [x + w2 / 2, y, z - d / 2], e = [x - w2 / 2, y, z - d / 2];
+      down ? K9.q(k, e, c, b, a, tint, l) : K9.q(k, a, b, c, e, tint, l);
+    },
+    /* f: which sides it has (f +z, b -z, l -x, r +x, t top, u underneath) */
+    box(w2, h, d, x, y, z, tint, f = "fblrt", k = "w", l = 0) {
+      for (const e of f) e === "t" ? K9.lay(k, w2, d, x, y + h / 2, z, tint, l) : e === "u" ? K9.lay("w", w2, d, x, y - h / 2, z, tint, l, true) : e === "f" ? K9.up(k, w2, h, x, y, z + d / 2, 0, tint, l) : e === "b" ? K9.up(k, w2, h, x, y, z - d / 2, Math.PI, tint, l) : e === "r" ? K9.up(k, d, h, x + w2 / 2, y, z, Math.PI / 2, tint, l) : K9.up(k, d, h, x - w2 / 2, y, z, -Math.PI / 2, tint, l);
+    },
+    post(r, y0, y1, x, z, tint, n = 6) {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.2832, b = (i + 1) / n * 6.2832;
+        K9.q("w", [x + Math.sin(a) * r, y0, z + Math.cos(a) * r], [x + Math.sin(b) * r, y0, z + Math.cos(b) * r], [x + Math.sin(b) * r, y1, z + Math.cos(b) * r], [x + Math.sin(a) * r, y1, z + Math.cos(a) * r], tint);
+      }
+    },
+    /* the two finished shapes: solid, and glass (or null) */
+    geos() {
+      return [S2, G4].map((O2) => {
+        if (!O2.P.length) return null;
+        const g = new THREE5.BufferGeometry(), F3 = (a, n) => new THREE5.Float32BufferAttribute(a, n);
+        g.setAttribute("position", F3(O2.P, 3));
+        g.setAttribute("normal", F3(O2.N, 3));
+        g.setAttribute("color", F3(O2.C, 3));
+        if (O2 === S2) g.setAttribute("uv", F3(O2.U, 2)), g.setAttribute("lit", F3(O2.L, 1));
+        return g;
+      });
+    },
+    get tris() {
+      return (S2.P.length + G4.P.length) / 9;
+    }
+  };
+  return K9;
+}
+var STOP_DK = "#2b3138", STOP_MID = "#59626b";
+/* the shelter: its back at x = bx, open towards -x, len long about z, standing on y */
+function stopShelter(K9, bx2, y, z, len, acc, name, kind, ad) {
+  const D = 1.62, H3 = 2.42, h2 = len / 2, fx = bx2 - D, n = Math.max(2, Math.round(len / 1.7)), p = len / n;
+  K9.lay("floor", D + 0.12, len, bx2 - D / 2, y + 6e-3, z, "#ffffff", 0.34);
+  /* frame: posts at the back, two slim ones at the front, a rail along the top and by the ground */
+  for (let i = 0; i <= n; i++) K9.box(0.07, H3, 0.07, bx2, y + H3 / 2, z - h2 + i * p, STOP_DK, "fblr");
+  for (const s of [-1, 1]) K9.box(0.07, H3, 0.07, fx + 0.34, y + H3 / 2, z + s * (h2 - 0.04), STOP_DK, "fblr");
+  for (const a of [0.16, 2.2]) K9.box(0.05, 0.06, len, bx2, y + a, z, STOP_MID, "lrtu");
+  /* glass: the back in panes, with a row of dots at eye level so nobody walks into it, and one end */
+  for (let i = 0; i < n; i++) K9.up("glass", p - 0.08, 1.98, bx2, y + 1.18, z - h2 + (i + 0.5) * p, -Math.PI / 2, "#bfe3ea");
+  K9.up("glass", D - 0.46, 1.98, bx2 - (D - 0.46) / 2 - 0.05, y + 1.18, z - h2 + 0.02, 0, "#bfe3ea");
+  for (let i = 0; i < n * 5; i++) K9.up("w", 0.05, 0.05, bx2 - 0.012, y + 1.45, z - h2 + (i + 0.5) * p / 5, -Math.PI / 2, "#e8eef0");
+  /* the other end's a lit poster case, one each side */
+  K9.box(1.24, 1.98, 0.13, bx2 - 0.72, y + 1.18, z + h2 - 0.03, STOP_DK, "fblrt");
+  K9.up("ad" + ad % 3, 1.1, 1.65, bx2 - 0.72, y + 1.2, z + h2 + 0.042, 0, "#ffffff", 0.95);
+  K9.up("ad" + (ad + 1) % 3, 1.1, 1.65, bx2 - 0.72, y + 1.2, z + h2 - 0.102, Math.PI, "#ffffff", 0.95);
+  /* roof: a shallow wing, thin at the edges, higher at the front, with a strip of light let into it */
+  const R5 = [[bx2 + 0.22, 2.5], [bx2 - 0.35, 2.66], [bx2 - 1.0, 2.75], [fx + 0.05, 2.79], [fx - 0.3, 2.78]], zz = h2 + 0.24, U3 = [0.05, 0.09, 0.1, 0.09, 0.05];
+  for (let i = 0; i < R5.length - 1; i++) {
+    const [a, b] = R5[i], [c, d] = R5[i + 1], lt = i === 1 || i === 2;
+    K9.q("w", [a, y + b, z + zz], [a, y + b, z - zz], [c, y + d, z - zz], [c, y + d, z + zz], acc);
+    K9.q("w", [c, y + d - U3[i + 1], z + zz], [c, y + d - U3[i + 1], z - zz], [a, y + b - U3[i], z - zz], [a, y + b - U3[i], z + zz], lt ? "#f6f2e8" : "#d9dcdf", lt ? 0.85 : 0.4);
+    for (const s of [-1, 1]) {
+      const e = z + s * zz, f = [[a, y + b - U3[i], e], [c, y + d - U3[i + 1], e], [c, y + d, e], [a, y + b, e]];
+      s > 0 ? K9.q("w", f[1], f[0], f[3], f[2], STOP_DK) : K9.q("w", ...f, STOP_DK);
+    }
+  }
+  /* the name along the front edge, facing the track, and on the back */
+  const nw = Math.min(len - 0.3, 3.4), nh = nw * 44 / 338;
+  K9.box(0.06, nh + 0.08, nw + 0.12, fx - 0.32, y + 2.76, z, STOP_DK, "fblrtu");
+  for (const s of [-1, 1]) K9.up(name || (kind === "bus" ? "bus" : "tram"), name ? nw : nh, nh, fx - 0.32 + s * 0.034, y + 2.76, z, s * Math.PI / 2, "#ffffff", 0.9);
+  /* a timber bench on steel legs, with a back and arms */
+  const bl = Math.min(2.6, len - 1.6), bz = z - h2 + 0.55 + bl / 2, sx = bx2 - 0.42;
+  for (let i = 0; i < 4; i++) K9.box(0.1, 0.045, bl, sx - 0.17 + i * 0.115, y + 0.46, bz, "#ffffff", "fblrtu", "wood");
+  for (let i = 0; i < 2; i++) K9.box(0.035, 0.11, bl, sx + 0.25 + i * 0.03, y + 0.68 + i * 0.16, bz, "#ffffff", "fblrt", "wood");
+  for (const s of [-1, 0, 1]) K9.box(0.42, 0.04, 0.05, sx, y + 0.42, bz + s * (bl / 2 - 0.12), STOP_DK, "fblr"), K9.box(0.05, 0.42, 0.05, sx, y + 0.21, bz + s * (bl / 2 - 0.12), STOP_DK, "fblr"), s && K9.box(0.36, 0.035, 0.05, sx, y + 0.69, bz + s * (bl / 2 - 0.05), STOP_DK, "fblrt");
+  return [sx - 0.03, y + 0.5, bz, bl];
+}
+/* a pole with the flag, the timetable and (at a tram stop) the arrivals board. Returns where the board's face is */
+function stopPole(K9, x, y, z, kind, name, acc) {
+  K9.post(0.05, y, y + 3.35, x, z, STOP_DK, 7);
+  K9.box(0.09, 0.62, 0.62, x, y + 3.02, z + 0.38, STOP_DK, "fblrtu");
+  for (const s of [-1, 1]) K9.up(kind, 0.56, 0.56, x + s * 0.048, y + 3.02, z + 0.38, s * Math.PI / 2, "#ffffff", 0.7);
+  K9.box(0.07, 0.94, 0.68, x, y + 1.5, z + 0.4, STOP_DK, "fblrtu");
+  for (const s of [-1, 1]) K9.up("time", 0.6, 0.84, x + s * 0.038, y + 1.5, z + 0.4, s * Math.PI / 2, "#ffffff", 0.45);
+}
+function stopBin(K9, x, y, z) {
+  K9.post(0.2, y + 0.12, y + 0.86, x, z, "#4a525a", 8);
+  K9.post(0.215, y + 0.86, y + 0.95, x, z, "#e0b23a", 8);
+  K9.lay("w", 0.3, 0.3, x, y + 0.94, z, "#14171a");
+  K9.box(0.1, 0.13, 0.1, x, y + 0.06, z, STOP_DK, "fblr");
+}
+function stopLamp(K9, x, y, z, h, dir) {
+  K9.post(0.055, y, y + h, x, z, STOP_DK, 6);
+  K9.box(0.74, 0.07, 0.16, x + dir * 0.36, y + h, z, STOP_DK, "fblrt");
+  K9.lay("w", 0.56, 0.11, x + dir * 0.4, y + h - 0.036, z, "#fff1d2", 1.6, true);
+}
+/* a tram stop or a station platform, from the track's edge (x = 0) outwards, len long. Returns its size, its seats and its board */
+function stopParts(K9, kind, name, len, seed2) {
+  const train = kind === "train", w2 = train ? 4.2 : 2.8, h = train ? 0.95 : 0.3, half = len / 2, ramp = train ? 7 : 0, fl = half - ramp, h9 = Math.abs(seed2 | 0), acc = ["#1f6f5c", "#8f2f2c", "#2a4f86", "#3a4148"][h9 % 4], seats = [], y = h;
+  /* paved in lengths, lit from above near the shelter; a pale stone edge, then the raised yellow studs */
+  const n = Math.round(fl * 2 / 2.6), p = fl * 2 / n, sh = train ? [-fl * 0.52, fl * 0.52] : [0], glow = (z) => 0.3 * Math.max(0, ...sh.map((s) => 1 - Math.abs(z - s) / 8)) + 0.05;
+  for (let i = 0; i < n; i++) {
+    const z = -fl + (i + 0.5) * p, m = train ? 2 : 1, pw = (w2 - 0.82) / m;
+    for (let k = 0; k < m; k++) K9.lay("pave", pw, p, 0.82 + (k + 0.5) * pw, y, z, "#ffffff", glow(z));
+    for (let k = 0; k < 6; k++) K9.lay("tact", 0.44, p / 6, 0.6, y + 2e-3, z - p / 2 + (k + 0.5) * p / 6, "#ffffff", glow(z) + 0.05);
+  }
+  K9.lay("w", 0.38, fl * 2, 0.19, y, 0, "#e9e5da", 0.12);
+  K9.up("w", fl * 2, h, 0, h / 2, 0, -Math.PI / 2, "#cfcabd");
+  K9.up("w", fl * 2, h, w2, h / 2, 0, Math.PI / 2, "#a39f96");
+  for (const s of [-1, 1]) {
+    if (!ramp) {
+      K9.up("w", w2, h, w2 / 2, h / 2, s * fl, s > 0 ? 0 : Math.PI, "#aeaaa0");
+      continue;
+    }
+    const a = [0, h, s * fl], b = [w2, h, s * fl], c = [w2, 0.02, s * half], d = [0, 0.02, s * half];
+    s > 0 ? K9.q("floor", d, c, b, a) : K9.q("floor", c, d, a, b);
+    for (const e of [0, w2]) {
+      const q = [[e, 0, s * fl], [e, 0, s * half], [e, 0.02, s * half], [e, h, s * fl]];
+      e > 0 === s > 0 ? K9.q("w", q[1], q[0], q[3], q[2], "#a39f96") : K9.q("w", ...q, "#a39f96");
+    }
+  }
+  const L = train ? 7.2 : Math.min(5.4, len * 0.34), bx2 = w2 - 0.32, back = w2 - 0.14;
+  for (const z of sh) seats.push(stopShelter(K9, bx2, y, z, L, acc, name, kind, h9 >> 2));
+  /* a railing along the back wherever there isn't a shelter */
+  const spans = [];
+  let z0 = -fl + 0.2;
+  for (const z of [...sh.map((s) => [s - L / 2 - 0.35, s + L / 2 + 0.35]), [fl - 0.2, fl]]) {
+    if (z[0] - z0 > 1.5) spans.push([z0, z[0]]);
+    z0 = z[1];
+  }
+  for (const [a, b] of spans) {
+    const m = Math.max(1, Math.round((b - a) / 2.2)), q = (b - a) / m;
+    for (let i = 0; i <= m; i++) K9.box(0.05, 1.05, 0.05, back, y + 0.525, a + i * q, STOP_DK, "fblr");
+    for (const e of [0.38, 0.7, 1.05]) K9.box(e > 1 ? 0.07 : 0.03, e > 1 ? 0.06 : 0.03, b - a, back, y + e, (a + b) / 2, e > 1 ? acc : STOP_MID, "lrtu");
+  }
+  const pz = sh[0] + L / 2 + 1.15;
+  stopPole(K9, bx2 - 0.28, y, pz, kind, name, acc);
+  stopBin(K9, bx2 - 0.12, y, sh[0] - L / 2 - 0.75);
+  /* ticket machine */
+  const tz = sh[0] - L / 2 - 1.5;
+  K9.box(0.42, 1.6, 0.62, bx2 - 0.08, y + 0.8, tz, "#b23520", "fblrt");
+  K9.up("tix", 0.58, 0.93, bx2 - 0.294, y + 1.1, tz, -Math.PI / 2, "#ffffff", 0.55);
+  /* flower boxes and lamps along the rest */
+  for (const s of [-1, 1]) {
+    const e = s * (fl - 1.7);
+    if (Math.abs(e - pz) > 1.6 && Math.abs(e - tz) > 1.6) K9.box(0.5, 0.42, 1.5, back - 0.36, y + 0.21, e, "#6f767c", "fblr"), K9.box(0.44, 0.34, 1.42, back - 0.36, y + 0.55, e, "#ffffff", "fblrt", "hedge");
+  }
+  if (train) for (let z = -fl + 3; z <= fl - 2.9; z += Math.max(9, (fl * 2 - 6) / 6)) sh.some((s) => Math.abs(z - s) < L / 2 + 0.8) || stopLamp(K9, back - 0.12, y, z, 4.1, -1);
+  else for (const s of [-1, 1]) stopLamp(K9, back - 0.1, y, s * (fl - 0.6), 3.7, -1);
+  if (train) for (const z of [-fl * 0.86, 0, fl * 0.86]) if (name) {
+    /* the station's name again along the platform */
+    for (const s of [-1, 1]) K9.post(0.035, y, y + 2.1, back - 0.08, z + s * 1.2, STOP_DK, 5);
+    K9.box(0.07, 0.48, 3.1, back - 0.08, y + 1.95, z, STOP_DK, "fblrtu");
+    for (const s of [-1, 1]) K9.up(name, 2.98, 0.39, back - 0.08 + s * 0.038, y + 1.95, z, s * Math.PI / 2, "#ffffff", 0.85);
+  }
+  /* the arrivals board hangs from an arm over the platform, square to anybody walking along it */
+  const board = { x: 1.28, y: y + 2.62, z: pz, w: 1.5, h: 0.42 };
+  K9.box(bx2 - 0.28 - 0.5, 0.06, 0.07, (bx2 - 0.28 + 0.5) / 2, y + 2.93, pz, STOP_DK, "fblrtu");
+  K9.box(board.w + 0.1, board.h + 0.1, 0.12, board.x, board.y, pz, "#14171a", "fblrtu");
+  for (const s of [-1, 1]) K9.up("led", board.w, board.h, board.x, board.y, pz + s * 0.063, s > 0 ? 0 : Math.PI, "#ffffff", 1);
+  return { w: w2, h, len, ramp, seats, board };
+}
+/* solid + glass meshes from a kit, ready to go on the map */
+function stopMeshes(K9, Mesh2, far) {
+  const m = stopMats();
+  return K9.geos().map((g, i) => {
+    if (!g) return null;
+    const o = new Mesh2(g, i ? STOPS_.g : m);
+    o.castShadow = o.receiveShadow = !i;
+    o.matrixAutoUpdate = false;
+    o.userData.far = i ? Math.min(far, 170) : far;
+    /* (the glass just appears: fading it in would make it solid for a moment) */
+    if (i) o.userData.fading = true;
+    return o;
+  }).filter(Boolean);
 }
 /* malls don't all look alike any more: each one picks (from its name) one of four fronts and one of six colour schemes.
    0 the flat glass canopy on columns, 1 a tall arched glass atrium in brick, 2 a modern front with a slanted cantilever roof,
@@ -65500,22 +65961,8 @@ var World = class {
   }
   // ---------- bus stops: a pole with a BUS flag (and a shelter where there is one), on the pavement by the road ----------
   busStopsBuild(t2, list) {
-    const x0 = t2.i * TILE, z0 = t2.j * TILE, A = [], C2 = new THREE33.Color(), bs = this.busStops || (this.busStops = []);
-    const put4 = (g, col3, x, y, z, ry = 0) => {
-      g = g.toNonIndexed();
-      C2.set(col3);
-      const n = g.attributes.position.count, a = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        a[i * 3] = C2.r;
-        a[i * 3 + 1] = C2.g;
-        a[i * 3 + 2] = C2.b;
-      }
-      g.setAttribute("color", new THREE33.BufferAttribute(a, 3));
-      if (g.attributes.uv) g.deleteAttribute("uv");
-      g.rotateY(ry);
-      g.translate(x, y, z);
-      A.push(g);
-    };
+    const x0 = t2.i * TILE, z0 = t2.j * TILE, bs = this.busStops || (this.busStops = []), K9 = stopKit();
+    let any = false;
     for (const q of list.slice(0, 40)) {
       let [x, z] = this.proj(q.lat, q.lon);
       if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE || bs.some((b) => b.key === q.key)) continue;
@@ -65528,27 +65975,25 @@ var World = class {
         yaw = Math.atan2(ex, ez);
       }
       const y = this.elev.at(x, z);
-      put4(new THREE33.CylinderGeometry(0.05, 0.05, 2.8, 6), "#5a5f66", x, y + 1.4, z);
-      put4(new THREE33.BoxGeometry(0.06, 0.5, 0.45), "#1f5fd1", x, y + 2.55, z, yaw);
-      put4(new THREE33.BoxGeometry(0.065, 0.14, 0.4), "#ffffff", x, y + 2.6, z, yaw);
+      /* away from the road is +x here */
+      const sg = r ? Math.sign((x - r.px) * Math.cos(yaw) - (z - r.pz) * Math.sin(yaw)) || 1 : 1;
+      if (sg < 0) yaw += Math.PI;
+      K9.at(x, y, z, yaw);
+      any = true;
+      stopPole(K9, 0, 0, 0, "bus", null, "#1c4f9c");
       if (q.shelter) {
-        const s = Math.sin(yaw), c = Math.cos(yaw);
-        put4(new THREE33.BoxGeometry(1.4, 0.08, 3.2), "#3a4050", x + c * 0.9, y + 2.4, z - s * 0.9, yaw);
-        put4(new THREE33.BoxGeometry(0.4, 0.45, 2.4), "#8a6a4a", x + c * 1.3, y + 0.25, z - s * 1.3, yaw);
+        const [a, b, d, l] = stopShelter(K9, 2.05, 0, -2.6, 3.6, "#2a4f86", null, "bus", Math.abs(Math.round(x + z)));
+        stopBin(K9, 1.7, 0, 0.55);
         /* (you can sit on it: it runs along the shelter, facing the stop) */
-        for (const q2 of [-0.55, 0.55]) (this.benches = this.benches || []).push({ x: x + c * 1.3 + s * q2, z: z - s * 1.3 + c * q2, y: y + 0.48, ry: yaw - Math.PI / 2, tile: t2.key, bus: true });
+        for (const e of [-0.5, 0.5]) (this.benches = this.benches || []).push({ x: x + a * Math.cos(yaw) + (d + e) * Math.sin(yaw), z: z - a * Math.sin(yaw) + (d + e) * Math.cos(yaw), y: y + b, ry: yaw - Math.PI / 2, tile: t2.key, bus: true });
       }
       bs.push({ key: q.key, x, z, tile: t2.key, name: q.name });
     }
-    if (!A.length) return;
-    const geo4 = mergeGeometries11(A, false);
-    A.forEach((g) => g.dispose());
-    geo4.computeVertexNormals();
-    const m = new THREE33.Mesh(geo4, this._bsMat || (this._bsMat = new THREE33.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 })));
-    m.castShadow = true;
-    m.userData.far = 300;
-    this.group.add(m);
-    t2.meshes.push(m);
+    if (!any) return;
+    for (const m of stopMeshes(K9, THREE33.Mesh, 300)) {
+      this.group.add(m);
+      t2.meshes.push(m);
+    }
   }
   // ---------- famous landmarks (landmarks.js), where they really stand ----------
   placeLandmark(t2, q) {
@@ -67006,19 +67451,22 @@ var World = class {
       const mx = -tz * sd, mz = tx2 * sd, ox = px + mx * off, oz = pz + mz * off;
       let yaw = Math.atan2(tx2, tz);
       if (Math.cos(yaw) * mx - Math.sin(yaw) * mz < 0) yaw += Math.PI;
-      const base = best.py - (L.street ? 0.19 : 0.42), g = transitStop(q.kind, q.name, len), pl = g.userData.platform;
-      g.position.set(ox, base, oz);
-      g.rotation.y = yaw;
-      g.userData.far = 600;
-      this.group.add(g);
-      t2.meshes.push(g);
+      const base = best.py - (L.street ? 0.19 : 0.42), K9 = stopKit(), nm9 = q.name || (train ? "Station" : "Tram stop");
+      K9.at(ox, base, oz, yaw);
+      const live = (k) => k === q.key || this.stops.some((e) => e.key === k) || this.stopQ.some((e) => e.key === k), pl = stopParts(K9, q.kind, stopName(q.key, nm9, q.kind, live), len, Math.round(q.x * 3 + q.z * 7));
+      for (const m of stopMeshes(K9, THREE33.Mesh, train ? 620 : 420)) {
+        this.group.add(m);
+        t2.meshes.push(m);
+      }
       const c = Math.cos(yaw), sn = Math.sin(yaw), ccx = ox + c * pl.w / 2, ccz = oz - sn * pl.w / 2;
       this.decks.push({ x: ccx, z: ccz, c, s: sn, hw: pl.w / 2, hd: len / 2, h: pl.h, base, ramp: pl.ramp, r: len / 2 + pl.w, tile: q.tile });
       if (train) {
         const hl = len / 2 - pl.ramp, corners = [[-pl.w / 2, -hl], [pl.w / 2, -hl], [pl.w / 2, hl], [-pl.w / 2, hl]].map(([a, b]) => [ccx + a * c + b * sn, ccz - a * sn + b * c]), bb = bbOf(corners);
         this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: corners, ...bb, top: base + pl.h, tile: q.tile, platform: true }, t2);
       }
-      this.stops.push({ key: q.key, kind: q.kind, name: q.name, x: px, z: pz, cx: ccx, cz: ccz, y: base + pl.h, lineId: L.id, s: best.s, len, tile: q.tile });
+      this.stops.push({ key: q.key, kind: q.kind, name: q.name, x: px, z: pz, cx: ccx, cz: ccz, y: base + pl.h, lineId: L.id, s: best.s, len, tile: q.tile, board: { x: ox + pl.board.x * c + pl.board.z * sn, y: base + pl.board.y, z: oz - pl.board.x * sn + pl.board.z * c, yaw, w: pl.board.w, h: pl.board.h } });
+      /* (you can sit in the shelters) */
+      for (const [a, b, d, l] of pl.seats) for (const e of [-0.6, 0.6]) (this.benches = this.benches || []).push({ x: ox + a * c + (d + e) * sn, z: oz - a * sn + (d + e) * c, y: base + b, ry: yaw - Math.PI / 2, tile: q.tile, bus: true });
     }
     this.stopQ = keep;
   }
@@ -71626,7 +72074,7 @@ var Trains = class {
     x.font = "800 26px Satoshi, Arial, sans-serif";
     x.textBaseline = "middle";
     const nxt = R5.stops[0];
-    x.fillText(`${tr.route ? String(tr.route).slice(0, 26) + " · " : ""}NEXT: ${nxt ? String(nxt.name).toUpperCase().slice(0, 30) : "END OF THE LINE"}`, 16, 24);
+    x.fillText(`${tr.route ? String(tr.route.ref || tr.route.name || "").slice(0, 26) + " · " : ""}NEXT: ${nxt ? String(nxt.name).toUpperCase().slice(0, 30) : "END OF THE LINE"}`, 16, 24);
     if (R5.pts.length > 1) {
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const [a, b] of R5.pts) {
@@ -91212,7 +91660,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24x";
+var GAME_VER = "2026.12.24y";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -91350,51 +91798,117 @@ sc.near = 10;
 sc.far = 300;
 sun.shadow.bias = -5e-4;
 sun.shadow.normalBias = 0.04;
+/* ---------- the sky. It used to be worked out afresh for every dot on the screen, before anything else was drawn, and most of it then got
+   painted over by buildings. Now its colours are worked out in one small picture (how far round from the sun by how high up), only when the
+   light changes, and the screen just looks that up. It's drawn last, so only where there's really sky to see. What that saves pays for
+   proper sunsets, an afterglow, the sun's own disc, and at night the real Milky Way ---------- */
+var SKY_W = 96, SKY_H = 128;
+var SKY_BAKE = `uniform vec3 top, bottom, sunCol; uniform float uSy, dark, clear; varying vec2 vQ;
+void main() {
+  vec2 q = (gl_FragCoord.xy - 0.5) / vec2(${SKY_W - 1}.0, ${SKY_H - 1}.0);
+  float ca = q.x * 2.0 - 1.0, e = (q.y - 0.1) / 0.9, h = q.y > 0.1 ? e * e : (q.y - 0.1) * 2.0;
+  float t = max(h, 0.0), day = 1.0 - dark, ch = sqrt(max(0.0, 1.0 - h * h)), cs = sqrt(max(0.0, 1.0 - uSy * uSy));
+  float sunUp = smoothstep(-0.22, 0.04, uSy), low = 1.0 - smoothstep(0.02, 0.5, uSy), set = exp(-pow((uSy - 0.03) / 0.17, 2.0)) * clear;
+  float mu = ca * ch * cs + h * uSy, toward = mix(ca * 0.5 + 0.5, 0.5, t * t);
+  // a low sun warms its own side of the horizon; the far side stays cooler
+  float lum = dot(bottom, vec3(0.3, 0.5, 0.2)); vec3 coolH = mix(top, vec3(lum) * vec3(0.92, 0.8, 1.05), 0.55);
+  vec3 hor = mix(bottom, coolH, (1.0 - pow(toward, 1.4)) * low * sunUp * 0.85 * clear), zen = mix(top, hor, 0.16 * day);
+  // straight up is the deepest blue, and it's deepest of all a quarter turn away from the sun
+  zen *= mix(vec3(1.0), vec3(0.72, 0.84, 0.99), smoothstep(0.25, 1.0, t) * day * clear * (1.0 - low * 0.4));
+  vec3 c = mix(zen, hor, pow(1.0 - t, 2.6));
+  c *= mix(1.0, 0.87 + 0.17 * mu * mu, day * clear * smoothstep(0.02, 0.3, t));
+  c += (hor * 0.16 + vec3(0.02)) * pow(1.0 - t, 9.0) * day;
+  c += sunCol * (pow(max(mu, 0.0), 5.0) * 0.15 + pow(max(mu, 0.0), 2.0) * 0.04 * (1.0 - t)) * sunUp * clear * (1.0 - 0.7 * dark);
+  // sunrise and sunset: ember, orange, gold, a breath of green, then up into the blue
+  float a = sqrt(t); vec3 s = mix(vec3(0.95, 0.24, 0.07), vec3(1.0, 0.47, 0.14), smoothstep(0.0, 0.22, a)); s = mix(s, vec3(1.0, 0.70, 0.34), smoothstep(0.2, 0.36, a));
+  s = mix(s, vec3(0.86, 0.74, 0.52), smoothstep(0.34, 0.5, a)); s = mix(s, vec3(0.42, 0.55, 0.60), smoothstep(0.48, 0.66, a));
+  float br = mix(0.38, 1.0, smoothstep(-0.2, 0.06, uSy)), side = 0.1 + 0.9 * pow(toward, 2.4);
+  c = mix(c, s * br, set * side * (1.0 - smoothstep(0.4, 0.86, a)) * 0.72);
+  // once it's gone: a rosy glow higher up where it went
+  c += vec3(0.20, 0.055, 0.17) * exp(-pow((uSy + 0.1) / 0.08, 2.0)) * pow(toward, 2.0) * smoothstep(0.1, 0.35, a) * (1.0 - smoothstep(0.4, 0.8, a)) * clear;
+  // and opposite, a pink band with the Earth's own shadow under it
+  float belt = max(-ca, 0.0) * low * sunUp * clear * smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.1, 0.32, h));
+  c = mix(c, c * vec3(1.05, 0.8, 0.95) + vec3(0.09, 0.03, 0.06), belt * 0.8);
+  if (h < 0.0) c = mix(hor, bottom * 0.94, clamp(-h * 5.0, 0.0, 1.0));
+  // night: town lights in the haze low down, and the air's own faint green glow above that
+  c += (vec3(0.040, 0.027, 0.016) * pow(1.0 - t, 7.0) * (1.4 - clear * 0.6) + vec3(0.004, 0.011, 0.009) * exp(-pow((t - 0.16) / 0.12, 2.0)) * clear) * dark;
+  gl_FragColor = vec4(max(c, 0.0), 1.0);
+}`;
+/* the Milky Way, laid out flat: along it by across it. The bright bulge is at the middle, with the dark lanes running through */
+var SKY_GAL = `varying vec2 vQ;
+float hs(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p, float w) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float x0 = mod(i.x, w), x1 = mod(i.x + 1.0, w);
+  return mix(mix(hs(vec2(x0, i.y)), hs(vec2(x1, i.y)), f.x), mix(hs(vec2(x0, i.y + 1.0)), hs(vec2(x1, i.y + 1.0)), f.x), f.y); }
+float fb(vec2 p, float w) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p, w); p = p * 2.0 + vec2(0.0, 7.3); w *= 2.0; a *= 0.5; } return s; }
+void main() {
+  vec2 q = vQ * 0.5 + 0.5; float l = abs(q.x - 0.5) * 2.0, b = vQ.y, n = fb(vec2(q.x * 12.0, b * 1.6 + 5.0), 12.0), m = fb(vec2(q.x * 24.0, b * 4.0 + 19.0), 24.0);
+  float core = exp(-l * l * 14.0), wid = 0.2 + 0.2 * core, band = exp(-pow((b + (n - 0.5) * 0.18) / wid, 2.0)) * (0.32 + 0.9 * core + 0.35 * (n - 0.4));
+  float lane = smoothstep(0.42, 0.62, m + 0.16 * exp(-pow((b - 0.03 + (n - 0.5) * 0.3) / 0.09, 2.0)) - 0.06) * exp(-pow(b / 0.24, 2.0)) * (0.55 + 0.4 * core);
+  float v = pow(max(0.0, band * (0.35 + 1.25 * m) * (1.0 - lane * 0.92)), 1.35) * smoothstep(1.0, 0.7, abs(b));
+  gl_FragColor = vec4(v * mix(vec3(0.62, 0.72, 1.0), vec3(1.0, 0.80, 0.58), core * 0.75 + lane * 0.2), 1.0);
+}`;
 var skyMat = new THREE76.ShaderMaterial({
   side: THREE76.BackSide,
   depthWrite: false,
   fog: false,
-  uniforms: { top: { value: new THREE76.Color() }, bottom: { value: new THREE76.Color() }, sunDir: { value: new THREE76.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE76.Color("#fff4e0") }, dark: { value: 0 }, clear: { value: 1 } },
-  vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-  fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunCol; uniform float dark; uniform float clear; varying vec3 vP;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    float hash3(vec3 p){ return fract(sin(dot(p, vec3(17.1, 113.7, 51.3))) * 43758.5453); }
-    float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-      return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-    void main(){
-      vec3 v = normalize(vP); float h = v.y, t = clamp(h, 0., 1.), day = 1. - dark;
-      vec3 sd = normalize(sunDir); float sunUp = smoothstep(-0.22, 0.04, sd.y), low = 1. - smoothstep(0.02, 0.5, sd.y);
-      // body of the sky: the horizon colour hugs the horizon, the zenith colour takes over quickly above it
-      // with a low sun the warm horizon belongs to the sun's side; the far side stays cooler (dusky blue / mauve)
-      vec2 hv = normalize(v.xz + 1e-5), hs = normalize(sd.xz + 1e-5); float toward = dot(hv, hs) * 0.5 + 0.5;
-      float lum = dot(bottom, vec3(0.3, 0.5, 0.2)); vec3 coolH = mix(top, vec3(lum) * vec3(0.92, 0.8, 1.05), 0.55);
-      vec3 hor = mix(bottom, coolH, (1. - pow(toward, 1.4)) * low * sunUp * 0.85 * clear);
-      vec3 zen = mix(top, hor, 0.16 * day);
-      vec3 c = mix(zen, hor, pow(1. - t, 2.4));
-      c += (hor * 0.16 + vec3(0.02)) * pow(1. - t, 9.) * day;                      // bright haze line right at the horizon
-      if (h < 0.) c = mix(hor, bottom * 0.94, clamp(-h * 5., 0., 1.));                // under the horizon: into the haze
-      // the sun's glow (the disc itself is a sprite)
-      float mu = max(dot(v, sd), 0.);
-      c += sunCol * (pow(mu, 5.) * 0.16 + pow(mu, 40.) * 0.3 + pow(mu, 400.) * 0.9) * sunUp * clear * (1. - 0.7 * dark);
-      // sunrise / sunset: warm band along the horizon, strongest towards the sun
-      vec3 warm = vec3(1.0, 0.36, 0.12);
-      c += warm * (0.07 + 0.93 * pow(mu, 2.5)) * low * sunUp * pow(1. - t, 4.) * 0.5 * clear;
-      // the Belt of Venus: a pink band just above the horizon opposite a low sun, with the blue-grey earth shadow under it
-      float anti = max(dot(normalize(vec3(v.x, 0., v.z) + 1e-5), -normalize(vec3(sd.x, 0., sd.z) + 1e-5)), 0.);
-      float belt = anti * low * sunUp * clear * smoothstep(0.02, 0.1, h) * (1. - smoothstep(0.1, 0.32, h));
-      c = mix(c, c * vec3(1.05, 0.8, 0.95) + vec3(0.09, 0.03, 0.06), belt * 0.8);
-      // a faint Milky Way at night: a soft noisy band tilted across the sky
-      vec3 gal = normalize(vec3(0.42, 0.25, 0.87)); float band = exp(-pow(dot(v, gal) * 5.5, 2.));
-      float n = vnoise(v * 7.) * 0.6 + vnoise(v * 19.) * 0.4;
-      c += vec3(0.07, 0.075, 0.1) * band * smoothstep(0.3, 0.9, n) * dark * clear * smoothstep(0., 0.15, h);
-      c += (hash(gl_FragCoord.xy) - 0.5) / 255.;                                       // dither: no banding
-      gl_FragColor = vec4(max(c, 0.), 1.);
-    }`
+  toneMapped: false,
+  uniforms: { top: { value: new THREE76.Color() }, bottom: { value: new THREE76.Color() }, sunDir: { value: new THREE76.Vector3(0.4, 0.8, 0.3).normalize() }, sunCol: { value: new THREE76.Color("#fff4e0") }, dark: { value: 0 }, clear: { value: 1 }, tSky: { value: null }, tGal: { value: null }, uGal: { value: new THREE76.Matrix3() }, uDisc: { value: 0 } },
+  /* (as far away as can be, so whatever else is there is in front of it) */
+  vertexShader: "varying vec3 vP; void main() { vP = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
+  fragmentShader: `uniform sampler2D tSky, tGal; uniform vec3 sunDir, sunCol; uniform float dark, clear, uDisc; uniform mat3 uGal; varying vec3 vP;
+void main() {
+  vec3 v = normalize(vP), sd = sunDir; float h = v.y;
+  float ca = dot(normalize(v.xz + 1e-5), normalize(sd.xz + 1e-5)) * 0.5 + 0.5, y = h > 0.0 ? 0.1 + 0.9 * sqrt(h) : max(0.0, 0.1 + h * 0.5);
+  vec3 c = texture2D(tSky, vec2(ca, y) * vec2(${((SKY_W - 1) / SKY_W).toFixed(6)}, ${((SKY_H - 1) / SKY_H).toFixed(6)}) + vec2(${(0.5 / SKY_W).toFixed(6)}, ${(0.5 / SKY_H).toFixed(6)})).rgb;
+  // the sun: its glow, and the disc itself, a little squashed and dimmer at the rim when it's low
+  float sunUp = smoothstep(-0.22, 0.04, sd.y) * clear * (1.0 - 0.7 * dark), low = 1.0 - smoothstep(0.0, 0.25, sd.y); vec3 d = v - sd; d.y *= 1.0 + 0.22 * low; float r2 = dot(d, d);
+  if (r2 < 0.4 && sunUp > 0.0) {
+    c += sunCol * (exp(-r2 * 26.0) * 0.17 + exp(-r2 * 260.0) * 0.32 + exp(-r2 * 2100.0) * 0.55) * sunUp * smoothstep(-0.05, 0.02, h);
+    float r = sqrt(r2) / 0.0185; c += sunCol * (1.0 - smoothstep(0.88, 1.04, r)) * (0.62 + 0.38 * sqrt(max(0.0, 1.0 - r * r))) * 2.4 * uDisc * smoothstep(0.2, 0.75, clear) * smoothstep(-0.012, 0.004, h);
+  }
+  if (dark * clear > 0.02 && h > 0.0) {
+    vec3 g = uGal * v; if (abs(g.z) < 0.6) c += texture2D(tGal, vec2(0.5 - atan(g.y, g.x) * 0.15915494, 0.5 + g.z / 1.2)).rgb * vec3(0.115, 0.12, 0.14) * dark * dark * clear * smoothstep(0.0, 0.3, h);
+  }
+  c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  gl_FragColor = vec4(max(c, 0.0), 1.0);
+}`
 });
-var sky = new THREE76.Mesh(new THREE76.SphereGeometry(2e3, 48, 24), skyMat);
-sky.renderOrder = -1;
+var sky = new THREE76.Mesh(new THREE76.BoxGeometry(1e3, 1e3, 1e3), skyMat);
+/* after everything solid, before anything see-through */
+sky.renderOrder = 500;
+sky.frustumCulled = false;
 scene.add(sky);
+var SKYB = { rt: null, gal: null, k: new Float32Array(12).fill(NaN), mat: null, gm: null };
+canvas4.addEventListener("webglcontextrestored", () => {
+  SKYB.k.fill(NaN);
+  SKYB.galOk = false;
+});
+/* redo the little picture if the light has changed since the last one (a few times a second at sunset, hardly ever at noon) */
+function skyPaint() {
+  const U3 = skyMat.uniforms, K9 = SKYB.k, a = U3.top.value, b = U3.bottom.value, s = U3.sunCol.value, sy = U3.sunDir.value.y / (U3.sunDir.value.length() || 1);
+  if (!SKYB.rt) {
+    const o = { type: THREE76.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE76.LinearFilter, magFilter: THREE76.LinearFilter };
+    SKYB.rt = new THREE76.WebGLRenderTarget(SKY_W, SKY_H, o);
+    SKYB.gal = new THREE76.WebGLRenderTarget(768, 160, { depthBuffer: false, generateMipmaps: false, minFilter: THREE76.LinearFilter, magFilter: THREE76.LinearFilter, wrapS: THREE76.RepeatWrapping });
+    const mk = (fragmentShader, uniforms) => new THREE76.ShaderMaterial({ vertexShader: CLOUD_QV, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE76.NoBlending, fog: false, toneMapped: false });
+    SKYB.mat = mk(SKY_BAKE, { top: U3.top, bottom: U3.bottom, sunCol: U3.sunCol, dark: U3.dark, clear: U3.clear, uSy: { value: 0 } });
+    SKYB.gm = mk(SKY_GAL, {});
+    U3.tSky.value = SKYB.rt.texture;
+    U3.tGal.value = SKYB.gal.texture;
+  }
+  if (!SKYB.galOk && U3.dark.value > 0.01) {
+    SKYB.galOk = true;
+    cloudPass(renderer, SKYB.gm, SKYB.gal);
+  }
+  const v = skyPaint.v || (skyPaint.v = new Float32Array(12));
+  v[0] = a.r, v[1] = a.g, v[2] = a.b, v[3] = b.r, v[4] = b.g, v[5] = b.b, v[6] = s.r, v[7] = s.g, v[8] = s.b, v[9] = sy, v[10] = U3.dark.value, v[11] = U3.clear.value;
+  let d = 0;
+  for (let i = 0; i < 12; i++) d = Math.max(d, Math.abs(v[i] - K9[i]));
+  if (d < 1.2e-3) return;
+  K9.set(v);
+  SKYB.mat.uniforms.uSy.value = sy;
+  cloudPass(renderer, SKYB.mat, SKYB.rt);
+}
 scene.fog = new THREE76.Fog("#fff", 150, 900);
 var clouds = safeNew(CLD.Clouds, scene);
 var flyClouds = (() => {
@@ -91426,7 +91940,7 @@ function applyEnv(th, fogNear, fogFar) {
   skyMat.uniforms.bottom.value.set(th.fog);
   {
     const U3 = skyMat.uniforms;
-    if (th.sunDir) U3.sunDir.value.copy(th.sunDir);
+    if (th.sunDir) U3.sunDir.value.copy(th.sunDir).normalize();
     else U3.sunDir.value.set(0.4, 0.8, 0.3).normalize();
     if (th.sun) U3.sunCol.value.set(th.sun);
     U3.dark.value = th.dark != null ? th.dark : th.night ? 1 : 0;
@@ -93471,6 +93985,97 @@ function removeTraffic(i) {
   });
   for (const m of a.car.fadeMats || []) m.dispose();
   W2.traffic.splice(i, 1);
+}
+/* ---------- the arrivals board at the stop you're standing at: the trams (or trains) really on their way, and how long they'll be ---------- */
+var STB = { t: 0, s: null, rows: [], q: [], got: [], at: 0, m: null };
+function stopBoardStep(dt) {
+  if ((STB.t -= dt) > 0) return;
+  STB.t = 0.4;
+  const me = foot || player;
+  let s = null, bd = 48;
+  if (mode === "world" && !W2.spawning && !(foot && foot.room)) for (const q of world.stops || []) {
+    if (!q.board) continue;
+    const d = hyp2(q.board.x - me.x, q.board.z - me.z);
+    if (d < bd) bd = d, s = q;
+  }
+  if (!s) {
+    if (STB.m) STB.m.visible = false;
+    STB.s = null;
+    return;
+  }
+  if (!STB.m) {
+    const c = Object.assign(document.createElement("canvas"), { width: 320, height: 90 }), t2 = new THREE76.CanvasTexture(c), g = [];
+    t2.colorSpace = THREE76.SRGBColorSpace;
+    t2.generateMipmaps = false;
+    t2.minFilter = THREE76.LinearFilter;
+    STB.m = new THREE76.Group();
+    for (const k of [1, -1]) {
+      const p = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), g[0] || (g[0] = new THREE76.MeshBasicMaterial({ map: t2, toneMapped: false })));
+      p.position.z = k * 0.068;
+      p.rotation.y = k > 0 ? 0 : Math.PI;
+      STB.m.add(p);
+    }
+    STB.c = c;
+    STB.tx = t2;
+    scene.add(STB.m);
+  }
+  const now = performance.now();
+  if (STB.s !== s) {
+    STB.s = s;
+    STB.q = [];
+    STB.got = [];
+    STB.at = 0;
+    STB.rows = null;
+    STB.m.position.set(s.board.x, s.board.y, s.board.z);
+    STB.m.rotation.y = s.board.yaw;
+    for (const p of STB.m.children) p.scale.set(s.board.w, s.board.h, 1);
+  }
+  STB.m.visible = true;
+  /* ask one tram at a time where it's going, then put them all up together */
+  if (STB.q.length) {
+    const tr = STB.q.shift();
+    try {
+      const st = (trains.routeAhead(tr, 2600) || {}).stops || [], i = st.findIndex((q) => hyp2(q.x - s.x, q.z - s.z) < 9), here = tr.atStop === s.key || (tr.v || 0) < 0.5 && hyp2(tr.head.x - s.x, tr.head.z - s.z) < 22;
+      if (here || i >= 0) {
+        const r = tr.route || {}, end = String(r.name || "").split(/=>|→|–|—| - /).pop().trim(), to = end && end !== r.name ? end : st.length ? st[st.length - 1].name : r.name || "";
+        STB.got.push([here ? 0 : st[i].d / (s.kind === "tram" ? 7.5 : 15) + i * 16, String(r.ref || (s.kind === "tram" ? "T" : "•")).slice(0, 4), String(to && to !== s.name ? to : s.kind === "tram" ? "TRAM" : "TRAIN").toUpperCase().slice(0, 18)]);
+      }
+    } catch {
+    }
+    if (!STB.q.length) STB.at = now;
+    else return;
+  } else if (!STB.at || now - STB.at > 6e3) {
+    STB.got = [];
+    STB.q = trains.list.filter((tr) => !!tr.tram === (s.kind === "tram") && tr.head && hyp2(tr.head.x - s.x, tr.head.z - s.z) < 2600).sort((a, b) => hyp2(a.head.x - s.x, a.head.z - s.z) - hyp2(b.head.x - s.x, b.head.z - s.z)).slice(0, 6);
+    if (STB.q.length) return;
+    STB.at = now;
+  } else return;
+  const L = STB.got.sort((a, b) => a[0] - b[0]).slice(0, 3).map((q) => [q[1], q[2], q[0] < 12 ? "NOW" : `${Math.max(1, Math.round(q[0] / 60))} min`]), sig = JSON.stringify(L);
+  if (sig === STB.rows) return;
+  STB.rows = sig;
+  const x = STB.c.getContext("2d");
+  x.fillStyle = "#090b0d";
+  x.fillRect(0, 0, 320, 90);
+  x.textBaseline = "middle";
+  x.font = "700 21px 'Chakra Petch', monospace";
+  if (!L.length) {
+    x.fillStyle = "#ffab2e";
+    x.textAlign = "center";
+    x.fillText(String(s.name || "WELCOME").toUpperCase(), 160, 30, 300);
+    x.fillStyle = "#c87e16";
+    x.fillText("NONE DUE JUST YET", 160, 62, 300);
+  }
+  L.forEach((r, i) => {
+    const y = 17 + i * 28;
+    x.fillStyle = "#ffab2e";
+    x.textAlign = "left";
+    x.fillText(r[0], 10, y, 44);
+    x.fillText(r[1], 60, y, 168);
+    x.textAlign = "right";
+    x.fillStyle = r[2] === "NOW" ? "#7dff6a" : "#ffab2e";
+    x.fillText(r[2], 310, y, 76);
+  });
+  STB.tx.needsUpdate = true;
 }
 var trains = new Trains(scene, world, {
   horn: (tr, d, urgent) => {
@@ -135052,6 +135657,7 @@ function frame(now) {
     }
     try {
       trainStep(dt);
+      stopBoardStep(dt);
     } catch (e) {
       if (!W2.trainErr) {
         W2.trainErr = 1;
@@ -135827,7 +136433,13 @@ function frame(now) {
         }
       }
       sunOff.copy(th.lightDir).multiplyScalar(130);
-      skyFx.update(_camW, th);
+      skyFx.update(_camW, th, paused ? 0 : dt, skyMat.uniforms.clear.value);
+      skyMat.uniforms.uDisc.value = 1;
+      skyMat.uniforms.sunDir.value.copy(th.sunDir).normalize();
+      if (th.dark > 0.01 && (W2.starT = (W2.starT || 0) - dt) <= 0) {
+        W2.starT = 0.25;
+        skyFx.turn(world.unproj(player.x, player.z)[0], daynight.t, skyMat.uniforms.uGal.value);
+      }
       moonStep(dt, th);
       lampOn = th.lamp;
       const hour = daynight.hour != null ? daynight.hour : typeof daynight.t === "number" ? daynight.t % 1 * 24 : 12;
@@ -135847,6 +136459,7 @@ function frame(now) {
       }
       sunOff.set(60, 110, 40);
       skyFx.hide();
+      skyMat.uniforms.uDisc.value = 0;
       if (mode === "story" && track && track.theme && track.theme.night) lampOn = 1;
     }
     W2.lamp = lampOn;
@@ -136353,6 +136966,11 @@ function frame(now) {
       W2.lampErr = 1;
       console.warn("[overpass] lamps", e);
     }
+  }
+  try {
+    skyPaint();
+  } catch (e) {
+    if (!W2.skyErr) console.warn("[overpass] sky", W2.skyErr = e);
   }
   PF.m("birds/hud/other");
   if (lsCover()) {
