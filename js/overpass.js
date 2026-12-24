@@ -11469,6 +11469,7 @@ function setRoadCheck(fn) {
 }
 /* what's round a building: how built up its block is, which ones are a gas station's shop, which wall faces the street */
 var BCTX = null;
+var NOT_HOME = ["shop", "amenity", "office", "craft", "tourism", "leisure", "industrial", "healthcare", "man_made", "historic", "public_transport", "railway", "aeroway", "military", "religion", "brand", "name", "operator"];
 /* how tall a building nobody measured is likely to be. Out of town almost every shop is one storey, and "just a building" one or
    two; only a packed old centre gets the tall guesses */
 function guessH(tags, type, area, id, isHouse, flats) {
@@ -11500,7 +11501,8 @@ function addBuilding(Bs, poly, tags, id) {
   const levels = parseFloat(tags["building:levels"]);
   let h = parseFloat(tags.height) || (levels ? levels * FLOOR + 1 : 0);
   const minH = parseFloat(tags.min_height) || (tags["building:min_level"] ? parseFloat(tags["building:min_level"]) * FLOOR : 0);
-  const isHouse = !(BCTX && BCTX.low.has(id)) && (HOUSE.has(type) || type === "yes" && area < 160 && !tags.shop && !tags.amenity && (!levels || levels <= 2) && r() < 0.6);
+  let isHouse = !(BCTX && BCTX.low.has(id)) && (HOUSE.has(type) || type === "yes" && area < 160 && !tags.shop && !tags.amenity && (!levels || levels <= 2) && r() < 0.6);
+  if (!isHouse && type === "yes" && BCTX && !BCTX.low.has(id) && BCTX.homey && area > 45 && area < 480 && (!levels || levels <= 3) && !(h > 13) && !minH && !NOT_HOME.some((k) => tags[k]) && BCTX.homey(poly)) isHouse = true;
   const small = SMALL.has(type) && !(BCTX && BCTX.low.has(id));
   const RG = REGION, flats = type === "apartments" || type === "residential" || type === "dormitory";
   const mine = !!(BCTX && BCTX.low.has(id));
@@ -48615,6 +48617,42 @@ function terrainMaterial(opts = {}) {
   return m;
 }
 var VS2 = 256;
+var BANK_N = 0;
+var BANK_C = null;
+/* how near the water each 2 m square of this bit of ground is, as a little picture (null: no water about) */
+function bankMap(wat, x0, z0, size) {
+  const N3 = Math.round(size / 2) + 2, R9 = 5, H3 = N3 + R9 * 2, far = 99, row = new Float32Array(N3 * H3).fill(far);
+  let any = false;
+  for (let j = 0; j < H3; j++) {
+    const iv = wat.intervals(z0 - 1 + (j - R9) * 2, x0 - 14, x0 + size + 14);
+    if (!iv.length) continue;
+    any = true;
+    for (let i = 0; i < N3; i++) {
+      const X = x0 - 1 + i * 2;
+      let d = far;
+      for (const [a, b] of iv) d = Math.min(d, X < a ? a - X : X > b ? X - b : 0);
+      row[j * N3 + i] = d;
+    }
+  }
+  if (!any) return null;
+  if (!BANK_C || BANK_N !== N3) {
+    BANK_C = document.createElement("canvas");
+    BANK_C.width = BANK_C.height = BANK_N = N3;
+  }
+  const c = BANK_C.getContext("2d", { willReadFrequently: true }), im = c.createImageData(N3, N3), D3 = im.data;
+  for (let j = 0; j < N3; j++) for (let i = 0; i < N3; i++) {
+    let d = 1e4;
+    for (let q = -R9; q <= R9; q++) {
+      const h = row[(j + R9 + q) * N3 + i];
+      if (h < 12) d = Math.min(d, h * h + q * q * 4);
+    }
+    const o = (j * N3 + i) * 4;
+    D3[o + 1] = 255 * Math.max(0, Math.min(1, 1 - (Math.sqrt(d) - 0.8) / 8.4));
+    D3[o + 3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+  return BANK_C;
+}
 function paintVerge(ch, x0, z0, size, segs, wat = null) {
   let cv = ch.vergeCanvas;
   if (!cv) {
@@ -48644,21 +48682,14 @@ function paintVerge(ch, x0, z0, size, segs, wat = null) {
       x.stroke();
     }
   }
-  /* green: the bank, from nothing nine metres off up to full at the water (rounded off, so it follows every bend) */
-  if (wat) {
-    const R9 = [];
-    for (let z = z0 - 10; z <= z0 + size + 10; z += 2) for (const [a, b] of wat.intervals(z, x0 - 14, x0 + size + 14)) R9.push(a, b, z);
-    if (R9.length) {
-      const p = new Path2D();
-      for (let i = 0; i < R9.length; i += 3) p.moveTo((R9[i] - x0) * k, (R9[i + 2] - z0) * k), p.lineTo((R9[i + 1] - x0) * k + 0.01, (R9[i + 2] - z0) * k);
-      x.globalCompositeOperation = "lighter";
-      x.strokeStyle = "rgb(0,43,0)";
-      for (const e of [9, 7.2, 5.6, 4.1, 2.7, 1.4]) {
-        x.lineWidth = Math.max(1.7, e * 2 * k);
-        x.stroke(p);
-      }
-      x.globalCompositeOperation = "source-over";
-    }
+  /* green: the bank, from nothing nine metres off up to full at the water. Worked out in numbers and stamped on as one picture:
+     drawn as hundreds of overlapping strokes, some phones' graphics chips filled the whole square with it */
+  const bk = wat && bankMap(wat, x0, z0, size);
+  if (bk) {
+    x.globalCompositeOperation = "lighter";
+    x.imageSmoothingEnabled = true;
+    x.drawImage(bk, -2 * k, -2 * k, BANK_N * 2 * k, BANK_N * 2 * k);
+    x.globalCompositeOperation = "source-over";
   }
   ch.vergeTex.needsUpdate = true;
   return ch.vergeTex;
@@ -57952,7 +57983,7 @@ var World = class {
         const P = w3.geom.map(([la, lo]) => this.proj(la, lo)), b = bbOf(P), w4 = (b.x1 - b.x0) * (b.z1 - b.z0) || 1, ix = Math.max(0, Math.min(b.x1, x0 + TILE) - Math.max(b.x0, x0)), iz = Math.max(0, Math.min(b.z1, z0 + TILE) - Math.max(b.z0, z0));
         a += Math.abs(polyArea2(P)) * ix * iz / w4;
       }
-      BCTX = { dens: a / (TILE * TILE), low, front: (P) => this.streetWall(P) };
+      BCTX = { dens: a / (TILE * TILE), low, front: (P) => this.streetWall(P), homey: a / (TILE * TILE) < 0.2 ? (P) => this.homeStreet(P) : null };
     }
     for (const wy of ways) {
       const tg0 = wy.tags;
@@ -59947,6 +59978,19 @@ var World = class {
     this._fb = NaN;
   }
   /* the wall of an outline that faces the street: its index, or -1 */
+  /* is it on a street people live on? (the nearest road's a side street, a lane or a track rather than a through road) */
+  homeStreet(P) {
+    let x = 0, z = 0;
+    for (const p of P) x += p[0] / P.length, z += p[1] / P.length;
+    const R9 = Math.ceil(70 / CELL2), ci = Math.floor(x / CELL2), cj = Math.floor(z / CELL2);
+    let bd = 70, best = null;
+    for (let i = ci - R9; i <= ci + R9; i++) for (let j = cj - R9; j <= cj + R9; j++) for (const s of this.roadCells.get(i + "," + j) || []) {
+      if (s.walk || s.type === "service") continue;
+      const ux = s.x1 - s.x0, uz = s.z1 - s.z0, t2 = Math.max(0, Math.min(1, ((x - s.x0) * ux + (z - s.z0) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(x - s.x0 - ux * t2, z - s.z0 - uz * t2);
+      if (d < bd) bd = d, best = s;
+    }
+    return !best || /^(residential|living_street|unclassified|track)$/.test(best.type);
+  }
   streetWall(P) {
     const n = P.length, ccw = P.reduce((a, q, i) => a + q[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * q[1], 0) > 0;
     let best = -1, bs = 1e9;
@@ -85223,7 +85267,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24g";
+var GAME_VER = "2026.12.24h";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
