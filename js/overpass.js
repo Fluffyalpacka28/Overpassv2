@@ -25800,6 +25800,14 @@ var Audio2 = (() => {
         nz(0.02, 0.035, "highpass", 2600, 2600, 0.8, k ? 0.1 : 0.14);
       }
     },
+    // how hard the engines are working, and how rough it is
+    cabinSet(k, r) {
+      const C2 = this._cab;
+      if (!ctx || !C2 || !C2.f || ctx.currentTime < (C2.nx || 0)) return;
+      C2.nx = ctx.currentTime + 0.12;
+      C2.f.frequency.setTargetAtTime(140 + 330 * k + 60 * Math.min(1.5, r), ctx.currentTime, 0.35);
+      if (ctx.currentTime > C2.t0 + 2.6) C2.g.gain.setTargetAtTime(0.13 + 0.3 * k + 0.06 * Math.min(2, r), ctx.currentTime, 0.3);
+    },
     // the hum of a plane's cabin while you fly (on / off)
     cabin(on) {
       if (!ctx) return;
@@ -25818,7 +25826,7 @@ var Audio2 = (() => {
         f.connect(g);
         send(g, 1, 0, sfxBus);
         src.start();
-        this._cab = { src, g };
+        this._cab = { src, g, f, t0: ctx.currentTime };
       } else if (!on && C2) {
         this._cab = null;
         try {
@@ -27296,7 +27304,7 @@ function textSign(key2, txt, sub, bg = "#0d2a4a", fg = "#ffffff", acc = "#ffcf3a
 var AIR_AT = {
   jl: [0, 0, 1024, 118], jr: [0, 120, 1024, 118], nl: [0, 240, 510, 64], nr: [514, 240, 510, 64], xl: [0, 306, 510, 60], xr: [514, 306, 510, 60],
   fin: [0, 370, 126, 124], fin2: [130, 370, 126, 124], floor: [262, 372, 252, 252], carpet: [522, 372, 120, 120], ceil: [650, 372, 120, 120], cab: [780, 370, 120, 60], jetway: [780, 434, 244, 60],
-  seats: [0, 498, 126, 62], seatT: [0, 564, 126, 30], pback: [130, 498, 126, 62], pfront: [130, 564, 126, 58], curtain: [522, 498, 250, 122], view: [780, 498, 244, 122],
+  seats: [0, 498, 126, 62], seatT: [0, 564, 126, 30], pback: [2, 864, 384, 156], pfront: [392, 864, 384, 156], curtain: [522, 498, 250, 122], view: [780, 498, 244, 122],
   shelf0: [0, 628, 250, 106], shelf1: [256, 628, 250, 106], shelf2: [512, 628, 250, 106], shelf3: [768, 628, 250, 106],
   desk: [0, 740, 160, 60], kiosk: [166, 740, 62, 96], scan: [234, 740, 62, 96], counter: [302, 740, 126, 60], bags: [434, 740, 126, 60], bin: [566, 740, 100, 60], tiles: [672, 740, 120, 120],
   w: [820, 760, 24, 24], lit: [880, 760, 24, 24], half: [940, 760, 24, 24]
@@ -27452,6 +27460,8 @@ function airSheet() {
       for (let i = 0; i < 4; i++) F3("#f4f5f7", i * 31.5 + 2, 1, 27.5, h - 2, 4), F3("#9aa2ab", i * 31.5 - 1.5, 4, 3, h - 6);
     });
     cell("pback", (w2, h) => {
+      x.scale(w2 / 126, h / 62);
+      h = 62;
       for (let i = 0; i < 3; i++) {
         const a = i * 42;
         if (!lit) {
@@ -27459,12 +27469,13 @@ function airSheet() {
           F3(V3(0, h, "#3d52ab", "#26347a"), a + 2, 2, 38, h, 7);
           F3("#1b2347", a + 7, 38, 28, 14, 2);
         }
-        F3(lit ? ["#3e7fae", "#4b8f5f", "#a8763a"][i] : "#0c1016", a + 9, 11, 24, 17, 2);
-        if (lit) F3("#d5e6f2", a + 12, 14, 9, 3), F3("#9fc3da", a + 12, 20, 16, 2);
+        if (!lit) F3("#0c1016", a + 6.5, 9.5, 29, 20.5, 2);
       }
     });
     cell("pfront", (w2, h) => {
       if (lit) return;
+      x.scale(w2 / 126, h / 58);
+      h = 58;
       for (let i = 0; i < 3; i++) F3("#1c2440", i * 42, 0, 42, h), F3(V3(0, h, "#5468c4", "#33459a"), i * 42 + 2, 1, 38, h, 7), F3("#f4f2ec", i * 42 + 8, 2, 26, 15, 3), F3("rgba(0,0,0,.2)", i * 42 + 8, 30, 26, 1.5);
     });
     cell("curtain", (w2, h) => {
@@ -28200,79 +28211,295 @@ function departuresDraw(x, w2, h) {
     x.fillText(i < 2 ? "BOARDING" : "ON TIME", 402, y);
   });
 }
+/* ---------- the cabin you ride in. The windows are real windows: each works out what you'd see along your line of sight (the runway and
+   the buildings beside it, the actual ground under the flight from satellite pictures, cloud you climb through, the wing with
+   its engine and lights), so it all shifts properly as you lean and look about. One small shader on the panes, nothing else to draw ---------- */
+var CAB_SKY = null;
+function cabNoise() {
+  const N3 = 256, c = document.createElement("canvas");
+  c.width = c.height = N3;
+  const x = c.getContext("2d"), im = x.createImageData(N3, N3), h = (a, b, s) => {
+    let q = Math.imul(a + s * 57 | 0, 374761393) ^ Math.imul(b + s * 131 | 0, 668265263);
+    q = Math.imul(q ^ q >>> 13, 1274126177);
+    return ((q ^ q >>> 16) >>> 0) / 4294967295;
+  }, v = (a, b, p, s) => {
+    const i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j, u = f * f * (3 - 2 * f), w2 = g * g * (3 - 2 * g), m = (q) => (q % p + p) % p;
+    return (h(m(i), m(j), s) * (1 - u) + h(m(i + 1), m(j), s) * u) * (1 - w2) + (h(m(i), m(j + 1), s) * (1 - u) + h(m(i + 1), m(j + 1), s) * u) * w2;
+  };
+  for (let j = 0; j < N3; j++) for (let i = 0; i < N3; i++) {
+    const o = (j * N3 + i) * 4, a = i / N3, b = j / N3;
+    let n = 0, k = 0.5;
+    for (let e = 0, p = 4; e < 6; e++, p *= 2, k /= 2) n += k * v(a * p, b * p, p, e + 1);
+    im.data[o] = n * 255;
+    im.data[o + 1] = v(a * 64, b * 64, 64, 9) * 255;
+    im.data[o + 2] = h(i, j, 5) * 255;
+    im.data[o + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.wrapS = t2.wrapT = THREE5.RepeatWrapping;
+  return t2;
+}
+var CAB_FRAG = `precision highp float;
+varying vec3 vP; varying vec2 vQ; varying float vShade;
+uniform vec3 uO; uniform vec4 uM0, uM1; uniform vec2 uE0, uE1, uF; uniform sampler2D uG0, uG1, uN;
+uniform float uMix, uH, uS, uRoll, uPitch, uNt, uT, uLit, uFlap, uTurb, uCl;
+vec3 land(sampler2D tx, vec4 m, vec2 off, vec2 en, vec3 plain, out float ok) {
+  vec2 u = m.xy + (off + en) / m.z; vec2 e = min(u, 1.0 - u); ok = m.w * smoothstep(0.0, 0.08, min(e.x, e.y));
+  return mix(plain, texture2D(tx, clamp(u, 0.0, 1.0)).rgb * 1.5 + 0.012, ok);
+}
+vec3 outside(vec3 c, vec3 rd, float sd) {
+  // the plane banks and pitches: the world tilts past the window
+  float cr = cos(uRoll), sr = sin(uRoll), cp = cos(uPitch), sp = sin(uPitch);
+  vec3 w = vec3(rd.x * cr - rd.y * sr, rd.x * sr + rd.y * cr, rd.z); w = vec3(w.x, w.y * cp + w.z * sp, w.z * cp - w.y * sp);
+  float day = 1.0 - uNt, up = max(w.y, 0.0);
+  vec3 hor = mix(vec3(0.030, 0.042, 0.085), vec3(0.62, 0.77, 0.92), day), top = mix(vec3(0.003, 0.005, 0.016), vec3(0.07, 0.22, 0.60), day);
+  vec3 col = mix(hor, top, pow(up, 0.55)); float high = clamp(uH / 4300.0, 0.0, 1.0);
+  float sun = max(dot(w, normalize(vec3(0.72, 0.42, 0.55))), 0.0); col += day * vec3(1.0, 0.86, 0.62) * (pow(sun, 350.0) * 3.0 + pow(sun, 12.0) * 0.18);
+  if (uNt > 0.4 && w.y > 0.02) col += step(0.996, texture2D(uN, vec2(atan(w.x, w.z) * 1.3, w.y * 1.7)).b) * (uNt - 0.4);
+  if (w.y < -0.0004) {
+    float t = (uH + 3.5) / -w.y; vec2 g = w.xz * t; float d = length(g);
+    vec2 en = uF * g.y + vec2(-uF.y, uF.x) * g.x, nz = (vec2(g.x, g.y + uS)) ;
+    vec3 n1 = texture2D(uN, nz / 2300.0).rgb, n2 = texture2D(uN, nz / 310.0).rgb;
+    vec3 plain = mix(vec3(0.065, 0.10, 0.035), vec3(0.16, 0.15, 0.07), smoothstep(0.4, 0.62, n1.r)); plain = mix(plain, vec3(0.025, 0.05, 0.022), smoothstep(0.52, 0.6, n2.r));
+    float k0, k1; vec3 a = land(uG0, uM0, uE0, en, plain, k0), b = land(uG1, uM1, uE1, en, plain, k1), gr = mix(a, b, uMix); float lum = dot(gr, vec3(0.33));
+    // close to the ground: grass, the runway's edge and the taxiway beside it
+    float low = 1.0 - smoothstep(60.0, 420.0, uH);
+    if (low > 0.0) {
+      float ax = abs(g.x), blur = clamp(1.0 - d / 260.0, 0.0, 1.0); vec3 gs = mix(vec3(0.075, 0.115, 0.035), vec3(0.13, 0.14, 0.06), n2.r) * (0.8 + 0.5 * texture2D(uN, nz / 23.0).g * blur);
+      vec3 as = vec3(0.055) * (0.8 + 0.4 * n2.g); float rw = 1.0 - smoothstep(26.0, 26.6, ax), tw = smoothstep(95.0, 95.6, ax) * (1.0 - smoothstep(117.0, 117.6, ax));
+      gs = mix(gs, as, max(rw, tw)); gs = mix(gs, vec3(0.7), smoothstep(22.4, 22.7, ax) * (1.0 - smoothstep(23.4, 23.7, ax))); gs = mix(gs, vec3(0.65, 0.42, 0.03), smoothstep(105.6, 105.9, ax) * (1.0 - smoothstep(106.3, 106.6, ax)));
+      gs = mix(gs, vec3(0.22), smoothstep(150.0, 151.0, ax) * (1.0 - smoothstep(330.0, 331.0, ax)) * step(0.35, texture2D(uN, vec2(0.3, nz.y / 9000.0)).r));
+      gr = mix(gr, gs, low * (1.0 - smoothstep(500.0, 1500.0, d)));
+      float li = step(0.93, fract(nz.y / 60.0)) * (1.0 - smoothstep(0.4, 1.0, abs(ax - 27.4))); gr += li * vec3(1.0, 0.85, 0.5) * (0.3 + 2.0 * uNt) * low;
+    }
+    gr *= mix(1.0, 0.035, uNt);
+    if (uNt > 0.2) { float tn = smoothstep(0.05, 0.16, lum) * smoothstep(0.45, 0.62, n1.r + n2.r * 0.25); gr += uNt * tn * vec3(1.0, 0.66, 0.30) * pow(texture2D(uN, nz / 420.0).b, 7.0) * 1.6; }
+    col = mix(hor, gr, exp(-d / mix(5200.0, 24000.0, high)));
+  }
+  // terminals, hangars and trees along the airfield, sliding by
+  if (uH < 260.0) {
+    float D = 340.0; float t = D / max(abs(w.x), 1e-3), y = uH + 3.5 + w.y * t, z = w.z * t + uS;
+    float b0 = texture2D(uN, vec2(floor(z / 46.0) / 256.0 * 7.0 + 0.002, 0.37)).b, hB = b0 > 0.45 ? 5.0 + b0 * 16.0 : 0.0, hT = 5.0 + 7.0 * texture2D(uN, vec2(z / 160.0, 0.7)).g + 3.0 * texture2D(uN, vec2(z / 31.0, 0.2)).g, yy = y;
+    float fg = exp(-t / 5200.0);
+    if (yy > -1.0 && yy < hT) { vec3 tr = vec3(0.022, 0.045, 0.02) * (0.7 + 0.7 * texture2D(uN, vec2(z, yy) / 19.0).g); col = mix(col, mix(hor, tr * mix(1.0, 0.05, uNt), fg), step(t, 9000.0)); }
+    if (yy > -1.0 && yy < hB) { vec3 bd = mix(vec3(0.40, 0.38, 0.35), vec3(0.24, 0.30, 0.36), fract(b0 * 7.3)); vec2 wn = fract(vec2(z / 4.0, yy / 3.6)); float wi = step(0.2, wn.x) * step(wn.x, 0.8) * step(0.3, wn.y) * step(wn.y, 0.8);
+      bd = mix(bd * mix(1.0, 0.06, uNt), mix(vec3(0.05, 0.08, 0.11), vec3(0.95, 0.72, 0.38), uNt * step(0.4, texture2D(uN, floor(vec2(z / 4.0, yy / 3.6)) / 256.0).b)), wi * clamp(1.0 - t / 1800.0, 0.0, 1.0)); col = mix(hor, bd, fg); }
+  }
+  // cloud: a layer you go up through. Above it, tops lit by the sun; inside it, white
+  float hc = 1500.0 - uH, cl = 0.0; vec3 cc = mix(vec3(0.035, 0.04, 0.06), vec3(0.93, 0.95, 0.98), day);
+  if (hc * w.y > 0.0) {
+    float t = hc / w.y; vec2 p = w.xz * t + vec2(0.0, uS); float d = length(w.xz * t), n = texture2D(uN, p / 7400.0).r * 0.68 + texture2D(uN, p / 1700.0 + 0.31).r * 0.32, n9 = texture2D(uN, (p + vec2(150.0, 110.0)) / 7400.0).r * 0.68 + texture2D(uN, (p + vec2(150.0, 110.0)) / 1700.0 + 0.31).r * 0.32;
+    cl = smoothstep(uCl, uCl + 0.13, n) * exp(-d / 30000.0) * smoothstep(30.0, 260.0, abs(hc)); vec3 sh = cc * (hc < 0.0 ? clamp(0.86 + (n - n9) * 5.0, 0.55, 1.12) : 0.72);
+    col = mix(col, mix(hor, sh, exp(-d / 16000.0)), cl);
+  }
+  float in0 = 1.0 - smoothstep(40.0, 330.0, abs(hc)); if (in0 > 0.0) col = mix(col, cc * (0.8 + 0.3 * texture2D(uN, vec2(atan(w.x, w.z) * 0.5 + uS / 900.0, w.y * 0.5)).r), in0 * smoothstep(uCl - 0.14, uCl + 0.02, texture2D(uN, vec2(0.13, uS / 5200.0)).r + 0.05));
+  // the engine under the wing
+  vec3 E = vec3(sd * 9.2, -2.75, 7.6), R = vec3(1.25, 1.25, 2.9), oc = (c - E) / R, rr = rd / R; float A = dot(rr, rr), B = dot(oc, rr), C = dot(oc, oc) - 1.0, D2 = B * B - A * C;
+  float lt = mix(0.05, 1.0, day), te = 1e6;
+  if (D2 > 0.0) { te = (-B - sqrt(D2)) / A; if (te > 0.0) { vec3 q = oc + rr * te; vec3 n = normalize(q / R); vec3 ec = q.z > 0.72 ? vec3(0.62, 0.65, 0.69) : vec3(0.02, 0.085, 0.36); col = ec * (0.35 + 0.65 * max(n.y, 0.0)) * lt; } else te = 1e6; }
+  // the wing: swept, tapering, bending a little in the bumps
+  float dh = 0.115 + uTurb * 0.012, tw = (-1.15 + dh * (sd * c.x - 3.0) - c.y) / (rd.y - dh * sd * rd.x);
+  if (tw > 0.0 && tw < te) {
+    vec3 q = c + rd * tw; float ax = sd * q.x, u = (ax - 3.0) / 27.0;
+    if (u > 0.0 && u < 1.0) {
+      float le = 11.0 - 0.74 * (ax - 3.0), ch = mix(9.4, 2.3, pow(u, 0.7)), v = (le - q.z) / ch, vf = 1.0 + uFlap * 0.17 * step(u, 0.62);
+      if (v > 0.0 && v < vf) {
+        vec3 wc = vec3(0.50, 0.53, 0.56) * (0.93 + 0.07 * step(0.5, fract(ax / 3.1))); wc = mix(wc, vec3(0.70, 0.72, 0.75), 1.0 - smoothstep(0.05, 0.07, v)); wc *= 1.0 - 0.55 * smoothstep(0.012, 0.0, abs(v - 0.72)) * step(0.06, u); wc *= 1.0 - 0.5 * step(1.0, v) * step(v, 1.03);
+        wc *= 1.0 - 0.4 * smoothstep(0.05, 0.0, abs(fract(ax / 6.2) - 0.5)) * step(0.72, v); wc = mix(wc, vec3(0.10, 0.10, 0.11), step(abs(v - 0.5), 0.012) * step(u, 0.5) * 0.6);
+        col = wc * (0.55 + 0.55 * max(0.0, 0.6 + 0.4 * sin(v * 2.6))) * lt + vec3(0.03) * uNt;
+      }
+    }
+  }
+  // the light on its tip, winking
+  vec3 L = vec3(sd * 30.2, -1.0 + dh * 27.0, -9.6) - c; float al = max(dot(rd, normalize(L)), 0.0); col += (sd > 0.0 ? vec3(1.0, 0.12, 0.08) : vec3(0.1, 1.0, 0.25)) * smoothstep(0.99996, 0.999995, al) * 2.0; col += vec3(1.0) * smoothstep(0.9996, 1.0, al) * step(0.93, fract(uT * 0.8)) * (0.4 + uNt);
+  return col;
+}
+void main() {
+  vec2 p = abs(vQ) * vec2(0.29, 0.38); float d = length(max(p - vec2(0.09, 0.16), 0.0)) - 0.115; vec3 col, pl = vec3(0.80, 0.775, 0.73) * uLit;
+  if (d > 0.0) { col = pl * (0.84 + 0.22 * smoothstep(0.0, 0.05, d)) * (1.0 - 0.45 * smoothstep(0.012, 0.0, d)); }
+  else if (vQ.y * 0.38 > 0.275 - vShade * 0.55) { col = pl * (0.92 - 0.06 * step(0.5, fract(vQ.y * 9.0))); col *= 1.0 - 0.3 * smoothstep(0.02, 0.0, vQ.y * 0.38 - (0.275 - vShade * 0.55)); }
+  else { vec3 c = cameraPosition - uO; col = outside(c, normalize(vP - c), sign(vP.x)); col = mix(col, vec3(0.75, 0.8, 0.86), 0.035 * (1.0 - uNt)); col *= 1.0 - 0.35 * smoothstep(-0.02, 0.0, d); }
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
+  #include <colorspace_fragment>
+}`;
+function cabPlain() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 2;
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  return t2;
+}
 function cabinModel() {
-  const K9 = airKit(), L = 34, rows = [], SEAT = [-2.15, -1.6, -1.05, 1.05, 1.6, 2.15], n = 14;
-  /* the walls: the inside of a tube, from the floor up over the top */
+  const K9 = airKit(), G4 = Acc(), L = 34, rows = [], SEAT = [-2.15, -1.6, -1.05, 1.05, 1.6, 2.15], n = 14, PI2 = Math.PI / 2, F9 = L / 2, uv0 = Array(3).fill(K9.uv("w", 0.5, 0.5));
+  for (let z = -15; z <= 13.7; z += 0.86) rows.push(z);
+  /* the walls: the inside of a tube, from the floor up over the top, in panels with a seam at each window */
   for (let i = 0; i < n; i++) {
     const a = -2.15 + i * 4.3 / n, b = -2.15 + (i + 1) * 4.3 / n, p = (t2, z) => [Math.sin(t2) * 3.05, 1.15 + Math.cos(t2) * 3.05, z];
-    K9.q("w", p(b, L / 2), p(a, L / 2), p(a, -L / 2), p(b, -L / 2), i > 5 && i < 8 ? "#f4f2ec" : "#ece8e0");
+    K9.q("w", p(b, F9), p(a, F9), p(a, -F9), p(b, -F9), i > 5 && i < 8 ? "#f4f2ec" : i < 1 || i > 12 ? "#cfcabf" : "#ece8e0");
   }
-  K9.lay("w", 5.9, L, 0, 0, 0, "#41465a");
-  K9.lay("w", 0.55, L, 0, 5e-3, 0, "#8a2e3a");
-  K9.up("w", 6.2, 4.5, 0, 1.95, L / 2 - 0.1, Math.PI, "#d7d2c8");
-  K9.up("w", 6.2, 4.5, 0, 1.95, -L / 2 + 0.1, 0, "#d7d2c8");
-  K9.lay("lit", 3.7, L - 0.4, 0, 2.7, 0, "#e9e5dc", true);
-  K9.up("lit", 1.3, 0.75, 0, 1.75, L / 2 - 0.14, Math.PI, "#1d3a5c");
-  /* the lockers, with a line for each door, and the mood light under them */
+  for (const s of [-1, 1]) for (const z of rows) K9.up("w", 0.014, 0.95, s * 2.955, 1.2, z - 0.33, -s * PI2, "#c9c3b7");
+  /* carpet, the aisle with its glowing edges */
+  for (let z = -F9; z < F9; z += 3.4) K9.lay("carpet", 5.9, 3.4, 0, 0, z + 1.7, "#4c556f");
+  K9.lay("w", 0.62, L, 0, 5e-3, 0, "#7c2b38");
+  for (const s of [-1, 1]) for (let z = -15; z < 14; z += 0.86) K9.lay("lit", 0.03, 0.3, s * 0.35, 0.012, z, "#8fd0ff");
+  K9.lay("lit", 3.7, L - 0.4, 0, 2.7, 0, "#d9d5cc", true);
+  /* the lockers: rounded doors with handles, a rail, mood light above and below, and over each row the lamps, the air vents and the call button */
   for (const s of [-1, 1]) {
-    K9.box(0.9, 0.6, L - 0.4, s * 2.25, 2.25, 0, "#f4f2ec", s > 0 ? "lu" : "ru");
-    for (let z = -15.4; z <= 15.4; z += 1.72) K9.up("w", 0.03, 0.56, s * 1.795, 2.25, z, -s * Math.PI / 2, "#c4bfb4");
-    K9.lay("lit", 0.3, L - 1, s * 1.62, 2.58, 0, "#fff6e4", true);
-    K9.up("lit", L - 1, 0.05, s * 2.62, 1.86, 0, -s * Math.PI / 2, "#7fb2ff");
+    const o = -s * PI2, x9 = (v) => s * v;
+    K9.q("w", ...s > 0 ? [[1.8, 2.05, -F9], [1.8, 2.05, F9], [1.72, 2.4, F9], [1.72, 2.4, -F9]] : [[-1.8, 2.05, F9], [-1.8, 2.05, -F9], [-1.72, 2.4, -F9], [-1.72, 2.4, F9]], "#f6f4ee");
+    K9.q("w", ...s > 0 ? [[1.72, 2.4, -F9], [1.72, 2.4, F9], [1.95, 2.62, F9], [1.95, 2.62, -F9]] : [[-1.72, 2.4, F9], [-1.72, 2.4, -F9], [-1.95, 2.62, -F9], [-1.95, 2.62, F9]], "#eae7df");
+    K9.lay("w", 0.95, L, x9(2.27), 1.96, 0, "#dedad0", true);
+    K9.up("w", L, 0.1, x9(1.8), 2, 0, o, "#8f98a3");
+    for (let z = -15.4; z <= 15.4; z += 1.72) K9.up("w", 0.025, 0.5, x9(1.755), 2.28, z, o, "#bdb8ac"), K9.up("w", 0.2, 0.035, x9(1.79), 2.12, z + 0.86, o, "#8a9099");
+    K9.lay("lit", 0.28, L - 1, x9(1.66), 2.6, 0, "#fff0d8", true);
+    K9.up("lit", L - 1, 0.045, x9(2.68), 1.88, 0, o, "#6fa4ff");
+    for (const z of rows) {
+      K9.lay("w", 0.62, 0.34, x9(1.98), 1.955, z + 0.2, "#c6c2b8", true);
+      for (let k = 0; k < 3; k++) K9.lay("lit", 0.055, 0.055, x9(1.78 + k * 0.2), 1.95, z + 0.12, "#fff2d2", true), K9.lay("w", 0.07, 0.07, x9(1.78 + k * 0.2), 1.95, z + 0.28, "#3a3f46", true);
+      K9.lay("lit", 0.05, 0.05, x9(2.25), 1.95, z + 0.2, "#5fb0ff", true);
+    }
   }
-  for (let z = -15; z <= 14.5; z += 0.86) {
-    rows.push(z);
+  /* rows of three, with their trays folded up */
+  rows.forEach((z, ri) => {
     for (const x of [-1.6, 1.6]) {
       K9.up("pfront", 1.65, 0.85, x, 0.86, z - 0.2, 0);
       K9.up("pback", 1.65, 0.95, x, 0.81, z - 0.3, Math.PI);
       K9.lay("w", 1.65, 0.1, x, 1.285, z - 0.25, "#3d52ab");
       K9.lay("w", 1.62, 0.5, x, 0.52, z + 0.02, "#33459a");
       K9.up("w", 1.62, 0.16, x, 0.44, z + 0.27, 0, "#26347a");
-      for (const s of [-1, 1]) K9.box(0.05, 0.12, 0.45, x + s * 0.83, 0.66, z, "#9aa3ad", "lrt");
+      for (const s of [-1, 1]) K9.up("w", 0.5, 0.2, x + s * 0.828, 0.44, z + 0.02, s * PI2, "#26347a"), K9.up("w", 0.12, 0.92, x + s * 0.828, 0.82, z - 0.25, s * PI2, "#2c3e8f"), K9.up("w", 0.07, 0.36, x + s * 0.8, 0.18, z - 0.1, s * PI2, "#8b93a0");
+      for (const s of [-1.5, -0.5, 0.5, 1.5]) K9.box(0.05, 0.05, 0.42, x + s * 0.55, 0.7, z + 0.02, "#aab1ba", "lrtf");
+      for (const s of [-0.55, 0, 0.55]) {
+        K9.up("w", 0.4, 0.22, x + s, 0.7, z - 0.308, Math.PI, "#8b93a0");
+        K9.up("w", 0.05, 0.03, x + s, 0.8, z - 0.312, Math.PI, "#e4e7ea");
+        K9.lay("w", 0.045, 0.4, x + s + 0.12, 0.524, z + 0.05, "#1b2030", false, 0.3);
+        const q = (ri * 7 + Math.round((x + s) * 20)) % 11;
+        if (q === 3) K9.box(0.3, 0.1, 0.24, x + s, 0.58, z - 0.03, "#f3f1ea", "fbtlr", 0.3);
+        if (q === 5) K9.up("w", 0.13, 0.17, x + s + 0.08, 0.6, z - 0.316, Math.PI, "#ffb52e");
+      }
     }
+  });
+  /* both ends: galley, toilets, the doors out, crew seat, a curtain pulled back */
+  for (const e of [1, -1]) {
+    const zw = e * (F9 - 0.1), ry = e > 0 ? Math.PI : 0, zi = zw - e * 0.02, sx2 = e > 0 ? -1 : 1;
+    K9.up("w", 6.2, 4.5, 0, 1.95, zw, ry, "#d7d2c8");
+    for (const s of [-1, 1]) {
+      K9.up("w", 0.8, 1.95, s * 1.55, 0.98, zi, ry, "#b9c0c8");
+      K9.up("w", 0.7, 1.85, s * 1.55, 0.95, zi - e * 0.01, ry, "#eceff1");
+      K9.up("w", 0.05, 0.14, s * 1.55 + 0.28, 1, zi - e * 0.03, ry, "#5a636c");
+      K9.up("lit", 0.22, 0.1, s * 1.55, 2.05, zi - e * 0.02, ry, s > 0 ? "#43e07a" : "#ff5a3c");
+      /* the exit doors, with their handle and window */
+      const xd = s * 2.9, zd = e * 15.75;
+      K9.up("w", 1.05, 1.95, xd, 1, zd, -s * PI2, "#b4bbc3");
+      K9.up("w", 0.93, 1.85, xd - s * 0.012, 0.98, zd, -s * PI2, "#f3f4f4");
+      K9.up("w", 0.4, 0.06, xd - s * 0.03, 1.05, zd, -s * PI2, "#d2433a");
+      K9.up("lit", 0.2, 0.3, xd - s * 0.02, 1.45, zd, -s * PI2, "#9cc4e6");
+      K9.box(0.5, 0.36, 0.5, s * 2.5, 0.28, e * 14.85, "#26347a", "fbtlr");
+    }
+    /* the galley between them: lockers, an oven's glow, the coffee */
+    K9.up("w", 1.5, 2.1, 0, 1.05, zi, ry, "#a9b0b8");
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) K9.up("w", 0.45, 0.44, (c - 1) * 0.48, 0.28 + r * 0.5, zi - e * 0.012, ry, r === 2 && c === 1 ? "#23282e" : "#d5dade"), K9.up("w", 0.12, 0.03, (c - 1) * 0.48, 0.44 + r * 0.5, zi - e * 0.02, ry, "#7a828b");
+    K9.up("lit", 0.3, 0.12, 0, 1.32, zi - e * 0.02, ry, "#ffb060");
+    K9.box(0.32, 0.72, 0.5, 0.3 * sx2, 0.38, zw - e * 0.4, "#c3c9d0", "fbtlr");
+    for (let k = 0; k < 5; k++) K9.q("w", ...((a, b) => e > 0 ? [[b, 0.06, 14.42 + k % 2 * 0.06], [a, 0.06, 14.48 - k % 2 * 0.06], [a, 1.95, 14.48 - k % 2 * 0.06], [b, 1.95, 14.42 + k % 2 * 0.06]] : [[a, 0.06, -15.5], [b, 0.06, -15.5 + k % 2 * 0.06], [b, 1.95, -15.5 + k % 2 * 0.06], [a, 1.95, -15.5]])(0.5 + k * 0.09, 0.59 + k * 0.09), k % 2 ? "#33459a" : "#2a3a86");
+    K9.box(1.1, 0.16, 0.08, 0, 2.5, e * 14.6, "#1d3a2a", "fblr");
+    K9.up("lit", 0.42, 0.12, 0, 2.5, e * 14.6 - e * 0.05, ry, "#3fe07f");
   }
-  const g = new THREE5.Group(), body = K9.mesh(false);
+  const g = new THREE5.Group(), skin = airSkin(), body = new THREE5.Mesh(K9.geo(), skin);
   g.add(body);
-  const tex4 = cloudTex(), wm = new THREE5.MeshBasicMaterial({ map: tex4, toneMapped: false }), wg = [];
-  for (let z = -15; z <= 14.5; z += 0.86) for (const sx of [-1, 1]) {
-    const p = new THREE5.PlaneGeometry(0.3, 0.42);
-    p.rotateY(sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-    p.translate(sx * 2.88, 1.15, z + 0.1);
-    wg.push(p);
+  /* the signs that come on and go off: fasten your seat belt */
+  const B9 = airKit();
+  for (const z of rows) for (const s of [-1, 1]) B9.lay("lit", 0.16, 0.07, s * 2.03, 1.948, z + 0.02, "#ffae3a", true), B9.up("lit", 0.14, 0.05, s * 1.79, 2, z + 0.2, -s * PI2, "#ffae3a");
+  const belt = new THREE5.Mesh(B9.geo(), airMat());
+  g.add(belt);
+  /* row numbers under the lockers */
+  {
+    const c = document.createElement("canvas"), x = c.getContext("2d"), gs = [];
+    c.width = 512;
+    c.height = 256;
+    x.fillStyle = "#8f98a3";
+    x.fillRect(0, 0, 512, 256);
+    x.fillStyle = "#fff";
+    x.font = "800 22px Satoshi, Arial, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    rows.forEach((z, i) => {
+      const nr = rows.length - i;
+      for (const s of [0, 1]) {
+        const k = i * 2 + s, cx = k % 6 * 85, cy2 = Math.floor(k / 6) * 21;
+        x.fillText(`${nr}  ${s ? "ABC" : "DEF"}`, cx + 42, cy2 + 11, 80);
+        const p = new THREE5.PlaneGeometry(0.34, 0.084), uv = p.attributes.uv;
+        for (let q = 0; q < 4; q++) uv.setXY(q, (cx + 1 + uv.getX(q) * 83) / 512, 1 - (cy2 + 20 - uv.getY(q) * 19) / 256);
+        p.rotateY(s ? -PI2 : PI2);
+        p.translate((s ? 1 : -1) * 1.788, 2, z - 0.1);
+        gs.push(p);
+      }
+    });
+    const t2 = new THREE5.CanvasTexture(c);
+    t2.colorSpace = THREE5.SRGBColorSpace;
+    g.add(new THREE5.Mesh(mergeGeometries3(gs, false), new THREE5.MeshLambertMaterial({ map: t2, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.35 })));
+    gs.forEach((q) => q.dispose());
   }
-  const wmesh = new THREE5.Mesh(mergeGeometries3(wg, false), wm);
-  wg.forEach((x) => x.dispose());
-  g.add(wmesh);
-  return { group: g, rows, seatX: SEAT, mySeat: [-2.15, rows[Math.floor(rows.length * 0.55)]], tex: tex4 };
-}
-function cloudTex() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const x = c.getContext("2d");
-  const gr = x.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, "#5f95d8");
-  gr.addColorStop(0.55, "#a9cdf0");
-  gr.addColorStop(0.62, "#f2f6fa");
-  gr.addColorStop(1, "#dfe8f0");
-  x.fillStyle = gr;
-  x.fillRect(0, 0, 256, 256);
-  let s = 7;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 60; i++) {
-    const cx = r() * 256, cy2 = 120 + r() * 120, rr3 = 10 + r() * 30;
-    x.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.5})`;
-    for (let k = 0; k < 4; k++) {
-      x.beginPath();
-      x.arc((cx + k * rr3 * 0.6) % 256, cy2 - r() * 8, rr3 * (0.6 + r() * 0.5), 0, 7);
-      x.fill();
-    }
+  /* the screens in the seat backs, one live picture between them: the flight map on one half, a film on the other */
+  const sc2 = document.createElement("canvas");
+  sc2.width = 512;
+  sc2.height = 192;
+  const st = new THREE5.CanvasTexture(sc2);
+  st.colorSpace = THREE5.SRGBColorSpace;
+  st.generateMipmaps = false;
+  st.minFilter = THREE5.LinearFilter;
+  const sg = [];
+  rows.forEach((z, i) => SEAT.forEach((x, j) => {
+    const p = new THREE5.PlaneGeometry(0.36, 0.27), uv = p.attributes.uv, h = j % 5 && (i * 5 + j * 3) % 7 < 4 ? 1 : 0;
+    for (let q = 0; q < 4; q++) uv.setX(q, uv.getX(q) * 0.5 + h * 0.5);
+    p.rotateY(Math.PI);
+    p.translate(x, 0.985, z - 0.309);
+    p.userData = { h };
+    sg.push(p);
+  }));
+  const screens = new THREE5.Mesh(mergeGeometries3(sg, false), new THREE5.MeshBasicMaterial({ map: st, toneMapped: false }));
+  sg.forEach((q) => q.dispose());
+  g.add(screens);
+  /* the panes */
+  const wp = [], wq = [], ws = [], wn = [];
+  for (const z of rows) for (const s of [-1, 1]) {
+    const zc = z + 0.1, x = s * 2.93, hw = 0.29, hh = 0.38, r = Math.abs(Math.sin(z * 12.7 + s * 4.1)), sh = r < 0.22 ? 0.35 + r * 2.4 : 0, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x - s * 0.02 * b, 1.19 + b * hh, zc + a * hw * s, a, b]);
+    for (const i of [0, 1, 2, 0, 2, 3]) wp.push(c[i][0], c[i][1], c[i][2]), wq.push(c[i][3], c[i][4]), ws.push(sh);
+    wn.push(sh);
   }
-  const t2 = new THREE5.CanvasTexture(c);
-  t2.colorSpace = THREE5.SRGBColorSpace;
-  t2.wrapS = THREE5.RepeatWrapping;
-  t2.repeat.set(0.35, 1);
-  return t2;
+  const wg = new THREE5.BufferGeometry();
+  wg.setAttribute("position", new THREE5.Float32BufferAttribute(wp, 3));
+  wg.setAttribute("uv", new THREE5.Float32BufferAttribute(wq, 2));
+  wg.setAttribute("shade", new THREE5.Float32BufferAttribute(ws, 1));
+  const pl = cabPlain(), V2 = (a = 0, b = 0) => ({ value: new THREE5.Vector2(a, b) }), N9 = (v) => ({ value: v }), U3 = { uO: { value: new THREE5.Vector3() }, uM0: { value: new THREE5.Vector4(0.5, 0.5, 1e4, 0) }, uM1: { value: new THREE5.Vector4(0.5, 0.5, 1e4, 0) }, uE0: V2(), uE1: V2(), uF: V2(0, 1), uG0: N9(pl), uG1: N9(pl), uN: N9(CAB_SKY || (CAB_SKY = cabNoise())), uMix: N9(0), uH: N9(0), uS: N9(0), uRoll: N9(0), uPitch: N9(0), uNt: N9(0), uT: N9(0), uLit: N9(1), uFlap: N9(0), uTurb: N9(0), uCl: N9(0.5) };
+  const wm = new THREE5.ShaderMaterial({ uniforms: U3, vertexShader: "attribute float shade; varying vec3 vP; varying vec2 vQ; varying float vShade; void main() { vP = position; vQ = uv; vShade = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: CAB_FRAG, toneMapped: false }), win = new THREE5.Mesh(wg, wm);
+  win.frustumCulled = false;
+  g.add(win);
+  /* your tray, once it's down: a drink, a bag of pretzels, a napkin */
+  const T9 = airKit();
+  T9.box(0.42, 0.025, 0.27, 0, 0, 0, "#c9ced6", "fbtlru");
+  for (const s of [-1, 1]) T9.box(0.02, 0.02, 0.2, s * 0.2, 0.02, 0.2, "#8b93a0", "lrtu");
+  T9.post(0.028, 0.036, 0.013, 0.1, 0.12, 0.02, "#dfeef6", 10);
+  T9.post(0.0, 0.034, 0.0851, 0.085, 0.12, 0.02, "#8a3b1c", 10);
+  T9.lay("w", 0.13, 0.13, -0.02, 0.014, 0.02, "#ffffff", false, 0.2);
+  T9.box(0.1, 0.03, 0.14, -0.13, 0.03, 0, "#1f4fa8", "fbtlr", 0.35);
+  T9.lay("w", 0.07, 0.03, -0.13, 0.046, 0, "#ffb52e", false, 0.35);
+  const tray = new THREE5.Mesh(T9.geo(), skin);
+  tray.visible = false;
+  g.add(tray);
+  /* the drinks trolley */
+  const C9 = airKit();
+  C9.box(0.32, 0.86, 0.72, 0, 0.55, 0, "#c3c9d0", "fblr");
+  C9.box(0.34, 0.05, 0.75, 0, 1, 0, "#8b93a0", "fbtlr");
+  for (const s of [-1, 1]) C9.up("w", 0.26, 0.6, 0, 0.55, s * 0.362, s > 0 ? 0 : Math.PI, "#1f4fa8");
+  for (let i = 0; i < 9; i++) C9.post(0.03, 0.03, 1.02, 1.12 + i % 3 * 0.05, -0.1 + i % 3 * 0.1, -0.24 + Math.floor(i / 3) * 0.14, ["#c8253a", "#2f9e4a", "#f0c22e", "#e9edf0", "#d8703a"][i % 5], 6);
+  C9.box(0.2, 0.16, 0.14, 0, 1.1, 0.26, "#f4f2ec", "fbtlr");
+  for (const [a, b] of [[-0.12, -0.3], [0.12, -0.3], [-0.12, 0.3], [0.12, 0.3]]) C9.box(0.05, 0.1, 0.08, a, 0.06, b, "#1b1c1f", "fblr");
+  const cart = new THREE5.Mesh(C9.geo(), skin);
+  cart.visible = false;
+  g.add(cart);
+  return { group: g, rows, seatX: SEAT, U: U3, belt, skin, screen: { c: sc2, t: st }, tray, cart, shades: wn, plain: pl };
 }
 function transitStop(kind, name, len) {
   const A = Acc(), train = kind === "train", w2 = train ? 4.2 : 2.8, h = train ? 0.95 : 0.3, half = len / 2, ramp = train ? 7 : 0;
@@ -49299,7 +49526,7 @@ var FRAG_COLOR = `{
   // the bank: grass thins out into sand and small stones, a broken dark line of weed where the high water left it, then the damp
   // strip that each wave darkens and lets dry
   if (vg.g > 0.02 && vDepth < 1.5) {
-    float bk = vg.g + (bu - 0.5) * 0.34 + (mc2.r - 0.5) * 0.16, sd = smoothstep(0.34, 0.6, bk) * (1.0 - rk * 0.8), wet = smoothstep(0.78, 0.95, vg.g + (mc2.r - 0.5) * 0.1 + 0.05 * sin(uSeaT * 1.07 + wp.x * 0.13 + wp.y * 0.11));
+    float bk = vg.g + ((bu - 0.5) * 0.3 + (mc2.r - 0.5) * 0.14) * smoothstep(0.02, 0.3, vg.g), sd = smoothstep(0.42, 0.66, bk) * (1.0 - rk * 0.8) * (1.0 - smoothstep(0.04, 0.24, verge)), wet = smoothstep(0.78, 0.95, vg.g + (mc2.r - 0.5) * 0.1 + 0.05 * sin(uSeaT * 1.07 + wp.x * 0.13 + wp.y * 0.11));
     if (sd > 0.005) {
       vec3 gr = texture2DGradEXT(uDirt, wp.yx / 3.7, gx.yx / 3.7, gy.yx / 3.7).rgb; float g1 = dot(gr, vec3(0.33));
       vec3 sand = mix(vec3(0.66, 0.53, 0.33), vec3(0.86, 0.74, 0.50), mc2.r) * (0.62 + 0.75 * g1);
@@ -49340,7 +49567,7 @@ function terrainMaterial(opts = {}) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag);
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v7" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v8" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
@@ -49351,7 +49578,7 @@ function bankMap(wat, x0, z0, size) {
   const N3 = Math.round(size / 2) + 2, R9 = 5, H3 = N3 + R9 * 2, far = 99, row = new Float32Array(N3 * H3).fill(far);
   let any = false;
   for (let j = 0; j < H3; j++) {
-    const iv = wat.intervals(z0 - 1 + (j - R9) * 2, x0 - 14, x0 + size + 14);
+    const iv = wat.intervals(z0 - 1 + (j - R9) * 2, x0 - 14, x0 + size + 14).filter(([a, b]) => b - a > 5);
     if (!iv.length) continue;
     any = true;
     for (let i = 0; i < N3; i++) {
@@ -49374,7 +49601,7 @@ function bankMap(wat, x0, z0, size) {
       if (h < 12) d = Math.min(d, h * h + q * q * 4);
     }
     const o = (j * N3 + i) * 4;
-    D3[o + 1] = 255 * Math.max(0, Math.min(1, 1 - (Math.sqrt(d) - 0.8) / 8.4));
+    D3[o + 1] = 255 * Math.max(0, Math.min(1, 1 - (Math.sqrt(d) - 0.2) / 3.4));
     D3[o + 3] = 255;
   }
   c.putImageData(im, 0, 0);
@@ -49461,7 +49688,7 @@ function buildRocks(world2, ch, x0, z0, size, GS2) {
       if (x9 <= x0 + 0.5 || x9 >= x0 + size - 0.5 || r() > 0.3) continue;
       const lump = 1 + Math.floor(r() * 3);
       for (let q = 0; q < lump; q++) {
-        const x = x9 + sd * (r() * 2.6 - 1), z9 = z + (r() - 0.5) * 3.5, sc2 = (0.16 + r() * 0.4) * (r() < 0.12 ? 1.9 : 1);
+        const x = x9 + sd * (r() * 1.5 - 1), z9 = z + (r() - 0.5) * 3, sc2 = (0.16 + r() * 0.4) * (r() < 0.12 ? 1.9 : 1);
         if (world2.onRoad(x, z9, 1.5) || world2.collide(x, z9, 0.8)) continue;
         const y = world2.terrainY ? Math.max(world2.terrainY(x, z9), e.at(x, z9) - 0.75) : e.at(x, z9);
         out.push({ x, z: z9, y: y - sc2 * 0.2, sc: sc2, ry: r() * 6.3, rx: (r() - 0.5) * 0.6, sx: 0.9 + r() * 0.7, c: 0.55 + r() * 0.4 });
@@ -63213,6 +63440,7 @@ var World = class {
         spots: L.spots.map(sh),
         checkin: L.checkin.map((k) => ({ stand: sh(k.stand), clerk: sh(k.clerk) })),
         shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk), ...S2.play ? { play: S2.play.map((q) => [q[0], q[1] - 2, q[2], q[3]]) } : {} })),
+        seats: L.seats.map((q) => [q[0], q[1] + Z0, q[2], q[3], q[4], q[5] + Z0, q[6]]),
         gate: { stand: sh(L.gate.stand), clerk: sh(L.gate.clerk), door: sh(L.gate.door), bridge: L.gate.bridge.map(sh) },
         y: fy
       };
@@ -86219,7 +86447,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24i";
+var GAME_VER = "2026.12.24j";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -98924,7 +99152,7 @@ function remoteOne(id, pl, dt) {
       remErr("looks", e);
     }
     try {
-      const dl = net.driverFor(id), vp = pl.vp, walking = !!(vp && vp[0] === 2 && pl.fw), d2 = syncDriver(r.car.mesh, r.car.model, walking ? null : dl);
+      const dl = net.driverFor(id), vp = pl.vp, walking = !!(vp && vp[0] === 2 && pl.fw) && !flyOf(id), d2 = syncDriver(r.car.mesh, r.car.model, walking ? null : dl);
       try {
         petRemote(r, dl, id, dt);
       } catch {
@@ -115534,6 +115762,14 @@ net.onEvent = (type, data) => {
     try {
       showerRemoteMsg(data.from, data.m.j);
     } catch {
+    }
+    return;
+  }
+  if (type === "ride" && data && data.m && data.m.k === "fly") {
+    try {
+      flyMsg(data.from, data.m.j);
+    } catch (e) {
+      console.warn("[overpass] same flight", e);
     }
     return;
   }
@@ -136550,25 +136786,229 @@ function boardStep(dt) {
   }
 }
 var cabin = null;
+/* ---------- the flight itself, second by second: push back and taxi, the run down the runway, up through the cloud, cruise, down again, the
+   bump, and rolling in. One table worked out when you board; everything (the view, the bumps, the sound, the screens) reads from it ---------- */
+var FLY_TOP = 4300;
+function flyPlan(T3) {
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v)), t1 = cl(T3 * 0.07, 3.5, 7), t2 = t1 + cl(T3 * 0.075, 5, 8.5), t3 = Math.max(t2 + 7, T3 * 0.36), t5 = T3 - cl(T3 * 0.1, 5.5, 10), t4 = Math.min(t5 - 7, T3 * 0.66), P = { T: T3, t1, t2, t3, t4, t5, d: [0] };
+  for (let t2_ = 0; t2_ < T3 + 1; t2_ += 0.1) P.d.push(P.d[P.d.length - 1] + flyAt(P, t2_).v * 0.1);
+  P.down = P.d[Math.round(t5 * 10)];
+  return P;
+}
+function flyAt(P, t2) {
+  const sm = (a) => (a = Math.max(0, Math.min(1, a)), a * a * (3 - 2 * a)), o = { v: 0, h: 0, pitch: 0, roll: 0, shake: 0, hum: 0.35, flap: 0, ph: "taxi" };
+  if (t2 < P.t1) o.v = 5 * sm(t2 / 1.5), o.shake = 0.35, o.flap = 1;
+  else if (t2 < P.t2) {
+    const e = (t2 - P.t1) / (P.t2 - P.t1);
+    o.ph = "roll";
+    o.v = 5 + 80 * e * (0.35 + 0.65 * e);
+    o.shake = 0.5 + e * 1.1;
+    o.hum = 0.6 + 0.4 * Math.min(1, e * 3);
+    o.flap = 1;
+    o.push = Math.min(1, e * 6);
+    o.pitch = 0.09 * sm((e - 0.86) / 0.14);
+  } else if (t2 < P.t3) {
+    const e = (t2 - P.t2) / (P.t3 - P.t2);
+    o.ph = "climb";
+    o.h = FLY_TOP * sm(e) * (0.35 + 0.65 * e);
+    o.v = 85 + 185 * e;
+    o.pitch = 0.09 + 0.09 * sm(e / 0.15) - 0.165 * sm((e - 0.55) / 0.45);
+    o.roll = 0.3 * sm((e - 0.18) / 0.16) * (1 - sm((e - 0.55) / 0.2));
+    o.flap = 1 - sm((e - 0.1) / 0.2);
+    o.hum = 1 - 0.35 * e;
+    o.push = 1 - e;
+    o.shake = 0.12 + 0.6 * Math.exp(-Math.pow((o.h - 1500) / 380, 2));
+  } else if (t2 < P.t4) {
+    const e = (t2 - P.t3) / (P.t4 - P.t3);
+    o.ph = "cruise";
+    o.h = FLY_TOP;
+    o.v = 270;
+    o.pitch = 0.015;
+    o.roll = 0.09 * Math.sin(e * 6.283) * sm(e * 6) * sm((1 - e) * 6);
+    o.hum = 0.6;
+    o.shake = 0.06 + 0.4 * Math.pow(Math.max(0, Math.sin(e * 9.4 + 2)), 6);
+  } else if (t2 < P.t5) {
+    const e = (P.t5 - t2) / (P.t5 - P.t4);
+    o.ph = "down";
+    o.h = FLY_TOP * sm(e) * (0.35 + 0.65 * e);
+    o.v = 74 + 196 * e;
+    o.pitch = -0.05 * sm((1 - e) * 5) * sm(e * 6) + 0.05 * (1 - sm(e * 8));
+    o.roll = -0.27 * sm((0.86 - e) / 0.16) * (1 - sm((0.45 - e) / 0.18));
+    o.flap = sm((0.5 - e) / 0.2);
+    o.hum = 0.4 + 0.2 * (1 - e);
+    o.shake = 0.1 + 0.55 * Math.exp(-Math.pow((o.h - 1500) / 380, 2)) + 0.18 * (1 - sm(e * 4));
+  } else {
+    const e = (t2 - P.t5) / (P.T - P.t5);
+    o.ph = "land";
+    o.v = 5 + 69 * Math.pow(1 - Math.min(1, e), 1.7);
+    o.pitch = 0.05 * (1 - sm(e * 5));
+    o.shake = 2.6 * Math.exp(-e * 16) + 0.9 * (1 - e) + 0.15;
+    o.hum = e > 0.08 && e < 0.55 ? 1 : 0.35;
+    o.push = e < 0.7 ? -1 : 0;
+    o.flap = 1;
+  }
+  return o;
+}
+/* the real ground, from the same satellite pictures the game colours its fields with: sixteen squares round a place on one sheet */
+async function flyGround(la, lo, z) {
+  const n = 1 << z, s = Math.sin(la * Math.PI / 180), fx = (lo + 540) % 360 / 360 * n, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n, x0 = Math.round(fx) - 2, y0 = Math.round(fy) - 2, c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 1024;
+  x.fillStyle = "#3d4a30";
+  x.fillRect(0, 0, 1024, 1024);
+  let got = 0;
+  await Promise.all(Array.from({ length: 16 }, async (_, i) => {
+    const a = i % 4, b = i >> 2;
+    if (y0 + b < 0 || y0 + b >= n) return;
+    for (const u of S2_URLS) try {
+      const r = await fetch(u.replace("{z}", z).replace("{x}", ((x0 + a) % n + n) % n).replace("{y}", y0 + b), { mode: "cors" });
+      if (!r.ok) continue;
+      const bm = await createImageBitmap(await r.blob());
+      x.drawImage(bm, a * 256, b * 256, 256, 256);
+      bm.close && bm.close();
+      got++;
+      return;
+    } catch {
+    }
+  }));
+  if (got < 6) return null;
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  return { t: t2, m: [(fx - x0) / 4, 1 - (fy - y0) / 4, 4 * 40075016 * Math.cos(la * Math.PI / 180) / n, 1] };
+}
+/* ---------- who's on which flight. Friends who board for the same place while it's still early get on the same plane: same clock, the
+   seat beside you, and never your seat (if two of you pick one at the same moment, one moves over) ---------- */
+var flyers = /* @__PURE__ */ new Map();
+var flySeatName = (s) => cabin ? cabin.rows.length - Math.floor(s / 6) + "FEDCBA"[s % 6] : "";
+function flyOf(id) {
+  const q = flyers.get(id);
+  if (q && performance.now() - q.at > 15e3) {
+    flyers.delete(id);
+    return null;
+  }
+  return q || null;
+}
+var flyEl = (q) => (performance.now() - q.t0) / 1e3;
+function flyTell(off) {
+  const F3 = W2.flight;
+  if (!net.active || !F3 && !off) return;
+  const j = JSON.stringify(off ? { off: 1 } : { f: F3.fid, r: F3.route, s: F3.seat, e: +F3.t.toFixed(2), T: +F3.dur.toFixed(1) });
+  for (const id of net.players.keys()) if (id !== net.myId) try {
+    net.sendTo(id, { k: "fly", j });
+  } catch {
+  }
+}
+function flyMsg(from, j) {
+  const m = JSON.parse(j || "{}");
+  if (m.off) {
+    flyers.delete(from);
+    flyCrew();
+    return;
+  }
+  const e = +m.e, T3 = +m.T, s = m.s | 0;
+  if (!(e >= 0 && e < 400 && T3 >= 20 && T3 <= 400) || s < 0 || s >= 400) return;
+  const o = flyers.get(from);
+  flyers.set(from, { f: String(m.f || "").slice(0, 24), r: String(m.r || "").slice(0, 60), s, t0: performance.now() - e * 1e3, T: T3, at: performance.now() });
+  const F3 = W2.flight, q = flyers.get(from);
+  if (!F3 || q.r !== F3.route) return;
+  /* both just boarded and neither knew about the other: the same plane after all */
+  if (q.f !== F3.fid && q.f < F3.fid && F3.t < 15 && e < 25) {
+    F3.fid = q.f;
+    F3.t = Math.max(0.1, flyEl(q));
+    F3.dur = q.T;
+    F3.plan = flyPlan(F3.dur);
+    flyTell();
+  }
+  if (q.f !== F3.fid) return;
+  if (q.s === F3.seat && String(from) < String(net.myId)) {
+    flySit(flyPick());
+    flyTell();
+    hudMsg(`THAT SEAT'S TAKEN · YOU'RE IN ${flySeatName(F3.seat)}`, 2200);
+  }
+  if (!o || o.f !== q.f || o.s !== q.s) {
+    flyCrew();
+    if (!o || o.f !== q.f) hudMsg(`👋 ${((net.players.get(from) || {}).name || "A FRIEND").toUpperCase()} IS ON YOUR FLIGHT · SEAT ${flySeatName(q.s)}`, 2800);
+  }
+}
+var flyMates = () => W2.flight ? [...flyers.keys()].filter((id) => net.players.has(id) && flyOf(id) && flyOf(id).f === W2.flight.fid) : [];
+/* a free seat: beside a friend if they're aboard (a window if there's one), otherwise a window just behind the wing */
+function flyPick() {
+  const used = new Set(flyMates().map((id) => flyOf(id).s)), N3 = cabin.rows.length, ok = (s) => s >= 0 && s < N3 * 6 && !used.has(s), clear = (s) => s % 6 === 0 || s % 6 === 5 ? !cabin.shades[Math.floor(s / 6) * 2 + (s % 6 === 5 ? 1 : 0)] : true;
+  for (const s of used) {
+    const c = s % 6, r = s - c, side = c < 3 ? [0, 1, 2] : [5, 4, 3];
+    for (const q of side.slice().sort((a, b) => Math.abs(a - c) - Math.abs(b - c))) if (ok(r + q)) return r + q;
+    for (const q of [r + 6, r - 6]) for (const k of side) if (ok(q + k)) return q + k;
+  }
+  const L = [];
+  for (let r = 6; r < 13; r++) for (const c of [0, 5]) if (ok(r * 6 + c) && clear(r * 6 + c)) L.push(r * 6 + c);
+  return L.length ? L[Math.floor(Math.random() * L.length)] : Array.from({ length: N3 * 6 }, (_, i) => i).find(ok) || 0;
+}
+function flySit(s) {
+  const F3 = W2.flight, x = cabin.seatX[s % 6], z = cabin.rows[Math.floor(s / 6)], o = cabin.group.position;
+  F3.seat = s;
+  F3.eye = [o.x + x + (x < 0 ? 0.05 : -0.05), o.y + 1.22, o.z + z - 0.02];
+  F3.at = [o.x + x, o.y, o.z + z];
+  if (cabin.me) {
+    cabin.me.g.position.set(x, 1.12, z);
+    cabin.me.g.visible = true;
+  }
+  cabin.tray.position.set(x, 0.7, z + 0.42);
+  if (!vr.presenting) footCam.yaw = (x < 0 ? -1 : 1) * (Math.abs(x) > 2 ? 0.75 : 0.5);
+  flyCrew();
+}
+/* everybody in their seats: friends as themselves, and no stranger in a seat a player has */
+function flyCrew() {
+  const F3 = W2.flight;
+  if (!cabin) return;
+  const M2 = cabin.mates || (cabin.mates = /* @__PURE__ */ new Map()), on = F3 ? flyMates() : [], used = new Set(F3 ? [F3.seat] : []);
+  for (const [id, d] of M2) if (!on.includes(id)) {
+    cabin.group.remove(d.g);
+    try {
+      d.dispose();
+    } catch {
+    }
+    M2.delete(id);
+  }
+  for (const id of on) {
+    const s = flyOf(id).s;
+    used.add(s);
+    let d = M2.get(id);
+    if (!d) try {
+      const { seat, pseat, pet, watch, lv, ...lk } = net.driverFor(id) || DEF_LOOK();
+      d = buildDriver(lk, {});
+      try {
+        d.setParts(partsFor(id));
+      } catch {
+      }
+      cabin.group.add(d.g);
+      M2.set(id, d);
+    } catch (e) {
+      continue;
+    }
+    if (cabin.rows[Math.floor(s / 6)] != null) d.g.position.set(cabin.seatX[s % 6], 1.12, cabin.rows[Math.floor(s / 6)]);
+  }
+  for (const d of cabin.pax || []) d.g.visible = !used.has(d.seatN);
+}
 function cabinStart() {
   const B2 = W2.board, T3 = W2.ticket;
   W2.board = null;
   if (!T3 || !foot) return;
   if (!cabin) cabin = cabinModel();
-  const cx = foot.x, cz = foot.z, cy2 = (player.y || 0) + 1600;
+  const cx = foot.x, cz = foot.z, cy2 = (player.y || 0) + 1600, [la0, lo0] = world.unproj(cx, cz);
   cabin.group.position.set(cx, cy2, cz);
   cabin.group.rotation.y = 0;
   scene.add(cabin.group);
   if (!cabin.pax) {
+    /* strangers, mostly in the rows you can see from the seats people get */
     cabin.pax = [];
-    const used = /* @__PURE__ */ new Set([cabin.mySeat.join()]);
-    for (let k = 0; k < 26; k++) {
-      const x = cabin.seatX[Math.random() * 6 | 0], z = cabin.rows[Math.random() * cabin.rows.length | 0], id = x + "," + z;
-      if (used.has(id)) continue;
-      used.add(id);
+    const used = /* @__PURE__ */ new Set();
+    for (let k = 0; k < 22; k++) {
+      const r = k < 15 ? 5 + Math.floor(Math.random() * 13) : Math.floor(Math.random() * cabin.rows.length), s = r * 6 + (Math.random() * 6 | 0);
+      if (used.has(s)) continue;
+      used.add(s);
       try {
-        const d = buildDriver(PPL.randomLook(), {});
-        d.g.position.set(x, 1.12, z);
+        const d = buildDriver(PPL.randomLook(), { crowd: true });
+        d.g.position.set(cabin.seatX[s % 6], 1.12, cabin.rows[r]);
+        d.seatN = s;
         cabin.group.add(d.g);
         cabin.pax.push(d);
       } catch {
@@ -136577,39 +137017,146 @@ function cabinStart() {
   }
   const pz = { key: "cabin", kind: "cabin", x: cx, z: cz, yaw: 0, r: 20, tile: "_cabin", name: "Cabin", shop: { room: true, x: -1, z: 0, w: 5, d: 30, h: 2.6, y: cy2, walls: [], doorIn: [0, -99], doorOut: [0, -99], doorY: cy2, doorDir: 0 } };
   world.pois.push(pz);
-  const [sx, sz] = cabin.mySeat;
   foot.room = pz;
-  foot.x = cx + 0;
-  foot.z = cz + sz;
-  foot.y = cy2;
   foot.sp = 0;
   foot.body = foot.yaw = 0;
-  footCam.yaw = 0.12;
-  footCam.pitch = 0;
+  footCam.pitch = 0.05;
   W2.snapCam = true;
   if (!cabin.me) {
     try {
       const { seat, pseat, pet, watch, ...lk } = myDriver.look;
       cabin.me = buildDriver(lk, {});
+      cabin.me.head && (cabin.me.head.visible = false);
       cabin.group.add(cabin.me.g);
     } catch {
     }
   }
-  if (cabin.me) {
-    cabin.me.g.position.set(sx, 1.12, sz);
-    cabin.me.g.visible = true;
-  }
   if (myWalker) myWalker.d.g.visible = false;
-  const km2 = T3.dest.km, dur = flightTime(km2);
-  W2.flight = { dest: T3.dest, km: km2, dur, t: 0, pz, sleep: 0, eye: [cx + sx + 0.1, cy2 + 1.22, cz + sz - 0.02] };
+  const near = AIRPORTS.map((a) => [kmBetween(la0, lo0, a.lat, a.lon), a]).sort((a, b) => a[0] - b[0])[0], from = near[0] < 12 ? near[1].code : B2 && B2.p ? String(B2.p.name || "HOME").slice(0, 12).toUpperCase() : "HOME";
+  const km2 = T3.dest.km, dur = flightTime(km2), route = `${la0.toFixed(1)},${lo0.toFixed(1)}>${T3.dest.code}`, F3 = W2.flight = { dest: T3.dest, km: km2, dur, t: 0, pz, sleep: 0, from, la0, lo0, route, fid: Math.random().toString(36).slice(2, 10), seat: 0, tell: 0, scr: 0 };
+  /* somebody's already on this one, and it hasn't got far: get on theirs */
+  const mate = [...flyers.keys()].map(flyOf).find((q) => q && q.r === route && flyEl(q) < q.T * 0.32);
+  if (mate) F3.fid = mate.f, F3.t = flyEl(mate), F3.dur = mate.T;
+  F3.plan = flyPlan(F3.dur);
+  const r = Math.PI / 180, dl = (T3.dest.lon - lo0) * r, y = Math.sin(dl) * Math.cos(T3.dest.lat * r), x = Math.cos(la0 * r) * Math.sin(T3.dest.lat * r) - Math.sin(la0 * r) * Math.cos(T3.dest.lat * r) * Math.cos(dl), br = Math.atan2(y, x);
+  F3.br = br;
+  const U3 = cabin.U, mlo = lo0 + ((T3.dest.lon - lo0 + 540) % 360 - 180) * 0.5, mla = (la0 + T3.dest.lat) / 2;
+  U3.uO.value.set(cx, cy2, cz);
+  U3.uF.value.set(Math.sin(br), Math.cos(br));
+  U3.uCl.value = 0.46 + Math.random() * 0.07;
+  F3.g = [null, null, null];
+  [[la0, lo0, 12], [mla, mlo, 10], [T3.dest.lat, T3.dest.lon, 12]].forEach((q, i) => flyGround(...q).then((g) => {
+    if (W2.flight === F3) F3.g[i] = g;
+    else if (g) g.t.dispose();
+  }).catch(() => {
+  }));
+  flySit(flyPick());
+  foot.x = F3.at[0];
+  foot.z = F3.at[2];
+  foot.y = cy2;
   W2.ticket = null;
+  flyTell();
   flightUi(true);
   try {
     Audio2.chime(9);
     Audio2.cabin && Audio2.cabin(true);
   } catch {
   }
-  hudMsg(`✈️ WELCOME ABOARD · ${T3.dest.code} ${T3.dest.name.toUpperCase()} · ABOUT ${dur} S · ${vr.presenting ? "X" : matchMedia("(pointer:coarse)").matches ? "😴" : "B"} TO SLEEP`, 3600);
+  hudMsg(`✈️ WELCOME ABOARD · SEAT ${flySeatName(F3.seat)} · ${T3.dest.code} ${T3.dest.name.toUpperCase()} · ABOUT ${Math.round(F3.dur - F3.t)} S · ${vr.presenting ? "X" : matchMedia("(pointer:coarse)").matches ? "😴" : "B"} TO SLEEP`, 3600);
+}
+/* the seat-back screens: the flight map, with how high, how fast and how long; and a cartoon */
+function flyScreen(F3, o) {
+  const c = cabin.screen.c, x = c.getContext("2d"), t2 = F3.t, pr = Math.max(0, Math.min(1, t2 / F3.dur)), T5 = (s, a, b, px, col3, al = "left", w2 = 240) => {
+    x.fillStyle = col3;
+    x.font = `800 ${px}px Satoshi, Arial, sans-serif`;
+    x.textAlign = al;
+    x.textBaseline = "middle";
+    x.fillText(s, a, b, w2);
+  };
+  x.fillStyle = "#0b1a2b";
+  x.fillRect(0, 0, 256, 192);
+  const gi = pr < 0.33 ? 0 : pr < 0.68 ? 1 : 2, g = F3.g[gi];
+  if (g) {
+    x.globalAlpha = 0.6;
+    x.drawImage(g.t.image, 300, 380, 424, 200, 0, 22, 256, 120);
+    x.globalAlpha = 1;
+  }
+  const P = (e) => [26 + 204 * e, 104 - Math.sin(e * Math.PI) * 48];
+  x.lineWidth = 3;
+  for (const [a, b, col3] of [[0, 1, "rgba(255,255,255,.35)"], [0, pr, "#ffb52e"]]) {
+    x.strokeStyle = col3;
+    x.beginPath();
+    for (let i = 0; i <= 20; i++) x.lineTo(...P(a + (b - a) * i / 20));
+    x.stroke();
+  }
+  const [px, py] = P(pr), [qx, qy] = P(Math.min(1, pr + 0.02));
+  x.save();
+  x.translate(px, py);
+  x.rotate(Math.atan2(qy - py, qx - px || 1e-3));
+  x.fillStyle = "#fff";
+  x.beginPath();
+  for (const [a, b] of [[13, 0], [4, -3], [-3, -12], [-6, -12], [-2, -3], [-9, -2], [-12, -6], [-14, -6], [-12, 0], [-14, 6], [-12, 6], [-9, 2], [-2, 3], [-6, 12], [-3, 12], [4, 3]]) x.lineTo(a, b);
+  x.fill();
+  x.restore();
+  x.fillStyle = "#1f4fa8";
+  x.fillRect(0, 0, 256, 22);
+  T5(`${F3.from} → ${F3.dest.code}`, 8, 12, 15, "#fff");
+  T5(o.ph === "cruise" ? "CRUISING" : { taxi: "TAXIING", roll: "TAKE-OFF", climb: "CLIMBING", down: "DESCENDING", land: "LANDED" }[o.ph], 248, 12, 12, "#ffd98a", "right", 100);
+  T5(F3.from, 26, 122, 13, "#fff", "center", 60);
+  T5(F3.dest.code, 230, 122, 13, "#fff", "center", 60);
+  x.fillStyle = "#081320";
+  x.fillRect(0, 142, 256, 50);
+  const left = Math.max(0, Math.ceil(F3.dur - t2));
+  [["HEIGHT", `${Math.round(o.h / FLY_TOP * 340) * 100 | 0} ft`], ["SPEED", `${Math.round((o.h > 0 ? 160 + (o.v - 74) / 196 * 400 : o.v * 2.24) / 5) * 5} mph`], ["TO GO", `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`]].forEach(([a, b], i) => {
+    T5(a, 44 + i * 84, 154, 10, "#8fa3b5", "center", 80);
+    T5(b, 44 + i * 84, 174, 16, "#fff", "center", 80);
+  });
+  /* the film: a little car going for a drive */
+  x.save();
+  x.beginPath();
+  x.rect(256, 0, 256, 192);
+  x.clip();
+  x.translate(256, 0);
+  const sc3 = Math.floor(t2 / 9) % 3, sky = ["#7ec8f2", "#f2a65a", "#1b2250"][sc3];
+  x.fillStyle = sky;
+  x.fillRect(0, 0, 256, 192);
+  x.fillStyle = sc3 === 2 ? "#f4f0d0" : "#ffe27a";
+  x.beginPath();
+  x.arc(196, 40, 17, 0, 7);
+  x.fill();
+  for (let k = 0; k < 3; k++) {
+    x.fillStyle = [["#8fbf7a", "#6aa35c", "#4d8747"], ["#c8794a", "#a35c3a", "#7a412c"], ["#2c3a70", "#222d58", "#182041"]][sc3][k];
+    x.beginPath();
+    x.moveTo(0, 192);
+    for (let a = 0; a <= 256; a += 16) x.lineTo(a, 96 + k * 18 + Math.sin((a + t2 * (14 + k * 26)) / (46 - k * 9)) * (13 - k * 3));
+    x.lineTo(256, 192);
+    x.fill();
+  }
+  x.fillStyle = "#3a3d44";
+  x.fillRect(0, 152, 256, 40);
+  x.fillStyle = "#f2e6b0";
+  for (let a = -(t2 * 150 % 48); a < 256; a += 48) x.fillRect(a, 170, 24, 4);
+  const by = 134 + Math.sin(t2 * 13) * 1.6;
+  x.fillStyle = "#d2232a";
+  x.beginPath();
+  x.roundRect(86, by, 84, 20, 7);
+  x.roundRect(102, by - 17, 46, 22, 9);
+  x.fill();
+  x.fillStyle = "#cfe8f5";
+  x.fillRect(107, by - 12, 17, 11);
+  x.fillRect(127, by - 12, 16, 11);
+  for (const a of [104, 152]) {
+    x.fillStyle = "#17191c";
+    x.beginPath();
+    x.arc(a, by + 20, 10, 0, 7);
+    x.fill();
+    x.fillStyle = "#c9ced4";
+    x.beginPath();
+    x.arc(a + Math.cos(t2 * 14) * 2, by + 20 + Math.sin(t2 * 14) * 2, 4, 0, 7);
+    x.fill();
+  }
+  x.restore();
+  cabin.screen.t.needsUpdate = true;
 }
 function flightUi(on) {
   let el = document.getElementById("flightUi");
@@ -136656,16 +137203,77 @@ function flightStep(dt) {
     return;
   }
   F3.t += dt;
-  if (cabin) {
-    cabin.tex.offset.x = (cabin.tex.offset.x + dt * 0.035) % 1;
-    for (const d of cabin.pax || []) d.head && (d.head.rotation.y = Math.sin(F3.t * 0.3 + d.g.position.z) * 0.25);
+  const o = F3.now = flyAt(F3.plan, F3.t), U3 = cabin.U, P = F3.plan, nk = W2.nightK || 0, i = Math.min(P.d.length - 2, F3.t * 10), s = P.d[i | 0] + (P.d[(i | 0) + 1] - P.d[i | 0]) * (i % 1);
+  /* out of the window */
+  const far = F3.t > (P.t3 + P.t4) / 2, a = far ? 1 : 0, set = (k, q, off) => {
+    U3["uG" + k].value = q ? q.t : cabin.plain;
+    q ? U3["uM" + k].value.set(...q.m) : U3["uM" + k].value.set(0.5, 0.5, 1e4, 0);
+    U3["uE" + k].value.set(Math.sin(F3.br) * off, Math.cos(F3.br) * off);
+  }, mid = P.d[Math.round((P.t3 + P.t4) * 5)], offs = [s - P.d[Math.round(P.t1 * 10)], s - mid, s - P.down - 500];
+  set(0, F3.g[a], offs[a]);
+  set(1, F3.g[a + 1], offs[a + 1]);
+  U3.uMix.value = far ? Math.max(0, Math.min(1, (F3.t - P.t4) / Math.max(3, (P.t5 - P.t4) * 0.35))) : Math.max(0, Math.min(1, (F3.t - P.t2 - (P.t3 - P.t2) * 0.62) / Math.max(3, (P.t3 - P.t2) * 0.38)));
+  U3.uH.value = o.h;
+  U3.uS.value = s % 471040;
+  U3.uPitch.value = o.pitch;
+  U3.uRoll.value = o.roll + Math.sin(F3.t * 0.7) * 0.006 * Math.min(1, o.h / 300);
+  U3.uNt.value = nk;
+  U3.uT.value = F3.t;
+  U3.uFlap.value = o.flap;
+  U3.uTurb.value = Math.sin(F3.t * 7.3) * o.shake + Math.min(1, o.h / 200) * 1.2;
+  /* the cabin lights go down for take-off and landing, and at night */
+  const lit = o.ph === "cruise" ? nk > 0.5 ? 0.55 : 1 : nk > 0.5 ? 0.3 : 0.72;
+  F3.lit = (F3.lit ?? 0.9) + (lit - (F3.lit ?? 0.9)) * Math.min(1, dt * 1.2);
+  cabin.skin.emissiveIntensity = F3.lit;
+  U3.uLit.value = 0.35 + 0.5 * F3.lit * (1 - nk * 0.35);
+  const belt = o.ph !== "cruise" || o.shake > 0.3;
+  if (belt !== F3.belt) {
+    if (F3.belt != null) try {
+      Audio2.chime(3);
+    } catch {
+    }
+    F3.belt = belt;
+    cabin.belt.visible = belt;
+  }
+  if ((F3.scr -= dt) <= 0) {
+    F3.scr = 0.2;
+    try {
+      flyScreen(F3, o);
+    } catch {
+    }
+  }
+  /* drinks: the trolley comes up the aisle while you're level, and what it leaves goes when it's time to land */
+  const row = cabin.rows[Math.floor(F3.seat / 6)], ce = (F3.t - P.t3) / (P.t4 - P.t3), cz = row + 6.5 - 13 * ce;
+  cabin.cart.visible = ce > 0 && ce < 1;
+  if (cabin.cart.visible && !F3.crew) try {
+    F3.crew = ownerSprite(77123);
+    cabin.group.add(F3.crew.sp);
+  } catch {
+    F3.crew = {};
+  }
+  if (cabin.cart.visible) cabin.cart.position.set(0, 0, cz);
+  if (F3.crew && F3.crew.sp) {
+    F3.crew.sp.visible = cabin.cart.visible;
+    F3.crew.sp.position.set(0, 0.02, cz + 0.72);
+  }
+  cabin.tray.visible = ce > 0.5 && F3.t < P.t4 + (P.t5 - P.t4) * 0.4;
+  const sway = Math.sin(F3.t * 0.3);
+  for (const d of cabin.pax || []) if (d.head) d.head.rotation.y = Math.sin(F3.t * 0.3 + d.g.position.z * 2.1) * 0.35;
+  if (cabin.mates) for (const [, d] of cabin.mates) if (d.head) d.head.rotation.y = sway * 0.5;
+  try {
+    Audio2.cabinSet && Audio2.cabinSet(o.hum, o.shake);
+  } catch {
   }
   foot.sp = 0;
   foot.jy = 0;
-  const [ex, ey, ez] = F3.eye;
-  foot.x = ex - 0.1;
-  foot.z = ez + 0.02;
-  foot.y = ey - 1.22;
+  foot.x = F3.at[0];
+  foot.z = F3.at[2];
+  foot.y = F3.at[1];
+  if ((F3.tell -= dt) <= 0) {
+    F3.tell = 4;
+    flyTell();
+    flyCrew();
+  }
   if (F3.sleep) {
     F3.sleep += dt;
     if (F3.sleep > 3.4) {
@@ -136676,17 +137284,22 @@ function flightStep(dt) {
     flightLand();
     return;
   }
-  const left = Math.max(0, Math.ceil(F3.dur - F3.t)), tx2 = document.getElementById("flightTxt");
-  if (tx2) tx2.textContent = `✈️ ${F3.dest.code} · ${F3.dest.name} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-  if (vr.presenting && (F3.t / 20 | 0) !== F3.vrN) {
-    F3.vrN = F3.t / 20 | 0;
-    hudMsg(`✈️ ${F3.dest.code} · ${left} S TO GO · PRESS X TO SLEEP`, 2200);
-  }
-  if (F3.t > F3.dur - 8 && !F3.desc) {
-    F3.desc = true;
-    hudMsg("🛬 CABIN CREW, PREPARE FOR LANDING", 2400);
+  const left = Math.max(0, Math.ceil(F3.dur - F3.t)), tx2 = document.getElementById("flightTxt"), txt2 = `✈️ ${F3.dest.code} · ${F3.dest.name} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  if (tx2 && F3.txt !== txt2) tx2.textContent = F3.txt = txt2;
+  /* what the crew say, and the noises that go with it */
+  if (o.ph !== F3.ph) {
+    const was = F3.ph;
+    F3.ph = o.ph;
+    const S9 = { roll: ["🛫 CABIN CREW, SEATS FOR TAKE-OFF", 2200], climb: [`WE'RE OFF · GOODBYE ${F3.from} · LOOK OUT THE WINDOW`, 2600], cruise: ["CRUISING AT 34,000 FT · DRINKS ARE COMING ROUND", 2800], down: [`🛬 STARTING DOWN TOWARDS ${F3.dest.name.toUpperCase()} · TRAYS UP, SEAT BELTS ON`, 3e3], land: [`TOUCHDOWN · WELCOME TO ${F3.dest.name.toUpperCase()}`, 2400] }[o.ph];
+    if (S9 && was && !F3.sleep) hudMsg(...S9);
     try {
-      Audio2.chime(6);
+      if (was && (o.ph === "down" || o.ph === "roll")) Audio2.chime(6);
+      if (was && o.ph === "land") Audio2.thud(0.7);
+      if (was && o.ph === "climb") Audio2.thud(0.25);
+    } catch {
+    }
+    if (o.ph === "land" && vr.presenting) try {
+      vr.pulse(0.7, 180);
     } catch {
     }
   }
@@ -136694,10 +137307,12 @@ function flightStep(dt) {
 function flightCam() {
   const F3 = W2.flight;
   if (!F3 || vr.presenting) return false;
-  const [ex, ey, ez] = F3.eye;
-  camera.position.set(ex, ey + Math.sin(F3.t * 1.3) * 4e-3, ez);
+  const [ex, ey, ez] = F3.eye, o = F3.now || { shake: 0, roll: 0, pitch: 0 }, t2 = F3.t, k = o.shake * 4e-3, n = (f, p) => Math.sin(t2 * f + p) * 0.6 + Math.sin(t2 * f * 2.3 + p * 1.7) * 0.4;
+  F3.lean = (F3.lean || 0) + ((o.push || 0) - (F3.lean || 0)) * 0.04;
+  camera.position.set(ex + n(17, 1) * k, ey + n(23, 0) * k * 1.6 + Math.sin(t2 * 1.3) * 3e-3, ez - F3.lean * 0.035);
   const cp = Math.cos(footCam.pitch * -1);
-  camera.lookAt(ex + Math.sin(footCam.yaw) * cp * 4, ey - Math.sin(footCam.pitch) * 4 * 0.6, ez + Math.cos(footCam.yaw) * cp * 4);
+  camera.lookAt(camera.position.x + Math.sin(footCam.yaw) * cp * 4, camera.position.y - Math.sin(footCam.pitch) * 4 * 0.6 + n(19, 3) * k * 1.5 + F3.lean * 0.05, camera.position.z + Math.cos(footCam.yaw) * cp * 4);
+  camera.rotateZ(o.roll * 0.12 + n(13, 2) * k * 0.5);
   if (camera.near !== 0.05) {
     camera.near = 0.05;
     camera.updateProjectionMatrix();
@@ -136708,6 +137323,11 @@ function flightEnd(quiet) {
   const F3 = W2.flight;
   if (!F3) return;
   W2.flight = null;
+  flyTell(true);
+  if (F3.crew && F3.crew.sp) cabin.group.remove(F3.crew.sp), casNpcGone(F3.crew);
+  for (const g of F3.g || []) if (g) g.t.dispose();
+  if (cabin) for (const k of [0, 1]) cabin.U["uG" + k].value = cabin.plain, cabin.U["uM" + k].value.w = 0;
+  flyCrew();
   flightUi(false);
   try {
     Audio2.cabin && Audio2.cabin(false);
@@ -138797,7 +139417,8 @@ function benchNear(x, z, y) {
 }
 function seatHere() {
   if (foot && !foot.anim && !foot.tram && !W2.sitP && !W2.swingP && !(foot.down > 0) && mode === "world") {
-    const q = seatsNear(1.15)[0];
+    /* not one a friend's already in */
+    const q = seatsNear(1.15).find((e) => ![...W2.remotes.values()].some((r) => r.walker && Math.abs(r.walker.y - e.floor) < 2 && Math.hypot(r.walker.x - e.x, r.walker.z - e.z) < 0.42));
     if (q || foot.room) return q || null;
   }
   if (!foot || foot.anim || foot.room || foot.tram || foot.down > 0 || W2.sitP || W2.swingP || mode !== "world") return null;
