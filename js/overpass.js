@@ -3331,7 +3331,7 @@ function dealerPage(W4, B2, S2, A, shop) {
       else W4.t(c.id === "apex" ? "🏍️" : "🏎️", 270, y + 100, 74, "#fff", 200, "center", 400);
       if (shiti) W4.rr(388, y + 20, 100, 34, 8, "#ffe14a"), W4.t(c.price < 500 ? "AS IS" : c.price < 1200 ? "RUNS!" : "WOW", 438, y + 44, 19, "#a3180f", 92, "center", 900);
       W4.t(c.name, 50, y + 170, 26, S2.ink, 290, "left", 800);
-      W4.t(c.price.toLocaleString() + " pts", 490, y + 170, 24, shiti ? "#a3180f" : S2.acc, 150, "right", 900);
+      W4.t("$" + c.price.toLocaleString(), 490, y + 170, 24, shiti ? "#a3180f" : S2.acc, 150, "right", 900);
       W4.t(c.kind, 50, y + 193, 17, S2.sub, 430, "left", 600);
       W4.t(c.blurb ? `"${c.blurb}"` : "", 50, y + 217, 17, S2.ink, 440, "left", 500);
       bar2(50, y + 229, "Speed", c.top);
@@ -6790,7 +6790,7 @@ var init_watch = __esm({
       { id: "field", name: "Field Khaki", desc: "Cream numerals on a canvas strap.", price: 350, style: "field", c: ["#9aa0a6", "#7a7350", "#1f2a1e", "#f2e6c2"], pat: "canvas" },
       { id: "diver", name: "Deep 300 Diver", desc: "Steel, a turning bezel and a link bracelet.", price: 900, style: "diver", c: ["#c9cdd3", "#bfc4ca", "#0e2a52", "#e8433a"], pat: "links" },
       { id: "dress", name: "Gold Dress", desc: "Slim gold case, white dial, black leather.", price: 1200, style: "dress", c: ["#d8b05a", "#1b1512", "#f4efe4", "#1b1b1b"], pat: "plain" },
-      { id: "pulse", name: "Pulse Smart", desc: "A screen: the time, your speed and your points.", price: 800, style: "smart", c: ["#2a2d33", "#30343c", "#050608", "#3cd3ff"], pat: "plain" }
+      { id: "pulse", name: "Pulse Smart", desc: "A screen: the time, your speed and your cash.", price: 800, style: "smart", c: ["#2a2d33", "#30343c", "#050608", "#3cd3ff"], pat: "plain" }
     ];
     WATCH_COLORS = ["#1d1f22", "#4b5054", "#c9cdd3", "#d8b05a", "#b87333", "#f2f2f2", "#d9b23a", "#7a7350", "#14284d", "#1f6f4a", "#c43b2f", "#e86fb1", "#3c8cff", "#7cf0a0"];
     STRAP_PATTERNS = [["plain", "Plain"], ["camo", "Camo"], ["canvas", "Canvas"], ["links", "Links"], ["carbon", "Carbon"]];
@@ -22550,7 +22550,7 @@ function fnFace(g) {
   x.fill();
 }
 /* tails */
-var fnTail = (kind, len, w2, col3, tip) => (g, sw) => {
+var fnTail0 = (kind, len, w2, col3, tip) => (g, sw) => {
   const { x, X, Y: Y2, px, hipX, hipY, S: S2 } = g, r = S2.r[0], a = [hipX - r * 0.86, hipY + r * 0.42];
   x.fillStyle = col3;
   if (kind === "bush") fnLimb(x, fnSmooth([[a[0] + r * 0.2, a[1], w2 * 0.6], [a[0] - len * 0.4 + sw, a[1] - len * 0.35, w2], [a[0] - len * 0.62 + sw * 2, a[1] - len * 0.85, w2 * 0.35]]).map((p) => [X(p[0]), Y2(p[1]), p[2] * px]));
@@ -22570,6 +22570,8 @@ var fnTail = (kind, len, w2, col3, tip) => (g, sw) => {
   }
 };
 /* stripes across the body, neck and legs, each a curved wedge */
+/* a tail remembers its measurements, for the 3D body */
+var fnTail = (...a) => Object.assign(fnTail0(...a), { q: a });
 function fnStripes(g, col3, n, wid, o = {}) {
   const { x, X, Y: Y2, px, S: S2 } = g, r = fnRnd(o.seed || 21);
   x.fillStyle = col3;
@@ -45470,7 +45472,7 @@ var GarageSystem = class {
       return;
     }
     if (!this.afford()) {
-      c.toast(`You need ${GARAGE_COST.toLocaleString()} points. You have ${c.score().toLocaleString()}.`, 3e3);
+      c.toast(`You need $${GARAGE_COST.toLocaleString()}. You have $${c.score().toLocaleString()}.`, 3e3);
       c.audio && c.audio.beep && c.audio.beep(false);
       return;
     }
@@ -45483,7 +45485,7 @@ var GarageSystem = class {
     this.addObj("me:" + rec.i, rec, true, this.ownerName(), true);
     c.audio && c.audio.chime && c.audio.chime(6);
     c.shake && c.shake(0.3);
-    c.hudMsg && c.hudMsg(`GARAGE BUILT · −${GARAGE_COST.toLocaleString()}`, 2200);
+    c.hudMsg && c.hudMsg(`GARAGE BUILT · −$${GARAGE_COST.toLocaleString()}`, 2200);
     c.toast(`${name} is open. Drive in to customize your car. Everyone in your session can see it.`, 3800);
   }
   addFloor(id) {
@@ -45499,7 +45501,7 @@ var GarageSystem = class {
       return;
     }
     if (c.score() < FLOOR_COST) {
-      c.toast(`A floor costs ${FLOOR_COST.toLocaleString()} points. You have ${c.score().toLocaleString()}.`, 3e3);
+      c.toast(`A floor costs $${FLOOR_COST.toLocaleString()}. You have $${c.score().toLocaleString()}.`, 3e3);
       c.audio && c.audio.beep && c.audio.beep(false);
       return;
     }
@@ -45509,7 +45511,7 @@ var GarageSystem = class {
     this.syncMine();
     c.audio && c.audio.chime && c.audio.chime(5);
     c.shake && c.shake(0.2);
-    c.hudMsg && c.hudMsg(`FLOOR ADDED · −${FLOOR_COST.toLocaleString()}`, 1800);
+    c.hudMsg && c.hudMsg(`FLOOR ADDED · −$${FLOOR_COST.toLocaleString()}`, 1800);
     c.toast(`${g.n} now has ${g.f} floors`, 2600);
     c.renderGarage && c.renderGarage();
   }
@@ -45565,7 +45567,7 @@ var GarageSystem = class {
     this.syncMine();
     c.audio && c.audio.chime && c.audio.chime(7);
     c.shake && c.shake(0.3);
-    c.hudMsg && c.hudMsg(`${big ? "BIG HOUSE" : "HOUSE"} BUILT · −${cost.toLocaleString()}`, 2200);
+    c.hudMsg && c.hudMsg(`${big ? "BIG HOUSE" : "HOUSE"} BUILT · −$${cost.toLocaleString()}`, 2200);
     c.toast(`Your ${big ? "two-storey " : ""}house is up on the ${side < 0 ? "left" : "right"} of ${g.n} · walk in the front door`, 3200);
     c.renderGarage && c.renderGarage();
   }
@@ -45594,7 +45596,7 @@ var GarageSystem = class {
     this.syncMine();
     c.audio && c.audio.chime && c.audio.chime(7);
     c.shake && c.shake(0.3);
-    c.hudMsg && c.hudMsg(`FLAT BUILT ON THE ROOF · −${HOUSE_ABOVE.toLocaleString()}`, 2200);
+    c.hudMsg && c.hudMsg(`FLAT BUILT ON THE ROOF · −$${HOUSE_ABOVE.toLocaleString()}`, 2200);
     c.toast(`Your flat is up on the roof of ${g.n} · take the spiral stairs at the front left corner`, 3400);
     c.renderGarage && c.renderGarage();
   }
@@ -45610,7 +45612,7 @@ var GarageSystem = class {
       return;
     }
     if (c.score() < MAILBOX_COST) {
-      c.toast(`A mailbox costs ${MAILBOX_COST.toLocaleString()}. You have ${c.score().toLocaleString()}.`, 3e3);
+      c.toast(`A mailbox costs ${MAILBOX_COST.toLocaleString()}. You have $${c.score().toLocaleString()}.`, 3e3);
       return;
     }
     c.spend(MAILBOX_COST);
@@ -45619,7 +45621,7 @@ var GarageSystem = class {
     this.removeObj("me:" + id);
     this.syncMine();
     c.audio && c.audio.chime && c.audio.chime(5);
-    c.hudMsg && c.hudMsg(`MAILBOX PUT UP · −${MAILBOX_COST.toLocaleString()}`, 2e3);
+    c.hudMsg && c.hudMsg(`MAILBOX PUT UP · −$${MAILBOX_COST.toLocaleString()}`, 2e3);
     c.toast("Things you order online (like guns from Blick's website) are delivered to it", 3200);
     c.renderGarage && c.renderGarage();
   }
@@ -45695,7 +45697,7 @@ var GarageSystem = class {
   }
   floorsHtml(g) {
     const f = floorsOf(g), can = this.c.mode() === "world" && !this.c.spawning(), full = f >= FLOORS_MAX;
-    return `<div class="gx"><small>${f} floor${f > 1 ? "s" : ""} · ${full ? "fully built" : `next floor ${FLOOR_COST.toLocaleString()} pts (you have ${this.c.score().toLocaleString()})`}</small></div>
+    return `<div class="gx"><small>${f} floor${f > 1 ? "s" : ""} · ${full ? "fully built" : `next floor $${FLOOR_COST.toLocaleString()} (you have $${this.c.score().toLocaleString()})`}</small></div>
       <div class="gx"><button class="ghost sm" data-gar-floor="${esc2(g.i)}" ${full || !can ? "disabled" : ""}>Add a floor · ${FLOOR_COST.toLocaleString()}</button></div>`;
   }
   wallsHtml() {
@@ -45805,9 +45807,9 @@ var GarageSystem = class {
     b.className = "gbtn";
     b.hidden = true;
     b.id = "garageBtn";
-    b.setAttribute("aria-label", `Build your own garage for ${GARAGE_COST.toLocaleString()} points`);
+    b.setAttribute("aria-label", `Build your own garage for $${GARAGE_COST.toLocaleString()}`);
     b.title = "Build a garage (H)";
-    b.innerHTML = `<img class="bicon" src="icons/btn/build_garage.png" alt="" aria-hidden="true" draggable="false"><b>GARAGE</b><small>${GARAGE_COST.toLocaleString()} pts</small>`;
+    b.innerHTML = `<img class="bicon" src="icons/btn/build_garage.png" alt="" aria-hidden="true" draggable="false"><b>GARAGE</b><small>$${GARAGE_COST.toLocaleString()}</small>`;
     let lastB = -1e9;
     const press = (e) => {
       e.preventDefault();
@@ -45844,13 +45846,13 @@ var GarageSystem = class {
         msg = s.res.reason;
         cls = "bad";
       } else if (!can) {
-        msg = `Good spot, but you need ${(GARAGE_COST - pts).toLocaleString()} more points.`;
+        msg = `Good spot, but you need $${(GARAGE_COST - pts).toLocaleString()} more.`;
         cls = "wait";
       } else {
         msg = "Looks good. The ground will be levelled to fit. Tap the highlight again, or press Build.";
         cls = "ok";
       }
-      h = `<div class="gbar"><div class="gt"><b>Build your garage</b><span class="gc">${pts.toLocaleString()} / ${GARAGE_COST.toLocaleString()} pts</span></div>
+      h = `<div class="gbar"><div class="gt"><b>Build your garage</b><span class="gc">${pts.toLocaleString()} / $${GARAGE_COST.toLocaleString()}</span></div>
         <div class="gm ${cls}">${esc2(msg)}</div>
         <input data-gname maxlength="18" placeholder="Garage name" value="${esc2(this.nameVal)}" autocomplete="off">
         <div class="gr"><button data-g="rot">Rotate</button><button data-g="zin" aria-label="Zoom in">+</button><button data-g="zout" aria-label="Zoom out">−</button><button class="no" data-g="cancel">Cancel</button><button class="go" data-g="ok" ${ok && can ? "" : "disabled"}>Build · ${GARAGE_COST.toLocaleString()}</button></div></div>`;
@@ -45882,8 +45884,8 @@ var GarageSystem = class {
         ${this.floorsHtml(g)}<div class="gx"><button class="ghost sm" data-gar-enter="${esc2(g.i)}" ${inWorld && this.objs.has("me:" + g.i) ? "" : "disabled"}>Enter garage</button><button class="ghost sm" data-gar-del="${esc2(g.i)}">${this.delId === g.i ? "Tap again to demolish" : "Demolish"}</button></div></div></div>`;
     }
     if (this.mine.length < GARAGE_MAX) {
-      const sub = inWorld ? `${pts.toLocaleString()} of ${GARAGE_COST.toLocaleString()} points this drive` : "Start a World Drive, earn the points, then build it from here";
-      h += `<div class="cl-card gcard"><div class="ic">+</div><div class="tx"><b>Build a garage · ${GARAGE_COST.toLocaleString()} pts</b><small>${esc2(sub)}</small>
+      const sub = inWorld ? `${pts.toLocaleString()} of $${GARAGE_COST.toLocaleString()} this drive` : "Start a World Drive, earn the cash, then build it from here";
+      h += `<div class="cl-card gcard"><div class="ic">+</div><div class="tx"><b>Build a garage · $${GARAGE_COST.toLocaleString()}</b><small>${esc2(sub)}</small>
         <div class="av-actions"><button class="ghost sm" data-gar-build ${inWorld ? "" : "disabled"}>Pick a spot</button></div></div></div>`;
     }
     return h + `<p class="note">You choose the spot: the camera goes overhead, you tap the ground to highlight it, then tap again to build. The ground is levelled and the garage is open: drive in to customize your custom car and its lights. Garages are saved on this device and show to every player in your session. You can own up to ${GARAGE_MAX}. Driving into your garage repairs your car.</p></div>` + (this.mine.length ? this.wallsHtml() : "");
@@ -54517,6 +54519,271 @@ var LM_REAL = {
   stonehenge: { enter: false, bearing: 20, kind: "ruin", deck: false },
   arc: { enter: true, bearing: 0, kind: "tower", deck: true }
 };
+/* ---------- the old Nestlay plants: shut years ago, standing where the real ones stood or stand, taken over by a gang since. The outside: a
+   long brick hall with a saw-tooth roof, silos, a chimney, boarded windows and a sign that's losing its letters. w, d: how much ground the
+   real building covers, when the map knows ---------- */
+function nestlay(q) {
+  const A = Acc2(), glow = [], W3 = Math.max(46, Math.min(96, q && q.w || 62)), D = Math.max(30, Math.min(58, q && q.d || 38)), H3 = 10, br = "#7d5a4a", br2 = "#6b4c3e", con = "#8d8a82", rust = "#8a4f2c", f = -D / 2, hx = W3 / 2, r = (i) => Math.abs(Math.sin(i * 127.1 + W3) * 43758.5) % 1;
+  box7(A, W3, H3, D, 0, H3 / 2, 0, br);
+  box7(A, W3 + 0.5, 0.9, D + 0.5, 0, 0.45, 0, con), box7(A, W3 + 0.4, 0.5, D + 0.4, 0, H3 - 0.1, 0, con);
+  for (let x = -hx; x <= hx + 0.1; x += W3 / 10) for (const s of [-1, 1]) box7(A, 0.7, H3, 0.4, x, H3 / 2, s * (D / 2 + 0.12), br2);
+  /* saw-tooth roof */
+  const nt = Math.round(D / 7.5), td = D / nt;
+  for (let i = 0; i < nt; i++) {
+    const z = f + td * (i + 0.5), a = Math.atan2(3, td);
+    put3(A, new THREE32.BoxGeometry(W3, 0.25, Math.hypot(td, 3)), "#5b5d5e", 0, H3 + 1.5, z, a), box7(A, W3, 2.9, 0.2, 0, H3 + 1.45, z - td / 2 + 0.15, "#3d4a50");
+    for (let k = 0; k < 9; k++) r(i * 9 + k) > 0.45 && box7(A, W3 / 10, 2.1, 0.1, -hx + (k + 0.75) * W3 / 9.6, H3 + 1.5, z - td / 2, r(i + k * 7) > 0.5 ? "#8fa4a8" : "#171b1d");
+    for (const s of [-1, 1]) box7(A, 0.25, 1.4, td * 0.8, s * (hx - 0.1), H3 + 0.7, z, br2);
+  }
+  /* windows, most of them smashed or boarded up */
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) for (const y of [3.4, 7.2]) {
+    const x = -hx + (i + 0.5) * W3 / 9 + W3 / 40, z = s * (D / 2 + 0.05), v = r(i * 3 + y + s);
+    if (s < 0 && Math.abs(x) < 7 && y < 5 || s < 0 && x > hx * 0.45 && y < 5) continue;
+    box7(A, W3 / 14, 2.4, 0.16, x, y, z, v > 0.5 ? "#14181a" : "#22292c");
+    if (v > 0.55) for (let k = 0; k < 3; k++) put3(A, new THREE32.BoxGeometry(W3 / 13, 0.5, 0.1), k % 2 ? "#9a7a4e" : "#86683f", x, y - 0.75 + k * 0.78, z + s * 0.12, 0, 0, (r(i + k * 5) - 0.5) * 0.22);
+    else box7(A, 0.1, 2.4, 0.2, x, y, z, "#3a3f41"), box7(A, W3 / 14, 0.1, 0.2, x, y, z, "#3a3f41");
+    if (v > 0.2 && v < 0.32) put3(glow, new THREE32.BoxGeometry(W3 / 16, 2, 0.05), "#8dff6a", x, y, z + s * 0.04);
+  }
+  /* the way in, and a loading dock beside it */
+  box7(A, 9, 5.4, 1.6, 0, 2.7, f - 0.7, con), box7(A, 9.8, 0.4, 3.2, 0, 5.5, f - 1.3, "#5d5a54");
+  for (let i = 0; i < 3; i++) {
+    const x = hx * 0.52 + i * W3 * 0.135, open = i === 1;
+    box7(A, W3 * 0.11, 4, 0.3, x, 3, f - 0.12, open ? "#0b0d0e" : i ? "#77603a" : "#6f7a80");
+    if (!open) for (let k = 0; k < 6; k++) box7(A, W3 * 0.11, 0.08, 0.1, x, 1.3 + k * 0.6, f - 0.3, "#4c5458");
+    box7(A, W3 * 0.12, 1.1, 2, x, 0.55, f - 1, con), box7(A, W3 * 0.11, 0.3, 0.12, x, 0.8, f - 2.04, "#d8a21e");
+  }
+  /* silos and a chimney */
+  for (let i = 0; i < 3; i++) {
+    const x = -hx - 5, z = -D * 0.28 + i * 7.4;
+    cyl2(A, 3, 3, 17, x, 10, z, ["#b9b2a2", "#a9a294", "#b3ac9c"][i], 18), put3(A, new THREE32.ConeGeometry(3.15, 2, 18), "#8b867b", x, 19.4, z);
+    for (const y of [4, 8, 12, 16]) cyl2(A, 3.08, 3.08, 0.18, x, y, z, rust, 18);
+    for (let k = 0; k < 4; k++) box7(A, 0.4, 2, 0.4, x + (k % 2 ? 2 : -2), 1, z + (k > 1 ? 2 : -2), "#4a4d50");
+    put3(A, new THREE32.BoxGeometry(0.7, 5 + i, 0.06), rust, x - 2.7 + i * 0.5, 9 - i, z + 1.6, 0, -0.9);
+  }
+  beam(A, V(-hx - 5, 18.4, -D * 0.28), V(-hx + 3, H3 + 2, 0), 1.1, "#6f6a60");
+  cyl2(A, 1.3, 2, 27, hx - 6, 13.5, D * 0.3, br2, 16), cyl2(A, 1.5, 1.5, 0.7, hx - 6, 27, D * 0.3, con, 16);
+  for (const y of [21, 23]) cyl2(A, 1.62, 1.62, 1, hx - 6, y, D * 0.3, "#c9c2b4", 16);
+  /* the yard: wrecked fence, tyres, drums, a fire somebody's keeping */
+  for (let i = 0; i < 13; i++) {
+    const x = -hx + i * W3 / 12, z = f - 13;
+    if (Math.abs(x) < 6) continue;
+    put3(A, new THREE32.BoxGeometry(0.1, 2.2, 0.1), "#6a6f72", x, 1.1, z, r(i) > 0.7 ? 0.3 : 0, 0, (r(i + 4) - 0.5) * 0.3);
+    if (r(i + 20) > 0.3) for (const y of [0.5, 1.2, 1.95]) box7(A, W3 / 12, 0.05, 0.05, x + W3 / 24, y, z, "#7e8487");
+  }
+  for (const [x, z] of [[-9, f - 6], [-hx * 0.62, f - 5]]) cyl2(A, 0.34, 0.32, 0.95, x, 0.48, z, "#4a3a30", 12), put3(glow, new THREE32.CylinderGeometry(0.28, 0.28, 0.05, 10), "#ff7a22", x, 0.95, z), put3(glow, new THREE32.ConeGeometry(0.22, 0.6, 7), "#ffb340", x, 1.25, z);
+  for (let i = 0; i < 9; i++) cyl2(A, 0.33, 0.33, 0.95, hx * 0.2 + r(i) * 6, 0.48, f - 3 - r(i + 9) * 4, ["#2f6a9a", "#8a4f2c", "#4d6a3a"][i % 3], 12);
+  for (let i = 0; i < 6; i++) put3(A, new THREE32.TorusGeometry(0.36, 0.14, 6, 12), "#1b1c1d", -hx * 0.4 + i % 3 * 0.8, 0.15 + (i > 2 ? 0.28 : 0), f - 4.2, Math.PI / 2);
+  box7(A, 4.6, 1.5, 2, -hx * 0.75, 0.75, f - 4, "#3f5f44"), box7(A, 4.8, 0.16, 2.1, -hx * 0.75, 1.55, f - 4.1, "#2c4430");
+  for (let i = 0; i < 14; i++) put3(A, new THREE32.ConeGeometry(0.35, 0.9 + r(i), 5), "#6f7a4a", (r(i * 2) - 0.5) * W3, 0.4, f - 1.2 - r(i * 3) * 10);
+  const g = build2(A, glow);
+  try {
+    const sg = sign(nestSign(q && q.name), 24, 4.5, 0, H3 + 3.4, f - 0.5, Math.PI);
+    g.add(sg);
+    const st = sign(nestTag(), 9, 3, -hx * 0.36, 2.2, f - 0.36, Math.PI);
+    st.material.transparent = true;
+    g.add(st);
+  } catch {
+  }
+  for (const s of [-1, 1]) box7(A, 0.01, 0.01, 0.01, s, 0, 0, br);
+  return { group: g, solid: [[0, 0, W3, D, H3 + 2], [0, f - 0.7, 9, 1.6, 5.4], [-hx - 5, -D * 0.28 + 7.4, 6.4, 21.5, 20], [-hx * 0.75, f - 4, 4.6, 2, 1.5]] };
+}
+var nestSign = (nm) => signTex("nestlay:sign", (x, W3, H3) => {
+  x.fillStyle = "#c9c2b0";
+  x.fillRect(0, 0, W3, H3);
+  for (let i = 0; i < 260; i++) x.fillStyle = `rgba(${100 + i % 50},${55 + i % 30},28,${0.05 + i % 7 * 0.02})`, x.fillRect(i * 97 % W3, i * 53 % H3, 4 + i % 23, 6 + i % 60);
+  x.fillStyle = "#5a3322";
+  x.fillRect(0, H3 - 12, W3, 12);
+  x.font = `900 ${H3 * 0.72}px Satoshi, Arial, sans-serif`;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  [..."NESTLAY"].forEach((c, i) => {
+    x.save();
+    x.translate(W3 * (0.13 + i * 0.124), H3 * (i === 4 ? 0.6 : 0.48));
+    x.rotate(i === 4 ? 0.32 : i === 6 ? -0.1 : 0);
+    x.fillStyle = i === 2 ? "rgba(90,51,34,.22)" : "#5a3322";
+    x.fillText(c, 0, 0);
+    x.restore();
+  });
+}, 1024, 192), nestTag = () => signTex("nestlay:tag", (x, W3, H3) => {
+  x.clearRect(0, 0, W3, H3);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.lineJoin = "round";
+  x.font = `900 italic ${H3 * 0.5}px Impact, Arial, sans-serif`;
+  x.translate(W3 / 2, H3 * 0.45), x.rotate(-0.05);
+  x.lineWidth = 22, x.strokeStyle = "#141414", x.strokeText("KEEP OUT", 0, 0), x.fillStyle = "#8dff6a", x.fillText("KEEP OUT", 0, 0);
+  x.font = `700 ${H3 * 0.17}px Impact, Arial, sans-serif`, x.fillStyle = "#ff5fa2", x.fillText("SWEET TOOTH CREW RUNS THIS", 0, H3 * 0.36);
+}, 768, 256);
+/* where they are. near: how far round the spot to look for the real building (its name first, else the biggest one there) */
+var NEST_AT = [
+  ["fulton", "Fulton, New York", 43.31438, -76.40467, 0, "The first Nestlé plant in America stood here. Shut in 2003, torn down since"],
+  ["freehold", "Freehold, New Jersey", 40.256, -74.2655, 480, "Instant coffee for 75 years, then the lights went out in 2023"],
+  ["solon", "Solon, Ohio", 41.3865, -81.463, 600, "Frozen dinners, once. Something colder now"],
+  ["burlington", "Burlington, Wisconsin", 42.67, -88.2765, 700, "The town that smelled of chocolate"],
+  ["bloomington", "Bloomington, Illinois", 40.446, -89.025, 800, "It was candy. Technically it still is"],
+  ["modesto", "Modesto, California", 37.6335, -120.93, 900, "Tomatoes out, trouble in"],
+  ["kalisz", "Kalisz, Poland", 51.7555, 18.132, 900, "Soup and mayonnaise, until the gang found the drying room"],
+  ["kargowa", "Kargowa, Poland", 52.0705, 15.865, 900, "Wafers went out of here by the truckload. Trucks still do"],
+  ["wroclaw", "Nowa Wieś Wrocławska, Poland", 51.0395, 16.9235, 1200, "Cat food. The cats have moved out"],
+  ["york", "York, England", 53.9735, -1.074, 500, "A century and a half of chocolate bars, then this lot"],
+  ["broc", "Broc, Switzerland", 46.6062, 7.1078, 400, "Where the milk chocolate came from. Don't lick the walls"],
+  ["toronto", "Toronto, Canada", 43.6535, -79.445, 350, "They still get complaints about the smell"]
+];
+var NEST_LM = NEST_AT.map(([id, at, lat, lon, near, fact]) => ({ id: "nest_" + id, name: "Old Nestlay Factory, " + at.split(",")[0], at, lat, lon, near, fact, r: 45, rot: 0, match: /Nestl[eé]|Winiary|Purina|Cailler/i, nest: true, build: nestlay }));
+for (const L of NEST_LM) {
+  LM_INSIDE[L.id] = { k: "factory" };
+  LM_REAL[L.id] = { enter: true, kind: "factory", deck: false };
+}
+/* the biggest real building round there, if none has the name on it */
+function nestFind(q, t2, ways, proj) {
+  if (!q.L.near || q.x < t2.i * TILE || q.x >= (t2.i + 1) * TILE || q.z < t2.j * TILE || q.z >= (t2.j + 1) * TILE) return null;
+  let best = null;
+  for (const w2 of ways) {
+    if (!w2.tags || !w2.tags.building || !w2.geom || w2.geom.length < 4) continue;
+    const P = w2.geom.map(([la, lo]) => proj(la, lo));
+    let cx = 0, cz = 0, ar = 0;
+    for (let i = 0; i < P.length - 1; i++) cx += P[i][0], cz += P[i][1], ar += P[i][0] * P[i + 1][1] - P[i + 1][0] * P[i][1];
+    cx /= P.length - 1, cz /= P.length - 1, ar = Math.abs(ar) / 2;
+    if (ar < 900 || cx < t2.i * TILE + 8 || cx >= (t2.i + 1) * TILE - 8 || cz < t2.j * TILE + 8 || cz >= (t2.j + 1) * TILE - 8) continue;
+    if (!best || ar > best.ar) best = { cx, cz, ar, P };
+  }
+  return best;
+}
+/* nothing there to stand on: shuffle to the nearest open ground, off the roads, and face the closest one */
+function nestSettle(W5, t2, q) {
+  if (q.snapA == null) {
+    const clear = (x, z) => {
+      if (x < t2.i * TILE + 6 || x > (t2.i + 1) * TILE - 6 || z < t2.j * TILE + 6 || z > (t2.j + 1) * TILE - 6 || W5.water && W5.water.inside(x, z)) return false;
+      for (let a = -34; a <= 34; a += 11) for (let b = -30; b <= 30; b += 10) if (W5.onRoad(x + a, z + b, 1)) return false;
+      return true;
+    };
+    out: for (let r = 0; r < 170; r += 16) for (let k = 0; k < (r ? 12 : 1); k++) {
+      const x = q.x + Math.cos(k * 0.5236) * r, z = q.z + Math.sin(k * 0.5236) * r;
+      if (clear(x, z)) {
+        q.x = x, q.z = z;
+        break out;
+      }
+    }
+  }
+  const n = W5.nearRoad(q.x, q.z, 6);
+  if (n) LM_INSIDE[q.L.id].bearing = (Math.atan2(n.px - q.x, -(n.pz - q.z)) * 180 / Math.PI + 360) % 360;
+}
+/* inside: a loading bay, the old production floor (busy again), and a lab with the counting room behind it */
+function nestRoom(K, id) {
+  const { B, G, C, S: S2, wall } = K, sd = nameHash(id) % 997, m = sd % 2 ? 1 : -1, r = (i) => Math.abs(Math.sin(i * 91.7 + sd) * 43758.5) % 1, X = (x) => x * m, tall = [], N2 = K.acts.nest = { tall, gang: [], loot: [], rush: [[-4, -3], [4, -3], [0, -5], [1.5, -8]] };
+  K.shell(32, 66, 9.5, "#7b6f62", "#6e6b66", "#3b3d3f");
+  const big = (x, z, w2, d) => (wall(x, z, w2, d), tall.push([x, z, w2, d]));
+  /* stained floor, trusses, hanging lamps, light through the roof */
+  for (let i = 0; i < 34; i++) B(1 + r(i) * 3.5, 5e-3, 0.8 + r(i + 40) * 3, (r(i + 7) - 0.5) * 29, 4e-3 + i * 1e-4, -2 - r(i + 80) * 61, ["#57534d", "#4b4844", "#625a4c", "#4f5a45"][i % 4], r(i) * 3);
+  for (let z = -4; z > -64; z -= 7.5) {
+    B(32, 0.35, 0.3, 0, 8.6, z, "#4a4d50"), B(32, 0.2, 0.2, 0, 7.6, z, "#4a4d50");
+    for (let x = -14; x <= 14; x += 4) K.P([x, 7.6, z], [x + 2, 8.6, z], 0.12, "#5a5e61"), K.P([x + 2, 8.6, z], [x + 4, 7.6, z], 0.12, "#5a5e61");
+    for (const x of [-8, 8]) B(0.04, 1.6, 0.04, x, 6.8, z, "#222"), K.cone(0.7, 0.5, x, 6, z, "#3f5f44", 12), r(z + x + 60) > 0.25 && G(0.5, 0.06, 0.5, x, 5.74, z, "#fff0c0");
+    G(26, 0.04, 1.1, 0, 9.4, z - 3.6, "#bcd0d6");
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const f = K.side(s, 5.6, -5 - i * 7);
+    f(3.2, 2.2, 0.08, 0, 0, 0.04, "#23292c"), r(i + s * 3 + 9) > 0.4 ? [0, 1, 2].forEach((k) => f(3.4, 0.45, 0.06, 0, -0.7 + k * 0.7, 0.1, k % 2 ? "#9a7a4e" : "#86683f", "solid", (r(i + k) - 0.5) * 0.2)) : f(1.4, 1.9, 0.03, 0.8, 0, 0.09, "#a9c2c9", "glow");
+    f(0.4, 9.3, 0.3, 3.5, -0.95, 0.15, "#5b5148");
+  }
+  /* what's left of the old firm */
+  const post = (f, a, b, c) => (f(3, 2, 0.06, 0, 0, 0.05, "#d9cfb4"), f(2.7, 0.7, 0.02, 0, 0.45, 0.1, a, "glow"), f(1.4, 0.25, 0.02, -0.3, -0.3, 0.1, b), f(0.9, 0.5, 0.02, 0.7, -0.45, 0.1, c));
+  post(K.side(-m, 2.6, -9), "#a5432f", "#5a3322", "#e0b45a"), post(K.side(m, 2.6, -29), "#5a3322", "#a5432f", "#c9a06a");
+  K.signs.push(["GOOD FOOD, GOOD GRIEF", "NESTLAY · SINCE FOREVER · UNTIL IT WASN'T", 7, 1.75, 0, -14.68, 6.2, 0]);
+  /* pallets of sacks and bricks, wrapped: something to hide behind */
+  const pallet = (x, z, h, kind, tl) => {
+    B(1.5, 0.15, 1.3, x, 0.08, z, "#8a6a42");
+    if (kind === "sack") for (let j = 0; j < h; j++) for (const [a, b] of [[-0.36, -0.3], [0.36, -0.3], [-0.36, 0.3], [0.36, 0.3]]) B(0.68, 0.22, 0.56, x + a, 0.27 + j * 0.23, z + b, (j + a) % 2 > 0 ? "#d9cdb0" : "#cbbd9c", (r(x + j) - 0.5) * 0.12);
+    else for (let j = 0; j < h; j++) for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) B(0.33, 0.21, 0.38, x - 0.52 + a * 0.35, 0.27 + j * 0.23, z - 0.4 + b * 0.4, r(a + b * 4 + j * 12 + x) > 0.12 ? "#ece4d2" : "#c9a24a");
+    tl ? big(x, z, 1.6, 1.4) : wall(x, z, 1.6, 1.4);
+  };
+  const crate = (x, z, s = 1.4, c = "#9a774a") => {
+    B(s, s, s, x, s / 2, z, c);
+    for (const e of [-1, 1]) B(s + 0.04, 0.12, s + 0.04, x, s / 2 + e * (s / 2 - 0.06), z, "#6f5230"), B(0.12, s, s + 0.04, x + e * (s / 2 - 0.06), s / 2, z, "#6f5230");
+    wall(x, z, s + 0.1, s + 0.1);
+  };
+  const drum = (x, z, c) => (C(0.32, 0.95, x, 0.48, z, c, 12), C(0.33, 0.05, x, 0.35, z, "#d9d4c8", 12), C(0.33, 0.05, x, 0.66, z, "#d9d4c8", 12), wall(x, z, 0.66, 0.66));
+  /* the loading bay */
+  pallet(X(-9), -5, 6, "sack"), pallet(X(-9), -7, 5, "sack"), pallet(X(8), -8, 5, "brick"), crate(X(5), -5.2), crate(X(6.5), -5.4, 1.2), crate(X(5.4), -6.6, 1.2), crate(X(-3.4), -10.6), pallet(X(3), -11.4, 4, "sack");
+  B(2.5, 2.6, 6, X(13.6), 1.3, -5.5, "#2f6f8f");
+  for (let i = 0; i < 9; i++) B(2.56, 2.3, 0.12, X(13.6), 1.3, -2.9 - i * 0.65, "#275d78");
+  big(X(13.6), -5.5, 2.6, 6.1);
+  /* a forklift that gave up */
+  {
+    const x = X(-12.6), z = -10.6;
+    B(1.2, 0.8, 2, x, 0.75, z, "#d8a21e"), B(1.1, 0.5, 0.6, x, 1.35, z - 0.7, "#b98614"), B(0.7, 0.12, 0.7, x, 1.2, z + 0.1, "#222"), B(1.1, 0.06, 1.3, x, 2.4, z, "#333");
+    for (const a of [-0.5, 0.5]) B(0.06, 1.3, 0.06, x + a, 1.8, z + 0.6, "#333"), B(0.06, 1.3, 0.06, x + a, 1.8, z - 0.6, "#333"), B(0.1, 2.5, 0.1, x + a * 0.8, 1.3, z + 1.1, "#444"), B(0.14, 0.05, 1.1, x + a * 0.6, 0.12, z + 1.7, "#555");
+    for (const [a, b] of [[-0.6, -0.7], [0.6, -0.7], [-0.6, 0.7], [0.6, 0.7]]) K.T(0.2, 0.1, x + a, 0.3, z + b, "#16181a", PI2_(), 0);
+    wall(x, z + 0.3, 1.5, 3);
+  }
+  K.part(-15, 5, "#6d6156", 4, "#4a4d50", 0), tall.push([-9.25, -15, 13.5, 0.5], [9.25, -15, 13.5, 0.5]);
+  /* the floor: two belts running bricks down the hall, vats along the sides, packing tables */
+  for (const s of [-1, 1]) {
+    const x = s * 5.6;
+    B(1.7, 0.75, 20, x, 0.4, -30, "#565b5e"), B(1.35, 0.06, 20, x, 0.8, -30, "#1e2022"), B(0.1, 0.18, 20, x - 0.78, 0.86, -30, "#d8a21e"), B(0.1, 0.18, 20, x + 0.78, 0.86, -30, "#d8a21e");
+    for (let i = 0; i < 13; i++) r(i + s * 17 + 30) > 0.25 && B(0.42, 0.22, 0.62, x + (r(i) - 0.5) * 0.3, 0.94, -20.8 - i * 1.5, r(i + 5) > 0.15 ? "#ece4d2" : "#c9a24a", r(i) * 0.5);
+    wall(x, -30, 1.8, 20.1);
+    /* the arch it runs through */
+    B(2.6, 1.6, 2.6, x, 1.95, -29.6, s > 0 ? "#4f7a86" : "#7d8a55"), G(0.5, 0.16, 0.04, x + 0.6, 2.3, -28.28, "#ff4a3a"), G(0.5, 0.16, 0.04, x - 0.5, 2.3, -28.28, "#7dff7a"), tall.push([x, -29.6, 2.6, 2.6]);
+    for (const a of [-1.2, 1.2]) B(0.15, 1.2, 2.4, x + a, 0.6, -29.6, "#4a4d50");
+  }
+  for (const [i, z] of [-20, -26, -32, -38].entries()) for (const s of [-1, 1]) {
+    const x = s * 12.8;
+    if ((i + (s > 0 ? 1 : 0)) % 4 === 3) {
+      drum(x - 0.6, z, "#2f6a9a"), drum(x + 0.3, z - 0.4, "#8a4f2c"), drum(x + 0.2, z + 0.6, "#4d6a3a"), pallet(x + 1.4 * s, z, 5, "brick");
+      continue;
+    }
+    C(1.5, 3.2, x, 2.1, z, "#aeb4b8", 18), C(1.54, 0.12, x, 1.1, z, "#7d8488", 18), C(1.54, 0.12, x, 3.3, z, "#7d8488", 18), K.cone(1.5, 0.7, x, 4.05, z, "#989fa3", 18), C(0.2, 3.8, x, 6.2, z, "#8a4f2c", 10);
+    G(0.6, 0.6, 0.06, x - s * 1.5, 2.2, z, ["#7dff7a", "#ffd23a", "#62d6ff"][i % 3], Math.PI / 2), B(0.4, 0.5, 0.3, x - s * 1.5, 1.3, z + 0.6, "#33383b");
+    for (let k = 0; k < 3; k++) B(0.16, 0.5, 0.16, x + Math.cos(k * 2.1) * 1.1, 0.25, z + Math.sin(k * 2.1) * 1.1, "#4a4d50");
+    big(x, z, 3, 3);
+  }
+  const table = (x, z, w2, d, c = "#8b8f92") => (B(w2, 0.08, d, x, 0.9, z, c), [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => B(0.08, 0.88, 0.08, x + a * (w2 / 2 - 0.1), 0.44, z + b * (d / 2 - 0.1), "#4a4d50")), wall(x, z, w2, d));
+  table(0, -21, 2.2, 1.2), table(0, -25.5, 2.2, 1.2), table(0, -35, 2.2, 1.2);
+  for (const z of [-21, -25.5, -35]) {
+    B(0.4, 0.22, 0.3, -0.6, 1.06, z, "#33383b"), G(0.24, 0.1, 0.02, -0.6, 1.08, z + 0.16, "#7dff7a");
+    for (let k = 0; k < 4; k++) B(0.3, 0.12, 0.22, 0.2 + k % 2 * 0.36, 1 + (k >> 1) * 0.13, z - 0.1, "#ece4d2");
+  }
+  crate(X(-2.6), -41.6), crate(X(9), -42.4, 1.5), pallet(X(1.6), -40, 5, "sack");
+  K.part(-45, 3.4, "#66594d", 3.4, "#4a4d50", 0), tall.push([-9.65, -45, 12.7, 0.5], [9.65, -45, 12.7, 0.5]);
+  /* the lab: long benches, glassware, a drying rack under pink light */
+  for (const z of [-49, -53.5]) {
+    table(X(-9.6), z, 8, 1.3, "#d6dadc");
+    for (let k = 0; k < 9; k++) {
+      const x = X(-13 + k * 0.85), c = ["#7dd6ff", "#ff9ad0", "#d7ff8a", "#ffd27a"][k % 4];
+      k % 3 ? (C(0.09, 0.22, x, 1.06, z, c, 8, "glass"), C(0.075, 0.12, x, 1, z, c, 8)) : (S2(0.14, x, 1.1, z, c), C(0.04, 0.22, x, 1.3, z, "#dfe8ec", 6));
+    }
+    B(0.5, 0.35, 0.4, X(-6.2), 1.12, z, "#e6e6e2"), G(0.3, 0.16, 0.02, X(-6.2), 1.15, z + 0.21, "#ff4a3a");
+  }
+  for (let j = 0; j < 4; j++) B(5, 0.05, 1, X(-11), 0.5 + j * 0.55, -61.5, "#9aa0a3"), [...Array(8)].forEach((_, k) => B(0.45, 0.07, 0.7, X(-13.1 + k * 0.6), 0.56 + j * 0.55, -61.5, k % 3 ? "#f2ecdf" : "#cfe9f2"));
+  for (const a of [-1, 1]) B(0.08, 2.4, 1, X(-11) + a * 2.5, 1.2, -61.5, "#5a5e61");
+  G(4.6, 0.08, 0.2, X(-11), 2.7, -61.5, "#ff7ad0"), big(X(-11), -61.5, 5.2, 1.2);
+  drum(X(-14.8), -57, "#2f6a9a"), drum(X(-14.1), -57.4, "#c8261d"), drum(X(-14.7), -57.9, "#2f6a9a");
+  /* the counting room, in its own glass box */
+  {
+    const x0 = X(3.2), xc = X(9.4);
+    B(0.2, 1.1, 12.6, x0, 0.55, -58.9, "#5b5148"), K.glass(0.08, 2.2, 12.6, x0, 2.2, -58.9), B(0.24, 0.16, 12.6, x0, 3.35, -58.9, "#4a4d50"), wall(x0, -58.9, 0.3, 12.6);
+    B(4.6, 3.4, 0.2, X(5.6), 1.7, -52.6, "#5b5148"), B(4.8, 3.4, 0.2, X(13.5), 1.7, -52.6, "#5b5148"), B(3.4, 0.6, 0.2, X(9.5), 3.1, -52.6, "#5b5148"), big(X(5.6), -52.6, 4.6, 0.3), big(X(13.5), -52.6, 4.8, 0.3);
+    G(1.8, 0.4, 0.03, xc, 3.1, -52.48, "#8dff6a");
+    B(3, 0.08, 1.4, xc, 0.86, -57.4, "#3f6b4a"), B(2.8, 0.8, 1.2, xc, 0.42, -57.4, "#4a3626"), wall(xc, -57.4, 3.1, 1.5);
+    B(0.4, 0.28, 0.34, xc - 1.1, 1.05, -57.4, "#d8dcde"), B(0.4, 0.28, 0.34, xc + 1.1, 1.05, -57.4, "#d8dcde");
+    for (const s of [-1, 1]) B(0.55, 0.08, 0.55, xc + s * 0.8, 0.48, -56, "#2a2c2e"), B(0.55, 0.6, 0.08, xc + s * 0.8, 0.8, -55.7, "#2a2c2e");
+    /* the safe */
+    const sx = X(10.5);
+    B(2, 2.3, 1.2, sx, 1.15, -65.2, "#2f3538"), B(1.7, 2, 0.12, sx, 1.15, -64.56, "#3d4549"), K.T(0.3, 0.045, sx - 0.25, 1.2, -64.45, "#c9ced4"), C(0.1, 0.12, sx - 0.25, 1.2, -64.45, "#c9ced4", 10), G(0.26, 0.14, 0.03, sx + 0.45, 1.55, -64.48, "#ff4a3a"), big(sx, -65.2, 2.1, 1.3);
+    B(1.4, 1.1, 0.6, X(14.6), 0.55, -62, "#6f7a80"), G(1.1, 0.7, 0.04, X(14.6), 1.6, -61.96, "#7db4ff"), B(1.3, 0.9, 0.1, X(14.6), 1.6, -62.05, "#1b1d1f"), wall(X(14.6), -62, 1.5, 0.7);
+    N2.safe = [sx, -63.6];
+    N2.loot.push({ at: [xc, -56.1], show: [xc, 0.92, -57.4], ic: "💵", label: "Grab the counted cash", cash: [2600, 4200], big: 1 });
+  }
+  const pk = (x, z, y, more) => N2.loot.push({ show: [x, y, z], ic: "👜", label: "Bag the bricks", ...more });
+  pk(0, -21, 0.94, { at: [0, -20], cash: [500, 900], n: 2 }), pk(0, -35, 0.94, { at: [0, -34], cash: [500, 900], m: 2 }), pk(X(8), -8, 1.5, { at: [X(6.7), -8.9], cash: [350, 700], n: 1 }), pk(X(-9.6), -49, 0.96, { at: [X(-9.6), -47.9], cash: [600, 1100], m: 2, ic: "⚗️", label: "Clear the lab bench" }), pk(X(-9.6), -53.5, 0.96, { at: [X(-9.6), -52.4], cash: [600, 1100], p: 3, ic: "💊", label: "Take the pills" });
+  N2.loot.forEach((q, i) => K.acts.push({ at: q.at, r: 1.7, ic: q.ic, label: q.label, act: "nest", i }));
+  K.acts.push({ at: N2.safe, r: 1.6, ic: "🔩", label: "Drill the safe", act: "nestsafe" });
+  /* who's in, and where: [x, z, what they carry] */
+  N2.gang.push([X(-6), -12.6, "pistol"], [X(9.6), -11.6, "pistol"], [X(2.6), -18.5, "uzi"], [X(-9), -23, "pistol"], [X(9.4), -29, "uzi"], [X(-9.4), -35.5, "sawnoff"], [X(3), -37.5, "pistol"], [X(-1.5), -43, "uzi"], [X(-5), -47.4, "pistol"], [X(-9), -56, "pistol"], [X(7), -54.6, "uzi"], [X(12.4), -59.5, "sawnoff"]);
+}
+var PI2_ = () => Math.PI / 2;
+for (const L of NEST_LM) PL_ROOMS[L.id] = (K) => nestRoom(K, L.id);
 var LANDMARKS = [
   { id: "eiffel", name: "Eiffel Tower", lat: 48.85837, lon: 2.294481, r: 70, rot: 0.75, build: eiffel },
   { id: "khufu", name: "Great Pyramid of Giza", lat: 29.979235, lon: 31.134202, r: 125, rot: 0, build: () => pyramid(230, 139) },
@@ -54536,7 +54803,8 @@ var LANDMARKS = [
   { id: "stonehenge", name: "Stonehenge", lat: 51.178882, lon: -1.826215, r: 20, rot: 0, build: stonehenge },
   { id: "arc", name: "Arc de Triomphe", lat: 48.873792, lon: 2.295028, r: 25, rot: 0.6, build: arc },
   ...PL_LANDMARKS,
-  ...VT_LANDMARKS
+  ...VT_LANDMARKS,
+  ...NEST_LM
 ];
 for (const L of LANDMARKS) {
   const R = LM_REAL[L.id];
@@ -56920,7 +57188,7 @@ var World = class {
         const tg = w2.tags;
         if (!tg || !w2.geom || w2.geom.length < 4 || !(tg.building || tg.historic || tg.amenity === "place_of_worship" || tg.tourism || tg.leisure === "stadium" || tg.man_made)) continue;
         const nm = tg.name || tg["name:pl"] || "";
-        if (!nm || !q.L.match.test(nm)) continue;
+        if (!q.L.match.test(nm) && !(q.L.nest && q.L.near && q.L.match.test((tg.operator || "") + " " + (tg.brand || "")))) continue;
         const P = w2.geom.map(([la, lo]) => this.proj(la, lo));
         let cx = 0, cz = 0, ar = 0;
         for (let i = 0; i < P.length - 1; i++) {
@@ -56931,9 +57199,10 @@ var World = class {
         cx /= P.length - 1;
         cz /= P.length - 1;
         ar = Math.abs(ar) / 2;
-        if (Math.hypot(cx - q.x, cz - q.z) > 700) continue;
+        if (Math.hypot(cx - q.x, cz - q.z) > (q.L.nest ? 1500 : 700)) continue;
         if (!best || ar > best.ar) best = { cx, cz, ar, P };
       }
+      if (!best && q.L.nest) best = nestFind(q, t2, ways, (la, lo) => this.proj(la, lo));
       if (best) {
         q.x = best.cx;
         q.z = best.cz;
@@ -56969,6 +57238,7 @@ var World = class {
           q.snapA = ang;
           q.snapU = bu;
           q.snapV = bv;
+          if (q.L.nest) q.L.r = Math.max(45, Math.hypot(bu, bv) / 2);
         }
       }
     } catch (e) {
@@ -60474,7 +60744,13 @@ var World = class {
   }
   // ---------- famous landmarks (landmarks.js), where they really stand ----------
   placeLandmark(t2, q) {
-    const L = q.L, M2 = L.build(), IN0 = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id] || null, bear = IN0 && IN0.bearing != null ? IN0.bearing : LM_REAL[L.id] ? LM_REAL[L.id].bearing : null;
+    const L = q.L;
+    if (L.nest) {
+      /* two squares of the map can both have a claim to it: first come, first served */
+      if (this.poiKeys.has("lm:" + L.id)) return;
+      nestSettle(this, t2, q);
+    }
+    const M2 = L.build(L.nest ? { w: q.snapA != null ? Math.max(q.snapU, q.snapV) : 0, d: q.snapA != null ? Math.min(q.snapU, q.snapV) : 0, name: L.name } : void 0), IN0 = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id] || null, bear = IN0 && IN0.bearing != null ? IN0.bearing : LM_REAL[L.id] ? LM_REAL[L.id].bearing : null;
     /* how big the model is along its own x and z */
     let ex = 4, ez = 4;
     for (const S2 of M2.solid || []) {
@@ -60627,6 +60903,7 @@ var World = class {
           key: key2,
           kind: "mall",
           lm: L.id,
+          nest: !!L.nest,
           lmKind: IN.k,
           x: dxw,
           z: dzw,
@@ -71077,7 +71354,7 @@ var PhoneWeb = class {
     const T3 = this.slot, A = this.os.api, sc2 = A.score ? A.score() : 0;
     if (T3.spin) return;
     if (sc2 < T3.bet) {
-      T3.msg = `Not enough points for a ${T3.bet} bet`;
+      T3.msg = `Not enough cash for a $${T3.bet} bet`;
       T3.win = 0;
       this.os.dirty = true;
       return;
@@ -71671,12 +71948,12 @@ var PhoneWeb = class {
           let yy = y + 128, tot = 0;
           for (const [n, v] of lines) {
             this.t(n, 50, yy, 22, S2.sub, 300, "left", 600);
-            this.t(v + " pts", 490, yy, 22, S2.ink, 160, "right", 700);
+            this.t("$" + v, 490, yy, 22, S2.ink, 160, "right", 700);
             tot += v;
             yy += 40;
           }
           this.t("Total / yr", 50, yy + 6, 24, S2.ink, 300, "left", 800);
-          this.t(tot + " pts", 490, yy + 6, 26, S2.acc, 180, "right", 900);
+          this.t("$" + tot, 490, yy + 6, 26, S2.acc, 180, "right", 900);
         }
         this.rr(50, y + h - 86, 440, 66, 18, S2.acc);
         this.t(q ? "Get another quote →" : "Get Your Free Quote →", SW2 / 2, y + h - 43, 26, "#fff", 400, "center", 800);
@@ -71684,7 +71961,7 @@ var PhoneWeb = class {
       B2.push(this.bBtn("📞 Call Roadside Assistance", "#0c2557", () => {
         if (A.roadside) this.os.dial("BBB Roadside", () => A.roadside());
       }));
-      B2.push(this.bP("Hurt car? A BBB crew drives out to wherever you are and fixes it on the spot. 150 point deductible.", S2, 20));
+      B2.push(this.bP("Hurt car? A BBB crew drives out to wherever you are and fixes it on the spot. $150 deductible.", S2, 20));
       B2.push(this.bTiles([{ icon: "🛡️", col: "#f2c230", name: "A+ Rated", sub: "by us" }, { icon: "🚗", col: "#1a5fc0", name: "Save up to 30%", sub: "on your policy" }, { icon: "🕐", col: "#0c2557", name: "24/7 support", sub: "Always here" }, { icon: "⭐", col: "#e7a614", name: "4.8 / 5", sub: "from 2,000+ reviews" }], S2, 2, 150));
       B2.push(this.bP("Licensed everywhere • Universal coverage • Secure • Some hidden fees • Instant online quotes", S2, 20));
     } else if (id === "music") {
@@ -71781,7 +72058,7 @@ var PhoneWeb = class {
       B2.push(this.bP("Plays through the game's music volume. Uploading needs a phone, tablet or computer (not inside VR), but your songs play in VR too.", S2, 18));
     } else if (id === "blicks") {
       B2.push(this.bH("PRECISION GEAR FOR YOUR RIDE", S2), this.bP("Car-mounted guns since 1998. Order online below, or pull up to any Blick's store.", S2), this.bGap(6));
-      B2.push(this.bH("SHOP ONLINE", S2, 30), this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap Buy, then tap again to confirm. Online orders go to your garage, ready to fit.`, S2, 21));
+      B2.push(this.bH("SHOP ONLINE", S2, 30), this.bP(`You have $${Math.floor(A.score ? A.score() : 0).toLocaleString()}. Tap Buy, then tap again to confirm. Online orders go to your garage, ready to fit.`, S2, 21));
       const ICON = { mg: "⋮⋮", shot: "∴", rocket: "➶", rail: "⟿", mine: "◉" };
       for (const w2 of A.weapons ? A.weapons() : []) {
         const conf = this.wConfirm && this.wConfirm.id === w2.id && this.os.t < this.wConfirm.until;
@@ -71802,7 +72079,7 @@ var PhoneWeb = class {
           this.t(w2.name, 128, y + 44, 25, S2.ink, 360, "left", 800);
           this.t(w2.desc, 128, y + 74, 19, S2.sub, 360, "left", 500);
           this.t(w2.stats, 128, y + 100, 18, "#ff8a80", 360, "left", 600);
-          const lab = w2.own ? w2.on ? "Fitted ✓" : "Owned · fit in garage" : conf ? "Tap again to buy" : `Buy · ${w2.price.toLocaleString()} pts`;
+          const lab = w2.own ? w2.on ? "Fitted ✓" : "Owned · fit in garage" : conf ? "Tap again to buy" : `Buy · $${w2.price.toLocaleString()}`;
           this.rr(128, y + 112, 366, 28, 14, w2.own ? "#2a2a30" : conf ? "#ffb02e" : "#d4282d");
           this.t(lab, 311, y + 133, 18, w2.own ? "#b4b4bb" : conf ? "#1a1a1a" : "#fff", 340, "center", 800);
         } });
@@ -71845,7 +72122,7 @@ var PhoneWeb = class {
           this.t(t2, x + w2 / 2, y + 36, 14, S2.ink, w2 - 10, "center", 700);
         });
       } });
-      B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap Buy, then tap again to confirm. Your new ride is delivered straight to your garage (Garage › Car). Low rate finance means you pay it all now.`, S2, 20));
+      B2.push(this.bP(`You have $${Math.floor(A.score ? A.score() : 0).toLocaleString()}. Tap Buy, then tap again to confirm. Your new ride is delivered straight to your garage (Garage › Car). Low rate finance means you pay it all now.`, S2, 20));
       dealerPage(this, B2, S2, A, "infinite");
       B2.push(this.bBtn("On a budget? Try Shiti Auto →", S2.acc, () => this.open("shiti"), "#14151a"));
       B2.push(this.bP("Infinite Autoworks • Showroom open 24/7 online • All sales final • No test drives (you might not bring it back)", S2, 18));
@@ -71857,7 +72134,7 @@ var PhoneWeb = class {
           this.t(t2, x + w2 / 2, y + 36, 16, "#fff6dc", w2 - 10, "center", 800);
         });
       } });
-      B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap a car, then tap again to buy. It gets pushed round to your garage (Garage › Car).`, S2, 20));
+      B2.push(this.bP(`You have $${Math.floor(A.score ? A.score() : 0).toLocaleString()}. Tap a car, then tap again to buy. It gets pushed round to your garage (Garage › Car).`, S2, 20));
       dealerPage(this, B2, S2, A, "shiti");
       B2.push(this.bBtn("Got real money? Infinite Autoworks →", S2.acc, () => this.open("infinite"), "#14151a"));
       B2.push(this.bP("★☆☆☆☆ \"Steering wheel came off. They said it was optional.\" · Phil", S2, 19), this.bP("★★★★★ \"Cheapest shed I ever bought.\" · Janet", S2, 19));
@@ -71870,7 +72147,7 @@ var PhoneWeb = class {
           this.t(t2, x + w2 / 2, y + 36, 18, S2.ink, w2 - 16, "center", 700);
         });
       } });
-      B2.push(this.bP(`You have ${Math.floor(A.score ? A.score() : 0).toLocaleString()} points. Tap Buy, then tap again to confirm: it goes straight on your wrist. Style it (colours, strap, wrist, placement) in Garage › Driver.`, S2, 20));
+      B2.push(this.bP(`You have $${Math.floor(A.score ? A.score() : 0).toLocaleString()}. Tap Buy, then tap again to confirm: it goes straight on your wrist. Style it (colours, strap, wrist, placement) in Garage › Driver.`, S2, 20));
       const L = A.watches ? A.watches() : [];
       for (const w2 of L) {
         const conf = this.wConfirm && this.wConfirm.id === "w:" + w2.id && this.os.t < this.wConfirm.until, h = 172;
@@ -71898,7 +72175,7 @@ var PhoneWeb = class {
           this.watchPic(100, y + 86, w2);
           this.t(w2.name, 180, y + 42, 25, S2.ink, 320, "left", 800);
           this.t(w2.desc, 180, y + 72, 18, S2.sub, 320, "left", 500);
-          const lab = w2.on ? "On your wrist ✓" : w2.own ? "Owned · tap to wear" : conf ? "Tap again to buy" : `Buy · ${w2.price.toLocaleString()} pts`;
+          const lab = w2.on ? "On your wrist ✓" : w2.own ? "Owned · tap to wear" : conf ? "Tap again to buy" : `Buy · $${w2.price.toLocaleString()}`;
           this.rr(180, y + 110, 310, 42, 21, w2.on ? "#2a3354" : w2.own ? "#2a3354" : conf ? "#ffb02e" : S2.acc);
           this.t(lab, 335, y + 138, 19, w2.on || w2.own ? S2.ink : "#1a1408", 290, "center", 800);
         } });
@@ -71929,7 +72206,7 @@ var PhoneWeb = class {
               this.framePic(x + 117, y + 70, f.id, S2.acc);
               this.t(f.name, x + 117, y + 140, 23, S2.ink, 210, "center", 800);
               this.t(f.desc, x + 117, y + 166, 15, S2.sub, 215, "center", 500);
-              const lab = f.on ? "On your watch ✓" : f.own ? "Owned · tap to fit" : conf ? "Tap again to buy" : `Buy · ${f.price} pts`;
+              const lab = f.on ? "On your watch ✓" : f.own ? "Owned · tap to fit" : conf ? "Tap again to buy" : `Buy · $${f.price}`;
               this.rr(x + 16, y + 180, 203, 34, 17, f.on || f.own ? "#2a3354" : conf ? "#ffb02e" : S2.acc);
               this.t(lab, x + 117, y + 203, 16, f.on || f.own ? S2.ink : "#1a1408", 195, "center", 800);
             })
@@ -71943,7 +72220,7 @@ var PhoneWeb = class {
       }, S2.ink));
       B2.push(this.bP("Every watch keeps real time. You see it on your arm from the cockpit, on your own wrist in VR, and other drivers see it on yours. Got your own 3D watch? Upload it in Garage › Driver.", S2, 18));
     } else if (id === "carcohol") {
-      B2.push(this.bH("FUEL • GEAR • SPIRITS", S2), this.bP("Fueling cars • mixing cocktails • driving culture. Pick a drink: 50 points each, and the road gets… interesting.", S2), this.bGap(6));
+      B2.push(this.bH("FUEL • GEAR • SPIRITS", S2), this.bP("Fueling cars • mixing cocktails • driving culture. Pick a drink: $50 each, and the road gets… interesting.", S2), this.bGap(6));
       const sob = A.soberIn ? A.soberIn() : 0;
       if (sob > 0) B2.push({ h: 86, draw: (y) => {
         this.rr(30, y, 480, 70, 18, "#3a2410");
@@ -72013,12 +72290,12 @@ var PhoneWeb = class {
         });
         const can = sc2 >= T3.bet && !T3.spin;
         this.rr(40, y + 386, 460, 72, 22, can ? "#ff3d7f" : "#4a3a66");
-        this.t(T3.spin ? "SPINNING…" : `SPIN · ${T3.bet} pts`, SW2 / 2, y + 433, 28, "#fff", 440, "center", 900);
+        this.t(T3.spin ? "SPINNING…" : `SPIN · $${T3.bet}`, SW2 / 2, y + 433, 28, "#fff", 440, "center", 900);
       } });
-      B2.push(this.bP(`You have ${sc2.toLocaleString()} points.`, S2, 22, "#ffe66d"));
+      B2.push(this.bP(`You have $${sc2.toLocaleString()}.`, S2, 22, "#ffe66d"));
       B2.push(this.bH("Pays (for 3 in a row)", S2, 26));
       B2.push(this.bTiles(REEL.slice().reverse().map(([sym, , pay2, col3]) => ({ icon: sym === "7" ? "7" : sym, col: sym === "7" ? col3 : "#3b1d6e", name: `${pay2}× your bet`, sub: sym === "🍒" ? "two 🍒 pays 2×" : "" })), S2, 3, 130));
-      B2.push(this.bP("Play for fun with game points. Real gambling is a whole different thing: the house always wins there too.", S2, 19));
+      B2.push(this.bP("Play for fun with game cash. Real gambling is a whole different thing: the house always wins there too.", S2, 19));
     } else if (id === "tvmobile") {
       B2.push(this.bH("Stream videos or whatever", S2), this.bP("Watch abstract random 10 second videos. All AI, all the time, just for you.", S2), this.bGap(6));
       const tog = () => {
@@ -73593,9 +73870,9 @@ var PhoneOS = class {
     this.rr(36, y + 18, 82, 82, 20);
     g.fill();
     this.txt(W3.logo || "W", 77, y + 82, 60, W3.logoCol || "#ffcc33", 80, "center", 900);
-    const where = W3.where === "kiosk" ? "Order kiosk · collect at the counter" : W3.where === "counter" ? "At the counter · served right away" : W3.where === "till" ? "At the till · paid in points" : W3.shop ? "Walk up to the till to buy something" : "Walk up to the counter or a kiosk to order";
+    const where = W3.where === "kiosk" ? "Order kiosk · collect at the counter" : W3.where === "counter" ? "At the counter · served right away" : W3.where === "till" ? "At the till · paid in cash" : W3.shop ? "Walk up to the till to buy something" : "Walk up to the counter or a kiosk to order";
     this.txt(where, 136, y + 46, 21, W3.where ? "#fff" : "rgba(255,255,255,.65)", 370, "left", 700);
-    this.txt(`${W3.score.toLocaleString()} points`, 136, y + 84, 26, "#ffcc33", 230, "left", 800);
+    this.txt(`$${W3.score.toLocaleString()}`, 136, y + 84, 26, "#ffcc33", 230, "left", 800);
     const st = this.wicMsg && performance.now() - this.wicMsg.t < 4e3 ? this.wicMsg.s : W3.serving ? "Your order is coming…" : W3.pending ? `${W3.pending} waiting at the counter` : W3.bag ? `${W3.bag} in your bag` : "";
     if (st) this.txt(st, 506, y + 84, 18, "rgba(255,255,255,.75)", 150, "right", 600);
     y += 132;
@@ -83591,8 +83868,8 @@ function drawTicket(x, W3, H3, tk, reveal = true) {
   x.font = `900 ${Math.round(W3 * 0.085)}px "Chakra Petch", system-ui, sans-serif`;
   x.fillText(T3.name.toUpperCase(), W3 / 2, H3 * 0.1);
   x.font = `700 ${Math.round(W3 * 0.034)}px system-ui, sans-serif`;
-  x.fillText(`STORE32 · ${fmt(T3.cost)} PTS · MATCH 3 AMOUNTS TO WIN`, W3 / 2, H3 * 0.19);
-  x.fillText(`TOP PRIZE ${fmt(T3.prizes[T3.prizes.length - 1])} PTS`, W3 / 2, H3 * 0.94);
+  x.fillText(`STORE32 · $${fmt(T3.cost)} · MATCH 3 AMOUNTS TO WIN`, W3 / 2, H3 * 0.19);
+  x.fillText(`TOP PRIZE $${fmt(T3.prizes[T3.prizes.length - 1])}`, W3 / 2, H3 * 0.94);
   const cw2 = W3 * 0.27, ch = H3 * 0.27, gx = (W3 - cw2 * 3) / 4, top = H3 * 0.26;
   for (let i = 0; i < 6; i++) {
     const cx = gx + i % 3 * (cw2 + gx), cy2 = top + Math.floor(i / 3) * (ch + H3 * 0.05);
@@ -83606,7 +83883,7 @@ function drawTicket(x, W3, H3, tk, reveal = true) {
       x.font = `900 ${Math.round(cw2 * (v >= 1e4 ? 0.24 : 0.3))}px "Chakra Petch", system-ui, sans-serif`;
       x.fillText(fmt(v), cx + cw2 / 2, cy2 + ch * 0.48);
       x.font = `700 ${Math.round(cw2 * 0.11)}px system-ui, sans-serif`;
-      x.fillText("PTS", cx + cw2 / 2, cy2 + ch * 0.78);
+      x.fillText("CASH", cx + cw2 / 2, cy2 + ch * 0.78);
     }
   }
   return { cells: Array.from({ length: 6 }, (_, i) => [gx + i % 3 * (cw2 + gx), top + Math.floor(i / 3) * (ch + H3 * 0.05), cw2, ch]) };
@@ -83661,7 +83938,7 @@ var ScratchShop = class {
       this.el.querySelector(".s32-box").scrollTop = t2;
     };
     this.el.hidden = false;
-    this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo" style="background:#1f4fa0;color:#ffd23f">👁</b><div><h3>ISEEA</h3><small>Checkout · you have ${fmt(A.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
+    this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo" style="background:#1f4fa0;color:#ffd23f">👁</b><div><h3>ISEEA</h3><small>Checkout · you have $${fmt(A.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
       <h4 class="s32-h">Hot food <small>handed over at the till · tap the item button (or E) to eat</small></h4>
       <div class="s32-goods">${A.cafe().map((g) => `<button class="s32-good" data-s32-good="${g.id}" ${A.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>${g.desc}</small><em>Buy · ${fmt(g.price)}</em></button>`).join("")}</div>
       ${(() => {
@@ -83714,19 +83991,19 @@ var ScratchShop = class {
     if (this.api.iseea && this.api.iseea()) return this.iseeaShop();
     const saved = this.api.tickets().length;
     this.el.hidden = false;
-    this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo">3</b><div><h3>Store32</h3><small>Checkout · you have ${fmt(this.api.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
+    this.el.innerHTML = `<div class="s32-box"><header><b class="s32-logo">3</b><div><h3>Store32</h3><small>Checkout · you have $${fmt(this.api.score() | 0)}</small></div><button class="ghost sm" data-s32-close>Leave</button></header>
       ${this.api.groceries ? (() => {
       const B2 = this.api.bagInfo();
       return `<h4 class="s32-h">Groceries <small>${B2.items ? `${B2.items} item${B2.items > 1 ? "s" : ""} in ${B2.bags} bag${B2.bags > 1 ? "s" : ""} · ` : ""}bagged as you buy · carry them to your car's trunk, then put them away at home${B2.trunk ? ` · ${B2.trunk} bag${B2.trunk > 1 ? "s" : ""} already in your trunk` : ""}</small></h4>
       <div class="s32-goods s32-groc">${this.api.groceries().map((g) => `<button class="s32-good" data-s32-groc="${g.id}" ${this.api.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>Goes in: ${g.where}</small><em>Add · ${fmt(g.price)}</em></button>`).join("")}</div>`;
     })() : ""}
       <div class="s32-tiers">${TIERS.map((T3) => `<div class="s32-tier" style="--a:${T3.bg[0]};--b:${T3.bg[1]};--ink:${T3.ink}"><div class="s32-art"><b>${T3.name}</b><small>Top prize ${fmt(T3.prizes[T3.prizes.length - 1])}</small></div>
-        <p>Match 3 amounts to win ${T3.prizes.map(fmt).join(" · ")} points.</p><button class="primary" data-s32-buy="${T3.id}" ${this.api.score() < T3.cost ? "disabled" : ""}>Buy · ${fmt(T3.cost)} pts</button></div>`).join("")}</div>
-      <p class="note">${saved ? `You have ${saved} unscratched ticket${saved > 1 ? "s" : ""} saved in your garage. ` : ""}Most tickets don't win. Play for fun!</p>
+        <p>Match 3 amounts to win $${T3.prizes.map(fmt).join(" · $")}.</p><button class="primary" data-s32-buy="${T3.id}" ${this.api.score() < T3.cost ? "disabled" : ""}>Buy · $${fmt(T3.cost)}</button></div>`).join("")}</div>
+      <p class="note">${saved ? `You have $${saved} unscratched ticket${saved > 1 ? "s" : ""} saved in your garage. ` : ""}Most tickets don't win. Play for fun!</p>
       ${this.api.goods ? `<h4 class="s32-h">Snacks, drinks &amp; smokes <small>handed over at the checkout · tap the item button (or E) to use</small></h4>
       <div class="s32-goods">${this.api.goods().map((g) => `<button class="s32-good" data-s32-good="${g.id}" ${this.api.score() < g.price ? "disabled" : ""}><i>${g.icon}</i><b>${g.name}</b><small>${g.desc}</small><em>Buy · ${fmt(g.price)}</em></button>`).join("")}</div>` : ""}
-      ${this.api.cases ? `<h4 class="s32-h">Phone cases <small>${fmt(this.api.caseCost)} points each · tap one you own to put it on, tap it again to take it off</small></h4>
-      <div class="s32-cases">${this.api.cases().map((c) => `<button class="s32-case${c.on ? " on" : ""}${c.id === "clear" ? " clear" : ""}" style="--case:${c.col}" data-s32-case="${c.id}"><i></i><b>${c.name}</b><small>${c.on ? "On your phone" : c.own ? "Owned · use" : `Buy · ${fmt(this.api.caseCost)} pts`}</small></button>`).join("")}</div>` : ""}</div>`;
+      ${this.api.cases ? `<h4 class="s32-h">Phone cases <small>$${fmt(this.api.caseCost)} each · tap one you own to put it on, tap it again to take it off</small></h4>
+      <div class="s32-cases">${this.api.cases().map((c) => `<button class="s32-case${c.on ? " on" : ""}${c.id === "clear" ? " clear" : ""}" style="--case:${c.col}" data-s32-case="${c.id}"><i></i><b>${c.name}</b><small>${c.on ? "On your phone" : c.own ? "Owned · use" : `Buy · $${fmt(this.api.caseCost)}`}</small></button>`).join("")}</div>` : ""}</div>`;
     this.el.querySelector("[data-s32-close]").onclick = () => {
       this.api.sound("click");
       this.close();
@@ -83754,7 +84031,7 @@ var ScratchShop = class {
     this.el.querySelectorAll("[data-s32-buy]").forEach((b) => b.onclick = () => {
       const T3 = tierOf(b.dataset.s32Buy);
       if (this.api.score() < T3.cost) {
-        this.api.toast(`${T3.name} costs ${fmt(T3.cost)} points`);
+        this.api.toast(`${T3.name} costs $${fmt(T3.cost)}`);
         return;
       }
       this.api.spend(T3.cost);
@@ -83787,7 +84064,7 @@ var ScratchShop = class {
       fx.clearRect(0, 0, W3, H3);
       const res = this.el.querySelector(".s32-result");
       if (tk.prize) {
-        res.innerHTML = `<b class="win">WINNER! +${fmt(tk.prize)} points</b>`;
+        res.innerHTML = `<b class="win">WINNER! +$${fmt(tk.prize)}</b>`;
         this.api.win(tk.prize, T3);
       } else {
         res.innerHTML = `<b>No match this time.</b>`;
@@ -83928,7 +84205,7 @@ var VrShop = class {
     x.fillText("STORE32 SCRATCH-OFFS", 124, 58);
     x.fillStyle = "#c9c2d8";
     x.font = "500 26px system-ui";
-    x.fillText(`${Math.floor(score).toLocaleString()} points · ${saved} ticket${saved === 1 ? "" : "s"} waiting in your garage`, 124, 104);
+    x.fillText(`$${Math.floor(score).toLocaleString()} · ${saved} ticket${saved === 1 ? "" : "s"} waiting in your garage`, 124, 104);
     x.fillText("Poke a ticket to buy it. Scratch it later on a screen (garage).", 40, 160);
     TIERS.forEach((T3, i) => {
       const [bx2, by, bw, bh] = this.btns[i], g = x.createLinearGradient(bx2, by, bx2 + bw, by + bh);
@@ -83952,7 +84229,7 @@ var VrShop = class {
       x.fill();
       x.fillStyle = "#fff";
       x.font = "900 32px system-ui";
-      x.fillText(`${T3.cost.toLocaleString()} PTS`, bx2 + bw / 2, by + 238);
+      x.fillText(`$${T3.cost.toLocaleString()}`, bx2 + bw / 2, by + 238);
     });
     const [lx, ly, lw, lh] = this.btns[3];
     x.fillStyle = "rgba(255,255,255,0.14)";
@@ -84197,7 +84474,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24c";
+var GAME_VER = "2026.12.24d";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -84846,7 +85123,7 @@ var fed = (() => {
       },
       onDestroyed: (c, e) => {
         W2.score += KILL_PTS;
-        hudMsg(`FEDERATION CARRIER DOWN · +${KILL_PTS}`, 3200);
+        hudMsg(`FEDERATION CARRIER DOWN · +$${KILL_PTS}`, 3200);
         try {
           Audio2.chime(12);
         } catch {
@@ -85099,7 +85376,7 @@ if (balloons) {
   balloons.onPop = (b, pts, combo, by) => {
     W2.score += pts;
     Audio2.pop && Audio2.pop(by === "car" ? 1 : 0.8);
-    hudMsg(b.gold ? `GOLD BALLOON · +${pts}` : combo > 1 ? `POP x${combo} · +${pts}` : `POP · +${pts}`, 900);
+    hudMsg(b.gold ? `GOLD BALLOON · +$${pts}` : combo > 1 ? `POP x${combo} · +$${pts}` : `POP · +$${pts}`, 900);
     if (b.gold) Audio2.chime(9);
   };
 }
@@ -85228,7 +85505,7 @@ if (winds) {
   winds.onDown = (m, by) => {
     const pts = m.kind === "turbine" ? 500 : 300;
     W2.score += pts;
-    hudMsg(`${m.kind === "turbine" ? "WIND TURBINE" : "WINDMILL"} DOWN · +${pts}`, 2400);
+    hudMsg(`${m.kind === "turbine" ? "WIND TURBINE" : "WINDMILL"} DOWN · +$${pts}`, 2400);
     try {
       Audio2.chime(9);
     } catch {
@@ -85336,7 +85613,7 @@ try {
     onSink: (b, pts) => {
       W2.score += pts;
       police.crime("killCar");
-      hudMsg(`${b.type.name.toUpperCase()} SUNK · +${pts}`, 2200);
+      hudMsg(`${b.type.name.toUpperCase()} SUNK · +$${pts}`, 2200);
       Audio2.chime(8);
     }
   };
@@ -87625,16 +87902,16 @@ function nitroHtml() {
   return `<div class="gsec"><h4>Flame colour</h4><div class="nsws">${sw}</div><p class="note">Tap a colour to light up the flames and see it on your car.</p></div>
     <div class="gsec"><h4>Nitrous power <small>Level ${l} of ${NITRO_MAX}</small></h4><div class="npips">${pips}</div>
     <p class="note">Boost: +${pct(nitroTopOf(l))}% top speed, ${nitroPushOf(l).toFixed(2)}× acceleration${full ? "" : `. Next level: +${pct(nitroTopOf(l + 1))}%, ${nitroPushOf(l + 1).toFixed(2)}×`}</p>
-    <div class="av-actions"><button class="ghost" data-nitro-up ${full ? "disabled" : ""}>${full ? "Fully upgraded" : `Upgrade · ${cost.toLocaleString()} pts`}</button></div>
-    <p class="note">You have ${(wallet() | 0).toLocaleString()} points. Upgrades work in World Drive and multiplayer.</p></div>
+    <div class="av-actions"><button class="ghost" data-nitro-up ${full ? "disabled" : ""}>${full ? "Fully upgraded" : `Upgrade · $${cost.toLocaleString()}`}</button></div>
+    <p class="note">You have $${(wallet() | 0).toLocaleString()}. Upgrades work in World Drive and multiplayer.</p></div>
     <div class="gsec"><h4>Bigger nitro tanks <small>Size ${myNitro.tank} of ${TANK_MAX}</small></h4><div class="npips">${Array.from({ length: TANK_MAX }, (_, i) => `<i class="${i < myNitro.tank ? "on" : ""}"></i>`).join("")}</div>
     <p class="note">A full tank boosts for ${(tankOf(myNitro.tank) / 0.33).toFixed(1).replace(/\.0$/, "")} seconds${myNitro.tank >= TANK_MAX ? "" : `. Next size: ${(tankOf(myNitro.tank + 1) / 0.33).toFixed(1).replace(/\.0$/, "")} seconds`}. It refills on its own while you're not boosting.</p>
-    <div class="av-actions"><button class="ghost" data-tank-up ${myNitro.tank >= TANK_MAX ? "disabled" : ""}>${myNitro.tank >= TANK_MAX ? "Biggest tanks fitted" : `Bigger tanks · ${tankCost(myNitro.tank).toLocaleString()} pts`}</button></div></div>
+    <div class="av-actions"><button class="ghost" data-tank-up ${myNitro.tank >= TANK_MAX ? "disabled" : ""}>${myNitro.tank >= TANK_MAX ? "Biggest tanks fitted" : `Bigger tanks · $${tankCost(myNitro.tank).toLocaleString()}`}</button></div></div>
     <div class="gsec"><h4>Second booster <small>${b.own ? b.on ? "fitted" : "switched off" : "not fitted"}</small></h4>
     <p class="note">A big thruster on the back of your car. With it, nitrous gives twice the extra speed and twice the extra kick (now +${pct(1 + (nitroTopOf(l) - 1) * 2)}% top speed, ${(1 + (nitroPushOf(l) - 1) * 2).toFixed(2)}× acceleration), but burns through it 1.5× as fast.</p>
     ${b.own ? `<div class="av-actions"><button class="ghost sm" data-b2-on aria-pressed="${b.on}">${b.on ? "Booster on · turn off" : "Booster off · turn on"}</button><button class="ghost sm" data-b2-fire>Fire it</button><button class="ghost sm" data-b2-reset>Reset position</button></div>
       ${Object.entries(B2_RANGE).map(([k, [a, z, st, name]]) => `<div class="lt-row"><span>${name}</span><input type="range" min="${a}" max="${z}" step="${st}" value="${b[k]}" data-b2="${k}" aria-label="${name}" style="flex:2"><b data-b2l="${k}">${k === "tilt" ? b[k] + "°" : k === "s" ? b[k].toFixed(2) + "×" : (b[k] >= 0 ? "+" : "") + b[k].toFixed(2) + " m"}</b></div>`).join("")}
-      <p class="note">Drag the sliders to move it around; the flame fires so you can see where it points.</p>` : `<div class="av-actions"><button class="ghost" data-b2-buy>Fit second booster · ${B2_COST.toLocaleString()} pts</button></div>`}</div>`;
+      <p class="note">Drag the sliders to move it around; the flame fires so you can see where it points.</p>` : `<div class="av-actions"><button class="ghost" data-b2-buy>Fit second booster · $${B2_COST.toLocaleString()}</button></div>`}</div>`;
 }
 function bindNitro(el) {
   el.querySelectorAll("[data-nitro-color]").forEach((b) => b.onclick = () => {
@@ -87657,14 +87934,14 @@ function bindNitro(el) {
     if (l >= NITRO_MAX) return;
     const cost = nitroCost(l);
     if (wallet() < cost) {
-      toast(`This upgrade costs ${cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`This upgrade costs $${cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(cost);
     myNitro.lvl = l + 1;
     saveNitro();
     Audio2.chime(5);
-    hudMsg(`NITROUS LEVEL ${myNitro.lvl} · −${cost.toLocaleString()}`, 1800);
+    hudMsg(`NITROUS LEVEL ${myNitro.lvl} · −$${cost.toLocaleString()}`, 1800);
     try {
       nitroFx.showOff(1.8);
     } catch {
@@ -87680,14 +87957,14 @@ function bindNitro(el) {
     if (l >= TANK_MAX) return;
     const cost = tankCost(l);
     if (wallet() < cost) {
-      toast(`Bigger tanks cost ${cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`Bigger tanks cost $${cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(cost);
     myNitro.tank = l + 1;
     saveNitro();
     Audio2.chime(5);
-    hudMsg(`BIGGER NITRO TANKS · SIZE ${myNitro.tank} · −${cost.toLocaleString()}`, 1800);
+    hudMsg(`BIGGER NITRO TANKS · SIZE ${myNitro.tank} · −$${cost.toLocaleString()}`, 1800);
     renderGarage();
   });
   const fire = () => {
@@ -87703,7 +87980,7 @@ function bindNitro(el) {
       return;
     }
     if (wallet() < B2_COST) {
-      toast(`The second booster costs ${B2_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`The second booster costs $${B2_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(B2_COST);
@@ -87711,7 +87988,7 @@ function bindNitro(el) {
     myNitro.b2.on = true;
     saveNitro();
     Audio2.chime(7);
-    hudMsg(`SECOND BOOSTER FITTED · −${B2_COST.toLocaleString()}`, 2e3);
+    hudMsg(`SECOND BOOSTER FITTED · −$${B2_COST.toLocaleString()}`, 2e3);
     fire();
     renderGarage();
   });
@@ -87883,8 +88160,8 @@ function wingsHtml() {
   if (!WNG.Wings) return '<div class="gsec"><h4>Wings</h4><p class="note">Wings could not load on this device.</p></div>';
   if (!w2.own) return `<div class="gsec"><h4>Fold-out wings <small>not fitted</small></h4>
     <p class="note">Wings fold flat along your car's sides and swing out when you switch flight mode on (press T, tap ✈, or flick a FLIGHT switch in the VR cockpit). Then get up to speed and pull up to take off. Nav lights on the tips, and you can upgrade lift and air speed.</p>
-    <div class="av-actions"><button class="ghost" data-wing-buy>Fit wings · ${WINGS_COST.toLocaleString()} pts</button></div>
-    <p class="note">You have ${(wallet() | 0).toLocaleString()} points.${S.flyCars ? " The flying cars cheat is on, so you can already fly without wings." : ""}</p></div>`;
+    <div class="av-actions"><button class="ghost" data-wing-buy>Fit wings · $${WINGS_COST.toLocaleString()}</button></div>
+    <p class="note">You have $${(wallet() | 0).toLocaleString()}.${S.flyCars ? " The flying cars cheat is on, so you can already fly without wings." : ""}</p></div>`;
   const ll = w2.lift, al = w2.air;
   return `<div class="gsec"><h4>Fold-out wings <small>${w2.on ? "fitted" : "taken off"}</small></h4>
     <div class="av-actions"><button class="ghost sm" data-wing-on aria-pressed="${w2.on}">${w2.on ? "Wings on · take them off" : "Wings off · put them on"}</button><button class="ghost sm" data-wing-show>Unfold them</button></div></div>
@@ -87893,14 +88170,14 @@ function wingsHtml() {
     <div class="gsec"><h4>Colour</h4><div class="swatches">${cols.map(([id, n, c]) => `<button class="swatch ${id === w2.color ? "on" : ""}" data-wing-color="${id}"><i style="background:${c || PAINTS[S.paint].color}"></i>${n}</button>`).join("")}</div></div>
     <div class="gsec"><h4>Lift <small>Level ${ll} of ${WING_MAX}</small></h4><div class="npips">${pips(ll)}</div>
     <p class="note">+${Math.round((wingLift() - 1) * 100)}% lift, takes off from ${Math.round(takeoffSpeed() * 3.6)} km/h. More lift climbs harder and flies slower without stalling.</p>
-    <div class="av-actions"><button class="ghost" data-wing-up="lift" ${ll >= WING_MAX ? "disabled" : ""}>${ll >= WING_MAX ? "Fully upgraded" : `Upgrade lift · ${wingLiftCost(ll).toLocaleString()} pts`}</button></div></div>
+    <div class="av-actions"><button class="ghost" data-wing-up="lift" ${ll >= WING_MAX ? "disabled" : ""}>${ll >= WING_MAX ? "Fully upgraded" : `Upgrade lift · $${wingLiftCost(ll).toLocaleString()}`}</button></div></div>
     <div class="gsec"><h4>Air speed <small>Level ${al} of ${WING_MAX}</small></h4><div class="npips">${pips(al)}</div>
     <p class="note">+${Math.round((wingAir() - 1) * 100)}% top speed in the air.</p>
-    <div class="av-actions"><button class="ghost" data-wing-up="air" ${al >= WING_MAX ? "disabled" : ""}>${al >= WING_MAX ? "Fully upgraded" : `Upgrade air speed · ${wingAirCost(al).toLocaleString()} pts`}</button></div>
+    <div class="av-actions"><button class="ghost" data-wing-up="air" ${al >= WING_MAX ? "disabled" : ""}>${al >= WING_MAX ? "Fully upgraded" : `Upgrade air speed · $${wingAirCost(al).toLocaleString()}`}</button></div>
     <div class="gsec"><h4>Hover jets <small>${w2.hover ? "fitted" : "not fitted"}</small></h4>
-    <p class="note">${w2.hover ? "Fold your wings in mid-air (or switch flight mode off) and the jets hold you up: ⇧ ⇩ (I / K) to rise and sink, gas to creep forward, steer to turn." : "Without them, folding your wings in mid-air means you drop like a stone (flip and spin on the way down with the arrows for points). Hover jets let you hang in the air instead."}</p>
-    <div class="av-actions"><button class="ghost" data-wing-hover ${w2.hover ? "disabled" : ""}>${w2.hover ? "Hover jets fitted" : `Fit hover jets · ${HOVER_COST.toLocaleString()} pts`}</button></div></div>
-    <p class="note">You have ${(wallet() | 0).toLocaleString()} points. Wings work in World Drive and multiplayer.</p></div>`;
+    <p class="note">${w2.hover ? "Fold your wings in mid-air (or switch flight mode off) and the jets hold you up: ⇧ ⇩ (I / K) to rise and sink, gas to creep forward, steer to turn." : "Without them, folding your wings in mid-air means you drop like a stone (flip and spin on the way down with the arrows for cash). Hover jets let you hang in the air instead."}</p>
+    <div class="av-actions"><button class="ghost" data-wing-hover ${w2.hover ? "disabled" : ""}>${w2.hover ? "Hover jets fitted" : `Fit hover jets · $${HOVER_COST.toLocaleString()}`}</button></div></div>
+    <p class="note">You have $${(wallet() | 0).toLocaleString()}. Wings work in World Drive and multiplayer.</p></div>`;
 }
 function bindWings(el) {
   const shop = (what) => {
@@ -87911,7 +88188,7 @@ function bindWings(el) {
   el.querySelectorAll("[data-wing-buy]").forEach((b) => b.onclick = () => {
     if (!shop("Wings are fitted")) return;
     if (wallet() < WINGS_COST) {
-      toast(`Wings cost ${WINGS_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`Wings cost $${WINGS_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(WINGS_COST);
@@ -87919,21 +88196,21 @@ function bindWings(el) {
     myWings.on = true;
     saveWings();
     Audio2.chime(7);
-    hudMsg(`WINGS FITTED · −${WINGS_COST.toLocaleString()}`, 2e3);
+    hudMsg(`WINGS FITTED · −$${WINGS_COST.toLocaleString()}`, 2e3);
     W2.wingShow = 2.5;
     renderGarage();
   });
   el.querySelectorAll("[data-wing-hover]").forEach((b) => b.onclick = () => {
     if (myWings.hover || !shop("Hover jets are fitted")) return;
     if (wallet() < HOVER_COST) {
-      toast(`Hover jets cost ${HOVER_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`Hover jets cost $${HOVER_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(HOVER_COST);
     myWings.hover = true;
     saveWings();
     Audio2.chime(7);
-    hudMsg(`HOVER JETS FITTED · −${HOVER_COST.toLocaleString()}`, 2e3);
+    hudMsg(`HOVER JETS FITTED · −$${HOVER_COST.toLocaleString()}`, 2e3);
     renderGarage();
   });
   el.querySelectorAll("[data-wing-on]").forEach((b) => b.onclick = () => {
@@ -88000,14 +88277,14 @@ function bindWings(el) {
     if (l >= WING_MAX) return;
     const cost = k === "lift" ? wingLiftCost(l) : wingAirCost(l);
     if (wallet() < cost) {
-      toast(`This upgrade costs ${cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`This upgrade costs $${cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(cost);
     myWings[k] = l + 1;
     saveWings();
     Audio2.chime(5);
-    hudMsg(`${k === "lift" ? "LIFT" : "AIR SPEED"} LEVEL ${myWings[k]} · −${cost.toLocaleString()}`, 1800);
+    hudMsg(`${k === "lift" ? "LIFT" : "AIR SPEED"} LEVEL ${myWings[k]} · −$${cost.toLocaleString()}`, 1800);
     renderGarage();
   });
 }
@@ -88034,7 +88311,7 @@ var STUNTS = { roll: { name: "Barrel roll", cost: ROLL_COST, msg: "BARREL ROLL" 
 function doStunt(kind, who) {
   const T3 = STUNTS[kind];
   if (!myStunt[kind]) {
-    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop (${T3.cost.toLocaleString()} pts)`, 3e3);
+    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop ($${T3.cost.toLocaleString()})`, 3e3);
     return false;
   }
   if (mode !== "world" || W2.spawning || paused || W2.wreck > 0 || W2.sink || garage?.busy) return false;
@@ -88067,7 +88344,7 @@ var doBackFlip = (who) => doStunt("bflip", who);
 function doJump(who) {
   const T3 = STUNTS.jump;
   if (!myStunt.jump) {
-    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop (${T3.cost.toLocaleString()} pts)`, 3e3);
+    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop ($${T3.cost.toLocaleString()})`, 3e3);
     return false;
   }
   if (rollUnstick("jump")) return true;
@@ -88098,7 +88375,7 @@ var SIDE_HOLD = 4;
 function doSide(who) {
   const T3 = STUNTS.side;
   if (!myStunt.side) {
-    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop (${T3.cost.toLocaleString()} pts)`, 3e3);
+    toast(`${T3.name} is an upgrade: Stunts tab in your garage workshop ($${T3.cost.toLocaleString()})`, 3e3);
     return false;
   }
   if (W2.side) {
@@ -88606,9 +88883,9 @@ function rollStep(dt) {
 function stuntHtml() {
   const card = (kind, how, what) => {
     const T3 = STUNTS[kind];
-    if (myStunt[kind]) return `<div class="gsec"><h4>${T3.name} <small>fitted</small></h4><p class="note">${how}${kind === "jump" ? "" : " +50 points for each one."}</p>${kind === "jump" ? jumpUpHtml() : ""}</div>`;
-    return `<div class="gsec"><h4>${T3.name} <small>not fitted</small></h4><p class="note">${what} Each one is worth +50 points.</p>
-      <div class="av-actions"><button class="ghost" data-stunt-buy="${kind}">Fit ${T3.name.toLowerCase()} · ${T3.cost.toLocaleString()} pts</button></div></div>`;
+    if (myStunt[kind]) return `<div class="gsec"><h4>${T3.name} <small>fitted</small></h4><p class="note">${how}${kind === "jump" ? "" : " +$50 for each one."}</p>${kind === "jump" ? jumpUpHtml() : ""}</div>`;
+    return `<div class="gsec"><h4>${T3.name} <small>not fitted</small></h4><p class="note">${what} Each one is worth +$50.</p>
+      <div class="av-actions"><button class="ghost" data-stunt-buy="${kind}">Fit ${T3.name.toLowerCase()} · $${T3.cost.toLocaleString()}</button></div></div>`;
   };
   return card(
     "roll",
@@ -88630,13 +88907,13 @@ function stuntHtml() {
     "bflip",
     "Press K, tap the back-flip button, hit the red BACK button in the VR cockpit, or on a controller pull the left stick back and press RB. On the ground the car hops and flips tail over nose; flying, it loops backwards.",
     "A stunt kit: on the ground your car springs up and flips backwards, tail over nose, landing back on its wheels. In the air (flight mode) it does a backward loop."
-  ) + `<p class="note">You have ${(wallet() | 0).toLocaleString()} points.</p>`;
+  ) + `<p class="note">You have $${(wallet() | 0).toLocaleString()}.</p>`;
 }
 function jumpUpHtml() {
   const lv = myStunt.jumpLv || 0, nx = JUMP_LV[lv + 1];
   const bars2 = JUMP_LV.map((l, i) => `<span class="jlv ${i <= lv ? "on" : ""}">${l[0]} m</span>`).join("");
   return `<h5 class="orn-h">Jump height <small>level ${lv + 1} of ${JUMP_LV.length}</small></h5><div class="jlvs">${bars2}</div>
-    <div class="av-actions">${nx ? `<button class="ghost" data-jump-up>Higher jump: ${nx[0]} m · ${nx[1].toLocaleString()} pts</button>` : '<span class="note">Maxed out: 13 m, enough to hop onto a house</span>'}${lv > 0 ? '<button class="ghost sm" data-jump-down>Use a lower jump</button>' : ""}</div>`;
+    <div class="av-actions">${nx ? `<button class="ghost" data-jump-up>Higher jump: ${nx[0]} m · $${nx[1].toLocaleString()}</button>` : '<span class="note">Maxed out: 13 m, enough to hop onto a house</span>'}${lv > 0 ? '<button class="ghost sm" data-jump-down>Use a lower jump</button>' : ""}</div>`;
 }
 function bindStunt(el) {
   el.querySelectorAll("[data-jump-up]").forEach((b) => b.onclick = () => {
@@ -88654,7 +88931,7 @@ function bindStunt(el) {
       return;
     }
     if (wallet() < nx[1]) {
-      toast(`A ${nx[0]} m jump costs ${nx[1].toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`A ${nx[0]} m jump costs $${nx[1].toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(nx[1]);
@@ -88680,14 +88957,14 @@ function bindStunt(el) {
       return;
     }
     if (wallet() < T3.cost) {
-      toast(`${T3.name} costs ${T3.cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`${T3.name} costs $${T3.cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(T3.cost);
     myStunt[kind] = true;
     saveStunt();
     Audio2.chime(6);
-    hudMsg(`${T3.msg} FITTED · −${T3.cost.toLocaleString()}`, 2e3);
+    hudMsg(`${T3.msg} FITTED · −$${T3.cost.toLocaleString()}`, 2e3);
     renderGarage();
   });
 }
@@ -88986,7 +89263,7 @@ var s32 = new ScratchShop({
   win: (n, T3) => {
     W2.score += n;
     Audio2.chime(10);
-    hudMsg(`${T3.name.toUpperCase()} WIN · +${n.toLocaleString()}`, 2200);
+    hudMsg(`${T3.name.toUpperCase()} WIN · +$${n.toLocaleString()}`, 2200);
   },
   save: (tk) => {
     myTickets.push(tk);
@@ -89314,7 +89591,7 @@ function caseOp(id) {
   }
   if (!myCase.own.includes(id)) {
     if (wallet() < CASE_COST) {
-      toast(`A phone case costs ${CASE_COST} points`);
+      toast(`A phone case costs $${CASE_COST}`);
       return;
     }
     pay(CASE_COST);
@@ -89366,7 +89643,7 @@ function vrShopStep(dt) {
   } catch {
   }
   if (wallet() < T3.cost) {
-    vrShop.flash(`${T3.name} costs ${T3.cost.toLocaleString()} points`, W2.score, myTickets.length);
+    vrShop.flash(`${T3.name} costs $${T3.cost.toLocaleString()}`, W2.score, myTickets.length);
     Audio2.click();
     return;
   }
@@ -89659,7 +89936,7 @@ var _wEye = new THREE76.Vector3();
 var watchSlots = { drv: {}, vr: {} };
 function watchStep() {
   const look = watchLook(), d = player.mesh.userData.drv;
-  const extra = look && look.id === "pulse" ? { a: `${Math.round(Math.abs(toUnits(player.speed || 0)))} ${S.units === "kmh" ? "km/h" : "mph"}`, b: `${(W2.score | 0).toLocaleString()} pts` } : null;
+  const extra = look && look.id === "pulse" ? { a: `${Math.round(Math.abs(toUnits(player.speed || 0)))} ${S.units === "kmh" ? "km/h" : "mph"}`, b: `$${(W2.score | 0).toLocaleString()}` } : null;
   watchOnDriver(watchSlots.drv, d && d.g.visible ? d : null, look, extra);
   let tgt = null, base = null;
   if (vr.presenting && look) for (const h of vr.hands) {
@@ -89996,14 +90273,14 @@ function buyFrameOnline(id) {
   }
   if (wallet() < f.price) {
     Audio2.beep && Audio2.beep(false);
-    return { ok: false, msg: `The ${f.name} frame costs ${f.price.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.` };
+    return { ok: false, msg: `The ${f.name} frame costs $${f.price.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.` };
   }
   pay(f.price);
   myWatch.frames.push(id);
   if (on) myWatch.cols[on].fr = id;
   saveWatch();
   Audio2.chime(5);
-  hudMsg(`${f.name.toUpperCase()} FRAME · −${f.price.toLocaleString()}`, 2e3);
+  hudMsg(`${f.name.toUpperCase()} FRAME · −$${f.price.toLocaleString()}`, 2e3);
   try {
     renderGarage();
   } catch {
@@ -90024,14 +90301,14 @@ function buyWatchOnline(id) {
   }
   if (wallet() < w2.price) {
     Audio2.beep && Audio2.beep(false);
-    return { ok: false, msg: `${w2.name} costs ${w2.price.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.` };
+    return { ok: false, msg: `${w2.name} costs $${w2.price.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.` };
   }
   pay(w2.price);
   myWatch.own.push(id);
   myWatch.wear = id;
   saveWatch();
   Audio2.chime(6);
-  hudMsg(`${w2.name.toUpperCase()} · −${w2.price.toLocaleString()} · ON YOUR WRIST`, 2200);
+  hudMsg(`${w2.name.toUpperCase()} · −$${w2.price.toLocaleString()} · ON YOUR WRIST`, 2200);
   try {
     renderGarage();
   } catch {
@@ -91006,7 +91283,7 @@ function buyHangerOnline(id) {
   }
   if (wallet() < h.price) {
     Audio2.beep && Audio2.beep(false);
-    return { ok: false, msg: `${h.name} costs ${h.price} points. You have ${(wallet() | 0).toLocaleString()}.` };
+    return { ok: false, msg: `${h.name} costs $${h.price}. You have $${(wallet() | 0).toLocaleString()}.` };
   }
   pay(h.price);
   myHang.own.push(id);
@@ -91302,14 +91579,14 @@ var saveCutter = () => {
 function cutterHtml() {
   return `<div class="gsec"><h4>Laser cutter <small>${myCutter.own ? "fitted" : "not fitted"}</small></h4>
     <p class="note">A laser pod on the roof for frozen lakes, rivers and seas. Stop on the ice and press dive (U, the dive button, or D-pad ↓): a turret pops up out of the pod, spins round and sweeps its laser round the car, burning a hole and you drop into the water. With the submarine kit you can dive under the ice, and when you want out, it burns a way up through the ice wherever you are, so you don't have to find your hole again. Without a float or the sub kit, the car sinks through the hole!</p>
-    ${myCutter.own ? "" : `<div class="av-actions"><button class="ghost" data-cutter-buy>Fit the laser cutter · ${CUTTER_COST.toLocaleString()} pts</button></div><p class="note">You have ${(wallet() | 0).toLocaleString()} points.</p>`}</div>`;
+    ${myCutter.own ? "" : `<div class="av-actions"><button class="ghost" data-cutter-buy>Fit the laser cutter · $${CUTTER_COST.toLocaleString()}</button></div><p class="note">You have $${(wallet() | 0).toLocaleString()}.</p>`}</div>`;
 }
 function subHtml() {
   const s = mySub;
   if (!s.own) return `<div class="gsec"><h4>Submarine <small>not fitted</small></h4>
     <p class="note">Turn your car into a submarine: yellow ballast pods, dive planes, a shrouded propeller and rudder, a periscope and twin floodlights. It floats too, so you can drive straight onto lakes, rivers and the sea, then dive and explore the bottom: seabeds that get deeper away from shore, kelp forests, seagrass, rocks and fish.</p>
-    <div class="av-actions"><button class="ghost" data-sub-buy>Fit the submarine kit · ${SUB_COST.toLocaleString()} pts</button></div>
-    <p class="note">You have ${(wallet() | 0).toLocaleString()} points.</p></div>`;
+    <div class="av-actions"><button class="ghost" data-sub-buy>Fit the submarine kit · $${SUB_COST.toLocaleString()}</button></div>
+    <p class="note">You have $${(wallet() | 0).toLocaleString()}.</p></div>`;
   return `<div class="gsec"><h4>Submarine <small>${s.on ? "fitted" : "in storage"}</small></h4>
     <p class="note">${s.on ? "Drive onto any water, then dive." : "The kit is in storage: your car is a car again."}</p>
     <div class="av-actions"><button class="ghost" data-sub-on aria-pressed="${s.on}">${s.on ? "Take the kit off" : "Bolt the kit on"}</button></div>
@@ -91318,8 +91595,8 @@ function subHtml() {
 }
 function subEngHtml() {
   const lv = mySub.lvl || 0;
-  const rows = SUB_ENG.map((e, i) => `<div class="sub-eng${i === lv ? " on" : ""}${i < lv ? " had" : ""}"><div><b>${e.name}</b> <small>${i === 0 ? "stock" : "+" + Math.round((e.top - 1) * 100) + "% speed, underwater and on the surface"}</small><br><span class="note">${e.about}</span></div>${i <= lv ? `<span class="sub-tag">${i === lv ? "Fitted" : "✓"}</span>` : i === lv + 1 ? `<button class="ghost sm" data-sub-eng="${i}">Fit · ${e.cost.toLocaleString()} pts</button>` : `<span class="sub-tag dim">${e.cost.toLocaleString()} pts</span>`}</div>`).join("");
-  return `<h4 style="margin-top:12px">Propulsion <small>${SUB_ENG[lv].name}</small></h4>${rows}<p class="note">Each upgrade needs the one before it. You have ${(wallet() | 0).toLocaleString()} points.</p>`;
+  const rows = SUB_ENG.map((e, i) => `<div class="sub-eng${i === lv ? " on" : ""}${i < lv ? " had" : ""}"><div><b>${e.name}</b> <small>${i === 0 ? "stock" : "+" + Math.round((e.top - 1) * 100) + "% speed, underwater and on the surface"}</small><br><span class="note">${e.about}</span></div>${i <= lv ? `<span class="sub-tag">${i === lv ? "Fitted" : "✓"}</span>` : i === lv + 1 ? `<button class="ghost sm" data-sub-eng="${i}">Fit · $${e.cost.toLocaleString()}</button>` : `<span class="sub-tag dim">$${e.cost.toLocaleString()}</span>`}</div>`).join("");
+  return `<h4 style="margin-top:12px">Propulsion <small>${SUB_ENG[lv].name}</small></h4>${rows}<p class="note">Each upgrade needs the one before it. You have $${(wallet() | 0).toLocaleString()}.</p>`;
 }
 function bindSub(el) {
   el.querySelectorAll("[data-sub-eng]").forEach((b) => b.onclick = () => {
@@ -91330,14 +91607,14 @@ function bindSub(el) {
       return;
     }
     if (wallet() < e.cost) {
-      toast(`The ${e.name} costs ${e.cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`The ${e.name} costs $${e.cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(e.cost);
     mySub.lvl = i;
     saveSub();
     Audio2.chime(6);
-    hudMsg(`${e.name.toUpperCase()} FITTED · −${e.cost.toLocaleString()}`, 2e3);
+    hudMsg(`${e.name.toUpperCase()} FITTED · −$${e.cost.toLocaleString()}`, 2e3);
     renderGarage();
   });
   el.querySelectorAll("[data-sub-buy]").forEach((b) => b.onclick = () => {
@@ -91346,14 +91623,14 @@ function bindSub(el) {
       return;
     }
     if (wallet() < SUB_COST) {
-      toast(`The submarine kit costs ${SUB_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`The submarine kit costs $${SUB_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(SUB_COST);
     mySub = { own: true, on: true, lvl: mySub.lvl || 0 };
     saveSub();
     Audio2.chime(6);
-    hudMsg(`SUBMARINE FITTED · −${SUB_COST.toLocaleString()}`, 2e3);
+    hudMsg(`SUBMARINE FITTED · −$${SUB_COST.toLocaleString()}`, 2e3);
     renderGarage();
   });
   el.querySelectorAll("[data-cutter-buy]").forEach((b) => b.onclick = () => {
@@ -91362,14 +91639,14 @@ function bindSub(el) {
       return;
     }
     if (wallet() < CUTTER_COST) {
-      toast(`The laser cutter costs ${CUTTER_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`The laser cutter costs $${CUTTER_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(CUTTER_COST);
     myCutter.own = true;
     saveCutter();
     Audio2.chime(6);
-    hudMsg(`LASER CUTTER FITTED · −${CUTTER_COST.toLocaleString()}`, 2e3);
+    hudMsg(`LASER CUTTER FITTED · −$${CUTTER_COST.toLocaleString()}`, 2e3);
     renderGarage();
   });
   el.querySelectorAll("[data-sub-on]").forEach((b) => b.onclick = () => {
@@ -91821,8 +92098,8 @@ function floatHtml() {
   const f = myFloat;
   if (!f.own) return `<div class="gsec"><h4>Floaties <small>not fitted</small></h4>
     <p class="note">Swap your tyres for big red-and-white life rings that spin as you drive. They float: drive straight off the shore onto lakes, rivers and the sea, and cruise across the water (the water rings and boats are out there). Works on every car, including your own custom one.</p>
-    <div class="av-actions"><button class="ghost" data-float-buy>Fit floaties · ${FLOAT_COST.toLocaleString()} pts</button></div>
-    <p class="note">You have ${(wallet() | 0).toLocaleString()} points.</p></div>`;
+    <div class="av-actions"><button class="ghost" data-float-buy>Fit floaties · $${FLOAT_COST.toLocaleString()}</button></div>
+    <p class="note">You have $${(wallet() | 0).toLocaleString()}.</p></div>`;
   return `<div class="gsec"><h4>Floaties <small>${f.on ? "on" : "off"}</small></h4>
     <p class="note">${f.on ? "Your wheels are life rings and your car floats. Drive onto any water in World Drive." : "Floaties are in the trunk: normal wheels, and water sinks you again."}</p>
     <div class="av-actions"><button class="ghost" data-float-on aria-pressed="${f.on}">${f.on ? "Take them off" : "Put them on"}</button>${f.on ? `<button class="ghost" data-float-flat>${f.flat ? "Inflate them" : "Deflate them"}</button>` : ""}</div>
@@ -91839,14 +92116,14 @@ function bindFloat(el) {
       return;
     }
     if (wallet() < FLOAT_COST) {
-      toast(`Floaties cost ${FLOAT_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`Floaties cost $${FLOAT_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(FLOAT_COST);
     myFloat = cleanFloat({ ...myFloat, own: true, on: true });
     saveFloat();
     Audio2.chime(6);
-    hudMsg(`FLOATIES FITTED · −${FLOAT_COST.toLocaleString()}`, 2e3);
+    hudMsg(`FLOATIES FITTED · −$${FLOAT_COST.toLocaleString()}`, 2e3);
     renderGarage();
   });
   el.querySelectorAll("[data-float-flat]").forEach((b) => b.onclick = () => {
@@ -91909,7 +92186,7 @@ function buyCar(id) {
   const m = MODELS.find((x) => x.id === id);
   if (!m || !m.unlock) return "Not for sale";
   if (!carLocked(id)) return `You already own the ${m.name}. Pick it in Garage › Car.`;
-  if (wallet() < m.unlock) return `The ${m.name} is ${m.unlock.toLocaleString()} pts. You have ${(wallet() | 0).toLocaleString()}.`;
+  if (wallet() < m.unlock) return `The ${m.name} is $${m.unlock.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`;
   pay(m.unlock);
   unlocked[id] = true;
   try {
@@ -91920,7 +92197,7 @@ function buyCar(id) {
     Audio2.chime(7);
   } catch {
   }
-  hudMsg(`🔑 ${m.name.toUpperCase()} · BOUGHT FROM ${m.shop === "shiti" ? "SHITI AUTO, NO REFUNDS" : "INFINITE AUTOWORKS"} · −${m.unlock.toLocaleString()}`, 2600);
+  hudMsg(`🔑 ${m.name.toUpperCase()} · BOUGHT FROM ${m.shop === "shiti" ? "SHITI AUTO, NO REFUNDS" : "INFINITE AUTOWORKS"} · −$${m.unlock.toLocaleString()}`, 2600);
   try {
     renderGarage();
   } catch {
@@ -91966,13 +92243,13 @@ function frameHtml() {
     const l = b.lv[k], full = l >= CUSTOM_LEVELS;
     return `<div class="cl-card"><div class="ic">${{ speed: "⚙", accel: "⇪", grip: "◎" }[k]}</div><div class="tx"><b>${u.name} <small>level ${l} of ${CUSTOM_LEVELS}</small></b>${pips(l)}
       <small>+${Math.round(l * u.step * 100)}% ${u.unit}${full ? "" : ` · next +${Math.round((l + 1) * u.step * 100)}%`}</small>
-      <div class="av-actions"><button class="ghost sm" data-cb-up="${k}" ${full ? "disabled" : ""}>${full ? "Fully upgraded" : `Upgrade · ${u.cost(l).toLocaleString()} pts`}</button></div></div></div>`;
+      <div class="av-actions"><button class="ghost sm" data-cb-up="${k}" ${full ? "disabled" : ""}>${full ? "Fully upgraded" : `Upgrade · $${u.cost(l).toLocaleString()}`}</button></div></div></div>`;
   }).join("");
   const kits = Object.entries(CUSTOM_KITS).map(([k, u]) => `<div class="cl-card ${b.kits[k] ? "on" : ""}"><div class="ic">${{ offroad: "⛰", range: "⛽", armor: "⛨" }[k]}</div><div class="tx"><b>${u.name}</b><small>${u.desc}</small>
-      <div class="av-actions">${b.kits[k] ? '<button class="ghost sm" disabled>Fitted</button>' : `<button class="ghost sm" data-cb-kit="${k}">Buy · ${u.cost.toLocaleString()} pts</button>`}</div></div></div>`).join("");
+      <div class="av-actions">${b.kits[k] ? '<button class="ghost sm" disabled>Fitted</button>' : `<button class="ghost sm" data-cb-kit="${k}">Buy · $${u.cost.toLocaleString()}</button>`}</div></div></div>`).join("");
   return `<div class="gsec"><h4>Custom frame <small>${using ? "your car now" : "not in use"}</small></h4>
     ${using ? "" : '<div class="av-actions"><button class="cta" data-cb-use>Drive the custom frame</button></div>'}
-    <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with points. Your uploaded 3D model (Custom tab) is fitted to the frame size.</p>
+    <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with cash. Your uploaded 3D model (Custom tab) is fitted to the frame size.</p>
     <h4>Frame size</h4><div class="seg">${FRAMES.map(([id, n]) => `<button data-cb-frame="${id}" class="${b.frame === id ? "on" : ""}">${n}</button>`).join("")}</div>
     <h4>Or build on one of your cars <small>${isCarFrame(b.frame) ? "a copy of your " + (MODELS.find((m) => m.id === b.frame.slice(4)) || {}).name : ""}</small></h4>
     <div class="seg wrap">${MODELS.filter((m) => !m.custom && !m.ped && !carLocked(m.id)).map((m) => `<button data-cb-frame="car:${m.id}" class="${b.frame === "car:" + m.id ? "on" : ""}">${m.name}</button>`).join("")}</div>
@@ -91983,7 +92260,7 @@ function frameHtml() {
     <p class="note">Up to ${mx} ${b.power === "electric" ? "MPGe, the best electric car on sale (Lucid Air Pure)" : "mpg, the best gas car on sale (Toyota Prius)"}. Higher mileage means a full ${b.power === "electric" ? "charge" : "tank"} takes you further. Free to change any time.</p></div>
   <div class="gsec"><h4>Upgrades</h4><div class="custom-grid">${ups}</div></div>
   <div class="gsec"><h4>Kits</h4><div class="custom-grid">${kits}</div>
-    <p class="note">You have ${pts} points. ${inShop ? "Upgrades and kits fit straight away." : "Buy upgrades and kits inside your garage (World Drive)."}</p></div>`;
+    <p class="note">You have $${pts}. ${inShop ? "Upgrades and kits fit straight away." : "Buy upgrades and kits inside your garage (World Drive)."}</p></div>`;
 }
 function bindFrame(el) {
   const buy = (cost, label2, apply) => {
@@ -91992,14 +92269,14 @@ function bindFrame(el) {
       return;
     }
     if (wallet() < cost) {
-      toast(`That costs ${cost.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`That costs $${cost.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       return;
     }
     pay(cost);
     apply();
     saveBuild();
     Audio2.chime(5);
-    hudMsg(`${label2} · −${cost.toLocaleString()}`, 1800);
+    hudMsg(`${label2} · −$${cost.toLocaleString()}`, 1800);
     renderGarage();
   };
   el.querySelectorAll("[data-cb-use]").forEach((b) => b.onclick = () => {
@@ -92075,9 +92352,9 @@ function weaponHtml(store = false) {
   const rows = list.map((w2) => {
     const own = arsenal.own.includes(w2.id), on = c.w === w2.id;
     return `<div class="cl-card wrow ${on ? "on" : ""}"><div class="ic wic-${w2.id}">${{ mg: "⋮⋮", shot: "∴", rocket: "➶", rail: "⟿", mine: "◉" }[w2.id]}</div><div class="tx"><b>${w2.name}</b><small>${w2.desc} · ${wStats(w2)}</small>
-      <div class="av-actions">${own ? `<button class="${on ? "cta" : "ghost"} sm" data-wpn-eq="${w2.id}">${on ? "Equipped" : "Equip"}</button>` : store ? `<button class="cta sm" data-wpn-buy="${w2.id}">Buy · ${w2.price.toLocaleString()}</button>` : `<small>Sold at Blick's · ${w2.price.toLocaleString()} pts</small>`}</div></div></div>`;
+      <div class="av-actions">${own ? `<button class="${on ? "cta" : "ghost"} sm" data-wpn-eq="${w2.id}">${on ? "Equipped" : "Equip"}</button>` : store ? `<button class="cta sm" data-wpn-buy="${w2.id}">Buy · ${w2.price.toLocaleString()}</button>` : `<small>Sold at Blick's · $${w2.price.toLocaleString()}</small>`}</div></div></div>`;
   }).join("");
-  const head = store ? `<div class="blk-head"><b>BLICK'S</b><span>SHOOTING GOODS</span></div><p class="note">You have <b>${(W2.score | 0).toLocaleString()}</b> points. Weapons fire with <kbd>E</kbd> (or the 🎯 button) and hit other players in multiplayer. Set where it sits on your car in your garage.</p>` : "";
+  const head = store ? `<div class="blk-head"><b>BLICK'S</b><span>SHOOTING GOODS</span></div><p class="note">You have <b>$${(W2.score | 0).toLocaleString()}</b>. Weapons fire with <kbd>E</kbd> (or the 🎯 button) and hit other players in multiplayer. Set where it sits on your car in your garage.</p>` : "";
   const mount = !store && myWeapon() ? `<div class="gsec"><h4>Placement</h4><div class="seg">${(WPN.MOUNTS || []).map(([k, t2]) => `<button data-wpn-mount="${k}" class="${c.m === k ? "on" : ""}">${t2}</button>`).join("")}</div>
       ${[["dx", "Left / right", "Left", "Right"], ["dy", "Height", "Down", "Up"], ["dz", "Back / front", "Back", "Front"], ["s", "Size", "Smaller", "Bigger"]].map(([k, lab, a, b]) => `<div class="lt-row"><span>${lab}</span><button class="ghost sm" data-wpn-n="${k}" data-v="-1">${a}</button><b>${k === "s" ? Math.round(c.s * 100) + "%" : (c[k] >= 0 ? "+" : "") + c[k].toFixed(1) + " m"}</b><button class="ghost sm" data-wpn-n="${k}" data-v="1">${b}</button></div>`).join("")}
       <div class="av-actions"><button class="ghost sm" data-wpn-reset>Reset position</button><button class="ghost sm" data-wpn-eq="">Unequip</button></div><p class="note">Mine droppers always sit at the back. Other players see your weapon where you put it.</p></div>` : "";
@@ -92090,13 +92367,13 @@ function buyWeaponOnline(id) {
   if (arsenal.own.includes(w2.id)) return { ok: false, msg: `You already own the ${w2.name}. Fit it in your garage.` };
   if (wallet() < w2.price) {
     Audio2.beep && Audio2.beep(false);
-    return { ok: false, msg: `${w2.name} costs ${w2.price.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.` };
+    return { ok: false, msg: `${w2.name} costs $${w2.price.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.` };
   }
   pay(w2.price);
   arsenal.own.push(w2.id);
   WPN.saveArsenal && WPN.saveArsenal(arsenal);
   Audio2.chime(6);
-  hudMsg(`${w2.name.toUpperCase()} · −${w2.price.toLocaleString()} · FIT IT IN YOUR GARAGE`, 2200);
+  hudMsg(`${w2.name.toUpperCase()} · −$${w2.price.toLocaleString()} · FIT IT IN YOUR GARAGE`, 2200);
   try {
     renderGarage();
   } catch {
@@ -92108,7 +92385,7 @@ function bindWeapon(el) {
     const w2 = WPN.weaponById(b.dataset.wpnBuy);
     if (!w2 || arsenal.own.includes(w2.id)) return;
     if (wallet() < w2.price) {
-      toast(`${w2.name} costs ${w2.price.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3e3);
+      toast(`${w2.name} costs $${w2.price.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
       Audio2.beep && Audio2.beep(false);
       return;
     }
@@ -92117,7 +92394,7 @@ function bindWeapon(el) {
     arsenal.cfg.w = w2.id;
     applyMyWeapon();
     Audio2.chime(6);
-    hudMsg(`${w2.name.toUpperCase()} · −${w2.price.toLocaleString()}`, 1800);
+    hudMsg(`${w2.name.toUpperCase()} · −$${w2.price.toLocaleString()}`, 1800);
     renderBlicks();
     renderGarage();
   });
@@ -92175,7 +92452,7 @@ function handBuy(id) {
   if (!w2) return "Not sold here";
   if (w2.bomb) {
     if (!blicksCounter()) return "Walk up to the counter at the back of a Blick's";
-    if (wallet() < w2.price) return `Not enough points (${w2.price.toLocaleString()} needed)`;
+    if (wallet() < w2.price) return `Not enough cash ($${w2.price.toLocaleString()} needed)`;
     pay(w2.price);
     if (!pack.own.includes(w2.id)) pack.own.push(w2.id);
     pack.bombs = Math.min(99, (pack.bombs | 0) + 5);
@@ -92186,7 +92463,7 @@ function handBuy(id) {
       renderBlicks();
     } catch {
     }
-    hudMsg(`🧨 +5 STICKY BOMBS · ${pack.bombs} IN YOUR POCKET · −${w2.price.toLocaleString()}`, 2200);
+    hudMsg(`🧨 +5 STICKY BOMBS · ${pack.bombs} IN YOUR POCKET · −$${w2.price.toLocaleString()}`, 2200);
     return `${pack.bombs} sticky bombs`;
   }
   if (pack.own.includes(w2.id)) {
@@ -92200,7 +92477,7 @@ function handBuy(id) {
   }
   if (w2.loot) return "Not sold here";
   if (!blicksCounter()) return "Walk up to the counter at the back of a Blick's";
-  if (wallet() < w2.price) return `Not enough points (${w2.price.toLocaleString()} needed)`;
+  if (wallet() < w2.price) return `Not enough cash ($${w2.price.toLocaleString()} needed)`;
   pay(w2.price);
   pack.own.push(w2.id);
   pack.eq = w2.id;
@@ -92210,7 +92487,7 @@ function handBuy(id) {
     renderBlicks();
   } catch {
   }
-  hudMsg(`${WICON[w2.id] || "🔫"} ${w2.name.toUpperCase()} · −${w2.price.toLocaleString()}`, 1800);
+  hudMsg(`${WICON[w2.id] || "🔫"} ${w2.name.toUpperCase()} · −$${w2.price.toLocaleString()}`, 1800);
   return `${w2.name} · it's yours`;
 }
 function handHtml() {
@@ -92469,7 +92746,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       const pts = skyPlanes ? skyPlanes.hit(t2.ref, dmg) : 0;
       if (pts) {
         W2.score += pts;
-        hudMsg(`${t2.ref.desc.toUpperCase()} SHOT DOWN · +${pts}`, 2200);
+        hudMsg(`${t2.ref.desc.toUpperCase()} SHOT DOWN · +$${pts}`, 2200);
         Audio2.chime(8);
       }
       return;
@@ -92479,7 +92756,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       const pts = planes ? planes.hit(t2.ref, dmg) : 0;
       if (pts) {
         W2.score += pts;
-        hudMsg(`${t2.ref.desc.toUpperCase()} TAGGED · +${pts}`, 2600);
+        hudMsg(`${t2.ref.desc.toUpperCase()} TAGGED · +$${pts}`, 2600);
         Audio2.chime(10);
         try {
           Audio2.boom && Audio2.boom(1.2, 0.5);
@@ -92697,7 +92974,7 @@ var police = (() => {
           duffel.c = 0;
           saveDuffel();
         }
-        hudMsg((fine ? `BUSTED · −${fine}` : "BUSTED") + (lost ? ` · THEY TOOK THE $${lost.toLocaleString()} IN YOUR BAG` : ""), 2600);
+        hudMsg((fine ? `BUSTED · −$${fine}` : "BUSTED") + (lost ? ` · THEY TOOK THE $${lost.toLocaleString()} IN YOUR BAG` : ""), 2600);
         Audio2.beep && Audio2.beep(false);
         camShake = 0.2;
         if (autoDrive) setAutoDrive(false, true);
@@ -92705,7 +92982,7 @@ var police = (() => {
       evaded: (n) => {
         const b = 150 * n;
         W2.score += b;
-        hudMsg(`EVADED THE POLICE · +${b}`, 2400);
+        hudMsg(`EVADED THE POLICE · +$${b}`, 2400);
         Audio2.chime(8);
       }
     }) : NOPOL;
@@ -94368,7 +94645,7 @@ function renderGarage() {
       </div><p class="note">Your picture shows next to your name in the HUD, in race results, and on your name tag for multiplayer friends.</p></div>
       `;
   const sCar = `<div class="gsec"><h4>Car <small>${escapeHtml(cur.name)} · ${escapeHtml(cur.kind)}</small></h4>
-      <div class="models">${MODELS.filter((m) => !m.shop || !carLocked(m.id)).map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)}${m.ped ? m.id === "cycle" ? " · you're the engine" : " · never needs charging" : ` · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}`}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 ${m.ped ? "Mall Mart or Bungle" : "Infinite Autoworks"} · ${m.unlock.toLocaleString()} pts</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div><p class="note">Want more? ${MODELS.filter((m) => m.shop && carLocked(m.id)).length} other cars are for sale on your phone: Web › Infinite Autoworks (the good ones) and Web › Shiti Auto (the other ones).</p></div>
+      <div class="models">${MODELS.filter((m) => !m.shop || !carLocked(m.id)).map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)}${m.ped ? m.id === "cycle" ? " · you're the engine" : " · never needs charging" : ` · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}`}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 ${m.ped ? "Mall Mart or Bungle" : "Infinite Autoworks"} · $${m.unlock.toLocaleString()}</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div><p class="note">Want more? ${MODELS.filter((m) => m.shop && carLocked(m.id)).length} other cars are for sale on your phone: Web › Infinite Autoworks (the good ones) and Web › Shiti Auto (the other ones).</p></div>
       ` + (isPed(S.model) ? `<div class="gsec"><h4>Your ${S.model === "cycle" ? "bike" : "scooter"}'s design</h4>${pedBench(S.model)}</div>` : "");
   const sPaint = `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
       ` + liveryHtml();
@@ -94728,7 +95005,7 @@ function renderSettings() {
       graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
-      game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose points for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs ${TELEPORT_COST.toLocaleString()} points`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
+      game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
     /* Enter VR stays on top whenever this device can do it: it's the one people come looking for */
@@ -95021,10 +95298,10 @@ function renderControls() {
     <span><kbd>N</kbd></span><span>Unlimited nitrous on or off (World Drive and multiplayer)</span>
     <span><kbd>G</kbd></span><span>Unlimited gas on or off (World Drive and multiplayer)</span>
     <span><kbd>E</kbd></span><span>Fire your weapon (buy them at Blick's Shooting Goods, place them in your garage)</span>
-    <span><kbd>F</kbd></span><span>Use a gas can when you're running low (50 points, or free roadside help when you're empty and broke)</span>
+    <span><kbd>F</kbd></span><span>Use a gas can when you're running low ($50, or free roadside help when you're empty and broke)</span>
     <span><kbd>4</kbd></span><span>On foot: put what you're holding in your pocket, or take something back out</span>
-    <span><kbd>B</kbd></span><span>Build a bridge straight ahead (World Drive, costs ${BRIDGE_COST} points)</span>
-    <span><kbd>H</kbd></span><span>Build your own garage (World Drive, ${GARAGE_COST.toLocaleString()} points): the camera goes overhead, tap a spot to highlight it, tap it again to build</span>
+    <span><kbd>B</kbd></span><span>Build a bridge straight ahead (World Drive, costs $${BRIDGE_COST})</span>
+    <span><kbd>H</kbd></span><span>Build your own garage (World Drive, $${GARAGE_COST.toLocaleString()}): the camera goes overhead, tap a spot to highlight it, tap it again to build</span>
     <span><kbd>T</kbd></span><span>Flight mode on or off (needs fold-out wings from your garage's Wings tab, or the flying cars cheat). Wings swing out; turn it off in the air to glide down</span>
     <span><kbd>K</kbd><kbd>Num 2</kbd></span><span>Flight mode: pull the nose up (take off at speed)</span>
     <span><kbd>O</kbd></span><span>Horn</span>
@@ -95289,7 +95566,7 @@ function burnScore(dt) {
   if (!p.burnout) {
     if (W2.burnOn) {
       W2.burnOn = false;
-      if (W2.burnSpins >= 1) hudMsg(`${W2.burnSpins} DONUT${W2.burnSpins > 1 ? "S" : ""} · +${W2.burnSpins * 25}`, 1400);
+      if (W2.burnSpins >= 1) hudMsg(`${W2.burnSpins} DONUT${W2.burnSpins > 1 ? "S" : ""} · +$${W2.burnSpins * 25}`, 1400);
     }
     return;
   }
@@ -96113,12 +96390,12 @@ function birdHit(h) {
 function seaKill(r) {
   if (r.pts > 0) {
     W2.score += r.pts;
-    hudMsg(`${r.name} · +${r.pts}`, 1300);
+    hudMsg(`${r.name} · +$${r.pts}`, 1300);
     try {
       Audio2.chime(3);
     } catch {
     }
-  } else hudMsg(`${r.name}… no points for that`, 1600);
+  } else hudMsg(`${r.name}… no cash for that`, 1600);
 }
 function seaEvent(e) {
   if (e.bite) {
@@ -96250,7 +96527,7 @@ function wreckCar() {
   if (wanted) police.reset();
   const fine = mode === "world" && S.policePenalty ? Math.min(W2.score, 1e3) : 0;
   W2.score -= fine;
-  hudMsg((wanted ? "WASTED" : "WRECKED") + (fine ? ` · −${fine.toLocaleString()}` : ""), 2800);
+  hudMsg((wanted ? "WASTED" : "WRECKED") + (fine ? ` · −$${fine.toLocaleString()}` : ""), 2800);
   if (autoDrive) setAutoDrive(false, true);
 }
 var FIRE_T = 30;
@@ -96307,7 +96584,7 @@ function carFire() {
   const fine = S.policePenalty ? Math.min(W2.score, 1e3) : 0;
   W2.score -= fine;
   const F3 = fireFx(mesh, true);
-  hudMsg(`🔥 YOUR CAR'S ON FIRE · GET OUT AND RUN!${fine ? ` · −${fine.toLocaleString()}` : ""}`, 3200);
+  hudMsg(`🔥 YOUR CAR'S ON FIRE · GET OUT AND RUN!${fine ? ` · −$${fine.toLocaleString()}` : ""}`, 3200);
   try {
     if (vr.presenting) vr.pulse(1, 300);
   } catch {
@@ -102058,7 +102335,7 @@ function guardHit(g, dmg) {
       console.warn("[overpass] drop", e);
     }
     const left = guards.filter((x) => x.st !== "down").length;
-    hudMsg(g.den ? "🏚️ THE LOOKOUT IS DOWN" : left ? `ONE DOWN · ${left} LEFT` : "🚐 THEY'RE ALL DOWN · THE VAN'S YOURS", 1800);
+    hudMsg(g.nest ? left ? `ONE DOWN · ${left} LEFT IN THE YARD` : "🏭 THE YARD'S CLEAR · THE FRONT DOOR'S OPEN" : g.den ? "🏚️ THE LOOKOUT IS DOWN" : left ? `ONE DOWN · ${left} LEFT` : "🚐 THEY'RE ALL DOWN · THE VAN'S YOURS", 1800);
     if (!left) try {
       Audio2.chime(6);
     } catch {
@@ -103297,6 +103574,11 @@ function roomTo(p, inside) {
       console.warn("[overpass] den", e);
     }
   }
+  if (p.nest) try {
+    inside ? nestEnter(p) : denLeave();
+  } catch (e) {
+    console.warn("[overpass] factory", e);
+  }
   foot.dir = foot.body;
   foot.sp = 0;
   footCam.yaw = inside ? foot.body : fwd + Math.PI / 2;
@@ -103306,7 +103588,7 @@ function roomTo(p, inside) {
     Audio2.chime(inside ? 9 : 5);
   } catch {
   }
-  if (inside && p.kind === "den") {
+  if (inside && (p.kind === "den" || p.nest)) {
   } else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
   else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
   else if (inside && p.bakery) hudMsg(`🥐 ${String(p.name || "BAKERY").toUpperCase()} · THE COUNTER'S STRAIGHT AHEAD · THE CAKE BENCHES ARE THROUGH THE ARCH ON THE RIGHT 🎂`, 3600);
@@ -104237,6 +104519,7 @@ function denLeave() {
   const D = W2.denOcc;
   if (!D) return;
   W2.denOcc = null;
+  for (const g of D.piles || []) scene.remove(g);
   for (const o of D.list) {
     scene.remove(o.sp);
     try {
@@ -104261,6 +104544,319 @@ function denLeave() {
     });
   }
   for (const m of D.mats || []) m.dispose();
+}
+/* ---------- raiding an old Nestlay plant. A crew guards the yard, a dozen more work inside; they come looking for you, round corners and
+   all. Bag the bricks and the cash, drill the safe while the second wave turns up, get out. From your first shot or grab they need
+   half an hour to restock, and then you can do it all again ---------- */
+var NEST_KEY = "osm.nest.v1", NEST_BACK = 30 * 6e4, NEST_DRILL = 32;
+var nestState = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(NEST_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+})();
+function nestSave() {
+  try {
+    localStorage.setItem(NEST_KEY, JSON.stringify(nestState));
+  } catch {
+  }
+}
+/* t: when this raid began, l: what's been taken, k: how many are down, y: the yard's been dealt with, s: the safe's been done */
+function nestOf(id) {
+  const st = nestState[id] || (nestState[id] = { t: 0, l: 0, k: 0, y: 0, s: 0 });
+  if (st.t && Date.now() - st.t > NEST_BACK) Object.assign(st, { t: 0, l: 0, k: 0, y: 0, s: 0 });
+  return st;
+}
+var nestLeft = (st) => st.t ? Math.max(1, Math.ceil((NEST_BACK - (Date.now() - st.t)) / 6e4)) : 0;
+function nestBegin(st) {
+  if (!st.t) st.t = Date.now(), nestSave();
+}
+var nestGun = (id) => {
+  const g = WPN.handGunModel ? WPN.handGunModel(id) : new THREE76.Group();
+  g.visible = false;
+  scene.add(g);
+  return g;
+};
+function nestMan(D, q, i, wave) {
+  const p = D.p, o = ownerSprite(nameHash(p.lm) % 9e5 + i * 37 + 11);
+  if (!o) return null;
+  const [x, z] = shopW(p, q[0], q[1] - 2), gid = q[2] || "pistol", P = o.sp.userData.pu, y = p.shop.y;
+  o.sp.position.set(x, y, z);
+  if (P) P.face = p.yaw + (i * 1.7 % 6.28), P.first = true;
+  const e = { ...o, kind: "hostile", st: "idle", x, z, y, floorY: y, lie: false, hp: wave ? 34 : 30, face: 0, t: 0, notice: 1, cd: 0.6, burst: 0, flinch: 0, gun: nestGun(gid), id: gid === "sawnoff" ? "pump" : gid, wave, path: null, pt: Math.random(), hold: 7 + i % 3 * 3 };
+  D.list.push(e);
+  return e;
+}
+function nestLootPile(q) {
+  const g = new THREE76.Group(), M2 = regMats();
+  if (q.big) for (let k = 0; k < 14; k++) {
+    const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.16, 0.05, 0.08), M2.bill);
+    b.position.set(-0.6 + k % 7 * 0.2, 0.025 + (k / 7 | 0) * 0.055, 0.2 - k % 2 * 0.24);
+    g.add(b);
+  }
+  else {
+    let n = 0;
+    for (const k of ["n", "m", "p"]) for (let i = 0; i < (q[k] || 0) + 1 && q[k]; i++) {
+      const b = new THREE76.Mesh(pkgGeo(k), pkgMat());
+      b.position.set((n % 2 ? 0.2 : -0.2), 0.03 + (n >> 1) * 0.1, (n % 3 - 1) * 0.12);
+      b.rotation.y = n * 0.9;
+      g.add(b);
+      n++;
+    }
+    for (let k = 0; k < 3; k++) {
+      const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.16, 0.05, 0.08), M2.bill);
+      b.position.set(0.45, 0.03 + k * 0.05, -0.1);
+      g.add(b);
+    }
+  }
+  return g;
+}
+function nestEnter(p) {
+  denLeave();
+  const st = nestOf(p.lm), N2 = p.lmI && p.lmI.L.acts.nest;
+  if (!N2) return;
+  const D = { p, nest: true, list: [], stash: null, mats: [], N: N2, piles: [] };
+  W2.denOcc = D;
+  N2.loot.forEach((q, i) => {
+    const g = nestLootPile(q), [x, z] = shopW(p, q.show[0], q.show[2] - 2);
+    g.position.set(x, p.shop.y + q.show[1], z);
+    g.rotation.y = p.yaw;
+    g.visible = !(st.l >> i & 1);
+    scene.add(g);
+    D.piles.push(g);
+  });
+  if (st.s) {
+    hudMsg(`🏭 CLEARED OUT · THE CREW RESTOCKS IN ${nestLeft(st)} MIN`, 3200);
+    return;
+  }
+  N2.gang.slice(Math.min(st.k, N2.gang.length)).forEach((q, i) => nestMan(D, q, i + st.k, 0));
+  hudMsg(`🏭 ${D.list.length ? D.list.length + " OF THE SWEET TOOTH CREW IN HERE" : "THE CREW'S DOWN"} · THE SAFE'S IN THE COUNTING ROOM AT THE BACK${footWeapon() && !footWeapon().melee ? "" : " · YOU'RE NOT HOLDING A GUN"}`, 3800);
+}
+/* can they see you: straight line, nothing tall in the way (works in the room's own coordinates) */
+function nestSees(D, ax, az, bx2, bz) {
+  const p = D.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), L = (x, z) => {
+    const dx = x - p.x, dz = z - p.z;
+    return [dx * c - dz * s, dx * s + dz * c + 2];
+  }, [x0, z0] = L(ax, az), [x1, z1] = L(bx2, bz), dx = x1 - x0, dz = z1 - z0;
+  for (const [x, z, w2, d] of D.N.tall) {
+    let t0 = 0, t1 = 1, out = false;
+    for (const [o, v, h] of [[x0 - x, dx, w2 / 2], [z0 - z, dz, d / 2]]) {
+      if (Math.abs(v) < 1e-6) {
+        if (Math.abs(o) > h) out = true;
+        continue;
+      }
+      const a = (-h - o) / v, b = (h - o) / v;
+      t0 = Math.max(t0, Math.min(a, b)), t1 = Math.min(t1, Math.max(a, b));
+    }
+    if (!out && t0 < t1) return false;
+  }
+  return true;
+}
+function nestDown(o) {
+  const D = W2.denOcc, st = nestOf(D.p.lm), left = D.list.filter((q) => q.st !== "down").length, c = 40 + Math.floor(Math.random() * 120);
+  nestBegin(st);
+  if (!o.wave) st.k++;
+  nestSave();
+  duffel.c = Math.min(BAG_MAX, duffel.c + c);
+  W2.lastHeist = { x: D.p.x, z: D.p.z };
+  hudMsg(left ? `ONE DOWN · +$${c} · ${left} LEFT` : `THAT'S ALL OF THEM · +$${c}${st.s ? "" : " · GO DRILL THAT SAFE"}`, 1500);
+}
+function nestStep(D, dt) {
+  const w2 = footWeapon(), now = performance.now(), noise = W2.footShotAt && now - W2.footShotAt < 120 && D.noiseAt !== W2.footShotAt, dr = D.drill;
+  if (noise) D.noiseAt = W2.footShotAt, nestBegin(nestOf(D.p.lm));
+  let pathed = false;
+  for (const o of D.list) {
+    o.t += dt;
+    const P = o.sp.userData.pu, dx = foot.x - o.x, dz = foot.z - o.z, d = Math.hypot(dx, dz);
+    o.flinch = Math.max(0, o.flinch - dt);
+    if (o.st !== "down") {
+      if ((o.pt -= dt) <= 0) o.pt = 0.35 + Math.random() * 0.2, o.sees = d < 32 && nestSees(D, o.x, o.z, foot.x, foot.z);
+      if (o.st === "idle" || o.st === "hands") {
+        /* they notice you if you're in plain sight, slower from far off; a shot wakes everybody within earshot */
+        if (o.sees && d < 17) o.notice -= dt * (d < 6 ? 3 : 1.1);
+        if (o.notice <= 0 || noise && d < 28 || o.wave) {
+          o.st = "fight";
+          o.cd = 0.5 + Math.random() * 0.7;
+          if (!D.said) D.said = 1, hudMsg("🔫 THEY'VE SEEN YOU!", 1200);
+          /* whoever's next to him hears about it */
+          for (const q of D.list) if (q.st === "idle" && Math.hypot(q.x - o.x, q.z - o.z) < 9) q.notice = Math.min(q.notice, 0.4 + Math.random() * 0.6), q.sees = true;
+        }
+      } else if (o.st === "fight") {
+        o.face = Math.atan2(dx, dz);
+        let mx = 0, mz = 0;
+        if (!o.sees || d > o.hold + 3) {
+          if (!pathed && (!o.path || (o.rp = (o.rp || 0) - dt) <= 0)) {
+            pathed = true, o.rp = 1.6 + Math.random();
+            try {
+              o.path = lmWay(D.p, [o.x, o.z], [foot.x, foot.z]) || null;
+            } catch {
+              o.path = null;
+            }
+          }
+          const q = o.path && o.path[0];
+          if (q) {
+            const ex = q[0] - o.x, ez = q[1] - o.z, l = Math.hypot(ex, ez);
+            if (l < 0.35) o.path.shift();
+            else mx = ex / l, mz = ez / l;
+          }
+        } else if (d < 4) mx = -dx / d, mz = -dz / d;
+        else mx = dz / d * Math.sin(o.t * 0.8 + o.hold) * 0.4, mz = -dx / d * Math.sin(o.t * 0.8 + o.hold) * 0.4;
+        const sp2 = o.sees ? 1.7 : 2.7, [nx, nz] = nestHold(D, o.x + mx * sp2 * dt, o.z + mz * sp2 * dt);
+        o.x = nx, o.z = nz;
+        o.cd -= dt;
+        if (o.cd <= 0 && o.sees && d < 30) {
+          if (o.burst <= 0) o.burst = o.id === "uzi" ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2);
+          try {
+            guardFire(o, d + 6);
+          } catch {
+          }
+          o.burst--;
+          o.cd = o.burst > 0 ? o.id === "uzi" ? 0.12 : 0.45 : 1.3 + Math.random() * 1.7;
+        }
+      }
+    }
+    const map = o.st === "down" || o.flinch > 0 ? o.T.panic : o.st === "fight" ? o.T.angry : o.T.stand;
+    if (o.sp.material.map !== map) o.sp.material.map = map, o.sp.material.needsUpdate = true;
+    if (P) P.gun = o.st === "fight", P.face = o.st === "fight" ? o.sees ? o.face : null : P.face;
+    o.sp.position.set(o.x, o.y, o.z);
+    o.gun.visible = o.st === "fight";
+    if (o.gun.visible) {
+      if (o.sp.userData.hand) o.sp.userData.hand(o.gun.position);
+      else o.gun.position.set(o.x + Math.sin(o.face) * 0.4, o.y + 1.25, o.z + Math.cos(o.face) * 0.4);
+      o.gun.lookAt(foot.x, foot.y + 1.1, foot.z);
+    }
+  }
+  if (dr) nestDrillStep(D, dr, dt);
+}
+/* keep one of them inside the walls */
+function nestHold(D, x, z) {
+  const p = D.p, sh = p.shop, c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, R5 = 0.32;
+  let lx = Math.max(sh.x - sh.w / 2 + R5, Math.min(sh.x + sh.w / 2 - R5, dx * c - dz * s)), lz = Math.max(sh.z - sh.d / 2 + R5, Math.min(sh.z + sh.d / 2 - R5, dx * s + dz * c));
+  for (const [wx, wz, w2, d] of sh.walls || []) {
+    const ox = w2 / 2 + R5 - Math.abs(lx - wx), oz = d / 2 + R5 - Math.abs(lz - wz);
+    if (ox > 0 && oz > 0) ox < oz ? lx += Math.sign(lx - wx || 1) * ox : lz += Math.sign(lz - wz || 1) * oz;
+  }
+  return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
+}
+function nestBusy(D) {
+  const o = D.list.find((q) => q.st !== "down" && q.sees && Math.hypot(q.x - foot.x, q.z - foot.z) < 14);
+  if (!o) return false;
+  if (o.st === "idle") o.notice = 0;
+  hudMsg("🔫 DEAL WITH HIM FIRST", 1200);
+  return true;
+}
+function nestAct(p, a) {
+  const D = W2.denOcc;
+  if (!D || !D.nest || D.p !== p) return;
+  const st = nestOf(p.lm);
+  if (a.act === "nestsafe") {
+    if (st.s) return hudMsg(`🔩 EMPTY · THE CREW RESTOCKS IN ${nestLeft(st)} MIN`, 1800);
+    if (D.drill) return hudMsg(`🔩 ${Math.ceil(NEST_DRILL - D.drill.t)} S TO GO · STAY CLOSE`, 1200);
+    if (nestBusy(D)) return;
+    nestBegin(st);
+    D.drill = { t: 0, said: -1, wave: false };
+    hudMsg("🔩 DRILLING · STAY NEAR THE SAFE · THEY'LL HEAR THIS", 2600);
+    return;
+  }
+  const q = D.N.loot[a.i];
+  if (st.l >> a.i & 1) return hudMsg(`NOTHING LEFT HERE · BACK IN ${nestLeft(st)} MIN`, 1500);
+  if (duffel.c >= BAG_MAX) return hudMsg("👜 THE BAG'S FULL · GET AWAY WITH IT", 1800);
+  if (nestBusy(D)) return;
+  nestBegin(st);
+  st.l |= 1 << a.i;
+  nestSave();
+  D.piles[a.i].visible = false;
+  const cash = q.cash[0] + Math.round(Math.random() * (q.cash[1] - q.cash[0]) / 10) * 10;
+  nestPay(p, cash, q);
+  hudMsg(`👜 +$${cash.toLocaleString()}${q.n ? ` · + ${DRUGS.n.word(q.n)}` : ""}${q.m ? ` · + ${DRUGS.m.word(q.m)}` : ""}${q.p ? ` · + ${DRUGS.p.word(q.p)}` : ""}`, 2200);
+}
+function nestPay(p, cash, q) {
+  duffel.c = Math.min(BAG_MAX, duffel.c + cash);
+  for (const k of ["n", "m", "p"]) if (q && q[k]) duffel[k] += q[k];
+  W2.lastHeist = { x: p.x, z: p.z };
+  W2.bagT = 0;
+  saveDuffel();
+  try {
+    Audio2.chime(8);
+  } catch {
+  }
+}
+function nestDrillStep(D, dr, dt) {
+  const p = D.p, [sx, sz] = shopW(p, D.N.safe[0], D.N.safe[1] - 2), d = Math.hypot(foot.x - sx, foot.z - sz);
+  if (d > 11) {
+    D.drill = null;
+    hudMsg("🔩 YOU LEFT THE DRILL · IT JAMMED", 1800);
+    return;
+  }
+  dr.t += dt;
+  const left = Math.ceil(NEST_DRILL - dr.t);
+  if (left !== dr.said) {
+    dr.said = left;
+    try {
+      Audio2.click();
+    } catch {
+    }
+    if (left % 5 === 0 && left > 0) hudMsg(`🔩 ${left} S`, 900);
+    camShake = Math.max(camShake, 0.03);
+  }
+  if (!dr.wave && dr.t > 5) {
+    dr.wave = true;
+    if (!D.waved) {
+      D.waved = true;
+      D.N.rush.forEach((q, i) => nestMan(D, [q[0], q[1], ["uzi", "pistol", "pistol", "sawnoff"][i]], 40 + i, 1));
+      hudMsg("🚨 MORE OF THEM · COMING IN THE FRONT!", 2400);
+      try {
+        Audio2.beep(true);
+      } catch {
+      }
+    }
+  }
+  if (dr.t < NEST_DRILL) return;
+  D.drill = null;
+  const st = nestOf(p.lm), cash = 14e3 + Math.round(Math.random() * 100) * 100;
+  nestBegin(st);
+  st.s = 1;
+  nestSave();
+  nestPay(p, cash, { n: 2 });
+  try {
+    Audio2.thud(0.8);
+  } catch {
+  }
+  heat("rob", 2);
+  hudMsg(`💰 THE SAFE'S OPEN · +$${cash.toLocaleString()} · GET OUT${S.police ? " · THE POLICE ARE ON THEIR WAY" : ""}`, 3600);
+}
+/* the yard: three on the door, who come out shooting when you get close */
+function nestYard(dt) {
+  if ((W2.nestT = (W2.nestT || 0) - dt) > 0 || mode !== "world" || W2.spawning || foot && foot.room) return;
+  W2.nestT = 0.6;
+  const me = foot || player;
+  for (const p of world.pois) {
+    if (!p.nest) continue;
+    const d = Math.hypot(p.x - me.x, p.z - me.z);
+    if (d > 60) continue;
+    const st = nestOf(p.lm);
+    if (!p.nestHi) {
+      p.nestHi = true;
+      hudMsg(st.t ? `🏭 ${p.name.toUpperCase()} · RESTOCKS IN ${nestLeft(st)} MIN` : `🏭 ${p.name.toUpperCase()} · THE SWEET TOOTH CREW RUNS IT NOW`, 3e3);
+    }
+    if (st.y || st.s || d > 34 || guards.some((g) => g.nest)) continue;
+    st.y = 1;
+    nestBegin(st);
+    const f = [Math.sin(p.yaw), Math.cos(p.yaw)], r = [f[1], -f[0]];
+    for (let k = 0; k < 3; k++) {
+      const o = ownerSprite(nameHash(p.lm) % 7e5 + k * 53);
+      if (!o) continue;
+      const sd = [-5, 5, 1.6][k], x = p.x + r[0] * sd + f[0] * 1.6, z = p.z + r[1] * sd + f[1] * 1.6, gun = nestGun(k === 1 ? "uzi" : "pistol");
+      if (o.sp.userData.pu) o.sp.userData.pu.gun = true;
+      guards.push({ ...o, gun, id: gun.userData.id || "pistol", x, z, y: p.y || 0, tx: x + f[0] * (3 + k) + r[0] * (k - 1) * 2, tz: z + f[1] * (3 + k) + r[1] * (k - 1) * 2, hp: GUARD_HP, t: 0, cd: 1.2 + k * 0.5, burst: 0, st: "out", ph: k * 2, sx: k % 2 ? 1 : -1, nest: p.lm });
+    }
+    hudMsg("❗ THE YARD CREW'S SEEN YOU · TAKE COVER!", 2200);
+    try {
+      Audio2.beep(true);
+    } catch {
+    }
+  }
 }
 function denOccFight(o) {
   if (o.st === "down" || o.st === "fight") return;
@@ -104305,11 +104901,14 @@ function denOccWake(o) {
 }
 function denOccHit(o, dmg) {
   if (o.st === "down") return;
+  const inNest = W2.denOcc && W2.denOcc.nest;
   o.hp -= dmg;
   W2.hitMark = 0.18;
   o.flinch = 0.25;
+  if (inNest) o.st = "fight", o.notice = 0;
   if (o.hp <= 0) {
     o.st = "down";
+    if (inNest) nestDown(o);
     o.sp.material.map = o.T.panic;
     o.sp.material.rotation = Math.PI / 2;
     o.y = o.floorY;
@@ -104334,7 +104933,7 @@ function denOccHit(o, dmg) {
 function denTargets(out) {
   const D = W2.denOcc;
   if (!D) return;
-  for (const o of D.list) if (o.st !== "down") out.push({ id: "", npc: "denp", ref: o, x: o.x, y: o.lie ? o.y - 0.55 : o.y + 0.2, z: o.z, r: 0.9 });
+  for (const o of D.list) if (o.st !== "down" && (!D.nest || o.sees)) out.push({ id: "", npc: "denp", ref: o, x: o.x, y: o.lie ? o.y - 0.55 : o.y + 0.2, z: o.z, r: 0.9 });
 }
 function denOccStep(dt) {
   const D = W2.denOcc;
@@ -104343,6 +104942,7 @@ function denOccStep(dt) {
     denLeave();
     return;
   }
+  if (D.nest) return nestStep(D, dt);
   const w2 = footWeapon(), gun = !!(w2 && !w2.melee && !w2.bomb), now = performance.now(), noise = W2.footShotAt && now - W2.footShotAt < 120 && D.noiseAt !== W2.footShotAt;
   if (noise) {
     D.noiseAt = W2.footShotAt;
@@ -106223,7 +106823,7 @@ function grocBuy(id) {
     if (groc.hand.length >= BAGS_MAX) return `Your hands are full (${BAGS_MAX} bags) · take them out to your car first`;
     groc.hand.push(bag = []);
   }
-  if (wallet() < g.price) return `Not enough points (${g.price} needed)`;
+  if (wallet() < g.price) return `Not enough cash ($${g.price} needed)`;
   pay(g.price);
   bag.push(id);
   saveGroc();
@@ -106868,7 +107468,7 @@ function shopBuy(id) {
   const it = SHOP_MENU.find((m) => m.id === id) || BABKA_MENU.find((m) => m.id === id) || ISEEA_CAFE.find((m) => m.id === id), s = tillSpot();
   if (!it) return "Not sold here";
   if (!s) return "Walk up to the till to buy something";
-  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
   pay(it.price);
   try {
     Audio2.chime(3);
@@ -106941,7 +107541,7 @@ function wicBuy(id) {
     const K4 = o.s.p.kind, menu = K4 === "pizza" ? PIZZA_MENU : K4 === "lfc" ? LFC_MENU : K4 === "bq" ? BQ_MENU : K4 === "subclose" ? SUB_MENU : K4 === "sundollar" ? SUNDOLLAR_MENU : WIC_MENU;
     if (!menu.some((m) => m.id === id)) return K4 === "pizza" ? "Slice Street only does pizza" : K4 === "lfc" ? "Not on the LFC menu" : K4 === "bq" ? "Not on the Burger Queen menu" : K4 === "subclose" ? "Not on the Subclose menu" : K4 === "sundollar" ? "Not on the Sundollar menu" : "Not on the Wicdonald's menu";
   }
-  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
   pay(it.price);
   try {
     Audio2.chime(3);
@@ -110218,7 +110818,7 @@ function updateCockpit(dt) {
   const unit = S.units === "kmh" ? "km/h" : "mph", now = performance.now();
   let line1 = "", line2 = "", msg = now < vrMsg.until ? vrMsg.text : "";
   if (mode === "world") {
-    line1 = `${W2.score.toLocaleString()} PTS`;
+    line1 = `$${W2.score.toLocaleString()}`;
     line2 = W2.spawning ? "Loading streets…" : W2.street || (S.infNitro ? "Unlimited nitrous" : "");
     const g = gpsLines();
     if (g) line2 = `${g.arrow} ${g.a} · ${g.b.split(" · ")[0]}`;
@@ -110349,7 +110949,7 @@ function useGasCan() {
     hudMsg("ROADSIDE HELP · +10%", 1500);
     Audio2.chime(2);
   } else {
-    hudMsg("GAS CAN COSTS 50 POINTS", 1200);
+    hudMsg("GAS CAN COSTS $50", 1200);
     Audio2.beep(false);
     return;
   }
@@ -110378,7 +110978,7 @@ function updateFuelHud(dt) {
   if (!inf && f < 0.2) {
     const n = nearestFuel();
     hint = n ? `Gas station ${fmtDist(n.d)}` : "No gas station nearby";
-    if (f <= 0.02) hint += wallet() >= 50 ? " · F: gas can (50 pts)" : " · F: roadside help";
+    if (f <= 0.02) hint += wallet() >= 50 ? " · F: gas can ($50)" : " · F: roadside help";
   }
   $("#hFuelHint").textContent = hint;
 }
@@ -110685,7 +111285,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -110879,7 +111479,7 @@ function updateGps(dt) {
     if (W2.delivery) {
       const bonus = 150 + Math.round(W2.delivery.left * 3);
       W2.score += bonus;
-      hudMsg(`PIZZA DELIVERED · +${bonus}`, 2400);
+      hudMsg(`PIZZA DELIVERED · +$${bonus}`, 2400);
       Audio2.chime(10);
     } else {
       hudMsg("ARRIVED", 1800);
@@ -111490,7 +112090,7 @@ function closeBridgeAsk() {
 function askBridge() {
   if (mode !== "world" || paused || W2.spawning || W2.sink) return;
   if (wallet() < BRIDGE_COST) {
-    hudMsg(`NEED ${BRIDGE_COST} POINTS · YOU HAVE ${wallet() | 0}`, 1600);
+    hudMsg(`NEED $${BRIDGE_COST} · YOU HAVE $${wallet() | 0}`, 1600);
     Audio2.beep(false);
     return;
   }
@@ -111513,7 +112113,7 @@ function askBridge() {
   const el = document.createElement("div");
   el.className = "bconfirm";
   el.setAttribute("role", "dialog");
-  el.innerHTML = `<b>Build a bridge?</b><span>${plan.water ? `${Math.round(plan.len)} m across the water` : `${Math.round(plan.len)} m overpass`} straight ahead</span><em>−${BRIDGE_COST} pts · you have ${W2.score.toLocaleString()}</em><div><button class="bc-no">Cancel</button><button class="bc-yes">Build</button></div>`;
+  el.innerHTML = `<b>Build a bridge?</b><span>${plan.water ? `${Math.round(plan.len)} m across the water` : `${Math.round(plan.len)} m overpass`} straight ahead</span><em>−$${BRIDGE_COST} · you have $${W2.score.toLocaleString()}</em><div><button class="bc-no">Cancel</button><button class="bc-yes">Build</button></div>`;
   for (const ev of ["pointerdown", "touchstart"]) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   el.querySelector(".bc-yes").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -111534,7 +112134,7 @@ function buildBridge() {
   closeBridgeAsk();
   if (mode !== "world" || paused || W2.spawning || W2.sink) return;
   if (wallet() < BRIDGE_COST) {
-    hudMsg(`NEED ${BRIDGE_COST} POINTS · YOU HAVE ${wallet() | 0}`, 1600);
+    hudMsg(`NEED $${BRIDGE_COST} · YOU HAVE $${wallet() | 0}`, 1600);
     Audio2.beep(false);
     return;
   }
@@ -111853,7 +112453,7 @@ function callRoadside(kind = "bbb") {
   roadside.mesh.position.set(sx, world.heightAt(sx, sz), sz);
   hudMsg(rex ? "REX'S COLLISION · TRUCK ON THE WAY" : "BBB ROADSIDE · TRUCK ON THE WAY", 1800);
   if (rex) return "";
-  return `A BBB truck is on its way! Stay put. (${ROADSIDE_FEE} point deductible)`;
+  return `A BBB truck is on its way! Stay put. ($${ROADSIDE_FEE} deductible)`;
 }
 function roadsideStep(dt) {
   const R5 = roadside;
@@ -113189,7 +113789,7 @@ var TIPS = [
   "Tap anything in World Drive with a weapon equipped to <b>lock on</b> to it.",
   "<b>Photo mode</b> is in the pause menu: fly the camera around, pick a look, save the shot.",
   "The <b>Seasons</b> setting follows the real date and snow where you are. Force Winter for a snowy drive.",
-  "Deposit points at the <b>bank kiosk</b> beside your garage to keep them for next time.",
+  "Deposit cash at the <b>bank kiosk</b> beside your garage to keep them for next time.",
   "The rivals use your car's top speed. Upgrades won't make races easy, but your driving line will.",
   "Brake before the bend, not in it. Turn in late and clip the inside at the apex.",
   "The <b>Visual filter</b> in Settings has Cinematic, Vivid and Off. Turn it off if your phone runs hot.",
@@ -113464,7 +114064,7 @@ function selectTab(t2) {
   if (t2 === "garage") renderGarage();
   if (t2 === "loc") {
     renderLocPickers();
-    $("#locSub").textContent = S.teleportCost ? `Jump anywhere on Earth for ${TELEPORT_COST.toLocaleString()} points. Streets load as you drive.` : "Jump anywhere on Earth for free (teleport cost is off in Settings). Streets load as you drive.";
+    $("#locSub").textContent = S.teleportCost ? `Jump anywhere on Earth for $${TELEPORT_COST.toLocaleString()}. Streets load as you drive.` : "Jump anywhere on Earth for free (teleport cost is off in Settings). Streets load as you drive.";
     syncTeleportUi();
   }
 }
@@ -113494,7 +114094,7 @@ $("#pTeleport").onclick = () => {
 function teleport(lat, lon, name, free = false) {
   if (!S.teleportCost) free = true;
   if (!free && mode === "world" && wallet() < TELEPORT_COST) {
-    toast(`Teleporting costs ${TELEPORT_COST.toLocaleString()} points. You have ${(wallet() | 0).toLocaleString()}.`, 3200);
+    toast(`Teleporting costs $${TELEPORT_COST.toLocaleString()}. You have $${(wallet() | 0).toLocaleString()}.`, 3200);
     return;
   }
   const keep = mode === "world" ? { score: Math.max(0, W2.score - (free ? 0 : TELEPORT_COST)), dist: W2.dist, hp: player.hp, fuel: player.fuel } : null;
@@ -113506,9 +114106,9 @@ function teleport(lat, lon, name, free = false) {
     if (keep.hp > 0) player.hp = keep.hp;
     if (keep.fuel != null) player.fuel = keep.fuel;
   }
-  toast("Teleported to " + (name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`) + (keep && !free ? ` · −${TELEPORT_COST.toLocaleString()} pts` : ""), 2600);
+  toast("Teleported to " + (name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`) + (keep && !free ? ` · −$${TELEPORT_COST.toLocaleString()}` : ""), 2600);
 }
-var tpLabel = () => S.teleportCost ? `Teleport · ${TELEPORT_COST.toLocaleString()} pts` : "Teleport · free";
+var tpLabel = () => S.teleportCost ? `Teleport · $${TELEPORT_COST.toLocaleString()}` : "Teleport · free";
 function syncTeleportUi() {
   const b = $("#pTeleport");
   if (b) {
@@ -113749,6 +114349,7 @@ var PLACE_KINDS = [
   ["casino", "Emerald Heights casinos", 1],
   ["bank", "Banks", 1],
   ["airport", "Airports", 1],
+  ["nest", "Nestlay factories", 1],
   ["den", "Drug dens", 1],
   ["tpark", "Trailer parks", 1],
   ["c258", "25/8", 1],
@@ -113834,7 +114435,7 @@ function placesFromWorld() {
   let ch = false;
   if (!placesFromWorld.lm) {
     placesFromWorld.lm = true;
-    for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, "landmark", L.lat, L.lon, L.name) || ch;
+    for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, L.nest ? "nest" : "landmark", L.lat, L.lon, L.name) || ch;
   }
   for (const p of world.pois) {
     if (p.lm) continue;
@@ -113854,7 +114455,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -114479,7 +115080,7 @@ function drawMini() {
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.lm ? "landmark" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.nest ? "nest" : p.lm ? "landmark" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       if (Math.hypot(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
       c.fillStyle = "rgba(0,0,0,.4)";
       c.beginPath();
@@ -117361,7 +117962,465 @@ function zooStep(dt) {
       const f = q.go ? 2 + Math.floor(q.m / (S2.m * 0.3) * 4) % 4 : q.low ? 1 : 0, m = sp2.material.map;
       m.repeat.x = sp2.userData.flip ? -fw : fw;
       m.offset.x = sp2.userData.flip ? (f + 1) * fw : f * fw;
+      const u3 = sp2.userData.a3 || (sp2.userData.a3 = { kind: "zoo", id: e.k, m: S2.m, s: sp2.scale.x / S2.m, roll: 0 });
+      u3.pose = q.go ? "walk" : q.low ? "graze" : "stand";
+      u3.k = q.m / (S2.m * 0.3) % 1;
+      u3.yaw = Math.atan2(wx, wz);
     });
+  }
+}
+/* ---------- animals in 3D up close. Far off they stay as painted pictures; within about thirty metres each one is swapped for a real
+   body built from the very same measurements as its painting, with the painted coat wrapped round it. A body is one mesh: the walk is a
+   flip-book of poses, each worked out once and shared by every animal of that kind, so a whole herd costs one draw each ---------- */
+var A3 = { on: /* @__PURE__ */ new Map(), geo: /* @__PURE__ */ new Map(), mat: /* @__PURE__ */ new Map(), plain: null, budget: 0 };
+function a3Col(c) {
+  return new THREE76.Color(c);
+}
+/* collects triangles. A vertex is [across, up, forward], where on the painting it is, and a tint */
+function a3Acc() {
+  const P = [], U3 = [], C2 = [], I3 = [], W3 = [2 / 512, 1 - 2 / 512];
+  const K4 = { P, U: U3, C: C2, I: I3 };
+  const v = (x, y, z, uv, c) => {
+    P.push(x, y, z);
+    U3.push(uv ? uv[0] : W3[0], uv ? uv[1] : W3[1]);
+    c ? C2.push(c.r, c.g, c.b) : C2.push(1, 1, 1);
+    return P.length / 3 - 1;
+  };
+  /* a rounded tube through [forward, up, radius] points, off to one side by x. Q: the same points on the painting */
+  K4.tube = (L, x, wid, n, o = {}) => {
+    const cap3 = (q) => {
+      const a = q[0], b = q[1], y = q[q.length - 1], z = q[q.length - 2], ext = (p, r) => {
+        const d = Math.hypot(p[0] - r[0], p[1] - r[1]) || 1, ux = (p[0] - r[0]) / d, uy = (p[1] - r[1]) / d, f = o.cap ?? 0.8;
+        return [[p[0] + ux * p[2] * f, p[1] + uy * p[2] * f, p[2] * 0.06], [p[0] + ux * p[2] * f * 0.7, p[1] + uy * p[2] * f * 0.7, p[2] * 0.7]];
+      }, s = ext(a, b), e = ext(y, z);
+      return [...s, ...q, e[1], e[0]];
+    }, A = cap3(L), Q2 = o.Q ? cap3(o.Q) : null, col3 = o.c && a3Col(o.c), tip = o.tip && a3Col(o.tip), st = P.length / 3, X4 = typeof x === "function" ? x : () => x;
+    A.forEach((p, i) => {
+      const a = A[Math.max(0, i - 1)], b = A[Math.min(A.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nz = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+      let q, mz = 0, my = 0;
+      if (Q2) {
+        q = Q2[i];
+        const c = Q2[Math.max(0, i - 1)], d = Q2[Math.min(Q2.length - 1, i + 1)], m = Math.hypot(d[0] - c[0], d[1] - c[1]) || 1;
+        mz = -(d[1] - c[1]) / m, my = (d[0] - c[0]) / m;
+      }
+      for (let k = 0; k < n; k++) {
+        const t2 = k / n * Math.PI * 2, co = Math.cos(t2), si = Math.sin(t2), r = p[2];
+        v(X4(i / (A.length - 1)) + si * r * wid, p[1] + ny * co * r, p[0] + nz * co * r, q && o.uv(q[0] + mz * co * q[2] * 0.8, q[1] + my * co * q[2] * 0.8), tip && i > A.length * 0.72 ? tip : col3);
+      }
+    });
+    for (let i = 0; i < A.length - 1; i++) for (let k = 0; k < n; k++) {
+      const a = st + i * n + k, b = st + i * n + (k + 1) % n;
+      I3.push(a, b, a + n, b, b + n, a + n);
+    }
+  };
+  /* an egg: centre, radii, tilt; painted if it's given a uv */
+  K4.egg = (x, y, z, rx, ry, rz, c, o = {}) => {
+    const st = P.length / 3, m = o.m || 7, n = o.n || 9, col3 = c && a3Col(c), ct = Math.cos(o.tilt || 0), sn = Math.sin(o.tilt || 0), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0);
+    for (let i = 0; i <= m; i++) for (let k = 0; k < n; k++) {
+      const a = i / m * Math.PI, b = k / n * Math.PI * 2, ex = Math.sin(a) * Math.cos(b) * rx, ey = Math.sin(a) * Math.sin(b) * ry, ez = Math.cos(a) * rz, y2 = ey * ct + ez * sn, z2 = ez * ct - ey * sn;
+      v(x + ex * cr - y2 * sr, y + ex * sr + y2 * cr, z + z2, o.uv && o.uv(z + z2 * 0.85, y + y2 * 0.85), col3);
+    }
+    for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) {
+      const a = st + i * n + k, b = st + i * n + (k + 1) % n;
+      I3.push(a, a + n, b, b, a + n, b + n);
+    }
+  };
+  /* a horn or a beak along any line: [x, y, z, radius] points */
+  K4.horn = (L, c, n = 5) => {
+    const st = P.length / 3, col3 = a3Col(c);
+    L.forEach((p, i) => {
+      const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], d = new THREE76.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE76.Vector3(0.31, 0.12, 0.94).cross(d).normalize(), w2 = d.clone().cross(u);
+      for (let k = 0; k < n; k++) {
+        const t2 = k / n * Math.PI * 2, co = Math.cos(t2) * p[3], si = Math.sin(t2) * p[3];
+        v(p[0] + u.x * co + w2.x * si, p[1] + u.y * co + w2.y * si, p[2] + u.z * co + w2.z * si, null, col3);
+      }
+    });
+    for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < n; k++) {
+      const a = st + i * n + k, b = st + i * n + (k + 1) % n;
+      I3.push(a, b, a + n, b, b + n, a + n);
+    }
+  };
+  /* a thin sheet seen from both sides */
+  K4.leaf = (T4, c) => {
+    const col3 = a3Col(c);
+    for (const f of [0, 1]) {
+      const st = P.length / 3;
+      for (const p of T4) v(p[0], p[1], p[2], null, col3);
+      for (let i = 1; i < T4.length - 1; i++) f ? I3.push(st, st + i, st + i + 1) : I3.push(st, st + i + 1, st + i);
+    }
+  };
+  K4.done = (dz = 0) => {
+    const g = new THREE76.BufferGeometry();
+    if (dz) for (let i = 2; i < P.length; i += 3) P[i] -= dz;
+    g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+    g.setAttribute("uv", new THREE76.Float32BufferAttribute(U3, 2));
+    g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+    g.setIndex(I3);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  };
+  return K4;
+}
+/* a painted four-legged animal, stood still, big enough to look at from arm's length; the coat spreads past its outline so no seams show */
+function a3Skin(S2, key2) {
+  let M2 = A3.mat.get(key2);
+  if (M2) return M2;
+  const W3 = 384, was = S2.px, pic = fnBeast(S2, "stand", 0, W3, W3), px = S2.px;
+  S2.px = was;
+  const c = fnCanvas(W3, W3), x = c.getContext("2d");
+  x.fillStyle = S2.coat.body;
+  x.fillRect(0, 0, W3, W3);
+  for (const r of [14, 7, 3]) for (let i = 0; i < 8; i++) x.drawImage(pic, Math.cos(i * 0.785) * r, Math.sin(i * 0.785) * r);
+  x.drawImage(pic, 0, 0);
+  x.fillStyle = "#ffffff";
+  x.fillRect(0, 0, 8, 8);
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  const ox = (S2.r[0] + (S2.back || 0.15)) * px + 6, G4 = W3 - 10;
+  M2 = new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.16 });
+  /* painting a coat is the slow part, so nothing else gets made that frame */
+  A3.budget = 0;
+  M2.userData.uv = (u, h) => [Math.max(0.018, Math.min(0.998, (ox + u * px) / W3)), Math.max(2e-3, Math.min(0.98, 1 - (G4 - h * px) / W3))];
+  A3.mat.set(key2, M2);
+  return M2;
+}
+function a3Beast(S2, key2, pose, k, buck) {
+  const M2 = a3Skin(S2, key2), uv = M2.userData.uv, K4 = a3Acc(), C2 = S2.coat, run = pose === "run", amp = run ? 0.72 : pose === "walk" ? S2.straight ? 0.24 : 0.36 : 0, ph = k * Math.PI * 2, bob = run ? Math.sin(ph * 2) * 0.03 : amp ? Math.abs(Math.sin(ph)) * 0.012 : 0, big = S2.r[0] > 0.45;
+  /* the same joints as the painting; q = 0 for how it stands there */
+  const joints = (P9, b) => {
+    const nk = S2.neck, hd = S2.head, low = P9 === "graze", na = low ? S2.low ?? -0.5 : nk[0], nl = nk[1], ha = low ? S2.lowHead ?? -1 : na * (S2.follow ?? 0) + hd[3], hipX = S2.len * 0.02, shoX = S2.len, hipY = S2.hip + b, shoY = S2.sho - b;
+    const n0 = [shoX + S2.r[2] * 0.25, shoY + S2.r[2] * (S2.nup ?? 0.28)], n2 = [n0[0] + Math.cos(na) * nl, n0[1] + Math.sin(na) * nl], ar = S2.arch ?? 0.06, nm = [(n0[0] + n2[0]) / 2 - Math.sin(na) * nl * ar, (n0[1] + n2[1]) / 2 + Math.cos(na) * nl * ar];
+    return { na, ha, hipX, hipY, shoX, shoY, n0, n2, nm, muz: [n2[0] + Math.cos(ha) * hd[0], n2[1] + Math.sin(ha) * hd[0]] };
+  }, J = joints(pose, bob), R0 = joints("stand", 0), nk = S2.neck, hd = S2.head;
+  const leg = (fx, hy2, back, ph2, am) => {
+    const a = Math.sin(ph2) * am, lift = Math.max(0, Math.cos(ph2)) * am, w2 = S2.legs, B2 = S2.straight ? [0.04, -0.04, 0] : back ? [0.34, -0.5, 0.1] : [0.02, -0.03, 0.03], ang = [B2[0] + a, B2[1] + a * 0.75 - lift * (back ? 0.5 : 1.15), B2[2] + a * 0.6 - lift * 0.7], fr2 = back ? [0.36, 0.36, 0.28] : [0.42, 0.34, 0.24], tot = fr2[0] * Math.cos(B2[0]) + fr2[1] * Math.cos(B2[1]) + fr2[2] * Math.cos(B2[2]), L = (hy2 - w2[3] * 0.5) / tot, P = [[fx, hy2, w2[0]]];
+    let u = fx, h = hy2;
+    for (let i = 0; i < 3; i++) {
+      u += Math.sin(ang[i]) * fr2[i] * L;
+      h -= Math.cos(ang[i]) * fr2[i] * L;
+      P.push([u, Math.max(w2[3] * 0.45, h), [w2[1], w2[2], w2[3] * 0.75][i]]);
+    }
+    return P;
+  };
+  /* trunk */
+  const trunk = (j) => fnSmooth([[j.hipX, j.hipY, S2.r[0]], [S2.len * 0.5, (j.hipY + j.shoY) / 2 + (S2.sag || 0), S2.r[1]], [j.shoX, j.shoY, S2.r[2]]], 3);
+  const wool = key2 === "sheep" ? 1.16 : 1;
+  K4.tube(trunk(J).map((p) => [p[0], p[1], p[2] * wool]), 0, big ? 0.86 : 0.8, 12, { Q: trunk(R0), uv, cap: 0.85 });
+  const neck = (j) => fnSmooth([[j.n0[0] - Math.cos(j.na) * nk[2] * 0.5, j.n0[1] - Math.sin(j.na) * nk[2] * 0.5, nk[2] * 1.05], [j.nm[0], j.nm[1], nk[2] * 0.42 + nk[3] * 0.58], [j.n2[0], j.n2[1], nk[3]]], 3);
+  K4.tube(neck(J), 0, 0.72, 10, { Q: neck(R0), uv, cap: 0.4 });
+  const head = (j) => [[j.n2[0], j.n2[1], hd[1]], [j.n2[0] + (j.muz[0] - j.n2[0]) * 0.45, j.n2[1] + (j.muz[1] - j.n2[1]) * 0.45, hd[1] * 0.52 + hd[2] * 0.48], [j.muz[0], j.muz[1], hd[2]]];
+  K4.tube(head(J), 0, hd[1] > 0.14 ? 0.86 : 0.78, 10, { Q: head(R0), uv });
+  /* legs: near and far pairs */
+  const PH = run ? [0, 0.5, Math.PI, Math.PI + 0.5] : [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5], hx = S2.r[0] * 0.8 * 0.52, sx = S2.r[2] * 0.8 * 0.5;
+  for (const [i, back, s] of [[0, true, 1], [1, true, -1], [2, false, 1], [3, false, -1]]) {
+    const fx = back ? J.hipX : J.shoX, hy2 = back ? J.hipY : J.shoY, L = leg(fx, hy2, back, ph + PH[i], amp), Q2 = leg(back ? R0.hipX : R0.shoX, back ? R0.hipY : R0.shoY, back, PH[back ? 0 : 2], 0), x0 = s * (back ? hx : sx);
+    L[0][1] -= S2.legs[0] * 0.3, Q2[0][1] -= S2.legs[0] * 0.3;
+    K4.tube(L, x0, 0.86, 7, { Q: Q2, uv, cap: 0.5 });
+    const f = L[3], fw = S2.legs[3];
+    if (S2.paw) K4.egg(x0, Math.max(fw * 0.5, f[1] - fw * 0.1), f[0] + fw * 0.45, fw * 0.95, fw * 0.6, fw * 1.25, C2.paw || C2.leg, { m: 4, n: 7 });
+    else K4.tube([[f[0], f[1] + fw * 0.5, fw * 0.8], [f[0] + fw * 0.12, Math.max(0.02, f[1] - fw * 0.35), fw * 1.02]], x0, 0.9, 7, { c: C2.hoof || "#2a211b", cap: 0.12 });
+  }
+  /* things on the head: u back to nose, h up, s to the side, all in head sizes */
+  const hl = hd[0] + hd[2] * 0.6, ch = Math.cos(J.ha), sh2 = Math.sin(J.ha), at = (u, h, s = 0) => [s, J.n2[1] + sh2 * hl * u + ch * h * hd[1], J.n2[0] + ch * hl * u - sh2 * h * hd[1]];
+  const E = S2.ear, ec = C2.ear || C2.back;
+  if (E) for (const s of [-1, 1]) {
+    const r = E[1], p = at(E[2], E[3], s * hd[1] * 0.58);
+    if (E[0] === "round") K4.egg(p[0], p[1], p[2], r * 0.85, r, r * 0.4, ec, { m: 4, n: 7 }), K4.egg(p[0], p[1], p[2] + r * 0.2, r * 0.55, r * 0.68, r * 0.32, C2.earIn || ec, { m: 4, n: 6 });
+    else if (E[0] === "point") K4.horn([[p[0], p[1] - r * 0.3, p[2], r * 0.55], [p[0] + s * r * 0.15, p[1] + r * 0.7, p[2] - r * 0.1, r * 0.4], [p[0] + s * r * 0.3, p[1] + r * 1.7, p[2] - r * 0.15, r * 0.04]], ec, 5);
+    else K4.egg(p[0] + s * r * 1.05, p[1] + r * 0.3, p[2] - r * 0.3, r * 1.3, r * 0.55, r * 0.22, ec, { m: 4, n: 7, roll: s * 0.35 });
+  }
+  if (S2.nose !== 0) {
+    const p = at(1.04, hd[2] / hd[1] * 0.3), r = hd[2] * (S2.nose ?? 0.42);
+    K4.egg(p[0], p[1], p[2], r * 1.1, r * 0.75, r * 0.6, C2.nose || "#1d1614", { m: 4, n: 6 });
+  }
+  /* tail */
+  const tq = S2.tail && S2.tail.q, sw = Math.sin(ph) * (amp ? 0.12 : 0), r0 = S2.r[0], ta = [J.hipX - r0 * 0.86, J.hipY + r0 * 0.42];
+  if (tq) {
+    const [kd, len, w2, c0, tip] = tq;
+    if (kd === "bush") K4.tube(fnSmooth([[ta[0] + r0 * 0.2, ta[1], w2 * 0.6], [ta[0] - len * 0.4, ta[1] - len * 0.35, w2], [ta[0] - len * 0.62, ta[1] - len * 0.85, w2 * 0.35]], 2), (q) => sw * q, 1, 7, { c: c0 });
+    else if (kd === "short") K4.egg(0, ta[1] - len * 0.3, ta[0] + w2 * 0.35, w2 * 0.6, len * 0.75 + w2 * 0.2, w2 * 0.7, c0, { m: 5, n: 7 });
+    else K4.tube(fnSmooth([[ta[0] + r0 * 0.25, ta[1], w2], [ta[0] - len * 0.13, ta[1] - len * 0.4, w2 * 0.8], [ta[0] - len * 0.12, ta[1] - len * 0.92, tip ? w2 * 1.5 : w2 * 0.6]], 2), (q) => sw * 1.6 * q, 1, 6, { c: c0, tip });
+  } else if (key2.startsWith("deer")) K4.egg(0, J.hipY + (run ? 0.2 : 0.05), J.hipX - 0.2, 0.05, 0.11, 0.04, run ? "#fdfaf4" : C2.back, { m: 5, n: 6, tilt: run ? 0.5 : -0.3 });
+  /* what makes each one itself */
+  const r1 = hd[1];
+  if (key2 === "lion") {
+    for (let i = 0; i < 11; i++) {
+      const a = i / 11 * Math.PI * 2, p = at(-0.1, Math.cos(a) * 1.12 - 0.1, Math.sin(a) * r1 * 1.05);
+      K4.egg(p[0], p[1], p[2], r1 * 0.55, r1 * 0.6, r1 * 0.62, i % 2 ? "#6b3d1a" : "#86501f", { m: 4, n: 6 });
+    }
+    K4.egg(0, J.nm[1] - nk[2] * 0.25, J.nm[0] - 0.02, nk[2] * 1.02, nk[2] * 1.3, nk[2] * 0.95, "#5a3216", { m: 5, n: 8 });
+  } else if (key2 === "elephant") {
+    const a = at(0.86, 0.1), low = pose === "graze", tip = low ? [a[2] + 0.12, 0.1] : [a[2] + 0.1, 0.55];
+    K4.tube(fnSmooth([[a[2] - 0.1, a[1] + 0.08, 0.27], [a[2] + 0.14, a[1] - 0.42, 0.17], [a[2] + 0.12, (a[1] + tip[1]) / 2 - 0.2, 0.125], [tip[0], tip[1] + 0.1, 0.085], [tip[0] + 0.2, tip[1], 0.06]], 3), (q) => Math.sin(ph) * (amp ? 0.12 : 0) * q, 0.95, 8, { c: "#98938c" });
+    for (const s of [-1, 1]) {
+      const q = at(0.72, -0.42, s * 0.24), e = at(-0.05, 0.15, s * r1 * 0.78), fl = Math.sin(ph) * 0.08;
+      K4.horn([[q[0], q[1], q[2], 0.065], [q[0] + s * 0.05, q[1] - 0.25, q[2] + 0.2, 0.052], [q[0] + s * 0.05, q[1] - 0.3, q[2] + 0.5, 0.015]], "#f4ecd8", 6);
+      K4.egg(e[0] + s * (0.2 + fl), e[1] - 0.12, e[2] - 0.34, 0.07, 0.72, 0.52, "#8d8780", { m: 6, n: 10, roll: s * 0.22 });
+    }
+  } else if (key2 === "giraffe") for (const s of [-1, 1]) {
+    const p = at(0.1, 0.8, s * 0.05);
+    K4.horn([[p[0], p[1], p[2], 0.028], [p[0], p[1] + 0.13, p[2] - 0.03, 0.024], [p[0], p[1] + 0.17, p[2] - 0.035, 0.045], [p[0], p[1] + 0.2, p[2] - 0.035, 0.01]], "#5a3018", 6);
+  } else if (key2 === "rhino") for (const [u, l, w2] of [[0.95, 0.5, 0.1], [0.66, 0.24, 0.085]]) {
+    const p = at(u, 0.55), q = at(u + 0.12, 0.55 + l / r1 * 0.55), t2 = at(u + 0.13, 0.55 + l / r1);
+    K4.horn([[0, p[1], p[2], w2], [0, q[1], q[2], w2 * 0.55], [0, t2[1], t2[2], 0.01]], "#cfc4ae", 7);
+  } else if (key2 === "bison") {
+    for (const s of [-1, 1]) {
+      const p = at(0.1, 0.55, s * r1 * 0.8);
+      K4.horn([[p[0], p[1], p[2], 0.05], [p[0] + s * 0.13, p[1] + 0.05, p[2], 0.04], [p[0] + s * 0.16, p[1] + 0.2, p[2], 8e-3]], "#2b2420", 6);
+    }
+    const b = at(0.55, -1.15);
+    K4.egg(0, b[1], b[2], 0.12, 0.2, 0.12, "#2f1a0c", { m: 5, n: 7 });
+  } else if (key2 === "goat") for (const s of [-1, 1]) {
+    const p = at(0.05, 0.85, s * 0.035);
+    K4.horn([[p[0], p[1], p[2], 0.022], [p[0] + s * 0.02, p[1] + 0.12, p[2] - 0.04, 0.018], [p[0] + s * 0.05, p[1] + 0.17, p[2] - 0.13, 6e-3]], "#8a7a5e", 5);
+  } else if (key2 === "camel") for (const u of [0.24, 0.8]) K4.egg(0, J.hipY + 0.42, S2.len * u, 0.17, 0.27, 0.21, null, { m: 6, n: 9, uv: (z, y) => uv(z, y - 0.06) });
+  else if (key2 === "zebra") {
+    const N3 = neck(J);
+    N3.slice(1).forEach((p, i) => K4.egg(0, p[1] + Math.cos(J.na) * p[2] * 0.95, p[0] - Math.sin(J.na) * p[2] * 0.95, 0.022, 0.07, 0.07, i % 2 ? "#1b1817" : "#f3f0ea", { m: 4, n: 5, tilt: -J.na }));
+  } else if (buck) for (const s of [-1, 1]) {
+    const p = at(0.02, 0.85, s * 0.03), b = (u, h, w2, r) => [p[0] + s * w2, p[1] + h, p[2] + u, r], c = "#c9b48a";
+    K4.horn([b(0, 0, 0, 0.014), b(-0.07, 0.11, 0.07, 0.013), b(-0.03, 0.23, 0.13, 0.011), b(0.07, 0.31, 0.14, 4e-3)], c, 5);
+    for (const [u, h, w2] of [[-0.06, 0.1, 0.065], [-0.04, 0.2, 0.12], [0, 0.03, 0.01]]) K4.horn([b(u, h, w2, 0.011), b(u + 0.05, h + 0.06, w2 + 0.015, 8e-3), b(u + 0.06, h + 0.13, w2 + 0.02, 3e-3)], c, 4);
+  }
+  return K4.done(S2.len * 0.5);
+}
+/* the ones that aren't a body on four even legs. m: how many metres wide its painting is */
+function a3Odd(key2, pose, k, m) {
+  const K4 = a3Acc(), ph = k * Math.PI * 2, w2 = pose === "walk" ? 1 : 0, low = pose === "graze", sw = Math.sin(ph) * w2;
+  if (key2 === "croc") {
+    const L = m * 0.92, a = L / 4, y = a * 0.42, c = "#5d6b3c", c2 = "#4a5631";
+    K4.tube(fnSmooth([[-a * 0.75, y * 0.95, a * 0.24], [0, y, a * 0.36], [a * 0.75, y, a * 0.27]], 3), 0, 1.25, 10, { c });
+    K4.tube(fnSmooth([[-a * 0.6, y * 0.95, a * 0.24], [-a * 1.3, y * 0.7, a * 0.15], [-a * 2.1, y * 0.4, a * 0.03]], 3), (q) => Math.sin(ph + q * 2) * a * 0.22 * q, 0.9, 8, { c: c2 });
+    K4.tube([[a * 0.8, y * 1.05, a * 0.24], [a * 1.15, y * 1.05, a * 0.19], [a * 1.8, y * 0.86, a * 0.1]], 0, 1.35, 8, { c });
+    for (let i = 0; i < 13; i++) for (const s of i > 8 ? [0] : [-1, 1]) K4.horn([[s * a * 0.12, y + a * (0.3 - Math.abs(i - 4) * 0.012) * (i > 8 ? 0.55 - (i - 8) * 0.07 : 1), a * 0.8 - i * a * 0.2, a * 0.05], [s * a * 0.12, y + a * (0.42 - Math.abs(i - 4) * 0.012) * (i > 8 ? 0.6 - (i - 8) * 0.07 : 1), a * 0.76 - i * a * 0.2, 4e-3]], "#39452a", 4);
+    for (const s of [-1, 1]) {
+      K4.egg(s * a * 0.13, y * 1.05 + a * 0.2, a * 0.95, a * 0.06, a * 0.07, a * 0.07, "#d9b23a", { m: 4, n: 6 });
+      for (const [z, q] of [[a * 0.55, 0], [-a * 0.55, 1]]) {
+        const f = Math.sin(ph + (q ^ (s > 0 ? 1 : 0) ? Math.PI : 0)) * w2 * a * 0.16;
+        K4.horn([[s * a * 0.32, y * 0.95, z, a * 0.12], [s * a * 0.56, y * 0.55, z + f * 0.5, a * 0.085], [s * a * 0.6, a * 0.04, z + f, a * 0.07], [s * a * 0.62, a * 0.03, z + f + a * 0.14, a * 0.03]], c2, 6);
+      }
+      for (let i = 0; i < 6; i++) K4.horn([[s * a * 0.17, y * 0.86, a * (1.25 + i * 0.1), a * 0.022], [s * a * 0.17, y * 0.68, a * (1.25 + i * 0.1), 2e-3]], "#f7f2e0", 4);
+    }
+  } else if (key2 === "tortoise") {
+    const a = m * 0.36, y = a * 0.62;
+    K4.egg(0, y, 0, a * 0.78, a * 0.62, a, "#6b5a34", { m: 8, n: 12 });
+    for (let i = 0; i < 3; i++) for (const s of [-1, 0, 1]) K4.egg(s * a * 0.4, y + a * (s ? 0.4 : 0.52) - Math.abs(i - 1) * a * 0.1, (i - 1) * a * 0.52, a * 0.22, a * 0.13, a * 0.24, "#8a7544", { m: 4, n: 6 });
+    const hy2 = low ? a * 0.18 : y * 1.05, hz = a * 1.38;
+    K4.tube([[a * 0.7, y * 0.85, a * 0.17], [a * 1.1, (y + hy2) / 2, a * 0.13], [hz, hy2, a * 0.17]], 0, 0.95, 8, { c: "#8b8060" });
+    for (const s of [-1, 1]) {
+      K4.egg(s * a * 0.13, hy2 + a * 0.05, hz + a * 0.06, a * 0.035, a * 0.04, a * 0.04, "#14110d", { m: 4, n: 5 });
+      for (const [z, q] of [[a * 0.62, 0], [-a * 0.62, 1]]) {
+        const f = Math.sin(ph + (q ^ (s > 0 ? 1 : 0) ? Math.PI : 0)) * w2 * a * 0.14;
+        K4.tube([[z, y * 0.7, a * 0.2], [z + f, a * 0.16, a * 0.17]], s * a * 0.55, 1, 8, { c: "#7d7355", cap: 0.7 });
+      }
+    }
+  } else if (key2 === "penguin") {
+    const h = m * 0.86, r = h * 0.2, wd = sw * 0.13;
+    K4.egg(wd * h * 0.2, h * 0.42, 0, r, h * 0.37, r * 0.92, "#1d2128", { m: 8, n: 12, roll: -wd });
+    K4.egg(wd * h * 0.2, h * 0.4, r * 0.2, r * 0.84, h * 0.33, r * 0.84, "#f7f6f1", { m: 8, n: 12, roll: -wd });
+    K4.egg(wd * h * 0.42, h * 0.83, low ? r * 0.3 : 0, r * 0.62, r * 0.66, r * 0.68, "#16191f", { m: 6, n: 9 });
+    for (const s of [-1, 1]) {
+      K4.egg(wd * h * 0.42 + s * r * 0.44, h * 0.8, (low ? r * 0.3 : 0) + r * 0.12, r * 0.2, r * 0.32, r * 0.3, "#f2b53a", { m: 4, n: 6 });
+      K4.egg(wd * h * 0.42 + s * r * 0.5, h * 0.87, (low ? r * 0.3 : 0) + r * 0.36, r * 0.09, r * 0.09, r * 0.09, "#f4f4f0", { m: 4, n: 5 });
+      K4.egg(s * r * 1.12, h * 0.44, 0, r * 0.13, h * 0.24, r * 0.36, "#1a1e25", { m: 5, n: 7, roll: s * (0.16 + Math.abs(sw) * 0.2) });
+      K4.egg(s * r * 0.45, h * 0.03 + Math.max(0, s * sw) * h * 0.05, r * 0.45, r * 0.34, h * 0.03, r * 0.55, "#e08a2a", { m: 4, n: 6 });
+    }
+    K4.horn([[wd * h * 0.42, h * 0.825, (low ? r * 0.3 : 0) + r * 0.55, r * 0.16], [wd * h * 0.42, h * (low ? 0.76 : 0.81), (low ? r * 0.3 : 0) + r * 1.25, r * 0.02]], "#2b2b2f", 6);
+  } else if (key2 === "flamingo" || key2 === "ostrich") {
+    const S2 = FN_WADERS[key2], os = key2 === "ostrich", g = S2.leg, r = S2.r * 0.85, y = g + r * 0.9, bz = S2.bl, lw = S2.lw / S2.px * 0.9;
+    K4.egg(0, y, 0, r * 0.85, r, bz * 1.25, S2.col, { m: 7, n: 10, tilt: 0.12 });
+    for (const s of [-1, 1]) {
+      K4.egg(s * r * 0.72, y + r * 0.12, -bz * 0.15, r * 0.24, r * 0.72, bz * 1.02, S2.wing, { m: 6, n: 8, tilt: 0.16 });
+      K4.egg(s * r * 0.5, y - r * 0.05, -bz * 1.12, r * 0.22, r * 0.38, bz * 0.42, S2.tip, { m: 5, n: 7 });
+      const f = Math.sin(ph + (s > 0 ? Math.PI : 0)) * w2 * g * 0.24, up = Math.max(0, Math.cos(ph + (s > 0 ? Math.PI : 0))) * w2 * g * 0.16;
+      if (S2.tuck && !w2 && s > 0) K4.horn([[s * r * 0.35, g + r * 0.2, 0, lw * 1.6], [s * r * 0.35, g * 0.62, 0.02, lw * 1.2], [s * r * 0.3, g * 0.86, -bz * 0.7, lw]], S2.legC, 6);
+      else K4.horn([[s * r * 0.4, g + r * 0.25, 0, os ? r * 0.34 : lw * 2], [s * r * 0.4, g * 0.52 + up * 0.5, f * 0.4 - g * 0.05, lw * 1.35], [s * r * 0.4, 0.035 + up, f, lw], [s * r * 0.4, 0.012 + up, f + g * 0.13, lw * 0.9]], S2.legC, 6);
+    }
+    if (os) K4.egg(0, y + r * 0.35, -bz * 1.2, r * 0.42, r * 0.5, bz * 0.36, S2.plume, { m: 5, n: 8 });
+    const N3 = S2.neck, hz = low ? bz + N3 * 0.55 : bz * 0.95 + N3 * (os ? 0.16 : 0.3), hy2 = low ? 0.16 : y + N3 * (os ? 0.98 : 0.8), sn = os ? 0.04 : 0.16;
+    K4.tube(fnSmooth([[bz * 0.8, y + r * 0.25, S2.nw * (os ? 2 : 1.7)], [bz + N3 * sn + (low ? N3 * 0.12 : 0), y + (hy2 - y) * 0.32, S2.nw * 1.1], [low ? hz - 0.02 : bz * 0.75 + N3 * 0.05, y + (hy2 - y) * 0.75, S2.nw], [hz - S2.hr, hy2, S2.nw]], 3), 0, 1, 8, { c: S2.neckC });
+    const c = low ? -1 : -0.15, q = S2.hr;
+    K4.egg(0, hy2, hz, q * 0.85, q, q * 1.35, S2.headC || S2.neckC, { m: 6, n: 8, tilt: c * 0.8 });
+    for (const s of [-1, 1]) K4.egg(s * q * 0.72, hy2 + q * 0.2, hz + q * 0.25, q * 0.24, q * 0.26, q * 0.26, "#17110f", { m: 4, n: 5 });
+    if (os) K4.horn([[0, hy2 - q * 0.1, hz + q, q * 0.6], [0, hy2 + c * q * 0.8, hz + q * 2.4, q * 0.12]], "#c9956b", 6);
+    else K4.horn([[0, hy2, hz + q * 0.9, q * 0.62], [0, hy2 - q * 0.6, hz + q * 2, q * 0.5]], "#f7d9cf", 6), K4.horn([[0, hy2 - q * 0.6, hz + q * 2, q * 0.5], [0, hy2 - q * 1.9, hz + q * 2.2, q * 0.1]], "#1c1718", 6);
+  }
+  return K4.done();
+}
+/* squirrels: one unit is the width of their picture */
+function a3Squirrel(ci, pose, k) {
+  const c = SQ_COATS[ci], K4 = a3Acc(), sit = pose === "sit", ph = k * Math.PI * 2, hop = sit ? 0 : Math.max(0, Math.sin(ph)) * 0.06, st = sit ? 0 : Math.cos(ph) * 0.09;
+  if (sit) K4.tube(fnSmooth([[-0.1, 0.1, 0.095], [-0.05, 0.2, 0.09], [0.02, 0.31, 0.06]], 3), 0, 0.9, 9, { c: c.body }), K4.egg(0, 0.2, 0.0, 0.055, 0.1, 0.06, c.belly, { m: 5, n: 7 });
+  else K4.tube(fnSmooth([[-0.16, 0.13 + hop, 0.085], [0, 0.16 + hop, 0.08], [0.14, 0.14 + hop, 0.06]], 3), 0, 0.9, 9, { c: c.body }), K4.egg(0, 0.095 + hop, 0, 0.045, 0.045, 0.13, c.belly, { m: 5, n: 7 });
+  const hy2 = sit ? 0.37 : 0.18 + hop, hz = sit ? 0.07 : 0.22;
+  K4.egg(0, hy2, hz, 0.055, 0.058, 0.075, c.body, { m: 6, n: 8 });
+  K4.egg(0, hy2 - 0.015, hz + 0.062, 0.03, 0.028, 0.03, c.belly, { m: 4, n: 6 });
+  K4.egg(0, hy2, hz + 0.09, 0.01, 8e-3, 8e-3, "#1a1210", { m: 4, n: 5 });
+  for (const s of [-1, 1]) {
+    K4.egg(s * 0.044, hy2 + 0.014, hz + 0.028, 0.012, 0.014, 0.014, "#0d0908", { m: 4, n: 5 });
+    K4.horn([[s * 0.032, hy2 + 0.04, hz - 0.02, 0.02], [s * 0.038, hy2 + 0.085, hz - 0.028, 3e-3]], c.back, 5);
+    if (sit) K4.egg(s * 0.07, 0.07, -0.03, 0.045, 0.06, 0.08, c.body, { m: 5, n: 7 }), K4.egg(s * 0.06, 0.015, 0.04, 0.02, 0.015, 0.05, c.back, { m: 4, n: 5 }), K4.horn([[s * 0.05, 0.27, 0.03, 0.022], [s * 0.05, 0.22, 0.09, 0.016], [s * 0.015, 0.265, 0.12, 0.012]], c.body, 5);
+    else K4.horn([[s * 0.05, 0.12 + hop, 0.12, 0.026], [s * 0.05, 0.015 + hop * 0.6, 0.15 + st, 0.014], [s * 0.05, 0.012 + hop * 0.6, 0.185 + st, 0.01]], c.body, 5), K4.horn([[s * 0.06, 0.12 + hop, -0.14, 0.05], [s * 0.065, 0.06 + hop * 0.6, -0.1 - st, 0.022], [s * 0.06, 0.012 + hop * 0.4, -0.15 - st, 0.014], [s * 0.06, 0.012 + hop * 0.4, -0.09 - st, 0.01]], c.body, 5);
+  }
+  K4.tube(sit ? fnSmooth([[-0.17, 0.06, 0.035], [-0.25, 0.2, 0.075], [-0.21, 0.37, 0.085], [-0.27, 0.46, 0.045]], 3) : fnSmooth([[-0.23, 0.15 + hop, 0.035], [-0.36, 0.2 + hop * 0.6, 0.07], [-0.5, 0.17 + hop * 0.3, 0.075], [-0.6, 0.18, 0.03]], 3), 0, 0.85, 8, { c: c.tail || c.back });
+  return K4.done();
+}
+/* birds: k = where the wings are, -1 = gliding */
+function a3Bird(kind, k) {
+  const c = BIRD_KINDS[kind], K4 = a3Acc(), f = k < 0 ? 0.12 : Math.sin(k * Math.PI * 2) * 0.85, y = k < 0 ? 0 : -f * 0.03;
+  K4.egg(0, y, 0, 0.075, 0.075, 0.2, c.body, { m: 7, n: 9 });
+  K4.egg(0, y + 0.02, -0.02, 0.066, 0.066, 0.18, c.back, { m: 6, n: 8 });
+  K4.egg(0, y + 0.035, 0.19, 0.05, 0.05, 0.06, c.head, { m: 6, n: 8 });
+  if (c.neck) K4.egg(0, y + 0.02, 0.145, 0.054, 0.052, 0.04, c.neck, { m: 5, n: 8 });
+  K4.horn([[0, y + 0.03, 0.235, 0.018], [0, y + 0.018, 0.3, 3e-3]], c.beak, 5);
+  for (const s of [-1, 1]) K4.egg(s * 0.04, y + 0.045, 0.21, 0.01, 0.011, 0.011, "#0d0b0a", { m: 4, n: 5 });
+  K4.leaf([[-0.03, y + 0.01, -0.17], [0.03, y + 0.01, -0.17], [0.08, y, -0.34], [0, y, -0.36], [-0.08, y, -0.34]], c.back);
+  for (const s of [-1, 1]) {
+    const a = f, b = f * 1.35 - 0.12, e = [s * (0.05 + Math.cos(a) * 0.24), y + 0.04 + Math.sin(a) * 0.24], t2 = [e[0] + s * Math.cos(b) * 0.27, e[1] + Math.sin(b) * 0.27];
+    K4.leaf([[s * 0.04, y + 0.04, 0.11], [e[0], e[1], 0.13], [e[0], e[1], -0.09], [s * 0.04, y + 0.04, -0.1]], c.wing);
+    K4.leaf([[e[0], e[1], 0.13], [(e[0] + t2[0]) / 2, (e[1] + t2[1]) / 2, 0.1], [(e[0] + t2[0]) / 2, (e[1] + t2[1]) / 2, -0.09], [e[0], e[1], -0.09]], c.wing);
+    K4.leaf([[(e[0] + t2[0]) / 2, (e[1] + t2[1]) / 2, 0.1], [t2[0], t2[1], -0.02], [t2[0], t2[1], -0.09], [(e[0] + t2[0]) / 2, (e[1] + t2[1]) / 2, -0.09]], c.tip);
+  }
+  return K4.done();
+}
+/* whatever lives in the sea: the painting itself, blown up like a balloon. One unit is the picture's width */
+function a3Fish(img, f, n) {
+  const W3 = img.width / n | 0, H3 = img.height, D = img.getContext("2d").getImageData(f * W3, 0, W3, H3).data, cols = [];
+  for (let x = 0; x < W3; x += 1) {
+    let a = -1, b = -1;
+    for (let y = 0; y < H3; y += 2) if (D[(y * W3 + x) * 4 + 3] > 110) a < 0 && (a = y), b = y;
+    cols.push(a < 0 ? null : [a, b + 1]);
+  }
+  const x0 = cols.findIndex(Boolean);
+  let x1 = W3 - 1;
+  while (x1 > x0 && !cols[x1]) x1--;
+  if (x0 < 0 || x1 - x0 < 8) return null;
+  const hs = cols.filter(Boolean).map((q) => q[1] - q[0]).sort((a, b) => a - b), med = hs[hs.length * 0.62 | 0] / 2, K4 = a3Acc(), N3 = 26, R5 = 12, P = K4.P, st = 0;
+  for (let i = 0; i <= N3; i++) {
+    const x = Math.round(x0 + (x1 - x0) * i / N3), q = cols[x] || [H3 / 2, H3 / 2 + 1], mid = (q[0] + q[1]) / 2, h = (q[1] - q[0]) / 2, end = Math.sin(Math.PI * Math.min(1, Math.max(0.02, i / N3))), wd = Math.min(h, med) * 0.62 * Math.pow(end, 0.45);
+    for (let k = 0; k < R5; k++) {
+      const t2 = k / R5 * Math.PI * 2, cs = Math.cos(t2), y = mid - cs * h * (i === 0 || i === N3 ? 0.5 : 1), vy = mid - cs * h * 0.94;
+      P.push(Math.sin(t2) * wd / W3, (H3 / 2 - y) / W3, (x - W3 / 2) / W3);
+      K4.U.push((f * W3 + Math.max(x0 + 2, Math.min(x1 - 2, x))) / img.width, 1 - vy / H3);
+      K4.C.push(1, 1, 1);
+    }
+  }
+  for (let i = 0; i < N3; i++) for (let k = 0; k < R5; k++) {
+    const a = i * R5 + k, b = i * R5 + (k + 1) % R5;
+    K4.I.push(a, b, a + R5, b, b + R5, a + R5);
+  }
+  return K4.done();
+}
+/* one pose's body: made the first time it's wanted (a couple per frame at most), then shared */
+function a3Geo(key2, make) {
+  let g = A3.geo.get(key2);
+  if (g !== void 0) return g;
+  if (A3.budget <= 0) return null;
+  A3.budget--;
+  try {
+    g = make();
+  } catch (e) {
+    console.warn("[overpass] 3D animal", key2, e);
+    g = null;
+  }
+  A3.geo.set(key2, g || false);
+  return g;
+}
+var A3_DEER = [];
+function a3Want(o) {
+  /* o: { kind, id, pose, k (0..1 through a stride), m } -> [geometry, material] */
+  const plain = A3.plain || (A3.plain = new THREE76.MeshLambertMaterial({ vertexColors: true })), step2 = (n) => Math.floor((o.k % 1 + 1) % 1 * n) % n;
+  let key2, make, mt = plain;
+  if (o.kind === "deer") {
+    const S2 = A3_DEER[o.id] || (A3_DEER[o.id] = FN_DEER(COATS2[o.id >> 1], !!(o.id & 1))), nm = "deer" + o.id, f = o.pose === "walk" || o.pose === "run" ? step2(12) : 0;
+    key2 = nm + o.pose + f, make = () => a3Beast(S2, nm, o.pose, f / 12, !!(o.id & 1)), mt = null;
+    if (A3.geo.get(key2) || A3.budget > 0) mt = a3Skin(S2, nm);
+  } else if (o.kind === "zoo") {
+    const f = o.pose === "walk" ? step2(12) : 0;
+    key2 = o.id + o.pose + f;
+    if (BEASTS[o.id]) {
+      make = () => a3Beast(BEASTS[o.id], o.id, o.pose, f / 12), mt = null;
+      if (A3.geo.get(key2) || A3.budget > 0) mt = a3Skin(BEASTS[o.id], o.id);
+    } else make = () => a3Odd(o.id, o.pose, f / 12, o.m);
+  } else if (o.kind === "sq") {
+    const f = o.pose === "sit" ? 0 : step2(8);
+    key2 = "sq" + o.id + o.pose + f, make = () => a3Squirrel(o.id, o.pose, f / 8);
+  } else if (o.kind === "bird") {
+    const f = o.pose === "glide" ? -1 : step2(12);
+    key2 = "bird" + o.id + f, make = () => a3Bird(o.id, f < 0 ? -1 : f / 12);
+  } else {
+    key2 = "sea" + o.id + o.pose, make = () => a3Fish(o.img, o.pose, o.n);
+    mt = A3.mat.get("sea" + o.id);
+    if (!mt) {
+      const t2 = new THREE76.CanvasTexture(o.img);
+      t2.colorSpace = THREE76.SRGBColorSpace;
+      mt = new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.2, alphaTest: 0.4, side: THREE76.DoubleSide });
+      A3.mat.set("sea" + o.id, mt);
+    }
+  }
+  const g = a3Geo(key2, make);
+  return g && mt ? [g, mt] : g === false ? false : null;
+}
+var a3L = [];
+function a3Step(dt) {
+  const L = a3L, on = mode === "world" && !(foot && foot.room), cx = camera.position, c = vr.presenting ? camera.getWorldPosition(_earP) : cx, R5 = vr.presenting ? 22 : S.quality === "high" ? 32 : 24, max = vr.presenting ? 7 : S.quality === "high" ? 14 : 8;
+  L.length = 0;
+  A3.budget = 2;
+  const add2 = (sp2, x, y, z, far, o) => {
+    const d = Math.hypot(x - c.x, y - c.y, z - c.z) / (o.big || 1);
+    if (d < far + (A3.on.has(sp2) ? 4 : 0) && sp2.material.opacity > 0.98) L.push([d, sp2, x, y, z, o]);
+  };
+  if (on) {
+    if (deer) for (const d of deer.list) {
+      const go = d.state === "run" || d.sp > 3;
+      add2(d.sprite, d.x, d.y, d.z, R5, { kind: "deer", id: d.look, pose: d.dead ? "stand" : go ? "run" : d.sp > 0.2 ? "walk" : d.state === "graze" ? "graze" : "stand", k: d.k || 0, yaw: d.yaw, s: d.s ?? d.sprite.scale.x / 2.61, roll: d.dead ? d.mat.rotation : 0, up: d.dead && d.vy === 0 ? 0.18 : 0 });
+    }
+    for (const v2 of ZOO.live.values()) v2.a.forEach((sp2) => {
+      const u = sp2.userData;
+      if (u.a3) add2(sp2, sp2.position.x, sp2.position.y, sp2.position.z, R5 * 1.15, u.a3);
+    });
+    if (squirrels) for (const s of squirrels.list) add2(s.sprite, s.x, s.y, s.z, R5 * 0.7, { kind: "sq", id: s.coat, pose: s.sp > 0.6 ? "run" : "sit", k: s.k / 4, yaw: s.yaw, s: s.sz, roll: 0 });
+    if (birds) for (const f of birds.flocks) for (const b of f.birds) {
+      const u = b.mat.map.offset.x, fr2 = Math.round((b.flip ? u * 5 - 1 : u * 5));
+      add2(b.sprite, b.x, b.y, b.z, R5 * 0.75, { kind: "bird", id: b.kind, pose: fr2 === 4 ? "glide" : "fly", k: b.k || 0, yaw: f.yaw, s: b.sprite.scale.x, roll: 0 });
+    }
+    if (seaLife) for (const a of seaLife.list) if (!a.standing && a.mat.map.image && a.mat.map.image.getContext) {
+      const u = a.mat.map.offset.x, fr2 = Math.max(0, Math.min(4, Math.round(a.flip ? u * 5 - 1 : u * 5)));
+      add2(a.sprite, a.x, a.y, a.z, R5, { kind: "sea", id: a.kind, img: a.mat.map.image, n: 5, pose: fr2, k: 0, yaw: a.yaw, s: a.len, pitch: -(a.pitch || 0), roll: a.dead ? Math.PI : 0, big: Math.max(1, a.len / 5) });
+    }
+  }
+  L.sort((a, b) => a[0] - b[0]);
+  if (L.length > max) L.length = max;
+  const seen = A3.seen || (A3.seen = /* @__PURE__ */ new Set());
+  seen.clear();
+  for (const [, sp2, x, y, z, o] of L) {
+    const w2 = a3Want(o);
+    let E = A3.on.get(sp2);
+    if (w2 === false || !w2 && !E) continue;
+    if (!E) {
+      const m2 = new THREE76.Mesh(w2[0], w2[1]);
+      m2.castShadow = S.quality === "high" && !vr.presenting && o.kind !== "bird";
+      m2.rotation.order = "YXZ";
+      m2.userData.ani3 = true;
+      scene.add(m2);
+      A3.on.set(sp2, E = { m: m2, yaw: o.yaw });
+    }
+    seen.add(sp2);
+    /* a pose that isn't ready yet: keep the last one up for a moment */
+    if (w2) E.m.geometry = w2[0], E.m.material = w2[1];
+    const da = Math.atan2(Math.sin(o.yaw - E.yaw), Math.cos(o.yaw - E.yaw));
+    E.yaw += da * Math.min(1, dt * 7);
+    E.m.position.set(x, y + (o.up || 0), z);
+    E.m.scale.setScalar(o.s);
+    E.m.rotation.set(o.pitch || 0, E.yaw, o.roll || 0);
+    sp2.material.visible = false;
+  }
+  for (const [sp2, E] of A3.on) if (!seen.has(sp2)) {
+    scene.remove(E.m);
+    sp2.material.visible = true;
+    A3.on.delete(sp2);
   }
 }
 /* ---------- pool in the bars. Eight-ball on a real table: the balls roll, spin, bank and drop by the same physics on every phone.
@@ -126014,7 +127073,7 @@ var phoneApi = {
   roadside: () => callRoadside(),
   songs,
   drink: (name, cost = 50) => {
-    if (wallet() < cost) return `A ${name} costs ${cost} points. You have ${wallet() | 0}.`;
+    if (wallet() < cost) return `A ${name} costs $${cost}. You have $${wallet() | 0}.`;
     pay(cost);
     W2.drunk = Math.min(180, (W2.drunk || 0) + 45);
     Audio2.chime(3);
@@ -126252,7 +127311,7 @@ var phoneApi = {
     } catch {
     }
     W2.score += BONUS;
-    hudMsg(`DAILY BONUS +${BONUS}`, 1600);
+    hudMsg(`DAILY BONUS +$${BONUS}`, 1600);
     try {
       Audio2.chime(6);
     } catch {
@@ -128752,7 +129811,7 @@ function hboxGetGame(it) {
   const G4 = HBOX_GAMES.find((q) => q.id === it.game);
   if (!G4) return "That game isn't out yet";
   if (hbox.games.includes(G4.id)) return `${G4.name} is already in your Hbox library`;
-  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
   pay(it.price);
   hbox.games.push(G4.id);
   saveHbox();
@@ -129509,6 +130568,22 @@ function phoneStep(dt) {
     if (!W2.zooErr) {
       W2.zooErr = 1;
       console.warn("[overpass] zoo animals", e);
+    }
+  }
+  try {
+    a3Step(dt);
+  } catch (e) {
+    if (!W2.a3Err) {
+      W2.a3Err = 1;
+      console.warn("[overpass] 3D animals", e);
+    }
+  }
+  try {
+    nestYard(dt);
+  } catch (e) {
+    if (!W2.nestErr) {
+      W2.nestErr = 1;
+      console.warn("[overpass] factories", e);
     }
   }
   try {
@@ -132339,6 +133414,7 @@ function lmWay(p, from, to) {
 }
 function lmAct(p, a) {
   const say = (t2, ms = 2600) => hudMsg(t2, ms), A2 = Audio2, now = performance.now();
+  if (a.act === "nest" || a.act === "nestsafe") return nestAct(p, a);
   if (a.cd && now < a.cd) return say("⏳ GIVE IT A MINUTE");
   switch (a.act) {
     case "look":
@@ -132551,12 +133627,12 @@ function bookOpen() {
     B2.i = (B2.i + 1) % L.length;
     B2.t = now;
     const a = L[B2.i];
-    hudMsg(`✈️ ${a.code} ${a.name.toUpperCase()} · ${flightPrice(a.km).toLocaleString()} PTS · X AGAIN NOW TO BOOK, WAIT FOR THE NEXT ONE`, 2600);
+    hudMsg(`✈️ ${a.code} ${a.name.toUpperCase()} · $${flightPrice(a.km).toLocaleString()} · X AGAIN NOW TO BOOK, WAIT FOR THE NEXT ONE`, 2600);
     return true;
   }
   airPanelShow(
     "✈️ Book a flight",
-    `From ${(airOf() || {}).name || "here"} · tickets cost a little less than teleporting · you have ${(wallet() | 0).toLocaleString()} pts`,
+    `From ${(airOf() || {}).name || "here"} · tickets cost a little less than teleporting · you have $${(wallet() | 0).toLocaleString()}`,
     L.map((a) => ({ ic: a.km < 1500 ? "🛩️" : a.km < 5e3 ? "✈️" : "🌍", name: `${a.code} · ${a.name}`, desc: `${Math.round(S.units === "kmh" ? a.km : a.km / 1.609).toLocaleString()} ${S.units === "kmh" ? "km" : "mi"} · about ${flightTime(a.km)} s in your seat`, price: flightPrice(a.km), go: () => bookFlight(a) }))
   );
   return true;
@@ -132569,7 +133645,7 @@ function bookFlight(a) {
     return;
   }
   if (wallet() < price) {
-    hudMsg(`A TICKET TO ${a.code} IS ${price.toLocaleString()} PTS · YOU HAVE ${(wallet() | 0).toLocaleString()}`, 2400);
+    hudMsg(`A TICKET TO ${a.code} IS $${price.toLocaleString()} · YOU HAVE $${(wallet() | 0).toLocaleString()}`, 2400);
     return;
   }
   pay(price);
@@ -132607,11 +133683,11 @@ function airShopOpen(S2) {
     B2.i = (B2.i + 1) % menu.length;
     B2.t = now;
     const it = menu[B2.i];
-    hudMsg(`${it.icon} ${it.name.toUpperCase()} · ${it.price} PTS · X AGAIN NOW TO BUY`, 2600);
+    hudMsg(`${it.icon} ${it.name.toUpperCase()} · $${it.price} · X AGAIN NOW TO BUY`, 2600);
     return true;
   }
   const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).bar ? `${(airOf() || {}).name || "The bar"} · 21+` : (airOf() || {}).arcade ? (airOf() || {}).name || "Arcade" : (airOf() || {}).bowl || (airOf() || {}).golf ? (airOf() || {}).name : (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).jewel || (airOf() || {}).bakery || (airOf() || {}).hosp ? (airOf() || {}).name : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
-  airPanelShow(S2.name, `${roomK} · you have ${(wallet() | 0).toLocaleString()} pts${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
+  airPanelShow(S2.name, `${roomK} · you have $${(wallet() | 0).toLocaleString()}${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
   return true;
 }
 var GADGET_KEY = "osm.gadgets.v1";
@@ -132626,7 +133702,7 @@ function airBuy(it) {
   if (!it) return "Sold out";
   if (it.kind === "claw") return "🧸 Walk up to the claw machine and play it yourself";
   if (it.kind === "arcplay") {
-    if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+    if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
     pay(it.price);
     if (it.kind === "arcplay") {
       const G4 = HBOX_GAMES.find((g) => g.id === it.game);
@@ -132647,7 +133723,7 @@ function airBuy(it) {
   if (it.kind === "hbox") {
     if (hbox.own) return "You already have an Hbox under your TV";
     if (food.pocket.includes("hbox") || bungleOrders.some((o) => o.ids.includes("hbox"))) return "You've already got one on the way home";
-    if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+    if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
     pay(it.price);
     food.pocket.push("hbox");
     savePocket();
@@ -132657,7 +133733,7 @@ function airBuy(it) {
     }
     return "🎮 Hbox Series Z · boxed up in your bag · carry it into your house and it sets itself up under the TV";
   }
-  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
   if (it.dispo) {
     const E = it.dispo;
     if (E.bags) {
@@ -132795,7 +133871,7 @@ function airPanic(t2) {
 function airLife(dt) {
   const here = foot || player;
   for (const p of world.pois) {
-    if (p.kind !== "airport" && p.kind !== "mall" || !p.airport) continue;
+    if (p.kind !== "airport" && p.kind !== "mall" || !p.airport || p.nest) continue;
     const A = p.airport, inside = airOf() === p;
     if (!inside) {
       if (A.life) {
@@ -136227,7 +137303,7 @@ function thruSpot() {
 }
 function thruBuy(it, p) {
   if (!it) return "Not on the menu";
-  if (wallet() < it.price) return `Not enough points (${it.price} needed)`;
+  if (wallet() < it.price) return `Not enough cash ($${it.price} needed)`;
   pay(it.price);
   food.bag.push(it.id);
   try {
@@ -136253,7 +137329,7 @@ function thruOpen() {
     hudMsg("GRAB YOUR PHONE · PICK FROM THE MENU", 1600);
     return true;
   }
-  airPanelShow(`${thruName(p)} drive-thru`, `What can I get you? · you have ${(wallet() | 0).toLocaleString()} pts`, thruMenu(p).map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => thruBuy(it, p) })));
+  airPanelShow(`${thruName(p)} drive-thru`, `What can I get you? · you have $${(wallet() | 0).toLocaleString()}`, thruMenu(p).map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => thruBuy(it, p) })));
   return true;
 }
 function carEat() {
