@@ -29705,7 +29705,7 @@ function mallEntrance(name, id) {
     signW = 8.6;
   }
   const g = build(A);
-  g.add(sign(textSign("mall:" + nm + ":" + P.sign, nm, "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
+  g.add(sign(textSign("mall:" + nm + ":" + P.sign, nm, mallKnown(name) && mallKnown(name)[2] ? "SHOPS · FOOD COURT · CINEMA" : "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
   return g;
 }
 /* ---------- GoodBuy (a Best Buy parody): a human-sized glass door in a blue facade with the yellow price-tag logo; inside, a big
@@ -31916,7 +31916,7 @@ function gamazonInterior() {
   g.add(sign(gamazonSign(), 5.2, 1.3, 0, 3.4, -D + 0.15));
   return { group: g, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, checkin: [], gate: null, doorIn: [0, -1.2] } };
 }
-var MALL = { W: 32, U: 10, depth: 9, FC: 16 };
+var MALL = { UP: 8.5, HX: 2.6, W: 32, U: 10, depth: 9, FC: 16 };
 var MALL_COL = [["#7a1f3d", "#ffffff", "#f2c14e"], ["#1f4f7a", "#ffffff", "#9fd3ff"], ["#2b2d31", "#f2c14e", "#f2c14e"], ["#0a6b4a", "#ffffff", "#c8f2dc"], ["#5a2d82", "#ffffff", "#e6c8ff"], ["#c8261d", "#ffffff", "#ffd23f"], ["#e8e4da", "#1d2029", "#c9a24a"], ["#ff6a3d", "#ffffff", "#2b2d31"]];
 /* the game's own shops, for the units nobody has mapped: [name, menu, background, lettering, accent] */
 var MALL_BRANDS = [["SUNDOLLAR", "sundollar", "#7a3b12", "#ffffff", "#ffc53a"], ["GOODBUY MOBILE", "gbphones", "#0a3d9c", "#ffffff", "#ffe000"], ["GAMAZON", "gzgames", "#26262c", "#ffffff", "#e11d2e"], ["BOUGIE", "mclothes", "#1a1a1c", "#e8d6a8", "#c9a24a"], ["SLICE STREET PIZZA", "mpizza", "#0e7c47", "#ffffff", "#d62828"], ["BLICK'S SHOOTING GOODS", "mblicks", "#0f3b2c", "#ffffff", "#ff7a1a"], ["KC LENNY'S", "mclothes", "#b3121f", "#ffffff", "#ffffff"], ["SUBCLOSE", "msub", "#0a7d2c", "#ffc20e", "#ffc20e"], ["STORE 32 EXPRESS", "ms32", "#14305f", "#ffffff", "#ff8a1f"], ["LFC", "mlfc", "#c8102e", "#ffffff", "#ffffff"], ["GOODBUY AUDIO", "gbaudio", "#0a3d9c", "#ffffff", "#ffe000"], ["BABKA", "mbabka", "#6b3a1f", "#f3e6cf", "#e8b04a"], ["BURGER QUEEN", "mbq", "#1f5fa8", "#ffffff", "#f7a400"], ["25/8", "m258", "#f26b1d", "#ffffff", "#00866b"], ["GAMAZON PRE-OWNED", "gzused", "#26262c", "#ffffff", "#e11d2e"], ["THE ARCADE", "arcplay", "#1a0f2e", "#5ee0ff", "#ff3bd4"], ["BIGLE", "ms32", "#4b2a7a", "#ffffff", "#ff8a1f"], ["SOMDIS", "ms32", "#0c5a6a", "#ffffff", "#c9e03a"], ["WICDONALD'S", "wicx", "#c8261d", "#ffffff", "#ffc72c"], ["MALL MART MINI", "mgeneral", "#0071ce", "#ffffff", "#ffc220"]];
@@ -31964,16 +31964,19 @@ function mallCasino(A, L2, wall, zc, x0) {
 /* what the game needs to know about a mall-style interior, in the space its poi uses (2 m back from the door) */
 function mallAirport(I, y) {
   const L = I.L, sh = (q) => [q[0], q[1] - 2];
-  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk), ...S2.play ? { play: S2.play.map((q) => [q[0], q[1] - 2, q[2], q[3]]) } : {} })), y, ...L.pool ? { pool: sh(L.pool) } : {}, ...L.dart ? { dart: sh(L.dart) } : {}, ...L.cake ? { cake: L.cake.map(sh), show: sh(L.show) } : {}, ...L.bowl ? { bowl: { x: L.bowl.x, z: L.bowl.z - 2 } } : {}, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o })) } : {} };
+  return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk), ...S2.play ? { play: S2.play.map((q) => [q[0], q[1] - 2, q[2], q[3]]) } : {} })), y, ...L.pool ? { pool: sh(L.pool) } : {}, ...L.dart ? { dart: sh(L.dart) } : {}, ...L.cake ? { cake: L.cake.map(sh), show: sh(L.show) } : {}, ...L.bowl ? { bowl: { x: L.bowl.x, z: L.bowl.z - 2 } } : {}, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o, ...q.hall ? { hall: true } : {} })) } : {}, ...L.hall ? { hall: { z0: L.hall.z0 - 2, z1: L.hall.z1 - 2, scr: { ...L.hall.scr, z: L.hall.scr.z - 2 } } } : {} };
 }
 function mallBox(L) {
   const b = L.box || { x0: -L.W / 2, x1: L.W / 2, z0: -L.D, z1: 0 };
   return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 - 2, w: b.x1 - b.x0, d: b.z1 - b.z0 };
 }
+/* big malls the map doesn't say enough about: how many floors they really have, and whether there are films upstairs */
+var MALL_KNOWN = [[/mall of america/i, 4, 1], [/king of prussia/i, 2, 1], [/crossgates/i, 2, 1], [/destiny usa|carousel center/i, 3, 1], [/walden galleria/i, 2, 1], [/roosevelt field/i, 2, 1], [/palisades center/i, 4, 1], [/champlain cent/i, 1, 1], [/university mall.*|umall/i, 1, 0], [/natick mall/i, 2, 0], [/burlington mall/i, 2, 0], [/south shore plaza/i, 2, 0], [/providence place/i, 4, 1], [/copley place/i, 2, 0], [/the galleria$|houston galleria/i, 3, 0], [/water tower place/i, 6, 0], [/woodfield/i, 2, 0], [/ala moana/i, 4, 0], [/aventura mall/i, 3, 1], [/dolphin mall/i, 1, 1], [/sawgrass mills/i, 1, 1], [/twelve oaks/i, 2, 0], [/somerset collection/i, 3, 0], [/great lakes crossing/i, 1, 1], [/fairlane/i, 3, 1], [/briarwood/i, 1, 1], [/lakeside mall/i, 2, 0], [/oakland mall/i, 2, 0], [/american dream/i, 3, 1], [/westfield (garden state|valley fair|century city|topanga)/i, 2, 1], [/garden state plaza/i, 2, 1], [/galleria at tyler|glendale galleria/i, 2, 0], [/del amo/i, 2, 1], [/eaton cent/i, 4, 1], [/west edmonton/i, 2, 1], [/yorkdale/i, 2, 1], [/galeria krakowska/i, 3, 0], [/bonarka/i, 2, 1], [/galeria kazimierz/i, 2, 1], [/z[łl]ote tarasy/i, 4, 1], [/arkadia|westfield arkadia/i, 3, 1], [/galeria mokot[oó]w|westfield mokot[oó]w/i, 3, 1], [/manufaktura/i, 2, 1], [/silesia city/i, 2, 1], [/stary browar/i, 3, 1], [/galeria ba[łl]tycka/i, 3, 0], [/forum gda[nń]sk/i, 3, 1], [/wroclavia/i, 3, 1], [/pasa[zż] grunwaldzki/i, 3, 1], [/posnania/i, 2, 1], [/blue city/i, 5, 1], [/galeria katowicka/i, 3, 1], [/westfield london|westfield stratford/i, 3, 1], [/trafford centre/i, 2, 1], [/bluewater/i, 2, 1]];
+var mallKnown = (n) => MALL_KNOWN.find((q) => q[0].test(String(n || "")));
 /* ---- malls laid out from the map: every mapped shop in its real order along the building, on its real side and floor, big shops
    with big fronts, the real food counters. plan = { real, f: [{ t: floor name, l: [[name, menu, width, fittings]], r: [...], c: [[name, menu]] | null }] } ---- */
-function mallPlan(name, area, stores = [], door = null) {
-  const base = Math.max(8, Math.min(16, Math.round((area || 12e3) / 1500))), PER = 34, S2 = stores.map((s) => ({ ...s, x: s.x ?? 0, z: s.z ?? 0 }));
+function mallPlan(name, area, stores = [], door = null, lvls = 0) {
+  const base = Math.max(8, Math.min(16, Math.round((area || 12e3) / 1500))), PER = 56, KN = mallKnown(name), S2 = stores.map((s) => ({ ...s, x: s.x ?? 0, z: s.z ?? 0 }));
   /* the way the mall runs, starting from the end nearest the doors */
   let ax = 0, az = 1;
   if (S2.length > 2) {
@@ -32000,6 +32003,19 @@ function mallPlan(name, area, stores = [], door = null) {
     s.s = s.z * ax - s.x * az;
   }
   S2.sort((a, b) => a.t - b.t || (a.name < b.name ? -1 : 1));
+  /* a mall we know has floors, or whose building does, or with far more shops than its ground could hold, when nobody's written down
+     which shop is on which: they're shared out evenly */
+  {
+    const seen = new Set(S2.filter((s) => s.lv != null).map((s) => s.lv)).size, want = Math.min(5, Math.max(KN ? KN[1] : 0, lvls || 0, S2.length > 40 && area && area / S2.length < 170 ? 2 : 0));
+    if (want > 1 && seen < 2) {
+      S2.forEach((s, i) => s.lv = s.ff ? want - 1 : Math.floor(i / 2) % want);
+      if (S2.length < want * 4) for (let l = 0; l < want; l++) if (!S2.some((s) => s.lv === l)) S2.push({ name: MALL_BRANDS[(l * 7 + 3) % MALL_BRANDS.length][0], cat: MALL_BRANDS[(l * 7 + 3) % MALL_BRANDS.length][1], kind: "gen", lv: l, t: 0, s: 0, x: 0, z: 0, own: 1 });
+    }
+    if (KN && KN[2] && !S2.some((s) => s.kind === "cinema")) {
+      const top = Math.max(0, ...S2.map((s) => s.lv ?? 0));
+      S2.push({ name: "LEGAL CINEMAS", cat: "mcinema", kind: "cinema", big: true, lv: top, t: 1e6, s: 1, x: 0, z: 0, own: 1 });
+    }
+  }
   const lv = [...new Set(S2.filter((s) => s.lv != null).map((s) => s.lv))].sort((a, b) => a - b), main2 = lv.find((l) => l >= 0) ?? lv[lv.length - 1] ?? 0;
   const label = (l) => l === 0 ? "Ground Floor" : l > 0 ? "Level " + l : "Lower Level " + -l;
   let floors = [main2, ...lv.filter((l) => l > main2), ...lv.filter((l) => l < main2).reverse()].map((l) => ({ t: label(l), v: l, s: S2.filter((s) => (s.lv ?? main2) === l) }));
@@ -32020,7 +32036,7 @@ function mallPlan(name, area, stores = [], door = null) {
     const b = pool[q++ % pool.length];
     return [b[0], b[1], w2, /^m?(clothes)$/.test(b[1]) ? "clothes" : /^(gb|gz)/.test(b[1]) ? "tech" : /^(ms32|m258|mbabka)$/.test(b[1]) ? "super" : /^(sundollar|mpizza|msub|mlfc|mbq|wicx)$/.test(b[1]) ? "food" : b[1] === "arcplay" ? "arcade" : "gen"];
   };
-  return { real: S2.length, f: floors.map((F2, fi) => {
+  return { real: S2.filter((s) => !s.own).length, f: floors.map((F2, fi) => {
     const isC = F2 === court, cnt = isC ? F2.s.filter((s) => s.ff).slice(0, 6) : [], units = F2.s.filter((s) => !cnt.includes(s)), U3 = units.length > 18 ? 8 : 10, L = [], R5 = [], len = [0, 0];
     const ss = units.map((s) => s.s).sort((a, b) => a - b), med = ss.length ? ss[ss.length >> 1] : 0;
     for (const s of units) {
@@ -32035,7 +32051,7 @@ function mallPlan(name, area, stores = [], door = null) {
       (k ? R5 : L).push(fill(U3));
       len[k] += U3;
     };
-    if (fi === 0) while (L.length + R5.length < (S2.length > 5 ? Math.min(base, 10) : base)) put();
+    while (L.length + R5.length < (S2.length > 5 ? Math.min(base, fi ? 8 : 10) : base)) put();
     while (Math.abs(len[0] - len[1]) >= U3) put();
     return { t: F2.t, o: F2.o, l: L, r: R5, c: isC ? cnt.length ? cnt.map((s) => [s.name, s.cat]) : [["Wicdonald's Express", "wicx"], ["Sundollar Coffee", "sundollar"], ["Panda Wok", "mfood"]] : null };
   }) };
@@ -32043,7 +32059,7 @@ function mallPlan(name, area, stores = [], door = null) {
 /* a plan that came over the network: only what a plan can hold, nothing too long */
 function mallPlanClean(p) {
   if (!p || !Array.isArray(p.f) || !p.f.length) return null;
-  const s = (v, n) => String(v ?? "").replace(/[<>&"`]/g, "").slice(0, n), U3 = (l) => (Array.isArray(l) ? l : []).slice(0, 30).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14), u[2] === 20 ? 20 : u[2] === 8 ? 8 : 10, s(u[3], 10)]);
+  const s = (v, n) => String(v ?? "").replace(/[<>&"`]/g, "").slice(0, n), U3 = (l) => (Array.isArray(l) ? l : []).slice(0, 40).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14), u[2] === 20 ? 20 : u[2] === 8 ? 8 : 10, s(u[3], 10)]);
   return { real: Math.max(0, p.real | 0), f: p.f.slice(0, 6).map((F2, i) => ({ t: s(F2 && F2.t, 30), o: F2 && Number.isFinite(F2.o) ? F2.o | 0 : i, l: U3(F2 && F2.l), r: U3(F2 && F2.r), c: F2 && Array.isArray(F2.c) ? F2.c.slice(0, 6).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14)]) : null })) };
 }
 /* what's in a shop. P(kind, depth, height, width, u, y, v, colour): u = metres in from the front, v = along the front */
@@ -32303,24 +32319,107 @@ function mallBoard(name, plan, at) {
   t2.anisotropy = 4;
   return t2;
 }
+/* a floor or a ceiling with pieces cut out of the middle: cuts = [from, to] back from the front (both negative) */
+function mallSlab(A, key2, W3, h, D, zs, y, cuts, c, hx = MALL.HX) {
+  if (!cuts.length) return box2(A, key2, W3, h, D, 0, y, zs - D / 2, c);
+  for (const s of [-1, 1]) box2(A, key2, W3 / 2 - hx, h, D, s * (W3 / 2 + hx) / 2, y, zs - D / 2, c);
+  let z = 0;
+  for (const [a, b] of [...cuts, [-D, -D]]) {
+    if (z - a > 0.01) box2(A, key2, hx * 2, h, z - a, 0, y, zs + (z + a) / 2, c);
+    z = b;
+  }
+}
+/* the steps of a pair of escalators: one shape, slid along by the clock and never more than a step out */
+var MALL_STEP = null;
+function mallSteps(g, zf) {
+  if (!MALL_STEP) {
+    const A = Acc(), n = 33;
+    for (let k = 0; k < n; k++) {
+      const z = -k * 14 / n, y = k * MALL.UP / n;
+      box2(A, "solid", 0.98, 0.05, 0.42, 0, y + 0.02, z - 0.2, k % 2 ? "#6b737d" : "#5d656f");
+      box2(A, "solid", 0.98, 0.26, 0.03, 0, y - 0.12, z, "#3d434b");
+      box2(A, "solid", 0.98, 0.012, 0.04, 0, y + 0.05, z - 0.03, "#e8c53a");
+    }
+    MALL_STEP = mergeGeometries3(A.solid, false);
+  }
+  return [1, -1].map((s) => {
+    const m = new THREE5.Mesh(MALL_STEP.clone(), airMats().solid);
+    m.position.set(s * 1.45, 0, zf);
+    m.userData.esc = { s, zf };
+    g.add(m);
+    return m;
+  });
+}
 function mallInterior(name, n, cas = false, plan = null) {
   plan = plan || mallPlan(name, (n | 0) * 1500);
+  if (cas) plan = { ...plan, f: plan.f.map((F2) => ({ ...F2, l: [...F2.l], r: [...F2.r] })) };
   const W3 = MALL.W, CW2 = 14, half = CW2 / 2, FC = MALL.FC, H3 = 8, LK = mallLook(name, "").P, walls2 = [], spots2 = [], shops = [], seats = [], L2 = {}, secs = [], secG = [], root = new THREE5.Group(), wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
   const floorC = ["#e9e5dc", "#dfe3e6", "#ece4d6", "#e4e0ea"][mallHash(name) % 4], band = ["#c9a24a", "#8fa3b3", "#b5744a", "#8a7fb0"][mallHash(name) % 4];
   let zs = 0, CS2 = null, zcas = 0, nUnit = 0;
+  const many = plan.f.length > 1, pad0 = many ? 25 : 4, sum = (l) => l.reduce((a, u) => a + u[2], 0);
+  if (cas) {
+    while (sum(plan.f[0].r) > sum(plan.f[0].l)) plan.f[0].l.push([...mallPlan(name + "x", 12e3).f[0].l[plan.f[0].l.length % 4]]);
+  }
+  /* how long each floor's corridor is, and where it's cut away so you can lean on the rail and look down */
+  const LN = plan.f.map((F2, i) => pad0 + Math.max(sum(F2.l), sum(F2.r) + (cas && i === 0 ? 10 : 0), 8) + 4), CUT = plan.f.map((F2, i) => {
+    const b = plan.f.findIndex((q) => q.o === F2.o - 1);
+    if (b < 0) return [];
+    const L = Math.min(LN[i], LN[b]), out = [[-15.2, -21.4]];
+    for (let z = -28; z - 13 > -(L - 6); z -= 18) out.push([z, z - 13]);
+    return out;
+  });
   plan.f.forEach((F2, fi) => {
-    const above = plan.f.find((q) => q.o === F2.o + 1), below = plan.f.find((q) => q.o === F2.o - 1), A = Acc(), signs = [], right = F2.r.map((u) => u), left = F2.l.map((u) => u), many = plan.f.length > 1, sum = (l) => l.reduce((a, u) => a + u[2], 0), pad0 = many ? 16 : 4;
+    const above = plan.f.find((q) => q.o === F2.o + 1), below = plan.f.find((q) => q.o === F2.o - 1), A = Acc(), signs = [], right = F2.r.map((u) => u), left = F2.l.map((u) => u), cut2 = CUT[fi], over = above ? CUT[plan.f.indexOf(above)] : [], fits = [], inCut = (z, L, p = 0) => L.some(([a, b]) => z <= zs + a + p && z >= zs + b - p), fitAt = (z) => {
+      /* what's inside the shops is kept in lumps forty metres long: only the ones near you are drawn */
+      const k = Math.floor((zs - z) / 40);
+      return (fits[k] = fits[k] || { A: Acc(), z: zs - k * 40 - 20 }).A;
+    };
     if (cas && fi === 0) {
-      while (sum(right) > sum(left)) left.push([...mallPlan(name + "x", 12e3).f[0].l[left.length % 4]]);
       right.push(["", "casino", 10, ""]);
     }
-    const Lc = pad0 + Math.max(sum(left), sum(right), 8) + 4, D = Lc + (F2.c ? FC : 0), zm = zs - D / 2, z1 = zs - D, rnd = mulberry32(mallHash(name + fi));
-    box2(A, "solid", W3, 0.2, D, 0, -0.1, zm, floorC);
-    for (let z = zs - 3; z > zs - Lc; z -= 4) box2(A, "solid", CW2 - 1, 0.01, 0.1, 0, 5e-3, z, "#d2ccc0");
-    box2(A, "solid", 3, 0.012, Lc - 4, 0, 7e-3, zs - Lc / 2, band);
-    box2(A, "glow", W3, 0.3, D, 0, H3 + 0.15, zm, "#d9dee3");
-    box2(A, "glow", CW2 - 3, 0.06, Lc - 4, 0, H3 - 0.02, zs - Lc / 2, "#f6f9ff");
-    for (let z = zs - 6; z > zs - Lc + 2; z -= 8) box2(A, "solid", CW2 - 2.6, 0.12, 0.3, 0, H3 - 0.1, z, LK.col);
+    const Lc = LN[fi], D = Lc + (F2.c ? FC : 0), zm = zs - D / 2, z1 = zs - D, rnd = mulberry32(mallHash(name + fi));
+    mallSlab(A, "solid", W3, 0.2, D, zs, -0.1, cut2, floorC);
+    for (let z = zs - 3; z > zs - Lc; z -= 4) if (inCut(z, cut2, 0.2)) for (const s of [-1, 1]) box2(A, "solid", CW2 / 2 - MALL.HX - 0.5, 0.01, 0.1, s * (CW2 / 2 + MALL.HX - 0.5) / 2, 5e-3, z, "#d2ccc0");
+    else box2(A, "solid", CW2 - 1, 0.01, 0.1, 0, 5e-3, z, "#d2ccc0");
+    if (fi === 0 && !cut2.length) box2(A, "solid", 3, 0.012, Lc - 4, 0, 7e-3, zs - Lc / 2, band);
+    else for (const s of [-1, 1]) box2(A, "solid", 0.5, 0.012, Lc - 4, s * 6.2, 7e-3, zs - Lc / 2, band);
+    if (above) {
+      /* the floor above starts here: a white ceiling with the same openings, strip lights down both sides */
+      mallSlab(A, "glow", W3, 0.3, D, zs, H3 + 0.15, over, "#d9dee3");
+      for (const s of [-1, 1]) box2(A, "glow", 1.1, 0.06, Lc - 4, s * 4.9, H3 - 0.02, zs - Lc / 2, "#f6f9ff");
+      for (let z = zs - 6; z > zs - Lc + 2; z -= 8) if (inCut(z, over, 0.4)) for (const s of [-1, 1]) box2(A, "solid", CW2 / 2 - 1.3 - MALL.HX, 0.12, 0.3, s * (CW2 / 2 - 1.3 + MALL.HX) / 2, H3 - 0.1, z, LK.col);
+      else box2(A, "solid", CW2 - 2.6, 0.12, 0.3, 0, H3 - 0.1, z, LK.col);
+    } else {
+      /* the top floor: a long glass roof over the middle, on arched ribs */
+      const g0 = -4, g1 = -(Lc - 3), hw = 3.4, hy = 2.2;
+      mallSlab(A, "glow", W3, 0.3, D, zs, H3 + 0.15, [[g0, g1]], "#d9dee3", hw);
+      for (const s of [-1, 1]) box2(A, "glow", 0.9, 0.06, Lc - 4, s * 5.2, H3 - 0.02, zs - Lc / 2, "#f6f9ff");
+      const arc = (k) => [Math.cos(k * Math.PI / 6) * hw, H3 + Math.sin(k * Math.PI / 6) * hy];
+      for (let k = 0; k < 6; k++) {
+        const [xa, ya] = arc(k), [xb, yb] = arc(k + 1), len = Math.hypot(xb - xa, yb - ya), rz = Math.atan2(yb - ya, xb - xa), q = (g, w2, d, z, c, up2) => put2(A, g, new THREE5.BoxGeometry(len, w2, d), c, (xa + xb) / 2 - Math.sin(rz) * up2, (ya + yb) / 2 + Math.cos(rz) * up2, z, 0, 0, rz);
+        q("glow", 0.04, g0 - g1, zs + (g0 + g1) / 2, ["#b9d8ee", "#c9e2f3", "#dcedf8", "#dcedf8", "#c9e2f3", "#b9d8ee"][k], -0.12);
+        for (let z = g0 - 1; z > g1; z -= 4) q("solid", 0.12, 0.14, zs + z, LK.col, 0);
+      }
+      for (const z of [g0, g1]) box2(A, "solid", hw * 2, hy + 0.2, 0.12, 0, H3 + hy / 2 + 0.1, zs + z, "#ece9e2");
+      for (const s of [-1, 1]) box2(A, "solid", 0.14, 0.3, g0 - g1, s * hw, H3 + 0.02, zs + (g0 + g1) / 2, LK.col);
+    }
+    /* round each opening: a clean white edge with a line of light in it, glass to lean on and a rail along the top */
+    cut2.forEach(([a, b], ci) => {
+      const x = MALL.HX, zc = zs + (a + b) / 2, l = a - b, esc = ci === 0;
+      for (const s of [-1, 1]) {
+        box2(A, "solid", 0.12, 0.62, l, s * (x - 0.02), -0.29, zc, "#f6f4ee");
+        box2(A, "glow", 0.03, 0.05, l - 0.2, s * (x - 0.1), -0.45, zc, "#fff2cf");
+        box2(A, "glass", 0.04, 0.95, l, s * (x + 0.06), 0.52, zc, "#ffffff");
+        box2(A, "solid", 0.09, 0.06, l + 0.18, s * (x + 0.06), 1.05, zc, LK.sign);
+      }
+      for (const [z, open2] of [[a, false], [b, esc]]) {
+        const zz = zs + z, d = z === a ? 0.06 : -0.06;
+        box2(A, "solid", x * 2, 0.62, 0.12, 0, -0.29, zz - d / 3, "#f6f4ee");
+        if (open2) box2(A, "glass", 1.2, 0.95, 0.04, 0, 0.52, zz + d, "#ffffff"), box2(A, "solid", 1.3, 0.06, 0.09, 0, 1.05, zz + d, LK.sign);
+        else box2(A, "glass", x * 2, 0.95, 0.04, 0, 0.52, zz + d, "#ffffff"), box2(A, "solid", x * 2 + 0.2, 0.06, 0.09, 0, 1.05, zz + d, LK.sign);
+      }
+      if (!esc || !above) wall(0, zc, x * 2 + 0.2, l + 0.2);
+    });
     if (fi === 0) {
       box2(A, "solid", (W3 - 6) / 2, H3, 0.4, -(W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
       box2(A, "solid", (W3 - 6) / 2, H3, 0.4, (W3 + 6) / 4, H3 / 2, 0.2, "#ece9e2");
@@ -32348,9 +32447,19 @@ function mallInterior(name, n, cas = false, plan = null) {
         if (a - b < 0.3) return;
         box2(A, "solid", 0.4, H3, a - b, xo + sx * 0.1, H3 / 2, (a + b) / 2, "#ece9e2");
         wall(xo + sx * 0.3, (a + b) / 2, 0.8, a - b);
-        if (a - b > 5) {
-          box2(A, "solid", 0.1, 2.6, 4, xo - sx * 0.14, 2.6, (a + b) / 2, "#2b2d31");
-          box2(A, "glow", 0.06, 2.4, 3.8, xo - sx * 0.2, 2.6, (a + b) / 2, sx > 0 ? LK.acc : "#cfe3f2");
+        const ns = Math.min(4, Math.floor((a - b) / 6));
+        for (let k = 0; k < ns; k++) {
+          /* lit panels, and a raised bed with something green in it between each two */
+          const z = a - (a - b) * (k + 0.5) / ns, c3 = [LK.acc, "#cfe3f2", LK.sign, "#ffd9a0"][(k + (sx > 0 ? 1 : 0)) % 4];
+          box2(A, "solid", 0.1, 3.3, 4, xo - sx * 0.14, 2.75, z, "#2b2d31");
+          box2(A, "glow", 0.06, 3.1, 3.8, xo - sx * 0.2, 2.75, z, c3);
+          for (let q = 0; q < 3; q++) box2(A, "glow", 0.02, 0.35, 2.6 - q * 0.7, xo - sx * 0.25, 3.6 - q * 0.6, z, "#ffffff");
+          if (k) {
+            const zb = z + (a - b) / ns / 2;
+            box2(A, "solid", 0.8, 0.55, 2, xo - sx * 0.5, 0.28, zb, LK.sign);
+            for (let q = 0; q < 4; q++) box2(A, "solid", 0.45, 0.6 + (q & 1) * 0.3, 0.45, xo - sx * 0.5, 0.8, zb - 0.72 + q * 0.48, q & 1 ? "#3f7a3a" : "#5a9a4a");
+            wall(xo - sx * 0.5, zb, 0.8, 2);
+          }
         }
       };
       blank(zs, z);
@@ -32377,14 +32486,14 @@ function mallInterior(name, n, cas = false, plan = null) {
         box2(A, "solid", 0.06, 3.6, w2 - 0.5, xb - sx * 0.05, 1.8, zc, kind === "cinema" || kind === "arcade" ? "#191320" : bg);
         box2(A, "glow", 5, 0.05, 0.3, (xo + xb) / 2, 5.4, zc - w2 / 5, "#ffffff");
         box2(A, "glow", 5, 0.05, 0.3, (xo + xb) / 2, 5.4, zc + w2 / 5, "#ffffff");
-        const P = (k, du, h, dv, u, y, v, c) => box2(A, k, du, h, dv, xo + sx * u, y, zc + v, c), wl = (u, v, du, dv) => wall(xo + sx * u, zc + v, du, dv);
+        const Af = fitAt(zc), P = (k, du, h, dv, u, y, v, c) => box2(Af, k, du, h, dv, xo + sx * u, y, zc + v, c), wl = (u, v, du, dv) => wall(xo + sx * u, zc + v, du, dv);
         /* the till */
         const cx = sx * (W3 / 2 - 2.6), cl = Math.min(3.6, w2 - 4);
-        box2(A, "solid", 1, 1.05, cl, cx, 0.52, zc, bg);
-        box2(A, "solid", 1.1, 0.06, cl + 0.2, cx, 1.08, zc, "#efe9dd");
+        box2(Af, "solid", 1, 1.05, cl, cx, 0.52, zc, bg);
+        box2(Af, "solid", 1.1, 0.06, cl + 0.2, cx, 1.08, zc, "#efe9dd");
         wall(cx, zc, 1, cl);
-        box2(A, "solid", 0.4, 0.3, 0.35, cx, 1.26, zc - 1.1, "#1d2029");
-        box2(A, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, zc - 1.1, "#8fd3ff");
+        box2(Af, "solid", 0.4, 0.3, 0.35, cx, 1.26, zc - 1.1, "#1d2029");
+        box2(Af, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, zc - 1.1, "#8fd3ff");
         mallFit(kind, P, wl, w2, rnd, ac, bg);
         let play;
         if (kind === "super") {
@@ -32393,7 +32502,7 @@ function mallInterior(name, n, cas = false, plan = null) {
           wall(play[0][0], play[0][1], 0.9, 1.25);
           wall(play[1][0], play[1][1], 0.42, 0.42);
         }
-        shops.push({ ...play ? { play } : {}, id: cat2, name: nm, side: sx, z: zc, bg, fg, acc: ac, stand: [sx * (W3 / 2 - 4.2), zc], clerk: [sx * (W3 / 2 - 1.3), zc], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2, unit: i, sec: fi, cloth: cat2 === "mclothes" });
+        shops.push({ ...play ? { play } : {}, id: cat2, name: nm, side: sx, z: zc, bg, fg, acc: ac, stand: [sx * (W3 / 2 - 4.2), zc], clerk: [sx * (W3 / 2 - 1.3), zc], face: sx > 0 ? -Math.PI / 2 : Math.PI / 2, unit: i, sec: fi, cloth: cat2 === "mclothes", ...kind === "cinema" ? { cine: true } : {} });
         spots2.push([sx * (half + 1.4), zc + 1], [sx * (half - 1.5), zc - 1.4]);
         signs.push({ x: xo - sx * 0.22, y: big ? 6.75 : H3 - 1.5, z: zc, ry: sx > 0 ? -Math.PI / 2 : Math.PI / 2, w: big ? 11 : w2 - 1, h: big ? 1.95 : 1.3, bg, fg, ac, txt: nm.toUpperCase() });
       }
@@ -32401,6 +32510,14 @@ function mallInterior(name, n, cas = false, plan = null) {
     });
     /* benches, planters and a kiosk or two down the middle */
     for (let z = zs - pad0 - 6, k = 0; z > zs - Lc + 6; z -= 16, k++) {
+      if (cut2.length && inCut(z, cut2, 2)) {
+        if (z - 6 > zs - Lc + 3) for (const sx of [-1, 1]) {
+          box2(A, "solid", 0.5, 0.45, 2.2, sx * 3.15, 0.22, z - 2, "#8a6a4a");
+          wall(sx * 3.15, z - 2, 0.5, 2.2);
+          for (const q of [-0.65, 0.05, 0.7]) seats.push([sx * 3.2, z - 2 + q, sx * Math.PI / 2, 0.45, sx * 4.1, z - 2 + q, "chair"]);
+        }
+        continue;
+      }
       box2(A, "solid", 2.6, 1.1, 2.6, 0, 0.55, z, LK.sign);
       box2(A, "solid", 2.8, 0.06, 2.8, 0, 1.12, z, "#efe9dd");
       if (k % 2) {
@@ -32456,29 +32573,50 @@ function mallInterior(name, n, cas = false, plan = null) {
       }
     }
     if (many) {
-      /* the escalators: up on the right, down on the left, with moving-stair stripes */
-      const zf = zs - 7, zb = zs - 14.5;
-      for (const [sx, on] of [[1, !!above], [-1, !!below]]) {
-        for (let k = 0; k < 15; k++) box2(A, "solid", 1.1, 0.1 + k * 0.4, 0.5, sx * 0.85, (0.1 + k * 0.4) / 2, zf - k * 0.5, k % 2 ? "#4a5058" : "#6a727c");
-        for (const s of [-1, 1]) {
-          const g2 = new THREE5.BoxGeometry(0.08, 0.95, 9.4);
-          g2.rotateX(Math.atan2(5.6, 7.5));
-          put2(A, "glass", g2, "#ffffff", sx * 0.85 + s * 0.6, 3.3, (zf + zb) / 2, 0, 0, 0);
-          const g3 = new THREE5.BoxGeometry(0.12, 0.08, 9.5);
-          g3.rotateX(Math.atan2(5.6, 7.5));
-          put2(A, "solid", g3, "#16181c", sx * 0.85 + s * 0.6, 3.85, (zf + zb) / 2, 0, 0, 0);
+      /* the escalators up to the next floor: up on the right, down on the left. The moving steps are a piece of their own */
+      if (above) {
+        const zf = zs - 7, run = 14, rise = MALL.UP, ang = Math.atan2(rise, run), sl = Math.hypot(rise, run), zm2 = zf - run / 2, tilt = (k, w2, h, l, x, dy, c) => put2(A, k, new THREE5.BoxGeometry(w2, h, l), c, x, rise / 2 + dy, zm2, ang, 0, 0);
+        for (const sx of [1, -1]) {
+          const x = sx * 1.45;
+          tilt("solid", 1.7, 0.5, sl, x, -0.62, "#d9dee4");
+          tilt("solid", 1.02, 0.06, sl, x, -0.3, "#23262b");
+          tilt("glow", 1.4, 0.03, sl - 3, x, -0.89, "#fff2cf");
+          for (const s of [-1, 1]) {
+            tilt("solid", 0.2, 0.22, sl, x + s * 0.62, -0.16, "#b9c0c9");
+            tilt("glass", 0.03, 0.78, sl + 0.3, x + s * 0.62, 0.36, "#ffffff");
+            tilt("solid", 0.1, 0.08, sl + 0.4, x + s * 0.62, 0.79, "#16181c");
+            for (const [z, y] of [[zf + 0.55, 0], [zf - run - 0.55, rise]]) {
+              box2(A, "solid", 0.1, 0.08, 1.3, x + s * 0.62, y + 0.96, z, "#16181c");
+              box2(A, "glass", 0.03, 0.8, 1.2, x + s * 0.62, y + 0.52, z, "#ffffff");
+              box2(A, "solid", 0.2, 0.14, 1.2, x + s * 0.62, y + 0.06, z, "#b9c0c9");
+              put2(A, "solid", new THREE5.CylinderGeometry(0.4, 0.4, 0.09, 10, 1, false, 0, Math.PI), "#2a2e35", x + s * 0.62, y + 0.6, z + (y ? -0.6 : 0.6), 0, y ? Math.PI : 0, Math.PI / 2);
+            }
+          }
+          for (const [z, y] of [[zf + 0.5, 0], [zf - run - 0.5, rise]]) {
+            box2(A, "solid", 1.04, 0.03, 1.3, x, y + 0.012, z, "#9aa3ad");
+            box2(A, "glow", 1, 0.012, 0.12, x, y + 0.03, z + (y ? -0.62 : 0.62), sx > 0 === !y ? "#3ddc84" : "#ff5a4a");
+          }
         }
-        box2(A, "glow", 1, 0.02, 0.5, sx * 0.85, 0.02, zf + 0.55, on ? "#3ddc84" : "#ff5a4a");
+        /* pillars holding it up half way, and what's under it: a planted bed */
+        box2(A, "solid", 4.6, 0.5, 4.4, 0, 0.25, zf - 9.6, LK.sign);
+        for (let k = 0; k < 7; k++) box2(A, "solid", 0.8, 0.5 + k % 3 * 0.25, 0.8, -1.8 + k * 0.6, 0.7, zf - 9 - k % 2, ["#3f7a3a", "#4f8f45", "#2f6a3a"][k % 3]);
+        wall(0, zf - run / 2, 4.8, run - 0.6);
       }
-      wall(0, (zf + zb) / 2 + 0.1, 3.2, 8);
       spots2.push([3.6, zs - 6]);
     }
     /* the floor's name over the way in, and the board with every shop on it */
     box2(A, "solid", 0.14, 2.7, 1.9, -4.6, 1.35, zs - 3.2, "#2b2d31");
     wall(-4.6, zs - 3.2, 0.4, 2);
     spots2.push([3, zs - 3], [-3, zs - 4.6]);
-    const g = build(A);
+    const g = build(A), rest = [];
     if (signs.length) g.add(mallSigns(signs));
+    for (const q of fits) if (q) {
+      const m = build(q.A);
+      m.userData.fz = q.z;
+      g.add(m);
+      rest.push(m);
+    }
+    if (above) rest.push(...mallSteps(g, zs - 7));
     g.add(sign(mallBoard(name, plan, fi), 1.8, 1.8, -4.52, 1.75, zs - 3.2, Math.PI / 2));
     g.add(sign(textSign("mall:dir:" + (name || "") + fi + plan.real, (name || "Shopping Mall").toUpperCase(), (many ? F2.t.toUpperCase() + " · " : "") + (F2.c ? "FOOD COURT AT THE END" : "FOOD COURT: " + (plan.f.find((q) => q.c) || plan.f[0]).t.toUpperCase()), LK.sign, "#ffffff", LK.acc), 8, 1.6, 0, 5.6, zs - 0.05, Math.PI));
     if (many) g.add(sign(textSign("mall:fl:" + (name || "") + fi, F2.t.toUpperCase(), [below ? "▼ " + below.t : "", above ? "▲ " + above.t : ""].filter(Boolean).join("   "), LK.sign, "#ffffff", LK.acc), 4.4, 1, 0, H3 - 0.75, zs - 6.4, 0));
@@ -32505,7 +32643,10 @@ function mallInterior(name, n, cas = false, plan = null) {
         box2(A2, "solid", 0.2, 3.7, 0.3, W3 / 2 + 0.1, 1.85, zcas + s * 3, gold);
       }
       box2(A2, "solid", 0.2, 0.25, 6.3, W3 / 2 + 0.1, 3.7, zcas, gold);
-      g.add(...build(A2).children.slice());
+      const cg = new THREE5.Group(), add0 = g.add.bind(g);
+      cg.add(...build(A2).children.slice());
+      add0(cg);
+      rest.push(cg);
       g.add(sign(textSign("mall:casino", "EMERALD HEIGHTS CASINO", "SLOTS · TABLES · RACES · BAR", "#0b3d26", "#f3d37a", "#3fd28a", 768, 160), 8.6, 1.6, half - 0.27, H3 - 0.96, zcas, -Math.PI / 2));
       const [cx2, cz2] = CS2.put(0, CS2.kz + 0.37);
       g.add(sign(textSign("cas:cage", "CASHIER", null, "#14301f", "#f3d37a", "#d6ab45", 512, 80), 3, 0.46, cx2, 2.9, cz2, -Math.PI / 2));
@@ -32515,11 +32656,38 @@ function mallInterior(name, n, cas = false, plan = null) {
     }
     root.add(g);
     g.visible = fi === 0;
+    g.userData.rest = rest;
+    /* people seen from another floor, walking about in the distance: nobody you could meet, so they're only cut-outs */
+    g.userData.folk = () => {
+      if (g.userData.crew !== void 0 || !many) return g.userData.crew;
+      g.userData.crew = null;
+      try {
+        const r = mulberry32(mallHash(name + "folk" + fi)), Q3 = [];
+        for (let k = 0; k < Math.min(22, 8 + Lc / 9); k++) Q3.push({ x: (r() < 0.5 ? -1 : 1) * (3.6 + r() * 2.8), y: 0, z: zs - 4 - r() * (Lc - 8), seated: false });
+        const [m] = crewMesh(Q3);
+        g.add(m);
+        g.userData.crew = m;
+      } catch {
+      }
+      return g.userData.crew;
+    };
     secG.push(g);
     secs.push({ z0: zs, z1, esc: zs - 5.4, t: F2.t, o: F2.o });
     zs = z1 - 6;
     if (cas && fi === 0) zs = Math.min(zs, zcas - MALL_CAS.W / 2 - 3);
   });
+  if (plan.f.some((F2) => [...F2.l, ...F2.r].some((u) => u[3] === "cinema"))) {
+    /* through the cinema's doors: Screen 1 */
+    const A = Acc(), CH = cineHall(A, wall, seats, zs - 1, 9.5), g = build(A);
+    g.add(...CH.signs);
+    g.visible = false;
+    g.userData.rest = [];
+    root.add(g);
+    secG.push(g);
+    secs.push({ z0: zs, z1: CH.z1, esc: zs - 2.2, t: "Screen 1", o: 99, hall: true });
+    spots2.push([0, zs - 2.5], [3, zs - 2.6]);
+    L2.hall = CH.hall;
+  }
   const zEnd = secs[secs.length - 1].z1;
   if (cas) {
     const x = W3 / 2 + 0.2, a = zcas + 3, b = zcas - 3, z0 = Math.min(zEnd, zcas - MALL_CAS.W / 2), zt = Math.max(0, zcas + MALL_CAS.W / 2);
@@ -32529,6 +32697,338 @@ function mallInterior(name, n, cas = false, plan = null) {
     L2.box = { x0: -W3 / 2, x1: W3 / 2 + 0.4 + MALL_CAS.D, z0, z1: zt };
   }
   return { group: root, secG, plan, L: { W: W3, D: -zEnd, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], units: n, secs, ...L2 } };
+}
+/* ---------- what's on: old films anybody may show, played straight from the Internet Archive (archive.org). All of these are out of
+   copyright in the US, or given away by whoever put them there (Plan 9's copy is marked CC0).
+   id = its page on the Archive, m = how long it is in minutes, f = the file, for when the Archive won't say ---------- */
+var CINE_FILMS = [
+  { id: "plan-9-from-outer-space", t: "Plan 9 from Outer Space", y: 1959, m: 79, e: "🛸", c: "#2d6a4f", f: "plan-9-from-outer-space.mp4", s: "Aliens. Zombies. Wobbly gravestones" },
+  { id: "silent-santa-claus", t: "Santa Claus", y: 1925, m: 28, e: "🎅", c: "#a4161a", s: "Filmed in Alaska, with real reindeer", q: 1 },
+  { id: "The_House_On_Haunted_Hill", t: "House on Haunted Hill", y: 1959, m: 75, e: "🏚️", c: "#3c1642", f: "The_House_On_Haunted_Hill.mp4", s: "$10,000 if you last the night" },
+  { id: "TheGeneral1926", t: "The General", y: 1926, m: 79, e: "🚂", c: "#7f5539", f: "The_General_1926_720p.mp4", s: "Buster Keaton wants his train back", q: 1 },
+  { id: "Night.Of.The.Living.Dead_1080p", t: "Night of the Living Dead", y: 1968, m: 96, e: "🧟", c: "#212529", f: "NightOfTheLivingDead_720p.mp4", s: "They're coming to get you" },
+  { id: "silent-the-freshman", t: "The Freshman", y: 1925, m: 76, e: "🏈", c: "#1d4e89", s: "Harold Lloyd tries to be popular", q: 1 },
+  { id: "the-lost-world-1925", t: "The Lost World", y: 1925, m: 100, e: "🦕", c: "#386641", s: "Dinosaurs, a hundred years before yours", q: 1 },
+  { id: "ArcherProductionsInc", t: "Duck and Cover", y: 1951, m: 9, e: "🐢", c: "#bc6c25", f: "DuckandC1951.mp4", s: "A turtle explains the atom bomb" },
+  { id: "metropolis-1927-english-titles", t: "Metropolis", y: 1927, m: 148, e: "🤖", c: "#6c757d", s: "The future, from the past", q: 1 },
+  { id: "silent-his-wooden-wedding", t: "His Wooden Wedding", y: 1925, m: 25, e: "💍", c: "#b5838d", s: "Charley Chase hears a rumour", q: 1 },
+  { id: "thecabinetofdrcaligari", t: "The Cabinet of Dr. Caligari", y: 1920, m: 70, e: "🎩", c: "#432818", s: "Nothing in it is straight, including the plot", q: 1 },
+  { id: "silent-the-iron-mule", t: "The Iron Mule", y: 1925, m: 20, e: "🚃", c: "#606c38", s: "A very small railway", q: 1 },
+  { id: "the.unholy.three.1925", t: "The Unholy Three", y: 1925, m: 86, e: "🦜", c: "#540b0e", s: "Lon Chaney, a parrot and a crime", q: 1 },
+  { id: "silent-the-iron-horse", t: "The Iron Horse", y: 1924, m: 150, e: "🐎", c: "#9c6644", s: "They really built the railway", q: 1 },
+  { id: "silent-isnt-life-terrible", t: "Isn't Life Terrible?", y: 1925, m: 25, e: "🛳️", c: "#0077b6", s: "A holiday goes wrong", q: 1 },
+  { id: "silent-the-monster", t: "The Monster", y: 1925, m: 87, e: "🧪", c: "#344e41", s: "The sanatorium has a new doctor", q: 1 }
+];
+/* one picture with a poster for every film on it */
+var CINE_ATLAS = null;
+function cineAtlas() {
+  if (CINE_ATLAS) return CINE_ATLAS;
+  const c = document.createElement("canvas"), W3 = 256, H3 = 384, n = 4;
+  c.width = W3 * n;
+  c.height = H3 * n;
+  const x = c.getContext("2d");
+  CINE_FILMS.slice(0, 16).forEach((F2, i) => {
+    x.save();
+    x.translate(i % n * W3, Math.floor(i / n) * H3);
+    x.beginPath();
+    x.rect(0, 0, W3, H3);
+    x.clip();
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#0d0d12");
+    g.addColorStop(0.55, F2.c);
+    g.addColorStop(1, "#08080b");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    x.globalAlpha = 0.16;
+    x.fillStyle = "#fff";
+    for (let k = 0; k < 12; k += 2) {
+      x.beginPath();
+      x.moveTo(W3 / 2, 190);
+      x.arc(W3 / 2, 190, 420, k / 12 * 6.283 + i, (k + 1) / 12 * 6.283 + i);
+      x.fill();
+    }
+    x.globalAlpha = 1;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.shadowColor = "#000";
+    x.shadowBlur = 18;
+    x.font = "128px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+    x.fillStyle = "#fff";
+    x.fillText(F2.e, W3 / 2, 168);
+    x.shadowBlur = 6;
+    const L = [""];
+    for (const w2 of F2.t.toUpperCase().split(" ")) (L[L.length - 1] + " " + w2).trim().length > 13 && L[L.length - 1] ? L.push(w2) : L[L.length - 1] = (L[L.length - 1] + " " + w2).trim();
+    const px = Math.min(38, 300 / Math.max(...L.map((s) => s.length)) * 1.35);
+    x.font = "900 " + px + "px Impact,'Arial Narrow',Arial,sans-serif";
+    x.fillStyle = "#ffe8b0";
+    L.forEach((s, k) => x.fillText(s, W3 / 2, 288 + (k - (L.length - 1) / 2) * px * 1.05, W3 - 16));
+    x.shadowBlur = 0;
+    x.font = "600 13px Arial,sans-serif";
+    x.fillStyle = "#e9e9ee";
+    x.fillText(F2.s, W3 / 2, 348, W3 - 16);
+    x.fillText(String(F2.y), W3 / 2, 367);
+    x.strokeStyle = "rgba(255,232,176,.7)";
+    x.lineWidth = 3;
+    x.strokeRect(6, 6, W3 - 12, H3 - 12);
+    x.restore();
+  });
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return CINE_ATLAS = new THREE5.MeshBasicMaterial({ map: t2 });
+}
+/* posters up on walls, all in one go: [which film, x, y, z, turned, width] */
+function cinePosters(L) {
+  const P = [], U3 = [], I3 = [];
+  for (const [i, x, y, z, ry, w2] of L) {
+    const h = w2 * 1.5, c = Math.cos(ry), s = Math.sin(ry), o = P.length / 3, a = i % 4 / 4, b = 1 - Math.floor(i % 16 / 4) / 4;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      P.push(x + u * w2 / 2 * c, y + v * h / 2, z - u * w2 / 2 * s);
+      U3.push(a + (u > 0 ? 0.249 : 1e-3), b - (v > 0 ? 1e-3 : 0.249));
+    }
+    I3.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(P, 3));
+  g.setAttribute("uv", new THREE5.Float32BufferAttribute(U3, 2));
+  g.setIndex(I3);
+  return new THREE5.Mesh(g, cineAtlas());
+}
+/* ---- an auditorium. zb = its back wall, where you come in; the floor steps down a row at a time to a screen at the far end ---- */
+var CINE = { ROWS: 10, P: 1.3, DROP: 0.18, D: 24.5, W: 18, st: /* @__PURE__ */ new Map(), on: null, el: null, f: -1, url: [], big: false, t: 0, ui: null, files: {} };
+function cineHall(A, wall, seats, zb, H3) {
+  const W3 = CINE.W, D = CINE.D, z1 = zb - D, lo = -CINE.DROP * (CINE.ROWS - 1), blk = "#15121a", red = "#5c1420", zr = (r) => zb - 4.2 - r * CINE.P;
+  box2(A, "solid", W3, 0.2, 3.55, 0, -0.1, zb - 1.77, "#3a1019");
+  for (let r = 0; r < CINE.ROWS; r++) {
+    const y = -CINE.DROP * r, z = zr(r);
+    box2(A, "solid", W3, 0.4, CINE.P, 0, y - 0.2, z, r & 1 ? "#2b1218" : "#30141b");
+    /* a line of light on the nose of every step down the aisle */
+    for (const s of [-1, 1]) box2(A, "glow", 0.5, 0.012, 0.03, s * 0.55, y + 8e-3, z - CINE.P / 2 + 0.03, "#ffcf7a");
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 7; k++) {
+        const x = s * (1.38 + k * 0.92);
+        box2(A, "solid", 0.62, 0.14, 0.56, x, y + 0.4, z - 0.02, "#7c1c2b");
+        box2(A, "solid", 0.62, 0.7, 0.14, x, y + 0.82, z + 0.3, "#8a2131");
+        box2(A, "solid", 0.62, 0.36, 0.4, x, y + 0.18, z, "#17141b");
+        box2(A, "solid", 0.1, 0.07, 0.5, x - 0.42, y + 0.66, z + 0.04, "#100e13");
+        seats.push([x, z, Math.PI, 0.47, x, z - 0.72, "chair", y]);
+      }
+      box2(A, "solid", 0.1, 0.07, 0.5, s * (1.38 + 6 * 0.92) + 0.42, y + 0.66, z + 0.04, "#100e13");
+      wall(s * 4.14, z + 0.14, 6.5, 0.4);
+    }
+  }
+  const zf = zr(CINE.ROWS - 1) - CINE.P / 2;
+  box2(A, "solid", W3, 0.4, zf - z1, 0, lo - 0.2, (zf + z1) / 2, "#241016");
+  /* the box itself: dark, soft walls with lamps, and stars in the ceiling */
+  box2(A, "solid", W3, 0.3, D, 0, H3 - 1.2, zb - D / 2, "#0b0a10");
+  for (const s of [-1, 1]) {
+    box2(A, "solid", 0.4, H3 + 1.8, D, s * (W3 / 2 + 0.2), (H3 - 1.8) / 2, zb - D / 2, blk);
+    wall(s * (W3 / 2 + 0.3), zb - D / 2, 0.8, D);
+    for (let k = 0; k < 6; k++) {
+      const z = zb - 2 - k * 3.3, y = Math.max(lo, -0.14 * Math.max(0, z < zb - 4 ? (zb - 4 - z) / CINE.P : 0));
+      box2(A, "solid", 0.14, 3.6, 2.5, s * (W3 / 2 - 0.05), y + 2.7, z, k & 1 ? "#33131c" : "#291018");
+      box2(A, "solid", 0.2, 0.5, 0.3, s * (W3 / 2 - 0.1), y + 2.5, z - 1.65, "#c9a24a");
+      box2(A, "glow", 0.12, 0.2, 0.22, s * (W3 / 2 - 0.16), y + 2.86, z - 1.65, "#ffdf9e");
+      box2(A, "glow", 0.12, 0.12, 0.22, s * (W3 / 2 - 0.16), y + 2.18, z - 1.65, "#ffb65c");
+    }
+  }
+  for (let k = 0; k < 60; k++) {
+    const u = Math.sin(k * 91.7) * 43758.5, v = Math.sin(k * 37.3) * 12543.1;
+    box2(A, "glow", 0.05, 0.02, 0.05, (u - Math.floor(u) - 0.5) * (W3 - 1), H3 - 1.36, zb - 0.6 - (v - Math.floor(v)) * (D - 5), k % 5 ? "#8fa6d8" : "#ffe6b0");
+  }
+  /* back wall, with the projection window glowing over the doors */
+  for (const s of [-1, 1]) box2(A, "solid", W3 / 2 - 1.5, H3, 0.4, s * (W3 / 4 + 0.75), H3 / 2 - 1, zb + 0.2, blk);
+  box2(A, "solid", 3, H3 - 3.6, 0.4, 0, 2.6 + (H3 - 3.6) / 2, zb + 0.2, blk);
+  box2(A, "solid", 1.5, 0.8, 0.1, 0, 4.6, zb - 0.02, "#26222c");
+  box2(A, "glow", 0.9, 0.4, 0.05, 0, 4.6, zb - 0.08, "#dfe9ff");
+  /* the screen on its black wall, a stage lip and curtains tied back */
+  const sc2 = { w: 13.34, h: 7.5, x: 0, y: lo + 0.95 + 3.75, z: z1 + 0.5 };
+  box2(A, "solid", W3, H3 + 1.8, 0.3, 0, (H3 - 1.8) / 2, z1 + 0.15, "#060508");
+  box2(A, "solid", sc2.w + 0.5, sc2.h + 0.5, 0.12, 0, sc2.y, z1 + 0.36, "#0d0c11");
+  box2(A, "solid", W3 - 1, 0.55, 1.5, 0, lo + 0.27, z1 + 1.1, "#1a0c11");
+  box2(A, "glow", W3 - 1.4, 0.04, 0.04, 0, lo + 0.5, z1 + 1.87, "#b3541e");
+  wall(0, z1 + 0.9, W3, 2);
+  for (const s of [-1, 1]) for (let k = 0; k < 7; k++) cylY(A, "solid", 0.17, sc2.h + 1.2, s * (sc2.w / 2 + 0.45 + k * 0.27), sc2.y, z1 + 0.62 + (k & 1) * 0.12, k & 1 ? "#7c1826" : red, 7);
+  for (let k = 0; k < 24; k++) box2(A, "solid", 0.66, 0.9 + (k & 1) * 0.12, 0.14, (k - 11.5) * 0.72, sc2.y + sc2.h / 2 + 0.55, z1 + 0.72, k & 1 ? "#7c1826" : red);
+  return { z1, hall: { z0: zb, z1, scr: sc2 }, signs: [sign(textSign("cine:exit", "EXIT", null, "#0c3b20", "#7dffb0", "#7dffb0", 256, 96), 0.95, 0.36, 0, 3, zb - 0.03, Math.PI)] };
+}
+/* a cinema with its own front door: foyer first, then the big room */
+function cineInterior(name) {
+  const A = Acc(), walls2 = [], spots2 = [], shops = [], seats = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]), W3 = 24, F3 = 13, H3 = 6, cr = "#efe2c8", gold = "#c9a24a", red = "#7a1622";
+  box2(A, "solid", W3, 0.2, F3, 0, -0.1, -F3 / 2, "#5a1220");
+  for (let k = 0; k < 40; k++) box2(A, "solid", 0.5, 4e-3, 0.5, (k % 10 - 4.5) * 2.3 + (Math.floor(k / 10) & 1) * 1.1, 3e-3, -1.8 - Math.floor(k / 10) * 3, "#c9893a", Math.PI / 4);
+  box2(A, "solid", 3, 6e-3, F3, 0, 4e-3, -F3 / 2, "#8f1d2c");
+  box2(A, "glow", W3, 0.3, F3, 0, H3 + 0.15, -F3 / 2, "#f3e6cc");
+  for (const s of [-1, 1]) {
+    box2(A, "solid", 0.4, H3, F3, s * (W3 / 2 + 0.2), H3 / 2, -F3 / 2, cr);
+    box2(A, "solid", 0.1, 1, F3, s * (W3 / 2 - 0.05), 0.5, -F3 / 2, red);
+    box2(A, "solid", 0.14, 0.1, F3, s * (W3 / 2 - 0.07), 1.05, -F3 / 2, gold);
+    box2(A, "solid", (W3 - 4) / 2, H3, 0.4, s * (W3 + 4) / 4, H3 / 2, 0.2, cr);
+    box2(A, "solid", (W3 - 3) / 2, H3, 0.4, s * (W3 + 3) / 4, H3 / 2, -F3 + 0.2, cr);
+    wall(s * (W3 + 3) / 4, -F3 + 0.2, (W3 - 3) / 2, 0.6);
+    cylY(A, "solid", 0.35, H3, s * 4.2, H3 / 2, -F3 + 1.4, gold, 14);
+    wall(s * 4.2, -F3 + 1.4, 0.7, 0.7);
+    for (let k = 0; k < 9; k++) cylY(A, "solid", 0.13, 3.3, s * (1.55 + (k & 3) * 0.12), 1.65, -F3 + 0.5 + (k >> 2) * 0.12, k & 1 ? "#8f1d2c" : red, 6);
+  }
+  box2(A, "solid", 4, H3 - 2.8, 0.4, 0, 2.8 + (H3 - 2.8) / 2, 0.2, cr);
+  box2(A, "glow", 4, 2.8, 0.05, 0, 1.4, 0.02, "#cfe3f2");
+  roomPane2(A, "out", 4, 2.8, 0, 1.4, -0.01, Math.PI, "#ffffff", 0.02, 1.8);
+  box2(A, "solid", 3, H3 - 3.3, 0.4, 0, 3.3 + (H3 - 3.3) / 2, -F3 + 0.2, cr);
+  /* bulbs round the way in to the film */
+  for (let k = 0; k < 22; k++) {
+    const u = k / 21 * 9.4, x = u < 3.2 ? -1.62 : u < 6.2 ? -1.6 + (u - 3.1) * 1.03 : 1.62, y = u < 3.2 ? u + 0.2 : u < 6.2 ? 3.42 : 9.5 - u;
+    box2(A, "glow", 0.11, 0.11, 0.08, x, y, -F3 + 0.44, k & 1 ? "#ffd98a" : "#fff3d0");
+  }
+  /* tickets on the left, popcorn on the right */
+  const desk = (s, w2) => {
+    const x = s * 7.8, z = -F3 + 3.4;
+    box2(A, "solid", w2, 1.05, 0.9, x, 0.52, z, red);
+    box2(A, "solid", w2 + 0.2, 0.07, 1.05, x, 1.08, z, "#efe9dd");
+    for (let k = 0; k < w2 / 0.5; k++) box2(A, "solid", 0.06, 0.85, 0.04, x - w2 / 2 + 0.25 + k * 0.5, 0.5, z + 0.47, gold);
+    wall(x, z, w2, 0.9);
+    box2(A, "solid", w2 - 0.4, 2.6, 0.5, x, 1.3, -F3 + 0.7, "#2b1a14");
+    return [x, z];
+  };
+  const [tx2, tz] = desk(-1, 5), [px, pz] = desk(1, 6.4);
+  for (const s of [-1.2, 1.2]) box2(A, "solid", 0.5, 0.36, 0.08, tx2 + s, 1.36, tz, "#16181c"), box2(A, "glow", 0.44, 0.3, 0.02, tx2 + s, 1.36, tz - 0.05, "#8fd3ff");
+  /* the popcorn machine: red, glass, heaped */
+  box2(A, "solid", 1.2, 0.2, 0.7, px - 1.6, 1.2, pz, "#c8261d");
+  box2(A, "glass", 1.1, 0.95, 0.62, px - 1.6, 1.78, pz, "#ffffff");
+  box2(A, "solid", 1.25, 0.28, 0.75, px - 1.6, 2.38, pz, "#c8261d");
+  for (let k = 0; k < 26; k++) box2(A, "glow", 0.13, 0.11, 0.13, px - 2.05 + (k * 0.37 % 0.9), 1.36 + (k % 4) * 0.07, pz - 0.2 + (k * 0.23 % 0.42), k % 3 ? "#fff0b8" : "#ffe08a", k);
+  for (let k = 0; k < 4; k++) cylY(A, "solid", 0.1, 0.42, px + 0.5 + k * 0.34, 1.32, pz, ["#d2232a", "#2f7bff", "#ffb02e", "#3fae5a"][k], 8);
+  for (let k = 0; k < 14; k++) box2(A, "solid", 0.26, 0.34, 0.2, px - 2.4 + (k % 7) * 0.8, 1.2 + (k > 6 ? 0.7 : 0), -F3 + 1, ["#d2232a", "#f2b830", "#2f7bff", "#8a4bd8"][k % 4]);
+  /* a rope to queue behind, and two sofas by the windows */
+  for (const s of [-1, 1]) {
+    for (const z of [-4.2, -6.4, -8.4]) cylY(A, "solid", 0.05, 0.95, s * 2.2, 0.48, z, gold, 8);
+    box2(A, "solid", 0.05, 0.05, 4.2, s * 2.2, 0.82, -6.3, "#8f1d2c");
+    wall(s * 2.2, -6.3, 0.12, 4.3);
+    const x = s * (W3 / 2 - 0.75), z = -4.6;
+    box2(A, "solid", 0.9, 0.42, 3, x, 0.21, z, "#24454d");
+    box2(A, "solid", 0.25, 0.9, 3, x + s * 0.45, 0.45, z, "#2c545e");
+    wall(x, z, 1, 3);
+    for (const q of [-0.9, 0, 0.9]) seats.push([x, z + q, -s * Math.PI / 2, 0.46, x - s * 0.95, z + q, "sofa"]);
+  }
+  const CH = cineHall(A, wall, seats, -F3 - 0.2, 9.5), g = build(A), PO = [];
+  for (let k = 0; k < 3; k++) PO.push([k, -W3 / 2 + 0.03, 2.75, -2.5 - k * 2.1, Math.PI / 2, 1.5], [k + 3, W3 / 2 - 0.03, 2.75, -6.7 + k * 2.1, -Math.PI / 2, 1.5]);
+  g.add(...CH.signs, cinePosters(PO));
+  g.add(sign(textSign("cine:tix", "TICKETS", "ALL SEATS FREE", "#2b1a14", "#ffd98a", "#c9a24a"), 3.4, 0.85, tx2, 3.3, -F3 + 0.48, 0));
+  g.add(sign(textSign("cine:pop", "POPCORN", "HOT · SALTY · MOSTLY FRESH", "#2b1a14", "#ffd98a", "#c8261d"), 4, 1, px, 3.4, -F3 + 0.48, 0));
+  g.add(sign(textSign("cine:s1", "SCREEN 1", null, "#1a1014", "#ffd98a", "#c9a24a", 512, 96), 2.6, 0.5, 0, 3.85, -F3 + 0.44, 0));
+  shops.push({ id: "mcinema", name: "Popcorn Counter", side: 0, z: pz, bg: "#7a1622", fg: "#ffd98a", acc: "#c9a24a", stand: [px, pz + 1.4], clerk: [px, pz - 0.9], face: 0, food: true });
+  shops.push({ id: "cinetix", name: "Box Office", side: 0, z: tz, bg: "#7a1622", fg: "#ffd98a", acc: "#c9a24a", stand: [tx2, tz + 1.4], clerk: [tx2, tz - 0.9], face: 0 });
+  spots2.push([0, -2.6], [5.2, -5], [-5.2, -5.2], [px + 1.4, pz + 1.7], [tx2 - 1, tz + 1.8], [0, -8.6], [8.6, -3]);
+  return { group: g, L: { W: W3, D: -CH.z1, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], units: 2, hall: CH.hall } };
+}
+/* its front: a big lit canopy, the name up a tall blade, posters either side of the doors */
+function cineEntrance(name) {
+  const A = Acc(), red = "#a3182a", nm = String(name || "Cinema").toUpperCase();
+  box2(A, "solid", 13, 5.4, 0.3, 0, 2.7, 0.15, "#2a1a20");
+  box2(A, "solid", 13.1, 0.5, 0.4, 0, 0.25, 0.18, "#140c10");
+  box2(A, "glow", 4, 2.8, 0.06, 0, 1.4, 0.33, "#2b1d18");
+  roomPane2(A, "mall", 4, 2.8, 0, 1.4, 0.37, 0, "#ffcf7a", 0.02, 2);
+  for (const x of [-2.05, -1, 0, 1, 2.05]) box2(A, "solid", 0.09, 2.85, 0.12, x, 1.42, 0.4, "#c9a24a");
+  box2(A, "solid", 4.2, 0.12, 0.14, 0, 2.86, 0.4, "#c9a24a");
+  /* the canopy: a wedge that sticks out over the pavement, white letters boards on its sides, bulbs underneath */
+  box2(A, "solid", 9.4, 1.5, 2.3, 0, 4.1, 1.45, red);
+  box2(A, "glow", 8.9, 1.05, 0.05, 0, 4.1, 2.62, "#fff6df");
+  for (const s of [-1, 1]) box2(A, "glow", 0.05, 1.05, 1.9, s * 4.72, 4.1, 1.45, "#fff6df");
+  for (let k = 0; k < 24; k++) for (const y of [3.42, 4.8]) box2(A, "glow", 0.12, 0.12, 0.1, -4.55 + k * 0.396, y, 2.63, k & 1 ? "#ffd98a" : "#fff");
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) box2(A, "glow", 0.18, 0.05, 0.18, -4 + i, 3.33, 0.75 + j * 0.65, "#ffe9b8");
+  /* the blade */
+  box2(A, "solid", 0.7, 7.4, 1.5, -5.6, 6.6, 1.05, red);
+  box2(A, "solid", 0.9, 0.5, 1.7, -5.6, 10.5, 1.05, "#c9a24a");
+  for (let k = 0; k < 16; k++) for (const z of [0.38, 1.72]) for (const s of [-1, 1]) box2(A, "glow", 0.06, 0.13, 0.13, -5.6 + s * 0.38, 3.2 + k * 0.45, z, k & 1 ? "#ffd98a" : "#fff");
+  for (const s of [-1, 1]) for (const x of [3.3, 5.1]) box2(A, "solid", 1.4, 2, 0.1, s * x, 1.75, 0.34, "#c9a24a");
+  const g = build(A), h = mallHash(name || ""), F2 = (k) => (h + k * 5) % 16;
+  g.add(cinePosters([[F2(0), -5.1, 1.75, 0.4, 0, 1.25], [F2(1), -3.3, 1.75, 0.4, 0, 1.25], [F2(2), 3.3, 1.75, 0.4, 0, 1.25], [F2(3), 5.1, 1.75, 0.4, 0, 1.25]]));
+  g.add(sign(textSign("cine:n:" + nm, nm, "FREE MOVIES · ALL DAY, ALL NIGHT", "#fff6df", "#1a1014", "#a3182a", 1024, 128), 8.6, 1.02, 0, 4.1, 2.66));
+  for (const s of [-1, 1]) {
+    const m = sign(textSign("cine:blade", "C I N E M A", null, "#a3182a", "#ffe9b8", "#a3182a", 768, 128), 6.4, 1.06, -5.6 + s * 0.36, 6.6, 1.05, s * Math.PI / 2);
+    m.rotation.order = "YXZ";
+    m.rotation.z = Math.PI / 2;
+    g.add(m);
+  }
+  return g;
+}
+/* the names over the door: chains get a slightly different one, everybody else keeps theirs */
+var cineName = (n) => {
+  let s = String(n || "").trim();
+  for (const [a, b] of [[/\bAMC\b/i, "ACM"], [/\bRegal\b/i, "Legal"], [/\bCinemark\b/i, "Cinemarker"], [/\bCineplex\b/i, "Cinecomplex"], [/\bCinema City\b/i, "Cinema Silly"], [/\bMultikino\b/i, "Multipino"], [/\bHelios\b/i, "Hellios"], [/\bMarcus\b/i, "Markus"], [/\bOdeon\b/i, "Ohdeon"], [/\bVue\b/i, "Vüe"], [/\bIMAX\b/i, "iMACS"], [/\bShowcase\b/i, "Showoff"], [/\bAlamo Drafthouse\b/i, "Alamode Drafthouse"], [/\bPath[eé]\b/i, "Pâté"]]) s = s.replace(a, b);
+  return s || "The Picture House";
+};
+/* ---- a drive-in: a screen the size of a house in a field, rows of posts to park by, and a hut that smells of onions ---- */
+function drivePlace(W5, t2, ways) {
+  for (const p of ways.pois || []) {
+    if (p.kind !== "drivein") continue;
+    const [x0, z0] = W5.proj(p.lat, p.lon);
+    if (x0 < t2.i * TILE || x0 >= (t2.i + 1) * TILE || z0 < t2.j * TILE || z0 >= (t2.j + 1) * TILE) continue;
+    if ((W5.drivein || []).some((q) => Math.hypot(q.x - x0, q.z - z0) < 200)) continue;
+    /* which way the field runs: try it all round, and take the way with the least in it */
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * 6.28319, sx = Math.sin(a), cz = Math.cos(a), x = x0 - sx * 38, z = z0 - cz * 38;
+      let s = 0;
+      for (let u = -14; u <= 14; u += 7) {
+        const px = x + cz * u, pz = z - sx * u;
+        if (W5.onRoad(px, pz, 2) || W5.water.inside(px, pz) || W5.collide(px, pz, 2)) s += 9;
+      }
+      for (let d = 12; d < 84; d += 12) for (let u = -24; u <= 24; u += 12) {
+        const px = x + sx * d + cz * u, pz = z + cz * d - sx * u;
+        if (W5.water.inside(px, pz)) s += 3;
+        else if (W5.collide(px, pz, 1)) s += 2;
+      }
+      s += Math.abs(W5.elev.at(x, z) - W5.elev.at(x0, z0)) * 0.5;
+      if (s < bs) bs = s, best = { x, z, yaw: a };
+    }
+    if (!best || bs > 60) continue;
+    const { x, z, yaw } = best, c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], H4 = (a, b) => W5.elev.at(...at(a, b)), y = Math.max(H4(-12, 0), H4(12, 0), H4(0, 0)), G = new BoatGeo(), w2 = 25, h = 11.5, bot = 3.6;
+    const white = "#eceae4", steel = "#7b828b", red = "#b3202c";
+    G.block(bRect(w2 / 2, -0.35, 0), bRect(w2 / 2, -0.35, 0), bot, bot + h, "#23262b", BM.flat, "#23262b", BM.flat);
+    G.face([[-w2 / 2 + 0.3, bot + 0.3, 0.02], [w2 / 2 - 0.3, bot + 0.3, 0.02], [w2 / 2 - 0.3, bot + h - 0.3, 0.02], [-w2 / 2 + 0.3, bot + h - 0.3, 0.02]], [0, 0, 1], white, BM.flat);
+    for (let k = -4; k <= 4; k++) {
+      const q = k * 2.9, g0 = H4(q, -0.5) - y, g1 = H4(q, -6) - y;
+      G.bar([[q, g0 - 0.6, -0.6], [q, bot + h, -0.6]], 0.17, steel, BM.gel, 5);
+      G.bar([[q, g1 - 0.6, -6], [q, bot + h * 0.72, -0.7]], 0.14, steel, BM.gel, 5);
+      if (k < 4) for (const f of [0.2, 0.55, 0.9]) G.bar([[q, bot + h * f, -0.6], [q + 2.9, bot + h * f, -0.6]], 0.08, steel, BM.gel, 4);
+    }
+    for (let k = 0; k < 26; k++) G.lamp(-w2 / 2 + k * w2 / 25, bot + h + 0.25, 0, 0.16, k & 1 ? "#ffd98a" : "#ff8a5a");
+    /* the hut */
+    const hx = -20, hz = 46, hy = Math.max(H4(hx - 3, hz), H4(hx + 3, hz)) - y;
+    G.block(bRect(3.6, hz - 2.4, hz + 2.4).map(([a, b]) => [a + hx, b]), bRect(3.6, hz - 2.4, hz + 2.4).map(([a, b]) => [a + hx, b]), hy - 1.2, hy + 2.9, white, BM.flat);
+    G.block(bRect(4.3, hz - 3, hz + 3).map(([a, b]) => [a + hx, b]), bRect(3.9, hz - 2.7, hz + 2.7).map(([a, b]) => [a + hx, b]), hy + 2.9, hy + 3.25, red);
+    G.face([[hx + 3.62, hy + 1.1, hz - 1.6], [hx + 3.62, hy + 1.1, hz + 1.6], [hx + 3.62, hy + 2.3, hz + 1.6], [hx + 3.62, hy + 2.3, hz - 1.6]], [1, 0, 0], "#ffe7b5", BM.flat);
+    G.glow([[hx + 3.65, hy + 1.1, hz - 1.6], [hx + 3.65, hy + 1.1, hz + 1.6], [hx + 3.65, hy + 2.3, hz + 1.6], [hx + 3.65, hy + 2.3, hz - 1.6]], "#ffd98a");
+    /* a post with a speaker for every other car */
+    for (let r = 0; r < 4; r++) for (let k = -4; k <= 4; k++) {
+      const a = k * 5.6 + (r & 1) * 2.8, b = 26 + r * 12, [px, pz] = at(a, b);
+      if (Math.hypot(a - hx, b - hz) < 8 || W5.onRoad(px, pz, 1) || W5.water.inside(px, pz)) continue;
+      const g0 = W5.elev.at(px, pz) - y;
+      G.bar([[a, g0 - 0.3, b], [a, g0 + 1.15, b]], 0.045, steel, BM.gel, 4);
+      G.box(0.34, 0.24, 0.16, r & 1 ? red : "#e8b030", a, g0 + 1.1, b);
+    }
+    const g = new THREE33.Group(), m = new THREE33.Mesh(G.build(), fuseCarMat()), nt = new THREE33.Mesh(G.night(), boatNightMat());
+    m.castShadow = m.receiveShadow = true;
+    nt.visible = false;
+    g.add(m, nt);
+    const sg = sign(textSign("cine:d:" + p.key, cineName(p.name).toUpperCase(), "DRIVE-IN · TUNE IN FROM YOUR CAR", "#b3202c", "#fff6df", "#ffd98a", 768, 144), 13, 2.44, 0, bot - 1.5, 0.05);
+    g.add(sg);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    W5.group.add(g);
+    t2.meshes.push(g);
+    for (const [a, b, hw, hd, tp] of [[0, -0.4, w2 / 2, 0.5, bot + h], [hx, hz, 3.6, 2.4, 3.2]]) {
+      const poly = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => at(a + u, b + v)), X = poly.map((q) => q[0]), Z = poly.map((q) => q[1]), x02 = Math.min(...X), x1 = Math.max(...X), z02 = Math.min(...Z), z1 = Math.max(...Z);
+      W5.addCell(W5.bldCells, x02, z02, x1, z1, { poly, x0: x02, x1, z0: z02, z1, top: y + tp, tile: t2.key }, t2);
+      try {
+        W5.pruneTreesIn(poly);
+      } catch {
+      }
+    }
+    const fld = [at(-28, 2), at(28, 2), at(28, 72), at(-28, 72)];
+    t2.driveClear = fld;
+    (W5.drivein = W5.drivein || []).push({ key: "drive:" + p.key, x, z, y, yaw, name: cineName(p.name), tile: t2.key, night: nt, hut: at(hx + 5, hz), scr: { x: 0, y: bot + h / 2, z: 0.1, w: w2 - 0.8, h: h - 0.8 }, field: fld });
+  }
 }
 
 /* ---------- the Polish landmarks each get their own rooms, laid out after the real ones: the starry vault and carved altar in
@@ -39888,6 +40388,7 @@ function poiKind(t2) {
   if (!t2.highway && !t2.railway && !/^(hotel|motel)$/.test(t2.tourism || "") && (t2.leisure === "bowling_alley" || (t2.leisure || t2.amenity || t2.building) && /(^|;)\s*(10pin|9pin|5pin|bowling)\s*(;|$)/.test(t2.sport || "") || t2.leisure && /\bbowling\b(?!\s+(green|club))|kr[eę]gielnia/i.test(t2.name || "") && !/lawn|bowls/i.test((t2.name || "") + (t2.sport || "")))) return "bowl";
   if (t2.leisure === "amusement_arcade" || t2.amenity === "arcade" || /dave\s*(&|and)\s*buster|\bround\s*1\b|chuck\s*e\.?\s*cheese/i.test((t2.brand || "") + " " + (t2.name || "")) && !t2.highway && !t2.railway) return "arcade";
   if (/^(bar|pub|biergarten)$/.test(t2.amenity || "") && !t2.highway) return "bar";
+  if (t2.amenity === "cinema" && !t2.highway) return t2.drive_in === "yes" || /drive[\s-]?in/i.test(t2.name || "") || t2.cinema === "drive_in" ? "drivein" : "cinema";
   if (t2.tourism === "zoo") return "zoo";
   if (t2.shop === "video_games" || t2["brand:wikidata"] === "Q202210" || t2.shop && /game\s*stop/i.test((t2.brand || "") + " " + (t2.name || ""))) return "gamazon";
   if (t2.shop && (t2["brand:wikidata"] === "Q533415" || /\bbest\s*buy\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "goodbuy";
@@ -50102,6 +50603,9 @@ void main() {
   // surf: waves come in to the bank one after another, each a crisp white lip with lace torn off behind it, bigger and
   // closer together as it gets shallow. The last of each runs up the bank as a thin sheet and drains away again
   float foam = 0.0, sheet = 0.0;
+  // where the water really stops wanders in and out by up to a metre and a half, and creeps up and back with each wave: the map's
+  // own outline is long straight lines, and nothing gives those away like foam cut off along one
+  float se = vShore - 0.22 - clamp((A.w - 0.3) * 1.5 + (B.w - 0.5) * 0.8 + (fn - 0.5) * 0.25, 0.0, 1.25) * smoothstep(0.0, 1.6, vShore);
   if (vShore < 11.0) {
     float lace = smoothstep(0.34, 0.74, fn * 0.4 + fn2 * 0.6), along = A.w * 2.6 + fn3 * 0.5;
     float ph = sqrt(vShore + 0.3) * 0.95 + t * 0.17 + along, f = fract(ph), sx = 1.0 - vShore / 11.0;
@@ -50109,9 +50613,9 @@ void main() {
     float big = 0.45 + 0.55 * smoothstep(0.35, 0.7, fract(floor(ph) * 0.618 + A.w));   // no two the same size
     foam = (lip * (0.55 + 0.45 * lace) + tail * 0.55) * big * smoothstep(0.0, 0.55, sx) * clamp(0.35 + uWave * 0.65, 0.0, 1.2);
     float run = fract(t * 0.17 + along + 0.52), up = (1.0 - run) * (1.0 - run) * 1.5 * big;   // how far this one's reached, sinking back
-    sheet = 1.0 - smoothstep(up * 0.7, up + 0.35, vShore);
+    sheet = 1.0 - smoothstep(up * 0.7, up + 0.35, max(se, 0.0));
     foam = max(foam, sheet * (0.35 + 0.6 * lace) * smoothstep(0.03, 0.2, run + 0.05));
-    foam = max(foam, (1.0 - smoothstep(0.05, 0.3 + fn * 0.3, vShore)) * 0.55);
+    foam = max(foam, (1.0 - smoothstep(0.1, 0.4 + fn * 0.4, se)) * smoothstep(-0.02, 0.12, se) * (0.25 + 0.5 * lace));
     float murk = (1.0 - smoothstep(0.4, 4.5, vShore)) * (1.0 - foam);
     col = mix(col, col * vec3(0.98, 0.92, 0.78) + vec3(0.17, 0.14, 0.08) * uAmb, murk * 0.45);          // sand stirred up just inside
   }
@@ -50169,7 +50673,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 #else
   // the very edge thins out over the bank (with the foam line staying visible), so water and ground blend instead of meeting in a hard line
-  float edge = smoothstep(0.0, 1.9, vShore + fn * 0.35);
+  float edge = smoothstep(0.0, 1.5, se + fn * 0.2), lip0 = smoothstep(0.0, 0.16, se);
   // see-through: looking down into it close by you can see the bed (and anything sitting in the water); the deeper the water and the
   // flatter you look across it, the more it turns to a reflective, opaque surface. Ice, foam and glints stay solid.
   float wd = 1.4 * smoothstep(0.0, 10.0, vShore) + max(0.0, vShore - 10.0) * 0.16;
@@ -50177,9 +50681,12 @@ void main() {
   // the net of light on the bottom
   float ca = 1.0 - min(1.0, abs(B.w * 0.4 + C.w * 0.6 - 0.5 + n2.x * 0.05) * 9.0); ca = ca * ca * clear * (1.0 - foam) * max(uSunDir.y, 0.0) * smoothstep(0.4, 2.5, vShore) * (1.0 - smoothstep(7.0, 11.0, vShore));
   col += uSunCol * vec3(0.75, 1.0, 0.85) * ca * 0.2;
-  float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.8, 0.0, 1.0);
+  float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.8, 0.0, 1.0) * lip0;
   float alpha = a0 * (1.0 - clear * 0.82 * (1.0 - clamp(foam * 1.4, 0.0, 1.0)));
   alpha = max(alpha, clamp(max(max(glint.r, max(glint.g, glint.b)), ca * 0.35), 0.0, 1.0) * a0);
+  // the damp strip it leaves behind, fading out to nothing before the outline
+  float damp = 0.42 * smoothstep(0.0, 0.75, vShore + fn * 0.15 - 0.05) * (1.0 - lip0) * (1.0 - uIce);
+  col = mix(vec3(0.12, 0.105, 0.075) * uAmb, col, alpha / max(alpha + damp, 0.001)); alpha = alpha + damp * (1.0 - alpha);
   gl_FragColor = vec4(col, alpha);
 #endif
   #include <tonemapping_fragment>
@@ -53693,105 +54200,212 @@ var PLAY_THEMES = [
   { frame: "#5e646b", acc: "#3fae5a", deck: "#a7774a" },
   { frame: "#2a6f8f", acc: "#ff8a3d", deck: "#f2c230" }
 ];
+/* ---- the pieces, each drawn once into a pile of triangles at (0, 0, 0): [how far it reaches each way, height] and where its legs are.
+   A whole playground (every one on a map square) ends up as a single thing to draw, and all its swings as one more ---- */
+var plWood = "#b98a57", plDark = "#3a3f47";
+var plSoft = (G, r, c, c2) => {
+  G.pads.push([r, c], [r * 0.62, c2]);
+};
+/* plastic panel with round corners, standing up: middle x, y, z, half width, half height, turned ry */
+function plPanel(G, x, y, z, hw, hh, ry, col3, t2 = 0.05) {
+  const c = Math.cos(ry), s = Math.sin(ry), q = 0.28, P = [[-1, -1 + q], [-1 + q, -1], [1 - q, -1], [1, -1 + q], [1, 1 - q], [1 - q, 1], [-1 + q, 1], [-1, 1 - q]].map(([a, b]) => [a * hw, b * hh]), at = (a, b, n) => [x + a * c + n * s, y + b, z - a * s + n * c];
+  for (const f of [1, -1]) G.face(P.map(([a, b]) => at(a, b, f * t2 / 2)), [s * f, 0, c * f], col3);
+  for (let i = 0; i < 8; i++) {
+    const a = P[i], b = P[(i + 1) % 8], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    G.face([at(...a, -t2 / 2), at(...b, -t2 / 2), at(...b, t2 / 2), at(...a, t2 / 2)], [mx * c, my, -mx * s], col3);
+  }
+}
+var plRing = (r, y, n = 12, cx = 0, cz = 0) => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(i / n * 6.28319) * r, y, cz + Math.sin(i / n * 6.28319) * r]);
+var plCirc = (r, n = 12, cx = 0, cz = 0) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * 6.28319) * r, cz + Math.sin(i / n * 6.28319) * r]);
 var PIECES = {
-  swing: (T3) => {
-    const p = [], H3 = 2.6, L = 4.2, A = 0.9;
-    for (const sx of [-L / 2, L / 2]) {
-      p.push(bar(sx, 0, -A, sx, H3, 0, 0.07, T3.frame), bar(sx, 0, A, sx, H3, 0, 0.07, T3.frame));
-    }
-    p.push(bar(-L / 2, H3, 0, L / 2, H3, 0, 0.08, T3.frame));
-    /* the seats and chains hang from the top bar as their own little models, so they can swing (see swingSeat) */
-    return { p, hx: L / 2 + 0.2, hz: A + 0.2, h: H3, seats: [-0.95, 0.95], top: H3, legs: [[-L / 2, -A], [-L / 2, A], [L / 2, -A], [L / 2, A]] };
-  },
-  slide: (T3) => {
-    const p = [], H3 = 1.9;
-    for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) p.push(bar(x, 0, z, x, H3 + 0.9, z, 0.06, T3.frame));
-    p.push(box6(1.2, 0.08, 1.2, 0, H3, 0, T3.deck));
-    for (const sx of [-0.55, 0.55]) p.push(bar(sx, H3 + 0.55, -0.6, sx, H3 + 0.55, 0.6, 0.035, T3.frame), bar(-0.6, H3 + 0.55, sx, 0.6, H3 + 0.55, sx, 0.035, T3.frame));
-    /* the ladder: rails lean from the ground out at the back up to the deck, and each rung sits on the rails at its own height */
-    const zb = -1.3, zt = -0.6;
-    p.push(bar(-0.4, 0, zb, -0.4, H3, zt, 0.04, C.steel), bar(0.4, 0, zb, 0.4, H3, zt, 0.04, C.steel));
-    for (let k = 0; k < 6; k++) {
-      const y = k * 0.32 + 0.2;
-      p.push(box6(0.75, 0.05, 0.12, 0, y, zb + (zt - zb) * (y / H3), C.steel));
-    }
-    const run = 3.4, ang = Math.atan2(H3 - 0.3, run);
-    p.push(box6(0.75, 0.06, Math.hypot(run, H3 - 0.3), 0, (H3 + 0.3) / 2, 0.6 + run / 2, T3.acc, 0, ang));
-    for (const sx of [-0.4, 0.4]) p.push(box6(0.06, 0.25, Math.hypot(run, H3 - 0.3), sx, (H3 + 0.3) / 2 + 0.12, 0.6 + run / 2, T3.frame, 0, ang));
-    p.push(box6(0.75, 0.06, 0.6, 0, 0.3, 0.6 + run + 0.3, T3.acc));
-    return { p, hx: 0.8, hz: 2.8, oz: 1, h: H3 + 0.9 };
-  },
-  seesaw: (T3) => {
-    const p = [];
-    p.push(box6(0.3, 0.45, 0.3, 0, 0.22, 0, C.steel), box6(0.32, 0.07, 3.6, 0, 0.5, 0, T3.acc, 0, 0.12));
-    for (const z of [-1.6, 1.6]) p.push(bar(-0.2, 0.5 + z * 0.12 + 0.05, z, -0.2, 0.75 + z * 0.12, z, 0.025, T3.frame), bar(0.2, 0.5 + z * 0.12 + 0.05, z, 0.2, 0.75 + z * 0.12, z, 0.025, T3.frame), bar(-0.2, 0.75 + z * 0.12, z, 0.2, 0.75 + z * 0.12, z, 0.025, T3.frame));
-    return { p, hx: 0.4, hz: 1.9, h: 1 };
-  },
-  climb: (T3) => {
-    const p = [], S2 = 2.4, H3 = 2.2, N = 4;
-    for (let i = 0; i <= N; i++) {
-      const a = -S2 / 2 + i * S2 / N;
-      p.push(bar(a, 0, -S2 / 2, a, H3, -S2 / 2, 0.035, T3.frame), bar(a, 0, S2 / 2, a, H3, S2 / 2, 0.035, T3.frame), bar(-S2 / 2, 0, a, -S2 / 2, H3, a, 0.035, T3.frame), bar(S2 / 2, 0, a, S2 / 2, H3, a, 0.035, T3.frame));
-      for (let k = 1; k <= 3; k++) {
-        const y = k * H3 / 3;
-        p.push(bar(-S2 / 2, y, a, S2 / 2, y, a, 0.03, T3.acc), bar(a, y, -S2 / 2, a, y, S2 / 2, 0.03, T3.acc));
+  swing: (G, T3) => {
+    /* two bent A-frames, a top bar with a swept curve in the legs, and the brackets the chains hang from */
+    const H3 = 2.6, L = 4.2, A = 1.05;
+    plSoft(G, 3.6, "#b5533c", "#3d6d8c");
+    for (const sx of [-1, 1]) {
+      const x = sx * L / 2;
+      for (const s of [-1, 1]) {
+        G.bar([[x + sx * 0.28, -0.3, s * A], [x + sx * 0.2, H3 * 0.45, s * A * 0.66], [x + sx * 0.05, H3 * 0.9, s * A * 0.16], [x, H3, 0]], [0.062, 0.062, 0.06, 0.055], T3.frame, BM.gel, 6);
+        G.bar([[x + sx * 0.28, 0, s * A], [x + sx * 0.28, 0.12, s * A * 0.99]], 0.1, plDark, BM.rubber, 5);
       }
+      G.bar([[x + sx * 0.2, H3 * 0.42, -A * 0.68], [x + sx * 0.2, H3 * 0.42, A * 0.68]], 0.042, T3.acc, BM.gel, 6);
+      G.bar([[x - sx * 0.02, H3, 0], [x + sx * 0.12, H3, 0]], 0.1, T3.acc, BM.gel, 8);
     }
-    return { p, hx: S2 / 2 + 0.1, hz: S2 / 2 + 0.1, h: H3 };
+    G.bar([[-L / 2, H3, 0], [L / 2, H3, 0]], 0.065, T3.acc, BM.gel, 8);
+    for (const m of [-0.95, 0.95]) for (const s of [-0.22, 0.22]) G.box(0.07, 0.14, 0.1, plDark, m + s, H3 - 0.05, 0, BM.steel);
+    return { hx: L / 2 + 0.4, hz: A + 0.2, h: H3, seats: [-0.95, 0.95], top: H3, legs: [[-L / 2 - 0.25, -A], [-L / 2 - 0.25, A], [L / 2 + 0.25, -A], [L / 2 + 0.25, A]] };
   },
-  roundabout: (T3) => {
-    const p = [], g = new THREE29.CylinderGeometry(1.5, 1.5, 0.1, 18);
-    g.translate(0, 0.35, 0);
-    p.push(paint(g, T3.deck), box6(0.3, 0.3, 0.3, 0, 0.15, 0, C.steel));
+  slide: (G, T3) => {
+    /* a little tower with a pointed roof, a ladder up the back and a slide with a dip in it */
+    const H3 = 1.75, q = 0.62, top = H3 + 1.45;
+    plSoft(G, 3.7, "#3f7a55", "#c9a23c");
+    for (const x of [-q, q]) for (const z of [-q, q]) G.bar([[x, -0.3, z], [x, top, z]], 0.055, T3.frame, BM.gel, 7);
+    G.block(bRect(q + 0.06, -q - 0.06, q + 0.06), bRect(q + 0.06, -q - 0.06, q + 0.06), H3 - 0.07, H3, T3.deck, BM.gel, plDark, BM.rubber);
+    G.cap(bRect(q + 0.06, -q - 0.06, q + 0.06), H3 - 0.07, T3.deck, BM.gel, -1);
+    /* the roof: four curved-in sides */
+    const R5 = (k) => bRect(k, -k, k);
+    G.walls(R5(0.92), R5(0.5), top - 0.05, top + 0.35, T3.deck);
+    G.walls(R5(0.5), R5(0.03), top + 0.35, top + 0.95, T3.deck);
+    G.cap(R5(0.92), top - 0.05, T3.acc, BM.gel, -1);
+    G.bar([[0, top + 0.9, 0], [0, top + 1.15, 0]], [0.07, 0.03], T3.acc, BM.gel, 6);
+    for (const s of [-1, 1]) {
+      plPanel(G, s * (q + 0.01), H3 + 0.38, 0, 0.52, 0.32, Math.PI / 2, T3.acc);
+      G.face(plCirc(0.17, 10).map(([a, b]) => [s * (q + 0.045), H3 + 0.4 + a, b]), [s, 0, 0], "#26323e", BM.glass);
+      G.bar([[s * q, H3 + 0.82, -q], [s * q, H3 + 0.82, q]], 0.03, T3.frame, BM.gel, 6);
+      G.bar([[s * 0.4, 0, -1.35], [s * 0.4, H3, -0.66], [s * 0.4, H3 + 0.75, -0.66]], 0.035, T3.frame, BM.gel, 6);
+    }
+    for (let k = 0; k < 5; k++) {
+      const y = 0.28 + k * 0.32;
+      G.bar([[-0.4, y, -1.35 + 0.69 * y / H3], [0.4, y, -1.35 + 0.69 * y / H3]], 0.032, "#c9ced6", BM.steel, 6);
+    }
+    /* the slide: one smooth trough */
+    const N3 = 8, Z4 = (u) => q + 0.04 + u * 3.5, Y4 = (u) => u < 0.06 ? H3 + 0.02 : H3 + 0.02 - (H3 - 0.28) * (((v) => v * v * (3 - 2 * v))(Math.min(1, (u - 0.06) / 0.8)) + 0.035 * Math.sin((u - 0.06) * 9)), sec = [[-0.42, 0.26], [-0.4, 0.05], [-0.28, 0], [0.28, 0], [0.4, 0.05], [0.42, 0.26]], at = (i, k) => [sec[k][0], Y4(i / N3) + sec[k][1], Z4(i / N3)], I3 = Array.from({ length: N3 + 1 }, (_, i) => i);
+    for (let k = 0; k < 5; k++) G.ribbon(I3.map((i) => at(i, k)), I3.map((i) => at(i, k + 1)), k === 0 ? [1, 0.2, 0] : k === 4 ? [-1, 0.2, 0] : [0, 1, 0], T3.acc), G.ribbon(I3.map((i) => at(i, k)), I3.map((i) => at(i, k + 1)), k === 0 ? [-1, -0.2, 0] : k === 4 ? [1, -0.2, 0] : [0, -1, 0], T3.acc);
+    for (const s of [-1, 1]) G.bar(I3.map((i) => [s * 0.42, Y4(i / N3) + 0.27, Z4(i / N3)]), 0.035, T3.acc, BM.gel, 5), G.bar([[s * 0.3, -0.2, Z4(0.93)], [s * 0.3, Y4(0.93), Z4(0.93)]], 0.03, T3.frame, BM.gel, 5);
+    return { hx: 0.8, hz: 2.9, oz: 1.3, h: top };
+  },
+  seesaw: (G, T3) => {
+    plSoft(G, 2.6, "#7a4f8c", "#c9a23c");
+    const tl = 0.13, Y4 = (z) => 0.62 + z * tl;
+    G.block(bRect(0.2, -0.32, 0.32), bRect(0.1, -0.1, 0.1), 0, 0.56, T3.frame);
+    G.bar([[-0.24, 0.58, 0], [0.24, 0.58, 0]], 0.075, plDark, BM.steel, 8);
+    G.bar([[0, Y4(-1.95), -1.95], [0, Y4(1.95), 1.95]], 0.07, T3.acc, BM.gel, 7);
+    for (const s of [-1, 1]) {
+      const z = s * 1.72;
+      G.block(bRound(0.17, z - 0.24, z + 0.24, 0.12, 0.12, 2), bRound(0.15, z - 0.21, z + 0.21, 0.1, 0.1, 2), Y4(z) + 0.04, Y4(z) + 0.13, T3.deck);
+      G.bar([[-0.2, Y4(z - s * 0.4) + 0.42, z - s * 0.4], [0.2, Y4(z - s * 0.4) + 0.42, z - s * 0.4]], 0.026, plDark, BM.rubber, 6);
+      G.bar([[0, Y4(z - s * 0.4), z - s * 0.4], [0, Y4(z - s * 0.4) + 0.42, z - s * 0.4]], 0.028, T3.frame, BM.gel, 5);
+      G.block(plCirc(0.16, 8, 0, s * 1.98), plCirc(0.16, 8, 0, s * 1.98), 0, 0.12, plDark, BM.rubber);
+    }
+    return { hx: 0.35, hz: 2, h: 1 };
+  },
+  springy: (G, T3) => {
+    /* a wobbly fish on a big spring */
+    plSoft(G, 1.5, "#2f7f8f", "#e08a4a");
+    G.bar(Array.from({ length: 13 }, (_, i) => [Math.cos(i * 1.57) * 0.13, 0.04 + i * 0.034, Math.sin(i * 1.57) * 0.13]), 0.026, plDark, BM.steel, 3);
+    const fish = [[-0.72, 0.5], [-0.5, 0.82], [-0.1, 1.02], [0.35, 0.98], [0.66, 0.78], [0.66, 0.64], [0.3, 0.5], [-0.2, 0.46]], tail = [[-0.56, 0.7], [-0.95, 1.05], [-0.88, 0.7], [-0.95, 0.42]];
+    for (const s of [-1, 1]) {
+      G.face(fish.map(([z, y]) => [s * 0.045, y, z]), [s, 0, 0], T3.acc);
+      G.face(tail.map(([z, y]) => [s * 0.03, y, z]), [s, 0, 0], T3.deck);
+      G.face(plCirc(0.06, 8).map(([a, b]) => [s * 0.05, 0.84 + a, 0.42 + b]), [s, 0, 0], "#ffffff");
+      G.face(plCirc(0.03, 6).map(([a, b]) => [s * 0.054, 0.84 + a, 0.43 + b]), [s, 0, 0], "#15181d");
+      G.bar([[s * 0.05, 0.5, -0.05], [s * 0.26, 0.5, -0.05]], 0.028, plDark, BM.rubber, 5);
+      G.bar([[s * 0.05, 0.98, 0.18], [s * 0.24, 1, 0.18]], 0.024, plDark, BM.rubber, 5);
+    }
+    G.box(0.24, 0.06, 0.4, T3.frame, 0, 0.72, -0.18);
+    return { hx: 0.3, hz: 0.7, h: 1 };
+  },
+  climb: (G, T3) => {
+    /* a dome of triangles, the kind everyone's fallen off */
+    const R5 = 1.75, n = 8, rows = [[1, 0], [0.92, 0.72], [0.6, 1.4], [0.0, 1.85]], pt = (j, i) => {
+      const a = (i + (j & 1) * 0.5) / n * 6.28319;
+      return [Math.cos(a) * R5 * rows[j][0], rows[j][1] - (j ? 0 : 0.1), Math.sin(a) * R5 * rows[j][0]];
+    };
+    plSoft(G, 2.9, "#4a6fa5", "#b5533c");
+    for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
+      const a = pt(j, i), b = pt(j + 1, i), c = pt(j + 1, j & 1 ? i + 1 : i - 1);
+      G.bar([a, b], 0.03, T3.frame, BM.gel, 3);
+      G.bar([a, c], 0.03, T3.frame, BM.gel, 3);
+      G.bar([pt(j + 1, i), pt(j + 1, i + 1)], 0.03, T3.acc, BM.gel, 3);
+    }
+    for (let i = 0; i < n; i += 2) G.bar([pt(2, i), [0, 1.85, 0], pt(2, i + 1)], 0.03, T3.frame, BM.gel, 3);
+    G.box(0.16, 0.12, 0.16, T3.deck, 0, 1.86, 0);
+    /* rope net across one side */
+    for (let k = 1; k < 5; k++) G.bar([[Math.cos(k * 0.24 - 0.6) * 1.62, 0.1, Math.sin(k * 0.24 - 0.6) * 1.62], [Math.cos(k * 0.24 - 0.6) * 1.0, 1.35, Math.sin(k * 0.24 - 0.6) * 1.0]], 0.014, "#d8433a", BM.cloth, 3);
+    return { hx: 1.6, hz: 1.6, h: 1.9 };
+  },
+  roundabout: (G, T3) => {
+    plSoft(G, 2.6, "#c07a34", "#3f7a55");
+    G.block(plCirc(0.3, 10), plCirc(0.22, 10), 0, 0.26, plDark, BM.steel);
+    const D = plCirc(1.45, 14);
+    G.walls(plCirc(1.36, 14), D, 0.26, 0.34, T3.deck);
+    G.walls(D, D, 0.34, 0.38, T3.acc);
+    for (let i = 0; i < 14; i++) G.face([[0, 0.38, 0], [D[i][0], 0.38, D[i][1]], [D[(i + 1) % 14][0], 0.38, D[(i + 1) % 14][1]]], [0, 1, 0], i % 7 < 3.5 ? T3.deck : T3.acc);
     for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2, x = Math.cos(a) * 1.2, z = Math.sin(a) * 1.2;
-      p.push(bar(x, 0.4, z, x * 0.25, 1.1, z * 0.25, 0.035, T3.frame));
+      const a = k * Math.PI / 2 + 0.4, c = Math.cos(a), s = Math.sin(a);
+      G.bar([[c * 1.28, 0.38, s * 1.28], [c * 1.26, 0.95, s * 1.26], [c * 1.05, 1.12, s * 1.05], [c * 0.2, 1.12, s * 0.2]], 0.032, "#c9ced6", BM.steel, 4);
     }
-    return { p, hx: 1.5, hz: 1.5, h: 1.1 };
+    G.bar([[0, 0.38, 0], [0, 1.16, 0]], 0.07, T3.frame, BM.gel, 8);
+    G.bar([[0, 1.1, 0], [0, 1.2, 0]], [0.2, 0.14], T3.frame, BM.gel, 10);
+    return { hx: 1.4, hz: 1.4, h: 1.1 };
   },
-  sandpit: () => {
-    const p = [box6(3.4, 0.25, 0.2, 0, 0.12, -1.6, C.wood), box6(3.4, 0.25, 0.2, 0, 0.12, 1.6, C.wood), box6(0.2, 0.25, 3.4, -1.6, 0.12, 0, C.wood), box6(0.2, 0.25, 3.4, 1.6, 0.12, 0, C.wood), box6(3, 0.12, 3, 0, 0.08, 0, C.sand)];
-    return { p, hx: 1.7, hz: 1.7, h: 0.3, flat: true };
+  sandpit: (G, T3) => {
+    /* six logs, real sand that's been dug about, a bucket and a castle someone was proud of */
+    const O2 = plCirc(1.9, 6), rr3 = [0.1, 0.17, 0.12, 0.2, 0.13, 0.16, 0.1, 0.18, 0.12, 0.17, 0.14, 0.12];
+    for (let i = 0; i < 6; i++) G.bar([[O2[i][0], 0.13, O2[i][1]], [O2[(i + 1) % 6][0], 0.13, O2[(i + 1) % 6][1]]], 0.15, i & 1 ? plWood : "#a87a49", BM.flat, 7);
+    const S2 = plCirc(1.7, 12), M3 = plCirc(0.9, 12);
+    for (let i = 0; i < 12; i++) {
+      const j = (i + 1) % 12;
+      G.face([[S2[i][0], 0.14, S2[i][1]], [S2[j][0], 0.14, S2[j][1]], [M3[j][0], rr3[j], M3[j][1]], [M3[i][0], rr3[i], M3[i][1]]], [0, 1, 0], i % 3 ? "#e0c98f" : "#d9c084", BM.flat);
+      G.face([[0, 0.15, 0], [M3[i][0], rr3[i], M3[i][1]], [M3[j][0], rr3[j], M3[j][1]]], [0, 1, 0], "#e3cf98", BM.flat);
+    }
+    for (const [x, z, h] of [[0.5, 0.3, 0.3], [0.78, 0.3, 0.24], [0.5, 0.58, 0.24], [0.78, 0.58, 0.3]]) G.block(plCirc(0.12, 7, x, z), plCirc(0.09, 7, x, z), 0.1, 0.14 + h, "#cdb072", BM.flat);
+    G.box(0.3, 0.16, 0.3, "#cdb072", 0.64, 0.2, 0.44, BM.flat);
+    G.block(plCirc(0.09, 9, -0.6, 0.2), plCirc(0.13, 9, -0.6, 0.2), 0.14, 0.38, T3.acc);
+    G.bar([[-0.35, 0.18, -0.45], [-0.75, 0.2, -0.6]], 0.02, T3.frame, BM.gel, 4);
+    return { hx: 1.7, hz: 1.7, h: 0.3, flat: true };
   },
-  bench: () => {
-    const p = [box6(1.8, 0.06, 0.45, 0, 0.45, 0, C.wood), box6(1.8, 0.4, 0.06, 0, 0.72, -0.22, C.wood)];
-    for (const x of [-0.75, 0.75]) p.push(box6(0.06, 0.45, 0.45, x, 0.22, 0, C.rubber));
-    return { p, hx: 0.9, hz: 0.3, h: 0.9, flat: true };
+  bench: (G) => {
+    for (const x of [-0.72, 0.72]) G.bar([[x, 0, 0.24], [x, 0.42, 0.2], [x, 0.43, -0.16], [x, 0.95, -0.32]], 0.035, plDark, BM.steel, 3), G.bar([[x, 0.42, -0.1], [x, 0, -0.28]], 0.035, plDark, BM.steel, 3);
+    for (let k = 0; k < 4; k++) G.box(1.85, 0.035, 0.095, k & 1 ? plWood : "#ad7f4d", 0, 0.465, 0.18 - k * 0.112, BM.teak);
+    for (let k = 0; k < 3; k++) G.box(1.85, 0.095, 0.03, k & 1 ? plWood : "#ad7f4d", 0, 0.62 + k * 0.125, -0.2 - k * 0.04, BM.teak);
+    return { hx: 0.9, hz: 0.3, h: 0.95, flat: true };
   }
 };
-/* a swing seat on its chains, hung from (0, 0, 0): it swings about its local x axis */
-function swingSeat(L, col3) {
-  const g = new THREE29.Group(), m = playMat();
-  const geo4 = mergeGeometries8([bar(-0.22, 0, 0, -0.22, -L, 0, 0.015, C.chain, 4), bar(0.22, 0, 0, 0.22, -L, 0, 0.015, C.chain, 4), box6(0.55, 0.06, 0.22, 0, -L - 0.03, 0, col3)], false);
-  geo4.computeVertexNormals();
-  const mesh = new THREE29.Mesh(geo4, m);
-  mesh.castShadow = true;
-  g.add(mesh);
-  g.rotation.order = "YXZ";
+/* a swing's seat: a curved strip of rubber on two chains, hung from (0, 0, 0); L long. Shared by every swing of that length */
+var PL_SEAT = /* @__PURE__ */ new Map();
+function plSeatGeo(L) {
+  if (PL_SEAT.has(L)) return PL_SEAT.get(L);
+  const G = new BoatGeo(), n = 6, C2 = (k) => [-0.25 + 0.5 * k / n, -L - 0.035 * Math.sin(k / n * Math.PI)];
+  for (const s of [-1, 1]) G.bar([[s * 0.22, 0, 0], [s * 0.235, -L * 0.75, 0], [s * 0.25, -L + 0.02, 0]], 0.011, "#aeb4bc", BM.steel, 3), G.bar([[s * 0.232, -L * 0.62, 0], [s * 0.246, -L * 0.9, 0]], 0.022, "#f2c230", BM.rubber, 5);
+  const I3 = Array.from({ length: n + 1 }, (_, k) => k);
+  for (const u of [1, -1]) G.ribbon(I3.map((k) => [C2(k)[0], C2(k)[1] + u * 0.012, -0.085]), I3.map((k) => [C2(k)[0], C2(k)[1] + u * 0.012, 0.085]), [0, u, 0], "#20242a", BM.rubber);
+  for (const u of [1, -1]) G.ribbon(I3.map((k) => [C2(k)[0], C2(k)[1] - 0.012, u * 0.085]), I3.map((k) => [C2(k)[0], C2(k)[1] + 0.012, u * 0.085]), [0, 0, u], "#20242a", BM.rubber);
+  const g = G.build();
+  PL_SEAT.set(L, g);
   return g;
 }
-var KIND = { swing: "swing", baby_swing: "swing", basketswing: "swing", slide: "slide", seesaw: "seesaw", springy: "seesaw", climbingframe: "climb", structure: "climb", roundabout: "roundabout", sandpit: "sandpit", bench: "bench" };
-var MAT5 = { m: null };
-var playMat = () => MAT5.m || (MAT5.m = new THREE29.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }));
-var LAYOUT = [["swing", 0, 0, 0], ["slide", 7, 1, Math.PI / 2], ["seesaw", -6.5, 2, 0], ["climb", 1, 6.5, 0.3], ["roundabout", -5, -5, 0], ["sandpit", 6, -5.5, 0], ["bench", 0, -6.5, 0], ["bench", -9, -1, Math.PI / 2]];
+var KIND = { swing: "swing", baby_swing: "swing", basketswing: "swing", slide: "slide", seesaw: "seesaw", springy: "springy", climbingframe: "climb", structure: "climb", roundabout: "roundabout", sandpit: "sandpit", bench: "bench" };
+var LAYOUT = [["swing", 0, 0, 0], ["slide", 8, 0.5, Math.PI / 2], ["seesaw", -7, 2.5, 0], ["climb", 1, 7, 0.3], ["roundabout", -5, -5.5, 0], ["sandpit", 6, -6, 0], ["springy", -6.5, 7, 0.7], ["springy", -8.6, 6.4, -0.4], ["bench", 0, -7, 0], ["bench", -11, -1, Math.PI / 2], ["bench", 7, 6.5, -2.4]];
 function addPlaygrounds(world2, t2, list, tileBounds) {
-  const parts = [], [tx0, tz0, tx1, tz1] = tileBounds, placed = [];
+  const G = new BoatGeo(), [tx0, tz0, tx1, tz1] = tileBounds, placed = [];
+  G.pads = [];
   const free = (x, z, r) => !world2.onRoad(x, z, r + 1) && !(world2.onLot && world2.onLot(x, z)) && !world2.collide(x, z, r) && !world2.water.inside(x, z) && !placed.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r);
   const themeAt = (x, z) => PLAY_THEMES[Math.abs(Math.floor(x / 60) * 7 + Math.floor(z / 60) * 13) % PLAY_THEMES.length];
-  const seats = [], benches = [];
+  const seats = [], benches = [], H3 = (x, z) => world2.elev.at(x, z);
   const put4 = (kind, x, z, ry, T3 = themeAt(x, z)) => {
-    const P = PIECES[kind](T3), r = Math.max(P.hx, P.hz) * 0.8;
-    if (!free(x, z, r)) return false;
-    const y = world2.elev.at(x, z), c = Math.cos(ry), s = Math.sin(ry), m2 = new THREE29.Matrix4().makeRotationY(ry).setPosition(x, y, z);
+    const r0 = { swing: 1.9, slide: 2.4, seesaw: 1.6, springy: 0.6, climb: 1.4, roundabout: 1.2, sandpit: 1.4, bench: 0.72 }[kind];
+    if (!free(x, z, r0)) return false;
+    const y = H3(x, z), c = Math.cos(ry), s = Math.sin(ry), n0 = G.P.length / 3;
+    G.pads = [];
+    const P = PIECES[kind](G, T3), r = Math.max(P.hx, P.hz) * 0.8;
+    /* turned round and stood on the grass */
+    for (let i = n0; i < G.P.length / 3; i++) {
+      const a = G.P[i * 3], b = G.P[i * 3 + 2], u = G.N[i * 3], v = G.N[i * 3 + 2];
+      G.P[i * 3] = x + a * c + b * s;
+      G.P[i * 3 + 1] += y;
+      G.P[i * 3 + 2] = z - a * s + b * c;
+      G.N[i * 3] = u * c + v * s;
+      G.N[i * 3 + 2] = -u * s + v * c;
+    }
+    /* the soft ground under it follows the lie of the land */
+    G.pads.forEach(([pr, col3], k) => {
+      const n = 12, up2 = 0.05 + k * 0.03, px = x + (P.oz || 0) * s, pz = z + (P.oz || 0) * c, W = (i) => {
+        const a = i / n * 6.28319, q = pr * (1 + 0.06 * Math.sin(a * 3 + x));
+        return [px + Math.cos(a) * q, 0, pz + Math.sin(a) * q, up2];
+      }, cc = bCol(col3);
+      for (let i = 0; i < n; i++) {
+        const T4 = [[px, 0, pz, up2], W(i + 1), W(i)].map((p) => [p[0], H3(p[0], p[2]) + up2, p[2], up2]), O2 = [];
+        drapeTri(T4, H3, O2);
+        for (const t3 of O2) {
+          const o = G.P.length / 3, nn = (t3[1][0] - t3[0][0]) * (t3[2][2] - t3[0][2]) - (t3[1][2] - t3[0][2]) * (t3[2][0] - t3[0][0]);
+          for (const p of t3) G.v([p[0], p[1], p[2]], [0, 1, 0], cc, BM.rubber);
+          nn < 0 ? G.I.push(o, o + 1, o + 2) : G.I.push(o, o + 2, o + 1);
+        }
+      }
+    });
     if (kind === "bench") benches.push({ x, z, y: y + 0.48, ry, tile: t2.key });
-    for (const g2 of P.p) {
-      g2.applyMatrix4(m2);
-      parts.push(g2);
-    }
-    if (P.seats) for (const sx of P.seats) {
-      const L = P.top - 0.55, px = x + sx * c, pz = z - sx * s;
-      seats.push({ px, pz, py: y + P.top, L, ry, col: sx < 0 ? T3.acc : T3.deck, tile: t2.key });
-    }
+    if (P.seats) for (const sx of P.seats) seats.push({ px: x + sx * c, pz: z - sx * s, py: y + P.top, L: P.top - 0.55, ry, tile: t2.key });
     placed.push([x, z, r]);
     if (P.legs) {
       /* a swing frame is only solid at its legs: you can walk in under the bar to the seats */
@@ -53824,23 +54438,37 @@ function addPlaygrounds(world2, t2, list, tileBounds) {
     }
   }
   world2.benches = (world2.benches || []).filter((q) => q.tile !== t2.key || q.bus).concat(benches);
-  if (!parts.length) return null;
-  const g = mergeGeometries8(parts, false);
-  parts.forEach((x) => x.dispose());
-  g.computeVertexNormals();
-  const m = new THREE29.Mesh(g, playMat());
+  if (!G.P.length) return null;
+  const m = new THREE29.Mesh(G.build(), fuseCarMat());
   m.castShadow = true;
   m.receiveShadow = true;
-  /* the swings: separate little models hanging from each frame (children of the playground mesh, which sits at the origin) */
+  m.name = "playground";
+  /* the swings: one draw for the lot. Each swing keeps its own angle, and only the ones that moved are redone */
   world2.swings = (world2.swings || []).filter((q) => q.tile !== t2.key);
-  for (const S2 of seats) {
-    const sg = swingSeat(S2.L, S2.col);
-    sg.position.set(S2.px, S2.py, S2.pz);
-    sg.rotation.y = S2.ry;
-    m.add(sg);
-    world2.swings.push({ ...S2, g: sg, a: 0, v: 0 });
+  if (seats.length) {
+    const I3 = new THREE29.InstancedMesh(plSeatGeo(seats[0].L).clone(), plSeatMat(), seats.length);
+    I3.castShadow = true;
+    I3.frustumCulled = false;
+    m.add(I3);
+    seats.forEach((S2, i) => {
+      const q = { ...S2, g: { rotation: { x: 0 } }, a: 0, v: 0, im: I3, i, was: 9 };
+      world2.swings.push(q);
+      swingSet(q);
+    });
   }
   return m;
+}
+/* (its own copy of the car paint: the same one can't be shared between ordinary things and things drawn many at a time) */
+var PL_SM = null, plSeatMat = () => PL_SM || (PL_SM = trackCarMat(fuseMat(true)));
+var _swM = null;
+function swingSet(q) {
+  const a = q.g.rotation.x;
+  if (Math.abs(a - q.was) < 1e-4) return;
+  q.was = a;
+  const E = _swM || (_swM = { e: new THREE29.Euler(0, 0, 0, "YXZ"), q: new THREE29.Quaternion(), p: new THREE29.Vector3(), s: new THREE29.Vector3(1, 1, 1), m: new THREE29.Matrix4() });
+  E.e.set(a, q.ry, 0, "YXZ");
+  q.im.setMatrixAt(q.i, E.m.compose(E.p.set(q.px, q.py, q.pz), E.q.setFromEuler(E.e), E.s));
+  q.im.instanceMatrix.needsUpdate = true;
 }
 var GR = null;
 function graveAssets() {
@@ -57481,7 +58109,7 @@ function mallList(els) {
       const s = Math.ceil(ll.length / 90);
       ll = ll.filter((_, i) => i % s === 0);
     }
-    L.push({ id, name: nm, sure, land, area, ll });
+    L.push({ id, name: nm, sure, land, area, ll, lvls: Math.min(6, parseInt(g["building:levels"]) || 0) });
   }
   /* the same mall is often on the map more than once (the land, the building, a pin): keep the surest, then the biggest */
   L.sort((a, b) => !!b.sure - !!a.sure || !!a.pin - !!b.pin || b.area - a.area || (a.id < b.id ? -1 : 1));
@@ -58395,6 +59023,7 @@ var World = class {
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
     if (this.benches) this.benches = this.benches.filter((q) => q.tile !== t2.key);
+    if (this.drivein) this.drivein = this.drivein.filter((q) => q.tile !== t2.key);
     if (this.casWait) this.casWait = this.casWait.filter((q) => q.tile !== t2.key);
     if (this.swings) this.swings = this.swings.filter((q) => q.tile !== t2.key);
     if (this.busStops) this.busStops = this.busStops.filter((q) => q.tile !== t2.key);
@@ -58947,6 +59576,7 @@ var World = class {
         o.sideGeos.push(wallUV(bridgeSides(sd, w2, sh, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
       } else {
         const Hg = (x, z) => E(x, z);
+        Hg.gnd = 1;
         (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hg, false, o.mk, ss), soft ? 4 : 9));
         if (!soft && MAJOR.has(type)) for (const run of this.clearRuns(sd)) o.shoulderGeos.push(planarUV(ribbon(run, w2 + 2.6, 0.07, "#a39b8e", Hg), 7));
       }
@@ -59594,7 +60224,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -59621,7 +60251,7 @@ var World = class {
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -60160,6 +60790,7 @@ var World = class {
         } else {
           hs = dp.map((p) => this.elev.at(p[0], p[1]));
           H3 = (x, z) => this.elev.at(x, z);
+          H3.gnd = 1;
         }
         const soft = WALK.has(type) && !bike || type === "track";
         const name = tg.name || tg.ref || "";
@@ -60541,7 +61172,7 @@ var World = class {
     if (terminals.length) this.airTerms = (this.airTerms || []).filter((q) => this.tiles.has(q.tile)).concat(terminals.map((q) => ({ poly: q.poly, tile: t2.key })));
     for (const R5 of airWays) try {
       const dp = densify2(R5.pts, 6), hs = dp.map(([x, z]) => this.elev.at(x, z));
-      roadGeos.push(planarUV(ribbon(dp, R5.w, R5.run ? 0.115 : 0.105, R5.run ? "#38393e" : "#45464b", (x, z) => this.elev.at(x, z)), 9));
+      roadGeos.push(planarUV(ribbon(dp, R5.w, R5.run ? 0.115 : 0.105, R5.run ? "#38393e" : "#45464b", Object.assign((x, z) => this.elev.at(x, z), { gnd: 1 })), 9));
       this.paintAirway(R5, dp, hs, airWays, t2.airLine, airLamps);
       for (let i = 0; i < R5.pts.length - 1; i++) {
         const [ax, az] = R5.pts[i], [bx2, bz] = R5.pts[i + 1], l = Math.hypot(bx2 - ax, bz - az);
@@ -60793,7 +61424,7 @@ var World = class {
     /* GoodBuy (Best Buy): a walk-in electronics store through a door in its real building */
     if (!partial) try {
       for (const p0 of ways.pois || []) {
-        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery") continue;
+        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery" && p0.kind !== "cinema") continue;
         if (p0.kind === "bar" && (t2.nBars = (t2.nBars || 0) + 1) > 10) continue;
         const [x, z] = this.proj(p0.lat, p0.lon);
         if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE) continue;
@@ -60809,10 +61440,10 @@ var World = class {
           }
         }
         let poly, standalone = false;
-        const h = p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" ? 6 : p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : 22;
+        const h = p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" ? 6 : p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : p0.kind === "cinema" ? 11 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
         /* a jeweller's in a mall is one of the mall's own shops */
-        if ((p0.kind === "jewel" || p0.kind === "bakery") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
+        if ((p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "cinema") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
         /* a bar inside something bigger (a casino, hotel, mall, stadium) or sharing its building with another place: it doesn't
            take the building over, it gets its own little pub on open ground next door */
         if (bw && p0.kind === "bar") {
@@ -60840,6 +61471,7 @@ var World = class {
         else if (p0.kind === "gamazon") this.placeMall(t2, { id: p0.key, poly, name: "Gamazon", area: 300, standalone, half: h }, "gamazon");
         else if (p0.kind === "arcade") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Arcade", area: 300, standalone, half: h }, "arcade");
         else if (p0.kind === "bowl") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bowling Alley", area: 900, standalone, half: h, near: [x, z] }, "bowl");
+        else if (p0.kind === "cinema") this.placeMall(t2, { id: p0.key, poly, name: cineName(p0.name), area: 900, standalone, half: h, near: [x, z] }, "cine");
         else if (p0.kind === "jewel") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Jewelry", area: 200, standalone, half: h, near: [x, z] }, "jewel");
         else if (p0.kind === "bakery") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bakery", area: 200, standalone, half: h, near: [x, z] }, "bakery");
         else if (p0.kind === "bar") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "The Local", area: 200, standalone, half: h }, "bar");
@@ -60852,6 +61484,11 @@ var World = class {
       this.placeHospitals(t2, ways);
     } catch (e) {
       console.warn("[overpass] hospital", e);
+    }
+    if (!partial) try {
+      drivePlace(this, t2, ways);
+    } catch (e) {
+      console.warn("[overpass] drive-in", e);
     }
     if (!partial) try {
       golfPlace(this, t2, ways);
@@ -61571,7 +62208,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "cinema" || p0.kind === "drivein" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -63727,7 +64364,7 @@ var World = class {
     /* a mall always gets its doors: a good long wall if there is one, else a shorter one, else the longest there is */
     for (let pass = 0; pass < (gb ? 2 : 4) && !best; pass++) for (let i = 0; i < P.length; i++) {
       const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" ? 7 : 14)) continue;
+      if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
       if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
@@ -63744,7 +64381,7 @@ var World = class {
     const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
     this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
-    const ent = gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
+    const ent = gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
     const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
@@ -63756,7 +64393,7 @@ var World = class {
     }
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       body.position.set(cx, y + H3 / 2 - 0.2, cz);
       body.rotation.y = yaw;
       this.footing(t2, cx, cz, yaw, W3 / 2 - 0.02, D / 2 - 0.02, y - 0.18);
@@ -63787,7 +64424,7 @@ var World = class {
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - dig, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? "#6b2e22" : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -63804,17 +64441,17 @@ var World = class {
       }
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => Math.hypot(a - q.x, b - q.z) < 60)) || null;
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, M2.stores || [], { x, z }), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, M2.stores || [], { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
       /* the outline as you'd see it from the front door */
       const dx = a - best.mx, dz = b - best.mz;
       return [dx * c - dz * sn, dx * sn + dz * c];
-    })) : gb === "bar" ? barInterior(M2.name) : gb === "arcade" ? arcadeInterior(M2.name) : gb === "bowl" ? bowlInterior(M2.name) : gb === "golf" ? golfInterior(M2.name) : gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units, !!casW, plan), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
+    })) : gb === "bar" ? barInterior(M2.name) : gb === "arcade" ? arcadeInterior(M2.name) : gb === "cine" ? cineInterior(M2.name) : gb === "bowl" ? bowlInterior(M2.name) : gb === "golf" ? golfInterior(M2.name) : gb === "gamazon" ? gamazonInterior() : gb === "dispo" ? dispoInterior(M2.name) : gb ? goodbuyInterior() : mallInterior(M2.name, units, !!casW, plan), Z0 = -2, sh = (q) => [q[0], q[1] + Z0];
     I.group.position.set(x + sn * Z0, fy, z + c * Z0);
     I.group.rotation.y = yaw;
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = mallAirport(I, fy);
-    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" || gb === "cine" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
       key: M2.host ? M2.host.key : key2,
       kind: "mall",
@@ -63828,7 +64465,7 @@ var World = class {
       airport: AL,
       mallI: I,
       roomG: I.group,
-      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
+      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
       ...I.L.tall ? { tallWalls: I.L.tall.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]) } : {},
       ...gb ? {} : { mallN: units, plan },
       gbK: gb || false,
@@ -63976,7 +64613,7 @@ var World = class {
           this.mallShops(M3, M3.pin ? poi.poly : M3.P);
         }
         /* the list of shops came after the doors opened: refit it once nobody's inside */
-        if (poi && !poi.fromHost && !poi.plan.real && M3.sh && M3.sh.list && M3.sh.list.length && !(this.roomBusy && this.roomBusy(poi))) this.mallRefit(poi, mallPlan(M3.name, poi.area, M3.sh.list, poi));
+        if (poi && !poi.fromHost && !poi.plan.real && M3.sh && M3.sh.list && M3.sh.list.length && !(this.roomBusy && this.roomBusy(poi))) this.mallRefit(poi, mallPlan(M3.name, poi.area, M3.sh.list, poi, M3.lvls || 0));
         continue;
       }
       const t2 = this.tileAt(...M3.c);
@@ -64001,7 +64638,7 @@ var World = class {
         this.roomDrop(q);
       }
       M3.tries++;
-      this.placeMall(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22 });
+      this.placeMall(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22, levels: M3.lvls || 0 });
       if (this.poiKeys.has(key2)) return;
     }
     /* what the map tiles found by themselves: only used when the list couldn't be had, or doesn't know about it */
@@ -64101,7 +64738,7 @@ var World = class {
   }
   hostRoomIn(d) {
     const N = Number.isFinite;
-    if (!d || typeof d.r !== "string" || d.r.length > 90 || ![d.la, d.lo, d.yw, d.a].every(N) || !Array.isArray(d.p) || d.p.length < 3 || d.p.length > 60 || !d.p.every((q) => Array.isArray(q) && N(q[0]) && N(q[1])) || !(d.g === 0 || /^(gb|dispo|gamazon|arcade|bar|jewel|hosp|bowl|golf)$/.test(d.g))) return null;
+    if (!d || typeof d.r !== "string" || d.r.length > 90 || ![d.la, d.lo, d.yw, d.a].every(N) || !Array.isArray(d.p) || d.p.length < 3 || d.p.length > 60 || !d.p.every((q) => Array.isArray(q) && N(q[0]) && N(q[1])) || !(d.g === 0 || /^(gb|dispo|gamazon|arcade|bar|jewel|hosp|bowl|golf|cine)$/.test(d.g))) return null;
     const L = this.hostRooms || (this.hostRooms = /* @__PURE__ */ new Map()), pl = d.g ? null : mallPlanClean(d.pl), sig = JSON.stringify([d.la, d.lo, d.yw, d.g ? 0 : pl, d.ck]), o = L.get(d.r);
     if (o && o.sig === sig) return o;
     if (!d.g && !pl) return null;
@@ -67652,6 +68289,57 @@ vec2 mkPaint(vec4 A, vec2 B) {
   }
   return clamp(vec2(w, y), 0.0, 1.0);
 }`;
+/* the ground is flat triangles ten metres across; a road laid over a crease in it would cut the corner and let the grass through.
+   Wherever that would show, the road's own triangles are cut along the ground's creases, so it lies on it exactly */
+function drapeTri(A, H3, out, tol = 0.025) {
+  const G3 = GS, K3 = [(p) => p[0], (p) => p[2], (p) => p[0] - p[2]];
+  let bad = false;
+  for (let i = 0; i < 3 && !bad; i++) {
+    const a = A[i], b = A[(i + 1) % 3];
+    for (const f of K3) {
+      const u = f(a) / G3, v = f(b) / G3, lo = Math.ceil(Math.min(u, v) + 1e-6), hi = Math.max(u, v) - 1e-6;
+      for (let k = lo; k <= hi; k++) {
+        const t2 = (k - u) / (v - u), x = a[0] + (b[0] - a[0]) * t2, z = a[2] + (b[2] - a[2]) * t2;
+        if (Math.abs(H3(x, z) + a[3] + (b[3] - a[3]) * t2 - (a[1] + (b[1] - a[1]) * t2)) > tol) {
+          bad = true;
+          break;
+        }
+      }
+      if (bad) break;
+    }
+  }
+  if (!bad) return out.push(A);
+  let L = [A];
+  for (const f of K3) {
+    const N3 = [];
+    for (const P of L) {
+      const V3 = P.map((p) => f(p) / G3), lo = Math.ceil(Math.min(...V3) + 1e-5), hi = Math.max(...V3) - 1e-5;
+      let rest = P;
+      for (let k = lo; k <= hi && rest.length > 2; k++) {
+        const a = [], b = [];
+        for (let i = 0; i < rest.length; i++) {
+          const p = rest[i], q = rest[(i + 1) % rest.length], u = f(p) / G3 - k, v = f(q) / G3 - k;
+          if (u <= 1e-7) a.push(p);
+          if (u >= -1e-7) b.push(p);
+          if (u < -1e-7 && v > 1e-7 || u > 1e-7 && v < -1e-7) {
+            const t2 = u / (u - v), m = p.map((c, j) => c + (q[j] - c) * t2);
+            m[1] = H3(m[0], m[2]) + m[3];
+            a.push(m);
+            b.push(m);
+          }
+        }
+        if (a.length > 2) N3.push(a);
+        rest = b;
+      }
+      if (rest.length > 2) N3.push(rest);
+    }
+    L = N3;
+  }
+  for (const P of L) for (let i = 1; i + 1 < P.length; i++) {
+    const a = P[0], b = P[i], c = P[i + 1];
+    if (Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) > 1e-5) out.push([a, b, c]);
+  }
+}
 function ribbon(pts, w2, y, color2, H3 = () => 0, solidEdge = false, mk = null, ss = null, caps = true) {
   const mA = [], n = pts.length, hw = w2 / 2, m = Math.max(1, Math.ceil(w2 / 4)), C2 = m + 1, pos = [], edge = [], idx = [];
   for (let i = 0; i < n; i++) {
@@ -67699,6 +68387,17 @@ function ribbon(pts, w2, y, color2, H3 = () => 0, solidEdge = false, mk = null, 
       const q = b;
       b = c;
       c = q;
+    }
+    if (H3.gnd) {
+      /* [x, y, z, how far above the ground, edge, the four numbers for the paint] */
+      const T3 = [a, b, c].map((k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], pos[k * 3 + 1] - H3(pos[k * 3], pos[k * 3 + 2]), edge[k], ...mk ? mA[k] || [0, 0, -9, 0] : []]), O2 = [];
+      drapeTri(T3, H3, O2);
+      for (const t3 of O2) for (const p of t3) {
+        flat.push(p[0], p[1], p[2]);
+        fe.push(p[4]);
+        if (mk) fa.push(p[5], p[6], p[7], p[8]), fb.push(mk.hw, mA[a] ? mk.code : 0);
+      }
+      continue;
     }
     for (const k of [a, b, c]) {
       flat.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
@@ -88355,7 +89054,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24q";
+var GAME_VER = "2026.12.24r";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -103736,6 +104435,10 @@ function footMove(dt, mx, my, h, top) {
     swingRide(dt, mx, my);
     return;
   }
+  if (W2.escP) {
+    escRide(dt, mx, my);
+    return;
+  }
   if (W2.sitP) {
     sitRide(dt, mx, my);
     return;
@@ -103798,7 +104501,7 @@ function footMove(dt, mx, my, h, top) {
       foot.z = player.z - lx * sn + lz * c;
     }
   }
-  let gy = foot.room ? foot.room.shop.y : world.groundY(foot.x, foot.z, foot.y + 0.7);
+  let gy = foot.room ? foot.room.shop.y + roomRise(foot.room, foot.x, foot.z) : world.groundY(foot.x, foot.z, foot.y + 0.7);
   const hfl = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
   if (hfl) gy = hfl.y;
   else if (!foot.room) {
@@ -108481,6 +109184,7 @@ function roomTo(p, inside) {
   else if (inside && p.jewel) hudMsg(`💎 ${String(p.name || "JEWELRY").toUpperCase()} · BROWSE AT A COUNTER${S.police ? ", OR SMASH A CASE" : ""} · THE ALARM PANEL'S IN THE BACK`, 3400);
   else if (inside && p.hosp) hudMsg(`🏥 ${String(p.name || "HOSPITAL").toUpperCase()} · RECEPTION ON YOUR LEFT · FOLLOW THE RED LINE`, 3400);
   else if (inside && p.kind === "mall" && p.arcade) hudMsg(`🕹️ ${String(p.name || "ARCADE").toUpperCase()} · WALK UP TO A CABINET, THE CLAW MACHINE OR THE SNACK BAR`, 3e3);
+  else if (inside && p.cine) hudMsg(`🎬 ${String(p.name).toUpperCase()} · POPCORN ON THE RIGHT · THE FILM'S STRAIGHT THROUGH THE CURTAINS, SIT ANYWHERE`, 3600);
   else if (inside && p.bowl) hudMsg(`🎳 ${String(p.name).toUpperCase()} · STEP UP TO ANY LANE TO BOWL · SNACKS ON THE RIGHT`, 3400);
   else if (inside && p.golf) hudMsg(`⛳ ${String(p.name).toUpperCase()} · WALK ONTO THE COURSE TO PLAY`, 3e3);
   else if (inside && p.kind === "mall" && p.gamazon) hudMsg("🎮 GAMAZON · CONSOLES, NEW GAMES, ACCESSORIES, PRE-OWNED · WALK UP TO A COUNTER", 3e3);
@@ -111017,6 +111721,7 @@ function footCamStep(dt) {
   if (foot.cake && cakeCam(dt)) return;
   if (foot.bowl && bowlCam(dt)) return;
   if (foot.pool && poolCam(dt)) return;
+  if (CINE.big && cineCam()) return;
   if (W2.swingP && W2.swingP.fun && W2.swingP.sy != null && !vr.presenting && funCam(dt)) return;
   if (fpOn()) {
     fpCam(dt);
@@ -111060,7 +111765,8 @@ function footCamStep(dt) {
     let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     lx = Math.max(sh.x - sh.w / 2 + 0.4, Math.min(sh.x + sh.w / 2 - 0.4, lx));
     lz = Math.max(sh.z - sh.d / 2 + 0.4, Math.min(sh.z + sh.d / 2 - 0.4, lz));
-    want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4, Math.min(want.y, sh.y + sh.h - 0.35)), p.z - lx * sn + lz * c);
+    const ro = roomOff();
+    want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4 + ro, Math.min(want.y, sh.y + sh.h - 0.35 + Math.max(0, ro))), p.z - lx * sn + lz * c);
   }
   if (hf) want.y = Math.min(want.y, hf.y + 2.8);
   {
@@ -115561,6 +116267,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   }
   const eye2 = Math.max(0.9, Math.min(1.9, vp[3] || 1.62));
   d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(4, fw[2] || 0)), W22.z);
+  if (RP && foot && foot.room) mallRemote(d.g, W22);
   d.g.rotation.set(0, W22.h, 0);
   d.head.rotation.set(-vp[2] * 0.85, 0, 0);
   const T3 = [null, null], st = W22.st;
@@ -116456,7 +117163,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -118291,6 +118998,13 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && data.m.k === "cine") {
+    try {
+      cineMsg(data.from, data.m.j);
+    } catch {
+    }
+    return;
+  }
   if (type === "ride" && data && data.m && data.m.k === "bowl") {
     try {
       bowlRemoteMsg(data.from, data.m.j);
@@ -119550,6 +120264,8 @@ var PLACE_KINDS = [
   ["bar", "Bars & pubs", 1],
   ["hosp", "Hospitals", 1],
   ["bowl", "Bowling", 1],
+  ["cinema", "Cinemas", 1],
+  ["drivein", "Drive-ins", 1],
   ["minigolf", "Mini golf", 1],
   ["zoo", "Zoos", 1],
   ["mall", "Malls", 1],
@@ -119631,14 +120347,18 @@ function placesFromWorld() {
   }
   for (const p of world.pois) {
     if (p.lm) continue;
-    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
+    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
     const [la, lo] = world.unproj(p.x, p.z);
-    ch = placeNote(p.bowl || p.golf ? String(p.mid) : p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
+    ch = placeNote(p.bowl || p.golf || p.cine ? String(p.mid) : p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
   }
   for (const q of world.golf || []) if (!q.room) {
     const [la, lo] = world.unproj(q.x, q.z);
     ch = placeNote(q.key.slice(3), "minigolf", la, lo, q.name) || ch;
+  }
+  for (const q of world.drivein || []) {
+    const [la, lo] = world.unproj(q.x, q.z);
+    ch = placeNote(q.key.slice(6), "drivein", la, lo, q.name) || ch;
   }
   for (const q of world.zoos || []) {
     const [la, lo] = world.unproj(q.x, q.z);
@@ -119647,7 +120367,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -120268,11 +120988,11 @@ function drawMini() {
     c.font = "800 9px Satoshi, Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })));
+    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })));
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.nest ? "nest" : p.lm ? "landmark" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.nest ? "nest" : p.lm ? "landmark" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       if (Math.hypot(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
       c.fillStyle = "rgba(0,0,0,.4)";
       c.beginPath();
@@ -121021,45 +121741,537 @@ function hostPlaces(k, d) {
   const h = world.hostRoomIn(d);
   if (h && !h.ok) applyT = Math.min(applyT, 0.1);
 }
-/* only the floor you're on is drawn */
-function mallFloorStep() {
-  const p = foot && foot.room, I = p && p.mallI;
-  if (!I || !I.secG || I.secG.length < 2) return;
-  const n = p.airport.secs ? lifeSec(p, foot.x, foot.z) : 0;
-  if (I.secN === n) return;
-  I.secN = n;
-  I.secG.forEach((g, i) => g.visible = i === n);
+/* ---------- the pictures: one film to a cinema, the same for everybody. Left alone, every cinema works through the list by the clock,
+   so two people walking in together see the same scene; anybody can put something else on, and it starts from the beginning for all
+   who are there. The film itself comes straight from archive.org ---------- */
+function roomRise(p, x, z) {
+  const H = p && p.airport && p.airport.hall;
+  if (!H) return 0;
+  const lz = (x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw), d = H.z0 - lz;
+  return lz < H.z1 - 1 ? 0 : -CINE.DROP * Math.max(0, Math.min(CINE.ROWS - 1, (d - 4.2) / CINE.P));
 }
-/* up and down the escalators */
-function mallFloorGo(p, to) {
-  const S2 = p.airport.secs, q = S2[to];
-  if (!q) return false;
+/* how far off the floor's usual height the camera's box should sit: up an escalator, or down the front of a cinema */
+var roomOff = () => {
+  const p = foot && foot.room;
+  return !p ? 0 : W2.escP && W2.escP.p === p ? foot.y - p.shop.y : W2.sitP ? roomRise(p, foot.x, foot.z) : roomRise(p, foot.x, foot.z);
+};
+var cineLen = (F2) => F2.m * 60;
+function cineSched(key2) {
+  const G = 90, tot = CINE_FILMS.reduce((a, q) => a + cineLen(q) + G, 0), now = Date.now() / 1e3;
+  let u = (now + nameHash(key2) % 5e4) % tot;
+  for (let i = 0; i < CINE_FILMS.length; i++) {
+    const l = cineLen(CINE_FILMS[i]) + G;
+    if (u < l) return { f: i, at: u - G * 0.5 };
+    u -= l;
+  }
+  return { f: 0, at: 0 };
+}
+/* what's playing there, and how far in */
+function cineShow(key2) {
+  const s = CINE.st.get(key2);
+  if (s) {
+    const at = (performance.now() - s.t0) / 1e3, F2 = CINE_FILMS[s.f];
+    if (at < (CINE.f === s.f && CINE.dur > 60 ? CINE.dur : cineLen(F2)) + 8) return { f: s.f, at };
+    CINE.st.delete(key2);
+  }
+  return cineSched(key2);
+}
+/* the screen you can see from here: [place, how loud] */
+function cineHere() {
+  if (mode !== "world" || W2.flight) return null;
+  const me = foot || player;
+  if (foot && foot.room) {
+    const p = foot.room, H = p.airport && p.airport.hall;
+    if (!H) return null;
+    const lz = (foot.x - p.x) * Math.sin(p.yaw) + (foot.z - p.z) * Math.cos(p.yaw), sec = p.airport.secs;
+    if (sec && !sec[lifeSec(p, foot.x, foot.z)].hall) return null;
+    const inn = lz < H.z0 + 0.4, [x, z] = shopW(p, H.scr.x, H.scr.z);
+    return { key: p.key, p, hall: true, x, y: p.shop.y + H.scr.y, z, yaw: p.yaw, w: H.scr.w, h: H.scr.h, vol: inn ? 1 : 0.22, inn, name: p.name };
+  }
+  let b = null, bd = 170;
+  for (const q of world.drivein || []) {
+    const d = Math.hypot(q.x - me.x, q.z - me.z);
+    if (d < bd) bd = d, b = q;
+  }
+  return b ? { key: b.key, drive: b, x: b.x + Math.sin(b.yaw) * b.scr.z, y: b.y + b.scr.y, z: b.z + Math.cos(b.yaw) * b.scr.z, yaw: b.yaw, w: b.scr.w, h: b.scr.h, vol: bd > 135 ? 0 : Math.min(1, (135 - bd) / 60), inn: bd < 120, name: b.name } : null;
+}
+/* the card on the screen while the reel's being found */
+function cineSlate(F2, a, b) {
+  const c = CINE.cv || (CINE.cv = Object.assign(document.createElement("canvas"), { width: 1024, height: 576 })), x = c.getContext("2d"), g = x.createRadialGradient(512, 260, 60, 512, 288, 620);
+  g.addColorStop(0, F2.c);
+  g.addColorStop(1, "#07070a");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 1024, 576);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#fff";
+  x.font = "150px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
+  x.fillText(F2.e, 512, 180);
+  x.font = "900 66px 'Trebuchet MS',Arial,sans-serif";
+  x.fillStyle = "#ffe8b0";
+  x.fillText(F2.t, 512, 330, 960);
+  x.font = "600 32px 'Trebuchet MS',Arial,sans-serif";
+  x.fillStyle = "#e6e6ec";
+  x.fillText(a, 512, 410, 960);
+  x.globalAlpha = 0.75;
+  x.fillText(b || "", 512, 462, 960);
+  x.globalAlpha = 1;
+  if (!CINE.sT) CINE.sT = new THREE76.CanvasTexture(c), CINE.sT.colorSpace = THREE76.SRGBColorSpace;
+  CINE.sT.needsUpdate = true;
+  CINE.slateK = a;
+}
+function cineEl() {
+  if (CINE.el) return CINE.el;
+  const v = CINE.el = document.createElement("video");
+  v.playsInline = true;
+  v.setAttribute("playsinline", "");
+  v.crossOrigin = "anonymous";
+  v.preload = "auto";
+  v.addEventListener("error", () => v.getAttribute("src") && cineNext());
+  v.addEventListener("loadedmetadata", () => {
+    CINE.dur = Number.isFinite(v.duration) ? v.duration : 0;
+    CINE.seekT = 0;
+  });
+  CINE.vT = new THREE76.VideoTexture(v);
+  CINE.vT.colorSpace = THREE76.SRGBColorSpace;
+  /* some phones only allow sound after a touch: the next one turns it on */
+  addEventListener("pointerdown", () => {
+    if (CINE.on && v.muted && !CINE.mute) v.muted = false;
+  }, { passive: true });
+  return v;
+}
+/* the best copy of a film: not the enormous one, not the postage stamp */
+function cinePickFile(files) {
+  const L = (files || []).filter((q) => q && /\.mp4$/i.test(q.name || "") && !/trailer|sample|thumb/i.test(q.name)).map((q) => ({ n: q.name, s: +q.size || 4e8, h: +q.height || 0 })), k = (q) => Math.abs(Math.log(q.s / 3.5e8)) + (q.h && q.h < 300 ? 0.7 : 0) + (q.h > 800 ? 0.6 : 0) + (/512kb/i.test(q.n) ? 0.5 : 0) + (q.s > 11e8 ? 1.5 : 0);
+  return L.sort((a, b) => k(a) - k(b) || (a.n < b.n ? -1 : 1)).map((q) => q.n);
+}
+async function cineLoad(i) {
+  const F2 = CINE_FILMS[i], tok = CINE.tok = (CINE.tok || 0) + 1, v = cineEl();
+  CINE.f = i;
+  CINE.fail = false;
+  CINE.dur = 0;
+  CINE.url = [];
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+  cineSlate(F2, "THREADING THE PROJECTOR…", "from the Internet Archive");
+  let names = CINE.files[F2.id];
+  if (!names) {
+    names = F2.f ? [F2.f] : [];
+    try {
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 12e3), r = await fetch(`https://archive.org/metadata/${encodeURIComponent(F2.id)}`, { signal: c.signal });
+      if (r.ok) {
+        const j = await r.json(), L = cinePickFile(j.files);
+        if (L.length) names = CINE.files[F2.id] = [...new Set([...L.slice(0, 2), ...names])];
+      }
+      clearTimeout(to);
+    } catch {
+    }
+  }
+  if (CINE.tok !== tok) return;
+  const enc = (n) => n.split("/").map(encodeURIComponent).join("/");
+  /* the Archive has one door for pages that want to draw its films, and the ordinary one */
+  CINE.url = names.flatMap((n) => [`https://archive.org/cors/${F2.id}/${enc(n)}`, `https://archive.org/download/${F2.id}/${enc(n)}`]);
+  cineNext();
+}
+function cineNext() {
+  const v = cineEl(), u = CINE.url.shift(), F2 = CINE_FILMS[CINE.f];
+  if (!u) {
+    CINE.fail = true;
+    cineSlate(F2, "THIS SCREEN CAN'T GET THE REEL", vr.presenting ? "Try another film" : "Tap 🖵 to watch it on your own screen");
+    return;
+  }
+  v.src = u;
+  cinePlay(v);
+}
+function cinePlay(v) {
+  v.muted = !!CINE.mute;
+  try {
+    const p = v.play();
+    p && p.catch && p.catch((e) => {
+      if (e && e.name === "NotAllowedError") {
+        v.muted = true;
+        v.play().catch(() => {
+        });
+      }
+    });
+  } catch {
+  }
+}
+/* put a film on, for everybody in there */
+function cinePut(i, key2 = CINE.on && CINE.on.key) {
+  if (!key2 || !CINE_FILMS[i]) return;
+  CINE.st.set(key2, { f: i, t0: performance.now() });
+  cineTell(key2);
+  hudMsg(`${CINE_FILMS[i].e} NOW SHOWING · ${CINE_FILMS[i].t.toUpperCase()} (${CINE_FILMS[i].y})`, 3e3);
+  return "";
+}
+function cineTell(key2, to, ask) {
+  if (!net.active) return;
+  const s = CINE.st.get(key2), j = JSON.stringify(ask ? { r: key2, q: 1 } : s ? { r: key2, f: s.f, e: +((performance.now() - s.t0) / 1e3).toFixed(1) } : null);
+  if (!ask && !s) return;
+  for (const id of to ? [to] : net.players.keys()) if (id !== net.myId) try {
+    net.sendTo(id, { k: "cine", j });
+  } catch {
+  }
+}
+function cineMsg(from, j) {
+  const m = JSON.parse(String(j || "null"));
+  if (!m || typeof m.r !== "string" || m.r.length > 90) return;
+  if (m.q) return cineTell(m.r, from);
+  if (!Number.isInteger(m.f) || !CINE_FILMS[m.f] || !(m.e >= 0 && m.e < 2e4)) return;
+  const o = CINE.st.get(m.r), t0 = performance.now() - m.e * 1e3;
+  if (o && o.f === m.f && Math.abs(o.t0 - t0) < 1500) return;
+  /* the later start wins, so everybody ends up on the same one */
+  if (o && o.t0 > t0 + 1500) return;
+  if (CINE.st.size > 60) CINE.st.clear();
+  CINE.st.set(m.r, { f: m.f, t0 });
+  if (CINE.on && CINE.on.key === m.r) hudMsg(`${CINE_FILMS[m.f].e} ${String(net.players.get(from)?.name || "A FRIEND").toUpperCase().slice(0, 16)} PUT ON ${CINE_FILMS[m.f].t.toUpperCase()}`, 3e3);
+}
+function cineMenu() {
+  if (!CINE.on) return false;
+  const cur = cineShow(CINE.on.key).f;
+  if (vr.presenting) {
+    const B2 = CINE.vrB || (CINE.vrB = { i: cur, t: 0 }), now = performance.now();
+    if (B2.t && now - B2.t < 2600 && B2.t !== 0) {
+      B2.t = 0;
+      cinePut(B2.i);
+      return true;
+    }
+    B2.i = (B2.i + 1) % CINE_FILMS.length;
+    B2.t = now;
+    hudMsg(`${CINE_FILMS[B2.i].e} ${CINE_FILMS[B2.i].t.toUpperCase()} (${CINE_FILMS[B2.i].y}) · X AGAIN NOW TO PLAY IT, WAIT FOR THE NEXT ONE`, 2600);
+    return true;
+  }
+  airPanelShow(CINE.on.name || "What's on", "Pick a film. It starts from the beginning for everyone here", CINE_FILMS.map((F2, i) => ({ ic: F2.e, name: `${F2.t} (${F2.y})`, desc: `${F2.s} · ${F2.m >= 60 ? Math.floor(F2.m / 60) + " h " : ""}${F2.m % 60} min${F2.q ? " · silent" : ""}${i === cur ? " · ON NOW" : ""}`, price: 0, go: () => cinePut(i) })));
+  return true;
+}
+/* for a phone that won't let the film onto the big screen: the Archive's own player, over the game */
+function cineOwn() {
+  if (CINE.box) {
+    CINE.box.remove();
+    CINE.box = null;
+    return;
+  }
+  const s = cineShow(CINE.on.key), F2 = CINE_FILMS[s.f], b = CINE.box = document.createElement("div");
+  b.style.cssText = "position:fixed;left:50%;top:max(64px,9vh);transform:translateX(-50%);z-index:41;width:min(94vw,860px);background:#000;border-radius:14px;overflow:hidden;box-shadow:0 12px 40px #000a";
+  b.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;font:700 14px system-ui"><span style="flex:1">${F2.e} ${escapeHtml(F2.t)}</span><button data-x aria-label="Close" style="min-width:44px;min-height:40px;border:0;border-radius:10px;background:#3a4556;color:#fff;font:700 16px system-ui">✕</button></div><iframe allow="autoplay; fullscreen" allowfullscreen style="display:block;width:100%;aspect-ratio:16/10;border:0" src="https://archive.org/embed/${encodeURIComponent(F2.id)}?autoplay=1&start=${Math.max(0, s.at | 0)}"></iframe>`;
+  b.querySelector("[data-x]").onclick = cineOwn;
+  document.body.appendChild(b);
+}
+function cineUi(show2) {
+  let U3 = CINE.ui;
+  if (!U3) {
+    if (!show2) return;
+    U3 = CINE.ui = document.createElement("div");
+    U3.id = "cineBar";
+    U3.style.cssText = "position:fixed;right:max(12px,env(safe-area-inset-right));top:24%;z-index:21;display:flex;gap:8px;padding:8px;border-radius:18px;background:rgba(20,12,18,.86);color:#fff";
+    const btn = (t2, aria, fn) => {
+      const b = document.createElement("button");
+      b.textContent = t2;
+      b.setAttribute("aria-label", aria);
+      b.style.cssText = "width:48px;height:46px;border-radius:12px;border:0;background:#5c1a28;color:#fff;font:700 21px system-ui;cursor:pointer;touch-action:manipulation";
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn(b);
+      });
+      U3.appendChild(b);
+      return b;
+    };
+    btn("🎬", "Choose a film", () => cineMenu());
+    CINE.bBig = btn("🖵", "Fill my screen with the film", () => {
+      if (CINE.fail) return cineOwn();
+      CINE.big = !CINE.big;
+      W2.snapCam = true;
+    });
+    CINE.bMute = btn("🔊", "Sound on or off", (b) => {
+      CINE.mute = !CINE.mute;
+      cineEl().muted = !!CINE.mute;
+      b.textContent = CINE.mute ? "🔇" : "🔊";
+    });
+    document.body.appendChild(U3);
+  }
+  U3.hidden = !show2;
+  U3.style.display = show2 ? "flex" : "none";
+}
+/* the camera, square on to the screen and just far enough back to see all of it */
+function cineCam() {
+  const S3 = CINE.on;
+  if (!CINE.big || !S3 || !S3.inn || vr.presenting) return false;
+  const M2 = CINE.mesh, w2 = M2 ? M2.scale.x : S3.w, h = M2 ? M2.scale.y : S3.h, far = S3.drive ? 60 : CINE.D - 3.5;
+  let fov = 46;
+  const need = () => Math.max(h / 2 / Math.tan(fov * Math.PI / 360), w2 / 2 / (Math.tan(fov * Math.PI / 360) * camera.aspect)) * 1.03;
+  while (need() > far && fov < 100) fov += 2;
+  const d = Math.min(far, need());
+  camera.position.set(S3.x + Math.sin(S3.yaw) * d, S3.y, S3.z + Math.cos(S3.yaw) * d);
+  camera.lookAt(S3.x, S3.y, S3.z);
+  if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 0.1) {
+    camera.fov = fov;
+    camera.near = 0.1;
+    camera.updateProjectionMatrix();
+  }
+  CINE.wasBig = true;
+  if (myWalker) myWalker.d.g.visible = false;
+  return true;
+}
+function cineStep(dt) {
+  const S3 = cineHere(), was = CINE.on;
+  CINE.on = S3;
+  const night = (W2.nightK || 0) > 0.25;
+  for (const q of world.drivein || []) if (q.night) q.night.visible = night;
+  if (CINE.wasBig && !(CINE.big && S3 && S3.inn)) {
+    CINE.wasBig = CINE.big = false;
+    camera.fov = 62;
+    camera.updateProjectionMatrix();
+    if (myWalker && !vr.presenting) myWalker.d.g.visible = true;
+  }
+  if (CINE.big && foot && foot.sp > 0.5) CINE.big = false;
+  cineUi(!!S3 && !vr.presenting && !paused && S3.inn && !(S3.drive && !foot && Math.abs(player.speed) > 3));
+  if (!S3) {
+    if (CINE.mesh) CINE.mesh.visible = false;
+    if (CINE.el && !CINE.el.paused) CINE.el.pause();
+    if (CINE.box) cineOwn();
+    if (was) airPanelClose();
+    CINE.idle = (CINE.idle || 0) + dt;
+    /* gone for a minute: let the film go, so it stops downloading */
+    if (CINE.idle > 60 && CINE.f >= 0 && CINE.el) {
+      CINE.f = -1;
+      CINE.tok++;
+      CINE.url = [];
+      CINE.el.removeAttribute("src");
+      CINE.el.load();
+    }
+    return;
+  }
+  CINE.idle = 0;
+  if (!was || was.key !== S3.key) {
+    cineTell(S3.key, null, true);
+    if (S3.drive) hudMsg(`🎬 ${S3.name.toUpperCase()} · PARK FACING THE SCREEN`, 2800);
+  }
+  const v = cineEl(), s = cineShow(S3.key), F2 = CINE_FILMS[s.f];
+  if (!CINE.mesh) {
+    CINE.mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), new THREE76.MeshBasicMaterial({ toneMapped: false, fog: false }));
+    CINE.mesh.name = "film";
+    scene.add(CINE.mesh);
+  }
+  if (CINE.f !== s.f) cineLoad(s.f);
+  const M2 = CINE.mesh, live = v.readyState >= 2 && !CINE.fail && s.at >= 0, tex4 = live ? CINE.vT : CINE.sT, ar = live && v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9, w2 = Math.min(S3.w, S3.h * ar);
+  M2.visible = true;
+  if (M2.material.map !== tex4) {
+    const need = !M2.material.map;
+    M2.material.map = tex4;
+    if (need) M2.material.needsUpdate = true;
+  }
+  M2.position.set(S3.x + Math.sin(S3.yaw) * 0.12, S3.y, S3.z + Math.cos(S3.yaw) * 0.12);
+  M2.rotation.y = S3.yaw;
+  M2.scale.set(w2, w2 / ar, 1);
+  if (S3.hall && !S3.p.airport.hall.folk) {
+    /* a few people already sat down, in seats nobody else can then have */
+    S3.p.airport.hall.folk = true;
+    try {
+      const L = S3.p.mallI.L.seats, r = mulberry(nameHash(S3.key) >>> 0), Q3 = [];
+      for (let k = 0; k < 13; k++) {
+        const C2 = L.map((q, i) => [q, i]).filter(([q]) => q[7] != null && !q.no), c = C2[r() * C2.length | 0];
+        if (!c) break;
+        c[0].no = true;
+        Q3.push({ x: c[0][0], y: c[0][7], z: c[0][1], seated: true });
+      }
+      const [m] = crewMesh(Q3);
+      S3.p.roomG.add(m);
+    } catch {
+    }
+  }
+  /* loud where you are, and in time with everybody else */
+  try {
+    v.volume = Math.max(0, Math.min(1, S3.vol * (Number.isFinite(+S.master) ? +S.master : 1)));
+  } catch {
+  }
+  if (S3.vol <= 0 && !v.paused) v.pause();
+  if ((CINE.t -= dt) > 0) return;
+  CINE.t = 0.5;
+  if (CINE.fail || !v.getAttribute("src")) return;
+  if (s.at < 0) {
+    cineSlate(F2, "STARTING IN A MINUTE", F2.s);
+    if (!v.paused) v.pause();
+    return;
+  }
+  if (v.paused && S3.vol > 0 && !v.ended) cinePlay(v);
+  if (v.readyState >= 1) {
+    const off = v.currentTime - s.at, now = performance.now();
+    if (v.duration && s.at > v.duration) return;
+    if (Math.abs(off) > 2.5) {
+      /* a long jump means waiting for more film to arrive, so not over and over */
+      if (now - (CINE.seekT || 0) > 9e3) {
+        CINE.seekT = now;
+        try {
+          v.currentTime = s.at + (CINE.seekN ? 1.5 : 0);
+          CINE.seekN = 1;
+        } catch {
+        }
+      }
+      v.playbackRate = 1;
+    } else v.playbackRate = off > 0.35 ? 0.97 : off < -0.35 ? 1.03 : 1;
+  }
+  if (!live && CINE.slateK === "STARTING IN A MINUTE") cineSlate(F2, "THREADING THE PROJECTOR…", "from the Internet Archive");
+}
+/* what the button does in a cinema */
+function cineAct(p) {
+  const H = p.airport.hall;
+  if (!H) return null;
+  const near = (a, b, r) => {
+    const [x, z] = shopW(p, a, b);
+    return Math.hypot(foot.x - x, foot.z - z) < r;
+  }, sec = p.airport.secs, inHall = !sec || sec[lifeSec(p, foot.x, foot.z)].hall;
+  if (sec && !inHall) {
+    /* the doors at the back of the mall's cinema */
+    const n = lifeSec(p, foot.x, foot.z);
+    for (const S2 of p.airport.shops) if (S2.cine && (S2.sec || 0) === n && near(S2.stand[0] + Math.sign(S2.stand[0]) * 1.2, S2.stand[1] + 3.3, 1.7)) return { ic: "🎬", label: "Go in and watch", go: () => cineGo(p, true, S2) };
+    return null;
+  }
+  if (sec && near(0, H.z0 - 0.9, 1.7)) return { ic: "🚪", label: "Back to the mall", go: () => cineGo(p, false) };
+  if (p.cine && near(...p.airport.shops.find((q) => q.id === "cinetix").stand, 2.2)) return { ic: "🎬", label: "What's on?", go: cineMenu };
+  const lz = (foot.x - p.x) * Math.sin(p.yaw) + (foot.z - p.z) * Math.cos(p.yaw);
+  /* standing among the seats, the seats come first */
+  if (lz < H.z0 - 0.6 && !seatsNear(1.15).length) return { ic: "🎬", label: "Choose a film", go: cineMenu };
+  return null;
+}
+function cineGo(p, inn, S2) {
+  if (inn) p.cineFrom = [S2.stand[0] - Math.sign(S2.stand[0]) * 1.4, S2.stand[1] + 1.6];
   fadeSwap(() => {
     if (!foot || foot.room !== p) return;
-    [foot.x, foot.z] = airW(p, [0, q.esc[1] + 0.6]);
-    foot.body = foot.yaw = p.yaw;
-    foot.dir = foot.body;
+    const H = p.airport.hall, q = inn ? [0, H.z0 - 1.6] : p.cineFrom || [0, -2.6];
+    [foot.x, foot.z] = shopW(p, q[0], q[1]);
+    foot.y = p.shop.y;
+    foot.body = foot.yaw = footCam.yaw = inn ? p.yaw + Math.PI : p.yaw;
+    foot.dir = null;
     foot.sp = 0;
-    footCam.yaw = foot.body;
     W2.snapCam = true;
     vr.recenterAt = performance.now() + 30;
     mallFloorStep();
   });
+  return true;
+}
+/* ---------- a mall's floors sit on top of each other. Each is worked out in a place of its own (so nobody upstairs bumps into a wall
+   downstairs), and the others are moved to where they'd be from here: lean on the rail and there they are ---------- */
+function mallStack(p, n) {
+  const I = p.mallI, S2 = p.airport.secs;
+  I.secG.forEach((g, i) => {
+    const d = S2[i].o - S2[n].o, up2 = !S2[n].hall && !S2[i].hall && Math.abs(d) <= 2;
+    g.visible = i === n || up2;
+    if (up2) g.position.set(0, d * MALL.UP, S2[n].z0 - S2[i].z0);
+    const c = up2 && i !== n ? g.userData.folk && g.userData.folk() : g.userData.crew;
+    if (c) c.visible = i !== n;
+  });
+}
+function mallFloorStep() {
+  const p = foot && foot.room, I = p && p.mallI;
+  if (W2.escP && W2.escP.p !== p) W2.escP = null;
+  if (!I || !I.secG || !p.airport.secs) return;
+  const S2 = p.airport.secs, n = lifeSec(p, foot.x, foot.z);
+  if (I.secN !== n) {
+    I.secN = n;
+    mallStack(p, n);
+  }
+  const lz = (foot.x - p.x) * Math.sin(p.yaw) + (foot.z - p.z) * Math.cos(p.yaw) + 2, k = performance.now() / 1e3 * 0.62 % 1;
+  I.secG.forEach((g, i) => {
+    if (!g.visible) return;
+    for (const m of g.userData.rest || []) {
+      const e = m.userData.esc;
+      if (e) {
+        /* the stairs move: one step's length and back again, over and over */
+        const f = e.s > 0 ? k : 1 - k;
+        m.position.y = f * MALL.UP / 33;
+        m.position.z = e.zf - f * 14 / 33;
+      } else m.visible = i === n && (m.userData.fz == null || Math.abs(m.userData.fz - lz) < 62);
+    }
+  });
+  /* walk onto one and it takes you */
+  if (!W2.escP && foot.sp > 0.3 && foot.dir != null && !W2.sitP && !S2[n].hall) {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = (foot.x - p.x) * c - (foot.z - p.z) * s, d = Math.cos(foot.dir - p.yaw), q = lz - 2 - S2[n].z0;
+    if (Math.abs(lx - 1.45) < 0.6 && q < -6 && q > -7.3 && d < -0.5) mallFloorGo(p, S2.findIndex((v) => v.o === S2[n].o + 1));
+    else if (Math.abs(lx + 1.45) < 0.6 && q < -21 && q > -22.3 && d > 0.5) mallFloorGo(p, S2.findIndex((v) => v.o === S2[n].o - 1));
+  }
+}
+function mallFloorGo(p, to) {
+  const S2 = p.airport.secs, n = lifeSec(p, foot.x, foot.z);
+  if (!S2[to] || W2.escP) return false;
+  W2.escP = { p, n, to, up: S2[to].o > S2[n].o, u: 0 };
+  hudMsg(`${W2.escP.up ? "⬆️" : "⬇️"} ${S2[to].t.toUpperCase()}`, 1800);
   try {
-    Audio2.chime(to ? 7 : 5);
+    Audio2.chime(W2.escP.up ? 7 : 5);
   } catch {
   }
-  hudMsg("🛗 " + q.t.toUpperCase(), 1500);
   return true;
+}
+/* on the escalator: stand still and it carries you, walk and you're there sooner */
+function escRide(dt, mx, my) {
+  const E = W2.escP, p = E.p, S2 = p.airport.secs, a = S2[E.n].z0, z0 = E.up ? a - 6.2 : a - 21.8, z1 = E.up ? a - 21.8 : a - 6.2, x = E.up ? 1.45 : -1.45;
+  if (!foot || foot.room !== p) {
+    W2.escP = null;
+    return;
+  }
+  const v = 1.75 + (my > 0.3 ? 1.9 : 0);
+  if (!E.first) {
+    /* step onto it from wherever you were standing */
+    E.first = true;
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    E.ox = (foot.x - p.x) * c - (foot.z - p.z) * s - x;
+    E.oz = (foot.x - p.x) * s + (foot.z - p.z) * c - z0;
+  }
+  E.u += v * dt;
+  const L = 15.6, u = Math.min(L, E.u), f = Math.max(0, 1 - E.u / 1.1), k = Math.max(0, Math.min(1, (u - 0.8) / 14)), y = (E.up ? 1 : -1) * k * MALL.UP;
+  [foot.x, foot.z] = shopW(p, x + E.ox * f, z0 + (z1 - z0) * u / L + E.oz * f);
+  foot.y = p.shop.y + y;
+  foot.body = p.yaw + (E.up ? Math.PI : 0);
+  if (vr.presenting || fpOn()) foot.yaw = foot.body;
+  foot.dir = null;
+  foot.sp = my > 0.3 ? 1.2 : 0;
+  foot.ph += foot.sp * dt * 2;
+  foot.crouch = foot.jy = 0;
+  if (E.u < L) return;
+  /* at the top you're on the next floor, which is worked out somewhere else: everything moves over together, so nothing's seen to */
+  const dz = S2[E.to].z0 - a, dy = -y, wx = dz * Math.sin(p.yaw), wz = dz * Math.cos(p.yaw);
+  W2.escP = null;
+  foot.x += wx;
+  foot.z += wz;
+  foot.y = p.shop.y;
+  camera.position.x += wx;
+  camera.position.y += dy;
+  camera.position.z += wz;
+  if (footCam.last) footCam.last.x += wx, footCam.last.y += dy, footCam.last.z += wz;
+  mallFloorStep();
 }
 function mallFloorAct(p) {
   const S2 = p.airport.secs;
-  if (!S2) return null;
-  const n = lifeSec(p, foot.x, foot.z), [x, z] = airW(p, S2[n].esc);
-  if (Math.hypot(foot.x - x, foot.z - z) > 2.1) return null;
-  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = (foot.x - p.x) * c - (foot.z - p.z) * s, up = S2.findIndex((q) => q.o === S2[n].o + 1), down = S2.findIndex((q) => q.o === S2[n].o - 1), to = up >= 0 && (down < 0 || lx > 0) ? up : down;
-  if (to < 0) return null;
-  return { ic: to === up ? "⬆️" : "⬇️", label: "Escalator to " + S2[to].t, go: () => mallFloorGo(p, to) };
+  if (!S2 || W2.escP) return null;
+  const n = lifeSec(p, foot.x, foot.z);
+  if (S2[n].hall) return null;
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = (foot.x - p.x) * c - (foot.z - p.z) * s, q = (foot.x - p.x) * s + (foot.z - p.z) * c - S2[n].z0, up2 = S2.findIndex((v) => v.o === S2[n].o + 1), down = S2.findIndex((v) => v.o === S2[n].o - 1);
+  const to = up2 >= 0 && Math.hypot(lx - 1.45, q + 5.9) < 1.5 ? up2 : down >= 0 && Math.hypot(lx + 1.45, q + 22) < 1.5 ? down : -1;
+  return to < 0 ? null : { ic: to === up2 ? "⬆️" : "⬇️", label: "Escalator to " + S2[to].t, go: () => mallFloorGo(p, to) };
+}
+/* a friend on another floor of the same mall, seen from this one */
+function mallRemote(g, w2) {
+  const p = foot && foot.room;
+  if (!p || !p.airport || Math.abs(w2.y - p.shop.y) > 12) return;
+  g.position.y += roomRise(p, w2.x, w2.z);
+  const S2 = p.airport.secs;
+  if (!S2) return;
+  const n = lifeSec(p, foot.x, foot.z), m = lifeSec(p, w2.x, w2.z);
+  if (!S2[m].hall) {
+    /* on the escalator: up, or down, with it */
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = (w2.x - p.x) * c - (w2.z - p.z) * s, q = (w2.x - p.x) * s + (w2.z - p.z) * c - S2[m].z0;
+    if (q < -6.2 && q > -21.8 && Math.abs(Math.abs(lx) - 1.45) < 0.6) {
+      if (lx > 0 && S2.some((v) => v.o === S2[m].o + 1)) g.position.y += Math.max(0, Math.min(1, (-q - 7) / 14)) * MALL.UP;
+      else if (lx < 0 && S2.some((v) => v.o === S2[m].o - 1)) g.position.y -= Math.max(0, Math.min(1, (q + 21) / 14)) * MALL.UP;
+    }
+  }
+  if (n === m || S2[n].hall || S2[m].hall) return;
+  const dz = S2[n].z0 - S2[m].z0;
+  g.position.x += dz * Math.sin(p.yaw);
+  g.position.z += dz * Math.cos(p.yaw);
+  g.position.y += (S2[m].o - S2[n].o) * MALL.UP;
 }
 /* a tap on the map's list of shops isn't needed to know who works where: staff appear at the counters near you */
 function mallStaff(p, A, y, dt) {
@@ -136908,6 +138120,7 @@ function casBarHere() {
    step-off z, kind] in the place's own space) ---------- */
 function seatWorld(p, q, floor, dx = 0, dz = 0) {
   const [x, z] = shopW(p, q[0], q[1] + dz), [ox, oz] = shopW(p, q[4], q[5] + dz);
+  floor += q[7] || 0;
   return { x, z, y: floor + q[3], floor, yaw: p.yaw + q[2], ox, oz, kind: q[6] === "sofa" ? "sofa" : q[6] === "armchair" ? "armchair" : "chair", throne: q[6] === "throne" };
 }
 /* the seats of the place you're in: [poi, list, floor, z shift] */
@@ -136932,7 +138145,7 @@ function seatsNear(r) {
   const [p, list, fl, dz] = P, out = [], c = Math.cos(p.yaw), s = Math.sin(p.yaw), X = foot.x - p.x, Z = foot.z - p.z, lx = X * c - Z * s, lz = X * s + Z * c - dz;
   for (const q of list) {
     const d = Math.hypot(q[0] - lx, q[1] - lz);
-    if (d < r) out.push([d, q]);
+    if (d < r && !q.no) out.push([d, q]);
   }
   return out.sort((a, b) => a[0] - b[0]).map(([, q]) => seatWorld(p, q, fl, 0, dz));
 }
@@ -138353,6 +139566,14 @@ function phoneStep(dt) {
     }
   }
   TREE_T.value = performance.now() / 1e3 % 3600;
+  try {
+    cineStep(dt);
+  } catch (e) {
+    if (!W2.cineErr) {
+      W2.cineErr = 1;
+      console.warn("[overpass] cinema", e);
+    }
+  }
   try {
     funStep(dt);
   } catch (e) {
@@ -141115,7 +142336,7 @@ function airAct() {
   }
   for (const k of A.checkin) if (near(k.stand, 1.8)) return { ic: "✈️", label: "Book a flight", go: vr.presenting ? vrGo : bookOpen };
   {
-    const fa = mallFloorAct(p);
+    const fa = mallFloorAct(p) || cineAct(p);
     if (fa) return fa;
   }
   for (const S2 of A.shops) if (S2.id !== "arcclaw" && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcplay" ? "🕹️" : S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "arcplay" ? "Play at the " : S2.id === "barbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
@@ -141843,13 +143064,13 @@ function airRoute(p, A, n) {
     /* out of the shop into the corridor, along it, and in at the next door: not through the walls */
     const lx = (v) => (v[0] - p.x) * Math.cos(p.yaw) - (v[1] - p.z) * Math.sin(p.yaw), x0 = lx([n.x, n.z]), x1 = lx([tx2, tz]);
     if (Math.abs(x0) > 6.6) n.path.push(airW(p, [Math.sign(x0) * 5.4, a]));
-    if (Math.abs(x0) > 6.6 || Math.abs(x1) > 6.6 || Math.abs(a - b) > 14) n.path.push(airW(p, [(Math.sign(x1) || 1) * (Math.abs(x1) > 6.6 ? 5.4 : 2.6), b]));
+    if (Math.abs(x0) > 6.6 || Math.abs(x1) > 6.6 || Math.abs(a - b) > 14) n.path.push(airW(p, [(Math.sign(x1) || 1) * 5.4, b]));
   }
   n.path.push([tx2, tz]);
   n.wait = 6 + Math.random() * 20;
   n.gone = Math.random() < 0.15;
   if (n.gone && (p.hosp || bar2)) n.path.push(...lmWay(bar2 || p, [tx2, tz], airW(p, [0, -2.2])) || []);
-  if (n.gone && p.plan) n.path.push(airW(p, [2.6, b]));
+  if (n.gone && p.plan) n.path.push(airW(p, [5.4, b]));
   if (n.gone) n.path.push(p.plan && foot ? lifeExit(p, n) : airW(p, [0, -2.2]));
 }
 var airNid = Math.floor(Math.random() * 9e5);
@@ -143173,6 +144394,7 @@ function swingRide(dt, mx, my) {
 function swingsIdle(dt) {
   if (!world.swings) return;
   for (const S2 of world.swings) {
+    if (S2.im) swingSet(S2);
     if (S2.busy || !S2.g) continue;
     if (Math.abs(S2.g.rotation.x) < 1e-3 && Math.abs(S2.v || 0) < 1e-3) continue;
     const w2 = 9.8 / S2.L;
