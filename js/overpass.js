@@ -39050,6 +39050,7 @@ function poiMaterials() {
     solid: kitMat(worldMat({ vertexColors: true, flatShading: true, roughness: 0.62, metalness: 0.08 })),
     floorz: kitMat(worldMat({ vertexColors: true, flatShading: true, roughness: 0.62, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })),
     glow: new THREE15.MeshBasicMaterial({ vertexColors: true }),
+    mach: machMat(),
     wic: new THREE15.MeshBasicMaterial({ map: wic }),
     wicSq: new THREE15.MeshBasicMaterial({ map: wicSq }),
     bq: new THREE15.MeshBasicMaterial({ map: bq }),
@@ -40974,21 +40975,190 @@ function vaultDoor() {
   g.userData.mats = [steel, dark, brass];
   return g;
 }
+/* ---------- cash machines and gas pumps: everything small on them (screens, keys, slots, buttons) is one picture on a few flat
+   panels instead of dozens of little boxes. What's lit has its own copy of the picture, so at night only the screens glow ---------- */
+var MACH_AT = { pump: [0, 0, 200, 408], low: [208, 0, 200, 230], scr: [208, 238, 200, 144], pad: [208, 388, 200, 40], head: [208, 434, 200, 76], body: [424, 4, 40, 24], dark: [424, 36, 40, 24], steel: [424, 68, 40, 24], hose: [424, 100, 40, 24], edge: [424, 132, 40, 24], white: [424, 164, 40, 24] };
+var MACH_M = null;
+function machMat() {
+  if (MACH_M) return MACH_M;
+  const mk = (lit) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const x = c.getContext("2d"), F3 = (col3, a, b, w2, h, r = 0) => {
+      x.fillStyle = col3;
+      if (!r) return x.fillRect(a, b, w2, h);
+      x.beginPath();
+      x.roundRect(a, b, w2, h, r);
+      x.fill();
+    }, G4 = (a, b, h, ...cs) => {
+      const g = x.createLinearGradient(0, b, 0, b + h);
+      cs.forEach((q, i) => g.addColorStop(i / (cs.length - 1), q));
+      return g;
+    }, T3 = (s, a, b, px, col3, al = "center", w2 = 190, wt = 800) => {
+      x.fillStyle = col3;
+      x.font = `${wt} ${px}px Satoshi, Arial, sans-serif`;
+      x.textAlign = al;
+      x.textBaseline = "middle";
+      x.fillText(s, a, b, w2);
+    }, cell = (k, fn) => {
+      const [a, b, w2, h] = MACH_AT[k];
+      x.save();
+      x.beginPath();
+      x.rect(a, b, w2, h);
+      x.clip();
+      x.translate(a, b);
+      fn(w2, h);
+      x.restore();
+    };
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, 512, 512);
+    if (!lit) for (const [k, col3] of [["body", "#2a323a"], ["dark", "#14181d"], ["steel", "#8d969f"], ["hose", "#17191d"], ["edge", "#22c573"], ["white", "#e9edf0"]]) F3(col3, MACH_AT[k][0] - 4, MACH_AT[k][1] - 4, 48, 32);
+    else F3("#138a4e", MACH_AT.edge[0] - 4, MACH_AT.edge[1] - 4, 48, 32);
+    /* the header: the name, lit from behind */
+    cell("head", (w2, h) => {
+      F3(lit ? G4(0, 0, h, "#1cb467", "#0c7a43") : "#0d3b25", 0, 0, w2, h);
+      if (!lit) F3(G4(0, 0, h, "#25d07c", "#0f8f50"), 4, 4, w2 - 8, h - 8, 8);
+      T3("CashYou", w2 / 2, h / 2 - 5, 40, "#ffffff", "center", 180, 900);
+      T3("CASH · 24 HOURS", w2 / 2, h - 15, 12, "#d6ffe9", "center", 180, 700);
+    });
+    /* the screen in its dark surround, four keys down each side, and the card slot under it on the right */
+    cell("scr", (w2, h) => {
+      if (!lit) {
+        F3(G4(0, 0, h, "#333c45", "#1b2026"), 0, 0, w2, h);
+        F3("#0b0d10", 22, 6, 156, 100, 6);
+        for (const a of [6, 184]) for (let i = 0; i < 4; i++) F3(G4(0, 16 + i * 22, 14, "#e2e7ec", "#8f9aa5"), a, 16 + i * 22, 11, 13, 2);
+        F3("#0b0d10", 118, 112, 68, 26, 5);
+        F3("#2f3740", 14, 114, 90, 22, 4);
+        T3("NO FEE · EVER", 59, 125, 10, "#9fb0bd", "center", 84, 700);
+        F3("#000", 126, 123, 52, 5, 2);
+      }
+      F3(G4(0, 10, 92, "#0f4a37", "#062219"), 27, 10, 146, 92, 4);
+      T3("CashYou", 36, 24, 15, "#39e08d", "left", 90, 900);
+      T3("WELCOME", 100, 52, 22, "#ffffff", "center", 130, 900);
+      T3("Insert your card", 100, 73, 13, "#a8f0cd", "center", 130, 700);
+      F3("#39e08d", 62, 86, 76, 5, 2);
+      x.fillStyle = "#39e08d";
+      x.beginPath();
+      x.moveTo(146, 114);
+      x.lineTo(158, 114);
+      x.lineTo(152, 121);
+      x.fill();
+      F3("#39e08d", 126, 130, 52, 3);
+    });
+    cell("pad", (w2, h) => {
+      if (lit) return F3("#0d5c36", 141, 24, 13, 10, 2);
+      F3(G4(0, 0, h, "#59636d", "#39424b"), 0, 0, w2, h);
+      F3("#20262c", 48, 1, 110, 38, 4);
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) F3("#dfe5ea", 58 + q * 22, 3 + r * 9, 17, 7, 2);
+      ["#e0453c", "#f2c12e", "#2fbf6e"].forEach((q, i) => F3(q, 128, 3 + i * 12, 24, 9, 2));
+    });
+    /* the lower front: the cash slot at the top, a lipped door with its lock */
+    cell("low", (w2, h) => {
+      if (lit) return F3("#1fae66", 48, 31, 104, 3);
+      F3(G4(0, 0, h, "#3a444e", "#262d34"), 0, 0, w2, h);
+      F3("#11151a", 40, 8, 120, 30, 6);
+      F3("#aeb7bf", 46, 12, 108, 7, 3);
+      F3("#000", 50, 21, 100, 6, 2);
+      F3("#1b2127", 12, 52, w2 - 24, h - 72, 8);
+      F3(G4(0, 54, h - 76, "#465361", "#303a44"), 14, 54, w2 - 28, h - 76, 7);
+      F3("#22c573", 14, 112, w2 - 28, 22);
+      T3("CashYou", w2 / 2, 124, 17, "#ffffff", "center", 150, 900);
+      F3("#aeb7bf", w2 - 40, 74, 12, 12, 6);
+      F3("#20262c", w2 - 36, 77, 4, 6);
+      T3("Deposit · Withdraw", w2 / 2, 156, 13, "#c3ced8", "center", 150, 700);
+      F3("#101317", 0, h - 14, w2, 14);
+    });
+    /* a gas pump's face: the screen goes in the top, then the card reader, the three grades, and the nozzle's holster */
+    cell("pump", (w2, h) => {
+      /* (the bottom 72 of it is the dark kick plate) */
+      const S2 = [["87", "REGULAR", "#f2f5f7"], ["89", "PLUS", "#ffd23f"], ["93", "PREMIUM", "#ff6a4a"]];
+      if (!lit) {
+        F3(G4(0, 0, h, "#f7f9fa", "#d9dee2"), 0, 0, w2, h);
+        F3("#1c2127", 14, 14, w2 - 28, 124, 10);
+        F3("#2a3138", 14, 146, w2 - 28, 46, 8);
+        F3("#0c0e11", 24, 154, 62, 30, 5);
+        F3("#aeb7bf", 32, 166, 46, 5, 2);
+        for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) F3("#dfe5ea", 104 + q * 18, 153 + r * 11, 14, 8, 2);
+        S2.forEach(([n, l, q], i) => {
+          F3("#1c2127", 16 + i * 57, 200, 54, 40, 6);
+          F3(q, 19 + i * 57, 203, 48, 24, 4);
+          T3(n, 43 + i * 57, 216, 19, "#14181d", "center", 44, 900);
+          T3(l, 43 + i * 57, 233, 8, "#c3ced8", "center", 48, 800);
+        });
+        F3("#14181d", 0, 336, w2, h - 336);
+        F3("#1c2127", 118, 250, 62, 78, 8);
+        F3("#0a0c0f", 128, 258, 42, 62, 6);
+        F3("#e23b2e", 18, 254, 90, 20, 4);
+        T3("NO SMOKING", 63, 265, 12, "#ffffff", "center", 84, 900);
+        T3("Pay here or inside", 63, 288, 10, "#4a545d", "center", 88, 700);
+        T3("GAS · NITROUS · REPAIRS", 63, 304, 8, "#6b757e", "center", 92, 700);
+      } else {
+        S2.forEach(([, , q], i) => {
+          x.globalAlpha = 0.35;
+          F3(q, 19 + i * 57, 203, 48, 24, 4);
+          x.globalAlpha = 1;
+        });
+        F3("#1a7f4d", 32, 176, 46, 3);
+        T3("PUMP READY", w2 / 2, 62, 21, "#4be39a", "center", 150, 900);
+        T3("Pull in and pay here", w2 / 2, 88, 13, "#a8f0cd", "center", 150, 700);
+      }
+    });
+    const t2 = new THREE15.CanvasTexture(c);
+    t2.colorSpace = THREE15.SRGBColorSpace;
+    t2.anisotropy = 4;
+    return t2;
+  };
+  return MACH_M = new THREE15.MeshLambertMaterial({ map: mk(false), emissive: "#ffffff", emissiveMap: mk(true), side: THREE15.FrontSide });
+}
+/* flat panels: each is [cell, corner, corner, corner, corner] (bottom left, bottom right, top right, top left as you look at it) or
+   three corners, which just take the middle of the cell's colour */
+function machGeo(acc, M2, L) {
+  const P = [], N = [], U3 = [];
+  for (const [k, a, b, c, d] of L) {
+    const [cx, cy2, w2, h] = MACH_AT[k], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1, q = (u, v) => [(cx + 0.5 + (w2 - 1) * u) / 512, 1 - (cy2 + h - 0.5 - (h - 1) * v) / 512], uv = d ? [q(0, 0), q(1, 0), q(1, 1), q(0, 1)] : [q(0.5, 0.5), q(0.5, 0.5), q(0.5, 0.5)], V3 = [a, b, c, d];
+    for (const i of d ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) P.push(...V3[i]), N.push(nx / l, ny / l, nz / l), U3.push(...uv[i]);
+  }
+  const g = new THREE15.BufferGeometry();
+  g.setAttribute("position", new THREE15.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE15.Float32BufferAttribute(N, 3));
+  g.setAttribute("uv", new THREE15.Float32BufferAttribute(U3, 2));
+  push2(acc, "mach", g, "#ffffff", M2, 0, 0, 0);
+}
 function atmModel(acc, M2) {
-  B(acc, "solid", M2, 0.78, 1.62, 0.56, 0, 0.81, 0, "#2d3b36");
-  B(acc, "solid", M2, 0.82, 0.06, 0.6, 0, 1.65, 0, "#1b2622");
-  B(acc, "glow", M2, 0.8, 0.26, 0.04, 0, 1.86, -0.2, "#2ecc71");
-  B(acc, "solid", M2, 0.84, 0.3, 0.06, 0, 1.86, -0.24, "#16211d");
-  B(acc, "solid", M2, 0.7, 0.05, 0.08, 0, 1.73, -0.2, "#16211d");
-  B(acc, "solid", M2, 0.66, 0.52, 0.06, 0, 1.3, 0.29, "#16211d");
-  B(acc, "glow", M2, 0.5, 0.36, 0.02, 0, 1.31, 0.325, "#bdeed6");
-  B(acc, "solid", M2, 0.5, 0.05, 0.22, 0, 1, 0.36, "#3c4a45");
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) B(acc, "solid", M2, 0.045, 0.012, 0.04, -0.06 + c * 0.06, 1.03, 0.3 + r * 0.05, r === 3 && c === 2 ? "#2ecc71" : "#d8dee0");
-  B(acc, "solid", M2, 0.14, 0.05, 0.03, 0.2, 1.1, 0.3, "#0c0f0e");
-  B(acc, "glow", M2, 0.1, 8e-3, 0.02, 0.2, 1.1, 0.315, "#2ecc71");
-  B(acc, "solid", M2, 0.34, 0.05, 0.03, 0, 0.82, 0.3, "#0c0f0e");
-  B(acc, "solid", M2, 0.86, 0.06, 0.62, 0, 0.03, 0, "#7d8481");
+  const w2 = 0.39, S2 = [[-0.28, 0], [0.28, 0], [0.28, 0.9], [0.38, 0.97], [0.31, 1.085], [0.265, 1.64], [0.33, 1.68], [0.33, 1.98], [-0.28, 1.98]], K9 = [null, "low", "dark", "pad", "scr", "edge", "head", "body", "body"], L = [];
+  for (let i = 1; i < 9; i++) {
+    const [z0, y0] = S2[i], [z1, y1] = S2[(i + 1) % 9];
+    L.push([K9[i], [-w2, y0, z0], [w2, y0, z0], [w2, y1, z1], [-w2, y1, z1]]);
+  }
+  for (let i = 1; i < 9; i++) {
+    const [z0, y0] = S2[i], [z1, y1] = S2[(i + 1) % 9];
+    L.push(["body", [w2, y1, z1], [w2, y0, z0], [w2, 1, 0]], ["body", [-w2, y0, z0], [-w2, y1, z1], [-w2, 1, 0]]);
+  }
+  L.push(["body", [w2, 0, 0.28], [w2, 0, -0.28], [w2, 1, 0]], ["body", [-w2, 0, -0.28], [-w2, 0, 0.28], [-w2, 1, 0]]);
+  machGeo(acc, M2, L);
   return { card: [0.2, 1.1, 0.31], cash: [0, 0.82, 0.31], pad: [0, 1.04, 0.36] };
+}
+/* one pump, standing at (x, z) with its two faces to the cars either side (x). Its live screens are main.js's (see pumpVisFor) */
+var PUMP_FACE = 0.302;
+function fuelPump(acc, M2, x, z, br, sign) {
+  B(acc, "solid", M2, 0.74, 0.32, 0.94, x, 1.9, z, br.band);
+  const L = [];
+  for (const s of [-1, 1]) {
+    PL(acc, sign, M2, 0.88, 0.11, x + s * 0.374, 1.91, z, s * Math.PI / 2);
+    const f = x + s * PUMP_FACE, Q = (y, a) => [f, y, z - s * a], e = z + s * 0.4;
+    L.push(["pump", Q(0.14, -0.4), Q(0.14, 0.4), Q(1.74, 0.4), Q(1.74, -0.4)], ["white", [x - s * 0.302, 0.14, e], [x + s * 0.302, 0.14, e], [x + s * 0.302, 1.74, e], [x - s * 0.302, 1.74, e]]);
+    /* the nozzle in its holster, and the hose looping down from under the lid (only the sides of them you can see) */
+    const nf = f + s * 0.1, N9 = (o, y, a) => [o, y, z - s * a];
+    L.push(["hose", N9(nf, 0.52, 0.16), N9(nf, 0.52, 0.24), N9(nf - s * 0.03, 0.76, 0.24), N9(nf - s * 0.03, 0.76, 0.16)], ["hose", N9(f, 0.52, 0.16), N9(nf, 0.52, 0.16), N9(nf - s * 0.03, 0.76, 0.16), N9(f, 0.76, 0.16)], ["hose", N9(nf, 0.52, 0.24), N9(f, 0.52, 0.24), N9(f, 0.76, 0.24), N9(nf - s * 0.03, 0.76, 0.24)]);
+    const H3 = [[0.35, 1.74, 0.37], [0.42, 0.75, 0.42], [0.44, 0.34, 0.3], [0.37, 0.52, 0.2]], r = 0.022, C2 = [[-r, -r * 0.6], [0, r], [r, -r * 0.6]];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) {
+      const pt = (q, c) => [x + s * (q[0] + c[1]), q[1], z - s * (q[2] + c[0])], A = C2[k], D = C2[k + 1], q = [pt(H3[i], A), pt(H3[i], D), pt(H3[i + 1], D), pt(H3[i + 1], A)];
+      L.push(["hose", ...q.reverse()]);
+    }
+  }
+  machGeo(acc, M2, L);
 }
 var FUEL_ROOM = { wall: "#eef0ec", base: "#5a5f66", band: "#e3e5e2", trim: "#ffd23f", glass: "#1f2a30", door: "#8f959b", board: "#2b2d31", window: "#fff3d0" };
 function babkaRoom(...a) {
@@ -41761,11 +41931,7 @@ function fuelCanopy(acc, M2, W3, D, isl, gy, br, sign) {
       for (const u of [-0.45, 0.45]) B(acc, "solid", I3, 0.09, 0.95, 0.09, u, 0.45, e * 2.75, "#ffc62b");
       B(acc, "solid", I3, 0.99, 0.09, 0.09, 0, 0.92, e * 2.75, "#ffc62b");
       const pz = e * 1.6;
-      B(acc, "solid", I3, 0.9, 1.75, 0.55, 0, 1.03, pz, "#f8f8f6");
-      B(acc, "solid", I3, 0.92, 0.3, 0.57, 0, 1.86, pz, br.band);
-      B(acc, "solid", I3, 0.92, 0.62, 0.57, 0, 0.55, pz, br.band);
-      B(acc, "glow", I3, 0.91, 0.32, 0.4, 0, 1.45, pz, "#9fe8ff");
-      for (const s of [-1, 1]) B(acc, "solid", I3, 0.08, 0.55, 0.08, s * 0.49, 0.95, pz + 0.2, "#1d2029");
+      fuelPump(acc, I3, 0, pz, br, key2);
       const c = Math.cos(r), s2 = Math.sin(r);
       PM.push([x + pz * s2, z + pz * c, r]);
     }
@@ -41833,10 +41999,7 @@ function gasStationK(acc, M2, withShop = true, chain, sign = [10, 7.75]) {
     for (const iz of [-2.6, 2.6]) B(acc, "solid", M2, 0.32, 0.32, 0.32, ix, 0.4, iz, TRIM);
     B(acc, "solid", M2, 0.45, ch, 0.45, ix, ch / 2, 0, "#e8e8e6");
     for (const pz2 of [-1.6, 1.6]) {
-      B(acc, "solid", M2, 0.9, 1.75, 0.55, ix, 1.17, pz2, "#f8f8f6");
-      B(acc, "solid", M2, 0.92, 0.25, 0.57, ix, 2, pz2, FAS);
-      B(acc, "glow", M2, 0.5, 0.32, 0.58, ix, 1.55, pz2, "#9fe8ff");
-      B(acc, "solid", M2, 0.08, 0.6, 0.08, ix + 0.5, 1, pz2, "#1d2029");
+      fuelPump(acc, M2, ix, pz2, { band: FAS }, SG2);
     }
   }
   const walls2 = [];
@@ -42344,7 +42507,7 @@ function atmParts() {
     geo4[k] = mergeGeometries6(acc[k], false);
     acc[k].forEach((x) => x.dispose());
   }
-  ATMG = { geo: geo4, mat: { solid: P.solid, glow: P.glow }, L };
+  ATMG = { geo: geo4, mat: { solid: P.solid, glow: P.glow, mach: P.mach }, L };
   return ATMG;
 }
 var ATM_X = (rec) => PW2 / 2 + kx(rec) + 0.29;
@@ -44590,7 +44753,7 @@ function buildExterior(rec, ownerName, pics = null) {
     a.rotation.y = Math.PI / 2;
     for (const k of Object.keys(A.geo)) {
       const m = new THREE16.Mesh(A.geo[k], A.mat[k] || A.mat.solid);
-      m.castShadow = k === "solid";
+      m.castShadow = k !== "glow";
       a.add(m);
     }
     g.add(a);
@@ -47376,7 +47539,7 @@ var WaterIndex = class {
   // T (optional): the terrain mesh's real height; the surface is kept just above it, so near the bank the edge you see is this
   // mesh's smooth outline rather than wherever the ground's 10 m triangles happen to cross the water.
   geometry(x0, z0, size, y, H3 = () => 0, T3 = null) {
-    const pos = [], sh = [], STEP3 = 10, CAP3 = 12, RADII = [2, 4, 6, 8, 12];
+    const pos = [], sh = [], STEP3 = 10, CAP3 = 12;
     const rowArr = [], OFF = 8, rowIv = (z) => {
       const k = Math.round((z - z0) / ROW) + OFF;
       let r = rowArr[k];
@@ -47391,22 +47554,34 @@ var WaterIndex = class {
       for (let i = 0; i < iv.length; i++) if (x >= iv[i][0] && x <= iv[i][1]) return true;
       return false;
     };
-    const shore = (x, z) => {
+    /* how far inside (+) or outside (-) the water x is along one row */
+    const inRow = (x, z) => {
       const iv = rowIv(z);
-      let d = 0;
-      for (let i = 0; i < iv.length; i++) if (x >= iv[i][0] - 0.01 && x <= iv[i][1] + 0.01) {
-        d = Math.min(CAP3, x - iv[i][0], iv[i][1] - x);
-        break;
+      let out = 1e3;
+      for (let i = 0; i < iv.length; i++) {
+        const a = x - iv[i][0], b = iv[i][1] - x;
+        if (a >= -0.01 && b >= -0.01) return Math.max(0, Math.min(a, b));
+        out = Math.min(out, a < 0 ? -a : -b);
       }
-      for (let i = 0; i < RADII.length; i++) {
-        const r = RADII[i];
-        if (r >= d) break;
-        if (!wet(x, z - r) || !wet(x, z + r)) {
-          d = r;
-          break;
+      return -out;
+    };
+    const shore = (x, z) => {
+      const d0 = inRow(x, z);
+      if (d0 <= 0) return 0;
+      let d = Math.min(CAP3, d0);
+      for (const sd of [-1, 1]) {
+        let was = d0;
+        for (let k = 1; k * ROW < d + ROW; k++) {
+          const m = inRow(x, z + sd * k * ROW);
+          if (m < 0) {
+            d = Math.min(d, (k - Math.min(1, -m / (was - m || 1))) * ROW);
+            break;
+          }
+          d = Math.min(d, Math.hypot(m, k * ROW));
+          was = m;
         }
       }
-      return d > 0 ? d : 0;
+      return Math.max(0, d);
     };
     const Y2 = (x, z) => {
       const w2 = y + H3(x, z);
@@ -47871,23 +48046,25 @@ void main() {
   vec3 glint = uSunCol * (exp2((sd - 1.0) * 620.0) * 5.0 + exp2((sd - 1.0) * 70.0) * 0.28) * sunUp; col += glint;
 #ifdef FAR
   float fn = A.w;
-  float foam = (1.0 - smoothstep(0.0, 1.6 + fn, vShore)) * 0.75;
+  float foam = (1.0 - smoothstep(0.2, 2.6 + fn * 2.0, vShore)) * (0.25 + 0.35 * fn);   // a broken pale edge from far off, not a drawn outline
   col = mix(col, vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08), foam);
 #else
   float fn = C.w, fn3 = B.w, fn2 = C.z * 0.7 + B.z * 0.5;
-  // surf: lines of white water rolling in to the bank (and breaking up into bubbly lace as they come), a churned white
-  // fringe right at the water's edge that swells and draws back with each wave, and lacy scum drifting a few metres out
-  float foam = 0.0;
-  if (vShore < 9.5) {
-    float band = 1.0 - smoothstep(0.0, 6.0, vShore), lace = smoothstep(0.30, 0.72, fn * 0.35 + fn2 * 0.65);
-    float ph = vShore * 1.35 + t * 1.25 + fn3 * 5.0, front = 0.5 + 0.5 * sin(ph), front2 = 0.5 + 0.5 * sin(ph * 0.53 + 1.7);
-    front *= front * front * front; front2 *= front2; front2 *= front2; front2 *= front2;
-    float surf = band * ((front * 0.75 + front2 * 0.5) * (0.45 + 0.75 * lace) * (1.0 - smoothstep(3.0, 6.0, vShore)) + lace * 0.5 * (1.0 - smoothstep(0.5, 4.0, vShore)));
-    float swash = 0.6 + 0.6 * sin(t * 1.25 + fn3 * 5.0 + 1.2);               // the edge foam pushes up and drains back with the waves
-    float fringe = (1.0 - smoothstep(0.0, 0.7 + swash * 0.9 + fn * 0.7, vShore)) * (0.7 + 0.3 * fn2);
-    float scum = (1.0 - smoothstep(2.0, 9.0, vShore)) * smoothstep(0.62, 0.85, fn3 * 0.6 + fn2 * 0.4) * 0.35;
-    foam = max(max(surf, fringe), scum);
-    col = mix(col, col * 0.88 + uShallow * uAmb * 0.15, band * (1.0 - foam) * 0.4 * (1.0 - smoothstep(0.0, 3.0, vShore))); // stirred-up, sandy shallows just inside
+  // surf: waves come in to the bank one after another, each a crisp white lip with lace torn off behind it, bigger and
+  // closer together as it gets shallow. The last of each runs up the bank as a thin sheet and drains away again
+  float foam = 0.0, sheet = 0.0;
+  if (vShore < 11.0) {
+    float lace = smoothstep(0.34, 0.74, fn * 0.4 + fn2 * 0.6), along = A.w * 2.6 + fn3 * 0.5;
+    float ph = sqrt(vShore + 0.3) * 0.95 + t * 0.17 + along, f = fract(ph), sx = 1.0 - vShore / 11.0;
+    float lip = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.06, 0.16 + 0.1 * sx, f)), tail = (1.0 - smoothstep(0.08, 0.75, f)) * lace;
+    float big = 0.45 + 0.55 * smoothstep(0.35, 0.7, fract(floor(ph) * 0.618 + A.w));   // no two the same size
+    foam = (lip * (0.55 + 0.45 * lace) + tail * 0.55) * big * smoothstep(0.0, 0.55, sx) * clamp(0.35 + uWave * 0.65, 0.0, 1.2);
+    float run = fract(t * 0.17 + along + 0.52), up = (1.0 - run) * (1.0 - run) * 1.5 * big;   // how far this one's reached, sinking back
+    sheet = 1.0 - smoothstep(up * 0.7, up + 0.35, vShore);
+    foam = max(foam, sheet * (0.35 + 0.6 * lace) * smoothstep(0.03, 0.2, run + 0.05));
+    foam = max(foam, (1.0 - smoothstep(0.05, 0.3 + fn * 0.3, vShore)) * 0.55);
+    float murk = (1.0 - smoothstep(0.4, 4.5, vShore)) * (1.0 - foam);
+    col = mix(col, col * vec3(0.98, 0.92, 0.78) + vec3(0.17, 0.14, 0.08) * uAmb, murk * 0.45);          // sand stirred up just inside
   }
   // whitecaps: in a strong wind the crests of the swell break into foam (streaky, drifting, thinning out far away)
   if (uWhite > 0.01 && uIce < 0.5) {
@@ -47943,7 +48120,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 #else
   // the very edge thins out over the bank (with the foam line staying visible), so water and ground blend instead of meeting in a hard line
-  float edge = smoothstep(0.0, 1.6, vShore + fn * 0.35);
+  float edge = smoothstep(0.0, 1.9, vShore + fn * 0.35);
   // see-through: looking down into it close by you can see the bed (and anything sitting in the water); the deeper the water and the
   // flatter you look across it, the more it turns to a reflective, opaque surface. Ice, foam and glints stay solid.
   float wd = 1.4 * smoothstep(0.0, 10.0, vShore) + max(0.0, vShore - 10.0) * 0.16;
@@ -48370,7 +48547,7 @@ var FRAG_COLOR = `{
   // two looks at the noise do for everything big: which patches are lush, dry, worn or snowed on
   vec4 mc = texture2D(uMacro, wp / 310.0), mc2 = texture2D(uMacro, wp / 61.0); float bu = mc2.g;
   vec3 tint = vColor.rgb, n = normalize(vTN);
-  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3), verge = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).r;
+  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3); vec2 vg = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).rg; float verge = vg.r;
   float dk = clamp(verge * 1.85 - bu * 0.75 - 0.05, 0.0, 1.0);                 // ragged worn strip beside roads
   dk = max(dk, smoothstep(0.68, 0.84, mc.g) * 0.55 * smoothstep(0.5, 0.7, bu));   // the odd bare patch
   float slope = 1.0 - clamp(n.y, 0.0, 1.0), rk = smoothstep(0.1, 0.2, slope + (bu - 0.5) * 0.08); // steeper than ~27-37 degrees turns to rock
@@ -48389,6 +48566,19 @@ var FRAG_COLOR = `{
     vec3 an = pow(abs(n), vec3(4.0)); float sd = an.x + an.z; bool ax = an.x > an.z; vec2 sp = ax ? vTW.zy : vTW.xy, dyv = vec2(dFdx(vTW.y), dFdy(vTW.y));
     vec3 rock = mix(texture2DGradEXT(uRock, sp / 12.0, vec2(ax ? gx.y : gx.x, dyv.x) / 12.0, vec2(ax ? gy.y : gy.x, dyv.y) / 12.0).rgb, texture2DGradEXT(uRock, wp / 12.0, gx / 12.0, gy / 12.0).rgb, an.y / (sd + an.y));
     col = mix(col, rock * vec3(0.93, 0.91, 0.88), rk);
+  }
+  // the bank: grass thins out into sand and small stones, a broken dark line of weed where the high water left it, then the damp
+  // strip that each wave darkens and lets dry
+  if (vg.g > 0.02 && vDepth < 1.5) {
+    float bk = vg.g + (bu - 0.5) * 0.34 + (mc2.r - 0.5) * 0.16, sd = smoothstep(0.34, 0.6, bk) * (1.0 - rk * 0.8), wet = smoothstep(0.78, 0.95, vg.g + (mc2.r - 0.5) * 0.1 + 0.05 * sin(uSeaT * 1.07 + wp.x * 0.13 + wp.y * 0.11));
+    if (sd > 0.005) {
+      vec3 gr = texture2DGradEXT(uDirt, wp.yx / 3.7, gx.yx / 3.7, gy.yx / 3.7).rgb; float g1 = dot(gr, vec3(0.33));
+      vec3 sand = mix(vec3(0.66, 0.53, 0.33), vec3(0.86, 0.74, 0.50), mc2.r) * (0.62 + 0.75 * g1);
+      sand = mix(sand, vec3(0.42, 0.40, 0.37) * (0.5 + 1.2 * g1), smoothstep(0.55, 0.75, mc.g) * 0.7);           // a shingly stretch here and there
+      float wr = 1.0 - smoothstep(0.0, 0.05, abs(bk - 0.74 - (mc.r - 0.5) * 0.12)); sand *= 1.0 - wr * smoothstep(0.35, 0.6, g1 + bu * 0.4) * 0.45;
+      sand *= mix(vec3(1.0), vec3(0.52, 0.50, 0.50), wet);
+      col = mix(col, sand, sd); dk = max(dk, sd);
+    }
   }
   // seasons: grass goes straw-coloured while dormant (a little in autumn too), then snow lies on everything flat enough to hold it
   if (uDormant + uAutumn > 0.004) col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.42, 1.12, 0.6), clamp(uDormant * 0.95 + uAutumn * 0.2, 0.0, 0.9) * (1.0 - dk) * (1.0 - rk) * (0.8 + 0.2 * lush));
@@ -48421,11 +48611,11 @@ function terrainMaterial(opts = {}) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag);
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v6" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v7" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
-function paintVerge(ch, x0, z0, size, segs) {
+function paintVerge(ch, x0, z0, size, segs, wat = null) {
   let cv = ch.vergeCanvas;
   if (!cv) {
     cv = document.createElement("canvas");
@@ -48444,7 +48634,7 @@ function paintVerge(ch, x0, z0, size, segs) {
   x.lineCap = "round";
   x.lineJoin = "round";
   for (const [extra, a] of [[4, 0.22], [1.7, 0.55]]) {
-    x.strokeStyle = `rgba(255,255,255,${a})`;
+    x.strokeStyle = `rgba(255,0,0,${a})`;
     for (const s of segs) {
       if (s.bridge) continue;
       x.lineWidth = Math.max(1, (s.hw * 2 + (s.walk ? extra * 0.45 : extra)) * k);
@@ -48452,6 +48642,22 @@ function paintVerge(ch, x0, z0, size, segs) {
       x.moveTo((s.x0 - x0) * k, (s.z0 - z0) * k);
       x.lineTo((s.x1 - x0) * k, (s.z1 - z0) * k);
       x.stroke();
+    }
+  }
+  /* green: the bank, from nothing nine metres off up to full at the water (rounded off, so it follows every bend) */
+  if (wat) {
+    const R9 = [];
+    for (let z = z0 - 10; z <= z0 + size + 10; z += 2) for (const [a, b] of wat.intervals(z, x0 - 14, x0 + size + 14)) R9.push(a, b, z);
+    if (R9.length) {
+      const p = new Path2D();
+      for (let i = 0; i < R9.length; i += 3) p.moveTo((R9[i] - x0) * k, (R9[i + 2] - z0) * k), p.lineTo((R9[i + 1] - x0) * k + 0.01, (R9[i + 2] - z0) * k);
+      x.globalCompositeOperation = "lighter";
+      x.strokeStyle = "rgb(0,43,0)";
+      for (const e of [9, 7.2, 5.6, 4.1, 2.7, 1.4]) {
+        x.lineWidth = Math.max(1.7, e * 2 * k);
+        x.stroke(p);
+      }
+      x.globalCompositeOperation = "source-over";
     }
   }
   ch.vergeTex.needsUpdate = true;
@@ -48490,6 +48696,20 @@ function buildRocks(world2, ch, x0, z0, size, GS2) {
       const sc2 = (s > 0.5 ? 0.5 + r() * 1.3 : 0.4 + r() * 0.9) * (r() < 0.08 ? 1.8 : 1);
       out.push({ x, z, y: e.at(x, z) - sc2 * 0.25, sc: sc2, ry: r() * 6.3, rx: (r() - 0.5) * 0.6, sx: 0.8 + r() * 0.6, c: 0.72 + r() * 0.35 });
     }
+  }
+  try {
+    const wt = world2.water, N9 = out.length + 70;
+    for (let z = z0 + 1; wt && z < z0 + size && out.length < N9; z += 4) for (const [a, b2] of wt.intervals(z, x0, x0 + size)) for (const [x9, sd] of [[a, -1], [b2, 1]]) {
+      if (x9 <= x0 + 0.5 || x9 >= x0 + size - 0.5 || r() > 0.3) continue;
+      const lump = 1 + Math.floor(r() * 3);
+      for (let q = 0; q < lump; q++) {
+        const x = x9 + sd * (r() * 2.6 - 1), z9 = z + (r() - 0.5) * 3.5, sc2 = (0.16 + r() * 0.4) * (r() < 0.12 ? 1.9 : 1);
+        if (world2.onRoad(x, z9, 1.5) || world2.collide(x, z9, 0.8)) continue;
+        const y = world2.terrainY ? Math.max(world2.terrainY(x, z9), e.at(x, z9) - 0.75) : e.at(x, z9);
+        out.push({ x, z: z9, y: y - sc2 * 0.2, sc: sc2, ry: r() * 6.3, rx: (r() - 0.5) * 0.6, sx: 0.9 + r() * 0.7, c: 0.55 + r() * 0.4 });
+      }
+    }
+  } catch {
   }
   if (!out.length) return null;
   const im = new THREE21.InstancedMesh(g, m, out.length), M2 = new THREE21.Matrix4(), q = new THREE21.Quaternion(), E = new THREE21.Euler(), S2 = new THREE21.Vector3(), P = new THREE21.Vector3(), C2 = new THREE21.Color();
@@ -55777,7 +55997,7 @@ var World = class {
           segs.push(sg);
         }
       const U3 = ch.mat.userData.U;
-      U3.uVerge.value = paintVerge(ch, x0, z0, TILE, segs);
+      U3.uVerge.value = paintVerge(ch, x0, z0, TILE, segs, this.water);
       U3.uChunk.value.set(x0, z0, TILE);
       if (ch.rocks) {
         this.group.remove(ch.rocks);
@@ -85003,7 +85223,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24f";
+var GAME_VER = "2026.12.24g";
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
@@ -89563,12 +89783,12 @@ function bankUi() {
     if (!show2) return;
     bankEl = document.createElement("div");
     bankEl.id = "bankUI";
-    bankEl.className = "bank-ui";
+    cyBank(bankEl, "bank", "Drive-up");
     document.body.appendChild(bankEl);
     bankEl.addEventListener("pointerdown", (e) => e.stopPropagation());
     bankEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-bank]");
-      if (!b) return;
+      if (!b || b.disabled) return;
       const [op, amt] = b.dataset.bank.split(":");
       bankOp(op, amt);
     });
@@ -89578,9 +89798,7 @@ function bankUi() {
   const sig = Math.floor(W2.score) + "|" + bankPts;
   if (sig === bankSig) return;
   bankSig = sig;
-  bankEl.innerHTML = `<div class="bk-h"><b>CashYou</b><small>Cash machine · banked money is kept for next time</small></div>
-    <div class="bk-row"><span>Cash on you</span><b>$${Math.floor(W2.score).toLocaleString()}</b></div><div class="bk-row"><span>CashYou balance</span><b>$${bankPts.toLocaleString()}</b></div>
-    <div class="bk-btns"><button data-bank="in:all">Deposit all</button><button data-bank="in:1000">Deposit 1,000</button><button data-bank="out:1000">Withdraw 1,000</button><button data-bank="out:all">Withdraw all</button></div>`;
+  cyBankSet(bankEl);
 }
 BS("18 your driver");
 var DRIVER_KEY = "osm.driver.v1";
@@ -101047,6 +101265,58 @@ var atmWorld = (a, p, out = _atmV) => {
 function atmCanWithdraw() {
   return !!(foot && (foot.atm && foot.atm.ph === "menu" || vrAtm && vrAtm.ph === "in")) || !!(garage && garage.bankNear);
 }
+/* the cash machine's and the gas pump's menus: put together once, and after that only the words and bars that changed are touched.
+   No blur or glow behind them (that's what makes a panel cost frames on a phone) */
+function cyCss() {
+  if (document.getElementById("cyCss")) return;
+  const st = document.createElement("style");
+  st.id = "cyCss";
+  st.textContent = `.cyx{all:initial;box-sizing:border-box;position:fixed;left:50%;top:max(128px,20vh);transform:translateX(-50%);width:min(326px,88vw);max-height:calc(100vh - 20px);overflow:auto;z-index:29;border-radius:20px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,#16202b,#0c1219);color:#fff;font:600 14px/1.25 Satoshi,system-ui,Arial,sans-serif;contain:layout paint;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.cyx[hidden]{display:none!important}.cyx *{box-sizing:border-box;margin:0;font-family:inherit}
+.cyx .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 15px;background:var(--c,#138a4e);color:var(--f,#fff)}
+.cyx .top b{font-size:19px;font-weight:900;letter-spacing:-.3px}.cyx .top span{font-size:12px;opacity:.9;font-weight:700}
+.cyx .bd{padding:12px 14px 14px}
+.cyx .bal{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:11px}
+.cyx .bal small{display:block;font-size:11px;font-weight:700;color:#8fa3b5;margin-bottom:2px}
+.cyx .bal b{font-size:27px;font-weight:900;color:#4be39a;letter-spacing:-.5px;font-variant-numeric:tabular-nums}.cyx .bal div+div{text-align:right}.cyx .bal div+div b{font-size:19px;color:#fff}
+.cyx .two{display:grid;grid-template-columns:1fr 1fr;gap:9px}.cyx .col{display:grid;gap:6px;align-content:start}
+.cyx h6{font-size:12px;font-weight:800;color:#c4d2df;padding-left:2px}
+.cyx button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:42px;padding:7px 8px;border-radius:12px;background:#24313f;color:#fff;font:800 15px/1.15 Satoshi,system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.cyx button small{font-size:11px;font-weight:700;opacity:.8;margin-top:2px}
+.cyx button.go{background:#1c9a5b}.cyx button.fx{background:#2f6fd1}.cyx button:active{filter:brightness(1.25)}
+.cyx button:focus-visible,.cyx button.pad-focus{outline:3px solid #ffd23f;outline-offset:1px}
+.cyx button:disabled{background:#1a232d;color:#64727f;cursor:default;filter:none}
+.cyx .end{width:100%;margin-top:10px;background:#f1f4f7;color:#14181d}
+.cyx .bar{margin-bottom:9px}.cyx .bar p{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#a9b9c7;margin-bottom:4px}.cyx .bar p b{color:#fff;font-weight:800}
+.cyx .bar i{display:block;height:9px;border-radius:5px;background:#26323e;overflow:hidden}.cyx .bar i u{display:block;height:100%;border-radius:5px;background:var(--b,#4be39a);transform-origin:0 50%}
+.cyx .note{font-size:12px;font-weight:700;color:#ffd23f;text-align:center;margin-bottom:9px}.cyx .note[hidden]{display:none}
+@media(max-height:470px){.cyx{top:8px;width:min(440px,70vw)}.cyx .top{padding:7px 14px}.cyx .bd{padding:9px 12px}.cyx button{min-height:36px}.cyx .bal{margin-bottom:7px}}`;
+  document.head.appendChild(st);
+}
+/* k: the piece's name, v: its words. Written only when they're different from last time */
+function cySet(el, k, v) {
+  const M9 = el._cy || (el._cy = {}), o = M9[k] || (M9[k] = { e: el.querySelector(`[data-k="${k}"]`), v: null });
+  if (!o.e || o.v === v) return;
+  o.v = v;
+  if (typeof v === "boolean") k[0] === "?" ? o.e.hidden = !v : o.e.disabled = !v;
+  else if (typeof v === "number") o.e.style.transform = `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`;
+  else o.e.textContent = v;
+}
+/* the cash machine's: the same one for the machine on foot (attr "atm") and the drive-up one in your garage ("bank") */
+function cyBank(el, attr, sub) {
+  cyCss();
+  el.className = "cyx";
+  const b = (op, a, t2, c) => `<button class="${c}" data-${attr}="${op}:${a}" data-k="${op}${a}">${t2}</button>`;
+  el.innerHTML = `<div class="top"><b>CashYou</b><span>${sub}</span></div><div class="bd"><div class="bal"><div><small>In the bank</small><b data-k="bal"></b></div><div><small>Cash on you</small><b data-k="on"></b></div></div>
+    <div class="two"><div class="col"><h6>Deposit</h6>${b("in", 1e3, "$1,000", "")}${b("in", 1e4, "$10,000", "")}${b("in", "all", "Everything", "go")}</div><div class="col"><h6>Withdraw</h6>${b("out", 1e3, "$1,000", "")}${b("out", 1e4, "$10,000", "")}${b("out", "all", "Everything", "fx")}</div></div>
+    ${attr === "atm" ? '<button class="end" data-atm="done">Take your card</button>' : ""}</div>`;
+}
+function cyBankSet(el) {
+  const on = Math.max(0, Math.floor(W2.score || 0));
+  cySet(el, "bal", "$" + bankPts.toLocaleString());
+  cySet(el, "on", "$" + on.toLocaleString());
+  for (const a of [1e3, 1e4, "all"]) cySet(el, "in" + a, on > (a === 1e4 ? 1e3 : 0)), cySet(el, "out" + a, bankPts > (a === 1e4 ? 1e3 : 0));
+}
 var atmCard = null;
 var atmCash = null;
 var atmEl = null;
@@ -101083,13 +101353,13 @@ function atmPanel(show2) {
   if (!atmEl) {
     atmEl = document.createElement("div");
     atmEl.id = "atmUI";
-    atmEl.className = "atm-ui";
+    cyBank(atmEl, "atm", "Card accepted");
     atmEl.hidden = true;
     document.body.appendChild(atmEl);
     atmEl.addEventListener("pointerdown", (e) => e.stopPropagation());
     atmEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-atm]");
-      if (!b || !foot || !foot.atm) return;
+      if (!b || b.disabled || !foot || !foot.atm) return;
       const v = b.dataset.atm;
       if (v === "done") {
         atmDone();
@@ -101108,11 +101378,7 @@ function atmPanel(show2) {
   }
   atmEl.hidden = !show2;
   if (!show2) return;
-  const on = Math.floor(W2.score || 0);
-  atmEl.innerHTML = `<div class="atm-h"><b>CashYou</b><small>ATM · card accepted</small></div>
-    <div class="atm-row"><span>Cash on you</span><b>$${on.toLocaleString()}</b></div><div class="atm-row"><span>CashYou balance</span><b>$${bankPts.toLocaleString()}</b></div>
-    <div class="atm-btns"><button data-atm="in:all" ${on ? "" : "disabled"}>Deposit all</button><button data-atm="in:1000" ${on ? "" : "disabled"}>Deposit $1,000</button><button data-atm="out:1000" ${bankPts ? "" : "disabled"}>Withdraw $1,000</button><button data-atm="out:all" ${bankPts ? "" : "disabled"}>Withdraw all</button></div>
-    <button class="atm-done" data-atm="done">Done · take card</button>`;
+  cyBankSet(atmEl);
 }
 function atmDone() {
   if (!foot || !foot.atm || foot.atm.ph === "out") return;
@@ -112213,7 +112479,7 @@ function pumpFind() {
     const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = foot.x - p.x, dz = foot.z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
     (p.pumps || PUMPS).forEach(([ix, pz, rt], i) => {
       const rc = Math.cos(rt), rs = Math.sin(rt), ux = (lx - ix) * rc - (lz - pz) * rs, uz = (lx - ix) * rs + (lz - pz) * rc;
-      const d = Math.hypot(Math.max(0, Math.abs(ux) - 0.45), Math.max(0, Math.abs(uz) - 0.28));
+      const d = Math.hypot(Math.max(0, Math.abs(ux) - 0.3), Math.max(0, Math.abs(uz) - 0.4));
       if (d < 1.3 && (!best || d < best.d)) best = { p, i, d };
     });
   }
@@ -112229,21 +112495,33 @@ function pumpVisFor(p) {
   cv.width = 320;
   cv.height = 256;
   const tex4 = new THREE76.CanvasTexture(cv);
+  tex4.generateMipmaps = false;
+  tex4.minFilter = THREE76.LinearFilter;
   tex4.colorSpace = THREE76.SRGBColorSpace;
-  const mat5 = new THREE76.MeshBasicMaterial({ map: tex4, toneMapped: false }), geo4 = new THREE76.PlaneGeometry(0.5, 0.4), g = new THREE76.Group();
+  const mat5 = new THREE76.MeshBasicMaterial({ map: tex4, toneMapped: false }), one = new THREE76.PlaneGeometry(0.5, 0.4).toNonIndexed(), geo4 = new THREE76.BufferGeometry(), g = new THREE76.Group();
   g.position.set(p.x, Number.isFinite(p.y) ? p.y : world.groundY(p.x, p.z), p.z);
   g.rotation.y = p.yaw;
-  const screens = [];
+  const screens = [], gp = [], gu = [], v9 = new THREE76.Vector3(), A = one.attributes;
   (p.pumps || PUMPS).forEach(([ix, pz, rt, py], i) => {
     for (const sx of [-1, 1]) {
-      const m = new THREE76.Mesh(geo4, mat5);
-      m.position.set(ix + sx * 0.463 * Math.cos(rt), py == null ? 1.45 : py + 1.45 - g.position.y, pz - sx * 0.463 * Math.sin(rt));
+      const m = new THREE76.Object3D();
+      m.position.set(ix + sx * 0.312 * Math.cos(rt), py == null ? 1.45 : py + 1.45 - g.position.y, pz - sx * 0.312 * Math.sin(rt));
       m.rotation.y = rt + sx * Math.PI / 2;
       m.userData.pump = i;
+      m.updateMatrix();
       g.add(m);
       screens.push(m);
+      for (let k = 0; k < A.position.count; k++) {
+        v9.fromBufferAttribute(A.position, k).applyMatrix4(m.matrix);
+        gp.push(v9.x, v9.y, v9.z);
+        gu.push(A.uv.getX(k), A.uv.getY(k));
+      }
     }
   });
+  one.dispose();
+  geo4.setAttribute("position", new THREE76.Float32BufferAttribute(gp, 3));
+  geo4.setAttribute("uv", new THREE76.Float32BufferAttribute(gu, 2));
+  g.add(new THREE76.Mesh(geo4, mat5));
   scene.add(g);
   pumpVis = { p, g, cv, tex: tex4, mat: mat5, geo: geo4, screens, sig: "", hot: -1, hotT: 0, held: [false, false] };
   return pumpVis;
@@ -112260,42 +112538,46 @@ function pumpDraw(V3, q, carOk) {
   const sig = [q.fill, q.fix, carOk, V3.hot, Math.round((player.fuel ?? 1) * 100), q.el, wallet()].join("|");
   if (sig === V3.sig) return;
   V3.sig = sig;
-  const x = V3.cv.getContext("2d"), W22 = 320;
-  x.fillStyle = "#06231a";
+  const x = V3.cv.getContext("2d"), W22 = 320, F3 = (c, a, b, w2, h, r = 10) => {
+    x.fillStyle = c;
+    x.beginPath();
+    x.roundRect(a, b, w2, h, r);
+    x.fill();
+  }, T3 = (s, a, b, px, c, al = "left", w2 = 290) => {
+    x.fillStyle = c;
+    x.font = `800 ${px}px Satoshi, Arial, sans-serif`;
+    x.textAlign = al;
+    x.textBaseline = "middle";
+    x.fillText(s, a, b, w2);
+  }, br = FUEL_BY[V3.p.fb || V3.p.chain] || FUEL_BY.gas, fu = player.fuel ?? 1;
+  x.fillStyle = "#0c1219";
   x.fillRect(0, 0, W22, 256);
-  x.fillStyle = "#12704a";
-  x.fillRect(0, 0, W22, 54);
-  x.fillStyle = "#fff";
-  x.font = "bold 26px sans-serif";
-  x.textBaseline = "middle";
-  x.fillText(q.el ? "⚡ CHARGE & SERVICE" : "⛽ GAS & SERVICE", 12, 22);
-  x.font = "15px sans-serif";
-  x.fillStyle = "#c9ffe6";
-  x.fillText(q.el ? `$${KWH_USD.toFixed(2)} / kWh · ${Math.round((player.fuel ?? 1) * 100)}% charged` : `$${GAS_USD.toFixed(2)} / gal · tank ${Math.round((player.fuel ?? 1) * 100)}%`, 12, 44);
-  const btn = (y, k, label2, val, on) => {
-    x.fillStyle = V3.hot === k ? "#ffd23f" : on ? "#1c8a5a" : "#24302c";
-    x.fillRect(10, y, W22 - 20, 80);
-    x.strokeStyle = on ? "#7dffbf" : "#4a5a54";
-    x.lineWidth = 3;
-    x.strokeRect(10, y, W22 - 20, 80);
-    x.fillStyle = V3.hot === k ? "#1b1b1b" : on ? "#fff" : "#8a9a94";
-    x.font = "bold 30px sans-serif";
-    x.fillText(label2, 24, y + 30);
-    x.font = "bold 22px sans-serif";
-    x.fillText(val, 24, y + 60);
+  x.fillStyle = br.band;
+  x.fillRect(0, 0, W22, 34);
+  T3(q.el ? "CHARGE & SERVICE" : "GAS & SERVICE", 12, 18, 18, br.fg);
+  T3(q.el ? `$${KWH_USD.toFixed(2)}/kWh` : `$${GAS_USD.toFixed(2)}/gal`, W22 - 12, 18, 16, br.fg, "right", 110);
+  F3("#26323e", 12, 44, W22 - 24, 14, 7);
+  if (fu > 0.03) F3(fu < 0.2 ? "#ff5a3c" : "#4be39a", 12, 44, (W22 - 24) * fu, 14, 7);
+  const btn = (y, k, label2, val, on, c) => {
+    const hot = V3.hot === k;
+    F3(hot ? "#ffd23f" : on ? c : "#1a232d", 10, y, W22 - 20, 80, 14);
+    T3(label2, W22 / 2, y + 30, 30, hot ? "#14181d" : on ? "#ffffff" : "#64727f", "center");
+    T3(val, W22 / 2, y + 59, 19, hot ? "#14181d" : on ? "#e6f4ec" : "#64727f", "center");
   };
-  if (!carOk) {
-    x.fillStyle = "#ffd23f";
-    x.font = "bold 22px sans-serif";
-    x.fillText("Park your car by the pump", 20, 150);
-  } else {
-    btn(66, 0, q.el ? "CHARGE UP" : "FILL UP", q.fill ? `$${q.fill}${wallet() < q.fill ? ` (you have $${wallet()})` : ""}` : "Full", q.fill > 0);
-    btn(164, 1, "REPAIR", W2.wreck > 0 ? player.mesh.userData.burnt ? "Burnt out: call Rex's" : "Wait for the tow" : q.fix ? `$${q.fix} · ${Math.round(q.dmg * 100)}% damage` : "No damage", q.fix > 0);
+  if (!carOk) T3("Park your car by the pump", W22 / 2, 150, 22, "#ffd23f", "center");
+  else {
+    btn(66, 0, q.el ? "CHARGE UP" : "FILL UP", q.fill ? `$${q.fill}${wallet() < q.fill ? ` (you have $${wallet()})` : ""}` : "Full", q.fill > 0, "#1c9a5b");
+    btn(164, 1, "REPAIR", W2.wreck > 0 ? player.mesh.userData.burnt ? "Burnt out: call Rex's" : "Wait for the tow" : q.fix ? `$${q.fix} · ${Math.round(q.dmg * 100)}% damage` : "No damage", q.fix > 0, "#2f6fd1");
   }
   V3.tex.needsUpdate = true;
 }
 var pumpEl = null;
 function pumpStep(dt) {
+  /* nobody needs this sixty times a second: a look round eight times a second, or every frame with a hand out in VR */
+  const now9 = performance.now(), idle = !(vr.presenting && foot && W2.pumpAt);
+  if (idle && mode === "world" && !paused && now9 - (W2.pumpLook || 0) < 125 && (!W2.pumpAt || world.pois.includes(W2.pumpAt.p))) return;
+  dt = Math.min(0.3, (now9 - (W2.pumpLook || now9)) / 1e3);
+  W2.pumpLook = now9;
   const at = mode === "world" && !paused && !W2.spawning ? pumpFind() : null;
   W2.pumpAt = at;
   const me = foot || player;
@@ -112352,7 +112634,11 @@ function pumpStep(dt) {
     if (!show2) return;
     pumpEl = document.createElement("div");
     pumpEl.id = "pumpUI";
-    pumpEl.className = "bank-ui pump-ui";
+    pumpEl.className = "cyx";
+    cyCss();
+    pumpEl.innerHTML = `<div class="top"><b data-k="name"></b><span data-k="rate"></span></div><div class="bd"><div class="note" data-k="?note" hidden>Park your car by the pump to use it</div>
+      <div class="bar"><p><span data-k="tl"></span><b data-k="tv"></b></p><i><u data-k="tb"></u></i></div><div class="bar" style="--b:#5aa2ff"><p><span>Car</span><b data-k="cv"></b></p><i><u data-k="cb"></u></i></div>
+      <div class="two"><button class="go" data-pump="fill" data-k="fill"><span data-k="ft"></span><small data-k="fs"></small></button><button class="fx" data-pump="fix" data-k="fix"><span>Repair</span><small data-k="xs"></small></button></div></div>`;
     document.body.appendChild(pumpEl);
     pumpEl.addEventListener("pointerdown", (e) => e.stopPropagation());
     pumpEl.addEventListener("click", (e) => {
@@ -112371,11 +112657,26 @@ function pumpStep(dt) {
   const sig = [q.fill, q.fix, carOk, wallet(), Math.round((player.fuel ?? 1) * 100), q.el, W2.wreck > 0].join("|");
   if (sig === W2.pumpSig) return;
   W2.pumpSig = sig;
-  pumpEl.innerHTML = `<div class="bk-h"><b>${q.el ? "⚡ CHARGING" : "⛽ GAS PUMP"}</b><small>${q.el ? `$${KWH_USD.toFixed(2)} a kWh` : `$${GAS_USD.toFixed(2)} a gallon`} · you have $${wallet().toLocaleString()}</small></div>
-    <div class="bk-row"><span>${q.el ? "Battery" : "Tank"}</span><b>${Math.round((player.fuel ?? 1) * 100)}%${q.nos > 0.02 ? " · nitrous " + Math.round((player.boost ?? 1) * 100) + "%" : ""}</b></div>
-    <div class="bk-row"><span>Damage</span><b>${W2.wreck > 0 ? "wrecked" : Math.round(q.dmg * 100) + "%"}</b></div>
-    ${carOk ? "" : '<div class="bk-row"><span>Park your car by the pump to use it</span></div>'}
-    <div class="bk-btns"><button data-pump="fill" ${carOk && q.fill ? "" : "disabled"}>${q.fill ? `${q.el ? "CHARGE" : "FILL UP"} · $${q.fill}` : "FULL"}</button><button data-pump="fix" ${carOk && q.fix ? "" : "disabled"}>${q.fix ? `REPAIR · $${q.fix}` : "NO DAMAGE"}</button></div>`;
+  const br = FUEL_BY[at.p.fb || at.p.chain] || FUEL_BY.gas, tv = Math.round((player.fuel ?? 1) * 100), wr = W2.wreck > 0;
+  if (pumpEl._br !== br) {
+    pumpEl._br = br;
+    pumpEl.style.setProperty("--c", br.band);
+    pumpEl.style.setProperty("--f", br.fg);
+  }
+  const P9 = (k, v) => cySet(pumpEl, k, v);
+  P9("name", br.id === "gas" ? q.el ? "Charging" : "Gas pump" : br.name);
+  P9("rate", (q.el ? `$${KWH_USD.toFixed(2)} a kWh` : `$${GAS_USD.toFixed(2)} a gallon`) + ` · you have $${wallet().toLocaleString()}`);
+  P9("?note", !carOk);
+  P9("tl", q.el ? "Battery" : "Tank");
+  P9("tv", `${tv}%${q.nos > 0.02 ? ` · nitrous ${Math.round((player.boost ?? 1) * 100)}%` : ""}`);
+  P9("tb", tv / 100);
+  P9("cv", wr ? "Wrecked" : q.fix ? `${Math.round(q.dmg * 100)}% damaged` : "Perfect");
+  P9("cb", wr ? 0 : 1 - q.dmg);
+  P9("ft", q.el ? "Charge up" : "Fill up");
+  P9("fs", q.fill ? `$${q.fill.toLocaleString()}` : "Full");
+  P9("fill", !!(carOk && q.fill));
+  P9("xs", wr ? "Not here" : q.fix ? `$${q.fix.toLocaleString()}` : "Nothing to fix");
+  P9("fix", !!(carOk && q.fix));
 }
 var _s32b = null;
 BS("74 GPS");
