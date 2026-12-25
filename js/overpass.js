@@ -54687,23 +54687,74 @@ var CSS2 = `#garageUI{position:fixed;left:0;right:0;bottom:0;z-index:65;display:
 @media (pointer:coarse){.gbtn{top:calc(42% + 34px)}}@media (pointer:coarse) and (max-width:440px){.gbtn{top:calc(36% + 34px)}}
 .gcard small{display:block;opacity:.75;margin-top:2px}.gcard .gx{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .gcard input{flex:1 1 140px;min-width:0}
-#workshop{position:fixed;z-index:80;top:12px;right:12px;bottom:12px;width:min(400px,92vw);display:flex;flex-direction:column;background:rgba(14,12,28,.94);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.55);overflow:hidden;font:600 14px/1.3 var(--display,system-ui,sans-serif)}
+#workshop{position:fixed;z-index:80;top:12px;right:12px;bottom:12px;width:min(410px,92vw);display:flex;flex-direction:column;background:#14161b;color:#fff;border:1px solid #333843;border-radius:18px;overflow:hidden;contain:strict;font:600 14px/1.3 system-ui,sans-serif}
 #workshop[hidden]{display:none}
-#workshop .ws-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.1)}#workshop .ws-head b{font-size:16px}
-#workshop .ws-head button{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font:inherit;font-weight:800;color:#fff;background:#2fa36b;cursor:pointer;touch-action:manipulation}
-#workshop .ws-tabs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;flex-shrink:0}#workshop .ws-tabs::-webkit-scrollbar{display:none}
-#workshop .ws-tabs button{flex:1;border:0;border-radius:10px;padding:10px 6px;min-height:42px;font:inherit;font-weight:700;color:#cfd0dd;background:rgba(255,255,255,.07);cursor:pointer;touch-action:manipulation}
-#workshop .ws-tabs button.on{background:#ff5a3c;color:#fff}
-#workshop .ws-tabs button{font-size:13px;padding:10px 12px;flex:0 0 auto;white-space:nowrap}
+#workshop button{font-family:inherit;touch-action:manipulation;cursor:pointer}
+#workshop .ws-head{display:flex;align-items:center;gap:8px;padding:9px 10px;flex:none;background:#1b1e24}
+#workshop .ws-head button{flex:none;height:44px;min-width:44px;border:0;border-radius:12px;background:#2b3038;color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;padding:0}
+#workshop .ws-head button[hidden]{display:none}#workshop .ws-head svg{width:22px;height:22px}
+#workshop .ws-head [data-ws=exit]{background:#c74a19;padding:0 15px}
+#workshop .w9h{flex:1;min-width:0;padding-left:2px}#workshop .w9h b,#workshop .w9h small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#workshop .w9h b{font-size:17px;font-weight:800;line-height:1.2}#workshop .w9h small{font-size:12.5px;color:#aab1bd}
+#workshop .w9c{flex:none;font-weight:800;font-size:14px;color:#5fe39a;font-variant-numeric:tabular-nums}
+#workshop svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#workshop .ws-tabs{display:flex;gap:6px;padding:8px 10px;flex:none;border-bottom:1px solid #2a2e37}
+#workshop.home .ws-tabs,#workshop.low .ws-tabs,#workshop.low .ws-body,#workshop.low .ws-hint{display:none}
+#workshop .ws-tabs button{flex:1;height:42px;min-width:0;border:0;border-radius:11px;background:#22262d;color:#aab1bd;display:grid;place-items:center;padding:0}
+#workshop .ws-tabs button.on{background:#c74a19;color:#fff}#workshop .ws-tabs svg{width:22px;height:22px}
+#workshop .ws-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 12px 20px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#workshop .ws-hint{padding:7px 14px 9px;font-size:12px;color:#8b93a1;flex:none;text-align:center;background:#1b1e24}
+#workshop.low{bottom:auto;height:62px}
+#workshop.low [data-ws=low] svg{transform:rotate(180deg)}
+.gw9{display:contents}
+.w9g{margin-bottom:11px}.w9g h4{margin:0 2px 7px;font:700 13px/1.2 system-ui,sans-serif;color:#aab1bd;letter-spacing:0;text-transform:none}
+.w9t{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.w9t button{min-width:0;height:74px;border:0;border-radius:13px;background:#22262d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px}
+.w9t button:active,.w9cars button:active{background:#3a2a20}
+.w9t svg{width:26px;height:26px;color:#ff9a5c;margin-bottom:2px}.w9t b{font-size:12.5px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w9t small{font-size:11px;font-weight:500;color:#98a0ad;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workshop .gsec{margin:0 0 10px;padding:13px;border-radius:14px;background:#1d2026;content-visibility:auto;contain-intrinsic-size:auto 220px}
+#workshop .gsec h4{font:800 15.5px/1.25 system-ui,sans-serif;color:#fff;letter-spacing:0;text-transform:none;margin:0 0 10px;align-items:baseline}
+#workshop .gsec h4 small{font-size:12.5px;font-weight:600;color:#ff9a5c;text-align:right}
+#workshop .gsec>*+h4{margin-top:18px}
+#workshop .cta,#workshop .cta.sm{margin:0;min-height:44px;padding:10px 14px;font:800 14px/1.2 system-ui,sans-serif;border-radius:11px;background:#c74a19;box-shadow:none}#workshop .wrow{margin-bottom:8px;background:#262a32;border:0}
+#workshop .note{font-size:13px;color:#a3abb8;line-height:1.45;margin:8px 0 0}
+#workshop .gsec>.cl-card,#workshop .custom-grid>.cl-card{background:#262a32;border:0}
+#workshop .custom-grid{grid-template-columns:1fr;gap:8px}
+#workshop .cl-card .ic{width:44px;height:44px;background-color:#343943}
+#workshop .cl-card .tx b{font-size:14.5px}#workshop .cl-card .tx small{font-size:12.5px;opacity:1;color:#a3abb8}
+#workshop .ghost,#workshop .ghost.sm{min-height:44px;padding:9px 14px;font:700 13.5px/1.2 system-ui,sans-serif;letter-spacing:0;border:0;border-radius:11px;background:#363c47;color:#fff}
+#workshop .gsec .av-actions{margin-top:10px}#workshop .gsec>.av-actions>.ghost{flex:1 1 auto}
+#workshop .ghost.w9buy{background:#23875a}#workshop .ghost.w9no{background:#2b2f37;color:#98a0ad}#workshop .ghost[disabled]{background:#262a32;color:#7f8795}
+#workshop .ghost[aria-pressed=true]{background:#23875a}
+#workshop .seg,#workshop .dseg,#workshop .segs{display:flex;flex-wrap:wrap;gap:6px;border:0;overflow:visible}
+#workshop .seg button,#workshop .dseg button,#workshop .segs button{flex:1 1 auto;min-height:42px;padding:8px 12px;border:0;border-radius:10px;background:#2b3038;color:#dfe3ea;font:600 13.5px/1.15 system-ui,sans-serif}
+#workshop .seg button.on,#workshop .dseg button.on,#workshop .segs button.on{background:#c74a19!important;color:#fff}
+#workshop .swatches{gap:7px}#workshop .swatches:not(.dsw){grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}#workshop .swatches.dsw{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+#workshop .swatch{background:#262a32;border:2px solid transparent;font-size:12px;color:#c4cad4;padding:8px 3px}#workshop .swatch.on{border-color:#fff;color:#fff;background:#363c47}
+#workshop .lt-row{min-height:46px}#workshop .lt-row button{min-width:46px;min-height:42px;border-radius:11px;border:0;background:#363c47;color:#fff}
+#workshop .orn-h{font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;opacity:1;color:#c4cad4;margin:14px 0 7px}
+#workshop input[type=range]{accent-color:#ff7a3c;height:36px}
+#workshop .drv-stick{background:#14161b;box-shadow:none}
 .nsws{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.nsw{position:relative;height:58px;border-radius:12px;border:2px solid rgba(255,255,255,.12);cursor:pointer;touch-action:manipulation;overflow:hidden;box-shadow:inset 0 -18px 18px rgba(0,0,0,.35)}
+.nsw{position:relative;height:58px;border-radius:12px;border:2px solid transparent;cursor:pointer;touch-action:manipulation;overflow:hidden}
 .nsw span{position:absolute;left:0;right:0;bottom:5px;font:700 12px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
-.nsw.on{border-color:#fff;box-shadow:0 0 0 2px #ff5a3c,inset 0 -18px 18px rgba(0,0,0,.35)}
-.npips{display:flex;gap:6px;margin:6px 0 4px}.npips i{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.12)}.npips i.on{background:linear-gradient(90deg,#ff5a3c,#ffb02e);box-shadow:0 0 8px rgba(255,140,40,.6)}
-#workshop .ws-body{flex:1;overflow-y:auto;padding:10px 12px 18px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-#workshop .ws-hint{padding:6px 14px 10px;font-size:12px;opacity:.65}
+.nsw.on{border-color:#fff;outline:2px solid #ff5a3c}
+.npips{display:flex;gap:5px;margin:6px 0 4px}.npips i{flex:1;height:10px;border-radius:5px;background:#363c47}.npips i.on{background:#ff8a3c}
+.w9now{display:grid;grid-template-columns:minmax(110px,42%) 1fr;gap:4px 14px;align-items:center;padding:12px 13px;margin-bottom:10px;border-radius:14px;background:#1d2026}
+.w9p{display:grid;place-items:center;width:100%;height:46px;background:center/contain no-repeat;color:#727b89}.w9p svg{width:30px;height:30px}
+.w9now .w9p{height:74px}.w9nt b{display:block;font-size:17px;font-weight:800;line-height:1.2}.w9nt small{color:#a3abb8;font-size:13px}
+.w9st{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;margin-top:4px}.w9st div{display:flex;align-items:center;gap:8px}.w9st small{width:56px;font-size:12.5px;color:#c4cad4}.w9st i{flex:1;height:7px;border-radius:4px;background:#363c47;overflow:hidden}.w9st u{display:block;height:100%;border-radius:4px;background:#ff8a3c}
+.w9q input{width:100%;box-sizing:border-box;height:46px;margin-bottom:10px;padding:0 14px;border:1px solid #454c57;border-radius:12px;background:#0f1115;color:#fff;font:600 16px system-ui,sans-serif}
+.w9cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:7px}
+.w9cars button{min-width:0;height:98px;padding:6px 6px 7px;border:2px solid transparent;border-radius:13px;background:#22262d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;content-visibility:auto;contain-intrinsic-size:auto 98px}
+.w9cars button.on{border-color:#ff7a3c;background:#3a2a20}.w9cars b{font-size:12.5px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.w9cars small{font-size:11px;font-weight:500;color:#a3abb8;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.models .model{content-visibility:auto;contain-intrinsic-size:auto 210px}
 body.in-workshop #hud{visibility:hidden}
-@media (max-width:760px){#workshop{top:auto;left:0;right:0;bottom:0;width:auto;height:54vh;border-radius:18px 18px 0 0}}`;
+@media (max-width:760px){#workshop{top:auto;left:0;right:0;bottom:0;width:auto;height:56vh;height:56dvh;border-width:1px 0 0;border-radius:18px 18px 0 0}#workshop.low{top:auto;bottom:0;height:calc(62px + env(safe-area-inset-bottom))}#workshop .ws-hint{display:none}#workshop .ws-body{padding-bottom:max(20px,env(safe-area-inset-bottom))}}
+@media (max-width:760px){#workshop.low [data-ws=low] svg{transform:rotate(180deg)}}
+@media (min-width:761px){#workshop [data-ws=low] svg{transform:rotate(180deg)}#workshop.low [data-ws=low] svg{transform:none}}
+`;
 var SH = null;
 function canvasTex(w2, h, draw, repeat) {
   const c = document.createElement("canvas");
@@ -57972,6 +58023,7 @@ var GarageSystem = class {
         p.input.steer = 0;
       }
       p.sync && p.sync(0, 0, 0);
+      if ((this.cashT = (this.cashT || 0) - dt) <= 0) this.cashT = 0.5, ws9Cash();
       return;
     }
     if (!this.building) return;
@@ -58033,7 +58085,8 @@ var GarageSystem = class {
     c.closePause && c.closePause();
     const [x, z] = this.toWorld(o, 0, ZBC);
     c.place(x, z, o.yaw);
-    this.shop = { id: o.key, a: 0.75, el: 0.2, r: 5.4, tab: this.shopTab || "lights" };
+    this.shop = { id: o.key, a: 0.75, el: 0.2, r: 5.4, tab: "home" };
+    this.ws.classList.remove("low");
     this.camInit = false;
     this.vo = "";
     this.ptrs.clear();
@@ -58062,25 +58115,30 @@ var GarageSystem = class {
   }
   setTab(t2) {
     if (!this.shop) return;
+    if (this.shop.tab === "home") this.homeTop = this.ws.querySelector(".ws-body").scrollTop;
     this.shop.tab = this.shopTab = t2;
     this.syncTabs();
     this.c.renderGarage && this.c.renderGarage();
+    this.ws.querySelector(".ws-body").scrollTop = t2 === "home" ? this.homeTop || 0 : 0;
   }
+  /* the car turns to show what you've picked (till you drag it yourself) */
   syncTabs() {
-    this.ws.querySelectorAll("[data-ws-tab]").forEach((b) => {
-      const on = b.dataset.wsTab === (this.shop && this.shop.tab);
-      b.classList.toggle("on", on);
-      if (on) try {
-        b.scrollIntoView({ inline: "nearest", block: "nearest" });
-      } catch {
-      }
-    });
+    const at = ws9Of(this.shop && this.shop.tab), f = at ? at[0][3] : [0.75, 0.2, 5.4];
+    if (this.shop && f) this.shop.to = f;
+    ws9Head();
   }
   shopCam(camera2, dt) {
     const s = this.shop, o = this.objs.get(s.id);
     if (!o) {
       this.leaveShop(true);
       return false;
+    }
+    if (s.to) {
+      const k2 = 1 - Math.exp(-dt * 4), da = Math.atan2(Math.sin(s.to[0] - s.a), Math.cos(s.to[0] - s.a));
+      s.a += da * k2;
+      s.el += (s.to[1] - s.el) * k2;
+      s.r += (s.to[2] - s.r) * k2;
+      if (Math.abs(da) + Math.abs(s.to[2] - s.r) < 0.01) s.to = null;
     }
     const p = this.c.player(), [cx, cz] = this.toLocal(o, p.x, p.z);
     const lx = Math.max(-PW2 / 2 + 0.9, Math.min(PW2 / 2 - 0.9, cx + s.r * Math.sin(s.a))), lz = Math.max(ZB0 + 0.9, Math.min(ZF - 0.6, cz + s.r * Math.cos(s.a)));
@@ -58095,13 +58153,13 @@ var GarageSystem = class {
     this.camLook.lerp(look, k);
     camera2.position.copy(this.camPos);
     camera2.lookAt(this.camLook);
-    const W3 = window.innerWidth, H3 = window.innerHeight, narrow = W3 <= 760, sig = `${W3}x${H3}`;
+    const W3 = window.innerWidth, H3 = window.innerHeight, narrow = W3 <= 760, low = this.ws.classList.contains("low"), sig = `${W3}x${H3}${low}`;
     if (camera2.fov !== 48 || camera2.near !== 0.1 || this.vo !== sig) {
       camera2.fov = 48;
       camera2.near = 0.1;
       this.vo = sig;
-      if (narrow) camera2.setViewOffset(W3, H3, 0, H3 * 0.2, W3, H3);
-      else camera2.setViewOffset(W3, H3, W3 * 0.17, 0, W3, H3);
+      if (narrow) camera2.setViewOffset(W3, H3, 0, H3 * (low ? 0.03 : 0.2), W3, H3);
+      else camera2.setViewOffset(W3, H3, low ? 0 : W3 * 0.17, 0, W3, H3);
       camera2.updateProjectionMatrix();
     }
     camera2.updateMatrixWorld();
@@ -58111,20 +58169,23 @@ var GarageSystem = class {
     const ws = document.createElement("div");
     ws.id = "workshop";
     ws.hidden = true;
-    ws.innerHTML = `<div class="ws-head"><b>Your garage</b><button data-ws="exit">Done</button></div>
-      <div class="ws-tabs"><button data-ws-tab="lights">Lights</button><button data-ws-tab="custom">Custom</button><button data-ws-tab="orn">Ornaments</button><button data-ws-tab="nitro">Nitro</button><button data-ws-tab="wings">Wings</button><button data-ws-tab="float">Floaties</button><button data-ws-tab="sub">Submarine</button><button data-ws-tab="tickets">Scratch-offs</button><button data-ws-tab="stunt">Stunts</button><button data-ws-tab="interior">Cockpit</button><button data-ws-tab="driver">Driver</button><button data-ws-tab="weapon">Weapon</button><button data-ws-tab="build">Building</button><button data-ws-tab="car">Car</button><button data-ws-tab="frame">Frame</button></div>
-      <div class="ws-body" data-garage data-variant="workshop"></div><div class="ws-hint">Drag to look around · pinch or scroll to zoom · drive out when you are done</div>`;
+    ws.className = "home";
+    ws.innerHTML = `<div class="ws-head"><button data-ws="home" data-close aria-label="Back to the garage menu" hidden><svg viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg></button><div class="w9h"></div><span class="w9c"></span><button data-ws="low" aria-label="Fold the menu away to see your car"><svg viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></svg></button><button data-ws="exit" aria-label="Done, close the garage menu">Done</button></div>
+      <div class="ws-tabs"></div>
+      <div class="ws-body" data-garage data-variant="workshop"></div><div class="ws-hint">Drag to look around · pinch or scroll to zoom</div>`;
     document.body.appendChild(ws);
     this.ws = ws;
     let last2 = -1e9;
     const h = (e) => {
       const b = e.target.closest && e.target.closest("[data-ws],[data-ws-tab]");
-      if (!b) return;
+      if (!b || e.type === "pointerdown" && b.closest(".ws-body")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.type === "click" && performance.now() - last2 < 700) return;
+      if (e.type === "click" && performance.now() - last2 < 700 && !b.closest(".ws-body")) return;
       if (e.type === "pointerdown") last2 = performance.now();
       if (b.dataset.ws === "exit") this.leaveShop();
+      else if (b.dataset.ws === "home") this.setTab("home");
+      else if (b.dataset.ws === "low") ws.classList.toggle("low"), this.vo = "";
       else if (b.dataset.wsTab) this.setTab(b.dataset.wsTab);
     };
     ws.addEventListener("pointerdown", h);
@@ -58162,6 +58223,7 @@ var GarageSystem = class {
     }
     if (!p.moved) return;
     if (this.shop) {
+      this.shop.to = null;
       this.shop.a -= dx * 8e-3;
       this.shop.el = Math.max(0.02, Math.min(0.9, this.shop.el + dy * 5e-3));
       return;
@@ -58193,6 +58255,7 @@ var GarageSystem = class {
   }
   zoom(f) {
     if (this.shop) {
+      this.shop.to = null;
       this.shop.r = Math.max(3.2, Math.min(7.5, this.shop.r * f));
       return;
     }
@@ -101037,7 +101100,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25a";
+var GAME_VER = "2026.12.25b";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -107727,6 +107790,10 @@ function driverPreview(el) {
         if (fl) fl.hidden = true;
         return;
       }
+      if (now - last2 < 30 || !P.r.domElement.getClientRects().length) {
+        P.raf = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(0.1, (now - last2) / 1e3);
       P.t += dt;
       last2 = now;
@@ -109989,7 +110056,7 @@ function frameHtml() {
       <div class="av-actions">${b.kits[k] ? '<button class="ghost sm" disabled>Fitted</button>' : `<button class="ghost sm" data-cb-kit="${k}">Buy · $${u.cost.toLocaleString()}</button>`}</div></div></div>`).join("");
   return `<div class="gsec"><h4>Custom frame <small>${using ? "your car now" : "not in use"}</small></h4>
     ${using ? "" : '<div class="av-actions"><button class="cta" data-cb-use>Drive the custom frame</button></div>'}
-    <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with cash. Your uploaded 3D model (Custom tab) is fitted to the frame size.</p>
+    <p class="note">A car slot of its own: pick its size, how it's powered and its mileage, then upgrade it with cash. Your uploaded 3D model (My models) is fitted to the frame size.</p>
     <h4>Frame size</h4><div class="seg">${FRAMES.map(([id, n]) => `<button data-cb-frame="${id}" class="${b.frame === id ? "on" : ""}">${n}</button>`).join("")}</div>
     <h4>Or build on one of your cars <small>${isCarFrame(b.frame) ? "a copy of your " + (MODELS.find((m) => m.id === b.frame.slice(4)) || {}).name : ""}</small></h4>
     <div class="seg wrap">${MODELS.filter((m) => !m.custom && !m.ped && !noDoor(m.id) && !carLocked(m.id)).map((m) => `<button data-cb-frame="car:${m.id}" class="${b.frame === "car:" + m.id ? "on" : ""}">${m.name}</button>`).join("")}</div>
@@ -112704,26 +112771,211 @@ function syncLooks(car, glb, skin, color2, mine = false, lt = null, wh = null, l
     }
   }
 }
+/* ---------- the menu in your garage. It opens on a page of tiles, one for each thing you can work on with how it's set right now; tap one and you're on
+   its page, with its neighbours along the top and the car turned to show the part. Only what you can see is ever built, and when something changes only the
+   piece it's in is made again ---------- */
+var WS9_ICON = {
+  car: "M3 16v-3l2-5q.6-1.500 2.200-1.500h9.600q1.600 0 2.200 1.500l2 5v3zM5.500 16v2.500M18.500 16v2.500M3 13h18",
+  paint: "M4 4.500h13v5H4zM17 7h3v5h-8.500v3M9.500 15h4v5.500h-4z",
+  lights: "M11 5c-5 0-8 3-8 7s3 7 8 7zM14.500 7l6-2M14.500 12H21M14.500 17l6 2",
+  interior: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M12 14.500V21M9.700 11.200 3.500 9.500M14.300 11.200l6.200-1.700",
+  orn: "M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z",
+  custom: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",
+  frame: "M14 6.600a4.600 4.600 0 0 1 6-1.300l-3 3 .5 2 2 .5 1.200-1.200a4.600 4.600 0 0 1-6.200 5L9 20.200a2.200 2.200 0 0 1-3.200-3.200l6.700-6a4.600 4.600 0 0 1 1.500-4.400z",
+  nitro: "M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0C6.500 11 8 9.500 9 8c.5 1.500 1 2 2 2.500 0-2.500 0-5 1-7.500z",
+  stunt: "M20 12a8 8 0 1 1-2.500-5.800M20 2.800v4.700h-4.700",
+  weapon: "M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6",
+  wings: "M10.300 9.500V5.200a1.700 1.700 0 0 1 3.400 0v4.300L21.500 14v2l-7.800-2.200v3.900l2.300 1.700V21L12 20l-4 1v-1.600l2.300-1.700v-3.900L2.500 16v-2z",
+  float: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8.500 12a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0M5.700 5.700l3.800 3.800M14.500 14.500l3.800 3.800M18.300 5.700l-3.800 3.800M9.500 14.500l-3.800 3.800",
+  sub: "M3 14.500a4 4 0 0 1 4-4h9.500a4 4 0 0 1 0 8H7a4 4 0 0 1-4-4zM9.500 10.500V7h4.500v3.500M11.700 7V3.500h3M8 14.500h.01M12 14.500h.01M16 14.500h.01",
+  driver: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500",
+  build: "M3 11l9-7 9 7M5 10v10h14V10M9.500 20v-6h5v6",
+  tickets: "M3 7h18v3.500a1.500 1.500 0 0 0 0 3V17H3v-3.500a1.500 1.500 0 0 0 0-3zM14 7v2.500M14 11v2M14 14.500V17"
+};
+var ws9Svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${WS9_ICON[k]}"/></svg>`;
+/* [key, name, how it's set now, where the camera goes: round, up, how far] */
+var WS9 = [
+  ["Look", [
+    ["car", "Car", () => modelById(S.model).name, [0.75, 0.2, 5.6]],
+    ["paint", "Paint", () => myLivery && liveryNow() ? "Livery on" : looks.skin ? "Picture" : PAINTS[S.paint].name, [1, 0.24, 6]],
+    ["lights", "Lights", () => ["h", "t", "u"].filter((k) => myLights[k].on).length + " of 3 on", [0.45, 0.14, 5]],
+    ["interior", "Cockpit", () => interior.seatModel ? "Own seats" : "Trim, colors"],
+    ["orn", "Ornaments", () => myOrn.filter(Boolean).length + " of " + ORN_SLOTS, [0.9, 0.5, 6]],
+    ["custom", "My models", () => lib.length ? lib.length + " saved" : "Upload", [0.75, 0.2, 5.6]],
+    ["frame", "Frame", () => S.model === "custom" ? "In use" : "Build one", [1.3, 0.16, 6]]
+  ]],
+  ["Upgrades", [
+    ["nitro", "Nitro", () => `Level ${myNitro.lvl} of ${NITRO_MAX}`, [2.7, 0.2, 5]],
+    ["stunt", "Stunts", () => Object.keys(STUNTS).filter((k) => myStunt[k]).length + " of " + Object.keys(STUNTS).length],
+    ["weapon", "Weapon", () => (myWeaponRaw() || {}).name || "None", [0.7, 0.5, 6]],
+    ["wings", "Wings", () => !myWings.own ? "Not fitted" : myWings.on ? "Fitted" : "Taken off", [0.8, 0.5, 7.2]],
+    ["float", "Floaties", () => !myFloat.own ? "Not fitted" : myFloat.on ? "On" : "Off", [1.25, 0.1, 5]],
+    ["sub", "Submarine", () => !mySub.own ? "Not fitted" : mySub.on ? "Fitted" : "In storage", [2.3, 0.28, 6]]
+  ]],
+  ["You and your garage", [
+    ["driver", "Driver", () => myDriver.on ? "In the seat" : "Hidden"],
+    ["build", "Building", () => "Floors, house"],
+    ["tickets", "Scratch-offs", () => myTickets.length ? myTickets.length + " saved" : "None"]
+  ]]
+];
+var ws9Of = (t2) => {
+  for (const g of WS9) for (const q of g[1]) if (q[0] === t2) return [q, g];
+  return null;
+};
+var ws9Say = (q) => {
+  try {
+    return String(q[2]() || "");
+  } catch {
+    return "";
+  }
+};
+var ws9Home = () => WS9.map(([n, L]) => `<div class="w9g"><h4>${n}</h4><div class="w9t">${L.map((q) => `<button data-ws-tab="${q[0]}">${ws9Svg(q[0])}<b>${q[1]}</b><small>${escapeHtml(ws9Say(q))}</small></button>`).join("")}</div></div>`).join("");
+/* ---------- choosing a car: the one you've got in full, the rest as small cards. Their pictures are drawn as you scroll to them ---------- */
+var carQ9 = "";
+function ws9Cars() {
+  const cur = modelById(S.model), all = MODELS.filter((m) => !m.shop || !carLocked(m.id)), q = carQ9.trim().toLowerCase(), L = q ? all.filter((m) => (m.name + " " + m.kind).toLowerCase().includes(q)) : all, sale = MODELS.length - all.length;
+  const bar2 = (n, v) => `<div><small>${n}</small><i><u style="width:${Math.round(Math.max(0.04, Math.min(1, v)) * 100)}%"></u></i></div>`, f = (v) => (v - 0.82) / 0.32;
+  return `<div class="w9now" data-gk>${ws9Pic(cur.id)}<div class="w9nt"><b>${escapeHtml(cur.name)}</b><small>${escapeHtml(cur.kind)}${cur.ped ? "" : ` · ${cur.mpg} ${cur.electric ? "MPGe" : "mpg"}`}</small></div><div class="w9st">${bar2("Speed", f(cur.top))}${bar2("Accel", f(cur.accel))}${bar2("Grip", f(cur.grip))}${bar2("Off-road", 1 - cur.off * 0.85)}</div></div>` + (isPed(S.model) ? `<div class="gsec"><h4>Your ${S.model === "cycle" ? "bike" : "scooter"}'s design</h4>${pedBench(S.model)}</div>` : "") + (all.length > 12 ? `<div class="w9q"><input type="search" data-carq placeholder="Search your ${all.length} cars" aria-label="Search your cars" autocomplete="off"></div>` : "") + `<div class="w9cars" data-gk>${L.map((m) => {
+    const lock = m.unlock && carLocked(m.id);
+    return `<button class="${m.id === S.model ? "on" : ""}" data-model="${m.id}">${ws9Pic(m.id)}<b>${escapeHtml(m.name)}</b><small>${lock ? `🔒 $${m.unlock.toLocaleString()}` : escapeHtml(m.kind)}</small></button>`;
+  }).join("") || '<p class="note">No car of yours is called that.</p>'}</div>` + (sale > 0 ? `<p class="note">${sale} more are for sale on your phone: Web › Infinite Autoworks (the good ones) and Web › Shiti Auto (the other ones).</p>` : "");
+}
+var ws9Pic = (id) => `<span class="w9p" data-ci="${id}"></span>`;
+var ws9See = null;
+function ws9Pics(el) {
+  const go = (e) => {
+    const id = e.dataset.ci, h = catIcon(id, { vortex: "#2b56a8", veneno: "#aeb4c2" }[id]), m = h && /src="([^"]+)"/.exec(h);
+    if (m) e.style.backgroundImage = `url(${m[1]})`;
+    else e.innerHTML = ws9Svg("car");
+  };
+  if (!ws9See) ws9See = new IntersectionObserver((L) => {
+    for (const q of L) if (q.isIntersecting) ws9See.unobserve(q.target), go(q.target);
+  }, { rootMargin: "160px" });
+  el.querySelectorAll("[data-ci]").forEach((e) => ws9See.observe(e));
+}
+/* a price you can't afford is dimmed, one you can is green */
+function ws9Prices(root) {
+  const have = wallet();
+  root.querySelectorAll(".av-actions button,.gx button").forEach((b) => {
+    const m = /· \$?([\d,]+)$/.exec(b.textContent.trim());
+    if (m) b.classList.add(+m[1].replace(/,/g, "") > have ? "w9no" : "w9buy");
+  });
+}
+/* the strip along the top: where you are, your cash, and the way out */
+function ws9Head() {
+  const ws = garage && garage.ws, sh = garage && garage.shop;
+  if (!ws || !sh) return;
+  const at = ws9Of(sh.tab), q = at && at[0];
+  ws.classList.toggle("home", !q);
+  ws.querySelector("[data-ws=home]").hidden = !q;
+  setHtml(ws.querySelector(".w9h"), `<b>${q ? q[1] : "Your garage"}</b><small>${escapeHtml(q ? ws9Say(q) : modelById(S.model).name)}</small>`);
+  setHtml(ws.querySelector(".ws-tabs"), q ? at[1][1].map((e) => `<button data-ws-tab="${e[0]}" class="${e === q ? "on" : ""}" aria-label="${e[1]}" title="${e[1]}">${ws9Svg(e[0])}</button>`).join("") : "");
+  ws9Cash();
+}
+function ws9Cash() {
+  const e = garage && garage.ws && garage.ws.querySelector(".w9c");
+  if (e) setHtml(e, "$" + (wallet() | 0).toLocaleString());
+}
+/* ---------- putting a page of settings on the screen, wherever it is: pieces that haven't changed stay as they are ---------- */
+var gar9 = { busy: false, again: false, ro: null };
+var garShown9 = (el) => el.isConnected && el.getClientRects().length > 0;
+function garWait9(el) {
+  el._stale = true;
+  if (el._ro9) return;
+  el._ro9 = true;
+  if (!gar9.ro) gar9.ro = new ResizeObserver((L) => {
+    if (L.some((q) => q.target._stale && garShown9(q.target))) renderGarage();
+  });
+  gar9.ro.observe(el);
+}
+function garFill9(el, html, shop, bind) {
+  const look = [S.paint, S.model, looks.skin && looks.skin.h, looks.glb && looks.glb.h].join();
+  if (el._html9 === html && el._look9 === look && el._kind9 === shop) {
+    let same = true;
+    for (const w2 of el.children) if (!garSame9(w2, w2._n9)) same = false;
+    if (same) return;
+  }
+  const T9 = document.createElement("template");
+  T9.innerHTML = html;
+  if (shop) ws9Prices(T9.content);
+  const N9 = [...T9.content.children], fresh = [];
+  for (const n of N9) n._s9 = n.outerHTML, n._d9 = n.matches("[data-gk]") || !!n.querySelector("canvas"), n._l9 = look;
+  /* (anything here that didn't come from this function goes) */
+  if (el._kind9 === void 0) el.textContent = "";
+  N9.forEach((n, i) => {
+    const w2 = el.children[i];
+    if (w2 && garSame9(w2, n)) return;
+    const box9 = document.createElement("div");
+    box9.className = "gw9";
+    box9._n9 = n._d9 || n.classList.contains("drv-stick") ? { _s9: n._s9, _d9: n._d9, _l9: look, _k9: n.classList.contains("drv-stick") } : Object.assign(n.cloneNode(true), { _s9: n._s9, _l9: look });
+    box9.appendChild(n);
+    w2 ? w2.replaceWith(box9) : el.appendChild(box9);
+    fresh.push(box9);
+  });
+  while (el.children.length > N9.length) el.lastElementChild.remove();
+  el._html9 = html;
+  el._look9 = look;
+  el._kind9 = shop;
+  for (const w2 of fresh) bind(w2);
+  if (!fresh.some((w2) => w2.querySelector("#drvPrev"))) driverPreview(el);
+}
+/* is what's in this piece still what it should be? Sliders and labels move by themselves while you hold them, so it's the live thing that's looked at */
+function garSame9(w2, n) {
+  const o = w2._n9, live = w2.firstElementChild;
+  if (!o || !live || !n || o._s9 !== n._s9) return false;
+  if (o._k9) return true;
+  if (o._d9) return o._l9 === n._l9;
+  for (const f of live.querySelectorAll("input,select")) if (!f.matches("[data-carq]") && f !== document.activeElement && f.type !== "file" && f.tagName === "INPUT" && f.value !== f.defaultValue) return false;
+  return live.isEqualNode(o);
+}
 function renderGarage() {
+  /* (a name box losing its place can ask for another go in the middle of one) */
+  if (gar9.busy) {
+    gar9.again = true;
+    return;
+  }
+  gar9.busy = true;
+  try {
+    renderGarage9();
+  } finally {
+    gar9.busy = false;
+  }
+  if (gar9.again) gar9.again = false, renderGarage();
+}
+function renderGarage9() {
   const nm = S.name || "", col3 = PAINTS[S.paint].color, cur = modelById(S.model);
   const obar = (off) => `<div class="stat"><small>Off-road</small><i><b style="width:${Math.round((1 - off * 0.85) * 100)}%"></b></i></div>`;
   const bar2 = (label2, v) => `<div class="stat"><small>${label2}</small><i><b style="width:${Math.round(Math.max(0.15, Math.min(1, (v - 0.82) / 0.32)) * 100)}%"></b></i></div>`;
-  const sDriver = `<div class="gsec"><h4>Driver</h4>
+  const sDriver = () => `<div class="gsec"><h4>Driver</h4>
       <div class="driver-card">
         <button class="av-slot" data-av-pick aria-label="Upload driver picture">${avatarHtml(S.avatar, nm || "Driver", col3, 72)}<span class="av-edit">${S.avatar ? "Change" : "Upload"}</span></button>
         <div class="driver-fields"><label class="field"><span>Driver name</span><input data-gname maxlength="16" value="${escapeHtml(nm)}" placeholder="Driver" autocomplete="off"></label>
         <div class="av-actions"><button class="ghost sm" data-av-pick>${S.avatar ? "Change picture" : "Upload picture"}</button>${S.avatar ? '<button class="ghost sm" data-av-clear>Remove</button>' : ""}</div></div>
       </div><p class="note">Your picture shows next to your name in the HUD, in race results, and on your name tag for multiplayer friends.</p></div>
       `;
-  const sCar = `<div class="gsec"><h4>Car <small>${escapeHtml(cur.name)} · ${escapeHtml(cur.kind)}</small></h4>
+  const sCar = () => `<div class="gsec"><h4>Car <small>${escapeHtml(cur.name)} · ${escapeHtml(cur.kind)}</small></h4>
       <div class="models">${MODELS.filter((m) => !m.shop || !carLocked(m.id)).map((m) => `<button class="model ${m.id === S.model ? "on" : ""}" data-model="${m.id}">${catIcon(m.id, { vortex: "#2b56a8", veneno: "#aeb4c2" }[m.id])}<b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.kind)}${m.ped ? m.id === "cycle" ? " · you're the engine" : " · never needs charging" : ` · ${m.mpg} ${m.electric ? "MPGe" : "mpg"}`}</small>${m.custom ? '<em class="tag">Upgradable · set it up below</em>' : ""}${m.unlock ? carLocked(m.id) ? `<em class="tag lock">🔒 ${m.ped ? "Mall Mart or Bungle" : "Infinite Autoworks"} · $${m.unlock.toLocaleString()}</em>` : '<em class="tag">Unlocked</em>' : ""}${bar2("Speed", m.top)}${bar2("Accel", m.accel)}${bar2("Grip", m.grip)}${obar(m.off)}<div class="stat"><small>Mileage</small><i><b style="width:${Math.round(Math.min(1, 0.12 + m.mpg / 56) * 100)}%"></b></i></div>${m.off === 0 ? '<em class="tag">No off-road slowdown</em>' : ""}</button>`).join("")}</div><p class="note">Want more? ${MODELS.filter((m) => m.shop && carLocked(m.id)).length} other cars are for sale on your phone: Web › Infinite Autoworks (the good ones) and Web › Shiti Auto (the other ones).</p></div>
       ` + (isPed(S.model) ? `<div class="gsec"><h4>Your ${S.model === "cycle" ? "bike" : "scooter"}'s design</h4>${pedBench(S.model)}</div>` : "");
-  const sPaint = `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
+  const sPaint = () => `<div class="gsec"><h4>Paint</h4><div class="swatches">${PAINTS.map((p, i) => `<button class="swatch ${i === S.paint ? "on" : ""}" data-paint="${i}"><i style="background:${p.color}"></i>${p.name}</button>`).join("")}</div>${looks.skin ? '<p class="note">Your picture paint job is on, so paint colors are paused. Remove the picture below to use them again.</p>' : ""}</div>
       ` + liveryHtml();
   $$("[data-garage]").forEach((el) => {
-    const variant = el.dataset.variant || (el.closest("#pause") ? "pause" : "menu"), tab2 = garage && garage.shop && garage.shop.tab || "lights";
-    const sFrame = S.model === "custom" ? frameHtml() : "";
-    el.innerHTML = variant === "closet" ? driverHtml() : variant === "workshop" ? tab2 === "car" ? sCar + sPaint : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver + sCar + sFrame + sPaint + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver + sCar + sFrame + sPaint + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
+    /* out of sight: nothing's built till it's opened */
+    if (!garShown9(el)) return garWait9(el);
+    el._stale = false;
+    const variant = el.dataset.variant || (el.closest("#pause") ? "pause" : "menu"), tab2 = garage && garage.shop && garage.shop.tab || "home";
+    const html9 = variant === "closet" ? driverHtml() : variant === "workshop" ? !ws9Of(tab2) ? ws9Home() : tab2 === "car" ? ws9Cars() : tab2 === "paint" ? sPaint() : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
+    if (variant === "workshop") ws9Head();
+    garFill9(el, html9, variant === "workshop", bindAll9);
+    if (variant === "workshop") ws9Pics(el);
+  });
+  updateDriverChips();
+}
+/* the buttons in a piece of it that's just been made */
+function bindAll9(el) {
+  el.querySelectorAll("[data-carq]").forEach((q) => {
+    q.value = carQ9;
+    q.oninput = () => (carQ9 = q.value, renderGarage());
+  });
     el.querySelectorAll("[data-paint]").forEach((b) => b.onclick = () => {
       S.paint = +b.dataset.paint;
       setPaint(player.mesh, PAINTS[S.paint].color);
@@ -112812,8 +113064,6 @@ function renderGarage() {
         if (net.me) net.me.name = (S.name || "Driver").slice(0, 16);
       };
     }
-  });
-  updateDriverChips();
 }
 function syncNameInputs(except) {
   document.querySelectorAll("[data-gname], #mpName, #pmName").forEach((i) => {
