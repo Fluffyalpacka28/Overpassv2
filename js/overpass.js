@@ -67977,14 +67977,35 @@ for (const L of LANDMARKS) {
 }
 
 // js/world.js
+var SLIM_F9 = new Float32Array(0), SLIM_I9 = new Uint32Array(0);
+function slim9(m) {
+  const g = m && m.isMesh && !m.isInstancedMesh && m.geometry;
+  if (!LITE9 || !g || g.slim9) return;
+  g.slim9 = true;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  for (const k in g.attributes) {
+    const a = g.attributes[k];
+    if (a.isBufferAttribute && a.onUpload) a.onUpload(function() {
+      this.array = SLIM_F9;
+    });
+  }
+  if (g.index && g.index.onUpload) g.index.onUpload(function() {
+    this.array = SLIM_I9;
+  });
+}
+/* the last few things it did, kept where they survive the browser shutting the page down */
+var trail9 = (k) => {
+  if (LITE9 && window.__trail) window.__trail(k);
+};
 var setRegion2 = setRegion || (() => null);
-var TERRAIN_R = [900, 620, 500, 400][LITE9];
-var TERRAIN_UNLOAD = [1300, 860, 700, 600][LITE9];
+var TERRAIN_R = [900, 620, 440, 380, 340][LITE9];
+var TERRAIN_UNLOAD = [1300, 860, 640, 560, 520][LITE9];
 var TILE = 320;
-var LOAD_R = [780, 520, 420, 340][LITE9];
-var MAX_INFLIGHT = [3, 2, 1, 1][LITE9];
+var LOAD_R = [780, 520, 400, 340, 330][LITE9];
+var MAX_INFLIGHT = [3, 2, 1, 1, 1][LITE9];
 var FADE_MS = 700;
-var UNLOAD_R = [1500, 900, 740, 620][LITE9];
+var LITE_GAP9 = [720, 330, 230, 200, 190][LITE9];
+var UNLOAD_R = [1500, 900, 640, 560, 520][LITE9];
 var ZERO_M = new THREE33.Matrix4().makeScale(0, 0, 0);
 var CELL2 = 24;
 var OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
@@ -68583,6 +68604,7 @@ var World = class {
     m.receiveShadow = true;
     this.group.add(m);
     ch.mesh = m;
+    slim9(m);
     if (fresh) this.fadeIn([m]);
     this.chunkWater(ch);
     this.decorateChunk(ch);
@@ -68601,6 +68623,7 @@ var World = class {
     const m = new THREE33.Mesh(g, waterMaterial(ch.wFar ? "far" : "near"));
     this.group.add(m);
     ch.water = m;
+    slim9(m);
     this._wT = 0;
   }
   // which weight of water each square of it needs from here (a few times a second)
@@ -68825,10 +68848,10 @@ var World = class {
   // draw distance: past it, map areas stay loaded but aren't drawn. Asking for more than the defaults also loads further out.
   // the faster you're going, the further out map data loads (up to ~500 m more at top speed), so it's there before you are
   get rLoad() {
-    return Math.max(LOAD_R, (this.viewDist || 0) + 160) + Math.min(LITE9 ? 160 : 520, (this.spd || 0) * 6);
+    return Math.max(LOAD_R, (this.viewDist || 0) + (LITE9 > 1 ? 130 : 160)) + Math.min(LITE9 > 1 ? 60 : LITE9 ? 160 : 520, (this.spd || 0) * 6);
   }
   get rUnload() {
-    return Math.max(UNLOAD_R, this.rLoad + (LITE9 ? 330 : 720));
+    return Math.max(UNLOAD_R, this.rLoad + LITE_GAP9);
   }
   get rTerr() {
     return Math.max(TERRAIN_R, (this.viewDist || 0) + (LITE9 ? 160 : 280)) + Math.min(LITE9 ? 120 : 480, (this.spd || 0) * 5);
@@ -68837,7 +68860,7 @@ var World = class {
     return Math.max(TERRAIN_UNLOAD, this.rTerr + (LITE9 ? 220 : 400));
   }
   setViewDist(vd) {
-    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 300, 240][LITE9]) : vd;
+    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 260, 220, 200][LITE9]) : vd;
   }
   // rain soaks the streets: darker, glossier asphalt and paths (0 dry .. 1 soaked)
   setWet(w2) {
@@ -69295,6 +69318,7 @@ var World = class {
     {
       const m0 = this.elev.misses || 0;
       try {
+        trail9("building area " + t2.key + " (" + ways.length + ")");
         this.buildTile(t2, ways);
         this.tubeTile(t2);
       } catch (e2) {
@@ -69319,6 +69343,11 @@ var World = class {
       this.gasRecheck(t2);
     } catch (e2) {
       console.warn("[overpass] stations", e2);
+    }
+    if (LITE9) {
+      const own9 = /* @__PURE__ */ new Set([this.areaMat, this.shoulderMat, this.roadMat, this.pathMat, this.concreteMat, this.railMat, this.trackMat, this.tieMat, this.bldMat, ...Object.values(buildingMaterials())]);
+      for (const m of t2.meshes) if (own9.has(m.material)) slim9(m);
+      trail9("area " + t2.key + " up");
     }
     this.fadeIn(t2.meshes);
     {
@@ -74757,6 +74786,7 @@ var World = class {
     const gnd = this.elev && this.elev.state !== "off";
     for (let i = Math.floor((x - R9) / TILE); i <= Math.floor((x + R9) / TILE); i++) for (let j = Math.floor((z - R9) / TILE); j <= Math.floor((z + R9) / TILE); j++) {
       if (hyp2(Math.max(i * TILE - x, 0, x - (i + 1) * TILE), Math.max(j * TILE - z, 0, z - (j + 1) * TILE)) > R9) continue;
+      if (LITE9 && hyp2((i + 0.5) * TILE - x, (j + 0.5) * TILE - z) > Math.min(this.rLoad - 4, LITE9 > 1 ? 330 : 1e9)) continue;
       const t2 = this.tiles.get(i + "," + j), ch = this.chunks.get(i + "," + j);
       of += 3;
       if (t2 && t2.state === "ready") n += 3;
@@ -76164,7 +76194,7 @@ var World = class {
         }
         continue;
       }
-      if (!o.isMesh || o.isInstancedMesh || !o.userData.clr) continue;
+      if (!o.isMesh || o.isInstancedMesh || !o.userData.clr || o.geometry.slim9) continue;
       const A = o.geometry.attributes.position, P = A && A.array, I3 = o.geometry.index ? o.geometry.index.array : null, N = I3 ? I3.length : A ? A.count : 0;
       let ch = false;
       for (let i = 0; i + 2 < N; i += 3) {
@@ -101152,7 +101182,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25d";
+var GAME_VER = "2026.12.25e";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101460,7 +101490,7 @@ function applyEnv(th, fogNear, fogFar) {
 var dynRes = 1;
 function pxRatio() {
   const hi = S.quality === "high";
-  if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, 1.25, Math.sqrt([0, 1.45e6, 9.3e5, 5.2e5][LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
+  if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, 1.25, Math.sqrt([0, 1.45e6, 9.3e5, 5.2e5, 4.1e5][LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
   return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes * (W2.menuRes && touchDevice ? 0.8 : 1));
 }
 /* resolution only: skip the shadow map, clouds and room settings, and do nothing if the ratio didn't really change */
@@ -101549,7 +101579,7 @@ try {
 } catch {
 }
 function setGfx(i, quiet) {
-  i = Math.max(LITE9 ? LITE9 + 2 : 0, Math.min(GFX.length - 1, i));
+  i = Math.max(LITE9 ? Math.min(5, LITE9 + 2) : 0, Math.min(GFX.length - 1, i));
   const L = GFX[i], was = S.gfxLvl;
   S.gfxLvl = i;
   S.quality = L.q;
@@ -101578,8 +101608,8 @@ function gfxDetect(force) {
     } catch {
     }
   }
-  if (LITE9 && gfxDev.lvl < LITE9 + 2) gfxDev.lvl = LITE9 + 2;
-  if (S.gfxAuto && (force || S.gfxLvl < 0) || LITE9 && (S.gfxLvl < LITE9 + 2 || S.quality !== "low")) setGfx(gfxDev.lvl, true);
+  if (LITE9 && gfxDev.lvl < LITE9 + 2) gfxDev.lvl = Math.min(5, LITE9 + 2);
+  if (S.gfxAuto && (force || S.gfxLvl < 0) || LITE9 && (S.gfxLvl < Math.min(5, LITE9 + 2) || S.quality !== "low")) setGfx(gfxDev.lvl, true);
 }
 function gfxGovern() {
   const G4 = W2.gfx || (W2.gfx = { slow: 0, fast: 0, cool: 0 });
@@ -101740,7 +101770,7 @@ var smoothK = (a, b, x) => {
   const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t2 * t2 * (3 - 2 * t2);
 };
-var viewCap = () => Math.min(LITE9 ? [0, 380, 300, 240][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
+var viewCap = () => Math.min(LITE9 ? [0, 380, 260, 220, 200][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
 world.setViewDist(S.viewDist);
 try {
   const v = JSON.parse(localStorage.getItem("osm.police") || "null");
@@ -102318,7 +102348,7 @@ function updatePedestrians(dt) {
   const seat = ride?.riding ? { x: player.x, y: player.y || 0, z: player.z, yaw: player.yaw, vx: 0, vz: 0 } : null;
   {
     const at = footCentre() || player;
-    if (!tileReadyAt(at.x, at.z)) return;
+    if (!tileReadyAt(at.x, at.z) || LITE9 && !late9(2)) return;
   }
   try {
     if (W2.mirror) {
@@ -105235,6 +105265,15 @@ function npcHit(a, closing) {
     a.hazMats = a.car.fadeMats.filter((m) => m.emissive && m.emissive.r > 0.5 && m.emissive.g < 0.3 && m.emissive.b < 0.3);
   }
 }
+/* memory saver: traffic a few seconds after you arrive, people a few after that. On the last step neither comes */
+function late9(k) {
+  const t = performance.now();
+  if (mode !== "world" || W2.spawning) return W2.in9 = 0, false;
+  if (!W2.in9) W2.in9 = t;
+  const on = LITE9 < 4 && t - W2.in9 > k * 6e3;
+  if (on && !(W2.lt9 >= k)) W2.lt9 = k, trail9(k === 1 ? "traffic starts" : "people start");
+  return on;
+}
 function updateTraffic(dt) {
   if (mode !== "world" || paused || W2.spawning || player.fly) return;
   try {
@@ -105245,6 +105284,7 @@ function updateTraffic(dt) {
       console.warn("[overpass] van fire", e);
     }
   }
+  if (LITE9 && !late9(1)) return;
   dt = Math.min(dt, 0.05);
   const pl = trafficPlayers();
   W2.stillT = !foot && Math.abs(player.speed || 0) < 0.4 ? (W2.stillT || 0) + dt : 0;
@@ -149692,6 +149732,7 @@ var PF = {
     this.n++;
   },
   m(k, render) {
+    if (LITE9) trail9(k);
     if (!S.perfHud || !this.t0) return;
     const n = performance.now();
     this.acc[k] = (this.acc[k] || 0) + (n - this.last);
@@ -151019,7 +151060,7 @@ function frame(now) {
         console.error("[overpass] balloons off:", e);
       }
     }
-    world.treeMax = LITE9 ? [0, 900, 600, 350][LITE9] : S.quality === "low" ? 1300 : 3200;
+    world.treeMax = LITE9 ? [0, 900, 450, 250, 120][LITE9] : S.quality === "low" ? 1300 : 3200;
     world.treeFill = S.trees !== "real";
     world.useCanopy = S.realTrees !== false && LITE9 < 2;
     world.useSat = S.satGround !== false && LITE9 < 2;
