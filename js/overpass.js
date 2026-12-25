@@ -69233,13 +69233,16 @@ var World = class {
     for (const [key2, t2] of this.tiles) {
       const d = hyp2((t2.i + 0.5) * TILE - x, (t2.j + 0.5) * TILE - z);
       if (d > this.rUnload && t2.state !== "loading") {
+        /* one gone at a time, and never while another's arriving */
+        if (window.__xbox && (this.busy9() || performance.now() < (this.drop9 || 0))) continue;
+        this.drop9 = performance.now() + 1500;
         this.tiles.delete(key2);
         this.disposeTile(t2, true);
         const qi = this.queue.indexOf(t2);
         if (qi >= 0) this.queue.splice(qi, 1);
       }
     }
-    if (this.queue.length && this.inflight.size < MAX_INFLIGHT && performance.now() > (this.retryAt || 0)) {
+    if (this.queue.length && this.inflight.size < MAX_INFLIGHT && performance.now() > (this.retryAt || 0) && this.turn9()) {
       const sp2 = hyp2(vx, vz), la = Math.min(700, sp2 * 7), ux = sp2 > 1 ? vx / sp2 : 0, uz = sp2 > 1 ? vz / sp2 : 0, px = x + ux * la, pz = z + uz * la, mx = x + ux * la * 0.45, mz = z + uz * la * 0.45;
       const pri = (t2) => {
         const cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE;
@@ -69248,6 +69251,13 @@ var World = class {
       this.queue.sort((a, b) => pri(a) - pri(b));
       while (this.queue.length && this.inflight.size < MAX_INFLIGHT) this.loadTile(this.queue.shift());
     }
+  }
+  /* on an Xbox the next area waits until the last one's up and everything it needs has been built (six seconds at the very most) */
+  turn9() {
+    if (!window.__xbox || !(this.busy9() || window.__gateN9 > 0)) return this.held9 = 0, true;
+    const n = performance.now();
+    this.held9 = this.held9 || n;
+    return n - this.held9 > 6e3;
   }
   setStatus(s) {
     this.status = s;
@@ -70204,6 +70214,12 @@ var World = class {
     } };
     this.fading.push(f);
   }
+  /* still putting a new area up, or only just finished? */
+  busy9() {
+    const n = performance.now();
+    if (this.show9 && this.show9.length || this.dec9 && this.dec9.size) this.calm9 = n + 500;
+    return n < (this.calm9 || 0);
+  }
   stepFades() {
     if (this.dec9 && this.dec9.size && !(this.show9 && this.show9.length) && (this.decN9 = (this.decN9 || 0) + 1) % 4 === 0) {
       const ch = this.dec9.values().next().value;
@@ -70211,10 +70227,11 @@ var World = class {
       if (ch.mesh && this.chunks.get(ch.key) === ch) this.decorateChunk(ch);
     }
     /* a couple more when there's a long line of them, so nothing's missing for more than a second */
-    if (this.show9) for (let i = 1 + (this.show9.length / 40 | 0); i-- > 0 && this.show9.length; ) {
+    if (this.show9 && this.show9.length && (!window.__xbox || (this.shN9 = (this.shN9 || 0) + 1) % 2)) for (let i = window.__xbox ? 1 : 1 + (this.show9.length / 40 | 0); i-- > 0 && this.show9.length; ) {
       const m = this.show9.shift();
       m.layers.mask = m.userData.show9;
       m.userData.show9 = 0;
+      if (window.__xbox) window.__put9 = [performance.now(), (m.name || m.material && (m.material.name || m.material.type) || "?") + " " + (m.geometry && m.geometry.attributes.position ? m.geometry.attributes.position.count : 0)];
     }
     if (!this.fading.length) return;
     const now = performance.now();
@@ -101218,7 +101235,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25p";
+var GAME_VER = "2026.12.25q";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101306,7 +101323,7 @@ var canvas4 = $("#gl");
    It also keeps count of how much of the graphics chip's memory is in use ---------- */
 var GATE9 = { on: !!window.__xbox, ok: /* @__PURE__ */ new Set(), bad: {}, now: null, n: 0, keys: /* @__PURE__ */ new WeakMap(), hid: /* @__PURE__ */ new Set(), tried: 0, tex: 0, buf: 0, rb: 0 };
 try {
-  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badD") || "{}") || {};
+  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badE") || "{}") || {};
 } catch {
 }
 var gateHash9 = (s) => {
@@ -101409,6 +101426,15 @@ function gateStep9(gl) {
     if (wait !== 1) want.push([o, wait, L, va]);
   });
   const P = renderer.info.programs || [];
+  window.__gateN9 = want.length + (G4.now ? 1 : 0);
+  /* and nothing's built while an area's going up (two and a half seconds at the very most) */
+  let hold = 0;
+  try {
+    hold = want.length && world && world.busy9 && world.busy9();
+  } catch {
+  }
+  G4.held = hold ? G4.held || t9 : 0;
+  if (hold && t9 - G4.held < 2500) return;
   for (let i = 0; i < want.length && !G4.now; i++) {
     if (i && performance.now() - t9 > 5) break;
     const [o, m, L, va] = want[i], k = gateKey9(m, o), n0 = P.length, what = ((o.name || o.parent && o.parent.name || "") + (o.geometry ? " " + Object.keys(o.geometry.attributes).join(",") : "")).slice(0, 90);
@@ -101443,10 +101469,13 @@ function gateCount9(gl) {
     if (!t) return;
     G4[k] += n - (size.get(t) || 0);
     size.set(t, n);
+    G4.log.push([performance.now(), k === "tex" ? "pic" : k, n]);
+    if (G4.log.length > 60) G4.log.shift();
   }, drop = (k) => (t) => {
     if (t && size.has(t)) G4[k] -= size.get(t), size.delete(t);
   };
   G4.made = 0;
+  G4.log = [];
   G4.hist = [];
   wrap("linkProgram", () => G4.made++);
   wrap("bindTexture", (t, x) => cur[t] = x);
@@ -102098,9 +102127,14 @@ try {
 } catch {
   S.fx = "cinematic";
 }
+/* what was sent to the graphics chip last, and how long ago */
+function gateSent9() {
+  const n = performance.now(), L = GATE9.log || [], kb = (b) => b > 1e6 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB", ago = (t) => ((n - t) / 1e3).toFixed(1) + "s", near = L.filter((q) => n - q[0] < 2e3), p = window.__put9;
+  return `\nlast sent: ${L.slice(-4).map((q) => q[1] + " " + kb(q[2]) + " " + ago(q[0])).join(", ")} \xB7 ${kb(near.reduce((a, q) => a + q[2], 0))} in 2 s` + (p ? `\nlast put up: ${p[1]} ${ago(p[0])}` : "");
+}
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built, ${GATE9.late || 0} in the middle of a drawing, slowest ${GATE9.slow || 0} ms · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built, ${GATE9.late || 0} in the middle of a drawing, slowest ${GATE9.slow || 0} ms · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "") + (GATE9.on ? gateSent9() : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
@@ -113972,6 +114006,15 @@ function renderSettings() {
     const n = uiLay.count();
     return `<div class="set"><label>Screen layout${n ? ` · <b>your own</b>` : ""}<small class="sub">Move and resize the buttons, minimap, speedo and the rest. Landscape and portrait are kept separately</small></label><div class="seg"><button data-uiedit>Move &amp; resize</button>${n ? '<button class="danger" data-uireset>Reset</button>' : ""}</div></div>`;
   };
+  const liteRow9 = () => {
+    if (!window.__xbox) return "";
+    let p = 0;
+    try {
+      p = +localStorage.getItem("osm.litePin") || 0;
+    } catch {
+    }
+    return `<div class="set"><label>Xbox memory saver \xB7 <b>now on ${LITE9}</b><small class="sub">2 looks best, 4 is the lightest. Auto starts on 2 and goes lighter after a crash. Changing it starts the game again</small></label><div class="seg">${[[0, "Auto"], [2, "2"], [3, "3"], [4, "4"]].map(([v, t2]) => `<button data-litepin="${v}" class="${p === v ? "on" : ""}">${t2}</button>`).join("")}</div></div>`;
+  };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
     const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
@@ -113979,7 +114022,7 @@ function renderSettings() {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
-      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
@@ -114002,10 +114045,20 @@ function renderSettings() {
         e.querySelectorAll("[data-setcat]").forEach((q) => q.hidden = q.dataset.setcat !== setCat);
       });
     });
+    el.querySelectorAll("[data-litepin]").forEach((b) => b.onclick = () => {
+      try {
+        const v = +b.dataset.litepin;
+        v ? localStorage.setItem("osm.litePin", v) : localStorage.removeItem("osm.litePin");
+        localStorage.removeItem("osm.liteF");
+        document.cookie = "osm.liteF=;max-age=0;path=/";
+      } catch {
+      }
+      location.reload();
+    });
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       try {
-        localStorage.removeItem("osm.liteE");
+        localStorage.removeItem("osm.liteF");
       } catch {
       }
       gfxDetect(true);
@@ -117470,16 +117523,7 @@ addEventListener("blur", () => {
   press($("#fDress"), () => dressNow9());
   press($("#fPocket"), () => pocketTap());
   press($("#fBuy"), () => shopOpen());
-  $("#fMore").addEventListener("pointerdown", (e) => {
-    const b = e.target.closest("button"), q = b && !document.body.classList.contains("uiedit") && ACT9.extra[+b.dataset.i];
-    if (!q) return;
-    e.preventDefault();
-    e.stopPropagation();
-    ACT9.sel = "";
-    ACT9.pick = null;
-    ACT9.n = 0;
-    q.go();
-  });
+  press($("#fMore"), () => actsTap9());
   press($("#fJump"), () => footJump());
   const run = $("#fRun");
   if (run) {
@@ -129780,24 +129824,40 @@ function actMain9(main) {
   }
   return A.pick ? A.pick.ic : main;
 }
+/* everything within reach but what's on the big button. One thing: a round button that does it. More: one round button with all of them on it, and
+   it opens a menu just like the pocket's */
+var actGo9 = (q) => {
+  ACT9.sel = "";
+  ACT9.pick = null;
+  ACT9.n = 0;
+  q && q.go();
+};
+function actsTap9() {
+  const L = ACT9.extra;
+  if (L.length < 2) return actGo9(L[0]);
+  if (PICK9.id === "acts") return pickMenu9();
+  pickMenu9("acts", "What's here", L.map((q) => ({ k: q.ic, ic: q.ic, t: q.label || "Use" })), (ic) => actGo9(ACT9.extra.find((q) => q.ic === ic)), ACT9.box);
+}
 function actsDraw9(main) {
   const A = ACT9, show2 = A.pick ? A.pick.ic : main, L = A.list.slice();
   if (main && !L.some((q) => q.ic === main)) L.unshift({ ic: main, label: "", go: () => (A.sel = "", A.pick = null, shopOpen()) });
   A.ring = L;
-  A.extra = L.filter((q) => q.ic !== show2).slice(0, 5);
-  const k = A.extra.map((q) => q.ic + q.label).join();
-  if (k !== A.key) {
+  A.extra = L.filter((q) => q.ic !== show2);
+  const k = A.extra.map((q) => q.ic + q.label).join(), b = A.box || (A.box = document.getElementById("fMore"));
+  if (k !== A.key && b) {
     A.key = k;
-    const box9 = A.box || (A.box = document.getElementById("fMore"));
-    if (box9) {
-      if (k) box9.innerHTML = A.extra.map((q, i) => `<button data-i="${i}" aria-label="${escapeHtml(q.label || "Use")}">${q.ic}${q.label ? `<span>${escapeHtml(q.label.length > 16 ? q.label.slice(0, 15) + "…" : q.label)}</span>` : ""}</button>`).join("");
-      box9.hidden = !k;
-      const db = document.getElementById("fDress");
-      if ((k || db && !db.hidden) && window.__tidy9) window.__tidy9();
+    const n = A.extra.length, q = A.extra[0];
+    if (n) {
+      b.innerHTML = n > 1 ? `<span class="four">${A.extra.slice(0, 4).map((x) => `<i>${x.ic}</i>`).join("")}</span>` : q.ic + (q.label ? `<small class="cap9">${escapeHtml(q.label)}</small>` : "");
+      b.setAttribute("aria-label", n > 1 ? "Things to do here" : q.label || "Use");
     }
+    b.hidden = !n;
+    /* you've walked off, or there's something new: the open menu keeps up */
+    if (PICK9.id === "acts") pickMenu9(), n > 1 && actsTap9();
+    if (window.__tidy9) window.__tidy9();
   }
   /* no touch buttons on screen with a controller or a keyboard, so say what the button does */
-  const cl = document.body.classList, pad2 = cl.contains("pad"), now2 = L.find((q) => q.ic === show2), h = foot && now2 && (pad2 || cl.contains("kbd")) ? (pad2 ? glyph("x", 28) : "<kbd>B</kbd>") + `<span>${show2} ${escapeHtml(now2.label)}${A.extra.length ? ` <i>· ${pad2 ? "hold" : "O"}: ${A.extra.map((q) => q.ic).join(" ")}</i>` : ""}</span>` : "";
+  const cl = document.body.classList, pad2 = cl.contains("pad"), now2 = L.find((q) => q.ic === show2), h = foot && now2 && (pad2 || cl.contains("kbd")) ? (pad2 ? glyph("x", 28) : "<kbd>B</kbd>") + `<span>${show2} ${escapeHtml(now2.label)}${A.extra.length ? ` <i>· ${pad2 ? "hold" : "O"}: ${A.extra.slice(0, 5).map((q) => q.ic).join(" ")}</i>` : ""}</span>` : "";
   if (h !== A.hint) {
     A.hint = h;
     if (!A.el) {
@@ -131758,11 +131818,44 @@ function takeOut(id) {
   }
   return true;
 }
-var pocketEl = null;
+/* the little menu off a round button: your pocket, and what there is to do where you're standing. One open at a time; a tap anywhere else shuts it.
+   Called with nothing, it shuts. rows: [{ k, ic, t, n }], go: what to do with the k that's picked, by: the button it belongs to */
+var PICK9 = { id: "", el: null, go: null, by: null };
+function pickMenu9(id = "", title, rows, go, by) {
+  const M = PICK9;
+  if (!M.el) {
+    if (!id) return;
+    const e = M.el = document.createElement("div");
+    e.className = "pocket-pick near9";
+    document.body.appendChild(e);
+    e.addEventListener("pointerdown", (v) => v.stopPropagation());
+    e.addEventListener("click", (v) => {
+      v.stopPropagation();
+      const b = v.target.closest("[data-pk]"), f = M.go;
+      if (!b) return;
+      pickMenu9();
+      f && f(b.dataset.pk);
+    });
+    addEventListener("pointerdown", (v) => {
+      if (M.id && !M.el.contains(v.target) && !(M.by && M.by.contains(v.target))) pickMenu9();
+    }, true);
+  }
+  M.id = id;
+  M.go = go;
+  M.by = by;
+  M.el.hidden = !id;
+  if (!id) return;
+  M.el.innerHTML = `<b>${escapeHtml(title)}</b>` + rows.map((r) => `<button data-pk="${escapeHtml(r.k)}"><i>${r.ic}</i><span>${escapeHtml(r.t)}</span>${r.n ? `<small>×${r.n}</small>` : ""}</button>`).join("");
+  /* beside its button, all of it on the screen */
+  const r = by && by.getBoundingClientRect(), w2 = M.el.offsetWidth, h = M.el.offsetHeight, at = (v, m) => Math.max(8, Math.min(m - 8, v));
+  const x = r ? r.left - w2 - 10 >= 8 ? r.left - w2 - 10 : r.left + r.width / 2 - w2 / 2 : innerWidth - w2 - 96, y = r ? r.left - w2 - 10 >= 8 ? r.top + r.height / 2 - h / 2 : r.top - h - 12 : innerHeight - h - 220;
+  M.el.style.left = Math.round(at(x, innerWidth - w2)) + "px";
+  M.el.style.top = Math.round(at(y, innerHeight - h)) + "px";
+}
 function pocketTap() {
   if (!foot) return;
   if (food.held) {
-    pocketPick(false);
+    pickMenu9();
     stowHeld();
     return;
   }
@@ -131775,32 +131868,16 @@ function pocketTap() {
     takeOut(kinds[0]);
     return;
   }
-  pocketPick(!(pocketEl && !pocketEl.hidden));
+  pocketPick(PICK9.id !== "pocket");
 }
 function pocketPick(show2) {
-  if (!pocketEl) {
-    if (!show2) return;
-    pocketEl = document.createElement("div");
-    pocketEl.id = "pocketPick";
-    pocketEl.className = "pocket-pick";
-    document.body.appendChild(pocketEl);
-    pocketEl.addEventListener("pointerdown", (e) => e.stopPropagation());
-    pocketEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const b = e.target.closest("[data-pk]");
-      if (!b) return;
-      takeOut(b.dataset.pk);
-      pocketPick(false);
-    });
-  }
-  pocketEl.hidden = !show2;
-  if (!show2) return;
+  if (!show2) return PICK9.id === "pocket" ? pickMenu9() : void 0;
   const cnt = /* @__PURE__ */ new Map();
   for (const id of food.pocket) cnt.set(id, (cnt.get(id) || 0) + 1);
-  pocketEl.innerHTML = "<b>Your pocket</b>" + [...cnt].map(([id, n]) => {
+  pickMenu9("pocket", "Your pocket", [...cnt].map(([id, n]) => {
     const it = wicItem(id);
-    return `<button data-pk="${id}"><i>${it ? it.icon : "•"}</i><span>${it ? itemName(id) : id}</span><small>×${n}</small></button>`;
-  }).join("");
+    return { k: id, ic: it ? it.icon : "•", t: it ? itemName(id) : id, n };
+  }), takeOut, $("#fPocket"));
 }
 function pocketUiStep() {
   const b = $("#fPocket");
@@ -131808,7 +131885,7 @@ function pocketUiStep() {
   const show2 = !!foot && !vr.presenting && !foot.atm && (!!food.held || food.pocket.length > 0);
   if (b.hidden === show2) b.hidden = !show2;
   if (!show2) {
-    if (pocketEl && !pocketEl.hidden) pocketPick(false);
+    if (PICK9.id === "pocket") pocketPick(false);
     return;
   }
   const lab = food.held ? '<small class="in">⤵</small>' : `<small>${food.pocket.length}</small>`;
@@ -131817,7 +131894,7 @@ function pocketUiStep() {
     b.innerHTML = lab;
     b.setAttribute("aria-label", food.held ? "Put it in your pocket" : "Take something out of your pocket");
   }
-  if (food.held && pocketEl && !pocketEl.hidden) pocketPick(false);
+  if (food.held && PICK9.id === "pocket") pocketPick(false);
 }
 var vrPouch = null;
 var _pkP = new THREE76.Vector3();
@@ -158528,7 +158605,7 @@ BS("98 HUD declutter");
     setOff(e, best.dx, best.dy);
     return { l: R5.l + best.dx, t: R5.t + best.dy, r: R5.r + best.dx, b: R5.b + best.dy };
   }
-  const FOOT9 = ["fPocket", "fCrouch", "fView", "fBuy", "fHand", "fKiss"];
+  const FOOT9 = ["fPocket", "fCrouch", "fView", "fBuy", "fMore", "fDress", "fHand", "fKiss"];
   /* the nearest free place, in any direction. Leaves alone what you've moved yourself */
   function near9(e, obst) {
     if (!e || own(e)) return null;
@@ -158550,40 +158627,6 @@ BS("98 HUD declutter");
     return { l: R5.l + x, t: R5.t + y, r: R5.r + x, b: R5.b + y };
   }
   const own = (e) => !!e.dataset.uxy;
-  /* a handful of buttons that turn up when there's something to do: side by side if there's room, stacked up if there isn't, and as near to their
-     usual place as they'll go without touching anything */
-  function fit9(e, obst) {
-    if (!vis(e)) return [];
-    const kids = e.id === "fMore" ? [...e.children] : [e], W3 = innerWidth, H3 = innerHeight, box9 = () => kids.map((k) => k.getBoundingClientRect()).filter((r) => r.width);
-    if (!kids.length) return [];
-    let best = null;
-    /* measured where it would be by itself */
-    e.style.marginRight = e.style.marginBottom = "";
-    for (const how of kids.length > 1 ? ["", "min(50vw,190px)", "col"] : [""]) {
-      e.style.width = how === "col" ? "max-content" : how;
-      e.style.flexDirection = how === "col" ? "column-reverse" : "";
-      e.style.flexWrap = how === "col" ? "nowrap" : "";
-      e.style.alignItems = how === "col" ? "flex-end" : "";
-      const B2 = box9(), U3 = { l: Math.min(...B2.map((r) => r.left)), t: Math.min(...B2.map((r) => r.top)), r: Math.max(...B2.map((r) => r.right)), b: Math.max(...B2.map((r) => r.bottom)) }, xs = [0, W3 - 8 - U3.r, 8 - U3.l], ys = [0];
-      for (const o of obst) xs.push(o.l - 8 - U3.r, o.r + 8 - U3.l), ys.push(o.t - 8 - U3.b, o.b + 8 - U3.t);
-      for (const x of xs) for (const y of ys) {
-        /* up is better than sideways: that's where your eye already is */
-        const m = Math.abs(x) * 1.3 + Math.abs(y) + (how ? how === "col" ? 60 : 40 : 0);
-        if (best && m >= best.m || U3.l + x < 4 || U3.r + x > W3 - 4 || U3.t + y < 4 || U3.b + y > H3 - 4) continue;
-        if (B2.some((r) => obst.some((o) => hit({ l: r.left + x, t: r.top + y, r: r.right + x, b: r.bottom + y }, o, 5)))) continue;
-        best = { m, x, y, how };
-      }
-    }
-    const h = best ? best.how : "", x = best ? Math.round(best.x) : 0, y = best ? Math.round(best.y) : 0;
-    e.style.width = h === "col" ? "max-content" : h;
-    e.style.flexDirection = h === "col" ? "column-reverse" : "";
-    e.style.flexWrap = h === "col" ? "nowrap" : "";
-    e.style.alignItems = h === "col" ? "flex-end" : "";
-    /* margins, so a place you've picked for it in Move & resize still counts */
-    e.style.marginRight = -x + "px";
-    e.style.marginBottom = -y + "px";
-    return box9().map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }));
-  }
   window.__tidy9 = () => {
     try {
       tick();
@@ -158610,7 +158653,7 @@ BS("98 HUD declutter");
       }
     };
     hud.querySelectorAll(".hud-tl > *, .hud-tr > *, #touch button, #tWheel, #fJoy").forEach((e) => {
-      if (e.parentElement.id === "fMore" || e.id === "fDress" || FOOT9.includes(e.id) && !e.dataset.uxy) return;
+      if (FOOT9.includes(e.id) && !e.dataset.uxy) return;
       add2(e);
     });
     const push3 = (r) => {
@@ -158627,8 +158670,6 @@ BS("98 HUD declutter");
     if (map9 && !own9(map9.parentElement)) add2(map9);
     const mapN9 = obst.length - keep9;
     for (const id of FOOT9) push3(near9(document.getElementById(id), obst));
-    /* then what you can do nearby. The health bars and the map make room for those */
-    for (const id of ["fMore", "fDress"]) for (const r of fit9(document.getElementById(id), obst)) push3(r);
     obst.splice(keep9, mapN9);
     push3(place(hud.querySelector(".hud-br"), ["up", "left", "down"], obst));
     push3(place(hud.querySelector(".hud-bl"), ["up", "right"], obst));
