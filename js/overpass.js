@@ -85913,46 +85913,101 @@ var hash7 = (i, j, k) => {
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 };
-function mineGeometry() {
-  const parts = [new THREE42.SphereGeometry(0.72, 18, 14)];
-  const belt = new THREE42.TorusGeometry(0.72, 0.05, 6, 28);
-  belt.rotateX(Math.PI / 2);
-  parts.push(belt);
-  const dirs = [[0, 1, 0], [0, -1, 0]];
-  for (let k = 0; k < 6; k++) {
-    const a = k / 6 * Math.PI * 2;
-    dirs.push([Math.cos(a), 0.45, Math.sin(a)], [Math.cos(a + 0.52), -0.45, Math.sin(a + 0.52)]);
+/* a mine is one shape in one draw: ball, horns, blinking lamp and the chain down to the bed. Where it bobs, sways and blinks is worked out on the
+   graphics chip from its place and a few numbers, so nothing's sent again until the minefield itself changes */
+function mineGeo9() {
+  const P = [], N9 = [], K9 = [], I9 = [], push9 = (p, n, k) => (P.push(...p), N9.push(...n), K9.push(k), P.length / 3 - 1);
+  const add = (g, k) => {
+    const o = P.length / 3, a = g.attributes, ix = g.index;
+    for (let i = 0; i < a.position.count; i++) push9([a.position.getX(i), a.position.getY(i), a.position.getZ(i)], [a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)], k);
+    for (let i = 0; i < ix.count; i++) I9.push(o + ix.getX(i));
+  };
+  add(new THREE42.SphereGeometry(0.72, 14, 9), 0);
+  /* horns: a stub with a rounded lead cap, six sides are plenty at this size */
+  const dirs = [[0, 1, 0]];
+  for (let k = 0; k < 5; k++) dirs.push([Math.cos(k * 1.2566), 0.62, Math.sin(k * 1.2566)]);
+  for (let k = 0; k < 4; k++) dirs.push([Math.cos(k * 1.5708 + 0.5), -0.75, Math.sin(k * 1.5708 + 0.5)]);
+  const up = new THREE42.Vector3(0, 1, 0), v = new THREE42.Vector3(), q = new THREE42.Quaternion(), R9 = [[0.68, 0.135], [0.76, 0.105], [0.8, 0.07], [0.98, 0.066], [1.05, 0.04]];
+  dirs.forEach((d, di) => {
+    if (!di) return;
+    q.setFromUnitVectors(up, v.set(...d).normalize());
+    const put = (r, y, a, ny, k) => {
+      const c = Math.cos(a), s = Math.sin(a), p = new THREE42.Vector3(c * r, y, s * r).applyQuaternion(q), n = new THREE42.Vector3(c, ny, s).normalize().applyQuaternion(q);
+      return push9([p.x, p.y, p.z], [n.x, n.y, n.z], k);
+    };
+    const row = R9.map(([y, r], j) => Array.from({ length: 7 }, (_, i) => put(r, y, i / 6 * 6.28319, j < 2 ? 0.9 : j > 3 ? 1.2 : 0, j > 2 ? 0.4 : 0.2)));
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) I9.push(row[j][i], row[j + 1][i], row[j][i + 1], row[j][i + 1], row[j + 1][i], row[j + 1][i + 1]);
+    const top = put(0, 1.075, 0, 9, 0.4);
+    for (let i = 0; i < 6; i++) I9.push(row[4][i], top, row[4][i + 1]);
+  });
+  /* the lamp on its mast */
+  const mast = new THREE42.CylinderGeometry(0.045, 0.075, 0.34, 6, 1, true);
+  mast.translate(0, 0.86, 0);
+  add(mast, 0.2);
+  const lamp = new THREE42.SphereGeometry(0.115, 7, 5);
+  lamp.translate(0, 1.1, 0);
+  add(lamp, 2);
+  /* the chain: two crossed strips with the links cut out of them */
+  for (const [x, z] of [[1, 0], [0, 1]]) {
+    const w9 = 0.11, a = [[-x * w9, 0, -z * w9], [x * w9, 0, z * w9], [x * w9, -1, z * w9], [-x * w9, -1, -z * w9]].map((p, i) => push9(p, [z, 0, x], 1 + (i === 1 || i === 2 ? 0.2 : 0)));
+    I9.push(a[0], a[2], a[1], a[0], a[3], a[2], a[0], a[1], a[2], a[0], a[2], a[3]);
   }
-  const up = new THREE42.Vector3(0, 1, 0);
-  for (const d of dirs) {
-    const v = new THREE42.Vector3(...d).normalize(), q = new THREE42.Quaternion().setFromUnitVectors(up, v);
-    const horn = new THREE42.CylinderGeometry(0.05, 0.085, 0.36, 7);
-    horn.translate(0, 0.86, 0);
-    horn.applyQuaternion(q);
-    parts.push(horn);
-    const tip = new THREE42.SphereGeometry(0.075, 7, 5);
-    tip.translate(0, 1.04, 0);
-    tip.applyQuaternion(q);
-    parts.push(tip);
-  }
-  for (const g of parts) g.deleteAttribute("uv");
-  return mergeGeometries13(parts, false);
+  const g = new THREE42.BufferGeometry();
+  g.setAttribute("position", new THREE42.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE42.Float32BufferAttribute(N9, 3));
+  g.setAttribute("aK9", new THREE42.Float32BufferAttribute(K9, 1));
+  g.setIndex(I9);
+  return g;
+}
+/* aM9: how far down the bed is, a random phase, floating or not */
+var MINE_VP9 = `uniform float uT9; attribute float aK9; attribute vec3 aM9; varying float vK9; varying float vB9; varying vec3 vP9;
+mat3 mineRot9(vec3 a){ vec3 s=sin(a),c=cos(a); return mat3(c.y,0.,-s.y, 0.,1.,0., s.y,0.,c.y)*mat3(1.,0.,0., 0.,c.x,s.x, 0.,-s.x,c.x)*mat3(c.z,s.z,0., -s.z,c.z,0., 0.,0.,1.); }`;
+var MINE_VN9 = `float mt9=uT9+aM9.y; bool ch9=aK9>.9&&aK9<1.5; float sw9=mix(.05,.12,aM9.z);
+mat3 mr9=mineRot9(vec3(sin(mt9*.9)*sw9, aM9.y*7.+mt9*.05, cos(mt9*.7)*sw9));
+if(!ch9) objectNormal=mr9*objectNormal;`;
+var MINE_VV9 = `float mb9=mix(sin(mt9*.5)*.15, sin(mt9*1.4)*.12, aM9.z); vK9=aK9; vP9=position; vB9=fract(mt9*1.1);
+if(ch9){ float top9=-.7+mb9; vP9=vec3(step(1.1,aK9)*2.-1., position.y*aM9.x, 0.); transformed.y=mix(top9,-aM9.x,-position.y); }
+else { transformed=mr9*position; transformed.y+=mb9; }`;
+var MINE_FP9 = `varying float vK9; varying float vB9; varying vec3 vP9;
+float mh9(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5); }
+float mn9(vec3 p){ vec3 f=fract(p); f=f*f*(3.-2.*f); vec3 e=vec3(1.,0.,0.);
+return mix(mix(mix(mh9(p),mh9(p+e.xyy),f.x),mix(mh9(p+e.yxy),mh9(p+e.xxy),f.x),f.y),mix(mix(mh9(p+e.yyx),mh9(p+e.xyx),f.x),mix(mh9(p+e.yxx),mh9(p+vec3(1.)),f.x),f.y),f.z); }`;
+var MINE_FC9 = `vec3 mc9=vec3(.030,.034,.036), glow9=vec3(0.);
+if(vK9<.1){ float n9=mn9(vP9*5.)*.65+mn9(vP9*13.)*.35, seam9=abs(vP9.y);
+  mc9=mix(mc9,vec3(.052,.066,.058),mn9(vP9*3.+7.));
+  float a9=atan(vP9.z,vP9.x);
+  if(seam9<.14) mc9=mix(vec3(.62,.05,.03),vec3(.55,.53,.47),step(.5,fract(a9*1.9099)));
+  if(seam9>.14&&seam9<.175) mc9*=.45;
+  if(seam9>.175&&seam9<.21&&fract(a9*4.7746)<.34) mc9=vec3(.13,.13,.12);
+  mc9=mix(mc9,vec3(.17,.055,.018),smoothstep(.56,.72,n9)*.9);
+  mc9=mix(mc9,vec3(.05,.09,.03),smoothstep(-.3,-.7,vP9.y)*.7);
+} else if(vK9<.3) mc9=vec3(.10,.095,.085);
+else if(vK9<.5) mc9=vec3(.62,.13,.02);
+else if(vK9<1.5){ float y9=fract(vP9.y*2.4), w9=vP9.x; vec2 l9=vec2(w9*.8,(y9-.5)*2.); float r9=length(vec2(l9.x*1.5,max(abs(l9.y)-.45,0.)*1.4)); if(r9>.95||r9<.36&&abs(l9.x)<.26) discard; mc9=mix(vec3(.14,.10,.07),vec3(.05,.045,.04),r9); }
+else { float on9=step(vB9,.16); mc9=vec3(.25,.01,.005); glow9=vec3(2.2,.16,.06)*on9+vec3(.12,.0,.0); }
+diffuseColor.rgb*=mc9;`;
+function mineMat9() {
+  const T9 = { value: 0 }, m = new THREE42.MeshLambertMaterial({ color: "#ffffff" });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT9 = T9;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + MINE_VP9).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + MINE_VN9).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + MINE_VV9);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + MINE_FP9).replace("#include <color_fragment>", "#include <color_fragment>\n" + MINE_FC9).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow9;");
+  };
+  m.customProgramCacheKey = () => "sea-mine-v1";
+  m.userData.keep = true;
+  return { m, T9 };
 }
 var SeaMines = class {
   constructor(scene2) {
     this.scene = scene2;
-    this.body = new THREE42.InstancedMesh(mineGeometry(), new THREE42.MeshStandardMaterial({ color: "#3a3b38", metalness: 0.55, roughness: 0.6 }), MAX);
-    const cg = new THREE42.CylinderGeometry(0.035, 0.035, 1, 5, 1, true);
-    cg.translate(0, 0.5, 0);
-    this.chain = new THREE42.InstancedMesh(cg, new THREE42.MeshStandardMaterial({ color: "#4a4036", metalness: 0.4, roughness: 0.8 }), MAX);
-    this.lamp = new THREE42.InstancedMesh(new THREE42.SphereGeometry(0.1, 8, 6), new THREE42.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }), MAX);
-    for (const m of [this.body, this.chain, this.lamp]) {
-      m.count = 0;
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE42.DynamicDrawUsage);
-      scene2.add(m);
-    }
-    this.body.castShadow = true;
+    const { m, T9 } = mineMat9(), g = mineGeo9();
+    this.T9 = T9;
+    this.aM = new THREE42.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    g.setAttribute("aM9", this.aM);
+    this.body = new THREE42.InstancedMesh(g, m, MAX);
+    this.body.count = 0;
+    this.body.frustumCulled = false;
+    scene2.add(this.body);
     this.list = [];
     this.gone = /* @__PURE__ */ new Map();
     this.pending = [];
@@ -85960,22 +86015,33 @@ var SeaMines = class {
     this.cz = 1e9;
     this.t = 0;
     this.on = true;
+    this.dirty = true;
     this._m = new THREE42.Matrix4();
-    this._q = new THREE42.Quaternion();
-    this._s = new THREE42.Vector3();
-    this._p = new THREE42.Vector3();
-    this._e = new THREE42.Euler();
   }
   clear() {
     this.list = [];
     this.pending = [];
     this.gone.clear();
     this.cx = this.cz = 1e9;
-    this.body.count = this.chain.count = this.lamp.count = 0;
+    this.body.count = 0;
+    this.body.visible = false;
   }
   setVisible(v) {
     this.on = v;
-    this.body.visible = this.chain.visible = this.lamp.visible = v;
+    this.body.visible = v && this.body.count > 0;
+  }
+  /* only when the minefield's changed: where they all are */
+  send() {
+    this.dirty = false;
+    let n = 0;
+    for (const m of this.list) if (m.live) {
+      this.body.setMatrixAt(n, this._m.makeTranslation(m.x, m.y0, m.z));
+      this.aM.array.set([Math.max(0.8, m.y0 - m.bed), m.ph, m.float ? 1 : 0], n * 3);
+      n++;
+    }
+    this.body.count = n;
+    this.body.visible = this.on && n > 0;
+    this.body.instanceMatrix.needsUpdate = this.aM.needsUpdate = true;
   }
   // (re)build the minefield around (x, z) from the map grid
   populate(world2, x, z, now) {
@@ -86010,17 +86076,25 @@ var SeaMines = class {
       out.push({ key: key2, x: px, z: pz, y0: y, y, bed, surf: surf2, float, live: true, ph: hash7(i, j, 506) * 6.28, spin: hash7(i, j, 507) * 6.28 });
     }
     this.list = out;
+    this.dirty = true;
+  }
+  /* where it's bobbed to (the same sum the graphics chip does) */
+  yAt(m) {
+    const t2 = this.t + m.ph;
+    return m.y0 + (m.float ? Math.sin(t2 * 1.4) * 0.12 : Math.sin(t2 * 0.5) * 0.15);
   }
   // things the guns can aim at (the weapons add 0.7 m to y for a car's middle, so take it off)
   targets(px, pz, far = 260) {
     const o = [];
-    for (const m of this.list) if (m.live && Math.abs(m.x - px) < far && Math.abs(m.z - pz) < far) o.push({ id: "", npc: "mine", ref: m, x: m.x, y: m.y - 0.7, z: m.z, r: 1.4 });
+    for (const m of this.list) if (m.live && Math.abs(m.x - px) < far && Math.abs(m.z - pz) < far) o.push({ id: "", npc: "mine", ref: m, x: m.x, y: this.yAt(m) - 0.7, z: m.z, r: 1.4 });
     return o;
   }
   // set one off (cause: 'shot', 'hit' or 'chain'); the caller does the bang
   detonate(m, cause, now) {
     if (!m || !m.live) return;
     m.live = false;
+    m.y = this.yAt(m);
+    this.dirty = true;
     this.gone.set(m.key, now);
     try {
       this.onBoom && this.onBoom(m, cause);
@@ -86049,34 +86123,9 @@ var SeaMines = class {
         this.detonate(q.m, "chain", ctx.now);
       }
     }
-    let n = 0;
-    const M2 = this._m, Q = this._q, S2 = this._s, Pp = this._p, E = this._e, blink = this.t * 1.3 % 1 < 0.12;
-    for (const m of this.list) {
-      if (!m.live) continue;
-      const t2 = this.t + m.ph;
-      m.y = m.float ? m.surf - 0.2 + Math.sin(t2 * 1.4) * 0.12 : m.y0 + Math.sin(t2 * 0.5) * 0.15;
-      const sway = m.float ? 0.12 : 0.05;
-      E.set(Math.sin(t2 * 0.9) * sway, m.spin + t2 * 0.05, Math.cos(t2 * 0.7) * sway);
-      Q.setFromEuler(E);
-      Pp.set(m.x, m.y, m.z);
-      S2.set(1, 1, 1);
-      M2.compose(Pp, Q, S2);
-      this.body.setMatrixAt(n, M2);
-      const len = Math.max(0.01, m.y - 0.7 - m.bed);
-      Q.identity();
-      Pp.set(m.x, m.bed, m.z);
-      S2.set(1, len, 1);
-      M2.compose(Pp, Q, S2);
-      this.chain.setMatrixAt(n, M2);
-      Pp.set(m.x, m.y + 1.12, m.z);
-      S2.setScalar(blink ? 1 : 1e-3);
-      M2.compose(Pp, Q, S2);
-      this.lamp.setMatrixAt(n, M2);
-      n++;
-      if (P && Math.abs(P.x - m.x) < 4 && Math.abs(P.z - m.z) < 4 && hyp3(P.x - m.x, P.y - m.y, P.z - m.z) < TOUCH + (m.float ? 0.4 : 0)) this.detonate(m, "hit", ctx.now);
-    }
-    this.body.count = this.chain.count = this.lamp.count = n;
-    this.body.instanceMatrix.needsUpdate = this.chain.instanceMatrix.needsUpdate = this.lamp.instanceMatrix.needsUpdate = true;
+    this.T9.value = this.t;
+    if (P) for (const m of this.list) if (m.live && Math.abs(P.x - m.x) < 4 && Math.abs(P.z - m.z) < 4 && hyp3(P.x - m.x, P.y - this.yAt(m), P.z - m.z) < TOUCH + (m.float ? 0.4 : 0) - (P.r || 0)) this.detonate(m, "hit", ctx.now);
+    if (this.dirty) this.send();
   }
 };
 
@@ -101100,7 +101149,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25b";
+var GAME_VER = "2026.12.25c";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -109726,7 +109775,7 @@ function seaMineStep(dt) {
     mineRefreshT = 5;
     W2.minesDirty = false;
   }
-  const body = active && !ride?.riding && !player.fly ? { x: player.x, y: (player.y || 0) + 0.6, z: player.z } : null;
+  const swim9 = foot && foot.swim, body = active && !ride?.riding ? swim9 ? { x: foot.x, y: foot.y + 1.2, z: foot.z, r: 0.75 } : player.fly ? null : { x: player.x, y: (player.y || 0) + 0.6, z: player.z } : null;
   seaMines.update(paused ? 0 : dt, { world, now: performance.now() / 1e3, active, body: paused ? null : body, refresh });
 }
 function seaMineBoom(m, cause) {
@@ -109747,14 +109796,17 @@ function seaMineBoom(m, cause) {
     }
   }
   if (underwater && deep > 0.8) for (let i = 0; i < 40; i++) underwater.bubble(m.x + (Math.random() - 0.5) * 3, m.y + (Math.random() - 0.5) * 2, m.z + (Math.random() - 0.5) * 3, surf2, 1.2);
-  const d = hyp3(player.x - m.x, (player.y || 0) + 0.6 - m.y, player.z - m.z), R5 = 11;
+  const me9 = foot || player, d = hyp3(me9.x - m.x, (me9.y || 0) + (foot ? 1.2 : 0.6) - m.y, me9.z - m.z), R5 = 11;
   if (mode === "world" && !ride?.riding && d < R5) {
     const k = 1 - d / R5;
     hurt(Math.round(10 + 45 * k));
     camShake = Math.max(camShake, 0.2 + 0.6 * k);
     W2.hitMark = 0;
-    const nx = (player.x - m.x) / (d || 1), nz = (player.z - m.z) / (d || 1);
-    if (W2.dive) {
+    const nx = (me9.x - m.x) / (d || 1), nz = (me9.z - m.z) / (d || 1);
+    if (foot) {
+      foot.kvx = (foot.kvx || 0) + nx * 6 * k;
+      foot.kvz = (foot.kvz || 0) + nz * 6 * k;
+    } else if (W2.dive) {
       W2.dive.sp *= -0.3;
       W2.dive.vy += 3 * k;
     } else {
@@ -109798,12 +109850,13 @@ function underwaterStep(dt) {
   try {
     const pr = player.mesh.userData.subProp;
     if (pr) pr.getWorldPosition(_propW);
+    const me9 = foot || player;
     let uwLat = 45;
     try {
-      uwLat = world.unproj(player.x, player.z)[0];
+      uwLat = world.unproj(me9.x, me9.z)[0];
     } catch {
     }
-    underwater.update(dt, { world, scene, camera, lat: uwLat, active: mode === "world" && (!!W2.dive || under), under, camDepth: cd, player, prop: pr ? _propW : null, back: { x: -Math.sin(player.yaw), z: -Math.cos(player.yaw) }, diving: !!W2.dive, speed: W2.dive ? W2.dive.sp : 0, light: _uwL.setScalar(Math.min(1.15, 0.3 + (hemi ? hemi.intensity : 1) * 0.6)), day: 1 - (W2.nightK || 0) * 0.85 });
+    underwater.update(dt, { world, scene, camera, lat: uwLat, active: mode === "world" && (!!W2.dive || under || !!(foot && foot.swim && foot.dv > 0.5)), under, camDepth: cd, player: me9, prop: pr ? _propW : null, back: { x: -Math.sin(player.yaw), z: -Math.cos(player.yaw) }, diving: !!W2.dive, speed: W2.dive ? W2.dive.sp : 0, light: _uwL.setScalar(Math.min(1.15, 0.3 + (hemi ? hemi.intensity : 1) * 0.6)), day: 1 - (W2.nightK || 0) * 0.85 });
   } catch (e) {
     if (!W2.uwFail) {
       W2.uwFail = 1;
@@ -111160,6 +111213,7 @@ function padHold(code, on) {
   }
 }
 function padLetGo() {
+  PADF9.dn = false;
   for (const c in PADF9.held) if (PADF9.held[c]) padHold(c, false);
   if (PADF9.walk) PADF9.walk = false, footJoy.x = footJoy.y = 0;
   if (PADF9.looked) PADF9.looked = footJoy.look = false;
@@ -111301,6 +111355,7 @@ function padOnFoot(P, dt) {
   if (atk && !PADF9.atk) PADF9.atk = touchKeys.fAtk = true, footAttack();
   else if (!atk && PADF9.atk) PADF9.atk = touchKeys.fAtk = false;
   padHold("Space", P.down("a"));
+  PADF9.dn = P.down("b");
   if (P.edge("b")) setSneak(!foot.sneak);
   if (P.edge("y")) footToggle();
   if (PADF9.xT) {
@@ -111349,10 +111404,10 @@ function padGuide(show2) {
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
   const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
-  const key2 = [on, PADF9.on, !!foot, gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const key2 = [on, PADF9.on, !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
+    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -114786,9 +114841,435 @@ function meHurt(amount) {
   if (W2.me <= 0) meDown();
   else if (amount >= 14 && W2.me < 30) hudMsg("YOU'RE BADLY HURT · EAT SOMETHING", 1200);
 }
+/* ---------- when you die: an ambulance races in, two paramedics bring you round, and you get up on the nearest dry ground. It's all timed, so it takes
+   about seven seconds however far the roads are and whatever else is going on; with no road near, the paramedics come on foot ---------- */
+var RSQ9 = null, RSQ_CAP9 = 13;
+function rsqDry9(x, z, road) {
+  if (!tileReadyAt(x, z) || world.water.inside(x, z) || dockAt(x, z) != null) return false;
+  const y = world.heightAt(x, z);
+  if (!Number.isFinite(y) || world.collide(x, z, 0.7, y + 0.5) || world.interiorAt && world.interiorAt(x, z, 0.5)) return false;
+  if (!road) for (const s of world.nearbySegs(x, z)) if (!s.walk && segDist(x, z, s) < s.hw + 0.4) return false;
+  return true;
+}
+/* the nearest ground you could stand on, going out in rings. A couple of steps back from the water's edge if there's room */
+function rsqSpot9(x, z) {
+  let road = null;
+  for (let r = 1.6; r < 1600; r = r * 1.09 + 0.6) {
+    const n = Math.max(12, Math.min(48, Math.round(r * 0.7)));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.28319 + r, X = x + Math.sin(a) * r, Z4 = z + Math.cos(a) * r;
+      if (!rsqDry9(X, Z4, true)) continue;
+      if (!rsqDry9(X, Z4)) {
+        road = road || { x: X, z: Z4 };
+        continue;
+      }
+      for (const k of [3, 1.5]) if (rsqDry9(X + Math.sin(a) * k, Z4 + Math.cos(a) * k)) return { x: X + Math.sin(a) * k, z: Z4 + Math.cos(a) * k };
+      return { x: X, z: Z4 };
+    }
+    if (road && r > hyp2(road.x - x, road.z - z) + 25) return road;
+  }
+  if (road) return road;
+  const p = world.nearestRoadPoint(x, z, 1e5);
+  return p && tileReadyAt(p.x, p.z) ? { x: p.x, z: p.z } : null;
+}
+/* on along a road from one end of a stretch, always the straightest way, for about `need` metres */
+function rsqTrace9(s, x, z, dx, dz, need) {
+  const out = [], seen = /* @__PURE__ */ new Set([s]);
+  let len = 0;
+  for (let k = 0; k < 40 && len < need; k++) {
+    const f = (s.x1 - s.x0) * dx + (s.z1 - s.z0) * dz >= 0, ex = f ? s.x1 : s.x0, ez = f ? s.z1 : s.z0, l = hyp2(ex - x, ez - z);
+    if (l > 0.3) {
+      dx = (ex - x) / l;
+      dz = (ez - z) / l;
+      out.push([ex, ez]);
+      len += l;
+    }
+    x = ex;
+    z = ez;
+    let best = null, bd = 0.2;
+    const ci = Math.floor(x / 24), cj = Math.floor(z / 24);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of world.roadCells.get(cellKey(ci + i, cj + j)) || []) {
+      if (seen.has(q) || !trafficRoad(q)) continue;
+      const a = hyp2(q.x0 - x, q.z0 - z) < 1.3, b = !a && hyp2(q.x1 - x, q.z1 - z) < 1.3;
+      if (!a && !b) continue;
+      const w2 = a ? 1 : -1, ql = hyp2(q.x1 - q.x0, q.z1 - q.z0) || 1, d = ((q.x1 - q.x0) * dx + (q.z1 - q.z0) * dz) * w2 / ql;
+      if (d > bd) bd = d, best = q;
+    }
+    if (!best) break;
+    seen.add(best);
+    const a = hyp2(best.x0 - x, best.z0 - z) < 1.3, bl = hyp2(best.x1 - best.x0, best.z1 - best.z0) || 1;
+    dx = (best.x1 - best.x0) / bl * (a ? 1 : -1);
+    dz = (best.z1 - best.z0) / bl * (a ? 1 : -1);
+    s = best;
+  }
+  return { p: out, len };
+}
+var rsqLen9 = (P) => {
+  const L = [0];
+  for (let i = 1; i < P.length; i++) L.push(L[i - 1] + hyp2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return L;
+};
+/* the point `s` metres along a line */
+function rsqAt9(W9, s) {
+  const { P, L } = W9, n = P.length;
+  s = Math.max(0, Math.min(L[n - 1], s));
+  let i = 1;
+  while (i < n - 1 && L[i] < s) i++;
+  const k = (s - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]);
+  return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k];
+}
+/* the way in, down the road to beside you, and the way out again */
+function rsqWay9(q) {
+  let s = null, bd = 75;
+  const ci = Math.floor(q.x / 24), cj = Math.floor(q.z / 24), seen = /* @__PURE__ */ new Set();
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (const r of world.roadCells.get(cellKey(ci + i, cj + j)) || []) {
+    if (seen.has(r)) continue;
+    seen.add(r);
+    if (!trafficRoad(r) || hyp2(r.x1 - r.x0, r.z1 - r.z0) < 0.5) continue;
+    const d = segDist(q.x, q.z, r);
+    if (d >= bd) continue;
+    if (r.bridge && Math.abs((r.y0 + r.y1) / 2 - q.y) > 3.5) continue;
+    bd = d;
+    s = r;
+  }
+  if (!s) return null;
+  const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l = hyp2(ex, ez), k = Math.max(0, Math.min(1, ((q.x - s.x0) * ex + (q.z - s.z0) * ez) / (l * l))), px = s.x0 + ex * k, pz = s.z0 + ez * k, A = rsqTrace9(s, px, pz, ex / l, ez / l, 55), B2 = rsqTrace9(s, px, pz, -ex / l, -ez / l, 55), back = A.len > B2.len ? A : B2, on = back === A ? B2 : A;
+  if (back.len < 14) return null;
+  /* keep to the right, and well over if you, or the car you were in, are out in the road */
+  const wide = hyp2(player.x - q.x, player.z - q.z) < 30 && segDist(player.x, player.z, s) < 3 ? 3.7 : bd < 2.6 ? 3 : Math.min(1.7, (s.hw || 3) * 0.45);
+  const side = (P) => P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dl = hyp2(b[0] - a[0], b[1] - a[1]) || 1, o = wide;
+    return [p[0] - (b[1] - a[1]) / dl * o, p[1] + (b[0] - a[0]) / dl * o];
+  });
+  const whole = side([...back.p.slice().reverse(), [px, pz], ...on.p]), at = back.p.length, inn = whole.slice(0, at + 1), out = whole.slice(at);
+  /* off the road and up to you if the way's clear */
+  const e = inn[inn.length - 1], d0 = hyp2(q.x - e[0], q.z - e[1]);
+  if (d0 > 7) {
+    let g = 0;
+    for (let t2 = 1; t2 <= d0 - 5; t2 += 1) {
+      const X = e[0] + (q.x - e[0]) / d0 * t2, Z4 = e[1] + (q.z - e[1]) / d0 * t2, y = world.heightAt(X, Z4);
+      if (world.water.inside(X, Z4) || world.collide(X, Z4, 1.5, y + 0.6) || Math.abs(y - q.y) > 4) break;
+      g = t2;
+    }
+    if (g > 2) inn.push([e[0] + (q.x - e[0]) / d0 * g, e[1] + (q.z - e[1]) / d0 * g]);
+  }
+  const W9 = { P: inn, L: rsqLen9(inn) };
+  /* pull up short rather than over you */
+  let end = W9.L[inn.length - 1];
+  for (let k2 = 0; k2 < 12 && end > 10; k2++) {
+    const p = rsqAt9(W9, end);
+    if (hyp2(p[0] - q.x, p[1] - q.z) > 4.4) break;
+    end -= 0.8;
+  }
+  W9.end = end;
+  W9.from = Math.max(0, end - 52);
+  const O2 = [rsqAt9(W9, end), ...out.slice(1)];
+  W9.out = O2.length > 1 ? { P: O2, L: rsqLen9(O2) } : null;
+  return W9;
+}
+function rsqCar9() {
+  let A = EMS.spare;
+  EMS.spare = null;
+  if (!A) {
+    const car = new Car("#f4f4f0", EMS_ID);
+    car.mesh.traverse((o) => {
+      if (o.isMesh) o.castShadow = false;
+    });
+    A = { car, dress: dressCop(car, EMS_LIV, false) };
+  }
+  Object.assign(A.car, { vx: 0, vz: 0, steer: 0, speed: 0, pitch: 0, roll: 0 });
+  return A;
+}
+function rsqDrive9(c, W9, s, v, dt) {
+  const car = c.car, a = rsqAt9(W9, s), L = W9.L[W9.L.length - 1], b = rsqAt9(W9, Math.min(L, s + 3)), g = rsqAt9(W9, s - 2), dx = b[0] - g[0], dz = b[1] - g[1];
+  if (hyp2(dx, dz) > 0.5) {
+    const yw = Math.atan2(dx, dz);
+    car.yaw = c.yaw9 ? car.yaw + wrapA2(yw - car.yaw) * Math.min(1, dt * 9) : yw;
+    c.yaw9 = 1;
+  }
+  car.x = a[0];
+  car.z = a[1];
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), H9 = (k) => {
+    const y = world.groundY(car.x + fx * k, car.z + fz * k, (c.y9 ?? car.y ?? 0) + 1.4);
+    return Number.isFinite(y) ? y : c.y9 || 0;
+  }, yf = H9(1.7), yb = H9(-1.7), y = (yf + yb) / 2;
+  c.y9 = c.y9 == null || Math.abs(c.y9 - y) > 3 ? y : c.y9 + (y - c.y9) * Math.min(1, dt * 12);
+  car.y = c.y9;
+  car.pitch = -Math.atan2(yf - yb, 3.4);
+  car.speed = v;
+  car.sync(dt, v, 0);
+}
+function rsqDrop9() {
+  const R = RSQ9;
+  RSQ9 = null;
+  if (!R) return;
+  for (const m of R.crew) {
+    scene.remove(m.sp);
+    m.sp.material.dispose();
+  }
+  if (R.c) {
+    scene.remove(R.c.car.mesh);
+    if (!EMS.spare) EMS.spare = { car: R.c.car, dress: R.c.dress };
+  }
+}
+/* are you somewhere an ambulance can't get to, or that you shouldn't be moved from? */
+var rsqStay9 = () => foot ? !!(foot.room || foot.tram || foot.anim || foot.chute || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y)) : !!(player.fly || player.air || W2.sink || garage?.busy || isPed(player.model));
+function rsqStart9() {
+  if (RSQ9) rsqDrop9();
+  RSQ9 = { t: 0, ph: "down", crew: [], c: null, W9: null };
+  W2.downT = RSQ_CAP9;
+  if (foot) foot.down = RSQ_CAP9;
+}
+/* you, laid out on the spot */
+function rsqLay9(R) {
+  const q = R.q;
+  if (!R.stay) {
+    if (!foot) {
+      if (W2.dive) endDive(true);
+      player.vx = player.vz = player.speed = 0;
+      footStartAt(q.x, q.z, player.yaw);
+      const cb = $("#fCrouch");
+      if (cb) cb.classList.remove("on");
+    }
+    const yaw = foot.body ?? foot.yaw;
+    Object.assign(foot, { x: q.x, z: q.z, y: q.y, swim: false, dv: 0, dvT: 0, wade: 0, air: 1, kvx: 0, kvz: 0, jy: 0, jv: 0, sp: 0, dir: yaw, vlt: null });
+    setSneak(false);
+    footCam.last = null;
+    W2.snapCam = true;
+  }
+  foot.air = 1;
+  foot.down = RSQ_CAP9;
+  if (R.W9) {
+    const A = rsqCar9();
+    R.c = { car: A.car, dress: A.dress, y9: null };
+    scene.add(A.car.mesh);
+    rsqDrive9(R.c, R.W9, R.W9.from, 0, 0.016);
+  }
+}
+function rsqMedic9(R, k) {
+  const q = ownerSprite((performance.now() | 0) % 99999 * 7 + k * 977, (L) => uniLook(L, "medic"));
+  if (!q) return;
+  const s = k ? -1 : 1, me = R.q;
+  q.sp.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
+  R.crew.push({ sp: q.sp, T: q.T, s, x: me.x, z: me.z, y: me.y, t: 0, k });
+  q.sp.visible = false;
+}
+/* where the two of them get out, and where they kneel */
+function rsqDoor9(R, m) {
+  if (R.c) return [R.c.car.x + Math.cos(R.c.car.yaw) * 1.5 * m.s, R.c.car.z - Math.sin(R.c.car.yaw) * 1.5 * m.s];
+  const a = (R.a9 ?? 0) + m.s * 0.12, d = R.stay ? 2.6 : 7;
+  return [R.q.x + Math.sin(a) * d, R.q.z + Math.cos(a) * d];
+}
+function rsqWalk9(R, m, a, b, k, face, kneel) {
+  m.x = a[0] + (b[0] - a[0]) * k;
+  m.z = a[1] + (b[1] - a[1]) * k;
+  const y = R.stay ? foot.y : world.groundY(m.x, m.z, m.y + 1);
+  m.y = Number.isFinite(y) ? y : R.q.y;
+  m.sp.visible = true;
+  m.sp.position.set(m.x, m.y, m.z);
+  m.sp.material.map = m.T.stand;
+  const pu = m.sp.userData.pu;
+  if (pu) pu.face = face, pu.kneel = kneel;
+}
+function rsqWake9() {
+  W2.downT = 0;
+  W2.me = Math.max(W2.me || 0, 65);
+  W2.eatN = Math.max(30, need9("eatN"));
+  W2.drkN = Math.max(30, need9("drkN"));
+  meCd = 3;
+  meCalm = 0;
+  if (foot) foot.down = Math.min(foot.down || 0, 0.5), foot.air = 1;
+}
+function rescueStep9(dt) {
+  const R = RSQ9;
+  if (!R) {
+    /* something else knocked you out cold with nobody on the way: never leave you there */
+    if (W2.downT > 0 && (W2.downT -= dt) <= 0) rsqWake9();
+    return;
+  }
+  if (mode !== "world" || W2.spawning || !(W2.downT > 0) && !R.up) {
+    if (foot && foot.down > 0.5) foot.down = 0.5;
+    return rsqDrop9();
+  }
+  R.t += dt;
+  if (!R.up) {
+    W2.me = 0;
+    W2.downT -= dt;
+    if (foot) foot.down = Math.max(foot.down || 0, 1);
+    if (W2.downT <= 0) return rsqWake9(), rsqUp9(R);
+  }
+  if (R.ph === "down") {
+    if (R.t < 1.3) return;
+    R.ph = "wait";
+    R.stay = rsqStay9() || world.mw;
+    const me = foot || player, dry = foot && !foot.swim && !footWet(foot.x, foot.z, foot.y);
+    if (R.stay && (!foot || foot.tram || foot.anim || foot.chute)) {
+      R.ph = "alone";
+      return;
+    }
+    let q = R.stay || dry ? { x: me.x, z: me.z, y: foot.y } : rsqSpot9(me.x, me.z);
+    if (!q) {
+      /* nothing but sea as far as the map goes */
+      R.stay = true;
+      q = { x: me.x, z: me.z, y: me.y || 0 };
+      R.ph = "alone";
+      if (foot) foot.air = 1;
+      return;
+    }
+    if (q.y == null) {
+      const y = world.groundY(q.x, q.z, world.heightAt(q.x, q.z) + 1);
+      q.y = Number.isFinite(y) ? y : 0;
+    }
+    R.q = q;
+    R.a9 = Math.random() * 6.28;
+    if (!R.stay) try {
+      R.W9 = rsqWay9(q);
+    } catch (e) {
+      console.warn("[overpass] ambulance way", e);
+    }
+    const go = () => {
+      if (RSQ9 !== R || R.up) return;
+      try {
+        rsqLay9(R);
+      } catch (e) {
+        console.warn("[overpass] rescue", e);
+        if (!foot) return rsqWake9(), rsqUp9(R);
+      }
+      R.ph = "drive";
+      R.t0 = R.t;
+      hudMsg(R.c ? "🚑 AMBULANCE COMING!" : "🚑 PARAMEDICS COMING!", 1900);
+    };
+    dry || R.stay ? go() : fadeSwap(go);
+    return;
+  }
+  if (R.ph === "wait") return;
+  if (R.ph === "alone") {
+    if (R.t > 3.6) rsqWake9(), rsqUp9(R);
+    return;
+  }
+  const t2 = R.t - R.t0;
+  /* the two of them are made one at a time, on the way */
+  if (R.crew.length < 2 && !R.noCrew && t2 > 0.35 + R.crew.length * 0.3) {
+    const n = R.crew.length;
+    rsqMedic9(R, n);
+    if (R.crew.length === n) R.noCrew = true;
+  }
+  if (R.c) {
+    const c = R.c, d = hyp2(c.car.x - camera.position.x, c.car.z - camera.position.z);
+    carDetail(c.car, d);
+    crewStep(c, "medic", 0);
+    svcFlash(c.dress, performance.now() / 310);
+  }
+  if (R.ph === "drive") {
+    const T9 = R.c ? 2.3 : 0.9, u = Math.min(1, t2 / T9), e = 1 - Math.pow(1 - u, 1.7);
+    if (R.c) {
+      const W9 = R.W9, L = W9.end - W9.from;
+      rsqDrive9(R.c, W9, W9.from + L * e, L * 1.7 / T9 * Math.pow(1 - u, 0.7), dt);
+      if ((R.yT = (R.yT || 0) - dt) <= 0) {
+        R.yT = 0.3;
+        try {
+          police.c && police.c.yieldTraffic(R.c.car.x, R.c.car.z, Math.sin(R.c.car.yaw), Math.cos(R.c.car.yaw));
+        } catch {
+        }
+      }
+    }
+    if (u >= 1) {
+      R.ph = "run";
+      R.t0 = R.t;
+      if (R.c) try {
+        Audio2.door && Audio2.door(true, 0.6);
+      } catch {
+      }
+    }
+    return;
+  }
+  const q = R.q, car = R.c && R.c.car, a0 = car ? Math.atan2(car.x - q.x, car.z - q.z) : R.a9, knee = (m) => {
+    const a = a0 + m.s * 0.95;
+    return [q.x + Math.sin(a) * 0.85, q.z + Math.cos(a) * 0.85];
+  };
+  if (R.ph === "run") {
+    const k = Math.min(1, t2 / 0.95);
+    for (const m of R.crew) rsqWalk9(R, m, rsqDoor9(R, m), knee(m), k, null, 0);
+    if (k >= 1) {
+      R.ph = "tend";
+      R.t0 = R.t;
+      hudMsg("💓 STAY WITH US…", 1500);
+      try {
+        Audio2.beep && Audio2.beep(false);
+      } catch {
+      }
+    }
+  } else if (R.ph === "tend") {
+    for (const m of R.crew) {
+      const p = knee(m);
+      rsqWalk9(R, m, p, p, 1, Math.atan2(q.x - m.x, q.z - m.z), Math.min(1, t2 * 4));
+    }
+    if (t2 > 1.1 && !R.b2) {
+      R.b2 = 1;
+      try {
+        Audio2.beep && Audio2.beep(true);
+        vr.presenting && vr.pulse(0.6, 80);
+      } catch {
+      }
+    }
+    if (t2 > 1.9) rsqWake9(), rsqUp9(R);
+  } else {
+    /* you're up: they pack away and drive off */
+    const k = Math.max(0, Math.min(1, (t2 - 0.9) / 1.3));
+    for (const m of R.crew) {
+      const p = knee(m);
+      if (k <= 0) rsqWalk9(R, m, p, p, 1, foot ? Math.atan2(foot.x - m.x, foot.z - m.z) : null, Math.max(0, 1 - t2 * 3));
+      else rsqWalk9(R, m, p, rsqDoor9(R, m), k, null, 0);
+    }
+    if (k >= 1 && R.crew.length) {
+      for (const m of R.crew) {
+        scene.remove(m.sp);
+        m.sp.material.dispose();
+      }
+      R.crew = [];
+      R.noCrew = true;
+      R.t1 = R.t;
+    }
+    if (k < 1) return;
+    if (!R.c || !R.W9.out) {
+      if (!R.c || !camSees(R.c.car.x, R.c.car.y + 1, R.c.car.z) || t2 > 14) rsqDrop9();
+      return;
+    }
+    const t3 = R.t - (R.t1 ?? (R.t1 = R.t)) - 0.4, O2 = R.W9.out, L = O2.L[O2.L.length - 1];
+    if (t3 > 0) {
+      if (!R.sw) R.sw = 1;
+      const s = Math.min(L, t3 < 3 ? 2 * t3 * t3 : 18 + 12 * (t3 - 3));
+      if (s < L) rsqDrive9(R.c, O2, s, Math.min(12, 4 * t3), dt);
+      if (s >= L && (!camSees(R.c.car.x, R.c.car.y + 1, R.c.car.z) || t3 > 9)) return rsqDrop9();
+    }
+  }
+}
+function rsqUp9(R) {
+  R.up = true;
+  R.ph = "up";
+  R.t0 = R.t;
+  if (!R.q) {
+    rsqDrop9();
+    hudMsg("YOU PULL YOURSELF TOGETHER · GO EAT SOMETHING", 2400);
+    return;
+  }
+  hudMsg("🚑 YOU'RE BACK! · TAKE IT EASY AND EAT SOMETHING", 2600);
+  try {
+    Audio2.chime(6);
+  } catch {
+  }
+}
+/* how loud its siren is where you are */
+function rsqSiren9(P) {
+  const R = RSQ9;
+  if (!R || !R.c || R.ph !== "drive") return 0;
+  return Math.max(0, 1 - hyp2(R.c.car.x - P.x, R.c.car.z - P.z) / 320) ** 1.6 * 0.8;
+}
 function meDown() {
   if (W2.downT > 0) return;
-  W2.downT = 4;
+  W2.downT = RSQ_CAP9;
   W2.me = 0;
   camShake = Math.max(camShake, 0.5);
   try {
@@ -114800,7 +115281,6 @@ function meDown() {
   const fine = Math.min(Math.floor(W2.score * 0.1), 2500);
   W2.score -= fine;
   if (foot) {
-    foot.down = 4;
     foot.jv = 1.5;
     foot.jy = Math.max(foot.jy || 0, 0.01);
   } else {
@@ -114808,7 +115288,8 @@ function meDown() {
     player.vz *= 0.3;
   }
   if (autoDrive) setAutoDrive(false, true);
-  hudMsg("💀 WASTED" + (fine ? ` · −$${fine.toLocaleString()}` : "") + (duffel.c > 0 ? ` · THE BAG'S $${Math.floor(duffel.c).toLocaleString()} IS GONE` : ""), 3200);
+  hudMsg("💀 WASTED" + (fine ? ` · −$${fine.toLocaleString()}` : "") + (duffel.c > 0 ? ` · THE BAG'S $${Math.floor(duffel.c).toLocaleString()} IS GONE` : ""), 1500);
+  rsqStart9();
   if (duffel.c > 0) {
     duffel.c = 0;
     saveDuffel();
@@ -115331,6 +115812,7 @@ function callRex() {
   return `Rex: Truck's coming to fix it up, $${cost}.`;
 }
 function updateHealth(dt) {
+  diveUi9();
   try {
     carFireStep(dt);
   } catch (e) {
@@ -115378,14 +115860,15 @@ function updateHealth(dt) {
   }
   meCd -= dt;
   meCalm += dt;
-  if (W2.downT > 0 && !paused) {
-    W2.downT -= dt;
-    if (W2.downT <= 0) {
-      W2.downT = 0;
-      W2.me = 45;
-      hudMsg("YOU PULL YOURSELF TOGETHER · GO EAT SOMETHING", 2400);
-    }
-  } else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8 && !(needOn9() && need9("eatN") * need9("drkN") === 0)) W2.me = Math.min(50, W2.me + dt * 1);
+  if (!paused && (RSQ9 || W2.downT > 0)) try {
+    rescueStep9(dt);
+  } catch (e) {
+    console.warn("[overpass] rescue", e);
+    rsqDrop9();
+    rsqWake9();
+  }
+  if (W2.downT > 0) ;
+  else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8 && !(needOn9() && need9("eatN") * need9("drkN") === 0)) W2.me = Math.min(50, W2.me + dt * 1);
   needStep9(dt);
 }
 var smoke = { t: 0 };
@@ -115403,6 +115886,7 @@ function smokePuff(x, y, z, vx, vz, col3) {
    there: health, food and water on foot, and the car's own when you're in it. It's a single picture, painted again only when a number on it changes ---------- */
 var HBAR = { el: null, w: 0, h: 0, last: "", ghost: null, hold: [0, 0] };
 var HBAR_ICON = {
+  air: "M8.200 5.200a5.900 5.900 0 1 1 0 11.800 5.900 5.900 0 0 1 0-11.800zM5.300 10.200q.5-2 2.400-2.600l.4 1.200q-1.200.4-1.600 1.700zM15.300 2.200a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600zM16.600 9a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z",
   hp: "M10 16.8 4 10.7C1.7 8.2 2.9 4 6.4 4c1.6 0 2.8.9 3.6 2.2C10.8 4.9 12 4 13.6 4c3.5 0 4.7 4.2 2.4 6.7z",
   food: "M12.2 2.8c2.9 0 5 2.1 5 4.8 0 3-2.4 5.2-5.6 5.2-.9 0-1.7-.2-2.4-.4l-2.4 2.4c.4.9.1 1.9-.6 2.3-.8.4-1.7 0-1.9-.8-.8-.1-1.3-1-.9-1.9.4-.8 1.4-1.1 2.3-.7l2.3-2.4c-.4-.8-.6-1.6-.6-2.6 0-3.400 1.900-5.900 4.800-5.900z",
   water: "M10 2.400C12.900 6.200 15.400 9 15.400 12a5.400 5.400 0 0 1-10.800 0C4.600 9 7.100 6.200 10 2.400z",
@@ -115441,7 +115925,7 @@ function barsDraw(c, L) {
     x.textAlign = "right";
     x.font = "800 10.5px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
     x.fillStyle = q.low ? "#ff8a80" : "#fff";
-    x.fillText(q.inf ? "∞" : q.on ? "GO!" : String(q.n), bx2 + bw, b + 10.5);
+    x.fillText(q.inf ? "∞" : q.on || String(q.n), bx2 + bw, b + 10.5);
     pill(bx2, by, bw, bh, bh / 2, "rgba(255,255,255,.16)");
     if (q.ghost > q.v) pill(bx2, by, Math.max(bh, bw * q.ghost), bh, bh / 2, "rgba(255,255,255,.85)");
     if (q.v > 4e-3) pill(bx2, by, Math.max(bh, bw * q.v), bh, bh / 2, q.on ? "#fff" : col3);
@@ -115473,18 +115957,19 @@ function barsHud(dt) {
   });
   const L = [], add = (icon, name, v, c, low, inf, ghost, on) => {
     const n = Math.ceil(v * 100 - 1e-6), l2 = !inf && n < low;
-    L.push({ icon, name, n, v: inf ? 1 : n / 100, c, low: l2, wink: l2 ? wink : 0, inf: !!inf, ghost: inf || !ghost ? 0 : Math.ceil(ghost * 100) / 100, on: !!on });
+    L.push({ icon, name, n, v: inf ? 1 : n / 100, c, low: l2, wink: l2 ? wink : 0, inf: !!inf, ghost: inf || !ghost ? 0 : Math.ceil(ghost * 100) / 100, on: on || "" });
   };
   if (world2) {
     add("hp", "HEALTH", me, "#3ddc84", 25, inv, H9.ghost[0]);
     if (!foot) add("car", "CAR", hp, "#a9bdd6", 25, inv, H9.ghost[1]);
   }
   if (gas) add(player.stats && player.stats.electric ? "batt" : "gas", player.stats && player.stats.electric ? "BATTERY" : "GAS", cl(player.fuel ?? 1), "#ffc832", 20, S.infGas);
-  if (!foot) add("nos", "NITRO", cl(player.boost || 0), "#b388ff", 0, player.infBoost, 0, player.boosting);
+  if (!foot) add("nos", "NITRO", cl(player.boost || 0), "#b388ff", 0, player.infBoost, 0, player.boosting ? "GO!" : HBAR.nosT > performance.now() ? HBAR.nosW : "");
+  if (foot && (foot.swim || (foot.air ?? 1) < 0.995)) add("air", "OXYGEN", cl(foot.air ?? 1), "#7df0ff", 25, inv && 0);
   if (needOn9()) add("food", "FOOD", need9("eatN") / 100, "#ff9d42", 20, inv), add("water", "WATER", need9("drkN") / 100, "#45bdff", 20, inv);
   /* has anything changed? */
   let k = "";
-  for (const q of L) k += q.icon + q.n + (q.inf ? "i" : "") + (q.on ? "o" : "") + q.wink + Math.round(q.ghost * 100) + ",";
+  for (const q of L) k += q.icon + q.n + (q.inf ? "i" : "") + q.on + q.wink + Math.round(q.ghost * 100) + ",";
   if (k === H9.last) return;
   H9.last = k;
   barsDraw(H9.el, L);
@@ -116409,8 +116894,17 @@ addEventListener("blur", () => {
       e.preventDefault();
       e.stopPropagation();
       Audio2.init();
+      if (foot && foot.swim) touchKeys.fDn = true;
       if (foot) setSneak(!foot.sneak);
     });
+    const jb = $("#fJump");
+    if (jb) jb.addEventListener("pointerdown", () => {
+      if (foot && foot.swim) touchKeys.fUp = true;
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
+      if (cb) cb.addEventListener(ev, () => touchKeys.fDn = false);
+      if (jb) jb.addEventListener(ev, () => touchKeys.fUp = false);
+    }
   }
   {
     const bb = $("#boomBtn");
@@ -117244,6 +117738,7 @@ function yButton(v) {
   yWas = !!v.yDown;
 }
 function footToggle() {
+  if (W2.downT > 0) return;
   if (foot && foot.chute) return chuteOpen();
   if (foot) return footEnter();
   if (chuteCan()) return bailOut();
@@ -118701,6 +119196,7 @@ function footStep(dt, v) {
   }
   const dz2 = (q) => Math.abs(q) < 0.18 ? 0 : (q - Math.sign(q) * 0.18) / 0.82;
   const tr = dz2(v.rx);
+  foot.vrV9 = v.ry || 0;
   if (tr) foot.yaw -= tr * 2.1 * dt;
   camera.getWorldDirection(_fd);
   let mx = dz2(v.lx), my = -dz2(v.ly), hd = Math.atan2(_fd.x, _fd.z), fast = v.trigL > 0.4;
@@ -122252,6 +122748,7 @@ function sirenStep(dt) {
     } else svcLamps(V9.dress, false, false);
   }
   if (EMS.c && EMS.c.lit) l = Math.max(l, Math.max(0, 1 - hyp2(EMS.c.car.x - P.x, EMS.c.car.z - P.z) / 320) ** 1.6 * (EMS.ph === "tend" ? 0 : 0.8));
+  l = Math.max(l, rsqSiren9(P));
   Audio2.siren && Audio2.siren(l);
 }
 function copSiren(l) {
@@ -125013,6 +125510,7 @@ function heistStep(dt) {
 var LOOKOUT_BACK = 10 * 6e4;
 function setSneak(on) {
   if (!foot) return;
+  if (on && foot.swim) return diveTap9(1);
   foot.sneak = !!on;
   const b = $("#fCrouch");
   if (b) b.classList.toggle("on", foot.sneak);
@@ -126547,8 +127045,7 @@ function footJump() {
   if (foot && foot.chute) return chuteOpen();
   if (!foot || foot.jy > 0 || foot.anim || foot.vlt) return;
   if (foot.swim) {
-    setSneak(false);
-    foot.surf = true;
+    diveTap9(-1);
     return;
   }
   /* something in front of you worth getting over? */
@@ -127074,8 +127571,9 @@ function footCamStep(dt) {
     return;
   }
   if (!(inside && inside.sh.room) && !(world.tunnelCam && world.tunnelCam(foot.x, foot.y, foot.z, want))) {
-    const gy = world.heightAt(want.x, want.z);
-    if (Number.isFinite(gy)) want.y = Math.max(want.y, gy + 0.5);
+    const gy = world.heightAt(want.x, want.z), wet9 = foot.swim && foot.dv > 0.7 && world.water.inside(want.x, want.z);
+    if (wet9) want.y = Math.min(gy - 0.65, Math.max(want.y, world.terrainY(want.x, want.z) + 0.4));
+    else if (Number.isFinite(gy)) want.y = Math.max(want.y, gy + 0.5);
   }
   if (inside) {
     const { p, sh } = inside, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = want.x - p.x, dz = want.z - p.z;
@@ -127350,7 +127848,8 @@ function footBody(dt) {
   if (foot.swim && !dn) {
     const k = foot.swK = (foot.swK || 0) + (Math.min(1, foot.sp / 1.1) - (foot.swK || 0)) * Math.min(1, dt * 3);
     foot.swT = (foot.swT || 0) + dt * (0.8 + foot.sp * 0.35);
-    swimPose(d, foot.swT, k, h, foot.x, foot.y + (d.standH || 1.64), foot.z);
+    foot.swU = (foot.swU || 0) + ((foot.dv > 0.8 ? 1 : 0) - (foot.swU || 0)) * Math.min(1, dt * 4);
+    swimPose(d, foot.swT, k, h, foot.x, foot.y + (d.standH || 1.64), foot.z, foot.swU);
     foot.armsNet[0].copy(_swA[0]);
     foot.armsNet[1].copy(_swA[1]);
     if (food.held) holdFood(d, food.held, _swA[0]);
@@ -132525,7 +133024,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     W22.swK = (W22.swK || 0) + (Math.min(1, W22.sp / 1.1) - (W22.swK || 0)) * Math.min(1, dt * 3);
     W22.swT = (W22.swT || 0) + dt * (0.8 + W22.sp * 0.35);
     W22.dv = (W22.dv || 0) + (-10 - fw[2] - (W22.dv || 0)) * Math.min(1, dt * 5);
-    swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z);
+    swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z, W22.dv > 0.8 ? 1 : 0);
   }
   if (POOL.T && !T3[0] && !T3[1]) poolPose(id, d);
   if (DART.T && !T3[0] && !T3[1]) dartPose(id, d);
@@ -152936,7 +153435,7 @@ function mirrorStep(dt) {
   }
 }
 BS("94 floating points on the water");
-var WATER_PTS = { list: [], t: 4, geo: null, mat: null };
+var WATER_PTS = { list: [], t: 4, mesh: null };
 function makeSprite(text, col3) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -152954,12 +153453,161 @@ function makeSprite(text, col3) {
   t2.colorSpace = THREE76.SRGBColorSpace;
   return new THREE76.Sprite(new THREE76.SpriteMaterial({ map: t2, transparent: true, depthWrite: false }));
 }
+/* the nitro you pick up on the water: a big purple nitro bottle standing in a swim ring, with a sign over it that says what it is and how much you
+   get. All of them are one draw, and they bob and turn on the graphics chip */
+var NOS_N9 = 5;
+function nosTex9() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const x = c.getContext("2d"), bolt = (cx, cy, s, f) => {
+    x.save();
+    x.translate(cx - 10 * s, cy - 10 * s);
+    x.scale(s, s);
+    x.fillStyle = f;
+    x.fill(new Path2D(HBAR_ICON.nos));
+    x.restore();
+  };
+  /* the label, once round the bottle (two faces) */
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#7a35f0");
+  g.addColorStop(1, "#4413b8");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 512, 256);
+  for (const o of [0, 256]) {
+    x.fillStyle = "#fff";
+    x.fillRect(o, 14, 256, 8);
+    x.fillRect(o, 108, 256, 8);
+    bolt(o + 128, 172, 5.6, "#ffe14a");
+    x.font = "italic 900 78px system-ui,Arial,sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText("NITRO", o + 124, 67, 232);
+  }
+  /* the signs over it: a quarter of a tank, and a full one */
+  [["+25%", "#5a1fd6", "#ffffff"], ["FULL TANK", "#ffb400", "#2a1200"]].forEach(([t2, bg, ink], i) => {
+    const y = 256 + i * 128;
+    x.fillStyle = "#fff";
+    x.beginPath();
+    x.roundRect(6, y + 6, 500, 98, 30);
+    x.moveTo(228, y + 100);
+    x.lineTo(284, y + 100);
+    x.lineTo(256, y + 126);
+    x.fill();
+    x.fillStyle = bg;
+    x.beginPath();
+    x.roundRect(14, y + 14, 484, 82, 23);
+    x.fill();
+    bolt(56, y + 55, 3.7, i ? ink : "#ffe14a");
+    x.fillStyle = ink;
+    x.textAlign = "left";
+    x.textBaseline = "middle";
+    x.font = "italic 900 56px system-ui,Arial,sans-serif";
+    x.fillText("NITRO", 92, y + 57, 176);
+    x.textAlign = "right";
+    x.font = "900 " + (i ? 40 : 58) + "px system-ui,Arial,sans-serif";
+    x.fillText(t2, 482, y + 57, 200);
+  });
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+/* aK9: 0 the picture, 1 plain colour, 2 the sign (always faces you) */
+function nosGeo9() {
+  const P = [], N9 = [], U9 = [], C9 = [], K9 = [], I9 = [], S9 = 12, v = (p, n, u, c, k) => (P.push(p[0] * (k > 1 ? 1 : 1.25), p[1] * (k > 1 ? 1 : 1.25), p[2] * (k > 1 ? 1 : 1.25)), N9.push(...n), U9.push(...u), C9.push(...c), K9.push(k), P.length / 3 - 1);
+  const lathe = (R9, c, k) => {
+    /* [radius, height, slope of the surface, v] */
+    const rows = R9.map(([r, y, ny, tv]) => Array.from({ length: S9 + 1 }, (_, i) => {
+      const a = i / S9 * 6.28319, l = Math.hypot(1, ny);
+      return v([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(a) / l, ny / l, Math.cos(a) / l], [i / S9, tv || 0], c, k);
+    }));
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < S9; i++) I9.push(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]);
+  };
+  const PU = [0.2, 0.045, 0.72], SI = [0.72, 0.75, 0.8], BR = [0.85, 0.52, 0.12], RD = [0.75, 0.03, 0.03];
+  lathe([[0.56, 0.1, 0, 0.504], [0.56, 1.55, 0, 0.996]], [1, 1, 1], 0);
+  lathe([[0.56, 1.55, 0], [0.52, 1.74, 0.7], [0.38, 1.9, 1.4], [0.17, 1.99, 2.5]], PU, 1);
+  lathe([[0.575, 1.52, 0], [0.575, 1.6, 0]], SI, 1);
+  lathe([[0.17, 1.96, 0], [0.17, 2.16, 0], [0.12, 2.2, 1], [0.12, 2.32, 0]], BR, 1);
+  lathe([[0.3, 2.32, 0.2], [0.3, 2.4, 0.2], [0, 2.43, 9]], RD, 1);
+  /* the swim ring, purple and white stripes */
+  const T9 = 16, rr = 0.86, r = 0.27;
+  for (let i = 0; i < T9; i++) {
+    const c = i >> 1 & 1 ? [0.93, 0.93, 0.95] : [0.3, 0.08, 0.86], cols = [0, 1].map((e) => Array.from({ length: 7 }, (_, j) => {
+      const a = (i + e) / T9 * 6.28319, b = j / 6 * 6.28319, q = rr + Math.cos(b) * r;
+      return v([Math.sin(a) * q, 0.12 + Math.sin(b) * r, Math.cos(a) * q], [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], [0, 0], c, 1);
+    }));
+    for (let j = 0; j < 6; j++) I9.push(cols[0][j], cols[1][j], cols[0][j + 1], cols[1][j], cols[1][j + 1], cols[0][j + 1]);
+  }
+  const s = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b]) => v([a * 1.7, b * 0.82, 0], [0, 1, 0], [a / 2 + 0.5, 0.256 + b * 0.236], [1, 1, 1], 2));
+  I9.push(s[0], s[1], s[2], s[0], s[2], s[3]);
+  const g = new THREE76.BufferGeometry();
+  for (const [k, d, n] of [["position", P, 3], ["normal", N9, 3], ["uv", U9, 2], ["color", C9, 3], ["aK9", K9, 1]]) g.setAttribute(k, new THREE76.Float32BufferAttribute(d, n));
+  g.setIndex(I9);
+  return g;
+}
+var NOS_VP9 = `uniform float uT9; attribute float aK9; attribute vec2 aN9; varying float vK9; varying vec2 vU9;`;
+var NOS_VN9 = `float na9=uT9*1.3+aN9.x, ns9=sin(na9), nc9=cos(na9); mat3 nr9=mat3(nc9,0.,-ns9, 0.,1.,0., ns9,0.,nc9); objectNormal=nr9*objectNormal;`;
+var NOS_VV9 = `vK9=aK9; vU9=uv; float nb9=sin(uT9*1.9+aN9.x)*.14;
+if(aK9>1.5) { transformed=vec3(0.,3.45+nb9*1.6,0.); vU9.y-=aN9.y*.25; }
+else { transformed=nr9*position; transformed.x+=position.y*sin(uT9*1.3+aN9.x*2.)*.09; transformed.y+=nb9; }`;
+/* the sign turns to face you, and never gets too small to read a long way off */
+var NOS_VS9 = `if(aK9>1.5) { float nd9=max(1.,-mvPosition.z/17.); mvPosition.xy+=position.xy*nd9; gl_Position=projectionMatrix*mvPosition; }`;
+var NOS_FP9 = `uniform sampler2D uP9; varying float vK9; varying vec2 vU9;`;
+var NOS_FC9 = `vec3 ng9=vec3(0.);
+if(vK9<.5) { diffuseColor.rgb*=texture2D(uP9,vU9).rgb; ng9=diffuseColor.rgb*.35; }
+else if(vK9>1.5) { vec4 np9=texture2D(uP9,vU9); if(np9.a<.5) discard; ng9=np9.rgb; diffuseColor.rgb=vec3(0.); }
+else ng9=diffuseColor.rgb*.18;`;
+function nosMesh9() {
+  const T9 = { value: 0 }, P9 = { value: nosTex9() }, m = new THREE76.MeshLambertMaterial({ vertexColors: true }), g = nosGeo9();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT9 = T9;
+    sh.uniforms.uP9 = P9;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + NOS_VP9).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + NOS_VN9).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + NOS_VV9).replace("#include <project_vertex>", "#include <project_vertex>\n" + NOS_VS9);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + NOS_FP9).replace("#include <color_fragment>", "#include <color_fragment>\n" + NOS_FC9).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += ng9;");
+  };
+  m.customProgramCacheKey = () => "nos-float-v1";
+  m.userData.keep = true;
+  const o = new THREE76.InstancedMesh(g, m, NOS_N9);
+  o.aN = new THREE76.InstancedBufferAttribute(new Float32Array(NOS_N9 * 2), 2);
+  g.setAttribute("aN9", o.aN);
+  o.T9 = T9;
+  o.count = 0;
+  o.visible = false;
+  o.frustumCulled = false;
+  scene.add(o);
+  return o;
+}
+var _nosM9 = new THREE76.Matrix4();
+function nosSend9(P) {
+  const o = P.mesh;
+  P.list.forEach((q, i) => {
+    o.setMatrixAt(i, _nosM9.makeTranslation(q.x, q.y, q.z));
+    o.aN.array.set([q.ph, q.big ? 1 : 0], i * 2);
+  });
+  o.count = P.list.length;
+  o.visible = o.count > 0;
+  o.instanceMatrix.needsUpdate = o.aN.needsUpdate = true;
+}
+/* filling up: say so, and light the nitro bar up for a second */
+function nosGot9(k) {
+  const was = player.boost || 0, full = was >= 0.995;
+  player.boost = Math.min(1, was + k);
+  HBAR.nosT = performance.now() + 1100;
+  HBAR.nosW = full ? "FULL" : "+" + Math.max(1, Math.round((player.boost - was) * 100)) + "%";
+  hudMsg(full ? "⚡ NITRO · ALREADY FULL" : player.boost >= 0.995 ? "⚡ NITRO TANK FULL!" : `⚡ GOT NITRO · +${Math.round((player.boost - was) * 100)}%`, 1500);
+  try {
+    Audio2.powerup(0.55);
+  } catch {
+  }
+}
 function waterPointsStep(dt) {
   const P = WATER_PTS, on = mode === "world" && W2.onWater && !W2.dive && !W2.spawning && !paused;
-  if (!P.geo) {
-    P.geo = new THREE76.TorusGeometry(1.1, 0.22, 10, 28);
-    P.mat = new THREE76.MeshStandardMaterial({ color: "#ffd23a", emissive: "#ff9a00", emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.25 });
+  if (!P.mesh) {
+    if (!on) return;
+    P.mesh = nosMesh9();
   }
+  let ch = false;
+  P.mesh.T9.value = (P.mesh.T9.value + dt) % 3600;
   if (on && (P.t -= dt) <= 0 && P.list.length < 4) {
     P.t = 7 + Math.random() * 7;
     for (let i = 0; i < 10; i++) {
@@ -152970,49 +153618,26 @@ function waterPointsStep(dt) {
       } catch {
       }
       if (!ok) continue;
-      const m = new THREE76.Group(), ring = new THREE76.Mesh(orbGeo, orbMat);
-      m.add(ring);
-      m.add(new THREE76.Mesh(ringGeo2, ringMat));
-      const big = Math.random() < 0.2, pts = big ? 250 : 75;
-      if (big) m.scale.setScalar(1.4);
-      m.position.set(x, world.heightAt(x, z) + 0.9, z);
-      scene.add(m);
-      P.list.push({ m, ring, x, z, pts, t: 0, rip: 0 });
+      P.list.push({ x, z, y: world.heightAt(x, z) - 0.25, ph: Math.random() * 6.28, big: Math.random() < 0.2, t: 0 });
+      ch = true;
       break;
     }
   }
   for (let i = P.list.length - 1; i >= 0; i--) {
-    const o = P.list[i];
+    const o = P.list[i], d = hyp2(o.x - player.x, o.z - player.z);
     o.t += dt;
-    const wy = world.heightAt(o.x, o.z) - 0.25;
-    o.m.position.y = wy + 1.6 + Math.sin(o.t * 2 + 1) * 0.3;
-    o.m.rotation.y += dt * 1.6;
-    if ((o.rip -= dt) <= 0) {
-      o.rip = 0.7;
+    if (on && d < 4.5 && Math.abs((player.y || 0) - o.y) < 4) {
+      nosGot9(o.big ? 1 : 0.25);
       try {
-        wake.idle(o.x, wy, o.z, false);
+        wake.ring(o.x, o.y, o.z, 0.5);
+        spray.bigSplash({ x: o.x, z: o.z, vx: 0, vz: 0 }, o.y, 0.25);
       } catch {
       }
-    }
-    const d = hyp2(o.x - player.x, o.z - player.z);
-    if (on && d < 4.5 && Math.abs((player.y || 0) - wy) < 4) {
-      player.boost = Math.min(1, player.boost + 0.2);
-      hudMsg("WATER BONUS · NITROUS", 1100);
-      try {
-        Audio2.chime(5);
-        wake.ring(o.x, wy, o.z, 0.5);
-        spray.bigSplash({ x: o.x, z: o.z, vx: 0, vz: 0 }, wy, 0.25);
-      } catch {
-      }
-      scene.remove(o.m);
-      P.list.splice(i, 1);
-      continue;
-    }
-    if (o.t > 70 || d > 400 || mode !== "world") {
-      scene.remove(o.m);
-      P.list.splice(i, 1);
-    }
+    } else if (!(o.t > 70 || d > 400 || mode !== "world")) continue;
+    P.list.splice(i, 1);
+    ch = true;
   }
+  if (ch) nosSend9(P);
 }
 var SHOP_Q = {
   store32: (la, lo, r) => `nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|Billa|Tesco)",i](around:${r},${la},${lo});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Billa|Tesco)|Lewiatan",i](around:${r},${la},${lo});nwr["shop"]["name"~"Price Chopper|Market 32",i](around:${r},${la},${lo});nwr["shop"]["brand"~"Price Chopper|Market 32",i](around:${r},${la},${lo});`,
@@ -158598,7 +159223,58 @@ function fpUi() {
   }
 }
 /* ---------- swimming ---------- */
-var AIR_S = 28;
+/* ---------- under the water on foot. Hold DIVE to go down and UP to come up (a tap does a bit); let go and you stay at that depth.
+   Out of breath you come up by yourself ---------- */
+var AIR_S = 32, DIVE_MAX9 = 20;
+/* 1 down, -1 up, 0 neither */
+function diveIn9() {
+  if (paused || foot.down > 0 || W2.downT > 0) return 0;
+  const k = keys, v = vr.presenting ? foot.vrV9 || 0 : 0, up = touchKeys.fUp || k.Space || v < -0.45, dn = touchKeys.fDn || PADF9.dn || k.ControlLeft || k.ControlRight || k.KeyX || v > 0.45;
+  return up ? -1 : dn ? 1 : 0;
+}
+function diveTap9(dir) {
+  if (!foot || !foot.swim || foot.down > 0) return;
+  if (dir < 0) {
+    foot.dvT = Math.max(0, (foot.dv || 0) - 1.6);
+    return;
+  }
+  if ((foot.deep9 || 0) < 0.8) return hudMsg("TOO SHALLOW TO DIVE HERE", 1200);
+  if ((foot.air ?? 1) < 0.12) return hudMsg("🫧 CATCH YOUR BREATH FIRST", 1200);
+  foot.dvT = Math.max(foot.dvT || 0, (foot.dv || 0) + 1.6);
+}
+function diveDepth9(dt, deep, wy) {
+  const D = foot.dv || 0, q = diveIn9(), choke = foot.air <= 0 || foot.down > 0;
+  foot.deep9 = deep;
+  if (choke) foot.dvT = 0;
+  else if (q > 0 && deep >= 0.8 && (D > 0.4 || foot.air >= 0.12)) foot.dvT = Math.max(foot.dvT || 0, D + 0.7);
+  else if (q < 0) foot.dvT = Math.min(foot.dvT || 0, D - 0.7);
+  if (!(foot.dvT > 0.6)) foot.dvT = 0;
+  foot.dvT = Math.min(deep, foot.dvT);
+  const v = foot.dvT > D ? 2 : choke ? 3 : 2.4, e = foot.dvT - D;
+  foot.dv = D + Math.sign(e) * Math.min(Math.abs(e), dt * v);
+  if (D <= 0.5 && foot.dv > 0.5 || D > 0.5 && foot.dv <= 0.5) {
+    swimFx(wy, 0.2);
+    try {
+      Audio2.splash(false, 0.35);
+    } catch {
+    }
+  }
+  /* breathing out */
+  if (foot.dv > 1.2 && underwater && (foot.bubT = (foot.bubT || 0) - dt) <= 0) {
+    foot.bubT = foot.air <= 0.2 ? 0.7 : 1.9 + Math.random() * 1.2;
+    const h = foot.body ?? foot.yaw;
+    for (let i = 0; i < 7; i++) underwater.bubble(foot.x + Math.sin(h) * 0.35, foot.y + 1.5 + i * 0.05, foot.z + Math.cos(h) * 0.35, wy - 0.05, 0.16);
+  }
+}
+/* the crouch and jump buttons turn into DIVE and UP while you're swimming */
+var diveOn9 = false;
+function diveUi9() {
+  const on = !!(foot && foot.swim && !vr.presenting);
+  if (on === diveOn9) return;
+  diveOn9 = on;
+  if (!on) touchKeys.fDn = touchKeys.fUp = false;
+  document.body.classList.toggle("swim9", on);
+}
 /* water you're actually in (not under a bridge you're standing on, not a jetty) */
 function footWet(x, z, y) {
   try {
@@ -158647,6 +159323,7 @@ function swimStep(dt) {
   if (!foot.swim) {
     foot.swim = true;
     foot.dv = foot.y + foot.jy > wy + 0.6 ? 0.9 : 0;
+    foot.dvT = 0;
     foot.air = foot.air ?? 1;
     setSneak(false);
     swimFx(wy, 0.35);
@@ -158657,14 +159334,10 @@ function swimStep(dt) {
     foot.jy = foot.jv = 0;
     if (!W2.swimHint) {
       W2.swimHint = 1;
-      hudMsg(vr.presenting ? "🏊 SWIMMING · LEFT STICK TO SWIM" : COARSE_MQ.matches ? "🏊 SWIMMING · RUN TO GO FASTER · CROUCH TO DIVE · JUMP TO COME UP" : "🏊 SWIMMING · SHIFT FASTER · CROUCH BUTTON OR X TO DIVE · SPACE TO COME UP", 3600);
+      hudMsg(vr.presenting ? "🏊 SWIMMING · RIGHT STICK DOWN TO DIVE, UP TO COME UP" : document.body.classList.contains("pad") ? "🏊 SWIMMING · HOLD B TO DIVE · HOLD A TO COME UP" : COARSE_MQ.matches ? "🏊 SWIMMING · HOLD DIVE TO GO DOWN · UP TO COME UP" : "🏊 SWIMMING · HOLD X OR CTRL TO DIVE · SPACE TO COME UP", 4200);
     }
   }
-  /* diving: down while you're "crouched", back up on your own when you're not */
-  const deep = Math.max(0, Math.min(14, depth - 1.1)), want = foot.sneak ? deep : 0, v = foot.sneak ? 1.5 : foot.surf ? 2.6 : 1.1;
-  const D = foot.dv || 0;
-  foot.dv = D + Math.sign(want - D) * Math.min(Math.abs(want - D), dt * v);
-  if (foot.dv < 0.05) foot.surf = false;
+  diveDepth9(dt, Math.max(0, Math.min(DIVE_MAX9, depth - 1.1)), wy);
   if (foot.dv > 0.3) {
     const a0 = foot.air;
     foot.air = Math.max(0, foot.air - dt / AIR_S);
@@ -158672,11 +159345,9 @@ function swimStep(dt) {
     if (foot.air <= 0 && (foot.chokeT = (foot.chokeT || 0) - dt) <= 0) {
       foot.chokeT = 1;
       hurt(9);
-      setSneak(false);
-      foot.surf = true;
     }
   } else {
-    if (foot.air < 0.35 && foot.gasp) {
+    if (foot.gasp && !(foot.down > 0)) {
       foot.gasp = false;
       hudMsg("😮‍💨 DEEP BREATH", 900);
     }
@@ -158691,7 +159362,7 @@ function swimStep(dt) {
       }
     }
   }
-  if (foot.air < 0.3) foot.gasp = true;
+  if (foot.air < 0.3 && foot.dv > 0.3) foot.gasp = true;
   const st = vr.presenting ? FOOT_EYE : myWalker && myWalker.d && myWalker.d.standH || 1.64;
   return wy + 0.17 + swellAt(foot.x, foot.z) - st - foot.dv;
 }
@@ -158704,14 +159375,14 @@ function swimFx(wy, k) {
 }
 var _swA = [new THREE76.Vector3(), new THREE76.Vector3()];
 /* the body in the water: k = 0 treading water upright, 1 = front crawl, lying flat with the face up to look ahead */
-function swimPose(d, t2, k, h, x, eyeY, z) {
-  const lean = 0.2 + 1.2 * k, p = t2 * (2.2 + 1.6 * k);
+function swimPose(d, t2, k, h, x, eyeY, z, u = 0) {
+  const lean = 0.2 + 1.2 * k, p = t2 * (2.2 + 1.6 * k) * (1 - 0.35 * u);
   for (let i = 0; i < 2; i++) {
     const f = Math.sin(t2 * (3 + 6 * k) + i * Math.PI);
     d.leg(i, f * (0.34 - 0.12 * k) + (1 - k) * 0.45, (1 - k) * (0.75 + 0.35 * f) + k * (0.12 + 0.12 * f));
-    const s = i ? 1 : -1, q = p + i * Math.PI, m = Math.sin(t2 * 2.4) * 0.12;
+    const s = i ? 1 : -1, q = p + i * Math.PI * (1 - u), m = Math.sin(t2 * 2.4) * 0.12;
     /* crawl: reach out ahead (up along the body), pull down under the chest, back over the water */
-    const cx = s * (0.2 + 0.06 * Math.max(0, -Math.sin(q))), cy2 = -0.2 + 0.5 * Math.cos(q), cz = -0.02 + 0.36 * Math.sin(q);
+    const cx = s * (0.2 + 0.06 * Math.max(0, -Math.sin(q)) + u * 0.3 * Math.max(0, -Math.sin(q))), cy2 = -0.2 + 0.5 * Math.cos(q), cz = -0.02 + 0.36 * Math.sin(q);
     _swA[i].set(s * (0.36 + m) * (1 - k) + cx * k, -0.42 * (1 - k) + cy2 * k, (0.3 + m * 0.6 * s) * (1 - k) + cz * k);
   }
   d.setArms(_swA);
