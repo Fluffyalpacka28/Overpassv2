@@ -21136,8 +21136,8 @@ var GRASS_POS = `vec2 gc = floor(uGC.xy) + aC, gw = (mod(gc, 64.0) + 0.5) / 64.0
   vec2 gf = fract(aB.xy + vec2(gh, fract(gh * 57.0))); vec3 gp = vec3(gc.x + gf.x, gA.x + dot(gA.yz, gf - 0.5) - 0.02, gc.y + gf.y);
   float gd = distance(gp.xz, cameraPosition.xz), gr = distance(gp.xz, uGC.xy) / uGC.z;
   // the same patches of long and short, green and dry, as the ground under it
-  vec4 gm = texture2D(uGM, gp.xz / 61.0); float gl = smoothstep(0.3, 0.72, texture2D(uGM, gp.xz / 310.0).r * 0.7 + gm.r * 0.3);
-  float gH = (0.13 + 0.2 * gm.g + 0.17 * aB.w) * (0.75 + 0.5 * gl) * smoothstep(0.0, 0.16, gA.w - aB.z) * (1.0 - smoothstep(0.62, 1.0, gr)) * uGC.w * clamp(1.0 - uGS.x * 2.4, 0.0, 1.0);
+  vec4 gm = texture2D(uGM, gp.xz / 61.0); float gl = smoothstep(0.3, 0.72, texture2D(uGM, gp.xz / 310.0).r * 0.7 + gm.r * 0.3), gL = step(1.6, gA.w); gl = max(gl, gL * 0.75);
+  float gH = mix((0.13 + 0.2 * gm.g + 0.17 * aB.w) * (0.75 + 0.5 * gl), 0.085 + 0.05 * aB.w, gL) * smoothstep(0.0, 0.16, gA.w - gL * 2.0 - aB.z) * (1.0 - smoothstep(0.62, 1.0, gr)) * uGC.w * clamp(1.0 - uGS.x * 2.4, 0.0, 1.0);
   float gt = position.y, ga = position.z + gh * 6.283; vec2 gs = vec2(cos(ga), sin(ga));
   // wind: gusts crossing the field, and each blade's own shiver
   float gu = sin(gp.x * 0.11 + gp.z * 0.07 - uGT.x * 1.1) * 0.5 + 0.5; gu = uGT.y * (0.25 + gu * gu) + sin(uGT.x * 3.1 + gh * 40.0 + gp.x * 1.7) * 0.07 * uGT.y;
@@ -21190,7 +21190,7 @@ var init_grass = __esm({
 ` + GRASS_COL);
           sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGc;").replace("#include <color_fragment>", "diffuseColor.rgb *= vGc;").replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
         };
-        m.customProgramCacheKey = () => "overpass-grass-v3";
+        m.customProgramCacheKey = () => "overpass-grass-v4";
         this.mesh = new THREE63.Mesh(new THREE63.BufferGeometry(), m);
         this.mesh.frustumCulled = false;
         this.mesh.receiveShadow = true;
@@ -21245,8 +21245,11 @@ var init_grass = __esm({
         this.key[o / 2 + 1] = cj;
         A[o + 3] = 0;
         if (w2.water.inside(x, z) || w2.onRoad(x, z, 0.4) || w2.onLot && w2.onLot(x, z) || w2.nearTrack && w2.nearTrack(x, z, 0.8) || w2.collide(x, z, 0.45) || w2.interiorAt && w2.interiorAt(x, z, -0.6)) return;
-        const c = this.colour(x, z);
-        if (!w2.green && !(c[1] > c[0] * 1.03 && c[1] > c[2] * 1.12)) return;
+        const lawn = w2.lawnAt ? w2.lawnAt(x, z) : 0;
+        if (lawn === 2) return;
+        let c = this.colour(x, z);
+        if (lawn) c = c.map((v, i) => v + (LAWN_RGB[i] - v) * 0.6);
+        if (!lawn && !w2.green && !(c[1] > c[0] * 1.03 && c[1] > c[2] * 1.12)) return;
         const y = w2.heightAt(x, z), gx = w2.heightAt(x + 0.5, z) - w2.heightAt(x - 0.5, z), gz = w2.heightAt(x, z + 0.5) - w2.heightAt(x, z - 0.5);
         /* too steep: that's rock */
         if (!(gx * gx + gz * gz < 0.22)) return;
@@ -21255,6 +21258,7 @@ var init_grass = __esm({
         A[o + 2] = gz;
         const p = vnoise5(x / 17, z / 17) * 0.65 + vnoise5(x / 4.3, z / 4.3) * 0.35;
         A[o + 3] = Math.max(0.3, Math.min(1.16, (p - 0.12) * 2.1)) * (w2.onRoad(x, z, 1.5) ? 0.4 : 1);
+        if (lawn) A[o + 3] = 3.05;
         B2[o] = c[0] * this.avg[0];
         B2[o + 1] = c[1] * this.avg[1];
         B2[o + 2] = c[2] * this.avg[2];
@@ -52864,6 +52868,14 @@ function hsBatch() {
     const i = [a, b2, c2].map((q, k) => vtx(b, q[0], q[1], q[2], n[0] / l, n[1] / l, n[2] / l, c, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0));
     b.i.push(...i);
   };
+  const poly = (t2, V, I) => {
+    const b = at(t2), o = b.p.length / 3;
+    for (const [x, y, z, nx, ny, nz, c] of V) {
+      const l = Math.hypot(nx, ny, nz) || 1;
+      vtx(b, x, y, z, nx / l, ny / l, nz / l, c);
+    }
+    for (const i of I) b.i.push(o + i);
+  };
   /* a box; skip = faces left out ("x" "X" "y" "Y" "z" "Z": small letter = the low side) */
   const box = (m, x0, x1, y0, y1, z0, z1, skip = "") => {
     if (x1 < x0) [x0, x1] = [x1, x0];
@@ -52982,7 +52994,7 @@ function hsBatch() {
     }
     return out;
   };
-  return { S: S5, quad, tri, box, soft, turn, cyl, rod, ball, boxR, prism, meshes };
+  return { S: S5, quad, tri, poly, box, soft, turn, cyl, rod, ball, boxR, prism, meshes };
 }
 /* where the windows go: each wall has places it would like one, and each is slid along (or narrowed) until it clears the inner
    walls, the stairs, tall furniture and mirrors. If nowhere is clear the window only shows on the outside, blinds down. */
@@ -54259,24 +54271,90 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     }
     turn(["#fff0cf", "glow"], dx, 2.66, z1 + 1, [[0, 0], [0.1, 0.03], [0.12, 0.09]], 10);
     box("#6b5644", dx - 0.45, dx + 0.45, 0.24, 0.258, z1 + 0.1, z1 + 0.7);
-    /* lawn, a path of flags, beds of shrubs and flowers */
-    const lz = PD / 2 + 0.4;
-    flr("#6a9a48", x0, x1, z1, lz, 0.02);
-    flr("#5f8d40", x0 + 0.15, x1 - 0.15, z1 + 0.1, lz - 0.15, 0.024);
+    /* the lawn is the real ground (see addLawn): only what grows in the beds and the path are built here */
+    const lz = PD / 2 + 0.4, r = mulberry(L.hs * 17 + 3), TAU = Math.PI * 2;
     for (let z = zf + 0.62, i = 0; z < lz - 0.15; z += 0.62, i++) {
-      const w2 = i % 2 ? 0.02 : -0.02;
-      flr("#cdc6b7", dx - 0.62 + w2, dx - 0.03 + w2, z, Math.min(lz, z + 0.55), 0.034);
-      flr("#c0b9a9", dx + 0.03 + w2, dx + 0.62 + w2, z, Math.min(lz, z + 0.55), 0.034);
+      const w2 = i % 2 ? 0.03 : -0.03, sp = (i % 3 - 1) * 0.07, zb = Math.min(lz, z + 0.55), st = ["#c9c1b1", "#bcb4a4", "#c4bdb0", "#b4ada0"];
+      flr(st[i % 4], dx - 0.62 + w2, dx - 0.03 + w2 + sp, z, zb, 0.034);
+      flr(st[(i * 3 + 2) % 4], dx + 0.03 + w2 + sp, dx + 0.62 + w2, z + 0.02, zb, 0.034);
     }
-    const r = mulberry(L.hs * 17 + 3), FL = ["#e0605a", "#f5cf57", "#f7f4ec", "#ee93b4", "#a48fdc"];
+    const mixC = (a, b, t2, k = 1) => [0, 1, 2].map((q) => (a[q] + (b[q] - a[q]) * t2) * k), G0 = hsCol("#2f5a2b"), G1 = hsCol("#739a4a"), G2 = hsCol("#5d8f45");
+    /* a clipped bush, a bit lumpy, dark underneath and light on top. bloom: a colour coming out all over it */
+    const bush = (x, y, z, q, ky, bloom) => {
+      const V = [], I = [], n = 8, R5 = 5, ph = r() * 6;
+      for (let j = 0; j <= R5; j++) for (let i = 0; i <= n; i++) {
+        const v = j / R5 * Math.PI, a = i / n * TAU, s = Math.sin(v), nx = s * Math.sin(a), ny = -Math.cos(v), nz = s * Math.cos(a), h = Math.sin(a * 3 + ph + j * 2.1) * s, k = q * (1 + 0.1 * h), sp = (i % n * 5 + j * 3) % 4;
+        const c = bloom && j > 1 ? mixC(G2, bloom, [0.95, 0.55, 0.85, 0.7][sp], (sp ? 0.92 : 0.74) + 0.12 * ny) : mixC(G0, G1, Math.max(0, Math.min(1, 0.34 + ny * 0.42 + h * 0.3)), [0.7, 1.04, 0.9, 1.14][sp]);
+        V.push([x + nx * k, y + ny * k * ky, z + nz * k, nx, ny, nz, c]);
+      }
+      for (let j = 0; j < R5; j++) for (let i = 0; i < n; i++) {
+        const k = j * (n + 1) + i, l2 = k + n + 1;
+        if (j) I.push(k, k + 1, l2 + 1);
+        if (j < R5 - 1) I.push(k, l2 + 1, l2);
+      }
+      B.poly("flat", V, I);
+    };
+    /* pointed leaves standing round a spot */
+    const leaves = (x0b, y, z, n, h) => {
+      let x = x0b;
+      for (let i = 0; i < n; i++) {
+        const a = -1.35 + 2.7 * (i + 0.5) / n + (r() - 0.5) * 0.3, s = Math.sin(a), c = Math.cos(a), k = h * (0.75 + r() * 0.5), w2 = 0.034;
+        x = x0b + ((i + 0.5) / n - 0.5) * 0.5;
+        B.poly("flat", [[x - c * w2, y, z + s * w2, s, 0.7, c, G0], [x + c * w2, y, z - s * w2, s, 0.7, c, G2], [x + s * k * 0.62, y + k, z + c * k * 0.62, s, 0.7, c, G1]], [0, 1, 2]);
+      }
+    };
+    /* an open flower looking up and out at you: petals round a raised middle, each darker towards it */
+    const daisy = (x, y, z, q, col, mid, np = 5) => {
+      const nx = (r() - 0.5) * 0.7, l2 = Math.hypot(nx, 0.72, 0.62), N = [nx / l2, 0.72 / l2, 0.62 / l2], ul = Math.hypot(N[1], N[0]), U = [N[1] / ul, -N[0] / ul, 0], W4 = [N[1] * U[2] - N[2] * U[1], N[2] * U[0] - N[0] * U[2], N[0] * U[1] - N[1] * U[0]], a0 = r() * 6, V = [], I = [];
+      const at = (a, d, h, c, k) => {
+        const s = Math.sin(a) * d, e = Math.cos(a) * d;
+        V.push([x + U[0] * e + W4[0] * s + N[0] * h, y + U[1] * e + W4[1] * s + N[1] * h, z + U[2] * e + W4[2] * s + N[2] * h, N[0] + (U[0] * e + W4[0] * s) * k, N[1], N[2] + W4[2] * s * k, c]);
+      }, in9 = mixC(col, mid, 0.35, 0.72);
+      at(0, 0, 0, in9, 0);
+      /* each petal: a notch, then its rounded end */
+      const m9 = np * 3;
+      for (let i = 0; i < m9; i++) {
+        const e = i % 3;
+        at(a0 + ((i / 3 | 0) + [0, 0.27, 0.73][e]) / np * TAU, e ? q : q * 0.56, e ? q * 0.1 : 0, e ? e > 1 ? mixC(col, col, 0, 0.88) : col : mixC(col, in9, 0.6), 3);
+      }
+      for (let i = 0; i < m9; i++) I.push(0, 1 + (i + 1) % m9, 1 + i);
+      const o = V.length;
+      at(0, 0, q * 0.3, mixC(mid, mid, 0, 1.12), 0);
+      for (let i = 0; i < 4; i++) at(i / 4 * TAU, q * 0.3, q * 0.1, mixC(mid, mid, 0, 0.8), 6);
+      for (let i = 0; i < 4; i++) I.push(o, o + 1 + (i + 1) % 4, o + 1 + i);
+      B.poly("flat", V, I);
+    };
+    /* rings of points up a stalk: tulips (a cup) and lavender (a spike). rows: [radius, height, colour] */
+    const bloomR = (x, y, z, rows, n, scal = 0) => {
+      const V = [], I = [], lx = (r() - 0.5) * 0.12, a0 = r() * 6;
+      rows.forEach(([q, h, c], j) => {
+        for (let i = 0; i < n; i++) {
+          const a = a0 + i / n * TAU, s = Math.sin(a), e = Math.cos(a), up = scal && j === scal ? i % 2 ? 0.02 : -0.012 : 0;
+          V.push([x + lx * h * 3 + s * q, y + h + up, z + e * q, s * 0.8, 0.5, e * 0.8, i % 2 ? c : mixC(c, c, 0, 0.84)]);
+          if (j) {
+            const k = (j - 1) * n + i, k2 = (j - 1) * n + (i + 1) % n;
+            I.push(k, k2, k2 + n, k, k2 + n, k + n);
+          }
+        }
+      });
+      B.poly("flat", V, I);
+    };
+    const C9 = (l2) => l2.map(hsCol), PAL = C9(["#e8504f", "#f4bf3a", "#fbf8ef", "#ee7fae", "#a27fe0", "#ff8f4a"]), HYD = C9(["#7f95ea", "#ea8fba", "#b59aea"]), yel = hsCol("#f2b52a"), eye9 = hsCol("#4a2618"), lav = C9(["#5b3fa8", "#8f6fe0", "#b9a4f5"]), stem = hsCol("#4f7d3a");
     for (const [u0, u1] of [[x0 + 0.25, dx - 1.95], [dx + 1.95, x1 - 0.25]]) {
       if (u1 - u0 < 0.6) continue;
-      box("#8f8878", u0, u1, 0, 0.17, z1 + 0.08, z1 + 0.72, "Y");
-      flr("#4c3829", u0, u1, z1 + 0.08, z1 + 0.72, 0.165);
+      box("#8a8373", u0, u1, 0, 0.1, z1 + 0.08, z1 + 0.78, "Y");
+      flr("#3d2c20", u0, u1, z1 + 0.08, z1 + 0.78, 0.095);
       for (let u = u0 + 0.28, i = 0; u < u1 - 0.15; u += 0.52, i++) {
-        const q = 0.2 + r() * 0.07;
-        ball(i % 2 ? "#4d7d3e" : "#3f6d38", u, 0.17 + q * 0.75, z1 + 0.32, q, 0.95, 8);
-        for (const e of [-0.14, 0.05, 0.2]) ball(FL[r() * FL.length | 0], u + e, 0.27 + r() * 0.07, z1 + 0.56 + r() * 0.08, 0.045, 0.8, 5);
+        /* planted in drifts, a few of the same together, not one of everything */
+        const q = 0.21 + r() * 0.07, d9 = Math.floor(i / 3), kind = (d9 * 2 + L.hs) % 3, c = PAL[(d9 * 5 + L.hs * 2) % PAL.length];
+        bush(u, 0.09 + q * 0.82, z1 + 0.31, q, 1, i % 4 === 2 ? HYD[(d9 + L.hs) % 3] : null);
+        leaves(u, 0.095, z1 + 0.63, 7, 0.19);
+        for (let e = 0; e < 5; e++) {
+          const fx = u - 0.21 + e * 0.105 + (r() - 0.5) * 0.05, bk = e % 2, fz2 = z1 + (bk ? 0.58 : 0.7) + (r() - 0.5) * 0.04, h = (bk ? 0.31 : 0.2) + r() * 0.05;
+          if (kind === 0) daisy(fx, h, fz2, 0.06 + r() * 0.018, c, c === PAL[2] || c === PAL[4] ? yel : eye9);
+          else if (kind === 1) bloomR(fx, 0.09, fz2, [[7e-3, h - 0.11, stem], [0.034, h - 0.07, mixC(c, c, 0, 0.75)], [0.04, h - 0.02, c], [0.01, h - 0.035, mixC(c, eye9, 0.4)]], 5, 2);
+          else bloomR(fx, 0.09, fz2, [[6e-3, 0, stem], [0.02, h - 0.12, lav[0]], [0.024, h - 0.04, lav[1]], [1e-3, h + 0.07, lav[2]]], 4);
+        }
       }
     }
   }
@@ -54909,6 +54987,12 @@ var GarageSystem = class {
     w2.addExtra({ id: key2 + ":pad", poly: P.pad, noCollide: true });
     ids.push(key2 + ":pad");
     w2.addPaved(key2, x, z, yaw, PW2, PD);
+    if (w2.addLawn) {
+      const L = houseLayout(rec);
+      /* all the way round the house, except where the garage's own yard is. No grass through the porch, the path or the beds */
+      if (L && !L.elev) w2.addLawn(key2, x, z, yaw, { x0: L.x0 - (L.sd < 0 ? 1.8 : 0), x1: L.x1 + (L.sd > 0 ? 1.8 : 0), z0: L.z0 - 1.6, z1: PD / 2 + 0.6, skip: [[L.x0, L.x1, L.z0, L.z1 + 0.8], [L.doorX - 1.7, L.doorX + 1.7, L.z1, L.z1 + 2.5], [L.doorX - 0.62, L.doorX + 0.62, L.z1, PD / 2 + 0.4]] });
+      else w2.removeLawn(key2);
+    }
     w2.pruneTreesIn(P.pad);
     const atm = this.addAtm(key2, rec, x, z, y, yaw);
     this.objs.set(key2, { key: key2, rec, own, ownerName, g, x, z, y, yaw, hh, flat: !!fl, ids, atm, anim: anim ? 0 : 1, sigName: this.sigOf(rec, ownerName, own) });
@@ -54971,6 +55055,7 @@ var GarageSystem = class {
     o.g.userData.dispose && o.g.userData.dispose();
     for (const id of o.ids) this.c.world.removeExtra(id);
     this.c.world.removePaved(key2);
+    if (this.c.world.removeLawn) this.c.world.removeLawn(key2);
     this.c.world.unflattenPad(key2);
     if (this.c.world.removeInteriorK) this.c.world.removeInteriorK(key2 + ":house");
   }
@@ -58467,14 +58552,20 @@ uniform sampler2D uDirt, uRock, uMacro, uVerge; uniform vec3 uChunk; uniform flo
 float cauN(vec2 p, float t) { vec2 q = p + vec2(sin(t * 0.7 + p.y * 0.35), cos(t * 0.6 + p.x * 0.31)) * 0.9; return abs(sin(q.x) * sin(q.y)); }
 float caustics(vec2 p, float t) { float a = cauN(p * 0.9, t), b = cauN(p * 1.31 + 7.1, -t * 1.15); return pow(1.0 - min(a, b), 7.0); }
 varying vec3 vTW; varying vec3 vTN;`;
+var LAWN_RGB = [0.245, 0.385, 0.105];
 var FRAG_COLOR = `{
   vec2 wp = vTW.xz; float gDist = distance(vTW, cameraPosition);
   // two looks at the noise do for everything big: which patches are lush, dry, worn or snowed on
   vec4 mc = texture2D(uMacro, wp / 310.0), mc2 = texture2D(uMacro, wp / 61.0); float bu = mc2.g;
   vec3 tint = vColor.rgb, n = normalize(vTN);
-  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3); vec2 vg = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).rg; float verge = vg.r;
+  float lush = smoothstep(0.3, 0.72, mc.r * 0.7 + mc2.r * 0.3); vec3 vg = texture2D(uVerge, (wp - uChunk.xy) / uChunk.z).rgb; float verge = vg.r;
   float dk = clamp(verge * 1.85 - bu * 0.75 - 0.05, 0.0, 1.0);                 // ragged worn strip beside roads
   dk = max(dk, smoothstep(0.68, 0.84, mc.g) * 0.55 * smoothstep(0.5, 0.7, bu));   // the odd bare patch
+  // somebody's lawn: looked after, so no bare earth and a fresher green, straggling out into whatever's round it
+  if (vg.b > 0.02) {
+    float ln = sin(wp.x * 2.3 + sin(wp.y * 1.9) * 1.3) * sin(wp.y * 2.7 + sin(wp.x * 1.7) * 1.2) + 0.6 * sin(wp.x * 6.1 + wp.y * 2.0) * sin(wp.y * 5.3 - wp.x * 1.4), lw = smoothstep(0.28, 0.72, vg.b + ln * 0.13 + (bu - 0.5) * 0.25);
+    dk *= 1.0 - lw; lush = max(lush, lw * 0.75); tint = mix(tint, vec3(${LAWN_RGB.join(", ")}), lw * 0.6);
+  }
   float slope = 1.0 - clamp(n.y, 0.0, 1.0), rk = smoothstep(0.1, 0.2, slope + (bu - 0.5) * 0.08); // steeper than ~27-37 degrees turns to rock
   // only what shows is looked up: grass (fine up close, broad far off), earth where it's worn, rock where it's steep
   vec2 gx = dFdx(wp), gy = dFdy(wp); vec3 col = vec3(0.0);
@@ -58536,7 +58627,7 @@ function terrainMaterial(opts = {}) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag);
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v8" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v9" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
@@ -58576,7 +58667,7 @@ function bankMap(wat, x0, z0, size) {
   c.putImageData(im, 0, 0);
   return BANK_C;
 }
-function paintVerge(ch, x0, z0, size, segs, wat = null) {
+function paintVerge(ch, x0, z0, size, segs, wat = null, lawns = null) {
   let cv = ch.vergeCanvas;
   if (!cv) {
     cv = document.createElement("canvas");
@@ -58617,6 +58708,16 @@ function paintVerge(ch, x0, z0, size, segs, wat = null) {
     x.drawImage(bk, -2 * k, -2 * k, BANK_N * 2 * k, BANK_N * 2 * k);
     x.globalCompositeOperation = "source-over";
   }
+  /* blue: people's lawns, soft at the edges */
+  if (lawns) for (const L of lawns) {
+    if (L.x + L.r < x0 || L.x - L.r > x0 + size || L.z + L.r < z0 || L.z - L.r > z0 + size) continue;
+    x.save();
+    x.globalCompositeOperation = "lighter";
+    x.setTransform(k * L.c, -k * L.s, k * L.s, k * L.c, k * (L.x - x0), k * (L.z - z0));
+    x.fillStyle = "rgba(0,0,255,0.25)";
+    for (const e of [1.9, 1.1, 0.3, -0.5]) x.fillRect(L.x0 - e, L.z0 - e, L.x1 - L.x0 + e * 2, L.z1 - L.z0 + e * 2);
+    x.restore();
+  }
   ch.vergeTex.needsUpdate = true;
   return ch.vergeTex;
 }
@@ -58649,7 +58750,7 @@ function buildRocks(world2, ch, x0, z0, size, GS2) {
     let cnt = Math.floor(want) + (r() < want % 1 ? 1 : 0);
     while (cnt-- > 0) {
       const x = (i0 + a + r()) * GS2, z = (j0 + b + r()) * GS2;
-      if (world2.water.inside(x, z) || world2.onRoad(x, z, 3.5) || world2.onLot && world2.onLot(x, z) || world2.collide(x, z, 2)) continue;
+      if (world2.water.inside(x, z) || world2.onRoad(x, z, 3.5) || world2.onLot && world2.onLot(x, z) || world2.lawnAt && world2.lawnAt(x, z) || world2.collide(x, z, 2)) continue;
       const sc2 = (s > 0.5 ? 0.5 + r() * 1.3 : 0.4 + r() * 0.9) * (r() < 0.08 ? 1.8 : 1);
       out.push({ x, z, y: e.at(x, z) - sc2 * 0.25, sc: sc2, ry: r() * 6.3, rx: (r() - 0.5) * 0.6, sx: 0.8 + r() * 0.6, c: 0.72 + r() * 0.35 });
     }
@@ -65753,6 +65854,7 @@ var World = class {
     this.flats = /* @__PURE__ */ new Map();
     this.flatOrig = /* @__PURE__ */ new Map();
     this.pavedPads = [];
+    this.lawns = [];
     this.water = new WaterIndex();
     this.seaIdx = new WaterIndex();
     this.sea = /* @__PURE__ */ new Map();
@@ -66117,7 +66219,7 @@ var World = class {
           segs.push(sg);
         }
       const U3 = ch.mat.userData.U;
-      U3.uVerge.value = paintVerge(ch, x0, z0, TILE, segs, this.water);
+      U3.uVerge.value = paintVerge(ch, x0, z0, TILE, segs, this.water, this.lawns);
       U3.uChunk.value.set(x0, z0, TILE);
       if (ch.rocks) {
         this.group.remove(ch.rocks);
@@ -66280,6 +66382,7 @@ var World = class {
     this.flats.clear();
     this.flatOrig.clear();
     this.pavedPads = [];
+    this.lawns = [];
     for (const c of this.inflight) c.abort();
     this.inflight.clear();
     this.loading = null;
@@ -69426,6 +69529,35 @@ var World = class {
       }
     }
     if (!quiet) this.refreshChunks({ x0: rec.bb.x0 - GS, x1: rec.bb.x1 + GS, z0: rec.bb.z0 - GS, z1: rec.bb.z1 + GS });
+  }
+  /* a lawn round a house standing at (x, z): o = { x0, x1, z0, z1 } in the house's own directions, skip: [x0, x1, z0, z1] bits no grass grows on */
+  addLawn(id, x, z, yaw, o) {
+    this.removeLawn(id);
+    const L = { id, x, z, s: Math.sin(yaw), c: Math.cos(yaw), skip: [], ...o };
+    L.r = 3 + Math.hypot(Math.max(Math.abs(L.x0), Math.abs(L.x1)), Math.max(Math.abs(L.z0), Math.abs(L.z1)));
+    this.lawns.push(L);
+    this.lawnRepaint(L);
+  }
+  removeLawn(id) {
+    const L = this.lawns.find((q) => q.id === id);
+    if (!L) return;
+    this.lawns = this.lawns.filter((q) => q !== L);
+    this.lawnRepaint(L);
+  }
+  lawnRepaint(L) {
+    for (const ch of this.chunks.values()) if (ch.mesh && !(L.x + L.r < ch.i * TILE || L.x - L.r > (ch.i + 1) * TILE || L.z + L.r < ch.j * TILE || L.z - L.r > (ch.j + 1) * TILE)) this.decorateChunk(ch);
+  }
+  // 1: on somebody's lawn, 2: on their path or flower beds, 0: neither
+  lawnAt(x, z) {
+    for (const L of this.lawns) {
+      const dx = x - L.x, dz = z - L.z;
+      if (Math.abs(dx) > L.r || Math.abs(dz) > L.r) continue;
+      const lx = dx * L.c - dz * L.s, lz = dx * L.s + dz * L.c;
+      if (lx < L.x0 - 0.6 || lx > L.x1 + 0.6 || lz < L.z0 - 0.6 || lz > L.z1 + 0.6) continue;
+      for (const q of L.skip) if (lx > q[0] - 0.35 && lx < q[1] + 0.35 && lz > q[2] - 0.35 && lz < q[3] + 0.35) return 2;
+      return 1;
+    }
+    return 0;
   }
   addPaved(id, x, z, yaw, w2, d) {
     this.removePaved(id);
@@ -97960,7 +98092,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zo";
+var GAME_VER = "2026.12.24zp";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
