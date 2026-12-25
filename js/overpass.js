@@ -15696,6 +15696,7 @@ ${bays ? WALL_GLSL + "\nvec2 wallQ;\nvec3 wallT;" : ""}`).replace("#include <col
 #endif`}
   totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - roomK) + roomGlowV;`);
     /* the wall pictures are looked up bay by bay, so any bay can be plain wall */
+    if (LITE9 > 1) sh.fragmentShader = cutBlock9(sh.fragmentShader, "if (uRoomOn > 0.5 && dI < uRoomFar && wmk > 0.01)").replace("roomK = uRoomOn * smoothstep(uRoomFar, uRoomFar * 0.7, dI);", "roomK = 0.0;");
     if (bays) sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#ifdef USE_MAP
   wallQ = wallUV(vMapUv);
   {
@@ -67993,6 +67994,15 @@ function slim9(m) {
     this.array = SLIM_I9;
   });
 }
+/* a block of a graphics program, cut out from where it starts to its closing bracket */
+var cutBlock9 = (s, a) => {
+  const i = s.indexOf(a);
+  if (i < 0) return s;
+  let k = s.indexOf("{", i), d = 0, j = k;
+  for (; j < s.length; j++) if (s[j] === "{") d++;
+  else if (s[j] === "}" && !--d) break;
+  return s.slice(0, i) + s.slice(j + 1);
+};
 /* the last few things it did, kept where they survive the browser shutting the page down */
 var trail9 = (k) => {
   if (LITE9 && window.__trail) window.__trail(k);
@@ -68620,7 +68630,7 @@ var World = class {
     }
     const g = this.water.geometry(ch.i * TILE, ch.j * TILE, TILE, -0.25, (x, z) => this.elev.at(x, z), (x, z) => this.terrainY(x, z));
     if (!g) return;
-    const m = new THREE33.Mesh(g, waterMaterial(ch.wFar ? "far" : "near"));
+    const m = new THREE33.Mesh(g, waterMaterial(ch.wFar || LITE9 > 1 ? "far" : "near"));
     this.group.add(m);
     ch.water = m;
     slim9(m);
@@ -68637,12 +68647,12 @@ var World = class {
       if (!ch.water) continue;
       any = true;
       const x0 = ch.i * TILE, z0 = ch.j * TILE, dx = Math.max(0, x0 - cam.x, cam.x - x0 - TILE), dz = Math.max(0, z0 - cam.z, cam.z - z0 - TILE), d = hyp3(dx, dz, cam.y - this.elev.at(Math.max(x0, Math.min(x0 + TILE, cam.x)), Math.max(z0, Math.min(z0 + TILE, cam.z))));
-      const m = waterMaterial(all ? "full" : d > (ch.wFar ? 335 : 350) ? "far" : "near");
+      const m = waterMaterial(LITE9 > 1 && !under ? "far" : all ? "full" : d > (ch.wFar ? 335 : 350) ? "far" : "near");
       ch.wFar = !all && d > (ch.wFar ? 335 : 350);
       if (ch.water.material !== m) ch.water.material = m;
     }
     /* get the other two ready while the place loads, so going under (or the first frost) doesn't stutter */
-    if (any && !this._wWarm) {
+    if (any && !this._wWarm && !LITE9) {
       const g = new THREE33.BufferGeometry(), l = [];
       g.setAttribute("position", new THREE33.Float32BufferAttribute(new Float32Array(9), 3));
       g.setAttribute("shore", new THREE33.Float32BufferAttribute(new Float32Array(3), 1));
@@ -101182,7 +101192,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25e";
+var GAME_VER = "2026.12.25f";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101265,8 +101275,13 @@ var PRESETS = [
 var chosenLoc = { ...PRESETS[0] };
 BS("2 renderer / scene");
 var canvas4 = $("#gl");
+if (LITE9 > 2) try {
+  const gl9 = canvas4.getContext("webgl2", { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }), gp9 = gl9 && gl9.getParameter.bind(gl9);
+  if (gl9) gl9.getParameter = (p) => p === 3379 ? Math.min(LITE9 > 3 ? 512 : 1024, gp9(p)) : gp9(p);
+} catch {
+}
 var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !LITE9 && (!COARSE_MQ.matches || devicePixelRatio < 2), powerPreference: "high-performance", logarithmicDepthBuffer: !LITE9 && !COARSE_MQ.matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
-setAnisotropy(renderer.capabilities.getMaxAnisotropy());
+setAnisotropy(LITE9 > 1 ? 1 : renderer.capabilities.getMaxAnisotropy());
 renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -101793,6 +101808,10 @@ try {
 } catch {
   S.fx = "cinematic";
 }
+window.__gpu = () => {
+  const i = renderer.info;
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws`;
+};
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
   gfxDetect(false);
@@ -114133,6 +114152,7 @@ function clearMode() {
   if (W2.dive) endDive(true);
 }
 function startMenu() {
+  trail9("main menu");
   campAuto();
   clearMode();
   mode = "menu";
@@ -114170,7 +114190,7 @@ function grassStep(G4, dt, on) {
   camera.getWorldDirection(_grDir);
   const l = hyp2(_grDir.x, _grDir.z) || 1, me = foot || player, cy = camera.getWorldPosition(_cloudV).y, y = G4.world.heightAt(me.x, me.z);
   if (foot && (foot.tram || foot.room)) on = false;
-  G4.update(dt, me.x, me.z, on && S.grass3d !== false, { fx: _grDir.x / l, fz: _grDir.z / l, speed: foot ? 0 : Math.abs(player.speed || 0), high: cy - y, y: Math.abs((me.y ?? y) - y) < 2 ? y : -1e4, wide: foot ? 0.7 : 1.9, wind: weather && mode === "world" ? Math.min(1, weather.cur.cloud * 0.7) : 0.2 });
+  G4.update(dt, me.x, me.z, on && LITE9 < 2 && S.grass3d !== false, { fx: _grDir.x / l, fz: _grDir.z / l, speed: foot ? 0 : Math.abs(player.speed || 0), high: cy - y, y: Math.abs((me.y ?? y) - y) < 2 ? y : -1e4, wide: foot ? 0.7 : 1.9, wind: weather && mode === "world" ? Math.min(1, weather.cur.cloud * 0.7) : 0.2 });
 }
 function storyScene() {
   ground.visible = !(track && track.land);
@@ -137173,6 +137193,7 @@ function openPause(t2 = tab) {
   if (vr.presenting) return;
   paused = true;
   $("#pause").hidden = false;
+  trail9("paused");
   Audio2.click();
   $("#pnav [data-tab=loc]").disabled = mode !== "world";
   $("#pnav [data-tab=restart]").textContent = mode === "story" ? "Restart race" : "Respawn";
@@ -151227,7 +151248,7 @@ function frame(now) {
     }
   }
   try {
-    clouds.on = S.clouds;
+    clouds.on = S.clouds && LITE9 < 2;
     clouds.rd = renderer;
     clouds.sky = skyMat.uniforms;
     clouds.overcast = weather && mode === "world" ? weather.cur.cloud : 0;
@@ -151240,7 +151261,7 @@ function frame(now) {
     }
   }
   if (flyClouds) try {
-    flyClouds.on = S.clouds && S.flyClouds && mode === "world" && !W2.spawning;
+    flyClouds.on = S.clouds && LITE9 < 2 && S.flyClouds && mode === "world" && !W2.spawning;
     flyClouds.rd = renderer;
     flyClouds.setColors(clouds.base, fogBase.c, skyMat.uniforms.sunDir.value, camera);
     flyClouds.update(dt, camera, (x, z) => world.heightAt(x, z), (x, z) => tileReadyAt(x, z), weather && mode === "world" ? weather.cur.cloud : 0, clouds.real ? clouds.real.lo : null);
