@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25i">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25j">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -531,7 +531,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25i'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25j'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -569,12 +569,12 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     /* it was trying one thing out: that's what gets left out next time. If it wasn't, everything goes a step lighter */
     try { bad = JSON.parse(LS.getItem('osm.badA') || '{}') || {}; } catch (e) { }
     if (hurt) try { LS.setItem('osm.rcp', (window.__rcp || 0) + 1); } catch (e) { } else if (ty) bad[ty] = (bad[ty] || 0) + 1; else nx = Math.min(4, Math.max(2, lite + 1));
-    var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
+    var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (window.__died ? '\nDIED AT: ' + window.__died : '\nit never missed an answer') + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
     try { runs = JSON.parse(LS.getItem('osm.runsA') || '[]') || []; } catch (e) { }
     var old = runs.slice(-4);
-    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (hurt ? 'straight away, way ' + ((window.__rcp || 0) % 3 + 1) : ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runsA', JSON.stringify(runs.slice(-6))); LS.setItem('osm.badA', JSON.stringify(bad)); LS.setItem('osm.liteA', nx); } catch (e) { }
+    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (window.__died ? 'way ' + ((window.__rcp || 0) % 3 + 1) + ' ' + window.__died.split('\n')[0].slice(0, 90) : hurt ? 'straight away, way ' + ((window.__rcp || 0) % 3 + 1) : ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runsA', JSON.stringify(runs.slice(-6))); LS.setItem('osm.badA', JSON.stringify(bad)); LS.setItem('osm.liteA', nx); } catch (e) { }
     keep();
-    if (xb) return page9(hurt ? 'The graphics stopped right away' : 'The graphics gave out', (hurt ? 'It stopped before anything was drawn, so either the graphics are still broken from last time, or this Xbox does not like how the game opens the screen. Next time it opens it a different way.' : ty ? 'It was testing one thing when it happened, so that gets left out next time. Take a photo of this first.' : 'It gets lighter graphics (step ' + nx + ' of 4) next time. Take a photo of this first.') + ' Restart the console before the next try: hold the Xbox button on your controller, then pick Restart console.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Try without restarting', function () { location.reload(); });
+    if (xb) return page9(hurt ? 'The graphics stopped right away' : 'The graphics gave out', (hurt ? 'It stopped before anything was drawn, and the line that says DIED AT is what did it. Take a photo of this, please. Next time it starts a different way.' : ty ? 'It was testing one thing when it happened, so that gets left out next time. Take a photo of this first.' : 'It gets lighter graphics (step ' + nx + ' of 4) next time. Take a photo of this first.') + ' If it will not start again after this, quit Edge or restart the console.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Try without restarting', function () { location.reload(); });
     page9('The graphics gave out', ty ? 'Good news: it was testing one thing when it happened, so that gets left out next time. Take a photo of this, then start again.' : 'It starts again with lighter graphics (step ' + nx + ' of 4). Take a photo of this first, please.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Start again (A)', function () { location.reload(); });
   }
   function page9(head, say9, text, btn, go) {
@@ -589,7 +589,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   window.__noGl = function () {
     if (document.getElementById('gfxLost')) return; gone(); clearInterval(beat);
     var runs = []; try { runs = JSON.parse(LS.getItem('osm.runsA') || '[]') || []; } catch (e) { }
-    page9('Restart the Xbox first', 'Edge has switched 3D off, which it does after the graphics give out. Quitting Edge is not always enough: hold the Xbox button on your controller, pick Restart console, then open the game again.', runs.length ? 'What happened before:\n' + runs.join('\n') : 'v' + V, '', null);
+    page9('Restart the Xbox first', 'Edge has switched 3D off, which it does after the graphics give out. Quit Edge or restart the console, then open the game again.', runs.length ? 'What happened before:\n' + runs.join('\n') : 'v' + V, '', null);
   };
   /* ---------- the graphics test: no game, just little spinning shapes, each one asking a bit more of the graphics chip. What it's on is written down first,
      so if one breaks it, that's the one. Opened with ?gfx on the address */
@@ -604,10 +604,42 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     var loop = F9.replace('o=vec4(.5+.5*u,.6,1.);', 'vec3 c=vec3(0.);for(int i=0;i<40;i++){float f=float(i);c+=.5+.5*sin(u.xyx*f*.7+t+f*vec3(1.,2.,3.));}o=vec4(c/40.,1.);');
     var hf = function (g, S) { S.x = g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float'); var x = g.createTexture(); g.bindTexture(3553, x); g.texStorage2D(3553, 1, 34842, 512, 512); S.f = g.createFramebuffer(); g.bindFramebuffer(36160, S.f); g.framebufferTexture2D(36160, 36064, 3553, x, 0); g.bindFramebuffer(36160, null); };
     var tex = function (n) { return function (g) { for (var i = 0; i < n; i++) { var x = g.createTexture(); g.bindTexture(3553, x); g.texStorage2D(3553, 1, 32856, 2048, 2048); g.texSubImage2D(3553, 0, 0, 0, 2048, 2048, 6408, 5121, new Uint8Array(16777216)); } }; };
-    var T = [['a plain shape', A], ['screen opened the 25f way', wi({ stencil: false })], ['reading the picture back', A, null, 1], ['soft light picture (half float)', A, hf], ['a heavier effect', A, null, 0, loop], ['4x smooth edges', wi({ antialias: true })], ['full size screen', A, null, 0, 0, 1], ['128 MB of pictures', A, tex(8)], ['384 MB of pictures', A, tex(24)]];
+    var T = [['a plain shape', A], ['soft light picture', A, hf], ['a heavier effect', A, null, 0, loop], ['full size screen', A, null, 0, 0, 1], ['128 MB of pictures', A, tex(8)]];
+    var three = [
+      ['3D library: a box', function (H, s) { s.add(new H.Mesh(new H.BoxGeometry(), new H.MeshStandardMaterial({ color: '#c63' }))); }],
+      ['3D library: tone mapping', function (H, s, r) { r.toneMapping = H.ACESFilmicToneMapping; s.add(new H.Mesh(new H.SphereGeometry(.7), new H.MeshLambertMaterial({ color: '#6c3' }))); }],
+      ['3D library: painted corners', function (H, s) { var g = new H.BoxGeometry(), n = g.attributes.position.count; g.setAttribute('color', new H.Float32BufferAttribute(new Array(n * 3).fill(.7), 3)); s.add(new H.Mesh(g, new H.MeshStandardMaterial({ vertexColors: true }))); }],
+      ['3D library: 400 at once', function (H, s) { var q = new H.InstancedMesh(new H.BoxGeometry(.1, .1, .1), new H.MeshLambertMaterial({ color: '#39f' }), 400), M = new H.Matrix4(); for (var k = 0; k < 400; k++) q.setMatrixAt(k, M.makeTranslation(k % 20 / 10 - 1, (k / 20 | 0) / 10 - 1, 0)); s.add(q); }],
+      ['3D library: dots', function (H, s) { var g = new H.BufferGeometry(), p = []; for (var k = 0; k < 900; k++) p.push(Math.random() * 2 - 1); g.setAttribute('position', new H.Float32BufferAttribute(p, 3)); s.add(new H.Points(g, new H.PointsMaterial({ size: .05 }))); }],
+      ['3D library: shadows', function (H, s, r, l) { r.shadowMap.enabled = true; l.castShadow = true; l.shadow.mapSize.set(1024, 1024); var b = new H.Mesh(new H.BoxGeometry(), new H.MeshStandardMaterial()); b.castShadow = b.receiveShadow = true; s.add(b); }],
+      ['3D library: draw to a soft picture', function (H, s, r) { s.add(new H.Mesh(new H.BoxGeometry(), new H.MeshBasicMaterial({ color: '#f63' }))); var t = new H.WebGLRenderTarget(512, 512, { type: H.HalfFloatType, samples: 2 }); return function (c) { r.setRenderTarget(t); r.render(s, c); r.setRenderTarget(null); }; }],
+      ['3D library: reflections', function (H, s, r) { var p = new H.PMREMGenerator(r), e = new H.Scene(); e.add(new H.Mesh(new H.SphereGeometry(50, 32, 16), new H.MeshBasicMaterial({ color: '#9bd', side: H.BackSide }))); var v = p.fromScene(e, .03).texture; s.add(new H.Mesh(new H.SphereGeometry(.7), new H.MeshStandardMaterial({ envMap: v, metalness: 1, roughness: .3 }))); }]
+    ];
+    function lib() {
+      L.push('fetching the 3D library ...'); show();
+      import('three').then(function (H) {
+        L.pop(); var k = -1;
+        (function go() {
+          document.getElementById('gtC').replaceChildren();
+          if (++k >= three.length) { L.push('', 'DONE. No crash in any of them.'); return end(); }
+          var c = document.createElement('canvas'), dead = false, n = 0, t1 = Date.now(), no = T.length + k + 1, r = null, bad = ''; c.width = 280; c.height = 190; c.style.cssText = 'width:280px;height:190px;border-radius:10px'; c.addEventListener('webglcontextlost', function () { dead = true; });
+          document.getElementById('gtC').replaceChildren(c); L.push(no + ' ' + three[k][0] + ' ...'); show();
+          var say = function (w) { L[L.length - 1] = no + ' ' + three[k][0] + ': ' + w; show(); }, s, cam, ex;
+          try { r = new H.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance' }); r.setSize(280, 190, false); s = new H.Scene(); s.background = new H.Color('#123'); cam = new H.PerspectiveCamera(50, 280 / 190, .1, 100); cam.position.z = 2.6; var l = new H.DirectionalLight('#fff', 2.5); l.position.set(2, 3, 4); s.add(l, new H.AmbientLight('#fff', .5)); ex = three[k][1](H, s, r, l); } catch (e) { bad = String(e.message || e).slice(0, 70); }
+          if (!r) { say('could not open: ' + bad); L.push('', 'DONE. Stopped here.'); return end(); }
+          (function f() {
+            var up = Date.now() - t1;
+            if (dead || r.getContext().isContextLost()) { say('*** GRAPHICS DIED *** after ' + n + ' frames, ' + up + ' ms'); L.push('', 'DONE. Take a photo of this.'); return end(); }
+            if (up > 1500 && n > 4) { say(bad ? 'did not run: ' + bad : 'fine, ' + n + ' frames'); c.remove(); try { r.dispose(); r.forceContextLoss(); } catch (e) { } return setTimeout(go, 250); }
+            n++; try { s.children.forEach(function (o) { if (o.isMesh || o.isPoints) o.rotation.y = up / 700; }); if (ex) ex(cam); r.render(s, cam); } catch (e) { bad = bad || String(e.message || e).slice(0, 70); }
+            requestAnimationFrame(f);
+          })();
+        })();
+      }, function (e) { L.pop(); L.push('could not fetch the 3D library: ' + String(e && e.message || e).slice(0, 80), '', 'DONE.'); end(); });
+    }
     var i = -1;
     (function next() {
-      if (++i >= T.length) { L.push('', 'DONE. No crash in any of them.'); return end(); }
+      if (++i >= T.length) return lib();
       var q = T[i], c = document.createElement('canvas'), S = {}, n = 0, t1 = Date.now(), dead = false, g = null;
       c.width = q[5] ? innerWidth * devicePixelRatio : 280; c.height = q[5] ? innerHeight * devicePixelRatio : 190; c.style.cssText = 'width:280px;height:190px;border-radius:10px;background:#000';
       L.push((i + 1) + ' ' + q[0] + ' ...'); show(); try { LS.setItem('osm.gt', L.join(' | ')); } catch (e) { }
@@ -625,7 +657,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
       (function f() {
         var up = Date.now() - t1;
         if (dead || g.isContextLost()) { say('*** GRAPHICS DIED *** after ' + n + ' frames, ' + up + ' ms'); L.push('', 'DONE. Take a photo of this.'); return end(); }
-        if (up > 1900 && n > 4) { say('fine, ' + n + ' frames' + (g.getError() ? ' (with an error)' : '')); try { g.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { } return setTimeout(next, 250); }
+        if (up > 1300 && n > 4) { say('fine, ' + n + ' frames' + (g.getError() ? ' (with an error)' : '')); c.remove(); try { g.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { } return setTimeout(next, 250); }
         n++;
         try {
           var draw = function (w, h) { g.viewport(0, 0, w, h); g.clearColor(.05, .1, .2, 1); g.clear(16640); g.uniform1f(g.getUniformLocation(p, 't'), up / 600); g.drawArrays(4, 0, 3); };
@@ -659,7 +691,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8506763};
+  var sizes = {"js/overpass.js":8509755};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -879,6 +911,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25i'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25j'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
