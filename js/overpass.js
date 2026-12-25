@@ -15,6 +15,9 @@ function cellKey(i, j) {
   return CK_S[h] = i + "," + j;
 }
 var COARSE_MQ = matchMedia("(pointer:coarse)");
+/* memory saver, 0 (off) to 3: the page works it out before the game starts (an Xbox always has it on, and it goes up a step each time the browser
+   has had to shut the game down) */
+var LITE9 = typeof window !== "undefined" && window.__lite || 0;
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res, err) => function __init() {
@@ -15591,7 +15594,7 @@ function worldMat(o) {
 }
 function LOW_END() {
   try {
-    return COARSE_MQ.matches || /OculusBrowser|Quest|Pico|Android|iPhone|iPad/i.test(navigator.userAgent);
+    return LITE9 > 0 || COARSE_MQ.matches || /OculusBrowser|Quest|Pico|Android|iPhone|iPad/i.test(navigator.userAgent);
   } catch {
     return false;
   }
@@ -17950,7 +17953,7 @@ var init_people = __esm({
     }).catch((e) => console.warn("[overpass] dogs off:", e));
     randomBreed2 = () => DOGS ? DOGS.randomBreed() : null;
     buildDog2 = (b) => DOGS.buildDog(b);
-    MAX_PEOPLE = (typeof matchMedia === "function" && COARSE_MQ.matches) ? 16 : 28;
+    MAX_PEOPLE = (typeof matchMedia === "function" && (COARSE_MQ.matches || LITE9)) ? LITE9 > 1 ? 9 : 16 : 28;
     MIN_PEOPLE = 7;
     MAX_PUDDLES = 40;
     SPAWN_NEAR = 35;
@@ -17966,7 +17969,7 @@ var init_people = __esm({
     };
     PID = 1;
     R3D = 60;
-    CAP3D = (typeof matchMedia === "function" && COARSE_MQ.matches) ? 6 : 10;
+    CAP3D = (typeof matchMedia === "function" && (COARSE_MQ.matches || LITE9)) ? LITE9 > 1 ? 4 : 6 : 10;
     DOG_P = 0.22;
     _wa = [new THREE24.Vector3(), new THREE24.Vector3()];
     _hp = new THREE24.Vector3();
@@ -67975,13 +67978,13 @@ for (const L of LANDMARKS) {
 
 // js/world.js
 var setRegion2 = setRegion || (() => null);
-var TERRAIN_R = 900;
-var TERRAIN_UNLOAD = 1300;
+var TERRAIN_R = [900, 620, 500, 400][LITE9];
+var TERRAIN_UNLOAD = [1300, 860, 700, 600][LITE9];
 var TILE = 320;
-var LOAD_R = 780;
-var MAX_INFLIGHT = 3;
+var LOAD_R = [780, 520, 420, 340][LITE9];
+var MAX_INFLIGHT = [3, 2, 1, 1][LITE9];
 var FADE_MS = 700;
-var UNLOAD_R = 1500;
+var UNLOAD_R = [1500, 900, 740, 620][LITE9];
 var ZERO_M = new THREE33.Matrix4().makeScale(0, 0, 0);
 var CELL2 = 24;
 var OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
@@ -68822,19 +68825,19 @@ var World = class {
   // draw distance: past it, map areas stay loaded but aren't drawn. Asking for more than the defaults also loads further out.
   // the faster you're going, the further out map data loads (up to ~500 m more at top speed), so it's there before you are
   get rLoad() {
-    return Math.max(LOAD_R, (this.viewDist || 0) + 160) + Math.min(520, (this.spd || 0) * 6);
+    return Math.max(LOAD_R, (this.viewDist || 0) + 160) + Math.min(LITE9 ? 160 : 520, (this.spd || 0) * 6);
   }
   get rUnload() {
-    return Math.max(UNLOAD_R, this.rLoad + 720);
+    return Math.max(UNLOAD_R, this.rLoad + (LITE9 ? 330 : 720));
   }
   get rTerr() {
-    return Math.max(TERRAIN_R, (this.viewDist || 0) + 280) + Math.min(480, (this.spd || 0) * 5);
+    return Math.max(TERRAIN_R, (this.viewDist || 0) + (LITE9 ? 160 : 280)) + Math.min(LITE9 ? 120 : 480, (this.spd || 0) * 5);
   }
   get rTerrUnload() {
-    return Math.max(TERRAIN_UNLOAD, this.rTerr + 400);
+    return Math.max(TERRAIN_UNLOAD, this.rTerr + (LITE9 ? 220 : 400));
   }
   setViewDist(vd) {
-    this.viewDist = vd;
+    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 300, 240][LITE9]) : vd;
   }
   // rain soaks the streets: darker, glossier asphalt and paths (0 dry .. 1 soaked)
   setWet(w2) {
@@ -101149,7 +101152,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25c";
+var GAME_VER = "2026.12.25d";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101167,7 +101170,7 @@ try {
 }
 var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
-var lowDev = touchDevice || headsetDev;
+var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
 var S = { needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
@@ -101232,7 +101235,7 @@ var PRESETS = [
 var chosenLoc = { ...PRESETS[0] };
 BS("2 renderer / scene");
 var canvas4 = $("#gl");
-var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !COARSE_MQ.matches || devicePixelRatio < 2, powerPreference: "high-performance", logarithmicDepthBuffer: !COARSE_MQ.matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
+var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !LITE9 && (!COARSE_MQ.matches || devicePixelRatio < 2), powerPreference: "high-performance", logarithmicDepthBuffer: !LITE9 && !COARSE_MQ.matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
 setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
@@ -101457,6 +101460,7 @@ function applyEnv(th, fogNear, fogFar) {
 var dynRes = 1;
 function pxRatio() {
   const hi = S.quality === "high";
+  if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, 1.25, Math.sqrt([0, 1.45e6, 9.3e5, 5.2e5][LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
   return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes * (W2.menuRes && touchDevice ? 0.8 : 1));
 }
 /* resolution only: skip the shadow map, clouds and room settings, and do nothing if the ratio didn't really change */
@@ -101475,7 +101479,7 @@ function applyQuality() {
   }
   clouds.setQuality(!hi, S.gfxLvl === 0);
   if (Math.abs(pxRatio() - renderer.getPixelRatio()) > 0.01) renderer.setPixelRatio(pxRatio());
-  const ms = hi ? 2048 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
+  const ms = hi ? 2048 : LITE9 > 1 ? 512 : 1024, msChanged = sun.shadow.mapSize.x !== ms;
   renderer.shadowMap.enabled = true;
   sun.shadow.mapSize.set(ms, ms);
   {
@@ -101525,7 +101529,7 @@ function detectDevice() {
   if (mem2 <= 3 || cores <= 4) score = Math.min(score, 1);
   else if (mem2 <= 4) score = Math.min(score, 2);
   if (touchDevice) score = Math.min(score, 2) - (px > 6e6 ? 1 : 0);
-  if (XBOX) score = 2;
+  if (window.__xbox || /\bxbox\b/i.test(navigator.userAgent)) score = 1;
   if (headsetDev) score = Math.min(score, 1);
   score = Math.max(0, Math.min(4, score));
   const lvl = [4, 3, 2, 1, 0][score];
@@ -101545,7 +101549,7 @@ try {
 } catch {
 }
 function setGfx(i, quiet) {
-  i = Math.max(0, Math.min(GFX.length - 1, i));
+  i = Math.max(LITE9 ? LITE9 + 2 : 0, Math.min(GFX.length - 1, i));
   const L = GFX[i], was = S.gfxLvl;
   S.gfxLvl = i;
   S.quality = L.q;
@@ -101574,7 +101578,8 @@ function gfxDetect(force) {
     } catch {
     }
   }
-  if (S.gfxAuto && (force || S.gfxLvl < 0)) setGfx(gfxDev.lvl, true);
+  if (LITE9 && gfxDev.lvl < LITE9 + 2) gfxDev.lvl = LITE9 + 2;
+  if (S.gfxAuto && (force || S.gfxLvl < 0) || LITE9 && (S.gfxLvl < LITE9 + 2 || S.quality !== "low")) setGfx(gfxDev.lvl, true);
 }
 function gfxGovern() {
   const G4 = W2.gfx || (W2.gfx = { slow: 0, fast: 0, cool: 0 });
@@ -101735,7 +101740,7 @@ var smoothK = (a, b, x) => {
   const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t2 * t2 * (3 - 2 * t2);
 };
-var viewCap = () => vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist;
+var viewCap = () => Math.min(LITE9 ? [0, 380, 300, 240][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
 world.setViewDist(S.viewDist);
 try {
   const v = JSON.parse(localStorage.getItem("osm.police") || "null");
@@ -101758,6 +101763,7 @@ try {
 } catch {
   S.fx = "cinematic";
 }
+window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
   gfxDetect(false);
 } catch (e) {
@@ -102524,7 +102530,7 @@ function trafficRoute(a) {
 }
 BS("6 ambient traffic");
 var TRAFFIC_MAX = 20;
-var TRAFFIC_MAX_LOW = 12;
+var TRAFFIC_MAX_LOW = LITE9 > 1 ? 7 : 12;
 /* where new cars may turn up: not this near, further off again in front of you (they fade in over a second or two), and no further than
    you'd ever meet them. It used to be all but impossible for one to appear on the road ahead, so you hardly ever met any */
 var TRAFFIC_NEAR = 110;
@@ -111176,7 +111182,7 @@ function readPad() {
 }
 /* ---------- the controller, out of the car. On a console there's no touchscreen or keyboard to fall back on, so everything has a button:
    sticks to walk and look, and a pointer for phones, shops and anything else that opens on the screen ---------- */
-var XBOX = /\bxbox\b/i.test(navigator.userAgent), PADF9 = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
+var XBOX = !!window.__xbox || /\bxbox\b/i.test(navigator.userAgent), PADF9 = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
 /* the View button: a tap opens the map. Held, it cancels your route, or with no route shows and hides the button guide */
 function padView9(P, now) {
   if (P.edge("back")) W2.padBackT = now;
@@ -113403,6 +113409,10 @@ function renderSettings() {
     });
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
+      try {
+        localStorage.removeItem("osm.lite");
+      } catch {
+      }
       gfxDetect(true);
       Audio2.click();
       toast(`Graphics set to ${GFX[S.gfxLvl].n} for this device`, 2e3);
@@ -151009,12 +151019,12 @@ function frame(now) {
         console.error("[overpass] balloons off:", e);
       }
     }
-    world.treeMax = S.quality === "low" ? 1300 : 3200;
+    world.treeMax = LITE9 ? [0, 900, 600, 350][LITE9] : S.quality === "low" ? 1300 : 3200;
     world.treeFill = S.trees !== "real";
-    world.useCanopy = S.realTrees !== false;
-    world.useSat = S.satGround !== false;
+    world.useCanopy = S.realTrees !== false && LITE9 < 2;
+    world.useSat = S.satGround !== false && LITE9 < 2;
     try {
-      world.setRoofPhotos(S.roofPhotos);
+      world.setRoofPhotos(LITE9 ? "off" : S.roofPhotos);
       setRoofCredit();
     } catch (e) {
       console.warn("[overpass] roofs", e);
@@ -151333,10 +151343,10 @@ function frame(now) {
   if (W2.drunk > 0) W2.drunk = Math.max(0, W2.drunk - dt);
   const drunkK = Math.min(1, (W2.drunk || 0) / 20);
   const styled = S.style && S.style !== "normal" && STYLES2.some((x) => x[0] === S.style);
-  const look = styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
+  const look = LITE9 > 1 ? "off" : styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
   if (!W2.shadowHold) {
-    const want = S.shadows !== "off";
+    const want = S.shadows !== "off" && LITE9 < 3;
     if (sun.castShadow !== want) sun.castShadow = want;
     const every = Math.max(S.shadows === "fast" ? 4 : 1, vr.presenting ? 4 : lowDev ? 3 : S.quality === "high" ? 1 : 2);
     W2.shF = ((W2.shF || 0) + 1) % every;
