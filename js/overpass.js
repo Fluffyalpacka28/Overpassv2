@@ -69364,7 +69364,7 @@ var World = class {
       const [ti, tj] = t2.key.split(",").map(Number);
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         const ch = this.chunks.get(ti + di + "," + (tj + dj));
-        if (ch && ch.mesh) this.decorateChunk(ch);
+        if (ch && ch.mesh) LITE9 ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
       }
     }
     this.setStatus(this.queue.length ? `Loading map data · ${this.tileCount()} areas ready` : "");
@@ -70159,7 +70159,7 @@ var World = class {
     {
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         const ch = this.chunks.get(t2.i + di + "," + (t2.j + dj));
-        if (ch && ch.mesh) this.decorateChunk(ch);
+        if (ch && ch.mesh) LITE9 ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
       }
     }
     this.onTile && this.onTile(t2);
@@ -70205,6 +70205,11 @@ var World = class {
     this.fading.push(f);
   }
   stepFades() {
+    if (this.dec9 && this.dec9.size && !(this.show9 && this.show9.length) && (this.decN9 = (this.decN9 || 0) + 1) % 4 === 0) {
+      const ch = this.dec9.values().next().value;
+      this.dec9.delete(ch);
+      if (ch.mesh && this.chunks.get(ch.key) === ch) this.decorateChunk(ch);
+    }
     /* a couple more when there's a long line of them, so nothing's missing for more than a second */
     if (this.show9) for (let i = 1 + (this.show9.length / 40 | 0); i-- > 0 && this.show9.length; ) {
       const m = this.show9.shift();
@@ -101213,7 +101218,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25m";
+var GAME_VER = "2026.12.25n";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -105544,7 +105549,7 @@ function late9(k) {
   const t = performance.now();
   if (mode !== "world" || W2.spawning) return W2.in9 = 0, false;
   if (!W2.in9) W2.in9 = t;
-  const on = LITE9 < 4 && t - W2.in9 > k * 6e3;
+  const on = t - W2.in9 > k * 6e3;
   if (on && !(W2.lt9 >= k)) W2.lt9 = k, trail9(k === 1 ? "traffic starts" : "people start");
   return on;
 }
@@ -113724,7 +113729,7 @@ function renderSettings() {
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       try {
-        localStorage.removeItem("osm.liteD");
+        localStorage.removeItem("osm.liteE");
       } catch {
       }
       gfxDetect(true);
