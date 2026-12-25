@@ -12632,6 +12632,45 @@ function buildDriver(look, opts = {}) {
       joinFace(c.g, !m.hide && !!m.on, m.sk && !!m.on);
     }
   }
+  /* every joint put exactly where it's told, or read back: [elbow, hand] left and right, then [knee, ankle] left and right, in the figure's own frame */
+  const limp9 = opts.stand ? {
+    sh: arms.map((A) => [A.sh.x * HT, A.sh.y * HT, A.sh.z * HT]),
+    hip: legRig.map((L2) => [L2.hip.x * HT, L2.hip.y * HT, L2.hip.z * HT]),
+    U: U3 * HT,
+    F: Fa * HT,
+    L: L1 * HT,
+    get(Q) {
+      const put = (o, v) => (Q[o] = v.x * HT, Q[o + 1] = v.y * HT, Q[o + 2] = v.z * HT);
+      for (let i = 0; i < 2; i++) {
+        const A = arms[i], L2 = legRig[i];
+        put(i * 6, _e4.copy(A.up.position).multiplyScalar(2).sub(A.sh));
+        put(i * 6 + 3, A.hand.position);
+        put(12 + i * 6, _k.copy(L2.th.position).multiplyScalar(2).sub(L2.hip));
+        put(15 + i * 6, _an.copy(L2.sh.position).multiplyScalar(2).sub(_k));
+      }
+    },
+    set(Q) {
+      const at = (v, o) => v.set(Q[o] / HT, Q[o + 1] / HT, Q[o + 2] / HT);
+      g.rotation.set(0, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const A = arms[i], L2 = legRig[i];
+        at(_e4, i * 6), at(_t, i * 6 + 3);
+        _pf.copy(A.sh).add(_t).multiplyScalar(0.5).sub(_e4);
+        if (_pf.lengthSq() < 1e-5) _pf.set(0, 0, 1);
+        limbA(A.up, A.sh, _e4, (F3 ? 0.0425 : 0.05) * aR, _pf);
+        limbA(A.fo, _e4, _t, (F3 ? 0.0355 : 0.0425) * aR, _pf);
+        if (A.sl.visible) limbA(A.sl, A.sh, _p6.copy(A.sh).lerp(_e4, 0.55), (F3 ? 0.0505 : 0.0585) * aR, _pf);
+        A.hand.position.copy(_t);
+        A.hand.quaternion.setFromUnitVectors(_zz9, _d2.subVectors(_t, _e4).normalize());
+        at(_k, 12 + i * 6), at(_an, 15 + i * 6);
+        aim(L2.th, L2.hip, _k);
+        aim(L2.sh, _k, _an);
+        const a = -Math.atan2(_an.z - _k.z, _k.y - _an.y) + 0.3, ca = Math.cos(a), sa = Math.sin(a);
+        L2.ft.position.set(_an.x, _an.y + (-0.04 * ca - 0.05 * sa) * fK, _an.z + (-0.04 * sa + 0.05 * ca) * fK);
+        L2.ft.rotation.set(Math.PI / 2 + a, 0, 0);
+      }
+    }
+  } : null;
   /* passers-by: every still piece (buttons, zips, collar, hat, face...) that shares a material becomes one mesh, so a dressed-up
      stranger costs about as little as a plain one */
   const baked = [];
@@ -12704,6 +12743,7 @@ function buildDriver(look, opts = {}) {
     gaitS: api,
     leg,
     legTo,
+    limp9,
     hipDrop: legRig[0] ? -legRig[0].hip.y * HT : 0,
     crouchLegs,
     standH,
@@ -12733,6 +12773,230 @@ function buildDriver(look, opts = {}) {
       personDrop(this);
     }
   };
+}
+/* ---------- limp bodies. Thirteen joints (shoulders, hips, head, elbows, hands, knees, ankles) held together at the right distances, each with its
+   own weight and its own momentum, so a body folds, drapes and slides the way it was hit. It's a few hundred sums a frame for the lot of them:
+   the old one worked the arms and legs out backwards every frame just to wave them about ---------- */
+var RAG_R9 = [0.1, 0.1, 0.115, 0.115, 0.115, 0.045, 0.04, 0.045, 0.04, 0.06, 0.06, 0.06, 0.06];
+/* which joint holds which: torso (6), neck (2), arms (4), legs (4) */
+var RAG_L9 = [0, 1, 2, 3, 0, 2, 1, 3, 0, 3, 1, 2, 4, 0, 4, 1, 0, 5, 5, 6, 1, 7, 7, 8, 2, 9, 9, 10, 3, 11, 11, 12];
+/* and which can't get closer than this much of their usual gap */
+var RAG_M9 = [[4, 2, 0.88], [4, 3, 0.88], [0, 6, 0.38], [1, 8, 0.38], [2, 10, 0.42], [3, 12, 0.42], [0, 9, 0.5], [1, 11, 0.5], [4, 9, 0.42], [4, 11, 0.42]];
+function ragNew9(d, o = {}) {
+  const J = d.limp9;
+  if (!J) return null;
+  const P = new Float64Array(39), V3 = new Float64Array(39), L = new Float32Array(39), Q = new Float32Array(24);
+  J.get(Q);
+  for (let s = 0; s < 2; s++) {
+    L.set(J.sh[s], s * 3);
+    L.set(J.hip[s], 6 + s * 3);
+    for (let k = 0; k < 6; k++) L[15 + s * 6 + k] = Q[s * 6 + k], L[27 + s * 6 + k] = Q[12 + s * 6 + k];
+  }
+  L[13] = 0.03;
+  L[14] = -0.02;
+  d.g.updateMatrixWorld(true);
+  const E = d.g.matrixWorld.elements, gap = (a, b) => hyp3(L[a * 3] - L[b * 3], L[a * 3 + 1] - L[b * 3 + 1], L[a * 3 + 2] - L[b * 3 + 2]);
+  for (let i = 0; i < 39; i += 3) for (let k = 0; k < 3; k++) P[i + k] = E[k] * L[i] + E[4 + k] * L[i + 1] + E[8 + k] * L[i + 2] + E[12 + k];
+  const D = [];
+  for (let i = 0; i < RAG_L9.length; i += 2) D.push(gap(RAG_L9[i], RAG_L9[i + 1]));
+  D[8] = D[10] = J.U, D[9] = D[11] = J.F, D[12] = D[13] = D[14] = D[15] = J.L;
+  const S2 = L[1] - L[7], M = Float64Array.from(RAG_M9, ([a, b, k]) => k * (b === 6 || b === 8 ? J.U + J.F : a > 1 && a < 4 ? 2 * J.L : b > 8 ? a === 4 ? S2 + J.L + 0.2 : S2 + J.L : gap(a, b)));
+  return { P, V: V3, D, M, Q, S: S2, G: o.g || 9.8, B: o.b || 0.22, x: 0, y: 0, z: 0, sx: 0, sz: 0, gy: null, gx: 1e9, gz: 1e9, still: 0, t: 0, hit: 0, lazy: false };
+}
+/* the shove: v = everyone's speed, spin = head over heels (+ = head goes first) about the middle, legs = extra for whatever's below the waist */
+function ragPush9(R, vx, vy, vz, spin = 0, legs = 0, mess = 1, rnd = Math.random) {
+  const P = R.P, V3 = R.V, l = hyp2(vx, vz) || 1, mx = vx / l, mz = vz / l, cx = (P[0] + P[3] + P[6] + P[9]) / 4, cy = (P[1] + P[4] + P[7] + P[10]) / 4, cz = (P[2] + P[5] + P[8] + P[11]) / 4, tw = (rnd() - 0.5) * 3 * mess;
+  for (let i = 0; i < 39; i += 3) {
+    const rx = P[i] - cx, ry = P[i + 1] - cy, rz = P[i + 2] - cz, low = Math.max(0, Math.min(1, -ry / 0.8)), limb = i > 12 ? mess : 0.25 * mess;
+    V3[i] = vx * (1 + legs * low) + mx * spin * ry + tw * rz + (rnd() - 0.5) * 2.2 * limb;
+    V3[i + 1] = vy - spin * (rx * mx + rz * mz) + (rnd() - 0.5) * 1.6 * limb;
+    V3[i + 2] = vz * (1 + legs * low) + mz * spin * ry - tw * rx + (rnd() - 0.5) * 2.2 * limb;
+  }
+}
+/* two joints pulled to a distance (m = 0) or only pushed apart if they're nearer than it (m = 1) */
+function ragPull9(P, i, j, len, m, k) {
+  const x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], q2 = x * x + y * y + z * z;
+  if (m === 1 && q2 >= len * len) return;
+  const l = Math.sqrt(q2) + 1e-6, wa = i < 15 ? 0.45 : 1, wb = j < 15 ? 0.45 : 1, q = k * (l - len) / (l * (wa + wb)), a = q * wa, b = q * wb;
+  P[i] += x * a, P[i + 1] += y * a, P[i + 2] += z * a;
+  P[j] -= x * b, P[j + 1] -= y * b, P[j + 2] -= z * b;
+}
+function ragAway9(P, j, x, y, z, r) {
+  const dx = P[j] - x, dy = P[j + 1] - y, dz = P[j + 2] - z, q = dx * dx + dy * dy + dz * dz;
+  if (q >= r * r) return;
+  const l = Math.sqrt(q) + 1e-6, k = (r - l) / l;
+  P[j] += dx * k, P[j + 1] += dy * k, P[j + 2] += dz * k;
+}
+var RAG_W9 = new Float64Array(39), RAG_F9 = new Uint8Array(13), RAG_I9 = Uint8Array.from(RAG_L9, (v) => v * 3), RAG_N9 = Uint8Array.from(RAG_M9.flatMap((q) => [q[0] * 3, q[1] * 3]));
+function ragStep9(R, dt, far = false) {
+  const P = R.P, V3 = R.V, D = R.D, M = R.M, n = Math.max(1, Math.min(4, Math.ceil(dt / 0.018))), h = Math.min(dt, 0.075) / n, it9 = far ? 2 : 4, W3 = RAG_W9, F3 = RAG_F9, G = R.G, back = D[12] * 0.4;
+  let c9 = 0;
+  R.t += dt;
+  R.hit = 0;
+  for (let s = 0; s < n; s++) {
+    /* the slower it's going the quicker it gives up */
+    const drag = Math.exp(-h * (R.lazy ? 2.6 : 0.16));
+    for (let i = 0; i < 39; i += 3) {
+      W3[i] = P[i], W3[i + 1] = P[i + 1], W3[i + 2] = P[i + 2];
+      V3[i] *= drag, V3[i + 2] *= drag;
+      V3[i + 1] = V3[i + 1] * drag - G * h;
+      P[i] += V3[i] * h, P[i + 1] += V3[i + 1] * h, P[i + 2] += V3[i + 2] * h;
+    }
+    F3.fill(0);
+    for (let k = 0; k < it9; k++) {
+      for (let i = 0; i < 16; i++) ragPull9(P, RAG_I9[i * 2], RAG_I9[i * 2 + 1], D[i], 0, 1);
+      for (let i = 0; i < 10; i++) ragPull9(P, RAG_N9[i * 2], RAG_N9[i * 2 + 1], M[i], 1, 0.6);
+      ragPull9(P, 27, 33, 0.13, 1, 0.6), ragPull9(P, 30, 36, 0.12, 1, 0.6), ragPull9(P, 27, 36, 0.11, 1, 0.6), ragPull9(P, 33, 30, 0.11, 1, 0.6);
+      /* which way the chest faces: knees only fold one way, elbows only the other */
+      const ux = P[0] + P[3] - P[6] - P[9], uy = P[1] + P[4] - P[7] - P[10], uz = P[2] + P[5] - P[8] - P[11], rx = P[3] - P[0], ry = P[4] - P[1], rz = P[5] - P[2];
+      let fx = ry * uz - rz * uy, fy = rz * ux - rx * uz, fz = rx * uy - ry * ux;
+      const fl = 1 / (Math.sqrt(fx * fx + fy * fy + fz * fz) + 1e-6), mx = (P[0] + P[3] + P[6] + P[9]) / 4, my = (P[1] + P[4] + P[7] + P[10]) / 4, mz = (P[2] + P[5] + P[8] + P[11]) / 4;
+      fx *= fl, fy *= fl, fz *= fl;
+      for (let g = 0; g < 4; g++) {
+        const leg = g > 1, a = g * 3, b = 15 + g * 6, c = b + 3, sg = leg ? 1 : -1;
+        const q = ((P[b] - (P[a] + P[c]) / 2) * fx + (P[b + 1] - (P[a + 1] + P[c + 1]) / 2) * fy + (P[b + 2] - (P[a + 2] + P[c + 2]) / 2) * fz) * sg - 0.012;
+        if (q < 0) {
+          const e = -q * 0.5 * sg, ex = fx * e, ey = fy * e, ez = fz * e;
+          P[b] += ex, P[b + 1] += ey, P[b + 2] += ez;
+          P[a] -= ex * 0.4, P[a + 1] -= ey * 0.4, P[a + 2] -= ez * 0.4;
+          P[c] -= ex * 0.4, P[c + 1] -= ey * 0.4, P[c + 2] -= ez * 0.4;
+        }
+        /* a thigh doesn't go far back; hands and feet don't go through the belly */
+        if (leg) {
+          const w2 = ((P[b] - P[a]) * fx + (P[b + 1] - P[a + 1]) * fy + (P[b + 2] - P[a + 2]) * fz + back) * 0.6;
+          if (w2 < 0) P[b] -= fx * w2, P[b + 1] -= fy * w2, P[b + 2] -= fz * w2;
+        }
+        ragAway9(P, b, mx, my, mz, leg ? 0.36 : 0.21);
+        ragAway9(P, c, mx, my, mz, leg ? 0.36 : 0.21);
+      }
+      if (R.gy != null) {
+        const g0 = R.gy - R.gx * R.sx - R.gz * R.sz;
+        for (let i = 0, j = 0; i < 13; i++, j += 3) {
+          const y = g0 + P[j] * R.sx + P[j + 2] * R.sz + RAG_R9[i];
+          if (P[j + 1] < y) P[j + 1] = y, F3[i] = 1;
+        }
+      }
+    }
+    c9 = 0;
+    for (let i = 0; i < 13; i++) c9 += F3[i];
+    const ih = 1 / h, grip = 0.62 * G * h * 13 / Math.max(3, c9);
+    for (let i = 0, j = 0; i < 13; i++, j += 3) {
+      const vy0 = V3[j + 1];
+      V3[j] = Math.max(-34, Math.min(34, (P[j] - W3[j]) * ih));
+      V3[j + 1] = Math.max(-34, Math.min(34, (P[j + 1] - W3[j + 1]) * ih));
+      V3[j + 2] = Math.max(-34, Math.min(34, (P[j + 2] - W3[j + 2]) * ih));
+      if (!F3[i]) continue;
+      /* down it comes: some of it comes back up, and the road takes the rest */
+      const im = Math.max(0, -vy0 - 0.6);
+      if (im > R.hit) R.hit = im;
+      if (im > 1.6) V3[j + 1] = Math.max(V3[j + 1], im * (i < 5 ? R.B : R.B * 0.6));
+      const sp = Math.sqrt(V3[j] * V3[j] + V3[j + 2] * V3[j + 2]), cut = grip + 0.62 * im * 0.35, q = sp > cut ? 1 - cut / sp : 0;
+      V3[j] *= q, V3[j + 2] *= q;
+    }
+  }
+  R.x = (P[0] + P[3] + P[6] + P[9]) / 4;
+  R.y = (P[1] + P[4] + P[7] + P[10]) / 4;
+  R.z = (P[2] + P[5] + P[8] + P[11]) / 4;
+  let m = 0;
+  for (let i = 0; i < 39; i += 3) m = Math.max(m, V3[i] * V3[i] + V3[i + 1] * V3[i + 1] + V3[i + 2] * V3[i + 2]);
+  R.lazy = m < 2.2 && c9 > 2;
+  R.still = m < 0.3 && c9 > 2 ? R.still + dt : 0;
+}
+var ragVel9 = (R, k) => (R.V[k] + R.V[3 + k] + R.V[6 + k] + R.V[9 + k]) / 4;
+function ragMove9(R, x, y, z) {
+  const P = R.P;
+  for (let i = 0; i < 39; i += 3) P[i] += x, P[i + 1] += y, P[i + 2] += z;
+  R.x += x, R.y += y, R.z += z;
+}
+/* into a wall: the body stops and drops back a little, the arms and legs carry on until they're pulled up */
+function ragWall9(R, dx, dz) {
+  const l = hyp2(dx, dz);
+  if (l < 1e-6) return 0;
+  const nx = dx / l, nz = dz / l, vn = ragVel9(R, 0) * nx + ragVel9(R, 2) * nz;
+  ragMove9(R, dx, 0, dz);
+  if (vn < 0) for (let i = 0; i < 39; i += 3) {
+    const k = i < 15 ? 1.3 : 0.7;
+    R.V[i] -= vn * nx * k, R.V[i + 2] -= vn * nz * k;
+  }
+  return -vn;
+}
+var _rgx9 = new THREE12.Vector3(), _rgy9 = new THREE12.Vector3(), _rgz9 = new THREE12.Vector3();
+/* onto the figure */
+function ragShow9(R, d, keep = false) {
+  const P = R.P, J = d.limp9, Q = R.Q;
+  let yx = P[0] + P[3] - P[6] - P[9], yy = P[1] + P[4] - P[7] - P[10], yz = P[2] + P[5] - P[8] - P[11], l = Math.sqrt(yx * yx + yy * yy + yz * yz) || 1;
+  yx /= l, yy /= l, yz /= l;
+  let xx = P[3] - P[0] + P[9] - P[6], xy = P[4] - P[1] + P[10] - P[7], xz = P[5] - P[2] + P[11] - P[8];
+  const k = xx * yx + xy * yy + xz * yz;
+  xx -= k * yx, xy -= k * yy, xz -= k * yz;
+  l = Math.sqrt(xx * xx + xy * xy + xz * xz);
+  if (l < 1e-4) return;
+  xx /= l, xy /= l, xz /= l;
+  const zx = xy * yz - xz * yy, zy = xz * yx - xx * yz, zz = xx * yy - xy * yx, sy = J.sh[0][1], sz = J.sh[0][2], ox = (P[0] + P[3]) / 2 - yx * sy - zx * sz, oy = (P[1] + P[4]) / 2 - yy * sy - zy * sz, oz = (P[2] + P[5]) / 2 - yz * sy - zz * sz;
+  for (let i = 0; i < 8; i++) {
+    const j = 15 + i * 3, x = P[j] - ox, y = P[j + 1] - oy, z = P[j + 2] - oz;
+    Q[i * 3] = x * xx + y * xy + z * xz, Q[i * 3 + 1] = x * yx + y * yy + z * yz, Q[i * 3 + 2] = x * zx + y * zy + z * zz;
+  }
+  const hx = P[12] - (P[0] + P[3]) / 2, hy = P[13] - (P[1] + P[4]) / 2, hz = P[14] - (P[2] + P[5]) / 2, u = Math.max(0.05, hx * yx + hy * yy + hz * yz), cl = (v) => Math.max(-0.75, Math.min(0.75, v));
+  R.hx = cl(Math.atan2(hx * zx + hy * zy + hz * zz, u) * 1.3);
+  R.hz = cl(-Math.atan2(hx * xx + hy * xy + hz * xz, u) * 1.3);
+  const m = ragShow9.m || (ragShow9.m = new THREE12.Matrix4());
+  m.makeBasis(_rgx9.set(xx, xy, xz), _rgy9.set(yx, yy, yz), _rgz9.set(zx, zy, zz));
+  if (keep) {
+    R.o = [ox, oy, oz];
+    (R.q || (R.q = d.g.quaternion.clone())).setFromRotationMatrix(m);
+    return;
+  }
+  d.g.quaternion.setFromRotationMatrix(m);
+  d.g.position.set(ox, oy, oz);
+  J.set(Q);
+  if (d.head) d.head.rotation.set(R.hx, 0, R.hz);
+}
+/* the ground under it, with its slope; looked at again only once the body's moved on */
+function ragGround9(R, at, flat) {
+  if (R.gy != null && Math.abs(R.x - R.gx) < 0.7 && Math.abs(R.z - R.gz) < 0.7) return;
+  const y = at(R.x, R.z);
+  if (!Number.isFinite(y)) {
+    if (R.gy == null) R.gy = R.y - 1, R.gx = R.x, R.gz = R.z;
+    return;
+  }
+  const q = (v) => Number.isFinite(v) && Math.abs(v - y) < 0.5 ? v - y : 0;
+  R.sx = flat ? 0 : q(at(R.x + 0.8, R.z)) / 0.8;
+  R.sz = flat ? 0 : q(at(R.x, R.z + 0.8)) / 0.8;
+  R.gy = y, R.gx = R.x, R.gz = R.z;
+}
+
+/* ---------- a tuck and roll: chin in, knees up, arms round them. a = how far round, k = how tucked up. The lowest part of the body always just
+   touches the ground, worked out from where everything really is, so it never sinks in and never floats ---------- */
+var ROLL9 = [[0, 0.06, -0.03, 0.13], [0, -0.14, -0.09, 0.1], [0, -0.32, -0.09, 0.11], [0, -0.66, -0.07, 0.13]];
+function rollBody9(d, x, y, z, yaw, a, k, side = 0) {
+  const J = d.limp9;
+  if (!J) return;
+  const e = (v) => v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v), t2 = e(k), hs = (d.standH || 1.64) / 1.64, w2 = 2.3 * t2, bend = 2.55 * t2 + 0.05;
+  const Q = rollBody9.q || (rollBody9.q = new Float32Array(24)), P = rollBody9.p || (rollBody9.p = []);
+  J.get(Q);
+  for (let s = 0; s < 2; s++) {
+    const H = J.hip[s], S2 = J.sh[s], sg = s ? 1 : -1, w9 = w2 - (s ? 0.16 : 0) * t2, b9 = bend - (s ? 0.25 : 0) * t2, o = 12 + s * 6, L = J.L;
+    const kn = [H[0] + sg * 0.03 * t2, H[1] - L * Math.cos(w9), H[2] + L * Math.sin(w9)], an = [H[0], kn[1] - L * Math.cos(w9 - b9), kn[2] + L * Math.sin(w9 - b9)];
+    /* hands on the shins */
+    const ha = [sg * 0.1, kn[1] * 0.55 + an[1] * 0.45 + 0.03, kn[2] * 0.55 + an[2] * 0.45 + 0.05], el = [S2[0] + sg * 0.12, S2[1] - J.U * 0.8, S2[2] + J.U * 0.45], i = s * 6;
+    for (let q = 0; q < 3; q++) Q[o + q] += (kn[q] - Q[o + q]) * t2, Q[o + 3 + q] += (an[q] - Q[o + 3 + q]) * t2, Q[i + q] += (el[q] - Q[i + q]) * t2, Q[i + 3 + q] += (ha[q] - Q[i + 3 + q]) * t2;
+  }
+  J.set(Q);
+  if (d.head) d.head.rotation.set(0.9 * t2, 0, 0);
+  d.g.rotation.set(a, yaw, side * t2, "YXZ");
+  d.g.position.set(0, 0, 0);
+  const cx = Math.cos(a), sx = Math.sin(a), cy9 = Math.cos(yaw), sy9 = Math.sin(yaw), cz9 = Math.cos(side * t2), sz9 = Math.sin(side * t2);
+  const E = [cy9 * cz9 + sy9 * sx * sz9, cx * sz9, cy9 * sx * sz9 - sy9 * cz9, 0, sy9 * sx * cz9 - cy9 * sz9, cx * cz9, sy9 * sz9 + cy9 * sx * cz9, 0, sy9 * cx, -sx, cy9 * cx];
+  let lo = 1e9;
+  const at = (px, py, pz, r) => {
+    lo = Math.min(lo, E[1] * px + E[5] * py + E[9] * pz - r);
+  };
+  for (const q of ROLL9) at(q[0], q[1] * hs, q[2] * hs, q[3] * hs);
+  for (let s = 0; s < 2; s++) at(Q[12 + s * 6], Q[13 + s * 6], Q[14 + s * 6], 0.06), at(Q[15 + s * 6], Q[16 + s * 6], Q[17 + s * 6], 0.055);
+  /* turning about the middle of the ball, not about the eyes */
+  const cy = -0.45 * hs * t2, cz = 0.12 * hs * t2;
+  d.g.position.set(x - (E[4] * cy + E[8] * cz), y - lo, z - (E[6] * cy + E[10] * cz));
 }
 function wheelGrips(cfg, steer = 0) {
   const W3 = cfg.wheel, R5 = W3.R, out = [];
@@ -20788,41 +21052,14 @@ var init_people = __esm({
       const d = p.d3;
       if (!d || !d.g) return false;
       this.rags = this.rags || [];
-      while (this.rags.length >= 6) this._ragGone(this.rags.shift());
-      const sh = d.standH || 1.64, rg = new THREE24.Group();
-      this.scene.remove(d.g);
-      rg.add(d.g);
-      d.g.position.set(0, sh * 0.45, 0);
-      d.g.rotation.set(0, 0, 0);
-      this.scene.add(rg);
-      const vx0 = player2 && Number.isFinite(player2.vx) ? player2.vx : 0, vz0 = player2 && Number.isFinite(player2.vz) ? player2.vz : 0, sp = hyp2(vx0, vz0);
-      const away = sp > 0.5 ? Math.atan2(vx0, vz0) : Math.random() * 6.283, kick = sp > 0.5 ? sp : 3;
-      const R5 = {
-        g: rg,
-        d,
-        sh,
-        x: p.x,
-        y: p.y + sh * 0.55,
-        z: p.z,
-        vx: vx0 * (player2 && player2.toon ? 1 : 0.85) + Math.sin(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
-        vz: vz0 * (player2 && player2.toon ? 1 : 0.85) + Math.cos(away + (Math.random() - 0.5) * 0.8) * kick * 0.15,
-        vy: player2 && Number.isFinite(player2.vy) && player2.toon ? player2.vy : Math.min(9, 2.5 + kick * 0.28),
-        toon: player2 && player2.toon ? 1 : 0,
-        floor: player2 && Number.isFinite(player2.floor) ? player2.floor : null,
-        keep: player2 && player2.keep || null,
-        yaw: away + (Math.random() - 0.5) * 1.2,
-        pitch: 0,
-        roll: 0,
-        wp: player2 && player2.toon ? -(11 + kick * 0.35) : (6 + kick * 0.5) * (Math.random() < 0.5 ? -1 : 1),
-        wr: (Math.random() - 0.5) * (4 + kick * 0.3),
-        wy: (Math.random() - 0.5) * 3,
-        t: 0,
-        still: 0,
-        rest: false,
-        dropped: false,
-        restT: 0,
-        ph: Math.random() * 6
-      };
+      while (this.rags.length >= 8) this._ragGone(this.rags.shift());
+      const T9 = player2 && player2.toon ? 1 : 0, vx0 = player2 && Number.isFinite(player2.vx) ? player2.vx : 0, vz0 = player2 && Number.isFinite(player2.vz) ? player2.vz : 0, sp = hyp2(vx0, vz0), away = Math.random() * 6.283, kick = sp > 0.5 ? sp : 2.2;
+      const vx = sp > 0.5 ? vx0 : Math.sin(away) * kick, vz = sp > 0.5 ? vz0 : Math.cos(away) * kick, R5 = ragNew9(d, { b: T9 ? 0.42 : 0.2 });
+      if (!R5) return false;
+      /* a car takes the legs away and the head comes down on it; a cartoon punch sends them off head first, over and over */
+      const k9 = T9 ? 1 : 0.85;
+      ragPush9(R5, vx * k9, player2 && T9 && Number.isFinite(player2.vy) ? player2.vy : Math.min(9, sp > 0.5 ? 1.8 + kick * 0.28 : 1), vz * k9, T9 ? 5 + kick * 0.35 : -Math.min(9, 0.8 + kick * 0.42), T9 ? 0 : 0.12, 1);
+      Object.assign(R5, { d, x: p.x, y: p.y + 1, z: p.z, toon: T9, floor: player2 && Number.isFinite(player2.floor) ? player2.floor : null, keep: player2 && player2.keep || null, rest: false, dropped: false, restT: 0, lod: 0, skip: 0 });
       this.rags.push(R5);
       return true;
     };
@@ -21023,7 +21260,7 @@ var init_people = __esm({
     };
     PedestrianSystem.prototype._ragGone = function(R5) {
       if (!R5) return;
-      this.scene.remove(R5.g);
+      this.scene.remove(R5.d.g);
       try {
         R5.d.dispose();
       } catch {
@@ -21031,73 +21268,54 @@ var init_people = __esm({
     };
     PedestrianSystem.prototype._ragStep = function(dt) {
       const L = this.rags;
-      if (!L || !L.length) return;
+      if (!L || !L.length || !(dt > 0)) return;
+      const me = this.rp9, at = this.world.heightAt ? (x, z) => this.world.heightAt(x, z) : () => 0;
       for (let i = L.length - 1; i >= 0; i--) {
-        const R5 = L[i];
-        R5.t += dt;
-        const gy0 = R5.floor != null ? R5.floor : this.world.heightAt ? this.world.heightAt(R5.x, R5.z) : 0, gy = Number.isFinite(gy0) ? gy0 : R5.y - 1;
-        /* how tall the body stands off the ground at its current tilt: upright ~0.9 m, lying ~0.16 m */
-        const up = Math.abs(Math.cos(R5.pitch) * Math.cos(R5.roll)), rad = 0.16 + 0.74 * up;
-        if (!R5.rest) {
-          R5.vy -= 9.8 * dt;
-          R5.x += R5.vx * dt;
-          R5.z += R5.vz * dt;
-          R5.y += R5.vy * dt;
-          R5.pitch += R5.wp * dt;
-          R5.roll += R5.wr * dt;
-          R5.yaw += R5.wy * dt;
-          if (R5.toon && typeof this.onToon === "function" && (R5.pT = (R5.pT || 0) - dt) <= 0 && hyp3(R5.vx, R5.vy, R5.vz) > 6) {
-            R5.pT = 0.05;
-            this.onToon(R5);
-          }
-          if (this.block || R5.keep) {
-            const q = R5.keep ? R5.keep(R5.x, R5.z, 0.3) : this.block(R5.x, R5.z, 0.3);
-            if (q) {
-              if (R5.toon && hyp2(R5.vx, R5.vz) > 5 && typeof this.onBonk === "function") this.onBonk(R5);
-              R5.x = q[0];
-              R5.z = q[1];
-              R5.vx *= -0.3;
-              R5.vz *= -0.3;
-            }
-          }
-          if (R5.y < gy + rad) {
-            R5.y = gy + rad;
-            if (R5.vy < 0) R5.vy = -R5.vy * (Math.abs(R5.vy) > 3 ? R5.toon ? 0.5 : 0.32 : 0);
-            const fr = R5.toon && R5.vy > 1.4 ? 0.62 : Math.exp(-dt * (R5.toon ? 4.5 : 3.2));
-            R5.vx *= fr;
-            R5.vz *= fr;
-            const af = Math.exp(-dt * 2.6);
-            R5.wp *= af;
-            R5.wr *= af;
-            R5.wy *= af;
-            /* tip over onto the back or front and stay down */
-            const sp = hyp2(R5.vx, R5.vz);
-            if (sp < 2.5) {
-              const tp = Math.round((R5.pitch - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2, tr = Math.round(R5.roll / Math.PI) * Math.PI;
-              R5.pitch += (tp - R5.pitch) * Math.min(1, dt * 3.5);
-              R5.roll += (tr - R5.roll) * Math.min(1, dt * 3.5);
-            }
-          }
-          const spd = hyp3(R5.vx, R5.vy, R5.vz) + Math.abs(R5.wp) * 0.2 + Math.abs(R5.wr) * 0.2;
-          R5.still = spd < 0.35 && R5.y <= gy + rad + 0.02 ? R5.still + dt : 0;
-          if (R5.still > 0.7 || R5.t > 12) R5.rest = true;
-          /* arms and legs flail while they fly, then go limp */
-          const fl = Math.min(1, spd / 5), a = R5.t * 13 + R5.ph;
-          try {
-            if (R5.d.leg) {
-              R5.d.leg(0, Math.sin(a) * 0.9 * fl + 0.2, Math.max(0, Math.sin(a * 1.3)) * 1.2 * fl + 0.15);
-              R5.d.leg(1, Math.sin(a + 2.1) * 0.9 * fl + 0.2, Math.max(0, Math.sin(a * 1.1 + 1)) * 1.2 * fl + 0.15);
-            }
-            if (R5.d.setArms) {
-              _wa[0].set(-0.45 - 0.1 * Math.sin(a * 1.7) * fl, -0.15 + 0.35 * Math.sin(a) * fl, 0.15 * Math.cos(a * 0.9));
-              _wa[1].set(0.45 + 0.1 * Math.sin(a * 1.4) * fl, -0.15 + 0.35 * Math.sin(a + 1.7) * fl, 0.15 * Math.cos(a * 1.2));
-              R5.d.setArms(_wa);
-            }
-          } catch {
-          }
-        } else {
+        const R5 = L[i], g = R5.d.g, far = me ? hyp2(R5.x - me.x, R5.z - me.z) : 0;
+        if ((R5.lod -= dt) <= 0) {
+          R5.lod = 0.25;
+          /* the one-piece body from a bit nearer than people on their feet: nobody counts the buttons on somebody in mid-air */
+          const was = R5.d.farOn;
+          personLod(R5.d, far * 1.7);
+          if (R5.rest && was !== R5.d.farOn) g.updateMatrixWorld(true);
+        }
+        if (R5.rest) {
+          /* lying still costs nothing at all: nothing's worked out and nothing's moved until it goes */
           R5.restT += dt;
-          R5.y += (gy + 0.16 - R5.y) * Math.min(1, dt * 4);
+          if (R5.restT > 24) {
+            g.matrixWorldAutoUpdate = true;
+            g.position.y -= dt * 0.35;
+          }
+          if (R5.restT > 25) {
+            this._ragGone(R5);
+            L.splice(i, 1);
+          }
+          continue;
+        }
+        /* a long way off, every other frame will do */
+        R5.skip += dt;
+        if (far > 45 && (R5.odd = !R5.odd)) continue;
+        const h = R5.skip;
+        R5.skip = 0;
+        if (R5.floor != null) R5.gy = R5.floor, R5.gx = R5.x, R5.gz = R5.z;
+        else ragGround9(R5, at, far > 45);
+        ragStep9(R5, h, far > 45);
+        R5.vx = ragVel9(R5, 0), R5.vy = ragVel9(R5, 1), R5.vz = ragVel9(R5, 2);
+        const sp = hyp2(R5.vx, R5.vz);
+        if (R5.toon && typeof this.onToon === "function" && (R5.pT = (R5.pT || 0) - h) <= 0 && hyp3(R5.vx, R5.vy, R5.vz) > 6) {
+          R5.pT = 0.05;
+          this.onToon(R5);
+        }
+        if ((this.block || R5.keep) && sp > 0.3) {
+          const q = R5.keep ? R5.keep(R5.x, R5.z, 0.3) : this.block(R5.x, R5.z, 0.3);
+          if (q && ragWall9(R5, q[0] - R5.x, q[1] - R5.z) > 4 && R5.toon && typeof this.onBonk === "function") this.onBonk(R5);
+        }
+        if (R5.hit > 3.4 && far < 40 && typeof this.onFlop === "function" && R5.t - (R5.fT || -1) > 0.22) R5.fT = R5.t, this.onFlop(R5, Math.min(1, R5.hit / 11) * (1 - far / 40));
+        ragShow9(R5, R5.d);
+        if (R5.still > 0.4 || R5.t > 11) {
+          R5.rest = true;
+          g.updateMatrixWorld(true);
+          g.matrixWorldAutoUpdate = false;
           if (!R5.dropped) {
             R5.dropped = true;
             if (typeof this.onRest === "function") try {
@@ -21105,14 +21323,7 @@ var init_people = __esm({
             } catch {
             }
           }
-          if (R5.restT > 25) {
-            this._ragGone(R5);
-            L.splice(i, 1);
-            continue;
-          }
         }
-        R5.g.position.set(R5.x, R5.y, R5.z);
-        R5.g.rotation.set(R5.pitch, R5.yaw, R5.roll, "YXZ");
       }
     };
     PedestrianSystem.prototype._spread = function(player2) {
@@ -21160,6 +21371,7 @@ var init_people = __esm({
       }
     };
     PedestrianSystem.prototype._lod = function(player2) {
+      this.rp9 = player2;
       const near = [];
       for (const p of this.people) {
         p._d = hyp2(p.x - player2.x, p.z - player2.z);
@@ -64649,6 +64861,7 @@ function trackInfo(level2) {
     } else run = 0;
   }
   const info = { length: S2.len, corners: Math.max(corners, 1), hairpins, minRadius: tight > 0 ? 1 / tight : Infinity, relief: hi - lo, climb, straight: Math.min(straight, S2.len) };
+  if (INFO.size > 80) INFO.clear();
   INFO.set(key2, info);
   return info;
 }
@@ -85731,8 +85944,99 @@ function selfCrossing(loop) {
   }
   return false;
 }
+/* ---------- the drawing board. Points you drag, "+" handles between them, or draw the whole lap in one go with a finger. The road's coloured by how
+   fast it can be taken, trouble spots are ringed, everything can be undone, and it only paints when something's changed ---------- */
+var EDSHAPE9 = {
+  oval: [[0, -120], [150, -120], [260, -60], [260, 60], [150, 120], [0, 120], [-150, 120], [-260, 60], [-260, -60], [-150, -120]],
+  gp: [[-60, 150], [120, 150], [250, 135], [285, 65], [225, 0], [245, -65], [200, -130], [90, -120], [40, -40], [-45, -20], [-95, -85], [-190, -140], [-275, -80], [-250, 20], [-285, 100], [-200, 150]],
+  hairpins: [[-260, 150], [0, 160], [220, 150], [270, 105], [220, 65], [0, 60], [-120, 55], [-160, 15], [-115, -25], [40, -30], [200, -35], [245, -80], [195, -125], [0, -130], [-240, -125], [-300, -60], [-305, 60]],
+  city: [[-200, 140], [40, 140], [60, 120], [62, 60], [82, 42], [200, 40], [220, 20], [220, -120], [200, -140], [20, -140], [0, -120], [-2, -60], [-20, -42], [-200, -40], [-220, -20], [-220, 120]],
+  bean: [[-220, 60], [-130, 130], [-20, 90], [80, 60], [180, 110], [270, 40], [240, -70], [120, -120], [-60, -110], [-200, -90], [-260, -10]],
+  coast: [[-300, 110], [-180, 140], [-90, 95], [0, 125], [90, 85], [190, 120], [300, 60], [270, -30], [180, -20], [100, -75], [0, -45], [-90, -100], [-190, -70], [-290, -100], [-330, 0]]
+};
+var edShape9 = (k, r = Math.random) => {
+  if (k !== "random") return EDSHAPE9[k].map((p) => [...p]);
+  /* round a middle, near and far by turns: it can bend about as much as it likes and never cross itself */
+  for (let go = 0; go < 30; go++) {
+  const n = 9 + (r() * 6 | 0), a0 = r() * 6.283, w2 = 1.1 + r() * 0.6, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i + (r() - 0.5) * 0.45) / n * 6.283, d = 125 + r() * 150;
+    out.push([Math.round(Math.cos(a) * d * w2), Math.round(Math.sin(a) * d)]);
+  }
+  const q = edLap9(out);
+  if (go > 28 || q.min > 20 && !q.cross.length) return out;
+  }
+};
+/* a scribble turned into a track: evened out, smoothed, and as few points as will still follow it */
+function edTrace9(L) {
+  let len = 0;
+  const at = [0];
+  const P = [...L, L[0]];
+  for (let i = 1; i < P.length; i++) at.push(len += hyp2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  if (L.length < 8 || len < 260) return null;
+  const n = Math.max(40, Math.min(240, Math.round(len / 9)));
+  let Q = [];
+  for (let i = 0, j = 1; i < n; i++) {
+    const d = i / n * len;
+    while (at[j] < d && j < P.length - 1) j++;
+    const k = (d - at[j - 1]) / (at[j] - at[j - 1] || 1);
+    Q.push([P[j - 1][0] + (P[j][0] - P[j - 1][0]) * k, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * k]);
+  }
+  for (let s = 0; s < 5; s++) Q = Q.map((p, i) => [0, 1].map((c) => p[c] * 0.5 + (Q[(i + 1) % n][c] + Q[(i + n - 1) % n][c]) * 0.25));
+  const keep = new Set([0, n >> 1]), cut = (a, b, tol) => {
+    const A = Q[a], B2 = Q[b % n], dx = B2[0] - A[0], dy = B2[1] - A[1], l = hyp2(dx, dy) || 1;
+    let w2 = -1, wd = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((Q[i][0] - A[0]) * dy - (Q[i][1] - A[1]) * dx) / l;
+      if (d > wd) wd = d, w2 = i;
+    }
+    if (w2 > 0) keep.add(w2), cut(a, w2, tol), cut(w2, b, tol);
+  };
+  for (let tol = Math.max(4, Math.min(13, len / 170)); ; tol *= 1.35) {
+    keep.clear(), keep.add(0), keep.add(n >> 1);
+    cut(0, n >> 1, tol), cut(n >> 1, n, tol);
+    if (keep.size <= 46) break;
+  }
+  const S2 = [...keep].sort((a, b) => a - b), out = [];
+  /* long gaps get a point in the middle so the curve doesn't balloon */
+  S2.forEach((a, i) => {
+    const b = i + 1 < S2.length ? S2[i + 1] : n;
+    out.push(Q[a]);
+    if (b - a > n / 7) out.push(Q[a + b >> 1]);
+  });
+  return out.map((p) => [Math.round(p[0]), Math.round(p[1])]);
+}
+/* everything worth knowing about a lap, from its line: how tight each bit is, how fast it can go, where it goes wrong */
+function edLap9(pts) {
+  const L0 = smoothLoop(pts, 320), n = L0.length, R = new Float32Array(n), D = new Float32Array(n), V3 = new Float32Array(n);
+  let len = 0;
+  for (let i = 0; i < n; i++) len += D[i] = hyp2(L0[(i + 1) % n][0] - L0[i][0], L0[(i + 1) % n][1] - L0[i][1]);
+  for (let i = 0; i < n; i++) {
+    /* the circle through here and a few metres either side */
+    let a = i, b = i, da = 0, db = 0;
+    while (da < 9 && i - a < n / 4) a--, da += D[(a + n) % n];
+    while (db < 9 && b - i < n / 4) db += D[b % n], b++;
+    const p = L0[(a + n) % n], q = L0[i], r = L0[b % n], x = hyp2(q[0] - p[0], q[1] - p[1]), y = hyp2(r[0] - q[0], r[1] - q[1]), z = hyp2(r[0] - p[0], r[1] - p[1]), A = Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    R[i] = A < 1e-3 ? 9999 : Math.min(9999, x * y * z / (2 * A));
+    V3[i] = Math.min(58, Math.sqrt(9.5 * R[i]));
+  }
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < n; i++) V3[(i + 1) % n] = Math.min(V3[(i + 1) % n], Math.sqrt(V3[i] * V3[i] + 2 * 6 * D[i]));
+    for (let i = n - 1; i >= 0; i--) V3[i] = Math.min(V3[i], Math.sqrt(V3[(i + 1) % n] ** 2 + 2 * 11 * D[i]));
+  }
+  let time = 0, tight = 0;
+  for (let i = 0; i < n; i++) {
+    time += D[i] / Math.max(3, V3[i]);
+    if (R[i] < R[tight]) tight = i;
+  }
+  const cross = [];
+  for (let i = 0; i < n; i += 2) for (let j = i + 4; j < n - 1; j += 2) {
+    if (i === 0 && j >= n - 4) continue;
+    if (segX(L0[i], L0[(i + 2) % n], L0[j], L0[(j + 2) % n])) cross.push(L0[i]);
+  }
+  return { L: L0, R, V: V3, len, time, tight, min: R[tight], cross };
+}
 var MapEditor = class {
-  // ui: { canvas, onChange(map) } — the screen around it (fields, buttons) is wired up by main.js
   constructor(canvas5, onChange) {
     this.cv = canvas5;
     this.ctx = canvas5.getContext("2d");
@@ -85743,65 +86047,72 @@ var MapEditor = class {
     this.view = { x: 0, z: 0, s: 1 };
     this.ptrs = /* @__PURE__ */ new Map();
     this.drag = null;
-    this.pinch = 0;
+    this.pinch = null;
+    this.mode = "shape";
+    this.snap = false;
+    this.undoL = [];
+    this.redoL = [];
     this.theme = { ground: "#5f8a4e" };
+    this.box = { w: 1, h: 1, dpr: 1 };
+    this.pad = [70, 20, 20, 20];
+    this.raf = 0;
+    this.lap = null;
     const C2 = canvas5;
     C2.addEventListener("pointerdown", (e) => this.down(e));
     C2.addEventListener("pointermove", (e) => this.move(e));
     C2.addEventListener("pointerup", (e) => this.up(e));
     C2.addEventListener("pointercancel", (e) => this.up(e));
+    C2.addEventListener("contextmenu", (e) => e.preventDefault());
     C2.addEventListener("wheel", (e) => {
       e.preventDefault();
-      const p = this.local(e);
-      this.zoomAt(p, Math.exp(-e.deltaY * 15e-4));
+      this.zoomAt(this.local(e), Math.exp(-e.deltaY * 15e-4));
     }, { passive: false });
     C2.addEventListener("dblclick", (e) => {
       const i = this.hitPoint(this.local(e));
       if (i >= 0) this.removePoint(i);
     });
-    new ResizeObserver(() => this.draw()).observe(C2);
+    new ResizeObserver(() => {
+      const had = this.box.w > 40;
+      this.size();
+      if (this.map && !had) this.fit();
+      this.draw();
+    }).observe(C2);
   }
   open(map, theme) {
     this.map = map;
     this.sel = -1;
+    this.mode = "shape";
+    this.undoL = [];
+    this.redoL = [];
     if (theme) this.theme = theme;
+    this.size();
+    this.fresh();
     this.fit();
-    this.draw();
   }
-  // view: metres <-> canvas pixels
   size() {
-    const r = this.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w2 = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
-    if (this.cv.width !== w2 || this.cv.height !== h) {
-      this.cv.width = w2;
-      this.cv.height = h;
-    }
-    return { w: r.width, h: r.height, dpr };
+    const r = this.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), w2 = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (this.cv.width !== w2 || this.cv.height !== h) this.cv.width = w2, this.cv.height = h;
+    return this.box = { w: r.width, h: r.height, dpr, l: r.left, t: r.top };
   }
   toPx(x, z) {
-    const { w: w2, h } = this.size();
-    return [w2 / 2 + (x - this.view.x) * this.view.s, h / 2 + (z - this.view.z) * this.view.s];
+    return [this.box.w / 2 + (x - this.view.x) * this.view.s, this.box.h / 2 + (z - this.view.z) * this.view.s];
   }
   toM(px, py) {
-    const { w: w2, h } = this.size();
-    return [this.view.x + (px - w2 / 2) / this.view.s, this.view.z + (py - h / 2) / this.view.s];
+    return [this.view.x + (px - this.box.w / 2) / this.view.s, this.view.z + (py - this.box.h / 2) / this.view.s];
   }
   local(e) {
-    const r = this.cv.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    return [e.clientX - this.box.l, e.clientY - this.box.t];
   }
+  /* the whole track, clear of the buttons round the edge */
   fit() {
-    const P = this.map.pts, { w: w2, h } = this.size();
+    this.padF && this.padF();
+    const P = (this.lap || (this.lap = edLap9(this.map.pts))).L, [pt, pr, pb, pl] = this.pad, w2 = this.box.w, h = this.box.h;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const [x, z] of P) {
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      z0 = Math.min(z0, z);
-      z1 = Math.max(z1, z);
-    }
-    this.view.x = (x0 + x1) / 2;
-    this.view.z = (z0 + z1) / 2;
-    this.view.s = Math.min((w2 - 70) / Math.max(60, x1 - x0), (h - 70) / Math.max(60, z1 - z0));
+    for (const [x, z] of P) x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z);
+    const s = this.view.s = clamp(Math.min((w2 - pl - pr - 36) / Math.max(60, x1 - x0), (h - pt - pb - 36) / Math.max(60, z1 - z0)), 0.05, 6);
+    this.view.x = (x0 + x1) / 2 - (pl - pr) / 2 / s;
+    this.view.z = (z0 + z1) / 2 - (pt - pb) / 2 / s;
+    this.draw();
   }
   zoomAt(p, k) {
     const [mx, mz] = this.toM(p[0], p[1]);
@@ -85811,226 +86122,422 @@ var MapEditor = class {
     this.view.z += mz - nz;
     this.draw();
   }
-  hitPoint(p) {
-    let best = -1, bd = 26;
+  /* ---- undo ---- */
+  keep(was) {
+    const j = was || JSON.stringify(this.map.pts);
+    if (this.undoL[this.undoL.length - 1] !== j) this.undoL.push(j);
+    if (this.undoL.length > 80) this.undoL.shift();
+    this.redoL.length = 0;
+  }
+  undo(back = true) {
+    const a = back ? this.undoL : this.redoL, b = back ? this.redoL : this.undoL;
+    if (!a.length || !this.map) return false;
+    b.push(JSON.stringify(this.map.pts));
+    this.map.pts = JSON.parse(a.pop());
+    this.sel = -1;
+    this.done();
+    return true;
+  }
+  done(kind = "edit") {
+    this.fresh();
+    this.draw();
+    this.onChange(this.map, kind);
+  }
+  put(pts, fit = true) {
+    if (!pts || pts.length < 4) return false;
+    this.keep();
+    this.map.pts = pts.slice(0, 80).map((p) => [Math.round(clamp(p[0], -2500, 2500)), Math.round(clamp(p[1], -2500, 2500))]);
+    this.sel = -1;
+    this.done();
+    if (fit) this.fit();
+    return true;
+  }
+  fresh() {
+    this.lap = edLap9(this.map.pts);
+    this.wood = null;
+  }
+  /* ---- what's under the finger ---- */
+  hitPoint(p, r = 27) {
+    let best = -1, bd = r;
     this.map.pts.forEach(([x, z], i) => {
-      const [px, py] = this.toPx(x, z), d = hyp2(px - p[0], py - p[1]);
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
+      const [px, py] = this.toPx(x, z), d = hyp2(px - p[0], py - p[1]) - (i === this.sel ? 5 : 0);
+      if (d < bd) bd = d, best = i;
     });
     return best;
   }
-  // tapping the road between two points adds one there
+  /* the "+" half way along each stretch (on the road itself, not on a straight line between its ends) */
+  mids() {
+    const n = this.map.pts.length, L = this.lap.L, k = L.length / n;
+    return n >= 80 ? [] : this.map.pts.map((p, i) => L[Math.round((i + 0.5) * k) % L.length]);
+  }
+  hitMid(p, r = 20) {
+    let best = -1, bd = r;
+    this.mids().forEach((q, i) => {
+      const a = this.toPx(...q), n = this.map.pts, b = this.toPx(...n[i]), c = this.toPx(...n[(i + 1) % n.length]);
+      if (hyp2(b[0] - c[0], b[1] - c[1]) < 54) return;
+      const d = hyp2(a[0] - p[0], a[1] - p[1]);
+      if (d < bd) bd = d, best = i;
+    });
+    return best;
+  }
   hitRoad(p) {
-    const P = this.map.pts, n = P.length;
+    const L = this.lap.L, n = L.length, m = this.map.pts.length;
     let best = -1, bd = Math.max(16, 9 * this.view.s);
     for (let i = 0; i < n; i++) {
-      const a = this.toPx(...P[i]), b = this.toPx(...P[(i + 1) % n]);
-      const ax = b[0] - a[0], ay = b[1] - a[1], l2 = ax * ax + ay * ay || 1, u = clamp(((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / l2, 0, 1), d = hyp2(p[0] - a[0] - ax * u, p[1] - a[1] - ay * u);
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
+      const a = this.toPx(...L[i]), d = hyp2(a[0] - p[0], a[1] - p[1]);
+      if (d < bd) bd = d, best = i;
     }
-    return best;
+    return best < 0 ? -1 : Math.min(m - 1, Math.floor(best / (n / m)));
+  }
+  put9(i, x, z) {
+    const g = this.snap ? 10 : 1;
+    this.map.pts[i] = [Math.round(clamp(x, -2500, 2500) / g) * g, Math.round(clamp(z, -2500, 2500) / g) * g];
   }
   down(e) {
     if (!this.map) return;
+    this.size();
     this.cv.setPointerCapture?.(e.pointerId);
     const p = this.local(e);
     this.ptrs.set(e.pointerId, p);
     if (this.ptrs.size === 2) {
-      const [a, b] = [...this.ptrs.values()];
-      this.pinch = hyp2(a[0] - b[0], a[1] - b[1]);
+      /* a second finger: whatever the first one was doing is called off */
+      if (this.drag && this.drag.was) this.map.pts = JSON.parse(this.drag.was), this.sel = -1, this.fresh();
       this.drag = null;
+      const [a, b] = [...this.ptrs.values()];
+      this.pinch = { d: hyp2(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+      this.draw();
       return;
     }
-    const i = this.hitPoint(p);
+    if (this.ptrs.size > 2) return;
+    this.touch = e.pointerType === "touch";
+    if (this.mode === "draw") {
+      this.drag = { kind: "draw", L: [this.toM(p[0], p[1])], moved: false };
+      this.draw();
+      return;
+    }
+    const was = JSON.stringify(this.map.pts), i = this.hitPoint(p), m = i < 0 ? this.hitMid(p) : -1;
     if (i >= 0) {
+      const q = this.toPx(...this.map.pts[i]);
       this.sel = i;
-      this.drag = { kind: "pt", i, moved: false };
+      this.drag = { kind: "pt", i, moved: false, was, p, o: [q[0] - p[0], q[1] - p[1]] };
+    } else if (m >= 0) {
+      this.map.pts.splice(m + 1, 0, [...this.mids()[m].map(Math.round)]);
+      this.sel = m + 1;
+      this.fresh();
+      this.drag = { kind: "pt", i: m + 1, moved: true, was, p, o: [0, 0] };
     } else this.drag = { kind: "pan", p, t: performance.now(), moved: false };
     this.draw();
     this.onChange(this.map, "select");
   }
   move(e) {
     const p = this.local(e), prev = this.ptrs.get(e.pointerId);
-    if (!prev) return;
+    if (!prev || !this.map) return;
     this.ptrs.set(e.pointerId, p);
     if (this.ptrs.size === 2) {
-      const [a, b] = [...this.ptrs.values()], d = hyp2(a[0] - b[0], a[1] - b[1]);
-      if (this.pinch) this.zoomAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d / this.pinch);
-      this.pinch = d;
+      const [a, b] = [...this.ptrs.values()], d = hyp2(a[0] - b[0], a[1] - b[1]) || 1, x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, Q = this.pinch;
+      if (Q) {
+        this.view.x -= (x - Q.x) / this.view.s;
+        this.view.z -= (y - Q.y) / this.view.s;
+        this.zoomAt([x, y], d / Q.d);
+      }
+      this.pinch = { d, x, y };
       return;
     }
     const D = this.drag;
     if (!D) return;
-    if (D.kind === "pt") {
-      const [x, z] = this.toM(p[0], p[1]);
-      this.map.pts[D.i] = [Math.round(clamp(x, -2500, 2500)), Math.round(clamp(z, -2500, 2500))];
+    if (D.kind === "draw") {
+      const q = this.toM(p[0], p[1]), l = D.L[D.L.length - 1];
+      if (hyp2(q[0] - l[0], q[1] - l[1]) * this.view.s > 3 && D.L.length < 3e3) D.L.push(q), D.moved = true;
+    } else if (D.kind === "pt") {
+      if (!D.moved && hyp2(p[0] - D.p[0], p[1] - D.p[1]) < 4) return;
       D.moved = true;
-      this.draw();
+      this.put9(D.i, ...this.toM(p[0] + D.o[0], p[1] + D.o[1]));
+      this.fresh();
       this.onChange(this.map, "live");
     } else {
-      if (hyp2(p[0] - D.p[0], p[1] - D.p[1]) > 6) D.moved = true;
+      if (hyp2(p[0] - D.p[0], p[1] - D.p[1]) > 7) D.moved = true;
+      if (!D.moved) return;
       this.view.x -= (p[0] - prev[0]) / this.view.s;
       this.view.z -= (p[1] - prev[1]) / this.view.s;
-      this.draw();
     }
+    this.draw();
   }
   up(e) {
     const p = this.ptrs.get(e.pointerId);
     this.ptrs.delete(e.pointerId);
-    if (this.ptrs.size < 2) this.pinch = 0;
+    if (this.ptrs.size < 2) this.pinch = null;
     const D = this.drag;
     this.drag = null;
-    if (!D || !p) return;
-    if (D.kind === "pt" && D.moved) this.onChange(this.map, "edit");
-    if (D.kind === "pan" && !D.moved && performance.now() - D.t < 400) {
+    if (!D || !p) return this.draw();
+    if (D.kind === "draw") {
+      const T3 = edTrace9(D.L);
+      if (T3) this.mode = "shape", this.put(T3), this.onChange(this.map, "drawn");
+      else this.onChange(this.map, D.moved ? "small" : "select");
+    } else if (D.kind === "pt") {
+      if (D.moved) this.keep(D.was), this.done();
+    } else if (!D.moved && performance.now() - D.t < 450) {
       const seg = this.hitRoad(p);
       if (seg >= 0 && this.map.pts.length < 80) {
-        const [x, z] = this.toM(p[0], p[1]);
-        this.map.pts.splice(seg + 1, 0, [Math.round(x), Math.round(z)]);
+        this.keep();
+        this.map.pts.splice(seg + 1, 0, [0, 0]);
+        this.put9(seg + 1, ...this.toM(p[0], p[1]));
         this.sel = seg + 1;
-        this.onChange(this.map, "edit");
+        this.done();
       } else {
         this.sel = -1;
         this.onChange(this.map, "select");
       }
-      this.draw();
     }
+    this.draw();
   }
+  /* ---- the tools ---- */
   removePoint(i = this.sel) {
     if (i < 0 || this.map.pts.length <= 4) return false;
+    this.keep();
     this.map.pts.splice(i, 1);
     this.sel = -1;
-    this.draw();
-    this.onChange(this.map, "edit");
+    this.done();
     return true;
   }
-  // flip the driving direction (and keep the start line on the same point)
+  nudge(dx, dz) {
+    if (this.sel < 0) return false;
+    this.keep();
+    const p = this.map.pts[this.sel];
+    this.put9(this.sel, p[0] + dx, p[1] + dz);
+    this.done();
+    return true;
+  }
+  /* the selected point becomes the start line */
+  start() {
+    if (this.sel < 1) return false;
+    this.keep();
+    const P = this.map.pts;
+    this.map.pts = [...P.slice(this.sel), ...P.slice(0, this.sel)];
+    this.sel = 0;
+    this.done();
+    return true;
+  }
   reverse() {
     const P = this.map.pts;
+    this.keep();
     this.map.pts = [P[0], ...P.slice(1).reverse()];
     this.sel = -1;
-    this.draw();
-    this.onChange(this.map, "edit");
+    this.done();
   }
-  // scale the whole track around its centre
-  scale(k) {
+  /* round the middle: k = size, a = turn, f = -1 to flip it over */
+  bend(k, a = 0, f = 1) {
     let cx = 0, cz = 0;
-    const P = this.map.pts;
-    for (const [x, z] of P) {
-      cx += x;
-      cz += z;
-    }
-    cx /= P.length;
-    cz /= P.length;
-    this.map.pts = P.map(([x, z]) => [Math.round(cx + (x - cx) * k), Math.round(cz + (z - cz) * k)]);
-    this.draw();
-    this.onChange(this.map, "edit");
-  }
-  draw() {
-    if (!this.map) return;
-    const { w: w2, h, dpr } = this.size(), c = this.ctx;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = this.theme.ground || "#5f8a4e";
-    c.fillRect(0, 0, w2, h);
-    const step = this.view.s * 50 < 14 ? 250 : 50, [gx0, gz0] = this.toM(0, 0), [gx1, gz1] = this.toM(w2, h);
-    for (let x = Math.floor(gx0 / step) * step; x <= gx1; x += step) {
-      const [px] = this.toPx(x, 0);
-      c.strokeStyle = x % (step * 2) === 0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.07)";
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(px, 0);
-      c.lineTo(px, h);
-      c.stroke();
-    }
-    for (let z = Math.floor(gz0 / step) * step; z <= gz1; z += step) {
-      const [, py] = this.toPx(0, z);
-      c.strokeStyle = z % (step * 2) === 0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.07)";
-      c.beginPath();
-      c.moveTo(0, py);
-      c.lineTo(w2, py);
-      c.stroke();
-    }
-    const loop = smoothLoop(this.map.pts), path = () => {
-      c.beginPath();
-      loop.forEach(([x, z], i) => {
-        const [px, py] = this.toPx(x, z);
-        i ? c.lineTo(px, py) : c.moveTo(px, py);
-      });
-      c.closePath();
-    };
-    c.lineJoin = "round";
-    c.lineCap = "round";
-    path();
-    c.strokeStyle = "#e8e2d6";
-    c.lineWidth = Math.max(6, 19 * this.view.s);
-    c.stroke();
-    path();
-    c.strokeStyle = "#3b3d44";
-    c.lineWidth = Math.max(4, 16 * this.view.s);
-    c.stroke();
-    path();
-    c.strokeStyle = "rgba(255,255,255,.6)";
-    c.lineWidth = Math.max(1, 0.6 * this.view.s);
-    c.setLineDash([8, 10]);
-    c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = "rgba(255,255,255,.75)";
-    for (let i = 8; i < loop.length; i += 24) {
-      const [x, z] = loop[i], [x2, z2] = loop[(i + 1) % loop.length], a = Math.atan2(z2 - z, x2 - x), [px, py] = this.toPx(x, z), s = Math.max(5, Math.min(10, 5 * this.view.s));
-      c.save();
-      c.translate(px, py);
-      c.rotate(a);
-      c.beginPath();
-      c.moveTo(s, 0);
-      c.lineTo(-s, -s * 0.8);
-      c.lineTo(-s, s * 0.8);
-      c.closePath();
-      c.fill();
-      c.restore();
-    }
-    {
-      const [x, z] = loop[0], [x2, z2] = loop[1], a = Math.atan2(z2 - z, x2 - x) + Math.PI / 2, [px, py] = this.toPx(x, z), L = Math.max(10, 16 * this.view.s), cw2 = L / 8;
-      c.save();
-      c.translate(px, py);
-      c.rotate(a);
-      for (let k = 0; k < 8; k++) for (let r = 0; r < 2; r++) {
-        c.fillStyle = (k + r) % 2 ? "#111" : "#fff";
-        c.fillRect(-L / 2 + k * cw2, -cw2 + r * cw2, cw2, cw2);
-      }
-      c.restore();
-    }
-    this.map.pts.forEach(([x, z], i) => {
-      const [px, py] = this.toPx(x, z), sel = i === this.sel;
-      c.beginPath();
-      c.arc(px, py, sel ? 11 : 8, 0, 7);
-      c.fillStyle = i === 0 ? "#ffc531" : sel ? "#ff5a3c" : "#fff";
-      c.fill();
-      c.lineWidth = 2.5;
-      c.strokeStyle = "rgba(0,0,0,.6)";
-      c.stroke();
-      if (i === 0) {
-        c.fillStyle = "#111";
-        c.font = "700 10px system-ui";
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillText("S", px, py + 0.5);
-      }
+    const P = this.map.pts, c = Math.cos(a), s = Math.sin(a);
+    for (const [x, z] of P) cx += x / P.length, cz += z / P.length;
+    this.keep();
+    this.map.pts = P.map(([x, z]) => {
+      const dx = (x - cx) * k * f, dz = (z - cz) * k;
+      return [Math.round(clamp(cx + dx * c - dz * s, -2500, 2500)), Math.round(clamp(cz + dx * s + dz * c, -2500, 2500))];
     });
-    const bar2 = step * 2, bpx = bar2 * this.view.s;
-    c.fillStyle = "rgba(0,0,0,.55)";
-    c.fillRect(12, h - 30, bpx + 16, 20);
+    this.done();
+  }
+  scale(k) {
+    this.bend(k);
+  }
+  /* kinder bends, without the whole thing shrinking */
+  smooth() {
+    this.keep();
+    let P = this.map.pts;
+    for (const w2 of [0.5, -0.52]) P = P.map((p, i) => [0, 1].map((c) => p[c] + w2 * ((P[(i + 1) % P.length][c] + P[(i + P.length - 1) % P.length][c]) / 2 - p[c])));
+    this.map.pts = P.map((p) => p.map(Math.round));
+    this.done();
+  }
+  /* ---- the picture: painted at most once a frame, and only when something's changed ---- */
+  draw() {
+    if (this.raf || !this.map) return;
+    this.raf = requestAnimationFrame(() => {
+      this.raf = 0;
+      if (this.map && this.cv.width > 4) this.paint();
+    });
+  }
+  /* trees and rocks (or city blocks) standing back from the road, so it looks like somewhere */
+  woods() {
+    if (this.wood) return this.wood;
+    const L = this.lap.L, out = [], cell = 38;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of L) x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z);
+    /* which squares have road in them or next to them */
+    const hot = /* @__PURE__ */ new Set();
+    for (const [x, z] of L) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) hot.add(Math.floor((x + a * 21) / cell) + "," + Math.floor((z + b * 21) / cell));
+    const k = Math.max(1, Math.ceil(Math.sqrt((x1 - x0 + 400) * (z1 - z0 + 400) / (cell * cell) / 1100)));
+    for (let i = Math.floor((x0 - 200) / cell); i * cell < x1 + 200; i += k) for (let j = Math.floor((z0 - 200) / cell); j * cell < z1 + 200; j += k) {
+      const h = (Math.imul(i, 374761393) ^ Math.imul(j, 668265263)) >>> 0, r = (q) => (h >>> q & 255) / 255;
+      if (r(3) < 0.42 || hot.has(i + "," + j)) continue;
+      out.push([(i + 0.2 + r(9) * 0.6) * cell, (j + 0.2 + r(17) * 0.6) * cell, 5 + r(22) * 7]);
+    }
+    return this.wood = out;
+  }
+  paint() {
+    const { w: w2, h, dpr } = this.box, c = this.ctx, V3 = this.view, T3 = this.theme, night = !!T3.night, lap = this.lap, L = lap.L, n = L.length, live = this.drag && this.drag.kind === "pt" && this.drag.moved;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = T3.ground || "#5f8a4e";
+    c.fillRect(0, 0, w2, h);
+    /* mown stripes, then the grid */
+    const [gx0, gz0] = this.toM(0, 0), [gx1, gz1] = this.toM(w2, h), step = [10, 25, 50, 100, 250, 500, 1e3].find((q) => q * V3.s >= 34) || 1e3, big = step * 4;
+    c.fillStyle = night ? "rgba(255,255,255,.018)" : "rgba(0,0,0,.035)";
+    for (let x = Math.floor(gx0 / big) * big; x <= gx1; x += big * 2) c.fillRect(this.toPx(x, 0)[0], 0, big * V3.s, h);
+    const light = !night && /^#[ef]/i.test(T3.ground || ""), ink = light ? "40,50,70" : "255,255,255";
+    c.lineWidth = 1;
+    for (const [a, b, up] of [[gx0, gx1, 0], [gz0, gz1, 1]]) for (let q = Math.ceil(a / step) * step; q <= b; q += step) {
+      const p = Math.round(up ? this.toPx(0, q)[1] : this.toPx(q, 0)[0]) + 0.5;
+      c.strokeStyle = `rgba(${ink},${q % big === 0 ? 0.16 : 0.06})`;
+      c.beginPath();
+      up ? (c.moveTo(0, p), c.lineTo(w2, p)) : (c.moveTo(p, 0), c.lineTo(p, h));
+      c.stroke();
+    }
+    /* what grows (or stands) there */
+    if (!live) {
+      const kind = T3.props || "pines", col3 = { cacti: "#5d7a45", city: "#3a3654", snowpines: "#4d6b63", palms: "#3f7a3e", rocks: "#4a4144" }[kind] || (night ? "#16301f" : "#3d6638");
+      for (const [x, z, r] of this.woods()) {
+        const [px, py] = this.toPx(x, z), q = r * V3.s;
+        if (q < 1.1 || px < -20 || py < -20 || px > w2 + 20 || py > h + 20) continue;
+        if (kind === "city") {
+          c.fillStyle = "rgba(0,0,0,.28)", c.fillRect(px - q + q * 0.3, py - q + q * 0.3, q * 2, q * 1.7);
+          c.fillStyle = col3, c.fillRect(px - q, py - q, q * 2, q * 1.7);
+          c.fillStyle = r > 9 ? "#ffd98a55" : "#9ec8ff44", c.fillRect(px - q * 0.6, py - q * 0.6, q * 0.5, q * 0.4);
+          continue;
+        }
+        c.fillStyle = "rgba(0,0,0,.2)", c.beginPath(), c.arc(px + q * 0.3, py + q * 0.35, q, 0, 7), c.fill();
+        c.fillStyle = col3, c.beginPath(), c.arc(px, py, q, 0, 7), c.fill();
+        c.fillStyle = kind === "snowpines" ? "rgba(255,255,255,.75)" : "rgba(255,255,255,.12)", c.beginPath(), c.arc(px - q * 0.25, py - q * 0.3, q * 0.5, 0, 7), c.fill();
+      }
+    }
+    /* the road */
+    const X = new Float32Array(n), Y = new Float32Array(n), W3 = Math.max(9, 16 * V3.s);
+    for (let i = 0; i < n; i++) [X[i], Y[i]] = this.toPx(L[i][0], L[i][1]);
+    const road = new Path2D();
+    for (let i = 0; i < n; i++) i ? road.lineTo(X[i], Y[i]) : road.moveTo(X[i], Y[i]);
+    road.closePath();
+    c.lineJoin = c.lineCap = "round";
+    const line = (w9, s) => (c.lineWidth = w9, c.strokeStyle = s, c.stroke(road));
+    c.save();
+    c.translate(0, Math.max(2, W3 * 0.16));
+    line(W3 * 1.3, "rgba(0,0,0,.22)");
+    c.restore();
+    line(W3 * 1.34, night ? "#4a4a58" : "#cdbf9d");
+    /* red and white kerbs where it's tight */
+    const kerb = new Path2D();
+    for (let i = 0, on = false; i <= n; i++) {
+      const k = i % n;
+      if (lap.R[k] < 62) on ? kerb.lineTo(X[k], Y[k]) : kerb.moveTo(X[k], Y[k]), on = true;
+      else on = false;
+    }
+    c.lineCap = "butt";
+    c.lineWidth = W3 * 1.2, c.strokeStyle = "#f4f1ea", c.stroke(kerb);
+    c.setLineDash([Math.max(3, W3 * 0.4), Math.max(3, W3 * 0.4)]);
+    c.strokeStyle = "#e0342c", c.stroke(kerb);
+    c.setLineDash([]);
+    c.lineCap = "round";
+    line(W3, "#36383f");
+    line(W3 * 0.9, "#42454d");
+    /* the racing line: green flat out, amber lift, red brake */
+    c.lineWidth = Math.max(2.5, W3 * 0.17);
+    c.lineCap = "butt";
+    for (let i = 0; i < n; ) {
+      const g = (v) => v > 41 ? 0 : v > 26 ? 1 : 2, q = g(lap.V[i]);
+      c.beginPath();
+      c.moveTo(X[i], Y[i]);
+      let j = i + 1;
+      for (; j <= n; j++) {
+        c.lineTo(X[j % n], Y[j % n]);
+        if (j < n && g(lap.V[j]) !== q) break;
+      }
+      c.strokeStyle = ["#46d483", "#ffc531", "#ff5a4a"][q];
+      c.stroke();
+      i = j;
+    }
+    /* which way round */
+    const gap = Math.max(1, Math.round(n * 95 / Math.max(200, lap.len * V3.s)));
+    c.strokeStyle = "rgba(255,255,255,.92)";
+    c.lineWidth = Math.max(1.6, W3 * 0.1);
+    c.lineJoin = "miter";
+    for (let i = gap >> 1; i < n - 2; i += gap) {
+      const a = Math.atan2(Y[(i + 1) % n] - Y[i], X[(i + 1) % n] - X[i]), s = Math.min(9, W3 * 0.26), co = Math.cos(a), si = Math.sin(a);
+      c.beginPath();
+      c.moveTo(X[i] + (-s * co + s * si), Y[i] + (-s * si - s * co));
+      c.lineTo(X[i] + s * 0.6 * co, Y[i] + s * 0.6 * si);
+      c.lineTo(X[i] + (-s * co - s * si), Y[i] + (-s * si + s * co));
+      c.stroke();
+    }
+    /* the start line */
+    {
+      const a = Math.atan2(Y[1] - Y[0], X[1] - X[0]), q = W3 / 6;
+      c.save();
+      c.translate(X[0], Y[0]);
+      c.rotate(a);
+      for (let k = -3; k < 3; k++) for (let r = 0; r < 3; r++) c.fillStyle = k + r & 1 ? "#111" : "#fff", c.fillRect((r - 1.5) * q, k * q, q + 0.3, q + 0.3);
+      c.restore();
+    }
+    /* trouble */
+    const ring = (x, y, r) => {
+      c.beginPath(), c.arc(x, y, r, 0, 7);
+      c.lineWidth = 7, c.strokeStyle = "rgba(0,0,0,.35)", c.stroke();
+      c.lineWidth = 3.5, c.strokeStyle = "#ff3b30", c.stroke();
+    };
+    for (const [x, z] of lap.cross) ring(...this.toPx(x, z), W3 * 0.9 + 8);
+    if (lap.min < 16) ring(X[lap.tight], Y[lap.tight], W3 * 0.7 + 8);
+    if (this.drag && this.drag.kind === "draw") {
+      const Q = this.drag.L;
+      c.fillStyle = "rgba(10,8,20,.45)";
+      c.fillRect(0, 0, w2, h);
+      c.beginPath();
+      Q.forEach((p, i) => i ? c.lineTo(...this.toPx(...p)) : c.moveTo(...this.toPx(...p)));
+      c.lineJoin = c.lineCap = "round";
+      c.lineWidth = Math.max(8, W3), c.strokeStyle = "#f6efe6", c.stroke();
+      c.lineWidth = Math.max(5, W3 * 0.75), c.strokeStyle = "#ff5a3c", c.stroke();
+      c.setLineDash([6, 8]);
+      c.beginPath(), c.moveTo(...this.toPx(...Q[Q.length - 1])), c.lineTo(...this.toPx(...Q[0]));
+      c.lineWidth = 2, c.strokeStyle = "rgba(255,255,255,.7)", c.stroke();
+      c.setLineDash([]);
+      return;
+    }
+    if (this.mode === "draw") {
+      c.fillStyle = "rgba(10,8,20,.5)";
+      c.fillRect(0, 0, w2, h);
+      return;
+    }
+    /* handles */
+    const P = this.map.pts, dot = (x, y, r, f, s, lw = 2.5) => {
+      c.beginPath(), c.arc(x, y + 1.5, r + 1, 0, 7), c.fillStyle = "rgba(0,0,0,.35)", c.fill();
+      c.beginPath(), c.arc(x, y, r, 0, 7), c.fillStyle = f, c.fill(), c.lineWidth = lw, c.strokeStyle = s, c.stroke();
+    };
+    if (!live) this.mids().forEach((q, i) => {
+      const a = this.toPx(...P[i]), b = this.toPx(...P[(i + 1) % P.length]);
+      if (hyp2(a[0] - b[0], a[1] - b[1]) < 54) return;
+      const [x, y] = this.toPx(...q);
+      c.globalAlpha = 0.85;
+      dot(x, y, 7, "rgba(20,16,40,.85)", "rgba(255,255,255,.75)", 1.5);
+      c.globalAlpha = 1;
+      c.beginPath(), c.moveTo(x - 3.2, y), c.lineTo(x + 3.2, y), c.moveTo(x, y - 3.2), c.lineTo(x, y + 3.2), c.lineWidth = 1.6, c.strokeStyle = "#fff", c.stroke();
+    });
+    P.forEach((q, i) => {
+      const [x, y] = this.toPx(...q), on = i === this.sel;
+      if (on) c.beginPath(), c.arc(x, y, 21, 0, 7), c.fillStyle = "rgba(255,90,60,.28)", c.fill();
+      dot(x, y, on ? 12 : i ? 8.5 : 11, i === 0 ? "#ffc531" : on ? "#ff5a3c" : "#fff", on ? "#fff" : "rgba(20,16,40,.8)");
+      if (i === 0) c.fillStyle = "#1a1430", c.font = "800 11px system-ui", c.textAlign = "center", c.textBaseline = "middle", c.fillText("S", x, y + 0.5);
+    });
+    /* how long this is */
+    const bar2 = step * 2, bpx = bar2 * V3.s, by = h - this.pad[2] - 14, bx2 = this.pad[3] + 14;
+    c.fillStyle = "rgba(20,16,40,.72)";
+    c.beginPath(), c.roundRect ? c.roundRect(bx2 - 8, by - 15, bpx + 16, 22, 7) : c.rect(bx2 - 8, by - 15, bpx + 16, 22), c.fill();
     c.fillStyle = "#fff";
-    c.fillRect(20, h - 22, bpx, 3);
-    c.font = "600 11px system-ui";
-    c.textAlign = "left";
-    c.textBaseline = "alphabetic";
-    c.fillText(bar2 + " m", 22, h - 25 + 0);
+    c.fillRect(bx2, by, bpx, 2.5), c.fillRect(bx2, by - 3, 2, 5.5), c.fillRect(bx2 + bpx - 2, by - 3, 2, 5.5);
+    c.font = "700 10.5px system-ui", c.textAlign = "center", c.textBaseline = "alphabetic";
+    c.fillText(bar2 >= 1e3 ? bar2 / 1e3 + " km" : bar2 + " m", bx2 + bpx / 2, by - 4);
+    /* a finger's in the way of what it's moving: a little window shows what's under it */
+    if (live && this.touch) {
+      const [x, y] = this.toPx(...P[this.drag.i]), R9 = 52, wx = x < w2 / 2 ? w2 - R9 - 16 - this.pad[1] : R9 + 16 + this.pad[3], wy = this.pad[0] + R9 + 12;
+      c.save();
+      c.beginPath(), c.arc(wx, wy, R9, 0, 7), c.lineWidth = 8, c.strokeStyle = "rgba(20,16,40,.6)", c.stroke(), c.clip();
+      c.drawImage(this.cv, (x - R9 / 1.7) * dpr, (y - R9 / 1.7) * dpr, R9 * 2 / 1.7 * dpr, R9 * 2 / 1.7 * dpr, wx - R9, wy - R9, R9 * 2, R9 * 2);
+      c.restore();
+      c.beginPath(), c.arc(wx, wy, R9, 0, 7), c.lineWidth = 3, c.strokeStyle = "#fff", c.stroke();
+    }
   }
 };
 
@@ -103711,7 +104218,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25z";
+var GAME_VER = "2026.12.26a";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -103731,7 +104238,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -110861,6 +111368,7 @@ function driverPreview(el) {
     }
     if (fl) fl.hidden = !float;
     rebuild();
+    wdSpin9(float ? fl : host);
     (float ? fl : host).appendChild(P.r.domElement);
     cancelAnimationFrame(P.raf);
     let last2 = performance.now(), zk = drvZoom ? 1 : 0;
@@ -110879,11 +111387,13 @@ function driverPreview(el) {
       rebuild();
       P.d.setParts(myParts);
       zk += ((drvZoom ? 1 : 0) - zk) * Math.min(1, dt * 6);
-      P.d.g.rotation.y = Math.sin(P.t * 0.5) * (0.45 - 0.2 * zk);
+      P.d.g.rotation.y = wdYaw9(P, dt, zk, stand);
       if (stand) {
         const sh = P.d.standH || 1.6;
-        P.cam.position.set(1 - 0.78 * zk, -sh * 0.38 + (sh * 0.38 + 0.03) * zk, 3 - 2.42 * zk);
-        P.cam.lookAt(0, -sh * 0.5 + (sh * 0.5 + 0.02) * zk, 0.03);
+        /* close in on the kind of thing you're choosing */
+        const q9 = sh / 1.64, F9 = P.foc9, y9 = F9[1] * q9 * (1 - zk) + 0.01 * zk, z9 = F9[0] * q9 * 1.744 * (1 - zk) + 0.62 * zk;
+        P.cam.position.set(0, y9 + z9 * 0.05, z9);
+        P.cam.lookAt(0, y9, 0);
       } else {
         P.cam.position.set(1.05 - 0.83 * zk, -0.02 + 0.05 * zk, 1.3 - 0.72 * zk);
         P.cam.lookAt(0, -0.3 + 0.32 * zk, 0.08 - 0.05 * zk);
@@ -111120,6 +111630,194 @@ function buyWatchOnline(id) {
   }
   return { ok: true, msg: `${w2.name} bought and on your wrist! Style it in Garage › Driver.` };
 }
+/* ---------- the wardrobe: everything you own as pictures of it being worn, a search box, whole outfits you can save, and what you've got on at the top ---------- */
+var drvTab9 = "clothes", wardSlot9 = "all", wardQ9 = "", OUT_KEY9 = "osm.outfits.v1", outfits9 = [];
+try {
+  outfits9 = JSON.parse(localStorage.getItem(OUT_KEY9) || "[]").filter((o) => o && typeof o.n === "string" && o.w && typeof o.w === "object").slice(0, 12);
+} catch {
+}
+var DRV_TABS9 = [["clothes", "Clothes", "M8 4l-5 3 2 5 2-1v9h10v-9l2 1 2-5-5-3c-1 2-7 2-8 0z"], ["hair", "Hair", "M5 20V11a7 7 0 0114 0v9M5 12c5 0 7-2 8-5 1 3 3 5 6 5"], ["face", "Face", "M12 3a9 9 0 100 18 9 9 0 000-18M9 10v.5M15 10v.5M8.5 14.5c2 2.5 5 2.5 7 0"], ["body", "Body", "M12 3a2 2 0 100 4 2 2 0 000-4M7 10h10M12 10v5M12 15l-3 6M12 15l3 6"], ["watch", "Watch", "M12 7a5 5 0 100 10 5 5 0 000-10M9 7l1-4h4l1 4M9 17l1 4h4l1-4M12 10v2l1.5 1"], ["pet", "Passenger", "M8 13c-3 2-4 7 0 7 2 0 2-1 4-1s2 1 4 1c4 0 3-5 0-7-2-2-6-2-8 0M6 9v.5M10 6v.5M14 6v.5M18 9v.5"], ["models", "Uploads", "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"]];
+var drvTabs9 = () => `<div class="wd9-tabs" role="tablist">${DRV_TABS9.map(([k, n, d]) => `<button role="tab" aria-selected="${k === drvTab9}" class="${k === drvTab9 ? "on" : ""}" data-wd-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${n}</button>`).join("")}</div>`;
+/* where to stand to see each kind of thing: [how much of the body fits, where the middle is, how far round to turn] */
+var WD_SHOT9 = { top: [0.72, -0.42, 0.35], outer: [0.95, -0.52, 0.35], bottom: [1.12, -1.1, 0.35], hat: [0.46, 0.06, 0.45], mask: [0.36, -0.03, 0.35], eyes: [0.3, -0.01, 0.4], acc: [0.85, -0.37, 0.4], ears: [0.28, -0.03, 1.05], hands: [0.86, -0.62, 0.3], back: [0.95, -0.42, 2.65], shoes: [0.4, -1.5, 0.9], under: [0.9, -0.6, 0.3] };
+var wdPic9 = /* @__PURE__ */ new Map(), wdJobs9 = [], wdT9 = 0;
+function wdDraw9(key) {
+  const L = myDriver.look, me = { b: L.b, skin: L.skin, hair: L.hair, hc: L.hc, style: "s", top: "#d9d4cc", pants: "#5b6070", beard: "none", hat: "none", glasses: 0 };
+  if (key.startsWith("o:")) {
+    const o = outfits9.find((q) => wdKey9(q) === key);
+    return o && npcShot9(cleanDriver({ ...L, style: "s", wear: { ...o.w } }), 72, 108, [0.3], 1.84, -0.76, wdArms9);
+  }
+  const c = CLOTH_BY[key], [t2, m, y] = WD_SHOT9[c.slot] || WD_SHOT9.top;
+  if (c.slot === "under") return null;
+  return npcShot9(cleanDriver({ ...me, hair: c.slot === "hat" ? "short" : c.slot === "ears" ? "bun" : me.hair, wear: { [c.slot]: c.id } }), 84, 84, [y], t2, m, wdArms9);
+}
+var wdArms9 = (d) => d.setArms([new THREE76.Vector3(-0.21, -0.74, 0.02), new THREE76.Vector3(0.21, -0.74, 0.02)]);
+var wdKey9 = (o) => "o:" + JSON.stringify(o.w);
+/* one picture at a time, only for what's on the screen, and each is only ever taken once */
+function wdNext9() {
+  wdT9 = 0;
+  const im = wdJobs9.shift();
+  if (!im) return;
+  if (im.isConnected && !im.src && im.getClientRects().length) {
+    const k = im.dataset.wdpic, was = wdPic9.get(k);
+    let u = was;
+    if (u === void 0) try {
+      const cv = wdDraw9(k);
+      u = cv ? cv.toDataURL("image/webp", 0.86) : "";
+    } catch (e) {
+      console.warn("[overpass] wardrobe picture", e);
+      u = "";
+    }
+    if (wdPic9.size > 500) wdPic9.clear();
+    wdPic9.set(k, u);
+    if (u) im.src = u, im.parentElement.classList.add("got");
+  }
+  if (wdJobs9.length) wdT9 = setTimeout(wdNext9, wdPic9.get(wdJobs9[0].dataset.wdpic) === void 0 ? 45 : 0);
+}
+function wdPics9(el) {
+  const io = new IntersectionObserver((L) => {
+    for (const e of L) if (e.isIntersecting) io.unobserve(e.target), wdJobs9.push(e.target);
+    if (wdJobs9.length && !wdT9) wdT9 = setTimeout(wdNext9, 60);
+  }, { rootMargin: "120px" });
+  el.querySelectorAll("img[data-wdpic]").forEach((im) => {
+    const u = wdPic9.get(im.dataset.wdpic);
+    if (u) im.src = u, im.parentElement.classList.add("got");
+    else if (u === void 0) io.observe(im);
+  });
+}
+var wearOn9 = () => WEAR_SLOTS.map(([k, n]) => [k, n, CLOTH_BY[(myDriver.look.wear || {})[k]]]).filter((q) => q[2] && wardrobe.has(q[2].id));
+function wdBg9(c) {
+  return c.pat || c.mk || c.type === "flannel" ? `background:${c.col}` : c.sleeve ? `background:linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : `background:${c.col}`;
+}
+function wardHtml9() {
+  const own = CLOTHES.filter((c) => wardrobe.has(c.id)), wear = myDriver.look.wear || {}, on = wearOn9(), slots = WEAR_SLOTS.filter(([k]) => own.some((c) => c.slot === k));
+  if (wardSlot9 !== "all" && !slots.some((s) => s[0] === wardSlot9)) wardSlot9 = "all";
+  const same = (o) => JSON.stringify(Object.entries(o.w).sort()) === JSON.stringify(Object.entries(wear).filter((e) => e[1]).sort());
+  const outs = `<div class="gsec"><h4>Outfits <small>${outfits9.length ? outfits9.length + " saved" : "save a whole look, put it on in one tap"}</small></h4>
+    <div class="wd9-outs"><button class="wd9-new" data-wd-save ${on.length ? "" : "disabled"}><b>+</b>Save what I'm wearing</button>${outfits9.map((o, i) => `<div class="wd9-out ${same(o) ? "on" : ""}"><button data-wd-out="${i}"><span class="wd9-p"><img alt="" data-wdpic="${escapeHtml(wdKey9(o))}"></span>${escapeHtml(o.n)}</button><button class="x" data-wd-outdel="${i}" aria-label="Delete ${escapeHtml(o.n)}">×</button></div>`).join("")}</div></div>`;
+  const now = `<div class="gsec"><h4>Wearing <small>${on.length ? "tap one to take it off" : "just your plain clothes"}</small></h4>
+    <div class="wd9-on">${on.map(([k, n, c]) => `<button data-wear="${k}:" aria-label="Take off ${escapeHtml(c.name)}"><i style="${wdBg9(c)}"></i>${escapeHtml(c.name)}<b>×</b></button>`).join("")}</div>
+    <div class="av-actions"><button class="ghost sm" data-wd-mix ${own.length > 1 ? "" : "disabled"}>Mix me an outfit</button><button class="ghost sm" data-wd-bare ${on.length ? "" : "disabled"}>Take it all off</button></div></div>`;
+  if (!own.length) return `<div class="gsec"><h4>Your wardrobe</h4><p class="wd9-none">Nothing in here yet. Buy something at KC Lenny's, Mall Mart or on Bungle, bring it home, and put it away at your closet.</p></div>`;
+  const list = own.filter((c) => wardSlot9 === "all" || c.slot === wardSlot9), ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i]));
+  list.sort((a, b) => ord[a.slot] - ord[b.slot] || (a.name < b.name ? -1 : 1));
+  const tiles = `<div class="gsec wd9-box"><canvas width="1" height="1" hidden></canvas><h4>Your wardrobe <small>${own.length} item${own.length === 1 ? "" : "s"}</small></h4>
+    <div class="wd9-find"><input type="search" data-wd-q placeholder="Search your clothes" autocomplete="off" aria-label="Search your clothes"></div>
+    <div class="wd9-slots">${[["all", "Everything"], ...slots].map(([k, n]) => `<button class="${k === wardSlot9 ? "on" : ""}" data-wd-slot="${k}">${n} <small>${k === "all" ? own.length : own.filter((c) => c.slot === k).length}</small></button>`).join("")}</div>
+    <div class="wd9-grid">${list.map((c) => {
+    const w9 = wear[c.slot] === c.id;
+    return `<button class="wd9-it ${w9 ? "on" : ""}" data-wear="${c.slot}:${w9 ? "" : c.id}" data-wd-n="${escapeHtml((c.name + " " + (c.br || "") + " " + c.slot + " " + c.type).toLowerCase())}" aria-pressed="${w9}"><span class="wd9-p"><i style="${wdBg9(c)}"></i><img alt="" data-wdpic="${c.id}"></span><span class="n">${escapeHtml(c.name)}</span></button>`;
+  }).join("")}</div><p class="wd9-none" data-wd-zero hidden>Nothing you own matches that.</p></div>`;
+  return now + outs + tiles;
+}
+function wearSet9(w2) {
+  const q = {};
+  for (const [k, id] of Object.entries(w2)) if (id && wardrobe.has(id) && CLOTH_BY[id] && CLOTH_BY[id].slot === k) q[k] = id;
+  myDriver.look = cleanDriver({ ...myDriver.look, wear: q });
+  drvEdit = null;
+  saveDriver();
+  Audio2.click();
+  renderGarage();
+}
+function wardBind9(el) {
+  const on = (s, fn) => el.querySelectorAll(s).forEach((b) => b.onclick = () => fn(b));
+  on("[data-wd-tab]", (b) => {
+    drvTab9 = b.dataset.wdTab;
+    drvZoom = drvTab9 === "face" || drvTab9 === "hair";
+    Audio2.click();
+    renderGarage();
+    const sc = b.closest(".closet-body");
+    if (sc) sc.scrollTop = 0;
+  });
+  on("[data-wd-slot]", (b) => {
+    wardSlot9 = b.dataset.wdSlot;
+    Audio2.click();
+    renderGarage();
+  });
+  on("[data-wd-bare]", () => wearSet9({}));
+  on("[data-wd-mix]", () => {
+    const w2 = {}, own = CLOTHES.filter((c) => wardrobe.has(c.id));
+    for (const [k] of WEAR_SLOTS) {
+      const L = own.filter((c) => c.slot === k), sure = k === "top" || k === "bottom" || k === "shoes" || k === "under";
+      if (L.length && (sure || Math.random() < (k === "mask" ? 0.12 : 0.42))) w2[k] = L[Math.random() * L.length | 0].id;
+    }
+    wearSet9(w2);
+  });
+  const keep = () => {
+    try {
+      localStorage.setItem(OUT_KEY9, JSON.stringify(outfits9));
+    } catch {
+    }
+    Audio2.click();
+    renderGarage();
+  };
+  on("[data-wd-save]", () => {
+    const w2 = Object.fromEntries(wearOn9().map(([k, , c]) => [k, c.id])), k = wdKey9({ w: w2 });
+    if (outfits9.some((o) => wdKey9(o) === k)) return toast("You've already saved this one");
+    if (outfits9.length >= 12) return toast("That's 12 outfits. Delete one to make room");
+    let n = 1;
+    while (outfits9.some((o) => o.n === "Outfit " + n)) n++;
+    outfits9.push({ n: "Outfit " + n, w: w2 });
+    keep();
+  });
+  on("[data-wd-out]", (b) => outfits9[b.dataset.wdOut] && wearSet9(outfits9[b.dataset.wdOut].w));
+  on("[data-wd-outdel]", (b) => {
+    if (!b.dataset.sure) {
+      b.dataset.sure = 1;
+      b.textContent = "Sure?";
+      setTimeout(() => b.isConnected && (delete b.dataset.sure, b.textContent = "×"), 2200);
+      return;
+    }
+    outfits9.splice(+b.dataset.wdOutdel, 1);
+    keep();
+  });
+  el.querySelectorAll("[data-wd-q]").forEach((q) => {
+    const go = () => {
+      wardQ9 = q.value;
+      const T3 = wardQ9.toLowerCase().split(/\s+/).filter(Boolean);
+      let n = 0;
+      el.querySelectorAll("[data-wd-n]").forEach((t2) => {
+        const ok = T3.every((w2) => t2.dataset.wdN.includes(w2));
+        t2.hidden = !ok;
+        n += ok;
+      });
+      const z = el.querySelector("[data-wd-zero]");
+      if (z) z.hidden = n > 0;
+    };
+    q.value = wardQ9;
+    q.oninput = go;
+    q.addEventListener("keydown", (e) => e.stopPropagation());
+    if (wardQ9) go();
+  });
+  wdPics9(el);
+}
+/* turn the figure round with a finger; it stands and looks at whatever you're choosing */
+function wdSpin9(host) {
+  if (host._sp9) return;
+  host._sp9 = true;
+  let x = null;
+  host.addEventListener("pointerdown", (e) => {
+    x = e.clientX;
+    drvPrev.hold9 = true;
+    host.setPointerCapture && host.setPointerCapture(e.pointerId);
+  });
+  host.addEventListener("pointermove", (e) => {
+    if (x == null) return;
+    drvPrev.yaw9 = (drvPrev.yaw9 || 0) + (e.clientX - x) * 0.014;
+    drvPrev.free9 = 5;
+    x = e.clientX;
+  });
+  for (const k of ["pointerup", "pointercancel"]) host.addEventListener(k, () => x = null);
+}
+function wdYaw9(P, dt, zk, stand) {
+  const s = stand && drvTab9 === "clothes" && WD_SHOT9[wardSlot9], F3 = P.foc9 || (P.foc9 = [1.72, -0.79]), k = 1 - Math.exp(-dt * 5);
+  P.free9 = Math.max(0, (P.free9 || 0) - dt);
+  const want = s ? s[2] : 0;
+  if (P.free9 <= 0) P.yaw9 = (P.yaw9 || 0) + Math.atan2(Math.sin(want - (P.yaw9 || 0)), Math.cos(want - (P.yaw9 || 0))) * k;
+  F3[0] += ((s ? s[0] * 1.25 : 1.78) - F3[0]) * k;
+  F3[1] += ((s ? s[1] : -0.79) - F3[1]) * k;
+  return P.yaw9 + (P.free9 > 0 ? 0 : Math.sin(P.t * 0.5) * (0.4 - 0.2 * zk));
+}
 function driverHtml() {
   if (drvSeatSel >= seatNames().length) drvSeatSel = 0;
   const L = myDriver.look, base = String(player.model).split("+")[0];
@@ -111140,8 +111838,8 @@ function driverHtml() {
       ${drvSlot === "head" ? `<p class="note">${m.fit === 0 ? "Free: the model is just sized and centred on the head. Glue it to put a face scan on the face." : "Glued to the face: the scan is turned to face forwards, made right side out, sized to a real head and its nose put on the driver's nose, so it turns with the head. Show the built-in head too and its edge is blended into the skin. Use the buttons to fine-tune."}</p>` : ""}<div class="av-actions">${drvSlot === "head" ? `<button class="ghost sm" data-dpart-fit aria-pressed="${m.fit !== 0}">${m.fit === 0 ? "Glue to face" : "Glued to face · unglue"}</button>${m.fit !== 0 ? `<button class="ghost sm" data-dpart-sk aria-pressed="${m.sk !== 0}">${m.sk !== 0 ? "Skin matches the scan · use my own" : "Match my skin to the scan"}</button>` : ""}` : ""}${drvSlot === "shoes" ? `<button class="ghost sm" data-dpart-dup aria-pressed="${m.dup !== 0}">${m.dup !== 0 ? "One shoe, copied to both feet · it's a pair" : "A pair, one on each foot · it's one shoe"}</button><button class="ghost sm" data-dpart-sw>Swap feet</button>` : ""}<button class="ghost sm" data-dpart-snap="180">Turn around</button><button class="ghost sm" data-dpart-snap="up">Stand it up</button><button class="ghost sm" data-dpart-reset>Reset placement</button></div></div></div>`;
   }
   const custom = !!player.mesh.userData.customKey || base === "custom";
-  return `<div class="drv-stick"><div id="drvPrev" class="drv-prev"></div></div>
-    <div class="gsec"><h4>Your driver <small>${myDriver.on ? "in the seat" : "hidden"}</small></h4>
+  return `<div class="drv-stick"><div id="drvPrev" class="drv-prev"></div></div>${drvTabs9()}
+    ${drvTab9 === "body" ? `<div class="gsec"><h4>Your driver <small>${myDriver.on ? "in the seat" : "hidden"}</small></h4>
     <p class="note">The person behind your wheel. Passengers riding with you and other players see them; from your own seat you see your body and your arms on the wheel (in VR your real hands take over).${NO_DRIVER.has(base) ? " Your current car (formula / bike) keeps its own helmeted rider." : ""}</p>
     <div class="av-actions"><button class="ghost sm" data-drv-on aria-pressed="${myDriver.on}">${myDriver.on ? "Driver shown · hide" : "Driver hidden · show"}</button><button class="ghost sm" data-drv-rand>Surprise me</button></div></div>
     <div class="gsec"><h4>Style</h4>${seg("style", [["s", "Simple"], ["r", "Realistic"]], L.style || "s")}
@@ -111152,7 +111850,7 @@ function driverHtml() {
       <div class="fsl-list">${BODY_SLIDERS.filter((f) => f[0] === drvBodyTab).map(([, k, label2]) => `<label class="fsl"><span>${label2}</span><input type="range" min="-100" max="100" step="1" value="${Math.round(((L.body || {})[k] || 0) * 100)}" data-body="${k}" aria-label="${label2}"></label>`).join("")}</div>
       <p class="note">Double-tap a slider to put it back to average. Height and limb lengths carry through to standing and walking about.</p>
       <div class="av-actions"><button class="ghost sm" data-dbody-rand>Random body</button><button class="ghost sm" data-dbody-reset>Reset ${drvBodyTab.toLowerCase()}</button><button class="ghost sm" data-dbody-resetall>Reset whole body</button></div></div>
-    <div class="gsec"><h4>Face <small>${(L.style || "s") === "r" ? "realistic" : "simple"}</small></h4>
+    ` : ""}${drvTab9 === "face" ? `<div class="gsec"><h4>Face <small>${(L.style || "s") === "r" ? "realistic" : "simple"}</small></h4>
       <div class="dseg">${FACE_GROUPS.map((gn) => `<button class="${gn === drvFaceTab ? "on" : ""}" data-dface-tab="${gn}">${gn}</button>`).join("")}</div>
       <div class="fsl-list">${FACE_SLIDERS.filter((f) => f[0] === drvFaceTab).map(([, k, label2]) => {
     const z = ZERO_ONE.has(k), v = Math.round(((L.face || {})[k] || (k === "blush" ? L.b === "f" ? 0.35 : 0.08 : 0)) * 100);
@@ -111161,30 +111859,24 @@ function driverHtml() {
       ${drvFaceTab === "Eyes" ? `<h5 class="orn-h">Eye colour</h5><div class="swatches dsw">${EYE_COLORS.map(([id, c]) => `<button class="swatch ${((L.face || {}).eye || "brown") === id ? "on" : ""}" data-dface-eye="${id}" aria-label="${id} eyes"><i style="background:${c}"></i></button>`).join("")}</div>` : ""}
       ${drvFaceTab === "Mouth" ? `<h5 class="orn-h">Lip colour</h5><div class="dseg">${LIP_TINTS.map(([id]) => `<button class="${((L.face || {}).lip || "natural") === id ? "on" : ""}" data-dface-lip="${id}">${id[0].toUpperCase() + id.slice(1)}</button>`).join("")}</div>` : ""}
       <div class="av-actions"><button class="ghost sm" data-dface-zoom aria-pressed="${drvZoom}">${drvZoom ? "Show whole body" : "Close-up of the face"}</button><button class="ghost sm" data-dface-rand>Random face</button><button class="ghost sm" data-dface-reset>Reset ${drvFaceTab.toLowerCase()}</button><button class="ghost sm" data-dface-resetall>Reset whole face</button></div></div>
-    <div class="gsec"><h4>Skin</h4><div class="swatches">${SKINS.map(([id, n, c]) => `<button class="swatch ${id === L.skin ? "on" : ""}" data-drv="skin:${id}"><i style="background:${c}"></i>${n}</button>`).join("")}</div></div>
-    <div class="gsec"><h4>Hair <small>${escapeHtml((hair9(L.hair) || ["", ""])[1])}</small></h4><div class="dseg">${[["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]].map(([k, n]) => `<button class="${k === hairTab(L) ? "on" : ""}" data-hair-tab="${k}">${n} · ${hair9All().filter((h) => h[2] === k).length}</button>`).join("")}</div>${seg("hair", hair9All().filter((h) => h[2] === hairTab(L)), L.hair)}<p class="note">Anybody can wear any of them.</p>${hairPatHtml(L, "data-drv")}</div>
+    ` : ""}${drvTab9 === "body" ? `<div class="gsec"><h4>Skin</h4><div class="swatches">${SKINS.map(([id, n, c]) => `<button class="swatch ${id === L.skin ? "on" : ""}" data-drv="skin:${id}"><i style="background:${c}"></i>${n}</button>`).join("")}</div></div>
+    ` : ""}${drvTab9 === "hair" ? `<div class="gsec"><h4>Hair <small>${escapeHtml((hair9(L.hair) || ["", ""])[1])}</small></h4><div class="dseg">${[["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]].map(([k, n]) => `<button class="${k === hairTab(L) ? "on" : ""}" data-hair-tab="${k}">${n} · ${hair9All().filter((h) => h[2] === k).length}</button>`).join("")}</div>${seg("hair", hair9All().filter((h) => h[2] === hairTab(L)), L.hair)}<p class="note">Anybody can wear any of them.</p>${hairPatHtml(L, "data-drv")}</div>
     <div class="gsec"><h4>Facial hair</h4>${seg("beard", BEARDS, L.beard)}</div>
-    <div class="gsec"><h4>Hat &amp; glasses</h4>${seg("hat", HATS, L.hat)}${seg("glasses", [[0, "No glasses"], [1, "Sunglasses"]], L.glasses)}</div>
-    <div class="gsec"><h4>Top</h4>${dots("top", TOP_COLORS, L.top)}</div>
-    <div class="gsec"><h4>Trousers</h4>${dots("pants", PANTS_COLORS, L.pants)}</div>
-    <div class="gsec"><h4>Your wardrobe <small>${wardrobe.size} item${wardrobe.size === 1 ? "" : "s"}</small></h4>
-      ${wardrobe.size ? WEAR_SLOTS.map(([k, n]) => {
-    const own = CLOTHES.filter((c) => c.slot === k && wardrobe.has(c.id));
-    if (!own.length) return "";
-    const cur = (L.wear || {})[k] || "";
-    return `<h5 class="orn-h">${n}</h5><div class="dseg"><button class="${cur ? "" : "on"}" data-wear="${k}:">None</button>${own.map((c) => `<button class="${cur === c.id ? "on" : ""}" data-wear="${k}:${c.id}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c.col};margin-right:5px"></i>${escapeHtml(c.name)}</button>`).join("")}</div>`;
-  }).join("") : `<p class="note">Clothes and masks you buy at KC Lenny's or Mall Mart (or on Bungle) show up here once you've brought them home and put them away at your closet.</p>`}</div>
-    ${watchHtml()}
+    ` : ""}${drvTab9 === "clothes" ? `${wardHtml9()}<div class="gsec"><h4>Free hat and glasses</h4>${seg("hat", HATS, L.hat)}${seg("glasses", [[0, "No glasses"], [1, "Sunglasses"]], L.glasses)}</div>
+    <div class="gsec"><h4>Plain top</h4>${dots("top", TOP_COLORS, L.top)}</div>
+    <div class="gsec"><h4>Plain trousers</h4>${dots("pants", PANTS_COLORS, L.pants)}</div>
+    ` : ""}
+    ${drvTab9 === "watch" ? `${watchHtml()}` : ""}${drvTab9 === "models" ? `
     <div class="gsec"><h4>Your own models <small>head · top · pants · shoes · mask</small></h4>
     <p class="note">Wear your own 3D models as the head, top, trousers or shoes, or your own mask (a picture works too). Arms and legs always stay on, so tops and pants work like layers: size and nudge them to fit over the body. Friends in multiplayer see them too (big files take a while to reach them).</p>
     <div class="dseg">${PART_SLOTS.map(([id, n]) => `<button class="${id === drvSlot ? "on" : ""}" data-dpart-slot="${id}">${n}${myParts[id] ? " ✓" : ""}</button>`).join("")}</div>
     <div class="custom-grid">${card}</div></div>
-    ${petHtml()}
+    ` : ""}${drvTab9 === "pet" ? `${petHtml()}` : ""}${drvTab9 === "models" ? `
     <div class="gsec"><h4>Seats in custom cars <small>${custom ? "your car is custom" : "for uploaded car models"}</small></h4>
     <p class="note">For your own uploaded car model (or custom frame): line up where your driver and your passengers sit with your model's cabin. Glowing stand-ins show each seat in the car while you set them (the selected one in orange). Got a right-hand-drive (UK / European / Japanese) model? Tap <b>Swap sides</b>. Passengers riding with you use your seat positions. Your own cockpit view doesn't move.${custom ? "" : " <b>These only apply once your car has a custom body.</b>"}</p>
     <div class="dseg">${seatNames().map((n, i) => `<button class="${i === drvSeatSel ? "on" : ""}" data-dseat-pick="${i}">${n}</button>`).join("")}</div>
     ${drvSeatSel === 0 ? adjRows("s", SEAT_ROWS, myDriver.seat) : adjRows("q", PSEAT_ROWS, myDriver.pseat[drvSeatSel - 1])}
-    <div class="av-actions"><button class="ghost sm" data-dseat-show aria-pressed="${drvSeatShow}">${drvSeatShow ? "Hide the seat stand-ins" : "Show the seat stand-ins"}</button><button class="ghost sm" data-dseat-swap>${rhd() ? "Swap sides back (left-hand drive)" : "Swap sides (right-hand drive)"}</button><button class="ghost sm" data-dseat-reset>Reset ${drvSeatSel === 0 ? "driver seat" : "this seat"}</button></div></div>`;
+    <div class="av-actions"><button class="ghost sm" data-dseat-show aria-pressed="${drvSeatShow}">${drvSeatShow ? "Hide the seat stand-ins" : "Show the seat stand-ins"}</button><button class="ghost sm" data-dseat-swap>${rhd() ? "Swap sides back (left-hand drive)" : "Swap sides (right-hand drive)"}</button><button class="ghost sm" data-dseat-reset>Reset ${drvSeatSel === 0 ? "driver seat" : "this seat"}</button></div></div>` : ""}`;
 }
 var PET_ROWS = [["x", "Side to side", 0.02, -1, 1, cmF], ["y", "Down · up", 0.02, -1, 1, cmF], ["z", "Back · forward", 0.02, -1, 1, cmF], ["s", "Size", 0.05, 0.2, 3, pctF], ["yaw", "Turn", 15, -180, 180, degF]];
 function petHtml() {
@@ -111250,6 +111942,7 @@ function bindDriver(el) {
     renderGarage();
   });
   bindWatch(el);
+  wardBind9(el);
   el.querySelectorAll("[data-pet]").forEach((b) => b.onclick = () => {
     myPet.kind = b.dataset.pet;
     savePet();
@@ -114421,6 +115114,7 @@ function readPad() {
   if (P.up("y") && W2.padYT) {
     W2.padYT = 0;
     if (mode === "world" && play && !foot && !player.fly && !player.air && Math.abs(player.speed || 0) < 1.2 && !W2.dive) footToggle();
+    else if (free && !foot && P.down("b") && Math.abs(player.speed || 0) > 2.5 && diveOut9()) ;
     else if (play) {
       S.cam = (S.cam + 1) % 4;
       hudMsg(["CHASE CAM", "FAR CAM", "HOOD CAM", "COCKPIT CAM"][S.cam], 900);
@@ -116684,7 +117378,7 @@ function renderSettings() {
   $$("[data-settings]").forEach((el) => {
     const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
     const C2 = {
-      sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
+      sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Eating") + tog("eatSnd", "Eating sounds", "Crunching, chewing and slurping. Off unless you want it") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + seg("padLook", "Controller look speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], "The right stick") + tog("padInv", "Flip controller up and down", "Push the right stick up to look down") + tog("lookRecenter", "Looking around snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
@@ -118760,7 +119454,11 @@ function deerHit(h) {
   hudMsg("HIT A DEER!", 1200);
 }
 function crashDamage(speed, share = 1, mult = 1) {
-  if (speed > 5) hurt(Math.min(45, (speed - 5) * 1.1) * share * mult);
+  if (speed > 5) {
+    /* you're not in it any more: it's only the car that's hurt */
+    if (foot && W2.coast9) return void (invincible() || (player.hp = Math.max(8, (player.hp ?? HP_MAX) - Math.min(45, (speed - 5) * 1.1) * share * mult)));
+    hurt(Math.min(45, (speed - 5) * 1.1) * share * mult);
+  }
 }
 function waterHit(impact) {
   const p = player;
@@ -121008,6 +121706,12 @@ try {
     }
   };
   pedestrians.onToon = (R5) => smokePuff(R5.x, R5.y, R5.z, 0, 0, "#f2f2f2");
+  pedestrians.onFlop = (R5, v) => {
+    try {
+      Audio2.body && Audio2.body("land", 0.25 + v * 0.75);
+    } catch {
+    }
+  };
   pedestrians.onBonk = (R5) => {
     toonPop(R5.x, R5.y + 0.5, R5.z, "BONK!", "pow");
     try {
@@ -121062,6 +121766,7 @@ function yButton(v) {
 function footToggle() {
   if (W2.downT > 0) return;
   if (foot && foot.chute) return chuteOpen();
+  if (foot && foot.tmb) return;
   if (foot) return footEnter();
   if (chuteCan()) return bailOut();
   if (mode !== "world" || W2.dive || player.fly || W2.sink || W2.spawning || player.air) {
@@ -121070,7 +121775,14 @@ function footToggle() {
   }
   const outWet = !!W2.onWater && !world.frozen || inBoat();
   if (Math.abs(player.speed) > (outWet ? 4 : 2.5)) {
-    hudMsg("STOP THE CAR TO GET OUT", 1400);
+    /* still moving: tap again and you go anyway */
+    const now9 = performance.now(), can9 = !outWet && !vr.presenting && !(ride && ride.riding);
+    if (can9 && now9 - (W2.diveT || -1e9) < 1800) {
+      W2.diveT = 0;
+      if (diveOut9()) return;
+    }
+    W2.diveT = can9 ? now9 : 0;
+    hudMsg(can9 ? "STILL MOVING · AGAIN TO DIVE OUT" : "STOP THE CAR TO GET OUT", 1500);
     return;
   }
   const c = Math.cos(player.yaw), sn = Math.sin(player.yaw), ok = (x2, z2) => !world.collide(x2, z2, 0.4) && (!world.inWater(x2, z2) || dockAt(x2, z2) != null), bw = inBoat() ? TYPES2[boatType()].beam / 2 + 0.7 : 1.9;
@@ -121506,7 +122218,7 @@ function makeDoorPanel(m, S2) {
 function doorSound(open) {
   const d = camera.position.distanceTo(_fk2.set(player.x, (player.y || 0) + 1, player.z));
   try {
-    Audio2.door(open, Math.max(0.15, Math.min(1, 1.25 - d / 30)));
+    Audio2.door(open, Math.max(0.15, Math.min(1, 1.25 - d / 30)) * (foot && (foot.sneak || foot.anim && foot.anim.hush) ? 0.3 : 1));
   } catch {
   }
 }
@@ -121543,9 +122255,11 @@ function seatCrouch(S2) {
   const sh = myWalker && myWalker.d.standH || 1.64;
   return Math.max(0, foot.y + sh - ((player.y || 0) + S2.ey + 0.02));
 }
+/* are you in a hurry, or keeping quiet? */
+var hurry9 = () => !!(foot && !foot.sneak && (foot.loud === 2 || foot.sp > 4.2));
 function carOutStart(x, z) {
-  const S2 = seatInfo(), to = toCar(x, z), [sx, sz] = cw(S2.x, S2.z);
-  foot.anim = { kind: "out", t: 0, S: S2, to, mesh: player.mesh, b1: player.yaw + S2.side * Math.PI / 2 * 0.62 };
+  const S2 = seatInfo(), to = toCar(x, z), [sx, sz] = cw(S2.x, S2.z), rush = !!(keys.ShiftLeft || keys.ShiftRight || touchKeys.fRun || police && police.stars > 0);
+  foot.anim = { kind: "out", t: 0, S: S2, to, mesh: player.mesh, b1: player.yaw + S2.side * Math.PI / 2 * 0.62, fast: rush };
   foot.x = sx;
   foot.z = sz;
   foot.body = player.yaw;
@@ -121555,18 +122269,27 @@ function carOutStart(x, z) {
   doorSound(true);
 }
 function carInStart() {
-  const S2 = seatInfo();
-  foot.anim = { kind: "in", ph: "walk", t: 0, S: S2, mesh: player.mesh, stuck: 0, last: null, way: [] };
+  const S2 = seatInfo(), fast = hurry9(), hush = !!foot.sneak;
+  foot.anim = { kind: "in", ph: "walk", t: 0, S: S2, mesh: player.mesh, stuck: 0, last: null, way: [], fast, hush };
   const [lx, lz] = toCar(foot.x, foot.z), HL = 2.9, sx = S2.side * 1.9;
   if (!S2.bike && Math.abs(lz) < HL + 0.6 && lx * S2.side < 1.1) {
+    /* running at the wrong side of it: straight over the bonnet */
+    if (fast && lx * S2.side < -0.9 && !(performance.now() - (foot.hood9 || -1e9) < 2500) && !rigSpec(player.model) && !/van|truck|monster|bus/.test(player.model) && Math.abs((player.y || 0) - foot.y) < 0.6) {
+      const to = cw(S2.side * 1.75, 1.5);
+      if (!world.collide(to[0], to[1], 0.32, foot.y + 0.3)) {
+        foot.anim.way.push([Math.sign(lx) * 1.62, 1.5]);
+        foot.anim.hood = to;
+        return;
+      }
+    }
     const cz = Math.abs(lz) > HL - 0.4 ? Math.sign(lz) * HL : lz >= S2.z ? HL : -HL;
     if (lx * S2.side < -0.9) foot.anim.way.push([Math.sign(lx) * 1.9, cz]);
     foot.anim.way.push([sx, cz]);
   }
 }
 function carAnimStep(dt) {
-  const A = foot.anim, S2 = A.S;
-  A.t += dt;
+  const A = foot.anim, S2 = A.S, q9 = A.fast ? 1.75 : A.hush ? 0.75 : 1;
+  A.t += A.ph === "walk" ? dt : dt * q9;
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
   if (foot.down > 0 || player.mesh !== A.mesh) {
     foot.anim = null;
@@ -121601,7 +122324,7 @@ function carAnimStep(dt) {
     if (t3 >= 1.35) {
       foot.anim = null;
       foot.crouch = 0;
-      foot.sp = 0;
+      foot.sp = A.fast ? 3 : 0;
     }
     return;
   }
@@ -121609,13 +122332,24 @@ function carAnimStep(dt) {
   if (A.ph === "walk") {
     const dx = door[0] - foot.x, dz = door[1] - foot.z, d = hyp2(dx, dz);
     if (A.way.length && (d < 0.45 || A.t > 3)) {
+      if (A.hood) {
+        const to = A.hood, here = d < 0.7;
+        foot.anim = null;
+        foot.hood9 = performance.now();
+        if (here) {
+          foot.vlt = null;
+          vaultStart({ kind: "slide", h: 1, a: Math.atan2(to[0] - foot.x, to[1] - foot.z), to, y1: foot.y, d: 0.75 });
+          foot.vlt && (foot.vlt.in9 = true, foot.vlt.v = 5);
+        } else carInStart();
+        return;
+      }
       A.way.shift();
       A.t = 0;
       A.stuck = 0;
       return;
     }
     if (d > 0.22 && A.t < 6) {
-      footMove(dt, 0, Math.min(1, d / 0.6 + 0.3), Math.atan2(dx, dz), 2.6);
+      footMove(dt, 0, Math.min(1, d / 0.6 + 0.3), Math.atan2(dx, dz), A.fast ? 6.2 : A.hush ? 1.5 : 2.6);
       if (A.last) {
         const moved = hyp2(foot.x - A.last[0], foot.z - A.last[1]);
         A.stuck = moved < 0.2 * dt ? A.stuck + dt : 0;
@@ -121652,7 +122386,11 @@ function carAnimStep(dt) {
   foot.body = LA(A.b1, player.yaw, k);
   foot.sp = t2 < 0.4 ? 0.9 : 0;
   foot.ph += foot.sp * dt * gaitRate(foot.sp);
+  /* in a rush you jump the last bit and drop into the seat */
+  if (A.fast && !S2.bike) foot.jy = 0.2 * Math.sin(Math.PI * Math.min(1, t2 / 0.62));
   if (t2 >= 0.62) {
+    foot.jy = 0;
+    if (A.fast) camShake = Math.max(camShake, 0.12);
     foot.anim = null;
     foot.crouch = 0;
     footEnter(true, false);
@@ -122372,7 +123110,7 @@ function footEnter(force, anim = !force) {
     return;
   }
   if (foot.room) foot.room = null;
-  if (foot.anim) return;
+  if (foot.anim || foot.tmb && !force) return;
   const d = inBoat() ? 4 * hullDist(foot.x, foot.z, player.x, player.z, player.yaw, boatType()) / 3 : hyp2(foot.x - player.x, foot.z - player.z);
   if (inBoat() || foot.swim) anim = false;
   if (!force && net.active) {
@@ -122804,7 +123542,7 @@ function vaultStart(V3) {
 }
 function vaultCheck(col3, dt) {
   const push3 = foot.dir != null && foot.sp > 0.6 ? -(Math.sin(foot.dir) * col3.nx + Math.cos(foot.dir) * col3.nz) : 0;
-  if (col3.top == null || col3.top - foot.y > 1.5 || col3.top - foot.y < 0.12 || push3 < 0.55 || foot.jy > 0 || foot.down > 0 || foot.anim || foot.tram || foot.swim || foot.vlt) {
+  if (col3.top == null || col3.top - foot.y > 1.5 || col3.top - foot.y < 0.12 || push3 < 0.55 || foot.jy > 0 || foot.down > 0 || foot.anim || foot.tram || foot.swim || foot.vlt || foot.tmb) {
     foot.vPush = Math.max(0, (foot.vPush || 0) - dt);
     return;
   }
@@ -122851,6 +123589,10 @@ function vaultStep(dt) {
     foot.vlt = null;
     foot.jy = foot.jv = 0;
     foot.sp = V3.v * 0.8;
+    if (V3.in9) {
+      foot.sp = 5;
+      carInStart();
+    }
     try {
       Audio2.body && Audio2.body("land", 0.4);
       vr.presenting && vr.pulse(0.3, 40);
@@ -130395,7 +131137,7 @@ function clerkStep(dt) {
 }
 function footJump() {
   if (foot && foot.chute) return chuteOpen();
-  if (!foot || foot.jy > 0 || foot.anim || foot.vlt) return;
+  if (!foot || foot.jy > 0 || foot.anim || foot.vlt || foot.tmb) return;
   if (foot.swim) {
     diveTap9(-1);
     return;
@@ -130666,7 +131408,7 @@ function footFire(w2, o, dir) {
 }
 var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross", t: 0.3, dmg: 13, reach: 1.6, push: 1.6 }, { k: "kick", t: 0.46, dmg: 20, reach: 1.9, push: 2.4 }];
 function footAttack() {
-  if (foot && (foot.anim || foot.vlt)) return;
+  if (foot && (foot.anim || foot.vlt || foot.tmb)) return;
   if (!foot || paused || foot.down > 0) return;
   if (foot.swim) {
     hudMsg("NOT WHILE YOU'RE SWIMMING", 1200);
@@ -130802,6 +131544,10 @@ function meleeStep(dt) {
 var footJoy = { x: 0, y: 0, id: null };
 var footCam = { yaw: 0, pitch: 0.28, dist: 4.2 };
 function footFlat(dt) {
+  if (foot.tmb) {
+    diveStep9(dt);
+    return;
+  }
   if (foot.anim) {
     foot.vlt = null;
     carAnimStep(dt);
@@ -131179,8 +131925,10 @@ function footBody(dt) {
     }
     foot.leanNet = P.lean;
   }
-  const dn = Math.max(0, foot.down || 0), lie = Math.min(1, dn / 0.5) * (foot.jy > 0.05 ? 0.8 : 1);
-  if (dn > 0) {
+  if (W2.sleep) foot.bed9 = true;
+  else if (!(foot.down > 0)) foot.bed9 = false;
+  const dn = Math.max(0, foot.down || 0), limp9 = limpMe9(foot, d, dt, { dn: foot.bed9 || foot.swim || foot.tram || W2.board || W2.flight ? 0 : dn, x: foot.x, y: foot.y, z: foot.z, vx: foot.kvx || 0, vy: foot.jv || 0, vz: foot.kvz || 0 }), lie = Math.min(1, dn / 0.5) * (foot.jy > 0.05 ? 0.8 : 1);
+  if (dn > 0 && !limp9) {
     foot.roll = (foot.roll || 0) + (foot.jy > 0.05 ? (foot.spin || 0) * dt : 0);
     d.g.rotation.set(-lie * Math.PI / 2 * 0.95, h + (foot.roll || 0), 0, "YXZ");
     d.g.position.y = foot.y + foot.jy + (d.standH || 1.64) * (1 - lie) + 0.18 * lie;
@@ -131215,6 +131963,7 @@ function footBody(dt) {
   }
   if (foot.dump) dumpBody(d);
   if (foot.vlt) vaultBody(d);
+  if (foot.tmb) rollBody9(d, foot.x, foot.y + foot.jy, foot.z, foot.tmb.a, foot.tmb.ang, foot.tmb.k, foot.tmb.side);
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
   if (W2.showerP) showerPose(d);
@@ -132858,7 +133607,7 @@ function biteDone(it, nb) {
     needFeed9(a / nb, b / nb);
   }
   try {
-    it.kind === "food" && Audio2.bite9 ? Audio2.bite9(BITE_BOX9.test(it.id) || /apple|carrot|crisp|cookie|chip/i.test(it.name || "") ? 1 : 0) : Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
+    if (S.eatSnd) it.kind === "food" && Audio2.bite9 ? Audio2.bite9(BITE_BOX9.test(it.id) || /apple|carrot|crisp|cookie|chip/i.test(it.name || "") ? 1 : 0) : Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
   } catch {
   }
 }
@@ -135041,7 +135790,7 @@ function closetOpen() {
     closetEl.id = "closet";
     closetEl.className = "closet-ui";
     closetEl.hidden = true;
-    closetEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-closet-title>👕 Your closet</b><small>Change how you look: style, build, body, face, hair, clothes. Everyone sees it.</small></div><button class="primary" data-closet-done>Done</button></div><div class="closet-body" data-garage data-variant="closet"></div></div>';
+    closetEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-closet-title>👕 Your closet</b><small>Everyone you play with sees you like this.</small></div><button class="primary" data-closet-done>Done</button></div><div class="closet-body" data-garage data-variant="closet"></div></div>';
     document.body.appendChild(closetEl);
     for (const ev of ["pointerdown", "touchstart", "wheel"]) closetEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     closetEl.querySelector("[data-closet-done]").onclick = () => {
@@ -135078,6 +135827,182 @@ function closetClose() {
   hudMsg("👕 LOOKING GOOD", 1200);
 }
 var CASE_CUSTOM_COST = 4999;
+/* ---------- out of a moving car. Tap get out twice: over the side, tuck, and roll it off. The car carries on without you. Up to about 55 mph you
+   roll up onto your feet still running; faster than that and the road wins ---------- */
+function diveOut9() {
+  if (!player || foot || mode !== "world" || paused || vr.presenting || ride?.riding || W2.dive || player.fly || player.air || W2.sink || W2.spawning || W2.wreck > 0 || inBoat() || W2.onWater && !world.frozen) return false;
+  const v = hyp2(player.vx, player.vz), S2 = seatInfo(), ok = (x, z) => !world.collide(x, z, 0.35, (player.y || 0) + 0.3) && !world.inWater(x, z);
+  let sd = 0;
+  for (const s of [S2.side, -S2.side]) {
+    const [x, z] = cw(s * (S2.bike ? 0.9 : 1.62), S2.z);
+    if (ok(x, z)) {
+      sd = s;
+      break;
+    }
+  }
+  if (!sd) {
+    hudMsg("NO ROOM TO JUMP", 1200);
+    return true;
+  }
+  const [x, z] = cw(sd * (S2.bike ? 0.9 : 1.62), S2.z), gy = world.groundY(x, z, (player.y || 0) + 0.5), c = Math.cos(player.yaw) * sd, s = -Math.sin(player.yaw) * sd, out = 2.4 + Math.min(1.6, v * 0.06);
+  const vx = player.vx * 0.8 + c * out, vz = player.vz * 0.8 + s * out, y = Number.isFinite(gy) ? gy : player.y || 0, a = Math.atan2(vx, vz);
+  foot = { x, z, y, yaw: player.yaw, body: a, ph: 0, sp: 0, jy: Math.max(0.3, Math.min(1.5, (player.y || 0) - y + (S2.bike ? 0.35 : 0.3))), jv: 1.7, atkT: 0 };
+  foot.tmb = { t: 0, ph: "air", vx, vz, v, a, ang: 0, k: 0, side: -sd * 0.35, puff: 0 };
+  $("#fCrouch") && $("#fCrouch").classList.remove("on");
+  footCam.yaw = player.yaw;
+  footCam.pitch = 0.24;
+  footCam.last = null;
+  document.body.classList.add("on-foot");
+  $("#footUi").hidden = false;
+  footJoy.x = footJoy.y = 0;
+  if (autoDrive) setAutoDrive(false, true);
+  player.boosting = false;
+  W2.engineOff = true;
+  W2.vrSet = 0;
+  W2.coast9 = { t: 0, w: Math.random() * 6 };
+  try {
+    if (makeDoor()) carDoor.want = 1.1;
+    doorSound(true);
+    Audio2.body && Audio2.body("jump", 1);
+  } catch {
+  }
+  setTimeout(() => {
+    try {
+      foot && !foot.anim && carDoor.pivot && shutDoor();
+    } catch {
+    }
+  }, 1500);
+  hudMsg(v > 24 ? "💨 THAT'S WAY TOO FAST" : "💨 BAIL!", 1200);
+  return true;
+}
+/* the car, with nobody in it: it rolls on, wanders a little, and stops when it's run out of push or road */
+function coast9(dt) {
+  const C = W2.coast9;
+  if (!C) return;
+  C.t += dt;
+  const p = player, v = hyp2(p.vx, p.vz), l = v || 1;
+  if (!foot || foot.anim || p.fly || C.t > 16 || C.t > 0.5 && v < 0.5 || foot.room) return void (W2.coast9 = null);
+  if (world.inWater && !world.frozen && world.inWater(p.x + p.vx / l * (3 + v * 0.12), p.z + p.vz / l * (3 + v * 0.12))) {
+    const k = Math.exp(-dt * 7);
+    p.vx *= k, p.vz *= k;
+  }
+  Object.assign(p.input, { throttle: 0, brake: 0.05 + Math.min(0.25, C.t * 0.02), steer: Math.sin(C.t * 0.7 + C.w) * 0.05, boost: false, handbrake: false });
+}
+function diveStep9(dt) {
+  const T3 = foot.tmb;
+  T3.t += dt;
+  if (foot.down > 0 || foot.room || foot.anim || foot.swim || W2.downT > 0) {
+    foot.tmb = null;
+    if (foot.swim) try {
+      Audio2.splash && Audio2.splash();
+    } catch {
+    }
+    return footMove(dt, 0, 0, foot.body, 0);
+  }
+  if (T3.ph === "air") {
+    /* head down, knees coming up */
+    T3.k = Math.min(0.92, 0.12 + T3.t * 2.6);
+    T3.ang = Math.min(1.65, T3.t * T3.t * 10 + T3.t * 1.8);
+    foot.kvx = T3.vx, foot.kvz = T3.vz;
+    footMove(dt, 0, 0, T3.a, 0);
+    foot.body = T3.a;
+    if (foot.jy > 0 && T3.t < 6) return;
+    const v = hyp2(T3.vx, T3.vz), gr = footOn9(), soft = gr === "grass" || gr === "snow";
+    T3.ph = "roll", T3.t = 0, T3.v0 = Math.max(2.8, v), T3.v1 = 2.6;
+    T3.T = Math.max(0.55, Math.min(2.4, (T3.v0 - T3.v1) / (soft ? 8 : 6.5)));
+    T3.D = (T3.v0 + T3.v1) / 2 * T3.T, T3.p = 0, T3.a0 = T3.ang, T3.N = Math.max(1, Math.round(1.25 * T3.T)) * Math.PI * 2;
+    T3.dust = soft ? "#b8ae96" : "#cfcfcf", T3.wipe = T3.v > 25 ? 0.45 : 9;
+    try {
+      Audio2.thud && Audio2.thud(Math.min(1, 0.35 + v / 40));
+      Audio2.scratch && Audio2.scratch(Math.min(1, v / 18));
+      camShake = Math.max(camShake, Math.min(0.5, 0.12 + v * 0.015));
+    } catch {
+    }
+    const dmg = (T3.v - 11) * (soft ? 1.1 : 1.6);
+    if (dmg > 0) meHurt(Math.min(48, dmg));
+    if (!foot || foot.down > 0 || W2.downT > 0) return;
+  }
+  const u = Math.min(1, T3.t / T3.T), v = T3.v0 + (T3.v1 - T3.v0) * u, fx = Math.sin(T3.a), fz = Math.cos(T3.a), x0 = foot.x, z0 = foot.z;
+  T3.p = (T3.v0 * u + (T3.v1 - T3.v0) * u * u / 2) * T3.T / T3.D;
+  /* round and round, over onto your feet in a squat, and up out of it into a run */
+  const end9 = T3.N + 0.5, up9 = u < 1 ? 0 : _ease((T3.t - T3.T) / 0.3);
+  T3.ang = u < 1 ? T3.a0 + (end9 - T3.a0) * T3.p : end9 - 0.42 * up9;
+  T3.k = u < 1 ? 0.95 - 0.42 * _ease((T3.ang - (T3.N - 0.35)) / 0.85) : 0.53 * (1 - up9);
+  foot.kvx = fx * v, foot.kvz = fz * v;
+  footMove(dt, 0, 0, T3.a, 0);
+  foot.body = foot.dir = T3.a;
+  if ((T3.puff -= dt) <= 0 && v > 3.5) {
+    T3.puff = 0.08;
+    try {
+      smokePuff(foot.x, foot.y + 0.12, foot.z, 0, 0, T3.dust);
+    } catch {
+    }
+  }
+  const went = hyp2(foot.x - x0, foot.z - z0);
+  if (dt > 0 && v > 5 && went < v * dt * 0.45) {
+    /* into something solid */
+    foot.kvx = -fx * 1.5, foot.kvz = -fz * 1.5;
+    foot.down = 1.4;
+    meCd = 0;
+    meHurt(Math.min(30, v * 1.3));
+    try {
+      Audio2.thud && Audio2.thud(0.8);
+    } catch {
+    }
+    foot && (foot.tmb = null);
+    return;
+  }
+  if (u > T3.wipe) {
+    foot.down = 2;
+    foot.jv = 2.6, foot.jy = 0.02;
+    foot.tmb = null;
+    hudMsg("OW. OW. OW. OW.", 1500);
+    return;
+  }
+  if (up9 >= 1) {
+    foot.tmb = null;
+    foot.sp = 3;
+    foot.kvx = fx * 1.2, foot.kvz = fz * 1.2;
+    foot.ph = Math.PI * 0.5;
+    if (!fpOn()) foot.yaw = foot.body;
+    hudMsg("🤸 NAILED IT", 1100);
+  }
+}
+/* you (or a friend) knocked flying: the same limp body as everybody else, kept near where the game says you are, and up on your feet again from
+   however you ended up. o: { dn: how long you're down for, x, y, z, vx, vy, vz } */
+function limpMe9(H, d, dt, o) {
+  if (!(o.dn > 0) || !d.limp9) return H.rag9 = null, false;
+  let R = H.rag9;
+  if (!R || R.d9 !== d) {
+    R = H.rag9 = ragNew9(d, { g: 16, b: 0.24 });
+    if (!R) return false;
+    R.d9 = d;
+    R.q0 = new Float32Array(24);
+    R.x = o.x, R.z = o.z;
+    const v = hyp2(o.vx, o.vz);
+    ragPush9(R, o.vx || 0.01, o.vy || 0, o.vz || 0.01, v > 0.6 ? -Math.min(7, 0.6 + v * 0.4) : 0.5, 0.1, 0.8);
+  }
+  const J = d.limp9, Q0 = R.q0, qs = _lmQ9.copy(d.g.quaternion), px = d.g.position.x, py = d.g.position.y, pz = d.g.position.z, hx = d.head ? d.head.rotation.x : 0;
+  J.get(Q0);
+  R.gy = o.y, R.gx = R.x, R.gz = R.z, R.sx = R.sz = 0;
+  if (dt > 0 && R.still < 0.8) ragStep9(R, dt);
+  const dx = o.x - R.x, dz = o.z - R.z, k = dx * dx + dz * dz > 36 ? 1 : 1 - Math.exp(-dt * 8);
+  ragMove9(R, dx * k, 0, dz * k);
+  ragShow9(R, d);
+  const up = _ease(1 - o.dn / 0.6);
+  if (up > 0) {
+    const Q = R.Q;
+    for (let i = 0; i < 24; i++) Q[i] += (Q0[i] - Q[i]) * up;
+    J.set(Q);
+    const g = d.g, e = up * up * (3 - 2 * up);
+    g.quaternion.slerp(qs, e);
+    g.position.set(g.position.x + (px - g.position.x) * e, g.position.y + (py - g.position.y) * Math.min(1, up * 0.85 + e * 0.15), g.position.z + (pz - g.position.z) * e);
+    if (d.head) d.head.rotation.set(R.hx + (hx - R.hx) * e, 0, R.hz * (1 - e));
+  }
+  return true;
+}
+var _lmQ9 = new THREE76.Quaternion();
+
 var CASE_PITCH = ["It's military grade, bro.", "Drop it off a building. Go ahead.", "Every case is hand-crafted. By me. Right now.", "Honestly? You can't put a price on protection. But I did.", "Free screen protector! (It is $300.)", "Celebrities buy these. Probably."];
 var studioEl = null;
 var studioDraft = null;
@@ -136293,7 +137218,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel;
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx()], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
+    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx(), foot.tmb ? +(1 + foot.tmb.ang % 6.283185).toFixed(2) : foot.down > 0.5 && !foot.bed9 && !foot.swim ? 20 : 0], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -136562,6 +137487,20 @@ function walkerStep(r, id, look, vp, fw, dt) {
     W22.swT = (W22.swT || 0) + dt * (0.8 + W22.sp * 0.35);
     W22.dv = (W22.dv || 0) + (-10 - fw[2] - (W22.dv || 0)) * Math.min(1, dt * 5);
     swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z, W22.dv > 0.8 ? 1 : 0);
+  }
+  {
+    /* rolling out of a car, or knocked flying */
+    const fx9 = vp[15] || 0, h9 = Math.max(1e-3, dt), vx9 = (W22.x - (W22.lx9 ?? W22.x)) / h9, vz9 = (W22.z - (W22.lz9 ?? W22.z)) / h9;
+    W22.lx9 = W22.x, W22.lz9 = W22.z;
+    W22.dn9 = fx9 >= 20 && !tc && !RP ? 1 : Math.max(0, Math.min(0.6, W22.dn9 || 0) - dt);
+    limpMe9(W22, d, dt, { dn: W22.dn9, x: W22.x, y: W22.y, z: W22.z, vx: Math.max(-14, Math.min(14, vx9)), vy: 1.5, vz: Math.max(-14, Math.min(14, vz9)) });
+    const ro9 = fx9 >= 1 && fx9 < 8;
+    if (ro9 || W22.rk9 > 0.02) {
+      const w9 = ro9 ? (((fx9 - 1 - (W22.ra9 || 0)) % 6.283185) + 6.283185) % 6.283185 : 0;
+      W22.ra9 = (W22.rk9 > 0.02 ? (W22.ra9 || 0) : fx9 - 1) + (w9 < 4.5 ? w9 * Math.min(1, dt * 12) : 0);
+      W22.rk9 = (W22.rk9 || 0) + ((ro9 ? 0.95 : 0) - (W22.rk9 || 0)) * Math.min(1, dt * 9);
+      rollBody9(d, W22.x, W22.y + Math.max(0, Math.min(4, fw[2] || 0)), W22.z, W22.h, ro9 ? W22.ra9 : Math.ceil((W22.ra9 - 0.5) / 6.283185) * 6.283185, W22.rk9);
+    } else W22.ra9 = 0;
   }
   workFriend9(id, W22, d, T3[0] || T3[1]);
   if (POOL.T && !T3[0] && !T3[1]) poolPose(id, d);
@@ -140056,7 +140995,7 @@ function renderMaps() {
   }
   grid.innerHTML = list.map((m) => m.kind === "model" ? `<div class="map-card" data-mid="${m.id}"><canvas width="320" height="200"></canvas><div class="mc-b"><span class="tagimp">3D world</span><h4>${escapeHtml(m.name)}</h4><p class="sub">${escapeHtml(m.ext.toUpperCase())} · ${fmtBytes(m.bytes || 0)} · size ×${m.mult}${m.rot ? " · turned " + m.rot * 90 + "°" : ""}${m.zup ? " · stood up" : ""}</p><p class="sub">Drive anywhere on your model (World Drive)</p>
     <div class="mc-act"><button class="go" data-ma="drive">Drive</button><button data-ma="size">Size ×${m.mult}</button><button data-ma="turn">Turn 90°</button><button data-ma="zup">${m.zup ? "Lay flat" : "Stand up"}</button><button data-ma="del">Delete</button></div></div></div>` : `<div class="map-card" data-mid="${m.id}"><canvas width="320" height="200"></canvas><div class="mc-b">${m.imported ? '<span class="tagimp">Imported</span>' : ""}<h4>${escapeHtml(m.name)}</h4><p class="sub">${escapeHtml(m.place)} · ${escapeHtml(themeName(m.theme))}</p><p class="sub">${mapStats(m)}</p>
-    <div class="mc-act"><button class="go" data-ma="race">Race</button><button data-ma="edit">Edit</button><button data-ma="export">Export</button><button data-ma="del">Delete</button></div></div></div>`).join("");
+    <div class="mc-act"><button class="go" data-ma="race">Race</button><button data-ma="edit">Edit</button><button data-ma="dup">Copy</button><button data-ma="export">Export</button><button data-ma="del">Delete</button></div></div></div>`).join("");
   grid.querySelectorAll(".map-card").forEach((card) => {
     const m = list.find((x) => x.id === card.dataset.mid);
     try {
@@ -140089,6 +141028,11 @@ function renderMaps() {
         Audio2.setMusic(S.music);
         startStoryLoading(mapLevel(m));
       } else if (a === "edit") openEditor(m);
+      else if (a === "dup") {
+        const c = cleanMap({ ...m, id: newId(), name: (m.name + " 2").slice(0, 40), created: Date.now(), edited: Date.now() }, Object.keys(THEMES));
+        c && upsertMap(c);
+        renderMaps();
+      }
       else if (a === "export") exportMap(m);
       else if (a === "del") {
         if (b.dataset.sure) {
@@ -140145,35 +141089,99 @@ $("#mapFile").onchange = async (e) => {
 var editor = null;
 var edMap = null;
 var edT = 0;
+var ED9 = { shut: false, more: false };
+var ED9_SHAPES = [["oval", "Oval"], ["gp", "Grand Prix"], ["hairpins", "Hairpins"], ["city", "City blocks"], ["bean", "Bean"], ["coast", "Winding"], ["random", "Surprise me"]];
+/* a little picture of a lap, drawn from its points */
+function edIcon9(pts) {
+  const L = smoothLoop(pts, 90), xs = L.map((p) => p[0]), zs = L.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), s = Math.min(52 / (x1 - x0), 34 / (z1 - z0)), d = L.map((p, i) => (i ? "L" : "M") + (32 + (p[0] - (x0 + x1) / 2) * s).toFixed(1) + " " + (22 + (p[1] - (z0 + z1) / 2) * s).toFixed(1)).join("") + "Z";
+  return `<svg viewBox="0 0 64 44" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/></svg>`;
+}
+function edBuild9() {
+  $("#edShapes").innerHTML = ED9_SHAPES.map(([k, n]) => `<button data-eds="${k}">${k === "random" ? '<svg viewBox="0 0 64 44" aria-hidden="true"><rect x="17" y="7" width="30" height="30" rx="7" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="25" cy="15" r="3" fill="currentColor"/><circle cx="39" cy="15" r="3" fill="currentColor"/><circle cx="32" cy="22" r="3" fill="currentColor"/><circle cx="25" cy="29" r="3" fill="currentColor"/><circle cx="39" cy="29" r="3" fill="currentColor"/></svg>' : edIcon9(EDSHAPE9[k])}<span>${n}</span></button>`).join("");
+  $("#edThemes").innerHTML = Object.entries(THEMES).map(([k, t2]) => `<button data-edt="${k}"><i style="background:linear-gradient(${t2.sky[0]},${t2.sky[1]} 58%,${t2.ground} 60%)"></i><span>${escapeHtml(themeName(k))}</span></button>`).join("");
+  $$("#edShapes [data-eds]").forEach((b) => b.onclick = () => {
+    editor.put(edShape9(b.dataset.eds));
+    edMode9("shape");
+    Audio2.click();
+  });
+  $$("#edThemes [data-edt]").forEach((b) => b.onclick = () => {
+    edMap.theme = b.dataset.edt;
+    editor.theme = THEMES[edMap.theme];
+    editor.draw();
+    edStats();
+    Audio2.click();
+  });
+  $$("#s-editor [data-edn]").forEach((b) => b.onclick = () => {
+    const [k, d] = b.dataset.edn.split(":"), [lo, hi] = k === "laps" ? [1, 20] : [0, 7];
+    edMap[k] = Math.max(lo, Math.min(hi, edMap[k] + +d));
+    edStats();
+    Audio2.click();
+  });
+}
+/* the canvas runs under the buttons: tell it how much of each side they cover */
+function edPad9() {
+  if (!editor || $("#s-editor").hidden) return;
+  const R = (q) => $(q).getBoundingClientRect(), c = R("#edCanvas"), d = R(".ed9-dock"), s = R("#edStats"), w2 = R("#edWarn"), h = R("#edHelp"), side = d.height > d.width;
+  editor.pad = [Math.max(R(".ed9-top").bottom, s.bottom, w2.bottom) - c.top + 2, 58, (side ? h.height ? c.bottom - h.top : 0 : c.bottom - (h.height ? h.top : d.top)) + 6, side ? d.right - c.left + 4 : 4];
+}
+function edMode9(m) {
+  editor.mode = m;
+  editor.sel = -1;
+  $$("#s-editor [data-edm]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.edm === m));
+  edHelp9();
+  edButtons9();
+  editor.draw();
+}
+function edHelp9(txt) {
+  $("#edHelp").textContent = txt || (editor.mode === "draw" ? "Draw your lap in one go. Lift off and it joins up by itself." : editor.sel >= 0 ? "" : "Drag a point to bend the road. Pull a + to add one.");
+}
+function edButtons9() {
+  if (!editor || !editor.map) return;
+  $("#edUndo").disabled = !editor.undoL.length;
+  $("#edRedo").disabled = !editor.redoL.length;
+  const on = editor.sel >= 0 && editor.mode === "shape";
+  $("#edPick").hidden = !on;
+  $("#edDel").disabled = editor.map.pts.length <= 4;
+  $("#edStart").hidden = editor.sel < 1;
+}
 function openEditor(m, fresh = false) {
   edMap = JSON.parse(JSON.stringify(m));
   edMap.fresh = fresh;
   show("editor");
-  if (!editor) editor = new MapEditor($("#edCanvas"), (map, kind) => {
-    if (kind === "edit") {
-      map.edited = Date.now();
-      edStats();
-    } else if (kind === "live") {
-      clearTimeout(edT);
-      edT = setTimeout(() => {
+  if (!editor) {
+    editor = new MapEditor($("#edCanvas"), (map, kind) => {
+      if (kind === "small") edHelp9("That one's too small. Draw a bigger loop.");
+      else if (kind === "live") {
+        clearTimeout(edT);
+        edT = setTimeout(edQuick9, 40);
+      } else if (kind !== "select") {
         map.edited = Date.now();
         edStats();
-      }, 120);
-    }
-    $("#edDel").disabled = editor.sel < 0 || map.pts.length <= 4;
-  });
-  $("#edTheme").innerHTML = Object.keys(THEMES).map((k) => `<option value="${k}">${escapeHtml(themeName(k))}</option>`).join("");
+      }
+      if (kind === "drawn") {
+        edMode9("shape");
+        edHelp9("There's your track. Drag any point to change it.");
+        Audio2.chime && Audio2.chime(4);
+      } else if (kind !== "small") edHelp9();
+      edButtons9();
+    });
+    edBuild9();
+    new ResizeObserver(edPad9).observe($(".ed9-dock"));
+    window.addEventListener("keydown", edKey9, true);
+  }
   $("#edName").value = edMap.name;
   $("#edPlace").value = edMap.place;
-  $("#edTheme").value = edMap.theme;
-  $("#edLaps").value = edMap.laps;
-  $("#edRivals").value = edMap.rivals;
   $("#edSkill").value = edMap.skill;
   $("#edHills").value = edMap.hills;
+  ED9.shut = !fresh && innerWidth < 760;
+  $("#s-editor").classList.toggle("shut", ED9.shut);
+  $("#edMore").hidden = true;
   requestAnimationFrame(() => {
+    editor.padF = edPad9;
     editor.open(edMap, THEMES[edMap.theme]);
+    edMode9("shape");
     edStats();
-    $("#edDel").disabled = true;
+    editor.fit();
   });
 }
 function edFields() {
@@ -140181,34 +141189,58 @@ function edFields() {
   if (!m) return;
   m.name = $("#edName").value.trim() || "Custom Track";
   m.place = $("#edPlace").value.trim() || "Custom map";
-  m.theme = $("#edTheme").value;
-  m.laps = Math.max(1, Math.min(20, Math.round(+$("#edLaps").value || 3)));
-  m.rivals = Math.max(0, Math.min(7, Math.round(+$("#edRivals").value || 0)));
   m.skill = +$("#edSkill").value;
   m.hills = +$("#edHills").value;
   m.edited = Date.now();
 }
+/* while you're still dragging: just the numbers that come free with the line */
+function edQuick9() {
+  const q = editor && editor.lap;
+  if (!q || !edMap) return;
+  const t2 = Math.round(q.time), bad = q.min < 16;
+  $("#edStats").innerHTML = `<span><small>Lap</small><b>${distTxt(q.len)}</b></span><span><small>About</small><b>${Math.floor(t2 / 60)}:${String(t2 % 60).padStart(2, "0")}</b></span><span class="${bad ? "bad" : ""}"><small>Tightest</small><b>${shortTxt(q.min)}</b></span>${ED9.c ? `<span><small>Corners</small><b>${ED9.c}</b></span>` : ""}`;
+}
 function edStats() {
   const m = edMap;
-  if (!m) return;
+  if (!m || !editor || !editor.lap) return;
   edFields();
   $("#edSkillV").textContent = m.skill < 0.88 ? "relaxed" : m.skill < 1 ? "quick" : m.skill < 1.1 ? "fast" : "ruthless";
   $("#edHillsV").textContent = m.hills < 0.15 ? "flat" : m.hills < 0.8 ? "gentle" : m.hills < 1.4 ? "rolling" : "mountainous";
+  $("#edLaps").textContent = m.laps;
+  $("#edRivals").textContent = m.rivals || "none";
+  $$("#edThemes [data-edt]").forEach((b) => b.classList.toggle("on", b.dataset.edt === m.theme));
+  $("#edThemeV").textContent = themeName(m.theme);
   let I = null;
   try {
-    I = trackInfo(mapLevel(m));
+    const lv = mapLevel(m);
+    I = trackInfo(lv);
+    edHillPic9(trackShape(lv), I);
   } catch {
   }
-  $("#edStats").textContent = I ? `${distTxt(I.length)} lap · ${I.corners} corners · tightest ${shortTxt(I.minRadius)}` : "";
-  const warn = [];
-  try {
-    if (selfCrossing(smoothLoop(m.pts))) warn.push("The track crosses itself: cars will drive straight through the crossing.");
-  } catch {
-  }
-  if (I && I.minRadius < 16) warn.push(`Very tight bend (${shortTxt(I.minRadius)}): expect everyone to crawl round it.`);
-  if (I && I.length < 450) warn.push("Very short lap: try making it bigger.");
+  ED9.c = I ? I.corners : 0;
+  edQuick9();
+  const q = editor.lap, warn = [];
+  if (q.cross.length) warn.push("The road crosses itself. Cars will drive straight through each other there.");
+  if (q.min < 16) warn.push("The ringed bend is very tight. Try Smooth, or make the track bigger.");
+  if (q.len < 450) warn.push("Very short lap. Try Bigger.");
   $("#edWarn").hidden = !warn.length;
   $("#edWarn").textContent = warn.join(" ");
+}
+/* the ups and downs of a lap, side on */
+function edHillPic9(S2, I) {
+  const cv = $("#edHillPic"), w2 = cv.width = Math.max(40, cv.clientWidth * 2 || 560), h = cv.height = 108, c = cv.getContext("2d"), n = S2.N, lo = Math.min(...S2.hy), hi = Math.max(...S2.hy), k = Math.min(3.2, (h - 34) / Math.max(1, hi - lo)), y = (i) => h - 14 - (S2.hy[i % n] - lo) * k;
+  c.beginPath();
+  c.moveTo(0, h);
+  for (let i = 0; i <= 120; i++) c.lineTo(i / 120 * w2, y(Math.round(i / 120 * n)));
+  c.lineTo(w2, h);
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "rgba(255,197,49,.55)"), g.addColorStop(1, "rgba(255,90,60,.08)");
+  c.fillStyle = g;
+  c.fill();
+  c.beginPath();
+  for (let i = 0; i <= 120; i++) c[i ? "lineTo" : "moveTo"](i / 120 * w2, y(Math.round(i / 120 * n)));
+  c.strokeStyle = "#ffc531", c.lineWidth = 4, c.lineJoin = "round", c.stroke();
+  $("#edHillT").textContent = hi - lo < 1 ? "Flat" : `${shortTxt(hi - lo)} between the lowest and highest point`;
 }
 function edSave() {
   if (!edMap) return null;
@@ -140221,32 +141253,63 @@ function edSave() {
   edMap.fresh = false;
   return m;
 }
-["#edName", "#edPlace", "#edLaps", "#edRivals", "#edSkill", "#edHills"].forEach((k) => $(k).addEventListener("input", () => edStats()));
-["#edName", "#edPlace", "#edLaps", "#edRivals"].forEach((k) => $(k).addEventListener("keydown", (e) => e.stopPropagation()));
-$("#edTheme").onchange = () => {
-  edStats();
-  editor.theme = THEMES[edMap.theme];
-  editor.draw();
-};
-$("#edDel").onclick = () => {
-  if (editor.removePoint()) Audio2.click();
-};
-$("#edRev").onclick = () => {
-  editor.reverse();
-  Audio2.click();
-};
-$("#edSmall").onclick = () => {
-  editor.scale(0.9);
-  Audio2.click();
-};
-$("#edBig").onclick = () => {
-  editor.scale(1.1);
-  Audio2.click();
-};
-$("#edFit").onclick = () => {
-  editor.fit();
-  editor.draw();
-};
+/* a keyboard, if there is one */
+function edKey9(e) {
+  if (!editor || $("#s-editor").hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== "range") return;
+  const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), g = e.shiftKey ? 25 : editor.snap ? 10 : 5;
+  let ok = true;
+  if (c && k === "z") editor.undo(!e.shiftKey);
+  else if (c && k === "y") editor.undo(false);
+  else if (c && k === "s") $("#edSave").click();
+  else if (c) ok = false;
+  else if (k === "delete" || k === "backspace") editor.removePoint();
+  else if (k === "arrowleft") ok = editor.nudge(-g, 0);
+  else if (k === "arrowright") ok = editor.nudge(g, 0);
+  else if (k === "arrowup") ok = editor.nudge(0, -g);
+  else if (k === "arrowdown") ok = editor.nudge(0, g);
+  else if (k === "f") editor.fit();
+  else if (k === "d") edMode9(editor.mode === "draw" ? "shape" : "draw");
+  else if (k === "escape" && editor.mode === "draw") edMode9("shape");
+  else ok = false;
+  if (ok) e.preventDefault(), e.stopPropagation(), edButtons9();
+}
+["#edName", "#edPlace"].forEach((k) => {
+  $(k).addEventListener("input", edFields);
+  $(k).addEventListener("keydown", (e) => e.stopPropagation());
+});
+["#edSkill", "#edHills"].forEach((k) => $(k).addEventListener("input", () => edStats()));
+{
+  const on = (id, fn) => $(id).onclick = () => {
+    if (fn() !== false) Audio2.click();
+    edButtons9();
+  };
+  on("#edUndo", () => editor.undo());
+  on("#edRedo", () => editor.undo(false));
+  on("#edDel", () => editor.removePoint());
+  on("#edStart", () => editor.start());
+  on("#edRev", () => editor.reverse());
+  on("#edFlip", () => editor.bend(1, 0, -1));
+  on("#edTurn", () => (editor.bend(1, Math.PI / 12), void 0));
+  on("#edSmall", () => editor.scale(0.9));
+  on("#edBig", () => editor.scale(1.1));
+  on("#edSmooth", () => editor.smooth());
+  on("#edFit", () => (edPad9(), editor.fit()));
+  on("#edIn", () => editor.zoomAt([editor.box.w / 2, editor.box.h / 2], 1.35));
+  on("#edOut", () => editor.zoomAt([editor.box.w / 2, editor.box.h / 2], 1 / 1.35));
+  on("#edSnap", () => (editor.snap = !editor.snap, $("#edSnap").setAttribute("aria-pressed", editor.snap)));
+  on("#edMoreB", () => ($("#edMore").hidden = !$("#edMore").hidden));
+  on("#edSheet", () => {
+    ED9.shut = !ED9.shut;
+    $("#s-editor").classList.toggle("shut", ED9.shut);
+    setTimeout(() => (edPad9(), editor.size(), editor.fit(), edStats()), 30);
+  });
+  on("#edNewHills", () => {
+    edMap.seed = 1 + Math.floor(Math.random() * 99999);
+    edMap.hills < 0.15 && ($("#edHills").value = edMap.hills = 1);
+    edStats();
+  });
+  $$("#s-editor [data-edm]").forEach((b) => b.onclick = () => (edMode9(b.dataset.edm), Audio2.click()));
+}
 $("#edSave").onclick = () => {
   const m = edSave();
   toast(m ? "Track saved" : "Could not save the track");
@@ -143131,12 +144194,13 @@ function npcLook9(seed) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   });
 }
-function npcShot9(look, w, h, yaws = [0], tall = 0.52, mid = -0.03) {
+function npcShot9(look, w, h, yaws = [0], tall = 0.52, mid = -0.03, pose = null) {
   const d = buildDriver(look, { stand: true }), sc = new THREE76.Scene(), key = new THREE76.DirectionalLight("#fff4e4", 2.6), rim = new THREE76.DirectionalLight("#bcd8ff", 1.6), cam = new THREE76.PerspectiveCamera(20, w / h, 0.1, 20), K = 2, rt = new THREE76.WebGLRenderTarget(w * K, h * K), px = new Uint8Array(w * K * h * K * 4), out = Object.assign(document.createElement("canvas"), { width: w * yaws.length, height: h }), g = out.getContext("2d"), tmp = Object.assign(document.createElement("canvas"), { width: w * K, height: h * K }), tg = tmp.getContext("2d"), im = tg.createImageData(w * K, h * K), was = { rt: renderer.getRenderTarget(), xr: renderer.xr.enabled, sh: renderer.shadowMap.autoUpdate, c: renderer.getClearColor(new THREE76.Color()), a: renderer.getClearAlpha(), ac: renderer.autoClear }, lin = npcShot9.t || (npcShot9.t = Uint8ClampedArray.from({ length: 256 }, (_, i) => (i /= 255, 255 * (i < 31308e-7 ? i * 12.92 : 1.055 * i ** (1 / 2.4) - 0.055))));
   key.position.set(1.2, 1.6, 2.2), rim.position.set(-1.6, 1.2, -1.4);
   sc.add(new THREE76.HemisphereLight("#eef4ff", "#6b5f55", 1.7), key, rim, d.g);
   cam.position.set(0, mid + tall * 0.05, tall / 2 / Math.tan(Math.PI / 18));
   cam.lookAt(0, mid, 0);
+  pose && pose(d);
   sc.updateMatrixWorld(true), cam.updateMatrixWorld(true);
   try {
     renderer.xr.enabled = false;
@@ -154848,6 +155912,7 @@ function frame(now) {
             player.bowUp = 0;
             player.heel = 0;
           }
+          coast9(dt);
           const rawIn = [player.input.steer, player.input.throttle];
           try {
             dmgHandling(dt);
@@ -154904,7 +155969,7 @@ function frame(now) {
             if (rc) railHit(player, rc);
           }
           terrainStep(dt);
-          if (flyOn() && !wingsTucked() && pitchInput() > 0.3 && player.speed > takeoffSpeed()) takeOff();
+          if (!foot && flyOn() && !wingsTucked() && pitchInput() > 0.3 && player.speed > takeoffSpeed()) takeOff();
         }
         if (!player.fly) {
           const bc = dryT ? null : boats.collide(player.x, player.z, 1.5, player.y || 0);
@@ -163922,7 +164987,7 @@ function rbHands(p, s, dt) {
 /* ---------- first person on foot: the camera sits at your eyes, your own head is hidden, the rest of you (hands, clothes, feet)
    stays. The scenes with a camera of their own (falling over, getting in the car, golf, a flight...) stay third person ---------- */
 function fpOn() {
-  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.board && !W2.photo && !W2.showerP && myDriver.on !== false);
+  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.tmb && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.board && !W2.photo && !W2.showerP && myDriver.on !== false);
 }
 function fpToggle() {
   S.footFP = !S.footFP;
