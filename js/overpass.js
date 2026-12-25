@@ -58703,7 +58703,7 @@ var GarageSystem = class {
     if (this.building) {
       const s = this.sel, ok = s && s.res && s.res.ok, pts = c.score(), can = this.afford();
       let msg, cls = "";
-      if (!s) msg = "Tap the ground to highlight a spot. Drag to look around, pinch or scroll to zoom.";
+      if (!s) msg = document.body.classList.contains("pad") ? "Slide the ground under the ring, then press A." : "Tap the ground to highlight a spot. Drag to look around, pinch or scroll to zoom.";
       else if (!s.res) msg = "Checking the ground…";
       else if (!ok) {
         msg = s.res.reason;
@@ -58712,7 +58712,7 @@ var GarageSystem = class {
         msg = `Good spot, but you need $${(GARAGE_COST - pts).toLocaleString()} more.`;
         cls = "wait";
       } else {
-        msg = "Looks good. The ground will be levelled to fit. Tap the highlight again, or press Build.";
+        msg = "Looks good. The ground will be levelled to fit. " + (document.body.classList.contains("pad") ? "Press A again to build." : "Tap the highlight again, or press Build.");
         cls = "ok";
       }
       h = `<div class="gbar"><div class="gt"><b>Build your garage</b><span class="gc">${pts.toLocaleString()} / $${GARAGE_COST.toLocaleString()}</span></div>
@@ -101218,7 +101218,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25o";
+var GAME_VER = "2026.12.25p";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -111303,100 +111303,367 @@ function uiActive() {
   return mode === "menu" || paused || s32 && s32.open || !!(garage && garage.shop);
 }
 BS("33 moving around menus with the D-pad");
+/* everything the controller can land on. What's scrolled out of sight inside a list counts too, so a long page is just one long list */
+var PN9 = { el: null, sig: "", x: 0, y: 0, top: null, chk: 0, t: 0, ptr: null, leg: null, legK: "" };
+function padScr9(el) {
+  for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) {
+    const a = q.scrollHeight > q.clientHeight + 4, b = q.scrollWidth > q.clientWidth + 4;
+    if (!a && !b) continue;
+    const s = getComputedStyle(q);
+    if (a && /auto|scroll/.test(s.overflowY) || b && /auto|scroll/.test(s.overflowX)) return q;
+  }
+  return null;
+}
+/* the whole layer something's in: a screen, the pause menu, a window over the top */
+function padTop9(el) {
+  while (el && el.parentElement && el.parentElement !== document.body) el = el.parentElement;
+  return el;
+}
+/* a window over the middle of the screen has the controller to itself */
+function padWin9() {
+  const m = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45), T9 = m && padTop9(m);
+  return T9 && T9 !== document.body && T9 !== document.documentElement && T9.tagName !== "CANVAS" && T9.querySelector("button,a[href],input,select") ? T9 : null;
+}
 function padTargets() {
-  const out = [], vw = innerWidth, vh = innerHeight;
-  for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"]), summary')) {
-    if (el.disabled || el.tagName === "A" && el.target === "_blank" || el.closest("[hidden]") || el.type === "file" || el.type === "hidden") continue;
+  const out = [], vw = innerWidth, vh = innerHeight, open9 = /* @__PURE__ */ new Map(), win9 = padWin9();
+  for (const el of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]), summary')) {
+    if (win9 && !win9.contains(el) || el.disabled || el.tagName === "A" && el.target === "_blank" || el.type === "file" || el.type === "hidden" || el.closest("[hidden],.leaflet-pane")) continue;
     const r = el.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.right < 0 || r.top > vh || r.left > vw) continue;
-    const cx = Math.min(vw - 1, Math.max(0, r.left + r.width / 2)), cy2 = Math.min(vh - 1, Math.max(0, r.top + r.height / 2)), top = document.elementFromPoint(cx, cy2);
-    if (!top || !(top === el || el.contains(top) || top.contains(el))) continue;
-    out.push({ el, x: cx, y: cy2 });
+    if (r.width < 4 || r.height < 4 || el.classList.contains("leaflet-container")) continue;
+    const s = padScr9(el), b = s ? s.getBoundingClientRect() : { left: 0, top: 0, right: vw, bottom: vh }, x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (x > Math.max(0, b.left) && x < Math.min(vw, b.right) && y > Math.max(0, b.top) && y < Math.min(vh, b.bottom)) {
+      const top = document.elementFromPoint(x, y);
+      if (!top || !(top === el || el.contains(top) || top.contains(el) && top !== document.body && top !== document.documentElement)) continue;
+    } else {
+      if (!s) continue;
+      if (!open9.has(s)) open9.set(s, [0.5, 0.2, 0.8].some((k) => {
+        const q = document.elementFromPoint((Math.max(0, b.left) + Math.min(vw, b.right)) / 2, Math.max(0, b.top) + (Math.min(vh, b.bottom) - Math.max(0, b.top)) * k);
+        return q && (q === s || s.contains(q));
+      }));
+      if (!open9.get(s) || getComputedStyle(el).visibility === "hidden") continue;
+    }
+    out.push({ el, x, y, l: r.left, t: r.top, r: r.right, b: r.bottom, s });
   }
   return out;
 }
-function padFocus(el) {
+var padSig9 = (el) => el.tagName + "|" + el.id + "|" + JSON.stringify(el.dataset) + "|" + (Object.keys(el.dataset).length || el.id ? "" : (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 40));
+function padFocus(el, still) {
   if (!el) return;
-  document.querySelectorAll(".pad-focus").forEach((e) => e.classList.remove("pad-focus"));
+  document.querySelectorAll(".pad-focus,.pad-row9").forEach((e) => e.classList.remove("pad-focus", "pad-row9"));
   el.classList.add("pad-focus");
+  const row = el.closest(".set");
+  if (row) row.classList.add("pad-row9");
   try {
-    el.focus({ preventScroll: true });
+    /* a box you type in isn't opened until A is pressed: on a console that brings the keyboard up */
+    if (/^(INPUT|TEXTAREA)$/.test(el.tagName) && !/range|checkbox|radio|color/.test(el.type)) document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    else el.focus({ preventScroll: true });
   } catch {
   }
+  const s = padScr9(el);
+  if (s && !still) {
+    const r = (row && s.contains(row) ? row : el).getBoundingClientRect(), b = s.getBoundingClientRect(), m = Math.min(70, b.height * 0.2);
+    if (r.top < b.top + m) s.scrollTop -= b.top + m - r.top;
+    else if (r.bottom > b.bottom - m) s.scrollTop += r.bottom - b.bottom + m;
+    if (r.left < b.left) s.scrollLeft -= b.left - r.left + 12;
+    else if (r.right > b.right) s.scrollLeft += r.right - b.right + 12;
+  }
+  const r = el.getBoundingClientRect();
+  PN9.el = el;
+  PN9.sig = padSig9(el);
+  PN9.x = r.left + r.width / 2;
+  PN9.y = r.top + r.height / 2;
+  PN9.top = padTop9(el);
+}
+/* is what's lit up still there and still on top? */
+function padLive9() {
+  const el = PN9.el;
+  if (!el || !el.isConnected || !el.classList.contains("pad-focus") || el.disabled || el.closest("[hidden]")) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 4) return null;
+  const w9 = padWin9();
+  if (w9 && !w9.contains(el)) return null;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2, s = padScr9(el), b = s && s.getBoundingClientRect(), T9 = document.elementFromPoint(Math.max(1, Math.min(innerWidth - 2, b ? Math.max(b.left + 4, Math.min(b.right - 4, x)) : x)), Math.max(1, Math.min(innerHeight - 2, b ? Math.max(b.top + 4, Math.min(b.bottom - 4, y)) : y)));
+  return T9 && padTop9(T9) === padTop9(el) ? el : null;
+}
+/* the page redraws itself after nearly every press: find the same button again, or the nearest to where it was. A new page starts at its first button */
+function padFind9() {
+  const L = padTargets();
+  if (!L.length) return null;
+  const near = (A) => A.reduce((p, q) => !p || Math.hypot(q.x - PN9.x, q.y - PN9.y) < Math.hypot(p.x - PN9.x, p.y - PN9.y) ? q : p, null);
+  const same = PN9.sig && L.filter((o) => padSig9(o.el) === PN9.sig);
+  if (same && same.length) return near(same).el;
+  if (PN9.top && L.some((o) => padTop9(o.el) === PN9.top) && !PN9.top.hasAttribute("data-screen")) return near(L.filter((o) => padTop9(o.el) === PN9.top)).el;
+  const on = L.find((o) => o.el.matches("#pnav .on")), A = L.filter((o) => !o.el.matches(".back,.leaflet-control a"));
+  return on ? on.el : (A.length ? A : L).sort((a, b) => a.t - b.t || a.l - b.l)[0].el;
+}
+var padClick9 = () => {
   try {
-    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    Audio2.click();
   } catch {
   }
+};
+function padNudge9(el, d) {
+  if (el.tagName === "SELECT") el.selectedIndex = (el.selectedIndex + d + el.options.length) % el.options.length;
+  else {
+    const a = +(el.min || 0), b = +(el.max || 100), step = Math.max(+el.step || 0, (b - a) / 20) || 1, v = Math.max(a, Math.min(b, +el.value + d * step));
+    if (v === +el.value) return;
+    el.value = String(v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 function padMove(dx, dy) {
-  const t2 = padTargets();
-  if (!t2.length) return;
-  const cur = document.querySelector(".pad-focus"), c = cur && t2.find((o) => o.el === cur);
-  if (!c) {
-    t2.sort((a, b) => a.y - b.y || a.x - b.x);
-    padFocus(t2[0].el);
+  if (dx && dy) dy = 0;
+  let cur = padLive9();
+  if (!cur) {
+    padFocus(padFind9());
     return;
   }
-  if (c.el.type === "range" && dx) {
-    const step = +c.el.step || (+c.el.max - +c.el.min) / 20 || 1;
-    c.el.value = String(+c.el.value + dx * step);
-    c.el.dispatchEvent(new Event("input", { bubbles: true }));
-    c.el.dispatchEvent(new Event("change", { bubbles: true }));
+  if (dx && (cur.type === "range" || cur.tagName === "SELECT")) {
+    padNudge9(cur, dx);
     return;
   }
+  const L = padTargets(), c = L.find((o) => o.el === cur);
+  if (!c) return padFocus(padFind9());
   let best = null, bs = Infinity;
-  for (const o of t2) {
-    if (o.el === c.el) continue;
-    const vx = o.x - c.x, vy = o.y - c.y, along = vx * dx + vy * dy;
-    if (along < 4) continue;
-    const perp = Math.abs(vx * dy - vy * dx), sc2 = along + perp * 2.2;
-    if (sc2 < bs) {
-      bs = sc2;
-      best = o;
-    }
+  for (const o of L) {
+    if (o === c || c.el.contains(o.el) || o.el.contains(c.el)) continue;
+    const go = dx ? (o.x - c.x) * dx : (o.y - c.y) * dy;
+    if (go < 4) continue;
+    const gap = dx > 0 ? o.l - c.r : dx < 0 ? c.l - o.r : dy > 0 ? o.t - c.b : c.t - o.b, over = dx ? Math.min(o.b, c.b) - Math.max(o.t, c.t) : Math.min(o.r, c.r) - Math.max(o.l, c.l), side = Math.max(0, -over), mid = dx ? Math.abs(o.y - c.y) : Math.abs(o.x - c.x);
+    /* side by side isn't above or below */
+    if (gap < -0.6 * (dx ? Math.min(o.r - o.l, c.r - c.l) : Math.min(o.b - o.t, c.b - c.t))) continue;
+    /* down a list stays in the list. Out of it only straight ahead */
+    if (o.s !== c.s && dy && side > 0) continue;
+    if (dx && side > 0 && o.s === c.s) continue;
+    const q = Math.max(0, gap) + (dy ? side * 0.6 : side * 3) + mid * 0.12 + (o.s !== c.s ? dy ? 4e3 : 400 : 0);
+    if (q < bs) bs = q, best = o;
   }
-  if (best) {
-    padFocus(best.el);
-    try {
-      Audio2.click();
-    } catch {
-    }
-  } else {
-    const sc2 = cur && cur.closest(".screen, .gbody, .s32-box, .pause, [data-screen]");
-    if (sc2) sc2.scrollBy({ top: dy * 120, behavior: "smooth" });
+  const s = c.s;
+  if (dy && s && (!best || best.s !== s)) {
+    /* nothing further to land on, but there's more to read */
+    const was = s.scrollTop;
+    s.scrollTop += dy * 160;
+    if (Math.abs(s.scrollTop - was) > 2) return;
   }
+  if (!best) return;
+  if (dy && best.el.matches('[role="tab"],.seg button')) {
+    /* into a row of choices: land on the one that's picked */
+    const on = L.find((o) => o.el.parentElement === best.el.parentElement && (o.el.classList.contains("on") || o.el.getAttribute("aria-selected") === "true"));
+    if (on && on !== c && on.el.parentElement !== c.el.parentElement) best = on;
+  }
+  if (best.s !== s && dx) {
+    const on = L.find((o) => o.s === best.s && o.el.matches("#pnav .on"));
+    if (on) best = on;
+  }
+  padFocus(best.el);
+  padClick9();
+}
+/* press what's lit up, just like a finger would */
+function padPress9() {
+  const el = padLive9();
+  if (!el) return padFocus(padFind9());
+  if (el.tagName === "SELECT") return padNudge9(el, 1);
+  if (el.type === "range") return;
+  if (/^(INPUT|TEXTAREA)$/.test(el.tagName) && !/checkbox|radio|color|button|submit/.test(el.type)) return el.focus();
+  const x = PADF9.x, y = PADF9.y, r = el.getBoundingClientRect();
+  padPointer(PADF9.on);
+  PADF9.x = r.left + r.width / 2;
+  PADF9.y = r.top + r.height / 2;
+  try {
+    PADF9.down = el;
+    padSend("pointerdown", el);
+    PADF9.down = PADF9.cap = null;
+    if (el.isConnected) padSend("pointerup", el), el.click();
+  } finally {
+    PADF9.x = x;
+    PADF9.y = y;
+  }
+  PN9.chk = 0;
+}
+/* the button that shuts whatever this is */
+function padShut9(q) {
+  return [...q.querySelectorAll('[aria-label*="lose" i],[data-close],[class*="close" i],[class$="-x"]')].find((e) => /^(BUTTON|A)$/.test(e.tagName) && !e.closest("[hidden]") && e.getBoundingClientRect().width > 4);
 }
 function padBack() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/range|checkbox|radio|color/.test(a.type)) return a.blur();
   if (s32 && s32.open) {
     const b = document.querySelector(".s32 [data-s32-close], .s32 [data-s32-later], .s32 [data-s32-done]:not([hidden])");
-    if (b) {
-      b.click();
-      return;
-    }
-    s32.close();
+    b ? b.click() : s32.close();
     return;
   }
   if (garage && garage.shop) {
     padKey("Escape");
     return;
   }
+  /* a window on top of the menu goes first */
+  const mid = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45), T9 = mid && padTop9(mid);
+  if (T9 && T9.id !== "pause" && !T9.hasAttribute("data-screen") && T9.tagName !== "CANVAS" && T9 !== document.body && T9 !== document.documentElement) {
+    const x = padShut9(T9);
+    x ? x.click() : padKey("Escape");
+    return;
+  }
   if (paused) {
-    resume();
+    /* out of the page and back to the list first, then out of the menu */
+    const on = document.querySelector("#pnav .on"), f = padLive9();
+    if (f && on && f.closest(".pbody") && !PN9.ptr) padFocus(on), padClick9();
+    else resume();
     return;
   }
   const scr = document.querySelector("[data-screen]:not([hidden])"), back = scr && scr.querySelector('.back, [data-go="menu"]');
   if (back) back.click();
 }
-function padTab(dir) {
-  const tabs = [...document.querySelectorAll('[role="tab"], .tabs button, [data-tab], [data-ws-tab], [data-ptab]')].filter((b) => !b.closest("[hidden]") && b.getBoundingClientRect().width > 0);
-  if (!tabs.length) return;
+/* in: the tabs along the top of a page (the triggers), instead of the pages themselves (the bumpers) */
+function padTab(dir, inner) {
+  const seen = (b) => !b.closest("[hidden]") && b.getBoundingClientRect().width > 0, P = paused && !document.getElementById("pause").hidden && document.getElementById("pause");
+  let tabs = P && !inner ? [...P.querySelectorAll("#pnav [data-tab]")].filter((b) => /^(map|radio|mp|loc|garage|settings|controls)$/.test(b.dataset.tab) && !b.disabled) : [...(P ? P.querySelector(".pbody") : document).querySelectorAll('[role="tab"], .tabs button, [data-cat], [data-tab], [data-ws-tab], [data-ptab]')].filter(seen);
+  if (tabs.length < 2) return;
+  /* one row of them at a time */
+  if (inner || !P) tabs = tabs.filter((b) => b.parentElement === (tabs.find((q) => q.classList.contains("on") || q.getAttribute("aria-selected") === "true") || tabs[0]).parentElement);
   let i = tabs.findIndex((b) => b.classList.contains("on") || b.getAttribute("aria-selected") === "true");
   i = (i + dir + tabs.length) % tabs.length;
-  tabs[i].click();
-  try {
-    Audio2.click();
-  } catch {
+  const b = tabs[i];
+  b.click();
+  padClick9();
+  PN9.ptr = null;
+  /* and on to the first thing on it */
+  const now2 = b.isConnected ? b : padTargets().map((o) => o.el).find((e) => padSig9(e) === padSig9(b)), r = now2 && now2.getBoundingClientRect(), box9 = P && !inner ? P.querySelector(".pbody") : now2 && (now2.closest(".pbody,[data-screen]") || padTop9(now2));
+  const A = box9 ? padTargets().filter((o) => box9.contains(o.el) && !o.el.matches(".back") && (P && !inner || !r || o.t >= r.bottom - 4 && o.el.parentElement !== now2.parentElement)).sort((p, q) => p.t - q.t || p.l - q.l) : [];
+  if (A.length) A[0].s && inner && (A[0].s.scrollTop = 0), padFocus(A[0].el);
+  else if (now2) padFocus(now2);
+}
+/* the menu, a frame at a time */
+function padMenu9(P) {
+  const now2 = performance.now(), dt = Math.min(0.1, Math.max(0, (now2 - PN9.t) / 1e3)), dz9 = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
+  PN9.t = now2;
+  padLetGo();
+  if (P.any()) W2.padUsed = true, document.body.classList.add("pad");
+  const using = document.body.classList.contains("pad"), lf = document.getElementById("leaf"), map9 = paused && tab === "map" && lf && !!leaf && lf.getBoundingClientRect().width > 9 && padTop9(document.elementFromPoint(innerWidth / 2, innerHeight / 2) || document.body)?.id === "pause", sx = P.val("lx"), sy = P.val("ly"), rx = dz9(P.val("rx")), ry = dz9(P.val("ry")), dpad = P.down("up") || P.down("down") || P.down("left") || P.down("right");
+  if (PN9.map !== map9) PN9.map = map9, PN9.ptr = null;
+  if (PN9.ptr === null) PN9.ptr = !!map9;
+  if (P.edge("r3")) PN9.ptr = !PN9.ptr, padClick9();
+  if (map9 && dpad) PN9.ptr = false;
+  else if (map9 && Math.hypot(sx, sy) > 0.4) PN9.ptr = true;
+  const ptr = PN9.ptr && using;
+  padLegend9(using, ptr, map9);
+  if (ptr !== PADF9.on) {
+    PADF9.man = PADF9.auto = false;
+    padPointer(ptr);
+    if (ptr) {
+      document.querySelectorAll(".pad-focus,.pad-row9").forEach((e) => e.classList.remove("pad-focus", "pad-row9"));
+      const r = map9 ? lf.getBoundingClientRect() : PN9.el && PN9.el.isConnected ? PN9.el.getBoundingClientRect() : null;
+      if (r && r.width) PADF9.x = r.left + r.width / 2, PADF9.y = r.top + r.height / 2;
+    }
   }
+  if (map9 && leaf) {
+    if (rx || ry) leaf.panBy([rx * 900 * dt, ry * 900 * dt], { animate: false });
+    if (P.edge("rt")) leaf.zoomIn();
+    if (P.edge("lt")) leaf.zoomOut();
+  } else if (garage && garage.shop && !ptr) {
+    /* round the car */
+    if (rx || ry) garage.shop.to = null, garage.shop.a -= rx * 2.2 * dt, garage.shop.el = Math.max(0.02, Math.min(0.9, garage.shop.el + ry * 1.2 * dt));
+  } else if (ry && !ptr) {
+    const s = PN9.el && PN9.el.isConnected && padScr9(PN9.el) || [...document.querySelectorAll(".pbody,.menu-col,.screen,.panel")].find((e) => e.getBoundingClientRect().height > 9 && e.scrollHeight > e.clientHeight + 4);
+    if (s) s.scrollTop += ry * 1100 * dt;
+  }
+  if (ptr) {
+    const hide = map9 ? /^(b|rt)$/ : /^b$/;
+    padPointerStep({ val: (n) => map9 && n === "ry" ? 0 : P.val(n), down: (n) => !hide.test(n) && P.down(n), edge: (n) => !hide.test(n) && P.edge(n), up: (n) => P.up(n) }, dt);
+  } else if (using) {
+    const dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key2 = dirX + "," + dirY;
+    if (key2 === "0,0") {
+      W2.padNavKey = "";
+      /* something's always lit up */
+      if (now2 > PN9.chk) {
+        PN9.chk = now2 + 150;
+        if (!padLive9()) padFocus(padFind9(), true);
+      }
+    } else if (W2.padNavKey !== key2) {
+      W2.padNavKey = key2;
+      W2.padNavT = now2 + 340;
+      padMove(dirX, dirY);
+    } else if (now2 > W2.padNavT) {
+      W2.padNavT = now2 + 95;
+      padMove(dirX, dirY);
+    }
+    if (P.edge("a")) padPress9();
+  }
+  if (P.edge("b")) padBack();
+  else if (P.edge("lb")) padTab(-1);
+  else if (P.edge("rb")) padTab(1);
+  else if (!map9 && P.edge("lt")) padTab(-1, true);
+  else if (!map9 && P.edge("rt")) padTab(1, true);
+  else if (P.edge("start") && (mode === "world" || mode === "story") && paused) resume();
+  if (!uiActive()) padMenuOff9();
+}
+function padMenuOff9() {
+  if (PN9.leg) PN9.leg.hidden = true, PN9.legK = "";
+  if (PN9.ptr !== null && PADF9.on) padPointer(false);
+  PN9.ptr = null;
+  PN9.el = null;
+  PN9.map = false;
+  document.querySelectorAll(".pad-focus,.pad-row9").forEach((e) => e.classList.remove("pad-focus", "pad-row9"));
+}
+/* what the buttons do, along the bottom */
+function padLegend9(on, ptr, map9) {
+  const pz = paused && !document.getElementById("pause").hidden, tr = pz && !!document.querySelector('.pbody [data-pane]:not([hidden]) [data-cat]'), shop = !!(garage && garage.shop), k = [on, ptr, map9, pz, tr, shop].join();
+  if (k === PN9.legK) return;
+  PN9.legK = k;
+  if (!PN9.leg) {
+    const e = PN9.leg = document.createElement("div");
+    e.id = "padLeg9";
+    document.body.appendChild(e);
+    const b = document.getElementById("pbQuick9");
+    if (b) b.addEventListener("click", (v) => {
+      const q = v.target.closest("[data-pq]");
+      if (q) padQuick9(q);
+    });
+  }
+  const it = (g, t2) => `<span>${g}${t2}</span>`, g9 = (n) => glyph(n, 22);
+  PN9.leg.hidden = !on;
+  PN9.leg.innerHTML = (ptr ? it(g9("lx"), "Move") + it(g9("a"), "Tap") : it(g9("lx"), "Choose") + it(g9("a"), "Select")) + (map9 ? it(g9("rx"), "Drag map") + it(g9("lt") + g9("rt"), "Zoom") : "") + (pz || shop ? it(g9("lb") + g9("rb"), "Pages") : "") + (tr && !map9 ? it(g9("lt") + g9("rt"), "Sections") : "") + it(g9("b"), "Back") + (map9 ? "" : it(g9("r3"), ptr ? "Pointer off" : "Pointer"));
+}
+/* the two things you'd build, right at the top of the pause menu. A bridge asks twice */
+function padQuick9(b) {
+  if (mode !== "world") return toast("Start a World Drive first", 1800);
+  if (b.dataset.pq === "garage") {
+    if (garage && garage.mine.length >= GARAGE_MAX) return toast("You've already built as many garages as you can", 2400);
+    resume();
+    garage && garage.start();
+    return;
+  }
+  if (!(performance.now() - (b._t || -1e9) < 4e3)) {
+    b._t = performance.now();
+    b.textContent = "Press again to build";
+    setTimeout(() => b.textContent = `Build bridge · $${BRIDGE_COST}`, 4e3);
+    return;
+  }
+  b._t = -1e9;
+  resume();
+  buildBridge();
+}
+/* choosing where a garage goes: the aim stays in the middle and the stick slides the ground under it */
+function padBuild9(P) {
+  const now2 = performance.now(), dt = Math.min(0.1, Math.max(0, (now2 - PN9.t) / 1e3)), dz9 = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;
+  PN9.t = now2;
+  padLetGo();
+  if (P.any()) document.body.classList.add("pad");
+  if (!document.body.classList.contains("pad")) return;
+  if (!PADF9.on) padPointer(true);
+  PADF9.man = PADF9.auto = false;
+  PADF9.x = innerWidth / 2;
+  PADF9.y = innerHeight * 0.42;
+  PADF9.el.style.transform = `translate(${PADF9.x - 17}px,${PADF9.y - 17}px)`;
+  const mx = dz9(P.val("lx")) + dz9(P.val("rx")) + (P.down("right") ? 0.5 : 0) - (P.down("left") ? 0.5 : 0), my = dz9(P.val("ly")) + dz9(P.val("ry")) + (P.down("down") ? 0.5 : 0) - (P.down("up") ? 0.5 : 0), k = garage.h * 0.75 * dt;
+  if (mx || my) garage.pan(mx * k, my * k);
+  if (P.val("rt") > 0.2) garage.zoom(1 - P.val("rt") * dt);
+  if (P.val("lt") > 0.2) garage.zoom(1 + P.val("lt") * dt);
+  if (P.edge("a")) garage.tap(PADF9.x, PADF9.y);
+  else if (P.edge("x")) garage.rotate();
+  else if (P.edge("b")) garage.cancel();
+  if (garage.building) padGuide(true);
+  else padPointer(false);
 }
 function readPad() {
   W2.padFire = false;
@@ -111412,35 +111679,14 @@ function readPad() {
   }
   if (uiActive()) {
     padGuide(false);
-    if (PADF9.on) PADF9.man = PADF9.auto = false, padPointer(false);
-    padLetGo();
-    const now2 = performance.now(), dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key2 = dirX + "," + dirY;
-    if (key2 !== "0,0") {
-      if (W2.padNavKey !== key2) {
-        W2.padNavKey = key2;
-        W2.padNavT = now2 + 380;
-        padMove(dirX, dirY);
-      } else if (now2 > W2.padNavT) {
-        W2.padNavT = now2 + 140;
-        padMove(dirX, dirY);
-      }
-    } else W2.padNavKey = "";
-    if (P.edge("a")) {
-      const f = document.querySelector(".pad-focus");
-      if (f && !f.closest("[hidden]")) {
-        f.click();
-        if (f.tagName === "INPUT" && f.type !== "checkbox" && f.type !== "range") try {
-          f.focus();
-        } catch {
-        }
-      } else padMove(0, 1);
-    }
-    if (P.edge("b")) padBack();
-    if (P.edge("lb")) padTab(-1);
-    if (P.edge("rb")) padTab(1);
-    if (P.edge("start") && (mode === "world" || mode === "story") && paused) resume();
+    padMenu9(P);
     W2.padYT = 0;
     W2.padBackT = 0;
+    return;
+  }
+  if (PN9.legK) padMenuOff9();
+  if (garage && garage.building && !vr.presenting) {
+    padBuild9(P);
     return;
   }
   document.querySelectorAll(".pad-focus").forEach((e) => e.classList.remove("pad-focus"));
@@ -111633,7 +111879,7 @@ function padPointerStep(P, dt) {
   }
   PADF9.el.style.transform = `translate(${PADF9.x - 17}px,${PADF9.y - 17}px)`;
   const at = document.elementFromPoint(PADF9.x, PADF9.y);
-  if (m) padSend("pointermove", PADF9.cap || PADF9.down || at);
+  if (m) padSend("pointermove", PADF9.cap || PADF9.down || at), padSend("mousemove", PADF9.cap || PADF9.down || at);
   if (P.edge("a") && at) {
     PADF9.down = at;
     PADF9.dx = PADF9.x;
@@ -111759,10 +112005,10 @@ function padGuide(show2) {
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
   const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
-  const key2 = [on, PADF9.on, !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const key2 = [on, PADF9.on, !!(garage && garage.building), !!(garage && garage.sel), !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
+    padGuideEl.innerHTML = garage && garage.building ? row(glyph("lx"), "Move") + row(glyph("a"), garage.sel ? "Build it here" : "Pick this spot") + row(glyph("x"), "Turn it") + row(glyph("lt") + glyph("rt"), "Zoom") + row(glyph("b"), "Cancel") : PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -116388,7 +116634,7 @@ function dressBtn9() {
   const on = !vr.presenting && dressable9();
   if (b.hidden === on) {
     b.hidden = !on;
-    if (on) lift9(b, "hBars", "fMore");
+    if (on && window.__tidy9) window.__tidy9();
   }
 }
 function updateHealthHud() {
@@ -129512,15 +129758,6 @@ function actsNow9() {
   else if (bp) add("🎒", "Stash", () => barnPileTake(bp));
   return out;
 }
-/* a button that comes and goes moves up out of the way of what's already there (unless you've put it somewhere yourself) */
-function lift9(el, ...over) {
-  if (document.body.classList.contains("uiedit") || el.style.transform || el.style.translate || el.style.left) return;
-  el.style.marginBottom = "";
-  for (const id of over) {
-    const o = document.getElementById(id), a = el.getBoundingClientRect(), b = o && !o.hidden && o.getBoundingClientRect();
-    if (b && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) el.style.marginBottom = Math.round((parseFloat(el.style.marginBottom) || 0) + a.bottom - b.top + 8) + "px";
-  }
-}
 /* main: what the big button would show by itself. Gives back what it should show */
 function actMain9(main) {
   const A = ACT9;
@@ -129555,9 +129792,8 @@ function actsDraw9(main) {
     if (box9) {
       if (k) box9.innerHTML = A.extra.map((q, i) => `<button data-i="${i}" aria-label="${escapeHtml(q.label || "Use")}">${q.ic}${q.label ? `<span>${escapeHtml(q.label.length > 16 ? q.label.slice(0, 15) + "…" : q.label)}</span>` : ""}</button>`).join("");
       box9.hidden = !k;
-      if (k) lift9(box9, "hBars");
       const db = document.getElementById("fDress");
-      if (db && !db.hidden) lift9(db, "hBars", "fMore");
+      if ((k || db && !db.hidden) && window.__tidy9) window.__tidy9();
     }
   }
   /* no touch buttons on screen with a controller or a keyboard, so say what the button does */
@@ -158246,6 +158482,7 @@ BS("98 HUD declutter");
   };
   const G4 = 6;
   function place(e, dirs, obst) {
+    if (!e) return null;
     if (e && e.dataset.uxy) {
       off.delete(e);
       if (!vis(e)) return null;
@@ -158291,6 +158528,68 @@ BS("98 HUD declutter");
     setOff(e, best.dx, best.dy);
     return { l: R5.l + best.dx, t: R5.t + best.dy, r: R5.r + best.dx, b: R5.b + best.dy };
   }
+  const FOOT9 = ["fPocket", "fCrouch", "fView", "fBuy", "fHand", "fKiss"];
+  /* the nearest free place, in any direction. Leaves alone what you've moved yourself */
+  function near9(e, obst) {
+    if (!e || own(e)) return null;
+    if (!vis(e)) {
+      setOff(e, 0, 0);
+      return null;
+    }
+    const R5 = base(e), W3 = innerWidth, H3 = innerHeight, xs = [0], ys = [0];
+    for (const o of obst) xs.push(o.l - 8 - R5.r, o.r + 8 - R5.l), ys.push(o.t - 8 - R5.b, o.b + 8 - R5.t);
+    let best = null;
+    for (const x of xs) for (const y of ys) {
+      const m = Math.abs(x) + Math.abs(y), c = { l: R5.l + x, t: R5.t + y, r: R5.r + x, b: R5.b + y };
+      if (best && m >= best.m || c.l < 4 || c.r > W3 - 4 || c.t < 4 || c.b > H3 - 2) continue;
+      if (obst.some((o) => hit(c, o, 5))) continue;
+      best = { m, x, y };
+    }
+    const x = best ? best.x : 0, y = best ? best.y : 0;
+    setOff(e, x, y);
+    return { l: R5.l + x, t: R5.t + y, r: R5.r + x, b: R5.b + y };
+  }
+  const own = (e) => !!e.dataset.uxy;
+  /* a handful of buttons that turn up when there's something to do: side by side if there's room, stacked up if there isn't, and as near to their
+     usual place as they'll go without touching anything */
+  function fit9(e, obst) {
+    if (!vis(e)) return [];
+    const kids = e.id === "fMore" ? [...e.children] : [e], W3 = innerWidth, H3 = innerHeight, box9 = () => kids.map((k) => k.getBoundingClientRect()).filter((r) => r.width);
+    if (!kids.length) return [];
+    let best = null;
+    /* measured where it would be by itself */
+    e.style.marginRight = e.style.marginBottom = "";
+    for (const how of kids.length > 1 ? ["", "min(50vw,190px)", "col"] : [""]) {
+      e.style.width = how === "col" ? "max-content" : how;
+      e.style.flexDirection = how === "col" ? "column-reverse" : "";
+      e.style.flexWrap = how === "col" ? "nowrap" : "";
+      e.style.alignItems = how === "col" ? "flex-end" : "";
+      const B2 = box9(), U3 = { l: Math.min(...B2.map((r) => r.left)), t: Math.min(...B2.map((r) => r.top)), r: Math.max(...B2.map((r) => r.right)), b: Math.max(...B2.map((r) => r.bottom)) }, xs = [0, W3 - 8 - U3.r, 8 - U3.l], ys = [0];
+      for (const o of obst) xs.push(o.l - 8 - U3.r, o.r + 8 - U3.l), ys.push(o.t - 8 - U3.b, o.b + 8 - U3.t);
+      for (const x of xs) for (const y of ys) {
+        /* up is better than sideways: that's where your eye already is */
+        const m = Math.abs(x) * 1.3 + Math.abs(y) + (how ? how === "col" ? 60 : 40 : 0);
+        if (best && m >= best.m || U3.l + x < 4 || U3.r + x > W3 - 4 || U3.t + y < 4 || U3.b + y > H3 - 4) continue;
+        if (B2.some((r) => obst.some((o) => hit({ l: r.left + x, t: r.top + y, r: r.right + x, b: r.bottom + y }, o, 5)))) continue;
+        best = { m, x, y, how };
+      }
+    }
+    const h = best ? best.how : "", x = best ? Math.round(best.x) : 0, y = best ? Math.round(best.y) : 0;
+    e.style.width = h === "col" ? "max-content" : h;
+    e.style.flexDirection = h === "col" ? "column-reverse" : "";
+    e.style.flexWrap = h === "col" ? "nowrap" : "";
+    e.style.alignItems = h === "col" ? "flex-end" : "";
+    /* margins, so a place you've picked for it in Move & resize still counts */
+    e.style.marginRight = -x + "px";
+    e.style.marginBottom = -y + "px";
+    return box9().map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }));
+  }
+  window.__tidy9 = () => {
+    try {
+      tick();
+    } catch {
+    }
+  };
   function tick() {
     const hud = document.getElementById("hud");
     if (document.body.classList.contains("uiedit")) return;
@@ -158310,13 +158609,27 @@ BS("98 HUD declutter");
         obst.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
       }
     };
-    hud.querySelectorAll(".hud-tl > *, .hud-tr > *, #touch button, #tWheel, #fJoy").forEach(add2);
+    hud.querySelectorAll(".hud-tl > *, .hud-tr > *, #touch button, #tWheel, #fJoy").forEach((e) => {
+      if (e.parentElement.id === "fMore" || e.id === "fDress" || FOOT9.includes(e.id) && !e.dataset.uxy) return;
+      add2(e);
+    });
     const push3 = (r) => {
       if (r) obst.push(r);
     };
     push3(place(document.querySelector(".fedobj"), ["down"], obst));
     push3(place(hud.querySelector(".hud-tc"), ["down"], obst));
+    const own9 = (e) => e && e.dataset.uxy;
+    /* anything you've put somewhere yourself stays there, and the rest goes round it */
+    for (const e of [hud.querySelector(".hud-br"), hud.querySelector(".hud-bl")]) if (own9(e)) for (const k of e.children) add2(k);
     for (const b of [document.getElementById("bridgeBtn"), ...document.querySelectorAll(".gbtn")]) push3(place(b, ["down", "up", "left"], obst));
+    /* on foot: these used to sit on the joystick on a narrow phone. The ones that are always there settle first */
+    const map9 = document.getElementById("mini"), keep9 = obst.length;
+    if (map9 && !own9(map9.parentElement)) add2(map9);
+    const mapN9 = obst.length - keep9;
+    for (const id of FOOT9) push3(near9(document.getElementById(id), obst));
+    /* then what you can do nearby. The health bars and the map make room for those */
+    for (const id of ["fMore", "fDress"]) for (const r of fit9(document.getElementById(id), obst)) push3(r);
+    obst.splice(keep9, mapN9);
     push3(place(hud.querySelector(".hud-br"), ["up", "left", "down"], obst));
     push3(place(hud.querySelector(".hud-bl"), ["up", "right"], obst));
     for (const id of ["hornBtn", "keyBtn", "tvRemote"]) push3(place(document.getElementById(id), ["down", "up", "right", "left"], obst));
