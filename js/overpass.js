@@ -101192,7 +101192,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25h";
+var GAME_VER = "2026.12.25i";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101324,12 +101324,7 @@ function gatePlain9(m, k) {
 }
 function gateStep9(gl) {
   const G4 = GATE9;
-  if (G4.now && ++G4.n > 2) {
-    /* make the chip finish what it was given before calling it good */
-    try {
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, G4.px || (G4.px = new Uint8Array(4)));
-    } catch {
-    }
+  if (G4.now && ++G4.n > 6) {
     if (gl.isContextLost()) return;
     G4.ok.add(G4.now);
     window.__tried = ++G4.tried;
@@ -101420,10 +101415,10 @@ function gateRender9(gl) {
     r0(s, c);
   };
 }
-var gl9 = null;
-if (LITE9) {
+var RCP9 = (window.__rcp || 0) % 3, gl9 = null;
+if (LITE9 && !(GATE9.on && RCP9 < 2)) {
   try {
-    gl9 = canvas4.getContext("webgl2", { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false });
+    gl9 = canvas4.getContext("webgl2", { alpha: !GATE9.on, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: GATE9.on ? "default" : "high-performance", failIfMajorPerformanceCaveat: false });
   } catch {
   }
   if (!gl9 && window.__noGl) window.__noGl();
@@ -101433,7 +101428,6 @@ if (LITE9) {
       gl9.getParameter = (p) => p === 3379 ? Math.min(LITE9 > 3 ? 512 : 1024, gp9(p)) : gp9(p);
     }
     try {
-      if (GATE9.on) gateCount9(gl9);
     } catch (e) {
       console.warn("[overpass] count", e);
     }
@@ -101447,7 +101441,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = lowDev ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
-if (GATE9.on && gl9) gateRender9(gl9);
+if (GATE9.on) gateRender9(renderer.getContext());
 var staticEnv = null;
 try {
   const pm2 = new THREE76.PMREMGenerator(renderer), es = new THREE76.Scene();
@@ -101465,8 +101459,10 @@ try {
   panel(30, 14, 0, 40, 0, 5);
   panel(8, 22, 38, 10, 10, 3);
   panel(8, 22, -38, 10, -10, 3);
-  staticEnv = pm2.fromScene(es, 0.03).texture;
-  setCarEnv(staticEnv);
+  if (!(GATE9.on && RCP9 > 0)) {
+    staticEnv = pm2.fromScene(es, 0.03).texture;
+    setCarEnv(staticEnv);
+  }
   pm2.dispose();
 } catch (e) {
   console.warn("car env map", e);
@@ -101970,7 +101966,7 @@ try {
 }
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\nway ${RCP9 + 1} · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
@@ -151583,7 +151579,7 @@ function frame(now) {
       console.warn("[overpass] lamps", e);
     }
   }
-  try {
+  if (!(GATE9.on && RCP9 > 0)) try {
     skyPaint();
   } catch (e) {
     if (!W2.skyErr) console.warn("[overpass] sky", W2.skyErr = e);
