@@ -101192,7 +101192,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25i";
+var GAME_VER = "2026.12.25j";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101362,6 +101362,7 @@ function gateStep9(gl) {
     const [k, L] = want.entries().next().value;
     G4.now = k;
     G4.n = 0;
+    if (PRB9.n > 800 && PRB9.n < 5e3) PRB9.n = 800;
     G4.fc = [];
     for (const [m, o] of L) {
       if (G4.hid.has(m)) G4.hid.delete(m);
@@ -101400,7 +101401,56 @@ function gateCount9(gl) {
   wrap("renderbufferStorageMultisample", (t, s, f, w2, h) => set("rb", cur[t], w2 * h * bpp(f) * Math.max(1, s)));
   wrap("deleteRenderbuffer", drop("rb"));
 }
-/* bindVertexArray changes which index buffer is bound; the next bindBuffer puts that right */
+/* ask the graphics chip for one dot of a known colour. If it doesn't come back right, the chip's gone, and whatever was asked for just before is what did it.
+   Done after every single drawing for the first few hundred, so there's nowhere to hide */
+var PRB9 = { n: 0, fb: null, dead: "", last: "opening the screen", log: [], px: new Uint8Array(4), f: 0 };
+function probe9(gl, what) {
+  const P = PRB9;
+  if (P.dead || P.n > 900) return;
+  P.n++;
+  const d0 = gl.getParameter(36006), r0 = gl.getParameter(36010), sc = gl.isEnabled(3089), cm = gl.getParameter(3107), pb = gl.getParameter(35053);
+  if (!P.fb) {
+    const t0 = gl.getParameter(32873), t = gl.createTexture();
+    P.fb = gl.createFramebuffer();
+    gl.bindTexture(3553, t);
+    gl.texStorage2D(3553, 1, 32856, 1, 1);
+    gl.bindTexture(3553, t0);
+    gl.bindFramebuffer(36160, P.fb);
+    gl.framebufferTexture2D(36160, 36064, 3553, t, 0);
+  }
+  gl.bindFramebuffer(36160, P.fb);
+  if (sc) gl.disable(3089);
+  gl.colorMask(true, true, true, true);
+  if (pb) gl.bindBuffer(35051, null);
+  P.f = P.f ? 0 : 1;
+  gl.clearBufferfv(6144, 0, [1, P.f, 0, 1]);
+  P.px.fill(7);
+  gl.readPixels(0, 0, 1, 1, 6408, 5121, P.px);
+  if (pb) gl.bindBuffer(35051, pb);
+  gl.colorMask(cm[0], cm[1], cm[2], cm[3]);
+  if (sc) gl.enable(3089);
+  gl.bindFramebuffer(36009, d0);
+  gl.bindFramebuffer(36008, r0);
+  if (P.px[0] !== 255 || P.px[1] !== P.f * 255 || P.px[2] !== 0) {
+    P.dead = what;
+    window.__died = "#" + P.n + " " + what + "\n  just before: " + P.log.slice(-3).join(" > ") + "\n  answer " + [...P.px].join(",") + (gl.isContextLost() ? " (gone)" : "");
+    if (window.__trail) window.__trail("DIED AT " + what);
+  } else {
+    P.last = what;
+    P.log.push(what);
+    if (P.log.length > 6) P.log.shift();
+  }
+}
+/* a few words for a drawing: what's in it and what it's drawn on to */
+function probeName9(s) {
+  let m = s.material, n = 0;
+  if (!m && s.traverseVisible) s.traverseVisible((o) => {
+    if (o.isMesh || o.isPoints) n++, m = m || o.material;
+  });
+  if (Array.isArray(m)) m = m[0];
+  const t = renderer.getRenderTarget(), u = m && m.uniforms ? Object.keys(m.uniforms).slice(0, 2).join(",") : "";
+  return (s === scene ? "the game's own picture, trying " + (GATE9.now || "nothing new") : (m ? m.name || m.type.replace(/Material$/, "") + (u ? "(" + u + ")" : "") : "empty") + (n > 1 ? " x" + n : "")) + (t ? " on " + t.width + "x" + t.height + (t.texture.type === 1016 ? " soft" : "") : " on the screen");
+}
 function gateRender9(gl) {
   const r0 = renderer.render.bind(renderer);
   let err = 0;
@@ -101412,7 +101462,21 @@ function gateRender9(gl) {
       for (const m of GATE9.hid) m.visible = true;
       console.warn("[overpass] gate", e);
     }
+    let w9 = "";
+    if (!PRB9.dead && PRB9.n < 900) try {
+      w9 = probeName9(s);
+      probe9(gl, "between drawings, after: " + PRB9.last.replace(/^between drawings, after: /, ""));
+    } catch (e) {
+      PRB9.n = 1e4;
+      console.warn("[overpass] probe", e);
+    }
     r0(s, c);
+    if (w9) try {
+      probe9(gl, w9);
+    } catch (e) {
+      PRB9.n = 1e4;
+      console.warn("[overpass] probe", e);
+    }
   };
 }
 var RCP9 = (window.__rcp || 0) % 3, gl9 = null;
@@ -149910,6 +149974,11 @@ var PF = {
   },
   m(k, render) {
     if (LITE9) trail9(k);
+    if (GATE9.on && !PRB9.dead && PRB9.n && PRB9.n < 900) try {
+      probe9(renderer.getContext(), "frame part: " + k);
+    } catch {
+      PRB9.n = 1e4;
+    }
     if (!S.perfHud || !this.t0) return;
     const n = performance.now();
     this.acc[k] = (this.acc[k] || 0) + (n - this.last);
