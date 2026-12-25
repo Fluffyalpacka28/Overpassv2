@@ -18612,12 +18612,12 @@ var init_people = __esm({
       return p.temper = r < 30 ? "chicken" : r < 52 ? "chill" : r < 84 ? "tough" : "hothead";
     };
     var SAY = {
-      chicken: ["NOT THE FACE!", "I'M CALLING MY MOM!", "NOPE NOPE NOPE", "AAAAAH!"],
-      chill: ["DUDE. REALLY?", "NOT COOL, MAN", "OKAY, THAT ONE'S FREE"],
-      tough: ["OH, IT'S ON!", "YOU HIT LIKE A DUCK!", "MY TURN!", "THAT ALL YOU GOT?"],
-      hothead: ["YOU'RE DEAD!", "COME HERE!!", "BIG MISTAKE, PAL!", "RAAAAGH!"],
-      quit: ["OKAY OKAY, YOU WIN!", "I'VE GOT WORK TOMORROW!"],
-      done: ["YEAH, KEEP WALKING!", "THOUGHT SO!"]
+      chicken: ["NOT THE FACE!", "I'M CALLING MY MOM!", "NOPE NOPE NOPE", "AAAAAH!", "I HAVE A CAT AT HOME!", "TAKE MY SHOES, WHATEVER!", "WHY ARE YOU LIKE THIS?", "I BRUISE EASILY!", "SOMEBODY! ANYBODY!", "I'M TELLING EVERYONE!"],
+      chill: ["DUDE. REALLY?", "NOT COOL, MAN", "OKAY, THAT ONE'S FREE", "WHO HURT YOU?", "I'M GONNA PRETEND THAT DIDN'T HAPPEN", "BAD DAY, HUH?", "MY THERAPIST WARNED ME ABOUT THIS", "THAT WAS A NICE JACKET"],
+      tough: ["OH, IT'S ON!", "YOU HIT LIKE A DUCK!", "MY TURN!", "THAT ALL YOU GOT?", "I'VE HAD WORSE FROM MY NAN!", "WRONG PERSON, BUDDY!", "HOLD MY COFFEE!", "OKAY. OKAY! LET'S GO!"],
+      hothead: ["YOU'RE DEAD!", "COME HERE!!", "BIG MISTAKE, PAL!", "RAAAAGH!", "I WAS ALREADY HAVING A BAD DAY!", "NOBODY TOUCHES THE HAIR!", "SAY GOODNIGHT!", "I SKIPPED LUNCH FOR THIS!"],
+      quit: ["OKAY OKAY, YOU WIN!", "I'VE GOT WORK TOMORROW!", "TIME OUT! TIME OUT!", "MY BACK! MY BACK!", "LET'S CALL IT A DRAW!"],
+      done: ["YEAH, KEEP WALKING!", "THOUGHT SO!", "AND STAY DOWN!", "WHO'S NEXT?", "SOMEBODY FILM THAT?"]
     };
     PedestrianSystem.prototype._say = function(p, k) {
       const L = SAY[k];
@@ -30827,31 +30827,95 @@ function sfxMake(name, vr, sr) {
       return norm(o, 0.8);
     }
     /* on your feet */
+    /* a foot coming down is three things: the heel (a thump and whatever the floor does about it), the roll, and the ball of the foot with a bit of a scuff.
+       The floor's own notes are noise pushed through narrow filters, not pure tones: a pure tone is what made these sound like a xylophone */
     case "st_hard":
-    case "st_grass":
+    case "st_wet":
+    case "st_stone":
+    case "st_tile":
     case "st_wood":
+    case "st_carpet":
+    case "st_metal":
+    case "st_grass":
+    case "st_sand":
     case "st_snow": {
-      const k = name.slice(3), o = buf(0.36), roll = rr(0.045, 0.07);
-      if (k === "hard") {
-        puff(o, 0, 5e-3, 0.7, "bp", rr(1500, 2300), 0.9, 4e-4);
-        drop(o, 0, 165, 88, 0.013, 0.38);
-        puff(o, 0, 0.016, 0.34, "lp", 700);
-        puff(o, roll, 0.014, 0.34, "bp", rr(2300, 3600), 0.8, 4e-3);
-      } else if (k === "wood") {
-        ring(o, 0, [[rr(118, 140), 0.8, 0.04], [rr(260, 310), 0.42, 0.022], [rr(560, 640), 0.2, 0.012]]);
-        puff(o, 0, 4e-3, 0.4, "bp", 1500, 0.9, 4e-4);
-        ring(o, roll, [[180, 0.3, 0.025], [410, 0.14, 0.014]]);
-        puff(o, roll, 9e-3, 0.12, "bp", 2200, 0.8, 3e-3);
-      } else {
-        /* stalks, or snow packing down: lots of tiny crackles in two lots, heel and toe */
-        const sn = k === "snow";
-        drop(o, 0, 120, 75, 0.016, sn ? 0.16 : 0.22);
-        for (let j = 0; j < (sn ? 95 : 46); j++) {
-          const t = (R() < 0.55 ? 0 : roll) + R() ** 1.6 * (sn ? 0.13 : 0.1);
-          puff(o, t, rr(8e-4, sn ? 35e-4 : 6e-3), rr(0.05, 0.3) * Math.exp(-t * 7), "bp", sn ? rr(1300, 4200) : rr(1700, 6500), sn ? 2.4 : 1, 3e-4);
+      const k = name.slice(3), o = buf(k === "metal" ? 0.6 : 0.46), roll = rr(0.062, 0.095), G = (a) => a * rr(0.8, 1.2);
+      /* the floor answering: [note, how loud, how long] */
+      const floor = (at, L, g = 1) => {
+        for (const [f, a, d] of L) puff(o, at, d * rr(0.85, 1.15), G(a) * g, "bp", f * rr(0.94, 1.06), Math.max(3, f * d * 1.6), 6e-4);
+      }, thump = (at, g, f = 92, d = 0.026) => (drop(o, at, f * rr(1.25, 1.5), f * rr(0.72, 0.86), d * 0.8, G(g) * 0.3, d * 0.5), puff(o, at, d * 0.7, G(g) * 0.75, "lp", f * 6.5, 0.7, 2e-3)), scuff = (at, d, g, f, q = 0.6) => add(o, env(bp(pink(d * 2.4), (t) => f * (1.15 - 0.5 * t / d), q), (t) => sm(0, d * 0.5, t) * Math.exp(-Math.max(0, t - d * 0.5) / (d * 0.45))), at, G(g)), bits = (n, at, span, g, lo, hi, d0 = 6e-4, d1 = 3e-3) => {
+        for (let j = 0; j < n; j++) {
+          const t = at + R() ** 1.7 * span;
+          puff(o, t, rr(d0, d1), g * R() * Math.exp(-(t - at) / (span * 0.5)), "bp", rr(lo, hi), 1.5, 2e-4);
         }
+      };
+      if (k === "hard" || k === "wet") {
+        thump(0, 0.62, 88), puff(o, 0, 0.011, 0.5, "bp", rr(620, 900), 0.8, 9e-4), puff(o, 0, 4e-3, 0.17, "bp", rr(2300, 3300), 0.8, 4e-4);
+        thump(roll, 0.26, 105, 0.018), puff(o, roll, 0.013, 0.24, "bp", rr(800, 1250), 0.7, 2e-3);
+        scuff(roll * 0.5, 0.075, 0.2, rr(2100, 2900)), bits(9, 0.004, 0.13, 0.09, 1800, 5200);
+        if (k === "wet") {
+          scuff(0.004, 0.09, 0.62, rr(2900, 3900), 0.5), scuff(roll, 0.1, 0.42, rr(3400, 4600), 0.5);
+          for (let j = 0; j < 9; j++) blip(o, 0.02 + R() * 0.2, rr(520, 1500), rr(0.03, 0.11), rr(5e-3, 0.012), rr(0.5, 1.8));
+        }
+      } else if (k === "stone" || k === "tile") {
+        const T = k === "tile" ? 1 : 0.55;
+        thump(0, 0.42, 104, 0.017), puff(o, 0, 28e-4, 0.72 * T, "bp", rr(1900, 2700), 0.7, 2e-4), floor(5e-4, [[430, 0.3, 0.013], [1130, 0.26 * T, 8e-3], [2480, 0.2 * T, 6e-3], [4100, 0.1 * T, 4e-3]]);
+        thump(roll, 0.2, 120, 0.013), puff(o, roll, 34e-4, 0.3 * T, "bp", rr(1500, 2300), 0.8, 5e-4), floor(roll, [[520, 0.16, 0.011], [1420, 0.1 * T, 6e-3]]);
+        scuff(roll * 0.6, 0.05, 0.075, rr(3000, 4200));
+        if (R() < 0.12 && k === "tile") add(o, env(bp(throat(0.07, (t) => 1500 + 900 * t / 0.07, 0.3, 0.2), 2300, 3), dec(0.01, 0.025)), roll + 0.02, 0.05);
+      } else if (k === "wood") {
+        thump(0, 0.6, 84, 0.034), floor(4e-4, [[156, 0.42, 0.026], [268, 0.5, 0.022], [455, 0.42, 0.016], [860, 0.24, 9e-3]]), puff(o, 0, 3e-3, 0.2, "bp", rr(1300, 1900), 0.8, 4e-4);
+        thump(roll, 0.24, 96, 0.024), floor(roll, [[155, 0.27, 0.024], [318, 0.17, 0.016]]), scuff(roll * 0.7, 0.06, 0.07, rr(1700, 2300));
+        /* a board giving, now and then */
+        if (R() < 0.3) for (let t = roll + 0.01; t < roll + 0.13; t += rr(5e-3, 0.011)) puff(o, t, 25e-4, rr(0.012, 0.035), "bp", rr(520, 680), 7, 5e-4);
+      } else if (k === "carpet") {
+        thump(0, 0.6, 76, 0.03), puff(o, 0, 0.022, 0.34, "lp", 420, 0.7, 5e-3), thump(roll, 0.28, 86, 0.024), scuff(0.012, 0.1, 0.12, rr(900, 1300), 0.5);
+      } else if (k === "metal") {
+        thump(0, 0.4, 98, 0.022), puff(o, 0, 3e-3, 0.35, "bp", rr(1700, 2500), 0.8, 3e-4), floor(3e-4, [[212, 0.4, 0.075], [386, 0.34, 0.095], [731, 0.24, 0.075], [1290, 0.14, 0.05], [2240, 0.07, 0.03]]), floor(roll, [[240, 0.17, 0.06], [452, 0.13, 0.06], [905, 0.08, 0.035]]);
+      } else if (k === "grass") {
+        thump(0, 0.36, 74, 0.03), scuff(0, 0.075, 0.3, rr(1500, 2100), 0.5), scuff(roll, 0.095, 0.26, rr(2300, 3300), 0.5), bits(34, 0.002, 0.2, 0.17, 1500, 5200, 6e-4, 36e-4);
+      } else if (k === "sand") {
+        thump(0, 0.36, 70, 0.032), scuff(0, 0.1, 0.4, rr(1100, 1500), 0.4), scuff(roll, 0.13, 0.36, rr(1700, 2400), 0.4), bits(26, 0.002, 0.24, 0.05, 2200, 6500, 4e-4, 13e-4);
+      } else {
+        /* snow packing down: it creaks, thickly, all the way through the step */
+        thump(0, 0.24, 70, 0.03), scuff(0, 0.1, 0.16, 1400, 0.5);
+        for (let t = 2e-3; t < roll + 0.15; t += rr(8e-4, 32e-4)) puff(o, t, rr(7e-4, 28e-4), rr(0.04, 0.2) * Math.sin(Math.PI * Math.min(1, (t + 0.02) / (roll + 0.17))), "bp", rr(900, 2700) + t * 5e3, 2.2, 3e-4);
       }
-      return norm(o, 0.75);
+      return norm(lp(hp(o, 70), 9000), 0.75);
+    }
+    /* people, without words: a throat, a mouth that moves between vowels, and some breath. vo_<m|f>_<what> */
+    case "vo_m_ow": case "vo_f_ow": case "vo_m_hey": case "vo_f_hey": case "vo_m_huh": case "vo_f_huh": case "vo_m_oof": case "vo_f_oof":
+    case "vo_m_gasp": case "vo_f_gasp": case "vo_m_lol": case "vo_f_lol": case "vo_m_aah": case "vo_f_aah": {
+      const fem = name[3] === "f", what = name.slice(5), V = { a: [760, 1220, 2550], e: [540, 1830, 2520], i: [300, 2250, 3000], o: [540, 900, 2450], u: [340, 900, 2300], x: [620, 1200, 2450] }, fk = (fem ? 1.17 : 1) * rr(0.95, 1.05), pk = (fem ? 1.72 : 1) * rr(0.92, 1.08);
+      /* path: [[when, vowel], ...] note: the same, in Hz */
+      const at = (L, t) => {
+        let i = 0;
+        while (i < L.length - 2 && t > L[i + 1][0]) i++;
+        const a = L[i], b = L[i + 1] || a, u = b === a ? 0 : sm(a[0], b[0], t);
+        return [a[1], b[1], u];
+      }, sing = (d, path, note, br, ru, shape) => {
+        const vib = rr(0, 6), f0 = (t) => {
+          const [a, b, u] = at(note, t);
+          return (a + (b - a) * u) * pk * (1 + 0.012 * Math.sin(t * 34 + vib));
+        }, x = throat(d, f0, br, ru), o = new Float32Array(x.length), src = lp(x, fem ? 3400 : 2700, 0.6);
+        [[0, 6, 1], [1, 9, 0.62], [2, 11, 0.3]].forEach(([k, q, g]) => add(o, filt(src, "bp", (t) => {
+          const [a, b, u] = at(path, t);
+          return (V[a][k] + (V[b][k] - V[a][k]) * u) * fk;
+        }, q), 0, g));
+        add(o, bp(src, 3650 * fk, 9), 0, 0.13), add(o, lp(x, 320 * fk, 0.8), 0, 0.4), add(o, hp(x, 4200), 0, 0.025);
+        return env(o, shape);
+      }, H = (d, v, g) => env(mouth(white(d), V[v].map((f, i) => [f * fk, 4, [1, 0.8, 0.5][i]])), (t) => sm(0, d * 0.35, t) * (1 - sm(d * 0.55, d, t)) * g), bell = (d, a = 0.03, r = 0.14) => (t) => sm(0, a, t) * (1 - sm(d - r, d, t)), o = buf(1.3);
+      if (what === "ow") add(o, sing(0.46, [[0, "a"], [0.14, "a"], [0.4, "u"]], [[0, 165], [0.09, 218], [0.44, 122]], 0.07, 0.12, bell(0.46, 0.014, 0.24)));
+      else if (what === "hey") add(o, H(0.09, "e", 0.35)), add(o, sing(0.4, [[0, "e"], [0.12, "e"], [0.34, "i"]], [[0, 138], [0.11, 186], [0.38, 128]], 0.06, 0.05, bell(0.4, 0.025, 0.2)), 0.045);
+      else if (what === "huh") add(o, H(0.08, "x", 0.35)), add(o, sing(0.3, [[0, "x"], [0.3, "x"]], [[0, 112], [0.1, 118], [0.28, 178]], 0.09, 0.06, bell(0.3, 0.03, 0.12)), 0.04);
+      else if (what === "oof") add(o, sing(0.24, [[0, "x"], [0.16, "u"]], [[0, 158], [0.22, 88]], 0.16, 0.2, bell(0.24, 8e-3, 0.17))), add(o, env(bp(pink(0.25), 1500, 0.7), (t) => sm(0, 0.05, t) * Math.exp(-t / 0.06)), 0.1, 0.35);
+      else if (what === "gasp") add(o, env(add(mouth(white(0.42), V.x.map((f, i) => [f * fk * 1.1, 3, [1, 0.9, 0.6][i]])), bp(pink(0.42), (t) => 1300 + 3200 * t, 0.8), 0, 0.5), (t) => sm(0, 0.2, t) * (1 - sm(0.27, 0.36, t))));
+      else if (what === "lol") for (let i = 0, t = 0, n = 4 + (R() * 3 | 0); i < n; i++) {
+        const k = 1 - i / n * 0.35;
+        add(o, H(0.075, "a", 0.42 * k), t), add(o, sing(0.12, [[0, "a"], [0.12, "x"]], [[0, 205 * k], [0.11, 150 * k]], 0.14, 0.08, bell(0.12, 0.014, 0.075)), t + 0.035, k), t += rr(0.155, 0.19);
+      }
+      else add(o, sing(0.95, [[0, "x"], [0.09, "a"], [0.95, "a"]], [[0, 210], [0.13, 330], [0.55, 350], [0.93, 215]], 0.12, 0.28, bell(0.95, 0.03, 0.34)));
+      return norm(drive(hp(o, fem ? 150 : 90), 1.25), 0.85);
     }
     case "jump9": {
       const o = buf(0.4);
@@ -31542,7 +31606,7 @@ var Audio2 = (() => {
   }
   /* ---------- the made sounds: asked for from the helper thread when they're first wanted (the everyday ones straight away), kept, and played with a
      little variety. OFF9 holds the ones you've put back to how they used to be ---------- */
-  const SR9 = LITE9 > 1 ? 22050 : 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, bump9: 6, crunch9: 4, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
+  const SR9 = LITE9 > 1 ? 22050 : 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 8, st_grass: 7, st_wood: 8, st_snow: 6, st_wet: 6, st_stone: 7, st_tile: 8, st_carpet: 6, st_metal: 6, st_sand: 6, vo_m_ow: 3, vo_f_ow: 3, vo_m_hey: 3, vo_f_hey: 3, vo_m_huh: 3, vo_f_huh: 3, vo_m_oof: 3, vo_f_oof: 3, vo_m_gasp: 2, vo_f_gasp: 2, vo_m_lol: 3, vo_f_lol: 3, vo_m_aah: 3, vo_f_aah: 3, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, bump9: 6, crunch9: 4, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
   const EARLY9 = ["mallet", "eng_car", "relay_on", "relay_off", "clunk", "blow", "pop9", "squeal", "bump9", "crunch9", "st_hard", "st_grass", "st_wood", "land9", "jump9", "pad", "g_mg", "g_shot", "g_big", "blast", "wail", "yelp", "wind9", "hit_p", "swish", "wash9", "squelch", "horn_long", "horn_short", "rails", "xing", "gong", "rain9", "shore"];
   let OFF9 = {}, WK9 = null, DEMO9 = 0, INDEMO = false;
   try {
@@ -31753,11 +31817,42 @@ var Audio2 = (() => {
       else if (kind === "punch" || kind === "kick") P("swish", { v: 0.16 * v }), P(kind === "kick" ? "hit_k" : "hit_p", { v: 0.5 * v, at: 0.03 });
       else return bodyOld.call(API, kind, v);
     });
-    const kinds = { hard: "st_hard", grass: "st_grass", wood: "st_wood", snow: "st_snow" };
+    const kinds = {}, wets = { stone: 0.16, tile: 0.13, metal: 0.16, wood: 0.09, carpet: 0.02 };
+    for (const k of ["hard", "wet", "stone", "tile", "wood", "carpet", "metal", "grass", "sand", "snow"]) kinds[k] = "st_" + k;
+    let foot9 = 0;
     API.foot = (kind = "hard", v = 0.3) => {
-      if (ctx && use9("steps")) P(kinds[kind] || kinds.hard, { v, r: 0.9 + Math.random() * 0.2, wet: kind === "wood" ? 0.1 : 0.03 });
+      if (ctx && use9("steps")) P(kinds[kind] || kinds.hard, { v: v * (0.86 + Math.random() * 0.24), r: ((foot9 ^= 1) ? 0.975 : 1.025) * (0.95 + Math.random() * 0.1) * (v > 0.27 ? 1.05 : 1), wet: wets[kind] || 0.03 });
     };
     API.step = (v = 0.25) => API.foot("wood", v);
+    /* somebody making a noise that isn't a word. who: a number that's always the same for the same person, so they keep their own voice */
+    API.vox = (what, g = "m", v = 0.5, who = Math.random() * 1e6) => {
+      if (ctx && use9("talk") && v > 0.02) P(`vo_${g === "f" ? "f" : "m"}_${what}`, { v, r: 0.9 + (Math.abs(who | 0) % 97) / 97 * 0.2, wet: 0.08 });
+    };
+    /* and somebody saying actual words, in one of the voices the phone, PC or headset already has. Costs nothing, needs no internet, and it's a real voice.
+       One at a time: two people shouting over each other through one robot is just noise */
+    let sayT = 0, sayV = null;
+    API.say = (txt, g = "m", v = 0.6, who = 1) => {
+      const Y = window.speechSynthesis;
+      if (!ctx || !use9("talk") || !(v > 0.05)) return false;
+      const loud = Math.min(1, v * vol.master * vol.sfx * 1.3);
+      if (!Y || !window.SpeechSynthesisUtterance || loud < 0.03 || performance.now() < sayT || Y.speaking) return false;
+      try {
+        if (!sayV || !sayV.length) sayV = Y.getVoices().filter((q) => /^en/i.test(q.lang));
+        if (!sayV.length && !Y.getVoices().length) return false;
+        const fem = /female|samantha|zira|victoria|karen|moira|tessa|susan|hazel|jenny|aria|libby|sonia|serena|allison|ava|emma|michelle/i, men = /\bmale|david|mark|daniel|alex|fred|george|guy|ryan|james|thomas|oliver|aaron|eric|brian/i, w = Math.abs(who | 0), own = sayV.filter((q) => (g === "f" ? fem : men).test(q.name)), any = sayV.filter((q) => !(g === "f" ? men : fem).test(q.name)), L = own.length ? own : any.length ? any : sayV, u = new SpeechSynthesisUtterance(String(txt).replace(/[A-Z']{2,}/g, (q) => q.toLowerCase()).replace(/!{2,}/g, "!").slice(0, 90));
+        if (L.length) u.voice = L[w % L.length], u.lang = u.voice.lang;
+        /* the right sort of voice only needs a nudge; the wrong sort needs a proper shove */
+        const k = (w >> 3) % 11 / 10 - 0.5;
+        u.pitch = own.length ? 1 + k * 0.35 : g === "f" ? 1.32 + k * 0.3 : 0.72 + k * 0.3;
+        u.rate = 1.06 + ((w >> 7) % 9) / 40;
+        u.volume = loud;
+        Y.speak(u);
+        sayT = performance.now() + 700;
+        return true;
+      } catch {
+        return false;
+      }
+    };
     wrap("bong", "smoke", (v = 1) => P("bong9", { v: 0.34 * v }));
     wrap("exhale", "smoke", (v = 1) => P("breath_out", { v: 0.36 * v }));
     wrap("cough", "smoke", (v = 1) => P("cough9", { v: 0.4 * v }));
@@ -31848,7 +31943,8 @@ var Audio2 = (() => {
       ["hits", "Bumps and crashes", () => (API.thud(0.3), seq([600, () => API.thud(0.6)], [1200, () => API.thud(1.2)], [2100, () => API.thud(3)]))],
       ["gear", "Gear changes, turbo and backfires", () => (shiftClunk(true, 0.5), seq([500, () => blowOff(1)], [1200, () => backfire(1)], [1330, () => backfire(0.7)], [1500, () => backfire(0.9)]))],
       ["blinker", "Indicators", () => seq([0, () => API.blink(true)], [360, () => API.blink(false)], [720, () => API.blink(true)], [1080, () => API.blink(false)])],
-      ["steps", "Footsteps", () => ["hard", "hard", "hard", "grass", "grass", "grass", "wood", "wood", "wood"].forEach((k, i) => setTimeout(() => API.foot(k, 0.34), i * 330))],
+      ["steps", "Footsteps", () => ["hard", "hard", "wet", "wet", "tile", "tile", "stone", "stone", "wood", "wood", "carpet", "carpet", "metal", "metal", "grass", "grass", "sand", "sand", "snow", "snow"].forEach((k, i) => setTimeout(() => API.foot(k, 0.34), i * 330))],
+      ["talk", "People talking and yelping", () => (API.vox("hey", "m", 0.6, 9), seq([600, () => API.vox("hey", "f", 0.6, 60)], [1200, () => API.vox("huh", "m", 0.6, 30)], [1700, () => API.vox("ow", "f", 0.6, 20)], [2300, () => API.vox("oof", "m", 0.6, 80)], [2900, () => API.vox("gasp", "f", 0.6, 80)], [3500, () => API.vox("lol", "m", 0.6, 50)], [4700, () => API.vox("aah", "m", 0.6, 10)], [6000, () => API.say("Hey! Watch where you're going, pal!", "m", 0.9, 4)]))],
       ["moves", "Jumping, landing and fighting", () => (API.body("jump"), seq([550, () => API.body("land")], [1100, () => API.body("punch")], [1600, () => API.body("kick")]))],
       ["guns", "Guns and explosions", () => (API.gun("mg", 1, "pistol"), seq([500, () => API.gun("shot", 1, "pump")], ...[1500, 1600, 1700, 1800].map((t) => [t, () => API.gun("mg", 1, "carbine")]), [2300, () => API.gun("mg", 1, "sniper")], [3400, () => API.boom(3, 1)]))],
       ["siren", "Police and ambulance siren", () => run(4600, () => API.siren(0.6), () => API.siren(0))],
@@ -32965,9 +33061,15 @@ var Audio2 = (() => {
     // someone you hit: a scream (or a shout) in a man's or a woman's voice. g = 'f' | 'm'. Returns false if the voices aren't loaded
     scream(g = "m", v = 1) {
       if (!ctx) return false;
-      const f = g === "f", yell = Math.random() < 0.25;
-      const n = yell ? (f ? "yell_f" : "yell_m") + (1 + (Math.random() * 2 | 0)) : f ? "scream_f" + (1 + (Math.random() * 2 | 0)) : "scream_m" + (1 + (Math.random() * 3 | 0));
-      return play(n, 0.9 * v, (f ? 1.04 : 0.96) + Math.random() * 0.1, 0.25) || !yell && play(f ? "scream_f1" : "scream_m1", 0.9 * v, 1, 0.25);
+      const f = g === "f", now = performance.now(), L = f ? ["scream_f1", "scream_f2", "yell_f1", "yell_f2"] : ["scream_m1", "scream_m2", "scream_m3", "yell_m1", "yell_m2"], M = this.scr9 || (this.scr9 = { t: 0, was: "" });
+      /* one at a time: three people hit at once used to be three recordings on top of each other */
+      if (now < M.t) return true;
+      const ok = L.filter((q) => has(q) && q !== M.was);
+      if (!ok.length) return this.vox ? (this.vox("aah", g, 0.7 * v), true) : false;
+      const n = ok[Math.random() * ok.length | 0];
+      M.was = n;
+      M.t = now + 260;
+      return play(n, 0.8 * v, (f ? 1.02 : 0.95) + Math.random() * 0.13, 0.2 + 0.25 * (1 - Math.min(1, v)));
     },
     // pickup sparkle
     powerup(v = 1) {
@@ -37427,7 +37529,8 @@ var CABS = [
   { id: "vault", name: "VAULT BREAKER", sub: "One ball. All the gold", c: ["#ffc933", "#4a2408"], ctl: { a: "SERVE", b: "" }, how: "Keep the ball up and smash through to the gold" },
   { id: "jez", name: "JEŻ!", sub: "Small hedgehog. Big road", c: ["#8be04e", "#123a1c"], ctl: { a: "HOP", b: "" }, how: "Hop as far as you can. Don't stand still for long" },
   { id: "tram", name: "NIGHT TRAM", sub: "The last one home", c: ["#ff7a3c", "#1a0f3a"], ctl: { a: "JUMP", b: "" }, how: "Switch tracks, jump the barriers, grab the tickets" },
-  { id: "tort", name: "TORT TOWER", sub: "How high can you bake?", c: ["#ffb3cf", "#5a1f3c"], ctl: { a: "DROP", b: "" }, how: "Drop each layer square on the last one. Whatever hangs over falls off" }
+  { id: "tort", name: "TORT TOWER", sub: "How high can you bake?", c: ["#ffb3cf", "#5a1f3c"], ctl: { a: "DROP", b: "" }, how: "Drop each layer square on the last one. Whatever hangs over falls off" },
+  { id: "stack", name: "STACK SHIFT", sub: "Don't look behind it", c: ["#00f0ff", "#12092e"], ctl: { a: "DROP", b: "LOOK", u: "COLORS" }, how: "3D blocks made out of letters. Drop each one square, keep whatever's left. The camera won't sit still" }
 ];
 var cabRR = (g, x, y, w2, h, r) => {
   g.beginPath();
@@ -38749,10 +38852,10 @@ var CabRun = class {
   }
   /* a tune of its own for every machine: a bass line and a lead worked out from the machine's number, so nobody's song is in here */
   tune() {
-    const k = CABS.indexOf(this.G), sp = [0.17, 0.14, 0.15, 0.16, 0.13, 0.19][k];
+    const k = CABS.indexOf(this.G), sp = [0.17, 0.14, 0.15, 0.16, 0.13, 0.19, 0.2][k];
     if (this.mute || !CAB.ac || this.t < (this.nt || 0)) return;
     this.nt = Math.max(this.t, (this.nt || 0)) + sp;
-    const b = this.b++, S2 = [0, 3, 5, 7, 10, 12, 15, 17], root = [110, 98, 123.5, 130.8, 92.5, 146.8][k], ch = [0, 0, 5, 5, -4, -4, 3, -2][(b >> 3) % 8], n = (v) => root * 2 ** ((v + ch) / 12);
+    const b = this.b++, S2 = [0, 3, 5, 7, 10, 12, 15, 17], root = [110, 98, 123.5, 130.8, 92.5, 146.8, 82.4][k], ch = [0, 0, 5, 5, -4, -4, 3, -2][(b >> 3) % 8], n = (v) => root * 2 ** ((v + ch) / 12);
     if (b % 2 === 0) this.beep(n(b % 8 === 6 ? 7 : 0) / 2, sp * 1.6, "triangle", 0.075);
     const h = (b * 7 + (b >> 4) * 5 + k * 3) % 11;
     if (h < 6) this.beep(n(S2[(h + (b >> 2) + k) % 8] + 12), sp * 0.9, "square", 0.013);
@@ -38849,6 +38952,7 @@ var CabRun = class {
     }
     g.restore();
     /* the look of an old tube: fine lines and dark corners, one picture laid over the top */
+    if (CAB.on && CAB.on.tube) return;
     if (!CAB.scan) {
       const c = CAB.scan = Object.assign(document.createElement("canvas"), { width: CBW, height: CBH }), x = c.getContext("2d"), q = x.createRadialGradient(180, 240, 170, 180, 240, 330);
       x.fillStyle = "rgba(0,0,0,.13)";
@@ -38889,7 +38993,7 @@ function cabArt(g, G4, x, y, w2, h, t2) {
   cabGlow(g, 0, 0, 190 * u, c0, 0.75);
   g.scale(u, u);
   if (G4.id === "klocki") [[0, -75, -72, 0], [1, -36, -84, 0], [2, 4, -72, 1], [3, 43, -86, 0], [4, -56, -32, 0], [5, 24, -34, 0]].forEach(([c, a, b, z]) => klTile(g, c, a - 5, b + Math.sin(t2 * 2 + c) * 6, 42, z));
-  else for (const [e, a, b, s] of { goose: [["🛸", 66, -70, 70], ["👾", -86, -76, 48], ["🍞", -28, -52, 58], ["👽", 14, -96, 38]], vault: [["🔒", 0, -66, 92], ["💰", -82, -52, 56], ["💎", 82, -56, 52]], jez: [["🦔", -4, -58, 98], ["🚗", 90, -50, 58], ["🌲", -96, -70, 66]], tram: [["🚋", 0, -60, 104], ["🌙", 88, -94, 46], ["🎫", -92, -60, 46]], tort: [["🎂", 0, -62, 106], ["🍓", -88, -58, 44], ["🍒", 88, -62, 44]] }[G4.id] || []) cabSprite(g, e, a, b + Math.sin(t2 * 2 + a) * 5, s);
+  else for (const [e, a, b, s] of { stack: [["👁️", 0, -104, 46], ["🟦", 5, -66, 44], ["🟪", -7, -26, 60], ["👀", 96, -92, 34]], goose: [["🛸", 66, -70, 70], ["👾", -86, -76, 48], ["🍞", -28, -52, 58], ["👽", 14, -96, 38]], vault: [["🔒", 0, -66, 92], ["💰", -82, -52, 56], ["💎", 82, -56, 52]], jez: [["🦔", -4, -58, 98], ["🚗", 90, -50, 58], ["🌲", -96, -70, 66]], tram: [["🚋", 0, -60, 104], ["🌙", 88, -94, 46], ["🎫", -92, -60, 46]], tort: [["🎂", 0, -62, 106], ["🍓", -88, -58, 44], ["🍒", 88, -62, 44]] }[G4.id] || []) cabSprite(g, e, a, b + Math.sin(t2 * 2 + a) * 5, s);
   const s = G4.name.length > 12 ? 41 : G4.name.length < 6 ? 84 : 47;
   for (const [d, c] of [[5, "#000"], [2.5, c1], [0, "#fff"]]) cabTxt(g, G4.name, 0, 38 + d, s, c);
   g.globalCompositeOperation = "source-atop";
@@ -38898,22 +39002,17 @@ function cabArt(g, G4, x, y, w2, h, t2) {
   g.restore();
 }
 /* the glass of every cabinet in a room, in one go: [middle x, middle z, facing, which game, how far out the glass is, how wide] */
+var CAB_RW = Math.ceil(CABS.length / 3), CAB_MY = CAB_RW * 280 + 8, CAB_SH = CAB_RW * 376 + 8;
 function cabScreens(list) {
   if (!cabScreens.t) {
     const c = document.createElement("canvas"), g = c.getContext("2d");
     c.width = 1024;
-    c.height = 768;
+    c.height = CAB_SH;
+    const one = Object.assign(document.createElement("canvas"), { width: 336, height: 276 }), og = one.getContext("2d");
     CABS.forEach((G4, i) => {
-      const x = i % 3 * 340, y = (i / 3 | 0) * 280;
-      g.save();
-      g.beginPath();
-      g.rect(x, y, 336, 276);
-      g.clip();
-      cabArt(g, G4, x, y - 10, 336, 440, 1.3 + i);
-      g.fillStyle = "rgba(0,0,0,.16)";
-      for (let k = 0; k < 276; k += 4) g.fillRect(x, y + k, 336, 1);
-      g.restore();
-      const mx = i % 3 * 340, my = 568 + (i / 3 | 0) * 96, q = g.createLinearGradient(mx, 0, mx + 336, 0);
+      cabArt(og, G4, 0, -10, 336, 440, 1.3 + i);
+      g.drawImage(tubeStill9(one), i % 3 * 340, (i / 3 | 0) * 280);
+      const mx = i % 3 * 340, my = CAB_MY + (i / 3 | 0) * 96, q = g.createLinearGradient(mx, 0, mx + 336, 0);
       q.addColorStop(0, G4.c[1]);
       q.addColorStop(0.5, G4.c[0]);
       q.addColorStop(1, G4.c[1]);
@@ -38930,14 +39029,14 @@ function cabScreens(list) {
   const P = [], U3 = [], I2 = [], quad = (x, y, z, ry, w2, h, u, v, uw, vh) => {
     const c = Math.cos(ry) * w2 / 2, s = Math.sin(ry) * w2 / 2, n = P.length / 3;
     P.push(x - c, y - h / 2, z + s, x + c, y - h / 2, z - s, x + c, y + h / 2, z - s, x - c, y + h / 2, z + s);
-    const a = u / 1024, b = (u + uw) / 1024, d = 1 - (v + vh) / 768, e = 1 - v / 768;
+    const a = u / 1024, b = (u + uw) / 1024, d = 1 - (v + vh) / CAB_SH, e = 1 - v / CAB_SH;
     U3.push(a, d, b, d, b, e, a, e);
     I2.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
   for (const [x, z, ry, k, out, w2] of list) {
     const i = k % CABS.length, sx = Math.sin(ry), cz = Math.cos(ry);
     quad(x + sx * out, 1.36, z + cz * out, ry, w2, w2 * 0.8, i % 3 * 340, (i / 3 | 0) * 280, 336, 276);
-    quad(x + sx * (out + 0.03), 1.78, z + cz * (out + 0.03), ry, w2 * 1.2, w2 * 0.32, i % 3 * 340, 568 + (i / 3 | 0) * 96, 336, 90);
+    quad(x + sx * (out + 0.03), 1.78, z + cz * (out + 0.03), ry, w2 * 1.2, w2 * 0.32, i % 3 * 340, CAB_MY + (i / 3 | 0) * 96, 336, 90);
   }
   const g = new THREE5.BufferGeometry();
   g.setAttribute("position", new THREE5.Float32BufferAttribute(P, 3));
@@ -67962,6 +68061,121 @@ function nestRoom(K, id) {
 }
 var PI2_ = () => Math.PI / 2;
 for (const L of NEST_LM) PL_ROOMS[L.id] = (K) => nestRoom(K, L.id);
+/* ---------- the UPhone factories. One phone company really does have its own phone plants all over the world, so those are the ones that have been bought out:
+   white halls, a phone the size of a bus out the front, and benches inside with your name on ---------- */
+function uphone9(q) {
+  const A = Acc2(), glow = [], W3 = Math.max(56, Math.min(130, q && q.w || 84)), D = Math.max(34, Math.min(84, q && q.d || 52)), H3 = 13, f = -D / 2, hx = W3 / 2, wh = "#eef1f5", gr = "#c3c9d2", dk = "#20262f", bl = "#2f8cff";
+  box7(A, W3, H3, D, 0, H3 / 2, 0, wh), box7(A, W3 + 0.6, 1, D + 0.6, 0, 0.5, 0, gr), box7(A, W3 + 0.8, 0.9, D + 0.8, 0, H3 - 0.2, 0, wh);
+  /* one long band of glass right the way round, and thin fins over it */
+  for (const s of [-1, 1]) {
+    box7(A, W3 * 0.94, 3.2, 0.24, 0, 8, s * (D / 2 + 0.06), dk), box7(glow, W3 * 0.94, 0.16, 0.12, 0, 10.2, s * (D / 2 + 0.2), bl);
+    box7(A, 0.24, 3.2, D * 0.9, s * (hx + 0.06), 8, 0, dk), box7(glow, 0.12, 0.16, D * 0.9, s * (hx + 0.2), 10.2, 0, bl);
+    for (let i = 0; i <= 24; i++) box7(A, 0.14, 3.6, 0.7, -W3 * 0.47 + i * W3 * 0.94 / 24, 8, s * (D / 2 + 0.35), gr);
+    for (let i = 0; i <= 14; i++) box7(A, 0.7, 3.6, 0.14, s * (hx + 0.35), 8, -D * 0.45 + i * D * 0.9 / 14, gr);
+  }
+  /* the way in: a glass box under a thin white roof */
+  box7(A, 13, 4.6, 3.4, 0, 2.3, f - 1.6, "#2b3441"), box7(glow, 12, 3.4, 0.08, 0, 2.2, f - 3.34, "#dceeff"), box7(A, 3.3, 3.5, 0.3, 0, 1.75, f - 3.4, dk), box7(A, 18, 0.5, 8, 0, 4.9, f - 3.6, wh);
+  for (const s of [-1, 1]) cyl2(A, 0.16, 0.16, 4.7, s * 8.2, 2.35, f - 6.9, gr, 10), box7(A, 0.12, 3.6, 0.2, s * 3, 1.9, f - 3.42, gr);
+  /* loading docks */
+  for (let i = 0; i < 4; i++) {
+    const x = -hx + 6 + i * 5.4;
+    if (x > -10) continue;
+    box7(A, 4, 4.2, 0.3, x, 2.7, f - 0.1, i % 3 ? "#8d97a5" : "#5f6978"), box7(A, 4.4, 1.1, 1.6, x, 0.55, f - 0.8, gr);
+    for (let k = 0; k < 6; k++) box7(A, 4, 0.07, 0.06, x, 1.3 + k * 0.62, f - 0.28, "#6b7584");
+  }
+  /* what's on the roof */
+  for (let i = 0; i < 7; i++) box7(A, 4.4, 1.6, 3.4, -hx * 0.75 + i * W3 * 0.125, H3 + 1, (i % 2 - 0.5) * D * 0.4, gr), cyl2(A, 0.9, 0.9, 0.3, -hx * 0.75 + i * W3 * 0.125, H3 + 1.95, (i % 2 - 0.5) * D * 0.4, dk, 14);
+  for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) put3(A, new THREE32.BoxGeometry(6, 0.12, 3), "#1f3a66", hx * 0.2 + i * 6.4 - 6, H3 + 1, (k - 1) * D * 0.2 + D * 0.1, -0.35);
+  /* the phone */
+  const px = Math.min(hx - 6, 24), pz = f - 9;
+  box7(A, 7, 0.7, 3, px, 0.35, pz, gr), box7(A, 5.2, 10.4, 0.62, px, 5.9, pz, "#a8a39b"), box7(A, 4.9, 10.1, 0.1, px, 5.9, pz - 0.31, "#07090d");
+  box7(glow, 4.6, 9.8, 0.06, px, 5.9, pz - 0.38, "#0d5bd6");
+  for (let i = 0; i < 16; i++) box7(glow, 0.72, 0.72, 0.05, px - 1.65 + i % 4 * 1.1, 8.7 - (i >> 2) * 1.25, pz - 0.43, ["#ffd23f", "#6fe08a", "#ff8ab0", "#6fd0ff", "#ff9d4d", "#c39bff", "#ffffff"][(i * 5 + (i >> 2)) % 7]);
+  for (const [a, b] of [[-1.5, 9.6], [-0.2, 9.6], [-1.5, 8.3]]) cyl2(A, 0.01, 0.01, 0.01, 0, 0, 0, dk, 3), put3(A, new THREE32.CylinderGeometry(0.52, 0.52, 0.2, 18), dk, px + a, b, pz + 0.38, Math.PI / 2);
+  for (let i = 0; i < 3; i++) cyl2(A, 0.07, 0.09, 10, -11 - i * 2.6, 5, f - 9, "#d8dde4", 8), box7(A, 2, 1.25, 0.05, -9.95 - i * 2.6, 9.2, f - 9, [bl, wh, "#20262f"][i]);
+  const g = build2(A, glow);
+  try {
+    g.add(sign(signTex("uphone:sign", (x, w2, h) => {
+      x.fillStyle = "#eef1f5", x.fillRect(0, 0, w2, h);
+      x.fillStyle = "#11151c", x.textAlign = "center", x.textBaseline = "middle";
+      x.font = `800 ${h * 0.86}px Satoshi, Arial, sans-serif`, x.fillText("UPhone", w2 / 2, h * 0.52);
+    }, 768, 192), 22, 5.5, 0, H3 + 2.6, f - 0.4, Math.PI));
+    box7(A, 0.01, 0.01, 0.01, 0, 0, 0, wh);
+  } catch {
+  }
+  return { group: g, solid: [[0, 0, W3, D, H3], [0, f - 1.7, 13, 3.4, 5], [px, pz, 5.4, 1.2, 11]] };
+}
+var UPH_AT = [
+  ["noida", "Noida, India", 28.540635, 77.40421, "The biggest phone factory in the world, they say. The canteen's good too"],
+  ["thainguyen", "Thai Nguyen, Vietnam", 21.426, 105.899, "Most of the phones on Earth have been through a building like this one"],
+  ["bacninh", "Bac Ninh, Vietnam", 21.2017, 105.999, "Two billion phones, give or take one you dropped"],
+  ["gumi", "Gumi, South Korea", 36.1015, 128.419, "Where it all started, before the logo changed"],
+  ["campinas", "Campinas, Brazil", -22.8442, -47.0219, "Phones, coffee, football, in that order. Allegedly"],
+  ["manaus", "Manaus, Brazil", -3.0833, -59.9383, "A phone factory in the middle of the rainforest. Signal's excellent"],
+  ["cikarang", "Cikarang, Indonesia", -6.2893, 107.137, "Keeps the whole of Java texting"]
+];
+var UPH_LM = UPH_AT.map(([id, at, lat, lon, fact]) => ({ id: "uph_" + id, name: "UPhone Factory, " + at.split(",")[0], at, lat, lon, near: 900, fact, r: 60, rot: 0, match: /samsung|삼성|सैमसंग/i, fac: true, build: uphone9 }));
+for (const L of UPH_LM) {
+  LM_INSIDE[L.id] = { k: "factory" };
+  LM_REAL[L.id] = { enter: true, kind: "factory", deck: false };
+}
+/* inside: a lobby with a phone you could sail on, then the hall. Two lines with people on them down the sides, free benches down the middle */
+function uphRoom9(K) {
+  const { B, G, C, wall } = K, wh = "#eef1f5", gr = "#b9c0ca", dk = "#262c36", bl = "#2f8cff", staff = K.acts.staff = [];
+  K.shell(34, 56, 7.6, "#e6eaf0", "#c6ccd5", "#f2f4f7");
+  for (let z = -4; z > -55; z -= 5) for (const x of [-11, 0, 11]) G(0.5, 0.05, 3.6, x, 7.5, z, "#ffffff");
+  for (const s of [-1, 1]) G(0.06, 0.1, 54, s * 16.94, 5.4, -28, bl);
+  /* yellow lines to keep to */
+  for (const s of [-1, 1]) B(0.14, 6e-3, 40, s * 5.4, 5e-3, -34, "#e8b92a"), B(0.14, 6e-3, 40, s * 2.7, 5e-3, -34, "#e8b92a");
+  /* the lobby */
+  B(5, 0.5, 2.4, -10, 0.25, -7, gr), B(3.2, 5.4, 0.3, -10, 3.2, -7, "#a8a39b"), B(3, 5.2, 0.06, -10, 3.2, -6.83, "#07090d"), G(2.8, 5, 0.04, -10, 3.2, -6.79, "#0d5bd6");
+  for (let i = 0; i < 12; i++) G(0.5, 0.5, 0.03, -10.95 + i % 4 * 0.64, 4.7 - (i >> 2) * 0.8, -6.76, ["#ffd23f", "#6fe08a", "#ff8ab0", "#6fd0ff", "#ff9d4d", "#c39bff"][i * 5 % 6]);
+  wall(-10, -7, 5, 2.5);
+  B(5, 1.05, 0.9, 9, 0.52, -6.6, wh), B(5.2, 0.06, 1.1, 9, 1.08, -6.6, dk), G(4.6, 0.08, 0.03, 9, 0.7, -6.13, bl), B(0.5, 0.36, 0.05, 8.3, 1.32, -6.7, dk), wall(9, -6.6, 5, 1);
+  staff.push([9, -7.6, 0]);
+  for (const x of [4.4, 13.6]) C(0.34, 0.7, x, 0.35, -2.6, wh, 14), K.S(0.62, x, 1.15, -2.6, "#3f8a4a"), wall(x, -2.6, 0.7, 0.7);
+  K.part(-13, 6, "#dfe4eb", 3.6, gr, 0);
+  K.signs.push(["UPHONE", "MADE HERE, BY WHOEVER TURNED UP", 9, 2.2, 0, -12.7, 5.6, 0]);
+  /* the lines: a belt, phones coming down it getting more finished as they go, people either side */
+  for (const s of [-1, 1]) {
+    const x = s * 11;
+    B(1.3, 0.8, 34, x, 0.42, -34, wh), B(1.06, 0.05, 34, x, 0.85, -34, "#1c2027");
+    for (const e of [-1, 1]) B(0.08, 0.14, 34, x + e * 0.6, 0.9, -34, gr);
+    wall(x, -34, 1.4, 34);
+    for (let i = 0; i < 24; i++) {
+      const z = -18 - i * 1.38, k = i / 24;
+      B(0.24, 0.03, 0.48, x, 0.9, z, ["#a8a39b", "#252b36", "#284b7a", "#b58e70"][i % 4]);
+      k < 0.35 ? B(0.12, 0.02, 0.2, x - 0.03, 0.925, z, "#2f8f5a") : k < 0.6 ? (B(0.12, 0.02, 0.2, x - 0.05, 0.925, z, "#2f8f5a"), B(0.09, 0.025, 0.3, x + 0.06, 0.925, z, "#d9dde3")) : B(0.21, 0.012, 0.45, x, 0.922, z, "#090c12"), k > 0.8 && G(0.19, 6e-3, 0.42, x, 0.932, z, i % 2 ? "#3a9bff" : "#6fe08a");
+    }
+    for (const z of [-21, -29, -37, -45]) {
+      /* a lamp and a tool rail over every place */
+      B(0.06, 1.4, 0.06, x, 1.9, z, gr), B(1.9, 0.08, 0.3, x, 2.6, z, wh), G(1.7, 0.03, 0.2, x, 2.55, z, "#fff6e0"), B(0.12, 0.16, 0.12, x + s * 0.5, 2.4, z, "#e8b92a");
+      for (const e of [-1, 1]) if ((z / 8 + e | 0) % 2 || e === s) staff.push([x + e * 1.35, z, -e * Math.PI / 2]);
+    }
+    /* a scanner everything goes through */
+    B(2, 1.5, 1.8, x, 1.55, -33, "#dfe4eb"), G(0.9, 0.1, 0.02, x, 2, -32.08, "#6fe08a"), B(1.1, 0.5, 1.84, x, 1.06, -33, "#11151c");
+  }
+  /* the free benches */
+  for (let i = 0; i < 5; i++) {
+    const z = -19 - i * 6.6;
+    B(2.4, 0.07, 1, 0, 0.94, z, wh), B(2.2, 0.02, 0.8, 0, 0.985, z, "#2d6f5a");
+    for (const a of [-1.1, 1.1]) for (const b of [-0.4, 0.4]) B(0.07, 0.9, 0.07, a, 0.45, z + b, gr);
+    B(0.06, 1.1, 0.06, -1.05, 1.5, z - 0.4, gr), B(0.06, 1.1, 0.06, 1.05, 1.5, z - 0.4, gr), B(2.2, 0.08, 0.26, 0, 2.05, z - 0.36, wh), G(2, 0.03, 0.18, 0, 2, z - 0.34, "#fff6e0");
+    B(0.24, 0.03, 0.48, 0, 1.01, z + 0.05, "#a8a39b"), B(0.12, 0.02, 0.2, -0.03, 1.035, z + 0.05, "#2f8f5a"), C(0.025, 0.2, 0.42, 1.1, z + 0.05, "#e8b92a", 8), B(0.5, 0.16, 0.24, -0.75, 1.07, z - 0.2, bl), B(0.4, 0.3, 0.03, 0.8, 1.2, z - 0.3, dk), G(0.36, 0.25, 0.01, 0.8, 1.2, z - 0.28, "#7fd0ff");
+    wall(0, z, 2.5, 1.1);
+    K.acts.push({ at: [0, z + 1.05], r: 1.3, ic: "🪛", label: "Build UPhones", act: "uph", face: Math.PI });
+  }
+  /* boxed up and ready to go */
+  for (const [x, z, h] of [[-4.5, -53, 4], [4.5, -53.4, 5], [-7, -53.4, 3], [7.4, -52.8, 4]]) {
+    B(1.5, 0.14, 1.3, x, 0.07, z, "#a98455");
+    for (let j = 0; j < h; j++) for (const a of [-0.36, 0.36]) for (const b of [-0.3, 0.3]) B(0.68, 0.32, 0.56, x + a, 0.31 + j * 0.34, z + b, (j + (a > 0)) % 2 ? "#ffffff" : "#eceff3"), B(0.2, 0.05, 0.57, x + a, 0.33 + j * 0.34, z + b, bl);
+    wall(x, z, 1.6, 1.4);
+  }
+  B(6, 4.6, 0.1, 0, 2.3, -55.9, "#8d97a5");
+  for (let k = 0; k < 8; k++) B(6, 0.06, 0.05, 0, 0.5 + k * 0.56, -55.82, "#6b7584");
+  K.spots.push([0, -5], [3.8, -15], [-3.9, -24], [4, -31], [-4, -40], [3.9, -48], [0, -51]);
+}
+for (const L of UPH_LM) PL_ROOMS[L.id] = (K) => uphRoom9(K);
 var LANDMARKS = [
   { id: "eiffel", name: "Eiffel Tower", lat: 48.85837, lon: 2.294481, r: 70, rot: 0.75, build: eiffel },
   { id: "khufu", name: "Great Pyramid of Giza", lat: 29.979235, lon: 31.134202, r: 125, rot: 0, build: () => pyramid(230, 139) },
@@ -67982,7 +68196,8 @@ var LANDMARKS = [
   { id: "arc", name: "Arc de Triomphe", lat: 48.873792, lon: 2.295028, r: 25, rot: 0.6, build: arc },
   ...PL_LANDMARKS,
   ...VT_LANDMARKS,
-  ...NEST_LM
+  ...NEST_LM,
+  ...UPH_LM
 ];
 for (const L of LANDMARKS) {
   const R = LM_REAL[L.id];
@@ -68814,6 +69029,8 @@ var World = class {
     this.bridges = 0;
     for (const f of this.fading) f.restore();
     this.fading = [];
+    this.fq9 = [];
+    this.dec9 && this.dec9.clear();
     this.stops = [];
     this.stopQ = [];
     this.decks = [];
@@ -69362,8 +69579,10 @@ var World = class {
       const m0 = this.elev.misses || 0;
       try {
         trail9("building area " + t2.key + " (" + ways.length + ")");
+        const b9 = performance.now();
         this.buildTile(t2, ways);
         this.tubeTile(t2);
+        PF.note("building an area", performance.now() - b9);
       } catch (e2) {
         t2.err = String(e2 && e2.message || e2).slice(0, 120);
         (this.tileErrs = this.tileErrs || []).push(t2.key + ": " + t2.err);
@@ -69397,7 +69616,7 @@ var World = class {
       const [ti, tj] = t2.key.split(",").map(Number);
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         const ch = this.chunks.get(ti + di + "," + (tj + dj));
-        if (ch && ch.mesh) LITE9 ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
+        if (ch && ch.mesh) LITE9 || !(W2 && W2.spawning) ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
       }
     }
     this.setStatus(this.queue.length ? `Loading map data · ${this.tileCount()} areas ready` : "");
@@ -70192,7 +70411,7 @@ var World = class {
     {
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         const ch = this.chunks.get(t2.i + di + "," + (t2.j + dj));
-        if (ch && ch.mesh) LITE9 ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
+        if (ch && ch.mesh) LITE9 || !(W2 && W2.spawning) ? (this.dec9 || (this.dec9 = /* @__PURE__ */ new Set())).add(ch) : this.decorateChunk(ch);
       }
     }
     this.onTile && this.onTile(t2);
@@ -70210,6 +70429,12 @@ var World = class {
       for (const m of meshes) m && m.traverse && m.traverse(one9);
       return;
     }
+    if (W2 && W2.spawning) return this.fade9(meshes);
+    /* out of the picture till its turn, then it fades up as ever. All of it at once meant forty shapes sent to the graphics chip in one frame */
+    const Q9 = this.fq9 || (this.fq9 = []);
+    for (const m of meshes) if (m && m.material && m.layers && m.layers.mask && !m.userData.fading && !m.userData.show9) m.userData.show9 = m.layers.mask, m.layers.mask = 0, Q9.push(m);
+  }
+  fade9(meshes) {
     const items = [];
     for (const m of meshes) {
       if (m.userData.fading || !m.material) continue;
@@ -70247,7 +70472,12 @@ var World = class {
     return n < (this.calm9 || 0);
   }
   stepFades() {
-    if (this.dec9 && this.dec9.size && !(this.show9 && this.show9.length) && (this.decN9 = (this.decN9 || 0) + 1) % 4 === 0) {
+    if (this.fq9 && this.fq9.length) {
+      const L = this.fq9.splice(0, W2 && W2.spawning ? 1e9 : vr && vr.presenting ? 2 : 3);
+      for (const m of L) m.layers.mask = m.userData.show9, m.userData.show9 = 0;
+      this.fade9(L.filter((m) => m.parent));
+    }
+    if (this.dec9 && this.dec9.size && !(this.show9 && this.show9.length) && (this.decN9 = (this.decN9 || 0) + 1) % (LITE9 ? 4 : 2) === 0) {
       const ch = this.dec9.values().next().value;
       this.dec9.delete(ch);
       if (ch.mesh && this.chunks.get(ch.key) === ch) this.decorateChunk(ch);
@@ -70561,7 +70791,11 @@ var World = class {
     const lmNear = LANDMARKS.map((L) => {
       const [x, z] = this.proj(L.lat, L.lon);
       return { L, x, z };
-    }).filter((q) => q.x > t2.i * TILE - 300 && q.x < (t2.i + 1) * TILE + 300 && q.z > t2.j * TILE - 300 && q.z < (t2.j + 1) * TILE + 300);
+    }).filter((q) => {
+      /* a phone plant is enormous, and only roughly where the pin is: look further round for the building with the name on */
+      const far = q.L.fac ? 1300 : 300;
+      return q.x > t2.i * TILE - far && q.x < (t2.i + 1) * TILE + far && q.z > t2.j * TILE - far && q.z < (t2.j + 1) * TILE + far;
+    });
     /* landmarks with a name to look for sit exactly on the real building, turned to line up with its longest wall */
     for (const q of lmNear) if (q.L.match) try {
       let best = null;
@@ -70569,7 +70803,7 @@ var World = class {
         const tg = w2.tags;
         if (!tg || !w2.geom || w2.geom.length < 4 || !(tg.building || tg.historic || tg.amenity === "place_of_worship" || tg.tourism || tg.leisure === "stadium" || tg.man_made)) continue;
         const nm = tg.name || tg["name:pl"] || "";
-        if (!q.L.match.test(nm) && !(q.L.nest && q.L.near && q.L.match.test((tg.operator || "") + " " + (tg.brand || "")))) continue;
+        if (!q.L.match.test(nm) && !((q.L.nest || q.L.fac) && q.L.near && q.L.match.test((tg.operator || "") + " " + (tg.brand || "")))) continue;
         const P = w2.geom.map(([la, lo]) => this.proj(la, lo));
         let cx = 0, cz = 0, ar = 0;
         for (let i = 0; i < P.length - 1; i++) {
@@ -70580,10 +70814,10 @@ var World = class {
         cx /= P.length - 1;
         cz /= P.length - 1;
         ar = Math.abs(ar) / 2;
-        if (hyp2(cx - q.x, cz - q.z) > (q.L.nest ? 1500 : 700)) continue;
+        if (hyp2(cx - q.x, cz - q.z) > (q.L.nest || q.L.fac ? 1500 : 700) || q.L.fac && ar < 1200) continue;
         if (!best || ar > best.ar) best = { cx, cz, ar, P };
       }
-      if (!best && q.L.nest) best = nestFind(q, t2, ways, (la, lo) => this.proj(la, lo));
+      if (!best && (q.L.nest || q.L.fac)) best = nestFind(q, t2, ways, (la, lo) => this.proj(la, lo));
       if (best) {
         q.x = best.cx;
         q.z = best.cz;
@@ -70619,7 +70853,7 @@ var World = class {
           q.snapA = ang;
           q.snapU = bu;
           q.snapV = bv;
-          if (q.L.nest) q.L.r = Math.max(45, hyp2(bu, bv) / 2);
+          if (q.L.nest || q.L.fac) q.L.r = Math.max(45, hyp2(bu, bv) / 2);
         }
       }
     } catch (e) {
@@ -74209,12 +74443,12 @@ var World = class {
   // ---------- famous landmarks (landmarks.js), where they really stand ----------
   placeLandmark(t2, q) {
     const L = q.L;
-    if (L.nest) {
+    if (L.nest || L.fac) {
       /* two squares of the map can both have a claim to it: first come, first served */
       if (this.poiKeys.has("lm:" + L.id)) return;
       nestSettle(this, t2, q);
     }
-    const M2 = L.build(L.nest ? { w: q.snapA != null ? Math.max(q.snapU, q.snapV) : 0, d: q.snapA != null ? Math.min(q.snapU, q.snapV) : 0, name: L.name } : void 0), IN0 = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id] || null, bear = IN0 && IN0.bearing != null ? IN0.bearing : LM_REAL[L.id] ? LM_REAL[L.id].bearing : null;
+    const M2 = L.build(L.nest || L.fac ? { w: q.snapA != null ? Math.max(q.snapU, q.snapV) : 0, d: q.snapA != null ? Math.min(q.snapU, q.snapV) : 0, name: L.name } : void 0), IN0 = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id] || null, bear = IN0 && IN0.bearing != null ? IN0.bearing : LM_REAL[L.id] ? LM_REAL[L.id].bearing : null;
     /* how big the model is along its own x and z */
     let ex = 4, ez = 4;
     for (const S2 of M2.solid || []) {
@@ -74368,6 +74602,7 @@ var World = class {
           kind: "mall",
           lm: L.id,
           nest: !!L.nest,
+          fac: !!L.fac,
           lmKind: IN.k,
           x: dxw,
           z: dzw,
@@ -85303,6 +85538,12 @@ var VRRig = class {
         this.onEnd && this.onEnd();
       });
       await this.r.xr.setSession(s);
+      /* 72 a second, held, beats 90 missed: a quarter more time for every frame */
+      try {
+        if (s.updateTargetFrameRate && [...s.supportedFrameRates || []].includes(72)) s.updateTargetFrameRate(72).catch(() => {
+        });
+      } catch {
+      }
       try {
         this.r.xr.setFoveation(1);
       } catch {
@@ -101271,7 +101512,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25u";
+var GAME_VER = "2026.12.25w";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -102776,7 +103017,12 @@ try {
 } catch {
 }
 try {
-  pedestrians.voice = (g, v) => Audio2.scream ? Audio2.scream(g, Math.max(0.4, v || 1)) : false;
+  /* a car through the crowd is a scream. A bang down the road is mostly people catching their breath */
+  pedestrians.voice = (g, v) => {
+    const q = Math.max(0.3, v || 1);
+    if (q < 0.75 && Audio2.vox && Math.random() < 0.7) return Audio2.vox(Math.random() < 0.6 ? "gasp" : "aah", g, q * 0.6), true;
+    return Audio2.scream ? Audio2.scream(g, q) : false;
+  };
 } catch {
 }
 var pedestriansFailed = false;
@@ -103051,6 +103297,11 @@ function trafficCats(dt) {
   if (LITE9 > 1) return;
   if (mode !== "world" || W2.spawning || paused || (TCAT.t -= dt) > 0 || document.hidden) return;
   const low = touchDevice || vr.presenting, want = low ? 9 : 16;
+  /* (each one's a tenth of a second or so on a phone: at a red light nobody sees it) */
+  if (low && (foot ? (foot.sp || 0) > 0.3 : Math.abs(player.speed || 0) > 1)) {
+    TCAT.t = 0.4;
+    return;
+  }
   TCAT.t = TCAT.L.length < want ? 1.6 : 45;
   const all = catList(), full = TCAT.made.size >= (low ? 26 : 60), P = all.filter((c) => !c.rig && !c.mb && !c.pl && !(c.kv && !/^(quad|tractor|cart|tuk)/.test(c.kv)) && !TCAT.L.includes(c.id) && (!full || TCAT.made.has(c.id)));
   if (!P.length) return;
@@ -111961,7 +112212,7 @@ function padLetGo() {
   if (PADF9.run) PADF9.run = touchKeys.fRun = false;
   if (PADF9.atk) PADF9.atk = touchKeys.fAtk = false;
 }
-var padGame = () => !!(foot && (foot.claw || foot.cab || foot.dart || foot.cake || foot.bowl || foot.pool || foot.golf));
+var padGame = () => !!(foot && (foot.work9 || foot.claw || foot.cab || foot.dart || foot.cake || foot.bowl || foot.pool || foot.golf));
 /* something's open on the screen that wants pointing at: the phone, or a panel over the middle of the picture */
 function padPanel() {
   try {
@@ -118437,8 +118688,10 @@ try {
   pedestrians.onSay = (p, txt, k) => {
     toonPop(p.x, p.y + 2.15, p.z, txt, k);
     if (p.sprite) W2.pops[W2.pops.length - 1].p = p;
-    if (k === "chicken") try {
-      Audio2.scream && Audio2.scream(p.design ? p.design.gender : "m", 0.5);
+    /* they say it out loud, in their own voice, quieter the further off they are */
+    try {
+      const me = foot || player, d = hyp2(p.x - me.x, p.z - me.z), v = Math.max(0, 1 - d / 26), g = p.design ? p.design.gender : "m", w = Math.abs(p.seed | 0);
+      if (!Audio2.say(txt, g, v, w)) Audio2.vox({ chicken: "aah", chill: "huh", tough: "hey", hothead: "hey", quit: "ow", done: "huh" }[k] || "hey", g, v * 0.6, w);
     } catch {
     }
   };
@@ -119927,6 +120180,12 @@ function footStep(dt, v) {
     clawFoot(dt, v);
     return;
   }
+  if (foot && foot.work9) {
+    if (!WORK9.on) foot.work9 = false;
+    Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+    foot.sp = 0;
+    return;
+  }
   if (foot && foot.cab) {
     cabFoot(dt, v);
     return;
@@ -120154,11 +120413,35 @@ function footMove(dt, mx, my, h, top) {
   }
 }
 /* what you're walking on */
-function footOn9() {
-  if (foot.room) return "wood";
-  const x = foot.x, z = foot.z;
-  if (Math.abs((world.heightAt(x, z) || 0) - foot.y) > 0.6 || world.onRoad(x, z, 0.3) || world.onLot(x, z) || world.onWalk && world.onWalk(x, z, 0.4)) return "hard";
-  return SEASON.uSnow.value > 0.35 ? "snow" : "grass";
+function footOn9(at = foot, p = foot && foot.room) {
+  if (p) {
+    if (p.casino || p.cine || p.arcade) return "carpet";
+    if (p.bowl || p.bar) return "wood";
+    if (p.nest || p.fac || p.kind === "den" || p.kind === "garage") return "stone";
+    if (p.lm) return /church|castle|palace|tomb|museum|ruin|tower|arena/.test(p.lmKind || "") ? "stone" : "wood";
+    return /^(wic|bq|lfc|subclose|sundollar|pizza|babka|store32|c258|airport|mall|bank|fuel|goodbuy)$/.test(p.kind) || p.hosp || p.bakery || p.barber || p.jewel ? "tile" : "wood";
+  }
+  if (at === foot && foot.tram) return "metal";
+  const x = at.x, z = at.z;
+  try {
+    if (garage && garage.floorAt && garage.floorAt(x, z, at.y) != null) return "wood";
+  } catch {
+  }
+  const wet = (W2.wetK || 0) > 0.45, snow = SEASON.uSnow.value > 0.35;
+  if (Math.abs((world.heightAt(x, z) || 0) - at.y) > 0.6 || world.onRoad(x, z, 0.3) || world.onLot(x, z) || world.onWalk && world.onWalk(x, z, 0.4)) return snow ? "snow" : wet ? "wet" : "hard";
+  return snow ? "snow" : "grass";
+}
+/* a friend walking near you can be heard too, and so can what they're walking on */
+function footFriend9(W22, room) {
+  const st = Math.floor(W22.ph / Math.PI);
+  if (st === W22.st9) return;
+  W22.st9 = st;
+  const me = foot || player, d = hyp2(W22.x - me.x, W22.z - me.z);
+  if (d > 15 || W22.sp < 0.5 || W22.tram || foot && foot.room !== (room || null)) return;
+  try {
+    Audio2.foot(footOn9(W22, room || null), (0.07 + Math.min(0.2, W22.sp * 0.028)) * (1 - d / 15) * (W22.cr > 0.2 ? 0.35 : 1));
+  } catch {
+  }
 }
 /* ---------- getting over things. Low ones you hop, waist-high ones you put a hand on and swing your legs over, anything up to your chest you
    haul yourself up and over. Push into it for a moment, run at it, or press jump. The way over is looked at once; if there isn't one, it
@@ -125621,7 +125904,7 @@ function roomTo(p, inside) {
     Audio2.chime(inside ? 9 : 5);
   } catch {
   }
-  if (inside && (p.kind === "den" || p.nest)) {
+  if (inside && (p.kind === "den" || p.nest || p.fac)) {
   } else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
   else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
   else if (inside && p.barber) hudMsg(`💈 ${String(p.name || "BARBER").toUpperCase()} · WALK UP TO A CHAIR FOR A HAIRCUT`, 3200);
@@ -128236,6 +128519,12 @@ function footFlat(dt) {
     clawFoot(dt);
     return;
   }
+  if (foot.work9) {
+    if (!WORK9.on) foot.work9 = false;
+    Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
+    foot.sp = 0;
+    return;
+  }
   if (foot.cab) {
     cabFoot(dt);
     return;
@@ -129868,9 +130157,11 @@ function tillSpot() {
 var ACT9 = { n: 0, list: [], extra: [], ring: [], sel: "", pick: null, key: "", hint: "", el: null, box: null };
 function actsNow9() {
   const out = [], add = (ic, label, go) => ic && !out.some((q) => q.ic === ic) && out.push({ ic, label, go });
-  if (!foot || foot.anim || vr.presenting || foot.tram || foot.claw || foot.cab || foot.pool || foot.golf || foot.atm || foot.mbx || foot.dump || foot.van || foot.swim || foot.down > 0 || W2.showerP || W2.swingP || W2.sleep || W2.flight || W2.board || W2.arrive || W2.hboxOn || mode !== "world") return out;
+  if (!foot || foot.anim || vr.presenting || foot.tram || foot.claw || foot.cab || foot.work9 || foot.pool || foot.golf || foot.atm || foot.mbx || foot.dump || foot.van || foot.swim || foot.down > 0 || W2.showerP || W2.swingP || W2.sleep || W2.flight || W2.board || W2.arrive || W2.hboxOn || mode !== "world") return out;
   if (casinoSpot()) return out;
   const sit = () => !W2.sitP && seatHere() && add("🪑", "Sit", sitStart);
+  const pk9 = pokeNear9();
+  if (pk9) add("😈", "Mess with " + pokeName9(pk9), pokeMenu9);
   /* tills, games and jobs keep the big button to themselves, but you can still sit down */
   if (orderSpot() || tillSpot() || jobIcon() || arcIcon() || dartIcon() || cakeIcon() || poolIcon() || bowlHere() || foot.room && golfHere()) {
     sit();
@@ -133766,6 +134057,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   const P = standPose(d, W22.ph, fw[2] <= -10 ? 0 : W22.sp, fw[2] || 0, null, false, vp[11] || 0, crN, vp.length > 10 ? vp[10] : null);
   d.head.rotation.x = (d.gaitS.hx || 0) - vp[2] * 0.85;
   if (T3[0] || T3[1]) d.setArms(T3);
+  if (!(fw[2] <= -10)) footFriend9(W22, RP && RP.p);
   {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
     if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2));
@@ -133806,6 +134098,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     W22.dv = (W22.dv || 0) + (-10 - fw[2] - (W22.dv || 0)) * Math.min(1, dt * 5);
     swimPose(d, W22.swT, W22.swK, W22.h, W22.x, world.heightAt(W22.x, W22.z) - 0.08 + swellAt(W22.x, W22.z) - W22.dv, W22.z, W22.dv > 0.8 ? 1 : 0);
   }
+  workFriend9(id, W22, d, T3[0] || T3[1]);
   if (POOL.T && !T3[0] && !T3[1]) poolPose(id, d);
   if (DART.T && !T3[0] && !T3[1]) dartPose(id, d);
   if (tc && W22.busSit) busSitRemote(W22, d, T3);
@@ -134645,7 +134938,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -136791,6 +137084,13 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && (data.m.k === "jobv" || data.m.k === "jobp")) {
+    try {
+      (data.m.k === "jobv" ? workMsg9 : pokeIn9)(data.from, data.m.j);
+    } catch {
+    }
+    return;
+  }
   if (type === "ride" && data && data.m && data.m.k === "cine") {
     try {
       cineMsg(data.from, data.m.j);
@@ -138243,6 +138543,7 @@ var PLACE_KINDS = [
   ["bank", "Banks", 1],
   ["airport", "Airports", 1],
   ["nest", "Nestlay factories", 1],
+  ["uph", "UPhone factories", 1],
   ["den", "Drug dens", 1],
   ["tpark", "Trailer parks", 1],
   ["c258", "25/8", 1],
@@ -138332,7 +138633,7 @@ function placesFromWorld() {
   if (!placesFromWorld.lm) {
     placesFromWorld.lm = true;
     for (const p of FUN_PARKS) ch = placeNote("fun:" + p.id, "fun", p.la, p.lo, p.n) || ch;
-    for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, L.nest ? "nest" : "landmark", L.lat, L.lon, L.name) || ch;
+    for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, L.fac ? "uph" : L.nest ? "nest" : "landmark", L.lat, L.lon, L.name) || ch;
   }
   for (const p of world.pois) {
     if (p.lm) continue;
@@ -138981,7 +139282,7 @@ function drawMini() {
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.nest ? "nest" : p.lm ? "landmark" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       if (hyp2(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
       c.fillStyle = "rgba(0,0,0,.4)";
       c.beginPath();
@@ -140349,6 +140650,1041 @@ function escRide(dt, mx, my) {
 }
 /* ---------- walking up to a cabinet and playing it ---------- */
 /* the one you're standing at: [the cabinet, its game] */
+/* ---------- a photo booth. A picture of one of the town's own people, from the chest up, looking any way you like, on nothing. Used wherever a flat game
+   needs somebody real: like whoever's at your counter ---------- */
+function npcLook9(seed) {
+  let a = Math.abs(seed | 0) * 2654435761 >>> 0 || 1;
+  return PPL.randomLook(() => {
+    a = a + 1831565813 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  });
+}
+function npcShot9(look, w, h, yaws = [0], tall = 0.52, mid = -0.03) {
+  const d = buildDriver(look, { stand: true }), sc = new THREE76.Scene(), key = new THREE76.DirectionalLight("#fff4e4", 2.6), rim = new THREE76.DirectionalLight("#bcd8ff", 1.6), cam = new THREE76.PerspectiveCamera(20, w / h, 0.1, 20), K = 2, rt = new THREE76.WebGLRenderTarget(w * K, h * K), px = new Uint8Array(w * K * h * K * 4), out = Object.assign(document.createElement("canvas"), { width: w * yaws.length, height: h }), g = out.getContext("2d"), tmp = Object.assign(document.createElement("canvas"), { width: w * K, height: h * K }), tg = tmp.getContext("2d"), im = tg.createImageData(w * K, h * K), was = { rt: renderer.getRenderTarget(), xr: renderer.xr.enabled, sh: renderer.shadowMap.autoUpdate, c: renderer.getClearColor(new THREE76.Color()), a: renderer.getClearAlpha(), ac: renderer.autoClear }, lin = npcShot9.t || (npcShot9.t = Uint8ClampedArray.from({ length: 256 }, (_, i) => (i /= 255, 255 * (i < 31308e-7 ? i * 12.92 : 1.055 * i ** (1 / 2.4) - 0.055))));
+  key.position.set(1.2, 1.6, 2.2), rim.position.set(-1.6, 1.2, -1.4);
+  sc.add(new THREE76.HemisphereLight("#eef4ff", "#6b5f55", 1.7), key, rim, d.g);
+  cam.position.set(0, mid + tall * 0.05, tall / 2 / Math.tan(Math.PI / 18));
+  cam.lookAt(0, mid, 0);
+  sc.updateMatrixWorld(true), cam.updateMatrixWorld(true);
+  try {
+    renderer.xr.enabled = false;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.autoClear = true;
+    renderer.setClearColor(0, 0);
+    yaws.forEach((y, n) => {
+      d.g.rotation.y = y;
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(sc, cam);
+      renderer.readRenderTargetPixels(rt, 0, 0, w * K, h * K, px);
+      const D = im.data, W3 = w * K, H3 = h * K;
+      for (let r = 0; r < H3; r++) for (let c = 0, i = (H3 - 1 - r) * W3 * 4, o = r * W3 * 4; c < W3; c++, i += 4, o += 4) {
+        const a = px[i + 3];
+        D[o] = lin[px[i]], D[o + 1] = lin[px[i + 1]], D[o + 2] = lin[px[i + 2]], D[o + 3] = a > 8 ? 255 : 0;
+      }
+      tg.putImageData(im, 0, 0);
+      g.drawImage(tmp, n * w, 0, w, h);
+    });
+  } finally {
+    renderer.setRenderTarget(was.rt);
+    renderer.xr.enabled = was.xr;
+    renderer.shadowMap.autoUpdate = was.sh;
+    renderer.autoClear = was.ac;
+    renderer.setClearColor(was.c, was.a);
+    rt.dispose();
+    try {
+      d.dispose();
+    } catch {
+    }
+  }
+  return out;
+}
+/* ---------- the tube. One small graphics context looks after every arcade picture: it bends the finished picture round the glass, adds the
+   lines, the glow, the colour fringes, the warm-up and the wobble. The same one draws the stacking game's 3D, straight to the chip ---------- */
+var TUBE9 = null;
+function tube9() {
+  if (TUBE9) return TUBE9.bad ? null : TUBE9;
+  const cv = document.createElement("canvas"), T = TUBE9 = { cv, bad: true, t: 0, on: 0, dg: 0 }, gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: "low-power" });
+  if (!gl) return null;
+  T.gl = gl;
+  cv.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    T.bad = true;
+    T.lost && T.lost();
+    TUBE9 = null;
+  });
+  T.prog = (vs, fs) => {
+    const p = gl.createProgram(), u = {};
+    for (const [k, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const h = gl.createShader(k);
+      gl.shaderSource(h, s);
+      gl.compileShader(h);
+      if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error("tube: " + gl.getShaderInfoLog(h));
+      gl.attachShader(p, h);
+    }
+    ["aP", "aN", "aU"].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("tube: " + gl.getProgramInfoLog(p));
+    return { p, u: (n) => n in u ? u[n] : u[n] = gl.getUniformLocation(p, n) };
+  };
+  T.tex = (src, near, mip) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    const f = near ? gl.NEAREST : gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  };
+  T.bind = (i, t) => (gl.activeTexture(gl.TEXTURE0 + i), gl.bindTexture(gl.TEXTURE_2D, t));
+  const Q = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, Q);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), gl.STATIC_DRAW);
+  T.quad = () => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, Q);
+    gl.enableVertexAttribArray(0);
+    gl.disableVertexAttribArray(1);
+    gl.disableVertexAttribArray(2);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  T.QV = "attribute vec3 aP;varying vec2 vUv;void main(){vUv=aP.xy*0.5+0.5;gl_Position=vec4(aP.xy,0.0,1.0);}";
+  T.crt = T.prog(T.QV, `precision highp float;
+uniform sampler2D uAsciiTex;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uCrtMode;
+uniform float uPowerOn;
+uniform float uDegauss;
+uniform float uLines;
+varying vec2 vUv;
+
+float sdRoundedBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + vec2(r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void main() {
+  if (uCrtMode > 2.5) {
+    gl_FragColor = texture2D(uAsciiTex, vUv);
+    return;
+  }
+
+  bool isTube = (uCrtMode < 0.5);
+  bool isArcade = (uCrtMode > 0.5 && uCrtMode < 1.5);
+  float curveAmt = isTube ? 0.155 : (isArcade ? 0.082 : 0.0);
+  float bezelInset = isTube ? 0.018 : (isArcade ? 0.010 : 0.0);
+  float cornerRad = isTube ? 0.068 : (isArcade ? 0.036 : 0.0);
+
+  vec2 centered = (vUv * 2.0 - 1.0) * 0.945;
+  float r2 = dot(centered, centered);
+  vec2 warped = centered * (1.0 + curveAmt * r2);
+
+  if (uDegauss > 0.005) {
+    warped.x += sin(centered.y * 18.0 + uTime * 42.0) * uDegauss * 0.014;
+    warped *= 1.0 + sin(uTime * 55.0) * uDegauss * 0.012;
+  }
+  vec2 crtUv = warped * 0.5 + 0.5;
+
+  vec2 boxHalf = vec2(1.0 - bezelInset * 2.0);
+  float dBezel = sdRoundedBox(warped, boxHalf, cornerRad);
+  if (dBezel > 0.0 || crtUv.x < 0.0 || crtUv.x > 1.0 || crtUv.y < 0.0 || crtUv.y > 1.0) {
+    float rimLip = smoothstep(0.032, 0.0, dBezel) * (isTube ? 0.16 : 0.09);
+    vec3 matteBezel = vec3(0.018, 0.018, 0.024) + vec3(0.08, 0.10, 0.14) * rimLip;
+    gl_FragColor = vec4(matteBezel, 1.0);
+    return;
+  }
+
+  float pOn = clamp(uPowerOn, 0.0, 1.0);
+  if (pOn < 0.995) {
+    float openY = max(0.004, smoothstep(0.12, 0.92, pOn));
+    float openX = max(0.05, smoothstep(0.0, 0.35, pOn));
+    float dy = abs(crtUv.y - 0.5);
+    float dx = abs(crtUv.x - 0.5);
+    if (dy > openY * 0.5 || dx > openX * 0.5) {
+      float beamGlow = exp(-dy * 48.0 / max(openY, 0.02)) * exp(-dx * 4.0) * (1.0 - pOn * 0.7);
+      gl_FragColor = vec4(vec3(0.75, 0.92, 1.0) * beamGlow * 1.4, 1.0);
+      return;
+    }
+    crtUv.y = (crtUv.y - 0.5) / openY + 0.5;
+  }
+
+  vec2 sampleUv = crtUv;
+  if (uDegauss > 0.08) {
+    float tearBand = sin(floor(crtUv.y * 36.0) * 19.7 + uTime * 60.0);
+    if (abs(tearBand) > 0.84) {
+      sampleUv.x = clamp(sampleUv.x + tearBand * uDegauss * 0.018, 0.001, 0.999);
+    }
+  }
+
+  vec2 dirFromCenter = sampleUv - vec2(0.5);
+  float edgeFactor = dot(dirFromCenter, dirFromCenter) * 4.0;
+  float baseAb = isTube ? 0.0034 : (isArcade ? 0.0018 : 0.0008);
+  float abAmt = baseAb * (0.35 + edgeFactor * 1.35) + uDegauss * 0.0085;
+  vec2 abOff = dirFromCenter * abAmt;
+
+  float rCh = texture2D(uAsciiTex, clamp(sampleUv + abOff, 0.001, 0.999)).r;
+  float gCh = texture2D(uAsciiTex, sampleUv).g;
+  float bCh = texture2D(uAsciiTex, clamp(sampleUv - abOff, 0.001, 0.999)).b;
+  vec3 col = vec3(rCh, gCh, bCh);
+
+  vec2 bStep = vec2(2.4) / max(uResolution, vec2(1.0));
+  vec3 bloom = texture2D(uAsciiTex, clamp(sampleUv + vec2( bStep.x,  bStep.y), 0.001, 0.999)).rgb;
+  bloom += texture2D(uAsciiTex, clamp(sampleUv + vec2(-bStep.x,  bStep.y), 0.001, 0.999)).rgb;
+  bloom += texture2D(uAsciiTex, clamp(sampleUv + vec2( bStep.x, -bStep.y), 0.001, 0.999)).rgb;
+  bloom += texture2D(uAsciiTex, clamp(sampleUv + vec2(-bStep.x, -bStep.y), 0.001, 0.999)).rgb;
+  bloom *= 0.25;
+  float bloomAmt = isTube ? 0.34 : (isArcade ? 0.22 : 0.18);
+  col += max(bloom - vec3(0.18), vec3(0.0)) * bloomAmt;
+
+  float scanFreq = uLines;
+  float scanWave = 0.5 + 0.5 * sin(crtUv.y * scanFreq * 6.2831853);
+  float scanDepth = isTube ? 0.18 : (isArcade ? 0.11 : 0.10);
+  col *= 1.0 - scanDepth * (1.0 - scanWave);
+
+  float triad = sin(crtUv.x * min(uResolution.x * 0.5, 640.0) * 3.14159);
+  float grilleStr = isTube ? 0.055 : 0.03;
+  col *= vec3(1.0 + triad * grilleStr, 1.0 - triad * grilleStr * 0.5, 1.0 + triad * grilleStr * 0.5);
+
+  float humY = fract(crtUv.y - uTime * 0.085);
+  float humBar = smoothstep(0.0, 0.06, humY) * smoothstep(0.16, 0.06, humY);
+  col *= 1.0 + humBar * (isTube ? 0.055 : 0.025);
+  col *= 0.985 + 0.015 * sin(uTime * 58.0);
+
+  if (isTube || isArcade) {
+    float glareDist = length((warped - vec2(-0.42, 0.48)) * vec2(0.85, 1.35));
+    float glare = smoothstep(0.75, 0.08, glareDist) * (isTube ? 0.085 : 0.032);
+    col += vec3(0.75, 0.88, 1.0) * glare;
+  }
+
+  float innerShadow = smoothstep(0.0, -0.045, dBezel);
+  float vig = clamp(1.0 - r2 * (isTube ? 0.24 : (isArcade ? 0.14 : 0.08)), 0.52, 1.0);
+  col *= vig * (0.72 + 0.28 * innerShadow);
+
+  if (pOn < 0.98) {
+    col += vec3(0.85, 0.95, 1.0) * (1.0 - pOn) * 0.65;
+  }
+
+  gl_FragColor = vec4(col, 1.0);
+}`);
+  T.pic = T.tex(null);
+  T.size = (w, h) => {
+    if (cv.width !== w || cv.height !== h) cv.width = w, cv.height = h;
+  };
+  /* src: the finished flat picture. lines: how many lines the tube has. mode 0 is a proper round tube, 1 is a flatter one */
+  T.show = (src, lines = 240, mode = 0, w = cv.width, h = cv.height) => {
+    T.size(w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    T.bind(0, T.pic);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    const c = T.crt;
+    gl.useProgram(c.p);
+    gl.uniform1i(c.u("uAsciiTex"), 0);
+    gl.uniform2f(c.u("uResolution"), w, h);
+    gl.uniform1f(c.u("uTime"), T.t % 1e3);
+    gl.uniform1f(c.u("uCrtMode"), mode);
+    gl.uniform1f(c.u("uPowerOn"), T.on);
+    gl.uniform1f(c.u("uDegauss"), T.dg);
+    gl.uniform1f(c.u("uLines"), lines);
+    T.quad();
+  };
+  T.tick = (dt) => {
+    T.t += dt;
+    T.on = Math.min(1, T.on + dt * 1.85);
+    T.dg = Math.max(0, T.dg - dt * 2.4);
+  };
+  T.bad = false;
+  return T;
+}
+/* a picture that doesn't move, through the tube once */
+function tubeStill9(src) {
+  if (LITE9) return src;
+  try {
+    const T = tube9();
+    if (!T) return src;
+    const was = [T.t, T.on, T.dg, T.cv.width, T.cv.height];
+    Object.assign(T, { t: 1.3, on: 1, dg: 0 });
+    T.show(src, Math.round(src.height / 3), 1, src.width, src.height);
+    const o = Object.assign(document.createElement("canvas"), { width: src.width, height: src.height });
+    o.getContext("2d").drawImage(T.cv, 0, 0);
+    [T.t, T.on, T.dg] = was;
+    T.size(was[3], was[4]);
+    return o;
+  } catch (e) {
+    console.warn("[overpass] tube", e);
+    TUBE9 = { bad: true };
+    return src;
+  }
+}
+/* ---------- STACK SHIFT: the blocks glide in, you drop them, whatever hangs over is sliced off. Drawn in 3D, then redrawn out of letters.
+   Something stands at the back and watches every single one ---------- */
+var STK9 = { W: 540, H: 720, BASE: 2.4, BH: 0.34, STEP: 0.352, SLIVER: 0.022, BOUND: 2.55, look: 0, pal: 0 };
+var STK_LOOKS = ["NEON", "BOX", "DOUBLE", "HEAVY", "BLUEPRINT", "LASER", "CHROME", "GLITCH"], STK_PALS = ["ANSI", "GREEN", "AMBER", "CYBER", "RAW 3D"];
+var CAM_PRESETS = [
+          { id: 'FRONT',    name: 'FRONT HERO',        yaw:  0.18, elev:  0.34, dist: 6.40, roll: 0.00, orbit: 0.0 },
+          { id: 'ISO',      name: 'ISO LEFT 45°',      yaw: -0.78, elev:  0.42, dist: 6.55, roll: 0.00, orbit: 0.0 },
+          { id: 'SIDE',     name: 'SIDE PROFILE 90°',  yaw:  1.52, elev:  0.28, dist: 6.25, roll: 0.00, orbit: 0.0 },
+          { id: 'OVERHEAD', name: 'HIGH OVERHEAD 66°', yaw:  0.35, elev:  1.12, dist: 6.75, roll: 0.00, orbit: 0.0 },
+          { id: 'LOW',      name: 'LOW HERO UP',       yaw: -0.32, elev: -0.14, dist: 6.00, roll: 0.00, orbit: 0.0 },
+          { id: 'REAR',     name: 'REAR REVERSE 172°', yaw:  3.00, elev:  0.36, dist: 6.40, roll: 0.00, orbit: 0.0 },
+          { id: 'DUTCH',    name: 'DUTCH CANTED 14°',  yaw:  0.92, elev:  0.38, dist: 6.40, roll: 0.24, orbit: 0.0 },
+          { id: 'ORBIT',    name: 'ORBITING DRIFT',    yaw:  0.00, elev:  0.44, dist: 6.55, roll: 0.00, orbit: 0.56 }
+        ];
+function stkGlyphs9() {
+          var chars = ' .,:;i1tfLCG08#@\u2500\u2502\u250c\u2510\u2514\u2518\u2571\u2572\u253c\u2550\u2551\u2554\u2557\u255a\u255d\u256c';
+          var canvas = document.createElement('canvas');
+          canvas.width = 2048;
+          canvas.height = 64;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, 2048, 64);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 50px "JetBrains Mono", "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          for (var i = 0; i < chars.length; i++) {
+            var cx = i * 64 + 32;
+            var cy = 34;
+            if (i >= 16) {
+              ctx.lineWidth = 2.0;
+              ctx.strokeStyle = '#ffffff';
+              ctx.strokeText(chars.charAt(i), cx, cy);
+            }
+            ctx.fillText(chars.charAt(i), cx, cy);
+          }
+
+          return canvas;
+}
+function stkSkin9(skinIdx) {
+          var c = document.createElement('canvas');
+          c.width = c.height = 1024;
+          var ctx = c.getContext('2d');
+
+          if (skinIdx === 0) {
+            ctx.fillStyle = '#c8d8f0';
+            ctx.fillRect(0, 0, 1024, 1024);
+            ctx.strokeStyle = 'rgba(14, 18, 42, 0.34)';
+            ctx.lineWidth = 6;
+            for (var i = 128; i < 1024; i += 128) {
+              ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+            }
+          } else if (skinIdx === 1) {
+            ctx.fillStyle = '#606878';
+            ctx.fillRect(0, 0, 1024, 1024);
+            ctx.fillStyle = '#404856';
+            for (var cy = 0; cy < 1024; cy += 32) {
+              for (var cx = (cy % 64 === 0 ? 0 : 16); cx < 1024; cx += 32) {
+                ctx.fillRect(cx, cy, 16, 16);
+              }
+            }
+          } else if (skinIdx === 2) {
+            var g = ctx.createLinearGradient(0, 0, 1024, 1024);
+            g.addColorStop(0, '#eef8ff');
+            g.addColorStop(0.5, '#b8d8ff');
+            g.addColorStop(1, '#ffffff');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 1024, 1024);
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            ctx.lineWidth = 18;
+            ctx.beginPath(); ctx.moveTo(0, 256); ctx.lineTo(256, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, 768); ctx.lineTo(768, 0); ctx.stroke();
+          } else {
+            ctx.fillStyle = '#d4d8e4';
+            ctx.fillRect(0, 0, 1024, 1024);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.fillRect(40, 40, 944, 120);
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.fillRect(40, 864, 944, 120);
+          }
+
+          ctx.strokeStyle = '#080912';
+          ctx.lineWidth = 42;
+          ctx.strokeRect(36, 36, 952, 952);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 18;
+          ctx.strokeRect(10, 10, 1004, 1004);
+
+          return c;
+}
+class StackGL9 {
+  constructor(T) {
+    const gl = this.gl = T.gl, F = new Float32Array(24 * 8), I2 = [];
+    this.T = T;
+    let n = 0;
+    for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
+      const b = n / 8;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const p = [0, 0, 0], q = [0, 0, 0];
+        p[ax] = s * 0.5, q[ax] = s, p[(ax + 1) % 3] = u * 0.5, p[(ax + 2) % 3] = v * 0.5;
+        F.set([...p, ...q, u * 0.5 + 0.5, v * 0.5 + 0.5], n), n += 8;
+      }
+      s > 0 ? I2.push(b, b + 1, b + 2, b, b + 2, b + 3) : I2.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+    this.vb = gl.createBuffer(), this.ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb), gl.bufferData(gl.ARRAY_BUFFER, F, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib), gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I2), gl.STATIC_DRAW);
+    this.box = T.prog(`attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform vec3 uPos;uniform vec3 uSize;uniform vec2 uRot;uniform vec3 uFwd;uniform vec3 uRight;uniform vec3 uUp;varying vec3 vN;varying vec3 vVN;varying vec3 vP;varying vec2 vU;
+vec3 rt(vec3 p){float c=cos(uRot.x),s=sin(uRot.x);p.yz=mat2(c,s,-s,c)*p.yz;c=cos(uRot.y);s=sin(uRot.y);p.xy=mat2(c,s,-s,c)*p.xy;return p;}
+void main(){vec3 p=rt(aP*uSize)+uPos;vN=rt(aN);vVN=vec3(dot(vN,uRight),dot(vN,uUp),-dot(vN,uFwd));vP=p;vU=aU;gl_Position=uVP*vec4(p,1.0);}`, `precision highp float;uniform vec4 uCol;uniform float uEm;uniform float uLit;uniform float uNorm;uniform sampler2D uSkin;varying vec3 vN;varying vec3 vVN;varying vec3 vP;varying vec2 vU;
+vec3 fit(vec3 v){vec3 a=v*(v+0.0245786)-0.000090537;vec3 b=v*(0.983729*v+0.4329510)+0.238081;return a/b;}
+vec3 aces(vec3 c){c*=1.8667;c=vec3(dot(c,vec3(0.59719,0.35458,0.04823)),dot(c,vec3(0.076,0.90834,0.01566)),dot(c,vec3(0.0284,0.13383,0.83777)));c=fit(c);return clamp(vec3(dot(c,vec3(1.60475,-0.53108,-0.07367)),dot(c,vec3(-0.10208,1.10813,-0.00605)),dot(c,vec3(-0.00327,-0.07276,1.07602))),0.0,1.0);}
+vec3 lamp(vec3 n,vec3 at,vec3 col){vec3 d=at-vP;float l=length(d);return col*max(dot(n,d/l),0.0)*pow(clamp(1.0-l/18.0,0.0,1.0),1.5);}
+void main(){vec3 n=normalize(vN);if(uNorm>0.5){gl_FragColor=vec4(normalize(vVN)*0.5+0.5,1.0);return;}
+if(uLit<0.5){gl_FragColor=vec4(aces(uCol.rgb),1.0)*uCol.a;return;}
+vec3 sk=uLit>1.5?texture2D(uSkin,vU).rgb:vec3(1.0);sk*=sk;vec3 e=mix(vec3(0.035,0.024,0.07),vec3(0.847,0.902,1.0),n.y*0.5+0.5)*1.15;e+=2.4*max(dot(n,vec3(0.393,0.785,0.48)),0.0);e+=lamp(n,vP+vec3(-4.0,3.0,-3.0),vec3(0.0,2.26,2.4))+lamp(n,vP+vec3(4.0,2.4,-3.0),vec3(2.2,0.4,1.43));
+gl_FragColor=vec4(aces(uCol.rgb*sk*e*0.8+uCol.rgb*uEm),1.0)*uCol.a;}`);
+    this.asc = T.prog(T.QV, `precision highp float;
+uniform sampler2D uColorTex;
+uniform sampler2D uNormalTex;
+uniform sampler2D uGlyphAtlas;
+uniform vec2 uResolution;
+uniform vec2 uCellSize;
+uniform float uPaletteMode;
+uniform float uBorderMode;
+uniform float uBorderWeight;
+uniform float uBorderTint;
+uniform float uEnergyBoost;
+uniform float uWatcherMode;
+uniform float uTime;
+uniform vec2 uLookTarget;
+uniform float uBlink;
+uniform float uTension;
+uniform vec2 uCamParallax;
+uniform float uGlitch;
+varying vec2 vUv;
+
+float getLuma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+vec3 mapPaletteFg(vec3 col, float luma) {
+  if (uPaletteMode < 0.5) {
+    float maxC = max(col.r, max(col.g, col.b)) + 0.001;
+    vec3 vivid = mix(col, col / maxC, 0.48);
+    return vivid * (0.48 + luma * 1.08);
+  } else if (uPaletteMode < 1.5) {
+    return vec3(0.18, 1.0, 0.43) * (0.36 + luma * 0.96);
+  } else if (uPaletteMode < 2.5) {
+    return vec3(1.0, 0.69, 0.125) * (0.36 + luma * 0.96);
+  } else {
+    vec3 mag = vec3(1.0, 0.18, 0.65);
+    vec3 cyn = vec3(0.0, 0.94, 1.0);
+    return mix(mag, cyn, smoothstep(0.28, 0.85, luma)) * (0.40 + luma * 0.96);
+  }
+}
+
+vec3 mapPaletteBg(vec3 col, float luma) {
+  if (uPaletteMode < 0.5) {
+    return col * 0.11 + vec3(0.012, 0.010, 0.025);
+  } else if (uPaletteMode < 1.5) {
+    return vec3(0.008, 0.052, 0.022) * (0.45 + luma * 0.55);
+  } else if (uPaletteMode < 2.5) {
+    return vec3(0.058, 0.030, 0.006) * (0.45 + luma * 0.55);
+  } else {
+    return vec3(0.032, 0.008, 0.042) * (0.50 + luma * 0.50);
+  }
+}
+
+vec3 mapBorderColor(vec3 col) {
+  if (uBorderTint > 0.5) {
+    if (uBorderTint < 1.5) return vec3(0.92, 0.97, 1.0);
+    if (uBorderTint < 2.5) return vec3(0.0, 0.95, 1.0);
+    if (uBorderTint < 3.5) return vec3(1.0, 0.82, 0.22);
+    if (uBorderTint < 4.5) return vec3(1.0, 0.24, 0.38);
+    return vec3(0.24, 1.0, 0.44);
+  }
+  if (uPaletteMode < 0.5) {
+    float maxC = max(col.r, max(col.g, col.b)) + 0.001;
+    vec3 vivid = col / maxC;
+    return mix(vivid, vec3(1.0, 1.0, 1.0), 0.56);
+  } else if (uPaletteMode < 1.5) {
+    return vec3(0.65, 1.0, 0.80);
+  } else if (uPaletteMode < 2.5) {
+    return vec3(1.0, 0.88, 0.46);
+  } else {
+    return vec3(0.70, 0.98, 1.0);
+  }
+}
+
+void getWatcherColors(out vec3 headCol, out vec3 eyeCol) {
+  float darkShift = 1.0 - uTension * 0.25;
+  if (uPaletteMode < 0.5 || uPaletteMode > 3.5) {
+    headCol = mix(vec3(0.22, 0.20, 0.28), vec3(0.26, 0.16, 0.22), uTension) * darkShift;
+    eyeCol  = mix(vec3(0.62, 0.88, 0.96), vec3(0.96, 0.42, 0.48), uTension);
+  } else if (uPaletteMode < 1.5) {
+    headCol = vec3(0.08, 0.34, 0.16) * darkShift;
+    eyeCol  = vec3(0.65, 1.0, 0.78);
+  } else if (uPaletteMode < 2.5) {
+    headCol = vec3(0.36, 0.22, 0.05) * darkShift;
+    eyeCol  = vec3(1.0, 0.86, 0.52);
+  } else {
+    headCol = vec3(0.24, 0.10, 0.30) * darkShift;
+    eyeCol  = vec3(0.65, 0.96, 1.0);
+  }
+}
+
+vec3 evalDistantWatcher(vec2 uv) {
+  if (uWatcherMode < 0.5) return vec3(0.0);
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  float breath = sin(uTime * 1.15) * 0.0042;
+
+  vec2 gUv = uv;
+  if (uGlitch > 0.01) {
+    float band = floor(uv.y * 24.0);
+    float tear = sin(band * 17.3 + uTime * 46.0);
+    if (abs(tear) > 0.78) gUv.x += tear * uGlitch * 0.015;
+  }
+
+  vec2 p = (gUv - vec2(0.5, 0.685)) * vec2(aspect, 1.0) / 1.42;
+  p -= uCamParallax * 0.025;
+  p.y += breath;
+  vec2 sp = vec2(abs(p.x), p.y);
+
+  float jawTaper = mix(1.0, 0.78, smoothstep(0.02, -0.15, p.y));
+  vec2 hp = vec2(p.x / (0.098 * jawTaper), p.y / 0.142);
+  float headDist = length(hp);
+  float headMask = smoothstep(1.12, 0.52, headDist);
+
+  vec2 np = vec2(p.x / 0.062, (p.y + 0.175) / 0.095);
+  float neckMask = smoothstep(1.15, 0.35, length(np)) * smoothstep(-0.26, -0.09, p.y);
+  vec2 shP = vec2(p.x / 0.22, (p.y + 0.28) / 0.13);
+  float shoulderMask = smoothstep(1.10, 0.30, length(shP)) * smoothstep(-0.36, -0.16, p.y) * 0.40;
+
+  float topLight = smoothstep(-0.16, 0.13, p.y) * 0.55 + 0.45;
+  float domeShade = sqrt(max(0.0, 1.0 - min(headDist * headDist, 1.0))) * 0.78 + 0.22;
+  float baseTone = max(headMask * domeShade * topLight, max(neckMask * 0.36, shoulderMask));
+  float distFade = smoothstep(0.44, 0.09, length(p * vec2(0.85, 0.95)));
+  baseTone *= distFade * (0.44 + 0.08 * sin(uTime * 0.7));
+
+  vec2 eyeCenter = vec2(0.034, 0.022);
+  float openH = max(0.0024, 0.0185 * (1.0 - uBlink));
+  vec2 ep = (sp - eyeCenter) / vec2(0.024, openH);
+  float eyeDist = length(ep);
+  float socketDark = smoothstep(1.25, 0.48, eyeDist) * headMask;
+
+  vec2 lookDir = clamp((uLookTarget - vec2(0.5, 0.56)) * vec2(1.15, 1.0), -1.0, 1.0);
+  vec2 actualEye = vec2(p.x >= 0.0 ? eyeCenter.x : -eyeCenter.x, eyeCenter.y);
+  vec2 pupilPos = actualEye + vec2(lookDir.x * 0.0085, lookDir.y * openH * 0.38);
+  float dPupil = length((p - pupilPos) * vec2(1.0, 1.15));
+  float pinpoint = smoothstep(0.0064, 0.0018, dPupil) * socketDark * (1.0 - uBlink * 0.96);
+  float pupilPulse = 0.72 + 0.22 * sin(uTime * 2.2) + uTension * 0.28;
+
+  float finalShade = baseTone * (1.0 - socketDark * 0.92);
+  return vec3(finalShade, socketDark, pinpoint * pupilPulse);
+}
+
+void main() {
+  vec4 normSample = texture2D(uNormalTex, vUv);
+  float fgMask = step(0.5, normSample.a);
+
+  float baseStep = (uBorderMode > 2.5 && uBorderMode < 3.5) ? 2.0 : 1.35;
+  float stepPx = baseStep * uBorderWeight;
+  vec2 px = vec2(stepPx) / uResolution;
+  vec2 hPx = vec2(2.8) / uResolution;
+
+  float aTL = texture2D(uNormalTex, clamp(vUv + vec2(-px.x,  px.y), 0.0, 1.0)).a;
+  float aTC = texture2D(uNormalTex, clamp(vUv + vec2( 0.0,   px.y), 0.0, 1.0)).a;
+  float aTR = texture2D(uNormalTex, clamp(vUv + vec2( px.x,  px.y), 0.0, 1.0)).a;
+  float aML = texture2D(uNormalTex, clamp(vUv + vec2(-px.x,  0.0 ), 0.0, 1.0)).a;
+  float aMR = texture2D(uNormalTex, clamp(vUv + vec2( px.x,  0.0 ), 0.0, 1.0)).a;
+  float aBL = texture2D(uNormalTex, clamp(vUv + vec2(-px.x, -px.y), 0.0, 1.0)).a;
+  float aBC = texture2D(uNormalTex, clamp(vUv + vec2( 0.0,  -px.y), 0.0, 1.0)).a;
+  float aBR = texture2D(uNormalTex, clamp(vUv + vec2( px.x, -px.y), 0.0, 1.0)).a;
+
+  float aGx = -aTL - 2.0 * aML - aBL + aTR + 2.0 * aMR + aBR;
+  float aGy = -aTL - 2.0 * aTC - aTR + aBL + 2.0 * aBC + aBR;
+  float silEdge = sqrt(aGx * aGx + aGy * aGy);
+
+  float fgDilate = max(fgMask, max(
+    max(texture2D(uNormalTex, clamp(vUv + vec2( hPx.x, 0.0), 0.0, 1.0)).a, texture2D(uNormalTex, clamp(vUv + vec2(-hPx.x, 0.0), 0.0, 1.0)).a),
+    max(texture2D(uNormalTex, clamp(vUv + vec2(0.0,  hPx.y), 0.0, 1.0)).a, texture2D(uNormalTex, clamp(vUv + vec2(0.0, -hPx.y), 0.0, 1.0)).a)
+  ));
+  float fgHalo = clamp(fgDilate - fgMask, 0.0, 1.0);
+
+  vec3 watcherData = evalDistantWatcher(vUv);
+  float watcherScale = (uWatcherMode > 1.5) ? 1.0 : ((uWatcherMode > 0.5) ? 0.5 : 0.0);
+  vec3 wHeadCol, wEyeCol;
+  getWatcherColors(wHeadCol, wEyeCol);
+
+  if (uPaletteMode > 3.5) {
+    vec3 raw3d = texture2D(uColorTex, vUv).rgb;
+    vec3 faceBg = vec3(0.008, 0.007, 0.014) + wHeadCol * watcherData.x * watcherScale + wEyeCol * watcherData.z * 0.92 * watcherScale;
+    faceBg = mix(faceBg, vec3(0.005, 0.005, 0.010), fgHalo * 0.92);
+    vec3 comp = mix(faceBg, raw3d, fgMask);
+    comp = mix(comp, vec3(0.75, 0.96, 1.0), smoothstep(0.45, 0.85, silEdge) * 0.78 * fgMask);
+    gl_FragColor = vec4(comp, 1.0);
+    return;
+  }
+
+  vec2 pixelPos = vUv * uResolution;
+  vec2 cellIdx = floor(pixelPos / uCellSize);
+  vec2 localUv = fract(pixelPos / uCellSize);
+  vec2 cellCenterUv = clamp((cellIdx + 0.5) * uCellSize / uResolution, 0.002, 0.998);
+  vec2 safeLocal = clamp(localUv, 0.04, 0.96);
+
+  if (fgMask < 0.5) {
+    vec3 cellWatcher = evalDistantWatcher(cellCenterUv);
+    float tonal = clamp(cellWatcher.x * watcherScale, 0.0, 1.0);
+    float glint = clamp(cellWatcher.z * watcherScale, 0.0, 1.0);
+    float bgGlyph = floor(clamp(tonal * 1.7, 0.0, 1.0) * 11.0);
+    if (glint > 0.25) bgGlyph = 4.0;
+    vec2 bgAtlasUv = vec2((bgGlyph + safeLocal.x) / 32.0, safeLocal.y);
+    float bgMask = texture2D(uGlyphAtlas, bgAtlasUv).r;
+
+    vec3 abyssVoid = vec3(0.007, 0.006, 0.013);
+    vec3 asciiCol = mix(abyssVoid, wHeadCol * (1.8 + tonal * 3.0), bgMask * smoothstep(0.015, 0.14, tonal));
+    asciiCol += wEyeCol * watcherData.z * 0.95 * watcherScale;
+    asciiCol = mix(asciiCol, abyssVoid, fgHalo * 0.94);
+    gl_FragColor = vec4(asciiCol, 1.0);
+    return;
+  }
+
+  vec3 cellCol = texture2D(uColorTex, cellCenterUv).rgb;
+  float cellLuma = getLuma(cellCol);
+  float boostedLuma = clamp(pow(max(cellLuma, 0.0001), 0.80) * 1.25, 0.0, 1.0);
+
+  vec3 nTL = texture2D(uNormalTex, clamp(vUv + vec2(-px.x,  px.y), 0.0, 1.0)).rgb;
+  vec3 nTC = texture2D(uNormalTex, clamp(vUv + vec2( 0.0,   px.y), 0.0, 1.0)).rgb;
+  vec3 nTR = texture2D(uNormalTex, clamp(vUv + vec2( px.x,  px.y), 0.0, 1.0)).rgb;
+  vec3 nML = texture2D(uNormalTex, clamp(vUv + vec2(-px.x,  0.0 ), 0.0, 1.0)).rgb;
+  vec3 nMR = texture2D(uNormalTex, clamp(vUv + vec2( px.x,  0.0 ), 0.0, 1.0)).rgb;
+  vec3 nBL = texture2D(uNormalTex, clamp(vUv + vec2(-px.x, -px.y), 0.0, 1.0)).rgb;
+  vec3 nBC = texture2D(uNormalTex, clamp(vUv + vec2( 0.0,  -px.y), 0.0, 1.0)).rgb;
+  vec3 nBR = texture2D(uNormalTex, clamp(vUv + vec2( px.x, -px.y), 0.0, 1.0)).rgb;
+
+  vec3 nGx = -nTL - 2.0 * nML - nBL + nTR + 2.0 * nMR + nBR;
+  vec3 nGy = -nTL - 2.0 * nTC - nTR + nBL + 2.0 * nBC + nBR;
+  float normEdge = sqrt(dot(nGx, nGx) + dot(nGy, nGy));
+
+  float lTL = getLuma(texture2D(uColorTex, clamp(vUv + vec2(-px.x,  px.y), 0.0, 1.0)).rgb);
+  float lTC = getLuma(texture2D(uColorTex, clamp(vUv + vec2( 0.0,   px.y), 0.0, 1.0)).rgb);
+  float lTR = getLuma(texture2D(uColorTex, clamp(vUv + vec2( px.x,  px.y), 0.0, 1.0)).rgb);
+  float lML = getLuma(texture2D(uColorTex, clamp(vUv + vec2(-px.x,  0.0 ), 0.0, 1.0)).rgb);
+  float lMR = getLuma(texture2D(uColorTex, clamp(vUv + vec2( px.x,  0.0 ), 0.0, 1.0)).rgb);
+  float lBL = getLuma(texture2D(uColorTex, clamp(vUv + vec2(-px.x, -px.y), 0.0, 1.0)).rgb);
+  float lBC = getLuma(texture2D(uColorTex, clamp(vUv + vec2( 0.0,  -px.y), 0.0, 1.0)).rgb);
+  float lBR = getLuma(texture2D(uColorTex, clamp(vUv + vec2( px.x, -px.y), 0.0, 1.0)).rgb);
+
+  float lGx = -lTL - 2.0 * lML - lBL + lTR + 2.0 * lMR + lBR;
+  float lGy = -lTL - 2.0 * lTC - lTR + lBL + 2.0 * lBC + lBR;
+  float lumaEdge = sqrt(lGx * lGx + lGy * lGy);
+
+  float edgeMag = max(silEdge * 1.15, max(normEdge * 0.98, lumaEdge * 1.18));
+  float glyphIdx = floor(boostedLuma * 15.999);
+
+  vec2 cStep = (uCellSize * 0.55) / uResolution;
+  vec4 cnL = texture2D(uNormalTex, clamp(cellCenterUv + vec2(-cStep.x, 0.0), 0.0, 1.0));
+  vec4 cnR = texture2D(uNormalTex, clamp(cellCenterUv + vec2( cStep.x, 0.0), 0.0, 1.0));
+  vec4 cnU = texture2D(uNormalTex, clamp(cellCenterUv + vec2(0.0,  cStep.y), 0.0, 1.0));
+  vec4 cnD = texture2D(uNormalTex, clamp(cellCenterUv + vec2(0.0, -cStep.y), 0.0, 1.0));
+  float cNormEdge = length(cnR.rgb - cnL.rgb) + length(cnU.rgb - cnD.rgb) + abs(cnR.a - cnL.a) + abs(cnU.a - cnD.a);
+  float clL = getLuma(texture2D(uColorTex, clamp(cellCenterUv + vec2(-cStep.x, 0.0), 0.0, 1.0)).rgb);
+  float clR = getLuma(texture2D(uColorTex, clamp(cellCenterUv + vec2( cStep.x, 0.0), 0.0, 1.0)).rgb);
+  float clU = getLuma(texture2D(uColorTex, clamp(cellCenterUv + vec2(0.0,  cStep.y), 0.0, 1.0)).rgb);
+  float clD = getLuma(texture2D(uColorTex, clamp(cellCenterUv + vec2(0.0, -cStep.y), 0.0, 1.0)).rgb);
+  float cLumaEdge = abs(clR - clL) + abs(clU - clD);
+  float cellEdge = max(cNormEdge * 1.15, cLumaEdge * 1.42);
+
+  bool isSingleBox = (uBorderMode > 0.5 && uBorderMode < 1.5);
+  bool isDoubleBox = (uBorderMode > 1.5 && uBorderMode < 2.5);
+  float boxThresh = 0.36 / max(uBorderWeight, 0.6);
+  bool isBoxEdge = ((isSingleBox || isDoubleBox) && cellEdge > boxThresh);
+  if (isBoxEdge) {
+    float cgx = (clR - clL) + (cnR.a - cnL.a) + length(cnR.rgb - cnL.rgb) * 0.65;
+    float cgy = (clU - clD) + (cnU.a - cnD.a) + length(cnU.rgb - cnD.rgb) * 0.65;
+    if (abs(cgx) > 0.34 && abs(cgy) > 0.34 && abs(abs(cgx) - abs(cgy)) < 0.16) {
+      if (isDoubleBox) {
+        if (cgx > 0.0 && cgy < 0.0) glyphIdx = 27.0;
+        else if (cgx < 0.0 && cgy < 0.0) glyphIdx = 28.0;
+        else if (cgx > 0.0 && cgy > 0.0) glyphIdx = 29.0;
+        else glyphIdx = 30.0;
+      } else {
+        glyphIdx = 24.0;
+      }
+    } else if (length(vec2(cgx, cgy)) > 0.001) {
+      float ang = atan(cgy, cgx);
+      float deg = abs(ang * 57.29578);
+      if (deg < 22.5 || deg > 157.5) glyphIdx = isDoubleBox ? 26.0 : 17.0;
+      else if (deg > 67.5 && deg < 112.5) glyphIdx = isDoubleBox ? 25.0 : 16.0;
+      else if (isDoubleBox) glyphIdx = 31.0;
+      else if (ang > 0.0) glyphIdx = 23.0;
+      else glyphIdx = 22.0;
+    } else {
+      glyphIdx = isDoubleBox ? 31.0 : 24.0;
+    }
+  }
+
+  vec2 atlasUv = vec2((glyphIdx + safeLocal.x) / 32.0, safeLocal.y);
+  float mask = texture2D(uGlyphAtlas, atlasUv).r;
+
+  vec3 fgCol = mapPaletteFg(cellCol, boostedLuma);
+  vec3 bgCol = mapPaletteBg(cellCol, boostedLuma);
+  vec3 borderCol = mapBorderColor(texture2D(uColorTex, vUv).rgb);
+
+  vec3 outCol;
+  if (isBoxEdge) {
+    outCol = mix(vec3(0.015, 0.012, 0.030), borderCol * (isDoubleBox ? 1.28 : 1.18), mask);
+  } else if (uBorderMode > 3.5 && uBorderMode < 4.5) {
+    vec3 bpBg = vec3(0.020, 0.068, 0.165);
+    vec3 bpFg = vec3(0.42, 0.78, 1.0) * (0.45 + boostedLuma * 0.72);
+    outCol = mix(bpBg, bpFg, mask * 0.85);
+    float gridX = step(0.95, fract(vUv.x * 36.0));
+    float gridY = step(0.95, fract(vUv.y * 24.0));
+    outCol += vec3(0.18, 0.48, 0.78) * max(gridX, gridY) * 0.22;
+  } else {
+    float fillDim = (uBorderMode > 2.5 && uBorderMode < 3.5) ? 0.58 : 1.0;
+    outCol = mix(bgCol, fgCol * fillDim, mask);
+  }
+
+  float edgeLo = 0.34 / max(uBorderWeight, 0.7);
+  float edgeHi = 0.65 / max(uBorderWeight, 0.7);
+  float haloMask = smoothstep(0.18, 0.40, edgeMag);
+  float lineMask = smoothstep(edgeLo, edgeHi, edgeMag);
+
+  if (uBorderMode < 0.5) {
+    outCol = mix(outCol, outCol * 0.14, haloMask * 0.88);
+    outCol = mix(outCol, borderCol * 1.08, lineMask);
+  } else if (uBorderMode > 2.5 && uBorderMode < 3.5) {
+    outCol = mix(outCol, outCol * 0.10, haloMask * 0.92);
+    outCol = mix(outCol, borderCol * 1.40, lineMask);
+  } else if (uBorderMode > 3.5 && uBorderMode < 4.5) {
+    vec3 cadCol = (uBorderTint > 0.5) ? borderCol : vec3(0.76, 0.96, 1.0);
+    outCol = mix(outCol, vec3(0.015, 0.045, 0.115), haloMask * 0.75);
+    outCol = mix(outCol, cadCol * 1.25, lineMask);
+  } else if (uBorderMode > 4.5 && uBorderMode < 5.5) {
+    float wave = 0.5 + 0.5 * sin(vUv.y * 22.0 - uTime * 5.2 + vUv.x * 4.0);
+    float pulse = 0.68 + pow(wave, 3.0) * (1.15 + uEnergyBoost * 0.85);
+    vec3 laserCol = mix(borderCol, vec3(1.0, 0.98, 1.0), pow(wave, 4.0) * 0.65);
+    outCol = mix(outCol, outCol * 0.12, haloMask * 0.88);
+    outCol = mix(outCol, laserCol * pulse, lineMask);
+  } else if (uBorderMode > 5.5 && uBorderMode < 6.5) {
+    vec2 grad = vec2(lGx + aGx * 0.9, lGy + aGy * 0.9);
+    float gLen = length(grad) + 0.0001;
+    float bevelDot = dot(grad / gLen, normalize(vec2(-0.7, 0.7)));
+    vec3 hiSpec = (uBorderTint > 0.5) ? mix(borderCol, vec3(1.0), 0.55) : vec3(0.95, 0.98, 1.0);
+    vec3 loShade = vec3(0.04, 0.05, 0.09);
+    vec3 bevelCol = mix(loShade, hiSpec * 1.25, smoothstep(-0.65, 0.65, bevelDot));
+    outCol = mix(outCol, bevelCol, lineMask);
+  } else if (uBorderMode > 6.5) {
+    float bandJitter = sin(floor(vUv.y * 44.0) * 19.3 + uTime * 22.0);
+    float splitAmt = (0.0038 + abs(bandJitter) * 0.0028) * uBorderWeight;
+    float eR = abs(texture2D(uNormalTex, clamp(vUv + vec2(splitAmt, 0.0), 0.0, 1.0)).a - aML);
+    float eB = abs(texture2D(uNormalTex, clamp(vUv - vec2(splitAmt, 0.0), 0.0, 1.0)).a - aMR);
+    float rMask = clamp(lineMask + smoothstep(0.25, 0.75, eR), 0.0, 1.0);
+    float bMask = clamp(lineMask + smoothstep(0.25, 0.75, eB), 0.0, 1.0);
+    vec3 glitchCol = vec3(borderCol.r * rMask * 1.35, borderCol.g * lineMask * 1.12, borderCol.b * bMask * 1.35);
+    outCol = mix(outCol, outCol * 0.16, haloMask * 0.82);
+    outCol = mix(outCol, glitchCol, max(lineMask, max(rMask, bMask) * 0.85));
+  }
+
+  gl_FragColor = vec4(outCol, 1.0);
+}`);
+    const rt = () => {
+      const t = T.tex(null), f = gl.createFramebuffer();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, STK9.W, STK9.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      const d = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, d);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, STK9.W, STK9.H);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+      return { t, f, d };
+    };
+    this.A = rt(), this.B = rt();
+    this.atlas = T.tex(stkGlyphs9(), true);
+    this.skins = [];
+  }
+  skin(i) {
+    if (!this.skins[i]) {
+      const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+      c.getContext("2d").drawImage(stkSkin9(i), 0, 0, 256, 256);
+      this.skins[i] = this.T.tex(c, false, true);
+    }
+    return this.skins[i];
+  }
+  free() {
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    for (const R of [this.A, this.B]) gl.deleteTexture(R.t), gl.deleteFramebuffer(R.f), gl.deleteRenderbuffer(R.d);
+    for (const t of [this.atlas, ...this.skins]) t && gl.deleteTexture(t);
+    gl.deleteBuffer(this.vb), gl.deleteBuffer(this.ib), gl.deleteProgram(this.box.p), gl.deleteProgram(this.asc.p);
+  }
+  /* L: every box, solid ones first: [x,y,z, w,h,d, r,g,b, glow, kind 0 plain colour 1 lit 2 lit with the skin, see-through, tip x, tip z, solid] */
+  draw(L, cam, U) {
+    const { gl, T, box } = this, { W, H } = STK9, e = cam.eye, f = cam.fwd, r = cam.right, u = cam.up, k = 1 / Math.tan(46 * Math.PI / 360), a = W / H, N = 0.1, Z = 80;
+    const V = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]), -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), f[0] * e[0] + f[1] * e[1] + f[2] * e[2], 1], P = [k / a, 0, 0, 0, 0, k, 0, 0, 0, 0, (Z + N) / (N - Z), -1, 0, 0, 2 * Z * N / (N - Z), 0], M = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let q = 0; q < 4; q++) M[c * 4 + q] = P[q] * V[c * 4] + P[4 + q] * V[c * 4 + 1] + P[8 + q] * V[c * 4 + 2] + P[12 + q] * V[c * 4 + 3];
+    this.VP = M;
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(box.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib);
+    for (const [i, n, o] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o);
+    gl.uniformMatrix4fv(box.u("uVP"), false, M);
+    gl.uniform3fv(box.u("uFwd"), f), gl.uniform3fv(box.u("uRight"), r), gl.uniform3fv(box.u("uUp"), u);
+    T.bind(0, this.skin(STK9.look % 4));
+    gl.uniform1i(box.u("uSkin"), 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    for (const pass of [0, 1]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, pass ? this.B.f : this.A.f);
+      pass ? gl.clearColor(0, 0, 0, 0) : gl.clearColor(0.016, 0.012, 0.031, 1);
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(box.u("uNorm"), pass);
+      gl.disable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      let bl = false;
+      for (const b of L) {
+        if (pass && !b[14]) continue;
+        if (!pass && b[11] < 1 !== bl) (bl = b[11] < 1) ? (gl.enable(gl.BLEND), gl.depthMask(false)) : (gl.disable(gl.BLEND), gl.depthMask(true));
+        gl.uniform3f(box.u("uPos"), b[0], b[1], b[2]);
+        gl.uniform3f(box.u("uSize"), b[3], b[4], b[5]);
+        gl.uniform2f(box.u("uRot"), b[12] || 0, b[13] || 0);
+        if (!pass) gl.uniform4f(box.u("uCol"), b[6], b[7], b[8], b[11]), gl.uniform1f(box.u("uEm"), b[9]), gl.uniform1f(box.u("uLit"), b[10]);
+        gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
+      }
+    }
+    gl.depthMask(true);
+    gl.disable(gl.CULL_FACE);
+    /* out of letters, onto the canvas the tube uses, ready to be copied */
+    T.size(W, H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    const q = this.asc;
+    gl.useProgram(q.p);
+    T.bind(0, this.A.t), T.bind(1, this.B.t), T.bind(2, this.atlas);
+    ["uColorTex", "uNormalTex", "uGlyphAtlas"].forEach((n, i) => gl.uniform1i(q.u(n), i));
+    gl.uniform2f(q.u("uResolution"), W, H);
+    gl.uniform2f(q.u("uCellSize"), 11, 11 / 0.62);
+    for (const [n, v] of [["uPaletteMode", STK9.pal], ["uBorderMode", STK9.look], ["uBorderWeight", 1], ["uBorderTint", 0], ["uEnergyBoost", U.boost], ["uWatcherMode", 2], ["uTime", U.t], ["uBlink", U.blink], ["uTension", U.tension], ["uGlitch", U.glitch]]) gl.uniform1f(q.u(n), v);
+    gl.uniform2f(q.u("uLookTarget"), U.look[0], U.look[1]);
+    gl.uniform2f(q.u("uCamParallax"), U.par[0], U.par[1]);
+    T.quad();
+    gl.activeTexture(gl.TEXTURE0);
+  }
+}
+var stkCol9 = (t) => {
+  const h = t * 0.075 % 1 * 6, l = 0.56, c = (1 - Math.abs(2 * l - 1)) * 0.96, x = c * (1 - Math.abs(h % 2 - 1)), m = l - c / 2;
+  return [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.min(5, h | 0)].map((v) => v + m);
+};
+class CabStack9 {
+  constructor(R) {
+    this.R = R;
+    this.mode = 0;
+    this.modes = [["ENDLESS", "How high does it go?"], ["PRIZE RUN", "Cash out at 10 and 20, or risk it"], ["SPEED BLITZ", "Fast, and the camera's lost its mind"]];
+  }
+  menu(I2) {
+    if (I2.pl || I2.pr) this.mode = (this.mode + (I2.pl ? 2 : 1)) % 3, this.R.beep(520, 0.05, "square", 0.05);
+  }
+  drawMenu(g, y) {
+    cabTxt(g, "◀  " + this.modes[this.mode][0] + "  ▶", 180, y + 34, 24, "#7ff2ff");
+    cabTxt(g, this.modes[this.mode][1], 180, y + 60, 13, "rgba(255,255,255,.8)", "center", 600);
+  }
+  start() {
+    const T = tube9(), R = this.R;
+    if (!T) return R.over("NO SIGNAL");
+    if (!this.G) this.G = new StackGL9(T);
+    Object.assign(this, { tier: 0, streak: 0, x: 0, z: 0, w: STK9.BASE, d: STK9.BASE, blocks: [], bits: [], fx: [], slow: 0, stop: 0, alarm: 0, ask: 0, wild: false, best: 0, dead: 0, t: 0, slivers: 0 });
+    this.cam = { i: 0, yaw: 0.18, elev: 0.34, dist: 6.4, roll: 0, y: 0.8, shaft: 4, orb: 0, left: this.mode === 2 ? 1 : 2, grace: 0 };
+    this.eye = { look: [0.5, 0.5], blink: 6, bd: 0, gl: 0, ten: 0.14 };
+    T.dg = Math.max(T.dg, 0.4);
+    this.next();
+  }
+  next() {
+    const ax = this.tier % 2 ? "z" : "x", dir = this.tier % 2 ? -1 : 1, bz = this.mode === 2;
+    this.b = { ax, dir, ph: -dir, sp: (bz ? 2.15 : 1.38) + (bz ? 2.1 : 1.95) * (1 - Math.exp(-this.tier / 26)), x: this.x, z: this.z, y: this.tier * STK9.STEP + STK9.BH / 2, w: this.w, d: this.d, c: stkCol9(this.tier) };
+    this.cam.y = Math.max(0.8, this.b.y + 0.18);
+    this.glide(0);
+  }
+  glide(dt) {
+    const b = this.b;
+    b.ph += b.dir * b.sp * dt;
+    if (b.ph > 1) b.ph = 1, b.dir = -1;
+    if (b.ph < -1) b.ph = -1, b.dir = 1;
+    b[b.ax] = Math.sin(b.ph * Math.PI / 2) * STK9.BOUND;
+  }
+  shift() {
+    const C = this.cam, wild = this.mode === 2, pool = [0, 1, 2, 3, 4, 5, ...this.tier >= 6 || wild ? [6, 7] : []].filter((q) => q !== C.i);
+    C.i = pool[Math.random() * pool.length | 0];
+    C.grace = 0.22;
+    this.eye.gl = 0.28;
+    tube9().dg = Math.max(tube9().dg, 0.55);
+    this.R.beep(210, 0.24, "sine", 0.06, 460);
+    if (this.tier >= 5) this.R.beep(58, 0.45, "sine", 0.1, 38);
+    this.R.fx.say(CAM_PRESETS[C.i].name, 180, 444, "#7ff2ff", 15);
+  }
+  bit(x, y, z, w, d, c, px, pz) {
+    this.bits.push({ x, y, z, w: Math.max(0.015, w), d: Math.max(0.015, d), c, vx: px, vy: 0.55, vz: pz, rx: 0, rz: 0, wx: (Math.random() - 0.5) * 5.2, wz: (Math.random() - 0.5) * 5.2, l: 2.2 });
+  }
+  drop() {
+    const b = this.b, R = this.R, E = this.eye, T = tube9();
+    if (!b || this.cam.grace > 0) return;
+    this.b = null;
+    R.beep(140, 0.08, "triangle", 0.16, 58);
+    const X = b.ax === "x", dl = X ? b.x - this.x : b.z - this.z, size = X ? b.w : b.d, ov = size - Math.abs(dl), s = Math.sign(dl), y = b.y;
+    if (ov < STK9.SLIVER) {
+      this.bit(b.x, y, b.z, b.w, b.d, b.c, X ? s * 1.6 : 0, X ? 0 : s * 1.6);
+      Object.assign(this, { slow: 0.35, alarm: 1.2, dead: 0.75 });
+      E.gl = 0.45, T.dg = 0.95;
+      R.beep(165, 0.34, "sawtooth", 0.14, 68), R.beep(72, 0.28, "sine", 0.1, 48);
+      R.fx.say("MISS!", 180, 200, "#ff4066", 38);
+      return;
+    }
+    const thin = Math.min(this.w, this.d) <= STK9.BASE * 0.1, tol = Math.min(0.085, Math.max(0.015, Math.min(this.w, this.d) * 0.2)), ok = Math.abs(dl) <= tol;
+    if (ok) {
+      const pts = 100 + ++this.streak * 25, f = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047][Math.min(10, this.streak - 1)];
+      R.add(pts);
+      if (this.streak % 5 === 0) {
+        const up = (v) => Math.min(STK9.BASE, v + Math.max(v * 0.08, v < STK9.BASE * 0.18 ? 0.16 : 0));
+        this.w = up(this.w), this.d = up(this.d);
+        R.fx.say(`PERFECT x${this.streak} · IT GREW BACK`, 180, 200, "#2eff6e", 22);
+      } else R.fx.say(thin ? `ONE SLIVER! +${pts}` : `PERFECT! +${pts}`, 180, 200, thin ? "#00f0ff" : "#ffd13b", 25);
+      R.beep(f, 0.22, "triangle", 0.14, f * 1.02), R.beep(f * 1.5, 0.24, "sine", 0.08, f * 1.52);
+      this.fx.push({ k: 0, x: this.x, y: y - STK9.BH * 0.45, z: this.z, w: this.w, d: this.d, l: 0.5, m: 0.5 });
+      for (let i = 0; i < 14; i++) this.fx.push({ k: 1, x: this.x + (Math.random() - 0.5) * this.w, y, z: this.z + (Math.random() - 0.5) * this.d, vx: (Math.random() - 0.5) * 3.2, vy: 2 + Math.random() * 2.8, vz: (Math.random() - 0.5) * 3.2, l: 0.65, m: 0.65, c: i % 2 ? [0, 0.94, 1] : [1, 0.82, 0.23] });
+    } else {
+      const cut = Math.abs(dl);
+      this.streak = 0;
+      if (X) this.w = ov, this.x += dl / 2, this.bit(this.x + s * (ov + cut) / 2, y, b.z, cut, b.d, b.c, s * 1.4, 0);
+      else this.d = ov, this.z += dl / 2, this.bit(b.x, y, this.z + s * (ov + cut) / 2, b.w, cut, b.c, 0, s * 1.4);
+      R.add(50);
+      E.gl = 0.22, T.dg = Math.max(T.dg, 0.4);
+      R.beep(195, 0.1, "sine", 0.13, 110), R.beep(480, 0.06, "sawtooth", 0.06, 175);
+    }
+    const pc = Math.min(this.w, this.d) / STK9.BASE * 100;
+    if (pc <= 10 || thin) {
+      this.slivers++, this.stop = 0.055;
+      T.dg = Math.max(T.dg, 0.5);
+      R.fx.flash(0.35, "#fff");
+      R.beep(1318, 0.26, "sine", 0.11, 1568), R.beep(2093, 0.24, "triangle", 0.08, 2637, 0.045);
+      if (!ok) R.fx.say(pc <= 2.5 ? "ONE SLIVER!" : "SLIVER SAVE!", 180, 232, "#ffd13b", 22);
+    }
+    this.blocks.push([this.x, y, this.z, this.w, this.d, b.c]);
+    if (this.blocks.length > 48) this.blocks.shift();
+    this.tier++;
+    if (this.mode === 1 && !this.wild && (this.tier === 10 || this.tier === 20)) {
+      this.ask = this.tier;
+      if (this.tier === 20) R.add(500);
+      [523, 659, 784, 1047, 1318].forEach((q, i) => R.beep(q, 0.28, "triangle", 0.13, q * 1.03, i * 0.085));
+      return;
+    }
+    if (--this.cam.left <= 0) this.cam.left = this.mode === 2 || this.tier >= 11 ? 1 : 2, this.shift();
+    this.next();
+  }
+  step(dt, I2) {
+    const R = this.R;
+    if (!this.G) return;
+    if (I2.pb && !this.ask) STK9.look = (STK9.look + 1) % 8, R.fx.say(STK_LOOKS[STK9.look], 180, 420, "#ffd13b", 18), R.beep(660, 0.05, "square", 0.05);
+    if (I2.pu) STK9.pal = (STK9.pal + 1) % 5, R.fx.say(STK_PALS[STK9.pal], 180, 420, "#7ff2ff", 18), R.beep(780, 0.05, "square", 0.05);
+    if (this.ask) {
+      if (I2.pa) {
+        if (this.ask === 20) this.wild = true;
+        this.ask = 0;
+        this.next();
+      } else if (I2.pb) {
+        if (this.ask === 10) R.add(150);
+        this.ask = 0;
+        return R.over("CASHED OUT");
+      }
+    } else if (I2.pa && !this.dead) this.drop();
+    this.run(dt);
+    if (this.dead > 0 && (this.dead -= dt) <= 0) R.over("TOPPLED!");
+  }
+  run(raw) {
+    this.t += raw;
+    if (this.stop > 0) return void (this.stop -= raw);
+    let dt = raw;
+    if (this.slow > 0) this.slow -= raw, dt = raw * 0.25;
+    const C = this.cam, E = this.eye;
+    C.grace = Math.max(0, C.grace - raw);
+    if (this.b && !this.dead) this.glide(dt);
+    for (const c of this.bits) c.l -= dt, c.vy -= 9.81 * dt, c.x += c.vx * dt, c.y += c.vy * dt, c.z += c.vz * dt, c.rx += c.wx * dt, c.rz += c.wz * dt;
+    this.bits = this.bits.filter((c) => c.l > 0);
+    for (const f of this.fx) if (f.l -= raw, f.k) f.vy -= 7.5 * raw, f.x += f.vx * raw, f.y += f.vy * raw, f.z += f.vz * raw;
+    this.fx = this.fx.filter((f) => f.l > 0);
+    this.alarm = Math.max(0, this.alarm - raw);
+    C.shaft += (Math.max(4, C.y) - C.shaft) * Math.min(1, raw * 4.5);
+    const P = CAM_PRESETS[C.i], k = Math.min(1, raw * 5.2), th = Math.min(this.w, this.d), zoom = th < 0.7 ? 0.65 + 0.35 * Math.max(0, (th - 0.022) / 0.678) : 1;
+    if (P.orbit) C.orb += P.orbit * raw;
+    C.yaw += (P.yaw + (P.orbit ? C.orb : 0) - C.yaw) * k, C.elev += (P.elev - C.elev) * k, C.dist += (P.dist * zoom - C.dist) * k, C.roll += (P.roll - C.roll) * k, C.ly = (C.ly ?? C.y) + (C.y - (C.ly ?? C.y)) * Math.min(1, raw * 7);
+    E.blink -= raw;
+    if (E.blink <= 0) E.bd = 0.24, E.blink = 6 + Math.random() * 4;
+    E.bd = Math.max(0, E.bd - raw), E.gl = Math.max(0, E.gl - raw);
+    E.ten += ((this.dead || this.R.st === "over" ? 1 : Math.min(1, 0.14 + this.tier * 0.018 + (this.alarm > 0 ? 0.45 : 0))) - E.ten) * Math.min(1, raw * 3.5);
+  }
+  list() {
+    const L = [], { BASE, BH, STEP } = STK9, C = this.cam, b = this.b, rods = (x, y, z, w, h, d, c, solid = 1) => {
+      const t = Math.max(7e-3, Math.min(0.032, Math.min(w, d) * 0.22));
+      for (const s of [-1, 1]) for (const q of [-1, 1]) L.push([x, y + s * h / 2, z + q * d / 2, w + t, t, t, ...c, 0, 0, 1, 0, 0, solid], [x + s * w / 2, y, z + q * d / 2, t, h + t, t, ...c, 0, 0, 1, 0, 0, solid], [x + s * w / 2, y + q * h / 2, z, t, t, d + t, ...c, 0, 0, 1, 0, 0, solid]);
+    };
+    if (C.ly < 9) L.push([0, -0.4, 0, BASE + 0.16, 0.8, BASE + 0.16, 0.078, 0.074, 0.149, 0, 1, 1, 0, 0, 1]), rods(0, -0.4, 0, BASE + 0.18, 0.82, BASE + 0.18, [0, 0.94, 1]);
+    const R = BASE / 2 + 0.85;
+    for (const s of [-1, 1]) for (const q of [-1, 1]) L.push([s * R, C.shaft, q * R, 0.055, 24, 0.055, 0.15, 0.157, 0.28, 0.1, 1, 1, 0, 0, 1]);
+    for (let i = -6; i <= 6; i++) L.push([-R, C.shaft + i * STEP, R, 0.08, 0.08, 0.08, ...this.alarm > 0 ? [1, 0.13, 0.27] : i > 0 ? [0.086, 0.078, 0.157] : i ? [0.18, 1, 0.43] : [0, 0.94, 1], 0, 0, 1, 0, 0, 1]);
+    for (const [x, y, z, w, d, c] of this.blocks) Math.abs(y - C.ly) < 7 && L.push([x, y, z, w, BH, d, ...c, 0.42, 2, 1, 0, 0, 1]);
+    if (this.tier && b) rods(this.x, (this.tier - 1) * STEP + BH / 2, this.z, this.w + 0.014, BH + 0.014, this.d + 0.014, [1, 0.82, 0.23]);
+    if (b) L.push([b.x, b.y, b.z, b.w, BH, b.d, ...b.c, 0.64, 2, 1, 0, 0, 1]), rods(b.x, b.y, b.z, b.w + 0.012, BH + 0.012, b.d + 0.012, [0.88, 1, 1]);
+    for (const c of this.bits) L.push([c.x, c.y, c.z, c.w, BH, c.d, ...c.c, 0.42, 2, Math.min(0.999, c.l * 2), c.rx, c.rz, 1]);
+    if (b) {
+      /* where it'd land, on the top of the last one */
+      const y = this.tier * STEP + 0.005, dx = b.x - this.x, dz = b.z - this.z, w = b.w - Math.abs(dx), d = b.d - Math.abs(dz), ok = w >= STK9.SLIVER && d >= STK9.SLIVER, x = ok ? this.x + dx / 2 : this.x, z = ok ? this.z + dz / 2 : this.z;
+      L.push([x, y, z, ok ? w : this.w, 0.004, ok ? d : this.d, ...ok ? Math.min(w, d) < BASE * 0.12 ? [1, 0.82, 0.23] : [0, 0.94, 1] : [1, 0.13, 0.27], 0, 0, 0.45, 0, 0, 0]);
+      if (ok) for (const s of [-1, 1]) for (const q of [-1, 1]) L.push([x + s * w / 2, y + 0.08, z + q * d / 2, 0.025, 0.16, 0.025, 1, 1, 1, 0, 0, 0.99, 0, 0, 0]);
+    }
+    for (const f of this.fx) {
+      const a = Math.max(0, f.l / f.m), k = 1 + (1 - a) * 1.65;
+      if (f.k) L.push([f.x, f.y, f.z, 0.07, 0.07, 0.07, ...f.c, 0, 0, a * 0.99, 0, 0, 0]);
+      else for (const s of [-1, 1]) L.push([f.x, f.y, f.z + s * f.d * 0.56 * k, f.w * 1.2 * k, 0.01, 0.07, 1, 1, 1, 0, 0, a * 0.99, 0, 0, 0], [f.x + s * f.w * 0.56 * k, f.y, f.z, 0.07, 0.01, f.d * 1.2 * k, 1, 1, 1, 0, 0, a * 0.99, 0, 0, 0]);
+    }
+    return L;
+  }
+  draw(g) {
+    if (!this.G) return;
+    const T = tube9();
+    if (!T || T !== this.G.T) return this.R.over("NO SIGNAL");
+    const C = this.cam, E = this.eye, r = C.dist * 1.3, cx = this.x * 0.45, cz = this.z * 0.45, ce = Math.cos(C.elev), eye = [cx + Math.sin(C.yaw) * ce * r, Math.max(0.35, C.ly + Math.sin(C.elev) * r), cz + Math.cos(C.yaw) * ce * r], d = [cx - eye[0], C.ly - eye[1], cz - eye[2]], n = Math.hypot(...d), f = d.map((v) => v / n), h = Math.hypot(f[0], f[2]), r0 = [-f[2] / h, 0, f[0] / h], u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]], c = Math.cos(C.roll), s = Math.sin(C.roll), right = r0.map((v, i) => v * c + u0[i] * s), up = u0.map((v, i) => v * c - r0[i] * s);
+    const at = this.bits.length ? this.bits[this.bits.length - 1] : this.b;
+    if (at && this.G.VP) {
+      const M = this.G.VP, w = M[3] * at.x + M[7] * at.y + M[11] * at.z + M[15], p = [0, 1].map((i) => Math.max(0.08, Math.min(0.92, (M[i] * at.x + M[4 + i] * at.y + M[8 + i] * at.z + M[12 + i]) / w * 0.5 + 0.5)));
+      for (const i of [0, 1]) E.look[i] += (p[i] - E.look[i]) * 0.14;
+    }
+    const th = Math.min(this.w, this.d);
+    this.G.draw(this.list(), { eye, fwd: f, right, up }, { t: this.t, boost: Math.min(1, this.streak * 0.2 + (th <= STK9.BASE * 0.12 ? 0.65 : 0)), blink: E.bd > 0 ? Math.sin(E.bd / 0.24 * Math.PI) : 0, tension: E.ten, glitch: Math.min(1, E.gl * 3.2), look: E.look, par: [Math.sin(C.yaw) * 0.45, (C.elev - 0.35) * 0.45] });
+    g.drawImage(T.cv, 0, 0, 360, 480);
+    /* how high, how wide, how many in a row */
+    const pc = Math.max(1, Math.round(th / STK9.BASE * 100)), col = pc <= 10 ? "#ff5a72" : pc < 25 ? "#ffd13b" : "#2eff6e";
+    cabTxt(g, "TIER " + this.tier, 14, 66, 22, "#fff", "left");
+    if (this.streak > 1) cabTxt(g, "STREAK x" + this.streak, 14, 90, 14, "#ffd13b", "left");
+    cabTxt(g, (pc <= 2 ? "ONE SLIVER " : "WIDTH ") + pc + "%", 346, 63, 13, col, "right");
+    g.fillStyle = "rgba(255,255,255,.18)", g.fillRect(246, 74, 100, 6);
+    g.fillStyle = col, g.fillRect(246, 74, Math.max(3, pc), 6);
+    if (this.ask) {
+      g.fillStyle = "rgba(6,3,16,.86)", g.fillRect(-10, 150, 380, 180);
+      g.fillStyle = "#ffd13b", g.fillRect(-10, 150, 380, 4), g.fillRect(-10, 326, 380, 4);
+      cabTxt(g, this.ask === 10 ? "TIER 10!" : "TIER 20! +500", 180, 186, 34, "#ffd13b");
+      cabTxt(g, "DROP: RISK IT AND KEEP GOING", 180, 240, 18, "#fff");
+      cabTxt(g, this.ask === 10 ? "LOOK: CASH OUT · +150" : "LOOK: CASH OUT", 180, 282, 18, "#7ff2ff");
+    }
+  }
+  free() {
+    this.G && this.G.free();
+    this.G = null;
+  }
+}
+CAB_CLS.stack = CabStack9;
 function cabHere(p) {
   const L = p && p.mallI && p.mallI.L.cabs;
   if (!L || !L.length || !foot) return null;
@@ -140428,20 +141764,53 @@ function cabStart(h) {
     if (v && !I2[k]) I2["p" + k] = 1;
     I2[k] = v ? 1 : 0;
   } };
+  /* the glass. If this phone won't give us one, it's the plain picture with lines on, like before */
+  try {
+    const T3 = !LITE9 && tube9();
+    if (T3) T3.on = 0, T3.dg = 0.25, T3.lost = () => cabPlain9(O2), O2.tube = T3, O2.out = Object.assign(document.createElement("canvas"), { width: 720, height: 960 }), O2.og = O2.out.getContext("2d", { alpha: false });
+  } catch (e) {
+    console.warn("[overpass] tube", e);
+  }
   O2.tick = (dt) => {
     R5.step(Math.min(0.05, dt), I2);
     for (const k of ["pl", "pr", "pu", "pd", "pa", "pb"]) I2[k] = 0;
     g.setTransform(1.5, 0, 0, 1.5, 0, 0);
     R5.draw(g);
+    const T3 = O2.tube;
+    if (!T3) return;
+    T3.tick(dt);
+    if (R5.fx.sh > 7) T3.dg = Math.max(T3.dg, Math.min(0.7, R5.fx.sh * 0.05));
+    if (R5.st !== O2.was9) O2.was9 = R5.st, T3.dg = Math.max(T3.dg, 0.45);
+    T3.show(c, O2.out.height >= 960 ? 240 : 160, 0, O2.out.width, O2.out.height);
+    O2.og.drawImage(T3.cv, 0, 0);
   };
   if (vr.presenting) cabVr(O2);
   else cabFlat(O2);
   return true;
 }
+/* the chip took the glass away in the middle of a go: carry on without it */
+function cabPlain9(O2) {
+  if (!O2.tube) return;
+  O2.tube = null;
+  if (O2.el && O2.out.parentNode) O2.out.replaceWith(O2.c), cabTap9(O2, O2.c);
+  if (O2.tex) O2.tex.image = O2.c, O2.tex.dispose(), O2.tex.needsUpdate = true;
+}
+function cabTap9(O2, c) {
+  c.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    O2.press("a", true);
+    O2.press("a", false);
+  });
+}
 function cabStop(fromBack) {
   const O2 = CAB.on;
   if (!O2) return;
   CAB.on = null;
+  try {
+    O2.R.game.free && O2.R.game.free();
+    if (O2.tube) O2.tube.lost = null, O2.tube.size(16, 16);
+  } catch {
+  }
   if (foot) foot.cab = false;
   try {
     CAB.ac && CAB.ac.suspend();
@@ -140493,7 +141862,12 @@ function cabFlat(O2) {
 <div class="cb-t"><button class="x" data-x aria-label="Leave the cabinet">✕</button><b>${escapeHtml(G4.name)}</b><button data-m aria-label="Sound on or off">🔊</button></div><div class="cb-s"></div>
 <div class="cb-c"><div class="pad">${[["u", G4.ctl.u ? "⇄" : "▲", 1, 2, G4.ctl.u || "Up"], ["l", "◀", 2, 1, "Left"], ["r", "▶", 2, 3, "Right"], ["d", "▼", 3, 2, "Down"]].map(([k, s, r, c, n]) => `<button data-k="${k}" aria-label="${n}" style="grid-area:${r}/${c}">${s}</button>`).join("")}</div><div class="bt">${G4.ctl.b ? `<button class="b" data-k="b">${G4.ctl.b}</button>` : ""}<button data-k="a">${G4.ctl.a}</button></div></div>
 <div class="cb-k">Arrows to move · Space: ${G4.ctl.a}${G4.ctl.b ? ` · X: ${G4.ctl.b}` : ""}${G4.ctl.u ? ` · Up: ${G4.ctl.u}` : ""} · Esc to leave</div>`;
-  el.querySelector(".cb-s").appendChild(O2.c);
+  const pic = O2.tube ? O2.out : O2.c;
+  if (O2.tube) {
+    const k = Math.min(1, Math.max(0.6, Math.min(innerWidth * 4 / 3, innerHeight * 0.95) * Math.min(2, devicePixelRatio || 1) / 960)) > 0.8 ? 1 : 0.75;
+    O2.out.width = 720 * k, O2.out.height = 960 * k;
+  }
+  el.querySelector(".cb-s").appendChild(pic);
   el.querySelector("[data-x]").onclick = () => cabStop();
   el.querySelector("[data-m]").onclick = (e) => {
     O2.R.mute = !O2.R.mute;
@@ -140532,11 +141906,7 @@ function cabFlat(O2) {
     if (at.delete(e.pointerId)) sync();
   });
   /* a tap on the picture is the main button too */
-  O2.c.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    O2.press("a", true);
-    O2.press("a", false);
-  });
+  cabTap9(O2, pic);
   const K = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d", Space: "a", Enter: "a", KeyZ: "a", KeyX: "b", ShiftLeft: "b", KeyC: "b" };
   O2.kd = (e) => {
     e.stopImmediatePropagation();
@@ -140579,7 +141949,7 @@ function cabFlat(O2) {
 }
 /* in the headset you play it where it stands: the picture's on the cabinet's own glass */
 function cabVr(O2) {
-  const { p, q } = O2, t2 = O2.tex = new THREE76.CanvasTexture(O2.c), a = p.yaw + q[2], [cx, cz] = shopW(p, q[4], q[5] - 2);
+  const { p, q } = O2, t2 = O2.tex = new THREE76.CanvasTexture(O2.tube ? O2.out : O2.c), a = p.yaw + q[2], [cx, cz] = shopW(p, q[4], q[5] - 2);
   t2.colorSpace = THREE76.SRGBColorSpace;
   t2.generateMipmaps = false;
   t2.minFilter = THREE76.LinearFilter;
@@ -150440,6 +151810,23 @@ function poolPoint(out, fx, fz) {
   out.push({ x: V3.F.x, y: V3.F.y + 0.1, z: V3.F.z, r: 0.7, label: plSeat() >= 0 ? "🎱 YOUR GAME" : q ? "🎱 $20 TO START NOW" : "🎱 PLAY NEXT", use: () => poolUse() });
 }
 BS("92 main loop");
+/* ---------- a graphics program is thrown away the moment nothing uses it, and an area fading in uses see-through versions of everything for just 0.7 seconds:
+   so every new area built the same twenty programs all over again, right when you drove into it. Holding on to one more use of each keeps them. (Not the
+   one-off ones: those get a new name each time they're made, so they'd only pile up) ---------- */
+var PIN9 = { n: 0, last: 0 };
+function pinPrograms9() {
+  const P = renderer.info.programs;
+  if (!P || LITE9 || PIN9.n > 300) return;
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    if (p.pin9) continue;
+    p.pin9 = 1;
+    PIN9.last = performance.now();
+    if (!/^(Mesh|Sprite|Line|Points)/.test(p.type || "") || !(p.usedTimes > 0)) continue;
+    p.usedTimes++;
+    PIN9.n++;
+  }
+}
 var last = performance.now();
 var t = 0;
 var miniT = 0;
@@ -150461,6 +151848,19 @@ var PF = {
     }
     this.t0 = this.last = performance.now();
     this.n++;
+    if (this.t0 - (this.wAt || 0) > 1e4) this.wAt = this.t0, this.w1 = this.w0, this.w0 = null;
+    const gap = this.end ? this.t0 - this.end : 0;
+    if (gap > 40 && gap < 5e3) this.hit(gap, this.big && this.big[1] > this.end ? this.big[0] : "between frames");
+    this.pm = 0;
+    this.pk = "";
+  },
+  /* something slow that isn't part of a frame says so itself */
+  note(what, ms) {
+    this.big = [what, performance.now(), ms];
+    if (ms > 25) this.hit(ms, what);
+  },
+  hit(ms, what) {
+    if (!this.w0 || ms > this.w0[0]) this.w0 = [ms, what];
   },
   m(k, render) {
     if (LITE9) trail9(k);
@@ -150472,8 +151872,11 @@ var PF = {
     if (!S.perfHud || !this.t0) return;
     const n = performance.now();
     this.acc[k] = (this.acc[k] || 0) + (n - this.last);
+    if (n - this.last > this.pm) this.pm = n - this.last, this.pk = k;
     this.last = n;
     if (render) {
+      this.end = n;
+      if (n - this.t0 > 25) this.hit(n - this.t0, this.pk + (n - PIN9.last < 5 ? " + new program" : ""));
       try {
         this.calls += renderer.info.render.calls;
         this.tris += renderer.info.render.triangles;
@@ -150517,7 +151920,7 @@ var PF = {
       who = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${String(v).padStart(4)}  ${k}`).join("\n");
     } catch {
     }
-    this.el.textContent = `${(N / secs).toFixed(0)} fps   ${GAME_VER}\n${info}\ndraw calls ${Math.round(this.calls / N)} · tris ${(this.tris / N / 1e3).toFixed(0)}k\n` + rows.map(([k, v]) => `${v.toFixed(1).padStart(5)} ms  ${k}`).join("\n") + `\n(ms per frame; 16.7 = 60 fps)\nvisible objects by kind:\n` + who;
+    this.el.textContent = `${(N / secs).toFixed(0)} fps   ${GAME_VER}\n${info}\ndraw calls ${Math.round(this.calls / N)} · tris ${(this.tris / N / 1e3).toFixed(0)}k · programs ${(renderer.info.programs || []).length}\nworst in 10 s: ${[this.w0, this.w1].filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 1).map((w2) => Math.round(w2[0]) + " ms, " + w2[1])[0] || "none"}\n` + rows.map(([k, v]) => `${v.toFixed(1).padStart(5)} ms  ${k}`).join("\n") + `\n(ms per frame; 16.7 = 60 fps)\nvisible objects by kind:\n` + who;
     this.acc = {};
     this.n = 0;
     this.calls = this.tris = 0;
@@ -150604,15 +152007,19 @@ function frame(now) {
     /* buildings go first: when the frame rate dips, far buildings stop being drawn (roads, ground and landmarks stay); they come
        back, a ring at a time, once it's smooth again */
     {
-      const slow = (W2.ftAvg || 0) > 1 / (vr.presenting ? 70 : 57), fine = (W2.ftAvg || 0) < 1 / (vr.presenting ? 74 : 62);
+      const slow = (W2.ftAvg || 0) > 1 / (vr.presenting ? 66 : 56), fine = (W2.ftAvg || 0) < 1 / (vr.presenting ? 70 : 58.6);
       if (S.bldDist === "full") W2.bldEff = vdEff;
       else if (S.bldDist === "near") W2.bldEff = Math.min(vdEff, vr.presenting ? 260 : 320);
       else {
         /* pull in quickly when it's slow; only creep back out after it's been smooth for a few seconds */
         W2.bldEff = W2.bldEff ?? vdEff;
         W2.bldFine = fine ? (W2.bldFine || 0) + 0.25 : 0;
-        if (slow) W2.bldEff = Math.max(vr.presenting ? 240 : 280, W2.bldEff - 25);
-        else if (W2.bldFine > 4) W2.bldEff = Math.min(vdEff, W2.bldEff + 4);
+        const n9 = performance.now();
+        if (slow) {
+          if (!W2.bldSlow) W2.bldTop = W2.bldEff - 40, W2.bldTopT = n9 + 6e4;
+          W2.bldEff = Math.max(vr.presenting ? 240 : 280, W2.bldEff - 25);
+        } else if (W2.bldFine > 4) W2.bldEff = Math.min(vdEff, Math.max(W2.bldEff, n9 < (W2.bldTopT || 0) ? Math.min(W2.bldTop, W2.bldEff + 4) : W2.bldEff + 4));
+        W2.bldSlow = slow;
       }
       W2.bldEff = Math.min(W2.bldEff, vdEff);
     }
@@ -152175,6 +153582,7 @@ function frame(now) {
       renderer.render(scene, camera);
     }
   } else renderer.render(scene, camera);
+  pinPrograms9();
   PF.m("render (draw)", true);
   if (W2.lsOut > 1) W2.lsOut--;
   else if (W2.lsOut === 1) lsGone();
@@ -161142,6 +162550,7 @@ function lmWay(p, from, to) {
 function lmAct(p, a) {
   const say = (t2, ms = 2600) => hudMsg(t2, ms), A2 = Audio2, now = performance.now();
   if (a.act === "nest" || a.act === "nestsafe") return nestAct(p, a);
+  if (a.act === "uph") return workGo9(workSpot9());
   if (a.cd && now < a.cd) return say("⏳ GIVE IT A MINUTE");
   switch (a.act) {
     case "look":
@@ -161619,7 +163028,7 @@ function airLife(dt) {
       A.life = { ppl: [], t: 0 };
       let si = 0;
       if (p.plan) mallStaff(p, A, y, 9);
-      const staff = p.plan ? [] : [...A.checkin.slice(0, 4).map((k) => [k.clerk, 0]), ...A.shops.filter((S2) => !S2.robot).map((S2) => [S2.clerk, S2.face]), ...A.gate ? [[A.gate.clerk, 0]] : []];
+      const staff = p.plan ? [] : [...A.checkin.slice(0, 4).map((k) => [k.clerk, 0]), ...A.shops.filter((S2) => !S2.robot).map((S2) => [S2.clerk, S2.face]), ...A.gate ? [[A.gate.clerk, 0]] : [], ...(p.fac && p.lmI && p.lmI.L.acts.staff || []).map(([x, z, f]) => [[x, z - 2], f])];
       for (const [q, f] of staff) {
         /* the same people behind the counters on every phone */
         const sd = nameHash(p.key + "#" + si++) % 1e9 | 0, o = ownerSprite(sd);
@@ -163739,6 +165148,12 @@ var JOBS = {
   supply: { go: 1, title: "Hospital orderly", unit: "supply run", many: "supply runs", ic: "🩺", do: "DROP THE SUPPLIES OFF", doing: "UNPACKING", col: "#7fc4e8", at: (p) => p.hosp, pay: 1.2 },
   bags: { go: 1, title: "Baggage handler", unit: "suitcase", many: "suitcases", ic: "🧳", do: "SET THE CASE DOWN", doing: "TAGGING IT", col: "#2a4a8a", at: (p) => p.kind === "airport", pay: 1.1 },
   cake: { cake: 1, title: "Cake decorator", unit: "cake", many: "cakes", ic: "🎂", do: "DECORATE", doing: "DECORATING", at: (p) => p.bakery, pay: 1.9 },
+  cook: { app: 1, get go() {
+    return vr.presenting ? 1 : 0;
+  }, title: "Kitchen shift", unit: "order", many: "orders", ic: "🍳", do: "PUT IT IN THE KITCHEN", doing: "COOKING", col: "#d8c39a", how: "Step up to the grill behind the counter 🍳 and cook what people order. Perfect orders in a row pay more.", at: (p) => cookRoom9(p), pay: 0.85 },
+  phone: { app: 1, get go() {
+    return vr.presenting ? 1 : 0;
+  }, title: "Building UPhones", unit: "phone", many: "phones", ic: "📱", do: "DROP THE PARTS OFF", doing: "BUILDING", col: "#eef1f5", how: "Take any free bench in the middle of the hall 🪛 and put UPhones together, ten steps each.", at: (p) => !!p.fac, pay: 1 },
   clean: { title: "Janitor", unit: "mess", many: "messes", ic: "🧹", do: "CLEAN IT UP", doing: "MOPPING", at: () => true, pay: 1.1 }
 };
 var jobT = (J) => JOBS[J && J.type] || JOBS.stock;
@@ -163755,7 +165170,7 @@ function jobOffer() {
     p = list[i];
     break;
   }
-  const can = Object.keys(JOBS).filter((k) => k !== "clean" && !p.lm && JOBS[k].at(p)), type = can.length && Math.random() < (p.bakery ? 0.85 : 0.55) ? can[Math.random() * can.length | 0] : "clean";
+  const can = p.fac ? ["phone"] : Object.keys(JOBS).filter((k) => k !== "clean" && !p.lm && JOBS[k].at(p)), type = can.length && Math.random() < (p.bakery ? 0.85 : 0.55) ? can[Math.random() * can.length | 0] : "clean";
   return jobMake(p, type);
 }
 function jobMake(p, type) {
@@ -163766,7 +165181,7 @@ function jobMake(p, type) {
 function jobAccept(o, quiet) {
   if (!o) return;
   const T3 = JOBS[o.type] || JOBS.stock;
-  job.cur = { key: o.key, store: o.store, x: o.x, z: o.z, type: o.type || "stock", title: T3.title, unit: T3.unit, many: T3.many, how: T3.cake ? "Step up to a cake bench in the kitchen 🎂, match the order on the ticket and serve it 🛎️." : T3.go ? "Grab a load from the trolley by the door 📦 and carry it to the glowing marker " + T3.ic + "." : "Spills and rubbish turn up around the place: walk up to a glowing one and clean it 🧹.", perBox: o.perBox, boxes: o.boxes, bonus: o.bonus, stocked: 0, clocked: false };
+  job.cur = { key: o.key, store: o.store, x: o.x, z: o.z, type: o.type || "stock", title: T3.title, unit: T3.unit, many: T3.many, how: T3.how || (T3.cake ? "Step up to a cake bench in the kitchen 🎂, match the order on the ticket and serve it 🛎️." : T3.go ? "Grab a load from the trolley by the door 📦 and carry it to the glowing marker " + T3.ic + "." : "Spills and rubbish turn up around the place: walk up to a glowing one and clean it 🧹."), perBox: o.perBox, boxes: o.boxes, bonus: o.bonus, stocked: 0, clocked: false };
   job.carry = false;
   job.goal = null;
   jobSave();
@@ -163980,9 +165395,11 @@ function jobMessNear(r = 1.5) {
   return b;
 }
 function jobIcon() {
+  const w9 = workSpot9();
+  if (w9 && !(jobHere() && !jobT(job.cur).go && !jobT(job.cur).app && jobMessNear())) return w9.ic;
   if (!jobHere() || job.work > 0) return "";
   const T3 = jobT(job.cur);
-  if (T3.cake) return "";
+  if (T3.cake || T3.app && !T3.go) return "";
   if (!T3.go) return jobMessNear() ? "🧹" : "";
   const d = job.pallet ? hyp2(foot.x - job.pallet.position.x, foot.z - job.pallet.position.z) : 99;
   if (!job.carry) return d < 2 ? "📦" : "";
@@ -163991,6 +165408,7 @@ function jobIcon() {
 function jobAct() {
   const ic = jobIcon();
   if (!ic) return false;
+  if (/^(🍳|🪛|🧽)$/u.test(ic)) return workGo9(workSpot9());
   const T3 = jobT(job.cur);
   if (ic === "📦") {
     job.carry = true;
@@ -164009,6 +165427,20 @@ function jobAct() {
 }
 /* things to point at in VR */
 function jobPoint(out, fx, fz) {
+  /* in the headset: hire yourself by pointing at the grill, a bench or the mop. And a friend at work is just asking for it */
+  if (workRoom9(foot.room) && !job.carry && !(job.work > 0)) {
+    const p = foot.room, y = p.shop.y, same = (t2) => job.cur && job.cur.key === p.key && job.cur.type === t2, main = cookRoom9(p) ? "cook" : "phone";
+    if (!same(main)) for (const [x, z] of benches9(p)) {
+      const [wx, wz] = shopW(p, x, z);
+      if (hyp2(wx - fx, wz - fz) < 5) out.push({ x: wx, y: y + 1, z: wz, r: 0.5, label: main === "cook" ? "🍳 WORK IN THE KITCHEN" : "🪛 WORK ON THE LINE", use: () => workGo9({ p, type: main, ic: "" }) });
+    }
+    if (!same("clean")) {
+      const [wx, wz] = shopW(p, ...mopAt9(p));
+      if (hyp2(wx - fx, wz - fz) < 5) out.push({ x: wx, y: y + 0.5, z: wz, r: 0.4, label: "🧽 BE THE JANITOR", use: () => workGo9({ p, type: "clean", ic: "" }) });
+    }
+  }
+  const pk = pokeNear9(), pw = pk && W2.remotes.get(pk) && W2.remotes.get(pk).walker;
+  if (pw) out.push({ x: pw.x, y: pw.y + 1.35, z: pw.z, r: 0.35, label: `😈 MESS WITH ${pokeName9(pk).toUpperCase()}`, use: pokeMenu9 });
   if (!jobHere() || job.work > 0 || jobT(job.cur).cake) return;
   const T3 = jobT(job.cur), y = foot.room.shop.y, go = (x, z) => {
     vrStandAt(x, z, y, 0.9);
@@ -164024,6 +165456,11 @@ function jobPoint(out, fx, fz) {
   } else if (job.carry && job.goal && hyp2(job.goal[0] - fx, job.goal[1] - fz) < 6) out.push({ x: job.goal[0], y: y + 0.9, z: job.goal[1], r: 0.8, label: `${T3.ic} ${T3.do}`, use: () => go(job.goal[0], job.goal[1]) });
 }
 function jobStep(dt) {
+  try {
+    workStep9(dt);
+  } catch (e) {
+    if (!WORK9.warn) WORK9.warn = 1, console.warn("[overpass] work", e);
+  }
   const J = job.cur;
   if (!J || mode !== "world") {
     if (job.pallet || job.box || job.mark || job.mess && job.mess.length) jobProps(false);
@@ -164033,7 +165470,7 @@ function jobStep(dt) {
   if (inside && !J.clocked) {
     J.clocked = true;
     jobSave();
-    hudMsg(`🕒 CLOCKED ON AT ${J.store.toUpperCase()} · ${T3.cake ? "THE CAKE BENCHES ARE THROUGH THE ARCH 🎂" : T3.go ? `GRAB A ${T3.unit.toUpperCase()} FROM THE TROLLEY BY THE DOOR` : "FIND THE MESSES AND CLEAN THEM UP 🧹"}`, 3200);
+    hudMsg(`🕒 CLOCKED ON AT ${J.store.toUpperCase()} · ${T3.cake ? "THE CAKE BENCHES ARE THROUGH THE ARCH 🎂" : T3.app && !T3.go ? J.type === "cook" ? "THE GRILL'S BEHIND THE COUNTER 🍳" : "TAKE ANY FREE BENCH 🪛" : T3.go ? `GRAB A ${T3.unit.toUpperCase()} FROM THE TROLLEY BY THE DOOR` : "FIND THE MESSES AND CLEAN THEM UP 🧹"}`, 3200);
   }
   if (!inside) {
     if (job.carry) job.carry = false;
@@ -164042,6 +165479,10 @@ function jobStep(dt) {
     return;
   }
   if (T3.cake) return;
+  if (T3.app && !T3.go) {
+    if (job.pallet || job.box || job.mark || job.mess && job.mess.length) jobProps(false);
+    return;
+  }
   jobProps(true, p);
   const now = performance.now() / 1e3, bob = (g) => {
     const a = g.userData.arrow;
@@ -164118,6 +165559,567 @@ function jobStep(dt) {
       } else hudMsg(`+$${J.perBox} · ${J.stocked}/${J.boxes} ${T3.many.toUpperCase()}`, 1600);
       jobSave();
     }
+  }
+}
+/* the two jobs with a screen of their own, as whole pages. See workOpen9 */
+var WORKPG9 = {
+  siz: "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover\" />\n  <title>The kitchen</title>\n\n  <!-- Three.js r160 ES Module Import Map -->\n  <script>\n/* the game that opened this. On its own (or if something's missing) every call quietly does nothing */\nvar J9=(function(){var h=null;try{h=window.parent&&window.parent!==window&&window.parent.__work9||null}catch(e){}\nvar o={h:h,cfg:h&&h.cfg||{},sold:0,paid:0};\no.call=function(k){try{return h&&h[k]&&h[k].apply(h,[].slice.call(arguments,1))}catch(e){console.warn(e)}};\n/* what's in the till so far, so buying something comes back out of it */\no.cash=function(v){var d=Math.round(v)-o.paid;if(d){o.paid+=d;o.call('pay',d)}};\no.reset=function(){o.paid=0};\no.load=function(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem('osm.work.'+k)||'{}'))}catch(e){return d}};\no.save=function(k,v){try{localStorage.setItem('osm.work.'+k,JSON.stringify(v))}catch(e){}};\no.vis=function(e){return !!(e&&e.offsetParent!==null&&!e.disabled)};\no.modal=function(){var m=[].slice.call(document.querySelectorAll('.modal-backdrop')).filter(function(q){return !q.classList.contains('hidden')});return m[m.length-1]};\no.press=function(e,dn){if(!e)return;e.dispatchEvent(new PointerEvent(dn?'pointerdown':'pointerup',{bubbles:true,cancelable:true}));if(!dn)e.click()};\no.pick=-1;\no.menu=function(d){var m=o.modal(),L=m?[].slice.call(m.querySelectorAll('button')).filter(o.vis):[];if(!L.length)return null;L.forEach(function(q){q.style.outline=''});o.pick=((o.pick<0?(d<0?0:-1):o.pick)+d+L.length)%L.length;if(d===0&&o.pick<0)o.pick=0;L[o.pick].style.outline='3px solid #ffd54a';return L[o.pick]};\n/* b: a (do it, can be held), x, y, l, r (shoulders), lt, rt, left, right, up, down, back */\no.btn=function(b,dn){var m=o.modal();if(b==='back'){if(dn){var c=m&&m.querySelector('.close-btn:not(.hidden)');c?c.click():o.call('quit')}return}\nif(m){if(!dn)return;if(b==='a'){var e=o.pick>=0?o.menu(0):[].slice.call(m.querySelectorAll('.mode-card,.action-btn,.smart-btn')).filter(o.vis)[0];o.pick=-1;e&&e.click()}else if(/left|up/.test(b))o.menu(-1);else if(/right|down/.test(b))o.menu(1);return}\nwindow.PAD9&&window.PAD9(b,dn)};\nvar K={Space:'a',Enter:'a',KeyX:'x',KeyF:'x',KeyC:'y',KeyQ:'l',KeyE:'r',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Escape:'back'};\naddEventListener('keydown',function(e){var b=K[e.code]||(/^Digit[1-4]$/.test(e.code)?e.code:'');if(!b)return;e.preventDefault();if(!e.repeat)o.btn(b,true)},true);\naddEventListener('keyup',function(e){var b=K[e.code];if(b){e.preventDefault();o.btn(b,false)}},true);\nvar was={},G={0:'a',2:'x',3:'y',1:'back',4:'l',5:'r',12:'up',13:'down',14:'left',15:'right'},pt=0;\n(function poll(){requestAnimationFrame(poll);try{var P=(navigator.getGamepads?navigator.getGamepads():[]);for(var i=0;i<P.length;i++)if(P[i]&&P[i].connected){for(var k in G){var v=!!(P[i].buttons[k]&&P[i].buttons[k].pressed);if(v!==!!was[k]){was[k]=v;if(pt)o.btn(G[k],v)}}pt=1;break}}catch(e){}})();\nreturn o})();\n</script>\n  <script type=\"importmap\">\n    {\n      \"imports\": {\n        \"three\": \"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\",\n        \"three/addons/\": \"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/\"\n      }\n    }\n  </script>\n\n  <style>\n    :root {\n      --bg-base: #121016;\n      --surface-1: #1c1922;\n      --surface-2: #26222e;\n      --surface-3: #312c3b;\n      --outline: rgba(230, 224, 233, 0.15);\n      --outline-strong: rgba(230, 224, 233, 0.32);\n      --primary: #ffb74d;\n      --primary-container: #4a310c;\n      --on-primary: #291800;\n      --emerald: #34d399;\n      --emerald-bg: rgba(52, 211, 153, 0.18);\n      --amber: #fbbf24;\n      --amber-bg: rgba(251, 191, 36, 0.18);\n      --orange-warn: #fb923c;\n      --rose: #fb7185;\n      --rose-bg: rgba(251, 113, 133, 0.18);\n      --sky: #38bdf8;\n      --text-main: #f4eff4;\n      --text-dim: #a8a0b2;\n      --radius-lg: 18px;\n      --radius-md: 11px;\n      --radius-pill: 9999px;\n    }\n\n    * {\n      box-sizing: border-box;\n      margin: 0;\n      padding: 0;\n      -webkit-tap-highlight-color: transparent;\n      user-select: none;\n      -webkit-user-select: none;\n    }\n\n    /* STRICT 3-ZONE ZERO-OVERLAP FLEX-COLUMN VIEWPORT */\n    html, body {\n      width: 100vw;\n      height: 100dvh;\n      margin: 0;\n      overflow: hidden;\n      display: flex;\n      flex-direction: column;\n      touch-action: manipulation;\n      background: var(--bg-base);\n      color: var(--text-main);\n      font-family: system-ui, -apple-system, sans-serif;\n      overscroll-behavior: none;\n    }\n\n    /* =====================================================================\n       ZONE 1: TOP HUD & ACTIVE ORDER TICKET (flex-shrink: 0)\n       ===================================================================== */\n    header#top-hud {\n      flex-shrink: 0;\n      background: var(--surface-1);\n      border-bottom: 1px solid var(--outline);\n      padding-top: env(safe-area-inset-top);\n      z-index: 20;\n    }\n\n    .top-bar {\n      height: 44px;\n      padding: 0 8px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 4px;\n    }\n\n    .hud-group {\n      display: flex;\n      align-items: center;\n      gap: 4px;\n    }\n\n    .stat-pill {\n      height: 27px;\n      padding: 0 7px;\n      border-radius: var(--radius-pill);\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      display: inline-flex;\n      align-items: center;\n      gap: 3px;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10.5px;\n      font-weight: 700;\n      white-space: nowrap;\n    }\n\n    .stat-pill.cash { color: var(--emerald); }\n    .stat-pill.timer { color: var(--amber); }\n    .stat-pill.combo { color: var(--primary); }\n    .stat-pill.bin { color: #fde68a; border-color: rgba(251, 191, 36, 0.35); }\n\n    .pill-btn {\n      height: 27px;\n      padding: 0 8px;\n      border-radius: var(--radius-pill);\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      color: var(--text-main);\n      font-family: 'Inter', sans-serif;\n      font-size: 10.5px;\n      font-weight: 700;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.1s ease, background 0.15s ease;\n    }\n    .pill-btn:active { transform: scale(0.94); }\n\n    @media (max-width: 440px) {\n      .stat-pill { padding: 0 5px; font-size: 9.5px; }\n      .pill-btn { padding: 0 6px; font-size: 9.5px; }\n    }\n\n    /* Active Order Ticket Strip */\n    .ticket-strip {\n      min-height: 48px;\n      background: #16131c;\n      border-top: 1px solid rgba(255, 255, 255, 0.06);\n      padding: 5px 8px 5px;\n      display: flex;\n      flex-direction: column;\n      gap: 4px;\n    }\n\n    .ticket-row {\n      display: flex;\n      align-items: center;\n      gap: 5px;\n      overflow-x: auto;\n      scrollbar-width: none;\n    }\n    .ticket-row::-webkit-scrollbar { display: none; }\n\n    .ticket-num {\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10px;\n      font-weight: 800;\n      color: var(--on-primary);\n      background: var(--primary);\n      padding: 2px 6px;\n      border-radius: 6px;\n      white-space: nowrap;\n      flex-shrink: 0;\n    }\n\n    .req-chip {\n      display: inline-flex;\n      align-items: center;\n      gap: 4px;\n      padding: 3px 7px;\n      border-radius: 8px;\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      font-size: 10.5px;\n      font-weight: 700;\n      color: var(--text-main);\n      white-space: nowrap;\n      flex-shrink: 0;\n    }\n\n    .req-chip.done {\n      background: var(--emerald-bg);\n      border-color: rgba(52, 211, 153, 0.55);\n      color: var(--emerald);\n    }\n\n    .req-chip .sub-layers {\n      font-size: 9.5px;\n      font-weight: 600;\n      color: var(--text-dim);\n      margin-left: 2px;\n    }\n    .req-chip.done .sub-layers { color: rgba(52, 211, 153, 0.85); }\n\n    .patience-track {\n      width: 100%;\n      height: 4px;\n      background: rgba(255, 255, 255, 0.08);\n      border-radius: 999px;\n      overflow: hidden;\n    }\n\n    .patience-fill {\n      height: 100%;\n      width: 100%;\n      background: var(--emerald);\n      transition: width 0.2s linear, background-color 0.25s ease;\n    }\n\n    /* =====================================================================\n       ZONE 2: CENTER 3D STAGE (flex: 1; min-height: 0)\n       ===================================================================== */\n    main#stage-wrap {\n      flex: 1;\n      min-height: 0;\n      position: relative;\n      overflow: hidden;\n      background: var(--bg-base);\n    }\n\n    main#stage-wrap canvas {\n      display: block;\n      width: 100%;\n      height: 100%;\n      touch-action: none;\n    }\n\n    /* Projected 3D-to-2D Floating Action Pills Container */\n    #stage-overlays {\n      position: absolute;\n      inset: 0;\n      pointer-events: none;\n      overflow: hidden;\n      z-index: 12;\n    }\n\n    .patty-pill {\n      position: absolute;\n      transform: translate(-50%, -100%);\n      pointer-events: auto;\n      border-radius: var(--radius-pill);\n      padding: 5px 11px;\n      font-family: 'Inter', sans-serif;\n      font-size: 11px;\n      font-weight: 800;\n      letter-spacing: 0.2px;\n      white-space: nowrap;\n      border: 2px solid transparent;\n      cursor: pointer;\n      touch-action: manipulation;\n      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);\n      display: none;\n      align-items: center;\n      gap: 4px;\n      transition: transform 0.1s ease;\n    }\n    .patty-pill:active { transform: translate(-50%, -100%) scale(0.92); }\n\n    .patty-pill.searing {\n      background: rgba(24, 21, 30, 0.88);\n      border-color: rgba(255, 183, 77, 0.5);\n      color: var(--primary);\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10px;\n      padding: 3px 8px;\n      pointer-events: none;\n    }\n    .patty-pill.flip {\n      background: var(--amber);\n      border-color: #fef3c7;\n      color: #291800;\n      animation: pillPulseAmber 0.85s infinite ease-in-out;\n    }\n    .patty-pill.pull {\n      background: var(--emerald);\n      border-color: #d1fae5;\n      color: #022c22;\n      animation: pillBobGreen 0.75s infinite ease-in-out;\n    }\n    .patty-pill.warn {\n      background: #f97316;\n      border-color: #ffedd5;\n      color: #ffffff;\n      animation: pillBobGreen 0.45s infinite ease-in-out;\n    }\n    .patty-pill.burnt {\n      background: #e11d48;\n      border-color: #ffe4e6;\n      color: #ffffff;\n    }\n\n    @keyframes pillPulseAmber {\n      0%, 100% { transform: translate(-50%, -100%) scale(1); box-shadow: 0 0 12px rgba(251, 191, 36, 0.7); }\n      50% { transform: translate(-50%, -106%) scale(1.07); box-shadow: 0 0 22px rgba(251, 191, 36, 0.95); }\n    }\n    @keyframes pillBobGreen {\n      0%, 100% { transform: translate(-50%, -100%) scale(1); box-shadow: 0 0 14px rgba(52, 211, 153, 0.85); }\n      50% { transform: translate(-50%, -118%) scale(1.09); box-shadow: 0 0 24px rgba(52, 211, 153, 1); }\n    }\n\n    /* Non-interactive Floating Toast */\n    #toast-wrap {\n      position: absolute;\n      top: 104px;\n      left: 50%;\n      transform: translateX(-50%);\n      z-index: 15;\n      pointer-events: none;\n    }\n\n    #toast {\n      background: rgba(28, 25, 34, 0.95);\n      border: 1px solid var(--outline-strong);\n      color: var(--text-main);\n      padding: 6px 14px;\n      border-radius: var(--radius-pill);\n      font-size: 12px;\n      font-weight: 800;\n      letter-spacing: 0.2px;\n      white-space: nowrap;\n      opacity: 0;\n      transform: translateY(-6px) scale(0.95);\n      transition: opacity 0.16s ease, transform 0.16s ease;\n      pointer-events: none;\n      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);\n    }\n\n    #toast.show { opacity: 1; transform: translateY(0) scale(1); }\n    #toast.success { border-color: var(--emerald); color: var(--emerald); }\n    #toast.warning { border-color: var(--amber); color: var(--amber); }\n    #toast.error { border-color: var(--rose); color: var(--rose); }\n\n    /* =====================================================================\n       ZONE 3: BOTTOM KITCHEN DOCK (flex-shrink: 0)\n       ===================================================================== */\n    footer#bottom-dock {\n      flex-shrink: 0;\n      background: var(--surface-1);\n      border-top: 1px solid var(--outline-strong);\n      padding: 7px 9px max(9px, env(safe-area-inset-bottom)) 9px;\n      z-index: 20;\n    }\n\n    .dock-inner {\n      max-width: 960px;\n      margin: 0 auto;\n      display: flex;\n      flex-direction: column;\n      gap: 7px;\n    }\n\n    /* Row 1: 4 Station Switcher Tabs */\n    .station-tabs {\n      display: grid;\n      grid-template-columns: repeat(4, 1fr);\n      gap: 6px;\n    }\n\n    .st-tab {\n      position: relative;\n      height: 36px;\n      border-radius: var(--radius-md);\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      color: var(--text-dim);\n      font-family: 'Inter', sans-serif;\n      font-size: 12px;\n      font-weight: 800;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 4px;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;\n    }\n    .st-tab:active { transform: scale(0.96); }\n    .st-tab.active {\n      background: var(--primary-container);\n      border-color: var(--primary);\n      color: var(--primary);\n      box-shadow: 0 0 0 1px rgba(255, 183, 77, 0.35);\n    }\n    .st-tab.flash-hint {\n      animation: tabFlash 0.45s ease-in-out 3;\n    }\n    @keyframes tabFlash {\n      0%, 100% { border-color: var(--amber); box-shadow: 0 0 14px var(--amber); }\n      50% { border-color: var(--outline); box-shadow: none; }\n    }\n\n    .st-badge {\n      position: absolute;\n      top: -6px;\n      right: 4px;\n      padding: 1px 5px;\n      border-radius: 999px;\n      font-size: 8.5px;\n      font-weight: 900;\n      letter-spacing: 0.3px;\n      display: none;\n      box-shadow: 0 2px 6px rgba(0,0,0,0.4);\n    }\n    .st-badge.pull  { display: inline-block; background: var(--emerald); color: #022c22; animation: badgePulse 0.8s infinite; }\n    .st-badge.flip  { display: inline-block; background: var(--amber); color: #291800; animation: badgePulse 0.9s infinite; }\n    .st-badge.warn  { display: inline-block; background: var(--rose); color: #fff; animation: badgePulse 0.5s infinite; }\n    .st-badge.done  { display: inline-block; background: var(--emerald); color: #022c22; }\n\n    @keyframes badgePulse {\n      0%, 100% { transform: scale(1); }\n      50% { transform: scale(1.12); }\n    }\n\n    /* Row 2: Station Controls Deck */\n    .station-deck {\n      min-height: 112px;\n      display: flex;\n      flex-direction: column;\n      justify-content: center;\n      gap: 7px;\n    }\n\n    .deck-panel { display: none; flex-direction: column; gap: 7px; }\n    .deck-panel.active { display: flex; }\n\n    /* GRILL: 3 Interactive Slot Cards */\n    .grill-cards {\n      display: grid;\n      grid-template-columns: repeat(3, 1fr);\n      gap: 6px;\n    }\n\n    .slot-card {\n      background: var(--surface-2);\n      border: 1.5px solid var(--outline);\n      border-radius: 12px;\n      padding: 6px 7px;\n      display: flex;\n      flex-direction: column;\n      gap: 4px;\n      cursor: pointer;\n      touch-action: manipulation;\n      text-align: left;\n      transition: transform 0.09s ease, border-color 0.15s ease, background 0.15s ease;\n    }\n    .slot-card:active { transform: scale(0.95); }\n\n    .slot-card-top {\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 9px;\n      font-weight: 800;\n      color: var(--text-dim);\n    }\n\n    .slot-card-cta {\n      font-size: 10.5px;\n      font-weight: 800;\n      color: var(--text-main);\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n    }\n\n    .meter-track {\n      position: relative;\n      height: 7px;\n      background: rgba(255, 255, 255, 0.1);\n      border-radius: 999px;\n      overflow: hidden;\n    }\n    .meter-sweet {\n      position: absolute;\n      top: 0; bottom: 0;\n      background: rgba(52, 211, 153, 0.38);\n      border-left: 1.5px solid var(--emerald);\n      border-right: 1.5px solid var(--emerald);\n    }\n    .meter-fill {\n      position: absolute;\n      top: 0; bottom: 0; left: 0;\n      width: 0%;\n      background: var(--primary);\n      border-radius: 999px;\n      transition: width 0.08s linear;\n    }\n\n    /* Slot Card States */\n    .slot-card.st-flip {\n      background: var(--amber-bg);\n      border-color: var(--amber);\n      box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);\n      animation: cardGlowAmber 0.9s infinite;\n    }\n    .slot-card.st-flip .slot-card-cta { color: var(--amber); }\n\n    .slot-card.st-ready {\n      background: var(--emerald-bg);\n      border-color: var(--emerald);\n      box-shadow: 0 0 14px rgba(52, 211, 153, 0.45);\n      animation: cardGlowGreen 0.8s infinite;\n    }\n    .slot-card.st-ready .slot-card-cta { color: var(--emerald); }\n\n    .slot-card.st-warn {\n      background: rgba(249, 115, 22, 0.24);\n      border-color: #f97316;\n      box-shadow: 0 0 14px rgba(249, 115, 22, 0.55);\n      animation: cardGlowWarn 0.45s infinite;\n    }\n    .slot-card.st-warn .slot-card-cta { color: #fdba74; }\n\n    .slot-card.st-burnt {\n      background: var(--rose-bg);\n      border-color: var(--rose);\n    }\n    .slot-card.st-burnt .slot-card-cta { color: var(--rose); }\n\n    @keyframes cardGlowAmber {\n      0%, 100% { box-shadow: 0 0 8px rgba(251, 191, 36, 0.3); }\n      50% { box-shadow: 0 0 16px rgba(251, 191, 36, 0.65); }\n    }\n    @keyframes cardGlowGreen {\n      0%, 100% { box-shadow: 0 0 10px rgba(52, 211, 153, 0.35); }\n      50% { box-shadow: 0 0 20px rgba(52, 211, 153, 0.78); }\n    }\n    @keyframes cardGlowWarn {\n      0%, 100% { box-shadow: 0 0 10px rgba(249, 115, 22, 0.4); }\n      50% { box-shadow: 0 0 20px rgba(249, 115, 22, 0.85); }\n    }\n\n    /* Giant Smart Primary Action Button */\n    .smart-btn {\n      width: 100%;\n      height: 48px;\n      border: none;\n      border-radius: var(--radius-pill);\n      font-family: 'Inter', sans-serif;\n      font-size: 13.5px;\n      font-weight: 900;\n      letter-spacing: 0.3px;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.1s ease, filter 0.15s ease;\n    }\n    .smart-btn:active { transform: scale(0.97); }\n    .smart-btn.mode-drop { background: var(--primary); color: var(--on-primary); }\n    .smart-btn.mode-flip { background: var(--amber); color: #291800; box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); animation: cardGlowAmber 0.9s infinite; }\n    .smart-btn.mode-pull { background: var(--emerald); color: #022c22; box-shadow: 0 0 20px rgba(52, 211, 153, 0.55); animation: cardGlowGreen 0.8s infinite; }\n    .smart-btn.mode-warn { background: #f97316; color: #fff; box-shadow: 0 0 20px rgba(249, 115, 22, 0.65); animation: cardGlowWarn 0.45s infinite; }\n    .smart-btn.mode-burnt { background: #e11d48; color: #fff; }\n    .smart-btn.mode-wait { background: var(--surface-3); color: var(--text-dim); border: 1px solid var(--outline); }\n\n    /* PREP Controls */\n    .prep-grid {\n      display: grid;\n      grid-template-columns: repeat(4, 1fr);\n      gap: 5px;\n    }\n\n    .prep-btn {\n      height: 36px;\n      border-radius: 9px;\n      background: var(--surface-2);\n      border: 1.5px solid var(--outline);\n      color: var(--text-main);\n      font-size: 10.5px;\n      font-weight: 700;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      gap: 4px;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.08s ease, border-color 0.15s ease;\n    }\n    .prep-btn:active { transform: scale(0.94); }\n    .prep-btn.next-needed {\n      border-color: var(--amber);\n      background: rgba(251, 191, 36, 0.16);\n      color: #fef08a;\n      box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);\n    }\n    .prep-btn.clear-b {\n      background: var(--rose-bg);\n      border-color: rgba(251, 113, 133, 0.4);\n      color: var(--rose);\n    }\n\n    /* FRYER & DRINKS Controls */\n    .big-gauge {\n      background: #141218;\n      border: 1px solid var(--outline-strong);\n      border-radius: 10px;\n      padding: 6px 10px;\n      display: flex;\n      flex-direction: column;\n      gap: 4px;\n    }\n    .big-gauge-head {\n      display: flex;\n      justify-content: space-between;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10px;\n      font-weight: 700;\n      color: var(--text-dim);\n    }\n    .big-gauge-track {\n      position: relative;\n      height: 12px;\n      background: rgba(255, 255, 255, 0.1);\n      border-radius: 999px;\n      overflow: hidden;\n    }\n\n    .ctrl-row {\n      display: flex;\n      gap: 5px;\n      align-items: center;\n    }\n\n    .flv-btn {\n      flex: 1;\n      height: 32px;\n      border-radius: 9px;\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      color: var(--text-main);\n      font-size: 10.5px;\n      font-weight: 700;\n      cursor: pointer;\n      touch-action: manipulation;\n    }\n    .flv-btn.active {\n      background: var(--primary-container);\n      border-color: var(--primary);\n      color: var(--primary);\n    }\n\n    /* =====================================================================\n       MODALS (z-index: 100)\n       ===================================================================== */\n    .modal-backdrop {\n      position: fixed;\n      inset: 0;\n      z-index: 100;\n      pointer-events: auto;\n      background: rgba(12, 10, 16, 0.85);\n      backdrop-filter: blur(10px);\n      -webkit-backdrop-filter: blur(10px);\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      padding: 16px;\n    }\n    .modal-backdrop.hidden { display: none !important; pointer-events: none !important; }\n\n    .modal-card {\n      width: 100%;\n      max-width: 420px;\n      background: var(--surface-1);\n      border: 1px solid var(--outline-strong);\n      border-radius: 22px;\n      padding: 20px;\n      display: flex;\n      flex-direction: column;\n      gap: 13px;\n      max-height: 86dvh;\n      overflow-y: auto;\n      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);\n    }\n    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }\n    .modal-head h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.2px; }\n    .close-btn {\n      width: 34px; height: 34px; border-radius: 50%;\n      border: 1px solid var(--outline); background: var(--surface-2);\n      color: var(--text-main); font-weight: 700; cursor: pointer;\n    }\n\n    .mode-card {\n      background: var(--surface-2);\n      border: 1px solid var(--outline-strong);\n      border-radius: 16px;\n      padding: 15px;\n      text-align: left;\n      cursor: pointer;\n      touch-action: manipulation;\n      display: flex;\n      flex-direction: column;\n      gap: 5px;\n    }\n    .mode-card:hover { border-color: var(--primary); background: var(--surface-3); }\n    .mode-card h3 { font-size: 15px; font-weight: 800; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }\n    .mode-card p { font-size: 12px; color: var(--text-dim); line-height: 1.4; }\n\n    .shop-row {\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      border-radius: 14px;\n      padding: 11px 12px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 10px;\n    }\n    .shop-row h4 { font-size: 13px; font-weight: 700; }\n    .shop-row p { font-size: 11px; color: var(--text-dim); margin-top: 2px; }\n    .buy-btn {\n      background: var(--primary-container);\n      color: var(--primary);\n      border: 1px solid var(--outline-strong);\n      border-radius: var(--radius-pill);\n      padding: 8px 13px;\n      font-size: 12px;\n      font-weight: 800;\n      cursor: pointer;\n      white-space: nowrap;\n    }\n    .buy-btn.owned { background: var(--emerald-bg); color: var(--emerald); border-color: rgba(52, 211, 153, 0.45); cursor: default; }\n    .buy-btn:disabled:not(.owned) { opacity: 0.45; cursor: not-allowed; }\n\n    .grade-big {\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 56px; font-weight: 800; text-align: center;\n      color: var(--emerald); text-shadow: 0 0 24px rgba(52, 211, 153, 0.45);\n    }\n    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n    .summary-box { background: var(--surface-2); border-radius: 12px; padding: 10px; text-align: center; }\n    .summary-box .v { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; }\n    .summary-box .l { font-size: 11px; color: var(--text-dim); margin-top: 2px; }\n  \n    @media (max-height: 540px) and (min-aspect-ratio: 13/10) {\n      body { display: grid !important; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(320px, 46%); }\n      header#top-hud { grid-area: 1 / 1; min-width: 0; overflow: hidden; } main#stage-wrap { grid-area: 2 / 1; min-height: 0; min-width: 0; } footer#bottom-dock { grid-area: 1 / 2 / 3 / 3; overflow-y: auto; display: flex; align-items: center; } footer#bottom-dock > * { width: 100%; }\n      .top-bar { flex-wrap: wrap; gap: 3px !important; height: auto !important; } header#top-hud { height: auto !important; } .steps-grid { grid-template-columns: repeat(5, 1fr) !important; }\n    }\n    .ticket-row { flex-wrap: wrap; row-gap: 3px; height: auto !important; overflow: visible !important; }\n    @media (max-width: 385px) { .top-bar { gap: 2px !important; } .hud-group { gap: 3px !important; } .pill-btn { padding-left: 6px !important; padding-right: 6px !important; font-size: 10.5px !important; min-width: 0 !important; } .stat-pill { padding-left: 6px !important; padding-right: 6px !important; font-size: 10.5px !important; } }\n  \n    #cust9 { position: absolute; left: 8px; top: 8px; z-index: 6; display: flex; align-items: flex-start; gap: 6px; max-width: min(64%, 330px); pointer-events: none; transition: transform .28s cubic-bezier(.2,1.3,.4,1), opacity .25s; }\n    #cust9.off { transform: translateX(-120%); opacity: 0; }\n    #cust9 i { flex: none; width: 74px; height: 88px; border-radius: 14px; background: #2b3a4e 0 0 / 200% 100% no-repeat; border: 3px solid var(--emerald); box-shadow: 0 6px 16px rgba(0,0,0,.45); font: 44px/82px system-ui; text-align: center; font-style: normal; }\n    #cust9.mid i { border-color: var(--amber); }\n    #cust9.bad i { border-color: var(--rose); background-position: 100% 0; animation: tap9 .5s infinite; }\n    #cust9 p { margin: 4px 0 0; padding: 6px 10px; border-radius: 12px 12px 12px 3px; background: #fff; color: #1b1722; font-size: 12.5px; line-height: 1.25; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.35); }\n    #cust9 b { display: block; font-size: 10.5px; letter-spacing: .04em; color: #8a5a2a; }\n    @keyframes tap9 { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }\n    @media (max-height: 640px) { #cust9 i { width: 54px; height: 64px; font-size: 32px; line-height: 58px; } #cust9 p { font-size: 11px; padding: 4px 8px; } }\n  </style>\n</head>\n<body>\n  <!-- ZONE 1: TOP HUD & ACTIVE ORDER TICKET -->\n  <header id=\"top-hud\">\n    <div class=\"top-bar\">\n      <div class=\"hud-group\">\n        <div class=\"stat-pill cash\">$<span id=\"hud-cash\">0</span></div>\n        <div class=\"stat-pill timer\">⏱ <span id=\"hud-timer\">03:00</span></div>\n        <div class=\"stat-pill combo\">🔥<span id=\"hud-combo\">x1</span></div>\n        <div class=\"stat-pill bin\">🥩 Bin: <span id=\"hud-bin\">0</span></div>\n      </div>\n      <div class=\"hud-group\">\n        <button class=\"pill-btn\" id=\"btn-shop\">Shop</button>\n        <button class=\"pill-btn\" id=\"btn-mode\">Mode</button>\n        <button class=\"pill-btn\" id=\"btn-sfx\">Sound</button>\n      </div>\n    </div>\n    <div class=\"ticket-strip\">\n      <div class=\"ticket-row\" id=\"ticket-chips\">\n        <span class=\"ticket-num\">#01</span>\n        <span class=\"req-chip\">Tap Play to Start Shift!</span>\n      </div>\n      <div class=\"patience-track\">\n        <div class=\"patience-fill\" id=\"patience-fill\"></div>\n      </div>\n    </div>\n  </header>\n\n  <!-- ZONE 2: CENTER 3D STAGE + PROJECTED FLOATING PILLS -->\n  <main id=\"stage-wrap\">\n    <div id=\"stage-overlays\">\n      <button class=\"patty-pill\" id=\"float-pill-0\" data-slot=\"0\"></button>\n      <button class=\"patty-pill\" id=\"float-pill-1\" data-slot=\"1\"></button>\n      <button class=\"patty-pill\" id=\"float-pill-2\" data-slot=\"2\"></button>\n    </div>\n    <div id=\"cust9\" class=\"off\"><i></i><p><b></b><span></span></p></div>\n    <div id=\"toast-wrap\">\n      <div id=\"toast\">+1 PATTY READY IN BIN</div>\n    </div>\n  </main>\n\n  <!-- ZONE 3: BOTTOM KITCHEN DOCK -->\n  <footer id=\"bottom-dock\">\n    <div class=\"dock-inner\">\n      <!-- Row 1: 4 Station Switcher Tabs -->\n      <div class=\"station-tabs\">\n        <button class=\"st-tab active\" data-st=\"grill\" id=\"tab-grill\">🔥 Grill<span class=\"st-badge\" id=\"badge-grill\"></span></button>\n        <button class=\"st-tab\" data-st=\"prep\" id=\"tab-prep\">🍔 Prep<span class=\"st-badge\" id=\"badge-prep\"></span></button>\n        <button class=\"st-tab\" data-st=\"fryer\" id=\"tab-fryer\">🍟 Fryer<span class=\"st-badge\" id=\"badge-fryer\"></span></button>\n        <button class=\"st-tab\" data-st=\"drinks\" id=\"tab-drinks\">🥤 Drinks<span class=\"st-badge\" id=\"badge-drinks\"></span></button>\n      </div>\n\n      <!-- Row 2: Station Controls Deck -->\n      <div class=\"station-deck\">\n        <!-- GRILL PANEL: 3 Interactive Slot Cards + Giant Smart Primary Action Button -->\n        <div class=\"deck-panel active\" id=\"panel-grill\">\n          <div class=\"grill-cards\">\n            <button class=\"slot-card\" id=\"slot-card-0\" data-slot=\"0\">\n              <div class=\"slot-card-top\"><span>SLOT 1</span><span id=\"slot-lbl-0\">EMPTY</span></div>\n              <div class=\"meter-track\"><div class=\"meter-fill\" id=\"slot-fl-0\"></div></div>\n              <div class=\"slot-card-cta\" id=\"slot-cta-0\">+ DROP PATTY</div>\n            </button>\n            <button class=\"slot-card\" id=\"slot-card-1\" data-slot=\"1\">\n              <div class=\"slot-card-top\"><span>SLOT 2</span><span id=\"slot-lbl-1\">EMPTY</span></div>\n              <div class=\"meter-track\"><div class=\"meter-fill\" id=\"slot-fl-1\"></div></div>\n              <div class=\"slot-card-cta\" id=\"slot-cta-1\">+ DROP PATTY</div>\n            </button>\n            <button class=\"slot-card\" id=\"slot-card-2\" data-slot=\"2\">\n              <div class=\"slot-card-top\"><span>SLOT 3</span><span id=\"slot-lbl-2\">EMPTY</span></div>\n              <div class=\"meter-track\"><div class=\"meter-fill\" id=\"slot-fl-2\"></div></div>\n              <div class=\"slot-card-cta\" id=\"slot-cta-2\">+ DROP PATTY</div>\n            </button>\n          </div>\n          <button class=\"smart-btn mode-drop\" id=\"btn-grill-smart\">🥩 DROP RAW PATTY (SLOT #1)</button>\n        </div>\n\n        <!-- PREP PANEL -->\n        <div class=\"deck-panel\" id=\"panel-prep\">\n          <div class=\"prep-grid\">\n            <button class=\"prep-btn\" data-ing=\"bottom_bun\">🥯 Bot Bun</button>\n            <button class=\"prep-btn\" data-ing=\"patty\" id=\"prep-patty-btn\">🥩 Patty (0)</button>\n            <button class=\"prep-btn\" data-ing=\"cheese\">🧀 Cheese</button>\n            <button class=\"prep-btn\" data-ing=\"lettuce\">🥬 Lettuce</button>\n            <button class=\"prep-btn\" data-ing=\"tomato\">🍅 Tomato</button>\n            <button class=\"prep-btn\" data-ing=\"sauce\">🧴 Sauce</button>\n            <button class=\"prep-btn\" data-ing=\"top_bun\">🍔 Top Bun</button>\n            <button class=\"prep-btn clear-b\" id=\"btn-clear-burger\">🗑️ Clear</button>\n          </div>\n          <button class=\"smart-btn mode-wait\" id=\"btn-serve-order\">🔔 SERVE ORDER</button>\n        </div>\n\n        <!-- FRYER PANEL -->\n        <div class=\"deck-panel\" id=\"panel-fryer\">\n          <div class=\"big-gauge\">\n            <div class=\"big-gauge-head\">\n              <span id=\"fry-status\">BASKET UP · READY</span>\n              <span>GOLDEN ZONE</span>\n            </div>\n            <div class=\"big-gauge-track\">\n              <div class=\"meter-sweet\" id=\"fry-sweet\"></div>\n              <div class=\"meter-fill\" id=\"fry-fill\"></div>\n            </div>\n          </div>\n          <button class=\"smart-btn mode-drop\" id=\"btn-fry-cta\">⬇️ DROP FRIES</button>\n        </div>\n\n        <!-- DRINKS PANEL -->\n        <div class=\"deck-panel\" id=\"panel-drinks\">\n          <div class=\"ctrl-row\">\n            <button class=\"flv-btn active\" data-flv=\"cola\">🥤 Cola</button>\n            <button class=\"flv-btn\" data-flv=\"orange\">🍊 Orange</button>\n            <button class=\"flv-btn\" data-flv=\"lemonade\">🍋 Lemon</button>\n            <button class=\"flv-btn\" data-flv=\"choc_shake\">🍫 Shake</button>\n          </div>\n          <div class=\"ctrl-row\">\n            <div class=\"big-gauge\" style=\"flex:1.1;\">\n              <div class=\"big-gauge-head\">\n                <span id=\"drink-status\">HOLD TO POUR</span>\n                <span>SWEET SPOT</span>\n              </div>\n              <div class=\"big-gauge-track\">\n                <div class=\"meter-sweet\" id=\"drink-sweet\"></div>\n                <div class=\"meter-fill\" id=\"drink-fill\"></div>\n              </div>\n            </div>\n            <button class=\"smart-btn mode-drop\" id=\"btn-hold-pour\" style=\"flex:1; height:44px;\">💧 HOLD TO POUR</button>\n          </div>\n        </div>\n      </div>\n    </div>\n  </footer>\n\n  <!-- MODAL: Start / Mode Selection (z-index: 100) -->\n  <div class=\"modal-backdrop\" id=\"mode-modal\">\n    <div class=\"modal-card\">\n      <div class=\"modal-head\">\n        <h2 id=\"shop9\">🍔 The kitchen</h2>\n        <button class=\"close-btn hidden\" id=\"btn-close-mode\">✕</button>\n      </div>\n      <p style=\"font-size:12px; color:var(--text-dim); line-height:1.45;\">\n        Drop patties on the cast-iron flat-top, tap to <b>Flip</b>, then tap <b>⬆️ PULL TO BIN</b> to move cooked patties into the Warming Bin. Stack custom burgers, crisp golden fries, and pour ice-cold drinks!\n      </p>\n      <button class=\"mode-card\" id=\"btn-start-rush\">\n        <h3><span>⚡ PLAY RUSH SHIFT</span><span style=\"color:var(--amber); font-size:12px;\">03:00 TIMED</span></h3>\n        <p>Race the lunch rush with customer patience, streak multipliers up to x5, tips, upgrades, and an S/A/B/C Shift Report.</p>\n      </button>\n      <button class=\"mode-card\" id=\"btn-start-chill\">\n        <h3><span>🌿 PLAY CHILL SHIFT</span><span style=\"color:var(--emerald); font-size:12px;\">∞ NO BURN</span></h3>\n        <p>Untimed, stress-free kitchen. Patties never burn—cook, flip, pull, and serve at your own pace.</p>\n      </button>\n    </div>\n  </div>\n\n  <!-- MODAL: Upgrades Shop -->\n  <div class=\"modal-backdrop hidden\" id=\"shop-modal\">\n    <div class=\"modal-card\">\n      <div class=\"modal-head\">\n        <h2>Kitchen Upgrades</h2>\n        <button class=\"close-btn\" id=\"btn-close-shop\">✕</button>\n      </div>\n      <div class=\"shop-row\">\n        <div><h4>🔥 Turbo Griddle</h4><p>30% faster patty searing on both sides.</p></div>\n        <button class=\"buy-btn\" id=\"buy-griddle\">$25</button>\n      </div>\n      <div class=\"shop-row\">\n        <div><h4>💡 Heat Lamp Pro</h4><p>35% slower customer patience drain.</p></div>\n        <button class=\"buy-btn\" id=\"buy-lamp\">$30</button>\n      </div>\n      <div class=\"shop-row\">\n        <div><h4>🍟 Double Fryer</h4><p>Faster crisp + wider golden pull zone.</p></div>\n        <button class=\"buy-btn\" id=\"buy-fryer\">$25</button>\n      </div>\n      <div class=\"shop-row\">\n        <div><h4>🥤 High-Flow Fountain</h4><p>Smoother pour + wider fill sweet spot.</p></div>\n        <button class=\"buy-btn\" id=\"buy-fountain\">$20</button>\n      </div>\n      <div class=\"shop-row\">\n        <div><h4>✨ Golden Spatula</h4><p>+35% bonus tips on every accurate order.</p></div>\n        <button class=\"buy-btn\" id=\"buy-spatula\">$35</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- MODAL: Shift Report Card -->\n  <div class=\"modal-backdrop hidden\" id=\"summary-modal\">\n    <div class=\"modal-card\">\n      <h2 style=\"text-align:center; font-size:20px; font-weight:800;\">SHIFT REPORT CARD</h2>\n      <div class=\"grade-big\" id=\"sum-grade\">S</div>\n      <div class=\"summary-grid\">\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-orders\">0</div><div class=\"l\">Orders Served</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-cash\">$0.00</div><div class=\"l\">Shift Earnings</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-acc\">100%</div><div class=\"l\">Avg Accuracy</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-combo\">x1</div><div class=\"l\">Best Streak</div></div>\n      </div>\n      <button class=\"smart-btn mode-pull\" id=\"btn-play-again\">Play Another Shift</button>\n    </div>\n  </div>\n\n  <script type=\"module\">\n    import * as THREE from 'three';\n\n    // Safe optional RoomEnvironment import\n    let RoomEnvironmentClass = null;\n    import('three/addons/environments/RoomEnvironment.js')\n      .then(m => { RoomEnvironmentClass = m.RoomEnvironment; applyRoomEnv(); })\n      .catch(() => {});\n\n    // =========================================================================\n    // 1. CONSTANTS, STATE & PROCEDURAL WEB AUDIO\n    // =========================================================================\n    const FLAVORS = {\n      cola:       { name: 'Cola',       color: '#2b140c', header: '#dc2626' },\n      orange:     { name: 'Orange',     color: '#f97316', header: '#ea580c' },\n      lemonade:   { name: 'Lemonade',   color: '#facc15', header: '#eab308' },\n      choc_shake: { name: 'Choc Shake', color: '#4e2c1c', header: '#78350f' }\n    };\n\n    const ING_LABELS = {\n      bottom_bun: 'Bun', patty: 'Patty', cheese: 'Cheese',\n      lettuce: 'Lettuce', tomato: 'Tomato', sauce: 'Sauce', top_bun: 'Top'\n    };\n\n    // Forgiving Cook Timing (seconds)\n    const SIDE1_DUR = 3.5;\n    const SIDE2_DUR = 3.5;\n    const READY_WINDOW = 10.0; // Generous 10s green READY! PULL! window\n    const WARN_WINDOW = 4.0;   // 4s orange-red PULL NOW! warning before burnt (Rush only)\n\n    const state = {\n      mode: null, // 'rush' | 'chill'\n      running: false,\n      station: 'grill', // 'grill' | 'prep' | 'fryer' | 'drinks'\n      cash: 0,\n      timeLeft: 180,\n      combo: 1,\n      bestCombo: 1,\n      ordersServed: 0,\n      accSum: 0,\n      ticketNum: 0,\n      order: null,\n      patience: 1.0,\n      // Grill Slots: null or { phase: 'sear1'|'flip'|'sear2'|'ready'|'warn'|'burnt', timer: 0 }\n      grillSlots: [null, null, null],\n      warmBinCount: 0,\n      // Prep\n      burgerLayers: [],\n      // Fryer\n      fryer: { state: 'up', progress: 0 },\n      trayFries: false,\n      // Drinks\n      selectedFlavor: 'cola',\n      isPouring: false,\n      drinkFill: 0,\n      trayDrink: null,\n      // Tray slide\n      traySliding: false,\n      // Upgrades\n      upgrades: { griddle: false, lamp: false, fryer: false, fountain: false, spatula: false }\n    };\n\n    class KitchenAudio {\n      constructor() { this.ctx = null; this.muted = false; this.pourOsc = null; this.pourGain = null; }\n      init() {\n        try {\n          if (!this.ctx) {\n            const AC = window.AudioContext || window.webkitAudioContext;\n            if (AC) this.ctx = new AC();\n          }\n          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();\n        } catch (_) {}\n      }\n      toggle() {\n        this.muted = !this.muted;\n        if (this.muted) this.stopPour();\n        return this.muted;\n      }\n      tone(type, f1, f2, dur, vol = 0.09) {\n        if (this.muted || !this.ctx) return;\n        try {\n          const t = this.ctx.currentTime;\n          const osc = this.ctx.createOscillator();\n          const g = this.ctx.createGain();\n          osc.type = type;\n          osc.frequency.setValueAtTime(f1, t);\n          osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);\n          g.gain.setValueAtTime(vol, t);\n          g.gain.exponentialRampToValueAtTime(0.0008, t + dur);\n          osc.connect(g).connect(this.ctx.destination);\n          osc.start(t);\n          osc.stop(t + dur + 0.02);\n        } catch (_) {}\n      }\n      noiseBurst(dur, vol = 0.06, highpass = 1400) {\n        if (this.muted || !this.ctx) return;\n        try {\n          const sr = this.ctx.sampleRate;\n          const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);\n          const d = buf.getChannelData(0);\n          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.55));\n          const src = this.ctx.createBufferSource();\n          src.buffer = buf;\n          const f = this.ctx.createBiquadFilter();\n          f.type = 'highpass'; f.frequency.value = highpass;\n          const g = this.ctx.createGain(); g.gain.value = vol;\n          src.connect(f).connect(g).connect(this.ctx.destination);\n          src.start();\n        } catch (_) {}\n      }\n      sizzle() { this.noiseBurst(0.28, 0.075, 2200); }\n      spatulaFlip() { this.tone('triangle', 760, 1220, 0.08, 0.11); this.noiseBurst(0.12, 0.05, 1800); }\n      pullChime() {\n        this.tone('sine', 880, 1320, 0.12, 0.11);\n        setTimeout(() => this.tone('triangle', 1320, 1760, 0.18, 0.1), 70);\n      }\n      fryDrop() { this.noiseBurst(0.42, 0.09, 1400); }\n      thud() { this.tone('sine', 190, 95, 0.07, 0.11); }\n      squirt() { this.tone('sine', 420, 210, 0.14, 0.08); this.noiseBurst(0.12, 0.04, 2400); }\n      bellDing() { this.tone('sine', 1760, 1750, 0.55, 0.13); this.tone('triangle', 3520, 3500, 0.35, 0.06); }\n      cash() { this.tone('triangle', 987.77, 987.77, 0.14, 0.11); setTimeout(() => this.tone('triangle', 1318.51, 1318.51, 0.25, 0.12), 75); }\n      error() { this.tone('sawtooth', 160, 90, 0.2, 0.08); }\n      startPour() {\n        if (this.muted || !this.ctx || this.pourOsc) return;\n        try {\n          const t = this.ctx.currentTime;\n          this.pourOsc = this.ctx.createOscillator();\n          this.pourGain = this.ctx.createGain();\n          this.pourOsc.type = 'triangle';\n          this.pourOsc.frequency.setValueAtTime(240, t);\n          this.pourGain.gain.setValueAtTime(0.001, t);\n          this.pourGain.gain.linearRampToValueAtTime(0.055, t + 0.04);\n          this.pourOsc.connect(this.pourGain).connect(this.ctx.destination);\n          this.pourOsc.start(t);\n        } catch (_) {}\n      }\n      updatePour(f) { if (this.pourOsc && this.ctx) this.pourOsc.frequency.setTargetAtTime(240 + f * 460, this.ctx.currentTime, 0.02); }\n      stopPour() {\n        if (this.pourOsc) {\n          try {\n            this.pourGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.02);\n            this.pourOsc.stop(this.ctx.currentTime + 0.05);\n          } catch (_) {}\n          this.pourOsc = null; this.pourGain = null;\n        }\n      }\n    }\n    const sfx = new KitchenAudio();\n\n    // =========================================================================\n    // 2. INSTANT UI BINDING (BEFORE WEBGL & TEXTURES SO PLAY NEVER FAILS!)\n    // =========================================================================\n    let toastTimer = null;\n    function showToast(msg, type = '') {\n      const el = document.getElementById('toast');\n      if (!el) return;\n      el.textContent = msg;\n      el.className = `show ${type}`;\n      clearTimeout(toastTimer);\n      toastTimer = setTimeout(() => { el.className = ''; }, 1600);\n    }\n\n    const SHOP_ITEMS = [\n      { key: 'griddle',  id: 'buy-griddle',  cost: 400 },\n      { key: 'lamp',     id: 'buy-lamp',     cost: 480 },\n      { key: 'fryer',    id: 'buy-fryer',    cost: 400 },\n      { key: 'fountain', id: 'buy-fountain', cost: 320 },\n      { key: 'spatula',  id: 'buy-spatula',  cost: 560 }\n    ];\n\n    function refreshShop() {\n      SHOP_ITEMS.forEach(it => {\n        const b = document.getElementById(it.id);\n        if (!b) return;\n        if (state.upgrades[it.key]) {\n          b.textContent = 'OWNED'; b.className = 'buy-btn owned'; b.disabled = true;\n        } else {\n          b.textContent = `$${it.cost}`; b.className = 'buy-btn'; b.disabled = state.cash < it.cost;\n        }\n      });\n    }\n\n    function initUI() {\n      document.getElementById('btn-start-rush').addEventListener('click', () => startShift('rush'));\n      document.getElementById('btn-start-chill').addEventListener('click', () => startShift('chill'));\n      document.getElementById('btn-play-again').addEventListener('click', () => {\n        document.getElementById('summary-modal').classList.add('hidden');\n        document.getElementById('mode-modal').classList.remove('hidden');\n      });\n      document.getElementById('btn-mode').addEventListener('click', () => {\n        document.getElementById('btn-close-mode').classList.remove('hidden');\n        document.getElementById('mode-modal').classList.remove('hidden');\n      });\n      document.getElementById('btn-close-mode').addEventListener('click', () => {\n        document.getElementById('mode-modal').classList.add('hidden');\n      });\n\n      document.getElementById('btn-shop').addEventListener('click', () => {\n        refreshShop();\n        document.getElementById('shop-modal').classList.remove('hidden');\n      });\n      document.getElementById('btn-close-shop').addEventListener('click', () => {\n        document.getElementById('shop-modal').classList.add('hidden');\n      });\n      SHOP_ITEMS.forEach(it => {\n        document.getElementById(it.id).addEventListener('click', () => {\n          if (state.upgrades[it.key] || state.cash < it.cost) return;\n          state.cash -= it.cost; J9.cash(state.cash); setTimeout(() => J9.save('siz', state.upgrades), 0);\n          state.upgrades[it.key] = true;\n          sfx.cash();\n          refreshShop();\n          renderUI();\n          showToast('Upgrade Installed!', 'success');\n        });\n      });\n\n      document.getElementById('btn-sfx').addEventListener('click', (e) => {\n        const m = sfx.toggle();\n        e.currentTarget.textContent = m ? 'Muted' : 'Sound';\n      });\n\n      // Station Switcher Tabs\n      document.querySelectorAll('.st-tab').forEach(btn => {\n        btn.addEventListener('click', () => switchStation(btn.dataset.st));\n      });\n\n      // GRILL: 3 Slot Cards + 3 Projected Floating Pills + Giant Smart Primary Button\n      for (let i = 0; i < 3; i++) {\n        document.getElementById(`slot-card-${i}`).addEventListener('click', () => handleGrillSlotAction(i));\n        document.getElementById(`float-pill-${i}`).addEventListener('click', (e) => {\n          e.stopPropagation();\n          handleGrillSlotAction(i);\n        });\n      }\n      document.getElementById('btn-grill-smart').addEventListener('click', () => handleSmartGrillAction());\n\n      // PREP Controls\n      document.querySelectorAll('.prep-btn[data-ing]').forEach(btn => {\n        btn.addEventListener('click', () => addBurgerLayer(btn.dataset.ing));\n      });\n      document.getElementById('btn-clear-burger').addEventListener('click', () => clearBurger());\n      document.getElementById('btn-serve-order').addEventListener('click', () => serveOrder());\n\n      // FRYER Single Giant CTA\n      document.getElementById('btn-fry-cta').addEventListener('click', () => handleFryerCTA());\n\n      // DRINKS Controls\n      document.querySelectorAll('#panel-drinks .flv-btn').forEach(btn => {\n        btn.addEventListener('click', () => {\n          state.selectedFlavor = btn.dataset.flv;\n          document.querySelectorAll('#panel-drinks .flv-btn').forEach(b => b.classList.toggle('active', b === btn));\n          if (!state.trayDrink && state.drinkFill > 0) { state.drinkFill = 0; updateDrinkVisuals(); }\n          renderUI();\n        });\n      });\n      const pourBtn = document.getElementById('btn-hold-pour');\n      pourBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); startPouring(); });\n      pourBtn.addEventListener('pointerup', () => stopPouring());\n      pourBtn.addEventListener('pointerleave', () => { if (state.isPouring) stopPouring(); });\n      pourBtn.addEventListener('pointercancel', () => { if (state.isPouring) stopPouring(); });\n      window.addEventListener('pointerup', () => { if (state.isPouring) stopPouring(); });\n    }\n\n    initUI();\n\n    // =========================================================================\n    // 3. THREE.JS SCENE, LIGHTING & STUDIO ENVIRONMENT\n    // =========================================================================\n    const stageWrap = document.getElementById('stage-wrap');\n    const scene = new THREE.Scene();\n    scene.background = new THREE.Color('#121016');\n    scene.fog = new THREE.Fog('#121016', 14, 32);\n\n    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);\n    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });\n    renderer.setPixelRatio(Math.min(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2));\n    renderer.shadowMap.enabled = true;\n    renderer.shadowMap.type = THREE.PCFSoftShadowMap;\n    renderer.toneMapping = THREE.ACESFilmicToneMapping;\n    renderer.toneMappingExposure = 1.08;\n    stageWrap.appendChild(renderer.domElement);\n\n    const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy());\n\n    function applyRoomEnv() {\n      if (!RoomEnvironmentClass) return;\n      try {\n        const pmrem = new THREE.PMREMGenerator(renderer);\n        const env = new RoomEnvironmentClass();\n        scene.environment = pmrem.fromScene(env, 0.04).texture;\n        env.dispose();\n        pmrem.dispose();\n      } catch (_) {}\n    }\n\n    scene.add(new THREE.HemisphereLight('#fff7ed', '#1e1b24', 0.8));\n    const keyLight = new THREE.DirectionalLight('#fffbeb', 1.45);\n    keyLight.position.set(2.5, 9.5, 5.5);\n    keyLight.castShadow = true;\n    keyLight.shadow.mapSize.set(1024, 1024);\n    keyLight.shadow.camera.left = -9;\n    keyLight.shadow.camera.right = 9;\n    keyLight.shadow.camera.top = 5;\n    keyLight.shadow.camera.bottom = -5;\n    keyLight.shadow.bias = -0.0005;\n    scene.add(keyLight);\n\n    [-4.5, -1.5, 1.5, 4.5].forEach((x, idx) => {\n      const lamp = new THREE.PointLight(idx === 3 ? '#e0f2fe' : '#ffedd5', 1.6, 8);\n      lamp.position.set(x, 3.1, 0.4);\n      scene.add(lamp);\n    });\n\n    // =========================================================================\n    // 4. 720p HD PROCEDURAL PBR TEXTURES\n    // =========================================================================\n    function createCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }\n\n    function finalizeTex(canvas, isColor = true, rx = 1, ry = 1) {\n      const tex = new THREE.CanvasTexture(canvas);\n      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;\n      tex.anisotropy = MAX_ANISO;\n      if (rx !== 1 || ry !== 1) { tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry); }\n      tex.needsUpdate = true;\n      return tex;\n    }\n\n    function heightToNormalTex(heightCanvas, strength = 1.8, rx = 1, ry = 1) {\n      const w = Math.min(heightCanvas.width, 360), h = Math.min(heightCanvas.height, 360);\n      const tmp = createCanvas(w, h), tCtx = tmp.getContext('2d');\n      tCtx.drawImage(heightCanvas, 0, 0, w, h);\n      const src = tCtx.getImageData(0, 0, w, h).data;\n      const out = tCtx.createImageData(w, h), dst = out.data;\n      const inv255 = 1 / 255;\n      for (let y = 0; y < h; y++) {\n        const ym = (y > 0 ? y - 1 : 0) * w, yc = y * w, yp = (y < h - 1 ? y + 1 : h - 1) * w;\n        for (let x = 0; x < w; x++) {\n          const xm = x > 0 ? x - 1 : 0, xp = x < w - 1 ? x + 1 : w - 1;\n          const dx = ((src[(ym+xp)<<2] + 2*src[(yc+xp)<<2] + src[(yp+xp)<<2] - src[(ym+xm)<<2] - 2*src[(yc+xm)<<2] - src[(yp+xm)<<2]) * inv255) * strength;\n          const dy = ((src[(yp+xm)<<2] + 2*src[(yp+x)<<2] + src[(yp+xp)<<2] - src[(ym+xm)<<2] - 2*src[(ym+x)<<2] - src[(ym+xp)<<2]) * inv255) * strength;\n          const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);\n          const idx = (yc + x) << 2;\n          dst[idx] = ((dx * inv) * 0.5 + 0.5) * 255;\n          dst[idx+1] = ((-dy * inv) * 0.5 + 0.5) * 255;\n          dst[idx+2] = (inv * 0.5 + 0.5) * 255;\n          dst[idx+3] = 255;\n        }\n      }\n      tCtx.putImageData(out, 0, 0);\n      return finalizeTex(tmp, false, rx, ry);\n    }\n\n    function makeSteelPBR() {\n      const S = 720, cA = createCanvas(S, S), ctxA = cA.getContext('2d'), cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#adb5bd'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      for (let y = 0; y < S; y += 3) {\n        ctxA.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'; ctxA.fillRect(0, y, S, 1);\n        ctxH.fillStyle = y % 6 === 0 ? '#929292' : '#707070'; ctxH.fillRect(0, y, S, 1);\n      }\n      return { map: finalizeTex(cA, true, 4, 1), normalMap: heightToNormalTex(cH, 1.3, 4, 1) };\n    }\n\n    function makeTilePBR() {\n      const S = 720, cA = createCanvas(S, S), ctxA = cA.getContext('2d'), cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#2b2833'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#303030'; ctxH.fillRect(0, 0, S, S);\n      for (let r = 0; r < 12; r++) {\n        const off = (r % 2) * 60;\n        for (let c = -1; c <= 6; c++) {\n          ctxA.fillStyle = (r + c) % 3 === 0 ? '#e5e7eb' : '#f3f4f6'; ctxA.fillRect(c * 120 + off + 3, r * 60 + 3, 114, 54);\n          ctxH.fillStyle = '#e0e0e0'; ctxH.fillRect(c * 120 + off + 4, r * 60 + 4, 112, 52);\n        }\n      }\n      return { map: finalizeTex(cA, true, 5, 2), normalMap: heightToNormalTex(cH, 2.2, 5, 2) };\n    }\n\n    function makeGriddlePBR() {\n      const S = 720, cA = createCanvas(S, S), ctxA = cA.getContext('2d'), cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#222429'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      const g = ctxA.createRadialGradient(360, 360, 40, 360, 360, 350);\n      g.addColorStop(0, 'rgba(130, 70, 28, 0.35)'); g.addColorStop(1, 'rgba(12, 13, 18, 0.5)');\n      ctxA.fillStyle = g; ctxA.fillRect(0, 0, S, S);\n      for (let i = 0; i < 500; i++) {\n        ctxA.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';\n        ctxA.fillRect((i * 97) % S, (i * 53) % S, 24, 2);\n      }\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 1.4) };\n    }\n\n    function makeWoodPBR() {\n      const S = 720, cA = createCanvas(S, S), ctxA = cA.getContext('2d'), cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#c89b6d'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      for (let y = 0; y < S; y += 60) {\n        ctxA.fillStyle = y % 120 === 0 ? '#b88758' : '#d2a679'; ctxA.fillRect(0, y, S, 58);\n        ctxH.fillStyle = '#707070'; ctxH.fillRect(0, y, S, 2);\n      }\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 1.2) };\n    }\n\n    function makeCheckeredTex() {\n      const S = 512, c = createCanvas(S, S), ctx = c.getContext('2d');\n      ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, S, S);\n      ctx.fillStyle = '#dc2626';\n      for (let y = 0; y < S; y += 32) for (let x = 0; x < S; x += 32) if (((x + y) / 32) % 2 === 0) ctx.fillRect(x, y, 32, 32);\n      return finalizeTex(c, true);\n    }\n\n    function makeFryCartonTex() {\n      const S = 512, c = createCanvas(S, S), ctx = c.getContext('2d');\n      ctx.fillStyle = (J9.cfg.c1 || '#dc2626'); ctx.fillRect(0, 0, S, S);\n      ctx.fillStyle = '#fef2f2'; for (let x = 0; x < S; x += 64) ctx.fillRect(x, 0, 22, S);\n      ctx.fillStyle = (J9.cfg.c2 || '#facc15'); ctx.beginPath(); ctx.arc(256, 256, 95, 0, Math.PI * 2); ctx.fill();\n      ctx.fillStyle = (J9.cfg.c1 || '#dc2626'); ctx.font = '800 54px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(J9.cfg.carton || 'FRIES', 256, 274);\n      return finalizeTex(c, true);\n    }\n\n    function makePattyTex(baseCol, markCol) {\n      const S = 512, c = createCanvas(S, S), ctx = c.getContext('2d');\n      ctx.fillStyle = baseCol; ctx.fillRect(0, 0, S, S);\n      for (let i = 0; i < 800; i++) {\n        ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.06)';\n        ctx.beginPath(); ctx.arc((i * 73) % S, (i * 131) % S, 6 + (i % 8), 0, Math.PI * 2); ctx.fill();\n      }\n      if (markCol) {\n        ctx.strokeStyle = markCol; ctx.lineWidth = 22;\n        for (let i = 60; i < S; i += 95) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i - 60); ctx.stroke(); }\n      }\n      return finalizeTex(c, true);\n    }\n\n    const steelPBR = makeSteelPBR();\n    const tilePBR = makeTilePBR();\n    const griddlePBR = makeGriddlePBR();\n    const woodPBR = makeWoodPBR();\n    const waxPaperTex = makeCheckeredTex();\n    const fryCartonTex = makeFryCartonTex();\n    const pattyRawTex = makePattyTex('#d16b6b', null);\n    const pattyHalfTex = makePattyTex('#994d36', 'rgba(40, 18, 8, 0.4)');\n    const pattyCookedTex = makePattyTex('#582c18', 'rgba(24, 10, 4, 0.72)');\n    const pattyBurntTex = makePattyTex('#1a1616', 'rgba(0, 0, 0, 0.9)');\n\n    // =========================================================================\n    // 5. 4 CONNECTED 3D KITCHEN STATIONS + VISIBLE WARMING BIN & ANIMATIONS\n    // =========================================================================\n    const steelMat = new THREE.MeshPhysicalMaterial({ map: steelPBR.map, normalMap: steelPBR.normalMap, metalness: 0.86, roughness: 0.28, clearcoat: 0.2 });\n    const darkSteelMat = new THREE.MeshPhysicalMaterial({ color: '#2b2d36', metalness: 0.78, roughness: 0.36 });\n\n    const counter = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.9, 2.5), steelMat);\n    counter.position.set(0, -0.45, 0); counter.receiveShadow = true; scene.add(counter);\n\n    const backsplash = new THREE.Mesh(\n      new THREE.BoxGeometry(16, 4.2, 0.2),\n      new THREE.MeshPhysicalMaterial({ map: tilePBR.map, normalMap: tilePBR.normalMap, roughness: 0.18, clearcoat: 0.7 })\n    );\n    backsplash.position.set(0, 1.8, -1.32); backsplash.receiveShadow = true; scene.add(backsplash);\n\n    const hood = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.55, 1.3), steelMat);\n    hood.position.set(0, 3.6, -0.55); scene.add(hood);\n\n    // --- STATION 1: GRILL (x = -4.5) + VISIBLE HEATED WARMING BIN ---\n    const grillGroup = new THREE.Group();\n    grillGroup.position.set(-4.5, 0, 0);\n    scene.add(grillGroup);\n\n    const griddlePlate = new THREE.Mesh(\n      new THREE.BoxGeometry(2.15, 0.12, 1.48),\n      new THREE.MeshPhysicalMaterial({ map: griddlePBR.map, normalMap: griddlePBR.normalMap, metalness: 0.75, roughness: 0.38, clearcoat: 0.35 })\n    );\n    griddlePlate.position.set(-0.22, 0.06, -0.05); griddlePlate.receiveShadow = true;\n    grillGroup.add(griddlePlate);\n\n    const rimBack = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.24, 0.08), steelMat);\n    rimBack.position.set(-0.22, 0.14, -0.80); grillGroup.add(rimBack);\n\n    // Gleaming 3D Stainless Heated Warming Bin on right edge of Grill\n    const warmBinGroup = new THREE.Group();\n    warmBinGroup.position.set(1.26, 0, -0.05);\n    grillGroup.add(warmBinGroup);\n\n    const binBase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 1.12), steelMat);\n    binBase.position.y = 0.07; warmBinGroup.add(binBase);\n    const binInner = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.98), new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.8, roughness: 0.3 }));\n    binInner.position.y = 0.13; warmBinGroup.add(binInner);\n    // Warm amber heat-lamp glow over Warming Bin\n    const binGlow = new THREE.PointLight('#fbbf24', 1.4, 2.2);\n    binGlow.position.set(0, 0.7, 0); warmBinGroup.add(binGlow);\n    const warmPattyStack = new THREE.Group();\n    warmPattyStack.position.set(0, 0.16, 0);\n    warmBinGroup.add(warmPattyStack);\n\n    // 3 Grill Slots + Glowing Ring Halos + Generous Invisible Hit Cylinders\n    const GRILL_SLOT_X = [-0.88, -0.22, 0.44];\n    const pattyMeshes = [null, null, null];\n    const slotHalos = [];\n    const hitTargets = [];\n\n    GRILL_SLOT_X.forEach((sx, idx) => {\n      const halo = new THREE.Mesh(\n        new THREE.RingGeometry(0.30, 0.36, 28),\n        new THREE.MeshBasicMaterial({ color: '#34d399', side: THREE.DoubleSide, transparent: true, opacity: 0.9 })\n      );\n      halo.rotation.x = -Math.PI / 2;\n      halo.position.set(sx, 0.135, -0.05);\n      halo.visible = false;\n      grillGroup.add(halo);\n      slotHalos.push(halo);\n\n      // Generous invisible raycast hit target\n      const hit = new THREE.Mesh(\n        new THREE.CylinderGeometry(0.36, 0.36, 0.45, 16),\n        new THREE.MeshBasicMaterial({ visible: false })\n      );\n      hit.position.set(sx, 0.25, -0.05);\n      hit.userData.slotIdx = idx;\n      grillGroup.add(hit);\n      hitTargets.push(hit);\n    });\n\n    // Animated 3D Stainless Spatula (used for both Flip and Pull-to-Bin Arc!)\n    const spatula = new THREE.Group();\n    spatula.visible = false;\n    const spBlade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.50), steelMat); spBlade.position.set(0, 0, -0.25);\n    const spNeck = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.42), steelMat); spNeck.position.set(0, 0.06, 0.16); spNeck.rotation.x = -0.25;\n    const spHandle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.52), new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.7 })); spHandle.position.set(0, 0.12, 0.58);\n    spatula.add(spBlade, spNeck, spHandle);\n    grillGroup.add(spatula);\n\n    let flipAnim = null;\n    let pullAnim = null; // { mesh, startX, endX, t }\n\n    // --- STATION 2: PREP & SERVING TRAY (x = -1.5) ---\n    const prepGroup = new THREE.Group();\n    prepGroup.position.set(-1.5, 0, 0);\n    scene.add(prepGroup);\n\n    const cuttingBoard = new THREE.Mesh(\n      new THREE.BoxGeometry(1.75, 0.07, 1.25),\n      new THREE.MeshPhysicalMaterial({ map: woodPBR.map, normalMap: woodPBR.normalMap, roughness: 0.55 })\n    );\n    cuttingBoard.position.set(0, 0.035, 0.08); cuttingBoard.receiveShadow = true;\n    prepGroup.add(cuttingBoard);\n\n    const servingTray = new THREE.Group();\n    servingTray.position.set(0, 0.08, 0.1);\n    prepGroup.add(servingTray);\n\n    const trayBase = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.04, 1.06), new THREE.MeshPhysicalMaterial({ color: '#dc2626', roughness: 0.35, clearcoat: 0.45 }));\n    trayBase.castShadow = true; trayBase.receiveShadow = true; servingTray.add(trayBase);\n    const waxPaper = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.9), new THREE.MeshStandardMaterial({ map: waxPaperTex, roughness: 0.72 }));\n    waxPaper.rotation.x = -Math.PI / 2; waxPaper.position.y = 0.022; servingTray.add(waxPaper);\n\n    const burgerStackGroup = new THREE.Group();\n    burgerStackGroup.position.set(-0.28, 0.03, 0.04);\n    servingTray.add(burgerStackGroup);\n\n    const bellGroup = new THREE.Group();\n    bellGroup.position.set(1.02, 0, 0.52); prepGroup.add(bellGroup);\n    const bellDome = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#f8fafc', metalness: 1.0, roughness: 0.08 }));\n    const bellBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 14), darkSteelMat); bellBtn.position.y = 0.15;\n    bellGroup.add(bellDome, bellBtn);\n\n    const sauceBottle = new THREE.Group();\n    sauceBottle.visible = false;\n    const sbBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.38, 16), new THREE.MeshPhysicalMaterial({ color: '#f59e0b', roughness: 0.3, clearcoat: 0.5 })); sbBody.position.y = 0.25;\n    const sbNoz = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 12), new THREE.MeshStandardMaterial({ color: '#fef3c7' })); sbNoz.rotation.x = Math.PI; sbNoz.position.y = 0.02;\n    sauceBottle.add(sbBody, sbNoz); prepGroup.add(sauceBottle);\n    let sauceAnim = 0;\n\n    // --- STATION 3: FRYER (x = 1.5) ---\n    const fryerGroup = new THREE.Group();\n    fryerGroup.position.set(1.5, 0, 0);\n    scene.add(fryerGroup);\n\n    const fryerHousing = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 1.45), steelMat);\n    fryerHousing.position.set(0, 0.21, -0.05); fryerGroup.add(fryerHousing);\n    const oilSurface = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.04, 1.08), new THREE.MeshPhysicalMaterial({ color: '#d97706', roughness: 0.12, clearcoat: 1.0, transparent: true, opacity: 0.92 }));\n    oilSurface.position.set(0, 0.41, -0.05); fryerGroup.add(oilSurface);\n\n    const fryBasket = new THREE.Group();\n    fryBasket.position.set(0, 0.84, -0.05); fryerGroup.add(fryBasket);\n    fryBasket.add(new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.32, 0.78), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.35, wireframe: true })));\n    const bHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.65), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.6 }));\n    bHandle.position.set(0, 0.16, 0.68); fryBasket.add(bHandle);\n\n    const fryMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.55 });\n    const basketFries = new THREE.InstancedMesh(new THREE.BoxGeometry(0.055, 0.055, 0.34), fryMat, 40);\n    const _d = new THREE.Object3D();\n    for (let i = 0; i < 40; i++) {\n      _d.position.set((Math.random() - 0.5) * 0.62, -0.06 + Math.random() * 0.14, (Math.random() - 0.5) * 0.52);\n      _d.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * Math.PI, (Math.random() - 0.5) * 0.4);\n      _d.updateMatrix(); basketFries.setMatrixAt(i, _d.matrix);\n    }\n    basketFries.instanceMatrix.needsUpdate = true; fryBasket.add(basketFries);\n\n    const trayFryCarton = new THREE.Group();\n    trayFryCarton.position.set(0.36, 0.22, -0.18); trayFryCarton.visible = false;\n    trayFryCarton.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.38, 12), new THREE.MeshStandardMaterial({ map: fryCartonTex, roughness: 0.55 })));\n    const cartonFries = new THREE.InstancedMesh(new THREE.BoxGeometry(0.045, 0.28, 0.045), fryMat, 22);\n    for (let i = 0; i < 22; i++) {\n      const a = (i / 22) * Math.PI * 2, r = 0.03 + (i % 3) * 0.048;\n      _d.position.set(Math.cos(a) * r, 0.14 + (i % 4) * 0.025, Math.sin(a) * r);\n      _d.rotation.set((Math.random() - 0.5) * 0.25, a, (Math.random() - 0.5) * 0.25);\n      _d.updateMatrix(); cartonFries.setMatrixAt(i, _d.matrix);\n    }\n    cartonFries.instanceMatrix.needsUpdate = true; trayFryCarton.add(cartonFries);\n    servingTray.add(trayFryCarton);\n\n    // --- STATION 4: DRINKS FOUNTAIN (x = 4.5) ---\n    const drinksGroup = new THREE.Group();\n    drinksGroup.position.set(4.5, 0, 0);\n    scene.add(drinksGroup);\n\n    const fountainBody = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.55, 0.95), steelMat);\n    fountainBody.position.set(0, 0.77, -0.45); drinksGroup.add(fountainBody);\n    const dripGrate = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.08, 0.55), darkSteelMat);\n    dripGrate.position.set(0, 0.04, 0.28); drinksGroup.add(dripGrate);\n\n    const flvKeys = ['cola', 'orange', 'lemonade', 'choc_shake'];\n    flvKeys.forEach((k, idx) => {\n      const x = -0.63 + idx * 0.42;\n      const h = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.08), new THREE.MeshStandardMaterial({ color: FLAVORS[k].header, emissive: FLAVORS[k].header, emissiveIntensity: 0.45 }));\n      h.position.set(x, 1.25, 0.05); drinksGroup.add(h);\n      const n = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.16, 12), darkSteelMat);\n      n.position.set(x, 0.92, 0.12); drinksGroup.add(n);\n    });\n\n    const fountainCup = new THREE.Group();\n    fountainCup.position.set(-0.63, 0.08, 0.24); drinksGroup.add(fountainCup);\n    const cupShell = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.15, 0.56, 20, 1, true), new THREE.MeshPhysicalMaterial({ color: '#f8fafc', roughness: 0.2, transparent: true, opacity: 0.65 }));\n    cupShell.position.y = 0.28; fountainCup.add(cupShell);\n    const liquidMat = new THREE.MeshPhysicalMaterial({ color: '#2b140c', roughness: 0.15, clearcoat: 0.8 });\n    const cupLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.5, 18), liquidMat);\n    cupLiquid.position.y = 0.01; cupLiquid.scale.y = 0.01; fountainCup.add(cupLiquid);\n\n    const iceCubes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), new THREE.MeshPhysicalMaterial({ color: '#e0f2fe', roughness: 0.08, transparent: true, opacity: 0.65 }), 12);\n    for (let i = 0; i < 12; i++) {\n      _d.position.set((Math.random() - 0.5) * 0.18, 0.1 + Math.random() * 0.24, (Math.random() - 0.5) * 0.18);\n      _d.rotation.set(Math.random(), Math.random(), Math.random());\n      _d.updateMatrix(); iceCubes.setMatrixAt(i, _d.matrix);\n    }\n    iceCubes.instanceMatrix.needsUpdate = true; fountainCup.add(iceCubes);\n\n    const pourStream = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.68, 10), liquidMat);\n    pourStream.position.set(-0.63, 0.58, 0.24); pourStream.visible = false; drinksGroup.add(pourStream);\n\n    const trayDrinkCup = new THREE.Group();\n    trayDrinkCup.position.set(0.42, 0.04, 0.25); trayDrinkCup.visible = false;\n    const tCupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.13, 0.52, 18), new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })); tCupBody.position.y = 0.26;\n    const tCupBand = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.16, 0.22, 18), new THREE.MeshStandardMaterial({ color: '#dc2626' })); tCupBand.name = 'band'; tCupBand.position.y = 0.28;\n    const tCupLid = new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#e2e8f0', roughness: 0.15, transparent: true, opacity: 0.78 })); tCupLid.position.y = 0.52;\n    const tCupStraw = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 8), new THREE.MeshStandardMaterial({ color: '#ef4444' })); tCupStraw.position.set(0, 0.66, 0); tCupStraw.rotation.z = 0.14;\n    trayDrinkCup.add(tCupBody, tCupBand, tCupLid, tCupStraw);\n    servingTray.add(trayDrinkCup);\n\n    // Instanced Steam & Oil Bubbles\n    const steamInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.32 }), 28);\n    scene.add(steamInst);\n    const steamData = Array.from({ length: 28 }, () => ({ x: 0, y: -10, z: 0, vy: 0.6, life: 1 }));\n\n    const bubbleInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.75 }), 22);\n    scene.add(bubbleInst);\n    const bubbleData = Array.from({ length: 22 }, () => ({ x: 1.5, y: -10, z: 0, life: 1 }));\n\n    // =========================================================================\n    // 6. CAMERA FRAMING, RESIZEOBSERVER & DIRECT 3D PATTY RAYCAST\n    // =========================================================================\n    const STATION_X = { grill: -4.32, prep: -1.5, fryer: 1.5, drinks: 4.5 };\n    const camPosTarget = new THREE.Vector3(-4.32, 2.7, 3.4);\n    const camLookTarget = new THREE.Vector3(-4.32, 0.2, 0);\n\n    function updateCameraTargets() {\n      const w = stageWrap.clientWidth || 1;\n      const h = stageWrap.clientHeight || 1;\n      const aspect = w / h;\n      const isPortrait = aspect < 0.85;\n      const sx = STATION_X[state.station] ?? -1.5;\n\n      camera.fov = isPortrait ? 50 : 40;\n      const zDist = state.station === 'grill' ? (isPortrait ? 3.85 : 3.15) : (isPortrait ? 3.55 : 2.95);\n      camPosTarget.set(sx, isPortrait ? 2.95 : 2.4, zDist);\n      camLookTarget.set(sx, state.station === 'drinks' ? 0.52 : 0.22, -0.05);\n      camera.aspect = aspect;\n      camera.updateProjectionMatrix();\n      renderer.setSize(w, h, false);\n    }\n    new ResizeObserver(() => updateCameraTargets()).observe(stageWrap);\n\n    const raycaster = new THREE.Raycaster();\n    const pointer = new THREE.Vector2();\n    renderer.domElement.addEventListener('pointerdown', (e) => {\n      if (!state.running || state.station !== 'grill') return;\n      const rect = renderer.domElement.getBoundingClientRect();\n      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;\n      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;\n      raycaster.setFromCamera(pointer, camera);\n      const hits = raycaster.intersectObjects(hitTargets, false);\n      if (hits.length > 0) {\n        handleGrillSlotAction(hits[0].object.userData.slotIdx);\n      }\n    });\n\n    // =========================================================================\n    // 7. GAMEPLAY LOGIC: UNMISTAKABLE GRILL + PREP + FRYER + DRINKS\n    // =========================================================================\n    function switchStation(st) {\n      state.station = st;\n      document.querySelectorAll('.st-tab').forEach(b => b.classList.toggle('active', b.dataset.st === st));\n      document.querySelectorAll('.deck-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${st}`));\n      updateCameraTargets();\n      renderUI();\n    }\n\n    function generateOrder() {\n      state.ticketNum += 1;\n      const n = state.ticketNum;\n      const layers = ['bottom_bun', 'patty'];\n      if (Math.random() < 0.85) layers.push('cheese');\n      if (n >= 3 && Math.random() < 0.35) { layers.push('patty'); layers.push('cheese'); }\n      if (Math.random() < 0.7) layers.push('lettuce');\n      if (n >= 2 && Math.random() < 0.55) layers.push('tomato');\n      if (Math.random() < 0.75) layers.push('sauce');\n      layers.push('top_bun');\n\n      const wantsFries = n === 1 || Math.random() < 0.78;\n      const flvList = Object.keys(FLAVORS);\n      const drink = (n >= 2 || Math.random() < 0.65) ? flvList[Math.floor(Math.random() * flvList.length)] : null;\n\n      state.order = { id: state.ticketNum, burger: layers, fries: wantsFries, drink };\n      state.patience = 1.0;\n      newCust9();\n      renderUI();\n    }\n\n    function startShift(mode) {\n      sfx.init();\n      state.mode = mode;\n      state.running = true;\n      state.cash = 0;\n      state.timeLeft = 180;\n      state.combo = 1;\n      state.bestCombo = 1;\n      state.ordersServed = 0;\n      state.accSum = 0;\n      state.ticketNum = 0;\n      state.upgrades = J9.load('siz', { griddle: false, lamp: false, fryer: false, fountain: false, spatula: false }); J9.reset(); J9.call('start', mode);\n      state.grillSlots = [null, null, null];\n      state.warmBinCount = 0;\n      pattyMeshes.forEach((m, i) => { if (m) { grillGroup.remove(m); pattyMeshes[i] = null; } });\n      slotHalos.forEach(h => { h.visible = false; });\n      rebuildWarmBin3D();\n      clearTrayAll();\n\n      document.getElementById('mode-modal').classList.add('hidden');\n      document.getElementById('summary-modal').classList.add('hidden');\n      switchStation('grill');\n      generateOrder();\n      showToast(mode === 'rush' ? 'RUSH SHIFT STARTED!' : 'CHILL SHIFT — NO BURN!', 'success');\n    }\n\n    // --- UNMISTAKABLE GRILL ONE-TAP ACTIONS ---\n    function handleGrillSlotAction(idx) {\n      if (!state.running) return;\n      sfx.init();\n      const s = state.grillSlots[idx];\n\n      if (!s) {\n        // DROP RAW PATTY\n        state.grillSlots[idx] = { phase: 'sear1', timer: 0 };\n        const m = new THREE.Mesh(\n          new THREE.CylinderGeometry(0.27, 0.27, 0.09, 20),\n          new THREE.MeshStandardMaterial({ map: pattyRawTex, roughness: 0.65 })\n        );\n        m.position.set(GRILL_SLOT_X[idx], 0.17, -0.05);\n        m.castShadow = true;\n        grillGroup.add(m);\n        pattyMeshes[idx] = m;\n        sfx.sizzle();\n        renderUI();\n      } else if (s.phase === 'flip') {\n        // FLIP PATTY\n        s.phase = 'sear2';\n        s.timer = 0;\n        sfx.spatulaFlip();\n        spatula.visible = true;\n        flipAnim = { slotIdx: idx, t: 0 };\n        showToast(`Slot ${idx + 1} Flipped!`, 'success');\n        renderUI();\n      } else if (s.phase === 'ready' || s.phase === 'warn') {\n        // PULL TO WARMING BIN (with 3D Spatula Parabolic Arc!)\n        const m = pattyMeshes[idx];\n        pattyMeshes[idx] = null;\n        state.grillSlots[idx] = null;\n        slotHalos[idx].visible = false;\n        sfx.pullChime();\n\n        if (m) {\n          spatula.visible = true;\n          if (pullAnim) { grillGroup.remove(pullAnim.mesh); state.warmBinCount += 1; rebuildWarmBin3D(); }\n          pullAnim = { mesh: m, startX: GRILL_SLOT_X[idx], endX: 1.26, t: 0 };\n        } else {\n          state.warmBinCount += 1;\n          rebuildWarmBin3D();\n        }\n        showToast('+1 PATTY READY IN BIN!', 'success');\n        renderUI();\n      } else if (s.phase === 'burnt') {\n        // SCRAPE TRASH\n        if (pattyMeshes[idx]) { grillGroup.remove(pattyMeshes[idx]); pattyMeshes[idx] = null; }\n        state.grillSlots[idx] = null;\n        slotHalos[idx].visible = false;\n        sfx.thud();\n        showToast(`Scraped Burnt Patty (Slot ${idx + 1})`, 'warning');\n        renderUI();\n      } else {\n        showToast(`Slot ${idx + 1} Searing... Wait for Flip/Pull!`, '');\n      }\n    }\n\n    function getSmartGrillTarget() {\n      // Priority: 1) warn, 2) ready, 3) flip, 4) burnt, 5) empty, 6) searing\n      const findPhase = (p) => state.grillSlots.findIndex(s => s && s.phase === p);\n      let idx = findPhase('warn');  if (idx !== -1) return { idx, mode: 'warn',  label: `⚠️ PULL NOW TO BIN (SLOT #${idx + 1})` };\n      idx = findPhase('ready');     if (idx !== -1) return { idx, mode: 'pull',  label: `⬆️ PULL READY PATTY TO BIN (SLOT #${idx + 1})` };\n      idx = findPhase('flip');      if (idx !== -1) return { idx, mode: 'flip',  label: `🔄 FLIP PATTY (SLOT #${idx + 1})` };\n      idx = findPhase('burnt');     if (idx !== -1) return { idx, mode: 'burnt', label: `🗑️ SCRAPE BURNT PATTY (SLOT #${idx + 1})` };\n      idx = state.grillSlots.findIndex(s => s === null);\n      if (idx !== -1) return { idx, mode: 'drop', label: `🥩 DROP RAW PATTY (SLOT #${idx + 1})` };\n      return { idx: -1, mode: 'wait', label: '🔥 SEARING... WAIT FOR FLIP OR PULL' };\n    }\n\n    function handleSmartGrillAction() {\n      const target = getSmartGrillTarget();\n      if (target.idx !== -1) handleGrillSlotAction(target.idx);\n    }\n\n    function rebuildWarmBin3D() {\n      while (warmPattyStack.children.length > 0) warmPattyStack.remove(warmPattyStack.children[0]);\n      const count = Math.min(8, state.warmBinCount);\n      for (let i = 0; i < count; i++) {\n        const m = new THREE.Mesh(\n          new THREE.CylinderGeometry(0.22, 0.22, 0.065, 16),\n          new THREE.MeshStandardMaterial({ map: pattyCookedTex, roughness: 0.58 })\n        );\n        m.position.set(0, 0.035 + i * 0.068, (i % 2 === 0 ? -0.18 : 0.18));\n        m.castShadow = true;\n        warmPattyStack.add(m);\n      }\n    }\n\n    // --- PREP ACTIONS ---\n    function addBurgerLayer(ing) {\n      if (!state.running) return;\n      sfx.init();\n      if (ing === 'patty') {\n        if (state.warmBinCount <= 0) {\n          showToast('No cooked patties! Go to 🔥 Grill → Drop, Flip & Pull to Bin', 'warning');\n          sfx.error();\n          const tab = document.getElementById('tab-grill');\n          tab.classList.remove('flash-hint');\n          void tab.offsetWidth;\n          tab.classList.add('flash-hint');\n          return;\n        }\n        state.warmBinCount -= 1;\n        rebuildWarmBin3D();\n      }\n      if (state.burgerLayers.length >= 10) { showToast('Burger is full!', 'warning'); return; }\n      state.burgerLayers.push(ing);\n      if (ing === 'sauce') { sfx.squirt(); sauceBottle.visible = true; sauceAnim = 0.01; }\n      else sfx.thud();\n      rebuildBurger3D();\n      renderUI();\n    }\n\n    function clearBurger() {\n      state.burgerLayers = [];\n      rebuildBurger3D();\n      sfx.thud();\n      renderUI();\n    }\n\n    function rebuildBurger3D() {\n      while (burgerStackGroup.children.length > 0) burgerStackGroup.remove(burgerStackGroup.children[0]);\n      let y = 0;\n      state.burgerLayers.forEach(type => {\n        let mesh = null, h = 0.05;\n        if (type === 'bottom_bun') {\n          h = 0.09; mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, h, 20), new THREE.MeshStandardMaterial({ color: '#d99b52', roughness: 0.72 }));\n        } else if (type === 'patty') {\n          h = 0.085; mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, h, 20), new THREE.MeshStandardMaterial({ map: pattyCookedTex, roughness: 0.6 }));\n        } else if (type === 'cheese') {\n          h = 0.025; mesh = new THREE.Mesh(new THREE.BoxGeometry(0.58, h, 0.58), new THREE.MeshPhysicalMaterial({ color: '#facc15', roughness: 0.25, clearcoat: 0.5 })); mesh.rotation.y = Math.PI / 4;\n        } else if (type === 'lettuce') {\n          h = 0.035; mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.32, h, 12), new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.55 }));\n        } else if (type === 'tomato') {\n          h = 0.035; mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, h, 16), new THREE.MeshPhysicalMaterial({ color: '#ef4444', roughness: 0.2, clearcoat: 0.6 }));\n        } else if (type === 'sauce') {\n          h = 0.022; mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, h, 16), new THREE.MeshPhysicalMaterial({ color: '#f59e0b', roughness: 0.15, clearcoat: 0.85 }));\n        } else if (type === 'top_bun') {\n          h = 0.16; mesh = new THREE.Group();\n          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#d48c3e', roughness: 0.42, clearcoat: 0.35 }));\n          dome.scale.y = 0.62; dome.position.y = -h / 2; mesh.add(dome);\n          const seeds = new THREE.InstancedMesh(new THREE.SphereGeometry(0.015, 6, 6), new THREE.MeshStandardMaterial({ color: '#fef3c7' }), 16);\n          for (let i = 0; i < 16; i++) {\n            const a = i * 2.399, r = 0.06 + (i / 16) * 0.2, sy = Math.sqrt(Math.max(0.01, 0.32 * 0.32 - r * r)) * 0.62;\n            _d.position.set(Math.cos(a) * r, -h / 2 + sy, Math.sin(a) * r); _d.scale.set(1.4, 0.6, 0.8); _d.updateMatrix(); seeds.setMatrixAt(i, _d.matrix);\n          }\n          seeds.instanceMatrix.needsUpdate = true; mesh.add(seeds);\n        }\n        if (mesh) { mesh.position.y = y + h / 2; mesh.castShadow = true; burgerStackGroup.add(mesh); y += h; }\n      });\n    }\n\n    // --- FRYER ACTIONS ---\n    function getFrySweet() { return state.upgrades.fryer ? { min: 0.55, max: 0.92 } : { min: 0.64, max: 0.86 }; }\n\n    function handleFryerCTA() {\n      if (!state.running) return;\n      sfx.init();\n      if (state.fryer.state === 'up') {\n        state.fryer.state = 'down';\n        state.fryer.progress = 0;\n        sfx.fryDrop();\n        renderUI();\n      } else {\n        const sw = getFrySweet();\n        const p = state.fryer.progress;\n        state.fryer.state = 'up';\n        state.fryer.progress = 0;\n        if (p < sw.min) {\n          showToast('Soggy Fries! Cook until Golden', 'warning'); sfx.error();\n        } else {\n          state.trayFries = true;\n          trayFryCarton.visible = true;\n          sfx.pullChime();\n          showToast(p <= sw.max ? 'GOLDEN FRIES BOXED ON TRAY!' : 'Crispy Fries Boxed!', 'success');\n        }\n        renderUI();\n      }\n    }\n\n    // --- DRINKS ACTIONS ---\n    function getDrinkSweet() { return state.upgrades.fountain ? { min: 0.64, max: 0.94 } : { min: 0.72, max: 0.90 }; }\n\n    function startPouring() {\n      if (!state.running || state.isPouring) return;\n      sfx.init();\n      state.isPouring = true;\n      state.drinkFill = 0;\n      const flv = FLAVORS[state.selectedFlavor];\n      liquidMat.color.set(flv.color);\n      pourStream.visible = true;\n      const nx = -0.63 + flvKeys.indexOf(state.selectedFlavor) * 0.42;\n      fountainCup.position.x = nx; pourStream.position.x = nx;\n      sfx.startPour();\n    }\n\n    function stopPouring() {\n      if (!state.isPouring) return;\n      state.isPouring = false;\n      pourStream.visible = false;\n      sfx.stopPour();\n      const sw = getDrinkSweet();\n      if (state.drinkFill < sw.min) {\n        showToast('Hold longer to reach the green line!', 'warning');\n      } else {\n        state.trayDrink = state.selectedFlavor;\n        trayDrinkCup.visible = true;\n        const band = trayDrinkCup.getObjectByName('band');\n        if (band) band.material.color.set(FLAVORS[state.selectedFlavor].header);\n        sfx.pullChime();\n        showToast(`${FLAVORS[state.selectedFlavor].name} CAPPED & SENT TO TRAY!`, 'success');\n      }\n      state.drinkFill = 0;\n      updateDrinkVisuals();\n      renderUI();\n    }\n\n    function updateDrinkVisuals() {\n      const f = Math.max(0.01, Math.min(1, state.drinkFill));\n      cupLiquid.scale.y = f; cupLiquid.position.y = f * 0.25;\n      const sw = getDrinkSweet();\n      const swEl = document.getElementById('drink-sweet'), flEl = document.getElementById('drink-fill'), stEl = document.getElementById('drink-status');\n      if (swEl) { swEl.style.left = `${sw.min * 100}%`; swEl.style.width = `${(sw.max - sw.min) * 100}%`; }\n      if (flEl) {\n        flEl.style.width = `${Math.min(100, state.drinkFill * 100)}%`;\n        flEl.style.background = state.drinkFill >= sw.min && state.drinkFill <= sw.max ? 'var(--emerald)' : state.drinkFill > sw.max ? 'var(--rose)' : 'var(--sky)';\n      }\n      if (stEl) stEl.textContent = state.trayDrink ? `ON TRAY: ${FLAVORS[state.trayDrink].name.toUpperCase()}` : state.isPouring ? 'POURING...' : 'HOLD TO POUR';\n    }\n\n    // --- SERVE & CLEAR TRAY ---\n    function clearTrayAll() {\n      state.burgerLayers = [];\n      state.trayFries = false;\n      state.trayDrink = null;\n      trayFryCarton.visible = false;\n      trayDrinkCup.visible = false;\n      rebuildBurger3D();\n      updateDrinkVisuals();\n      renderUI();\n    }\n\n    function checkOrderMatch() {\n      if (!state.order) return { burgerOk: false, friesOk: false, drinkOk: false, allOk: false };\n      const reqB = state.order.burger, curB = state.burgerLayers;\n      const burgerOk = reqB.length === curB.length && reqB.every((v, i) => v === curB[i]);\n      const friesOk = !state.order.fries || state.trayFries;\n      const drinkOk = !state.order.drink || state.trayDrink === state.order.drink;\n      return { burgerOk, friesOk, drinkOk, allOk: burgerOk && friesOk && drinkOk };\n    }\n\n    function serveOrder() {\n      if (!state.running || !state.order || state.traySliding) return;\n      sfx.init();\n      const match = checkOrderMatch();\n      if (state.burgerLayers.length === 0 && !state.trayFries && !state.trayDrink) {\n        showToast('Tray is empty!', 'warning'); sfx.error(); return;\n      }\n\n      const partsCount = 1 + (state.order.fries ? 1 : 0) + (state.order.drink ? 1 : 0);\n      let score = (match.burgerOk ? 100 : 35) / partsCount;\n      if (state.order.fries && match.friesOk) score += 100 / partsCount;\n      if (state.order.drink && match.drinkOk) score += 100 / partsCount;\n      score = Math.round(Math.min(100, score));\n\n      const basePay = 110 + (state.order.fries ? 40 : 0) + (state.order.drink ? 30 : 0);\n      const tipMult = state.upgrades.spatula ? 1.35 : 1.0;\n      const tip = match.allOk ? Math.round(basePay * 0.25 * state.combo * tipMult) : 0;\n      const earned = Math.round(basePay * (score / 100) + tip);\n\n      state.cash += earned; J9.cash(state.cash); J9.call('served', { n: state.ordersServed + 1, ok: match.allOk, pay: earned, seed: who9 && who9.seed }); cust9(match.allOk ? 'yay' : 'meh');\n      state.ordersServed += 1;\n      state.accSum += score;\n\n      if (match.allOk) {\n        state.combo = Math.min(5, state.combo + 1);\n        state.bestCombo = Math.max(state.bestCombo, state.combo);\n        sfx.bellDing(); setTimeout(() => sfx.cash(), 120);\n        showToast(`PERFECT ORDER! +$${earned}`, 'success');\n      } else {\n        state.combo = 1;\n        sfx.bellDing();\n        showToast(`Served (${score}%) +$${earned}`, 'warning');\n      }\n\n      state.traySliding = true;\n      bellBtn.position.y = 0.125;\n      setTimeout(() => { bellBtn.position.y = 0.15; }, 160);\n      setTimeout(() => {\n        clearTrayAll();\n        servingTray.position.z = 0.1;\n        state.traySliding = false;\n        generateOrder();\n      }, 420);\n      renderUI();\n    }\n\n    function endRushShift() {\n      state.running = false;\n      sfx.stopPour();\n      const avgAcc = state.ordersServed > 0 ? Math.round(state.accSum / state.ordersServed) : 0;\n      const grade = state.ordersServed >= 6 && avgAcc >= 90 ? 'S' : state.ordersServed >= 4 && avgAcc >= 80 ? 'A' : state.ordersServed >= 2 ? 'B' : 'C';\n      document.getElementById('sum-grade').textContent = grade; J9.call('end', { grade, n: state.ordersServed, cash: state.cash }); who9 = null; cust9('');\n      document.getElementById('sum-orders').textContent = state.ordersServed;\n      document.getElementById('sum-cash').textContent = `$${Math.round(state.cash).toLocaleString()}`;\n      document.getElementById('sum-acc').textContent = `${avgAcc}%`;\n      document.getElementById('sum-combo').textContent = `x${state.bestCombo}`;\n      document.getElementById('summary-modal').classList.remove('hidden');\n    }\n\n    // =========================================================================\n    // 8. UI RENDERER (GRILL CARDS, SMART BUTTON, PREP HIGHLIGHT, BADGES)\n    // =========================================================================\n    function renderUI() {\n      document.getElementById('hud-cash').textContent = Math.round(state.cash).toLocaleString();\n      document.getElementById('hud-combo').textContent = `x${state.combo}`;\n      document.getElementById('hud-bin').textContent = state.warmBinCount;\n      document.getElementById('hud-timer').textContent = state.mode === 'rush'\n        ? `${String(Math.floor(state.timeLeft / 60)).padStart(2, '0')}:${String(Math.floor(state.timeLeft % 60)).padStart(2, '0')}`\n        : '∞';\n\n      const match = checkOrderMatch();\n      const chipsWrap = document.getElementById('ticket-chips');\n      if (state.order) {\n        const layerSummary = state.order.burger.filter(l => l !== 'bottom_bun' && l !== 'top_bun').map(l => ING_LABELS[l]).join('•');\n        let html = `<span class=\"ticket-num\">#${String(state.order.id).padStart(2, '0')}</span>`;\n        html += `<span class=\"req-chip ${match.burgerOk ? 'done' : ''}\">${match.burgerOk ? '✓' : '🍔'} Burger <span class=\"sub-layers\">(${layerSummary})</span></span>`;\n        if (state.order.fries) html += `<span class=\"req-chip ${match.friesOk ? 'done' : ''}\">${match.friesOk ? '✓' : '🍟'} Fries</span>`;\n        if (state.order.drink) html += `<span class=\"req-chip ${match.drinkOk ? 'done' : ''}\">${match.drinkOk ? '✓' : '🥤'} ${FLAVORS[state.order.drink].name}</span>`;\n        chipsWrap.innerHTML = html;\n      }\n\n      // Station Tab Badges\n      const bGrill = document.getElementById('badge-grill');\n      const hasWarn = state.grillSlots.some(s => s && s.phase === 'warn');\n      const hasReady = state.grillSlots.some(s => s && s.phase === 'ready');\n      const hasFlip = state.grillSlots.some(s => s && s.phase === 'flip');\n      if (hasWarn)       { bGrill.className = 'st-badge warn'; bGrill.textContent = 'PULL!'; }\n      else if (hasReady) { bGrill.className = 'st-badge pull'; bGrill.textContent = 'PULL'; }\n      else if (hasFlip)  { bGrill.className = 'st-badge flip'; bGrill.textContent = 'FLIP'; }\n      else               { bGrill.className = 'st-badge'; bGrill.textContent = ''; }\n\n      const bPrep = document.getElementById('badge-prep');\n      bPrep.className = match.burgerOk ? 'st-badge done' : 'st-badge';\n      bPrep.textContent = match.burgerOk ? '✓' : '';\n\n      const bFry = document.getElementById('badge-fryer');\n      const fSw = getFrySweet();\n      if (state.fryer.state === 'down' && state.fryer.progress >= fSw.min) {\n        bFry.className = 'st-badge pull'; bFry.textContent = 'PULL';\n      } else if (state.order && state.order.fries && match.friesOk) {\n        bFry.className = 'st-badge done'; bFry.textContent = '✓';\n      } else { bFry.className = 'st-badge'; bFry.textContent = ''; }\n\n      const bDrink = document.getElementById('badge-drinks');\n      bDrink.className = (state.order && state.order.drink && match.drinkOk) ? 'st-badge done' : 'st-badge';\n      bDrink.textContent = (state.order && state.order.drink && match.drinkOk) ? '✓' : '';\n\n      // Giant Smart Grill Button\n      const smart = getSmartGrillTarget();\n      const sBtn = document.getElementById('btn-grill-smart');\n      sBtn.className = `smart-btn mode-${smart.mode}`;\n      sBtn.textContent = smart.label;\n\n      // Prep Patty Count + Next Needed Ingredient Golden Outline\n      const pBtn = document.getElementById('prep-patty-btn');\n      pBtn.textContent = `🥩 Patty (${state.warmBinCount})`;\n      const nextIng = (state.order && state.burgerLayers.length < state.order.burger.length)\n        ? state.order.burger[state.burgerLayers.length] : null;\n      document.querySelectorAll('.prep-btn[data-ing]').forEach(b => {\n        b.classList.toggle('next-needed', b.dataset.ing === nextIng);\n      });\n\n      // Serve Button\n      const serveBtn = document.getElementById('btn-serve-order');\n      serveBtn.className = match.allOk ? 'smart-btn mode-pull' : 'smart-btn mode-wait';\n      serveBtn.textContent = match.allOk ? '🔔 SERVE COMPLETE ORDER!' : '🔔 SERVE ORDER';\n    }\n\n    // =========================================================================\n    // 9. MAIN ANIMATION, 3D-TO-2D PROJECTION & SIMULATION LOOP\n    // =========================================================================\n    // ---------- who's at the counter ----------\n    let who9 = null, mood9 = '';\n    function say9(t) { const e = document.querySelector('#cust9 span'); if (e) e.textContent = t; }\n    function newCust9() {\n      const w = who9 = J9.call('customer', { fries: state.order.fries, drink: state.order.drink && FLAVORS[state.order.drink].name, big: state.order.burger.length > 7, n: state.ticketNum }) || { name: 'Customer', line: 'Hi! Can I get the usual?' };\n      const el = document.getElementById('cust9'), i = el.querySelector('i');\n      el.className = 'off';\n      setTimeout(() => {\n        if (who9 !== w) return;\n        i.style.backgroundImage = w.img ? `url(${w.img})` : '';\n        i.textContent = w.img ? '' : '🙂';\n        el.querySelector('b').textContent = w.name.toUpperCase();\n        say9(w.line);\n        el.className = mood9 = 'good';\n      }, 260);\n    }\n    function cust9(k) {\n      const el = document.getElementById('cust9');\n      if (!k) { el.className = 'off'; return; }\n      const t = J9.call('reply', k, who9 && who9.seed);\n      if (t) say9(t);\n      if (k === 'gone') { el.className = 'bad'; }\n    }\n    function moodStep9() {\n      if (!who9 || !state.running) return;\n      const m = state.patience > 0.55 ? 'good' : state.patience > 0.28 ? 'mid' : 'bad';\n      if (m === mood9 || state.traySliding) return;\n      const worse = m !== 'good';\n      mood9 = m;\n      document.getElementById('cust9').className = m;\n      if (worse) { const t = J9.call('reply', m, who9.seed); if (t) say9(t); }\n    }\n    window.STATE9 = () => ({ n: state.ordersServed, st: state.station, cash: Math.round(state.cash), on: state.running });\n    // a friend knocked something: patties go up in the air, the camera jumps\n    window.BUMP9 = (k) => { camera.position.x += (Math.random() - 0.5) * 1.6 * k; camera.position.y += 0.5 * k; pattyMeshes.forEach(m => { if (m) m.rotation.x += Math.PI * 2 * k; }); };\n    window.PAD9 = (b, dn) => {\n      const S = ['grill', 'prep', 'fryer', 'drinks'], q = (i) => document.getElementById(i), i = S.indexOf(state.station);\n      if (b === 'a') {\n        if (state.station === 'drinks') return dn ? startPouring() : stopPouring();\n        if (!dn) return;\n        if (state.station === 'grill') return handleSmartGrillAction();\n        if (state.station === 'fryer') return handleFryerCTA();\n        const n = document.querySelector('.prep-btn.next-needed');\n        return n && !checkOrderMatch().burgerOk ? n.click() : serveOrder();\n      }\n      if (!dn) return;\n      if (b === 'l' || b === 'r') switchStation(S[(i + (b === 'l' ? 3 : 1)) % 4]);\n      else if (/^Digit/.test(b)) switchStation(S[+b[5] - 1]);\n      else if (b === 'x') serveOrder();\n      else if (b === 'y') q('btn-shop').click();\n      else if (state.station === 'drinks' && (b === 'left' || b === 'right')) { const L = [...document.querySelectorAll('#panel-drinks .flv-btn')], a = L.findIndex(e => e.classList.contains('active')); L[(a + (b === 'left' ? L.length - 1 : 1)) % L.length].click(); }\n      else if (b === 'left' || b === 'right') switchStation(S[(i + (b === 'left' ? 3 : 1)) % 4]);\n    };\n    if (J9.cfg.shop) document.getElementById('shop9').textContent = '🍔 ' + J9.cfg.shop + ' · Kitchen';\n\n    const clock = new THREE.Clock();\n    const _projVec = new THREE.Vector3();\n\n    function animate() {\n      requestAnimationFrame(animate);\n      const dt = Math.min(clock.getDelta(), 0.05);\n      const elapsed = clock.elapsedTime;\n\n      moodStep9();\n      if (state.running) {\n        // Rush Timer & Patience\n        if (state.mode === 'rush') {\n          state.timeLeft -= dt;\n          if (state.timeLeft <= 0) { state.timeLeft = 0; renderUI(); endRushShift(); }\n          else {\n            document.getElementById('hud-timer').textContent = `${String(Math.floor(state.timeLeft / 60)).padStart(2, '0')}:${String(Math.floor(state.timeLeft % 60)).padStart(2, '0')}`;\n          }\n          if (state.order && !state.traySliding) {\n            state.patience -= dt * (state.upgrades.lamp ? 0.011 : 0.017);\n            const pFill = document.getElementById('patience-fill');\n            pFill.style.width = `${Math.max(0, state.patience * 100)}%`;\n            pFill.style.background = state.patience > 0.5 ? 'var(--emerald)' : state.patience > 0.25 ? 'var(--amber)' : 'var(--rose)';\n            if (state.patience <= 0) {\n              state.combo = 1; sfx.error(); showToast((who9 ? who9.name.toUpperCase() : 'CUSTOMER') + ' WALKED OUT!', 'error'); cust9('gone');\n              clearTrayAll(); generateOrder();\n            }\n          }\n        }\n\n        // Grill Slot State Machine + Slot Card & Floating Pill Updates\n        const speedMult = state.upgrades.griddle ? 1.3 : 1.0;\n        let phaseChanged = false;\n\n        for (let i = 0; i < 3; i++) {\n          const s = state.grillSlots[i];\n          const card = document.getElementById(`slot-card-${i}`);\n          const lbl = document.getElementById(`slot-lbl-${i}`);\n          const fl = document.getElementById(`slot-fl-${i}`);\n          const cta = document.getElementById(`slot-cta-${i}`);\n          const pill = document.getElementById(`float-pill-${i}`);\n          const halo = slotHalos[i];\n          const m = pattyMeshes[i];\n\n          if (!s) {\n            card.className = 'slot-card';\n            lbl.textContent = 'EMPTY';\n            fl.style.width = '0%';\n            cta.textContent = '+ DROP PATTY';\n            pill.style.display = 'none';\n            halo.visible = false;\n            continue;\n          }\n\n          s.timer += dt * speedMult;\n\n          if (s.phase === 'sear1') {\n            const pct = Math.min(100, (s.timer / SIDE1_DUR) * 100);\n            if (s.timer >= SIDE1_DUR) { s.phase = 'flip'; s.timer = 0; phaseChanged = true; }\n            card.className = 'slot-card';\n            lbl.textContent = 'SIDE 1/2';\n            fl.style.width = `${pct}%`; fl.style.background = 'var(--primary)';\n            cta.textContent = `SEARING ${Math.round(pct)}%`;\n            pill.className = 'patty-pill searing'; pill.textContent = `Searing ${Math.round(pct)}%`;\n            halo.visible = false;\n            if (m && pct > 60) { m.material.map = pattyHalfTex; m.material.needsUpdate = true; }\n          } else if (s.phase === 'flip') {\n            card.className = 'slot-card st-flip';\n            lbl.textContent = 'FLIP!';\n            fl.style.width = '100%'; fl.style.background = 'var(--amber)';\n            cta.textContent = '🔄 TAP TO FLIP';\n            pill.className = 'patty-pill flip'; pill.textContent = '🔄 FLIP';\n            halo.visible = true; halo.material.color.set('#fbbf24');\n            halo.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.08);\n          } else if (s.phase === 'sear2') {\n            const pct = Math.min(100, (s.timer / SIDE2_DUR) * 100);\n            if (s.timer >= SIDE2_DUR) { s.phase = 'ready'; s.timer = 0; phaseChanged = true; sfx.pullChime(); }\n            card.className = 'slot-card';\n            lbl.textContent = 'SIDE 2/2';\n            fl.style.width = `${pct}%`; fl.style.background = '#fbbf24';\n            cta.textContent = `SEARING ${Math.round(pct)}%`;\n            pill.className = 'patty-pill searing'; pill.textContent = `Searing ${Math.round(pct)}%`;\n            halo.visible = false;\n            if (m && pct > 55) { m.material.map = pattyCookedTex; m.material.needsUpdate = true; }\n          } else if (s.phase === 'ready') {\n            if (state.mode === 'rush' && s.timer >= READY_WINDOW) { s.phase = 'warn'; s.timer = 0; phaseChanged = true; }\n            card.className = 'slot-card st-ready';\n            lbl.textContent = 'COOKED!';\n            fl.style.width = '100%'; fl.style.background = 'var(--emerald)';\n            cta.textContent = '⬆️ PULL TO BIN';\n            pill.className = 'patty-pill pull'; pill.textContent = '⬆️ PULL';\n            halo.visible = true; halo.material.color.set('#34d399');\n            halo.scale.setScalar(1 + Math.sin(elapsed * 9) * 0.1);\n            if (m) { m.material.map = pattyCookedTex; m.material.needsUpdate = true; }\n          } else if (s.phase === 'warn') {\n            if (s.timer >= WARN_WINDOW) { s.phase = 'burnt'; s.timer = 0; phaseChanged = true; sfx.error(); }\n            card.className = 'slot-card st-warn';\n            lbl.textContent = 'HURRY!';\n            fl.style.width = '100%'; fl.style.background = '#f97316';\n            cta.textContent = '⚠️ PULL NOW!';\n            pill.className = 'patty-pill warn'; pill.textContent = '⚠️ PULL NOW!';\n            halo.visible = true; halo.material.color.set('#f97316');\n            halo.scale.setScalar(1 + Math.sin(elapsed * 14) * 0.12);\n          } else if (s.phase === 'burnt') {\n            card.className = 'slot-card st-burnt';\n            lbl.textContent = 'BURNT';\n            fl.style.width = '100%'; fl.style.background = 'var(--rose)';\n            cta.textContent = '🗑️ SCRAPE TRASH';\n            pill.className = 'patty-pill burnt'; pill.textContent = '🗑️ SCRAPE';\n            halo.visible = false;\n            if (m) { m.material.map = pattyBurntTex; m.material.needsUpdate = true; }\n          }\n\n          // Project 3D patty position -> 2D overlay pill (only when on Grill station)\n          if (state.station === 'grill') {\n            _projVec.set(-4.5 + GRILL_SLOT_X[i], 0.44, -0.05);\n            _projVec.project(camera);\n            const sx = (_projVec.x * 0.5 + 0.5) * stageWrap.clientWidth;\n            const sy = (-_projVec.y * 0.5 + 0.5) * stageWrap.clientHeight;\n            pill.style.display = 'inline-flex';\n            pill.style.left = `${sx}px`;\n            pill.style.top = `${sy}px`;\n          } else {\n            pill.style.display = 'none';\n          }\n        }\n        if (phaseChanged) renderUI();\n\n        // Fryer Progression\n        const fSw = getFrySweet();\n        const fSwEl = document.getElementById('fry-sweet'), fFlEl = document.getElementById('fry-fill'), fStEl = document.getElementById('fry-status'), fBtn = document.getElementById('btn-fry-cta');\n        fSwEl.style.left = `${fSw.min * 100}%`; fSwEl.style.width = `${(fSw.max - fSw.min) * 100}%`;\n        if (state.fryer.state === 'down') {\n          state.fryer.progress = Math.min(1.12, state.fryer.progress + dt * (state.upgrades.fryer ? 0.24 : 0.17));\n          fFlEl.style.width = `${Math.min(100, state.fryer.progress * 100)}%`;\n          const inGold = state.fryer.progress >= fSw.min && state.fryer.progress <= fSw.max;\n          fFlEl.style.background = inGold ? 'var(--emerald)' : state.fryer.progress > fSw.max ? 'var(--rose)' : 'var(--amber)';\n          fStEl.textContent = inGold ? 'GOLDEN! PULL NOW' : 'FRYING...';\n          fBtn.className = inGold ? 'smart-btn mode-pull' : 'smart-btn mode-wait';\n          fBtn.textContent = inGold ? '⬆️ PULL & BOX FRIES!' : '🍟 FRYING... WAIT FOR GOLDEN';\n          fryBasket.position.y = THREE.MathUtils.lerp(fryBasket.position.y, 0.36, Math.min(1, dt * 8));\n        } else {\n          fFlEl.style.width = '0%';\n          fStEl.textContent = state.trayFries ? 'FRIES ON TRAY ✓' : 'BASKET UP · READY';\n          fBtn.className = 'smart-btn mode-drop';\n          fBtn.textContent = '⬇️ DROP FRIES';\n          fryBasket.position.y = THREE.MathUtils.lerp(fryBasket.position.y, 0.84, Math.min(1, dt * 8));\n        }\n\n        // Drinks Pouring\n        if (state.isPouring) {\n          state.drinkFill = Math.min(1.06, state.drinkFill + dt * (state.upgrades.fountain ? 0.52 : 0.66));\n          sfx.updatePour(state.drinkFill);\n          updateDrinkVisuals();\n          if (state.drinkFill >= 1.04) stopPouring();\n        }\n      }\n\n      // 3D Spatula Flip Animation\n      if (flipAnim) {\n        flipAnim.t += dt * 3.5;\n        const t = flipAnim.t, sx = GRILL_SLOT_X[flipAnim.slotIdx], m = pattyMeshes[flipAnim.slotIdx];\n        if (t < 1) {\n          const arc = Math.sin(t * Math.PI);\n          spatula.position.set(sx, 0.16 + arc * 0.45, 0.35 - arc * 0.25);\n          spatula.rotation.set(-arc * 0.65, 0, 0);\n          if (m) { m.position.y = 0.17 + arc * 0.65; m.rotation.x = t * Math.PI; }\n        } else {\n          spatula.visible = false;\n          if (m) { m.position.y = 0.17; m.rotation.x = Math.PI; }\n          flipAnim = null;\n        }\n      }\n\n      // 3D Spatula Parabolic Pull-to-Warming-Bin Animation\n      if (pullAnim) {\n        pullAnim.t += dt * 2.8;\n        const t = Math.min(1, pullAnim.t);\n        const x = THREE.MathUtils.lerp(pullAnim.startX, pullAnim.endX, t);\n        const arcY = Math.sin(t * Math.PI) * 0.72;\n        pullAnim.mesh.position.set(x, 0.18 + arcY, -0.05);\n        spatula.position.set(x, 0.14 + arcY, 0.22);\n        spatula.rotation.set(-0.15, 0, 0);\n        if (t >= 1) {\n          grillGroup.remove(pullAnim.mesh);\n          spatula.visible = false;\n          pullAnim = null;\n          state.warmBinCount += 1;\n          rebuildWarmBin3D();\n          renderUI();\n        }\n      }\n\n      // Sauce Bottle & Tray Slide Animations\n      if (sauceAnim > 0) {\n        sauceAnim += dt * 3.2;\n        sauceBottle.position.set(-0.28 + Math.sin(sauceAnim * 12) * 0.08, 0.85, 0.08);\n        sauceBottle.rotation.z = 0.45;\n        if (sauceAnim >= 1) { sauceAnim = 0; sauceBottle.visible = false; }\n      }\n      if (state.traySliding) servingTray.position.z = THREE.MathUtils.lerp(servingTray.position.z, -1.65, Math.min(1, dt * 8));\n\n      // Steam & Oil Bubbles\n      const activeSlots = state.grillSlots.map((s, i) => s ? i : -1).filter(i => i !== -1);\n      for (let i = 0; i < steamData.length; i++) {\n        const s = steamData[i]; s.life += dt * 1.1;\n        if (s.life >= 1) {\n          if (activeSlots.length > 0) {\n            const sl = activeSlots[i % activeSlots.length];\n            s.x = -4.5 + GRILL_SLOT_X[sl] + (Math.random() - 0.5) * 0.35; s.y = 0.22; s.z = (Math.random() - 0.5) * 0.35; s.life = Math.random() * 0.3;\n          } else s.y = -10;\n        } else s.y += dt * s.vy;\n        _d.position.set(s.x, s.y, s.z);\n        const sc = s.y < 0 ? 0.001 : Math.sin(s.life * Math.PI) * 1.05;\n        _d.scale.set(sc, sc, sc); _d.updateMatrix(); steamInst.setMatrixAt(i, _d.matrix);\n      }\n      steamInst.instanceMatrix.needsUpdate = true;\n\n      for (let i = 0; i < bubbleData.length; i++) {\n        const b = bubbleData[i]; b.life += dt * 2.2;\n        if (b.life >= 1) {\n          if (state.fryer.state === 'down') { b.x = 1.5 + (Math.random() - 0.5) * 0.8; b.y = 0.42; b.z = -0.05 + (Math.random() - 0.5) * 0.7; b.life = Math.random() * 0.3; }\n          else b.y = -10;\n        } else b.y += dt * 0.35;\n        _d.position.set(b.x, b.y, b.z);\n        const sc = b.y < 0 ? 0.001 : Math.sin(b.life * Math.PI);\n        _d.scale.set(sc, sc, sc); _d.updateMatrix(); bubbleInst.setMatrixAt(i, _d.matrix);\n      }\n      bubbleInst.instanceMatrix.needsUpdate = true;\n\n      camera.position.lerp(camPosTarget, Math.min(1, dt * 6.5));\n      camera.lookAt(camLookTarget);\n      renderer.render(scene, camera);\n    }\n\n    window.onload = () => {\n      updateCameraTargets();\n      updateDrinkVisuals();\n      renderUI();\n      animate();\n    };\n  </script>\n</body>\n</html>",
+  pho: "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover\" />\n  <title>The UPhone line</title>\n\n  <!-- Three.js r160 ES Module Import Map -->\n  <script>\n/* the game that opened this. On its own (or if something's missing) every call quietly does nothing */\nvar J9=(function(){var h=null;try{h=window.parent&&window.parent!==window&&window.parent.__work9||null}catch(e){}\nvar o={h:h,cfg:h&&h.cfg||{},sold:0,paid:0};\no.call=function(k){try{return h&&h[k]&&h[k].apply(h,[].slice.call(arguments,1))}catch(e){console.warn(e)}};\n/* what's in the till so far, so buying something comes back out of it */\no.cash=function(v){var d=Math.round(v)-o.paid;if(d){o.paid+=d;o.call('pay',d)}};\no.reset=function(){o.paid=0};\no.load=function(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem('osm.work.'+k)||'{}'))}catch(e){return d}};\no.save=function(k,v){try{localStorage.setItem('osm.work.'+k,JSON.stringify(v))}catch(e){}};\no.vis=function(e){return !!(e&&e.offsetParent!==null&&!e.disabled)};\no.modal=function(){var m=[].slice.call(document.querySelectorAll('.modal-backdrop')).filter(function(q){return !q.classList.contains('hidden')});return m[m.length-1]};\no.press=function(e,dn){if(!e)return;e.dispatchEvent(new PointerEvent(dn?'pointerdown':'pointerup',{bubbles:true,cancelable:true}));if(!dn)e.click()};\no.pick=-1;\no.menu=function(d){var m=o.modal(),L=m?[].slice.call(m.querySelectorAll('button')).filter(o.vis):[];if(!L.length)return null;L.forEach(function(q){q.style.outline=''});o.pick=((o.pick<0?(d<0?0:-1):o.pick)+d+L.length)%L.length;if(d===0&&o.pick<0)o.pick=0;L[o.pick].style.outline='3px solid #ffd54a';return L[o.pick]};\n/* b: a (do it, can be held), x, y, l, r (shoulders), lt, rt, left, right, up, down, back */\no.btn=function(b,dn){var m=o.modal();if(b==='back'){if(dn){var c=m&&m.querySelector('.close-btn:not(.hidden)');c?c.click():o.call('quit')}return}\nif(m){if(!dn)return;if(b==='a'){var e=o.pick>=0?o.menu(0):[].slice.call(m.querySelectorAll('.mode-card,.action-btn,.smart-btn')).filter(o.vis)[0];o.pick=-1;e&&e.click()}else if(/left|up/.test(b))o.menu(-1);else if(/right|down/.test(b))o.menu(1);return}\nwindow.PAD9&&window.PAD9(b,dn)};\nvar K={Space:'a',Enter:'a',KeyX:'x',KeyF:'x',KeyC:'y',KeyQ:'l',KeyE:'r',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Escape:'back'};\naddEventListener('keydown',function(e){var b=K[e.code]||(/^Digit[1-4]$/.test(e.code)?e.code:'');if(!b)return;e.preventDefault();if(!e.repeat)o.btn(b,true)},true);\naddEventListener('keyup',function(e){var b=K[e.code];if(b){e.preventDefault();o.btn(b,false)}},true);\nvar was={},G={0:'a',2:'x',3:'y',1:'back',4:'l',5:'r',12:'up',13:'down',14:'left',15:'right'},pt=0;\n(function poll(){requestAnimationFrame(poll);try{var P=(navigator.getGamepads?navigator.getGamepads():[]);for(var i=0;i<P.length;i++)if(P[i]&&P[i].connected){for(var k in G){var v=!!(P[i].buttons[k]&&P[i].buttons[k].pressed);if(v!==!!was[k]){was[k]=v;if(pt)o.btn(G[k],v)}}pt=1;break}}catch(e){}})();\nreturn o})();\n</script>\n  <script type=\"importmap\">\n    {\n      \"imports\": {\n        \"three\": \"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js\",\n        \"three/addons/\": \"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/\"\n      }\n    }\n  </script>\n\n  <style>\n    :root {\n      --bg-base: #090C12;\n      --surface-1: #121722;\n      --surface-2: #1A2130;\n      --surface-3: #242E42;\n      --outline: rgba(168, 199, 250, 0.16);\n      --outline-strong: rgba(168, 199, 250, 0.36);\n      --primary: #7DD3FC;\n      --primary-container: #0F2E47;\n      --on-primary: #041E30;\n      --success: #4ADE80;\n      --success-bg: rgba(74, 222, 128, 0.16);\n      --warning: #FBBF24;\n      --warning-bg: rgba(251, 191, 36, 0.16);\n      --error: #F87171;\n      --error-bg: rgba(248, 113, 113, 0.16);\n      --text-main: #F1F5F9;\n      --text-dim: #94A3B8;\n      --radius-lg: 18px;\n      --radius-md: 11px;\n      --radius-pill: 9999px;\n    }\n\n    * {\n      box-sizing: border-box;\n      margin: 0;\n      padding: 0;\n      -webkit-tap-highlight-color: transparent;\n      user-select: none;\n      -webkit-user-select: none;\n    }\n\n    /* STRICT 3-ZONE ZERO-OVERLAP FLEX-COLUMN VIEWPORT */\n    html, body {\n      width: 100vw;\n      height: 100dvh;\n      overflow: hidden;\n      display: flex;\n      flex-direction: column;\n      background: var(--bg-base);\n      color: var(--text-main);\n      font-family: system-ui, -apple-system, sans-serif;\n      overscroll-behavior: none;\n    }\n\n    /* =====================================================================\n       ZONE 1: TOP HUD (flex-shrink: 0)\n       ===================================================================== */\n    header#top-hud {\n      flex-shrink: 0;\n      background: var(--surface-1);\n      border-bottom: 1px solid var(--outline);\n      padding-top: env(safe-area-inset-top);\n      z-index: 20;\n    }\n\n    .top-bar {\n      height: 48px;\n      padding: 0 10px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 6px;\n    }\n\n    .hud-group {\n      display: flex;\n      align-items: center;\n      gap: 5px;\n    }\n\n    .stat-pill {\n      height: 29px;\n      padding: 0 8px;\n      border-radius: var(--radius-pill);\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      display: inline-flex;\n      align-items: center;\n      gap: 4px;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 11px;\n      font-weight: 700;\n      white-space: nowrap;\n    }\n\n    .stat-pill.cash { color: var(--success); }\n    .stat-pill.timer { color: var(--warning); }\n    .stat-pill.combo { color: var(--primary); }\n\n    .pill-btn {\n      height: 29px;\n      padding: 0 9px;\n      border-radius: var(--radius-pill);\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      color: var(--text-main);\n      font-family: 'Inter', sans-serif;\n      font-size: 11px;\n      font-weight: 700;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 4px;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;\n    }\n\n    .pill-btn:active { transform: scale(0.94); }\n    .pill-btn.active {\n      background: var(--primary);\n      color: var(--on-primary);\n      border-color: var(--primary);\n    }\n\n    @media (max-width: 480px) {\n      .stat-pill { padding: 0 6px; font-size: 10px; }\n      .pill-btn { padding: 0 7px; font-size: 10px; }\n    }\n\n    /* Slim 24px 10-Pip Progress Strip */\n    .progress-strip {\n      height: 24px;\n      background: #0C1018;\n      border-top: 1px solid rgba(168, 199, 250, 0.08);\n      padding: 0 10px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 10px;\n      pointer-events: none;\n    }\n\n    .pips-row {\n      display: flex;\n      align-items: center;\n      gap: 4px;\n    }\n\n    .pip {\n      width: 11px;\n      height: 5px;\n      border-radius: 3px;\n      background: rgba(148, 163, 184, 0.22);\n      transition: background 0.2s ease, box-shadow 0.2s ease;\n    }\n\n    .pip.done { background: var(--success); }\n    .pip.active {\n      background: var(--primary);\n      box-shadow: 0 0 8px var(--primary);\n      animation: pipPulse 1.1s infinite ease-in-out;\n    }\n\n    @keyframes pipPulse {\n      0%, 100% { opacity: 1; }\n      50% { opacity: 0.45; }\n    }\n\n    .step-label {\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10px;\n      font-weight: 700;\n      color: var(--text-main);\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n    }\n\n    /* =====================================================================\n       ZONE 2: CENTER 3D STAGE (flex: 1; min-height: 0)\n       ===================================================================== */\n    main#stage-wrap {\n      flex: 1;\n      min-height: 0;\n      position: relative;\n      overflow: hidden;\n      background: var(--bg-base);\n    }\n\n    main#stage-wrap canvas {\n      display: block;\n      width: 100%;\n      height: 100%;\n      touch-action: none;\n    }\n\n    /* Non-interactive Floating Toast near top edge of #stage-wrap */\n    #toast-wrap {\n      position: absolute;\n      top: 10px;\n      left: 50%;\n      transform: translateX(-50%);\n      z-index: 15;\n      pointer-events: none;\n    }\n\n    #toast {\n      background: rgba(18, 23, 34, 0.92);\n      border: 1px solid var(--outline-strong);\n      color: var(--text-main);\n      padding: 6px 14px;\n      border-radius: var(--radius-pill);\n      font-size: 12px;\n      font-weight: 700;\n      letter-spacing: 0.2px;\n      white-space: nowrap;\n      opacity: 0;\n      transform: translateY(-6px) scale(0.95);\n      transition: opacity 0.16s ease, transform 0.16s ease;\n      pointer-events: none;\n    }\n\n    #toast.show { opacity: 1; transform: translateY(0) scale(1); }\n    #toast.success { border-color: var(--success); color: var(--success); }\n    #toast.warning { border-color: var(--warning); color: var(--warning); }\n    #toast.error { border-color: var(--error); color: var(--error); }\n\n    /* =====================================================================\n       ZONE 3: BOTTOM ASSEMBLY DOCK (flex-shrink: 0)\n       ===================================================================== */\n    footer#bottom-dock {\n      flex-shrink: 0;\n      background: var(--surface-1);\n      border-top: 1px solid var(--outline-strong);\n      padding: 8px 10px max(10px, env(safe-area-inset-bottom)) 10px;\n      z-index: 20;\n    }\n\n    .dock-inner {\n      max-width: 960px;\n      margin: 0 auto;\n      display: flex;\n      flex-direction: column;\n      gap: 8px;\n    }\n\n    .dock-inner.hidden { display: none; }\n\n    /* Row 1: 10-Step Parts Grid (5x2 mobile portrait, 10x1 desktop) */\n    .steps-grid {\n      display: grid;\n      grid-template-columns: repeat(5, 1fr);\n      gap: 5px;\n    }\n\n    @media (min-width: 780px) {\n      .steps-grid { grid-template-columns: repeat(10, 1fr); }\n    }\n\n    .step-tile {\n      position: relative;\n      height: 44px;\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      border-radius: var(--radius-md);\n      padding: 4px 3px;\n      display: flex;\n      flex-direction: column;\n      align-items: center;\n      justify-content: center;\n      gap: 2px;\n      color: var(--text-dim);\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;\n    }\n\n    .step-tile:active { transform: scale(0.95); }\n    .step-tile .t-icon { font-size: 13px; line-height: 1; }\n    .step-tile .t-lbl {\n      font-size: 10px;\n      font-weight: 700;\n      line-height: 1.05;\n      white-space: nowrap;\n      overflow: hidden;\n      text-overflow: ellipsis;\n      max-width: 100%;\n    }\n\n    .step-tile.active {\n      background: var(--primary-container);\n      border-color: var(--primary);\n      color: var(--primary);\n      box-shadow: 0 0 0 1px var(--primary), 0 0 12px rgba(125, 211, 252, 0.3);\n    }\n\n    .step-tile.done {\n      background: var(--success-bg);\n      border-color: rgba(74, 222, 128, 0.45);\n      color: var(--success);\n    }\n\n    .step-tile.done::after {\n      content: '✓';\n      position: absolute;\n      top: 2px;\n      right: 4px;\n      font-size: 9px;\n      font-weight: 800;\n      color: var(--success);\n    }\n\n    .step-tile.locked { opacity: 0.45; cursor: default; }\n\n    /* Row 2: Dedicated Primary Action / Torque / Dispatch Bar */\n    .action-bar {\n      min-height: 52px;\n      display: flex;\n      align-items: center;\n      gap: 8px;\n    }\n\n    .action-btn {\n      flex: 1;\n      height: 50px;\n      border: none;\n      border-radius: var(--radius-pill);\n      font-family: 'Inter', sans-serif;\n      font-size: 13px;\n      font-weight: 800;\n      letter-spacing: 0.3px;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 8px;\n      padding: 0 16px;\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.1s ease, filter 0.15s ease;\n    }\n\n    .action-btn:active { transform: scale(0.97); }\n    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }\n    .action-btn.primary { background: var(--primary); color: var(--on-primary); }\n    .action-btn.success { background: var(--success); color: #052E16; }\n    .action-btn.warning { background: var(--warning); color: #2A1900; }\n    .action-btn.danger {\n      background: var(--error-bg);\n      color: var(--error);\n      border: 1px solid rgba(248, 113, 113, 0.45);\n    }\n    .action-btn.secondary {\n      background: var(--surface-3);\n      color: var(--text-main);\n      border: 1px solid var(--outline-strong);\n    }\n\n    /* Inline Precision Torque Gauge (Step 8) */\n    .torque-panel {\n      flex: 1.25;\n      height: 50px;\n      background: #0C1018;\n      border: 1px solid var(--outline-strong);\n      border-radius: var(--radius-md);\n      padding: 6px 10px;\n      display: flex;\n      flex-direction: column;\n      justify-content: center;\n      gap: 5px;\n    }\n\n    .torque-head {\n      display: flex;\n      justify-content: space-between;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 10px;\n      font-weight: 700;\n      color: var(--text-dim);\n    }\n\n    .torque-track {\n      position: relative;\n      width: 100%;\n      height: 12px;\n      background: rgba(255, 255, 255, 0.1);\n      border-radius: 999px;\n      overflow: hidden;\n    }\n\n    .torque-sweet {\n      position: absolute;\n      top: 0;\n      bottom: 0;\n      background: rgba(74, 222, 128, 0.42);\n      border-left: 2px solid var(--success);\n      border-right: 2px solid var(--success);\n    }\n\n    .torque-fill {\n      position: absolute;\n      top: 0;\n      bottom: 0;\n      left: 0;\n      width: 0%;\n      background: var(--primary);\n      border-radius: 999px;\n    }\n\n    .torque-needle {\n      position: absolute;\n      top: -2px;\n      bottom: -2px;\n      width: 3px;\n      background: #FFFFFF;\n      box-shadow: 0 0 6px #FFFFFF;\n      left: 0%;\n      transform: translateX(-50%);\n    }\n\n    /* Inspect 360° Bar */\n    .inspect-controls {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 10px;\n      flex-wrap: wrap;\n    }\n\n    .slider-wrap {\n      flex: 1;\n      min-width: 150px;\n      display: flex;\n      align-items: center;\n      gap: 8px;\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 11px;\n      font-weight: 700;\n      color: var(--text-dim);\n    }\n\n    .slider-wrap input[type=\"range\"] {\n      flex: 1;\n      accent-color: var(--primary);\n      cursor: pointer;\n    }\n\n    .swatches {\n      display: flex;\n      align-items: center;\n      gap: 7px;\n    }\n\n    .swatch {\n      width: 26px;\n      height: 26px;\n      border-radius: 50%;\n      border: 2px solid rgba(255, 255, 255, 0.25);\n      cursor: pointer;\n      touch-action: manipulation;\n      transition: transform 0.12s ease, border-color 0.15s ease;\n    }\n\n    .swatch.active {\n      border-color: var(--primary);\n      transform: scale(1.16);\n    }\n\n    /* =====================================================================\n       MODALS (Start/Mode Overlay z-index: 100, Shop, Shift Summary)\n       ===================================================================== */\n    .modal-backdrop {\n      position: fixed;\n      inset: 0;\n      z-index: 100;\n      pointer-events: auto;\n      background: rgba(6, 9, 14, 0.84);\n      backdrop-filter: blur(10px);\n      -webkit-backdrop-filter: blur(10px);\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      padding: 16px;\n    }\n\n    .modal-backdrop.hidden {\n      display: none !important;\n      pointer-events: none !important;\n    }\n\n    .modal-card {\n      width: 100%;\n      max-width: 420px;\n      background: var(--surface-1);\n      border: 1px solid var(--outline-strong);\n      border-radius: 22px;\n      padding: 20px;\n      display: flex;\n      flex-direction: column;\n      gap: 14px;\n      max-height: 86dvh;\n      overflow-y: auto;\n      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);\n    }\n\n    .modal-head {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 10px;\n    }\n\n    .modal-head h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.2px; }\n\n    .close-btn {\n      width: 34px;\n      height: 34px;\n      border-radius: 50%;\n      border: 1px solid var(--outline);\n      background: var(--surface-2);\n      color: var(--text-main);\n      font-weight: 700;\n      cursor: pointer;\n      touch-action: manipulation;\n    }\n\n    .mode-card {\n      background: var(--surface-2);\n      border: 1px solid var(--outline-strong);\n      border-radius: 16px;\n      padding: 16px;\n      text-align: left;\n      cursor: pointer;\n      touch-action: manipulation;\n      display: flex;\n      flex-direction: column;\n      gap: 6px;\n      transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;\n    }\n\n    .mode-card:hover { border-color: var(--primary); background: var(--surface-3); }\n    .mode-card:active { transform: scale(0.98); }\n    .mode-card h3 {\n      font-size: 15px;\n      font-weight: 800;\n      color: var(--primary);\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n    }\n    .mode-card p { font-size: 12px; color: var(--text-dim); line-height: 1.4; }\n\n    .shop-row {\n      background: var(--surface-2);\n      border: 1px solid var(--outline);\n      border-radius: 14px;\n      padding: 12px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 10px;\n    }\n\n    .shop-row h4 { font-size: 13px; font-weight: 700; }\n    .shop-row p { font-size: 11px; color: var(--text-dim); margin-top: 2px; }\n\n    .buy-btn {\n      background: var(--primary-container);\n      color: var(--primary);\n      border: 1px solid var(--outline-strong);\n      border-radius: var(--radius-pill);\n      padding: 8px 14px;\n      font-size: 12px;\n      font-weight: 800;\n      cursor: pointer;\n      touch-action: manipulation;\n      white-space: nowrap;\n    }\n\n    .buy-btn.owned {\n      background: var(--success-bg);\n      color: var(--success);\n      border-color: rgba(74, 222, 128, 0.45);\n      cursor: default;\n    }\n\n    .buy-btn:disabled:not(.owned) { opacity: 0.45; cursor: not-allowed; }\n\n    .grade-big {\n      font-family: 'JetBrains Mono', monospace;\n      font-size: 56px;\n      font-weight: 800;\n      text-align: center;\n      color: var(--success);\n      text-shadow: 0 0 24px rgba(74, 222, 128, 0.45);\n    }\n\n    .summary-grid {\n      display: grid;\n      grid-template-columns: 1fr 1fr;\n      gap: 8px;\n    }\n\n    .summary-box {\n      background: var(--surface-2);\n      border-radius: 12px;\n      padding: 10px;\n      text-align: center;\n    }\n\n    .summary-box .v { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; }\n    .summary-box .l { font-size: 11px; color: var(--text-dim); margin-top: 2px; }\n  \n    @media (max-height: 540px) and (min-aspect-ratio: 13/10) {\n      body { display: grid !important; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(320px, 46%); }\n      header#top-hud { grid-area: 1 / 1; min-width: 0; overflow: hidden; } main#stage-wrap { grid-area: 2 / 1; min-height: 0; min-width: 0; } footer#bottom-dock { grid-area: 1 / 2 / 3 / 3; overflow-y: auto; display: flex; align-items: center; } footer#bottom-dock > * { width: 100%; }\n      .top-bar { flex-wrap: wrap; gap: 3px !important; height: auto !important; } header#top-hud { height: auto !important; } .steps-grid { grid-template-columns: repeat(5, 1fr) !important; }\n    }\n    .ticket-row { flex-wrap: wrap; row-gap: 3px; height: auto !important; overflow: visible !important; }\n    @media (max-width: 430px) { .top-bar { flex-wrap: wrap; height: auto !important; padding-top: 4px !important; padding-bottom: 4px !important; } .top-bar { gap: 2px !important; } .hud-group { gap: 3px !important; } .pill-btn { padding-left: 6px !important; padding-right: 6px !important; font-size: 10.5px !important; min-width: 0 !important; } .stat-pill { padding-left: 6px !important; padding-right: 6px !important; font-size: 10.5px !important; } }\n  </style>\n</head>\n<body>\n  <!-- ZONE 1: TOP HUD -->\n  <header id=\"top-hud\">\n    <div class=\"top-bar\">\n      <div class=\"hud-group\">\n        <div class=\"stat-pill cash\">$<span id=\"hud-cash\">0</span></div>\n        <div class=\"stat-pill timer\">⏱ <span id=\"hud-timer\">CHILL</span></div>\n        <div class=\"stat-pill combo\">⚡<span id=\"hud-combo\">x1.0</span></div>\n      </div>\n      <div class=\"hud-group\">\n        <button class=\"pill-btn\" id=\"btn-mode\">Mode</button>\n        <button class=\"pill-btn\" id=\"btn-macro\">Macro</button>\n        <button class=\"pill-btn\" id=\"btn-shop\">Shop</button>\n        <button class=\"pill-btn\" id=\"btn-inspect\">360°</button>\n        <button class=\"pill-btn\" id=\"btn-sfx\">Sound</button>\n      </div>\n    </div>\n    <div class=\"progress-strip\">\n      <div class=\"pips-row\" id=\"pips-row\"></div>\n      <div class=\"step-label\" id=\"step-label\">STEP 1/10 · INTAKE FRAME</div>\n    </div>\n  </header>\n\n  <!-- ZONE 2: CENTER 3D STAGE -->\n  <main id=\"stage-wrap\">\n    <div id=\"toast-wrap\">\n      <div id=\"toast\">PERFECT TORQUE!</div>\n    </div>\n  </main>\n\n  <!-- ZONE 3: BOTTOM ASSEMBLY DOCK -->\n  <footer id=\"bottom-dock\">\n    <!-- Assembly Dock -->\n    <div class=\"dock-inner\" id=\"assembly-dock\">\n      <div class=\"steps-grid\" id=\"steps-grid\"></div>\n      <div class=\"action-bar\" id=\"action-bar\"></div>\n    </div>\n\n    <!-- Inspect 360° Dock -->\n    <div class=\"dock-inner hidden\" id=\"inspect-dock\">\n      <div class=\"inspect-controls\">\n        <div class=\"slider-wrap\">\n          <span>EXPLODE</span>\n          <input type=\"range\" id=\"explode-slider\" min=\"0\" max=\"100\" value=\"0\" />\n        </div>\n        <div class=\"swatches\" id=\"color-swatches\"></div>\n      </div>\n      <div class=\"action-bar\">\n        <button class=\"action-btn secondary\" id=\"btn-reset-view\" style=\"flex:0.7;\">Reset</button>\n        <button class=\"action-btn secondary\" id=\"btn-exit-inspect\" style=\"flex:0.75;\">← Line</button>\n      </div>\n    </div>\n  </footer>\n\n  <!-- MODAL: Start / Mode Selection (z-index: 100) -->\n  <div class=\"modal-backdrop\" id=\"mode-modal\">\n    <div class=\"modal-card\">\n      <div class=\"modal-head\">\n        <h2>📱 The UPhone line</h2>\n        <button class=\"close-btn hidden\" id=\"btn-close-mode\">✕</button>\n      </div>\n      <p style=\"font-size:12px; color:var(--text-dim); line-height:1.45;\">\n        Every UPhone in town comes off this bench. Ten steps, six tiny screws, then it has to switch on. Good ones pay more.\n      </p>\n      <button class=\"mode-card\" id=\"btn-start-rush\">\n        <h3><span>⚡ PLAY RUSH SHIFT</span><span style=\"color:var(--warning); font-size:12px;\">03:00 TIMED</span></h3>\n        <p>Race the clock with combo multipliers, unlock factory upgrades, and earn an S/A/B/C shift grade.</p>\n      </button>\n      <button class=\"mode-card\" id=\"btn-start-chill\">\n        <h3><span>🌿 PLAY CHILL LINE</span><span style=\"color:var(--success); font-size:12px;\">UNTIMED</span></h3>\n        <p>No clock, no boss. Build as many as you like, and hit 360° to pull one apart and look inside.</p>\n      </button>\n    </div>\n  </div>\n\n  <!-- MODAL: Upgrades Shop -->\n  <div class=\"modal-backdrop hidden\" id=\"shop-modal\">\n    <div class=\"modal-card\">\n      <div class=\"modal-head\">\n        <h2>Factory Upgrades</h2>\n        <button class=\"close-btn\" id=\"btn-close-shop\">✕</button>\n      </div>\n      <div class=\"shop-row\">\n        <div>\n          <h4>Torque Stabilizer</h4>\n          <p>Wider green Sweet Spot on the 3D electric screwdriver.</p>\n        </div>\n        <button class=\"buy-btn\" id=\"buy-clutch\">$180</button>\n      </div>\n      <div class=\"shop-row\">\n        <div>\n          <h4>Faster Conveyor</h4>\n          <p>2x faster CNC frame intake &amp; outbound shipping.</p>\n        </div>\n        <button class=\"buy-btn\" id=\"buy-conveyor\">$200</button>\n      </div>\n      <div class=\"shop-row\">\n        <div>\n          <h4>Dual-Speed Driver</h4>\n          <p>Faster thermal paste extrusion &amp; screw threading.</p>\n        </div>\n        <button class=\"buy-btn\" id=\"buy-turbo\">$240</button>\n      </div>\n      <div class=\"shop-row\">\n        <div>\n          <h4>QC Bonus</h4>\n          <p>+25% cash payout on every shipped smartphone.</p>\n        </div>\n        <button class=\"buy-btn\" id=\"buy-margin\">$300</button>\n      </div>\n    </div>\n  </div>\n\n  <!-- MODAL: Shift Summary -->\n  <div class=\"modal-backdrop hidden\" id=\"summary-modal\">\n    <div class=\"modal-card\">\n      <h2 style=\"text-align:center; font-size:20px; font-weight:800;\">SHIFT COMPLETE</h2>\n      <div class=\"grade-big\" id=\"sum-grade\">S</div>\n      <div class=\"summary-grid\">\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-shipped\">0</div><div class=\"l\">Shipped</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-cash\">$0</div><div class=\"l\">Total Cash</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-qa\">100%</div><div class=\"l\">Avg Quality</div></div>\n        <div class=\"summary-box\"><div class=\"v\" id=\"sum-combo\">x1.0</div><div class=\"l\">Peak Combo</div></div>\n      </div>\n      <button class=\"action-btn primary\" id=\"btn-new-shift\">Play Again</button>\n    </div>\n  </div>\n\n  <script type=\"module\">\n    import * as THREE from 'three';\n    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n\n    // Optional Addons loaded safely so CDN hiccups never block Play\n    let RoomEnvironmentClass = null;\n    let GLTFExporterClass = null;\n    import('three/addons/environments/RoomEnvironment.js')\n      .then(m => { RoomEnvironmentClass = m.RoomEnvironment; applyRoomEnvironment(); })\n      .catch(() => {});\n\n\n    // =========================================================================\n    // 1. CONSTANTS, GAME STATE & WEB AUDIO SYNTHESIZER\n    // =========================================================================\n    const COLORWAYS = [\n      { id: 'natural_titanium', name: 'Natural Titanium', hex: '#A8A39B', base: '#A8A39B', dark: '#6F6A62' },\n      { id: 'obsidian_black',   name: 'Obsidian Black',   hex: '#1E232B', base: '#252B36', dark: '#10141A' },\n      { id: 'deep_cobalt',      name: 'Deep Cobalt',      hex: '#25446E', base: '#284B7A', dark: '#162C4A' },\n      { id: 'desert_bronze',    name: 'Desert Bronze',    hex: '#B38B6D', base: '#B58E70', dark: '#785A42' }\n    ];\n\n    const STEPS = [\n      { id: 0, short: 'Frame',   icon: '📱', name: 'CNC TITANIUM FRAME',       btn: 'INTAKE TITANIUM FRAME' },\n      { id: 1, short: 'Cooling', icon: '❄️', name: 'VAPOR CHAMBER & PASTE',    btn: 'INSTALL VAPOR CHAMBER' },\n      { id: 2, short: 'PCB',     icon: '🧩', name: 'UPHONE U9 LOGIC BOARD',    btn: 'SEAT LOGIC BOARD PCB' },\n      { id: 3, short: 'USB-C',   icon: '🔌', name: 'HAPTIC & USB-C SUB-BOARD', btn: 'INSTALL HAPTIC & USB-C' },\n      { id: 4, short: '5G Flex', icon: '📡', name: '5G mmWAVE & FLEX CABLES',  btn: 'SNAP 5G & FLEX CABLES' },\n      { id: 5, short: 'Battery', icon: '🔋', name: '5000mAh LI-ION BATTERY',   btn: 'LOCK 5000mAh BATTERY' },\n      { id: 6, short: 'Cameras', icon: '📷', name: 'PRO TRIPLE-CAMERA ARRAY',  btn: 'MOUNT CAMERA ARRAY' },\n      { id: 7, short: 'Screws',  icon: '🪛', name: 'EMI SHIELD & 6 SCREWS',    btn: 'HOLD TO SCREW' },\n      { id: 8, short: 'OLED',    icon: '✨', name: 'IP68 GASKET & OLED',       btn: 'SEAL IP68 & OLED' },\n      { id: 9, short: 'QA Test', icon: '✅', name: 'POWER-ON QA DIAGNOSTICS',  btn: 'RUN POWER-ON QA TEST' }\n    ];\n\n    const SCREW_POS = [\n      { x: -0.76, z: -1.56 }, { x: 0.76, z: -1.56 },\n      { x: -0.76, z:  0.00 }, { x: 0.76, z:  0.00 },\n      { x: -0.76, z:  1.56 }, { x: 0.76, z:  1.56 }\n    ];\n\n    const state = {\n      mode: null,\n      running: false,\n      inspectMode: false,\n      macroMode: false,\n      cash: 0,\n      combo: 1.0,\n      bestCombo: 1.0,\n      shipped: 0,\n      qaSum: 0,\n      timeLeft: 180,\n      step: 0,\n      busy: false,\n      colorwayIdx: 0,\n      screwsDone: [null, null, null, null, null, null],\n      activeScrew: 0,\n      isDriving: false,\n      torque: 0,\n      qaScore: 100,\n      qaBooting: false,\n      qaBootTimer: 0,\n      conveyorState: 'idle',\n      phoneTargetX: 0,\n      conveyorSpeed: 9.5,\n      upgrades: { conveyor: false, clutch: false, turbo: false, margin: false }\n    };\n\n    class AudioEngine {\n      constructor() {\n        this.ctx = null;\n        this.muted = false;\n        this.driverOsc = null;\n        this.driverGain = null;\n      }\n      init() {\n        try {\n          if (!this.ctx) {\n            const AC = window.AudioContext || window.webkitAudioContext;\n            if (AC) this.ctx = new AC();\n          }\n          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();\n        } catch (_) {}\n      }\n      toggle() {\n        this.muted = !this.muted;\n        if (this.muted) this.stopDriver();\n        return this.muted;\n      }\n      tone(type, f1, f2, dur, vol = 0.09) {\n        if (this.muted || !this.ctx) return;\n        try {\n          const t = this.ctx.currentTime;\n          const osc = this.ctx.createOscillator();\n          const g = this.ctx.createGain();\n          osc.type = type;\n          osc.frequency.setValueAtTime(f1, t);\n          osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);\n          g.gain.setValueAtTime(vol, t);\n          g.gain.exponentialRampToValueAtTime(0.0008, t + dur);\n          osc.connect(g).connect(this.ctx.destination);\n          osc.start(t);\n          osc.stop(t + dur + 0.02);\n        } catch (_) {}\n      }\n      conveyor() { this.tone('sawtooth', 58, 92, 0.38, 0.045); }\n      paste() { this.tone('sine', 240, 130, 0.24, 0.08); }\n      snap() { this.tone('sine', 520, 1280, 0.075, 0.12); }\n      gasket() { this.tone('triangle', 680, 960, 0.42, 0.06); }\n      clutchClick() {\n        this.tone('sine', 960, 1640, 0.07, 0.14);\n        setTimeout(() => this.tone('triangle', 1420, 1880, 0.08, 0.1), 55);\n      }\n      overTorque() { this.tone('square', 150, 72, 0.22, 0.09); }\n      bootChime() {\n        if (this.muted || !this.ctx) return;\n        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {\n          setTimeout(() => this.tone('sine', f, f * 1.01, 0.26, 0.075), i * 80);\n        });\n      }\n      cash() {\n        if (this.muted || !this.ctx) return;\n        this.tone('triangle', 987.77, 987.77, 0.16, 0.11);\n        setTimeout(() => this.tone('triangle', 1318.51, 1318.51, 0.28, 0.12), 75);\n      }\n      startDriver() {\n        if (this.muted || !this.ctx || this.driverOsc) return;\n        try {\n          const t = this.ctx.currentTime;\n          this.driverOsc = this.ctx.createOscillator();\n          this.driverGain = this.ctx.createGain();\n          this.driverOsc.type = 'sawtooth';\n          this.driverOsc.frequency.setValueAtTime(190, t);\n          this.driverGain.gain.setValueAtTime(0.001, t);\n          this.driverGain.gain.linearRampToValueAtTime(0.05, t + 0.04);\n          this.driverOsc.connect(this.driverGain).connect(this.ctx.destination);\n          this.driverOsc.start(t);\n        } catch (_) {}\n      }\n      updateDriver(p) {\n        if (this.driverOsc && this.ctx) {\n          this.driverOsc.frequency.setTargetAtTime(190 + p * 390, this.ctx.currentTime, 0.02);\n        }\n      }\n      stopDriver() {\n        if (this.driverOsc) {\n          try {\n            this.driverGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.02);\n            this.driverOsc.stop(this.ctx.currentTime + 0.05);\n          } catch (_) {}\n          this.driverOsc = null;\n          this.driverGain = null;\n        }\n      }\n    }\n    const sfx = new AudioEngine();\n\n    // =========================================================================\n    // 2. INSTANT UI BINDING (BOUND FIRST SO PLAY NEVER FAILS!)\n    // =========================================================================\n    const pipsRow = document.getElementById('pips-row');\n    const stepsGrid = document.getElementById('steps-grid');\n    const swatchWrap = document.getElementById('color-swatches');\n    let toastTimer = null;\n\n    function showToast(msg, type = '') {\n      const el = document.getElementById('toast');\n      el.textContent = msg;\n      el.className = `show ${type}`;\n      clearTimeout(toastTimer);\n      toastTimer = setTimeout(() => { el.className = ''; }, 1450);\n    }\n\n    STEPS.forEach(st => {\n      const pip = document.createElement('div');\n      pip.className = 'pip';\n      pip.dataset.idx = st.id;\n      pipsRow.appendChild(pip);\n\n      const tile = document.createElement('button');\n      tile.className = 'step-tile';\n      tile.dataset.idx = st.id;\n      tile.innerHTML = `<span class=\"t-icon\">${st.icon}</span><span class=\"t-lbl\">${st.short}</span>`;\n      tile.addEventListener('click', () => {\n        if (st.id === state.step && st.id !== 7) executeStep(st.id);\n      });\n      stepsGrid.appendChild(tile);\n    });\n\n    const SHOP_ITEMS = [\n      { key: 'clutch',   id: 'buy-clutch',   cost: 720 },\n      { key: 'conveyor', id: 'buy-conveyor', cost: 800 },\n      { key: 'turbo',    id: 'buy-turbo',    cost: 960 },\n      { key: 'margin',   id: 'buy-margin',   cost: 1200 }\n    ];\n\n    function refreshShop() {\n      SHOP_ITEMS.forEach(item => {\n        const b = document.getElementById(item.id);\n        if (state.upgrades[item.key]) {\n          b.textContent = 'OWNED';\n          b.className = 'buy-btn owned';\n          b.disabled = true;\n        } else {\n          b.textContent = `$${item.cost}`;\n          b.className = 'buy-btn';\n          b.disabled = state.cash < item.cost;\n        }\n      });\n    }\n\n    SHOP_ITEMS.forEach(item => {\n      document.getElementById(item.id).addEventListener('click', () => {\n        if (state.upgrades[item.key] || state.cash < item.cost) return;\n        state.cash -= item.cost; J9.cash(state.cash); setTimeout(() => J9.save('pho', state.upgrades), 0);\n        state.upgrades[item.key] = true;\n        sfx.cash();\n        refreshShop();\n        renderUI();\n        showToast('Upgrade Installed!', 'success');\n      });\n    });\n\n    document.getElementById('btn-start-rush').addEventListener('click', () => startShift('rush'));\n    document.getElementById('btn-start-chill').addEventListener('click', () => startShift('chill'));\n    document.getElementById('btn-new-shift').addEventListener('click', () => {\n      document.getElementById('summary-modal').classList.add('hidden');\n      document.getElementById('mode-modal').classList.remove('hidden');\n    });\n    document.getElementById('btn-mode').addEventListener('click', () => {\n      document.getElementById('btn-close-mode').classList.remove('hidden');\n      document.getElementById('mode-modal').classList.remove('hidden');\n    });\n    document.getElementById('btn-close-mode').addEventListener('click', () => {\n      document.getElementById('mode-modal').classList.add('hidden');\n    });\n    document.getElementById('btn-shop').addEventListener('click', () => {\n      refreshShop();\n      document.getElementById('shop-modal').classList.remove('hidden');\n    });\n    document.getElementById('btn-close-shop').addEventListener('click', () => {\n      document.getElementById('shop-modal').classList.add('hidden');\n    });\n    document.getElementById('btn-sfx').addEventListener('click', (e) => {\n      const m = sfx.toggle();\n      e.currentTarget.textContent = m ? 'Muted' : 'Sound';\n    });\n    document.getElementById('btn-inspect').addEventListener('click', () => setInspectMode(!state.inspectMode));\n    document.getElementById('btn-exit-inspect').addEventListener('click', () => setInspectMode(false));\n    document.getElementById('btn-macro').addEventListener('click', () => {\n      if (state.inspectMode) setInspectMode(false);\n      state.macroMode = !state.macroMode;\n      pcbRakeLight.intensity = state.macroMode ? 2.4 : 1.15;\n      computeCameraTargets();\n      renderUI();\n      showToast(state.macroMode ? 'Macro PCB View ON' : 'Standard View', '');\n    });\n    document.getElementById('btn-reset-view').addEventListener('click', () => {\n      camera.position.set(0, 5.5, 4.2);\n      controls.target.set(0, 0.35, 0);\n      controls.update();\n    });\n    document.getElementById('explode-slider').addEventListener('input', (e) => applyExplode(Number(e.target.value)));\n\n    COLORWAYS.forEach((cw, idx) => {\n      const btn = document.createElement('button');\n      btn.className = 'swatch' + (idx === 0 ? ' active' : '');\n      btn.style.background = cw.hex;\n      btn.title = cw.name;\n      btn.addEventListener('click', () => {\n        state.colorwayIdx = idx;\n        if (parts.chassis) {\n          const body = parts.chassis.getObjectByName('chassis_body');\n          const pbr = getTitaniumPBR(idx);\n          if (body && pbr) {\n            body.material.map = pbr.map;\n            body.material.normalMap = pbr.normalMap;\n            body.material.roughnessMap = pbr.roughnessMap;\n            body.material.needsUpdate = true;\n          }\n        }\n        swatchWrap.querySelectorAll('.swatch').forEach((s, i) => s.classList.toggle('active', i === idx));\n      });\n      swatchWrap.appendChild(btn);\n    });\n\n    // =========================================================================\n    // 3. THREE.JS SCENE, LIGHTING & STUDIO ENVIRONMENT\n    // =========================================================================\n    const stageWrap = document.getElementById('stage-wrap');\n    const scene = new THREE.Scene();\n    scene.background = new THREE.Color('#090C12');\n    scene.fog = new THREE.Fog('#090C12', 16, 38);\n\n    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);\n    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });\n    renderer.setPixelRatio(Math.min(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2));\n    renderer.shadowMap.enabled = true;\n    renderer.shadowMap.type = THREE.PCFSoftShadowMap;\n    renderer.toneMapping = THREE.ACESFilmicToneMapping;\n    renderer.toneMappingExposure = 1.06;\n    stageWrap.appendChild(renderer.domElement);\n\n    const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy());\n\n    function applyRoomEnvironment() {\n      if (!RoomEnvironmentClass) return;\n      try {\n        const pmrem = new THREE.PMREMGenerator(renderer);\n        const env = new RoomEnvironmentClass();\n        scene.environment = pmrem.fromScene(env, 0.04).texture;\n        env.dispose();\n        pmrem.dispose();\n      } catch (_) {}\n    }\n\n    const controls = new OrbitControls(camera, renderer.domElement);\n    controls.enableDamping = true;\n    controls.dampingFactor = 0.08;\n    controls.enabled = false;\n\n    // 3-Point Cleanroom Studio Lighting + Raking PCB Specular Light\n    scene.add(new THREE.HemisphereLight('#E0F2FE', '#141C2B', 0.7));\n    const keyLight = new THREE.DirectionalLight('#FFFFFF', 1.65);\n    keyLight.position.set(3.4, 9.8, 4.6);\n    keyLight.castShadow = true;\n    keyLight.shadow.mapSize.set(1024, 1024);\n    keyLight.shadow.camera.left = -6;\n    keyLight.shadow.camera.right = 6;\n    keyLight.shadow.camera.top = 6;\n    keyLight.shadow.camera.bottom = -6;\n    keyLight.shadow.bias = -0.0004;\n    scene.add(keyLight);\n\n    const rimLight = new THREE.PointLight('#38BDF8', 2.4, 18);\n    rimLight.position.set(-4.6, 3.8, -3.6);\n    scene.add(rimLight);\n\n    const fillLight = new THREE.PointLight('#FFEAD5', 1.1, 16);\n    fillLight.position.set(4.5, 2.8, -2.5);\n    scene.add(fillLight);\n\n    const pcbRakeLight = new THREE.DirectionalLight('#E0F2FE', 1.15);\n    pcbRakeLight.position.set(-4.2, 2.1, 3.2);\n    scene.add(pcbRakeLight);\n\n    // =========================================================================\n    // 4. FAST 720p HD PROCEDURAL PBR TEXTURE SYNTHESIZER\n    // =========================================================================\n    function createCanvas(w, h) {\n      const c = document.createElement('canvas');\n      c.width = w; c.height = h;\n      return c;\n    }\n\n    function finalizeTex(canvas, isColor = true, repeatX = 1, repeatY = 1) {\n      const tex = new THREE.CanvasTexture(canvas);\n      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;\n      tex.anisotropy = MAX_ANISO;\n      if (repeatX !== 1 || repeatY !== 1) {\n        tex.wrapS = THREE.RepeatWrapping;\n        tex.wrapT = THREE.RepeatWrapping;\n        tex.repeat.set(repeatX, repeatY);\n      }\n      tex.needsUpdate = true;\n      return tex;\n    }\n\n    // Fast Sobel Normal Map Generator (downsampled to 360px if > 512 for <15ms mobile boot)\n    function heightToNormalTex(heightCanvas, strength = 2.0, repeatX = 1, repeatY = 1) {\n      const w = Math.min(heightCanvas.width, 512);\n      const h = Math.min(heightCanvas.height, 512);\n      const tmp = createCanvas(w, h);\n      const tCtx = tmp.getContext('2d');\n      tCtx.drawImage(heightCanvas, 0, 0, w, h);\n      const src = tCtx.getImageData(0, 0, w, h).data;\n      const outImg = tCtx.createImageData(w, h);\n      const dst = outImg.data;\n      const inv255 = 1 / 255;\n\n      for (let y = 0; y < h; y++) {\n        const ym = (y > 0 ? y - 1 : 0) * w;\n        const yc = y * w;\n        const yp = (y < h - 1 ? y + 1 : h - 1) * w;\n        for (let x = 0; x < w; x++) {\n          const xm = x > 0 ? x - 1 : 0;\n          const xp = x < w - 1 ? x + 1 : w - 1;\n          const tl = src[(ym + xm) << 2] * inv255;\n          const tc = src[(ym + x)  << 2] * inv255;\n          const tr = src[(ym + xp) << 2] * inv255;\n          const ml = src[(yc + xm) << 2] * inv255;\n          const mr = src[(yc + xp) << 2] * inv255;\n          const bl = src[(yp + xm) << 2] * inv255;\n          const bc = src[(yp + x)  << 2] * inv255;\n          const br = src[(yp + xp) << 2] * inv255;\n\n          const dx = (tr + 2 * mr + br - tl - 2 * ml - bl) * strength;\n          const dy = (bl + 2 * bc + br - tl - 2 * tc - tr) * strength;\n          const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);\n\n          const idx = (yc + x) << 2;\n          dst[idx]     = ((dx * inv) * 0.5 + 0.5) * 255;\n          dst[idx + 1] = ((-dy * inv) * 0.5 + 0.5) * 255;\n          dst[idx + 2] = (inv * 0.5 + 0.5) * 255;\n          dst[idx + 3] = 255;\n        }\n      }\n      tCtx.putImageData(outImg, 0, 0);\n      return finalizeTex(tmp, false, repeatX, repeatY);\n    }\n\n    // 4A. 720x720 ESD Cleanroom Workbench Mat PBR\n    function synthesizeESDMatPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#0D1724'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n\n      ctxA.strokeStyle = 'rgba(56, 189, 248, 0.14)'; ctxA.lineWidth = 1.5;\n      ctxH.strokeStyle = '#6C6C6C'; ctxH.lineWidth = 1.5;\n      for (let i = 0; i <= S; i += 36) {\n        ctxA.beginPath(); ctxA.moveTo(i, 0); ctxA.lineTo(i, S); ctxA.stroke();\n        ctxA.beginPath(); ctxA.moveTo(0, i); ctxA.lineTo(S, i); ctxA.stroke();\n        ctxH.beginPath(); ctxH.moveTo(i, 0); ctxH.lineTo(i, S); ctxH.stroke();\n        ctxH.beginPath(); ctxH.moveTo(0, i); ctxH.lineTo(S, i); ctxH.stroke();\n      }\n      ctxA.strokeStyle = 'rgba(56, 189, 248, 0.35)'; ctxA.lineWidth = 3;\n      ctxA.strokeRect(24, 24, S - 48, S - 48);\n      ctxA.fillStyle = 'rgba(125, 211, 252, 0.55)';\n      ctxA.font = '700 20px ui-monospace, monospace';\n      ctxA.fillText('ESD-SAFE CLEANROOM MAT · ISO CLASS 5', 42, 62);\n      ctxA.fillText('CM GRID · GROUNDED 1MΩ', 42, S - 40);\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 1.4) };\n    }\n\n    // 4B. 720x720 Ribbed Factory Conveyor Belt PBR\n    function synthesizeConveyorPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#141922'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#555555'; ctxH.fillRect(0, 0, S, S);\n\n      for (let x = 0; x < S; x += 60) {\n        ctxA.fillStyle = '#1E2532'; ctxA.fillRect(x, 0, 26, S);\n        ctxH.fillStyle = '#D2D2D2'; ctxH.fillRect(x, 0, 26, S);\n      }\n      ctxA.fillStyle = '#FBBF24';\n      ctxA.fillRect(0, 14, S, 12);\n      ctxA.fillRect(0, S - 26, S, 12);\n      return { map: finalizeTex(cA, true, 8, 1), normalMap: heightToNormalTex(cH, 2.2, 8, 1) };\n    }\n\n    // 4C. 720x720 Brushed CNC Titanium Chassis PBR (Cached per colorway)\n    const titaniumPBRCache = {};\n    function getTitaniumPBR(idx) {\n      if (titaniumPBRCache[idx]) return titaniumPBRCache[idx];\n      const cw = COLORWAYS[idx] || COLORWAYS[0];\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      const cR = createCanvas(S, S), ctxR = cR.getContext('2d');\n\n      const grad = ctxA.createLinearGradient(0, 0, S, S);\n      grad.addColorStop(0, cw.base);\n      grad.addColorStop(0.5, cw.dark);\n      grad.addColorStop(1, cw.base);\n      ctxA.fillStyle = grad; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      ctxR.fillStyle = '#4A4A4A'; ctxR.fillRect(0, 0, S, S);\n\n      for (let y = 0; y < S; y += 3) {\n        const a = 0.04 + (y % 9) * 0.008;\n        ctxA.fillStyle = y % 6 === 0 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;\n        ctxA.fillRect(0, y, S, 1);\n        ctxH.fillStyle = y % 6 === 0 ? '#909090' : '#707070';\n        ctxH.fillRect(0, y, S, 1);\n      }\n      const pbr = {\n        map: finalizeTex(cA, true),\n        normalMap: heightToNormalTex(cH, 1.5),\n        roughnessMap: finalizeTex(cR, false)\n      };\n      titaniumPBRCache[idx] = pbr;\n      return pbr;\n    }\n\n    // 4D. 720x720 Flagship UPHONE U9 REV 4.2 HDI Logic Board PCB PBR\n    function synthesizePCBPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      const cR = createCanvas(S, S), ctxR = cR.getContext('2d');\n      const cM = createCanvas(S, S), ctxM = cM.getContext('2d');\n\n      ctxA.fillStyle = '#071B17'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#606060'; ctxH.fillRect(0, 0, S, S);\n      ctxR.fillStyle = '#525252'; ctxR.fillRect(0, 0, S, S);\n      ctxM.fillStyle = '#121212'; ctxM.fillRect(0, 0, S, S);\n\n      // Woven FR-4 fiberglass micro-grid\n      ctxA.fillStyle = 'rgba(20, 62, 52, 0.24)';\n      ctxH.fillStyle = '#6B6B6B';\n      for (let i = 0; i < S; i += 8) {\n        ctxA.fillRect(0, i, S, 1); ctxA.fillRect(i, 0, 1, S);\n        ctxH.fillRect(0, i, S, 1); ctxH.fillRect(i, 0, 1, S);\n      }\n\n      // 45-degree routed copper traces & serpentine differential pairs\n      const drawTrace = (pts, width = 2.4) => {\n        ctxA.strokeStyle = '#15614A'; ctxH.strokeStyle = '#B8B8B8';\n        ctxR.strokeStyle = '#383838'; ctxM.strokeStyle = '#484848';\n        [ctxA, ctxH, ctxR, ctxM].forEach(ctx => {\n          ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';\n          ctx.beginPath();\n          pts.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));\n          ctx.stroke();\n        });\n      };\n\n      for (let b = 0; b < 14; b++) {\n        const off = b * 7;\n        drawTrace([[48 + off, 55], [48 + off, 190], [115 + off, 255], [115 + off, 580], [72 + off, 625]], 2.2);\n      }\n      for (let b = 0; b < 12; b++) {\n        const off = b * 7;\n        drawTrace([[540 + off, 70], [540 + off, 230], [475 + off, 295], [475 + off, 595]], 2.2);\n      }\n      for (let pair = 0; pair < 4; pair++) {\n        const baseY = 470 + pair * 28;\n        const pts = [[185, baseY]];\n        for (let s = 0; s < 10; s++) {\n          const sx = 205 + s * 22;\n          const sy = s % 2 === 0 ? baseY - 9 : baseY + 9;\n          pts.push([sx, sy], [sx + 10, sy]);\n        }\n        pts.push([440, baseY]);\n        drawTrace(pts, 2.4);\n      }\n\n      // ENIG Immersion Gold micro-via stitching & test pads\n      const drawVia = (vx, vy, r = 5) => {\n        ctxA.fillStyle = '#E5C158'; ctxA.beginPath(); ctxA.arc(vx, vy, r, 0, Math.PI * 2); ctxA.fill();\n        ctxH.fillStyle = '#EAEAEA'; ctxH.beginPath(); ctxH.arc(vx, vy, r, 0, Math.PI * 2); ctxH.fill();\n        ctxR.fillStyle = '#262626'; ctxR.beginPath(); ctxR.arc(vx, vy, r, 0, Math.PI * 2); ctxR.fill();\n        ctxM.fillStyle = '#FFFFFF'; ctxM.beginPath(); ctxM.arc(vx, vy, r, 0, Math.PI * 2); ctxM.fill();\n        ctxA.fillStyle = '#040908'; ctxA.beginPath(); ctxA.arc(vx, vy, r * 0.42, 0, Math.PI * 2); ctxA.fill();\n        ctxM.fillStyle = '#000000'; ctxM.beginPath(); ctxM.arc(vx, vy, r * 0.42, 0, Math.PI * 2); ctxM.fill();\n      };\n\n      for (let i = 28; i <= S - 28; i += 26) {\n        drawVia(i, 22, 4.5); drawVia(i, S - 22, 4.5);\n        drawVia(22, i, 4.5); drawVia(S - 22, i, 4.5);\n      }\n      [[64, 64], [S - 64, 64], [64, S - 64], [S - 64, S - 64]].forEach(([mx, my]) => drawVia(mx, my, 18));\n\n      // Micro-silkscreen\n      ctxA.strokeStyle = 'rgba(241, 245, 249, 0.72)'; ctxA.lineWidth = 2;\n      ctxA.strokeRect(190, 120, 320, 260);\n      ctxA.strokeRect(200, 410, 220, 120);\n      ctxA.fillStyle = 'rgba(248, 250, 252, 0.9)';\n      ctxA.font = '800 18px ui-monospace, monospace';\n      ctxA.fillText('UPHONE U9 REV 4.2 · 12-LAYER HDI', 110, 52);\n      ctxA.font = '700 13px ui-monospace, monospace';\n      ctxA.fillText('U101 SOC   U102 LPDDR5X   U103 UFS4.0', 110, 74);\n      ctxA.fillText('PMIC_A   L204   J1-J6   TP1-TP16   RoHS ✓', 150, 686);\n\n      return {\n        map: finalizeTex(cA, true),\n        normalMap: heightToNormalTex(cH, 2.2),\n        roughnessMap: finalizeTex(cR, false),\n        metalnessMap: finalizeTex(cM, false)\n      };\n    }\n\n    // 4E. 720x720 SUB-IO REV 3.1 / USB-PD 65W Sub-Board PBR\n    function synthesizeSubBoardPCBPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      const cR = createCanvas(S, S), ctxR = cR.getContext('2d');\n      const cM = createCanvas(S, S), ctxM = cM.getContext('2d');\n\n      ctxA.fillStyle = '#071B17'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#646464'; ctxH.fillRect(0, 0, S, S);\n      ctxR.fillStyle = '#505050'; ctxR.fillRect(0, 0, S, S);\n      ctxM.fillStyle = '#121212'; ctxM.fillRect(0, 0, S, S);\n\n      for (let i = 0; i < 6; i++) {\n        const y = 180 + i * 52;\n        ctxA.strokeStyle = '#186B51'; ctxA.lineWidth = 14;\n        ctxH.strokeStyle = '#C8C8C8'; ctxH.lineWidth = 14;\n        ctxM.strokeStyle = '#555555'; ctxM.lineWidth = 14;\n        [ctxA, ctxH, ctxM].forEach(ctx => {\n          ctx.beginPath(); ctx.moveTo(70, y); ctx.lineTo(360, y); ctx.lineTo(420, y - 35); ctx.lineTo(650, y - 35); ctx.stroke();\n        });\n      }\n      for (let x = 44; x < S - 44; x += 36) {\n        [36, S - 36].forEach(y => {\n          ctxA.fillStyle = '#E5C158'; ctxA.beginPath(); ctxA.arc(x, y, 6, 0, Math.PI * 2); ctxA.fill();\n          ctxM.fillStyle = '#FFFFFF'; ctxM.beginPath(); ctxM.arc(x, y, 6, 0, Math.PI * 2); ctxM.fill();\n          ctxA.fillStyle = '#050D0B'; ctxA.beginPath(); ctxA.arc(x, y, 2.5, 0, Math.PI * 2); ctxA.fill();\n        });\n      }\n      ctxA.fillStyle = 'rgba(248, 250, 252, 0.9)';\n      ctxA.font = '800 26px ui-monospace, monospace';\n      ctxA.fillText('SUB-IO REV 3.1 · USB-PD 65W', 48, 108);\n      ctxA.font = '700 18px ui-monospace, monospace';\n      ctxA.fillText('VBUS_5A  CC1/CC2  HAPTIC_DRV  SIM_IO', 48, 640);\n\n      return {\n        map: finalizeTex(cA, true),\n        normalMap: heightToNormalTex(cH, 2.1),\n        roughnessMap: finalizeTex(cR, false),\n        metalnessMap: finalizeTex(cM, false)\n      };\n    }\n\n    function synthesizeSoCTex() {\n      const c = createCanvas(512, 512), ctx = c.getContext('2d');\n      ctx.fillStyle = '#CBD5E1'; ctx.fillRect(0, 0, 512, 512);\n      ctx.strokeStyle = '#64748B'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 476, 476);\n      ctx.fillStyle = '#0F172A'; ctx.beginPath(); ctx.arc(58, 58, 14, 0, Math.PI * 2); ctx.fill();\n      ctx.textAlign = 'center';\n      ctx.font = '800 56px ui-monospace, monospace';\n      ctx.fillText('UPHONE U9', 256, 220);\n      ctx.font = '700 34px ui-monospace, monospace';\n      ctx.fillStyle = '#334155';\n      ctx.fillText('3nm NEURAL SOC', 256, 282);\n      ctx.font = '600 22px ui-monospace, monospace';\n      ctx.fillText('ARMv9 · 2624-TW · BGA', 256, 355);\n      return finalizeTex(c, true);\n    }\n\n    function synthesizeCopperPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#C87544'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#787878'; ctxH.fillRect(0, 0, S, S);\n      for (let x = 110; x <= 610; x += 100) {\n        ctxA.fillStyle = 'rgba(255, 215, 180, 0.24)'; ctxA.fillRect(x, 60, 32, 600);\n        ctxH.fillStyle = '#D8D8D8'; ctxH.fillRect(x, 60, 32, 600);\n      }\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 2.0) };\n    }\n\n    function synthesizeBatteryPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#141922'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      ctxA.strokeStyle = '#334155'; ctxA.lineWidth = 10; ctxA.strokeRect(20, 20, S - 40, S - 40);\n      ctxA.fillStyle = '#7DD3FC'; ctxA.fillRect(54, 68, S - 108, 10);\n      ctxA.fillStyle = '#F8FAFC'; ctxA.textAlign = 'center';\n      ctxA.font = '800 64px ui-monospace, monospace'; ctxA.fillText('5000mAh', 360, 195);\n      ctxA.fillStyle = '#94A3B8'; ctxA.font = '700 28px ui-monospace, monospace';\n      ctxA.fillText('19.35Wh · 3.87V Li-Ion', 360, 250);\n      ctxA.font = '600 22px system-ui, sans-serif';\n      ctxA.fillText('CE  •  ♻ RECYCLE  •  ⚠ DO NOT PUNCTURE', 360, 315);\n      ctxA.fillStyle = '#E2E8F0';\n      for (let x = 140; x < 580; x += 10) ctxA.fillRect(x, 385, (x * 7) % 3 === 0 ? 6 : 3, 84);\n      ctxA.font = '700 18px ui-monospace, monospace'; ctxA.fillText('SN: SL-2026-720P-5000', 360, 502);\n      ctxA.fillStyle = '#7DD3FC'; ctxA.font = '800 24px ui-monospace, monospace';\n      ctxA.fillText('▼ PULL TABS ▼', 360, 625);\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 1.0) };\n    }\n\n    function synthesizeEMIShieldPBR() {\n      const S = 720;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#3B485C'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#808080'; ctxH.fillRect(0, 0, S, S);\n      ctxH.strokeStyle = '#DCDCDC'; ctxH.lineWidth = 14;\n      ctxA.strokeStyle = 'rgba(255,255,255,0.12)'; ctxA.lineWidth = 14;\n      [180, 360, 540].forEach(y => {\n        ctxH.beginPath(); ctxH.moveTo(70, y); ctxH.lineTo(S - 70, y); ctxH.stroke();\n        ctxA.beginPath(); ctxA.moveTo(70, y); ctxA.lineTo(S - 70, y); ctxA.stroke();\n      });\n      ctxA.fillStyle = 'rgba(226, 232, 240, 0.6)';\n      ctxA.font = '700 22px ui-monospace, monospace'; ctxA.textAlign = 'center';\n      ctxA.fillText('EMI SHIELD · 316L STAINLESS', 360, 120);\n      ctxA.fillText('TORQUE SPEC: 0.45 N·m (6x TORX)', 360, 620);\n      return { map: finalizeTex(cA, true), normalMap: heightToNormalTex(cH, 1.9) };\n    }\n\n    function synthesizeKnurlPBR() {\n      const S = 512;\n      const cA = createCanvas(S, S), ctxA = cA.getContext('2d');\n      const cH = createCanvas(S, S), ctxH = cH.getContext('2d');\n      ctxA.fillStyle = '#1E293B'; ctxA.fillRect(0, 0, S, S);\n      ctxH.fillStyle = '#505050'; ctxH.fillRect(0, 0, S, S);\n      ctxA.strokeStyle = 'rgba(56, 189, 248, 0.25)'; ctxA.lineWidth = 3;\n      ctxH.strokeStyle = '#E0E0E0'; ctxH.lineWidth = 4;\n      for (let i = -S; i < S * 2; i += 24) {\n        [ctxA, ctxH].forEach(ctx => {\n          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + S, S); ctx.stroke();\n          ctx.beginPath(); ctx.moveTo(i + S, 0); ctx.lineTo(i, S); ctx.stroke();\n        });\n      }\n      return { map: finalizeTex(cA, true, 2, 3), normalMap: heightToNormalTex(cH, 2.2, 2, 3) };\n    }\n\n    // Live Canvas2D OLED Diagnostic Display\n    const oledCanvas = createCanvas(720, 1280);\n    const oledCtx = oledCanvas.getContext('2d');\n    const oledTex = finalizeTex(oledCanvas, true);\n\n    function drawOLED(phase, progress = 0, score = 100) {\n      const ctx = oledCtx, W = 720, H = 1280;\n      ctx.fillStyle = '#05070B'; ctx.fillRect(0, 0, W, H);\n      if (phase === 'off') {\n        ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 90;\n        ctx.beginPath(); ctx.moveTo(-60, 320); ctx.lineTo(W + 60, 40); ctx.stroke();\n      } else if (phase === 'boot') {\n        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 460);\n        g.addColorStop(0, 'rgba(125,211,252,0.34)'); g.addColorStop(1, 'rgba(5,7,11,1)');\n        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);\n        ctx.fillStyle = '#7DD3FC'; ctx.font = '800 72px system-ui, sans-serif'; ctx.textAlign = 'center';\n        ctx.fillText('UPhone OS', W / 2, 560);\n        ctx.fillStyle = '#94A3B8'; ctx.font = '700 28px ui-monospace, monospace';\n        ctx.fillText('DIAGNOSTIC BOOT...', W / 2, 635);\n        const sweepY = (progress * H) % H;\n        ctx.fillStyle = 'rgba(74, 222, 128, 0.65)'; ctx.fillRect(0, sweepY, W, 18);\n      } else if (phase === 'pass') {\n        const grade = score >= 95 ? 'S' : score >= 85 ? 'A' : score >= 75 ? 'B' : 'C';\n        const col = score >= 85 ? '#4ADE80' : '#FBBF24';\n        ctx.fillStyle = 'rgba(13, 20, 32, 0.94)'; ctx.fillRect(54, 190, W - 108, 860);\n        ctx.strokeStyle = col; ctx.lineWidth = 8; ctx.strokeRect(54, 190, W - 108, 860);\n        ctx.textAlign = 'center'; ctx.fillStyle = col;\n        ctx.font = '800 54px ui-monospace, monospace'; ctx.fillText(`QA PASS · GRADE ${grade}`, W / 2, 315);\n        ctx.fillStyle = '#F8FAFC'; ctx.font = '800 112px ui-monospace, monospace';\n        ctx.fillText(`${score}%`, W / 2, 460);\n        ctx.font = '700 28px ui-monospace, monospace'; ctx.fillStyle = '#4ADE80';\n        ctx.fillText('✓ 120Hz OLED MATRIX PASS', W / 2, 585);\n        ctx.fillText('✓ 5000mAh CELL 100% OK', W / 2, 650);\n        ctx.fillText('✓ TRIPLE CAMERA + LIDAR OK', W / 2, 715);\n        ctx.fillText('✓ 5G mmWAVE + IP68 SEAL OK', W / 2, 780);\n        ctx.fillStyle = '#7DD3FC'; ctx.font = '800 30px ui-monospace, monospace';\n        ctx.fillText('READY FOR DISPATCH', W / 2, 965);\n      }\n      oledTex.needsUpdate = true;\n    }\n    drawOLED('off');\n\n    const esdPBR = synthesizeESDMatPBR();\n    const convPBR = synthesizeConveyorPBR();\n    const pcbPBR = synthesizePCBPBR();\n    const subPcbPBR = synthesizeSubBoardPCBPBR();\n    const socTex = synthesizeSoCTex();\n    const copperPBR = synthesizeCopperPBR();\n    const batPBR = synthesizeBatteryPBR();\n    const emiPBR = synthesizeEMIShieldPBR();\n    const knurlPBR = synthesizeKnurlPBR();\n\n    // =========================================================================\n    // 5. CLEANROOM WORKBENCH, CONVEYOR & 3D SMARTPHONE PARTS (InstancedMesh)\n    // =========================================================================\n    const workbench = new THREE.Mesh(\n      new THREE.BoxGeometry(11.5, 0.4, 7.2),\n      new THREE.MeshPhysicalMaterial({ map: esdPBR.map, normalMap: esdPBR.normalMap, roughness: 0.85, metalness: 0.05 })\n    );\n    workbench.position.set(0, -0.22, 0);\n    workbench.receiveShadow = true;\n    scene.add(workbench);\n\n    const belt = new THREE.Mesh(\n      new THREE.BoxGeometry(28, 0.12, 2.75),\n      new THREE.MeshPhysicalMaterial({ map: convPBR.map, normalMap: convPBR.normalMap, roughness: 0.88, metalness: 0.08 })\n    );\n    belt.position.set(0, -0.05, 0);\n    belt.receiveShadow = true;\n    scene.add(belt);\n\n    const railMat = new THREE.MeshPhysicalMaterial({ color: '#64748B', metalness: 0.88, roughness: 0.24, clearcoat: 0.2 });\n    [-1.48, 1.48].forEach(z => {\n      const rail = new THREE.Mesh(new THREE.BoxGeometry(28, 0.22, 0.16), railMat);\n      rail.position.set(0, 0.04, z);\n      rail.castShadow = true;\n      scene.add(rail);\n    });\n\n    const phoneGroup = new THREE.Group();\n    phoneGroup.name = 'UPHONE';\n    scene.add(phoneGroup);\n\n    const fxGroup = new THREE.Group();\n    scene.add(fxGroup);\n\n    const parts = {\n      chassis: null, cooling: null, pcb: null, usb: null, flex: null,\n      battery: null, camera: null, emi: null, screws: [], gasket: null, oled: null\n    };\n\n    function resetPartsObj() {\n      parts.chassis = null; parts.cooling = null; parts.pcb = null;\n      parts.usb = null; parts.flex = null; parts.battery = null;\n      parts.camera = null; parts.emi = null; parts.screws = [];\n      parts.gasket = null; parts.oled = null;\n    }\n\n    // Shared SMT Materials & InstancedMesh Helper (Zero mergeGeometries crash!)\n    const SMT_MATS = {\n      gold:       new THREE.MeshPhysicalMaterial({ color: '#F0CD68', metalness: 1.0, roughness: 0.16, clearcoat: 0.3 }),\n      tin:        new THREE.MeshPhysicalMaterial({ color: '#E2E8F0', metalness: 0.96, roughness: 0.2 }),\n      steel:      new THREE.MeshPhysicalMaterial({ color: '#CBD5E1', metalness: 0.92, roughness: 0.24, clearcoat: 0.25 }),\n      mlccTan:    new THREE.MeshPhysicalMaterial({ color: '#C28B5B', metalness: 0.1, roughness: 0.35, clearcoat: 0.4 }),\n      resBlack:   new THREE.MeshPhysicalMaterial({ color: '#14181F', metalness: 0.15, roughness: 0.22, clearcoat: 0.6 }),\n      icCharcoal: new THREE.MeshPhysicalMaterial({ color: '#1B2028', metalness: 0.12, roughness: 0.52 }),\n      ferrite:    new THREE.MeshPhysicalMaterial({ color: '#2B313C', metalness: 0.35, roughness: 0.48 }),\n      lcpDark:    new THREE.MeshPhysicalMaterial({ color: '#12151B', metalness: 0.08, roughness: 0.42 }),\n      thermalPad: new THREE.MeshPhysicalMaterial({ color: '#22D3EE', metalness: 0.05, roughness: 0.28, clearcoat: 0.5 }),\n      copperCoil: new THREE.MeshPhysicalMaterial({ color: '#C87544', metalness: 0.92, roughness: 0.22 })\n    };\n\n    const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);\n    const _dummy = new THREE.Object3D();\n\n    function addInstancedBoxes(parent, mat, items, name) {\n      if (!items.length) return;\n      const im = new THREE.InstancedMesh(UNIT_BOX, mat, items.length);\n      im.name = name;\n      im.castShadow = true;\n      im.receiveShadow = true;\n      for (let i = 0; i < items.length; i++) {\n        const it = items[i];\n        _dummy.position.set(it.x, it.y, it.z);\n        _dummy.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);\n        _dummy.scale.set(it.sx, it.sy, it.sz);\n        _dummy.updateMatrix();\n        im.setMatrixAt(i, _dummy.matrix);\n      }\n      im.instanceMatrix.needsUpdate = true;\n      parent.add(im);\n    }\n\n    function buildChassis(cwIdx) {\n      const g = new THREE.Group();\n      g.name = '01_CNC_Titanium_Chassis';\n      const pbr = getTitaniumPBR(cwIdx);\n      const bodyMat = new THREE.MeshPhysicalMaterial({\n        map: pbr.map, normalMap: pbr.normalMap, roughnessMap: pbr.roughnessMap,\n        metalness: 0.88, roughness: 0.32, clearcoat: 0.25\n      });\n\n      const shape = new THREE.Shape();\n      const w = 1.02, h = 1.92, r = 0.22;\n      shape.moveTo(-w + r, -h);\n      shape.lineTo(w - r, -h);\n      shape.quadraticCurveTo(w, -h, w, -h + r);\n      shape.lineTo(w, h - r);\n      shape.quadraticCurveTo(w, h, w - r, h);\n      shape.lineTo(-w + r, h);\n      shape.quadraticCurveTo(-w, h, -w, h - r);\n      shape.lineTo(-w, -h + r);\n      shape.quadraticCurveTo(-w, -h, -w + r, -h);\n\n      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 3 });\n      geo.rotateX(Math.PI / 2);\n      const body = new THREE.Mesh(geo, bodyMat);\n      body.name = 'chassis_body';\n      body.position.y = 0.26;\n      body.castShadow = true;\n      body.receiveShadow = true;\n      g.add(body);\n\n      const cavity = new THREE.Mesh(\n        new THREE.BoxGeometry(1.86, 0.05, 3.66),\n        new THREE.MeshStandardMaterial({ color: '#0B1018', metalness: 0.5, roughness: 0.65 })\n      );\n      cavity.position.y = 0.25;\n      g.add(cavity);\n      return g;\n    }\n\n    function buildVaporChamber() {\n      const g = new THREE.Group();\n      g.name = '02_Vapor_Chamber_Cooling';\n      const plate = new THREE.Mesh(\n        new THREE.BoxGeometry(1.58, 0.032, 2.55),\n        new THREE.MeshPhysicalMaterial({ map: copperPBR.map, normalMap: copperPBR.normalMap, metalness: 0.9, roughness: 0.26, clearcoat: 0.25 })\n      );\n      plate.castShadow = true;\n      g.add(plate);\n\n      const paste = new THREE.Mesh(\n        new THREE.SphereGeometry(0.18, 16, 12),\n        new THREE.MeshPhysicalMaterial({ color: '#38BDF8', roughness: 0.22, metalness: 0.1, clearcoat: 0.85 })\n      );\n      paste.name = 'thermal_paste';\n      paste.position.set(-0.42, 0.02, -0.1);\n      paste.scale.set(0.01, 0.01, 0.01);\n      g.add(paste);\n      return g;\n    }\n\n    function buildPCB() {\n      const g = new THREE.Group();\n      g.name = '03_Logic_Board_PCB';\n\n      const shape = new THREE.Shape();\n      shape.moveTo(-0.42, -1.04);\n      shape.lineTo(0.36, -1.04);\n      shape.lineTo(0.42, -0.96);\n      shape.lineTo(0.42, -0.28);\n      shape.lineTo(0.28, -0.20);\n      shape.lineTo(0.28, 0.98);\n      shape.lineTo(0.20, 1.06);\n      shape.lineTo(-0.36, 1.06);\n      shape.lineTo(-0.42, 0.98);\n      shape.closePath();\n\n      const boardGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.044, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });\n      boardGeo.rotateX(Math.PI / 2);\n      const pos = boardGeo.attributes.position, uv = boardGeo.attributes.uv;\n      for (let i = 0; i < pos.count; i++) {\n        uv.setXY(i, (pos.getX(i) + 0.44) / 0.88, (pos.getZ(i) + 1.06) / 2.14);\n      }\n      uv.needsUpdate = true;\n\n      const boardMesh = new THREE.Mesh(boardGeo, new THREE.MeshPhysicalMaterial({\n        map: pcbPBR.map, normalMap: pcbPBR.normalMap, roughnessMap: pcbPBR.roughnessMap, metalnessMap: pcbPBR.metalnessMap,\n        roughness: 0.34, metalness: 0.55, clearcoat: 0.45, clearcoatRoughness: 0.25\n      }));\n      boardMesh.position.y = 0.022;\n      boardMesh.castShadow = true;\n      boardMesh.receiveShadow = true;\n      g.add(boardMesh);\n\n      const topY = 0.03;\n      const socLid = new THREE.Mesh(\n        new THREE.BoxGeometry(0.36, 0.024, 0.36),\n        new THREE.MeshPhysicalMaterial({ map: socTex, metalness: 0.88, roughness: 0.2, clearcoat: 0.45 })\n      );\n      socLid.position.set(-0.06, topY + 0.03, -0.26);\n      socLid.castShadow = true;\n      g.add(socLid);\n\n      const ics = [\n        { x: -0.06, y: topY + 0.01, z: -0.26, sx: 0.42, sy: 0.02, sz: 0.42 },\n        { x: -0.08, y: topY + 0.014, z: 0.22, sx: 0.28, sy: 0.028, sz: 0.32 },\n        { x: -0.08, y: topY + 0.014, z: 0.58, sx: 0.26, sy: 0.028, sz: 0.28 },\n        { x: -0.18, y: topY + 0.012, z: -0.72, sx: 0.18, sy: 0.024, sz: 0.18 },\n        { x:  0.08, y: topY + 0.012, z: -0.72, sx: 0.16, sy: 0.024, sz: 0.16 }\n      ];\n      addInstancedBoxes(g, SMT_MATS.icCharcoal, ics, 'pcb_ics');\n      addInstancedBoxes(g, SMT_MATS.thermalPad, [{ x: 0.19, y: topY + 0.01, z: -0.26, sx: 0.06, sy: 0.018, sz: 0.34 }], 'pcb_thermal_pad');\n\n      const ferrites = [], tins = [], caps = [], ress = [], steels = [], lcps = [], golds = [];\n      [[-0.28, -0.52], [-0.18, -0.52], [-0.08, -0.52], [0.02, -0.52], [0.14, 0.14], [0.14, 0.28]].forEach(([ix, iz]) => {\n        ferrites.push({ x: ix, y: topY + 0.016, z: iz, sx: 0.068, sy: 0.032, sz: 0.068 });\n        tins.push({ x: ix, y: topY + 0.008, z: iz - 0.026, sx: 0.074, sy: 0.016, sz: 0.022 });\n        tins.push({ x: ix, y: topY + 0.008, z: iz + 0.026, sx: 0.074, sy: 0.016, sz: 0.022 });\n      });\n\n      // RF EMI Fence & Mini-Shield\n      const fW = 0.44, fD = 0.26, fX = -0.06, fZ = 0.88;\n      steels.push({ x: fX, y: topY + 0.018, z: fZ - fD / 2, sx: fW, sy: 0.036, sz: 0.014 });\n      steels.push({ x: fX, y: topY + 0.018, z: fZ + fD / 2, sx: fW, sy: 0.036, sz: 0.014 });\n      steels.push({ x: fX - fW / 2, y: topY + 0.018, z: fZ, sx: 0.014, sy: 0.036, sz: fD });\n      steels.push({ x: fX + fW / 2, y: topY + 0.018, z: fZ, sx: 0.014, sy: 0.036, sz: fD });\n      steels.push({ x: fX - 0.07, y: topY + 0.036, z: fZ, sx: fW * 0.62, sy: 0.008, sz: fD * 0.88 });\n\n      // 120+ Instanced 3D SMD Capacitors & Resistors\n      const pushSMD = (x, z, ry, isCap) => {\n        (isCap ? caps : ress).push({ x, y: topY + 0.008, z, ry, sx: 0.026, sy: 0.015, sz: 0.015 });\n        const dx = Math.cos(ry) * 0.012, dz = -Math.sin(ry) * 0.012;\n        tins.push({ x: x - dx, y: topY + 0.008, z: z - dz, ry, sx: 0.009, sy: 0.016, sz: 0.016 });\n        tins.push({ x: x + dx, y: topY + 0.008, z: z + dz, ry, sx: 0.009, sy: 0.016, sz: 0.016 });\n      };\n      for (let i = 0; i < 16; i++) pushSMD(-0.31, -0.45 + i * 0.036, 0, i % 3 !== 0);\n      for (let i = 0; i < 14; i++) pushSMD(-0.31, 0.14 + i * 0.038, 0, i % 2 === 0);\n      for (let i = 0; i < 14; i++) pushSMD(0.28, -0.92 + i * 0.042, 0, i % 3 !== 1);\n      for (let i = 0; i < 12; i++) pushSMD(-0.28 + i * 0.044, -0.02, Math.PI / 2, i % 2 === 0);\n      for (let i = 0; i < 12; i++) pushSMD(-0.28 + i * 0.042, 0.41, Math.PI / 2, i % 3 !== 0);\n      for (let i = 0; i < 10; i++) pushSMD(-0.26 + i * 0.046, -0.88, Math.PI / 2, i % 2 === 1);\n      for (let i = 0; i < 10; i++) pushSMD(0.14, 0.42 + i * 0.034, 0, i % 2 === 0);\n      for (let i = 0; i < 10; i++) pushSMD(-0.34, -0.92 + i * 0.038, 0, i % 2 === 0);\n\n      // 6 Gold FPC Board-to-Board Connectors + Grounding Clips\n      [[0.18, -0.94, 0], [0.22, -0.56, Math.PI / 2], [0.18, 0.02, Math.PI / 2],\n       [0.18, 0.84, Math.PI / 2], [-0.28, 0.88, 0], [-0.04, -0.96, 0]].forEach(([cx, cz, ry]) => {\n        lcps.push({ x: cx, y: topY + 0.012, z: cz, ry, sx: 0.16, sy: 0.024, sz: 0.055 });\n        for (let p = -5; p <= 5; p++) {\n          const off = p * 0.012;\n          golds.push({ x: cx + Math.cos(ry) * off, y: topY + 0.014, z: cz - Math.sin(ry) * off, ry, sx: 0.006, sy: 0.028, sz: 0.062 });\n        }\n      });\n      [[-0.38, -0.65], [-0.38, 0.35], [0.36, -0.82], [0.22, 0.98]].forEach(([gx, gz]) => {\n        golds.push({ x: gx, y: topY + 0.014, z: gz, rx: 0.25, sx: 0.032, sy: 0.028, sz: 0.065 });\n      });\n\n      addInstancedBoxes(g, SMT_MATS.ferrite, ferrites, 'pcb_inductors');\n      addInstancedBoxes(g, SMT_MATS.steel, steels, 'pcb_rf_shield');\n      addInstancedBoxes(g, SMT_MATS.mlccTan, caps, 'pcb_mlcc_caps');\n      addInstancedBoxes(g, SMT_MATS.resBlack, ress, 'pcb_smd_resistors');\n      addInstancedBoxes(g, SMT_MATS.tin, tins, 'pcb_solder_pads');\n      addInstancedBoxes(g, SMT_MATS.lcpDark, lcps, 'pcb_fpc_housings');\n      addInstancedBoxes(g, SMT_MATS.gold, golds, 'pcb_gold_pins');\n\n      // 2 Coaxial U.FL RF Jacks\n      const uflGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.024, 12);\n      [[0.22, 0.72], [0.22, -0.34]].forEach(([ux, uz]) => {\n        const jack = new THREE.Mesh(uflGeo, SMT_MATS.gold);\n        jack.position.set(ux, topY + 0.012, uz);\n        g.add(jack);\n      });\n      return g;\n    }\n\n    function buildUSBDaughterboard() {\n      const g = new THREE.Group();\n      g.name = '04_Haptic_USBC_SubBoard';\n\n      const shape = new THREE.Shape();\n      shape.moveTo(-0.82, -0.22); shape.lineTo(-0.24, -0.22); shape.lineTo(-0.18, -0.26);\n      shape.lineTo(0.18, -0.26);  shape.lineTo(0.24, -0.22);  shape.lineTo(0.82, -0.22);\n      shape.lineTo(0.82, 0.22);   shape.lineTo(-0.82, 0.22);  shape.closePath();\n\n      const subGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 2 });\n      subGeo.rotateX(Math.PI / 2);\n      const pos = subGeo.attributes.position, uv = subGeo.attributes.uv;\n      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 0.84) / 1.68, (pos.getZ(i) + 0.28) / 0.54);\n      uv.needsUpdate = true;\n\n      const subBoard = new THREE.Mesh(subGeo, new THREE.MeshPhysicalMaterial({\n        map: subPcbPBR.map, normalMap: subPcbPBR.normalMap, roughnessMap: subPcbPBR.roughnessMap, metalnessMap: subPcbPBR.metalnessMap,\n        roughness: 0.34, metalness: 0.55, clearcoat: 0.45\n      }));\n      subBoard.position.y = 0.02;\n      subBoard.castShadow = true;\n      g.add(subBoard);\n\n      const topY = 0.028;\n      const steels = [\n        { x: 0, y: topY + 0.048, z: 0.11, sx: 0.32, sy: 0.095, sz: 0.24 },\n        { x: -0.52, y: topY + 0.044, z: -0.01, sx: 0.50, sy: 0.088, sz: 0.32 },\n        { x: 0.52, y: topY + 0.032, z: -0.01, sx: 0.46, sy: 0.065, sz: 0.32 }\n      ];\n      const lcps = [\n        { x: 0, y: topY + 0.048, z: 0.215, sx: 0.26, sy: 0.062, sz: 0.05 },\n        { x: 0.52, y: topY + 0.066, z: -0.01, sx: 0.36, sy: 0.01, sz: 0.22 },\n        { x: -0.02, y: topY + 0.012, z: -0.18, sx: 0.18, sy: 0.024, sz: 0.055 }\n      ];\n      const golds = [\n        { x: 0, y: topY + 0.048, z: 0.21, sx: 0.22, sy: 0.016, sz: 0.06 },\n        { x: -0.25, y: topY + 0.012, z: -0.01, sx: 0.05, sy: 0.025, sz: 0.08 }\n      ];\n      for (let p = -5; p <= 5; p++) golds.push({ x: -0.02 + p * 0.014, y: topY + 0.014, z: -0.18, sx: 0.006, sy: 0.028, sz: 0.062 });\n\n      const caps = [], ress = [], tins = [];\n      for (let i = 0; i < 20; i++) {\n        const sx = -0.24 + (i % 10) * 0.048;\n        const sz = i < 10 ? -0.04 : -0.11;\n        (i % 2 === 0 ? caps : ress).push({ x: sx, y: topY + 0.007, z: sz, sx: 0.022, sy: 0.014, sz: 0.014 });\n        tins.push({ x: sx - 0.01, y: topY + 0.007, z: sz, sx: 0.008, sy: 0.015, sz: 0.015 });\n        tins.push({ x: sx + 0.01, y: topY + 0.007, z: sz, sx: 0.008, sy: 0.015, sz: 0.015 });\n      }\n\n      addInstancedBoxes(g, SMT_MATS.steel, steels, 'sub_steel');\n      addInstancedBoxes(g, SMT_MATS.lcpDark, lcps, 'sub_lcp');\n      addInstancedBoxes(g, SMT_MATS.gold, golds, 'sub_gold');\n      addInstancedBoxes(g, SMT_MATS.copperCoil, [{ x: -0.52, y: topY + 0.09, z: -0.01, sx: 0.28, sy: 0.014, sz: 0.16 }], 'sub_haptic_coil');\n      addInstancedBoxes(g, SMT_MATS.icCharcoal, [{ x: -0.18, y: topY + 0.012, z: -0.12, sx: 0.14, sy: 0.024, sz: 0.14 }], 'sub_pd_ic');\n      addInstancedBoxes(g, SMT_MATS.ferrite, [{ x: 0.21, y: topY + 0.016, z: -0.11, sx: 0.075, sy: 0.032, sz: 0.075 }], 'sub_inductor');\n      addInstancedBoxes(g, SMT_MATS.mlccTan, caps, 'sub_caps');\n      addInstancedBoxes(g, SMT_MATS.resBlack, ress, 'sub_res');\n      addInstancedBoxes(g, SMT_MATS.tin, tins, 'sub_tins');\n      return g;\n    }\n\n    function buildFlex5G() {\n      const g = new THREE.Group();\n      g.name = '05_5G_Antenna_Flex';\n      const kaptonAmber = new THREE.MeshPhysicalMaterial({ color: '#D97706', roughness: 0.26, metalness: 0.35, clearcoat: 0.75 });\n      const kaptonBlack = new THREE.MeshPhysicalMaterial({ color: '#141820', roughness: 0.32, metalness: 0.22, clearcoat: 0.65 });\n      const ceramicWhite = new THREE.MeshPhysicalMaterial({ color: '#E2E8F0', roughness: 0.22, metalness: 0.1, clearcoat: 0.8 });\n\n      const mainRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.014, 1.38), kaptonBlack);\n      mainRibbon.position.set(-0.18, 0.005, 0.66);\n      g.add(mainRibbon);\n      const amberStripe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 1.24), kaptonAmber);\n      amberStripe.position.set(-0.18, 0.006, 0.66);\n      g.add(amberStripe);\n      [0.02, 1.32].forEach(z => {\n        const plug = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.024, 0.11), SMT_MATS.gold);\n        plug.position.set(-0.18, 0.01, z);\n        g.add(plug);\n      });\n\n      [[0.82, -0.35], [-0.82, -0.65]].forEach(([ax, az]) => {\n        const ant = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.78), ceramicWhite);\n        ant.position.set(ax, 0.025, az);\n        g.add(ant);\n        for (let p = -2; p <= 2; p++) {\n          const patch = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.022, 0.09), SMT_MATS.gold);\n          patch.position.set(ax, 0.032, az + p * 0.14);\n          g.add(patch);\n        }\n      });\n\n      const makeCoax = (pts, color) => {\n        const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));\n        g.add(new THREE.Mesh(\n          new THREE.TubeGeometry(curve, 20, 0.015, 8, false),\n          new THREE.MeshPhysicalMaterial({ color, roughness: 0.35, metalness: 0.15, clearcoat: 0.5 })\n        ));\n      };\n      makeCoax([[0.22, 0.02, 0.72], [0.58, 0.025, 0.85], [0.72, 0.02, 1.22], [0.24, 0.02, 1.48]], '#1E293B');\n      makeCoax([[0.22, 0.02, -0.34], [0.68, 0.025, -0.34], [0.78, 0.02, -0.35]], '#F0CD68');\n      return g;\n    }\n\n    function buildBattery() {\n      const g = new THREE.Group();\n      g.name = '06_5000mAh_Battery';\n      const pack = new THREE.Mesh(\n        new THREE.BoxGeometry(0.86, 0.075, 1.98),\n        new THREE.MeshPhysicalMaterial({ map: batPBR.map, normalMap: batPBR.normalMap, roughness: 0.62, metalness: 0.15 })\n      );\n      pack.castShadow = true;\n      g.add(pack);\n      const tabMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.7 });\n      [-0.22, 0.22].forEach(x => {\n        const tab = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.18), tabMat);\n        tab.position.set(x, -0.03, 1.05);\n        g.add(tab);\n      });\n      const conn = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.018, 0.22), SMT_MATS.gold);\n      conn.position.set(-0.48, 0.03, -0.45);\n      g.add(conn);\n      return g;\n    }\n\n    function buildCameraArray() {\n      const g = new THREE.Group();\n      g.name = '07_Pro_Triple_Camera';\n      const island = new THREE.Mesh(\n        new THREE.BoxGeometry(1.48, 0.09, 0.88),\n        new THREE.MeshPhysicalMaterial({ color: '#181E29', metalness: 0.72, roughness: 0.26, clearcoat: 0.5 })\n      );\n      island.castShadow = true;\n      g.add(island);\n\n      const glassMat = new THREE.MeshPhysicalMaterial({\n        color: '#07142B', metalness: 0.12, roughness: 0.04,\n        clearcoat: 1.0, clearcoatRoughness: 0.04, sheen: 0.85, sheenColor: new THREE.Color('#A855F7')\n      });\n      [[-0.45, -0.12], [0, 0.16], [0.45, -0.12]].forEach(([lx, lz]) => {\n        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.06, 24), SMT_MATS.steel);\n        ring.position.set(lx, 0.06, lz);\n        g.add(ring);\n        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 24), glassMat);\n        lens.position.set(lx, 0.065, lz);\n        g.add(lens);\n      });\n      const lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 16), new THREE.MeshStandardMaterial({ color: '#090D14', roughness: 0.12 }));\n      lidar.position.set(0.45, 0.06, 0.24);\n      g.add(lidar);\n      const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16), new THREE.MeshStandardMaterial({ color: '#FEF08A', emissive: '#FEF08A', emissiveIntensity: 0.35 }));\n      flash.position.set(-0.45, 0.06, 0.24);\n      g.add(flash);\n      return g;\n    }\n\n    function buildEMIShield() {\n      const g = new THREE.Group();\n      g.name = '08_EMI_Midframe_Shield';\n      const plate = new THREE.Mesh(\n        new THREE.BoxGeometry(1.72, 0.022, 3.38),\n        new THREE.MeshPhysicalMaterial({ map: emiPBR.map, normalMap: emiPBR.normalMap, metalness: 0.88, roughness: 0.3, transparent: true, opacity: 0.92 })\n      );\n      plate.castShadow = true;\n      g.add(plate);\n      return g;\n    }\n\n    function buildMicroScrew(idx) {\n      const g = new THREE.Group();\n      g.name = `08_Torx_Screw_${idx + 1}`;\n      const head = new THREE.Mesh(\n        new THREE.CylinderGeometry(0.075, 0.075, 0.12, 18),\n        new THREE.MeshPhysicalMaterial({ color: '#E2E8F0', metalness: 0.96, roughness: 0.16, clearcoat: 0.3 })\n      );\n      head.name = 'head';\n      const slot = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.018, 6), new THREE.MeshStandardMaterial({ color: '#0F172A' }));\n      slot.position.y = 0.062;\n      head.add(slot);\n      head.position.y = 0.18;\n      g.add(head);\n      return g;\n    }\n\n    function buildIP68Gasket() {\n      const g = new THREE.Group();\n      g.name = '09_IP68_Gasket';\n      const pts = [\n        new THREE.Vector3(-0.92, 0, -1.82), new THREE.Vector3(0.92, 0, -1.82),\n        new THREE.Vector3(0.92, 0, 1.82),   new THREE.Vector3(-0.92, 0, 1.82),\n        new THREE.Vector3(-0.92, 0, -1.82)\n      ];\n      const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.08);\n      g.add(new THREE.Mesh(\n        new THREE.TubeGeometry(curve, 56, 0.022, 8, false),\n        new THREE.MeshStandardMaterial({ color: '#38BDF8', emissive: '#38BDF8', emissiveIntensity: 0.95, roughness: 0.25 })\n      ));\n      return g;\n    }\n\n    function buildOLED() {\n      const g = new THREE.Group();\n      g.name = '10_OLED_Display_Assembly';\n      const bezel = new THREE.Mesh(\n        new THREE.BoxGeometry(1.94, 0.045, 3.76),\n        new THREE.MeshPhysicalMaterial({ color: '#070A0F', roughness: 0.06, metalness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.04 })\n      );\n      g.add(bezel);\n      const screen = new THREE.Mesh(\n        new THREE.PlaneGeometry(1.8, 3.58),\n        new THREE.MeshPhysicalMaterial({\n          map: oledTex, emissiveMap: oledTex, emissive: new THREE.Color('#FFFFFF'), emissiveIntensity: 0.96,\n          roughness: 0.08, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.05\n        })\n      );\n      screen.rotation.x = -Math.PI / 2;\n      screen.position.y = 0.025;\n      g.add(screen);\n      return g;\n    }\n\n    // --- 3D PRECISION ELECTRIC TORQUE SCREWDRIVER & PASTE NOZZLE ---\n    const screwdriver = new THREE.Group();\n    screwdriver.visible = false;\n    fxGroup.add(screwdriver);\n\n    const sdBodyMat = new THREE.MeshPhysicalMaterial({ color: '#1E293B', metalness: 0.82, roughness: 0.28, clearcoat: 0.3 });\n    const sdGripMat = new THREE.MeshPhysicalMaterial({ map: knurlPBR.map, normalMap: knurlPBR.normalMap, metalness: 0.55, roughness: 0.55 });\n    const sdChromeMat = new THREE.MeshPhysicalMaterial({ color: '#E2E8F0', metalness: 0.96, roughness: 0.14, clearcoat: 0.4 });\n    const sdLedMat = new THREE.MeshStandardMaterial({ color: '#38BDF8', emissive: '#38BDF8', emissiveIntensity: 2.2 });\n\n    const sdRotor = new THREE.Group();\n    const sdTip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.16, 6), sdChromeMat);\n    sdTip.position.y = 0.08; sdRotor.add(sdTip);\n    const sdShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.62, 16), sdChromeMat);\n    sdShaft.position.y = 0.45; sdRotor.add(sdShaft);\n    const sdChuck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.068, 0.22, 16), sdChromeMat);\n    sdChuck.position.y = 0.86; sdRotor.add(sdChuck);\n    screwdriver.add(sdRotor);\n\n    const sdLedRing = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.07, 24), sdLedMat);\n    sdLedRing.position.y = 1.0; screwdriver.add(sdLedRing);\n    const sdCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.115, 0.14, 24), sdBodyMat);\n    sdCollar.position.y = 1.1; screwdriver.add(sdCollar);\n    const sdGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.92, 24), sdGripMat);\n    sdGrip.position.y = 1.63; sdGrip.castShadow = true; screwdriver.add(sdGrip);\n    const sdCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.148, 0.18, 24), sdBodyMat);\n    sdCap.position.y = 2.18; screwdriver.add(sdCap);\n\n    const sdLight = new THREE.PointLight('#38BDF8', 1.8, 2.4);\n    sdLight.position.set(0, 0.35, 0);\n    screwdriver.add(sdLight);\n\n    const pasteNozzle = new THREE.Group();\n    pasteNozzle.visible = false;\n    const nozBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 16), sdBodyMat);\n    nozBody.position.y = 0.62; pasteNozzle.add(nozBody);\n    const nozTip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.22, 12), sdChromeMat);\n    nozTip.rotation.x = Math.PI; nozTip.position.y = 0.11; pasteNozzle.add(nozTip);\n    fxGroup.add(pasteNozzle);\n\n    const fxRings = [];\n    const fxSparks = [];\n    const tweens = [];\n\n    function spawnTorqueRing(x, y, z, color) {\n      const m = new THREE.Mesh(\n        new THREE.RingGeometry(0.08, 0.13, 24),\n        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })\n      );\n      m.rotation.x = -Math.PI / 2;\n      m.position.set(x, y, z);\n      fxGroup.add(m);\n      fxRings.push({ mesh: m, life: 0 });\n    }\n\n    function spawnSparks(x, y, z) {\n      for (let i = 0; i < 10; i++) {\n        const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: '#FBBF24' }));\n        m.position.set(x, y, z);\n        fxGroup.add(m);\n        fxSparks.push({ mesh: m, vx: (Math.random() - 0.5) * 3.2, vy: 1.2 + Math.random() * 2.2, vz: (Math.random() - 0.5) * 3.2, life: 0 });\n      }\n    }\n\n    // =========================================================================\n    // 6. CAMERA FRAMING & RESIZEOBSERVER\n    // =========================================================================\n    const camPosTarget = new THREE.Vector3(0, 6.4, 4.4);\n    const camLookTarget = new THREE.Vector3(0, 0.2, 0.1);\n\n    function computeCameraTargets() {\n      const w = stageWrap.clientWidth || 1;\n      const h = stageWrap.clientHeight || 1;\n      const aspect = w / h;\n      const isScrewStage = state.step === 7 && !state.inspectMode;\n\n      if (state.macroMode && !state.inspectMode) {\n        camera.fov = 34;\n        if (state.step === 3 || state.step === 4) {\n          camPosTarget.set(0.35, 2.35, 2.55);\n          camLookTarget.set(0, 0.32, 1.38);\n        } else {\n          camPosTarget.set(-0.65, 2.45, 0.95);\n          camLookTarget.set(-0.32, 0.32, -0.05);\n        }\n      } else if (isScrewStage) {\n        camera.fov = aspect < 0.85 ? 44 : 38;\n        camPosTarget.set(aspect < 0.85 ? 2.1 : 2.2, aspect < 0.85 ? 4.6 : 3.9, aspect < 0.85 ? 3.5 : 3.1);\n        camLookTarget.set(0, 0.35, 0);\n      } else {\n        camera.fov = aspect < 0.85 ? 45 : 39;\n        camPosTarget.set(0, aspect < 0.85 ? 7.2 : 5.8, aspect < 0.85 ? 4.4 : 3.8);\n        camLookTarget.set(0, 0.18, 0.05);\n      }\n      camera.aspect = aspect;\n      camera.updateProjectionMatrix();\n      renderer.setSize(w, h, false);\n    }\n\n    new ResizeObserver(() => computeCameraTargets()).observe(stageWrap);\n\n    // =========================================================================\n    // 7. 10-STEP ASSEMBLY WORKFLOW & GAMEPLAY LOGIC\n    // =========================================================================\n    function getSweetSpot() {\n      return state.upgrades.clutch ? { min: 0.54, max: 0.86 } : { min: 0.62, max: 0.82 };\n    }\n\n    function clearPhone() {\n      while (phoneGroup.children.length > 0) phoneGroup.remove(phoneGroup.children[0]);\n      resetPartsObj();\n      screwdriver.visible = false;\n      pasteNozzle.visible = false;\n      drawOLED('off');\n    }\n\n    function startNewPhone() {\n      clearPhone();\n      state.colorwayIdx = Math.floor(Math.random() * COLORWAYS.length);\n      state.step = 0;\n      state.busy = false;\n      state.screwsDone = [null, null, null, null, null, null];\n      state.activeScrew = 0;\n      state.isDriving = false;\n      state.torque = 0;\n      state.qaScore = 100;\n      state.qaBooting = false;\n      state.conveyorState = 'idle';\n      computeCameraTargets();\n      renderUI();\n    }\n\n    function startShift(mode) {\n      sfx.init();\n      state.mode = mode;\n      state.running = true;\n      state.cash = 0;\n      state.combo = 1.0;\n      state.bestCombo = 1.0;\n      state.shipped = 0;\n      state.qaSum = 0;\n      state.timeLeft = 180;\n      state.upgrades = J9.load('pho', { conveyor: false, clutch: false, turbo: false, margin: false }); J9.reset(); J9.call('start', mode);\n      document.getElementById('mode-modal').classList.add('hidden');\n      document.getElementById('summary-modal').classList.add('hidden');\n      setInspectMode(false);\n      startNewPhone();\n      // Auto-intake first frame immediately when player taps Play!\n      executeStep(0);\n    }\n\n    function executeStep(stepIdx = state.step) {\n      if (!state.running || state.busy || state.inspectMode) return;\n      if (stepIdx !== state.step) return;\n      sfx.init();\n\n      if (state.step === 0) {\n        state.busy = true;\n        parts.chassis = buildChassis(state.colorwayIdx);\n        phoneGroup.add(parts.chassis);\n        phoneGroup.position.set(-10.5, 0.04, 0);\n        state.phoneTargetX = 0;\n        state.conveyorSpeed = state.upgrades.conveyor ? 18 : 9.5;\n        state.conveyorState = 'in';\n        sfx.conveyor();\n        renderUI();\n      } else if (state.step === 1) {\n        state.busy = true;\n        sfx.snap();\n        parts.cooling = buildVaporChamber();\n        parts.cooling.position.set(0, 1.35, 0.15);\n        phoneGroup.add(parts.cooling);\n        tweens.push({ mesh: parts.cooling, targetY: 0.27, speed: 10 });\n\n        pasteNozzle.visible = true;\n        pasteNozzle.position.set(-0.42, 1.6, 0.05);\n        tweens.push({ mesh: pasteNozzle, targetY: 0.34, speed: state.upgrades.turbo ? 13 : 8 });\n        const delay = state.upgrades.turbo ? 180 : 280;\n        setTimeout(() => {\n          sfx.paste();\n          const paste = parts.cooling && parts.cooling.getObjectByName('thermal_paste');\n          if (paste) paste.scale.set(1.1, 0.28, 1.1);\n          showToast('Thermal Paste Dispensed', 'success');\n        }, delay);\n        setTimeout(() => {\n          pasteNozzle.visible = false;\n          state.busy = false;\n          state.step = 2;\n          renderUI();\n        }, delay + 280);\n        renderUI();\n      } else if (state.step === 2) {\n        sfx.snap();\n        parts.pcb = buildPCB();\n        parts.pcb.position.set(-0.44, 1.45, -0.02);\n        phoneGroup.add(parts.pcb);\n        tweens.push({ mesh: parts.pcb, targetY: 0.31, speed: 10 });\n        showToast('UPhone U9 Logic Board Seated', 'success');\n        state.step = 3;\n        renderUI();\n      } else if (state.step === 3) {\n        sfx.snap();\n        parts.usb = buildUSBDaughterboard();\n        parts.usb.position.set(0, 1.45, 1.44);\n        phoneGroup.add(parts.usb);\n        tweens.push({ mesh: parts.usb, targetY: 0.29, speed: 10 });\n        showToast('Haptic & USB-C Installed', 'success');\n        state.step = 4;\n        renderUI();\n      } else if (state.step === 4) {\n        sfx.snap();\n        parts.flex = buildFlex5G();\n        parts.flex.position.set(0, 1.4, 0);\n        phoneGroup.add(parts.flex);\n        tweens.push({ mesh: parts.flex, targetY: 0.34, speed: 10 });\n        showToast('5G Antenna & Flex Snapped', 'success');\n        state.step = 5;\n        renderUI();\n      } else if (state.step === 5) {\n        sfx.snap();\n        parts.battery = buildBattery();\n        parts.battery.position.set(0.42, 1.45, 0.14);\n        phoneGroup.add(parts.battery);\n        tweens.push({ mesh: parts.battery, targetY: 0.32, speed: 10 });\n        showToast('5000mAh Battery Locked', 'success');\n        state.step = 6;\n        renderUI();\n      } else if (state.step === 6) {\n        sfx.snap();\n        parts.camera = buildCameraArray();\n        parts.camera.position.set(0, 1.5, -1.26);\n        phoneGroup.add(parts.camera);\n        tweens.push({ mesh: parts.camera, targetY: 0.33, speed: 10 });\n\n        parts.emi = buildEMIShield();\n        parts.emi.position.set(0, 1.75, 0);\n        phoneGroup.add(parts.emi);\n        tweens.push({ mesh: parts.emi, targetY: 0.39, speed: 8.5 });\n\n        parts.screws = [];\n        SCREW_POS.forEach((p, idx) => {\n          const s = buildMicroScrew(idx);\n          s.position.set(p.x, 0.40, p.z);\n          phoneGroup.add(s);\n          parts.screws.push(s);\n        });\n\n        state.activeScrew = 0;\n        state.torque = 0;\n        state.step = 7;\n        screwdriver.visible = true;\n        screwdriver.position.set(SCREW_POS[0].x, 2.2, SCREW_POS[0].z);\n        sdLedMat.color.set('#38BDF8'); sdLedMat.emissive.set('#38BDF8'); sdLight.color.set('#38BDF8');\n        computeCameraTargets();\n        showToast('EMI Shield Seated — Drive 6 Screws!', 'success');\n        renderUI();\n      } else if (state.step === 8) {\n        state.busy = true;\n        sfx.gasket();\n        parts.gasket = buildIP68Gasket();\n        parts.gasket.position.set(0, 0.42, 0);\n        phoneGroup.add(parts.gasket);\n        showToast('Tracing IP68 Waterproof Gasket...', '');\n        setTimeout(() => {\n          sfx.snap();\n          parts.oled = buildOLED();\n          parts.oled.position.set(0, 1.55, 0);\n          phoneGroup.add(parts.oled);\n          tweens.push({ mesh: parts.oled, targetY: 0.44, speed: 9.5 });\n          showToast('OLED Display Sealed!', 'success');\n          state.busy = false;\n          state.step = 9;\n          renderUI();\n        }, 420);\n        renderUI();\n      } else if (state.step === 9) {\n        state.busy = true;\n        state.qaBooting = true;\n        state.qaBootTimer = 0;\n        sfx.bootChime();\n        renderUI();\n      }\n    }\n\n    function startDriving() {\n      if (state.step !== 7 || state.isDriving || state.inspectMode || !state.running) return;\n      sfx.init();\n      state.isDriving = true;\n      state.torque = 0;\n      sfx.startDriver();\n      sdLedMat.color.set('#FBBF24'); sdLedMat.emissive.set('#FBBF24'); sdLight.color.set('#FBBF24');\n    }\n\n    function stopDriving() {\n      if (!state.isDriving) return;\n      state.isDriving = false;\n      sfx.stopDriver();\n\n      const sweet = getSweetSpot();\n      const idx = state.activeScrew;\n      const sMesh = parts.screws[idx];\n      const pos = SCREW_POS[idx];\n\n      if (state.torque < sweet.min) {\n        sdLedMat.color.set('#38BDF8'); sdLedMat.emissive.set('#38BDF8'); sdLight.color.set('#38BDF8');\n        showToast('UNDER-TORQUED — Hold Longer!', 'warning');\n        state.torque = 0;\n        updateTorqueGaugeUI();\n        return;\n      }\n\n      if (state.torque <= sweet.max) {\n        state.screwsDone[idx] = 'perfect';\n        state.cash += 12; J9.cash(state.cash);\n        sfx.clutchClick();\n        sdLedMat.color.set('#4ADE80'); sdLedMat.emissive.set('#4ADE80'); sdLight.color.set('#4ADE80');\n        spawnTorqueRing(pos.x, 0.44, pos.z, '#4ADE80');\n        showToast(`SCREW ${idx + 1}/6 PERFECT! +$12`, 'success');\n        if (sMesh) sMesh.getObjectByName('head').position.y = 0.02;\n      } else {\n        state.screwsDone[idx] = 'over';\n        sfx.overTorque();\n        sdLedMat.color.set('#F87171'); sdLedMat.emissive.set('#F87171'); sdLight.color.set('#F87171');\n        spawnSparks(pos.x, 0.48, pos.z);\n        showToast(`SCREW ${idx + 1}/6 OVER-TORQUED!`, 'error');\n        if (sMesh) {\n          const head = sMesh.getObjectByName('head');\n          head.position.y = 0.03;\n          head.material.color.set('#F87171');\n        }\n      }\n\n      state.torque = 0;\n      const next = state.screwsDone.findIndex(v => v === null);\n      if (next === -1) {\n        setTimeout(() => {\n          screwdriver.visible = false;\n          state.step = 8;\n          computeCameraTargets();\n          renderUI();\n        }, 300);\n      } else {\n        state.activeScrew = next;\n        renderUI();\n      }\n    }\n\n    function shipPhone() {\n      if (state.step !== 10 || state.busy) return;\n      state.busy = true;\n      const marginMult = state.upgrades.margin ? 1.25 : 1.0;\n      const payout = Math.round(160 * (state.qaScore / 100) * state.combo * marginMult);\n      state.cash += payout; J9.cash(state.cash);\n      state.shipped += 1; J9.call('served', { n: state.shipped, ok: state.qaScore >= 80, pay: payout });\n      state.qaSum += state.qaScore;\n\n      if (state.qaScore >= 95) {\n        state.combo = Math.min(5.0, +(state.combo + 0.5).toFixed(1));\n        state.bestCombo = Math.max(state.bestCombo, state.combo);\n      } else if (state.qaScore < 80) {\n        state.combo = 1.0;\n      }\n\n      sfx.cash();\n      sfx.conveyor();\n      showToast(`PHONE SHIPPED! +$${payout}`, 'success');\n      state.phoneTargetX = 11.5;\n      state.conveyorSpeed = state.upgrades.conveyor ? 18 : 9.5;\n      state.conveyorState = 'out';\n      renderUI();\n    }\n\n    function reworkPhone() {\n      if (state.step !== 10 || state.busy) return;\n      sfx.snap();\n      ['cooling', 'pcb', 'usb', 'flex', 'battery', 'camera', 'emi', 'gasket', 'oled'].forEach(k => {\n        if (parts[k]) { phoneGroup.remove(parts[k]); parts[k] = null; }\n      });\n      parts.screws.forEach(s => phoneGroup.remove(s));\n      parts.screws = [];\n      drawOLED('off');\n      state.screwsDone = [null, null, null, null, null, null];\n      state.activeScrew = 0;\n      state.step = 1;\n      computeCameraTargets();\n      showToast('Reworking Phone from Step 2', 'warning');\n      renderUI();\n    }\n\n    function endRushShift() {\n      state.running = false;\n      sfx.stopDriver();\n      const avg = state.shipped > 0 ? Math.round(state.qaSum / state.shipped) : 0;\n      const grade = state.shipped >= 5 && avg >= 92 ? 'S' : state.shipped >= 3 && avg >= 85 ? 'A' : state.shipped >= 2 ? 'B' : 'C';\n      document.getElementById('sum-grade').textContent = grade; J9.call('end', { grade, n: state.shipped, cash: state.cash });\n      document.getElementById('sum-shipped').textContent = state.shipped;\n      document.getElementById('sum-cash').textContent = `$${state.cash}`;\n      document.getElementById('sum-qa').textContent = `${avg}%`;\n      document.getElementById('sum-combo').textContent = `x${state.bestCombo.toFixed(1)}`;\n      document.getElementById('summary-modal').classList.remove('hidden');\n    }\n\n    // =========================================================================\n    // 8. UI RENDERING, INSPECT 360° & .GLB EXPORT\n    // =========================================================================\n    function updateTorqueGaugeUI() {\n      const sweet = getSweetSpot();\n      const sweetEl = document.getElementById('torque-sweet');\n      const fillEl = document.getElementById('torque-fill');\n      const needleEl = document.getElementById('torque-needle');\n      const countEl = document.getElementById('torque-count');\n      if (!sweetEl || !fillEl || !needleEl) return;\n\n      sweetEl.style.left = `${sweet.min * 100}%`;\n      sweetEl.style.width = `${(sweet.max - sweet.min) * 100}%`;\n      const pct = Math.min(100, state.torque * 100);\n      fillEl.style.width = `${pct}%`;\n      needleEl.style.left = `${pct}%`;\n      const inSweet = state.torque >= sweet.min && state.torque <= sweet.max;\n      fillEl.style.background = inSweet ? 'var(--success)' : state.torque > sweet.max ? 'var(--error)' : 'var(--primary)';\n      if (state.isDriving) {\n        const c = inSweet ? '#4ADE80' : state.torque > sweet.max ? '#F87171' : '#FBBF24';\n        sdLedMat.color.set(c); sdLedMat.emissive.set(c); sdLight.color.set(c);\n      }\n      if (countEl) countEl.textContent = `SCREW ${state.activeScrew + 1}/6`;\n    }\n\n    function renderUI() {\n      document.getElementById('hud-cash').textContent = state.cash;\n      document.getElementById('hud-combo').textContent = `x${state.combo.toFixed(1)}`;\n      if (state.mode === 'rush') {\n        const m = Math.floor(state.timeLeft / 60);\n        const s = Math.floor(state.timeLeft % 60);\n        document.getElementById('hud-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;\n      } else {\n        document.getElementById('hud-timer').textContent = 'CHILL';\n      }\n\n      const clamped = Math.min(9, state.step);\n      pipsRow.querySelectorAll('.pip').forEach(p => {\n        const i = Number(p.dataset.idx);\n        p.className = 'pip' + (i < state.step ? ' done' : i === state.step ? ' active' : '');\n      });\n      document.getElementById('step-label').textContent = state.inspectMode\n        ? 'INSPECT 360° · AS IT REALLY IS'\n        : state.step === 10\n          ? `QA PASS (${state.qaScore}%) · READY TO SHIP`\n          : `STEP ${clamped + 1}/10 · ${STEPS[clamped].name}`;\n\n      document.getElementById('assembly-dock').classList.toggle('hidden', state.inspectMode);\n      document.getElementById('inspect-dock').classList.toggle('hidden', !state.inspectMode);\n      document.getElementById('btn-inspect').classList.toggle('active', state.inspectMode);\n      document.getElementById('btn-macro').classList.toggle('active', state.macroMode && !state.inspectMode);\n\n      if (state.inspectMode) return;\n\n      stepsGrid.querySelectorAll('.step-tile').forEach(tile => {\n        const i = Number(tile.dataset.idx);\n        tile.classList.remove('active', 'done', 'locked');\n        if (i < state.step) tile.classList.add('done');\n        else if (i === state.step) tile.classList.add('active');\n        else tile.classList.add('locked');\n      });\n\n      const bar = document.getElementById('action-bar');\n      if (state.step === 7) {\n        bar.innerHTML = `\n          <div class=\"torque-panel\">\n            <div class=\"torque-head\">\n              <span id=\"torque-count\">SCREW ${state.activeScrew + 1}/6</span>\n              <span>SWEET SPOT</span>\n            </div>\n            <div class=\"torque-track\">\n              <div class=\"torque-sweet\" id=\"torque-sweet\"></div>\n              <div class=\"torque-fill\" id=\"torque-fill\"></div>\n              <div class=\"torque-needle\" id=\"torque-needle\"></div>\n            </div>\n          </div>\n          <button class=\"action-btn primary\" id=\"btn-hold-screw\" style=\"flex:1;\">🪛 HOLD TO SCREW</button>\n        `;\n        updateTorqueGaugeUI();\n        const btn = document.getElementById('btn-hold-screw');\n        btn.addEventListener('pointerdown', () => startDriving());\n        btn.addEventListener('pointerup', () => stopDriving());\n        btn.addEventListener('pointerleave', () => { if (state.isDriving) stopDriving(); });\n        btn.addEventListener('pointercancel', () => { if (state.isDriving) stopDriving(); });\n      } else if (state.step === 10) {\n        bar.innerHTML = `\n          <button class=\"action-btn danger\" id=\"btn-rework\" style=\"flex:0.6;\">↺ REWORK</button>\n          <button class=\"action-btn success\" id=\"btn-ship\">📦 SHIP PHONE</button>\n        `;\n        document.getElementById('btn-rework').addEventListener('click', reworkPhone);\n        document.getElementById('btn-ship').addEventListener('click', shipPhone);\n      } else {\n        const st = STEPS[state.step];\n        bar.innerHTML = `<button class=\"action-btn primary\" id=\"btn-primary\" ${state.busy ? 'disabled' : ''}>${state.busy ? 'PROCESSING...' : `${st.icon} ${st.btn}`}</button>`;\n        document.getElementById('btn-primary').addEventListener('click', () => executeStep(state.step));\n      }\n    }\n\n    renderer.domElement.addEventListener('pointerdown', () => {\n      if (state.step === 7 && !state.inspectMode) startDriving();\n    });\n    window.addEventListener('pointerup', () => { if (state.isDriving) stopDriving(); });\n    window.addEventListener('pointercancel', () => { if (state.isDriving) stopDriving(); });\n\n    function applyExplode(val) {\n      const t = val / 100;\n      if (parts.cooling) parts.cooling.position.y = 0.27 + t * 0.35;\n      if (parts.pcb)     parts.pcb.position.y     = 0.31 + t * 0.72;\n      if (parts.usb)     parts.usb.position.y     = 0.29 + t * 0.72;\n      if (parts.flex)    parts.flex.position.y    = 0.34 + t * 1.05;\n      if (parts.battery) parts.battery.position.y = 0.32 + t * 1.35;\n      if (parts.camera)  parts.camera.position.y  = 0.33 + t * 1.70;\n      if (parts.emi)     parts.emi.position.y     = 0.39 + t * 2.05;\n      parts.screws.forEach(s => { s.position.y    = 0.40 + t * 2.35; });\n      if (parts.gasket)  parts.gasket.position.y  = 0.42 + t * 2.65;\n      if (parts.oled)    parts.oled.position.y    = 0.44 + t * 3.05;\n    }\n\n    function setInspectMode(on) {\n      state.inspectMode = on;\n      controls.enabled = on;\n      if (on) {\n        screwdriver.visible = false;\n        controls.target.set(0, 0.35, 0);\n      } else {\n        document.getElementById('explode-slider').value = 0;\n        applyExplode(0);\n        if (state.step === 7) screwdriver.visible = true;\n        computeCameraTargets();\n      }\n      renderUI();\n    }\n\n    // =========================================================================\n    // 9. MAIN ANIMATION LOOP\n    // =========================================================================\n    window.STATE9 = () => ({ n: state.shipped, st: state.step, cash: Math.round(state.cash), on: state.running });\n    window.BUMP9 = (k) => { camera.position.x += (Math.random() - 0.5) * 2.4 * k; camera.position.y += 0.8 * k; if (state.isDriving) { state.torque = Math.min(1, state.torque + 0.12 * k); } };\n    window.PAD9 = (b, dn) => {\n      const q = (i) => document.getElementById(i);\n      if (b === 'a') {\n        if (state.inspectMode) return dn && setInspectMode(false);\n        if (state.step === 7) return dn ? startDriving() : stopDriving();\n        if (dn) (q('btn-ship') || q('btn-primary'))?.click();\n        return;\n      }\n      if (!dn) return;\n      if (b === 'x') q('btn-rework')?.click();\n      else if (b === 'y') q('btn-shop').click();\n      else if (b === 'l') q('btn-macro').click();\n      else if (b === 'r') q('btn-inspect').click();\n    };\n    const clock = new THREE.Clock();\n\n    function animate() {\n      requestAnimationFrame(animate);\n      const dt = Math.min(clock.getDelta(), 0.05);\n\n      if (state.running && state.mode === 'rush') {\n        state.timeLeft -= dt;\n        if (state.timeLeft <= 0) {\n          state.timeLeft = 0;\n          renderUI();\n          endRushShift();\n        } else {\n          const m = Math.floor(state.timeLeft / 60);\n          const s = Math.floor(state.timeLeft % 60);\n          document.getElementById('hud-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;\n        }\n      }\n\n      if (state.conveyorState !== 'idle') {\n        convPBR.map.offset.x -= dt * (state.upgrades.conveyor ? 2.5 : 1.25);\n        convPBR.normalMap.offset.x = convPBR.map.offset.x;\n\n        const dx = state.phoneTargetX - phoneGroup.position.x;\n        const step = state.conveyorSpeed * dt;\n        if (Math.abs(dx) <= step) {\n          phoneGroup.position.x = state.phoneTargetX;\n          if (state.conveyorState === 'in') {\n            state.conveyorState = 'idle';\n            state.busy = false;\n            state.step = 1;\n            sfx.snap();\n            renderUI();\n          } else if (state.conveyorState === 'out') {\n            state.conveyorState = 'idle';\n            startNewPhone();\n            executeStep(0);\n          }\n        } else {\n          phoneGroup.position.x += Math.sign(dx) * step;\n        }\n      }\n\n      for (let i = tweens.length - 1; i >= 0; i--) {\n        const tw = tweens[i];\n        tw.mesh.position.y = THREE.MathUtils.lerp(tw.mesh.position.y, tw.targetY, Math.min(1, dt * tw.speed));\n        if (Math.abs(tw.mesh.position.y - tw.targetY) < 0.003) {\n          tw.mesh.position.y = tw.targetY;\n          tweens.splice(i, 1);\n        }\n      }\n\n      if (state.step === 7 && !state.inspectMode && screwdriver.visible) {\n        const p = SCREW_POS[state.activeScrew];\n        const glideSpeed = state.upgrades.turbo ? 15 : 10;\n\n        if (state.isDriving) {\n          const rate = state.upgrades.turbo ? 1.15 : 0.82;\n          state.torque = Math.min(1.0, state.torque + dt * rate);\n          sfx.updateDriver(state.torque);\n          updateTorqueGaugeUI();\n\n          const screwHeadY = 0.18 - state.torque * 0.16;\n          const worldHeadY = 0.44 + screwHeadY;\n          const vibX = (Math.random() - 0.5) * 0.014;\n          const vibZ = (Math.random() - 0.5) * 0.014;\n\n          screwdriver.position.x = THREE.MathUtils.lerp(screwdriver.position.x, p.x, Math.min(1, dt * 18)) + vibX;\n          screwdriver.position.z = THREE.MathUtils.lerp(screwdriver.position.z, p.z, Math.min(1, dt * 18)) + vibZ;\n          screwdriver.position.y = THREE.MathUtils.lerp(screwdriver.position.y, worldHeadY + 0.05, Math.min(1, dt * 20));\n\n          sdRotor.rotation.y += dt * 30;\n          const sMesh = parts.screws[state.activeScrew];\n          if (sMesh) {\n            const head = sMesh.getObjectByName('head');\n            head.rotation.y += dt * 30;\n            head.position.y = screwHeadY;\n          }\n          if (state.torque >= 1.0) stopDriving();\n        } else {\n          screwdriver.position.x = THREE.MathUtils.lerp(screwdriver.position.x, p.x, Math.min(1, dt * glideSpeed));\n          screwdriver.position.z = THREE.MathUtils.lerp(screwdriver.position.z, p.z, Math.min(1, dt * glideSpeed));\n          screwdriver.position.y = THREE.MathUtils.lerp(screwdriver.position.y, 1.02 + Math.sin(clock.elapsedTime * 5) * 0.04, Math.min(1, dt * 10));\n        }\n      }\n\n      if (state.qaBooting) {\n        state.qaBootTimer += dt;\n        drawOLED('boot', state.qaBootTimer * 1.4);\n        if (state.qaBootTimer >= 0.95) {\n          state.qaBooting = false;\n          state.busy = false;\n          const overCount = state.screwsDone.filter(v => v === 'over').length;\n          state.qaScore = Math.max(50, 100 - overCount * 10);\n          drawOLED('pass', 1, state.qaScore);\n          state.step = 10;\n          showToast(`QA COMPLETE: ${state.qaScore}%`, state.qaScore >= 85 ? 'success' : 'warning');\n          renderUI();\n        }\n      }\n\n      for (let i = fxRings.length - 1; i >= 0; i--) {\n        const r = fxRings[i];\n        r.life += dt * 2.4;\n        r.mesh.scale.setScalar(1 + r.life * 2.5);\n        r.mesh.material.opacity = Math.max(0, 1 - r.life);\n        if (r.life >= 1) { fxGroup.remove(r.mesh); fxRings.splice(i, 1); }\n      }\n      for (let i = fxSparks.length - 1; i >= 0; i--) {\n        const sp = fxSparks[i];\n        sp.life += dt * 2.6;\n        sp.vy -= dt * 7.5;\n        sp.mesh.position.x += sp.vx * dt;\n        sp.mesh.position.y += sp.vy * dt;\n        sp.mesh.position.z += sp.vz * dt;\n        sp.mesh.scale.setScalar(Math.max(0.01, 1 - sp.life));\n        if (sp.life >= 1) { fxGroup.remove(sp.mesh); fxSparks.splice(i, 1); }\n      }\n\n      if (!state.inspectMode) {\n        camera.position.lerp(camPosTarget, Math.min(1, dt * 6));\n        controls.target.lerp(camLookTarget, Math.min(1, dt * 6));\n        camera.lookAt(controls.target);\n      } else {\n        controls.update();\n      }\n\n      renderer.render(scene, camera);\n    }\n\n    window.onload = () => {\n      computeCameraTargets();\n      renderUI();\n      animate();\n    };\n  </script>\n</body>\n</html>"
+};
+/* ---------- the jobs with a screen of their own: the kitchen at Wicdonald's and Burger Queen, and the line at the UPhone factories. The world stays put
+   behind it: you're stood at the grill (or the bench) for everyone else to see, and to bother ---------- */
+var WORK9 = { on: null, job: {}, sent: "", t: 0, beat: 0, in: new Map(), hit: new Map(), poke: 0, props: null, quiet: false };
+try {
+  WORK9.quiet = localStorage.getItem("osm.workquiet") === "1";
+} catch {
+}
+var cookRoom9 = (p) => !!(p && p.shop && p.shop.room && (p.kind === "wic" || p.kind === "bq"));
+/* where you stand to cook: at the grill between the two tills, or the nearest bit of floor to it you can walk to */
+function cookAt9(p) {
+  if (p._cook9) return p._cook9;
+  const C2 = p.shop.clerk, a = Array.isArray(C2[0]) ? C2[0] : C2, b = Array.isArray(C2[0]) ? C2[1] || a : a, w = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.05];
+  let best = null, bd = 1e9;
+  for (const q of jobFloor(p)) {
+    const d = hyp2(q[0] - w[0], q[1] - w[1]);
+    if (d < bd) bd = d, best = q;
+  }
+  return p._cook9 = best && bd > 0.5 ? [best[0], best[1]] : w;
+}
+/* and the mop bucket, just inside the door, on the other side from anything a shift would leave there */
+function mopAt9(p) {
+  if (p._mop9) return p._mop9;
+  const sh = p.shop, L = jobFloor(p), dd = sh.doorDir || 0, w = [sh.doorIn[0] - Math.sin(dd) * 2.4 + Math.cos(dd) * 1.4, sh.doorIn[1] - Math.cos(dd) * 2.4 - Math.sin(dd) * 1.4];
+  let best = w, bd = 1e9;
+  for (const q of L) {
+    const d = hyp2(q[0] - w[0], q[1] - w[1]);
+    if (d < bd) bd = d, best = [q[0], q[1]];
+  }
+  return p._mop9 = best;
+}
+var workRoom9 = (p) => cookRoom9(p) || !!(p && p.fac && p.lmI);
+function benches9(p) {
+  if (cookRoom9(p)) return [[...cookAt9(p), p.yaw + Math.PI]];
+  return p.lmI ? p.lmI.L.acts.filter((a) => a.act === "uph").map((a) => [a.at[0], a.at[1] - 2, p.yaw + (a.face || 0)]) : [];
+}
+function workSpot9() {
+  const p = foot && foot.room;
+  if (!workRoom9(p) || WORK9.on || job.work > 0 || job.carry || foot.down > 0 || foot.anim || W2.sitP) return null;
+  for (const [x, z, f] of benches9(p)) {
+    const [wx, wz] = shopW(p, x, z);
+    if (hyp2(foot.x - wx, foot.z - wz) < 1.3) return { p, at: [wx, wz, f], ic: cookRoom9(p) ? "🍳" : "🪛", type: cookRoom9(p) ? "cook" : "phone" };
+  }
+  if (!(job.cur && job.cur.key === p.key && job.cur.type === "clean")) {
+    const [x, z] = shopW(p, ...mopAt9(p));
+    if (hyp2(foot.x - x, foot.z - z) < 1.25) return { p, ic: "🧽", type: "clean" };
+  }
+  return null;
+}
+function workGo9(s) {
+  if (!s) return false;
+  const J = job.cur;
+  if (!J || J.key !== s.p.key || J.type !== s.type) {
+    jobProps(false);
+    jobAccept(jobMake(s.p, s.type), true);
+    job.cur.clocked = true;
+    jobSave();
+    hudMsg(s.type === "clean" ? "🧹 YOU'RE THE JANITOR NOW · FIND THE MESSES AND CLEAN THEM UP" : s.type === "cook" ? `🍳 HIRED: YOU'RE ON THE GRILL AT ${job.cur.store.toUpperCase()}` : "🪛 HIRED: YOU'RE BUILDING UPHONES", 2600);
+  }
+  try {
+    Audio2.click();
+  } catch {
+  }
+  if (s.type === "clean") return true;
+  if (vr.presenting) {
+    hudMsg(s.type === "cook" ? "🍳 IN THE HEADSET YOU RUN THE SUPPLIES: GRAB A BOX FROM THE TROLLEY BY THE DOOR" : "📦 IN THE HEADSET YOU RUN THE PARTS: GRAB A BOX FROM THE TROLLEY BY THE DOOR", 4200);
+    return true;
+  }
+  return workOpen9(s);
+}
+/* ---- who's at the counter: people from town, never the same twice in a row ---- */
+var CUST9 = {
+  m: ["Marek", "Tyrone", "Big Steve", "Kuba", "Luis", "Dale", "Omar", "Grandpa Joe", "Tomek", "Reggie", "Hank", "Devon", "Paweł", "Gus", "Andre", "Kevin", "Jamal", "Old Pete", "Ravi", "Chad"],
+  f: ["Kasia", "Denise", "Priya", "Aunt Carol", "Zosia", "Maya", "Brenda", "Lucia", "Ola", "Tasha", "Mrs. Nowak", "Jess", "Fatima", "Dorothy", "Agnieszka", "Keisha", "Nana Bea", "Lin", "Rosa", "Karen"],
+  open: ["Hi! Can I get this, please?", "I've been thinking about this all day.", "My diet starts tomorrow.", "Don't tell my wife I was here.", "I've got eleven minutes left on my break.", "It's for a friend. The friend is me.", "Is it fresh? It smells fresh.", "Hey, you're new!", "I walked past a salad place to get here.", "The usual! You don't know the usual? Fine, here.", "Extra napkins. I know what I'm like."],
+  big: ["DOUBLE. I had a rough week.", "Make it tall. I want to be scared of it.", "Two patties. I skipped breakfast, and lunch."],
+  fries: ["And fries. Don't be shy with them.", "Fries too, the hot ones, not the sad ones."],
+  drink: ["And a $! It's boiling out there.", "Oh, and a $, please."],
+  mid: ["Is that one mine?", "No rush. Well. A bit of a rush.", "My bus is in four minutes.", "I can see it from here, you know.", "*checks watch*"],
+  bad: ["I'm growing a beard here!", "HELLO?!", "I could've cooked it myself by now!", "I'm writing a review. In my head. It's bad.", "I had hair when I got in this queue!"],
+  yay: ["Now THAT is a burger.", "You're wasted here!", "Oh, beautiful. Keep the change!", "I'd marry this sandwich.", "Perfect! Same time tomorrow."],
+  meh: ["That's... not what I ordered. It'll do.", "Close enough, I suppose.", "Hm. Interesting choice.", "I said... never mind. I'm hungry."],
+  gone: ["Forget it, I'm going to the other place!", "That's it. I'm getting a kebab.", "One star!"]
+};
+var pick9 = (L) => L[Math.random() * L.length | 0];
+function custNew9(o) {
+  const seed = Math.random() * 1e9 | 0, look = npcLook9(seed), g = look.b === "f" ? "f" : "m", C2 = CUST9;
+  let img = "";
+  try {
+    img = npcShot9(look, 132, 156, [0.12, -0.55], 0.62, -0.1).toDataURL("image/webp", 0.85);
+  } catch (e) {
+    if (!WORK9.err) WORK9.err = 1, console.warn("[overpass] customer picture", e);
+  }
+  let line = pick9(C2.open);
+  if (o.big && Math.random() < 0.6) line = pick9(C2.big);
+  else if (o.fries && Math.random() < 0.25) line = pick9(C2.fries);
+  else if (o.drink && Math.random() < 0.3) line = pick9(C2.drink).replace("$", o.drink.toLowerCase());
+  const n = pick9(C2[g].filter((q) => q !== WORK9.who?.name));
+  WORK9.who = { name: n, g, seed };
+  Audio2.say && Audio2.say(line, g, 0.6, seed);
+  return { name: n, line, img, seed };
+}
+/* ---- the screen ---- */
+function workOpen9(s) {
+  if (WORK9.on || !foot) return true;
+  const p = s.p, cook = s.type === "cook", bq = p.kind === "bq", fr = document.createElement("iframe"), el = document.createElement("div"), J = () => job.cur;
+  [foot.x, foot.z] = [s.at[0], s.at[1]];
+  foot.yaw = foot.body = footCam.yaw = s.at[2];
+  foot.sp = 0;
+  foot.dir = null;
+  foot.work9 = true;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  W2.hboxOn = true;
+  try {
+    Audio2.suspend();
+  } catch {
+  }
+  const O2 = WORK9.on = { p, el, fr, room: foot.room, type: s.type, n: 0, pay: 0, foe: "" };
+  window.__work9 = {
+    cfg: cook ? { shop: bq ? "Burger Queen" : "Wicdonald's", carton: bq ? "QUEEN" : "WIC", c1: bq ? "#1f5fa8" : "#c8261d", c2: bq ? "#f7a400" : "#ffc72c" } : {},
+    pay(d) {
+      W2.score = Math.max(0, W2.score + d);
+      if (d > 0) O2.pay += d;
+    },
+    served(q) {
+      O2.n++;
+      if (J()) J().stocked++, jobSave();
+      WORK9.sent = "";
+      if (cook && q.ok && WORK9.who && Audio2.say) Audio2.say(pick9(["Thank you!", "Lovely!", "Cheers!"]), WORK9.who.g, 0.5, WORK9.who.seed);
+    },
+    end(q) {
+      const b = { S: 1200, A: 700, B: 300, C: 0 }[q.grade] || 0;
+      if (b) W2.score += b;
+      O2.bar(b ? `🏆 GRADE ${q.grade} · +$${b.toLocaleString()} BONUS` : "SHIFT OVER", 5e3);
+      WORK9.sent = "";
+    },
+    start() {
+      O2.bar("");
+    },
+    customer: custNew9,
+    reply(k) {
+      const L = CUST9[k], w = WORK9.who, t = L && pick9(L);
+      if (t && w && (k === "bad" || k === "gone") && Audio2.say) Audio2.say(t, w.g, 0.7, w.seed);
+      return t || "";
+    },
+    quit: () => workStop9()
+  };
+  el.id = "work9";
+  el.innerHTML = `<style>#work9{position:fixed;inset:0;z-index:2147483000;background:#0b0d12;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);font-family:system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+#work9 .w-b{flex:none;height:46px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#161a22;color:#fff}#work9 .w-b button{height:36px;min-width:44px;border:0;border-radius:10px;background:#2b3240;color:#fff;font:800 15px system-ui;padding:0 11px;touch-action:manipulation}#work9 .w-b .x{background:#b3392c}#work9 .w-b .r{background:#e0a52a;color:#1d1504}
+#work9 .w-b b{flex:1;min-width:0;text-align:center;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#work9 .w-f{flex:1;min-height:0;position:relative}#work9 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0d12}
+#work9 .w-m{position:absolute;inset:0;overflow:hidden;pointer-events:none}#work9.sh iframe{animation:w9s .45s}#work9.tilt iframe{animation:w9t 2.4s}
+@keyframes w9s{0%,100%{transform:none}20%{transform:translate(-9px,6px) rotate(-.7deg)}40%{transform:translate(8px,-7px) rotate(.8deg)}60%{transform:translate(-6px,-4px)}80%{transform:translate(5px,4px)}}@keyframes w9t{0%,100%{transform:none}25%{transform:rotate(3.4deg) scale(1.05) translateX(9px)}55%{transform:rotate(-3deg) scale(1.05) translateX(-10px)}80%{transform:rotate(1.4deg) scale(1.02)}}
+.w9sp{position:absolute;pointer-events:auto;touch-action:none;transition:opacity .35s,transform .35s;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}.w9sp.go{opacity:0;transform:scale(.4) translateY(60px)!important;pointer-events:none}.w9big{position:absolute;inset:0;display:grid;place-items:center;font-size:min(70vw,60vh);animation:w9b .8s forwards;pointer-events:none}@keyframes w9b{0%{transform:scale(.1);opacity:1}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1.35);opacity:0}}</style>
+<div class="w-b"><button class="x" data-x aria-label="Leave work">✕</button><b></b><button class="r" data-r hidden aria-label="Get them back">↩ 🍅</button><button data-q></button></div><div class="w-f"><div class="w-m"></div></div>`;
+  const title = el.querySelector("b"), qb = el.querySelector("[data-q]"), name0 = cook ? `🍳 ${bq ? "BURGER QUEEN" : "WICDONALD'S"} · KITCHEN` : `📱 ${p.name.toUpperCase()}`;
+  O2.bar = (t, ms = 3500) => {
+    title.textContent = t || name0;
+    clearTimeout(O2.barT);
+    if (t) O2.barT = setTimeout(() => title.textContent = name0, ms);
+  };
+  O2.bar("");
+  O2.over = el.querySelector(".w-m");
+  O2.back = el.querySelector("[data-r]");
+  O2.back.onclick = () => {
+    O2.back.hidden = true;
+    if (O2.foe) pokeSend9(O2.foe, "tom", true);
+  };
+  const qt = () => {
+    qb.textContent = WORK9.quiet ? "🙈" : "👋";
+    qb.setAttribute("aria-label", WORK9.quiet ? "Friends can't mess with you. Tap to let them" : "Friends can mess with you. Tap to stop them");
+  };
+  qt();
+  qb.hidden = !net.active;
+  qb.onclick = () => {
+    WORK9.quiet = !WORK9.quiet;
+    try {
+      localStorage.setItem("osm.workquiet", WORK9.quiet ? "1" : "0");
+    } catch {
+    }
+    qt();
+    O2.bar(WORK9.quiet ? "🙈 DO NOT DISTURB" : "👋 FRIENDS CAN MESS WITH YOU", 2200);
+  };
+  el.querySelector("[data-x]").onclick = () => workStop9();
+  fr.title = cook ? "The kitchen" : "The UPhone line";
+  fr.allow = "autoplay; gamepad";
+  fr.srcdoc = WORKPG9[cook ? "siz" : "pho"];
+  fr.addEventListener("load", () => {
+    try {
+      fr.contentWindow.focus();
+    } catch {
+    }
+  });
+  el.querySelector(".w-f").prepend(fr);
+  document.body.appendChild(el);
+  O2.kd = (e) => {
+    if (e.code === "Escape") e.preventDefault(), e.stopImmediatePropagation(), workStop9();
+  };
+  O2.pop = () => workStop9(true);
+  window.addEventListener("keydown", O2.kd, true);
+  try {
+    history.pushState({ work9: 1 }, "");
+  } catch {
+  }
+  window.addEventListener("popstate", O2.pop);
+  return true;
+}
+function workStop9(fromBack) {
+  const O2 = WORK9.on;
+  if (!O2) return;
+  WORK9.on = null;
+  window.__work9 = null;
+  clearTimeout(O2.barT);
+  window.removeEventListener("keydown", O2.kd, true);
+  window.removeEventListener("popstate", O2.pop);
+  /* let go of the graphics memory now, not whenever the browser gets round to it */
+  try {
+    O2.fr.contentDocument.querySelectorAll("canvas").forEach((c) => {
+      const gl = c.getContext("webgl2") || c.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+      x && x.loseContext();
+    });
+  } catch {
+  }
+  O2.fr.srcdoc = "";
+  O2.el.remove();
+  W2.hboxOn = false;
+  if (foot) foot.work9 = false;
+  try {
+    Audio2.resume();
+  } catch {
+  }
+  if (!fromBack) try {
+    if (history.state && history.state.work9) history.back();
+  } catch {
+  }
+  WORK9.sent = "";
+  hudMsg(O2.pay ? `💵 ${O2.n} ${O2.type === "cook" ? O2.n === 1 ? "ORDER" : "ORDERS" : O2.n === 1 ? "UPHONE" : "UPHONES"} · $${O2.pay.toLocaleString()} EARNED` : "👋 CLOCKED OFF", 3200);
+}
+/* ---- every frame ---- */
+function workStep9(dt) {
+  const O2 = WORK9.on, p = foot && foot.room;
+  if (O2 && (!foot || !foot.work9 || mode !== "world" || foot.room !== O2.room || foot.down > 0 || vr.presenting)) workStop9();
+  /* what's there to be done, stood in the room: a mop by the door, and a marker at the bench */
+  const show2 = mode === "world" && workRoom9(p) && !WORK9.on, P = WORK9.props;
+  if (P && (!show2 || P.p !== p)) {
+    scene.remove(P.g);
+    P.g.traverse((o) => o.geometry && o.geometry.dispose());
+    WORK9.props = null;
+  }
+  if (show2 && !WORK9.props) {
+    const g = new THREE76.Group(), M2 = jobMat(), [mx, mz] = shopW(p, ...mopAt9(p)), b = new THREE76.Group(), rings = [];
+    const pail = new THREE76.Mesh(new THREE76.CylinderGeometry(0.24, 0.19, 0.38, 18), M2.yel), wt = new THREE76.Mesh(new THREE76.CylinderGeometry(0.21, 0.21, 0.01, 18), M2.water), mop = jobMopMake();
+    pail.position.y = 0.26, wt.position.y = 0.42, mop.position.set(0.05, 0.1, 0), mop.rotation.z = -0.2;
+    b.add(pail, wt, mop), b.position.set(mx, p.shop.y, mz), g.add(b);
+    for (const [x, z] of benches9(p)) {
+      const r = jobRing(0.42), [wx, wz] = shopW(p, x, z);
+      r.position.set(wx, p.shop.y + 0.01, wz), g.add(r), rings.push(r);
+    }
+    scene.add(g);
+    WORK9.props = { g, p, b, rings };
+    if (!job.cur || job.cur.key !== p.key) hudMsg(cookRoom9(p) ? "HIRING! 🍳 GRILL'S BEHIND THE COUNTER · 🧽 MOP'S BY THE DOOR" : "HIRING! 🪛 TAKE ANY FREE BENCH · 🧽 MOP'S BY THE DOOR", 3400);
+  }
+  if (WORK9.props) {
+    const now = performance.now() / 1e3, jan = job.cur && job.cur.key === p.key && job.cur.type === "clean";
+    WORK9.props.b.visible = !jan;
+    for (const r of WORK9.props.rings) r.visible = !jan, r.userData.arrow.position.y = 1.95 + Math.sin(now * 3) * 0.1, r.userData.arrow.rotation.y = now * 1.6;
+  }
+  workNet9(dt);
+  flyStep9(dt);
+}
+/* ---- friends: what I'm doing, so they can see it ---- */
+function workState9() {
+  const O2 = WORK9.on, J = job.cur, p = foot && foot.room;
+  if (!p || !J || J.key !== p.key) return null;
+  const at = (x, z) => {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), a = x - p.x, b = z - p.z;
+    return [+(a * c - b * s).toFixed(1), +(a * s + b * c).toFixed(1)];
+  };
+  if (O2) {
+    let q = null;
+    try {
+      q = O2.fr.contentWindow.STATE9 && O2.fr.contentWindow.STATE9();
+    } catch {
+    }
+    return { r: p.key, t: J.type, w: 2, n: O2.n, d: Math.round(O2.pay / 10) * 10, st: q ? q.st : "" };
+  }
+  if (!jobHere() || jobT(J).cake) return null;
+  return { r: p.key, t: J.type, w: job.work > 0 ? 2 : job.carry ? 1 : 0, n: J.stocked, d: J.stocked * J.perBox, m: (job.mess || []).slice(0, 6).map((m) => [...at(m.x, m.z), m.k % 4]) };
+}
+function workNet9(dt) {
+  if (!net.active) {
+    if (WORK9.in.size) for (const id of [...WORK9.in.keys()]) workGone9(id);
+    return;
+  }
+  for (const [id, q] of WORK9.in) if (performance.now() - q.at > 9e3 || !net.players.has(id)) workGone9(id);
+  else if (q.g && !(foot && foot.room && foot.room.key === q.r)) q.g.visible = false;
+  if ((WORK9.t -= dt) > 0) return;
+  WORK9.t = 0.3;
+  WORK9.beat -= 0.3;
+  const s = workState9(), j = s ? JSON.stringify(s) : "", p = foot && foot.room;
+  if (j === WORK9.sent && (WORK9.beat > 0 || !j)) return;
+  const mates = p ? plMates(p) : [], end = !j && WORK9.sent, same = j === WORK9.sent;
+  WORK9.sent = j;
+  WORK9.beat = 2.4;
+  for (const id of end ? net.players.keys() : mates) if (id !== net.myId) try {
+    (same ? net.sendOnce : net.sendTo).call(net, id, { k: "jobv", j: j || "0" });
+  } catch {
+  }
+}
+function workGone9(id) {
+  const q = WORK9.in.get(id);
+  WORK9.in.delete(id);
+  if (q && q.g) {
+    scene.remove(q.g);
+    q.g.traverse((o) => {
+      o.geometry && o.geometry.dispose();
+      o.isSprite && (o.material.map && o.material.map.dispose(), o.material.dispose());
+    });
+  }
+}
+function workMsg9(from, j) {
+  const m = JSON.parse(String(j || "0"));
+  if (!m || typeof m !== "object") return workGone9(from);
+  const T3 = JOBS[m.t], num = (v, a) => Math.max(0, Math.min(a, Number(v) || 0));
+  if (!T3 || WORK9.in.size > 24) return;
+  const q = WORK9.in.get(from) || { g: null };
+  Object.assign(q, { r: String(m.r).slice(0, 80), t: m.t, w: num(m.w, 2) | 0, n: num(m.n, 1e4) | 0, d: num(m.d, 1e7) | 0, st: String(m.st ?? "").slice(0, 8), m: (Array.isArray(m.m) ? m.m : []).slice(0, 6).map((a) => [Number(a[0]) || 0, Number(a[1]) || 0, a[2] & 3]), at: performance.now() });
+  WORK9.in.set(from, q);
+}
+/* a friend at work: the thing in their hands, the arms to go with it, and a sign over their head with how it's going */
+function workFriend9(id, W22, d, busy) {
+  const q = WORK9.in.get(id), p = foot && foot.room;
+  if (!q) return;
+  const T3 = JOBS[q.t], here = !!(p && p.key === q.r);
+  if (!here) {
+    if (q.g) q.g.visible = false;
+    return;
+  }
+  const kd = q.t + "|" + q.w, lab = `${T3.ic} ${{ cook: ["", "", { grill: "ON THE GRILL", prep: "BUILDING A BURGER", fryer: "ON THE FRYER", drinks: "POURING DRINKS" }[q.st] || "IN THE KITCHEN"], phone: ["", "", +q.st === 7 ? "SCREWING IT IN" : +q.st >= 9 ? "TESTING IT" : "BUILDING A UPHONE"] }[q.t]?.[q.w] || (q.w ? q.w === 1 ? "CARRYING" : T3.doing : "ON SHIFT")}`, sig = lab + q.n + "|" + q.d;
+  if (!q.g) q.g = new THREE76.Group(), scene.add(q.g);
+  q.g.visible = true;
+  if (q.kd !== kd) {
+    q.kd = kd;
+    if (q.h) q.g.remove(q.h), q.h.traverse((o) => o.geometry && o.geometry.dispose());
+    q.h = null;
+    const M2 = jobMat(), box3 = (w2, h, l, m, x = 0, y = 0, z = 0) => {
+      const b = new THREE76.Mesh(new THREE76.BoxGeometry(w2, h, l), m);
+      b.position.set(x, y, z), b.castShadow = true;
+      return b;
+    };
+    if (q.w === 2 && q.t === "cook") {
+      q.h = new THREE76.Group();
+      const patty = new THREE76.Mesh(new THREE76.CylinderGeometry(0.075, 0.075, 0.03, 14), jobMat9("#5a2f18"));
+      patty.name = "fly";
+      q.h.add(box3(0.02, 0.02, 0.3, M2.dark, 0, 0, 0.12), box3(0.12, 0.008, 0.14, M2.grey, 0, 0, 0.33), patty);
+    } else if (q.w === 2 && q.t === "phone") {
+      q.h = new THREE76.Group();
+      const ph = box3(0.09, 0.012, 0.18, M2.dark, 0.2, -0.05, 0.12), gl2 = box3(0.08, 0.004, 0.17, jobMat9("#6fd3ff", 1), 0.2, -0.042, 0.12), dr = new THREE76.Mesh(new THREE76.CylinderGeometry(0.018, 0.018, 0.16, 10), M2.yel);
+      dr.name = "turn", dr.position.set(0.02, 0.05, 0.1);
+      q.h.add(ph, gl2, dr);
+    } else if (T3.go && q.w) q.h = box3(0.46, 0.32, 0.38, jobMat9(T3.col || "#c49a64"));
+    else if (!T3.go && q.w === 2) q.h = jobMopMake();
+    if (q.h) q.g.add(q.h);
+  }
+  if (q.sig !== sig) {
+    q.sig = sig;
+    if (!q.tag) {
+      const c = Object.assign(document.createElement("canvas"), { width: 512, height: 112 }), t = new THREE76.CanvasTexture(c);
+      t.colorSpace = THREE76.SRGBColorSpace;
+      q.tag = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+      q.tag.scale.set(1.35, 0.295, 1);
+      q.tag.userData.c = c;
+      q.g.add(q.tag);
+    }
+    const c = q.tag.userData.c, x = c.getContext("2d");
+    x.clearRect(0, 0, 512, 112);
+    x.fillStyle = "rgba(18,20,28,.86)";
+    x.beginPath(), x.roundRect ? x.roundRect(4, 4, 504, 104, 26) : x.rect(4, 4, 504, 104), x.fill();
+    x.textAlign = "center", x.textBaseline = "middle";
+    x.fillStyle = "#fff", x.font = "800 36px system-ui, sans-serif", x.fillText(lab, 256, 40, 480);
+    x.fillStyle = "#8fe3b0", x.font = "700 28px system-ui, sans-serif", x.fillText(`${q.n} ${q.t === "cook" ? "served" : q.t === "phone" ? "built" : "done"} · $${q.d.toLocaleString()}`, 256, 82, 480);
+    q.tag.material.map.needsUpdate = true;
+  }
+  const now = performance.now() / 1e3, h = W22.h, s = Math.sin(h), c = Math.cos(h), y = W22.y, put = (o, side, up2, out) => o.position.set(W22.x - c * side + s * out, y + up2, W22.z + s * side + c * out);
+  q.tag.position.set(W22.x, y + 2.25, W22.z);
+  if (q.h) {
+    if (q.t === "cook") {
+      const f = now * 0.7 % 1, fly = q.h.getObjectByName("fly"), k = f > 0.6 ? (f - 0.6) / 0.4 : 0;
+      put(q.h, 0.16 + Math.sin(now * 3) * 0.03, 1.02 + (k ? Math.sin(k * Math.PI) * 0.06 : 0), 0.32);
+      q.h.rotation.set(k ? -Math.sin(k * Math.PI) * 0.4 : 0, h, 0, "YXZ");
+      fly.position.set(0, 0.025 + Math.sin(k * Math.PI) * 0.38, 0.33), fly.rotation.x = k * Math.PI * 2;
+    } else if (q.t === "phone") put(q.h, 0.12, 1.02, 0.34), q.h.rotation.set(0, h, 0), q.h.getObjectByName("turn").rotation.y = now * 9;
+    else if (T3.go) put(q.h, 0, q.w === 2 ? 1.2 + Math.sin(now * 6) * 0.05 : 1.02, q.w === 2 ? 0.62 : 0.42), q.h.rotation.set(0, h, 0);
+    else {
+      const w2 = Math.sin(now * 9) * 0.28;
+      q.h.position.set(W22.x + s * 0.75 + c * w2, y, W22.z + c * 0.75 - s * w2), q.h.rotation.set(-0.42, h, 0, "YXZ");
+    }
+    if (!busy) {
+      const w2 = q.t === "cook" ? Math.sin(now * 3) * 0.03 : 0, A = q.t === "clean" ? [[-0.12, -0.52, 0.36], [0.14, -0.72, 0.42]] : q.t === "cook" ? [[-0.16 + w2, -0.6, 0.3], [0.24, -0.66, 0.24]] : q.t === "phone" ? [[-0.1, -0.56, 0.4], [0.14, -0.62, 0.36]] : [[-0.24, -0.6, 0.38], [0.24, -0.6, 0.38]];
+      d.setArms(A.map((v) => new THREE76.Vector3(...v)));
+    }
+  }
+  /* the messes they've got to deal with */
+  const mk = JSON.stringify(q.m);
+  if (q.mk !== mk) {
+    q.mk = mk;
+    for (const o of q.ms || []) q.g.remove(o), o.traverse((e) => e.geometry && e.geometry.dispose());
+    q.ms = q.m.map(([lx, lz, k]) => {
+      const o = jobMessMake(k), [x, z] = shopW(p, lx, lz);
+      o.position.set(x, p.shop.y + 0.01, z);
+      q.g.add(o);
+      return o;
+    });
+  }
+}
+var jobMatC9 = new Map(), jobMat9 = (c, glow) => {
+  const k = c + (glow ? 1 : 0);
+  if (!jobMatC9.has(k)) jobMatC9.set(k, glow ? new THREE76.MeshBasicMaterial({ color: c }) : new THREE76.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+  return jobMatC9.get(k);
+};
+/* ---- messing with each other. All in good fun: it slows you down for a second and never costs you anything ---- */
+var POKES9 = { tom: ["🍅", "Throw a tomato"], spill: ["🥤", "Spill a drink"], bell: ["🔔", "Ring the bell like mad"], yell: ["🗣️", "IS IT READY YET?!"], boo: ["👻", "Jump scare"] };
+var YELL9 = ["IS IT READY YET?!", "HELLOOO?", "I ORDERED THIS IN 2019!", "I WANT TO SPEAK TO THE MANAGER!", "YOU MISSED A SPOT!", "MY GRANDMA WORKS FASTER!"];
+function pokeNear9() {
+  const p = foot && foot.room;
+  if (!p || !net.active || WORK9.on) return null;
+  let b = null, bd = 4.5;
+  for (const [id, q] of WORK9.in) {
+    const r = W2.remotes.get(id), W22 = r && r.walker;
+    if (!W22 || q.r !== p.key) continue;
+    const d = hyp2(W22.x - foot.x, W22.z - foot.z);
+    if (d < bd) bd = d, b = id;
+  }
+  return b;
+}
+var pokeName9 = (id) => String(net.players.get(id)?.name || "your friend").slice(0, 14);
+function pokeMenu9() {
+  const id = pokeNear9();
+  if (!id) return;
+  if (vr.presenting) return pokeSend9(id, pick9(Object.keys(POKES9)));
+  pickMenu9("poke9", `Mess with ${pokeName9(id)}`, Object.entries(POKES9).map(([k, [ic, t]]) => ({ k, ic, t })), (k) => pokeSend9(id, k), ACT9.box);
+}
+function pokeSend9(id, a, back) {
+  const now = performance.now();
+  if (!POKES9[a] || !back && now < WORK9.poke) return hudMsg("😈 GIVE THEM A SECOND", 900);
+  WORK9.poke = now + 3500;
+  const i = Math.random() * YELL9.length | 0;
+  try {
+    net.sendTo(id, { k: "jobp", j: JSON.stringify({ a, i, b: back ? 1 : 0 }) });
+  } catch {
+  }
+  if (back) return WORK9.on && WORK9.on.bar("🍅 RIGHT BACK AT THEM", 1800);
+  const r = W2.remotes.get(id), W22 = r && r.walker;
+  if (a === "tom" && W22) flyNew9(foot, W22);
+  else if (a === "yell") toonPop(foot.x, foot.y + 2.1, foot.z, YELL9[i]), Audio2.say && Audio2.say(YELL9[i], "m", 0.7, 5);
+  else if (a === "bell") [0, 160, 300, 430, 540, 640].forEach((t) => setTimeout(() => Audio2.chime(8), t));
+  else if (a === "boo") toonPop(foot.x, foot.y + 2.1, foot.z, "BOO!");
+  else if (W22) toonPop(W22.x, W22.y + 1.2, W22.z, "SPLOSH!");
+}
+var FLY9 = [];
+function flyNew9(a, b) {
+  const m = new THREE76.Mesh(new THREE76.SphereGeometry(0.07, 10, 8), jobMat9("#d8321f"));
+  scene.add(m);
+  FLY9.push({ m, a: [a.x, a.y + 1.4, a.z], b, t: 0 });
+}
+function flyStep9(dt) {
+  for (let i = FLY9.length - 1; i >= 0; i--) {
+    const f = FLY9[i], k = Math.min(1, f.t += dt * 2.2), y = f.b.y + 1.45;
+    f.m.position.set(f.a[0] + (f.b.x - f.a[0]) * k, f.a[1] + (y - f.a[1]) * k + Math.sin(k * Math.PI) * 0.7, f.a[2] + (f.b.z - f.a[2]) * k);
+    if (k < 1) continue;
+    scene.remove(f.m), f.m.geometry.dispose(), FLY9.splice(i, 1);
+    toonPop(f.b.x, f.b.y + 1.7, f.b.z, "SPLAT!", "pow");
+    try {
+      Audio2.squish(0.7);
+    } catch {
+    }
+  }
+}
+/* tomato on the glass: wipe it off, or wait for it to slide */
+function splat9(host, n) {
+  for (let i = 0; i < n; i++) {
+    const s = 110 + Math.random() * 130, e = document.createElement("div"), r = () => 34 + Math.random() * 14, P = [];
+    for (let k = 0; k < 11; k++) {
+      const a = k / 11 * 6.283, q = r() * (k % 3 ? 1 : 1.28) * 0.78;
+      P.push(`${(50 + Math.cos(a) * q).toFixed(1)},${(50 + Math.sin(a) * q).toFixed(1)}`);
+    }
+    e.className = "w9sp";
+    e.style.cssText = `position:absolute;width:${s}px;height:${s}px;left:${8 + Math.random() * 62}%;top:${8 + Math.random() * 60}%;transform:rotate(${Math.random() * 360}deg);transition:opacity .35s,transform .35s;`;
+    e.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%"><polygon points="${P.join(" ")}" fill="#c9281a" stroke="#c9281a" stroke-width="13" stroke-linejoin="round"/><circle cx="43" cy="42" r="17" fill="#e8513a"/>${[[36, 60], [60, 40], [52, 62], [40, 36], [63, 57]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3" ry="4.4" fill="#ffe08a"/>`).join("")}</svg>`;
+    const go = () => {
+      e.classList.add("go"), e.style.opacity = "0";
+      setTimeout(() => e.remove(), 380);
+    };
+    e.onpointerdown = e.onpointerenter = go;
+    host.appendChild(e);
+    setTimeout(go, 5200 + i * 500);
+  }
+}
+function pokeIn9(from, j) {
+  const m = JSON.parse(String(j || "null")), now = performance.now(), O2 = WORK9.on, who = pokeName9(from);
+  if (!m || !Object.hasOwn(POKES9, m.a) || !net.players.has(from) || now < (WORK9.hit.get(from) || 0)) return;
+  WORK9.hit.set(from, now + 1400);
+  if (WORK9.quiet && !m.b) return;
+  const r = W2.remotes.get(from), W22 = r && r.walker, yell = YELL9[m.i | 0] || YELL9[0], what = { tom: `🍅 ${who.toUpperCase()} THREW A TOMATO AT YOU`, spill: `🥤 ${who.toUpperCase()} SPILLED A DRINK`, bell: `🔔 ${who.toUpperCase()} WON'T LEAVE THE BELL ALONE`, yell: `🗣️ ${who.toUpperCase()}: ${yell}`, boo: `👻 ${who.toUpperCase()} GOT YOU` }[m.a];
+  if (!foot) return;
+  const shake = (c, ms) => {
+    O2.el.classList.remove("sh", "tilt"), void O2.el.offsetWidth, O2.el.classList.add(c);
+    setTimeout(() => O2.el.classList.remove(c), ms);
+  }, bump = (k) => {
+    try {
+      O2.fr.contentWindow.BUMP9(k);
+    } catch {
+    }
+  };
+  if (O2) {
+    O2.bar(what, 4200);
+    O2.foe = from;
+    O2.back.hidden = !!m.b;
+    clearTimeout(O2.backT);
+    O2.backT = setTimeout(() => O2.back.hidden = true, 8e3);
+    if (m.a === "tom") splat9(O2.over, 3), shake("sh", 460), bump(0.5);
+    else if (m.a === "spill") shake("tilt", 2400);
+    else if (m.a === "bell") for (let i = 0; i < 4; i++) setTimeout(() => WORK9.on === O2 && shake("sh", 420), i * 480);
+    else if (m.a === "boo") {
+      const e = document.createElement("div");
+      e.className = "w9big", e.textContent = "👻", O2.over.appendChild(e);
+      setTimeout(() => e.remove(), 850), shake("sh", 460), bump(1);
+    }
+    if (m.a === "yell" || m.a === "boo") Audio2.say && Audio2.say(m.a === "boo" ? "BOO!" : yell, "m", 1, 5);
+    return;
+  }
+  hudMsg(what, 2800);
+  const J = job.cur && jobHere();
+  if (m.a === "tom") {
+    toonPop(foot.x, foot.y + 1.9, foot.z, "SPLAT!", "pow");
+    try {
+      Audio2.squish(0.7);
+    } catch {
+    }
+    if (!vr.presenting) {
+      const h = document.createElement("div");
+      h.style.cssText = "position:fixed;inset:0;z-index:2147482000;pointer-events:none;overflow:hidden";
+      document.body.appendChild(h), splat9(h, 2);
+      h.querySelectorAll(".w9sp").forEach((e) => e.style.pointerEvents = "none");
+      setTimeout(() => h.remove(), 6500);
+    }
+  } else if (m.a === "bell") [0, 160, 300, 430].forEach((t) => setTimeout(() => Audio2.chime(8), t));
+  else if (m.a === "yell" && W22) toonPop(W22.x, W22.y + 2.1, W22.z, yell), Audio2.say && Audio2.say(yell, "m", 0.8, 5);
+  else if (m.a === "boo" && J && job.carry) job.carry = false, job.goal = null, toonPop(foot.x, foot.y + 1.6, foot.z, "DROPPED IT!");
+  /* a janitor gets paid for the extra mess: thanks, really */
+  if (m.a === "spill" && J && job.cur.type === "clean" && (job.mess || []).length < 6) {
+    const k = (job.messN = (job.messN || 0) + 1) * 2 + 1, g = jobMessMake(k), a = foot.body ?? foot.yaw, x = foot.x + Math.sin(a) * 1.1, z = foot.z + Math.cos(a) * 1.1;
+    g.position.set(x, foot.room.shop.y + 0.01, z);
+    job.mess.push({ x, z, g, k });
+    job.cur.boxes++;
   }
 }
 /* ---------- push to start. Getting into your car the engine's off; the key fob lives on your right hip. Press START (the 🔑
