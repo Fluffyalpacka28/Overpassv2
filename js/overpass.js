@@ -11185,8 +11185,12 @@ function underMat(U3) {
   mats5.set(k, m = new THREE12.MeshStandardMaterial({ map: t2, roughness: U3.sheen ? 0.35 : 0.8, side: THREE12.DoubleSide }));
   return m;
 }
+/* a big white bath towel; under it you've still got your two-piece or trunks on */
+var TOWEL9 = { id: "_towel", slot: "bottom", type: "skirt", col: "#f1ede4", name: "Bath towel" };
+var wetCol9 = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.58).toString(16).padStart(2, "0")).join("") : c;
 function buildDriver(look, opts = {}) {
-  const L = cleanDriver(look) || defaultDriver("m"), F3 = L.b === "f";
+  const L = { ...cleanDriver(look) || defaultDriver("m") }, F3 = L.b === "f", hc0 = L.hc;
+  if (opts.wash) for (const k of ["hc", "hc2", "hc3"]) if (L[k]) L[k] = wetCol9(L[k]);
   const WR = {};
   if (!opts.undress) for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
   else {
@@ -11198,7 +11202,13 @@ function buildDriver(look, opts = {}) {
   let UW9 = null;
   if (opts.undress) {
     UW9 = underOf(L);
+    /* washing: swimwear, always */
+    if (opts.wash && F3 && !UW9.swim) UW9 = CLOTH_BY.mm_w_two || UW9;
     if (F3 && !UW9.cut) UW9 = { ...UW9, id: UW9.id + "_b", cut: "bra" };
+    if (opts.towel) {
+      WR.bottom = TOWEL9;
+      TOWEL9.dm || (TOWEL9.dm = Object.assign(clothMat({ ...TOWEL9, id: "_towelM", type: "tee" }).clone(), { side: THREE12.DoubleSide, roughness: 0.96 }));
+    }
   }
   const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const topS = WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
@@ -11251,7 +11261,7 @@ function buildDriver(look, opts = {}) {
   const tKey = [F3 ? "f" : "m", BD.fat, BD.mus, ...["headW", "headH", "chinLen", "chinPro", "jawW", "jawLine", "eyeSp", "eyeH", "noseLen", "noseW", "nosePro", "mouthH", "mouthW", "lips", "cheekFull", "earSize", "earOut", "browH", "browThk", "browAng"].map((k) => Math.round(fv(k) * 8) / 8)].join();
   const fq = (k) => Math.round(fv(k) * 8) / 8, HS = real ? null : toonHead(F3, fq, BD), balac = !!(WR.mask && WR.mask.type === "balaclava");
   if (!real) {
-    const { ex, ey } = HS.face, sd = [...String(L.hc + L.skin + L.hair)].reduce((q, c) => q * 31 + c.charCodeAt(0) & 65535, 7), iris = L.skin === "dark" || L.skin === "brown" ? EYE_TOON[sd % 2] : EYE_TOON[sd % EYE_TOON.length];
+    const { ex, ey } = HS.face, sd = [...String(hc0 + L.skin + L.hair)].reduce((q, c) => q * 31 + c.charCodeAt(0) & 65535, 7), iris = L.skin === "dark" || L.skin === "brown" ? EYE_TOON[sd % 2] : EYE_TOON[sd % EYE_TOON.length];
     add2(headSkin(HS, tKey, F3, fq, BD, L.beard === "stubble", !!opts.fast, balac), vMat(skinC, { roughness: 0.6 }), 0, 0, 0, head);
     const es = 1 + 0.15 * fv("eyeSize");
     for (const s of [-1, 1]) {
@@ -12072,6 +12082,50 @@ function buildDriver(look, opts = {}) {
       topParts.push(st9, bt9);
     }
   }
+  const towel9 = !!opts.towel;
+  if (towel9) {
+    /* wrapped round the chest (or the waist), hanging straight down from there rather than clinging */
+    const y0 = F3 ? -0.086 : -0.352, y1 = -0.43, NR = F3 ? 14 : 5, NA = 48;
+    const hwT = ((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * 1.05, dpT = Math.max(0.126 * tsz, 0.1 + 0.03 * legR) * 1.2;
+    const wrap9 = add2(shapeOf(["towel", BD.key, tsy.toFixed(3), hwT.toFixed(3), dpT.toFixed(3), tRot].join("|"), () => {
+      const P = [], UV = [], I = [], g3 = new THREE12.BufferGeometry(), out = new Float32Array(NA + 1), bust = F3 ? 0.036 * (1 + 0.35 * BD.ch + 0.45 * BD.fat) * (1 - 0.35 * BD.mus) : 0;
+      for (let j = -1; j <= NR; j++) {
+        const t = Math.max(0, j) / NR, y = y0 + (y1 - y0) * t, S2 = torsoAt(BD, y);
+        for (let i = 0; i <= NA; i++) {
+          const a = i / NA * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), x = Math.sign(s) * Math.abs(s) ** 0.88 * S2[0];
+          let z = Math.sign(c) * Math.abs(c) ** 0.88 * (c > 0 ? S2[1] : S2[2]);
+          if (F3 && c > 0.05) z += Math.min(1, c * 2.2) * chestAt(Math.abs(x), y, bust);
+          /* opening out to meet the lower half */
+          const op = step1(-0.27, -0.42, y);
+          let r = Math.hypot(x, z) + 0.014 + op * 0.006;
+          /* cloth hangs from the widest place above it, and bridges the hollows */
+          r = out[i] = Math.max(r, out[i] * 0.985);
+          const hw8 = hwT * 0.99, dd8 = dpT * 0.99, an0 = Math.atan2(x, z);
+          r = Math.max(r, r + (1 / Math.sqrt((Math.sin(an0) / hw8) ** 2 + (Math.cos(an0) / dd8) ** 2) - r) * op);
+          if (j < 0) r -= 0.02;
+          const an = Math.atan2(x, z);
+          P.push(Math.sin(an) * r, y * tsy - 0.2, -0.06 + Math.cos(an) * r + (y * tsy) * Math.sin(tRot));
+          UV.push(i / NA, 1 - t * 0.6);
+          if (j < NR && i < NA) {
+            const n = (j + 1) * (NA + 1) + i, b = n + NA + 1;
+            I.push(n, b, n + 1, n + 1, b, b + 1);
+          }
+        }
+      }
+      g3.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+      g3.setAttribute("uv", new THREE12.Float32BufferAttribute(UV, 2));
+      g3.setIndex(I);
+      g3.computeVertexNormals();
+      return g3;
+    }), TOWEL9.dm, 0, 0, 0);
+    topParts.push(wrap9);
+    /* the tucked-in corner */
+    const tk = add2(geo2("towTuck", () => new THREE12.SphereGeometry(1, 10, 8).scale(0.03, 0.02, 0.008)), TOWEL9.dm, F3 ? 0.055 : 0.07, y0 * tsy - 0.225, frontAt(F3 ? 0.055 : 0.07, y0 * tsy - 0.225) + 0.02);
+    tk.rotation.set(tRot, 0.2, -0.35);
+    topParts.push(tk);
+    belt.visible = false;
+    belt.userData.off = 1;
+  }
   let skFit = null;
   const _skv = new THREE12.Vector3();
   const skirt = !!(WR.bottom && /^(skirt|maxi)$/.test(WR.bottom.type)), maxi = skirt && WR.bottom.type === "maxi" && opts.stand;
@@ -12092,7 +12146,7 @@ function buildDriver(look, opts = {}) {
   } else if (skirt) {
     /* it's cut to fit whoever's in it: each time the legs move, every ring of cloth is let out to go round both thighs, and hangs from there to the hem.
        Nothing pokes through, sitting, running or crouched */
-    const NA = 48, NR = 7, c = new THREE12.BufferGeometry(), P = new Float32Array((NA + 1) * NR * 3), I3 = [], hw3 = ((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * 1.02, dp3 = Math.max(0.126 * tsz, 0.1 + 0.03 * legR), hy = -0.2 - 0.52 * tsy, y0 = hy + 0.075 + 0.045 * legR, len = 0.3 + 0.045 * legR + 0.05;
+    const NA = 48, NR = 7, c = new THREE12.BufferGeometry(), P = new Float32Array((NA + 1) * NR * 3), I3 = [], hw3 = ((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * (towel9 ? 1.05 : 1.02), dp3 = Math.max(0.126 * tsz, 0.1 + 0.03 * legR) * (towel9 ? 1.2 : 1), hy = -0.2 - 0.52 * tsy, y0 = hy + 0.075 + 0.045 * legR, len = 0.3 + 0.045 * legR + 0.05;
     for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NA; i++) {
       const a = j * (NA + 1) + i, b = a + NA + 1;
       I3.push(a, b, a + 1, a + 1, b, b + 1);
@@ -12125,7 +12179,7 @@ function buildDriver(look, opts = {}) {
         tilt += Math.atan2(_skv.z, -_skv.y) / 2;
         for (let k = 0; k < 8; k++) {
           const t2 = (k / 7 - 0.5) * m.scale.y;
-          S9.push(m.position.x + _skv.x * t2, m.position.y + _skv.y * t2, m.position.z + _skv.z * t2, prof[k] * m.scale.x + 0.012);
+          S9.push(m.position.x + _skv.x * t2, m.position.y + _skv.y * t2, m.position.z + _skv.z * t2, prof[k] * m.scale.x + (towel9 ? 0.03 : 0.012));
         }
       }
       /* down in a crouch the cloth lies along the thighs: each ring's worked out in line with them */
@@ -12144,7 +12198,7 @@ function buildDriver(look, opts = {}) {
           for (let k = 0; k < cc.length; k += 3) r = Math.max(r, cc[k] * ca + cc[k + 1] * sa + cc[k + 2]);
           r = prev9[i] = Math.max(r, prev9[i] * (0.97 - 0.2 * Math.min(1, tilt)));
           /* pleats, opening towards the hem */
-          r *= 1 + (i & 1 ? 0.085 : 0) * t2;
+          r *= 1 + (i & 1 ? towel9 ? 0.012 : 0.085 : 0) * t2 + (towel9 ? 0.02 * Math.sin(a * 5) * t2 : 0);
           P[v] = ca * r;
           const q = sa * r - 0.02;
           P[v + 1] = hy + (y - hy) * co + q * si;
@@ -31587,6 +31641,9 @@ var Audio2 = (() => {
       }
     });
     /* sliding along on the roof or a door */
+    API.shower = (l = 0) => {
+      if (ctx && (l > 0 || LP9.shower)) loop9("shower", "rain9", l * 0.2, { r: 1.25, lp: 1500 + l * 5200, tc: 0.25, wet: 0.16 });
+    };
     API.grind = (l = 0) => {
       if (ctx && (l > 0 || LP9.grind)) loop9("grind", "grind9", use9("hits") ? Math.min(1, l) * 0.34 : 0, { r: 0.75 + Math.min(1, l) * 0.35, lp: 900 + l * 3e3, tc: 0.06, wet: 0.05 });
     };
@@ -55991,6 +56048,14 @@ function buildHouse(g, L, rec, put4, S2, M2) {
         }
         const w5 = I5.map(([u, d]) => Q(u, 0.2, d));
         quad("#dfe8ea", w5[3], w5[2], w5[1], w5[0]);
+      }
+      {
+        /* a rubber duck on the edge */
+        const du = uu(a1 - 0.24), dd = 0.05, Y5 = "#ffd21f";
+        F.t(Y5, du, h, dd, [[0, 0], [0.034, 0.002], [0.044, 0.018], [0.038, 0.036], [0.016, 0.046], [0, 0.047]], 12);
+        F.t(Y5, du, h + 0.04, dd + 0.012, [[0, 0], [0.02, 0.004], [0.026, 0.02], [0.02, 0.036], [0, 0.043]], 12);
+        F.b("#ff7a1a", du - 0.011, du + 0.011, h + 0.054, h + 0.062, dd + 0.032, dd + 0.054);
+        for (const e of [-1, 1]) F.b("#17181b", du + e * 0.013 - 3e-3, du + e * 0.013 + 3e-3, h + 0.066, h + 0.073, dd + 0.028, dd + 0.036);
       }
       /* tiled wall round the tub */
       const T1 = (B.S.base === fy && up ? up - 0.23 : H3) - B.S.base - 0.1;
@@ -100411,7 +100476,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zt";
+var GAME_VER = "2026.12.24zu";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -126014,16 +126079,18 @@ function footBody(dt) {
   /* in the shower you're down to your underwear. Swimwear goes on by itself when you're in the water, and stays on a while after */
   const swimsuit = (CLOTH_BY[(myDriver.look.wear || {}).under] || {}).swim;
   W2.swimT = foot.swim ? 25 : Math.max(0, (W2.swimT || 0) - dt);
-  const undress = !!W2.showerP || !!swimsuit && W2.swimT > 0;
-  if (W2.undSent !== undress || undress && (W2.undT = (W2.undT || 0) - dt) <= 0) {
-    W2.undSent = undress;
+  /* out of the shower you're in a towel for a bit: till it's been a while, you've gone off somewhere, or you go for a swim */
+  if (W2.towelT > 0 && ((W2.towelT -= dt) <= 0 || foot.swim || W2.showerP || !W2.towelAt || hyp2(foot.x - W2.towelAt[0], foot.z - W2.towelAt[1]) > 16)) W2.towelT = 0;
+  const wash = !!W2.showerP, towel = !wash && W2.towelT > 0, undress = wash || towel || !!swimsuit && W2.swimT > 0, undN = wash ? 0 : towel ? 2 : undress ? 1 : 0;
+  if (W2.undSent !== undN || undress && (W2.undT = (W2.undT || 0) - dt) <= 0) {
+    W2.undSent = undN;
     W2.undT = 6;
     if (net.active) for (const id of net.players.keys()) if (id !== net.myId) try {
-      net.sendTo(id, { k: "und", j: undress && !W2.showerP ? 1 : 0 });
+      net.sendTo(id, { k: "und", j: undN });
     } catch {
     }
   }
-  const { seat, pseat, pet, watch, ...lk } = lookNow9(), sig = fbLook(lk) + (undress ? ":shower" : "") + (HAIR9_MV.on ? "" : ":h") + (W2.hatOff ? ":nh" : "");
+  const { seat, pseat, pet, watch, ...lk } = lookNow9(), sig = fbLook(lk) + (undress ? ":shower" + (wash ? "w" : towel ? "t" : "") : "") + (HAIR9_MV.on ? "" : ":h") + (W2.hatOff ? ":nh" : "");
   if (!myWalker || myWalker.sig !== sig) {
     if (myWalker) {
       scene.remove(myWalker.d.g);
@@ -126032,7 +126099,7 @@ function footBody(dt) {
       } catch {
       }
     }
-    const d2 = buildDriver(lk, { stand: true, undress });
+    const d2 = buildDriver(lk, { stand: true, undress, towel, wash: wash || towel });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -131103,7 +131170,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     }
     return;
   }
-  const und9 = !!(W2.undR && performance.now() - (W2.undR.get(id) || -1e9) < 9e3), sig = JSON.stringify(look) + (und9 ? ":und" : "") + (HAIR9_MV.on ? "" : ":h"), RP = roomPlace(net.players.get(id), fw), gnd = (x, z, f2, y) => RP ? RP.y : walkerGround(x, z, f2, y);
+  const und9 = !!(W2.undR && performance.now() - (W2.undR.get(id) || -1e9) < 9e3), tow9 = und9 && !!(W2.twR && W2.twR.has(id)), sig = JSON.stringify(look) + (und9 ? tow9 ? ":tow" : ":und" : "") + (HAIR9_MV.on ? "" : ":h"), RP = roomPlace(net.players.get(id), fw), gnd = (x, z, f2, y) => RP ? RP.y : walkerGround(x, z, f2, y);
   if (!r.walker || r.walker.sig !== sig) {
     if (r.walker) {
       scene.remove(r.walker.d.g);
@@ -131113,7 +131180,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
       }
     }
     const { seat, pseat, pet, watch, ph, ...lk } = look;
-    const d2 = buildDriver(lk, { stand: true, undress: und9 });
+    const d2 = buildDriver(lk, { stand: true, undress: und9, towel: tow9, wash: tow9 });
     d2.g.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
@@ -134172,7 +134239,9 @@ net.onEvent = (type, data) => {
   if (type === "ride" && data && data.m && data.m.k === "und") {
     /* a friend's changed into (or out of) their swimwear */
     const M2 = W2.undR || (W2.undR = /* @__PURE__ */ new Map());
-    data.m.j === 1 ? M2.set(data.from, performance.now()) : M2.delete(data.from);
+    const T9 = W2.twR || (W2.twR = /* @__PURE__ */ new Set());
+    data.m.j === 2 ? T9.add(data.from) : T9.delete(data.from);
+    data.m.j === 1 || data.m.j === 2 ? M2.set(data.from, performance.now()) : M2.delete(data.from);
     return;
   }
   if (type === "ride" && data && data.m && data.m.k === "bkd") {
@@ -161479,7 +161548,9 @@ function showerEnd() {
   foot.y = P.s.floor;
   foot.yaw = foot.body = P.s.yaw;
   if (myWalker) myWalker.d.g.visible = true;
-  hudMsg("🧼 SQUEAKY CLEAN", 1400);
+  W2.towelT = 45;
+  W2.towelAt = [foot.x, foot.z];
+  hudMsg("🧼 SQUEAKY CLEAN · FRESH TOWEL", 1600);
   return true;
 }
 /* scrubbing: arms up washing the hair, with a little sway */
@@ -161721,6 +161792,32 @@ function showerStep(dt) {
       });
       P.needsUpdate = true;
     }
+  }
+  /* a thick bank of steam round whoever's washing (thinner when you're looking out from inside it) */
+  if (on && !shower.veil && shower.steamTex) shower.veil = Array.from({ length: 14 }, (_, i) => {
+    const sp = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: shower.steamTex, transparent: true, depthWrite: false, opacity: 0 }));
+    sp.userData = { a: i * 2.4, y: 0.42 + i % 5 * 0.17, k: 0.7 + i % 3 * 0.12, p: i * 1.7 };
+    scene.add(sp);
+    return sp;
+  });
+  if (shower.veil) {
+    shower.veilK = Math.max(0, Math.min(1, (shower.veilK || 0) + (on ? dt * 0.9 : -dt * 0.8)));
+    if (on) shower.veilS = W2.showerP.s;
+    const s2 = shower.veilS, q = performance.now() / 1e3, inside = vr.presenting || fpOn();
+    for (const sp of shower.veil) {
+      const u = sp.userData;
+      sp.visible = shower.veilK > 0.01;
+      if (!sp.visible || !s2) continue;
+      const a = u.a + Math.sin(q * 0.21 + u.p) * 0.5, r = 0.3 + 0.08 * Math.sin(q * 0.5 + u.p);
+      sp.position.set(s2.ux + Math.cos(a) * r, s2.floor + u.y + 0.09 * Math.sin(q * 0.6 + u.p * 2), s2.uz + Math.sin(a) * r);
+      sp.scale.setScalar(u.k * (1 + 0.12 * Math.sin(q * 0.8 + u.p)));
+      sp.material.opacity = shower.veilK * (inside ? 0.12 : 0.85);
+    }
+  }
+  if (Audio2.shower) {
+    let v = on ? 1 : 0;
+    if (!on && foot) for (const R5 of remShower.values()) v = Math.max(v, 0.7 * Math.max(0, 1 - hyp2(R5.s.x - foot.x, R5.s.z - foot.z) / 7));
+    Audio2.shower(paused ? 0 : v);
   }
   /* steam: puffs rise inside the tub, roll over the top of the curtain and drift out into the room */
   const srcs = [];
