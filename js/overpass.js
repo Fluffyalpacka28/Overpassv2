@@ -100817,7 +100817,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zx";
+var GAME_VER = "2026.12.24zy";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101193,6 +101193,7 @@ function detectDevice() {
   if (mem2 <= 3 || cores <= 4) score = Math.min(score, 1);
   else if (mem2 <= 4) score = Math.min(score, 2);
   if (touchDevice) score = Math.min(score, 2) - (px > 6e6 ? 1 : 0);
+  if (XBOX) score = 2;
   if (headsetDev) score = Math.min(score, 1);
   score = Math.max(0, Math.min(4, score));
   const lvl = [4, 3, 2, 1, 0][score];
@@ -110716,6 +110717,8 @@ function readPad() {
   }
   if (uiActive()) {
     padGuide(false);
+    if (PF.on) PF.man = PF.auto = false, padPointer(false);
+    padLetGo();
     const now2 = performance.now(), dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key2 = dirX + "," + dirY;
     if (key2 !== "0,0") {
       if (W2.padNavKey !== key2) {
@@ -110746,6 +110749,42 @@ function readPad() {
     return;
   }
   document.querySelectorAll(".pad-focus").forEach((e) => e.classList.remove("pad-focus"));
+  const pdt = Math.min(0.1, Math.max(0, (performance.now() - PF.t) / 1e3));
+  PF.t = performance.now();
+  if (!vr.presenting && (mode === "world" || mode === "story") && !paused) {
+    /* both sticks in: the pointer, on or off */
+    if (P.down("l3") && P.down("r3")) {
+      if (!PF.both) PF.both = true, PF.man = !PF.on, PF.auto = false, PF.mute = !PF.man, padPointer(PF.man), hudMsg(PF.man ? "POINTER ON · LEFT STICK MOVES IT · A TAPS" : "POINTER OFF", 1600);
+    } else PF.both = false;
+    if ((PF.chk -= pdt) <= 0) {
+      PF.chk = 0.2;
+      const o9 = padPanel();
+      if (!o9) PF.mute = false;
+      PF.auto = o9 && !PF.mute;
+    }
+    padPointer(PF.auto || PF.man);
+    if (P.any() || P.val("rt") > 0.3) W2.padUsed = true, document.body.classList.add("pad");
+    if (P.edge("start")) {
+      padLetGo();
+      openPause();
+      return;
+    }
+    if (PF.on || foot) {
+      if (PF.on) padPointerStep(P, pdt);
+      else padOnFoot(P, pdt);
+      /* the phone: up on the D-pad */
+      if (!PF.on && !padGame() && P.edge("up") && phoneScr) phoneScr.toggle(), PF.chk = 0;
+      if (P.edge("back")) {
+        padLetGo();
+        openPause("map");
+        return;
+      }
+      W2.padYT = W2.padBackT = 0;
+      padGuide(document.body.classList.contains("pad"));
+      return;
+    }
+    if (PF.walk || PF.run || PF.atk || PF.looked) padLetGo();
+  }
   const play = (mode === "world" || mode === "story") && !paused, free = mode === "world" && !paused, now = performance.now();
   if (Math.abs(sx) > 0.12) inp.steer = -Math.sign(sx) * Math.min(1, (Math.abs(sx) - 0.12) / 0.88);
   if (rt > 0.05) inp.throttle = Math.max(inp.throttle, rt);
@@ -110761,7 +110800,7 @@ function readPad() {
   }
   if (P.up("y") && W2.padYT) {
     W2.padYT = 0;
-    if (play && foot && !vr.presenting) fpToggle();
+    if (mode === "world" && play && !foot && !player.fly && !player.air && Math.abs(player.speed || 0) < 1.2 && !W2.dive) footToggle();
     else if (play) {
       S.cam = (S.cam + 1) % 4;
       hudMsg(["CHASE CAM", "FAR CAM", "HOOD CAM", "COCKPIT CAM"][S.cam], 900);
@@ -110773,11 +110812,17 @@ function readPad() {
     else doFlip();
   }
   if (P.edge("l3") && free) doJump();
-  if (P.edge("r3") && free) doSide();
+  if (P.edge("r3") && play && (!myStunt.side || Math.abs(player.speed || 0) < 1.2)) {
+    S.cam = (S.cam + 1) % 4;
+    hudMsg(["CHASE CAM", "FAR CAM", "HOOD CAM", "COCKPIT CAM"][S.cam], 900);
+  } else if (P.edge("r3") && free) doSide();
   if (P.edge("up")) {
     if (free && _s32b && !_s32b.hidden) openStore32();
-    else padKey("KeyO");
+    else PF.up = now;
   }
+  /* a tap honks, holding it gets your phone out */
+  if (PF.up && P.down("up") && now - PF.up > 450) PF.up = 0, PF.chk = 0, phoneScr && phoneScr.toggle();
+  else if (PF.up && !P.down("up")) PF.up = 0, padKey("KeyO");
   if (P.edge("down")) padKey("KeyU");
   if (P.edge("left") && play) resetCar();
   if (P.edge("right")) padKey("KeyT");
@@ -110801,6 +110846,174 @@ function readPad() {
     if (!document.body.classList.contains("pad")) document.body.classList.add("pad");
   }
   padGuide(play && document.body.classList.contains("pad"));
+}
+/* ---------- the controller, out of the car. On a console there's no touchscreen or keyboard to fall back on, so everything has a button:
+   sticks to walk and look, and a pointer for phones, shops and anything else that opens on the screen ---------- */
+var XBOX = /\bxbox\b/i.test(navigator.userAgent), PF = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
+var PAD_PTR = 7777;
+/* press and let go of a key along with a button */
+function padHold(code, on) {
+  if (!!PF.held[code] === !!on) return;
+  PF.held[code] = !!on;
+  try {
+    dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code, bubbles: true }));
+  } catch {
+  }
+}
+function padLetGo() {
+  for (const c in PF.held) if (PF.held[c]) padHold(c, false);
+  if (PF.walk) PF.walk = false, footJoy.x = footJoy.y = 0;
+  if (PF.looked) PF.looked = footJoy.look = false;
+  if (PF.run) PF.run = touchKeys.fRun = false;
+  if (PF.atk) PF.atk = touchKeys.fAtk = false;
+}
+var padGame = () => !!(foot && (foot.claw || foot.cab || foot.dart || foot.cake || foot.bowl || foot.pool || foot.golf));
+/* something's open on the screen that wants pointing at: the phone, or a panel over the middle of the picture */
+function padPanel() {
+  try {
+    if (phoneScr && phoneScr.open_) return true;
+    if (padGame()) return false;
+    for (const [fx, fy] of [[0.5, 0.45], [0.5, 0.72], [0.36, 0.5], [0.64, 0.5]]) {
+      const el = document.elementFromPoint(innerWidth * fx, innerHeight * fy);
+      if (el && el !== canvas4 && el !== document.body && el !== document.documentElement && el !== PF.el && !el.closest("#hud,.leaflet-container") && getComputedStyle(el).pointerEvents !== "none") return true;
+    }
+  } catch {
+  }
+  return false;
+}
+function padSend(type, el) {
+  if (!el) return;
+  const o = { bubbles: true, cancelable: true, composed: true, clientX: PF.x, clientY: PF.y, screenX: PF.x, screenY: PF.y, view: window, button: type === "pointermove" ? -1 : 0, buttons: PF.down ? 1 : 0, pointerId: PAD_PTR, pointerType: "mouse", isPrimary: true, pressure: PF.down ? 0.5 : 0 };
+  el.dispatchEvent(type === "click" || /^mouse/.test(type) ? new MouseEvent(type, { ...o, button: 0 }) : new PointerEvent(type, o));
+}
+function padPointer(on) {
+  if (!PF.el) {
+    const el = PF.el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:0;top:0;width:34px;height:34px;z-index:2147483000;pointer-events:none;will-change:transform";
+    el.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13" fill="rgba(255,255,255,.16)" stroke="#111" stroke-width="5"/><circle cx="17" cy="17" r="13" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="17" cy="17" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/></svg>';
+    el.hidden = true;
+    document.body.appendChild(el);
+    /* a made-up pointer can't be captured the usual way: remember who asked, and send them the moves */
+    const E = Element.prototype;
+    for (const k of ["setPointerCapture", "releasePointerCapture", "hasPointerCapture"]) {
+      const was = E[k];
+      E[k] = function(id) {
+        if (id !== PAD_PTR) return was.call(this, id);
+        if (k[0] === "h") return PF.cap === this;
+        PF.cap = k[0] === "s" ? this : null;
+      };
+    }
+  }
+  if (PF.on === on) return;
+  PF.on = on;
+  PF.el.hidden = !on;
+  if (on) {
+    padLetGo();
+    const r = phoneScr && phoneScr.open_ && document.querySelector(".ph-body"), b = r && r.getBoundingClientRect();
+    PF.x = b && b.width ? b.left + b.width / 2 : innerWidth / 2;
+    PF.y = b && b.width ? b.top + b.height * 0.6 : innerHeight / 2;
+  } else if (PF.down) {
+    padSend("pointercancel", PF.cap || PF.down);
+    PF.down = PF.cap = null;
+  }
+}
+function padPointerStep(P, dt) {
+  const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, sx = dz2(P.val("lx")), sy = dz2(P.val("ly")), k = Math.max(innerWidth, innerHeight) * 0.62 * dt * (P.down("rt") ? 1.8 : 1), m = hyp2(sx, sy);
+  if (m) {
+    PF.x = Math.max(2, Math.min(innerWidth - 3, PF.x + sx * m * k));
+    PF.y = Math.max(2, Math.min(innerHeight - 3, PF.y + sy * m * k));
+  }
+  PF.el.style.transform = `translate(${PF.x - 17}px,${PF.y - 17}px)`;
+  const at = document.elementFromPoint(PF.x, PF.y);
+  if (m) padSend("pointermove", PF.cap || PF.down || at);
+  if (P.edge("a") && at) {
+    PF.down = at;
+    PF.dx = PF.x;
+    PF.dy = PF.y;
+    padSend("pointerdown", at);
+    padSend("mousedown", at);
+  }
+  if (P.up("a") && PF.down) {
+    const d = PF.down, t2 = PF.cap || at || d;
+    PF.down = null;
+    padSend("pointerup", t2);
+    padSend("mouseup", t2);
+    PF.cap = null;
+    /* a press and release on the same thing is a click */
+    if (at && (at === d || d.contains(at) || at.contains(d)) && hyp2(PF.x - PF.dx, PF.y - PF.dy) < 24) {
+      const c = at.contains(d) ? d : at;
+      padSend("click", c);
+      const f = c.closest && c.closest("input,textarea,select");
+      if (f) f.focus();
+    }
+  }
+  /* right stick scrolls whatever's under it */
+  const ry = dz2(P.val("ry"));
+  if (ry && at) {
+    let q = at;
+    while (q && q !== document.body && !(q.scrollHeight > q.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(q).overflowY))) q = q.parentElement;
+    if (q && q !== document.body) q.scrollTop += ry * 900 * dt;
+    else at.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: PF.x, clientY: PF.y, deltaY: ry * 700 * dt }));
+  }
+  if (P.edge("b")) {
+    if (phoneScr && phoneScr.open_) phoneScr.toggle();
+    else if (PF.auto) {
+      /* its own close button if it has one, or Escape */
+      let q = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45), x = null;
+      while (q && q !== document.body && !x) x = [...q.querySelectorAll('[aria-label*="lose" i],[data-close],[class*="close" i],[class$="-x"]')].find((e) => e.getBoundingClientRect().width > 4 && /^(BUTTON|A)$/.test(e.tagName)), q = q.parentElement;
+      x ? x.click() : padKey("Escape");
+    }
+    PF.man = false;
+    PF.chk = 0;
+  }
+}
+/* on foot. Returns true if it's dealt with everything */
+function padOnFoot(P, dt) {
+  const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, sx = dz2(P.val("lx")), sy = dz2(P.val("ly")), rx = dz2(P.val("rx")), ry = dz2(P.val("ry")), shown = (id) => {
+    const e = document.getElementById(id);
+    return !!e && !e.hidden;
+  };
+  if (padGame()) {
+    /* golf, darts, pool, bowling, the claw, arcade cabinets, cakes: the stick is the arrow keys, A is space, B leaves */
+    if (PF.walk) padLetGo();
+    padHold("ArrowLeft", sx < -0.35 || P.down("left"));
+    padHold("ArrowRight", sx > 0.35 || P.down("right"));
+    padHold("ArrowUp", sy < -0.35 || P.down("up"));
+    padHold("ArrowDown", sy > 0.35 || P.down("down"));
+    padHold("Space", P.down("a"));
+    if (P.edge("x")) padKey("Enter");
+    if (P.edge("y")) padKey("KeyV");
+    if (P.edge("b")) padKey(foot.cab ? "Escape" : "KeyQ");
+    return;
+  }
+  for (const c of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) padHold(c, false);
+  if (footJoy.id == null) {
+    const m = hyp2(sx, sy), k = m > 1 ? 1 / m : 1;
+    if (m || PF.walk) footJoy.x = sx * k, footJoy.y = sy * k, PF.walk = m > 0;
+  }
+  if (rx || ry) {
+    footCam.yaw -= rx * Math.abs(rx) * 3 * dt;
+    footCam.pitch = Math.max(fpOn() ? -1.2 : -0.35, Math.min(fpOn() ? 1.5 : 1.2, footCam.pitch + ry * Math.abs(ry) * 2 * dt));
+    PF.looked = footJoy.look = true;
+  } else if (PF.looked) PF.looked = footJoy.look = false;
+  const run = P.down("lt") || P.down("l3") && !P.down("r3");
+  if (run !== !!PF.run) touchKeys.fRun = PF.run = run;
+  const atk = P.down("rt");
+  if (atk && !PF.atk) PF.atk = touchKeys.fAtk = true, footAttack();
+  else if (!atk && PF.atk) PF.atk = touchKeys.fAtk = false;
+  padHold("Space", P.down("a"));
+  if (P.edge("b")) setSneak(!foot.sneak);
+  if (P.edge("y")) footToggle();
+  if (P.edge("x")) shown("fBuy") ? shopOpen() : food.held ? footEat() : shown("fPocket") ? pocketTap() : footToggle();
+  if (P.edge("rb")) cycleFootWeapon();
+  if (P.edge("lb") && shown("fPocket")) pocketTap();
+  if (P.edge("left") && shown("fHand")) handToggle();
+  if (P.edge("right") && shown("fKiss")) try {
+    kissPress();
+  } catch {
+  }
+  if (P.edge("down")) detonate();
+  if (P.edge("r3") && !P.down("l3")) fpToggle();
 }
 BS("34 on-screen button guide");
 var padGuideOn = (() => {
@@ -110827,10 +111040,11 @@ function padGuide(show2) {
   const on = !!show2 && padGuideOn;
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
-  const key2 = [on, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
+  const key2 = [on, PF.on, !!foot, gm, stop9, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
+    padGuideEl.innerHTML = PF.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -112945,10 +113159,12 @@ function renderControls() {
     <span><kbd>RT</kbd> <kbd>LT</kbd></span><span>Gas · brake / reverse (press harder to go faster)</span>
     <span><kbd>A</kbd> <kbd>B</kbd></span><span>Nitrous · handbrake (drift)</span>
     <span><kbd>X</kbd></span><span>Fire your weapon</span>
-    <span><kbd>Y</kbd></span><span>Change camera (hold: headlights)</span>
+    <span><kbd>Y</kbd></span><span>Change camera while you're moving, get out once you've stopped (hold: headlights)</span>
     <span><kbd>LB</kbd> <kbd>RB</kbd></span><span>Barrel roll · front flip (garage upgrades)</span>
     <span><kbd>L3</kbd> <kbd>R3</kbd></span><span>Jump · two-wheeler (garage upgrades)</span>
-    <span><kbd>D-pad</kbd></span><span>↑ horn (or Store 32 when you're there) · ↓ dive · ← reset the car · → flight mode</span>
+    <span><kbd>On foot</kbd></span><span>Sticks walk and look · LT run · RT hit or shoot · A jump · B crouch · Y get in or use · X buy or eat · LB pocket · RB weapon · ↑ phone · R3 first person</span>
+    <span><kbd>L3 + R3</kbd></span><span>A pointer for anything on the screen: left stick moves it, A taps, right stick scrolls, B closes. It comes up by itself for the phone and shops</span>
+    <span><kbd>D-pad</kbd></span><span>↑ horn, hold for your phone (or Store 32 when you're there) · ↓ dive · ← reset the car · → flight mode</span>
     <span><kbd>R stick</kbd></span><span>Flying: nose up / down · Submarine: rise / sink</span>
     <span><kbd>Start</kbd> <kbd>View</kbd></span><span>Pause · map (hold View to hide or show the on-screen button guide)</span>
     <span><kbd>Menus</kbd></span><span>D-pad or left stick to move between buttons, A to press, B to go back, LB / RB to switch tabs</span>
