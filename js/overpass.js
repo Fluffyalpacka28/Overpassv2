@@ -80605,6 +80605,7 @@ var UI_ITEMS = [
   ["fpocket", "#fPocket", "Pocket", "foot"],
   ["fdress", "#fDress", "Get dressed", "foot"],
   ["fbuy", "#fBuy", "Buy", "foot"],
+  ["fmore", "#fMore", "Other things nearby", "foot"],
   ["fjump", "#fJump", "Jump", "foot"],
   ["frun", "#fRun", "Sprint", "foot"],
   ["fcrouch", "#fCrouch", "Crouch", "foot"],
@@ -86041,7 +86042,7 @@ var STEPS = [
   ["left", "Press D-pad LEFT", "Reset car"],
   ["right", "Press D-pad RIGHT", "Flight mode"],
   ["start", "Press START / Menu (≡)", "Pause"],
-  ["back", "Press SELECT / View (⧉)", "Map · hold: hide this guide"]
+  ["back", "Press SELECT / View (⧉)", "Map · hold: cancel the route, or hide this guide"]
 ];
 var load = () => {
   try {
@@ -101036,7 +101037,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zz";
+var GAME_VER = "2026.12.25a";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -110993,13 +110994,12 @@ function readPad() {
       if (PADF9.on) padPointerStep(P, pdt);
       else padOnFoot(P, pdt);
       /* the phone: up on the D-pad */
-      if (!PADF9.on && !padGame() && P.edge("up") && phoneScr) phoneScr.toggle(), PADF9.chk = 0;
-      if (P.edge("back")) {
+      if (!PADF9.on && !padGame() && P.edge("up") && !dressNow9() && phoneScr) phoneScr.toggle(), PADF9.chk = 0;
+      if (padView9(P, performance.now())) {
         padLetGo();
-        openPause("map");
         return;
       }
-      W2.padYT = W2.padBackT = 0;
+      W2.padYT = 0;
       padGuide(document.body.classList.contains("pad"));
       return;
     }
@@ -111047,20 +111047,7 @@ function readPad() {
   if (P.edge("left") && play) resetCar();
   if (P.edge("right")) padKey("KeyT");
   if (P.edge("start") && (mode === "world" || mode === "story")) openPause();
-  if (P.edge("back")) W2.padBackT = now;
-  if (W2.padBackT && P.down("back") && now - W2.padBackT > 550) {
-    W2.padBackT = 0;
-    padGuideOn = !padGuideOn;
-    try {
-      localStorage.setItem("osm.pad.guide", padGuideOn ? "1" : "0");
-    } catch {
-    }
-    hudMsg(padGuideOn ? "BUTTON GUIDE ON" : "BUTTON GUIDE OFF", 900);
-  }
-  if (P.up("back") && W2.padBackT) {
-    W2.padBackT = 0;
-    if (mode === "world" || mode === "story") openPause("map");
-  }
+  padView9(P, now);
   if (P.any() || rt > 0.3 || lt > 0.3) {
     W2.padUsed = true;
     if (!document.body.classList.contains("pad")) document.body.classList.add("pad");
@@ -111070,6 +111057,31 @@ function readPad() {
 /* ---------- the controller, out of the car. On a console there's no touchscreen or keyboard to fall back on, so everything has a button:
    sticks to walk and look, and a pointer for phones, shops and anything else that opens on the screen ---------- */
 var XBOX = /\bxbox\b/i.test(navigator.userAgent), PADF9 = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
+/* the View button: a tap opens the map. Held, it cancels your route, or with no route shows and hides the button guide */
+function padView9(P, now) {
+  if (P.edge("back")) W2.padBackT = now;
+  if (!W2.padBackT) return false;
+  const held = now - W2.padBackT;
+  if (P.down("back")) {
+    if (held > 450 && mode === "world" && gps.active) {
+      W2.padBackT = 0;
+      clearGps(true);
+    } else if (held > 550) {
+      W2.padBackT = 0;
+      padGuideOn = !padGuideOn;
+      try {
+        localStorage.setItem("osm.pad.guide", padGuideOn ? "1" : "0");
+      } catch {
+      }
+      hudMsg(padGuideOn ? "BUTTON GUIDE ON" : "BUTTON GUIDE OFF", 900);
+    }
+    return false;
+  }
+  W2.padBackT = 0;
+  if (held > 900 || mode !== "world" && mode !== "story") return false;
+  openPause("map");
+  return true;
+}
 var PAD_PTR = 7777;
 /* press and let go of a key along with a button */
 function padHold(code, on) {
@@ -111224,10 +111236,18 @@ function padOnFoot(P, dt) {
   padHold("Space", P.down("a"));
   if (P.edge("b")) setSneak(!foot.sneak);
   if (P.edge("y")) footToggle();
-  if (P.edge("x")) shown("fBuy") ? shopOpen() : food.held ? footEat() : shown("fPocket") ? pocketTap() : footToggle();
+  if (PADF9.xT) {
+    /* more than one thing in reach: tap for the one showing, hold for the next */
+    const n9 = performance.now();
+    if (!P.down("x")) {
+      if (!PADF9.xH && n9 - PADF9.xT < 700) shopOpen();
+      PADF9.xT = 0;
+      PADF9.xH = false;
+    } else if (n9 - PADF9.xT > 380) PADF9.xT = n9, PADF9.xH = true, actNext9();
+  } else if (P.edge("x") && shown("fBuy") && ACT9.ring.length > 1) PADF9.xT = performance.now();
+  else if (P.edge("x")) shown("fBuy") ? shopOpen() : food.held ? footEat() : shown("fPocket") ? pocketTap() : footToggle();
   if (P.edge("rb")) cycleFootWeapon();
   if (P.edge("lb") && shown("fPocket")) pocketTap();
-  if (P.edge("up")) dressNow9();
   if (P.edge("left") && shown("fHand")) handToggle();
   if (P.edge("right") && shown("fKiss")) try {
     kissPress();
@@ -111262,10 +111282,10 @@ function padGuide(show2) {
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
   const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
-  const key2 = [on, PADF9.on, !!foot, gm, stop9, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const key2 = [on, PADF9.on, !!foot, gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
+    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -115271,7 +115291,10 @@ function dressBtn9() {
   const b = NEED9.b || (NEED9.b = document.getElementById("fDress"));
   if (!b) return;
   const on = !vr.presenting && dressable9();
-  if (b.hidden === on) b.hidden = !on;
+  if (b.hidden === on) {
+    b.hidden = !on;
+    if (on) lift9(b, "hBars", "fMore");
+  }
 }
 function updateHealthHud() {
   const v = hurtFlash > 0.01 ? Math.min(0.85, hurtFlash).toFixed(2) : "0";
@@ -116106,6 +116129,16 @@ addEventListener("blur", () => {
   press($("#fDress"), () => dressNow9());
   press($("#fPocket"), () => pocketTap());
   press($("#fBuy"), () => shopOpen());
+  $("#fMore").addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button"), q = b && !document.body.classList.contains("uiedit") && ACT9.extra[+b.dataset.i];
+    if (!q) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ACT9.sel = "";
+    ACT9.pick = null;
+    ACT9.n = 0;
+    q.go();
+  });
   press($("#fJump"), () => footJump());
   const run = $("#fRun");
   if (run) {
@@ -128324,7 +128357,135 @@ function tillSpot() {
   }
   return null;
 }
+/* ---------- when there's more than one thing to do where you're standing (a seat, a bong and the TV, say), the big button does the first and each of the
+   others gets a button of its own. On a controller: tap X for the one showing, hold it for the next. On a keyboard: B, and O for the next ---------- */
+var ACT9 = { n: 0, list: [], extra: [], ring: [], sel: "", pick: null, key: "", hint: "", el: null, box: null };
+function actsNow9() {
+  const out = [], add = (ic, label, go) => ic && !out.some((q) => q.ic === ic) && out.push({ ic, label, go });
+  if (!foot || foot.anim || vr.presenting || foot.tram || foot.claw || foot.cab || foot.pool || foot.golf || foot.atm || foot.mbx || foot.dump || foot.van || foot.swim || foot.down > 0 || W2.showerP || W2.swingP || W2.sleep || W2.flight || W2.board || W2.arrive || W2.hboxOn || mode !== "world") return out;
+  if (casinoSpot()) return out;
+  const sit = () => !W2.sitP && seatHere() && add("🪑", "Sit", sitStart);
+  /* tills, games and jobs keep the big button to themselves, but you can still sit down */
+  if (orderSpot() || tillSpot() || jobIcon() || arcIcon() || dartIcon() || cakeIcon() || poolIcon() || bowlHere() || foot.room && golfHere()) {
+    sit();
+    return out;
+  }
+  const ga = grocAction(), aa = airAct();
+  if (ga) add(grocIcon(ga), { load: "Load trunk", unload: "Get bags", putaway: "Put away", store: "Look inside", cloth: "Clothes", pick: "Pick lock", wipe: "Wipe" }[ga] || "Bags", grocAct);
+  if (aa) add(aa.ic, aa.label, aa.go);
+  if (pcHere()) add("🖥️", "Computer", pcOpen);
+  if (lookoutBehind()) add("🔪", "Take down", knifeTakedown);
+  if (flatStairsHere()) add("🪜", "Stairs", flatStairsGo);
+  const cb = casBarHere();
+  if (cb) add("🍺", "Bar", () => airShopOpen(cb));
+  if (bongHere()) add("🫧", "Bong", bongHit);
+  if (W2.sitP) {
+    add("🧍", "Get up", sitEnd);
+    return out;
+  }
+  sit();
+  if (swingNear()) add("🎠", "Swing", swingStart);
+  if (FUN.wait || funNearRide()) add(funIcon(), "Ride", funBoard);
+  if (golfHere()) add("⛳", "Golf", () => golfStart(golfCourseAt(foot.x, foot.z)));
+  if (hboxHere()) add("🎮", "Hbox", hboxOpen);
+  if (tvHere()) add("📺", "TV", () => tvPower());
+  if (showerNear()) add("🚿", "Shower", showerToggle);
+  if (bedHere()) add("🛏️", "Sleep", () => sleepStart());
+  if (closetHere()) add("👕", "Closet", closetOpen);
+  const pf = picHere(), at = atmNear(), mb = mailboxNear(), dp = dumpNear(), vn = vanNear(), pn = !vn && pileNear(), bp = !vn && !pn && barnPileNear();
+  if (pf) add("🖼️", "Photo", () => picChoose(pf));
+  if (kioskNear()) add("📱", "Phone cases", caseStudioOpen);
+  if (at) add("💳", "ATM", () => atmStart(at));
+  if (mb) add("📬", "Mail", () => mailOpen(mb));
+  if (dp) add("🗑️", "Search", () => dumpStart(dp));
+  if (vn) add("🎒", "Van", () => vanStart(vn));
+  else if (pn) add("🎒", "Stash", () => pileUse(pn));
+  else if (bp) add("🎒", "Stash", () => barnPileTake(bp));
+  return out;
+}
+/* a button that comes and goes moves up out of the way of what's already there (unless you've put it somewhere yourself) */
+function lift9(el, ...over) {
+  if (document.body.classList.contains("uiedit") || el.style.transform || el.style.translate || el.style.left) return;
+  el.style.marginBottom = "";
+  for (const id of over) {
+    const o = document.getElementById(id), a = el.getBoundingClientRect(), b = o && !o.hidden && o.getBoundingClientRect();
+    if (b && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) el.style.marginBottom = Math.round((parseFloat(el.style.marginBottom) || 0) + a.bottom - b.top + 8) + "px";
+  }
+}
+/* main: what the big button would show by itself. Gives back what it should show */
+function actMain9(main) {
+  const A = ACT9;
+  if (!foot || vr.presenting) {
+    if (A.key || A.hint) A.list = [], A.pick = null, A.sel = "", actsDraw9("");
+    return main;
+  }
+  if (--A.n <= 0 || A.main !== main) {
+    A.n = 9;
+    A.main = main;
+    try {
+      A.list = actsNow9();
+    } catch (e) {
+      if (!A.err) A.err = 1, console.warn("[overpass] nearby actions", e);
+      A.list = [];
+    }
+    A.pick = A.sel && A.sel !== main ? A.list.find((q) => q.ic === A.sel) || null : null;
+    if (!A.pick) A.sel = "";
+    actsDraw9(main);
+  }
+  return A.pick ? A.pick.ic : main;
+}
+function actsDraw9(main) {
+  const A = ACT9, show2 = A.pick ? A.pick.ic : main, L = A.list.slice();
+  if (main && !L.some((q) => q.ic === main)) L.unshift({ ic: main, label: "", go: () => (A.sel = "", A.pick = null, shopOpen()) });
+  A.ring = L;
+  A.extra = L.filter((q) => q.ic !== show2).slice(0, 5);
+  const k = A.extra.map((q) => q.ic + q.label).join();
+  if (k !== A.key) {
+    A.key = k;
+    const box9 = A.box || (A.box = document.getElementById("fMore"));
+    if (box9) {
+      if (k) box9.innerHTML = A.extra.map((q, i) => `<button data-i="${i}" aria-label="${escapeHtml(q.label || "Use")}">${q.ic}${q.label ? `<span>${escapeHtml(q.label.length > 16 ? q.label.slice(0, 15) + "…" : q.label)}</span>` : ""}</button>`).join("");
+      box9.hidden = !k;
+      if (k) lift9(box9, "hBars");
+      const db = document.getElementById("fDress");
+      if (db && !db.hidden) lift9(db, "hBars", "fMore");
+    }
+  }
+  /* no touch buttons on screen with a controller or a keyboard, so say what the button does */
+  const cl = document.body.classList, pad2 = cl.contains("pad"), now2 = L.find((q) => q.ic === show2), h = foot && now2 && (pad2 || cl.contains("kbd")) ? (pad2 ? glyph("x", 28) : "<kbd>B</kbd>") + `<span>${show2} ${escapeHtml(now2.label)}${A.extra.length ? ` <i>· ${pad2 ? "hold" : "O"}: ${A.extra.map((q) => q.ic).join(" ")}</i>` : ""}</span>` : "";
+  if (h !== A.hint) {
+    A.hint = h;
+    if (!A.el) {
+      A.el = document.createElement("div");
+      A.el.className = "padhint acthint";
+      document.body.appendChild(A.el);
+    }
+    A.el.innerHTML = h;
+    A.el.hidden = !h;
+  }
+}
+/* on to the next thing in reach */
+function actNext9() {
+  const A = ACT9, show2 = A.pick ? A.pick.ic : A.main, i = A.ring.findIndex((q) => q.ic === show2);
+  if (A.ring.length < 2) return false;
+  const q = A.ring[(i + 1) % A.ring.length];
+  A.sel = q.ic === A.main ? "" : q.ic;
+  A.n = 0;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
 function shopOpen() {
+  if (ACT9.pick) {
+    const q = ACT9.pick;
+    ACT9.pick = null;
+    ACT9.sel = "";
+    ACT9.n = 0;
+    q.go();
+    return true;
+  }
   try {
     if (jobAct()) return true;
   } catch {
@@ -128647,7 +128808,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const b9 = foot && foot.tram && foot.tram.tr.bus, aa = !t2 && foot && !b9 ? airAct() : null, ga = !t2 && !b9 ? grocIcon(grocAction()) : "", a = b9 ? W2.sitP ? "🧍" : seatHere() ? "🪑" : "" : foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = foot && jobIcon() ? a : t2 ? "🛒" : a;
+      const b9 = foot && foot.tram && foot.tram.tr.bus, aa = !t2 && foot && !b9 ? airAct() : null, ga = !t2 && !b9 ? grocIcon(grocAction()) : "", a = b9 ? W2.sitP ? "🧍" : seatHere() ? "🪑" : "" : foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = actMain9(foot && jobIcon() ? a || "" : t2 ? "🛒" : a || "");
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
@@ -128668,7 +128829,7 @@ function foodStep(dt) {
           bb.style.border = "";
           bb.style.boxShadow = "";
         }
-        bb.setAttribute("aria-label", t2 ? "Buy something" : aa && a === aa.ic ? aa.label : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🖼️" ? "Put a photo in this frame" : a === "⛳" ? "Play mini golf" : a === "🎯" ? "Play darts" : a === "🎂" ? "Decorate a cake" : a === "🎳" ? "Bowl on this lane" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
+        bb.setAttribute("aria-label", ACT9.pick ? ACT9.pick.label : t2 ? "Buy something" : aa && a === aa.ic ? aa.label : ga ? { load: "Put your bags in the trunk", unload: "Take your bags out of the trunk", putaway: "Put the shopping away", store: "Look inside" }[grocAction()] || "Groceries" : a === "🖥️" ? "Use your computer" : a === "🖼️" ? "Put a photo in this frame" : a === "⛳" ? "Play mini golf" : a === "🎯" ? "Play darts" : a === "🎂" ? "Decorate a cake" : a === "🎳" ? "Bowl on this lane" : a === "🎰" ? "Play the slots" : a === "🎡" ? "Play roulette" : a === "🃏" ? "Play blackjack" : a === "🏇" ? "Bet on the races" : a === "🫧" ? "Hit the bong" : a === "🔪" ? "Knife him (silent takedown)" : a === "🪜" ? flatStairsHere() && flatStairsHere().up ? "Go up to your flat" : "Go down to the forecourt" : a === "🛏️" ? "Sleep in your bed" : a === "👕" ? "Open your closet" : a === "📱" ? "Design a custom phone case" : a === "💳" ? "Use the cash machine" : a === "🗑️" ? "Rummage in the dumpster" : a === "🎒" ? vanNear() ? "Take the bricks from the van" : "Your stash" : "Open your mailbox");
       }
     }
   }
@@ -131821,6 +131982,7 @@ function footKey(e) {
   else if (e.code === "KeyZ" && !e.repeat) dressNow9();
   else if (e.code === "Digit4" && !e.repeat) pocketTap();
   else if (e.code === "KeyB" && !e.repeat) shopOpen();
+  else if (e.code === "KeyO" && !e.repeat) actNext9();
   else if ((e.code === "KeyV" || e.code === "KeyC") && !e.repeat) fpToggle();
   else if (e.code === "KeyX" && !e.repeat) setSneak(!foot.sneak);
   else if (e.code === "KeyJ" || e.code === "Enter") footAttack();
@@ -133174,6 +133336,101 @@ function gpsLines() {
 }
 var SS_BLUE = /* @__PURE__ */ new Set(["nl", "at", "ch", "jp", "se", "fi", "no", "cz", "sk", "hu", "si", "hr", "ba", "rs", "gr", "kr", "tw", "nz"]);
 var SS_WHITE = /* @__PURE__ */ new Set(["gb", "ie", "im", "it", "es", "pt", "dk", "pl", "be", "lu", "ro", "bg", "ua", "lt", "lv", "ee", "is", "mt", "cy", "za", "in", "au"]);
+/* ---------- the street-name sign over the minimap: one small picture, drawn like the real thing where you are (green with a small raised St in the US,
+   enamel blue in France, black on white in Britain...) and painted again only when the name changes. Off the road it's a brown park sign, on the water a blue one ---------- */
+var ST9 = { key: "", bg: { "ss-us": ["#0b7d4b", "#005c36", "#fff", "#fff"], "ss-blue": ["#2a60c2", "#173f8c", "#fff", "#fff"], "ss-fr": ["#2549a4", "#142d6c", "#fff", "#38a855"], "ss-white": ["#ffffff", "#e9e9e4", "#111", "#111"], "ss-de": ["#ffffff", "#ececea", "#111", "#111"], off: ["#7a5230", "#583719", "#fff", "#fff"], wet: ["#1d86b8", "#0d5b86", "#fff", "#fff"], air: ["#5a7fae", "#36557f", "#fff", "#fff"] }, font: { "ss-us": "800 # Overpass,system-ui,sans-serif", "ss-de": "700 # 'Barlow Semi Condensed','Arial Narrow',sans-serif" },
+  icon: { off: "M7 1 2.200 7.500h2.100L1 12h4.900v3h2.200v-3H13L9.700 7.500h2.100z", wet: "M0 5q1.750-2.600 3.500 0t3.500 0 3.500 0 3.500 0v2.300q-1.750 2.600-3.500 0t-3.500 0-3.500 0-3.500 0zM0 10q1.750-2.600 3.500 0t3.500 0 3.500 0 3.500 0v2.300q-1.750 2.600-3.500 0t-3.500 0-3.500 0-3.500 0z", air: "M7 1c.7 0 1.100.8 1.100 1.900v3.200L14 9.700v1.700L8.100 9.700v2.800l1.700 1.200V15L7 14.200 4.200 15v-1.300l1.700-1.200V9.700L0 11.400V9.700l5.900-3.600V2.900C5.900 1.800 6.300 1 7 1z" } };
+/* Main Street → MAIN with a small ST: how it's lettered on a US blade */
+var ST9_ABBR = { street: "St", avenue: "Ave", road: "Rd", boulevard: "Blvd", drive: "Dr", lane: "Ln", court: "Ct", place: "Pl", highway: "Hwy", parkway: "Pkwy", terrace: "Ter", circle: "Cir", turnpike: "Tpke", expressway: "Expy", freeway: "Fwy", square: "Sq", trail: "Trl" }, ST9_DIR = { north: "N", south: "S", east: "E", west: "W" };
+function streetSplit9(name, us) {
+  const w2 = name.split(" ");
+  if (!us || w2.length < 2 || /^unnamed/i.test(name)) return ["", name, ""];
+  const d = w2.length > 2 && ST9_DIR[w2[0].toLowerCase()], s = ST9_ABBR[w2[w2.length - 1].toLowerCase()];
+  return [d || "", w2.slice(d ? 1 : 0, s ? -1 : void 0).join(" "), s || ""];
+}
+function streetPaint9(el, name, cls) {
+  const wide = Math.min(250, window.innerWidth * 0.58) | 0, key2 = name + "|" + cls + "|" + wide + "|" + ST9.f;
+  if (ST9.key === key2) return;
+  ST9.key = key2;
+  const kind = name === "Off road" ? "off" : name === "On the water" ? "wet" : name === "In the air" ? "air" : cls, B2 = ST9.bg[kind] || ST9.bg["ss-us"], ft = ST9.font[cls] || "700 # 'Helvetica Neue',Arial,sans-serif", x = el.getContext("2d"), dpr = Math.min(3, window.devicePixelRatio || 1), H3 = 31, F4 = (n) => ft.replace("#", n + "px"), ic = ST9.icon[kind], pad2 = 13;
+  /* the web lettering may turn up after the first sign does */
+  if (!ST9.f && document.fonts && document.fonts.load) {
+    ST9.f = 1;
+    document.fonts.load(F4(15)).then((l) => l && l.length && (ST9.f = 2)).catch(() => 0);
+  }
+  let [a, b, c] = streetSplit9(name, cls === "ss-us" && !ic), n = 15.5;
+  const w9 = (f, t2) => {
+    x.font = F4(f);
+    return x.measureText(t2).width;
+  }, whole = () => (a ? w9(n * 0.66, a) + 4 : 0) + w9(n, b) + (c ? w9(n * 0.66, c) + 4 : 0), room = wide - pad2 * 2 - (ic ? 20 : 0);
+  if (whole() > room) n = Math.max(11.5, n * room / whole());
+  if (whole() > room) {
+    while (b.length > 3 && whole() > room) b = b.slice(0, -2).trimEnd() + "…";
+  }
+  const W3 = Math.ceil(whole() + pad2 * 2 + (ic ? 20 : 0));
+  el.width = Math.round(W3 * dpr);
+  el.height = Math.round((H3 + 3) * dpr);
+  el.style.width = W3 + "px";
+  el.style.height = H3 + 3 + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const box9 = (i, r, f, lw) => {
+    x.beginPath();
+    x.roundRect(i, i, W3 - i * 2, H3 - i * 2, r);
+    if (lw) x.strokeStyle = f, x.lineWidth = lw, x.stroke();
+    else x.fillStyle = f, x.fill();
+  };
+  /* its edge underneath, the face, and the border pressed into it */
+  x.fillStyle = "rgba(0,0,0,.38)";
+  x.beginPath();
+  x.roundRect(0.5, 3, W3 - 1, H3, 6);
+  x.fill();
+  const g = x.createLinearGradient(0, 0, 0, H3);
+  g.addColorStop(0, B2[0]);
+  g.addColorStop(1, B2[1]);
+  box9(0, 6, g);
+  const fr = cls === "ss-fr" && !ic;
+  box9(fr ? 1.5 : 2.75, fr ? 5 : 4, B2[3], fr ? 3 : 1.5);
+  /* light along the top, and a bolt at each end */
+  const s = x.createLinearGradient(0, 0, 0, H3 * 0.55);
+  s.addColorStop(0, "rgba(255,255,255,.26)");
+  s.addColorStop(1, "rgba(255,255,255,0)");
+  x.save();
+  x.beginPath();
+  x.roundRect(0, 0, W3, H3, 6);
+  x.clip();
+  x.fillStyle = s;
+  x.fillRect(0, 0, W3, H3 * 0.55);
+  x.restore();
+  for (const q of [7.5, W3 - 7.5]) {
+    x.fillStyle = "rgba(0,0,0,.3)";
+    x.beginPath();
+    x.arc(q, H3 / 2 + 0.5, 1.9, 0, 7);
+    x.fill();
+    x.fillStyle = "#cfd3d6";
+    x.beginPath();
+    x.arc(q, H3 / 2, 1.5, 0, 7);
+    x.fill();
+  }
+  let X = pad2;
+  x.fillStyle = B2[2];
+  x.textBaseline = "alphabetic";
+  if (ic) {
+    x.save();
+    x.translate(X, H3 / 2 - 8);
+    x.fill(new Path2D(ic));
+    x.restore();
+    X += 20;
+  }
+  const yb = H3 / 2 + n * 0.36, put = (t2, f, y) => {
+    x.font = F4(f);
+    x.fillText(t2, X, y);
+    X += x.measureText(t2).width;
+  };
+  if (a) put(a, n * 0.66, yb - n * 0.24), X += 4;
+  put(b, n, yb);
+  if (c) X += 4, put(c, n * 0.66, yb - n * 0.24);
+  el.setAttribute("aria-label", name);
+}
 function streetSignClass() {
   const cc = scrapbook && scrapbook.here && scrapbook.here.cc || "us";
   if (cc === "de") return "ss-de";
@@ -133268,17 +133525,19 @@ function updateGpsHud() {
   el.hidden = !g;
   if (!g) return;
   const st = signStyle(), n = gps.active && !gps.loading && !gps.fallback ? gps.next : null;
-  el.className = `gpschip sign sign-${st.bg} sf-${st.font}${W2.delivery ? " pizza" : ""}`;
+  const gc9 = `gpschip sign sign-${st.bg} sf-${st.font}${W2.delivery ? " pizza" : ""}`, pad9 = document.body.classList.contains("pad");
+  if (el.className !== gc9) el.className = gc9;
+  setHtml($("#hGpsX"), pad9 ? glyph("back", 24) + "<small>HOLD</small>" : "×");
   if (n) {
     const name = n.type === "arrive" ? gps.label || "Destination" : n.name && n.name !== n.ref ? n.name : n.ref ? "" : "Unnamed road";
-    $("#hGpsA").innerHTML = signArrow(n);
-    $("#hGpsT").innerHTML = `<small class="sv">${escapeHtml(signVerb(n))}</small><span class="sn">${escapeHtml(name)}</span>${refBadge(n.ref, st)}`;
+    setHtml($("#hGpsA"), signArrow(n));
+    setHtml($("#hGpsT"), `<small class="sv">${escapeHtml(signVerb(n))}</small><span class="sn">${escapeHtml(name)}</span>${refBadge(n.ref, st)}`);
     const timer = W2.delivery ? ` · ${Math.max(0, Math.ceil(W2.delivery.left))} s` : "";
-    $("#hGpsD").innerHTML = `<span class="sd">${signDist(gps.nextIn ?? 0, st)}</span><span class="sr">${fmtDist(gps.remain ?? gps.total)} to go${timer}</span>`;
+    setHtml($("#hGpsD"), `<span class="sd">${signDist(gps.nextIn ?? 0, st)}</span><span class="sr">${fmtDist(gps.remain ?? gps.total)} to go${timer}</span>`);
   } else {
-    $("#hGpsA").innerHTML = signArrow(null);
-    $("#hGpsT").textContent = g.a;
-    $("#hGpsD").textContent = g.b;
+    setHtml($("#hGpsA"), signArrow(null));
+    setHtml($("#hGpsT"), escapeHtml(g.a));
+    setHtml($("#hGpsD"), escapeHtml(g.b));
   }
 }
 $("[data-auto-drive]").addEventListener("pointerdown", (e) => {
@@ -137850,9 +138109,7 @@ function updateHud(dt) {
     else setHtml($("#hTimes"), `<div><small>LAT</small>${la.toFixed(5)}</div><div><small>LON</small>${lo.toFixed(5)}</div>${world.elev.enabled ? `<div><small>ALT</small>${Math.round(S.units === "kmh" ? world.elev.absolute(player.y || 0) : world.elev.absolute(player.y || 0) * 3.281)} ${S.units === "kmh" ? "m" : "ft"}</div>` : ""}`);
     const st = $("#hStreet"), sh = mode === "world" && !!W2.street && !world.mw;
     if (st.hidden === sh) st.hidden = !sh;
-    if (st.textContent !== W2.street) st.textContent = W2.street;
-    const sc2 = "street " + streetSignClass();
-    if (st.className !== sc2) st.className = sc2;
+    if (sh) streetPaint9(st, W2.street, streetSignClass());
   }
 }
 /* ---------- walk-in places are the same for everyone: the host's are sent round, and a friend's game puts its own right ---------- */
@@ -149358,9 +149615,10 @@ function frame(now) {
         W2.streetT -= dt;
         if (W2.streetT <= 0) {
           W2.streetT = 0.3;
-          const info = world.roadInfo(player.x, player.z);
-          const tn = world.tunnelAt ? world.tunnelAt(player.x, player.z, 0.5) : null;
-          if (tn && (player.y || 0) < tn.floor + tn.H) {
+          const me9 = foot || player, info = world.roadInfo(me9.x, me9.z);
+          const tn = world.tunnelAt ? world.tunnelAt(me9.x, me9.z, 0.5) : null;
+          if (foot && foot.room) ;
+          else if (tn && (me9.y || 0) < tn.floor + tn.H) {
             const rl = tn.tun.kind === "rail";
             W2.street = tn.covered ? tn.tun.name ? tn.tun.name + (/tunnel/i.test(tn.tun.name) ? "" : " Tunnel") : rl ? "Railway tunnel" : "Tunnel" : tn.tun.name || (rl ? "Railway cutting" : "Tunnel approach");
             W2.streetOff = 0;
@@ -149369,7 +149627,7 @@ function frame(now) {
             W2.streetOff = 0;
           } else {
             W2.streetOff = (W2.streetOff || 0) + 0.3;
-            if (W2.streetOff > 2.5) W2.street = W2.onWater ? "On the water" : player.fly ? "In the air" : info && info.dist < 6 ? W2.streetOff > 6 ? "Unnamed road" : W2.street : "Off road";
+            if (W2.streetOff > 2.5) W2.street = foot && foot.swim || !foot && W2.onWater ? "On the water" : !foot && player.fly ? "In the air" : info && info.dist < 6 ? W2.streetOff > 6 ? "Unnamed road" : W2.street : "Off road";
           }
         }
       }
