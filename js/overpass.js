@@ -9275,7 +9275,7 @@ function buildOf(F3, bv) {
 var TORSO_ROWS = {
   /* y, half width, front depth, back depth */
   m: [[0.038, 0.064, 0.056, 0.052], [0.03, 0.082, 0.06, 0.062], [0.02, 0.122, 0.066, 0.075], [4e-3, 0.17, 0.077, 0.083], [-0.03, 0.198, 0.09, 0.092], [-0.09, 0.193, 0.106, 0.1], [-0.14, 0.177, 0.11, 0.1], [-0.2, 0.163, 0.105, 0.091], [-0.27, 0.151, 0.097, 0.081], [-0.34, 0.147, 0.094, 0.079], [-0.4, 0.15, 0.094, 0.085], [-0.445, 0.153, 0.095, 0.091], [-0.46, 0.15, 0.092, 0.088], [-0.45, 0.13, 0.08, 0.076]],
-  f: [[0.036, 0.054, 0.049, 0.046], [0.028, 0.07, 0.053, 0.053], [0.018, 0.101, 0.058, 0.064], [2e-3, 0.14, 0.068, 0.073], [-0.03, 0.163, 0.077, 0.08], [-0.09, 0.16, 0.089, 0.086], [-0.14, 0.147, 0.092, 0.086], [-0.2, 0.133, 0.088, 0.078], [-0.27, 0.12, 0.082, 0.07], [-0.34, 0.125, 0.083, 0.073], [-0.4, 0.143, 0.086, 0.083], [-0.445, 0.155, 0.09, 0.092], [-0.46, 0.152, 0.088, 0.09], [-0.45, 0.132, 0.076, 0.078]]
+  f: [[0.036, 0.054, 0.049, 0.046], [0.028, 0.07, 0.053, 0.053], [0.018, 0.101, 0.058, 0.064], [2e-3, 0.14, 0.068, 0.073], [-0.03, 0.163, 0.077, 0.08], [-0.09, 0.16, 0.089, 0.086], [-0.14, 0.147, 0.092, 0.086], [-0.2, 0.133, 0.088, 0.078], [-0.27, 0.119, 0.08, 0.069], [-0.34, 0.123, 0.081, 0.072], [-0.4, 0.137, 0.084, 0.081], [-0.445, 0.149, 0.087, 0.09], [-0.46, 0.147, 0.085, 0.088], [-0.45, 0.128, 0.074, 0.076]]
 };
 var TORSO_V = [0.02, 0, -0.035, -0.1, -0.2, -0.28, -0.38, -0.46, -0.5, -0.52];
 function torsoAt(B2, y) {
@@ -9354,16 +9354,17 @@ function torsoSkin(B2) {
   });
 }
 /* the seat of the trousers: waistband, hips, bottom, and in between the legs */
-function hipSkin(B2, hipW, thR, top, stand) {
-  const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0].join("|");
+function hipSkin(B2, hipW, thR, top, stand, over = 0) {
+  const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0, over].join("|");
   return shapeOf(k, () => {
-    const W0 = torsoAt(B2, -0.445), ww = hipW + thR * 0.98, gl2 = (B2.F3 ? 0.02 : 0.014) * (1 + 0.6 * B2.fat + 0.5 * B2.lMus), H3 = top + 0.105;
+    /* over: the waistband sits on bare skin, so it goes round the outside of you. Otherwise it tucks up under a shirt */
+    const W0 = torsoAt(B2, -0.445), ww = hipW + thR * (B2.F3 ? 0.93 : 0.92), gl2 = (B2.F3 ? 0.017 : 0.011) * (1 + 0.6 * B2.fat + 0.5 * B2.lMus), H3 = top + 0.115, q = over ? 1.03 : 0.965, bk = 0.079 + thR * 0.17, fr = 0.074 + thR * 0.1;
     /* measured down from the waistband; 0 at the top, H3 at the crotch */
-    const rows = [[-6e-3, W0[0] * 0.93, W0[1] * 0.9, W0[2] * 0.92], [0, W0[0] * 0.965, W0[1] * 0.94, W0[2] * 0.955], [top * 0.4, (W0[0] * 0.98 + ww) / 2, W0[1] * 0.97, W0[2] * 1.02], [top, ww, 0.088 + thR * 0.12, 0.092 + thR * 0.16], [top + 0.035, ww * 1, 0.082 + thR * 0.12, 0.09 + thR * 0.16], [top + 0.075, ww * 0.93, 0.07, 0.078], [H3, ww * 0.62, 0.045, 0.05], [H3 + 0.012, 0.02, 0.012, 0.012]], nu = 28;
+    const rows = [[-6e-3, W0[0] * (q - 0.02), W0[1] * (q - 0.03), W0[2] * (q - 0.02)], [0, W0[0] * q, W0[1] * (q - 0.01), W0[2] * q], [top * 0.3, W0[0] * (q + 0.02) * 0.86 + ww * 0.14, W0[1] * (q + 5e-3), W0[2] * (q + 0.04)], [top * 0.65, W0[0] * 0.46 + ww * 0.54, W0[1] * 0.4 + fr * 0.6, W0[2] * 0.4 + bk * 0.6 + 2e-3], [top + 5e-3, ww, fr, bk], [top + 0.04, ww * 1.005, fr * 0.93, bk * 0.99], [top + 0.075, ww * 0.95, 0.07, bk * 0.86], [top + 0.1, ww * 0.8, 0.052, bk * 0.64], [H3, ww * 0.55, 0.034, 0.04], [H3 + 0.01, 0.02, 0.01, 0.012]], nu = 28;
     return gridSkin(nu, rows.length - 1, (i, j) => {
       const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [d, w2, f, b] = rows[j], x = Math.sign(s) * Math.abs(s) ** 0.9 * w2;
       let z = Math.sign(c) * Math.abs(c) ** 0.9 * (c > 0 ? f : b);
-      if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.45, ww * 0.26) * bump1(d, top + 0.02, 0.05);
+      if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.45, ww * 0.27) * bump1(d, top + 0.03, 0.045);
       /* in between the legs at the front */
       z -= Math.sign(c) * 0.012 * bump1(x, 0, 0.018) * step1(top * 0.8, H3, d);
       return [x, -d, z];
@@ -9372,17 +9373,19 @@ function hipSkin(B2, hipW, thR, top, stand) {
 }
 /* limbs: [t along the bone, half width, front, back] with the joints rounded off at both ends */
 var LIMB2 = {
-  upper: (m, f) => [[0, 0.98, 1, 0.98], [0.2, 1.01, 1.02, 1.02], [0.45, 0.98 + 0.04 * m, 1.04 + 0.26 * m, 1 + 0.18 * m + 0.14 * f], [0.7, 0.89, 0.95 + 0.12 * m, 0.94 + 0.12 * f], [1, 0.82, 0.8, 0.84]],
-  fore: (m, f) => [[0, 0.95, 0.93, 0.98], [0.25, 1.06 + 0.12 * m, 0.98 + 0.08 * m, 0.98], [0.5, 0.94 + 0.05 * m, 0.86, 0.86], [0.78, 0.74 + 0.07 * f, 0.64 + 0.07 * f, 0.64], [1, 0.65, 0.5, 0.5]],
+  upper: (m, f) => [[0, 1.02, 1, 1], [0.17, 1.06 + 0.05 * m, 1.05, 1.05], [0.45, 0.98 + 0.04 * m, 1.04 + 0.26 * m, 1 + 0.18 * m + 0.14 * f], [0.7, 0.89, 0.95 + 0.12 * m, 0.94 + 0.12 * f], [1, 0.82, 0.8, 0.84]],
+  fore: (m, f) => [[0, 0.985, 0.96, 1.01], [0.22, 1.03 + 0.12 * m, 0.98 + 0.08 * m, 0.98], [0.5, 0.94 + 0.05 * m, 0.86, 0.86], [0.78, 0.74 + 0.07 * f, 0.64 + 0.07 * f, 0.64], [1, 0.65, 0.5, 0.5]],
   sleeve: (m) => [[0, 1, 1, 1], [0.5, 1.03 + 0.05 * m, 1.05 + 0.13 * m, 1.05 + 0.06 * m], [0.98, 1.1 + 0.1 * m, 1.12 + 0.24 * m, 1.12 + 0.14 * m], [1, 1.08 + 0.1 * m, 1.1 + 0.23 * m, 1.1 + 0.14 * m], [0.98, 0.98, 0.98, 0.98]],
   upperC: (m, f) => [[0, 1.02, 1.03, 1.02], [0.3, 1.05, 1.06 + 0.12 * m, 1.05], [0.6, 1, 1.02, 1.02], [0.85, 0.95, 0.97, 0.99], [1, 0.93, 0.92, 0.95]],
   foreC: () => [[0, 1.1, 1.08, 1.12], [0.12, 1.12, 1.14, 1.1], [0.3, 1.08, 1.04, 1.05], [0.6, 0.98, 0.94, 0.94], [0.86, 0.95, 0.9, 0.9], [0.94, 0.92, 0.86, 0.86], [1, 0.9, 0.82, 0.82]],
-  thigh: (m, f) => [[0, 1, 1, 1], [0.15, 1, 1.03 + 0.05 * m, 1.02], [0.4, 0.93 + 0.05 * m, 1 + 0.12 * m, 0.96 + 0.08 * m], [0.65, 0.83 + 0.06 * m, 0.88 + 0.08 * m, 0.86], [0.85, 0.74, 0.77, 0.74], [1, 0.72, 0.76, 0.71]],
-  shin: (m, f) => [[0, 1, 1, 0.94], [0.12, 0.97, 0.93, 1.04], [0.3, 1.04 + 0.06 * m, 0.84, 1.24 + 0.24 * m], [0.5, 0.9, 0.75, 1.08 + 0.12 * m], [0.75, 0.64 + 0.1 * f, 0.6 + 0.08 * f, 0.68 + 0.1 * f], [1, 0.56 + 0.08 * f, 0.52 + 0.06 * f, 0.62 + 0.06 * f]],
-  thighC: (m) => [[0, 1, 1, 1.02], [0.2, 1.01, 1.03 + 0.04 * m, 1.02], [0.5, 0.94, 0.97 + 0.04 * m, 0.94], [0.75, 0.87, 0.88, 0.87], [0.9, 0.85, 0.86, 0.84], [1, 0.84, 0.86, 0.83]],
-  shinC: () => [[0, 1.14, 1.13, 1.12], [0.1, 1.12, 1.08, 1.16], [0.3, 1.1, 1, 1.16], [0.55, 1.04, 0.95, 1.08], [0.8, 0.99, 0.94, 1.02], [0.9, 1.01, 0.97, 1.05], [0.97, 1.03, 1, 1.08], [1, 1, 0.97, 1.04]]
+  thigh: (m, f) => [[0, 0.93, 0.79, 1.24], [0.14, 0.97, 0.93 + 0.05 * m, 1.16], [0.38, 0.89 + 0.05 * m, 0.98 + 0.12 * m, 0.97 + 0.08 * m], [0.64, 0.77 + 0.06 * m, 0.84 + 0.08 * m, 0.82], [0.85, 0.675, 0.725, 0.69], [1, 0.65, 0.705, 0.655]],
+  shin: (m, f) => [[0, 0.905, 0.98, 0.915], [0.12, 0.9, 0.89, 1], [0.3, 0.92 + 0.06 * m, 0.78, 1.1 + 0.24 * m], [0.5, 0.8, 0.7, 0.96 + 0.12 * m], [0.75, 0.59 + 0.1 * f, 0.6 + 0.08 * f, 0.68 + 0.1 * f], [1, 0.56 + 0.08 * f, 0.52 + 0.06 * f, 0.62 + 0.06 * f]],
+  thighC: (m) => [[0, 0.93, 0.8, 1.24], [0.15, 0.975, 0.94 + 0.04 * m, 1.17], [0.42, 0.91, 0.98 + 0.04 * m, 0.98], [0.7, 0.8, 0.86, 0.84], [0.88, 0.735, 0.785, 0.755], [1, 0.72, 0.775, 0.735]],
+  /* shorts hang clear of the leg */
+  thighSC: (m) => [[0, 0.98, 0.82, 1.28], [0.15, 1, 0.97 + 0.04 * m, 1.18], [0.5, 0.95, 0.98 + 0.04 * m, 1], [0.75, 0.89, 0.92, 0.91], [0.9, 0.87, 0.9, 0.88], [1, 0.86, 0.89, 0.87]],
+  shinC: () => [[0, 1, 1.075, 1.02], [0.12, 0.99, 1, 1.07], [0.32, 1, 0.92, 1.1], [0.55, 0.94, 0.87, 1], [0.8, 0.87, 0.85, 0.93], [0.9, 0.92, 0.94, 1.01], [0.96, 0.99, 1.04, 1.1], [1, 0.99, 1.05, 1.11]]
 };
-var LIMB_CAP = { upper: 0.17, fore: 0.15, thigh: 0.2, shin: 0.15 };
+var LIMB_CAP = { upper: 0.17, fore: 0.15, thigh: 0.2, thighS: 0.2, shin: 0.15 };
 function limbSkin(kind, m = 0, f = 0) {
   m = Math.round(m * 4) / 4;
   f = Math.round(f * 2) / 2;
@@ -9398,13 +9401,13 @@ function limbSkin(kind, m = 0, f = 0) {
       }
     }
     const E2 = R5[R5.length - 1];
-    if (!open) for (const u of [0.38, 0.7, 0.92, 1]) rows.push([1 + cp * u * (cloth && kind === "shinC" ? 0.05 : 0.75), ...E2.slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
+    if (!open) for (const u of [0.38, 0.7, 0.92, 1]) rows.push([1 + cp * u * (cloth && kind === "shinC" ? 0.05 : kind === "thighSC" ? 0.02 : 0.75), ...E2.slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
     return gridSkin(n, rows.length - 1, (i, j) => {
       const a = i / n * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [t2, w2, fr, bk] = rows[j];
       /* creases where cloth bunches: behind the knee, at the ankle, round the elbow */
       let k = 1;
       if (cloth) {
-        const amp = kind === "shinC" ? 0.035 * (bump1(t2, 0.93, 0.05) + 0.7 * bump1(t2, 0.05, 0.07)) : kind === "thighC" ? 0.028 * (bump1(t2, 0.93, 0.07) + bump1(t2, 0.08, 0.06)) : 0.04 * (kind === "foreC" ? bump1(t2, 0.08, 0.07) : bump1(t2, 0.92, 0.07));
+        const amp = kind === "shinC" ? 0.035 * (bump1(t2, 0.93, 0.05) + 0.35 * bump1(t2, 0.09, 0.05)) : /^thigh/.test(kind) ? 0.014 * (bump1(t2, 0.86, 0.06) + bump1(t2, 0.1, 0.06)) : 0.04 * (kind === "foreC" ? bump1(t2, 0.08, 0.07) : bump1(t2, 0.92, 0.07));
         k += amp * Math.sin(t2 * 95 + a * 2);
       }
       return [s * w2 * k, t2 - 0.5, c * (c > 0 ? fr : bk) * k];
@@ -10628,7 +10631,7 @@ function gaitArms(out, ph, sp, cr = 0, amp = 1) {
       z += (0.27 + 0.075 * c * K.w - z) * K.k;
     }
     const w2 = Math.max(K.w, K.k);
-    out[i].set(s * (0.24 + (x - 0.24) * w2), -0.72 + (y + 0.72) * w2, 0.02 + (z - 0.02) * w2);
+    out[i].set(s * (0.24 + (x - 0.24) * w2), -0.782 + (y + 0.782) * w2, 0.035 + (z - 0.035) * w2);
   }
   /* elbows stay in and behind you when you run */
   out.tuck = K.r * K.w;
@@ -10716,7 +10719,7 @@ function underTorso(U3, skinC, BD) {
 function underLeg(U3, mus, fat) {
   const n = Math.round(U3.leg * 100) / 100, k = ["uleg", n, U3.loose ? 1 : 0, Math.round(mus * 4), Math.round(fat * 2)].join("|");
   return shapeOf(k, () => {
-    const R5 = LIMB2[U3.loose ? "thighC" : "thigh"](Math.round(mus * 4) / 4, Math.round(fat * 2) / 2), at = (t2) => {
+    const R5 = LIMB2[U3.loose ? "thighSC" : "thigh"](Math.round(mus * 4) / 4, Math.round(fat * 2) / 2), at = (t2) => {
       let i = 0;
       while (i < R5.length - 2 && t2 > R5[i + 1][0]) i++;
       const f = Math.max(0, Math.min(1, (t2 - R5[i][0]) / (R5[i + 1][0] - R5[i][0])));
@@ -11432,9 +11435,16 @@ function buildDriver(look, opts = {}) {
   const bareArm = !!(WR.top && /^(tank|tube|cami)$/.test(WR.top.type)) || top === skin;
   const shY = -0.25 - 0.03 * (armR - 1), sw = (F3 ? 0.151 : 0.184) * (1 + 0.13 * bv("shoulderW") + 0.06 * BK + 0.035 * BD.mus + 0.05 * BD.fat);
   for (const s of [-1, 1]) {
-    const o = add2(sphere(F3 ? 0.0495 : 0.0575), outerS || (bareArm ? skin : topS), s * sw * 0.96, shY - 6e-3, -0.054);
+    const o = add2(geo2("shBall9|" + F3 + s, () => {
+      const g3 = new THREE12.SphereGeometry(F3 ? 0.0495 : 0.0575, 20, 14), N9 = g3.attributes.normal;
+      if (N9) for (let i = 0; i < N9.count; i++) {
+        const x9 = Math.max(0.3, N9.getX(i) * s), y9 = N9.getY(i), z9 = N9.getZ(i), l9 = hyp3(x9, y9, z9);
+        N9.setXYZ(i, x9 / l9 * s, y9 / l9, z9 / l9);
+      }
+      return g3;
+    }), outerS || (bareArm ? skin : topS), s * sw * 0.96, shY - 6e-3, -0.054);
     o.scale.set(armR * 1.03, armR * 0.96, armR * 1.03);
-    if (bareArm) o.scale.multiplyScalar(0.94);
+    if (bareArm) o.scale.multiplyScalar(0.865), o.position.x = s * sw * 0.95;
     shellSrc.push(o);
     topParts.push(o);
   }
@@ -11446,7 +11456,9 @@ function buildDriver(look, opts = {}) {
   topParts.push(collar2);
   const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3(UW9 ? UW9.band || UW9.col : "#2a1d14", { roughness: UW9 ? 0.85 : 0.5 }), 0, hemY - 0.03, -0.06);
   belt.rotation.x = Math.PI / 2;
-  ringAt(belt, hemY, 0.925, 0.925);
+  const over9 = cut9 || UW9 && !/suit|full/.test(UW9.cut || "") ? 1 : 0;
+  ringAt(belt, hemY, over9 ? 0.99 : 0.925, over9 ? 0.975 : 0.925);
+  if (over9 && !UW9) belt.visible = false, belt.userData.off = 1;
   belt.scale.z = 1.7;
   pantParts.push(belt);
   if (UW9 && /suit|full/.test(UW9.cut)) belt.visible = false, belt.userData.off = 1;
@@ -12112,7 +12124,7 @@ function buildDriver(look, opts = {}) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const bt = WR.bottom && WR.bottom.type, cutL = !UW9 && !skirt && bt === "shorts" && WR.bottom.leg, bareL = skirt || opts.undress || cutL, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt || UW9 || cutL ? skin : pants, 0, 0, 0);
+    const bt = WR.bottom && WR.bottom.type, cutL = !UW9 && !skirt && bt === "shorts" && WR.bottom.leg, bareL = skirt || opts.undress || cutL, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : bt === "shorts" ? "thighSC" : "thighC", BD.lMus, BD.fat), skirt || UW9 || cutL ? skin : pants, 0, 0, 0);
     limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
     if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
@@ -12136,20 +12148,25 @@ function buildDriver(look, opts = {}) {
   const legRig = [];
   if (opts.stand) for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
-    legRig.push({ s, th: legs[i * 3], sh: legs[i * 3 + 1], ft: legs[i * 3 + 2], hip: new THREE12.Vector3(s * (hipW + 0.01), hipY, -0.02) });
+    legRig.push({ s, th: legs[i * 3], sh: legs[i * 3 + 1], ft: legs[i * 3 + 2], hip: new THREE12.Vector3(s * hipW, hipY, -0.04) });
   }
   const _k = new THREE12.Vector3(), _an = new THREE12.Vector3();
   const aim = (m, a, b) => {
     limbA(m, a, b, 0);
     if (skFit && m === legs[3]) skFit();
   };
-  function setLeg(L2, w2, bend) {
+  function setLeg(L2, w2, bend, flat = null) {
     _k.set(L2.hip.x, L2.hip.y - L1 * Math.cos(w2), L2.hip.z + L1 * Math.sin(w2));
     _an.set(L2.hip.x, _k.y - L1 * Math.cos(w2 - bend), _k.z + L1 * Math.sin(w2 - bend));
     aim(L2.th, L2.hip, _k);
     aim(L2.sh, _k, _an);
     L2.ft.position.set(_an.x, _an.y - 0.04 * fK, _an.z + 0.05 * fK);
-    L2.ft.rotation.set(Math.PI / 2 - (w2 - bend) * 0.5, 0, 0);
+    if (flat != null) {
+      /* level with the floor however far over the rest of you is */
+      const ca = Math.cos(flat), sa = Math.sin(flat);
+      L2.ft.position.set(_an.x, _an.y + (-0.04 * ca + 0.05 * sa) * fK, _an.z + (0.04 * sa + 0.05 * ca) * fK);
+      L2.ft.rotation.set(Math.PI / 2 - flat, 0, 0);
+    } else L2.ft.rotation.set(Math.PI / 2 - (w2 - bend) * 0.5, 0, 0);
   }
   function walk(ph, amt) {
     if (opts.stand) g.rotation.set(0, 0, 0);
@@ -12192,19 +12209,19 @@ function buildDriver(look, opts = {}) {
   }
   /* the whole body for one moment of a stride (see gait.js). o: { lean, cr (crouch), bank (into a bend) }. Gives back how far the
      body has risen or sunk; the caller stands the figure at standH + that, minus the crouch, tipped forward by lean */
-  const _gq = new THREE12.Quaternion(), _gt = [new THREE12.Vector3(), new THREE12.Vector3()], _gp = [0, 0];
+  const idle9 = Math.random() * 60, _gq = new THREE12.Quaternion(), _gt = [new THREE12.Vector3(), new THREE12.Vector3()], _gp = [0, 0];
   function gait(ph, sp, o = {}) {
-    const cr = o.cr || 0, lean = o.lean || 0, bank = o.bank || 0, K = gaitK(Math.max(0, sp), cr), w2 = K.w, c = Math.cos(lean), sl = Math.sin(lean), tw = -K.tw * Math.cos(ph) * w2, ro = bank + K.ro * Math.sin(ph) * w2;
-    g.rotation.set(0, tw, ro);
+    const cr = o.cr || 0, lean = o.lean || 0, bank = o.bank || 0, K = gaitK(Math.max(0, sp), cr), w2 = K.w, c = Math.cos(lean), sl = Math.sin(lean), tw = -K.tw * Math.cos(ph) * w2, i9 = (1 - w2) * (1 - K.k), T9 = performance.now() * 1e-3 + idle9, sw9 = _gs(0.5 + 1.6 * Math.sin(T9 * 0.31)) * 2 - 1, ro = bank + K.ro * Math.sin(ph) * w2 + i9 * (0.016 * sw9 + 3e-3 * Math.sin(T9 * 1.7));
+    g.rotation.set(i9 * 5e-3 * Math.sin(T9 * 1.55), tw + i9 * 0.03 * Math.sin(T9 * 0.23), ro);
     _gq.setFromEuler(g.rotation);
     /* eyes stay on where they're going while the shoulders turn under them */
-    if (head) head.rotation.set(-Math.max(0, lean - 0.04) * 0.7, -tw * 0.9, -ro * 0.8);
+    if (head) head.rotation.set(-Math.max(0, lean - 0.04) * 0.7 - i9 * 8e-3 * Math.sin(T9 * 1.55), -tw * 0.9 + i9 * 0.07 * Math.sin(T9 * 0.37), -ro * 0.8);
     api.hx = head ? head.rotation.x : 0;
     const u0 = ph / (Math.PI * 2), hy0 = legRig[0] ? legRig[0].hip.y * HT : 0;
     const Lr = Math.min(1.1, L1 * HT / 0.42), B = -cr - 6e-3 - w2 * (K.d0 + K.A * Math.cos(2 * (ph - K.p0))) * Lr;
     legRig.forEach((L2, i) => {
       const u = u0 + i * 0.5, F3 = gaitFoot(K, u - Math.floor(u), fK), T3 = _gt[i];
-      T3.set(L2.hip.x * HT * (1 + (K.tr - 1) * Math.max(w2, K.k)) - Math.sin(bank) * hy0, (L2.hip.y - 2 * L1) * HT + F3.y * w2, hy0 * sl + L2.hip.z * HT * c + 0.13 * K.k + F3.z * w2 * Math.min(1, Lr));
+      T3.set(L2.hip.x * HT * (0.8 + (K.tr - 0.8) * Math.max(w2, K.k)) + i9 * (0.006 + (L2.s > 0 ? 0.012 : 0)) * L2.s - Math.sin(bank) * hy0, (L2.hip.y - 2 * L1) * HT + F3.y * w2, hy0 * sl + L2.hip.z * HT * c + 0.13 * K.k + F3.z * w2 * Math.min(1, Lr) + (L2.s > 0 ? 0.035 : -0.012) * i9);
       _gp[i] = F3.p * w2;
     });
     _gq.invert();
@@ -12230,7 +12247,8 @@ function buildDriver(look, opts = {}) {
       aim(L2.sh, _kn, _ik);
       const a = -_gp[i] - lean, ca = Math.cos(a), sa = Math.sin(a);
       L2.ft.position.set(_ik.x, _ik.y + (-0.04 * ca - 0.05 * sa) * fK, _ik.z + (-0.04 * sa + 0.05 * ca) * fK);
-      L2.ft.rotation.set(Math.PI / 2 + a, 0, 0);
+      L2.ft.position.x += L2.s * 0.05 * fK * (0.06 + 0.1 * i9);
+      L2.ft.rotation.set(Math.PI / 2 + a, 0, -L2.s * (0.06 + 0.1 * i9));
     });
     return B + cr;
   }
@@ -12260,9 +12278,9 @@ function buildDriver(look, opts = {}) {
     L2.ft.position.set(_ik.x, _ik.y + (-0.04 * ca - 0.05 * sa) * fK, _ik.z + (-0.04 * sa + 0.05 * ca) * fK);
     L2.ft.rotation.set(Math.PI / 2 + pitch, 0, 0);
   }
-  function leg(i, w2, bend) {
+  function leg(i, w2, bend, flat) {
     const L2 = legRig[i];
-    if (L2) setLeg(L2, w2, bend);
+    if (L2) setLeg(L2, w2, bend, flat);
   }
   if (opts.stand) {
     for (const L2 of legRig) {
@@ -12272,7 +12290,7 @@ function buildDriver(look, opts = {}) {
     walk(0, 0);
   }
   const standH = (-(hipY - 2 * L1) + 0.045 * fK) * HT;
-  const seatM = add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand), pants, 0, hemY, -0.057);
+  const seatM = add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand, over9), pants, 0, hemY, -0.057);
   if (WR.bottom && WR.bottom.type === "shorts" || opts.undress) seatM.scale.set(1.01, 1, 1.01);
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
@@ -12293,8 +12311,8 @@ function buildDriver(look, opts = {}) {
     }
     return { s, sh, up, fo, sl, hand };
   });
-  const U3 = 0.29 * armK, Fa = 0.27 * armK, aR = armR, side3 = opts.stand ? Math.max(torsoAt(BD, -0.34)[0], hipW + 0.085 * legR) + 0.03 + 0.02 * armR : 0;
-  const _pf = new THREE12.Vector3(), _t = new THREE12.Vector3(), _e4 = new THREE12.Vector3(), _d2 = new THREE12.Vector3(), _p6 = new THREE12.Vector3(), _w = new THREE12.Vector3();
+  const U3 = 0.29 * armK, Fa = 0.27 * armK, aR = armR, side3 = opts.stand ? Math.max(torsoAt(BD, -0.34)[0], hipW + 0.082 * legR) + 0.024 + 0.01 * armR : 0;
+  const _zz9 = new THREE12.Vector3(0, 0, 1), _hq9 = new THREE12.Quaternion(), _pf = new THREE12.Vector3(), _t = new THREE12.Vector3(), _e4 = new THREE12.Vector3(), _d2 = new THREE12.Vector3(), _p6 = new THREE12.Vector3(), _w = new THREE12.Vector3();
   function setArms(T3) {
     for (const A of arms) {
       const tgt = T3 && T3[A.s < 0 ? 0 : 1];
@@ -12321,7 +12339,9 @@ function buildDriver(look, opts = {}) {
       limbA(A.fo, _e4, _t, (F3 ? 0.0355 : 0.0425) * aR, _pf);
       if (A.sl.visible) limbA(A.sl, A.sh, _p6.copy(A.sh).lerp(_e4, 0.55), (F3 ? 0.0505 : 0.0585) * aR, _pf);
       A.hand.position.copy(_t);
-      A.hand.quaternion.setFromUnitVectors(new THREE12.Vector3(0, 0, 1), _d2.subVectors(_t, _e4).normalize());
+      A.hand.quaternion.setFromUnitVectors(_zz9, _d2.subVectors(_t, _e4).normalize());
+      const hg9 = step1(-0.72, -0.95, _d2.y);
+      if (hg9 > 0) A.hand.quaternion.multiply(_hq9.setFromAxisAngle(_zz9, -A.s * 1.25 * hg9));
     }
   }
   setArms(null);
@@ -12348,7 +12368,7 @@ function buildDriver(look, opts = {}) {
     for (let i = 0; i < 2; i++) {
       const th = legs[i * 3], sh = legs[i * 3 + 1];
       const cg3 = WR.bottom && WR.bottom.cargo;
-      if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.93, 1], ...bt === "shorts" ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
+      if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.86, 1], ...bt === "shorts" ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
         /* flap pockets on the outside of the leg */
         const sd3 = i ? -1 : 1, pk3 = new THREE12.Mesh(geo2("cgP", () => new THREE12.BoxGeometry(0.22, 0.32, 0.95)), pants), fl3 = new THREE12.Mesh(geo2("cgF", () => new THREE12.BoxGeometry(0.27, 0.08, 1.02)), pants);
         pk3.position.set(sd3 * x3, y3, 0);
@@ -12361,7 +12381,7 @@ function buildDriver(look, opts = {}) {
           pantParts.push(q);
         }
       }
-      if (bt === "shorts" && !UW9 && !WR.bottom.leg) pantParts.push(band(th, pants, 0.9, 0.78));
+      if (bt === "shorts" && !UW9 && !WR.bottom.leg) pantParts.push(band(th, pants, 0.93, 0.85));
       else if (bt === "tights") {
       } else if (!skirt) {
       }
@@ -34649,6 +34669,26 @@ var Audio2 = (() => {
       send(g, 1, 0.1, sfxBus);
       src.start(t2, Math.random());
       src.stop(t2 + 1.8);
+    },
+    /* a mouthful: the teeth going in, then three soft chews. hard: crunchy things crackle */
+    bite9(hard = 0) {
+      if (!ctx) return;
+      const t0 = ctx.currentTime + 0.01, tick9 = (at, f0, q, g0, len) => {
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = noiseBuf();
+        f.type = "bandpass";
+        f.frequency.value = f0;
+        f.Q.value = q;
+        g.gain.setValueAtTime(1e-4, t0 + at);
+        g.gain.linearRampToValueAtTime(g0, t0 + at + 4e-3);
+        g.gain.exponentialRampToValueAtTime(1e-4, t0 + at + len);
+        s.connect(f);
+        f.connect(g);
+        send(g, 1, 0.08, sfxBus);
+        s.start(t0 + at, Math.random() * 0.5, len + 0.03);
+      };
+      for (let i = 0; i < (hard ? 9 : 4); i++) tick9(i * (hard ? 0.011 : 0.014) + Math.random() * 6e-3, (hard ? 1700 : 850) * (0.75 + Math.random() * 0.6), hard ? 1.6 : 1, (hard ? 0.3 : 0.24) * (1 - i * 0.07), hard ? 0.022 : 0.045);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < (hard ? 3 : 1); j++) tick9(0.24 + i * 0.17 + j * 0.018, (hard ? 1200 : 520) * (0.85 + Math.random() * 0.3), 1.1, hard ? 0.09 : 0.1, hard ? 0.025 : 0.06);
     },
     cough(v = 1) {
       if (!ctx) return;
@@ -103671,7 +103711,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25y";
+var GAME_VER = "2026.12.25z";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -119280,8 +119320,12 @@ function needOf9(it) {
 function needStep9(dt) {
   if (!needOn9() || paused || W2.spawning || W2.downT > 0 || W2.sleep || invincible()) return;
   const run = foot && !foot.anim && foot.sp > 4.5 ? 1.7 : 1;
-  W2.eatN = Math.max(0, need9("eatN") - dt * run * 100 / 2400);
-  W2.drkN = Math.max(0, need9("drkN") - dt * run * 100 / 1800);
+  /* the munchies: high, you get hungry five to nine times as fast (and a bit dry in the mouth) */
+  const hi9 = W2.high > 0 ? 5 + 4 * Math.min(1, W2.high / 240) : 1;
+  if (hi9 > 1 && !NEED9.mun && W2.high > 40) NEED9.mun = 1, setTimeout(() => W2.high > 0 && hudMsg("🍕 YOU'VE GOT THE MUNCHIES · YOU'LL GET HUNGRY FAST", 2600), 3200);
+  else if (hi9 === 1) NEED9.mun = 0;
+  W2.eatN = Math.max(0, need9("eatN") - dt * run * hi9 * 100 / 2400);
+  W2.drkN = Math.max(0, need9("drkN") - dt * run * (hi9 > 1 ? 2.2 : 1) * 100 / 1800);
   [["eatN", "🍗 YOU'RE GETTING HUNGRY · EAT SOMETHING", "🍗 YOU'RE STARVING"], ["drkN", "💧 YOU'RE GETTING THIRSTY · HAVE A DRINK", "💧 YOU'RE PARCHED"]].forEach(([k, a, b], i) => {
     const v = W2[k], l2 = v <= 0 ? 2 : v < 20 ? 1 : 0;
     if (l2 > NEED9.said[i]) hudMsg(l2 > 1 ? b : a, 2200);
@@ -130824,6 +130868,7 @@ function footFlat(dt) {
   if (k.KeyA || k.ArrowLeft) mx = -1;
   if (k.KeyD || k.ArrowRight) mx = 1;
   const kb = k.KeyW || k.KeyS || k.KeyA || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight;
+  if (bongAnim && !W2.sitP && bongAnim.t < BONG9.done && !fpOn()) mx = my = 0;
   const m = hyp2(mx, my), sprint = !!(touchKeys.fRun || k.ShiftLeft || k.ShiftRight), jog = foot.jog = !kb && m > (foot.jog ? 0.74 : 0.86);
   if (sprint && foot.sneak && m > 0.2 && !W2.fastHint && !foot.swim) {
     W2.fastHint = 1;
@@ -132813,7 +132858,7 @@ function biteDone(it, nb) {
     needFeed9(a / nb, b / nb);
   }
   try {
-    Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
+    it.kind === "food" && Audio2.bite9 ? Audio2.bite9(BITE_BOX9.test(it.id) || /apple|carrot|crisp|cookie|chip/i.test(it.name || "") ? 1 : 0) : Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
   } catch {
   }
 }
@@ -132911,6 +132956,7 @@ function foodStep(dt) {
     if (e.t > (e.n + 0.55) * cyc && e.n < e.nb) {
       e.n++;
       biteDone(e.it, e.nb);
+      biteFx9(e);
     }
     if (e.t > e.nb * cyc) finishFood();
   }
@@ -134300,6 +134346,137 @@ function foodProp(id) {
   g.userData.id = id;
   return g;
 }
+/* ---------- taking a bite. The bit you've eaten just isn't drawn: past a scalloped, dished edge that moves along the food with every mouthful. What makes
+   it look solid is that you then see the far inside of it, and the insides are painted flat in the colour of the crumb, the flesh or the filling. No new
+   shapes, nothing to work out: one number per bite ---------- */
+var BITE_IN9 = { apple: "#f6efcf", pear: "#f4f0d0", is_pear: "#f4f0d0", orange: "#ffb347", banana: "#fbf0c4", paczek: "#c22a4a", subcookie: "#a8703a", candy: "#5a3218", orangech: "#ffb347", kabanos: "#c0584a", drum: "#f0dcc0", wings: "#f0dcc0", nuggets: "#f6ead0", tenders: "#f6ead0", biscuit: "#fbeecb", muffin: "#f3dfae", pretzel: "#f6e6c4", sd_loaf: "#f3d9a0", sd_crois: "#f8e6bc", cinnabun: "#f0d6a6", gumball: "#ffffff" };
+/* food that comes in something goes down in its packet instead: the top of it sinks */
+var BITE_BOX9 = /^(fries|crown|lfcfries|is_fries|bucket|popcorn|mash|nuggets|tenders|chips|subchips|onionr|wings|candy|gummies|mints|knots|is_balls|is_veg|is_salm|is_chick|is_kids|is_ice|bpierogi|s32_sushi)$|cereal|pasta|soup|bowl|salad|noodle|rice|yog|ice_?cream|crisp|nuts/i;
+var _bt9B = new THREE76.Box3(), _bt9V = new THREE76.Vector3(), _bt9Q = new THREE76.Quaternion(), _bt9E = new THREE76.Euler();
+function biteable9(it) {
+  return !!it && !it.noBite9 && it.kind === "food" && !isSmoke(it) && it.id !== "gumball";
+}
+/* get a piece of food ready to be bitten: its own copies of the paint, with the cut in them */
+function biteSetup9(P, it) {
+  const id = P.userData.id, gr = GROC_BY[id], box = BITE_BOX9.test(id) || BITE_BOX9.test(it.name || "") || !!gr && /^(carton|eggs|tub|bag|box|can|jar|bottle|tube|jug)$/.test(gr.shape || ""), keep = [P.position.clone(), P.quaternion.clone(), P.parent, P.scale.clone()];
+  P.parent && P.parent.remove(P);
+  P.position.set(0, 0, 0);
+  P.quaternion.set(0, 0, 0, 1);
+  P.scale.set(1, 1, 1);
+  P.updateMatrixWorld(true);
+  _bt9B.setFromObject(P);
+  const c = _bt9B.getCenter(new THREE76.Vector3()), s = _bt9B.getSize(new THREE76.Vector3());
+  /* bite along whichever way it's longest: turned so that end comes to your mouth */
+  const ax = box ? 1 : s.x > s.z * 1.08 && s.x > s.y * 0.95 ? 0 : s.y > s.z * 1.15 && s.y > s.x * 1.15 ? 1 : 2, fl = ax === 2 && /slice/.test(id), len = [s.x, s.y, s.z][ax], oth = [[s.z, s.y], [s.x, s.z], [s.x, s.y]][ax];
+  const U = { uB9: { value: new THREE76.Vector4(-1, len, Math.max(0.01, oth[0] / 2), Math.max(0.01, oth[1] / 2)) }, uB9i: { value: new THREE76.Color(BITE_IN9[id] || "#f3dcae") }, uB9k: { value: BITE_IN9[id] ? 0.94 : box ? 0.25 : 0.62 }, uB9c: { value: new THREE76.Vector3(0, 0, 1) } };
+  P.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const m = o.material.clone(), to = { value: new THREE76.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld) };
+    m.side = THREE76.DoubleSide;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U, { uB9m: to });
+      sh.vertexShader = "uniform mat4 uB9m; varying vec3 vB9;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vB9 = (uB9m * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = "uniform vec4 uB9; uniform vec3 uB9i; uniform vec3 uB9c; uniform float uB9k; varying vec3 vB9; bool in9 = false;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  if (uB9.x >= 0.0) {
+    vec3 q9 = ${ax === 0 ? "vec3(vB9.z, vB9.y, vB9.x)" : ax === 1 ? "vec3(vB9.x, vB9.z, -vB9.y)" : fl ? "vec3(-vB9.x, vB9.y, -vB9.z)" : "vB9"};
+    vec2 r9 = q9.xy / uB9.zw;
+    float dd9 = max(0.0, 1.0 - dot(r9, r9));
+    /* dished in the middle, with a row of tooth marks round it */
+    float cut9 = (uB9.x - 0.5) * uB9.y + ${box ? "0.004 * sin(q9.x * 160.0) * cos(q9.y * 130.0)" : "min(0.016, uB9.y * 0.16) * dd9 + 0.0035 * abs(sin(q9.x * 210.0 + 0.6)) + 0.0025 * abs(sin(q9.y * 230.0))"};
+    if (q9.z < cut9) discard;
+    /* the far inside, seen through the hole: whatever faces away from the middle of the food and away from you as well.
+       (Which way round a face was drawn can't be trusted: some of the models are made of single sheets) */
+    vec3 k9 = ${ax === 0 ? "vec3(uB9c.z, uB9c.y, uB9c.x)" : ax === 1 ? "vec3(uB9c.x, uB9c.z, -uB9c.y)" : fl ? "vec3(-uB9c.x, uB9c.y, -uB9c.z)" : "uB9c"}, o9 = vec3(r9, 3.0 * max(0.0, q9.z / uB9.y - 0.3));
+    in9 = dot(o9, normalize(k9 - q9)) < -0.06;
+    if (in9) {
+      float g9 = fract(sin(dot(floor(q9.xy * 420.0) + floor(q9.z * 300.0), vec2(12.9898, 78.233))) * 43758.5453);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uB9i, uB9k) * (0.86 + 0.16 * g9);
+    } else if (q9.z < cut9 + 0.0022) diffuseColor.rgb = mix(diffuseColor.rgb, uB9i, 0.75);
+  }`).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (in9) normal = normalize(vViewPosition);");
+    };
+    m.customProgramCacheKey = () => "bite9" + ax + (box ? "b" : "") + (fl ? "f" : "");
+    o.material = m;
+  });
+  P.position.copy(keep[0]);
+  P.quaternion.copy(keep[1]);
+  P.scale.copy(keep[3]);
+  keep[2] && keep[2].add(P);
+  P.userData.B9 = { U, ax, box, fl, len, at: 0, hold: 0, c, s };
+}
+/* how much is gone: 0 before you start; n bites of nb. It goes in one quick chomp, not a slide */
+function biteStep9(P, e, dt) {
+  const B9 = P.userData.B9;
+  if (!B9) return;
+  const n = e ? e.n : 0, f = n ? n >= e.nb ? 1.4 : B9.box ? 0.08 + 0.28 * n / e.nb : 0.06 + 0.84 * n / e.nb : -1;
+  if (f < 0) return B9.U.uB9.value.x = -1;
+  P.worldToLocal(camera.getWorldPosition(B9.U.uB9c.value)).sub(B9.c);
+  B9.at += (f - B9.at) * Math.min(1, dt * 26);
+  B9.U.uB9.value.x = Math.max(0, B9.at);
+}
+/* held out in front of your face with the end you're biting toward you, tipped up a bit. lift: 0 down by your side, 1 at your mouth */
+function biteHold9(d, P, lift) {
+  const B9 = P.userData.B9;
+  if (!B9 || B9.box) return;
+  /* it's only fed up to your lips between bites */
+  if (lift < 0.35) B9.hold = Math.min(1, Math.max(0, B9.at));
+  const q = step9((lift - 0.05) / 0.75), near = -B9.len / 2 + B9.hold * B9.len, ax = B9.ax;
+  _bt9Q.setFromEuler(_bt9E.set(ax === 1 ? -1.05 : 0.2, ax === 0 ? -Math.PI / 2 : B9.fl ? Math.PI : 0, 0, "XYZ"));
+  P.quaternion.set(0, 0, 0, 1).slerp(_bt9Q, q);
+  _bt9V.set(ax === 0 ? near : 0, ax === 1 ? -near : 0, ax === 2 ? (B9.fl ? -near : near) : 0).add(B9.c).applyQuaternion(_bt9Q);
+  /* it rides in your hand the whole way: only where it sits in it changes */
+  _bt9W.set(0, -0.058, 0.078).sub(_bt9V).sub(biteHand9(P, _bt9V));
+  _bt9W.y -= 0.05;
+  _bt9W.z -= 0.03;
+  P.position.addScaledVector(_bt9W, lift);
+}
+/* where your hand has to be to hold it there */
+function biteHand9(P, out) {
+  const B9 = P.userData.B9, r = B9.box ? 0.08 : (1 - Math.min(0.9, B9.hold)) * B9.len;
+  return out.set(-0.03, B9.box ? -0.2 : -0.118, 0.085 + Math.min(0.15, r * 0.6));
+}
+/* the moment of it: a crunch, and crumbs off your chin */
+function biteFx9(e) {
+  if (!biteable9(e.it) || !(foot && myWalker && myWalker.d && myWalker.d.head) || vr.presenting) return;
+  const h = foot.body ?? foot.yaw;
+  myWalker.d.head.getWorldPosition(_bt9W);
+  crumbs9(_bt9W.x + Math.sin(h) * 0.12, _bt9W.y - 0.07, _bt9W.z + Math.cos(h) * 0.12, Math.sin(h), Math.cos(h), "#" + (d9col(myWalker.d.foodProp) || "e8cf9a"));
+}
+var d9col = (P) => P && P.userData.B9 ? P.userData.B9.U.uB9i.value.getHexString() : "";
+var _bt9W = new THREE76.Vector3();
+/* crumbs: a dozen specks that drop from your chin, one little draw, gone in under a second */
+var CR9 = null;
+function crumbs9(x, y, z, fx, fz, col3) {
+  if (!CR9) {
+    const g = new THREE76.BufferGeometry();
+    g.setAttribute("position", new THREE76.Float32BufferAttribute(new Float32Array(36), 3));
+    CR9 = { o: new THREE76.Points(g, new THREE76.PointsMaterial({ size: 0.011, color: "#e8cf9a" })), v: new Float32Array(36), t: 0 };
+    CR9.o.frustumCulled = false;
+    scene.add(CR9.o);
+  }
+  const P = CR9.o.geometry.attributes.position.array;
+  for (let i = 0; i < 12; i++) {
+    P[i * 3] = x + (Math.random() - 0.5) * 0.03;
+    P[i * 3 + 1] = y + (Math.random() - 0.5) * 0.02;
+    P[i * 3 + 2] = z + (Math.random() - 0.5) * 0.03;
+    CR9.v[i * 3] = fx * (0.1 + Math.random() * 0.35) + (Math.random() - 0.5) * 0.4;
+    CR9.v[i * 3 + 1] = 0.2 + Math.random() * 0.5;
+    CR9.v[i * 3 + 2] = fz * (0.1 + Math.random() * 0.35) + (Math.random() - 0.5) * 0.4;
+  }
+  CR9.o.material.color.set(col3 || "#e8cf9a");
+  CR9.t = 0.75;
+  CR9.o.visible = true;
+}
+function crumbStep9(dt) {
+  if (!CR9 || !(CR9.t > 0)) return;
+  CR9.t -= dt;
+  const A2 = CR9.o.geometry.attributes.position, P = A2.array;
+  for (let i = 0; i < 36; i++) {
+    if (i % 3 === 1) CR9.v[i] -= 6.5 * dt;
+    P[i] += CR9.v[i] * dt;
+  }
+  A2.needsUpdate = true;
+  if (CR9.t <= 0) CR9.o.visible = false;
+}
 function holdFood(d, id, hp) {
   if (d.foodProp && d.foodProp.userData.id !== id) {
     d.foodProp.parent && d.foodProp.parent.remove(d.foodProp);
@@ -134353,10 +134530,12 @@ function foodPose(d, dt) {
   } else if (food.eat) {
     const e = food.eat, P = eatPlan(e.it), cyc = P.cyc, u = e.t / cyc % 1, sm = isSmoke(e.it);
     const k = sm ? u < 0.2 ? u / 0.2 : u < 0.48 ? 1 : u < 0.62 ? 1 - (u - 0.48) / 0.14 : 0 : u < 0.35 ? u / 0.35 : u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3, s2 = k * k * (3 - 2 * k);
-    const dr = e.it.kind === "drink", ty = dr ? -0.2 : sm ? -0.15 : -0.13;
+    const dr = e.it.kind === "drink", ty = dr ? -0.2 : sm ? -0.15 : -0.13, fp9 = d.foodProp && d.foodProp.userData.B9 ? d.foodProp : null;
     _wa2[0].set(-0.17 + 0.165 * s2, -0.55 + (ty + 0.55) * s2, 0.22 - (dr ? 0.16 : sm ? 0.1 : 0.08) * s2);
+    /* between bites it only comes down to your chest */
+    if (fp9) _wa2[0].set(-0.17, -0.42, 0.25).lerp(biteHand9(fp9, _fk), s2);
     eatLift = s2;
-    d.head.rotation.x = dr ? -0.25 * s2 : sm ? -0.06 * s2 : 0.05 * s2;
+    d.head.rotation.x = dr ? -0.25 * s2 : sm ? -0.06 * s2 : 0.05 * s2 + 0.13 * Math.max(0, 1 - Math.abs(u - 0.53) / 0.1) + (e.n && (u > 0.64 || u < 0.34) ? 0.024 * Math.sin(e.t * 19) : 0);
     if (sm) {
       const ci = Math.floor(e.t / cyc);
       if (u > 0.6 && e.puffed !== ci && ci < P.nb) {
@@ -134372,6 +134551,18 @@ function foodPose(d, dt) {
   } else if (food.held) fpOn() ? _wa2[0].set(-0.15, -0.3, 0.34) : _wa2[0].set(-0.19, -0.58, 0.2);
   d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
+  if (d.foodProp && food.held) {
+    const it9 = food.eat ? food.eat.it : wicItem(food.held);
+    /* got ready as soon as it's in your hand, so the first bite doesn't stutter */
+    if (!d.foodProp.userData.B9 && biteable9(it9)) try {
+      biteSetup9(d.foodProp, it9);
+    } catch (err) {
+      d.foodProp.userData.B9 = null;
+      it9.noBite9 = 1;
+    }
+    if (d.foodProp.userData.B9) biteHold9(d, d.foodProp, food.eat ? eatLift : 0), biteStep9(d.foodProp, food.eat, dt);
+  }
+  crumbStep9(dt);
   if (d.foodProp && food.held && smkStick(food.held)) stickHold(d, food.eat ? eatLift : 0);
   if (d.foodProp && d.foodProp.userData.U) {
     const e = food.eat, c9 = e && eatPlan(e.it).cyc, u9 = e ? e.t / c9 % 1 : 0;
@@ -134395,6 +134586,11 @@ function vrFoodStep(dt) {
     if (vrFood) scene.remove(vrFood);
     vrFood = foodProp(food.held);
     scene.add(vrFood);
+    try {
+      const it9 = wicItem(food.held);
+      if (biteable9(it9)) biteSetup9(vrFood, it9);
+    } catch {
+    }
   }
   vr.palmPos(h, vrFood.position);
   h.grip.getWorldQuaternion(vrFood.quaternion);
@@ -134425,6 +134621,7 @@ function vrFoodStep(dt) {
   const it = wicItem(food.held), nb = eatPlan(it).nb;
   if (!food.eat) food.eat = { t: 0, n: 0, nb, it, near: 0 };
   if (food.eat.near == null) food.eat.near = 0;
+  biteStep9(vrFood, food.eat, dt);
   if (vrFood.userData.U) smkLive(vrFood, dt, (food.eat.n + Math.min(1, food.eat.near / 0.9)) / nb, vrFood.position.distanceTo(_fk) < 0.17 ? 1 : 0);
   if (vrFood.position.distanceTo(_fk) < 0.17) {
     food.eat.near += dt;
@@ -134440,7 +134637,7 @@ function vrFoodStep(dt) {
         food.vrPuff = 0.55;
         food.vrPuffBig = smkVape(it.id);
       }
-      vrFood.scale.multiplyScalar(it.kind === "drink" || isSmoke(it) ? 1 : 0.8);
+      vrFood.scale.multiplyScalar(it.kind === "drink" || isSmoke(it) || vrFood.userData.B9 ? 1 : 0.8);
       if (food.eat.n >= nb) {
         finishFood();
         scene.remove(vrFood);
@@ -160982,15 +161179,91 @@ var BONG_HITS = 8;
 var bongMeshes = /* @__PURE__ */ new Map();
 var bongAnim = null;
 var _bgA = new THREE76.Vector3(), _bgB = new THREE76.Vector3(), _bgC = new THREE76.Vector3();
-/* the arms for a bong hit: reach for it, both hands on it as it comes up to your face, and back down */
+/* ---------- the bong, with your whole body in it: you turn to it, bend from the hips (or lean off the sofa) as far as it takes to reach it, get both
+   hands round it, straighten up with it, and lean down again to put it back. T: seconds since you started ---------- */
+var BONG9 = { down: 0.62, grab: 0.78, up: 1.6, off: 3.8, set: 4.45, done: 5.05 };
+/* how far over you are, 0..1 */
+function bongLean9(T) {
+  const B9 = BONG9, e = (a, b) => step9((T - a) / (b - a));
+  return T < B9.grab ? e(0.04, B9.down) : T < B9.off ? 1 - e(B9.grab, B9.up - 0.08) : T < B9.set ? e(B9.off, B9.set - 0.06) : 1 - e(B9.set, B9.done);
+}
+var step9 = (u) => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u));
+var _b9w = [new THREE76.Vector3(), new THREE76.Vector3(), new THREE76.Vector3()], _b9q = new THREE76.Euler(0, 0, 0, "YXZ");
+/* where you are once you're bent over by th at the hips. hw: the hips in the world; h: which way you face. Everything above them swings down and forward */
+function bendAt9(d, hx, hy, hz, th, h, hipY) {
+  const s = -hipY * Math.sin(th);
+  d.g.position.set(hx + Math.sin(h) * s, hy - hipY * Math.cos(th), hz + Math.cos(h) * s);
+  d.g.rotation.set(th, h, 0, "YXZ");
+}
+/* how far over you have to be for your hands to get to it: hor is how far it is in front of your hips, ver how far below or above them */
+function bongReach9(hor, ver, hipY, top) {
+  const L = -hipY - 0.25, arm = 0.5;
+  let best = 0, bd = 9;
+  for (let th = 0; th <= top; th += 0.04) {
+    const d = hyp2(hor - L * Math.sin(th), ver - L * Math.cos(th));
+    if (d < bd) bd = d, best = th;
+    if (d <= arm) return th;
+  }
+  return best;
+}
 function bongPose(d) {
   const A = bongAnim;
   if (!A || A.reach == null || vr.presenting) return;
-  const r = A.reach, u = A.up || 0, low = W2.sitP ? -0.66 : -0.6;
-  _fk2.set(0.08, low + (-0.26 - low) * u, 0.44 - 0.2 * u);
-  _wa2[1].lerp(_fk2, r);
-  _fk2.set(-0.06, low - 0.05 + (-0.42 - low + 0.05) * u, 0.42 - 0.14 * u);
-  _wa2[0].lerp(_fk2, r * Math.max(0.35, u));
+  const T = A.t, m = bongMeshes.get(A.s.key), B9 = BONG9, fp = fpOn(), hipY = -(d.hipDrop || 0.78), k = fp ? 0 : bongLean9(T) * (A.w9 ?? 1), sit = !!(W2.sitP && W2.sitP.hx != null);
+  let h = foot.body ?? foot.yaw;
+  if (!m) return;
+  const bx = A.s.x, bz = A.s.z, by = A.s.y;
+  if (sit) {
+    const P = W2.sitP, to = Math.atan2(bx - P.hx, bz - P.hz), tw = Math.max(-0.75, Math.min(0.75, wrapA2(to - P.yaw))), hy = P.y + 0.06;
+    /* off the back of the sofa and round toward the table */
+    const lean0 = P.kind === "sofa" || P.kind === "armchair" ? -0.14 : -0.04, hold = step9((T - B9.grab) / 0.7) * (1 - step9((T - B9.set) / 0.5)), dist = hyp2(bx - P.hx, bz - P.hz), scoot = Math.max(0, Math.min(0.24, dist - 0.72)) * k;
+    if (A.th9 == null) A.th9 = bongReach9(dist - Math.max(0, Math.min(0.24, dist - 0.72)), by + 0.23 - hy, hipY, 1.1);
+    const th = (lean0 + (A.th9 - lean0) * k) * 1 + (0.1 - lean0) * hold * (1 - k) * 0.8, y9 = P.yaw + tw * Math.max(k, 0.55 * hold) * (fp ? 0 : 1);
+    if (!fp) {
+      bendAt9(d, P.hx + Math.sin(P.yaw) * scoot, hy, P.hz + Math.cos(P.yaw) * scoot, th, y9, hipY);
+      /* your legs stay where they were: thighs out in front, feet flat */
+      if (d.leg) for (let i = 0; i < 2; i++) d.leg(i, Math.PI / 2 * 0.96 + th, Math.PI / 2 * 0.98 + scoot * 1.1, th);
+    }
+    h = y9;
+  } else if (!fp && k > 1e-3) {
+    const HT = 1, hy = foot.y + foot.jy + (d.standH || 1.64) + hipY, dist = hyp2(bx - foot.x, bz - foot.z), step = Math.max(-0.1, Math.min(0.3, dist - 0.78)), back = 0.13, bend = 0.11;
+    if (A.th9 == null) A.th9 = bongReach9(dist - step + back, by + 0.26 - hy + bend, hipY, 1.25);
+    const th = A.th9 * k, fx = Math.sin(h), fz = Math.cos(h), hx = foot.x + fx * (step - back) * k, hz = foot.z + fz * (step - back) * k, H9 = hy - bend * k;
+    bendAt9(d, hx, H9, hz, th, h, hipY);
+    /* feet: one goes a step in, the other stays put; both flat on the floor with a bit of give in the knees */
+    const c = Math.cos(th), s = Math.sin(th), px = d.g.position.x, py = d.g.position.y, pz = d.g.position.z;
+    if (d.legTo) for (let i = 0; i < 2; i++) {
+      const sd = i ? 1 : -1, fwd = (i ? step + 0.06 : step * 0.45 - 0.12) * k + (i ? 0.02 : -0.02), wx = foot.x + fx * fwd - px, wz = foot.z + fz * fwd - pz, wy = foot.y + foot.jy + 0.045 - py, z9 = wx * fx + wz * fz;
+      d.legTo(i, _b9w[2].set(sd * 0.09 * HT, wy * c + z9 * s, -wy * s + z9 * c), -th, 0.03);
+    }
+  }
+  if (d.head) d.head.rotation.x = fp ? d.head.rotation.x : -0.32 * k * (A.th9 || 0) + (T > B9.up && T < B9.off ? 0.06 : 0), d.head.rotation.y = 0;
+  /* the hands go to where the glass really is: one round the neck, one under the bowl end */
+  d.g.updateWorldMatrix(true, false);
+  m.updateMatrixWorld();
+  const on = T < B9.grab ? step9((T - 0.2) / (B9.down - 0.2)) : T < B9.set ? 1 : 1 - step9((T - B9.set) / 0.42);
+  if (fp) {
+    const r = A.reach, u = A.up || 0, low = W2.sitP ? -0.66 : -0.6;
+    _fk2.set(0.08, low + (-0.26 - low) * u, 0.44 - 0.2 * u);
+    _wa2[1].lerp(_fk2, r);
+    _fk2.set(-0.06, low - 0.05 + (-0.42 - low + 0.05) * u, 0.42 - 0.14 * u);
+    _wa2[0].lerp(_fk2, r * Math.max(0.35, u));
+    d.setArms(_wa2);
+    return;
+  }
+  const held = T > B9.grab - 0.1 && T < B9.set + 0.05;
+  for (let i = 0; i < 2; i++) {
+    /* the wrist sits a hand's length back from what it's holding */
+    const v = _b9w[i].set(0, i ? 0.27 : held ? 0.07 : 0.1, 0);
+    m.localToWorld(v);
+    d.g.worldToLocal(v);
+    v.x += (i ? 1 : -1) * (i ? 0.05 : 0.075);
+    v.z -= i ? 0.045 : 0.02;
+    /* the left one steadies yourself on your knee till it's up off the table */
+    const w2 = i ? on : on * (T < B9.off ? step9((T - B9.down + 0.1) / 0.45) : 1 - step9((T - B9.off - 0.1) / 0.5));
+    if (!i && w2 < 1 && k > 0.02) _wa2[0].lerp(_fk2.set(-0.13, hipY * 1 + 0.1 * k, 0.2 + 0.16 * k), k);
+    _wa2[i].lerp(v, w2);
+  }
   d.setArms(_wa2);
 }
 var bongSpotsT = 0;
@@ -161034,10 +161307,6 @@ function bongHit() {
     /* a friend's bong in their house: they've packed it for guests */
     hudMsg(`🫧 HITTING ${String(s.who).toUpperCase()}'S BONG`, 1600);
     bongAnim = { s, t: 0, puffed: 0, cough: Math.random() < 0.35 };
-    try {
-      Audio2.bong && Audio2.bong();
-    } catch {
-    }
     return true;
   }
   if (!bongStock(s.gid)) {
@@ -161053,10 +161322,6 @@ function bongHit() {
   bong.hits[s.gid]--;
   saveBong();
   bongAnim = { s, t: 0, puffed: 0, cough: Math.random() < 0.35 };
-  try {
-    Audio2.bong && Audio2.bong();
-  } catch {
-  }
   return true;
 }
 /* ---------- the Hbox: a games console. Buy it on Bungle (to your mailbox) or at Gamazon, bring it into your house and it sets
@@ -161484,11 +161749,22 @@ function bongStep(dt) {
   const A = bongAnim;
   if (!A) return;
   A.t += dt;
-  /* pick it up (0-0.7 s), bring it to your face (to 1.2 s), the hit, then set it back down (3.4-4.0 s) */
-  const UP = 1.2, m = bongMeshes.get(A.s.key), U3 = m && m.userData, t2 = A.t - UP;
+  /* bend and get it (to 0.8 s), up to your face (1.6 s), the hit, then lean over and set it back down (3.8-4.5 s) */
+  const UP = BONG9.up, m = bongMeshes.get(A.s.key), U3 = m && m.userData, t2 = A.t - UP;
   if (m && !vr.presenting && foot && myWalker && myWalker.d) {
     const d = myWalker.d, h = foot.body ?? foot.yaw, fx = Math.sin(h), fz = Math.cos(h), T0 = A.t;
-    const P0 = _bgA.set(A.s.x, A.s.y, A.s.z), P1 = _bgB.set(foot.x + fx * 0.42, A.s.y + 0.18, foot.z + fz * 0.42);
+    const P0 = _bgA.set(A.s.x, A.s.y, A.s.z), G9 = BONG9;
+    /* turn to it first (not through your own eyes: you're the one looking) */
+    if (!W2.sitP && !fpOn() && T0 < 0.7) foot.body = foot.yaw = h + wrapA2(Math.atan2(A.s.x - foot.x, A.s.z - foot.z) - h) * Math.min(1, dt * 9);
+    if (A.fx == null) A.fx = foot.x, A.fz = foot.z;
+    A.w9 = W2.sitP ? 1 : 1 - step9((hyp2(foot.x - A.fx, foot.z - A.fz) - 0.15) / 0.3);
+    if (!A.snd && T0 > 0.4) {
+      A.snd = 1;
+      try {
+        Audio2.bong && Audio2.bong();
+      } catch {
+      }
+    }
     if (d.head) d.head.getWorldPosition(_bgC);
     else _bgC.set(foot.x, foot.y + 1.6, foot.z);
     /* held in front of you, bowl pointing away, tilted so the mouthpiece is right at your mouth: work back from the mouth
@@ -161498,14 +161774,13 @@ function bongStep(dt) {
     const fp9 = fpOn(), TILT = fp9 ? 0.62 : 0.35, LEN = 0.5875, mo = fp9 ? 0.2 : 0.11, mx = _bgC.x + fx * mo, my = _bgC.y - (fp9 ? 0.135 : 0.06), mz = _bgC.z + fz * mo;
     _bgC.set(mx + fx * Math.sin(TILT) * LEN, my - Math.cos(TILT) * LEN, mz + fz * Math.sin(TILT) * LEN);
     const e = (u) => u * u * (3 - 2 * u);
-    if (T0 < 0.25) A.held = 0;
-    else if (T0 < 0.7) m.position.lerpVectors(P0, P1, e((T0 - 0.25) / 0.45));
-    else if (T0 < UP) m.position.lerpVectors(P1, _bgC, e((T0 - 0.7) / (UP - 0.7)));
-    else if (T0 < UP + 2.2) m.position.copy(_bgC);
-    else if (T0 < UP + 2.8) m.position.lerpVectors(_bgC, P0, e((T0 - UP - 2.2) / 0.6));
-    const up = T0 < 0.25 || T0 > UP + 2.8 ? 0 : T0 < UP ? e(Math.min(1, (T0 - 0.25) / (UP - 0.25))) : T0 < UP + 2.2 ? 1 : 1 - e((T0 - UP - 2.2) / 0.6);
-    m.rotation.set(0, h - Math.PI / 2, 0.35 * up, "YXZ");
-    A.reach = T0 < 0.25 ? e(T0 / 0.25) : T0 > UP + 2.8 ? Math.max(0, 1 - (T0 - UP - 2.8) / 0.3) : 1;
+    /* it only moves once your hands are on it, up in a curve rather than a straight line */
+    const go9 = T0 < G9.grab ? 0 : T0 < UP ? e((T0 - G9.grab) / (UP - G9.grab)) : T0 < G9.off ? 1 : T0 < G9.set ? 1 - e((T0 - G9.off) / (G9.set - G9.off)) : 0;
+    m.position.lerpVectors(P0, _bgC, go9);
+    m.position.y += 0.05 * Math.sin(Math.PI * go9);
+    const up = go9;
+    m.rotation.set(0, A.s.o.yaw + wrapA2(h - Math.PI / 2 - A.s.o.yaw) * Math.min(1, up * 1.6), 0.35 * up, "YXZ");
+    A.reach = T0 < G9.down ? e(T0 / G9.down) : T0 > G9.set ? Math.max(0, 1 - (T0 - G9.set) / 0.3) : 1;
     A.up = up;
   }
   if (U3) {
