@@ -101192,7 +101192,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25g";
+var GAME_VER = "2026.12.25h";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101280,7 +101280,7 @@ var canvas4 = $("#gl");
    It also keeps count of how much of the graphics chip's memory is in use ---------- */
 var GATE9 = { on: !!window.__xbox, ok: /* @__PURE__ */ new Set(), bad: {}, now: null, n: 0, keys: /* @__PURE__ */ new WeakMap(), hid: /* @__PURE__ */ new Set(), tried: 0, tex: 0, buf: 0, rb: 0 };
 try {
-  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.bad9") || "{}") || {};
+  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badA") || "{}") || {};
 } catch {
 }
 var gateHash9 = (s) => {
@@ -101332,7 +101332,7 @@ function gateStep9(gl) {
     }
     if (gl.isContextLost()) return;
     G4.ok.add(G4.now);
-    G4.tried++;
+    window.__tried = ++G4.tried;
     G4.now = null;
     window.__trying = "";
     for (const o of G4.fc || []) o.frustumCulled = true;
@@ -108001,7 +108001,7 @@ var drvEditT = 0;
 var drvBodyTab = "Body";
 function driverPreview(el) {
   const host = el.querySelector("#drvPrev");
-  if (!host) return;
+  if (!host || window.__xbox) return;
   try {
     if (!drvPrev) {
       const r = new THREE76.WebGLRenderer({ antialias: true, alpha: true });
