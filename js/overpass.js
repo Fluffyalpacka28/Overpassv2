@@ -101192,7 +101192,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25f";
+var GAME_VER = "2026.12.25g";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101275,10 +101275,169 @@ var PRESETS = [
 var chosenLoc = { ...PRESETS[0] };
 BS("2 renderer / scene");
 var canvas4 = $("#gl");
-if (LITE9 > 2) try {
-  const gl9 = canvas4.getContext("webgl2", { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }), gp9 = gl9 && gl9.getParameter.bind(gl9);
-  if (gl9) gl9.getParameter = (p) => p === 3379 ? Math.min(LITE9 > 3 ? 512 : 1024, gp9(p)) : gp9(p);
+/* ---------- finding what an Xbox can't draw. Every different kind of paint is brought in on its own, a couple of frames each, and noted down first where
+   the note survives. If the graphics give out, the one being tried is the one to blame: next time it's drawn plain, and if even that won't go, not at all.
+   It also keeps count of how much of the graphics chip's memory is in use ---------- */
+var GATE9 = { on: !!window.__xbox, ok: /* @__PURE__ */ new Set(), bad: {}, now: null, n: 0, keys: /* @__PURE__ */ new WeakMap(), hid: /* @__PURE__ */ new Set(), tried: 0, tex: 0, buf: 0, rb: 0 };
+try {
+  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.bad9") || "{}") || {};
 } catch {
+}
+var gateHash9 = (s) => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h, 33) ^ s.charCodeAt(i);
+  return (h >>> 0).toString(36);
+};
+function gateKey9(m, o) {
+  const inst = o.isInstancedMesh ? "+many" : o.isSkinnedMesh ? "+skin" : o.isPoints ? "+dots" : o.isSprite ? "+card" : "", k0 = GATE9.keys.get(m);
+  if (k0 && k0.v === m.version && k0.inst === inst) return k0.k;
+  let own = "";
+  if (m.isShaderMaterial) own = "/" + (m.name || Object.keys(m.uniforms || {}).filter((u) => !/^fog/.test(u)).slice(0, 3).join(",")) + "#" + gateHash9(m.fragmentShader + m.vertexShader + JSON.stringify(m.defines || {}));
+  else if (Object.prototype.hasOwnProperty.call(m, "onBeforeCompile")) {
+    let c = "";
+    try {
+      c = String(m.customProgramCacheKey());
+    } catch {
+    }
+    own = "/" + (c.length > 48 ? "own#" + gateHash9(c) : c);
+  }
+  const k = m.type.replace(/^Mesh|Material$/g, "") + own + (m.map ? "+pic" : "") + (m.emissiveMap ? "+glow" : "") + (m.normalMap ? "+bump" : "") + (m.transparent ? "+clear" : "") + inst;
+  GATE9.keys.set(m, { v: m.version, inst, k });
+  return k;
+}
+/* it broke the graphics before: 1 = leave its own effects off, 2 = don't draw it */
+function gatePlain9(m, k) {
+  const lv = GATE9.bad[k];
+  if (!lv) return false;
+  if (lv > 1 || m.userData.pl9 || m.isShaderMaterial || !Object.prototype.hasOwnProperty.call(m, "onBeforeCompile") || /\+many/.test(k)) {
+    m.visible = false;
+    return true;
+  }
+  if (!m.userData.pl9) {
+    m.userData.pl9 = 1;
+    m.onBeforeCompile = () => {
+    };
+    m.customProgramCacheKey = () => "plain/" + k.slice(0, 40);
+    m.needsUpdate = true;
+  }
+  return false;
+}
+function gateStep9(gl) {
+  const G4 = GATE9;
+  if (G4.now && ++G4.n > 2) {
+    /* make the chip finish what it was given before calling it good */
+    try {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, G4.px || (G4.px = new Uint8Array(4)));
+    } catch {
+    }
+    if (gl.isContextLost()) return;
+    G4.ok.add(G4.now);
+    G4.tried++;
+    G4.now = null;
+    window.__trying = "";
+    for (const o of G4.fc || []) o.frustumCulled = true;
+    G4.fc = null;
+  }
+  if (gl.isContextLost()) return;
+  const want = /* @__PURE__ */ new Map();
+  scene.traverseVisible((o) => {
+    const mm = o.material;
+    if (!mm || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    for (const m of Array.isArray(mm) ? mm : [mm]) {
+      if (!m) continue;
+      let k = gateKey9(m, o);
+      if (G4.bad[k]) {
+        if (gatePlain9(m, k)) continue;
+        k = gateKey9(m, o);
+        if (G4.bad[k]) {
+          m.visible = false;
+          continue;
+        }
+      }
+      if (G4.ok.has(k) || k === G4.now) {
+        if (G4.hid.has(m)) G4.hid.delete(m), m.visible = true;
+        continue;
+      }
+      if (!m.visible && !G4.hid.has(m)) continue;
+      if (!want.has(k)) want.set(k, []);
+      want.get(k).push([m, o]);
+    }
+  });
+  if (!G4.now && want.size) {
+    const [k, L] = want.entries().next().value;
+    G4.now = k;
+    G4.n = 0;
+    G4.fc = [];
+    for (const [m, o] of L) {
+      if (G4.hid.has(m)) G4.hid.delete(m);
+      m.visible = true;
+      if (o.frustumCulled && G4.fc.length < 1) o.frustumCulled = false, G4.fc.push(o);
+    }
+    want.delete(k);
+    const o = L[0][1], what = (o.name || o.parent && o.parent.name || "") + (o.geometry ? " " + Object.keys(o.geometry.attributes).join(",") : "");
+    window.__trying = k;
+    window.__tryWhat = what.slice(0, 90);
+    if (window.__trail) window.__trail("try " + k);
+  }
+  for (const L of want.values()) for (const [m] of L) if (m.visible) m.visible = false, G4.hid.add(m);
+}
+/* count what the graphics chip's been given */
+function gateCount9(gl) {
+  const G4 = GATE9, size = /* @__PURE__ */ new WeakMap(), cur = {}, wrap = (n, f) => {
+    const o = gl[n].bind(gl);
+    gl[n] = (...a) => (f(...a), o(...a));
+  }, bpp = (f) => f === 34842 ? 8 : f === 33189 || f === 33325 ? 2 : f === 33321 ? 1 : f === 34836 ? 16 : 4, set = (k, t, n) => {
+    if (!t) return;
+    G4[k] += n - (size.get(t) || 0);
+    size.set(t, n);
+  }, drop = (k) => (t) => {
+    if (t && size.has(t)) G4[k] -= size.get(t), size.delete(t);
+  };
+  wrap("bindTexture", (t, x) => cur[t] = x);
+  wrap("texStorage2D", (t, l, f, w2, h) => set("tex", cur[t], w2 * h * bpp(f) * (l > 1 ? 1.334 : 1) * (t === 34067 ? 6 : 1)));
+  wrap("texStorage3D", (t, l, f, w2, h, d) => set("tex", cur[t], w2 * h * d * bpp(f) * (l > 1 ? 1.15 : 1)));
+  wrap("deleteTexture", drop("tex"));
+  wrap("bindBuffer", (t, x) => cur[t] = x);
+  wrap("bufferData", (t, d) => set("buf", cur[t], typeof d === "number" ? d : d ? d.byteLength : 0));
+  wrap("deleteBuffer", drop("buf"));
+  wrap("bindRenderbuffer", (t, x) => cur[t] = x);
+  wrap("renderbufferStorage", (t, f, w2, h) => set("rb", cur[t], w2 * h * bpp(f)));
+  wrap("renderbufferStorageMultisample", (t, s, f, w2, h) => set("rb", cur[t], w2 * h * bpp(f) * Math.max(1, s)));
+  wrap("deleteRenderbuffer", drop("rb"));
+}
+/* bindVertexArray changes which index buffer is bound; the next bindBuffer puts that right */
+function gateRender9(gl) {
+  const r0 = renderer.render.bind(renderer);
+  let err = 0;
+  renderer.render = (s, c) => {
+    if (s === scene && !err) try {
+      gateStep9(gl);
+    } catch (e) {
+      err = 1;
+      for (const m of GATE9.hid) m.visible = true;
+      console.warn("[overpass] gate", e);
+    }
+    r0(s, c);
+  };
+}
+var gl9 = null;
+if (LITE9) {
+  try {
+    gl9 = canvas4.getContext("webgl2", { alpha: true, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false });
+  } catch {
+  }
+  if (!gl9 && window.__noGl) window.__noGl();
+  else if (gl9) {
+    if (LITE9 > 2) {
+      const gp9 = gl9.getParameter.bind(gl9);
+      gl9.getParameter = (p) => p === 3379 ? Math.min(LITE9 > 3 ? 512 : 1024, gp9(p)) : gp9(p);
+    }
+    try {
+      if (GATE9.on) gateCount9(gl9);
+    } catch (e) {
+      console.warn("[overpass] count", e);
+    }
+  }
 }
 var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !LITE9 && (!COARSE_MQ.matches || devicePixelRatio < 2), powerPreference: "high-performance", logarithmicDepthBuffer: !LITE9 && !COARSE_MQ.matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
 setAnisotropy(LITE9 > 1 ? 1 : renderer.capabilities.getMaxAnisotropy());
@@ -101288,6 +101447,7 @@ renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = lowDev ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
+if (GATE9.on && gl9) gateRender9(gl9);
 var staticEnv = null;
 try {
   const pm2 = new THREE76.PMREMGenerator(renderer), es = new THREE76.Scene();
@@ -101810,7 +101970,7 @@ try {
 }
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws`;
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
@@ -151408,7 +151568,7 @@ function frame(now) {
   const look = LITE9 > 1 ? "off" : styled ? S.style : W2.photo ? W2.photo.fx : drunkK > 0 && S.fx === "off" ? "cinematic" : S.fx;
   if (post) post.drunk = mode === "menu" ? 0 : drunkK;
   if (!W2.shadowHold) {
-    const want = S.shadows !== "off" && LITE9 < 3;
+    const want = S.shadows !== "off" && LITE9 < 2;
     if (sun.castShadow !== want) sun.castShadow = want;
     const every = Math.max(S.shadows === "fast" ? 4 : 1, vr.presenting ? 4 : lowDev ? 3 : S.quality === "high" ? 1 : 2);
     W2.shF = ((W2.shF || 0) + 1) % every;
