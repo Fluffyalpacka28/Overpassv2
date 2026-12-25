@@ -8520,7 +8520,9 @@ function clothMat(c) {
     x.fill();
   };
   let rep = 1;
-  if (pat === "plaid") {
+  const np9 = pat ? wardPat(pat, x, N, c, R5) : 0;
+  if (np9) rep = np9;
+  else if (pat === "plaid") {
     rep = 2;
     x.fillStyle = "rgba(20,20,20,.45)";
     for (let i = 0; i < N; i += 64) {
@@ -8747,7 +8749,7 @@ function clothMat(c) {
   if (t2.offset) t2.offset.set(rep === 1 ? 0.5 : 0, 0);
   t2.anisotropy = 4;
   const gl2 = { puffer: 0.42, leather: 0.32, rain: 0.25, wetsuit: 0.5, blazer: 0.7 }[c.type] ?? (pat === "wetsuit" ? 0.5 : 0.88);
-  m = new THREE12.MeshStandardMaterial({ map: t2, roughness: gl2 });
+  m = new THREE12.MeshStandardMaterial({ map: t2, roughness: pat === "sequin" ? 0.28 : pat === "velvet" || pat === "fleece" ? 1 : c.sheen ? 0.3 : c.gilet ? 0.42 : gl2, metalness: pat === "sequin" ? 0.55 : 0 });
   mats5.set(k, m);
   return m;
 }
@@ -10002,7 +10004,7 @@ function buildDriver(look, opts = {}) {
     if (F3 && !UW9.cut) UW9 = { ...UW9, id: UW9.id + "_b", cut: "bra" };
   }
   const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
-  const outerM = WR.outer ? clothMat(WR.outer) : null;
+  const topS = WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
   const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : outerM;
   const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && /^(flop|slide|wedge)$/.test(WR.shoes.kind) ? skin : WR.shoes && WR.shoes.metal ? mat3(WR.shoes.col, { roughness: 0.22, metalness: 0.9 }) : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.shine ? 0.18 : WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.sole ? mat3(WR.shoes.sole, { roughness: 0.65 }) : WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = WR.shoes && WR.shoes.kind === "ballet" ? skin : mat3(WR.shoes && WR.shoes.lace ? WR.shoes.lace : WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
@@ -10067,7 +10069,7 @@ function buildDriver(look, opts = {}) {
     }
     if (!balac) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
   }
-  const hatOn = L.hat !== "none" || !!WR.hat, hd0 = head.children.length, hg0 = hairG.children.length;
+  const hatOn = L.hat !== "none" && !WR.hat || !!WR.hat && !WR.hat.light, HS9 = { hs: Math.round(hs * 100) / 100 }, hd0 = head.children.length, hg0 = hairG.children.length;
   if (real) {
     try {
       buildRealHair(head, L, real, L.hc, hatOn);
@@ -10259,7 +10261,9 @@ function buildDriver(look, opts = {}) {
       add2(sphere(0.026, 12, 10), wh, 0.094, 0.15, -0.092, hairG);
     }
   }
-  if (WR.eyes && WR.eyes.type !== "shades") {
+  if (WR.hat && WR.hat.kit) gearWear(hairG, WR.hat, HS9);
+  if (WR.eyes && WR.eyes.kit) gearWear(hairG, WR.eyes, HS9);
+  if (WR.eyes && WR.eyes.type !== "shades" && !WR.eyes.kit) {
     const E2 = WR.eyes, fr = mat3(E2.col, { roughness: 0.25, metalness: E2.metal ? 0.85 : 0.1 }), ln = mat3(E2.col2 || "#22303a", { roughness: 0.06, metalness: 0.3, transparent: true, opacity: E2.op ?? 0.8 });
     const ring = geo2("eyR", () => new THREE12.TorusGeometry(0.0225, 22e-4, 6, 26)), len = geo2("eyL", () => new THREE12.CylinderGeometry(0.0225, 0.0225, 3e-3, 24).rotateX(Math.PI / 2));
     if (E2.type === "goggles") {
@@ -10336,7 +10340,7 @@ function buildDriver(look, opts = {}) {
   const bareArm = !!(WR.top && WR.top.type === "tank") || top === skin;
   const shY = -0.25 - 0.03 * (armR - 1), sw = (F3 ? 0.151 : 0.184) * (1 + 0.13 * bv("shoulderW") + 0.06 * BK + 0.035 * BD.mus + 0.05 * BD.fat);
   for (const s of [-1, 1]) {
-    const o = add2(sphere(F3 ? 0.0495 : 0.0575), outerS || (bareArm ? skin : top), s * sw * 0.96, shY - 6e-3, -0.054);
+    const o = add2(sphere(F3 ? 0.0495 : 0.0575), outerS || (bareArm ? skin : topS), s * sw * 0.96, shY - 6e-3, -0.054);
     o.scale.set(armR * 1.03, armR * 0.96, armR * 1.03);
     if (bareArm) o.scale.multiplyScalar(0.94);
     shellSrc.push(o);
@@ -10384,7 +10388,7 @@ function buildDriver(look, opts = {}) {
   };
   const btnG = geo2("btn", () => new THREE12.CylinderGeometry(5.5e-3, 5.5e-3, 3e-3, 10).rotateX(Math.PI / 2));
   if (WR.outer) {
-    const hipW3 = 1 + 0.2 * bv("hipW") + 0.1 * BK + 0.15 * BD.fat, O = WR.outer, puff = O.type === "puffer", KX = puff ? 1.12 : 1.055, KZ = puff ? 1.2 : 1.1, kx = KX, kz = KZ;
+    const hipW3 = 1 + 0.2 * bv("hipW") + 0.1 * BK + 0.15 * BD.fat, O = WR.outer, puff = O.type === "puffer" || !!O.gilet, KX = puff ? 1.12 : 1.055, KZ = puff ? 1.2 : 1.1, kx = KX, kz = KZ;
     const shell = [];
     for (const o of shellSrc) {
       const flat = Math.abs(Math.abs(o.rotation.x) - Math.PI / 2) < 0.3, ky = o === torso ? 1.01 : 1.03, jt = o !== torso, kx = jt ? puff ? 1.07 : 1.03 : KX, kz = jt ? puff ? 1.08 : 1.04 : KZ;
@@ -10395,8 +10399,8 @@ function buildDriver(look, opts = {}) {
       topParts.push(c);
       shell.push(c);
     }
-    const zipUp = puff || O.id === "mm_wind" || O.type === "rain" || O.type === "varsity", dm2 = mat3("#15161a", { roughness: 0.5 }), silver = mat3("#c3c8ce", { roughness: 0.22, metalness: 0.9 });
-    const shut = zipUp || O.type === "vest" || O.id === "kc_denim", strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, shut ? -0.19 : -0.2 - 0.2 * tsy, 0);
+    const zipUp = puff || !!O.zip || O.id === "mm_wind" || O.type === "rain" || O.type === "varsity", dm2 = mat3("#15161a", { roughness: 0.5 }), silver = mat3("#c3c8ce", { roughness: 0.22, metalness: 0.9 });
+    const shut = zipUp || O.type === "vest" || O.id === "kc_denim" || !!O.denim || O.btn && O.type === "jacket", strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, shut ? -0.19 : -0.2 - 0.2 * tsy, 0);
     strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, shut ? 0.04 : 0.34 * tsy, 1);
     strip3.position.z = surfZ(shell, 0, strip3.position.y) - 3e-3;
     strip3.rotation.x = tRot;
@@ -10410,7 +10414,17 @@ function buildDriver(look, opts = {}) {
       }
       stick(geo2("zippull", () => new THREE12.BoxGeometry(9e-3, 0.024, 4e-3)), zm, 4e-3, -0.24, shell, 5e-3);
     }
-    if (O.id === "kc_denim") {
+    if (O.rib) {
+      /* a ribbed band round the bottom and the collar */
+      const rm = mat3(O.rib, { roughness: 0.95 }), wb = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), rm, 0, hemY + 4e-3, -0.06), cb = add2(geo2("jcol", () => new THREE12.TorusGeometry(0.06, 0.018, 6, 18)), rm, 0, -0.163, -0.05);
+      wb.rotation.x = Math.PI / 2;
+      wb.scale.set(tsx * kx * 1.03, 0.62 * tsz * kz * 1.05, 2.2);
+      cb.rotation.x = Math.PI / 2 + 0.25;
+      cb.scale.set(0.96, 0.96, 1.1);
+      topParts.push(wb, cb);
+    }
+    if (O.btn) for (let i = 0; i < 5; i++) stick(btnG, mat3(O.btn, { roughness: 0.4 }), 0.012, -0.255 - i * 0.075 * tsy, shell, 4e-3).scale.setScalar(1.35);
+    if (O.id === "kc_denim" || O.denim) {
       /* buttoned denim: copper buttons down the front, two flap chest pockets each with a button, and a waistband */
       const cu = mat3("#b7793a", { roughness: 0.35, metalness: 0.7 }), seam = mat3("#c8933e", { roughness: 0.8 });
       for (let i = 0; i < 5; i++) stick(btnG, cu, 0, -0.27 - i * 0.07 * tsy, shell, 3e-3);
@@ -10477,7 +10491,22 @@ function buildDriver(look, opts = {}) {
         sk.scale.set((F3 ? 1.08 : 1) * Math.max(tsx, hipW3) * kx, 1, 0.7 * tsz * kz);
         topParts.push(sk);
       }
-      if (long) {
+      if (O.plain) {
+        if (O.sash) {
+          const bt3 = add2(geo2("trB", () => new THREE12.TorusGeometry(0.15, 0.013, 6, 30)), mat3(O.sash, { roughness: 0.8 }), 0, -0.2 - 0.27 * tsy, -0.06);
+          bt3.rotation.x = Math.PI / 2 + tRot;
+          ringAt(bt3, -0.2 - 0.27 * tsy, kx * 1.03, kz * 1.04);
+          bt3.scale.z = 2.6;
+          topParts.push(bt3);
+          for (const s2 of [-1, 1]) stick(geo2("obE", () => new THREE12.BoxGeometry(0.03, 0.15, 6e-3)), mat3(O.sash, { roughness: 0.8 }), 0.05 + s2 * 0.018, -0.29 - 0.27 * tsy, shell, 0.016).rotation.z = s2 * 0.16;
+          /* the two sides crossing over */
+          for (const s2 of [-1, 1]) stick(geo2("robL", () => new THREE12.BoxGeometry(0.03, 0.25, 6e-3)), mat3(O.sash, { roughness: 0.9 }), s2 * 0.036, -0.29, shell, 5e-3).rotation.z = -s2 * 0.24;
+        } else for (const s2 of [-1, 1]) {
+          const lp = stick(geo2("trL", () => new THREE12.BoxGeometry(0.066, 0.13, 7e-3)), outerM, s2 * 0.052, -0.25, shell, 7e-3);
+          lp.rotation.z = s2 * 0.38;
+          stick(geo2("fpock", () => new THREE12.BoxGeometry(0.055, 0.06, 4e-3)), outerM, s2 * 0.085 * tsx, -0.2 - 0.36 * tsy, shell, 4e-3);
+        }
+      } else if (long) {
         for (const s2 of [-1, 1]) {
           const lp = stick(geo2("trL", () => new THREE12.BoxGeometry(0.066, 0.13, 7e-3)), outerM, s2 * 0.052, -0.25, shell, 7e-3);
           lp.rotation.z = s2 * 0.38;
@@ -10502,7 +10531,7 @@ function buildDriver(look, opts = {}) {
         topParts.push(fq);
       }
     }
-    if (O.type === "vest") for (let i = 0; i < 2; i++) stick(geo2("hvC", () => new THREE12.BoxGeometry(0.03, 0.014, 6e-3)), dm2, 0, -0.33 - i * 0.12 * tsy, shell, 4e-3);
+    if (O.type === "vest" && !O.gilet && O.pat !== "argyle") for (let i = 0; i < 2; i++) stick(geo2("hvC", () => new THREE12.BoxGeometry(0.03, 0.014, 6e-3)), dm2, 0, -0.33 - i * 0.12 * tsy, shell, 4e-3);
     if (puff) for (let i = 0; i < 4; i++) {
       const r = add2(geo2("puffR", () => new THREE12.TorusGeometry(0.15, 0.016, 6, 28)), outerM, 0, -0.27 - i * 0.085 * tsy, -0.055);
       r.rotation.x = Math.PI / 2 + tRot;
@@ -10607,6 +10636,16 @@ function buildDriver(look, opts = {}) {
         v.rotation.set(tRot, 0, -s2 * 0.42);
         topParts.push(v);
       }
+    }
+  }
+  {
+    const rd = (v) => Math.round(v * 200) / 200, thick = WR.outer ? WR.outer.type === "puffer" || WR.outer.gilet ? 0.036 : 0.022 : WR.top && /^(hoodie|sweater)$/.test(WR.top.type) ? 8e-3 : 0;
+    const D9 = { fz: rd(Math.max(frontZ2, surfZ([torso], 0, -0.3)) + thick), bz: rd(backZ2 - thick), tx: rd(torsoAt(BD, -0.12)[0] + thick * 0.7), nk: rd(nkR), stand: opts.stand ? 1 : 0 };
+    if (WR.acc && WR.acc.kit) topParts.push(...gearWear(g, WR.acc, D9));
+    if (WR.back) topParts.push(...gearWear(g, WR.back, D9));
+    if (WR.ears) {
+      const rx = real ? real.P.Rx * hairG.scale.x : HS.face.rx || 0.086;
+      for (const s of [-1, 1]) for (const o of gearWear(head, WR.ears, HS9, s * (rx + EAR9[0]), (real ? (real.C || 0) : 0) + EAR9[1], EAR9[2])) if (WR.ears.kit === "stud" && s < 0) o.rotation.y = Math.PI;
     }
   }
   if (WR.acc) {
@@ -10773,6 +10812,40 @@ function buildDriver(look, opts = {}) {
       add2(geo2("bclip", () => new THREE12.BoxGeometry(0.03, 0.018, 0.01)), mat3("#111214", { roughness: 0.4 }), 0, -0.3, fz + 0.024);
     }
   }
+  if (WR.bottom && WR.bottom.bib && !opts.undress && !WR.outer) {
+    /* dungarees: a bib with a pocket on it, two straps over the shoulders and a button on each */
+    const on9 = [torso], sb9 = 0.062 * tsx, brass = mat3("#c9a24a", { roughness: 0.3, metalness: 0.8 });
+    /* cut to the shape of the chest (and the back): a sheet that follows it down to the waistband */
+    const pan9 = (k9, y0, w0, w1, sg) => add2(shapeOf("bib|" + k9 + "|" + BD.key + "|" + Math.round(tsy * 50), () => {
+      const N9 = 8, M9 = 8, P9 = [], U9 = [], I9 = [];
+      for (let j = 0; j <= M9; j++) for (let i = 0; i <= N9; i++) {
+        const y = y0 + (hemY - 0.02 - y0) * j / M9, q = torsoAt(BD, Math.max(-0.445, (y + 0.2) / tsy)), x = (i / N9 - 0.5) * (w0 + (w1 - w0) * j / M9) * tsx, e = j && i && i < N9 ? 0.012 : 6e-3;
+        P9.push(x, y, -0.06 + sg * ((sg > 0 ? q[1] : q[2]) * Math.max(0.05, 1 - Math.abs(x / q[0]) ** 2.5) ** 0.4 + e + (sg > 0 && y > -0.46 ? (F3 ? 0.014 : 5e-3) * Math.min(1, (y + 0.46) / 0.08) : 0)));
+        U9.push(i / N9 * 0.6 + 0.2, 1 - j / M9);
+      }
+      for (let j = 0; j < M9; j++) for (let i = 0; i < N9; i++) {
+        const a = j * (N9 + 1) + i, b = a + N9 + 1;
+        sg > 0 ? I9.push(a, b, a + 1, a + 1, b, b + 1) : I9.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      const g9 = new THREE12.BufferGeometry();
+      g9.setAttribute("position", new THREE12.Float32BufferAttribute(P9, 3));
+      g9.setAttribute("uv", new THREE12.Float32BufferAttribute(U9, 2));
+      g9.setIndex(I9);
+      g9.computeVertexNormals();
+      return g9;
+    }), pants, 0, 0, 0);
+    const bb = pan9("f", -0.285, 0.19, 0.27, 1), bq = torsoAt(BD, -0.1 / tsy), bz9 = -0.06 + bq[1] * 0.93 + 0.012;
+    topParts.push(bb, pan9("b", -0.44, 0.13, 0.26, -1));
+    bb.position.z = Math.max(0, frontZ2 - 4e-3 - (-0.06 + torsoAt(BD, -0.1)[1]));
+    const pk9 = stick(geo2("bibP", () => new THREE12.BoxGeometry(0.095, 0.075, 5e-3)), pants, 0, -0.37, on9, 0.014);
+    pk9.position.z = Math.max(pk9.position.z, -0.06 + torsoAt(BD, -0.17 / tsy)[1] + 0.014 + bb.position.z);
+    const key9 = [Math.round(sb9 * 200), Math.round(bz9 * 200), Math.round(backZ2 * 200)].join("|");
+    for (const s2 of [-1, 1]) {
+      const st9 = add2(geo2("bibS" + s2 + key9, () => new THREE12.TubeGeometry(new THREE12.CatmullRomCurve3([[s2 * sb9, -0.27, bz9 + 4e-3], [s2 * sb9 * 1.12, -0.2, frontZ2 + 8e-3], [s2 * sb9 * 1.2, -0.158, -0.05], [s2 * sb9 * 1.05, -0.21, backZ2 - 6e-3], [s2 * sb9 * 0.6, -0.45, backZ2 - 4e-3]].map((p) => new THREE12.Vector3(...p))), 18, 0.012, 5)), pants, 0, 0, 0), bt9 = add2(btnG, brass, s2 * sb9, -0.295, bz9 + bb.position.z + 8e-3);
+      bt9.scale.setScalar(1.5);
+      topParts.push(st9, bt9);
+    }
+  }
   let skFit = null;
   const _skv = new THREE12.Vector3();
   const skirt = !!(WR.bottom && /^(skirt|maxi)$/.test(WR.bottom.type)), maxi = skirt && WR.bottom.type === "maxi" && opts.stand;
@@ -10870,6 +10943,11 @@ function buildDriver(look, opts = {}) {
     if (maxi) th.visible = false;
     const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbA(sh, knee, ankle, 0.064 * legR);
+    if (WR.bottom && WR.bottom.flare && !opts.undress) pantParts.push(add2(geo2("flare9", () => {
+      const f9 = new THREE12.LatheGeometry([[0.93, -0.1], [1.12, 0.12], [1.5, 0.34], [1.95, 0.52], [1.9, 0.525], [0.6, 0.5]].map(([r, y]) => new THREE12.Vector2(r, y)), 20);
+      f9.computeVertexNormals();
+      return f9;
+    }), pants, 0, 0, 0, sh));
     const ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
@@ -11022,14 +11100,20 @@ function buildDriver(look, opts = {}) {
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
     const sh = new THREE12.Vector3(s * sw, shY, -0.052);
-    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
-    const up = add2(limbSkin(longM ? "upperC" : "upper", BD.mus, BD.aFat), longM || skin, 0, 0, 0), fo = add2(limbSkin(longM ? "foreC" : "fore", BD.mus, BD.aFat), longM || skin, 0, 0, 0), sl = add2(limbSkin("sleeve", BD.mus, BD.aFat), longM || top, 0, 0, 0);
+    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? topS : null);
+    const up = add2(limbSkin(longM ? "upperC" : "upper", BD.mus, BD.aFat), longM || skin, 0, 0, 0), fo = add2(limbSkin(longM ? "foreC" : "fore", BD.mus, BD.aFat), longM || skin, 0, 0, 0), sl = add2(limbSkin("sleeve", BD.mus, BD.aFat), longM || topS, 0, 0, 0);
     if (longM || bareArm) sl.visible = false, sl.userData.off = 1;
     topParts.push(sl);
     const hand = new THREE12.Group();
     g.add(hand);
     hand.scale.setScalar((1 + 0.25 * bv("handSize")) * (F3 ? 0.9 : 1) * (1 + 0.06 * BD.mus + 0.05 * BD.fat));
     add2(handSkin(s), skin, 0, 0, 0, hand);
+    if (WR.hands) {
+      const H9 = WR.hands, m9 = hand.children[0], cov = /^(glove|mitt|boxing)$/.test(H9.kit);
+      if (H9.kit === "glove") m9.material = mat3(H9.col, { roughness: H9.cuff ? 0.95 : 0.4 }), m9.scale.set(1.07, 1.07, 1.02);
+      else if (cov) m9.visible = false;
+      gearWear(hand, H9, { wr: Math.round((F3 ? 0.027 : 0.031) * (cov || !longM ? 1 : 1.18) * armR * 250) / 250, s });
+    }
     return { s, sh, up, fo, sl, hand };
   });
   const U3 = 0.29 * armK, Fa = 0.27 * armK, aR = armR, side3 = opts.stand ? Math.max(torsoAt(BD, -0.34)[0], hipW + 0.085 * legR) + 0.03 + 0.02 * armR : 0;
@@ -11074,7 +11158,7 @@ function buildDriver(look, opts = {}) {
       parent.add(o);
       return o;
     };
-    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? top : null);
+    const tt = WR.top && WR.top.type, longM = outerS || (LONG_TOPS.test(tt || "") ? topS : null);
     for (const A of arms) {
       if (longM) {
         const c = band(A.fo, longM, 0.965, 0.87);
@@ -11439,6 +11523,1612 @@ function wheelGrips(cfg, steer = 0) {
   return out.sort((a, b) => a.x - b.x);
 }
 var SKINS, HAIRS, HAIR_COLORS, BEARDS, HATS, TOP_COLORS, PANTS_COLORS, CLOTHES, CLOTH_BY, WEAR_SLOTS, PART_SLOTS, PART_EXTS, MAX_PART_BYTES, clp, _fa, _fb, _fc, _fn, _fm, pickOf, col, mats5, mat3, geos, geo2, sphere, PROF, limbGeo, _lt, _a, _b, _up, _a2;
+/* ---------- the big wardrobe drop: 300 more clothes and 85 accessories. One line each: price | name | colour | print | second colour | anything else.
+   Under $40 it's at Mall Mart, above that it's at KC Lenny's. Everything's on Bungle too ---------- */
+function wardAdd(L) {
+  const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 34), seen = new Set(L.map((c) => c.id));
+  const add = (slot, type, rows, acc) => {
+    for (const row of rows.trim().split("\n")) {
+      const [price, name, col3, pat, col22, more] = row.trim().split("|"), id = (acc ? "xa_" : "xw_") + slug(name), c = { id, store: +price < 40 ? "mm" : "kcl", slot, type, col: col3, name, price: +price };
+      if (pat) c.pat = pat;
+      if (col22) c.col2 = col22;
+      for (const kv of (more || "").split(";").filter(Boolean)) {
+        const i = kv.indexOf("="), k = (i < 0 ? kv : kv.slice(0, i)).trim(), v = i < 0 ? 1 : kv.slice(i + 1).trim();
+        c[k] = v !== "" && isFinite(v) ? +v : v;
+      }
+      if (seen.has(id)) continue;
+      seen.add(id);
+      L.push(c);
+    }
+  };
+  /* ===== tops (112) ===== */
+  add("top", "tee", `
+    14|Polka dot tee|#1b2440|polka|#ffffff
+    12|Black and white hoop tee|#f4f4f0|hoops|#17181b
+    15|Leopard tee|#d9a55c|leopard|#3a2413
+    15|Zebra tee|#f4f2ec|zebra|#17181b
+    15|Tiger tee|#ef8a2a|tiger|#1c1512
+    16|Galaxy tee|#141033|galaxy|#8a5cff
+    14|Starry night tee|#16224a|stars|#ffd84a
+    13|Sunset fade tee|#ff5a4a|fade|#ffc531
+    13|Ocean fade tee|#0f4fa0|fade|#5ee0d8
+    13|Cotton candy tee|#ff9ad0|fade|#8fd4ff
+    15|Flame tee|#17181b|flame|#ff6a1a
+    15|Lightning tee|#22224a|bolt|#ffe14a
+    16|Tuxedo tee|#17181b|tux|#f7f6f2
+    16|Ribcage tee|#141417|ribs|#eceae0
+    14|Hot dog tee|#fff3d6|print|#c8261d|pr=🌭;tx=FRANKLY
+    14|Cat tee|#2b3a55|print|#ffffff|pr=🐈;tx=ASK MY CAT
+    14|Pigeon tee|#8f97a5|print|#22262c|pr=🐦;tx=CITY CHICKEN
+    14|Pierogi tee|#f2ede4|print|#b3202c|pr=🥟;tx=PIEROGI PAPI
+    14|Opossum tee|#5f6b58|print|#f4f1e8|pr=🐀;tx=TRASH ROYALTY
+    14|Pizza tee|#c8322c|print|#fff1cf|pr=🍕;tx=PIZZA MY HEART
+    14|Mushroom tee|#3a5a40|print|#f4e9d0|pr=🍄;tx=FUN GUY
+    14|Alien tee|#1a2a22|print|#7cff6b|pr=👽;tx=JUST VISITING
+    14|Goose tee|#e8e6e1|print|#22262c|pr=🪿;tx=HONK IF YOU HONK
+    14|Frog tee|#dff0c8|print|#2f6a3a|pr=🐸;tx=UNBOTHERED
+    14|Skull tee|#17181b|print|#e9e7e2|pr=💀;tx=I'M FINE
+    14|Taco tee|#ffc531|print|#7a2a12|pr=🌮;tx=LET'S TACO BOUT IT
+    12|Pixel tee|#3a2a6b|pixel|#5ee0ff
+    13|Splatter paint tee|#f7f6f2|splat|#ff3fa4
+    13|Half and half tee|#e5383b|half|#22335f
+    15|Checkerboard tee|#f4f4f0|check|#17181b`);
+  add("top", "tank", `
+    9|Red gym tank|#d7262b||
+    11|Tiger stripe tank|#ef8a2a|tiger|#1c1512
+    11|Star tank|#22335f|stars|#ffffff
+    12|Tropical tank|#12808a|hawaii|
+    11|Lemon tank|#fff3a8|emo|#ffffff|emo=🍋
+    10|Tie-dye tank|#ff9a2e|tiedye|`);
+  add("top", "longtee", `
+    18|Forest raglan|#f4f1e8|half|#2f6a4a
+    18|Mustard hoop long sleeve|#d9a02a|hoops|#7a3b12
+    20|Skeleton long sleeve|#141417|ribs|#eceae0
+    22|Motocross jersey|#17181b|chev|#ff7a1a
+    22|Neon chevron long sleeve|#22224a|chev|#39ff5a
+    24|Mesh glitch long sleeve|#101418|glitch|#ff3fa4
+    20|Thermal waffle, oatmeal|#dccfb4|waffle|#b9a883
+    20|Thermal waffle, charcoal|#3a3f46|waffle|#24282d
+    26|Goalkeeper shirt|#c7f03a|circuit|#17181b`);
+  add("top", "hoodie", `
+    38|Lime hoodie|#8bd450||
+    38|Sky blue hoodie|#8fc7ee||
+    45|Sunset fade hoodie|#ff5a4a|fade|#7a4fc9
+    48|Galaxy hoodie|#141033|galaxy|#8a5cff
+    46|Flame hoodie|#17181b|flame|#ff6a1a
+    44|Colour block hoodie|#22335f|block|#ffc531|col3=#e5383b
+    49|Leopard hoodie|#d9a55c|leopard|#3a2413
+    42|Skeleton hoodie|#141417|ribs|#eceae0
+    44|Cow print hoodie|#f7f5ef|cow|#1a1a1c
+    46|Checkerboard hoodie|#f4f4f0|check|#17181b
+    39|Forest hoodie|#2f5a40||
+    43|Tie-dye hoodie|#ff9a2e|tiedye|
+    45|Paint splat hoodie|#17181b|splat|#5ee0ff
+    47|Circuit board hoodie|#0d2a1c|circuit|#3affa0
+    41|Bubblegum star hoodie|#f3a9cf|stars|#ffffff
+    45|Wave hoodie|#123a63|wave|#e9f3ff
+    39|Night Shift hoodie|#1d1f24|print|#ffb020|pr=🌙;tx=NIGHT SHIFT`);
+  add("top", "sweater", `
+    58|Navy fair isle sweater|#22335f|fair|#f4f1e8
+    58|Berry fair isle sweater|#7a1f3a|fair|#ffd9e4
+    55|Argyle sweater|#2f5a40|argyle|#e8c84a
+    55|Pink argyle sweater|#e88fb0|argyle|#ffffff
+    48|Chunky rust sweater|#b5542a|knit|
+    48|Chunky teal sweater|#1f7f7a|knit|
+    52|Houndstooth sweater|#f1eee6|hound|#22262c
+    50|Zigzag sweater|#d9822b|zig|#3a2413
+    50|Rainbow stripe sweater|#f7f4ea|rainbow|
+    42|Snowflake sweater|#2a5a9a|flake|#ffffff
+    44|Pumpkin sweater|#2a2233|emo|#ff8a1f|emo=🎃
+    56|Grandpa's patchwork sweater|#8a5a34|patch|`);
+  add("top", "flannel", `
+    45|Blue buffalo check shirt|#2f5d8c|buff|#14202e
+    45|Green lumber shirt|#3c6b3a|tart|#1a2a18|col3=#e8d28a
+    45|Purple flannel|#6a3f8a|tart|#2a1838|col3=#f0c8ff
+    45|Yellow buffalo check shirt|#e8b04a|buff|#1f1a12
+    48|Autumn flannel|#a0522d|tart|#3a2413|col3=#ffd27a`);
+  add("top", "dshirt", `
+    48|Pink dress shirt|#f3b8c8||
+    48|Black dress shirt|#1b1c20||
+    52|Lavender gingham shirt|#f4f0fb|ging|#9a7fd0
+    52|Red gingham shirt|#fff5f2|ging|#d2352c
+    55|Houndstooth shirt|#f1eee6|hound|#3a4048
+    58|Western shirt|#7a1f2b|western|#f1e3c4
+    58|Paisley shirt|#22335f|paisley|#e8c84a
+    54|Candy stripe shirt|#ffffff|vstr|#e5383b
+    60|Midnight polka shirt|#141c33|polka|#c9d4ee
+    68|Silk leopard shirt|#c98a44|leopard|#2a180c`);
+  add("top", "polo", `
+    32|Mint polo|#a8e0c4||
+    34|Rugby shirt, red and black|#c8261d|hoops|#17181b
+    34|Rugby shirt, blue and gold|#22408a|hoops|#ffc531
+    32|White tennis polo|#fbfbf8|hem|#2f9e5a
+    36|Argyle golf polo|#f1e9d8|argyle|#2f5d8c
+    30|Bowling shirt|#17181b|half|#e8443a
+    33|Flamingo polo|#5ec8c4|emo|#ff7aa8|emo=🦩`);
+  add("top", "turtle", `
+    52|Cream turtleneck|#ece2cc|cord|#d6c8aa
+    52|Burgundy turtleneck|#6b1a2a||
+    54|Forest cable turtleneck|#2a4a38|knit|
+    56|Zebra turtleneck|#f4f2ec|zebra|#17181b
+    52|Mustard turtleneck|#d19a26||`);
+  add("top", "jersey", `
+    28|Red basketball jersey|#c8261d|num|#ffffff|n=7
+    28|Black and gold jersey|#141416|num|#e8b83a|n=88
+    28|Green hoops jersey|#1f7a45|num|#f4f1e8|n=33
+    28|Purple hoops jersey|#4a2a8a|num|#ffc531|n=8
+    30|Orange street jersey|#ef6a1f|num|#17181b|n=0
+    30|Teal football jersey|#0f7a80|num|#ffffff|n=12`);
+  add("top", "hawaii", `
+    26|Sunset palm shirt|#ff8a4a|palm|#7a1f4a
+    26|Flamingo shirt|#1f7f8a|emo|#ffffff|emo=🦩
+    26|Parrot shirt|#f7e7b8|emo|#ffffff|emo=🦜
+    27|Black hibiscus shirt|#17181b|floral|
+    28|Koi pond shirt|#0f3a4a|koi|#ff6a2a`);
+  /* ===== jackets and coats (52) ===== */
+  add("outer", "jacket", `
+    64|Black denim jacket|#22252b|denim||denim
+    68|Acid wash denim jacket|#7f9fc4|denim||denim
+    72|Pink denim jacket|#e8a0b8|denim||denim
+    88|Patchwork denim jacket|#4a6a94|patch||denim
+    58|Olive bomber|#4a5236|||zip;rib=#3a4129
+    58|Black bomber|#17181b|||zip;rib=#0e0f11
+    74|Tiger satin bomber|#1f4a8a|tiger|#ffc531|zip;rib=#c8261d
+    74|Koi satin bomber|#17181b|koi|#ff6a2a|zip;rib=#c8261d
+    48|Retro shell jacket|#7a4fc9|block|#5ee0d8|col3=#ff7ab8;zip
+    48|Nineties windbreaker|#12808a|block|#ff3fa4|col3=#ffe14a;zip
+    36|Red track jacket|#c8261d|track|#ffffff|zip;rib=#ffffff
+    36|Navy track jacket|#1b2a4a|track|#ffc531|zip;rib=#ffc531
+    66|Oatmeal cardigan|#d9cbb0|cord|#bfae8e|btn=#7a5a34
+    66|Forest cardigan|#2f5a40|knit||btn=#d9b45a
+    69|Granny square cardigan|#3a2a4a|patch||btn=#e8d2a0
+    82|Cream teddy jacket|#efe4cf|fleece|#dccdb0|zip
+    82|Brown teddy jacket|#7a5234|fleece|#5f3d24|zip
+    76|Corduroy sherpa jacket|#a8743a|cord|#8a5c2a|btn=#4a3018;rib=#f1e8d4
+    79|Racing jacket|#e5383b|race|#ffffff|zip
+    39|Camo field jacket|#55613a|camo||zip`);
+  add("outer", "blazer", `
+    120|Tweed blazer|#8a7a5c|tweed|#5a4c34
+    125|Houndstooth blazer|#ece8de|hound|#22262c
+    135|Emerald velvet blazer|#0f5a42|velvet|#1f8a66
+    135|Plum velvet blazer|#4a1a4a|velvet|#7a3a7a
+    118|Pink blazer|#ef9ab8||
+    145|Gold sequin blazer|#d9a83a|sequin|#fff0b0
+    118|Lounge plaid blazer|#7a4a3a|tart|#2a1a14|col3=#f0c890`);
+  add("outer", "puffer", `
+    68|Red puffer|#c8261d||
+    72|Silver puffer|#c9d0d8||
+    70|Colour block puffer|#1f4fa0|block|#ffc531|col3=#e5383b
+    74|Lilac puffer|#b9a0e6||
+    78|Snow leopard puffer|#e4e2dc|leopard|#5a5a5c`);
+  add("outer", "vest", `
+    44|Black puffer gilet|#17181b|||gilet
+    44|Orange puffer gilet|#ef7a1f|||gilet
+    48|Fishing vest|#a89a70|||
+    42|Sweater vest, argyle|#7a1f2b|argyle|#f1e3c4`);
+  add("outer", "leather", `
+    240|Red leather jacket|#8f1a1c||
+    240|White leather jacket|#eeebe4||
+    255|Cherry fringe jacket|#5a1a1a||
+    245|Tan suede jacket|#b07a44|fleece|#96622f`);
+  add("outer", "trench", `
+    190|Black trench coat|#1b1c20||
+    185|Checked overcoat|#8f8a80|tart|#4a463e|col3=#e8dcc0
+    110|Lab coat|#f7f8f8|||plain;btn=#dfe3e6
+    95|Black kimono robe|#17181b|koi|#e8c84a|plain;sash=#c8261d
+    95|Cherry blossom robe|#f3c8d4|floral||plain;sash=#7a1f3a
+    60|Fluffy bathrobe|#eef2f6|waffle|#d4dce4|plain;sash=#eef2f6
+    130|Wizard's coat|#2a1f5a|stars|#ffd84a|plain;sash=#c9a24a`);
+  add("outer", "varsity", `
+    95|Green varsity jacket|#1f5a3a||#ffffff|sleeve=#f1ead9
+    95|Black varsity jacket|#17181b||#ffc531|sleeve=#ffc531
+    98|Baby blue varsity jacket|#8fc0e6||#ffffff|sleeve=#ffffff`);
+  add("outer", "rain", `
+    34|Clear blue raincoat|#7fc4ea||
+    36|Frog raincoat|#6fbf4a||`);
+  /* ===== bottoms (58) ===== */
+  add("bottom", "pants", `
+    48|Acid wash jeans|#9ab4d4|denim|
+    48|White jeans|#eef0f0|denim|
+    52|Double denim flares|#3f669c|denim||flare=1
+    54|Corduroy flares|#8a4a26|cord|#6b361a|flare=1
+    56|Leopard flares|#d9a55c|leopard|#3a2413|flare=1
+    55|Disco flares|#c9d0d8|sequin|#ffffff|flare=1
+    49|Patchwork jeans|#4a6a94|patch|
+    58|Leather trousers|#17181b|||sheen=1
+    52|Houndstooth trousers|#ece8de|hound|#22262c
+    52|Tweed trousers|#8a7a5c|tweed|#5a4c34
+    46|Red tartan trousers|#b3202c|tart|#17181b|col3=#ffd84a
+    30|Black track pants|#17181b|track|#ffffff
+    30|Red track pants|#c8261d|track|#ffffff
+    30|Navy track pants|#1b2a4a|track|#ffc531
+    28|Lime joggers|#8bd450||
+    28|Tie-dye joggers|#ff9a2e|tiedye|
+    26|Cloud pyjama bottoms|#9fd0f2|cloud|#ffffff
+    26|Rubber duck pyjama bottoms|#5ab0e8|emo|#ffffff|emo=🦆
+    26|Christmas pyjama bottoms|#b3202c|buff|#17181b
+    34|Olive cargo pants|#55603c|||cargo=1
+    34|Black cargo pants|#1b1c20|||cargo=1
+    36|Desert camo cargo pants|#c2a878|camo||cargo=1
+    44|Painter's trousers|#f1efe8|splat|#2f6fd1
+    38|Chef's trousers|#f4f4f0|check|#17181b
+    46|Blue dungarees|#3f669c|denim||bib=1
+    46|Black dungarees|#24262c|denim||bib=1
+    48|Hickory stripe dungarees|#e9ecef|vstr|#2f4a7a|bib=1
+    48|Corduroy dungarees|#c98a3a|cord|#a86e24|bib=1`);
+  add("bottom", "shorts", `
+    22|Denim shorts|#4f78ac|denim|
+    22|Black denim shorts|#24262c|denim|
+    18|Basketball shorts, red|#c8261d|track|#ffffff
+    18|Basketball shorts, blue|#1d4ed8|track|#ffffff
+    16|Running shorts, volt|#d8ff3a||
+    20|Gingham shorts|#fff5f2|ging|#2f6fd1
+    20|Leopard shorts|#d9a55c|leopard|#3a2413
+    19|Pineapple shorts|#ffd23f|emo|#ffffff|emo=🍍
+    24|Olive cargo shorts|#55603c|||cargo=1
+    24|Camo cargo shorts|#55613a|camo||cargo=1`);
+  add("bottom", "skirt", `
+    34|Red tartan skirt|#b3202c|tart|#17181b|col3=#ffffff
+    34|Yellow plaid skirt|#ffd23f|tart|#17181b|col3=#ffffff
+    32|Denim skirt|#4f78ac|denim|
+    36|Black pleated skirt|#17181b||
+    38|Tennis skirt|#fbfbf8|hem|#2f9e5a
+    45|Sequin party skirt|#c03a8a|sequin|#ffd0ee
+    30|Polka dot skirt|#c8261d|polka|#ffffff
+    48|Cow print skirt|#f7f5ef|cow|#1a1a1c`);
+  add("bottom", "maxi", `
+    58|Black maxi skirt|#17181b||
+    62|Boho paisley maxi|#a0522d|paisley|#ffe0a8
+    62|Starry maxi skirt|#141c4a|stars|#ffd84a
+    64|Sunset fade maxi|#ff5a7a|fade|#ffb84a
+    60|Patchwork maxi skirt|#7a4a6a|patch|`);
+  add("bottom", "tights", `
+    18|Black leggings|#17181b||
+    20|Galaxy leggings|#141033|galaxy|#8a5cff
+    20|Tiger leggings|#ef8a2a|tiger|#1c1512
+    20|Skeleton leggings|#141417|bones|#eceae0
+    22|Mermaid leggings|#12a08a|scale|#0a5a6a
+    19|Black and white stripe tights|#f4f4f0|hoops|#17181b
+    20|Neon splat leggings|#17181b|splat|#39ff5a`);
+  /* ===== shoes (50) ===== */
+  add("shoes", "shoes", `
+    36|Coral running shoes|#ff7a6a||| kind=runner;acc=#ffffff
+    38|Mint running shoes|#a8e8d0||| kind=runner;acc=#22335f
+    42|Purple running shoes|#6a3fc9||| kind=runner;acc=#ffe14a
+    44|All white running shoes|#fbfbfa||| kind=runner;acc=#dfe4ea
+    40|Sunrise running shoes|#ffb02e||| kind=runner;acc=#ff3f6a
+    52|Triple black chunky sneakers|#141417||| kind=chunky;acc=#24262b;sole=#1d1f23
+    52|Lime chunky sneakers|#c7f03a||| kind=chunky;acc=#17181b
+    54|Retro teal chunky sneakers|#f4f4f0||| kind=chunky;acc=#12a0a0
+    54|Sand chunky sneakers|#d8c6a4||| kind=chunky;acc=#8a6a44
+    30|Navy skate shoes|#1f2f55||| kind=skate;acc=#ffffff;lace=#ffffff
+    30|Burgundy skate shoes|#6b1a2a||| kind=skate;acc=#f2ede0;lace=#f2ede0
+    30|Yellow skate shoes|#ffc531||| kind=skate;acc=#17181b;lace=#17181b
+    30|Pink skate shoes|#f3a9cf||| kind=skate;acc=#ffffff;lace=#ffffff
+    28|Red checkered slip-ons|#f6f4ee||| kind=check;acc=#c8261d;lace=#c8261d
+    28|Pink checkered slip-ons|#f6f4ee||| kind=check;acc=#ff7ab8;lace=#ff7ab8
+    20|Navy slip-ons|#22335f||| kind=slip;acc=#101a33;lace=#22335f
+    20|Olive slip-ons|#5a6238||| kind=slip;acc=#3a4024;lace=#5a6238
+    28|White canvas high-tops|#f7f6f2||| kind=hitop;acc=#c8261d;lace=#ffffff
+    28|Yellow canvas high-tops|#ffc531||| kind=hitop;acc=#ffffff;lace=#ffffff
+    28|Pink canvas high-tops|#ff8ab8||| kind=hitop;acc=#ffffff;lace=#ffffff
+    46|Court high-tops, red and black|#c8261d||| kind=hitop;acc=#17181b;lace=#17181b
+    46|Court high-tops, blue|#1d4ed8||| kind=hitop;acc=#17181b;lace=#ffffff
+    58|Chrome high-tops|#c9d0d8||| kind=hitop;acc=#8f98a4;metal=1;lace=#ffffff
+    52|Neon pink light-ups|#17181b||| kind=hitop;acc=#ff3fd0;glow=1;lace=#ff3fd0
+    15|Foam clogs, yellow|#ffd23f||| kind=clog;acc=#c8261d;sole=#ffd23f;lace=#7a5a10
+    15|Foam clogs, black|#1b1c20||| kind=clog;acc=#39ff5a;sole=#1b1c20;lace=#39ff5a
+    15|Foam clogs, lilac|#b9a0e6||| kind=clog;acc=#ffffff;sole=#b9a0e6;lace=#5a4488
+    12|Blue slides|#1f6fd6||| kind=slide;acc=#ffffff;lace=#ffffff
+    12|Pink fluffy slides|#f3a9cf||| kind=slide;acc=#ffd9ec;lace=#ffffff
+    8|Sunset flip-flops|#ff7a3d||| kind=flop;acc=#ffd23f
+    8|Black flip-flops|#1b1c20||| kind=flop;acc=#5ee0ff
+    72|Black cowboy boots|#17181b||| kind=cowboy;acc=#3a3d44;sole=#0f0f11;lace=#c9d0d8
+    78|Red cowboy boots|#a51d24||| kind=cowboy;acc=#6b1015;sole=#2a1210;lace=#ffe0a8
+    82|Turquoise cowboy boots|#1fa0a0||| kind=cowboy;acc=#8a5226;sole=#3a2212;lace=#ffffff
+    58|Cherry lace-up boots|#7a1620||| kind=boot;acc=#4a0c14;sole=#141416;lace=#e8c84a
+    58|White lace-up boots|#f4f2ec||| kind=boot;acc=#c9c5ba;sole=#141416;lace=#17181b
+    52|Hiking boots|#7a5a3a||| kind=boot;acc=#3a5a3a;sole=#22241f;lace=#d9402a
+    56|Pink combat boots|#ff7ab8||| kind=boot;acc=#c24a86;sole=#17181b;lace=#ffffff
+    20|Yellow wellies|#ffc81f||| kind=rain;acc=#c89a10
+    22|Red wellies|#c8261d||| kind=rain;acc=#8a1410
+    22|Navy polka wellies|#22335f||| kind=rain;acc=#ffffff
+    48|Two-tone spats|#f4f1e8||| kind=oxford;acc=#17181b;sole=#141414;shine=1
+    46|Oxblood dress shoes|#5a1520||| kind=oxford;acc=#7a2430;sole=#1a0c0e;shine=1
+    44|Blue suede shoes|#2a4fa8||| kind=oxford;acc=#3f66c4;sole=#17181b
+    18|Red ballet flats|#c8261d||| kind=ballet;acc=#c8261d;sole=#2a1210
+    18|Gold ballet flats|#d9b04a||| kind=ballet;acc=#d9b04a;sole=#4a3a18
+    28|Black wedge sandals|#1b1c20||| kind=wedge;acc=#c9a06a;lace=#1b1c20
+    38|Gold soccer cleats|#e0b040||| kind=cleat;acc=#17181b;sole=#17181b;lace=#17181b
+    16|Grey bunny slippers|#c4c8ce||| kind=bunny;acc=#ff9ab8;sole=#9aa0a8;lace=#1a1a1e
+    16|Pink shark slippers|#f3a0b8||| kind=shark;acc=#ffffff;sole=#c87890;lace=#0d0f12`);
+  /* ===== underwear and swimwear (28) ===== */
+  add("under", "under", `
+    8|Leopard boxers|#d9a55c|leopard|#3a2413| band=#17181b;leg=0.52;loose=1
+    8|Flame boxers|#17181b|flame|#ff6a1a| band=#ff6a1a;leg=0.52;loose=1
+    8|Taco boxers|#ffc531|emo|#ffffff| emo=🌮;band=#c8261d;leg=0.52;loose=1
+    8|Avocado boxers|#dff0c8|emo|#ffffff| emo=🥑;band=#4a7a3a;leg=0.52;loose=1
+    8|Hot pepper boxers|#fff3d6|emo|#ffffff| emo=🌶️;band=#c8261d;leg=0.52;loose=1
+    8|Ghost boxers|#1a1430|emo|#ffffff| emo=👻;band=#ff8a1f;leg=0.52;loose=1
+    9|Galaxy boxer briefs|#141033|galaxy|#8a5cff| band=#8a5cff;leg=0.42
+    9|Money boxer briefs|#2f6a4a|emo|#ffffff| emo=💵;band=#e8d28a;leg=0.42
+    7|Red boxer briefs|#c8261d||| band=#17181b;leg=0.42
+    7|White boxer briefs|#f4f4f2||| band=#c9ced4;leg=0.42
+    14|Lime sports set|#c7f03a||| band=#17181b;cut=bra;leg=0.3
+    14|Grey marl sports set|#9aa0a8|tweed|#7c828a| band=#22262c;cut=bra;leg=0.3
+    16|Cherry camisole set|#fff1f4|emo|#ffffff| emo=🍒;band=#c8261d;cut=cami;leg=0.22
+    16|Midnight camisole set|#1b2244|stars|#ffffff| band=#8fa4e6;cut=cami;leg=0.22
+    20|Shark board shorts|#5ab0d8|emo|#ffffff| swim=1;emo=🦈;band=#ffffff;leg=0.86;loose=1
+    20|Palm sunset board shorts|#ff8a4a|palm|#7a1f4a| swim=1;band=#7a1f4a;leg=0.86;loose=1
+    20|Checkerboard board shorts|#f4f4f0|check|#17181b| swim=1;band=#17181b;leg=0.8;loose=1
+    18|Watermelon swim shorts|#ff6a7a|emo|#ffffff| swim=1;emo=🍉;band=#2f9e5a;leg=0.42;loose=1
+    18|Lifeguard shorts|#d7262b||| swim=1;band=#ffffff;leg=0.5;loose=1
+    24|Red one-piece|#d7262b||| swim=1;band=#ffffff;cut=suit;leg=0.15
+    24|Leopard one-piece|#d9a55c|leopard|#3a2413| swim=1;band=#17181b;cut=suit;leg=0.15
+    24|Rainbow one-piece|#ffffff|rainbow|| swim=1;band=#22335f;cut=suit;leg=0.15
+    22|Polka two-piece|#17181b|polka|#ffffff| swim=1;band=#ffffff;cut=band;leg=0.16
+    22|Mint two-piece|#8fe0c4||| swim=1;band=#ffffff;cut=band;leg=0.16
+    22|Tropical two-piece|#ff7a5a|hawaii|| swim=1;band=#ffe14a;cut=band;leg=0.16
+    26|Lemon tankini|#fff3a8|emo|#ffffff| swim=1;emo=🍋;band=#2f9e5a;cut=cami;leg=0.24
+    58|Pink shorty wetsuit|#e0559a|wetsuit|#17181b| swim=1;band=#17181b;big=1;cut=full;leg=0.7
+    58|Full spring wetsuit, green|#1f4a3a|wetsuit|#8bd450| swim=1;band=#8bd450;big=1;cut=full;leg=0.86`);
+  const nClothes = L.length;
+  /* ===== accessories (85) ===== the last word is which shape it is */
+  add("hat", "gear", `
+    180|Gold crown|#e8b83a||#c8261d|kit=crown
+    160|Silver tiara|#dfe6ee||#8fd4ff|kit=tiara;light=1
+    24|Halo|#ffe88a|||kit=halo;light=1
+    18|Devil horns|#c8261d|||kit=horns;light=1
+    16|Cat ears|#17181b||#ff9ab8|kit=cat;light=1
+    16|Bunny ears|#f7f4f0||#ffb8cc|kit=bunny;light=1
+    16|Fox ears|#e07a2a||#f7f4f0|kit=cat;light=1;tall=1
+    22|Flower crown|#ff7ab8||#ffd23f|kit=flower;light=1
+    8|Sweatband|#e5383b||#ffffff|kit=band;light=1
+    12|Tennis visor|#ffffff||#2f9e5a|kit=visor;light=1
+    42|Tweed flat cap|#8a7a5c||#5a4c34|kit=flatcap
+    18|Hard hat|#ffc531||#17181b|kit=hard
+    20|Chef's hat|#fbfbf8|||kit=chef
+    34|Pirate hat|#1b1c20||#e8b83a|kit=pirate
+    36|Wizard hat|#2a1f5a||#ffd84a|kit=wizard
+    45|Viking helmet|#9aa3ad||#efe6d0|kit=viking
+    14|Propeller cap|#e5383b||#ffc531|kit=prop
+    15|Graduation cap|#17181b||#e8b83a|kit=grad
+    4|Party hat|#ff3fa4||#ffe14a|kit=party
+    28|Giant sombrero|#d9b06a||#c8261d|kit=sombrero
+    48|Fluffy ushanka|#5a3f2a||#8a6a4a|kit=ushanka
+    25|Jester hat|#7a2fc9||#ffc531|kit=jester
+    35|Red fez|#a51d24||#17181b|kit=fez
+    10|Traffic cone|#ff6a1a||#ffffff|kit=cone
+    26|Mushroom cap|#d7262b||#fff6e6|kit=shroom
+    22|Frog hat|#6fbf4a||#ffffff|kit=frog
+    38|Bike helmet|#1f6fd6||#17181b|kit=bike
+    32|Miner's helmet|#e8a020||#fff6cf|kit=hard;lamp=1
+    40|Detective hat|#7a6244||#4a3a26|kit=deer
+    16|Sailor cap|#fbfbfb||#22335f|kit=sailor
+    15|Reindeer antlers|#7a5230||#c8261d|kit=antlers;light=1
+    14|Elf hat|#2f9e5a||#ffc531|kit=elf
+    12|Big hair bow|#ff5f9a|||kit=bow;light=1
+    13|Rubber chicken|#ffd84a||#e5383b|kit=chicken;light=1`, 1);
+  add("eyes", "gear", `
+    48|Cat-eye sunglasses|#c8261d||#22181a|kit=cateye
+    52|Clubmasters|#3a2413||#33454a|kit=club
+    12|Star sunglasses|#ffc531||#7a4a10|kit=star
+    6|Pixel shades|#0c0c0e||#0c0c0e|kit=pixel
+    5|3D glasses|#f7f7f5||#e5383b|kit=threed
+    65|Monocle|#e8b83a||#dfeaf0|kit=mono
+    9|Eye patch|#17181b|||kit=patch
+    75|Neon cyber visor|#17181b||#5ee0ff|kit=cyber;glow=1
+    60|Steampunk goggles|#8a5a2a||#7fc4a0|kit=steam
+    18|Tiny round shades|#d9b04a||#c8261d|kit=tiny
+    85|Rhinestone shades|#f3c8dc||#3a1a2a|kit=rhine
+    5|Nose and moustache glasses|#17181b||#e0a880|kit=groucho
+    14|Swimming goggles|#1f6fd6||#8fd4ff|kit=swimg
+    11|Shutter shades|#ff3fa4|||kit=shutter`, 1);
+  add("acc", "gear", `
+    95|Pearl necklace|#f6f1e6|||kit=pearls
+    12|Velvet choker|#17181b||#e8b83a|kit=choker
+    58|Heart locket|#e8b83a||#e5383b|kit=locket
+    16|Dog tags|#c3c8ce|||kit=tags
+    30|Stethoscope|#22335f||#c3c8ce|kit=steth
+    88|Vintage camera|#2a2623||#c3c8ce|kit=camera
+    15|Gold medal|#e8b83a||#c8261d|kit=medal
+    7|Party beads|#7a2fc9||#2f9e5a|kit=beads
+    10|Beauty queen sash|#ff5f9a||#ffffff|kit=sash
+    14|Rubber duck bandolier|#6b4a2a||#ffd23f|kit=ducks
+    5|Press lanyard|#e5383b||#ffffff|kit=lanyard
+    17|Neck pillow|#8f97c4|||kit=pillow
+    26|Feather boa|#ff3fa4|||kit=boa
+    45|Giant clock chain|#e8b83a||#ffffff|kit=clock`, 1);
+  add("ears", "gear", `
+    35|Diamond studs|#eef6ff|||kit=stud
+    28|Gold hoops|#e8b83a|||kit=hoop;r=0.014
+    34|Giant hoops|#e8b83a|||kit=hoop;r=0.028
+    42|Pearl drops|#f6f1e6||#e8b83a|kit=drop
+    9|Lightning bolt earrings|#ffe14a|||kit=boltE
+    8|Cherry earrings|#d7262b||#2f9e5a|kit=cherry
+    3|Safety pin earrings|#c3c8ce|||kit=pin
+    14|Disco ball earrings|#dfe6ee|||kit=disco
+    7|Pierogi earrings|#f1ddb0||#d9b878|kit=pierogi`, 1);
+  add("hands", "gear", `
+    42|Black leather gloves|#17181b|||kit=glove
+    14|Red winter gloves|#c8261d||#ffffff|kit=glove;cuff=1
+    9|Oven mitts|#e8443a||#ffffff|kit=mitt
+    48|Boxing gloves|#d7262b||#ffffff|kit=boxing
+    11|Gardening gloves|#6fae5a||#f1e3c4|kit=glove;cuff=1
+    65|Stack of gold bracelets|#e8b83a|||kit=bangles
+    6|Friendship bracelets|#ff5f9a||#5ee0ff|kit=friend
+    22|Spiked cuffs|#17181b||#c3c8ce|kit=spikes`, 1);
+  add("back", "gear", `
+    85|Angel wings|#fbfaf6|||kit=angel
+    65|Bat wings|#2a1f33||#4a3a5a|kit=bat
+    60|Butterfly wings|#ff8a2a||#17181b|kit=butterfly
+    38|Hero cape|#c8261d||#e8b83a|kit=cape
+    75|Guitar case|#22252b||#c9a24a|kit=guitar
+    95|Cardboard jetpack|#c99a5a||#ff6a1a|kit=jet`, 1);
+  wardAdd.n = [nClothes, L.length];
+}
+/* the new prints. Each paints one tile of cloth (256 across, the middle of the chest in the middle) and gives back how many times it repeats */
+function wardPat(pat, x, N, c, R5) {
+  const a = c.col, b = c.col2 || "#ffffff", d = c.col3 || "#ffffff", F3 = (q, ...r) => {
+    x.fillStyle = q;
+    x.fillRect(...r);
+  }, dot = (q, X, Y2, r, r2 = r, t2 = 0) => {
+    x.fillStyle = q;
+    x.beginPath();
+    x.ellipse(X, Y2, r, r2, t2, 0, 7);
+    x.fill();
+  }, poly = (q, ...p) => {
+    x.fillStyle = q;
+    x.beginPath();
+    for (let i = 0; i < p.length; i += 2) x[i ? "lineTo" : "moveTo"](p[i], p[i + 1]);
+    x.closePath();
+    x.fill();
+  }, line = (q, w2, ...p) => {
+    x.strokeStyle = q;
+    x.lineWidth = w2;
+    x.lineCap = x.lineJoin = "round";
+    x.beginPath();
+    for (let i = 0; i < p.length; i += 2) x[i ? "lineTo" : "moveTo"](p[i], p[i + 1]);
+    x.stroke();
+  }, star = (q, X, Y2, r, n = 5, k = 0.42, t2 = -1.5708) => {
+    const p = [];
+    for (let i = 0; i < n * 2; i++) p.push(X + Math.cos(t2 + i * Math.PI / n) * (i & 1 ? r * k : r), Y2 + Math.sin(t2 + i * Math.PI / n) * (i & 1 ? r * k : r));
+    poly(q, ...p);
+  }, al = (q, k) => {
+    x.globalAlpha = k;
+    q();
+    x.globalAlpha = 1;
+  }, wrap = (f) => {
+    for (const ox of [0, -N, N]) for (const oy of [0, -N, N]) f(ox, oy);
+  }, words = (t2, y, px, q) => {
+    /* the chest is narrower than it is tall on the cloth, so lettering's squeezed to come out right */
+    x.save();
+    x.scale(0.55, 1);
+    x.fillStyle = q;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    do x.font = `900 ${px}px Arial, sans-serif`;
+    while (x.measureText(t2).width > 112 && --px > 9);
+    x.fillText(t2, 128 / 0.55, y);
+    x.restore();
+  };
+  switch (pat) {
+    case "polka":
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) dot(b, i * 32 + (j & 1 ? 24 : 8), j * 32 + 16, 7);
+      return 1;
+    case "hoops":
+      for (let y = 0; y < N; y += 64) F3(b, 0, y + 32, N, 32);
+      return 1;
+    case "vstr":
+      for (let i = 0; i < N; i += 16) F3(b, i, 0, 6, N);
+      return 1;
+    case "half":
+      F3(b, 128, 0, 128, N);
+      return 1;
+    case "block":
+      F3(b, 0, 70, N, 62);
+      F3(d, 0, 132, N, 124);
+      F3("#ffffff", 0, 66, N, 5);
+      F3("#ffffff", 0, 130, N, 4);
+      return 1;
+    case "fade": {
+      const g = x.createLinearGradient(0, 20, 0, 236);
+      g.addColorStop(0, a);
+      g.addColorStop(1, b);
+      F3(g, 0, 0, N, N);
+      return 1;
+    }
+    case "leopard":
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
+        const X = i * 28.4 + (j & 1 ? 14 : 0) + R5() * 7, Y2 = j * 28.4 + R5() * 7, r = 7 + R5() * 3, t0 = R5() * 6;
+        al(() => dot("#7a4a1e", X, Y2, r * 0.7), a === "#e4e2dc" ? 0.15 : 0.4);
+        for (let k = 0; k < 3; k++) {
+          x.strokeStyle = b;
+          x.lineWidth = 4 + R5() * 2;
+          x.lineCap = "round";
+          x.beginPath();
+          x.arc(X, Y2, r, t0 + k * 2.1, t0 + k * 2.1 + 1.25);
+          x.stroke();
+        }
+      }
+      return 2;
+    case "zebra":
+    case "tiger":
+      for (let s = 0; s < 2; s++) for (let y = 4; y < N; y += pat === "zebra" ? 26 : 34) {
+        const e = s ? N : 0, sg = s ? -1 : 1, l = 118 + R5() * 26, h = 6 + R5() * 5, dy = 14 + R5() * 12;
+        poly(b, e, y - h, e + sg * l * 0.5, y + dy * 0.4 - h * 0.6, e + sg * l, y + dy, e + sg * l * 0.5, y + dy * 0.4 + h * 0.8, e, y + h);
+      }
+      if (pat === "tiger") al(() => F3("#ffffff", 112, 0, 32, N), 0.14);
+      return 1;
+    case "cow":
+      for (let i = 0; i < 11; i++) {
+        const X = R5() * N, Y2 = R5() * N, p = [];
+        for (let k = 0; k < 11; k++) {
+          const r = 17 + R5() * 20;
+          p.push(Math.cos(k * 0.571) * r, Math.sin(k * 0.571) * r);
+        }
+        wrap((ox, oy) => poly(b, ...p.map((v, k) => v + (k & 1 ? Y2 + oy : X + ox))));
+      }
+      return 1;
+    case "scale":
+      for (let j = 9; j >= 0; j--) for (let i = -1; i < 9; i++) {
+        const X = i * 32 + (j & 1 ? 16 : 0), Y2 = j * 28;
+        dot(b, X, Y2, 18);
+        dot(a, X, Y2 - 3, 15.5);
+        al(() => dot("#ffffff", X - 4, Y2 + 4, 6, 3), 0.25);
+      }
+      return 2;
+    case "galaxy":
+      for (let i = 0; i < 16; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 40 + R5() * 50, q = [b, "#ff4fa0", "#2f6fff", "#5ee0ff"][i % 4];
+        wrap((ox, oy) => {
+          const g = x.createRadialGradient(X + ox, Y2 + oy, 0, X + ox, Y2 + oy, r);
+          g.addColorStop(0, q + "66");
+          g.addColorStop(1, q + "00");
+          F3(g, X + ox - r, Y2 + oy - r, r * 2, r * 2);
+        });
+      }
+      for (let i = 0; i < 170; i++) dot("#ffffff", R5() * N, R5() * N, R5() < 0.1 ? 2.4 : 0.6 + R5());
+      return 1;
+    case "stars":
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) star(b, i * 42.7 + (j & 1 ? 21 : 6) + R5() * 6, j * 42.7 + 18, 8 + R5() * 6);
+      return 1;
+    case "flame":
+      for (const [q, h, w2] of [["#c8261d", 1, 1], [b, 0.8, 0.82], ["#ffd23f", 0.52, 0.6]]) for (let i = 0; i < 8; i++) {
+        const X = i * 32 + 16, H3 = (86 + (i * 37 % 5) * 15) * h, k = 21 * w2;
+        x.fillStyle = q;
+        x.beginPath();
+        x.moveTo(X - k, N);
+        x.bezierCurveTo(X - k * 1.4, N - H3 * 0.5, X + k * 0.2, N - H3 * 0.55, X - k * 0.2, N - H3);
+        x.bezierCurveTo(X + k * 1.3, N - H3 * 0.7, X + k * 0.5, N - H3 * 0.35, X + k, N);
+        x.fill();
+      }
+      return 1;
+    case "bolt":
+      poly(b, 144, 44, 112, 120, 128, 120, 114, 184, 150, 104, 132, 104, 152, 44);
+      for (let i = 0; i < 12; i++) {
+        const X = i * 21 + 6, Y2 = 210 + i % 2 * 16;
+        poly(b, X + 6, Y2, X, Y2 + 12, X + 5, Y2 + 12, X + 2, Y2 + 22, X + 11, Y2 + 9, X + 6, Y2 + 9);
+      }
+      return 1;
+    case "tux":
+      poly(b, 104, 18, 152, 18, 138, 150, 128, 172, 118, 150);
+      for (let y = 60; y < 150; y += 22) dot("#17181b", 128, y, 2.4, 3.6);
+      poly("#17181b", 128, 34, 113, 24, 113, 44);
+      poly("#17181b", 128, 34, 143, 24, 143, 44);
+      dot("#2c2d33", 128, 34, 3, 4.5);
+      line("#34363d", 2.5, 102, 18, 116, 150, 126, 176);
+      line("#34363d", 2.5, 154, 18, 140, 150, 130, 176);
+      F3("#c8261d", 154, 62, 9, 5);
+      return 1;
+    case "ribs":
+      line(b, 8, 128, 34, 128, 118);
+      for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+        x.strokeStyle = b;
+        x.lineWidth = 7;
+        x.lineCap = "round";
+        x.beginPath();
+        x.moveTo(128, 46 + i * 17);
+        x.bezierCurveTo(128 + s * 18, 34 + i * 17, 128 + s * 34, 48 + i * 17, 128 + s * (31 - i * 2), 64 + i * 17);
+        x.stroke();
+      }
+      for (let y = 126; y < 190; y += 13) F3(b, 121, y, 14, 9);
+      for (const s of [-1, 1]) dot(b, 128 + s * 17, 205, 14, 20, s * 0.5), dot(a, 128 + s * 15, 204, 6, 10, s * 0.5);
+      return 1;
+    case "bones":
+      for (const X of [0, 128, 256]) {
+        F3(b, X - 6, 0, 12, N);
+        for (const Y2 of [0, 128, 256]) for (const s of [-1, 1]) dot(b, X + s * 8, Y2 - 6, 9, 8), dot(b, X + s * 8, Y2 + 6, 9, 8);
+      }
+      return 1;
+    case "print":
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.save();
+      x.scale(0.55, 1);
+      x.fillStyle = "#ffffff";
+      x.font = "74px 'Segoe UI Emoji','Noto Color Emoji',Arial,sans-serif";
+      x.fillText(c.pr, 128 / 0.55, 92);
+      x.restore();
+      words(String(c.tx || ""), 146, 26, b);
+      return 1;
+    case "num":
+      F3(b, 0, 30, N, 5);
+      F3(b, 0, 214, N, 12);
+      for (const X of [60, 196]) F3(b, X - 5, 0, 10, N);
+      words(String(c.n), 112, 78, b);
+      for (let i = 0; i < N; i += 6) for (let j = 0; j < N; j += 6) F3("rgba(0,0,0,.08)", i, j, 2, 2);
+      return 1;
+    case "pixel":
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+        const r = R5();
+        if (r < 0.5) al(() => F3(["#ff3fa4", b, "#ffe14a", "#7a4fc9"][r * 8 | 0], i * 16, j * 16, 16, 16), 0.25 + R5() * 0.7);
+      }
+      return 1;
+    case "splat":
+      for (let i = 0; i < 16; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 8 + R5() * 16, q = [b, "#ffd23f", "#3fb4ff", "#39d07a", "#ff6a3d"][i % 5];
+        dot(q, X, Y2, r);
+        for (let k = 0; k < 9; k++) {
+          const t2 = R5() * 6.28, l = r * (1 + R5() * 1.1);
+          dot(q, X + Math.cos(t2) * l, Y2 + Math.sin(t2) * l, 1.5 + R5() * 4);
+        }
+      }
+      return 1;
+    case "check":
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (i + j & 1) F3(b, i * 32, j * 32, 32, 32);
+      return 2;
+    case "ging":
+      for (let i = 0; i < N; i += 32) {
+        al(() => F3(b, i, 0, 16, N), 0.5);
+        al(() => F3(b, 0, i, N, 16), 0.5);
+      }
+      return 2;
+    case "buff":
+      for (let i = 0; i < N; i += 64) {
+        al(() => F3(b, i, 0, 32, N), 0.62);
+        al(() => F3(b, 0, i, N, 32), 0.62);
+      }
+      return 1;
+    case "tart":
+      for (let i = 0; i < N; i += 64) {
+        al(() => (F3(b, i, 0, 22, N), F3(b, 0, i, N, 22)), 0.5);
+        al(() => (F3(d, i + 40, 0, 4, N), F3(d, 0, i + 40, N, 4), F3(d, i + 10, 0, 2, N), F3(d, 0, i + 10, N, 2)), 0.75);
+      }
+      return 2;
+    case "argyle":
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const X = i * 64 + 32, Y2 = j * 64 + 32;
+        if (i + j & 1) al(() => poly(b, X, Y2 - 32, X + 32, Y2, X, Y2 + 32, X - 32, Y2), 0.85);
+      }
+      for (let i = -4; i < 8; i++) {
+        x.setLineDash([6, 5]);
+        line("rgba(255,255,255,.75)", 2, i * 64, 0, i * 64 + 256, 256);
+        line("rgba(255,255,255,.75)", 2, i * 64, 0, i * 64 - 256, 256);
+        x.setLineDash([]);
+      }
+      return 1;
+    case "hound":
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const X = i * 32, Y2 = j * 32;
+        F3(b, X, Y2, 16, 16);
+        poly(b, X + 16, Y2, X + 24, Y2, X + 16, Y2 + 8);
+        poly(b, X + 32, Y2, X + 32, Y2 + 8, X + 16, Y2 + 24, X + 16, Y2 + 16);
+        poly(b, X, Y2 + 16, X + 8, Y2 + 16, X, Y2 + 24);
+        poly(b, X + 16, Y2 + 16, X + 8, Y2 + 16, X, Y2 + 24, X, Y2 + 32, X + 1, Y2 + 32);
+      }
+      return 2;
+    case "chev":
+      for (let i = 0; i < 3; i++) line(i === 1 ? "#ffffff" : b, 17, -20, 60 + i * 34, 128, 124 + i * 34, 276, 60 + i * 34);
+      return 1;
+    case "zig":
+      for (let y = 20; y < N + 20; y += 42) {
+        const p = [];
+        for (let i = 0; i <= 16; i++) p.push(i * 16, y + (i & 1 ? 12 : -12));
+        line(b, 7, ...p);
+        line("#f2ede0", 3, ...p.map((v, i) => i & 1 ? v + 11 : v));
+      }
+      return 1;
+    case "fair":
+      for (const y of [44, 118, 192]) {
+        F3(b, 0, y - 17, N, 3);
+        F3(b, 0, y + 15, N, 3);
+        for (let i = 0; i < 8; i++) {
+          const X = i * 32 + 16;
+          star(i & 1 ? "#d9402a" : b, X, y, 12, 4, 0.4, 0);
+          star(i & 1 ? "#d9402a" : b, X, y, 9, 4, 0.4, 0.785);
+        }
+        for (let i = 0; i < N; i += 16) F3(b, i, y - 26, 5, 5), F3(b, i + 8, y + 24, 5, 5);
+      }
+      for (let i = 0; i < N; i += 8) for (let j = 0; j < N; j += 8) line("rgba(0,0,0,.14)", 1.5, i, j, i + 4, j + 5, i + 8, j);
+      return 1;
+    case "flake":
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const X = i * 64 + (j & 1 ? 48 : 16), Y2 = j * 64 + 32;
+        for (let k = 0; k < 3; k++) {
+          const t2 = k * 1.0472, C2 = Math.cos(t2) * 19, S2 = Math.sin(t2) * 19;
+          line(b, 3, X - C2, Y2 - S2, X + C2, Y2 + S2);
+          for (const s of [-1, 1]) line(b, 2, X + s * C2 * 0.6 - S2 * 0.26, Y2 + s * S2 * 0.6 + C2 * 0.26, X + s * C2 * 0.36, Y2 + s * S2 * 0.36, X + s * C2 * 0.6 + S2 * 0.26, Y2 + s * S2 * 0.6 - C2 * 0.26);
+        }
+      }
+      return 1;
+    case "rainbow":
+      ["#e5383b", "#ff8a1f", "#ffd23f", "#39b05a", "#2f7fe0", "#7a4fc9"].forEach((q, i) => F3(q, 0, 74 + i * 15, N, 15));
+      return 1;
+    case "patch": {
+      const P = [a, "#c8643a", "#e8c84a", "#2f6a5a", "#8a3a4a", "#e9dcc0", "#3f5f8f"];
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+        const X = i * 42.7, Y2 = j * 42.7, q = P[(i * 3 + j * 5 + (i * j & 3)) % 7];
+        F3(q, X, Y2, 43, 43);
+        const m = (i + j * 2) % 4;
+        x.save();
+        x.beginPath();
+        x.rect(X, Y2, 43, 43);
+        x.clip();
+        if (m === 0) for (let k = 0; k < 43; k += 9) F3("rgba(255,255,255,.35)", X + k, Y2, 3, 43);
+        else if (m === 1) for (let k = 0; k < 9; k++) dot("rgba(255,255,255,.5)", X + 7 + k % 3 * 14, Y2 + 7 + (k / 3 | 0) * 14, 3);
+        else if (m === 2) for (let k = -43; k < 43; k += 12) line("rgba(0,0,0,.25)", 3, X + k, Y2, X + k + 43, Y2 + 43);
+        x.restore();
+        x.setLineDash([4, 3]);
+        x.strokeStyle = "rgba(255,255,255,.65)";
+        x.lineWidth = 1.5;
+        x.strokeRect(X + 3, Y2 + 3, 37, 37);
+        x.setLineDash([]);
+      }
+      return 1;
+    }
+    case "western":
+      for (const s of [-1, 1]) {
+        poly(b, 128, 0, 128 + s * 128, 0, 128 + s * 128, 40, 128 + s * 70, 62, 128 + s * 44, 40, 128, 40);
+        line("#d9b45a", 2, 128 + s * 126, 35, 128 + s * 70, 57, 128 + s * 45, 35, 128, 35);
+        for (let k = 0; k < 3; k++) star("#d9b45a", 128 + s * (62 + k * 18), 18, 5);
+      }
+      return 1;
+    case "paisley":
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        x.save();
+        x.translate(i * 64 + (j & 1 ? 44 : 14), j * 64 + 30);
+        x.rotate((i + j) % 2 ? 0.5 : 3.4);
+        for (const [q, k] of [[b, 1], [a, 0.76], [b, 0.5], ["#d9402a", 0.24]]) {
+          x.fillStyle = q;
+          x.beginPath();
+          x.moveTo(0, -24 * k);
+          x.bezierCurveTo(26 * k, -14 * k, 20 * k, 22 * k, 0, 20 * k);
+          x.bezierCurveTo(-20 * k, 20 * k, -18 * k, -6 * k, -4 * k, -10 * k);
+          x.bezierCurveTo(4 * k, -13 * k, 4 * k, -20 * k, 0, -24 * k);
+          x.fill();
+        }
+        x.restore();
+        dot(b, i * 64 + (j & 1 ? 14 : 46), j * 64 + 6, 3);
+      }
+      return 1;
+    case "hem":
+      F3(b, 0, 218, N, 8);
+      F3(b, 0, 232, N, 4);
+      F3(b, 0, 20, N, 5);
+      return 1;
+    case "cord":
+      for (let i = 0; i < N; i += 8) {
+        al(() => F3(b, i, 0, 4, N), 0.7);
+        F3("rgba(255,255,255,.12)", i + 5, 0, 1.5, N);
+      }
+      return 1;
+    case "palm":
+      for (let i = 0; i < 6; i++) {
+        const X = i * 44 + 14, Y2 = 60 + i * 83 % 150;
+        line(b, 5, X, Y2 + 62, X + 5, Y2 + 30, X + 1, Y2);
+        for (let k = 0; k < 7; k++) {
+          const t2 = -3.4 + k * 0.62;
+          x.strokeStyle = b;
+          x.lineWidth = 4;
+          x.beginPath();
+          x.moveTo(X, Y2);
+          x.quadraticCurveTo(X + Math.cos(t2) * 18, Y2 + Math.sin(t2) * 20 - 6, X + Math.cos(t2) * 31, Y2 + Math.sin(t2) * 18 + 8);
+          x.stroke();
+        }
+      }
+      dot("#ffe08a", 128, 74, 22, 38);
+      return 1;
+    case "koi":
+      for (let i = 0; i < 9; i++) {
+        const X = 24 + i % 3 * 90 + R5() * 20, Y2 = 26 + (i / 3 | 0) * 84 + R5() * 20;
+        for (let k = 1; k < 4; k++) {
+          x.strokeStyle = "rgba(255,255,255,.16)";
+          x.lineWidth = 2;
+          x.beginPath();
+          x.arc(X + 30, Y2 + 30, k * 9, 3.3, 6.1);
+          x.stroke();
+        }
+        x.save();
+        x.translate(X, Y2);
+        x.rotate(R5() * 6);
+        dot(i & 1 ? "#f7f4ee" : b, 0, 0, 24, 9);
+        poly(i & 1 ? "#f7f4ee" : b, -20, 0, -36, -11, -32, 0, -36, 11);
+        dot(i & 1 ? b : "#f7f4ee", 5, -2, 9, 5);
+        dot("#17181b", 17, -3, 1.8);
+        x.restore();
+      }
+      return 1;
+    case "track":
+      for (const X of [64, 192]) for (const o of [-14, -2, 10]) F3(b, X + o, 0, 7, N);
+      return 1;
+    case "race":
+      F3(b, 104, 0, 48, N);
+      F3("#17181b", 98, 0, 4, N);
+      F3("#17181b", 154, 0, 4, N);
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) F3(i + j & 1 ? "#17181b" : "#ffffff", i * 16, 176 + j * 14, 16, 14);
+      return 1;
+    case "fleece":
+    case "waffle":
+      if (pat === "waffle") {
+        for (let j = 0; j < N; j += 10) for (let i = 0; i < N; i += 10) F3(b, i + 2, j + 2, 6, 6);
+        return 1;
+      }
+      for (let i = 0; i < 1500; i++) {
+        x.strokeStyle = R5() < 0.55 ? b : "rgba(255,255,255,.4)";
+        x.lineWidth = 2;
+        x.beginPath();
+        x.arc(R5() * N, R5() * N, 3 + R5() * 3, R5() * 6, 4 + R5() * 4);
+        x.stroke();
+      }
+      return 1;
+    case "tweed":
+      for (let j = 0; j < N; j += 8) for (let i = 0; i < N; i += 16) line(b, 2, i, j, i + 8, j + 7, i + 16, j);
+      for (let i = 0; i < 260; i++) F3(["#c8643a", "#e8c84a", "#f2ede0", "#2f6a5a"][i & 3], R5() * N, R5() * N, 2.5, 2.5);
+      return 1;
+    case "velvet":
+      for (let i = 0; i < 60; i++) {
+        const X = R5() * N, g = x.createLinearGradient(X, 0, X + 26, 0);
+        g.addColorStop(0, b + "00");
+        g.addColorStop(0.5, b + "55");
+        g.addColorStop(1, b + "00");
+        F3(g, X, R5() * N - 60, 26, 60 + R5() * 130);
+      }
+      return 1;
+    case "sequin":
+      for (let j = 0; j < 26; j++) for (let i = 0; i < 26; i++) {
+        const k = R5();
+        al(() => dot(k < 0.5 ? b : k < 0.8 ? a : "#000000", i * 10 + (j & 1 ? 5 : 0), j * 10, 5.4), k < 0.16 ? 1 : k < 0.5 ? 0.4 : k < 0.8 ? 0.8 : 0.28);
+      }
+      return 1;
+    case "wave":
+      for (let j = 7; j >= 0; j--) for (let i = -1; i < 6; i++) {
+        const X = i * 52 + (j & 1 ? 26 : 0), Y2 = j * 34 + 20;
+        for (const [r, q] of [[26, b], [21, a], [16, b], [11, a], [6, b]]) dot(q, X, Y2 + 20, r);
+      }
+      return 1;
+    case "cloud":
+      for (let i = 0; i < 9; i++) {
+        const X = 34 + i % 3 * 88 + (i / 3 & 1) * 30, Y2 = 40 + (i / 3 | 0) * 84;
+        for (const [ox, oy, r] of [[0, 0, 15], [-15, 5, 11], [15, 5, 12], [5, -7, 12]]) dot(b, X + ox, Y2 + oy, r);
+      }
+      return 1;
+    case "circuit":
+      for (let i = 0; i < 26; i++) {
+        const X = (R5() * 16 | 0) * 16 + 8, Y2 = (R5() * 16 | 0) * 16 + 8, l = 24 + R5() * 50, s = R5() < 0.5 ? -1 : 1;
+        line(b, 2.5, X, Y2, X + s * l * 0.5, Y2, X + s * l * 0.8, Y2 + l * 0.3, X + s * l * 0.8, Y2 + l * 0.8);
+        dot(b, X, Y2, 4.5);
+        dot(a, X, Y2, 2);
+      }
+      return 1;
+    case "glitch":
+      for (let i = 0; i < 46; i++) {
+        const y = R5() * N, h = 1.5 + R5() * 8;
+        al(() => F3([b, "#5ee0ff", "#f4f4f0", "#7a4fc9"][i & 3], R5() * N - 40, y, 30 + R5() * 110, h), 0.35 + R5() * 0.6);
+      }
+      return 1;
+  }
+  return 0;
+}
+/* ---------- the accessories. Each is built once from simple solids and melted into one shape (two if part of it's shiny), so wearing one costs a draw or two.
+   Hats and glasses are in the head's own space (+z is your nose), neck and back pieces in the body's, gloves in the hand's ---------- */
+var _gearGeo = null;
+function gearKit() {
+  const B2 = [{ p: [], n: [], c: [] }, { p: [], n: [], c: [] }, { p: [], n: [], c: [] }], T3 = THREE12, col3 = new T3.Color(), v = new T3.Vector3(), M5 = new T3.Matrix4(), q = new T3.Quaternion(), e = new T3.Euler(), nm = new T3.Matrix3(), one = new T3.Vector3();
+  const K9 = {
+    m: 0,
+    /* s: how it's stretched */
+    add(g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
+      const h = g.index ? g.toNonIndexed() : g, P = h.attributes.position, N2 = h.attributes.normal, O2 = B2[K9.m];
+      col3.set(c);
+      M5.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), Array.isArray(s) ? one.set(...s) : one.set(s, s, s));
+      nm.getNormalMatrix(M5);
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M5);
+        O2.p.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(N2, i).applyMatrix3(nm).normalize();
+        O2.n.push(v.x, v.y, v.z);
+        O2.c.push(col3.r, col3.g, col3.b);
+      }
+      return K9;
+    },
+    sph: (r, c, x, y, z, s = 1, n = 14) => K9.add(new T3.SphereGeometry(r, n, Math.max(6, n * 0.7 | 0)), c, x, y, z, 0, 0, 0, s),
+    dome: (r, c, x, y, z, s = 1, ph = Math.PI / 2) => K9.add(new T3.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, ph), c, x, y, z, 0, 0, 0, s),
+    cyl: (r0, r1, h, c, x, y, z, rx = 0, ry = 0, rz = 0, n = 20, s = 1) => K9.add(new T3.CylinderGeometry(r0, r1, h, n), c, x, y, z, rx, ry, rz, s),
+    box: (w2, h, d, c, x, y, z, rx = 0, ry = 0, rz = 0) => K9.add(new T3.BoxGeometry(w2, h, d), c, x, y, z, rx, ry, rz),
+    tor: (R5, r, c, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, arc = Math.PI * 2, n = 26) => K9.add(new T3.TorusGeometry(R5, r, 7, n, arc), c, x, y, z, rx, ry, rz, s),
+    tube: (pts, r, c, closed = false, n = 0) => K9.add(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts.map((p) => new T3.Vector3(...p)), closed), n || pts.length * 5, r, 6, closed), c),
+    /* a flat outline with some thickness, facing +z */
+    cut(pts, d, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) {
+      const sh2 = new T3.Shape(pts.map((p) => new T3.Vector2(p[0], p[1])));
+      return K9.add(new T3.ExtrudeGeometry(sh2, { depth: d, bevelEnabled: false, curveSegments: 1 }), c, x, y, z, rx, ry, rz, s);
+    },
+    done: () => B2.map((O2) => {
+      if (!O2.p.length) return null;
+      const g = new T3.BufferGeometry();
+      for (const [k, a] of [["position", O2.p], ["normal", O2.n], ["color", O2.c]]) g.setAttribute(k, new T3.Float32BufferAttribute(a, 3));
+      g.computeBoundingSphere();
+      return g;
+    })
+  };
+  return K9;
+}
+var gearStar = (r, n = 5, k = 0.45, t0 = Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => [Math.cos(t0 + i * Math.PI / n) * (i & 1 ? r * k : r), Math.sin(t0 + i * Math.PI / n) * (i & 1 ? r * k : r)]);
+/* c: the thing; D: the size of whoever's wearing it, rounded off so people share */
+function gearGeos(c, D) {
+  _gearGeo = _gearGeo || /* @__PURE__ */ new Map();
+  const key2 = c.id + "|" + Object.values(D).join(",");
+  let G4 = _gearGeo.get(key2);
+  if (G4) return G4;
+  const K9 = gearKit(), a = c.col, b = c.col2 || "#ffffff", hs = D.hs || 1, dk = "#17181b", PI2 = Math.PI / 2, W3 = "#fbfaf6", gold = "#e8b83a", dim = (q, k) => "#" + new THREE12.Color(q).multiplyScalar(k).getHexString();
+  const { sph, dome, cyl, box: box5, tor, tube: tube3, cut, add: add5 } = K9, band = (y, r, t2, q, k = 1.12) => tor(r, t2, q, 0, y, -4e-3, PI2, 0, 0, [hs, k * hs, 1]), S5 = [hs, 1, 1.12 * hs];
+  const each = (f) => [-1, 1].forEach(f), arch = (q, r = 35e-4) => tor(0.1, r, q, 0, 0.03, -4e-3, 0, 0, 0, [1.05 * hs, 1.13, 1.4], Math.PI), brim = (r0, r1, y, f, q, th = 7e-3, n = 40) => {
+    const g = new THREE12.CylinderGeometry(r0, r1, th, n, 3), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const X = P.getX(i), Z4 = P.getZ(i);
+      P.setY(i, P.getY(i) + f(Math.hypot(X, Z4) / r1, Math.atan2(X, Z4)));
+    }
+    g.computeVertexNormals();
+    add5(g, q, 0, y, -4e-3, 0, 0, 0, [1, 1, 1.08]);
+  };
+  switch (c.kit) {
+    case "crown":
+      K9.m = 1;
+      cyl(0.103, 0.1, 0.036, a, 0, 0.098, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = 0; i < 9; i++) {
+        const t2 = i * 0.698, X = Math.sin(t2) * 0.1 * hs, Z4 = Math.cos(t2) * 0.112 * hs - 4e-3;
+        cyl(1e-3, 0.021, 0.05, a, X, 0.139, Z4, 0, t2, 0, 4);
+        sph(8e-3, i % 3 ? "#fff3cf" : b, X * 1.02, 0.167, Z4 * 1.02);
+      }
+      for (let i = 0; i < 6; i++) sph(8e-3, ["#c8261d", "#2f6fd1", "#2f9e5a"][i % 3], Math.sin(i * 1.047) * 0.105 * hs, 0.098, Math.cos(i * 1.047) * 0.117 * hs - 4e-3);
+      K9.m = 0;
+      dome(0.092, "#7a1030", 0, 0.104, -4e-3, [hs, 0.42, 1.1 * hs]);
+      for (const y of [0.082]) tor(0.102, 0.011, W3, 0, y, -4e-3, PI2, 0, 0, [hs, 1.12 * hs, 1]);
+      break;
+    case "tiara":
+      K9.m = 1;
+      tor(0.104, 3e-3, a, 0, 0.09, 6e-3, PI2 - 0.25, 0, 0, [hs, 1.08 * hs, 1], Math.PI);
+      for (let i = -4; i <= 4; i++) {
+        const t2 = i * 0.24, h = 0.05 - Math.abs(i) * 8e-3, X = Math.sin(t2) * 0.103 * hs, Z4 = 6e-3 + Math.cos(t2) * 0.109 * hs;
+        cut([[-7e-3, 0], [0, h], [7e-3, 0]], 3e-3, a, X, 0.11, Z4 - 2e-3, -0.2, t2, 0);
+        sph(i ? 4.5e-3 : 7.5e-3, i & 1 ? W3 : b, X, 0.113 + h, Z4 - h * 0.18, 1, 8);
+      }
+      break;
+    case "halo":
+      K9.m = 2;
+      tor(0.085, 8e-3, a, 0, 0.205, -0.01, PI2 - 0.12, 0, 0, 1, Math.PI * 2, 34);
+      K9.m = 0;
+      cyl(15e-4, 15e-4, 0.1, "#dfe3e8", 0, 0.16, -0.09, 0.05, 0, 0, 5);
+      break;
+    case "horns":
+      each((s) => {
+        for (let i = 0; i < 6; i++) sph(0.0165 - i * 25e-4, i > 3 ? dim(a, 0.6) : a, s * (0.055 + i * 7e-3 - i * i * 6e-4), 0.112 + i * 0.0125, 0.03 + i * 3e-3, 1, 10);
+      });
+      arch(dk);
+      break;
+    case "cat":
+      arch(dk);
+      each((s) => {
+        const h = c.tall ? 0.085 : 0.062, w2 = c.tall ? 0.03 : 0.034;
+        cut([[-w2, 0], [-w2 * 0.35, h * 0.72], [0, h], [w2 * 0.42, h * 0.66], [w2, 0]], 0.014, a, s * 0.06, 0.098, 0, -0.12, s * 0.28, -s * 0.32);
+        cut([[-w2 * 0.62, 0], [0, h * 0.74], [w2 * 0.62, 0]], 4e-3, b, s * 0.062, 0.104, 0.013, -0.12, s * 0.28, -s * 0.32);
+      });
+      break;
+    case "bunny":
+      arch(dk);
+      each((s) => {
+        sph(0.024, a, s * 0.048, 0.19, -5e-3, [1, 3.6, 0.55]);
+        sph(0.015, b, s * 0.048, 0.188, 5e-3, [1, 4, 0.45]);
+      });
+      break;
+    case "antlers":
+      arch(dk);
+      each((s) => {
+        tube3([[s * 0.05, 0.1, 0], [s * 0.075, 0.15, -5e-3], [s * 0.115, 0.185, 0], [s * 0.125, 0.235, 0.012]], 8e-3, a);
+        for (const [x, y, x2, y2] of [[0.068, 0.138, 0.045, 0.18], [0.098, 0.172, 0.085, 0.222], [0.118, 0.195, 0.16, 0.21]]) tube3([[s * x, y, -3e-3], [s * (x + x2) / 2, (y + y2) / 2, 4e-3], [s * x2, y2, 8e-3]], 6e-3, a);
+        sph(0.013, b, s * 0.085, 0.09, 0.045);
+      });
+      break;
+    case "flower":
+      band(0.083, 0.104, 5e-3, "#3f7a3a");
+      for (let i = 0; i < 13; i++) {
+        const t2 = i * 0.483, X = Math.sin(t2) * 0.108 * hs, Z4 = Math.cos(t2) * 0.12 * hs - 4e-3, q = [a, W3, b, "#c86bff", "#ff9a3c"][i % 5], r = 0.011 + (i % 3) * 2e-3, y = 0.085 + (i % 2) * 6e-3;
+        for (let k = 0; k < 5; k++) {
+          const u = k * 1.257, dx2 = Math.cos(u) * r, dy = Math.sin(u) * r;
+          sph(r * 0.72, q, X + dx2 * Math.cos(t2), y + dy, Z4 - dx2 * Math.sin(t2), 1, 7);
+        }
+        sph(r * 0.55, q === b ? "#d9822b" : b, X * 1.07, y, Z4 * 1.07, 1, 7);
+      }
+      break;
+    case "band":
+      cyl(0.106, 0.106, 0.034, a, 0, 0.078, -4e-3, -0.1, 0, 0, 30, [hs, 1, 1.12 * hs]);
+      cyl(0.1066, 0.1066, 8e-3, b, 0, 0.078, -4e-3, -0.1, 0, 0, 30, [hs, 1, 1.12 * hs]);
+      break;
+    case "visor":
+      cyl(0.107, 0.107, 0.03, a, 0, 0.072, -4e-3, -0.08, 0, 0, 30, [hs, 1, 1.12 * hs]);
+      add5(new THREE12.CylinderGeometry(0.09, 0.09, 6e-3, 26, 1, false, -PI2, Math.PI), a, 0, 0.06, 0.08, 0.12, 0, 0, [1.05 * hs, 1, 1.1]);
+      add5(new THREE12.CylinderGeometry(0.091, 0.091, 3e-3, 26, 1, false, -PI2, Math.PI), b, 0, 0.056, 0.08, 0.12, 0, 0, [1.05 * hs, 1, 1.1]);
+      break;
+    case "flatcap":
+      sph(0.115, a, 0, 0.082, 0.012, [hs, 0.5, 1.22 * hs], 22);
+      add5(new THREE12.CylinderGeometry(0.088, 0.088, 0.012, 24, 1, false, -PI2, Math.PI), b, 0, 0.056, 0.076, 0.16, 0, 0, [1.05 * hs, 1, 0.75]);
+      sph(9e-3, b, 0, 0.138, 0.01);
+      band(0.062, 0.106, 6e-3, b);
+      break;
+    case "hard":
+      dome(0.113, a, 0, 0.058, -4e-3, [hs, 1.02, 1.15 * hs]);
+      brim(0.128, 0.13, 0.058, (r, t2) => Math.cos(t2) > 0 ? -0.012 * r * Math.cos(t2) : 0, a, 8e-3);
+      for (const x of [-0.025, 0, 0.025]) tor(0.115, 7e-3, a, x, 0.058, -4e-3, 0, PI2, 0, [1.15 * hs, 1.02, 1], Math.PI);
+      if (c.lamp) {
+        cyl(0.03, 0.026, 0.03, dk, 0, 0.1, 0.124 * hs, PI2 - 0.1);
+        K9.m = 2;
+        cyl(0.025, 0.025, 4e-3, b, 0, 0.1, 0.141 * hs, PI2 - 0.1);
+      }
+      break;
+    case "chef":
+      cyl(0.102, 0.1, 0.085, a, 0, 0.105, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = 0; i < 8; i++) sph(0.05, i & 1 ? a : "#f0efe9", Math.sin(i * 0.785) * 0.075, 0.185 + (i & 1) * 0.01, Math.cos(i * 0.785) * 0.08 - 4e-3);
+      sph(0.075, a, 0, 0.21, -4e-3);
+      break;
+    case "pirate":
+      dome(0.105, a, 0, 0.06, -4e-3, [hs, 1.05, 1.12 * hs]);
+      cut([[-0.19, 0], [-0.15, 0.055], [-0.08, 0.09], [0, 0.125], [0.08, 0.09], [0.15, 0.055], [0.19, 0], [0.09, -0.012], [-0.09, -0.012]], 0.012, a, 0, 0.068, 0.092, -0.14);
+      cut([[-0.19, 0], [-0.12, 0.05], [0, 0.085], [0.12, 0.05], [0.19, 0], [0.09, -0.012], [-0.09, -0.012]], 0.012, a, 0, 0.068, -0.112, 0.14);
+      tube3([[-0.185, 0.072, 0.1], [-0.08, 0.155, 0.093], [0, 0.189, 0.088], [0.08, 0.155, 0.093], [0.185, 0.072, 0.1]], 4e-3, b);
+      sph(0.02, W3, 0, 0.122, 0.104, [1, 0.95, 0.5]);
+      box5(0.02, 0.012, 8e-3, W3, 0, 0.102, 0.108);
+      each((s) => {
+        sph(5e-3, dk, s * 7e-3, 0.123, 0.113, 1, 8);
+        cyl(35e-4, 35e-4, 0.066, W3, 0, 0.093, 0.105, 0, 0, s * 1.05, 6);
+      });
+      break;
+    case "wizard":
+      brim(0.17, 0.175, 0.066, (r, t2) => Math.sin(t2 * 3) * 7e-3 * r - r * r * 0.01, a);
+      for (let i = 0; i < 6; i++) cyl(0.1 - (i + 1) * 0.0155, 0.1 - i * 0.0155, 0.052, a, i * i * 16e-4, 0.092 + i * 0.049, -4e-3 - i * i * 2e-3, -i * 0.05, 0, -i * 0.04, 22, S5);
+      cyl(0.1015, 0.1035, 0.02, b, 0, 0.082, -4e-3, 0, 0, 0, 28, S5);
+      K9.m = 1;
+      for (const [x, y, z, r] of [[-0.04, 0.14, 0.088, 0.017], [0.035, 0.2, 0.066, 0.013], [-0.01, 0.26, 0.046, 0.011]]) cut(gearStar(r), 4e-3, b, x, y, z, -0.3);
+      break;
+    case "viking":
+      K9.m = 1;
+      dome(0.112, a, 0, 0.05, -4e-3, [hs, 1.1, 1.15 * hs]);
+      tor(0.112, 8e-3, "#c9a24a", 0, 0.054, -4e-3, PI2, 0, 0, [hs, 1.15 * hs, 1.6]);
+      tor(0.112, 7e-3, "#c9a24a", 0, 0.05, -4e-3, 0, 0, 0, [hs, 1.1, 1.5], Math.PI);
+      box5(0.016, 0.055, 9e-3, "#c9a24a", 0, 0.036, 0.129 * hs);
+      K9.m = 0;
+      each((s) => {
+        for (let i = 0; i < 8; i++) sph(0.023 - i * 24e-4, i > 5 ? "#5a4a38" : b, s * (0.112 + Math.sin(i * 0.23) * 0.075), 0.092 + (1 - Math.cos(i * 0.25)) * 0.095, -4e-3, 1, 10);
+      });
+      break;
+    case "prop":
+      for (let i = 0; i < 6; i++) add5(new THREE12.SphereGeometry(0.108, 6, 9, i * 1.0472, 1.0472, 0, PI2), [a, b, "#2f6fd1"][i % 3], 0, 0.045, -4e-3, 0, 0, 0, [hs, 1.03, 1.13 * hs]);
+      add5(new THREE12.CylinderGeometry(0.08, 0.08, 7e-3, 24, 1, false, -PI2, Math.PI), a, 0, 0.05, 0.082, 0.14, 0, 0, [1.05, 1, 1.05]);
+      cyl(4e-3, 4e-3, 0.03, dk, 0, 0.168, -4e-3);
+      each((s) => add5(new THREE12.BoxGeometry(0.075, 4e-3, 0.024), s < 0 ? a : b, s * 0.04, 0.184, -4e-3, s * 0.4, 0, 0));
+      sph(8e-3, dk, 0, 0.187, -4e-3);
+      break;
+    case "grad":
+      cyl(0.098, 0.104, 0.06, a, 0, 0.085, -4e-3, 0, 0, 0, 28, S5);
+      box5(0.25, 8e-3, 0.25, a, 0, 0.12, -4e-3, -0.05, 0.785);
+      sph(9e-3, b, 0, 0.127, -4e-3, [1, 0.6, 1]);
+      tube3([[0, 0.128, 0], [0.06, 0.128, 0.05], [0.09, 0.122, 0.075], [0.094, 0.06, 0.08]], 25e-4, b);
+      cyl(3e-3, 0.011, 0.04, b, 0.094, 0.044, 0.08, 0, 0, 0, 10);
+      break;
+    case "party":
+      for (let i = 0; i < 6; i++) cyl(0.062 - (i + 1) * 0.0098, 0.062 - i * 0.0098, 0.0285, i & 1 ? b : a, 0, 0.128 + i * 0.028, -4e-3, 0, 0, 0, 22);
+      for (let i = 0; i < 9; i++) box5(4e-3, 0.03, 4e-3, ["#5ee0ff", b, a][i % 3], Math.sin(i * 0.7) * 0.016, 0.302, Math.cos(i * 0.7) * 0.016, Math.cos(i * 0.7) * 0.7, 0, -Math.sin(i * 0.7) * 0.7);
+      tube3([[-0.06, 0.12, 0], [-0.099, 0.02, 0.012], [-0.05, -0.108, 0.04], [0, -0.12, 0.05], [0.05, -0.108, 0.04], [0.099, 0.02, 0.012], [0.06, 0.12, 0]], 12e-4, W3);
+      break;
+    case "sombrero":
+      brim(0.29, 0.292, 0.064, (r) => r * r * r * 0.055 - 6e-3 * r, a, 9e-3, 48);
+      cyl(0.062, 0.1, 0.15, a, 0, 0.135, -4e-3, 0, 0, 0, 28, S5);
+      dome(0.062, a, 0, 0.21, -4e-3, [hs, 0.5, 1.12 * hs]);
+      cyl(0.098, 0.103, 0.022, b, 0, 0.084, -4e-3, 0, 0, 0, 28, S5);
+      tor(0.287, 6e-3, b, 0, 0.114, -4e-3, PI2, 0, 0, [1, 1.08, 1], Math.PI * 2, 48);
+      for (let i = 0; i < 16; i++) sph(0.0105, ["#ffd23f", "#2f9e5a", W3, b][i & 3], Math.sin(i * 0.3927) * 0.287, 0.103, Math.cos(i * 0.3927) * 0.31 - 4e-3, 1, 8);
+      for (let i = 0; i < 12; i++) cut([[-0.011, 0], [0, 0.026], [0.011, 0]], 3e-3, i & 1 ? "#2f9e5a" : b, Math.sin(i * 0.5236) * 0.083, 0.128, Math.cos(i * 0.5236) * 0.093 - 4e-3, -0.25, i * 0.5236, 0);
+      break;
+    case "ushanka":
+      dome(0.112, a, 0, 0.045, -4e-3, [hs, 1.05, 1.13 * hs]);
+      for (let i = 0; i < 22; i++) sph(0.021, i % 3 ? b : dim(b, 0.86), Math.sin(i * 0.2856) * 0.108 * hs, 0.066 + (i & 1) * 9e-3, Math.cos(i * 0.2856) * 0.12 * hs - 4e-3, [1, 1.35, 1], 8);
+      each((s) => {
+        for (let i = 0; i < 4; i++) sph(0.026 - i * 2e-3, i & 1 ? b : dim(b, 0.88), s * 0.104 * hs, 0.035 - i * 0.027, -4e-3, [0.55, 1, 1.15], 9);
+      });
+      break;
+    case "jester":
+      band(0.064, 0.106, 0.014, b);
+      for (const [t2, q] of [[-1.15, a], [1.15, b], [Math.PI, a]]) {
+        const X = Math.sin(t2), Z4 = Math.cos(t2) * 0.7;
+        for (let i = 0; i < 9; i++) {
+          const k = i / 8, o = k * 0.17, y = 0.115 + Math.sin(k * 2.7) * 0.085 - k * k * 0.05;
+          sph(0.062 * (1 - k * 0.78), q, X * (0.028 + o), y, Z4 * (0.028 + o) - 4e-3, 1, 10);
+        }
+        K9.m = 1;
+        sph(0.015, "#e8c84a", X * 0.215, 0.09, Z4 * 0.215 - 4e-3, 1, 10);
+        K9.m = 0;
+      }
+      dome(0.1, a, 0, 0.066, -4e-3, [hs, 0.8, 1.1 * hs]);
+      break;
+    case "fez":
+      cyl(0.074, 0.098, 0.115, a, 0, 0.13, -8e-3, -0.08, 0, 0, 28);
+      tube3([[0, 0.19, -0.012], [0.04, 0.193, -0.02], [0.073, 0.18, -0.03], [0.083, 0.125, -0.035]], 25e-4, b);
+      cyl(3e-3, 0.01, 0.045, b, 0.084, 0.108, -0.035, 0, 0, 0, 10);
+      break;
+    case "cone":
+      box5(0.235, 0.014, 0.235, a, 0, 0.082, -4e-3);
+      for (const [y0, y1, q] of [[0, 0.09, a], [0.09, 0.14, b], [0.14, 0.2, a], [0.2, 0.235, b], [0.235, 0.31, a]]) {
+        const r = (y) => 0.098 - y * 0.262;
+        cyl(r(y1), r(y0), y1 - y0, q, 0, 0.088 + (y0 + y1) / 2, -4e-3, 0, 0, 0, 24);
+      }
+      break;
+    case "shroom":
+      sph(0.175, a, 0, 0.098, -4e-3, [1, 0.62, 1.05], 24);
+      cyl(0.168, 0.105, 0.022, b, 0, 0.084, -4e-3, 0, 0, 0, 28, [1, 1, 1.05]);
+      for (const [t2, u, r] of [[0.2, 0.62, 0.026], [1.4, 0.8, 0.02], [2.5, 0.6, 0.028], [3.7, 0.85, 0.022], [4.9, 0.62, 0.025], [5.8, 0.95, 0.017], [0, 0.05, 0.03]]) {
+        const X = Math.sin(t2) * Math.sin(u) * 0.172, Z4 = Math.cos(t2) * Math.sin(u) * 0.181, Y2 = Math.cos(u) * 0.1066;
+        sph(r, W3, X, 0.098 + Y2, Z4 - 4e-3, [1, 0.5, 1], 12);
+      }
+      break;
+    case "frog":
+      dome(0.116, a, 0, 0.042, -4e-3, [hs, 1, 1.13 * hs]);
+      band(0.046, 0.11, 0.01, a);
+      each((s) => {
+        sph(0.031, a, s * 0.055, 0.146, 0.035);
+        sph(0.024, b, s * 0.057, 0.151, 0.049);
+        sph(0.012, dk, s * 0.057, 0.152, 0.066, [1, 1.2, 0.7]);
+        sph(0.011, "#ff9ab8", s * 0.072, 0.09, 0.098, [1, 0.6, 0.4]);
+      });
+      tube3([[-0.045, 0.088, 0.113], [0, 0.078, 0.123], [0.045, 0.088, 0.113]], 3e-3, "#2f5a24");
+      break;
+    case "bike":
+      dome(0.116, a, 0, 0.052, -8e-3, [0.98 * hs, 1.02, 1.24 * hs]);
+      for (const x of [-0.055, -0.018, 0.018, 0.055]) for (const z of [-0.07, 0.03]) add5(new THREE12.SphereGeometry(0.02, 10, 6), b, x, 0.052 + Math.sqrt(Math.max(0, 1 - (x / 0.114) ** 2 - ((z + 8e-3) / 0.144) ** 2)) * 0.117, z, 0, 0, 0, [0.5, 0.35, 1.9]);
+      band(0.052, 0.11, 7e-3, b, 1.2);
+      each((s) => tube3([[s * 0.1, 0.05, 0.02], [s * 0.095, -0.03, 0.03], [s * 0.03, -0.125, 0.045], [0, -0.13, 0.05]], 35e-4, b));
+      break;
+    case "deer":
+      dome(0.108, a, 0, 0.05, -4e-3, [hs, 1.05, 1.13 * hs]);
+      each((s) => add5(new THREE12.CylinderGeometry(0.085, 0.085, 8e-3, 24, 1, false, -PI2, Math.PI), b, 0, 0.052, s * 0.075, s * 0.2, s > 0 ? 0 : Math.PI, 0, [1.05 * hs, 1, 1]));
+      each((s) => sph(0.05, b, s * 0.087, 0.098, -4e-3, [0.52, 1.05, 0.72], 16));
+      cyl(6e-3, 6e-3, 0.018, b, 0, 0.166, -4e-3);
+      each((s) => sph(0.012, b, s * 0.014, 0.17, -4e-3, [1, 0.6, 0.6]));
+      for (let i = 0; i < 3; i++) tor(0.1085, 1.6e-3, b, 0, 0.05, -4e-3, 0, i * 1.047, 0, [1.03 * hs, 1.06, 1], Math.PI);
+      break;
+    case "sailor":
+      cyl(0.108, 0.1, 0.045, a, 0, 0.095, -4e-3, 0, 0, 0, 28, S5);
+      dome(0.1, a, 0, 0.1, -4e-3, [hs, 0.45, 1.12 * hs]);
+      cyl(0.1055, 0.1025, 0.012, b, 0, 0.082, -4e-3, 0, 0, 0, 28, S5);
+      cut([[-4e-3, -0.02], [4e-3, -0.02], [4e-3, 0.018], [-4e-3, 0.018]], 3e-3, b, 0, 0.102, 0.118 * hs);
+      tor(0.013, 25e-4, b, 0, 0.096, 0.119 * hs, 0, 0, Math.PI, 1, Math.PI);
+      break;
+    case "elf":
+      for (let i = 0; i < 7; i++) cyl(0.104 - (i + 1) * 0.0145, 0.104 - i * 0.0145, 0.04, a, i * i * 3e-3, 0.085 + i * 0.034 - i * i * 1e-3, -4e-3 - i * 4e-3, 0, 0, -i * 0.09, 20, S5);
+      for (let i = 0; i < 12; i++) cut([[-0.028, 0], [0, -0.034], [0.028, 0]], 5e-3, i & 1 ? b : "#c8261d", Math.sin(i * 0.5236) * 0.108 * hs, 0.084, Math.cos(i * 0.5236) * 0.12 * hs - 4e-3, 0.12, i * 0.5236, 0);
+      K9.m = 1;
+      sph(0.017, "#e8c84a", 0.155, 0.27, -0.034);
+      break;
+    case "bow":
+      each((s) => {
+        cut([[0, -0.01], [s * 0.075, -0.042], [s * 0.082, 0], [s * 0.075, 0.042], [0, 0.01]], 0.02, a, 0, 0.152, -5e-3, 0, 0, s * 0.12);
+        cut([[0, 0], [s * 0.028, -0.055], [s * 0.05, -0.044], [s * 0.014, 0]], 9e-3, dim(a, 0.82), 0, 0.146, -2e-3);
+      });
+      sph(0.017, dim(a, 0.85), 0, 0.152, 7e-3, [1, 1.1, 0.9]);
+      arch(a, 3e-3);
+      break;
+    case "chicken":
+      sph(0.045, a, 0, 0.17, -0.02, [1, 0.85, 1.55]);
+      tube3([[0, 0.185, 0.03], [0, 0.23, 0.052], [0, 0.262, 0.06]], 0.016, a);
+      sph(0.024, a, 0, 0.27, 0.066);
+      cyl(1e-3, 0.011, 0.034, "#ff8a1f", 0, 0.267, 0.098, PI2, 0, 0, 10);
+      for (let i = 0; i < 3; i++) sph(0.0095, b, 0, 0.294 - i * 2e-3, 0.075 - i * 0.012, [0.5, 1.2, 1], 8);
+      sph(8e-3, b, 0, 0.248, 0.088, [0.6, 1.4, 0.6], 8);
+      each((s) => {
+        sph(5e-3, dk, s * 0.018, 0.276, 0.078, 1, 7);
+        tube3([[s * 0.02, 0.145, -0.05], [s * 0.032, 0.142, -0.1], [s * 0.034, 0.15, -0.15]], 5e-3, "#ff8a1f");
+        sph(0.026, dim(a, 0.88), s * 0.04, 0.172, -0.03, [0.35, 0.8, 1.4]);
+      });
+      break;
+    /* ---- on your eyes (they sit 0.018 up, 0.036 either side, 0.1 forward) ---- */
+    case "cateye":
+    case "club":
+    case "tiny":
+    case "rhine":
+    case "star":
+    case "pixel":
+    case "threed":
+    case "shutter":
+    case "swimg":
+    case "steam":
+    case "groucho": {
+      const k = c.kit, y = 0.018, z = 0.1, arm = (q = a, w2 = 3e-3) => each((s) => box5(w2, 5e-3, 0.1, q, s * 0.071, 0.024, 0.05, 0, s * 0.13, 0));
+      if (k === "pixel") {
+        const px = (i, j, w2, q = a) => box5(0.0115 * w2, 0.0115, 7e-3, q, i * 0.0115, y + 0.012 - j * 0.0115, z);
+        px(0, 0, 13);
+        each((s) => (px(s * 3.4, 1, 4), px(s * 3.4, 2, 2.6), px(s * 4.1, 1, 1, W3), px(s * 3.1, 2, 1, W3)));
+        arm();
+        break;
+      }
+      each((s) => {
+        const X = s * 0.036;
+        if (k === "cateye" || k === "rhine") {
+          const P = [[-0.024, -8e-3], [-0.012, -0.018], [0.01, -0.017], [0.024, -4e-3], [0.034, 0.018], [0.012, 0.012], [-0.016, 0.011], [-0.026, 5e-3]].map(([u, v]) => [u * s, v]), Q = P.map(([u, v]) => [u * 0.74, v * 0.7]);
+          cut(P, 5e-3, a, X, y, z - 2e-3);
+          K9.m = 1;
+          cut(Q, 6e-3, b, X, y, z - 1e-3);
+          if (k === "rhine") P.forEach(([u, v], i) => (sph(32e-4, W3, X + u, y + v, z + 3e-3, 1, 6), sph(27e-4, "#d8ecff", X + (u + P[(i + 1) % 8][0]) / 2, y + (v + P[(i + 1) % 8][1]) / 2, z + 3e-3, 1, 6)));
+          K9.m = 0;
+        } else if (k === "star") {
+          cut(gearStar(0.034), 5e-3, a, X, y, z - 2e-3);
+          K9.m = 1;
+          cut(gearStar(0.023), 6e-3, b, X, y, z - 1e-3);
+          K9.m = 0;
+        } else if (k === "threed") {
+          cut([[-0.034, -0.021], [0.034, -0.021], [0.034, 0.021], [-0.034, 0.021]], 3e-3, a, X, y, z - 1e-3);
+          K9.m = 1;
+          box5(0.044, 0.026, 4e-3, s < 0 ? b : "#2f8fe0", X, y, z + 1e-3);
+          K9.m = 0;
+        } else if (k === "shutter") {
+          tor(0.028, 35e-4, a, X, y, z, 0, 0, 0, [1.05, 0.86, 1]);
+          for (let i = -2; i <= 2; i++) box5(0.05 - Math.abs(i) * 7e-3, 45e-4, 5e-3, a, X, y + i * 95e-4, z);
+        } else {
+          const R5 = k === "tiny" ? 0.0145 : k === "steam" ? 0.026 : k === "swimg" ? 0.022 : 0.0225, ov = k === "swimg" ? [1.3, 0.85, 1] : k === "club" ? [1.12, 0.86, 1] : [1, 1, 1];
+          if (k === "steam" || k === "swimg") cyl(R5 * 1.12, R5 * 1.2, 0.028, a, X, y, z - 4e-3, PI2, 0, 0, 22, [ov[0], 1, ov[1]]);
+          K9.m = 1;
+          tor(R5, k === "steam" ? 5e-3 : 22e-4, k === "steam" ? "#c9a24a" : k === "club" ? "#d9b04a" : a, X, y, z + (k === "steam" ? 0.012 : 0), 0, 0, 0, ov);
+          cyl(R5, R5, 3e-3, k === "groucho" ? "#dfeaf0" : b, X, y, z + (k === "steam" || k === "swimg" ? 0.011 : 0), PI2, 0, 0, 22, [ov[0], 1, ov[1]]);
+          if (k === "steam") for (let i = 0; i < 6; i++) sph(3e-3, "#e8d08a", X + Math.cos(i * 1.047) * 0.0265, y + Math.sin(i * 1.047) * 0.0265, z + 0.016, 1, 6);
+          K9.m = 0;
+          if (k === "club") cut([[-0.027, 4e-3], [0.027, 4e-3], [0.03, 0.021], [-0.027, 0.021]].map(([u, v]) => [u * s, v]), 7e-3, a, X, y, z - 2e-3);
+          if (k === "groucho") {
+            tor(0.0235, 4e-3, a, X, y, z);
+            box5(0.044, 0.012, 9e-3, a, X, y + 0.04, z + 2e-3, 0, 0, -s * 0.22);
+          }
+        }
+      });
+      box5(k === "threed" ? 0.012 : 0.022, k === "star" || k === "threed" ? 8e-3 : 3e-3, 4e-3, a, 0, y + 7e-3, z);
+      if (k === "steam" || k === "swimg") add5(new THREE12.CylinderGeometry(0.104, 0.104, 0.018, 30, 1, true), k === "steam" ? "#4a2f18" : dk, 0, 0.024, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      else arm(k === "threed" ? a : void 0);
+      if (k === "groucho") {
+        sph(0.017, b, 0, -0.012, z + 0.016, [0.9, 1.35, 1.1]);
+        each((s) => {
+          sph(9e-3, b, s * 0.012, -0.024, z + 0.012);
+          for (let i = 0; i < 4; i++) sph(0.0105 - i * 1e-3, a, s * (8e-3 + i * 0.0105), -0.041 - i * i * 8e-4, z + 8e-3 - i * 3e-3, 1, 8);
+        });
+      }
+      break;
+    }
+    case "mono":
+      K9.m = 1;
+      tor(0.024, 3e-3, a, 0.036, 0.018, 0.101);
+      cyl(0.023, 0.023, 2e-3, b, 0.036, 0.018, 0.1, PI2);
+      tube3([[0.06, 0.012, 0.098], [0.078, -0.04, 0.075], [0.075, -0.11, 0.05], [0.06, -0.16, 0.055]], 14e-4, a);
+      break;
+    case "patch":
+      cut([[-0.026, 0.017], [0.026, 0.017], [0.027, -4e-3], [0.014, -0.022], [-0.01, -0.023], [-0.026, -8e-3]], 6e-3, a, -0.036, 0.018, 0.096);
+      add5(new THREE12.CylinderGeometry(0.104, 0.104, 7e-3, 32, 1, true), a, 0, 0.034, -4e-3, 0, 0, 0.12, [hs, 1, 1.09 * hs]);
+      break;
+    case "cyber":
+      add5(new THREE12.CylinderGeometry(0.108, 0.108, 0.045, 30, 1, false, -1.25, 2.5), a, 0, 0.02, 0, 0, 0, 0, [0.95 * hs, 1, 1.03]);
+      K9.m = 2;
+      add5(new THREE12.CylinderGeometry(0.1095, 0.1095, 0.014, 30, 1, false, -1.05, 2.1), b, 0, 0.022, 0, 0, 0, 0, [0.95 * hs, 1, 1.035]);
+      break;
+    /* ---- round your neck. The body: D.fz is how far the chest comes forward, D.tx how wide it is ---- */
+    case "pearls":
+    case "beads":
+    case "tags":
+    case "locket":
+    case "medal":
+    case "lanyard":
+    case "camera":
+    case "clock":
+    case "steth": {
+      const k = c.kit, fz = D.fz, low = { pearls: -0.235, beads: -0.4, tags: -0.31, locket: -0.275, medal: -0.36, lanyard: -0.4, camera: -0.37, clock: -0.37, steth: -0.3 }[k], P = (t2) => {
+        const f = Math.max(0, Math.cos(t2)), f2 = f * f, u = Math.min(1, f / (low < -0.33 ? 0.55 : 0.75)), h = u * u * (3 - 2 * u);
+        return [Math.sin(t2) * (0.074 + 0.012 * f), -0.168 + (low + 0.168) * f2 * f, (-0.045 + Math.cos(t2) * 0.068) * (1 - h) + (fz + 0.013) * h];
+      }, L = P(0), loop = (r, q, n = 40) => tube3(Array.from({ length: n }, (_, i) => P(i / n * Math.PI * 2)), r, q, true, n * 2);
+      if (k === "pearls") {
+        K9.m = 1;
+        for (let i = 0; i < 46; i++) sph(75e-4, a, ...P(i / 46 * Math.PI * 2), 1, 8);
+      } else if (k === "beads") {
+        K9.m = 1;
+        for (let i = 0; i < 64; i++) sph(8e-3, [a, b, "#e8b83a"][i % 3], ...P(i / 64 * Math.PI * 2), 1, 7);
+      } else if (k === "steth") {
+        loop(5e-3, a);
+        tube3([L, [0.02, low - 0.05, fz + 0.016], [0.045, low - 0.1, fz + 0.014]], 5e-3, a);
+        K9.m = 1;
+        cyl(0.021, 0.021, 0.011, b, 0.047, low - 0.12, fz + 0.016, PI2);
+        cyl(0.015, 0.015, 0.014, "#eef2f6", 0.047, low - 0.12, fz + 0.017, PI2);
+      } else if (k === "medal" || k === "lanyard" || k === "camera") {
+        loop(k === "camera" ? 6e-3 : 5e-3, k === "medal" ? b : k === "camera" ? "#6b4a2a" : a);
+        if (k === "medal") {
+          K9.m = 1;
+          cyl(0.036, 0.036, 7e-3, a, 0, low - 0.034, fz + 0.018, PI2, 0, 0, 28);
+          tor(0.034, 35e-4, dim(a, 0.8), 0, low - 0.034, fz + 0.022);
+          cut(gearStar(0.02), 4e-3, "#fff0b8", 0, low - 0.034, fz + 0.021);
+        } else if (k === "lanyard") {
+          box5(0.062, 0.088, 3e-3, b, 0, low - 0.05, fz + 0.016);
+          box5(0.056, 0.022, 4e-3, a, 0, low - 0.022, fz + 0.0165);
+          box5(0.022, 0.026, 4e-3, "#8f97a5", -0.014, low - 0.052, fz + 0.0165);
+          for (let i = 0; i < 3; i++) box5(0.022, 4e-3, 4e-3, "#3a4048", 0.014, low - 0.045 - i * 9e-3, fz + 0.0165);
+        } else {
+          box5(0.13, 0.078, 0.045, a, 0, low - 0.04, fz + 0.034);
+          K9.m = 1;
+          box5(0.132, 0.016, 0.047, b, 0, low - 4e-3, fz + 0.034);
+          cyl(0.032, 0.032, 0.045, b, 0, low - 0.045, fz + 0.072, PI2);
+          cyl(0.023, 0.023, 0.047, "#101418", 0, low - 0.045, fz + 0.073, PI2);
+          cyl(9e-3, 9e-3, 0.012, b, 0.045, low + 0.01, fz + 0.034);
+          box5(0.036, 0.018, 6e-3, "#dff0ff", 0, low - 5e-3, fz + 0.058);
+        }
+      } else {
+        K9.m = 1;
+        const n = k === "clock" ? 44 : 50;
+        for (let i = 0; i < n; i++) {
+          const p = P(i / n * Math.PI * 2);
+          tor(k === "clock" ? 0.0095 : 55e-4, k === "clock" ? 28e-4 : 15e-4, a, ...p, i & 1 ? 0.7 : PI2, i / n * 6.28, 0, 1, Math.PI * 2, 8);
+        }
+        if (k === "tags") each((s) => {
+          cyl(0.0165, 0.0165, 25e-4, a, s * 7e-3, low - 0.02 - (s + 1) * 4e-3, fz + 0.017 + s * 2e-3, PI2, 0, 0, 16, [0.8, 1, 1.5]);
+          for (let i = 0; i < 3; i++) box5(0.014, 15e-4, 1e-3, "#6b7280", s * 7e-3, low - 0.014 - (s + 1) * 4e-3 - i * 5e-3, fz + 0.019 + s * 2e-3);
+        });
+        else if (k === "locket") {
+          const H3 = Array.from({ length: 22 }, (_, i) => {
+            const t2 = i / 22 * Math.PI * 2;
+            return [16 * Math.sin(t2) ** 3 * 14e-4, (13 * Math.cos(t2) - 5 * Math.cos(2 * t2) - 2 * Math.cos(3 * t2) - Math.cos(4 * t2)) * 14e-4];
+          });
+          cut(H3, 8e-3, a, 0, low - 0.024, fz + 0.011);
+          cut(H3.map(([u, v]) => [u * 0.55, v * 0.55]), 0.01, b, 0, low - 0.024, fz + 0.011);
+        } else {
+          cyl(0.07, 0.07, 0.016, a, 0, low - 0.066, fz + 0.022, PI2, 0, 0, 32);
+          cyl(0.061, 0.061, 0.018, b, 0, low - 0.066, fz + 0.023, PI2, 0, 0, 32);
+          K9.m = 0;
+          for (let i = 0; i < 12; i++) box5(i % 3 ? 3e-3 : 5e-3, 0.01, 2e-3, dk, Math.sin(i * 0.5236) * 0.051, low - 0.066 + Math.cos(i * 0.5236) * 0.051, fz + 0.0325, 0, 0, -i * 0.5236);
+          box5(5e-3, 0.03, 2e-3, dk, -0.01, low - 0.057, fz + 0.034, 0, 0, 0.85);
+          box5(4e-3, 0.044, 2e-3, dk, 0.013, low - 0.051, fz + 0.034, 0, 0, -0.7);
+        }
+      }
+      break;
+    }
+    case "choker":
+      cyl(D.nk * 1.07, D.nk * 1.1, 0.017, a, 0, -0.1, -0.046, 0.1, 0, 0, 24, [1.04, 1, 1]);
+      K9.m = 1;
+      cut(gearStar(0.011, 4, 0.5), 4e-3, b, 0, -0.115, -0.046 + D.nk * 1.1);
+      break;
+    case "sash":
+    case "ducks": {
+      /* over the right shoulder, across the chest and round the back */
+      const n = 40, w2 = c.kit === "sash" ? 0.035 : 0.022, p = [], idx = [], g = new THREE12.BufferGeometry(), at = (i) => {
+        const t2 = i / n * Math.PI * 2, X = -Math.cos(t2) * 0.98, y = -0.32 + Math.cos(t2) * 0.155, q = Math.sin(t2);
+        return [X * D.tx * (0.92 - 0.12 * Math.cos(t2)), y, -0.06 + (q >= 0 ? q ** 0.55 * (D.fz + 0.06 + 0.012) : -((-q) ** 0.55) * (D.bz * -1 - 0.06 + 0.012))];
+      };
+      for (let i = 0; i <= n; i++) {
+        const q = at(i % n);
+        for (const s of [-1, 1]) p.push(q[0] + s * w2 * 0.66, q[1] + s * w2 * 0.76, q[2]);
+      }
+      for (let i = 0; i < n; i++) {
+        const u = i * 2;
+        idx.push(u, u + 1, u + 2, u + 2, u + 1, u + 3, u, u + 2, u + 1, u + 2, u + 3, u + 1);
+      }
+      g.setAttribute("position", new THREE12.Float32BufferAttribute(p, 3));
+      g.setIndex(idx);
+      const h = g.toNonIndexed();
+      h.computeVertexNormals();
+      add5(h, a);
+      if (c.kit === "ducks") for (let i = 3; i < 18; i += 3) {
+        const [X, Y2, Z4] = at(i);
+        sph(0.017, b, X, Y2, Z4 + 0.016, [1.15, 0.85, 0.9], 10);
+        sph(0.0115, b, X + 0.012, Y2 + 0.017, Z4 + 0.02, 1, 8);
+        cyl(1e-3, 5e-3, 0.012, "#ff8a1f", X + 0.026, Y2 + 0.016, Z4 + 0.021, 0, 0, -PI2, 6);
+        sph(2e-3, dk, X + 0.016, Y2 + 0.021, Z4 + 0.03, 1, 5);
+      }
+      else {
+        for (let i = 4; i < 17; i++) {
+          const [X, Y2, Z4] = at(i);
+          box5(6e-3, 0.03, 3e-3, b, X, Y2, Z4 + 4e-3, 0, 0, 0.72 + (i % 3) * 0.5);
+        }
+        K9.m = 1;
+        cut(gearStar(0.03, 8, 0.7), 8e-3, "#e8b83a", D.tx * 0.62, -0.445, D.fz * 0.72);
+      }
+      break;
+    }
+    case "pillow":
+      add5(new THREE12.TorusGeometry(0.09, 0.043, 12, 30, Math.PI * 2 - 0.9), a, 0, -0.125, -0.052, PI2 + 0.05, 0, PI2 + 0.45);
+      each((s) => sph(0.043, a, s * 0.039, -0.123, 0.029, 1, 14));
+      break;
+    case "boa": {
+      const rnd = (i) => (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1;
+      for (let i = 0; i < 74; i++) {
+        const t2 = (i / 73 - 0.5) * 2, u = Math.abs(t2), s = Math.sign(t2) || 1, nk = Math.min(1, u / 0.42), h = Math.max(0, (u - 0.42) / 0.58), th = nk * 2.5;
+        const X = u < 0.42 ? s * Math.sin(th) * 0.085 : s * (0.052 + 0.02 * h), Y2 = -0.155 - (u < 0.42 ? nk * nk * 0.03 : 0.03 + h * 0.36), Z4 = u < 0.42 ? -0.05 - Math.cos(th) * 0.08 : D.fz + 0.028;
+        for (let k = 0; k < 3; k++) sph(0.017 + rnd(i * 3 + k) * 0.012, rnd(i + k * 9) < 0.5 ? a : dim(a, 0.8), X + (rnd(i * 7 + k) - 0.5) * 0.035, Y2 + (rnd(i * 5 + k) - 0.5) * 0.03, Z4 + (rnd(i * 11 + k) - 0.5) * 0.03, 1, 6);
+      }
+      break;
+    }
+    /* ---- one earring, hanging from 0,0,0 ---- */
+    case "stud":
+      K9.m = 1;
+      cyl(6e-3, 1e-3, 7e-3, a, 3e-3, 0, 0, 0, 0, -PI2, 8);
+      break;
+    case "hoop":
+      K9.m = 1;
+      tor(c.r, 2e-3, a, 0, -c.r, 0, 0, PI2, 0);
+      break;
+    case "drop":
+      K9.m = 1;
+      cyl(1e-3, 1e-3, 0.018, b, 0, -9e-3, 0, 0, 0, 0, 5);
+      sph(85e-4, a, 0, -0.024, 0, [1, 1.2, 1], 12);
+      break;
+    case "boltE":
+      cut([[3e-3, 0], [-9e-3, -0.022], [-1e-3, -0.022], [-6e-3, -0.044], [0.011, -0.016], [2e-3, -0.016], [0.01, 0]], 3e-3, a, -15e-4, 0, 0, 0, PI2, 0);
+      break;
+    case "cherry":
+      each((s) => {
+        tube3([[0, 0, 0], [0, -0.014, s * 5e-3], [0, -0.024, s * 9e-3]], 1e-3, b);
+        sph(75e-4, a, 0, -0.031, s * 9e-3, 1, 10);
+      });
+      sph(6e-3, b, 0, -2e-3, 6e-3, [0.3, 0.6, 1.1], 8);
+      break;
+    case "pin":
+      K9.m = 1;
+      tube3([[0, 0, 3e-3], [0, -0.03, 4e-3], [0, -0.036, 0], [0, -0.03, -4e-3], [0, -2e-3, -3e-3]], 1e-3, a);
+      sph(5e-3, a, 0, 0, 0, [0.6, 1, 1.1], 8);
+      break;
+    case "disco":
+      K9.m = 1;
+      cyl(1e-3, 1e-3, 0.014, "#8f97a5", 0, -7e-3, 0, 0, 0, 0, 5);
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 10; i++) {
+        const u = (j + 0.5) / 6 * Math.PI, t2 = i * 0.628;
+        add5(new THREE12.BoxGeometry(75e-4 * Math.sin(u), 6e-3, 2e-3), i + j & 1 ? a : "#8fa8c4", Math.sin(t2) * Math.sin(u) * 0.013, -0.027 + Math.cos(u) * 0.013, Math.cos(t2) * Math.sin(u) * 0.013, u - PI2, t2, 0);
+      }
+      break;
+    case "pierogi":
+      cyl(1e-3, 1e-3, 0.012, "#c3c8ce", 0, -6e-3, 0, 0, 0, 0, 5);
+      add5(new THREE12.SphereGeometry(0.018, 14, 8, 0, Math.PI), a, 0, -0.012, 0, 0, 0, -PI2, [1, 1, 1]);
+      for (let i = 0; i < 8; i++) sph(33e-4, b, 0, -0.013 - Math.sin(i / 7 * Math.PI) * 0.017, Math.cos(i / 7 * Math.PI) * 0.018, 1, 6);
+      break;
+    /* ---- one wrist or hand (+z runs out along the fingers, the wrist's at -0.075) ---- */
+    case "bangles":
+      K9.m = 1;
+      for (let i = 0; i < 5; i++) tor(D.wr + 5e-3, i & 1 ? 2e-3 : 28e-4, i === 2 ? "#fff0b8" : a, 0, 0, -0.068 - i * 85e-4, (i & 1 ? 0.08 : -0.06), 0, 0);
+      break;
+    case "friend":
+      [a, b, "#ffe14a", "#8bd450"].forEach((q, i) => {
+        for (let k = 0; k < 14; k++) sph(33e-4, k % 3 ? q : W3, Math.cos(k * 0.4488) * (D.wr + 3e-3), Math.sin(k * 0.4488) * (D.wr + 3e-3), -0.066 - i * 75e-4, 1, 6);
+      });
+      break;
+    case "spikes":
+      add5(new THREE12.CylinderGeometry(D.wr + 6e-3, D.wr + 7e-3, 0.036, 20), a, 0, 0, -0.082, PI2);
+      K9.m = 1;
+      for (let i = 0; i < 9; i++) {
+        const t2 = i * 0.698, C2 = Math.cos(t2), S2 = Math.sin(t2);
+        cyl(4e-4, 55e-4, 0.018, b, C2 * (D.wr + 0.014), S2 * (D.wr + 0.014), -0.082 + (i & 1 ? 8e-3 : -8e-3), 0, 0, t2 - PI2, 8);
+      }
+      break;
+    case "mitt":
+      sph(0.052, a, 0, 0, 0.02, [1, 0.5, 1.5], 16);
+      sph(0.021, a, D.s * 0.045, 0, 5e-3, [0.9, 0.8, 1.6]);
+      add5(new THREE12.CylinderGeometry(0.05, 0.047, 0.05, 20), b, 0, 0, -0.07, PI2, 0, 0, [1, 1, 0.72]);
+      each((s) => each((q) => box5(0.012, 3e-3, 0.012, b, q * 0.014, s * 0.0255, 0.03, 0, 0.785, 0)));
+      break;
+    case "boxing":
+      sph(0.066, a, 0, 0, 0.028, [1, 0.92, 1.12], 18);
+      sph(0.028, a, D.s * -0.046, 0.022, 0.014, [0.85, 0.8, 1.5]);
+      add5(new THREE12.CylinderGeometry(0.047, 0.05, 0.062, 20), b, 0, 0, -0.062, PI2);
+      add5(new THREE12.CylinderGeometry(0.0515, 0.0515, 0.012, 20), a, 0, 0, -0.07, PI2);
+      break;
+    case "glove":
+      /* the glove carries on over the back of the hand to its cuff */
+      add5(new THREE12.CylinderGeometry(D.wr + 5e-3, D.wr + 2e-3, 0.075, 18), a, 0, 0, -0.035, -PI2, 0, 0, [1.08, 1, 0.92]);
+      if (c.cuff) add5(new THREE12.CylinderGeometry(D.wr + 9e-3, D.wr + 0.012, 0.045, 20), b, 0, 0, -0.082, PI2);
+      else add5(new THREE12.CylinderGeometry(D.wr + 6e-3, D.wr + 7e-3, 0.02, 20), dim(a, 1.4), 0, 0, -0.074, PI2);
+      break;
+    /* ---- on your back (D.bz is how far back it goes) ---- */
+    case "angel":
+      each((s) => {
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 9 - r; i++) {
+          const k = i / 8, t2 = 0.95 - k * 2.15, l = (0.3 - r * 0.08) * (1 - k * 0.22), X = 0.05 + k * 0.05 + (r ? 0 : 0.02), w2 = 0.021 - r * 2e-3;
+          cut([[0, -w2 * 0.6], [l * 0.6, -w2], [l * 0.94, -w2 * 0.6], [l, 0], [l * 0.92, w2 * 0.7], [l * 0.55, w2], [0, w2 * 0.6]].map(([u, v]) => [u * s, v]), 6e-3, r === 1 ? "#efece4" : r ? a : "#f6f3ec", s * X, -0.2 + 0.05 - k * 0.12, D.bz - 0.022 - r * 9e-3, 0, s * 0.42, s * t2);
+        }
+        sph(0.03, a, s * 0.045, -0.23, D.bz - 0.02, [0.9, 2.4, 0.8]);
+      });
+      break;
+    case "bat":
+      each((s) => {
+        const E2 = [[0, 0], [0.12, 0.13], [0.3, 0.17], [0.385, 0.02], [0.3, -0.045], [0.265, -0.13], [0.185, -0.085], [0.13, -0.19], [0.07, -0.11], [0, -0.14]];
+        cut(E2.map(([u, v]) => [u * s, v]), 5e-3, b, s * 0.03, -0.22, D.bz - 0.022, 0, s * 0.45, 0);
+        const bone = (p, r) => tube3(p.map(([u, v]) => [s * (0.03 + u * 0.9), -0.22 + v, D.bz - 0.028 - u * 0.435]), r, a);
+        bone([[0, 0], [0.12, 0.13], [0.3, 0.17]], 9e-3);
+        for (const [u, v] of [[0.385, 0.02], [0.265, -0.13], [0.13, -0.19]]) bone([[0.12, 0.13], [(0.12 + u) / 2 + 0.02, (0.13 + v) / 2], [u, v]], 45e-4);
+        cyl(5e-4, 7e-3, 0.03, "#efe6d0", s * 0.3, -0.035, D.bz - 0.155, 0, 0, -s * 0.5, 7);
+      });
+      break;
+    case "butterfly":
+      each((s) => {
+        const up = [[0, 0], [0.06, 0.1], [0.17, 0.2], [0.29, 0.22], [0.31, 0.12], [0.24, 0.02], [0.1, -0.03]], dn = [[0, -0.02], [0.12, -0.04], [0.22, -0.08], [0.23, -0.17], [0.15, -0.23], [0.07, -0.18]], mid2 = (P, k) => {
+          const mx = P.reduce((q, p) => q + p[0], 0) / P.length, my = P.reduce((q, p) => q + p[1], 0) / P.length;
+          return P.map(([u, v]) => [mx + (u - mx) * k, my + (v - my) * k]);
+        };
+        for (const [P, q] of [[up, a], [dn, dim(a, 0.86)]]) {
+          cut(P.map(([u, v]) => [u * s, v]), 4e-3, b, s * 0.02, -0.23, D.bz - 0.02, 0, s * 0.4, 0);
+          cut(mid2(P, 0.76).map(([u, v]) => [u * s, v]), 8e-3, q, s * 0.02, -0.23, D.bz - 0.022, 0, s * 0.4, 0);
+        }
+        for (const [u, v, r] of [[0.27, 0.19, 0.011], [0.285, 0.145, 0.009], [0.25, 0.1, 0.008], [0.2, -0.13, 0.013]]) cyl(r, r, 0.012, W3, s * (0.02 + u * 0.92), -0.23 + v, D.bz - 0.018 - u * 0.39, PI2, 0, 0, 12);
+      });
+      break;
+    case "cape": {
+      const n = 14, m = 9, p = [], idx = [], g = new THREE12.BufferGeometry(), len = D.stand ? 0.86 : 0.4;
+      for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+        const u = i / n * 2 - 1, k = j / m, w2 = D.tx * (0.78 + k * 0.62), dz = 0.03 + k * 0.1 + Math.cos(u * 14) * 0.012 * (0.3 + k);
+        p.push(u * w2, -0.165 - k * len, D.bz + 0.035 * Math.abs(u) ** 2 * (1 - k) * 2 - dz * (1 - Math.abs(u) ** 3 * 0.35));
+      }
+      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+        const u = j * (n + 1) + i, w2 = u + n + 1;
+        idx.push(u, w2, u + 1, u + 1, w2, w2 + 1, u, u + 1, w2, u + 1, w2 + 1, w2);
+      }
+      g.setAttribute("position", new THREE12.Float32BufferAttribute(p, 3));
+      g.setIndex(idx);
+      const h = g.toNonIndexed();
+      h.computeVertexNormals();
+      add5(h, a);
+      tor(0.078, 0.013, a, 0, -0.163, -0.05, PI2 + 0.15, 0, 0, [1.1, 1, 1]);
+      K9.m = 1;
+      each((s) => cyl(0.014, 0.014, 7e-3, b, s * 0.05, -0.185, D.fz + 0.012, PI2));
+      tube3([[-0.05, -0.185, D.fz + 0.016], [0, -0.2, D.fz + 0.022], [0.05, -0.185, D.fz + 0.016]], 3e-3, b);
+      break;
+    }
+    case "guitar":
+            for (const [r, y, sx] of [[0.115, -0.47, 1], [0.088, -0.33, 1]]) cyl(r, r, 0.075, a, 0, y - 0.09, D.bz - 0.065, PI2, 0, 0, 26);
+      box5(0.13, 0.13, 0.073, a, 0, -0.49, D.bz - 0.065);
+      box5(0.07, 0.34, 0.06, a, 0, -0.22, D.bz - 0.065);
+      box5(0.09, 0.1, 0.06, a, 0, -0.03, D.bz - 0.065);
+      box5(0.1, 0.07, 6e-3, b, 0, -0.54, D.bz - 0.103);
+      cut(gearStar(0.026), 8e-3, "#e5383b", 0.03, -0.44, D.bz - 0.109);
+      cyl(0.02, 0.02, 7e-3, "#5ee0d8", -0.05, -0.6, D.bz - 0.103, PI2);
+      each((s) => tube3([[s * 0.05, -0.19, D.bz - 0.03], [s * 0.085, -0.142, D.bz + 0.02], [s * 0.088, -0.165, D.fz], [s * 0.095, -0.33, D.fz + 0.012], [s * 0.11, -0.42, D.fz * 0.6]], 0.011, dk));
+      break;
+    case "jet":
+      each((s) => {
+        cyl(0.055, 0.055, 0.27, a, s * 0.062, -0.33, D.bz - 0.07);
+        dome(0.055, b, s * 0.062, -0.195, D.bz - 0.07, [1, 1.3, 1]);
+        cyl(0.03, 0.05, 0.05, "#8f97a5", s * 0.062, -0.49, D.bz - 0.07);
+        for (const y of [-0.24, -0.42]) tor(0.0555, 3e-3, "#c3c8ce", s * 0.062, y, D.bz - 0.07, PI2);
+        for (let i = 0; i < 4; i++) cyl(1e-3, 0.015, 0.06 + (i & 1) * 0.03, i & 1 ? "#ffd23f" : b, s * 0.062 + Math.sin(i * 1.57) * 0.013, -0.545, D.bz - 0.07 + Math.cos(i * 1.57) * 0.013, Math.PI, 0, 0, 5);
+        tube3([[s * 0.05, -0.19, D.bz - 0.03], [s * 0.085, -0.142, D.bz + 0.02], [s * 0.088, -0.165, D.fz], [s * 0.095, -0.33, D.fz + 0.012], [s * 0.11, -0.42, D.fz * 0.6]], 0.011, dk);
+      });
+      box5(0.08, 0.1, 0.03, "#b0834a", 0, -0.33, D.bz - 0.06);
+      box5(0.05, 0.012, 4e-3, dk, 0, -0.31, D.bz - 0.077);
+      cyl(0.012, 0.012, 6e-3, "#e5383b", 0, -0.35, D.bz - 0.077, PI2);
+      break;
+  }
+  G4 = K9.done();
+  _gearGeo.set(key2, G4);
+  return G4;
+}
+/* where an earlobe is: out from the side of the head, up, forward */
+var EAR9 = [9e-3, -0.022, -8e-3];
+var _gearMat = null;
+function gearWear(par, c, D, x = 0, y = 0, z = 0) {
+  const M2 = _gearMat || (_gearMat = [new THREE12.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE12.FrontSide }), new THREE12.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.72 }), new THREE12.MeshBasicMaterial({ vertexColors: true, toneMapped: false })]);
+  const out = [];
+  gearGeos(c, D).forEach((g, i) => {
+    if (!g) return;
+    const o = new THREE12.Mesh(g, M2[i]);
+    o.position.set(x, y, z);
+    o.castShadow = i < 2;
+    par.add(o);
+    out.push(o);
+  });
+  return out;
+}
 var init_avatar = __esm({
   "js/avatar.js"() {
     init_custom();
@@ -11597,10 +13287,11 @@ var init_avatar = __esm({
       { id: "mm_s_bunny", store: "mm", slot: "shoes", type: "shoes", kind: "bunny", col: "#fbe3ea", acc: "#ff9ab8", name: "Bunny slippers", price: 15, sole: "#d9b8c4", lace: "#1a1a1e" },
       { id: "mm_s_shark", store: "mm", slot: "shoes", type: "shoes", kind: "shark", col: "#7f95a8", acc: "#ffffff", name: "Shark slippers", price: 15, sole: "#5a6a78", lace: "#0d0f12" }
     ];
+    wardAdd(CLOTHES);
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     /* police uniforms: not for sale */
     Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" } });
-    WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["shoes", "Shoes"], ["under", "Underwear & swimwear"]];
+    WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["ears", "Earrings"], ["hands", "Gloves & bracelets"], ["back", "On your back"], ["shoes", "Shoes"], ["under", "Underwear & swimwear"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]], ["mask", "Mask", 0.24, [0, -5e-3, 0.075]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl", "png"];
     MAX_PART_BYTES = 6 * 1024 * 1024;
@@ -14290,10 +15981,10 @@ function npcWear(b, r, old) {
   if (k < 0.3) return w2;
   if (k < 0.58) {
     /* everyday */
-    put4(pk(["", "", "", "mm_tee", "kc_hoodie", "kc_flannel", "kc_breton", "mm_band", "kc_polo", "kc_sweater", F3 ? "mm_pinkh" : "mm_camoh"]));
-    put4(pk(["kc_jeans", "kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers", ...F3 ? ["mm_legg", "kc_skirt", "kc_maxi"] : ["mm_shorts", "mm_cargo"]]));
+    put4(pk(["", "", "", "mm_tee", "kc_hoodie", "kc_flannel", "kc_breton", "mm_band", "kc_polo", "kc_sweater", F3 ? "mm_pinkh" : "mm_camoh", "xw_polka_dot_tee", "xw_black_and_white_hoop_tee", "xw_mustard_hoop_long_sleeve", "xw_forest_hoodie", "xw_blue_buffalo_check_shirt", F3 ? "xw_lilac_puffer" : "xw_rugby_shirt_red_and_black"]));
+    put4(pk(["kc_jeans", "kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers", ...F3 ? ["mm_legg", "kc_skirt", "kc_maxi", "xw_yellow_plaid_skirt", "xw_double_denim_flares"] : ["mm_shorts", "mm_cargo", "xw_olive_cargo_pants"], "xw_black_track_pants", "xw_blue_dungarees"]));
     put4(pk(S5.cas));
-    if (r() < 0.2) put4(pk(["kc_ballcap", "mm_snap", "mm_bucket"]));
+    if (r() < 0.2) put4(pk(["kc_ballcap", "mm_snap", "mm_bucket", "xa_tweed_flat_cap"]));
   } else if (k < 0.7) {
     /* off to the office */
     put4(pk(["kc_oxford", "kc_blueox", "kc_turtle"]));
@@ -14311,7 +16002,7 @@ function npcWear(b, r, old) {
   } else if (k < 0.93) {
     /* wrapped up */
     if (r() < 0.6) put4(pk(["kc_hoodie", "kc_sweater", "kc_flannel", "kc_turtle"]));
-    put4(pk(["kc_denim", "mm_puffer", "kc_leather", "mm_wind", "mm_puffer", "kc_varsity", "kc_trench"]));
+    put4(pk(["kc_denim", "mm_puffer", "kc_leather", "mm_wind", "mm_puffer", "kc_varsity", "kc_trench", "xw_olive_bomber", "xw_red_puffer", "xw_cream_teddy_jacket", "xw_black_puffer_gilet"]));
     put4(pk(["kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers"]));
     put4(pk([...S5.cas, ...S5.boot]));
     if (r() < 0.3) put4(pk(["mm_beanie", "kc_beret", "kc_ballcap"]));
@@ -14330,7 +16021,8 @@ function npcWear(b, r, old) {
   }
   if (r() < 0.1 && !w2.eyes) put4(pk(["mm_shades", "kc_aviator"]));
   if (r() < 0.08 && !w2.acc) put4(pk(["mm_backpack", "kc_phones"]));
-  if (old && r() < 0.3) put4("kc_fedora");
+  if (F3 && r() < 0.14) put4(pk(["xa_gold_hoops", "xa_pearl_drops"]));
+  if (old && r() < 0.3) put4(pk(["kc_fedora", "xa_tweed_flat_cap"]));
   return w2;
 }
 function randomLook(r0 = Math.random) {
@@ -29448,9 +31140,16 @@ function routeTex(ref) {
   x.fillStyle = "#ffb020";
   x.font = "700 40px monospace";
   x.textBaseline = "middle";
-  x.fillText(String(ref || "BUS").slice(0, 4), 10, 34);
-  x.font = "600 20px monospace";
-  x.fillText("CITY", 150, 34);
+  const [no9, to9] = String(ref || "BUS").split("\u0001");
+  if (to9) {
+    x.fillText(no9.slice(0, 5), 8, 34, 66);
+    x.font = "700 27px monospace";
+    x.fillText(to9.toUpperCase(), 82, 35, 168);
+  } else {
+    x.fillText(no9.slice(0, 4), 10, 34);
+    x.font = "600 20px monospace";
+    x.fillText("CITY", 150, 34);
+  }
   const t2 = new THREE3.CanvasTexture(c);
   t2.colorSpace = THREE3.SRGBColorSpace;
   _tex.set(ref, t2);
@@ -35885,206 +37584,782 @@ function mallPlanClean(p) {
   return { real: Math.max(0, p.real | 0), f: p.f.slice(0, 6).map((F2, i) => ({ t: s(F2 && F2.t, 30), o: F2 && Number.isFinite(F2.o) ? F2.o | 0 : i, l: U3(F2 && F2.l), r: U3(F2 && F2.r), c: F2 && Array.isArray(F2.c) ? F2.c.slice(0, 6).filter(Array.isArray).map((u) => [s(u[0], 32), s(u[1], 14)]) : null })) };
 }
 /* what's in a shop. P(kind, depth, height, width, u, y, v, colour): u = metres in from the front, v = along the front */
-function mallFit(kind, P, wall, w2, rnd, ac, bg, cab) {
-  const COL = ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cff", "#ff8ab8", "#22a3a8", "#2b2d31", "#b98a5a"], pick = () => COL[rnd() * COL.length | 0], hw = w2 / 2, reps = Math.max(1, Math.round(w2 / 10));
-  const rack = (u, v, long) => {
-    P("solid", long, 0.04, 0.04, u, 1.55, v, "#9aa3ad");
-    for (const s of [-1, 1]) P("solid", 0.04, 1.55, 0.04, u + s * long / 2, 0.78, v, "#9aa3ad");
-    const c = pick(), c2 = pick();
-    for (let i = 0; i < long / 0.2; i++) P("solid", 0.12, 0.75 + i % 3 * 0.1, 0.46, u - long / 2 + 0.12 + i * 0.2, 1.1, v, i % 4 < 2 ? c : c2);
-    wall(u, v, long, 0.5);
+/* ---------- what's on the shelves in the mall. Everything for sale is painted once on a single picture (rails of clothes, shelves of shoes, books, bottles, screens...),
+   and a shop is a few dozen flat pieces cut from it, with the light and shade already in the colours. A stretch of shops used to be two solid draws of plain boxes
+   and one of glass; now it's one draw of this and one of glass ---------- */
+var GOODS_AT = {};
+["hangA hangB hangC fold", "shoes bags books toys", "cosm groA groB fridge", "screens phones jewels watch", "menu pastry candy games", "lamps home gym plants"].forEach((r, j) => r.split(" ").forEach((k, i) => GOODS_AT[k] = [i * 256, j * 128, 256, 128]));
+["fash1", "fash2", "fash3", "film1", "film2", "film3", "food", "sale"].forEach((k, i) => GOODS_AT[k] = [i * 128, 768, 128, 192]);
+Object.assign(GOODS_AT, { wood: [0, 960, 256, 64], rug: [256, 960, 256, 64], tile: [512, 960, 128, 64], cloth: [640, 960, 128, 64], slat: [768, 960, 128, 64], w: [896, 960, 128, 64] });
+var _goodsMat = null;
+function goodsMat() {
+  if (_goodsMat) return _goodsMat;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 1024;
+  const x = cv.getContext("2d");
+  let sd = 77;
+  const R5 = (a = 1, b = 0) => {
+    sd = sd * 1103515245 + 12345 & 2147483647;
+    return b + sd / 2147483648 * (a - b);
+  }, pk = (l) => l[R5(l.length) | 0], F3 = (q, ...r) => {
+    x.fillStyle = q;
+    x.fillRect(...r);
+  }, rr = (q, X, Y2, w2, h, r) => {
+    x.fillStyle = q;
+    x.beginPath();
+    x.roundRect ? x.roundRect(X, Y2, w2, h, r) : x.rect(X, Y2, w2, h);
+    x.fill();
+  }, dot = (q, X, Y2, r, r2 = r) => {
+    x.fillStyle = q;
+    x.beginPath();
+    x.ellipse(X, Y2, r, r2, 0, 0, 7);
+    x.fill();
+  }, poly = (q, ...p) => {
+    x.fillStyle = q;
+    x.beginPath();
+    for (let i = 0; i < p.length; i += 2) x[i ? "lineTo" : "moveTo"](p[i], p[i + 1]);
+    x.closePath();
+    x.fill();
+  }, grad = (Y2, h, a, b, X = 0, w2 = 256) => {
+    const g = x.createLinearGradient(0, Y2, 0, Y2 + h);
+    g.addColorStop(0, a);
+    g.addColorStop(1, b);
+    F3(g, X, Y2, w2, h);
+  }, say = (t2, X, Y2, px, q, wt = 900, w2 = 220) => {
+    x.fillStyle = q;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = `${wt} ${px}px Satoshi, Arial, sans-serif`;
+    x.fillText(t2, X, Y2, w2);
+  }, emo = (e, X, Y2, px) => {
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = `${px}px 'Segoe UI Emoji','Noto Color Emoji',Arial,sans-serif`;
+    x.fillStyle = "#222";
+    x.fillText(e, X, Y2);
+  }, C4 = ["#d2352c", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cc0", "#f08ab0", "#22a3a8", "#2b2d31", "#b98a5a", "#8fb8de", "#e8743a"];
+  const cell = (k, f) => {
+    const [X, Y2, w2, h] = GOODS_AT[k];
+    x.save();
+    x.beginPath();
+    x.rect(X, Y2, w2, h);
+    x.clip();
+    x.translate(X, Y2);
+    f(w2, h);
+    x.restore();
   };
-  const dummy = (u, v) => {
-    const c = pick();
-    P("solid", 0.5, 0.06, 0.5, u, 0.33, v, "#efe9dd");
-    P("solid", 0.2, 0.8, 0.3, u, 0.75, v, pick());
-    P("solid", 0.24, 0.6, 0.42, u, 1.42, v, c);
-    P("solid", 0.18, 0.24, 0.18, u, 1.86, v, "#e9dccb");
-  };
-  const table = (u, v, du, dv, h, c) => {
-    P("solid", du, 0.06, dv, u, h, v, c);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) P("solid", 0.06, h, 0.06, u + a * (du / 2 - 0.08), h / 2, v + b * (dv / 2 - 0.08), c);
-    wall(u, v, du, dv);
-  };
-  const shelf = (v, rows, c, u0 = 0.9, u1 = 8.4) => {
-    P("solid", u1 - u0, 0.3 + rows * 0.42, 0.06, (u0 + u1) / 2, (0.3 + rows * 0.42) / 2, v + Math.sign(v) * 0.2, c);
-    for (let r = 0; r < rows; r++) {
-      P("solid", u1 - u0, 0.04, 0.4, (u0 + u1) / 2, 0.28 + r * 0.42, v, "#e6e0d4");
-      for (let u = u0 + 0.25; u < u1 - 0.2; u += 0.75) P("solid", 0.55, 0.2 + rnd() * 0.16, 0.26, u, 0.44 + r * 0.42, v, pick());
+  /* shelves: a back board, boards with a lit edge and a shadow under each */
+  const boards = (n, back, edge, w2, h, f) => {
+    F3(back, 0, 0, w2, h);
+    const s = h / n;
+    for (let i = 0; i < n; i++) {
+      grad(i * s, s * 0.5, "rgba(0,0,0,.38)", "rgba(0,0,0,0)", 0, w2);
+      f(i * s + s - 6, s - 9, i);
+      F3(edge, 0, i * s + s - 6, w2, 5);
+      F3("rgba(0,0,0,.3)", 0, i * s + s - 1, w2, 1);
     }
   };
-  const e = hw - 0.4;
-  if (kind === "clothes" || kind === "dept") {
-    for (const s of [-1, 1]) {
-      rack(3, s * (e - 0.2), 3.6);
-      dummy(0.7, s * (e - 0.6));
-      if (w2 > 9) dummy(0.7, s * (e - 1.5));
+  F3("#ffffff", 0, 0, 1024, 1024);
+  /* clothes on a rail, side on: each a sleeve and a shoulder, one behind the next */
+  for (const [k, long] of [["hangA", 0], ["hangB", 0], ["hangC", 1]]) cell(k, (w2, h) => {
+    grad(0, h, "#8d8a86", "#5f5c59");
+    let X = 3;
+    while (X < 254) {
+      const n = 2 + R5(4) | 0, q = pk(C4), l = long ? R5(118, 100) : R5(102, 74), st = R5();
+      for (let i = 0; i < n && X < 254; i++) {
+        const w3 = R5(10.5, 7.5);
+        poly(q, X + w3 * 0.4, 10, X + w3 * 0.7, 10, X + w3, 20, X + w3 + 0.6, l, X - 0.6, l, X, 20);
+        if (st < 0.25) for (let y = 26; y < l; y += 9) F3("rgba(255,255,255,.55)", X, y, w3, 3.5);
+        else if (st < 0.4) F3("rgba(0,0,0,.35)", X, l * 0.55, w3, 5);
+        else if (st < 0.52) for (let y = 24; y < l; y += 8) dot("rgba(255,255,255,.75)", X + w3 / 2, y, 1.4);
+        F3("rgba(255,255,255,.22)", X + w3 * 0.55, 16, 1.6, l - 18);
+        F3("rgba(0,0,0,.42)", X + w3 - 1, 14, 1.8, l - 14);
+        F3("#d9dde2", X + w3 * 0.45, 3, 1.4, 8);
+        if (R5() < 0.16) F3("#ffffff", X + 2, 34, 5, 8);
+        X += w3;
+      }
+      X += R5(3, 1);
     }
-    for (let i = 0; i < reps; i++) {
-      const v = (i - (reps - 1) / 2) * 7;
-      table(3.4, v - (reps > 1 ? 0 : 1.7), 1.1, 1.5, 0.75, "#d9c7a8");
-      for (let k = 0; k < 6; k++) P("solid", 0.36, 0.12 + rnd() * 0.12, 0.36, 3.1 + (k % 2) * 0.5, 0.86, v - (reps > 1 ? 0 : 1.7) - 0.5 + (k >> 1) * 0.5, pick());
-      if (reps > 1) {
-        rack(3.2, v + 2.6, 2.4);
-        P("glow", 0.06, 1.8, 2.2, 8.7, 3.4, v, ["#fbe3ea", "#e6eefb", "#fff1cf"][i % 3]);
+    F3("#e4e8ec", 0, 3, w2, 3);
+  });
+  cell("fold", (w2, h) => boards(3, "#d9c7a8", "#f4ead6", w2, h, (y, s) => {
+    for (let X = 8; X < 230; X += 41) {
+      const n = 4 + R5(3) | 0, q = pk(C4), t2 = Math.min(5.4, s / n);
+      for (let i = 0; i < n; i++) {
+        rr(R5() < 0.7 ? q : pk(C4), X, y - (i + 1) * t2, 33, t2 - 0.6, 2);
+        F3("rgba(255,255,255,.28)", X + 1, y - (i + 1) * t2, 31, 1);
       }
     }
+  }));
+  cell("shoes", (w2, h) => boards(3, "#efe9df", "#ffffff", w2, h, (y) => {
+    for (let X = 9; X < 236; X += 31) {
+      const q = pk(C4), b = R5() < 0.25;
+      for (const o of [0, 3]) {
+        x.fillStyle = o ? q : "rgba(0,0,0,.35)";
+        x.beginPath();
+        x.moveTo(X + o * 0.4, y - 3);
+        x.lineTo(X + o * 0.4, y - (b ? 24 : 15) + o * 0.3);
+        x.quadraticCurveTo(X + 5, y - (b ? 25 : 12), X + 10, y - (b ? 23 : 13));
+        x.quadraticCurveTo(X + 14, y - 9, X + 22, y - 8);
+        x.quadraticCurveTo(X + 26, y - 6, X + 25, y - 3);
+        x.fill();
+      }
+      F3(q === "#f2ede4" ? "#9aa0a8" : "#fbfaf6", X, y - 3.5, 25, 3.5);
+      F3("rgba(255,255,255,.8)", X + 10, y - 11, 5, 1.2);
+    }
+  }));
+  cell("bags", (w2, h) => boards(2, "#2a2624", "#d9b46a", w2, h, (y) => {
+    for (let X = 10; X < 226; X += 41) {
+      const q = pk(["#a5502a", "#17181b", "#c8a06a", "#7a1f2b", "#e8c8b0", "#2f5a4a", "#d9a3b0"]), w3 = R5(33, 26), h3 = R5(28, 21);
+      x.strokeStyle = q;
+      x.lineWidth = 2.4;
+      x.beginPath();
+      x.arc(X + w3 / 2, y - h3, w3 * 0.3, Math.PI, 0);
+      x.stroke();
+      rr(q, X, y - h3, w3, h3, 5);
+      rr("rgba(255,255,255,.2)", X + 2, y - h3 + 2, w3 - 4, h3 * 0.36, 4);
+      F3("#e8c86a", X + w3 / 2 - 3, y - h3 * 0.62, 6, 4);
+    }
+  }));
+  cell("books", (w2, h) => boards(4, "#3f2a1a", "#8a6038", w2, h, (y, s) => {
+    let X = 3;
+    while (X < 252) {
+      if (R5() < 0.1) {
+        const q = pk(C4);
+        F3(q, X, y - s * 0.92, 15, s * 0.92);
+        F3("rgba(255,255,255,.75)", X + 3, y - s * 0.75, 9, 3);
+        X += 17;
+        continue;
+      }
+      const w3 = R5(7, 3.2), h3 = s * R5(0.95, 0.68), q = pk(C4);
+      F3(q, X, y - h3, w3, h3);
+      F3("rgba(255,255,255,.6)", X + 1, y - h3 * 0.8, w3 - 2, 2);
+      F3("rgba(0,0,0,.35)", X + w3 - 0.8, y - h3, 0.8, h3);
+      X += w3;
+    }
+  }));
+  cell("toys", (w2, h) => boards(3, "#ffe07a", "#ff5a4a", w2, h, (y, s) => {
+    for (let X = 5; X < 232; ) {
+      const k = R5(), w3 = R5(30, 21), q = pk(C4);
+      if (k < 0.62) {
+        rr(q, X, y - s * 0.86, w3, s * 0.86, 1.5);
+        rr("#ffffff", X + 2.5, y - s * 0.62, w3 - 5, s * 0.46, 2);
+        emo(pk(["🤖", "🦖", "🚗", "🧩", "🚀", "🐴", "🎨", "🛹"]), X + w3 / 2, y - s * 0.38, 13);
+        F3("#ffe14a", X + 2, y - s * 0.82, w3 * 0.6, 4);
+      } else if (k < 0.85) {
+        dot(q, X + 11, y - 10, 10);
+        dot(q, X + 11, y - 23, 7.5);
+        for (const o of [-6, 6]) dot(q, X + 11 + o, y - 28, 3.2);
+        for (const o of [-2.6, 2.6]) dot("#17181b", X + 11 + o, y - 24, 1.1);
+        dot("rgba(255,255,255,.55)", X + 11, y - 9, 5.5);
+      } else {
+        dot(q, X + 12, y - 12, 12);
+        F3("#ffffff", X + 0.6, y - 14, 23, 4);
+      }
+      X += w3 + 3;
+    }
+  }));
+  cell("cosm", (w2, h) => boards(3, "#fff4f8", "#ffffff", w2, h, (y, s) => {
+    for (let X = 5; X < 248; X += R5(12, 8.5)) {
+      const k = R5(), q = pk(["#ff8ab8", "#e8b04a", "#b28cff", "#22a3a8", "#2b2d31", "#f7d9c0", "#c8326a", "#ffffff"]), h3 = s * R5(0.82, 0.4);
+      if (k < 0.4) rr(q, X, y - h3, 7, h3, 1.6), rr(q === "#2b2d31" ? "#e8c86a" : "#2b2d31", X + 1.6, y - h3 - 4, 3.8, 5, 1);
+      else if (k < 0.75) F3("#e8c86a", X + 1, y - h3 * 0.55, 4.6, h3 * 0.55), F3("#22242a", X + 0.5, y - 6, 5.6, 6), poly(q, X + 1.4, y - h3 * 0.55, X + 5.2, y - h3 * 0.55, X + 5.2, y - h3 * 0.92, X + 1.4, y - h3 * 0.72);
+      else dot(q, X + 4, y - 5, 5), F3("#f1d9a0", X - 0.5, y - 9, 9, 2.4);
+      F3("rgba(255,255,255,.6)", X + 1.2, y - h3 * 0.7, 1.2, h3 * 0.5);
+    }
+  }));
+  for (const k of ["groA", "groB"]) cell(k, (w2, h) => boards(4, "#e9edf0", "#f6f8fa", w2, h, (y, s) => {
+    let X = 2;
+    while (X < 250) {
+      const q = pk(C4), n = 2 + R5(4) | 0, t2 = R5(), w3 = t2 < 0.4 ? 9 : t2 < 0.7 ? 13 : 7.5, h3 = s * (t2 < 0.4 ? 0.62 : t2 < 0.7 ? 0.9 : 0.94);
+      for (let i = 0; i < n && X < 250; i++) {
+        t2 < 0.7 ? rr(q, X, y - h3, w3 - 1, h3, t2 < 0.4 ? 2 : 0.5) : (rr(q, X, y - h3 * 0.72, w3 - 1, h3 * 0.72, 2), F3(q, X + 2, y - h3, w3 - 5, h3 * 0.3));
+        F3("rgba(255,255,255,.82)", X + 1.4, y - h3 * 0.56, w3 - 3.8, h3 * 0.26);
+        F3("rgba(0,0,0,.2)", X + w3 - 2, y - h3, 1, h3);
+        X += w3;
+      }
+    }
+    for (let X2 = 8; X2 < 250; X2 += 30) F3("#ffd23f", X2, y + 0.4, 11, 4);
+  }));
+  cell("fridge", (w2, h) => {
+    boards(4, "#cfeaf8", "#eaf6fc", w2, h, (y, s) => {
+      for (let X = 4; X < 250; X += 8.6) {
+        const q = pk(["#e5383b", "#ff8a1f", "#2f9e5a", "#1f6fd6", "#f7f6f2", "#7a4fc9", "#ffd23f"]);
+        rr(q, X, y - s * 0.7, 6.4, s * 0.7, 2);
+        F3("#ffffff", X + 0.5, y - s * 0.46, 5.4, 4);
+        F3("#4a525a", X + 2, y - s * 0.86, 2.4, s * 0.17);
+      }
+    });
+    for (const X of [0, 85, 170, 252]) F3("#5a636c", X, 0, 4, h);
+    x.globalAlpha = 0.2;
+    for (const X of [20, 105, 190]) poly("#ffffff", X + 24, 0, X + 44, 0, X + 14, h, X - 6, h);
+    x.globalAlpha = 1;
+  });
+  cell("screens", (w2, h) => {
+    grad(0, h, "#23262c", "#15171b");
+    [["#0f3a6a", "#5ee0ff"], ["#6a1f4a", "#ffb84a"], ["#0f4a34", "#b0ff6a"], ["#2a1f6a", "#ff7ad8"]].forEach(([a, b], i) => {
+      const X = 6 + i % 2 * 124, Y2 = 5 + (i >> 1) * 61;
+      F3("#050607", X, Y2, 118, 55);
+      const g = x.createLinearGradient(X, Y2, X + 118, Y2 + 55);
+      g.addColorStop(0, a);
+      g.addColorStop(1, b);
+      F3(g, X + 2.5, Y2 + 2.5, 113, 48);
+      if (i === 0) poly("rgba(255,255,255,.85)", X + 12, Y2 + 50, X + 42, Y2 + 18, X + 60, Y2 + 36, X + 78, Y2 + 12, X + 108, Y2 + 50);
+      else if (i === 1) dot("#fff1c0", X + 60, Y2 + 27, 14), F3("rgba(40,10,40,.7)", X + 2.5, Y2 + 36, 113, 14.5);
+      else if (i === 2) emo("⚽", X + 60, Y2 + 27, 26);
+      else for (let k = 0; k < 9; k++) F3("rgba(255,255,255,.8)", X + 14 + k * 10.5, Y2 + 46 - (k * 7 % 32) - 6, 7, (k * 7 % 32) + 6);
+    });
+  });
+  cell("phones", (w2, h) => {
+    grad(0, h, "#e9d9bf", "#d9c4a2");
+    for (let i = 0; i < 9; i++) {
+      const X = 9 + i * 28, big = i % 4 === 3;
+      F3("#c9ced4", X - 2, 92, big ? 28 : 18, 16);
+      rr("#0c0d10", X, 24, big ? 24 : 14, big ? 34 : 29, 3);
+      const g = x.createLinearGradient(X, 24, X + 14, 58);
+      g.addColorStop(0, pk(["#5ab0ff", "#ff8ad0", "#7cffc4", "#ffd23f"]));
+      g.addColorStop(1, pk(["#2f3f9f", "#7a2fc9", "#c8326a"]));
+      rr(g, X + 1.4, 26, big ? 21 : 11, big ? 30 : 25, 2);
+      F3("#ffffff", X, 70, big ? 24 : 14, 9);
+      F3("#8f969d", X + 2, 73, 9, 1.4);
+    }
+  });
+  cell("jewels", (w2, h) => {
+    grad(0, h, "#24365e", "#17233f");
+    for (let i = 0; i < 11; i++) for (let j = 0; j < 4; j++) {
+      const X = 13 + i * 23, Y2 = 17 + j * 31, q = pk(["#e8c04a", "#dfe6ee", "#e8c04a", "#f0b8a0"]);
+      x.strokeStyle = q;
+      x.lineWidth = 2.4;
+      x.beginPath();
+      j & 1 ? x.arc(X, Y2, 7, 0.4, 2.8) : x.arc(X, Y2, 6, 0, 7);
+      x.stroke();
+      dot(pk(["#dff6ff", "#ff5a7a", "#5affb0", "#6ab0ff"]), X, Y2 + (j & 1 ? 8 : -7), 3.2);
+      dot("#ffffff", X - 1, Y2 + (j & 1 ? 7 : -8), 1.1);
+    }
+  });
+  cell("watch", (w2, h) => boards(2, "#1b1a1f", "#d9b46a", w2, h, (y, s) => {
+    for (let X = 16; X < 250; X += 28) {
+      const q = pk(["#5a3218", "#17181b", "#c3c8ce", "#e8c04a", "#22335f"]);
+      poly("#efe6d6", X - 9, y, X + 9, y, X + 6, y - s * 0.8, X - 6, y - s * 0.8);
+      F3(q, X - 3.6, y - s * 0.88, 7.2, s * 0.84);
+      dot(q === "#17181b" ? "#c3c8ce" : "#e8c04a", X, y - s * 0.46, 8);
+      dot("#fbfaf6", X, y - s * 0.46, 6.2);
+      F3("#17181b", X - 0.6, y - s * 0.46 - 5, 1.3, 5);
+      F3("#17181b", X, y - s * 0.46 - 0.6, 4, 1.3);
+    }
+  }));
+  cell("menu", (w2, h) => {
+    F3("#1b1614", 0, 0, w2, h);
+    ["#c8461f", "#e8a03a", "#5a8a3a"].forEach((q, i) => {
+      const X = 6 + i * 83;
+      F3("#2a211d", X, 6, 78, 116);
+      F3(q, X, 6, 78, 16);
+      say(["HOT", "COLD", "SWEET"][i], X + 39, 14.5, 12, "#ffffff");
+      emo(["🍔", "🥤", "🍩"][i], X + 39, 44, 30);
+      for (let k = 0; k < 5; k++) F3("#e9dcc6", X + 6, 70 + k * 10, 34 + (k * 7 + i * 5) % 16, 3), F3("#ffd27a", X + 62, 70 + k * 10, 10, 3);
+    });
+  });
+  cell("pastry", (w2, h) => boards(2, "#f7ead2", "#ffffff", w2, h, (y, s, j) => {
+    for (let X = 16; X < 250; X += 28) {
+      const k = R5(5) | 0;
+      F3("#ffffff", X - 11, y - 3, 22, 3);
+      if (k === 0) emo("🥐", X, y - 15, 22);
+      else if (k === 1) dot(pk(["#f08ab0", "#6b3a1f", "#ffd9a0"]), X, y - 11, 11, 8), dot("#f7ead2", X, y - 11, 3.4, 2.6);
+      else if (k === 2) poly("#8a5a2f", X - 8, y - 12, X + 8, y - 12, X + 6, y - 3, X - 6, y - 3), dot(pk(["#fff1f4", "#f08ab0", "#6b3a1f"]), X, y - 15, 9, 7), dot("#d2232a", X, y - 22, 2.6);
+      else if (k === 3) F3("#fbf3e4", X - 10, y - 22, 20, 19), F3("#c8326a", X - 10, y - 15, 20, 3), F3("#6b3a1f", X - 10, y - 24, 20, 4);
+      else dot("#c98a3c", X, y - 8, 12, 6), dot("#e0a860", X - 1, y - 10, 9, 3.6);
+    }
+  }));
+  cell("candy", (w2, h) => {
+    F3("#3a0f1c", 0, 0, w2, h);
+    for (let i = 0; i < 4; i++) {
+      const X = 6 + i * 63;
+      rr("rgba(255,255,255,.18)", X, 8, 56, 86, 8);
+      for (let k = 0; k < 90; k++) dot(i === 0 ? pk(["#fff3c8", "#ffe49a", "#f7d060"]) : pk(["#ff4a6a", "#ffd23f", "#5ee07a", "#5ab0ff", "#c06aff", "#ff9a3c"]), X + 5 + R5(46), 32 + R5(58), i === 0 ? 5 : 3.6);
+      F3("#e8c04a", X - 1, 94, 58, 6);
+      rr("#d2232a", X + 8, 102, 40, 24, 3);
+      for (let k = 0; k < 4; k++) F3("#ffffff", X + 12 + k * 9, 102, 4, 24);
+    }
+  });
+  cell("games", (w2, h) => boards(3, "#16181d", "#39ff8a", w2, h, (y, s) => {
+    for (let X = 4; X < 236; X += 21) {
+      const q = pk(["#1f6fd6", "#2f9e5a", "#d2232a", "#7a4fc9", "#e8a020"]);
+      F3(q, X, y - s * 0.9, 18, s * 0.9);
+      const g = x.createLinearGradient(X, y - s, X + 18, y);
+      g.addColorStop(0, pk(C4));
+      g.addColorStop(1, "#101218");
+      F3(g, X + 1.5, y - s * 0.74, 15, s * 0.7);
+      dot("rgba(255,255,255,.75)", X + 9, y - s * 0.42, 4);
+      F3("#ffffff", X + 3, y - s * 0.17, 12, 2.4);
+    }
+  }));
+  cell("lamps", (w2, h) => boards(2, "#efe6d6", "#b98a5a", w2, h, (y, s) => {
+    for (let X = 18; X < 246; X += 34) {
+      const k = R5(3) | 0;
+      if (k === 0) {
+        const g = x.createRadialGradient(X, y - 40, 2, X, y - 40, 26);
+        g.addColorStop(0, "rgba(255,226,150,.9)");
+        g.addColorStop(1, "rgba(255,226,150,0)");
+        F3(g, X - 26, y - 66, 52, 52);
+        F3("#8a6a3a", X - 1.4, y - 30, 2.8, 30);
+        poly("#fff0cc", X - 7, y - 50, X + 7, y - 50, X + 13, y - 30, X - 13, y - 30);
+        dot("#8a6a3a", X, y - 1, 8, 2.4);
+      } else if (k === 1) {
+        rr(pk(["#2f6a6a", "#c8643a", "#f7f4ee", "#33436a"]), X - 8, y - 28, 16, 28, 7);
+        for (let i = 0; i < 5; i++) {
+          x.strokeStyle = "#5a7a3a";
+          x.lineWidth = 1.6;
+          x.beginPath();
+          x.moveTo(X, y - 26);
+          x.quadraticCurveTo(X + (i - 2) * 5, y - 44, X + (i - 2) * 9, y - 50);
+          x.stroke();
+          dot("#f0a0b0", X + (i - 2) * 9, y - 51, 3);
+        }
+      } else {
+        F3("#3a2a1c", X - 12, y - 34, 24, 32);
+        grad(y - 31, 26, pk(["#9fd0f2", "#ffd0a0", "#c8e0a0"]), pk(["#2f6a4a", "#c8643a", "#33436a"]), X - 9, 18);
+      }
+    }
+  }));
+  cell("home", (w2, h) => boards(2, "#d9d3c6", "#ffffff", w2, h, (y, s, j) => {
+    for (let X = 6; X < 226; X += 37) if (j) {
+      for (let i = 0; i < 4; i++) rr(pk(["#e8d4b8", "#7f97a8", "#c8643a", "#f7f4ee", "#5a7a6a"]), X, y - (i + 1) * 8, 31, 7.4, 3);
+    } else {
+      const q = pk(["#c8643a", "#2f6a6a", "#e8b04a", "#8a4a6a", "#5f7a94"]);
+      rr(q, X, y - 32, 31, 32, 8);
+      for (let i = 0; i < 4; i++) F3("rgba(255,255,255,.4)", X + 3, y - 27 + i * 7, 25, 2);
+    }
+  }));
+  cell("gym", (w2, h) => boards(2, "#2a2e35", "#5ee0ff", w2, h, (y, s, j) => {
+    for (let X = 6; X < 236; X += j ? 32 : 27) if (j) {
+      const q = pk(["#17181b", "#e5383b", "#1f6fd6", "#8f97a5"]);
+      F3("#c3c8ce", X + 6, y - 11, 15, 4);
+      for (const o of [0, 21]) rr(q, X + o, y - 19, 7, 19, 2);
+    } else dot(pk(["#e8743a", "#7a4fc9", "#22a3a8", "#e5383b"]), X + 11, y - 12, 12), dot("rgba(255,255,255,.35)", X + 7, y - 17, 4);
+  }));
+  cell("plants", (w2, h) => {
+    x.clearRect(0, 0, w2, h);
+    grad(0, h, "#dfeadb", "#c9d8c4");
+    for (let X = 12; X < 250; X += 23) {
+      const n = 9;
+      for (let i = 0; i < n; i++) {
+        const t2 = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.4, l = R5(66, 40);
+        x.save();
+        x.translate(X, 100);
+        x.rotate(t2);
+        dot(pk(["#3f7a3a", "#5a9a4a", "#2f6a3a", "#7ab05a"]), l * 0.55, 0, l * 0.5, 5);
+        x.restore();
+      }
+      poly(pk(["#c8643a", "#f7f4ee", "#33436a"]), X - 9, 98, X + 9, 98, X + 7, 126, X - 7, 126);
+    }
+  });
+  /* the posters */
+  [["fash1", "#f2c9c0", "#c8326a", "NEW IN"], ["fash2", "#bcd4e6", "#1f3f6a", "DENIM"], ["fash3", "#e9dfc4", "#7a4a1c", "AUTUMN"]].forEach(([k, bg, q, t2], i) => cell(k, (w2, h) => {
+    grad(0, h, bg, "#ffffff", 0, w2);
+    dot("rgba(255,255,255,.5)", 64, 82, 52);
+    const sk = ["#8a5a3c", "#e6b48f", "#5a3a26"][i], hr = ["#17181b", "#6b4428", "#17181b"][i];
+    dot(hr, 64, 47, 18, 20);
+    if (i) rr(hr, 46, 46, 36, 44, 12);
+    F3(sk, 58, 58, 12, 16);
+    dot(sk, 64, 49, 12.5, 15);
+    F3("#17181b", 52, 45, 24, 6);
+    poly(q, 38, 74, 56, 69, 72, 69, 90, 74, 100, 140, 86, 143, 84, 112, 84, 160, 44, 160, 44, 112, 42, 143, 28, 140);
+    poly("rgba(255,255,255,.85)", 56, 69, 72, 69, 64, 88);
+    F3("rgba(0,0,0,.12)", 62, 90, 3, 70);
+    F3(q, 0, 160, w2, 32);
+    say(t2, 64, 177, 22, "#ffffff", 900, 116);
+  }));
+  [["film1", "#0d1b3a", "#ff6a3a", "DEEP TROUBLE", "🐙"], ["film2", "#3a0d12", "#ffd23f", "HOT PURSUIT 9", "🚓"], ["film3", "#0f2a1c", "#8affa0", "MOSTLY GHOSTS", "👻"]].forEach(([k, bg, q, t2, e]) => cell(k, (w2, h) => {
+    grad(0, h, bg, "#050507", 0, w2);
+    const g = x.createRadialGradient(64, 82, 6, 64, 82, 66);
+    g.addColorStop(0, q);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    x.globalAlpha = 0.75;
+    F3(g, 0, 10, w2, 150);
+    x.globalAlpha = 1;
+    emo(e, 64, 84, 74);
+    say(t2, 64, 152, 21, "#ffffff", 900, 116);
+    for (let i = 0; i < 3; i++) F3("rgba(255,255,255,.4)", 24 + i * 8, 167 + i * 5, 80 - i * 16, 2);
+  }));
+  cell("food", (w2, h) => {
+    grad(0, h, "#ffce5a", "#ff8a2a", 0, w2);
+    emo("🍟", 64, 70, 78);
+    say("SNACK", 64, 136, 30, "#7a1a10", 900, 116);
+    say("O'CLOCK", 64, 164, 26, "#ffffff", 900, 116);
+  });
+  cell("sale", (w2, h) => {
+    F3("#d2232a", 0, 0, w2, h);
+    x.globalAlpha = 0.18;
+    for (let i = -8; i < 12; i++) poly("#ffffff", i * 24, 0, i * 24 + 11, 0, i * 24 + 71, h, i * 24 + 60, h);
+    x.globalAlpha = 1;
+    say("SALE", 64, 66, 48, "#ffffff", 900, 112);
+    dot("#ffe14a", 64, 130, 34);
+    say("50%", 64, 126, 26, "#d2232a", 900, 60);
+    say("OFF", 64, 145, 14, "#d2232a", 900, 60);
+  });
+  cell("wood", (w2, h) => {
+    F3("#ead9bd", 0, 0, w2, h);
+    for (let j = 0; j < 4; j++) {
+      F3(`rgba(120,80,40,${0.05 + R5(0.12)})`, 0, j * 16, w2, 16);
+      for (let i = 0; i < 16; i++) F3("rgba(110,70,30,.13)", R5(w2), j * 16 + R5(15), R5(90, 20), 1);
+      F3("rgba(70,40,15,.35)", 0, j * 16, w2, 1);
+      F3("rgba(70,40,15,.35)", (j * 97 + 40) % w2, j * 16, 1.2, 16);
+    }
+  });
+  cell("rug", (w2, h) => {
+    F3("#ffffff", 0, 0, w2, h);
+    F3("rgba(0,0,0,.28)", 0, 0, w2, 5);
+    F3("rgba(0,0,0,.28)", 0, h - 5, w2, 5);
+    for (let i = 0; i < 16; i++) poly("rgba(0,0,0,.16)", i * 16, 32, i * 16 + 8, 14, i * 16 + 16, 32, i * 16 + 8, 50), poly("rgba(255,255,255,.7)", i * 16 + 4, 32, i * 16 + 8, 23, i * 16 + 12, 32, i * 16 + 8, 41);
+  });
+  cell("tile", (w2, h) => {
+    F3("#ffffff", 0, 0, w2, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if (i + j & 1) F3("rgba(0,0,0,.2)", i * 32, j * 32, 32, 32);
+  });
+  cell("cloth", (w2, h) => {
+    F3("#ffffff", 0, 0, w2, h);
+    for (let i = 0; i < w2; i += 4) for (let j = 0; j < h; j += 4) F3((i + j) / 4 & 1 ? "rgba(0,0,0,.09)" : "rgba(0,0,0,.02)", i, j, 4, 4);
+    for (const X of [0, 62, 126]) F3("rgba(0,0,0,.25)", X, 0, 2.4, h);
+  });
+  cell("slat", (w2, h) => {
+    F3("#ffffff", 0, 0, w2, h);
+    for (let i = 0; i < w2; i += 8) F3("rgba(0,0,0,.32)", i + 5, 0, 3, h), F3("rgba(0,0,0,.08)", i, 0, 1.5, h);
+  });
+  const t2 = new THREE5.CanvasTexture(cv);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return _goodsMat = new THREE5.MeshBasicMaterial({ map: t2, vertexColors: true });
+}
+/* the pen a shop's drawn with: u runs in from the shop front, y up, v along it. sx: which side of the mall. Faces are "-u" (towards the corridor), "+u", "+v", "-v" and "t" (on top) */
+function goodsPen(A, xo, sx, zc) {
+  const O2 = A.goods = A.goods || { p: [], t: [], c: [], n: 0 }, col3 = new THREE5.Color(), SH = { "-u": 0.9, "+u": 0.8, "+v": 0.84, "-v": 0.84, t: 1 };
+  const quad = (P, k, tint, sh, ao = 1, flip = false) => {
+    const [X, Y2, w2, h] = GOODS_AT[k] || GOODS_AT.w, e = k === "w" || !GOODS_AT[k] ? 20 : 1.5, m = sx < 0 !== flip, u0 = (X + (m ? w2 - e : e)) / 1024, u1 = (X + (m ? e : w2 - e)) / 1024, v0 = 1 - (Y2 + h - e) / 1024, v1 = 1 - (Y2 + e) / 1024;
+    const UV = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    col3.set(tint || "#ffffff");
+    for (const i of sx > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+      const [a, b, c] = P[i], q = sh * (i < 2 ? ao : 1);
+      O2.p.push(xo + sx * a, b, zc + c);
+      O2.t.push(...UV[i]);
+      O2.c.push(col3.r * q, col3.g * q, col3.b * q);
+    }
+    O2.n += 2;
+  };
+  const Q = {
+    O2,
+    /* one flat piece, w2 across and h tall (or deep), centred on u, y, v. lit: shines by itself */
+    face(d, w2, h, u, y, v, k, tint, lit) {
+      const a = w2 / 2, b = h / 2, P = d === "-u" ? [[u, y - b, v - a], [u, y - b, v + a], [u, y + b, v + a], [u, y + b, v - a]] : d === "+u" ? [[u, y - b, v + a], [u, y - b, v - a], [u, y + b, v - a], [u, y + b, v + a]] : d === "+v" ? [[u - a, y - b, v], [u + a, y - b, v], [u + a, y + b, v], [u - a, y + b, v]] : d === "-v" ? [[u + a, y - b, v], [u - a, y - b, v], [u - a, y + b, v], [u + a, y + b, v]] : [[u - a, y, v + b], [u + a, y, v + b], [u + a, y, v - b], [u - a, y, v - b]];
+      quad(P, k, tint, lit ? 1.12 : SH[d], !lit && d !== "t" && y - b < 0.12 ? 0.72 : 1);
+    },
+    /* a box: only the sides anyone sees. ks: a picture for some of them */
+    box(du, h, dv, u, y, v, c, f = "t-u+u+v-v", ks = {}, lit) {
+      if (f.includes("t")) Q.face("t", du, dv, u, y + h / 2, v, ks.t || ks.all || "w", c, lit);
+      if (f.includes("-u")) Q.face("-u", dv, h, u - du / 2, y, v, ks["-u"] || ks.all || "w", c, lit);
+      if (f.includes("+u")) Q.face("+u", dv, h, u + du / 2, y, v, ks["+u"] || ks.all || "w", c, lit);
+      if (f.includes("+v")) Q.face("+v", du, h, u, y, v + dv / 2, ks["+v"] || ks.all || "w", c, lit);
+      if (f.includes("-v")) Q.face("-v", du, h, u, y, v - dv / 2, ks["-v"] || ks.all || "w", c, lit);
+    },
+    /* something round: rings of [radius, height, sideways squash], n sides */
+    turn(R5, n, u, v, c, k = 1) {
+      const pt = (r, i) => {
+        const t2 = i / n * Math.PI * 2;
+        return [u + Math.sin(t2) * r[0] * (r[2] || 1) * k, r[1], v + Math.cos(t2) * r[0]];
+      };
+      for (let j = 0; j < R5.length - 1; j++) for (let i = 0; i < n; i++) {
+        const t2 = (i + 0.5) / n * Math.PI * 2, up = R5[j][0] - R5[j + 1][0];
+        quad([pt(R5[j], i), pt(R5[j], i + 1), pt(R5[j + 1], i + 1), pt(R5[j + 1], i)], "w", c, Math.min(1, 0.84 - Math.sin(t2) * 0.1 + (up > 0.02 ? 0.1 : up < -0.02 ? -0.12 : 0)));
+      }
+    }
+  };
+  return Q;
+}
+function goodsMesh(O2) {
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(O2.p, 3));
+  g.setAttribute("uv", new THREE5.Float32BufferAttribute(O2.t, 2));
+  g.setAttribute("color", new THREE5.Float32BufferAttribute(O2.c, 3));
+  g.computeBoundingSphere();
+  return new THREE5.Mesh(g, goodsMat());
+}
+/* fitting out one shop, w2 wide and nine metres deep. The till's at u = 6.4; the walk in from the front down to it stays clear */
+function mallFit(kind, P, wall, w2, rnd, ac, bg, cab, Q) {
+  const COL = ["#d2352c", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#7a5cc0", "#f08ab0", "#22a3a8", "#2b2d31", "#b98a5a"], pick = () => COL[rnd() * COL.length | 0], hw = w2 / 2, e = hw - 0.16, reps = Math.max(1, Math.round(w2 / 10)), wd = "#c9a57a", dk = "#23262b", one = (l) => l[rnd() * l.length | 0], sides = [-1, 1], to = (s) => s > 0 ? "-v" : "+v";
+  /* against a side wall: bays of shelves, uprights between, a lit header along the top */
+  const bays = (s, ks, y0, h, u0, u1, fr = wd, dp = 0.34, head = "#fff3d6") => {
+    const n = Math.max(1, Math.round((u1 - u0) / 2.05)), p = (u1 - u0) / n, v = s * (e - dp);
+    for (let i = 0; i < n; i++) Q.face(to(s), p - 0.08, h, u0 + (i + 0.5) * p, y0 + h / 2, v, ks[i % ks.length]);
+    for (let i = 0; i <= n; i++) Q.box(0.08, y0 + h + 0.12, dp + 0.05, u0 + i * p, (y0 + h + 0.12) / 2, s * (e - dp / 2), fr, i ? "-u" + to(s) : "-u" + to(s));
+    Q.face(to(s), u1 - u0, 0.2, (u0 + u1) / 2, y0 + h + 0.12, v - s * 0.02, "w", head, 1);
+    Q.face("t", u1 - u0, dp, (u0 + u1) / 2, y0 + h + 0.22, s * (e - dp / 2), "w", fr);
+    if (y0 > 0.12) Q.face(to(s), u1 - u0, y0, (u0 + u1) / 2, y0 / 2, v - s * 0.02, "slat", fr);
+  }, posters = (s, l, y, u0, st, k = 1) => l.forEach((q, i) => {
+    Q.box(0.96 * k, 1.42 * k, 0.05, u0 + i * st, y, s * (e - 0.03), dk, to(s) + "t");
+    Q.face(to(s), 0.88 * k, 1.34 * k, u0 + i * st, y, s * (e - 0.065), q, "#ffffff", 1);
+  }), table = (u, v, du, dv, h, c, k, col2) => {
+    wall(u, v, du, dv);
+    Q.box(du, 0.07, dv, u, h, v, c, "t-u+u+v-v", { t: k || "wood" });
+    for (const a of sides) Q.box(0.07, h, dv - 0.2, u + a * (du / 2 - 0.12), h / 2, v, col2 || dk, "-u+u+v-v");
+  }, rail = (u, v, l) => {
+    /* a rail of clothes you can walk round */
+    wall(u, v, l, 0.5);
+    Q.face("+v", l - 0.1, 1.2, u, 0.98, v + 0.2, one(["hangA", "hangB", "hangC"]));
+    Q.face("-v", l - 0.1, 1.2, u, 0.98, v - 0.2, one(["hangA", "hangB", "hangC"]));
+    Q.face("-u", 0.4, 1.02, u - l / 2 + 0.05, 1, v, "cloth", pick());
+    Q.face("+u", 0.4, 1.02, u + l / 2 - 0.05, 1, v, "cloth", pick());
+    Q.face("t", l - 0.1, 0.4, u, 1.5, v, "slat", "#7d7975");
+    for (const a of sides) Q.box(0.05, 1.66, 0.05, u + a * l / 2, 0.83, v, "#c3c8ce", "-u+u+v-v"), Q.box(0.06, 0.05, 0.56, u + a * l / 2, 0.03, v, "#c3c8ce", "t-u+u");
+    Q.box(l, 0.04, 0.05, u, 1.66, v, "#d9dee3", "t+v-v");
+  }, dummy = (u, v, k = 0.12) => {
+    /* a shop window figure on a round plinth, in an outfit */
+    const a = pick(), b = one(["#2b3442", "#3f5f8f", "#17181b", "#c9b48a"]), sk = "#efe6da", dr = rnd() < 0.4;
+    Q.turn([[0.36, 0], [0.36, k], [0, k]], 10, u, v, "#f6f2ea");
+    if (dr) Q.turn([[0.27, k + 0.36], [0.2, k + 0.72], [0.13, k + 1.02]], 8, u, v, a, 0.82), Q.turn([[0.045, k], [0.05, k + 0.4]], 6, u, v - 0.08, sk), Q.turn([[0.045, k], [0.05, k + 0.4]], 6, u, v + 0.08, sk);
+    else for (const s of sides) Q.turn([[0.055, k], [0.065, k + 0.42], [0.09, k + 0.9]], 6, u, v + s * 0.09, b);
+    Q.turn([[0.15, k + 0.88, 0.72], [0.135, k + 1.05, 0.72], [0.2, k + 1.34, 0.6], [0.19, k + 1.42, 0.55], [0.05, k + 1.47]], 8, u, v, a);
+    for (const s of sides) Q.turn([[0.034, k + 0.82], [0.05, k + 1.1], [0.055, k + 1.4]], 5, u + 0.02, v + s * 0.235, a);
+    Q.turn([[0.045, k + 1.45], [0.045, k + 1.53], [0.088, k + 1.62], [0.092, k + 1.7], [0.05, k + 1.78], [0, k + 1.79]], 8, u, v, sk);
+  }, plant = (u, v, h = 1.1) => {
+    Q.box(0.36, 0.4, 0.36, u, 0.2, v, "#f2ede4", "-u+v-v");
+    for (const d of ["+v", "-v", "-u"]) Q.face(d, 0.7, h, u, 0.36 + h / 2, v, "w", "#4f8a45");
+  }, back = (k, tint, h = 1.7, w3 = Math.min(w2 - 1.6, 7)) => {
+    /* the wall behind the till: a framed feature with light spilling down it */
+    const n = Math.max(1, Math.round(w3 / 2.6));
+    Q.face("-u", w3 + 0.24, h + 0.24, 8.88, 1.35 + h / 2, 0, "slat", bg);
+    for (let i = 0; i < n; i++) Q.face("-u", w3 / n - 0.06, h, 8.84, 1.35 + h / 2, (i + 0.5 - n / 2) * w3 / n, Array.isArray(k) ? k[i % k.length] : k, tint, 1);
+    Q.box(0.2, 0.09, w3 + 0.3, 8.78, 1.35 + h + 0.18, 0, "#fff3d6", "t-u", {}, 1);
+  }, mat5 = (u, v, du, dv, k, c) => Q.face("t", du, dv, u, 0.034, v, k, c);
+  /* lamps hanging over the till, whatever the shop */
+  for (const v of [-1, 0, 1]) Q.turn([[0.19, 2.42], [0.05, 2.7], [0.012, 3.6]], 6, 6.3, v * Math.min(1.2, w2 / 7), ac);
+  const step = (f, n = reps, st = 7) => {
+    for (let i = 0; i < n; i++) f((i - (n - 1) / 2) * st, i);
+  };
+  if (kind === "clothes" || kind === "dept") {
+    for (const s of sides) {
+      bays(s, ["hangA", "hangC", "fold", "hangB"], 0.34, 1.5, 0.9, 8.2);
+      posters(s, ["fash1", "fash2", "fash3"].slice(0, 3), 2.98, 2.2, 2.3, 0.86);
+      dummy(0.72, s * (hw - 1.05));
+      if (w2 > 9) dummy(0.72, s * (hw - 1.95));
+      wall(4.5, s * (hw - 0.3), 7.3, 0.5);
+    }
+    back(["fash2", "fold", "fash1"].slice(0, 3), "#ffffff", 1.6);
+    step((v, i) => {
+      const o = reps > 1 ? 0 : -1.75;
+      table(3.2, v + o, 1.5, 1.2, 0.78, "#e6d2b0", "fold");
+      for (const s of sides) Q.box(0.42, 0.2, 0.36, 3.2 + s * 0.4, 0.92, v + o - s * 0.2, pick(), "t-u+u+v-v", { all: "cloth" });
+      rail(3.2, v + (reps > 1 ? 2.6 : 1.8), 2.3);
+      mat5(3.2, v, 2.9, 5.6, "rug", ["#d9c4a8", "#b8c4d0", "#d8b8b8"][i % 3]);
+    });
     if (kind === "dept") for (const v of [-2.5, 2.5]) {
-      P("glass", 0.7, 0.35, 1.8, 1.8, 1.05, v, "#ffffff");
-      P("solid", 0.7, 0.85, 1.8, 1.8, 0.43, v, "#f6f1ec");
-      for (let k = 0; k < 6; k++) P("glow", 0.1, 0.2, 0.1, 1.8, 1, v - 0.7 + k * 0.28, ["#ffc7da", "#cfe8ff", "#ffe6a8"][k % 3]);
       wall(1.8, v, 0.8, 1.9);
+      Q.box(0.7, 0.85, 1.8, 1.8, 0.43, v, "#f6f1ec", "-u+u+v-v", { all: "slat" });
+      Q.face("t", 0.66, 1.74, 1.8, 0.87, v, "jewels", "#ffe9f0", 1);
+      Q.face("-u", 1.7, 0.34, 1.62, 1.05, v, "cosm");
+      Q.face("+u", 1.7, 0.34, 1.98, 1.05, v, "cosm");
+      P("glass", 0.7, 0.38, 1.8, 1.8, 1.07, v, "#ffffff");
     }
   } else if (kind === "tech") {
-    for (let i = 0; i < reps; i++) for (const s of [-1.9, 1.9]) {
-      const v = (i - (reps - 1) / 2) * 9 + s;
-      table(3.4, v, 3.4, 1, 0.9, "#c9a57a");
-      for (let k = 0; k < 5; k++) {
-        P("solid", 0.34, 0.02, 0.24, 2.1 + k * 0.65, 0.94, v, "#1a1c20");
-        P("glow", 0.02, 0.26, 0.38, 2.1 + k * 0.65, 1.08, v, ["#5ab0ff", "#7cffc4", "#ff9ad5"][(k + i) % 3]);
+    step((v0, i) => {
+      for (const s of [-1.9, 1.9]) {
+        const v = v0 + s;
+        table(3.4, v, 3.4, 1, 0.9, "#f0dfc2", "phones");
+        for (let k = 0; k < 4; k++) {
+          const u = 2.2 + k * 0.8;
+          Q.face("+v", 0.5, 0.32, u, 1.13, v + 0.05, "screens", "#ffffff", 1);
+          Q.face("-v", 0.5, 0.32, u, 1.13, v - 0.05, "screens", "#ffffff", 1);
+          Q.box(0.52, 0.03, 0.34, u, 0.95, v, "#b8bdc4", "t+v-v");
+        }
       }
+      mat5(3.4, v0, 4.4, 5.8, "tile", "#c9d2da");
+    }, reps, 9);
+    for (const s of sides) {
+      for (let k = 0; k < 3; k++) {
+        Q.box(1.95, 1.16, 0.1, 1.9 + k * 2.15, 2.15, s * (e - 0.05), "#0b0c0e", "t" + to(s));
+        Q.face(to(s), 1.86, 1.07, 1.9 + k * 2.15, 2.15, s * (e - 0.11), "screens", "#ffffff", 1);
+      }
+      bays(s, ["games", "watch", "games"], 0.12, 1.1, 0.95, 7.2, "#30353d", 0.3, ac);
     }
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
-      P("solid", 1.7, 1, 0.08, 1.8 + k * 2.1, 2.2, s * (hw - 0.2), "#0b0c0e");
-      P("glow", 1.55, 0.86, 0.02, 1.8 + k * 2.1, 2.2, s * (hw - 0.26), ["#3ddc84", "#ff8a3d", "#5ab0ff"][(k + (s > 0 ? 1 : 0)) % 3]);
-    }
+    back("screens", "#ffffff", 1.8);
   } else if (kind === "jewel") {
     for (const v of [-2.6, 2.6]) {
-      P("solid", 4.4, 0.8, 0.8, 3.6, 0.4, v, "#2a1f1a");
-      P("glass", 4.4, 0.34, 0.8, 3.6, 0.98, v, "#ffffff");
-      P("solid", 4.5, 0.04, 0.86, 3.6, 1.17, v, "#c9a24a");
-      P("solid", 4.2, 0.03, 0.6, 3.6, 0.83, v, "#1b2a4a");
-      for (let k = 0; k < 12; k++) P("glow", 0.07, 0.07, 0.07, 1.7 + k * 0.34, 0.9, v + (k % 2 ? 0.16 : -0.14), k % 3 ? "#ffe9a8" : "#dff4ff");
       wall(3.6, v, 4.4, 0.8);
+      Q.box(4.4, 0.8, 0.8, 3.6, 0.4, v, "#4a3224", "-u+u+v-v", { all: "slat" });
+      for (const s of sides) Q.face("t", 2.1, 0.68, 3.6 + s * 1.08, 0.83, v, "jewels", "#ffffff", 1);
+      P("glass", 4.4, 0.34, 0.8, 3.6, 0.98, v, "#ffffff");
+      Q.box(4.5, 0.05, 0.05, 3.6, 1.17, v - 0.4, "#d9b45a", "t+v-v");
+      Q.box(4.5, 0.05, 0.05, 3.6, 1.17, v + 0.4, "#d9b45a", "t+v-v");
+      for (let k = 0; k < 3; k++) Q.turn([[0.05, 1.18], [0.045, 1.28], [0.1, 1.36], [0.09, 1.46], [0.03, 1.5], [0.03, 1.56]], 7, 2.2 + k * 1.4, v, "#2a2530");
     }
-    for (const s of [-1, 1]) P("glow", 6, 1.2, 0.04, 4, 2, s * (hw - 0.16), "#fff0cf");
+    mat5(3.6, 0, 5, 2.4, "rug", "#8a2a3a");
+    for (const s of sides) bays(s, ["watch", "jewels"], 0.95, 1.05, 1, 7.2, "#5a3c28", 0.28), posters(s, ["fash1", "fash3"], 2.98, 2.6, 3, 0.8), wall(4.1, s * (hw - 0.25), 6.2, 0.4);
+    back(["watch", "jewels"], "#ffffff", 1.3);
   } else if (kind === "food") {
-    for (let i = 0; i < reps * 2; i++) for (const u of [2, 4.2]) {
-      const v = (i - (reps * 2 - 1) / 2) * (w2 - 3) / (reps * 2) * 1.05;
-      P("solid", 0.8, 0.05, 0.8, u, 0.75, v, "#efe9dd");
-      P("solid", 0.08, 0.75, 0.08, u, 0.37, v, "#5a636c");
-      for (const s of [-1, 1]) P("solid", 0.36, 0.45, 0.36, u, 0.22, v + s * 0.72, ac);
+    const n = reps * 2;
+    for (let i = 0; i < n; i++) for (const u of [2, 4.2]) {
+      const v = (i - (n - 1) / 2) * (w2 - 3) / n * 1.05;
       wall(u, v, 0.8, 1.6);
+      Q.turn([[0.42, 0.72], [0.42, 0.76], [0, 0.76]], 12, u, v, "#f4ead6");
+      Q.turn([[0.24, 0.02], [0.04, 0.06], [0.04, 0.72]], 8, u, v, dk);
+      Q.box(0.16, 0.12, 0.1, u + 0.12, 0.82, v - 0.1, "#c8402a", "t-u+u+v-v");
+      for (const s of sides) {
+        Q.box(0.42, 0.06, 0.4, u, 0.46, v + s * 0.74, ac, "t-u+u+v-v");
+        Q.box(0.42, 0.44, 0.05, u, 0.72, v + s * 0.94, ac, "t-u+u+v-v", { "+v": "slat", "-v": "slat" });
+        for (const a of sides) Q.box(0.04, 0.44, 0.36, u + a * 0.17, 0.22, v + s * 0.74, dk, "-u+u");
+      }
     }
-    P("glow", 0.05, 1, Math.min(6, w2 - 3), 8.75, 2.6, 0, "#ffe9b8");
-    P("solid", 0.05, 1.2, Math.min(6.2, w2 - 2.8), 8.82, 2.6, 0, "#2a1a10");
+    mat5(3.2, 0, 5, w2 - 1, "tile", "#f0e4d0");
+    back("menu", "#ffffff", 1.3, Math.min(6, w2 - 2.4));
     P("glass", 0.7, 0.5, 1.6, 6.4, 1.36, 0.9, "#ffffff");
-    for (let k = 0; k < 6; k++) P("solid", 0.18, 0.1, 0.18, 6.3, 1.18, 0.35 + k * 0.22, ["#c98a3c", "#6b3a1f", "#f2c9d4"][k % 3]);
+    Q.face("-u", 1.5, 0.42, 6.2, 1.34, 0.9, "pastry", "#ffffff", 1);
+    Q.box(0.4, 0.42, 0.5, 6.5, 1.32, -0.35, "#c3c8ce", "t-u+u+v-v");
+    for (const s of sides) posters(s, ["food", "food"], 2.1, 2, 3.4), Q.face(to(s), 7.6, 1, 4.4, 0.52, s * (e - 0.03), "slat", wd), plant(0.7, s * (hw - 0.6), 0.9);
   } else if (kind === "toys" || kind === "books") {
-    for (const s of [-1, 1]) {
-      const v = s * (hw - 0.4);
-      P("solid", 7.4, 2.6, 0.06, 4.6, 1.3, v + s * 0.2, kind === "books" ? "#5a3b22" : "#ffffff");
-      for (let r = 0; r < 5; r++) {
-        P("solid", 7.4, 0.04, 0.36, 4.6, 0.2 + r * 0.5, v, kind === "books" ? "#6b482b" : "#f4f1ea");
-        for (let k = 0; k < 16; k++) P("solid", kind === "books" ? 0.34 : 0.4, 0.3 + rnd() * 0.12, 0.24, 1.15 + k * 0.46, 0.4 + r * 0.5, v, pick());
+    const bk = kind === "books";
+    for (const s of sides) bays(s, bk ? ["books"] : ["toys", "games"], 0.1, 2.35, 0.9, 8.2, bk ? "#6b482b" : "#ff8a3a", 0.36, bk ? "#ffe6b0" : "#ffffff"), wall(4.5, s * (hw - 0.3), 7.3, 0.5);
+    step((v, i) => {
+      table(3.4, v, 1.7, 1.2, 0.72, bk ? "#8a6a4a" : "#5ab0ff", "wood");
+      if (bk) for (let k = 0; k < 6; k++) Q.box(0.3, 0.12 + (k * 5 % 4) * 0.05, 0.24, 2.85 + k % 3 * 0.5, 0.82 + (k * 5 % 4) * 0.025, v - 0.26 + (k / 3 | 0) * 0.5, pick(), "t-u+u+v-v");
+      else {
+        /* a big bear on the table */
+        Q.turn([[0, 0.76], [0.24, 0.82], [0.27, 1.02], [0.16, 1.24], [0.19, 1.3], [0.2, 1.46], [0, 1.6]], 9, 3.4, v, "#b0763e");
+        for (const s of sides) Q.turn([[0, 1.5], [0.07, 1.55], [0, 1.64]], 6, 3.4, v + s * 0.14, "#8a5a2c"), Q.turn([[0, 0.78], [0.1, 0.84], [0, 0.94]], 6, 3.18, v + s * 0.2, "#c98f58");
+        Q.box(0.03, 0.04, 0.05, 3.2, 1.4, v, "#17181b", "-u");
       }
-    }
-    for (let i = 0; i < reps; i++) {
-      const v = (i - (reps - 1) / 2) * 8;
-      table(3.4, v, 1.6, 1.2, 0.7, "#8a6a4a");
-      for (let k = 0; k < 8; k++) P("solid", 0.3, 0.1 + rnd() * 0.25, 0.24, 2.8 + k % 4 * 0.4, 0.82, v - 0.25 + (k >> 2) * 0.5, pick());
-    }
+      mat5(3.4, v, 3.4, 3.2, bk ? "rug" : "tile", bk ? "#9a4a3a" : "#ffd23f");
+      if (reps > 1) table(3.4, v + 3.8, 2.6, 0.7, 1.1, wd, "wood"), Q.face("+v", 2.5, 1, 3.4, 0.55, v + 4.12, bk ? "books" : "toys"), Q.face("-v", 2.5, 1, 3.4, 0.55, v + 3.48, bk ? "books" : "toys");
+    }, reps, 8);
+    back(bk ? "books" : "toys", "#ffffff", 1.7);
   } else if (kind === "beauty") {
-    for (const s of [-1, 1]) {
-      const v = s * (hw - 0.35);
-      P("glow", 7, 2, 0.04, 4.4, 1.5, v + s * 0.16, "#fff3f7");
-      for (let r = 0; r < 4; r++) {
-        P("solid", 7, 0.03, 0.3, 4.4, 0.6 + r * 0.5, v, "#ffffff");
-        for (let k = 0; k < 17; k++) P("solid", 0.12, 0.14 + rnd() * 0.16, 0.12, 1.1 + k * 0.41, 0.72 + r * 0.5, v, ["#ff8ab8", "#e8b04a", "#7a5cff", "#22a3a8", "#2b2d31", "#f2ede4"][rnd() * 6 | 0]);
-      }
-    }
+    for (const s of sides) bays(s, ["cosm"], 0.42, 1.55, 0.9, 8.1, "#ffffff", 0.32, "#ffd9e8"), posters(s, ["fash1", "fash3", "fash1"], 3, 2.1, 2.4, 0.8), wall(4.5, s * (hw - 0.28), 7.2, 0.45);
     for (const v of [-1.6, 1.6]) {
-      P("solid", 1.8, 0.9, 0.8, 3.4, 0.45, v, "#fbeef2");
-      P("glow", 0.04, 0.7, 0.6, 3.4, 1.3, v, "#e6f3ff");
       wall(3.4, v, 1.8, 0.8);
+      Q.box(1.8, 0.86, 0.8, 3.4, 0.43, v, "#fbe3ec", "-u+u+v-v", { all: "slat" });
+      Q.face("t", 1.84, 0.84, 3.4, 0.87, v, "w", "#ffffff");
+      Q.face("+v", 1.6, 0.36, 3.4, 1.05, v + 0.12, "cosm");
+      Q.face("-v", 1.6, 0.36, 3.4, 1.05, v - 0.12, "cosm");
+      Q.turn([[0.03, 1.2], [0.03, 1.4], [0.24, 1.42, 0.12], [0.3, 1.64, 0.12], [0.24, 1.86, 0.12], [0, 1.9]], 10, 3.4, v, "#e6f3ff");
     }
+    mat5(3.4, 0, 3, 5, "rug", "#f3c8d8");
+    back(["fash1", "cosm", "fash3"], "#ffffff", 1.6);
   } else if (kind === "super") {
     const n = Math.max(2, Math.floor((w2 - 2) / 2.6));
     for (let i = 0; i < n; i++) {
       const v = (i - (n - 1) / 2) * 2.6;
       if (Math.abs(v) < 0.8) continue;
-      P("solid", 3.4, 1.7, 0.1, 3.4, 0.85, v, "#dfe3e8");
-      for (let r = 0; r < 4; r++) for (const s of [-1, 1]) {
-        P("solid", 3.4, 0.03, 0.3, 3.4, 0.15 + r * 0.42, v + s * 0.2, "#eceff2");
-        for (let k = 0; k < 9; k++) P("solid", 0.3, 0.2 + rnd() * 0.12, 0.2, 1.9 + k * 0.37, 0.31 + r * 0.42, v + s * 0.2, pick());
-      }
       wall(3.4, v, 3.4, 0.7);
+      for (const s of sides) for (const a of sides) Q.face(s > 0 ? "+v" : "-v", 1.68, 1.62, 3.4 + a * 0.85, 0.87, v + s * 0.33, (i + (a > 0)) & 1 ? "groA" : "groB");
+      Q.box(3.44, 0.12, 0.76, 3.4, 1.74, v, ac, "t+v-v-u+u");
+      Q.box(3.44, 0.1, 0.8, 3.4, 0.05, v, "#4a525a", "+v-v");
+      Q.face("-u", 0.7, 1.62, 1.68, 0.87, v, "candy");
+      Q.face("+u", 0.7, 1.62, 5.12, 0.87, v, "groA");
+      Q.box(0.05, 0.42, 1, 1.7, 2.35, v, bg, "-u+u");
     }
-    for (const s of [-1, 1]) {
-      P("solid", 6.6, 2.2, 0.5, 4.4, 1.1, s * (hw - 0.4), "#c9d2da");
-      P("glow", 6.4, 1.7, 0.03, 4.4, 1.15, s * (hw - 0.66), "#dff2ff");
-      for (let k = 0; k < 16; k++) P("solid", 0.24, 0.3, 0.05, 1.5 + k * 0.38, 0.7 + k % 3 * 0.45, s * (hw - 0.7), pick());
+    for (const s of sides) {
+      bays(s, ["fridge"], 0.16, 1.95, 1, 7.8, "#7d8791", 0.5, "#dff2ff"), wall(4.4, s * (hw - 0.4), 6.8, 0.6);
+      posters(s, ["food", "sale", "food"], 3.05, 2.2, 2.4, 0.72);
     }
+    /* fruit out front */
+    for (const s of sides) if (w2 > 8) {
+      Q.box(0.9, 0.62, 1.5, 0.95, 0.31, s * (hw - 1.7), wd, "-u+u+v-v", { all: "slat" });
+      for (let k = 0; k < 6; k++) Q.turn([[0.21, 0.6], [0.16, 0.74], [0, 0.8]], 6, 0.74 + k % 2 * 0.42, s * (hw - 1.7) - 0.5 + (k >> 1) * 0.5, ["#e5383b", "#ffb02e", "#7ab83a", "#ffd23f", "#d9742a", "#8a3a6a"][k]);
+      wall(0.95, s * (hw - 1.7), 0.9, 1.5);
+    }
+    back("groB", "#ffffff", 1.6);
   } else if (kind === "cinema") {
-    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#3a0f1c");
-    for (let i = 0; i < reps * 2; i++) {
-      const v = (i - (reps * 2 - 1) / 2) * (w2 - 2) / (reps * 2);
-      P("solid", 0.1, 2.5, 1.7, 8.75, 1.25, v, "#14141a");
-      P("glow", 0.05, 0.4, 1.5, 8.7, 2.85, v, ["#ffcf3a", "#ff5a4a", "#5ee0ff", "#b28cff"][i % 4]);
+    mat5(4.5, 0, 8.8, w2 - 0.5, "rug", "#6a1c2e");
+    const n = reps * 2;
+    for (let i = 0; i < n; i++) {
+      const v = (i - (n - 1) / 2) * (w2 - 2) / n;
+      Q.box(0.1, 2.5, 1.7, 8.75, 1.25, v, "#14141a", "-u");
+      Q.face("-u", 1.5, 0.4, 8.66, 2.85, v, "w", ["#ffcf3a", "#ff5a4a", "#5ee0ff", "#b28cff"][i % 4], 1);
     }
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-      P("solid", 1.3, 1.9, 0.06, 1.6 + k * 1.8, 1.9, s * (hw - 0.17), "#c9a24a");
-      P("glow", 1.15, 1.7, 0.03, 1.6 + k * 1.8, 1.9, s * (hw - 0.22), ["#ff7a4a", "#4a6bff", "#ffd84a", "#5be0a0", "#c04aff"][(k + (s > 0 ? 2 : 0)) % 5]);
+    for (const s of sides) {
+      posters(s, ["film1", "film2", "film3", "film1"], 1.95, 1.6, 1.8, 1.34);
+      for (let k = 0; k < 4; k++) Q.box(1.3, 0.05, 0.1, 1.6 + k * 1.8, 2.96, s * (e - 0.08), "#ffe9a8", "t" + to(s), {}, 1);
+      Q.face(to(s), 8, 0.7, 4.5, 0.37, s * (e - 0.03), "slat", "#7a1a2a");
     }
-    P("glow", 0.8, 0.8, 0.8, 6.4, 1.55, -1, "#ffdc6a");
+    Q.face("-u", 2.1, 0.85, 6.06, 1.56, -1, "candy", "#ffffff", 1);
+    Q.box(0.7, 0.9, 2.15, 6.42, 1.56, -1, "#d2232a", "t+u+v-v");
     /* two lit ways in to the big screen, with carpet and floor lights leading up to them */
-    for (const s of [-1, 1]) {
+    for (const s of sides) {
       const v = s * Math.min(6.2, hw - 2.6);
-      P("solid", 8.4, 0.02, 2.6, 4.3, 0.045, v, "#a3182a");
-      for (let k = 0; k < 7; k++) for (const e of [-1.2, 1.2]) P("glow", 0.16, 0.03, 0.09, 1 + k * 1.15, 0.06, v + e, "#ffe27a");
-      P("solid", 0.1, 2.75, 2.7, 8.6, 1.38, v, "#0a0508");
-      for (const e of [-1.4, 1.4]) P("glow", 0.16, 2.9, 0.14, 8.52, 1.45, v + e, "#ffcf5a");
-      P("glow", 0.16, 0.14, 2.94, 8.52, 2.92, v, "#ffcf5a");
+      Q.face("t", 8.4, 2.6, 4.3, 0.05, v, "rug", "#c22a3c");
+      for (let k = 0; k < 7; k++) for (const o of [-1.2, 1.2]) Q.face("t", 0.16, 0.09, 1 + k * 1.15, 0.062, v + o, "w", "#ffe27a", 1);
+      Q.box(0.1, 2.75, 2.7, 8.6, 1.38, v, "#0a0508", "-u");
+      for (const o of [-1.4, 1.4]) Q.box(0.16, 2.9, 0.14, 8.52, 1.45, v + o, "#ffcf5a", "-u+v-v", {}, 1);
+      Q.box(0.16, 0.14, 2.94, 8.52, 2.92, v, "#ffcf5a", "-u", {}, 1);
     }
     for (const v of [-2.8, 2.8]) for (let k = 0; k < 4; k++) {
-      P("solid", 0.06, 0.95, 0.06, 2 + k * 0.9, 0.48, v, "#c9a24a");
-      if (k) P("solid", 0.86, 0.05, 0.05, 1.6 + k * 0.9, 0.84, v, "#8a1f26");
+      Q.turn([[0.13, 0], [0.035, 0.05], [0.03, 0.92], [0.055, 0.96], [0, 1.02]], 6, 2 + k * 0.9, v, "#d9b45a");
+      if (k) Q.box(0.86, 0.09, 0.05, 1.55 + k * 0.9, 0.82, v, "#a3202e", "t+v-v");
     }
   } else if (kind === "gym") {
-    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#23262b");
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
-      const v = s * (hw - 1.6), u = 1.8 + k * 1.7;
-      P("solid", 0.8, 0.18, 1.7, u, 0.1, v, "#14161a");
-      P("solid", 0.7, 0.5, 0.1, u, 1.3, v + s * 0.75, "#2b2f36");
-      P("glow", 0.5, 0.3, 0.02, u, 1.34, v + s * 0.69, "#5ee0ff");
-      for (const a of [-1, 1]) P("solid", 0.05, 1.2, 0.05, u + a * 0.36, 0.65, v + s * 0.75, "#9aa3ad");
-      wall(u, v, 0.8, 1.7);
+    mat5(4.5, 0, 8.8, w2 - 0.5, "tile", "#4a5058");
+    for (const s of sides) {
+      for (let k = 0; k < 3; k++) {
+        const v = s * (hw - 1.6), u = 1.8 + k * 1.7;
+        wall(u, v, 0.8, 1.7);
+        Q.box(0.8, 0.18, 1.7, u, 0.1, v, "#23262c", "t-u+u+v-v", { t: "slat" });
+        for (const a of sides) Q.box(0.06, 1.22, 0.08, u + a * 0.36, 0.65, v + s * 0.75, "#c3c8ce", "-u+u+v-v"), Q.box(0.05, 0.05, 0.8, u + a * 0.36, 1, v + s * 0.4, dk, "t-u+u");
+        Q.box(0.76, 0.46, 0.08, u, 1.4, v + s * 0.75, dk, "t+v-v");
+        Q.face(to(s), 0.6, 0.34, u, 1.42, v + s * 0.7, "screens", "#ffffff", 1);
+      }
+      bays(s, ["gym"], 0.1, 1.1, 6, 8.2, dk, 0.4, ac);
+      Q.face(to(s), 5, 0.24, 3.4, 2.7, s * (e - 0.03), "w", ac, 1);
     }
+    back("gym", "#ffffff", 1.4);
     P("glass", 0.04, 2.4, w2 - 1.4, 8.7, 1.4, 0, "#ffffff");
   } else if (kind === "home") {
-    for (let i = 0; i < reps; i++) {
-      const v = (i - (reps - 1) / 2) * 9.4;
-      P("solid", 0.9, 0.42, 2.1, 2.4, 0.25, v - 2.4, "#6f7f8c");
-      P("solid", 0.25, 0.5, 2.1, 2.8, 0.65, v - 2.4, "#6f7f8c");
+    step((v, i) => {
+      const so = ["#7f97a8", "#c8743a", "#5a7a6a"][i % 3];
       wall(2.5, v - 2.4, 0.9, 2.1);
-      P("solid", 2, 0.5, 1.5, 3.6, 0.27, v + 2.5, "#f2ede4");
-      P("solid", 0.1, 1.1, 1.6, 4.65, 0.55, v + 2.5, "#8a6a4a");
-      P("solid", 1.2, 0.08, 1.5, 3.2, 0.55, v + 2.5, ac);
+      Q.box(0.86, 0.42, 2.1, 2.36, 0.23, v - 2.4, so, "t-u+v-v", { all: "cloth" });
+      Q.box(0.26, 0.86, 2.1, 2.8, 0.45, v - 2.4, so, "t-u+u+v-v", { all: "cloth" });
+      for (const a of sides) Q.box(0.9, 0.6, 0.22, 2.42, 0.32, v - 2.4 + a * 1.1, so, "t-u+v-v", { all: "cloth" }), Q.box(0.16, 0.36, 0.42, 2.58, 0.62, v - 2.4 + a * 0.6, ac, "t-u+v-v", { all: "cloth" });
       wall(3.7, v + 2.5, 2.1, 1.6);
-      P("solid", 0.05, 1.5, 0.05, 5, 0.75, v - 3.4, "#2b2d31");
-      P("glow", 0.4, 0.3, 0.4, 5, 1.6, v - 3.4, "#ffe6b0");
-      P("solid", 2.4, 0.02, 2.6, 3, 0.03, v - 2, "#b5543a");
-    }
+      Q.box(2, 0.5, 1.5, 3.6, 0.27, v + 2.5, "#f7f2e8", "t-u+v-v");
+      Q.box(1.3, 0.1, 1.56, 3.24, 0.55, v + 2.5, ac, "t-u+v-v", { all: "cloth" });
+      for (const a of sides) Q.box(0.36, 0.14, 0.56, 4.24, 0.6, v + 2.5 + a * 0.38, "#ffffff", "t-u+v-v");
+      Q.box(0.1, 1.15, 1.64, 4.65, 0.58, v + 2.5, wd, "t-u+u+v-v", { "-u": "slat" });
+      Q.turn([[0.16, 0], [0.02, 0.05], [0.02, 1.42]], 6, 5, v - 3.4, dk);
+      Q.turn([[0.26, 1.42], [0.16, 1.74]], 10, 5, v - 3.4, "#fff0c4");
+      mat5(3, v - 2.4, 2.6, 3, "rug", "#c8684a");
+      mat5(3.4, v + 2.5, 2.9, 2.6, "rug", "#8fa4b4");
+    }, reps, 9.4);
+    for (const s of sides) bays(s, ["lamps", "home"], 0.1, 1.75, 5.2, 8.2, "#ffffff", 0.36), posters(s, ["fash3"], 2.3, 1.4, 1, 1), Q.face(to(s), 2.4, 1.3, 3.3, 1.9, s * (e - 0.04), "plants");
+    back(["lamps", "home"], "#ffffff", 1.6);
   } else if (kind === "arcade") {
-    P("solid", 8.8, 0.02, w2 - 0.5, 4.5, 0.03, 0, "#1a1030");
-    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) {
-      const u = 1.4 + k * 1.1, v = s * (hw - 0.8), c = ["#ff3bd4", "#5ee0ff", "#ffd23f", "#7cff6b", "#ff6b3b"][k];
-      P("solid", 0.8, 1.98, 0.8, u, 0.99, v, "#16161c");
-      P("solid", 0.8, 0.07, 0.3, u, 0.98, v - s * 0.5, "#26262e");
-      P("solid", 0.03, 0.1, 0.03, u - 0.16, 1.06, v - s * 0.52, "#dd2233");
-      for (let b = 0; b < 3; b++) P("glow", 0.05, 0.02, 0.05, u + 0.04 + b * 0.09, 1.025, v - s * 0.5, c);
-      P("glow", 0.82, 0.1, 0.82, u, 0.05, v, c);
-      cab && cab(u, v, s, k + (s > 0 ? 3 : 0));
-      wall(u, v, 0.8, 0.8);
+    mat5(4.5, 0, 8.8, w2 - 0.5, "rug", "#4a2a8a");
+    for (const s of sides) {
+      for (let k = 0; k < 5; k++) {
+        const u = 1.4 + k * 1.1, v = s * (hw - 0.8), c = ["#ff3bd4", "#5ee0ff", "#ffd23f", "#7cff6b", "#ff6b3b"][k];
+        wall(u, v, 0.8, 0.8);
+        Q.box(0.8, 1.98, 0.8, u, 0.99, v, "#1c1c26", "t-u+u+v-v");
+        for (const d of ["-u", "+u"]) Q.face(d, 0.5, 1.3, u + (d === "-u" ? -0.405 : 0.405), 1.1, v, ["film1", "film2", "film3"][k % 3], "#ffffff", 1);
+        Q.box(0.8, 0.07, 0.3, u, 0.98, v - s * 0.5, "#30303c", "t" + to(s) + "-u+u");
+        Q.box(0.03, 0.1, 0.03, u - 0.16, 1.06, v - s * 0.52, "#ff3a4a", "t-u+u+v-v");
+        for (let b = 0; b < 3; b++) Q.box(0.055, 0.025, 0.055, u + 0.04 + b * 0.09, 1.025, v - s * 0.5, c, "t" + to(s), {}, 1);
+        Q.box(0.84, 0.1, 0.84, u, 0.05, v, c, "-u+u" + to(s), {}, 1);
+        cab && cab(u, v, s, k + (s > 0 ? 3 : 0));
+      }
+      Q.face(to(s), 7.6, 0.08, 4.4, 2.55, s * (e - 0.03), "w", "#ff3bd4", 1);
+      Q.face(to(s), 7.6, 0.08, 4.4, 2.8, s * (e - 0.03), "w", "#5ee0ff", 1);
+      posters(s, ["film3", "film1", "film2"], 3.6, 2.2, 2.4, 0.8);
     }
+    back(["toys", "candy"], "#ffffff", 1.6);
   } else {
-    for (const s of [-1, 1]) shelf(s * (hw - 0.45), 5, "#c9c2b4");
-    for (let i = 0; i < reps; i++) for (const s of [-1.6, 1.6]) {
-      const v = (i - (reps - 1) / 2) * 8 + s;
-      P("solid", 1.2, 0.8, 1.2, 3.2, 0.4, v, "#efe9dd");
-      P("solid", 0.9, 0.35, 0.9, 3.2, 0.98, v, i % 2 ? bg : ac);
-      wall(3.2, v, 1.2, 1.2);
-    }
+    for (const s of sides) bays(s, ["home", "toys", "bags", "lamps"], 0.1, 2.1, 0.9, 8.2), wall(4.5, s * (hw - 0.3), 7.3, 0.5), posters(s, ["sale", "sale"], 3.1, 2.6, 3.4, 0.66);
+    step((v0, i) => {
+      for (const s of [-1.6, 1.6]) {
+        const v = v0 + s;
+        wall(3.2, v, 1.2, 1.2);
+        Q.box(1.2, 0.8, 1.2, 3.2, 0.4, v, wd, "t-u+u+v-v", { t: "wood", "-u": "slat", "+u": "slat", "+v": "slat", "-v": "slat" });
+        for (const d of ["-u", "+u", "+v", "-v"]) Q.face(d, 0.86, 0.44, 3.2 + (d === "-u" ? -0.3 : d === "+u" ? 0.3 : 0), 1.05, v + (d === "+v" ? 0.3 : d === "-v" ? -0.3 : 0), i % 2 ? "bags" : s > 0 ? "shoes" : "fold");
+        Q.box(0.62, 0.05, 0.62, 3.2, 1.3, v, i % 2 ? bg : ac, "t-u+u+v-v");
+      }
+      mat5(3.2, v0, 2.8, 5, "rug", "#d0c4b0");
+    }, reps, 8);
+    back(["bags", "shoes"], "#ffffff", 1.6);
   }
 }
 /* every shop sign on a floor in one picture and one mesh, so a hundred shops cost no more to draw than one */
@@ -36324,16 +38599,21 @@ function mallInterior(name, n, cas = false, plan = null) {
         const Af = fitAt(zc), P = (k, du, h, dv, u, y, v, c) => box2(Af, k, du, h, dv, xo + sx * u, y, zc + v, c), wl = (u, v, du, dv) => wall(xo + sx * u, zc + v, du, dv);
         /* the till */
         const cx = sx * (W3 / 2 - 2.6), cl = Math.min(3.6, w2 - 4);
-        box2(Af, "solid", 1, 1.05, cl, cx, 0.52, zc, bg);
-        box2(Af, "solid", 1.1, 0.06, cl + 0.2, cx, 1.08, zc, "#efe9dd");
+        const pt9 = goodsPen(Af, xo, sx, zc), u9 = 6.4;
+        pt9.box(1, 1.05, cl, u9, 0.52, 0, bg, "-u+u+v-v", { "-u": "slat" });
+        pt9.box(1.12, 0.07, cl + 0.2, u9, 1.08, 0, "#f4ead8", "t-u+u+v-v", { t: "wood" });
+        pt9.face("-u", cl + 0.02, 0.05, u9 - 0.51, 1.0, 0, "w", "#fff0c8", 1);
+        pt9.face("-u", cl, 0.09, u9 - 0.51, 0.05, 0, "w", "#2b2d31");
         wall(cx, zc, 1, cl);
-        box2(Af, "solid", 0.4, 0.3, 0.35, cx, 1.26, zc - 1.1, "#1d2029");
-        box2(Af, "glow", 0.3, 0.2, 0.02, cx - sx * 0.19, 1.28, zc - 1.1, "#8fd3ff");
+        pt9.box(0.1, 0.32, 0.46, u9, 1.32, -1.1, "#1d2029", "t-u+u+v-v");
+        pt9.face("+u", 0.4, 0.26, u9 + 0.055, 1.33, -1.1, "w", "#8fd3ff", 1);
+        pt9.box(0.16, 0.05, 0.12, u9 - 0.3, 1.14, -0.7, "#2b2d31", "t-u+v-v");
+        const pen9 = goodsPen(Af, xo, sx, zc);
         mallFit(kind, P, wl, w2, rnd, ac, bg, (u, v, s, k) => {
           const x = xo + sx * u, z2 = zc + v, ry = s > 0 ? Math.PI : 0;
           cabs.push([x, z2 - s * 0.95, ry, k, x, z2, 0.42]);
           glassF.push([x, z2, ry, k, 0.42, 0.66]);
-        });
+        }, pen9);
         let play;
         if (kind === "super") {
           /* a claw machine and a gumball machine outside the supermarket, against its glass */
@@ -36453,6 +38733,7 @@ function mallInterior(name, n, cas = false, plan = null) {
     if (glassF.length) g.add(cabScreens(glassF.splice(0)));
     for (const q of fits) if (q) {
       const m = build(q.A);
+      if (q.A.goods && q.A.goods.n) m.add(goodsMesh(q.A.goods));
       m.userData.fz = q.z;
       g.add(m);
       rest.push(m);
@@ -68559,7 +70840,7 @@ var World = class {
         /* (you can sit on it: it runs along the shelter, facing the stop) */
         for (const e of [-0.5, 0.5]) (this.benches = this.benches || []).push({ x: x + a * Math.cos(yaw) + (d + e) * Math.sin(yaw), z: z - a * Math.sin(yaw) + (d + e) * Math.cos(yaw), y: y + b, ry: yaw - Math.PI / 2, tile: t2.key, bus: true });
       }
-      bs.push({ key: q.key, x, z, tile: t2.key, name: q.name, bi: !!r && r.d < 1.2 });
+      bs.push({ key: q.key, x, z, tile: t2.key, name: q.name, bi: !!r && r.d < 1.2, y, ry: yaw });
     }
     if (!any) return;
     for (const m of stopMeshes(K9, THREE33.Mesh, 300)) {
@@ -81624,7 +83905,7 @@ var PhoneWeb = class {
       /* every piece of clothing from both shops: pick a department, or it'd be a very long page */
       const CL = BG.items.filter((m) => m.slot), dept = this.clDept;
       B2.push(this.bH("CLOTHES & MASKS (+5%)", S2, 28), this.bP(`Everything KC Lenny's and Mall Mart sell: ${CL.length} pieces, shop price plus 5%. Tap a department.`, S2, 18));
-      const DI = { top: "👕", outer: "🧥", bottom: "👖", hat: "🧢", mask: "🎭", eyes: "🕶️", acc: "🧣", shoes: "👟" };
+      const DI = { top: "👕", outer: "🧥", bottom: "👖", hat: "🧢", mask: "🎭", eyes: "🕶️", acc: "🧣", ears: "💎", hands: "🧤", back: "🪽", shoes: "👟", under: "🩳" };
       B2.push(this.bTiles((BG.slots || []).map(([k, n]) => {
         const L = CL.filter((m) => m.slot === k);
         return { icon: DI[k] || "👕", col: dept === k ? S2.acc : "#dbe3ee", name: n, sub: dept === k ? "Tap to close" : `${L.length} · from $${Math.min(...L.map((m) => m.price))}`, fn: () => {
@@ -94730,7 +97011,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zj";
+var GAME_VER = "2026.12.24zk";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -94750,7 +97031,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev;
 BS("1 settings & progress");
-var S = { moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -97642,6 +99923,234 @@ function trainStep(dt) {
 var _tv = new THREE76.Vector3();
 var _tv2 = new THREE76.Vector3();
 var tramOf = (c) => c && c.m && c.m.inner ? c.m : null;
+/* ---------- real timetables. With the setting on, the stops near you look up their next departures in the world's open timetables (gathered by
+   Transitous, transitous.org) and the buses come when the real ones do, with the real route number and where it's going on the front.
+   It's run by volunteers, so it's asked as little as possible: the stops of a neighbourhood once, a stop's times only while somebody's by it */
+var BL = { v: ["v6", "v5", "v1"], cells: /* @__PURE__ */ new Map(), stops: [], times: /* @__PURE__ */ new Map(), done: /* @__PURE__ */ new Set(), busy: false, next: 0, fail: 0, asked: 0, t: 0, m: null, at: "", sig: "" };
+var blOn = () => !!S.realBus;
+async function blGet(path) {
+  if (BL.asked >= 400) throw new Error("that's plenty for one sitting");
+  BL.asked++;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12e3);
+  try {
+    let last = null;
+    for (const v of [...BL.v]) {
+      const r = await fetch(`https://api.transitous.org/api/${v}/${path}`, { signal: ctl.signal });
+      if (r.ok) {
+        const j = await r.json();
+        if (BL.v[0] !== v && path.startsWith("stoptimes")) BL.v = [v, ...BL.v.filter((q) => q !== v)];
+        return j;
+      }
+      last = new Error("HTTP " + r.status);
+      /* an older or newer address: try the next one. Anything else is a no */
+      if (r.status !== 404 && r.status !== 400 && r.status !== 410) break;
+    }
+    throw last;
+  } finally {
+    clearTimeout(to);
+  }
+}
+/* one question at a time, and after a failure a longer and longer pause */
+function blAsk(f) {
+  const now = performance.now();
+  if (BL.busy || now < BL.next) return;
+  BL.busy = true;
+  BL.next = now + 1500;
+  f().then(() => {
+    BL.fail = 0;
+  }, (e) => {
+    BL.fail++;
+    BL.next = performance.now() + Math.min(6e5, 15e3 * 2 ** BL.fail);
+    console.warn("[overpass] timetable:", e && e.message || e);
+  }).finally(() => {
+    BL.busy = false;
+  });
+}
+var blCell = (la, lo) => Math.floor(la / 0.012) + "," + Math.floor(lo / 0.018);
+function blStops(j) {
+  const L = Array.isArray(j) ? j : j && (j.stops || j.places) || [], out = [];
+  for (const q of L) if (q && Number.isFinite(q.lat) && Number.isFinite(q.lon) && q.stopId) out.push({ id: String(q.stopId), name: String(q.name || ""), la: q.lat, lo: q.lon });
+  return out;
+}
+function blTimes(j) {
+  const out = [];
+  for (const q of j && j.stopTimes || []) {
+    if (!q || q.cancelled || q.tripCancelled || !/BUS|COACH/i.test(String(q.mode || ""))) continue;
+    const p = q.place || {}, t2 = Date.parse(p.departure || p.scheduledDeparture || "");
+    if (!Number.isFinite(t2) || p.cancelled) continue;
+    out.push({ t: t2, ref: String(q.routeShortName || q.displayName || "BUS").slice(0, 5), to: String(q.headsign || q.tripTo && q.tripTo.name || "").replace(/\s+/g, " ").slice(0, 34), live: !!q.realTime });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+/* the real stop this one in the game is: the nearest on the timetable's map */
+function blMatch(b) {
+  if (b.rl !== void 0 && b.rlN === BL.stops.length) return b.rl;
+  const [la, lo] = world.unproj(b.x, b.z), k = Math.cos(la * Math.PI / 180);
+  let best = null, bd = 55;
+  for (const q of BL.stops) {
+    const d = hyp2((q.la - la) * 111320, (q.lo - lo) * 111320 * k);
+    if (d < bd) bd = d, best = q;
+  }
+  b.rl = best;
+  b.rlN = BL.stops.length;
+  return best;
+}
+/* a stop's coming departures, or null if they aren't known (yet, or at all) */
+function blNext(b) {
+  const q = blOn() && b && blMatch(b), T3 = q && BL.times.get(q.id);
+  if (!T3) return null;
+  const now = Date.now();
+  return T3.l.filter((d) => d.t > now - 4e3);
+}
+/* "wait" while it's still finding out, "yes" when this stop runs to the timetable, "no" when there isn't one (buses come as usual) */
+function blState(b) {
+  if (!blOn()) return "no";
+  if (blNext(b)) return "yes";
+  if (BL.fail > 1) return "no";
+  const [la, lo] = world.unproj(b.x, b.z);
+  return !BL.cells.has(blCell(la, lo)) || blMatch(b) ? "wait" : "no";
+}
+var blMins = (t2) => {
+  const m = Math.round((t2 - Date.now()) / 6e4);
+  return m < 1 ? "NOW" : m < 60 ? m + " MIN" : `${m / 60 | 0} H ${m % 60}`;
+};
+function blStep(dt) {
+  if ((BL.t -= dt) > 0) return;
+  BL.t = 1;
+  blBoard();
+  if (!blOn() || mode !== "world" || W2.spawning) return;
+  const me = foot || player, P = [me];
+  if (net.role === "host") for (const r of W2.remotes.values()) P.push(r.walker || r);
+  const near = [];
+  for (const b of world.busStops || []) {
+    let d = 1e9;
+    for (const p of P) d = Math.min(d, hyp2(b.x - p.x, b.z - p.z));
+    if (d < 230) near.push([d, b]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  if (!near.length) return;
+  const now = Date.now();
+  for (const [d, b] of near.slice(0, 4)) {
+    const [la, lo] = world.unproj(b.x, b.z), ck2 = blCell(la, lo);
+    if (!BL.cells.has(ck2)) {
+      const f = (v) => v.toFixed(5);
+      blAsk(async () => {
+        const L = blStops(await blGet(`map/stops?min=${f(la - 0.012)},${f(lo + 0.018)}&max=${f(la + 0.012)},${f(lo - 0.018)}`)), have = new Set(BL.stops.map((q2) => q2.id));
+        BL.cells.set(ck2, 1);
+        for (const q2 of L) if (!have.has(q2.id)) BL.stops.push(q2);
+      });
+      break;
+    }
+    const q = blMatch(b);
+    if (!q) continue;
+    const T3 = BL.times.get(q.id), last = T3 && T3.l.length ? T3.l[T3.l.length - 1].t : 0;
+    /* asked again after twenty minutes (delays move), or when they've nearly run out */
+    if (!T3 || now - T3.at > 12e5 || now - T3.at > 3e5 && last < now + 3e5 && T3.l.length) {
+      blAsk(async () => {
+        const l = blTimes(await blGet(`stoptimes?stopId=${encodeURIComponent(q.id)}&n=24&time=${encodeURIComponent(new Date(Date.now() - 3e4).toISOString())}`));
+        BL.times.set(q.id, { at: Date.now(), l });
+      });
+      break;
+    }
+    if (W2.mirror || d > 170) continue;
+    /* time for one to set off: it's about half a minute up the road */
+    for (const dep of T3.l) {
+      const lead = dep.t - now, key2 = q.id + "|" + dep.t + "|" + dep.ref;
+      if (lead > 34e3) break;
+      if (lead < -2e4 || BL.done.has(key2)) continue;
+      if (W2.traffic.filter((a) => a.big === "bus").length >= 6) break;
+      BL.done.add(key2);
+      try {
+        busSend(b, dep);
+      } catch (e) {
+        console.warn("[overpass] bus", e);
+      }
+      break;
+    }
+  }
+}
+/* what to say to somebody waiting */
+function blSay(b) {
+  const L = blNext(b), nm = b.name ? b.name.toUpperCase() + " · " : "";
+  if (!L) return `🚏 ${nm}CHECKING THE REAL TIMETABLE…`;
+  if (!L.length) return `🚏 ${nm}NO MORE BUSES LISTED FOR NOW`;
+  const d = L[0];
+  return `🚏 ${nm}${d.ref}${d.to ? " TO " + d.to.toUpperCase() : ""} · ${blMins(d.t)}${d.live ? " · LIVE" : ""}`;
+}
+/* the timetable case on the pole you're standing by shows the real next departures. One picture, one draw a side */
+function blBoard() {
+  const me = foot || player, b = blOn() && mode === "world" && !W2.spawning && !(foot && foot.room) ? busStopNear(me.x, me.z, 34) : null, L = b && b.ry != null ? blNext(b) : null;
+  if (!L) {
+    if (BL.m) BL.m.visible = false;
+    BL.at = "";
+    return;
+  }
+  if (!BL.m) {
+    const c = Object.assign(document.createElement("canvas"), { width: 300, height: 420 }), t2 = new THREE76.CanvasTexture(c), mt = new THREE76.MeshBasicMaterial({ map: t2, toneMapped: false });
+    t2.colorSpace = THREE76.SRGBColorSpace;
+    t2.anisotropy = 4;
+    BL.c = c;
+    BL.tx = t2;
+    BL.m = new THREE76.Group();
+    for (const s of [-1, 1]) {
+      const p = new THREE76.Mesh(new THREE76.PlaneGeometry(0.6, 0.84), mt);
+      p.position.set(s * 0.043, 1.5, 0.4);
+      p.rotation.y = s * Math.PI / 2;
+      BL.m.add(p);
+    }
+    scene.add(BL.m);
+  }
+  if (BL.at !== b.key) {
+    BL.at = b.key;
+    BL.sig = "";
+    BL.m.position.set(b.x, b.y, b.z);
+    BL.m.rotation.y = b.ry;
+  }
+  BL.m.visible = true;
+  const R5 = L.slice(0, 6).map((d) => [d.ref, d.to, blMins(d.t), d.live]), sig = b.key + JSON.stringify(R5);
+  if (sig === BL.sig) return;
+  BL.sig = sig;
+  const x = BL.c.getContext("2d");
+  x.fillStyle = "#f7f6f1";
+  x.fillRect(0, 0, 300, 420);
+  x.fillStyle = "#1c4f9c";
+  x.fillRect(0, 0, 300, 62);
+  x.textBaseline = "middle";
+  x.fillStyle = "#ffffff";
+  x.textAlign = "left";
+  x.font = "800 25px Satoshi, Arial, sans-serif";
+  x.fillText(b.name || "Next buses", 14, 32, 272);
+  if (!R5.length) {
+    x.fillStyle = "#3a4048";
+    x.font = "700 21px Satoshi, Arial, sans-serif";
+    x.fillText("No more buses for now", 14, 110, 272);
+  }
+  R5.forEach((r, i) => {
+    const y = 90 + i * 52;
+    x.fillStyle = i ? "#e4e8ee" : "#dcebff";
+    x.fillRect(8, y - 22, 284, 46);
+    x.fillStyle = "#1c4f9c";
+    x.fillRect(14, y - 15, 58, 31);
+    x.textAlign = "center";
+    x.fillStyle = "#ffffff";
+    x.font = "800 21px Satoshi, Arial, sans-serif";
+    x.fillText(r[0], 43, y + 1, 52);
+    x.textAlign = "left";
+    x.fillStyle = "#1d2228";
+    x.font = "700 18px Satoshi, Arial, sans-serif";
+    x.fillText(r[1], 80, y + 1, 128);
+    x.textAlign = "right";
+    x.fillStyle = r[3] ? "#12813c" : "#1d2228";
+    x.font = "800 19px Satoshi, Arial, sans-serif";
+    x.fillText(r[2], 286, y + 1, 74);
+  });
+  x.textAlign = "left";
+  x.fillStyle = "#6b7280";
+  x.font = "600 13px Satoshi, Arial, sans-serif";
+  x.fillText("Real times · transitous.org/sources", 12, 406, 276);
+  BL.tx.needsUpdate = true;
+}
+var blNote = () => `Buses come when the real ones do, with their real numbers. Quiet stops can mean a real wait! The host's setting decides. ${blOn() ? BL.fail > 1 ? "<b>Can't reach the timetables right now, so buses run as usual.</b> " : BL.times.size ? `<b>${BL.times.size} stop${BL.times.size > 1 ? "s" : ""} loaded.</b> ` : "" : ""}Times from <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous</a>; where there's no timetable, buses run as usual`;
 /* ---------- riding the bus. It works like the trams: walk in through the open doors, stand or sit, ring the bell, walk out at a
    stop. A bus is one of the traffic (or, when you're visiting a friend, your copy of one of theirs), so everybody rides the same one ---------- */
 var BUS_M = {};
@@ -97702,7 +100211,8 @@ function busDrive(a, dt, target, reach) {
     return 0;
   }
   const halt = (t2, key2) => {
-    a.bsWait = t2;
+    /* a bit early for its real time? it waits for it */
+    a.bsWait = key2 && key2 === a.depKey ? Math.max(t2, Math.min(45, (a.depT - Date.now()) / 1e3 + 1.5)) : t2;
     a.bsT = 0;
     a.bell9 = 0;
     if (key2) a.lastBs = key2;
@@ -97728,7 +100238,8 @@ function busDrive(a, dt, target, reach) {
   return target;
 }
 /* one's called for a stop: it starts well back up the road and drives to you, along the street the stop's on */
-function busSend(stop) {
+/* dep: the real departure it's running as, if it is one */
+function busSend(stop, dep) {
   const r = world.nearRoad(stop.x, stop.z, 2);
   if (!r) return false;
   const s0 = r.seg, l0 = hyp2(s0.x1 - s0.x0, s0.z1 - s0.z0) || 1, ux = (s0.x1 - s0.x0) / l0, uz = (s0.z1 - s0.z0) / l0, sd = W2.lht ? -1 : 1;
@@ -97755,13 +100266,14 @@ function busSend(stop) {
     if (P.far >= 150) break;
   }
   if (!P || P.far < 70) return false;
-  const start = P.L[P.L.length - 1], ref = world.busWays && (world.busWays.get(s0.wid) || world.busWays.get(start.seg.wid)) || String(1 + hashStr(stop.key) % 98);
+  const start = P.L[P.L.length - 1], ref = dep && dep.ref || world.busWays && (world.busWays.get(s0.wid) || world.busWays.get(start.seg.wid)) || String(1 + hash(stop.key) % 98);
   const car = new Car(TRAFFIC_COLORS[0], "van");
   trafficFadePrep(car);
   car.drvDue = false;
   car.lamps = trafficLamps(car);
   const a = { stay: 1, car, d: 0.5, big: "bus", half: 6, bus: ref, speed: 0, cruise: trafficCruise(start.seg) * 0.8, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: 100, ci: 0 };
-  dressBig(car.mesh, "bus", ref, a.nid);
+  if (dep) a.depT = dep.t, a.depKey = stop.key;
+  dressBig(car.mesh, "bus", dep && dep.to ? ref + "\u0001" + dep.to : ref, a.nid);
   busLamps(car, 6);
   setTrafficSeg(a, start.seg, start.dir);
   /* its way to the stop is settled already */
@@ -97811,8 +100323,15 @@ function busCallStep(dt) {
     W2.busAt = mine.key;
     if (!(performance.now() - (W2.busSaid || -1e9) < 45e3)) {
       W2.busSaid = performance.now();
-      hudMsg(`🚏 ${mine.name ? mine.name.toUpperCase() + " · " : ""}WAIT HERE FOR A BUS`, 2200);
+      if (blState(mine) === "no") hudMsg(`🚏 ${mine.name ? mine.name.toUpperCase() + " · " : ""}WAIT HERE FOR A BUS`, 2200);
+      else W2.busTell = 0;
     }
+    if (blOn()) W2.busTell = Math.min(W2.busTell || 0, 1);
+  }
+  if (mine && blState(mine) !== "no" && (W2.busTell = (W2.busTell ?? 0) - 1) <= 0) {
+    const got = !!blNext(mine);
+    hudMsg(blSay(mine), 3200);
+    W2.busTell = got ? 30 : 4;
   }
   if (W2.mirror) return;
   const L = mine ? [mine] : [];
@@ -97823,6 +100342,7 @@ function busCallStep(dt) {
   const W9 = W2.busWant || (W2.busWant = /* @__PURE__ */ new Map());
   for (const k of [...W9.keys()]) if (!L.some((q) => q.key === k)) W9.delete(k);
   for (const q of L) {
+    if (blState(q) !== "no") continue;
     const n = (W9.get(q.key) || 0) + 1;
     W9.set(q.key, n);
     if (n < 4) continue;
@@ -97842,6 +100362,7 @@ function busCallStep(dt) {
   }
 }
 function busesStep(dt) {
+  blStep(dt);
   busCallStep(dt);
   const cx = camera.position.x, cz = camera.position.z;
   for (const R5 of busAll()) {
@@ -98224,7 +100745,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       W2.traffic.push(a);
       return;
     }
-    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), isBus = world.busWays && world.busWays.has(seg.wid) && Math.random() < 0.5, rig = drug || isBus || W2.traffic.some((t2) => hyp2(t2.car.x - x, t2.car.z - z) < 40) ? null : rigPick(seg.type || "", W2.cc, rigN, rigMax), model2 = drug ? "van" : rig || (isBus ? TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)] : trafficModel());
+    const drug = W2.traffic.filter((t2) => t2.drug).length < DRUG_VAN_MAX && (W2.forceDrug || Math.random() < DRUG_VAN_P), isBus = !(blOn() && BL.times.size && BL.fail < 2) && world.busWays && world.busWays.has(seg.wid) && Math.random() < 0.5, rig = drug || isBus || W2.traffic.some((t2) => hyp2(t2.car.x - x, t2.car.z - z) < 40) ? null : rigPick(seg.type || "", W2.cc, rigN, rigMax), model2 = drug ? "van" : rig || (isBus ? TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)] : trafficModel());
     const cols = model2 === "van" ? TRAFFIC_COLORS.filter((c) => c !== "#d6d0c3") : TRAFFIC_COLORS;
     const col3 = drug ? "#f4f4f2" : cols[Math.floor(Math.random() * cols.length)], car = new Car(col3, model2);
     const cargo = drug ? vanCargo(car.mesh, 4 + Math.floor(Math.random() * 4), W2.npcId + 1) : null;
@@ -106267,7 +108788,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -120235,6 +122756,13 @@ function clothShopOpen(p) {
         clothRender();
         return;
       }
+      const dp = e.target.closest("[data-cl-dep]");
+      if (dp) {
+        clothRender.d = dp.dataset.clDep;
+        Audio2.click();
+        clothRender();
+        return;
+      }
       const b = e.target.closest("[data-cl-buy]");
       if (!b) return;
       toast(clothBuy(b.dataset.clBuy), 2200);
@@ -120254,7 +122782,9 @@ function clothShopOpen(p) {
 }
 function clothSwatch(c) {
   if (!c.sw) try {
-    const m = clothMat(c).map, v = document.createElement("canvas");
+    const k9 = "cloth3|" + c.id, had = mats5.has(k9), m = clothMat(c).map, v = document.createElement("canvas");
+    /* only looked at in the shop: no need to keep the full-size cloth */
+    if (!had) mats5.delete(k9);
     v.width = v.height = 48;
     v.getContext("2d").drawImage(m.image, 40, 40, 176, 176, 0, 0, 48, 48);
     c.sw = v.toDataURL("image/jpeg", 0.8);
@@ -120264,13 +122794,13 @@ function clothSwatch(c) {
   return c.sw;
 }
 function clothRender() {
-  const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]);
+  const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]), deps = WEAR_SLOTS.filter(([k]) => list.some((c) => c.slot === k)), dep = deps.some(([k]) => k === clothRender.d) ? clothRender.d : deps[0][0];
   clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Bikes, Camping & Clothing" : "🏷️ KC Lenny's · Apparel";
   clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
   const slotN = Object.fromEntries(WEAR_SLOTS);
-  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="gr-shelf">${list.map((c, i) => {
-    const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i || list[i - 1].slot !== c.slot ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${slotN[c.slot] || ""}</b>` : "";
-    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="dseg" style="margin:10px 0 6px">${deps.map(([k, n]) => `<button class="${k === dep ? "on" : ""}" data-cl-dep="${k}">${n} · ${list.filter((c) => c.slot === k).length}</button>`).join("")}</div><div class="gr-shelf">${list.filter((c) => c.slot === dep).map((c, i) => {
+    const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${slotN[c.slot] || ""}</b>` : "";
+    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.kit && c.col2 ? `linear-gradient(135deg,${c.col} 62%,${c.col2} 62%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
   }).join("")}</div>`;
   if (p.mm) campBindSw(clothEl.querySelector(".gr-body"));
   if (p.mm) pedBind(clothEl.querySelector(".gr-body"), clothRender);
