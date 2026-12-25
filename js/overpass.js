@@ -68870,7 +68870,7 @@ var World = class {
     return Math.max(TERRAIN_UNLOAD, this.rTerr + (LITE9 ? 220 : 400));
   }
   setViewDist(vd) {
-    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 320, 260, 200][LITE9]) : vd;
+    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 260, 220, 200][LITE9]) : vd;
   }
   // rain soaks the streets: darker, glossier asphalt and paths (0 dry .. 1 soaked)
   setWet(w2) {
@@ -101213,7 +101213,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25l";
+var GAME_VER = "2026.12.25m";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101388,7 +101388,6 @@ function gateStep9(gl) {
     const [k, L] = want.entries().next().value;
     G4.now = k;
     G4.n = 0;
-    if (PRB9.n > 800 && PRB9.n < 5e3) PRB9.n = 800;
     G4.fc = [];
     for (const [m, o] of L) {
       if (G4.hid.has(m)) G4.hid.delete(m);
@@ -102041,7 +102040,7 @@ var smoothK = (a, b, x) => {
   const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t2 * t2 * (3 - 2 * t2);
 };
-var viewCap = () => Math.min(LITE9 ? [0, 380, 320, 260, 200][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
+var viewCap = () => Math.min(LITE9 ? [0, 380, 260, 220, 200][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
 world.setViewDist(S.viewDist);
 try {
   const v = JSON.parse(localStorage.getItem("osm.police") || "null");
@@ -113725,7 +113724,7 @@ function renderSettings() {
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       try {
-        localStorage.removeItem("osm.liteC");
+        localStorage.removeItem("osm.liteD");
       } catch {
       }
       gfxDetect(true);
