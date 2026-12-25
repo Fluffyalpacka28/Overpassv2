@@ -97798,7 +97798,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zm";
+var GAME_VER = "2026.12.24zn";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -131428,11 +131428,14 @@ function showLoading(kind, name, sub, draw) {
   el.classList.toggle("ls-any", !world2);
   el.classList.remove("ls-out");
   el.hidden = false;
+  lsPaint();
   lsGo(world2 ? 0.06 : 0.3, 0);
 }
 function lsGo(k, n) {
   const b = $("#lsBar");
   if (b) b.style.transform = `scaleX(${k})`;
+  const car9 = $("#lsCar");
+  if (car9) car9.style.transform = `translateX(${((k - 1) * 100).toFixed(1)}%)`;
   if (n === W2.lsN) return;
   W2.lsN = n;
   document.querySelectorAll("#lsSteps li").forEach((e, i) => e.className = i < n ? "ok" : i === n ? "on" : "");
@@ -131451,7 +131454,11 @@ function lsGone() {
   W2.lsOut = 0;
   el.classList.add("ls-out");
   setTimeout(() => {
-    if (el.classList.contains("ls-out")) el.hidden = true;
+    if (!el.classList.contains("ls-out")) return;
+    el.hidden = true;
+    /* and its picture's memory goes back */
+    const a = $("#lsArt");
+    if (a) a.width = a.height = 1, a.classList.remove("in");
   }, 240);
 }
 /* is the world covered up right now? (nothing's covered in VR) */
@@ -131476,55 +131483,158 @@ function lsStep(dt) {
     break;
   }
 }
+/* the map on the sign's a printed road atlas: paper you can see the fibres of, ripples on the water, dots for woods, a shadow under every roof and an edge to every
+   road. Everything of one sort goes down in one go, so it's quicker to draw than it was plain */
+var LS_PAT = {};
+function lsPat(x, k) {
+  if (LS_PAT[k]) return LS_PAT[k];
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = c.height = 48;
+  if (k === "water") {
+    g.fillStyle = "#8fc3dc";
+    g.fillRect(0, 0, 48, 48);
+    g.lineWidth = 1.1;
+    for (let j = 0; j < 6; j++) {
+      g.strokeStyle = j % 2 ? "rgba(255,255,255,.4)" : "rgba(40,100,140,.24)";
+      g.beginPath();
+      for (let i = 0; i <= 48; i += 4) g.lineTo(i, j * 8 + 4 + Math.sin(i / 48 * Math.PI * 4 + j * 2) * 1.7);
+      g.stroke();
+    }
+  } else {
+    const wood = k === "wood";
+    g.fillStyle = wood ? "#a3c08a" : "#c3d8a4";
+    g.fillRect(0, 0, 48, 48);
+    for (let i = 0; i < (wood ? 20 : 12); i++) {
+      const a = i * 29 % 48, b = i * 17 % 48 + i % 3, r = wood ? 2.9 : 1.5;
+      g.fillStyle = "rgba(50,80,35,.3)";
+      g.beginPath();
+      g.arc(a + 0.9, b + 1.1, r, 0, 7);
+      g.fill();
+      g.fillStyle = wood ? "#7fa566" : "#9dbd7c";
+      g.beginPath();
+      g.arc(a, b, r, 0, 7);
+      g.fill();
+    }
+  }
+  return LS_PAT[k] = x.createPattern(c, "repeat");
+}
 function lsBlank(cv) {
-  const x = cv.getContext("2d");
+  const x = cv.getContext("2d"), W3 = cv.width, H3 = cv.height, g = x.createLinearGradient(0, 0, W3, H3);
   x.setTransform(1, 0, 0, 1, 0, 0);
-  x.fillStyle = "#20242b";
-  x.fillRect(0, 0, cv.width, cv.height);
+  g.addColorStop(0, "#f3edda");
+  g.addColorStop(1, "#e2d9bf");
+  x.fillStyle = g;
+  x.fillRect(0, 0, W3, H3);
+  if (window.__lsTile) {
+    x.fillStyle = x.createPattern(window.__lsTile("paper"), "repeat");
+    x.fillRect(0, 0, W3, H3);
+  }
+  /* the atlas's squares */
+  x.strokeStyle = "rgba(70,110,140,.22)";
+  x.lineWidth = 1;
+  x.beginPath();
+  for (let i = 0.5; i < W3; i += 90) x.moveTo(i, 0), x.lineTo(i, H3);
+  for (let i = 0.5; i < H3; i += 90) x.moveTo(0, i), x.lineTo(W3, i);
+  x.stroke();
   lsPin(x, cv);
 }
 function lsPin(x, cv) {
   const a = cv.width / 2, b = cv.height / 2;
-  x.fillStyle = "#d9531e";
-  x.strokeStyle = "#fff";
-  x.lineWidth = 3;
+  x.fillStyle = "rgba(30,20,10,.3)";
   x.beginPath();
-  x.arc(a, b, 9, 0, 7);
+  x.ellipse(a + 5, b + 2, 13, 5, -0.25, 0, 7);
+  x.fill();
+  const g = x.createLinearGradient(a - 14, 0, a + 14, 0);
+  g.addColorStop(0, "#ff7a4d");
+  g.addColorStop(1, "#b93613");
+  x.fillStyle = g;
+  x.strokeStyle = "#fff";
+  x.lineWidth = 2.5;
+  x.beginPath();
+  x.arc(a, b - 27, 15, Math.PI * 0.86, Math.PI * 0.14);
+  x.quadraticCurveTo(a + 6, b - 11, a, b);
+  x.quadraticCurveTo(a - 6, b - 11, a - 14.2, b - 21);
+  x.closePath();
   x.fill();
   x.stroke();
+  x.fillStyle = "#fff";
+  x.beginPath();
+  x.arc(a, b - 28, 5.5, 0, 7);
+  x.fill();
 }
 function lsStreets(cv, ways) {
-  const x = cv.getContext("2d"), k = cv.width / 620, W3 = cv.width / 2, H3 = cv.height / 2, path = (g) => {
-    x.beginPath();
+  const x = cv.getContext("2d"), k = cv.width / 620, W3 = cv.width / 2, H3 = cv.height / 2, B2 = {}, add5 = (n, g) => {
+    const p = B2[n] || (B2[n] = new Path2D());
     for (let i = 0; i < g.length; i++) {
       const [a, b] = world.proj(g[i][0], g[i][1]);
-      i ? x.lineTo(W3 + a * k, H3 + b * k) : x.moveTo(W3 + a * k, H3 + b * k);
+      i ? p.lineTo(W3 + a * k, H3 + b * k) : p.moveTo(W3 + a * k, H3 + b * k);
     }
   };
   let n = 0;
   for (const w2 of ways) {
-    const g = w2.geom, tg = w2.tags || {};
-    if (!g || g.length < 3 || n > 1500) continue;
-    const c = tg.building ? "#343a44" : tg.natural === "water" ? "#2a5f8f" : tg.leisure === "park" ? "#2c4a35" : null;
-    if (!c) continue;
-    n++;
-    path(g);
-    x.fillStyle = c;
-    x.fill();
+    const g = w2.geom, t2 = w2.tags || {}, h = t2.highway;
+    if (!g || g.length < 2) continue;
+    if (h) add5(/^(motorway|trunk)/.test(h) ? "r3" : /^(primary|secondary)/.test(h) ? "r2" : /^(footway|path|steps|cycleway|track|pedestrian)$/.test(h) ? "r0" : "r1", g);
+    else if (g.length > 2 && n < 1500) {
+      const c = t2.building ? "bld" : t2.natural === "water" || t2.waterway === "riverbank" ? "water" : /^(wood|scrub)$/.test(t2.natural || "") || t2.landuse === "forest" ? "wood" : /^(park|garden|pitch)$/.test(t2.leisure || "") || /^(grass|meadow|cemetery|recreation_ground|village_green)$/.test(t2.landuse || "") ? "park" : "";
+      if (c) n++, add5(c, g);
+    }
+  }
+  for (const c of ["park", "wood", "water"]) if (B2[c]) {
+    x.fillStyle = lsPat(x, c);
+    x.fill(B2[c]);
+    x.lineWidth = 1.2;
+    x.strokeStyle = c === "water" ? "rgba(50,110,150,.6)" : "rgba(90,125,60,.4)";
+    x.stroke(B2[c]);
+  }
+  if (B2.bld) {
+    x.save();
+    x.translate(1.8, 2.2);
+    x.fillStyle = "rgba(70,50,25,.32)";
+    x.fill(B2.bld);
+    x.restore();
+    x.fillStyle = "#d3c2a2";
+    x.fill(B2.bld);
+    x.lineWidth = 0.8;
+    x.strokeStyle = "rgba(255,250,235,.75)";
+    x.stroke(B2.bld);
   }
   x.lineCap = x.lineJoin = "round";
-  for (const pass of [0, 1]) for (const w2 of ways) {
-    const h = w2.tags && w2.tags.highway;
-    if (!h || !w2.geom || w2.geom.length < 2) continue;
-    const big = /^(motorway|trunk|primary|secondary)/.test(h), foot2 = /^(footway|path|steps|cycleway|track|pedestrian)$/.test(h);
-    if (big !== !!pass) continue;
-    path(w2.geom);
-    x.strokeStyle = big ? "#f4b71e" : foot2 ? "#4d545f" : "#cfd4da";
-    x.lineWidth = big ? 5 : foot2 ? 1 : 2.6;
-    x.stroke();
+  for (const [c, w2, edge, col3] of [["r0", 1.3, 0, "rgba(150,110,70,.65)"], ["r1", 4, 1.5, "#fffdf6"], ["r2", 6.6, 1.8, "#ffd564"], ["r3", 8.4, 2.2, "#f08a3c"]]) if (B2[c]) {
+    if (edge) {
+      x.strokeStyle = c === "r1" ? "#a99b7f" : c === "r2" ? "#a8781e" : "#8f4312";
+      x.lineWidth = w2 + edge;
+      x.stroke(B2[c]);
+    }
+    x.strokeStyle = col3;
+    x.lineWidth = w2;
+    x.stroke(B2[c]);
+  }
+  if (B2.r3) {
+    x.strokeStyle = "rgba(255,244,225,.85)";
+    x.lineWidth = 1;
+    x.stroke(B2.r3);
   }
   lsPin(x, cv);
 }
+/* the picture behind it: this place's own skyline, at this time of day, with snow if there's snow */
+function lsPaint() {
+  const cv = $("#lsArt");
+  if (!cv || !window.__lsArt || $("#loadScr").hidden) return;
+  let snow = 0;
+  try {
+    snow = SEASON.uSnow.value > 0.3 ? 1 : 0;
+    localStorage.setItem("osm.lsSnow", String(snow));
+  } catch {
+  }
+  try {
+    window.__lsMs2 = window.__lsArt(cv, { hour: daynight ? daynight.hour : new Date().getHours(), seed: nameHash($("#lsName").textContent) % 1e5, snow });
+    cv.classList.add("in");
+  } catch (e) {
+    console.warn("[overpass] loading picture", e);
+  }
+}
+window.__lsAgain = lsPaint;
 function startStoryLoading(lv, after) {
   const I = (() => {
     try {
