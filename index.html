@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25z">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.26a">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -275,6 +275,114 @@ body.swim9 #fCrouch>*,body.swim9 #fJump>*{display:none!important}
 body.swim9 #fCrouch::before,body.swim9 #fJump::before{content:""!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;transform:none!important;border-radius:50%!important;background:rgba(10,92,140,.96)!important;-webkit-mask:none!important;mask:none!important;opacity:1!important;filter:none!important}
 body.swim9 #fCrouch::after,body.swim9 #fJump::after{content:"▼\A DIVE"!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;transform:none!important;display:flex!important;align-items:center;justify-content:center;text-align:center;white-space:pre;background:none!important;-webkit-mask:none!important;mask:none!important;opacity:1!important;color:#fff!important;font:800 13px/1.15 system-ui,-apple-system,Roboto,sans-serif!important;text-shadow:none!important}
 body.swim9 #fJump::after{content:"▲\A UP"!important}
+/* ---------- the track editor: the track fills the screen, tools along the bottom, everything about the race in a panel at the side (or a sheet on a phone) ---------- */
+.screen.editor{padding:0}
+.ed9{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,350px);background:var(--bg)}
+.ed9-c{position:relative;min-width:0;min-height:0;overflow:hidden}
+.ed9-c canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.ed9 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ed9-top{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px calc(10px + env(safe-area-inset-left));display:flex;gap:6px;align-items:center;pointer-events:none}
+.ed9-top>*{pointer-events:auto}
+.ed9-b,.ed9-zoom button,.ed9-dock button,.ed9-more button,.ed9-pick button{background:#1a1634;color:var(--text);border:1px solid rgba(255,255,255,.14);border-radius:12px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:.88rem;padding:0 9px;flex:none}
+.ed9-b:disabled{opacity:.38}.ed9-b.go{background:var(--accent);border-color:var(--accent);color:#fff;padding:0 14px 0 10px}.ed9-b.txt{padding:0 14px}
+.ed9 button:active{transform:scale(.96)}
+.ed9 button:focus-visible,.ed9 input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#edName{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#1a1634;padding:0 12px;font-family:var(--display);font-weight:700;font-size:1rem;outline:none;user-select:text;-webkit-user-select:text}
+.ed9-st{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 76px);pointer-events:none}
+.ed9-st span{background:rgba(26,22,52,.88);border-radius:9px;padding:4px 9px 5px;display:flex;flex-direction:column;line-height:1.1}
+.ed9-st small{font-size:.64rem;color:var(--muted)}.ed9-st b{font-family:var(--display);font-size:.92rem;font-variant-numeric:tabular-nums}
+.ed9-st .bad{background:#b3261e}.ed9-st .bad small{color:#ffd9d5}
+.ed9-warn{position:absolute;left:calc(10px + env(safe-area-inset-left));right:66px;top:calc(110px + env(safe-area-inset-top));margin:0;padding:8px 11px;border-radius:10px;background:#b3261e;color:#fff;font-size:.82rem;font-weight:600;width:fit-content;max-width:420px;pointer-events:none}
+.ed9-zoom{position:absolute;right:10px;top:calc(60px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+.ed9-foot{position:absolute;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
+.ed9-foot>div{pointer-events:auto}
+.ed9-help{margin:0;font-size:.82rem;font-weight:600;color:#fff;background:rgba(26,22,52,.88);border-radius:9px;padding:6px 11px;text-align:center}.ed9-help:empty{display:none}
+.ed9-dock,.ed9-more,.ed9-pick{display:flex;gap:5px;background:#1a1634;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:5px;max-width:100%}
+.ed9-more[hidden],.ed9-pick[hidden]{display:none}
+.ed9-dock button,.ed9-more button{flex-direction:column;gap:2px;border:0;background:transparent;font-size:.7rem;min-width:58px;min-height:50px;padding:4px 6px;font-weight:600}
+.ed9-more{flex-wrap:wrap;justify-content:center}
+.ed9-dock button[aria-pressed=true],.ed9-more button[aria-pressed=true]{background:var(--accent);color:#fff}
+.ed9-pick{background:transparent;border:0;padding:0}.ed9-pick .red{background:#b3261e;border-color:#b3261e;color:#fff}
+.ed9-side{overflow:auto;padding:14px 14px 24px;border-left:1px solid var(--line);background:var(--panel-solid);display:flex;flex-direction:column;gap:9px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.ed9-side h3{margin:10px 0 0;font-family:var(--display);font-size:1rem;display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ed9-side h3:first-child{margin-top:0}
+.ed9-side h3 b{font-family:var(--body);font-weight:500;font-size:.8rem;color:var(--accent-2);text-align:right}
+.ed9-shapes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ed9-shapes button{border:1px solid var(--line-2);border-radius:11px;padding:5px 2px 6px;font-size:.68rem;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--text)}
+.ed9-shapes svg{width:100%;max-width:62px;height:40px;color:var(--gold);stroke:none}.ed9-shapes svg path,.ed9-shapes svg rect{stroke:currentColor}
+.ed9-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ed9-themes button{border-radius:11px;font-size:.64rem;line-height:1.15;color:var(--muted);display:flex;flex-direction:column;gap:3px;padding:3px;border:2px solid transparent;text-align:center}
+.ed9-themes i{display:block;height:34px;border-radius:8px}.ed9-themes .on{border-color:var(--gold);color:var(--text)}
+.ed9-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ed9-n{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center;border:1px solid var(--line-2);border-radius:12px;padding:5px}
+.ed9-n span{grid-column:1/-1;font-size:.74rem;color:var(--muted)}.ed9-n button{min-height:40px;font-size:1.35rem;border-radius:9px;background:rgba(255,255,255,.08)}.ed9-n b{font-family:var(--display);font-size:1.1rem}
+.ed9-r{display:flex;flex-direction:column;gap:6px}.ed9-r span{font-size:.8rem;color:var(--muted);display:flex;justify-content:space-between}.ed9-r span b{color:var(--accent-2);font-weight:500}
+.ed9-r input[type=range]{width:100%;accent-color:var(--accent);height:30px}
+.ed9-i{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);outline:none;user-select:text;-webkit-user-select:text}
+.ed9-hill{width:100%;height:54px;border-radius:10px;background:rgba(0,0,0,.25);display:block}
+.ed9-w{border:1px solid var(--line-2);border-radius:11px;min-height:44px;font-weight:600;font-size:.88rem;flex:none}
+.editor.shut .ed9{grid-template-columns:minmax(0,1fr) 0}.editor.shut .ed9-side{display:none}
+#edSheet{color:var(--gold)}
+@media (max-width:759px){
+  .ed9,.editor.shut .ed9{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 42%}.editor.shut .ed9{grid-template-rows:minmax(0,1fr) 0}
+  .ed9-side{border-left:0;border-top:1px solid var(--line-2);border-radius:18px 18px 0 0}
+  .ed9-top{gap:5px;padding-left:8px;padding-right:8px}.ed9-b.txt{padding:0 10px}
+}
+@media (max-width:520px){#edSave{display:none}}
+@media (max-width:380px){.ed9-b{min-width:40px;padding:0 6px}.ed9-b.go{padding:0 10px 0 7px}.ed9-dock button{min-width:52px}}
+@media (max-height:480px){
+  /* a phone on its side: the tools go down the left */
+  .ed9{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:none}
+  .ed9-foot{right:auto;top:calc(58px + env(safe-area-inset-top));bottom:0;padding:0 0 6px calc(8px + env(safe-area-inset-left));flex-direction:row;align-items:flex-start}
+  .ed9-dock{order:-1;flex-direction:column;gap:2px;padding:3px}.ed9-dock button{min-height:0;flex:1;padding:3px 5px;min-width:52px}.ed9-dock svg{width:18px;height:18px}
+  .ed9-help{align-self:flex-end;margin-bottom:4px}.ed9-more{flex-direction:column;flex-wrap:wrap;max-height:100%;gap:2px}.ed9-more button{min-height:42px;flex-direction:row;font-size:.78rem;justify-content:flex-start;min-width:92px}.ed9-pick{align-self:flex-end;margin-bottom:4px}
+  .ed9-st{left:calc(80px + env(safe-area-inset-left))}.ed9-warn{left:calc(80px + env(safe-area-inset-left))}
+}
+/* ---------- the wardrobe ---------- */
+.gw9:has(>.drv-stick),.gw9:has(>.wd9-tabs){display:contents}
+.wd9-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 0;position:sticky;top:var(--wd-t,-6px);z-index:4;background:var(--wd-bg,var(--panel-solid));margin-bottom:6px;overscroll-behavior-x:contain;touch-action:pan-x}
+.wd9-tabs::-webkit-scrollbar{display:none}
+.wd9-tabs button{flex:1 0 auto;min-width:62px;min-height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.7rem;font-weight:600;color:var(--muted);padding:4px 8px}
+.wd9-tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wd9-tabs .on{background:var(--accent);color:#fff}
+.wd9-on{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wd9-on:empty{display:none}
+.wd9-on button{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 10px 4px 5px;border:1px solid var(--line-2);border-radius:99px;font-size:.8rem}
+.wd9-on i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}.wd9-on b{opacity:.55;font-size:1.05rem;line-height:1}
+.wd9-outs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;touch-action:pan-x;scrollbar-width:thin}
+.wd9-new{flex:0 0 92px;border:1.5px dashed var(--line-2);border-radius:14px;font-size:.76rem;font-weight:600;padding:8px 6px;min-height:128px}.wd9-new b{display:block;font-size:1.7rem;line-height:1.1;color:var(--gold)}.wd9-new:disabled{opacity:.4}
+.wd9-out{position:relative;flex:0 0 92px;border:2px solid transparent;border-radius:14px;background:rgba(255,255,255,.06);overflow:hidden}.wd9-out.on{border-color:var(--gold)}
+.wd9-out>button:first-child{width:100%;font-size:.76rem;font-weight:600;padding:0 0 7px}
+.wd9-out .x{position:absolute;top:2px;right:2px;min-width:32px;height:32px;border-radius:9px;background:rgba(20,16,40,.72);font-size:.95rem;padding:0 6px}
+.wd9-p{position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 38%,#5b5676,#322d4c);width:100%}
+.wd9-out .wd9-p{height:112px;margin-bottom:5px}.wd9-out img{height:112px;width:auto}
+.wd9-p img:not([src]){opacity:0}.wd9-p img{display:block;transition:opacity .15s}
+.wd9-p i{position:absolute;width:44%;aspect-ratio:1;border-radius:14px;box-shadow:inset 0 -6px 12px rgba(0,0,0,.25),0 0 0 1px rgba(255,255,255,.18)}.wd9-p.got i{display:none}
+.wd9-find input{width:100%;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);outline:none;margin-bottom:8px;user-select:text;-webkit-user-select:text}
+.wd9-find input:focus{border-color:var(--gold)}
+.wd9-slots{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px;touch-action:pan-x}.wd9-slots::-webkit-scrollbar{display:none}
+.wd9-slots button{flex:none;min-height:40px;padding:0 13px;border-radius:99px;border:1px solid var(--line-2);font-size:.82rem;font-weight:600}.wd9-slots small{opacity:.65;font-weight:500}
+.wd9-slots .on{background:var(--text);color:#1a1430;border-color:transparent}
+.wd9-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.wd9-it{border-radius:14px;overflow:hidden;background:rgba(255,255,255,.06);border:2px solid transparent;display:flex;flex-direction:column;text-align:center;content-visibility:auto;contain-intrinsic-size:88px 128px}.wd9-it[hidden]{display:none}
+.wd9-it .wd9-p{aspect-ratio:1}.wd9-it img{width:100%;height:100%;object-fit:cover}
+.wd9-it .n{font-size:.72rem;line-height:1.2;padding:6px 5px 8px;font-weight:500}
+.wd9-it.on{border-color:var(--gold);background:rgba(255,197,49,.14)}.wd9-it.on .n{font-weight:700}
+.wd9-it.on .wd9-p::after{content:"✓";position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1a1430;font-weight:800;font-size:.85rem;display:grid;place-items:center}
+.wd9-none{color:var(--muted);font-size:.88rem;line-height:1.45;margin:6px 0}
+.drv-prev{cursor:grab;touch-action:pan-y}
+#closet .closet-box{background:var(--panel-solid);width:min(980px,100%)}
+#closet .closet-body{padding-top:0;--wd-bg:var(--panel-solid);--wd-t:calc(var(--wd-h) - 1px);--wd-h:34vh}
+#closet .drv-stick{top:0;margin:0 -14px;padding:0;background:linear-gradient(#37315a,#231d42);box-shadow:none;height:var(--wd-h)}
+#closet .drv-stick .drv-prev{width:100%;height:var(--wd-h);background:none;border-radius:0;display:flex;justify-content:center}
+#closet .drv-stick .drv-prev canvas{height:var(--wd-h)!important;width:calc(var(--wd-h)*.9167)!important}
+@media (min-width:700px){
+  /* room for both: the figure stays on the left, everything else scrolls past it */
+  #closet .closet-box{height:min(92vh,820px)}
+  #closet .closet-body{--wd-h:min(calc(92vh - 74px),746px);--wd-t:0px;flex:1;min-height:0;padding-left:calc(min(41vw,380px) + 14px);position:relative;scrollbar-gutter:stable}
+  #closet .drv-stick{height:0;margin:0;padding:0;background:none;overflow:visible;display:block}
+  #closet .drv-stick .drv-prev{position:absolute;left:calc(-14px - min(41vw,380px));top:0;width:min(41vw,380px);margin:0;background:linear-gradient(#37315a,#231d42);align-items:center}
+  #closet .drv-stick .drv-prev canvas{width:min(39vw,365px)!important;height:calc(min(39vw,365px)*1.0909)!important}
+}
+@media (max-height:480px){#closet .closet-h small{display:none}#closet .closet-h{padding:6px 14px}#closet .closet-box{height:100vh;max-height:100vh;border-radius:0}#closet .closet-body{--wd-h:calc(100vh - 56px);padding-left:calc(min(30vw,250px) + 14px)}#closet .drv-stick .drv-prev{left:calc(-14px - min(30vw,250px));width:min(30vw,250px)}#closet .drv-stick .drv-prev canvas{height:calc(100vh - 60px)!important;width:auto!important}}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
@@ -374,21 +482,33 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 
 <!-- TRACK EDITOR -->
 <section class="screen editor" id="s-editor" data-screen hidden>
-  <div class="ed-wrap">
-    <div class="ed-canvas"><canvas id="edCanvas"></canvas>
-      <div class="ed-tools"><button id="edDel" disabled>Delete point</button><button id="edRev">Reverse</button><button id="edSmall">Smaller</button><button id="edBig">Bigger</button><button id="edFit">Fit</button></div>
-      <p class="ed-help">Drag points to shape the track · tap the road to add a point · drag empty space to pan · pinch or scroll to zoom. The yellow S is the start line.</p>
+  <div class="ed9">
+    <div class="ed9-c"><canvas id="edCanvas"></canvas>
+      <div class="ed9-top"><button id="edBack" class="ed9-b" aria-label="Save and go back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <input id="edName" maxlength="40" autocomplete="off" aria-label="Track name" spellcheck="false">
+        <button id="edUndo" class="ed9-b" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12"/></svg></button><button id="edRedo" class="ed9-b" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12"/></svg></button>
+        <button id="edSave" class="ed9-b txt">Save</button><button id="edTest" class="ed9-b go"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Race</button></div>
+      <div class="ed9-st" id="edStats"></div>
+      <p class="ed9-warn" id="edWarn" hidden></p>
+      <div class="ed9-zoom"><button id="edIn" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="edOut" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="edFit" aria-label="Show the whole track"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+      <div class="ed9-foot"><p class="ed9-help" id="edHelp"></p>
+        <div class="ed9-pick" id="edPick" hidden><button id="edStart">Start line here</button><button id="edDel" class="red">Delete point</button></div>
+        <div class="ed9-more" id="edMore" hidden>
+          <button id="edSmall"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Smaller</button><button id="edBig"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Bigger</button><button id="edTurn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6M20 3v5h-5"/></svg>Turn</button><button id="edFlip"><svg viewBox="0 0 24 24"><path d="M12 3v18M9 7L3 17h6zM15 7l6 10h-6z"/></svg>Flip</button><button id="edRev"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Reverse</button><button id="edSnap" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg>Grid</button></div>
+        <div class="ed9-dock"><button data-edm="shape" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><path d="M7 16c5-1 3-8 10-8.500"/></svg>Shape</button><button data-edm="draw" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>Draw</button><button id="edSmooth"><svg viewBox="0 0 24 24"><path d="M3 15c4 0 4-7 9-7s5 7 9 7"/></svg>Smooth</button><button id="edMoreB"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Tools</button><button id="edSheet"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Setup</button></div></div>
     </div>
-    <aside class="ed-side">
-      <header class="ph"><button class="back" id="edBack" aria-label="Back">←</button><div><h2>Edit track</h2><p class="sub" id="edStats"></p></div></header>
-      <p class="ed-warn" id="edWarn" hidden></p>
-      <label class="field"><span>Name</span><input id="edName" maxlength="40" autocomplete="off"></label>
-      <label class="field"><span>Place</span><input id="edPlace" maxlength="40" autocomplete="off" placeholder="Where is it?"></label>
-      <label class="field"><span>Scenery</span><select id="edTheme"></select></label>
-      <div class="ed-row"><label class="field"><span>Laps</span><input id="edLaps" type="number" min="1" max="20"></label><label class="field"><span>Rivals</span><input id="edRivals" type="number" min="0" max="7"></label></div>
-      <label class="field"><span>Rival pace · <b id="edSkillV"></b></span><input id="edSkill" type="range" min="0.75" max="1.2" step="0.01"></label>
-      <label class="field"><span>Hills · <b id="edHillsV"></b></span><input id="edHills" type="range" min="0" max="2" step="0.05"></label>
-      <div class="ed-btns"><button class="cta" id="edTest">Test drive</button><button class="cta ghost" id="edSave">Save</button><button class="cta ghost" id="edExport">Export file</button></div>
+    <aside class="ed9-side">
+      <h3>Start from a shape</h3><div class="ed9-shapes" id="edShapes"></div>
+      <h3>Scenery <b id="edThemeV"></b></h3><div class="ed9-themes" id="edThemes"></div>
+      <h3>The race</h3>
+      <div class="ed9-row"><div class="ed9-n"><span>Laps</span><button data-edn="laps:-1" aria-label="Fewer laps">−</button><b id="edLaps"></b><button data-edn="laps:1" aria-label="More laps">+</button></div><div class="ed9-n"><span>Rivals</span><button data-edn="rivals:-1" aria-label="Fewer rivals">−</button><b id="edRivals"></b><button data-edn="rivals:1" aria-label="More rivals">+</button></div></div>
+      <label class="ed9-r"><span>How good they are <b id="edSkillV"></b></span><input id="edSkill" type="range" min="0.75" max="1.2" step="0.01"></label>
+      <h3>Hills <b id="edHillsV"></b></h3>
+      <canvas id="edHillPic" class="ed9-hill" height="108"></canvas>
+      <label class="ed9-r"><span id="edHillT"></span><input id="edHills" type="range" min="0" max="2" step="0.05" aria-label="Hills"></label>
+      <button class="ed9-w" id="edNewHills">Different hills</button>
+      <h3>Name it</h3><label class="ed9-r"><span>Where it is</span><input id="edPlace" class="ed9-i" maxlength="40" autocomplete="off" placeholder="Where is it?"></label>
+      <button class="ed9-w" id="edExport">Export as a file to share</button>
     </aside>
   </div>
 </section>
@@ -541,7 +661,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25z'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.26a'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -818,7 +938,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":9040501};
+  var sizes = {"js/overpass.js":9102029};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -1077,6 +1197,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25z'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.26a'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
