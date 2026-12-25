@@ -10801,6 +10801,8 @@ function underCovers(cut, y, az, x) {
   const f = Math.cos(az), s = Math.sin(az), side = Math.abs(s);
   if (cut === "full") return y < 0.004;
   const strap = (a, b) => y > -0.12 && x > a && x < b;
+  if (cut === "tube") return y < -0.084 + 0.014 * side;
+  if (cut === "crop") return y > -0.315;
   if (cut === "cami") return y < (f > 0 ? -0.082 - 0.02 * f : -0.1) + 0.022 * side || strap(0.052, 0.066);
   if (cut === "suit") return y < (f > 0 ? -0.09 - 0.018 * f : -0.2 + 0.1 * side) || strap(0.05, 0.07);
   if (cut === "bra") return y < (f > 0 ? -0.078 - 0.014 * f : -0.095) + 0.018 * side && y > -0.232 || strap(0.05, 0.07);
@@ -11517,7 +11519,8 @@ function buildDriver(look, opts = {}) {
     return [s * r * (1 + 0.12 * fl), 0.075 - t2 * 0.155, c * r * (0.98 - 0.1 * fl) - 8e-3 * t2 + (c > 0 ? 25e-4 * bump1(Math.abs(s), 0.35, 0.14) * step1(0.2, 0.7, t2) : 0), 1 - 0.18 * step1(0.35, 0, t2) * Math.max(0, c)];
   }, { colour: true })), vMat(skinC, { roughness: 0.62 }), 0, -0.12, -0.045);
   const topParts = [], pantParts = [];
-  const torso = add2(torsoSkin(BD), UW9 && UW9.cut ? underTorso(UW9, skinC, BD) : top, 0, -0.2, -0.06);
+  const cut9 = !UW9 && top !== skin && WR.top && /^(tube|crop|cami)$/.test(WR.top.type) ? WR.top.type : "", topT = cut9 ? underTorso({ ...WR.top, cut: cut9 }, skinC, BD) : top;
+  const torso = add2(torsoSkin(BD), UW9 && UW9.cut ? underTorso(UW9, skinC, BD) : topT, 0, -0.2, -0.06);
   topParts.push(torso);
   /* every piece that shapes the shirt; a jacket gets a slightly bigger copy of each, so nothing of the shirt pokes through */
   const shellSrc = [torso];
@@ -11532,7 +11535,7 @@ function buildDriver(look, opts = {}) {
     return o;
   };
   torso.scale.set(1, tsy, 1);
-  const bareArm = !!(WR.top && WR.top.type === "tank") || top === skin;
+  const bareArm = !!(WR.top && /^(tank|tube|cami)$/.test(WR.top.type)) || top === skin;
   const shY = -0.25 - 0.03 * (armR - 1), sw = (F3 ? 0.151 : 0.184) * (1 + 0.13 * bv("shoulderW") + 0.06 * BK + 0.035 * BD.mus + 0.05 * BD.fat);
   for (const s of [-1, 1]) {
     const o = add2(sphere(F3 ? 0.0495 : 0.0575), outerS || (bareArm ? skin : topS), s * sw * 0.96, shY - 6e-3, -0.054);
@@ -11545,7 +11548,7 @@ function buildDriver(look, opts = {}) {
   collar2.rotation.x = Math.PI / 2 + 0.16;
   collar2.scale.setScalar(nkR * 1.13 / 0.05);
   collar2.scale.z = 1.3;
-  if (top === skin) collar2.visible = false, collar2.userData.off = 1;
+  if (top === skin || cut9 && cut9 !== "crop") collar2.visible = false, collar2.userData.off = 1;
   topParts.push(collar2);
   const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3(UW9 ? UW9.band || UW9.col : "#2a1d14", { roughness: UW9 ? 0.85 : 0.5 }), 0, hemY - 0.03, -0.06);
   belt.rotation.x = Math.PI / 2;
@@ -11635,7 +11638,7 @@ function buildDriver(look, opts = {}) {
       strip3.visible = false;
       strip3.userData.off = 1;
       const w3 = O.type === "blazer" ? 0.07 : O.sash ? 0.044 : 0.05;
-      ribbon("sh", top, 0, -0.2 - 0.02 * tsy, 0, -0.2 - (O.sash || O.type === "trench" && !O.plain ? 0.255 : 0.4) * tsy, w3, KX, KZ, F3 ? 9e-3 : 4e-3);
+      ribbon("sh", topT, 0, -0.2 - 0.02 * tsy, 0, -0.2 - (O.sash || O.type === "trench" && !O.plain ? 0.255 : 0.4) * tsy, w3, KX, KZ, F3 ? 9e-3 : 4e-3);
     }
     strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, shut ? 0.04 : 0.34 * tsy, 1);
     strip3.position.z = surfZ(shell, 0, strip3.position.y) - 3e-3;
@@ -12217,8 +12220,9 @@ function buildDriver(look, opts = {}) {
     const B2 = !!opts.bike, hip = new THREE12.Vector3(s * (hipW + (B2 ? 0.03 : 0)), hipY, -0.02), knee = B2 ? new THREE12.Vector3(s * (hipW + 0.12), hipY + 0.1, 0.27) : new THREE12.Vector3(s * (hipW + 0.01), hipY + 0.1, 0.4), ankle = B2 ? new THREE12.Vector3(s * (hipW + 0.1), hipY - 0.3, 0.2) : new THREE12.Vector3(s * (hipW + 0.02), hipY - 0.16, 0.78);
     knee.sub(hip).multiplyScalar(legK).add(hip);
     ankle.sub(hip).multiplyScalar(legK).add(hip);
-    const bt = WR.bottom && WR.bottom.type, bareL = skirt || opts.undress, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt || UW9 ? skin : pants, 0, 0, 0);
+    const bt = WR.bottom && WR.bottom.type, cutL = !UW9 && !skirt && bt === "shorts" && WR.bottom.leg, bareL = skirt || opts.undress || cutL, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : "thighC", BD.lMus, BD.fat), skirt || UW9 || cutL ? skin : pants, 0, 0, 0);
     limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
+    if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (maxi) th.visible = false;
     const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
@@ -12464,7 +12468,7 @@ function buildDriver(look, opts = {}) {
           pantParts.push(q);
         }
       }
-      if (bt === "shorts" && !UW9) pantParts.push(band(th, pants, 0.9, 0.78));
+      if (bt === "shorts" && !UW9 && !WR.bottom.leg) pantParts.push(band(th, pants, 0.9, 0.78));
       else if (bt === "tights") {
       } else if (!skirt) {
       }
@@ -13185,6 +13189,150 @@ function wardAdd(L) {
     26|Lemon tankini|#fff3a8|emo|#ffffff| swim=1;emo=🍋;band=#2f9e5a;cut=cami;leg=0.24
     58|Pink shorty wetsuit|#e0559a|wetsuit|#17181b| swim=1;band=#17181b;big=1;cut=full;leg=0.7
     58|Full spring wetsuit, green|#1f4a3a|wetsuit|#8bd450| swim=1;band=#8bd450;big=1;cut=full;leg=0.86`);
+  /* ===== 134 more: tube tops, cropped tees, strappy tops, shirts and shorts of every length ===== */
+  add("top", "tube", `
+    14|Black tube top|#17181b|||
+    14|White ribbed tube top|#f6f4ee|vstr|#dedad0|
+    14|Red tube top|#d2232f|||
+    14|Hot pink tube top|#ff3f9a|||
+    14|Lavender tube top|#b9a0e6|||
+    14|Sage tube top|#9db592|||
+    16|Leopard tube top|#d9a55c|leopard|#3a2413|
+    16|Zebra tube top|#f4f2ec|zebra|#17181b|
+    15|Polka dot tube top|#1b2440|polka|#ffffff|
+    15|Nautical stripe tube top|#f7f6f2|hoops|#22335f|
+    15|Red gingham tube top|#fff5f2|ging|#d2352c|
+    18|Denim tube top|#4f78ac|denim||
+    16|Sunset fade tube top|#ff5a4a|fade|#ffc531|
+    16|Tie-dye tube top|#ff9a2e|tiedye||
+    17|Hibiscus tube top|#12808a|floral||
+    24|Gold sequin tube top|#d9a83a|sequin|#fff0b0|
+    24|Silver sequin tube top|#c9d0d8|sequin|#ffffff|
+    16|Cherry tube top|#fff1f4|emo|#ffffff|emo=🍒
+    16|Lemon tube top|#dff1ff|emo|#ffffff|emo=🍋
+    16|Rainbow stripe tube top|#ffffff|rainbow||
+    17|Starry night tube top|#16224a|stars|#ffd84a|
+    17|Tartan tube top|#b3202c|tart|#17181b|col3=#ffffff
+    17|Butterfly tube top|#efe3ff|emo|#ffffff|emo=🦋
+    17|Checkerboard tube top|#f4f4f0|check|#17181b|`);
+  add("top", "crop", `
+    15|White cropped tee|#f7f6f2|||
+    15|Black cropped tee|#17181b|||
+    15|Baby blue cropped tee|#a8d4f2|||
+    16|Hoop stripe cropped tee|#f4f4f0|hoops|#e5383b|
+    17|Tie-dye cropped tee|#7a4fc9|tiedye||
+    17|Daisy cropped tee|#ffe27a|emo|#ffffff|emo=🌼
+    17|Strawberry cropped tee|#ffe3ea|emo|#ffffff|emo=🍓
+    18|Camo cropped tee|#55613a|camo||
+    18|Colour block cropped tee|#22335f|block|#ffc531|col3=#e5383b
+    18|Galaxy cropped tee|#141033|galaxy|#8a5cff|`);
+  add("top", "cami", `
+    13|Black strappy top|#17181b|||
+    13|White strappy top|#f7f6f2|||
+    15|Ditsy floral strappy top|#7a1f3a|floral||
+    16|Emerald satin strappy top|#0f5a42|||sheen=1
+    16|Champagne satin strappy top|#e3cfa8|||sheen=1
+    15|Sunflower strappy top|#3f669c|emo|#ffffff|emo=🌻`);
+  add("top", "tee", `
+    14|Octopus tee|#4a2a6b|print|#ffd0ee|pr=🐙;tx=HANDS FULL
+    12|Sage tee|#9db592||
+    12|Terracotta tee|#b8613f||
+    12|Lilac tee|#c3aef0||
+    12|Butter yellow tee|#ffe9a0||
+    13|Breton stripe tee|#f7f6f2|hoops|#22335f
+    13|Pink and red hoop tee|#ffb3cc|hoops|#d2232f
+    15|Cow print tee|#f7f5ef|cow|#1a1a1c
+    15|Paisley bandana tee|#b3202c|paisley|#ffffff
+    15|Circuit board tee|#0d2a1c|circuit|#3affa0
+    15|Big wave tee|#123a63|wave|#e9f3ff
+    15|Colour block tee|#0f7a80|block|#ffc531|col3=#ff7a4a
+    14|Raccoon tee|#3a3f46|print|#f4f1e8|pr=🦝;tx=FREE SNACKS
+    14|Duck tee|#ffe27a|print|#22262c|pr=🦆;tx=WHAT THE DUCK
+    14|Sloth tee|#cfe3c8|print|#3a4a34|pr=🦥;tx=RUNNING LATE
+    14|Cactus tee|#f1dcc0|print|#2f6a4a|pr=🌵;tx=FREE HUGS
+    14|Croissant tee|#fbf3e4|print|#8a4a1a|pr=🥐;tx=FLAKY
+    14|Coffee tee|#5a3a26|print|#fff1dc|pr=☕;tx=NOT YET
+    14|Crab tee|#ff7a5a|print|#ffffff|pr=🦀;tx=FEELING CRABBY
+    14|Traffic cone tee|#22262c|print|#ff8a2a|pr=🚧;tx=UNDER CONSTRUCTION
+    14|Avocado tee|#e4f0c8|print|#3a5a2a|pr=🥑;tx=THE PITS`);
+  add("top", "tank", `
+    11|Tie-dye ocean tank|#0f7a9a|tiedye|
+    9|Navy gym tank|#1b2a4a||
+    9|Volt gym tank|#d8ff3a||
+    11|Nautical stripe tank|#f7f6f2|hoops|#22335f
+    11|Flame tank|#17181b|flame|#ff6a1a
+    11|Watermelon tank|#ffd0d6|emo|#ffffff|emo=🍉
+    12|Palm tree tank|#ff8a4a|palm|#7a1f4a`);
+  add("top", "polo", `
+    32|Forest polo|#2a4a38||
+    32|Coral polo|#ff7a6a||
+    32|Black polo|#17181b||
+    34|Lavender hoop polo|#f4f0fb|hoops|#9a7fd0
+    34|Cream and brown knit polo|#efe4cc|hoops|#7a5234
+    33|Checked golf polo|#e4f0e4|ging|#2f6a4a
+    33|Pineapple polo|#22335f|emo|#ffffff|emo=🍍`);
+  add("top", "hawaii", `
+    27|Lobster shirt|#e9f3ff|emo|#ffffff|emo=🦞
+    27|Cactus sunset shirt|#f0a86a|emo|#ffffff|emo=🌵
+    27|Pink palm shirt|#ff9ac0|palm|#1f5a5a
+    27|Leopard camp shirt|#d9a55c|leopard|#3a2413
+    29|Flame camp shirt|#17181b|flame|#ff6a1a
+    28|Blue gingham picnic shirt|#f4f8ff|ging|#2f6fd1
+    28|Seventies stripe camp shirt|#f1e0b8|vstr|#c8642a
+    28|Checkerboard camp shirt|#f4f4f0|check|#17181b
+    28|Linen camp shirt|#eee6d4|tweed|#ddd2ba
+    29|Wave camp shirt|#1f4a7a|wave|#ffffff`);
+  add("top", "flannel", `
+    46|Mustard flannel|#d9a02a|tart|#3a2413|col3=#fff1cf
+    45|Red buffalo check shirt|#c8261d|buff|#17181b
+    45|Teal flannel|#1f7f7a|tart|#0f3a3a|col3=#f4e9c8
+    45|Pink flannel|#ef9ab8|tart|#7a2a4a|col3=#ffffff
+    46|Black and white flannel|#eceae4|buff|#22262c`);
+  add("bottom", "shorts", `
+    18|Black denim cutoffs|#24262c|denim||leg=0.36
+    18|Light wash cutoffs|#9ab4d4|denim||leg=0.36
+    18|White denim cutoffs|#eef0f0|denim||leg=0.36
+    20|Patchwork cutoffs|#4a6a94|patch||leg=0.38
+    14|Red dolphin shorts|#d2232f|track|#ffffff|leg=0.34;loose=1
+    14|Navy dolphin shorts|#1b2a4a|track|#ffffff|leg=0.34;loose=1
+    14|Mint dolphin shorts|#a8e8d0|track|#ffffff|leg=0.34;loose=1
+    16|Pink running shorts|#ff7ab8|||leg=0.42;loose=1
+    16|Orange running shorts|#ff7a1f|||leg=0.42;loose=1
+    16|Galaxy running shorts|#141033|galaxy|#8a5cff|leg=0.42;loose=1
+    15|Grey sweat shorts|#b4b9c0|tweed|#a2a8b0|leg=0.55;loose=1
+    15|Black sweat shorts|#1b1c20|||leg=0.55;loose=1
+    15|Lilac sweat shorts|#c3aef0|||leg=0.55;loose=1
+    17|Tie-dye sweat shorts|#ff9a2e|tiedye||leg=0.55;loose=1
+    15|Black bike shorts|#17181b|||leg=0.68
+    15|Sage bike shorts|#9db592|||leg=0.68
+    17|Neon splat bike shorts|#17181b|splat|#39ff5a|leg=0.68
+    24|Khaki chino shorts|#cbb487|||leg=0.7;loose=1
+    24|Navy chino shorts|#22335f|||leg=0.7;loose=1
+    24|Salmon chino shorts|#f29a86|||leg=0.7;loose=1
+    24|Stone chino shorts|#e4dcc8|||leg=0.7;loose=1
+    26|Seersucker shorts|#f4f8ff|vstr|#8fb4dc|leg=0.7;loose=1
+    26|Corduroy shorts|#a8642e|cord|#8a4e22|leg=0.5;loose=1
+    26|Red tartan shorts|#b3202c|tart|#17181b|col3=#ffd84a;leg=0.7;loose=1
+    26|Argyle golf shorts|#f1e9d8|argyle|#2f5d8c|leg=0.78;loose=1
+    26|Linen shorts|#eee6d4|tweed|#ddd2ba|leg=0.6;loose=1
+    22|Flamingo shorts|#5ec8c4|emo|#ffffff|emo=🦩;leg=0.6;loose=1
+    22|Taco shorts|#ffe27a|emo|#ffffff|emo=🌮;leg=0.6;loose=1
+    22|Rubber duck shorts|#5ab0e8|emo|#ffffff|emo=🦆;leg=0.6;loose=1
+    22|Hibiscus shorts|#c8264a|floral||leg=0.6;loose=1
+    22|Palm shorts|#123a4a|palm|#ff8a5a|leg=0.6;loose=1
+    22|Flame shorts|#17181b|flame|#ff6a1a|leg=0.75;loose=1
+    22|Checkerboard shorts|#f4f4f0|check|#17181b|leg=0.75;loose=1
+    22|Paint splat shorts|#f7f6f2|splat|#ff3fa4|leg=0.75;loose=1
+    20|Green basketball shorts|#1f7a45|track|#ffffff|
+    20|Black and gold basketball shorts|#141416|track|#e8b83a|
+    20|Purple basketball shorts|#4a2a8a|track|#ffc531|
+    24|Black cargo shorts|#1b1c20|||cargo=1
+    24|Desert camo cargo shorts|#c2a878|camo||cargo=1
+    24|Snow camo cargo shorts|#dfe4e8|camo||cargo=1
+    34|Sequin party shorts|#c03a8a|sequin|#ffd0ee|leg=0.36
+    36|Black faux leather shorts|#17181b|||sheen=1;leg=0.38
+    30|Plum velvet shorts|#4a1a4a|velvet|#7a3a7a|leg=0.42
+    28|High street pinstripe shorts|#22262c|vstr|#5a616c|leg=0.55;loose=1`);
   const nClothes = L.length;
   /* ===== accessories (85) ===== the last word is which shape it is */
   add("hat", "gear", `
@@ -100476,7 +100624,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zu";
+var GAME_VER = "2026.12.24zv";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
