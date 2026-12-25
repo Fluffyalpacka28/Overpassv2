@@ -101048,6 +101048,12 @@ var BS = (s) => {
     localStorage.setItem("osm.bootStage", s);
   } catch {
   }
+  const was9 = BS.was || "0";
+  BS.was = s;
+  if (LITE9 && window.__xbox) try {
+    if (renderer && PRB9 && !PRB9.dead && PRB9.n < 900) probe9(renderer.getContext(), "starting up, part " + was9 + " (" + (window.__cv2 || 0) + " paintings so far)");
+  } catch {
+  }
 };
 BS("0 modules loaded");
 var MICHIGAN_START2 = MICHIGAN_START || { lat: 42.7337, lon: -84.5555, name: "Lansing, Michigan" };
@@ -101192,7 +101198,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25j";
+var GAME_VER = "2026.12.25k";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -102030,7 +102036,7 @@ try {
 }
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\nway ${RCP9 + 1} · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
