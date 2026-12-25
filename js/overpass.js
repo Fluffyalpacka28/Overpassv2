@@ -7584,230 +7584,6 @@ function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
   }
   return { own, fast, P, C: C2, scale: [P.Rx / 0.09 * 1.05, P.Ry / 0.11 * 1.02, P.Rz / 0.1 * 1.09], mouthZ: frontZ(0, P.my + 9e-3, P), mouthY: C2 + P.my + 9e-3 };
 }
-function strandTextures(hex2, kind) {
-  const key2 = hex2 + kind;
-  let t2 = hairTexCache.get(key2);
-  if (t2) return t2;
-  const W3 = 256, H3 = 256, base = new THREE10.Color().setHex(parseInt(hex2.slice(1), 16), THREE10.LinearSRGBColorSpace);
-  const cc = document.createElement("canvas"), ca = document.createElement("canvas");
-  cc.width = ca.width = W3;
-  cc.height = ca.height = H3;
-  const xc = cc.getContext("2d"), xa = ca.getContext("2d"), ic = xc.createImageData(W3, H3), ia = xa.createImageData(W3, H3);
-  const lum = base.r * 0.3 + base.g * 0.5 + base.b * 0.2, hi = lum < 0.25 ? 0.22 : 0.35;
-  for (let i = 0; i < W3; i++) {
-    const colV = 0.72 + 0.5 * hash2(i * 1.37, 7.1) * 0.6 + 0.2 * vnoise(i * 0.08, 1.3), on = hash2(i * 2.11, 3.7), cut = 0.55 + 0.45 * hash2(i * 0.73, 9.2);
-    for (let j = 0; j < H3; j++) {
-      const v = j / H3, k = (j * W3 + i) * 4;
-      let s = colV * (0.85 + 0.3 * vnoise(i * 0.5, j * 0.03));
-      if (kind === "curl") s = 0.7 + 0.55 * Math.abs(Math.sin(vnoise(i * 0.09, j * 0.09) * 9 + i * 0.05)) * (0.7 + 0.3 * hash2(i, j));
-      if (kind === "buzz") s = 0.75 + 0.4 * hash2(i * 3.3, j * 2.9);
-      const shine = 1 + hi * Math.exp(-(((v - 0.3) / 0.06) ** 2)) * (0.6 + 0.4 * vnoise(i * 0.2, 2));
-      ic.data[k] = Math.min(255, base.r * s * shine * 255);
-      ic.data[k + 1] = Math.min(255, base.g * s * shine * 255);
-      ic.data[k + 2] = Math.min(255, base.b * s * shine * 255);
-      ic.data[k + 3] = 255;
-      let a = kind === "curl" ? vnoise(i * 0.12, j * 0.12) > 0.3 ? 255 : 0 : kind === "buzz" ? hash2(i * 5.1, j * 4.3) > 0.18 ? 255 : 0 : on > 0.38 && v < cut + 0.45 ? 255 : 0;
-      ia.data[k] = ia.data[k + 1] = ia.data[k + 2] = a;
-      ia.data[k + 3] = 255;
-    }
-  }
-  xc.putImageData(ic, 0, 0);
-  xa.putImageData(ia, 0, 0);
-  const map = new THREE10.CanvasTexture(cc), alpha = new THREE10.CanvasTexture(ca);
-  map.colorSpace = THREE10.SRGBColorSpace;
-  for (const x of [map, alpha]) {
-    x.wrapS = x.wrapT = THREE10.RepeatWrapping;
-    x.anisotropy = 4;
-  }
-  t2 = { map, alpha };
-  if (hairTexCache.size > 24) hairTexCache.clear();
-  hairTexCache.set(key2, t2);
-  return t2;
-}
-function growth(x, y, z, P, b, jit) {
-  const f = z / P.Rz, ax = Math.abs(x);
-  let H3 = -0.075 + 0.065 * smooth(-0.35, 0.15, f);
-  const front = b.bangs != null ? b.bangs : 0.062 - 9 * x * x;
-  H3 += (front - H3) * smooth(0.3, 0.62, f);
-  let a = smooth(0, 5e-3, y - (H3 + jit * 5e-3));
-  if (b.down != null && f < 0.55) a = Math.max(a, smooth(b.down - 3e-3, b.down + 3e-3, y + jit * 6e-3) * smooth(0.62, 0.5, f));
-  if (b.ears) {
-    const de = hyp3(ax - P.Rx * 0.97, y - (P.ey - 0.012), z + 0.012);
-    a *= smooth(0.022, 0.03, de);
-  }
-  if (b.down != null) a *= smooth(b.down - 4e-3, b.down + 2e-3, y + jit * 6e-3);
-  return a;
-}
-function bundle(head, O, mkMat, pts, r0, r1, braid, tieAt, tieCol) {
-  const curve = new THREE10.CatmullRomCurve3(pts), TS2 = braid ? 90 : 40, RS = 14, g = O(new THREE10.TubeGeometry(curve, TS2, 1, RS, false));
-  const p = g.attributes.position, uvA = g.attributes.uv;
-  for (let i = 0; i <= TS2; i++) {
-    const t2 = i / TS2, c = curve.getPointAt(t2);
-    let r = (r0 * (1 - t2) + r1 * t2) * (1 + (braid ? 0.05 : 0.25) * Math.sin(t2 * Math.PI));
-    for (let j = 0; j <= RS; j++) {
-      const k = i * (RS + 1) + j, a = j / RS * Math.PI * 2;
-      let rr3 = r;
-      if (braid) rr3 *= 0.78 + 0.3 * Math.abs(Math.sin(t2 * braid * Math.PI + (a > Math.PI ? Math.PI / 2 : 0)));
-      p.setXYZ(k, c.x + (p.getX(k) - c.x) * rr3, c.y + (p.getY(k) - c.y) * rr3, c.z + (p.getZ(k) - c.z) * rr3);
-    }
-  }
-  const uvs = new Float32Array(uvA.count * 2), cols = new Float32Array(uvA.count * 4);
-  for (let k = 0; k < uvA.count; k++) {
-    uvs[k * 2] = uvA.getY(k) * 3;
-    uvs[k * 2 + 1] = (1 - uvA.getX(k)) * (braid ? 3 : 1);
-    const t2 = uvA.getX(k);
-    cols[k * 4] = cols[k * 4 + 1] = cols[k * 4 + 2] = 0.9;
-    cols[k * 4 + 3] = smooth(1, 0.9, t2 + vnoise(k * 0.3, 1) * 0.08);
-  }
-  g.setAttribute("uv", new THREE10.BufferAttribute(uvs, 2));
-  g.setAttribute("color", new THREE10.BufferAttribute(cols, 4));
-  g.computeVertexNormals();
-  head.add(new THREE10.Mesh(g, mkMat(false)));
-  for (const ta of tieAt) {
-    const tie = new THREE10.Mesh(O(new THREE10.TorusGeometry(r0 * (1 - ta) + r1 * ta + 2e-3, 5e-3, 8, 18)), O(new THREE10.MeshStandardMaterial({ color: tieCol || "#2b2b33", roughness: 0.5 })));
-    tie.position.copy(curve.getPointAt(ta));
-    tie.lookAt(curve.getPointAt(Math.min(1, ta + 0.05)));
-    head.add(tie);
-  }
-}
-function buildRealHair(head, look, real, hairHex, hatOn) {
-  const P = real.P, C2 = real.C, style = STYLES[look.hair];
-  if (!style) return;
-  const own = real.own, O = (x) => {
-    x.userData.own = true;
-    own.push(x);
-    return x;
-  };
-  const b = { ...style, bangs: look.hair === "bob" ? P.by + 0.01 : null };
-  const tex4 = strandTextures(hairHex, style.tex || "straight");
-  const mats9 = [];
-  const mkMat = (outer, side) => O(new THREE10.MeshStandardMaterial({ map: tex4.map, alphaMap: outer ? tex4.alpha : null, vertexColors: true, alphaTest: 0.5, alphaToCoverage: true, roughness: 0.55, metalness: 0, side: side || THREE10.FrontSide }));
-  const src = real.fast ? new THREE10.SphereGeometry(1, 80, 60) : new THREE10.SphereGeometry(1, 144, 108), sp2 = src.attributes.position, n = sp2.count, o = {}, base = new Float32Array(n * 3), nrm = new Float32Array(n * 3), grow = new Float32Array(n), thick = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const dx = sp2.getX(i), dy = sp2.getY(i), dz = sp2.getZ(i);
-    surf(dx, dy, dz, P, o);
-    let nx = o.x / (P.Rx * P.Rx), ny = o.y / (P.Ry * P.Ry), nz = o.z / (P.Rz * P.Rz);
-    const l = hyp3(nx, ny, nz) || 1;
-    base[i * 3] = o.x;
-    base[i * 3 + 1] = o.y;
-    base[i * 3 + 2] = o.z;
-    nrm[i * 3] = nx / l;
-    nrm[i * 3 + 1] = ny / l;
-    nrm[i * 3 + 2] = nz / l;
-    const ang = Math.atan2(o.x, -o.z), jit = (vnoise(ang * 14 + 3, 1.7) * 0.7 + vnoise(ang * 47, o.y * 90) * 0.3) * 2 - 1;
-    grow[i] = growth(o.x, o.y, o.z, P, b, jit);
-    let t2 = style.t(o.y, o.z / P.Rz);
-    if (style.bump) t2 += style.bump * (vnoise(dx * 14 + 5, dy * 14 + dz * 9) - 0.3);
-    if (hatOn && o.y > -0.01) t2 = Math.min(t2, 35e-4);
-    thick[i] = t2;
-  }
-  const idx = src.index.array, uv = src.attributes.uv;
-  for (const layer of style.layers) {
-    const outer = layer === style.layers[style.layers.length - 1] && style.layers.length > 1 || style.tex === "buzz";
-    const g = new THREE10.BufferGeometry(), pos = new Float32Array(n * 3), col3 = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      const t2 = thick[i] * layer + 8e-4;
-      pos[i * 3] = base[i * 3] + nrm[i * 3] * t2;
-      pos[i * 3 + 1] = base[i * 3 + 1] + nrm[i * 3 + 1] * t2 + C2;
-      pos[i * 3 + 2] = base[i * 3 + 2] + nrm[i * 3 + 2] * t2;
-      const shade6 = outer ? 1 : 0.78;
-      col3[i * 4] = col3[i * 4 + 1] = col3[i * 4 + 2] = shade6;
-      col3[i * 4 + 3] = grow[i];
-    }
-    const keep = [];
-    for (let k = 0; k < idx.length; k += 3) {
-      const a = idx[k], b2 = idx[k + 1], c = idx[k + 2];
-      if (grow[a] > 0.02 || grow[b2] > 0.02 || grow[c] > 0.02) keep.push(a, b2, c);
-    }
-    g.setAttribute("position", new THREE10.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE10.BufferAttribute(col3, 4));
-    const uvs = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      uvs[i * 2] = uv.getX(i) * 7;
-      uvs[i * 2 + 1] = uv.getY(i) * 1.6;
-    }
-    g.setAttribute("uv", new THREE10.BufferAttribute(uvs, 2));
-    g.setIndex(keep);
-    g.computeVertexNormals();
-    O(g);
-    const m = new THREE10.Mesh(g, mkMat(outer));
-    m.castShadow = true;
-    head.add(m);
-    mats9.push(m.material);
-  }
-  src.dispose();
-  if (CURTAIN[look.hair]) {
-    const CU = CURTAIN[look.hair], TM = 1.25, NU = 40, NV = look.hair === "waist" ? 40 : 26, y0 = -0.05, y1 = CU.y1, pos = [], uvs = [], col3 = [], ind = [];
-    const head0 = Math.sqrt(Math.max(0.05, 1 - (y0 / P.Ry) ** 2)), a0 = P.Rx * head0 + 0.012, b0 = P.Rz * 1.08 * head0 + 0.014;
-    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-      const th = (i / NU * 2 - 1) * TM, t2 = j / NV, k = smooth(0, 0.5, t2), y = y0 + (y1 - y0) * t2;
-      const ax = a0 + (CU.ax - a0) * k, bz = b0 + (CU.bz - b0) * k, wav = CU.wav * Math.sin(th * CU.wf + t2 * (CU.wf + 2)) * (0.4 + 0.6 * t2);
-      pos.push(Math.sin(th) * (ax + wav), y + C2, -Math.cos(th) * (bz + wav) + 0.01 * k);
-      uvs.push(i / NU * 5, 1 - t2);
-      const jit = vnoise(i * 0.7, 4.2), alpha = smooth(1, 0.9, t2 + jit * 0.12) * smooth(TM, TM - 0.2, Math.abs(th));
-      col3.push(0.92, 0.92, 0.92, alpha);
-    }
-    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
-      const a = j * (NU + 1) + i, b2 = a + 1, c = a + NU + 1, d = c + 1;
-      ind.push(a, c, b2, b2, c, d);
-    }
-    const g = O(new THREE10.BufferGeometry());
-    g.setAttribute("position", new THREE10.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE10.Float32BufferAttribute(uvs, 2));
-    g.setAttribute("color", new THREE10.Float32BufferAttribute(col3, 4));
-    g.setIndex(ind);
-    g.computeVertexNormals();
-    const m = new THREE10.Mesh(g, mkMat(false, THREE10.DoubleSide));
-    m.castShadow = true;
-    head.add(m);
-    const g2 = O(g.clone());
-    const p2 = g2.attributes.position;
-    for (let i = 0; i < p2.count; i++) {
-      const x = p2.getX(i), z = p2.getZ(i), r = hyp2(x, z) || 1;
-      p2.setXYZ(i, x * (1 + 6e-3 / r), p2.getY(i), z * (1 + 6e-3 / r));
-    }
-    head.add(new THREE10.Mesh(g2, mkMat(true, THREE10.DoubleSide)));
-  }
-  if (look.hair === "pony") {
-    const pts = [[0, 0.03, -0.11], [0, 0, -0.135], [0, -0.07, -0.15], [0, -0.16, -0.145], [0, -0.23, -0.13]].map((p2) => new THREE10.Vector3(p2[0], p2[1] + C2, p2[2] * (P.Rz / 0.101)));
-    const curve = new THREE10.CatmullRomCurve3(pts), TS2 = 40, RS = 14, g = O(new THREE10.TubeGeometry(curve, TS2, 1, RS, false));
-    const p = g.attributes.position, uvA = g.attributes.uv;
-    for (let i = 0; i <= TS2; i++) {
-      const t2 = i / TS2, c = curve.getPointAt(t2), r = (0.026 * (1 - t2) + 8e-3 * t2) * (1 + 0.25 * Math.sin(t2 * Math.PI));
-      for (let j = 0; j <= RS; j++) {
-        const k = i * (RS + 1) + j;
-        p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r);
-      }
-    }
-    const uvs = new Float32Array(uvA.count * 2), cols = new Float32Array(uvA.count * 4);
-    for (let k = 0; k < uvA.count; k++) {
-      uvs[k * 2] = uvA.getY(k) * 3;
-      uvs[k * 2 + 1] = 1 - uvA.getX(k);
-      const t2 = uvA.getX(k);
-      cols[k * 4] = cols[k * 4 + 1] = cols[k * 4 + 2] = 0.9;
-      cols[k * 4 + 3] = smooth(1, 0.88, t2 + vnoise(k * 0.3, 1) * 0.1);
-    }
-    g.setAttribute("uv", new THREE10.BufferAttribute(uvs, 2));
-    g.setAttribute("color", new THREE10.BufferAttribute(cols, 4));
-    g.computeVertexNormals();
-    head.add(new THREE10.Mesh(g, mkMat(false)));
-    const tie = new THREE10.Mesh(O(new THREE10.TorusGeometry(0.022, 6e-3, 8, 18)), O(new THREE10.MeshStandardMaterial({ color: "#2b2b33", roughness: 0.5 })));
-    tie.position.copy(curve.getPointAt(0.12));
-    tie.lookAt(curve.getPointAt(0.2));
-    head.add(tie);
-  }
-  const sz = P.Rz / 0.101, V3 = (x, y, z) => new THREE10.Vector3(x, y + C2, z * sz);
-  if (look.hair === "braid") bundle(head, O, mkMat, [V3(0, 0.02, -0.112), V3(0, -0.04, -0.142), V3(0, -0.14, -0.15), V3(4e-3, -0.28, -0.14), V3(-4e-3, -0.42, -0.13), V3(0, -0.52, -0.12)], 0.024, 0.012, 9, [0.04, 0.94]);
-  if (look.hair === "pigtails") for (const s of [-1, 1]) bundle(head, O, mkMat, [V3(s * 0.085, 0, -0.06), V3(s * 0.112, -0.04, -0.06), V3(s * 0.125, -0.13, -0.045), V3(s * 0.12, -0.24, -0.03), V3(s * 0.115, -0.31, -0.02)], 0.02, 0.01, 6, [0.08, 0.92], "#d64b7a");
-  if (look.hair === "highpony") bundle(head, O, mkMat, [V3(0, 0.1, -0.06), V3(0, 0.115, -0.1), V3(0, 0.07, -0.16), V3(0, -0.04, -0.18), V3(0, -0.17, -0.17), V3(0, -0.3, -0.15)], 0.028, 8e-3, 0, [0.06]);
-  if (look.hair === "bun") {
-    const g = O(new THREE10.SphereGeometry(0.036, 24, 16)), m = new THREE10.Mesh(g, O(new THREE10.MeshStandardMaterial({ map: tex4.map, roughness: 0.5 })));
-    m.position.set(0, C2 + 0.05 * (P.Ry / 0.118), -0.098 * (P.Rz / 0.101));
-    m.scale.set(1, 0.85, 0.9);
-    m.rotation.set(0.6, 0, 0.9);
-    head.add(m);
-  }
-}
 var FACE_SLIDERS, BODY_SLIDERS, BODY_GROUPS, FACE_GROUPS, ZERO_ONE, EYE_COLORS, LIP_TINTS, cl, smooth, G2, _s, hash2, irisCache, geoCache2, texCache, hairTexCache, STYLES, CURTAIN;
 var init_face = __esm({
   "js/face.js"() {
@@ -9720,6 +9496,538 @@ function browSkin(S2, key2, F3, fv) {
     return mergeGeometries2(L, false);
   });
 }
+/* ---------- hair. Every style is grown on the head it's on (cartoon or sculpted, every slider included) from a few kinds of piece: a cap that follows the scalp
+   with the locks combed into it, a curtain that hangs, tails and plaits along a curve, single locks and spikes, coils and puffs. The colour, the shine and the
+   gaps between locks are painted on the corners, ties and beads included, so a whole head of hair is one shape, one material and one draw ---------- */
+var HAIR9_M = [];
+var HAIR9_G = /* @__PURE__ */ new Map();
+var hairMat9 = (one) => HAIR9_M[one ? 1 : 0] || (HAIR9_M[one ? 1 : 0] = new THREE12.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, side: one ? THREE12.FrontSide : THREE12.DoubleSide }));
+var H9P = Math.PI;
+function hairKit(S2, o) {
+  const P = [], N2 = [], C2 = [], I = [], lin = (h) => {
+    const c = new THREE12.Color(h);
+    return [c.r, c.g, c.b];
+  }, HC = lin(o.hc), SK = lin(o.skin), F4 = S2.face, lo = !!o.lo, hat = !!o.hat, dark = HC[0] * 0.3 + HC[1] * 0.5 + HC[2] * 0.2 < 0.05;
+  /* dark hair needs its shine lifted further to show at all */
+  const mul = (c, k) => {
+    const a = dark ? Math.max(0, k - 0.8) * 0.035 : 0;
+    return [c[0] * k + a, c[1] * k + a, c[2] * k + a];
+  }, mix = (a, b, t2) => [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2], fr = (a, b, x) => {
+    const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  }, bp = (x, c, w2) => Math.exp(-((x - c) ** 2) / (2 * w2 * w2)), tints = /* @__PURE__ */ new Map(), tint = (h) => tints.get(h) || (tints.set(h, lin(h)), tints.get(h));
+  const grid = (nu, nv, at, closed, flip) => {
+    const b0 = P.length / 3, w2 = nu + 1, n = w2 * (nv + 1), T3 = new Float32Array(n * 3);
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const q = at(closed && i === nu ? 0 : i, j, i / nu, j / nv);
+      P.push(q[0], q[1], q[2]);
+      C2.push(q[3][0], q[3][1], q[3][2]);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const k = j * w2 + i, F3 = flip ? [k, k + 1, k + w2, k + 1, k + w2 + 1, k + w2] : [k, k + w2, k + 1, k + 1, k + w2, k + w2 + 1];
+      for (let q = 0; q < 6; q += 3) {
+        const [a, b, c] = [F3[q], F3[q + 1], F3[q + 2]], A = (b0 + a) * 3, B2 = (b0 + b) * 3, D = (b0 + c) * 3, ux = P[B2] - P[A], uy = P[B2 + 1] - P[A + 1], uz = P[B2 + 2] - P[A + 2], vx = P[D] - P[A], vy = P[D + 1] - P[A + 1], vz = P[D + 2] - P[A + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        if (x * x + y * y + z * z < 1e-22) continue;
+        I.push(b0 + a, b0 + b, b0 + c);
+        for (const e of [a, b, c]) T3[e * 3] += x, T3[e * 3 + 1] += y, T3[e * 3 + 2] += z;
+      }
+    }
+    if (closed) for (let j = 0; j <= nv; j++) for (let e = 0; e < 3; e++) {
+      const a = j * w2 * 3 + e, b = a + nu * 3;
+      T3[a] = T3[b] = T3[a] + T3[b];
+    }
+    for (let k = 0; k < n; k++) {
+      const l = Math.hypot(T3[k * 3], T3[k * 3 + 1], T3[k * 3 + 2]) || 1;
+      N2.push(T3[k * 3] / l, T3[k * 3 + 1] / l, T3[k * 3 + 2] / l);
+    }
+  };
+  const EDGE = {
+    crop: [[0, 0.78], [0.5, 0.84], [0.85, 1], [1.02, 1.36], [1.22, 1.72], [1.42, 1.62], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [H9P, 2.08]],
+    cover: [[0, 0.74], [0.5, 0.86], [0.95, 1.3], [1.25, 1.85], [1.7, 2.1], [2.3, 2.15], [H9P, 2.18]],
+    back: [[0, 0.72], [0.5, 0.82], [0.9, 1.1], [1.2, 1.5], [1.5, 1.36], [1.85, 1.72], [2.3, 2.02], [H9P, 2.12]],
+    peak: [[0, 0.8], [0.22, 0.68], [0.55, 0.74], [0.85, 0.98], [1.02, 1.36], [1.22, 1.62], [1.42, 1.56], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [H9P, 2.08]]
+  };
+  const edgeAt = (e, az) => {
+    const K9 = EDGE[e] || EDGE.crop, a = Math.abs(az);
+    let k = 0;
+    while (k < K9.length - 2 && a > K9[k + 1][0]) k++;
+    return K9[k][1] + (K9[k + 1][1] - K9[k][1]) * fr(K9[k][0], K9[k + 1][0], a) + (o.real ? 0.13 * Math.max(0, 1 - a / 1.1) + 0.2 * bp(a, 2, 0.3) : 0);
+  };
+  const nz = (a, b = 0) => {
+    const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }, scalp = (az, b, off = 0) => {
+    const s = Math.sin(b), p = S2(Math.sin(az) * s, Math.cos(b), Math.cos(az) * s, true), l = Math.hypot(...p) || 1, k = 1 + off / l;
+    return [p[0] * k, p[1] * k, p[2] * k];
+  };
+  const K = {
+    hat,
+    lo,
+    rx: F4.rx,
+    hc: HC,
+    mul,
+    mix,
+    fr,
+    bp,
+    nz,
+    tint,
+    scalp,
+    n: () => I.length / 3,
+    /* the cap. top, side, back: how thick; N: how many locks go round; rid: how deep they're cut; sw: which way they're swept; shine: where the light lies.
+       part: [where across, how deep]; bang: { to: how far down the brow, w: how wide, k: shape }; fade: [from, to] shaved below; strip: only this wide down the middle */
+    cap(q = {}) {
+      const nu = lo ? 32 : q.nu || 48, nv = lo ? 8 : q.nv || 12, N9 = q.N || 15, top = hat ? Math.min(q.top ?? 0.014, 5e-3) : q.top ?? 0.014, side = hat ? Math.min(q.side ?? 8e-3, 5e-3) : q.side ?? 8e-3, back = hat ? Math.min(q.back ?? side, 6e-3) : q.back ?? side, rid = q.rid ?? 2e-3, bg = q.bang, sw = q.sw || 0, curl = hat ? Math.min(q.curl || 0, 4e-3) : q.curl || 0, cn = q.cn || 1;
+      K.last = { top, side, back, N: N9, sw, curl };
+      grid(nu, nv, (i, j, u, v) => {
+        const az = (u * 2 - 1) * H9P, aa = Math.abs(az), cz = Math.cos(az), front = Math.max(0, cz);
+        let E2 = edgeAt(q.e, az) + (q.dn || 0) * fr(1.7, 2.4, aa), loose = 0;
+        const cl2 = Math.sin(az * N9 * 0.5 + sw), jag = q.jag ?? 0.035;
+        if (bg) {
+          const w2 = bg.w ?? 0.9, a2 = az - (bg.x || 0), m = fr(w2, w2 * 0.72, Math.abs(a2));
+          let to = bg.to ?? 1.2;
+          if (bg.k === "curtain") to -= 0.3 * bp(az, 0, 0.2), to += 0.14 * fr(0.3, 0.85, aa);
+          else if (bg.k === "sweep") to += 0.22 * a2 * (bg.s || 1);
+          else if (bg.k === "arc") to += 0.12 * a2 * a2;
+          else if (bg.k === "wisp") to -= 0.16 * (0.5 + 0.5 * cl2);
+          if (o.real) to += 0.06;
+          if (to > E2) loose = m, E2 += (to - E2) * m;
+        }
+        E2 += jag * (cl2 * 0.6 + nz(Math.round(az * 9), 4) - 0.5) * (loose ? 1.2 : 1);
+        const b = 0.02 + (E2 - 0.02) * v, s = Math.sin(b), dx = Math.sin(az) * s, dy = Math.cos(b), dz = cz * s, p = S2(dx, dy, dz, true), up = Math.max(0, Math.cos(b * 0.95)), edge = fr(1, q.soft ?? 0.84, v);
+        let t2 = (side + (back - side) * Math.max(0, -cz) + (top - side) * up ** 0.8) * edge + 14e-4 + loose * 4e-3 * edge, oy = 0, oz = 0, ox = 0;
+        /* the locks: raised along the middle, dark in between */
+        const ph = az * N9 + sw * v * 6 + nz(Math.round(az * N9 / 6.283), 2) * 0.9, lk = 0.5 + 0.5 * Math.cos(ph), fine = nz(Math.round(az * 37 + sw * v * 9), 8);
+        let c = 0.66 + 0.3 * lk + 0.16 * (fine - 0.5), amp = fr(0.04, 0.3, v);
+        if (!curl) {
+          t2 += rid * (lk - 0.45) * amp * (0.5 + 0.5 * edge) * (hat ? 0.5 : 1);
+          /* the band of light round the crown */
+          c += (q.gl ?? 0.42) * bp(b, q.shine ?? 0.72, 0.17) * (0.55 + 0.45 * lk);
+        } else {
+          const f = Math.abs(Math.sin(dx * 13 * cn + dy * 5) * Math.sin(dy * 14 * cn + dz * 4 + 1) * Math.sin(dz * 13 * cn + dx * 6 + 2)) ** 0.55;
+          t2 += curl * f * edge;
+          c = 0.5 + 0.72 * f + 0.08 * (fine - 0.5);
+        }
+        c *= 0.8 + 0.2 * edge;
+        if (q.part) {
+          const x = p[0] - q.part[0] * 0.09, w2 = bp(x, 0, 45e-4) * (aa < 1.5 ? 1 : fr(2.3, 1.5, aa)) * fr(0.03, 0.2, v);
+          t2 -= (q.part[1] ?? 0.55) * (top + 2e-3) * w2;
+          c *= 1 - 0.5 * w2;
+          /* and it falls away to either side of it */
+          t2 += 3e-3 * bp(Math.abs(x), 0.018, 0.012) * fr(0.1, 0.4, v) * front;
+        }
+        let col3 = mul(HC, c), bald = 0;
+        if (q.fade) bald = fr(q.fade[0], q.fade[1], b + (q.fb || 0) * front * -1);
+        if (q.strip) {
+          const w2 = q.strip * (1 + 0.25 * Math.max(0, -cz)), ax = Math.abs(p[0] - (q.sx || 0));
+          bald = Math.max(bald, fr(w2, w2 + 7e-3, ax));
+        }
+        if (q.shave) bald = Math.max(bald, q.shave(az, b, p) || 0);
+        if (q.f && !hat) {
+          const e = q.f({ az, b, v, u, up, front, edge, p, lk, aa, d: [dx, dy, dz] });
+          if (Array.isArray(e)) t2 += e[0] * (1 - bald), ox = e[1] * (1 - bald), oy = e[2] * (1 - bald), oz = (e[3] || 0) * (1 - bald);
+          else t2 += (e || 0) * (1 - bald);
+        }
+        if (bald > 0) {
+          t2 = t2 * (1 - bald) + 11e-4 * bald;
+          col3 = mix(col3, mix(mul(HC, 0.85), SK, q.bk ?? 0.6), bald);
+        }
+        if (q.c) col3 = q.c({ az, b, v, p, lk, bald, c, aa }, col3) || col3;
+        const l = Math.hypot(...p) || 1, k = 1 + Math.max(6e-4, t2) / l;
+        return [p[0] * k + ox, p[1] * k + oy, p[2] * k + oz, col3];
+      }, true, false);
+    },
+    /* the part that hangs. len: how far below the ears' level; a0: how far round to the front it starts; wave/wk; wide; flip: ends turn out; tuck: ends turn in; x: longer on one side; lay: shorter towards the front */
+    fall(q = {}) {
+      const CP9 = K.last || { back: 0.011 };
+      const nu = lo ? 26 : q.nu || 42, nv = ((lo ? 0.7 : 1) * (q.nv || (q.wave ? 16 : 10)) | 0) + (lo ? 1 : 3), zB = Math.max(0.106, -scalp(H9P, 1.45, CP9.back)[2]), a0 = q.a0 ?? 0.95, rx = F4.rx + (q.off ?? 0.013), CP = K.last || { top: 0.013, side: 0.011, back: 0.011, N: 15, sw: 0 }, N9 = q.N || 11, wk = q.wk || 62;
+      /* (passers-by get melted into one piece, so theirs has an inside of its own; everybody else's is just drawn from both sides) */
+      for (const inside of lo ? [false, true] : [false]) grid(nu, nv, (i, j, u, v) => {
+        const az = a0 + u * ((q.a1 ?? H9P * 2 - a0) - a0), c = Math.cos(az), s = Math.sin(az), sd = bp(Math.abs(c), 0.05, 0.3), id = Math.round(u * N9), az9 = az > H9P ? az - H9P * 2 : az, lk = 0.5 + 0.5 * Math.cos(az9 * CP.N + CP.sw * 3 + nz(Math.round(az9 * CP.N / 6.283), 2) * 0.9), len = q.len ?? 0.27;
+        let ln = Math.min(len, len > 0.17 ? 0.155 + (len - 0.155) * (1 - sd) * (c > 0 ? 0.8 : 1) : len) * (0.94 + 0.09 * nz(id, 5) + 0.05 * (lk - 0.5));
+        if (q.lay) ln *= 1 - q.lay * fr(-0.2, 0.55, c);
+        if (q.x) ln *= 1 + q.x * s;
+        const y0 = q.y0 ?? 0.055, y = Math.min(y0, 0.12 - (ln + 0.12) * v), dn = fr(-0.06, -0.19, y), end = fr(0.72, 1, v);
+        let X = s * (rx + 9e-3 * v + (q.wide || 0) * v), Z = c > 0 ? 0.012 + c * (0.078 + 0.03 * dn) : c * (0.106 + 0.05 * dn) - 2e-3;
+        const wv = q.wave ? Math.sin(y * wk + id * 1.7) * q.wave * Math.min(1, v * 2.2) : 0, k = 1 + (wv + 26e-4 * (lk - 0.5) * (1 + v)) / 0.1, tip = (q.blunt ? 1 : 1 - 0.13 * end) * (1 + (q.flip || 0) * end * end - (q.tuck || 0) * end), g = k * (0.86 + 0.14 * fr(0, 0.24, v));
+        /* the ends gather into points */
+        X -= Math.cos(az) * Math.sin(u * N9 * 6.283) * 5e-3 * end * (q.blunt ? 0.2 : 1);
+        let sh2 = (0.6 + 0.34 * lk + 0.14 * (nz(i, 7) - 0.5)) * (0.86 + 0.16 * Math.sin(v * 3.1)) + (q.gl ?? 0.26) * bp(v, 0.3, 0.13) * (0.4 + 0.6 * lk);
+        if (q.wave) sh2 *= 0.78 + 0.34 * (0.5 + 0.5 * Math.sin(y * wk + id * 1.7));
+        let cc = mul(HC, sh2);
+        if (q.c) cc = q.c({ u, v, y, s, c, lk, sh: sh2 }, cc) || cc;
+        if (c < 0) Z = Math.min(Z, c * (zB + 0.03 * dn));
+        const R5 = [X * g * tip, y + (q.flip ? q.flip * 0.05 * end * end : 0), Z * g * (c < 0 && !q.flip && !q.tuck ? 1 : tip), cc], up = v * (ln + 0.12) / 0.17;
+        if (up < 1) {
+          /* it starts up near the crown, just under the hair on top, and comes through it so gently there's no line */
+          const b = 0.3 + 1.34 * up, upk = Math.max(0, Math.cos(b * 0.95)) ** 0.8, th = CP.side + (CP.back - CP.side) * Math.max(0, -c) + (CP.top - CP.side) * upk + (CP.curl || 0) * 0.5, h = scalp(az, b, th + (-3e-3 + 78e-4 * fr(0, 0.55, up)) + 2e-3 * (lk - 0.45) * fr(0.1, 0.4, up)), m = fr(0.62, 1.05, up);
+          for (let e = 0; e < 3; e++) R5[e] = h[e] + (R5[e] - h[e]) * m;
+          const hr = Math.hypot(h[0], h[2]), rr = Math.hypot(R5[0], R5[2]) || 1, w2 = Math.max(1, hr / rr);
+          /* never back inside the head */
+          R5[0] *= w2, R5[2] *= w2;
+        }
+        return R5;
+      }, false, inside);
+    },
+    /* rings along a curve: [x, y, z, radius]. plait: how many crossings; flat; n sides, m rings */
+    tail(pts, q = {}) {
+      const n = lo ? Math.min(6, q.n || 9) : q.n || 9, m = Math.max(3, (lo ? 0.6 : 1) * (q.m || (q.plait ? q.plait * 5 : 14)) | 0), at = (t2) => {
+        const f = t2 * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, g = (k, c) => pts[Math.max(0, Math.min(pts.length - 1, k))][c];
+        return [0, 1, 2, 3].map((c) => 0.5 * (2 * g(i, c) + (g(i + 1, c) - g(i - 1, c)) * r + (2 * g(i - 1, c) - 5 * g(i, c) + 4 * g(i + 1, c) - g(i + 2, c)) * r * r + (3 * g(i, c) - g(i - 1, c) - 3 * g(i + 1, c) + g(i + 2, c)) * r * r * r));
+      }, fl = q.flat || 1, base = q.col ? tint(q.col) : HC;
+      grid(n, m, (i, j, u, t2) => {
+        const p = at(t2), a = at(Math.max(0, t2 - 0.02)), b = at(Math.min(1, t2 + 0.02));
+        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1;
+        d = d.map((e) => e / l);
+        let x = Math.abs(d[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0], dt = x[0] * d[0] + x[1] * d[1] + x[2] * d[2];
+        x = x.map((e, k) => e - d[k] * dt);
+        l = Math.hypot(...x) || 1;
+        x = x.map((e) => e / l);
+        const z = [d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0]], an = u * 6.283, sa = Math.sin(an), ca = Math.cos(an);
+        const hx = q.helix ? Math.max(0, p[3]) * q.helix[1] * Math.min(1, t2 * 6) : 0, ha = q.helix ? t2 * q.helix[0] * 6.283 + (q.ph || 0) : 0;
+        let r = Math.max(0, p[3]) * (q.helix ? 0.78 : 1), sh2 = 0.66 + 0.24 * Math.cos(an * 3 + t2 * 2) + 0.16 * (nz(i, 3) - 0.5) + (q.gl ?? 0.3) * bp(t2, 0.25, 0.1);
+        if (q.plait) {
+          const w2 = Math.abs(Math.sin(t2 * q.plait * H9P + (sa > 0 ? 0 : H9P / 2)));
+          r *= 0.74 + 0.36 * w2;
+          sh2 = 0.42 + 0.72 * w2;
+        } else if (q.rope) {
+          const w2 = 0.5 + 0.5 * Math.cos(an * 2 + t2 * q.rope * 6.283);
+          r *= 0.8 + 0.25 * w2;
+          sh2 = 0.46 + 0.62 * w2;
+        } else if (q.bub) {
+          const w2 = Math.abs(Math.sin(t2 * q.bub * H9P)) ** 0.6;
+          r *= 0.36 + 0.74 * w2;
+          sh2 *= 0.6 + 0.5 * w2;
+        } else if (q.curly) {
+          const w2 = nz(i * 3 + j, j);
+          r *= 0.82 + 0.4 * w2;
+          sh2 = 0.5 + 0.65 * w2;
+        } else r *= 1 + 0.08 * Math.cos(an * 3 + t2 * 2);
+        if (q.helix) sh2 = 0.5 + 0.6 * (0.5 + 0.5 * Math.cos(an - ha));
+        let cc = mul(base, sh2);
+        if (q.c) cc = q.c(t2, cc, sh2) || cc;
+        const e1 = sa * r + Math.sin(ha) * hx, e2 = ca * fl * r + Math.cos(ha) * hx;
+        return [p[0] + x[0] * e1 + z[0] * e2, p[1] + x[1] * e1 + z[1] * e2, p[2] + x[2] * e1 + z[2] * e2, cc];
+      }, true, false);
+    },
+    /* one lock from the scalp: roots at (az, b), goes out along v (a list of steps), w wide */
+    lock(az, b, steps, w2, q = {}) {
+      const p = scalp(az, b, -4e-3), pts = [[...p, w2 * (q.r0 ?? 0.75)]];
+      let a = p;
+      steps.forEach((s, i) => {
+        a = [a[0] + s[0], a[1] + s[1], a[2] + s[2]];
+        pts.push([...a, i === steps.length - 1 ? w2 * (q.r1 ?? 0.04) : w2]);
+      });
+      K.tail(pts, { n: q.n || 5, m: q.m || 5, flat: q.flat || 0.6, gl: 0.2, ...q });
+    },
+    /* spikes all over (or in a line): n of them, l long, lean: how much they follow [x, y, z] rather than standing straight out */
+    spikes(q) {
+      if (hat) return;
+      const n = lo ? q.n * 0.6 | 0 : q.n;
+      for (let i = 0; i < n; i++) {
+        const t2 = (i + 0.5) / n, b = q.b0 + (q.b1 - q.b0) * Math.sqrt(t2), az = (q.a ?? H9P) * (((i * 0.618) % 1) * 2 - 1) + (q.a1 || 0), p = scalp(az, b), l = Math.hypot(...p) || 1, L = q.l * (0.75 + 0.5 * nz(i, 2)), ln = q.lean || [0, 0, 0], d = [p[0] / l + ln[0] + (nz(i, 5) - 0.5) * 0.35, p[1] / l + ln[1], p[2] / l + ln[2] + (nz(i, 6) - 0.5) * 0.35], m = Math.hypot(...d) || 1, s = d.map((e) => e / m * L / 2), dr = q.drop || 0;
+        K.lock(az, b, [s, [s[0] * 0.9, s[1] * 0.8 - dr * L, s[2] * 0.9]], q.w || 0.011, { ...q, n: 5 });
+      }
+    },
+    /* a bumpy ball of curls (or a smooth one, with lines wound round it: rib) */
+    puff(x, y, z, r, q = {}) {
+      const [sx, sy, sz] = q.s || [1, 1, 1], nu = lo ? 10 : q.nu || 16, nv = lo ? 7 : q.nv || 10, cu = q.curl ?? 0.22;
+      grid(nu, nv, (i, j, u, v) => {
+        const b = v * H9P, az = u * 6.283, d = [Math.sin(az) * Math.sin(b), Math.cos(b), Math.cos(az) * Math.sin(b)];
+        let f, k;
+        if (q.rib) f = 0.5 + 0.5 * Math.cos(az * (q.rn || 3) + b * q.rib), k = 1 + 0.09 * f;
+        else f = Math.abs(Math.sin(d[0] * 6 + d[1] * 3 + x * 90) * Math.sin(d[1] * 7 + d[2] * 2 + 1) * Math.sin(d[2] * 6 + d[0] * 3 + 2)) ** 0.5, k = 1 + cu * (f - 0.4);
+        const cc = q.col ? mul(tint(q.col), 0.6 + 0.5 * f) : mul(HC, q.rib ? 0.56 + 0.46 * f + 0.3 * bp(b, 0.8, 0.25) : 0.48 + 0.75 * f);
+        return [x + d[0] * r * sx * k, y + d[1] * r * sy * k, z + d[2] * r * sz * k, cc];
+      }, true, false);
+    },
+    /* hair wound into a bun: a rope going round, getting smaller. ax: which way it faces */
+    coil(x, y, z, R5, q = {}) {
+      const T3 = q.turns || 2, n = q.k || 14, ax = q.ax || [0, 0.35, -1], l = Math.hypot(...ax), A = ax.map((e) => e / l), B2 = Math.abs(A[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], dt = A[0] * B2[0] + A[1] * B2[1] + A[2] * B2[2], U3 = B2.map((e, k) => e - A[k] * dt), lu = Math.hypot(...U3), u = U3.map((e) => e / lu), w2 = [A[1] * u[2] - A[2] * u[1], A[2] * u[0] - A[0] * u[2], A[0] * u[1] - A[1] * u[0]], th = q.th || R5 * 0.46;
+      K.tail(Array.from({ length: n }, (_, i) => {
+        const t2 = i / (n - 1), a = t2 * T3 * 6.283, r = R5 * (0.62 - 0.55 * t2), h = R5 * (0.1 + 0.62 * t2);
+        return [x + (u[0] * Math.cos(a) + w2[0] * Math.sin(a)) * r + A[0] * h, y + (u[1] * Math.cos(a) + w2[1] * Math.sin(a)) * r + A[1] * h, z + (u[2] * Math.cos(a) + w2[2] * Math.sin(a)) * r + A[2] * h, i ? th * (1 - 0.25 * t2) : th * 0.4];
+      }), { n: 7, m: n * 2, gl: 0, rope: q.plait ? 7 : 0, ...q });
+    },
+    /* ropes of hair hanging from all over: locs, box braids, twists. n of them, len long, w thick */
+    ropes(q) {
+      const n = lo ? q.n * 0.55 | 0 : q.n;
+      for (let i = 0; i < n; i++) {
+        const t2 = (i + 0.5) / n, a0 = q.a0 ?? 0.75, az = a0 + t2 * (H9P * 2 - a0 * 2), row = i % 3, b = [1.25, 0.95, 1.5][row] * (q.bk || 1), p = scalp(az, Math.min(b, edgeAt("cover", az) * 0.96), 2e-3), c = Math.cos(az), s = Math.sin(az), ln = q.len * (0.88 + 0.22 * nz(i, 3)), out = q.out ?? 0.02;
+        const X = s * (F4.rx + 0.016 + row * 4e-3), Z = c > 0 ? 0.012 + c * 0.094 : c * (0.112 + row * 4e-3), y1 = -0.035, r = (q.w || 65e-4) * (0.9 + 0.25 * nz(i, 9)) * (lo ? 1.45 : 1);
+        const e = [X * (1 + out * 4), Math.max(-ln, -0.6), c > 0 ? Z + 0.03 : Z - 0.045], over = Math.abs(c) < 0.42 && ln > 0.17 ? 1 : 0;
+        const cap2 = over ? -0.16 - 0.03 * nz(i, 1) : e[1];
+        K.tail([[...p, r * 0.8], [X, y1 + 0.05, Z, r], [X * 1.02, y1 - 0.03, Z, r], [(X * 1.02 + e[0]) / 2, (y1 + cap2) / 2 - 0.02, (Z + e[2]) / 2, r], [e[0], cap2, e[2], r * (q.r1 ?? 0.75)]], { n: 5, m: q.m || (q.plait ? 14 : 9), plait: 0, rope: q.rope || 0, helix: q.helix, ph: i * 2, c: q.c, gl: 0.12, ...q.plait ? { rope: q.plait } : {} });
+        if (q.bead && (!q.be || i % q.be === 0)) K.bead(e[0], cap2 + 6e-3, e[2], r * 1.75, Array.isArray(q.bead) ? q.bead[i % q.bead.length] : q.bead);
+      }
+    },
+    bead(x, y, z, r, c) {
+      const q = tint(c);
+      grid(6, 3, (i, j, u, v) => {
+        const b = v * H9P, a = u * 6.283;
+        return [x + Math.sin(a) * Math.sin(b) * r, y + Math.cos(b) * r, z + Math.cos(a) * Math.sin(b) * r, [q[0] * (0.7 + 0.4 * (1 - v)), q[1] * (0.7 + 0.4 * (1 - v)), q[2] * (0.7 + 0.4 * (1 - v))]];
+      }, true, false);
+    },
+    /* a hair tie: a band round the root of a tail. d: the way the tail goes */
+    tie(x, y, z, r, c = "#22242a", d = [0, 0.3, -1]) {
+      const l = Math.hypot(...d);
+      K.tail([[x - d[0] / l * 0.007, y - d[1] / l * 7e-3, z - d[2] / l * 7e-3, r * 0.86], [x, y, z, r], [x + d[0] / l * 7e-3, y + d[1] / l * 7e-3, z + d[2] / l * 7e-3, r * 0.86]], { n: 9, m: 4, col: c, gl: 0 });
+    },
+    /* a plait lying on the head, through scalp points [az, b] */
+    lay(pts, w2, q = {}) {
+      /* (only what's below the brim, with a hat on) */
+      if (hat && (pts = pts.filter((p) => p[1] >= 1.14)).length < 2) return;
+      K.tail(pts.map(([az, b, off = 3e-3, k = 1]) => [...scalp(az, b, off + w2 * 0.45), w2 * k]), { n: 7, m: q.m || pts.length * 5, plait: q.plait || pts.length * 2.4, flat: 0.8, gl: 0, ...q });
+    },
+    done() {
+      const g = new THREE12.BufferGeometry();
+      g.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+      g.setAttribute("normal", new THREE12.Float32BufferAttribute(N2, 3));
+      g.setAttribute("color", new THREE12.Float32BufferAttribute(C2, 3));
+      g.setIndex(I);
+      return g;
+    }
+  };
+  return K;
+}
+/* tails that several styles share */
+var H9T = {
+  pony: (K, y, len, r = 0.031, q = {}) => {
+    const z = -0.1 + Math.max(0, y - 0.06) * 0.72;
+    K.tail([[0, y, z, r * 0.5], [0, y + 0.012, z - 0.03, r * 0.9], [0, y - 0.03, z - 0.062, r], [0, y - 0.1 - len * 0.2, Math.min(-0.15, z - 0.07), r * 0.95], [0, y - 0.1 - len * 0.6, -0.168, r * 0.72], [0, y - 0.1 - len, -0.174, r * 0.12]], { flat: 1.15, m: 16, ...q });
+    K.tie(0, y + 2e-3, z - 4e-3, r * 0.66, q.tie);
+  },
+  side: (K, s, len, r, q = {}) => {
+    K.tail([[s * 0.082, 0.02, -0.035, r * 0.5], [s * 0.112, 0.022, -0.045, r * 0.92], [s * 0.132, -0.035, -0.045, r], [s * 0.135, -0.1, -0.03, r * 0.92], [s * 0.13, -0.1 - len * 0.5, -0.012, r * 0.66], [s * 0.128, -0.1 - len, 0, r * 0.12]], q);
+    K.tie(s * 0.09, 0.02, -0.038, r * 0.66, q.tie || "#d64b7a", [s, 0.1, -0.3]);
+  },
+  sleek: (K, q = {}) => K.cap({ e: "back", top: 85e-4, side: 55e-4, N: 21, rid: 12e-4, gl: 0.55, ...q }),
+  drape: (K, q = {}) => K.cap({ e: "cover", top: 0.0135, side: 0.0115, part: [0, 0.6], N: 15, rid: 17e-4, ...q })
+};
+var RAINBOW9 = ["#e5383b", "#ff8a1f", "#ffd23f", "#39b05a", "#2f7fe0", "#7a4fc9"];
+/* [id, name, who it's listed under (m, f, n: anyone, c: the classics), what it looks like from far off, how it's made]. Anybody can wear any of them */
+var HAIR9_L = null;
+function hair9All() {
+  return HAIR9_L || (HAIR9_L = [
+  ["short", "Short", "c", "short", (K) => K.cap({ top: 0.0165, side: 65e-4, N: 14, rid: 24e-4, sw: 0.5, f: ({ front, v, az }) => [0, 4e-3 * front, 0.011 * front ** 2 * K.fr(0.35, 0.8, v) * K.fr(1, 0.93, v) * (1 + 0.35 * Math.sin(az * 9 + v * 3)), 4e-3 * front * K.fr(0.5, 0.9, v)] })],
+  ["buzz", "Buzz cut", "c", "short", (K) => K.cap({ top: 35e-4, side: 22e-4, rid: 2e-4, N: 30, nv: 8, gl: 0.12, jag: 0.015, bk: 0.3, fade: [1.2, 1.9] })],
+  ["curly", "Curly", "c", "curly", (K, f) => K.cap({ e: f ? "cover" : "crop", top: 0.021, side: f ? 0.018 : 0.011, curl: 0.016, nv: 16, nu: 52 })],
+  ["long", "Long", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.27 }))],
+  ["pony", "Ponytail", "c", "ponytail", (K) => (H9T.sleek(K), H9T.pony(K, 0.05, 0.15))],
+  ["bun", "Bun", "c", "ponytail", (K) => (H9T.sleek(K), K.coil(0, K.hat ? 0.0 : 0.078, K.hat ? -0.104 : -0.096, K.hat ? 0.036 : 0.047))],
+  ["bob", "Bob", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.12, tuck: 0.12, wide: 6e-3, blunt: 1 }))],
+  ["wavy", "Long wavy", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.31, wave: 65e-4, wide: 8e-3 }))],
+  ["waist", "Waist-length", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.46, nv: 13 }))],
+  ["longcurls", "Long curls", "c", "long", (K) => (H9T.drape(K, { curl: 7e-3 }), K.fall({ len: 0.29, wave: 0.012, wk: 95, wide: 0.016, nv: 20 }))],
+  ["braid", "Braid", "c", "ponytail", (K) => (H9T.sleek(K), K.tail([[0, 0.03, -0.1, 0.02], [0, -0.01, -0.128, 0.027], [0, -0.08, -0.142, 0.026], [0, -0.18, -0.166, 0.024], [0, -0.3, -0.176, 0.02], [0, -0.38, -0.176, 0.013], [0, -0.42, -0.176, 5e-3]], { plait: 9, flat: 1.1 }), K.tie(0, -0.385, -0.176, 0.0145, "#c8455a", [0, -1, 0]))],
+  ["pigtails", "Pigtails", "c", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.6] }), [-1, 1].forEach((s) => H9T.side(K, s, 0.1, 0.027)))],
+  ["highpony", "High ponytail", "c", "ponytail", (K) => (H9T.sleek(K), K.hat ? H9T.pony(K, 0.02, 0.2) : H9T.pony(K, 0.108, 0.29, 0.033))],
+  ["bald", "Bald", "c", "bald", null],
+  /* ===== 45 ===== */
+  ["m_crew", "Crew cut", "m", "short", (K) => K.cap({ top: 0.011, side: 3e-3, N: 18, rid: 14e-4, fade: [1.15, 1.75], bk: 0.35, f: ({ front, v }) => 5e-3 * front ** 2 * K.fr(0.4, 0.8, v) * K.fr(1, 0.92, v) })],
+  ["m_ivy", "Ivy League", "m", "short", (K) => K.cap({ top: 0.0145, side: 4e-3, N: 15, sw: 1.1, rid: 2e-3, part: [-0.45, 0.6], fade: [1.35, 1.85], bk: 0.35, f: ({ front, v }) => [0, 5e-3 * front, 6e-3 * front ** 2 * K.fr(0.4, 0.8, v) * K.fr(1, 0.92, v)] })],
+  ["m_tight", "High and tight", "m", "short", (K) => K.cap({ top: 7e-3, side: 1e-3, N: 24, rid: 6e-4, gl: 0.2, fade: [0.72, 0.84], bk: 0.68 })],
+  ["m_lowf", "Low fade", "m", "short", (K) => K.cap({ top: 0.0155, side: 9e-3, N: 14, sw: 0.4, rid: 24e-4, fade: [1.4, 1.75], bk: 0.7, f: ({ front, v }) => 7e-3 * front ** 2 * K.fr(0.4, 0.8, v) * K.fr(1, 0.92, v) })],
+  ["m_midf", "Mid fade", "m", "short", (K) => K.cap({ top: 0.0175, side: 9e-3, N: 13, sw: 0.8, rid: 26e-4, fade: [1.05, 1.5], bk: 0.74, f: ({ front, v }) => [0, 6e-3 * front, 0.011 * front ** 2 * K.fr(0.35, 0.8, v) * K.fr(1, 0.92, v)] })],
+  ["m_highf", "High fade", "m", "short", (K) => K.cap({ top: 0.021, side: 9e-3, N: 12, rid: 3e-3, fade: [0.74, 1.08], bk: 0.78, f: ({ front, v }) => 9e-3 * front * K.fr(0.35, 0.8, v) * K.fr(1, 0.92, v) })],
+  ["m_hardp", "Skin fade, hard part", "m", "short", (K) => K.cap({ top: 0.019, side: 8e-3, N: 15, sw: 1.4, rid: 2e-3, nu: 60, fade: [0.86, 1.2], bk: 0.8, shave: (az, b, p) => K.bp(p[0], -0.052, 25e-4) * (p[2] > -0.05 ? 1 : 0), f: ({ front, v, p }) => p[0] > -0.05 ? [0, 9e-3 * front, 8e-3 * front * K.fr(0.35, 0.8, v)] : 0 })],
+  ["m_flat", "Flat top", "m", "short", (K) => K.cap({ top: 0.012, side: 45e-4, N: 28, rid: 6e-4, nv: 14, gl: 0.1, shine: 0.3, fade: [1.2, 1.7], bk: 0.6, f: ({ p, b, v }) => {
+    const k = Math.min(K.fr(0.98, 0.66, b), K.fr(1, 0.84, v));
+    return [0, p[0] * 0.14 * k, (0.158 - p[1] - 0.012) * k, p[2] * 0.12 * k];
+  } })],
+  ["m_hitop", "High-top fade", "m", "curly", (K) => K.cap({ top: 0.012, side: 45e-4, curl: 6e-3, cn: 2, nu: 52, nv: 16, fade: [0.98, 1.3], bk: 0.7, f: ({ p, b, v }) => {
+    const k = Math.min(K.fr(1, 0.7, b), K.fr(1, 0.84, v));
+    return [0, p[0] * 0.2 * k, (0.188 - p[1] - 0.012) * k, p[2] * 0.12 * k];
+  } })],
+  ["m_caesar", "Caesar cut", "m", "short", (K) => K.cap({ top: 9e-3, side: 5e-3, N: 17, rid: 18e-4, jag: 0.05, bang: { to: 0.92, w: 0.85 }, fade: [1.3, 1.9], bk: 0.35 })],
+  ["m_crop", "French crop", "m", "short", (K) => K.cap({ top: 0.0145, side: 5e-3, N: 15, rid: 26e-4, jag: 0.045, bang: { to: 1.0, w: 0.9 }, fade: [0.95, 1.3], bk: 0.7 })],
+  ["m_text", "Textured crop", "m", "short", (K) => (K.cap({ top: 0.012, side: 5e-3, N: 12, rid: 3e-3, bang: { to: 0.95, w: 0.85, k: "wisp" }, fade: [0.9, 1.3], bk: 0.74 }), K.spikes({ n: 44, b0: 0.08, b1: 0.9, l: 0.034, w: 0.013, r1: 0.1, lean: [0.25, 0.15, 0.75], drop: 0.12 }))],
+  ["m_side", "Classic side part", "m", "short", (K) => K.cap({ e: "crop", top: 0.0175, side: 65e-4, N: 16, sw: 1.6, rid: 18e-4, gl: 0.6, part: [-0.5, 0.85], f: ({ front, v, p }) => [0, (p[0] > -0.045 ? 9e-3 : -4e-3) * front, 0.011 * front ** 1.5 * K.fr(0.3, 0.75, v) * K.fr(1, 0.93, v) * (p[0] > -0.045 ? 1 : 0)] })],
+  ["m_slick", "Slicked back", "m", "short", (K) => K.cap({ top: 0.0115, side: 6e-3, back: 9e-3, dn: 0.1, N: 24, rid: 14e-4, gl: 0.85, shine: 0.6, jag: 0.015, f: ({ front, v }) => [0, 0, 8e-3 * front ** 2 * K.fr(0.5, 0.85, v) * K.fr(1, 0.95, v), -5e-3 * front] })],
+  ["m_pomp", "Pompadour", "m", "short", (K) => K.cap({ top: 0.016, side: 6e-3, N: 15, nv: 15, rid: 24e-4, gl: 0.7, shine: 0.5, f: ({ front, v }) => {
+    const k = front ** 1.4 * K.fr(0.2, 0.72, v) * K.fr(1, 0.9, v);
+    return [0, 0, 0.036 * k, 0.012 * k];
+  } })],
+  ["m_rocka", "Rockabilly quiff", "m", "short", (K) => (K.cap({ top: 0.014, side: 5e-3, N: 14, rid: 24e-4, gl: 0.75, fade: [1.3, 1.8], bk: 0.4, f: ({ front, v }) => [0, 0, 0.02 * front ** 1.5 * K.fr(0.2, 0.7, v) * K.fr(1, 0.9, v), 0] }), K.hat || K.tail([[-0.055, 0.112, 0.05, 0.016], [-0.02, 0.14, 0.075, 0.024], [0.02, 0.152, 0.082, 0.026], [0.05, 0.135, 0.07, 0.022], [0.06, 0.115, 0.05, 8e-3]], { n: 10, m: 16, rope: 0.6, flat: 1.1 }))],
+  ["m_combo", "Comb over", "m", "short", (K) => K.cap({ top: 0.0165, side: 5e-3, N: 17, sw: 2.2, rid: 2e-3, gl: 0.5, part: [-0.62, 0.8], fade: [1.05, 1.45], bk: 0.68, f: ({ front, v, p }) => [0, 0.012 * front, 9e-3 * front * K.fr(0.3, 0.8, v)] })],
+  ["m_denial", "Comb over of denial", "m", "short", (K) => {
+    K.cap({ top: 1e-3, side: 7e-3, back: 8e-3, N: 18, bk: 0.98, shave: (az, b) => K.fr(1.18, 1.0, b) });
+    for (let i = 0; i < 9; i++) K.lay([[-1.45, 0.98 + i * 0.012, 2e-3, 0.6], [-0.9 + i * 0.07, 0.62 - i * 0.03], [-0.2 - i * 0.12, 0.32 + i * 0.028], [1.2 + i * 0.05, 0.42], [1.4 + i * 0.04, 0.8], [1.45 + i * 0.03, 1.05, 2e-3, 0.4]], 32e-4, { plait: 0.01, n: 4, m: 14 });
+  }],
+  ["m_under", "Undercut", "m", "short", (K) => K.cap({ top: 0.0185, side: 6e-3, N: 14, sw: 0.7, rid: 26e-4, gl: 0.5, fade: [0.86, 0.95], bk: 0.62, f: ({ front, v }) => [0, 0, 0.014 * front ** 1.5 * K.fr(0.25, 0.7, v) * K.fr(1, 0.92, v), -6e-3 * front] })],
+  ["m_disc", "Undercut, long on top", "m", "short", (K) => (K.cap({ top: 0.0165, side: 6e-3, N: 13, sw: 1.5, rid: 26e-4, fade: [0.84, 0.94], bk: 0.62, part: [-0.5, 0.6] }), Array.from({ length: K.lo ? 7 : 12 }, (_, i) => K.lock(0.25 + i * 0.115, 0.68 + (i % 3) * 0.05, [[0.03, 0.01, 0.018], [0.03, -0.025, 0.012], [4e-3, -0.05, 2e-3]], 0.0125, { m: 6 })))],
+  ["m_spiky", "Spiky", "m", "short", (K) => (K.cap({ top: 0.01, side: 5e-3, N: 14, rid: 2e-3 }), K.spikes({ n: 38, b0: 0.05, b1: 0.95, l: 0.042, w: 0.0115, lean: [0, 0.5, 0.15] }))],
+  ["m_frost", "Frosted tips", "m", "short", (K) => {
+    const c = K.tint("#f3dc9a"), f = (t2, q) => K.mix(q, c, K.fr(0.35, 0.75, t2) * 0.9);
+    K.cap({ top: 9e-3, side: 5e-3, N: 14 });
+    K.spikes({ n: 42, b0: 0.05, b1: 0.95, l: 0.034, w: 0.011, lean: [0, 0.45, 0.3], c: f });
+  }],
+  ["m_liberty", "Liberty spikes", "m", "short", (K) => {
+    K.cap({ top: 6e-3, side: 1e-3, strip: 0.03, bk: 0.66 });
+    if (!K.hat) for (let i = 0; i < 7; i++) {
+      const b = -0.78 + i * 0.36, p = K.scalp(b < 0 ? 0 : H9P, Math.abs(b)), l = Math.hypot(...p), L = 0.15 - Math.abs(i - 2.5) * 0.008;
+      K.tail([[p[0], p[1] - 4e-3, p[2], 0.021], [p[0], p[1] + p[1] / l * L * 0.4, p[2] + p[2] / l * L * 0.4, 0.014], [p[0], p[1] + p[1] / l * L, p[2] + p[2] / l * L, 8e-4]], { n: 7, m: 5, flat: 1 });
+    }
+  }],
+  ["m_hawk", "Mohawk", "m", "short", (K) => K.cap({ top: 0.012, side: 1e-3, nu: 56, nv: 16, N: 20, strip: 0.02, bk: 0.72, f: ({ p, b, az, aa }) => {
+    const k = K.bp(p[0], 0, 0.013), l = Math.hypot(...p), h = 0.075 * k * K.fr(aa < 1.57 ? 0.86 : 2.05, 0.5, b) * (0.85 + 0.15 * Math.cos(b * 26));
+    return [0, 0, p[1] / l * h, p[2] / l * h];
+  } })],
+  ["m_faux", "Faux hawk", "m", "short", (K) => (K.cap({ top: 0.012, side: 5e-3, N: 14, fade: [0.95, 1.35], bk: 0.6 }), K.spikes({ n: 26, a: 0.26, b0: 0.02, b1: 0.82, l: 0.045, w: 0.012, lean: [0, 0.9, 0.1] }), K.spikes({ n: 12, a: 0.3, a1: H9P, b0: 0.2, b1: 1, l: 0.036, w: 0.012, lean: [0, 0.6, 0] }))],
+  ["m_curt", "Nineties curtains", "m", "short", (K) => K.cap({ e: "crop", top: 0.0175, side: 9e-3, N: 14, rid: 22e-4, gl: 0.55, part: [0, 0.75], fade: [1.6, 1.9], bk: 0.4, bang: { to: 1.12, w: 1.05, k: "curtain" } })],
+  ["m_bowl", "Bowl cut", "m", "short", (K) => K.cap({ e: "crop", top: 0.0155, side: 0.0155, back: 0.015, N: 20, rid: 14e-4, gl: 0.6, jag: 0.012, soft: 0.95, bang: { to: 1.14, w: 1.6 }, fade: [1.3, 1.36], bk: 0.55 })],
+  ["m_mullet", "Mullet", "m", "short", (K) => (K.cap({ e: "crop", top: 0.0175, side: 6e-3, back: 0.014, dn: 0.12, N: 13, rid: 3e-3, bang: { to: 0.98, w: 0.8, k: "wisp" }, f: ({ front, v }) => 8e-3 * front * K.fr(0.3, 0.7, v) * K.fr(1, 0.9, v) }), K.fall({ a0: 2.05, len: 0.2, nu: 22, N: 7, wave: 4e-3, wide: 6e-3, flip: 0.12 }))],
+  ["m_mod", "Modern mullet", "m", "short", (K) => (K.cap({ e: "crop", top: 0.018, side: 5e-3, back: 0.013, N: 12, rid: 32e-4, curl: 6e-3, fade: [1.0, 1.4], bk: 0.7, shave: (az, b) => -1, bang: { to: 1.05, w: 0.85, k: "wisp" } }), K.fall({ a0: 2.3, len: 0.15, nu: 18, N: 6, wave: 6e-3, wk: 80 }))],
+  ["m_surf", "Shaggy surfer", "m", "long", (K) => (K.cap({ e: "cover", top: 0.0175, side: 0.013, N: 12, rid: 34e-4, bang: { to: 1.12, w: 1, k: "curtain" } }), K.fall({ len: 0.13, wave: 6e-3, wk: 70, wide: 0.01, flip: 0.1, lay: 0.15, c: ({ v, sh: s }, q) => K.mix(q, K.mul(K.tint("#e8c987"), s), 0.45 * K.fr(0.45, 0.95, v)) }))],
+  ["m_bunm", "Man bun", "m", "ponytail", (K) => (H9T.sleek(K, { e: "crop", top: 0.01, side: 6e-3, dn: 0.05 }), K.hat ? K.coil(0, 0.01, -0.098, 0.026) : K.coil(0, 0.1, -0.078, 0.04, { ax: [0, 0.8, -1] }))],
+  ["m_knot", "Top knot undercut", "m", "ponytail", (K) => (H9T.sleek(K, { e: "crop", top: 0.012, side: 4e-3, fade: [0.9, 1], bk: 0.68 }), K.hat || (K.tie(0, 0.14, -0.02, 0.02, "#22242a", [0, 1, -0.2]), K.coil(0, 0.146, -0.024, 0.033, { ax: [0, 1, -0.2] })))],
+  ["m_shoul", "Shoulder-length waves", "m", "long", (K) => (H9T.drape(K, { part: [0.15, 0.5], rid: 26e-4 }), K.fall({ len: 0.185, wave: 6e-3, wk: 58, wide: 7e-3 }))],
+  ["m_vik", "Viking braid", "m", "ponytail", (K) => (K.cap({ e: "crop", top: 0.015, side: 1e-3, strip: 0.043, bk: 0.66, N: 14 }), [-0.018, 0.018].forEach((x) => K.lay([[x * 9, 0.76], [x * 12, 0.4], [H9P - x * 12, 0.4], [H9P - x * 8, 0.9], [H9P - x * 5, 1.4]], 0.0105)), K.tail([[0, 0.03, -0.112, 0.02], [0, -0.05, -0.135, 0.024], [0, -0.15, -0.16, 0.022], [0, -0.26, -0.172, 0.016], [0, -0.33, -0.174, 5e-3]], { plait: 7 }), K.tie(0, -0.3, -0.174, 0.0135, "#c9a24a", [0, -1, 0]), K.tie(0, -0.06, -0.139, 0.026, "#c9a24a", [0, -1, -0.2]))],
+  ["m_corn", "Cornrows", "m", "short", (K) => {
+    K.cap({ e: "crop", top: 7e-3, side: 6e-3, nu: K.lo ? 32 : 72, nv: 20, rid: 0, gl: 0, jag: 0.01, f: () => 0, c: ({ az, b, p }, q) => {
+      const r = Math.abs(((p[0] / 0.0168 + 40.5) % 1) - 0.5) * 2, k = K.fr(0.72, 0.95, r), w2 = 0.5 + 0.5 * Math.sin((p[2] + p[1] * 0.6) * 520 + (p[0] > 0 ? 1 : 0));
+      return K.mix(K.mul(K.hc, 0.55 + 0.6 * w2), K.mix(K.hc, K.skin, 0.8), k);
+    } });
+    for (let i = -3; i <= 3; i++) K.tail([[i * 0.0145, -0.045, -0.088, 65e-4], [i * 0.015, -0.085, -0.094, 65e-4], [i * 0.0165, -0.135 - Math.abs(i) * -4e-3, -0.108, 3e-3]], { n: 5, m: 8, rope: 4 });
+  }],
+  ["m_twist", "Short twists", "m", "curly", (K) => (K.cap({ top: 7e-3, side: 5e-3, curl: 4e-3, cn: 2, fade: [1.2, 1.6], bk: 0.65 }), K.spikes({ n: 60, b0: 0.05, b1: 1.15, l: 0.03, w: 65e-4, r1: 0.6, lean: [0, 0.1, 0.1], drop: 0.35, rope: 2, m: 4 }))],
+  ["m_sdread", "Short locs", "m", "curly", (K) => (K.cap({ top: 8e-3, side: 6e-3, curl: 4e-3, cn: 2, fade: [1.35, 1.75], bk: 0.6 }), K.spikes({ n: 46, b0: 0.05, b1: 1.15, l: 0.062, w: 75e-4, r1: 0.75, lean: [0, -0.1, 0.15], drop: 0.6, rope: 1.5, m: 5 }))],
+  ["m_ldread", "Long locs", "m", "long", (K) => (K.cap({ e: "cover", top: 0.0125, side: 0.011, curl: 4e-3, cn: 2 }), K.ropes({ n: 34, len: 0.3, w: 85e-4, rope: 2.5 }))],
+  ["m_dbun", "Locs tied up", "m", "ponytail", (K) => {
+    H9T.sleek(K, { e: "crop", N: 26, rid: 28e-4, gl: 0.1 });
+    if (K.hat) return K.ropes({ n: 14, a0: 2.2, len: 0.18, w: 8e-3, rope: 2 });
+    K.tie(0, 0.125, -0.05, 0.026, "#8a5a2c", [0, 1, -0.5]);
+    for (let i = 0; i < (K.lo ? 9 : 16); i++) {
+      const a = i * 2.4, r = 0.02 + (i % 4) * 0.014;
+      K.tail([[0, 0.125, -0.05, 8e-3], [Math.sin(a) * r * 0.7, 0.175 + (i % 3) * 8e-3, -0.062 + Math.cos(a) * r * 0.6, 9e-3], [Math.sin(a) * r * 2, 0.165, -0.066 + Math.cos(a) * r * 1.8, 85e-4], [Math.sin(a) * r * 2.6, 0.115 - (i % 3) * 0.012, -0.07 + Math.cos(a) * r * 2.1, 65e-4]], { n: 5, m: 8, rope: 1.5 });
+    }
+  }],
+  ["m_curlf", "Curly top fade", "m", "curly", (K) => K.cap({ top: 0.022, side: 8e-3, curl: 0.018, cn: 1.15, nu: 56, nv: 16, fade: [0.86, 1.25], bk: 0.76, bang: { to: 0.95, w: 0.8 } })],
+  ["m_waves", "360 waves", "m", "short", (K) => K.cap({ top: 3e-3, side: 24e-4, rid: 0, gl: 0, nu: 40, nv: K.lo ? 10 : 34, jag: 6e-3, fade: [1.4, 1.8], bk: 0.6, c: ({ b, az, bald }, q) => {
+    const w2 = 0.5 + 0.5 * Math.sin(b * 34 + Math.sin(az * 5) * 0.8);
+    return K.mix(K.mul(K.hc, 0.5 + 0.85 * w2), q, bald);
+  } })],
+  ["m_safro", "Short afro", "m", "curly", (K) => K.cap({ e: "crop", top: 0.026, side: 0.018, back: 0.02, curl: 6e-3, cn: 2.2, nu: 56, nv: 16, soft: 0.9, jag: 0.012 })],
+  ["m_gloss", "Glossy curls", "m", "curly", (K) => (K.cap({ e: "cover", top: 0.0175, side: 0.014, curl: 0.011, cn: 1.3, nu: 52, nv: 16, bang: { to: 0.98, w: 0.8, k: "wisp" } }), K.fall({ a0: 1.35, len: 0.135, wave: 0.01, wk: 110, wide: 0.012, nv: 14, gl: 0.6 }))],
+  ["m_widow", "Widow's peak", "m", "short", (K) => K.cap({ e: "peak", top: 0.0095, side: 6e-3, back: 9e-3, dn: 0.08, N: 26, rid: 12e-4, gl: 0.95, shine: 0.58, jag: 8e-3 })],
+  ["m_horse", "Horseshoe", "m", "bald", (K) => K.cap({ top: 1e-3, side: 0.0105, back: 0.0105, N: 16, rid: 2e-3, bk: 0.99, shave: (az, b) => Math.max(K.fr(1.18, 1.04, b), K.fr(1.15, 0.95, Math.abs(az))) })],
+  ["m_rat", "Rat tail", "m", "short", (K) => (K.cap({ top: 0.013, side: 45e-4, N: 15, fade: [1.3, 1.8], bk: 0.4 }), K.tail([[0, -0.055, -0.085, 6e-3], [0, -0.1, -0.1, 7e-3], [0, -0.17, -0.128, 6e-3], [0, -0.24, -0.148, 15e-4]], { n: 6, plait: 6 }))],
+  ["m_duck", "Greaser ducktail", "m", "short", (K) => (K.cap({ top: 0.0155, side: 9e-3, back: 0.0135, dn: 0.12, N: 20, rid: 2e-3, gl: 0.85, f: ({ front, v, p, az }) => {
+    const k = front ** 1.6 * K.fr(0.3, 0.75, v) * K.fr(1, 0.92, v), bk = K.bp(p[0], 0, 5e-3) * K.fr(1.9, 2.4, Math.abs(az));
+    return [-7e-3 * bk, 0, 0.02 * k, 6e-3 * k];
+  } }), K.hat || K.lock(0.15, 0.72, [[0.012, 6e-3, 0.02], [4e-3, -0.02, 0.012], [-0.012, -0.016, -4e-3]], 65e-4, { m: 7 }))],
+  /* ===== 45 ===== */
+  ["f_pixie", "Pixie cut", "f", "short", (K) => K.cap({ e: "crop", top: 0.0155, side: 8e-3, back: 9e-3, N: 14, sw: 1, rid: 24e-4, jag: 0.05, bang: { to: 1.0, w: 0.9, k: "sweep", s: 1 } })],
+  ["f_spix", "Spiky pixie", "f", "short", (K) => (K.cap({ e: "crop", top: 0.012, side: 7e-3, N: 13, rid: 26e-4, bang: { to: 0.95, w: 0.8, k: "wisp" } }), K.spikes({ n: 32, b0: 0.1, b1: 1.0, l: 0.034, w: 0.0105, lean: [0.35, 0.3, 0.1] }))],
+  ["f_lpix", "Long side-swept pixie", "f", "short", (K) => (K.cap({ e: "crop", top: 0.0175, side: 8e-3, N: 14, sw: 1.4, rid: 24e-4, part: [-0.5, 0.6], bang: { to: 1.18, w: 1.05, x: 0.2, k: "sweep", s: 1.2 } }), Array.from({ length: 6 }, (_, i) => K.lock(0.75 + i * 0.14, 0.9, [[0.02, -0.015, 0.012], [6e-3, -0.045, 2e-3], [-6e-3, -0.035, -4e-3]], 0.012)))],
+  ["f_blunt", "Blunt bob and bangs", "f", "long", (K) => (K.cap({ e: "cover", top: 0.014, side: 0.012, N: 20, rid: 12e-4, gl: 0.7, jag: 0.012, bang: { to: 1.2, w: 0.98 } }), K.fall({ len: 0.105, blunt: 1, tuck: 0.06, wide: 5e-3, N: 16, gl: 0.45 }))],
+  ["f_aline", "A-line bob", "f", "long", (K) => (H9T.drape(K, { part: [-0.3, 0.6] }), K.fall({ len: 0.125, blunt: 1, lay: -0.42, wide: 3e-3, N: 14, gl: 0.4 }))],
+  ["f_cbob", "Curly bob", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.02, side: 0.02, curl: 0.013, cn: 1.1, nv: 14, part: [-0.35, 0.4] }), K.fall({ len: 0.11, off: 0.022, wave: 0.013, wk: 105, wide: 0.026, nv: 14 }))],
+  ["f_lob", "Wavy lob", "f", "long", (K) => (H9T.drape(K, { part: [-0.3, 0.6] }), K.fall({ len: 0.165, wave: 6e-3, wk: 66, wide: 8e-3 }))],
+  ["f_flap", "Flapper finger waves", "f", "short", (K) => (K.cap({ e: "cover", top: 0.012, side: 0.011, N: 6, rid: 0, nu: 56, nv: 18, part: [-0.45, 0.7], bang: { to: 0.98, w: 1, x: 0.15, k: "sweep", s: 1 }, f: ({ b, az }) => 45e-4 * Math.sin(b * 13 + Math.sin(az * 2) * 1.4), c: ({ b, az }, q) => K.mul(K.hc, 0.7 + 0.5 * (0.5 + 0.5 * Math.sin(b * 13 + Math.sin(az * 2) * 1.4))) }), K.fall({ len: 0.07, tuck: 0.2, wave: 4e-3, wk: 90, nv: 7 }))],
+  ["f_flip", "Sixties flip", "f", "long", (K) => (K.cap({ e: "cover", top: 0.024, side: 0.013, N: 14, gl: 0.6, bang: { to: 1.12, w: 0.95, k: "sweep", s: 0.8 } }), K.fall({ len: 0.13, flip: 0.2, blunt: 1, wide: 5e-3, nv: 13, gl: 0.45 }))],
+  ["f_hive", "Beehive", "f", "ponytail", (K) => (K.cap({ e: "back", top: 0.014, side: 8e-3, nv: 16, N: 14, sw: 1.8, gl: 0.6, shine: 0.45, bang: { to: 0.95, w: 0.7, k: "sweep", s: 1 }, f: ({ b, p }) => {
+    const k = K.fr(1.15, 0.3, b);
+    return [0, -p[0] * 0.02 * k, 0.062 * k, -0.02 * k];
+  } }), K.hat || K.lay([[-1.45, 0.92], [-0.7, 0.7], [0, 0.62], [0.7, 0.7], [1.45, 0.92]], 7e-3, { col: "#c8455a", plait: 0.01, n: 5 }))],
+  ["f_vict", "Victory rolls", "f", "ponytail", (K) => {
+    K.cap({ e: "cover", top: 0.01, side: 9e-3, part: [0, 0.7], N: 16, gl: 0.6 });
+    if (!K.hat) for (const s of [-1, 1]) K.tail([[s * 0.022, 0.108, 0.066, 0.012], [s * 0.042, 0.122, 0.05, 0.023], [s * 0.054, 0.12, 0.012, 0.026], [s * 0.062, 0.104, -0.026, 0.02], [s * 0.062, 0.09, -0.045, 6e-3]], { n: 10, m: 14, rope: 1.4 });
+    K.fall({ len: 0.16, tuck: 0.3, wide: 0.01, wave: 4e-3, wk: 50 });
+  }],
+  ["f_holly", "Old Hollywood waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.8], gl: 0.7, top: 0.016 }), K.fall({ len: 0.22, wave: 9e-3, wk: 44, wide: 0.012, nv: 18, N: 6, gl: 0.5, x: 0.12 }))],
+  ["f_layer", "Long layers", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55] }), K.fall({ len: 0.33, lay: 0.25, N: 13, flip: 0.05 }), K.fall({ len: 0.17, off: 0.019, a0: 1.05, flip: 0.18, N: 8, nu: 28, nv: 7 }))],
+  ["f_curtb", "Long with curtain bangs", "f", "long", (K) => (H9T.drape(K, { bang: { to: 1.16, w: 1.0, k: "curtain" } }), K.fall({ len: 0.3, wave: 3e-3, wk: 30 }))],
+  ["f_blub", "Long with blunt bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 20, jag: 0.012, gl: 0.65, bang: { to: 1.2, w: 0.95 } }), K.fall({ len: 0.32, N: 15, gl: 0.4 }))],
+  ["f_sleek", "Sleek middle part", "f", "long", (K) => (H9T.drape(K, { N: 24, rid: 7e-4, gl: 0.8, top: 0.01, side: 9e-3 }), K.fall({ len: 0.34, blunt: 1, off: 0.01, N: 20, gl: 0.55 }))],
+  ["f_hime", "Princess cut", "f", "long", (K) => (H9T.drape(K, { part: null, N: 22, jag: 8e-3, gl: 0.75, bang: { to: 1.2, w: 0.82 } }), K.fall({ len: 0.4, a0: 1.2, blunt: 1, N: 18, nv: 12, gl: 0.5 }), [-1, 1].forEach((s) => K.tail([[s * 0.074, 0.075, 0.045, 3e-3], [s * 0.094, 0, 0.055, 0.015], [s * 0.094, -0.06, 0.055, 0.015], [s * 0.093, -0.078, 0.055, 0.014]], { n: 7, m: 6, flat: 1.5 })))],
+  ["f_feath", "Feathered seventies", "f", "long", (K) => (H9T.drape(K, { top: 0.019, side: 0.015, N: 12, rid: 32e-4, bang: { to: 1.05, w: 1.0, k: "curtain" } }), K.fall({ len: 0.24, lay: 0.2, wide: 0.012, flip: 0.16, N: 9 }), K.fall({ len: 0.09, off: 0.02, a0: 0.85, flip: 0.2, N: 7, nu: 28, nv: 7 }))],
+  ["f_crimp", "Crimped", "f", "long", (K) => (H9T.drape(K, { N: 18 }), K.fall({ len: 0.3, wave: 5e-3, wk: 190, wide: 0.02, nv: 34, nu: 30, N: 3 }))],
+  ["f_perm", "Big eighties perm", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.036, side: 0.034, curl: 0.02, cn: 1.2, nu: 56, nv: 16, bang: { to: 1.0, w: 0.9 } }), K.fall({ len: 0.2, off: 0.032, wave: 0.018, wk: 100, wide: 0.04, nv: 18 }))],
+  ["f_halfp", "Half-up ponytail", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.29, wave: 4e-3, wk: 45 }), K.hat || H9T.pony(K, 0.092, 0.14, 0.024))],
+  ["f_halfb", "Half-up bun", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.28, wave: 5e-3 }), K.hat || K.coil(0, 0.112, -0.058, 0.032, { ax: [0, 1, -0.7] }))],
+  ["f_halfs", "Half-up space buns", "f", "long", (K) => (H9T.drape(K), K.fall({ len: 0.29 }), K.hat || [-1, 1].forEach((s) => K.coil(s * 0.056, 0.112, -8e-3, 0.03, { ax: [s * 0.7, 1, -0.1] })))],
+  ["f_space", "Space buns", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8], bang: { to: 0.95, w: 0.8, k: "wisp" } }), K.hat || [-1, 1].forEach((s) => K.coil(s * 0.062, 0.108, -0.015, 0.038, { ax: [s * 0.8, 1, -0.2] })))],
+  ["f_lowb", "Low chignon", "f", "ponytail", (K) => (H9T.sleek(K, { part: [-0.3, 0.7], gl: 0.7 }), K.coil(0, -0.025, -0.092, 0.042, { ax: [0, -0.1, -1] }))],
+  ["f_ballet", "Ballerina bun", "f", "ponytail", (K) => (H9T.sleek(K, { N: 26, rid: 8e-4, gl: 0.85 }), K.hat ? K.coil(0, 0.0, -0.096, 0.03) : (K.puff(0, 0.142, -0.048, 0.036, { rib: 4, rn: 5, s: [1, 0.82, 1] }), K.tie(0, 0.122, -0.04, 0.034, "#22242a", [0, 1, -0.4])))],
+  ["f_messy", "Messy bun", "f", "ponytail", (K) => (H9T.sleek(K, { N: 14, rid: 26e-4, bang: { to: 1.05, w: 0.95, k: "wisp" } }), K.hat ? K.puff(0, 0.0, -0.1, 0.03) : (K.puff(0, 0.135, -0.055, 0.04, { curl: 0.4 }), Array.from({ length: 7 }, (_, i) => K.tail([[0, 0.135, -0.055, 0.012], [Math.sin(i * 0.9) * 0.045, 0.15 + Math.cos(i * 0.9) * 0.03, -0.06, 0.01], [Math.sin(i * 0.9) * 0.066, 0.145 + Math.cos(i * 0.9) * 0.05, -0.066, 1e-3]], { n: 5, m: 5 }))), [-1, 1].forEach((s) => K.lock(s * 1.05, 1.15, [[s * 8e-3, -0.03, 6e-3], [s * 2e-3, -0.04, 2e-3], [s * -6e-3, -0.03, 0]], 5e-3, { m: 7 })))],
+  ["f_sidep", "Side ponytail", "f", "ponytail", (K) => (H9T.sleek(K, { sw: 1.2 }), H9T.side(K, 1, 0.2, 0.034, { tie: "#5ee0ff" }))],
+  ["f_lowp", "Low ponytail", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.6], dn: 0.04 }), H9T.pony(K, -0.02, 0.2, 0.029))],
+  ["f_bubble", "Bubble ponytail", "f", "ponytail", (K) => (H9T.sleek(K, { N: 24, gl: 0.7 }), H9T.pony(K, K.hat ? 0.01 : 0.1, 0.32, 0.036, { bub: 5, m: 40, tie: "#e88fb0" }))],
+  ["f_brpon", "Braided high pony", "f", "ponytail", (K) => (H9T.sleek(K, { N: 24, gl: 0.7 }), H9T.pony(K, K.hat ? 0.01 : 0.108, 0.36, 0.031, { plait: 11, m: 56 }))],
+  ["f_crown", "Crown braid", "f", "ponytail", (K) => (H9T.sleek(K, { part: [-0.35, 0.5] }), K.hat || K.lay(Array.from({ length: 13 }, (_, i) => [(i / 12 * 2 - 1) * H9P, 0.72 + 0.36 * Math.sin(i / 12 * H9P) ** 0.5 * 0 + 0.42 * (1 - Math.cos((i / 12 * 2 - 1) * H9P)) / 2]), 0.0155, { plait: 17, m: 64 }))],
+  ["f_french", "French braid", "f", "ponytail", (K) => (H9T.sleek(K), K.lay([[0, 0.3, 0, 0.5], [H9P, 0.2, 1e-3, 0.8], [H9P, 0.7], [H9P, 1.15], [H9P, 1.6]], 0.024, { plait: 7, m: 34 }), K.tail([[0, -0.035, -0.105, 0.022], [0, -0.1, -0.135, 0.023], [0, -0.2, -0.166, 0.02], [0, -0.29, -0.175, 0.012], [0, -0.33, -0.175, 4e-3]], { plait: 7 }), K.tie(0, -0.3, -0.175, 0.0125, "#c8455a", [0, -1, 0]))],
+  ["f_dutch", "Double Dutch braids", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8] }), [-1, 1].forEach((s) => (K.lay([[s * 0.35, 0.72, 0, 0.6], [s * 0.9, 0.55], [s * 1.7, 0.75], [s * 2.2, 1.15], [s * 2.35, 1.7]], 0.0175, { plait: 8, m: 36 }), K.tail([[s * 0.058, -0.04, -0.076, 0.017], [s * 0.066, -0.11, -0.085, 0.018], [s * 0.085, -0.2, -0.09, 0.016], [s * 0.09, -0.3, -0.1, 0.01], [s * 0.09, -0.335, -0.102, 3e-3]], { plait: 8 }), K.tie(s * 0.09, -0.305, -0.1, 0.0105, "#5ee0ff", [0, -1, 0]))))],
+  ["f_fish", "Side fishtail", "f", "ponytail", (K) => (H9T.sleek(K, { sw: 1, part: [-0.4, 0.6], bang: { to: 1.05, w: 0.9, k: "sweep", s: 1 } }), K.tail([[0.05, 0, -0.085, 0.02], [0.098, -0.04, -0.03, 0.026], [0.105, -0.11, 0.05, 0.026], [0.095, -0.2, 0.105, 0.023], [0.09, -0.3, 0.118, 0.015], [0.09, -0.34, 0.118, 4e-3]], { plait: 16, m: 60, flat: 0.8 }), K.tie(0.09, -0.31, 0.118, 0.0145, "#c9a24a", [0, -1, 0]))],
+  ["f_milk", "Milkmaid braids", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8] }), K.hat || [[0.58, 0.014], [0.8, 0.014]].forEach(([b, w2], k) => K.lay([[-1.75, 1.2, 2e-3, 0.7], [-1.25, 0.95], [-0.6, b + 0.02], [0, b - 0.06], [0.6, b + 0.02], [1.25, 0.95], [1.75, 1.2, 2e-3, 0.7]], w2, { plait: 12, m: 44 })))],
+  ["f_box", "Long box braids", "f", "long", (K) => (K.cap({ e: "cover", top: 0.01, side: 0.01, nu: 60, N: 30, rid: 24e-4, gl: 0.25, part: [0, 0.8], f: ({ v }) => 0 }), K.ropes({ n: 38, len: 0.42, w: 68e-4, plait: 9, m: 16 }))],
+  ["f_boxb", "Box braid bob", "f", "long", (K) => (K.cap({ e: "cover", top: 0.01, side: 0.01, nu: 60, N: 30, rid: 24e-4, gl: 0.25, part: [-0.35, 0.8] }), K.ropes({ n: 36, len: 0.13, w: 75e-4, plait: 4, m: 9, out: 0.012 }))],
+  ["f_fula", "Fulani braids and beads", "f", "long", (K) => (K.cap({ e: "cover", top: 8e-3, side: 8e-3, nu: 64, N: 34, rid: 26e-4, gl: 0.2, part: [0, 0.9] }), K.hat || K.lay([[0, 0.76, 0, 0.7], [0, 0.4], [H9P, 0.2], [H9P, 0.9]], 0.011, { plait: 7 }), [-1, 1].forEach((s) => K.tail([[s * 0.062, 0.085, 0.066, 6e-3], [s * 0.088, 0.02, 0.06, 65e-4], [s * 0.092, -0.08, 0.058, 65e-4], [s * 0.095, -0.17, 0.08, 6e-3]], { n: 5, m: 18, rope: 7 })), [-1, 1].forEach((s) => [0, 1, 2].forEach((i) => K.bead(s * 0.0945, -0.14 - i * 0.015, 0.075 + i * 35e-4, 85e-4, ["#e8b83a", "#f7f2e6", "#c8402a"][i]))), K.ropes({ n: 30, len: 0.34, w: 6e-3, plait: 8, m: 14, a0: 1.15, bead: ["#e8b83a", "#f7f2e6"], be: 2 }))],
+  ["f_godd", "Goddess locs", "f", "long", (K) => (K.cap({ e: "cover", top: 0.012, side: 0.011, curl: 4e-3, cn: 1.8, part: [-0.3, 0.6] }), K.ropes({ n: 28, len: 0.4, w: 8e-3, rope: 3.5, m: 12, bead: "#e8b83a", be: 5 }), K.fall({ len: 0.34, wave: 0.012, wk: 80, wide: 0.012, nu: 24, N: 5 }))],
+  ["f_puffs", "Afro puffs", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.9], curl: 0, N: 26 }), (K.hat ? [[0.098, -0.03]] : [[0.092, 0.07]]).forEach(([x, y]) => [-1, 1].forEach((s) => (K.puff(s * x, y, -0.035, K.hat ? 0.036 : 0.05, { curl: 0.18 }), K.tie(s * (x - 0.026), y - 6e-3, -0.028, 0.026, "#ff5f9a", [s, 0.4, -0.2])))))],
+  ["f_hpuff", "High puff", "f", "ponytail", (K) => (H9T.sleek(K, { N: 26, gl: 0.6 }), K.hat ? K.puff(0, 0.0, -0.115, 0.05) : (K.puff(0, 0.165, -0.05, 0.075, { curl: 0.16, s: [1.1, 0.85, 1], nu: 22, nv: 13 }), K.tie(0, 0.122, -0.035, 0.044, "#ffc531", [0, 1, -0.3])))],
+  ["f_natur", "Big natural curls", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.042, side: 0.04, back: 0.042, curl: 0.024, cn: 1, nu: 56, nv: 18, bang: { to: 0.95, w: 0.85 } }), K.fall({ len: 0.13, off: 0.04, wave: 0.022, wk: 85, wide: 0.036, nv: 14 }))],
+  ["f_ringl", "Ringlets", "f", "long", (K) => (H9T.drape(K, { N: 18 }), K.fall({ len: 0.05, tuck: 0.1, nv: 6 }), K.ropes({ n: 20, len: 0.25, w: 0.0145, helix: [6, 0.62], m: 30, r1: 0.7, out: 0.015 }))],
+  ["f_merm", "Mermaid waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55], top: 0.016 }), K.fall({ len: 0.48, wave: 0.011, wk: 40, wide: 0.022, nv: 22 }))],
+  ["f_drill", "Twin drill curls", "f", "ponytail", (K) => (H9T.sleek(K, { part: null, N: 20, jag: 0.01, bang: { to: 1.18, w: 0.9 } }), [-1, 1].forEach((s) => (K.tail([[s * 0.085, 0.05, -0.02, 0.018], [s * 0.125, 0.045, -0.02, 0.034], [s * 0.148, -0.02, -0.01, 0.038], [s * 0.155, -0.11, 4e-3, 0.032], [s * 0.155, -0.2, 0.012, 0.02], [s * 0.155, -0.25, 0.014, 3e-3]], { n: 8, m: 48, helix: [6, 0.42] }), K.tie(s * 0.094, 0.05, -0.02, 0.022, "#e5383b", [s, 0, 0]))))],
+  /* ===== 12 for anybody ===== */
+  ["n_afro", "Big afro", "n", "curly", (K) => K.cap({ e: "crop", top: 0.068, side: 0.058, back: 0.062, curl: 0.011, cn: 2.4, nu: 64, nv: 20, soft: 0.82, jag: 0.015 })],
+  ["n_wolf", "Wolf cut", "n", "long", (K) => (K.cap({ e: "cover", top: 0.024, side: 0.016, N: 11, rid: 4e-3, bang: { to: 1.14, w: 1, k: "curtain" } }), K.fall({ len: 0.19, lay: 0.25, wave: 5e-3, wk: 60, flip: 0.14, N: 8 }), K.fall({ len: 0.075, off: 0.024, a0: 0.9, flip: 0.16, N: 7, nu: 28, nv: 6 }))],
+  ["n_shag", "Seventies shag", "n", "long", (K) => (K.cap({ e: "cover", top: 0.021, side: 0.015, N: 12, rid: 36e-4, curl: 0, bang: { to: 1.15, w: 1, k: "wisp" } }), K.fall({ len: 0.145, wave: 8e-3, wk: 82, wide: 0.014, lay: 0.1, N: 9 }))],
+  ["n_lines", "Buzz with lines", "n", "short", (K) => K.cap({ top: 35e-4, side: 3e-3, rid: 2e-4, N: 30, nu: 72, nv: 18, gl: 0.12, jag: 8e-3, shave: (az, b, p) => {
+    if (p[2] < -0.03 || Math.abs(p[0]) < 0.045) return 0;
+    const y = p[1] - p[2] * 0.35;
+    return Math.max(K.bp(y, 0.052, 32e-4), K.bp(y, 0.073, 32e-4));
+  }, bk: 0.95 })],
+  ["n_sides", "Shaved side", "n", "long", (K) => (K.cap({ e: "cover", top: 0.017, side: 0.012, N: 13, sw: 1.3, rid: 26e-4, bk: 0.66, part: [-0.55, 0.5], shave: (az, b, p) => K.fr(-0.05, -0.058, p[0]) * K.fr(2.6, 2.2, Math.abs(az)), bang: { to: 1.12, w: 0.9, x: 0.25, k: "sweep", s: 1 } }), K.fall({ len: 0.2, a0: 0.95, wave: 4e-3, x: 0.1, N: 7, nu: 30, a1: H9P + 0.75 }))],
+  ["n_split", "Split-dye bob", "n", "long", (K) => {
+    const c = K.tint("#ff3fa4");
+    K.cap({ e: "cover", top: 0.0135, side: 0.012, part: [0, 0.6], N: 16, bang: { to: 1.14, w: 0.95 }, c: ({ p, c: s }, q) => p[0] > 0 ? K.mul(c, s) : q });
+    K.fall({ len: 0.125, tuck: 0.08, blunt: 1, N: 14, c: ({ s, sh: k }, q) => s > 0 ? K.mul(c, k) : q });
+  }],
+  ["n_dip", "Dip-dyed ends", "n", "long", (K) => (H9T.drape(K), K.fall({ len: 0.27, wave: 4e-3, wk: 50, c: ({ v, sh: k }, q) => K.mix(q, K.mul(K.tint("#3fd0c8"), k), K.fr(0.45, 0.8, v)) }))],
+  ["n_bantu", "Bantu knots", "n", "short", (K) => {
+    K.cap({ e: "crop", top: 5e-3, side: 5e-3, N: 9, rid: 1e-3, gl: 0.2 });
+    if (!K.hat) for (const [a, b] of [[0.32, 0.55], [-0.32, 0.55], [1.25, 0.72], [-1.25, 0.72], [2.35, 0.7], [-2.35, 0.7], [0, 0.02], [H9P, 1.15], [1.95, 1.2], [-1.95, 1.2]]) {
+      const p = K.scalp(a, b, 5e-3), l = Math.hypot(...p);
+      K.coil(...p, 0.0215, { ax: p.map((e) => e / l), turns: 2, k: 10, th: 0.0105 });
+    }
+  }],
+  ["n_coils", "Finger coils", "n", "curly", (K) => (K.cap({ e: "crop", top: 9e-3, side: 7e-3, curl: 5e-3, cn: 2 }), K.spikes({ n: 64, b0: 0.05, b1: 1.3, l: 0.05, w: 6e-3, r1: 0.8, lean: [0, -0.15, 0.12], drop: 0.7, rope: 3, m: 7 }))],
+  ["n_wash", "Wash and go curls", "n", "curly", (K) => (K.cap({ e: "cover", top: 0.026, side: 0.023, curl: 0.017, cn: 1.5, nu: 60, nv: 18, bang: { to: 1.02, w: 0.9 } }), K.fall({ len: 0.06, off: 0.026, wave: 0.014, wk: 130, wide: 0.02, nv: 10 }))],
+  ["n_grunge", "Chin-length grunge", "n", "long", (K) => (H9T.drape(K, { N: 11, rid: 32e-4, gl: 0.3, bang: { to: 1.14, w: 1.1, k: "curtain" } }), K.fall({ len: 0.12, a0: 0.7, wave: 3e-3, wk: 40, N: 9 }))],
+  ["n_rain", "Rainbow mohawk", "n", "short", (K) => K.cap({ top: 0.012, side: 1e-3, nu: 56, nv: 18, N: 20, strip: 0.021, bk: 0.72, c: ({ az, b, bald, c }, q) => {
+    const t2 = (Math.abs(az) < 1.57 ? 0.8 - b : 0.8 + b) / 2.85 * 5.99, i = Math.max(0, Math.min(5, Math.floor(t2)));
+    return K.mix(K.mul(K.mix(K.tint(RAINBOW9[i]), K.tint(RAINBOW9[Math.min(5, i + 1)]), Math.max(0, Math.min(1, t2 - i))), c + 0.15), q, bald);
+  }, f: ({ p, b, aa }) => {
+    const l = Math.hypot(...p), h = 0.082 * K.bp(p[0], 0, 0.014) * K.fr(aa < 1.57 ? 0.86 : 2.05, 0.5, b) * (0.88 + 0.12 * Math.cos(b * 24));
+    return [0, 0, p[1] / l * h, p[2] / l * h];
+  } })]
+  ]);
+}
+var HAIR9_BY = null;
+var hair9 = (id) => (HAIR9_BY || (HAIR9_BY = Object.fromEntries(hair9All().map((h) => [h[0], h]))))[id];
+/* the hair on this head, as one mesh, or nothing if there isn't any. key2: whose head it is, for people who share one */
+function hairMesh9(S2, key2, id, o) {
+  const H3 = hair9(id) || hair9("short");
+  if (!H3[4]) return null;
+  /* (kept apart from the other shapes, so a street full of haircuts doesn't push everything else out) */
+  const k9 = [key2, H3[0], o.f ? 1 : 0, o.hc, o.skin, o.hat ? 1 : 0, o.lo ? 1 : 0, o.real ? 1 : 0].join("|");
+  let g = HAIR9_G.get(k9);
+  if (g) HAIR9_G.delete(k9);
+  else {
+    const K = hairKit(S2, o), c = new THREE12.Color(o.skin);
+    K.skin = [c.r, c.g, c.b];
+    H3[4](K, o.f);
+    g = K.done();
+  }
+  HAIR9_G.set(k9, g);
+  if (HAIR9_G.size > 70) {
+    const [a, b] = HAIR9_G.entries().next().value;
+    HAIR9_G.delete(a);
+    b.dispose();
+  }
+  return new THREE12.Mesh(g, hairMat9(o.lo));
+}
 /* ---------- drawn-style hair: a shell grown from the head it's on, thick on top and thin at the edges, with the strands
    shaded in; long styles hang down in a curtain that goes round the shoulders ---------- */
 var hNoise = (a, b = 0) => {
@@ -9728,69 +10036,6 @@ var hNoise = (a, b = 0) => {
 };
 var strand = (az, k = 1) => 0.8 + 0.22 * hNoise(Math.round(az * 26 * k)) + 0.12 * Math.sin(az * 61 * k);
 /* where the hair stops, as an angle down from the crown, going round from the forehead (0) to the nape (PI) */
-function hairEdge(az, st) {
-  const K = st === "cover" ? [[0, 0.74], [0.5, 0.86], [0.95, 1.3], [1.25, 1.85], [1.7, 2.1], [2.3, 2.15], [Math.PI, 2.18]] : st === "back" ? [[0, 0.72], [0.5, 0.82], [0.9, 1.1], [1.2, 1.5], [1.5, 1.36], [1.85, 1.72], [2.3, 2.02], [Math.PI, 2.12]] : [[0, 0.78], [0.5, 0.84], [0.85, 1], [1.02, 1.36], [1.22, 1.72], [1.42, 1.62], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [Math.PI, 2.08]];
-  const a = Math.abs(az);
-  let k = 0;
-  while (k < K.length - 2 && a > K[k + 1][0]) k++;
-  const t2 = step1(K[k][0], K[k + 1][0], a);
-  return K[k][1] + (K[k + 1][1] - K[k][1]) * t2;
-}
-function hairShell(S2, key2, st, o) {
-  return shapeOf(["hair2", key2, st, JSON.stringify(o)].join("|"), () => {
-    const nu = o.curl ? 56 : 44, nv = o.curl ? 20 : 13;
-    return gridSkin(nu, nv, (i, j) => {
-      const az = (i / nu * 2 - 1) * Math.PI, v = j / nv, E2 = hairEdge(az, st), b = 0.02 + (E2 - 0.02) * v, s = Math.sin(b), d = [Math.sin(az) * s, Math.cos(b), Math.cos(az) * s], p = S2(...d, true), top2 = Math.max(0, Math.cos(b * 0.95)), front = Math.max(0, Math.cos(az)), edge = step1(1, 0.86, v);
-      let t2 = (o.side + (o.top - o.side) * top2 ** 0.8) * edge + 12e-4, sh2 = strand(az) * (0.72 + 0.28 * edge) * (0.9 + 0.14 * top2);
-      if (o.quiff) {
-        /* swept up and over to one side at the front */
-        const q = front ** 2 * step1(0.35, 0.8, v) * step1(1, 0.93, v);
-        t2 += o.quiff * q * (1 + 0.35 * Math.sin(az * 9 + v * 3));
-        t2 -= 5e-3 * bump1(az, -0.75, 0.05) * step1(0.15, 0.4, v) * step1(1, 0.9, v);
-      }
-      if (o.part) {
-        /* parted down the middle */
-        const x = p[0];
-        t2 -= o.top * 0.6 * bump1(x, 0, 5e-3) * (az * az < 2.4 ? 1 : 0) * step1(1, 0.9, v + 0.05) * step1(0.02, 0.3, v);
-        sh2 *= 1 - 0.3 * bump1(x, 0, 4e-3) * (az * az < 2.4 ? 1 : 0);
-      }
-      if (o.curl) {
-        const q = Math.abs(Math.sin(d[0] * 13 + d[1] * 5) * Math.sin(d[1] * 14 + d[2] * 4 + 1) * Math.sin(d[2] * 13 + d[0] * 6 + 2)) ** 0.6;
-        t2 += o.curl * q * edge;
-        sh2 = 0.6 + 0.65 * q;
-      } else t2 += (o.rid ?? 14e-4) * edge * (hNoise(Math.round(az * 13), 3) - 0.4);
-      const l = Math.hypot(...p) || 1, k = 1 + t2 / l;
-      return [p[0] * k, p[1] * k, p[2] * k + (o.quiff ? 4e-3 * front * step1(0.5, 0.9, v) * step1(1, 0.95, v) : 0), sh2];
-    }, { colour: true });
-  });
-}
-function hairFall(S2, key2, o) {
-  /* the hair hanging down: from ear to ear round the back, over the shoulders in front if it's long enough */
-  return shapeOf(["fall2", key2, JSON.stringify(o)].join("|"), () => {
-    const nu = 52, nv = o.wave ? 26 : 16, a0 = 0.95, rx = S2.face.rx + 0.013, sk = (deep) => gridSkin(nu, nv, (i, j) => {
-      const u = i / nu, az = a0 + u * (Math.PI * 2 - a0 * 2), c = Math.cos(az), s = Math.sin(az), v = j / nv, side2 = bump1(Math.abs(c), 0.05, 0.3), ln = Math.min(o.len, o.len > 0.17 ? 0.155 + (o.len - 0.155) * (1 - side2) * (c > 0 ? 0.8 : 1) : o.len) * (0.965 + 0.07 * hNoise(i, 5)), y0 = 0.055, y = y0 - (ln + y0) * v, dn = step1(-0.06, -0.19, y);
-      let X = s * (rx + 9e-3 * v + (o.wide || 0) * v), Z = c > 0 ? 0.012 + c * (0.078 + 0.03 * dn) : c * (0.106 + 0.05 * dn) - 2e-3;
-      /* over the chest in front, down the back behind */
-      const w2 = o.wave ? o.wave * Math.min(1, v * 2.2) : 0, k = 1 + (w2 * Math.sin(y * (o.wk || 62) + Math.round(u * 9) * 1.7) + 18e-4 * (hNoise(Math.round(u * 34), 2) - 0.5) * 2) / 0.1, tip = 1 - 0.14 * step1(0.8, 1, v), q = (deep ? 0.93 : 1) * k * (0.86 + 0.14 * step1(0, 0.24, v));
-      if (o.bob) X *= 1 + 0.05 * Math.sin(v * 3) - 0.1 * step1(0.75, 1, v), Z *= 1 - 0.08 * step1(0.75, 1, v);
-      return [X * q * tip, y, Z * q * (c < 0 ? 1 : tip), strand(u * 6, 1.3) * (0.78 + 0.3 * Math.sin(v * 3.1)) * (deep ? 0.55 : 1) * (o.wave ? 0.85 + 0.25 * Math.sin(y * (o.wk || 62) + Math.round(u * 9) * 1.7) : 1)];
-    }, { colour: true, closed: false, flip: deep });
-    return mergeGeometries2([sk(false).toNonIndexed(), sk(true).toNonIndexed()], false);
-  });
-}
-/* a tail, a plait or a bun: rings along a curve. pts: [x, y, z, radius] */
-function hairTail(key2, pts, o = {}) {
-  return shapeOf("tail2|" + key2, () => {
-    const n = 12, m = o.n || 18, V3 = (a) => new THREE12.Vector3(a[0], a[1], a[2]), at = (t2) => {
-      const f = t2 * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), q = f - i, g = (k, c) => pts[Math.max(0, Math.min(pts.length - 1, k))][c];
-      return [0, 1, 2, 3].map((c) => 0.5 * (2 * g(i, c) + (g(i + 1, c) - g(i - 1, c)) * q + (2 * g(i - 1, c) - 5 * g(i, c) + 4 * g(i + 1, c) - g(i + 2, c)) * q * q + (3 * g(i, c) - g(i - 1, c) - 3 * g(i + 1, c) + g(i + 2, c)) * q * q * q));
-    };
-    return gridSkin(n, m, (i, j) => {
-      const t2 = j / m, p = at(t2), a = V3(at(Math.max(0, t2 - 0.02))), b = V3(at(Math.min(1, t2 + 0.02))), d = b.sub(a).normalize(), x = new THREE12.Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), z = new THREE12.Vector3().crossVectors(d, x), an = i / n * Math.PI * 2, pl = o.plait ? 0.72 + 0.42 * Math.abs(Math.sin(t2 * o.plait * Math.PI + (Math.sin(an) > 0 ? 0 : Math.PI / 2))) : 1, r = Math.max(0, p[3]) * pl * (1 + 0.1 * Math.sin(an * 5) * (o.plait ? 0 : 1)) * (j === 0 || j === m ? 0.02 : 1), ca = Math.cos(an) * r, sa = Math.sin(an) * r * (o.flat || 1);
-      return [p[0] + x.x * sa + z.x * ca, p[1] + x.y * sa + z.y * ca, p[2] + x.z * sa + z.z * ca, o.plait ? 0.45 + 0.65 * (pl - 0.72) / 0.42 : strand(an * 1.2, 1.5)];
-    }, { colour: true });
-  });
-}
 function beardSkin(S2, key2, full) {
   return shapeOf(["beard2", key2, full ? 1 : 0].join("|"), () => {
     const F4 = S2.face, nu = 40, nv = full ? 18 : 6;
@@ -10070,34 +10315,16 @@ function buildDriver(look, opts = {}) {
     if (!balac) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
   }
   const hatOn = L.hat !== "none" && !WR.hat || !!WR.hat && !WR.hat.light, HS9 = { hs: Math.round(hs * 100) / 100 }, hd0 = head.children.length, hg0 = hairG.children.length;
-  if (real) {
-    try {
-      buildRealHair(head, L, real, L.hc, hatOn);
-    } catch (e) {
-      console.warn("[overpass] realistic hair", e);
-    }
-  } else if (L.hair !== "bald") {
-    const H3 = L.hair, hm = vMat(L.hc, { roughness: 0.62 }), sk = (st, o) => add2(hairShell(HS, tKey, st, hatOn ? { ...o, top: Math.min(o.top, 5e-3), side: Math.min(o.side, 5e-3), quiff: 0, curl: o.curl ? 4e-3 : 0 } : o), hm, 0, 0, 0, head), fall = (o) => add2(hairFall(HS, tKey, o), hm, 0, 0, 0, head), tail = (k, p, o) => add2(hairTail(k, p, o), hm, 0, 0, 0, head), tie = (x, y, z, c = "#22242a") => add2(sphere(0.0185, 10, 8), mat3(c, { roughness: 0.7 }), x, y, z, head);
-    if (H3 === "short") sk("crop", { top: 0.0165, side: 65e-4, quiff: 0.011 });
-    else if (H3 === "buzz") sk("crop", { top: 4e-3, side: 25e-4, rid: 3e-4 });
-    else if (H3 === "curly") sk(F3 ? "cover" : "crop", { top: 0.021, side: F3 ? 0.019 : 0.011, curl: 0.015 });
-    else if (/^(long|bob|wavy|waist|longcurls)$/.test(H3)) {
-      const curl = H3 === "longcurls";
-      sk("cover", { top: 0.0135, side: 0.012, part: 1 });
-      fall(H3 === "bob" ? { len: 0.125, bob: 1, wide: 4e-3 } : H3 === "long" ? { len: 0.27 } : H3 === "waist" ? { len: 0.46 } : curl ? { len: 0.29, wave: 0.012, wk: 95, wide: 0.016 } : { len: 0.31, wave: 65e-4, wide: 8e-3 });
-    } else {
-      sk("back", { top: 9e-3, side: 6e-3 });
-      if (H3 === "pony") tail("pony", [[0, 0.05, -0.1, 0.014], [0, 0.052, -0.128, 0.026], [0, 5e-3, -0.152, 0.031], [0, -0.07, -0.158, 0.028], [0, -0.14, -0.168, 0.019], [0, -0.19, -0.172, 4e-3]], { flat: 1.15 }), tie(0, 0.05, -0.106);
-      else if (H3 === "highpony") tail("hpony", [[0, 0.102, -0.062, 0.014], [0, 0.132, -0.09, 0.026], [0, 0.1, -0.142, 0.032], [0, 0, -0.166, 0.031], [0, -0.12, -0.17, 0.025], [0, -0.23, -0.176, 0.015], [0, -0.28, -0.176, 3e-3]], { flat: 1.15, n: 22 }), tie(0, 0.105, -0.068);
-      else if (H3 === "bun") {
-        const b = tail("bun", Array.from({ length: 13 }, (_, i) => {
-          const a = i / 12 * Math.PI * 3.6, r = 0.024 - i * 12e-4;
-          return [Math.cos(a) * r, Math.sin(a) * r * 0.95 + 0.085, -0.098 - i * 2e-3, i ? 0.0195 - i * 3e-4 : 8e-3];
-        }), { n: 40 });
-        void b;
-      } else if (H3 === "braid") tail("braid", [[0, 0.03, -0.1, 0.02], [0, -0.01, -0.128, 0.027], [0, -0.08, -0.142, 0.026], [0, -0.18, -0.166, 0.024], [0, -0.3, -0.176, 0.02], [0, -0.38, -0.176, 0.014], [0, -0.41, -0.176, 0.01]], { plait: 9, n: 54, flat: 1.1 }), tie(0, -0.385, -0.176, "#c8455a");
-      else if (H3 === "pigtails") for (const s of [-1, 1]) tail("pig" + s, [[s * 0.082, 0.02, -0.035, 0.014], [s * 0.112, 0.022, -0.045, 0.024], [s * 0.132, -0.035, -0.045, 0.027], [s * 0.135, -0.1, -0.03, 0.025], [s * 0.13, -0.17, -0.015, 0.016], [s * 0.128, -0.2, -0.01, 3e-3]]), tie(s * 0.09, 0.02, -0.038, "#d64b7a");
-    }
+  if (L.hair !== "bald") try {
+    const o9 = {}, HR = real ? (dx, dy, dz) => {
+      surf(dx, dy, dz, real.P, o9);
+      return [o9.x, o9.y + real.C, o9.z];
+    } : (dx, dy, dz, plain) => HS(dx, dy, dz, plain);
+    HR.face = real ? { rx: real.P.Rx } : HS.face;
+    const hm = hairMesh9(HR, real ? "r" + tKey + JSON.stringify(L.face || 0) : tKey, L.hair, { hc: L.hc, skin: skinC, f: F3, hat: hatOn, lo: !!opts.crowd, real: !!real });
+    if (hm) hm.castShadow = true, head.add(hm);
+  } catch (e) {
+    console.warn("[overpass] hair", e);
   }
   if (!real && L.beard === "beard") add2(beardSkin(HS, tKey, true), vMat(L.hc, { roughness: 0.85 }), 0, 0, 0, head);
   if (L.beard === "mustache" || !real && L.beard === "beard") {
@@ -13135,7 +13362,7 @@ var init_avatar = __esm({
     init_face();
     init_watch();
     SKINS = [["light", "Light", "#f1c8a8"], ["fair", "Fair", "#e6b48f"], ["medium", "Medium", "#d09a70"], ["tan", "Tan", "#b07850"], ["brown", "Brown", "#8a5a3c"], ["dark", "Dark", "#5a3a26"]];
-    HAIRS = [["short", "Short"], ["buzz", "Buzz cut"], ["curly", "Curly"], ["long", "Long"], ["pony", "Ponytail"], ["bun", "Bun"], ["bob", "Bob"], ["wavy", "Long wavy"], ["waist", "Waist-length"], ["longcurls", "Long curls"], ["braid", "Braid"], ["pigtails", "Pigtails"], ["highpony", "High ponytail"], ["bald", "Bald"]];
+    HAIRS = hair9All().map((h) => [h[0], h[1]]);
     HAIR_COLORS = ["#1c1714", "#3b2619", "#6b4428", "#a5703b", "#d8b46a", "#9c3b1e", "#9a9a9a", "#e86fb1", "#3a7bd5"];
     BEARDS = [["none", "None"], ["stubble", "Stubble"], ["beard", "Beard"], ["mustache", "Mustache"]];
     HATS = [["none", "None"], ["cap", "Cap"], ["beanie", "Beanie"]];
@@ -16032,7 +16259,7 @@ function randomLook(r0 = Math.random) {
     return v - Math.floor(v);
   };
   const pk = (a) => a[Math.floor(r() * a.length) % a.length], b = r() < 0.5 ? "f" : "m";
-  const hair = b === "f" ? pk(["long", "long", "pony", "bun", "bob", "bob", "curly", "short", "buzz", "curly", "wavy", "waist", "longcurls", "braid", "pigtails", "highpony"]) : pk(["short", "short", "buzz", "buzz", "curly", "bald", "short", "long", "pony"]);
+  const hair = b === "f" ? pk(["long", "long", "pony", "bun", "bob", "bob", "curly", "short", "buzz", "curly", "wavy", "waist", "longcurls", "braid", "pigtails", "highpony", "f_pixie", "f_blunt", "f_aline", "f_cbob", "f_lob", "f_layer", "f_layer", "f_curtb", "f_blub", "f_sleek", "f_halfp", "f_halfb", "f_lowb", "f_messy", "f_messy", "f_lowp", "f_french", "f_dutch", "f_box", "f_boxb", "f_natur", "f_hpuff", "f_puffs", "f_ringl", "f_space", "n_wolf", "n_afro", "n_wash", "n_dip", "n_sides"]) : pk(["short", "short", "buzz", "buzz", "curly", "bald", "short", "long", "m_crew", "m_ivy", "m_tight", "m_lowf", "m_midf", "m_highf", "m_midf", "m_hitop", "m_caesar", "m_crop", "m_text", "m_side", "m_slick", "m_pomp", "m_combo", "m_under", "m_spiky", "m_curt", "m_mullet", "m_mod", "m_surf", "m_bunm", "m_shoul", "m_corn", "m_twist", "m_sdread", "m_ldread", "m_curlf", "m_waves", "m_safro", "m_widow", "m_horse", "m_horse", "m_denial", "n_afro", "n_coils", "n_shag", "n_grunge"]);
   const old = r() < 0.18, hc = old ? pk(["#9a9a9a", "#d8d8d4", "#9a9a9a"]) : r() < 0.95 ? pk(HAIR_COLORS.slice(0, 6)) : pk(HAIR_COLORS);
   const L = {
     b,
@@ -16071,7 +16298,7 @@ function randomLook(r0 = Math.random) {
   return L;
 }
 function designFromLook(L) {
-  const hair = { short: "short", buzz: "short", curly: "curly", long: "long", pony: "ponytail", bun: "ponytail", bob: "long", bald: "bald", wavy: "long", waist: "long", longcurls: "long", braid: "ponytail", pigtails: "ponytail", highpony: "ponytail" }[L.hair] || "short";
+  const hair = (hair9(L.hair) || [])[3] || "short";
   const bk = L.body && L.body.bulk || 0, ht = L.body && L.body.height || 0, W3 = L.wear || {}, C3 = (k) => CLOTH_BY[W3[k]], tp = C3("outer") || C3("top"), bt = C3("bottom"), ht2 = C3("hat"), ey2 = C3("eyes"), bv = (k) => +(L.body || {})[k] || 0, B5 = buildOf(L.b === "f", bv);
   return {
     fat: Math.min(1, B5.fat),
@@ -97011,7 +97238,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zk";
+var GAME_VER = "2026.12.24zl";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -103988,7 +104215,7 @@ function driverHtml() {
       ${drvFaceTab === "Mouth" ? `<h5 class="orn-h">Lip colour</h5><div class="dseg">${LIP_TINTS.map(([id]) => `<button class="${((L.face || {}).lip || "natural") === id ? "on" : ""}" data-dface-lip="${id}">${id[0].toUpperCase() + id.slice(1)}</button>`).join("")}</div>` : ""}
       <div class="av-actions"><button class="ghost sm" data-dface-zoom aria-pressed="${drvZoom}">${drvZoom ? "Show whole body" : "Close-up of the face"}</button><button class="ghost sm" data-dface-rand>Random face</button><button class="ghost sm" data-dface-reset>Reset ${drvFaceTab.toLowerCase()}</button><button class="ghost sm" data-dface-resetall>Reset whole face</button></div></div>
     <div class="gsec"><h4>Skin</h4><div class="swatches">${SKINS.map(([id, n, c]) => `<button class="swatch ${id === L.skin ? "on" : ""}" data-drv="skin:${id}"><i style="background:${c}"></i>${n}</button>`).join("")}</div></div>
-    <div class="gsec"><h4>Hair</h4>${seg("hair", HAIRS, L.hair)}${dots("hc", HAIR_COLORS, L.hc)}</div>
+    <div class="gsec"><h4>Hair <small>${escapeHtml((hair9(L.hair) || ["", ""])[1])}</small></h4><div class="dseg">${[["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]].map(([k, n]) => `<button class="${k === hairTab(L) ? "on" : ""}" data-hair-tab="${k}">${n} · ${hair9All().filter((h) => h[2] === k).length}</button>`).join("")}</div>${seg("hair", hair9All().filter((h) => h[2] === hairTab(L)), L.hair)}<p class="note">Anybody can wear any of them.</p>${dots("hc", HAIR_COLORS, L.hc)}</div>
     <div class="gsec"><h4>Facial hair</h4>${seg("beard", BEARDS, L.beard)}</div>
     <div class="gsec"><h4>Hat &amp; glasses</h4>${seg("hat", HATS, L.hat)}${seg("glasses", [[0, "No glasses"], [1, "Sunglasses"]], L.glasses)}</div>
     <div class="gsec"><h4>Top</h4>${dots("top", TOP_COLORS, L.top)}</div>
@@ -104066,7 +104293,15 @@ petFile.addEventListener("change", async (e) => {
     toast("Could not read that model: " + (err && err.message || err), 4500);
   }
 });
+/* which shelf of hairstyles is open: the one yours is on, until you pick another */
+var hairTab9 = "";
+var hairTab = (L) => hairTab9 || (hair9(L.hair) || ["", "", "c"])[2];
 function bindDriver(el) {
+  el.querySelectorAll("[data-hair-tab]").forEach((b) => b.onclick = () => {
+    hairTab9 = b.dataset.hairTab;
+    Audio2.click();
+    renderGarage();
+  });
   bindWatch(el);
   el.querySelectorAll("[data-pet]").forEach((b) => b.onclick = () => {
     myPet.kind = b.dataset.pet;
@@ -116187,26 +116422,47 @@ function pkgGeo(k, lite = false) {
   return PKG.geo[id] = fuseKeep(g);
 }
 var _pkgC = new THREE76.Color();
-/* n[kind] of them stacked nine to a layer on a pallet: one draw per kind, plus one for the ones underneath that you barely see */
+/* nine piles, five high. Every kind that's there gets at least one pile of its own, and whatever there's most of gets the rest */
+function pkgPiles(cnt) {
+  const K9 = DK.filter((k) => cnt[k] > 0), col = {}, need = (k) => Math.ceil(cnt[k] / 5);
+  K9.forEach((k) => col[k] = 1);
+  for (let left = 9 - K9.length; left > 0; left--) {
+    const k = K9.filter((q) => col[q] < need(q)).sort((a, b) => cnt[b] / col[b] - cnt[a] / col[a])[0];
+    if (!k) break;
+    col[k]++;
+  }
+  return K9.map((k) => ({ k, col: col[k], n: Math.min(cnt[k] | 0, col[k] * 5) }));
+}
+/* cnt[kind] of them stacked on a pallet: one draw per kind, plus one for the ones underneath that you barely see. One kind goes nine to a layer; several go in
+   piles side by side, front row first, so you can see all of it */
 function pkgStack(grp, cnt, rot) {
-  const L = [], M2 = new THREE76.Matrix4(), q = new THREE76.Quaternion(), e = new THREE76.Euler(), one = new THREE76.Vector3(1, 1, 1);
-  for (const k of DK) for (let j = 0; j < (cnt[k] | 0); j++) L.push(k);
-  const by = {};
-  L.forEach((k, i) => {
-    const id = k + (i + 9 < L.length ? "-" : "");
-    (by[id] = by[id] || []).push(i);
-  });
+  const M2 = new THREE76.Matrix4(), q = new THREE76.Quaternion(), e = new THREE76.Euler(), one = new THREE76.Vector3(1, 1, 1), K9 = pkgPiles(cnt), by = {};
+  let total = 0, at = 0;
+  const put = (k, under, r, l, i) => (by[k + (under ? "-" : "")] = by[k + (under ? "-" : "")] || []).push([r, l, i]);
+  if (K9.length === 1) {
+    const k = K9[0].k, n = total = Math.min(cnt[k] | 0, 45);
+    for (let i = 0; i < n; i++) put(k, i + 9 < n, i % 9, Math.floor(i / 9), i);
+  } else {
+    /* everybody's first pile goes along the front, where it's seen */
+    const SPOT = [6, 7, 8, 3, 5, 4, 0, 2, 1], left = SPOT.slice(K9.length);
+    K9.forEach((o, w2) => {
+      const mine = [SPOT[w2]], x = SPOT[w2] % 3;
+      left.sort((a, b) => Math.abs(a % 3 - x) - Math.abs(b % 3 - x) || SPOT.indexOf(a) - SPOT.indexOf(b));
+      mine.push(...left.splice(0, o.col - 1));
+      for (let i = 0; i < o.n; i++) put(o.k, i + mine.length < o.n, mine[i % mine.length], Math.floor(i / mine.length), at++);
+      total += o.n;
+    });
+  }
   for (const id in by) {
     const im = new THREE76.InstancedMesh(pkgGeo(id[0], id.length > 1), pkgMat(), by[id].length);
     im.castShadow = true;
-    by[id].forEach((i, j) => {
-      const l = Math.floor(i / 9), r = i % 9;
+    by[id].forEach(([r, l, i], j) => {
       q.setFromEuler(e.set(0, (l % 2 && rot ? Math.PI : 0) + (i * 37 % 7 - 3) * 0.025, 0));
       im.setMatrixAt(j, M2.compose(new THREE76.Vector3(-0.36 + r % 3 * 0.36, 0.215 + l * 0.111, -0.27 + Math.floor(r / 3) * 0.27), q, one));
     });
     grp.add(im);
   }
-  return L.length;
+  return total;
 }
 /* a proper pallet in one piece: five boards on three bearers, three more underneath; with a folded tarp in the corner in a barn */
 function palletMesh(tarp = false) {
@@ -116381,6 +116637,113 @@ function vanNear(R5 = 1.5) {
   }
   return best;
 }
+/* the bag's shoulder strap. It clips to a ring at each end of the bag, goes up over the front, over the far shoulder and down the back, pulled tight round whoever's
+   wearing it and whatever they've got on: slice them along the line of the strap and stretch it round the outside, the way a real one sits */
+function strapPath9(d, B2, S9) {
+  const u = [S9[0] - B2[0], S9[1] - B2[1]], l = Math.hypot(...u) || 1, ux = u[0] / l, uy = u[1] / l, P = [], v = new THREE76.Vector3(), M5 = new THREE76.Matrix4();
+  d.g.updateMatrixWorld(true);
+  const inv = new THREE76.Matrix4().copy(d.g.matrixWorld).invert(), skip = new Set([d.head, duffel.mesh]), see = (o) => {
+    if (skip.has(o) || o.visible === false) return;
+    const p = o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position;
+    if (p) {
+      M5.multiplyMatrices(inv, o.matrixWorld);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(M5);
+        const x = v.x - B2[0], y = v.y - B2[1], s = x * ux + y * uy, off = x * uy - y * ux, z = v.z + 0.055;
+        /* the body and what's on it; not the arms, wherever they're pointing */
+        if (Math.abs(off) < 0.026 && s > 0.12 && v.x < 0.165 && v.x > -0.15 && v.y < -0.12 && Math.abs(z) < 0.2) P.push([s, v.z]);
+      }
+    }
+    o.children.forEach(see);
+  };
+  see(d.g);
+  if (P.length < 8) P.push([l * 0.5, 0.075], [l * 0.9, 0.05], [l + 0.01, -0.05], [l * 0.9, -0.14], [l * 0.5, -0.18]);
+  /* stretched round the outside, from the front ring to the back one */
+  const F3 = [0, B2[2]], K9 = [0, B2[3]], cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  P.push(F3, K9);
+  P.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const H3 = [];
+  for (const p of P) {
+    if (p[1] > F3[1] || p[1] < K9[1]) continue;
+    while (H3.length > 1 && cross(H3[H3.length - 2], H3[H3.length - 1], p) >= 0) H3.pop();
+    H3.push(p);
+  }
+  /* corners rounded off, then evenly spaced */
+  let Q9 = H3;
+  for (let k = 0; k < 2; k++) {
+    const n = [Q9[0]];
+    for (let i = 0; i < Q9.length - 1; i++) {
+      const a = Q9[i], b = Q9[i + 1];
+      n.push([a[0] * 0.8 + b[0] * 0.2, a[1] * 0.8 + b[1] * 0.2], [a[0] * 0.2 + b[0] * 0.8, a[1] * 0.2 + b[1] * 0.8]);
+    }
+    n.push(Q9[Q9.length - 1]);
+    Q9 = n;
+  }
+  const D = [0];
+  for (let i = 1; i < Q9.length; i++) D.push(D[i - 1] + Math.hypot(Q9[i][0] - Q9[i - 1][0], Q9[i][1] - Q9[i - 1][1]));
+  const T3 = D[D.length - 1], N9 = 34, O = [];
+  for (let i = 0, k = 0; i <= N9; i++) {
+    const t2 = T3 * i / N9;
+    while (k < D.length - 2 && D[k + 1] < t2) k++;
+    const f = (t2 - D[k]) / (D[k + 1] - D[k] || 1), a = Q9[k], b = Q9[k + 1];
+    O.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return { O, ux, uy };
+}
+function strapMesh9(d, at) {
+  /* the rings are on the bag's top edge, one at each end */
+  const cz = Math.cos(at[3]), sz = Math.sin(at[3]), rx = -0.045, ry = 0.118, B2 = [at[0] + rx * cz - ry * sz, at[1] + rx * sz + ry * cz, at[2] + 0.262, at[2] - 0.262], { O, ux, uy } = strapPath9(d, B2, [-0.098, -0.2]), P = [], C2 = [], I3 = [], lin = (h) => {
+    const c = new THREE76.Color(h);
+    return [c.r, c.g, c.b];
+  }, WEB = lin("#15180f"), PAD = lin("#26331f"), MET = lin("#aeb4ba");
+  /* a flat band through points [along, out], w wide, th thick, standing off by out */
+  const band = (Q9, w2, th, out, col) => {
+    const b0 = P.length / 3, n = Q9.length;
+    for (let i = 0; i < n; i++) {
+      const a = Q9[Math.max(0, i - 1)], b = Q9[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, W3 = typeof w2 === "function" ? w2(i / (n - 1)) : w2, c = col, k = i % 2 ? 1 : 0.86;
+      for (const [o, e] of [[out, -1], [out + th, -1], [out + th, 1], [out, 1]]) {
+        const s = Q9[i][0] + nx * o, z = Q9[i][1] + nz * o, sd = e * W3 / 2;
+        P.push(B2[0] + ux * s + uy * sd, B2[1] + uy * s - ux * sd, z);
+        C2.push(c[0] * k, c[1] * k, c[2] * k);
+      }
+      if (i) for (let q = 0; q < 4; q++) {
+        const a2 = b0 + (i - 1) * 4 + q, b2 = b0 + (i - 1) * 4 + (q + 1) % 4;
+        I3.push(a2, a2 + 4, b2, b2, a2 + 4, b2 + 4);
+      }
+    }
+    I3.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+    const e = b0 + (n - 1) * 4;
+    I3.push(e, e + 2, e + 1, e, e + 3, e + 2);
+  };
+  band(O, 0.036, 4e-3, 5e-3, WEB);
+  /* the pad where it sits on the shoulder: at the top of the loop */
+  let top2 = 0;
+  O.forEach((p, i) => p[0] > O[top2][0] && (top2 = i));
+  const A = Math.max(1, top2 - 5), Z = Math.min(O.length - 2, top2 + 5);
+  band(O.slice(A, Z + 1), (t2) => 0.044 + 0.022 * Math.min(1, Math.sin(t2 * Math.PI) * 2.4), 0.012, 35e-4, PAD);
+  /* the slider that sets the length, and a clip and a ring at each end */
+  band(O.slice(6, 8), 0.05, 0.01, 3e-3, MET);
+  for (const e of [O.slice(0, 2), O.slice(-2)]) band(e, 0.024, 0.012, 1e-3, MET);
+  for (const z of [B2[2], B2[3]]) {
+    const b0 = P.length / 3, R5 = 0.021;
+    for (let i = 0; i < 10; i++) for (let q = 0; q < 4; q++) {
+      const a = i / 10 * 6.283, b = q / 4 * 6.283, r = R5 + Math.cos(b) * 35e-4;
+      P.push(B2[0] + Math.cos(a) * r, B2[1] - 8e-3 + Math.sin(a) * r, z + Math.sin(b) * 35e-4);
+      C2.push(...MET);
+      const a2 = b0 + i * 4 + q, b2 = b0 + i * 4 + (q + 1) % 4, n = b0 + (i + 1) % 10 * 4 + q, n2 = b0 + (i + 1) % 10 * 4 + (q + 1) % 4;
+      I3.push(a2, n, b2, b2, n, n2);
+    }
+  }
+  let g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+  g.setIndex(I3);
+  g = g.toNonIndexed();
+  g.computeVertexNormals();
+  const m = new THREE76.Mesh(g, duffel.strapM || (duffel.strapM = new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE76.DoubleSide })));
+  m.castShadow = true;
+  return m;
+}
 function duffelMesh() {
   if (duffel.mesh) return duffel.mesh;
   /* a holdall: soft barrel, end panels, a pocket on the outside, webbing round it into two carry handles, zip, and the shoulder strap.
@@ -116407,8 +116770,6 @@ function duffelMesh() {
   add2(new THREE76.BoxGeometry(0.022, 0.012, 0.5), web, 0, 0.131, 0);
   add2(new THREE76.BoxGeometry(9e-3, 5e-3, 0.49), metal, 0, 0.138, 0);
   add2(new THREE76.BoxGeometry(0.014, 8e-3, 0.03), metal, 0, 0.143, 0.2);
-  add2(new THREE76.BoxGeometry(0.04, 0.7, 0.012), web, -0.17, 0.42, 0, 0, 0, 0.55);
-  add2(new THREE76.BoxGeometry(0.05, 0.03, 0.018), metal, -0.03, 0.19, 0, 0, 0, 0.55);
   try {
     fuseStatic(g);
   } catch {
@@ -116676,11 +117037,21 @@ function vanCargoStep(dt) {
     const m = duffelMesh();
     if (m.parent !== myWalker.d.g) {
       myWalker.d.g.add(m);
+      /* the strap's cut to fit: new body or new clothes, new strap */
+      try {
+        if (duffel.strap) duffel.strap.parent && duffel.strap.parent.remove(duffel.strap), duffel.strap.geometry.dispose();
+        myWalker.d.g.add(duffel.strap = strapMesh9(myWalker.d, [0.33, -0.66, 0.04, 0.05]));
+      } catch (e) {
+        console.warn("[overpass] strap", e);
+      }
     }
     m.position.set(0.33, -0.66, 0.04);
     m.rotation.set(0, 0, 0.05);
     m.visible = true;
-  } else if (duffel.mesh && duffel.mesh.parent) duffel.mesh.parent.remove(duffel.mesh);
+  } else if (duffel.mesh && duffel.mesh.parent) {
+    duffel.mesh.parent.remove(duffel.mesh);
+    if (duffel.strap && duffel.strap.parent) duffel.strap.parent.remove(duffel.strap);
+  }
   policeDropStep(dt);
 }
 BS("61 the vans fight back");
@@ -118047,7 +118418,8 @@ function stashVisStep() {
     const o = garage.objs.get("me:" + g.i), A = stashAt(g.i), cnt = {};
     let n = 0;
     for (const k of DK) {
-      cnt[k] = Math.min(45 - n, A[k]);
+      /* (past 45 of something it can't look any fuller) */
+      cnt[k] = Math.min(45, A[k] | 0);
       n += cnt[k];
     }
     const sig = DK.map((k) => cnt[k]).join(","), v = stashVis.get(g.i);
