@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25g">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25h">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -531,17 +531,20 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25g'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25h'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
      means it was shut down, so it goes up a step */
   var xb = /\bxbox\b/i.test(navigator.userAgent), lite = 0, note = null, trail = '', LS = window.localStorage;
   if (!xb && /Windows/.test(navigator.userAgent)) try { var gc = document.createElement('canvas').getContext('webgl'), ge = gc && gc.getExtension('WEBGL_debug_renderer_info'); xb = !!ge && /sra ?kmd|arden|lockhart|scorpio|durango|xbox/i.test(gc.getParameter(ge.UNMASKED_RENDERER_WEBGL)); ge = gc && gc.getExtension('WEBGL_lose_context'); if (ge) ge.loseContext(); } catch (e) { }
-  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.lite3') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
+  var CK = ['osm.liteA', 'osm.badA', 'osm.runsA'];
+  function keep() { if (xb) CK.forEach(function (k) { try { var v = LS.getItem(k); if (v != null) document.cookie = k + '=' + encodeURIComponent(v.slice(-1800)) + ';max-age=7776000;path=/;SameSite=Lax'; } catch (e) { } }); }
+  if (xb) CK.forEach(function (k) { try { var c = document.cookie.split('; ').filter(function (q) { return q.indexOf(k + '=') === 0; })[0], v = c && decodeURIComponent(c.slice(k.length + 1)); if (v && LS.getItem(k) == null) { if (k !== 'osm.liteA') JSON.parse(v); LS.setItem(k, v); } } catch (e) { } });
+  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.liteA') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
   if (xb && lite < 2) lite = 2;
   if (note && Date.now() - note.at < 864e5 && !/^menu/.test(note.w)) lite = Math.min(4, lite + 1); else note = null;
-  try { if (lite) LS.setItem('osm.lite3', lite); } catch (e) { }
+  try { if (lite) LS.setItem('osm.liteA', lite); } catch (e) { }
   window.__lite = lite; window.__xbox = xb;
   /* what it was doing, step by step */
   var tr = [], trL = '', trN = 0;
@@ -562,14 +565,16 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   function lost() {
     if (document.getElementById('gfxLost')) return;
     var w = '', g = ''; try { w = window.__where ? window.__where() : 'starting: ' + (window.__bootStage || ''); } catch (e) { } try { g = window.__gpu ? window.__gpu() : ''; } catch (e) { }
-    var was = lite, nx = lite, ty = window.__trying || '', bad = {}; gone(); clearInterval(beat);
+    var was = lite, nx = lite, ty = window.__trying || '', bad = {}, hurt = xb && !((window.__tried || 0) > 3); gone(); clearInterval(beat);
     /* it was trying one thing out: that's what gets left out next time. If it wasn't, everything goes a step lighter */
-    try { bad = JSON.parse(LS.getItem('osm.bad9') || '{}') || {}; } catch (e) { }
-    if (ty) bad[ty] = (bad[ty] || 0) + 1; else nx = Math.min(4, Math.max(2, lite + 1));
+    try { bad = JSON.parse(LS.getItem('osm.badA') || '{}') || {}; } catch (e) { }
+    if (hurt) ; else if (ty) bad[ty] = (bad[ty] || 0) + 1; else nx = Math.min(4, Math.max(2, lite + 1));
     var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
-    try { runs = JSON.parse(LS.getItem('osm.runs') || '[]') || []; } catch (e) { }
+    try { runs = JSON.parse(LS.getItem('osm.runsA') || '[]') || []; } catch (e) { }
     var old = runs.slice(-4);
-    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runs', JSON.stringify(runs.slice(-6))); LS.setItem('osm.bad9', JSON.stringify(bad)); LS.setItem('osm.lite3', nx); } catch (e) { }
+    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (hurt ? 'straight away' : ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runsA', JSON.stringify(runs.slice(-6))); LS.setItem('osm.badA', JSON.stringify(bad)); LS.setItem('osm.liteA', nx); } catch (e) { }
+    keep();
+    if (xb) return page9(hurt ? 'Restart the Xbox first' : 'The graphics gave out', (hurt ? 'It stopped before anything was drawn, which means the graphics are still broken from last time.' : ty ? 'It was testing one thing when it happened, so that gets left out next time. Take a photo of this first.' : 'It gets lighter graphics (step ' + nx + ' of 4) next time. Take a photo of this first.') + ' An Xbox only gets its graphics back when the whole console restarts: hold the Xbox button on your controller, then pick Restart console.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Try without restarting', function () { location.reload(); });
     page9('The graphics gave out', ty ? 'Good news: it was testing one thing when it happened, so that gets left out next time. Take a photo of this, then start again.' : 'It starts again with lighter graphics (step ' + nx + ' of 4). Take a photo of this first, please.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Start again (A)', function () { location.reload(); });
   }
   function page9(head, say9, text, btn, go) {
@@ -582,8 +587,8 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   /* after a few graphics crashes the browser switches 3D off altogether until it's been closed */
   window.__noGl = function () {
     if (document.getElementById('gfxLost')) return; gone(); clearInterval(beat);
-    var runs = []; try { runs = JSON.parse(LS.getItem('osm.runs') || '[]') || []; } catch (e) { }
-    page9('Edge has switched 3D off', 'It does that after the graphics have given out a few times. Close it completely: press the Xbox button, highlight Edge, press Menu (\u2630) and pick Quit. Then open the game again.', runs.length ? 'What happened before:\n' + runs.join('\n') : 'v' + V, '', null);
+    var runs = []; try { runs = JSON.parse(LS.getItem('osm.runsA') || '[]') || []; } catch (e) { }
+    page9('Restart the Xbox first', 'Edge has switched 3D off, which it does after the graphics give out. Quitting Edge is not always enough: hold the Xbox button on your controller, pick Restart console, then open the game again.', runs.length ? 'What happened before:\n' + runs.join('\n') : 'v' + V, '', null);
   };
   window.__gfxLost = lost;
   var cv9 = document.getElementById('gl');
@@ -606,7 +611,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8506924};
+  var sizes = {"js/overpass.js":8506958};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -823,6 +828,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25g'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25h'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
