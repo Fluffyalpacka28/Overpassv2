@@ -1354,8 +1354,312 @@ function fuseGeo(parts, kind) {
   o.computeBoundingSphere();
   return o;
 }
+/* ---------- the inside of a car, as you see it through the windows: the closed lid under the glass is opened up, and there's a floor, doors, a
+   dashboard, a steering wheel, seats and the lining of the roof. It's welded into the car's own trim, so it costs nothing extra to draw.
+   (Sat inside, you get the proper detailed cockpit instead) ---------- */
+/* a box with its edges taken off, shaded soft */
+function cabPad(w2, h, d, r) {
+  r = Math.min(r, w2 * 0.45, h * 0.45, d * 0.45);
+  const P = [], N3 = [], I = [], H3 = [w2 / 2, h / 2, d / 2], id = (sx, sy, sz, a) => ((sx > 0 ? 4 : 0) + (sy > 0 ? 2 : 0) + (sz > 0 ? 1 : 0)) * 3 + a;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (let a = 0; a < 3; a++) {
+    const s = [sx, sy, sz], n = s.map((v, k) => v * (k === a ? 1 : 0.42)), l = hyp3(...n);
+    for (let k = 0; k < 3; k++) P.push(s[k] * (H3[k] - (k === a ? 0 : r))), N3.push(n[k] / l);
+  }
+  const tri = (a, b, c) => {
+    const p = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], A = p(a), B2 = p(b), C2 = p(c), u = B2.map((v, k) => v - A[k]), v2 = C2.map((v, k) => v - A[k]), n = [u[1] * v2[2] - u[2] * v2[1], u[2] * v2[0] - u[0] * v2[2], u[0] * v2[1] - u[1] * v2[0]];
+    n[0] * (A[0] + B2[0] + C2[0]) + n[1] * (A[1] + B2[1] + C2[1]) + n[2] * (A[2] + B2[2] + C2[2]) < 0 ? I.push(a, c, b) : I.push(a, b, c);
+  }, quad = (a, b, c, d2) => (tri(a, b, c), tri(a, c, d2));
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const at = (u, v) => {
+      const q = [0, 0, 0];
+      q[a] = s;
+      q[(a + 1) % 3] = u;
+      q[(a + 2) % 3] = v;
+      return id(...q, a);
+    };
+    quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+    /* the taken-off edge between this side and the next */
+    const b = (a + 1) % 3, c = (a + 2) % 3;
+    for (const t2 of [-1, 1]) {
+      const e = (k, m) => {
+        const q = [0, 0, 0];
+        q[a] = s;
+        q[b] = t2;
+        q[c] = k;
+        return id(...q, m);
+      };
+      quad(e(-1, a), e(1, a), e(1, b), e(-1, b));
+    }
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(id(x, y, z, 0), id(x, y, z, 1), id(x, y, z, 2));
+  const g = new THREE8.BufferGeometry();
+  g.setAttribute("position", new THREE8.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE8.Float32BufferAttribute(N3, 3));
+  g.setIndex(I);
+  return g;
+}
+/* flat pieces: four corners each, facing the way n says */
+function cabPane(L) {
+  const P = [], N3 = [], I = [];
+  for (const [q, n] of L) {
+    const o = P.length / 3, u = q[1].map((v, k) => v - q[0][k]), w2 = q[2].map((v, k) => v - q[0][k]), c = [u[1] * w2[2] - u[2] * w2[1], u[2] * w2[0] - u[0] * w2[2], u[0] * w2[1] - u[1] * w2[0]], f = c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0;
+    for (const p of q) P.push(...p), N3.push(...n);
+    f ? I.push(o, o + 1, o + 2, o, o + 2, o + 3) : I.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  }
+  const g = new THREE8.BufferGeometry();
+  g.setAttribute("position", new THREE8.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE8.Float32BufferAttribute(N3, 3));
+  g.setIndex(I);
+  return g;
+}
+/* cut a rectangle out of everything that lies flat like a lid between the heights lo and hi */
+function cabOpen(g, parts, R9) {
+  const ix = g.index.array, names = Object.keys(g.attributes), at = names.map((k) => g.attributes[k]), pi = names.indexOf("position"), sz = at.map((a) => a.itemSize), off = [], n0 = at[pi].count, add2 = at.map(() => []), I = [];
+  let tot = 0, extra = 0, cut = 0;
+  for (const s of sz) off.push(tot), tot += s;
+  const P = at[pi].array, po = off[pi], get = (i) => {
+    const o = [];
+    for (let k = 0; k < at.length; k++) for (let e = 0; e < sz[k]; e++) o.push(at[k].array[i * sz[k] + e]);
+    o.i = i;
+    return o;
+  }, idOf = (v) => {
+    if (v.i != null) return v.i;
+    for (let k = 0; k < at.length; k++) for (let e = 0; e < sz[k]; e++) add2[k].push(at[k].array instanceof Float32Array ? v[off[k] + e] : Math.round(v[off[k] + e]));
+    return v.i = n0 + extra++;
+  }, planes = [[0, 1, R9.x], [0, -1, R9.x0 == null ? R9.x : -R9.x0], [2, 1, R9.z1], [2, -1, -R9.z0], ...R9.n ? [[1, 1, R9.hi], [1, -1, -R9.lo]] : []], X0 = R9.x0 == null ? -R9.x : R9.x0;
+  for (const p of parts) {
+    const i0 = I.length;
+    for (let t2 = p.i0; t2 < p.i1; t2 += 3) {
+      const [a, b, c] = [ix[t2] * 3, ix[t2 + 1] * 3, ix[t2 + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = hyp3(nx, ny, nz) || 1;
+      const hiY = Math.max(P[a + 1], P[b + 1], P[c + 1]), loY = Math.min(P[a + 1], P[b + 1], P[c + 1]);
+      /* (a window in a wall, n: which way it faces, only needs to touch; a lid has to be all within the heights) */
+      const lid = (R9.n ? (nx * R9.n[0] + ny * R9.n[1] + nz * R9.n[2]) / l > 0.8 && loY < R9.hi && hiY > R9.lo : ny / l > 0.55 && hiY < R9.hi && loY > R9.lo) && Math.min(P[a], P[b], P[c]) < R9.x && Math.max(P[a], P[b], P[c]) > X0 && Math.min(P[a + 2], P[b + 2], P[c + 2]) < R9.z1 && Math.max(P[a + 2], P[b + 2], P[c + 2]) > R9.z0;
+      if (!lid) {
+        I.push(ix[t2], ix[t2 + 1], ix[t2 + 2]);
+        continue;
+      }
+      cut++;
+      let poly = [get(ix[t2]), get(ix[t2 + 1]), get(ix[t2 + 2])];
+      for (const [ax, s, d] of planes) {
+        const inn = [], out = [];
+        for (let k = 0; k < poly.length; k++) {
+          const A = poly[k], B2 = poly[(k + 1) % poly.length], da = d - s * A[po + ax], db = d - s * B2[po + ax];
+          (da >= 0 ? inn : out).push(A);
+          if (da >= 0 !== db >= 0) {
+            const f = da / (da - db), m = A.map((v, e) => v + (B2[e] - v) * f);
+            inn.push(m);
+            out.push(m);
+          }
+        }
+        for (let k = 1; k + 1 < out.length; k++) I.push(idOf(out[0]), idOf(out[k]), idOf(out[k + 1]));
+        poly = inn;
+        if (poly.length < 3) break;
+      }
+    }
+    p.i0 = i0;
+    p.i1 = I.length;
+  }
+  if (!cut) return 0;
+  if (extra) names.forEach((k, q) => {
+    const a = at[q], b = new a.array.constructor(a.array.length + add2[q].length);
+    b.set(a.array);
+    b.set(add2[q], a.array.length);
+    g.setAttribute(k, new THREE8.BufferAttribute(b, a.itemSize, a.normalized));
+  });
+  g.setIndex(new THREE8.BufferAttribute(n0 + extra > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
+  return cut;
+}
+var CAB_SEATS = ["#b79a72", "#8d8f94", "#7a3a2a", "#4d525b", "#d3c9b4", "#5d4634", "#3f5168", "#9a3030"];
+/* L: the car's pieces, sorted into paint, glass and trim. Adds the inside to L.trim; hands back what to cut open, if anything */
+function cabMake(model2, L, wl) {
+  /* the plain white van was one solid block with its windows stuck on: cut them out, and put it a cab in */
+  const block = model2 === "van";
+  const cfg = typeof COCKPITS === "object" && COCKPITS && COCKPITS[model2], ct = catList.by[model2];
+  if (!cfg || !cfg.dash || !L.glass.length || isBike(model2) || isPed(model2) || ct && (ct.mb || ct.pl || ct.kv)) return null;
+  const v = new THREE8.Vector3(), one = new THREE8.Box3(), G = new THREE8.Box3(), v0 = (p, f) => {
+    const a = p.g.attributes.position;
+    for (let i = 0; i < a.count; i++) f(v.fromBufferAttribute(a, i).applyMatrix4(p.M));
+  };
+  let big = 0;
+  for (const p of L.glass) {
+    one.makeEmpty();
+    v0(p, (q) => one.expandByPoint(q));
+    const s = (one.max.x - one.min.x) * (one.max.y - one.min.y + 0.05) * (one.max.z - one.min.z + 0.05);
+    if (ct && ct.rig) G.union(one);
+    else if (s > big) big = s, G.copy(one);
+  }
+  if (block) G.min.set(-1.06, 1.36, 0.4), G.max.set(1.06, 2.5, 2.3);
+  const S2 = ct ? catShape(ct) : null, open = !!(S2 && S2.open) || !block && !(ct && ct.rig) && (G.max.y - G.min.y < 0.28 || G.max.z - G.min.z < 0.7), [ex, ey, ez] = cfg.eye, single = !!cfg.single, hx = G.max.x, W3 = hx - 0.07;
+  if (open && !(S2 && S2.open) && model2 !== "roadster") return null;
+  let bot = 9, belt = S2 && S2.belt || G.min.y + 0.03;
+  for (const p of L.paint) v0(p, (q) => {
+    bot = Math.min(bot, q.y);
+  });
+  const c = cfg.c, h9 = [...model2].reduce((a, q) => a * 31 + q.charCodeAt(0) >>> 0, 7), dull = (h) => {
+    const q = new THREE8.Color(h);
+    return q.r + q.g + q.b < 0.12;
+  };
+  /* (most cars were black inside: from outside that's a hole, so those get a colour of their own) */
+  const seatC = dull(c.seat) ? CAB_SEATS[h9 % CAB_SEATS.length] : c.seat, M2 = (h, r = 0.85, o = {}) => mat(h, { roughness: r, ...o }), sh = (h, k) => "#" + new THREE8.Color(h).multiplyScalar(k).getHexString();
+  const dashC = dull(c.dash) ? "#34373d" : c.dash, seatM = M2(seatC), seatD = M2(sh(seatC, 0.62)), dashM = M2(dashC), trimM = M2(c.trim, 0.4, { metalness: 0.3 }), floorM = M2("#26282c", 1), lineM = M2("#77746d", 1), blk = M2("#141519", 0.6), J = new THREE8.Group();
+  const put2 = (g, m, slot, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    J.position.set(x, y, z);
+    J.rotation.set(rx, ry, rz, "YXZ");
+    J.updateMatrix();
+    L.trim.push({ g, M: J.matrix.clone(), m, cab: 1, slot, k: slot === "seat" && m === seatD ? 0.62 : 1 });
+  }, pad = (w2, h, d, m, slot, x, y, z, rx, r = 0.03) => put2(cabPad(w2, h, d, r), m, slot, x, y, z, rx);
+  const zF = G.max.z - 0.06, van = !!(ct && (ct.st === "van" || ct.rig)) || model2 === "van", back = Math.max(G.min.z + 0.05, cfg.cabBack ? ez - cfg.cabBack : -99), full = G.min.z + 0.05, fy = Math.min(belt - 0.3, Math.max(ey - 0.95, bot + (S2 && S2.y0 ? 0.2 : 0.12)));
+  /* the dashboard, its hump over the dials, a screen in the middle, and the wheel */
+  const D = cfg.dash, dw = Math.min(D.w, W3 * 2 - 0.02), dy = Math.min(D.y, belt + 0.06), dz = Math.max(0.22, Math.min(0.6, zF - D.z + 0.06)), zD = D.z + dz / 2 - 0.05;
+  pad(dw, 0.26, dz, dashM, "dash", 0, dy - 0.13, zD, 0.05, 0.045);
+  pad(dw * 0.92, 0.03, 0.02, trimM, "trim", 0, dy - 0.1, D.z - 0.055, 0, 6e-3);
+  if (!single || Math.abs(ex) > 0.05) pad(0.34, 0.09, 0.2, blk, "", ex, dy + 0.02, D.z + 0.06, 0.1);
+  pad(0.2, 0.13, 0.03, mat("#0d1420", { roughness: 0.15, emissive: "#3f9fd0", emissiveIntensity: 0.22 }), "", 0, dy + 0.01, D.z - 0.03, 0.18, 0.01);
+  if (!open || model2 !== "roadster") {
+    const w2 = cfg.wheel, t2 = -(w2.tilt || 0.4);
+    put2(new THREE8.TorusGeometry(w2.R, 0.015, 6, 18), blk, "", ...w2.p, t2, Math.PI);
+    pad(w2.R * 1.9, 0.035, 0.02, blk, "", ...w2.p, t2, 8e-3);
+    pad(0.1, 0.09, 0.05, trimM, "trim", ...w2.p, t2, 0.02);
+    pad(0.06, 0.06, 0.24, blk, "", w2.p[0], w2.p[1] - 0.05, w2.p[2] + 0.13, t2, 0.02);
+  }
+  if (open) return null;
+  const roof = G.max.y, sy = Math.max(ey - 0.8, fy + 0.07), flats = [], wall = (x, z0, z1, y0, y1) => flats.push([[[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [-Math.sign(x), 0, 0]]);
+  /* floor, and doors with an armrest and a coloured middle */
+  put2(cabPane([[[[-W3, fy, back], [W3, fy, back], [W3, fy, zF], [-W3, fy, zF]], [0, 1, 0]]]), floorM, "cabin");
+  for (const s of [-1, 1]) wall(s * W3, back, zF, fy, belt + 0.02);
+  flats.push([[[-W3, fy, zF], [W3, fy, zF], [W3, belt + 0.02, zF], [-W3, belt + 0.02, zF]], [0, 0, -1]]);
+  put2(cabPane(flats), dashM, "dash");
+  for (const s of [-1, 1]) {
+    const l = Math.min(0.9, zF - 0.3 - back);
+    pad(0.03, 0.2, l, seatD, "seat", s * (W3 - 0.015), belt - 0.17, ez + 0.12, 0, 0.012);
+    pad(0.08, 0.05, l * 0.6, dashM, "dash", s * (W3 - 0.05), belt - 0.24, ez + 0.08, 0, 0.02);
+  }
+  /* the first cars had no pillars, just dark glass with a roof on it */
+  if (!S2 && !block && model2 !== "hyper") {
+    const all = [];
+    for (const p of L.glass) v0(p, (q) => all.push([q.x, q.y, q.z]));
+    const mid = (belt + roof) / 2, edge = (y0, y1, s) => {
+      let z2 = -9 * s;
+      for (const q of all) if (q[1] >= y0 && q[1] <= y1 && q[2] * s > z2 * s) z2 = q[2];
+      let x = 0, y = 0;
+      for (const q of all) if (q[1] >= y0 && q[1] <= y1 && Math.abs(q[2] - z2) < 0.22 && Math.abs(q[0]) > x) x = Math.abs(q[0]), y = q[1];
+      return [x, y, z2];
+    }, post = (a, b, w2) => {
+      for (const s of [-1, 1]) {
+        const A = new THREE8.Vector3(s * a[0], a[1], a[2]), B2 = new THREE8.Vector3(s * b[0], b[1], b[2]), d = B2.clone().sub(A), l = d.length();
+        if (l < 0.15) continue;
+        put2(cabPad(0.045, l + 0.05, w2, 0.012), blk, "", (A.x + B2.x) / 2, (A.y + B2.y) / 2, (A.z + B2.z) / 2, Math.atan2(d.z, d.y), 0, -Math.asin(Math.max(-1, Math.min(1, d.x / l))));
+      }
+    };
+    for (const s of [1, -1]) {
+      const lo = edge(-9, mid - 0.05, s), hi = edge(roof - 0.09, 9, s);
+      lo[1] = Math.max(lo[1], belt - 0.04);
+      hi[1] = roof - 0.03;
+      lo[2] -= s * 0.03;
+      hi[2] -= s * 0.03;
+      post(lo, hi, s > 0 ? 0.07 : 0.12);
+    }
+    const at = (y0, y1, z2) => {
+      let x = 0;
+      for (const q of all) if (q[1] >= y0 && q[1] <= y1) x = Math.max(x, Math.abs(q[0]));
+      return x;
+    };
+    if (G.max.z - G.min.z > 1.5) post([at(-9, mid, 0), belt - 0.03, ez - 0.36], [at(roof - 0.12, 9, 0), roof - 0.03, ez - 0.38], 0.09);
+  }
+  /* boxes over any wheel that comes up through the floor */
+  for (const q of Array.isArray(wl) ? wl : []) {
+    const [x, z2, r, w9 = 0.34] = q, top = Math.min(belt - 0.02, r * 2 + 0.06), in9 = Math.abs(x) - w9 / 2 - 0.05;
+    if (!(top > fy + 0.02) || in9 > W3 - 0.02 || Math.abs(x) < 0.3 || z2 - r > zF || z2 + r < back) continue;
+    const a = Math.max(back, z2 - r - 0.06), b = Math.min(zF, z2 + r + 0.06), wd = W3 - in9;
+    put2(cabPad(wd, top - fy, b - a, 0.05), floorM, "cabin", Math.sign(x) * (W3 - wd / 2), (top + fy) / 2, (a + b) / 2);
+  }
+  /* behind: a bulkhead in vans and trucks, or a shelf under the back window */
+  const wallB = van ? roof - 0.08 : belt + (cfg.cabBack ? 0.04 : 0), wB = van ? (S2 && S2.gx ? S2.gx(belt + 0.4) : hx - 0.12) - 0.03 : W3;
+  put2(cabPane([[[[-W3, fy, back], [W3, fy, back], [W3, belt, back], [-W3, belt, back]], [0, 0, 1]], ...wallB > belt ? [[[[-W3, belt, back], [W3, belt, back], [wB, wallB, back], [-wB, wallB, back]], [0, 0, 1]]] : []]), dashM, "dash");
+  /* seats: x, how high the cushion is, where the back starts, how wide */
+  const seat = (x, z, w2, heads, tall = 0.68) => {
+    const top = sy + 0.06 + tall;
+    pad(w2, 0.14, 0.5, seatM, "seat", x, sy, z + 0.05, -0.05, 0.045);
+    pad(w2 * 0.98, tall, 0.13, seatM, "seat", x, sy + 0.06 + tall / 2, z - 0.27, -0.12, 0.05);
+    if (heads === 1) for (const s of [-1, 1]) pad(0.09, tall * 0.8, 0.17, seatD, "seat", x + s * (w2 / 2 - 0.02), sy + 0.04 + tall * 0.44, z - 0.24, -0.12, 0.04);
+    for (let i = 0; i < heads; i++) pad(0.25, Math.min(0.17, roof - 0.1 - top), 0.09, seatD, "seat", x + (heads > 1 ? (i / (heads - 1) - 0.5) * (w2 - 0.36) : 0), Math.min(top + 0.07, roof - 0.16), z - 0.35, -0.06, 0.035);
+  };
+  const tall = Math.max(0.35, Math.min(0.66, roof - sy - 0.42));
+  for (const x of single ? [ex] : [ex, -ex]) seat(x, ez, Math.min(0.46, W3 * 0.92), 1, tall);
+  if (!single) {
+    pad(0.2, 0.2, 0.75, dashM, "dash", 0, sy + 0.04, ez + 0.3, 0, 0.03);
+    pad(0.03, 0.16, 0.03, blk, "", 0, sy + 0.2, ez + 0.42, 0.2, 8e-3);
+    pad(0.055, 0.05, 0.055, trimM, "trim", 0, sy + 0.29, ez + 0.44, 0.2, 0.02);
+  }
+  /* rows behind, as many as fit */
+  const pitch = 0.86, last = back + 0.42;
+  let z = ez - pitch, rows = 0;
+  if (!cfg.cabBack && ez - 0.42 > last) for (z = Math.max(last, z); rows < 9 && z >= last - 1e-3; z -= pitch) {
+    /* (the last one goes right to the back if there's only a bit left over) */
+    if (z - last < pitch * 0.5) z = Math.max(last, z - 0.12);
+    seat(0, z, W3 * 2 - 0.16, W3 > 0.68 ? 3 : 2, tall * 0.92);
+    rows++;
+  }
+  /* the shelf, from the last seat back */
+  const zs = cfg.cabBack ? back : rows ? z + pitch - 0.4 : ez - 0.42;
+  if (zs - full > 0.06 && !van) put2(cabPane([[[[-W3, belt - 0.03, full], [W3, belt - 0.03, full], [W3, belt - 0.03, zs], [-W3, belt - 0.03, zs]], [0, 1, 0]]]), floorM, "cabin");
+  pad(0.24, 0.07, 0.03, blk, "", 0, roof - 0.14, Math.min(zF - 0.2, ez + 0.42), 0, 0.012);
+  /* the lining: the backs of the roof and the pillars, which were never drawn from the inside */
+  const LP = [], LN = [], q3 = [new THREE8.Vector3(), new THREE8.Vector3(), new THREE8.Vector3()], n = new THREE8.Vector3(), e1 = new THREE8.Vector3();
+  for (const p of [...L.paint, ...L.trim]) {
+    if (p.cab || p.tag) continue;
+    const a = p.g.attributes.position, ix = p.g.index, m = ix ? ix.count : a.count;
+    for (let i = 0; i + 2 < m; i += 3) {
+      let ok = true;
+      for (let k = 0; k < 3 && ok; k++) {
+        const q = q3[k].fromBufferAttribute(a, ix ? ix.getX(i + k) : i + k).applyMatrix4(p.M);
+        ok = q.y > belt - 0.01 && q.y < roof + 0.07 && Math.abs(q.x) < hx + 0.05 && q.z > G.min.z - 0.05 && q.z < G.max.z + 0.05;
+      }
+      if (!ok) continue;
+      n.subVectors(q3[1], q3[0]).cross(e1.subVectors(q3[2], q3[0]));
+      if (n.length() < 1e-6) continue;
+      n.normalize();
+      const cx = q3[0].x + q3[1].x + q3[2].x, cy = q3[0].y + q3[1].y + q3[2].y - (belt - 0.3) * 3, cz = q3[0].z + q3[1].z + q3[2].z - (ez - 0.2) * 3;
+      if (n.x * cx + n.y * cy + n.z * cz < 0) continue;
+      for (const k of [0, 2, 1]) LP.push(q3[k].x - n.x * 0.012, q3[k].y - n.y * 0.012, q3[k].z - n.z * 0.012), LN.push(-n.x, -n.y, -n.z);
+    }
+  }
+  if (LP.length && LP.length < 9e3) {
+    const g = new THREE8.BufferGeometry();
+    g.setAttribute("position", new THREE8.Float32BufferAttribute(LP, 3));
+    g.setAttribute("normal", new THREE8.Float32BufferAttribute(LN, 3));
+    put2(g, lineM, "cabin");
+  }
+  if (block) return [{ n: [0, 0.5, 0.87], x: 0.9, z0: 1.6, z1: 2.4, lo: 1.5, hi: 2.32 }, { n: [1, 0, 0], x0: 0.8, x: 1.3, z0: 1.02, z1: 1.88, lo: 1.47, hi: 2.03 }, { n: [-1, 0, 0], x0: -1.3, x: -0.8, z0: 1.02, z1: 1.88, lo: 1.47, hi: 2.03 }];
+  return { x: W3, z0: van ? back : full, z1: zF, lo: belt - 0.3, hi: Math.min(roof - 0.2, belt + 0.2) };
+}
+/* your own colours from the interior shop, on what you see from outside. look: what's saved, or nothing for the car's own */
+var CAB_FIN = { wood: "#8a5a30", walnut: "#4a2e1c", carbon: "#1f2227", camo: "#5a6243", checker: "#8a8a8a" };
+function cabTint(ud, look) {
+  const F3 = ud && ud.fuse, C2 = F3 && F3.C, T3 = C2 && C2.trim, parts = C2 && C2.parts && C2.parts.trim;
+  if (!T3 || !parts || !F3.trim) return;
+  const want = {};
+  for (const k of ["dash", "seat", "trim", "cabin"]) {
+    const v = look && look[k];
+    if (v && v.f && v.f !== "car" && v.f !== "pic") want[k] = new THREE8.Color(CAB_FIN[v.f] || v.c || "#ffffff");
+  }
+  const old = F3.own;
+  if (Object.keys(want).length && parts.some((p) => p.slot)) {
+    const g = new THREE8.BufferGeometry(), a = T3.attributes.color, b = a.array.slice();
+    for (const k in T3.attributes) g.setAttribute(k, k === "color" ? new THREE8.BufferAttribute(b, a.itemSize, a.normalized) : T3.attributes[k]);
+    g.setIndex(T3.index);
+    g.boundingBox = T3.boundingBox;
+    g.boundingSphere = T3.boundingSphere;
+    for (const p of parts) if (p.slot && want[p.slot]) {
+      const c = want[p.slot], k = p.k || 1;
+      for (let i = p.v0; i < p.v1; i++) b[i * 4] = c.r * k * 65535, b[i * 4 + 1] = c.g * k * 65535, b[i * 4 + 2] = c.b * k * 65535;
+    }
+    F3.own = g;
+  } else F3.own = null;
+  if (!F3.farOn && (F3.trim.geometry === T3 || F3.trim.geometry === old)) F3.trim.geometry = F3.own || T3;
+}
 /* weld a finished car body (and remember the result for the next one of its kind) */
-function fuseBody(g, body, model2, paint2) {
+function fuseBody(g, body, model2, paint2, wl9) {
   g.updateMatrixWorld(true);
   const inv = new THREE8.Matrix4().copy(body.matrixWorld).invert(), L = { paint: [], glass: [], trim: [] }, root0 = body.children[0], main = new THREE8.Box3(), bb = new THREE8.Box3();
   let rest = 0;
@@ -1377,10 +1681,30 @@ function fuseBody(g, body, model2, paint2) {
   let C2 = FUSE.cars.get(model2);
   if (!C2) {
     C2 = { rest, main, parts: {}, bump: [], glassM: L.glass[0] && L.glass[0].m };
+    let lid = null;
+    const nTrim = L.trim.length;
+    try {
+      lid = cabMake(model2, L, wl9);
+    } catch (e) {
+      L.trim.length = nTrim;
+      console.warn("[overpass] inside of", model2, e);
+    }
     for (const [k, kind] of [["paint", "uv"], ["glass", ""], ["trim", "std"]]) if (L[k].length) {
       C2[k] = fuseKeep(fuseGeo(L[k], kind));
-      C2.parts[k] = L[k].map((p) => ({ i0: p.i0, i1: p.i1, v0: p.v0, v1: p.v1, box: p.box, top: p.top }));
+      C2.parts[k] = L[k].map((p) => ({ i0: p.i0, i1: p.i1, v0: p.v0, v1: p.v1, box: p.box, top: p.top, ...p.cab ? { cab: 1, slot: p.slot, k: p.k } : {} }));
     }
+    if (lid) for (const R9 of [].concat(lid)) for (const k of ["paint", "trim"]) if (C2[k]) {
+      const own = C2.parts[k].filter((p) => !p.cab), ours = C2.parts[k].filter((p) => p.cab), i0 = own.length ? own[own.length - 1].i1 : 0, n0 = C2[k].index.array.slice(i0);
+      if (cabOpen(C2[k], own, R9) && ours.length) {
+        /* the inside itself stays whole: put it back on the end */
+        const a = C2[k].index.array, b = C2[k].attributes.position.count > 65535 ? new Uint32Array(a.length + n0.length) : new Uint16Array(a.length + n0.length), d = a.length - i0;
+        b.set(a);
+        b.set(n0, a.length);
+        C2[k].setIndex(new THREE8.BufferAttribute(b, 1));
+        for (const p of ours) p.i0 += d, p.i1 += d;
+      }
+    }
+    L.trim.length = nTrim;
     /* which pieces are the front bumper: they droop when the car's badly smashed */
     let maxZ = -1e9;
     for (const k in C2.parts) for (const p of C2.parts[k]) maxZ = Math.max(maxZ, p.box.max.z);
@@ -1723,7 +2047,7 @@ function carDetail(car, d) {
   const far = lv > 2 && ud.wheels && ud.wheels.length > 3 && F3.trim && !(ud.dmgLv > 0.01);
   if (far !== !!F3.farOn) {
     F3.farOn = far;
-    F3.trim.geometry = far ? fuseFar(F3.C, ud.wheels) : F3.C.trim;
+    F3.trim.geometry = far ? fuseFar(F3.C, ud.wheels) : F3.own || F3.C.trim;
     if (F3.glass) F3.glass.visible = !far;
     for (const c of F3.doors || []) c.visible = !far;
     for (const w2 of ud.wheels) w2.pivot.visible = !far;
@@ -1744,7 +2068,7 @@ function fuseLamps(ud, h, t2) {
 function fuseCut(o, gone) {
   const C2 = o.parent && fuseOf(o), parts = C2 && C2.parts[o.userData.fuse];
   if (!parts) return null;
-  const keep = parts.filter((p) => !gone(p.box));
+  const keep = parts.filter((p) => !p.cab && !gone(p.box));
   if (keep.length === parts.length) return { all: true };
   if (!keep.length) return { none: true };
   const g = new THREE8.BufferGeometry(), src = o.geometry, I3 = [];
@@ -5409,7 +5733,7 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
   const body = new THREE8.Group();
   g.add(body);
   const paint2 = makePaint(color2);
-  const P = { dark: mat("#1d2029"), trim: mat("#101218", { roughness: 0.6 }), line: mat("#0c0d12", { roughness: 0.8 }), glass: mat("#16222e", { roughness: 0.04, metalness: 0.7, emissive: "#0b1a28", emissiveIntensity: 0.35, envK: 1.6, transparent: true, opacity: 0.6 }), white: mat("#ffffff", { roughness: 0.5 }), chrome: mat("#d9dde4", { metalness: 1, roughness: 0.12, envK: 1.4 }) };
+  const P = { dark: mat("#1d2029"), trim: mat("#101218", { roughness: 0.6 }), line: mat("#0c0d12", { roughness: 0.8 }), glass: mat("#1d2b35", { roughness: 0.04, metalness: 0.55, emissive: "#0b1a28", emissiveIntensity: 0.2, envK: 1.9, transparent: true, opacity: 0.27 }), white: mat("#ffffff", { roughness: 0.5 }), chrome: mat("#d9dde4", { metalness: 1, roughness: 0.12, envK: 1.4 }) };
   P.glass.userData.glass = true;
   CUR = BUILDERS[model2] ? model2 : "coupe";
   const done = !FUSE.raw && FUSE.cars.get(CUR), quick = done && done.rest === 0 && done.wl;
@@ -5440,7 +5764,7 @@ function buildCarMesh(color2 = "#ff5a3c", model2 = "coupe") {
     if (o.isMesh) o.castShadow = true;
   });
   if (!quick && !FUSE.raw) try {
-    fuseBody(g, body, CUR, paint2).wl = wl;
+    fuseBody(g, body, CUR, paint2, wl).wl = wl;
   } catch (e) {
     console.warn("[overpass] weld", e);
   }
@@ -8270,7 +8594,7 @@ function defaultDriver(build3 = "m") {
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
 var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
 /* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
@@ -9564,7 +9888,7 @@ function hairKit(S2, o) {
   const P = [], N2 = [], C2 = [], I = [], lin = (h) => {
     const c = new THREE12.Color(h);
     return [c.r, c.g, c.b];
-  }, HC = lin(o.hc), SK = lin(o.skin), F4 = S2.face, lo = !!o.lo, hat = !!o.hat, dark = HC[0] * 0.3 + HC[1] * 0.5 + HC[2] * 0.2 < 0.05;
+  }, HC = lin(o.hc), SK = lin(o.skin), F4 = S2.face, lo = !!o.lo, hat = !!o.hat, dark = !o.plain && HC[0] * 0.3 + HC[1] * 0.5 + HC[2] * 0.2 < 0.05;
   /* dark hair needs its shine lifted further to show at all */
   const mul = (c, k) => {
     const a = dark ? Math.max(0, k - 0.8) * 0.035 : 0;
@@ -10088,19 +10412,237 @@ function hair9All() {
 }
 var HAIR9_BY = null;
 var hair9 = (id) => (HAIR9_BY || (HAIR9_BY = Object.fromEntries(hair9All().map((h) => [h[0], h]))))[id];
+/* ---------- hair in more than one colour. The hair is made twice, once in black and once in white: the difference between the two says how much
+   of any point is hair colour and how much is skin, a hairband or shine, so every style can be dyed any way without the style knowing.
+   Then it's cut finer, so the edges of a pattern come out clean. Kept with the shape, so it costs nothing to draw ---------- */
+var HAIR_PATS = [
+  ["none", "One colour", 1],
+  ["ombre", "Ombré", 2],
+  ["dip", "Dip-dyed ends", 2],
+  ["roots", "Grown-out roots", 2],
+  ["split", "Split down the middle", 2],
+  ["front", "Front & back", 2],
+  ["money", "Face-framing streaks", 2],
+  ["highs", "Highlights", 2],
+  ["chunky", "Chunky streaks", 2],
+  ["under", "Underlayer", 2],
+  ["bands", "Raccoon stripes", 2],
+  ["check", "Checkerboard", 2],
+  ["halo", "Halo", 2],
+  ["tri", "Three-way split", 3],
+  ["sunset", "Three-colour fade", 3],
+  ["mermaid", "Mermaid swirl", 3],
+  ["leopard", "Leopard", 3],
+  ["calico", "Calico patches", 3],
+  ["tiger", "Tiger stripes", 2],
+  ["rainbow", "Rainbow", 0]
+];
+var hairPat = (id) => HAIR_PATS.find((p) => p[0] === id);
+/* how much of the second and third colour there is at a point. x across, y up, z forward (metres from the middle of the head); t: 0 at the top of the hair, 1 at its lowest */
+function hairPatAt(id, x, y, z, t2, o) {
+  const st = (a, b, v) => {
+    const q = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return q * q * (3 - 2 * q);
+  }, az = Math.atan2(x, z), aa = Math.abs(az), n1 = (v, s) => {
+    const q = Math.sin(v * 127.1 + s * 311.7) * 43758.5453;
+    return q - Math.floor(q);
+  };
+  o[0] = o[1] = 0;
+  switch (id) {
+    case "ombre":
+      o[0] = st(0.28, 0.85, t2 + 0.05 * Math.sin(az * 9));
+      break;
+    case "dip":
+      o[0] = st(0.6, 0.68, t2 + 0.035 * Math.sin(az * 13) + 0.02 * Math.sin(az * 31));
+      break;
+    case "roots":
+      o[0] = 1 - st(0.12, 0.34, t2 + 0.03 * Math.sin(az * 17));
+      break;
+    case "split":
+      o[0] = st(-25e-4, 25e-4, x);
+      break;
+    case "front":
+      o[0] = st(-4e-3, 4e-3, z + 0.012);
+      break;
+    case "money":
+      /* a streak either side of the parting, down the front */
+      o[0] = st(0.06, 0.12, aa) * (1 - st(0.74, 0.84, aa)) * st(0.015, 0.03, z);
+      break;
+    case "highs": {
+      const k = (az + 3.14159) * 9.2, i = Math.floor(k), f = k - i, w2 = 0.12 + 0.2 * n1(i, 2);
+      o[0] = n1(i, 1) > 0.36 ? 0.9 * (1 - st(w2 * 0.6, w2, Math.abs(f - 0.5))) * st(0.03, 0.2, t2) : 0;
+      break;
+    }
+    case "chunky": {
+      const k = (az + 3.14159) * 14 / 6.28319, f = k - Math.floor(k);
+      o[0] = st(0.24, 0.29, Math.abs(f - 0.5));
+      break;
+    }
+    case "under":
+      o[0] = (1 - st(0.012, 0.02, y + 0.02 * Math.cos(az))) * st(0.75, 0.95, aa);
+      break;
+    case "bands": {
+      const k = t2 * 7.5 + 0.12 * Math.sin(az * 5), f = k - Math.floor(k);
+      o[0] = k < 1 ? 0 : st(0.22, 0.28, Math.abs(f - 0.5));
+      break;
+    }
+    case "check": {
+      const a = Math.sin((az + 0.131) * 12), b = Math.sin(y * 92);
+      o[0] = st(-0.12, 0.12, a * b * 4);
+      break;
+    }
+    case "halo": {
+      const q = Math.abs(y - 0.055 - 0.02 * Math.cos(az));
+      o[0] = 1 - st(0.012, 0.017, q);
+      break;
+    }
+    case "tri":
+      o[0] = 1 - st(-0.034, -0.029, x);
+      o[1] = st(0.029, 0.034, x);
+      break;
+    case "sunset":
+      o[0] = st(0.18, 0.5, t2 + 0.03 * Math.sin(az * 9));
+      o[1] = st(0.55, 0.88, t2 + 0.03 * Math.sin(az * 9));
+      break;
+    case "mermaid": {
+      const k = Math.sin(az * 3 + y * 34) + 0.45 * Math.sin(az * 7 - y * 21 + 1.3);
+      o[0] = st(-0.5, 0.35, k);
+      o[1] = st(0.55, 1.15, k);
+      break;
+    }
+    case "leopard": {
+      /* rosettes: a dark broken ring round a spot of the second colour, one in each square of a wobbly grid */
+      const u = az * 0.1 / 0.03, v = y / 0.03, i0 = Math.floor(u), j0 = Math.floor(v);
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
+        const a = i0 + i, b = j0 + j, dx = u - a - 0.25 - 0.5 * n1(a, b + 7), dy = v - b - 0.25 - 0.5 * n1(b, a + 19), l = Math.sqrt(dx * dx + dy * dy), r = 0.27 + 0.1 * n1(a + 3, b);
+        o[0] = Math.max(o[0], 1 - st(r * 0.72, r * 0.95, l));
+        const gap = Math.sin(Math.atan2(dy, dx) * 2 + n1(a, b) * 6.28) > -0.72 ? 1 : 0;
+        o[1] = Math.max(o[1], gap * st(r * 0.72, r * 0.9, l) * (1 - st(r * 1.2, r * 1.42, l)));
+      }
+      break;
+    }
+    case "calico": {
+      const k = Math.sin(az * 2.3 + 0.8) + Math.sin(y * 41 + az * 1.7) * 0.9 + 0.3 * Math.sin(az * 9 + y * 60), m = Math.sin(az * 2.9 - 1.9) + Math.sin(y * 37 - az * 2.1 + 2.2) * 0.9 + 0.3 * Math.sin(az * 8 - y * 71);
+      o[0] = st(0.42, 0.52, k);
+      o[1] = st(0.62, 0.72, m);
+      break;
+    }
+    case "tiger": {
+      const k = y * 150 + 2.6 * Math.sin(aa * 2.4) + 0.9 * Math.sin(az * 7), w2 = 0.5 * st(0, 0.5, aa);
+      o[0] = st(-0.1, 0.15, Math.sin(k) - 0.75 + w2);
+      break;
+    }
+  }
+  return o;
+}
+var HUE9 = ["#ff2f4e", "#ff8a1f", "#ffd91f", "#2fc95a", "#22a7f0", "#5a4bff", "#c43bf0"];
+/* a and b: the hair made in black and in white. Hands back one shape in the colours asked for */
+function hairDye(a, b, o) {
+  const g = o.lo ? a : hairFine(a, b, o), P = g.attributes.position.array, A = g.attributes.color.array, B2 = (o.lo ? b.attributes.color : g.attributes.cw).array, n = P.length / 3, lin = (h) => {
+    const c = new THREE12.Color(h);
+    return [c.r, c.g, c.b];
+  }, H1 = lin(o.hc), H22 = lin(o.hc2), H3 = lin(o.hc3), hue = HUE9.map(lin), w2 = [0, 0];
+  let y0 = 9, y1 = -9;
+  for (let i = 0; i < n; i++) y0 = Math.min(y0, P[i * 3 + 1]), y1 = Math.max(y1, P[i * 3 + 1]);
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], c = [0, 0, 0];
+    if (o.hp === "rainbow") {
+      const k = ((Math.atan2(x, z) / 6.28319 + 0.5) * 2 % 1) * 7, j = Math.floor(k) % 7, f = Math.max(0, Math.min(1, (k - Math.floor(k) - 0.72) / 0.28));
+      for (let e = 0; e < 3; e++) c[e] = hue[j][e] + (hue[(j + 1) % 7][e] - hue[j][e]) * f;
+    } else {
+      hairPatAt(o.hp, x, y, z, (y1 - y) / (y1 - y0 || 1), w2);
+      for (let e = 0; e < 3; e++) c[e] = H1[e] + (H22[e] - H1[e]) * w2[0], c[e] += (H3[e] - c[e]) * w2[1];
+    }
+    const dark = Math.max(0, 1 - (c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2) / 0.05);
+    for (let e = 0; e < 3; e++) {
+      const k = B2[i * 3 + e] - A[i * 3 + e];
+      A[i * 3 + e] = A[i * 3 + e] + k * c[e] + dark * Math.max(0, k - 0.8) * 0.035;
+    }
+  }
+  g.deleteAttribute && g.attributes.cw && g.deleteAttribute("cw");
+  return g;
+}
+/* wherever a colour changes along a side, the side gets a point in the middle, until the edges are a few millimetres fine */
+function hairFine(a, b, o) {
+  const names = ["position", "normal", "color"], arr = names.map((k) => Array.from(a.attributes[k].array)), mo = (a.morphAttributes.position || []).map((m) => Array.from(m.array));
+  arr.push(Array.from(b.attributes.color.array));
+  let I = Array.from(a.index.array || a.index);
+  const P = arr[0], all = [...arr, ...mo];
+  const wq = [0, 0], wm = [], soft = /^(ombre|roots|sunset|rainbow)$/.test(o.hp), busy = /^(leopard|check|highs|chunky|tiger|bands)$/.test(o.hp);
+  let y0 = 9, y1 = -9;
+  for (let i = 1; i < P.length; i += 3) y0 = Math.min(y0, P[i]), y1 = Math.max(y1, P[i]);
+  const wt = (i) => {
+    if (wm[i] === void 0) hairPatAt(o.hp, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], (y1 - P[i * 3 + 1]) / (y1 - y0 || 1), wq), wm[i] = wq[0] + wq[1] * 3;
+    return wm[i];
+  };
+  for (let pass = 0; !soft && pass < 4 && I.length < 26e3; pass++) {
+    const mid = /* @__PURE__ */ new Map(), J = [], md = (i, j) => {
+      const dx = P[i * 3] - P[j * 3], dy = P[i * 3 + 1] - P[j * 3 + 1], dz = P[i * 3 + 2] - P[j * 3 + 2];
+      const l2 = dx * dx + dy * dy + dz * dz;
+      if (l2 < (busy ? 3e-5 : 14e-6) || Math.abs(wt(i) - wt(j)) < 0.12 && !(l2 > (busy ? 6e-5 : 6e-4))) return -1;
+      const k = i < j ? i * 1e6 + j : j * 1e6 + i;
+      let v = mid.get(k);
+      if (v === void 0) {
+        mid.set(k, v = P.length / 3);
+        for (const q of all) for (let e = 0; e < 3; e++) q.push((q[i * 3 + e] + q[j * 3 + e]) / 2);
+      }
+      return v;
+    };
+    for (let i = 0; i < I.length; i += 3) {
+      const p = I[i], q = I[i + 1], r = I[i + 2], x = md(p, q), y = md(q, r), z = md(r, p), n = (x >= 0) + (y >= 0) + (z >= 0);
+      if (n === 3) J.push(p, x, z, x, q, y, z, y, r, x, y, z);
+      else if (n === 0) J.push(p, q, r);
+      else if (n === 1) x >= 0 ? J.push(p, x, r, x, q, r) : y >= 0 ? J.push(p, q, y, p, y, r) : J.push(p, q, z, z, q, r);
+      else if (x < 0) J.push(p, q, y, p, y, z, z, y, r);
+      else if (y < 0) J.push(p, x, z, x, q, r, x, r, z);
+      else J.push(q, y, x, p, x, y, p, y, r);
+    }
+    if (J.length === I.length) break;
+    I = J;
+  }
+  const N3 = arr[1];
+  for (let i = 0; i < N3.length; i += 3) {
+    const l = hyp3(N3[i], N3[i + 1], N3[i + 2]) || 1;
+    N3[i] /= l, N3[i + 1] /= l, N3[i + 2] /= l;
+  }
+  const g = new THREE12.BufferGeometry();
+  names.forEach((k, q) => g.setAttribute(k, new THREE12.Float32BufferAttribute(arr[q], 3)));
+  g.setAttribute("cw", new THREE12.Float32BufferAttribute(arr[3], 3));
+  g.setIndex(I);
+  if (mo.length) {
+    g.morphAttributes.position = mo.map((m) => new THREE12.Float32BufferAttribute(m, 3));
+    g.morphTargetsRelative = true;
+  }
+  return g;
+}
+/* the little picture on a pattern's button */
+function hairPatCss(id, a, b, c) {
+  const L = (d, ...s) => `linear-gradient(${d},${s.join(",")})`, R9 = (d, w2) => `repeating-linear-gradient(${d},${a} 0 ${w2}px,${b} ${w2}px ${w2 * 2}px)`;
+  return { none: a, ombre: L("180deg", a + " 25%", b), dip: L("180deg", a + " 65%", b + " 66%"), roots: L("180deg", b + " 15%", a + " 45%"), split: L("90deg", a + " 50%", b + " 50%"), front: L("135deg", a + " 50%", b + " 50%"), money: L("90deg", a + " 22%", b + " 22% 38%", a + " 38% 62%", b + " 62% 78%", a + " 78%"), highs: `repeating-linear-gradient(90deg,${a} 0 5px,${b} 5px 7px)`, chunky: R9("90deg", 5), under: L("180deg", a + " 55%", b + " 56%"), bands: R9("180deg", 5), check: `repeating-conic-gradient(${a} 0 25%,${b} 0 50%) 0 0/11px 11px`, halo: L("180deg", a + " 30%", b + " 30% 48%", a + " 48%"), tri: L("90deg", b + " 33%", a + " 33% 66%", c + " 66%"), sunset: L("180deg", a, b, c), mermaid: L("120deg", a, b, c, a, b, c), leopard: `radial-gradient(circle,${b} 30%,${c} 32% 48%,${a} 50%) 0 0/11px 11px`, calico: `radial-gradient(circle at 25% 30%,${b} 32%,transparent 33%),radial-gradient(circle at 75% 70%,${c} 34%,transparent 35%),${a}`, tiger: `repeating-linear-gradient(170deg,${a} 0 6px,${b} 6px 9px)`, rainbow: L("90deg", ...HUE9) }[id] || a;
+}
+var HAIR_VIVID = ["#f2ead8", "#ffffff", "#e02424", "#ff7a1a", "#ffd21f", "#3ecf5a", "#0fb5a6", "#7fe3d0", "#2b2fc0", "#8b3fe0", "#c9a6ff", "#ff3fa8", "#ffc4dc"];
+/* the pattern picker, for the driver page (at: "data-drv") and the barber's chair (at: "data-bb") */
+function hairPatHtml(D, at) {
+  const pt = hairPat(D.hp || "none") || HAIR_PATS[0], c2 = D.hc2 || "#e86fb1", c3 = D.hc3 || "#3a7bd5", sw = (k, cur) => `<div class="swatches dsw">${[...HAIR_COLORS, ...HAIR_VIVID].map((c) => `<button class="swatch ${c === cur ? "on" : ""}" ${at}="${k}:${c}" aria-label="colour ${c}"><i style="background:${c}"></i></button>`).join("")}<label class="swatch" title="Any colour" style="position:relative;overflow:hidden"><i style="background:conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)"></i><input type="color" data-hair-any="${k}" value="${cur}" aria-label="any colour" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label></div>`;
+  return `<h5 class="orn-h">Colour pattern</h5><div class="dseg">${HAIR_PATS.map(([id, n]) => `<button class="${id === pt[0] ? "on" : ""}" ${at}="hp:${id}"><i style="display:inline-block;width:22px;height:22px;border-radius:6px;vertical-align:middle;margin-right:7px;background:${hairPatCss(id, D.hc, c2, c3)}"></i>${n}</button>`).join("")}</div>
+    <h5 class="orn-h">${pt[2] === 1 ? "Colour" : pt[2] === 0 ? "Eyebrows and beard" : "First colour"}</h5>${sw("hc", D.hc)}${pt[2] > 1 ? `<h5 class="orn-h">Second colour</h5>${sw("hc2", c2)}` : ""}${pt[2] > 2 ? `<h5 class="orn-h">Third colour</h5>${sw("hc3", c3)}` : ""}`;
+}
 /* the hair on this head, as one mesh, or nothing if there isn't any. key2: whose head it is, for people who share one */
 function hairMesh9(S2, key2, id, o) {
   const H3 = hair9(id) || hair9("short"), mv = HAIR9_MV.on && !o.lo;
   if (!H3[4]) return null;
   /* (kept apart from the other shapes, so a street full of haircuts doesn't push everything else out) */
-  const k9 = [key2, H3[0], o.f ? 1 : 0, o.hc, o.skin, o.hat ? 1 : 0, o.lo ? 1 : 0, o.real ? 1 : 0, mv ? 1 : 0].join("|");
+  const dye = o.hp && o.hp !== "none" && hairPat(o.hp), k9 = [key2, H3[0], o.f ? 1 : 0, o.hc, dye ? o.hp + o.hc2 + o.hc3 : "", o.skin, o.hat ? 1 : 0, o.lo ? 1 : 0, o.real ? 1 : 0, mv ? 1 : 0].join("|");
   let g = HAIR9_G.get(k9);
   if (g) HAIR9_G.delete(k9);
   else {
-    const K = hairKit(S2, { ...o, mv }), c = new THREE12.Color(o.skin);
-    K.skin = [c.r, c.g, c.b];
-    H3[4](K, o.f);
-    g = K.done();
+    const make = (q) => {
+      const K = hairKit(S2, { ...o, mv, ...q }), c = new THREE12.Color(o.skin);
+      K.skin = [c.r, c.g, c.b];
+      H3[4](K, o.f);
+      return K.done();
+    };
+    g = dye ? hairDye(make({ hc: "#000000", plain: 1 }), make({ hc: "#ffffff", plain: 1 }), o) : make();
   }
   HAIR9_G.set(k9, g);
   if (HAIR9_G.size > 70) {
@@ -10670,7 +11212,7 @@ function buildDriver(look, opts = {}) {
       return [o9.x, o9.y + real.C, o9.z];
     } : (dx, dy, dz, plain) => HS(dx, dy, dz, plain);
     HR.face = real ? { rx: real.P.Rx } : HS.face;
-    const hm = hairMesh9(HR, real ? "r" + tKey + JSON.stringify(L.face || 0) : tKey, L.hair, { hc: L.hc, skin: skinC, f: F3, hat: hatOn, lo: !!opts.crowd, real: !!real, wind: !!opts.bike });
+    const hm = hairMesh9(HR, real ? "r" + tKey + JSON.stringify(L.face || 0) : tKey, L.hair, { hc: L.hc, hp: L.hp, hc2: L.hc2 || "#e86fb1", hc3: L.hc3 || "#3a7bd5", skin: skinC, f: F3, hat: hatOn, lo: !!opts.crowd, real: !!real, wind: !!opts.bike });
     if (hm) hm.castShadow = true, head.add(hm);
   } catch (e) {
     console.warn("[overpass] hair", e);
@@ -16668,6 +17210,7 @@ function randomLook(r0 = Math.random) {
   }
   const wr = npcWear(b, r, old);
   if (Object.keys(wr).length) L.wear = wr;
+  if (!old && r() < 0.05) L.hp = pk(HAIR_PATS.slice(1))[0], L.hc2 = pk(HAIR_VIVID), L.hc3 = pk(HAIR_VIVID);
   return L;
 }
 function designFromLook(L) {
@@ -98463,7 +99006,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zq";
+var GAME_VER = "2026.12.24zr";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -105440,7 +105983,7 @@ function driverHtml() {
       ${drvFaceTab === "Mouth" ? `<h5 class="orn-h">Lip colour</h5><div class="dseg">${LIP_TINTS.map(([id]) => `<button class="${((L.face || {}).lip || "natural") === id ? "on" : ""}" data-dface-lip="${id}">${id[0].toUpperCase() + id.slice(1)}</button>`).join("")}</div>` : ""}
       <div class="av-actions"><button class="ghost sm" data-dface-zoom aria-pressed="${drvZoom}">${drvZoom ? "Show whole body" : "Close-up of the face"}</button><button class="ghost sm" data-dface-rand>Random face</button><button class="ghost sm" data-dface-reset>Reset ${drvFaceTab.toLowerCase()}</button><button class="ghost sm" data-dface-resetall>Reset whole face</button></div></div>
     <div class="gsec"><h4>Skin</h4><div class="swatches">${SKINS.map(([id, n, c]) => `<button class="swatch ${id === L.skin ? "on" : ""}" data-drv="skin:${id}"><i style="background:${c}"></i>${n}</button>`).join("")}</div></div>
-    <div class="gsec"><h4>Hair <small>${escapeHtml((hair9(L.hair) || ["", ""])[1])}</small></h4><div class="dseg">${[["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]].map(([k, n]) => `<button class="${k === hairTab(L) ? "on" : ""}" data-hair-tab="${k}">${n} · ${hair9All().filter((h) => h[2] === k).length}</button>`).join("")}</div>${seg("hair", hair9All().filter((h) => h[2] === hairTab(L)), L.hair)}<p class="note">Anybody can wear any of them.</p>${dots("hc", HAIR_COLORS, L.hc)}</div>
+    <div class="gsec"><h4>Hair <small>${escapeHtml((hair9(L.hair) || ["", ""])[1])}</small></h4><div class="dseg">${[["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]].map(([k, n]) => `<button class="${k === hairTab(L) ? "on" : ""}" data-hair-tab="${k}">${n} · ${hair9All().filter((h) => h[2] === k).length}</button>`).join("")}</div>${seg("hair", hair9All().filter((h) => h[2] === hairTab(L)), L.hair)}<p class="note">Anybody can wear any of them.</p>${hairPatHtml(L, "data-drv")}</div>
     <div class="gsec"><h4>Facial hair</h4>${seg("beard", BEARDS, L.beard)}</div>
     <div class="gsec"><h4>Hat &amp; glasses</h4>${seg("hat", HATS, L.hat)}${seg("glasses", [[0, "No glasses"], [1, "Sunglasses"]], L.glasses)}</div>
     <div class="gsec"><h4>Top</h4>${dots("top", TOP_COLORS, L.top)}</div>
@@ -105569,6 +106112,12 @@ function bindDriver(el) {
     drvEdit = null;
     saveDriver();
     Audio2.click();
+    renderGarage();
+  });
+  el.querySelectorAll("[data-hair-any]").forEach((b) => b.onchange = () => {
+    myDriver.look = cleanDriver({ ...myDriver.look, [b.dataset.hairAny]: b.value });
+    drvEdit = null;
+    saveDriver();
     renderGarage();
   });
   el.querySelectorAll("[data-wear]").forEach((b) => b.onclick = () => {
@@ -106181,6 +106730,7 @@ function dressCockpit(ck) {
 }
 function interiorChanged() {
   saveInterior();
+  W2.cabV = (W2.cabV || 0) + 1;
   if (cockpit) try {
     dressCockpit(cockpit);
   } catch (e) {
@@ -125031,7 +125581,9 @@ function barbCost(D, L) {
     n += p;
     T3.push(h[1]);
   }
-  if (D.hc !== L.hc) n += 75, T3.push("new colour");
+  const dp = D.hp || "none", lp = L.hp || "none", dyes = (hairPat(dp) || [])[2] || 0;
+  if (dp !== lp || dp !== "none" && (D.hc !== L.hc && dyes || dyes > 1 && D.hc2 !== L.hc2 || dyes > 2 && D.hc3 !== L.hc3)) n += dp === "none" ? 75 : dyes ? 60 + dyes * 40 : 220, T3.push(dp === "none" ? "back to one colour" : hairPat(dp)[1].toLowerCase());
+  else if (D.hc !== L.hc) n += 75, T3.push("new colour");
   if (D.beard !== L.beard) n += 25, T3.push(D.beard === "none" ? "a shave" : "beard trim");
   return [n, T3];
 }
@@ -125043,7 +125595,7 @@ function barbOpen(p) {
     foot.sp = foot.crouch = foot.jy = 0;
   }
   const L = myDriver.look;
-  barbD = { hair: L.hair, hc: L.hc, beard: L.beard, tab: (hair9(L.hair) || ["", "", "c"])[2] };
+  barbD = { hair: L.hair, hc: L.hc, hp: L.hp || "none", hc2: L.hc2 || "#e86fb1", hc3: L.hc3 || "#3a7bd5", beard: L.beard, tab: (hair9(L.hair) || ["", "", "c"])[2] };
   if (!barbEl) {
     barbEl = document.createElement("div");
     barbEl.id = "barbUi";
@@ -125052,6 +125604,10 @@ function barbOpen(p) {
     barbEl.innerHTML = '<div class="closet-box"><div class="closet-h"><div><b data-bb-title></b><small data-bb-sub></small></div><button class="ghost sm" data-bb="x:">Never mind</button></div><div class="closet-body"><div class="drv-stick"><div id="drvPrev" class="drv-prev"></div></div><div data-bb-body></div></div></div>';
     document.body.appendChild(barbEl);
     for (const ev of ["pointerdown", "touchstart", "wheel"]) barbEl.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    barbEl.addEventListener("change", (e) => {
+      const k = e.target.dataset && e.target.dataset.hairAny;
+      if (k) barbD[k] = e.target.value, barbShow();
+    });
     barbEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-bb]");
       if (!b) return;
@@ -125078,9 +125634,9 @@ function barbOpen(p) {
 function barbShow() {
   const D = barbD, L = myDriver.look, [n, T3] = barbCost(D, L), all = hair9All(), seg = (k, l, cur) => `<div class="dseg">${l.map(([id, t2]) => `<button class="${id === cur ? "on" : ""}" data-bb="${k}:${id}">${t2}</button>`).join("")}</div>`;
   /* the mirror shows it straight away, with your hat off */
-  drvEdit = cleanDriver({ ...lookBare9(L), hair: D.hair, hc: D.hc, beard: D.beard });
+  drvEdit = cleanDriver({ ...lookBare9(L), hair: D.hair, hc: D.hc, hp: D.hp, hc2: D.hc2, hc3: D.hc3, beard: D.beard });
   barbEl.querySelector("[data-bb-body]").innerHTML = `<div class="gsec"><h4>Style <small>${escapeHtml((hair9(D.hair) || ["", ""])[1])}</small></h4>${seg("tab", [["c", "Classics"], ["m", "Masculine"], ["f", "Feminine"], ["n", "Anyone"]], D.tab)}${seg("hair", all.filter((h) => h[2] === D.tab), D.hair)}</div>
-    <div class="gsec"><h4>Colour</h4><div class="swatches dsw">${HAIR_COLORS.map((c) => `<button class="swatch ${c === D.hc ? "on" : ""}" data-bb="hc:${c}" aria-label="colour ${c}"><i style="background:${c}"></i></button>`).join("")}</div></div>
+    <div class="gsec"><h4>Colour <small>${escapeHtml((hairPat(D.hp || "none") || ["", ""])[1])}</small></h4>${hairPatHtml(D, "data-bb")}</div>
     <div class="gsec"><h4>Facial hair</h4>${seg("beard", BEARDS, D.beard)}</div>
     <div style="position:sticky;bottom:-1px;padding:10px 0 4px;background:#17142c"><button class="primary" style="width:100%" data-bb="go:" ${n && wallet() >= n ? "" : "disabled"}>${!n ? "Pick something first" : wallet() < n ? `That's $${n} · you have $${Math.floor(wallet()).toLocaleString()}` : `✂️ Do it · $${n}`}</button></div>`;
 }
@@ -125096,7 +125652,7 @@ function barbSnip(done) {
 }
 function barbApply(D, n, T3) {
   pay(n);
-  myDriver.look = cleanDriver({ ...myDriver.look, hair: D.hair, hc: D.hc, beard: D.beard });
+  myDriver.look = cleanDriver({ ...myDriver.look, hair: D.hair, hc: D.hc, hp: D.hp, hc2: D.hc2, hc3: D.hc3, beard: D.beard });
   saveDriver();
   barbSnip(() => {
     try {
@@ -125124,7 +125680,7 @@ function barbClose() {
 }
 /* in the headset the styles are a list on your phone */
 function barbBuy(it) {
-  const L = myDriver.look, D = { hair: L.hair, hc: L.hc, beard: L.beard, ...it.cut }, [n, T3] = barbCost(D, L);
+  const L = myDriver.look, D = { hair: L.hair, hc: L.hc, hp: L.hp, hc2: L.hc2, hc3: L.hc3, beard: L.beard, ...it.cut }, [n, T3] = barbCost(D, L);
   if (!n) return "That's what you've got already";
   if (wallet() < n) return `That's $${n} · you have $${Math.floor(wallet()).toLocaleString()}`;
   barbApply(D, n, T3);
@@ -129286,6 +129842,15 @@ var vrDt = 0;
 var offPulseT = 0;
 var cockpitView = () => (vr.presenting || S.cam === 3) && (mode === "world" || mode === "story") && !ride?.riding && !foot;
 function ensureCockpit() {
+  const cm = player.mesh && player.mesh.userData;
+  if (cm && cm.fuse && cm.cabV !== (W2.cabV || 0)) {
+    cm.cabV = W2.cabV || 0;
+    try {
+      cabTint(cm, interior);
+    } catch (e) {
+      console.warn("[overpass] inside colours", e);
+    }
+  }
   const want = cockpitView();
   if (want && (!cockpit || cockpit.model !== player.model || cockpit.group.parent !== player.mesh || cockpit.ck !== (player.mesh.userData.customKey || "") || cockpit.boat !== boatKey())) {
     if (cockpit) {
@@ -156091,7 +156656,7 @@ AIR_MENU.mjewel = [...AIR_MENU.jwgold, ...AIR_MENU.jwwatch];
 var AIR_ITEMS = Object.values(AIR_MENU).flat().filter((x, i, a) => typeof x === "object" && a.findIndex((y) => y && y.id === x.id) === i);
 ITEMS.push(...AIR_ITEMS.filter((x) => !ITEMS.some((m) => m.id === x.id)));
 food.pocket = food.pocket.filter((id) => wicItem(id));
-AIR_MENU.barber = AIR_MENU.mbarber = [...hair9All().map((h) => ({ id: "cut_" + h[0], name: h[1], price: barbCost({ hair: h[0] }, {})[0], kind: "cut9", cut: { hair: h[0] }, icon: "✂️", desc: { c: "A classic", m: "Masculine", f: "Feminine", n: "For anyone" }[h[2]] })), ...["#1c1714", "#6b4428", "#d8b46a", "#9c3b1e", "#e86fb1", "#3a7bd5"].map((c, i) => ({ id: "dye" + i, name: ["Black", "Brown", "Blond", "Red", "Pink", "Blue"][i] + " dye", price: 75, kind: "cut9", cut: { hc: c }, icon: "🎨", desc: "New colour" }))];
+AIR_MENU.barber = AIR_MENU.mbarber = [...hair9All().map((h) => ({ id: "cut_" + h[0], name: h[1], price: barbCost({ hair: h[0] }, {})[0], kind: "cut9", cut: { hair: h[0] }, icon: "✂️", desc: { c: "A classic", m: "Masculine", f: "Feminine", n: "For anyone" }[h[2]] })), ...["#1c1714", "#6b4428", "#d8b46a", "#9c3b1e", "#e86fb1", "#3a7bd5"].map((c, i) => ({ id: "dye" + i, name: ["Black", "Brown", "Blond", "Red", "Pink", "Blue"][i] + " dye", price: 75, kind: "cut9", cut: { hc: c }, icon: "🎨", desc: "New colour" })), ...[["Sunset fade", "sunset", "#8b3fe0", "#ff3fa8", "#ff7a1a"], ["Mermaid swirl", "mermaid", "#0fb5a6", "#2b2fc0", "#c9a6ff"], ["Pink dip-dye", "dip", "#d8b46a", "#ff3fa8"], ["Black & red split", "split", "#1c1714", "#e02424"], ["Blond ombré", "ombre", "#3b2619", "#f2ead8"], ["Blue underlayer", "under", "#1c1714", "#3a7bd5"], ["Leopard", "leopard", "#d8b46a", "#9c5a24", "#1c1714"], ["Rainbow", "rainbow", "#6b4428"], ["One plain colour", "none"]].map(([name, hp, hc, hc2, hc3]) => ({ id: "pat_" + hp, name, price: barbCost({ hp }, { hp: hp === "none" ? "split" : "" })[0], kind: "cut9", cut: { hp, ...hc ? { hc } : {}, ...hc2 ? { hc2 } : {}, ...hc3 ? { hc3 } : {} }, icon: "🌈", desc: "Colour pattern" }))];
 var airMenu = (id) => (AIR_MENU[id] || []).map((x) => typeof x === "string" ? wicItem(x) : x).filter(Boolean);
 function airAct() {
   if (W2.flight) return { ic: "😴", label: W2.flight.mv ? "Skip the walk" : "Sleep till you land", go: flightSleep };
