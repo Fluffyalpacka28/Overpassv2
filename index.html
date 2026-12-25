@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25t">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25u">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -541,7 +541,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25t'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25u'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -652,7 +652,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   function alive() {
     if (document.visibilityState !== 'visible') return;
     var w = '', m = null, g = '', p = [0, 0, '']; try { w = window.__bootOk && window.__where ? window.__where() : 'starting: ' + (window.__bootStage || 'downloading'); } catch (e) { w = 'starting'; }
-    try { m = Date.now() - t0 > 25e3 ? performance.memory : null; if (xb) { p = paintMB(); g = window.__gpu ? window.__gpu() : ''; } } catch (e) { }
+    try { m = Date.now() - t0 > 7e4 ? performance.memory : null; if (xb) { p = paintMB(); g = window.__gpu ? window.__gpu() : ''; } } catch (e) { }
     var s = Math.round((Date.now() - t0) / 1000), v = { at: Date.now(), s: s, w: w, mb: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, max: m ? Math.round(m.jsHeapSizeLimit / 1048576) : 0, v: V, l: lite, p: p, g: g, t: tr.join(' | ') + ' | now: ' + trL };
     if (xb) { if (!hs9.length || s - hs9[hs9.length - 1][0] >= 12) { hs9.push([s, v.p[0], v.p[1]]); if (hs9.length > 12) hs9.splice(1, 1); } v.h = hs9; dbPut(v); }
     else try { LS.setItem('osm.alive', JSON.stringify(v)); } catch (e) { }
@@ -667,7 +667,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     /* it was trying one thing out: that's what gets left out next time. If it wasn't, everything goes a step lighter */
     try { bad = JSON.parse(LS.getItem('osm.badE') || '{}') || {}; } catch (e) { }
     if (hurt) try { LS.setItem('osm.rcpC', (window.__rcp || 0) + 1); } catch (e) { } else if (ty && (!xb || /^first/.test(window.__tryWhat || ''))) bad[ty] = (bad[ty] || 0) + 1; else { nx = pin || Math.min(xb ? 3 : 4, Math.max(2, lite + 1)); blame = 0; }
-    var pm9 = '', hm9 = ''; try { var q9 = paintMB(); pm9 = '2D paintings: ' + q9.join(' \u00b7 ') + '\nover time (s, MB, how many): ' + hs9.map(function (q) { return q.join('/'); }).join('  '); var h9 = performance.memory; hm9 = '\ngame code: ' + Math.round(h9.usedJSHeapSize / 1048576) + ' MB of ' + Math.round(h9.jsHeapSizeLimit / 1048576); } catch (e) { }
+    var pm9 = '', hm9 = ''; try { var q9 = paintMB(); pm9 = '2D paintings: ' + q9.join(' \u00b7 ') + '\nover time (s, MB, how many): ' + hs9.map(function (q) { return q.join('/'); }).join('  '); var h9 = performance.memory; hm9 = '\ngame code (looked at once): ' + Math.round(h9.usedJSHeapSize / 1048576) + ' MB of ' + Math.round(h9.jsHeapSizeLimit / 1048576); } catch (e) { }
     var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (window.__died ? '\nDIED AT: ' + window.__died : '\nit never missed an answer') + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + '\n' + pm9 + hm9 + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
     try { runs = JSON.parse(LS.getItem('osm.runsD') || '[]') || []; } catch (e) { }
     var old = runs.slice(-4);
@@ -803,7 +803,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   function say(text, red) { box.style.display = 'block'; box.style.background = red ? 'rgba(160,20,20,.94)' : 'rgba(40,40,60,.94)'; box.textContent = text; }
   function noteCard() {
     var c = document.createElement('div'); c.style.cssText = 'position:fixed;left:16px;top:16px;max-width:min(760px,60vw);z-index:2147482500;padding:18px 20px;border-radius:12px;background:#23262d;color:#fff;font:500 18px/1.45 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 8px 40px #000a';
-    c.textContent = 'EDGE CLOSED ITSELF LAST TIME. Please take a photo of this.\n\n' + note.w + ' \u00b7 lasted ' + note.s + ' s \u00b7 v' + note.v + ' \u00b7 step ' + note.l + '\ngame code: ' + note.mb + ' MB of ' + note.max + '\n2D paintings: ' + (note.p || []).join(' \u00b7 ') + '\n' + (note.g || '') + '\npaintings over time (s, MB, how many): ' + (note.h || []).map(function (q) { return q.join('/'); }).join('  ') + '\n' + (note.t || '') + '\n';
+    c.textContent = 'EDGE CLOSED ITSELF LAST TIME. Please take a photo of this.\n\n' + note.w + ' \u00b7 lasted ' + note.s + ' s \u00b7 v' + note.v + ' \u00b7 step ' + note.l + '\ngame code, at 70 s: ' + (note.mb || '?') + ' MB of ' + note.max + '\n2D paintings: ' + (note.p || []).join(' \u00b7 ') + '\n' + (note.g || '') + '\npaintings over time (s, MB, how many): ' + (note.h || []).map(function (q) { return q.join('/'); }).join('  ') + '\n' + (note.t || '') + '\n';
     var b = document.createElement('button'); b.textContent = 'Got the photo, hide this'; b.style.cssText = 'margin-top:12px;font:700 18px system-ui;padding:12px 20px;border:0;border-radius:9px;background:#f4b71e;color:#1a1c20'; b.onclick = function () { c.remove(); }; c.appendChild(b); document.body.appendChild(c);
   }
   if (!xb && note && !/^menu/.test(note.w)) setTimeout(function () {
@@ -818,7 +818,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8539345};
+  var sizes = {"js/overpass.js":8540816};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -1077,6 +1077,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25t'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25u'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
