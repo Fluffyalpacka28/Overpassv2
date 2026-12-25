@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.24zm">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.24zn">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -158,6 +158,40 @@ kbd{background:#2b3038;border-color:#454c57}
 .bt-s{display:flex;justify-content:space-between;gap:12px;font:600 1rem/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .bt-v{margin-top:4px;font:12px/1.4 system-ui,sans-serif;color:#939ba5}
 @media (prefers-reduced-motion:reduce){.bt-road u{animation:none!important}}
+/* the picture behind: painted once, faded in, never touched again */
+.ls-art{z-index:-2;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.ls-art.in{opacity:1}
+.boot,.load-scr{isolation:isolate;overflow:hidden}
+.load-scr{place-content:end center;place-items:end center;padding:max(18px,env(safe-area-inset-top)) 14px max(26px,calc(env(safe-area-inset-bottom) + 14px))}
+.ls-col{position:relative;z-index:1}
+/* two steel posts holding the sign up */
+.ls-col::before,.bt::after{content:'';position:absolute;z-index:-1;left:17%;right:17%;top:30%;bottom:-60vh;background:linear-gradient(90deg,#5b616b,#d5d9de 35%,#8b919b 60%,#454a53) left/15px 100% no-repeat,linear-gradient(90deg,#5b616b,#d5d9de 35%,#8b919b 60%,#454a53) right/15px 100% no-repeat}
+/* a real road sign: honeycomb sheeting, a sheen across it, a bolt in each corner */
+.ls-card,.bt{--bolt:radial-gradient(circle at 40% 35%,#f4f6f8 0 18%,#a9b0b8 45%,#4e555e 75%,rgba(0,0,0,.35) 82%,transparent 86%);background:var(--bolt) 11px 11px/11px 11px no-repeat,var(--bolt) calc(100% - 11px) 11px/11px 11px no-repeat,var(--bolt) 11px calc(100% - 11px)/11px 11px no-repeat,var(--bolt) calc(100% - 11px) calc(100% - 11px)/11px 11px no-repeat,linear-gradient(112deg,rgba(255,255,255,.17),rgba(255,255,255,0) 24%,rgba(255,255,255,.09) 46%,rgba(255,255,255,0) 60%,rgba(0,25,12,.3)),var(--lsSheet) 0 0/14px 24px,var(--sign,#00693e);box-shadow:inset 0 0 0 3px #00583a,inset 0 0 0 6px #eef1ec,inset 0 0 0 7px rgba(0,30,15,.5),0 0 0 2px #9aa1a9,0 14px 30px rgba(0,0,0,.45)}
+.ls-card{padding:18px}
+.ls-map{position:relative;border-radius:9px;overflow:hidden;box-shadow:0 0 0 2px rgba(0,30,15,.55),0 3px 8px rgba(0,0,0,.35)}
+.ls-card .ls-map canvas{border-radius:0;background:#e7e0cc;width:100%}
+/* where the map's been folded, and light across it */
+.ls-map::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(33.3% - 7px),rgba(60,45,20,.17) 33.3%,rgba(255,255,255,.4) calc(33.3% + 1px),transparent calc(33.3% + 9px),transparent calc(66.6% - 9px),rgba(255,255,255,.34) calc(66.6% - 1px),rgba(60,45,20,.18) 66.6%,transparent calc(66.6% + 7px)),linear-gradient(transparent calc(50% - 6px),rgba(60,45,20,.13) 50%,rgba(255,255,255,.34) calc(50% + 1px),transparent calc(50% + 8px)),linear-gradient(120deg,rgba(255,255,255,.2),transparent 40%,rgba(50,35,10,.14))}
+.ls-any .ls-map::after{display:none}
+.ls-card h2,.bt-h b{text-shadow:0 1px 0 rgba(0,40,20,.6),0 0 14px rgba(230,255,240,.22)}
+/* the bar's a road, with a car on it */
+.ls-bar,.bt-road{position:relative;height:30px;margin:14px 0 10px;border-radius:7px;overflow:hidden;background:var(--lsGrain) 0 0/96px,linear-gradient(#3a3e46,#262a30);box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),inset 0 5px 0 -3px rgba(240,240,232,.75),inset 0 -5px 0 -3px rgba(240,240,232,.75)}
+.ls-bar i,.bt-road i{position:absolute;inset:4px 0;width:auto;height:auto;border-radius:0;background:linear-gradient(#ffe07a,#f4b71e 45%,#dd9a10)}
+.ls-bar u,.bt-road u{position:absolute;left:-80px;right:0;top:13px;height:4px;opacity:.9;background:repeating-linear-gradient(90deg,#f7f3e4 0 44px,transparent 44px 80px);animation:btRoad .9s linear infinite;will-change:transform}
+.ls-car{position:absolute;inset:0;z-index:2;transform:translateX(-94%);transition:transform .7s ease-out;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 26'%3E%3Cpath d='M49 7l22-7v26l-22-7z' fill='%23fff3c0' opacity='.4'/%3E%3Crect x='2' y='2.500' width='48' height='21' rx='7' fill='%23000' opacity='.35'/%3E%3Cpath d='M9 2h8v3H9zM33 2h8v3h-8zM9 21h8v3H9zM33 21h8v3h-8z' fill='%23111'/%3E%3Crect x='2' y='3.500' width='47' height='19' rx='6.500' fill='%23d5301f'/%3E%3Cpath d='M5 5.500h38c3 0 4 2 4 4v1H4v-1c0-2 0-4 1-4z' fill='%23ff6a52' opacity='.75'/%3E%3Cpath d='M30 6c4 0 6 1 6 7s-2 7-6 7l-2-2V8zM12 7l4 2v8l-4 2c-2-1-2-3-2-6s0-5 2-6z' fill='%23182231'/%3E%3Cpath d='M17 8.500h10v9H17z' fill='%23b92617'/%3E%3Cpath d='M46 5h3v4h-3zM46 17h3v4h-3z' fill='%23fff6cf'/%3E%3Cpath d='M2 6h2v4H2zM2 16h2v4H2z' fill='%23ff2a1a'/%3E%3C/svg%3E") right center/auto 24px no-repeat}
+.ls-any .ls-car{transition:transform 6s cubic-bezier(.1,.7,.2,1)}
+.bt-road .ls-car{transition:transform .3s linear}
+.ls-tip,.bt-v{background:rgba(9,11,16,.66);border-radius:11px}
+.ls-tip{margin-top:12px;padding:10px 14px;min-height:0;color:#e4e8ec;width:min(520px,100%)}
+.boot{place-content:end center;padding:20px 14px max(9vh,34px)}
+.bt{position:relative;box-sizing:border-box;width:min(440px,calc(100vw - 36px));padding:24px 26px 20px;border-radius:20px}
+.bt-h svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.bt-road{margin:16px 0 10px;height:34px}.bt-road u{top:15px}
+.bt-v{display:inline-block;margin-top:9px;padding:3px 9px;color:#cfd6dc}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.load-scr{place-content:center}.ls-card{padding:16px}.ls-map{align-self:center}.ls-card .ls-map canvas{max-height:58vh;object-fit:cover}.ls-tip{width:min(820px,100%);margin-top:8px;padding:7px 14px}.boot{place-content:center;padding:14px}}
+@media (min-width:900px) and (min-height:521px){.boot,.load-scr{padding-bottom:7vh}}
+@media (prefers-reduced-motion:reduce){.ls-bar u{animation:none!important}}
 .panel,.pbody,.s32-box{scrollbar-width:thin;scrollbar-color:#454c57 transparent}
 .pnav{scrollbar-width:none}.pnav::-webkit-scrollbar{display:none}
 .phonebtn{background-color:#0c0d10}
@@ -226,7 +260,7 @@ kbd{background:#2b3038;border-color:#454c57}
 <body>
 <canvas id="gl"></canvas>
 
-<div id="boot" class="boot"><div class="bt"><div class="bt-h"><svg aria-hidden="true" viewBox="0 0 64 64"><defs><clipPath id="btC"><rect width="64" height="64" rx="14"/></clipPath><linearGradient id="btS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1d5e"/><stop offset=".42" stop-color="#e2475a"/><stop offset=".68" stop-color="#ffab45"/></linearGradient></defs><g clip-path="url(#btC)"><path fill="url(#btS)" d="M0 0h64v64H0z"/><circle cx="32" cy="33" r="15" fill="#ffe9a8"/><path fill="#2a1839" d="M0 45h64v19H0z"/><path fill="#17131f" d="M29 45h6l17 19H12z"/><path fill="#ffc533" d="M31.4 47h1.2l.5 4h-2.2zM30.6 53h2.8l1.1 9h-5z"/><path fill="#17131f" d="M7 31h8v20H7zM49 25h8v26h-8z"/><path fill="none" stroke="#17131f" stroke-width="12" d="M-4 34C18 32 40 28 68 14"/><path fill="none" stroke="#fff6e0" stroke-width="2" d="M-4 29.6C18 27.600 39 23.700 66 10.500"/><path fill="none" stroke="#ffc533" stroke-width="2.200" stroke-dasharray="7 4.500" d="M-4 35.500C18 33.500 40 29.500 68 15.500"/></g></svg><b>OVERPASS</b></div><div class="bt-road"><i id="btBar"></i><u></u></div><div class="bt-s"><span id="btTxt">Downloading the game</span><span id="btPct">0%</span></div><div class="bt-v" id="btV"></div></div></div>
+<div id="boot" class="boot"><canvas id="btArt" class="ls-art" aria-hidden="true"></canvas><div class="bt"><div class="bt-h"><svg aria-hidden="true" viewBox="0 0 64 64"><defs><clipPath id="btC"><rect width="64" height="64" rx="14"/></clipPath><linearGradient id="btS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1d5e"/><stop offset=".42" stop-color="#e2475a"/><stop offset=".68" stop-color="#ffab45"/></linearGradient></defs><g clip-path="url(#btC)"><path fill="url(#btS)" d="M0 0h64v64H0z"/><circle cx="32" cy="33" r="15" fill="#ffe9a8"/><path fill="#2a1839" d="M0 45h64v19H0z"/><path fill="#17131f" d="M29 45h6l17 19H12z"/><path fill="#ffc533" d="M31.4 47h1.2l.5 4h-2.2zM30.6 53h2.8l1.1 9h-5z"/><path fill="#17131f" d="M7 31h8v20H7zM49 25h8v26h-8z"/><path fill="none" stroke="#17131f" stroke-width="12" d="M-4 34C18 32 40 28 68 14"/><path fill="none" stroke="#fff6e0" stroke-width="2" d="M-4 29.6C18 27.600 39 23.700 66 10.500"/><path fill="none" stroke="#ffc533" stroke-width="2.200" stroke-dasharray="7 4.500" d="M-4 35.500C18 33.500 40 29.500 68 15.500"/></g></svg><b>OVERPASS</b></div><div class="bt-road"><i id="btBar"></i><u></u><b class="ls-car" id="btCar"></b></div><div class="bt-s"><span id="btTxt">Downloading the game</span><span id="btPct">0%</span></div><div class="bt-v" id="btV"></div></div></div>
 
 <!-- MAIN MENU -->
 <section class="screen sgn" id="s-menu" data-screen>
@@ -435,10 +469,10 @@ kbd{background:#2b3038;border-color:#454c57}
 </div>
 
 <!-- LOADING -->
-<div id="loadScr" class="load-scr" hidden>
-  <div class="ls-col"><div class="ls-card"><canvas id="lsMap" width="480" height="300"></canvas>
+<div id="loadScr" class="load-scr" hidden><canvas id="lsArt" class="ls-art" width="1" height="1" aria-hidden="true"></canvas>
+  <div class="ls-col"><div class="ls-card"><div class="ls-map"><canvas id="lsMap" width="720" height="450"></canvas></div>
     <div class="ls-in"><p class="eyebrow" id="lsKind"></p><h2 id="lsName"></h2><p class="sub" id="lsSub"></p>
-    <div class="ls-bar"><i id="lsBar"></i></div><ul class="ls-steps" id="lsSteps"></ul><p class="ls-stat" id="lsStat" role="status"></p></div></div>
+    <div class="ls-bar"><i id="lsBar"></i><u></u><b class="ls-car" id="lsCar"></b></div><ul class="ls-steps" id="lsSteps"></ul><p class="ls-stat" id="lsStat" role="status"></p></div></div>
     <p class="ls-tip" id="lsTip"></p></div>
 </div>
 
@@ -476,7 +510,7 @@ kbd{background:#2b3038;border-color:#454c57}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.24zm'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.24zn'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.getElementById('btV'), bar = document.getElementById('btBar'), pct = document.getElementById('btPct'), txt = document.getElementById('btTxt');
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -487,10 +521,10 @@ kbd{background:#2b3038;border-color:#454c57}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8166595};
+  var sizes = {"js/overpass.js":8170803};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
-  function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
+  function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
   window.__got = fetch(url).then(function (r) {
     if (!r.ok || !r.body || !r.body.getReader) return r.arrayBuffer();
     var rd = r.body.getReader(), n = 0, last = 0;
@@ -510,6 +544,135 @@ kbd{background:#2b3038;border-color:#454c57}
   window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; window.__bootFail(String(r && (r.stack || r.message) || r)); });
   /* only when it's stuck: a slow connection that's still downloading is left in peace (the check downloads it all again) */
   window.__got.then(function () { setTimeout(function () { if (document.getElementById('boot')) check('Still starting after 20 seconds…', false); }, 20000); });
+})();
+</script>
+<script>
+/* the picture behind the loading screens: a highway, an overpass and a city, painted here in a few hundredths of a second (nothing to download) while the game's
+   still on its way. It follows the time of day and the season, and every place gets its own skyline */
+(function () {
+  var T = {}, D = document;
+  function mk(w, h) { var c = D.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function rng(s) { return function () { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 13, 3266489917); return ((t ^ t >>> 16) >>> 0) / 4294967296; }; }
+  /* small repeating textures: grain (asphalt, concrete, film), paper (the map), sheet (the honeycomb in a real road sign), wins (lit windows) */
+  function tile(k) {
+    if (T[k]) return T[k];
+    var n = k === 'sheet' ? 28 : k === 'wins' ? 64 : 128, m = k === 'sheet' ? 48 : n, c = mk(n, m), g = c.getContext('2d'), r = rng(k.length * 977 + 5), i, j;
+    if (k === 'grain' || k === 'paper') {
+      var d = g.createImageData(n, m), a = d.data;
+      for (i = 0; i < n * m; i++) { var v = r(), q = i * 4; a[q] = a[q + 1] = a[q + 2] = v < .5 ? 0 : 255; a[q + 3] = k === 'grain' ? Math.pow(Math.abs(v - .5) * 2, 2) * 96 : Math.pow(Math.abs(v - .5) * 2, 3) * 26; }
+      g.putImageData(d, 0, 0);
+      if (k === 'paper') { g.lineWidth = .6; for (i = 0; i < 46; i++) { g.strokeStyle = i & 1 ? 'rgba(90,70,40,.13)' : 'rgba(255,255,255,.35)'; g.beginPath(); var x = r() * n, y = r() * m, b = r() * 6.28; g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * 7, y + Math.sin(b) * 7, x + Math.cos(b + .7) * 15, y + Math.sin(b + .7) * 15); g.stroke(); } }
+    } else if (k === 'sheet') {
+      g.lineWidth = 1.1;
+      [['rgba(0,30,14,.34)', 0], ['rgba(190,255,220,.16)', 1]].forEach(function (s) { g.strokeStyle = s[0]; [[14, 8], [0, 32], [28, 32], [14, 56], [14, -40]].forEach(function (p) { g.beginPath(); for (j = 0; j < 7; j++) { var b = (j + .5) * Math.PI / 3; g[j ? 'lineTo' : 'moveTo'](p[0] + Math.cos(b) * 16, p[1] + s[1] + Math.sin(b) * 16); } g.stroke(); }); });
+    } else {
+      for (j = 0; j < 9; j++) for (i = 0; i < 10; i++) if (r() < .46) { g.fillStyle = ['#ffd98a', '#ffe9bd', '#ffc36a', '#bfe0ff'][r() * 4 | 0]; g.globalAlpha = .35 + r() * .65; g.fillRect(i * 6.4 + 1, j * 7.1 + 1, 3.2, 3.6); }
+    }
+    return T[k] = c;
+  }
+  window.__lsTile = tile;
+  /* top of the sky, middle, by the horizon, far hills, haze, light on the clouds, ground, how dark (0..1), ground far off */
+  var P = {
+    night: ['#050a1c', '#10214a', '#3a4a7c', '#18264a', '#33436e', '#7f8fc4', '#0b1310', 1, '#141d2c'],
+    dawn: ['#27406e', '#a06a8a', '#ffc48a', '#5a5278', '#d79a8a', '#ffd9b8', '#1c2a20', .45, '#565a4c'],
+    day: ['#2f7cc4', '#7db9e6', '#dcedf4', '#7f9fb4', '#bdd3dd', '#ffffff', '#47663a', 0, '#8aa36f'],
+    dusk: ['#1c1744', '#8a3566', '#ff9a4a', '#3b2752', '#b3566a', '#ffb27a', '#141d1a', .75, '#332a3a']
+  };
+  window.__lsArt = function (cv, o) {
+    if (!cv) return 0;
+    var t0 = performance.now(), dp = Math.min(window.devicePixelRatio || 1, 1.5), vw = Math.max(320, window.innerWidth), vh = Math.max(300, window.innerHeight), s = Math.min(dp, Math.sqrt(12e5 / (vw * vh))), W = cv.width = vw * s | 0, H = cv.height = vh * s | 0, g = cv.getContext('2d', { alpha: false }), h = o.hour == null ? 20 : o.hour, r = rng((o.seed | 0) + 7), c = P[h < 5 || h >= 20.5 ? 'night' : h < 8 ? 'dawn' : h < 16.5 ? 'day' : 'dusk'], dk = c[7], tall = H > W, short9 = vh < 520, hz = H * (o.hz || (tall ? .36 : short9 ? .3 : .44)), U = Math.min(W, H) / 100, i, j, x, y;
+    function lin(y0, y1, L) { var q = g.createLinearGradient(0, y0, 0, y1); for (var n = 0; n < L.length; n++) q.addColorStop(n / (L.length - 1), L[n]); return q; }
+    function pat(k, sc, al) { var p = g.createPattern(tile(k), 'repeat'); g.save(); g.globalAlpha = al; g.scale(sc, sc); g.fillStyle = p; return function () { g.restore(); }; }
+    function blob(col) { var b = mk(64, 64), q = b.getContext('2d'), z = q.createRadialGradient(32, 32, 0, 32, 32, 32); z.addColorStop(0, col); z.addColorStop(.35, col.replace(/[\d.]+\)$/, '.35)')); z.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); q.fillStyle = z; q.fillRect(0, 0, 64, 64); return b; }
+    function rgba(hx, a) { var n = parseInt(hx.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+    function glow(b, X, Y, R, a) { g.globalAlpha = a; g.drawImage(b, X - R, Y - R, R * 2, R * 2); g.globalAlpha = 1; }
+    /* sky */
+    g.fillStyle = lin(0, hz, [c[0], c[1], c[2]]); g.fillRect(0, 0, W, hz + 2);
+    if (dk > .6) for (i = 0; i < 130; i++) { y = r() * r() * hz * .9; g.globalAlpha = (.25 + r() * .75) * (dk > .9 ? 1 : .5) * (1 - y / hz); g.fillStyle = '#fff'; j = r() < .1 ? U * .3 : U * .17; g.fillRect(r() * W, y, j, j); }
+    g.globalAlpha = 1;
+    var sx = W * (.62 + r() * .22), sy = hz * (dk > .9 ? .3 : dk ? .84 : .26), warm = blob(dk > .9 ? 'rgba(190,210,255,1)' : 'rgba(255,214,140,1)');
+    glow(warm, sx, sy, U * (dk > .9 ? 26 : 52), dk > .9 ? .5 : .9);
+    g.beginPath(); g.arc(sx, sy, U * (dk > .9 ? 3.6 : 5.6), 0, 7); g.fillStyle = dk > .9 ? '#f1f4ff' : '#fff3cf'; g.fill();
+    if (dk > .9) { g.fillStyle = 'rgba(120,135,175,.35)'; [[-.9, -.6, 1], [.9, .7, .8], [.2, -1.5, .5], [-1.2, 1.2, .55]].forEach(function (q) { g.beginPath(); g.arc(sx + q[0] * U, sy + q[1] * U, q[2] * U, 0, 7); g.fill(); }); }
+    /* clouds: heaps of soft puffs, dark on top at night and lit from the horizon */
+    var lit = blob(rgba(c[5], 1)), shade = blob(rgba(c[1], 1));
+    for (i = 0; i < 6; i++) { x = r() * W; y = hz * (.16 + r() * .62); var cw = U * (16 + r() * 26); for (j = 0; j < 13; j++) { var u = j / 12 * 2 - 1, R = cw * (.16 + .2 * (1 - u * u)) * (.7 + r() * .6); glow(shade, x + u * cw, y - R * .3 * r(), R * 1.5, .32); glow(lit, x + u * cw, y + R * .22, R * 1.1, dk > .9 ? .13 : .34); } }
+    /* hills, further ones paler */
+    for (i = 0; i < 2; i++) {
+      var a0 = r() * 9, base = hz - U * (i ? 2 : 5), am = U * (i ? 4 : 8);
+      g.beginPath(); g.moveTo(0, hz + 4);
+      for (x = 0; x <= W; x += U * .9) { y = base - am * (.5 + .5 * Math.sin(x / W * (5 + i * 4) + a0)) * (.6 + .4 * Math.sin(x / W * 13 + a0 * 2)); if (i) y -= (x / U / .9 & 1) * U * (.5 + r() * .7); g.lineTo(x, y); }
+      g.lineTo(W, hz + 4); g.closePath(); g.fillStyle = lin(base - am, hz, i ? [c[3], c[3]] : [c[4], c[4], c[2]]); g.fill();
+      if (o.snow && !i) { g.fillStyle = 'rgba(240,246,255,' + (.5 - dk * .28) + ')'; g.fill(); }
+    }
+    /* the city: two rows of blocks, a lit side and a dark side, windows on when it's dark */
+    for (i = 0; i < 2; i++) for (x = -U * 3; x < W; ) {
+      var bw = U * (3 + r() * 6), mid = 1 - Math.abs((x + bw / 2) / W - .5) * 1.3, bh = U * (5 + r() * r() * 34 * mid + 6 * mid) * (i ? .7 : 1), yb = hz - bh, col = i ? [22, 24, 38] : [46, 50, 78];
+      if (r() < .86) {
+        col = col.map(function (q) { return Math.round(q * (1 - dk * .35) + (1 - dk) * (i ? 78 : 112)); });
+        g.fillStyle = 'rgb(' + col + ')'; g.fillRect(x, yb, bw, bh + 2);
+        g.fillStyle = 'rgba(255,220,170,' + (.1 + (1 - dk) * .16) + ')'; g.fillRect(sx > x ? x + bw * .82 : x, yb, bw * .18, bh);
+        if (bh > U * 15 && r() < .6) { g.fillStyle = 'rgb(' + col + ')'; g.fillRect(x + bw * .3, yb - U * 1.6, bw * .4, U * 1.7); g.fillRect(x + bw * .48, yb - U * 5, U * .28, U * 5); if (dk) glow(blob('rgba(255,60,50,1)'), x + bw * .49, yb - U * 5, U * 1.3, .9); }
+        if (o.snow) { g.fillStyle = 'rgba(238,244,255,.8)'; g.fillRect(x, yb - U * .25, bw, U * .4); }
+        var end = pat('wins', U * .085, dk ? .35 + dk * .6 : .16), k9 = 1 / (U * .085); g.beginPath(); g.rect((x + U * .3) * k9, (yb + U * .6) * k9, (bw - U * .6) * k9, bh * k9); g.fill(); end();
+      }
+      x += bw + U * r() * 1.2;
+    }
+    /* haze along the horizon */
+    g.fillStyle = lin(hz - U * 13, hz + U, [rgba(c[2], 0), rgba(c[2], .5)]); g.fillRect(0, hz - U * 13, W, U * 14);
+    /* the ground, then the road running at us */
+    g.fillStyle = lin(hz, H, o.snow ? ['#aebacb', dk ? '#3a4557' : '#dfe7ef', dk ? '#1a212e' : '#f2f6fa'] : [c[8], c[6], c[6]]); g.fillRect(0, hz, W, H - hz);
+    var e1 = pat('grain', 1.6 * s, .24); g.fillRect(0, hz / 1.6 / s, W / 1.6 / s, H / 1.6 / s); e1();
+    var vx = W * .5, bwR = Math.max(W * .62, (H - hz) * .92), at = function (z) { return hz + (H * 1.02 - hz) / z; }, wd = function (z) { return bwR / z; };
+    function strip(a, b, z0, z1, f) { g.fillStyle = f; g.beginPath(); g.moveTo(vx + a * wd(z0), at(z0)); g.lineTo(vx + b * wd(z0), at(z0)); g.lineTo(vx + b * wd(z1), at(z1)); g.lineTo(vx + a * wd(z1), at(z1)); g.fill(); }
+    strip(-1.13, 1.13, 1, 60, o.snow ? '#8f99a8' : dk ? '#23262b' : '#8b8779');
+    strip(-1, 1, 1, 60, lin(hz, H, [dk ? '#4a4c5c' : '#8d9096', dk ? '#292c34' : '#5d6066', dk ? '#17191e' : '#4a4d52']));
+    g.save(); g.beginPath(); g.moveTo(vx - wd(1), at(1)); g.lineTo(vx + wd(1), at(1)); g.lineTo(vx + wd(60), at(60)); g.lineTo(vx - wd(60), at(60)); g.clip();
+    /* grain that gets finer as it goes away, and the darker tracks where the wheels go */
+    [[1, 1.5, 2.6], [1.5, 2.6, 1.7], [2.6, 7, 1]].forEach(function (q) { var e = pat('grain', q[2] * s, .5), k = 1 / (q[2] * s); g.fillRect(0, at(q[1]) * k, W * k, (at(q[0]) - at(q[1])) * k); e(); });
+    [-.74, -.32, .2, .62].forEach(function (a) { strip(a, a + .13, 1, 40, 'rgba(0,0,0,.17)'); });
+    /* wet: the sky and its light lying in the road */
+    g.globalCompositeOperation = 'screen'; g.fillStyle = lin(hz, hz + (H - hz) * .75, [rgba(c[2], .55), rgba(c[1], .2), rgba(c[1], 0)]); g.fillRect(0, hz, W, H - hz);
+    g.globalAlpha = dk ? .5 : .22; g.drawImage(warm, sx - U * 11 - (sx - vx) * .4, hz - U * 26, U * 22, (H - hz) * .9 + U * 26); g.globalAlpha = 1;
+    for (i = 0; i < 26; i++) { var z = 1.05 + r() * 5; g.globalAlpha = .1 + r() * .16; g.fillStyle = c[5]; g.fillRect(vx + (r() * 1.8 - .9) * wd(z), at(z), wd(z) * (.05 + r() * .22), Math.max(1, U * .22 / z)); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.restore();
+    /* paint */
+    strip(-.955, -.925, 1, 60, 'rgba(244,244,236,.85)'); strip(.925, .955, 1, 60, 'rgba(244,244,236,.85)');
+    strip(-.035, -.012, 1, 60, '#f4b71e'); strip(.012, .035, 1, 60, '#f4b71e');
+    for (i = 0; i < 16; i++) { var z0 = 1 + i * .62, z1 = z0 + .3; strip(-.5, -.478, z0, z1, 'rgba(240,240,232,.8)'); strip(.478, .5, z0, z1, 'rgba(240,240,232,.8)'); }
+    /* the overpass: a concrete deck across the lot, on legs, with cars going over */
+    var oy = hz - U * 9.5, ot = U * 3.6, sl = U * 1.6;
+    [-1.32, 1.32, -4.4, 4.4].forEach(function (a) { var X = vx + a * wd(7), w9 = U * 2; g.fillStyle = dk ? '#3b3e4a' : '#a8a59c'; g.fillRect(X - w9 / 2, oy + ot * .7, w9, at(7) - oy - ot * .7); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + w9 * .1, oy + ot * .7, w9 * .4, at(7) - oy - ot * .7); g.fillStyle = dk ? '#454855' : '#b4b1a7'; g.fillRect(X - w9, oy + ot * .75, w9 * 2, U * .9); });
+    function deck(y0, y1, f) { g.fillStyle = f; g.beginPath(); g.moveTo(0, oy + y0 + sl); g.quadraticCurveTo(W / 2, oy + y0 - sl, W, oy + y0 + sl); g.lineTo(W, oy + y1 + sl); g.quadraticCurveTo(W / 2, oy + y1 - sl, 0, oy + y1 + sl); g.fill(); }
+    deck(0, ot, lin(oy - sl, oy + ot + sl, dk ? ['#777b8a', '#4d505d', '#2b2d36'] : ['#d8d5cb', '#b5b2a8', '#7d7a72'])); 
+    var e2 = pat('grain', 1.3 * s, .32); g.fillRect(0, (oy - sl) / 1.3 / s, W / 1.3 / s, (ot + sl) / 1.3 / s); e2();
+    deck(ot * .62, ot, 'rgba(0,0,0,.32)'); deck(-U * 1.1, -U * .8, dk ? '#8a8fa0' : '#e6e4dc'); if (o.snow) deck(-U * .3, U * .35, 'rgba(240,246,255,.85)');
+    g.fillStyle = dk ? '#7a7f90' : '#d5d3ca'; for (x = 0; x < W; x += U * 1.9) { var f = x / W * 2 - 1; g.fillRect(x, oy + sl * (f * f * 2 - 1) - U * 1, U * .26, U * 1.1); }
+    var wl = blob('rgba(255,246,220,1)'), rl = blob('rgba(255,52,36,1)'), al = blob('rgba(255,190,96,1)');
+    for (i = 0; i < 7; i++) { x = r() * W; var f2 = x / W * 2 - 1; y = oy + sl * (f2 * f2 * 2 - 1) - U * .6; glow(i & 1 ? rl : wl, x, y, U * (dk ? 1.9 : .9), .95); if (dk) { g.globalAlpha = .28; g.drawImage(i & 1 ? rl : wl, x - (i & 1 ? U * 9 : 0), y - U * .5, U * 9, U); g.globalAlpha = 1; } }
+    /* street lights and a barrier down each side */
+    for (i = 7; i >= 1; i--) for (j = -1; j < 2; j += 2) {
+      var zz = .95 + i * .95, px = vx + j * 1.2 * wd(zz), py = at(zz), ph = bwR * .95 / zz; if (px < -W * .2 || px > W * 1.2) continue;
+      g.strokeStyle = dk ? '#454a57' : '#8d939c'; g.lineWidth = Math.max(1, U * 1.1 / zz); g.beginPath(); g.moveTo(px, py); g.lineTo(px, py - ph); g.quadraticCurveTo(px, py - ph * 1.08, px - j * ph * .2, py - ph * 1.08); g.stroke();
+      if (dk) { glow(al, px - j * ph * .2, py - ph * 1.07, U * 13 / zz, .95); g.globalCompositeOperation = 'screen'; g.globalAlpha = .3; g.drawImage(al, px - j * ph * .3 - wd(zz) * .5, py - wd(zz) * .12, wd(zz), wd(zz) * .24); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    }
+    for (j = -1; j < 2; j += 2) { g.strokeStyle = 'rgba(0,0,0,.4)'; for (i = 0; i < 2; i++) { g.beginPath(); g.moveTo(vx + j * 1.08 * wd(1), at(1) - bwR * .13); g.lineTo(vx + j * 1.08 * wd(60), at(60) - bwR * .13 / 60); g.lineTo(vx + j * 1.08 * wd(60), at(60) - bwR * .08 / 60); g.lineTo(vx + j * 1.08 * wd(1), at(1) - bwR * .08); g.closePath(); g.fillStyle = lin(hz, H, dk ? ['#6f7688', '#3c414e'] : ['#d9dde0', '#a3a9b0']); g.fill(); } }
+    /* traffic: red going, white coming */
+    [[.26, 2.6, 1], [.7, 4.2, 1], [.3, 6.5, 1], [-.28, 3.4, 0], [-.72, 5.4, 0], [-.3, 9, 0]].forEach(function (q) { var w9 = wd(q[1]) * .15, X = vx + q[0] * wd(q[1]), Y = at(q[1]); g.fillStyle = q[2] ? '#15171d' : '#20232b'; g.beginPath(); g.moveTo(X - w9, Y); g.lineTo(X - w9, Y - w9 * .8); g.lineTo(X - w9 * .68, Y - w9 * 1.4); g.lineTo(X + w9 * .68, Y - w9 * 1.4); g.lineTo(X + w9, Y - w9 * .8); g.lineTo(X + w9, Y); g.fill(); g.fillStyle = 'rgba(150,175,215,.35)'; g.fillRect(X - w9 * .6, Y - w9 * 1.28, w9 * 1.2, w9 * .42); for (var k = -1; k < 2; k += 2) { glow(q[2] ? rl : wl, X + k * w9 * .72, Y - w9 * .55, w9 * (q[2] ? .75 : 1.1) * (.55 + dk * .6), 1); if (dk) { g.globalAlpha = .4; g.drawImage(q[2] ? rl : wl, X + k * w9 * .72 - w9 * .25, Y - w9 * .1, w9 * .5, w9 * 2.6); g.globalAlpha = 1; } } });
+    if (o.snow) for (i = 0; i < 90; i++) { g.globalAlpha = .3 + r() * .6; g.fillStyle = '#fff'; j = U * (.16 + r() * r() * .8); g.beginPath(); g.arc(r() * W, r() * H, j, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    /* a little film grain, and the edges darker so the writing's easy to read */
+    var e3 = pat('grain', s, .05); g.fillRect(0, 0, W / s, H / s); e3();
+    g.fillStyle = lin(0, H, ['rgba(6,8,14,.1)', 'rgba(6,8,14,0)', 'rgba(6,8,14,.1)', 'rgba(6,8,14,.55)']); g.fillRect(0, 0, W, H);
+    return performance.now() - t0;
+  };
+  /* the textures for the signs and the bars */
+  var st = D.documentElement.style;
+  st.setProperty('--lsSheet', 'url(' + tile('sheet').toDataURL() + ')'); st.setProperty('--lsGrain', 'url(' + tile('grain').toDataURL() + ')');
+  var a = D.getElementById('btArt'), snow = 0; try { snow = +localStorage.getItem('osm.lsSnow') || 0; } catch (e) { }
+  function boot() { if (a && a.isConnected) window.__lsMs = window.__lsArt(a, { hour: new Date().getHours() + new Date().getMinutes() / 60, seed: 11, snow: snow }); }
+  boot(); a && a.classList.add('in');
+  window.addEventListener('resize', function () { clearTimeout(T._t); T._t = setTimeout(function () { boot(); window.__lsAgain && window.__lsAgain(); }, 160); });
 })();
 </script>
 <script>
@@ -534,6 +697,6 @@ kbd{background:#2b3038;border-color:#454c57}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24zm'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24zn'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
