@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.26f">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.26g">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -385,6 +385,21 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   #closet .drv-stick .drv-prev canvas{width:min(39vw,365px)!important;height:calc(min(39vw,365px)*1.0909)!important}
 }
 @media (max-height:480px){#closet .closet-h small{display:none}#closet .closet-h{padding:6px 14px}#closet .closet-box{height:100vh;max-height:100vh;border-radius:0}#closet .closet-body{--wd-h:calc(100vh - 56px);padding-left:calc(min(30vw,250px) + 14px)}#closet .drv-stick .drv-prev{left:calc(-14px - min(30vw,250px));width:min(30vw,250px)}#closet .drv-stick .drv-prev canvas{height:calc(100vh - 60px)!important;width:auto!important}}
+.blk-tabs9{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.blk-tabs9 button{padding:8px 11px;min-height:38px;border-radius:9px;background:#26282d;border:1px solid rgba(255,255,255,.14);color:#e9e9e9;font:700 .82rem/1 system-ui,sans-serif}.blk-tabs9 button.on{background:#ff5a1f;border-color:#ff5a1f;color:#16120f}
+#bag9{position:fixed;inset:0;z-index:41;display:flex;justify-content:center;align-items:flex-end;pointer-events:none;padding:0 10px calc(10px + env(safe-area-inset-bottom))}#bag9[hidden]{display:none}
+.bg9-win{pointer-events:auto;width:min(620px,100%);max-height:min(74vh,640px);display:flex;flex-direction:column;background:#15171b;border:2px solid #aeb6ea;border-radius:16px;color:#eceef6;box-shadow:0 10px 40px rgba(0,0,0,.5);overflow:hidden}
+.bg9-win header{display:flex;justify-content:space-between;align-items:center;padding:9px 10px 9px 14px;border-bottom:1px solid rgba(255,255,255,.1)}.bg9-win header b{font:800 1.12rem/1 system-ui,sans-serif}.bg9-win header button{min-width:44px;min-height:40px}
+.bg9-body{overflow:auto;padding:12px 14px 14px;overscroll-behavior:contain}
+.bg9-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.bg9-pic{display:grid;place-items:center;aspect-ratio:34/15;border-radius:12px;background:radial-gradient(circle at 50% 40%,#4b5063,#23262f)}.bg9-pic>img:not(.wpn-img){width:100%;height:auto;display:block}.bg9-pic .wpn-img{width:84px;height:84px}
+.bg9-inf>b{display:block;font:800 1.02rem/1.15 system-ui,sans-serif}.bg9-inf>small{display:block;font-size:.78rem;line-height:1.35;color:#b3b8c9;margin:3px 0 8px}.bg9-inf .sm{margin-top:8px;min-height:38px}
+.bg9-bar{display:grid;grid-template-columns:66px 1fr;align-items:center;gap:8px;font-size:.74rem;line-height:1.5;color:#cfd3e2}.bg9-bar i{position:relative;display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.bg9-bar i>*{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.bg9-bar b{background:#c3caf4}.bg9-bar u.up{background:#6fe08a}.bg9-bar u.dn{background:#e2685f}
+.bg9-slot{margin:0 0 10px}.bg9-slot>span{display:block;font-size:.78rem;color:#b3b8c9;margin-bottom:4px}.bg9-slot>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bg9-a{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:9px;text-align:left;align-items:center;padding:7px 9px;min-height:54px;border-radius:11px;background:#22252c;border:1.5px solid rgba(255,255,255,.12);color:inherit;font:inherit}.bg9-a img.wpn-img{grid-row:1/span 2;width:40px;height:40px}.bg9-a b{font-size:.86rem;line-height:1.15;align-self:end}.bg9-a small{font-size:.71rem;line-height:1.25;color:#aeb3c4;align-self:start}.bg9-a.on{border-color:#6fe08a;background:#1f3328}.bg9-a.buy img{opacity:.55}.bg9-a.buy small{color:#ffc75a}
+.bg9-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;border-top:1px solid rgba(255,255,255,.1);padding-top:4px}.bg9-g h4{grid-column:1/-1;margin:8px 0 0;font:700 .82rem/1 system-ui,sans-serif;color:#cfd3e2}
+.bg9-t{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:11px;background:#22252c;border:1.5px solid transparent;color:inherit;font:inherit}.bg9-t img.wpn-img{width:52px;height:52px}.bg9-t small{font-size:.7rem;line-height:1.15;text-align:center}.bg9-t.sel{border-color:#aeb6ea}.bg9-t.on{background:#1f3328}
+@media (max-width:480px){.bg9-top{grid-template-columns:1fr;gap:9px}.bg9-pic{aspect-ratio:34/12}.bg9-pic>img:not(.wpn-img){width:80%}}
+@media (max-height:480px){.bg9-win{max-height:92vh}}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
@@ -663,7 +678,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.26f'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.26g'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -940,7 +955,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":9558091};
+  var sizes = {"js/overpass.js":9828959};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -1199,6 +1214,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.26f'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.26g'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
