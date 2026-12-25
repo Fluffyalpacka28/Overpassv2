@@ -24909,7 +24909,7 @@ var init_weapons = __esm({
         };
         const fx = w2.fx || w2.id;
         try {
-          if (A && A.gun) A.gun(fx, own ? 1 : this.vol(s.x, s.y, s.z));
+          if (A && A.gun) A.gun(fx, own ? 1 : this.vol(s.x, s.y, s.z), w2.id);
         } catch {
         }
         if (fx === "rail") {
@@ -30054,6 +30054,761 @@ var SAMPLES = [
   "powerup",
   "phaser"
 ];
+/* ---------- the sound workshop. Nothing here is a recording and nothing is a plain beep: each sound is built the way the real thing makes it.
+   Struck things ring at the notes their shape rings at, guns are a crack, a body, a thump and an echo, voices are a throat and a mouth, rain is
+   thousands of drops. It all runs on a helper thread while you play, once, and is kept as ordinary sound after that ---------- */
+function sfxMake(name, vr, sr) {
+  let sd = 7919 + vr * 104729;
+  for (const c of name) sd = (sd * 31 + c.charCodeAt(0)) % 2147483647;
+  const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * R(), TAU = 6.283185307, S = (t) => Math.max(1, Math.round(t * sr)), buf = (t) => new Float32Array(S(t)), sm = (a, b, x) => {
+    const q = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return q * q * (3 - 2 * q);
+  };
+  const white = (t) => {
+    const x = buf(t);
+    for (let i = 0; i < x.length; i++) x[i] = R() * 2 - 1;
+    return x;
+  }, pink = (t) => {
+    const x = buf(t);
+    let a = 0, b = 0, c = 0, d = 0, e = 0;
+    for (let i = 0; i < x.length; i++) {
+      const w = R() * 2 - 1;
+      a = 0.99765 * a + w * 0.099046;
+      b = 0.963 * b + w * 0.2965164;
+      c = 0.57 * c + w * 1.0526913;
+      x[i] = (a + b + c + w * 0.1848) * 0.22;
+    }
+    return x;
+  }, brown = (t) => {
+    const x = buf(t);
+    let a = 0;
+    for (let i = 0; i < x.length; i++) a = (a + 0.03 * (R() * 2 - 1)) / 1.03, x[i] = a * 5;
+    return x;
+  };
+  /* a filter whose note can move. m: lp, hp or bp */
+  const filt = (x, m, f, q = 0.7) => {
+    const y = new Float32Array(x.length), fn = typeof f === "function", k = 1 / q;
+    let g = 0, a1 = 0, a2 = 0, a3 = 0, s1 = 0, s2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      if (!i || fn && !(i & 15)) {
+        g = Math.tan(Math.PI * Math.max(15, Math.min(sr * 0.45, fn ? f(i / sr) : f)) / sr);
+        a1 = 1 / (1 + g * (g + k));
+        a2 = g * a1;
+        a3 = g * a2;
+      }
+      const v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+      s1 = 2 * v1 - s1;
+      s2 = 2 * v2 - s2;
+      y[i] = m === "lp" ? v2 : m === "bp" ? v1 * k : x[i] - k * v1 - v2;
+    }
+    return y;
+  };
+  const lp = (x, f, q) => filt(x, "lp", f, q), hp = (x, f, q) => filt(x, "hp", f, q), bp = (x, f, q) => filt(x, "bp", f, q);
+  const env = (x, f) => {
+    for (let i = 0; i < x.length; i++) x[i] *= f(i / sr);
+    return x;
+  }, dec = (a, d) => (t) => (t < a ? t / a : 1) * Math.exp(-Math.max(0, t - a) / d), add = (o, x, at = 0, g = 1) => {
+    const k = S(at) - (at ? 0 : 1);
+    for (let i = 0, j = Math.max(0, k); i < x.length && j < o.length; i++, j++) o[j] += x[i] * g;
+    return o;
+  }, drive = (x, k) => {
+    const n = Math.tanh(k);
+    for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * k) / n;
+    return x;
+  }, norm = (x, p = 0.9) => {
+    let m = 0;
+    for (const v of x) m = Math.max(m, Math.abs(v));
+    if (m > 0) for (let i = 0; i < x.length; i++) x[i] *= p / m;
+    return x;
+  };
+  /* things that ring: [note, how loud, how long to die away] */
+  const ring = (o, at, L, g = 1) => {
+    const i0 = S(at);
+    for (const [f, a, d] of L) {
+      if (f > sr * 0.45) continue;
+      const w = TAU * f / sr, c = 2 * Math.cos(w), k = Math.exp(-1 / (d * sr)), n = Math.min(o.length - i0, S(d * 7));
+      let y1 = 0, y2 = -Math.sin(w), e = a * g;
+      for (let i = 0; i < n; i++) {
+        const y = c * y1 - y2;
+        y2 = y1;
+        y1 = y;
+        o[i0 + i] += y * e;
+        e *= k;
+      }
+    }
+    return o;
+  };
+  /* a thump: a note that drops */
+  const drop = (o, at, f0, f1, d, g, fall = d * 0.4) => {
+    let p = 0;
+    const i0 = S(at), n = Math.min(o.length - i0, S(d * 6));
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      p += TAU * (f1 + (f0 - f1) * Math.exp(-t / fall)) / sr;
+      o[i0 + i] += Math.sin(p) * g * Math.min(1, t / 2e-3) * Math.exp(-t / d);
+    }
+    return o;
+  };
+  /* a burst of filtered noise */
+  const puff = (o, at, d, g, m, f, q = 0.7, a = 1e-3) => add(o, env(filt(white(Math.min(d * 7, o.length / sr)), m, f, q), dec(a, d)), at, g);
+  /* the end faded into the beginning, so it can go round for ever */
+  const loop = (x, f = 0.25) => {
+    const n = S(f), m = x.length - n, y = x.slice(0, m);
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      y[i] = x[i] * Math.sqrt(k) + x[m + i] * Math.sqrt(1 - k);
+    }
+    return y;
+  };
+  /* a throat: a buzz at a note that moves, rough by "ru", breathy by "br" */
+  const throat = (t, f, br = 0.05, ru = 0) => {
+    const x = buf(t);
+    let p = R(), j = 0, y = 0;
+    for (let i = 0; i < x.length; i++) {
+      if (!(i & 63)) j += (R() - 0.5) * 0.02 - j * 0.1;
+      p += f(i / sr) * (1 + j) / sr;
+      if (p >= 1) p -= 1 + (R() - 0.5) * ru;
+      const q = Math.max(0, p), g = q < 0.6 ? 3 * (q / 0.6) ** 2 - 2 * (q / 0.6) ** 3 : Math.max(0, 1 - ((q - 0.6) / 0.16) ** 2), d = g - y;
+      y = g;
+      x[i] = d * 9 + (R() * 2 - 1) * br * (0.35 + g);
+    }
+    return x;
+  }, mouth = (x, F) => {
+    const o = new Float32Array(x.length);
+    for (const [f, q, g] of F) add(o, bp(x, f, q), 0, g);
+    return o;
+  };
+  const echo = (o, L, f = 1800) => {
+    const w = lp(o.slice(), f);
+    for (const [t, g] of L) add(o, w, t, g);
+    return o;
+  }, pair = (f) => {
+    const a = f(), b = new Float32Array(a.length), h = a.length >> 1;
+    for (let i = 0; i < a.length; i++) b[i] = a[(i + h) % a.length];
+    return [a, b];
+  };
+  /* a drop falling in water: a little bubble whose note climbs */
+  const blip = (o, at, f, g, d = 0.012, up = 1.6) => {
+    let p = 0;
+    const i0 = S(at), n = Math.min(o.length - i0, S(d * 6));
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      p += TAU * f * (1 + up * t / (d * 6)) / sr;
+      o[i0 + i] += Math.sin(p) * g * Math.min(1, t / 1e-3) * Math.exp(-t / d);
+    }
+  };
+  const BELL = (f, k = 1) => [[f, 0.55, 0.75 * k], [f * 2.01, 0.34, 0.5 * k], [f * 2.74, 0.24, 0.42 * k], [f * 3.02, 0.12, 0.3 * k], [f * 5.42, 0.16, 0.17 * k], [f * 8.1, 0.07, 0.07 * k]];
+  switch (name) {
+    /* ---- music and menus ---- */
+    case "mallet": {
+      /* one soft bar, A5: felt on rosewood with a breath of glass over it. Every chime is this, at another note */
+      const o = buf(1.9), f = 880;
+      ring(o, 0, [[f, 0.62, 0.36], [f * 1.0015, 0.09, 0.5], [f * 2, 0.12, 0.2], [f * 3.93, 0.13, 0.07], [f * 6.2, 0.05, 0.035], [f * 9.2, 0.03, 0.015]]);
+      puff(o, 0, 5e-3, 0.09, "bp", 1900, 0.8);
+      return norm(o, 0.85);
+    }
+    case "pad": {
+      /* A3 held: five slightly different strings, slow, dark */
+      const o = buf(6.4);
+      for (let k = 0; k < 5; k++) {
+        const f = 220 * (1 + (k - 2) * 21e-4), ph = R(), vib = rr(0.13, 0.31);
+        for (let h = 1; h < 9; h++) {
+          const a = 0.5 / h ** 1.55, p0 = R() * TAU;
+          for (let i = 0; i < o.length; i++) {
+            const t = i / sr;
+            o[i] += Math.sin(TAU * f * h * t + p0 + 0.6 * Math.sin(TAU * vib * t + ph * TAU)) * a * (h < 3 ? 1 : 0.55 + 0.45 * Math.sin(TAU * 0.11 * t + h));
+          }
+        }
+      }
+      return norm(loop(lp(o, 1500), 1.4), 0.6);
+    }
+    /* ---- the car ---- */
+    case "eng_car":
+    case "eng_big":
+    case "eng_race":
+    case "eng_small": {
+      /* cylinder after cylinder: a push of pressure down a pipe that has its own notes. No two are quite alike, which is what makes it an engine
+         and not a buzzer. Recorded at 100 bangs a second */
+      const kind = name.slice(4), cyl = { car: 6, big: 8, race: 10, small: 4 }[kind], n = 160, per = sr / 100, o = new Float32Array(Math.round(per * (n + 24))), c = Array.from({ length: cyl }, () => [rr(0.86, 1.12), rr(-0.035, 0.035)]);
+      if (kind === "big") [1.18, 0.88, 1.06, 0.8, 1.12, 0.92, 1.02, 0.84].forEach((v, i) => c[i] = [v, i % 4 === 1 ? 0.07 : i % 4 === 2 ? -0.05 : 0]);
+      const sharp = { car: 0.3, big: 0.36, race: 0.17, small: 0.24 }[kind], nz = { car: 0.12, big: 0.2, race: 0.09, small: 0.16 }[kind];
+      for (let k = 0; k < n + 24; k++) {
+        const [a, d] = c[k % cyl], at = (k + d) * per, w = per * sharp, amp = a * rr(0.95, 1.05);
+        for (let i = Math.max(0, Math.floor(at)); i < Math.min(o.length, at + per * 1.3); i++) {
+          const t = (i - at) / w;
+          if (t < 0) continue;
+          o[i] += amp * (t * Math.exp(1 - t) * 1.5 - 0.62 * Math.exp(-(((t - 3.1) / 1.2) ** 2))) + (R() * 2 - 1) * nz * amp * Math.exp(-t * 0.9);
+        }
+      }
+      const P = { car: [[110, 1, 0.42], [260, 1.2, 0.6], [560, 1.3, 0.75], [1150, 1.3, 0.62], [2300, 1.2, 0.4], [4300, 1, 0.2]], big: [[80, 1, 0.6], [190, 1.2, 0.7], [420, 1.3, 0.7], [900, 1.3, 0.55], [1800, 1.1, 0.4], [3600, 1, 0.24]], race: [[130, 1, 0.3], [340, 1.2, 0.5], [800, 1.3, 0.8], [1600, 1.3, 0.75], [2900, 1.2, 0.5], [5000, 1, 0.28]], small: [[130, 1, 0.35], [320, 1.2, 0.6], [700, 1.4, 0.8], [1400, 1.3, 0.6], [2700, 1.2, 0.38], [4700, 1, 0.2]] }[kind], y = drive(norm(mouth(o, P), 1), kind === "race" ? 1.1 : 0.8);
+      /* cut on a whole number of turns so the loop has no seam */
+      const L = Math.round(per * n), q = new Float32Array(L), s0 = Math.round(per * 20);
+      const N0 = Math.round(per * 4);
+      for (let i = 0; i < L; i++) q[i] = y[Math.min(y.length - 1, s0 + i)];
+      for (let i = 0; i < N0; i++) {
+        const k = i / N0;
+        q[L - N0 + i] = q[L - N0 + i] * (1 - k) + y[s0 - N0 + i] * k;
+      }
+      return norm(q, 0.8);
+    }
+    case "squeal": {
+      /* rubber grabbing and letting go, about nine hundred times a second, never quite evenly; two tyres, and the scrub under it */
+      const o = buf(3);
+      for (const [f0, g] of [[870, 0.6], [1010, 0.4], [905, 0.35]]) {
+        let p = 0, w = 0, v = 0;
+        for (let i = 0; i < o.length; i++) {
+          if (!(i & 31)) w += (R() - 0.5) * 0.05 - w * 0.025, v += (R() - 0.5) * 0.14 - v * 0.012;
+          p += f0 * (1 + w * 0.35 + 0.02 * Math.sin(i / sr * 31)) / sr;
+          const q = p % 1;
+          o[i] += ((q < 0.82 ? q / 0.82 : (1 - q) / 0.18) - 0.5) * g * (0.75 + Math.max(-0.5, Math.min(0.5, v)));
+        }
+      }
+      const y = mouth(o, [[930, 5, 1], [1870, 5, 0.42], [2850, 4, 0.2], [3900, 3, 0.09]]);
+      add(y, bp(white(3), 1250, 0.8), 0, 0.16);
+      add(y, bp(pink(3), 320, 0.9), 0, 0.5);
+      return norm(loop(drive(norm(y, 1), 1.4), 0.4), 0.8);
+    }
+    case "clunk": {
+      const o = buf(0.35);
+      drop(o, 0, 130, 62, 0.035, 0.8);
+      ring(o, 4e-3, [[312, 0.3, 0.024], [705, 0.2, 0.016], [1340, 0.13, 0.011], [2210, 0.08, 6e-3]]);
+      puff(o, 0, 9e-3, 0.3, "lp", 1500);
+      ring(o, 0.052, [[405, 0.14, 0.014], [960, 0.1, 0.01], [1800, 0.05, 6e-3]]);
+      return norm(o, 0.8);
+    }
+    case "blow": {
+      /* the turbo letting go: a chuff that flutters and falls */
+      const o = env(bp(white(0.75), (t) => 5200 * Math.exp(-t * 3) + 1100, 0.8), (t) => Math.min(1, t / 0.012) * Math.exp(-t / 0.17) * (0.62 + 0.38 * Math.cos(TAU * (31 - 16 * t) * t)));
+      add(o, env(bp(white(0.75), (t) => 2600 - 1900 * t, 9), dec(0.02, 0.1)), 0, 0.35);
+      return norm(o, 0.7);
+    }
+    case "pop9": {
+      /* unburnt fuel going off in the exhaust */
+      const o = buf(0.5);
+      puff(o, 0, 7e-3, 1, "lp", rr(3200, 5200), 0.7, 3e-4);
+      puff(o, 0, 0.035, 0.75, "bp", rr(420, 700), 0.9, 1e-3);
+      drop(o, 0, 170, 62, 0.045, 0.9);
+      echo(o, [[0.021, 0.35], [0.047, 0.18]], 1200);
+      return norm(drive(o, 1.8), 0.9);
+    }
+    case "relay_on":
+    case "relay_off": {
+      const o = buf(0.1), k = name === "relay_on" ? 1 : 0.72;
+      ring(o, 0, [[1750 * k, 0.34, 4e-3], [3350 * k, 0.4, 3e-3], [5900 * k, 0.24, 18e-4], [520 * k, 0.4, 7e-3]]);
+      puff(o, 0, 12e-4, 0.5, "hp", 2500, 0.7, 1e-4);
+      ring(o, 9e-3, [[2900 * k, 0.07, 3e-3], [4800 * k, 0.05, 2e-3]]);
+      return norm(o, 0.7);
+    }
+    /* ---- weapons and explosions ---- */
+    case "g_mg":
+    case "g_shot":
+    case "g_big": {
+      const shot = name === "g_shot", big = name === "g_big", o = buf(shot ? 1.5 : big ? 1.7 : 0.8), K = shot ? 1.5 : big ? 1.35 : 1;
+      /* the crack, the gas, the kick, and what comes back off the buildings */
+      puff(o, 0, 22e-4, 1.5, "hp", 1500, 0.7, 1e-4);
+      puff(o, 4e-4, 0.013 * K, 1.25, "bp", (t) => 2600 * Math.exp(-t * 34) + 500, 0.6, 3e-4);
+      puff(o, 1e-3, 0.045 * K, 0.95, "lp", (t) => 1700 * Math.exp(-t * 11) + 230, 0.8, 6e-4);
+      drop(o, 0, shot ? 150 : big ? 130 : 185, shot || big ? 44 : 62, 0.05 * K, 1.15, 0.018);
+      drive(o, 2.1);
+      const tail = env(lp(pink(o.length / sr), (t) => 1500 * Math.exp(-t * 3.2) + 260), (t) => Math.min(1, t / 0.03) * Math.exp(-t / (0.11 * K * (big ? 1.8 : 1))));
+      add(o, tail, 6e-3, 0.55);
+      echo(o, [[rr(0.075, 0.1), 0.13], [rr(0.15, 0.2), 0.08], ...shot || big ? [[rr(0.27, 0.34), 0.05]] : []], 900);
+      if (shot) ring(o, 0.43, [[640, 0.09, 0.016], [1420, 0.09, 0.012], [2650, 0.06, 8e-3]]), puff(o, 0.43, 0.012, 0.1, "bp", 2300, 1), ring(o, 0.56, [[520, 0.09, 0.02], [1180, 0.09, 0.014], [2300, 0.06, 0.01]]), puff(o, 0.56, 0.014, 0.12, "bp", 1900, 1);
+      return norm(o, 0.95);
+    }
+    case "g_rocket": {
+      const o = buf(1.8);
+      puff(o, 0, 0.03, 1, "lp", 1300, 0.7, 8e-4);
+      drop(o, 0, 150, 48, 0.09, 1);
+      add(o, env(bp(white(1.7), (t) => 900 + 2100 * Math.exp(-t * 1.2) * Math.min(1, t * 6), 0.7), (t) => Math.min(1, t / 0.07) * Math.exp(-t / 0.42) * (0.8 + 0.2 * Math.sin(t * 190))), 0.02, 0.75);
+      add(o, env(lp(brown(1.7), 420), (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.5)), 0.02, 0.9);
+      return norm(drive(o, 1.5), 0.9);
+    }
+    case "g_mine": {
+      const o = buf(0.5);
+      ring(o, 0, [[480, 0.5, 0.02], [1130, 0.3, 0.015], [2270, 0.2, 0.01]]);
+      puff(o, 0, 8e-3, 0.4, "bp", 1500, 0.8);
+      ring(o, 0.16, [[2350, 0.3, 0.05], [4700, 0.05, 0.02]]);
+      return norm(o, 0.7);
+    }
+    case "blast": {
+      const o = buf(4.2);
+      puff(o, 0, 4e-3, 1.4, "hp", 900, 0.7, 2e-4);
+      drop(o, 0, 120, 27, 0.42, 1.3, 0.09);
+      add(o, env(lp(white(4), (t) => 5200 * Math.exp(-t * 7) + 240), (t) => Math.min(1, t / 3e-3) * (0.75 * Math.exp(-t / 0.13) + 0.3 * Math.exp(-t / 0.75))), 0, 1.2);
+      /* it rolls: the low part comes and goes in lumps */
+      let w = 0;
+      const L = lp(brown(4), 170);
+      add(o, env(L, (t) => (w += (R() - 0.5) * 9e-3 - w * 4e-4, Math.min(1, t / 0.05) * Math.exp(-t / 1.05) * (0.8 + w))), 0.02, 1.5);
+      drive(norm(o, 1), 2);
+      /* bits coming down */
+      for (let k = 0; k < 46; k++) {
+        const t = 0.25 + 2.6 * R() ** 1.4, a = 0.09 * R() * Math.exp(-t / 1.3);
+        if (k % 3) puff(o, t, rr(3e-3, 0.013), a, "bp", rr(900, 5200), 1.6);
+        else ring(o, t, [[rr(700, 3600), a, rr(0.01, 0.04)], [rr(1800, 5600), a * 0.7, 0.012]]);
+      }
+      return norm(o, 0.95);
+    }
+    /* ---- sirens, bells and horns ---- */
+    case "wail":
+    case "yelp": {
+      /* an electronic siren through a horn loudspeaker: bright, a bit torn, no bass at all */
+      const y = name === "yelp", per = y ? 0.33 : 4.6, n = y ? 9 : 1, o = buf(per * n);
+      let p = 0;
+      for (let i = 0; i < o.length; i++) {
+        const t = i / sr % per / per, up = y ? 0.62 : 0.42, k = t < up ? 1 - Math.exp(-3.2 * t / up) : (1 - Math.exp(-3.2)) * (1 - (t - up) / (1 - up)) ** 1.25;
+        p += (560 + 960 * k / 0.96) / sr;
+        const q = p % 1;
+        o[i] = Math.tanh(((q < 0.5 ? 1 : -1) * 0.6 + (q * 2 - 1) * 0.5) * 1.6);
+      }
+      const z = drive(norm(mouth(hp(o, 480), [[760, 1.6, 0.5], [1250, 1.8, 0.8], [2100, 2, 0.75], [3300, 2.2, 0.35]]), 1), 1.5);
+      /* the note's phase won't meet itself: hide the join in a few milliseconds */
+      for (let i = 0, m = S(4e-3); i < m; i++) z[i] *= i / m, z[z.length - 1 - i] *= i / m;
+      return norm(z, 0.8);
+    }
+    case "burglar": {
+      /* a real bell with a hammer going at it */
+      const o = buf(1.5);
+      for (let t = 0, k = 0; t < 1.48; t += 1 / 17 + (R() - 0.5) * 2e-3, k++) ring(o, t, [[1420, 0.3, 0.16], [2310, 0.35, 0.12], [3370, 0.3, 0.08], [4620, 0.2, 0.05], [6900, 0.1, 0.02]], rr(0.8, 1)), puff(o, t, 1e-3, 0.3, "hp", 3e3, 0.7, 1e-4);
+      return norm(loop(o, 0.14), 0.75);
+    }
+    case "horn_long":
+    case "horn_short": {
+      /* five trumpets blown by one valve: they don't start together, and they sag as the air goes */
+      const d = name === "horn_long" ? 1.9 : 0.6, o = buf(d + 0.9);
+      for (const [k, f] of [311, 370, 415, 494, 622].entries()) {
+        let p = R();
+        const lag = 0.012 * k + rr(0, 0.02), H = Array.from({ length: 13 }, (_, h) => (h + 1) ** -0.72 * Math.exp(0 - (((h + 1) * f - 1100) / 1900) ** 2) * rr(0.8, 1.2));
+        for (let i = 0; i < o.length; i++) {
+          const t = i / sr - lag;
+          if (t < 0) continue;
+          const e = t < d ? 1 - Math.exp(-t / 0.035) : Math.exp(-(t - d) / 0.07), b = 1 - 0.045 * Math.exp(-t / 0.05) - (t > d ? 0.03 * (1 - Math.exp(-(t - d) / 0.05)) : 0);
+          if (e < 1e-4) break;
+          p += f * b * (1 + 18e-4 * Math.sin(t * 34 + k)) / sr;
+          let s = 0;
+          for (let h = 0; h < 13; h++) s += Math.sin(TAU * p * (h + 1)) * H[h] * (h < 3 ? 1 : e * e);
+          o[i] += s * e * 0.2;
+        }
+      }
+      add(o, env(bp(white(d), 1600, 0.6), (t) => Math.min(1, t / 0.03)), 0, 0.05);
+      return norm(echo(drive(norm(o, 1), 1.7), [[0.17, 0.16], [0.31, 0.11], [0.52, 0.06]], 700), 0.85);
+    }
+    case "gong": {
+      const o = buf(2.2);
+      ring(o, 0, BELL(1046, 0.95));
+      puff(o, 0, 15e-4, 0.25, "bp", 4200, 0.8, 2e-4);
+      ring(o, 0, [[420, 0.12, 0.02]]);
+      return norm(o, 0.8);
+    }
+    case "xing": {
+      const o = buf(1);
+      ring(o, 0, [[742, 0.32, 0.2], [1288, 0.42, 0.24], [1830, 0.3, 0.15], [2690, 0.26, 0.11], [4150, 0.14, 0.05]]);
+      puff(o, 0, 14e-4, 0.4, "hp", 2200, 0.7, 2e-4);
+      return norm(o, 0.75);
+    }
+    case "bikebell": {
+      /* the little wheel inside spins and hits it over and over */
+      const o = buf(1.7);
+      for (const at of [0, 0.19]) for (let k = 0; k < 9; k++) ring(o, at + k * 0.0165, [[2430, 0.3, 0.32], [2447, 0.22, 0.28], [4980, 0.16, 0.14], [7450, 0.09, 0.06]], (1 - k * 0.07) * rr(0.6, 1)), puff(o, at + k * 0.0165, 8e-4, 0.12, "hp", 4e3, 0.7, 1e-4);
+      return norm(o, 0.7);
+    }
+    case "rails": {
+      /* a long low roar with the wheels going over the joints two by two */
+      const o = add(lp(brown(3.3), 170), bp(pink(3.3), 520, 0.6), 0, 0.2);
+      for (const b of [0.1, 0.92, 1.74, 2.56]) for (const [t, g] of [[0, 1], [0.105, 0.85], [0.33, 0.6], [0.435, 0.5]]) drop(o, b + t, 135, 70, 0.035, 1.3 * g), ring(o, b + t, [[620, 0.3 * g, 0.035], [1480, 0.22 * g, 0.026], [2700, 0.12 * g, 0.016]]), puff(o, b + t, 9e-3, 0.4 * g, "bp", 1500, 0.8);
+      return norm(loop(o, 0.02), 0.85);
+    }
+    case "bugle": {
+      /* the bugle call from the tower. It stops in the middle of a note, as it always has */
+      const N = [65, 70, 74, 77, 77, 74, 70, 74, 77, 82, 81, 79, 77, 79, 77, 74, 77], D = [0.45, 0.45, 0.45, 0.9, 0.3, 0.3, 0.45, 0.45, 0.9, 0.6, 0.3, 0.3, 0.9, 0.45, 0.45, 0.9, 0.42], o = buf(10.6);
+      let at = 0.02, p = 0;
+      N.forEach((m, j) => {
+        const f = 440 * 2 ** ((m - 69) / 12), d = D[j], last = j === N.length - 1, i0 = S(at);
+        for (let i = 0; i < S(d); i++) {
+          const t = i / sr, e = Math.min(1, t / 0.035) * (last ? t > d * 0.7 ? Math.max(0, 1 - (t - d * 0.7) / 0.012) : 1 : Math.min(1, (d - t) / 0.03)) * (0.82 + 0.18 * Math.exp(-t / 0.12)), v = d > 0.6 ? 45e-4 * sm(0.18, 0.5, t) * Math.sin(TAU * 5.4 * t) : 0;
+          p += f * (1 + v - 0.03 * Math.exp(-t / 0.014)) / sr;
+          let s = 0;
+          for (let h = 1; h < 15 && h * f < 9e3; h++) s += Math.sin(TAU * p * h) * Math.exp((0 - ((h * f - 1250) / 1500) ** 2) * (1.7 - 0.9 * e)) * (h < 2 ? 0.6 : 1);
+          if (i0 + i < o.length) o[i0 + i] = s * e;
+        }
+        at += d;
+      });
+      add(o, env(bp(white(8.8), 2300, 0.7), () => 0.03), 0, 1);
+      return norm(echo(o, [[0.21, 0.13], [0.43, 0.09], [0.77, 0.05]], 1100), 0.8);
+    }
+    /* ---- weather and water ---- */
+    case "rain9":
+      /* a wash of far drops, and a few thousand near enough to pick out */
+      return pair(() => {
+        const o = add(env(hp(lp(white(6), 6500), 1100), () => 0.13), hp(lp(pink(6), 800), 180), 0, 0.12);
+        for (let k = 0; k < 2600; k++) {
+          const g = 0.03 / (0.12 + R()) ** 0.9, t = R() * 5.9;
+          if (k % 5) puff(o, t, rr(6e-4, 25e-4), g, "bp", rr(1800, 8500), 1.2, 2e-4);
+          else blip(o, t, rr(900, 3800), g * 0.5, rr(2e-3, 7e-3));
+        }
+        return norm(loop(o, 0.3), 0.8);
+      });
+    case "wind9":
+      return pair(() => {
+        let w = 0, q = 0;
+        const g = [], n = 140;
+        for (let i = 0; i <= n; i++) q += (R() - 0.5) * 0.5 - q * 0.12, g.push(q);
+        const at = (t) => {
+          const k = t / 9 * n, i = Math.min(n - 1, k | 0), f = k - i;
+          return g[i] + (g[i + 1] - g[i]) * f;
+        }, x = pink(9), o = add(bp(x, (t) => 430 * 2 ** (at(t) * 0.8), 0.9), lp(brown(9), 260), 0, 0.42);
+        add(o, bp(x, (t) => 1150 * 2 ** (at(t) * 0.55), 2.4), 0, 0.16);
+        return norm(loop(env(o, (t) => 0.72 + 0.45 * Math.max(-0.9, Math.min(0.9, at(t)))), 1), 0.8);
+      });
+    case "shore":
+      return pair(() => {
+        const o = add(lp(brown(10), 330), bp(pink(10), 700, 0.5), 0, 0.16);
+        env(o, (t) => 0.6 + 0.4 * Math.sin(TAU * t / 9.4));
+        for (let k = 0; k < 9; k++) {
+          const t = rr(0.1, 8.6), d = rr(0.25, 0.6);
+          add(o, env(bp(pink(1.6), (u) => rr(500, 560) * Math.exp(-u) + 240, 0.8), (u) => Math.min(1, u / (d * 0.5)) * Math.exp(-u / d)), t, rr(0.35, 0.8));
+          for (let j = 0; j < 12; j++) blip(o, t + d * 0.5 + R() * 0.9, rr(260, 1100), rr(0.01, 0.05), rr(8e-3, 0.03));
+        }
+        return norm(loop(o, 0.6), 0.85);
+      });
+    case "wash9": {
+      const o = buf(1.2);
+      add(o, env(bp(white(1.1), (t) => rr(1900, 2e3) * Math.exp(-t * 3.4) + 380, 0.6), dec(0.045, 0.19)), 0, 1);
+      add(o, env(lp(brown(1.1), 300), dec(0.03, 0.16)), 0, 0.6);
+      for (let k = 0; k < 26; k++) blip(o, 0.07 + R() * 0.75, rr(420, 2200), 0.09 * R(), rr(3e-3, 0.016));
+      return norm(o, 0.8);
+    }
+    case "thunder9":
+      {
+        const o = buf(7), near = vr % 2 === 0;
+        if (near) for (let k = 0; k < 14; k++) puff(o, 0.02 + R() ** 2 * 0.5, rr(4e-3, 0.03), rr(0.4, 1.1), "bp", rr(600, 3800), 0.6, 4e-4);
+        let w = 0;
+        const x = lp(brown(7), (t) => (near ? 900 : 260) * Math.exp(-t * 0.9) + 75);
+        const B = Array.from({ length: 7 }, (_, k) => [0.1 + k * rr(0.35, 0.75), rr(0.18, 0.5), rr(0.5, 1.2)]);
+        add(o, env(x, (t) => {
+          w += (R() - 0.5) * 0.012 - w * 5e-4;
+          let e = 0.25 * Math.exp(-t / 2);
+          for (const [a, d, g] of B) if (t > a) e += g * Math.min(1, (t - a) / 0.09) * Math.exp(-(t - a) / d) * Math.exp(-a / 3);
+          return e * (1 + w);
+        }), 0, 2.6);
+        drive(norm(o, 1), 1.6);
+        return norm(env(o, (t) => 1 - sm(5.4, 6.9, t)), 0.9);
+      }
+    /* ---- people ---- */
+    case "cheer9":
+    case "boo9": {
+      const boo = name === "boo9";
+      return pair(() => {
+        const o = buf(6);
+        for (let k = 0; k < 15; k++) {
+          const m = R() < 0.6, f0 = (m ? rr(105, 190) : rr(210, 340)) * (boo ? 0.85 : 1.35), sp = rr(0.4, 1.1), ph = R() * 9, g = rr(0.3, 1), x = throat(6, (t) => f0 * (1 + 0.05 * Math.sin(t * sp * 3 + ph) + (boo ? -0.06 : 0.2) * Math.sin(t * sp * 1.6 + ph)), 0.1, 0.06);
+          add(o, env(mouth(x, boo ? [[330, 5, 1], [760, 7, 0.32], [2300, 6, 0.04]] : [[720, 4, 1], [1250, 5, 0.6], [2700, 5, 0.24]].map(([f, q, a]) => [f * (m ? 1 : 1.16) * rr(0.92, 1.08), q, a])), (t) => Math.max(0, 0.55 + 0.6 * Math.sin(t * sp * 1.7 + ph))), 0, g);
+        }
+        norm(o, 0.75);
+        if (!boo) {
+          for (let k = 0; k < 420; k++) puff(o, R() * 5.95, rr(3e-3, 9e-3), 0.14 * R() ** 1.5 + 0.02, "bp", rr(800, 2500), 1.3, 4e-4);
+          add(o, bp(pink(6), 1300, 0.5), 0, 0.12);
+        }
+        return norm(loop(o, 0.5), 0.8);
+      });
+    }
+    case "cough9": {
+      const o = buf(1.9), n = vr % 2 ? 4 : 3;
+      for (let k = 0, at = 0; k < n; k++) {
+        const g = 1 - k * 0.17, f0 = rr(150, 185), d = rr(0.15, 0.22), x = throat(0.36, (t) => f0 * (1.25 - t * 1.6), 0.9, 0.35);
+        add(o, env(mouth(x, [[560, 3, 1], [1180, 4, 0.7], [2450, 4, 0.4], [3500, 3, 0.18]]), (t) => Math.min(1, t / 4e-3) * (0.75 * Math.exp(-t / 0.045) + 0.35 * Math.exp(-t / d))), at, g);
+        puff(o, at, 0.011, 0.5 * g, "bp", 1500, 0.7, 5e-4);
+        at += rr(0.27, 0.36) + (k === 1 ? 0.14 : 0);
+      }
+      return norm(drive(o, 1.3), 0.85);
+    }
+    case "breath_out": {
+      const o = env(add(bp(pink(2.3), (t) => 640 - 90 * t, 1.6), bp(white(2.3), 1650, 1.8), 0, 0.16), (t) => sm(0, 0.22, t) * Math.exp(-t / 0.85) * (1 - sm(1.7, 2.25, t)));
+      return norm(o, 0.7);
+    }
+    case "bong9": {
+      const o = buf(3.4);
+      /* the flint, the flame, then the water, then the last of it coming through clear */
+      for (let k = 0; k < 7; k++) puff(o, 0.01 + k * 6e-3, 15e-4, 0.35, "hp", 3500, 0.7, 2e-4);
+      add(o, env(bp(white(0.6), 900, 0.6), (t) => sm(0, 0.05, t) * (1 - sm(0.4, 0.6, t))), 0.06, 0.13);
+      for (let t = 0.36; t < 2.45; t += rr(0.012, 0.055)) blip(o, t, rr(130, 330), rr(0.3, 0.75), rr(0.011, 0.026), rr(0.7, 2)), R() < 0.4 && blip(o, t, rr(500, 1100), 0.13, 6e-3);
+      add(o, env(bp(pink(2.9), (t) => 520 + (t > 2 ? 500 * (t - 2) : 0), 0.9), (t) => sm(0, 0.25, t) * (t > 2 ? 1.7 : 0.55) * (1 - sm(2.5, 2.85, t))), 0.33, 0.6);
+      return norm(o, 0.8);
+    }
+    /* on your feet */
+    case "st_hard":
+    case "st_grass":
+    case "st_wood":
+    case "st_snow": {
+      const k = name.slice(3), o = buf(0.36), roll = rr(0.045, 0.07);
+      if (k === "hard") {
+        puff(o, 0, 5e-3, 0.7, "bp", rr(1500, 2300), 0.9, 4e-4);
+        drop(o, 0, 165, 88, 0.013, 0.38);
+        puff(o, 0, 0.016, 0.34, "lp", 700);
+        puff(o, roll, 0.014, 0.34, "bp", rr(2300, 3600), 0.8, 4e-3);
+      } else if (k === "wood") {
+        ring(o, 0, [[rr(118, 140), 0.8, 0.04], [rr(260, 310), 0.42, 0.022], [rr(560, 640), 0.2, 0.012]]);
+        puff(o, 0, 4e-3, 0.4, "bp", 1500, 0.9, 4e-4);
+        ring(o, roll, [[180, 0.3, 0.025], [410, 0.14, 0.014]]);
+        puff(o, roll, 9e-3, 0.12, "bp", 2200, 0.8, 3e-3);
+      } else {
+        /* stalks, or snow packing down: lots of tiny crackles in two lots, heel and toe */
+        const sn = k === "snow";
+        drop(o, 0, 120, 75, 0.016, sn ? 0.16 : 0.22);
+        for (let j = 0; j < (sn ? 95 : 46); j++) {
+          const t = (R() < 0.55 ? 0 : roll) + R() ** 1.6 * (sn ? 0.13 : 0.1);
+          puff(o, t, rr(8e-4, sn ? 35e-4 : 6e-3), rr(0.05, 0.3) * Math.exp(-t * 7), "bp", sn ? rr(1300, 4200) : rr(1700, 6500), sn ? 2.4 : 1, 3e-4);
+        }
+      }
+      return norm(o, 0.75);
+    }
+    case "jump9": {
+      const o = buf(0.4);
+      puff(o, 0, 0.022, 0.6, "bp", rr(1500, 2300), 0.9, 5e-3);
+      add(o, env(bp(white(0.35), (t) => 900 + 4200 * t, 0.7), dec(0.05, 0.05)), 0.02, 0.35);
+      add(o, env(mouth(throat(0.2, () => 135, 1.1, 0.3), [[520, 3, 1], [1500, 4, 0.35]]), dec(0.02, 0.035)), 0.01, 0.14);
+      return norm(o, 0.6);
+    }
+    case "land9": {
+      const o = buf(0.5);
+      for (const [t, g] of [[0, 1], [rr(0.016, 0.03), 0.8]]) drop(o, t, 135, 52, 0.05, 0.8 * g), puff(o, t, 7e-3, 0.5 * g, "bp", rr(1100, 1800), 0.8, 4e-4), puff(o, t, 0.03, 0.4 * g, "lp", 500);
+      puff(o, 0.05, 0.035, 0.12, "bp", 3200, 0.7, 0.01);
+      return norm(o, 0.85);
+    }
+    case "swish": {
+      const o = env(bp(pink(0.4), (t) => 420 + 1900 * Math.exp(-(((t - 0.13) / 0.06) ** 2)), 1.5), (t) => Math.exp(-(((t - 0.13) / 0.055) ** 2)));
+      return norm(o, 0.7);
+    }
+    case "hit_p":
+    case "hit_k": {
+      /* skin, meat, and something giving a little */
+      const k = name === "hit_k", o = buf(0.5);
+      puff(o, 0, 4e-3, 0.9, "bp", rr(1300, 2100), 0.8, 2e-4);
+      puff(o, 0, k ? 0.03 : 0.02, 0.9, "lp", k ? 520 : 780, 1);
+      drop(o, 0, k ? 170 : 210, k ? 52 : 74, k ? 0.06 : 0.04, 1.1);
+      for (let j = 0; j < 7; j++) puff(o, 4e-3 + R() * 0.03, 15e-4, rr(0.05, 0.22), "bp", rr(900, 3e3), 1.6, 2e-4);
+      return norm(drive(o, 1.9), 0.9);
+    }
+    case "kiss9": {
+      const o = buf(0.32);
+      add(o, env(bp(white(0.1), (t) => 2400 + 14e3 * t, 3), (t) => sm(0, 0.05, t) * (1 - sm(0.055, 0.062, t))), 0, 0.3);
+      blip(o, 0.06, 900, 0.8, 5e-3, 3);
+      puff(o, 0.06, 3e-3, 0.7, "bp", 2600, 1.4, 2e-4);
+      return norm(o, 0.6);
+    }
+    /* ---- animals ---- */
+    case "woof9": {
+      const o = buf(0.85);
+      for (const [at, g] of [[0, 1], [0.27, 0.85]]) {
+        const f0 = rr(250, 290), x = throat(0.3, (t) => f0 * (0.9 + 0.75 * Math.exp(-(((t - 0.035) / 0.035) ** 2)) - t * 0.9), 0.35, 0.3);
+        add(o, env(mouth(x, [[(t) => 480 + 620 * Math.exp(-(((t - 0.05) / 0.05) ** 2)), 3, 1], [(t) => 1250 + 500 * Math.exp(-(((t - 0.05) / 0.05) ** 2)), 4, 0.75], [2700, 4, 0.3]]), (t) => Math.min(1, t / 9e-3) * Math.exp(-Math.max(0, t - 0.06) / 0.045)), at, g);
+      }
+      return norm(drive(norm(o, 1), 1.8), 0.85);
+    }
+    case "meow9": {
+      const d = rr(0.75, 0.95), x = throat(1.1, (t) => 480 + 330 * Math.sin(Math.min(1, t / d) ** 0.7 * Math.PI) - 60 * t, 0.07, 0.015), k = (t) => Math.sin(Math.min(1, t / d) * Math.PI);
+      return norm(env(mouth(x, [[(t) => 520 + 750 * k(t), 4, 1], [(t) => 2500 - 900 * k(t), 6, 0.6], [3700, 6, 0.22]]), (t) => sm(0, 0.07, t) * (1 - sm(d * 0.55, d, t))), 0.7);
+    }
+    case "squawk": {
+      const o = buf(0.6);
+      drop(o, 0, 190, 75, 0.035, 0.9);
+      puff(o, 0, 0.012, 0.4, "lp", 1200);
+      for (const [at, d, f] of [[0.03, 0.09, 1500], [0.16, 0.14, 1250]]) add(o, env(mouth(throat(0.3, (t) => f * (1.1 - t * 1.6) * (1 + 0.12 * Math.sin(t * 260)), 0.4, 0.35), [[1700, 3, 1], [3100, 3, 0.7], [4800, 3, 0.35]]), (t) => Math.min(1, t / 0.01) * (1 - sm(d * 0.6, d * 1.5, t))), at, 0.5);
+      for (let k = 0; k < 8; k++) puff(o, 0.24 + k * 0.035, 9e-3, 0.09, "bp", rr(700, 1500), 0.8, 5e-3);
+      return norm(o, 0.8);
+    }
+    case "squelch": {
+      const o = buf(0.42);
+      drop(o, 0, 130, 60, 0.03, 0.6);
+      for (let k = 0; k < 24; k++) blip(o, R() ** 1.5 * 0.2, rr(260, 1700), rr(0.1, 0.45), rr(3e-3, 0.012), rr(0.5, 3));
+      add(o, env(bp(white(0.3), (t) => 1900 * Math.exp(-t * 9) + 320, 1.6), dec(0.012, 0.05)), 0, 0.7);
+      return norm(o, 0.8);
+    }
+    /* ---- games: pool, bowling, darts ---- */
+    case "ball9": {
+      const o = buf(0.12);
+      ring(o, 0, [[2380, 0.5, 45e-4], [3950, 0.55, 3e-3], [6100, 0.3, 18e-4], [980, 0.2, 5e-3]]);
+      puff(o, 0, 5e-4, 0.5, "hp", 3e3, 0.7, 8e-5);
+      return norm(o, 0.8);
+    }
+    case "rail9": {
+      const o = buf(0.25);
+      drop(o, 0, 210, 118, 0.028, 0.8);
+      puff(o, 0, 0.012, 0.3, "lp", 900);
+      return norm(o, 0.7);
+    }
+    case "pocket9": {
+      const o = buf(0.9);
+      ring(o, 0, [[165, 0.7, 0.035], [330, 0.35, 0.02], [760, 0.2, 0.012]]);
+      puff(o, 0, 0.012, 0.35, "lp", 1300);
+      for (let k = 0, t = 0.09; k < 5; k++, t += 0.075 + k * 0.012) ring(o, t, [[rr(560, 720), 0.17 / (k + 1), 0.014], [rr(1500, 1900), 0.12 / (k + 1), 7e-3]]);
+      return norm(o, 0.75);
+    }
+    case "cue9": {
+      const o = buf(0.2);
+      ring(o, 0, [[1180, 0.4, 0.011], [2620, 0.35, 6e-3], [420, 0.4, 0.014]]);
+      puff(o, 0, 2e-3, 0.4, "bp", 2200, 0.8, 2e-4);
+      return norm(o, 0.7);
+    }
+    case "pin9": {
+      const o = buf(0.45), k = rr(0.9, 1.12);
+      ring(o, 0, [[655 * k, 0.55, 0.045], [1290 * k, 0.5, 0.03], [2180 * k, 0.32, 0.016], [3420 * k, 0.16, 8e-3]]);
+      puff(o, 0, 2e-3, 0.4, "bp", 2800, 0.8, 2e-4);
+      return norm(o, 0.75);
+    }
+    case "strike9": {
+      const o = buf(1);
+      drop(o, 0, 160, 58, 0.07, 1);
+      for (let j = 0; j < 9; j++) {
+        const k = rr(0.85, 1.18), t = j ? R() ** 1.6 * 0.42 : 0, g = j ? rr(0.2, 0.6) : 1;
+        ring(o, t, [[655 * k, 0.5, 0.045], [1290 * k, 0.45, 0.03], [2180 * k, 0.3, 0.016], [3420 * k, 0.14, 8e-3]], g);
+        puff(o, t, 2e-3, 0.4 * g, "bp", 2800, 0.8, 2e-4);
+      }
+      return norm(drive(o, 1.2), 0.85);
+    }
+    case "thump9": {
+      const o = buf(0.5);
+      drop(o, 0, 145, 48, 0.07, 1);
+      ring(o, 0, [[235, 0.3, 0.03], [480, 0.16, 0.018]]);
+      puff(o, 0, 9e-3, 0.35, "lp", 1400);
+      return norm(o, 0.85);
+    }
+    case "roll9": {
+      const o = lp(brown(0.5), 210);
+      for (let k = 0; k < 22; k++) puff(o, R() * 0.45, 3e-3, 0.05, "bp", rr(300, 900), 1.2);
+      return norm(env(o, (t) => sm(0, 0.08, t) * (1 - sm(0.36, 0.5, t))), 0.7);
+    }
+    case "dart9": {
+      const o = buf(0.22);
+      drop(o, 0, 240, 120, 0.018, 0.9);
+      puff(o, 0, 6e-3, 0.7, "bp", 1500, 0.8, 2e-4);
+      ring(o, 2e-3, [[610, 0.14, 0.02], [1730, 0.08, 0.03]]);
+      return norm(o, 0.75);
+    }
+    case "wire9": {
+      const o = buf(0.6);
+      ring(o, 0, [[2720, 0.4, 0.07], [4310, 0.35, 0.05], [6050, 0.25, 0.035], [1510, 0.15, 0.05]]);
+      puff(o, 0, 8e-4, 0.4, "hp", 3500, 0.7, 1e-4);
+      return norm(o, 0.65);
+    }
+    case "pop_s": {
+      const o = buf(0.25);
+      puff(o, 0, 18e-4, 1.2, "hp", 700, 0.7, 8e-5);
+      puff(o, 0, 9e-3, 0.6, "bp", 1500, 0.7, 3e-4);
+      drop(o, 0, 420, 150, 0.013, 0.6);
+      echo(o, [[0.013, 0.25], [0.031, 0.14]], 2500);
+      return norm(drive(o, 1.5), 0.9);
+    }
+    /* ---- casino ---- */
+    case "reels9": {
+      const o = lp(pink(1.6), 500);
+      env(o, () => 0.12);
+      for (let t = 0; t < 1.52; t += 0.037) ring(o, t, [[rr(880, 940), 0.13, 6e-3], [2350, 0.12, 4e-3], [4100, 0.06, 2e-3]]), puff(o, t, 1e-3, 0.12, "hp", 3e3, 0.7, 2e-4);
+      return norm(env(o, (t) => Math.min(1, t / 0.05) * (1 - sm(1.4, 1.6, t))), 0.6);
+    }
+    case "stop9": {
+      const o = buf(0.25);
+      drop(o, 0, 160, 88, 0.026, 0.7);
+      ring(o, 0, [[720, 0.3, 0.014], [1650, 0.22, 9e-3], [3100, 0.12, 5e-3]]);
+      puff(o, 0, 3e-3, 0.4, "bp", 1900, 0.8, 2e-4);
+      return norm(o, 0.75);
+    }
+    case "coins": {
+      const o = buf(1.9);
+      for (let k = 0; k < 34; k++) {
+        const t = k < 5 ? k * 0.03 : R() * 1.35, m = rr(0.92, 1.1), g = rr(0.3, 1);
+        ring(o, t, [[3150 * m, 0.22, 0.035], [5260 * m, 0.25, 0.028], [7350 * m, 0.16, 0.016], [9900 * m, 0.08, 9e-3]], g);
+        puff(o, t, 7e-4, 0.16 * g, "hp", 4e3, 0.7, 1e-4);
+      }
+      return norm(o, 0.6);
+    }
+    case "chip9": {
+      const o = buf(0.16), m = rr(0.93, 1.08);
+      for (const [t, g] of [[0, 1], [rr(0.018, 0.034), 0.45], [rr(0.045, 0.06), 0.2]]) ring(o, t, [[2850 * m, 0.4, 7e-3], [4720 * m, 0.4, 5e-3], [7100 * m, 0.2, 3e-3]], g), puff(o, t, 6e-4, 0.25 * g, "hp", 3500, 0.7, 1e-4);
+      return norm(o, 0.65);
+    }
+    case "card9": {
+      const o = env(bp(white(0.16), (t) => 3e3 + 17e3 * t, 0.8), (t) => Math.min(1, t / 0.02) * Math.exp(-Math.max(0, t - 0.03) / 0.022));
+      puff(o, 0.062, 2e-3, 0.6, "bp", 1700, 0.9, 2e-4);
+      return norm(o, 0.6);
+    }
+    case "ivory": {
+      const o = buf(8);
+      const x = bp(pink(8), (t) => 1300 - 90 * t, 1.1);
+      add(o, env(x, (t) => (0.5 + 0.5 * Math.sin(TAU * (3.1 - 0.24 * t) * t) ** 2) * 0.35 * (1 - sm(6.4, 7.5, t))), 0, 1);
+      for (let t = 0.05, k = 0; t < 7.4; k++, t += 0.075 + (t / 7.5) ** 2.2 * 0.3) ring(o, t, [[2050 * rr(0.97, 1.03), 0.09, 5e-3], [3700, 0.08, 3e-3]], 1 - t / 11);
+      return norm(o, 0.55);
+    }
+    case "clack9": {
+      const o = buf(0.75);
+      for (const [t, g] of [[0, 1], [0.13, 0.7], [0.23, 0.55], [0.3, 0.4], [0.35, 0.28], [0.385, 0.2], [0.41, 0.14]]) ring(o, t, [[1950 * rr(0.96, 1.05), 0.4, 8e-3], [3480, 0.35, 5e-3], [5300, 0.18, 3e-3], [430, 0.2, 0.012]], g), puff(o, t, 9e-4, 0.25 * g, "hp", 2500, 0.7, 1e-4);
+      return norm(o, 0.65);
+    }
+    case "hoof": {
+      const o = buf(0.2);
+      drop(o, 0, 210, 92, 0.022, 0.8);
+      ring(o, 0, [[rr(430, 540), 0.25, 0.014], [rr(900, 1100), 0.1, 8e-3]]);
+      puff(o, 0, 0.012, 0.4, "lp", 900);
+      return norm(o, 0.7);
+    }
+    /* ---- tools and odds and ends ---- */
+    case "chain9": {
+      const o = buf(0.34);
+      for (let k = 0; k < 7; k++) ring(o, 0.01 + k * 0.034 + rr(0, 5e-3), [[rr(2500, 2900), 0.15, 5e-3], [rr(4100, 4700), 0.12, 4e-3], [980, 0.1, 6e-3]], rr(0.5, 1));
+      add(o, env(bp(pink(0.33), 750, 1), (t) => Math.sin(Math.PI * Math.min(1, t / 0.33)) ** 2), 0, 0.35);
+      return norm(o, 0.6);
+    }
+    case "tick9": {
+      const o = buf(0.05);
+      ring(o, 0, [[3650, 0.4, 2e-3], [6200, 0.3, 12e-4], [1500, 0.2, 25e-4]]);
+      return norm(o, 0.5);
+    }
+    case "torch9": {
+      const o = add(bp(pink(3), 1500, 0.5), hp(white(3), 3500), 0, 0.13);
+      add(o, lp(brown(3), 240), 0, 0.6);
+      env(o, (t) => 0.85 + 0.15 * Math.sin(t * 260) * Math.sin(t * 17));
+      for (let k = 0; k < 60; k++) puff(o, R() * 2.9, rr(6e-4, 3e-3), rr(0.1, 0.5), "bp", rr(1800, 6e3), 1.4, 2e-4);
+      return norm(loop(o, 0.3), 0.75);
+    }
+    case "ice9": {
+      const o = buf(1.5);
+      for (let k = 0; k < 9; k++) {
+        const t = k * 0.045 + R() * 0.05, g = rr(0.4, 1);
+        puff(o, t, 25e-4, 0.8 * g, "hp", 1800, 0.7, 1e-4);
+        ring(o, t, [[rr(1500, 2300), 0.2 * g, 0.03], [rr(3200, 5200), 0.2 * g, 0.018]]);
+      }
+      /* and that falling chirp a sheet of ice makes */
+      add(o, env(bp(white(0.5), (t) => 5200 * Math.exp(-t * 9) + 300, 7), dec(4e-3, 0.09)), 0.1, 1.2);
+      drop(o, 0.16, 120, 42, 0.13, 0.9);
+      add(o, env(lp(pink(0.9), 700), dec(0.01, 0.13)), 0.16, 0.8);
+      return norm(o, 0.9);
+    }
+    case "scrape": {
+      const o = buf(0.14);
+      for (let k = 0; k < 38; k++) puff(o, R() * 0.085, 7e-4, rr(0.2, 1), "bp", rr(2600, 7e3), 1.6, 1e-4);
+      return norm(env(o, (t) => Math.sin(Math.PI * Math.min(1, t / 0.12))), 0.5);
+    }
+    case "air_out": {
+      const o = add(env(bp(white(1.5), (t) => 3400 * Math.exp(-t * 0.9) + 500, 1.1), (t) => sm(0, 0.03, t) * (1 - sm(0.7, 1.45, t))), env(mouth(throat(1.5, (t) => 210 - 80 * t, 0.2, 0.4), [[700, 3, 1], [1600, 3, 0.5]]), (t) => sm(0.5, 0.9, t) * (1 - sm(1.2, 1.45, t)) * 0.3));
+      return norm(o, 0.6);
+    }
+    case "air_in": {
+      const o = buf(1.2);
+      for (let k = 0; k < 4; k++) add(o, env(bp(white(0.26), (t) => 1100 + 3600 * t + k * 130, 1.3), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2)) ** 1.4), k * 0.27, 1), ring(o, k * 0.27 + 0.205, [[340, 0.25, 0.012], [900, 0.14, 7e-3]]);
+      return norm(o, 0.6);
+    }
+    case "jet9": {
+      /* a cabin at height: air going past the skin, and the engines a long way back */
+      return pair(() => {
+        const o = add(lp(pink(6), 620), lp(brown(6), 150), 0, 0.9);
+        add(o, bp(pink(6), 2100, 0.5), 0, 0.09);
+        for (const [f, g] of [[87, 0.09], [88.4, 0.07], [174.6, 0.04], [262, 0.025]]) for (let i = 0; i < o.length; i++) o[i] += Math.sin(TAU * f * i / sr) * g * (0.8 + 0.2 * Math.sin(i / sr * 1.3));
+        return norm(loop(o, 0.8), 0.75);
+      });
+    }
+  }
+  return null;
+}
 var Audio2 = (() => {
   let ctx = null, master, musicBus, sfxBus, engineBus, engDuck = null, engMuff = null, verb, uwF = null, uwK = 0, songBus = null;
   const songSrc = /* @__PURE__ */ new WeakMap();
@@ -30122,10 +30877,19 @@ var Audio2 = (() => {
     engS.start();
   }
   function impulse(sec) {
+    sec = Math.min(sec, 2.6);
     const len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+      const d = b.getChannelData(ch), pre = Math.floor(ctx.sampleRate * 0.011);
+      let y = 0, y2 = 0;
+      for (let i = pre; i < len; i++) {
+        const t2 = i / ctx.sampleRate, k = 0.62 * Math.exp(-t2 * 2.1) + 0.05;
+        y += ((Math.random() * 2 - 1) - y) * k;
+        y2 += (y - y2) * 4e-3;
+        d[i] = (y - y2) * Math.exp(-t2 * 2.9) * (1 + 1.4 * Math.exp(-t2 * 14)) * Math.min(1, (i - pre) / 90);
+      }
+      /* the first few walls */
+      for (let q = 0; q < 7; q++) d[pre + Math.floor(ctx.sampleRate * (4e-3 + Math.random() * 0.06))] += (Math.random() - 0.5) * 0.9 * (1 - q / 9);
     }
     return b;
   }
@@ -30254,6 +31018,7 @@ var Audio2 = (() => {
     engVerbG.connect(verb);
     if (musicOn) startMusic();
     loadSamples();
+    setTimeout(() => EARLY9.forEach(ask9), 400);
   }
   function send(node, dry, wet, bus) {
     const d = ctx.createGain();
@@ -30266,6 +31031,21 @@ var Audio2 = (() => {
     w2.connect(verb);
   }
   function pad3(t2, m, dur, v) {
+    if (use9("chimes") && B9.pad) {
+      const s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = B9.pad[0];
+      s.loop = true;
+      s.playbackRate.value = Math.pow(2, (m - 57) / 12);
+      g.gain.setValueAtTime(0, t2);
+      g.gain.linearRampToValueAtTime(v * 3.1 * Math.pow(2, (57 - m) / 24), t2 + 1.8);
+      g.gain.setValueAtTime(v * 3.1 * Math.pow(2, (57 - m) / 24), t2 + dur);
+      g.gain.linearRampToValueAtTime(0, t2 + dur + 2.2);
+      s.connect(g);
+      send(g, 0.7, 0.35, musicBus);
+      s.start(t2, Math.random() * 3);
+      s.stop(t2 + dur + 2.4);
+      return;
+    }
     const f = ctx.createBiquadFilter();
     f.type = "lowpass";
     f.frequency.setValueAtTime(600, t2);
@@ -30289,6 +31069,10 @@ var Audio2 = (() => {
     send(g, 0.6, 0.5, musicBus);
   }
   function pluck(t2, m, v, bus = musicBus, decay = 0.9) {
+    if (use9("chimes") && B9.mallet) {
+      play9("mallet", { v: v * 1.45, r: Math.pow(2, (m - 81) / 12), at: Math.max(0, t2 - ctx.currentTime), wet: 0.34, bus, len: decay < 0.4 ? decay * 2.2 : 0 });
+      return;
+    }
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t2);
     g.gain.linearRampToValueAtTime(v, t2 + 8e-3);
@@ -30388,6 +31172,11 @@ var Audio2 = (() => {
   }
   function shiftClunk(upshift, thr) {
     if (!ctx) return;
+    if (use9("gear")) {
+      play9("clunk", { v: 0.1 + thr * 0.09, r: upshift ? 1 : 1.14, wet: 0, bus: engDuck || engineBus });
+      if (upshift && thr > 0.7) backfire(0.35);
+      return;
+    }
     const t2 = ctx.currentTime + 5e-3, g = ctx.createGain();
     g.gain.setValueAtTime(0.05 + thr * 0.04, t2);
     g.gain.exponentialRampToValueAtTime(1e-4, t2 + 0.09);
@@ -30407,6 +31196,7 @@ var Audio2 = (() => {
   }
   function blowOff(p) {
     if (!ctx) return;
+    if (use9("gear")) return play9("blow", { v: 0.15 * p, wet: 0.03, bus: engDuck || engineBus });
     const t2 = ctx.currentTime + 0.01, src = ctx.createBufferSource();
     src.buffer = noiseBuf();
     src.playbackRate.value = 1.2;
@@ -30427,6 +31217,7 @@ var Audio2 = (() => {
   }
   function backfire(v) {
     if (!ctx) return;
+    if (use9("gear")) return play9("pop9", { v: 0.3 * v, r: 0.85 + Math.random() * 0.35, wet: 0.06, bus: engDuck || engineBus });
     const t2 = ctx.currentTime + 5e-3;
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf();
@@ -30453,7 +31244,322 @@ var Audio2 = (() => {
     o.start(t2);
     o.stop(t2 + 0.12);
   }
-  return {
+  /* ---------- the made sounds: asked for from the helper thread when they're first wanted (the everyday ones straight away), kept, and played with a
+     little variety. OFF9 holds the ones you've put back to how they used to be ---------- */
+  const SR9 = 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
+  const EARLY9 = ["mallet", "eng_car", "relay_on", "relay_off", "clunk", "blow", "pop9", "squeal", "st_hard", "st_grass", "st_wood", "land9", "jump9", "pad", "g_mg", "g_shot", "g_big", "blast", "wail", "yelp", "wind9", "hit_p", "swish", "wash9", "squelch", "horn_long", "horn_short", "rails", "xing", "gong", "rain9", "shore"];
+  let OFF9 = {}, WK9 = null, DEMO9 = 0, INDEMO = false;
+  try {
+    OFF9 = JSON.parse(localStorage.getItem("osm.snd9") || "{}") || {};
+  } catch {
+  }
+  const use9 = (g) => !OFF9[g];
+  function got9(name, k, chans) {
+    if (!ctx) return;
+    const b = ctx.createBuffer(chans.length, chans[0].length, SR9);
+    chans.forEach((c, i) => b.copyToChannel(c, i));
+    (B9[name] || (B9[name] = []))[k] = b;
+    if (k === 0) {
+      const now = performance.now();
+      for (const [t, a] of WAIT9[name] || []) if (now - t < 350) play9(...a);
+      delete WAIT9[name];
+    }
+  }
+  function ask9(name) {
+    if (ASK9[name]) return;
+    ASK9[name] = 1;
+    if (WK9 === null) try {
+      WK9 = new Worker(URL.createObjectURL(new Blob(["var M = " + sfxMake.toString() + "; onmessage = (e) => { const [n, k, r] = e.data; let x = null; try { x = M(n, k, r); } catch (q) {} if (!x) return; if (!Array.isArray(x)) x = [x]; postMessage([n, k, x], x.map((c) => c.buffer)); };"], { type: "text/javascript" })));
+      WK9.onmessage = (e) => got9(...e.data);
+      /* no helper thread allowed here: do it in the gaps instead */
+      WK9.onerror = () => {
+        WK9 = 0;
+        for (const k in ASK9) if (!B9[k]) delete ASK9[k], ask9(k);
+      };
+    } catch {
+      WK9 = 0;
+    }
+    for (let k = 0; k < (VAR9[name] || 1); k++) {
+      if (WK9) WK9.postMessage([name, k, SR9]);
+      else setTimeout(() => {
+        const x = sfxMake(name, k, SR9);
+        if (x) got9(name, k, Array.isArray(x) ? x : [x]);
+      }, 60 * Object.keys(ASK9).length + k * 40);
+    }
+  }
+  /* o: { v loudness, r pitch, wet echo, bus, at seconds from now, k which one, lp muffle it above this, len cut it short } */
+  function play9(name, o = {}) {
+    if (!ctx) return true;
+    const L = B9[name];
+    if (!L || !L[0]) {
+      ask9(name);
+      (WAIT9[name] || (WAIT9[name] = [])).push([performance.now() + (o.at || 0) * 1e3, [name, o]]);
+      return true;
+    }
+    const v = o.v ?? 1;
+    if (!(v > 4e-3)) return true;
+    let k = o.k;
+    if (k == null || !L[k]) {
+      k = Math.random() * L.length | 0;
+      if (k === LAST9[name]) k = (k + 1) % L.length;
+      if (!L[k]) k = 0;
+      LAST9[name] = k;
+    }
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t2 = ctx.currentTime + 2e-3 + (o.at || 0), r = o.r ?? 0.95 + Math.random() * 0.1;
+    s.buffer = L[k];
+    s.playbackRate.value = r;
+    g.gain.value = v;
+    if (o.lp) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = o.lp;
+      s.connect(f);
+      f.connect(g);
+    } else s.connect(g);
+    send(g, 1, o.wet ?? 0.08, o.bus || sfxBus);
+    s.start(t2);
+    if (o.len) {
+      g.gain.setValueAtTime(v, t2 + o.len * 0.6);
+      g.gain.linearRampToValueAtTime(0, t2 + o.len);
+      s.stop(t2 + o.len + 0.02);
+    }
+    s.onended = () => g.disconnect();
+    return true;
+  }
+  /* one that goes round and round: made the first time it's wanted, silent when it isn't, and put away after a while */
+  function loop9(key2, name, v, o = {}) {
+    let H3 = LP9[key2];
+    if (v < 2e-3 && !H3) return null;
+    const t2 = ctx.currentTime;
+    if (H3 && H3.name !== name) {
+      H3.g.gain.setTargetAtTime(0, t2, 0.05);
+      H3.s.stop(t2 + 0.4);
+      H3 = LP9[key2] = null;
+    }
+    if (!H3) {
+      if (!B9[name] || !B9[name][0]) return ask9(name), null;
+      H3 = LP9[key2] = { name, s: ctx.createBufferSource(), g: ctx.createGain(), f: ctx.createBiquadFilter() };
+      H3.s.buffer = B9[name][0];
+      H3.s.loop = true;
+      H3.g.gain.value = 0;
+      H3.f.type = "lowpass";
+      H3.f.frequency.value = o.lp || 15e3;
+      H3.s.connect(H3.f);
+      H3.f.connect(H3.g);
+      send(H3.g, 1, o.wet ?? 0.05, o.bus || sfxBus);
+      H3.s.start(0, Math.random() * H3.s.buffer.duration);
+    }
+    const tc = o.tc || 0.12;
+    H3.g.gain.setTargetAtTime(v, t2, tc);
+    if (o.lp) H3.f.frequency.setTargetAtTime(o.lp, t2, tc);
+    if (o.r) H3.s.playbackRate.setTargetAtTime(o.r, t2, o.rt || tc);
+    if (v < 2e-3) {
+      if (!H3.quiet) H3.quiet = t2;
+      else if (t2 - H3.quiet > 4) H3.s.stop(), H3.g.disconnect(), LP9[key2] = null;
+    } else H3.quiet = 0;
+    return H3;
+  }
+  /* the engine, by kind. hz: how many cylinders fire a second */
+  function eng9(R5, thr, active) {
+    if (!use9("engine")) return loop9("eng", LP9.eng ? LP9.eng.name : "eng_car", 0), false;
+    const kind = profile2 > 1.4 ? "small" : profile2 > 1.1 ? "race" : profile2 < 0.9 ? "big" : "car", hz = (kind === "race" ? 62 + R5 * 350 : kind === "small" ? 44 + R5 * 230 : kind === "big" ? 27 + R5 * 118 : 32 + R5 * 172) * (1 + (R5 < 0.25 ? 0.012 * Math.sin(ctx.currentTime * 5.1) : 0));
+    return !!loop9("eng", "eng_" + kind, active ? 0.085 + thr * 0.13 + R5 * 0.05 : 0, { r: hz / 100, rt: 0.035, lp: 520 + thr * 4300 + R5 * 1900, tc: 0.06, wet: 0, bus: engDuck || engineBus });
+  }
+  function snd9(API) {
+    const wrap = (k, grp, fn, cont) => {
+      const old = API[k];
+      API[k] = function(...a) {
+        if (!ctx) return old && old.apply(API, a);
+        /* something's being tried out in the settings: nothing else touches it meanwhile */
+        if (cont && DEMO9 > performance.now() && !INDEMO) return;
+        if (use9(grp)) {
+          if (cont && API["_o" + k]) API["_o" + k] = 0, old.call(API, ...cont);
+          return fn.apply(API, a);
+        }
+        if (cont) {
+          if (!API["_o" + k]) for (const q of Array.isArray(LOOPS[k]) ? LOOPS[k] : []) LP9[q] && loop9(q, LP9[q].name, 0);
+          API["_o" + k] = 1;
+        }
+        return old && old.apply(API, a);
+      };
+    }, LOOPS = { siren: ["wail", "yelp"], alarm: ["alarm"], trainRumble: ["rails"], rain: ["rain"], wind: ["wind"], water: ["water"], crowd: ["cheer", "boo"] }, P = play9;
+    wrap("siren", "siren", (l = 0) => {
+      const y = ctx.currentTime % 13.5 > 9.2;
+      loop9("wail", "wail", y ? 0 : l * 0.13, { wet: 0.22, lp: 1800 + l * 9e3, r: 1, tc: 0.05 });
+      loop9("yelp", "yelp", y ? l * 0.13 : 0, { wet: 0.22, lp: 1800 + l * 9e3, r: 1, tc: 0.05 });
+    }, [0]);
+    wrap("alarm", "alarm", (l = 0) => loop9("alarm", "burglar", l * 0.2, { wet: 0.2, tc: 0.03, r: 1 }), [0]);
+    wrap("trainHorn", "train", (v = 1, urgent = false) => {
+      if (v < 0.02) return;
+      const o = (n, at, r = 1) => P(n, { v: Math.min(1, v) * 0.3, at, r, wet: 0.3, lp: 900 + v * 7e3 });
+      urgent ? (o("horn_short", 0), o("horn_short", 0.75), o("horn_long", 1.5)) : (o("horn_long", 0), o("horn_short", 2.25));
+    });
+    wrap("tramBell", "train", (v = 1) => {
+      if (v >= 0.02) P("gong", { v: v * 0.4, r: 1, wet: 0.18 }), P("gong", { v: v * 0.34, r: 1, at: 0.26, wet: 0.18 });
+    });
+    wrap("xingBell", "train", (v = 1) => v < 0.02 || P("xing", { v: v * 0.3, r: 1, wet: 0.12 }));
+    wrap("trainRumble", "train", (v = 0) => loop9("rails", "rails", Math.min(1, v) * 0.75, { r: 0.72 + v * 0.42, lp: 500 + v * 5e3, tc: 0.15 }), [0]);
+    wrap("hejnal", "train", (v = 1) => P("bugle", { v: 0.45 * v, r: 1, wet: 0.4 }));
+    wrap("rain", "weather", (l = 0) => (l = Math.max(0, Math.min(1, l)), loop9("rain", "rain9", l * l * 0.34 + l * 0.07, { bus: AB.rain, wet: 0.06, lp: 2200 + l * 1e4, r: 1, tc: 0.5 })), [0]);
+    wrap("wind", "weather", (sp = 0, fly = false) => {
+      const k = Math.max(0, Math.min(1, (Math.abs(sp) - 8) / (fly ? 60 : 50)));
+      loop9("wind", "wind9", k * k * (fly ? 0.6 : 0.36), { bus: AB.wind, wet: 0.04, lp: 420 + k * 3600, r: 0.85 + k * 0.45, tc: 0.4 });
+    }, [0]);
+    wrap("water", "weather", (l = 0) => loop9("water", "shore", Math.max(0, Math.min(1, l)) * 0.55, { bus: AB.water, wet: 0.1, tc: 0.8, r: 1 }), [0]);
+    wrap("thunder", "weather", (v = 1) => P("thunder9", { v: 0.24 + 0.34 * v, k: v > 0.7 ? 0 : 1, wet: 0.35, lp: v > 0.7 ? 9e3 : 500 + v * 2200 }));
+    wrap("crowd", "crowd", (m = 0, l = 0) => {
+      loop9("cheer", "cheer9", m === 1 ? l * 0.4 : 0, { wet: 0.3, tc: 0.3, r: 1 });
+      loop9("boo", "boo9", m === 2 ? l * 0.34 : 0, { wet: 0.3, tc: 0.3, r: 1 });
+    }, [0, 0, 0]);
+    wrap("blink", "blinker", (on) => P(on ? "relay_on" : "relay_off", { v: on ? 0.3 : 0.24, r: 0.98 + Math.random() * 0.04, wet: 0.02 }));
+    wrap("gun", "guns", (fx, v = 1, id = "") => {
+      if (v < 0.02) return;
+      const far = v < 0.45 ? 700 + v * 9e3 : 0, o = (n, g, r, len) => P(n, { v: g * v * 0.72, r: r * (0.96 + Math.random() * 0.08), wet: 0.12, lp: far, len });
+      if (fx === "shot") o("g_shot", 0.7, id === "sawnoff" ? 0.9 : id === "auto12" ? 1.08 : 1, id === "auto12" ? 0.42 : 0);
+      else if (fx === "rocket") o("g_rocket", 0.7, 1);
+      else if (fx === "mine") o("g_mine", 0.4, 1);
+      else if (fx === "rail") play("laser", 0.7 * v, 0.8, 0.3), o("g_big", 0.4, 1.7);
+      else {
+        const w2 = { sniper: ["g_big", 0.85, 0.8], rifle: ["g_big", 0.7, 1.05], deagle: ["g_big", 0.66, 1.18], revolver: ["g_big", 0.62, 1.1], lmg: ["g_mg", 0.55, 0.82, 0.4], kalash: ["g_mg", 0.58, 0.88, 0.5], carbine: ["g_mg", 0.52, 1.05, 0.5], minigun: ["g_mg", 0.42, 0.95, 0.26], smg: ["g_mg", 0.42, 1.3, 0.35], uzi: ["g_mg", 0.42, 1.24, 0.35], tec9: ["g_mg", 0.42, 1.34, 0.35] }[id] || ["g_mg", 0.55, 1.12];
+        o(...w2);
+      }
+    });
+    wrap("boom", "guns", (size = 1, v = 1) => {
+      if (v < 0.02) return;
+      const had = play("explode", Math.min(1.1, 0.45 + size * 0.16) * v, Math.max(0.6, 1.15 - size * 0.09) * (0.94 + Math.random() * 0.12), 0.35);
+      P("blast", { v: Math.min(0.85, 0.34 + size * 0.08) * (had ? 0.7 : 1) * v, r: Math.max(0.68, 1.12 - size * 0.07), wet: 0.3, lp: v < 0.5 ? 500 + v * 6e3 : 0 });
+    });
+    wrap("body", "moves", function(kind, v = 1) {
+      if (kind === "jump") P("jump9", { v: 0.32 * v });
+      else if (kind === "land") P("land9", { v: 0.42 * v });
+      else if (kind === "kiss") P("kiss9", { v: 0.42 * v });
+      else if (kind === "swing") P("swish", { v: 0.34 * v });
+      else if (kind === "punch" || kind === "kick") P("swish", { v: 0.16 * v }), P(kind === "kick" ? "hit_k" : "hit_p", { v: 0.5 * v, at: 0.03 });
+      else return bodyOld.call(API, kind, v);
+    });
+    const kinds = { hard: "st_hard", grass: "st_grass", wood: "st_wood", snow: "st_snow" };
+    API.foot = (kind = "hard", v = 0.3) => {
+      if (ctx && use9("steps")) P(kinds[kind] || kinds.hard, { v, r: 0.9 + Math.random() * 0.2, wet: kind === "wood" ? 0.1 : 0.03 });
+    };
+    API.step = (v = 0.25) => API.foot("wood", v);
+    wrap("bong", "smoke", (v = 1) => P("bong9", { v: 0.34 * v }));
+    wrap("exhale", "smoke", (v = 1) => P("breath_out", { v: 0.36 * v }));
+    wrap("cough", "smoke", (v = 1) => P("cough9", { v: 0.4 * v }));
+    wrap("woof", "animals", (v = 1) => P("woof9", { v: 0.6 * v }));
+    wrap("meow", "animals", (v = 1) => P("meow9", { v: 0.42 * v }));
+    wrap("squish", "animals", (v = 1) => v < 0.02 || P("squelch", { v: 0.5 * v }));
+    wrap("birdStrike", "animals", (v = 1) => v < 0.02 || P("squawk", { v: 0.5 * v }));
+    wrap("wash", "weather", (p = 1) => P("wash9", { v: Math.min(1.1, 0.25 + 0.5 * p), r: 1.15 - 0.2 * Math.min(1, p) + Math.random() * 0.1 }));
+    wrap("pop", "tools", (v = 1) => v < 0.02 || P("pop_s", { v: 0.6 * v, wet: 0.2 }));
+    wrap("torch", "tools", (dur = 2.2, v = 1) => {
+      const b = B9.torch9 && B9.torch9[0];
+      if (!b) return ask9("torch9"), torchOld.call(API, dur, v);
+      const s = ctx.createBufferSource(), g = ctx.createGain(), t2 = ctx.currentTime;
+      s.buffer = b;
+      s.loop = true;
+      g.gain.setValueAtTime(0, t2);
+      g.gain.linearRampToValueAtTime(0.42 * v, t2 + 0.12);
+      g.gain.setValueAtTime(0.42 * v, t2 + dur);
+      g.gain.linearRampToValueAtTime(0, t2 + dur + 0.2);
+      s.connect(g);
+      send(g, 1, 0.1, sfxBus);
+      s.start(t2);
+      s.stop(t2 + dur + 0.25);
+      P("pop_s", { v: 0.16 * v, r: 0.6 });
+    });
+    wrap("iceBreak", "tools", (v = 1) => P("ice9", { v: 0.75 * v, wet: 0.2 }));
+    wrap("scratch", "tools", (v = 1) => P("scrape", { v: 0.24 * v }));
+    wrap("air", "tools", (out = true) => P(out ? "air_out" : "air_in", { v: 0.34, r: 1 }));
+    wrap("pedFx", "bike", (k, v = 1) => k === "bell" ? P("bikebell", { v: 0.36 * v, r: 1, wet: 0.12 }) : k === "tick" ? P("tick9", { v: 0.12 * v }) : P("chain9", { v: 0.2 * v }));
+    wrap("pool", "games", (k, v = 0.5, near = 1) => {
+      const q = Math.min(1, 0.15 + v) * near, M5 = { ball: ["ball9", 0.6], rail: ["rail9", 0.45], pin: ["pin9", 0.55], hit: ["strike9", 0.8], deck: ["thump9", 0.2, 1.7], wall: ["thump9", 0.26, 1.35], rumble: ["roll9", 0.6], thud: ["thump9", 0.75], pit: ["thump9", 0.75, 0.9], gutter: ["roll9", 0.8, 0.8], dthrow: ["swish", 0.12, 1.5], dhit: ["dart9", 0.6], dwire: ["wire9", 0.34], dwood: ["thump9", 0.45, 1.6], cue: ["cue9", 0.5] }[k];
+      if (k === "dpop") return poolOld.call(API, k, v, near);
+      const [n, g, r = 1] = M5 || ["pocket9", 0.55];
+      P(n, { v: g * q, r: r * (0.95 + Math.random() * 0.1), wet: 0.07 });
+    });
+    wrap("casino", "casino", (kind, v = 1, n = 1) => {
+      if (v < 0.02) return;
+      const c = (m, o) => P(m, { r: 1, wet: 0.1, ...o, v: (o.v || 0.4) * v });
+      if (kind === "reels") c("reels9", { v: 0.4 });
+      else if (kind === "stop") c("stop9", { v: 0.4, r: 0.95 + Math.random() * 0.1 });
+      else if (kind === "win") {
+        const L = Math.min(4, n), t2 = ctx.currentTime + 0.01;
+        for (let k = 0; k < 6 + L * 3; k++) pluck(t2 + k * 0.085, 76 + [0, 4, 7, 12, 7, 4][k % 6] + (k / 6 | 0) * 2, 0.07 * v, sfxBus, 0.8);
+        for (let k = 0; k < L; k++) c("coins", { v: 0.34, at: 0.25 + k * 0.8 });
+      } else if (kind === "ball") c("ivory", { v: 0.3 });
+      else if (kind === "drop") c("clack9", { v: 0.5 });
+      else if (kind === "card") for (let k = 0; k < n; k++) c("card9", { v: 0.4, at: k * 0.16, r: 0.95 + Math.random() * 0.1 });
+      else if (kind === "chips") for (let k = 0; k < 3 + n; k++) c("chip9", { v: 0.3, at: k * 0.06 + Math.random() * 0.02, r: 0.94 + Math.random() * 0.12 });
+      else if (kind === "bell") for (let k = 0; k < 9; k++) c("xing", { v: 0.26, at: k * 0.115, r: 1.5 });
+      else if (kind === "hooves") {
+        for (let at = 0; at < Math.min(4, n); at += 0.4) for (const o of [0, 0.075, 0.16, 0.225]) c("hoof", { v: 0.3, at: at + o + Math.random() * 0.012, r: 0.9 + Math.random() * 0.2 });
+      } else if (kind === "cheer") c("cheer9", { v: 0.4, len: 3, wet: 0.25 });
+      else return casinoOld.call(API, kind, v, n);
+    });
+    /* the cabin of an airliner */
+    const jet = { v: 0, r: 1 };
+    API.cabin = /* @__PURE__ */ ((old, oldSet) => {
+      API.cabinSet = (k, r) => {
+        if (!ctx) return;
+        if (!use9("train") || !jet.on) return oldSet.call(API, k, r);
+        loop9("jet", "jet9", 0.16 + 0.3 * k + 0.05 * Math.min(2, r), { r: 0.86 + 0.22 * k, lp: 700 + 2600 * k + 500 * Math.min(1.5, r), tc: 0.35, wet: 0 });
+      };
+      return (on) => {
+        if (!ctx) return;
+        if (!use9("train")) return jet.on = false, old.call(API, on);
+        jet.on = !!on;
+        if (on) loop9("jet", "jet9", 0.2, { tc: 0.9, wet: 0 });
+        else if (LP9.jet) loop9("jet", "jet9", 0, { tc: 0.25 });
+      };
+    })(API.cabin, API.cabinSet);
+    /* ---- the sound check in the settings: hear one, and put any of them back ---- */
+    const run = (ms, fn, end) => {
+      DEMO9 = performance.now() + ms;
+      const t0 = performance.now(), T3 = setInterval(() => {
+        const t2 = performance.now() - t0;
+        INDEMO = true;
+        try {
+          t2 < ms - 60 ? fn(t2 / ms) : end();
+        } catch {
+        }
+        INDEMO = false;
+        if (t2 >= ms - 60) clearInterval(T3);
+      }, 40);
+    }, seq = (...L) => L.forEach(([t, f]) => setTimeout(f, t));
+    API.check = [
+      ["engine", "Engine", () => run(4200, (k) => API.engine(4 + 44 * k, k < 0.8 ? 1 : 0, 0, true, 52), () => API.engine(0, 0, 0, false))],
+      ["tyres", "Tyre squeal", () => run(1700, (k) => API.engine(14, 0.2, 4 + 9 * Math.sin(k * 3.14), true, 52), () => API.engine(0, 0, 0, false))],
+      ["gear", "Gear changes, turbo and backfires", () => (shiftClunk(true, 0.5), seq([500, () => blowOff(1)], [1200, () => backfire(1)], [1330, () => backfire(0.7)], [1500, () => backfire(0.9)]))],
+      ["blinker", "Indicators", () => seq([0, () => API.blink(true)], [360, () => API.blink(false)], [720, () => API.blink(true)], [1080, () => API.blink(false)])],
+      ["steps", "Footsteps", () => ["hard", "hard", "hard", "grass", "grass", "grass", "wood", "wood", "wood"].forEach((k, i) => setTimeout(() => API.foot(k, 0.34), i * 330))],
+      ["moves", "Jumping, landing and fighting", () => (API.body("jump"), seq([550, () => API.body("land")], [1100, () => API.body("punch")], [1600, () => API.body("kick")]))],
+      ["guns", "Guns and explosions", () => (API.gun("mg", 1, "pistol"), seq([500, () => API.gun("shot", 1, "pump")], ...[1500, 1600, 1700, 1800].map((t) => [t, () => API.gun("mg", 1, "carbine")]), [2300, () => API.gun("mg", 1, "sniper")], [3400, () => API.boom(3, 1)]))],
+      ["siren", "Police and ambulance siren", () => run(4600, () => API.siren(0.6), () => API.siren(0))],
+      ["alarm", "Burglar alarm", () => run(1800, () => API.alarm(0.7), () => API.alarm(0))],
+      ["train", "Trains, trams, planes and the bugle", () => (API.tramBell(1), seq([900, () => API.trainHorn(1)], [4300, () => API.xingBell(1)], [4800, () => API.xingBell(1)]))],
+      ["bike", "Bicycles", () => (API.pedFx("push"), seq([500, () => API.pedFx("push")], [1100, () => API.pedFx("bell")]))],
+      ["weather", "Rain, wind, thunder and water", () => (API.thunder(1), run(6500, (k) => (API.rain(k < 0.5 ? 0.8 : 0), API.wind(k > 0.35 && k < 0.7 ? 45 : 0), API.water(k > 0.65 ? 1 : 0)), () => (API.rain(0), API.wind(0), API.water(0))))],
+      ["chimes", "Chimes and the menu music", () => (API.chime(0), seq([900, () => API.chime(5)], [1800, () => API.chime(12)]))],
+      ["crowd", "Crowds", () => run(4200, (k) => API.crowd(k < 0.55 ? 1 : 2, 0.8, 0.04), () => API.crowd(0, 0, 0))],
+      ["smoke", "Bong, breathing out, coughing", () => (API.bong(), seq([3500, () => API.exhale()], [5600, () => API.cough()]))],
+      ["animals", "Dog, cat, birds and squished things", () => (API.woof(), seq([1100, () => API.meow()], [2400, () => API.birdStrike()], [3200, () => API.squish()]))],
+      ["games", "Pool, bowling and darts", () => (API.pool("cue", 0.8), seq([250, () => API.pool("ball", 0.9)], [700, () => API.pool("else", 0.8)], [1700, () => API.pool("hit", 1)], [2800, () => API.pool("dhit", 0.8)], [3200, () => API.pool("dwire", 0.8)]))],
+      ["casino", "Casino", () => (API.casino("reels"), seq([1600, () => API.casino("stop")], [1900, () => API.casino("win", 1, 2)], [4300, () => API.casino("chips")], [4900, () => API.casino("card", 1, 2)]))],
+      ["tools", "Balloons, ice, scratch cards and the cutter", () => (API.pop(), seq([500, () => API.iceBreak()], [1700, () => API.scratch()], [2200, () => API.torch(1.4)], [4100, () => API.air(false)]))]
+    ];
+    API.isNew = (g) => use9(g);
+    API.setNew = (g, on) => {
+      if (on) delete OFF9[g];
+      else OFF9[g] = 1;
+      try {
+        localStorage.setItem("osm.snd9", JSON.stringify(OFF9));
+      } catch {
+      }
+    };
+    API.made = () => Object.keys(B9).length;
+    return API;
+  }
+  const API9 = {
     init,
     get ready() {
       return !!ctx;
@@ -30512,7 +31618,7 @@ var Audio2 = (() => {
       engMuff.frequency.setTargetAtTime(k > 0.95 ? 2e4 : 250 + k * 2600, t2, 0.25);
     },
     engine(speed, throttle, slip, active, top = 52) {
-      if (!ctx) return GB;
+      if (!ctx || DEMO9 > performance.now() && !INDEMO) return GB;
       const t2 = ctx.currentTime, now = performance.now() / 1e3, dt = Math.min(0.1, Math.max(1e-3, now - (GB.last || now)));
       GB.last = now;
       const s = Math.abs(speed), T3 = Math.max(20, top), up = [0, 0.2, 0.34, 0.49, 0.64, 0.8, 1.08].map((k) => k * T3);
@@ -30542,12 +31648,12 @@ var Audio2 = (() => {
       engOsc1.frequency.setTargetAtTime(f, t2, 0.03);
       engOsc2.frequency.setTargetAtTime(f * 2.01, t2, 0.03);
       engFilter.frequency.setTargetAtTime(280 + thr * 1100 + R5 * 700, t2, 0.06);
-      const real = !!engS;
-      engGain.gain.setTargetAtTime(active ? (0.05 + thr * 0.07) * (real ? 0.35 : 1) : 0, t2, 0.06);
+      const real = !!engS, n9 = eng9(R5, thr, active);
+      engGain.gain.setTargetAtTime(active && !n9 ? (0.05 + thr * 0.07) * (real ? 0.35 : 1) : 0, t2, 0.06);
       if (real) {
         engS.playbackRate.setTargetAtTime((0.48 + R5 * 1.15) * profile2, t2, 0.04);
         engSF.frequency.setTargetAtTime(650 + thr * 2900 + R5 * 1200, t2, 0.06);
-        engSG.gain.setTargetAtTime(active ? 0.15 + thr * 0.22 + R5 * 0.05 : 0, t2, 0.06);
+        engSG.gain.setTargetAtTime(active && !n9 ? 0.15 + thr * 0.22 + R5 * 0.05 : 0, t2, 0.06);
       }
       const want = active ? Math.max(0, thr * (R5 - 0.25) * 1.6) : 0;
       GB.press += (Math.min(1, want) - GB.press) * Math.min(1, dt * (want > GB.press ? 2.2 : 6));
@@ -30566,10 +31672,12 @@ var Audio2 = (() => {
         GB.pops--;
         GB.popT = 0.06 + Math.random() * 0.16;
       }
-      noiseGain.gain.setTargetAtTime(active ? Math.min(0.1, slip * 9e-3) : 0, t2, 0.06);
+      const ty9 = use9("tyres");
+      noiseGain.gain.setTargetAtTime(active && !ty9 ? Math.min(0.1, slip * 9e-3) : 0, t2, 0.06);
       const sq = active ? Math.max(0, Math.min(1, (slip - 3.5) / 8)) : 0;
       squealF.frequency.setTargetAtTime(950 + sq * 350 + Math.sin(now * 23) * 60, t2, 0.03);
-      squealG.gain.setTargetAtTime(sq * sq * 0.09, t2, 0.05);
+      squealG.gain.setTargetAtTime(ty9 ? 0 : sq * sq * 0.09, t2, 0.05);
+      loop9("squeal", "squeal", ty9 ? sq * (0.35 + 0.65 * sq) * 0.24 : 0, { r: 0.84 + sq * 0.24 + Math.min(0.12, s * 25e-4), lp: 1500 + sq * 6e3, tc: 0.05, wet: 0.02, bus: engDuck || engineBus });
       return GB;
     },
     // under water (0..1): muffle everything; 1 = head fully under
@@ -32040,6 +33148,8 @@ var Audio2 = (() => {
       if (ctx) ctx.resume();
     }
   };
+  const bodyOld = API9.body, poolOld = API9.pool, casinoOld = API9.casino, torchOld = API9.torch;
+  return snd9(API9);
 })();
 
 // js/roofphotos.js
@@ -79509,28 +80619,149 @@ init_season();
 
 // js/post.js
 import * as THREE35 from "three";
-var LOOKS = {
-  cinematic: { bloom: 0.3, thr: 0.76, knee: 0.28, contrast: 1.1, sat: 1.14, warm: 0.028, cool: 0.035, vig: 0.2, grain: 0.028, ca: 16e-4, sharp: 0.32, lift: 6e-3 },
-  // photo mode extras
-  warm: { bloom: 0.38, thr: 0.72, knee: 0.3, contrast: 1.08, sat: 1.06, warm: 0.085, cool: 0, vig: 0.26, grain: 0.03, ca: 14e-4, sharp: 0.3, lift: 0.012 },
-  noir: { bloom: 0.25, thr: 0.78, knee: 0.3, contrast: 1.28, sat: 0, warm: 0, cool: 0, vig: 0.42, grain: 0.06, ca: 0, sharp: 0.45, lift: 0.02 },
-  vivid: { bloom: 0.42, thr: 0.7, knee: 0.3, contrast: 1.16, sat: 1.28, warm: 0.02, cool: 0.03, vig: 0.15, grain: 0.018, ca: 12e-4, sharp: 0.4, lift: 0 },
-  // visual styles (Settings > Visual style). st: 1 cel, 2 comic, 3 sketch, 4 retro pixel, 5 neon, 6 noir ink
-  //   line: outline width, ink: how dark/strong outlines are, cedge: extra lines from sharp colour changes, bands: shading steps
-  cel: { st: 1, bloom: 0.2, thr: 0.8, knee: 0.25, contrast: 1.05, sat: 1.32, warm: 0.02, cool: 0.02, vig: 0.1, grain: 0, ca: 0, sharp: 0.12, lift: 0, line: 1.3, ink: 0.9, cedge: 0.35, bands: 4 },
-  comic: { st: 2, bloom: 0.18, thr: 0.8, knee: 0.25, contrast: 1.1, sat: 1.45, warm: 0.03, cool: 0, vig: 0.08, grain: 0, ca: 0, sharp: 0.1, lift: 0, line: 1.5, ink: 1, cedge: 0.55, bands: 3 },
-  sketch: { st: 3, bloom: 0.08, thr: 0.85, knee: 0.25, contrast: 1.12, sat: 0.9, warm: 0, cool: 0, vig: 0.16, grain: 0.012, ca: 0, sharp: 0, lift: 0, line: 1.1, ink: 0.85, cedge: 0.7, bands: 4 },
-  retro: { st: 4, bloom: 0.22, thr: 0.78, knee: 0.3, contrast: 1.08, sat: 1.2, warm: 0.02, cool: 0.03, vig: 0.1, grain: 0, ca: 0, sharp: 0, lift: 0, line: 1, ink: 0, cedge: 0, bands: 0 },
-  neon: { st: 5, bloom: 0.85, thr: 0.5, knee: 0.3, contrast: 1.18, sat: 1.35, warm: 0, cool: 0, vig: 0.32, grain: 0.02, ca: 25e-4, sharp: 0.2, lift: 0, line: 1, ink: 1, cedge: 0.25, bands: 0 },
-  inknoir: { st: 6, bloom: 0.2, thr: 0.8, knee: 0.3, contrast: 1.2, sat: 0, warm: 0, cool: 0, vig: 0.35, grain: 0.05, ca: 0, sharp: 0.3, lift: 0.04, line: 1, ink: 0.75, cedge: 0.3, bands: 0 }
+/* ---------- the visual filters. Each look's colours are worked out once, on the processor, into a little cube of colour: 32 shades of red by 32 of
+   green by 32 of blue, and what each of them should turn into. The graphics chip then looks every pixel up in it, one read, however fancy the
+   grade is. (It used to do all the sums again for every pixel, every frame) ---------- */
+var G9 = {
+  cl: (v) => v < 0 ? 0 : v > 1 ? 1 : v,
+  ss: (a, b, v) => {
+    const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  },
+  lum: (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722,
+  /* a film's curve: k how steep in the middle, about p; the blacks lie down and the whites roll over instead of being cut off */
+  film: (x, k, p = 0.42) => {
+    const a = 1 / (1 + Math.exp(k * p)), b = 1 / (1 + Math.exp(-k * (1 - p)));
+    return (1 / (1 + Math.exp(-k * (x - p))) - a) / (b - a);
+  },
+  /* pull one family of colours somewhere: h the hue in the middle of it (0 red, 1/3 green, 2/3 blue), w how wide */
+  hue: (c) => {
+    const M = Math.max(...c), m = Math.min(...c), d = M - m;
+    if (d < 1e-5) return [0, 0];
+    const h = M === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : M === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+    return [h / 6, d / M];
+  },
+  near: (h, a, w) => {
+    const d = Math.abs((h - a + 1.5) % 1 - 0.5);
+    return d > w ? 0 : (1 - d / w) ** 2 * (1 + 2 * d / w);
+  },
+  sat: (c, s) => {
+    const l = G9.lum(c);
+    return c.map((v) => l + (v - l) * s);
+  },
+  /* tints for the dark, the middle and the light parts */
+  split: (c, S2, H3) => {
+    const l = G9.cl(G9.lum(c)), a = (1 - G9.ss(0, 0.55, l)) * G9.ss(0, 0.06, l), b = G9.ss(0.42, 0.95, l) * (1 - G9.ss(0.93, 1, l) * 0.7);
+    return c.map((v, i) => v + S2[i] * a + H3[i] * b);
+  }
 };
+var GRADES = {
+  /* a night at the pictures: dense, soft-shouldered, foliage a touch olive, blues a touch teal, faces left alone */
+  cinematic(c) {
+    const [h, s] = G9.hue(c), gr = G9.near(h, 0.31, 0.17) * s, bl = G9.near(h, 0.6, 0.14) * s, sk = G9.near(h, 0.07, 0.09) * s;
+    let o = [c[0] + gr * 0.035 * c[1] - bl * 0.03, c[1] - gr * 0.028 + bl * 0.022, c[2] - gr * 0.02 - bl * 0.018];
+    const l = G9.cl(G9.lum(o));
+    o = G9.sat(o, 1.17 + 0.06 * sk - 0.1 * gr - 0.22 * G9.ss(0.72, 1, l) - 0.2 * (1 - G9.ss(0, 0.16, l)));
+    o = o.map((v) => G9.cl(v) * 0.28 + G9.film(G9.cl(v), 5.2) * 0.72);
+    o = G9.split(o, [-0.022, 6e-3, 0.026], [0.03, 0.011, -0.022]);
+    return o.map((v) => 8e-3 + v * 0.982);
+  },
+  /* colours turned up where they're quiet, not where they're already shouting */
+  vivid(c) {
+    const [h, s] = G9.hue(c), bl = G9.near(h, 0.6, 0.16) * s, gr = G9.near(h, 0.31, 0.16) * s;
+    let o = G9.sat(c, 1.72 - 0.42 * s);
+    o = [o[0] - bl * 0.02, o[1] + bl * 5e-3 + gr * 0.012, o[2] + bl * 0.02 - gr * 0.015];
+    return o.map((v) => G9.cl(v) * 0.45 + G9.film(G9.cl(v), 4.9, 0.45) * 0.55).map((v) => v * 1.012);
+  },
+  /* the last half hour of sun */
+  warm(c) {
+    let o = [c[0] * 1.075 + 0.012, c[1] * 1.005, c[2] * 0.85];
+    const l = G9.cl(G9.lum(o));
+    o = G9.sat(o, 1.08 - 0.15 * G9.ss(0.75, 1, l));
+    o = o.map((v) => G9.cl(v) * 0.55 + G9.film(G9.cl(v), 4.5, 0.4) * 0.45);
+    o = G9.split(o, [0.012, -6e-3, 0.014], [0.045, 0.02, -0.035]);
+    return [0.02 + o[0] * 0.975, 0.014 + o[1] * 0.975, 0.018 + o[2] * 0.96];
+  },
+  /* silver on black. Seen through a red glass, so skies go dark and faces glow */
+  noir(c) {
+    const l = G9.cl(c[0] * 0.56 + c[1] * 0.36 + c[2] * 0.08), v = 0.12 * l + 0.88 * G9.film(l, 7.6, 0.47);
+    return G9.split([v, v, v], [-4e-3, 1e-3, 0.012], [0.012, 6e-3, -8e-3]).map((q) => 0.014 + q * 0.97);
+  },
+  /* a print that's been in a drawer since 1978 */
+  faded(c) {
+    let o = [c[0] * 0.95 + c[1] * 0.06, c[1] * 0.97 + c[0] * 0.02, c[2] * 0.88 + c[1] * 0.08];
+    o = G9.sat(o, 0.84).map((v) => G9.cl(v) * 0.6 + G9.film(G9.cl(v), 4.2) * 0.4);
+    o = G9.split(o, [-0.012, 0.016, 0.02], [0.03, 0.012, -0.03]);
+    return [0.062 + o[0] * 0.885, 0.066 + o[1] * 0.865, 0.082 + o[2] * 0.79];
+  },
+  /* most of the colour washed out, and what's left is hard */
+  gritty(c) {
+    const l = G9.cl(G9.lum(c)), k = G9.film(l, 5.6, 0.44), o = G9.sat(c, 0.6).map((v) => v * 0.45 + 0.55 * (l < 0.5 ? 2 * v * k : 1 - 2 * (1 - v) * (1 - k)));
+    return G9.split(o, [-8e-3, 3e-3, 0.014], [0.012, 0.01, -4e-3]);
+  },
+  cel(c) {
+    const [h, s] = G9.hue(c), o = G9.sat(c, 1.5 - 0.3 * s).map((v) => G9.cl(v) ** 0.94), l = G9.cl(G9.lum(o));
+    return G9.split(o, [-0.02, -5e-3, 0.05], [0.02, 0.012, -5e-3]).map((v) => v * (1 + 0.04 * l) + G9.near(h, 0.6, 0.15) * s * 0.015);
+  },
+  comic(c) {
+    const o = G9.sat(c, 1.75 - 0.5 * G9.hue(c)[1]).map((v) => G9.film(G9.cl(v), 4.6, 0.4));
+    return [o[0] * 0.97 + 0.03, o[1] * 0.955 + 0.022, o[2] * 0.9 + 0.012];
+  },
+  sketch: (c) => G9.sat(c, 1.25),
+  neon(c) {
+    const l = G9.cl(G9.lum(c)), s = G9.hue(c)[1], k = l * 0.62, M = [[0.035, 0.012, 0.09], [0.17, 0.045, 0.36], [0.62, 0.12, 0.62], [1, 0.62, 0.86]], x = k * 3, i = Math.min(2, x | 0), f = x - i, m = M[i].map((v, q) => v + (M[i + 1][q] - v) * f), keep = 0.4 + 0.45 * s * G9.ss(0.2, 0.7, l), v = G9.sat(c, 1.5);
+    return m.map((q, j) => q * (1 - keep) + v[j] * 0.82 * keep);
+  },
+  inknoir(c) {
+    const l = G9.cl(c[0] * 0.45 + c[1] * 0.45 + c[2] * 0.1);
+    return [l, l, l];
+  }
+};
+/* seven steps of each colour, like a sixteen-bit console. The dark steps lean blue */
+GRADES.retro = (c) => {
+  const o = G9.sat(c, 1.28).map((v) => G9.cl(v) * 0.6 + G9.film(G9.cl(v), 4.6, 0.45) * 0.4), l = G9.cl(G9.lum(o));
+  return [o[0], o[1], o[2] + 0.035 * (1 - G9.ss(0, 0.35, l))].map((v) => Math.round(G9.cl(v) * 6) / 6);
+};
+function gradeCube(name, N = 32) {
+  const f = GRADES[name] || GRADES.cinematic, D = new Uint8Array(N * N * N * 4), c = [0, 0, 0];
+  let o = 0;
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) {
+    c[0] = r / (N - 1);
+    c[1] = g / (N - 1);
+    c[2] = b / (N - 1);
+    const q = f(c);
+    D[o++] = Math.round(G9.cl(q[0]) * 255);
+    D[o++] = Math.round(G9.cl(q[1]) * 255);
+    D[o++] = Math.round(G9.cl(q[2]) * 255);
+    D[o++] = 255;
+  }
+  return D;
+}
+/* bloom: how much of the glow, thr and knee: where it starts, tint: the colour of the light that spills; vig, grain, ca (colour fringes), sharp.
+   st: a drawn style. line, ink: its outlines. cedge: lines from changes of colour too. bands: steps of shade */
+var LOOKS = {
+  cinematic: { bloom: 0.34, thr: 0.74, knee: 0.3, tint: [1.1, 0.96, 0.86], vig: 0.24, grain: 0.03, ca: 14e-4, sharp: 0.45 },
+  vivid: { bloom: 0.3, thr: 0.76, knee: 0.28, tint: [1, 1, 1], vig: 0.1, grain: 0, ca: 0, sharp: 0.6 },
+  warm: { bloom: 0.46, thr: 0.68, knee: 0.34, tint: [1.2, 0.95, 0.68], vig: 0.26, grain: 0.028, ca: 12e-4, sharp: 0.4 },
+  noir: { bloom: 0.4, thr: 0.7, knee: 0.3, tint: [1, 1, 1], vig: 0.4, grain: 0.07, ca: 0, sharp: 0.6 },
+  faded: { bloom: 0.36, thr: 0.7, knee: 0.34, tint: [1.15, 0.95, 0.85], vig: 0.2, grain: 0.055, ca: 22e-4, sharp: 0.25 },
+  gritty: { bloom: 0.24, thr: 0.78, knee: 0.3, tint: [1, 1, 1.02], vig: 0.32, grain: 0.05, ca: 0, sharp: 0.75 },
+  cel: { st: 1, bloom: 0.22, thr: 0.8, knee: 0.25, tint: [1, 1, 1], vig: 0.06, grain: 0, ca: 0, sharp: 0, line: 1.25, ink: 0.92, cedge: 0.3, bands: 4 },
+  comic: { st: 2, bloom: 0, thr: 0.8, knee: 0.25, tint: [1, 1, 1], vig: 0.05, grain: 0, ca: 0, sharp: 0, line: 1.6, ink: 1, cedge: 0.45, bands: 4 },
+  sketch: { st: 3, bloom: 0, thr: 0.85, knee: 0.25, tint: [1, 1, 1], vig: 0.1, grain: 0, ca: 0, sharp: 0, line: 1.1, ink: 0.85, cedge: 0.6, bands: 4 },
+  retro: { st: 4, bloom: 0.26, thr: 0.76, knee: 0.3, tint: [1, 1, 1], vig: 0.05, grain: 0, ca: 0, sharp: 0, line: 1, ink: 0, cedge: 0, bands: 0 },
+  neon: { st: 5, bloom: 0.8, thr: 0.5, knee: 0.3, tint: [1.1, 0.8, 1.2], vig: 0.3, grain: 0.02, ca: 24e-4, sharp: 0, line: 1.2, ink: 1, cedge: 0.2, bands: 0 },
+  inknoir: { st: 6, bloom: 0, thr: 0.8, knee: 0.3, tint: [1, 1, 1], vig: 0.25, grain: 0, ca: 0, sharp: 0, line: 1.3, ink: 1, cedge: 0.35, bands: 0 }
+};
+var FX_LIST = [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["warm", "Golden hour"], ["faded", "Faded film"], ["gritty", "Gritty"], ["noir", "Black & white"], ["off", "Off (fastest)"]];
+var fxOk = (v) => FX_LIST.some((x) => x[0] === v);
 var STYLES2 = [["normal", "Realistic"], ["cel", "Cel-shaded"], ["comic", "Comic book"], ["sketch", "Pencil sketch"], ["retro", "Retro pixel"], ["neon", "Neon / synthwave"], ["inknoir", "Ink noir"]];
 var VERT2 = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+/* what's bright enough to glow, straight down to a quarter size. Each of the four reads is weighed by how bright it is, so one hot pixel can't twinkle */
 var BRIGHT = `uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uThr, uKnee; varying vec2 vUv;
+vec4 tap(vec2 o) { vec3 c = min(texture2D(tSrc, vUv + uTexel * o).rgb, vec3(24.0)); return vec4(c, 1.0) / (1.0 + max(c.r, max(c.g, c.b))); }
 void main() {
-  vec3 c = texture2D(tSrc, vUv + uTexel * vec2(-0.5, -0.5)).rgb + texture2D(tSrc, vUv + uTexel * vec2(0.5, -0.5)).rgb
-         + texture2D(tSrc, vUv + uTexel * vec2(-0.5, 0.5)).rgb + texture2D(tSrc, vUv + uTexel * vec2(0.5, 0.5)).rgb;
-  c *= 0.25; c = min(c, vec3(24.0)); // tame single blown-out pixels so they don't flicker
+  vec4 s = tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0)); vec3 c = s.rgb / s.a;
   // the scene is already tone-mapped (0..1, linear): near-white things glow, lamps and screens that skip tone mapping glow more
   float br = max(c.r, max(c.g, c.b)), k = smoothstep(uThr, uThr + uKnee, br) * (1.0 + max(br - 1.0, 0.0));
   gl_FragColor = vec4(c * k, 1.0);
@@ -79543,138 +80774,151 @@ void main() {
 }`;
 var UP2 = `uniform sampler2D tSrc, tAdd; uniform vec2 uTexel; uniform float uMix; varying vec2 vUv;
 void main() {
-  vec2 h = uTexel * 0.5;
-  vec3 s = texture2D(tSrc, vUv + vec2(-h.x * 2.0, 0.0)).rgb + texture2D(tSrc, vUv + vec2(-h.x, h.y)).rgb * 2.0 + texture2D(tSrc, vUv + vec2(0.0, h.y * 2.0)).rgb
-         + texture2D(tSrc, vUv + vec2(h.x, h.y)).rgb * 2.0 + texture2D(tSrc, vUv + vec2(h.x * 2.0, 0.0)).rgb + texture2D(tSrc, vUv + vec2(h.x, -h.y)).rgb * 2.0
-         + texture2D(tSrc, vUv + vec2(0.0, -h.y * 2.0)).rgb + texture2D(tSrc, vUv + vec2(-h.x, -h.y)).rgb * 2.0;
-  gl_FragColor = vec4(s / 12.0 + texture2D(tAdd, vUv).rgb * uMix, 1.0);
+  vec2 h = uTexel * 0.75;
+  vec3 s = texture2D(tSrc, vUv + h).rgb + texture2D(tSrc, vUv - h).rgb + texture2D(tSrc, vUv + vec2(h.x, -h.y)).rgb + texture2D(tSrc, vUv + vec2(-h.x, h.y)).rgb;
+  gl_FragColor = vec4(s * 0.25 + texture2D(tAdd, vUv).rgb * uMix, 1.0);
 }`;
 var RAYMASK = `uniform sampler2D tSrc; uniform vec2 uSun; uniform float uAspect, uThr; varying vec2 vUv;
 void main() {
-  vec3 c = texture2D(tSrc, vUv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 c = min(texture2D(tSrc, vUv).rgb, vec3(4.0)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec2 d = (vUv - uSun) * vec2(uAspect, 1.0); float near = 1.0 - smoothstep(0.0, 0.55, length(d)); near *= near;
   gl_FragColor = vec4(c * smoothstep(uThr, uThr + 0.35, l) * near, 1.0);
 }`;
-var RAYBLUR = `uniform sampler2D tSrc; uniform vec2 uSun; varying vec2 vUv;
+/* streaks toward the sun, done in two goes: seven reads a short way apart, then seven of those a long way apart. As smooth as 49, for 14 */
+var RAYBLUR = `uniform sampler2D tSrc; uniform vec2 uSun; uniform float uStep; varying vec2 vUv;
 void main() {
-  vec2 st = (uSun - vUv) / 40.0 * 0.9; vec2 p = vUv; vec3 acc = vec3(0.0); float w = 1.0, ws = 0.0;
-  for (int i = 0; i < 40; i++) { acc += texture2D(tSrc, p).rgb * w; ws += w; w *= 0.955; p += st; }
-  gl_FragColor = vec4(acc / ws * 1.6, 1.0);
+  vec2 st = (uSun - vUv) * uStep, p = vUv; vec3 acc = vec3(0.0); float w = 1.0, ws = 0.0, fall = uStep > 0.05 ? 0.72 : 0.955;
+  for (int i = 0; i < 7; i++) { acc += texture2D(tSrc, p).rgb * w; ws += w; w *= fall; p += st; }
+  gl_FragColor = vec4(acc / ws * (uStep > 0.05 ? 1.6 : 1.0), 1.0);
 }`;
-var FINAL = `uniform sampler2D tScene, tBloom, tRays; uniform vec3 uRayCol; uniform vec2 uTexel, uRes; uniform float uExposure, uBloom, uContrast, uSat, uWarm, uCool, uVig, uGrain, uCA, uSharp, uLift, uTime, uBlur, uUnder, uDrunk; varying vec2 vUv;
-uniform sampler2D tDepth; uniform float uStyle, uLine, uInk, uCEdge, uBands, uHasDepth, uPix;
+/* the last pass. STYLE is fixed when it's built, so each look only carries its own sums */
+var FINAL = `precision highp sampler3D;
+uniform sampler2D tScene, tBloom, tRays; uniform sampler3D tCube; uniform vec3 uRayCol, uTint; uniform vec2 uTexel, uRes; uniform float uBloom, uVig, uGrain, uCA, uSharp, uTime, uBlur, uUnder, uDrunk; varying vec2 vUv;
+uniform sampler2D tDepth; uniform vec3 uZ; uniform float uLine, uInk, uCEdge, uBands, uHasDepth, uPix;
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-// outlines: jumps and creases in the (logarithmic) depth buffer, plus sharp colour changes. 0 = none, 1 = full line
-float edges(vec2 U, float w) {
-  vec2 o = uTexel * w; float e = 0.0;
-  if (uHasDepth > 0.5) {
-    float d0 = texture2D(tDepth, U).r, dl = texture2D(tDepth, U - vec2(o.x, 0.0)).r, dr = texture2D(tDepth, U + vec2(o.x, 0.0)).r,
-          du = texture2D(tDepth, U + vec2(0.0, o.y)).r, dd = texture2D(tDepth, U - vec2(0.0, o.y)).r;
-    float dmin = min(d0, min(min(dl, dr), min(du, dd)));
-    float lap = abs(dl + dr + du + dd - 4.0 * d0);
-    e = smoothstep(0.0022, 0.006, lap) * (1.0 - smoothstep(0.8, 0.93, dmin)); // lines fade out with distance
-  }
-  if (uCEdge > 0.0) {
-    float l0 = lum(texture2D(tScene, U).rgb), lx = lum(texture2D(tScene, U + vec2(o.x, 0.0)).rgb) - lum(texture2D(tScene, U - vec2(o.x, 0.0)).rgb),
-          ly = lum(texture2D(tScene, U + vec2(0.0, o.y)).rgb) - lum(texture2D(tScene, U - vec2(0.0, o.y)).rgb);
-    e = max(e, smoothstep(0.16, 0.34, length(vec2(lx, ly)) / (l0 + 0.25)) * uCEdge);
-  }
-  return clamp(e, 0.0, 1.0);
-}
-float bayer4(vec2 p) { vec2 q = mod(floor(p), 4.0); float i = q.x + q.y * 4.0;
-  return (i == 0.0 ? 0.0 : i == 1.0 ? 8.0 : i == 2.0 ? 2.0 : i == 3.0 ? 10.0 : i == 4.0 ? 12.0 : i == 5.0 ? 4.0 : i == 6.0 ? 14.0 : i == 7.0 ? 6.0 : i == 8.0 ? 3.0 : i == 9.0 ? 11.0 : i == 10.0 ? 1.0 : i == 11.0 ? 9.0 : i == 12.0 ? 15.0 : i == 13.0 ? 7.0 : i == 14.0 ? 13.0 : 5.0) / 16.0 - 0.47; }
-// shading in flat steps, keeping each colour's hue
-vec3 bands(vec3 g, float n) { float l = lum(g), x = l * n, q = (floor(x) + 0.35 + 0.4 * smoothstep(0.0, 0.08, fract(x))) / n; q = mix(q, l, 0.15); return g * (q + 0.04) / (l + 0.04); }
-vec3 aces(vec3 x) { // ACES fitted (same curve the game used before)
-  const mat3 IN = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
-  const mat3 OUT = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
-  x = IN * x; vec3 a = x * (x + 0.0245786) - 0.000090537, b = x * (0.983729 * x + 0.4329510) + 0.238081; return clamp(OUT * (a / b), 0.0, 1.0);
-}
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+#if STYLE > 0
+// one over how far away: it changes evenly across anything flat, so only real edges and corners stand out, near or far
+float iz(vec2 p) { float d = texture2D(tDepth, p).r; return uZ.x > 0.0 ? 1.0 / max(exp2(d * uZ.x) - 1.0, 0.001) : max(uZ.y - d * uZ.z, 1e-5); }
+float edges(vec2 U, float w, float l0, vec4 l4) {
+  float e = 0.0; vec2 o = uTexel * w;
+  if (uHasDepth > 0.5) {
+    float i0 = iz(U), s = iz(U - vec2(o.x, 0.0)) + iz(U + vec2(o.x, 0.0)) + iz(U + vec2(0.0, o.y)) + iz(U - vec2(0.0, o.y));
+    e = smoothstep(0.035, 0.13, abs(s - 4.0 * i0) / i0) * smoothstep(0.0028, 0.0095, i0);
+  }
+  return max(e, smoothstep(0.18, 0.4, length(vec2(l4.x - l4.y, l4.z - l4.w)) / (l0 + 0.22)) * uCEdge);
+}
+// shade in steps with soft edges, keeping each colour's hue
+vec3 bands(vec3 g, float n) { float l = lum(g), x = l * n, f = fract(x), q = (floor(x) + 0.3 + 0.55 * smoothstep(0.0, 0.14, f)) / n; return g * (mix(q, l, 0.12) + 0.03) / (l + 0.03); }
+float hatch(float a, float w) { float d = abs(fract(a) - 0.5) * 2.0; return 1.0 - smoothstep(w - 0.22, w + 0.22, d); }
+#endif
+#if STYLE == 4
+float b2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a) { return b2(a * 0.5) * 0.25 + b2(a) - 0.47; }
+#endif
 void main() {
-  // under water: the picture wobbles gently, as if through moving water
-  vec2 U = vUv + vec2(sin(vUv.y * 26.0 + uTime * 2.1) + sin(vUv.x * 17.0 - uTime * 1.3) * 0.5, cos(vUv.x * 21.0 + uTime * 1.7)) * 0.0022 * uUnder;
-  // Carcohol: the whole picture sways and swims
-  U += vec2(sin(uTime * 0.9 + vUv.y * 5.0) * 0.012 + sin(uTime * 1.7) * 0.008, cos(uTime * 1.1 + vUv.x * 4.0) * 0.009) * uDrunk;
-  // retro: chunky pixels
-  if (uStyle == 4.0) { vec2 px = uRes / uPix; U = (floor(U * px) + 0.5) / px; }
+  vec2 U = vUv;
+  if (uUnder + uDrunk > 0.001) {
+    // under water the picture wobbles gently; after a few Carcohols it sways and swims
+    U += vec2(sin(vUv.y * 26.0 + uTime * 2.1) + sin(vUv.x * 17.0 - uTime * 1.3) * 0.5, cos(vUv.x * 21.0 + uTime * 1.7)) * 0.0022 * uUnder;
+    U += vec2(sin(uTime * 0.9 + vUv.y * 5.0) * 0.012 + sin(uTime * 1.7) * 0.008, cos(uTime * 1.1 + vUv.x * 4.0) * 0.009) * uDrunk;
+  }
+#if STYLE == 4
+  vec2 pc = uRes / uPix; U = (floor(U * pc) + 0.5) / pc;
+#endif
+#if STYLE == 3
+  // the hand isn't quite steady
+  U += vec2(sin(vUv.y * 61.0 + sin(vUv.x * 23.0) * 2.0), sin(vUv.x * 53.0 + sin(vUv.y * 29.0) * 2.0)) * uTexel * 0.9;
+#endif
   vec2 d = U - 0.5; float r2 = dot(d, d);
-  // a faint colour fringe toward the corners
-  vec2 ca = d * uCA * (0.4 + r2 * 4.0);
-  vec3 c = vec3(texture2D(tScene, U + ca).r, texture2D(tScene, U).g, texture2D(tScene, U - ca).b);
-  if (uDrunk > 0.001) { // seeing double: a ghost copy drifting beside the picture
-    vec2 gU = U + vec2(0.018 * sin(uTime * 0.6), 0.006 * cos(uTime * 0.8)) * uDrunk;
-    c = mix(c, texture2D(tScene, gU).rgb, 0.38 * uDrunk);
+#if STYLE == 4
+  // the middle of each fat pixel, four reads wide, so edges don't crawl
+  vec2 qx = uTexel * uPix * 0.25;
+  vec3 c = (texture2D(tScene, U + qx).rgb + texture2D(tScene, U - qx).rgb + texture2D(tScene, U + vec2(qx.x, -qx.y)).rgb + texture2D(tScene, U + vec2(-qx.x, qx.y)).rgb) * 0.25;
+#else
+  vec3 c = texture2D(tScene, U).rgb;
+#endif
+  // a faint colour fringe, only out where a lens has one
+  if (uCA > 0.0 && r2 > 0.07) { vec2 ca = d * uCA * (r2 - 0.07) * 7.0; c.r = texture2D(tScene, U + ca).r; c.b = texture2D(tScene, U - ca).b; }
+#if STYLE == 0
+  if (uDrunk > 0.001) c = mix(c, texture2D(tScene, U + vec2(0.018 * sin(uTime * 0.6), 0.006 * cos(uTime * 0.8)) * uDrunk).rgb, 0.38 * uDrunk);
+#endif
+#if STYLE != 4
+  float sm = uBlur > 0.01 ? smoothstep(0.02, 0.35, r2 * 4.0) : 0.0;
+  if (sm > 0.0) {
+    // speed: streaks away from where you're heading, sharp in the middle. Jittered, so six reads look like a smear and not six copies
+    vec2 st = d * uBlur * 0.06 * sm * (1.0 + r2 * 1.2); vec3 acc = c; float ws = 1.0, jit = hash(gl_FragCoord.xy) - 0.5;
+    for (int i = 1; i <= 6; i++) { float t = (float(i) + jit) / 6.0, w = 1.0 - t * 0.55; acc += texture2D(tScene, U - st * t).rgb * w; ws += w; }
+    c = acc / ws;
   }
-  // motion blur at speed: streaks pointing out from the middle of the screen (where you're heading), sharp in the centre
-  if (uBlur > 0.01) {
-    // jittered per pixel so the 8 taps read as a smooth smear rather than stepped copies; stronger toward the edges
-    vec2 st = d * uBlur * 0.06 * smoothstep(0.02, 0.35, r2 * 4.0) * (1.0 + r2 * 1.2); vec3 acc = c; float wsum = 1.0;
-    float jit = fract(sin(dot(U * 913.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    for (int i = 1; i <= 8; i++) { float t = (float(i) + jit) / 8.0, w = 1.0 - t * 0.55; acc += texture2D(tScene, U - st * t).rgb * w; wsum += w; }
-    c = acc / wsum;
-  }
-  // light sharpening (contrast-adaptive: less where it's already contrasty, so edges don't ring)
-  vec3 n = texture2D(tScene, U + vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, U - vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, U + vec2(0.0, uTexel.y)).rgb + texture2D(tScene, U - vec2(0.0, uTexel.y)).rgb;
-  vec3 hp = c - n * 0.25; float lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = max(c + hp * uSharp / (1.0 + abs(dot(hp, vec3(0.333))) * 6.0 + lc * 0.5), vec3(0.0));
-  c += texture2D(tBloom, U).rgb * uBloom;
-  c += texture2D(tRays, U).rgb * uRayCol;
-  c = clamp(c, 0.0, 1.0);
-  // grading in display space
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, uSat);
-  vec3 g = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
-  g = clamp((g - 0.5) * uContrast + 0.5, 0.0, 1.0); g = mix(g, g * g * (3.0 - 2.0 * g), (uContrast - 1.0) * 1.5); // gentle S-curve
-  float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
-  g += vec3(uWarm, uWarm * 0.5, -uWarm * 0.2) * smoothstep(0.5, 1.0, gl) * (1.0 - smoothstep(0.75, 1.0, g.b - max(g.r, g.g) + 0.75)); // warm highlights (skies stay blue)
-  g += vec3(-uCool * 0.5, uCool * 0.1, uCool) * (1.0 - smoothstep(0.0, 0.45, gl)); // cool shadows
-  g = mix(g, g * vec3(0.72, 0.96, 1.02) + vec3(0.0, 0.03, 0.05), uUnder * 0.6); // under water: blue-green
-  g = g * (1.0 - uLift) + uLift;
-  // ---- visual styles ----
-  if (uStyle > 0.5) {
-    vec2 P = vUv * uRes; float e = uInk > 0.0 ? edges(U, uLine * max(1.0, uRes.y / 720.0)) : 0.0, l = lum(g);
-    if (uStyle == 1.0) { // cel: flat shading steps and dark ink outlines
-      g = bands(g, uBands); g = mix(g, g * 0.12, e * uInk);
-    } else if (uStyle == 2.0) { // comic book: three tones, halftone dots in the shadows, bold ink
-      g = bands(g, uBands);
-      float sc = max(5.0, uRes.y / 130.0); vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * P / sc; vec2 f = fract(q) - 0.5;
-      float rad = sqrt(clamp((0.5 - l) / 0.5, 0.0, 1.0)) * 0.5, dotm = 1.0 - smoothstep(rad - 0.07, rad + 0.07, length(f));
-      g = g * 1.12 + 0.02; g = mix(g, g * 0.5, dotm * 0.75);
-      g = mix(g, vec3(0.04, 0.03, 0.05), e * uInk);
-      g = mix(g, g * vec3(1.03, 1.0, 0.94) + vec3(0.02, 0.015, 0.0), 0.5); // a touch of newsprint warmth
-    } else if (uStyle == 3.0) { // pencil sketch: paper, graphite lines, cross-hatching for shade and a faint colour wash
-      vec3 paper = vec3(0.97, 0.955, 0.91) - (hash(floor(P / 3.0)) - 0.5) * 0.025;
-      float t = smoothstep(0.0, 1.0, l * 1.15), sc = max(1.0, uRes.y / 720.0), wob = sin(P.y * 0.07 / sc) * 1.5;
-      // strokes: thin, broken into dashes of varying pressure, so it reads as hand hatching rather than a mesh
-      float a1 = (P.x + P.y + wob) / (7.0 * sc), a2 = (P.x - P.y - wob) / (7.0 * sc), a3 = (P.y + wob * 0.5) / (6.0 * sc);
-      float h1 = (1.0 - smoothstep(0.0, 1.0, abs(fract(a1) - 0.5) * 2.0 * 4.5)) * (0.35 + 0.65 * hash(vec2(floor(a1), floor((P.x - P.y) / (46.0 * sc)))));
-      float h2 = (1.0 - smoothstep(0.0, 1.0, abs(fract(a2) - 0.5) * 2.0 * 4.5)) * (0.35 + 0.65 * hash(vec2(floor(a2), floor((P.x + P.y) / (52.0 * sc)) + 7.0)));
-      float h3 = (1.0 - smoothstep(0.0, 1.0, abs(fract(a3) - 0.5) * 2.0 * 4.5)) * (0.35 + 0.65 * hash(vec2(floor(a3), floor(P.x / (40.0 * sc)) + 3.0)));
-      float shade = h1 * (1.0 - smoothstep(0.32, 0.55, t)) + h2 * (1.0 - smoothstep(0.16, 0.3, t)) + h3 * (1.0 - smoothstep(0.04, 0.12, t));
-      vec3 wash = mix(vec3(1.0), g / max(l, 0.05) * 0.85, 0.32);
-      g = paper * wash * (1.0 - clamp(shade, 0.0, 1.0) * 0.5) * mix(0.86, 1.0, smoothstep(0.0, 0.5, t));
-      g = mix(g, vec3(0.2, 0.2, 0.23), e * uInk * (0.75 + 0.25 * hash(floor(P / 2.0))));
-    } else if (uStyle == 5.0) { // neon: night-time synthwave grade with glowing outlines
-      g = g * 0.6; float sl = lum(g);
-      g = mix(g, vec3(0.16, 0.03, 0.26), (1.0 - smoothstep(0.0, 0.35, sl)) * 0.55);
-      g += vec3(0.22, 0.0, 0.18) * smoothstep(0.35, 0.9, sl);
-      vec3 neon = mix(vec3(0.15, 0.95, 1.0), vec3(1.0, 0.2, 0.85), clamp(vUv.y * 1.2 - 0.1, 0.0, 1.0));
-      g += neon * e * uInk * 0.95;
-    } else if (uStyle == 6.0) { // ink noir: hard black-and-white with inked lines
-      g = vec3(lum(bands(g, 5.0))); g = mix(g, vec3(0.02), e * uInk);
-    }
-  }
-  g *= 1.0 - (uVig + uUnder * 0.25) * smoothstep(0.2, 0.95, r2 * 2.2);
-  c = pow(clamp(g, 0.0, 1.0), vec3(2.2));
-  c = toSRGB(c);
-  // grain (animated, stronger in the mid-tones), doubles as dither against banding in the sky
-  float gr = hash(U * uRes + fract(uTime * 7.31) * 113.0) - 0.5;
-  c += gr * uGrain * (0.35 + 0.65 * (1.0 - abs(gl - 0.5) * 2.0)) + (hash(U * uRes.yx + 3.7) - 0.5) / 255.0;
-  // retro: a small 16-bit-ish palette with ordered dithering
-  if (uStyle == 4.0) { vec2 pp = floor(vUv * uRes / uPix); c = floor(c * 7.0 + 0.5 + bayer4(pp) * 0.6) / 7.0; }
-  gl_FragColor = vec4(c, 1.0);
+  vec3 a = texture2D(tScene, U + vec2(uTexel.x, 0.0)).rgb, b = texture2D(tScene, U - vec2(uTexel.x, 0.0)).rgb, e2 = texture2D(tScene, U + vec2(0.0, uTexel.y)).rgb, f = texture2D(tScene, U - vec2(0.0, uTexel.y)).rgb;
+#endif
+#if STYLE == 0
+  // sharpening that knows when to stop: how far it goes depends on how much room there is before black or white, so edges never get halos
+  float mn = min(min(min(a.g, b.g), min(e2.g, f.g)), c.g), mx = max(max(max(a.g, b.g), max(e2.g, f.g)), c.g);
+  float w = -sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0)) * mix(0.125, 0.2, uSharp) * uSharp * (1.0 - sm);
+  c = max((c + (a + b + e2 + f) * w) / (1.0 + 4.0 * w), 0.0);
+#elif STYLE != 4
+  float l0 = lum(c); vec4 l4 = vec4(lum(a), lum(b), lum(e2), lum(f));
+#if STYLE == 1 || STYLE == 2
+  c = mix(c, (a + b + e2 + f) * 0.25, 0.5); // smooth out the small stuff: flat colours want flat paint
+#endif
+#endif
+  // light on light: glow is laid over the picture, never past white
+  vec3 gl9 = texture2D(tBloom, U).rgb * uBloom * uTint + texture2D(tRays, U).rgb * uRayCol;
+  c = min(c, 1.0); c = 1.0 - (1.0 - c) * exp(-gl9);
+  vec3 g = toSRGB(clamp(c, 0.0, 1.0));
+  if (uUnder > 0.001) g = mix(g, g * vec3(0.72, 0.96, 1.02) + vec3(0.0, 0.03, 0.05), uUnder * 0.6);
+#if STYLE == 1
+  g = bands(g, uBands);
+#elif STYLE == 2
+  g = bands(g, uBands);
+#elif STYLE == 4
+  g += bayer4(vUv * pc) * 0.11;
+#endif
+#define CUBE(x) texture(tCube, clamp(x, 0.0, 1.0) * 0.96875 + 0.015625).rgb
+  g = CUBE(g);
+#if STYLE > 0 && STYLE != 4
+  vec2 P = vUv * uRes; float sc = max(1.0, uRes.y / 720.0), e = edges(U, uLine * sc, l0, l4), l = lum(g);
+#endif
+#if STYLE == 1
+  g *= 1.0 - e * uInk * 0.93;
+#elif STYLE == 2
+  // print: black dots that swell as it gets darker, and paper that isn't quite white
+  float ds = max(4.5, uRes.y / 150.0); vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * P / ds; float rad = sqrt(clamp((0.62 - l) / 0.62, 0.0, 1.0)) * 0.62, aa = 0.75 / ds;
+  g = mix(g * 1.08, g * vec3(0.4, 0.36, 0.5), (1.0 - smoothstep(rad - aa, rad + aa, length(fract(q) - 0.5))) * step(0.06, rad) * 0.8);
+  g = mix(g, vec3(0.045, 0.035, 0.06), e * uInk); g *= 0.975 + 0.05 * hash(floor(P / 2.0));
+#elif STYLE == 3
+  // paper with a tooth, a wash of coloured pencil, three lots of hatching laid over each other as it gets darker, and a soft line
+  float t = smoothstep(0.02, 0.92, l * 1.1), n1 = hash(floor(P / sc)), n2 = hash(floor(P / (sc * 3.0)));
+  vec3 paper = vec3(0.972, 0.955, 0.915) - (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.045;
+  float wb = sin(P.y * 0.031 / sc + sin(P.x * 0.017 / sc) * 2.0) * 0.5, u1 = (P.x + P.y) / (5.2 * sc) + wb, u2 = (P.x * 0.55 - P.y) / (5.6 * sc) - wb, u3 = (P.y + P.x * 0.18) / (4.6 * sc) + wb;
+  float pr = 0.55 + 0.45 * n1, h1 = hatch(u1, 0.42) * (0.6 + 0.4 * hash(vec2(floor(u1 + 0.5), floor(P.x / (58.0 * sc))))), h2 = hatch(u2, 0.42) * (0.6 + 0.4 * hash(vec2(floor(u2 + 0.5), floor(P.x / (47.0 * sc)) + 9.0))), h3 = hatch(u3, 0.45);
+  float shade = (h1 * (1.0 - smoothstep(0.42, 0.7, t)) + h2 * (1.0 - smoothstep(0.22, 0.42, t)) + h3 * (1.0 - smoothstep(0.06, 0.2, t))) * pr;
+  vec3 wash = mix(vec3(1.0), clamp(g / max(l, 0.08) * 0.9, 0.0, 1.25), 0.5 * (0.75 + 0.25 * n1));
+  g = paper * wash * mix(0.74, 1.0, t) * (1.0 - min(shade * 0.42, 0.72)); g = mix(g, vec3(0.17, 0.17, 0.2), e * uInk * (0.62 + 0.38 * n1));
+#elif STYLE == 4
+  // the gaps between the pixels
+  vec2 fp = fract(vUv * pc); g *= 1.0 - 0.1 * step(1.0 - 1.01 / uPix, max(fp.x, 1.0 - fp.y));
+#elif STYLE == 5
+  // every edge is a tube of light: a white-hot core, colour round it, a haze round that
+  vec3 nn = mix(vec3(0.1, 0.9, 1.0), vec3(1.0, 0.16, 0.82), smoothstep(0.15, 0.8, vUv.y + 0.12 * sin(vUv.x * 5.0 + uTime * 0.35))); float hz = edges(U, uLine * sc * 3.2, l0, l4);
+  g = 1.0 - (1.0 - g) * (1.0 - nn * min(1.0, e * 0.85 + hz * 0.34)); g += e * e * 0.3;
+#elif STYLE == 6
+  // black, white, and one lot of brush strokes in between
+  float ht = hatch((P.x * 0.8 + P.y + sin(P.x * 0.02 / sc) * 3.0) / (6.2 * sc), clamp((0.47 - l) * 4.2, 0.0, 0.92)), wt = smoothstep(0.45, 0.53, l), bk = 1.0 - smoothstep(0.17, 0.23, l);
+  float v = max(wt, (1.0 - ht) * (1.0 - bk)); v *= 1.0 - e * uInk * (1.0 - bk); v = max(v, e * bk * 0.7);
+  g = mix(vec3(0.03, 0.03, 0.045), vec3(0.955, 0.945, 0.915), v);
+#endif
+  // a lens gathers less light at its corners
+  float fall = 1.0 - (uVig + uUnder * 0.25) * smoothstep(0.12, 0.62, r2 * 1.15); g *= fall;
+  // grain sits in the middle tones, as it does on film; and a last whisper of noise so skies don't band
+  float n = hash(gl_FragCoord.xy + fract(uTime * 7.31) * 511.0) + hash(gl_FragCoord.yx + fract(uTime * 5.17) * 337.0) - 1.0;
+#if STYLE != 4
+  float gm = lum(g); g += n * (uGrain * (0.25 + 3.0 * gm * (1.0 - gm)) + 0.0035);
+#endif
+  gl_FragColor = vec4(g, 1.0);
 }`;
 var Post = class {
   constructor(renderer2) {
@@ -79694,39 +80938,30 @@ var Post = class {
     this.mBright = mk(BRIGHT, { tSrc: { value: null }, uTexel: { value: new THREE35.Vector2() }, uThr: { value: 1 }, uKnee: { value: 0.5 } });
     this.mDown = mk(DOWN2, { tSrc: { value: null }, uTexel: { value: new THREE35.Vector2() } });
     this.mUp = mk(UP2, { tSrc: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE35.Vector2() }, uMix: { value: 1 } });
-    this.mFinal = mk(FINAL, {
-      tScene: { value: null },
-      tBloom: { value: null },
-      uTexel: { value: new THREE35.Vector2() },
-      uRes: { value: new THREE35.Vector2() },
-      uExposure: { value: 1 },
-      uBloom: { value: 0.5 },
-      uContrast: { value: 1 },
-      uSat: { value: 1 },
-      uWarm: { value: 0 },
-      uCool: { value: 0 },
-      uVig: { value: 0 },
-      uGrain: { value: 0 },
-      uCA: { value: 0 },
-      uSharp: { value: 0 },
-      uLift: { value: 0 },
-      uTime: { value: 0 },
-      uBlur: { value: 0 },
-      uUnder: { value: 0 },
-      uDrunk: { value: 0 },
-      tDepth: { value: null },
-      uStyle: { value: 0 },
-      uLine: { value: 1 },
-      uInk: { value: 0 },
-      uCEdge: { value: 0 },
-      uBands: { value: 4 },
-      uHasDepth: { value: 0 },
-      uPix: { value: 4 }
-    });
+    const V9 = (v = 0) => ({ value: v }), THREE9 = THREE35;
+    this.uF = { tScene: V9(null), tBloom: V9(null), tRays: V9(null), tCube: V9(null), tDepth: V9(null), uRayCol: V9(new THREE9.Color(0, 0, 0)), uTint: V9(new THREE9.Vector3(1, 1, 1)), uTexel: V9(new THREE9.Vector2()), uRes: V9(new THREE9.Vector2()), uZ: V9(new THREE9.Vector3()), uBloom: V9(), uVig: V9(), uGrain: V9(), uCA: V9(), uSharp: V9(), uTime: V9(), uBlur: V9(), uUnder: V9(), uDrunk: V9(), uLine: V9(1), uInk: V9(), uCEdge: V9(), uBands: V9(4), uHasDepth: V9(), uPix: V9(4) };
+    /* one last pass for each kind of picture, built when it's first wanted */
+    this.finals = {};
+    this.final = (st) => {
+      if (this.finals[st]) return this.finals[st];
+      const m = new THREE9.ShaderMaterial({ vertexShader: VERT2, fragmentShader: FINAL, uniforms: this.uF, defines: { STYLE: st }, depthTest: false, depthWrite: false, toneMapped: false });
+      m.uniforms = this.uF;
+      return this.finals[st] = m;
+    };
+    this.cubes = {};
+    this.cube = (look) => {
+      if (this.cubes[look]) return this.cubes[look];
+      const t2 = new THREE9.Data3DTexture(gradeCube(look), 32, 32, 32);
+      t2.format = THREE9.RGBAFormat;
+      t2.type = THREE9.UnsignedByteType;
+      t2.minFilter = t2.magFilter = look === "retro" ? THREE9.NearestFilter : THREE9.LinearFilter;
+      t2.wrapS = t2.wrapT = t2.wrapR = THREE9.ClampToEdgeWrapping;
+      t2.unpackAlignment = 1;
+      t2.needsUpdate = true;
+      return this.cubes[look] = t2;
+    };
     this.mRayMask = mk(RAYMASK, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() }, uAspect: { value: 1 }, uThr: { value: 0.62 } });
-    this.mRayBlur = mk(RAYBLUR, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() } });
-    this.mFinal.uniforms.tRays = { value: null };
-    this.mFinal.uniforms.uRayCol = { value: new THREE35.Color(0, 0, 0) };
+    this.mRayBlur = mk(RAYBLUR, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() }, uStep: { value: 0.02 } });
     this.sun = { x: 0.5, y: 0.5, k: 0, col: new THREE35.Color(1, 0.86, 0.62) };
     this._v = new THREE35.Vector2();
   }
@@ -79750,8 +80985,9 @@ var Post = class {
       }
     }
     this.chain = [];
-    let cw2 = Math.max(1, w2 >> 1), ch = Math.max(1, h >> 1);
-    const levels = low ? 4 : 5;
+    this.src9 = null;
+    let cw2 = Math.max(1, w2 >> 2), ch = Math.max(1, h >> 2);
+    const levels = low ? 3 : 4;
     const qw = Math.max(1, w2 >> 2), qh = Math.max(1, h >> 2);
     this.rayA = new THREE35.WebGLRenderTarget(qw, qh, hf);
     this.rayB = new THREE35.WebGLRenderTarget(qw, qh, hf);
@@ -79778,6 +81014,8 @@ var Post = class {
     r.render(scene2, camera2);
     r.autoClear = true;
     const C2 = this.chain;
+    const glow = L.bloom > 0;
+    if (glow) {
     this.mBright.uniforms.tSrc.value = this.rtScene.texture;
     this.mBright.uniforms.uTexel.value.set(1 / w2, 1 / h);
     this.mBright.uniforms.uThr.value = L.thr;
@@ -79794,10 +81032,13 @@ var Post = class {
       this.mUp.uniforms.tSrc.value = src.texture;
       this.mUp.uniforms.tAdd.value = C2[i].down.texture;
       this.mUp.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
-      this.mUp.uniforms.uMix.value = 1;
+      this.mUp.uniforms.uMix.value = 0.9;
       this.pass(this.mUp, C2[i].up);
       src = C2[i].up;
     }
+    this.src9 = src;
+    }
+    const src = this.src9 || C2[0].down;
     const sun2 = this.sun, rays = sun2.k > 0.01 && look !== "off";
     if (rays) {
       this.mRayMask.uniforms.tSrc.value = this.rtScene.texture;
@@ -79805,42 +81046,44 @@ var Post = class {
       this.mRayMask.uniforms.uAspect.value = w2 / h;
       if (this.mRayMask.uniforms.uThr) this.mRayMask.uniforms.uThr.value = sun2.thr ?? 0.62;
       this.pass(this.mRayMask, this.rayA);
-      this.mRayBlur.uniforms.tSrc.value = this.rayA.texture;
       this.mRayBlur.uniforms.uSun.value.set(sun2.x, sun2.y);
+      this.mRayBlur.uniforms.tSrc.value = this.rayA.texture;
+      this.mRayBlur.uniforms.uStep.value = 0.0184;
       this.pass(this.mRayBlur, this.rayB);
+      this.mRayBlur.uniforms.tSrc.value = this.rayB.texture;
+      this.mRayBlur.uniforms.uStep.value = 0.1286;
+      this.pass(this.mRayBlur, this.rayA);
     }
-    this.mFinal.uniforms.tRays.value = rays ? this.rayB.texture : src.texture;
-    this.mFinal.uniforms.uRayCol.value.copy(sun2.col || new THREE35.Color(1, 0.86, 0.62)).multiplyScalar(rays ? sun2.k * (sun2.mul ?? 1) * (look === "vivid" ? 0.3 : 0.24) : 0);
+    const F3 = this.uF, st = L.st || 0, name = LOOKS[look] ? look : "cinematic", far = camera2.far || 2e3, near = camera2.near || 0.1;
+    F3.tRays.value = rays ? this.rayA.texture : src.texture;
+    F3.uRayCol.value.copy(sun2.col || new THREE35.Color(1, 0.86, 0.62)).multiplyScalar(rays ? sun2.k * (sun2.mul ?? 1) * (look === "vivid" ? 0.3 : 0.26) : 0);
     this.t += dt;
-    const F3 = this.mFinal.uniforms;
     F3.tScene.value = this.rtScene.texture;
     F3.tBloom.value = src.texture;
+    F3.tCube.value = this.cube(name);
     F3.uTexel.value.set(1 / w2, 1 / h);
     F3.uRes.value.set(w2, h);
+    F3.uTint.value.set(...L.tint);
     F3.uBloom.value = L.bloom;
-    F3.uContrast.value = L.contrast;
-    F3.uSat.value = L.sat;
-    F3.uWarm.value = L.warm;
-    F3.uCool.value = L.cool;
     F3.uVig.value = L.vig;
     F3.uGrain.value = L.grain;
-    F3.uCA.value = L.ca;
-    F3.uSharp.value = low ? L.sharp * 0.6 : L.sharp;
-    F3.uLift.value = L.lift;
+    F3.uCA.value = low ? 0 : L.ca;
+    F3.uSharp.value = L.sharp;
     F3.uTime.value = this.t % 100;
     F3.uBlur.value = this.blur;
     F3.uUnder.value = this.under;
-    if (F3.uDrunk) F3.uDrunk.value = this.drunk || 0;
-    F3.uStyle.value = L.st || 0;
+    F3.uDrunk.value = this.drunk || 0;
     F3.uLine.value = L.line || 1;
     F3.uInk.value = L.ink || 0;
     F3.uCEdge.value = L.cedge || 0;
     F3.uBands.value = L.bands || 4;
     F3.tDepth.value = this.rtScene.depthTexture || null;
     F3.uHasDepth.value = this.rtScene.depthTexture ? 1 : 0;
-    F3.uPix.value = Math.max(2, Math.round(h / 180));
-    if (L.st === 4) F3.uCA.value = 0;
-    this.pass(this.mFinal, null);
+    /* how to read distance back out of the depth picture: it's kept one way on computers, another on phones */
+    if (r.capabilities.logarithmicDepthBuffer) F3.uZ.value.set(Math.log2(far + 1), 0, 0);
+    else F3.uZ.value.set(0, 1 / near, 1 / near - 1 / far);
+    F3.uPix.value = Math.max(2, Math.round(h / 200));
+    this.pass(this.final(st), null);
     r.setRenderTarget(prevRT);
     r.autoClear = prevAuto;
   }
@@ -99006,7 +100249,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zr";
+var GAME_VER = "2026.12.24zs";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -99610,7 +100853,7 @@ try {
 var seasons = new Seasons();
 try {
   const v = localStorage.getItem("osm.fx");
-  S.fx = ["cinematic", "vivid", "off"].includes(v) ? v : "cinematic";
+  S.fx = fxOk(v) ? v : "cinematic";
 } catch {
   S.fx = "cinematic";
 }
@@ -110803,10 +112046,10 @@ function renderSettings() {
   $$("[data-settings]").forEach((el) => {
     const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
     const C2 = {
-      sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume"),
+      sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
-      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["off", "Off"]]) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
@@ -111010,6 +112253,19 @@ function renderSettings() {
         }
         toast(S[k] ? "Flying cars on — get up to speed and hold K (or Num 2) to pull up" : "Flying cars off", 3200);
       }
+    });
+    el.querySelectorAll("[data-sndopen]").forEach((b) => b.onclick = () => {
+      W2.sndOpen = !W2.sndOpen;
+      Audio2.click();
+      renderSettings();
+    });
+    el.querySelectorAll("[data-snd]").forEach((b) => b.onclick = () => {
+      const [k, a] = b.dataset.snd.split(":"), C3 = Audio2.check.find((q) => q[0] === k);
+      Audio2.init();
+      Audio2.resume();
+      if (a !== "p") Audio2.setNew(k, a === "1");
+      C3[2]();
+      if (a !== "p") renderSettings();
     });
     el.querySelectorAll("[data-vd]").forEach((r) => {
       r.oninput = () => {
@@ -116320,10 +117576,18 @@ function footMove(dt, mx, my, h, top) {
       foot.step = st;
       try {
         if (vr.presenting) vr.pulse(0.06, 15);
+        if (!foot.swim && !(foot.inWater > 0)) Audio2.foot(footOn9(), (0.08 + Math.min(0.22, foot.sp * 0.03)) * (foot.crouch ? 0.35 : 1));
       } catch {
       }
     }
   }
+}
+/* what you're walking on */
+function footOn9() {
+  if (foot.room) return "wood";
+  const x = foot.x, z = foot.z;
+  if (Math.abs((world.heightAt(x, z) || 0) - foot.y) > 0.6 || world.onRoad(x, z, 0.3) || world.onLot(x, z) || world.onWalk && world.onWalk(x, z, 0.4)) return "hard";
+  return SEASON.uSnow.value > 0.35 ? "snow" : "grass";
 }
 /* ---------- getting over things. Low ones you hop, waist-high ones you put a hand on and swing your legs over, anything up to your chest you
    haul yourself up and over. Push into it for a moment, run at it, or press jump. The way over is looked at once; if there isn't one, it
@@ -133410,7 +134674,7 @@ var TIPS = [
   "Deposit cash at the <b>bank kiosk</b> beside your garage to keep them for next time.",
   "The rivals use your car's top speed. Upgrades won't make races easy, but your driving line will.",
   "Brake before the bend, not in it. Turn in late and clip the inside at the apex.",
-  "The <b>Visual filter</b> in Settings has Cinematic, Vivid and Off. Turn it off if your phone runs hot.",
+  "The <b>Visual filter</b> in Settings has six looks, from Cinematic to Black & white. Turn it off if your phone runs hot.",
   "Drift with the handbrake for tyre smoke and rubber marks.",
   "Real weather is on by default. Rain makes the roads wet and shiny.",
   "Your car gets visibly beaten up as it takes damage. Repair it at your garage.",
