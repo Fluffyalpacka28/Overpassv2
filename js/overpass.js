@@ -7697,6 +7697,7 @@ var init_face = __esm({
       ["Torso", "belly", "Belly"],
       ["Torso", "torsoLen", "Torso length"],
       ["Torso", "hipW", "Hip width"],
+      ["Torso", "bum", "Bum"],
       ["Arms", "armLen", "Arm length"],
       ["Arms", "armThk", "Arm thickness"],
       ["Arms", "handSize", "Hand size"],
@@ -8642,8 +8643,8 @@ function shoeSoleBox(w2, h, l, spring) {
   b.computeVertexNormals();
   return b;
 }
-function shoeGeos(kind) {
-  return geo2("shoe3:" + kind, () => {
+function shoeGeos(kind, tuck = false) {
+  return geo2("shoe3:" + kind + (tuck ? ":t" : ""), () => {
     const U3 = [], S2 = [], L = [], A = [], cyl = (r0, r1, h, n = 16) => new THREE12.CylinderGeometry(r0, r1, h, n), sph = (n = 16) => new THREE12.SphereGeometry(1, n, Math.round(n * 0.75));
     if (kind === "loafer") {
       S2.push(shoePart(shoeSoleBox(0.094, 0.014, 0.27, 0.05), 0, 2e-3, 0.02));
@@ -8863,16 +8864,28 @@ function shoeGeos(kind) {
         return g;
       }), false);
       for (const g of arr) g.dispose();
+      /* under long trousers: whatever comes up round the ankle (cuffs, laces, pull tabs, buckles) is drawn in close to the leg, so the cloth goes over it */
+      if (tuck && out) {
+        const P = out.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i), y = P.getY(i), z = P.getZ(i) + 0.045, r = hyp2(x, z), k = step1(0.05, 0.078, y) * (z > 0 ? 1 - step1(0.055, 0.082, z) : 1), to = 0.03;
+          if (k > 0 && r > to) {
+            const q = 1 + (to / r - 1) * k;
+            P.setX(i, x * q), P.setZ(i, z * q - 0.045);
+          }
+          if (y > 0.12) P.setY(i, 0.12 + (y - 0.12) * 0.2);
+        }
+      }
       return out;
     };
     return { u: m(U3), s: m(S2), l: m(L), a: m(A) };
   });
 }
-function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null) {
+function shoeGroup(shoe, sole, lace, kind = "sneaker", accent = null, tuck = false) {
   const outer = new THREE12.Group(), g = new THREE12.Group();
   g.rotation.x = -Math.PI / 2;
   outer.add(g);
-  const G4 = shoeGeos(kind);
+  const G4 = shoeGeos(kind, tuck);
   for (const [geom, mt] of [[G4.u, shoe], [G4.s, sole], [G4.l, lace], [G4.a, accent || sole]]) {
     if (!geom) continue;
     const o = new THREE12.Mesh(geom, mt);
@@ -9269,7 +9282,8 @@ function buildOf(F3, bv) {
   B2.mus = q(Math.max(0, Math.min(1, B2.ch * 0.5 + B2.sh * 0.3 + Math.max(0, arm) * 0.45 - Math.max(0, B2.be) * 0.9 - Math.max(0, B2.bk - 0.5) * 0.4 - 0.15)));
   B2.aFat = q(Math.max(0, Math.min(1, B2.fat * 0.7 + Math.max(0, arm) * 0.2 * (1 - B2.mus))));
   B2.lMus = q(Math.max(0, Math.min(1, B2.mus * 0.7 + Math.max(0, leg2) * 0.3 * (B2.fat > 0.4 ? 0 : 1))));
-  B2.key = [F3 ? "f" : "m", B2.sh, B2.ch, B2.be, B2.bk, B2.hp].join();
+  B2.gl = q(bv("bum"));
+  B2.key = [F3 ? "f" : "m", B2.sh, B2.ch, B2.be, B2.bk, B2.hp, B2.gl].join();
   return B2;
 }
 var TORSO_ROWS = {
@@ -9295,6 +9309,9 @@ function torsoMod(B2, y, [w2, f, b]) {
   w2 *= (1 + 0.13 * sh * up) * (1 + 0.1 * bk) * (1 + 0.16 * hp * lo);
   f *= 1 + 0.12 * bk;
   b *= 1 + 0.12 * bk;
+  /* nobody's flat from the side: ribs round out front and back, the small of the back goes in, and the stomach isn't a board */
+  f += (F3 ? 7e-3 : 0.013) * bump1(y, -0.13, 0.07) + (F3 ? 4e-3 : 3e-3) * bump1(y, -0.35, 0.055);
+  b += (F3 ? 0.011 : 0.015) * bump1(y, -0.09, 0.065) - (F3 ? 0.01 : 6e-3) * bump1(y, -0.33, 0.05);
   /* a broad back and chest over a narrow waist */
   w2 += mus * (0.02 * bump1(y, -0.13, 0.055) - 6e-3 * bump1(y, -0.34, 0.07));
   f += mus * 0.014 * bump1(y, -0.1, 0.05) + 0.016 * ch * bump1(y, -0.12, 0.06);
@@ -9358,13 +9375,13 @@ function hipSkin(B2, hipW, thR, top, stand, over = 0) {
   const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0, over].join("|");
   return shapeOf(k, () => {
     /* over: the waistband sits on bare skin, so it goes round the outside of you. Otherwise it tucks up under a shirt */
-    const W0 = torsoAt(B2, -0.445), ww = hipW + thR * (B2.F3 ? 0.93 : 0.92), gl2 = (B2.F3 ? 0.017 : 0.011) * (1 + 0.6 * B2.fat + 0.5 * B2.lMus), H3 = top + 0.115, q = over ? 1.03 : 0.965, bk = 0.079 + thR * 0.17, fr = 0.074 + thR * 0.1;
+    const W0 = torsoAt(B2, -0.445), ww = hipW + thR * (B2.F3 ? 0.93 : 0.92), gl2 = (B2.F3 ? 0.041 : 0.029) * (1 + 0.45 * B2.fat + 0.35 * B2.lMus) * (1 + (B2.gl > 0 ? 0.5 : 0.7) * (B2.gl || 0)), H3 = top + 0.115, q = over ? 1.03 : 0.965, bk = 0.079 + thR * 0.17, fr = 0.074 + thR * 0.1;
     /* measured down from the waistband; 0 at the top, H3 at the crotch */
-    const rows = [[-6e-3, W0[0] * (q - 0.02), W0[1] * (q - 0.03), W0[2] * (q - 0.02)], [0, W0[0] * q, W0[1] * (q - 0.01), W0[2] * q], [top * 0.3, W0[0] * (q + 0.02) * 0.86 + ww * 0.14, W0[1] * (q + 5e-3), W0[2] * (q + 0.04)], [top * 0.65, W0[0] * 0.46 + ww * 0.54, W0[1] * 0.4 + fr * 0.6, W0[2] * 0.4 + bk * 0.6 + 2e-3], [top + 5e-3, ww, fr, bk], [top + 0.04, ww * 1.005, fr * 0.93, bk * 0.99], [top + 0.075, ww * 0.95, 0.07, bk * 0.86], [top + 0.1, ww * 0.8, 0.052, bk * 0.64], [H3, ww * 0.55, 0.034, 0.04], [H3 + 0.01, 0.02, 0.01, 0.012]], nu = 28;
+    const rows = [[-6e-3, W0[0] * (q - 0.02), W0[1] * (q - 0.03), W0[2] * (q - 0.02)], [0, W0[0] * q, W0[1] * (q - 0.01), W0[2] * q], [top * 0.3, W0[0] * (q + 0.02) * 0.86 + ww * 0.14, W0[1] * (q + 5e-3), W0[2] * (q + 0.04)], [top * 0.65, W0[0] * 0.46 + ww * 0.54, W0[1] * 0.4 + fr * 0.6, W0[2] * 0.4 + bk * 0.6 + 2e-3], [top * 0.85, W0[0] * 0.2 + ww * 0.8, W0[1] * 0.17 + fr * 0.83, W0[2] * 0.17 + bk * 0.83 + 1e-3], [top + 5e-3, ww, fr, bk], [top + 0.022, ww * 1.004, fr * 0.97, bk], [top + 0.04, ww * 1.005, fr * 0.93, bk * 0.99], [top + 0.058, ww * 0.99, 0.076, bk * 0.95], [top + 0.075, ww * 0.95, 0.07, bk * 0.88], [top + 0.09, ww * 0.88, 0.061, bk * 0.77], [top + 0.1, ww * 0.8, 0.052, bk * 0.66], [H3, ww * 0.55, 0.034, 0.04], [H3 + 0.01, 0.02, 0.01, 0.012]], nu = 28;
     return gridSkin(nu, rows.length - 1, (i, j) => {
       const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [d, w2, f, b] = rows[j], x = Math.sign(s) * Math.abs(s) ** 0.9 * w2;
       let z = Math.sign(c) * Math.abs(c) ** 0.9 * (c > 0 ? f : b);
-      if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.45, ww * 0.27) * bump1(d, top + 0.03, 0.045);
+      if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.46, ww * 0.33) * (d < top + 0.052 ? bump1(d, top + 0.052, 0.068) : bump1(d, top + 0.052, 0.046));
       /* in between the legs at the front */
       z -= Math.sign(c) * 0.012 * bump1(x, 0, 0.018) * step1(top * 0.8, H3, d);
       return [x, -d, z];
@@ -9378,12 +9395,12 @@ var LIMB2 = {
   sleeve: (m) => [[0, 1, 1, 1], [0.5, 1.03 + 0.05 * m, 1.05 + 0.13 * m, 1.05 + 0.06 * m], [0.98, 1.1 + 0.1 * m, 1.12 + 0.24 * m, 1.12 + 0.14 * m], [1, 1.08 + 0.1 * m, 1.1 + 0.23 * m, 1.1 + 0.14 * m], [0.98, 0.98, 0.98, 0.98]],
   upperC: (m, f) => [[0, 1.02, 1.03, 1.02], [0.3, 1.05, 1.06 + 0.12 * m, 1.05], [0.6, 1, 1.02, 1.02], [0.85, 0.95, 0.97, 0.99], [1, 0.93, 0.92, 0.95]],
   foreC: () => [[0, 1.1, 1.08, 1.12], [0.12, 1.12, 1.14, 1.1], [0.3, 1.08, 1.04, 1.05], [0.6, 0.98, 0.94, 0.94], [0.86, 0.95, 0.9, 0.9], [0.94, 0.92, 0.86, 0.86], [1, 0.9, 0.82, 0.82]],
-  thigh: (m, f) => [[0, 0.93, 0.79, 1.24], [0.14, 0.97, 0.93 + 0.05 * m, 1.16], [0.38, 0.89 + 0.05 * m, 0.98 + 0.12 * m, 0.97 + 0.08 * m], [0.64, 0.77 + 0.06 * m, 0.84 + 0.08 * m, 0.82], [0.85, 0.675, 0.725, 0.69], [1, 0.65, 0.705, 0.655]],
-  shin: (m, f) => [[0, 0.905, 0.98, 0.915], [0.12, 0.9, 0.89, 1], [0.3, 0.92 + 0.06 * m, 0.78, 1.1 + 0.24 * m], [0.5, 0.8, 0.7, 0.96 + 0.12 * m], [0.75, 0.59 + 0.1 * f, 0.6 + 0.08 * f, 0.68 + 0.1 * f], [1, 0.56 + 0.08 * f, 0.52 + 0.06 * f, 0.62 + 0.06 * f]],
-  thighC: (m) => [[0, 0.93, 0.8, 1.24], [0.15, 0.975, 0.94 + 0.04 * m, 1.17], [0.42, 0.91, 0.98 + 0.04 * m, 0.98], [0.7, 0.8, 0.86, 0.84], [0.88, 0.735, 0.785, 0.755], [1, 0.72, 0.775, 0.735]],
+  thigh: (m, f) => [[0, 0.93, 0.79, 1.42], [0.14, 0.97, 0.98 + 0.05 * m, 1.35], [0.38, 0.89 + 0.05 * m, 1.05 + 0.12 * m, 1.06 + 0.08 * m], [0.64, 0.77 + 0.06 * m, 0.84 + 0.08 * m, 0.82], [0.85, 0.675, 0.725, 0.69], [1, 0.65, 0.705, 0.655]],
+  shin: (m, f) => [[0, 0.905, 0.98, 0.915], [0.12, 0.9, 0.89, 1], [0.3, 0.92 + 0.06 * m, 0.79, 1.19 + 0.22 * m], [0.5, 0.8, 0.7, 0.96 + 0.12 * m], [0.75, 0.59 + 0.1 * f, 0.6 + 0.08 * f, 0.68 + 0.1 * f], [1, 0.56 + 0.08 * f, 0.52 + 0.06 * f, 0.62 + 0.06 * f]],
+  thighC: (m) => [[0, 0.93, 0.8, 1.42], [0.15, 0.975, 0.99 + 0.04 * m, 1.36], [0.42, 0.91, 1.05 + 0.04 * m, 1.07], [0.7, 0.8, 0.86, 0.84], [0.88, 0.735, 0.785, 0.755], [1, 0.72, 0.775, 0.735]],
   /* shorts hang clear of the leg */
-  thighSC: (m) => [[0, 0.98, 0.82, 1.28], [0.15, 1, 0.97 + 0.04 * m, 1.18], [0.5, 0.95, 0.98 + 0.04 * m, 1], [0.75, 0.89, 0.92, 0.91], [0.9, 0.87, 0.9, 0.88], [1, 0.86, 0.89, 0.87]],
-  shinC: () => [[0, 1, 1.075, 1.02], [0.12, 0.99, 1, 1.07], [0.32, 1, 0.92, 1.1], [0.55, 0.94, 0.87, 1], [0.8, 0.87, 0.85, 0.93], [0.9, 0.92, 0.94, 1.01], [0.96, 0.99, 1.04, 1.1], [1, 0.99, 1.05, 1.11]]
+  thighSC: (m) => [[0, 0.98, 0.82, 1.44], [0.15, 1, 1.01 + 0.04 * m, 1.38], [0.5, 0.95, 1.03 + 0.04 * m, 1.08], [0.75, 0.89, 0.92, 0.91], [0.9, 0.87, 0.9, 0.88], [1, 0.86, 0.89, 0.87]],
+  shinC: () => [[0, 1, 1.075, 1.02], [0.12, 0.99, 1, 1.07], [0.32, 1, 0.92, 1.1], [0.55, 0.94, 0.87, 1], [0.8, 0.87, 0.85, 0.93], [0.9, 0.96, 1.01, 1.08], [0.96, 1.05, 1.14, 1.2], [1, 1.07, 1.17, 1.23]]
 };
 var LIMB_CAP = { upper: 0.17, fore: 0.15, thigh: 0.2, thighS: 0.2, shin: 0.15 };
 function limbSkin(kind, m = 0, f = 0) {
@@ -12136,8 +12153,8 @@ function buildDriver(look, opts = {}) {
       f9.computeVertexNormals();
       return f9;
     }), pants, 0, 0, 0, sh));
-    const ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
-    if (WR.shoes && WR.shoes.br && !opts.barefoot && !UW9) brandShoe9(ft, WR.shoes);
+    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain)$/.test(shoeKind), ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
+    if (WR.shoes && WR.shoes.br && !opts.barefoot && !UW9) brandShoe9(ft, tuck9 && shoeKind === "hitop" ? { ...WR.shoes, kind: "sneaker" } : WR.shoes);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -57170,7 +57187,7 @@ var DOOR_H = 3.9;
 var GFH9 = 3.6;
 var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
 var heightOf = (f) => BH + 0.3 + (f - 1) * (GFH9 + 0.3);
-var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
+var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && g.cp ? { cp: g.cp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
 var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
 var mailboxAt = (rec) => rec.h && rec.h !== 2 ? [rec.h * (PW2 / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW2 / 2 + 0.7, PD / 2 - 0.35];
@@ -57436,7 +57453,7 @@ function houseLayout(rec) {
     L.closets.push(L.props.find((q) => q.k === "closet"));
     L.lamps.push([x0 + 2.5, T1, z0 + 2.1], [x1 - 2, T1, z0 + 2.1], [x0 + 2.5, T1, pz + 2.8], [x1 - 2.5, T1, pz + 2.8]);
   } else {
-    const sx0 = x0 + wt + 0.2, run = 4.4, sz0 = z0 + wt, sz1 = sz0 + 1.15;
+    const sx0 = x0 + wt + 1.2, run = 3.55, sz0 = z0 + wt, sz1 = sz0 + 1.15;
     L.stairs = { x0: sx0, x1: sx0 + run, z0: sz0, z1: sz1, run };
     wl(sx0 + 1.3, sx0 + run, sz1, sz1 + 0.08, E, F3 + 0.55);
     const bx2 = x1 - 2.8, bz = z0 + 2.8;
@@ -57445,8 +57462,8 @@ function houseLayout(rec) {
     wl(bx2, x1 - wt, bz, bz + 0.12, E, T1);
     pr("toilet", x1 - wt - 1.6, x1 - wt - 1.1, z0 + wt, z0 + wt + 0.68, F3, F3 + 0.45);
     pr("sink", x1 - wt - 0.5, x1 - wt, z0 + 1.7, z0 + 2.4, F3, F3 + 0.85, false, { face: -1 });
-    pr("counter", x0 + 5.6, x0 + 10.6, z0 + wt, z0 + wt + 0.65, F3, F3 + 0.9, true, { stove: 0.35, sinkAt: 0.7, along: "x" });
-    pr("fridge", x0 + 4.8, x0 + 5.55, z0 + wt, z0 + wt + 0.75, F3, F3 + 1.9, true);
+    pr("counter", x0 + 5.85, x0 + 10.6, z0 + wt, z0 + wt + 0.65, F3, F3 + 0.9, true, { stove: 0.35, sinkAt: 0.7, along: "x" });
+    pr("fridge", x0 + 5.06, x0 + 5.81, z0 + wt, z0 + wt + 0.75, F3, F3 + 1.9, true);
     pr("island", x0 + 6.6, x0 + 9.2, z0 + 2.2, z0 + 3.1, F3, F3 + 0.92, true);
     pr("table", x0 + 1.6, x0 + 3.6, z0 + 3.6, z0 + 4.6, F3, F3 + 0.75, true);
     for (const [a, b] of [[1.9, 3.15], [2.9, 3.15], [1.9, 4.65], [2.9, 4.65]]) pr("chair", x0 + a, x0 + a + 0.4, z0 + b, z0 + b + 0.4, F3, F3 + 0.9);
@@ -57464,7 +57481,7 @@ function houseLayout(rec) {
     wu(hx, hx + 0.12, sz1 + 0.6, z0 + 3.2);
     wu(hx, hx + 0.12, z0 + 4.2, hz);
     wu(mx, mx + 0.12, hz, z1 - wt);
-    pr("rail", sx0, sx0 + run - 0.2, sz1 + 0.02, sz1 + 0.1, U3, U3 + 0.95, true, { bot: U3 });
+    pr("rail", x0 + wt, sx0 + run - 0.2, sz1 + 0.02, sz1 + 0.1, U3, U3 + 0.95, true, { bot: U3 });
     pr("bed", x0 + 2.4, x0 + 4.4, z1 - wt - 2.2, z1 - wt, U3, U3 + 0.6, true, { bot: U3, head: "front" });
     pr("closet", x0 + wt, x0 + wt + 0.62, hz + 0.6, hz + 2.4, U3, U3 + 2.2, true, { bot: U3 });
     L.closets.push(L.props[L.props.length - 1]);
@@ -57518,8 +57535,58 @@ function houseLayout(rec) {
     const n = Math.max(4, Math.round(E / SPI.rise)), m = Math.max(1, Math.round(n / SPI.per - 0.5)), per = 2 * Math.PI / ((m + 0.5) * 2 * Math.PI / (n - 1));
     L.spiral = { ...SPI, n, per, rise: E / n, turn: per * (E / n) };
   }
+  L.key9 = key2;
   HCACHE.set(key2, L);
   return L;
+}
+/* ---------- chairs that have been moved. rec.cp says where: "n,x,z,turn,floor;..." for each one that isn't where the house came with it */
+var CHAIR_OK9 = /^(\d{1,2},-?\d{1,4},-?\d{1,4},\d{1,2},[01];?){1,8}$/;
+var CHC9 = /* @__PURE__ */ new Map();
+function chairs9(L, cp) {
+  const k = L.key9 + "|" + (cp || "");
+  let out = CHC9.get(k);
+  if (out) return out;
+  out = L.props.filter((p) => p.k === "chair").map((p, i) => ({ ...p, id9: i, ang9: p.back === "front" ? Math.PI : 0 }));
+  if (typeof cp === "string" && CHAIR_OK9.test(cp)) for (const q of cp.split(";")) {
+    const [n, x, z, a, f] = q.split(",").map(Number), c = out[n];
+    if (!c || !Number.isFinite(f)) continue;
+    const X = Math.max(L.x0 + 0.4, Math.min(L.x1 - 0.4, x / 50)), Z2 = Math.max(L.z0 + 0.4, Math.min(L.z1 - 0.4, z / 50)), w2 = (c.x1 - c.x0) / 2, d = (c.z1 - c.z0) / 2, h = c.y1 - c.y0, y = f && L.up != null ? L.up : L.fy;
+    Object.assign(c, { x0: X - w2, x1: X + w2, z0: Z2 - d, z1: Z2 + d, y0: y, y1: y + h, ang9: a * Math.PI / 12, mv9: true });
+  }
+  if (CHC9.size > 60) CHC9.clear();
+  CHC9.set(k, out);
+  return out;
+}
+/* what's in a house, with its chairs where they really are */
+function props9(L, cp) {
+  return cp ? L.props.filter((p) => p.k !== "chair").concat(chairs9(L, cp)) : L.props;
+}
+/* a spot you can put a chair (or your feet) down: indoors, on that floor, and not in a wall, the stairs or the furniture */
+function chairFits9(L, cp, x, z, y, r, skip = -1) {
+  if (x < L.x0 + 0.2 + r || x > L.x1 - 0.2 - r || z < L.z0 + 0.2 + r || z > L.z1 - 0.2 - r) return false;
+  const S2 = L.stairs, hit = (b) => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r;
+  if (S2 && hit({ x0: y < L.fy + 1 ? S2.x0 - 0.75 : L.x0, x1: S2.x1 + (y > L.fy + 1 ? 0.75 : 0.1), z0: S2.z0, z1: S2.z1 })) return false;
+  for (const w2 of L.walls) if (w2.y0 < y + 0.8 && w2.y1 > y + 0.1 && hit(w2)) return false;
+  for (const p of L.props) if (p.k !== "chair" && p.k !== "rug" && p.y0 < y + 0.85 && p.y1 > y + 0.05 && hit(p)) return false;
+  /* the front door has to open */
+  if (y < L.fy + 1 && Math.abs(x - L.doorX) < 0.75 + r && z > L.z1 - 1.1) return false;
+  if (skip > -2) for (const c of chairs9(L, cp)) if (c.id9 !== skip && Math.abs(c.y0 - y) < 0.5 && hit(c)) return false;
+  return true;
+}
+/* each chair's own little model goes where the house's record says. Only looked at again when that changes */
+function chairShow9(o) {
+  const C2 = o.g.userData.chairs9, cp = o.rec.cp || "";
+  if (!C2 || o.g.userData.cp9 === cp) return;
+  o.g.userData.cp9 = cp;
+  const L = houseLayout(o.rec);
+  for (const c of chairs9(L, cp)) {
+    const m = C2[c.id9];
+    if (!m || m.held9) continue;
+    const up = L.up != null && c.y0 > L.fy + 1;
+    (up ? o.g.userData.floors.up : o.g.userData.floors.dn).add(m);
+    m.position.set((c.x0 + c.x1) / 2, c.y0, (c.z0 + c.z1) / 2);
+    m.rotation.set(0, c.ang9, 0);
+  }
 }
 function houseFloor(L, lx, lz, ry) {
   if (L && L.elev) return roofFloor(L, lx, lz, ry);
@@ -58558,8 +58625,9 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     soft(P.walnut, s.x0 - 0.02, s.x0 + 0.1, fy, fy + 1.12, s.z1 - 0.1, s.z1 + 0.02, 0.02);
     ball(P.walnut, s.x0 + 0.04, fy + 1.17, s.z1 - 0.04, 0.065);
     B.S.base = up;
-    for (let i = 0; i <= 14; i++) cyl(P.trim, s.x0 + i * (s.run - 0.2) / 14, up, up + 0.92, s.z1 + 0.06, 0.013, 0.013, 5, false);
-    soft(P.walnut, s.x0 - 0.05, s.x1 - 0.18, up + 0.91, up + 0.97, s.z1 + 0.02, s.z1 + 0.1, 0.02);
+    const rx9 = x0 + wt + 0.04;
+    for (let i = 0; i <= 14; i++) cyl(P.trim, rx9 + i * (s.x1 - 0.2 - rx9) / 14, up, up + 0.92, s.z1 + 0.06, 0.013, 0.013, 5, false);
+    soft(P.walnut, x0 + wt, s.x1 - 0.18, up + 0.91, up + 0.97, s.z1 + 0.02, s.z1 + 0.1, 0.02);
   }
   for (const b of L.baths) flr(tileF, b.x0, b.x1, b.z0, b.z1, b.y + 0.012, 1.4);
   for (const [lx, ly, lz] of L.lamps) {
@@ -58621,11 +58689,13 @@ function buildHouse(g, L, rec, put4, S2, M2) {
       u += w2 + 3e-3;
     }
   };
-  let nArt = 0;
+  let nArt = 0, nCh9 = 0;
+  const chAt9 = [];
   for (const p of L.props) {
     const { x0: a0, x1: a1, z0: b0, z1: b1, y0, y1 } = p, mx = (a0 + a1) / 2, mz = (b0 + b1) / 2, h = y1 - y0;
     B.S.base = up && y0 > up - 0.3 ? up : fy;
     B.S.where = B.S.base === fy ? "dn" : "up";
+    if (p.k === "chair") B.S.where = "ch" + nCh9++, chAt9.push([mx, y0, mz, p.back === "front" ? Math.PI : 0]);
     if (FURN_KIND[p.k] && fset[FURN_KIND[p.k]]) {
       furnDraw(fset[FURN_KIND[p.k]], p, { B, fr, books: bookRow, art: p.k === "bed" && !pic2.some((q) => p.head === "front" && Math.abs((q.x0 + q.x1) / 2 - mx) < 0.6 && Math.abs(q.y0 - y0 - 1.5) < 0.6) ? art : null });
       continue;
@@ -59279,7 +59349,18 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   /* the furniture of each floor is apart, so the floor you aren't on can be left out */
   const floors = { dn: new THREE16.Group(), up: new THREE16.Group() };
   inside.add(floors.dn, floors.up);
+  const ch9 = g.userData.chairs9 = chAt9.map(() => new THREE16.Group());
   for (const { mesh, where } of B.meshes()) {
+    /* each chair is a thing of its own, so it can be picked up */
+    if (/^ch\d/.test(where)) {
+      const i = +where.slice(2), [cx, cy, cz, a] = chAt9[i];
+      mesh.geometry.translate(-cx, -cy, -cz);
+      a && mesh.geometry.rotateY(-a);
+      mesh.geometry.computeBoundingSphere();
+      ch9[i].add(mesh);
+      geos5.push(mesh.geometry);
+      continue;
+    }
     (where === "in" ? inside : floors[where] || g).add(mesh);
     geos5.push(mesh.geometry);
   }
@@ -59291,6 +59372,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   g.add(inside);
   g.userData.inside = inside;
   g.userData.floors = floors;
+  chairShow9({ g, rec });
 }
 var WT = /* @__PURE__ */ new Map();
 function wallTex(a) {
@@ -59997,7 +60079,7 @@ var GarageSystem = class {
         const fresh = !o && !force;
         this.addObj(k, r, false, r.on || "", fresh);
       } else if (o.sigName !== sg) this.rebuildLook(o, r, r.on || "");
-      else o.rec.pl = r.pl;
+      else o.rec.pl = r.pl, o.rec.cp = r.cp;
     }
   }
   // standing next to a bed in one of your houses (to sleep in it)
@@ -60161,7 +60243,7 @@ var GarageSystem = class {
       if (!o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
       const L = houseLayout(o.rec);
       if (!L) continue;
-      for (const p of L.props) {
+      for (const p of props9(L, o.rec.cp)) {
         if (!/^(chair|sofa|armchair|bench)$/.test(p.k) || Math.abs(y - (o.y + p.y0)) > 1.2) continue;
         const pts = [];
         if (p.k === "sofa") {
@@ -60200,14 +60282,15 @@ var GarageSystem = class {
       const L = houseLayout(o.rec);
       if (!L) continue;
       const [lx, lz] = this.toLocal(o, x, z);
-      for (const p of L.props) {
+      for (const p of props9(L, o.rec.cp)) {
         if (!/^(chair|sofa|armchair|bench)$/.test(p.k) || Math.abs(y - (o.y + p.y0)) > 1.2) continue;
         const c = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
         let sx, sz, fx = 0, fz = 0, top = p.y0 + 0.45;
         if (p.k === "chair") {
           sx = (p.x0 + p.x1) / 2;
           sz = (p.z0 + p.z1) / 2;
-          fz = p.back === "front" ? -1 : 1;
+          const a9 = p.ang9 ?? (p.back === "front" ? Math.PI : 0);
+          fx = Math.sin(a9), fz = Math.cos(a9);
           top = p.y0 + 0.47;
         } else if (p.k === "sofa" || p.k === "armchair") {
           const bk = p.k === "sofa" ? 0.25 : 0.2;
@@ -60234,7 +60317,18 @@ var GarageSystem = class {
         const d = hyp2(lx - sx, lz - sz);
         if (d >= bd) continue;
         bd = d;
-        const [wx, wz] = this.toWorld(o, sx, sz), [ox, oz] = this.toWorld(o, sx + fx * 0.75, sz + fz * 0.75);
+        /* you stand up in front of it, or beside it if there's a table there */
+        let px9 = sx + fx * 0.75, pz9 = sz + fz * 0.75;
+        if (p.k === "chair") {
+          for (const [e, f] of [[0.7, 0], [0, 0.62], [0, -0.62], [-0.65, 0]]) {
+            const X = sx + fx * e + fz * f, Z2 = sz + fz * e - fx * f;
+            if (chairFits9(L, o.rec.cp, X, Z2, p.y0, 0.24, -2)) {
+              px9 = X, pz9 = Z2;
+              break;
+            }
+          }
+        }
+        const [wx, wz] = this.toWorld(o, sx, sz), [ox, oz] = this.toWorld(o, px9, pz9);
         best = { x: wx, z: wz, y: o.y + top, floor: o.y + p.y0, yaw: o.yaw + Math.atan2(fx, fz), ox, oz, kind: p.k, house: o };
       }
     }
@@ -60303,6 +60397,7 @@ var GarageSystem = class {
   update(dt) {
     const c = this.c, w2 = c.world;
     this.clock += dt;
+    c.chair9 && c.chair9(dt);
     {
       /* hidden while you're in a garage or customizing in the workshop, back when you leave */
       const show2 = c.mode() === "world" && !c.spawning() && !c.paused() && !this.busy && c.hudVisible() && !(c.riding && c.riding()) && this.mine.length < GARAGE_MAX && !this.shop && !this.insideId;
@@ -60389,6 +60484,7 @@ var GarageSystem = class {
         const [lx, lz] = this.toLocal(o2, cp[12], cp[14]), ex = Math.max(L.x0 - lx, 0, lx - L.x1), ez = Math.max(L.z0 - lz, 0, lz - L.z1), v = o2.g.userData.inside;
         /* through the open front door you can see in from further away */
         v.visible = hyp2(ex, ez) < (v.visible ? 3 : 0) + (lz > L.z1 ? 24 : 5);
+        chairShow9(o2);
         const fl = o2.g.userData.floors;
         if (fl && L.up) {
           const cy = cp[13] - o2.y;
@@ -87569,7 +87665,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.cp === "string" && g.cp.length < 200 && CHAIR_OK9.test(g.cp) ? { cp: g.cp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -104218,7 +104314,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26a";
+var GAME_VER = "2026.12.26b";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -121766,7 +121862,7 @@ function yButton(v) {
 function footToggle() {
   if (W2.downT > 0) return;
   if (foot && foot.chute) return chuteOpen();
-  if (foot && foot.tmb) return;
+  if (foot && (foot.tmb || foot.chr9)) return;
   if (foot) return footEnter();
   if (chuteCan()) return bailOut();
   if (mode !== "world" || W2.dive || player.fly || W2.sink || W2.spawning || player.air) {
@@ -131137,7 +131233,7 @@ function clerkStep(dt) {
 }
 function footJump() {
   if (foot && foot.chute) return chuteOpen();
-  if (!foot || foot.jy > 0 || foot.anim || foot.vlt || foot.tmb) return;
+  if (!foot || foot.jy > 0 || foot.anim || foot.vlt || foot.tmb || foot.chr9) return;
   if (foot.swim) {
     diveTap9(-1);
     return;
@@ -131408,6 +131504,7 @@ function footFire(w2, o, dir) {
 }
 var MELEE = [{ k: "jab", t: 0.26, dmg: 10, reach: 1.5, push: 1.2 }, { k: "cross", t: 0.3, dmg: 13, reach: 1.6, push: 1.6 }, { k: "kick", t: 0.46, dmg: 20, reach: 1.9, push: 2.4 }];
 function footAttack() {
+  if (foot && foot.chr9) return void hudMsg("🪑 YOUR HANDS ARE FULL", 1e3);
   if (foot && (foot.anim || foot.vlt || foot.tmb)) return;
   if (!foot || paused || foot.down > 0) return;
   if (foot.swim) {
@@ -131548,6 +131645,7 @@ function footFlat(dt) {
     diveStep9(dt);
     return;
   }
+  if (foot.chr9 && !foot.anim && chairFoot9(dt)) return;
   if (foot.anim) {
     foot.vlt = null;
     carAnimStep(dt);
@@ -131625,7 +131723,7 @@ function footFlat(dt) {
     if (foot.sneak || foot.crouch) foot.crouch = (foot.crouch || 0) + Math.sign(want - (foot.crouch || 0)) * Math.min(Math.abs(want - (foot.crouch || 0)), dt * 1.6);
   }
   const caf = food.caffeine > 0 ? 1.25 : 1;
-  footMove(dt, mx, my, footCam.yaw, (foot.sneak ? sprint ? 2.7 : 1.15 : sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
+  footMove(dt, mx, my, footCam.yaw, (foot.chr9 ? 1.5 : foot.sneak ? sprint ? 2.7 : 1.15 : sprint ? 6.2 : jog ? 3.2 : 1.9) * caf);
   foot.loud = foot.sneak ? sprint && m > 0.2 && !foot.swim ? 1 : 0 : sprint && m > 0.2 ? 2 : m > 0.2 ? 1 : 0;
   if (touchKeys.fAtk && (foot.atkHeld = (foot.atkHeld || 0) + dt) > 0.18 && footWeapon() && footWeapon().auto) footAttack();
   if (!touchKeys.fAtk) foot.atkHeld = 0;
@@ -131855,7 +131953,7 @@ function footBody(dt) {
       hh = holding();
     } catch {
     }
-    d.carry = cw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim && !foot.dump && !foot.atm && !foot.mbx && !foot.van && !(foot.cuffK > 0) && !hh && !W2.swingP && !W2.sitP ? cw.id : null;
+    d.carry = cw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim && !foot.dump && !foot.atm && !foot.mbx && !foot.van && !(foot.cuffK > 0) && !hh && !W2.swingP && !W2.sitP ? cw.id : null;
     d.gunPitch = aimPitch;
   }
   const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
@@ -131888,7 +131986,7 @@ function footBody(dt) {
   }
   {
     const hw = footWeapon();
-    holdGun(d, hw && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel && (!d.carry || d.gunA > 0.6), d.carry && !foot.mel ? _wa2[1] : null);
+    holdGun(d, hw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel && (!d.carry || d.gunA > 0.6), d.carry && !foot.mel ? _wa2[1] : null);
   }
   if (foot.atm) {
     holdGun(d, null, _wa2[0]);
@@ -131963,6 +132061,7 @@ function footBody(dt) {
   }
   if (foot.dump) dumpBody(d);
   if (foot.vlt) vaultBody(d);
+  if (foot.chr9) chairPose9(d, dt);
   if (foot.tmb) rollBody9(d, foot.x, foot.y + foot.jy, foot.z, foot.tmb.a, foot.tmb.ang, foot.tmb.k, foot.tmb.side);
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
@@ -133221,7 +133320,11 @@ function actsNow9() {
   const out = [], add = (ic, label, go) => ic && !out.some((q) => q.ic === ic) && out.push({ ic, label, go });
   if (!foot || foot.anim || vr.presenting || foot.tram || foot.claw || foot.cab || foot.work9 || foot.pool || foot.golf || foot.atm || foot.mbx || foot.dump || foot.van || foot.swim || foot.down > 0 || W2.showerP || W2.swingP || W2.sleep || W2.flight || W2.board || W2.arrive || W2.hboxOn || mode !== "world") return out;
   if (casinoSpot()) return out;
-  const sit = () => !W2.sitP && seatHere() && add("🪑", "Sit", sitStart);
+  if (foot.chr9) {
+    if (foot.chr9.ph === "carry") add("⬇️", "Put down", chairPut9), add("🔄", "Turn", () => chairTurn9());
+    return out;
+  }
+  const sit = () => (!W2.sitP && seatHere() && add("🪑", "Sit", sitStart), chairNear9() && add("✋", "Move", chairTake9));
   const pk9 = pokeNear9();
   if (pk9) add("😈", "Mess with " + pokeName9(pk9), pokeMenu9);
   /* tills, games and jobs keep the big button to themselves, but you can still sit down */
@@ -133265,6 +133368,7 @@ function actsNow9() {
 /* main: what the big button would show by itself. Gives back what it should show */
 function actMain9(main) {
   const A = ACT9;
+  if (foot && foot.chr9 && !vr.presenting) main = foot.chr9.ph === "carry" ? "⬇️" : "";
   if (!foot || vr.presenting) {
     if (A.key || A.hint) A.list = [], A.pick = null, A.sel = "", actsDraw9("");
     return main;
@@ -133331,6 +133435,7 @@ function actsDraw9(main) {
 }
 /* on to the next thing in reach */
 function actNext9() {
+  if (foot && foot.chr9) return chairTurn9(), true;
   const A = ACT9, show2 = A.pick ? A.pick.ic : A.main, i = A.ring.findIndex((q) => q.ic === show2);
   if (A.ring.length < 2) return false;
   const q = A.ring[(i + 1) % A.ring.length];
@@ -133343,6 +133448,7 @@ function actNext9() {
   return true;
 }
 function shopOpen() {
+  if (foot && foot.chr9) return chairPut9(), true;
   if (ACT9.pick) {
     const q = ACT9.pick;
     ACT9.pick = null;
@@ -135827,6 +135933,231 @@ function closetClose() {
   hudMsg("👕 LOOKING GOOD", 1200);
 }
 var CASE_CUSTOM_COST = 4999;
+/* ---------- picking a chair up. You bend down, take it by the seat, and lift it; then you can walk about with it, turn it, and put it down
+   wherever there's room. It's saved with the house, and friends see it where you left it ---------- */
+var CH9 = { reach: 0.42, lift: 0.45, set: 0.5, back: 0.35 }, chMark9 = null;
+function chairNear9() {
+  if (!foot || foot.chr9 || foot.anim || foot.vlt || foot.tmb || foot.room || foot.tram || foot.swim || foot.jy > 0 || foot.down > 0 || W2.sitP || W2.swingP || food.held || groc.hand.length || vr.presenting || !garage || !garage.floorAt) return null;
+  const f = garage.floorAt(foot.x, foot.z, foot.y);
+  if (!f || !f.o.own || !f.o.g.userData.chairs9) return null;
+  const [lx, lz] = garage.toLocal(f.o, foot.x, foot.z), b = (foot.body ?? foot.yaw) - f.o.yaw;
+  let best = null, bd = 1.15;
+  for (const c of chairs9(f.L, f.o.rec.cp)) {
+    if (Math.abs(f.o.y + c.y0 - foot.y) > 0.7) continue;
+    const dx = (c.x0 + c.x1) / 2 - lx, dz = (c.z0 + c.z1) / 2 - lz, l = hyp2(dx, dz), d = l - 0.25 * (dx * Math.sin(b) + dz * Math.cos(b)) / (l || 1);
+    if (d < bd) bd = d, best = { o: f.o, L: f.L, c };
+  }
+  if (!best) return null;
+  /* not with somebody sitting in it */
+  const [wx, wz] = garage.toWorld(best.o, (best.c.x0 + best.c.x1) / 2, (best.c.z0 + best.c.z1) / 2);
+  for (const r of W2.remotes.values()) if (r.walker && hyp2(r.walker.x - wx, r.walker.z - wz) < 0.45 && Math.abs(r.walker.y - foot.y) < 1.5) return null;
+  return best;
+}
+function chairTake9() {
+  const N4 = chairNear9();
+  if (!N4) return false;
+  const { o, c } = N4, m = o.g.userData.chairs9[c.id9], [wx, wz] = garage.toWorld(o, (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2);
+  if (!m) return false;
+  const h = Math.atan2(wx - foot.x, wz - foot.z);
+  m.held9 = true;
+  o.g.userData.inside.add(m);
+  foot.chr9 = { o, m, id: c.id9, ph: "go", t: 0, x: wx, z: wz, y: o.y + c.y0, yaw: o.yaw + c.ang9, h, b0: foot.body ?? foot.yaw, rel: 0, relT: 0, was: { x: wx, z: wz, y: o.y + c.y0, yaw: o.yaw + c.ang9 } };
+  foot.sp = 0;
+  setSneak(false);
+  try {
+    Audio2.body && Audio2.body("jump", 0.35);
+  } catch {
+  }
+  ACT9.n = 0;
+  return true;
+}
+/* where it'd go down if you put it down now: straight ahead, or the nearest bit of room to that */
+function chairSpot9(K) {
+  const h = foot.body ?? foot.yaw, f = garage.floorAt(foot.x, foot.z, foot.y);
+  if (!f || f.o !== K.o) return null;
+  const y = f.y - K.o.y, L = f.L, lv = L.up != null && y > L.fy + 1 ? L.up : L.fy;
+  if (Math.abs(y - lv) > 0.12) return null;
+  for (const [a, b] of [[0.55, 0], [0.48, 0], [0.78, 0], [0.62, 0.2], [0.62, -0.2], [0.92, 0], [0.55, 0.36], [0.55, -0.36], [0.95, 0.25], [0.95, -0.25]]) {
+    const x = foot.x + Math.sin(h) * a + Math.cos(h) * b, z = foot.z + Math.cos(h) * a - Math.sin(h) * b, [lx, lz] = garage.toLocal(K.o, x, z);
+    if (chairFits9(L, K.o.rec.cp, lx, lz, lv, 0.21, K.id)) return { x, z, y: K.o.y + lv, lx, lz, up: lv === L.up ? 1 : 0 };
+  }
+  return null;
+}
+function chairTurn9(d = 1) {
+  const K = foot && foot.chr9;
+  if (!K || K.ph !== "carry") return false;
+  K.relT += d * Math.PI / 4;
+  K.tw = 1;
+  try {
+    Audio2.click();
+  } catch {
+  }
+  return true;
+}
+function chairPut9() {
+  const K = foot && foot.chr9;
+  if (!K || K.ph !== "carry") return false;
+  const s = chairSpot9(K);
+  if (!s) {
+    hudMsg("NO ROOM FOR IT HERE", 1200);
+    try {
+      Audio2.beep && Audio2.beep(false);
+    } catch {
+    }
+    return false;
+  }
+  /* it settles on the nearest 15 degrees, square to the room */
+  const a = Math.round((K.yaw - K.o.yaw) / (Math.PI / 12)), to = K.o.yaw + a * Math.PI / 12;
+  Object.assign(K, { ph: "set", t: 0, s, a: (a % 24 + 24) % 24, x0: K.x, y0: K.y, z0: K.z, yaw0: K.yaw, yaw1: K.yaw + wrapA2(to - K.yaw), b0: foot.body ?? foot.yaw, h: Math.atan2(s.x - foot.x, s.z - foot.z) });
+  foot.sp = 0;
+  return true;
+}
+function chairKeep9(K) {
+  const g = K.o.rec, L = houseLayout(g), s = K.s, M = {};
+  for (const c of chairs9(L, g.cp)) if (c.mv9) M[c.id9] = [Math.round((c.x0 + c.x1) * 25), Math.round((c.z0 + c.z1) * 25), Math.round(c.ang9 / (Math.PI / 12)), L.up != null && c.y0 > L.fy + 1 ? 1 : 0];
+  M[K.id] = [Math.round(s.lx * 50), Math.round(s.lz * 50), K.a, s.up];
+  g.cp = Object.entries(M).slice(0, 8).map(([n, q]) => [n, ...q].join()).join(";");
+  garage.save();
+}
+/* finished with it, one way or another. back: it returns to where it came from */
+function chairDone9(back) {
+  const K = foot && foot.chr9 || chairDone9.k;
+  chairDone9.k = null;
+  if (foot) foot.chr9 = null;
+  if (chMark9) chMark9.visible = false;
+  if (!K) return;
+  K.m.held9 = false;
+  if (!back) chairKeep9(K);
+  K.o.g.userData.cp9 = null;
+  chairShow9(K.o);
+  ACT9.n = 0;
+}
+/* every frame, whatever else is going on: nobody walks off with it */
+function chairTick9(dt) {
+  const K = foot && foot.chr9;
+  if (!K) {
+    if (chairDone9.k) chairDone9(true);
+    return;
+  }
+  chairDone9.k = K;
+  if (K.o.g.userData.chairs9 === void 0 || K.o.g.userData.chairs9[K.id] !== K.m) {
+    /* the house was rebuilt under us */
+    foot.chr9 = chairDone9.k = null;
+    if (chMark9) chMark9.visible = false;
+    return;
+  }
+  if (mode !== "world" || vr.presenting || foot.down > 0 || foot.anim || foot.room || foot.tram || foot.tmb || foot.vlt || foot.swim || W2.sitP || W2.downT > 0) return chairDone9(true);
+  const f = garage.floorAt(foot.x, foot.z, foot.y);
+  if (!f || f.o !== K.o) {
+    hudMsg("🪑 THE CHAIRS STAY IN THE HOUSE", 1600);
+    return chairDone9(true);
+  }
+}
+/* true while you're busy with it and can't walk */
+function chairFoot9(dt) {
+  const K = foot.chr9;
+  K.t += dt;
+  if (K.ph === "carry") return false;
+  if (K.ph === "go") {
+    /* up to it first, if you're not quite there */
+    const dx = K.x - foot.x, dz = K.z - foot.z, l = hyp2(dx, dz), x0 = foot.x, z0 = foot.z;
+    K.h = Math.atan2(dx, dz);
+    if (l > 0.6 && K.t < 0.8) {
+      footMove(dt, 0, 1, K.h, 1.7);
+      if (!foot || foot.chr9 !== K || hyp2(foot.x - x0, foot.z - z0) > dt * 0.3) return true;
+    }
+    K.ph = "reach", K.t = 0, K.b0 = foot.body ?? foot.yaw;
+    foot.sp = 0;
+    return true;
+  }
+  footMove(dt, 0, 0, foot.body ?? foot.yaw, 0);
+  if (!foot || !foot.chr9) return true;
+  const go = K.ph === "reach" ? _ease(K.t / 0.3) : K.ph === "set" ? _ease(K.t / 0.3) : 1;
+  if (K.ph !== "back") foot.body = foot.dir = K.b0 + wrapA2(K.h - K.b0) * go;
+  if (K.ph === "reach" && K.t >= CH9.reach) K.ph = "lift", K.t = 0, K.rel = K.relT = K.yaw - foot.body;
+  else if (K.ph === "lift" && K.t >= CH9.lift) {
+    K.ph = "carry", K.t = 0;
+    hudMsg(COARSE_MQ.matches ? "🪑 GOT IT · 🔄 TO TURN · ⬇️ TO PUT IT DOWN" : document.body.classList.contains("pad") ? "🪑 GOT IT · X TO PUT DOWN · HOLD X TO TURN" : "🪑 GOT IT · B TO PUT DOWN · O TO TURN", 2400);
+    ACT9.n = 0;
+  } else if (K.ph === "set" && K.t >= CH9.set) {
+    try {
+      Audio2.thud && Audio2.thud(0.16);
+    } catch {
+    }
+    K.ph = "back", K.t = 0, K.x = K.s.x, K.y = K.s.y, K.z = K.s.z, K.yaw = K.yaw1;
+  } else if (K.ph === "back" && K.t >= CH9.back) chairDone9(false);
+  return true;
+}
+/* the body and the chair, together: hands on both sides of the seat all the way */
+var _chA9 = new THREE76.Vector3(), _chB9 = new THREE76.Vector3();
+function chairPose9(d, dt) {
+  const K = foot.chr9, h = foot.body ?? foot.yaw, sh = d.standH || 1.64, k9 = sh / 1.64, fx = Math.sin(h), fz = Math.cos(h), carryY = foot.y + foot.jy + 0.54 * k9, step = K.ph === "carry" ? Math.sin(foot.ph * 2) * 0.012 * Math.min(1, foot.sp) : 0;
+  /* down: how far over you're bent. on: how much your hands have hold of it */
+  let down = 0, on = 1;
+  if (K.ph === "go") on = 0;
+  if (K.ph === "reach") down = _ease(K.t / CH9.reach), on = _ease(K.t / (CH9.reach * 0.9));
+  else if (K.ph === "lift") down = 1 - _ease(K.t / CH9.lift);
+  else if (K.ph === "set") down = _ease(K.t / CH9.set);
+  else if (K.ph === "back") down = 1 - _ease(K.t / CH9.back), on = 1 - _ease(K.t / (CH9.back * 0.8));
+  if (K.ph === "carry" || K.ph === "lift") {
+    /* turning it is a shuffle of the hands: it dips and rocks a little as it goes round */
+    const dr = K.relT - K.rel, q = Math.sign(dr) * Math.min(Math.abs(dr), dt * 3.4);
+    K.rel += q;
+    K.tw = Math.max(0, Math.min(1, (K.tw || 0) + (Math.abs(dr) > 0.02 ? dt * 6 : -dt * 5)));
+    const tx = foot.x + fx * 0.47, tz = foot.z + fz * 0.47, u = K.ph === "lift" ? _ease(K.t / CH9.lift) : 1;
+    if (K.ph === "lift") K.lx0 ??= K.x, K.lz0 ??= K.z, K.ly0 ??= K.y, K.x = K.lx0 + (tx - K.lx0) * u, K.z = K.lz0 + (tz - K.lz0) * u, K.y = K.ly0 + (carryY - K.ly0) * u;
+    else K.x = tx, K.z = tz, K.y = carryY + step - 0.03 * K.tw;
+    K.yaw = h + K.rel;
+  } else if (K.ph === "set") {
+    const u = _ease(K.t / CH9.set);
+    K.x = K.x0 + (K.s.x - K.x0) * u, K.z = K.z0 + (K.s.z - K.z0) * u, K.y = K.y0 + (K.s.y - K.y0) * _ease(u * u * 0.4 + u * 0.6), K.yaw = K.yaw0 + (K.yaw1 - K.yaw0) * u;
+  }
+  const [lx, lz] = garage.toLocal(K.o, K.x, K.z), rock = K.ph === "carry" ? 0.05 * Math.sin(K.t * 17) * (K.tw || 0) + step * 1.5 : 0;
+  K.m.position.set(lx, K.y - K.o.y, lz);
+  K.m.rotation.set(0, K.yaw - K.o.yaw, 0);
+  K.m.rotateZ(rock);
+  if (K.ph === "carry") K.m.rotateX(0);
+  /* bend at the hips and the knees, feet staying where they are */
+  if (down > 0) {
+    const hip = -(d.hipDrop || 0.78), th = 0.98 * down, drop = 0.27 * down * k9, hy = foot.y + foot.jy + sh + hip - drop, bx = foot.x - fx * 0.15 * down, bz = foot.z - fz * 0.15 * down;
+    bendAt9(d, bx, hy, bz, th, h, hip);
+    d.g.updateMatrixWorld(true);
+    for (const i of [0, 1]) {
+      const s = i ? 1 : -1;
+      _chA9.set(foot.x + fz * s * 0.1 + fx * 0.02, foot.y + foot.jy + 0.085, foot.z - fx * s * 0.1 + fz * 0.02);
+      d.legTo && d.legTo(i, d.g.worldToLocal(_chA9), -th);
+    }
+  }
+  if (d.head && K.ph !== "go") d.head.rotation.x = 0.2 - 0.25 * down;
+  d.g.updateMatrixWorld(true);
+  for (const i of [0, 1]) {
+    const s = i ? 1 : -1, sw = 0.03 * (K.tw || 0) * Math.sin(K.t * 17 + i * 3.14);
+    /* either side of the seat as you're facing it */
+    _chB9.set(K.x + fz * s * 0.2 - fx * (0.12 - sw), K.y + 0.425, K.z - fx * s * 0.2 - fz * (0.12 - sw));
+    d.g.worldToLocal(_chB9);
+    _wa2[i].lerp(_chB9, on);
+  }
+  _wa2.tuck = 0;
+  d.setArms(_wa2);
+  foot.armsNet[0].copy(_wa2[0]);
+  foot.armsNet[1].copy(_wa2[1]);
+  /* where it'll go */
+  if (K.ph === "carry") {
+    if (!chMark9) {
+      const g = new THREE76.RingGeometry(0.27, 0.32, 28);
+      g.rotateX(-Math.PI / 2);
+      chMark9 = new THREE76.Mesh(g, new THREE76.MeshBasicMaterial({ color: "#46d483", transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+      chMark9.renderOrder = 3;
+      scene.add(chMark9);
+    }
+    if ((K.mt = (K.mt || 0) - dt) <= 0) K.mt = 0.08, K.sp9 = chairSpot9(K);
+    const s = K.sp9;
+    chMark9.visible = true;
+    chMark9.material.color.set(s ? "#46d483" : "#ff5a4a");
+    chMark9.position.set(s ? s.x : K.x, (s ? s.y : foot.y) + 0.035, s ? s.z : K.z);
+  } else if (chMark9) chMark9.visible = false;
+}
+
 /* ---------- out of a moving car. Tap get out twice: over the side, tuck, and roll it off. The car carries on without you. Up to about 55 mph you
    roll up onto your feet still running; faster than that and the road wins ---------- */
 function diveOut9() {
@@ -140929,6 +141260,7 @@ ride = createRide({
 BS("84 player garages");
 garage = new GarageSystem({
   onFoot: () => !!foot,
+  chair9: (dt) => chairTick9(dt),
   menuOpen: () => !!(paused || document.querySelector("#airPanel") || phoneScr && phoneScr.open_ || document.querySelector(".screen:not([hidden]):not(#s-world)")),
   scene,
   camera,
@@ -164987,7 +165319,7 @@ function rbHands(p, s, dt) {
 /* ---------- first person on foot: the camera sits at your eyes, your own head is hidden, the rest of you (hands, clothes, feet)
    stays. The scenes with a camera of their own (falling over, getting in the car, golf, a flight...) stay third person ---------- */
 function fpOn() {
-  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.tmb && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.board && !W2.photo && !W2.showerP && myDriver.on !== false);
+  return !!(S.footFP && foot && !vr.presenting && !(foot.down > 0) && !foot.tmb && !foot.chr9 && !foot.anim && !foot.golf && !foot.claw && !foot.pool && !foot.dump && !foot.van && !foot.atm && !W2.flight && !W2.board && !W2.photo && !W2.showerP && myDriver.on !== false);
 }
 function fpToggle() {
   S.footFP = !S.footFP;
