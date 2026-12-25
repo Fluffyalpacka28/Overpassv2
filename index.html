@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25e">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25f">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -531,17 +531,17 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25e'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25f'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
      means it was shut down, so it goes up a step */
   var xb = /\bxbox\b/i.test(navigator.userAgent), lite = 0, note = null, trail = '', LS = window.localStorage;
   if (!xb && /Windows/.test(navigator.userAgent)) try { var gc = document.createElement('canvas').getContext('webgl'), ge = gc && gc.getExtension('WEBGL_debug_renderer_info'); xb = !!ge && /sra ?kmd|arden|lockhart|scorpio|durango|xbox/i.test(gc.getParameter(ge.UNMASKED_RENDERER_WEBGL)); ge = gc && gc.getExtension('WEBGL_lose_context'); if (ge) ge.loseContext(); } catch (e) { }
-  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.lite') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
+  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.lite2') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
   if (xb && lite < 2) lite = 2;
-  if (note && Date.now() - note.at < 864e5) lite = Math.min(4, lite + 1); else note = null;
-  try { if (lite) LS.setItem('osm.lite', lite); } catch (e) { }
+  if (note && Date.now() - note.at < 864e5 && !/^menu/.test(note.w)) lite = Math.min(4, lite + 1); else note = null;
+  try { if (lite) LS.setItem('osm.lite2', lite); } catch (e) { }
   window.__lite = lite; window.__xbox = xb;
   /* what it was doing, step by step */
   var tr = [], trL = '', trN = 0;
@@ -554,22 +554,44 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
   function alive() {
     if (document.visibilityState !== 'visible') return;
-    try { var m = performance.memory, w = ''; try { w = window.__bootOk && window.__where ? window.__where() : 'starting: ' + (window.__bootStage || 'downloading'); } catch (e) { w = 'starting'; } LS.setItem('osm.alive', JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), w: w, mb: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, max: m ? Math.round(m.jsHeapSizeLimit / 1048576) : 0, v: V, l: lite })); } catch (e) { }
+    try { var m = Date.now() - t0 > 45e3 ? performance.memory : null, w = ''; try { w = window.__bootOk && window.__where ? window.__where() : 'starting: ' + (window.__bootStage || 'downloading'); } catch (e) { w = 'starting'; } LS.setItem('osm.alive', JSON.stringify({ at: Date.now(), s: Math.round((Date.now() - t0) / 1000), w: w, mb: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, max: m ? Math.round(m.jsHeapSizeLimit / 1048576) : 0, v: V, l: lite })); } catch (e) { }
   }
   function gone() { try { LS.removeItem('osm.alive'); LS.removeItem('osm.trail'); } catch (e) { } }
-  alive(); setInterval(alive, 2000);
+  /* ---------- the graphics gave out (the picture's gone but the game's still running): say so, on a screen that stays put, and start again a step lighter */
+  var gap = 0, gapL = 0; (function f(n) { var d = gapL ? n - gapL : 0; gapL = n; gap = Math.max(d, gap * .997); requestAnimationFrame(f); })(0);
+  function lost() {
+    if (document.getElementById('gfxLost')) return;
+    var w = '', g = ''; try { w = window.__where ? window.__where() : 'starting: ' + (window.__bootStage || ''); } catch (e) { } try { g = window.__gpu ? window.__gpu() : ''; } catch (e) { }
+    var was = lite, nx = Math.min(4, Math.max(2, lite + 1)); try { LS.setItem('osm.lite2', nx); } catch (e) { } gone(); clearInterval(beat);
+    var d = document.createElement('div'); d.id = 'gfxLost'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#14161a;color:#f7f8f5;display:grid;place-content:center;gap:18px;padding:5vh 6vw;font:500 22px/1.5 system-ui,sans-serif';
+    d.innerHTML = '<b style="font-size:34px;line-height:1.15">The graphics gave out</b><div>This browser stopped drawing the game. It starts again with lighter graphics (memory saver ' + nx + ' of 4).</div><pre style="margin:0;padding:16px 18px;border-radius:12px;background:#23262d;white-space:pre-wrap;font:500 20px/1.5 ui-monospace,Consolas,monospace"></pre><button type="button" style="justify-self:start;font:800 24px system-ui;padding:18px 30px;border:0;border-radius:12px;background:#f4b71e;color:#1a1c20">Start again (A)</button>';
+    d.querySelector('pre').textContent = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + '\n' + g + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nscreen ' + innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + '\n' + (tr.join('\n') || trail) + '\nnow: ' + trL;
+    document.body.appendChild(d);
+    var go = function () { location.reload(); }; d.querySelector('button').onclick = go;
+    var up = false; setInterval(function () { try { var on = [].some.call(navigator.getGamepads(), function (p) { return p && p.buttons[0] && p.buttons[0].pressed; }); if (!on) up = true; else if (up) go(); } catch (e) { } }, 60);
+  }
+  window.__gfxLost = lost;
+  var cv9 = document.getElementById('gl');
+  if (cv9) { var back = false; cv9.addEventListener('webglcontextlost', function () { back = false; if (lite) lost(); else setTimeout(function () { if (!back && document.visibilityState === 'visible') lost(); }, 6000); }); cv9.addEventListener('webglcontextrestored', function () { back = true; }); }
+  alive(); var beat = setInterval(alive, 2000);
   window.addEventListener('pagehide', gone); window.addEventListener('beforeunload', gone); document.addEventListener('visibilitychange', function () { document.visibilityState === 'visible' ? alive() : gone(); });
   var st = document.getElementById('btV'), bar = document.getElementById('btBar'), pct = document.getElementById('btPct'), txt = document.getElementById('btTxt');
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
   boot.appendChild(box);
   function say(text, red) { box.style.display = 'block'; box.style.background = red ? 'rgba(160,20,20,.94)' : 'rgba(40,40,60,.94)'; box.textContent = text; }
-  if (note) say('The browser shut the game down last time, so memory saver is now on step ' + lite + ' of 4.\nIt happened: ' + note.w + ' · after ' + note.s + ' s' + (note.mb ? ' · ' + note.mb + ' MB' + (note.max ? ' of ' + note.max : '') : '') + ' · v' + note.v + ' · step ' + note.l + (trail ? '\nDoing: ' + trail : '') + '\n(if it keeps happening, take a picture of this)', false);
+  if (note && !/^menu/.test(note.w)) setTimeout(function () {
+    var c = document.createElement('div'); c.style.cssText = 'position:fixed;left:16px;bottom:16px;max-width:min(560px,60vw);z-index:2147482500;padding:16px 18px;border-radius:12px;background:#23262d;color:#fff;font:500 17px/1.45 system-ui;white-space:pre-wrap';
+    c.textContent = 'Last time: ' + note.w + ' \u00b7 after ' + note.s + ' s \u00b7 v' + note.v + ' \u00b7 step ' + note.l + (note.mb ? ' \u00b7 ' + note.mb + ' MB of ' + note.max : '') + (trail ? '\n' + trail : '') + '\n';
+    var b = document.createElement('button'); b.textContent = 'Hide'; b.style.cssText = 'margin-top:10px;font:700 16px system-ui;padding:10px 18px;border:0;border-radius:9px;background:#f4b71e;color:#1a1c20'; b.onclick = function () { c.remove(); }; c.appendChild(b); document.body.appendChild(c);
+    setTimeout(function () { c.remove(); }, 90000);
+  }, 400);
+  if (note && !/^menu/.test(note.w)) say('The browser shut the game down last time, so memory saver is now on step ' + lite + ' of 4.\nIt happened: ' + note.w + ' · after ' + note.s + ' s' + (note.mb ? ' · ' + note.mb + ' MB' + (note.max ? ' of ' + note.max : '') : '') + ' · v' + note.v + ' · step ' + note.l + (trail ? '\nDoing: ' + trail : '') + '\n(if it keeps happening, take a picture of this)', false);
   else if (prev && prev !== 'ok' && prev !== 'start') say('Last launch didn\'t finish. It stopped at: ' + prev + '\n(screenshot this if the game won\'t start)', false);
   var tick = setInterval(function () {
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8498992};
+  var sizes = {"js/overpass.js":8500299};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -786,6 +808,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25e'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25f'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
