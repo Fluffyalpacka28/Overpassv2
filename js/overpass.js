@@ -8582,6 +8582,7 @@ function clothMat(c) {
     x.fillStyle = i % 4 ? "rgba(0,0,0,.035)" : "rgba(255,255,255,.03)";
     x.fillRect(0, i, N, 1);
   }
+  if (c.mk) brandMark9(x, N, c);
   const t2 = new THREE12.CanvasTexture(cv);
   t2.colorSpace = THREE12.SRGBColorSpace;
   t2.wrapS = t2.wrapT = THREE12.RepeatWrapping;
@@ -11099,9 +11100,9 @@ function buildDriver(look, opts = {}) {
     }
   }
   const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
-  const topS = WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
+  const topS = WR.top && top !== skin && WR.top.mk ? clothMat({ ...WR.top, id: WR.top.id + "~", mk: "" }) : WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
-  const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : outerM;
+  const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : WR.outer.mk ? clothMat({ ...WR.outer, id: WR.outer.id + "~", mk: "" }) : outerM;
   const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && /^(flop|slide|wedge)$/.test(WR.shoes.kind) ? skin : WR.shoes && WR.shoes.metal ? mat3(WR.shoes.col, { roughness: 0.22, metalness: 0.9 }) : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.shine ? 0.18 : WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.sole ? mat3(WR.shoes.sole, { roughness: 0.65 }) : WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = WR.shoes && WR.shoes.kind === "ballet" ? skin : mat3(WR.shoes && WR.shoes.lace ? WR.shoes.lace : WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
@@ -11239,7 +11240,11 @@ function buildDriver(look, opts = {}) {
   }
   hs9 = hairG.children.length;
   if (WR.hat) {
-    const H3 = WR.hat, hm = mat3(H3.col, { roughness: 0.75 }), band = mat3("#1b1b1b", { roughness: 0.6 }), cyl3 = (r0, r1, h, n = 22) => new THREE12.CylinderGeometry(r0, r1, h, n);
+    const H3 = WR.hat, hm = H3.br && H3.pat ? clothMat(H3) : mat3(H3.col, { roughness: 0.75 }), hatUv = (k, f, u, v) => H3.br && H3.pat ? geo2(k + "~", () => {
+      const g3 = f(), U4 = g3.attributes.uv;
+      for (let i = 0; i < U4.count; i++) U4.setXY(i, U4.getX(i) * u, U4.getY(i) * v);
+      return g3;
+    }) : geo2(k, f), band = mat3("#1b1b1b", { roughness: 0.6 }), cyl3 = (r0, r1, h, n = 22) => new THREE12.CylinderGeometry(r0, r1, h, n);
     if (H3.type === "fedora") {
       add2(geo2("fedC", () => cyl3(0.082, 0.098, 0.09)), hm, 0, 0.115 * hs, -4e-3, hairG);
       add2(geo2("fedB", () => cyl3(0.155, 0.155, 8e-3, 28)), hm, 0, 0.072 * hs, -4e-3, hairG).scale.set(1, 1, 1.1);
@@ -11263,8 +11268,8 @@ function buildDriver(look, opts = {}) {
       add2(geo2("cowR", () => cyl3(0.101, 0.101, 0.016)), band, 0, 0.08 * hs, -4e-3, hairG);
     }
     if (H3.type === "bucket") {
-      add2(geo2("bucC", () => cyl3(0.088, 0.104, 0.09)), hm, 0, 0.11 * hs, -4e-3, hairG);
-      add2(geo2("bucB", () => cyl3(0.11, 0.15, 0.045, 28, 1, true)), hm, 0, 0.055 * hs, -4e-3, hairG).material = mat3(H3.col, { roughness: 0.8, side: THREE12.DoubleSide });
+      add2(hatUv("bucC", () => cyl3(0.088, 0.104, 0.09), 3, 0.34), hm, 0, 0.11 * hs, -4e-3, hairG);
+      add2(hatUv("bucB", () => cyl3(0.11, 0.15, 0.045, 28, 1, true), 3, 0.17), hm, 0, 0.055 * hs, -4e-3, hairG).material = H3.br && H3.pat ? hm : mat3(H3.col, { roughness: 0.8, side: THREE12.DoubleSide });
     }
     if (H3.type === "beret") {
       const b = add2(sphere(0.11, 20, 12), hm, 0.02, 0.1 * hs, -0.01, hairG);
@@ -11278,7 +11283,7 @@ function buildDriver(look, opts = {}) {
       cg.rotation.y = H3.back ? Math.PI : 0;
       cg.position.set(0, 0, back > 0 ? 0 : -8e-3);
       hairG.add(cg);
-      const dm = add2(geo2("bcD", () => new THREE12.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), hm, 0, 0.034, -4e-3, cg);
+      const dm = add2(hatUv("bcD", () => new THREE12.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), 2, 0.9), hm, 0, 0.034, -4e-3, cg);
       dm.scale.set(1.07 * hs, 1.12 * hs, 1.15 * hs);
       const seam = mat3(new THREE12.Color(H3.col).multiplyScalar(0.7).getHexString().replace(/^/, "#"), { roughness: 0.9 });
       for (let i = 0; i < 3; i++) {
@@ -11298,6 +11303,7 @@ function buildDriver(look, opts = {}) {
         const bd = add2(geo2("bcL", () => new THREE12.CylinderGeometry(0.022, 0.022, 4e-3, 20).rotateX(Math.PI / 2)), mat3(H3.badge, { roughness: 0.5 }), 0, 0.09, 0.105 * hs, cg);
         bd.rotation.x = -0.42;
       }
+      if (H3.br) badge9(cg, H3, ...BRANDS9[H3.br].n.length > 8 ? ["pic", 0.05, 0.05] : ["wide", 0.088, 0.033], 0, 0.09, 0.1075 * hs, -0.42, 0, 0, 0.12);
     }
     if (H3.type === "beanie") {
       beanie2(clothMat(H3), clothMat(H3), H3.col2 ? mat3(H3.col2, { roughness: 1 }) : null);
@@ -11673,16 +11679,16 @@ function buildDriver(look, opts = {}) {
     topParts.push(cl3);
   }
   if (WR.top && WR.top.type === "hoodie") {
-    const hm2 = WR.top.hm || (WR.top.hm = Object.assign(top.clone(), { side: THREE12.DoubleSide }));
+    const hm2 = WR.top.hm || (WR.top.hm = Object.assign((WR.top.mk ? topS : top).clone(), { side: THREE12.DoubleSide }));
     const hd = add2(geo2("hoodB", () => new THREE12.SphereGeometry(0.1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.6).rotateX(-2.35)), hm2, 0, -0.135, -0.115);
     hd.scale.set(1.2, 0.82, 0.85);
     topParts.push(hd);
-    const hr = add2(geo2("hoodR", () => new THREE12.TorusGeometry(0.075, 0.017, 8, 24)), top, 0, -0.163, -0.062);
+    const hr = add2(geo2("hoodR", () => new THREE12.TorusGeometry(0.075, 0.017, 8, 24)), WR.top && WR.top.mk ? topS : top, 0, -0.163, -0.062);
     hr.rotation.x = Math.PI / 2 + 0.2;
     hr.scale.set(1.08, 1.1, 1);
     topParts.push(hr);
     if (!WR.outer) {
-      const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), top, 0, -0.2 - 0.36 * tsy, surfZ([torso], 0, -0.2 - 0.36 * tsy) - 4e-3);
+      const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), WR.top && WR.top.mk ? topS : top, 0, -0.2 - 0.36 * tsy, surfZ([torso], 0, -0.2 - 0.36 * tsy) - 4e-3);
       pk.rotation.x = tRot;
       topParts.push(pk);
       for (const s2 of [-1, 1]) {
@@ -11709,13 +11715,13 @@ function buildDriver(look, opts = {}) {
     }
     if ((tt === "sweater" || tt === "hoodie") && !WR.outer) {
       /* a thick ribbed band at the hem */
-      const rib = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), top, 0, hemY + 0.012, -0.06);
+      const rib = add2(geo2("hem", () => new THREE12.TorusGeometry(0.15, 0.011, 6, 28)), WR.top && WR.top.mk ? topS : top, 0, hemY + 0.012, -0.06);
       rib.rotation.x = Math.PI / 2;
       rib.scale.set(tsx * (F3 ? 1.02 : 1) * 1.01, 0.62 * tsz * 1.04, 2.4);
       topParts.push(rib);
     }
     if (tt === "sweater" && !WR.outer) {
-      const ck = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), top, 0, -0.176, -0.045);
+      const ck = add2(geo2("collar", () => new THREE12.TorusGeometry(0.05, 0.012, 6, 16)), WR.top && WR.top.mk ? topS : top, 0, -0.176, -0.045);
       ck.rotation.x = Math.PI / 2;
       ck.scale.set(1.12, 1.12, 1.8);
       topParts.push(ck);
@@ -11729,7 +11735,7 @@ function buildDriver(look, opts = {}) {
           for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setX(i, P.getX(i) * 0.5);
           g3.computeVertexNormals();
           return g3;
-        }), top, s2 * (wide ? 0.045 : 0.034), wide ? -0.2 : -0.19, surfZ(shirt, s2 * 0.034, -0.2) + (WR.outer ? 0.02 : 7e-3));
+        }), WR.top && WR.top.mk ? topS : top, s2 * (wide ? 0.045 : 0.034), wide ? -0.2 : -0.19, surfZ(shirt, s2 * 0.034, -0.2) + (WR.outer ? 0.02 : 7e-3));
         cp.rotation.set(tRot - 0.35, s2 * 0.25, s2 * (wide ? 0.75 : 0.5));
         topParts.push(cp);
       }
@@ -11737,7 +11743,7 @@ function buildDriver(look, opts = {}) {
         const n3 = tt === "polo" ? 2 : 6, bm = mat3(tt === "hawaii" ? "#5a3a22" : "#f7f6f2", { roughness: 0.3 }), ln3 = tt === "polo" ? 0.1 : 0.4 * tsy;
         stick(geo2("plkt", () => new THREE12.BoxGeometry(0.024, 1, 4e-3)), top, 0, -0.205 - ln3 / 2, shirt, 1e-3).scale.y = ln3;
         for (let i = 0; i < n3; i++) stick(btnG, bm, 0, -0.235 - i * (tt === "polo" ? 0.035 : 0.067 * tsy), shirt, 35e-4).scale.setScalar(0.75);
-        if (tt !== "polo") {
+        if (tt !== "polo" && WR.top.mk !== "crest") {
           stick(geo2("fpock", () => new THREE12.BoxGeometry(0.055, 0.06, 4e-3)), top, 0.07 * tsx, -0.31, shirt, 2e-3);
         }
       }
@@ -12119,6 +12125,7 @@ function buildDriver(look, opts = {}) {
       return f9;
     }), pants, 0, 0, 0, sh));
     const ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc);
+    if (WR.shoes && WR.shoes.br && !opts.barefoot && !UW9) brandShoe9(ft, WR.shoes);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
@@ -13370,6 +13377,133 @@ function wardAdd(L) {
     22|Bubble board shorts|#5ec8e0|bubble|#ffffff| swim=1;band=#ffffff;leg=0.8;loose=1
     24|Watermelon one-piece|#ff6a7a|emo|#ffffff| swim=1;emo=🍉;band=#2f9e5a;cut=suit;leg=0.15
     24|Honeycomb one-piece|#ffb81f|honey|#7a4a0a| swim=1;band=#17181b;cut=suit;leg=0.15`);
+  /* ===== designer labels ===== */
+  add("shoes", "shoes", `
+    120|Fike Runners, white and red|#f7f7f5||| kind=runner;acc=#f7f7f5;lace=#d7262b;br=fike;ink=#d7262b
+    120|Fike Runners, black and volt|#17181b||| kind=runner;acc=#26282d;lace=#d8ff3a;br=fike;ink=#d8ff3a
+    125|Fike Runners, sky|#8fd0f2||| kind=runner;acc=#a8dcf6;lace=#ffffff;br=fike;ink=#1b2a5a
+    140|Fike Boing Highs, red and black|#c8261d||| kind=hitop;acc=#17181b;lace=#17181b;br=fike
+    140|Fike Boing Highs, purple|#5a2fa8||| kind=hitop;acc=#ffffff;lace=#ffffff;br=fike
+    150|Fike Chunkies, cream and orange|#f1e8d4||| kind=chunky;acc=#ff7a1f;br=fike;ink=#d9531a
+    95|Adidon't Loungers, green|#1f6a45||| kind=skate;acc=#1f6a45;lace=#ffffff;br=adidont;ink=#ffffff
+    95|Adidon't Loungers, navy|#1b2a4a||| kind=skate;acc=#1b2a4a;lace=#ffc531;br=adidont;ink=#ffc531
+    38|Adidon't Slides|#1f4fc0||| kind=slide;acc=#ffffff;lace=#ffffff;br=adidont;ink=#1f4fc0
+    88|Pooma Cat Naps, pink|#f3a9cf||| kind=runner;acc=#f7bfdb;lace=#ffffff;br=pooma;ink=#7a1f4a
+    88|Pooma Cat Naps, grey|#8f949c||| kind=runner;acc=#a2a7ae;lace=#17181b;br=pooma;ink=#17181b
+    110|New Imbalance 404s, grey|#a8adb4||| kind=chunky;acc=#8a9098;br=imbal;ink=#22335f
+    110|New Imbalance 404s, forest|#3a5a40||| kind=chunky;acc=#4a6e52;br=imbal;ink=#f1e8d4
+    110|New Imbalance 404s, wonky blue|#2f5fb0||| kind=runner;acc=#3f70c0;lace=#ffb02e;br=imbal;ink=#ffb02e
+    890|Baleenciaga Whale Trainers|#e9ebee||| kind=chunky;acc=#5ec0e8;br=baleen;ink=#1f5a8a
+    920|Baleenciaga Abyss Trainers|#141a24||| kind=chunky;acc=#2f6fb0;br=baleen;ink=#8fd4ff
+    62|Vanish Ghost Skates, black|#17181b||| kind=skate;acc=#17181b;lace=#ffffff;br=vanish;ink=#ffffff
+    62|Vanish Ghost Skates, slime|#8bd450||| kind=skate;acc=#8bd450;lace=#17181b;br=vanish;ink=#17181b
+    58|Vanish Slip-aways|#5a2fa8||| kind=slip;acc=#3a1c70;br=vanish;ink=#ffffff
+    65|Conversate Talk Tops, black|#17181b||| kind=hitop;acc=#f4f4f0;lace=#f4f4f0;br=converse
+    65|Conversate Talk Tops, mustard|#d9a02a||| kind=hitop;acc=#f4f4f0;lace=#f4f4f0;br=converse
+    65|Conversate Talk Tops, teal|#1f8a8a||| kind=hitop;acc=#f4f4f0;lace=#f4f4f0;br=converse
+    45|Crocks, crockpot red|#c8261d||| kind=clog;acc=#ffffff;sole=#c8261d;lace=#7a1410;br=crock
+    45|Crocks, broth yellow|#f2c23a||| kind=clog;acc=#ffffff;sole=#f2c23a;lace=#8a6a10;br=crock
+    45|Crocks, blueberry stew|#3f5fc0||| kind=clog;acc=#ffffff;sole=#3f5fc0;lace=#1c2f70;br=crock
+    180|Timberlamb Boots, wheat|#c9923f||| kind=boot;acc=#6b4424;sole=#d8c6a4;lace=#5a3a1c;br=lamb
+    180|Timberlamb Boots, black sheep|#1d1e22||| kind=boot;acc=#3a3d44;sole=#141416;lace=#c9d0d8;br=lamb
+    560|Trucci Loafers|#4a2f1c||| kind=loafer;acc=#e8c84a;lace=#5e3d26;sole=#17120e;shine=1;br=trucci;ink=#e8c84a
+    390|Trucci Pool Slides|#0f5a5a||| kind=slide;acc=#ef7a2a;lace=#ffffff;br=trucci;ink=#fff3d6
+    640|Kersace Gold Trainers|#d9a83a||| kind=hitop;acc=#17181b;lace=#17181b;metal=1;br=kersace
+    580|Prawna Dress Shoes|#17181b||| kind=oxford;acc=#26282d;sole=#0f0f11;shine=1;br=prawna;ink=#ff9a7a`);
+  add("top", "tee", `
+    45|Fike Boing tee, black|#17181b||#ffffff|br=fike;mk=logo
+    45|Fike Boing tee, orange|#ff6a1f||#ffffff|br=fike;mk=logo
+    290|Trucci truck tee|#f4efe2||#0f5a5a|br=trucci;mk=logo
+    340|Trucci monogram tee|#c9b48a|mono|#5a3f22|br=trucci
+    380|Kersace gold scroll tee|#141416|baroq|#e0b040|br=kersace;col3=#c8261d
+    310|Kersace octopus tee|#fbfaf6||#a87a1a|br=kersace;mk=logo
+    42|Adidon't tee|#22335f||#ffffff|br=adidont;mk=logo
+    40|Pooma nap tee|#c8261d||#ffffff|br=pooma;mk=logo
+    48|Soupreme box tee|#fbfaf6||#ffffff|br=soup;mk=tape;tape=#2f7a4a
+    48|Soupreme box tee, midnight|#1b1c2a||#1b1c2a|br=soup;mk=tape;tape=#ffc531
+    260|Off-Beige tee|#e8dcc4||#22242a|br=beige;mk=name
+    420|Baleenciaga whale tee|#1f3a5a||#ffffff|br=baleen;mk=logo
+    44|Champignon tee|#f4f1e8||#7a2430|br=champ;mk=logo
+    42|Vanish ghost tee|#17181b||#8bff9a|br=vanish;mk=logo
+    41|Conversate tee|#ffffff||#22335f|br=converse;mk=logo
+    330|Dolce & Banana tee|#17181b||#ffe14a|br=banana;mk=logo
+    58|Tommy Hilfinger tee|#fbfaf6||#1b2a5a|br=hilfinger;mk=crest
+    52|Calvin Kleen tee|#d9dde2||#22242a|br=kleen;mk=name`);
+  add("top", "polo", `
+    95|Ralph Lawnmower polo, green|#1f6a3a||#ffffff|br=lawn;mk=crest
+    95|Ralph Lawnmower polo, pink|#f3b0c4||#1b2a5a|br=lawn;mk=crest
+    95|Ralph Lawnmower polo, navy|#1b2a4a||#ffe9a8|br=lawn;mk=crest
+    90|Lacrust polo, white|#fbfaf6||#8a5a1c|br=crust;mk=crest
+    90|Lacrust polo, butter|#f7e08a||#7a4a14|br=crust;mk=crest
+    360|Trucci monogram polo|#0f4a4a|mono|#d9a860|br=trucci`);
+  add("top", "dshirt", `
+    690|Kersace scroll silk shirt|#141416|baroq|#e8b83a|br=kersace;col3=#1fa0a0
+    690|Kersace scroll silk shirt, pink|#f7c8dc|baroq|#b0306a|br=kersace;col3=#e8b83a
+    420|Brrrberry check shirt|#d8e8f0|tart|#4a7a9a|br=brrr;mk=crest;col3=#ffffff;ink=#1f3a5a
+    430|Louis Futon monogram shirt|#4a2448|mono|#e8c87a|br=futon
+    410|Prawna button-down|#f3a88f||#7a1f1a|br=prawna;mk=crest`);
+  add("top", "hoodie", `
+    85|Fike Boing hoodie, grey|#9aa0a8||#17181b|br=fike;mk=logo
+    85|Fike Boing hoodie, red|#c8261d||#ffffff|br=fike;mk=logo
+    78|Champignon hoodie, plum|#5a2448||#f4e6d0|br=champ;mk=logo
+    78|Champignon hoodie, sage|#8aa884||#ffffff|br=champ;mk=crest
+    82|Adidon't hoodie|#17181b||#ffffff|br=adidont;mk=logo
+    168|Soupreme hoodie|#f1a0b8||#ffffff|br=soup;mk=tape;tape=#2f7a4a
+    480|Off-Beige hoodie|#d8c8a8||#22242a|br=beige;mk=name
+    890|Baleenciaga hoodie, deep sea|#0f2438||#c8ecff|br=baleen;mk=logo
+    540|Trucci monogram hoodie|#c9b48a|mono|#5a3f22|br=trucci
+    610|Kersace scroll hoodie|#141416|baroq|#e0b040|br=kersace;col3=#c8261d
+    84|Under Armoire hoodie|#3a4a5a||#ffb02e|br=armoire;mk=logo`);
+  add("top", "sweater", `
+    520|Trucci truck stop sweater|#0f5a5a|hoops|#ef7a2a|br=trucci;mk=crest;ink=#ffffff
+    580|Channel 6 knit|#f4efe4|hoops|#17181b|br=channel;mk=crest;ink=#17181b
+    460|Hermess spaghetti sweater|#ef7a2a||#fff3d6|br=hermess;mk=logo;pat=cord`);
+  add("top", "longtee", `
+    55|Under Armoire base layer|#17181b||#ff5a3a|br=armoire;mk=crest
+    62|The North Nose long sleeve|#e8a020||#17181b|br=nose;mk=logo`);
+  add("top", "tank", `
+    32|Fike training vest|#d8ff3a||#17181b|br=fike;mk=logo
+    30|Under Armoire gym vest|#2f6fd1||#ffffff|br=armoire;mk=crest`);
+  add("outer", "jacket", `
+    120|Fike windbreaker|#1d4ed8|block|#ff6a1f|br=fike;mk=crest;col3=#ffffff;ink=#ffffff;zip
+    110|Adidon't track jacket|#1f6a45|hem|#ffffff|br=adidont;mk=crest;zip;ink=#ffffff;rib=#ffffff
+    105|Pooma track jacket|#17181b|half|#f3a9cf|br=pooma;mk=crest;zip;ink=#ffffff
+    130|Carheartt work jacket|#b07a3a||#3a2413|br=heart;mk=crest;btn=#5a3a1c
+    740|Trucci monogram bomber|#c9b48a|mono|#5a3f22|br=trucci;zip;rib=#0f5a5a
+    820|Kersace scroll bomber|#141416|baroq|#e0b040|br=kersace;zip;rib=#e0b040;col3=#1fa0a0
+    760|Louis Futon monogram jacket|#4a2448|mono|#e8c87a|br=futon;zip;rib=#2f1430`);
+  add("outer", "puffer", `
+    240|The North Nose puffer, yellow|#ffc531||#17181b|br=nose;mk=crest
+    240|The North Nose puffer, black|#17181b||#ffffff|br=nose;mk=crest`);
+  add("outer", "trench", `
+    980|Brrrberry trench coat|#c8b896||#22335f|br=brrr;mk=crest
+    620|Dolce & Banana dressing gown|#17181b|mono|#ffe14a|br=banana;plain;sash=#ffe14a`);
+  add("outer", "blazer", `
+    890|Channel 6 tweed blazer|#e9e2d4|tweed|#8a8070|br=channel;mk=crest;ink=#17181b`);
+  add("outer", "varsity", `
+    160|Tommy Hilfinger varsity jacket|#1b2a5a||#ffffff|sleeve=#c8261d;br=hilfinger;mk=crest`);
+  add("bottom", "pants", `
+    88|Levitate's 601 jeans|#3f669c|denim||br=levit
+    88|Levitate's 601 jeans, black|#24262c|denim||br=levit
+    94|Carheartt cargo pants|#8a6a3a|||cargo=1;br=heart
+    75|Fike joggers|#17181b|track|#d8ff3a|br=fike
+    70|Adidon't track pants|#1f6a45|track|#ffffff|br=adidont
+    520|Trucci monogram trousers|#c9b48a|mono|#5a3f22|br=trucci
+    590|Kersace scroll jeans|#141416|baroq|#e0b040|br=kersace;col3=#c8261d`);
+  add("bottom", "shorts", `
+    42|Fike running shorts|#ff6a1f|words9|#ffffff|br=fike;leg=0.5;loose=1
+    420|Kersace pool shorts|#1fa0a0|baroq|#fff0b8|br=kersace;col3=#c8261d;leg=0.6;loose=1`);
+  add("bottom", "skirt", `
+    390|Brrrberry check skirt|#d8e8f0|tart|#4a7a9a|br=brrr;col3=#ffffff
+    460|Louis Futon monogram skirt|#4a2448|mono|#e8c87a|br=futon`);
+  add("bottom", "tights", `
+    58|Under Armoire leggings|#17181b|words9|#5a616c|br=armoire`);
+  add("under", "under", `
+    24|Calvin Kleen boxer briefs, white|#f4f4f2|words9|#d4d8de| br=kleen;band=#22242a;leg=0.42
+    24|Calvin Kleen boxer briefs, black|#17181b|words9|#34363c| br=kleen;band=#c9ced4;leg=0.42
+    26|Tommy Hilfinger boxers|#1b2a5a|mono|#ffffff| br=hilfinger;band=#c8261d;leg=0.52;loose=1
+    180|Trucci swim shorts|#c9b48a|mono|#5a3f22| swim=1;br=trucci;band=#0f5a5a;leg=0.6;loose=1
+    220|Kersace one-piece|#141416|baroq|#e0b040| swim=1;br=kersace;col3=#1fa0a0;band=#e0b040;cut=suit;leg=0.15`);
   const nClothes = L.length;
   /* ===== accessories (85) ===== the last word is which shape it is */
   add("hat", "gear", `
@@ -13665,6 +13799,46 @@ function wardAdd(L) {
     98|Keytar|#c8263a||#5ee0ff|kit=keytar
     42|Fishing rod on a strap|#3a4a3a||#c9d0d8|kit=rod
     85|Cardboard rocket|#eef0f2||#e5383b|kit=rocket`, 1);
+  add("hat", "ballcap", `
+    32|Fike cap, white|#f7f7f5||#17181b|br=fike;ink=#17181b
+    32|Fike cap, black|#17181b||#d8ff3a|br=fike
+    260|Trucci monogram cap|#c9b48a|mono|#0f5a5a|br=trucci;ink=#ffffff
+    280|Baleenciaga cap|#1f3a5a||#17293f|br=baleen;ink=#ffffff
+    48|Ralph Lawnmower cap|#1f6a3a||#f4f1e8|br=lawn
+    44|Soupreme cap|#2f7a4a||#ffc531|br=soup`, 1);
+  add("hat", "bucket", `
+    310|Trucci monogram bucket hat|#c9b48a|mono|#5a3f22|br=trucci
+    330|Kersace scroll bucket hat|#141416|baroq|#e0b040|br=kersace;col3=#c8261d`, 1);
+  add("hat", "gear", `
+    34|Carheartt beanie|#b07a3a||#94632a|kit=cuffy;br=heart;ink=#fff3d6
+    38|The North Nose beanie|#17181b||#ffc531|kit=cuffy;br=nose;ink=#17181b
+    28|Fike visor|#ffffff||#ff6a1f|kit=visor;light=1;br=fike;ink=#ff6a1f`, 1);
+  add("eyes", "gear", `
+    310|Prawna shades|#17181b||#3a2430|kit=bigsq;br=prawna;ink=#ff9a7a
+    340|Channel 6 shades|#17181b||#22242a|kit=cateye;br=channel;ink=#ffffff
+    380|Kersace gold shades|#e0b040||#3a2a14|kit=hexa;br=kersace;ink=#17181b`, 1);
+  add("acc", "gear", `
+    890|Trucci monogram crossbody bag|#c9b48a|mono|#5a3f22|kit=xbody;br=trucci;ink=#f4e6c0;plate=#0f4a4a
+    940|Channel 6 quilted bag|#17181b|quilt|#e8b83a|kit=xbody;br=channel;ink=#17181b;plate=#e8b83a
+    860|Prawna crossbody bag|#f3a88f||#7a1f1a|kit=xbody;br=prawna
+    48|Fike hip bag|#17181b||#d8ff3a|kit=beltbag;br=fike
+    420|Trucci monogram belt bag|#c9b48a|mono|#5a3f22|kit=beltbag;br=trucci;ink=#f4e6c0;plate=#0f4a4a
+    360|Trucci belt|#2a1c12||#0f5a5a|kit=bbelt;br=trucci
+    390|Kersace belt|#17181b||#f4e6b8|kit=bbelt;br=kersace
+    540|Kersace medallion chain|#e0b040||#141416|kit=bchain;br=kersace
+    480|Dolce & Banana chain|#ffd84a||#f7f4ea|kit=bchain;br=banana`, 1);
+  add("hands", "gear", `
+    1450|Louis Futon handbag|#4a2448|mono|#e8c87a|kit=handbag;br=futon;ink=#4a2448;plate=#e8c87a
+    1280|Trucci handbag|#c9b48a|mono|#5a3f22|kit=handbag;br=trucci;ink=#f4e6c0;plate=#0f4a4a
+    9800|Hermess Burpin' bag|#ef7a2a||#fff3d6|kit=handbag;br=hermess
+    890|Baleenciaga tiny bag|#5ec0e8||#143048|kit=handbag;mini=1;br=baleen`, 1);
+  add("back", "gear", `
+    1180|Louis Futon backpack|#4a2448|mono|#e8c87a|kit=bpack;br=futon;ink=#4a2448;plate=#e8c87a
+    990|Trucci monogram backpack|#c9b48a|mono|#5a3f22|kit=bpack;br=trucci;ink=#f4e6c0;plate=#0f4a4a
+    72|Fike backpack|#ff6a1f||#17181b|kit=bpack;br=fike
+    98|The North Nose backpack|#2f6a4a||#ffc531|kit=bpack;br=nose
+    1350|Louis Futon weekend duffel|#4a2448|mono|#e8c87a|kit=duffel;br=futon;ink=#4a2448;plate=#e8c87a
+    64|Adidon't gym bag|#1b2a4a||#ffffff|kit=duffel;br=adidont`, 1);
   wardAdd.n = [nClothes, L.length];
 }
 /* the new prints. Each paints one tile of cloth (256 across, the middle of the chest in the middle) and gives back how many times it repeats */
@@ -14111,6 +14285,51 @@ function wardPat(pat, x, N, c, R5) {
         dot(a, X, Y2, 2);
       }
       return 1;
+    case "mono": {
+      /* a designer's own wallpaper: the emblem and their initials, turn about */
+      const B9 = BRANDS9[c.br], g = glyph9(B9.e, b), ini = B9.n.replace(/^THE /, "").split(/[ &-]+/).filter(Boolean).map((q) => q[0]).join("").slice(0, 2);
+      /* cloth on a leg runs the other way round: flip it so it reads right */
+      if (/^(pants|shorts|tights|under)$/.test(c.type)) x.translate(N, 0), x.scale(-1, 1);
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+        const X = i * 42.67 + 21, Y2 = j * 42.67 + 21;
+        if (i + j & 1) x.drawImage(g, X - 9.5, Y2 - 15, 19, 30);
+        else word9(x, B9, ini, X, Y2, 19, 28, b, 0.62);
+      }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      return 1;
+    }
+    case "words9": {
+      const B9 = BRANDS9[c.br];
+      if (/^(pants|shorts|tights|under)$/.test(c.type)) x.translate(N, 0), x.scale(-1, 1);
+      for (let j = 0; j < 8; j++) for (let i = -1; i < 3; i++) word9(x, B9, B9.n, i * 128 + (j & 1 ? 64 : 0) + 32, j * 32 + 16, 104, 25, b, 0.62);
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      return 1;
+    }
+    case "baroq": {
+      const B9 = BRANDS9[c.br], curl = (X, Y2, s, k) => {
+        const p = [];
+        for (let i = 0; i < 26; i++) {
+          const t2 = i * 0.36, r = k * (1 - i / 27);
+          p.push(X + s * (Math.cos(t2) * r - r * 0.2) * 0.7, Y2 + Math.sin(t2) * r);
+        }
+        line(b, 3.4, ...p);
+        dot(b, p[p.length - 2], p[p.length - 1], 2.6, 4);
+      };
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const X = i * 64 + 32, Y2 = j * 64 + 32;
+        if (i + j & 1) x.drawImage(glyph9(B9.e, b), X - 13, Y2 - 20, 26, 40), dot(d, X, Y2 - 28, 3, 4), dot(d, X, Y2 + 28, 3, 4);
+        else for (const s of [-1, 1]) curl(X + s * 11, Y2 - 9, s, 17), curl(X + s * 9, Y2 + 17, s, 12), dot(d, X, Y2 + 4, 3, 5);
+      }
+      return 1;
+    }
+    case "quilt": {
+      for (let i = -8; i < 9; i++) for (const s of [-1, 1]) {
+        const X = i * 32;
+        al(() => line("#000000", 3, X, 0, X + s * N * 0.625, N), 0.34);
+        al(() => line("#ffffff", 1.6, X + 3, 0, X + 3 + s * N * 0.625, N), 0.26);
+      }
+      return 1;
+    }
     case "honey":
       F3(b, 0, 0, N, N);
       for (let j = -1; j < 9; j++) for (let i = -1; i < 9; i++) {
@@ -14260,6 +14479,239 @@ function gearKit() {
   return K9;
 }
 var gearStar = (r, n = 5, k = 0.45, t0 = Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => [Math.cos(t0 + i * Math.PI / n) * (i & 1 ? r * k : r), Math.sin(t0 + i * Math.PI / n) * (i & 1 ? r * k : r)]);
+/* ---------- designer labels, none of them real. name | emblem | slogan | lettering */
+var BRANDS9 = Object.fromEntries(`
+fike|FIKE|🌀|JUST DID IT LATER|italic 900 PX Arial Black, Arial
+trucci|TRUCCI|🚚|DELIVERED DAILY|700 PX Georgia, serif
+kersace|KERSACE|🐙|EIGHT ARMS OF LUXURY|700 PX Palatino, Georgia, serif
+adidont|ADIDON'T|🛋️|MAYBE TOMORROW|900 PX Verdana, Arial
+pooma|POOMA|🐈|FOREVER NAPPING|900 PX Trebuchet MS, Arial
+futon|LOUIS FUTON|🛏️|FOLDS OUT FLAT|700 PX Times New Roman, serif
+prawna|PRAWNA|🦐|SMALL BUT SHELLFISH|700 PX Georgia, serif
+channel|CHANNEL 6|📺|STAY TUNED|400 PX Century Gothic, Verdana, Arial
+baleen|BALEENCIAGA|🐋|EXTRA EXTRA LARGE|900 PX Arial Narrow, Arial
+hermess|HERMESS|🍝|OOPS|italic 700 PX Georgia, serif
+banana|DOLCE & BANANA|🍌|VERY A-PEELING|700 PX Futura, Verdana, Arial
+brrr|BRRRBERRY|❄️|WEAR A COAT|700 PX Georgia, serif
+kleen|CALVIN KLEEN|🧼|WASH BEHIND EARS|400 PX Helvetica, Arial
+hilfinger|TOMMY HILFINGER|👉|MADE YOU LOOK|900 PX Arial, sans-serif
+lawn|RALPH LAWNMOWER|🌱|KEEP OFF THE GRASS|700 PX Times New Roman, serif
+crust|LACRUST|🥖|FRESH SINCE 6 AM|italic 700 PX Georgia, serif
+soup|SOUPREME|🍜|SOUP OF THE DAY|900 PX Courier New, monospace
+beige|OFF-BEIGE|🎨|"PAINT"|900 PX Arial, sans-serif
+nose|THE NORTH NOSE|👃|SNIFF THE SUMMIT|900 PX Arial, sans-serif
+vanish|VANISH|👻|NOW YOU SEE US|900 PX Impact, Arial
+converse|CONVERSATE|💬|WE NEED TO TALK|900 PX Arial, sans-serif
+imbal|NEW IMBALANCE|🤸|WHOA THERE|italic 900 PX Arial, sans-serif
+crock|CROCKS|🍲|SLOW COOKED COMFORT|900 PX Comic Sans MS, Arial
+lamb|TIMBERLAMB|🐑|BAA TOUGH|900 PX Georgia, serif
+armoire|UNDER ARMOIRE|🚪|SOCKS ON THE LEFT|900 PX Arial, sans-serif
+champ|CHAMPIGNON|🍄|A FUN GUY SINCE 1919|italic 700 PX Georgia, serif
+levit|LEVITATE'S|🎈|HIGH WAISTED|900 PX Arial, sans-serif
+heart|CARHEARTT|🚗|HONK IF YOU CARE|900 PX Arial, sans-serif`.trim().split("\n").map((l) => {
+  const [k, n, e, s, f] = l.split("|");
+  return [k, { n, e, s, f }];
+}));
+/* one emblem, painted once at a decent size. ink: all in one colour, for patterns */
+var _glyph9 = /* @__PURE__ */ new Map();
+function glyph9(e, ink) {
+  const k = e + "|" + (ink || "");
+  let v = _glyph9.get(k);
+  if (v) return v;
+  v = document.createElement("canvas");
+  v.width = v.height = 96;
+  const x = v.getContext("2d");
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = ink || "#ffffff";
+  x.font = "72px 'Segoe UI Emoji','Noto Color Emoji','Apple Color Emoji',Arial,sans-serif";
+  x.fillText(e, 48, 52);
+  if (ink) {
+    x.globalCompositeOperation = "source-in";
+    x.fillRect(0, 0, 96, 96);
+  }
+  _glyph9.set(k, v);
+  return v;
+}
+/* a name, as big as fits. sx: squeezed sideways, for cloth that's stretched round a body */
+function word9(x, b, t2, cx, cy2, wide, px, ink, sx = 1, edge = "") {
+  x.save();
+  x.translate(cx, cy2);
+  x.scale(sx, 1);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  do x.font = b.f.replace("PX", px + "px");
+  while (x.measureText(t2).width > wide / sx && --px > 6);
+  if (edge) {
+    x.lineJoin = "round";
+    x.strokeStyle = edge;
+    x.lineWidth = Math.max(2, px * 0.2);
+    x.strokeText(t2, 0, 0);
+  }
+  x.fillStyle = ink;
+  x.fillText(t2, 0, 0);
+  x.restore();
+  return px;
+}
+/* the label on a top or a jacket. crest: little, on the chest. logo: big, across the front. tape: a stripe of names. name: just the name */
+function brandMark9(x, N, c) {
+  const b = BRANDS9[c.br], ink = c.ink || c.col2 || "#ffffff", sx = 0.55, pic = (cx, cy2, s) => x.drawImage(glyph9(b.e), cx - s * sx / 2, cy2 - s / 2, s * sx, s);
+  if (!b) return;
+  if (c.mk === "crest") {
+    pic(146, 78, 25);
+    word9(x, b, b.n, 146, 95, 27, 11, ink, sx, c.edge || "");
+  } else if (c.mk === "logo") {
+    pic(128, 82, 58);
+    word9(x, b, b.n, 128, 128, 66, 34, ink, sx, c.edge || "");
+    if (!c.edge) word9(x, b, b.s, 128, 149, 54, 11, ink, sx);
+  } else if (c.mk === "name") word9(x, b, b.n, 128, 96, 68, 44, ink, sx, c.edge || "");
+  else if (c.mk === "tape") {
+    x.fillStyle = c.tape || ink;
+    x.fillRect(0, 84, N, 26);
+    for (let i = 0; i < 5; i++) word9(x, b, b.n, i * 64, 97.5, 56, 22, c.tape ? ink : c.col, sx);
+  }
+}
+/* a badge you can stick on something solid: a bag, a cap, a shoe, a buckle. wide: emblem and name side by side. pic, name: one or the other. both: one over the other */
+var _brandM9 = /* @__PURE__ */ new Map();
+function brandMat9(key, style, ink, shiny, plate = "") {
+  const k = [key, style, ink, shiny ? 1 : 0, plate].join("|");
+  let m = _brandM9.get(k);
+  if (m) return m;
+  const b = BRANDS9[key], cv = document.createElement("canvas"), sq = style === "pic" || style === "both";
+  cv.width = 128;
+  cv.height = sq ? 128 : style === "name" ? 32 : 48;
+  const x = cv.getContext("2d");
+  if (plate) {
+    /* a sewn-on patch, so it reads over a busy print */
+    const h = cv.height, r = 14;
+    x.fillStyle = plate;
+    x.beginPath();
+    x.moveTo(r, 0);
+    for (const [X, Y2, X1, Y1] of [[128, 0, 128, h], [128, h, 0, h], [0, h, 0, 0], [0, 0, 128, 0]]) x.arcTo(X, Y2, X1, Y1, r);
+    x.closePath();
+    x.fill();
+  }
+  if (style === "pic") x.drawImage(glyph9(b.e), 6, 6, 116, 116);
+  else if (style === "both") x.drawImage(glyph9(b.e), 24, 2, 80, 80), word9(x, b, b.n, 64, 101, plate ? 112 : 122, 40, ink);
+  else if (style === "name") word9(x, b, b.n, 64, 17, 122, 30, ink);
+  else x.drawImage(glyph9(b.e), 0, 4, 40, 40), word9(x, b, b.n, 84, 25, 84, 32, ink);
+  const t2 = new THREE12.CanvasTexture(cv);
+  t2.colorSpace = THREE12.SRGBColorSpace;
+  t2.anisotropy = 4;
+  m = new THREE12.MeshStandardMaterial({ map: t2, transparent: true, depthWrite: false, roughness: shiny ? 0.3 : 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  _brandM9.set(k, m);
+  return m;
+}
+/* a flat badge (or, with r, one bent round a curve that wide) */
+function badge9(par, c, style, w2, h, x, y, z, rx = 0, ry = 0, rz = 0, r = 0, ink = "") {
+  const o = new THREE12.Mesh(geo2(`bdg9|${w2}|${h}|${r}`, () => r ? new THREE12.CylinderGeometry(r, r, h, 10, 1, true, -w2 / r / 2, w2 / r).translate(0, 0, -r) : new THREE12.PlaneGeometry(w2, h)), brandMat9(c.br, style, ink || c.ink || c.col2 || "#ffffff", c.gloss, style === "both" || style === "wide" ? c.plate || "" : ""));
+  o.position.set(x, y, z);
+  o.rotation.set(rx, ry, rz);
+  o.renderOrder = 2;
+  par.add(o);
+  return o;
+}
+/* a soft-cornered slab wearing the brand's own cloth: every bag's a couple of these */
+function slab9(w2, h, d, r = 0.02) {
+  return geo2(`slab9|${w2}|${h}|${d}|${r}`, () => {
+    const s = new THREE12.Shape(), a = w2 / 2, b = h / 2, P9 = [];
+    for (const [cx, cy2, t0] of [[a - r, b - r, 0], [r - a, b - r, 1], [r - a, r - b, 2], [a - r, r - b, 3]]) for (let i = 0; i < 5; i++) P9.push([cx + Math.cos((t0 + i / 4) * Math.PI / 2) * r, cy2 + Math.sin((t0 + i / 4) * Math.PI / 2) * r]);
+    P9.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]));
+    const g = new THREE12.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 1 });
+    g.translate(0, 0, -d / 2);
+    /* the cloth, the same size on every bag and wrapped round its sides */
+    const P = g.attributes.position, U4 = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i++) {
+      const X = P.getX(i), Z4 = P.getZ(i);
+      U4[i * 2] = (X + (Math.abs(X) > a - r * 0.6 ? Z4 * Math.sign(X) : 0)) * 2.7;
+      U4[i * 2 + 1] = 0.5 + P.getY(i) * 4.4;
+    }
+    g.setAttribute("uv", new THREE12.Float32BufferAttribute(U4, 2));
+    g.computeVertexNormals();
+    return g;
+  });
+}
+/* what goes on over the plain shapes */
+function brandWear9(par, c, D, x, y, z) {
+  const out = [], bd = (...a) => {
+    const o = badge9(par, c, ...a);
+    o.position.x += x;
+    o.position.y += y;
+    o.position.z += z;
+    out.push(o);
+    return o;
+  }, body = (w2, h, d, X, Y2, Z4, r, rx = 0, ry = 0) => {
+    const o = new THREE12.Mesh(slab9(w2, h, d, r), clothMat(c));
+    o.position.set(X, Y2, Z4);
+    o.rotation.set(rx, ry, 0);
+    o.castShadow = true;
+    par.add(o);
+    out.push(o);
+  };
+  switch (c.kit) {
+    case "xbody":
+      body(0.2, 0.14, 0.05, 0.085, -0.475, D.fz + 0.05, 0.022, 0, 0.12);
+      bd("both", 0.075, 0.075, 0.0885, -0.482, D.fz + 0.0875, 0, 0.12);
+      break;
+    case "beltbag":
+      body(0.18, 0.095, 0.05, 0, -0.45, D.fz + 0.045, 0.03);
+      bd("wide", 0.13, 0.049, 0, -0.458, D.fz + 0.078);
+      break;
+    case "bpack":
+      body(0.27, 0.36, 0.11, 0, -0.33, D.bz - 0.07, 0.05);
+      body(0.2, 0.15, 0.035, 0, -0.415, D.bz - 0.14, 0.025);
+      bd("both", 0.11, 0.11, 0, -0.415, D.bz - 0.1615, 0, Math.PI);
+      break;
+    case "duffel":
+      body(0.42, 0.19, 0.17, 0, -0.36, D.bz - 0.1, 0.07, 0, 0);
+      bd("wide", 0.24, 0.09, 0, -0.36, D.bz - 0.189, 0, Math.PI);
+      break;
+    case "handbag":
+      if (D.s > 0) {
+        const o = c.mini ? 0.6 : 1;
+        body(0.21 * o, 0.15 * o, 0.065 * o, 0, 0, 0.06 + 0.075 * o + 0.075, 0.018, -Math.PI / 2);
+        for (const s of [-1, 1]) bd("both", 0.085 * o, 0.085 * o, 0, s * (0.0325 * o + 8e-3), 0.06 + 0.075 * o + 0.075, -Math.PI / 2 * s, 0, s < 0 ? Math.PI : 0).rotation.set(s < 0 ? -Math.PI / 2 : Math.PI / 2, 0, s < 0 ? 0 : Math.PI);
+      }
+      break;
+    case "bbelt":
+      bd("pic", 0.056, 0.056, 0, -0.474, D.fz + 0.0445);
+      break;
+    case "bchain":
+      bd("pic", 0.062, 0.062, 0, -0.394, D.fz + 0.0295);
+      break;
+    case "cuffy":
+      bd("wide", 0.09, 0.034, 0, 0.074, 0.121 * (D.hs || 1) + 2e-3, 0, 0, 0, 0.11);
+      break;
+    case "visor":
+      bd("wide", 0.08, 0.03, 0, 0.075, 0.1175 * (D.hs || 1), -0.08, 0, 0, 0.11);
+      break;
+    case "bigsq":
+    case "wrap":
+    case "hexa":
+    case "cateye":
+      for (const s of [-1, 1]) bd("name", 0.056, 0.014, s * 0.0815, 0.024, 0.045, 0, s * (Math.PI / 2 + 0.13));
+      break;
+    case "headph":
+      for (const s of [-1, 1]) bd("pic", 0.034, 0.034, s * 0.0985, -0.165, 0.045, 0, s * Math.PI / 2);
+      break;
+    case "towel":
+      for (const s of [-1, 1]) bd("both", 0.055, 0.055, s * 0.08, -0.29, D.fz + 0.02);
+      break;
+  }
+  return out;
+}
+/* on a pair of shoes: the name down both sides */
+function brandShoe9(ft, c) {
+  const g = ft.userData.shoe, k = c.kind, hi = /^(hitop|boot|cowboy|rain)$/.test(k), st = /^(slide|clog|slip)$/.test(k);
+  if (!g) return;
+  const long = BRANDS9[c.br].n.length > 8;
+  if (k === "slide") badge9(g, c, long ? "pic" : "name", long ? 0.038 : 0.056, long ? 0.038 : 0.014, 0, 0.0675, 0.054, -Math.PI / 2, 0, 0);
+  for (const s of [-1, 1]) {
+    if (k === "slide") continue;
+    if (hi) badge9(g, c, "pic", 0.042, 0.042, s * (k === "hitop" ? 0.053 : 0.0585), k === "hitop" ? 0.128 : 0.145, -0.046, 0, s * Math.PI / 2, 0);
+    else badge9(g, c, st ? "name" : long ? "pic" : "wide", st ? 0.075 : long ? 0.04 : 0.088, st ? 0.019 : long ? 0.04 : 0.033, s * (k === "chunky" ? 0.0535 : k === "clog" ? 0.057 : 0.0505), st ? 0.05 : 0.056, -0.012, 0, s * Math.PI / 2, 0);
+  }
+}
 /* the path a necklace takes: round the neck, and forward down the chest to `low` */
 function neck9(D, low) {
   const fz = D.fz;
@@ -16181,6 +16633,52 @@ function gearGeos(c, D) {
       K9.m = 0;
       strap9(K9, D, dk);
       break;
+    /* ==== designer bits: the straps, buckles and handles. The cloth and the label go on in brandWear9 ==== */
+    case "xbody":
+      tube3([[0.17, -0.42, D.fz * 0.75], [0.06, -0.32, D.fz + 0.018], [-0.055, -0.2, D.fz + 0.012], [-0.1, -0.14, 0], [-0.075, -0.17, -0.1], [0.02, -0.32, D.bz - 0.01], [0.14, -0.43, D.bz * 0.75], [D.tx * 0.98, -0.45, -0.03], [0.17, -0.42, D.fz * 0.75]], 7e-3, b);
+      K9.m = 1;
+      for (const X of [0.02, 0.15]) tor(0.011, 3e-3, gold, X, -0.402, D.fz + 0.052);
+      break;
+    case "beltbag":
+      tor(1, 0.09, b, 0, -0.44, (D.fz + D.bz) / 2, PI2, 0, 0, [D.tx * 0.92, (D.fz - D.bz) / 2 + 0.012, 0.14]);
+      K9.m = 1;
+      box5(0.13, 4e-3, 4e-3, "#c3c8ce", 0, -0.416, D.fz + 0.071);
+      break;
+    case "bpack":
+      tor(0.03, 7e-3, b, 0, -0.145, D.bz - 0.06, 0, 0, 0, 1, Math.PI);
+      strap9(K9, D, b);
+      K9.m = 1;
+      box5(0.15, 5e-3, 5e-3, "#c3c8ce", 0, -0.352, D.bz - 0.156);
+      box5(0.2, 5e-3, 5e-3, "#c3c8ce", 0, -0.235, D.bz - 0.126);
+      break;
+    case "duffel":
+      each((s) => tor(0.07, 8e-3, b, s * 0.002, -0.27, D.bz - 0.1 + s * 0.05, 0, 0, 0, 1, Math.PI));
+      each((s) => box5(0.022, 0.196, 0.178, b, s * 0.125, -0.36, D.bz - 0.1));
+      tube3([[0.2, -0.3, D.bz - 0.09], [0.13, -0.19, D.bz], [0.09, -0.14, -0.05], [0.05, -0.19, D.fz + 0.008], [-0.06, -0.31, D.fz + 0.016], [-0.16, -0.38, D.fz * 0.7], [-D.tx, -0.38, -0.04], [-0.2, -0.33, D.bz - 0.09]], 0.0095, b);
+      break;
+    case "handbag":
+      if (D.s > 0) {
+        const o = c.mini ? 0.6 : 1, z = 0.135;
+        for (const s of [-1, 1]) tor(0.05 * o + 0.012, 5e-3, b, 0, s * 0.022 * o, z, PI2, 0, 0, [1, 1.25, 1], Math.PI * 2);
+        K9.m = 1;
+        for (const s of [-1, 1]) for (const u of [-1, 1]) sph(8e-3, gold, u * (0.05 * o + 8e-3), s * 0.03 * o, z + 0.012, 1, 8);
+        box5(0.12 * o, 0.012, 6e-3, gold, 0, 0, z - 2e-3);
+      }
+      break;
+    case "bbelt":
+      tor(1, 0.07, a, 0, -0.474, (D.fz + D.bz) / 2, PI2, 0, 0, [D.tx * 0.93, (D.fz - D.bz) / 2 + 0.014, 0.26]);
+      K9.m = 1;
+      box5(0.074, 0.066, 0.012, gold, 0, -0.474, D.fz + 0.036);
+      box5(0.062, 0.054, 0.013, b, 0, -0.474, D.fz + 0.0365);
+      break;
+    case "bchain": {
+      const N3 = neck9(D, -0.36);
+      K9.m = 1;
+      for (let i = 0; i < 46; i++) add5(new THREE12.TorusGeometry(85e-4, 26e-4, 5, 8), a, ...N3(i / 46 * Math.PI * 2), i & 1 ? 0.7 : PI2, i / 46 * 6.28, 0);
+      cyl(0.044, 0.044, 9e-3, a, 0, -0.394, D.fz + 0.021, PI2, 0, 0, 30);
+      cyl(0.037, 0.037, 0.011, b, 0, -0.394, D.fz + 0.0215, PI2, 0, 0, 30);
+      break;
+    }
   }
   G4 = K9.done();
   _gearGeo.set(key2, G4);
@@ -16200,6 +16698,7 @@ function gearWear(par, c, D, x = 0, y = 0, z = 0) {
     par.add(o);
     out.push(o);
   });
+  if (c.br) out.push(...brandWear9(par, c, D, x, y, z));
   return out;
 }
 var init_avatar = __esm({
@@ -19050,15 +19549,15 @@ function npcWear(b, r, old) {
     const c = CLOTH_BY[id];
     if (c) w2[c.slot] = id;
   };
-  _npcW = _npcW || { run: ["mm_s_run1", "mm_s_run2", "mm_s_run3", "mm_s_chunk1", "mm_sneakers"], cas: ["mm_sneakers", "mm_s_skate1", "mm_s_skate2", "mm_s_check", "mm_s_slip", "mm_s_hiblk", "kc_hitops", "mm_s_chunk1"], smart: ["kc_loafers", "mm_s_oxf1", "mm_s_oxf2"], boot: ["kc_boots", "mm_s_combat", "mm_s_wheat"] };
+  _npcW = _npcW || { run: ["mm_s_run1", "mm_s_run2", "mm_s_run3", "mm_s_chunk1", "mm_sneakers", "xw_fike_runners_white_and_red", "xw_new_imbalance_404s_grey"], cas: ["mm_sneakers", "mm_s_skate1", "mm_s_skate2", "mm_s_check", "mm_s_slip", "mm_s_hiblk", "kc_hitops", "mm_s_chunk1"], smart: ["kc_loafers", "mm_s_oxf1", "mm_s_oxf2"], boot: ["kc_boots", "mm_s_combat", "mm_s_wheat"] };
   const S5 = _npcW, k = r();
   if (k < 0.3) return w2;
   if (k < 0.58) {
     /* everyday */
-    put4(pk(["", "", "", "mm_tee", "kc_hoodie", "kc_flannel", "kc_breton", "mm_band", "kc_polo", "kc_sweater", F3 ? "mm_pinkh" : "mm_camoh", "xw_polka_dot_tee", "xw_black_and_white_hoop_tee", "xw_mustard_hoop_long_sleeve", "xw_forest_hoodie", "xw_blue_buffalo_check_shirt", F3 ? "xw_lilac_puffer" : "xw_rugby_shirt_red_and_black"]));
+    put4(pk(["", "", "", "mm_tee", "kc_hoodie", "kc_flannel", "kc_breton", "mm_band", "kc_polo", "kc_sweater", F3 ? "mm_pinkh" : "mm_camoh", "xw_polka_dot_tee", "xw_black_and_white_hoop_tee", "xw_mustard_hoop_long_sleeve", "xw_forest_hoodie", "xw_blue_buffalo_check_shirt", F3 ? "xw_lilac_puffer" : "xw_rugby_shirt_red_and_black", "xw_fike_boing_tee_black", "xw_champignon_hoodie_plum", "xw_soupreme_box_tee", "xw_trucci_truck_tee", "xw_ralph_lawnmower_polo_navy"]));
     put4(pk(["kc_jeans", "kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers", ...F3 ? ["mm_legg", "kc_skirt", "kc_maxi", "xw_yellow_plaid_skirt", "xw_double_denim_flares"] : ["mm_shorts", "mm_cargo", "xw_olive_cargo_pants"], "xw_black_track_pants", "xw_blue_dungarees"]));
     put4(pk(S5.cas));
-    if (r() < 0.2) put4(pk(["kc_ballcap", "mm_snap", "mm_bucket", "xa_tweed_flat_cap"]));
+    if (r() < 0.2) put4(pk(["kc_ballcap", "mm_snap", "mm_bucket", "xa_tweed_flat_cap", "xa_fike_cap_black"]));
   } else if (k < 0.7) {
     /* off to the office */
     put4(pk(["kc_oxford", "kc_blueox", "kc_turtle"]));
@@ -19076,7 +19575,7 @@ function npcWear(b, r, old) {
   } else if (k < 0.93) {
     /* wrapped up */
     if (r() < 0.6) put4(pk(["kc_hoodie", "kc_sweater", "kc_flannel", "kc_turtle"]));
-    put4(pk(["kc_denim", "mm_puffer", "kc_leather", "mm_wind", "mm_puffer", "kc_varsity", "kc_trench", "xw_olive_bomber", "xw_red_puffer", "xw_cream_teddy_jacket", "xw_black_puffer_gilet"]));
+    put4(pk(["kc_denim", "mm_puffer", "kc_leather", "mm_wind", "mm_puffer", "kc_varsity", "kc_trench", "xw_olive_bomber", "xw_red_puffer", "xw_cream_teddy_jacket", "xw_black_puffer_gilet", "xw_the_north_nose_puffer_yellow", "xw_carheartt_work_jacket"]));
     put4(pk(["kc_jeans", "kc_blackj", "kc_chinos", "mm_joggers"]));
     put4(pk([...S5.cas, ...S5.boot]));
     if (r() < 0.3) put4(pk(["mm_beanie", "kc_beret", "kc_ballcap"]));
@@ -21806,7 +22305,6 @@ __export(fx_exports, {
   Headlights: () => Headlights,
   NITRO_COLORS: () => NITRO_COLORS,
   NitroFlames: () => NitroFlames,
-  SpeedLines: () => SpeedLines,
   addLampGlows: () => addLampGlows,
   nitroColor: () => nitroColor,
   setTrafficLamps: () => setTrafficLamps
@@ -21983,7 +22481,7 @@ function setTrafficLamps(level2) {
   S2.headT.opacity = level2 * 0.9;
   S2.tailT.opacity = level2 * 0.7;
 }
-var isBike3, NITRO_COLORS, nitroColor, _shared, FLAME_V, FLAME_F, THR, PUFFS3, _v2, _c7, NitroFlames, SpeedLines, HL_INTENSITY, _lamp, BEAM_GEO, BEAM_MAT, Headlights;
+var isBike3, NITRO_COLORS, nitroColor, _shared, FLAME_V, FLAME_F, THR, PUFFS3, _v2, _c7, NitroFlames, HL_INTENSITY, _lamp, BEAM_GEO, BEAM_MAT, Headlights;
 var init_fx = __esm({
   "js/fx.js"() {
     isBike3 = (m) => {
@@ -22182,75 +22680,6 @@ void main() {
       hide() {
         this.lvl = 0;
         if (this.group) this.group.visible = false;
-      }
-    };
-    SpeedLines = class {
-      constructor(parent) {
-        this.c = document.createElement("canvas");
-        this.c.id = "speedFx";
-        Object.assign(this.c.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
-        parent.prepend(this.c);
-        this.ctx = this.c.getContext("2d");
-        this.k = 0;
-        this.drawn = false;
-        this.w = this.h = 0;
-        this.lines = Array.from({ length: 64 }, () => this.make(true));
-        addEventListener("resize", () => {
-          this.w = 0;
-        });
-      }
-      make(init) {
-        return { a: Math.random() * Math.PI * 2, r: 0.34 + Math.random() * 0.3, p: init ? Math.random() : 0, len: 0.08 + Math.random() * 0.2, sp: 0.8 + Math.random() * 0.9, wd: 0.8 + Math.random() * 1.6 };
-      }
-      fit() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5), w2 = Math.max(1, Math.round(innerWidth * dpr)), h = Math.max(1, Math.round(innerHeight * dpr));
-        if (this.c.width !== w2 || this.c.height !== h) {
-          this.c.width = w2;
-          this.c.height = h;
-        }
-        this.w = w2;
-        this.h = h;
-        this.dpr = dpr;
-      }
-      // units: speed as shown on the speedometer. Lines start at 70 and are fully there by 130.
-      update(dt, units, boosting) {
-        const target = Math.min(1, Math.max(0, (units - 70) / 60)) * (boosting ? 1 : 0.85), ease = Math.min(1, dt * 4);
-        this.k += (target - this.k) * ease;
-        if (this.k < 0.015) {
-          if (this.drawn) {
-            this.ctx.clearRect(0, 0, this.c.width, this.c.height);
-            this.drawn = false;
-          }
-          return;
-        }
-        if (!this.w) this.fit();
-        const ctx = this.ctx, w2 = this.w, h = this.h, k = this.k, cx = w2 / 2, cy2 = h * 0.46, R5 = hyp2(w2, h) / 2;
-        ctx.clearRect(0, 0, w2, h);
-        ctx.lineCap = "round";
-        this.drawn = true;
-        const col3 = boosting ? "150,200,255" : "255,255,255";
-        for (let i = 0; i < this.lines.length; i++) {
-          const l = this.lines[i];
-          l.p += dt * l.sp * (0.5 + 1.8 * k);
-          if (l.p >= 1) {
-            this.lines[i] = this.make(false);
-            continue;
-          }
-          const r0 = (l.r + l.p * (1 - l.r)) * R5, r1 = r0 + l.len * R5 * (0.35 + k), a = k * 0.5 * Math.sin(Math.PI * l.p), co = Math.cos(l.a), si = Math.sin(l.a);
-          ctx.strokeStyle = `rgba(${col3},${a.toFixed(3)})`;
-          ctx.lineWidth = l.wd * this.dpr * (0.6 + k);
-          ctx.beginPath();
-          ctx.moveTo(cx + co * r0, cy2 + si * r0);
-          ctx.lineTo(cx + co * r1, cy2 + si * r1);
-          ctx.stroke();
-        }
-      }
-      hide() {
-        this.k = 0;
-        if (this.drawn) {
-          this.ctx.clearRect(0, 0, this.c.width, this.c.height);
-          this.drawn = false;
-        }
       }
     };
     HL_INTENSITY = 26;
@@ -103242,7 +103671,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25x";
+var GAME_VER = "2026.12.25y";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -104841,7 +105270,92 @@ spray.onBig = (x, wy, z, k) => {
   }
 };
 var nitroFx = safeNew(FX.NitroFlames);
-var speedFx = safeNew(FX.SpeedLines, document.getElementById("hud"));
+/* ---------- going fast: wind streaks. They're really out there in the air round the camera, so they pass behind buildings and round the car,
+   and the graphics chip moves them on its own. One draw, 28 thin ribbons, nothing to work out on the processor but how strong they are.
+   (They used to be 64 lines redrawn every frame on a sheet as big as the screen, laid over the game) ---------- */
+var WIND_N9 = 28;
+var WIND_V9 = `
+attribute vec4 aS; attribute vec2 aQ;
+uniform float uT, uK, uHot; uniform vec3 uF;
+varying vec2 vQ; varying float vA;
+void main() {
+  vec3 sd = normalize(cross(vec3(0.0, 1.0, 0.0), uF) + vec3(1e-5, 0.0, 0.0)), up = cross(uF, sd);
+  float t = fract(aS.z + uT * aS.w), len = (2.2 + 5.5 * uK) * (0.6 + aS.w * 0.5) * (1.0 + uHot * 0.5);
+  /* from well ahead to just behind you, along the way you're going */
+  float z = mix(25.0, -7.0, t) + (1.0 - aQ.y) * len;
+  vec3 at = sd * cos(aS.x) * aS.y * 1.25 + up * sin(aS.x) * aS.y, p = cameraPosition + at + uF * z;
+  /* always flat on to you, and never thinner than a pixel or so: thin lines crawl */
+  vec3 to = cameraPosition - p; float d = length(to);
+  vec3 w = normalize(cross(uF, to) + vec3(1e-5));
+  p += w * aQ.x * max(0.016, d * 0.0017) * (1.0 + uHot * 0.35);
+  vQ = aQ;
+  vA = uK * smoothstep(21.0, 8.0, z - len * 0.5) * (0.45 + 0.55 * fract(aS.x * 7.3)) * smoothstep(0.0, 1.6, d);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+var WIND_F9 = `
+uniform vec3 uC; varying vec2 vQ; varying float vA;
+void main() {
+  /* bright at the front, trailing away to nothing, soft at both edges */
+  float a = vA * vQ.y * vQ.y * (1.0 - smoothstep(0.86, 1.0, vQ.y)) * (1.0 - vQ.x * vQ.x) * 1.7;
+  if (a < 0.006) discard;
+  gl_FragColor = vec4(uC, min(a, 0.7));
+  #include <colorspace_fragment>
+}`;
+var WindLines9 = class {
+  constructor(sc, cam) {
+    const T3 = THREE76, S5 = [], Q9 = [], I = [];
+    let sd = 11;
+    const R5 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < WIND_N9; i++) {
+      /* spread evenly round you, fewer straight down where the road is */
+      const a = -0.45 + (i + R5() * 0.8) / WIND_N9 * (Math.PI + 0.9), r = 1.9 + R5() * R5() * 4.6, ph = (i * 0.618) % 1, sp = 0.7 + R5() * 0.6;
+      for (const [u, v] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) S5.push(a, r, ph, sp), Q9.push(u, v);
+      const k = i * 4;
+      I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+    const g = new T3.BufferGeometry();
+    g.setAttribute("position", new T3.Float32BufferAttribute(new Float32Array(WIND_N9 * 12), 3));
+    g.setAttribute("aS", new T3.Float32BufferAttribute(S5, 4));
+    g.setAttribute("aQ", new T3.Float32BufferAttribute(Q9, 2));
+    g.setIndex(I);
+    this.u = { uT: { value: 0 }, uK: { value: 0 }, uHot: { value: 0 }, uF: { value: new T3.Vector3(0, 0, 1) }, uC: { value: new T3.Color("#ffffff") } };
+    const m = new T3.ShaderMaterial({ uniforms: this.u, vertexShader: WIND_V9, fragmentShader: WIND_F9, transparent: true, depthWrite: false, side: T3.DoubleSide, fog: false, toneMapped: false });
+    const o = this.o = new T3.Mesh(g, m);
+    o.frustumCulled = false;
+    o.renderOrder = 60;
+    o.visible = false;
+    o.matrixAutoUpdate = false;
+    /* not in the mirrors or the reflections */
+    o.onBeforeRender = (r, s, c) => {
+      const v = c === cam ? this.k : 0;
+      if (this.u.uK.value !== v) this.u.uK.value = v, m.uniformsNeedUpdate = true;
+    };
+    sc.add(o);
+    this.k = this.t = this.hot = 0;
+    this.white = new T3.Color("#ffffff");
+    this.blue = new T3.Color("#a9d4ff");
+  }
+  /* units: speed as shown on the speedometer. They start at 70 and are fully there by 130 */
+  update(dt, units, boosting, p) {
+    const want = vr.presenting ? 0 : Math.min(1, Math.max(0, (units - 70) / 60)) * (boosting ? 1 : 0.8);
+    this.k += (want - this.k) * Math.min(1, dt * 4);
+    if (this.k < 0.015) return this.o.visible = false;
+    this.hot += ((boosting ? 1 : 0) - this.hot) * Math.min(1, dt * 6);
+    this.o.visible = true;
+    this.t += dt * (0.7 + 1.9 * this.k + this.hot * 0.8);
+    const U4 = this.u, f = p && p.fly, x = f ? f.vx : p.vx, y = f ? f.vy : 0, z = f ? f.vz : p.vz, l = hyp3(x || 0, y || 0, z || 0);
+    U4.uT.value = this.t;
+    U4.uHot.value = this.hot;
+    U4.uC.value.copy(this.white).lerp(this.blue, this.hot);
+    if (l > 1) U4.uF.value.set(x / l, Math.max(-0.9, Math.min(0.9, y / l)), z / l);
+    else U4.uF.value.set(Math.sin(p.yaw || 0), 0, Math.cos(p.yaw || 0));
+  }
+  hide() {
+    this.k = this.hot = 0;
+    this.o.visible = false;
+  }
+};
+var speedFx = safeNew(WindLines9, scene, camera);
 BS("5b turn signals");
 var SIG_TS = (s) => s === -1 ? 1 : s === 1 ? 2 : s === 2 ? 3 : 0;
 var TS_SIG = (v) => v === 1 ? -1 : v === 2 ? 1 : v === 3 ? 2 : 0;
@@ -131649,13 +132163,13 @@ function clothSwatch(c) {
   return c.sw;
 }
 function clothRender() {
-  const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]), deps = WEAR_SLOTS.filter(([k]) => list.some((c) => c.slot === k)), dep = deps.some(([k]) => k === clothRender.d) ? clothRender.d : deps[0][0];
+  const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]), inD = (c, k) => k === "br9" ? !!c.br : c.slot === k, deps = [...list.some((c) => c.br) ? [["br9", "✨ Designer labels"]] : [], ...WEAR_SLOTS.filter(([k]) => list.some((c) => c.slot === k))], dep = deps.some(([k]) => k === clothRender.d) ? clothRender.d : deps[0][0];
   clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Bikes, Camping & Clothing" : "🏷️ KC Lenny's · Apparel";
   clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
   const slotN = Object.fromEntries(WEAR_SLOTS);
-  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="dseg" style="margin:10px 0 6px">${deps.map(([k, n]) => `<button class="${k === dep ? "on" : ""}" data-cl-dep="${k}">${n} · ${list.filter((c) => c.slot === k).length}</button>`).join("")}</div><div class="gr-shelf">${list.filter((c) => c.slot === dep).map((c, i) => {
-    const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${slotN[c.slot] || ""}</b>` : "";
-    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.kit && c.col2 ? `linear-gradient(135deg,${c.col} 62%,${c.col2} 62%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="dseg" style="margin:10px 0 6px">${deps.map(([k, n]) => `<button class="${k === dep ? "on" : ""}" data-cl-dep="${k}">${n} · ${list.filter((c) => inD(c, k)).length}</button>`).join("")}</div><div class="gr-shelf">${list.filter((c) => inD(c, dep)).map((c, i) => {
+    const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${dep === "br9" ? "Designer labels" : slotN[c.slot] || ""}</b>` : "";
+    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.mk || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.kit && c.col2 ? `linear-gradient(135deg,${c.col} 62%,${c.col2} 62%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
   }).join("")}</div>`;
   if (p.mm) campBindSw(clothEl.querySelector(".gr-body"));
   if (p.mm) pedBind(clothEl.querySelector(".gr-body"), clothRender);
@@ -154889,7 +155403,7 @@ function frame(now) {
     }
     if (live) {
       nitroFx.update(dt, player, true);
-      speedFx.update(dt, toUnits(player.speed), player.boosting);
+      speedFx.update(dt, toUnits(player.speed), player.boosting, player);
     } else {
       nitroFx.hide();
       speedFx.hide();
