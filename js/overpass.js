@@ -101235,7 +101235,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25q";
+var GAME_VER = "2026.12.25r";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -114013,7 +114013,7 @@ function renderSettings() {
       p = +localStorage.getItem("osm.litePin") || 0;
     } catch {
     }
-    return `<div class="set"><label>Xbox memory saver \xB7 <b>now on ${LITE9}</b><small class="sub">2 looks best, 4 is the lightest. Auto starts on 2 and goes lighter after a crash. Changing it starts the game again</small></label><div class="seg">${[[0, "Auto"], [2, "2"], [3, "3"], [4, "4"]].map(([v, t2]) => `<button data-litepin="${v}" class="${p === v ? "on" : ""}">${t2}</button>`).join("")}</div></div>`;
+    return `<div class="set"><label>Xbox memory saver \xB7 <b>now on ${LITE9}</b><small class="sub">2 looks best, 4 is the lightest. Auto starts on 2 and goes lighter after a crash. You're asked every time the game starts, too. Changing it here starts the game again</small></label><div class="seg">${[[0, "Auto"], [2, "2"], [3, "3"], [4, "4"]].map(([v, t2]) => `<button data-litepin="${v}" class="${p === v ? "on" : ""}">${t2}</button>`).join("")}</div></div>`;
   };
   const storyRow = () => `<div class="set"><label>Story progress · ${Math.min(progress.unlocked, LEVELS.length)} of ${LEVELS.length} races unlocked</label><button class="danger" data-resetstory>Reset</button></div>`;
   $$("[data-settings]").forEach((el) => {
@@ -114048,7 +114048,8 @@ function renderSettings() {
     el.querySelectorAll("[data-litepin]").forEach((b) => b.onclick = () => {
       try {
         const v = +b.dataset.litepin;
-        v ? localStorage.setItem("osm.litePin", v) : localStorage.removeItem("osm.litePin");
+        localStorage.setItem("osm.litePin", v);
+        document.cookie = "osm.litePin=" + v + ";max-age=7776000;path=/;SameSite=Lax";
         localStorage.removeItem("osm.liteF");
         document.cookie = "osm.liteF=;max-age=0;path=/";
       } catch {
