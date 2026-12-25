@@ -9569,10 +9569,24 @@ function torsoMod(B2, y, [w2, f, b]) {
   if (be < 0) f += 8e-3 * be * bump1(y, -0.32, 0.08);
   return [w2, f, b];
 }
+function chestAt(ax, y, h) {
+  const k = h / 0.036, cy = -0.142 - 7e-3 * k, w2 = 0.05 + 6e-3 * Math.min(1.6, k), dy = y - cy;
+  /* a long easy slope from the collarbone, a rounder turn underneath */
+  const v = dy > 0 ? Math.max(0, 1 - dy / 0.115) : 0, up = dy > 0 ? v * v * (3 - 2 * v) * 0.55 + Math.sqrt(Math.max(0, 1 - (dy / 0.118) ** 2)) * v * 0.45 : 1 - step1(0, -0.066, dy), dx = (ax - 0.058) / (ax > 0.058 ? w2 * 1.05 : w2), sd = Math.max(0, 1 - dx * dx) ** 0.95, mid = 0.5 * bump1(ax, 0, 0.032);
+  return h * up * Math.max(sd, mid * (dy > 0 ? 1 : 1 - 0.55 * step1(0, -0.03, dy)));
+}
 function torsoSkin(B2) {
   return shapeOf("torso|" + B2.key, () => {
-    const { F3, ch, mus, fat } = B2, R5 = TORSO_ROWS[F3 ? "f" : "m"], ys = [], nu = 36;
+    const { F3, ch, mus, fat } = B2, R5 = TORSO_ROWS[F3 ? "f" : "m"], ys = [], nu = F3 ? 48 : 36;
     for (let k = 0; k < R5.length - 3; k++) for (const t2 of k < 3 ? [0, 0.5] : [0, 1 / 3, 2 / 3]) ys.push(R5[k][0] + (R5[k + 1][0] - R5[k][0]) * t2);
+    if (F3) {
+      /* evenly close rows where the shape is */
+      const a = ys.filter((y) => y > -0.07), b = ys.filter((y) => y < -0.235);
+      ys.length = 0;
+      ys.push(...a);
+      for (let y = -0.075; y > -0.232; y -= 0.0122) ys.push(y);
+      ys.push(...b);
+    }
     const n0 = ys.length, tail = R5.slice(-3), nv = n0 + tail.length - 1, bust = F3 ? 0.036 * (1 + 0.35 * ch + 0.45 * fat) * (1 - 0.35 * mus) : 9e-3 * fat, bx2 = F3 ? 0.062 : 0.075, by = F3 ? -0.135 : -0.13;
     return gridSkin(nu, nv, (i, j) => {
       const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), last = j >= n0, y = last ? tail[j - n0][0] : ys[j], S2 = last ? torsoMod(B2, Math.max(-0.445, y), tail[j - n0].slice(1)) : torsoAt(B2, y);
@@ -9582,7 +9596,7 @@ function torsoSkin(B2) {
       if (c > 0.05 && !last) {
         const ax = Math.abs(x), fr = Math.min(1, c * 2.2);
         /* chest */
-        z += bust * fr * bump1(ax, bx2, 0.034) * (y > by ? bump1(y, by, 0.05) : bump1(y, by, 0.034));
+        z += F3 ? fr * chestAt(ax, y, bust) : bust * fr * bump1(ax, bx2, 0.034) * (y > by ? bump1(y, by, 0.05) : bump1(y, by, 0.034));
         if (!F3) z += fr * (3e-3 + 0.013 * mus) * bump1(ax, 0.075, 0.045) * (y > -0.12 ? bump1(y, -0.12, 0.05) : bump1(y, -0.12, 0.022)) - fr * 7e-3 * mus * bump1(ax, 0, 0.012) * bump1(y, -0.12, 0.05);
         if (mus > 0.3) z -= fr * 25e-4 * mus * (bump1(ax, 0, 9e-3) * step1(-0.16, -0.2, y) * step1(-0.4, -0.36, y) + 0.7 * bump1(ax, 0.03, 0.03) * (bump1(y, -0.235, 7e-3) + bump1(y, -0.285, 7e-3) + bump1(y, -0.335, 7e-3)));
         /* soft folds under a belly and across the front of the shirt */
@@ -10925,9 +10939,16 @@ function faceWeld(o) {
     const l = hyp3(x, y - o.cy, z) || 1;
     return [x / l, (y - o.cy) / l, z / l, l];
   };
+  let near = null;
+  const sm = (a, b, v) => {
+    const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  };
   if (weld) {
-    /* the open edge: sides that only one triangle has. (Eye, mouth and nose holes in the middle of it don't count) */
-    const cells = /* @__PURE__ */ new Map(), Q = 0.012, ck = (x, y, z) => Math.floor(x / Q) * 73856093 ^ Math.floor(y / Q) * 19349663 ^ Math.floor(z / Q) * 83492791;
+    /* the open edge: sides that only one triangle has. Joined end to end they make loops: the big one is the edge of the face, all the way round
+       (even where it stops half way up the forehead, looking straight at you); the little ones are eyes, nostrils and a mouth, and are left be */
+    const cells = /* @__PURE__ */ new Map(), Q = 0.02, ck = (x, y, z) => Math.floor(x / Q) * 73856093 ^ Math.floor(y / Q) * 19349663 ^ Math.floor(z / Q) * 83492791, loops = [];
+    let widest = 0;
     for (const e of L) {
       const ix = e.g0.index, nt = ix ? ix.count : e.n, id = new Int32Array(e.n), seen = /* @__PURE__ */ new Map(), edge = /* @__PURE__ */ new Map(), H3 = e.H;
       for (let i = 0; i < e.n; i++) {
@@ -10941,28 +10962,61 @@ function faceWeld(o) {
         const q = Math.min(a, b) * e.n + Math.max(a, b);
         edge.set(q, (edge.get(q) || 0) + 1);
       }
-      for (const [q, c] of edge) if (c === 1) for (const i of [Math.floor(q / e.n), q % e.n]) {
-        const x = H3[i * 3], y = H3[i * 3 + 1], z = H3[i * 3 + 2], d = dir(x, y, z);
-        if (d[2] > 0.86) continue;
-        const k = ck(x, y, z);
-        let l = cells.get(k);
-        if (!l) cells.set(k, l = []);
-        if (l.length < 6) l.push([x, y, z]);
+      const up = /* @__PURE__ */ new Map(), root = (a) => {
+        while (up.get(a) !== a) up.set(a, up.get(up.get(a))), a = up.get(a);
+        return a;
+      };
+      for (const [q, c] of edge) if (c === 1) {
+        const a = Math.floor(q / e.n), b = q % e.n;
+        for (const i of [a, b]) if (!up.has(i)) up.set(i, i);
+        up.set(root(a), root(b));
       }
+      const by = /* @__PURE__ */ new Map();
+      for (const i of up.keys()) {
+        const r = root(i);
+        let l = by.get(r);
+        if (!l) by.set(r, l = { H: H3, p: [], a: [9, 9, 9], b: [-9, -9, -9] });
+        l.p.push(i);
+        for (let k = 0; k < 3; k++) l.a[k] = Math.min(l.a[k], H3[i * 3 + k]), l.b[k] = Math.max(l.b[k], H3[i * 3 + k]);
+      }
+      for (const l of by.values()) l.w = hyp3(l.b[0] - l.a[0], l.b[1] - l.a[1], l.b[2] - l.a[2]), widest = Math.max(widest, l.w), loops.push(l);
     }
-    const far = 0.048, R5 = 4, near = (x, y, z) => {
-      let b = far * far;
+    /* where the skin is, straight back from a point in front of the face */
+    const skinZ = (x, y) => {
+      let z = 0.09;
+      for (let i = 0; i < 7; i++) {
+        const q = dir(x, y, z), S2 = o.at(q[0], q[1], q[2]), r2 = S2[0] ** 2 + (S2[1] - o.cy) ** 2 + S2[2] ** 2;
+        z += (Math.sqrt(Math.max(1e-5, r2 - x * x - (y - o.cy) ** 2)) - z) * 0.8;
+      }
+      return z;
+    };
+    /* every point of the edge knows how it has to move to meet the skin. At the sides it goes all the way in. At the front (the forehead) it only goes
+       straight back, so nothing shifts about, and only half way: the head comes out to meet it for the other half */
+    for (const l of loops) for (const i of l.p) {
+      const x = l.H[i * 3], y = l.H[i * 3 + 1], z = l.H[i * 3 + 2], d = dir(x, y, z);
+      if (l.w < widest * 0.55 && d[2] > 0.86) continue;
+      const k = ck(x, y, z), S2 = o.at(d[0], d[1], d[2]), up9 = sm(-0.05, 0.25, d[1]), f = sm(0.5, 0.78, d[2]) * up9, gz = skinZ(x, y) - z, out = Math.max(0, -gz);
+      let c = cells.get(k);
+      if (!c) cells.set(k, c = []);
+      if (c.length < 14) c.push([x, y, z, (S2[0] - x) * (1 - f), (S2[1] - y) * (1 - f), (S2[2] - z) * (1 - f) + (gz + out * 0.5) * f, Math.min(0.02, out * 0.5) * f, Math.abs(d[3] - hyp3(S2[0], S2[1] - o.cy, S2[2])) * up9, d[1]]);
+    }
+    const far = 0.078, R5 = 4, nq = new Float64Array(8);
+    near = (x, y, z) => {
+      let b = far * far, W4 = 0;
+      nq.fill(0);
       for (let i = -R5; i <= R5; i++) for (let j = -R5; j <= R5; j++) for (let k = -R5; k <= R5; k++) {
         const l = cells.get(ck(x + i * Q, y + j * Q, z + k * Q));
         if (l) for (const p of l) {
           const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2;
+          if (d >= far * far) continue;
           if (d < b) b = d;
+          const q = (1 - d / (far * far)) ** 2 / (d + 2e-5);
+          W4 += q;
+          for (let e = 0; e < 6; e++) nq[e] += p[3 + e] * q;
         }
       }
-      return Math.sqrt(b);
-    }, sm = (a, b, v) => {
-      const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
-      return t2 * t2 * (3 - 2 * t2);
+      if (W4) for (let e = 0; e < 6; e++) nq[e] /= W4;
+      return [Math.sqrt(b), nq[0], nq[1], nq[2], nq[3], Math.max(0.034, Math.min(0.074, nq[4] * 2.5)), nq[5]];
     };
     /* (points next to each other are about the same distance off: worked out on a 4 mm grid) */
     const memo = /* @__PURE__ */ new Map();
@@ -10970,14 +11024,15 @@ function faceWeld(o) {
       const x = e.H[i * 3], y = e.H[i * 3 + 1], z = e.H[i * 3 + 2], k = Math.round(x * 250) + "," + Math.round(y * 250) + "," + Math.round(z * 250);
       let d = memo.get(k);
       if (d == null) memo.set(k, d = near(x, y, z));
-      const w2 = sm(2e-3, 0.034, d);
+      const w2 = sm(2e-3, d[5], d[0]), top = sm(0.1, 0.5, d[6]);
       e.W[i] = w2;
-      e.C[i] = sm(6e-3, 0.044, d);
+      /* up on the forehead the colour changes over quicker, so eyebrows don't fade away */
+      e.C[i] = sm(6e-3 - 4e-3 * top, 0.044 - 0.024 * top, d[0]);
       if (w2 > 0.999) continue;
-      const q = dir(x, y, z), S2 = o.at(q[0], q[1], q[2]), sk = 0.985 + 0.02 * w2;
-      e.H[i * 3] = S2[0] * sk + (x - S2[0] * sk) * w2;
-      e.H[i * 3 + 1] = o.cy + (S2[1] - o.cy) * sk + (y - o.cy - (S2[1] - o.cy) * sk) * w2;
-      e.H[i * 3 + 2] = S2[2] * sk + (z - S2[2] * sk) * w2;
+      const q = dir(x, y, z), k2 = 1 - w2, tuck = 25e-4 * k2 * k2;
+      e.H[i * 3] = x + d[1] * k2 - q[0] * tuck;
+      e.H[i * 3 + 1] = y + d[2] * k2 - q[1] * tuck;
+      e.H[i * 3 + 2] = z + d[3] * k2 - q[2] * tuck;
     }
   }
   /* back into each piece's own measure */
@@ -11063,21 +11118,27 @@ function faceWeld(o) {
     const g0 = faceOwn(m), P0 = g0.attributes.position, P = m.geometry.attributes.position, M5 = new THREE12.Matrix4().multiplyMatrices(inv, m.matrixWorld), M0 = new THREE12.Matrix4().copy(M5).invert();
     if (g0.attributes.normal) m.geometry.attributes.normal.array.set(g0.attributes.normal.array), m.geometry.attributes.normal.needsUpdate = true;
     /* an eyebrow, an eye or a lip that's partly behind the scan goes away altogether; the head itself just dips */
-    let hid = 0, lo = 9, hi = -9;
+    let hid = 0, lo = 9, hi = -9, zc = 0;
     if (weld) for (let i = 0; i < P.count; i++) {
       V.fromBufferAttribute(P0, i).applyMatrix4(M5);
       lo = Math.min(lo, V.y);
       hi = Math.max(hi, V.y);
+      zc += V.z / P.count;
       if (cover(dir(V.x, V.y, V.z))[1] > 0.3) hid++;
     }
-    const gone = weld && hi - lo < 0.07 && hid > P.count * 0.25;
+    /* (a scan always has a face of its own, so the built-in one's bits go wherever its edge is) */
+    const gone = weld && hi - lo < 0.07 && (hid > P.count * 0.25 || zc > 0.045);
     for (let i = 0; i < P.count; i++) {
       V.fromBufferAttribute(P0, i);
       if (weld) {
         V.applyMatrix4(M5);
         const d = dir(V.x, V.y, V.z), c = cover(d);
         if (gone) V.set(0, o.cy, 0);
-        else if (c[1] > 0 && d[3] > c[0] - 0.011) V.set(d[0], d[1], d[2]).multiplyScalar(d[3] + (Math.max(0.03, c[0] - 0.011) - d[3]) * c[1]), V.y += o.cy;
+        else if (c[1] < 0.98 && d[2] > 0.3) {
+          const q = near(V.x, V.y, V.z), up = q[4] * (1 - sm(4e-3, 0.066, q[0]));
+          if (up > 2e-4) d[3] += up, V.set(d[0], d[1], d[2]).multiplyScalar(d[3]), V.y += o.cy;
+        }
+        if (!gone && c[1] > 0 && d[3] > c[0] - 0.011) V.set(d[0], d[1], d[2]).multiplyScalar(d[3] + (Math.max(0.03, c[0] - 0.011) - d[3]) * c[1]), V.y += o.cy;
         V.applyMatrix4(M0);
       }
       P.setXYZ(i, V.x, V.y, V.z);
@@ -11506,7 +11567,42 @@ function buildDriver(look, opts = {}) {
   };
   const stick = (geom, m, x, y, list, lift = 2e-3, tilt = tRot) => {
     const o = add2(geom, m, x, y, surfZ(list, x, y) + lift);
+    /* lean with the chest */
+    if (F3 && tilt === tRot && y > -0.47 && y < -0.22) tilt = Math.atan2(frontAt(x, y + 0.02) - frontAt(x, y - 0.02), 0.04);
     o.rotation.x = tilt;
+    topParts.push(o);
+    return o;
+  };
+  /* the front of the torso (k: how much bigger a jacket is), worked out rather than looked up */
+  const frontAt = (X, Y, kx = 1, kz = 1) => {
+    const sy = torso.scale.y, sz = torso.scale.z * kz, ct = Math.cos(tRot), st3 = Math.sin(tRot), { F3: f3, ch, mus, fat } = BD, x = Math.abs(X) / (torso.scale.x * kx);
+    const bust = f3 ? 0.036 * (1 + 0.35 * ch + 0.45 * fat) * (1 - 0.35 * mus) : 9e-3 * fat;
+    let y = (Y + 0.2) / sy, z = 0;
+    for (let i = 0; i < 2; i++) {
+      const S2 = torsoAt(BD, Math.max(-0.445, Math.min(0, y))), s = Math.min(0.98, x / S2[0]) ** (1 / 0.88), c = Math.sqrt(1 - s * s), fr = Math.min(1, c * 2.2);
+      z = c ** 0.88 * S2[1] + fr * (f3 ? chestAt(x, y, bust) : bust * bump1(x, 0.075, 0.034) * (y > -0.13 ? bump1(y, -0.13, 0.05) : bump1(y, -0.13, 0.034)) + (3e-3 + 0.013 * mus) * bump1(x, 0.075, 0.045) * (y > -0.12 ? bump1(y, -0.12, 0.05) : bump1(y, -0.12, 0.022)));
+      y = (Y + 0.2 + z * sz * st3) / (sy * ct);
+    }
+    return -0.06 + y * sy * st3 + z * sz * ct;
+  };
+  /* a strip of cloth lying on the front from one height to another */
+  const ribbon = (id, m, x0, y0, x1, y1, w3, kx, kz, lift) => {
+    const o = add2(shapeOf(["ribbon", id, BD.key, tsy.toFixed(3), tRot, x0, y0.toFixed(3), x1, y1.toFixed(3), w3, kx, kz].join("|"), () => {
+      const N9 = 20, P = [], UV = [], I = [], g3 = new THREE12.BufferGeometry();
+      for (let h = 0; h < 2; h++) for (let j = 0; j <= N9; j++) for (let i = 0; i < 3; i++) {
+        const t = j / N9, x = x0 + (x1 - x0) * t + ((h * 2 + i) / 4 - 0.5) * w3, y = y0 + (y1 - y0) * t, n = P.length / 3, v = (y + 0.2) / tsy;
+        let k = 0;
+        while (k < 8 && v < TORSO_V[k + 1]) k++;
+        P.push(x, y, frontAt(x, y, kx, kz) + lift);
+        UV.push(x / 0.8 + (h || x1 !== x0 ? 0 : 1), 1 - (k + Math.max(0, Math.min(1, (TORSO_V[k] - v) / (TORSO_V[k] - TORSO_V[k + 1])))) / 9);
+        if (j < N9 && i < 2) I.push(n, n + 3, n + 1, n + 1, n + 3, n + 4);
+      }
+      g3.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+      g3.setAttribute("uv", new THREE12.Float32BufferAttribute(UV, 2));
+      g3.setIndex(I);
+      g3.computeVertexNormals();
+      return g3;
+    }), m, 0, 0, 0);
     topParts.push(o);
     return o;
   };
@@ -11525,6 +11621,12 @@ function buildDriver(look, opts = {}) {
     }
     const zipUp = puff || !!O.zip || O.id === "mm_wind" || O.type === "rain" || O.type === "varsity", dm2 = mat3("#15161a", { roughness: 0.5 }), silver = mat3("#c3c8ce", { roughness: 0.22, metalness: 0.9 });
     const shut = zipUp || O.type === "vest" || O.id === "kc_denim" || !!O.denim || O.btn && O.type === "jacket", strip3 = add2(geo2("jstrip", () => new THREE12.BoxGeometry(1, 1, 0.01)), top, 0, shut ? -0.19 : -0.2 - 0.2 * tsy, 0);
+    if (!shut) {
+      strip3.visible = false;
+      strip3.userData.off = 1;
+      const w3 = O.type === "blazer" ? 0.07 : O.sash ? 0.044 : 0.05;
+      ribbon("sh", top, 0, -0.2 - 0.02 * tsy, 0, -0.2 - (O.sash || O.type === "trench" && !O.plain ? 0.255 : 0.4) * tsy, w3, KX, KZ, F3 ? 9e-3 : 4e-3);
+    }
     strip3.scale.set(O.type === "blazer" ? 0.07 : 0.05, shut ? 0.04 : 0.34 * tsy, 1);
     strip3.position.z = surfZ(shell, 0, strip3.position.y) - 3e-3;
     strip3.rotation.x = tRot;
@@ -11624,7 +11726,7 @@ function buildDriver(look, opts = {}) {
           topParts.push(bt3);
           for (const s2 of [-1, 1]) stick(geo2("obE", () => new THREE12.BoxGeometry(0.03, 0.15, 6e-3)), mat3(O.sash, { roughness: 0.8 }), 0.05 + s2 * 0.018, -0.29 - 0.27 * tsy, shell, 0.016).rotation.z = s2 * 0.16;
           /* the two sides crossing over */
-          for (const s2 of [-1, 1]) stick(geo2("robL", () => new THREE12.BoxGeometry(0.03, 0.25, 6e-3)), mat3(O.sash, { roughness: 0.9 }), s2 * 0.036, -0.29, shell, 5e-3).rotation.z = -s2 * 0.24;
+          for (const s2 of [-1, 1]) ribbon("rob", mat3(O.sash, { roughness: 0.9 }), s2 * 0.046, -0.19, s2 * 4e-3, -0.2 - 0.262 * tsy, 0.026, KX, KZ, F3 ? 0.012 : 7e-3);
         } else for (const s2 of [-1, 1]) {
           const lp = stick(geo2("trL", () => new THREE12.BoxGeometry(0.066, 0.13, 7e-3)), outerM, s2 * 0.052, -0.25, shell, 7e-3);
           lp.rotation.z = s2 * 0.38;
@@ -12779,7 +12881,14 @@ function wardAdd(L) {
     58|Paisley shirt|#22335f|paisley|#e8c84a
     54|Candy stripe shirt|#ffffff|vstr|#e5383b
     60|Midnight polka shirt|#141c33|polka|#c9d4ee
-    68|Silk leopard shirt|#c98a44|leopard|#2a180c`);
+    68|Silk leopard shirt|#c98a44|leopard|#2a180c
+    26|Cloud pyjama top|#9fd0f2|cloud|#ffffff
+    26|Rubber duck pyjama top|#5ab0e8|emo|#ffffff|emo=🦆
+    26|Christmas pyjama top|#b3202c|buff|#17181b
+    30|Starry pyjama top|#22305f|stars|#ffe08a
+    30|Striped pyjama top|#eef3fb|vstr|#6f93c9
+    58|Navy satin pyjama top|#1d2b57|||sheen=1
+    58|Rose satin pyjama top|#d993a4|||sheen=1`);
   add("top", "polo", `
     32|Mint polo|#a8e0c4||
     34|Rugby shirt, red and black|#c8261d|hoops|#17181b
@@ -12860,6 +12969,10 @@ function wardAdd(L) {
     95|Black kimono robe|#17181b|koi|#e8c84a|plain;sash=#c8261d
     95|Cherry blossom robe|#f3c8d4|floral||plain;sash=#7a1f3a
     60|Fluffy bathrobe|#eef2f6|waffle|#d4dce4|plain;sash=#eef2f6
+    60|Pink fluffy bathrobe|#f6c3d2|waffle|#e39fb4|plain;sash=#f6c3d2
+    88|Burgundy satin robe|#6a1630|||plain;sash=#3f0b1c;sheen=1
+    88|Emerald satin robe|#11564a|||plain;sash=#0a3830;sheen=1
+    75|Tartan dressing gown|#7a1f2b|tart|#1c2a4a|col3=#e8c84a;plain;sash=#1c2a4a
     130|Wizard's coat|#2a1f5a|stars|#ffd84a|plain;sash=#c9a24a`);
   add("outer", "varsity", `
     95|Green varsity jacket|#1f5a3a||#ffffff|sleeve=#f1ead9
@@ -12889,6 +13002,10 @@ function wardAdd(L) {
     26|Cloud pyjama bottoms|#9fd0f2|cloud|#ffffff
     26|Rubber duck pyjama bottoms|#5ab0e8|emo|#ffffff|emo=🦆
     26|Christmas pyjama bottoms|#b3202c|buff|#17181b
+    30|Starry pyjama bottoms|#22305f|stars|#ffe08a
+    30|Striped pyjama bottoms|#eef3fb|vstr|#6f93c9
+    58|Navy satin pyjama bottoms|#1d2b57|||sheen=1
+    58|Rose satin pyjama bottoms|#d993a4|||sheen=1
     34|Olive cargo pants|#55603c|||cargo=1
     34|Black cargo pants|#1b1c20|||cargo=1
     36|Desert camo cargo pants|#c2a878|camo||cargo=1
@@ -30291,6 +30408,33 @@ function sfxMake(name, vr, sr) {
       echo(o, [[0.021, 0.35], [0.047, 0.18]], 1200);
       return norm(drive(o, 1.8), 0.9);
     }
+    case "bump9":
+    case "crunch9": {
+      /* a car bumping something. A panel is big, floppy and full of underseal: it goes "dumf", with plastic creaking and bits rattling after.
+         Nothing in it rings, and nothing's above a couple of thousand a second for long */
+      const big = name === "crunch9", o = buf(big ? 1.1 : 0.6), k = rr(0.9, 1.12), T9 = big ? 1.7 : 1;
+      drop(o, 0, 150 * k, big ? 48 : 66, 0.05 * T9, 1, 0.02);
+      const x = new Float32Array(o.length), hit = white(0.03);
+      for (let i = 0; i < hit.length; i++) x[i] = hit[i] * Math.exp(-i / sr / (big ? 9e-3 : 5e-3));
+      for (const [f, g, q] of [[118, 1, 5], [187, 0.95, 5], [271, 0.8, 5], [365, 0.6, 5], [498, 0.42, 5], [690, 0.26, 4], [980, 0.16, 3]]) add(o, bp(x, f * k * rr(0.95, 1.05), q), 0, g * 2.4);
+      /* the bumper giving: lots of little cracks, thick at first */
+      for (let j = 0; j < (big ? 60 : 17); j++) {
+        const t = R() ** 1.9 * (big ? 0.3 : 0.075);
+        puff(o, t, rr(12e-4, big ? 9e-3 : 5e-3), rr(0.08, 0.42) * Math.exp(-t * (big ? 5 : 12)), "bp", rr(big ? 320 : 450, big ? 2300 : 1900), 1.1, 3e-4);
+      }
+      if (big) add(o, env(bp(pink(0.5), (t) => 900 * Math.exp(-t * 5) + 240, 0.8), dec(4e-3, 0.075)), 0, 1.1);
+      /* trim and number plate settling */
+      for (let j = 0, t = big ? 0.2 : 0.11; j < (big ? 9 : 4); j++, t += rr(0.022, 0.06)) puff(o, t, 25e-4, rr(0.03, 0.09) * (big ? 1.3 : 1), "bp", rr(800, 1700), 1.8, 4e-4);
+      return norm(drive(lp(o, big ? 4200 : 3200), 1.5), 0.9);
+    }
+    case "grind9": {
+      /* a roof sliding down a road */
+      const o = add(bp(white(2.6), 1150, 0.7), bp(pink(2.6), 380, 0.8), 0, 1.3);
+      let w = 0;
+      env(o, () => (w += (R() - 0.5) * 0.09 - w * 6e-3, Math.max(0.25, 0.75 + w)));
+      for (let j = 0; j < 90; j++) puff(o, R() * 2.5, rr(2e-3, 0.012), rr(0.1, 0.6), "bp", rr(260, 1900), 1.3, 5e-4);
+      return norm(loop(drive(norm(lp(o, 3600), 1), 1.5), 0.3), 0.8);
+    }
     case "relay_on":
     case "relay_off": {
       const o = buf(0.1), k = name === "relay_on" ? 1 : 0.72;
@@ -31246,8 +31390,8 @@ var Audio2 = (() => {
   }
   /* ---------- the made sounds: asked for from the helper thread when they're first wanted (the everyday ones straight away), kept, and played with a
      little variety. OFF9 holds the ones you've put back to how they used to be ---------- */
-  const SR9 = 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
-  const EARLY9 = ["mallet", "eng_car", "relay_on", "relay_off", "clunk", "blow", "pop9", "squeal", "st_hard", "st_grass", "st_wood", "land9", "jump9", "pad", "g_mg", "g_shot", "g_big", "blast", "wail", "yelp", "wind9", "hit_p", "swish", "wash9", "squelch", "horn_long", "horn_short", "rails", "xing", "gong", "rain9", "shore"];
+  const SR9 = 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, bump9: 6, crunch9: 4, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
+  const EARLY9 = ["mallet", "eng_car", "relay_on", "relay_off", "clunk", "blow", "pop9", "squeal", "bump9", "crunch9", "st_hard", "st_grass", "st_wood", "land9", "jump9", "pad", "g_mg", "g_shot", "g_big", "blast", "wail", "yelp", "wind9", "hit_p", "swish", "wash9", "squelch", "horn_long", "horn_short", "rails", "xing", "gong", "rain9", "shore"];
   let OFF9 = {}, WK9 = null, DEMO9 = 0, INDEMO = false;
   try {
     OFF9 = JSON.parse(localStorage.getItem("osm.snd9") || "{}") || {};
@@ -31429,6 +31573,23 @@ var Audio2 = (() => {
       const had = play("explode", Math.min(1.1, 0.45 + size * 0.16) * v, Math.max(0.6, 1.15 - size * 0.09) * (0.94 + Math.random() * 0.12), 0.35);
       P("blast", { v: Math.min(0.85, 0.34 + size * 0.08) * (had ? 0.7 : 1) * v, r: Math.max(0.68, 1.12 - size * 0.07), wet: 0.3, lp: v < 0.5 ? 500 + v * 6e3 : 0 });
     });
+    /* knocks, from a door mirror to a wall. Only the big ones still use the recordings of metal and breaking glass */
+    wrap("thud", "hits", (power = 1) => {
+      const p = Math.max(0.03, power);
+      if (p < 0.9) P("bump9", { v: 0.1 + p * 0.5, r: 1.16 - p * 0.22 + Math.random() * 0.1, lp: 900 + p * 3200 });
+      else if (p < 1.7) P("crunch9", { v: 0.34 + p * 0.2, r: 1.18 - p * 0.12 + Math.random() * 0.08 }), P("bump9", { v: 0.4 });
+      else {
+        const r = 0.92 + Math.random() * 0.16;
+        P("crunch9", { v: Math.min(0.95, 0.55 + p * 0.13), r: 0.98 - p * 0.05 + Math.random() * 0.05 });
+        play(pick6("crash_"), Math.min(0.9, 0.35 + p * 0.18), r * 0.92, 0.2);
+        play(pick6("metal_heavy_"), 0.35, r * 0.8, 0.12);
+        if (p > 2.3) play(pick6("glass_"), 0.4, r, 0.2, sfxBus, 0.04);
+      }
+    });
+    /* sliding along on the roof or a door */
+    API.grind = (l = 0) => {
+      if (ctx && (l > 0 || LP9.grind)) loop9("grind", "grind9", use9("hits") ? Math.min(1, l) * 0.34 : 0, { r: 0.75 + Math.min(1, l) * 0.35, lp: 900 + l * 3e3, tc: 0.06, wet: 0.05 });
+    };
     wrap("body", "moves", function(kind, v = 1) {
       if (kind === "jump") P("jump9", { v: 0.32 * v });
       else if (kind === "land") P("land9", { v: 0.42 * v });
@@ -31529,6 +31690,7 @@ var Audio2 = (() => {
     API.check = [
       ["engine", "Engine", () => run(4200, (k) => API.engine(4 + 44 * k, k < 0.8 ? 1 : 0, 0, true, 52), () => API.engine(0, 0, 0, false))],
       ["tyres", "Tyre squeal", () => run(1700, (k) => API.engine(14, 0.2, 4 + 9 * Math.sin(k * 3.14), true, 52), () => API.engine(0, 0, 0, false))],
+      ["hits", "Bumps and crashes", () => (API.thud(0.3), seq([600, () => API.thud(0.6)], [1200, () => API.thud(1.2)], [2100, () => API.thud(3)]))],
       ["gear", "Gear changes, turbo and backfires", () => (shiftClunk(true, 0.5), seq([500, () => blowOff(1)], [1200, () => backfire(1)], [1330, () => backfire(0.7)], [1500, () => backfire(0.9)]))],
       ["blinker", "Indicators", () => seq([0, () => API.blink(true)], [360, () => API.blink(false)], [720, () => API.blink(true)], [1080, () => API.blink(false)])],
       ["steps", "Footsteps", () => ["hard", "hard", "hard", "grass", "grass", "grass", "wood", "wood", "wood"].forEach((k, i) => setTimeout(() => API.foot(k, 0.34), i * 330))],
@@ -100249,7 +100411,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zs";
+var GAME_VER = "2026.12.24zt";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -105443,6 +105605,7 @@ function physRollStep(R5, dt) {
   R5.hitCd -= dt;
   if (!R5.rest) {
     const { hitJ, contact } = rollIntegrate(R5, dt);
+    R5.ct = contact;
     /* move the car sideways in the world as it goes */
     {
       const L = -R5.dir * (R5.lat || 0), lx = Math.cos(player.yaw), lz = -Math.sin(player.yaw);
@@ -148505,13 +148668,17 @@ function frame(now) {
     }
     {
       const topS = (player.maxSpeed || 52) * (player.stats ? player.stats.top : 1), bu = player.burnout ? player.burnRev || 0 : 0;
-      W2.gb = Audio2.engine(bu ? Math.max(Math.abs(player.speed), topS * (0.35 + 0.45 * bu)) : player.speed, paused ? 0 : Math.max(player.input.throttle, player.nitroGas ? 1 : 0), W2.onWater ? 0 : bu ? 14 * bu : player.slip, !paused && !W2.spawning && !isPed(player.model) && !W2.engineOff, topS);
+      W2.gb = Audio2.engine(bu ? Math.max(Math.abs(player.speed), topS * (0.35 + 0.45 * bu)) : player.speed, paused ? 0 : Math.max(player.input.throttle, player.nitroGas ? 1 : 0), W2.onWater || W2.roll || player.air || player.fly || W2.wreck > 0 || W2.sink ? 0 : bu ? 14 * bu : player.slip, !paused && !W2.spawning && !isPed(player.model) && !W2.engineOff, topS);
     }
     try {
       Audio2.engineDuck(engineHear());
     } catch {
     }
     try {
+      {
+        const R9 = W2.roll;
+        Audio2.grind(R9 && R9.phys && R9.ct && !paused && Math.cos(R9.th) < 0.75 ? Math.max(0, hyp2(R9.vf || 0, R9.vu || 0) - 0.8) / 14 : 0);
+      }
       Audio2.setSpace(enclosure(dt));
     } catch {
     }
