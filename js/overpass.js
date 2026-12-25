@@ -11187,7 +11187,7 @@ function buildDriver(look, opts = {}) {
     }
   }
   let maskG = null;
-  if (WR.mask) try {
+  if (WR.mask && !WR.mask.kit) try {
     if (WR.mask.type === "balaclava") {
       /* the hair goes up inside it */
       for (const q of head.children.slice(hd0)) if (q !== hairG) head.remove(q);
@@ -11347,6 +11347,7 @@ function buildDriver(look, opts = {}) {
   /* (headbands, bows and headphones stay on) */
   if (WR.hat && !WR.hat.light) HATP.push(...hairG.children.slice(hs9));
   if (WR.eyes && WR.eyes.kit) gearWear(hairG, WR.eyes, HS9);
+  if (WR.mask && WR.mask.kit) gearWear(hairG, WR.mask, HS9);
   if (WR.eyes && WR.eyes.type !== "shades" && !WR.eyes.kit) {
     const E2 = WR.eyes, fr = mat3(E2.col, { roughness: 0.25, metalness: E2.metal ? 0.85 : 0.1 }), ln = mat3(E2.col2 || "#22303a", { roughness: 0.06, metalness: 0.3, transparent: true, opacity: E2.op ?? 0.8 });
     const ring = geo2("eyR", () => new THREE12.TorusGeometry(0.0225, 22e-4, 6, 26)), len = geo2("eyL", () => new THREE12.CylinderGeometry(0.0225, 0.0225, 3e-3, 24).rotateX(Math.PI / 2));
@@ -12278,7 +12279,7 @@ function buildDriver(look, opts = {}) {
     hand.scale.setScalar((1 + 0.25 * bv("handSize")) * (F3 ? 0.9 : 1) * (1 + 0.06 * BD.mus + 0.05 * BD.fat));
     add2(handSkin(s), skin, 0, 0, 0, hand);
     if (WR.hands) {
-      const H9 = WR.hands, m9 = hand.children[0], cov = /^(glove|mitt|boxing)$/.test(H9.kit);
+      const H9 = WR.hands, m9 = hand.children[0], cov = /^(glove|mitt|boxing|foamhand|catcher|paw|lobster|robohand|sock)$/.test(H9.kit);
       if (H9.kit === "glove") m9.material = mat3(H9.col, { roughness: H9.cuff ? 0.95 : 0.4 }), m9.scale.set(1.07, 1.07, 1.02);
       else if (cov) m9.visible = false;
       gearWear(hand, H9, { wr: Math.round((F3 ? 0.027 : 0.031) * (cov || !longM ? 1 : 1.18) * armR * 250) / 250, s });
@@ -13242,6 +13243,133 @@ function wardAdd(L) {
     36|Black faux leather shorts|#17181b|||sheen=1;leg=0.38
     30|Plum velvet shorts|#4a1a4a|velvet|#7a3a7a|leg=0.42
     28|High street pinstripe shorts|#22262c|vstr|#5a616c|leg=0.55;loose=1`);
+  /* ===== Christmas 2026: 105 more clothes, and 195 accessories below ===== */
+  add("top", "tee", `
+    15|Honeycomb tee|#ffb81f|honey|#7a4a0a
+    15|Brick wall tee|#b0523a|brick|#d8cfc4
+    15|Piano tee|#f8f6ef|piano|#17181b
+    15|Lava lamp tee|#3a1060|lava|#ff5a3a
+    15|Terrazzo tee|#f4efe6|terrazzo|#d9507a|col3=#2f9e8a
+    14|Front page tee|#efe9da|news|#2a2a2c
+    15|Confetti tee|#fbfbfa|confetti|#7a2fc9|col3=#2f9e5a
+    15|Card shark tee|#fbfaf6|suits|#17181b
+    14|Bubble bath tee|#8fd4f0|bubble|#ffffff|col3=#f3c8e8
+    14|Trash panda tee|#4a5058|print|#f4f1e8|pr=🦝;tx=FEED ME
+    14|Capybara tee|#d9c09a|print|#4a3018|pr=🛁;tx=CAPY CALM
+    14|Snail tee|#c8dcb0|print|#3a4a28|pr=🐌;tx=GOING PLACES
+    14|Dinosaur tee|#e8743a|print|#fff6e0|pr=🦖;tx=TINY ARMS CLUB
+    14|Traffic jam tee|#ffd23f|print|#22242a|pr=🚗;tx=I BRAKE FOR NPCS
+    14|Before coffee tee|#5a3a24|print|#f4e4c8|pr=☕;tx=NOT YET`);
+  add("top", "longtee", `
+    22|Topographic long sleeve|#e8e0cc|topo|#7a5a34
+    22|Marble long sleeve|#f4f2ee|marble|#5a5f6a
+    20|Candy cane long sleeve|#fbfaf6|candy|#d7262b`);
+  add("top", "hoodie", `
+    46|Honey bee hoodie|#ffb81f|honey|#3a2408
+    46|Lava lamp hoodie|#1a1440|lava|#39e0b0
+    47|Topographic hoodie|#1f3a34|topo|#7ad0a0
+    47|Marble hoodie|#1b1c20|marble|#c9a24a
+    45|Confetti hoodie|#22242a|confetti|#ff7ab8|col3=#8bd450
+    46|Candy cane hoodie|#fbfaf6|candy|#d7262b`);
+  add("top", "sweater", `
+    46|Milk and cookies sweater|#7a3f1c|emo|#ffffff|emo=🍪
+    46|Penguin sweater|#2a5a7a|emo|#ffffff|emo=🐧
+    46|Christmas present sweater|#1f6a3a|emo|#ffffff|emo=🎁
+    52|Mint fair isle sweater|#8fd0b8|fair|#fbfaf6`);
+  add("top", "hawaii", `
+    28|Casino night shirt|#1f6a3a|suits|#17181b|col3=#ff5a5a
+    28|Jellyfish shirt|#141c4a|emo|#ffffff|emo=🪼
+    28|Macaw shirt|#ffb84a|emo|#ffffff|emo=🦜`);
+  add("top", "dshirt", `
+    62|Newspaper shirt|#f4efe2|news|#22242a
+    62|Marble silk shirt|#f1e6e0|marble|#b0506a
+    58|Casino shirt|#17181b|suits|#e8c84a|col3=#e5383b`);
+  add("top", "tank", `
+    12|Bubble tank|#ff8ab8|bubble|#ffffff|col3=#ffe14a
+    12|Honeycomb tank|#ffc531|honey|#a8640a`);
+  add("top", "jersey", `
+    30|Pink street jersey|#ff5f9a|num|#ffffff|n=99
+    30|Space jersey|#1a1440|num|#7cff6b|n=51`);
+  add("outer", "jacket", `
+    78|Newsprint bomber|#efe9da|news|#2a2a2c|zip;rib=#22242a
+    79|Marble bomber|#22242a|marble|#c9a24a|zip;rib=#17181b
+    76|Topographic shell jacket|#2f5a4a|topo|#c8e0a0|zip
+    74|Bee keeper bomber|#ffb81f|honey|#3a2408|zip;rib=#17181b
+    84|Lilac teddy jacket|#c8b0ea|fleece|#b09ad4|zip
+    84|Sky blue teddy jacket|#a8d4ee|fleece|#8fc0de|zip
+    90|Leopard denim jacket|#c98a44|leopard|#2a180c|denim`);
+  add("outer", "blazer", `
+    150|Card dealer blazer|#5a0f1c|suits|#17181b|col3=#e8b83a
+    150|Silver sequin blazer|#b9c4d0|sequin|#ffffff
+    128|Marble blazer|#f4f2ee|marble|#6a6f7a`);
+  add("outer", "puffer", `
+    76|Lava puffer|#ff5a2a|lava|#ffc531
+    74|Mint puffer|#8fe0c4||
+    80|Topographic puffer|#2a3a5a|topo|#8fb4e6`);
+  add("outer", "vest", `
+    44|Red puffer gilet|#c8261d|||gilet
+    46|Teddy gilet|#efe4cf|fleece|#dccdb0|gilet`);
+  add("outer", "trench", `
+    95|Confetti robe|#22242a|confetti|#ff5f9a|plain;sash=#ffe14a
+    62|Tiger bathrobe|#ef8a2a|tiger|#1c1512|plain;sash=#17181b
+    180|Red trench coat|#b3202c||`);
+  add("outer", "varsity", `
+    98|Purple varsity jacket|#4a2a8a||#ffc531|sleeve=#ffc531
+    98|Pink varsity jacket|#ff8ab8||#ffffff|sleeve=#fbfaf6`);
+  add("bottom", "pants", `
+    50|Newspaper trousers|#efe9da|news|#2a2a2c
+    30|Honeycomb joggers|#ffb81f|honey|#7a4a0a
+    30|Lava lamp joggers|#3a1060|lava|#ff5a3a
+    28|Candy cane pyjama bottoms|#fbfaf6|candy|#d7262b
+    26|Penguin pyjama bottoms|#8fd0ee|emo|#ffffff|emo=🐧
+    26|Pizza pyjama bottoms|#e5383b|emo|#ffffff|emo=🍕
+    56|Marble flares|#f4f2ee|marble|#5a5f6a|flare=1
+    50|Pink corduroy dungarees|#e88aa8|cord|#c86a88|bib=1
+    50|Splatter dungarees|#24262c|splat|#ffe14a|bib=1
+    36|Purple cargo pants|#5a3f8a|||cargo=1`);
+  add("bottom", "shorts", `
+    22|Casino shorts|#1f6a3a|suits|#17181b|col3=#ff5a5a;leg=0.6;loose=1
+    22|Lava lamp shorts|#1a1440|lava|#ff5f9a|leg=0.7;loose=1
+    22|Terrazzo shorts|#f4efe6|terrazzo|#d9507a|col3=#2f9e8a;leg=0.55;loose=1
+    22|Bubble shorts|#5ec8e0|bubble|#ffffff|col3=#ff9ad0;leg=0.6;loose=1`);
+  add("bottom", "skirt", `
+    40|Honeycomb skirt|#ffb81f|honey|#7a4a0a
+    38|Candy cane skirt|#fbfaf6|candy|#d7262b
+    42|Marble skirt|#22242a|marble|#c9a24a`);
+  add("bottom", "maxi", `
+    62|Bubble maxi skirt|#8fb4f0|bubble|#ffffff|col3=#f3c8e8
+    62|Confetti maxi skirt|#1b1c30|confetti|#ff5f9a|col3=#8bd450`);
+  add("bottom", "tights", `
+    20|Candy cane tights|#fbfaf6|candy|#d7262b
+    20|Honeycomb leggings|#ffb81f|honey|#3a2408
+    20|Marble leggings|#1b1c20|marble|#c9a24a
+    20|Lava lamp leggings|#3a1060|lava|#ff7a2a`);
+  add("shoes", "shoes", `
+    44|Watermelon running shoes|#ff5a6a||| kind=runner;acc=#2f9e5a
+    46|Glacier running shoes|#bfe4f4||| kind=runner;acc=#2f6fd1
+    54|Bubblegum chunky sneakers|#ff9ad0||| kind=chunky;acc=#8fd4ff
+    54|Forest chunky sneakers|#2f5a40||| kind=chunky;acc=#e8c84a
+    30|Tangerine skate shoes|#ff7a1f||| kind=skate;acc=#ffffff;lace=#ffffff
+    30|Lilac skate shoes|#b9a0e6||| kind=skate;acc=#ffffff;lace=#ffffff
+    28|Green checkered slip-ons|#f6f4ee||| kind=check;acc=#2f9e5a;lace=#2f9e5a
+    28|Blue checkered slip-ons|#f6f4ee||| kind=check;acc=#2f6fd1;lace=#2f6fd1
+    52|Ice blue light-ups|#fbfbfa||| kind=hitop;acc=#5ee0ff;glow=1;lace=#5ee0ff
+    46|Rose gold high-tops|#e8b0a0||| kind=hitop;acc=#fbf0ea;metal=1;lace=#ffffff
+    15|Foam clogs, orange|#ff8a1f||| kind=clog;acc=#ffffff;sole=#ff8a1f;lace=#7a3a0a
+    15|Foam clogs, sky|#8fd4ff||| kind=clog;acc=#ffe14a;sole=#8fd4ff;lace=#2a5a8a
+    78|Snakeskin cowboy boots|#a89a70||| kind=cowboy;acc=#5a4c34;sole=#22201a;lace=#e8dcc0
+    78|Pink cowgirl boots|#ff8ab8||| kind=cowboy;acc=#ffffff;sole=#7a2a4a;lace=#ffffff
+    56|Purple combat boots|#5a2fa8||| kind=boot;acc=#3a1c70;sole=#17181b;lace=#e8c84a
+    22|Grape wellies|#6a3fb0||| kind=rain;acc=#17181b
+    16|Black bunny slippers|#2a2c32||| kind=bunny;acc=#ff9ab8;sole=#17181b;lace=#ffffff`);
+  add("under", "under", `
+    9|Santa boxers|#c8261d|emo|#ffffff| emo=🎅;band=#ffffff;leg=0.52;loose=1
+    9|Penguin boxers|#8fd0ee|emo|#ffffff| emo=🐧;band=#22335f;leg=0.52;loose=1
+    9|Card shark boxers|#fbfaf6|suits|#17181b| band=#d7262b;leg=0.52;loose=1
+    22|Lava board shorts|#1a1440|lava|#ff5a3a| swim=1;band=#ff5a3a;leg=0.8;loose=1
+    22|Bubble board shorts|#5ec8e0|bubble|#ffffff| swim=1;band=#ffffff;leg=0.8;loose=1
+    24|Watermelon one-piece|#ff6a7a|emo|#ffffff| swim=1;emo=🍉;band=#2f9e5a;cut=suit;leg=0.15
+    24|Honeycomb one-piece|#ffb81f|honey|#7a4a0a| swim=1;band=#17181b;cut=suit;leg=0.15`);
   const nClothes = L.length;
   /* ===== accessories (85) ===== the last word is which shape it is */
   add("hat", "gear", `
@@ -13335,6 +13463,208 @@ function wardAdd(L) {
     38|Hero cape|#c8261d||#e8b83a|kit=cape
     75|Guitar case|#22252b||#c9a24a|kit=guitar
     95|Cardboard jetpack|#c99a5a||#ff6a1a|kit=jet`, 1);
+  add("hat", "gear", `
+    22|Bear ear beanie|#8a5a34||#d9b078|kit=cuffy;ears=1
+    22|Panda beanie|#f6f4ee||#22242a|kit=cuffy;ears=1
+    19|Bobble hat, cranberry|#a51d3a||#f4f1e8|kit=cuffy;pom=#f4f1e8
+    19|Bobble hat, forest|#2f5a40||#e8c84a|kit=cuffy;pom=#e8c84a
+    16|Dock worker beanie|#d9822b||#b5641a|kit=cuffy
+    16|Charcoal watch cap|#3a3f46||#2c3036|kit=cuffy
+    12|Black durag|#1b1c20|||kit=durag
+    12|Royal purple durag|#5a2fa8|||kit=durag
+    38|Jewelled turban|#1f7f7a||#e5383b|kit=turban
+    38|Saffron turban|#ef8a1f||#5ee0ff|kit=turban
+    145|Knight's helmet|#b9c1cb||#c8261d|kit=knight
+    150|Gladiator helmet|#c99a3a||#c8261d|kit=spartan
+    9|Alien boppers|#7cff6b|||kit=bopper;ch=eye;light=1
+    8|Star boppers|#ffe14a|||kit=bopper;ch=star;light=1
+    8|Heart boppers|#ff5f9a|||kit=bopper;ch=heart;light=1
+    11|Firefly boppers|#d8ff5a|||kit=bopper;glow=1;light=1
+    18|Unicorn headband|#e8c84a||#ff9ad0|kit=unicorn;light=1
+    30|Woolly sheep hat|#f7f3e8||#3a322c|kit=sheep
+    24|Shark attack hat|#7f95a8|||kit=sharkfin
+    12|Bear ears|#8a5a34||#d9a878|kit=roundears;light=1
+    14|Koala ears|#9aa0a8||#f3c8d0|kit=roundears;big=1;light=1
+    32|Pineapple hat|#e8a82a||#8a5a1a|kit=pineapple
+    15|Watermelon helmet|#3f9a4a||#1f5a2c|kit=melon
+    28|Double cheeseburger hat|#d98a3a|||kit=burger
+    35|Birthday cake hat|#ff9ad0||#8fd4ff|kit=cake
+    20|Frosted donut hat|#ff7ab8|||kit=donut
+    14|Fried egg|#fbfaf4||#ffb81f|kit=egg;light=1
+    21|Potted cactus|#4f9a4a||#ff5f9a|kit=cactus;light=1
+    18|Jack-o'-lantern head|#ef7a1a||#4a6a2a|kit=pumpkin
+    17|Tiny snowman|#fbfcff||#c8261d|kit=snowman;light=1
+    13|Lampshade|#e8d6b0||#c8263a|kit=lampshade
+    1|Tinfoil hat|#c9d0d8|||kit=foil
+    23|Wedge of cheese|#ffc531|||kit=cheese
+    26|Soda can helmet|#e5383b||#1f6fd6|kit=soda
+    15|Striped nightcap|#4a6ab0||#f4f1e8|kit=nightcap
+    75|Golden laurel wreath|#e0b040|||kit=laurel;light=1
+    12|Umbrella hat|#e5383b||#ffe14a|kit=brolly;light=1
+    95|Disco ball helmet|#dfe6ee||#8fa8c4|kit=mirror
+    58|Pilot's flying cap|#6b4424||#e8d8b8|kit=aviatorcap
+    42|Black bowler hat|#1b1c20||#3a3d44|kit=bowler
+    46|Robin's feather hat|#3f6b3a||#6b4a2a|kit=bowler;feather=#e5383b
+    34|Straw boater|#ecd8a0||#22335f|kit=boater
+    16|City pigeon|#8f97a5||#3a3f4a|kit=pigeon;light=1
+    27|Sleeping ginger cat|#e8923a||#c26a1c|kit=napcat;light=1
+    27|Sleeping grey cat|#8f949c||#5a5f68|kit=napcat;light=1
+    29|Octopus hat|#d9507a||#ffc8d8|kit=octo
+    33|Hovering UFO|#b9c4d0||#7cff6b|kit=ufo;light=1
+    14|Dropped ice cream|#ff9ad0|||kit=cone9;light=1
+    16|Bucket of popcorn|#e5383b|||kit=popcorn;light=1
+    22|House plant hat|#c8703a||#4f9a4a|kit=plantpot
+    9|Arrow through the head|#d9b078||#e5383b|kit=arrow;light=1
+    11|Bird's nest|#8a6238||#8fd4e0|kit=nest;light=1
+    30|Candle wreath|#2f6a3a||#c8261d|kit=candles;light=1
+    7|Knotted headband, coral|#ff7a6a||#ffffff|kit=scrunch;light=1
+    7|Knotted headband, sage|#8aa884||#f4f1e8|kit=scrunch;light=1`, 1);
+  add("mask", "gear", `
+    4|Clown nose|#e5383b|||kit=clownnose
+    9|Glowing reindeer nose|#ff3a2a|||kit=clownnose;glow=1
+    6|Duck bill|#ffb01f|||kit=bill
+    6|Pig snout|#f3a0b0|||kit=snout
+    55|Plague doctor mask|#3a2a22||#c9a24a|kit=plague
+    35|Masquerade mask, gold|#e0b040||#fff3cf|kit=masque;plume=#7a1f4a
+    35|Masquerade mask, midnight|#1f2a5a||#c9d4ee|kit=masque
+    12|Big bushy beard|#6b4424|||kit=beard;long=1
+    12|Santa beard|#fbfaf6|||kit=beard;long=1
+    10|Short black beard|#22201e|||kit=beard
+    5|Handlebar moustache|#3a2416|||kit=tash;curl=1
+    5|Trucker moustache|#8a5a2c|||kit=tash;droop=1
+    65|Gas mask|#4a5240||#c8d0a0|kit=gasmask
+    40|Robot face|#b9c1cb||#5ee0ff|kit=robo`, 1);
+  add("eyes", "gear", `
+    58|Mirror wrap shades|#17181b||#ff7a2a|kit=wrap
+    58|Blue wrap shades|#f4f4f2||#2f8fe0|kit=wrap
+    44|Gold hexagon glasses|#d9b04a||#5a4a7a|kit=hexa
+    62|Giant movie star shades|#17181b||#2a2630|kit=bigsq
+    62|Giant tortoiseshell shades|#6b3f1c||#3a2a20|kit=bigsq
+    11|Daisy sunglasses|#fbfaf6||#e8b020|kit=bloom
+    11|Crescent moon shades|#8fa4e6||#2a2458|kit=moony
+    12|Dollar sign glasses|#3f9a4a|||kit=cash
+    12|Flame sunglasses|#e5383b||#ffb01f|kit=flamey
+    5|Googly eyes|#17181b|||kit=googly
+    9|Hypno spiral glasses|#7a2fc9||#f4f1ff|kit=spiral
+    8|Movie ticket glasses|#e5383b||#ffe9c8|kit=ticket
+    16|Lab goggles|#e9eef2||#bfe4f0|kit=labgog
+    135|Clunky VR headset|#e9ebee||#5a616c|kit=headset
+    8|Sleep mask, lilac|#b9a0e6||#4a3a6a|kit=sleepy
+    26|Mask and snorkel|#ffc81f||#8fdcf0|kit=snorkel
+    80|Jeweller's loupe|#22242a||#c9a24a|kit=loupe`, 1);
+  add("acc", "gear", `
+    24|Lucky clover necklace|#2f9e5a||#5ec47a|kit=charm;ch=clover;chain=#e8b83a
+    46|Crescent moon necklace|#dfe6ee|||kit=charm;ch=moon
+    46|Sunburst necklace|#e8b83a||#fff0b8|kit=charm;ch=sun
+    38|Skeleton key necklace|#c99a3a|||kit=charm;ch=key;low=-0.33
+    22|Shark tooth necklace|#f1ece0|||kit=charm;ch=tooth;cord=#3a2a1c
+    14|Guitar pick necklace|#e5383b|||kit=charm;ch=pick;cord=#17181b
+    52|Ship's anchor necklace|#c9d0d8|||kit=charm;ch=anchor
+    120|Ruby pendant|#d3132f||#ff8a9a|kit=charm;ch=gem;chain=#e8b83a;size=0.03
+    120|Emerald pendant|#0f9a5a||#8ff0c0|kit=charm;ch=gem;chain=#e8b83a;size=0.03
+    160|Iced-out crown chain|#e8f2ff||#5ee0ff|kit=charm;ch=crown9;low=-0.36;size=0.044
+    85|Lucky gold coin|#e0b040||#fff0b8|kit=charm;ch=coin;low=-0.34;size=0.034
+    16|Coach's whistle|#c3c8ce|||kit=charm;ch=whistle;cord=#e5383b;low=-0.36
+    44|Explorer's compass|#b98a3a||#22335f|kit=charm;ch=compass;cord=#5a3a1c;low=-0.36;size=0.034
+    18|Message in a bottle|#8fdce8||#fff6c8|kit=charm;ch=vial;cord=#8a6a44;size=0.03
+    20|Spooky skull pendant|#efe9da||#3a3630|kit=charm;ch=skull;cord=#17181b;size=0.028
+    12|Emergency cookie|#c98a45||#4a2a14|kit=charm;ch=cookie;cord=#e5383b;size=0.04
+    22|Evil eye pendant|#1f4fc0||#5ec0f0|kit=charm;ch=eye9;chain=#e8b83a
+    17|Smiley pendant|#ffd23f|||kit=charm;ch=smile;chain=#c3c8ce;size=0.03
+    19|Cowbell|#c99a3a||#6b4a1c|kit=charm;ch=bell9;cord=#c8261d;low=-0.34;size=0.05
+    24|Woodland charm necklace|#4f9a4a||#c8703a|kit=charms;ch=leaf,shroom9,feather,shroom9,leaf
+    24|Beach charm necklace|#8fdce8||#ff9a7a|kit=charms;ch=fish,star,drop,star,fish
+    21|Fruit salad necklace|#ffd23f||#e5383b|kit=charms;ch=banana,berry,avo,berry,banana
+    15|Christmas lights necklace|#ff3a3a||#ffe14a|kit=lights
+    9|Glow stick necklaces|#39ff5a||#ff3fd0|kit=glowring
+    48|Shakespeare ruff|#fbfaf6||#e8e4da|kit=ruff
+    26|Spiked dog collar|#17181b||#c9d0d8|kit=spikecol
+    12|Red cowboy neckerchief|#c8261d||#ffffff|kit=necktie9
+    12|Scout neckerchief|#22408a||#ffc531|kit=necktie9
+    10|Lobster bib|#fbfaf6||#e5383b|kit=bibb;ch=lob;col3=#b32a1c
+    54|Bird-watching binoculars|#3f4a38||#8fb4d8|kit=binos
+    14|Gym towel|#f4f4f2||#1f6fd6|kit=towel
+    9|Tailor's measuring tape|#ffd84a||#22242a|kit=tape
+    28|Rubber snake|#4f9a3a||#e8d84a|kit=snakey
+    24|Piano keyboard tie|#f8f6ef||#17181b|kit=ktie
+    24|Rubber duck tie|#2f6fd1||#ffd23f|kit=ktie;ch=duck
+    75|Cat ear headphones|#f3a9cf||#ffffff|kit=headph;ears=1
+    82|Light-up gaming headphones|#1b1c20||#39ff9a|kit=headph;glow=1`, 1);
+  add("ears", "gear", `
+    18|Gold star earrings|#e8b83a|||kit=echarm;ch=star
+    18|Moon drop earrings|#dfe6ee|||kit=echarm;ch=moon;long=0.014;hook=#dfe6ee
+    14|Red heart earrings|#e5383b|||kit=echarm;ch=heart
+    16|Peacock feather earrings|#12808a||#e8b83a|kit=echarm;ch=feather;size=0.017
+    8|Lucky dice earrings|#e5383b||#ffffff|kit=echarm;ch=dice;size=0.011
+    7|Donut earrings|#ff7ab8||#5ee0ff|kit=echarm;ch=donut9
+    7|Pizza slice earrings|#ffc531||#c8261d|kit=echarm;ch=pizza
+    7|Banana earrings|#ffe14a||#5a4a1a|kit=echarm;ch=banana
+    7|Strawberry earrings|#e5283b||#3f9a4a|kit=echarm;ch=berry
+    7|Ice cream earrings|#ffb8d8||#a8e8d0|kit=echarm;ch=ice
+    9|Rubber duck earrings|#ffd23f||#ff8a1f|kit=echarm;ch=duck
+    9|Mushroom earrings|#d7262b||#ffffff|kit=echarm;ch=shroom9
+    9|Bumblebee earrings|#ffc81f|||kit=echarm;ch=bee
+    9|Tiny ghost earrings|#fbfaff|||kit=echarm;ch=ghost
+    9|Mix tape earrings|#ff7a3d||#fff3d6|kit=echarm;ch=tape9
+    11|Vinyl record earrings|#e5383b||#ffffff|kit=echarm;ch=disc9
+    12|Christmas bauble earrings|#c8261d||#ffe9a8|kit=echarm;ch=bauble
+    12|Christmas tree earrings|#2f8a4a||#e5383b|kit=echarm;ch=tree9
+    12|Gingerbread earrings|#b9713a||#ffffff|kit=echarm;ch=ginger
+    11|Snowflake earrings|#dff0ff||#8fc7ee|kit=echarm;ch=snow
+    26|Teal tassel earrings|#12a0a0||#e8b83a|kit=tassel
+    26|Fuchsia tassel earrings|#d9267a||#e8b83a|kit=tassel
+    140|Sapphire drop earrings|#1f4fc0||#a8d0ff|kit=echarm;ch=drop;long=0.012
+    36|Triple hoops|#e8b83a||#fff0b8|kit=stack3
+    32|Silver ear cuffs|#dfe6ee||#8f98a4|kit=ecuff
+    13|Glow-in-the-dark drops|#7cff6b||#c3c8ce|kit=glowdrop`, 1);
+  add("hands", "gear", `
+    38|Lucky charm bracelet|#e5383b||#2f9e5a|kit=charmband;ch=heart,clover,star,key,moon
+    20|Snack charm bracelet|#ff7ab8||#ffe14a|kit=charmband;ch=donut9,pizza,ice,berry,taco;chain=#dfe6ee
+    55|Golden warrior cuffs|#d9a83a||#fff0b8|kit=bigcuff
+    28|Studded leather cuffs|#4a2f1c||#c9a24a|kit=bigcuff;matte=1
+    8|Festival wrist wraps|#e5383b||#ffc531|kit=wraps
+    6|Glow bracelets|#39ff5a||#ff3fd0|kit=glowband
+    7|Tennis wristbands|#fbfbf8||#2f9e5a|kit=wristband
+    7|Basketball wristbands|#17181b||#e5383b|kit=wristband
+    22|Rose corsage|#e5506a||#f4f1e8|kit=corsage
+    95|A ring on every finger|#e8b83a||#dfe6ee|kit=rings
+    12|Giant foam fingers|#2f6fd1||#ffffff|kit=foamhand
+    44|Catcher's mitts|#a8622c||#e5383b|kit=catcher
+    24|Fuzzy cat paws|#f4f1ea||#ff9ab8|kit=paw
+    26|Bear claws|#5a3a22||#3a2416|kit=paw;claws=1
+    29|Lobster claws|#d9301f||#a81f14|kit=lobster
+    68|Robot hands|#c3c8ce||#5a616c|kit=robohand
+    9|Sock puppets|#6a9a5a||#e8743a|kit=sock
+    14|Cheer pom-poms|#ffc531||#2f6fd1|kit=pompom`, 1);
+  add("back", "gear", `
+    58|Turtle shell|#6f8a3a||#4a5a28|kit=turtle
+    54|School satchel|#8a4a26||#5a2c14|kit=satchel
+    46|Teddy bear backpack|#a8703c||#e8c890|kit=animalbag;ch=bear
+    46|Bunny backpack|#f4f0ec||#f3b8c8|kit=animalbag;ch=bunny
+    46|Frog backpack|#6fbf4a||#d8f0b8|kit=animalbag;ch=frog
+    92|Mountain hiking pack|#d9622a||#3a5a78|kit=hiker
+    140|Surfboard|#fbf6e6||#1fa0b8|kit=board;surf=1;len=0.62;wide=0.13;col3=#ff7a3d
+    62|Skateboard|#22242a||#e5383b|kit=board;len=0.34;wide=0.085;wheels=1
+    165|Snowboard|#3a2f8a||#5ee0ff|kit=board;len=0.6;wide=0.11
+    18|Foam sword|#8f98a4||#c99a3a|kit=foamsword
+    32|Twin foam swords|#5ee0ff||#22242a|kit=foamsword;two=1
+    64|Knight's shield|#22408a||#e8b83a|kit=shield;ch=star
+    64|Round viking shield|#7a2f22||#e8d8b0|kit=shield;round=1
+    39|Quiver of arrows|#6b4424||#c9a24a|kit=quiver
+    58|Fairy wings|#f3a9e0||#a8e0ff|kit=fairy
+    88|Dragon wings|#2f6a3a||#8bc04a|kit=dragon
+    34|Bumblebee costume|#ffc531||#eaf4ff|kit=beewing
+    78|Scuba tanks|#ffd23f||#17181b|kit=tank;two=1
+    36|Pizza delivery bag|#c8261d||#fbfaf6|kit=pizzabag
+    15|Bag of baguettes|#d9963f||#d8c8a4|kit=baguette
+    20|Wind-up key|#e0b040||#b9822a|kit=windup
+    10|Bunch of balloons|#e5383b||#ff7ab8|kit=balloons
+    14|Fox tail|#e07a2a||#fbf6ee|kit=tail
+    14|Raccoon tail|#8a8f98||#2a2c32|kit=tail;rings=1
+    14|Black cat tail|#1b1c20||#fbfaf6|kit=tail;long=1
+    98|Keytar|#c8263a||#5ee0ff|kit=keytar
+    42|Fishing rod on a strap|#3a4a3a||#c9d0d8|kit=rod
+    85|Cardboard rocket|#eef0f2||#e5383b|kit=rocket`, 1);
   wardAdd.n = [nClothes, L.length];
 }
 /* the new prints. Each paints one tile of cloth (256 across, the middle of the chest in the middle) and gives back how many times it repeats */
@@ -13781,6 +14111,102 @@ function wardPat(pat, x, N, c, R5) {
         dot(a, X, Y2, 2);
       }
       return 1;
+    case "honey":
+      F3(b, 0, 0, N, N);
+      for (let j = -1; j < 9; j++) for (let i = -1; i < 9; i++) {
+        const X = i * 32 + (j & 1 ? 16 : 0), Y2 = j * 28.44 + 14, p = [];
+        for (let k = 0; k < 6; k++) p.push(X + Math.sin(k * 1.047) * 16.4, Y2 + Math.cos(k * 1.047) * 16.8);
+        poly((i * 5 + j * 3) % 7 ? a : d === "#ffffff" ? "#ffd86a" : d, ...p);
+      }
+      return 1;
+    case "brick":
+      F3(b, 0, 0, N, N);
+      for (let j = 0; j < 12; j++) for (let i = -1; i < 5; i++) {
+        F3(a, i * 64 + (j & 1 ? 32 : 0) + 2, j * 21.33 + 2, 60, 17.5);
+        al(() => F3(R5() < 0.5 ? "#000" : "#fff", i * 64 + (j & 1 ? 32 : 0) + 2, j * 21.33 + 2, 60, 17.5), 0.04 + R5() * 0.12);
+      }
+      return 1;
+    case "marble":
+      for (let i = 0; i < 12; i++) {
+        const p = [];
+        let X = R5() * N, Y2 = -10;
+        while (Y2 < N + 10) p.push(X, Y2), X += (R5() - 0.35) * 34, Y2 += 10 + R5() * 16;
+        al(() => line(b, 0.8 + R5() * 5, ...p), 0.16 + R5() * 0.5);
+      }
+      return 1;
+    case "bubble":
+      for (let i = 0; i < 30; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 6 + R5() * 17;
+        wrap((ox, oy) => {
+          al(() => dot(i % 3 ? b : d, X + ox, Y2 + oy, r), 0.5);
+          al(() => dot("#ffffff", X + ox - r * 0.35, Y2 + oy - r * 0.35, r * 0.22), 0.9);
+        });
+      }
+      return 1;
+    case "piano":
+      F3("#f8f6ef", 0, 0, N, N);
+      for (let i = 0; i < 14; i++) {
+        F3("#b9b6ac", i * 18.29, 0, 1.6, N);
+        if (i % 7 !== 2 && i % 7 !== 6) for (const y of [0, 128]) F3("#17181b", i * 18.29 + 12.5, y, 11, 78);
+      }
+      F3("#17181b", 0, 124, N, 4);
+      F3("#17181b", 0, 252, N, 4);
+      return 1;
+    case "terrazzo":
+      for (let i = 0; i < 70; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 4 + R5() * 9, t2 = R5() * 6, p = [];
+        for (let k = 0; k < 5; k++) p.push(X + Math.cos(t2 + k * 1.257) * r * (0.6 + R5() * 0.6), Y2 + Math.sin(t2 + k * 1.257) * r * (0.6 + R5() * 0.6));
+        poly([b, d, "#e88a5a", "#3a5a78"][i & 3], ...p);
+      }
+      return 1;
+    case "lava":
+      for (let i = 0; i < 15; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 13 + R5() * 21;
+        wrap((ox, oy) => {
+          dot(b, X + ox, Y2 + oy, r, r * (0.8 + i % 4 * 0.25));
+          al(() => dot("#ffffff", X + ox - r * 0.25, Y2 + oy - r * 0.3, r * 0.45, r * 0.4), 0.25);
+        });
+      }
+      return 1;
+    case "news":
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const X = i * 64 + 4, Y2 = j * 64 + 3;
+        if ((i + j * 3) % 4) for (let k = 0; k < 9; k++) al(() => F3(b, X, Y2 + 12 + k * 5.4, 40 + R5() * 16, 2), 0.65), k || F3(b, X, Y2, 50, 8);
+        else al(() => F3(b, X, Y2, 56, 40), 0.55), F3(b, X, Y2 + 46, 56, 4), F3(b, X, Y2 + 53, 38, 4);
+      }
+      return 1;
+    case "topo":
+      for (const [cx, cy, n] of [[70, 80, 7], [190, 190, 7], [200, 40, 4], [40, 210, 4]]) for (let r = 1; r <= n; r++) {
+        const p = [];
+        for (let k = 0; k <= 30; k++) {
+          const t2 = k * 0.2094, q = r * 11 * (1 + Math.sin(t2 * 3 + cx) * 0.16 + Math.cos(t2 * 2 + cy) * 0.12);
+          p.push(cx + Math.cos(t2) * q, cy + Math.sin(t2) * q);
+        }
+        line(b, 1.8, ...p);
+      }
+      return 1;
+    case "suits":
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.font = "900 34px Arial, sans-serif";
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+        const k = (i + j * 3) & 3;
+        x.fillStyle = k === 1 || k === 2 ? d === "#ffffff" ? "#d7262b" : d : b;
+        x.fillText("\u2660\u2665\u2666\u2663"[k] + "\uFE0E", i * 42.7 + 21, j * 42.7 + 22);
+      }
+      return 1;
+    case "confetti":
+      for (let i = 0; i < 90; i++) {
+        x.save();
+        x.translate(R5() * N, R5() * N);
+        x.rotate(R5() * 6);
+        F3([b, d, "#ffe14a", "#5ee0ff", "#ff5f9a"][i % 5], -5, -2, 10, 4);
+        x.restore();
+      }
+      return 1;
+    case "candy":
+      for (let i = -9; i < 9; i++) poly(b, i * 32, 0, i * 32 + 16, 0, i * 32 + 16 + N, N, i * 32 + N, N);
+      return 1;
     case "glitch":
       for (let i = 0; i < 46; i++) {
         const y = R5() * N, h = 1.5 + R5() * 8;
@@ -13834,6 +14260,212 @@ function gearKit() {
   return K9;
 }
 var gearStar = (r, n = 5, k = 0.45, t0 = Math.PI / 2) => Array.from({ length: n * 2 }, (_, i) => [Math.cos(t0 + i * Math.PI / n) * (i & 1 ? r * k : r), Math.sin(t0 + i * Math.PI / n) * (i & 1 ? r * k : r)]);
+/* the path a necklace takes: round the neck, and forward down the chest to `low` */
+function neck9(D, low) {
+  const fz = D.fz;
+  return (t2) => {
+    const f = Math.max(0, Math.cos(t2)), f2 = f * f, u = Math.min(1, f / (low < -0.33 ? 0.55 : 0.75)), h = u * u * (3 - 2 * u);
+    return [Math.sin(t2) * (0.074 + 0.012 * f), -0.168 + (low + 0.168) * f2 * f, (-0.045 + Math.cos(t2) * 0.068) * (1 - h) + (fz + 0.013) * h];
+  };
+}
+/* shoulder straps for anything on your back */
+function strap9(K9, D, q) {
+  K9.m = 0;
+  for (const s of [-1, 1]) K9.tube([[s * 0.05, -0.19, D.bz - 0.03], [s * 0.085, -0.142, D.bz + 0.02], [s * 0.088, -0.165, D.fz], [s * 0.095, -0.33, D.fz + 0.012], [s * 0.11, -0.42, D.fz * 0.6]], 0.011, q);
+}
+/* little shapes for necklaces, earrings and bracelets. They hang down from x,y,z; s: about half as tall as they are; side: facing out sideways, for an ear */
+var CHARM9 = {
+  heart: [[0, -0.55], [0.35, -0.2], [0.8, -0.2], [1, -0.65], [0.7, -1.25], [0, -2], [-0.7, -1.25], [-1, -0.65], [-0.8, -0.2], [-0.35, -0.2]],
+  bolt: [[0.35, 0], [-0.7, -1.1], [-0.05, -1.1], [-0.45, -2.1], [0.75, -0.8], [0.1, -0.8], [0.7, 0]],
+  drop: [[0, 0], [0.45, -0.75], [0.62, -1.3], [0.4, -1.8], [0, -2], [-0.4, -1.8], [-0.62, -1.3], [-0.45, -0.75]],
+  gem: [[-0.55, -0.15], [0.55, -0.15], [0.95, -0.65], [0, -1.85], [-0.95, -0.65]],
+  leaf: [[0, 0], [0.55, -0.5], [0.62, -1.1], [0.3, -1.7], [0, -2.1], [-0.3, -1.7], [-0.62, -1.1], [-0.55, -0.5]],
+  feather: [[0, 0], [0.3, -0.5], [0.42, -1.3], [0.34, -2.1], [0.1, -2.9], [-0.1, -2.9], [-0.34, -2.1], [-0.42, -1.3], [-0.3, -0.5]],
+  tooth: [[-0.6, 0], [0.6, 0], [0.5, -0.8], [0.15, -1.9], [-0.05, -2], [-0.4, -1]],
+  pick: [[-0.85, -0.15], [0, 0], [0.85, -0.15], [0.75, -0.8], [0.15, -1.75], [-0.15, -1.75], [-0.75, -0.8]],
+  fish: [[-0.35, 0], [0.35, 0], [0.12, -0.45], [0.5, -0.9], [0.5, -1.4], [0, -2.1], [-0.5, -1.4], [-0.5, -0.9], [-0.12, -0.45]],
+  bat9: [[0, -0.5], [0.2, -0.3], [0.35, -0.55], [0.9, -0.1], [1.6, -0.35], [1.25, -0.6], [1.15, -1], [0.75, -0.85], [0.3, -1.35], [0, -1.05], [-0.3, -1.35], [-0.75, -0.85], [-1.15, -1], [-1.25, -0.6], [-1.6, -0.35], [-0.9, -0.1], [-0.35, -0.55], [-0.2, -0.3]],
+  crown9: [[-0.9, -1.4], [0.9, -1.4], [1, -0.25], [0.45, -0.75], [0, 0], [-0.45, -0.75], [-1, -0.25]],
+  arch9: [[-0.8, -1.8], [-0.8, -0.8], [-0.5, -0.2], [0, 0], [0.5, -0.2], [0.8, -0.8], [0.8, -1.8], [0.4, -1.8], [0.4, -0.9], [0, -0.5], [-0.4, -0.9], [-0.4, -1.8]],
+  banana: [[0.1, 0], [0.3, -0.05], [0.55, -0.7], [0.5, -1.4], [0.05, -2], [-0.45, -2.15], [-0.1, -1.7], [0.1, -1.1], [0.1, -0.5]]
+};
+function charm9(K9, k, a, b, x, y, z, s, side) {
+  const PI2 = Math.PI / 2, dk = "#17181b", W3 = "#fbfaf6", at = (u, v, w2 = 0) => side ? [x + w2 * s, y + v * s, z - u * s] : [x + u * s, y + v * s, z + w2 * s], sph = (r, q, u, v, w2 = 0, k2 = [1, 1, 1], n = 9) => K9.sph(r * s, q, ...at(u, v, w2), side ? [k2[2], k2[1], k2[0]] : k2, n), disc = (r, h, q, u, v, w2 = 0, n = 16) => K9.cyl(r * s, r * s, h * s, q, ...at(u, v, w2), side ? 0 : PI2, 0, side ? PI2 : 0, n), ring = (r, t2, q, u, v, w2 = 0, arc = Math.PI * 2, rz = 0) => K9.tor(r * s, t2 * s, q, ...at(u, v, w2), 0, side ? PI2 : 0, rz, 1, arc, 16), cut = (P, d, q, u = 0, v = 0, w2 = 0, f = 1) => K9.cut(P.map((p) => [p[0] * s * f, p[1] * s * f]), d * s, q, ...at(u, v, w2 - d / 2), 0, side ? PI2 : 0, 0), bar = (w2, h, d, q, u, v, o = 0) => side ? K9.box(d * s, h * s, w2 * s, q, ...at(u, v, o)) : K9.box(w2 * s, h * s, d * s, q, ...at(u, v, o)), shiny = (f) => {
+    const m = K9.m;
+    K9.m = 1;
+    f();
+    K9.m = m;
+  }, eyes = (v, w2, u = 0.3) => (sph(0.13, dk, -u, v, w2, [1, 1, 1], 6), sph(0.13, dk, u, v, w2, [1, 1, 1], 6));
+  switch (k) {
+    case "star":
+      return shiny(() => cut(gearStar(1.05), 0.4, a, 0, -1));
+    case "sun":
+      return shiny(() => (cut(gearStar(1.15, 10, 0.66), 0.3, a, 0, -1), sph(0.6, b, 0, -1, 0.12, [1, 1, 0.5], 12)));
+    case "snow":
+      return shiny(() => {
+        for (let i = 0; i < 3; i++) {
+          const c = Math.cos(i * 1.047), d = Math.sin(i * 1.047);
+          cut([[-d * 0.13 - c, c * 0.13 - d], [d * 0.13 - c, -c * 0.13 - d], [d * 0.13 + c, -c * 0.13 + d], [-d * 0.13 + c, c * 0.13 + d]], 0.25, a, 0, -1);
+        }
+        for (let i = 0; i < 6; i++) sph(0.2, b, Math.cos(i * 1.047) * 0.85, -1 + Math.sin(i * 1.047) * 0.85, 0, [1, 1, 1], 6);
+      });
+    case "moon":
+      return shiny(() => cut(Array.from({ length: 20 }, (_, i) => i < 11 ? [Math.cos(0.75 + i * 0.479), Math.sin(0.75 + i * 0.479)] : [0.42 + Math.cos(5.25 - (i - 11) * 0.52) * 0.75, Math.sin(5.25 - (i - 11) * 0.52) * 0.75]), 0.35, a, 0, -1));
+    case "gem":
+      return shiny(() => (cut(CHARM9.gem, 0.6, a), cut(CHARM9.gem, 0.72, b, 0, -0.3, 0, 0.5)));
+    case "drop":
+      return shiny(() => (cut(CHARM9.drop, 0.6, a), sph(0.2, b, 0.12, -1.15, 0.33, [1, 1.6, 0.4], 7)));
+    case "feather":
+      return cut(CHARM9.feather, 0.12, a), cut(CHARM9.feather, 0.14, b, 0, -1.75, 0, 0.38), bar(0.06, 2.9, 0.18, W3, 0, -1.45);
+    case "leaf":
+      return cut(CHARM9.leaf, 0.14, a), bar(0.07, 2, 0.2, b, 0, -1);
+    case "heart":
+    case "bolt":
+    case "tooth":
+    case "pick":
+    case "bat9":
+      return cut(CHARM9[k], k === "heart" ? 0.5 : 0.35, a);
+    case "crown9":
+      return shiny(() => (cut(CHARM9[k], 0.35, a), [-0.5, 0, 0.5].forEach((u) => sph(0.15, b, u, -1.15, 0.18, [1, 1, 1], 6))));
+    case "arch9":
+      return shiny(() => cut(CHARM9[k], 0.4, a));
+    case "banana":
+      return cut(CHARM9.banana, 0.45, a), sph(0.14, b, 0.2, 0, 0, [1, 1, 1], 6);
+    case "fish":
+      return shiny(() => cut(CHARM9.fish, 0.35, a)), eyes(-1.65, 0, 0.0), sph(0.12, b, 0, -1.65, 0.2, [1, 1, 1], 6);
+    case "key":
+      return shiny(() => (ring(0.45, 0.14, a, 0, -0.5), bar(0.2, 1.5, 0.2, a, 0, -1.65), bar(0.45, 0.17, 0.2, a, 0.25, -2.05), bar(0.36, 0.17, 0.2, a, 0.22, -2.35)));
+    case "lock":
+      return shiny(() => (ring(0.45, 0.13, b, 0, -0.55, 0, Math.PI), bar(1.3, 1.1, 0.5, a, 0, -1.15))), sph(0.17, dk, 0, -1.05, 0.26, [1, 1, 1], 7), bar(0.13, 0.4, 0.1, dk, 0, -1.25, 0.24);
+    case "coin":
+      return shiny(() => (disc(1, 0.2, a, 0, -1, 0, 24), ring(0.88, 0.08, b, 0, -1, 0.1), cut(gearStar(0.55), 0.1, b, 0, -1, 0.14)));
+    case "ring9":
+      return shiny(() => (ring(0.75, 0.13, a, 0, -1.05), sph(0.32, b, 0, -0.25, 0, [1, 0.9, 1], 8)));
+    case "anchor":
+      return shiny(() => (ring(0.25, 0.1, a, 0, -0.25), bar(0.2, 1.5, 0.2, a, 0, -1.2), bar(0.9, 0.17, 0.2, a, 0, -0.7), ring(0.75, 0.13, a, 0, -1.25, 0, Math.PI, Math.PI)));
+    case "clover":
+      for (let i = 0; i < 4; i++) sph(0.42, i & 1 ? a : b, Math.cos(i * PI2 + 0.785) * 0.45, -0.85 + Math.sin(i * PI2 + 0.785) * 0.45, 0, [1, 1, 0.35], 9);
+      return bar(0.12, 0.9, 0.12, a, 0.1, -1.6);
+    case "skull":
+      return sph(0.75, a, 0, -0.75, 0, [1, 0.95, 0.75], 12), bar(0.75, 0.45, 0.6, a, 0, -1.5), sph(0.22, dk, -0.3, -0.8, 0.48, [1, 1.1, 0.6], 7), sph(0.22, dk, 0.3, -0.8, 0.48, [1, 1.1, 0.6], 7), bar(0.06, 0.4, 0.64, b, -0.12, -1.55), bar(0.06, 0.4, 0.64, b, 0.12, -1.55);
+    case "ghost":
+      return sph(0.7, a, 0, -0.7, 0, [1, 1, 0.6], 12), cut([[-0.7, 0], [0.7, 0], [0.75, -1.2], [0.4, -0.95], [0, -1.25], [-0.4, -0.95], [-0.75, -1.2]], 0.7, a, 0, -0.75), eyes(-0.7, 0.42, 0.25), sph(0.15, dk, 0, -1.05, 0.38, [1, 1.4, 1], 6);
+    case "dice":
+      bar(1.3, 1.3, 1.3, a, 0, -0.85);
+      for (const [u, v] of [[-0.35, -0.5], [0.35, -0.5], [0, -0.85], [-0.35, -1.2], [0.35, -1.2]]) disc(0.13, 0.06, b, u, v, 0.65, 8);
+      return;
+    case "donut9":
+      ring(0.62, 0.36, "#d9a05a", 0, -1);
+      ring(0.62, 0.33, a, 0, -1, 0.09);
+      for (let i = 0; i < 9; i++) sph(0.08, [b, W3, "#ffe14a"][i % 3], Math.sin(i * 0.7) * 0.62, -1 + Math.cos(i * 0.7) * 0.62, 0.4, [1, 1, 1], 5);
+      return;
+    case "ice":
+      K9.cyl(0.52 * s, 0.03 * s, 1.4 * s, "#d9a05a", ...at(0, -1.45), 0, 0, 0, 12);
+      return sph(0.55, a, 0, -0.65), sph(0.42, b, 0, -0.2), sph(0.13, "#e5383b", 0, 0.22, 0, [1, 1, 1], 6);
+    case "pizza":
+      cut([[-0.85, -0.15], [0.85, -0.15], [0, -2.1]], 0.2, a);
+      bar(1.8, 0.3, 0.35, "#c98a45", 0, -0.12);
+      for (const [u, v] of [[-0.3, -0.6], [0.3, -0.75], [0, -1.25]]) disc(0.2, 0.28, b, u, v, 0.02, 9);
+      return;
+    case "taco":
+      cut(Array.from({ length: 13 }, (_, i) => [Math.cos(i * 0.2618) * 1.05, Math.sin(i * 0.2618) * 1.05]), 0.55, a, 0, -1.3);
+      for (let i = 1; i < 8; i++) sph(0.2, ["#6fbf4a", "#e5383b", b][i % 3], Math.cos(i * 0.3927) * 1, -1.3 + Math.sin(i * 0.3927) * 1, 0, [1, 1, 1], 6);
+      return;
+    case "berry":
+      sph(0.62, a, 0, -1.05, 0, [1, 1.2, 0.85], 12);
+      sph(0.38, a, 0, -1.6, 0, [1, 1.1, 0.9]);
+      for (let i = 0; i < 6; i++) sph(0.06, "#ffe9a8", ((i * 7) % 5 - 2) * 0.17, -0.8 - i * 0.16, 0.5 - i * 0.03, [1, 1.4, 0.8], 5);
+      for (let i = 0; i < 5; i++) sph(0.2, b, Math.sin(i * 1.257) * 0.28, -0.35, Math.cos(i * 1.257) * 0.28, [1.1, 0.5, 1.1], 6);
+      return;
+    case "avo":
+      return sph(0.72, b, 0, -1.25, 0, [1, 1, 0.45], 12), sph(0.48, b, 0, -0.55, 0, [1, 1.1, 0.6]), sph(0.6, a, 0, -1.25, 0.1, [1, 1, 0.45], 12), sph(0.38, a, 0, -0.6, 0.1, [1, 1.1, 0.6]), sph(0.3, "#7a4a24", 0, -1.3, 0.3);
+    case "fry":
+      for (let i = 0; i < 5; i++) bar(0.2, 1.2, 0.2, "#ffd23f", (i - 2) * 0.24, -0.6 - (i % 2) * 0.15, (i % 2) * 0.15 - 0.08);
+      return cut([[-0.75, 0.05], [0, -0.15], [0.75, 0.05], [0.55, -1.15], [-0.55, -1.15]], 0.6, a, 0, -0.95), disc(0.24, 0.7, b, 0, -1.55);
+    case "flower9":
+      for (let i = 0; i < 6; i++) sph(0.4, a, Math.sin(i * 1.047) * 0.6, -1 + Math.cos(i * 1.047) * 0.6, 0, [1, 1, 0.4], 8);
+      return sph(0.38, b, 0, -1, 0.1, [1, 1, 0.6], 9);
+    case "bee":
+      sph(0.5, a, 0, -1, 0, [1, 1.35, 0.8], 12);
+      for (const v of [-0.8, -1.15]) K9.tor(0.44 * s, 0.09 * s, dk, ...at(0, v), PI2, 0, 0, 1, Math.PI * 2, 14);
+      return sph(0.42, W3, -0.6, -0.7, -0.1, [1.2, 0.7, 0.2], 8), sph(0.42, W3, 0.6, -0.7, -0.1, [1.2, 0.7, 0.2], 8), sph(0.28, dk, 0, -0.35, 0, [1, 1, 1], 8);
+    case "duck":
+      return sph(0.68, a, 0, -1.35, 0, [1.25, 0.85, 0.8], 12), sph(0.42, a, 0.3, -0.6), sph(0.2, b, 0.78, -0.65, 0, [1.3, 0.6, 1], 7), sph(0.08, dk, 0.45, -0.5, 0.34, [1, 1, 1], 5), sph(0.08, dk, 0.45, -0.5, -0.34, [1, 1, 1], 5), sph(0.3, a, -0.75, -1.05, 0, [1, 0.7, 0.7], 7);
+    case "catF":
+      return sph(0.75, a, 0, -1, 0, [1.1, 0.95, 0.7], 12), cut([[-0.75, 0.2], [-0.65, 1], [-0.1, 0.55]], 0.35, a, 0, -1), cut([[0.75, 0.2], [0.65, 1], [0.1, 0.55]], 0.35, a, 0, -1), eyes(-0.9, 0.5), sph(0.11, b, 0, -1.12, 0.55, [1.2, 0.8, 0.6], 6);
+    case "pawp":
+      sph(0.55, a, 0, -1.35, 0, [1.15, 0.9, 0.45], 10);
+      for (let i = 0; i < 4; i++) sph(0.24, a, (i - 1.5) * 0.45, -0.65 + Math.abs(i - 1.5) * -0.17 + 0.1, 0, [0.9, 1.2, 0.5], 7);
+      return;
+    case "shroom9":
+      return sph(0.8, a, 0, -0.75, 0, [1, 0.65, 0.9], 12), K9.cyl(0.26 * s, 0.34 * s, 0.95 * s, "#f4ead0", ...at(0, -1.35), 0, 0, 0, 10), sph(0.17, b, -0.35, -0.6, 0.55, [1, 1, 0.5], 6), sph(0.2, b, 0.25, -0.5, 0.52, [1, 1, 0.5], 6), sph(0.13, b, 0.5, -0.85, 0.5, [1, 1, 0.5], 6);
+    case "bell9":
+      return shiny(() => (K9.cyl(0.22 * s, 0.7 * s, 1.1 * s, a, ...at(0, -0.95), 0, 0, 0, 14), sph(0.24, a, 0, -0.4), ring(0.18, 0.07, a, 0, -0.12), sph(0.22, b, 0, -1.6, 0, [1, 1, 1], 8)));
+    case "jingle":
+      return shiny(() => (sph(0.75, a, 0, -1, 0, [1, 1, 1], 14), ring(0.2, 0.08, a, 0, -0.18))), bar(0.9, 0.12, 0.2, dk, 0, -1.2, 0.68), sph(0.13, dk, 0, -1.2, 0.72, [1, 1, 1], 6);
+    case "bauble":
+      return shiny(() => (sph(0.8, a, 0, -1.1, 0, [1, 1, 1], 14), K9.tor(0.78 * s, 0.09 * s, b, ...at(0, -1.1), PI2, 0, 0, 1, Math.PI * 2, 18), K9.cyl(0.2 * s, 0.2 * s, 0.25 * s, "#e8b83a", ...at(0, -0.22), 0, 0, 0, 10)));
+    case "tree9":
+      cut([[0, 0], [0.45, -0.7], [0.25, -0.7], [0.7, -1.35], [0.4, -1.35], [0.9, -2], [-0.9, -2], [-0.4, -1.35], [-0.7, -1.35], [-0.25, -0.7], [-0.45, -0.7]], 0.4, a);
+      for (let i = 0; i < 6; i++) sph(0.12, [b, "#ffe14a", "#5ee0ff"][i % 3], [-0.15, 0.2, -0.3, 0.1, -0.5, 0.45][i], -0.55 - i * 0.24, 0.22, [1, 1, 1], 6);
+      return bar(0.25, 0.35, 0.3, "#6b4a2a", 0, -2.15), sph(0.17, "#ffe14a", 0, 0.05, 0, [1, 1, 1], 6);
+    case "candy":
+      for (let i = 0; i < 9; i++) sph(0.19, i & 1 ? a : b, i < 5 ? -0.35 : -0.35 + (i - 4) * 0.2, i < 5 ? -2 + i * 0.32 : -0.55 + Math.sin((i - 4) * 0.75) * 0.3, 0, [1, 1, 1], 7);
+      return;
+    case "ginger":
+      sph(0.42, a, 0, -0.5, 0, [1, 1, 0.4], 10);
+      bar(0.55, 0.9, 0.3, a, 0, -1.2);
+      for (const u of [-1, 1]) sph(0.24, a, u * 0.5, -1, 0, [1.7, 0.8, 0.6], 7), sph(0.26, a, u * 0.26, -1.8, 0, [0.9, 1.6, 0.6], 7);
+      return eyes(-0.45, 0.16, 0.14), sph(0.09, b, 0, -1.05, 0.17, [1, 1, 1], 5), sph(0.09, b, 0, -1.35, 0.17, [1, 1, 1], 5);
+    case "note9":
+      return sph(0.32, a, -0.35, -1.75, 0, [1.2, 0.85, 0.5], 8), bar(0.12, 1.5, 0.2, a, 0, -1.05), cut([[0, 0], [0.6, -0.5], [0.55, -0.9], [0, -0.45]], 0.2, a, 0.03, -0.3);
+    case "tape9":
+      bar(2, 1.25, 0.35, a, 0, -0.8);
+      bar(1.5, 0.6, 0.4, b, 0, -0.75);
+      return disc(0.2, 0.44, dk, -0.4, -0.75), disc(0.2, 0.44, dk, 0.4, -0.75);
+    case "disc9":
+      return disc(1, 0.14, dk, 0, -1, 0, 22), disc(0.4, 0.2, a, 0, -1), disc(0.09, 0.24, b, 0, -1, 0, 7);
+    case "spoon":
+      return shiny(() => (sph(0.5, a, 0, -2, 0, [0.85, 1.25, 0.35], 10), bar(0.16, 1.5, 0.12, a, 0, -0.75)));
+    case "whistle":
+      return shiny(() => (K9.cyl(0.6 * s, 0.6 * s, 0.6 * s, a, ...at(0.2, -0.9), side ? 0 : PI2, 0, side ? PI2 : 0, 16), bar(1.2, 0.42, 0.5, a, -0.7, -0.52))), sph(0.18, dk, 0.05, -0.45, 0, [1.4, 0.8, 1], 6);
+    case "compass":
+      return shiny(() => (disc(1, 0.3, a, 0, -1, 0, 22), disc(0.84, 0.36, W3, 0, -1, 0, 20))), cut([[-0.16, 0], [0, 0.65], [0.16, 0]], 0.1, "#e5383b", 0, -1, 0.22), cut([[-0.16, 0], [0.16, 0], [0, -0.65]], 0.1, b, 0, -1, 0.22);
+    case "vial":
+      return shiny(() => K9.cyl(0.38 * s, 0.38 * s, 1.3 * s, a, ...at(0, -1.15), 0, 0, 0, 12)), K9.cyl(0.24 * s, 0.28 * s, 0.35 * s, "#b98a55", ...at(0, -0.33), 0, 0, 0, 10), sph(0.1, b, 0.1, -1, 0.34, [1, 1, 1], 5), sph(0.08, b, -0.15, -1.4, 0.33, [1, 1, 1], 5);
+    case "cookie":
+      disc(0.95, 0.35, a, 0, -1, 0, 16);
+      for (let i = 0; i < 7; i++) sph(0.15, b, Math.sin(i * 2.4) * (0.2 + i * 0.09), -1 + Math.cos(i * 2.4) * (0.2 + i * 0.09), 0.18, [1, 1, 0.6], 6);
+      return;
+    case "saw":
+      return shiny(() => (cut(gearStar(1.05, 10, 0.8), 0.35, a, 0, -1), disc(0.4, 0.42, b, 0, -1)));
+    case "eye9":
+      return shiny(() => (disc(0.95, 0.25, a, 0, -1, 0, 20), disc(0.68, 0.32, W3, 0, -1, 0, 18), disc(0.45, 0.38, b, 0, -1, 0, 16), disc(0.2, 0.44, dk, 0, -1, 0, 10)));
+    case "carrot":
+      K9.cyl(0.42 * s, 0.05 * s, 1.7 * s, a, ...at(0, -1.25), 0, 0, 0, 10);
+      for (let i = -1; i < 2; i++) sph(0.14, b, i * 0.2, -0.15, 0, [0.8, 2.2, 0.8], 6);
+      return;
+    case "puzzle":
+      return bar(1.2, 1.2, 0.35, a, 0, -1), disc(0.28, 0.35, a, 0.75, -1), disc(0.28, 0.35, a, 0, -0.35), disc(0.24, 0.37, b, 0, -1);
+    case "smile":
+      return disc(1, 0.3, a, 0, -1, 0, 22), eyes(-0.75, 0.16, 0.32), ring(0.55, 0.08, dk, 0, -1, 0.17, Math.PI, Math.PI);
+    case "bowt":
+      return sph(0.35, a, -0.5, -0.8, 0, [1.4, 1, 0.5], 8), sph(0.35, a, 0.5, -0.8, 0, [1.4, 1, 0.5], 8), sph(0.22, b, 0, -0.8, 0.05, [1, 1, 1], 7);
+    case "lob":
+      sph(0.32, a, 0, -1, 0, [1, 2.1, 0.6], 10);
+      for (let i = 0; i < 3; i++) sph(0.3 - i * 0.04, i & 1 ? a : b, 0, -1.55 - i * 0.2, 0, [1, 0.5, 0.6], 7);
+      for (const u of [-1, 1]) {
+        sph(0.24, a, u * 0.3, -2.1, 0, [0.9, 0.7, 0.4], 7);
+        K9.tube([at(u * 0.2, -0.6), at(u * 0.6, -0.55), at(u * 0.72, -0.2)], 0.09 * s, a);
+        cut([[-0.24, 0], [0.24, 0], [0.32, 0.42], [0.12, 0.75], [0.04, 0.35], [-0.1, 0.62], [-0.3, 0.35]].map((p) => [p[0] * -u, p[1]]), 0.3, a, u * 0.75, -0.3);
+        for (let i = 0; i < 3; i++) K9.tube([at(u * 0.22, -0.95 - i * 0.2), at(u * 0.55, -0.95 - i * 0.22), at(u * 0.65, -1.2 - i * 0.22)], 0.045 * s, a);
+      }
+      return eyes(-0.38, 0.12, 0.13);
+    case "frog":
+      return sph(0.8, a, 0, -1.1, 0, [1.1, 0.75, 0.7], 12), sph(0.28, a, -0.45, -0.55), sph(0.28, a, 0.45, -0.55), sph(0.2, W3, -0.45, -0.52, 0.17, [1, 1, 1], 7), sph(0.2, W3, 0.45, -0.52, 0.17, [1, 1, 1], 7), sph(0.1, dk, -0.45, -0.52, 0.33, [1, 1, 1], 5), sph(0.1, dk, 0.45, -0.52, 0.33, [1, 1, 1], 5), bar(0.8, 0.07, 0.1, b, 0, -1.25, 0.52);
+  }
+  cut(gearStar(1), 0.3, a, 0, -1);
+}
 /* c: the thing; D: the size of whoever's wearing it, rounded off so people share */
 function gearGeos(c, D) {
   _gearGeo = _gearGeo || /* @__PURE__ */ new Map();
@@ -14477,6 +15109,1077 @@ function gearGeos(c, D) {
       box5(0.08, 0.1, 0.03, "#b0834a", 0, -0.33, D.bz - 0.06);
       box5(0.05, 0.012, 4e-3, dk, 0, -0.31, D.bz - 0.077);
       cyl(0.012, 0.012, 6e-3, "#e5383b", 0, -0.35, D.bz - 0.077, PI2);
+      break;
+    /* ==== the Christmas drop: more hats ==== */
+    case "cuffy":
+      dome(0.105, a, 0, 0.062, -4e-3, [hs, 1.05, 1.1 * hs]);
+      cyl(0.109, 0.107, 0.042, b, 0, 0.074, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = 0; i < 26; i++) cyl(4e-3, 4e-3, 0.04, dim(b, 0.88), Math.sin(i * 0.2417) * 0.108 * hs, 0.074, Math.cos(i * 0.2417) * 0.121 * hs - 4e-3, 0, 0, 0, 5);
+      if (c.pom) for (let i = 0; i < 26; i++) {
+        const u = Math.acos(1 - 2 * (i + 0.5) / 26), t2 = i * 2.4;
+        sph(0.013, c.pom, Math.sin(u) * Math.cos(t2) * 0.02, 0.183 + Math.cos(u) * 0.02, -4e-3 + Math.sin(u) * Math.sin(t2) * 0.02, 1, 6);
+      }
+      if (c.ears) each((s) => {
+        sph(0.03, a, s * 0.078, 0.145, -8e-3, [1, 1, 0.55]);
+        sph(0.019, b, s * 0.08, 0.145, 4e-3, [1, 1, 0.5]);
+      });
+      break;
+    case "durag":
+      dome(0.104, a, 0, 0.056, -4e-3, [hs, 1.02, 1.1 * hs], 1.62);
+      cyl(0.1065, 0.1065, 0.018, dim(a, 0.8), 0, 0.066, -4e-3, -0.12, 0, 0, 30, S5);
+      tube3([[0, 0.163, 0.02], [0, 0.166, -0.03], [0, 0.14, -0.085], [0, 0.085, -0.118]], 25e-4, dim(a, 0.75));
+      cut([[-0.05, 0], [0.05, 0], [0.034, -0.14], [0, -0.165], [-0.034, -0.14]], 5e-3, a, 0, 0.055, -0.128 * hs, 0.16);
+      each((s) => cut([[0, 0], [s * 0.012, 0], [s * 0.03, -0.12], [s * 0.012, -0.12]], 4e-3, dim(a, 0.85), 0, 0.045, -0.136 * hs, 0.2));
+      break;
+    case "turban":
+      for (let i = 0; i < 6; i++) tor(0.092 - i * i * 21e-4, 0.026 - i * 1e-3, i & 1 ? dim(a, 0.88) : a, 0, 0.072 + i * 0.019, -6e-3, PI2 + (i & 1 ? 0.14 : -0.12), i & 1 ? 0.1 : -0.1, 0, [hs, 1.12 * hs, 1.05]);
+      dome(0.085, a, 0, 0.115, -6e-3, [hs, 0.75, 1.08 * hs]);
+      K9.m = 1;
+      cyl(0.016, 0.016, 8e-3, gold, 0, 0.1, 0.123 * hs, PI2);
+      sph(0.0105, b, 0, 0.1, 0.13 * hs, [1, 1, 0.7], 10);
+      break;
+    case "knight":
+      K9.m = 1;
+      dome(0.112, a, 0, 0.045, -4e-3, [hs, 1.12, 1.1 * hs], 1.6);
+      add5(new THREE12.CylinderGeometry(0.113, 0.106, 0.15, 30, 1, true, 0.95, Math.PI * 2 - 1.9), a, 0, -0.028, -4e-3, 0, 0, 0, S5);
+      cyl(0.1155, 0.1155, 0.018, dim(a, 0.8), 0, 0.05, -4e-3, 0, 0, 0, 30, S5);
+      box5(0.016, 0.1, 9e-3, dim(a, 0.85), 0, 0.012, 0.124 * hs);
+      for (let i = 0; i < 9; i++) sph(4e-3, W3, Math.sin(i * 0.698) * 0.116 * hs, 0.05, Math.cos(i * 0.698) * 0.13 * hs - 4e-3, 1, 6);
+      K9.m = 0;
+      for (let i = 0; i < 9; i++) sph(0.022 - Math.abs(i - 3) * 14e-4, i & 1 ? b : dim(b, 0.85), 0, 0.182 + Math.sin(i * 0.42) * 0.026 - (i > 5 ? (i - 5) * 0.028 : 0), 0.02 - i * 0.021, [0.75, 1.2, 1], 9);
+      break;
+    case "spartan":
+      K9.m = 1;
+      dome(0.112, a, 0, 0.045, -4e-3, [hs, 1.12, 1.1 * hs], 1.6);
+      add5(new THREE12.CylinderGeometry(0.113, 0.104, 0.14, 30, 1, true, 0.75, Math.PI * 2 - 1.5), a, 0, -0.022, -4e-3, 0, 0, 0, S5);
+      each((s) => cut([[0, 0.03], [s * 0.05, 0.034], [s * 0.056, -0.09], [s * 0.026, -0.075], [s * 0.034, -0.01], [s * 7e-3, 2e-3]], 7e-3, a, s * 0.012, 0.018, 0.112 * hs, 0, s * 0.28));
+      box5(0.014, 0.075, 7e-3, a, 0, 0.02, 0.122 * hs);
+      K9.m = 0;
+      for (let i = 0; i < 21; i++) {
+        const t2 = -0.5 + i * 0.14;
+        box5(0.022, 0.056, 0.014, i & 1 ? b : dim(b, 0.82), 0, 0.045 + Math.cos(t2) * 0.153, -4e-3 - Math.sin(t2) * 0.148 * hs, -t2, 0, 0);
+      }
+      break;
+    case "bopper":
+      arch(dk);
+      each((s) => {
+        tube3([[s * 0.045, 0.128, 0], [s * 0.05, 0.18, 0.012], [s * 0.075, 0.232, 0.004]], 22e-4, "#c3c8ce");
+        if (c.ch === "star") cut(gearStar(0.026), 0.01, a, s * 0.076, 0.25, -2e-3);
+        else if (c.ch === "heart") each((q) => sph(0.013, a, s * 0.076 + q * 9e-3, 0.254, 0, 1, 10)), cyl(0.02, 1e-3, 0.026, a, s * 0.076, 0.237, 0, 0, 0, 0, 12, [1, 1, 0.6]);
+        else if (c.ch === "eye") sph(0.024, W3, s * 0.076, 0.25, 0), sph(0.012, a, s * 0.076, 0.25, 0.016), sph(6e-3, dk, s * 0.076, 0.25, 0.026, 1, 8);
+        else K9.m = c.glow ? 2 : 0, sph(0.02, a, s * 0.076, 0.248, 0), K9.m = 0;
+      });
+      break;
+    case "unicorn":
+      arch(b);
+      K9.m = 1;
+      for (let i = 0; i < 9; i++) cyl(0.0165 - (i + 1) * 17e-4, 0.0175 - i * 17e-4, 0.0135, i & 1 ? a : "#fff3cf", 0, 0.152 + i * 0.0128, 0.03 + i * 35e-4, 0.26, i * 0.5, 0, 14);
+      K9.m = 0;
+      each((s) => (cut([[-0.02, 0], [-6e-3, 0.034], [4e-3, 0.05], [0.02, 0]], 0.012, W3, s * 0.062, 0.108, 0, -0.1, s * 0.3, -s * 0.35), cut([[-0.011, 0], [2e-3, 0.034], [0.011, 0]], 3e-3, "#ffb8cc", s * 0.0635, 0.112, 0.012, -0.1, s * 0.3, -s * 0.35)));
+      for (let i = 0; i < 7; i++) sph(0.012, ["#ff9ad0", "#ffe14a", "#8fd4ff", "#c7a0ff"][i & 3], (i - 3) * 0.018, 0.147 - Math.abs(i - 3) * 5e-3, 0.022, 1, 8);
+      break;
+    case "sheep":
+      for (let i = 0; i < 60; i++) {
+        const u = Math.acos(1 - (i + 0.5) / 60 * 1.02), t2 = i * 2.39996;
+        sph(0.026, i % 4 ? a : dim(a, 0.93), Math.sin(u) * Math.sin(t2) * 0.1 * hs, 0.06 + Math.cos(u) * 0.1, Math.sin(u) * Math.cos(t2) * 0.112 * hs - 4e-3, 1, 7);
+      }
+      each((s) => (sph(0.03, b, s * 0.13, 0.085, 0, [1.25, 0.55, 0.7]), sph(0.02, "#f3a9b8", s * 0.132, 0.08, 9e-3, [1.2, 0.5, 0.6])));
+      break;
+    case "sharkfin":
+      dome(0.106, a, 0, 0.06, -4e-3, [hs, 1.04, 1.1 * hs]);
+      cut([[0.05, 0], [0.03, 0.055], [-0.03, 0.105], [-0.045, 0.1], [-0.03, 0.05], [-0.055, 0]], 0.018, a, 9e-3, 0.148, -4e-3, 0, -PI2, 0);
+      cyl(0.1085, 0.108, 0.02, W3, 0, 0.066, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = -5; i <= 5; i++) cut([[-9e-3, 0], [9e-3, 0], [0, -0.019]], 3e-3, W3, Math.sin(i * 0.17) * 0.109 * hs, 0.06, Math.cos(i * 0.17) * 0.12 * hs - 5e-3, 0, i * 0.17);
+      each((s) => (sph(0.013, W3, s * 0.056, 0.115, 0.082 * hs, [1, 1, 0.6]), sph(7e-3, dk, s * 0.058, 0.115, 0.091 * hs, 1, 8)));
+      break;
+    case "roundears":
+      arch(dk);
+      each((s) => {
+        sph(c.big ? 0.042 : 0.031, a, s * 0.078, c.big ? 0.142 : 0.137, -2e-3, [1, 1, 0.4]);
+        sph(c.big ? 0.027 : 0.02, b, s * 0.079, c.big ? 0.14 : 0.135, 9e-3, [1, 1, 0.3]);
+      });
+      break;
+    case "pineapple":
+      sph(0.115, a, 0, 0.115, -4e-3, [0.95 * hs, 1.05, 1.05 * hs], 20);
+      for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++) {
+        const u = 0.35 + j * 0.25, t2 = (i + (j & 1) * 0.5) * 0.4833;
+        cyl(0, 9e-3, 9e-3, b, Math.sin(u) * Math.sin(t2) * 0.111 * hs, 0.115 + Math.cos(u) * 0.122, Math.sin(u) * Math.cos(t2) * 0.122 * hs - 4e-3, Math.cos(t2) * u, 0, -Math.sin(t2) * u, 4);
+      }
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 7 - r; i++) {
+        const t2 = i * 6.283 / (7 - r) + r;
+        cyl(5e-4, 0.013, 0.085 + r * 0.02, r & 1 ? "#4f9a3f" : "#3a7a34", Math.sin(t2) * (0.03 - r * 0.012), 0.262 + r * 0.02, Math.cos(t2) * (0.03 - r * 0.012) - 4e-3, Math.cos(t2) * (0.6 - r * 0.22), 0, -Math.sin(t2) * (0.6 - r * 0.22), 6);
+      }
+      break;
+    case "melon":
+      dome(0.112, a, 0, 0.054, -4e-3, [hs, 1.06, 1.1 * hs]);
+      for (let i = 0; i < 9; i++) {
+        const t2 = i * 0.698, P = [];
+        for (let k = 0; k <= 6; k++) {
+          const u = 0.12 + k * 0.24, w2 = (k & 1 ? 0.05 : -0.05);
+          P.push([Math.sin(u) * Math.sin(t2 + w2) * 0.1125 * hs, 0.054 + Math.cos(u) * 0.119, Math.sin(u) * Math.cos(t2 + w2) * 0.124 * hs - 4e-3]);
+        }
+        tube3(P, 5e-3, b);
+      }
+      cyl(0.1125, 0.111, 9e-3, "#e9f5d0", 0, 0.052, -4e-3, 0, 0, 0, 30, S5);
+      cyl(0.111, 0.109, 8e-3, "#ff5a6a", 0, 0.045, -4e-3, 0, 0, 0, 30, S5);
+      cyl(4e-3, 6e-3, 0.03, "#6b4a2a", 0, 0.185, -4e-3, 0, 0, 0.3, 7);
+      break;
+    case "burger":
+      cyl(0.118, 0.11, 0.028, dim(a, 0.95), 0, 0.075, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = 0; i < 20; i++) sph(0.018, "#6fbf4a", Math.sin(i * 0.314) * 0.115 * hs, 0.095 + (i & 1) * 4e-3, Math.cos(i * 0.314) * 0.128 * hs - 4e-3, [1.2, 0.4, 1.2], 7);
+      cyl(0.119, 0.119, 0.012, "#e5383b", 0, 0.104, -4e-3, 0, 0, 0, 30, S5);
+      cyl(0.119, 0.119, 0.024, "#5a3018", 0, 0.12, -4e-3, 0, 0, 0, 30, S5);
+      add5(new THREE12.BoxGeometry(0.185, 6e-3, 0.185), "#ffc531", 0, 0.134, -4e-3, 0, 0.6, 0, [hs, 1, 1.1 * hs]);
+      dome(0.12, a, 0, 0.136, -4e-3, [hs, 0.62, 1.1 * hs]);
+      for (let i = 0; i < 26; i++) {
+        const u = 0.12 + (i % 5) * 0.21, t2 = i * 2.4;
+        sph(4e-3, "#fff3d6", Math.sin(u) * Math.sin(t2) * 0.12 * hs, 0.137 + Math.cos(u) * 0.0745, Math.sin(u) * Math.cos(t2) * 0.132 * hs - 4e-3, [1, 0.7, 1.5], 5);
+      }
+      break;
+    case "cake":
+      cyl(0.112, 0.112, 0.06, a, 0, 0.092, -4e-3, 0, 0, 0, 32, S5);
+      cyl(0.08, 0.08, 0.05, b, 0, 0.146, -4e-3, 0, 0, 0, 28, S5);
+      for (let i = 0; i < 18; i++) sph(0.013, W3, Math.sin(i * 0.349) * 0.112 * hs, 0.122, Math.cos(i * 0.349) * 0.125 * hs - 4e-3, [1, 1.1 + (i % 3) * 0.5, 0.8], 7);
+      for (let i = 0; i < 12; i++) sph(0.011, W3, Math.sin(i * 0.5236) * 0.08 * hs, 0.171, Math.cos(i * 0.5236) * 0.09 * hs - 4e-3, 1, 7);
+      for (let i = 0; i < 5; i++) {
+        const X = Math.sin(i * 1.2566) * 0.046, Z4 = Math.cos(i * 1.2566) * 0.05 - 4e-3;
+        cyl(45e-4, 45e-4, 0.042, ["#5ee0d8", "#ffe14a", "#ff5f9a", "#8bd450", "#8fa4e6"][i], X, 0.192, Z4, 0, 0, 0, 8);
+        K9.m = 2;
+        sph(6e-3, "#ffb02e", X, 0.221, Z4, [0.8, 1.6, 0.8], 7);
+        K9.m = 0;
+      }
+      break;
+    case "donut":
+      tor(0.088, 0.041, "#d9a05a", 0, 0.1, -4e-3, PI2, 0, 0, [hs, 1.12 * hs, 1], Math.PI * 2, 32);
+      tor(0.088, 0.0385, a, 0, 0.109, -4e-3, PI2, 0, 0, [hs, 1.12 * hs, 1], Math.PI * 2, 32);
+      for (let i = 0; i < 38; i++) {
+        const t2 = i * 2.4, u = 0.5 + i * 0.7 % 2.1, R5 = 0.088 + Math.cos(u) * 0.039;
+        cyl(28e-4, 28e-4, 0.012, ["#ffe14a", "#5ee0ff", W3, "#ff5f9a", "#8bd450"][i % 5], Math.sin(t2) * R5 * hs, 0.109 + Math.sin(u) * 0.039, Math.cos(t2) * R5 * 1.12 * hs - 4e-3, PI2, i, 0, 5);
+      }
+      break;
+    case "egg":
+      for (let i = 0; i < 9; i++) sph(0.055 + (i * 7 % 3) * 7e-3, a, Math.sin(i * 0.698) * 0.062, 0.123 - (i % 2) * 6e-3, Math.cos(i * 0.698) * 0.068 - 4e-3, [1, 0.2, 1], 12);
+      sph(0.09, a, 0, 0.123, -4e-3, [1, 0.14, 1.05], 18);
+      dome(0.041, b, 5e-3, 0.129, 0.012, [1, 0.8, 1]);
+      arch(dk, 25e-4);
+      break;
+    case "cactus":
+      cyl(0.06, 0.047, 0.05, "#c8703a", 0, 0.14, -4e-3);
+      cyl(0.065, 0.065, 0.013, "#d98248", 0, 0.165, -4e-3);
+      sph(0.036, a, 0, 0.225, -4e-3, [1, 2, 1]);
+      each((s) => (tube3([[s * 0.026, 0.215 + s * 0.012, -4e-3], [s * 0.066, 0.218 + s * 0.012, -4e-3], [s * 0.07, 0.262 + s * 0.012, -4e-3]], 0.0145, a), sph(0.0145, a, s * 0.07, 0.262 + s * 0.012, -4e-3, 1, 9)));
+      for (let i = 0; i < 40; i++) {
+        const t2 = i * 2.4, y = 0.17 + i * 28e-4, r = 0.036 * Math.sqrt(Math.max(0.05, 1 - ((y - 0.225) / 0.072) ** 2));
+        cyl(3e-4, 12e-4, 0.011, W3, Math.sin(t2) * r, y, Math.cos(t2) * r - 4e-3, Math.cos(t2) * PI2, 0, -Math.sin(t2) * PI2, 4);
+      }
+      for (let i = 0; i < 6; i++) sph(9e-3, b, Math.sin(i * 1.047) * 9e-3, 0.3, Math.cos(i * 1.047) * 9e-3 - 4e-3, 1, 7);
+      sph(7e-3, "#ffe14a", 0, 0.306, -4e-3, 1, 7);
+      arch(dk);
+      break;
+    case "pumpkin":
+      for (let i = 0; i < 10; i++) sph(0.058, i & 1 ? a : dim(a, 0.9), Math.sin(i * 0.628) * 0.068 * hs, 0.1, Math.cos(i * 0.628) * 0.078 * hs - 4e-3, [1, 1.05, 1], 12);
+      cyl(0.011, 0.016, 0.042, b, 0, 0.17, -4e-3, 0.2, 0, 0.15, 7);
+      each((s) => cut([[-0.015, 0], [0.015, 0], [0, 0.025]], 6e-3, "#2a1408", s * 0.036, 0.105, 0.125 * hs, 0, s * 0.3));
+      cut([[-0.05, 0.012], [-0.03, 2e-3], [-0.02, 0.011], [-8e-3, 0], [8e-3, 0], [0.02, 0.011], [0.03, 2e-3], [0.05, 0.012], [0.03, -0.014], [0, -0.022], [-0.03, -0.014]], 8e-3, "#2a1408", 0, 0.088, 0.128 * hs);
+      break;
+    case "snowman":
+      arch(dk);
+      sph(0.052, a, 0, 0.172, -4e-3);
+      sph(0.036, a, 0, 0.242, -4e-3);
+      tor(0.034, 9e-3, b, 0, 0.21, -4e-3, PI2);
+      cut([[-8e-3, 0], [8e-3, 0], [0.01, -0.045], [-6e-3, -0.045]], 6e-3, b, 0.02, 0.212, 0.036, 0.15, 0.3, 0.1);
+      cyl(0, 6e-3, 0.034, "#ff8a1f", 0, 0.242, 0.045, PI2, 0, 0, 8);
+      each((s) => (sph(45e-4, dk, s * 0.013, 0.254, 0.029, 1, 7), tube3([[s * 0.045, 0.18, -4e-3], [s * 0.08, 0.205, 0], [s * 0.105, 0.225, 4e-3]], 28e-4, "#6b4a2a")));
+      for (let i = 0; i < 3; i++) sph(5e-3, dk, 0, 0.19 - i * 0.017, 0.045 - (i - 1) ** 2 * 3e-3, 1, 7);
+      cyl(0.04, 0.04, 5e-3, dk, 0, 0.268, -4e-3);
+      cyl(0.025, 0.025, 0.036, dk, 0, 0.288, -4e-3);
+      break;
+    case "lampshade":
+      add5(new THREE12.CylinderGeometry(0.085, 0.16, 0.16, 30, 1, true), a, 0, 0.125, -4e-3);
+      add5(new THREE12.CylinderGeometry(0.084, 0.159, 0.16, 30, 1, true), "#fff6da", 0, 0.125, -4e-3, 0, 0, Math.PI, [-1, -1, 1]);
+      cyl(0.084, 0.084, 3e-3, "#fff6da", 0, 0.203, -4e-3);
+      tor(0.16, 5e-3, b, 0, 0.045, -4e-3, PI2);
+      tor(0.085, 4e-3, b, 0, 0.205, -4e-3, PI2);
+      for (let i = 0; i < 30; i++) cyl(2e-3, 2e-3, 0.024, b, Math.sin(i * 0.2094) * 0.16, 0.033, Math.cos(i * 0.2094) * 0.16 - 4e-3, 0, 0, 0, 5);
+      K9.m = 1;
+      sph(0.01, gold, 0, 0.215, -4e-3);
+      break;
+    case "foil":
+      K9.m = 1;
+      for (let i = 0; i < 6; i++) cyl(Math.max(1e-3, 0.1 - (i + 1) * 0.0172), 0.106 - i * 0.017, 0.034, i & 1 ? a : dim(a, 0.86), Math.sin(i * 2) * 3e-3, 0.077 + i * 0.031, Math.cos(i * 2) * 3e-3 - 4e-3, 0, i * 0.7, 0, 7, S5);
+      tor(0.108, 0.011, a, 0, 0.066, -4e-3, PI2, 0, 0, [hs, 1.12 * hs, 1], Math.PI * 2, 9);
+      break;
+    case "cheese":
+      cut([[-0.13, 0], [0.13, 0], [0.13, 0.05], [-0.13, 0.095]], 0.22, a, 0, 0.09, -0.115);
+      for (const [x, y, z, r] of [[-0.08, 0.13, 0.106, 0.016], [0.02, 0.125, 0.106, 0.021], [0.09, 0.115, 0.106, 0.011], [-0.03, 0.108, 0.106, 9e-3]]) cyl(r, r, 2e-3, dim(a, 0.72), x, y, z, PI2);
+      for (const [x, z, r] of [[-0.06, 0.02, 0.022], [0.05, -0.05, 0.026], [0.07, 0.06, 0.015]]) cyl(r, r, 2e-3, dim(a, 0.72), x, 0.163 - (x + 0.13) * 0.173 + 25e-4, z, 0, 0, -0.17);
+      break;
+    case "soda":
+      dome(0.11, a, 0, 0.058, -4e-3, [hs, 1.04, 1.1 * hs]);
+      cyl(0.113, 0.113, 0.012, dim(a, 0.8), 0, 0.06, -4e-3, 0, 0, 0, 30, S5);
+      each((s) => {
+        K9.m = 1;
+        cyl(0.03, 0.03, 0.1, b, s * 0.145, 0.105, -4e-3);
+        cyl(0.026, 0.03, 8e-3, "#dfe3e8", s * 0.145, 0.159, -4e-3);
+        K9.m = 0;
+        cyl(0.0305, 0.0305, 0.03, W3, s * 0.145, 0.105, -4e-3);
+        tor(0.033, 5e-3, dk, s * 0.145, 0.078, -4e-3, PI2);
+        tube3([[s * 0.145, 0.16, -4e-3], [s * 0.15, 0.19, 0.03], [s * 0.12, 0.09, 0.1], [s * 0.06, -0.02, 0.125], [s * 6e-3, -0.048, 0.118]], 35e-4, "#e9f3ff");
+      });
+      break;
+    case "nightcap":
+      dome(0.105, a, 0, 0.058, -4e-3, [hs, 1.02, 1.1 * hs]);
+      for (let i = 0; i < 9; i++) sph(0.066 - i * 6e-3, i & 1 ? b : a, 0.02 + i * 0.0145, 0.135 + Math.sin(i * 0.42) * 0.04 - (i > 5 ? (i - 5) * 0.024 : 0), -0.02 - i * 8e-3, 1, 12);
+      sph(0.024, W3, 0.15, 0.048, -0.088);
+      tor(0.103, 0.017, W3, 0, 0.062, -4e-3, PI2, 0, 0, [hs, 1.11 * hs, 1]);
+      break;
+    case "laurel":
+      K9.m = 1;
+      tor(0.104, 3e-3, a, 0, 0.084, -4e-3, PI2 - 0.1, 0, 0, [hs, 1.12 * hs, 1], Math.PI * 2);
+      each((s) => {
+        for (let i = 0; i < 9; i++) {
+          const t2 = s * (0.22 + i * 0.29), X = Math.sin(t2) * 0.107 * hs, Z4 = Math.cos(t2) * 0.121 * hs - 4e-3, y = 0.094 - Math.cos(t2) * -0.01;
+          each((q) => add5(new THREE12.SphereGeometry(0.013, 9, 6), i & 1 ? a : dim(a, 0.86), X * 1.02, y + q * 0.012, Z4 * 1.02, 0, t2, s * -q * 0.62, [1.75, 0.62, 0.3]));
+        }
+      });
+      break;
+    case "brolly":
+      arch(dk);
+      cyl(3e-3, 3e-3, 0.09, "#c3c8ce", 0, 0.185, -4e-3);
+      for (let i = 0; i < 8; i++) {
+        const g = new THREE12.SphereGeometry(0.23, 5, 6, i * Math.PI / 4, Math.PI / 4, 0, 0.95), q = i & 1 ? a : b;
+        add5(g, q, 0, 0.055, -4e-3, 0, 0, 0, [1, 0.78, 1]);
+        const h = new THREE12.SphereGeometry(0.227, 5, 6, i * Math.PI / 4, Math.PI / 4, 0, 0.95).toNonIndexed(), P = h.attributes.position;
+        /* the inside: the same skin, turned to face down */
+        for (let k = 0; k < P.count; k += 3) {
+          const v = [P.getX(k), P.getY(k), P.getZ(k)];
+          P.setXYZ(k, P.getX(k + 1), P.getY(k + 1), P.getZ(k + 1));
+          P.setXYZ(k + 1, ...v);
+        }
+        h.computeVertexNormals();
+        add5(h, dim(q, 0.75), 0, 0.055, -4e-3, 0, 0, 0, [1, 0.78, 1]);
+      }
+      sph(7e-3, dk, 0, 0.238, -4e-3, 1, 8);
+      break;
+    case "mirror":
+      dome(0.105, "#4a5262", 0, 0.056, -4e-3, [hs, 1.04, 1.1 * hs]);
+      K9.m = 1;
+      for (let j = 0; j < 8; j++) for (let i = 0, n = Math.max(5, Math.round(26 * Math.sin(0.1 + j * 0.2))); i < n; i++) {
+        const u = 0.1 + j * 0.2, t2 = i / n * Math.PI * 2;
+        add5(new THREE12.BoxGeometry(0.0205, 0.0195, 4e-3).rotateX(u - PI2), (i * 7 + j * 3) % 5 ? a : b, Math.sin(u) * Math.sin(t2) * 0.107 * hs, 0.056 + Math.cos(u) * 0.111, Math.sin(u) * Math.cos(t2) * 0.118 * hs - 4e-3, 0, t2, 0);
+      }
+      cyl(0.108, 0.108, 0.014, "#8f97a5", 0, 0.054, -4e-3, 0, 0, 0, 30, S5);
+      break;
+    case "aviatorcap":
+      dome(0.106, a, 0, 0.056, -4e-3, [hs, 1.03, 1.1 * hs], 1.66);
+      each((s) => {
+        cut([[-0.03, 0.05], [0.035, 0.05], [0.03, -0.05], [0.01, -0.075], [-0.018, -0.06]], 9e-3, a, s * 0.1 * hs + (s < 0 ? 0 : -9e-3 * 0), 0.012, -4e-3, 0, PI2 * 1, 0);
+        sph(0.017, b, s * 0.106 * hs, 0.062, -4e-3, [0.4, 1, 1], 9);
+        K9.m = 1;
+        tor(0.026, 6e-3, "#c9a24a", s * 0.034, 0.112, 0.103 * hs, -0.35, s * 0.25);
+        cyl(0.025, 0.025, 4e-3, "#8fc4d8", s * 0.034, 0.112, 0.103 * hs, PI2 - 0.35, 0, -s * 0.25);
+        K9.m = 0;
+      });
+      cyl(0.109, 0.109, 0.016, dk, 0, 0.1, -4e-3, -0.05, 0, 0, 30, [0.94 * hs, 1, 1.04 * hs]);
+      box5(6e-3, 4e-3, 0.17, dim(a, 0.8), 0, 0.165, -0.01);
+      break;
+    case "bowler":
+      dome(0.105, a, 0, 0.078, -4e-3, [hs, 0.98, 1.1 * hs]);
+      cyl(0.1055, 0.1055, 0.03, b, 0, 0.082, -4e-3, 0, 0, 0, 30, S5);
+      brim(0.15, 0.15, 0.068, (r, t2) => r > 0.8 ? 0.012 * Math.abs(Math.sin(t2)) + 2e-3 : 0, a);
+      if (c.feather) cut([[0, 0], [0.02, 0.03], [0.022, 0.08], [6e-3, 0.115], [-6e-3, 0.07], [-5e-3, 0.02]], 3e-3, c.feather, 0.108, 0.08, 0.02, 0, 1.4, -0.35);
+      break;
+    case "boater":
+      cyl(0.1, 0.104, 0.062, a, 0, 0.1, -4e-3, 0, 0, 0, 30, S5);
+      cyl(0.1052, 0.1055, 0.028, b, 0, 0.088, -4e-3, 0, 0, 0, 30, S5);
+      cyl(0.106, 0.106, 8e-3, W3, 0, 0.088, -4e-3, 0, 0, 0, 30, S5);
+      cyl(0.165, 0.165, 9e-3, a, 0, 0.07, -4e-3, 0, 0, 0, 34, [1, 1, 1.08]);
+      break;
+    case "pigeon":
+      sph(0.045, a, 0, 0.165, -0.02, [0.95, 0.9, 1.5]);
+      sph(0.026, "#4a6a5c", 0, 0.198, 0.028, [1, 1.35, 1]);
+      sph(0.023, dim(a, 0.8), 0, 0.232, 0.038);
+      cyl(0, 6e-3, 0.024, dk, 0, 0.229, 0.068, PI2, 0, 0, 8);
+      sph(5e-3, W3, 0, 0.234, 0.058, 1, 7);
+      each((s) => {
+        sph(0.03, dim(a, 1.12), s * 0.036, 0.17, -0.03, [0.35, 0.75, 1.5]);
+        for (const z of [-0.045, -0.065]) box5(4e-3, 0.034, 9e-3, b, s * 0.0465, 0.168, z, 0.3);
+        sph(4e-3, "#ff8a1f", s * 0.02, 0.236, 0.045, 1, 7);
+        tube3([[s * 0.015, 0.13, 0], [s * 0.016, 0.116, 6e-3]], 3e-3, "#e5707a");
+      });
+      cut([[-0.018, 0], [0.018, 0], [0.026, -0.06], [-0.026, -0.06]], 5e-3, dim(a, 0.72), 0, 0.16, -0.075, 1.35);
+      arch(dk, 25e-4);
+      break;
+    case "napcat": {
+      tor(0.05, 0.033, a, 0, 0.142, -0.01, PI2, 0, 0, [1, 1.05, 1]);
+      sph(0.04, a, 0, 0.14, -0.01, [1.1, 0.7, 1.1]);
+      sph(0.03, a, 0.035, 0.16, 0.05, [1.1, 0.9, 1]);
+      each((s) => cyl(0, 0.011, 0.022, a, 0.035 + s * 0.017, 0.188, 0.045, 0, 0, -s * 0.2, 4));
+      each((s) => tube3([[0.035 + s * 0.017, 0.163, 0.077], [0.035 + s * 0.011, 0.159, 0.08], [0.035 + s * 5e-3, 0.163, 0.081]], 12e-4, dk));
+      sph(35e-4, "#ff8aa0", 0.035, 0.156, 0.081, 1, 6);
+      tube3([[-0.07, 0.145, -0.03], [-0.085, 0.15, 0.03], [-0.045, 0.15, 0.07], [0, 0.146, 0.078]], 0.0115, b);
+      for (let i = 0; i < 5; i++) tor(0.0335, 4e-3, b, -Math.sin(i * 0.5 - 1.6) * 0.05, 0.142, -0.01 + Math.cos(i * 0.5 - 1.6) * -0.05, 0, i * 0.5 - 1.6 + PI2, 0);
+      arch(dk, 25e-4);
+      break;
+    }
+    case "octo":
+      sph(0.108, a, 0, 0.13, -4e-3, [hs, 0.95, 1.08 * hs], 20);
+      for (let i = 0; i < 8; i++) {
+        const t2 = i * 0.785 + 0.39, S2 = Math.sin(t2), C2 = Math.cos(t2) * 1.1;
+        tube3([[S2 * 0.085, 0.085, C2 * 0.085], [S2 * 0.12, 0.05, C2 * 0.12], [S2 * 0.138, 0.01, C2 * 0.135], [S2 * 0.165, 6e-3, C2 * 0.16], [S2 * 0.172, 0.03, C2 * 0.168]], 0.0135, i & 1 ? a : dim(a, 0.9));
+        for (let k = 0; k < 3; k++) sph(4e-3, b, S2 * (0.138 + k * 8e-3), 0.043 - k * 0.016, C2 * (0.135 + k * 8e-3), 1, 6);
+      }
+      each((s) => (sph(0.024, W3, s * 0.04, 0.14, 0.1 * hs), sph(0.012, dk, s * 0.038, 0.138, 0.12 * hs, 1, 8)));
+      break;
+    case "ufo":
+      arch(dk, 25e-4);
+      cyl(2e-3, 2e-3, 0.05, "#c3c8ce", 0, 0.16, -4e-3, 0, 0, 0, 6);
+      K9.m = 1;
+      sph(0.1, a, 0, 0.205, -4e-3, [1, 0.24, 1], 24);
+      cyl(0.045, 0.058, 0.014, dim(a, 0.8), 0, 0.184, -4e-3);
+      K9.m = 2;
+      dome(0.043, b, 0, 0.217, -4e-3, [1, 1, 1]);
+      for (let i = 0; i < 10; i++) sph(7e-3, ["#ffe14a", "#ff5f9a", "#5ee0ff"][i % 3], Math.sin(i * 0.628) * 0.093, 0.203, Math.cos(i * 0.628) * 0.093 - 4e-3, 1, 7);
+      break;
+    case "cone9":
+      arch(dk);
+      cyl(0.055, 0.02, 0.09, "#d9a05a", 0, 0.24, -4e-3, Math.PI, 0, 0, 18);
+      sph(0.06, a, 0, 0.17, -4e-3, [1, 0.85, 1]);
+      for (let i = 0; i < 9; i++) sph(0.018, a, Math.sin(i * 0.698) * 0.053, 0.19 - (i % 3) * 5e-3, Math.cos(i * 0.698) * 0.053 - 4e-3, 1, 8);
+      for (let i = 0; i < 5; i++) tor(0.05 - i * 7e-3, 15e-4, "#b97f3c", 0, 0.205 + i * 0.017, -4e-3, PI2);
+      tube3([[0.045, 0.16, 0.03], [0.055, 0.135, 0.045], [0.056, 0.115, 0.05]], 7e-3, a);
+      sph(9e-3, a, 0.056, 0.112, 0.05, 1, 8);
+      break;
+    case "popcorn":
+      arch(dk, 25e-4);
+      for (let i = 0; i < 16; i++) add5(new THREE12.CylinderGeometry(0.066, 0.05, 0.085, 3, 1, true, i * 0.3927, 0.3927), i & 1 ? a : W3, 0, 0.172, -4e-3);
+      for (let i = 0; i < 34; i++) {
+        const t2 = i * 2.4, r = Math.sqrt(i / 34) * 0.062;
+        sph(0.0145, i % 3 ? "#fff3cf" : "#ffe08a", Math.sin(t2) * r, 0.219 + (0.062 - r) * 0.45, Math.cos(t2) * r - 4e-3, 1, 6);
+      }
+      sph(0.011, "#fff3cf", 0.075, 0.128, 0.05, 1, 6);
+      break;
+    case "plantpot":
+      cyl(0.112, 0.1, 0.075, a, 0, 0.095, -4e-3, 0, 0, 0, 28, S5);
+      cyl(0.122, 0.122, 0.022, dim(a, 1.12), 0, 0.137, -4e-3, 0, 0, 0, 28, S5);
+      cyl(0.11, 0.11, 6e-3, "#4a3222", 0, 0.147, -4e-3, 0, 0, 0, 28, S5);
+      for (let i = 0; i < 11; i++) {
+        const t2 = i * 2.4, r = 0.035 + (i % 4) * 0.026, y = 0.235 - (i % 4) * 0.012, S2 = Math.sin(t2), C2 = Math.cos(t2);
+        tube3([[0, 0.147, -4e-3], [S2 * r * 0.4, (0.147 + y) / 2 + 0.02, C2 * r * 0.4 - 4e-3], [S2 * r, y, C2 * r - 4e-3]], 22e-4, "#3a7a34");
+        add5(new THREE12.SphereGeometry(0.026, 9, 6), i & 1 ? b : dim(b, 0.82), S2 * r * 1.2, y, C2 * r * 1.2 - 4e-3, 0.3, t2, 0, [0.85, 0.16, 1.35]);
+      }
+      break;
+    case "arrow":
+      each((s) => cyl(4e-3, 4e-3, 0.13, a, s * 0.155, 0.062, -4e-3, 0, 0, PI2, 8));
+      add5(new THREE12.TorusGeometry(0.106, 25e-4, 6, 26, Math.PI), dk, 0, 0.062, -4e-3, 0, 0, 0, [hs, 0.97, 1]);
+      cyl(0, 0.016, 0.036, "#8f97a5", -0.236, 0.062, -4e-3, 0, 0, PI2, 4);
+      for (let i = 0; i < 3; i++) {
+        const t2 = i * 2.094;
+        cut([[0, 0], [0.045, 0], [0.058, 0.02], [0.012, 0.02]], 2e-3, i ? b : W3, 0.17, 0.062, -4e-3, t2);
+      }
+      break;
+    case "nest":
+      for (let i = 0; i < 7; i++) tor(0.076 + (i % 3) * 0.011, 0.0135, i & 1 ? a : dim(a, 0.78), 0, 0.118 + i * 65e-4, -4e-3, PI2 + (i % 3 - 1) * 0.1, (i % 2 - 0.5) * 0.14, 0, [hs, 1.08 * hs, 1], Math.PI * 2, 17);
+      cyl(0.08, 0.075, 0.02, dim(a, 0.6), 0, 0.12, -4e-3, 0, 0, 0, 20, S5);
+      for (let i = 0; i < 16; i++) cyl(18e-4, 18e-4, 0.07, dim(a, 1.15), Math.sin(i * 2.4) * 0.09, 0.135 + (i % 4) * 6e-3, Math.cos(i * 2.4) * 0.095, 1.3 + i % 3 * 0.2, i * 2.4 + 1.2, 0, 4);
+      for (let i = 0; i < 3; i++) sph(0.023, b, Math.sin(i * 2.094) * 0.028, 0.156, Math.cos(i * 2.094) * 0.028 - 4e-3, [1, 1.25, 1]);
+      break;
+    case "candles":
+      tor(0.1, 0.021, a, 0, 0.09, -4e-3, PI2, 0, 0, [hs, 1.12 * hs, 1]);
+      for (let i = 0; i < 26; i++) sph(0.0125, i % 5 ? dim(a, 0.8 + (i % 3) * 0.2) : b, Math.sin(i * 0.2417) * 0.108 * hs, 0.092 + (i % 3) * 7e-3, Math.cos(i * 0.2417) * 0.121 * hs - 4e-3, 1, 6);
+      for (let i = 0; i < 6; i++) {
+        const X = Math.sin(i * 1.047 + 0.5) * 0.1 * hs, Z4 = Math.cos(i * 1.047 + 0.5) * 0.112 * hs - 4e-3;
+        cyl(7e-3, 7e-3, 0.055, W3, X, 0.135, Z4, 0, 0, 0, 9);
+        K9.m = 2;
+        sph(75e-4, "#ffb02e", X, 0.173, Z4, [0.75, 1.7, 0.75], 7);
+        K9.m = 0;
+      }
+      break;
+    case "scrunch":
+      arch(a, 0.0085);
+      each((s) => cut([[0, 0], [s * 0.035, 0.045], [s * 0.045, 0.04], [s * 0.014, -6e-3]], 0.013, a, 0, 0.148, 0, 0, 0, s * 0.1));
+      sph(0.016, dim(a, 0.85), 0, 0.15, 6e-3);
+      for (let i = -3; i <= 3; i++) if (i) sph(5e-3, b, Math.sin(i * 0.36) * 0.105 * hs, 0.03 + Math.cos(i * 0.36) * 0.115, 8e-3, 1, 6);
+      break;
+    /* ==== masks ==== */
+    case "clownnose":
+      K9.m = c.glow ? 2 : 0;
+      sph(0.022, a, 0, -8e-3, 0.124, 1, 16);
+      break;
+    case "bill":
+      sph(0.036, a, 0, -0.03, 0.128, [1.05, 0.34, 1.15], 16);
+      sph(0.032, dim(a, 0.85), 0, -0.043, 0.12, [1, 0.28, 1.05], 14);
+      each((s) => sph(28e-4, dim(a, 0.5), s * 0.01, -0.0195, 0.137, 1, 6));
+      add5(new THREE12.CylinderGeometry(0.102, 0.102, 4e-3, 30, 1, true), dk, 0, -0.02, -4e-3, 0.05, 0, 0, [hs, 1, 1.09 * hs]);
+      break;
+    case "snout":
+      cyl(0.025, 0.029, 0.03, a, 0, -0.012, 0.12, PI2, 0, 0, 22, [1.2, 1, 0.92]);
+      each((s) => sph(6e-3, dim(a, 0.55), s * 0.0115, -0.012, 0.135, [0.8, 1.3, 0.4], 9));
+      add5(new THREE12.CylinderGeometry(0.102, 0.102, 4e-3, 30, 1, true), dk, 0, 0, -4e-3, 0.02, 0, 0, [hs, 1, 1.09 * hs]);
+      break;
+    case "plague":
+      add5(new THREE12.SphereGeometry(0.1, 22, 14, 0.35, Math.PI - 0.7, 0.75, 1.35), a, 0, 0.004, 0.012, 0, 0, 0, [0.96 * hs, 1.05, 1.06]);
+      for (let i = 0; i < 7; i++) sph(0.032 - i * 36e-4, i & 1 ? a : dim(a, 0.88), 0, -0.014 - i * i * 11e-4, 0.112 + i * 0.019, [0.85, 0.9, 1.1], 11);
+      each((s) => {
+        K9.m = 1;
+        tor(0.021, 5e-3, b, s * 0.037, 0.02, 0.107, 0, s * 0.3);
+        cyl(0.02, 0.02, 4e-3, "#5a1a1a", s * 0.037, 0.02, 0.107, PI2, 0, -s * 0.3);
+        K9.m = 0;
+      });
+      add5(new THREE12.CylinderGeometry(0.103, 0.103, 0.012, 30, 1, true), dk, 0, 0.02, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      break;
+    case "masque": {
+      const E2 = [[0, 0.016], [0.02, 0.026], [0.05, 0.034], [0.086, 0.046], [0.074, 0.012], [0.054, -0.012], [0.026, -0.014], [0, -4e-3]];
+      each((s) => {
+        cut(E2.map(([u, v]) => [u * s, v]), 5e-3, a, 0, 0.018, 0.108, 0, s * 0.34);
+        cut([[0.02, 4e-3], [0.034, 0.011], [0.05, 9e-3], [0.052, 1e-3], [0.034, -5e-3], [0.022, -4e-3]].map(([u, v]) => [u * s, v]), 7e-3, "#131318", 0, 0.018, 0.1075, 0, s * 0.34);
+        K9.m = 1;
+        for (let i = 1; i < 7; i++) sph(3e-3, b, s * E2[i][0] * 0.94, 0.018 + E2[i][1] * 0.94, 0.115 - E2[i][0] * 0.35, 1, 6);
+        K9.m = 0;
+      });
+      sph(8e-3, b, 0, 0.032, 0.117, [1, 1.3, 0.6], 9);
+      if (c.plume) for (let i = 0; i < 5; i++) cut([[0, 0], [0.012, 0.03], [0.013, 0.075], [0, 0.1], [-9e-3, 0.06], [-6e-3, 0.02]], 3e-3, i & 1 ? b : c.plume, 0.062, 0.048, 0.088 + i * 45e-4, 0, 0.4, 0.45 - i * 0.24);
+      add5(new THREE12.CylinderGeometry(0.103, 0.103, 5e-3, 30, 1, true), dk, 0, 0.028, -4e-3, 0, 0, 0, [hs, 1, 1.08 * hs]);
+      break;
+    }
+    case "beard": {
+      const long = c.long ? 1 : 0;
+      for (let j = 0; j < (long ? 6 : 3); j++) for (let i = -5; i <= 5; i++) {
+        const t2 = i * 0.23, w2 = Math.max(0.12, 1 - j * (long ? 0.16 : 0.2));
+        if (!j && Math.abs(i) < 2) continue;
+        sph(0.0165, (i + j & 1) ? a : dim(a, 0.9), Math.sin(t2) * 0.09 * w2 * hs, -0.05 - j * 0.0185 + (1 - Math.cos(t2)) * 0.045 * w2, 0.012 + Math.cos(t2) * 0.082 - j * 2e-3, [1, 1.25, 0.85], 7);
+      }
+      each((s) => {
+        for (let i = 0; i < 5; i++) sph(0.0098 - i * 12e-4, a, s * (6e-3 + i * 95e-4), -0.034 - i * i * 7e-4, 0.107 - i * 35e-4, 1, 7);
+        tube3([[s * 0.086 * hs, -0.03, 0.03], [s * 0.092 * hs, 5e-3, 0.012], [s * 0.095 * hs, 0.03, 0]], 6e-3, a);
+      });
+      break;
+    }
+    case "tash":
+      each((s) => {
+        const L4 = c.curl ? [[4e-3, 0], [0.018, -4e-3], [0.036, -1e-3], [0.05, 0.012], [0.05, 0.026], [0.04, 0.027]] : c.droop ? [[4e-3, 0], [0.018, -4e-3], [0.034, -0.02], [0.038, -0.05], [0.036, -0.072]] : [[4e-3, 0], [0.014, -2e-3], [0.026, -7e-3], [0.036, -0.013]];
+        L4.forEach(([u, v], i) => {
+          const [u2, v2] = L4[Math.min(L4.length - 1, i + 1)], r = (c.curl ? 0.0075 : c.droop ? 0.0078 : 0.0098) * (1 - i / L4.length * 0.72);
+          for (let k = 0; k < 3; k++) sph(r, a, s * (u + (u2 - u) * k / 3), -0.034 + v + (v2 - v) * k / 3, 0.109 - (u + (u2 - u) * k / 3) ** 2 * 6, 1, 7);
+        });
+      });
+      break;
+    case "gasmask":
+      add5(new THREE12.SphereGeometry(0.103, 24, 14, 0.3, Math.PI - 0.6, 0.85, 1.6), a, 0, 0, 0.01, 0, 0, 0, [0.95 * hs, 1.05, 1.06]);
+      each((s) => {
+        K9.m = 1;
+        tor(0.026, 6e-3, "#4a4f58", s * 0.037, 0.02, 0.109, 0, s * 0.3);
+        cyl(0.025, 0.025, 4e-3, b, s * 0.037, 0.02, 0.109, PI2, 0, -s * 0.3);
+        K9.m = 0;
+        cyl(0.024, 0.024, 0.03, dk, s * 0.052, -0.05, 0.095, PI2, 0, -s * 0.75);
+        cyl(0.02, 0.02, 0.032, "#7c848f", s * 0.053, -0.0505, 0.0965, PI2, 0, -s * 0.75);
+        tube3([[s * 0.09, 0.03, 0.05], [s * 0.103, 0.04, 0], [s * 0.05, 0.05, -0.108]], 5e-3, dk);
+      });
+      cyl(0.02, 0.023, 0.03, dk, 0, -0.045, 0.125, PI2);
+      break;
+    case "robo":
+      K9.m = 1;
+      box5(0.155 * hs, 0.135, 0.02, a, 0, -2e-3, 0.107);
+      each((s) => box5(0.012, 0.13, 0.1, dim(a, 0.85), s * 0.084 * hs, -2e-3, 0.06));
+      box5(0.09, 0.022, 6e-3, "#22262c", 0, -0.045, 0.117);
+      for (let i = -3; i <= 3; i++) box5(3e-3, 0.022, 9e-3, a, i * 0.0125, -0.045, 0.117);
+      cyl(5e-3, 9e-3, 0.02, dim(a, 0.8), 0, -0.01, 0.125, PI2, 0, 0, 4);
+      K9.m = 2;
+      each((s) => box5(0.036, 0.022, 6e-3, b, s * 0.036, 0.025, 0.117));
+      break;
+    /* ==== glasses ==== */
+    case "wrap":
+      add5(new THREE12.CylinderGeometry(0.107, 0.104, 0.034, 30, 1, false, -1.2, 2.4), a, 0, 0.02, 0, 0, 0, 0, [0.95 * hs, 1, 1.03]);
+      K9.m = 1;
+      add5(new THREE12.CylinderGeometry(0.1085, 0.1055, 0.026, 30, 1, false, -1.14, 2.28), b, 0, 0.02, 0, 0, 0, 0, [0.95 * hs, 1, 1.03]);
+      break;
+    case "hexa":
+    case "bigsq":
+    case "bloom":
+    case "moony":
+    case "cash":
+    case "flamey":
+    case "googly":
+    case "spiral":
+    case "ticket": {
+      const k = c.kit, y = 0.018, z = 0.1;
+      each((s) => {
+        const X = s * 0.036, ring = (P, f) => (cut(P, 5e-3, a, X, y, z - 2e-3), K9.m = 1, cut(P.map(([u, v]) => [u * f, v * f]), 6e-3, b, X, y, z - 1e-3), K9.m = 0);
+        if (k === "hexa") ring(Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.047) * 0.028, Math.sin(i * 1.047) * 0.028]), 0.84);
+        else if (k === "bigsq") ring([[-0.032, -0.026], [0.03, -0.029], [0.036, 0.02], [0.03, 0.026], [-0.03, 0.026], [-0.034, 0.02]].map(([u, v]) => [u * s, v]), 0.86);
+        else if (k === "ticket") ring([[-0.026, -0.018], [0.026, -0.018], [0.034, 0], [0.026, 0.018], [-0.026, 0.018], [-0.034, 0]], 0.72);
+        else if (k === "moony") ring(Array.from({ length: 22 }, (_, i) => {
+          const t2 = i < 13 ? 0.7 + i / 12 * 4.88 : 5.3 - (i - 13) / 8 * 4.3, r = i < 13 ? 0.031 : 0.021, o = i < 13 ? 0 : 0.012;
+          return [s * -(o + Math.cos(t2) * r) * -1, Math.sin(t2) * r];
+        }), 0.86), cyl(0.012, 0.012, 3e-3, b, X + s * 0.006, y, z - 1e-3, PI2);
+        else if (k === "flamey") ring([[-0.028, -4e-3], [-0.014, -0.02], [0.012, -0.02], [0.03, -5e-3], [0.034, 0.03], [0.02, 0.018], [0.012, 0.04], [0, 0.02], [-0.01, 0.034], [-0.016, 0.016], [-0.03, 0.024]].map(([u, v]) => [u * s, v]), 0.7);
+        else if (k === "bloom") {
+          for (let i = 0; i < 7; i++) sph(0.0125, a, X + Math.sin(i * 0.8976) * 0.024, y + Math.cos(i * 0.8976) * 0.024, z, [1, 1, 0.35], 9);
+          K9.m = 1;
+          cyl(0.018, 0.018, 7e-3, b, X, y, z + 2e-3, PI2);
+          K9.m = 0;
+        } else if (k === "cash") {
+          for (const [o, t2] of [[7.5e-3, 0.6], [-7.5e-3, 0.6 + Math.PI]]) tor(0.0095, 38e-4, a, X, y + o, z, 0, 0, t2, [1.35, 0.85, 1], 4.2);
+          box5(45e-4, 0.05, 5e-3, a, X, y, z);
+        } else if (k === "googly") {
+          tor(0.031, 3e-3, a, X, y, z);
+          cyl(0.031, 0.031, 4e-3, W3, X, y, z, PI2);
+          cyl(0.014, 0.014, 5e-3, dk, X + s * 8e-3, y - 0.011 * s, z + 2e-3, PI2);
+        } else {
+          tor(0.03, 35e-4, a, X, y, z);
+          cyl(0.03, 0.03, 3e-3, b, X, y, z, PI2);
+          tube3(Array.from({ length: 26 }, (_, i) => [X + Math.cos(i * 0.62) * i * 105e-5, y + Math.sin(i * 0.62) * i * 105e-5, z + 3e-3]), 2e-3, a);
+        }
+        box5(3e-3, 5e-3, 0.1, a, s * 0.071, 0.024, 0.05, 0, s * 0.13, 0);
+      });
+      box5(0.02, 4e-3, 4e-3, a, 0, y + 6e-3, z);
+      break;
+    }
+    case "labgog":
+      add5(new THREE12.CylinderGeometry(0.108, 0.108, 0.056, 30, 1, false, -1.05, 2.1), a, 0, 0.018, 4e-3, 0, 0, 0, [0.92 * hs, 1, 1.04]);
+      K9.m = 1;
+      add5(new THREE12.CylinderGeometry(0.1095, 0.1095, 0.04, 30, 1, false, -0.95, 1.9), b, 0, 0.018, 4e-3, 0, 0, 0, [0.92 * hs, 1, 1.045]);
+      K9.m = 0;
+      add5(new THREE12.CylinderGeometry(0.1045, 0.1045, 0.02, 30, 1, true), dk, 0, 0.022, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      break;
+    case "headset":
+      box5(0.16 * hs, 0.082, 0.06, a, 0, 0.016, 0.115);
+      box5(0.146 * hs, 0.07, 4e-3, dim(a, 0.92), 0, 0.016, 0.146);
+      each((s) => (K9.m = 1, cyl(9e-3, 9e-3, 3e-3, dk, s * 0.052, 0.034, 0.148, PI2), cyl(9e-3, 9e-3, 3e-3, dk, s * 0.052, -4e-3, 0.148, PI2), K9.m = 0));
+      add5(new THREE12.CylinderGeometry(0.106, 0.106, 0.032, 30, 1, true), b, 0, 0.022, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      tor(0.1, 7e-3, b, 0, 0.022, -4e-3, 0, PI2, 0, [1.08, 1.02, 1], Math.PI);
+      break;
+    case "sleepy":
+      add5(new THREE12.CylinderGeometry(0.108, 0.104, 0.05, 30, 1, false, -1.05, 2.1), a, 0, 0.018, 2e-3, 0, 0, 0, [0.93 * hs, 1, 1.04]);
+      each((s) => {
+        tube3([[s * 0.022, 0.014, 0.112], [s * 0.037, 5e-3, 0.108], [s * 0.054, 0.014, 0.1]], 2e-3, b);
+        for (let i = 0; i < 3; i++) tube3([[s * (0.026 + i * 0.011), 7e-3, 0.112 - i * 3e-3], [s * (0.025 + i * 0.013), -1e-3, 0.112 - i * 4e-3]], 15e-4, b);
+      });
+      add5(new THREE12.CylinderGeometry(0.1035, 0.1035, 0.014, 30, 1, true), dim(a, 0.7), 0, 0.022, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      break;
+    case "snorkel":
+      add5(new THREE12.CylinderGeometry(0.11, 0.108, 0.064, 30, 1, false, -0.95, 1.9), a, 0, 0.012, 4e-3, 0, 0, 0, [0.92 * hs, 1, 1.04]);
+      K9.m = 1;
+      add5(new THREE12.CylinderGeometry(0.1115, 0.1095, 0.044, 30, 1, false, -0.84, 1.68), b, 0, 0.016, 4e-3, 0, 0, 0, [0.92 * hs, 1, 1.045]);
+      K9.m = 0;
+      add5(new THREE12.CylinderGeometry(0.1045, 0.1045, 0.02, 30, 1, true), dk, 0, 0.022, -4e-3, 0, 0, 0, [hs, 1, 1.09 * hs]);
+      tube3([[0.012, -0.05, 0.112], [0.06, -0.058, 0.1], [0.108, -0.03, 0.05], [0.116, 0.05, 0.02], [0.114, 0.19, -0.01]], 9e-3, a);
+      cyl(0.0105, 0.0105, 0.045, "#ff6a1a", 0.114, 0.185, -9e-3);
+      break;
+    case "loupe":
+      add5(new THREE12.CylinderGeometry(0.0975, 0.0995, 0.012, 30, 1, true), a, 0, 0.055, -4e-3, 0, 0, 0, [hs, 1, 1.1 * hs]);
+      K9.m = 1;
+      for (let i = 0; i < 3; i++) cyl(0.021 - i * 25e-4, 0.022 - i * 25e-4, 0.022, i & 1 ? b : dk, 0.036, 0.018, 0.105 + i * 0.019, PI2);
+      cyl(0.0145, 0.0145, 3e-3, "#8fd4ff", 0.036, 0.018, 0.156, PI2);
+      tube3([[0.055, 0.052, 0.1], [0.062, 0.04, 0.115], [0.055, 0.026, 0.115]], 3e-3, b);
+      break;
+    /* ==== round your neck: a chain with something hanging on it, and the rest ==== */
+    case "charm": {
+      const N3 = neck9(D, c.low || -0.3), L = N3(0);
+      K9.m = c.cord ? 0 : 1;
+      if (c.cord) tube3(Array.from({ length: 40 }, (_, i) => N3(i / 40 * Math.PI * 2)), 3e-3, c.cord, true, 80);
+      else for (let i = 0; i < 60; i++) add5(new THREE12.TorusGeometry(58e-4, 15e-4, 4, 7), c.chain || a, ...N3(i / 60 * Math.PI * 2), i & 1 ? 0.7 : PI2, i / 60 * 6.28, 0);
+      K9.m = 0;
+      charm9(K9, c.ch, a, b, 0, L[1] + 2e-3, D.fz + 0.016, c.size || 0.026, 0);
+      break;
+    }
+    case "charms": {
+      const N3 = neck9(D, c.low || -0.27);
+      tube3(Array.from({ length: 40 }, (_, i) => N3(i / 40 * Math.PI * 2)), 28e-4, c.cord || "#6b4a2a", true, 80);
+      (c.ch || "star").split(",").forEach((ch, i, L) => {
+        const p = N3((i - (L.length - 1) / 2) * 0.3);
+        charm9(K9, ch, i & 1 ? b : a, i & 1 ? a : b, p[0], p[1], p[2] + 6e-3, 0.017, 0);
+      });
+      break;
+    }
+    case "lights": {
+      const N3 = neck9(D, -0.36);
+      tube3(Array.from({ length: 40 }, (_, i) => N3(i / 40 * Math.PI * 2)), 28e-4, "#2f6a3a", true, 80);
+      K9.m = 2;
+      for (let i = 0; i < 22; i++) {
+        const p = N3(i / 22 * Math.PI * 2);
+        sph(0.0095, [a, b, "#5ee0ff", "#8bd450", "#ff9a2e"][i % 5], p[0], p[1] - 9e-3, p[2] + 2e-3, [0.8, 1.4, 0.8], 7);
+      }
+      break;
+    }
+    case "glowring":
+      K9.m = 2;
+      for (let i = 0; i < 3; i++) tor(0.079 + i * 7e-3, 45e-4, [a, b, "#ffe14a"][i], 0, -0.142 - i * 0.012, -0.04 + i * 4e-3, PI2 + 0.3, 0, 0, [1, 1.05, 1]);
+      break;
+    case "ruff":
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 30; i++) {
+        const t2 = i * 0.2094 + r * 0.1;
+        add5(new THREE12.TorusGeometry(0.0125, 28e-4, 5, 10), r ? b : a, Math.sin(t2) * (0.1 + r * 0.02), -0.125 - r * 6e-3, Math.cos(t2) * (0.1 + r * 0.02) - 0.04, 0, t2 + PI2, 0, [2.6, 1, 1]);
+      }
+      cyl(0.105, 0.075, 0.018, a, 0, -0.128, -0.042);
+      break;
+    case "spikecol":
+      cyl(D.nk * 1.1, D.nk * 1.13, 0.026, a, 0, -0.105, -0.046, 0.1, 0, 0, 24, [1.04, 1, 1]);
+      K9.m = 1;
+      for (let i = 0; i < 12; i++) {
+        const t2 = i * 0.5236, S2 = Math.sin(t2), C2 = Math.cos(t2);
+        cyl(4e-4, 65e-4, 0.024, b, S2 * (D.nk * 1.14 + 0.01), -0.105 - C2 * 6e-3, -0.046 + C2 * (D.nk * 1.12 + 0.01), C2 * PI2, 0, -S2 * PI2, 7);
+      }
+      break;
+    case "necktie9":
+      cyl(D.nk * 1.12, D.nk * 1.2, 0.03, a, 0, -0.12, -0.044, 0.18, 0, 0, 24, [1.05, 1, 1.02]);
+      sph(0.015, dim(a, 0.85), 0, -0.145, D.nk * 1.12 - 0.028, [1.1, 0.9, 0.8]);
+      each((s) => cut([[0, 0], [s * 0.05, -0.03], [s * 0.062, -0.062], [s * 0.012, -0.022]], 6e-3, a, 0, -0.145, D.nk * 1.12 - 0.032, -0.2));
+      for (let i = 0; i < 12; i++) sph(3e-3, b, Math.sin(i * 0.52) * D.nk * 1.19, -0.12, -0.044 + Math.cos(i * 0.52) * D.nk * 1.2, 1, 5);
+      break;
+    case "bibb":
+      cut([[-0.062, 0.02], [-0.045, 0.028], [-0.03, -2e-3], [0, -0.014], [0.03, -2e-3], [0.045, 0.028], [0.062, 0.02], [0.082, -0.06], [0.07, -0.13], [0, -0.155], [-0.07, -0.13], [-0.082, -0.06]], 5e-3, a, 0, -0.19, D.fz + 0.012);
+      if (c.ch) charm9(K9, c.ch, b, c.col3 || W3, 0, -0.225, D.fz + 0.02, 0.05, 0);
+      tor(0.075, 4e-3, b, 0, -0.158, -0.05, PI2 + 0.12, 0, 0, [1.05, 1.05, 1]);
+      break;
+    case "ktie":
+      /* a proper tie, with real keys (or ducks) on it */
+      cut([[-0.019, 0.017], [0.019, 0.017], [0.011, -0.018], [-0.011, -0.018]], 0.02, a, 0, -0.192, D.fz + 2e-3);
+      cut([[-0.012, 0], [0.012, 0], [0.036, -0.25], [0, -0.3], [-0.036, -0.25]], 8e-3, a, 0, -0.205, D.fz + 8e-3);
+      tor(0.072, 5e-3, a, 0, -0.155, -0.046, PI2 + 0.2, 0, 0, [1.05, 1.1, 1]);
+      if (c.ch) for (let i = 0; i < 4; i++) charm9(K9, c.ch, b, "#ff8a1f", 0, -0.248 - i * 0.056, D.fz + 0.019, 0.0095 + i * 25e-4, 0);
+      else for (let i = 0; i < 14; i++) {
+        const y = -0.226 - i * 0.0165, w2 = 0.0135 + (i * 0.0165 + 0.012) * 0.092;
+        box5(w2 * 2, 12e-4, 1e-3, "#8f8c82", 0, y, D.fz + 0.0165);
+        if (i % 7 !== 2 && i % 7 !== 6) box5(w2 * 1.15, 85e-4, 3e-3, b, -w2 * 0.42, y - 1e-4, D.fz + 0.0172);
+      }
+      break;
+    case "binos": {
+      const N3 = neck9(D, -0.36);
+      tube3(Array.from({ length: 40 }, (_, i) => N3(i / 40 * Math.PI * 2)), 4e-3, "#4a3222", true, 80);
+      each((s) => {
+        cyl(0.021, 0.028, 0.075, a, s * 0.033, -0.405, D.fz + 0.045);
+        cyl(0.016, 0.018, 0.03, dk, s * 0.03, -0.36, D.fz + 0.045);
+        K9.m = 1;
+        cyl(0.024, 0.024, 4e-3, b, s * 0.033, -0.443, D.fz + 0.045);
+        K9.m = 0;
+      });
+      cyl(9e-3, 9e-3, 0.05, dk, 0, -0.39, D.fz + 0.045);
+      box5(0.05, 0.02, 0.014, a, 0, -0.38, D.fz + 0.045);
+      break;
+    }
+    case "towel":
+      add5(new THREE12.TorusGeometry(0.085, 0.024, 8, 24, Math.PI), a, 0, -0.143, -0.046, PI2 + 0.1, 0, Math.PI, [1, 1, 1]);
+      each((s) => {
+        const sg = [[0.085, -0.15, -0.045], [0.088, -0.17, D.fz * 0.55], [0.082, -0.215, D.fz + 0.012]];
+        tube3(sg.map(([X, Y2, Z4]) => [s * X, Y2, Z4]), 0.022, a);
+        box5(0.062, 0.2, 0.013, a, s * 0.08, -0.3, D.fz + 0.012);
+        for (const y of [-0.355, -0.372]) box5(0.063, 8e-3, 0.0145, b, s * 0.08, y, D.fz + 0.012);
+      });
+      break;
+    case "tape":
+      tube3([[-0.056, -0.235, D.fz + 0.024], [-0.06, -0.21, D.fz + 0.018], [-0.08, -0.155, 0], [-0.05, -0.145, -0.1], [0.05, -0.145, -0.1], [0.08, -0.155, 0], [0.06, -0.21, D.fz + 0.018], [0.056, -0.235, D.fz + 0.024]], 5e-3, a);
+      each((s) => {
+        const n = s < 0 ? 9 : 12;
+        box5(0.017, n * 0.0155, 3e-3, a, s * 0.056, -0.222 - n * 0.0078, D.fz + 0.026);
+        for (let i = 0; i < n; i++) box5(i % 3 ? 7e-3 : 0.013, 15e-4, 2e-3, b, s * 0.056, -0.23 - i * 0.0155, D.fz + 0.028);
+      });
+      break;
+    case "snakey":
+      tube3([[0.05, -0.33, D.fz + 0.02], [0.075, -0.25, D.fz + 0.02], [0.085, -0.17, 0], [0.05, -0.14, -0.1], [-0.05, -0.14, -0.1], [-0.085, -0.17, 0], [-0.07, -0.24, D.fz + 0.02], [-0.03, -0.3, D.fz + 0.025], [-0.05, -0.38, D.fz + 0.02], [-0.02, -0.44, D.fz + 0.02]], 0.0155, a);
+      sph(0.022, a, 0.046, -0.345, D.fz + 0.026, [0.95, 1.3, 0.75]);
+      each((s) => (sph(5e-3, "#ffe14a", 0.046 + s * 0.011, -0.345, D.fz + 0.042, 1, 7), sph(25e-4, dk, 0.046 + s * 0.011, -0.346, D.fz + 0.0465, 1, 6), tube3([[0.046, -0.372, D.fz + 0.03], [0.046, -0.385, D.fz + 0.034], [0.046 + s * 6e-3, -0.395, D.fz + 0.036]], 12e-4, "#e5383b")));
+      for (let i = 0; i < 7; i++) sph(0.009, b, i < 4 ? 0.056 + i * 8e-3 : -0.078 + (i - 4) * 0.016, i < 4 ? -0.3 + i * 0.028 : -0.215 - (i - 4) * 0.032, D.fz + 0.031 - (i === 3 ? 0.02 : 0), [1, 1.2, 0.5], 7);
+      break;
+    case "headph":
+      add5(new THREE12.TorusGeometry(0.084, 9e-3, 8, 26, Math.PI), a, 0, -0.138, -0.045, PI2 + 0.15, 0, Math.PI);
+      each((s) => {
+        sph(0.036, a, s * 0.074, -0.165, 0.045, [0.62, 1, 1]);
+        sph(0.03, b, s * 0.062, -0.165, 0.045, [0.6, 1, 1]);
+        K9.m = c.glow ? 2 : 1;
+        tor(0.021, 3e-3, c.glow ? b : "#c3c8ce", s * 0.095, -0.165, 0.045, 0, PI2);
+        K9.m = 0;
+        if (c.ears) cyl(0, 0.016, 0.03, a, s * 0.082, -0.12, 0.045, 0, 0, -s * 0.2, 4);
+      });
+      break;
+    /* ==== one earring, the same little shapes ==== */
+    case "echarm":
+      K9.m = 1;
+      sph(35e-4, c.hook || gold, 2e-3, 0, 0, 1, 7);
+      if (c.long) cyl(8e-4, 8e-4, c.long, c.hook || gold, 0, -c.long / 2, 0, 0, 0, 0, 5);
+      K9.m = 0;
+      charm9(K9, c.ch, a, b, -2e-3, -(c.long || 0) - 2e-3, 0, c.size || 0.0125, 1);
+      break;
+    case "tassel":
+      K9.m = 1;
+      cyl(5e-3, 75e-4, 0.011, b, 0, -8e-3, 0, 0, 0, 0, 10);
+      K9.m = 0;
+      for (let i = 0; i < 12; i++) cyl(14e-4, 18e-4, 0.046, i & 1 ? a : dim(a, 0.82), Math.sin(i * 0.5236) * 6e-3, -0.036, Math.cos(i * 0.5236) * 6e-3, 0, 0, 0, 4);
+      break;
+    case "stack3":
+      K9.m = 1;
+      for (let i = 0; i < 3; i++) tor(7e-3 + i * 35e-4, 13e-4, i & 1 ? b : a, 0, -7e-3 - i * 35e-4 + (i ? 0.004 : 0), -i * 5e-3, 0, PI2 + i * 0.15);
+      break;
+    case "ecuff":
+      K9.m = 1;
+      for (let i = 0; i < 3; i++) tor(65e-4, 19e-4, i === 1 ? b : a, -1e-3, 0.014 + i * 0.0115, -6e-3 - i * 1e-3, PI2 - 0.25, 0, 0, 1, Math.PI * 2, 14);
+      sph(3e-3, a, 1e-3, 0, 1e-3, 1, 7);
+      break;
+    case "glowdrop":
+      K9.m = 2;
+      sph(8e-3, a, 0, -0.016, 0, [0.9, 1.35, 0.9], 9);
+      K9.m = 1;
+      cyl(5e-3, 5e-3, 7e-3, b, 0, -4e-3, 0, 0, 0, 0, 8);
+      break;
+    case "bigpeg":
+      K9.m = 1;
+      cyl(0.0095, 0.0095, 0.006, a, 0, 0, 0, 0, 0, PI2, 18);
+      cyl(6e-3, 6e-3, 7e-3, b, 1e-3, 0, 0, 0, 0, PI2, 16);
+      break;
+    /* ==== hands and wrists ==== */
+    case "charmband":
+      K9.m = 1;
+      for (let i = 0; i < 20; i++) tor(38e-4, 11e-4, c.chain || gold, Math.cos(i * 0.314) * (D.wr + 4e-3), Math.sin(i * 0.314) * (D.wr + 4e-3), -0.075, i & 1 ? PI2 : 0, 0, i * 0.314, 1, Math.PI * 2, 7);
+      K9.m = 0;
+      (c.ch || "star").split(",").forEach((ch, i, L) => {
+        const t2 = i / L.length * Math.PI * 2;
+        charm9(K9, ch, [a, b, gold][i % 3], b, Math.cos(t2) * (D.wr + 7e-3), Math.sin(t2) * (D.wr + 7e-3) + 4e-3, -0.075, 8e-3, 1);
+      });
+      break;
+    case "bigcuff":
+      K9.m = c.matte ? 0 : 1;
+      add5(new THREE12.CylinderGeometry(D.wr + 5e-3, D.wr + 8e-3, 0.05, 22), a, 0, 0, -0.088, -PI2);
+      K9.m = 1;
+      for (const z of [-0.066, -0.11]) tor(D.wr + (z > -0.08 ? 6e-3 : 9e-3), 25e-4, b, 0, 0, z);
+      for (let i = 0; i < 5; i++) sph(5e-3, b, Math.cos(i * 1.2566) * (D.wr + 7e-3), Math.sin(i * 1.2566) * (D.wr + 7e-3), -0.088, 1, 8);
+      break;
+    case "wraps":
+      for (let i = 0; i < 6; i++) tor(D.wr + 3e-3, 32e-4, [a, b, dim(a, 0.7)][i % 3], 0, 0, -0.066 - i * 75e-4, i & 1 ? 0.07 : -0.05);
+      each((s) => tube3([[s * 4e-3, -D.wr - 4e-3, -0.08], [s * 9e-3, -D.wr - 0.02, -0.08], [s * 6e-3, -D.wr - 0.035, -0.08]], 14e-4, a));
+      break;
+    case "glowband":
+      K9.m = 2;
+      for (let i = 0; i < 4; i++) tor(D.wr + 5e-3, 36e-4, [a, b, "#ffe14a", "#5ee0ff"][i], 0, 0, -0.066 - i * 0.0105, i & 1 ? 0.09 : -0.07);
+      break;
+    case "wristband":
+      add5(new THREE12.CylinderGeometry(D.wr + 7e-3, D.wr + 7e-3, 0.042, 22), a, 0, 0, -0.085, PI2);
+      add5(new THREE12.CylinderGeometry(D.wr + 8e-3, D.wr + 8e-3, 9e-3, 22), b, 0, 0, -0.085, PI2);
+      break;
+    case "corsage":
+      tor(D.wr + 4e-3, 4e-3, b, 0, 0, -0.078);
+      for (let i = 0; i < 3; i++) {
+        const X = (i - 1) * 0.017, Y2 = D.wr + 9e-3 - Math.abs(i - 1) * 6e-3;
+        for (let k = 0; k < 6; k++) sph(8e-3, i === 1 ? a : W3, X + Math.sin(k * 1.047) * 8e-3, Y2, -0.078 + Math.cos(k * 1.047) * 8e-3, [1, 0.6, 1], 7);
+        sph(5e-3, "#ffe14a", X, Y2 + 4e-3, -0.078, 1, 7);
+      }
+      each((s) => cut([[0, 0], [0.02, 5e-3], [0.03, 0], [0.02, -5e-3]], 2e-3, "#3a7a34", s * 0.012, D.wr + 6e-3, -0.09, PI2, 0, s > 0 ? 0.5 : 2.6));
+      break;
+    case "rings":
+      K9.m = 1;
+      for (let i = 0; i < 4; i++) {
+        const X = (i - 1.5) * 0.0155;
+        tor(95e-4, 3e-3, i & 1 ? b : a, X, 0, 0.052 - Math.abs(i - 1.5) * 3e-3, 0, 0, 0, [0.9, 1.15, 1], Math.PI * 2, 14);
+        sph(65e-4, ["#e5383b", "#5ee0ff", "#8bd450", "#c86bff"][i], X, 0.0115, 0.052 - Math.abs(i - 1.5) * 3e-3, 1, 7);
+      }
+      break;
+    case "foamhand":
+      box5(0.13, 0.045, 0.13, a, 0, 0, 0.045);
+      box5(0.04, 0.044, 0.15, a, D.s * 0.022, 0, 0.17);
+      sph(0.0215, a, D.s * 0.022, 0, 0.245, [0.95, 1, 1]);
+      for (let i = 0; i < 3; i++) box5(0.034, 0.05, 0.04, dim(a, 0.9), D.s * (-0.012 - i * 0.0005) - D.s * (i - 0) * 0.0165 + D.s * 0.0, 0, 0.115 - i * 6e-3);
+      sph(0.028, a, D.s * 0.078, 0, 0.03, [0.7, 0.75, 1.5]);
+      cyl(0.03, 0.03, 0.05, b, 0, 0.0, 0.04, 0, 0, 0, 20);
+      box5(8e-3, 0.0505, 0.03, a, 0, 6e-4, 0.04);
+      break;
+    case "catcher":
+      sph(0.075, a, 0, 0, 0.045, [1, 0.42, 1.1], 18);
+      for (let i = 0; i < 4; i++) sph(0.026, a, D.s * (0.033 - i * 0.028), 0, 0.115 - Math.abs(i - 1.3) * 8e-3, [0.7, 0.85, 1.6], 10);
+      sph(0.028, a, D.s * 0.075, 0, 0.05, [0.75, 0.8, 1.8]);
+      cut([[-0.018, 0], [0.018, 0], [0.024, 0.055], [-0.024, 0.055]], 0.014, dim(a, 0.7), D.s * 0.055, 7e-3, 0.075, PI2);
+      sph(0.036, dim(a, 0.65), 0, -0.022, 0.045, [1, 0.5, 1]);
+      sph(0.026, W3, 0, -0.035, 0.045);
+      add5(new THREE12.CylinderGeometry(D.wr + 0.012, D.wr + 9e-3, 0.03, 18), b, 0, 0, -0.06, -PI2);
+      break;
+    case "paw":
+      sph(0.056, a, 0, 0, 0.028, [1, 0.66, 1.25], 16);
+      for (let i = 0; i < 4; i++) sph(0.021, a, (i - 1.5) * 0.026, 0, 0.09 - Math.abs(i - 1.5) * 9e-3, [1, 1, 1.15], 10);
+      sph(0.025, b, 0, -0.029, 0.02, [1.15, 0.5, 1], 12);
+      for (let i = 0; i < 4; i++) sph(0.0105, b, (i - 1.5) * 0.024, -0.02, 0.074 - Math.abs(i - 1.5) * 8e-3, [1, 0.6, 1.2], 8);
+      if (c.claws) for (let i = 0; i < 4; i++) cyl(4e-4, 5e-3, 0.028, "#efe6d0", (i - 1.5) * 0.026, 2e-3, 0.124 - Math.abs(i - 1.5) * 9e-3, PI2 + 0.25, 0, 0, 7);
+      add5(new THREE12.CylinderGeometry(0.046, 0.044, 0.055, 18), a, 0, 0, -0.055, PI2, 0, 0, [1, 1, 0.8]);
+      break;
+    case "lobster":
+      sph(0.05, a, 0, 0, 0.025, [1, 0.62, 1.2], 16);
+      cut([[-0.05, 0], [-0.062, 0.06], [-0.046, 0.12], [-0.012, 0.155], [-0.018, 0.1], [-6e-3, 0.075], [-0.016, 0.04], [0, 0]].map(([u, v]) => [u * -D.s, v]), 0.036, a, 0, 0.018, 0.045, PI2);
+      cut([[0.05, 0], [0.056, 0.05], [0.04, 0.1], [0.018, 0.125], [0.018, 0.085], [8e-3, 0.06], [0, 0]].map(([u, v]) => [u * -D.s, v]), 0.032, dim(a, 0.88), 0, 0.016, 0.045, PI2);
+      for (let i = 0; i < 3; i++) add5(new THREE12.TorusGeometry(D.wr + 7e-3, 8e-3, 7, 18), i & 1 ? b : a, 0, 0, -0.06 - i * 0.014);
+      break;
+    case "robohand":
+      K9.m = 1;
+      box5(0.082, 0.04, 0.085, a, 0, 0, 5e-3);
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) box5(0.0165, 0.02, 0.0195, k & 1 ? b : a, (i - 1.5) * 0.0205, -k * 2e-3, 0.057 + k * 0.0215);
+      for (let k = 0; k < 2; k++) box5(0.02, 0.02, 0.026, k ? a : b, D.s * 0.052, 0, 0.005 + k * 0.026);
+      add5(new THREE12.CylinderGeometry(D.wr + 0.013, D.wr + 9e-3, 0.06, 8), b, 0, 0, -0.072, -PI2);
+      K9.m = 2;
+      cyl(0.0125, 0.0125, 4e-3, "#5ee0ff", 0, 0.021, 5e-3, 0, 0, 0, 14);
+      break;
+    case "sock":
+      sph(0.048, a, 0, 8e-3, 0.045, [1, 0.6, 1.5], 16);
+      sph(0.044, dim(a, 0.88), 0, -0.018, 0.035, [1, 0.42, 1.35], 14);
+      sph(0.032, "#e5383b", 0, -6e-3, 0.075, [1, 0.3, 1.2], 12);
+      add5(new THREE12.CylinderGeometry(D.wr + 0.012, D.wr + 9e-3, 0.07, 18), a, 0, 0, -0.04, -PI2);
+      add5(new THREE12.CylinderGeometry(D.wr + 0.014, D.wr + 0.014, 0.014, 18), b, 0, 0, -0.08, PI2);
+      each((s) => (sph(0.0135, W3, s * 0.018, 0.036, 0.065), sph(7e-3, dk, s * 0.017, 0.042, 0.074, 1, 8)));
+      for (let i = 0; i < 9; i++) sph(9e-3, b, (i % 3 - 1) * 0.013, 0.036, 0.03 - (i / 3 | 0) * 0.013, [1, 1.4, 1], 6);
+      break;
+    case "pompom":
+      sph(0.062, dim(a, 0.8), 0, 0, 0.045, 1, 12);
+      for (let i = 0; i < 150; i++) {
+        const u = Math.acos(1 - 2 * (i + 0.5) / 150), t2 = i * 2.4, S2 = Math.sin(u);
+        add5(new THREE12.BoxGeometry(0.013, 2e-3, 0.075).rotateX(u - PI2 + Math.sin(i * 5) * 0.4), [a, b, a, W3][i & 3], S2 * Math.sin(t2) * 0.06, Math.cos(u) * 0.06, 0.045 + S2 * Math.cos(t2) * 0.06, 0, t2, 0);
+      }
+      break;
+    /* ==== on your back ==== */
+    case "turtle":
+      sph(0.19, a, 0, -0.35, D.bz - 0.005, [0.92, 1.15, 0.5], 22);
+      tor(0.185, 0.02, b, 0, -0.35, D.bz - 5e-3, 0, 0, 0, [0.94, 1.18, 1]);
+      for (const [x, y] of [[0, 0], [0, 0.115], [0, -0.115], [0.085, 0.058], [-0.085, 0.058], [0.085, -0.058], [-0.085, -0.058]]) {
+        const z = Math.sqrt(Math.max(0.05, 1 - (x / 0.175) ** 2 - (y / 0.2185) ** 2)) * 0.095;
+        cyl(0.03, 0.044, 0.014, dim(a, 0.72), x, -0.35 + y, D.bz - 5e-3 - z, -PI2 - y * 1.6, 0, -x * 2.6, 6);
+      }
+      strap9(K9, D, b);
+      break;
+    case "satchel":
+      box5(0.26, 0.26, 0.09, a, 0, -0.36, D.bz - 0.055);
+      box5(0.266, 0.13, 0.1, dim(a, 0.85), 0, -0.285, D.bz - 0.057);
+      each((s) => {
+        box5(0.026, 0.2, 0.106, b, s * 0.075, -0.33, D.bz - 0.057);
+        K9.m = 1;
+        box5(0.032, 0.026, 6e-3, gold, s * 0.075, -0.395, D.bz - 0.111);
+        K9.m = 0;
+      });
+      tor(0.026, 6e-3, b, 0, -0.225, D.bz - 0.05, 0, 0, 0, 1, Math.PI);
+      strap9(K9, D, b);
+      break;
+    case "animalbag":
+      sph(0.13, a, 0, -0.37, D.bz - 0.06, [1, 1.05, 0.62], 18);
+      sph(0.09, b, 0, -0.395, D.bz - 0.1, [1, 0.95, 0.55], 14);
+      sph(0.082, a, 0, -0.22, D.bz - 0.07, [1.1, 0.95, 0.85], 16);
+      if (c.ch === "frog") each((s) => (sph(0.031, a, s * 0.048, -0.152, D.bz - 0.075), sph(0.023, W3, s * 0.048, -0.15, D.bz - 0.092), sph(0.012, dk, s * 0.048, -0.15, D.bz - 0.112, 1, 8)));
+      else each((s) => {
+        if (c.ch === "bunny") sph(0.024, a, s * 0.036, -0.115, D.bz - 0.07, [1, 2.6, 0.6]), sph(0.014, b, s * 0.036, -0.115, D.bz - 0.081, [1, 3, 0.5]);
+        else sph(0.032, a, s * 0.066, -0.155, D.bz - 0.07, [1, 1, 0.6]), sph(0.02, b, s * 0.066, -0.155, D.bz - 0.084, [1, 1, 0.5]);
+        sph(8e-3, dk, s * 0.03, -0.21, D.bz - 0.136, 1, 8);
+      });
+      if (c.ch === "frog") tube3([[-0.045, -0.225, D.bz - 0.128], [0, -0.243, D.bz - 0.142], [0.045, -0.225, D.bz - 0.128]], 25e-4, dk);
+      else sph(0.03, b, 0, -0.237, D.bz - 0.128, [1.1, 0.8, 0.6]), sph(9e-3, dk, 0, -0.227, D.bz - 0.147, [1.3, 0.9, 0.7], 8);
+      each((s) => (sph(0.036, a, s * 0.105, -0.35, D.bz - 0.09, [0.8, 1.5, 0.8]), sph(0.04, a, s * 0.075, -0.485, D.bz - 0.1, [0.9, 0.9, 1.1])));
+      strap9(K9, D, dim(a, 0.7));
+      break;
+    case "hiker":
+      box5(0.25, 0.4, 0.14, a, 0, -0.32, D.bz - 0.08);
+      sph(0.125, dim(a, 0.85), 0, -0.12, D.bz - 0.08, [1.05, 0.45, 0.62]);
+      box5(0.18, 0.13, 0.05, dim(a, 0.88), 0, -0.4, D.bz - 0.17);
+      each((s) => (box5(0.04, 0.15, 0.1, dim(a, 0.85), s * 0.14, -0.4, D.bz - 0.08), box5(0.016, 0.36, 0.146, b, s * 0.075, -0.31, D.bz - 0.08)));
+      cyl(0.05, 0.05, 0.3, b, 0, -0.045, D.bz - 0.075, 0, 0, PI2);
+      for (const x of [-0.08, 0.08]) cyl(0.0515, 0.0515, 0.018, dk, x, -0.045, D.bz - 0.075, 0, 0, PI2);
+      K9.m = 1;
+      cyl(0.027, 0.027, 0.09, "#c3c8ce", 0.145, -0.335, D.bz - 0.08);
+      tor(0.034, 5e-3, gold, -0.13, -0.24, D.bz - 0.12, 0, 0, 0, [0.7, 1, 1]);
+      K9.m = 0;
+      strap9(K9, D, dk);
+      break;
+    case "board": {
+      const L2 = c.len || 0.5, w2 = c.wide || 0.12, P = [];
+      for (let i = 0; i < 28; i++) {
+        const t2 = i / 28 * Math.PI * 2;
+        P.push([Math.sign(Math.cos(t2)) * Math.abs(Math.cos(t2)) ** (c.surf ? 0.75 : 0.45) * w2 * (c.surf && Math.sin(t2) > 0 ? 1 - Math.sin(t2) * 0.25 : 1), Math.sin(t2) * L2]);
+      }
+      const rz = c.surf ? 0.18 : 0.62, up = c.surf ? -0.18 : -0.33;
+      cut(P, 0.018, a, 0, up, D.bz - 0.06, 0, 0, rz);
+      cut(P.map(([u, v]) => [u * 0.55, v * 0.8]), 0.004, b, 0, up, D.bz - 0.064, 0, 0, rz);
+      const at = (u, v) => [u * Math.cos(rz) - v * Math.sin(rz), up + u * Math.sin(rz) + v * Math.cos(rz)];
+      if (c.wheels) for (const v of [-0.62, 0.62]) {
+        const p = at(0, v * L2);
+        K9.m = 1;
+        box5(w2 * 1.7, 0.012, 0.014, "#c3c8ce", ...p, D.bz - 0.073, 0, 0, rz);
+        K9.m = 0;
+        each((s) => cyl(0.021, 0.021, 0.024, W3, ...at(s * w2 * 0.85, v * L2), D.bz - 0.083, 0, 0, rz + PI2, 14));
+      } else if (c.surf) cut([[0, 0], [0.05, 0], [0.012, 0.055]], 6e-3, dk, ...at(0, -L2 * 0.8), D.bz - 0.066, 0, PI2, rz);
+      else for (const v of [-0.4, 0.4]) box5(w2 * 1.5, 0.045, 0.034, dk, ...at(0, v * L2), D.bz - 0.078, 0, 0, rz);
+      if (c.surf) each((s) => cut([[-6e-3, -L2 * 0.8], [6e-3, -L2 * 0.8], [6e-3, L2 * 0.72], [-6e-3, L2 * 0.72]], 5e-3, c.col3 || W3, ...at(s * w2 * 0.34, 0), D.bz - 0.0655, 0, 0, rz));
+      strap9(K9, D, dk);
+      break;
+    }
+    case "foamsword":
+      each((s) => {
+        if (s > 0 && !c.two) return;
+        const rz = s * 0.62, o = (v) => [-Math.sin(rz) * v, -0.32 + Math.cos(rz) * v];
+        cut([[-0.024, -0.33], [0.024, -0.33], [0.024, 0.05], [-0.024, 0.05]], 0.026, a, 0, -0.32, D.bz - 0.07 - (s > 0 ? 0.03 : 0), 0, 0, rz);
+        cyl(0.024, 0.024, 0.026, a, ...o(-0.33), D.bz - 0.057 - (s > 0 ? 0.03 : 0), PI2);
+        box5(0.13, 0.03, 0.036, b, ...o(0.065), D.bz - 0.057 - (s > 0 ? 0.03 : 0), 0, 0, rz);
+        cyl(0.015, 0.015, 0.11, dk, ...o(0.13), D.bz - 0.057 - (s > 0 ? 0.03 : 0), 0, 0, rz);
+        sph(0.022, b, ...o(0.195), D.bz - 0.057 - (s > 0 ? 0.03 : 0));
+      });
+      strap9(K9, D, "#6b4a2a");
+      break;
+    case "shield":
+      if (c.round) {
+        cyl(0.2, 0.2, 0.026, a, 0, -0.34, D.bz - 0.04, PI2, 0, 0, 36);
+        K9.m = 1;
+        tor(0.2, 0.014, "#9aa3ad", 0, -0.34, D.bz - 0.045);
+        dome(0.045, "#c3c8ce", 0, -0.34, D.bz - 0.052, 1);
+        sph(0.045, "#c3c8ce", 0, -0.34, D.bz - 0.052, [1, 1, 0.8]);
+        for (let i = 0; i < 12; i++) sph(8e-3, "#dfe3e8", Math.sin(i * 0.5236) * 0.2, -0.34 + Math.cos(i * 0.5236) * 0.2, D.bz - 0.06, 1, 7);
+        K9.m = 0;
+        for (let i = 0; i < 4; i++) box5(0.03, 0.15, 6e-3, b, Math.sin(i * PI2) * 0.115, -0.34 + Math.cos(i * PI2) * 0.115, D.bz - 0.055, 0, 0, -i * PI2);
+      } else {
+        const E2 = [[-0.16, 0.19], [0, 0.21], [0.16, 0.19], [0.165, 0.02], [0.115, -0.13], [0, -0.23], [-0.115, -0.13], [-0.165, 0.02]];
+        cut(E2.map(([u, v]) => [u * 1.08, v * 1.07]), 0.018, "#c3c8ce", 0, -0.33, D.bz - 0.05);
+        cut(E2, 0.026, a, 0, -0.33, D.bz - 0.06);
+        charm9(K9, c.ch || "star", b, a, 0, -0.24, D.bz - 0.066, 0.075, 0);
+      }
+      strap9(K9, D, dk);
+      break;
+    case "quiver":
+      cyl(0.052, 0.042, 0.38, a, 0, -0.33, D.bz - 0.06, 0, 0, -0.38);
+      for (const v of [0.18, -0.12]) tor(0.05 + (v > 0 ? 4e-3 : -3e-3), 7e-3, b, v * 0.371, -0.33 + v * 0.928, D.bz - 0.06, PI2, 0.38, 0);
+      for (let i = 0; i < 6; i++) {
+        const X = 0.085 + Math.sin(i * 1.047) * 0.022, Z4 = D.bz - 0.06 + Math.cos(i * 1.047) * 0.024, h = 0.05 + (i % 3) * 0.018;
+        cyl(3e-3, 3e-3, 0.12, "#d9b078", X + h * 0.38, -0.12 + h, Z4, 0, 0, -0.38, 6);
+        for (let k = 0; k < 3; k++) cut([[0, 0], [0.014, 9e-3], [0.014, 0.045], [0, 0.036]], 2e-3, i & 1 ? "#e5383b" : W3, X + h * 0.38 + 0.012, -0.095 + h, Z4, 0, k * 2.094, -0.38);
+      }
+      strap9(K9, D, b);
+      break;
+    case "fairy":
+      each((s) => {
+        for (const [P, q, o] of [[[[0, 0], [0.06, 0.13], [0.18, 0.25], [0.27, 0.26], [0.27, 0.14], [0.16, 0.02]], a, 0], [[[0, -0.02], [0.13, -0.03], [0.21, -0.1], [0.19, -0.21], [0.09, -0.19], [0.03, -0.1]], b, 1]]) {
+          K9.m = 0;
+          cut(P.map(([u, v]) => [u * s, v]), 4e-3, q, s * 0.02, -0.23, D.bz - 0.02, 0, s * 0.42);
+          K9.m = 1;
+          for (let i = 1; i < P.length; i++) tube3([[s * 0.022, -0.23 + (o ? -0.02 : 0), D.bz - 0.023], [s * (0.02 + P[i][0] * 0.45), -0.23 + P[i][1] * 0.55, D.bz - 0.025 - P[i][0] * 0.21], [s * (0.02 + P[i][0] * 0.9), -0.23 + P[i][1], D.bz - 0.025 - P[i][0] * 0.4]], 2e-3, W3);
+          K9.m = 2;
+          for (let i = 1; i < P.length; i++) sph(5e-3, "#fff6c8", s * (0.02 + P[i][0] * 0.913), -0.23 + P[i][1], D.bz - 0.02 - P[i][0] * 0.407, 1, 6);
+        }
+      });
+      break;
+    case "dragon":
+      each((s) => {
+        const E2 = [[0, 0], [0.07, 0.15], [0.16, 0.25], [0.3, 0.29], [0.42, 0.18], [0.4, 0.04], [0.33, 0.06], [0.3, -0.07], [0.225, -0.01], [0.17, -0.13], [0.1, -0.05], [0.02, -0.12]];
+        cut(E2.map(([u, v]) => [u * s, v]), 5e-3, b, s * 0.03, -0.24, D.bz - 0.024, 0, s * 0.42);
+        const bone = (p, r) => tube3(p.map(([u, v]) => [s * (0.03 + u * 0.913), -0.24 + v, D.bz - 0.03 - u * 0.407]), r, a);
+        bone([[0, 0], [0.07, 0.15], [0.16, 0.25], [0.3, 0.29]], 0.012);
+        for (const [u, v] of [[0.42, 0.18], [0.4, 0.04], [0.3, -0.07], [0.17, -0.13]]) bone([[0.16, 0.25], [(0.16 + u) / 2 + 0.015, (0.25 + v) / 2 + 0.01], [u, v]], 6e-3);
+        cyl(5e-4, 9e-3, 0.05, "#efe6d0", s * 0.18, 0.035, D.bz - 0.1, 0, 0, -s * 0.2, 7);
+      });
+      for (let i = 0; i < 6; i++) cut([[-0.018, 0], [0.018, 0], [0, 0.034]], 9e-3, a, 0.0045, -0.2 - i * 0.055, D.bz - 0.005, 0, PI2, PI2 * 0);
+      break;
+    case "beewing":
+      sph(0.105, a, 0, -0.38, D.bz - 0.055, [0.85, 1.3, 0.62], 18);
+      for (const y of [-0.33, -0.4, -0.465]) tor(0.09 - Math.abs(y + 0.38) * 0.25, 0.0145, dk, 0, y, D.bz - 0.055, PI2, 0, 0, [0.98, 0.74, 1]);
+      cyl(5e-4, 0.013, 0.05, dk, 0, -0.52, D.bz - 0.07, Math.PI - 0.2, 0, 0, 8);
+      each((s) => (sph(0.1, b, s * 0.13, -0.2, D.bz - 0.09, [1.35, 0.62, 0.06], 16), sph(0.07, b, s * 0.11, -0.29, D.bz - 0.085, [1.3, 0.55, 0.07], 14)));
+      strap9(K9, D, dk);
+      break;
+    case "tank":
+      each((s) => {
+        if (s > 0 && !c.two) return;
+        const X = c.two ? s * 0.058 : 0;
+        K9.m = 1;
+        cyl(0.055, 0.055, 0.32, a, X, -0.36, D.bz - 0.07);
+        dome(0.055, a, X, -0.2, D.bz - 0.07);
+        cyl(0.015, 0.018, 0.035, "#c3c8ce", X, -0.135, D.bz - 0.07);
+        K9.m = 0;
+        cyl(0.056, 0.056, 0.05, b, X, -0.27, D.bz - 0.07);
+        cyl(0.057, 0.06, 0.03, dk, X, -0.52, D.bz - 0.07);
+      });
+      box5(c.two ? 0.22 : 0.12, 0.022, 0.115, dk, 0, -0.33, D.bz - 0.067);
+      tube3([[0, -0.125, D.bz - 0.07], [0.09, -0.11, D.bz - 0.02], [0.12, -0.16, 0.02], [0.1, -0.26, D.fz + 0.02]], 7e-3, dk);
+      K9.m = 1;
+      cyl(0.024, 0.024, 0.014, "#c3c8ce", 0.1, -0.27, D.fz + 0.02, PI2);
+      K9.m = 0;
+      strap9(K9, D, dk);
+      break;
+    case "pizzabag":
+      box5(0.36, 0.34, 0.16, a, 0, -0.33, D.bz - 0.09);
+      box5(0.364, 0.02, 0.164, b, 0, -0.22, D.bz - 0.09);
+      cyl(0.095, 0.095, 6e-3, "#ffc531", 0, -0.355, D.bz - 0.172, PI2, 0, 0, 26);
+      tor(0.095, 0.011, "#d9a05a", 0, -0.355, D.bz - 0.173);
+      for (let i = 0; i < 7; i++) cyl(0.0165, 0.0165, 9e-3, "#c8261d", Math.sin(i * 1.047) * (i < 6 ? 0.058 : 0), -0.355 + Math.cos(i * 1.047) * (i < 6 ? 0.058 : 0), D.bz - 0.173, PI2, 0, 0, 12);
+      strap9(K9, D, dk);
+      break;
+    case "baguette":
+      box5(0.2, 0.24, 0.1, b, 0, -0.39, D.bz - 0.06);
+      each((s) => {
+        for (let i = 0; i < 2; i++) {
+          const X = s * (0.032 + i * 0.03), rz = -s * (0.08 + i * 0.13), Y2 = -0.19 + i * 0.015;
+          add5(new THREE12.SphereGeometry(0.03, 12, 10), i ? a : dim(a, 0.92), X - Math.sin(rz) * 0.05, Y2, D.bz - 0.06, 0, 0, rz, [1, 6.4, 1]);
+          for (let k = -1; k < 4; k++) box5(0.032, 7e-3, 6e-3, "#f6e2b8", X - Math.sin(rz) * (0.05 + k * 0.042), Y2 + k * 0.042 * Math.cos(rz), D.bz - 0.0875 + k * k * 9e-4, 0, 0, rz + 0.55);
+        }
+      });
+      strap9(K9, D, "#6b4a2a");
+      break;
+    case "windup":
+      K9.m = 1;
+      cyl(0.017, 0.017, 0.12, a, 0, -0.33, D.bz - 0.05, PI2);
+      each((s) => (tor(0.05, 0.0155, a, s * 0.062, -0.33, D.bz - 0.115), cyl(0.02, 0.02, 0.018, b, 0, -0.33, D.bz - 0.115, PI2)));
+      cyl(0.034, 0.034, 0.012, b, 0, -0.33, D.bz + 5e-3, PI2);
+      break;
+    case "balloons":
+      for (let i = 0; i < 7; i++) {
+        const t2 = i * 2.4, r = i ? 0.105 + (i % 3) * 0.02 : 0, X = Math.sin(t2) * r, Z4 = D.bz - 0.13 + Math.cos(t2) * r * 0.75, Y2 = 0.36 + (i % 3) * 0.075 - r * 0.4, q = [a, b, "#ffe14a", "#5ee0ff", "#8bd450", "#c86bff", "#ff9a2e"][i];
+        K9.m = 1;
+        sph(0.072, q, X, Y2, Z4, [1, 1.18, 1], 14);
+        K9.m = 0;
+        cyl(1e-3, 9e-3, 0.012, q, X, Y2 - 0.089, Z4, 0, 0, 0, 7);
+        tube3([[X, Y2 - 0.09, Z4], [X * 0.4, Y2 * 0.4 - 0.05, Z4 * 0.6 + D.bz * 0.4 - 0.03], [0, -0.28, D.bz - 0.02]], 12e-4, W3);
+      }
+      box5(0.05, 0.05, 0.03, dk, 0, -0.29, D.bz - 0.01);
+      strap9(K9, D, dk);
+      break;
+    case "tail": {
+      if (c.long) {
+        const P = [[0, -0.5, D.bz + 0.02], [0, -0.555, D.bz - 0.05], [0.01, -0.565, D.bz - 0.13], [0.025, -0.49, D.bz - 0.19], [0.02, -0.38, D.bz - 0.19], [0, -0.29, D.bz - 0.2], [-0.015, -0.235, D.bz - 0.25]];
+        tube3(P, 0.0155, a, false, 40);
+        tube3([[0.002, -0.3, D.bz - 0.2], [-6e-3, -0.262, D.bz - 0.222], [-0.015, -0.235, D.bz - 0.25]], 0.0165, b);
+        sph(0.0165, b, -0.015, -0.235, D.bz - 0.25);
+        break;
+      }
+      const n = 15;
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1), y = -0.52 - Math.sin(k * 2.6) * 0.12, z = D.bz + 0.01 - k * 0.27, r = 0.02 + Math.sin(k * 2.7) * 0.034;
+        sph(r, k > 0.74 ? b : a, 0, y, z, 1, 12);
+        if (c.rings && i & 1) sph(r * 1.06, b, 0, y, z, [1, 1, 0.45], 12);
+      }
+      break;
+    }
+    case "keytar":
+      cut([[-0.06, -0.26], [0.05, -0.28], [0.06, 0.12], [0.03, 0.16], [0.03, 0.4], [-0.02, 0.4], [-0.03, 0.16], [-0.06, 0.12]], 0.04, a, 0, -0.33, D.bz - 0.085, 0, 0, 0.7);
+      for (let i = 0; i < 11; i++) {
+        const v = -0.23 + i * 0.031, X = -Math.sin(0.7) * v, Y2 = -0.33 + Math.cos(0.7) * v;
+        box5(0.075, 0.027, 6e-3, W3, X, Y2, D.bz - 0.088, 0, 0, 0.7);
+        if (i % 7 !== 2 && i % 7 !== 6) box5(0.042, 0.013, 0.012, dk, X - Math.sin(0.7) * 0.0155 - Math.cos(0.7) * 0.016, Y2 + Math.cos(0.7) * 0.0155 - Math.sin(0.7) * 0.016, D.bz - 0.09, 0, 0, 0.7);
+      }
+      K9.m = 2;
+      for (let i = 0; i < 4; i++) sph(8e-3, [b, "#ffe14a", "#8bd450", "#ff5f9a"][i], -Math.sin(0.7) * (0.24 + i * 0.035), -0.33 + Math.cos(0.7) * (0.24 + i * 0.035), D.bz - 0.088, 1, 7);
+      K9.m = 0;
+      strap9(K9, D, dk);
+      break;
+    case "rod":
+      cyl(25e-4, 7e-3, 0.8, a, 0.03, -0.08, D.bz - 0.035, -0.08, 0, 0.32, 8);
+      cyl(0.0105, 0.0105, 0.14, "#d9b078", 0.145, -0.41, D.bz - 0.008, -0.08, 0, 0.32, 10);
+      K9.m = 1;
+      cyl(0.022, 0.022, 0.03, b, 0.125, -0.32, D.bz - 0.05, 0, 0, PI2);
+      K9.m = 0;
+      tube3([[-0.095, 0.3, D.bz - 0.07], [-0.13, 0.1, D.bz - 0.09], [-0.12, -0.04, D.bz - 0.09]], 1e-3, W3);
+      charm9(K9, "fish", "#7fb4c8", "#dfeaf0", -0.12, -0.05, D.bz - 0.09, 0.045, 0);
+      strap9(K9, D, "#6b4a2a");
+      break;
+    case "rocket":
+      cyl(0.075, 0.075, 0.3, a, 0, -0.34, D.bz - 0.08);
+      cyl(2e-3, 0.075, 0.11, b, 0, -0.135, D.bz - 0.08);
+      cyl(0.045, 0.06, 0.035, "#8f97a5", 0, -0.505, D.bz - 0.08);
+      for (const y of [-0.22, -0.45]) cyl(0.077, 0.077, 0.018, b, 0, y, D.bz - 0.08);
+      K9.m = 1;
+      tor(0.028, 6e-3, "#c3c8ce", 0, -0.3, D.bz - 0.157);
+      cyl(0.027, 0.027, 6e-3, "#8fd4ff", 0, -0.3, D.bz - 0.155, PI2);
+      K9.m = 0;
+      each((s) => cut([[0, 0], [s * 0.075, -0.08], [s * 0.075, -0.15], [0, -0.11]], 0.012, b, s * 0.07, -0.39, D.bz - 0.086));
+      K9.m = 2;
+      cyl(1e-3, 0.036, 0.11, "#ff8a1f", 0, -0.575, D.bz - 0.08, Math.PI);
+      cyl(1e-3, 0.02, 0.075, "#ffe14a", 0, -0.56, D.bz - 0.08, Math.PI);
+      K9.m = 0;
+      strap9(K9, D, dk);
       break;
   }
   G4 = K9.done();
@@ -86502,8 +88205,8 @@ var STEPS = [
   ["rb", "Press the RIGHT bumper (RB)", "Front flip"],
   ["lx", "Push the LEFT stick to the RIGHT", "Steer"],
   ["ly", "Push the LEFT stick DOWN", "Menus"],
-  ["rx", "Push the RIGHT stick to the RIGHT", "—"],
-  ["ry", "Push the RIGHT stick DOWN", "Flying: pitch"],
+  ["rx", "Push the RIGHT stick to the RIGHT", "Look left and right"],
+  ["ry", "Push the RIGHT stick DOWN", "Look up and down · flying: pitch"],
   ["l3", "Click the LEFT stick in (L3)", "Jump"],
   ["r3", "Click the RIGHT stick in (R3)", "Two-wheeler"],
   ["up", "Press D-pad UP", "Horn · Store 32"],
@@ -86619,8 +88322,34 @@ var Pad = class {
       if (t2.join() !== this.trig.join()) {
         this.trig = t2;
         this.map = this.guess(gp);
+        this.sk = {};
       }
     }
+  }
+  /* plenty of controllers don't say which way round they're wired, and then the right stick turns up somewhere else.
+     A stick rests at 0 and goes both sides of it bit by bit; a trigger only goes one way, and a D-pad jumps straight to the end */
+  findStick(gp) {
+    if (this.skId !== gp.id || !this.sk) this.skId = gp.id, this.sk = {};
+    const S9 = this.sk, rx = this.map.rx, ry = this.map.ry, mine = [rx, ry].map((q) => q && q.t === "a" ? q.i : -1);
+    for (let i = 2; i < gp.axes.length; i++) {
+      const v = gp.axes[i], q = S9[i] || (S9[i] = { mid: 0, part: 0, lo: 0, hi: 0 });
+      if (Math.abs(v) < 0.08) q.mid++;
+      else if (Math.abs(v) < 0.93) q.part++;
+      if (q.mid > 5) q.lo = Math.min(q.lo, v), q.hi = Math.max(q.hi, v);
+    }
+    /* what it's set to already works: leave well alone */
+    const moves = (i) => !!S9[i] && S9[i].mid > 5 && S9[i].part > 1 && S9[i].lo < -0.35;
+    if (this.custom && this.saved[this.id].rx && !(rx.i === 2 && ry.i === 3)) return;
+    if (moves(mine[0]) && moves(mine[1])) return;
+    const L = Object.keys(S9).map(Number).filter((i) => moves(i) && i !== this.map.lx.i && i !== this.map.ly.i), odd = L.filter((i) => !mine.includes(i));
+    if (!odd.length) return;
+    let pair = null;
+    for (const p of [[2, 3], [3, 4], [2, 5], [4, 5], [5, 6], [3, 5]]) if (L.length > 1 ? L.includes(p[0]) && L.includes(p[1]) : p.includes(L[0]) && gp.axes.length > p[1]) {
+      pair = p;
+      break;
+    }
+    if (!pair) return;
+    this.map = { ...this.map, rx: { t: "a", i: pair[0], s: 1, r: 0, stick: 1 }, ry: { t: "a", i: pair[1], s: 1, r: 0, stick: 1 } };
   }
   src(s) {
     const gp = this.gp;
@@ -86640,6 +88369,7 @@ var Pad = class {
     const gp = this.pick(false);
     if (!gp) return false;
     this.learn(gp);
+    this.findStick(gp);
     this.prev = this.cur;
     this.cur = {};
     for (const n of BTN) this.cur[n] = this.src(this.map[n]);
@@ -101512,7 +103242,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25w";
+var GAME_VER = "2026.12.25x";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101532,7 +103262,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -112061,6 +113791,7 @@ function readPad() {
   W2.padPitch = 0;
   if (!pad.poll()) {
     if (!pad.gp) padGuide(false);
+    if (PADF9.ck) PADF9.ck = ckLook.held = false;
     return;
   }
   const P = pad, inp = player.input, sx = P.val("lx"), sy = P.val("ly"), ry = P.val("ry"), lt = P.val("lt"), rt = P.val("rt");
@@ -112069,6 +113800,7 @@ function readPad() {
     padSetupPrompt();
   }
   if (uiActive()) {
+    if (PADF9.ck) PADF9.ck = ckLook.held = false;
     padGuide(false);
     padMenu9(P);
     W2.padYT = 0;
@@ -112125,6 +113857,8 @@ function readPad() {
   if (P.down("b")) inp.handbrake = true;
   W2.padFire = P.down("x");
   if (Math.abs(ry) > 0.15) W2.padPitch = ry;
+  if (play) padDriveLook(P, pdt);
+  else if (PADF9.ck) PADF9.ck = ckLook.held = false;
   if (P.edge("y")) W2.padYT = now;
   if (W2.padYT && P.down("y") && now - W2.padYT > 550) {
     W2.padYT = 0;
@@ -112209,6 +113943,7 @@ function padLetGo() {
   for (const c in PADF9.held) if (PADF9.held[c]) padHold(c, false);
   if (PADF9.walk) PADF9.walk = false, footJoy.x = footJoy.y = 0;
   if (PADF9.looked) PADF9.looked = footJoy.look = false;
+  if (PADF9.ck) PADF9.ck = ckLook.held = false;
   if (PADF9.run) PADF9.run = touchKeys.fRun = false;
   if (PADF9.atk) PADF9.atk = touchKeys.fAtk = false;
 }
@@ -112312,6 +114047,24 @@ function padPointerStep(P, dt) {
     PADF9.chk = 0;
   }
 }
+/* the right stick as a look: gentle near the middle, quick at the edge, and as fast as you've asked for in the settings */
+function padLook9(rx, ry) {
+  const m = Math.min(1, hyp2(rx, ry)), k = (0.35 + 0.65 * m) * ({ slow: 0.6, fast: 1.55 }[S.padLook] || 1);
+  return [rx * k, ry * k * (S.padInv ? -1 : 1)];
+}
+/* driving, flying, in a boat or being driven: turn your head, the same as a swipe does */
+function padDriveLook(P, dt) {
+  const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, up9 = !(ride && ride.riding) && !!(player && player.fly || W2.dive), rx = dz2(P.val("rx")), ry = up9 ? 0 : dz2(P.val("ry"));
+  if (vr.presenting || W2.photo || garage && garage.busy || !rx && !ry) {
+    if (PADF9.ck) PADF9.ck = ckLook.held = false;
+    return;
+  }
+  const [lx9, ly9] = padLook9(rx, ry);
+  ckLook.yaw = Math.max(-2.9, Math.min(2.9, ckLook.yaw - lx9 * 3 * dt));
+  ckLook.pitch = Math.max(-0.95, Math.min(0.8, ckLook.pitch - ly9 * 1.7 * dt));
+  PADF9.ck = ckLook.held = true;
+  ckLook.idle = 0;
+}
 /* on foot. Returns true if it's dealt with everything */
 function padOnFoot(P, dt) {
   const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, sx = dz2(P.val("lx")), sy = dz2(P.val("ly")), rx = dz2(P.val("rx")), ry = dz2(P.val("ry")), shown = (id) => {
@@ -112337,8 +114090,9 @@ function padOnFoot(P, dt) {
     if (m || PADF9.walk) footJoy.x = sx * k, footJoy.y = sy * k, PADF9.walk = m > 0;
   }
   if (rx || ry) {
-    footCam.yaw -= rx * Math.abs(rx) * 3 * dt;
-    footCam.pitch = Math.max(fpOn() ? -1.2 : -0.35, Math.min(fpOn() ? 1.5 : 1.2, footCam.pitch + ry * Math.abs(ry) * 2 * dt));
+    const [lx9, ly9] = padLook9(rx, ry);
+    footCam.yaw -= lx9 * 3.1 * dt;
+    footCam.pitch = Math.max(fpOn() ? -1.2 : -0.35, Math.min(fpOn() ? 1.5 : 1.2, footCam.pitch + ly9 * 2.1 * dt));
     PADF9.looked = footJoy.look = true;
   } else if (PADF9.looked) PADF9.looked = footJoy.look = false;
   const run = P.down("lt") || P.down("l3") && !P.down("r3");
@@ -112399,7 +114153,7 @@ function padGuide(show2) {
   const key2 = [on, PADF9.on, !!(garage && garage.building), !!(garage && garage.sel), !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = garage && garage.building ? row(glyph("lx"), "Move") + row(glyph("a"), garage.sel ? "Build it here" : "Pick this spot") + row(glyph("x"), "Turn it") + row(glyph("lt") + glyph("rt"), "Zoom") + row(glyph("b"), "Cancel") : PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
+    padGuideEl.innerHTML = garage && garage.building ? row(glyph("lx"), "Move") + row(glyph("a"), garage.sel ? "Build it here" : "Pick this spot") + row(glyph("x"), "Turn it") + row(glyph("lt") + glyph("rt"), "Zoom") + row(glyph("b"), "Cancel") : PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("rx"), "Look around") + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -114377,7 +116131,7 @@ function renderSettings() {
     const [resRow, vrRows] = resRows(), h4 = (t2) => `<h4>${t2}</h4>`;
     const C2 = {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
-      controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + tog("lookRecenter", "Swipe-to-look snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
+      controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + seg("padLook", "Controller look speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], "The right stick") + tog("padInv", "Flip controller up and down", "Push the right stick up to look down") + tog("lookRecenter", "Looking around snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
@@ -114727,7 +116481,7 @@ function renderControls() {
     <span><kbd>On foot</kbd></span><span>Sticks walk and look · LT run · RT hit or shoot · A jump · B crouch · Y get in or use · X buy or eat · LB pocket · RB weapon · ↑ phone · R3 first person</span>
     <span><kbd>L3 + R3</kbd></span><span>A pointer for anything on the screen: left stick moves it, A taps, right stick scrolls, B closes. It comes up by itself for the phone and shops</span>
     <span><kbd>D-pad</kbd></span><span>↑ horn, hold for your phone (or Store 32 when you're there) · ↓ dive · ← reset the car · → flight mode</span>
-    <span><kbd>R stick</kbd></span><span>Flying: nose up / down · Submarine: rise / sink</span>
+    <span><kbd>R stick</kbd></span><span>Look around, on foot, driving and swimming · Flying: up and down tips the nose · Submarine: up and down rises and sinks</span>
     <span><kbd>Start</kbd> <kbd>View</kbd></span><span>Pause · map (hold View to hide or show the on-screen button guide)</span>
     <span><kbd>Menus</kbd></span><span>D-pad or left stick to move between buttons, A to press, B to go back, LB / RB to switch tabs</span>
   </div><p class="note">If the triggers or buttons do the wrong things, go to Settings › Set up controller and press each button when asked. It's saved for that controller.</p>
@@ -139779,10 +141533,15 @@ function updateCamera0(dt, car, cinematic) {
     }
   }
   if (cam === 2) {
+    lookDecay(dt);
     const hz9 = rg9 ? catShape(rg9).zf + 0.15 : 0.3;
     camPos.set(car.x + f[0] * hz9, cy2 + (rg9 ? 2.2 : 1.55), car.z + f[1] * hz9);
     camera.position.copy(camPos);
     camTarget.set(car.x + f[0] * 12, cy2 + (rg9 ? 1.7 : 1.2) - (car.pitch || 0) * 12, car.z + f[1] * 12);
+    if (ckLook.yaw || ckLook.pitch) {
+      const a9 = Math.atan2(f[0], f[1]) + ckLook.yaw;
+      camTarget.set(camPos.x + Math.sin(a9) * 12, camTarget.y + Math.tan(ckLook.pitch) * 12, camPos.z + Math.cos(a9) * 12);
+    }
   } else {
     dist += sp2 * 0.03;
     {
