@@ -28984,7 +28984,7 @@ var init_police = __esm({
       }
       // clear line between this cop and you? (they look over rooftops when they're up high)
       los(c, P) {
-        const ax = c.car.x, ay = (c.car.y || 0) + 1, az = c.car.z, bx2 = P.x, by = (P.y || 0) + 1, bz = P.z, d = hyp2(bx2 - ax, bz - az), n = Math.min(20, Math.ceil(d / 10));
+        const ax = c.car.x, ay = (c.car.y || 0) + 1, az = c.car.z, bx2 = P.x, by = (P.y || 0) + 1, bz = P.z, d = hyp2(bx2 - ax, bz - az), n = P.foot ? Math.min(48, Math.ceil(d / 2.2)) : Math.min(20, Math.ceil(d / 10));
         for (let i = 1; i < n; i++) {
           const t2 = i / n;
           if (this.c.solid(ax + (bx2 - ax) * t2, ay + (by - ay) * t2, az + (bz - az) * t2)) return false;
@@ -29050,7 +29050,9 @@ var init_police = __esm({
           }
           if (!c.leave) active++;
         }
-        this.knowT = Math.max(0, this.knowT - dt);
+        /* gone to ground with nobody looking: what they knew goes stale fast */
+        const hid9 = !!(P.foot && this.c.hid && this.c.hid());
+        this.knowT = Math.max(0, this.knowT - dt * (hid9 && !this.seenNow ? 8 : 1));
         this.spawnT -= dt;
         if (active < (this.stars > 0 ? COPS[this.stars] : 0) && this.cops.length < 8 && this.spawnT <= 0) {
           this.spawnT = active === 0 ? 0.4 : 1.4;
@@ -29063,7 +29065,7 @@ var init_police = __esm({
           this.losT = Math.max(0.07, 0.3 / this.cops.length);
           this.losI = ((this.losI || 0) + 1) % this.cops.length;
           const c = this.cops[this.losI], d = hyp3(P.x - c.car.x, (P.y || 0) - (c.car.y || 0), P.z - c.car.z);
-          c.los = !c.leave && !c.empty && d < SEE_R && this.los(c, P);
+          c.los = !c.leave && !c.empty && d < SEE_R && (!P.foot || P.room || !this.c.spot || this.c.spot(c.car.x, c.car.y || 0, c.car.z, d)) && this.los(c, P);
         }
         this.seenNow = !!this.footSee;
         let sirenLvl = 0, rank = 0;
@@ -29160,7 +29162,7 @@ var init_police = __esm({
                   tx2 = P.x + fx * fwd + fz * side + pv.x * lead;
                   tz = P.z + fz * fwd - fx * side + pv.z * lead;
                 };
-                if (!know) vw = 18;
+                if (!know) vw = P.foot ? hyp2(goal.x - car.x, goal.z - car.z) < 13 ? 0 : 15 : 18;
                 else if (P.foot) {
                   /* you're on foot: nobody runs you down. They pull up short and get out */
                   const stop = 9 + slot * 2.5;
@@ -29300,7 +29302,7 @@ var init_police = __esm({
             K9.z = P.z;
           } else {
             const out = !this.known || hyp2(P.x - this.known.x, P.z - this.known.z) > SEARCH_R[this.stars];
-            this.lostT += dt * (out ? 1 : 0.15);
+            this.lostT += dt * (out ? 1 : hid9 ? 0.6 : P.foot ? 0.3 : 0.15);
           }
           if (this.lostT > 8 + this.stars * 3) {
             const n = this.stars;
@@ -34669,6 +34671,9 @@ var Audio2 = (() => {
     wrap("squish", "animals", (v = 1) => v < 0.02 || P("squelch", { v: 0.5 * v }));
     wrap("birdStrike", "animals", (v = 1) => v < 0.02 || P("squawk", { v: 0.5 * v }));
     wrap("wash", "weather", (p = 1) => P("wash9", { v: Math.min(1.1, 0.25 + 0.5 * p), r: 1.15 - 0.2 * Math.min(1, p) + Math.random() * 0.1 }));
+    API.glass9 = (v = 0.5) => {
+      if (ctx && v > 0.02) play(pick6("glass_"), v * 0.7, 1.1 + Math.random() * 0.2, 0.15, sfxBus);
+    };
     wrap("pop", "tools", (v = 1) => v < 0.02 || P("pop_s", { v: 0.6 * v, wet: 0.2 }));
     wrap("torch", "tools", (dur = 2.2, v = 1) => {
       const b = B9.torch9 && B9.torch9[0];
@@ -52475,49 +52480,194 @@ function detailBank(acc, M2, L) {
   K.smoke(acc, M2, 0, H3, L.vz + 2);
   return solids;
 }
-function detailDen(acc, M2, o) {
-  const { W: W3, L, H: H3, cz, tx: tx2 } = o;
-  for (let k = 0; k < 6; k++) {
-    const z = -L / 2 + 1.5 + k * 2.4;
-    bx(acc, M2, 5e-3, 0.5 + k % 3 * 0.3, 0.8 + k % 2 * 0.5, -W3 / 2 + 5e-3, H3 - 0.3 - k % 3 * 0.15, z, "#5f5442");
+/* ---------- inside a den: four rooms knocked together. You come in behind the sofa; the kitchen's at one end, and past the partition there's a grow
+   room and the counting room where the stash is. Two ways round to it, and plenty to duck behind ---------- */
+var DEN_W9 = 7.6, DEN_L9 = 15.6, DEN_DZ9 = 2.2;
+/* the way round, joined up: where people walk and how they come after you */
+var DEN_N9 = [[1.9, 0.9], [2.4, -1.6], [2.2, -2.6], [1.95, -6], [0.4, -6], [-1.22, -6], [-1.24, -2.6], [-2.9, -1.6], [-2.9, -2.5], [-2.9, -0.85], [0.95, -0.85], [1.9, 4.4], [1.9, 5.3], [0.35, 6.57], [-2.8, 6.57], [-1.16, -0.95]];
+var DEN_E9 = [[0, 10], [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 8], [8, 7], [7, 9], [9, 10], [0, 11], [11, 12], [12, 13], [13, 14], [15, 9], [15, 10]];
+/* the ones that block a view: always, and only if you're crouched behind them */
+var DEN_TALL9 = [[-3.6, -1.6, 0.4, 0.12], [-0.25, -1.6, 4.3, 0.12], [3.35, -1.6, 0.9, 0.12], [0.4, -7.15, 0.12, 1.3], [0.4, -3.55, 0.12, 3.9], [-1.2, 4.4, 5.2, 0.12], [3.1, 4.4, 1.4, 0.12], [3.35, 7.3, 0.8, 0.85], [-3.6, -3, 0.35, 1.6]];
+var DEN_LOW9 = [[-1.95, 1, 0.7, 1.3], [-0.25, 1, 0.95, 2.5], [-1.2, 5.6, 1.9, 0.85], [-0.9, 7.45, 5.4, 0.65], [3.3, -4.9, 0.85, 4.6], [0.98, -3.75, 0.7, 2.3], [-2.3, -4.6, 1, 1.9], [1.05, 3.55, 0.9, 0.8], [3.35, 3.6, 0.7, 0.9], [-3.4, 1, 0.55, 1.9], [-3.35, -7.35, 0.7, 0.7]];
+var DEN_JOBS9 = {
+  count: { at: [-1.45, -4.6], yaw: -Math.PI / 2, kind: "hostile" },
+  walk: { at: [1.95, -6], yaw: -Math.PI / 2, ri: 6, kind: "hostile", route: [9, 10, 0, 1, 2, 3, 4, 5, 6, 8, 7] },
+  tv1: { at: [-0.32, 0.45], yaw: -Math.PI / 2, sit: 0.42, up: -1.16, deaf: 0.5 },
+  tv2: { at: [-0.32, 1.5], yaw: -Math.PI / 2, sit: 0.42, up: -1.16, deaf: 0.5 },
+  cook: { at: [-1.1, 6.75], yaw: 0 },
+  grow: { at: [2.45, -4.4], yaw: Math.PI / 2 },
+  bed: { at: [-0.18, -3.3], yaw: 0, lie: 0.24 }
+};
+var DEN_LOOT9 = [["cash", -2.6, 0.97, 7.3, -2.6, 6.8], ["weed", 0.98, 0.98, -4.6, 1.5, -4.6], ["cash", -1.95, 0.46, 1.4, -1.3, 1.95], ["weed", -3.55, 1.05, -2.6, -3.05, -2.75]];
+function denRoom9(acc, M2) {
+  const W3 = DEN_W9, L = DEN_L9, H3 = 2.5, T3 = 0.12, dz = DEN_DZ9, wall = "#7a7060", wall2 = "#5f6b62", dark = "#3c342b", solid = (w2, h, d, x, y, z, c, ry = 0) => bx(acc, M2, w2, h, d, x, y, z, c, ry), glow = (w2, h, d, x, y, z, c, ry = 0) => gl(acc, M2, w2, h, d, x, y, z, c, ry), hx = W3 / 2, hz = L / 2;
+  /* shell: boards in the front, bare concrete at the back */
+  solid(W3 + 0.3, 0.1, 9.4, 0, -0.05, 3.1, "#594636");
+  solid(W3 + 0.3, 0.1, 6.2, 0, -0.05, -4.7, "#5c5a55");
+  for (let k = 0; k < 11; k++) solid(W3, 4e-3, 0.02, 0, 2e-3, -1.2 + k * 0.85, "#3d2f23");
+  solid(W3 + 0.3, 0.08, L + 0.3, 0, H3 + 0.04, 0, "#8d8370");
+  solid(T3, H3, L, -hx - T3 / 2, H3 / 2, 0, wall);
+  solid(W3, H3, T3, 0, H3 / 2, -hz - T3 / 2, wall2);
+  solid(W3, H3, T3, 0, H3 / 2, hz + T3 / 2, wall);
+  solid(T3, H3, dz - 0.5 + hz, hx + T3 / 2, H3 / 2, (-hz + dz - 0.5) / 2, wall);
+  solid(T3, H3, hz - dz - 0.5, hx + T3 / 2, H3 / 2, (hz + dz + 0.5) / 2, wall);
+  solid(T3, H3 - 2, 1, hx + T3 / 2, 2 + (H3 - 2) / 2, dz, wall);
+  glow(0.02, 1.95, 0.9, hx + 0.02, 0.98, dz, "#b9a878");
+  for (const s of [-1, 1]) solid(0.16, 2.05, 0.08, hx, 1.02, dz + s * 0.5, dark);
+  /* partitions, with the doorways framed */
+  for (const [x, z, w2, d] of DEN_TALL9.slice(0, 7)) solid(w2, H3, d, x, H3 / 2, z, z < -1 ? wall2 : "#837762");
+  for (const [x, z, a] of [[2.4, -1.6, 0], [-2.9, -1.6, 0], [0.4, -6, 1], [1.9, 4.4, 0]]) {
+    a ? solid(0.13, H3 - 2.05, 1, x, 2.05 + (H3 - 2.05) / 2, z, wall2) : solid(1, H3 - 2.05, 0.13, x, 2.05 + (H3 - 2.05) / 2, z, wall2);
+    for (const s of [-1, 1]) a ? solid(0.18, 2.08, 0.07, x, 1.04, z + s * 0.5, dark) : solid(0.07, 2.08, 0.18, x + s * 0.5, 1.04, z, dark);
   }
-  dec(acc, M2, "band", 0.5, 1, -W3 / 2 + 0.01, 1.5, cz + 2.1, RY(1));
-  dec(acc, M2, "band", 0.5, 1, W3 / 2 - 0.01, 1.4, -L * 0.36, RY(-1));
-  bx(acc, M2, 0.03, 1.2, 1.3, W3 / 2 - 0.04, 1.45, L * 0.3, "#8a2f3a");
-  for (let k = 0; k < 4; k++) bx(acc, M2, 0.035, 0.03, 0.3, W3 / 2 - 0.05, 1 + k * 0.25, L * 0.3 - 0.4 + k * 0.2, "#2b2b2b");
-  for (let k = 0; k < 5; k++) bx(acc, M2, 6e-3, 0.12, 0.6 + k % 2 * 0.4, -W3 / 2 + 0.012, 0.6 + k * 0.22, -L * 0.25 + k * 0.3, ["#d2232a", "#1c1d22", "#e8e2d0"][k % 3]);
-  bx(acc, M2, 0.02, 0.02, L - 1, -W3 / 2 + 0.05, 0.03, 0, "#e8e2d0");
-  bx(acc, M2, 0.15, 0.06, 0.1, -W3 / 2 + 0.1, 0.05, -L / 2 + 0.8, "#e8e2d0");
-  const ty = 0.48;
-  bx(acc, M2, 0.22, 0.04, 0.16, tx2, ty + 0.02, cz - 0.3, "#2b2b2b");
-  gl(acc, M2, 0.1, 5e-3, 0.04, tx2, ty + 0.042, cz - 0.33, "#7dff9a");
-  for (let i = 0; i < 5; i++) bx(acc, M2, 0.06, 0.01, 0.08, tx2 - 0.15 + i * 0.07, ty + 0.01, cz + 0.05 + i % 2 * 0.05, "#f4f4f2", i * 0.5);
-  cy(acc, M2, 0.08, 0.07, 0.03, tx2 + 0.15, ty + 0.015, cz + 0.32, "#5a5a5a", 10);
-  for (let i = 0; i < 6; i++) cy(acc, M2, 6e-3, 6e-3, 0.06, tx2 + 0.12 + i % 3 * 0.03, ty + 0.04, cz + 0.3 + Math.floor(i / 3) * 0.04, "#e8e2d0", 4, "solid", 0.9, i);
-  for (let i = 0; i < 3; i++) cy(acc, M2, 0.033, 0.033, 0.12, tx2 - 0.2 + i * 0.09, ty + 0.06, cz + 0.4, ["#c8261d", "#1f5fa8", "#c9ccd2"][i], 8);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 1.7;
-    cy(acc, M2, 0.033, 0.033, 0.12, Math.cos(a) * 0.8 + i % 3 * 0.4 - 0.2, 0.034, cz + 1.4 + Math.sin(a) * 0.9 - i % 2 * 2.5, ["#c8261d", "#c9ccd2", "#3d6b2a", "#1f5fa8"][i % 4], 8, "solid", Math.PI / 2, a);
+  /* plastic strips in the grow room door */
+  for (let k = 0; k < 3; k++) solid(0.24, 1.25, 0.012, 2.06 + k * 0.33, 1.42, -1.58, "#b9c9c4");
+  /* skirting, stains, cracks, tape */
+  for (const s of [-1, 1]) solid(0.03, 0.1, L, s * (hx - 0.015), 0.05, 0, dark);
+  for (let k = 0; k < 9; k++) solid(6e-3, 0.4 + k % 3 * 0.35, 0.5 + k % 2 * 0.5, -hx + 4e-3, H3 - 0.3 - k % 3 * 0.12, -hz + 1.2 + k * 1.65, "#5f5442");
+  for (let k = 0; k < 7; k++) solid(0.7 + k % 3 * 0.4, 5e-3, 0.5 + k % 2 * 0.5, -2.6 + k * 1.37 % 5.6, 4e-3, -hz + 1 + k * 2.1, k > 2 ? "#44352a" : "#494742", k);
+  /* spray paint: a crown, tally marks, an arrow */
+  for (let k = 0; k < 3; k++) solid(0.05, 0.3, 0.012, 3 + k * 0.17 - 0.2, 1.7, 4.33, "#d2232a", 0), solid(0.05, 0.05, 0.012, 3 + k * 0.17 - 0.2, 1.88, 4.33, "#d2232a");
+  solid(0.42, 0.05, 0.012, 2.97, 1.55, 4.33, "#d2232a");
+  for (let k = 0; k < 5; k++) solid(0.012, k === 4 ? 0.04 : 0.24, k === 4 ? 0.42 : 0.03, hx - 0.01, 1.5, -0.7 + (k === 4 ? 0.15 : k * 0.1), "#e8e2d0");
+  /* boarded windows with the street light leaking in */
+  for (const [x, z, ry] of [[-hx + 0.03, 3.2, 1], [-hx + 0.03, -5.3, 1], [hx - 0.03, -0.3, 1], [-1.4, hz - 0.03, 0]]) {
+    ry ? glow(0.012, 0.92, 1.06, x, 1.5, z, "#e8b56a") : glow(1.06, 0.92, 0.012, x, 1.5, z, "#e8b56a");
+    for (let k = 0; k < 4; k++) ry ? solid(0.05, 0.21, 1.25, x + (x < 0 ? 0.025 : -0.025), 1.14 + k * 0.245, z, ["#8a6a44", "#7a5b38", "#96764e", "#6f5232"][k]) : solid(1.25, 0.21, 0.05, x, 1.14 + k * 0.245, z - 0.025, ["#8a6a44", "#7a5b38", "#96764e", "#6f5232"][k]);
   }
-  for (let i = 0; i < 5; i++) bx(acc, M2, 0.45, 0.05, 0.45, 0.3, 0.025 + i * 0.05, L / 2 - 3.3, "#e8e2d0", i * 0.2);
-  for (let i = 0; i < 3; i++) bx(acc, M2, 0.25, 0.3, 0.15, 0.4 + i * 0.35, 0.15, -L / 2 + 3.2, "#b88a55", i);
-  for (let i = 0; i < 6; i++) sp(acc, M2, 0.22, W3 / 2 - 0.5 + i % 2 * 0.1, 0.1 + Math.floor(i / 3) * 0.12, -L / 2 + 0.8 + i % 3 * 0.3, ["#2a4a7a", "#7a2a2a", "#333", "#5a6a3a", "#c9b98a", "#1c1d22"][i], "solid", 0.45);
-  cy(acc, M2, 0.18, 0.15, 0.35, W3 / 2 - 0.4, 0.17, L * 0.12, "#3a6ea5", 10);
-  for (let i = 0; i < 6; i++) bx(acc, M2, 0.35, 0.02, 0.28, W3 / 2 - 0.4, 0.01 + i * 0.02, L * 0.2, "#d8d2c0", i * 0.15);
-  cy(acc, M2, 0.1, 0.12, 0.5, -W3 / 2 + 0.6, 0.25, -L * 0.42, "#2b2b2b", 8, "solid", 0, 1.2);
-  cy(acc, M2, 0.2, 0.12, 0.2, -W3 / 2 + 0.95, 0.15, -L * 0.42 + 0.1, "#c9b98a", 10, "solid", 0.4, 1.4);
-  bx(acc, M2, 0.5, 0.3, 0.35, -W3 / 2 + 0.35, 1.12, L / 2 - 2.4, "#d8d4c8");
-  bx(acc, M2, 0.02, 0.26, 0.3, -W3 / 2 + 0.62, 1.12, L / 2 - 2.6, "#1c1d22", 0.9);
-  for (let i = 0; i < 5; i++) cy(acc, M2, 0.12, 0.12, 0.02, -W3 / 2 + 0.35, 0.97 + i * 0.02, L / 2 - 1.2, "#e8e2d0", 12);
-  bx(acc, M2, 0.3, 0.05, 0.3, -W3 / 2 + 0.35, 0.98, L / 2 - 1.75, "#2b2b2b");
-  gl(acc, M2, 0.2, 5e-3, 0.2, -W3 / 2 + 0.35, 1.006, L / 2 - 1.75, "#ff5a1a");
-  bx(acc, M2, 0.03, 0.55, 0.45, -W3 / 2 + 0.73, 1.75, L / 2 - 2, "#8a7a5a", 0.8);
-  bx(acc, M2, 0.45, 0.6, 1.9, -W3 / 2 + 0.25, 1.85, L / 2 - 1.85, "#7a6a4a");
-  cy(acc, M2, 5e-3, 5e-3, 0.3, 0.8, H3 - 0.15, L * 0.3, "#222", 4);
-  sp(acc, M2, 0.05, 0.8, H3 - 0.33, L * 0.3, "#ffe9a8", "glow");
-  for (const [x, z] of [[-W3 / 2 + 0.15, -L / 2 + 0.15], [W3 / 2 - 0.15, L / 2 - 0.15], [-W3 / 2 + 0.15, L / 2 - 0.15]]) bx(acc, M2, 0.28, 5e-3, 0.28, x, H3 - 0.04, z, "#d8d2c0", 0.78);
-  cy(acc, M2, 0.07, 0.07, 0.03, -0.5, H3 - 0.015, 0, "#d8d2c0", 12);
-  bx(acc, M2, 0.03, 0.08, 0.02, -0.46, H3 - 0.1, 0, "#c8161d");
+  /* ---- front room: the telly, the sofa with its back to the door, a table nobody clears */
+  solid(3.1, 0.012, 3.4, -1.7, 6e-3, 1.1, "#6b2f35");
+  solid(2.8, 0.014, 3.1, -1.7, 8e-3, 1.1, "#8a4a3c");
+  solid(0.95, 0.42, 2.5, -0.25, 0.21, 1, "#4b4668");
+  solid(0.26, 0.88, 2.5, 0.12, 0.44, 1, "#3f3a5a");
+  for (const s of [-1, 1]) solid(0.95, 0.6, 0.22, -0.25, 0.3, 1 + s * 1.25, "#3f3a5a"), solid(0.66, 0.14, 1, -0.36, 0.47, 1 + s * 0.54, "#5a5478");
+  solid(0.12, 0.34, 0.42, -0.02, 0.66, 0.2, "#c9853a", 0.3);
+  solid(0.7, 0.05, 1.3, -1.95, 0.43, 1, "#5e4028");
+  for (const [a, b] of [[-0.3, -0.58], [0.3, -0.58], [-0.3, 0.58], [0.3, 0.58]]) solid(0.05, 0.41, 0.05, -1.95 + a, 0.2, 1 + b, "#3a2a1a");
+  for (let i = 0; i < 5; i++) cy(acc, M2, 0.033, 0.033, 0.12, -2.1 + i % 3 * 0.13, 0.52, 0.6 + i * 0.2, ["#c8261d", "#1f5fa8", "#c9ccd2", "#3d6b2a", "#c8a03a"][i], 8);
+  solid(0.34, 0.05, 0.34, -1.85, 0.48, 0.65, "#d8c9a0", 0.4);
+  solid(0.55, 0.42, 1.9, -3.4, 0.21, 1, "#2b2b2f");
+  solid(0.09, 0.84, 1.44, -3.5, 0.92, 1, "#0f1014");
+  glow(0.012, 0.74, 1.32, -3.45, 0.93, 1, "#6f9cff");
+  glow(0.014, 0.2, 1.32, -3.447, 0.68, 1, "#2f5a3a");
+  glow(0.016, 0.3, 0.2, -3.445, 0.86, 0.75, "#ffd9a0");
+  glow(0.016, 0.3, 0.2, -3.445, 0.86, 1.3, "#ff9a7a");
+  for (const s of [-1, 1]) solid(0.3, 0.95, 0.3, -3.5, 0.48, 1 + s * 1.2, "#1b1c20"), cy(acc, M2, 0.09, 0.09, 0.02, -3.345, 0.62, 1 + s * 1.2, "#3a3c44", 10, "solid", 0, Math.PI / 2);
+  /* crates and a stack of boxes to get behind */
+  solid(0.9, 0.75, 0.8, 1.05, 0.38, 3.55, "#8f6f45", 0.05);
+  for (let k = 0; k < 3; k++) solid(0.92, 0.03, 0.82, 1.05, 0.16 + k * 0.23, 3.55, "#6f5232", 0.05);
+  solid(0.6, 0.4, 0.5, 1.1, 0.96, 3.5, "#b48a55", 0.3);
+  solid(0.7, 0.85, 0.9, 3.35, 0.43, 3.6, "#a98350");
+  solid(0.71, 0.03, 0.14, 3.35, 0.86, 3.6, "#d8c9a0");
+  /* a string of bulbs across the ceiling */
+  for (let k = 0; k < 9; k++) {
+    const t2 = k / 8, x = -3.5 + t2 * 7, y = H3 - 0.16 - Math.sin(t2 * Math.PI * 2 % Math.PI) * 0.16;
+    sp(acc, M2, 0.035, x, y, 3.1, ["#ffd27a", "#ff7a5a", "#7ad0ff"][k % 3], "glow");
+    if (k) solid(0.9, 0.012, 0.012, x - 0.44, y + 0.04, 3.1, "#1c1c1c");
+  }
+  glow(0.16, 0.05, 0.16, 1.9, H3 - 0.05, 0.6, "#ffce86");
+  /* ---- kitchen: a long counter, somebody's chemistry set, the fridge */
+  solid(5.4, 0.88, 0.62, -0.9, 0.44, 7.45, "#7d6c4f");
+  solid(5.45, 0.05, 0.68, -0.9, 0.905, 7.44, "#b9b09a");
+  for (let k = 0; k < 7; k++) solid(0.02, 0.7, 0.015, -3.3 + k * 0.78, 0.42, 7.135, "#5a4c36");
+  solid(5.4, 0.6, 0.32, -0.9, 1.9, 7.6, "#6f5f45");
+  solid(0.75, 0.05, 0.5, 0.9, 0.94, 7.42, "#1d1e22");
+  for (const [a, b] of [[-0.18, -0.12], [0.18, -0.12], [-0.18, 0.12], [0.18, 0.12]]) cy(acc, M2, 0.075, 0.075, 0.012, 0.9 + a, 0.972, 7.42 + b, a < 0 && b < 0 ? "#ff6a2a" : "#0e0f12", 10, a < 0 && b < 0 ? "glow" : "solid");
+  cy(acc, M2, 0.13, 0.12, 0.16, 0.72, 1.05, 7.3, "#8b9098", 12);
+  solid(0.8, 1.78, 0.75, 3.35, 0.89, 7.35, "#cfcbbd");
+  solid(0.82, 0.02, 0.77, 3.35, 1.22, 7.35, "#8f8b7d");
+  solid(1.9, 0.05, 0.85, -1.2, 0.86, 5.6, "#9aa1a8");
+  for (const [a, b] of [[-0.88, -0.36], [0.88, -0.36], [-0.88, 0.36], [0.88, 0.36]]) solid(0.05, 0.84, 0.05, -1.2 + a, 0.42, 5.6 + b, "#6d747c");
+  solid(1.8, 0.03, 0.75, -1.2, 0.3, 5.6, "#7b828a");
+  for (let i = 0; i < 5; i++) {
+    const x = -1.95 + i * 0.36, c = ["#9fe0ff", "#d8ff9f", "#ffd0f0", "#fff0a0", "#9fffd8"][i];
+    cy(acc, M2, 0.085, 0.03, 0.15, x, 0.96, 5.5 + i % 2 * 0.18, "#cfe3ea", 10);
+    cy(acc, M2, 0.078, 0.06, 0.05, x, 0.925, 5.5 + i % 2 * 0.18, c, 10, "glow");
+    cy(acc, M2, 0.02, 0.02, 0.08, x, 1.07, 5.5 + i % 2 * 0.18, "#cfe3ea", 6);
+  }
+  solid(0.3, 0.09, 0.26, -0.42, 0.93, 5.57, "#24262b");
+  glow(0.12, 0.012, 0.05, -0.42, 0.98, 5.47, "#7dff9a");
+  for (let i = 0; i < 4; i++) cy(acc, M2, 0.16, 0.16, 0.42, -3.4 + i % 2 * 0.38, 0.21, 4.75 + (i >> 1) * 0.42, ["#2a5fa8", "#c9ccd2", "#c8602a", "#3a6a3a"][i], 12);
+  glow(1.3, 0.04, 0.12, -1.2, H3 - 0.05, 5.9, "#dff3ff");
+  solid(1.4, 0.03, 0.2, -1.2, H3 - 0.02, 5.9, "#a8aeb4");
+  /* ---- the grow room, all purple */
+  for (const [x, z, w2, d] of [DEN_LOW9[4], DEN_LOW9[5]]) {
+    solid(w2, 0.42, d, x, 0.21, z, "#23252a");
+    solid(w2 - 0.08, 0.02, d - 0.08, x, 0.425, z, "#3a281c");
+    const n = Math.round(d / 0.46);
+    for (let i = 0; i < n; i++) {
+      const pz = z - d / 2 + (i + 0.5) * d / n, h = 0.62 + i * 37 % 10 / 30;
+      cy(acc, M2, 0.014, 0.01, h, x, 0.43 + h / 2, pz, "#4c7a2c", 5);
+      for (let q = 0; q < 3; q++) sp(acc, M2, 0.2 - q * 0.045, x + Math.sin(i * 2.1 + q) * 0.05, 0.62 + q * h * 0.3, pz + Math.cos(i * 1.7 + q) * 0.05, q > 1 ? "#6fae3c" : i % 2 ? "#3f7d2f" : "#4a8a35", "solid", 0.75);
+    }
+    solid(w2 * 0.6, 0.05, d, x, 2.16, z, "#1c1d22");
+    glow(w2 * 0.5, 0.02, d - 0.1, x, 2.125, z, "#d07aff");
+    for (const s of [-1, 1]) solid(0.012, 0.32, 0.012, x, 2.33, z + s * d * 0.35, "#888");
+  }
+  for (let k = 0; k < 6; k++) glow(8e-3, 1.9, 0.72, hx - 6e-3, 1.35, -7.2 + k * 0.95, "#5a3a78");
+  cy(acc, M2, 0.17, 0.17, 0.5, 0.75, 1.95, -7.45, "#a7adb3", 12, "solid", Math.PI / 2);
+  solid(0.42, 0.42, 0.1, 0.75, 1.95, -7.7, "#2b2d31");
+  for (let i = 0; i < 3; i++) solid(0.42, 0.14, 0.62, 1 + i % 2 * 0.06, 0.07 + i * 0.14, -7.1, ["#c9b48a", "#b8a272", "#d2c096"][i], i * 0.12);
+  solid(1.35, 5e-3, 5.8, 2.05, 5e-3, -4.6, "#6a5a86");
+  /* ---- the counting room */
+  solid(1, 0.06, 1.9, -2.3, 0.76, -4.6, "#4a3222");
+  solid(0.86, 0.012, 1.76, -2.3, 0.795, -4.6, "#2f5a3c");
+  for (const [a, b] of [[-0.42, -0.86], [0.42, -0.86], [-0.42, 0.86], [0.42, 0.86]]) solid(0.07, 0.74, 0.07, -2.3 + a, 0.37, -4.6 + b, "#33221a");
+  solid(0.34, 0.2, 0.28, -2.45, 0.9, -5.2, "#3a3d44");
+  glow(0.012, 0.06, 0.14, -2.275, 0.95, -5.2, "#7dff9a");
+  for (let i = 0; i < 4; i++) solid(0.16, 0.012, 0.075, -2.42 + i * 0.02, 1.006 + i * 0.012, -5.2, "#7fa86a");
+  cy(acc, M2, 0.16, 0.04, 0.13, -2.3, 1.78, -4.6, "#2c4a38", 12);
+  glow(0.16, 0.012, 0.16, -2.3, 1.712, -4.6, "#ffe0a0");
+  solid(0.012, 0.66, 0.012, -2.3, 2.17, -4.6, "#1c1c1c");
+  solid(0.35, 1.9, 1.6, -3.6, 0.95, -3, "#54453a");
+  for (let k = 0; k < 4; k++) {
+    solid(0.3, 0.03, 1.5, -3.57, 0.4 + k * 0.45, -3, "#7a6450");
+    for (let i = 0; i < 6; i++) k === 2 && i > 3 ? null : cy(acc, M2, 0.07, 0.07, 0.2, -3.52, 0.52 + k * 0.45, -3.62 + i * 0.24, ["#4f7a35", "#8a6a3a", "#5f8a40", "#c9b98a"][(i + k) % 4], 8);
+  }
+  solid(0.7, 0.75, 0.7, -3.35, 0.38, -7.35, "#33383f");
+  solid(0.02, 0.62, 0.58, -2.99, 0.38, -7.35, "#454b54");
+  cy(acc, M2, 0.07, 0.07, 0.04, -2.965, 0.42, -7.3, "#c9ccd2", 12, "solid", 0, Math.PI / 2);
+  solid(1, 0.2, 2, -0.2, 0.1, -3.3, "#b9ad90");
+  solid(0.9, 0.05, 1.2, -0.2, 0.22, -2.95, "#5b6a8a", 0.06);
+  solid(0.55, 0.1, 0.34, -0.2, 0.25, -4.08, "#e3dcc8", 0.1);
+  for (let i = 0; i < 3; i++) solid(0.55, 0.36, 0.45, -1.2 - i * 0.62, 0.18, -7.45, "#a98350", i * 0.1);
+  solid(0.5, 0.34, 0.42, -1.5, 0.53, -7.45, "#b8925c", 0.2);
+  glow(0.3, 0.03, 0.1, -1.9, H3 - 0.05, -2.3, "#ffb870");
+  try {
+    dec(acc, M2, "band", 0.6, 1.1, -hx + 0.02, 1.5, -0.55, RY(1));
+    dec(acc, M2, "band", 0.6, 1.1, hx - 0.02, 1.5, 3.7, RY(-1));
+  } catch {
+  }
+  return { walls: [...DEN_TALL9, ...DEN_LOW9, [-0.2, -3.3, 0.95, 1.95]].map((q) => q.slice()), stash: [-1.45, -4.6], H: H3 };
+}
+/* the outside of one: light round the boards, a dead sofa, tyres, a car nobody's coming back for */
+function denYard9(acc, M2, L, W3) {
+  const y0 = 0.75, solid = (w2, h, d, x, y, z, c, ry = 0) => bx(acc, M2, w2, h, d, x, y, z, c, ry), fx = W3 / 2;
+  for (const s of [1, -1]) for (let z = -L / 2 + 2; z < L / 2 - 1; z += 3.2) if (!(s > 0 && Math.abs(z - L * 0.15) < 1.4)) for (const q of [-1, 1]) gl(acc, M2, 0.05, 1.02, 0.035, s * (fx + 0.035), y0 + 1.55, z + q * 0.67, "#ffb454");
+  /* tags on the side */
+  for (let k = 0; k < 4; k++) solid(0.012, 0.5 - k % 2 * 0.16, 0.08, fx + 0.03, y0 + 1.1, -L * 0.3 + k * 0.22, "#d2232a", 0), solid(0.012, 0.08, 0.26, fx + 0.031, y0 + 1.32 - k % 2 * 0.4, -L * 0.3 + k * 0.22, "#d2232a");
+  for (let k = 0; k < 3; k++) solid(0.012, 0.09, 0.7 - k * 0.16, -fx - 0.03, y0 + 1 + k * 0.17, L * 0.1, "#3fd0a0");
+  /* the sofa on the lawn */
+  const sz = -L * 0.08;
+  solid(0.8, 0.4, 1.9, fx + 1.5, 0.22, sz, "#6d5a3c");
+  solid(0.22, 0.8, 1.9, fx + 1.05, 0.44, sz, "#5e4d33");
+  for (const s of [-1, 1]) solid(0.8, 0.56, 0.2, fx + 1.5, 0.3, sz + s * 0.95, "#5e4d33");
+  solid(0.6, 0.12, 0.8, fx + 1.56, 0.47, sz + 0.45, "#7b6848", 0.08);
+  /* tyres, a cooler, bottles */
+  for (let k = 0; k < 4; k++) cy(acc, M2, 0.34, 0.34, 0.2, fx + 0.75, 0.1 + k * 0.2, -L / 2 + 2.9, k % 2 ? "#17181a" : "#202124", 14), cy(acc, M2, 0.2, 0.2, 0.205, fx + 0.75, 0.1 + k * 0.2, -L / 2 + 2.9, "#0c0c0d", 10);
+  solid(0.5, 0.36, 0.34, fx + 1.5, 0.18, sz + 1.35, "#c23a30", 0.2);
+  solid(0.52, 0.06, 0.36, fx + 1.5, 0.39, sz + 1.35, "#ece8dc", 0.2);
+  for (let k = 0; k < 7; k++) cy(acc, M2, 0.035, 0.035, 0.2, fx + 1 + k * 0.27 % 1.4, 0.035, sz - 1.6 - k * 0.13, k % 2 ? "#3f7a45" : "#7a4a1a", 6, "solid", Math.PI / 2, k);
+  /* round the back: the car on blocks, pallets */
+  const bxx = -fx - 1.9, bz = L * 0.16;
+  solid(1.55, 0.5, 3.7, bxx, 0.68, bz, "#7a4a35");
+  solid(1.35, 0.42, 1.8, bxx, 1.12, bz - 0.15, "#5f3a2a");
+  solid(1.37, 0.3, 1.5, bxx, 1.12, bz - 0.15, "#15181c");
+  solid(1.5, 0.05, 1, bxx, 0.95, bz + 1.3, "#8a5a42", 0.03);
+  for (const [a, b] of [[-0.6, -1.2], [0.6, -1.2], [-0.6, 1.2], [0.6, 1.2]]) solid(0.3, 0.42, 0.4, bxx + a, 0.21, bz + b, "#9a9a94");
+  for (let k = 0; k < 3; k++) solid(1.1, 0.12, 1.1, -fx - 0.95, 0.07 + k * 0.14, -L * 0.4, "#9c7b4e", k * 0.1);
+  /* bulbs over the step */
+  for (let k = 0; k < 7; k++) sp(acc, M2, 0.04, fx + 0.35 + Math.sin(k / 6 * Math.PI) * 0.12, y0 + 2.42 - Math.sin(k / 6 * Math.PI) * 0.18, L * 0.15 - 1.5 + k * 0.5, ["#ffd27a", "#ff7a5a", "#7ad0ff"][k % 3], "glow");
 }
 function detailBlicks(acc, M2, L) {
   const { W: W3, D, H: H3 } = L, F3 = D / 2, solids = [];
@@ -55018,65 +55168,6 @@ function trailerHome(acc, M2, L = 16, W3 = 4.2, seed2 = 0, den = false) {
     B(acc, "solid", M2, 0.03, 0.6, 0.03, W3 / 2 + 2.2, 0.3, L * 0.35, "#ff5fa2");
   }
   return { door: [W3 / 2 + 0.2, dz], porch: [W3 / 2 + 1.6, dz], tank: [-W3 * 0.15, -L / 2 - 0.75] };
-}
-function denRoom(acc, M2, W3 = 4.2, L = 16, dz = 2.4) {
-  const H3 = 2.4, T3 = 0.12, walls2 = [], panel = "#7d6f58", dark = "#4a3f33";
-  B(acc, "solid", M2, W3 + 2 * T3, 0.1, L + 2 * T3, 0, -0.05, 0, "#5a4a3a");
-  for (let k = 0; k < 7; k++) B(acc, "solid", M2, 0.6 + k % 3 * 0.4, 4e-3, 0.5 + k % 2 * 0.6, -W3 / 2 + 0.6 + k * 1.7 % (W3 - 1.2), 3e-3, -L / 2 + 1 + k * (L - 2) / 7, "#3b2f24");
-  B(acc, "solid", M2, W3 + 2 * T3, 0.08, L + 2 * T3, 0, H3 + 0.04, 0, "#a59a84");
-  B(acc, "solid", M2, T3, H3, L, -W3 / 2 - T3 / 2, H3 / 2, 0, panel);
-  B(acc, "solid", M2, W3, H3, T3, 0, H3 / 2, -L / 2 - T3 / 2, panel);
-  B(acc, "solid", M2, W3, H3, T3, 0, H3 / 2, L / 2 + T3 / 2, panel);
-  const dw = 0.95;
-  B(acc, "solid", M2, T3, H3, dz - dw / 2 + L / 2, W3 / 2 + T3 / 2, H3 / 2, (-L / 2 + dz - dw / 2) / 2, panel);
-  B(acc, "solid", M2, T3, H3, L / 2 - dz - dw / 2, W3 / 2 + T3 / 2, H3 / 2, (L / 2 + dz + dw / 2) / 2, panel);
-  B(acc, "solid", M2, T3, H3 - 2, dw, W3 / 2 + T3 / 2, 2 + (H3 - 2) / 2, dz, panel);
-  B(acc, "glow", M2, 0.02, 1.95, dw - 0.1, W3 / 2 + 0.01, 0.98, dz, "#c9b98a");
-  for (let z = -L / 2 + 1; z < L / 2; z += 1.2) B(acc, "solid", M2, 0.02, H3, 0.03, -W3 / 2 + 0.01, H3 / 2, z, dark);
-  for (const [x, z, ry] of [[-W3 / 2 + 0.03, -L * 0.3, 0], [-W3 / 2 + 0.03, L * 0.3, 0], [W3 / 2 - 0.03, -L * 0.3, 0], [0, -L / 2 + 0.03, 1]]) {
-    const w2 = 1.1, h = 0.9;
-    if (ry) B(acc, "solid", M2, w2 + 0.2, h + 0.2, 0.05, x, 1.5, z, "#b58b57");
-    else B(acc, "solid", M2, 0.05, h + 0.2, w2 + 0.2, x, 1.5, z, "#b58b57");
-  }
-  B(acc, "glow", M2, 0.12, 0.16, 0.12, 0, H3 - 0.25, 0, "#ffd27a");
-  B(acc, "glow", M2, 0.1, 0.14, 0.1, 0, H3 - 0.25, -L * 0.33, "#ffb35a");
-  B(acc, "solid", M2, 0.02, 0.2, 0.02, 0, H3 - 0.1, 0, "#222");
-  const cz = L * 0.03;
-  B(acc, "solid", M2, 0.9, 0.45, 2.5, -W3 / 2 + 0.5, 0.22, cz, "#5b4f3c");
-  B(acc, "solid", M2, 0.25, 0.85, 2.5, -W3 / 2 + 0.18, 0.42, cz, "#4f4533");
-  for (const e of [-1, 1]) B(acc, "solid", M2, 0.9, 0.55, 0.2, -W3 / 2 + 0.5, 0.27, cz + e * 1.25, "#4f4533");
-  walls2.push([-W3 / 2 + 0.5, cz, 0.95, 2.7]);
-  const tx2 = -W3 / 2 + 1.5;
-  B(acc, "solid", M2, 0.6, 0.06, 1.1, tx2, 0.45, cz, "#6b4a2e");
-  for (const [a, b] of [[-0.25, -0.5], [0.25, -0.5], [-0.25, 0.5], [0.25, 0.5]]) B(acc, "solid", M2, 0.05, 0.43, 0.05, tx2 + a, 0.21, cz + b, "#3a2a1a");
-  walls2.push([tx2, cz, 0.65, 1.15]);
-  B(acc, "solid", M2, 0.4, 0.5, 1.2, W3 / 2 - 0.3, 0.25, cz - 0.6, "#2b2b2b");
-  B(acc, "solid", M2, 0.08, 0.55, 0.9, W3 / 2 - 0.3, 0.8, cz - 0.6, "#151515");
-  B(acc, "glow", M2, 0.02, 0.45, 0.8, W3 / 2 - 0.36, 0.8, cz - 0.6, "#6a8cff");
-  walls2.push([W3 / 2 - 0.3, cz - 0.6, 0.45, 1.25]);
-  const mz = -L / 2 + 1.4;
-  B(acc, "solid", M2, 1.6, 0.22, 2, -0.35, 0.11, mz, "#cfc5a8");
-  B(acc, "solid", M2, 0.5, 0.1, 0.35, -0.35, 0.27, mz - 0.75, "#e8e2d0");
-  walls2.push([-0.35, mz, 1.65, 2.05]);
-  for (let k = 0; k < 4; k++) B(acc, "solid", M2, 0.4, 0.06, 0.3, 0.9 + k % 2 * 0.3, 0.03, mz + 0.5 + k * 0.35, ["#2a4a7a", "#7a2a2a", "#333", "#5a6a3a"][k]);
-  const kz = L / 2 - 1.6;
-  B(acc, "solid", M2, 0.65, 0.92, 2.6, -W3 / 2 + 0.35, 0.46, kz, "#8a7a5a");
-  B(acc, "solid", M2, 0.7, 0.04, 2.65, -W3 / 2 + 0.36, 0.94, kz, "#c9c2a8");
-  walls2.push([-W3 / 2 + 0.35, kz, 0.7, 2.7]);
-  B(acc, "solid", M2, 0.7, 1.75, 0.75, -W3 / 2 + 0.38, 0.88, L / 2 - 0.42, "#d8d4c8");
-  walls2.push([-W3 / 2 + 0.38, L / 2 - 0.42, 0.75, 0.8]);
-  for (let k = 0; k < 6; k++) push2(acc, "solid", new THREE15.CylinderGeometry(0.035, 0.035, 0.24, 8), k % 2 ? "#3d6b2a" : "#6b4a1a", M2, -W3 / 2 + 0.3 + k % 2 * 0.15, 1.08, kz - 1 + k * 0.32);
-  for (let k = 0; k < 3; k++) B(acc, "solid", M2, 0.45, 0.05, 0.45, W3 / 2 - 0.5, 0.025 + k * 0.05, L / 2 - 0.6, "#e8e2d0");
-  for (let k = 0; k < 4; k++) push2(acc, "solid", new THREE15.SphereGeometry(0.3, 8, 6), "#141414", M2, W3 / 2 - 0.45, 0.25, -L * 0.15 - k * 0.6);
-  B(acc, "solid", M2, 0.5, 0.06, 0.5, W3 / 2 - 0.9, 0.45, -L * 0.2, "#6b4a2e");
-  B(acc, "solid", M2, 0.5, 0.55, 0.06, W3 / 2 - 0.9, 0.72, -L * 0.2 - 0.25, "#6b4a2e");
-  const spots2 = [[-W3 / 2 + 0.55, cz, 1, 0.5], [-0.35, mz + 0.1, 1, 0.24], [0.6, -L * 0.08, 1, 0.02], [W3 / 2 - 0.9, -L * 0.2 + 0.5, 0, 0], [-W3 / 2 + 1.25, kz - 0.2, 0, 0], [0.4, L * 0.25, 0, 0], [0.6, cz - 1.8, 0, 0]];
-  try {
-    detailDen(acc, M2, { W: W3, L, H: H3, cz, tx: tx2 });
-  } catch (e) {
-    console.warn("[overpass] interior detail", e);
-  }
-  return { walls: walls2, spots: spots2, stash: [tx2 + 0.75, cz], table: [tx2, cz, 0.48], door: [W3 / 2, dz], H: H3 };
 }
 function burntTrailer(acc, M2, L = 16, W3 = 4.2) {
   B(acc, "solid", M2, W3 + 4, 0.03, L + 4, 0, 0.02, 0, "#1b1916");
@@ -74610,7 +74701,7 @@ var World = class {
     for (let i = trees.length - 1; i >= 0; i--) if (this.interiorAt(trees[i].x, trees[i].z, -1.8)) trees.splice(i, 1);
     if (trees.length) {
       for (const tr of trees) tr.y = this.elev.at(tr.x, tr.z);
-      t2.treeSets = [];
+      t2.treeSets = t2.treeSets || [];
       for (const m of buildTreeMeshes(trees, hash4)) {
         const L = m.userData.trees;
         this.group.add(m);
@@ -74984,6 +75075,14 @@ var World = class {
       if (sp2 === "bush" && ((ctx.h || 0) > 2.5 || (ctx.cw || 0) > 4.5)) sp2 = Math.abs(lat) > 52 ? pr < 0.5 ? "spruce" : "birch" : Math.abs(lat) < 30 ? pr < 0.5 ? "oak" : "cypress" : pr < 0.33 ? "maple" : pr < 0.66 ? "oak" : "spruce";
       else if (ctx.chm && ctx.h && ctx.h < 2.5 && !EVERGREEN.has(sp2)) sp2 = "bush";
       trees.push({ x, z, r, sp: sp2, s: sp2 === "bush" ? 0.7 + r * 0.6 : s, ...ctx.h ? { h: ctx.h } : {}, ...ctx.cw ? { cw: ctx.cw } : {} });
+      /* undergrowth: a bush beside one tree in five or so, big enough to crouch in */
+      if (sp2 !== "bush" && ctx.place !== "orchard" && ctx.place !== "row" && trees.length < MAXT * 0.85) {
+        const q9 = hash4(Math.floor(x * 5.3) ^ Math.floor(z * 11.9) ^ 517);
+        if (q9 < 0.19) {
+          const a9 = q9 * 33.07, d9 = 1.8 + q9 * 7, bx9 = x + Math.cos(a9) * d9, bz9 = z + Math.sin(a9) * d9;
+          if (bx9 >= tx0 && bx9 < tx1 && bz9 >= tz0 && bz9 < tz1 && !this.treeBlocked(bx9, bz9)) trees.push({ x: bx9, z: bz9, r: q9 * 5.2, sp: "bush", s: 0.9 + q9 * 2.2 });
+        }
+      }
     };
     for (const [la, lo, genus, h, cw2] of ways.trees || []) {
       const [x, z] = this.proj(la, lo);
@@ -75034,6 +75133,22 @@ var World = class {
         if (a.place === "residential" && this.nearBuilding(x, z, 3)) continue;
         put4(x, z, hash4(k + 3), { place: a.place === "green" ? "park" : a.place, wood: a.wood });
       }
+    }
+  }
+  /* a few extra plants, put in after the rest of the square's trees */
+  plant9(t2, list) {
+    for (const q of list) q.y = this.elev.at(q.x, q.z);
+    t2.treeSets = t2.treeSets || [];
+    for (const m of buildTreeMeshes(list, hash4)) {
+      const L = m.userData.trees;
+      let bb = null;
+      try {
+        bb = treeBillboard(m, m.userData.sp);
+      } catch {
+      }
+      for (const o of [m, bb]) if (o) this.group.add(o), t2.meshes.push(o), o.updateMatrix(), o.matrixAutoUpdate = false;
+      t2.treeSets.push({ m, bb, xz: L.map((q) => [q.x, q.z]), dead: new Uint8Array(L.length) });
+      m.userData.trees = null;
     }
   }
   nearBuilding(x, z, r) {
@@ -79090,7 +79205,7 @@ var World = class {
       }
       return g;
     };
-    const trailerPolys = [];
+    const trailerPolys = [], denBush9 = [];
     for (const h of homes) {
       const gT = this.groundUnder(this.rectPts(h.x, h.z, h.yaw, h.W / 2, h.L / 2)), y = Math.min(gT.hi, gT.lo + 2) - 0.05;
       if (y - gT.vis > 0.04) push2(acc, "solid", new THREE33.BoxGeometry(h.W - 0.1, y - gT.vis + 1, h.L - 0.1), "#8f8b84", new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, 0, h.z), 0, (y + gT.vis - 1) / 2, 0);
@@ -79104,13 +79219,28 @@ var World = class {
       }
       const A = {}, spots2 = trailerHome(A, M2, h.L, h.W, seed2, true), Bt = {};
       burntTrailer(Bt, M2, h.L, h.W);
+      try {
+        denYard9(A, M2, h.L, h.W);
+      } catch (e) {
+        console.warn("[overpass] den yard", e);
+      }
+      /* bushes round it, to come up on it from */
+      for (const [i, [a, q]] of [[h.W / 2 + 6.2, h.L / 2 - 1], [h.W / 2 + 6.6, 0.5], [h.W / 2 + 6, -h.L / 2 + 2], [h.W / 2 + 4.4, -h.L / 2 - 2.2], [0.3, -h.L / 2 - 4], [-h.W / 2 - 4.2, -h.L / 2 + 1], [-h.W / 2 - 4.8, -1.5], [-h.W / 2 - 4.4, h.L / 2 - 0.5], [0, h.L / 2 + 3], [h.W / 2 + 4, h.L / 2 + 2.6]].entries()) {
+        const j = hsh(h.id, 60 + i), a2 = a + (j - 0.5) * 1.2, q2 = q + (hsh(h.id, 80 + i) - 0.5) * 1.4, bx9 = h.x + a2 * c + q2 * s, bz9 = h.z - a2 * s + q2 * c;
+        if (j < 0.12 || this.treeBlocked(bx9, bz9) || this.onWalk(bx9, bz9, 0.4)) continue;
+        if (homes.some((k) => {
+          const c2 = Math.cos(k.yaw), s2 = Math.sin(k.yaw), dx = bx9 - k.x, dz = bz9 - k.z;
+          return Math.abs(dx * c2 - dz * s2) < k.W / 2 + 1.3 && Math.abs(dx * s2 + dz * c2) < k.L / 2 + 1.3;
+        })) continue;
+        denBush9.push({ x: bx9, z: bz9, r: j, sp: "bush", s: 1 + hsh(h.id, 100 + i) * 0.4 });
+      }
       const intact = toGroup(A), burnt = toGroup(Bt);
       burnt.visible = false;
       this.group.add(intact);
       this.group.add(burnt);
       t2.meshes.push(intact, burnt);
-      const key2 = "den:" + h.id, dz = spots2.door[1], fy = y - 40, RL = denRoom(acc, new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, fy, h.z), h.W - 0.3, h.L - 0.3, dz);
-      const shop = { room: true, x: 0, z: 0, w: h.W - 0.3, d: h.L - 0.3, h: RL.H, y: fy, walls: RL.walls, doorIn: [h.W / 2 - 0.55, dz], doorOut: [h.W / 2 + 1.5, dz], doorY: y + 0.05, doorDir: Math.PI / 2, spots: RL.spots, stash: RL.stash, table: RL.table, till: RL.stash, clerk: RL.stash };
+      const key2 = "den:" + h.id, dz = spots2.door[1], fy = y - 40, RL = denRoom9(acc, new THREE33.Matrix4().makeRotationY(h.yaw).setPosition(h.x, fy, h.z));
+      const shop = { room: true, x: 0, z: 0, w: DEN_W9, d: DEN_L9, h: RL.H, y: fy, walls: RL.walls, doorIn: [DEN_W9 / 2 - 0.55, DEN_DZ9], doorOut: [h.W / 2 + 1.5, dz], doorY: y + 0.05, doorDir: Math.PI / 2, stash: RL.stash, till: RL.stash, clerk: RL.stash };
       this.pois.push({
         key: key2,
         kind: "den",
@@ -79131,6 +79261,11 @@ var World = class {
         seed: seed2,
         desk: { clerk: [[spots2.porch[0] + 0.4, spots2.porch[1] + 1.1]], till: [[spots2.porch[0] + 3, spots2.porch[1] + 1.1]], y }
       });
+    }
+    if (denBush9.length) try {
+      this.plant9(t2, denBush9);
+    } catch (e) {
+      console.warn("[overpass] den bushes", e);
     }
     if (trailerPolys.length) {
       const go = () => {
@@ -104745,7 +104880,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26g";
+var GAME_VER = "2026.12.26h";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -115223,6 +115358,8 @@ var police = (() => {
       roadOk: (s) => trafficRoad(s),
       ready: (x, z) => tileReadyAt(x, z),
       seen: camSees,
+      spot: (x, y, z, d) => copSpot9(x, y, z, d),
+      hid: () => hidden9(),
       detail: (car) => carDetail(car, hyp3(car.x - camera.position.x, (car.y || 0) - camera.position.y, car.z - camera.position.z)),
       solid: (x, y, z) => {
         try {
@@ -123357,6 +123494,21 @@ function puppetStep(dt) {
       _wa2[1].set(0.17, -0.44 + w9, 0.42);
       d.setArms(_wa2);
     }
+    if (P.sit9 > 0 && d.leg) {
+      d.leg(0, 1.5, 1.54);
+      d.leg(1, 1.5, 1.54);
+      _wa2.tuck = 0;
+      _wa2[0].set(-0.14, -0.6, 0.3);
+      _wa2[1].set(0.15, -0.5 + Math.sin(t2 * 0.8) * 0.03, 0.3);
+      d.setArms(_wa2);
+      d.g.rotation.x = -0.12;
+      d.g.position.y = P.sit9 + 0.06 + d.standH * 0.47;
+    } else if (P.busy9) {
+      _wa2.tuck = 0;
+      _wa2[0].set(-0.15, -0.5 + Math.sin(t2 * 5) * 0.03, 0.36 + Math.sin(t2 * 2.3) * 0.05);
+      _wa2[1].set(0.15, -0.5 + Math.cos(t2 * 4.3) * 0.03, 0.36 + Math.cos(t2 * 2.9) * 0.05);
+      d.setArms(_wa2);
+    }
     if (P.cue) plPose(d, P.cue);
     if (P.dart) daPose(d, P.dart.k);
   }
@@ -127820,6 +127972,7 @@ function offDrop(i) {
   offHome(o);
   if (W2.cuff && W2.cuff.o === o) offCuffEnd();
   scene.remove(o.sp);
+  if (o.tl9) scene.remove(o.tl9), o.tl9 = null;
   o.gun.visible = false;
   const P = offPool[o.kind];
   if (P.length < 6) P.push({ sp: o.sp, T: o.T, gun: o.gun, kind: o.kind, id: o.id });
@@ -128059,19 +128212,26 @@ function offStep(dt) {
   W2.calmT = sp2 < (foot ? 0.7 : 1.8) && !fight ? (W2.calmT || 0) + dt : 0;
   const hostile = n >= 4 || (n === 3 || police.hot > 0) && W2.calmT < 1.4 || mark && fight && n > 1;
   if (fight && n > 1) police.hot = Math.max(police.hot || 0, 5);
+  /* lost you: they work from where you were last seen, not from where you are */
+  const hunt9 = !!(foot && n && !police.seen && police.known), T9 = hunt9 ? police.known : me;
+  if (!hunt9 && W2.hunt9) {
+    W2.hunt9 = null;
+    for (const o of offs) o.sq9 = null, o.fd9 = 0;
+    if (n && police.seen && offs.length) hudMsg("👮 “THERE!”", 900);
+  }
   /* doors open */
-  if (n && can && police.seen) {
+  if (n && can && (police.seen || hunt9)) {
     let live = 0;
     for (const o of offs) if (o.st !== "down") live++;
     if (live < OFF_CAP[n] && (foot || sp2 < 2.5)) for (const c of police.cops) {
       if (c.leave || c.air || c.empty || c.hold > 0 || Math.abs(c.speed) > 3 || c.crew === 0) continue;
-      if (hyp2(c.car.x - me.x, c.car.z - me.z) > (foot ? 26 : 15) || Math.abs((c.car.y || 0) - myY) > 6) {
+      if (hyp2(c.car.x - T9.x, c.car.z - T9.z) > (foot ? 26 : 15) || Math.abs((c.car.y || 0) - myY) > 6) {
         c.dep = 0;
         continue;
       }
       if ((c.dep = (c.dep || 0) + dt) > 0.45) {
         offOut(c, OFF_CAP[n]);
-        if (!W2.offHint) {
+        if (!W2.offHint && !hunt9) {
           W2.offHint = 1;
           hudMsg(foot ? "👮 “DON'T MOVE!” · STAND STILL TO GIVE UP, OR RUN" : "👮 “OUT OF THE CAR!” · STAY PUT TO GIVE UP, OR DRIVE", 3e3);
         }
@@ -128108,6 +128268,7 @@ function offStep(dt) {
     o.y = world.groundY(o.x, o.z, o.y + 0.9);
     if (!Number.isFinite(o.y)) o.y = world.heightAt(o.x, o.z);
     if (o.st === "down" || o.st === "stun") {
+      torch9(o, false);
       o.sp.position.set(o.x, o.y + (o.sp.isPuppet ? 0.12 : 0.3), o.z);
       o.gun.visible = false;
       if (o.st === "stun" && o.t > o.stunT) {
@@ -128134,10 +128295,11 @@ function offStep(dt) {
       _offP.x = me.x;
       _offP.y = myY + 0.3;
       _offP.z = me.z;
-      o.los = dist < 90 && police.los(_offL, _offP);
+      _offP.foot = !!foot;
+      o.los = dist < 90 && (!foot || copSpot9(o.x, o.y, o.z, dist, o)) && police.los(_offL, _offP);
     }
     if (o.los && n && dist < 70) police.footSee = true;
-    const c = o.home, gone = !n || !can || (foot ? dist > 60 : dist > 34 || sp2 > 7 && dist > 12);
+    const c = o.home, gone = !n || !can || !hunt9 && (foot ? dist > 60 : dist > 34 || sp2 > 7 && dist > 12);
     if (o.st === "out" && o.t > 0.45) {
       o.st = "go";
       o.t = 0;
@@ -128165,7 +128327,8 @@ function offStep(dt) {
         }
       }
     } else if (o.st === "go") {
-      if (hostile) {
+      if (hunt9) huntStep9(o, dt);
+      else if (hostile) {
         aim = true;
         const far = o.kind === "swat" ? 16 : 20, want = !o.los || dist > far ? 1 : dist < 5 ? -0.7 : 0, s = Math.sin(o.t * 0.7 + o.ph) * 0.9 * o.sx;
         /* behind their car if it's there to get behind; the heavy lot just come on */
@@ -128193,11 +128356,12 @@ function offStep(dt) {
     }
     o.flinch = Math.max(0, o.flinch - dt);
     o.sp.position.set(o.x, o.y, o.z);
-    const face = o.st === "go" && (!o.moving || hostile);
+    const face = o.st === "go" && !hunt9 && (!o.moving || hostile);
+    torch9(o, hunt9 && o.st === "go" && dark9() > 0.45);
     if (face) o.face = Math.atan2(dx, dz);
     const pu = o.sp.userData.pu;
     if (pu) {
-      pu.face = face ? o.face : null;
+      pu.face = face ? o.face : hunt9 && o.st === "go" ? o.face9 ?? null : null;
       pu.gun = aim;
     }
     /* being shot at, or shot, doesn't make them put their hands up: they keep their gun on you */
@@ -130330,7 +130494,7 @@ function setSneak(on) {
   if (b) b.classList.toggle("on", foot.sneak);
   if (on && !W2.sneakHint) {
     W2.sneakHint = 1;
-    if (!foot.swim) hudMsg("🧎 CROUCHED · SLOW AND QUIET · HARDER TO SPOT", 1800);
+    if (!foot.swim) hudMsg("🧎 CROUCHED · SLOW AND QUIET · A BUSH HIDES YOU COMPLETELY", 1800);
   }
 }
 function lineOfSight(ax, az, bx2, bz, y) {
@@ -130341,39 +130505,447 @@ function lineOfSight(ax, az, bx2, bz, y) {
   }
   return true;
 }
+/* ---------- staying out of sight. One place works out how easy you are to spot, and everybody who's looking for you asks it: the police in their cars,
+   officers on foot, den lookouts and the people inside. Crouched in a bush you're gone, unless somebody all but treads on you ---------- */
+var BUSH9 = { t: 0, near: [], in: null, sh: null, rt: 0 }, _sm9 = new THREE76.Matrix4(), _sr9 = new THREE76.Matrix4();
+function coverStep9(dt) {
+  if (!foot || foot.room || mode !== "world" || foot.tram || foot.swim) {
+    bushStill9();
+    BUSH9.near.length = 0;
+    BUSH9.in = null;
+    if (foot) foot.hide9 = 0;
+    return;
+  }
+  if ((BUSH9.t -= dt) <= 0) {
+    BUSH9.t = 0.2;
+    BUSH9.near.length = 0;
+    treesNear(foot.x, foot.z, 7, (ts, i) => {
+      if (ts.m.userData.sp !== "bush") return;
+      const A = ts.m.instanceMatrix.array, o = i * 16, s = hyp3(A[o], A[o + 1], A[o + 2]), h = hyp3(A[o + 4], A[o + 5], A[o + 6]);
+      if (s > 0.3 && h > 0.4) BUSH9.near.push({ ts, i, x: ts.xz[i][0], z: ts.xz[i][1], r: 1.35 * s, h: 1.5 * h });
+    });
+  }
+  let b = null, bd = 1;
+  for (const q of BUSH9.near) {
+    const d = hyp2(q.x - foot.x, q.z - foot.z) / (q.r + 0.15);
+    if (d < bd && !q.ts.dead[q.i]) bd = d, b = q;
+  }
+  const was = BUSH9.in, moving = foot.sp > 0.35, now = performance.now();
+  if (b && (!was || was.i !== b.i || was.ts !== b.ts)) {
+    BUSH9.k = 1;
+    try {
+      Audio2.foot("grass", 0.34);
+      vr.presenting && vr.pulse(0.2, 40);
+    } catch {
+    }
+    if (!W2.bushHint9 && !foot.sneak) W2.bushHint9 = 1, hudMsg("🌿 CROUCH IN HERE AND NOBODY CAN SEE YOU", 2200);
+  }
+  BUSH9.in = b;
+  const shot = W2.footShotAt && now - W2.footShotAt < 1600 && !W2.quiet9, want = b ? shot ? 0.15 : 1 : 0;
+  foot.hide9 = Math.max(0, Math.min(1, (foot.hide9 || 0) + (want > (foot.hide9 || 0) ? Math.min(dt / 0.45, want - (foot.hide9 || 0)) : -Math.min(dt / 0.25, (foot.hide9 || 0) - want))));
+  /* the leaves you're in shake as you move */
+  BUSH9.k = Math.max(0, (BUSH9.k || 0) - dt * 1.6);
+  if (b && moving) {
+    BUSH9.k = Math.max(BUSH9.k, foot.sneak ? 0.45 : 1);
+    if ((BUSH9.rt -= dt) <= 0) {
+      BUSH9.rt = foot.sneak ? 0.62 : 0.34;
+      try {
+        Audio2.foot("grass", foot.sneak ? 0.1 : 0.26);
+      } catch {
+      }
+    }
+  }
+  if (BUSH9.sh && (BUSH9.k <= 0 || !b || BUSH9.sh.i !== b.i || BUSH9.sh.ts !== b.ts)) bushStill9();
+  if (b && BUSH9.k > 0) {
+    if (!BUSH9.sh) BUSH9.sh = { ts: b.ts, i: b.i, M: b.ts.m.instanceMatrix.array.slice(b.i * 16, b.i * 16 + 16) };
+    const t2 = now / 1e3, a = 0.05 * BUSH9.k, x = Math.sin(t2 * 17) * a, z = Math.cos(t2 * 13.7) * a;
+    _sr9.set(1, x, 0, 0, 0, 1, 0, 0, 0, z, 1, 0, 0, 0, 0, 1);
+    const M5 = BUSH9.sh.M;
+    _sm9.fromArray(M5);
+    _sm9.elements[12] = _sm9.elements[13] = _sm9.elements[14] = 0;
+    _sr9.multiply(_sm9);
+    _sr9.elements[12] = M5[12], _sr9.elements[13] = M5[13], _sr9.elements[14] = M5[14];
+    if (!b.ts.dead[b.i]) _sr9.toArray(b.ts.m.instanceMatrix.array, b.i * 16), treeSend(b.ts, b.i);
+  }
+}
+function bushStill9() {
+  const s = BUSH9.sh;
+  BUSH9.sh = null;
+  if (!s || s.ts.dead[s.i]) return;
+  s.ts.m.instanceMatrix.array.set(s.M, s.i * 16);
+  treeSend(s.ts, s.i);
+}
+var hidden9 = () => !!(foot && !foot.room && foot.sneak && (foot.hide9 || 0) > 0.85);
+var dark9 = () => daynight && daynight.th ? daynight.th.dark || 0 : 0;
+/* how close somebody has to be to make you out. far: how far they'd see you standing in the open in daylight */
+function sight9(far, lamp) {
+  if (!foot) return far;
+  const mv = foot.sp > 0.35, r = far * (foot.sneak ? 0.55 : foot.loud === 2 ? 1.2 : 1) * (1 - dark9() * (lamp ? 0.25 : 0.45)), k = foot.hide9 || 0;
+  if (!(k > 0)) return r;
+  const c = foot.sneak ? mv ? 3.4 : 1.9 : mv ? 16 : 9;
+  return r + (Math.min(r, c) - r) * k;
+}
+/* a bush between you and them, when you're down low behind it */
+function bushBetween9(ax, az) {
+  if (!foot || !foot.sneak) return false;
+  const dx = ax - foot.x, dz = az - foot.z, l = hyp2(dx, dz);
+  if (l < 3) return false;
+  for (const b of BUSH9.near) {
+    if (b === BUSH9.in || b.h < 0.95) continue;
+    const ex = b.x - foot.x, ez = b.z - foot.z, t2 = (ex * dx + ez * dz) / l;
+    if (t2 > 0.3 && t2 < Math.min(5, l - 1) && Math.abs(ex * dz - ez * dx) / l < b.r * 0.75) return true;
+  }
+  return false;
+}
+/* can this one see you? o: an officer on foot (they have a front and a back once they've lost you), or nothing for a patrol car */
+function copSpot9(x, y, z, d, o) {
+  if (!foot || foot.room) return true;
+  /* the one who's already got hold of you by the collar isn't going to lose you in a bush */
+  if (o && o.got9) {
+    if (d < 8 && police.seen) return true;
+    o.got9 = false;
+  }
+  if (d > sight9(o ? 75 : 120, true) || bushBetween9(x, z)) {
+    if (o) o.fd9 = 0;
+    return false;
+  }
+  const hid = hidden9();
+  if (o && (hid || !police.seen && d > 4)) {
+    const pu = o.sp.userData.pu, a = wrapA2(Math.atan2(foot.x - x, foot.z - z) - (pu ? pu.yaw : o.face || 0));
+    if (Math.abs(a) > (hid ? 0.9 : 1.15)) return false;
+  }
+  /* stood right over your bush: it takes them a moment to be sure */
+  if (hid) {
+    if (!o) return false;
+    o.fd9 = (o.fd9 || 0) + 0.4;
+    return o.got9 = o.fd9 > 0.7;
+  }
+  return true;
+}
+/* ---------- they've lost you. Whoever's out of the car goes to where you were last seen, looks about, then works outward: round corners, into bushes ---------- */
+function huntStep9(o, dt) {
+  const K = police.known, now = performance.now() / 1e3;
+  if (!W2.hunt9 || hyp2(W2.hunt9.x - K.x, W2.hunt9.z - K.z) > 3) {
+    const B2 = [];
+    treesNear(K.x, K.z, 18, (ts, i) => {
+      if (ts.m.userData.sp === "bush") B2.push([ts.xz[i][0], ts.xz[i][1]]);
+    });
+    W2.hunt9 = { x: K.x, z: K.z, B: B2, n: (W2.hunt9 ? W2.hunt9.n : 0) + 1 };
+    if (!W2.huntSay9 || now - W2.huntSay9 > 20) W2.huntSay9 = now, hudMsg("👮 “WHERE'D THEY GO?” · THEY'RE SEARCHING · STAY LOW", 2400);
+  }
+  const H3 = W2.hunt9;
+  let q = o.sq9;
+  if (!q || q.n !== H3.n && !q.lure) o.dq9 = 2.8 + Math.random() * 4.6, q = o.sq9 = { n: H3.n, x: K.x + Math.cos(o.ph) * o.dq9, z: K.z + Math.sin(o.ph) * o.dq9, w: 0, t: 0, v: 4.4 };
+  q.t += dt;
+  const dx = q.x - o.x, dz = q.z - o.z, l = hyp2(dx, dz);
+  if (l > 0.7 && !(q.w > 0) && q.t < 12 && !(o.stuck > 1.5)) {
+    offGo(o, q.x, q.z, q.v, dt);
+    o.face9 = Math.atan2(dx, dz) + Math.sin(now * 1.7 + o.ph) * 0.45;
+    return;
+  }
+  /* here: have a proper look round */
+  if (!(q.w > 0)) q.w = 1.6 + Math.random() * 1.8, q.a = o.face9 ?? 0, o.stuck = 0;
+  q.w -= dt;
+  o.face9 = q.a + Math.sin((q.w + o.ph) * 1.9) * 1.5;
+  if (q.w > 0) return;
+  const r = Math.min(26, 6 + police.lostT * 1.6), nb = H3.B.length && Math.random() < 0.16 ? H3.B.splice(Math.floor(Math.random() * H3.B.length), 1)[0] : null;
+  let x = o.x, z = o.z;
+  if (nb && hyp2(nb[0] - H3.x, nb[1] - H3.z) < r) {
+    /* poke about in a bush, each one only the once: some give it a good look, some can't be bothered */
+    const l2 = hyp2(nb[0] - o.x, nb[1] - o.z) || 1, k2 = 1.9 + Math.random() * 2.4;
+    x = nb[0] - (nb[0] - o.x) / l2 * k2;
+    z = nb[1] - (nb[1] - o.z) / l2 * k2;
+  } else for (let k = 0; k < 6; k++) {
+    const a = Math.random() * 6.283, d = 3.5 + r * (0.2 + Math.random() * 0.75);
+    x = H3.x + Math.cos(a) * d;
+    z = H3.z + Math.sin(a) * d;
+    if (!world.collide(x, z, 0.5, o.y + 0.7) && !world.water.inside(x, z)) break;
+  }
+  o.sq9 = { n: H3.n, x, z, w: 0, t: 0, v: 2.4 };
+}
+/* ---------- a torch in the dark: one soft cone of light, the same shape for all of them ---------- */
+var TORCH9 = null;
+function torch9(o, on) {
+  if (!on) {
+    if (o.tl9) o.tl9.visible = false;
+    return;
+  }
+  if (!TORCH9) {
+    const N9 = 14, P2 = [], C2 = [], I2 = [];
+    P2.push(0, 0, 0);
+    C2.push(1, 0.96, 0.82);
+    for (let i = 0; i <= N9; i++) {
+      const a = i / N9 * 6.2832;
+      P2.push(Math.cos(a) * 1.5, Math.sin(a) * 1.5, 7.5);
+      C2.push(0, 0, 0);
+      if (i) I2.push(0, i, i + 1);
+    }
+    const g = new THREE76.BufferGeometry();
+    g.setAttribute("position", new THREE76.Float32BufferAttribute(P2, 3));
+    g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+    g.setIndex(I2);
+    TORCH9 = { g, m: new THREE76.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, blending: THREE76.AdditiveBlending, depthWrite: false, side: THREE76.DoubleSide, toneMapped: false, fog: false }) };
+  }
+  if (!o.tl9) {
+    o.tl9 = new THREE76.Mesh(TORCH9.g, TORCH9.m);
+    o.tl9.userData.sharedGeo = true;
+    scene.add(o.tl9);
+  }
+  const f = o.sp.userData.pu ? o.sp.userData.pu.yaw : o.face9 || 0;
+  o.tl9.visible = true;
+  o.tl9.position.set(o.x + Math.sin(f) * 0.35, o.y + 1.2, o.z + Math.cos(f) * 0.35);
+  o.tl9.rotation.set(0.12, f, 0, "YXZ");
+}
+/* ---------- what somebody's looking at, laid on the ground: only while you're crouched, so you can plan your way round. Walls and hills cut it short ---------- */
+var CONE9 = [], CONE_N9 = 16;
+function cone9(o, x, y, z, yaw, half, far, det, dt, reach, floor) {
+  let c = o.cone9;
+  if (!c) {
+    const g = new THREE76.BufferGeometry(), n = (CONE_N9 + 1) * 2 + 1, I2 = [], C2 = new Float32Array(n * 3);
+    for (let i = 0; i < CONE_N9; i++) {
+      const a = 1 + i * 2;
+      I2.push(0, a, a + 2, a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    g.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute("color", new THREE76.BufferAttribute(C2, 3));
+    C2.fill(0.55, 0, 3);
+    for (let i = 0; i <= CONE_N9; i++) C2.fill(0.5, 3 + i * 6, 6 + i * 6), C2.fill(0.1, 6 + i * 6, 9 + i * 6);
+    g.setIndex(I2);
+    c = o.cone9 = { m: new THREE76.Mesh(g, new THREE76.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE76.AdditiveBlending, depthWrite: false, side: THREE76.DoubleSide, toneMapped: false, fog: false })), t: 0, o: 0 };
+    c.m.frustumCulled = false;
+    c.m.renderOrder = 4;
+    scene.add(c.m);
+    CONE9.push(o);
+  }
+  c.live = performance.now();
+  c.o += ((foot && foot.sneak ? 0.5 : det > 0.05 ? 0.35 : 0) - c.o) * Math.min(1, dt * 5);
+  c.m.material.opacity = c.o;
+  c.m.visible = c.o > 0.02;
+  c.m.material.color.setRGB(1, det > 0.5 ? 0.35 : 1 - det * 0.5, det > 0.5 ? 0.25 : 0.9 - det * 1.3 > 0 ? 0.9 - det * 1.3 : 0);
+  if (!c.m.visible) return;
+  c.m.position.set(x, 0, z);
+  if ((c.t -= dt) > 0 && Math.abs(wrapA2(yaw - c.yaw)) < 0.03) return;
+  c.t = 0.12;
+  c.yaw = yaw;
+  const P2 = c.m.geometry.attributes.position, h = (a, b) => (floor != null ? floor : world.heightAt(a, b)) + 0.07;
+  P2.setXYZ(0, 0, h(x, z), 0);
+  for (let i = 0; i <= CONE_N9; i++) {
+    const a = yaw + (i / CONE_N9 * 2 - 1) * half, s = Math.sin(a), k = Math.cos(a), l = reach(x, z, s, k, far);
+    P2.setXYZ(1 + i * 2, s * l * 0.5, h(x + s * l * 0.5, z + k * l * 0.5), k * l * 0.5);
+    P2.setXYZ(2 + i * 2, s * l, h(x + s * l, z + k * l), k * l);
+  }
+  P2.needsUpdate = true;
+}
+function coneOff9(o) {
+  const c = o.cone9;
+  if (!c) return;
+  o.cone9 = null;
+  scene.remove(c.m);
+  c.m.geometry.dispose();
+  c.m.material.dispose();
+  const i = CONE9.indexOf(o);
+  if (i >= 0) CONE9.splice(i, 1);
+}
+var reachOut9 = (x, z, s, k, far) => {
+  for (let l = 0.8; l < far; l += 1.2) if (world.collide(x + s * l, z + k * l, 0.05, (foot ? foot.y : 0) + 1)) return Math.max(0.4, l - 0.6);
+  return far;
+};
+/* ---------- a bottle over their heads: whoever hears it land goes to see what it was ---------- */
+var LURE9 = { list: [], cd: 0, geo: null, mat: null };
+function lureOk9() {
+  if (!foot || !foot.sneak || LURE9.cd > 0 || foot.anim || foot.swim || foot.down > 0 || mode !== "world") return false;
+  if (foot.room) return foot.room.kind === "den" && !!W2.denOcc && !W2.denOcc.alarm;
+  if (police.stars > 0 && !police.seen && offs.length) return true;
+  for (const p of poisOf("den")) if (p.kind === "den" && Math.abs(p.x - foot.x) < 45 && Math.abs(p.z - foot.z) < 45) {
+    const ck = clerks.get(p.key + "#0");
+    if (ck && !ck.down && !ck.fight) return true;
+  }
+  return false;
+}
+function lureToss9() {
+  if (!lureOk9()) return false;
+  if (!LURE9.geo) LURE9.geo = new THREE76.CylinderGeometry(0.03, 0.042, 0.24, 7), LURE9.mat = new THREE76.MeshStandardMaterial({ color: "#3f7a45", roughness: 0.2, metalness: 0.1 });
+  const h = fpOn() ? footCam.yaw : foot.body ?? foot.yaw, s = Math.sin(h), k = Math.cos(h), rm = !!foot.room;
+  let l = rm ? 6 : 13;
+  if (rm) l = Math.min(l, denReach9(foot.x, foot.z, s, k, l) - 0.3);
+  else l = Math.min(l, reachOut9(foot.x, foot.z, s, k, l));
+  const m = new THREE76.Mesh(LURE9.geo, LURE9.mat), T5 = 0.45 + l * 0.05;
+  scene.add(m);
+  LURE9.list.push({ m, x: foot.x, z: foot.z, y: foot.y + 1.3, dx: s * l / T5, dz: k * l / T5, vy: 9 * T5 - 1.3 / T5, t: 0, T: T5, gy: null, room: foot.room });
+  LURE9.cd = 3.5;
+  try {
+    Audio2.body && Audio2.body("swing", 0.7);
+  } catch {
+  }
+  if (!W2.lureHint9) W2.lureHint9 = 1, hudMsg("🍾 THEY'LL GO AND LOOK WHERE IT LANDS", 1800);
+  return true;
+}
+function lureStep9(dt) {
+  LURE9.cd = Math.max(0, LURE9.cd - dt);
+  for (let i = LURE9.list.length - 1; i >= 0; i--) {
+    const b = LURE9.list[i];
+    b.t += dt;
+    b.x += b.dx * dt;
+    b.z += b.dz * dt;
+    b.y += b.vy * dt;
+    b.vy -= 18 * dt;
+    b.m.position.set(b.x, b.y, b.z);
+    b.m.rotation.set(b.t * 13, 0, b.t * 5);
+    if (b.t < b.T) continue;
+    scene.remove(b.m);
+    LURE9.list.splice(i, 1);
+    try {
+      const d = foot ? hyp2(b.x - foot.x, b.z - foot.z) : 20;
+      Audio2.glass9 ? Audio2.glass9(Math.max(0.15, 0.8 - d / 30)) : Audio2.pop && Audio2.pop(0.4);
+    } catch {
+    }
+    heard9(b.x, b.z, b.room);
+  }
+}
+function heard9(x, z, room) {
+  if (room) {
+    const D = W2.denOcc;
+    if (D && D.p === room && !D.nest) for (const o of D.list) if ((o.st === "idle" || o.st === "sleep") && hyp2(o.x - x, o.z - z) < 9) {
+      if (o.st === "sleep") {
+        if (Math.random() < 0.2) denOccWake(o);
+      } else if (!(o.det > 0.8)) o.inv = { x, z, t: 0, w: 0 }, o.det = Math.max(o.det || 0, 0.3);
+    }
+    return;
+  }
+  for (const p of poisOf("den")) if (p.kind === "den" && Math.abs(p.x - x) < 50 && Math.abs(p.z - z) < 50) {
+    const ck = clerks.get(p.key + "#0");
+    if (ck && !ck.down && !ck.fight && hyp2(ck.sp.position.x - x, ck.sp.position.z - z) < 30) ck.inv9 = { x, z, w: 0, t: 0 }, ck.det = Math.max(ck.det || 0, 0.25);
+  }
+  if (!police.seen) for (const o of offs) if (o.st === "go" && hyp2(o.x - x, o.z - z) < 32) o.sq9 = { n: -1, lure: 1, x, z, w: 0, t: 0, v: 3.6 };
+}
+/* ---------- what you see: the pill at the top, and leaves closing round the edge of the screen while a bush has you ---------- */
+var SNH9 = { k: "", el: null, lv: 0 };
+function sneakHud9(det, why) {
+  const el = SNH9.el || (SNH9.el = $("#detMeter")), D = W2.denOcc, bag = foot && D && !D.nest && D.bag;
+  let s = null;
+  if (foot && mode === "world" && !foot.anim) {
+    const wanted = police.stars > 0 && !foot.room, bush = (foot.hide9 || 0) > 0.5, hid = hidden9();
+    if (bag) s = ["👜", "BAGGING IT", bag.t / DEN_BAG9, "go"];
+    else if (det > 0.02) s = [det > 0.5 ? "❗" : "❓", det > 0.5 ? why || "THEY'RE ONTO YOU" : "SOMEBODY'S NOTICED", det, det > 0.5 ? "sus" : "warn"];
+    else if (hid) s = ["🌿", wanted && !police.seen ? "HIDDEN · THEY'RE SEARCHING" : wanted ? "KEEP STILL" : "HIDDEN", wanted ? Math.min(1, police.lostT / (8 + police.stars * 3)) : 1, "hid"];
+    else if (bush && (wanted || foot.sneak)) s = ["🌿", "CROUCH TO HIDE", 0, "warn"];
+    else if (wanted && !police.seen) s = ["👮", "THEY'VE LOST YOU · GET HIDDEN", Math.min(1, police.lostT / (8 + police.stars * 3)), "go"];
+    else if (foot.sneak) s = ["🧎", foot.room && D && !D.nest ? "QUIET" : dark9() > 0.6 ? "LOW · DARK" : "LOW", 0, ""];
+  }
+  if (el) {
+    const k = s ? s[0] + s[1] + s[3] : "";
+    if (k !== SNH9.k) {
+      SNH9.k = k;
+      el.hidden = !s;
+      if (s) {
+        el.className = "det-meter " + s[3];
+        el.querySelector("i").textContent = s[0];
+        el.querySelector("em").textContent = s[1];
+      }
+    }
+    if (s) {
+      const v = Math.max(0, Math.min(1, s[2])), q = Math.round(v * 60);
+      if (q !== SNH9.q) SNH9.q = q, el.querySelector("span").style.transform = `scaleX(${q / 60})`, el.classList.toggle("bare", !q && s[3] !== "sus");
+    }
+  }
+  const lv = foot && !vr.presenting && !foot.room ? (foot.hide9 || 0) * (foot.sneak ? 1 : 0.45) : 0, q = Math.round(lv * 20);
+  if (q !== SNH9.lv) {
+    SNH9.lv = q;
+    let L = $("#leaf9");
+    if (!L) L = document.createElement("div"), L.id = "leaf9", L.setAttribute("aria-hidden", "true"), document.body.appendChild(L);
+    L.style.opacity = q / 20;
+    L.style.display = q ? "" : "none";
+  }
+}
+/* ---------- the lookout. He walks his patch, stops, has a look round. Something he half sees or hears he goes over to check; sure of it, he shoots ---------- */
+function lookoutWalk9(p, ck, dt) {
+  const P = ck.sp.userData.pu, sp2 = ck.sp.position;
+  if (!ck.rt9) {
+    const [px, pz] = p.spots.porch, W3 = p.W || 4.3, L = p.L || 16;
+    ck.rt9 = [[px + 0.4, pz + 1.1], [px + 2.2, L / 2 - 1], [px + 1.6, -L / 2 + 1.5], [-W3 / 2 - 2.2, -L / 2 - 2.2], [px + 1.4, -L / 2 - 0.5]].map(([a, b]) => shopW(p, a, b)).filter(([x, z], i) => !i || !world.collide(x, z, 0.5, p.y + 1) && !world.onRoad(x, z, 0.4) && !world.water.inside(x, z));
+    ck.ri9 = 0;
+    ck.wt9 = 3 + Math.random() * 3;
+    ck.ld9 = P.yaw;
+  }
+  const go = (x, z, v) => {
+    const dx = x - sp2.x, dz = z - sp2.z, l = hyp2(dx, dz);
+    if (l < 0.35) return true;
+    let mx = dx / l, mz = dz / l;
+    /* round the trailer, not through it */
+    const q = offRound(sp2.x, sp2.z, x, z, p.x, p.z, p.yaw, (p.W || 4.3) / 2 + 0.4, (p.L || 16) / 2 + 0.4, 0.6);
+    if (q) {
+      const ex = q[0] - sp2.x, ez = q[1] - sp2.z, e = hyp2(ex, ez) || 1;
+      mx = ex / e, mz = ez / e;
+    }
+    const nx = sp2.x + mx * v * dt, nz = sp2.z + mz * v * dt;
+    if (world.collide(nx, nz, 0.3, sp2.y + 0.8)) return ck.bl9 = (ck.bl9 || 0) + dt, ck.bl9 > 1 ? (ck.bl9 = 0, true) : false;
+    sp2.x = nx, sp2.z = nz;
+    const y = world.heightAt(nx, nz);
+    if (Number.isFinite(y)) sp2.y += (y + 0.04 - sp2.y) * Math.min(1, dt * 10);
+    P.face = ck.ld9 = Math.atan2(mx, mz);
+    return false;
+  };
+  ck.watch = (ck.watch || 0) + dt;
+  if (ck.inv9) {
+    const q = ck.inv9;
+    q.t += dt;
+    if (!(q.w > 0) && q.t < 14 && !go(q.x, q.z, 1.9)) return;
+    q.w += dt;
+    P.face = ck.ld9 + Math.sin(q.w * 1.8) * 1.4;
+    if (q.w > 4.5) ck.inv9 = null, ck.wt9 = 0;
+    return;
+  }
+  if (ck.wt9 > 0) {
+    ck.wt9 -= dt;
+    P.face = ck.ld9 + Math.sin(ck.watch * 0.75) * 1.15;
+    if (ck.wt9 <= 0) ck.ri9 = (ck.ri9 + 1) % ck.rt9.length;
+    return;
+  }
+  const q = ck.rt9[ck.ri9];
+  if (go(q[0], q[1], 1.15)) {
+    ck.wt9 = 2.5 + Math.random() * 3.5;
+    /* face away from the trailer */
+    ck.ld9 = Math.atan2(sp2.x - p.x, sp2.z - p.z);
+  }
+}
 function stealthStep(dt) {
-  const el = $("#detMeter");
-  let show2 = 0, worst = null;
+  coverStep9(dt);
+  lureStep9(dt);
+  let worst = 0, why = "";
+  const nowP = performance.now();
   if (foot && !foot.room && mode === "world") {
-    const night = daynight && daynight.th ? daynight.th.dark || 0 : 0, shot = W2.footShotAt && performance.now() - W2.footShotAt < 150;
+    const shot = W2.footShotAt && nowP - W2.footShotAt < 150;
     for (const p of poisOf("den")) {
       if (p.kind !== "den" || Math.abs(p.x - foot.x) > 60 || Math.abs(p.z - foot.z) > 60) continue;
       const ck = clerks.get(p.key + "#0");
-      if (!ck || ck.down || !ck.sp.userData.pu) continue;
-      const P = ck.sp.userData.pu, sp2 = ck.sp.position;
-      ck.det = ck.det || 0;
-      ck.watch = (ck.watch || 0) + dt;
-      const out = p.yaw + Math.PI / 2, dx = foot.x - sp2.x, dz = foot.z - sp2.z, d = hyp2(dx, dz);
-      if (ck.scared > 0 || ck.fight) {
-        ck.det = 0;
+      if (!ck || ck.down || !ck.sp.userData.pu) {
+        ck && coneOff9(ck);
         continue;
       }
-      const sweep = out + Math.sin(ck.watch * 0.45 + (p.seed || 0)) * 1.05;
-      let look = ck.det > 0.5 ? Math.atan2(dx, dz) : sweep;
-      P.face = look;
-      const facing = P.yaw ?? look;
-      let da = Math.atan2(dx, dz) - facing;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      const range2 = (foot.sneak ? 15 : 28) * (1 - night * 0.45), inCone = Math.abs(da) < 0.95 && d < range2;
+      const P = ck.sp.userData.pu, sp2 = ck.sp.position, dx = foot.x - sp2.x, dz = foot.z - sp2.z, d = hyp2(dx, dz);
+      ck.det = ck.det || 0;
+      if (ck.scared > 0 || ck.fight) {
+        ck.det = 0;
+        coneOff9(ck);
+        P.face = Math.atan2(dx, dz);
+        continue;
+      }
+      lookoutWalk9(p, ck, dt);
+      const da = wrapA2(Math.atan2(dx, dz) - P.yaw), far = Math.max(1.6, sight9(28)), HALF = 0.92;
       let gain = 0;
-      if (inCone && lineOfSight(sp2.x, sp2.z, foot.x, foot.z, (foot.y || 0) + 1)) gain += (0.25 + 1.1 * (1 - d / range2)) * (1 - Math.abs(da) / 0.95 * 0.5) * (foot.sneak ? 0.35 : 1) * (foot.loud === 2 ? 1.6 : 1) * (1 - night * 0.4);
-      if (foot.loud && d < (foot.loud === 2 ? 14 : 6)) gain += (foot.loud === 2 ? 0.7 : 0.25) * (1 - d / (foot.loud === 2 ? 14 : 6));
-      if (shot && d < 45) gain += 5;
-      ck.det = gain > 0 ? Math.min(1, ck.det + gain * dt) : Math.max(0, ck.det - dt * 0.18);
-      if (ck.det > 0.5 && !ck.sus) {
-        ck.sus = true;
-        hudMsg("❓ THE LOOKOUT HEARD SOMETHING", 1400);
-      } else if (ck.det < 0.2) ck.sus = false;
+      if (d < far && (Math.abs(da) < HALF || d < 1.2 && !foot.sneak) && !bushBetween9(sp2.x, sp2.z)) {
+        if ((ck.lt9 = (ck.lt9 || 0) - dt) <= 0) ck.lt9 = 0.12, ck.los9 = lineOfSight(sp2.x, sp2.z, foot.x, foot.z, (foot.y || 0) + 1);
+        if (ck.los9) gain += (0.2 + (foot.sneak ? 0.75 : 1.1) * (1 - d / far)) * (1 - Math.abs(da) / HALF * 0.4) * (foot.loud === 2 ? 1.5 : 1);
+      }
+      const ear = foot.loud === 2 ? 15 : foot.loud ? 6 : 0;
+      if (ear && d < ear) gain += (foot.loud === 2 ? 0.8 : 0.3) * (1 - d / ear);
+      if (shot && d < (W2.quiet9 ? 7 : 50)) gain += 6;
+      ck.det = gain > 0 ? Math.min(1, ck.det + gain * dt) : Math.max(0, ck.det - dt * 0.14);
+      if (ck.det > 0.4 && gain > 0 && ck.det < 1) {
+        if (!ck.sus) ck.sus = true, hudMsg("❓ “WHO'S OUT THERE?” · THE LOOKOUT'S COMING TO CHECK", 1800);
+        ck.inv9 = { x: foot.x, z: foot.z, w: 0, t: 0 };
+      } else if (ck.det < 0.15) ck.sus = false;
+      cone9(ck, sp2.x, sp2.y, sp2.z, P.yaw, HALF, Math.max(5, Math.min(28 * (1 - dark9() * 0.45) * 0.55, 16)), ck.det, dt, reachOut9);
       if (!ck.mark && ck.det > 0.02) ck.mark = zzSprite("❓");
       if (ck.mark) {
         ck.mark.position.set(sp2.x, sp2.y + 2.35, sp2.z);
@@ -130386,22 +130958,17 @@ function stealthStep(dt) {
         }
       }
       if (ck.det >= 1) {
+        coneOff9(ck);
         lookoutAlert(p, ck);
         continue;
       }
-      if (d < 40 && (!worst || ck.det > worst)) worst = ck.det;
-    }
-    if (worst != null && (worst > 0.01 || foot.sneak)) show2 = 1;
-  }
-  if (el) {
-    if (el.hidden === !!show2) el.hidden = !show2;
-    if (show2) {
-      const f = el.querySelector("span"), v = worst || 0;
-      f.style.transform = `scaleX(${v})`;
-      el.classList.toggle("sus", v > 0.5);
-      el.querySelector("i").textContent = v > 0.5 ? "👁️" : foot && foot.sneak ? "🧎" : "👁️";
+      if (d < 45 && ck.det > worst) worst = ck.det, why = "THE LOOKOUT'S ONTO YOU";
     }
   }
+  const D = W2.denOcc;
+  if (D && !D.nest) for (const o of D.list) if (o.st === "idle" && o.det > worst) worst = o.det, why = "THEY HEARD SOMETHING";
+  for (let i = CONE9.length - 1; i >= 0; i--) if (nowP - CONE9[i].cone9.live > 400) coneOff9(CONE9[i]);
+  sneakHud9(worst, why);
 }
 var flatStairsHere = () => {
   if (!foot || foot.room || foot.anim || !garage || !garage.flatStairs) return null;
@@ -130428,6 +130995,8 @@ function flatStairsGo() {
   return true;
 }
 function lookoutBehind() {
+  const b9 = denBehind9();
+  if (b9) return b9;
   if (!foot || foot.room || foot.anim || mode !== "world") return null;
   for (const p of poisOf("den")) {
     if (p.kind !== "den" || Math.abs(p.x - foot.x) > 8 || Math.abs(p.z - foot.z) > 8) continue;
@@ -130445,6 +131014,7 @@ function lookoutBehind() {
 function knifeTakedown() {
   const L = lookoutBehind();
   if (!L) return false;
+  if (L.o) return denTake9(L.o);
   const { p, ck } = L, sp2 = ck.sp.position;
   foot.body = Math.atan2(sp2.x - foot.x, sp2.z - foot.z);
   foot.mel = { k: "cross", t: 0, T: 0.5, hit: true, M: MELEE[1] };
@@ -130499,12 +131069,11 @@ function lookoutAlert(p, ck) {
   }
   const x = sp2.position.x, z = sp2.position.z;
   guards.push({ sp: sp2, T: ck.T, gun, id: gun.userData.id || "pistol", x, z, y: sp2.position.y, tx: x, tz: z, hp: 30, t: 0, cd: 0.5, burst: 0, st: "fight", ph: Math.random() * 6, sx: Math.random() < 0.5 ? 1 : -1, den: p.key });
-  hudMsg("❗ THE LOOKOUT SPOTTED YOU · HE'S SHOOTING!", 2e3);
+  hudMsg("❗ THE LOOKOUT SPOTTED YOU · HE'S SHOOTING, AND THEY'LL HAVE HEARD IT INSIDE", 2400);
   try {
     Audio2.beep(true);
   } catch {
   }
-  heat("rob", 1);
 }
 var zzTex = {};
 function zzSprite(txt) {
@@ -130524,51 +131093,124 @@ function zzSprite(txt) {
   scene.add(sp2);
   return sp2;
 }
+/* ---------- the people in a den. They've got things to be getting on with, and their backs to you if you're clever about it. They hear you walk, they
+   notice friends on the floor, they go and look at noises, and once one of them's sure, they all are ---------- */
+var DEN_BAG9 = 2.6;
+var denL9 = (p, x, z) => {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z;
+  return [dx * c - dz * s, dx * s + dz * c];
+};
+/* does the line from a to b (room coordinates) get as far as b? t: how far along it gets, 0 to 1 */
+function denCut9(ax, az, bx2, bz, low, pad = 0) {
+  let best = 1;
+  const dx = bx2 - ax, dz = bz - az;
+  for (const L of low ? [DEN_TALL9, DEN_LOW9] : [DEN_TALL9]) for (const [x, z, w2, d] of L) {
+    let t0 = 0, t1 = 1, out = false;
+    for (const [o, v, h] of [[ax - x, dx, w2 / 2 + pad], [az - z, dz, d / 2 + pad]]) {
+      if (Math.abs(v) < 1e-6) {
+        if (Math.abs(o) > h) out = true;
+        continue;
+      }
+      const a = (-h - o) / v, b = (h - o) / v;
+      t0 = Math.max(t0, Math.min(a, b)), t1 = Math.min(t1, Math.max(a, b));
+    }
+    /* (right up against it, or sat on it, doesn't count) */
+    if (!out && t0 < t1 && t0 > 1e-4 && t0 < best) best = t0;
+  }
+  return best;
+}
+function denReach9(x, z, s, k, far, low) {
+  const p = foot && foot.room;
+  if (!p) return far;
+  const [ax, az] = denL9(p, x, z), [bx2, bz] = denL9(p, x + s * far, z + k * far), dx = bx2 - ax, dz = bz - az;
+  let t2 = denCut9(ax, az, bx2, bz, low);
+  if (Math.abs(dx) > 1e-6) t2 = Math.min(t2, ((dx > 0 ? DEN_W9 / 2 : -DEN_W9 / 2) - ax) / dx);
+  if (Math.abs(dz) > 1e-6) t2 = Math.min(t2, ((dz > 0 ? DEN_L9 / 2 : -DEN_L9 / 2) - az) / dz);
+  return Math.max(0.2, Math.max(0, t2) * far);
+}
+function denSees9(p, ax, az, bx2, bz, low) {
+  const a = denL9(p, ax, az), b = denL9(p, bx2, bz);
+  return denCut9(a[0], a[1], b[0], b[1], low) >= 1;
+}
+/* the way from here to there, by the doorways */
+function denWay9(p, ax, az, bx2, bz) {
+  const a = denL9(p, ax, az), b = denL9(p, bx2, bz), clear = (u, v) => {
+    /* (room for their shoulders; the last half metre can be up against something) */
+    const l = hyp2(v[0] - u[0], v[1] - u[1]);
+    return denCut9(u[0], u[1], v[0], v[1], true, 0.31) * l >= l - 0.5;
+  };
+  if (clear(a, b)) return [[bx2, bz]];
+  const near = (q) => {
+    let best = -1, bd = 1e9;
+    DEN_N9.forEach((n, i) => {
+      const d = hyp2(n[0] - q[0], n[1] - q[1]) + (denCut9(q[0], q[1], n[0], n[1], false) >= 1 ? clear(q, n) ? 0 : 3 : 40);
+      if (d < bd) bd = d, best = i;
+    });
+    return best;
+  }, s = near(a), e = near(b), from = { [s]: -1 }, Q2 = [s];
+  while (Q2.length && from[e] === void 0) {
+    const i = Q2.shift();
+    for (const [u, v] of DEN_E9) for (const [m, n] of [[u, v], [v, u]]) if (m === i && from[n] === void 0) from[n] = i, Q2.push(n);
+  }
+  const out = [[bx2, bz]];
+  for (let i = e; i >= 0 && i !== void 0; i = from[i]) out.unshift(shopW(p, DEN_N9[i][0], DEN_N9[i][1]));
+  return out;
+}
+function denGun9(o, gid) {
+  if (o.gun) return;
+  const g2 = WPN.handGunModel ? WPN.handGunModel(gid) : new THREE76.Group();
+  g2.visible = false;
+  scene.add(g2);
+  o.gun = g2;
+  o.id = gid === "uzi" ? "uzi" : gid === "sawnoff" ? "pump" : "pistol";
+}
+function denLootPile9(k) {
+  const g = new THREE76.Group(), M2 = regMats();
+  if (k === "cash") for (let i = 0; i < 3; i++) {
+    const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.16, 0.05, 0.08), M2.bill);
+    b.position.set(i * 0.05 - 0.05, 0.025 + i * 0.05, i * 0.02);
+    b.rotation.y = i * 0.5;
+    g.add(b);
+  }
+  else for (let i = 0; i < 2; i++) {
+    const b = new THREE76.Mesh(pkgGeo("w"), pkgMat());
+    b.scale.setScalar(0.6);
+    b.position.set(i * 0.18 - 0.09, 0.05, i * 0.05);
+    b.rotation.y = i;
+    g.add(b);
+  }
+  return g;
+}
 function denEnter(p) {
   denLeave();
-  const sh = p.shop, st = denOf(p.key), visit = st.v = (st.v || 0) + 1;
+  const sh = p.shop, st = denOf(p.key), visit = st.v = (st.v || 0) + 1, now = Date.now();
   denSave();
-  let a = (p.seed || 7) * 7919 + visit * 104729 + (Date.now() / 6e4 | 0) >>> 0;
+  let a = (p.seed || 7) * 7919 + visit * 104729 + (now / 6e4 | 0) >>> 0;
   const r = () => {
     a = a + 1831565813 | 0;
     let t2 = Math.imul(a ^ a >>> 15, 1 | a);
     t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
     return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
   };
-  const lying = sh.spots.filter((q) => q[2]), standing = sh.spots.filter((q) => !q[2]), n = 2 + Math.floor(r() * 3), list = [];
-  for (let i = 0; i < n; i++) {
-    const q = r();
-    let kind = q < 0.36 ? "hostile" : q < 0.62 ? "sleep" : q < 0.82 ? "coma" : "tweaker";
-    let pool = kind === "sleep" || kind === "coma" ? lying : standing;
-    if (!pool.length) {
-      pool = lying.length ? lying : standing;
-      kind = pool === lying ? "sleep" : "tweaker";
-    }
-    if (!pool.length) break;
-    const sp0 = pool.splice(Math.floor(r() * pool.length), 1)[0], o = ownerSprite((p.seed || 1) * 13 + visit * 31 + i * 7);
-    if (!o) continue;
-    const [x, z] = shopW(p, sp0[0], sp0[1]), down = !!sp0[2], P = o.sp.userData.pu;
-    const occ = { ...o, kind, st: kind === "sleep" ? "sleep" : kind === "coma" ? "coma" : "idle", x, z, y: sh.y + (down ? sp0[3] : 0), floorY: sh.y, lie: down, hp: kind === "hostile" ? 34 : 24, face: p.yaw + (down ? 0 : Math.PI), notice: 0.9 + r() * 1.6, cd: 0.6, burst: 0, rolled: false, t: 0, p };
-    if (kind === "hostile") {
-      const gid = ["pistol", "pistol", "uzi", "sawnoff"][Math.floor(r() * 4)], g2 = WPN.handGunModel ? WPN.handGunModel(gid) : new THREE76.Group();
-      g2.visible = false;
-      scene.add(g2);
-      occ.gun = g2;
-      occ.id = gid === "uzi" ? "uzi" : gid === "sawnoff" ? "pump" : "pistol";
-    }
-    if (down) {
-      o.sp.material.rotation = Math.PI / 2;
-      if (P) P.face = p.yaw;
-      occ.zz = zzSprite(kind === "sleep" ? "💤" : "😵");
-    } else if (P) P.face = null;
+  const hot = !!(st.alert && now - st.alert < 12e4), clear9 = !!(st.clear && now - st.clear < DEN_ROB), rest = ["tv1", "tv2", "cook", "grow", "bed"].sort(() => r() - 0.5), jobs = clear9 ? [] : ["count", "walk", ...rest.slice(0, 2 + Math.floor(r() * 2))], list = [];
+  jobs.forEach((j, i) => {
+    const J = DEN_JOBS9[j], o = ownerSprite((p.seed || 1) * 13 + visit * 31 + i * 7);
+    if (!o) return;
+    const [x, z] = shopW(p, J.at[0], J.at[1]), q = r(), kind = J.kind || (j === "bed" ? "tweaker" : q < 0.4 ? "hostile" : "tweaker"), P = o.sp.userData.pu;
+    const occ = { ...o, job: j, J, kind, st: j === "bed" ? "sleep" : "idle", x, z, hx: x, hz: z, y: sh.y + (J.lie || 0), floorY: sh.y, lie: !!J.lie, hp: kind === "hostile" ? 34 : 24, yw: p.yaw + J.yaw, face: p.yaw + J.yaw, det: 0, ri: J.ri || 0, wt: r() * 2, lt: r() * 0.2, cd: 0.6, burst: 0, t: r() * 9, p };
+    if (kind === "hostile") denGun9(occ, j === "count" ? r() < 0.4 ? "sawnoff" : "pistol" : r() < 0.35 ? "uzi" : "pistol");
+    if (P) P.yaw = P.face = occ.yw;
+    if (J.lie) o.sp.material.rotation = Math.PI / 2, occ.zz = zzSprite("💤");
+    if (hot && kind === "hostile") occ.det = 0.35;
     list.push(occ);
-  }
-  const M2 = regMats(), g = new THREE76.Group(), [tx2, tz] = shopW(p, sh.table[0], sh.table[1]);
-  g.position.set(tx2, sh.y + sh.table[2] + 0.03, tz);
+  });
+  /* the stash on the counting table */
+  const M2 = regMats(), g = new THREE76.Group(), [tx2, tz] = shopW(p, -2.3, -4.45);
+  g.position.set(tx2, sh.y + 0.8, tz);
   g.rotation.y = p.yaw;
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 9; k++) {
     const b = new THREE76.Mesh(new THREE76.BoxGeometry(0.16, 0.05, 0.08), M2.bill);
-    b.position.set(-0.12 + k % 2 * 0.2, 0.025 + Math.floor(k / 2) * 0.05, -0.3);
+    b.position.set(-0.24 + k % 3 * 0.19, 0.025 + Math.floor(k / 3) * 0.05, -0.1 + k % 2 * 0.012);
     g.add(b);
   }
   try {
@@ -130578,32 +131220,146 @@ function denEnter(p) {
   for (let k = 0; k < 4; k++) {
     const b = new THREE76.Mesh(pkgGeo(["n", "w", "m", "p"][k]), pkgMat());
     b.scale.setScalar(k < 2 ? 0.7 : 0.48);
-    b.position.set(k < 2 ? 0 : k === 2 ? 0.17 : -0.17, 0.055 * b.scale.y, k < 2 ? 0.05 + k * 0.25 : 0.16 + (k - 2) * 0.17);
-    b.rotation.y = k < 2 ? k * 0.4 : k * 1.3;
+    b.position.set(k % 2 ? 0.16 : -0.16, 0.055 * b.scale.y, 0.2 + (k >> 1) * 0.28);
+    b.rotation.y = k * 0.7;
     g.add(b);
   }
   scene.add(g);
-  g.visible = !(st.rob && Date.now() - st.rob < DEN_ROB);
-  W2.denOcc = { p, list, stash: g, mats: [] };
-  if (st.alert && Date.now() - st.alert < 12e4) for (const o of list) {
-    if (o.st === "sleep" && Math.random() < 0.6) {
-      o.st = "idle";
-      o.kind = Math.random() < 0.5 ? "hostile" : "tweaker";
-    }
-    if (o.kind === "hostile") {
-      o.notice = 0.3;
-      if (!o.gun) {
-        const g2 = WPN.handGunModel ? WPN.handGunModel("pistol") : new THREE76.Group();
-        g2.visible = false;
-        scene.add(g2);
-        o.gun = g2;
-        o.id = "pistol";
-      }
-      if (o.lie) denOccStand(o);
+  g.visible = !(st.rob && now - st.rob < DEN_ROB);
+  const D = W2.denOcc = { p, list, stash: g, mats: [], loot: [], alarm: hot, ghost: !hot, t: 0 };
+  if (!(st.rob && now - st.rob < DEN_ROB)) for (const [k, x, y, z, gx, gz] of DEN_LOOT9) {
+    if (r() < 0.25) continue;
+    const m = denLootPile9(k), [wx, wz] = shopW(p, x, z), [ax, az] = shopW(p, gx, gz);
+    m.position.set(wx, sh.y + y, wz);
+    m.rotation.y = p.yaw + r() * 3;
+    scene.add(m);
+    D.loot.push({ m, k, x: ax, z: az });
+  }
+  hudMsg(clear9 ? "🏚️ NOBODY'S BACK YET" : hot ? "🏚️ THEY KNOW YOU'RE COMING · GUN UP" : `🏚️ ${list.filter((o) => o.st === "idle").length} AWAKE IN HERE · CROUCH, KEEP OFF THEIR CONES · THE STASH IS IN THE BACK ROOM`, 3200);
+}
+/* somebody's sure. Everybody is */
+function denAlarm9(D, o, msg) {
+  if (!D.alarm) {
+    D.alarm = true;
+    D.ghost = false;
+    const st = denOf(D.p.key);
+    st.alert = Date.now();
+    denSave();
+    hudMsg(msg || "❗ THEY'VE SEEN YOU!", 1500);
+    try {
+      Audio2.beep(true);
+    } catch {
     }
   }
-  const awake = list.filter((o) => o.st === "idle").length;
-  hudMsg(`🏚️ INSIDE THE DEN · ${awake ? awake + " AWAKE · AIM AT THEM" : "NOBODY SEEMS AWAKE"}${footWeapon() && !footWeapon().melee ? "" : " · YOU'RE NOT HOLDING A GUN"}`, 2600);
+  for (const q of D.list) if (q.st === "idle") {
+    q.det = Math.max(q.det, 0.95);
+    q.inv = { x: foot.x + (Math.random() - 0.5) * 2, z: foot.z + (Math.random() - 0.5) * 2, w: 0 };
+    if (q !== o) q.late = 0.5 + Math.random() * 1.4;
+  } else if (q.st === "sleep" && Math.random() < 0.6) denOccWake(q);
+}
+function denTurn9(o) {
+  o.inv = o.path = null;
+  if (o.kind === "hostile") denGun9(o, "pistol"), denOccFight(o);
+  else o.st = "hands", o.handsT = 0;
+}
+/* walk them along. True when there */
+function denGo9(D, o, x, z, v, dt) {
+  /* up off the sofa first */
+  if (o.J.up && hyp2(o.x - o.hx, o.z - o.hz) < 0.1) [o.x, o.z] = shopW(D.p, o.J.up, o.J.at[1]), o.path = null;
+  if (!o.path || hyp2(o.px - x, o.pz - z) > 0.8) o.path = denWay9(D.p, o.x, o.z, x, z), o.px = x, o.pz = z, o.bk = 0;
+  const q = o.path[0];
+  if (!q) return true;
+  const dx = q[0] - o.x, dz = q[1] - o.z, l = hyp2(dx, dz);
+  if (l < 0.18) return o.path.shift(), !o.path.length;
+  const [nx, nz] = nestHold(D, o.x + dx / l * v * dt, o.z + dz / l * v * dt), mv = hyp2(nx - o.x, nz - o.z);
+  o.x = nx, o.z = nz;
+  o.mf = Math.atan2(dx, dz);
+  if (mv < v * dt * 0.3 && (o.bk += dt) > 0.7) return o.path = null, true;
+  return false;
+}
+function denIdle9(D, o, dt) {
+  const P = o.sp.userData.pu, dx = foot.x - o.x, dz = foot.z - o.z, d = hyp2(dx, dz), yaw = P ? P.yaw : o.face, HALF = 0.95;
+  if ((o.lt -= dt) <= 0) o.lt = 0.13, o.sees = d < 11 && denSees9(D.p, o.x, o.z, foot.x, foot.z, foot.sneak);
+  const da = Math.abs(wrapA2(Math.atan2(dx, dz) - yaw)), wall = !o.sees && !denSees9(D.p, o.x, o.z, foot.x, foot.z, false), deaf = (o.J.deaf || 1) * (wall ? 0.45 : 1);
+  let gain = 0;
+  /* (a moment to get your bearings as you come in) */
+  if (D.t < 1.2 && !D.alarm) o.det = 0;
+  else if (o.sees && d < (foot.sneak ? D.alarm ? 8.5 : 6.5 : 11) && da < HALF) gain += foot.sneak ? D.alarm ? 0.6 + 1.6 * (1 - d / 8.5) : 0.16 + 0.95 * (1 - d / 6.5) : 0.7 + 1.8 * (1 - d / 11);
+  if (D.t < 1.2) ;
+  else if (foot.loud === 2 && d < 9) gain += (0.5 + 1.3 * (1 - d / 9)) * deaf;
+  else if (foot.loud === 1 && d < 4) gain += 0.75 * (1 - d / 4) * deaf;
+  if (d < 0.8 && !foot.sneak) gain += 1;
+  /* you're clearing the table right next to him */
+  if (D.bag && d < 2.6) gain += 0.75;
+  o.det = gain > 0 ? Math.min(1, o.det + gain * dt) : Math.max(D.alarm ? 0.4 : 0, o.det - dt * 0.13);
+  if (gain > 0 && o.det > 0.42) {
+    if (!o.inv && !D.alarm) hudMsg("❓ “WHO'S THERE?”", 1100);
+    o.inv = { x: foot.x, z: foot.z, w: 0 };
+  }
+  /* a friend on the floor */
+  for (const b of D.list) if (b.st === "down" && !b.hid && !D.alarm) {
+    const ex = b.x - o.x, ez = b.z - o.z, e = hyp2(ex, ez);
+    if (e < 7 && Math.abs(wrapA2(Math.atan2(ex, ez) - yaw)) < HALF && denSees9(D.p, o.x, o.z, b.x, b.z, false) && (o.bt = (o.bt || 0) + dt) > 0.7) {
+      o.inv = { x: b.x, z: b.z, w: 0 };
+      denAlarm9(D, null, "❗ THEY'VE FOUND A BODY · THEY'RE LOOKING FOR YOU");
+      o.det = 0.8;
+      break;
+    }
+  }
+  if (o.late > 0 && (o.late -= dt) <= 0 && o.sees || o.det >= 1) {
+    denAlarm9(D, o);
+    return denTurn9(o);
+  }
+  /* what they do with themselves */
+  let still = true;
+  if (o.inv) {
+    const q = o.inv;
+    o.sitK = 0;
+    if (!(q.w > 0) && !denGo9(D, o, q.x, q.z, D.alarm ? 2.6 : 1.7, dt)) still = false;
+    else if ((q.w += dt) > 3.6) o.inv = null, o.path = null, D.alarm && (o.inv = { x: D.p.x, z: D.p.z, w: 0 }, [o.inv.x, o.inv.z] = shopW(D.p, ...DEN_N9[Math.floor(Math.random() * DEN_N9.length)]));
+    else o.lk = (o.mf ?? yaw) + Math.sin(q.w * 2) * 1.35;
+  } else if (o.J.route) {
+    if (o.wt > 0) o.wt -= dt, o.lk = (o.mf ?? o.yw) + Math.sin(o.t * 0.9) * 1.1;
+    else {
+      const n = DEN_N9[o.J.route[o.ri]], [x, z] = shopW(D.p, n[0], n[1]);
+      if (denGo9(D, o, x, z, 1.05, dt)) o.ri = (o.ri + 1) % o.J.route.length, o.path = null, o.wt = [0, 3, 5, 9].includes(o.ri) ? 2 + Math.random() * 2.4 : 0;
+      else still = false;
+    }
+  } else if (hyp2(o.hx - o.x, o.hz - o.z) > 0.35) {
+    if (denGo9(D, o, o.hx, o.hz, 1.2, dt)) o.x = o.hx, o.z = o.hz, o.path = null;
+    else still = false;
+  } else {
+    o.sitK = o.J.sit || 0;
+    /* now and then they look up from it */
+    const g = Math.sin(o.t * 0.23 + o.hx * 3);
+    o.lk = o.yw + (g > 0.93 && !o.sitK ? Math.sin(o.t * 2) * 1.6 : Math.sin(o.t * 0.7) * 0.12);
+  }
+  if (P) P.face = still ? o.lk ?? o.yw : o.mf;
+  o.face = P ? P.yaw : o.lk;
+  cone9(o, o.x, o.floorY, o.z, yaw, HALF, 6.2, o.det, dt, denReach9, o.floorY);
+}
+function denFight9(D, o, dt, d, dx, dz) {
+  const P = o.sp.userData.pu;
+  o.sitK = 0;
+  o.y = o.floorY;
+  if ((o.lt -= dt) <= 0) o.lt = 0.15, o.sees = denSees9(D.p, o.x, o.z, foot.x, foot.z, false);
+  o.face = Math.atan2(dx, dz);
+  if (!o.sees || d > 6.5) denGo9(D, o, foot.x, foot.z, o.sees ? 1.6 : 2.7, dt);
+  else {
+    const s = Math.sin(o.t * 0.9 + o.hx) * 0.6, b = d < 2.5 ? -1 : 0, [nx, nz] = nestHold(D, o.x + (dx / (d || 1) * b + dz / (d || 1) * s) * dt, o.z + (dz / (d || 1) * b - dx / (d || 1) * s) * dt);
+    o.x = nx, o.z = nz, o.path = null;
+  }
+  if (P) P.face = o.sees ? o.face : o.mf ?? o.face;
+  o.cd -= dt;
+  if (o.cd <= 0 && o.sees) {
+    if (o.burst <= 0) o.burst = o.id === "uzi" ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2);
+    try {
+      guardFire(o, d);
+    } catch {
+    }
+    o.burst--;
+    o.cd = o.burst > 0 ? o.id === "uzi" ? 0.11 : 0.4 : 0.9 + Math.random() * 1.2;
+  }
 }
 function hideStash(p, hide) {
   const D = W2.denOcc;
@@ -130614,7 +131370,10 @@ function denLeave() {
   if (!D) return;
   W2.denOcc = null;
   for (const g of D.piles || []) scene.remove(g);
+  for (const q of D.loot || []) scene.remove(q.m);
   for (const o of D.list) {
+    coneOff9(o);
+    if (o.mark) scene.remove(o.mark), o.mark.material.dispose(), o.mark = null;
     scene.remove(o.sp);
     try {
       o.sp.material.dispose();
@@ -130768,7 +131527,7 @@ function nestStep(D, dt) {
       if ((o.pt -= dt) <= 0) o.pt = 0.35 + Math.random() * 0.2, o.sees = d < 32 && nestSees(D, o.x, o.z, foot.x, foot.z);
       if (o.st === "idle" || o.st === "hands") {
         /* they notice you if you're in plain sight, slower from far off; a shot wakes everybody within earshot */
-        if (o.sees && d < 17) o.notice -= dt * (d < 6 ? 3 : 1.1);
+        if (o.sees && d < 17) o.notice -= dt * (d < 6 ? 3 : 1.1) * (!foot.sneak ? 1 : P && Math.abs(wrapA2(Math.atan2(dx, dz) - P.yaw)) > 1.4 ? 0 : 0.35);
         if (o.notice <= 0 || noise && d < 28 || o.wave) {
           o.st = "fight";
           o.cd = 0.5 + Math.random() * 0.7;
@@ -130812,7 +131571,7 @@ function nestStep(D, dt) {
     }
     const map = o.st === "down" || o.flinch > 0 ? o.T.panic : o.st === "fight" ? o.T.angry : o.T.stand;
     if (o.sp.material.map !== map) o.sp.material.map = map, o.sp.material.needsUpdate = true;
-    if (P) P.gun = o.st === "fight", P.face = o.st === "fight" ? o.sees ? o.face : null : P.face;
+    if (P) P.gun = o.st === "fight", P.face = o.st === "fight" ? o.sees ? o.face : null : (o.yw9 ?? (o.yw9 = P.yaw)) + Math.sin(o.t * 0.4 + o.hold) * 0.9;
     o.sp.position.set(o.x, o.y, o.z);
     o.gun.visible = o.st === "fight";
     if (o.gun.visible) {
@@ -131000,6 +131759,7 @@ function denOccHit(o, dmg) {
   W2.hitMark = 0.18;
   o.flinch = 0.25;
   if (inNest) o.st = "fight", o.notice = 0;
+  else if (o.hp > 0 && W2.denOcc) denAlarm9(W2.denOcc, o);
   if (o.hp <= 0) {
     o.st = "down";
     if (inNest) nestDown(o);
@@ -131037,60 +131797,51 @@ function denOccStep(dt) {
     return;
   }
   if (D.nest) return nestStep(D, dt);
-  const w2 = footWeapon(), gun = !!(w2 && !w2.melee && !w2.bomb), now = performance.now(), noise = !W2.quiet9 && W2.footShotAt && now - W2.footShotAt < 120 && D.noiseAt !== W2.footShotAt;
-  if (noise) {
+  D.t += dt;
+  const w2 = footWeapon(), gun = !!(w2 && !w2.melee && !w2.bomb), now = performance.now(), fresh = W2.footShotAt && now - W2.footShotAt < 120 && D.noiseAt !== W2.footShotAt;
+  if (fresh) {
     D.noiseAt = W2.footShotAt;
-    for (const o of D.list) {
-      if (o.st === "sleep" && Math.random() < 0.85) denOccWake(o);
-      else if (o.st === "idle" && o.kind === "hostile") denOccFight(o);
-      else if (o.st === "idle") o.st = "hands";
+    if (W2.quiet9) {
+      /* only whoever's close enough to hear it cough */
+      for (const o of D.list) if (o.st === "idle" && hyp2(o.x - foot.x, o.z - foot.z) < 5) o.det = Math.max(o.det, 0.6), o.inv = { x: foot.x, z: foot.z, w: 0 };
+    } else {
+      denAlarm9(D, null, "❗ THEY HEARD THAT");
+      for (const o of D.list) if (o.st === "sleep" && Math.random() < 0.85) denOccWake(o);
     }
   }
   for (const o of D.list) {
     o.t += dt;
-    const P = o.sp.userData.pu, dx = foot.x - o.x, dz = foot.z - o.z, d = hyp2(dx, dz);
-    let da = Math.atan2(-dx, -dz) - (foot.body ?? foot.yaw);
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    const aimed = gun && d < 12 && Math.abs(da) < (d < 3 ? 0.7 : 0.42);
+    const P = o.sp.userData.pu, dx = foot.x - o.x, dz = foot.z - o.z, d = hyp2(dx, dz), da = wrapA2(Math.atan2(-dx, -dz) - (foot.body ?? foot.yaw));
+    const aimed = gun && d < 12 && Math.abs(da) < (d < 3 ? 0.7 : 0.42) && (!foot.sneak || footAiming()) && denSees9(D.p, o.x, o.z, foot.x, foot.z, false);
     if (o.st === "idle") {
-      if (aimed && !o.rolled) {
+      if (aimed && o.det > 0.3 && !o.rolled && Math.abs(wrapA2(Math.atan2(dx, dz) - (P ? P.yaw : 0))) < 1.4) {
         o.rolled = true;
-        if (o.kind === "hostile" && Math.random() < 0.42) denOccFight(o);
+        if (o.kind === "hostile" && Math.random() < 0.42) denAlarm9(D, o), denTurn9(o);
         else {
           o.st = "hands";
           o.handsT = 0;
+          o.inv = o.path = null;
           hudMsg(o.kind === "hostile" ? "🙌 YOU GOT THE DROP ON HIM · HANDS UP" : "🙌 HANDS UP · DON'T SHOOT", 1300);
         }
-      } else if (o.kind === "hostile" && (o.notice -= dt) <= 0) denOccFight(o);
+      } else denIdle9(D, o, dt);
     } else if (o.st === "hands") {
+      o.sitK = 0;
       o.handsT = aimed ? 0 : (o.handsT || 0) + dt;
+      if (P) P.face = Math.atan2(dx, dz);
       if (o.kind === "hostile" && o.handsT > 5) {
         o.handsT = -999;
-        if (Math.random() < 0.4) denOccFight(o);
+        if (Math.random() < 0.4) denAlarm9(D, o), denTurn9(o);
       }
-    } else if (o.st === "fight") {
-      o.face = Math.atan2(dx, dz);
-      if (P) P.face = o.face;
-      o.cd -= dt;
-      if (o.cd <= 0 && d < 30) {
-        if (o.burst <= 0) o.burst = o.id === "uzi" ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2);
-        try {
-          guardFire(o, d);
-        } catch {
-        }
-        o.burst--;
-        o.cd = o.burst > 0 ? o.id === "uzi" ? 0.11 : 0.4 : 0.8 + Math.random() * 1.2;
-      }
-    }
+    } else if (o.st === "fight") denFight9(D, o, dt, d, dx, dz);
+    if (o.st !== "idle") coneOff9(o);
     o.flinch = Math.max(0, (o.flinch || 0) - dt);
     const map = o.st === "down" || o.st === "hands" || o.flinch > 0 ? o.T.panic : o.st === "fight" ? o.T.angry : o.T.stand;
-    if (o.sp.material.map !== map) {
-      o.sp.material.map = map;
-      o.sp.material.needsUpdate = true;
-    }
+    if (o.sp.material.map !== map) o.sp.material.map = map, o.sp.material.needsUpdate = true;
     if (P) {
       P.gun = o.st === "fight";
-      if (o.st === "hands" || o.st === "idle") P.face = o.lie ? D.p.yaw : Math.atan2(dx, dz);
+      P.sit9 = o.st === "idle" ? o.sitK || 0 : 0;
+      if (o.lie) P.face = D.p.yaw;
+      P.busy9 = o.st === "idle" && !o.inv && (o.job === "cook" || o.job === "grow" || o.job === "count") && hyp2(o.hx - o.x, o.hz - o.z) < 0.4;
     }
     o.sp.position.set(o.x, o.y, o.z);
     if (o.gun) {
@@ -131100,8 +131851,99 @@ function denOccStep(dt) {
         o.gun.lookAt(foot.x, foot.y + 1.1, foot.z);
       }
     }
+    if (!o.zz && o.st === "idle" && o.det > 0.05 && !o.mark) o.mark = zzSprite("❓");
+    if (o.mark) {
+      o.mark.position.set(o.x, o.floorY + (o.sitK ? 1.7 : 2.15), o.z);
+      o.mark.material.opacity = Math.min(1, o.det * 3);
+      o.mark.material.color.setRGB(1, 1 - o.det * 0.7, 1 - o.det);
+      if (o.st !== "idle" || o.det < 0.03) scene.remove(o.mark), o.mark.material.dispose(), o.mark = null;
+    }
     if (o.zz) o.zz.position.set(o.x, o.y + 0.7 + Math.sin(o.t * 2) * 0.06, o.z);
   }
+  /* bits and pieces lying about */
+  for (let i = D.loot.length - 1; i >= 0; i--) {
+    const q = D.loot[i];
+    if (hyp2(q.x - foot.x, q.z - foot.z) > 0.7) continue;
+    D.loot.splice(i, 1);
+    scene.remove(q.m);
+    if (q.k === "cash") {
+      const c = 120 + Math.floor(Math.random() * 14) * 20;
+      duffel.c = Math.min(BAG_MAX, duffel.c + c);
+      hudMsg(`💵 +$${c} IN THE BAG`, 1100);
+    } else duffel.w++, hudMsg("🌿 + GREEN IN THE BAG", 1100);
+    W2.lastHeist = { x: D.p.x, z: D.p.z };
+    W2.bagT = 0;
+    saveDuffel();
+    try {
+      Audio2.chime(4);
+    } catch {
+    }
+  }
+  if (D.bag) {
+    const [sx, sz] = shopW(D.p, D.p.shop.stash[0], D.p.shop.stash[1]);
+    if (hyp2(foot.x - sx, foot.z - sz) > 1.7 || foot.down > 0) D.bag = null, hudMsg("YOU LEFT IT HALF PACKED", 1100);
+    else if ((D.bag.t += dt) >= DEN_BAG9) D.bag = null, denPay9(D);
+  }
+}
+function denPay9(D) {
+  const p = D.p, st = denOf(p.key), now = Date.now();
+  st.rob = now;
+  if (!D.list.some((o) => o.st !== "down")) st.clear = now;
+  denSave();
+  const ghost = !!D.ghost, cash = Math.round((900 + Math.round(Math.random() * 30) * 50) * (ghost ? 1.5 : 1) / 10) * 10;
+  duffel.c = Math.min(BAG_MAX, duffel.c + cash);
+  W2.lastHeist = { x: p.x, z: p.z };
+  W2.bagT = 0;
+  duffel.n += Math.random() < 0.6 ? 1 : 0;
+  duffel.w += 1 + Math.floor(Math.random() * 3);
+  saveDuffel();
+  try {
+    Audio2.chime(8);
+  } catch {
+  }
+  hideStash(p, true);
+  hudMsg(`👜 STASH BAGGED · +$${cash.toLocaleString()} + BRICKS${ghost ? " · 👻 NOBODY SAW A THING: HALF AS MUCH AGAIN" : ""} · ${S.police ? "GET OUT" : "GET CLEAR TO KEEP IT"}`, 3e3);
+}
+/* behind one of them, and they've no idea */
+function denBehind9() {
+  const D = W2.denOcc;
+  if (!D || !foot || foot.anim || foot.room !== D.p) return null;
+  for (const o of D.list) {
+    if (o.st !== "idle" && o.st !== "sleep" || !D.nest && (o.det || 0) >= 0.75) continue;
+    const dx = foot.x - o.x, dz = foot.z - o.z, d = hyp2(dx, dz);
+    if (d > (o.sitK ? 1.75 : 1.5)) continue;
+    const P = o.sp.userData.pu;
+    if (o.st === "sleep" || !P || Math.abs(wrapA2(Math.atan2(dx, dz) - P.yaw)) > 1.75) return { o };
+  }
+  return null;
+}
+function denTake9(o) {
+  foot.body = Math.atan2(o.x - foot.x, o.z - foot.z);
+  foot.mel = { k: "cross", t: 0, T: 0.5, hit: true, M: MELEE[1] };
+  o.det = 0;
+  o.wt = 9;
+  o.inv = o.path = null;
+  try {
+    Audio2.body && Audio2.body("swing");
+  } catch {
+  }
+  setTimeout(() => {
+    try {
+      if (o.st === "down" || !W2.denOcc || !W2.denOcc.list.includes(o)) return;
+      o.sitK = 0;
+      denOccHit(o, 999);
+      W2.hitMark = 0;
+      try {
+        Audio2.body && Audio2.body("kick", 0.7);
+      } catch {
+      }
+      camShake = Math.max(camShake, 0.08);
+      if (!W2.denOcc.nest) hudMsg("🔪 DOWN WITHOUT A SOUND", 1300);
+    } catch (e) {
+      console.warn("[overpass] takedown", e);
+    }
+  }, 260);
+  return true;
 }
 var DEN_KEY = "osm.den.v1";
 var DEN_ROB = 3 * 6e4;
@@ -131158,38 +132000,18 @@ function tryDen() {
       hudMsg(`THE TABLE'S BARE · THEY'LL RESTOCK IN ${Math.ceil((DEN_ROB - (now - st.rob)) / 6e4)} MIN`, 1800);
       return true;
     }
-    const awake = (W2.denOcc && W2.denOcc.p === p ? W2.denOcc.list : []).filter((o) => o.st === "idle" || o.st === "fight");
-    if (awake.length) {
-      const o = awake[0];
-      hudMsg(o.st === "fight" ? "SOMEBODY'S STILL SHOOTING AT YOU" : "👀 THEY'RE WATCHING YOU · AIM AT THEM FIRST", 1600);
-      if (o.st === "idle" && o.kind === "hostile") denOccFight(o);
+    const D = W2.denOcc;
+    if (!D || D.p !== p || D.bag) return true;
+    if (D.list.some((o) => o.st === "fight" && o.sees)) {
+      hudMsg("SOMEBODY'S STILL SHOOTING AT YOU", 1300);
       return true;
     }
-    st.rob = now;
-    denSave();
-    const cash = 600 + Math.round(Math.random() * 30) * 50;
-    duffel.c = Math.min(BAG_MAX, duffel.c + cash);
-    W2.lastHeist = { x: p.x, z: p.z };
-    W2.bagT = 0;
-    let extra = "";
-    const r = Math.random();
-    if (r < 0.45) {
-      duffel.n += 1 + (Math.random() < 0.3 ? 1 : 0);
-      extra = " · + BRICKS";
-    } else if (r < 0.85) {
-      duffel.w += 2 + Math.floor(Math.random() * 3);
-      extra = " · + GREEN";
-    }
-    saveDuffel();
-    if (W2.denOcc && W2.denOcc.p === p) {
-      for (const o of W2.denOcc.list) if (o.st === "sleep" && Math.random() < 0.3) denOccWake(o);
-    }
+    /* it takes a moment to pack: keep an eye on the door */
+    D.bag = { t: 0 };
     try {
-      Audio2.chime(8);
+      Audio2.foot("carpet", 0.3);
     } catch {
     }
-    hideStash(p, true);
-    hudMsg(`👜 STASH BAGGED · +$${cash.toLocaleString()}${extra} · ${S.police ? "GET OUT" : "GET CLEAR TO KEEP IT"}`, 2600);
     return true;
   }
   if (d.kind === "bomb") {
@@ -132375,7 +133197,8 @@ function footCamStep(dt) {
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && (foot.room.kind === "den" || foot.room.kind === "airport" || foot.room.kind === "mall") ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
   const hf = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
   let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : footCam.dist;
-  if (!foot.tram) {
+  if (foot.room && foot.room.kind === "den") dist = Math.max(0.55, Math.min(dist, denReach9(tx2, tz, -Math.sin(footCam.yaw), -Math.cos(footCam.yaw), dist * cp) / Math.max(0.35, cp) - 0.2));
+  else if (!foot.tram) {
     const sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, sy = Math.sin(footCam.pitch);
     for (let t2 = 0.35; t2 <= dist; t2 += 0.15) {
       const py = ty + sy * t2;
@@ -133965,6 +134788,7 @@ function actsNow9() {
   if (aa) add(aa.ic, aa.label, aa.go);
   if (pcHere()) add("🖥️", "Computer", pcOpen);
   if (lookoutBehind()) add("🔪", "Take down", knifeTakedown);
+  if (lureOk9()) add("🍾", "Throw a bottle", lureToss9);
   if (flatStairsHere()) add("🪜", "Stairs", flatStairsGo);
   const cb = casBarHere();
   if (cb) add("🍺", "Bar", () => airShopOpen(cb));
@@ -134168,6 +134992,7 @@ function shopOpen() {
     if (pn) return pileUse(pn);
     const bp = barnPileNear();
     if (bp) return barnPileTake(bp);
+    if (lureOk9()) return lureToss9();
   }
   if (!foot || !orderSpot() && !tillSpot()) return false;
   if (vr.presenting) {
@@ -134408,7 +135233,7 @@ function foodStep(dt) {
     }
     const bb = $("#fBuy");
     if (bb) {
-      const b9 = foot && foot.tram && foot.tram.tr.bus, aa = !t2 && foot && !b9 ? airAct() : null, ga = !t2 && !b9 ? grocIcon(grocAction()) : "", a = b9 ? W2.sitP ? "🧍" : seatHere() ? "🪑" : "" : foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = actMain9(foot && jobIcon() ? a || "" : t2 ? "🛒" : a || "");
+      const b9 = foot && foot.tram && foot.tram.tr.bus, aa = !t2 && foot && !b9 ? airAct() : null, ga = !t2 && !b9 ? grocIcon(grocAction()) : "", a = b9 ? W2.sitP ? "🧍" : seatHere() ? "🪑" : "" : foot && (foot.claw || foot.pool) ? "" : (foot && jobIcon()) || foot && arcIcon() || foot && dartIcon() || foot && cakeIcon() || foot && poolIcon() || foot && bowlHere() && "🎳" || foot && foot.room && golfHere() && "⛳" || ga || (!t2 && foot && !foot.atm && !foot.mbx && !foot.dump && !foot.van ? aa ? aa.ic : !vr.presenting && pcHere() ? "🖥️" : lookoutBehind() ? "🔪" : flatStairsHere() ? "🪜" : casBarHere() ? "🍺" : casinoSpot() ? slotMe || bjMe || rouMe && !rouMe.gone ? "🧍" : CAS_ICON[casinoSpot().k] : jobIcon() || (W2.sitP ? bongHere() ? "🫧" : "🧍" : W2.showerP || showerNear() ? "🚿" : funIcon() || (W2.swingP || swingNear()) && "🎠" ? funIcon() || "🎠" : golfHere() ? "⛳" : hboxHere() ? "🎮" : tvHere() ? "📺" : bongHere() ? "🫧" : picHere() ? "🖼️" : closetFirst() ? "👕" : bedHere() ? "🛏️" : closetHere() ? "👕" : seatHere() ? "🪑" : kioskNear() ? "📱" : atmNear() ? "💳" : mailboxNear() ? "📬" : dumpNear() ? "🗑️" : vanNear() || pileNear() || barnPileNear() ? "🎒" : lureOk9() ? "🍾" : "") : ""), show2 = (!!t2 || !!a) && !vr.presenting, ic = actMain9(foot && jobIcon() ? a || "" : t2 ? "🛒" : a || "");
       if (bb.hidden === show2) bb.hidden = !show2;
       if (show2 && bb.dataset.ic !== ic) {
         bb.dataset.ic = ic;
