@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.24zl">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.24zm">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -169,6 +169,49 @@ kbd{background:#2b3038;border-color:#454c57}
 .ph-screen{border-radius:min(12.4vw,51px);box-shadow:0 0 0 min(1.3vw,6px) #050608}
 @media (orientation:landscape) and (max-height:520px){.ph-body{width:calc(95dvh * .505);padding:9px;border-radius:32px}.ph-screen{border-radius:24px;box-shadow:0 0 0 4px #050608}}
 .ph-body.cased,.ph-body.cased.clear{box-shadow:0 14px 30px rgba(0,0,0,.5),inset 0 0 0 1.5px rgba(255,255,255,.35)}
+/* out of the pocket and up to your face: only moved, never redrawn on the way */
+.phone-ui .ph-body{opacity:1;transform:translate(16vw,105dvh) rotate(16deg) scale(.82);transition:transform .32s cubic-bezier(.17,.89,.3,1.09);will-change:transform;perspective:1400px}
+.phone-ui.in .ph-body{transform:none}
+.phone-ui:not(.in) .ph-body{transition:transform .2s cubic-bezier(.5,0,.9,.5)}
+.ph-top{position:relative}.ph-fold{display:none}
+/* the older ones: a shell round the same screen, with buttons underneath that work */
+.ph-body.k-old{width:min(78vw,calc(min(91dvh,900px) / 2.98));padding:0;background:none!important;box-shadow:none}
+.ph-body.k-old::before,.ph-body.k-old::after{display:none}
+.k-old .ph-screen{border-radius:6px;box-shadow:0 0 0 3px #0a0c08,0 0 0 4px rgba(255,255,255,.25)}
+.k-old .ph-top{padding:9% 7% 5%}
+.ph-keys{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:5% 5%;gap:6px 9px;padding:10px 8% 8%}
+.ph-keys button{border:0;border-radius:40px;min-height:clamp(24px,4.3dvh,40px);font:700 clamp(12px,2dvh,17px)/1 Arial,sans-serif;color:#1c222b;background:linear-gradient(#f3f5f7,#bcc3cb);box-shadow:0 2px 2px rgba(0,0,0,.45);touch-action:manipulation;padding:0}
+.ph-keys button:active{transform:translateY(1px);filter:brightness(.82)}
+.ph-keys small{font-size:.55em;margin-left:4px;opacity:.7}
+.ph-nav{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:12px}
+.ph-nav button:first-child{color:#0f7a2c}.ph-nav button:last-child{color:#c22;}.ph-nav button:last-child{rotate:0deg}
+.k-brick .ph-top{background:linear-gradient(100deg,#1c3157,#34548c 30%,#27406e 70%,#182a4b);border-radius:19% 19% 0 0/8% 8% 0 0}
+.k-brick .ph-keys{background:linear-gradient(100deg,#1c3157,#34548c 30%,#27406e 70%,#182a4b);border-radius:0 0 26% 26%/0 0 24% 24%;margin-top:-1px}
+.k-flip .ph-top{background:linear-gradient(110deg,#8b939e,#d5dae0 35%,#a3abb6);border-radius:12% 12% 4% 4%/6% 6% 2% 2%;transform-origin:50% 100%;transform:rotateX(-96deg);transition:transform .24s cubic-bezier(.2,.8,.3,1.12) .2s}
+.k-flip .ph-top::after{content:'';position:absolute;left:4%;right:4%;bottom:-7px;height:14px;border-radius:9px;background:linear-gradient(#6b737d,#c5cbd2 45%,#59616b);z-index:2}
+.phone-ui.in .k-flip .ph-top{transform:rotateX(0)}
+.phone-ui:not(.in) .k-flip .ph-top{transition:transform .13s ease-in}
+.k-flip .ph-keys{background:linear-gradient(110deg,#8b939e,#ccd2d9 35%,#9aa2ad);border-radius:4% 4% 14% 14%/3% 3% 13% 13%;padding-top:18px}
+.k-berry .ph-top{background:#23262c;border-radius:11% 11% 0 0/5% 5% 0 0;box-shadow:inset 0 0 0 2px #7d838b;clip-path:inset(0 0 0 0)}
+.k-berry .ph-keys{background:#23262c;border-radius:0 0 12% 12%/0 0 14% 14%;grid-template-columns:repeat(10,1fr);gap:4px 3px;padding:8px 5% 7%;box-shadow:inset 0 -2px 0 #7d838b}
+.k-berry .ph-keys button{border-radius:5px;color:#eef1f4;background:linear-gradient(#555b65,#2f343b);text-transform:uppercase;min-height:clamp(22px,3.8dvh,36px)}
+/* the folding one: shut in half, then the top opens up */
+.k-zflop{background:linear-gradient(120deg,#cdbde8,#9a86c2 40%,#c3b2e2 75%,#8d79b5)!important;clip-path:inset(50% -8px -8px -8px round 0 0 62px 62px);transition:transform .32s cubic-bezier(.17,.89,.3,1.09),clip-path .14s linear .34s!important}
+.phone-ui.in .k-zflop{clip-path:inset(-8px -8px -8px -8px round 62px)}
+.k-zflop .ph-top::after{content:'';position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1px;background:linear-gradient(rgba(0,0,0,.35),rgba(255,255,255,.14));pointer-events:none}
+.k-zflop .ph-fold{display:block;position:absolute;left:0;right:0;top:0;height:50%;border-radius:62px 62px 0 0;transform-origin:50% 100%;transform:rotateX(-180deg);transition:transform .16s ease-in .18s;pointer-events:none;background:radial-gradient(circle at 26% 30%,#14181f 0 9%,#8d79b5 9.5% 10.5%,transparent 11%),radial-gradient(circle at 26% 62%,#14181f 0 9%,#8d79b5 9.5% 10.5%,transparent 11%),linear-gradient(120deg,#cdbde8,#9a86c2)}
+.phone-ui.in .k-zflop .ph-fold{transform:rotateX(-90deg);visibility:hidden;transition:transform .16s ease-in .18s,visibility 0s .34s}
+.k-pixel{background:linear-gradient(120deg,#e2ebe2,#a9b5a9 30%,#d3ddd3 60%,#96a296)!important;border-radius:min(12vw,50px)!important}
+.k-pixel .ph-screen{border-radius:min(9.6vw,40px)}
+@media (orientation:landscape) and (max-height:520px){.ph-keys{display:none}.ph-body.k-old{width:calc(95dvh * .47)}.k-old .ph-top{border-radius:16px!important;padding:8px}.k-flip .ph-top::after{display:none}}
+@media (prefers-reduced-motion:reduce){.phone-ui .ph-body,.k-flip .ph-top,.k-zflop .ph-fold{transition-duration:.01s!important;transition-delay:0s!important}}
+.ph-share{position:absolute;left:12px;top:max(12px,env(safe-area-inset-top));pointer-events:auto;border:0;border-radius:22px;padding:11px 16px;min-height:44px;font:700 14px/1 Satoshi,Arial,sans-serif;color:#fff;background:#2b3038;box-shadow:0 4px 12px rgba(0,0,0,.4);z-index:3}
+.ph-share.on{background:#b3392c}.ph-share[hidden],.phs-card[hidden]{display:none}
+.phs-card{position:fixed;left:12px;top:22%;z-index:38;width:104px;border-radius:16px;padding:5px;background:#0c0d10;box-shadow:0 6px 18px rgba(0,0,0,.5);color:#fff}
+.phs-card header{display:flex;align-items:center;font:700 10px/1.2 Satoshi,Arial,sans-serif;padding:1px 2px 4px 5px}.phs-card b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phs-card button{border:0;border-radius:8px;background:#2b3038;color:#fff;width:26px;height:22px;font-size:11px}
+.phs-card canvas{display:block;width:100%;border-radius:11px}.phs-card.big{width:min(62vw,calc(80dvh * .5));top:8%}
+
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
@@ -433,7 +476,7 @@ kbd{background:#2b3038;border-color:#454c57}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.24zl'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.24zm'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.getElementById('btV'), bar = document.getElementById('btBar'), pct = document.getElementById('btPct'), txt = document.getElementById('btTxt');
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -444,7 +487,7 @@ kbd{background:#2b3038;border-color:#454c57}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8106848};
+  var sizes = {"js/overpass.js":8166595};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -491,6 +534,6 @@ kbd{background:#2b3038;border-color:#454c57}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24zl'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.24zm'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
