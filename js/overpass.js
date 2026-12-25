@@ -6618,6 +6618,7 @@ var dracoTries = 0;
 function dracoFresh() {
   if (dracoTries++ > 5) return;
   draco = new DRACOLoader();
+  if (window.__xbox) draco.setWorkerLimit(1);
   draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.6/");
   gltf.setDRACOLoader(draco);
 }
@@ -7302,6 +7303,7 @@ var init_custom = __esm({
     uid = () => Math.random().toString(36).slice(2, 10);
     gltf = new GLTFLoader();
     draco = new DRACOLoader();
+  if (window.__xbox) draco.setWorkerLimit(1);
     draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.6/");
     gltf.setDRACOLoader(draco);
     templates = /* @__PURE__ */ new Map();
@@ -31173,7 +31175,12 @@ var Audio2 = (() => {
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    ctx = new AC();
+    /* a console keeps its sounds at half the size: they take the same room as pictures do */
+    try {
+      ctx = window.__xbox ? new AC({ sampleRate: 24e3 }) : new AC();
+    } catch {
+      ctx = new AC();
+    }
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 4;
@@ -31519,7 +31526,7 @@ var Audio2 = (() => {
   }
   /* ---------- the made sounds: asked for from the helper thread when they're first wanted (the everyday ones straight away), kept, and played with a
      little variety. OFF9 holds the ones you've put back to how they used to be ---------- */
-  const SR9 = 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, bump9: 6, crunch9: 4, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
+  const SR9 = LITE9 > 1 ? 22050 : 32e3, B9 = {}, ASK9 = {}, WAIT9 = {}, LAST9 = {}, LP9 = {}, VAR9 = { pop9: 4, g_mg: 5, g_shot: 3, g_big: 3, blast: 3, thunder9: 2, st_hard: 6, st_grass: 6, st_wood: 6, st_snow: 6, land9: 3, jump9: 2, swish: 2, hit_p: 4, hit_k: 3, cough9: 2, woof9: 2, meow9: 2, squawk: 2, squelch: 3, wash9: 3, pin9: 4, strike9: 3, pocket9: 2, coins: 2, chip9: 5, card9: 2, clack9: 2, hoof: 4, chain9: 3, bump9: 6, crunch9: 4, ice9: 2, scrape: 4, clunk: 2, bong9: 2 };
   const EARLY9 = ["mallet", "eng_car", "relay_on", "relay_off", "clunk", "blow", "pop9", "squeal", "bump9", "crunch9", "st_hard", "st_grass", "st_wood", "land9", "jump9", "pad", "g_mg", "g_shot", "g_big", "blast", "wail", "yelp", "wind9", "hit_p", "swish", "wash9", "squelch", "horn_long", "horn_short", "rails", "xing", "gong", "rain9", "shore"];
   let OFF9 = {}, WK9 = null, DEMO9 = 0, INDEMO = false;
   try {
@@ -70220,6 +70227,7 @@ var World = class {
   busy9() {
     const n = performance.now();
     if (this.show9 && this.show9.length || this.dec9 && this.dec9.size) this.calm9 = n + 500;
+    window.__busyT = this.calm9 || 0;
     return n < (this.calm9 || 0);
   }
   stepFades() {
@@ -101247,7 +101255,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25s";
+var GAME_VER = "2026.12.25t";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101484,6 +101492,7 @@ function gateSend9(gl) {
   };
   gl.texSubImage2D = (...a) => {
     const s = a[6];
+    if (s && s.__p9 && window.__park9) window.__park9.use(s);
     if (a.length === 7 && a[4] === 6408 && a[5] === 5121 && bad < 5 && s && (s instanceof HTMLCanvasElement || typeof OffscreenCanvas !== "undefined" && s instanceof OffscreenCanvas)) {
       const w2 = s.width, h = s.height;
       let data = null;
@@ -102176,9 +102185,24 @@ try {
   S.fx = "cinematic";
 }
 /* what was sent to the graphics chip last, and how long ago */
+/* and what's kept by the processor: the shapes' own copies, and the sounds */
+function gateKept9() {
+  let n = 0;
+  const seen = /* @__PURE__ */ new Set(), add2 = (a) => {
+    const b = a && (a.array || a.data && a.data.array);
+    if (b && !seen.has(b.buffer)) seen.add(b.buffer), n += b.buffer.byteLength;
+  };
+  scene.traverse((o) => {
+    if (o.geometry) for (const k in o.geometry.attributes) add2(o.geometry.attributes[k]);
+    if (o.geometry) add2(o.geometry.index);
+    if (o.instanceMatrix) add2(o.instanceMatrix);
+  });
+  const p = window.__park9 && window.__park9.m;
+  return `\nkept: shapes ${Math.round(n / 1048576)} MB, sounds ${Math.round((window.__snd9 || 0) / 1048576)} MB` + (p ? ` \xB7 ${p.n} paintings folded up, ${Math.round(p.saved / 1048576)} MB saved` : "");
+}
 function gateSent9() {
   const n = performance.now(), L = GATE9.log || [], kb = (b) => b > 1e6 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB", ago = (t) => ((n - t) / 1e3).toFixed(1) + "s", near = L.filter((q) => n - q[0] < 2e3), p = window.__put9;
-  return `\n${GATE9.sent || 0} pictures sent in slices \xB7 last sent: ${L.slice(-4).map((q) => q[1] + " " + kb(q[2]) + " " + ago(q[0])).join(", ")} \xB7 ${kb(near.reduce((a, q) => a + q[2], 0))} in 2 s` + (p ? `\nlast put up: ${p[1]} ${ago(p[0])}` : "");
+  return `\n${GATE9.sent || 0} pictures sent in slices \xB7 last sent: ${L.slice(-4).map((q) => q[1] + " " + kb(q[2]) + " " + ago(q[0])).join(", ")} \xB7 ${kb(near.reduce((a, q) => a + q[2], 0))} in 2 s` + (p ? `\nlast put up: ${p[1]} ${ago(p[0])}` : "") + gateKept9();
 }
 window.__gpu = () => {
   const i = renderer.info;
