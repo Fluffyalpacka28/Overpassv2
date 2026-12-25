@@ -9213,7 +9213,7 @@ function shapeOf(k, f) {
   }
   g = f();
   SHAPES.set(k, g);
-  if (SHAPES.size > 220) {
+  if (SHAPES.size > (LITE9 > 1 ? 90 : 220)) {
     /* (a shape still in use just gets sent to the graphics card again) */
     const [k0, old] = SHAPES.entries().next().value;
     SHAPES.delete(k0);
@@ -10396,7 +10396,7 @@ function hairMesh9(S2, key2, id, o) {
     g = dye ? hairDye(make({ hc: "#000000", plain: 1 }), make({ hc: "#ffffff", plain: 1 }), o) : make();
   }
   HAIR9_G.set(k9, g);
-  if (HAIR9_G.size > 70) {
+  if (HAIR9_G.size > (LITE9 > 1 ? 16 : 70)) {
     const [a, b] = HAIR9_G.entries().next().value;
     HAIR9_G.delete(a);
     b.dispose();
@@ -17396,7 +17396,23 @@ function npcWear(b, r, old) {
   if (old && r() < 0.3) put4(pk(["kc_fedora", "xa_tweed_flat_cap"]));
   return w2;
 }
+var LOOKS9 = null;
 function randomLook(r0 = Math.random) {
+  if (LITE9 > 1 && LOOKS9 !== 0) {
+    if (!LOOKS9) {
+      /* (made with the ordinary dice, once) */
+      LOOKS9 = 0;
+      const A = [];
+      for (let i = 0; A.length < 6 && i < 60; i++) {
+        let s = 7919 * (i + 3);
+        const L2 = randomLook(() => (s = s * 16807 % 2147483647) / 2147483647);
+        if (L2.b === (A.length & 1 ? "f" : "m")) L2.style = "s", A.push(L2);
+      }
+      LOOKS9 = A;
+    }
+    const v = +r0() || 0, u = v - Math.floor(v);
+    return structuredClone(LOOKS9[Math.min(LOOKS9.length - 1, u * LOOKS9.length | 0)]);
+  }
   /* (a seed from a place on the map can be negative: keep every roll between 0 and 1) */
   const r = () => {
     const v = +r0() || 0;
@@ -101255,7 +101271,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25t";
+var GAME_VER = "2026.12.25u";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101538,6 +101554,14 @@ function gateCount9(gl) {
   wrap("texStorage2D", (t, l, f, w2, h) => (G4.dim = w2 + "x" + h, 0) || set("tex", cur[t], w2 * h * bpp(f) * (l > 1 ? 1.334 : 1) * (t === 34067 ? 6 : 1)));
   wrap("texStorage3D", (t, l, f, w2, h, d) => set("tex", cur[t], w2 * h * d * bpp(f) * (l > 1 ? 1.15 : 1)));
   gateSend9(gl);
+  {
+    const Pr = THREE76.BufferGeometry.prototype, was = Pr.setAttribute;
+    G4.geo = /* @__PURE__ */ new Set();
+    Pr.setAttribute = function(k, a) {
+      if (!this.ref9) this.ref9 = 1, G4.geo.add(new WeakRef(this));
+      return was.call(this, k, a);
+    };
+  }
   wrap("deleteTexture", drop("tex"));
   wrap("bindBuffer", (t, x) => cur[t] = x);
   wrap("bufferData", (t, d) => set("buf", cur[t], typeof d === "number" ? d : d ? d.byteLength : 0));
@@ -102187,18 +102211,24 @@ try {
 /* what was sent to the graphics chip last, and how long ago */
 /* and what's kept by the processor: the shapes' own copies, and the sounds */
 function gateKept9() {
-  let n = 0;
+  let n = 0, all = 0;
   const seen = /* @__PURE__ */ new Set(), add2 = (a) => {
     const b = a && (a.array || a.data && a.data.array);
     if (b && !seen.has(b.buffer)) seen.add(b.buffer), n += b.buffer.byteLength;
   };
-  scene.traverse((o) => {
-    if (o.geometry) for (const k in o.geometry.attributes) add2(o.geometry.attributes[k]);
-    if (o.geometry) add2(o.geometry.index);
-    if (o.instanceMatrix) add2(o.instanceMatrix);
-  });
+  for (const r of GATE9.geo || []) {
+    const g = r.deref();
+    if (!g) {
+      GATE9.geo.delete(r);
+      continue;
+    }
+    all++;
+    for (const k in g.attributes) add2(g.attributes[k]);
+    for (const k in g.morphAttributes) for (const a of g.morphAttributes[k]) add2(a);
+    add2(g.index);
+  }
   const p = window.__park9 && window.__park9.m;
-  return `\nkept: shapes ${Math.round(n / 1048576)} MB, sounds ${Math.round((window.__snd9 || 0) / 1048576)} MB` + (p ? ` \xB7 ${p.n} paintings folded up, ${Math.round(p.saved / 1048576)} MB saved` : "");
+  return `\nkept: ${all} shapes ${Math.round(n / 1048576)} MB, ${FUSE.cars.size} car models, ${W2?.traffic?.length || 0} cars out, ${pedestrians?.people?.length || 0} walkers, sounds ${Math.round((window.__snd9 || 0) / 1048576)} MB` + (p ? ` \xB7 ${p.n} paintings folded up, ${Math.round(p.saved / 1048576)} MB saved` : "");
 }
 function gateSent9() {
   const n = performance.now(), L = GATE9.log || [], kb = (b) => b > 1e6 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB", ago = (t) => ((n - t) / 1e3).toFixed(1) + "s", near = L.filter((q) => n - q[0] < 2e3), p = window.__put9;
@@ -103017,6 +103047,8 @@ var TRAFFIC_MID = /* @__PURE__ */ new Set(["secondary", "tertiary", "primary_lin
    together once, on a quiet frame, and a new one takes an old one's place every so often */
 var TCAT = { L: [], t: 6, made: /* @__PURE__ */ new Set() };
 function trafficCats(dt) {
+  /* every model made here is kept for good, up to sixty of them. A console's browser hasn't the room */
+  if (LITE9 > 1) return;
   if (mode !== "world" || W2.spawning || paused || (TCAT.t -= dt) > 0 || document.hidden) return;
   const low = touchDevice || vr.presenting, want = low ? 9 : 16;
   TCAT.t = TCAT.L.length < want ? 1.6 : 45;
@@ -103041,7 +103073,9 @@ function trafficCats(dt) {
     console.warn("[overpass] dealers' cars in traffic", e);
   }
 }
-var trafficModel = () => TCAT.L.length && Math.random() < 0.3 + 0.35 * Math.min(1, TCAT.L.length / 9) ? TCAT.L[Math.floor(Math.random() * TCAT.L.length)] : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
+/* five models to a drive, picked as it starts */
+var TM9 = null;
+var trafficModel = () => LITE9 > 1 ? (TM9 || (TM9 = [...TRAFFIC_MODELS].sort(() => Math.random() - 0.5).slice(0, 5)))[Math.random() * TM9.length | 0] : TCAT.L.length && Math.random() < 0.3 + 0.35 * Math.min(1, TCAT.L.length / 9) ? TCAT.L[Math.floor(Math.random() * TCAT.L.length)] : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)];
 var trafficMi = (m) => {
   const i = TRAFFIC_MODELS.indexOf(m);
   return i >= 0 ? i : 300 + catList().findIndex((c) => c.id === m);
@@ -105290,7 +105324,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     cand.push(s);
   }
   /* big trucks: never more than a few at once, and if there hasn't been one for a bit, look for a main road to put one on */
-  const rigN = W2.traffic.reduce((n2, t2) => n2 + (t2.rig ? 1 : 0), 0), rigMax = vr.presenting ? 2 : S.quality === "high" ? 4 : 3, mains = !rigN && cand.length ? cand.filter((s) => /^(motorway|trunk|primary|secondary)$/.test(s.type || "")) : [];
+  const rigN = W2.traffic.reduce((n2, t2) => n2 + (t2.rig ? 1 : 0), 0), rigMax = LITE9 > 1 ? LITE9 > 2 ? 0 : 1 : vr.presenting ? 2 : S.quality === "high" ? 4 : 3, mains = !rigN && cand.length ? cand.filter((s) => /^(motorway|trunk|primary|secondary)$/.test(s.type || "")) : [];
   if (!cand.length) return;
   const pick9 = trafficPick(cand, ctr);
   for (let tries = 0; tries < 24; tries++) {
@@ -105317,7 +105351,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     /* a quarter of new traffic on ordinary streets is a bike, a bicycle or an e-scooter */
     if (!/^(motorway|trunk)$/.test(seg.type || "") && W2.traffic.filter((t2) => t2.rider).length < RIDER_MAX && Math.random() < 0.28) {
       const r = Math.random(), kind = r < (seg.bl ? 0.3 : 0.6) ? "moto" : r < 0.82 ? "bicycle" : "scooter", col3 = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
-      const mb9 = kind === "moto" ? motoPick() : null, car = makeRiderCar(kind, col3, mb9 || void 0);
+      const mb9 = kind === "moto" ? LITE9 > 1 ? "bike" : motoPick() : null, car = makeRiderCar(kind, col3, mb9 || void 0);
       const a = { car, d: d0, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, good: kind !== "moto" && Math.random() < 0.7 ? 1 : 0, mi: kind === "moto" ? mb9 === "bike" ? 200 : trafficMi(mb9) : kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0 };
       setTrafficSeg(a, seg, dir);
       a.cruise = kind === "moto" ? Math.min(trafficCruise(seg), 16) : kind === "bicycle" ? 4.5 + Math.random() * 1.5 : 5.5 + Math.random();
