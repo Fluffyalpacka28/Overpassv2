@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25b">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25c">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -260,6 +260,12 @@ body.pad .gpschip button{display:flex;align-items:center;gap:4px;width:auto;bord
 .phs-card button{border:0;border-radius:8px;background:#2b3038;color:#fff;width:26px;height:22px;font-size:11px}
 .phs-card canvas{display:block;width:100%;border-radius:11px}.phs-card.big{width:min(62vw,calc(80dvh * .5));top:8%}
 
+/* swimming: crouch and jump turn into DIVE and UP */
+body.swim9 #fCrouch,body.swim9 #fJump{will-change:transform;background:rgba(10,92,140,.82)!important;border-color:#8fe6ff!important}
+body.swim9 #fCrouch>*,body.swim9 #fJump>*{display:none!important}
+body.swim9 #fCrouch::before,body.swim9 #fJump::before{content:""!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;transform:none!important;border-radius:50%!important;background:rgba(10,92,140,.96)!important;-webkit-mask:none!important;mask:none!important;opacity:1!important;filter:none!important}
+body.swim9 #fCrouch::after,body.swim9 #fJump::after{content:"▼\A DIVE"!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;transform:none!important;display:flex!important;align-items:center;justify-content:center;text-align:center;white-space:pre;background:none!important;-webkit-mask:none!important;mask:none!important;opacity:1!important;color:#fff!important;font:800 13px/1.15 system-ui,-apple-system,Roboto,sans-serif!important;text-shadow:none!important}
+body.swim9 #fJump::after{content:"▲\A UP"!important}
 </style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
@@ -525,7 +531,7 @@ body.pad .gpschip button{display:flex;align-items:center;gap:4px;width:auto;bord
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25b'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25c'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   var st = document.getElementById('btV'), bar = document.getElementById('btBar'), pct = document.getElementById('btPct'), txt = document.getElementById('btTxt');
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;max-height:62vh;overflow:auto;padding:12px 14px;border-radius:10px;color:#fff;font:13px/1.45 system-ui,sans-serif;white-space:pre-wrap;text-align:left;z-index:99;display:none';
@@ -536,7 +542,7 @@ body.pad .gpschip button{display:flex;align-items:center;gap:4px;width:auto;bord
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8464602};
+  var sizes = {"js/overpass.js":8495621};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -753,6 +759,6 @@ body.pad .gpschip button{display:flex;align-items:center;gap:4px;width:auto;bord
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25b'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25c'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
