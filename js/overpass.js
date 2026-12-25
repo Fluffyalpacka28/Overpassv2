@@ -34024,6 +34024,71 @@ var DISPO_DEPTS = [
   ["dvape", "Vapes & Oils", -1, -12],
   ["dedib", "Edibles & Pre-rolls", 1, -12]
 ];
+/* what a dispensary counter's got on it: a lit tray of the real things in front, and shelves of them behind. Only the sides you can see are built */
+function dispoCase(A, id, cx, z, side) {
+  const bit = (w2, h, d, x, y, z0, c, key2 = "solid", top = c) => {
+    /* the side facing you, both ends and the top; each turned to face outwards */
+    const X = w2 / 2, Y = h / 2, Z4 = d / 2, f = -side * X, put9 = (L, c2) => {
+      const V = [];
+      for (const [q, n] of L) {
+        const [a, b, e] = q, u = b.map((k, i) => k - a[i]), w9 = e.map((k, i) => k - a[i]), dot = (u[1] * w9[2] - u[2] * w9[1]) * n[0] + (u[2] * w9[0] - u[0] * w9[2]) * n[1] + (u[0] * w9[1] - u[1] * w9[0]) * n[2];
+        for (const i of dot > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) V.push(...q[i]);
+      }
+      const g = new THREE5.BufferGeometry();
+      g.setAttribute("position", new THREE5.Float32BufferAttribute(V, 3));
+      g.computeVertexNormals();
+      put2(A, key2, g, c2, x, y, z0);
+    };
+    put9([[[[f, -Y, -Z4], [f, -Y, Z4], [f, Y, Z4], [f, Y, -Z4]], [f, 0, 0]], [[[-X, -Y, Z4], [X, -Y, Z4], [X, Y, Z4], [-X, Y, Z4]], [0, 0, 1]], [[[-X, -Y, -Z4], [X, -Y, -Z4], [X, Y, -Z4], [-X, Y, -Z4]], [0, 0, -1]]], c);
+    put9([[[[-X, Y, Z4], [X, Y, Z4], [X, Y, -Z4], [-X, Y, -Z4]], [0, 1, 0]]], top);
+  }, h2 = (a, b) => (Math.imul(a * 7 + b * 31 + id.length * 13 + id.charCodeAt(1), 2654435761) >>> 8) % 1e3 / 1e3;
+  /* the tray: dark felt under a strip of light, a wooden edge */
+  box2(A, "solid", 0.95, 0.05, 3.5, cx, 1.07, z, "#c9b48a");
+  bit(0.8, 0.012, 3.3, cx, 1.1, z, "#1d2a22");
+  bit(0.05, 0.2, 3.3, cx + side * 0.42, 1.2, z, "#c9b48a");
+  box2(A, "glow", 0.03, 0.025, 3.2, cx + side * 0.38, 1.29, z, "#eafff0");
+  /* one of the goods, standing at x, y, z0; r is anything 0..1 to tell it from the next one */
+  const one = (x, y, z0, r, sc2 = 1) => {
+    const pick2 = (L) => L[Math.floor(r * 7919) % L.length];
+    if (id === "dflower") {
+      /* a jar: green buds, a pale label, a black lid */
+      const w2 = 0.15 * sc2;
+      bit(w2, 0.13 * sc2, w2, x, y + 0.065 * sc2, z0, pick2(["#5f8f3a", "#48782f", "#7d9a4a", "#6b5a86"]));
+      bit(w2 * 1.03, 0.045 * sc2, w2 * 0.7, x, y + 0.06 * sc2, z0, pick2(["#f4f1e2", "#e9f5dc", "#f6e6c8"]));
+      bit(w2 * 1.06, 0.03 * sc2, w2 * 1.06, x, y + 0.145 * sc2, z0, "#1c1f1d");
+    } else if (id === "dconc") {
+      /* a little pot of wax, or a stamped slab of hash */
+      if (r < 0.5) bit(0.1 * sc2, 0.045 * sc2, 0.1 * sc2, x, y + 0.022 * sc2, z0, "#e9ece6", "solid", pick2(["#e8a92c", "#f3c552", "#c9791c"])), bit(0.06 * sc2, 0.012 * sc2, 0.06 * sc2, x, y + 0.05 * sc2, z0, "#d08a1c");
+      else bit(0.12 * sc2, 0.035 * sc2, 0.17 * sc2, x, y + 0.018 * sc2, z0, "#4a3220", "solid", "#6d4b2e"), bit(0.05 * sc2, 0.006 * sc2, 0.07 * sc2, x, y + 0.038 * sc2, z0, "#d9b04a");
+    } else if (id === "dvape") {
+      /* a pen on its stand, or one in its box */
+      if (r < 0.6) {
+        const c = pick2(["#4d7dff", "#f06fae", "#ffae7a", "#3fae6a", "#e8e8ec"]);
+        bit(0.045 * sc2, 0.15 * sc2, 0.045 * sc2, x, y + 0.085 * sc2, z0, c);
+        bit(0.03 * sc2, 0.04 * sc2, 0.03 * sc2, x, y + 0.18 * sc2, z0, "#16181c");
+        bit(0.075 * sc2, 0.015 * sc2, 0.09 * sc2, x, y + 7e-3, z0, "#d5d9df");
+      } else bit(0.07 * sc2, 0.18 * sc2, 0.11 * sc2, x, y + 0.09 * sc2, z0, pick2(["#243a7a", "#7a2450", "#1f6a48", "#e6e2d6"])), bit(0.074 * sc2, 0.04 * sc2, 0.114 * sc2, x, y + 0.1 * sc2, z0, "#ffffff");
+    } else if (r < 0.34) {
+      /* pre-rolls in tubes, a rack of them */
+      for (let q = -1; q < 2; q++) bit(0.026 * sc2, 0.14 * sc2, 0.026 * sc2, x, y + 0.085 * sc2, z0 + q * 0.045 * sc2, "#efeadb", "solid", "#3a332e");
+      bit(0.07 * sc2, 0.05 * sc2, 0.16 * sc2, x, y + 0.025 * sc2, z0, "#7a5a36");
+    } else if (r < 0.7) {
+      /* gummies */
+      bit(0.09 * sc2, 0.13 * sc2, 0.13 * sc2, x, y + 0.065 * sc2, z0, pick2(["#ff5c7a", "#ffb02e", "#7ed957", "#b06bff"]));
+      bit(0.094 * sc2, 0.05 * sc2, 0.1 * sc2, x, y + 0.07 * sc2, z0, "#ffffff");
+    } else bit(0.13 * sc2, 0.05 * sc2, 0.13 * sc2, x, y + 0.025 * sc2, z0, "#4a2a18", "solid", "#6a3d22"), bit(0.136 * sc2, 0.012 * sc2, 0.04 * sc2, x, y + 0.045 * sc2, z0, "#3ddc84");
+  };
+  for (let j = 0; j < 9; j++) one(cx - side * (0.2 - j % 2 * 0.3), 1.106, z - 1.44 + j * 0.36, h2(j, 3), 1);
+  /* behind the clerk: a panel, three boards with a light under each, and stock */
+  const bx2 = side * (16 / 2 - 0.2);
+  bit(0.06, 2.1, 3.3, bx2 + side * 0.12, 1.65, z, "#24382c");
+  for (let r = 0; r < 3; r++) {
+    const y = 0.86 + r * 0.6;
+    bit(0.34, 0.035, 3.3, bx2, y, z, "#b98f58");
+    box2(A, "glow", 0.02, 0.02, 3.2, bx2 - side * 0.15, y - 0.03, z, "#eafff0");
+    for (let j = 0; j < 7; j++) one(bx2 - side * 0.02, y + 0.018, z - 1.35 + j * 0.45, h2(j, r + 9), 1.7);
+  }
+}
 function dispoInterior(name) {
   const W3 = 16, D = 17, H3 = 4.2, A = Acc(), walls2 = [], spots2 = [], shops = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
   box2(A, "solid", W3, 0.2, D, 0, -0.1, -D / 2, "#6b4f36");
@@ -34051,11 +34116,8 @@ function dispoInterior(name) {
   for (const [id, nm, side, z] of DISPO_DEPTS) {
     const cx = side * (W3 / 2 - 2.2);
     box2(A, "solid", 0.9, 1.05, 3.4, cx, 0.52, z, "#2b2016");
-    box2(A, "glow", 0.85, 0.35, 3.2, cx, 1.25, z, "#d8f2e0");
-    box2(A, "solid", 0.95, 0.05, 3.5, cx, 1.45, z, "#c9b48a");
-    for (let j = 0; j < 4; j++) cylY(A, "solid", 0.09, 0.22, cx, 1.17, z - 1.2 + j * 0.8, "#3e8f4f", 10);
+    dispoCase(A, id, cx, z, side);
     wall(cx, z, 0.9, 3.4);
-    for (const dz of [-1.2, 0, 1.2]) for (let r = 0; r < 3; r++) cylY(A, "glow", 0.12, 0.28, side * (W3 / 2 - 0.3), 0.9 + r * 0.6, z + dz, ["#a6e3b8", "#f2c14e", "#e8a0d0"][(r + j0(id)) % 3], 10);
     shops.push({ id, name: nm, side, z, bg: "#1c3a2a", fg: "#ffffff", acc: "#3ddc84", stand: [side * (W3 / 2 - 3.8), z], clerk: [side * (W3 / 2 - 1.2), z], face: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
     signs.push({ x: side * (W3 / 2 - 0.03), y: 3.2, z, ry: side > 0 ? -Math.PI / 2 : Math.PI / 2, txt: nm });
   }
@@ -78910,10 +78972,10 @@ void main() {
   if (k >= 0.0 && k < 1.0) {
     vec3 p = aP + vec3(aV.xz * (1.0 - exp(-1.6 * age)) / 1.6, 0.0).xzy;
     p.y += aV.y * (1.0 - exp(-1.2 * age)) / 1.2 + 0.22 * age * age;
-    float s = mix(aL.z, aL.w, sqrt(k)), an = fract(sin(aL.x * 91.7 + aP.x * 7.1) * 437.5) * 6.283 + age * 0.3, c = cos(an), n = sin(an);
+    float s = mix(abs(aL.z), aL.w, sqrt(k)), an = fract(sin(aL.x * 91.7 + aP.x * 7.1) * 437.5) * 6.283 + age * 0.3, c = cos(an), n = sin(an);
     mvPosition = viewMatrix * vec4(p, 1.0);
     // thins out as it comes right up to your face: that's what used to cover the whole screen
-    float a = aC.a * min(1.0, k * 9.0) * (1.0 - k * k) * smoothstep(0.3, 0.3 + s, -mvPosition.z); vR = vec3(c, n, k);
+    float a = aC.a * min(1.0, k * 9.0) * (1.0 - k * k) * smoothstep(0.3, 0.3 + s, -mvPosition.z); vR = vec3(c, n, aL.z < 0.0 ? k + 2.0 : k);
     mvPosition.xy += mat2(c, n, -n, c) * position.xy * s;
     vC = vec4(aC.rgb, a);
     if (a > 0.008) gl_Position = projectionMatrix * mvPosition;
@@ -78927,12 +78989,18 @@ void main() {
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
+  if (vR.z > 1.5) {
+    // breath: the same picture blurred right down, thin at the edges, with a few folds left in it
+    float b = texture2D(uMap, vU, 3.4).b, f = texture2D(uMap, vU, 1.5).b, a = b * b * (0.55 + 0.9 * f) * vC.a * 1.25; if (a < 0.006) discard;
+    gl_FragColor = vec4(vC.rgb * (0.86 + 0.16 * f), a);
+  } else {
   vec4 t = texture2D(uMap, vU);
   // it wears away from the thin parts in, instead of the whole puff just fading
   float w = vR.z * 0.62, a = smoothstep(w, w + 0.34, t.b) * vC.a;
   if (a < 0.006) discard;
   vec2 q = t.rg * 2.0 - 1.0; float up = q.y * vR.x + q.x * vR.y;
   gl_FragColor = vec4(vC.rgb * (0.8 + 0.25 * up + 0.13 * t.b), a);
+  }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -79446,38 +79514,6 @@ var hash6 = (x, z, k = 0) => {
   const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
   return s - Math.floor(s);
 };
-function bladeTex() {
-  const c = document.createElement("canvas");
-  c.width = 32;
-  c.height = 128;
-  const x = c.getContext("2d");
-  const g = x.createLinearGradient(0, 128, 0, 0);
-  g.addColorStop(0, "#2b3d16");
-  g.addColorStop(0.5, "#5a7a28");
-  g.addColorStop(1, "#8aa848");
-  x.fillStyle = g;
-  x.beginPath();
-  x.moveTo(15, 128);
-  for (let y = 128; y >= 0; y -= 8) {
-    const w2 = 4 + Math.sin((128 - y) / 128 * Math.PI) * 10 + (y % 16 ? 1.5 : -1.5);
-    x.lineTo(16 + w2, y);
-  }
-  for (let y = 0; y <= 128; y += 8) {
-    const w2 = 4 + Math.sin((128 - y) / 128 * Math.PI) * 10 + (y % 16 ? -1.5 : 1.5);
-    x.lineTo(16 - w2, y);
-  }
-  x.closePath();
-  x.fill();
-  x.strokeStyle = "rgba(30,45,12,.7)";
-  x.lineWidth = 1.5;
-  x.beginPath();
-  x.moveTo(16, 128);
-  x.lineTo(16, 4);
-  x.stroke();
-  const t2 = new THREE38.CanvasTexture(c);
-  t2.colorSpace = THREE38.SRGBColorSpace;
-  return t2;
-}
 function bubbleTex() {
   const c = document.createElement("canvas");
   c.width = c.height = 32;
@@ -79499,14 +79535,11 @@ function bubbleTex() {
   t2.colorSpace = THREE38.SRGBColorSpace;
   return t2;
 }
-var KELP = 1400;
-var ROCKS = 140;
 var FISH_SCHOOLS = 5;
 var FISH_PER = 16;
 var BUBBLES = 700;
 var SHAFTS = 12;
 var CELL3 = 11;
-var RAD = 8;
 var FISH_KINDS = [
   { name: "clownfish", size: 0.26 },
   { name: "blue tang", size: 0.34 },
@@ -79727,6 +79760,181 @@ function fishAtlas() {
   FISH_TEX.minFilter = THREE38.LinearFilter;
   return FISH_TEX;
 }
+/* ---------- what grows on the sea bed. Real leaves now, not pictures of them on crossed cards: tufts of eelgrass, kelp with its fronds, fans of soft coral, and
+   boulders with weed on top. Up close you get the full plant; past that it's a few leaning blades, which is all you can see through the water anyway.
+   Everything's worked out once for each square of sea bed and kept, so swimming along only copies numbers ---------- */
+var SEA_NEAR = 25;
+function seaGeo(build) {
+  const P = [], C2 = [], N2 = [], I = [], c3 = new THREE38.Color(), v = (x, y, z, c, k = 1, n = null) => {
+    c3.set(c);
+    P.push(x, y, z);
+    C2.push(c3.r * k, c3.g * k, c3.b * k);
+    N2.push(...n || [x * 0.7, 0.8, z * 0.7]);
+    return P.length / 3 - 1;
+  };
+  /* a leaf along points [x, y, z, half width], lying across (cx, cz); it comes to a point if the last width's 0 */
+  const leaf2 = (L, cx, cz, c0, c1, k0 = 0.55, k1 = 1.15, cy = 0) => {
+    let a = -1, b = -1;
+    L.forEach(([x, y, z, w2], i) => {
+      const t2 = i / (L.length - 1), k = k0 + (k1 - k0) * t2, c = t2 < 0.5 ? c0 : c1;
+      if (w2 > 0) {
+        const p = v(x - cx * w2, y - cy * w2, z - cz * w2, c, k), q = v(x + cx * w2, y + cy * w2, z + cz * w2, c, k * 0.84);
+        if (i) I.push(a, b, p, b, q, p);
+        a = p;
+        b = q;
+      } else I.push(a, b, v(x, y, z, c, k));
+    });
+  };
+  build(leaf2, v, I, P);
+  const g = new THREE38.BufferGeometry();
+  g.setAttribute("position", new THREE38.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE38.Float32BufferAttribute(N2, 3));
+  g.setAttribute("color", new THREE38.Float32BufferAttribute(C2, 3));
+  g.setIndex(I);
+  return g;
+}
+/* all of them stand one unit tall on the spot, and get stretched to size */
+var seaGrassG = () => seaGeo((leaf2) => {
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4 + 0.3, r = 0.1 + i % 3 * 0.09, h = 1 - i % 4 * 0.13, x = Math.cos(a) * r, z = Math.sin(a) * r, b = 0.22 + i % 2 * 0.2, cx = -Math.sin(a + 0.5), cz = Math.cos(a + 0.5);
+    leaf2([[x, 0, z, 0.055], [x * 1.3 + Math.cos(a) * b * 0.2, h * 0.42, z * 1.3 + Math.sin(a) * b * 0.2, 0.068], [x * 1.5 + Math.cos(a) * b * 0.6, h * 0.76, z * 1.5 + Math.sin(a) * b * 0.6, 0.05], [x * 1.6 + Math.cos(a) * b * 1.25, h, z * 1.6 + Math.sin(a) * b * 1.25, 0]], cx, cz, "#7f9c46", "#c3d67a");
+  }
+});
+var seaKelpG = () => seaGeo((leaf2, v, I) => {
+  /* three stalks out of one holdfast. Long fronds stream up off each of them, turning as they go, and a bunch trails off the top */
+  for (let q = 0; q < 3; q++) {
+    const q0 = q * 2.09 + 0.4, T3 = [1, 0.8, 0.62][q], st = (y) => [Math.cos(q0) * (0.05 + y * 0.2) + Math.sin(y * 5 + q) * 0.05, y, Math.sin(q0) * (0.05 + y * 0.2) + Math.cos(y * 4 + q) * 0.05];
+    leaf2([0, 0.4 * T3, 0.9 * T3].map((y, i) => [...st(y), [0.03, 0.022, 0][i]]), Math.cos(q0 + 1), Math.sin(q0 + 1), "#5d5a24", "#8a8436", 0.55, 0.95);
+    for (let i = 0, n = [9, 7, 5][q]; i < n; i++) {
+      const y = T3 * (0.1 + i / n * 0.84), a = q0 + i * 2.399, [x, , z] = st(y), c = Math.cos(a), s = Math.sin(a), L = 0.5 + hash6(i, q, 3) * 0.25, R9 = 0.075 + hash6(i, q, 5) * 0.05, t2 = i + q;
+      leaf2([[x, y, z, 0.02], [x + c * L * 0.42 - s * 0.06, y + R9 * 0.3, z + s * L * 0.42 + c * 0.06, 0.095], [x + c * L * 0.78 + s * 0.05, y + R9 * 0.72, z + s * L * 0.78 - c * 0.05, 0.085], [x + c * L, y + R9 * 1.35, z + s * L, 0]], -s * 0.8, c * 0.8, t2 % 3 ? "#77803a" : "#8f8a34", t2 % 2 ? "#aebb58" : "#c9c260", 0.62, 1.1, t2 % 2 ? 0.16 : -0.16);
+    }
+  }
+});
+var seaFanG = () => seaGeo((leaf2) => {
+  /* a fan of soft coral: every branch splits in two */
+  const go = (x, y, a, l, w2, n) => {
+    const X = x + Math.sin(a) * l, Y = y + Math.cos(a) * l, z = Math.sin(x * 9) * 0.05, Z4 = Math.sin(X * 9) * 0.05, c = Math.cos(a), k = 0.5 + y * 0.55, k2 = 0.5 + Y * 0.62;
+    leaf2([[x, y, z, w2], [X, Y, Z4, n ? w2 * 0.8 : w2 * 0.55]], c, 0.25, "#ffffff", "#ffffff", k, k2);
+    if (n) go(X, Y, a - 0.34 - n * 0.05, l * 0.8, w2 * 0.74, n - 1), go(X, Y, a + 0.38, l * 0.76, w2 * 0.74, n - 1);
+  };
+  go(0, 0, 0, 0.3, 0.05, 3);
+  go(0.02, 0.04, 0.72, 0.24, 0.035, 2);
+  go(-0.02, 0.05, -0.75, 0.23, 0.035, 2);
+});
+/* from further off: a thin stalk with its fronds streaming up, and nothing you couldn't see from there */
+var seaFarG = () => seaGeo((leaf2) => {
+  leaf2([[0, 0, 0, 0.05], [0.06, 0.5, 0.04, 0.05], [0, 1, 0.06, 0]], 0.8, 0.6, "#6c7434", "#9aa450");
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.399, c = Math.cos(a), s = Math.sin(a), y = 0.06 + i * 0.145;
+    leaf2([[c * 0.03, y, s * 0.03, 0.03], [c * 0.34, y + 0.07, s * 0.34, 0.12], [c * 0.62, y + 0.17, s * 0.62, 0]], -s, c, i % 2 ? "#7f8c3e" : "#8f8a38", "#b2bd5e", 0.7, 1.05, i % 2 ? 0.15 : -0.15);
+  }
+});
+/* a boulder and the stones round it. The underneath's left out: it's in the sand */
+var seaRockG = () => seaGeo((leaf2, v, I, P) => {
+  const c = new THREE38.Color(), nz = (x, y, z) => Math.sin(x * 2.3 + z) * Math.cos(z * 2.7 - y) * 0.5 + Math.sin(x * 5.1 + y * 4) * Math.sin(z * 4.7 + 1) * 0.28 + Math.sin(y * 7 + x * 8.3) * 0.12, lump = (X, Z4, s, nu, nv, sd) => {
+    const b0 = P.length / 3, at = (i, j) => {
+      const a = i / nu * 6.28318, b = j / nv * 1.9, x = Math.sin(b) * Math.cos(a), y = Math.cos(b), z = Math.sin(b) * Math.sin(a), k = 1 + 0.3 * nz(x + sd, y + sd, z);
+      return [x * k, y * k * 0.72 + (y > 0 ? -0.06 * nz(z * 2, sd, x) : 0), z * k];
+    };
+    for (let j = 0; j <= nv; j++) for (let i = 0; i < (j ? nu : 1); i++) {
+      const [x, y, z] = at(i, j), e = 0.05, l = Math.hypot(x, y * 1.4, z) || 1, up = y / l, h = nz(x * 2.2 + sd, y * 2, z * 2.2), weed = Math.max(0, Math.min(1, (up - 0.25) * 2 + h * 0.9));
+      c.set(h > 0.3 ? "#a09a8c" : h < -0.28 ? "#5f625f" : "#7f7f78");
+      const w2 = new THREE38.Color(h > 0.12 ? "#7d8f42" : "#55713a");
+      c.lerp(w2, weed * 0.85);
+      if (h > 0.42 && up < 0.6) c.set("#c08a9a");
+      const k = 0.5 + 0.5 * Math.max(0, Math.min(1, (y + 0.35) / 0.8));
+      v(X + x * s, y * s, Z4 + z * s, "#" + c.getHexString(), k, [x / l, y * 1.4 / l + e, z / l]);
+    }
+    const id = (i, j) => b0 + (j ? 1 + (j - 1) * nu + i % nu : 0);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      if (j) I.push(id(i, j), id(i + 1, j), id(i, j + 1));
+      I.push(id(i + 1, j), id(i + 1, j + 1), id(i, j + 1));
+    }
+  };
+  lump(0, 0, 1, 10, 5, 0);
+  lump(1.05, 0.5, 0.34, 5, 2, 3);
+  lump(-0.7, 0.98, 0.24, 5, 2, 7);
+});
+var SEA_SWAY = `#include <begin_vertex>
+  { vec3 at9 = instanceMatrix[3].xyz; float ph = dot(at9.xz, vec2(0.37, 0.61)), h = position.y, k = pow(h, 1.4), rim = length(position.xz);
+    transformed.x += (sin(uT * 0.9 + ph + h * 1.7) * 0.12 + sin(uT * 0.37 + ph * 1.3) * 0.18) * k;
+    transformed.z += cos(uT * 0.8 + ph * 0.7 + h * 1.3) * 0.12 * k;
+    transformed.y += sin(uT * 1.7 + ph + rim * 5.0 + h * 9.0) * 0.012 * rim;
+    // and it leans out of your way as you go by
+    vec3 d9 = at9 - uMe.xyz; float l9 = length(d9.xz) + 0.001, p9 = max(0.0, 1.0 - l9 / 3.4) * uMe.w * k;
+    vec3 w9 = vec3(d9.x / l9, 0.0, d9.z / l9);
+    transformed.x += dot(instanceMatrix[0].xyz, w9) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz) * p9;
+    transformed.z += dot(instanceMatrix[2].xyz, w9) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz) * p9; }`;
+var SEA_KIND = ["grass", "weed", "fan", "far", "rocks"], SEA_CAP = [420, 300, 160, 1500, 130];
+function seaBuild(U3) {
+  const plant = new THREE38.MeshLambertMaterial({ vertexColors: true, side: THREE38.DoubleSide }), rock = new THREE38.MeshLambertMaterial({ vertexColors: true });
+  U3.uMe9 = { value: new THREE38.Vector4(0, 0, 0, 0) };
+  plant.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = U3.T;
+    sh.uniforms.uMe = U3.uMe9;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT; uniform vec4 uMe;").replace("#include <begin_vertex>", SEA_SWAY);
+    /* light comes through a leaf, so there's no dark side to it */
+    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal);");
+  };
+  plant.customProgramCacheKey = () => "sea-plant-v2";
+  rock.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRk;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRk = (instanceMatrix * vec4(position, 1.0)).xyz;");
+    /* grit, cracks and barnacles, close enough to see: no picture, just sums */
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vRk;
+float rkH(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }`).replace("#include <color_fragment>", `#include <color_fragment>
+  { vec3 q = vRk * 9.0; float a = sin(q.x + sin(q.z * 1.7)) * sin(q.y * 1.3 + sin(q.x * 0.9)) * sin(q.z * 1.1 + 1.0), g = rkH(floor(vRk * 34.0));
+    vec3 c = fract(vRk * 7.0) - 0.5; float b = step(0.86, rkH(floor(vRk * 7.0))) * smoothstep(0.34, 0.2, length(c)) * smoothstep(0.03, 0.12, length(c));
+    diffuseColor.rgb *= (0.86 + 0.3 * a) * (0.88 + 0.24 * g) * (1.0 - 0.3 * smoothstep(0.07, 0.0, abs(a + 0.12)) * smoothstep(-0.2, 0.7, sin(vRk.x * 2.3 + vRk.y * 3.1) + sin(vRk.z * 2.9)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.54), b * 0.8); }`);
+  };
+  rock.customProgramCacheKey = () => "sea-rock-v2";
+  return SEA_KIND.map((k, i) => {
+    const m = new THREE38.InstancedMesh([seaGrassG, seaKelpG, seaFanG, seaFarG, seaRockG][i](), i === 4 ? rock : plant, SEA_CAP[i]);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE38.DynamicDrawUsage);
+    m.setColorAt(0, new THREE38.Color(1, 1, 1));
+    m.instanceColor.setUsage(THREE38.DynamicDrawUsage);
+    return m;
+  });
+}
+/* everything on one square of sea bed: [kind, x, z, matrix (16), colour (3), colour far off (3)] each. The same square always grows the same */
+function seaPatch9(world2, i, j) {
+  const out = [], cx = i * CELL3, cz = j * CELL3;
+  if (!world2.water.inside(cx, cz)) return out;
+  const d0 = world2.waterDepth(cx, cz);
+  if (d0 < 0.8) return out;
+  const T3 = seaPatch9, M2 = T3.M || (T3.M = new THREE38.Matrix4()), Q = T3.Q || (T3.Q = new THREE38.Quaternion()), S2 = T3.S || (T3.S = new THREE38.Vector3()), P = T3.P || (T3.P = new THREE38.Vector3()), E2 = T3.E || (T3.E = new THREE38.Euler()), c = T3.c || (T3.c = new THREE38.Color());
+  const add5 = (kind, x, y, z, sx, sy, sz, ry, h, s, l, rx = 0) => {
+    M2.compose(P.set(x, y, z), Q.setFromEuler(E2.set(rx, ry, 0)), S2.set(sx, sy, sz));
+    c.setHSL(h, s, l);
+    /* the leaves have their own greens: this only leans them one way or another */
+    const o = { kind, x, z, m: Float32Array.from(M2.elements), c: [c.r, c.g, c.b] };
+    out.push(o);
+  };
+  const patch = hash6(Math.floor(i / 3), Math.floor(j / 3), 7), n = d0 < 4 ? Math.floor(hash6(i, j, 1) * 6 * (patch > 0.3 ? 1 : 0.2)) : Math.floor(hash6(i, j, 2) * 5 * (patch > 0.45 ? 1 : 0.15));
+  for (let q = 0; q < n; q++) {
+    const px = cx + (hash6(i, j, 10 + q) - 0.5) * CELL3, pz = cz + (hash6(i, j, 20 + q) - 0.5) * CELL3;
+    if (!world2.water.inside(px, pz)) continue;
+    const bed = world2.terrainY(px, pz), depth = world2.waterDepth(px, pz);
+    if (depth < 0.7) continue;
+    const g = depth < 4 || hash6(i, j, 30 + q) < 0.25, a = hash6(i, j, 40 + q), h = g ? 0.4 + a * Math.min(1.2, depth * 0.4) : Math.min(depth - 0.6, 2.5 + a * 9), w2 = g ? 0.75 + a * 0.5 : 1.1 + hash6(i, j, 60 + q) * 0.7;
+    add5(g ? 0 : 1, px, bed - 0.05, pz, w2, h, w2, a * 40, g ? 0.2 + hash6(i, j, 70 + q) * 0.13 : 0.1 + hash6(i, j, 70 + q) * 0.12, 0.35, 0.72 + hash6(i, j, 80 + q) * 0.16);
+  }
+  const rocky = hash6(i, j, 3) < 0.16, rx = cx + (hash6(i, j, 90) - 0.5) * CELL3, rz = cz + (hash6(i, j, 91) - 0.5) * CELL3, s = 0.4 + hash6(i, j, 92) * 1.6;
+  if (rocky) add5(4, rx, world2.terrainY(rx, rz) + s * 0.06, rz, s, s * (0.75 + hash6(i, j, 95) * 0.5), s * (0.8 + hash6(i, j, 96) * 0.4), hash6(i, j, 94) * 6.28, 0.09 + hash6(i, j, 97) * 0.1, 0.12, 0.78 + hash6(i, j, 98) * 0.14, (hash6(i, j, 93) - 0.5) * 0.3);
+  /* soft coral likes a rock to hold on to */
+  const f = d0 > 1.6 && d0 < 24 ? rocky ? 3 : hash6(i, j, 101) < 0.09 ? 1 : 0 : 0;
+  for (let q = 0; q < f; q++) {
+    const a = hash6(i, j, 102 + q) * 6.28, r = rocky ? s * (1.05 + hash6(i, j, 106 + q) * 0.5) : 0, px = rx + Math.cos(a) * r, pz = rz + Math.sin(a) * r, k = 0.45 + hash6(i, j, 110 + q) * 0.65;
+    if (!world2.water.inside(px, pz)) continue;
+    const hue = [0.03, 0.93, 0.8, 0.09, 0.98][Math.floor(hash6(i, j, 114 + q) * 5)];
+    add5(2, px, world2.terrainY(px, pz) - 0.04, pz, k * 1.25, k, k * 1.25, a, hue, 0.62, 0.6);
+  }
+  return out;
+}
 var Underwater = class {
   constructor(scene2) {
     this.scene = scene2;
@@ -79735,50 +79943,10 @@ var Underwater = class {
     this.cz = 1e9;
     this.on = false;
     this.fogSaved = null;
-    const pa = new THREE38.PlaneGeometry(0.95, 1, 1, 8);
-    pa.translate(0, 0.5, 0);
-    const pb = pa.clone();
-    pb.rotateY(Math.PI / 2);
-    const kg = new THREE38.BufferGeometry();
-    const merge = [pa, pb];
-    {
-      const pos = [], uv = [], idx = [];
-      let off = 0;
-      for (const q of merge) {
-        pos.push(...q.attributes.position.array);
-        uv.push(...q.attributes.uv.array);
-        idx.push(...Array.from(q.index.array, (i) => i + off));
-        off += q.attributes.position.count;
-      }
-      kg.setAttribute("position", new THREE38.Float32BufferAttribute(pos, 3));
-      kg.setAttribute("uv", new THREE38.Float32BufferAttribute(uv, 2));
-      kg.setIndex(idx);
-      kg.computeVertexNormals();
-    }
     this.T = { value: 0 };
-    const km2 = new THREE38.MeshLambertMaterial({ map: bladeTex(), alphaTest: 0.5, side: THREE38.DoubleSide });
-    km2.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = this.T;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT;").replace("#include <begin_vertex>", `#include <begin_vertex>
-  { float ph = dot(instanceMatrix[3].xz, vec2(0.37, 0.61)); float h = position.y; float k = pow(h, 1.4);
-    transformed.x += (sin(uT * 0.9 + ph + h * 1.7) * 0.12 + sin(uT * 0.37 + ph * 1.3) * 0.18) * k;
-    transformed.z += cos(uT * 0.8 + ph * 0.7 + h * 1.3) * 0.12 * k; }`);
-    };
-    km2.customProgramCacheKey = () => "kelp-v1";
-    this.kelp = new THREE38.InstancedMesh(kg, km2, KELP);
-    this.kelp.count = 0;
-    this.kelp.frustumCulled = false;
-    this.kelp.instanceMatrix.setUsage(THREE38.DynamicDrawUsage);
-    scene2.add(this.kelp);
-    this.kelp.setColorAt(0, new THREE38.Color(1, 1, 1));
-    const rg = new THREE38.IcosahedronGeometry(1, 0);
-    const rp = rg.attributes.position;
-    for (let i = 0; i < rp.count; i++) rp.setXYZ(i, rp.getX(i) * (0.8 + hash6(i, 1) * 0.4), rp.getY(i) * (0.55 + hash6(i, 2) * 0.3), rp.getZ(i) * (0.8 + hash6(i, 3) * 0.4));
-    rg.computeVertexNormals();
-    this.rocks = new THREE38.InstancedMesh(rg, new THREE38.MeshStandardMaterial({ color: "#5f6660", roughness: 0.95, flatShading: true }), ROCKS);
-    this.rocks.count = 0;
-    this.rocks.frustumCulled = false;
-    scene2.add(this.rocks);
+    this.sea = seaBuild(this);
+    this.cells = /* @__PURE__ */ new Map();
+    for (const m of this.sea) scene2.add(m);
     const fq = new THREE38.PlaneGeometry(1, 0.5, 4, 1);
     const fishMat = new THREE38.ShaderMaterial({
       uniforms: THREE38.UniformsUtils.merge([THREE38.UniformsLib.fog, { uMap: { value: null }, uLight: { value: new THREE38.Color(1, 1, 1) } }]),
@@ -79960,52 +80128,42 @@ void main() {
     this.setVisible(false);
   }
   setVisible(v) {
-    this.kelp.visible = this.rocks.visible = this.fish.visible = this.bubbles.visible = v;
+    for (const m of this.sea) m.visible = v && m.count > 0;
+    this.fish.visible = this.bubbles.visible = v;
     if (!v) this.shafts.visible = false;
   }
-  // seaweed and rocks around (x, z): cells on a fixed grid, each decided by a hash, so the same spot always grows the same plants
+  // what's growing round (x, z), as far as you can see through the water: whole plants near you, a few blades each further off
   populate(world2, x, z) {
     this.cx = x;
     this.cz = z;
-    const M2 = new THREE38.Matrix4(), Q = new THREE38.Quaternion(), S2 = new THREE38.Vector3(), P = new THREE38.Vector3(), up = new THREE38.Vector3(0, 1, 0), col3 = new THREE38.Color();
-    let k = 0, r = 0;
-    const ci = Math.round(x / CELL3), cj = Math.round(z / CELL3);
-    for (let i = ci - RAD; i <= ci + RAD; i++) for (let j = cj - RAD; j <= cj + RAD; j++) {
-      const cx = i * CELL3, cz = j * CELL3;
-      if (!world2.water.inside(cx, cz)) continue;
-      const d0 = world2.waterDepth(cx, cz);
-      if (d0 < 0.8) continue;
-      const patch = hash6(Math.floor(i / 3), Math.floor(j / 3), 7), n = d0 < 4 ? Math.floor(hash6(i, j, 1) * 6 * (patch > 0.3 ? 1 : 0.2)) : Math.floor(hash6(i, j, 2) * 5 * (patch > 0.45 ? 1 : 0.15));
-      for (let q = 0; q < n && k < KELP; q++) {
-        const px = cx + (hash6(i, j, 10 + q) - 0.5) * CELL3, pz = cz + (hash6(i, j, 20 + q) - 0.5) * CELL3;
-        if (!world2.water.inside(px, pz)) continue;
-        const bed = world2.terrainY(px, pz), depth = world2.waterDepth(px, pz);
-        if (depth < 0.7) continue;
-        const grass2 = depth < 4 || hash6(i, j, 30 + q) < 0.25;
-        const h = grass2 ? 0.35 + hash6(i, j, 40 + q) * Math.min(1.2, depth * 0.4) : Math.min(depth - 0.6, 2.5 + hash6(i, j, 40 + q) * 9);
-        Q.setFromAxisAngle(up, hash6(i, j, 50 + q) * 6.28);
-        S2.set(grass2 ? 0.45 : 0.8 + hash6(i, j, 60 + q) * 0.6, h, grass2 ? 0.45 : 0.8);
-        P.set(px, bed - 0.05, pz);
-        M2.compose(P, Q, S2);
-        this.kelp.setMatrixAt(k, M2);
-        col3.setHSL(grass2 ? 0.24 + hash6(i, j, 70 + q) * 0.06 : 0.13 + hash6(i, j, 70 + q) * 0.1, 0.55, grass2 ? 0.62 : 0.5 + hash6(i, j, 80 + q) * 0.2);
-        this.kelp.setColorAt(k, col3);
-        k++;
+    const far = Math.min(74, this.fog && this.fogSaved ? this.fog.far : 74) + 6, R9 = Math.ceil(far / CELL3), n = [0, 0, 0, 0, 0], ci = Math.round(x / CELL3), cj = Math.round(z / CELL3), L = this.sea;
+    if (this.cellW !== world2.water || this.cells.size > 1200) this.cells.clear(), this.cellW = world2.water;
+    /* the bed may still have been taking shape when a square was worked out, so a few of the oldest get another look each time */
+    this.rePop = this.t + 5;
+    let again = 24;
+    for (let i = ci - R9; i <= ci + R9; i++) for (let j = cj - R9; j <= cj + R9; j++) {
+      const k = i + "," + j;
+      let C2 = this.cells.get(k);
+      if (!C2 || C2.t9 < this.t - 20 && again-- > 0) {
+        this.cells.set(k, C2 = seaPatch9(world2, i, j));
+        C2.t9 = this.t;
       }
-      if (hash6(i, j, 3) < 0.16 && r < ROCKS) {
-        const px = cx + (hash6(i, j, 90) - 0.5) * CELL3, pz = cz + (hash6(i, j, 91) - 0.5) * CELL3, s = 0.4 + hash6(i, j, 92) * 1.8;
-        Q.setFromEuler(new THREE38.Euler(hash6(i, j, 93), hash6(i, j, 94) * 6.28, 0));
-        S2.set(s, s * (0.6 + hash6(i, j, 95) * 0.5), s);
-        P.set(px, world2.terrainY(px, pz) + s * 0.15, pz);
-        M2.compose(P, Q, S2);
-        this.rocks.setMatrixAt(r++, M2);
+      for (const o of C2) {
+        const d = hyp2(o.x - x, o.z - z);
+        if (d > far || o.kind === 2 && d > 44) continue;
+        const q = o.kind < 2 && d > SEA_NEAR ? 3 : o.kind;
+        if (n[q] >= SEA_CAP[q]) continue;
+        L[q].instanceMatrix.array.set(o.m, n[q] * 16);
+        L[q].instanceColor.array.set(o.c, n[q]++ * 3);
       }
     }
-    this.kelp.count = k;
-    this.rocks.count = r;
-    this.kelp.instanceMatrix.needsUpdate = true;
-    if (this.kelp.instanceColor) this.kelp.instanceColor.needsUpdate = true;
-    this.rocks.instanceMatrix.needsUpdate = true;
+    L.forEach((m, q) => {
+      m.count = n[q];
+      m.visible = this.on && n[q] > 0;
+      if (!n[q]) return;
+      attrSend(m.instanceMatrix, 0, n[q] * 16);
+      attrSend(m.instanceColor, 0, n[q] * 3);
+    });
   }
   bubble(x, y, z, top, spread = 0.2, vx = 0, vz = 0, rise = 0) {
     const i = this.bi;
@@ -80082,7 +80240,11 @@ void main() {
     this.fogUnder(ctx);
     if (!show2) return;
     const W3 = ctx.world, P = ctx.player;
-    if (hyp2(P.x - this.cx, P.z - this.cz) > CELL3 * 2) this.populate(W3, P.x, P.z);
+    if (hyp2(P.x - this.cx, P.z - this.cz) > 7 || this.t > this.rePop) this.populate(W3, P.x, P.z);
+    const v9 = hyp2(P.x - (this.mx ?? P.x), P.z - (this.mz ?? P.z)) / Math.max(1e-3, dt);
+    this.mx = P.x;
+    this.mz = P.z;
+    this.uMe9.value.set(P.x, P.y || 0, P.z, this.uMe9.value.w + (Math.min(1.1, 0.25 + v9 * 0.12) - this.uMe9.value.w) * Math.min(1, dt * 3));
     const M2 = new THREE38.Matrix4(), Q = new THREE38.Quaternion(), S2 = new THREE38.Vector3(1, 1, 1), V3 = new THREE38.Vector3(), camR = ctx.camera ? new THREE38.Vector3(1, 0, 0).applyQuaternion(ctx.camera.quaternion) : null;
     this.schools.forEach((s, si) => {
       const far = hyp2(s.x - P.x, s.z - P.z);
@@ -97798,7 +97960,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zn";
+var GAME_VER = "2026.12.24zo";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -123548,13 +123710,13 @@ function setTap(id, gid = null) {
 var ITEMS = [...ISEEA_CAFE, ...HBOX_SHOP, ...SUNDOLLAR_MENU, ...WIC_MENU, ...PIZZA_MENU, ...LFC_MENU, ...BQ_MENU, ...SUB_MENU, ...SHOP_MENU, ...BABKA_MENU.filter((m) => m.id !== "cigs"), ...ONLINE_MENU, GUM_ITEM, ...GROCERIES.filter((g) => g.kind !== "use")];
 ITEMS.push(...PED_GOODS);
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
-var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape");
+var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape" || !!(it.dispo && it.dispo.smoke));
 var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
 var food = { bag: [], held: null, eat: null, serve: null, pending: [], orderNo: 100, caffeine: 0, reach: 0, spotWas: "", pocket: [] };
 var POCKET_KEY = "osm.pocket.v1";
 try {
   const a = JSON.parse(localStorage.getItem(POCKET_KEY) || "[]");
-  if (Array.isArray(a)) food.pocket = a.filter((id) => typeof id === "string" && wicItem(id)).slice(0, 80);
+  if (Array.isArray(a)) food.pocket = a.filter((id) => typeof id === "string").slice(0, 80);
 } catch {
 }
 var savePocket = () => {
@@ -124469,7 +124631,7 @@ function give(ids) {
   }
   const it = wicItem(ids[0]);
   if (it && it.kind === "meal") hudMsg(`${it.icon} ${it.name.toUpperCase()} · ${it.meal.length} THINGS IN YOUR BAG · ${COARSE_MQ.matches ? "TAP" : "PRESS E"} TO DIG IN`, 2600);
-  else hudMsg(`${it ? it.icon : "🍔"} ORDER UP! · ${COARSE_MQ.matches ? "TAP" : "PRESS E"} ${it && it.kind === "drink" ? "TO DRINK" : "TO EAT"}`, 2200);
+  else hudMsg(`${it ? it.icon : "🍔"} ORDER UP! · ${COARSE_MQ.matches ? "TAP" : "PRESS E"} ${it && it.kind === "drink" ? "TO DRINK" : isSmoke(it) ? "TO SMOKE" : "TO EAT"}`, 2200);
   try {
     let best = null, bd = 5;
     for (const [, ck] of clerks) {
@@ -124516,6 +124678,8 @@ function biteDone(it, nb) {
   if (it.boost) player.boost = Math.min(1, (player.boost || 0) + it.boost / nb);
   if (it.speed) food.caffeine = Math.max(food.caffeine, it.speed);
   if (it.drunk) W2.drunk = Math.min(180, (W2.drunk || 0) + it.drunk / nb);
+  if (it.dispo && it.dispo.smoke) W2.high = Math.min(360, (W2.high || 0) + it.dispo.smoke / nb);
+  if (isSmoke(it)) return;
   try {
     Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
   } catch {
@@ -124525,7 +124689,7 @@ function finishFood() {
   const id0 = food.held, it = wicItem(id0);
   food.held = null;
   food.eat = null;
-  if (it) hudMsg(it.kind === "smoke" ? "🚬 STUBBED OUT" + (food.bag.includes(id0) ? ` · ${food.bag.filter((x) => x === id0).length} LEFT` : food.pocket.includes(id0) ? ` · ${food.pocket.filter((x) => x === id0).length} IN YOUR POCKET` : "") : it.kind === "vape" ? "💨 THE VAPE'S RUN DRY" : `${it.icon} ${it.kind === "drink" ? "ALL GONE · SLURP" : "DELICIOUS"} · ${it.desc.toUpperCase()}`, 1600);
+  if (it) hudMsg(isSmoke(it) && !smkVape(it.id) && it.kind !== "dispo" ? "🚬 STUBBED OUT" + (food.bag.includes(id0) ? ` · ${food.bag.filter((x) => x === id0).length} LEFT` : food.pocket.includes(id0) ? ` · ${food.pocket.filter((x) => x === id0).length} IN YOUR POCKET` : "") : it.kind === "vape" ? "💨 THE VAPE'S RUN DRY" : `${it.icon} ${it.kind === "drink" ? "ALL GONE · SLURP" : "DELICIOUS"} · ${it.desc.toUpperCase()}`, 1600);
 }
 function foodStep(dt) {
   passStep(dt);
@@ -125567,7 +125731,246 @@ function fdModel(id) {
 var FD_TALL = /is_ling|is_pear|is_ice|cola|shake|fountain|tea$|latte|frapp|sd_c|sd_pink|sd_matcha|fries|crown|wrap|twist|chips|kompot|oranz|soda|coffee|water|kefir/;
 var FD = {};
 var fdMat = (c) => FD["m" + c] || (FD["m" + c] = new THREE76.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+/* ---------- things you smoke. Each is a single piece with a single paint job, and the paint job does the moving parts: the paper really burns down
+   puff by puff behind a glowing end with its ash, lights come on while you draw. aE says what a bit is: 1 a light, 2 paper that burns away, 3 the
+   burning end (it follows the paper down), 4 a bowl that glows; the second number is how far along it is ---------- */
+var SMK_G = /* @__PURE__ */ new Map();
+var smkIs = (id) => id === "cigs" || id === "teacigs" || id === "vape" || id === "dpreroll" || id === "dcart" || id === "dpen" || id === "dhash" || id === "dbubble" || id === "dwax";
+var smkStick = (id) => id === "cigs" || id === "teacigs" || id === "dpreroll";
+var smkVape = (id) => id === "vape" || id === "dcart" || id === "dpen";
+var SMK_LED = { vape: "#7df9ff", dcart: "#58ff9a", dpen: "#c9ff5a" };
+/* one stick: Z0 where the paper starts, Z1 the lit end, r0 and r1 how thick at each, ash how long it gets */
+var SMK_ST = { cigs: { Z0: -0.022, Z1: 0.046, r0: 43e-4, r1: 43e-4 }, teacigs: { Z0: -0.022, Z1: 0.046, r0: 43e-4, r1: 43e-4 }, dpreroll: { Z0: -0.026, Z1: 0.05, r0: 36e-4, r1: 66e-4 } };
+function smkGeo(id) {
+  let G4 = SMK_G.get(id);
+  if (G4) return G4;
+  const K = FdKit(), E2 = [], o = { k: "g" }, TAU = 6.28318, on = (e, f) => {
+    const a = K.L.g[0].length;
+    f();
+    for (let i = a; i < K.L.g[0].length; i += 3) E2.push(e, e ? 0 : 0);
+    return a;
+  }, rod = (z0, z1, r0, r1, n, seg, col3, wob = 0) => K.surf(n, seg, (u, v) => {
+    const a = u * TAU, r = (r0 + (r1 - r0) * v) * (1 + wob * fdB(Math.sin(a) * 2, v * 9, Math.cos(a) * 2));
+    return [Math.sin(a) * r, Math.cos(a) * r, z0 + (z1 - z0) * v];
+  }, col3, o), slab = (L, n, col3, pw = 4) => K.surf(n, L.length - 1, (u, v) => {
+    /* a tube with a rounded-box outline through [height, half width, half depth] */
+    const a = u * TAU, c = Math.cos(a), s = Math.sin(a), k = Math.pow(Math.pow(Math.abs(c), pw) + Math.pow(Math.abs(s), pw), -1 / pw), q = Math.max(0, Math.min(1, v)) * (L.length - 1), i = Math.min(L.length - 2, Math.floor(q)), f = q - i, m = (d) => L[i][d] + (L[i + 1][d] - L[i][d]) * f;
+    return [c * k * m(1), m(0), s * k * m(2)];
+  }, col3, o), pill = (y0, y1, w2, d, mid = []) => [[y0, w2 * 0.3, d * 0.3], [y0 + 8e-4, w2 * 0.8, d * 0.78], [y0 + 35e-4, w2, d], ...mid.map((y) => [y, w2, d]), [y1 - 35e-4, w2, d], [y1 - 8e-4, w2 * 0.8, d * 0.78], [y1, w2 * 0.3, d * 0.3]];
+  const S2 = SMK_ST[id];
+  if (S2) {
+    const pre = id === "dpreroll", tea = id === "teacigs", { Z0, Z1, r0, r1 } = S2;
+    /* the filter: cork paper with its little flecks and a gold line (or a rolled card tip), and what's in the end of it */
+    if (pre) on(0, () => (rod(-0.052, Z0, 36e-4, 36e-4, 10, 1, "#efe6cf"), rod(-0.052, -0.0519, 36e-4, 3e-4, 10, 1, "#cdbf9c")));
+    else on(0, () => (rod(-0.047, Z0, 45e-4, 45e-4, 12, 6, (u, v) => v > 0.9 ? "#d8b35a" : fdB(u * 40, v * 14, 3) > 0.28 ? tea ? "#4a7038" : "#a9642c" : tea ? "#648f4b" : "#cf8d49"), rod(-0.047, -0.0468, 45e-4, 2e-4, 12, 1, "#e9e2d0")));
+    let a = on(2, () => rod(Z0, Z1, r0, r1, 10, 8, (u, v) => {
+      const n = fdB(u * 9, v * 11, 7);
+      return pre ? n > 0.2 ? "#cfd2b0" : v > 0.94 ? "#d9d3bd" : "#efeadb" : tea ? v < 0.1 ? "#5f8a46" : n > 0.25 ? "#d3e2bf" : "#e3eed3" : n > 0.3 ? "#ebe7dc" : "#f8f5ee";
+    }, pre ? 0.05 : 0));
+    const P2 = K.L.g[0];
+    for (; a < P2.length; a += 3) E2[a / 3 * 2 + 1] = (P2[a + 2] - Z0) / (Z1 - Z0);
+    a = on(3, () => K.surf(10, 5, (u, v) => {
+      const q = u * TAU, r = r1 * [1, 1.02, 0.97, 0.93, 0.8, 0.02][Math.round(v * 5)] * (1 + 0.1 * fdB(Math.sin(q) * 3, v * 8, Math.cos(q) * 3));
+      return [Math.sin(q) * r, Math.cos(q) * r, v * 0.012];
+    }, (u, v) => fdB(u * 8, v * 9, 1) > 0.15 ? "#8d8a86" : v < 0.15 ? "#3a332e" : "#bdbab5", o));
+    for (; a < P2.length; a += 3) E2[a / 3 * 2 + 1] = P2[a + 2] / 0.012;
+  } else if (id === "vape") {
+    /* a fat pebble of a thing, peach to pink to blue, a see-through strip with the juice in, a soft tip */
+    on(0, () => {
+      slab(pill(-0.046, 0.036, 0.0135, 82e-4, [-0.02, 2e-3, 0.02]), 16, (u, v) => ["#3f6dff", "#3f6dff", "#4d7dff", "#8f6bf2", "#f06fae", "#ff8f94", "#ffae7a", "#ffc08a", "#ffc08a"][Math.round(v * 8)]);
+      slab([[0.034, 84e-4, 6e-3], [0.045, 8e-3, 5e-3], [0.055, 64e-4, 3e-3], [0.058, 5e-3, 2e-3]], 12, "#22242c", 3);
+      K.disc(6e-3, "#0b0c10", { ...o, y: 0.058, sx: 1, sz: 0.44 }, 8);
+      K.box(0.012, 22e-4, 4e-4, "#ffffff", { ...o, y: 0.012, z: 82e-4 });
+      K.box(8e-3, 22e-4, 4e-4, "#ffffff", { ...o, x: -2e-3, y: 7e-3, z: 82e-4 });
+    });
+    on(1, () => K.box(0.011, 0.0026, 5e-4, "#7df9ff", { ...o, y: -0.034, z: 82e-4 }));
+  } else if (id === "dcart" || id === "dpen") {
+    const pen = id === "dpen", body = pen ? "#f2f4ee" : "#20242b";
+    on(0, () => {
+      if (pen) {
+        slab(pill(-0.052, 0.032, 0.0085, 55e-4, [0.0159, 0.016, 0.02, 0.0201]), 14, (u, v) => v > 0.41 && v < 0.69 && v !== 0.4 ? "#3f9a58" : body);
+        slab([[0.03, 74e-4, 5e-3], [0.042, 7e-3, 42e-4], [0.054, 52e-4, 28e-4]], 10, "#dfe4d8", 3);
+        for (let i = -2; i < 3; i++) K.box(12e-4, 9e-3 - Math.abs(i) * 18e-4, 4e-4, "#2c7a44", { ...o, x: Math.sin(i * 0.5) * 32e-4, y: 2e-3 + Math.cos(i * 0.5) * 32e-4, z: 56e-4, rz: -i * 0.5 });
+      } else {
+        K.lathe([[4e-3, -0.056], [58e-4, -0.054], [58e-4, 3e-3], [58e-4, 31e-4], [58e-4, 6e-3], [5e-3, 8e-3]], (u, v) => v > 0.55 ? "#b9bec8" : body, o, 14);
+        K.lathe([[46e-4, 8e-3], [5e-3, 0.011], [5e-3, 0.031], [46e-4, 0.034]], (u, v) => v < 0.25 ? "#d5d9df" : v < 0.7 ? "#e09a2c" : "#f7dfae", o, 14);
+        K.lathe([[52e-4, 0.034], [52e-4, 0.039], [36e-4, 0.045], [34e-4, 0.056], [5e-4, 0.056]], "#f4f4f0", o, 14);
+      }
+    });
+    on(1, () => pen ? K.box(6e-3, 16e-4, 5e-4, "#c9ff5a", { ...o, y: -0.04, z: 55e-4 }) : K.lathe([[59e-4, -6e-3], [59e-4, -4e-3]], "#58ff9a", o, 14));
+  } else {
+    /* a little glass spoon, colours twisted through it, the bowl packed with whatever you bought */
+    const C2 = { dhash: ["#2a63b8", "#9fd6ff", "#5a3a22", "#7a5230"], dbubble: ["#7a3fb0", "#f0b6ff", "#a98a5c", "#c9ac7a"], dwax: ["#1f7a6a", "#ffe08a", "#e0a020", "#f6c84a"] }[id];
+    const R5 = (v) => v < 0.62 ? 0.0052 + 0.0026 * Math.pow(Math.abs(v - 0.3) / 0.32, 3) : 0.0078 + 0.0092 * Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.82) / 0.2, 2)));
+    on(0, () => {
+      K.surf(14, 22, (u, v) => {
+        const a = u * TAU, r = v > 0.985 ? 1e-3 : R5(v);
+        return [Math.sin(a) * r, Math.cos(a) * r * (v > 0.6 ? 0.86 : 1), -0.06 + v * 0.108];
+      }, (u, v) => Math.sin((u * 2 + v * 2.4) * TAU) > 0.3 ? C2[1] : v < 0.03 ? C2[1] : C2[0], o);
+      K.lathe([[0.012, 0.0135], [0.0128, 0.0155], [0.0105, 0.0158], [92e-4, 0.0125]], C2[1], { ...o, z: 0.027 }, 14);
+    });
+    const a = on(4, () => K.surf(12, 4, (u, v) => [Math.sin(u * TAU) * v * 0.0102, 0.0137 + 26e-4 * (1 - v * v) + 9e-4 * fdB(u * 9, v * 5, 2), 0.027 + Math.cos(u * TAU) * v * 0.0102], (u, v) => fdB(u * 11, v * 7, 5) > 0 ? C2[2] : C2[3], o));
+    for (let q = a, P2 = K.L.g[0]; q < P2.length; q += 3) E2[q / 3 * 2 + 1] = Math.min(1, Math.hypot(P2[q], P2[q + 2] - 0.027) / 0.0102);
+  }
+  G4 = K.flush()[0][1];
+  G4.setAttribute("aE", new THREE76.Float32BufferAttribute(E2, 2));
+  SMK_G.set(id, G4);
+  return G4;
+}
+var SMK_VERT = `#include <begin_vertex>
+  vE = aE;
+  { float b9 = mix(uSt.y, uSt.x + (uSt.y - uSt.x) * 0.16, uBurn);
+    if (aE.x > 1.5 && aE.x < 2.5) { float z9 = mix(uSt.x, b9, aE.y), k9 = (position.z - uSt.x) / (uSt.y - uSt.x), r9 = mix(uSt.z, uSt.w, (z9 - uSt.x) / (uSt.y - uSt.x)) / mix(uSt.z, uSt.w, k9); transformed = vec3(position.xy * r9, z9); }
+    else if (aE.x > 2.5 && aE.x < 3.5) { float r9 = mix(uSt.z, uSt.w, (b9 - uSt.x) / (uSt.y - uSt.x)) / uSt.w; transformed = vec3(position.xy * r9, b9 + position.z * (0.12 + 0.88 * uAsh)); transformed.y -= position.z * position.z * 14.0 * uAsh; } }`;
+var SMK_FRAG = `
+  { float fl9 = 0.82 + 0.18 * sin(uT * 23.0) * sin(uT * 7.3 + vE.y * 9.0), h9 = 0.0; vec3 e9 = vec3(0.0);
+    if (vE.x > 3.5) { h9 = uHot * smoothstep(1.0, 0.25, vE.y) * fl9; h9 *= 0.55; e9 = mix(vec3(1.0, 0.1, 0.01), vec3(1.0, 0.36, 0.06), h9); }
+    else if (vE.x > 2.5) { h9 = (smoothstep(0.34, 0.04, vE.y) + 0.1 * smoothstep(0.75, 0.3, vE.y) * uHot) * (0.4 + 0.9 * uHot) * fl9; e9 = mix(vec3(1.0, 0.13, 0.02), vec3(1.0, 0.55, 0.16), uHot * smoothstep(0.3, 0.0, vE.y)); }
+    else if (vE.x > 1.5) { float s9 = smoothstep(0.91, 1.0, vE.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.028, 0.014), s9 * 0.92); h9 = smoothstep(0.975, 1.0, vE.y) * (0.25 + 0.9 * uHot) * fl9; e9 = vec3(1.0, 0.28, 0.05); }
+    else if (vE.x > 0.5) { h9 = 0.25 + 1.15 * uHot; e9 = uLed; }
+    totalEmissiveRadiance += e9 * h9 * 1.15; }`;
+/* one paint job for them all; each thing you hold has its own settings: burn 0..1, ash 0..1, hot 0..1 */
+function smkMat(id) {
+  const S2 = SMK_ST[id] || SMK_ST.cigs, U3 = { uBurn: { value: 0 }, uAsh: { value: 0.35 }, uHot: { value: 0 }, uT: { value: 0 }, uLed: { value: new THREE76.Color(SMK_LED[id] || "#ffffff") }, uSt: { value: new THREE76.Vector4(S2.Z0, S2.Z1, S2.r0, S2.r1) } };
+  const m = new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: smkStick(id) ? 0.8 : 0.24, side: THREE76.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U3);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aE; varying vec2 vE; uniform float uBurn, uAsh; uniform vec4 uSt;").replace("#include <begin_vertex>", SMK_VERT);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vE; uniform float uHot, uT; uniform vec3 uLed;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>" + SMK_FRAG);
+  };
+  m.customProgramCacheKey = () => "smoke-thing-v1";
+  m.userData.U = U3;
+  return m;
+}
+function smkProp(id) {
+  const g = new THREE76.Group(), o = new THREE76.Mesh(smkGeo(id), smkMat(id));
+  g.add(o);
+  g.userData = { id, U: o.material.userData.U, m: o, wisp: 0 };
+  return g;
+}
+var _smk = new THREE76.Vector3();
+/* every frame you've got one in your hand. done: how much of it's gone; draw: 0..1, breathing in on it right now */
+function smkLive(g, dt, done, draw) {
+  const D = g.userData, U3 = D.U;
+  if (!U3) return;
+  const st = smkStick(D.id);
+  U3.uT.value = performance.now() / 1e3 % 1e3;
+  U3.uHot.value += (draw - U3.uHot.value) * Math.min(1, dt * (draw > U3.uHot.value ? 7 : 2.2));
+  if (!st) return;
+  const b = Math.min(1, done);
+  if (b > D.b0 || D.b0 == null) U3.uAsh.value = Math.min(1, U3.uAsh.value + (b - (D.b0 ?? b)) * 3.4);
+  if (b < (D.b0 ?? 0)) U3.uAsh.value = 0.3;
+  D.b0 = b;
+  /* the ash gets long, and drops off */
+  if (U3.uAsh.value >= 1 && draw < 0.1) {
+    U3.uAsh.value = 0.12;
+    smkTip(g, _smk);
+    tyres && tyres.puff(_smk.x, _smk.y, _smk.z, 0, -0.35, 0, "#8f8c88", 0.7, 0.012, 0.03, 0.5);
+  }
+  U3.uBurn.value = b;
+  /* a thread of smoke off the lit end */
+  if (tyres && (D.wisp -= dt) <= 0) {
+    D.wisp = draw > 0.3 ? 0.16 : 0.34;
+    smkTip(g, _smk);
+    tyres.puff(_smk.x, _smk.y, _smk.z, (Math.random() - 0.5) * 0.05, 0.11, (Math.random() - 0.5) * 0.05, "#c3cad6", 0.55, -0.012, 0.11, 1.5);
+  }
+}
+function smkTip(g, v) {
+  const S2 = SMK_ST[g.userData.id] || SMK_ST.cigs, b = g.userData.U.uBurn.value;
+  g.updateWorldMatrix(true, false);
+  return g.localToWorld(v.set(0, 2e-3, S2.Z1 + (S2.Z0 + (S2.Z1 - S2.Z0) * 0.16 - S2.Z1) * b + 4e-3));
+}
+/* breathing out: a tight stream that slows down and opens up as it goes. big: a vape's cloud; every third one's a ring */
+var smkN = 0;
+function puffSmoke(pos, fx, fz, big) {
+  if (!tyres) return;
+  const ring = big && ++smkN % 3 === 0, n = ring ? 3 : big ? 8 : 5, R5 = () => Math.random() - 0.5;
+  for (let i = 0; i < n; i++) {
+    const k = i / n, v = (big ? 1.6 : 1.3) * (1 - 0.62 * k) * (0.9 + Math.random() * 0.2), w2 = 0.05 + 0.12 * k;
+    tyres.puff(pos.x, pos.y, pos.z, fx * v + R5() * w2, -0.06 + 0.12 * k + R5() * 0.05, fz * v + R5() * w2, big ? "#eef1fb" : "#cdd3de", ring ? 0.35 : big ? 0.62 : 0.6, -0.03, (ring ? 0.34 : big ? 0.68 : 0.46) * (1 + 0.45 * k) * (0.85 + Math.random() * 0.3), (big ? 2.7 : 2) * (0.8 + Math.random() * 0.4), i * 0.055);
+  }
+  if (ring) for (let i = 0; i < 14; i++) {
+    const a = i * 0.4488, c = Math.cos(a), s = Math.sin(a);
+    tyres.puff(pos.x + fz * c * 0.03, pos.y + 0.02 + s * 0.03, pos.z - fx * c * 0.03, fx * 1.5 + fz * c * 0.2, -0.05 + s * 0.2, fz * 1.5 - fx * c * 0.2, "#f4f6ff", 0.9, -0.04, 0.2, 2.4, 0.25);
+  }
+}
+/* ---------- the bong. One piece of glass, one piece of everything else. The water, its bubbles, the smoke filling the neck, the coloured bands and
+   the shine are all in how the glass is painted ---------- */
+var BONG_G = null;
+var BONG_PR = [[1e-3, 4e-3], [0.07, 3e-3], [0.0805, 0.01], [0.082, 0.024], [0.074, 0.06], [0.058, 0.1], [0.041, 0.137], [0.033, 0.165], [0.031, 0.2], [0.026, 0.222], [0.031, 0.245], [0.031, 0.44], [0.0365, 0.463], [0.034, 0.47]];
+function bongGeo() {
+  if (BONG_G) return BONG_G;
+  const K = FdKit(), g = { k: "g" };
+  K.lathe(BONG_PR, "#ffffff", g, 20);
+  const n0 = K.L.g[0].length / 3;
+  K.tube([[0.03, 0.082, 0], [0.066, 0.111, 0], [0.095, 0.134, 0]], 85e-4, "#ffffff", g, 10, 2, false);
+  const glass = K.flush()[0][1], k9 = new Float32Array(glass.attributes.position.count).fill(1, n0);
+  glass.setAttribute("aK", new THREE76.BufferAttribute(k9, 1));
+  const S2 = FdKit(), E2 = [], add5 = (e, f) => {
+    const a = S2.L.g[0].length;
+    f();
+    for (let i = a; i < S2.L.g[0].length; i += 3) E2.push(e, e ? Math.min(1, Math.hypot(S2.L.g[0][i] - 0.095, S2.L.g[0][i + 2]) / 0.018) : 0);
+  };
+  add5(0, () => {
+    S2.lathe([[0.075, 0], [0.085, 2e-3], [0.0855, 9e-3], [0.0815, 0.013]], "#1f8f7c", g, 20);
+    S2.lathe([[7e-3, 0.118], [0.0105, 0.13], [0.021, 0.141], [0.0238, 0.1505], [0.021, 0.152], [0.017, 0.144]], (u, v) => v > 0.7 ? "#3fc2a8" : "#1f8f7c", { ...g, x: 0.095 }, 14);
+    S2.tube([[0.112, 0.142, 0], [0.122, 0.147, 0], [0.13, 0.15, 0]], (t2) => 3e-3 + 2e-3 * t2, "#1f8f7c", g, 7, 2);
+    S2.tube([[0.056, 0.103, 0], [0.071, 0.115, 0]], 0.0138, "#1d2422", g, 10, 2);
+  });
+  /* the green, heaped in the bowl */
+  add5(4, () => S2.surf(14, 5, (u, v) => {
+    const a = u * 6.28318, k = 1 + 0.16 * fdB(Math.sin(a) * 2.5, v * 5, Math.cos(a) * 2.5);
+    return [0.095 + Math.sin(a) * v * 0.018 * k, 0.1475 + 0.0095 * (1 - v * v) * k, Math.cos(a) * v * 0.018 * k];
+  }, (u, v) => {
+    const n = fdB(u * 13, v * 9, 4);
+    return n > 0.35 ? "#c98a3a" : n > 0 ? "#86a850" : "#47752f";
+  }, g));
+  const solid = S2.flush()[0][1];
+  solid.setAttribute("aE", new THREE76.Float32BufferAttribute(E2, 2));
+  return BONG_G = { glass, solid };
+}
+var BONG_FRAG = `
+  { vec3 N9 = normalize(vNormal), V9 = normalize(vViewPosition); float f9 = pow(1.0 - abs(dot(N9, V9)), 2.0), y9 = vP9.y, an = atan(vP9.z, vP9.x);
+    vec3 c9 = mix(vec3(0.5, 0.86, 0.74), vec3(0.86, 1.0, 0.95), f9); float a9 = 0.13 + 0.72 * f9;
+    if (vK9 < 0.5) {
+      float lv = 0.064 + (sin(an * 3.0 + uT * 31.0) + sin(an * 5.0 - uT * 23.0)) * 0.0016 * uHot, w9 = smoothstep(lv + 0.001, lv - 0.001, y9);
+      // smoke first: it fills the beaker, then climbs the neck, rolling as it goes
+      float s9 = smoothstep(uFill + 0.03, uFill - 0.03, y9) * smoothstep(0.0, 0.02, uFill - 0.06) * (0.68 + 0.2 * sin(y9 * 62.0 - uT * 5.0 + sin(an * 2.0 + uT) * 1.8) + 0.12 * sin(y9 * 141.0 + an * 3.0 - uT * 7.0)) * (1.0 - w9);
+      c9 = mix(c9, vec3(0.6, 0.63, 0.65) * (0.45 + 0.75 * s9), s9); a9 = max(a9, s9 * 0.93);
+      c9 = mix(c9, mix(vec3(0.03, 0.2, 0.17), vec3(0.12, 0.42, 0.34), y9 / 0.064), w9 * 0.85); a9 = max(a9, w9 * 0.62);
+      vec2 q9 = vec2(an * 5.5, y9 * 70.0 - uT * 5.0), i9 = floor(q9); float r9 = fract(sin(dot(i9, vec2(12.99, 78.23))) * 43758.5), d9 = length(fract(q9) - vec2(0.3 + 0.4 * r9, 0.5));
+      float b9 = step(0.45, r9) * w9 * uHot * smoothstep(0.34, 0.24, d9) * (0.45 + 0.55 * smoothstep(0.1, 0.26, d9)); c9 = mix(c9, vec3(0.92, 1.0, 0.97), b9); a9 = max(a9, b9 * 0.85);
+      float m9 = smoothstep(0.0022, 0.0, abs(y9 - lv)); c9 = mix(c9, vec3(0.85, 1.0, 0.95), m9 * 0.8); a9 = max(a9, m9 * 0.7);
+      // bands blown into the neck
+      float g9 = smoothstep(0.0005, -0.0005, min(min(abs(y9 - 0.262) - 0.003, abs(y9 - 0.284) - 0.0016), abs(y9 - 0.4) - 0.0016)), t9 = smoothstep(0.0005, -0.0005, min(min(abs(y9 - 0.273) - 0.004, abs(y9 - 0.18) - 0.003), 0.458 - y9));
+      c9 = mix(mix(c9, vec3(0.72, 0.4, 0.05), g9), vec3(0.02, 0.3, 0.23), t9); a9 = mix(a9, 0.95, max(g9, t9));
+    }
+    diffuseColor = vec4(c9, a9); }`;
+function bongModel() {
+  const G4 = bongGeo(), g = new THREE76.Group(), solidM = smkMat("bong"), U3 = solidM.userData.U;
+  U3.uFill = { value: 0 };
+  const gm = new THREE76.MeshLambertMaterial({ transparent: true, depthWrite: false });
+  gm.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = U3.uT;
+    sh.uniforms.uHot = U3.uGo;
+    sh.uniforms.uFill = U3.uFill;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aK; varying float vK9; varying vec3 vP9;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vK9 = aK; vP9 = position;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vK9; varying vec3 vP9; uniform float uT, uHot, uFill;").replace("#include <color_fragment>", BONG_FRAG).replace("#include <opaque_fragment>", `{ vec3 N9 = normalize(vNormal), R9 = reflect(-normalize(vViewPosition), N9); float g9 = pow(max(0.0, dot(R9, normalize(vec3(-0.45, 0.62, 0.65)))), 70.0) + 0.45 * pow(max(0.0, dot(R9, normalize(vec3(0.75, 0.3, 0.6)))), 40.0);
+    g9 *= min(1.0, dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(0.9))); outgoingLight += g9; diffuseColor.a = min(1.0, diffuseColor.a + g9); }
+#include <opaque_fragment>`);
+  };
+  U3.uGo = { value: 0 };
+  gm.customProgramCacheKey = () => "bong-glass-v1";
+  const so = new THREE76.Mesh(G4.solid, solidM), gl = new THREE76.Mesh(G4.glass, gm);
+  so.castShadow = true;
+  gl.renderOrder = 3;
+  g.add(so, gl);
+  g.scale.setScalar(1.25);
+  g.userData = { U: U3 };
+  return g;
+}
 function foodProp(id) {
+  if (smkIs(id)) return smkProp(id);
   if (fdHas(id)) return fdModel(id);
   const g = new THREE76.Group(), add2 = (geo4, col3, x = 0, y = 0, z = 0) => {
     const m = new THREE76.Mesh(geo4, fdMat(col3));
@@ -125594,20 +125997,6 @@ function foodProp(id) {
   } else if (id === "nuggets") {
     add2(new THREE76.BoxGeometry(0.09, 0.04, 0.06), "#f4f1ea", 0, 0);
     for (let i = 0; i < 4; i++) add2(new THREE76.SphereGeometry(0.016, 8, 6), "#d9962f", -0.025 + i % 2 * 0.03, 0.03, -0.012 + Math.floor(i / 2) * 0.024);
-  } else if (id === "cigs" || id === "teacigs") {
-    const tea = id === "teacigs", c = add2(cyl3(45e-4, 45e-4, 0.07, 8), tea ? "#dfeccd" : "#f4f1ea", 0, 0, 0.01);
-    c.rotation.x = Math.PI / 2;
-    const f = add2(cyl3(47e-4, 47e-4, 0.024, 8), tea ? "#5f8a46" : "#c8823c", 0, 0, -0.035);
-    f.rotation.x = Math.PI / 2;
-    const tip = new THREE76.Mesh(new THREE76.SphereGeometry(5e-3, 8, 6), FD.tip || (FD.tip = new THREE76.MeshBasicMaterial({ color: "#ff6a1a" })));
-    tip.position.set(0, 0, 0.046);
-    g.add(tip);
-  } else if (id === "vape") {
-    add2(new THREE76.BoxGeometry(0.022, 0.085, 0.014), "#2b2f3a", 0, 0, 0);
-    add2(new THREE76.BoxGeometry(0.014, 0.022, 0.01), "#111318", 0, 0.053, 0);
-    const led = new THREE76.Mesh(new THREE76.BoxGeometry(6e-3, 6e-3, 2e-3), FD.led || (FD.led = new THREE76.MeshBasicMaterial({ color: "#7df9ff" })));
-    led.position.set(0, -0.02, 8e-3);
-    g.add(led);
   } else if (id === "chips") {
     add2(new THREE76.BoxGeometry(0.12, 0.16, 0.045), "#ffcc33", 0, 0, 0);
     add2(new THREE76.BoxGeometry(0.124, 0.05, 0.047), "#d62828", 0, 0.01, 0);
@@ -125828,24 +126217,20 @@ function foodPose(d, dt) {
         _fk.x += Math.sin(h) * 0.12;
         _fk.z += Math.cos(h) * 0.12;
         _fk.y -= 0.05;
-        puffSmoke(_fk, Math.sin(h), Math.cos(h), e.it.kind === "vape");
+        puffSmoke(_fk, Math.sin(h), Math.cos(h), smkVape(e.it.id));
       }
     }
   } else if (food.held) fpOn() ? _wa2[0].set(-0.15, -0.3, 0.34) : _wa2[0].set(-0.19, -0.58, 0.2);
   d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
+  if (d.foodProp && d.foodProp.userData.U) {
+    const e = food.eat, c9 = e && eatPlan(e.it).cyc, u9 = e ? e.t / c9 % 1 : 0;
+    smkLive(d.foodProp, dt, e ? (Math.floor(e.t / c9) + Math.min(1, u9 / 0.5)) / e.nb : 0, e && u9 > 0.16 && u9 < 0.5 ? 1 : 0);
+  }
   return { ordering, eatLift };
 }
 var vrFood = null;
 var _fd2 = new THREE76.Vector3();
-function puffSmoke(pos, fx, fz, big) {
-  if (!tyres) return;
-  const n = big ? 9 : 5, R5 = () => Math.random() - 0.5;
-  for (let i = 0; i < n; i++) {
-    const v = (big ? 0.75 : 0.6) * (0.6 + Math.random() * 0.6);
-    tyres.puff(pos.x, pos.y, pos.z, fx * v + R5() * 0.2, 0.08 + Math.random() * 0.12, fz * v + R5() * 0.2, big ? "#f2f4ff" : "#cfd1d6", big ? 0.7 : 0.55, 0.05, big ? 0.95 : 0.6, (big ? 3 : 2) * (0.8 + Math.random() * 0.4), i * 0.045);
-  }
-}
 function vrFoodStep(dt) {
   if (!vr.presenting || !food.held || !foot && !player.mesh) {
     if (vrFood) {
@@ -125890,6 +126275,7 @@ function vrFoodStep(dt) {
   const it = wicItem(food.held), nb = eatPlan(it).nb;
   if (!food.eat) food.eat = { t: 0, n: 0, nb, it, near: 0 };
   if (food.eat.near == null) food.eat.near = 0;
+  if (vrFood.userData.U) smkLive(vrFood, dt, (food.eat.n + Math.min(1, food.eat.near / 0.9)) / nb, vrFood.position.distanceTo(_fk) < 0.17 ? 1 : 0);
   if (vrFood.position.distanceTo(_fk) < 0.17) {
     food.eat.near += dt;
     if (food.eat.near > (it.kind === "drink" ? 1.1 : isSmoke(it) ? 0.9 : 0.7)) {
@@ -125902,7 +126288,7 @@ function vrFoodStep(dt) {
       }
       if (isSmoke(it)) {
         food.vrPuff = 0.55;
-        food.vrPuffBig = it.kind === "vape";
+        food.vrPuffBig = smkVape(it.id);
       }
       vrFood.scale.multiplyScalar(it.kind === "drink" || isSmoke(it) ? 1 : 0.8);
       if (food.eat.n >= nb) {
@@ -151050,49 +151436,6 @@ function bongArrived() {
   } catch {
   }
 }
-function bongModel() {
-  /* the glass is one blown shape (beaker, neck, ice pinch, lip, stem), everything solid is another, then the water. The smoke and the
-     ember are only there while you're using it */
-  const g = new THREE76.Group(), glass = new THREE76.MeshStandardMaterial({ color: "#c4efe0", transparent: true, opacity: 0.34, roughness: 0.04, metalness: 0.15, depthWrite: false }), water = new THREE76.MeshStandardMaterial({ color: "#4fb8a0", transparent: true, opacity: 0.55, roughness: 0.1 }), smoke2 = new THREE76.MeshBasicMaterial({ color: "#b9bec4", transparent: true, opacity: 0, depthWrite: false }), ember = new THREE76.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, opacity: 0 });
-  const V = (r, y) => new THREE76.Vector2(r, y), std = (c, o) => new THREE76.MeshStandardMaterial({ color: c, roughness: 0.35, ...o }), add2 = (geo4, m, x = 0, y = 0, z = 0, rx = 0, rz = 0) => {
-    const o = new THREE76.Mesh(geo4, m);
-    o.position.set(x, y, z);
-    o.rotation.set(rx, 0, rz);
-    g.add(o);
-    return o;
-  };
-  const shell = [new THREE76.LatheGeometry([V(1e-3, 6e-3), V(0.072, 4e-3), V(0.081, 0.012), V(0.082, 0.024), V(0.074, 0.06), V(0.058, 0.1), V(0.041, 0.137), V(0.033, 0.165), V(0.031, 0.2), V(0.026, 0.222), V(0.031, 0.245), V(0.031, 0.44), V(0.034, 0.462), V(0.036, 0.47), V(0.032, 0.474)], 22).toNonIndexed()];
-  const st2 = new THREE76.CylinderGeometry(85e-4, 85e-4, 0.115, 10, 1, true);
-  st2.rotateZ(-0.9);
-  st2.translate(0.052, 0.1, 0);
-  shell.push(st2.toNonIndexed());
-  st2.dispose();
-  const gg = mergeGeometries16(shell, false) || shell[0];
-  add2(gg, glass).renderOrder = 3;
-  /* bowl packed with green, rubber grommet, coloured rings on the neck and lip, a base ring */
-  const teal = std("#1f8f7c"), dk = std("#1d2422", { roughness: 0.7 }), gr = std("#4c7a34", { roughness: 0.95 }), gr2 = std("#7a9a45", { roughness: 0.95 });
-  add2(new THREE76.LatheGeometry([V(8e-3, -0.017), V(0.011, -6e-3), V(0.021, 6e-3), V(0.0235, 0.015), V(0.021, 0.016), V(0.017, 8e-3), V(1e-3, 6e-3)], 14), teal, 0.095, 0.135);
-  for (let i = 0; i < 6; i++) add2(new THREE76.IcosahedronGeometry(8e-3, 0), i % 2 ? gr : gr2, 0.095 + Math.cos(i * 1.05) * 9e-3 * (i ? 1 : 0), 0.146 + (i % 3) * 1e-3, Math.sin(i * 1.05) * 9e-3 * (i ? 1 : 0), i, i * 2);
-  add2(new THREE76.CylinderGeometry(4e-3, 4e-3, 0.02, 6), teal, 0.121, 0.143, 0, 0, Math.PI / 2 - 0.3);
-  add2(new THREE76.CylinderGeometry(0.014, 0.016, 0.014, 12), dk, 0.066, 0.111, 0, 0, -0.9);
-  for (const [r, y, w2] of [[0.0325, 0.18, 4e-3], [0.0315, 0.262, 3e-3], [0.0315, 0.274, 3e-3], [0.0355, 0.467, 38e-4]]) add2(new THREE76.TorusGeometry(r, w2, 6, 20), y > 0.25 && y < 0.27 ? std("#e0a83a") : teal, 0, y, 0, Math.PI / 2);
-  add2(new THREE76.TorusGeometry(0.079, 5e-3, 6, 24), teal, 0, 8e-3, 0, Math.PI / 2);
-  try {
-    for (const o of fuseStatic(g)) if (o.material === fusePplMat()) o.material = o.material.clone();
-  } catch {
-  }
-  const wat = add2(new THREE76.CylinderGeometry(0.065, 0.074, 0.05, 20), water, 0, 0.035);
-  wat.renderOrder = 1;
-  const fill = add2(new THREE76.CylinderGeometry(0.026, 0.028, 0.33, 12), smoke2, 0, 0.3);
-  fill.scale.y = 0.01;
-  fill.visible = false;
-  fill.renderOrder = 2;
-  const emb = add2(new THREE76.CircleGeometry(0.018, 12), ember, 0.095, 0.156, 0, -Math.PI / 2);
-  emb.visible = false;
-  g.scale.setScalar(1.25);
-  g.userData = { fill, emb, smokeM: smoke2, emberM: ember, water: wat };
-  return g;
-}
 var bongNearest = () => {
   if (!garage || !garage.bongSpots || !foot) return null;
   /* sitting on the sofa you can lean over to the coffee table */
@@ -151593,21 +151936,17 @@ function bongStep(dt) {
     A.up = up;
   }
   if (U3) {
-    U3.emberM.opacity = t2 < 2.4 ? 0.6 + 0.4 * Math.sin(t2 * 30) * Math.random() : Math.max(0, U3.emberM.opacity - dt * 2);
-    const f = t2 < 2.2 ? Math.min(1, t2 / 2) : Math.max(0, 1 - (t2 - 2.2) / 0.35);
-    U3.fill.visible = f > 0.01;
-    U3.emb.visible = U3.emberM.opacity > 0.01;
-    U3.fill.scale.y = Math.max(0.01, f);
-    U3.fill.position.y = 0.135 + 0.165 * f;
-    U3.smokeM.opacity = 0.9 * f;
+    const V9 = U3.U, on9 = t2 > 0 && t2 < 2.2, f = t2 < 2.2 ? Math.max(0, Math.min(1, t2 / 2)) : Math.max(0, 1 - (t2 - 2.2) / 0.35);
+    V9.uT.value = performance.now() / 1e3 % 1e3;
+    V9.uHot.value += ((on9 ? 1 : t2 < 0 && t2 > -0.3 ? 0.4 : 0) - V9.uHot.value) * Math.min(1, dt * (on9 ? 6 : 1.6));
+    V9.uGo.value += ((on9 ? 1 : 0) - V9.uGo.value) * Math.min(1, dt * 9);
+    V9.uFill.value = f > 0.004 ? 0.06 + 0.44 * f : 0;
     if (t2 > 0.6 && t2 < 2.2 && Math.random() < dt * 3) {
       m.updateMatrixWorld();
       _fk.set(0, 0.48, 0);
       m.localToWorld(_fk);
       puffSmoke(_fk, 0, 0, false);
     }
-    U3.water.position.y = 0.035 + (t2 < 2.2 ? Math.sin(t2 * 40) * 4e-3 : 0);
-    U3.water.scale.x = U3.water.scale.z = t2 < 2.2 ? 1 + Math.sin(t2 * 33) * 0.03 : 1;
   }
   if (t2 > 3.2 && A.puffed < 3 && t2 > 3.2 + A.puffed * 0.45) {
     A.puffed++;
@@ -154685,6 +155024,7 @@ AIR_MENU.mhome = [{ id: "mh_lamp", name: "Table Lamp", price: 80, kind: "gadget"
 AIR_MENU.mjewel = [...AIR_MENU.jwgold, ...AIR_MENU.jwwatch];
 var AIR_ITEMS = Object.values(AIR_MENU).flat().filter((x, i, a) => typeof x === "object" && a.findIndex((y) => y && y.id === x.id) === i);
 ITEMS.push(...AIR_ITEMS.filter((x) => !ITEMS.some((m) => m.id === x.id)));
+food.pocket = food.pocket.filter((id) => wicItem(id));
 AIR_MENU.barber = AIR_MENU.mbarber = [...hair9All().map((h) => ({ id: "cut_" + h[0], name: h[1], price: barbCost({ hair: h[0] }, {})[0], kind: "cut9", cut: { hair: h[0] }, icon: "✂️", desc: { c: "A classic", m: "Masculine", f: "Feminine", n: "For anyone" }[h[2]] })), ...["#1c1714", "#6b4428", "#d8b46a", "#9c3b1e", "#e86fb1", "#3a7bd5"].map((c, i) => ({ id: "dye" + i, name: ["Black", "Brown", "Blond", "Red", "Pink", "Blue"][i] + " dye", price: 75, kind: "cut9", cut: { hc: c }, icon: "🎨", desc: "New colour" }))];
 var airMenu = (id) => (AIR_MENU[id] || []).map((x) => typeof x === "string" ? wicItem(x) : x).filter(Boolean);
 function airAct() {
@@ -155159,6 +155499,10 @@ function airBuy(it) {
       return `${it.icon} ${it.name} · ${E.bags > 1 ? E.bags + " bags" : "a bag"} in your duffel · stash it at home and pack the bong`;
     }
     pay(it.price);
+    if (E.smoke && foot) {
+      give([it.id]);
+      return `${it.icon} ${it.name} · in your hand`;
+    }
     if (E.smoke) {
       W2.high = Math.min(360, (W2.high || 0) + E.smoke);
       try {
