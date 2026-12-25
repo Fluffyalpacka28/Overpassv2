@@ -101218,7 +101218,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25n";
+var GAME_VER = "2026.12.25o";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101306,7 +101306,7 @@ var canvas4 = $("#gl");
    It also keeps count of how much of the graphics chip's memory is in use ---------- */
 var GATE9 = { on: !!window.__xbox, ok: /* @__PURE__ */ new Set(), bad: {}, now: null, n: 0, keys: /* @__PURE__ */ new WeakMap(), hid: /* @__PURE__ */ new Set(), tried: 0, tex: 0, buf: 0, rb: 0 };
 try {
-  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badC") || "{}") || {};
+  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badD") || "{}") || {};
 } catch {
 }
 var gateHash9 = (s) => {
@@ -101341,6 +101341,7 @@ function gatePlain9(m, k) {
   }
   if (!m.userData.pl9) {
     m.userData.pl9 = 1;
+    if (m.userData.fuse) m.emissive.set(0), m.roughness = 0.8, m.metalness = 0;
     m.onBeforeCompile = () => {
     };
     m.customProgramCacheKey = () => "plain/" + k.slice(0, 40);
@@ -101348,6 +101349,24 @@ function gatePlain9(m, k) {
   }
   return false;
 }
+/* which version of a paint this thing needs: the same paint on two different shapes can be two programs */
+function gateVar9(o) {
+  const g = o.geometry, A = g && g.attributes || {}, M = g && g.morphAttributes || {};
+  return (o.isInstancedMesh ? o.instanceColor ? "I" : "i" : "") + (o.isSkinnedMesh ? "s" : "") + (o.isPoints ? "p" : "") + (A.color ? "c" + A.color.itemSize : "") + (A.tangent ? "t" : "") + (A.uv1 ? "1" : "") + (A.uv2 ? "2" : "") + (M.position ? "m" + M.position.length : "") + (o.receiveShadow ? "r" : "");
+}
+/* out of the picture without anything else noticing: its layers still read and write the same, they just never match the camera's */
+function gateHide9(o) {
+  const r = o.layers;
+  if (r.real9) return;
+  o.layers = Object.create(r, { real9: { value: r }, test: { value: () => false }, mask: { get: () => r.mask, set: (v) => {
+    r.mask = v;
+  } } });
+}
+function gateShow9(o) {
+  if (o.layers.real9) o.layers = o.layers.real9;
+}
+/* Every program is built ahead of being needed, one at a time, by the browser's own background builder. What's waiting on it stays out of the picture
+   until the browser says it's finished, so nothing's ever built in the middle of a drawing */
 function gateStep9(gl) {
   const G4 = GATE9, t9 = performance.now();
   if (G4.hist && t9 > (G4.ht || 0)) {
@@ -101355,59 +101374,67 @@ function gateStep9(gl) {
     G4.hist.push(Math.round((G4.tex + G4.buf + G4.rb) / 1048576));
     if (G4.hist.length > 18) G4.hist.splice(1, 1);
   }
-  if (G4.now && ++G4.n > 6) {
-    if (gl.isContextLost()) return;
-    G4.ok.add(G4.now);
-    window.__tried = ++G4.tried;
-    G4.now = null;
-    window.__trying = "";
-    for (const o of G4.fc || []) o.frustumCulled = true;
-    G4.fc = null;
-  }
   if (gl.isContextLost()) return;
-  const want = /* @__PURE__ */ new Map();
+  const N = G4.now;
+  if (N && N.ph && ++N.n > 3) {
+    G4.ok.add(N.k);
+    window.__tried = ++G4.tried;
+    window.__trying = "";
+    if (N.fc) N.o.frustumCulled = true;
+    G4.now = null;
+  } else if (N && !N.ph && (t9 - N.t > 8e3 || N.pr.every((p) => !p.isReady || p.isReady()))) {
+    N.ph = 1;
+    N.n = 0;
+    G4.slow = Math.max(G4.slow || 0, Math.round(t9 - N.t));
+    window.__tryWhat = "first drawing of it, built in " + Math.round(t9 - N.t) + " ms: " + N.what;
+    if (window.__trail) window.__trail("draw " + N.k);
+    if (N.o.frustumCulled) N.o.frustumCulled = false, N.fc = 1;
+  }
+  const want = [], seen = G4.seen || (G4.seen = /* @__PURE__ */ new WeakMap());
   scene.traverseVisible((o) => {
     const mm = o.material;
     if (!mm || !o.layers.mask || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
-    for (const m of Array.isArray(mm) ? mm : [mm]) {
+    const L = Array.isArray(mm) ? mm : [mm], va = gateVar9(o);
+    let wait = 0;
+    for (const m of L) {
       if (!m) continue;
-      let k = gateKey9(m, o);
-      if (G4.bad[k]) {
-        if (gatePlain9(m, k)) continue;
-        k = gateKey9(m, o);
-        if (G4.bad[k]) {
-          m.visible = false;
-          continue;
-        }
-      }
-      if (G4.ok.has(k) || k === G4.now) {
-        if (G4.hid.has(m)) G4.hid.delete(m), m.visible = true;
-        continue;
-      }
-      if (!m.visible && !G4.hid.has(m)) continue;
-      if (!want.has(k)) want.set(k, []);
-      want.get(k).push([m, o]);
+      if (G4.bad[gateKey9(m, o)] && !gatePlain9(m, gateKey9(m, o)) && G4.bad[gateKey9(m, o)]) m.visible = false;
+      if (!m.visible) continue;
+      const q = seen.get(m), two = m.transparent && m.side === 2 && m.forceSinglePass === false;
+      if (!q || !q.has(va) || !two && q.v !== m.version) wait = wait || m;
+      else if (G4.now && !G4.now.ph && G4.now.va === va && G4.now.mm.includes(m)) wait = wait || 1;
     }
+    if (!wait) return gateShow9(o);
+    gateHide9(o);
+    if (wait !== 1) want.push([o, wait, L, va]);
   });
-  if (!G4.now && want.size) {
-    const [k, L] = want.entries().next().value;
-    G4.now = k;
-    G4.n = 0;
-    G4.fc = [];
-    for (const [m, o] of L) {
-      if (G4.hid.has(m)) G4.hid.delete(m);
-      m.visible = true;
-      if (o.frustumCulled && G4.fc.length < 1) o.frustumCulled = false, G4.fc.push(o);
-    }
-    want.delete(k);
-    const o = L[0][1], what = (o.name || o.parent && o.parent.name || "") + (o.geometry ? " " + Object.keys(o.geometry.attributes).join(",") : "");
+  const P = renderer.info.programs || [];
+  for (let i = 0; i < want.length && !G4.now; i++) {
+    if (i && performance.now() - t9 > 5) break;
+    const [o, m, L, va] = want[i], k = gateKey9(m, o), n0 = P.length, what = ((o.name || o.parent && o.parent.name || "") + (o.geometry ? " " + Object.keys(o.geometry.attributes).join(",") : "")).slice(0, 90);
     window.__trying = k;
-    window.__tryWhat = what.slice(0, 90);
-    if (window.__trail) window.__trail("try " + k);
+    window.__tryWhat = "building it: " + what;
+    try {
+      renderer.compile({ traverse: (f) => f(o), traverseVisible() {
+      } }, camera, scene);
+    } catch (e) {
+      console.warn("[overpass] build ahead", k, e);
+    }
+    for (const x of L) if (x) {
+      let q = seen.get(x);
+      if (!q || q.v !== x.version && !(x.transparent && x.side === 2 && x.forceSinglePass === false)) seen.set(x, q = /* @__PURE__ */ new Set());
+      q.v = x.version;
+      q.add(va);
+    }
+    if (P.length > n0) {
+      G4.now = { k, o, va, mm: L, pr: P.slice(n0), ph: 0, n: 0, t: performance.now(), what };
+      if (window.__trail) window.__trail("build " + k);
+    } else {
+      window.__trying = "";
+      gateShow9(o);
+    }
   }
-  for (const L of want.values()) for (const [m] of L) if (m.visible) m.visible = false, G4.hid.add(m);
 }
-/* count what the graphics chip's been given */
 function gateCount9(gl) {
   const G4 = GATE9, size = /* @__PURE__ */ new WeakMap(), cur = {}, wrap = (n, f) => {
     const o = gl[n].bind(gl);
@@ -101482,7 +101509,7 @@ function probeName9(s) {
   });
   if (Array.isArray(m)) m = m[0];
   const t = renderer.getRenderTarget(), u = m && m.uniforms ? Object.keys(m.uniforms).slice(0, 2).join(",") : "";
-  return (s === scene ? "the game's own picture, trying " + (GATE9.now || "nothing new") : (m ? m.name || m.type.replace(/Material$/, "") + (u ? "(" + u + ")" : "") : "empty") + (n > 1 ? " x" + n : "")) + (t ? " on " + t.width + "x" + t.height + (t.texture.type === 1016 ? " soft" : "") : " on the screen");
+  return (s === scene ? "the game's own picture, trying " + (GATE9.now && GATE9.now.k || "nothing new") : (m ? m.name || m.type.replace(/Material$/, "") + (u ? "(" + u + ")" : "") : "empty") + (n > 1 ? " x" + n : "")) + (t ? " on " + t.width + "x" + t.height + (t.texture.type === 1016 ? " soft" : "") : " on the screen");
 }
 function gateRender9(gl) {
   const r0 = renderer.render.bind(renderer);
@@ -101492,7 +101519,7 @@ function gateRender9(gl) {
       gateStep9(gl);
     } catch (e) {
       err = 1;
-      for (const m of GATE9.hid) m.visible = true;
+      scene.traverse((o) => o.layers.real9 && gateShow9(o));
       console.warn("[overpass] gate", e);
     }
     let w9 = "";
@@ -101503,7 +101530,9 @@ function gateRender9(gl) {
       PRB9.n = 1e4;
       console.warn("[overpass] probe", e);
     }
+    const b9 = (renderer.info.programs || []).length;
     r0(s, c);
+    GATE9.late = (GATE9.late || 0) + Math.max(0, (renderer.info.programs || []).length - b9);
     if (w9) try {
       probe9(gl, w9);
     } catch (e) {
@@ -101539,6 +101568,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = lowDev ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
 if (GATE9.on) {
+  renderer.debug.checkShaderErrors = false;
   gateRender9(renderer.getContext());
   try {
     gateCount9(renderer.getContext());
@@ -102070,7 +102100,7 @@ try {
 }
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built, ${GATE9.late || 0} in the middle of a drawing, slowest ${GATE9.slow || 0} ms · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
