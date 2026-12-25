@@ -68870,7 +68870,7 @@ var World = class {
     return Math.max(TERRAIN_UNLOAD, this.rTerr + (LITE9 ? 220 : 400));
   }
   setViewDist(vd) {
-    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 260, 220, 200][LITE9]) : vd;
+    this.viewDist = LITE9 ? Math.min(vd, [0, 380, 320, 260, 200][LITE9]) : vd;
   }
   // rain soaks the streets: darker, glossier asphalt and paths (0 dry .. 1 soaked)
   setWet(w2) {
@@ -70166,6 +70166,15 @@ var World = class {
   }
   // smoothly fade freshly built meshes in (per-object material clones, swapped back when done)
   fadeIn(meshes) {
+    if (LITE9) {
+      const Q9 = this.show9 || (this.show9 = []);
+      for (const m of meshes) if (m && m.layers && m.layers.mask && !m.userData.show9) {
+        m.userData.show9 = m.layers.mask;
+        m.layers.mask = 0;
+        Q9.push(m);
+      }
+      return;
+    }
     const items = [];
     for (const m of meshes) {
       if (m.userData.fading || !m.material) continue;
@@ -70196,6 +70205,12 @@ var World = class {
     this.fading.push(f);
   }
   stepFades() {
+    /* a couple more when there's a long line of them, so nothing's missing for more than a second */
+    if (this.show9) for (let i = 1 + (this.show9.length / 40 | 0); i-- > 0 && this.show9.length; ) {
+      const m = this.show9.shift();
+      m.layers.mask = m.userData.show9;
+      m.userData.show9 = 0;
+    }
     if (!this.fading.length) return;
     const now = performance.now();
     this.fading = this.fading.filter((f) => {
@@ -101198,7 +101213,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25k";
+var GAME_VER = "2026.12.25l";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101286,7 +101301,7 @@ var canvas4 = $("#gl");
    It also keeps count of how much of the graphics chip's memory is in use ---------- */
 var GATE9 = { on: !!window.__xbox, ok: /* @__PURE__ */ new Set(), bad: {}, now: null, n: 0, keys: /* @__PURE__ */ new WeakMap(), hid: /* @__PURE__ */ new Set(), tried: 0, tex: 0, buf: 0, rb: 0 };
 try {
-  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badA") || "{}") || {};
+  if (GATE9.on) GATE9.bad = JSON.parse(localStorage.getItem("osm.badC") || "{}") || {};
 } catch {
 }
 var gateHash9 = (s) => {
@@ -101329,7 +101344,12 @@ function gatePlain9(m, k) {
   return false;
 }
 function gateStep9(gl) {
-  const G4 = GATE9;
+  const G4 = GATE9, t9 = performance.now();
+  if (G4.hist && t9 > (G4.ht || 0)) {
+    G4.ht = t9 + 1e4;
+    G4.hist.push(Math.round((G4.tex + G4.buf + G4.rb) / 1048576));
+    if (G4.hist.length > 18) G4.hist.splice(1, 1);
+  }
   if (G4.now && ++G4.n > 6) {
     if (gl.isContextLost()) return;
     G4.ok.add(G4.now);
@@ -101343,7 +101363,7 @@ function gateStep9(gl) {
   const want = /* @__PURE__ */ new Map();
   scene.traverseVisible((o) => {
     const mm = o.material;
-    if (!mm || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    if (!mm || !o.layers.mask || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
     for (const m of Array.isArray(mm) ? mm : [mm]) {
       if (!m) continue;
       let k = gateKey9(m, o);
@@ -101395,6 +101415,9 @@ function gateCount9(gl) {
   }, drop = (k) => (t) => {
     if (t && size.has(t)) G4[k] -= size.get(t), size.delete(t);
   };
+  G4.made = 0;
+  G4.hist = [];
+  wrap("linkProgram", () => G4.made++);
   wrap("bindTexture", (t, x) => cur[t] = x);
   wrap("texStorage2D", (t, l, f, w2, h) => set("tex", cur[t], w2 * h * bpp(f) * (l > 1 ? 1.334 : 1) * (t === 34067 ? 6 : 1)));
   wrap("texStorage3D", (t, l, f, w2, h, d) => set("tex", cur[t], w2 * h * d * bpp(f) * (l > 1 ? 1.15 : 1)));
@@ -101504,14 +101527,21 @@ if (LITE9 && !(GATE9.on && RCP9 < 2)) {
   }
 }
 var renderer = new THREE76.WebGLRenderer({ canvas: canvas4, antialias: !LITE9 && (!COARSE_MQ.matches || devicePixelRatio < 2), powerPreference: "high-performance", logarithmicDepthBuffer: !LITE9 && !COARSE_MQ.matches && !/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent) });
-setAnisotropy(LITE9 > 1 ? 1 : renderer.capabilities.getMaxAnisotropy());
+setAnisotropy(LITE9 > 1 ? window.__xbox ? 4 : 1 : renderer.capabilities.getMaxAnisotropy());
 renderer.outputColorSpace = THREE76.SRGBColorSpace;
 renderer.toneMapping = THREE76.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = lowDev ? THREE76.PCFShadowMap : THREE76.PCFSoftShadowMap;
 var scene = new THREE76.Scene();
-if (GATE9.on) gateRender9(renderer.getContext());
+if (GATE9.on) {
+  gateRender9(renderer.getContext());
+  try {
+    gateCount9(renderer.getContext());
+  } catch (e) {
+    console.warn("[overpass] count", e);
+  }
+}
 var staticEnv = null;
 try {
   const pm2 = new THREE76.PMREMGenerator(renderer), es = new THREE76.Scene();
@@ -101731,7 +101761,7 @@ function applyEnv(th, fogNear, fogFar) {
 var dynRes = 1;
 function pxRatio() {
   const hi = S.quality === "high";
-  if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, 1.25, Math.sqrt([0, 1.45e6, 9.3e5, 5.2e5, 4.1e5][LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
+  if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, window.__xbox ? 1.5 : 1.25, Math.sqrt((window.__xbox ? [0, 2.1e6, 1.9e6, 1.5e6, 9.3e5] : [0, 1.45e6, 9.3e5, 5.2e5, 4.1e5])[LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
   return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes * (W2.menuRes && touchDevice ? 0.8 : 1));
 }
 /* resolution only: skip the shadow map, clouds and room settings, and do nothing if the ratio didn't really change */
@@ -101854,7 +101884,7 @@ function gfxDetect(force) {
 }
 function gfxGovern() {
   const G4 = W2.gfx || (W2.gfx = { slow: 0, fast: 0, cool: 0 });
-  if (!S.gfxAuto || vr.presenting || paused || W2.spawning || document.visibilityState !== "visible" || mode !== "world" && mode !== "story") {
+  if (window.__xbox || !S.gfxAuto || vr.presenting || paused || W2.spawning || document.visibilityState !== "visible" || mode !== "world" && mode !== "story") {
     G4.slow = G4.fast = 0;
     return;
   }
@@ -102011,7 +102041,7 @@ var smoothK = (a, b, x) => {
   const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t2 * t2 * (3 - 2 * t2);
 };
-var viewCap = () => Math.min(LITE9 ? [0, 380, 260, 220, 200][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
+var viewCap = () => Math.min(LITE9 ? [0, 380, 320, 260, 200][LITE9] : 1e9, vr.presenting ? Math.min(S.viewDist, S.vrDist) : S.viewDist);
 world.setViewDist(S.viewDist);
 try {
   const v = JSON.parse(localStorage.getItem("osm.police") || "null");
@@ -102036,7 +102066,7 @@ try {
 }
 window.__gpu = () => {
   const i = renderer.info;
-  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
+  return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "");
 };
 window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
@@ -113695,7 +113725,7 @@ function renderSettings() {
     el.querySelectorAll("[data-gfxre]").forEach((b) => b.onclick = () => {
       S.gfxAuto = true;
       try {
-        localStorage.removeItem("osm.lite");
+        localStorage.removeItem("osm.liteC");
       } catch {
       }
       gfxDetect(true);
