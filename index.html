@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25m">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25n">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -531,20 +531,20 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25m'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25n'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
      means it was shut down, so it goes up a step */
   var xb = /\bxbox\b/i.test(navigator.userAgent), lite = 0, note = null, trail = '', LS = window.localStorage;
   if (!xb && /Windows/.test(navigator.userAgent)) try { var gc = document.createElement('canvas').getContext('webgl'), ge = gc && gc.getExtension('WEBGL_debug_renderer_info'); xb = !!ge && /sra ?kmd|arden|lockhart|scorpio|durango|xbox/i.test(gc.getParameter(ge.UNMASKED_RENDERER_WEBGL)); ge = gc && gc.getExtension('WEBGL_lose_context'); if (ge) ge.loseContext(); } catch (e) { }
-  var CK = ['osm.liteD', 'osm.badC', 'osm.runsD'];
+  var CK = ['osm.liteE', 'osm.badC', 'osm.runsD'];
   function keep() { if (xb) CK.forEach(function (k) { try { var v = LS.getItem(k); if (v != null) document.cookie = k + '=' + encodeURIComponent(v.slice(-1800)) + ';max-age=7776000;path=/;SameSite=Lax'; } catch (e) { } }); }
-  if (xb) CK.forEach(function (k) { try { var c = document.cookie.split('; ').filter(function (q) { return q.indexOf(k + '=') === 0; })[0], v = c && decodeURIComponent(c.slice(k.length + 1)); if (v && LS.getItem(k) == null) { if (k !== 'osm.liteD') JSON.parse(v); LS.setItem(k, v); } } catch (e) { } });
-  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.liteD') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
+  if (xb) CK.forEach(function (k) { try { var c = document.cookie.split('; ').filter(function (q) { return q.indexOf(k + '=') === 0; })[0], v = c && decodeURIComponent(c.slice(k.length + 1)); if (v && LS.getItem(k) == null) { if (k !== 'osm.liteE') JSON.parse(v); LS.setItem(k, v); } } catch (e) { } });
+  try { lite = Math.max(0, Math.min(4, +LS.getItem('osm.liteE') || 0)); trail = LS.getItem('osm.trail') || ''; LS.removeItem('osm.trail'); note = JSON.parse(LS.getItem('osm.alive') || 'null'); LS.removeItem('osm.alive'); } catch (e) { }
   if (xb && lite < 2) lite = 2;
   if (note && Date.now() - note.at < 864e5 && !/^menu/.test(note.w)) lite = Math.min(4, lite + 1); else note = null;
-  try { if (lite) LS.setItem('osm.liteD', lite); } catch (e) { }
+  try { if (lite) LS.setItem('osm.liteE', lite); } catch (e) { }
   window.__lite = lite; window.__xbox = xb;
   /* the browser hands every 2D painting (signs, windows, icons, textures: hundreds of them while the game starts) to the graphics chip. On an Xbox that
      seems to be what kills it, so there they're all painted by the processor instead. The 3D still uses the chip */
@@ -596,11 +596,12 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     var was = lite, nx = lite, ty = window.__trying || '', bad = {}, hurt = xb && !((window.__tried || 0) > 3); gone(); clearInterval(beat);
     /* it was trying one thing out: that's what gets left out next time. If it wasn't, everything goes a step lighter */
     try { bad = JSON.parse(LS.getItem('osm.badC') || '{}') || {}; } catch (e) { }
-    if (hurt) try { LS.setItem('osm.rcpC', (window.__rcp || 0) + 1); } catch (e) { } else if (ty) bad[ty] = (bad[ty] || 0) + 1; else nx = Math.min(4, Math.max(2, lite + 1));
-    var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (window.__died ? '\nDIED AT: ' + window.__died : '\nit never missed an answer') + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
+    if (hurt) try { LS.setItem('osm.rcpC', (window.__rcp || 0) + 1); } catch (e) { } else if (ty) bad[ty] = (bad[ty] || 0) + 1; else nx = Math.min(xb ? 3 : 4, Math.max(2, lite + 1));
+    var pm9 = '', hm9 = ''; try { var q9 = paintMB(); pm9 = '2D paintings: ' + q9.join(' \u00b7 ') + '\nover time (s, MB, how many): ' + hs9.map(function (q) { return q.join('/'); }).join('  '); var h9 = performance.memory; hm9 = '\ngame code: ' + Math.round(h9.usedJSHeapSize / 1048576) + ' MB of ' + Math.round(h9.jsHeapSizeLimit / 1048576); } catch (e) { }
+    var txt = 'v' + V + ' \u00b7 step ' + was + ' \u00b7 ' + Math.round((Date.now() - t0) / 1000) + ' s \u00b7 ' + w + (window.__died ? '\nDIED AT: ' + window.__died : '\nit never missed an answer') + (ty ? '\nTRYING: ' + ty + '\n  (' + (window.__tryWhat || '') + ')' : '\nnot trying anything new') + '\n' + g + '\n' + pm9 + hm9 + (gap > 400 ? '\nlongest freeze ' + Math.round(gap) + ' ms' : '') + '\nnow: ' + trL + '\n' + tr.slice(-3).join('\n'), runs = [];
     try { runs = JSON.parse(LS.getItem('osm.runsD') || '[]') || []; } catch (e) { }
     var old = runs.slice(-4);
-    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (window.__died ? 'way ' + ((window.__rcp || 0) % 3 + 1) + ' ' + window.__died.split('\n')[0].slice(0, 90) : hurt ? 'straight away, way ' + ((window.__rcp || 0) % 3 + 1) : ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runsD', JSON.stringify(runs.slice(-6))); LS.setItem('osm.badC', JSON.stringify(bad)); LS.setItem('osm.liteD', nx); } catch (e) { }
+    try { runs.push(new Date().toTimeString().slice(0, 5) + ' step ' + was + ' ' + Math.round((Date.now() - t0) / 1000) + 's ' + (window.__died ? 'way ' + ((window.__rcp || 0) % 3 + 1) + ' ' + window.__died.split('\n')[0].slice(0, 90) : hurt ? 'straight away, way ' + ((window.__rcp || 0) % 3 + 1) : ty || 'nothing new') + ' | ' + (g.split('\n')[1] || '').split(' \u00b7')[0]); LS.setItem('osm.runsD', JSON.stringify(runs.slice(-6))); LS.setItem('osm.badC', JSON.stringify(bad)); LS.setItem('osm.liteE', nx); } catch (e) { }
     keep();
     if (xb) return page9(hurt ? 'The graphics stopped right away' : 'The graphics gave out', (hurt ? 'It stopped before anything was drawn, and the line that says DIED AT is what did it. Take a photo of this, please. Next time it starts a different way.' : ty ? 'It was testing one thing when it happened, so that gets left out next time. Take a photo of this first.' : 'It gets lighter graphics (step ' + nx + ' of 4) next time. Take a photo of this first.') + ' If it will not start again after this, quit Edge or restart the console.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Try without restarting', function () { location.reload(); });
     page9('The graphics gave out', ty ? 'Good news: it was testing one thing when it happened, so that gets left out next time. Take a photo of this, then start again.' : 'It starts again with lighter graphics (step ' + nx + ' of 4). Take a photo of this first, please.', txt + (old.length ? '\n\nBefore this:\n' + old.join('\n') : ''), 'Start again (A)', function () { location.reload(); });
@@ -747,7 +748,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8511372};
+  var sizes = {"js/overpass.js":8511793};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -760,7 +761,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!xb) return;
     return Promise.race([dbGet(), new Promise(function (r) { setTimeout(r, 1500); })]).then(function (n) {
       if (!n || !n.at || Date.now() - n.at > 864e5 || /^menu/.test(n.w)) return;
-      note = n; lite = window.__lite = Math.min(3, Math.max(lite, (n.l || 2) + 1)); try { LS.setItem('osm.liteD', lite); } catch (e) { }
+      note = n; lite = window.__lite = Math.min(3, Math.max(lite, (n.l || 2) + 1)); try { LS.setItem('osm.liteE', lite); } catch (e) { }
       try { noteCard(); } catch (e) { }
     });
   }).then(function () { if (xb) dbPut(null); show(.92, 'Starting the engine'); return new Promise(function (r) { setTimeout(r, 30); }); });
@@ -974,6 +975,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25m'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25n'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
