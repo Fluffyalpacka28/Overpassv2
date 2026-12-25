@@ -3091,8 +3091,8 @@ function catList() {
 /* the two old hypercars, on the same bones as the newer ones: real cabins you sit in the front of, doors that fit, lamps that belong to them.
    (They were the oldest models in the game: about a hundred loose boxes each, with the seats right up against the engine) */
   catList.nine = [
-    { id: "vortex", name: "Maelstrom V12", kind: "V12 hypercar", price: 25e3, st: "super", s: [1.12, 1.14, 1.12, 15, "awd", "race"], pl: 0.42, h: "fang", gr: "mouth", t: "claw", sp: "wing", ex: [-0.24, -0.09, 0.09, 0.24], rim: [10, SLV], x: "split diff intake louvre hoodvent skirt blackroof nobadge flush canards gills shoulders", g: { zf: 2.34, zr: -2.2, w: 1, belt: 0.86, nose: 0.44, hood: 0.6, tail: 0.94, cw: 1.32, wt: 0.42, rb: -0.36, rg: -1.72, roof: 1.25, tum: 0.36, r: 0.43, r2: 0.46, ww2: 0.36, hip: 0.07, nf: 0.24, f: 1.42, b: -1.34 }, blurb: "Pulls harder than your ex.", cat: "Hypercars", shop: "infinite" },
-    { id: "veneno", name: "Nightshade X", kind: "Wedge hypercar", price: 3e4, st: "super", s: [1.13, 1.12, 1.1, 13, "awd", "race"], pl: 0.4, h: "sabre", gr: "wide", t: "blade", sp: "big", ex: [-0.07, 0.07], rim: [6, "#8f6bff"], x: "split diff hoodvent skirt glassroof fin nobadge flush canards vent side sc:#8f6bff", g: { zf: 2.42, zr: -2.12, w: 1.02, belt: 0.8, nose: 0.36, hood: 0.5, tail: 0.98, cw: 1.5, wt: 0.36, rb: -0.3, rg: -1.5, roof: 1.18, tum: 0.42, r: 0.42, r2: 0.46, ww2: 0.38, hip: 0.1, nf: 0.34, nr: 0.05, f: 1.44, b: -1.32 }, blurb: "All angles. No storage.", cat: "Hypercars", shop: "infinite" }
+    { id: "vortex", name: "Maelstrom V12", kind: "V12 hypercar", price: 25e3, st: "super", s: [1.12, 1.14, 1.12, 15, "awd", "race"], plh: 0.42, h: "fang", gr: "mouth", t: "claw", sp: "wing", ex: [-0.24, -0.09, 0.09, 0.24], rim: [10, SLV], x: "split diff intake louvre hoodvent skirt blackroof nobadge flush canards gills shoulders", g: { zf: 2.34, zr: -2.2, w: 1, belt: 0.86, nose: 0.44, hood: 0.6, tail: 0.94, cw: 1.32, wt: 0.42, rb: -0.36, rg: -1.72, roof: 1.25, tum: 0.36, r: 0.43, r2: 0.46, ww2: 0.36, hip: 0.07, nf: 0.24, f: 1.42, b: -1.34 }, blurb: "Pulls harder than your ex.", cat: "Hypercars", shop: "infinite" },
+    { id: "veneno", name: "Nightshade X", kind: "Wedge hypercar", price: 3e4, st: "super", s: [1.13, 1.12, 1.1, 13, "awd", "race"], plh: 0.4, h: "sabre", gr: "wide", t: "blade", sp: "big", ex: [-0.07, 0.07], rim: [6, "#8f6bff"], x: "split diff hoodvent skirt glassroof fin nobadge flush canards vent side sc:#8f6bff", g: { zf: 2.42, zr: -2.12, w: 1.02, belt: 0.8, nose: 0.36, hood: 0.5, tail: 0.98, cw: 1.5, wt: 0.36, rb: -0.3, rg: -1.5, roof: 1.18, tum: 0.42, r: 0.42, r2: 0.46, ww2: 0.38, hip: 0.1, nf: 0.34, nr: 0.05, f: 1.44, b: -1.32 }, blurb: "All angles. No storage.", cat: "Hypercars", shop: "infinite" }
   ];
   catList.by = Object.fromEntries([...L, ...COP9, ...catList.nine].map((c) => [c.id, c]));
   return catList.L = L;
@@ -3485,8 +3485,8 @@ function catBuild(c, body, paint2, P) {
     box5(wR * 1.8, 0.08, 0.1, dark, 0, bR + 0.03, zr + 0.01);
   }
   /* plates */
-  box5(0.5, 0.12, 0.02, M2("#f4f2ea", { roughness: 0.6 }), 0, bR + (tT - bR) * (c.pl || 0.3), zr - (bp === "body" ? 0.02 : 0.13));
-  box5(0.38, 0.045, 0.025, M2("#2a3a66", { roughness: 0.6 }), 0, bR + (tT - bR) * (c.pl || 0.3), zr - (bp === "body" ? 0.022 : 0.132));
+  box5(0.5, 0.12, 0.02, M2("#f4f2ea", { roughness: 0.6 }), 0, bR + (tT - bR) * (c.plh || 0.3), zr - (bp === "body" ? 0.02 : 0.13));
+  box5(0.38, 0.045, 0.025, M2("#2a3a66", { roughness: 0.6 }), 0, bR + (tT - bR) * (c.plh || 0.3), zr - (bp === "body" ? 0.022 : 0.132));
   /* tail lamps */
   if (S2.bed != null) {
     /* the bed: sides, tailgate, ribbed floor */
@@ -5629,7 +5629,9 @@ float dN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     };
     HOVER_H = 0.55;
     HOVER_GLOW = null;
-    modelById = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
+    /* (patrol cars aren't for sale, so they're not in the list, but you can be driving one) */
+    const copM = new Map(catList.cop.map((c) => [c.id, { id: c.id, name: "Patrol car", kind: "", top: c.s[0], accel: c.s[1], grip: c.s[2], off: 0.9, mpg: 20, range: 64e3, electric: false, spec: c, cop: true }]));
+    modelById = (id) => MODELS.find((m) => m.id === id) || copM.get(id) || MODELS[0];
     CUR = "coupe";
     BODYD = { smooth: 2, front: 0.14, rear: 0.1, tumble: 0.05 };
     BODYO = {
@@ -7534,6 +7536,7 @@ function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
     }
   }
   const C2 = 0.02, mat5 = O(new THREE10.MeshStandardMaterial({ map: tex4, roughness: 0.58, metalness: 0 }));
+  mat5.userData.faceSkin = 1;
   const add2 = (g, m, x, y, z) => {
     const o = new THREE10.Mesh(g, m);
     o.position.set(x, y, z);
@@ -8108,6 +8111,7 @@ function cleanPart(m) {
     pitch: clp(m.pitch, -180, 180, 0),
     roll: clp(m.roll, -180, 180, 0),
     hide: m.hide === 0 ? 0 : 1,
+    sk: m.sk === 0 ? 0 : 1,
     on: m.on === 0 ? 0 : 1,
     fit: m.fit === 0 ? 0 : 1,
     // shoes: dup = the model is one shoe, copy it (mirrored) onto the other foot; sw = swap which foot gets which
@@ -10304,6 +10308,267 @@ function underLeg(U3, mus, fat) {
     }, { flip: true, uv: (u, v) => [u * 0.9, 1 - v * Math.max(0.25, n)] });
   });
 }
+/* ---------- an uploaded face, joined onto the head. The edge of the scan is bent back and tucked just under the skin, its colour melts into the skin's
+   over the last couple of centimetres, the built-in features are pushed in behind it, and (if you like) the rest of your skin takes on the scan's tone.
+   All done once, when it's put on or moved ---------- */
+var _fw = null;
+function faceBits(o, fn) {
+  o.traverse((m) => {
+    if (m.isMesh && m.geometry && m.geometry.attributes.position) fn(m);
+  });
+}
+/* a mesh gets a shape of its own to bend, and remembers the one it came with */
+function faceOwn(m) {
+  const U3 = m.userData;
+  if (!U3.fw0) {
+    U3.fw0 = m.geometry;
+    const g = new THREE12.BufferGeometry();
+    for (const k in U3.fw0.attributes) g.setAttribute(k, k === "position" || k === "normal" ? new THREE12.BufferAttribute(new Float32Array(U3.fw0.attributes[k].count * 3), 3) : U3.fw0.attributes[k]);
+    g.setIndex(U3.fw0.index);
+    g.groups = U3.fw0.groups;
+    m.geometry = g;
+  }
+  return U3.fw0;
+}
+/* the scan's skin colour: the middle of what's on its cheeks and forehead, so hair, brows and lips don't count */
+function faceTone(L) {
+  const out = [], c9 = new THREE12.Color();
+  for (const { m, H: H3, W: W3 } of L) {
+    const mt = Array.isArray(m.material) ? m.material[0] : m.material, uv = m.geometry.attributes.uv, vc = m.geometry.attributes.color, base = mt.color || c9.set("#ffffff");
+    let D = null, im = mt.map && mt.map.image, n = 128;
+    if (im && uv && (im.width || im.naturalWidth)) try {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = n;
+      const x = cv.getContext("2d", { willReadFrequently: true });
+      x.drawImage(im, 0, 0, n, n);
+      D = x.getImageData(0, 0, n, n).data;
+    } catch {
+    }
+    if (mt.map && !D) continue;
+    const step = Math.max(1, Math.floor(W3.length / 6e3)), q = new THREE12.Color(), wr = (v) => v - Math.floor(v);
+    for (let i = 0; i < W3.length; i += step) {
+      const ax = Math.abs(H3[i * 3]), y = H3[i * 3 + 1];
+      if (W3[i] < 0.75 || H3[i * 3 + 2] < 0.03 || !(ax > 0.022 && ax < 0.05 && y > -0.05 && y < -5e-3 || ax < 0.035 && y > 0.05 && y < 0.08)) continue;
+      if (D) {
+        const u = wr(uv.getX(i)), v = wr(uv.getY(i)), k = (Math.min(n - 1, (mt.map.flipY ? 1 - v : v) * n | 0) * n + Math.min(n - 1, u * n | 0)) * 4;
+        q.setRGB(D[k] / 255, D[k + 1] / 255, D[k + 2] / 255, THREE12.SRGBColorSpace);
+      } else if (vc) q.setRGB(vc.getX(i), vc.getY(i), vc.getZ(i));
+      else q.set("#ffffff");
+      out.push([q.r * base.r, q.g * base.g, q.b * base.b]);
+    }
+  }
+  if (out.length < 12) return null;
+  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  out.sort((a, b) => lum(a) - lum(b));
+  const mid = out.slice(Math.floor(out.length * 0.35), Math.ceil(out.length * 0.8)), s = [0, 1, 2].map((k) => mid.reduce((t2, c) => t2 + c[k], 0) / mid.length);
+  return lum(s) > 0.012 ? new THREE12.Color(s[0], s[1], s[2]) : null;
+}
+/* o: { scan, head, bits: the built-in head's own pieces, at(dx, dy, dz) a point on the head, cy the middle's height, skin "#...", all: the whole driver, weld, tone } */
+function faceWeld(o) {
+  const { scan, head, bits } = o, V = new THREE12.Vector3(), N4 = new THREE12.Vector3(), L = [];
+  head.updateWorldMatrix(true, true);
+  const inv = new THREE12.Matrix4().copy(head.matrixWorld).invert();
+  let back = 0, all = 0;
+  faceBits(scan, (m) => {
+    const g0 = faceOwn(m), P = g0.attributes.position, n = P.count, M5 = new THREE12.Matrix4().multiplyMatrices(inv, m.matrixWorld), H3 = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      V.fromBufferAttribute(P, i).applyMatrix4(M5).toArray(H3, i * 3);
+      all++;
+      if (V.z < -0.03) back++;
+    }
+    L.push({ m, g0, M: M5, H: H3, W: new Float32Array(n).fill(1), C: new Float32Array(n).fill(1), n });
+  });
+  /* a whole head isn't a face to be joined on: leave its shape alone */
+  const weld = o.weld && L.length && back < all * 0.12, dir = (x, y, z) => {
+    const l = hyp3(x, y - o.cy, z) || 1;
+    return [x / l, (y - o.cy) / l, z / l, l];
+  };
+  if (weld) {
+    /* the open edge: sides that only one triangle has. (Eye, mouth and nose holes in the middle of it don't count) */
+    const cells = /* @__PURE__ */ new Map(), Q = 0.012, ck = (x, y, z) => Math.floor(x / Q) * 73856093 ^ Math.floor(y / Q) * 19349663 ^ Math.floor(z / Q) * 83492791;
+    for (const e of L) {
+      const ix = e.g0.index, nt = ix ? ix.count : e.n, id = new Int32Array(e.n), seen = /* @__PURE__ */ new Map(), edge = /* @__PURE__ */ new Map(), H3 = e.H;
+      for (let i = 0; i < e.n; i++) {
+        const k = Math.round(H3[i * 3] * 2e4) + "," + Math.round(H3[i * 3 + 1] * 2e4) + "," + Math.round(H3[i * 3 + 2] * 2e4), j = seen.get(k);
+        if (j == null) seen.set(k, id[i] = i);
+        else id[i] = j;
+      }
+      for (let i = 0; i + 2 < nt; i += 3) for (let k = 0; k < 3; k++) {
+        const a = id[ix ? ix.getX(i + k) : i + k], b = id[ix ? ix.getX(i + (k + 1) % 3) : i + (k + 1) % 3];
+        if (a === b) continue;
+        const q = Math.min(a, b) * e.n + Math.max(a, b);
+        edge.set(q, (edge.get(q) || 0) + 1);
+      }
+      for (const [q, c] of edge) if (c === 1) for (const i of [Math.floor(q / e.n), q % e.n]) {
+        const x = H3[i * 3], y = H3[i * 3 + 1], z = H3[i * 3 + 2], d = dir(x, y, z);
+        if (d[2] > 0.86) continue;
+        const k = ck(x, y, z);
+        let l = cells.get(k);
+        if (!l) cells.set(k, l = []);
+        if (l.length < 6) l.push([x, y, z]);
+      }
+    }
+    const far = 0.048, R5 = 4, near = (x, y, z) => {
+      let b = far * far;
+      for (let i = -R5; i <= R5; i++) for (let j = -R5; j <= R5; j++) for (let k = -R5; k <= R5; k++) {
+        const l = cells.get(ck(x + i * Q, y + j * Q, z + k * Q));
+        if (l) for (const p of l) {
+          const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2;
+          if (d < b) b = d;
+        }
+      }
+      return Math.sqrt(b);
+    }, sm = (a, b, v) => {
+      const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return t2 * t2 * (3 - 2 * t2);
+    };
+    /* (points next to each other are about the same distance off: worked out on a 4 mm grid) */
+    const memo = /* @__PURE__ */ new Map();
+    for (const e of L) for (let i = 0; i < e.n; i++) {
+      const x = e.H[i * 3], y = e.H[i * 3 + 1], z = e.H[i * 3 + 2], k = Math.round(x * 250) + "," + Math.round(y * 250) + "," + Math.round(z * 250);
+      let d = memo.get(k);
+      if (d == null) memo.set(k, d = near(x, y, z));
+      const w2 = sm(2e-3, 0.034, d);
+      e.W[i] = w2;
+      e.C[i] = sm(6e-3, 0.044, d);
+      if (w2 > 0.999) continue;
+      const q = dir(x, y, z), S2 = o.at(q[0], q[1], q[2]), sk = 0.985 + 0.02 * w2;
+      e.H[i * 3] = S2[0] * sk + (x - S2[0] * sk) * w2;
+      e.H[i * 3 + 1] = o.cy + (S2[1] - o.cy) * sk + (y - o.cy - (S2[1] - o.cy) * sk) * w2;
+      e.H[i * 3 + 2] = S2[2] * sk + (z - S2[2] * sk) * w2;
+    }
+  }
+  /* back into each piece's own measure */
+  for (const e of L) {
+    const g = e.m.geometry, P = g.attributes.position, N3 = g.attributes.normal, N0 = e.g0.attributes.normal, M0 = new THREE12.Matrix4().copy(e.M).invert(), nm = new THREE12.Matrix3().getNormalMatrix(e.M), nb = new THREE12.Matrix3().getNormalMatrix(M0);
+    for (let i = 0; i < e.n; i++) {
+      V.fromArray(e.H, i * 3);
+      const q = e.W[i];
+      if (N3 && N0) {
+        N4.fromBufferAttribute(N0, i);
+        if (q < 0.999) {
+          N4.applyMatrix3(nm).normalize();
+          const d = dir(V.x, V.y, V.z);
+          N4.set(d[0] + (N4.x - d[0]) * q, d[1] + (N4.y - d[1]) * q, d[2] + (N4.z - d[2]) * q).applyMatrix3(nb).normalize();
+        }
+        N3.setXYZ(i, N4.x, N4.y, N4.z);
+      }
+      if (weld) V.applyMatrix4(M0);
+      else V.fromBufferAttribute(e.g0.attributes.position, i);
+      P.setXYZ(i, V.x, V.y, V.z);
+    }
+    g.setAttribute("aFw", new THREE12.BufferAttribute(e.C, 1));
+    P.needsUpdate = true;
+    if (N3) N3.needsUpdate = true;
+    g.computeBoundingSphere();
+  }
+  const tone = o.tone ? faceTone(L) : null, skin0 = new THREE12.Color(o.skin), skin = tone || skin0;
+  /* the scan's own paint, fading to skin at the edge */
+  for (const e of L) {
+    const go = (mt) => {
+      let c = mt;
+      if (!mt.userData.fwU) {
+        c = mt.clone();
+        c.userData = { ...mt.userData, fwU: { value: new THREE12.Color() } };
+        const U3 = c.userData.fwU;
+        /* phone apps often say a face is made of metal */
+        if (c.metalness != null && !c.metalnessMap) c.metalness = 0, c.roughness = Math.max(0.6, c.roughness ?? 0.6);
+        c.onBeforeCompile = (sh) => {
+          sh.uniforms.uFw = U3;
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aFw; varying float vFw;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vFw = aFw;");
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uFw; varying float vFw;").replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix(uFw, diffuseColor.rgb, vFw);");
+        };
+        c.customProgramCacheKey = () => "face-weld";
+      }
+      c.userData.fwU.value.copy(skin);
+      return c;
+    };
+    e.m.material = Array.isArray(e.m.material) ? e.m.material.map(go) : go(e.m.material);
+  }
+  /* how far out the scan is in every direction, and how much of it is showing there, so the built-in face can dip down behind it */
+  const GW = 72, GH = 48, gR = weld ? new Float32Array(GW * GH) : null, gW = weld ? new Float32Array(GW * GH) : null, gN = weld ? new Uint16Array(GW * GH) : null;
+  if (weld) {
+    for (const e of L) for (let i = 0; i < e.n; i++) {
+      const d = dir(e.H[i * 3], e.H[i * 3 + 1], e.H[i * 3 + 2]), k = Math.min(GH - 1, (Math.asin(Math.max(-1, Math.min(1, d[1]))) / Math.PI + 0.5) * GH | 0) * GW + Math.min(GW - 1, (Math.atan2(d[0], d[2]) / 6.28319 + 0.5) * GW | 0);
+      if (!gN[k] || d[3] < gR[k]) gR[k] = d[3];
+      gW[k] += e.W[i];
+      if (gN[k] < 65e3) gN[k]++;
+    }
+    for (let i = 0; i < gW.length; i++) if (gN[i]) gW[i] = Math.min(1, gW[i] / gN[i]);
+    /* holes in the scan (eyes, a mouth, big triangles) count as covered if there's scan on both sides of them */
+    for (let p = 0; p < 2; p++) {
+      const n2 = gN.slice(), at2 = (i, j) => n2[j * GW + (i + GW) % GW] ? j * GW + (i + GW) % GW : -1;
+      for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (!n2[j * GW + i]) {
+        const l = at2(i - 1, j) >= 0 ? at2(i - 1, j) : at2(i - 2, j), r = at2(i + 1, j) >= 0 ? at2(i + 1, j) : at2(i + 2, j), k = j * GW + i;
+        if (l >= 0 && r >= 0) gN[k] = 1, gR[k] = Math.min(gR[l], gR[r]), gW[k] = (gW[l] + gW[r]) / 2;
+      }
+    }
+  }
+  const gq = [0, 0], cover = (d) => {
+    const u = (Math.atan2(d[0], d[2]) / 6.28319 + 0.5) * GW - 0.5, v = (Math.asin(Math.max(-1, Math.min(1, d[1]))) / Math.PI + 0.5) * GH - 0.5, i0 = Math.floor(u), j0 = Math.floor(v);
+    let w = 0, r = 0, f = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const jj = Math.max(0, Math.min(GH - 1, j0 + j)), k = jj * GW + (i0 + i + GW) % GW, q = (i ? u - i0 : 1 - u + i0) * (j ? v - j0 : 1 - v + j0);
+      if (gN[k]) w += gW[k] * q, r += gR[k] * q, f += q;
+    }
+    gq[0] = f ? r / f : 0;
+    const t2 = Math.max(0, Math.min(1, (w - 0.12) / 0.5));
+    gq[1] = t2 * t2 * (3 - 2 * t2);
+    return gq;
+  };
+  for (const b of bits) faceBits(b, (m) => {
+    if (!weld && !m.userData.fw0) return;
+    const g0 = faceOwn(m), P0 = g0.attributes.position, P = m.geometry.attributes.position, M5 = new THREE12.Matrix4().multiplyMatrices(inv, m.matrixWorld), M0 = new THREE12.Matrix4().copy(M5).invert();
+    if (g0.attributes.normal) m.geometry.attributes.normal.array.set(g0.attributes.normal.array), m.geometry.attributes.normal.needsUpdate = true;
+    /* an eyebrow, an eye or a lip that's partly behind the scan goes away altogether; the head itself just dips */
+    let hid = 0, lo = 9, hi = -9;
+    if (weld) for (let i = 0; i < P.count; i++) {
+      V.fromBufferAttribute(P0, i).applyMatrix4(M5);
+      lo = Math.min(lo, V.y);
+      hi = Math.max(hi, V.y);
+      if (cover(dir(V.x, V.y, V.z))[1] > 0.3) hid++;
+    }
+    const gone = weld && hi - lo < 0.07 && hid > P.count * 0.25;
+    for (let i = 0; i < P.count; i++) {
+      V.fromBufferAttribute(P0, i);
+      if (weld) {
+        V.applyMatrix4(M5);
+        const d = dir(V.x, V.y, V.z), c = cover(d);
+        if (gone) V.set(0, o.cy, 0);
+        else if (c[1] > 0 && d[3] > c[0] - 0.011) V.set(d[0], d[1], d[2]).multiplyScalar(d[3] + (Math.max(0.03, c[0] - 0.011) - d[3]) * c[1]), V.y += o.cy;
+        V.applyMatrix4(M0);
+      }
+      P.setXYZ(i, V.x, V.y, V.z);
+    }
+    P.needsUpdate = true;
+  });
+  faceSkin(o.all, scan, skin0, skin);
+  return { weld, tone };
+}
+/* everything that's skin on you, in another tone */
+function faceSkin(all, scan, from, to) {
+  const near = (c, k) => Math.abs(c.r - from.r * k) + Math.abs(c.g - from.g * k) + Math.abs(c.b - from.b * k) < 6e-3, same = Math.abs(from.r - to.r) + Math.abs(from.g - to.g) + Math.abs(from.b - to.b) < 1e-4, made = /* @__PURE__ */ new Map();
+  const go = (o) => {
+    if (o === scan) return;
+    if (o.isMesh && !Array.isArray(o.material) && o.material.color) {
+      const m0 = o.userData.fwM || o.material, k = m0.userData.faceSkin ? "map" : m0.map ? 0 : near(m0.color, 1) ? 1 : near(m0.color, 0.92) ? 0.92 : 0;
+      if (k && same) {
+        if (o.userData.fwM) o.material = m0, o.userData.fwM = null;
+      } else if (k) {
+        let m = made.get(m0);
+        if (!m) {
+          made.set(m0, m = m0.clone());
+          if (k === "map") m.color.setRGB(Math.min(3, to.r / Math.max(0.01, from.r)), Math.min(3, to.g / Math.max(0.01, from.g)), Math.min(3, to.b / Math.max(0.01, from.b)));
+          else m.color.copy(to).multiplyScalar(k);
+        }
+        o.userData.fwM = m0;
+        o.material = m;
+      }
+    }
+    for (const c of o.children) go(c);
+  };
+  go(all);
+}
 function underMat(U3) {
   const k = "uM|" + U3.id;
   let m = mats5.get(k);
@@ -11510,13 +11775,13 @@ function buildDriver(look, opts = {}) {
   const st = { own: false, vr: false, cam: false, hide: { head: 0, top: 0, pants: 0, shoes: 0, mask: 0 } }, custom = {};
   function vis() {
     const H3 = st.hide, showHead = !st.own || st.cam;
-    const cm = custom.mask && custom.mask.g;
+    const cm = custom.mask && custom.mask.g, cf = custom.head && custom.head.fit && custom.head.g;
     neck.visible = showHead && !H3.head;
     /* a mask stays on whatever face you've got, your own uploaded one too */
-    head.visible = showHead && (!H3.head || !!maskG || !!cm);
-    if (maskG || cm || st.kids) {
-      st.kids = !!(maskG || cm);
-      for (const q of head.children) if (q !== maskG && q !== cm) q.visible = !H3.head;
+    head.visible = showHead && (!H3.head || !!maskG || !!cm || !!cf);
+    if (maskG || cm || cf || st.kids) {
+      st.kids = !!(maskG || cm || cf);
+      for (const q of head.children) if (q !== maskG && q !== cm && q !== cf) q.visible = !H3.head;
     }
     if (maskG) {
       maskG.visible = !H3.mask;
@@ -11578,6 +11843,7 @@ function buildDriver(look, opts = {}) {
       let c = custom[id];
       if (!c || c.key !== key2) {
         if (c && c.g && c.g.parent) c.g.parent.remove(c.g);
+        if (c && c.fit) joinFace(new THREE12.Group(), false, false);
         c = custom[id] = { key: key2, g: null, on: 0, again: ok ? -1 : 0 };
         changed = true;
       }
@@ -11624,7 +11890,8 @@ function buildDriver(look, opts = {}) {
             });
             me.g = wrap2;
             me.anchor = anchor;
-            (id === "mask" ? head : g).add(wrap2);
+            me.fit = id === "head" && !!fit;
+            (id === "mask" || me.fit ? head : g).add(wrap2);
             me.place = null;
             place(me, list[id] && list[id].m);
             vis();
@@ -11725,6 +11992,14 @@ function buildDriver(look, opts = {}) {
       c.mounts[i].visible = !!m.on;
     });
   }
+  function joinFace(scan, weld, tone) {
+    try {
+      const o9 = {};
+      faceWeld({ scan, head, bits: head.children.slice(0, hd0).filter((q) => q !== hairG), at: real ? (dx, dy, dz) => (surf(dx, dy, dz, real.P, o9), [o9.x, o9.y + real.C, o9.z]) : (dx, dy, dz) => HS(dx, dy, dz, true), cy: real ? real.C : 0, skin: skinC, all: outer, weld, tone });
+    } catch (e) {
+      console.warn("[overpass] joining the face on", e);
+    }
+  }
   function place(c, m0) {
     const k = JSON.stringify(m0 || null);
     if (c.place === k) return;
@@ -11735,6 +12010,12 @@ function buildDriver(look, opts = {}) {
     c.g.position.set(c.anchor[0] + m.x, c.anchor[1] + m.y, c.anchor[2] + m.z);
     c.g.rotation.set(m.pitch * D, m.yaw * D, m.roll * D, "YXZ");
     c.g.scale.setScalar(m.s);
+    if (c.fit) {
+      const hs9 = head.scale.x || 1;
+      c.g.position.sub(head.position).divideScalar(hs9);
+      c.g.scale.divideScalar(hs9);
+      joinFace(c.g, !m.hide && !!m.on, m.sk && !!m.on);
+    }
   }
   /* passers-by: every still piece (buttons, zips, collar, hat, face...) that shares a material becomes one mesh, so a dressed-up
      stranger costs about as little as a plain one */
@@ -13609,7 +13890,7 @@ var init_avatar = __esm({
     wardAdd(CLOTHES);
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     /* police uniforms: not for sale */
-    Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" } });
+    Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" }, _med_shirt: { id: "_med_shirt", slot: "top", type: "dshirt", col: "#eef1f4" }, _med_vest: { id: "_med_vest", slot: "outer", type: "vest", col: "#c8202e" }, _med_cap: { id: "_med_cap", slot: "hat", type: "ballcap", col: "#1d2740", badge: "#ffffff" } });
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["ears", "Earrings"], ["hands", "Gloves & bracelets"], ["back", "On your back"], ["shoes", "Shoes"], ["under", "Underwear & swimwear"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]], ["mask", "Mask", 0.24, [0, -5e-3, 0.075]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl", "png"];
@@ -17488,6 +17769,10 @@ var init_people = __esm({
       }
     };
     PedestrianSystem.prototype._ragdoll = function(p, player2) {
+      if (this.onDown && !(player2 && player2.toon)) try {
+        this.onDown(p);
+      } catch {
+      }
       if (!p.d3) this._build3D(p), p.d3 && p.d3.g && p.d3.g.position.set(p.x, p.y + (p.d3.standH || 1.64), p.z);
       this._hatOff(p, player2, 0.85);
       const d = p.d3;
@@ -19111,7 +19396,44 @@ function lampShared() {
   _lamp = { head: mk("#fff1c8"), tail: mk("#ff2a2a"), headT: mk("#fff1c8"), tailT: mk("#ff2a2a") };
   return _lamp;
 }
+/* where the lamps really are on a welded car: every corner of it remembers whether it's part of a headlamp or a tail lamp */
+function lampSpots(ud) {
+  const G4 = ud.lampGroup && ud.lampGroup.userData.at, C2 = ud.fuse && ud.fuse.C, B9 = ud.body ? ud.body.position : { x: 0, y: 0, z: 0 };
+  let S2 = null;
+  if (C2 && C2.trim && C2.trim.attributes.aS && !ud.customHolder) {
+    if (C2.lampAt === undefined) {
+      const P = C2.trim.attributes.position, W4 = C2.trim.attributes.aS, b = C2.main, top = b.min.y + (b.max.y - b.min.y) * 0.82, mz = (b.min.z + b.max.z) / 2, out = C2.lampAt = {};
+      for (const [k, lo, hi, e] of [["h", 0.3, 0.6, 1], ["t", 0.9, 2, -1]]) {
+        /* left, middle, right */
+        const Q = [0, 1, 2].map(() => ({ n: 0, x: 0, y: 0, z: -1e9, s: 0 }));
+        for (let i = 0; i < P.count; i++) {
+          const w2 = W4.getW(i);
+          if (w2 < lo || w2 > hi) continue;
+          const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+          if ((z - mz) * e < 0.4 || y > top) continue;
+          const q = Q[x < -0.12 ? 0 : x > 0.12 ? 2 : 1];
+          q.n++;
+          q.x += x;
+          q.y += y;
+          q.s += z * e;
+          q.z = Math.max(q.z, z * e);
+        }
+        const L = Q[0].n && Q[2].n ? [Q[0], Q[2]] : Q.filter((q) => q.n);
+        if (L.length) out[k] = L.map((q) => [q.x / q.n, q.y / q.n, (q.z + q.s / q.n) / 2 * e]);
+      }
+    }
+    S2 = C2.lampAt;
+  }
+  const at = (k) => (G4 && G4[k] || S2 && S2[k] || null)?.map((p) => [p[0] + B9.x, p[1] + B9.y, p[2] + B9.z]);
+  return { h: at("h"), t: at("t") };
+}
 function lampLayout(car) {
+  const L = lampBox(car), S2 = lampSpots(car.mesh.userData || {});
+  L.H = S2.h || L.xs.map((x) => [x, L.y, L.zf]);
+  L.T = S2.t || L.xs.map((x) => [x, L.y + 0.04, L.zr]);
+  return L;
+}
+function lampBox(car) {
   const ws = car.mesh.userData && car.mesh.userData.wheels || [], bike = isBike3(car.model);
   const ct = catList() && catList.by[String(car.mesh.userData && car.mesh.userData.model || car.model).split("+")[0]];
   if (ct && ct.mb) {
@@ -19459,8 +19781,9 @@ void main() {
         const L = lampLayout(car), sp2 = this.spots[0] || new THREE59.SpotLight("#fff1d6", 0, 78, 0.66, 0.75, 1.25), tg = sp2.target;
         this.group = new THREE59.Group();
         this.count = count;
-        sp2.position.set(0, L.y + 0.12, L.zf - 0.1);
-        tg.position.set(0, L.y - 0.9, L.zf + 20);
+        /* held up above the bonnet: from bumper height it only skims the road and hardly lights it */
+        sp2.position.set(0, L.y + 1.25, L.zf - 0.2);
+        tg.position.set(0, L.y - 1.1, L.zf + 17);
         this.group.add(sp2, tg);
         this.spots = [sp2];
         car.mesh.add(this.group);
@@ -24672,6 +24995,10 @@ var init_police = __esm({
             if (m.isMesh && m.geometry) m.geometry.dispose();
           });
           for (const m of o.dress.mats) m.dispose();
+          for (const p of o.dress.crew || []) try {
+            p.dispose();
+          } catch {
+          }
         }
       }
       ground(x, z, y) {
@@ -24751,6 +25078,28 @@ var init_police = __esm({
           c.vx = Math.sin(c.car.yaw) * v;
           c.vz = Math.cos(c.car.yaw) * v;
           return true;
+        }
+        return false;
+      }
+      /* three stars and up, and you're moving: two cars parked across the road ahead of you */
+      roadblock(P, psp) {
+        const w2 = this.c.world, pv = this.pv, ux = pv.x / psp, uz = pv.z / psp;
+        for (let d = 150; d <= 250; d += 20) {
+          const px = P.x + ux * d, pz = P.z + uz * d;
+          if (!this.c.ready(px, pz)) continue;
+          for (const s of w2.nearbySegs(px, pz)) {
+            const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l = hyp2(ex, ez);
+            if (!this.c.roadOk(s) || s.bridge || s.tunnel || l < 10 || s.hw < 2.6 || Math.abs(ex * ux + ez * uz) / l < 0.75) continue;
+            const k = clamp2(((px - s.x0) * ex + (pz - s.z0) * ez) / (l * l), 0.15, 0.85), x = s.x0 + ex * k, z = s.z0 + ez * k;
+            if (hyp2(x - px, z - pz) > 22 || w2.water.inside(x, z) || d < 190 && this.c.seen(x, w2.heightAt(x, z) + 1, z) || this.cops.some((c) => hyp2(c.car.x - x, c.car.z - z) < 25)) continue;
+            const yaw = Math.atan2(ex, ez), o = Math.min(s.hw * 0.52, 3);
+            for (const q of [-1, 1]) {
+              const qx = x + ez / l * o * q + ex / l * q * 1.2, qz = z - ex / l * o * q + ez / l * q * 1.2, c = this.makeCop(this.stars, qx, w2.heightAt(qx, qz), qz, yaw + Math.PI / 2 * q + 0.25);
+              c.mode = "chase";
+              c.block = 25;
+            }
+            return true;
+          }
         }
         return false;
       }
@@ -25111,6 +25460,7 @@ var init_police = __esm({
           this.spawnT = active === 0 ? 0.4 : 1.4;
           this.spawn(P, airborne);
         }
+        if (this.stars > 2 && !airborne && !P.foot && psp > 13 && this.seen && this.cops.length < 6 && (this.blockT = (this.blockT ?? 12) - dt) <= 0) this.blockT = this.roadblock(P, psp) ? 38 - this.stars * 3 : 3;
         /* who can see you: one car looks at a time, a few looks a second */
         this.losT -= dt;
         if (this.losT <= 0 && this.cops.length) {
@@ -25132,7 +25482,12 @@ var init_police = __esm({
             } catch {
             }
           }
-          const parked = c.hold > 0 || c.empty;
+          if (c.block > 0) {
+            /* you've got past (or stopped short): after you */
+            c.block -= dt;
+            if ((car.x - P.x) * pv.x + (car.z - P.z) * pv.z < 0 && dist > 9 || c.leave || this.stars < 3) c.block = 0;
+          }
+          const parked = c.hold > 0 || c.empty || c.block > 0;
           if (parked) {
             c.speed = c.sv = c.vx = c.vz = 0;
             car.vx = car.vz = 0;
@@ -25295,7 +25650,7 @@ var init_police = __esm({
               c.speed *= 0.55;
               c.sv = c.speed;
             }
-            if (!parked && !P.foot && !P.room && c.los && d3 < 95 && (this.stars >= 4 || this.stars === 3 && this.hot > 0)) this.shoot(c, P, dt, d3);
+            if ((!parked || c.block > 0) && !P.foot && !P.room && c.los && d3 < 95 && (this.stars >= 4 || this.stars === 3 && this.hot > 0)) this.shoot(c, P, dt, d3);
             if (!c.empty) sirenLvl = Math.max(sirenLvl, Math.max(0, 1 - d3 / 400) ** 1.6 * (c.hold > 0 ? 0.35 : 1));
           }
           for (let j = 0; j < i; j++) {
@@ -43591,7 +43946,7 @@ var COCKPITS = {
   // (the rider leans forward 0.5 rad towards the bars: lean)
   bike: { eye: [0, 1.74, 0.06], lean: 0.5, dash: null, wheel: { p: [0, 1.2, 0.38], R: 0.3, style: "bars" }, c: { dash: "#1d2029", trim: "#ff5a3c", seat: "#22252c" }, gauge: "digital", roof: null, onWheel: true, single: true }
 };
-for (const c of [...catList(), ...catList.nine]) COCKPITS[c.id] = catCockpit(c);
+for (const c of [...catList(), ...catList.nine, ...catList.cop]) COCKPITS[c.id] = catCockpit(c);
 var cockpitFor = (id) => COCKPITS[id] || COCKPITS.coupe;
 var maxRot = (cfg) => cfg.wheel.style === "bars" ? 0.55 : cfg.wheel.style === "yoke" ? 1.4 : 2.4;
 var mats3 = {};
@@ -55349,6 +55704,15 @@ var GarageSystem = class {
     return f && f.o.own ? f.o : null;
   }
   // standing in one of the houses (yours or a friend's): the floor under you (both storeys and the stairs), or null
+  /* under a garage's roof? */
+  inBay(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (Math.abs(o.x - x) > 14 || Math.abs(o.z - z) > 14) continue;
+      const [lx, lz] = this.toLocal(o, x, z);
+      if (Math.abs(lx) < PW2 / 2 - 0.3 && lz > ZB0 && lz < ZF - 0.15 && y > o.y - 1 && y < o.y + (o.hh || 6)) return true;
+    }
+    return false;
+  }
   floorAt(x, z, y) {
     for (const o of this.objs.values()) {
       if (!o.rec.h || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) continue;
@@ -56473,6 +56837,7 @@ function lampPair(g, mats9, hous, T9, c, at, w2, h, front) {
   const glass = new THREE17.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: front ? 0.9 : 0.55, roughness: 0.12, metalness: 0.1 }), led = new THREE17.MeshBasicMaterial({ color: front ? new THREE17.Color(c).lerp(new THREE17.Color("#ffffff"), 0.6) : c, toneMapped: false });
   if (!front) glass.color.multiplyScalar(0.55);
   mats9.push(glass, led);
+  (g.userData.at || (g.userData.at = {}))[front ? "h" : "t"] = [-1, 1].map((s) => [at.x + s * at.half, at.y, at.z + e * (at.dz + 0.04)]);
   for (const [L, m] of [[H9, hous], [L9, glass], [E9, led]]) {
     const q = ckJoin(L.map((v) => ckDip(v, m === hous ? { color: new THREE17.Color("#101216"), roughness: 0.35, metalness: 0.4 } : { color: new THREE17.Color("#ffffff"), roughness: 0.3, metalness: 0 }))), o = new THREE17.Mesh(q, m);
     L.forEach((v) => v.dispose());
@@ -69567,6 +69932,9 @@ var World = class {
     this.pavedPads = this.pavedPads.filter((p) => p.id !== id);
   }
   // take away trees standing inside a polygon (a garage that was built after the trees grew)
+  get TILE9() {
+    return TILE;
+  }
   pruneTreesIn(poly) {
     let x0 = 1e18, x1 = -1e18, z0 = 1e18, z1 = -1e18;
     for (const [x, z] of poly) {
@@ -79311,7 +79679,10 @@ void main() {
     if (f > 0.01) {
       float y = iP.w > 1.5 ? position.y + 0.5 : position.y;
       vec3 p = w.xyz + vec3(iD.y, 0.0, -iD.x) * position.x * iD.z + vec3(iD.x, uSw > 0.5 ? 0.0 : iC.w, iD.y) * y * iD.w;
-      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      /* the road sits a little above the ground: bring the patch that much nearer your eye (it lands on the same spot on screen) so it's never under the tarmac */
+      vec4 mv = viewMatrix * vec4(p, 1.0); float q9 = length(mv.xyz);
+      mv.xyz *= 1.0 - min(0.35 + q9 * 0.016, q9 * 0.3) / max(q9, 0.01);
+      gl_Position = projectionMatrix * mv;
       vU = iP.w > 1.5 ? vec2(0.3373 + (position.x + 0.5) * 0.6587, position.y + 0.5) : vec2((position.x + 0.5) * 0.3333, (position.y + 0.5) * 0.5);
     }
   }
@@ -98092,7 +98463,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zp";
+var GAME_VER = "2026.12.24zq";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -99629,22 +100000,22 @@ function lampFieldStep() {
   F3.begin();
   const cx = camera.position.x, cz = camera.position.z, one = (car, L, k, br, near) => {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw), tp = Math.sin(car.pitch || 0), y = car.y || 0, rg = car.mesh.userData.rig, wy = rg && rg.wy != null ? rg.wy : car.yaw, zf = L.zf + 0.06, zr = L.zr - 0.06, h = k * 0.95, t2 = Math.min(1, k * 0.5 + br * 0.75);
-    for (const x of L.xs) {
-      if (h > 0.02) F3.put(car.x + x * c + zf * s, y + L.y - zf * tp, car.z - x * s + zf * c, 0, s, c, 1.25, 0, h, h * 0.9, h * 0.68, 0);
-      if (t2 < 0.03) continue;
+    if (h > 0.02) for (const [x, ly, lz] of L.H) F3.put(car.x + x * c + (lz + 0.05) * s, y + ly - lz * tp, car.z - x * s + (lz + 0.05) * c, 0, s, c, 1.25, 0, h, h * 0.9, h * 0.68, 0);
+    if (t2 > 0.03) for (const [x, ly, lz] of L.T) {
       if (rg) F3.put(car.x + rg.hz * s + x * Math.cos(wy) - (rg.L + 0.1) * Math.sin(wy), y + 1 - rg.hz * tp + rg.L * Math.sin((rg.pt || 0) + (car.pitch || 0)), car.z + rg.hz * c - x * Math.sin(wy) - (rg.L + 0.1) * Math.cos(wy), 0, -Math.sin(wy), -Math.cos(wy), 0.8 + br * 0.45, 0, t2, t2 * 0.06, t2 * 0.04, 0);
-      else F3.put(car.x + x * c + zr * s, y + L.y + 0.04 - zr * tp, car.z - x * s + zr * c, 0, -s, -c, 0.8 + br * 0.45, 0, t2, t2 * 0.06, t2 * 0.04, 0);
+      else F3.put(car.x + x * c + (lz - 0.05) * s, y + ly - lz * tp, car.z - x * s + (lz - 0.05) * c, 0, -s, -c, 0.8 + br * 0.45, 0, t2, t2 * 0.06, t2 * 0.04, 0);
     }
     if (!near) return;
     if (h > 0.05) {
-      const w2 = L.xs.length > 1 ? 7.2 : 4.6, p = h * 0.42;
+      const w2 = L.xs.length > 1 ? 7.2 : 4.6, p = h * 0.62;
       F3.put(car.x + zf * s, y + 0.09 - zf * tp, car.z + zf * c, 2, s, c, w2, 21, p, p * 0.88, p * 0.64, -tp);
     }
     if (br > 0.2 && !rg) F3.put(car.x + (zr - 1.1) * s, y + 0.08 - (zr - 1.1) * tp, car.z + (zr - 1.1) * c, 1, -s, -c, 3.4, 3, br * 0.2, br * 0.012, br * 0.01, tp);
   };
   /* yours: the headlight switch decides, and your brake lights work in daylight too */
   if (player.mesh && player.mesh.visible && player.mesh.parent && !inBoat() && !player.fly && (own > 0.02 || brk > 0.05)) {
-    if (lampFld.pm !== player.mesh) lampFld.pm = player.mesh, lampFld.pl = lampLayout(player);
+    const lg9 = player.mesh.userData.lampGroup || null;
+    if (lampFld.pm !== player.mesh || lampFld.pg !== lg9) lampFld.pm = player.mesh, lampFld.pg = lg9, lampFld.pl = lampLayout(player);
     one(player, lampFld.pl, own, brk, true);
   }
   if (on) {
@@ -105044,7 +105415,7 @@ function driverHtml() {
       <div class="av-actions"><button class="ghost sm" data-dpart-on>${m.on ? "Hide it" : "Show it"}</button><button class="ghost sm" data-dpart-hide aria-pressed="${!!m.hide}">${m.hide ? `Show ${builtIn} too` : `Hide ${builtIn}`}</button><button class="ghost sm" data-dpart-pick>Replace</button><button class="ghost sm" data-dpart-del>${drvDel === drvSlot ? "Tap again to remove" : "Remove"}</button></div>
       <h5 class="orn-h">Placement <small>hold + or − to keep going</small></h5>${adjRows("p", PART_ROWS, m)}
       ${drvSlot === "shoes" ? `<p class="note">${m.dup !== 0 ? "One shoe: it goes on your left foot and a mirror-image copy on your right. If it's on the wrong feet, tap Swap feet." : "A pair: the two shoes are split apart and one goes on each foot (a pair saved as a single piece can't be split, so it's treated as one shoe)."} It's sized to a real shoe and sat on the sole; it moves with your feet as you walk. Placement is mirrored, so nudging one nudges both.</p>` : ""}
-      ${drvSlot === "head" ? `<p class="note">${m.fit === 0 ? "Free: the model is just sized and centred on the head. Glue it to put a face scan on the face." : "Glued to the face: the scan is turned to face forwards, made right side out, sized to a real head and its nose put on the driver's nose, so it turns with the head. Use the buttons to fine-tune."}</p>` : ""}<div class="av-actions">${drvSlot === "head" ? `<button class="ghost sm" data-dpart-fit aria-pressed="${m.fit !== 0}">${m.fit === 0 ? "Glue to face" : "Glued to face · unglue"}</button>` : ""}${drvSlot === "shoes" ? `<button class="ghost sm" data-dpart-dup aria-pressed="${m.dup !== 0}">${m.dup !== 0 ? "One shoe, copied to both feet · it's a pair" : "A pair, one on each foot · it's one shoe"}</button><button class="ghost sm" data-dpart-sw>Swap feet</button>` : ""}<button class="ghost sm" data-dpart-snap="180">Turn around</button><button class="ghost sm" data-dpart-snap="up">Stand it up</button><button class="ghost sm" data-dpart-reset>Reset placement</button></div></div></div>`;
+      ${drvSlot === "head" ? `<p class="note">${m.fit === 0 ? "Free: the model is just sized and centred on the head. Glue it to put a face scan on the face." : "Glued to the face: the scan is turned to face forwards, made right side out, sized to a real head and its nose put on the driver's nose, so it turns with the head. Show the built-in head too and its edge is blended into the skin. Use the buttons to fine-tune."}</p>` : ""}<div class="av-actions">${drvSlot === "head" ? `<button class="ghost sm" data-dpart-fit aria-pressed="${m.fit !== 0}">${m.fit === 0 ? "Glue to face" : "Glued to face · unglue"}</button>${m.fit !== 0 ? `<button class="ghost sm" data-dpart-sk aria-pressed="${m.sk !== 0}">${m.sk !== 0 ? "Skin matches the scan · use my own" : "Match my skin to the scan"}</button>` : ""}` : ""}${drvSlot === "shoes" ? `<button class="ghost sm" data-dpart-dup aria-pressed="${m.dup !== 0}">${m.dup !== 0 ? "One shoe, copied to both feet · it's a pair" : "A pair, one on each foot · it's one shoe"}</button><button class="ghost sm" data-dpart-sw>Swap feet</button>` : ""}<button class="ghost sm" data-dpart-snap="180">Turn around</button><button class="ghost sm" data-dpart-snap="up">Stand it up</button><button class="ghost sm" data-dpart-reset>Reset placement</button></div></div></div>`;
   }
   const custom = !!player.mesh.userData.customKey || base === "custom";
   return `<div class="drv-stick"><div id="drvPrev" class="drv-prev"></div></div>
@@ -105410,6 +105781,14 @@ function bindDriver(el) {
     const m = a.m;
     if (b.dataset.dpartSnap === "180") m.yaw = m.yaw > 0 ? m.yaw - 180 : m.yaw + 180;
     else m.pitch = m.pitch === -90 ? 0 : -90;
+    pchanged();
+    Audio2.click();
+    renderGarage();
+  });
+  el.querySelectorAll("[data-dpart-sk]").forEach((b) => b.onclick = () => {
+    const a = part();
+    if (!a) return;
+    a.m.sk = a.m.sk === 0 ? 1 : 0;
     pchanged();
     Audio2.click();
     renderGarage();
@@ -107684,7 +108063,7 @@ var police = (() => {
       scene,
       world,
       wfx,
-      audio: Audio2,
+      audio: { siren: copSiren },
       /* on foot it's you they're after, not your parked car */
       player: () => {
         if (!foot) return player;
@@ -107711,7 +108090,8 @@ var police = (() => {
       touch: (car) => foot || ride?.riding ? null : rigSpec(player.model) ? rigClash(player, car) : carTouch(player, car, player.vx - (car.vx || 0), player.vz - (car.vz || 0)),
       contact: (c, nx, nz, closing, T9) => {
         if (foot || ride?.riding || W2.wreck > 0) return;
-        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz), n = police.stars, gap = T9[2], still = c.hold > 0 || c.empty;
+        const mine = -((player.vx || 0) * nx + (player.vz || 0) * nz), n = police.stars, gap = T9[2], still = c.hold > 0 || c.empty || c.block > 0;
+        if (c.block > 0 && mine > 5) c.block = 0;
         /* one star: it's their car that gives way, and it never hurts yours */
         const k = still ? 0 : n <= 1 ? 1 : n === 2 ? 0.7 : 0.4;
         c.car.x -= nx * gap * k;
@@ -108504,6 +108884,7 @@ function weaponStep(dt, live) {
   const pitch = player.fly ? player.fly.pitch : 0.015;
   const shot = wfx.fire(w2, player.mesh, player, pitch, aim);
   if (!shot) return;
+  W2.carShotAt = performance.now();
   if (w2.id === "mg" || w2.id === "shot") camShake = Math.max(camShake, w2.id === "shot" ? 0.18 : 0.05);
   if (net.active) {
     const [la, lo] = world.unproj(shot.x, shot.z);
@@ -112208,6 +112589,13 @@ function remErr(k, e) {
   _remErr.add(k);
   console.warn("[overpass] friend " + k + ":", e);
 }
+function copDress(car) {
+  const T3 = GTIERS && GTIERS.find((t2) => t2 && t2.model === String(car.model || "").split("+")[0]);
+  if (T3) try {
+    dressCop(car, T3, false);
+  } catch {
+  }
+}
 function remoteOne(id, pl, dt) {
   {
     if (pl.lat == null) return;
@@ -112217,6 +112605,7 @@ function remoteOne(id, pl, dt) {
       c.mesh.traverse((o) => {
         if (o.isMesh) o.castShadow = true;
       });
+      copDress(c);
       scene.add(c.mesh);
       const [x, z] = projLL(pl.lat, pl.lon);
       r = { car: c, x, z, yaw: pl.yaw, color: pl.color, model: c.model, tagKey: null };
@@ -112242,6 +112631,7 @@ function remoteOne(id, pl, dt) {
         r.car.setModel(des ? base + des[0] : base);
         r.car.model = base;
         r.car.stats = modelById(base);
+        copDress(r.car);
         r.car.mesh.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
         });
@@ -114558,6 +114948,16 @@ function puppetStep(dt) {
     }
     d.g.rotation.set(R5 ? R5.lean : 0, 0, 0);
     d.g.position.set(0, d.standH + (R5 ? R5.bob : 0), 0);
+    if (P.kneel > 0) {
+      /* down on one knee, seeing to somebody */
+      const q = P.kneel, w9 = Math.sin(t2 * 6) * 0.06;
+      d.crouchLegs(0, 0, 0.42 * q, 0.25 * q);
+      d.g.position.y = d.standH - 0.42 * q;
+      _wa2.tuck = 0;
+      _wa2[0].set(-0.17, -0.46, 0.4 + w9);
+      _wa2[1].set(0.17, -0.44 + w9, 0.42);
+      d.setArms(_wa2);
+    }
     if (P.cue) plPose(d, P.cue);
     if (P.dart) daPose(d, P.dart.k);
   }
@@ -115078,6 +115478,11 @@ function footEnter(force, anim = !force) {
     const bc = barnCarNear(4.2);
     if (bc) {
       takeBarnCar(bc);
+      return footEnter(true, true);
+    }
+    const sv = nearServiceCar(4.2);
+    if (sv) {
+      stealService(sv);
       return footEnter(true, true);
     }
     const a = nearNpcCar(4.2);
@@ -118122,6 +118527,8 @@ function carBlock(x, z, r = 0.35) {
   };
   for (const a of W2.traffic) if (a.alpha > 0.5) test(a.car, a.car.yaw, a.car.x, a.car.z, a.car.mesh.userData.model);
   for (const [, m] of mcars) if (m.car && m.alpha > 0.5) test(m.car, m.car.yaw, m.car.x, m.car.z, m.car.mesh.userData.model);
+  for (const c of police.cops) if (!c.air) test(c.car, c.car.yaw, c.car.x, c.car.z, "");
+  if (EMS.c) test(EMS.c.car, EMS.c.car.yaw, EMS.c.car.x, EMS.c.car.z, "");
   if (player.mesh && player.mesh.parent) test(player, player.yaw, player.x, player.z, player.model);
   if (ownCar) test(ownCar, ownCar.yaw, ownCar.x, ownCar.z, ownCar.model);
   for (const d of dumped) test(d, d.yaw, d.x, d.z, d.mesh && d.mesh.userData.model);
@@ -118440,9 +118847,503 @@ function guardsStep(dt) {
 function guardTargets(out) {
   for (const g of guards) if (g.st !== "down") out.push({ id: "", npc: "guard", ref: g, x: g.x, y: g.y + 0.2, z: g.z, r: 0.9 });
 }
+/* ---------- small trees and bushes you can flatten. Hit one fast enough and it snaps at the foot, falls the way you were going and lies there a
+   moment; a minute later it grows back, unless something's parked (or been built) where it stood ---------- */
+var TREES = { down: [], falls: [], q: null };
+/* which trees are near a spot, looked up by 8 m squares (made the first time you drive through a tile) */
+function treesNear(x, z, r, fn) {
+  const ti = Math.floor(x / world.TILE9), tj = Math.floor(z / world.TILE9);
+  for (const t2 of world.tiles.values()) {
+    if (!t2.treeSets || Math.abs(t2.i - ti) > 1 || Math.abs(t2.j - tj) > 1) continue;
+    for (const ts of t2.treeSets) {
+      if (!ts.grid) {
+        ts.grid = /* @__PURE__ */ new Map();
+        ts.xz.forEach(([a, b], i) => {
+          const k = cellKey(Math.floor(a / 8), Math.floor(b / 8)), L = ts.grid.get(k);
+          L ? L.push(i) : ts.grid.set(k, [i]);
+        });
+      }
+      for (let a = Math.floor((x - r) / 8); a <= Math.floor((x + r) / 8); a++) for (let b = Math.floor((z - r) / 8); b <= Math.floor((z + r) / 8); b++) for (const i of ts.grid.get(cellKey(a, b)) || []) if (!ts.dead[i]) fn(ts, i, t2);
+    }
+  }
+}
+var treeTall = (ts, i) => {
+  const A = ts.m.instanceMatrix.array, o = i * 16;
+  return hyp3(A[o + 4], A[o + 5], A[o + 6]) * (dims()[ts.m.userData.sp] || [8])[0];
+};
+var treeSend = (ts, i) => attrSend(ts.m.instanceMatrix, i * 16, 16);
+function treeFell(ts, i, tile, dx, dz, v) {
+  const H3 = treeTall(ts, i), M5 = new THREE76.Matrix4().fromArray(ts.m.instanceMatrix.array, i * 16), [x, z] = ts.xz[i];
+  ts.dead[i] = 2;
+  ts.m.instanceMatrix.array.fill(0, i * 16, i * 16 + 16);
+  treeSend(ts, i);
+  TREES.down.push({ ts, i, tile, x, z, M: M5, t: 60, H: H3 });
+  /* the one that falls is a copy of its own */
+  if (TREES.falls.length > 5) treeFallEnd(TREES.falls.shift());
+  const m = new THREE76.InstancedMesh(ts.m.geometry, ts.m.material, 1), c = new THREE76.Color(1, 1, 1);
+  if (ts.m.instanceColor) ts.m.getColorAt(i, c);
+  m.setColorAt(0, c);
+  m.setMatrixAt(0, M5);
+  m.frustumCulled = false;
+  m.castShadow = false;
+  scene.add(m);
+  const l = hyp2(dx, dz) || 1;
+  TREES.falls.push({ m, M: M5, t: 0, ax: new THREE76.Vector3(dz / l, 0, -dx / l), dx: dx / l, dz: dz / l, w: 1.2 + v * 0.06, a: 0.12, slide: Math.min(3.2, v * 0.1), p: new THREE76.Vector3().setFromMatrixPosition(M5) });
+  for (let q = 0; q < 5; q++) smokePuff(x + (Math.random() - 0.5) * 1.4, world.heightAt(x, z) + 0.4 + Math.random() * H3 * 0.4, z + (Math.random() - 0.5) * 1.4, dx / l * v * 0.12 + (Math.random() - 0.5), dz / l * v * 0.12 + (Math.random() - 0.5), ts.m.userData.sp === "bush" || Math.random() < 0.6 ? "#5d7340" : "#7a6248");
+  return H3;
+}
+function treeFallEnd(F3) {
+  scene.remove(F3.m);
+  F3.m.dispose();
+}
+var _tfQ = new THREE76.Quaternion(), _tfM = new THREE76.Matrix4(), _tfT = new THREE76.Matrix4();
+function treesStep(dt) {
+  if (mode !== "world" || !world.tiles) return;
+  /* yours */
+  const v = hyp2(player.vx || 0, player.vz || 0);
+  if (!foot && !player.fly && !inBoat() && v > 4 && !(W2.wreck > 0) && !player.air) {
+    const gy = world.heightAt(player.x, player.z);
+    if (Math.abs((player.y || 0) - gy) < 1.6) {
+      const c = Math.cos(player.yaw), s = Math.sin(player.yaw);
+      treesNear(player.x, player.z, 3.4, (ts, i, tile) => {
+        const dx = ts.xz[i][0] - player.x, dz = ts.xz[i][1] - player.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) > 1.15 || Math.abs(lz) > 2.7 || dx * player.vx + dz * player.vz < 0) return;
+        const bush = ts.m.userData.sp === "bush", H3 = treeTall(ts, i);
+        if (H3 > 7 || v < (bush ? 4 : 6 + H3 * 0.7)) return;
+        treeFell(ts, i, tile, player.vx, player.vz, v);
+        const k = bush ? 0.03 : 0.05 + H3 * 0.014;
+        player.vx *= 1 - k;
+        player.vz *= 1 - k;
+        if (!bush) crashDamage(2 + H3 * 0.6, 0.5);
+        camShake = Math.max(camShake, bush ? 0.06 : 0.12 + H3 * 0.02);
+        try {
+          Audio2.thud(bush ? 0.25 : 0.5 + H3 * 0.05);
+          if (vr.presenting) vr.pulse(bush ? 0.25 : 0.7, 90);
+        } catch {
+        }
+        try {
+          if (net.active && net.sendTo) {
+            const [la, lo] = world.unproj(ts.xz[i][0], ts.xz[i][1]);
+            for (const id of W2.remotes.keys()) net.sendTo(id, { k: "tree", j: JSON.stringify([la, lo, +player.vx.toFixed(1), +player.vz.toFixed(1)]) });
+          }
+        } catch {
+        }
+      });
+    }
+  }
+  for (let q = TREES.falls.length - 1; q >= 0; q--) {
+    const F3 = TREES.falls[q];
+    F3.t += dt;
+    if (F3.t > 7) {
+      treeFallEnd(F3);
+      TREES.falls.splice(q, 1);
+      continue;
+    }
+    /* it goes over faster and faster, bounces once, then sinks away */
+    F3.w += Math.sin(F3.a) * 9 * dt;
+    F3.a += F3.w * dt;
+    if (F3.a > 1.5) F3.a = 1.5, F3.w = F3.w > 0.6 ? -F3.w * 0.22 : 0;
+    const sl = F3.slide * (1 - Math.exp(-F3.t * 2.5)), sink = Math.max(0, F3.t - 4.6) * 0.75;
+    _tfQ.setFromAxisAngle(F3.ax, F3.a);
+    _tfM.makeRotationFromQuaternion(_tfQ).setPosition(F3.p.x + F3.dx * sl, F3.p.y + 0.25 * Math.sin(F3.a) - sink, F3.p.z + F3.dz * sl);
+    _tfM.multiply(_tfT.copy(F3.M).setPosition(0, 0, 0));
+    F3.m.setMatrixAt(0, _tfM);
+    F3.m.instanceMatrix.needsUpdate = true;
+  }
+  for (let q = TREES.down.length - 1; q >= 0; q--) {
+    const D = TREES.down[q];
+    if (!D.tile.treeSets || !D.tile.treeSets.includes(D.ts)) {
+      TREES.down.splice(q, 1);
+      continue;
+    }
+    if (D.g > 0) {
+      /* growing back */
+      D.g = Math.min(1, D.g + dt / 1.4);
+      const k = D.g * D.g * (3 - 2 * D.g);
+      _tfM.copy(D.M);
+      for (let e = 0; e < 11; e++) if (e % 4 !== 3) _tfM.elements[e] *= k;
+      _tfM.toArray(D.ts.m.instanceMatrix.array, D.i * 16);
+      treeSend(D.ts, D.i);
+      if (D.g >= 1) D.ts.dead[D.i] = 0, TREES.down.splice(q, 1);
+      continue;
+    }
+    if ((D.t -= dt) > 0) continue;
+    D.t = 3;
+    const r = 3.2, on = (o) => !!o && hyp2(o.x - D.x, o.z - D.z) < r;
+    if (on(foot) || on(player) || on(ownCar) || dumped.some(on) || W2.traffic.some((a) => on(a.car)) || police.cops.some((c) => on(c.car)) || [...W2.remotes.values()].some((e) => on(e.car) || on(e.walker))) continue;
+    /* somebody's built there: it's gone for good */
+    if (world.collide(D.x, D.z, 0.6) || world.onRoad(D.x, D.z, -0.4)) {
+      D.ts.dead[D.i] = 1;
+      TREES.down.splice(q, 1);
+      continue;
+    }
+    D.g = 0.02;
+  }
+}
+/* a friend knocked one down */
+function treeNet(j) {
+  try {
+    const [la, lo, vx, vz] = JSON.parse(j);
+    if (![la, lo, vx, vz].every(Number.isFinite)) return;
+    const [x, z] = projLL(la, lo);
+    let best = null, bd = 0.8;
+    treesNear(x, z, 1, (ts, i, tile) => {
+      const d = hyp2(ts.xz[i][0] - x, ts.xz[i][1] - z);
+      if (d < bd) bd = d, best = [ts, i, tile];
+    });
+    if (best && treeTall(best[0], best[1]) < 7.5) treeFell(...best, Math.max(-60, Math.min(60, vx)), Math.max(-60, Math.min(60, vz)), Math.min(60, hyp2(vx, vz)));
+  } catch {
+  }
+}
 BS("62b officers on foot");
 /* patrol cars pull up, officers get out. They come to your door, pull you out and cuff you if you let them; run, fight or shoot and
    they fight back. The same few people are used over and over instead of being built each time */
+/* the uniforms: an officer, a SWAT officer or a paramedic */
+function uniLook(L, kind) {
+  L.wear = kind === "medic" ? { top: "_med_shirt", outer: "_med_vest", hat: "_med_cap", shoes: "mm_s_combat" } : kind === "swat" ? { top: "_cop_swat", outer: "_cop_vest", hat: "_cop_swatcap", shoes: "mm_s_combat" } : { top: "_cop_shirt", outer: "_cop_vest", hat: "_cop_cap", shoes: "mm_s_combat" };
+  L.pants = kind === "medic" ? "#1d2740" : kind === "swat" ? "#14161a" : "#141a2b";
+  L.top = kind === "medic" ? "#f2f4f6" : kind === "swat" ? "#17191d" : "#22356b";
+  L.hat = "none";
+  L.glasses = 0;
+  if (!/^(short|buzz|bald|bun|bob|pony)$/.test(L.hair)) L.hair = L.b === "f" ? "bun" : "short";
+}
+/* ---------- the two in the front seats of a patrol car or an ambulance. Made once you're near enough to see them, one at a time, and kept with the car.
+   When they get out, their seat's empty ---------- */
+var crewT = 0;
+function crewStep(c, kind, left) {
+  const d = hyp3(c.car.x - camera.position.x, (c.car.y || 0) - camera.position.y, c.car.z - camera.position.z), L = c.dress.crew || (c.dress.crew = []);
+  if (d < 45 && L.length < 2 && !c.dress.crewBad && performance.now() - crewT > 160) {
+    crewT = performance.now();
+    try {
+      const cfg = cockpitFor(c.car.mesh.userData.model || c.car.model), look = PPL.randomLook();
+      uniLook(look, kind);
+      const p = buildDriver(look, { crowd: true, fast: true }), s = L.length ? -1 : 1;
+      p.g.name = "npc-driver";
+      p.g.position.set(cfg.eye[0] * s, cfg.eye[1], cfg.eye[2]);
+      p.g.rotation.x = cfg.lean || 0;
+      p.cfg = cfg;
+      p.steer = null;
+      p.g.traverse((o) => {
+        if (o.isMesh) o.castShadow = false;
+      });
+      c.car.mesh.add(p.g);
+      if (s > 0) driverArms(p, 0);
+      else p.setArms([new THREE76.Vector3(-0.14, -0.5, 0.26), new THREE76.Vector3(0.14, -0.5, 0.26)]);
+      L.push(p);
+    } catch (e) {
+      c.dress.crewBad = 1;
+      console.warn("[overpass] crew", e);
+    }
+  }
+  L.forEach((p, i) => {
+    /* the driver's the last one out */
+    p.g.visible = d < 48 && i < left;
+    if (p.g.visible) {
+      personLod(p, d);
+      if (!i && d < 25) driverArms(p, (c.car.steer || 0) * 1.6);
+    }
+  });
+}
+function crewGone(c) {
+  for (const p of c.dress.crew || []) {
+    if (p.g.parent) p.g.parent.remove(p.g);
+    try {
+      p.dispose();
+    } catch {
+    }
+  }
+  c.dress.crew = null;
+}
+/* ---------- taking one. Its officers are thrown out, and they're not happy. The lights and the siren are yours: the horn button switches them ---------- */
+function nearServiceCar(r) {
+  if (!foot) return null;
+  let best = null, bd = r;
+  for (const c of [...police.cops, ...EMS.c ? [EMS.c] : []]) {
+    if (c.air || c.dead || Math.abs(c.speed || 0) > 5) continue;
+    const d = hyp2(c.car.x - foot.x, c.car.z - foot.z);
+    if (d < bd) bd = d, best = c;
+  }
+  return best;
+}
+function stealService(c) {
+  const amb = c === EMS.c, car = c.car, left = amb ? 0 : Math.max(0, (c.crew ?? 2) - (c.hold || 0));
+  if (amb) EMS.c = null, emsLeft();
+  else {
+    if (left > 0 && !c.empty && !(c.hold > 0)) offOut(c, 99);
+    const i = police.cops.indexOf(c);
+    if (i >= 0) police.cops.splice(i, 1);
+    c.empty = true;
+  }
+  crewGone(c);
+  carDetail(car, 0);
+  try {
+    syncDriver(player.mesh, player.model, null);
+  } catch {
+  }
+  if (!ownCar) ownCar = carSnap();
+  else dumped.push({ mesh: player.mesh, x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, mats: player.mesh.userData.stolenMats || null });
+  car.mesh.userData.svc = { dress: c.dress, on: false, amb, ph: c.ph || 0 };
+  svcLamps(c.dress, false, false);
+  takeMesh(car.mesh, car.mesh.userData.model || car.model, car.x, car.z, car.y || 0, car.yaw);
+  player.hp = HP_MAX;
+  police.crime("steal");
+  if (!amb) police.raise(3, 20);
+  try {
+    Audio2.thud(0.3);
+  } catch {
+  }
+  hudMsg(`${amb ? "🚑 AMBULANCE" : "🚓 POLICE CAR"} STOLEN! · HORN: LIGHTS AND SIREN`, 3e3);
+}
+function svcLamps(L, a, b) {
+  if (L.a9 !== a) L.a9 = a, L.rL.material = a ? LAMPS.r1 : LAMPS.r0, L.hR.visible = a;
+  if (L.b9 !== b) L.b9 = b, L.bR.material = b ? LAMPS.b1 : LAMPS.b0, L.hB.visible = b;
+}
+var svcFlash = (L, t2) => {
+  const ph = (t2 % 1 + 1) % 1;
+  svcLamps(L, ph < 0.25 || ph > 0.32 && ph < 0.45, ph > 0.5 && ph < 0.75 || ph > 0.82 && ph < 0.95);
+};
+var mySvc = () => !foot && player.mesh && player.mesh.userData.svc || null;
+/* the siren's one sound: whichever's loudest gets it */
+var SIR = { cops: 0 };
+function sirenStep(dt) {
+  const V9 = mySvc(), P = foot || player;
+  let l = SIR.cops;
+  if (V9) {
+    if (V9.on) {
+      l = Math.max(l, 0.55);
+      svcFlash(V9.dress, performance.now() / 310);
+      /* and people get out of your way */
+      if ((V9.yT = (V9.yT || 0) - dt) <= 0) {
+        V9.yT = 0.3;
+        police.c && police.c.yieldTraffic(player.x, player.z, Math.sin(player.yaw), Math.cos(player.yaw));
+      }
+    } else svcLamps(V9.dress, false, false);
+  }
+  if (EMS.c && EMS.c.lit) l = Math.max(l, Math.max(0, 1 - hyp2(EMS.c.car.x - P.x, EMS.c.car.z - P.z) / 320) ** 1.6 * (EMS.ph === "tend" ? 0 : 0.8));
+  Audio2.siren && Audio2.siren(l);
+}
+function copSiren(l) {
+  if (SIR) SIR.cops = l;
+}
+/* everybody in uniform, once a frame */
+function serviceStep(dt) {
+  for (const c of police.cops) crewStep(c, c.tier >= 4 ? "swat" : "pd", c.empty ? 0 : Math.max(0, (c.crew ?? 2) - (c.hold || 0)));
+  if (pedestrians && !pedestrians.onDown) pedestrians.onDown = (p) => emsCall(p.x, p.z, p.y);
+  emsStep(dt);
+  sirenStep(dt);
+}
+/* ---------- ambulances. When somebody's knocked down one's sent: it comes by road with its lights on, two paramedics get out, see to them, and go.
+   Stand by them while you're hurt and they'll patch you up too ---------- */
+var EMS = { c: null, calls: [], ph: "", t: 0, cd: 0, crew: [] };
+var EMS_ID = "ia_ambulance", EMS_LIV = { word: "AMBULANCE", bg: "#f4f6f8", ink: "#c8202e", band: "#c8202e", trim: "#2f6fd1" };
+function emsCall(x, z, y) {
+  if (mode !== "world" || !Number.isFinite(x + z)) return;
+  if (EMS.calls.some((q) => hyp2(q.x - x, q.z - z) < 25) || EMS.calls.length > 3) return;
+  const T3 = EMS.at;
+  if (EMS.c && T3 && hyp2(T3.x - x, T3.z - z) < 25) return;
+  EMS.calls.push({ x, z, y: y || 0, t: 5 + Math.random() * 6 });
+}
+function emsLeft() {
+  for (const m of EMS.crew) {
+    scene.remove(m.sp);
+    m.sp.material.dispose();
+  }
+  EMS.crew = [];
+}
+function emsDrop() {
+  const c = EMS.c;
+  emsLeft();
+  if (c) {
+    scene.remove(c.car.mesh);
+    /* kept for the next one */
+    EMS.spare = { car: c.car, dress: c.dress };
+  }
+  EMS.c = null;
+  EMS.at = null;
+  EMS.ph = "";
+}
+/* an ambulance on a road a way off, where you can't see it appear */
+function emsSpawn(q) {
+  const seen = /* @__PURE__ */ new Set(), cand = [], ci = Math.floor(q.x / 24), cj = Math.floor(q.z / 24);
+  for (let i = ci - 11; i <= ci + 11; i++) for (let j = cj - 11; j <= cj + 11; j++) for (const s of world.roadCells.get(cellKey(i, j)) || []) {
+    if (seen.has(s)) continue;
+    seen.add(s);
+    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - q.x, mz - q.z);
+    if (!trafficRoad(s) || d < 90 || d > 260 || hyp2(s.x1 - s.x0, s.z1 - s.z0) < 6 || !tileReadyAt(mx, mz) || !s.bridge && world.water.inside(mx, mz)) continue;
+    cand.push(s);
+  }
+  for (let k = 0; k < 14 && cand.length; k++) {
+    const s = cand[Math.floor(Math.random() * cand.length)], mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, y = s.bridge ? (s.y0 + s.y1) / 2 : world.heightAt(mx, mz);
+    if (camSees(mx, y + 1, mz) && k < 12 || W2.traffic.some((a) => hyp2(a.car.x - mx, a.car.z - mz) < 14)) continue;
+    let A = EMS.spare;
+    EMS.spare = null;
+    if (!A) {
+      const car = new Car("#f4f4f0", EMS_ID);
+      car.mesh.traverse((o) => {
+        if (o.isMesh) o.castShadow = false;
+      });
+      A = { car, dress: dressCop(car, EMS_LIV, false) };
+    }
+    const car = A.car, c = { car, tier: 2, air: false, dress: A.dress, mode: "road", speed: 0, sv: 0, vx: 0, vy: 0, vz: 0, stuck: 0, flipT: 0, ph: Math.random(), visited: /* @__PURE__ */ new Map(), lit: true, hold: 0, t: 0 };
+    car.x = mx;
+    car.z = mz;
+    car.y = y;
+    car.vx = car.vz = car.steer = car.speed = car.pitch = car.roll = 0;
+    POL.Police.prototype.setSeg.call(EMSP(), c, s, (s.x1 - s.x0) * (q.x - mx) + (s.z1 - s.z0) * (q.z - mz) >= 0 ? 1 : -1, hyp2(s.x1 - s.x0, s.z1 - s.z0) / 2, q);
+    car.yaw = Math.atan2(c.dx, c.dz);
+    car.sync(0);
+    scene.add(car.mesh);
+    c.speed = 14;
+    return c;
+  }
+  return null;
+}
+/* it drives the way patrol cars do */
+var EMSP = () => EMSP.v || (EMSP.v = Object.assign(Object.create(POL.Police.prototype), { t: 0, cops: [], c: police.c }));
+function emsMedic(k, c) {
+  const q = ownerSprite(c.car.x * 5 + k * 977 + (performance.now() | 0) % 9999 | 0, (L) => uniLook(L, "medic"));
+  if (!q) return;
+  const s = k ? -1 : 1, yw = c.car.yaw;
+  EMS.crew.push({ sp: q.sp, T: q.T, side: s, x: c.car.x + Math.cos(yw) * 1.5 * s, z: c.car.z - Math.sin(yw) * 1.5 * s, y: c.car.y || 0, sx: s, stuck: 0, cars: [], st: "go", t: 0 });
+}
+function emsStep(dt) {
+  const E = EMS, me = foot || player;
+  if (mode !== "world" || W2.spawning || !POL.Police || !police.c) {
+    if (E.c) emsDrop();
+    E.calls.length = 0;
+    return;
+  }
+  for (const q of E.calls) q.t -= dt;
+  E.cd = Math.max(0, E.cd - dt);
+  if (!E.c) {
+    if (E.cd > 0 || !E.calls.length || E.calls[0].t > 0) return;
+    const q = E.calls.shift();
+    if (hyp2(q.x - me.x, q.z - me.z) > 260) return;
+    E.c = emsSpawn(q);
+    E.cd = E.c ? 14 : 4;
+    if (!E.c) return;
+    E.at = q;
+    E.ph = "go";
+    E.t = 0;
+    return;
+  }
+  const c = E.c, car = c.car, q = E.at, P = EMSP(), d = hyp2(q.x - car.x, q.z - car.z), dm = hyp2(me.x - car.x, me.z - car.z);
+  E.t += dt;
+  P.t += dt;
+  if (dm > 420 || c.t > 150) return emsDrop();
+  c.t += dt;
+  carDetail(car, hyp2(car.x - camera.position.x, car.z - camera.position.z));
+  crewStep(c, "medic", 2 - E.crew.length);
+  c.lit = E.ph !== "leave";
+  c.lit ? svcFlash(c.dress, P.t * 3.2) : svcLamps(c.dress, false, false);
+  let ahead = 99;
+  for (const o of [me, ...ownCar ? [ownCar] : [], ...W2.traffic.map((a) => a.car)]) {
+    const rx = o.x - car.x, rz = o.z - car.z, f = rx * Math.sin(car.yaw) + rz * Math.cos(car.yaw);
+    if (f > 0 && f < ahead + 3 && Math.abs(rx * Math.cos(car.yaw) - rz * Math.sin(car.yaw)) < 1.9) ahead = Math.max(0, f - 3);
+  }
+  if (E.ph === "go") {
+    if (c.mode === "road") P.roadStep(c, dt, q, d < 40 ? 10 : 24, ahead);
+    else P.chaseStep(c, dt, q.x, q.z, ahead < 5 ? 0 : d < 11 ? 0 : 9);
+    /* near enough: off the road if it has to be, but never over anybody */
+    if (c.mode === "road" && d < 30 && !world.collide((car.x + q.x) / 2, (car.z + q.z) / 2, 1.5)) c.mode = "chase";
+    E.best = Math.min(E.best ?? 1e9, d);
+    if (d < 12 && Math.abs(c.speed) < 2 || E.t > 45 && d < 45 || E.t > 70) {
+      if (d > 60) return emsAway();
+      E.ph = "tend";
+      E.t = 0;
+      c.speed = c.sv = car.vx = car.vz = 0;
+      for (const k of [0, 1]) emsMedic(k, c);
+      try {
+        Audio2.door && Audio2.door(true, 0.6);
+      } catch {
+      }
+    }
+  } else if (E.ph === "tend") {
+    c.speed = c.sv = car.vx = car.vz = 0;
+    car.sync(dt, 0, 0);
+    let work = 0;
+    for (const m of E.crew) if (m.st === "at") work = Math.max(work, m.t);
+    if (work > 7 || E.t > 32) {
+      E.ph = "back";
+      E.t = 0;
+    }
+  } else if (E.ph === "back") {
+    car.sync(dt, 0, 0);
+    if (!E.crew.length || E.t > 14) emsLeft(), emsAway();
+  } else {
+    const l = dm || 1, away = E.aw || (E.aw = { x: 0, z: 0 });
+    away.x = car.x + (car.x - me.x) / l * 300;
+    away.z = car.z + (car.z - me.z) / l * 300;
+    if (c.mode === "road") P.roadStep(c, dt, away, 13, ahead);
+    else P.rejoinRoad(c, dt, away);
+    if (dm > 120 && !camSees(car.x, (car.y || 0) + 1, car.z) || E.t > 60) return emsDrop();
+  }
+  /* it's solid */
+  if (!foot && !ride?.riding && dm < 14) {
+    const T9 = carTouch(player, car, player.vx - (car.vx || 0), player.vz - (car.vz || 0));
+    if (T9 && Math.abs((player.y || 0) - (car.y || 0)) < 2.4) {
+      const closing = carKnock(T9.length < 5 ? [...T9.slice(0, 3), player.x, player.z] : T9, car.vx || 0, car.vz || 0, 0.9);
+      hitThud(closing);
+      npcDent(car, T9, closing);
+      crashDamage(closing, 0.7);
+      c.speed *= 0.5;
+      player.sync(0);
+    }
+  }
+  const scared = W2.footShotAt && performance.now() - W2.footShotAt < 400 && foot && hyp2(foot.x - car.x, foot.z - car.z) < 40;
+  if (scared && E.ph === "tend") E.ph = "back", E.t = 0;
+  for (let i = E.crew.length - 1; i >= 0; i--) {
+    const m = E.crew[i];
+    m.t += dt;
+    m.y = world.groundY(m.x, m.z, m.y + 0.9);
+    if (!Number.isFinite(m.y)) m.y = world.heightAt(m.x, m.z);
+    m.cars = [car];
+    let tx2, tz, face = null;
+    if (E.ph === "back") {
+      tx2 = car.x + Math.cos(car.yaw) * 1.5 * m.side;
+      tz = car.z - Math.sin(car.yaw) * 1.5 * m.side;
+      m.st = "back";
+      if (hyp2(tx2 - m.x, tz - m.z) < 0.7) {
+        scene.remove(m.sp);
+        m.sp.material.dispose();
+        E.crew.splice(i, 1);
+        try {
+          Audio2.door && Audio2.door(false, 0.5);
+        } catch {
+        }
+        continue;
+      }
+    } else {
+      const a = Math.atan2(car.x - q.x, car.z - q.z) + m.side * 0.8;
+      tx2 = q.x + Math.sin(a) * 0.8;
+      tz = q.z + Math.cos(a) * 0.8;
+      if (m.st === "go" && (hyp2(tx2 - m.x, tz - m.z) < 0.6 || m.t > 12)) m.st = "at", m.t = 0;
+      if (m.st === "at") tx2 = null, face = Math.atan2(q.x - m.x, q.z - m.z);
+    }
+    if (tx2 != null) offGo(m, tx2, tz, scared ? 5 : 3.6, dt);
+    m.sp.position.set(m.x, m.y, m.z);
+    const pu = m.sp.userData.pu;
+    if (pu) pu.face = face, pu.kneel = m.st === "at" ? Math.min(1, m.t * 2) : 0;
+    m.sp.material.map = m.T.stand;
+    /* hurt, and stood next to them: they see to you as well */
+    if (!E.healed && foot && !foot.anim && E.ph !== "go" && (W2.me ?? ME_MAX) < ME_MAX - 1 && hyp2(foot.x - m.x, foot.z - m.z) < 2.6) {
+      E.healed = 1;
+      W2.me = ME_MAX;
+      hudMsg("🚑 PATCHED UP · TAKE IT EASY", 2400);
+      try {
+        Audio2.chime(6);
+      } catch {
+      }
+    }
+  }
+}
+function emsAway() {
+  EMS.ph = "leave";
+  EMS.t = 0;
+  EMS.healed = 0;
+  EMS.c.mode = "rejoin";
+  EMS.c.rejoinT = 0;
+}
 var offs = [];
 var offPool = { pd: [], swat: [] };
 var OFF_CAP = [0, 2, 3, 4, 5, 6];
@@ -118452,12 +119353,7 @@ function offMake(kind, seed2) {
   if (!o) {
     const sw = kind === "swat";
     const q = ownerSprite(seed2, (L) => {
-      L.wear = sw ? { top: "_cop_swat", outer: "_cop_vest", hat: "_cop_swatcap", shoes: "mm_s_combat" } : { top: "_cop_shirt", outer: "_cop_vest", hat: "_cop_cap", shoes: "mm_s_combat" };
-      L.pants = sw ? "#14161a" : "#141a2b";
-      L.top = sw ? "#17191d" : "#22356b";
-      L.hat = "none";
-      L.glasses = 0;
-      if (!/^(short|buzz|bald|bun|bob|pony)$/.test(L.hair)) L.hair = L.b === "f" ? "bun" : "short";
+      uniLook(L, kind);
     });
     if (!q) return null;
     const gun = WPN.handGunModel ? WPN.handGunModel(sw ? "uzi" : "pistol") : new THREE76.Group();
@@ -118524,7 +119420,8 @@ function offHit(o, dmg) {
   if (o.st === "down") return;
   o.hp -= dmg;
   W2.hitMark = 0.18;
-  o.flinch = 0.3;
+  /* a stagger, now and then: not one for every bullet, or they'd never get a shot off */
+  if (o.t - (o.flAt ?? -9) > 1.6) o.flinch = 0.16, o.flAt = o.t;
   if (W2.cuff && W2.cuff.o === o) offCuffEnd();
   police.crime("shotCop");
   police.raise(2, 20);
@@ -118551,6 +119448,7 @@ function offHit(o, dmg) {
     dropGunAt(o.id, o.x, o.z);
   } catch {
   }
+  emsCall(o.x, o.z, o.y);
   hudMsg("👮 OFFICER DOWN", 1400);
 }
 function offTargets(out) {
@@ -118714,9 +119612,10 @@ function offStep(dt) {
   const me = foot || player, now = performance.now(), sp2 = foot ? foot.sp || 0 : Math.abs(player.speed || 0), myY = foot ? foot.y : player.y || 0;
   const can = !ride?.riding && !(W2.wreck > 0) && !(W2.downT > 0) && !police.air && !W2.flight && (foot ? !foot.tram && !foot.room && !foot.swim : !inBoat() && !player.fly && !W2.onWater && !W2.dive);
   /* keeping still with nothing pointed at anyone: that's giving yourself up */
-  const shot = W2.footShotAt && now - W2.footShotAt < 2500, fight = foot ? !!(foot.mel || shot || footAiming()) : false;
+  const shot = W2.footShotAt && now - W2.footShotAt < 2500, mark = !!(W2.lock && (offs.includes(W2.lock.key) || police.cops.includes(W2.lock.key))), fight = foot ? !!(foot.mel || shot || footAiming()) : !!(W2.carShotAt && now - W2.carShotAt < 2500) || mark && n > 1;
   W2.calmT = sp2 < (foot ? 0.7 : 1.8) && !fight ? (W2.calmT || 0) + dt : 0;
-  const hostile = n >= 4 || (n === 3 || police.hot > 0) && W2.calmT < 1.4;
+  const hostile = n >= 4 || (n === 3 || police.hot > 0) && W2.calmT < 1.4 || mark && fight && n > 1;
+  if (fight && n > 1) police.hot = Math.max(police.hot || 0, 5);
   /* doors open */
   if (n && can && police.seen) {
     let live = 0;
@@ -118826,14 +119725,18 @@ function offStep(dt) {
       if (hostile) {
         aim = true;
         const far = o.kind === "swat" ? 16 : 20, want = !o.los || dist > far ? 1 : dist < 5 ? -0.7 : 0, s = Math.sin(o.t * 0.7 + o.ph) * 0.9 * o.sx;
-        if (want > 0) offGo(o, me.x, me.z, 4.6, dt);
+        /* behind their car if it's there to get behind; the heavy lot just come on */
+        const k9 = c && !c.empty && o.kind !== "swat" && dist > 9 && hyp2(c.car.x - o.x, c.car.z - o.z) < 15 && hyp2(c.car.x - me.x, c.car.z - me.z) > 6 ? c.car : null, l9 = k9 ? hyp2(k9.x - me.x, k9.z - me.z) || 1 : 1;
+        const hx = k9 ? k9.x + (k9.x - me.x) / l9 * 2.3 + (k9.z - me.z) / l9 * o.side * 1.1 : 0, hz = k9 ? k9.z + (k9.z - me.z) / l9 * 2.3 - (k9.x - me.x) / l9 * o.side * 1.1 : 0;
+        if (k9 && o.los) hyp2(hx - o.x, hz - o.z) > 0.8 && offGo(o, hx, hz, 5, dt);
+        else if (want > 0) offGo(o, me.x, me.z, 4.6, dt);
         else offGo(o, o.x + (dx / (dist || 1) * want * 2.2 + dz / (dist || 1) * s), o.z + (dz / (dist || 1) * want * 2.2 - dx / (dist || 1) * s), 2.2, dt);
         if (o.los && dist < 60 && can && !(o.flinch > 0) && (o.cd -= dt) <= 0) {
           o.face = Math.atan2(dx, dz);
           if (o.burst <= 0) o.burst = o.kind === "swat" ? 3 : 1 + (Math.random() < 0.5 ? 1 : 0);
           guardFire(o, dist);
           o.burst--;
-          o.cd = o.burst > 0 ? o.kind === "swat" ? 0.11 : 0.4 : 1.2 + Math.random() * 1.7;
+          o.cd = o.burst > 0 ? o.kind === "swat" ? 0.11 : 0.34 : 0.75 + Math.random() * 1.15;
         }
       } else if (o === lead) {
         grab = offArrest(o, dt, dist, sp2, fight, n);
@@ -118854,7 +119757,8 @@ function offStep(dt) {
       pu.face = face ? o.face : null;
       pu.gun = aim;
     }
-    o.sp.material.map = o.flinch > 0 ? o.T.panic : aim || grab ? o.T.angry : o.T.stand;
+    /* being shot at, or shot, doesn't make them put their hands up: they keep their gun on you */
+    o.sp.material.map = aim || grab ? o.T.angry : o.T.stand;
     o.gun.visible = aim;
     if (aim) {
       if (o.sp.userData.hand) o.sp.userData.hand(o.gun.position);
@@ -126315,6 +127219,23 @@ function holdFood(d, id, hp) {
   d.foodProp.position.y += 0.05;
   d.foodProp.position.z += 0.03;
 }
+/* a cigarette between two fingers, the lit end out past the back of your hand; on its way up it turns to meet your lips */
+var _shQ = new THREE76.Quaternion(), _shA = new THREE76.Quaternion(), _shV = new THREE76.Vector3();
+function stickHold(d, lift) {
+  const A = d.arms && d.arms[0], P = d.foodProp;
+  if (!A || !A.hand || !P) return;
+  const k = Math.max(0, Math.min(1, (lift - 0.35) / 0.5)), q = k * k * (3 - 2 * k);
+  P.quaternion.set(0, 0, 0, 1);
+  if (q >= 1) return;
+  const sc2 = A.hand.scale.x || 1;
+  /* out of the back of the hand, leaning a little toward the fingertips and the thumb */
+  _shA.setFromUnitVectors(_shV.set(0, 0, 1), new THREE76.Vector3(-A.s * 0.22, 0.93, 0.3).normalize());
+  _shQ.copy(A.hand.quaternion).multiply(_shA);
+  const g = new THREE76.Vector3(-A.s * 0.0165, -4e-3, 0.071).multiplyScalar(sc2).applyQuaternion(A.hand.quaternion).add(A.hand.position);
+  g.add(_shV.set(0, 0, 0.021).applyQuaternion(_shQ));
+  P.position.lerp(g, 1 - q);
+  P.quaternion.slerp(_shQ, 1 - q);
+}
 var _fk = new THREE76.Vector3();
 function foodPose(d, dt) {
   const o = orderSpot(), tl = !o && tillSpot(), ordering = phoneScr && phoneScr.open_ && phoneOS.app === "wics" && (o || tl);
@@ -126355,6 +127276,7 @@ function foodPose(d, dt) {
   } else if (food.held) fpOn() ? _wa2[0].set(-0.15, -0.3, 0.34) : _wa2[0].set(-0.19, -0.58, 0.2);
   d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
+  if (d.foodProp && food.held && smkStick(food.held)) stickHold(d, food.eat ? eatLift : 0);
   if (d.foodProp && d.foodProp.userData.U) {
     const e = food.eat, c9 = e && eatPlan(e.it).cyc, u9 = e ? e.t / c9 % 1 : 0;
     smkLive(d.foodProp, dt, e ? (Math.floor(e.t / c9) + Math.min(1, u9 / 0.5)) / e.nb : 0, e && u9 > 0.16 && u9 < 0.5 ? 1 : 0);
@@ -128580,6 +129502,12 @@ function honk() {
   const now = performance.now();
   if (now - honkT < 350 || foot || mode !== "world" && mode !== "story") return false;
   honkT = now;
+  const sv9 = mySvc();
+  if (sv9) {
+    sv9.on = !sv9.on;
+    hudMsg(sv9.on ? "🚨 LIGHTS AND SIREN ON" : "LIGHTS AND SIREN OFF", 1200);
+    return true;
+  }
   try {
     Audio2.horn(hornKind());
   } catch {
@@ -131268,6 +132196,7 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if (type === "ride" && data && data.m && data.m.k === "tree") return treeNet(String(data.m.j || "").slice(0, 200));
   if (type === "ride" && data && data.m && data.m.k === "honk") {
     /* a friend honking: louder the closer their car is */
     try {
@@ -145134,6 +146063,11 @@ function frame(now) {
       else world.update(player.x, player.z, player.vx || 0, player.vz || 0);
     }
     updateTraffic(dt);
+    if (dt > 0) try {
+      treesStep(dt);
+    } catch (e) {
+      if (!W2.treeErr) console.warn("[overpass] trees", W2.treeErr = e);
+    }
     try {
       rentStep(dt);
     } catch (e) {
@@ -145195,7 +146129,7 @@ function frame(now) {
       if (paused || W2.spawning || W2.sink) Audio2.siren && Audio2.siren(0);
       else {
         police.update(dt, !!S.police && !ride?.riding && !garage?.busy);
-        if (dt > 0) offStep(dt);
+        if (dt > 0) offStep(dt), serviceStep(dt);
       }
     } catch (e) {
       if (!W2.polFail) {
@@ -160003,7 +160937,7 @@ function indoorLightStep(dt) {
   let inside = _inL;
   if ((_inLT -= dt) <= 0) try {
     _inLT = 0.25;
-    inside = _inL = !!(foot && (foot.room || foot.tram || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2) || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y))) || !!W2.flight;
+    inside = _inL = !!(foot && (foot.room || foot.tram || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2) || garage && garage.floorAt && (garage.floorAt(foot.x, foot.z, foot.y) || garage.inBay(foot.x, foot.z, foot.y)))) || !!W2.flight;
   } catch {
   }
   W2.indoorNow = inside || !!(garage && garage.insideId);
