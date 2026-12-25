@@ -70178,11 +70178,13 @@ var World = class {
   fadeIn(meshes) {
     if (LITE9) {
       const Q9 = this.show9 || (this.show9 = []);
-      for (const m of meshes) if (m && m.layers && m.layers.mask && !m.userData.show9) {
+      const one9 = (m) => {
+        if (!(m.isMesh || m.isLine || m.isPoints || m.isSprite) || !m.layers.mask || m.userData.show9) return;
         m.userData.show9 = m.layers.mask;
         m.layers.mask = 0;
         Q9.push(m);
-      }
+      };
+      for (const m of meshes) m && m.traverse && m.traverse(one9);
       return;
     }
     const items = [];
@@ -71648,9 +71650,14 @@ var World = class {
     const names = [...new Set(list.flatMap((e) => [...e.names.keys()].slice(0, 2)))].slice(0, 64), slot = new Map(names.map((n, i) => [n, i]));
     const reg2 = t2.region || "", look = reg2 === "uk" ? ["#ffffff", "#111111", "#111111"] : /^(pl|ce|fr|nl|med|nordic)$/.test(reg2) ? ["#1c4fa0", "#ffffff", "#ffffff"] : ["#0b6b3a", "#ffffff", "#ffffff"];
     const c = document.createElement("canvas");
-    c.width = 1024;
-    c.height = 2048;
+    /* a row holds two names. It used to be 32 rows, 11 MB, for every area however few names there were */
+    let rows9 = 1;
+    while (rows9 * 2 < names.length) rows9 *= 2;
+    const k9 = LITE9 > 1 ? 0.5 : 1;
+    c.width = 1024 * k9;
+    c.height = rows9 * 64 * k9;
     const x = c.getContext("2d");
+    x.scale(k9, k9);
     names.forEach((n, i) => {
       const sx = i % 2 * 512, sy = Math.floor(i / 2) * 64;
       x.fillStyle = look[0];
@@ -71672,6 +71679,11 @@ var World = class {
     const tex4 = new THREE33.CanvasTexture(c);
     tex4.colorSpace = THREE33.SRGBColorSpace;
     tex4.anisotropy = 4;
+    /* once it's on the graphics chip nobody needs the painting any more */
+    if (LITE9) tex4.onUpdate = () => {
+      tex4.onUpdate = null;
+      setTimeout(() => c.width = c.height = 1, 0);
+    };
     const blades = [], poles = [], _m8 = new THREE33.Matrix4(), _q7 = new THREE33.Quaternion(), _s7 = new THREE33.Vector3(1, 1, 1), _p6 = new THREE33.Vector3(), up = new THREE33.Vector3(0, 1, 0);
     for (const e of list) {
       const two2 = [...e.names.entries()].slice(0, 2), [na, A] = two2[0], [nb, B2] = two2[1], wmax = Math.max(A.w, B2.w);
@@ -71701,7 +71713,7 @@ var World = class {
       [[na, A, 3], [nb, B2, 3.32]].forEach(([n, D, h]) => {
         const i = slot.get(n);
         if (i == null) return;
-        const u0 = i % 2 * 0.5, v1 = 1 - Math.floor(i / 2) * 64 / 2048, v0 = v1 - 64 / 2048;
+        const u0 = i % 2 * 0.5, v1 = 1 - Math.floor(i / 2) / rows9, v0 = v1 - 1 / rows9;
         for (const flip of [0, Math.PI]) {
           const g = new THREE33.PlaneGeometry(1.55, 0.25);
           const uv = g.attributes.uv;
@@ -101235,7 +101247,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25r";
+var GAME_VER = "2026.12.25s";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -101461,6 +101473,41 @@ function gateStep9(gl) {
     }
   }
 }
+/* a painting handed straight to the graphics chip goes through a copy the browser makes on the chip itself, all of it at once. Read out here and sent as
+   plain numbers instead, up to a quarter of a million dots at a time, there's no such copy and nothing big */
+function gateSend9(gl) {
+  const sub = gl.texSubImage2D.bind(gl), px = gl.pixelStorei.bind(gl);
+  let flip = false, bad = 0;
+  gl.pixelStorei = (k, v) => {
+    if (k === 37440) flip = !!v;
+    px(k, v);
+  };
+  gl.texSubImage2D = (...a) => {
+    const s = a[6];
+    if (a.length === 7 && a[4] === 6408 && a[5] === 5121 && bad < 5 && s && (s instanceof HTMLCanvasElement || typeof OffscreenCanvas !== "undefined" && s instanceof OffscreenCanvas)) {
+      const w2 = s.width, h = s.height;
+      let data = null;
+      try {
+        const x = s.getContext("2d");
+        if (x && w2 && h) data = (y, n) => x.getImageData(0, y, w2, n).data;
+        if (data) {
+          const step = Math.max(1, Math.min(h, Math.floor(262144 / w2)));
+          for (let y = 0; y < h; y += step) {
+            const n = Math.min(step, h - y), d = data(y, n);
+            sub(a[0], a[1], a[2], a[3] + (flip ? h - y - n : y), w2, n, a[4], a[5], new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+          }
+          GATE9.sent = (GATE9.sent || 0) + 1;
+          return;
+        }
+      } catch (e) {
+        /* a painting with somebody else's photo in it can't be read out: the old way */
+        bad++;
+        console.warn("[overpass] picture", w2, h, e);
+      }
+    }
+    sub(...a);
+  };
+}
 function gateCount9(gl) {
   const G4 = GATE9, size = /* @__PURE__ */ new WeakMap(), cur = {}, wrap = (n, f) => {
     const o = gl[n].bind(gl);
@@ -101469,7 +101516,7 @@ function gateCount9(gl) {
     if (!t) return;
     G4[k] += n - (size.get(t) || 0);
     size.set(t, n);
-    G4.log.push([performance.now(), k === "tex" ? "pic" : k, n]);
+    G4.log.push([performance.now(), k === "tex" ? "pic " + G4.dim : k, n]);
     if (G4.log.length > 60) G4.log.shift();
   }, drop = (k) => (t) => {
     if (t && size.has(t)) G4[k] -= size.get(t), size.delete(t);
@@ -101479,8 +101526,9 @@ function gateCount9(gl) {
   G4.hist = [];
   wrap("linkProgram", () => G4.made++);
   wrap("bindTexture", (t, x) => cur[t] = x);
-  wrap("texStorage2D", (t, l, f, w2, h) => set("tex", cur[t], w2 * h * bpp(f) * (l > 1 ? 1.334 : 1) * (t === 34067 ? 6 : 1)));
+  wrap("texStorage2D", (t, l, f, w2, h) => (G4.dim = w2 + "x" + h, 0) || set("tex", cur[t], w2 * h * bpp(f) * (l > 1 ? 1.334 : 1) * (t === 34067 ? 6 : 1)));
   wrap("texStorage3D", (t, l, f, w2, h, d) => set("tex", cur[t], w2 * h * d * bpp(f) * (l > 1 ? 1.15 : 1)));
+  gateSend9(gl);
   wrap("deleteTexture", drop("tex"));
   wrap("bindBuffer", (t, x) => cur[t] = x);
   wrap("bufferData", (t, d) => set("buf", cur[t], typeof d === "number" ? d : d ? d.byteLength : 0));
@@ -102130,7 +102178,7 @@ try {
 /* what was sent to the graphics chip last, and how long ago */
 function gateSent9() {
   const n = performance.now(), L = GATE9.log || [], kb = (b) => b > 1e6 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB", ago = (t) => ((n - t) / 1e3).toFixed(1) + "s", near = L.filter((q) => n - q[0] < 2e3), p = window.__put9;
-  return `\nlast sent: ${L.slice(-4).map((q) => q[1] + " " + kb(q[2]) + " " + ago(q[0])).join(", ")} \xB7 ${kb(near.reduce((a, q) => a + q[2], 0))} in 2 s` + (p ? `\nlast put up: ${p[1]} ${ago(p[0])}` : "");
+  return `\n${GATE9.sent || 0} pictures sent in slices \xB7 last sent: ${L.slice(-4).map((q) => q[1] + " " + kb(q[2]) + " " + ago(q[0])).join(", ")} \xB7 ${kb(near.reduce((a, q) => a + q[2], 0))} in 2 s` + (p ? `\nlast put up: ${p[1]} ${ago(p[0])}` : "");
 }
 window.__gpu = () => {
   const i = renderer.info;
