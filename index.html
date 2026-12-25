@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.25s">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.25t">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -541,7 +541,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.25s'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.25t'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -561,13 +561,69 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   window.__lite = lite; window.__xbox = xb;
   /* the browser hands every 2D painting (signs, windows, icons, textures: hundreds of them while the game starts) to the graphics chip. On an Xbox that
      seems to be what kills it, so there they're all painted by the processor instead. The 3D still uses the chip */
+  /* ---------- putting 2D paintings away. Three hundred of them stay in memory at full size after they've been handed to the graphics chip (nearly 200 MB),
+     and an Xbox only lets the whole browser have 1 GB. One that hasn't been touched for a while is folded up into runs of the same colour, if that makes it
+     a lot smaller, and unfolded again the instant anything draws on it, reads it or copies it. Nobody using it can tell: it even still says its old size */
+  function park9(list) {
+    var P = CanvasRenderingContext2D.prototype, raw = {}, D = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'), H = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
+    var ST = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing', 'globalAlpha', 'globalCompositeOperation', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'filter'];
+    var M = { n: 0, saved: 0, last: 0 };
+    ['getImageData', 'putImageData', 'getTransform', 'setTransform', 'getLineDash', 'setLineDash'].forEach(function (k) { raw[k] = P[k]; });
+    function read(x) { var s = { t: raw.getTransform.call(x), d: raw.getLineDash.call(x) }; ST.forEach(function (k) { s[k] = x[k]; }); return s; }
+    function write(x, s) { ST.forEach(function (k) { if (s[k] !== undefined && x[k] !== s[k]) x[k] = s[k]; }); raw.setLineDash.call(x, s.d); raw.setTransform.call(x, s.t); }
+    function own(c, w, h) {
+      Object.defineProperty(c, 'width', { configurable: true, get: function () { return w; }, set: function (v) { open9(c); c.width = v; } });
+      Object.defineProperty(c, 'height', { configurable: true, get: function () { return h; }, set: function (v) { open9(c); c.height = v; } });
+    }
+    function open9(c) {
+      var s = c.__p9, d = s && s.d; if (!d) return;
+      s.d = null; M.n--; M.saved -= d.w * d.h * 4 - d.r.byteLength; delete c.width; delete c.height;
+      var st = read(s.x), I = new ImageData(d.w, d.h), O = new Uint32Array(I.data.buffer), R = d.r, i, p = 0;
+      for (i = 0; i < R.length; i += 2) { O.fill(R[i + 1], p, p + R[i]); p += R[i]; }
+      D.set.call(c, d.w); H.set.call(c, d.h); raw.putImageData.call(s.x, I, 0, 0); write(s.x, st);
+    }
+    function fold(c) {
+      var s = c.__p9, w = c.width, h = c.height, I = raw.getImageData.call(s.x, 0, 0, w, h), A = new Uint32Array(I.data.buffer), n = A.length, max = n * .4 | 0, R = new Uint32Array(max + 2), k = 0, i = 0;
+      while (i < n) { var v = A[i], j = i + 1; while (j < n && A[j] === v) j++; if (k >= max) return false; R[k++] = j - i; R[k++] = v; i = j; }
+      var st = read(s.x); s.d = { w: w, h: h, r: R.slice(0, k) }; D.set.call(c, 1); H.set.call(c, 1); write(s.x, st); own(c, w, h); M.n++; M.saved += w * h * 4 - k * 4; return true;
+    }
+    function use(c) { var s = c && c.__p9; if (s) { if (s.d) open9(c); s.t = performance.now(); } }
+    ['fillRect', 'clearRect', 'strokeRect', 'fill', 'stroke', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'getImageData', 'createPattern', 'beginPath', 'reset', 'drawFocusIfNeeded'].forEach(function (k) {
+      var o = P[k]; if (!o) return; var src = k === 'drawImage' || k === 'createPattern', wr = k !== 'getImageData' && k !== 'createPattern';
+      P[k] = function (a) { var s = this.canvas.__p9; if (s) { if (s.d) open9(this.canvas); s.t = performance.now(); if (wr) s.no = 0; } if (src && a) use(a); return o.apply(this, arguments); };
+    });
+    var sv = P.save, rs = P.restore, cl = P.clip;
+    P.save = function () { var s = this.canvas.__p9; if (s) { if (s.d) open9(this.canvas); s.s++; } return sv.call(this); };
+    P.restore = function () { var s = this.canvas.__p9; if (s && s.s > 0) s.s--; return rs.call(this); };
+    P.clip = function () { var s = this.canvas.__p9; if (s) { if (s.d) open9(this.canvas); if (!s.s) s.never = 1; } return cl.apply(this, arguments); };
+    ['toDataURL', 'toBlob', 'captureStream', 'transferControlToOffscreen'].forEach(function (k) { var o = HTMLCanvasElement.prototype[k]; if (o) HTMLCanvasElement.prototype[k] = function () { use(this); return o.apply(this, arguments); }; });
+    if (window.createImageBitmap) { var cb = window.createImageBitmap; window.createImageBitmap = function (a) { use(a); return cb.apply(window, arguments); }; }
+    var at = 0;
+    function step(now) {
+      var L = window.__cvs || [], did = 0, i, c, s;
+      for (i = 0; i < L.length; i++) if ((c = L[i].deref()) && (s = c.__p9) && s.d && c.isConnected) open9(c);
+      for (i = 0; i < L.length && !did; i++) {
+        c = L[at = (at + 1) % L.length].deref(); s = c && c.__p9;
+        if (!s || s.d || s.no || s.never || s.s || c.isConnected || now - s.t < 1e4 || c.width * c.height < 16384) continue;
+        did = 1; try { if (!fold(c)) s.no = 1; } catch (e) { s.never = 1; }
+      }
+      return did;
+    }
+    window.__park9 = { m: M, step: step, use: use, add: function (c, x) { c.__p9 = { x: x, t: performance.now(), s: 0, d: null, no: 0 }; } };
+    /* one at a time, and only while nothing else is going on */
+    setInterval(function () { try { if (!(performance.now() < (window.__busyT || 0))) step(performance.now()); } catch (e) { } }, 150);
+  }
   var gc9 = HTMLCanvasElement.prototype.getContext;
   if (xb) {
+    if (!/[?&]gfx\b/.test(location.search)) try { park9(); } catch (e) { }
+    /* how much the sounds take up */
+    try { var BA = BaseAudioContext.prototype, cb9 = BA.createBuffer, da9 = BA.decodeAudioData, sz9 = function (b) { window.__snd9 = (window.__snd9 || 0) + b.length * b.numberOfChannels * 4; return b; };
+      BA.createBuffer = function () { return sz9(cb9.apply(this, arguments)); }; BA.decodeAudioData = function (a, ok, no) { return da9.call(this, a, function (b) { sz9(b); if (ok) ok(b); }, no); }; } catch (e) { }
     window.__soft9 = !/[?&]gfx\b/.test(location.search); window.__cv2 = 0;
     HTMLCanvasElement.prototype.getContext = function (t, a) {
       if (t !== '2d') return gc9.apply(this, arguments);
       if (!this.__c9) { this.__c9 = 1; window.__cv2++; (window.__cvs = window.__cvs || []).push(new WeakRef(this)); }
-      return gc9.call(this, t, window.__soft9 ? Object.assign({}, a, { willReadFrequently: true }) : a);
+      var x9 = gc9.call(this, t, window.__soft9 ? Object.assign({}, a, { willReadFrequently: true }) : a); if (x9 && !this.__p9 && window.__park9) window.__park9.add(this, x9); return x9;
     };
     if (window.OffscreenCanvas) { var oc9 = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (t, a) { return oc9.call(this, t, t === '2d' && window.__soft9 ? Object.assign({}, a, { willReadFrequently: true }) : a); }; }
     var ss9 = document.createElement('style'); ss9.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'; document.head.appendChild(ss9);
@@ -588,7 +644,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   /* how much the 2D paintings are holding on to, and which sizes */
   function paintMB() {
     var L = window.__cvs || [], n = 0, by = {}, keep = [];
-    L.forEach(function (r) { var c = r.deref(); if (!c) return; keep.push(r); var a = c.width * c.height * 4; n += a; var k = c.width + 'x' + c.height; by[k] = (by[k] || 0) + a; });
+    L.forEach(function (r) { var c = r.deref(); if (!c) return; keep.push(r); var a = c.__p9 && c.__p9.d ? c.__p9.d.r.byteLength : c.width * c.height * 4; n += a; var k = c.width + 'x' + c.height; by[k] = (by[k] || 0) + a; });
     window.__cvs = keep; var top = Object.keys(by).sort(function (p, q) { return by[q] - by[p]; }).slice(0, 4).map(function (k) { return k + '=' + Math.round(by[k] / 1048576); });
     return [Math.round(n / 1048576), keep.length, top.join(' ')];
   }
@@ -762,7 +818,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":8538138};
+  var sizes = {"js/overpass.js":8539345};
   /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
@@ -1021,6 +1077,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25s'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.25t'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
