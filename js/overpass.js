@@ -10404,6 +10404,112 @@ function hairMesh9(S2, key2, id, o) {
   }
   return m;
 }
+/* ---------- long hair goes one side of you or the other. What you've got on is measured from the front and from the back (how far out it comes at every
+   point), and any hair that would be inside it is moved out: the front locks to the front, the rest behind you, over a hood and stopping at the top of a bag.
+   Worked out once, when you're dressed ---------- */
+var LAY9 = { n: 44, m: 44, x0: -0.264, y0: -0.05, d: 0.012 };
+function hairLay9(hair, head, g, skip) {
+  const g0 = hair.geometry, P0 = g0.attributes.position, { n, m, x0, y0, d } = LAY9;
+  g.updateWorldMatrix(true, true);
+  const inv = new THREE12.Matrix4().copy(g.matrixWorld).invert(), M5 = new THREE12.Matrix4().multiplyMatrices(inv, hair.matrixWorld), V = new THREE12.Vector3();
+  let low = 9;
+  for (let i = 0; i < P0.count; i += 3) low = Math.min(low, V.fromBufferAttribute(P0, i).applyMatrix4(M5).y);
+  if (low > -0.13) return null;
+  const F = new Float32Array(n * m).fill(-9), B2 = new Float32Array(n * m).fill(9), T3 = new THREE12.Matrix4();
+  let bag = -9;
+  const tri = (L, a, b, c) => {
+    const ax = L[a], ay = L[a + 1], az = L[a + 2], bx = L[b], by = L[b + 1], bz = L[b + 2], cx = L[c], cy = L[c + 1], cz = L[c + 2];
+    /* (a bag or a pair of wings isn't something hair lies over: it stops where they start) */
+    if (az < -0.222 || bz < -0.222 || cz < -0.222) {
+      if (Math.abs(ax) < 0.1) bag = Math.max(bag, Math.min(-0.15, ay));
+      return;
+    }
+    const D = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(D) < 1e-9) return;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / d - 0.05)), i1 = Math.min(n - 1, Math.floor((Math.max(ax, bx, cx) - x0) / d + 0.05)), j0 = Math.max(0, Math.ceil((y0 - Math.max(ay, by, cy)) / d - 0.05)), j1 = Math.min(m - 1, Math.floor((y0 - Math.min(ay, by, cy)) / d + 0.05));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = x0 + i * d - cx, y = y0 - j * d - cy, u = ((by - cy) * x + (cx - bx) * y) / D, v = ((cy - ay) * x + (ax - cx) * y) / D, w = 1 - u - v;
+      if (u < -0.02 || v < -0.02 || w < -0.02) continue;
+      const z = u * az + v * bz + w * cz, k = j * n + i;
+      if (z > F[k]) F[k] = z;
+      if (z < B2[k]) B2[k] = z;
+    }
+  }, go = (o) => {
+    if (skip.has(o) || !o.visible) return;
+    const q = o.isMesh && o.geometry, A = q && q.attributes.position;
+    if (A) {
+      T3.multiplyMatrices(inv, o.matrixWorld);
+      const s = q.boundingSphere || (q.computeBoundingSphere(), q.boundingSphere);
+      V.copy(s.center).applyMatrix4(T3);
+      if (V.y + s.radius * 1.4 > -0.56) {
+        const N3 = A.count, L = new Float32Array(N3 * 3), ix = q.index, c = ix ? ix.count : N3;
+        for (let i = 0; i < N3; i++) V.fromBufferAttribute(A, i).applyMatrix4(T3), L[i * 3] = V.x, L[i * 3 + 1] = V.y, L[i * 3 + 2] = V.z;
+        for (let i = 0; i + 2 < c; i += 3) tri(L, (ix ? ix.getX(i) : i) * 3, (ix ? ix.getX(i + 1) : i + 1) * 3, (ix ? ix.getX(i + 2) : i + 2) * 3);
+      }
+    }
+    for (const c of o.children) go(c);
+  };
+  go(g);
+  /* a cell's margin all round, and above the shoulders it eases off instead of stopping dead */
+  const grow = (A, s, no) => {
+    const C2 = A.slice();
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) for (let q = -1; q < 2; q++) for (let e = -1; e < 2; e++) {
+      const k = (j + q) * n + i + e;
+      if (j + q >= 0 && j + q < m && i + e >= 0 && i + e < n && C2[k] !== no && s * C2[k] > s * A[j * n + i]) A[j * n + i] = C2[k];
+    }
+    for (let i = 0; i < n; i++) for (let j = m - 2; j >= 0; j--) {
+      const k = j * n + i, u = k + n;
+      if (A[u] !== no && s * A[k] < s * A[u] - 0.011) A[k] = A[u] - s * 0.011;
+      else if (A[k] === no && A[u] !== no) A[k] = A[u] - s * 0.011;
+    }
+  };
+  /* a hood lying behind your neck: the hair at the back goes down inside it */
+  const mid = (n - 1) / 2 | 0, hood = B2[Math.round((y0 + 0.125) / d) * n + mid] < -0.178 || B2[Math.round((y0 + 0.15) / d) * n + mid] < -0.178, stop = hood ? -0.122 : bag + 0.012, top = new Float32Array(n).fill(-9);
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (F[j * n + i] > -8 && F[j * n + i] - B2[j * n + i] > 0.02) {
+    top[i] = y0 - j * d + d * 0.6;
+    break;
+  }
+  grow(F, 1, -9);
+  grow(B2, -1, 9);
+  const at = (A, x, y, no) => {
+    const u = Math.max(0, Math.min(n - 1.001, (x - x0) / d)), v = Math.max(0, Math.min(m - 1.001, (y0 - y) / d)), i = u | 0, j = v | 0, a = u - i, b = v - j;
+    let z = 0, w = 0;
+    for (const [k, q] of [[j * n + i, (1 - a) * (1 - b)], [j * n + i + 1, a * (1 - b)], [(j + 1) * n + i, (1 - a) * b], [(j + 1) * n + i + 1, a * b]]) if (A[k] !== no) z += A[k] * q, w += q;
+    return w > 1e-6 ? z / w : no;
+  }, out = new THREE12.BufferAttribute(new Float32Array(P0.count * 3), 3), Mi = new THREE12.Matrix4().copy(M5).invert(), ss = (a, b, x) => {
+    const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  };
+  for (let i = 0; i < P0.count; i++) {
+    V.fromBufferAttribute(P0, i);
+    const lz = V.z;
+    V.applyMatrix4(M5);
+    if (V.y < -0.06) {
+      const front = lz > -0.035, r = ss(-0.06, -0.15, V.y), side = 1 - ss(0.012, 0.05, Math.abs(lz + 0.035));
+      /* the few strands right over the shoulder stop on top of it */
+      if (side > 0) {
+        const q = Math.max(0, Math.min(n - 1, Math.round((V.x - x0) / d))), t2 = top[q];
+        if (t2 > -8 && V.y < t2 + 6e-3) V.y += (t2 + 6e-3 - V.y) * side;
+      }
+      if (!front && V.y < stop && Math.abs(V.x) < 0.17) V.y = stop + (V.y - stop) * 0.05;
+      if (front) {
+        const z = at(F, V.x, V.y, -9);
+        if (z > -8 && V.z < z + 0.011) V.z += (z + 0.011 - V.z) * r;
+      } else if (!hood) {
+        const z = at(B2, V.x, V.y, 9);
+        if (z < 8 && V.z > z - 0.011) V.z += (z - 0.011 - V.z) * r;
+      }
+    }
+    V.applyMatrix4(Mi);
+    out.setXYZ(i, V.x, V.y, V.z);
+  }
+  const g2 = new THREE12.BufferGeometry();
+  for (const k in g0.attributes) g2.setAttribute(k, k === "position" ? out : g0.attributes[k]);
+  g2.setIndex(g0.index);
+  if (g0.morphAttributes.position) g2.morphAttributes.position = g0.morphAttributes.position, g2.morphTargetsRelative = true;
+  hair.geometry = g2;
+  return g2;
+}
 /* ---------- drawn-style hair: a shell grown from the head it's on, thick on top and thin at the edges, with the strands
    shaded in; long styles hang down in a curtain that goes round the shoulders ---------- */
 var hNoise = (a, b = 0) => {
@@ -10533,7 +10639,7 @@ function underCovers(cut, y, az, x) {
   const f = Math.cos(az), s = Math.sin(az), side = Math.abs(s);
   if (cut === "full") return y < 0.004;
   const strap = (a, b) => y > -0.12 && x > a && x < b;
-  if (cut === "tube") return y < -0.084 + 0.014 * side;
+  if (cut === "tube") return y < -0.084 + 0.014 * side && y > -0.292 - 5e-3 * f;
   if (cut === "crop") return y > -0.315;
   if (cut === "cami") return y < (f > 0 ? -0.082 - 0.02 * f : -0.1) + 0.022 * side || strap(0.052, 0.066);
   if (cut === "suit") return y < (f > 0 ? -0.09 - 0.018 * f : -0.2 + 0.1 * side) || strap(0.05, 0.07);
@@ -10548,6 +10654,8 @@ function underPaint(x, U3, w2, h) {
   x.fillStyle = p;
   x.fillRect(0, 0, w2, h);
 }
+/* (the ones painted in the tone of a face scan: only so many are kept) */
+var UT9 = [];
 function underTorso(U3, skinC, BD) {
   const k = ["uT", U3.id, skinC, BD.key].join("|");
   let m = mats5.get(k);
@@ -10557,7 +10665,7 @@ function underTorso(U3, skinC, BD) {
     c.width = W3;
     c.height = H3;
     return [c, c.getContext("2d", { willReadFrequently: true })];
-  }, [c, x] = mk(), [c2, x2] = mk(), T3 = TORSO_V;
+  }, [c, x] = mk(), [c2, x2] = mk(), T3 = TORSO_V, cut9 = /^(tube|crop|bra|band)$/.test(U3.cut);
   x.fillStyle = skinC;
   x.fillRect(0, 0, W3, H3);
   underPaint(x2, U3, W3, H3);
@@ -10568,6 +10676,10 @@ function underTorso(U3, skinC, BD) {
       const az = (i + 0.5) / W3 * Math.PI * 2, X = Math.abs(Math.sin(az)) ** 0.88 * hw;
       let n = 0;
       for (const [oy, ox] of [[-15e-4, 0], [15e-4, 0], [0, -0.012], [0, 0.012]]) n += underCovers(U3.cut, y + oy, az + ox, X) ? 0.25 : 0;
+      if (n < 0.5 && y < -0.3 && cut9 && i < 256) {
+        const ax = Math.min(az, Math.PI * 2 - az), bb = 0.4 * Math.exp(-((ax / 0.034) ** 2) - ((y + 0.352) / 5e-3) ** 2) + 0.05 * Math.exp(-((ax / 0.03) ** 2)) * (y > -0.35 ? 1 : 0);
+        if (bb > 0.01) for (let e = 0; e < 3; e++) A.data[(j * W3 + i) * 4 + e] *= 1 - bb;
+      }
       if (!n) continue;
       /* a stitched edge */
       const edge = !(underCovers(U3.cut, y + 7e-3, az, X) && underCovers(U3.cut, y - 7e-3, az, X)) && y > -0.4, q = (j * W3 + i) * 4;
@@ -10579,7 +10691,19 @@ function underTorso(U3, skinC, BD) {
   t2.colorSpace = THREE12.SRGBColorSpace;
   t2.anisotropy = 4;
   t2.wrapS = THREE12.RepeatWrapping;
-  mats5.set(k, m = new THREE12.MeshStandardMaterial({ map: t2, roughness: 0.68 }));
+  mats5.set(k, m = new THREE12.MeshStandardMaterial({ map: t2, roughness: 0.65 }));
+  m.userData.uT = (hex) => {
+    const q = underTorso(U3, hex, BD), k2 = ["uT", U3.id, hex, BD.key].join("|");
+    if (hex !== skinC && !UT9.includes(k2)) {
+      UT9.push(k2);
+      if (UT9.length > 14) {
+        const o = UT9.shift(), old = mats5.get(o);
+        mats5.delete(o);
+        if (old) old.map.dispose(), old.dispose();
+      }
+    }
+    return q;
+  };
   return m;
 }
 /* the leg of a pair of shorts: the thigh's own shape a touch bigger, cut off where it ends */
@@ -10666,7 +10790,7 @@ function faceWeld(o) {
       all++;
       if (V.z < -0.03) back++;
     }
-    L.push({ m, g0, M: M5, H: H3, W: new Float32Array(n).fill(1), C: new Float32Array(n).fill(1), n });
+    L.push({ m, g0, M: M5, H: H3, W: new Float32Array(n).fill(1), C: new Float32Array(n * 2).fill(1), X: new Float32Array(n).fill(1), n });
   });
   /* a whole head isn't a face to be joined on: leave its shape alone */
   const weld = o.weld && L.length && back < all * 0.12, dir = (x, y, z) => {
@@ -10761,7 +10885,10 @@ function faceWeld(o) {
       const w2 = sm(2e-3, d[5], d[0]), top = sm(0.1, 0.5, d[6]);
       e.W[i] = w2;
       /* up on the forehead the colour changes over quicker, so eyebrows don't fade away */
-      e.C[i] = sm(6e-3 - 4e-3 * top, 0.044 - 0.024 * top, d[0]);
+      e.C[i * 2] = sm(5e-3 - 4e-3 * top, 0.034 - 0.014 * top, d[0]);
+      /* and over a wider band just the shade changes, so what's drawn there (brows, creases) stays put */
+      e.C[i * 2 + 1] = sm(0.012, 0.07, d[0]);
+      e.X[i] = sm(0, 0.066, d[0]);
       if (w2 > 0.999) continue;
       const q = dir(x, y, z), k2 = 1 - w2, tuck = 25e-4 * k2 * k2;
       e.H[i * 3] = x + d[1] * k2 - q[0] * tuck;
@@ -10769,17 +10896,22 @@ function faceWeld(o) {
       e.H[i * 3 + 2] = z + d[3] * k2 - q[2] * tuck;
     }
   }
+  /* how the light falls where the scan and the head meet: both lean towards this, so it's the same on either side of the line, and the jaw isn't in the dark */
+  const flat9 = (d) => {
+    const y = d[1] * (d[1] < 0 ? 0.32 : 0.85), l = hyp3(d[0], y, d[2]) || 1;
+    return [d[0] / l, y / l, d[2] / l];
+  };
   /* back into each piece's own measure */
   for (const e of L) {
     const g = e.m.geometry, P = g.attributes.position, N3 = g.attributes.normal, N0 = e.g0.attributes.normal, M0 = new THREE12.Matrix4().copy(e.M).invert(), nm = new THREE12.Matrix3().getNormalMatrix(e.M), nb = new THREE12.Matrix3().getNormalMatrix(M0);
     for (let i = 0; i < e.n; i++) {
       V.fromArray(e.H, i * 3);
-      const q = e.W[i];
+      const q = e.X[i];
       if (N3 && N0) {
         N4.fromBufferAttribute(N0, i);
         if (q < 0.999) {
           N4.applyMatrix3(nm).normalize();
-          const d = dir(V.x, V.y, V.z);
+          const d = flat9(dir(V.x, V.y, V.z));
           N4.set(d[0] + (N4.x - d[0]) * q, d[1] + (N4.y - d[1]) * q, d[2] + (N4.z - d[2]) * q).applyMatrix3(nb).normalize();
         }
         N3.setXYZ(i, N4.x, N4.y, N4.z);
@@ -10788,7 +10920,7 @@ function faceWeld(o) {
       else V.fromBufferAttribute(e.g0.attributes.position, i);
       P.setXYZ(i, V.x, V.y, V.z);
     }
-    g.setAttribute("aFw", new THREE12.BufferAttribute(e.C, 1));
+    g.setAttribute("aFw", new THREE12.BufferAttribute(e.C, 2));
     P.needsUpdate = true;
     if (N3) N3.needsUpdate = true;
     g.computeBoundingSphere();
@@ -10800,16 +10932,18 @@ function faceWeld(o) {
       let c = mt;
       if (!mt.userData.fwU) {
         c = mt.clone();
-        c.userData = { ...mt.userData, fwU: { value: new THREE12.Color() } };
+        c.userData = { ...mt.userData, fwU: { value: new THREE12.Color() }, fwL: { value: 0 } };
         const U3 = c.userData.fwU;
         /* phone apps often say a face is made of metal */
         if (c.metalness != null && !c.metalnessMap) c.metalness = 0, c.roughness = Math.max(0.6, c.roughness ?? 0.6);
         c.onBeforeCompile = (sh) => {
+          const im = c.map && c.map.image;
           sh.uniforms.uFw = U3;
-          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aFw; varying float vFw;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vFw = aFw;");
-          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uFw; varying float vFw;").replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix(uFw, diffuseColor.rgb, vFw);");
+          sh.uniforms.uFwL = { value: im ? Math.max(0, Math.log2(Math.max(im.width || im.naturalWidth || 512, im.height || im.naturalHeight || 512)) - 4.4) : 0 };
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aFw; varying vec2 vFw;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vFw = aFw;");
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uFw; uniform float uFwL; varying vec2 vFw;").replace("#include <color_fragment>", "#include <color_fragment>\n#ifdef USE_MAP\n  if (vFw.y < 0.999) {\n    vec3 fwA = textureLod(map, vMapUv, uFwL).rgb * diffuse;\n    diffuseColor.rgb = mix(uFw * clamp(diffuseColor.rgb / max(fwA, vec3(0.015)), 0.4, 1.45), diffuseColor.rgb, vFw.y);\n  }\n#endif\n  diffuseColor.rgb = mix(uFw, diffuseColor.rgb, vFw.x);");
         };
-        c.customProgramCacheKey = () => "face-weld";
+        c.customProgramCacheKey = () => "face-weld2";
       }
       c.userData.fwU.value.copy(skin);
       return c;
@@ -10849,7 +10983,7 @@ function faceWeld(o) {
   };
   for (const b of bits) faceBits(b, (m) => {
     if (!weld && !m.userData.fw0) return;
-    const g0 = faceOwn(m), P0 = g0.attributes.position, P = m.geometry.attributes.position, M5 = new THREE12.Matrix4().multiplyMatrices(inv, m.matrixWorld), M0 = new THREE12.Matrix4().copy(M5).invert();
+    const g0 = faceOwn(m), P0 = g0.attributes.position, P = m.geometry.attributes.position, M5 = new THREE12.Matrix4().multiplyMatrices(inv, m.matrixWorld), M0 = new THREE12.Matrix4().copy(M5).invert(), nA = new THREE12.Matrix3().getNormalMatrix(M5), nB = new THREE12.Matrix3().getNormalMatrix(M0);
     if (g0.attributes.normal) m.geometry.attributes.normal.array.set(g0.attributes.normal.array), m.geometry.attributes.normal.needsUpdate = true;
     /* an eyebrow, an eye or a lip that's partly behind the scan goes away altogether; the head itself just dips */
     let hid = 0, lo = 9, hi = -9, zc = 0;
@@ -10876,6 +11010,17 @@ function faceWeld(o) {
         V.applyMatrix4(M0);
       }
       P.setXYZ(i, V.x, V.y, V.z);
+      const N3 = m.geometry.attributes.normal;
+      if (weld && !gone && N3) {
+        V.applyMatrix4(M5);
+        const d = dir(V.x, V.y, V.z), w = 0.9 * sm(-0.55, 0.15, d[2]) * (1 - sm(0.077, 0.084, Math.abs(V.x)));
+        if (w > 0.01) {
+          const q = flat9(d);
+          N4.fromBufferAttribute(N3, i).applyMatrix3(nA).normalize();
+          N4.set(N4.x + (q[0] - N4.x) * w, N4.y + (q[1] - N4.y) * w, N4.z + (q[2] - N4.z) * w).applyMatrix3(nB).normalize();
+          N3.setXYZ(i, N4.x, N4.y, N4.z);
+        }
+      }
     }
     P.needsUpdate = true;
   });
@@ -10888,14 +11033,18 @@ function faceSkin(all, scan, from, to) {
   const go = (o) => {
     if (o === scan) return;
     if (o.isMesh && !Array.isArray(o.material) && o.material.color) {
-      const m0 = o.userData.fwM || o.material, k = m0.userData.faceSkin ? "map" : m0.map ? 0 : near(m0.color, 1) ? 1 : near(m0.color, 0.92) ? 0.92 : 0;
+      const m0 = o.userData.fwM || o.material, k = m0.userData.faceSkin ? "map" : m0.userData.uT ? "torso" : m0.map ? 0 : near(m0.color, 1) ? 1 : near(m0.color, 0.92) ? 0.92 : 0;
       if (k && same) {
         if (o.userData.fwM) o.material = m0, o.userData.fwM = null;
       } else if (k) {
         let m = made.get(m0);
+        if (!m && k === "torso") {
+          const h = (v) => ("0" + Math.max(0, Math.min(255, Math.round(85 * (v <= 31308e-7 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)) * 3)).toString(16)).slice(-2);
+          made.set(m0, m = m0.userData.uT("#" + h(to.r) + h(to.g) + h(to.b)));
+        }
         if (!m) {
           made.set(m0, m = m0.clone());
-          if (k === "map") m.color.setRGB(Math.min(3, to.r / Math.max(0.01, from.r)), Math.min(3, to.g / Math.max(0.01, from.g)), Math.min(3, to.b / Math.max(0.01, from.b)));
+          if (k === "map") m.color.setRGB(Math.min(40, to.r / Math.max(4e-3, from.r)), Math.min(40, to.g / Math.max(4e-3, from.g)), Math.min(40, to.b / Math.max(4e-3, from.b)));
           else m.color.copy(to).multiplyScalar(k);
         }
         o.userData.fwM = m0;
@@ -11011,6 +11160,7 @@ function buildDriver(look, opts = {}) {
     if (!balac) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
   }
   const hatOn = L.hat !== "none" && !WR.hat || !!WR.hat && !WR.hat.light, HS9 = { hs: Math.round(hs * 100) / 100 }, hd0 = head.children.length, hg0 = hairG.children.length;
+  let hairOn = null;
   if (L.hair !== "bald") try {
     const o9 = {}, HR = real ? (dx, dy, dz) => {
       surf(dx, dy, dz, real.P, o9);
@@ -11018,7 +11168,7 @@ function buildDriver(look, opts = {}) {
     } : (dx, dy, dz, plain) => HS(dx, dy, dz, plain);
     HR.face = real ? { rx: real.P.Rx } : HS.face;
     const hm = hairMesh9(HR, real ? "r" + tKey + JSON.stringify(L.face || 0) : tKey, L.hair, { hc: L.hc, hp: L.hp, hc2: L.hc2 || "#e86fb1", hc3: L.hc3 || "#3a7bd5", skin: skinC, f: F3, hat: hatOn, lo: !!opts.crowd, real: !!real, wind: !!opts.bike });
-    if (hm) hm.castShadow = true, head.add(hm);
+    if (hm) hm.castShadow = true, head.add(hairOn = hm);
   } catch (e) {
     console.warn("[overpass] hair", e);
   }
@@ -11417,9 +11567,7 @@ function buildDriver(look, opts = {}) {
       for (const s2 of [-1, 1]) stick(geo2("bflap", () => new THREE12.BoxGeometry(0.075, 0.022, 5e-3)), outerM, s2 * 0.085 * tsx, -0.2 - 0.36 * tsy, shell, 3e-3);
     }
     if (O.type === "blazer") for (const s2 of [-1, 1]) {
-      const lp = add2(geo2("lapel", () => new THREE12.BoxGeometry(0.035, 0.16, 0.012)), outerM, s2 * 0.045, -0.24, frontZ2 + 0.026);
-      lp.rotation.set(tRot, 0, s2 * 0.35);
-      topParts.push(lp);
+      for (const [q, w3] of [[0, 0.036], [1, 0.026]]) ribbon("lp" + s2 + q, outerM, s2 * (0.062 - q * 6e-3), -0.2 - q * 0.012, s2 * (0.036 - q * 2e-3), -0.2 - 0.2 * tsy, w3, KX, KZ, 0.011 + q * 3e-3);
     }
     if (O.type === "leather") {
       /* biker jacket: wide lapels with a snap on each, a zip slanting across, zipped pockets, a belt with a buckle */
@@ -12454,6 +12602,12 @@ function buildDriver(look, opts = {}) {
   /* passers-by: every still piece (buttons, zips, collar, hat, face...) that shares a material becomes one mesh, so a dressed-up
      stranger costs about as little as a plain one */
   const baked = [];
+  if (hairOn && hairOn.parent === head) try {
+    const q = hairLay9(hairOn, head, g, new Set([head, ...legs.filter((o) => o && o.isObject3D), ...arms.flatMap((A) => [A.up, A.fo, A.sl, A.hand])]));
+    if (q) baked.push(q);
+  } catch (e) {
+    console.warn("[overpass] hair over the shoulders", e);
+  }
   if (opts.crowd) try {
     outer.updateMatrixWorld(true);
     const moving = new Set(opts.stand ? [head, ...legs] : [head]);
@@ -13021,6 +13175,24 @@ function wardAdd(L) {
     45|Pink flannel|#ef9ab8|tart|#7a2a4a|col3=#ffffff
     46|Black and white flannel|#eceae4|buff|#22262c`);
   add("bottom", "shorts", `
+    16|Black denim short shorts|#24262c|denim||leg=0.22
+    16|Classic denim short shorts|#5a86bd|denim||leg=0.22
+    16|White denim short shorts|#eef0f0|denim||leg=0.22
+    17|Light wash short shorts|#a8c0dc|denim||leg=0.21
+    18|Pink denim short shorts|#f2a0b8|denim||leg=0.22
+    14|Black jersey short shorts|#17181b|||leg=0.2
+    14|Grey marl short shorts|#a9adb4|||leg=0.21
+    15|Retro red gym short shorts|#d2232f|||leg=0.22;loose=1
+    15|Retro navy gym short shorts|#1b2a4a|||leg=0.22;loose=1
+    15|Kelly green running short shorts|#1f8f4f|||leg=0.21;loose=1
+    15|Lavender running short shorts|#b9a0e6|||leg=0.21;loose=1
+    17|Leopard short shorts|#d9a55c|leopard|#3a2413|leg=0.22
+    17|Red gingham short shorts|#fff5f2|ging|#d2352c|leg=0.23;loose=1
+    17|Hibiscus short shorts|#12808a|floral||leg=0.23;loose=1
+    17|Camo short shorts|#55613a|camo||leg=0.22
+    18|Cherry short shorts|#fff1f4|emo|#ffffff|emo=🍒;leg=0.22
+    26|Black faux leather short shorts|#1a1a1d|||leg=0.21;sheen=1
+    28|Gold sequin short shorts|#d9a83a|sequin|#fff0b0|leg=0.21
     18|Black denim cutoffs|#24262c|denim||leg=0.36
     18|Light wash cutoffs|#9ab4d4|denim||leg=0.36
     18|White denim cutoffs|#eef0f0|denim||leg=0.36
@@ -54485,9 +54657,9 @@ var ZBC = (ZB0 + ZF) / 2;
 var DOOR_X = 4.4;
 var DOOR_W = 5.6;
 var DOOR_H = 3.9;
-var FH = 3.6;
+var GFH9 = 3.6;
 var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
-var heightOf = (f) => BH + 0.3 + (f - 1) * (FH + 0.3);
+var heightOf = (f) => BH + 0.3 + (f - 1) * (GFH9 + 0.3);
 var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
 var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
@@ -54799,32 +54971,77 @@ function houseFloor(L, lx, lz, ry) {
   if (L.up && ry > L.fy + 1.6) return L.up;
   return L.fy;
 }
-function roofStairs(L, B2, M2, Cy, R5) {
-  const S2 = L.spiral, E = L.elev, steel = M2("#5d636b", { metalness: 0.65, roughness: 0.4 }), tread = M2("#7b828b", { metalness: 0.55, roughness: 0.55 }), dt = 2 * Math.PI / S2.per;
-  Cy(steel, S2.cx, 0, E + 1.05, S2.cz, 0.09, 0.09, true, 12);
-  Cy(steel, S2.cx, 0, 0.05, S2.cz, 0.3, 0.3, false, 14);
-  for (let i = 1; i <= S2.n; i++) {
-    const a = S2.top - (S2.n - i) * dt, y = i * S2.rise, ca = Math.cos(a), sa = Math.sin(a), rm = (S2.r + 0.1) / 2;
-    R5(tread, S2.cx + ca * rm, y - 0.025, S2.cz + sa * rm, S2.r - 0.1, 0.05, 0.5, -a);
-    const px = S2.cx + Math.cos(a) * (S2.r - 0.03), pz = S2.cz + Math.sin(a) * (S2.r - 0.03);
-    Cy(steel, px, y, y + 0.92, pz, 0.016, 0.016, false, 5);
-    const a2 = a + dt, qx = S2.cx + Math.cos(a - dt / 2) * (S2.r - 0.03), qz = S2.cz + Math.sin(a - dt / 2) * (S2.r - 0.03), seg = 2 * Math.sin(dt / 2) * (S2.r - 0.03) + 0.04;
-    void a2;
-    R5(steel, qx, y + 0.92 - S2.rise / 2, qz, 0.035, 0.035, seg, -(a - dt / 2));
+function roofStairs(L, B2, M2, Cy, B) {
+  const S2 = L.spiral, E = L.elev, steel = M2("#5d636b", { metalness: 0.65, roughness: 0.4 }), tread = M2("#7b828b", { metalness: 0.55, roughness: 0.55 }), nose = "#b9a14a", dt = 2 * Math.PI / S2.per, { cx, cz } = S2, Q = B.quad, W3 = 1.4, zb = ZF - 0.05, xl = cx - 0.24, R5 = S2.r - 0.03;
+  const P = (r, a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+  /* a square bar that follows a line of points, turning and climbing with it, all in one piece */
+  const bar = (m, pts, w3, h) => {
+    const rows = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], n = (q, r) => {
+        const l = hyp2(r[0] - q[0], r[2] - q[2]) || 1;
+        return [(r[0] - q[0]) / l, (r[2] - q[2]) / l];
+      }, u = n(a, p), v = n(p, b), d0 = i ? u : v, d1 = i < pts.length - 1 ? v : u, s = [d0[0] + d1[0], d0[1] + d1[1]], l = hyp2(...s) || 1, d = [s[0] / l, s[1] / l], k = w3 / 2 / Math.max(0.6, d[0] * d0[0] + d[1] * d0[1]);
+      /* its left, looking along it */
+      return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([e, f]) => [p[0] + d[1] * k * e, p[1] + f * h / 2, p[2] - d[0] * k * e]);
+    });
+    for (let i = 0; i + 1 < rows.length; i++) for (let e = 0; e < 4; e++) Q(m, rows[i][e], rows[i + 1][e], rows[i + 1][(e + 1) % 4], rows[i][(e + 1) % 4]);
+    const a = rows[0], z = rows[rows.length - 1];
+    Q(m, a[0], a[1], a[2], a[3]);
+    Q(m, z[1], z[0], z[3], z[2]);
+  };
+  /* the pole, with a cap on it, stopping level with the handrail */
+  Cy(steel, cx, 0, E + 1.02, cz, 0.065, 0.065, true, 12);
+  B.ball(steel, cx, E + 1.03, cz, 0.082, 0.8, 10);
+  Cy(steel, cx, 0, 0.05, cz, 0.26, 0.26, false, 14);
+  /* the steps are slices of a circle, each reaching a little under the next, with a strip of grip along the front edge */
+  const hand = [], mid2 = [], skirt = [];
+  for (let i = 1; i < S2.n; i++) {
+    const a = S2.top - (S2.n - i) * dt, y1 = i * S2.rise, y0 = y1 - 0.045, a0 = a - dt / 2, a1 = a + dt / 2 + 0.05, r0 = 0.05, r1 = S2.r;
+    const am = (a0 + a1) / 2;
+    for (const [p, q] of [[a0, am], [am, a1]]) {
+      Q(tread, P(r0, q, y1), P(r1, q, y1), P(r1, p, y1), P(r0, p, y1));
+      Q(tread, P(r0, p, y0), P(r1, p, y0), P(r1, q, y0), P(r0, q, y0));
+      Q(steel, P(r1, q, y0), P(r1, p, y0), P(r1, p, y1), P(r1, q, y1));
+    }
+    Q(steel, P(r0, a1, y0), P(r1, a1, y0), P(r1, a1, y1), P(r0, a1, y1));
+    Q(steel, P(r1, a0, y0), P(r0, a0, y0), P(r0, a0, y1), P(r1, a0, y1));
+    Q(nose, P(0.16, a0 + 0.045, y1 + 3e-3), P(r1 - 0.06, a0 + 0.045, y1 + 3e-3), P(r1 - 0.06, a0 + 0.008, y1 + 3e-3), P(0.16, a0 + 0.008, y1 + 3e-3));
+    const p = P(R5, a, 0);
+    Cy(steel, p[0], y1, y1 + 0.93, p[2], 0.014, 0.014, false, 6);
+    if (i === 1) for (const [L4, h] of [[hand, 0.93], [mid2, 0.47]]) L4.push(P(R5, a - dt * 0.55, h + S2.rise * 0.45));
+    hand.push(P(R5, a, y1 + 0.93));
+    mid2.push(P(R5, a, y1 + 0.47));
+    skirt.push(P(S2.r + 5e-3, a, y1 - 0.05));
   }
-  for (let k = 0; k < 4; k++) {
-    const a = S2.top + (k + 0.5) * (Math.PI / 2) / 4, rm = (S2.r + 0.1) / 2;
-    R5(tread, S2.cx + Math.cos(a) * rm, E - 0.03, S2.cz + Math.sin(a) * rm, S2.r - 0.1, 0.05, 0.5, -a);
-    const px = S2.cx + Math.cos(a) * (S2.r - 0.03), pz = S2.cz + Math.sin(a) * (S2.r - 0.03);
-    Cy(steel, px, E, E + 0.95, pz, 0.016, 0.016, false, 5);
-    R5(steel, px, E + 0.95, pz, 0.035, 0.035, 2 * Math.sin(Math.PI / 16) * S2.r + 0.04, -a);
+  /* the handrail runs on to the corner of the roof without a break */
+  const c0 = P(R5, S2.top - dt * 0.55, 0);
+  hand.push([c0[0], E + 0.86, c0[2]], [xl, E + 1.005, zb + 0.025], [-PW2 / 2 + 0.02, E + 1.005, zb + 0.025]);
+  mid2.push([c0[0], E + 0.4, c0[2]], [xl, E + 0.515, zb + 0.025], [-PW2 / 2 + 0.02, E + 0.515, zb + 0.025]);
+  skirt.push([xl, E - 0.045, zb + 0.03]);
+  bar(steel, hand, 0.042, 0.036);
+  bar(steel, mid2, 0.02, 0.02);
+  bar(steel, skirt, 0.014, 0.1);
+  Cy(steel, xl, E, E + 1, zb + 0.025, 0.018, 0.018, false, 6);
+  Cy(steel, hand[0][0], 0, hand[0][1], hand[0][2], 0.018, 0.018, false, 6);
+  /* the landing: one plate from the last step to the roof, level with it, with a rail on its two open sides */
+  const C2 = (y) => [[cx, y, cz], [cx + W3, y, cz], [cx + W3, y, zb], [xl, y, zb]], t = C2(E - 4e-3), u = C2(E - 0.054);
+  Q(tread, ...t);
+  Q(tread, u[3], u[2], u[1], u[0]);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    Q(steel, u[i], u[j], t[j], t[i]);
   }
-  /* a concrete footing (half of it's off the forecourt), the step across to the roof, and a rail at the end of it */
-  Cy("#a9a59c", S2.cx, -0.3, 0.045, S2.cz, S2.r + 0.12, S2.r + 0.12, false, 24);
-  B2(tread, S2.cx, S2.cx + 1.4, E - 0.06, E - 0.01, ZF - 0.05, ZF + 0.22);
-  B2(steel, S2.cx + 1.375, S2.cx + 1.425, E, E + 1, ZF, ZF + 0.22, false);
+  for (const h of [0.35, 0.7, 1.05]) B2(steel, cx + 0.05, cx + W3 - 0.05, E - 2e-3, E + 1e-3, cz - h, cz - h + 0.012, false);
+  bar(steel, [[cx + W3 - 0.02, E + 1.005, zb + 0.02], [cx + W3 - 0.02, E + 1.005, cz - 0.02], [cx, E + 1.005, cz - 0.02]], 0.05, 0.05);
+  bar(steel, [[cx + W3 - 0.02, E + 0.515, zb + 0.02], [cx + W3 - 0.02, E + 0.515, cz - 0.02], [cx, E + 0.515, cz - 0.02]], 0.03, 0.03);
+  for (const [x, z] of [[W3 - 0.02, -0.02], [W3 - 0.02, (zb - cz) / 2], [W3 / 2, -0.02]]) B2(steel, cx + x - 0.02, cx + x + 0.02, E, E + 1, cz + z - 0.02, cz + z + 0.02, false);
+  /* what holds it up: a beam along the outside edge, and two brackets back to the wall */
+  B2(steel, cx, cx + W3, E - 0.13, E - 0.054, cz - 0.07, cz - 0.01, false);
+  for (const x of [cx + 0.35, cx + W3 - 0.08]) B2(steel, x, x + 0.05, E - 0.13, E - 0.054, ZF - 0.02, cz - 0.02, false);
+  /* a concrete footing (half of it's off the forecourt) */
+  Cy("#a9a59c", cx, -0.3, 0.045, cz, S2.r + 0.12, S2.r + 0.12, true, 24);
   /* brackets tying the pole back to the corner */
-  for (const y of [2.2, E - 0.5]) B2(steel, S2.cx - 0.03, S2.cx + 0.03, y, y + 0.06, ZF - 0.02, S2.cz, false);
+  for (const y of [2.2, E - 0.5]) B2(steel, cx - 0.03, cx + 0.03, y, y + 0.06, ZF - 0.02, cz, false);
   const rail = (x0, x1, z0, z1) => {
     const ax = x1 - x0 > z1 - z0;
     B2(steel, x0, x1, E + 0.98, E + 1.03, z0, z1);
@@ -54846,7 +55063,8 @@ function roofFloor(L, lx, lz, ry) {
   const E = L.elev, up = ry > E - 1.1;
   if (up && lx > L.x0 + 0.05 && lx < L.x1 - 0.05 && lz > L.z0 + 0.05 && lz < L.z1 - 0.02) return L.fy;
   if (up && Math.abs(lx) < PW2 / 2 - 0.12 && lz > ZB0 + 0.12 && lz < ZF + 0.05) return E;
-  if (up && lx > SPI.cx - 0.15 && lx < SPI.cx + 1.35 && lz > ZF - 0.2 && lz < ZF + 0.22) return E;
+  /* the landing: from the last step round to its rail */
+  if (up && ry > E - 0.7 && lx < SPI.cx + 1.4 && lz > ZF - 0.2 && lz < SPI.cz + 0.02 && lx > SPI.cx - 0.02 - Math.max(0, SPI.cz - lz) * 0.21) return E;
   const S2 = L.spiral;
   if (!S2) return null;
   const dx = lx - S2.cx, dz = lz - S2.cz, rad = hyp2(dx, dz);
@@ -56377,7 +56595,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   for (const s of E ? [-1] : [-1, 1]) lantern(dx + s * 0.98, E + 1.85, z1 + 0.12);
   if (E) {
     box("#6b5644", dx - 0.45, dx + 0.45, E + 5e-3, E + 0.022, z1 + 0.06, z1 + 0.66);
-    roofStairs(L, (m, a0, a1, y0, y1, b0, b1) => box(m, a0, a1, y0, y1, b0, b1), (c) => c, (m, x, y0, y1, z, r0, r1, sh2, n) => cyl(m, x, y0, y1, z, r0, r1, n), (m, x, y, z, sx, sy, sz, ry) => B.boxR(m, x, y, z, sx, sy, sz, ry));
+    roofStairs(L, (m, a0, a1, y0, y1, b0, b1) => box(m, a0, a1, y0, y1, b0, b1), (c) => c, (m, x, y0, y1, z, r0, r1, sh2, n) => cyl(m, x, y0, y1, z, r0, r1, n), B);
   } else {
     /* the porch: stone floor, tapered posts, rails and a little gable */
     const p0 = dx - 1.7, p1 = dx + 1.7, zf = z1 + 2;
@@ -56719,7 +56937,7 @@ function buildExterior(rec, ownerName, pics = null) {
   }
   /* upper floors: siding, a concrete band and tall workshop windows, some with the lights on */
   for (let k = 1; k < F3; k++) {
-    const y0 = BH + 0.3 + (k - 1) * (FH + 0.3), y1 = y0 + FH, SU = [k % 2 ? "#5b6470" : "#dcdad2", "side"], put5 = (side, a, b, at) => TO ? face5(PO, side, a, b, y0 - 0.3, y1, at, 3) : face5(SU, side, a, b, y0 - 0.3, y1, at);
+    const y0 = BH + 0.3 + (k - 1) * (GFH9 + 0.3), y1 = y0 + GFH9, SU = [k % 2 ? "#5b6470" : "#dcdad2", "side"], put5 = (side, a, b, at) => TO ? face5(PO, side, a, b, y0 - 0.3, y1, at, 3) : face5(SU, side, a, b, y0 - 0.3, y1, at);
     put5("b", -big5, big5, ZB0);
     put5("l", ZB0, ZF, -big5);
     put5("r", ZB0, ZF, big5);
@@ -57066,7 +57284,7 @@ var GarageSystem = class {
         else {
           const E = L.elev, S2 = L.spiral, hx = PW2 / 2 - 0.02;
           out.push({ poly: rect(S2.cx - 0.12, S2.cz - 0.12, S2.cx + 0.12, S2.cz + 0.12), top: E + 1.05 });
-          for (const [a, b, c2, d] of [[S2.cx + 1.4, ZF - 0.12, hx, ZF + 0.02], [-hx, ZB0 - 0.05, hx, ZB0 + 0.1], [-hx - 0.1, ZB0, -hx + 0.05, ZF], [hx - 0.05, ZB0, hx + 0.1, ZF], [S2.cx + 1.35, ZF, S2.cx + 1.45, ZF + 0.25]]) out.push({ poly: rect(a, b, c2, d), top: E + 1.05, bot: E - 0.3 });
+          for (const [a, b, c2, d] of [[S2.cx + 1.4, ZF - 0.12, hx, ZF + 0.02], [-hx, ZB0 - 0.05, hx, ZB0 + 0.1], [-hx - 0.1, ZB0, -hx + 0.05, ZF], [hx - 0.05, ZB0, hx + 0.1, ZF], [S2.cx + 1.35, ZF, S2.cx + 1.42, S2.cz + 0.02], [S2.cx + 0.1, S2.cz - 0.04, S2.cx + 1.4, S2.cz + 0.02], [S2.cx - 0.26, ZF - 0.12, S2.cx + 0.22, ZF - 0.04]]) out.push({ poly: rect(a, b, c2, d), top: E + 1.05, bot: E - 0.3 });
         }
         return out;
       })(),
@@ -80385,6 +80603,7 @@ var UI_ITEMS = [
   ["fhand", "#fHand", "Hold hands", "foot"],
   ["feat", "#fEat", "Eat / drink", "foot"],
   ["fpocket", "#fPocket", "Pocket", "foot"],
+  ["fdress", "#fDress", "Get dressed", "foot"],
   ["fbuy", "#fBuy", "Buy", "foot"],
   ["fjump", "#fJump", "Jump", "foot"],
   ["frun", "#fRun", "Sprint", "foot"],
@@ -100817,7 +101036,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.24zy";
+var GAME_VER = "2026.12.24zz";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -100837,7 +101056,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev;
 BS("1 settings & progress");
-var S = { hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -110717,7 +110936,7 @@ function readPad() {
   }
   if (uiActive()) {
     padGuide(false);
-    if (PF.on) PF.man = PF.auto = false, padPointer(false);
+    if (PADF9.on) PADF9.man = PADF9.auto = false, padPointer(false);
     padLetGo();
     const now2 = performance.now(), dirX = P.down("right") || sx > 0.6 ? 1 : P.down("left") || sx < -0.6 ? -1 : 0, dirY = P.down("down") || sy > 0.6 ? 1 : P.down("up") || sy < -0.6 ? -1 : 0, key2 = dirX + "," + dirY;
     if (key2 !== "0,0") {
@@ -110749,31 +110968,32 @@ function readPad() {
     return;
   }
   document.querySelectorAll(".pad-focus").forEach((e) => e.classList.remove("pad-focus"));
-  const pdt = Math.min(0.1, Math.max(0, (performance.now() - PF.t) / 1e3));
-  PF.t = performance.now();
+  const pdt = Math.min(0.1, Math.max(0, (performance.now() - PADF9.t) / 1e3));
+  PADF9.t = performance.now();
+  PADF9.seen = true;
   if (!vr.presenting && (mode === "world" || mode === "story") && !paused) {
     /* both sticks in: the pointer, on or off */
     if (P.down("l3") && P.down("r3")) {
-      if (!PF.both) PF.both = true, PF.man = !PF.on, PF.auto = false, PF.mute = !PF.man, padPointer(PF.man), hudMsg(PF.man ? "POINTER ON · LEFT STICK MOVES IT · A TAPS" : "POINTER OFF", 1600);
-    } else PF.both = false;
-    if ((PF.chk -= pdt) <= 0) {
-      PF.chk = 0.2;
+      if (!PADF9.both) PADF9.both = true, PADF9.man = !PADF9.on, PADF9.auto = false, PADF9.mute = !PADF9.man, padPointer(PADF9.man), hudMsg(PADF9.man ? "POINTER ON · LEFT STICK MOVES IT · A TAPS" : "POINTER OFF", 1600);
+    } else PADF9.both = false;
+    if ((PADF9.chk -= pdt) <= 0) {
+      PADF9.chk = 0.2;
       const o9 = padPanel();
-      if (!o9) PF.mute = false;
-      PF.auto = o9 && !PF.mute;
+      if (!o9) PADF9.mute = false;
+      PADF9.auto = o9 && !PADF9.mute;
     }
-    padPointer(PF.auto || PF.man);
+    padPointer(PADF9.auto || PADF9.man);
     if (P.any() || P.val("rt") > 0.3) W2.padUsed = true, document.body.classList.add("pad");
     if (P.edge("start")) {
       padLetGo();
       openPause();
       return;
     }
-    if (PF.on || foot) {
-      if (PF.on) padPointerStep(P, pdt);
+    if (PADF9.on || foot) {
+      if (PADF9.on) padPointerStep(P, pdt);
       else padOnFoot(P, pdt);
       /* the phone: up on the D-pad */
-      if (!PF.on && !padGame() && P.edge("up") && phoneScr) phoneScr.toggle(), PF.chk = 0;
+      if (!PADF9.on && !padGame() && P.edge("up") && phoneScr) phoneScr.toggle(), PADF9.chk = 0;
       if (P.edge("back")) {
         padLetGo();
         openPause("map");
@@ -110783,7 +111003,7 @@ function readPad() {
       padGuide(document.body.classList.contains("pad"));
       return;
     }
-    if (PF.walk || PF.run || PF.atk || PF.looked) padLetGo();
+    if (PADF9.walk || PADF9.run || PADF9.atk || PADF9.looked) padLetGo();
   }
   const play = (mode === "world" || mode === "story") && !paused, free = mode === "world" && !paused, now = performance.now();
   if (Math.abs(sx) > 0.12) inp.steer = -Math.sign(sx) * Math.min(1, (Math.abs(sx) - 0.12) / 0.88);
@@ -110818,11 +111038,11 @@ function readPad() {
   } else if (P.edge("r3") && free) doSide();
   if (P.edge("up")) {
     if (free && _s32b && !_s32b.hidden) openStore32();
-    else PF.up = now;
+    else PADF9.up = now;
   }
   /* a tap honks, holding it gets your phone out */
-  if (PF.up && P.down("up") && now - PF.up > 450) PF.up = 0, PF.chk = 0, phoneScr && phoneScr.toggle();
-  else if (PF.up && !P.down("up")) PF.up = 0, padKey("KeyO");
+  if (PADF9.up && P.down("up") && now - PADF9.up > 450) PADF9.up = 0, PADF9.chk = 0, phoneScr && phoneScr.toggle();
+  else if (PADF9.up && !P.down("up")) PADF9.up = 0, padKey("KeyO");
   if (P.edge("down")) padKey("KeyU");
   if (P.edge("left") && play) resetCar();
   if (P.edge("right")) padKey("KeyT");
@@ -110849,23 +111069,23 @@ function readPad() {
 }
 /* ---------- the controller, out of the car. On a console there's no touchscreen or keyboard to fall back on, so everything has a button:
    sticks to walk and look, and a pointer for phones, shops and anything else that opens on the screen ---------- */
-var XBOX = /\bxbox\b/i.test(navigator.userAgent), PF = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
+var XBOX = /\bxbox\b/i.test(navigator.userAgent), PADF9 = { t: 0, on: false, x: 0, y: 0, down: null, cap: null, el: null, auto: false, chk: 0, man: false, held: {}, looked: false, up: 0 };
 var PAD_PTR = 7777;
 /* press and let go of a key along with a button */
 function padHold(code, on) {
-  if (!!PF.held[code] === !!on) return;
-  PF.held[code] = !!on;
+  if (!!PADF9.held[code] === !!on) return;
+  PADF9.held[code] = !!on;
   try {
     dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code, bubbles: true }));
   } catch {
   }
 }
 function padLetGo() {
-  for (const c in PF.held) if (PF.held[c]) padHold(c, false);
-  if (PF.walk) PF.walk = false, footJoy.x = footJoy.y = 0;
-  if (PF.looked) PF.looked = footJoy.look = false;
-  if (PF.run) PF.run = touchKeys.fRun = false;
-  if (PF.atk) PF.atk = touchKeys.fAtk = false;
+  for (const c in PADF9.held) if (PADF9.held[c]) padHold(c, false);
+  if (PADF9.walk) PADF9.walk = false, footJoy.x = footJoy.y = 0;
+  if (PADF9.looked) PADF9.looked = footJoy.look = false;
+  if (PADF9.run) PADF9.run = touchKeys.fRun = false;
+  if (PADF9.atk) PADF9.atk = touchKeys.fAtk = false;
 }
 var padGame = () => !!(foot && (foot.claw || foot.cab || foot.dart || foot.cake || foot.bowl || foot.pool || foot.golf));
 /* something's open on the screen that wants pointing at: the phone, or a panel over the middle of the picture */
@@ -110875,7 +111095,7 @@ function padPanel() {
     if (padGame()) return false;
     for (const [fx, fy] of [[0.5, 0.45], [0.5, 0.72], [0.36, 0.5], [0.64, 0.5]]) {
       const el = document.elementFromPoint(innerWidth * fx, innerHeight * fy);
-      if (el && el !== canvas4 && el !== document.body && el !== document.documentElement && el !== PF.el && !el.closest("#hud,.leaflet-container") && getComputedStyle(el).pointerEvents !== "none") return true;
+      if (el && el !== canvas4 && el !== document.body && el !== document.documentElement && el !== PADF9.el && !el.closest("#hud,.leaflet-container") && getComputedStyle(el).pointerEvents !== "none") return true;
     }
   } catch {
   }
@@ -110883,12 +111103,12 @@ function padPanel() {
 }
 function padSend(type, el) {
   if (!el) return;
-  const o = { bubbles: true, cancelable: true, composed: true, clientX: PF.x, clientY: PF.y, screenX: PF.x, screenY: PF.y, view: window, button: type === "pointermove" ? -1 : 0, buttons: PF.down ? 1 : 0, pointerId: PAD_PTR, pointerType: "mouse", isPrimary: true, pressure: PF.down ? 0.5 : 0 };
+  const o = { bubbles: true, cancelable: true, composed: true, clientX: PADF9.x, clientY: PADF9.y, screenX: PADF9.x, screenY: PADF9.y, view: window, button: type === "pointermove" ? -1 : 0, buttons: PADF9.down ? 1 : 0, pointerId: PAD_PTR, pointerType: "mouse", isPrimary: true, pressure: PADF9.down ? 0.5 : 0 };
   el.dispatchEvent(type === "click" || /^mouse/.test(type) ? new MouseEvent(type, { ...o, button: 0 }) : new PointerEvent(type, o));
 }
 function padPointer(on) {
-  if (!PF.el) {
-    const el = PF.el = document.createElement("div");
+  if (!PADF9.el) {
+    const el = PADF9.el = document.createElement("div");
     el.style.cssText = "position:fixed;left:0;top:0;width:34px;height:34px;z-index:2147483000;pointer-events:none;will-change:transform";
     el.innerHTML = '<svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="13" fill="rgba(255,255,255,.16)" stroke="#111" stroke-width="5"/><circle cx="17" cy="17" r="13" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="17" cy="17" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/></svg>';
     el.hidden = true;
@@ -110899,48 +111119,48 @@ function padPointer(on) {
       const was = E[k];
       E[k] = function(id) {
         if (id !== PAD_PTR) return was.call(this, id);
-        if (k[0] === "h") return PF.cap === this;
-        PF.cap = k[0] === "s" ? this : null;
+        if (k[0] === "h") return PADF9.cap === this;
+        PADF9.cap = k[0] === "s" ? this : null;
       };
     }
   }
-  if (PF.on === on) return;
-  PF.on = on;
-  PF.el.hidden = !on;
+  if (PADF9.on === on) return;
+  PADF9.on = on;
+  PADF9.el.hidden = !on;
   if (on) {
     padLetGo();
     const r = phoneScr && phoneScr.open_ && document.querySelector(".ph-body"), b = r && r.getBoundingClientRect();
-    PF.x = b && b.width ? b.left + b.width / 2 : innerWidth / 2;
-    PF.y = b && b.width ? b.top + b.height * 0.6 : innerHeight / 2;
-  } else if (PF.down) {
-    padSend("pointercancel", PF.cap || PF.down);
-    PF.down = PF.cap = null;
+    PADF9.x = b && b.width ? b.left + b.width / 2 : innerWidth / 2;
+    PADF9.y = b && b.width ? b.top + b.height * 0.6 : innerHeight / 2;
+  } else if (PADF9.down) {
+    padSend("pointercancel", PADF9.cap || PADF9.down);
+    PADF9.down = PADF9.cap = null;
   }
 }
 function padPointerStep(P, dt) {
   const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, sx = dz2(P.val("lx")), sy = dz2(P.val("ly")), k = Math.max(innerWidth, innerHeight) * 0.62 * dt * (P.down("rt") ? 1.8 : 1), m = hyp2(sx, sy);
   if (m) {
-    PF.x = Math.max(2, Math.min(innerWidth - 3, PF.x + sx * m * k));
-    PF.y = Math.max(2, Math.min(innerHeight - 3, PF.y + sy * m * k));
+    PADF9.x = Math.max(2, Math.min(innerWidth - 3, PADF9.x + sx * m * k));
+    PADF9.y = Math.max(2, Math.min(innerHeight - 3, PADF9.y + sy * m * k));
   }
-  PF.el.style.transform = `translate(${PF.x - 17}px,${PF.y - 17}px)`;
-  const at = document.elementFromPoint(PF.x, PF.y);
-  if (m) padSend("pointermove", PF.cap || PF.down || at);
+  PADF9.el.style.transform = `translate(${PADF9.x - 17}px,${PADF9.y - 17}px)`;
+  const at = document.elementFromPoint(PADF9.x, PADF9.y);
+  if (m) padSend("pointermove", PADF9.cap || PADF9.down || at);
   if (P.edge("a") && at) {
-    PF.down = at;
-    PF.dx = PF.x;
-    PF.dy = PF.y;
+    PADF9.down = at;
+    PADF9.dx = PADF9.x;
+    PADF9.dy = PADF9.y;
     padSend("pointerdown", at);
     padSend("mousedown", at);
   }
-  if (P.up("a") && PF.down) {
-    const d = PF.down, t2 = PF.cap || at || d;
-    PF.down = null;
+  if (P.up("a") && PADF9.down) {
+    const d = PADF9.down, t2 = PADF9.cap || at || d;
+    PADF9.down = null;
     padSend("pointerup", t2);
     padSend("mouseup", t2);
-    PF.cap = null;
+    PADF9.cap = null;
     /* a press and release on the same thing is a click */
-    if (at && (at === d || d.contains(at) || at.contains(d)) && hyp2(PF.x - PF.dx, PF.y - PF.dy) < 24) {
+    if (at && (at === d || d.contains(at) || at.contains(d)) && hyp2(PADF9.x - PADF9.dx, PADF9.y - PADF9.dy) < 24) {
       const c = at.contains(d) ? d : at;
       padSend("click", c);
       const f = c.closest && c.closest("input,textarea,select");
@@ -110953,18 +111173,18 @@ function padPointerStep(P, dt) {
     let q = at;
     while (q && q !== document.body && !(q.scrollHeight > q.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(q).overflowY))) q = q.parentElement;
     if (q && q !== document.body) q.scrollTop += ry * 900 * dt;
-    else at.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: PF.x, clientY: PF.y, deltaY: ry * 700 * dt }));
+    else at.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: PADF9.x, clientY: PADF9.y, deltaY: ry * 700 * dt }));
   }
   if (P.edge("b")) {
     if (phoneScr && phoneScr.open_) phoneScr.toggle();
-    else if (PF.auto) {
+    else if (PADF9.auto) {
       /* its own close button if it has one, or Escape */
       let q = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45), x = null;
       while (q && q !== document.body && !x) x = [...q.querySelectorAll('[aria-label*="lose" i],[data-close],[class*="close" i],[class$="-x"]')].find((e) => e.getBoundingClientRect().width > 4 && /^(BUTTON|A)$/.test(e.tagName)), q = q.parentElement;
       x ? x.click() : padKey("Escape");
     }
-    PF.man = false;
-    PF.chk = 0;
+    PADF9.man = false;
+    PADF9.chk = 0;
   }
 }
 /* on foot. Returns true if it's dealt with everything */
@@ -110975,7 +111195,7 @@ function padOnFoot(P, dt) {
   };
   if (padGame()) {
     /* golf, darts, pool, bowling, the claw, arcade cabinets, cakes: the stick is the arrow keys, A is space, B leaves */
-    if (PF.walk) padLetGo();
+    if (PADF9.walk) padLetGo();
     padHold("ArrowLeft", sx < -0.35 || P.down("left"));
     padHold("ArrowRight", sx > 0.35 || P.down("right"));
     padHold("ArrowUp", sy < -0.35 || P.down("up"));
@@ -110989,24 +111209,25 @@ function padOnFoot(P, dt) {
   for (const c of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) padHold(c, false);
   if (footJoy.id == null) {
     const m = hyp2(sx, sy), k = m > 1 ? 1 / m : 1;
-    if (m || PF.walk) footJoy.x = sx * k, footJoy.y = sy * k, PF.walk = m > 0;
+    if (m || PADF9.walk) footJoy.x = sx * k, footJoy.y = sy * k, PADF9.walk = m > 0;
   }
   if (rx || ry) {
     footCam.yaw -= rx * Math.abs(rx) * 3 * dt;
     footCam.pitch = Math.max(fpOn() ? -1.2 : -0.35, Math.min(fpOn() ? 1.5 : 1.2, footCam.pitch + ry * Math.abs(ry) * 2 * dt));
-    PF.looked = footJoy.look = true;
-  } else if (PF.looked) PF.looked = footJoy.look = false;
+    PADF9.looked = footJoy.look = true;
+  } else if (PADF9.looked) PADF9.looked = footJoy.look = false;
   const run = P.down("lt") || P.down("l3") && !P.down("r3");
-  if (run !== !!PF.run) touchKeys.fRun = PF.run = run;
+  if (run !== !!PADF9.run) touchKeys.fRun = PADF9.run = run;
   const atk = P.down("rt");
-  if (atk && !PF.atk) PF.atk = touchKeys.fAtk = true, footAttack();
-  else if (!atk && PF.atk) PF.atk = touchKeys.fAtk = false;
+  if (atk && !PADF9.atk) PADF9.atk = touchKeys.fAtk = true, footAttack();
+  else if (!atk && PADF9.atk) PADF9.atk = touchKeys.fAtk = false;
   padHold("Space", P.down("a"));
   if (P.edge("b")) setSneak(!foot.sneak);
   if (P.edge("y")) footToggle();
   if (P.edge("x")) shown("fBuy") ? shopOpen() : food.held ? footEat() : shown("fPocket") ? pocketTap() : footToggle();
   if (P.edge("rb")) cycleFootWeapon();
   if (P.edge("lb") && shown("fPocket")) pocketTap();
+  if (P.edge("up")) dressNow9();
   if (P.edge("left") && shown("fHand")) handToggle();
   if (P.edge("right") && shown("fKiss")) try {
     kissPress();
@@ -111041,10 +111262,10 @@ function padGuide(show2) {
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
   const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
-  const key2 = [on, PF.on, !!foot, gm, stop9, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const key2 = [on, PADF9.on, !!foot, gm, stop9, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = PF.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
+    padGuideEl.innerHTML = PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), "Jump") + row(glyph("b"), "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -112835,7 +113056,7 @@ function renderSettings() {
       graphics: h4("Speed") + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
-      game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
+      game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
     /* Enter VR stays on top whenever this device can do it: it's the one people come looking for */
@@ -113687,6 +113908,8 @@ function startWorld(lat, lon, name = "") {
   W2.combo = 0;
   player.hp = HP_MAX;
   W2.me = ME_MAX;
+  W2.eatN = Math.max(70, need9("eatN"));
+  W2.drkN = Math.max(70, need9("drkN"));
   W2.downT = 0;
   W2.wreck = 0;
   hurtFlash = 0;
@@ -114892,7 +115115,8 @@ function updateHealth(dt) {
       W2.me = 45;
       hudMsg("YOU PULL YOURSELF TOGETHER · GO EAT SOMETHING", 2400);
     }
-  } else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8) W2.me = Math.min(50, W2.me + dt * 1);
+  } else if (mode === "world" && !paused && W2.me < 50 && meCalm > 8 && !(needOn9() && need9("eatN") * need9("drkN") === 0)) W2.me = Math.min(50, W2.me + dt * 1);
+  needStep9(dt);
 }
 var smoke = { t: 0 };
 function smokeStep(dt) {
@@ -114905,23 +115129,24 @@ function smokeStep(dt) {
 function smokePuff(x, y, z, vx, vz, col3) {
   tyres && tyres.puff(x, y, z, vx * 1.6, 2.3, vz * 1.6, col3, 0.8, 0.6, 2.7, 1.5);
 }
-/* ---------- health, car, gas and nitro: one small plate by the speedo, in the same style as the road signs. Each has its sign and a strip of
-   road that fills up. It's a single picture, painted again only when something on it has moved by at least a pixel. (It was twelve pieces
-   of page, about fifteen changes to them every frame, and glows that never stopped moving) ---------- */
-var HBAR = { el: null, w: 0, h: 0, rows: 0, last: [], ghost: null, hold: [0, 0] };
+/* ---------- the bars by the speedo. Every one has its picture, its name and how much is left, so there's nothing to work out. Only what matters right now is
+   there: health, food and water on foot, and the car's own when you're in it. It's a single picture, painted again only when a number on it changes ---------- */
+var HBAR = { el: null, w: 0, h: 0, last: "", ghost: null, hold: [0, 0] };
 var HBAR_ICON = {
-  hp: "M10 16.4 4.6 11C2.2 8.6 3.4 4.6 6.6 4.6c1.6 0 2.7.9 3.4 2.2.7-1.3 1.8-2.2 3.4-2.2 3.2 0 4.4 4 2 6.4z",
-  car: "M3.6 10.6 5.3 6q.5-1.3 1.9-1.3h5.6q1.4 0 1.9 1.3l1.7 4.6v5h-2.6V14H6.2v1.6H3.6zM6 9.6h8l-1.1-3.1H7.1z",
-  gas: "M4.6 4.2h6.6v5.2h.9q1.4 0 1.4 1.4v2.4q0 .7.6.7t.6-.7V8.6l-1.6-1.6 1-1 2.1 2.1v5.2q0 2.1-2.1 2.1t-2.1-2.1v-2.4h-.8v4.9H4.6zM6 5.8v2.8h3.8V5.8z",
-  batt: "M3.4 6.4h11.8v2h1.6v3.4h-1.6v2H3.4zM8.9 7.6 6.6 10.6h2l-.6 2.2 2.8-3.2h-2z",
-  nos: "M11.6 3 4.8 11.2h4L7.6 17l7-8.6h-4.1z"
+  hp: "M10 16.8 4 10.7C1.7 8.2 2.9 4 6.4 4c1.6 0 2.8.9 3.6 2.2C10.8 4.9 12 4 13.6 4c3.5 0 4.7 4.2 2.4 6.7z",
+  food: "M12.2 2.8c2.9 0 5 2.1 5 4.8 0 3-2.4 5.2-5.6 5.2-.9 0-1.7-.2-2.4-.4l-2.4 2.4c.4.9.1 1.9-.6 2.3-.8.4-1.7 0-1.9-.8-.8-.1-1.3-1-.9-1.9.4-.8 1.4-1.1 2.3-.7l2.3-2.4c-.4-.8-.6-1.6-.6-2.6 0-3.400 1.900-5.900 4.800-5.900z",
+  water: "M10 2.400C12.900 6.200 15.400 9 15.400 12a5.400 5.400 0 0 1-10.800 0C4.600 9 7.100 6.200 10 2.400z",
+  car: "M3 10.600 4.900 5.700q.5-1.300 1.900-1.300h6.400q1.400 0 1.900 1.300L17 10.600v5.400h-2.800v-1.700H5.800V16H3zM5.600 9.600h8.800l-1.200-3.300H6.800z",
+  gas: "M4 3.400h7.200v5.600h1q1.500 0 1.500 1.500v2.600q0 .8.7.8t.7-.8V8.300l-1.800-1.800 1.100-1.100 2.300 2.300v5.500q0 2.300-2.300 2.300t-2.300-2.300v-2.600h-.9v6H4zM5.600 5.200v3h4v-3z",
+  batt: "M2.600 6h12.600v2.200h1.800v3.600h-1.800V14H2.600zM8.800 7.100 6.300 10.400h2.200L7.800 13l3.100-3.500H8.700z",
+  nos: "M11.800 2.400 4.400 11.200h4.400L7.400 17.600l7.700-9.300h-4.500z"
 };
 function barsDraw(c, L) {
-  const H9 = HBAR, dpr = Math.min(2, window.devicePixelRatio || 1), P = 6, G5 = 6, R5 = 18, one = L.length % 2, rows = Math.ceil(L.length / 2), h = P * 2 + rows * R5 + (rows - 1) * 5;
-  if (H9.rows !== rows) H9.rows = rows, c.style.height = h + "px";
+  const H9 = HBAR, dpr = Math.min(2.5, window.devicePixelRatio || 1), P = 7, GX = 10, CH = 23, GY = 4, one = L.length % 2, rows = Math.ceil(L.length / 2), h = P * 2 + rows * CH + (rows - 1) * GY;
+  if (H9.h !== h) H9.h = h, c.style.height = h + "px";
   const W3 = Math.round(H9.w * dpr), H3 = Math.round(h * dpr);
   if (c.width !== W3 || c.height !== H3) c.width = W3, c.height = H3;
-  const x = c.getContext("2d"), w2 = H9.w, box9 = (a, b, q, e, r, f) => {
+  const x = c.getContext("2d"), w2 = H9.w, pill = (a, b, q, e, r, f) => {
     x.beginPath();
     x.roundRect(a, b, q, e, r);
     x.fillStyle = f;
@@ -114929,60 +115154,27 @@ function barsDraw(c, L) {
   };
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.clearRect(0, 0, w2, h);
-  box9(0, 0, w2, h, 9, "rgba(18,20,24,.86)");
+  pill(0, 0, w2, h, 12, "rgba(14,16,21,.8)");
+  x.textBaseline = "alphabetic";
   L.forEach((q, i) => {
-    /* three of them: the first gets a row to itself */
-    const n = one ? i ? i + 1 : 0 : i, full = one && !i, cw2 = full ? w2 - P * 2 : (w2 - P * 2 - G5) / 2, a = P + (n % 2) * (cw2 + G5), b = P + (n >> 1) * (R5 + 5), bx2 = a + R5 + 4, bw = cw2 - R5 - 4, by = b + 3, bh = R5 - 6;
-    box9(a, b, R5, R5, 4, q.lit ? "#fff" : q.sign);
-    x.beginPath();
-    x.roundRect(a + 1.2, b + 1.2, R5 - 2.4, R5 - 2.4, 3);
-    x.strokeStyle = q.lit ? q.sign : "rgba(255,255,255,.9)";
-    x.lineWidth = 1;
-    x.stroke();
+    /* an odd one out gets the top row to itself */
+    const n = one ? i ? i + 1 : 0 : i, full = one && !i, cw2 = full ? w2 - P * 2 : (w2 - P * 2 - GX) / 2, a = P + (n % 2) * (cw2 + GX), b = P + (n >> 1) * (CH + GY), bx2 = a + 21, bw = cw2 - 21, by = b + 14, bh = 7, col3 = q.low ? "#ff5a4d" : q.c;
     x.save();
-    x.translate(a, b);
-    x.scale(R5 / 20, R5 / 20);
-    x.fillStyle = q.lit ? q.sign : q.ink || "#fff";
+    x.translate(a - 1, b + 2);
+    x.fillStyle = q.low && q.wink ? "#fff" : col3;
     x.fill(H9.P[q.icon], "evenodd");
     x.restore();
-    /* the road: tarmac, and the line down the middle where it's empty */
-    x.save();
-    x.beginPath();
-    x.roundRect(bx2, by, bw, bh, 3);
-    x.clip();
-    x.fillStyle = "#343941";
-    x.fillRect(bx2, by, bw, bh);
-    x.fillStyle = "rgba(255,255,255,.38)";
-    for (let d = bx2 + 4; d < bx2 + bw; d += 12) x.fillRect(d, by + bh / 2 - 0.75, 6, 1.5);
-    if (q.ghost > q.v) x.fillStyle = "#f7f8f5", x.fillRect(bx2, by, bw * q.ghost, bh);
-    const f = bw * q.v;
-    x.fillStyle = q.fill;
-    x.fillRect(bx2, by, f, bh);
-    if (q.icon === "nos") {
-      /* the arrows off a sharp bend */
-      x.beginPath();
-      x.rect(bx2, by, f, bh);
-      x.clip();
-      x.strokeStyle = q.on ? "#fff" : "rgba(0,0,0,.3)";
-      x.lineWidth = 2.6;
-      x.beginPath();
-      for (let d = bx2 + 3; d < bx2 + bw + 6; d += 9) x.moveTo(d, by - 1), x.lineTo(d + 4.5, by + bh / 2), x.lineTo(d, by + bh + 1);
-      x.stroke();
-    } else {
-      x.fillStyle = "rgba(18,20,24,.6)";
-      for (const k of [0.25, 0.5, 0.75]) x.fillRect(bx2 + bw * k - 0.6, by, 1.2, bh);
-    }
-    x.restore();
-    if (q.inf) {
-      x.fillStyle = "#fff";
-      x.font = "800 13px system-ui,sans-serif";
-      x.textAlign = "center";
-      x.textBaseline = "middle";
-      x.strokeStyle = "rgba(18,20,24,.85)";
-      x.lineWidth = 3;
-      x.strokeText("∞", bx2 + bw / 2, by + bh / 2 + 0.5);
-      x.fillText("∞", bx2 + bw / 2, by + bh / 2 + 0.5);
-    }
+    x.font = "700 9.5px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+    x.textAlign = "left";
+    x.fillStyle = "rgba(255,255,255,.82)";
+    x.fillText(q.name, bx2, b + 10);
+    x.textAlign = "right";
+    x.font = "800 10.5px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+    x.fillStyle = q.low ? "#ff8a80" : "#fff";
+    x.fillText(q.inf ? "∞" : q.on ? "GO!" : String(q.n), bx2 + bw, b + 10.5);
+    pill(bx2, by, bw, bh, bh / 2, "rgba(255,255,255,.16)");
+    if (q.ghost > q.v) pill(bx2, by, Math.max(bh, bw * q.ghost), bh, bh / 2, "rgba(255,255,255,.85)");
+    if (q.v > 4e-3) pill(bx2, by, Math.max(bh, bw * q.v), bh, bh / 2, q.on ? "#fff" : col3);
   });
 }
 function barsHud(dt) {
@@ -114993,13 +115185,13 @@ function barsHud(dt) {
     H9.P = Object.fromEntries(Object.entries(HBAR_ICON).map(([k, d]) => [k, new Path2D(d)]));
     const fit = () => {
       const w2 = H9.el.clientWidth;
-      if (w2 && w2 !== H9.w) H9.w = w2, H9.last.length = 0;
+      if (w2 && w2 !== H9.w) H9.w = w2, H9.last = "";
     };
     new ResizeObserver(fit).observe(H9.el);
     fit();
   }
   if (!H9.w || vr.presenting) return;
-  const world2 = mode === "world", inv = invincible(), cl = (v) => Math.max(0, Math.min(1, v)), me = cl((W2.me ?? ME_MAX) / ME_MAX), hp = cl((player.hp ?? HP_MAX) / HP_MAX), gas = world2 && !isPed(player.model), fu = cl(player.fuel ?? 1), bo = cl(player.boost || 0), elec = !!(player.stats && player.stats.electric), wink = Math.floor(performance.now() / 420) & 1;
+  const world2 = mode === "world", inv = invincible(), cl = (v) => Math.max(0, Math.min(1, v)), me = cl((W2.me ?? ME_MAX) / ME_MAX), hp = cl((player.hp ?? HP_MAX) / HP_MAX), gas = world2 && !foot && !isPed(player.model), wink = Math.floor(performance.now() / 420) & 1;
   /* what you just lost shows white for a moment, then drains away */
   if (!H9.ghost) H9.ghost = [me, hp];
   [me, hp].forEach((v, i) => {
@@ -115009,20 +115201,77 @@ function barsHud(dt) {
       if (H9.ghost[i] <= v) H9.hold[i] = 0.45;
     }
   });
-  /* has anything moved? */
-  const q9 = H9.w * 0.42, K4 = [world2 ? 1 : 0, gas ? 1 : 0, elec ? 1 : 0, inv ? 1 : 0, S.infGas ? 1 : 0, player.infBoost ? 1 : 0, player.boosting ? 1 : 0, world2 ? Math.ceil(me * q9) : 0, world2 ? Math.ceil(hp * q9) : 0, world2 ? Math.ceil(H9.ghost[0] * q9) : 0, world2 ? Math.ceil(H9.ghost[1] * q9) : 0, gas ? Math.ceil(fu * q9) : 0, Math.ceil(bo * q9), world2 && (!inv && (me < 0.25 || hp < 0.25) || gas && !S.infGas && fu < 0.2) ? wink : 2];
-  let same = K4.length === H9.last.length;
-  for (let i = 0; same && i < K4.length; i++) same = K4[i] === H9.last[i];
-  if (same) return;
-  H9.last = K4;
-  const lv = (v, c) => inv ? "#2aa58a" : v < 0.25 ? "#e23b2e" : v < 0.5 ? "#ef8a1d" : c, L = [];
+  const L = [], add = (icon, name, v, c, low, inf, ghost, on) => {
+    const n = Math.ceil(v * 100 - 1e-6), l2 = !inf && n < low;
+    L.push({ icon, name, n, v: inf ? 1 : n / 100, c, low: l2, wink: l2 ? wink : 0, inf: !!inf, ghost: inf || !ghost ? 0 : Math.ceil(ghost * 100) / 100, on: !!on });
+  };
   if (world2) {
-    L.push({ icon: "hp", v: inv ? 1 : me, ghost: inv ? 0 : H9.ghost[0], fill: lv(me, "#1fa463"), sign: !inv && me < 0.25 ? "#c8281e" : "#00693e", inf: inv, lit: !inv && me < 0.25 && wink });
-    L.push({ icon: "car", v: inv ? 1 : hp, ghost: inv ? 0 : H9.ghost[1], fill: lv(hp, "#3b82d6"), sign: !inv && hp < 0.25 ? "#c8281e" : "#1b5aa6", inf: inv, lit: !inv && hp < 0.25 && wink });
+    add("hp", "HEALTH", me, "#3ddc84", 25, inv, H9.ghost[0]);
+    if (!foot) add("car", "CAR", hp, "#a9bdd6", 25, inv, H9.ghost[1]);
   }
-  if (gas) L.push({ icon: elec ? "batt" : "gas", v: S.infGas ? 1 : fu, fill: S.infGas ? "#2aa58a" : fu < 0.2 ? "#e23b2e" : "#f4b71e", sign: !S.infGas && fu < 0.2 ? "#c8281e" : "#f4b71e", ink: !S.infGas && fu < 0.2 ? "#fff" : "#1b1e24", inf: S.infGas, lit: !S.infGas && fu < 0.2 && wink });
-  L.push({ icon: "nos", v: player.infBoost ? 1 : bo, fill: player.boosting ? "#ff7a2e" : "#d9531e", sign: "#d9531e", inf: player.infBoost, on: player.boosting, lit: player.boosting });
+  if (gas) add(player.stats && player.stats.electric ? "batt" : "gas", player.stats && player.stats.electric ? "BATTERY" : "GAS", cl(player.fuel ?? 1), "#ffc832", 20, S.infGas);
+  if (!foot) add("nos", "NITRO", cl(player.boost || 0), "#b388ff", 0, player.infBoost, 0, player.boosting);
+  if (needOn9()) add("food", "FOOD", need9("eatN") / 100, "#ff9d42", 20, inv), add("water", "WATER", need9("drkN") / 100, "#45bdff", 20, inv);
+  /* has anything changed? */
+  let k = "";
+  for (const q of L) k += q.icon + q.n + (q.inf ? "i" : "") + (q.on ? "o" : "") + q.wink + Math.round(q.ghost * 100) + ",";
+  if (k === H9.last) return;
+  H9.last = k;
   barsDraw(H9.el, L);
+}
+/* ---------- hunger and thirst. They run down slowly while you play (a full stomach lasts about 40 minutes, a drink about 30), food fills one and drinks
+   the other. Run out and you lose a little health, never enough to kill you. Can be switched off in Settings › Game ---------- */
+var NEED9 = { said: [0, 0], t: 0 };
+var needOn9 = () => S.needs !== false && mode === "world";
+var need9 = (k) => Math.max(0, Math.min(100, W2[k] ?? 100));
+function needFeed9(food2, drink) {
+  if (food2) W2.eatN = Math.min(100, need9("eatN") + food2);
+  if (drink) W2.drkN = Math.min(100, need9("drkN") + drink);
+}
+/* what a whole one of these does for you */
+function needOf9(it) {
+  if (!it || isSmoke(it) || /gum|cologne|soap|shampoo/.test(it.id || "")) return [0, 0];
+  const hp = it.hp || 0;
+  if (it.kind === "drink") return [Math.min(20, hp * 0.6), it.drunk ? 18 : 48];
+  if (it.kind === "gadget" || it.kind === "use") return [0, 0];
+  const wet = /apple|orange|grape|melon|banana|berr|pear|peach|soup|salad|ice|popsicle|smoothie|juice/i.test((it.id || "") + " " + (it.name || ""));
+  return [Math.max(12, Math.min(75, hp * 1.6)), wet ? 12 : 0];
+}
+function needStep9(dt) {
+  if (!needOn9() || paused || W2.spawning || W2.downT > 0 || W2.sleep || invincible()) return;
+  const run = foot && !foot.anim && foot.sp > 4.5 ? 1.7 : 1;
+  W2.eatN = Math.max(0, need9("eatN") - dt * run * 100 / 2400);
+  W2.drkN = Math.max(0, need9("drkN") - dt * run * 100 / 1800);
+  [["eatN", "🍗 YOU'RE GETTING HUNGRY · EAT SOMETHING", "🍗 YOU'RE STARVING"], ["drkN", "💧 YOU'RE GETTING THIRSTY · HAVE A DRINK", "💧 YOU'RE PARCHED"]].forEach(([k, a, b], i) => {
+    const v = W2[k], l2 = v <= 0 ? 2 : v < 20 ? 1 : 0;
+    if (l2 > NEED9.said[i]) hudMsg(l2 > 1 ? b : a, 2200);
+    if (l2 !== NEED9.said[i] && (l2 > NEED9.said[i] || v > 26)) NEED9.said[i] = l2;
+  });
+  /* empty: down to a quarter of your health and no further. Well fed: you mend a bit further by yourself */
+  const out = (W2.eatN <= 0) + (W2.drkN <= 0), me = W2.me ?? ME_MAX;
+  if (out && me > ME_MAX * 0.25) W2.me = Math.max(ME_MAX * 0.25, me - dt * 0.35 * out);
+  else if (W2.eatN > 55 && W2.drkN > 55 && meCalm > 8 && me >= 50 && me < ME_MAX * 0.8) W2.me = Math.min(ME_MAX * 0.8, me + dt * 0.6);
+}
+/* ---------- out of the shower (or the sea) and back into what you had on ---------- */
+function dressable9() {
+  return !!foot && !W2.showerP && !foot.swim && (W2.towelT > 0 || W2.swimT > 0 && !!(CLOTH_BY[(myDriver.look.wear || {}).under] || {}).swim);
+}
+function dressNow9() {
+  if (!dressable9()) return false;
+  W2.towelT = W2.swimT = 0;
+  W2.towelAt = null;
+  hudMsg("👕 DRESSED", 900);
+  try {
+    Audio2.thud && Audio2.thud(0.05);
+  } catch {
+  }
+  return true;
+}
+function dressBtn9() {
+  const b = NEED9.b || (NEED9.b = document.getElementById("fDress"));
+  if (!b) return;
+  const on = !vr.presenting && dressable9();
+  if (b.hidden === on) b.hidden = !on;
 }
 function updateHealthHud() {
   const v = hurtFlash > 0.01 ? Math.min(0.85, hurtFlash).toFixed(2) : "0";
@@ -115854,6 +116103,7 @@ addEventListener("blur", () => {
     }
   });
   press($("#fEat"), () => footEat());
+  press($("#fDress"), () => dressNow9());
   press($("#fPocket"), () => pocketTap());
   press($("#fBuy"), () => shopOpen());
   press($("#fJump"), () => footJump());
@@ -126623,6 +126873,8 @@ function fbLook(lk) {
 function footBody(dt) {
   const want = !!foot && myDriver.on !== false;
   if (!want) {
+    W2.towelT = 0;
+    dressBtn9();
     if (myWalker) {
       scene.remove(myWalker.d.g);
       try {
@@ -126638,6 +126890,7 @@ function footBody(dt) {
   W2.swimT = foot.swim ? 25 : Math.max(0, (W2.swimT || 0) - dt);
   /* out of the shower you're in a towel for a bit: till it's been a while, you've gone off somewhere, or you go for a swim */
   if (W2.towelT > 0 && ((W2.towelT -= dt) <= 0 || foot.swim || W2.showerP || !W2.towelAt || hyp2(foot.x - W2.towelAt[0], foot.z - W2.towelAt[1]) > 16)) W2.towelT = 0;
+  dressBtn9();
   const wash = !!W2.showerP, towel = !wash && W2.towelT > 0, undress = wash || towel || !!swimsuit && W2.swimT > 0, undN = wash ? 0 : towel ? 2 : undress ? 1 : 0;
   if (W2.undSent !== undN || undress && (W2.undT = (W2.undT || 0) - dt) <= 0) {
     W2.undSent = undN;
@@ -128323,6 +128576,10 @@ function biteDone(it, nb) {
   if (it.drunk) W2.drunk = Math.min(180, (W2.drunk || 0) + it.drunk / nb);
   if (it.dispo && it.dispo.smoke) W2.high = Math.min(360, (W2.high || 0) + it.dispo.smoke / nb);
   if (isSmoke(it)) return;
+  {
+    const [a, b] = needOf9(it);
+    needFeed9(a / nb, b / nb);
+  }
   try {
     Audio2.thud && Audio2.thud(it.kind === "drink" ? 0.04 : 0.08);
   } catch {
@@ -131561,6 +131818,7 @@ function footKey(e) {
   else if (e.code === "KeyQ" && !e.repeat) cycleFootWeapon();
   else if (e.code === "KeyH" && !e.repeat) handToggle();
   else if (e.code === "KeyE" && !e.repeat) footEat();
+  else if (e.code === "KeyZ" && !e.repeat) dressNow9();
   else if (e.code === "Digit4" && !e.repeat) pocketTap();
   else if (e.code === "KeyB" && !e.repeat) shopOpen();
   else if ((e.code === "KeyV" || e.code === "KeyC") && !e.repeat) fpToggle();
@@ -134568,6 +134826,8 @@ async function startModelWorld(m, data = null) {
   W2.combo = 0;
   player.hp = HP_MAX;
   W2.me = ME_MAX;
+  W2.eatN = Math.max(70, need9("eatN"));
+  W2.drkN = Math.max(70, need9("drkN"));
   W2.downT = 0;
   W2.wreck = 0;
   hurtFlash = 0;
@@ -156931,7 +157191,7 @@ function campBad(x, z) {
 }
 function campSnap(s, cash) {
   const [cla, clo] = world.unproj(player.x, player.z), far = hyp2(player.x - world.proj(s.la, s.lo)[0], player.z - world.proj(s.la, s.lo)[1]);
-  Object.assign(s, { at: Date.now(), hp: Math.round(player.hp ?? HP_MAX), fuel: +(player.fuel ?? 1).toFixed(3), me: Math.round(W2.me ?? ME_MAX), dist: Math.round(W2.dist || 0), t: +(daynight.t % 1).toFixed(4), car: far < 600 && !player.fly ? [+cla.toFixed(6), +clo.toFixed(6), +player.yaw.toFixed(3)] : null, gps: gps.active && gps.dest ? { d: [gps.dest[0], gps.dest[1]], l: String(gps.label || "").slice(0, 40) } : null });
+  Object.assign(s, { at: Date.now(), hp: Math.round(player.hp ?? HP_MAX), fuel: +(player.fuel ?? 1).toFixed(3), me: Math.round(W2.me ?? ME_MAX), eatN: Math.round(need9("eatN")), drkN: Math.round(need9("drkN")), dist: Math.round(W2.dist || 0), t: +(daynight.t % 1).toFixed(4), car: far < 600 && !player.fly ? [+cla.toFixed(6), +clo.toFixed(6), +player.yaw.toFixed(3)] : null, gps: gps.active && gps.dest ? { d: [gps.dest[0], gps.dest[1]], l: String(gps.label || "").slice(0, 40) } : null });
   if (cash) {
     s.cash = Math.floor(W2.score || 0);
     s.ss = campSes;
@@ -157062,6 +157322,7 @@ function campRoast() {
   }
   W2.roastT = performance.now() + 6e3;
   W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + 8);
+  needFeed9(12, 0);
   const r = Math.random();
   try {
     Audio2.chime(r < 0.2 ? 1 : 5);
@@ -157201,6 +157462,8 @@ function campArrive() {
     if (s.hp > 0) player.hp = Math.min(HP_MAX, s.hp);
     if (s.fuel != null) player.fuel = Math.max(0.12, s.fuel);
     if (s.me > 0) W2.me = Math.min(ME_MAX, s.me);
+    if (s.eatN != null) W2.eatN = Math.max(10, Math.min(100, +s.eatN || 0));
+    if (s.drkN != null) W2.drkN = Math.max(10, Math.min(100, +s.drkN || 0));
     W2.dist = s.dist || 0;
     if (s.cash > 0) W2.score = Math.max(W2.score || 0, s.cash);
     s.cash = 0;
@@ -162129,9 +162392,10 @@ function showerEnd() {
   foot.y = P.s.floor;
   foot.yaw = foot.body = P.s.yaw;
   if (myWalker) myWalker.d.g.visible = true;
-  W2.towelT = 45;
+  /* (in VR there's no button to tap, so you come out dressed) */
+  W2.towelT = vr.presenting ? 0 : 150;
   W2.towelAt = [foot.x, foot.z];
-  hudMsg("🧼 SQUEAKY CLEAN · FRESH TOWEL", 1600);
+  hudMsg(vr.presenting ? "🧼 SQUEAKY CLEAN" : PADF9.seen ? "🧼 SQUEAKY CLEAN · D-PAD UP TO GET DRESSED" : COARSE_MQ.matches ? "🧼 SQUEAKY CLEAN · TAP GET DRESSED" : "🧼 SQUEAKY CLEAN · Z TO GET DRESSED", 2600);
   return true;
 }
 /* scrubbing: arms up washing the hair, with a little sway */
