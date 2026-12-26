@@ -18036,6 +18036,7 @@ function buildingMaterials() {
   };
   for (const k in MATS3) snowify(MATS3[k], "bld", { up: [0.45, 0.72] });
   for (const k of ["res", "brick", "glass", "house", "shop", "stucco", "modern", "siding", "stone", "ind"]) if (MATS3[k] && MATS3[k].map && MATS3[k].map.userData.win) roomsBehindWindows(MATS3[k], MATS3[k].map.userData.win, k);
+  for (const k of ["res", "brick", "house", "stucco", "siding", "stone", "tiles", "metal", "flat"]) relief9(MATS3[k], "w-" + k, { bays: /^(res|brick|house|stucco|siding|stone)$/.test(k), k: k === "stone" || k === "brick" ? 0.05 : k === "flat" ? 0.02 : k === "tiles" ? 0.06 : 0.035 });
   return MATS3;
 }
 /* same materials, new pictures: one wall type at a time, a few frames apart, so crossing a border never hitches */
@@ -64078,6 +64079,125 @@ function macroTexture() {
   return cache2.macro = finish3(c, false);
 }
 
+/* ---------- relief: surfaces catch the light as if they had bumps ----------
+   Only close by (uRel9.y metres), fading out before it ends, so far-off ground and walls cost what they always did.
+   Ground, roads, pavements: one look-up in a small picture of slopes. Walls and roofs: two more looks at the picture they already have. */
+var REL9 = { value: new THREE20.Vector2(1, 40) };
+function slopes9(S9, h) {
+  /* how steep it is across and up at each dot. Pictures are stored top row first and used bottom row first, hence the flip */
+  const o = new Float32Array(S9 * S9 * 2), M9 = S9 - 1;
+  for (let y = 0; y < S9; y++) for (let x = 0; x < S9; x++) {
+    const i = ((M9 - y) * S9 + x) * 2, u = y - 1 & M9, d = y + 1 & M9, l = x - 1 & M9, r = x + 1 & M9;
+    o[i] = (h[y * S9 + r] - h[y * S9 + l]) * 0.5 + (h[u * S9 + r] - h[u * S9 + l] + h[d * S9 + r] - h[d * S9 + l]) * 0.25;
+    o[i + 1] = (h[u * S9 + x] - h[d * S9 + x]) * 0.5 + (h[u * S9 + r] - h[d * S9 + r] + h[u * S9 + l] - h[d * S9 + l]) * 0.25;
+  }
+  /* even them out: every surface uses the full range, whatever its picture's contrast */
+  let q = 0;
+  for (let i = 0; i < o.length; i++) q += o[i] * o[i];
+  const k = 0.36 / (Math.sqrt(q / o.length) || 1);
+  for (let i = 0; i < o.length; i++) o[i] = Math.max(-1, Math.min(1, o[i] * k));
+  return o;
+}
+function lum9(t2) {
+  const c = t2.image, S9 = c.width, d = c.getContext("2d").getImageData(0, 0, S9, S9).data, a = new Float32Array(S9 * S9), M9 = S9 - 1, b = new Float32Array(S9 * S9);
+  for (let i = 0; i < a.length; i++) a[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+  for (let y = 0; y < S9; y++) for (let x = 0; x < S9; x++) b[y * S9 + x] = a[y * S9 + x] * 0.4 + (a[y * S9 + (x + 1 & M9)] + a[y * S9 + (x - 1 & M9)] + a[(y + 1 & M9) * S9 + x] + a[(y - 1 & M9) * S9 + x]) * 0.15;
+  return b;
+}
+function slopeTex9(S9, A9, B9) {
+  const d = new Uint8Array(S9 * S9 * 4);
+  for (let i = 0; i < S9 * S9; i++) {
+    d[i * 4] = 127.5 + 127.5 * A9[i * 2];
+    d[i * 4 + 1] = 127.5 + 127.5 * A9[i * 2 + 1];
+    d[i * 4 + 2] = B9 ? 127.5 + 127.5 * B9[i * 2] : 128;
+    d[i * 4 + 3] = B9 ? 127.5 + 127.5 * B9[i * 2 + 1] : 255;
+  }
+  const t2 = new THREE20.DataTexture(d, S9, S9);
+  t2.wrapS = t2.wrapT = THREE20.RepeatWrapping;
+  t2.magFilter = THREE20.LinearFilter;
+  t2.minFilter = THREE20.LinearMipmapLinearFilter;
+  t2.generateMipmaps = true;
+  t2.anisotropy = Math.min(ANISO, 2);
+  t2.needsUpdate = true;
+  return t2;
+}
+var rel9 = (key, make) => cache2["rel_" + key] || (cache2["rel_" + key] = make());
+/* grass in the first two channels, bare earth in the other two: one look-up does for both */
+var groundRel9 = () => rel9("ground", () => {
+  const S9 = 512, g = lum9(grassTexture()), a = tileNoise(S9, 32, 301), b = tileNoise(S9, 64, 302), c = lum9(dirtTexture()), e = tileNoise(S9, 32, 303);
+  for (let i = 0; i < g.length; i++) {
+    g[i] = g[i] * 0.8 + a[i] * 0.22 + b[i] * 0.3;
+    c[i] = c[i] * 0.8 + e[i] * 0.45;
+  }
+  return slopeTex9(S9, slopes9(S9, g), slopes9(S9, c));
+});
+var rockRel9 = () => rel9("rock", () => {
+  const S9 = 512, g = lum9(rockTexture()), a = tileNoise(S9, 16, 311), b = tileNoise(S9, 32, 312);
+  for (let i = 0; i < g.length; i++) g[i] = g[i] * 0.9 + a[i] * 0.9 + b[i] * 0.5;
+  return slopeTex9(S9, slopes9(S9, g));
+});
+/* tarmac: small stones pressed into it */
+var tarRel9 = () => rel9("tar", () => {
+  const S9 = 256, M9 = S9 - 1, h = new Float32Array(S9 * S9), r = rng(321), a = tileNoise(S9, 16, 322);
+  for (let n = 0; n < 9e3; n++) {
+    const px = r() * S9, py = r() * S9, R9 = 1.3 + r() * 1.5, t2 = 0.5 + r() * 0.5;
+    for (let y = Math.floor(py - R9); y <= py + R9; y++) for (let x = Math.floor(px - R9); x <= px + R9; x++) {
+      const q = 1 - ((x - px) ** 2 + (y - py) ** 2) / (R9 * R9), i = (y & M9) * S9 + (x & M9);
+      if (q > 0) h[i] = Math.max(h[i], Math.sqrt(q) * t2);
+    }
+  }
+  for (let i = 0; i < h.length; i++) h[i] += a[i] * 0.8;
+  return slopeTex9(S9, slopes9(S9, h));
+});
+var paveRel9 = () => rel9("pave", () => slopeTex9(256, slopes9(256, lum9(pavingTexture()))));
+var concRel9 = () => rel9("conc", () => slopeTex9(256, slopes9(256, lum9(concreteTexture()))));
+var REL9_GLSL = `
+uniform vec2 uRel9;
+float relK9(float d) { return uRel9.x * (1.0 - smoothstep(0.5, 1.0, d / uRel9.y)); }
+/* tip the surface by how much its height changes from one dot of the screen to the next */
+vec3 relN9(vec3 N, vec3 vp, vec2 dH) {
+  vec3 sx = dFdx(vp), sy = dFdy(vp), R1 = cross(sy, N), R2 = cross(N, sx);
+  float det = dot(sx, R1);
+  return abs(det) < 1e-12 ? N : normalize(abs(det) * N - sign(det) * (dH.x * R1 + dH.y * R2));
+}`;
+/* kind "map": its own slope picture (tex, rep times finer than the colours, k metres high). kind "self": worked out from the colours */
+function relief9(m, key2, o) {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uRel9 = REL9;
+    if (o.tex) sh.uniforms.uSlope9 = { value: o.tex() };
+    const uv = o.bays ? "wallQ" : "vMapUv", f = (n) => n.toFixed(4);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>" + REL9_GLSL + (o.tex ? "\nuniform sampler2D uSlope9;" : ""));
+    const body = o.area ? `
+  { float rlD = length(vViewPosition), rlK = relK9(rlD); vec2 rlU = vSnW.xz / 9.0, rlX = dFdx(rlU), rlY = dFdy(rlU);
+    if (rlK > 0.004) {
+      vec4 q = texture2DGradEXT(uSlope9, rlU, rlX, rlY) * 2.0 - 1.0;
+      float gr = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+      vec2 s = mix(q.ba * 0.35, q.rg, gr) * rlK * ${f(o.k)};
+      normal = normalize(normal - (viewMatrix * vec4(s.x, 0.0, s.y, 0.0)).xyz);
+    } }` : o.tex ? `
+  { float rlD = length(vViewPosition), rlK = relK9(rlD); vec2 rlU = vMapUv * ${f(o.rep || 1)}, rlX = dFdx(rlU), rlY = dFdy(rlU);
+    vec3 rlV = -vViewPosition;
+    if (rlK > 0.004) {
+      vec2 s = (texture2DGradEXT(uSlope9, rlU, rlX, rlY).${o.ch || "rg"} * 2.0 - 1.0) * rlK * ${f(o.k * (o.size || 1) / (o.rep || 1))};
+      normal = relN9(normal, rlV, vec2(dot(s, rlX), dot(s, rlY)));
+    } }` : `
+  { float rlD = length(vViewPosition), rlK = relK9(rlD); vec2 rlX = dFdx(vMapUv), rlY = dFdy(vMapUv);
+    vec3 rlV = -vViewPosition;
+    if (rlK > 0.004) {
+      const float e = ${f(o.e || 0.003)};
+      float h0 = ${uv === "wallQ" ? "wallT.g" : "sampledDiffuseColor.g"}, hx = texture2DGradEXT(map, ${uv} + vec2(e, 0.0), rlX, rlY).g, hy = texture2DGradEXT(map, ${uv} + vec2(0.0, e), rlX, rlY).g;
+      vec2 s = clamp(vec2(hx - h0, hy - h0), -0.3, 0.3) * rlK * ${f(o.k)} / e;
+      normal = relN9(normal, rlV, vec2(dot(s, rlX), dot(s, rlY)));
+    } }`;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + body);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|rel9-" + key2;
+  m.needsUpdate = true;
+  return m;
+}
+
 // js/terrainmat.js
 init_season();
 var SEA_T = { value: 0 };
@@ -64096,11 +64216,11 @@ varying vec3 vTW; varying vec3 vTN; attribute float aDepth; varying float vDepth
 var VERT_POS = `#include <begin_vertex>
 vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal); vDepth = aDepth;`;
 var FRAG_DECL = `#include <common>
-uniform sampler2D uDirt, uRock, uMacro, uVerge; uniform vec3 uChunk; uniform float uSnow, uDormant, uAutumn, uSeaT; varying float vDepth;
+uniform sampler2D uDirt, uRock, uMacro, uVerge, uGndN, uRockN; uniform vec3 uChunk; vec3 rlG9 = vec3(0.0); uniform float uSnow, uDormant, uAutumn, uSeaT; varying float vDepth;
 // caustics: the bright, shifting net of light the waves focus onto a shallow seabed
 float cauN(vec2 p, float t) { vec2 q = p + vec2(sin(t * 0.7 + p.y * 0.35), cos(t * 0.6 + p.x * 0.31)) * 0.9; return abs(sin(q.x) * sin(q.y)); }
 float caustics(vec2 p, float t) { float a = cauN(p * 0.9, t), b = cauN(p * 1.31 + 7.1, -t * 1.15); return pow(1.0 - min(a, b), 7.0); }
-varying vec3 vTW; varying vec3 vTN;`;
+varying vec3 vTW; varying vec3 vTN;${REL9_GLSL}`;
 var LAWN_RGB = [0.245, 0.385, 0.105];
 var FRAG_COLOR = `{
   vec2 wp = vTW.xz; float gDist = distance(vTW, cameraPosition);
@@ -64160,6 +64280,17 @@ var FRAG_COLOR = `{
     col *= mix(vec3(1.0), vec3(0.5, 0.74, 0.76), smoothstep(0.4, 9.0, dz)) * mix(1.0, 0.45, deepK);
     col += vec3(0.7, 0.92, 0.95) * caustics(wp * 0.42 + vec2(sin(wp.y * 0.05), cos(wp.x * 0.05)) * 2.0, uSeaT) * 0.3 * smoothstep(0.3, 1.2, dz) * (1.0 - smoothstep(4.0, 26.0, dz));
   }
+  // the light catches tussocks, stones and ledges near you
+  { float k9 = relK9(gDist) * (1.0 - 0.75 * uSnow) * (1.0 - smoothstep(0.1, 1.2, vDepth));
+    if (k9 > 0.004) {
+      if (rk < 0.98) { vec4 q = texture2DGradEXT(uGndN, wp / 9.0, gx / 9.0, gy / 9.0) * 2.0 - 1.0; vec2 s = mix(q.rg * 0.42, q.ba * 0.5, dk) * (1.0 - rk); rlG9 = vec3(s.x, 0.0, s.y) * k9; }
+      if (rk > 0.02) {
+        vec3 an = abs(n); bool top = an.y > max(an.x, an.z), ax = an.x > an.z; vec2 rp = top ? wp : ax ? vTW.zy : vTW.xy, dy9 = vec2(dFdx(vTW.y), dFdy(vTW.y));
+        vec2 s = (texture2DGradEXT(uRockN, rp / 12.0, (top ? gx : vec2(ax ? gx.y : gx.x, dy9.x)) / 12.0, (top ? gy : vec2(ax ? gy.y : gy.x, dy9.y)) / 12.0).rg * 2.0 - 1.0) * rk * k9 * 0.7;
+        rlG9 += top ? vec3(s.x, 0.0, s.y) : ax ? vec3(0.0, s.y, s.x) : vec3(s.x, s.y, 0.0);
+      }
+    }
+  }
   diffuseColor.rgb *= col;
 }`;
 var INTERIOR_N = 24;
@@ -64167,16 +64298,16 @@ var INTERIOR = { uInA: { value: Array.from({ length: 24 }, () => new THREE21.Vec
 var INTERIOR_DECL = "uniform vec4 uInA[24]; uniform vec4 uInB[24]; uniform int uInN;";
 var INTERIOR_CUT = `for (int ii = 0; ii < 24; ii++) { if (ii >= uInN) break; vec4 IA = uInA[ii]; vec2 dd = WPOS.xz - IA.xy; float lx = dd.x * IA.z - dd.y * IA.w, lz = dd.x * IA.w + dd.y * IA.z; if (abs(lx) < uInB[ii].x && abs(lz) < uInB[ii].y) discard; }`;
 function terrainMaterial(opts = {}) {
-  const t2 = tex(), U3 = { uDirt: { value: t2.dirt }, uRock: { value: t2.rock }, uMacro: { value: t2.macro }, uVerge: { value: blank() }, uChunk: { value: new THREE21.Vector3(0, 0, 320) }, uSnow: SEASON.uSnow, uDormant: SEASON.uDormant, uAutumn: SEASON.uAutumn, uSeaT: SEA_T };
+  const t2 = tex(), U3 = { uDirt: { value: t2.dirt }, uRock: { value: t2.rock }, uMacro: { value: t2.macro }, uVerge: { value: blank() }, uChunk: { value: new THREE21.Vector3(0, 0, 320) }, uSnow: SEASON.uSnow, uDormant: SEASON.uDormant, uAutumn: SEASON.uAutumn, uSeaT: SEA_T, uGndN: { value: groundRel9() }, uRockN: { value: rockRel9() }, uRel9: REL9 };
   const m = new THREE21.MeshLambertMaterial({ vertexColors: true, map: opts.map || t2.grass });
   const frag = opts.plain ? FRAG_COLOR.replace("col *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);", "col *= mix(0.93, 1.05, lush);") : FRAG_COLOR;
   m.userData.U = U3;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U3, INTERIOR);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (dot(rlG9, rlG9) > 0.0) normal = normalize(normal - (viewMatrix * vec4(rlG9, 0.0)).xyz);");
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v9" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v10" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
@@ -71607,6 +71738,11 @@ var World = class {
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vInW;\n" + INTERIOR_DECL).replace("void main() {", "void main() {\n" + INTERIOR_CUT.replace(/WPOS/g, "vInW"));
       };
       am.customProgramCacheKey = () => (key2 ? key2.call(am) : "") + "-cut1";
+      relief9(am, "area", { area: 1, tex: groundRel9, k: 0.4 });
+      relief9(this.roadMat, "road", { tex: tarRel9, rep: 5, size: 9, k: 0.32 });
+      relief9(this.pathMat, "path", { tex: paveRel9, size: 4, k: 0.42 });
+      relief9(this.shoulderMat, "verge", { ch: "ba", tex: groundRel9, size: 7, k: 0.6 });
+      relief9(this.concreteMat, "conc", { tex: concRel9, size: 4, k: 0.35 });
     }
     this.treeMat = [worldMat({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), worldMat({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
     this.treeGeo = makeTreeGeo();
@@ -104880,7 +105016,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26h";
+var GAME_VER = "2026.12.25zi";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -104900,7 +105036,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -105528,6 +105664,7 @@ function applyQuality() {
   const hi = S.quality === "high";
   try {
     ROOM_ON.value = 1;
+    REL9.value.set(S.relief9 === false || LITE9 > 1 || S.gfxLvl >= 5 ? 0 : 1, headsetDev ? 22 : S.gfxLvl >= 4 ? 18 : LOW_END() ? 28 : 45);
     ROOM_FAR.value = LOW_END() ? S.gfxLvl >= 4 ? 45 : 70 : S.gfxLvl >= 4 ? 70 : S.gfxLvl >= 2 ? 110 : 140;
   } catch {
   }
@@ -118238,7 +118375,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -118383,6 +118520,7 @@ function renderSettings() {
     });
     el.querySelectorAll("[data-vrtab]").forEach((b) => b.onclick = () => window.open(location.href, "_blank"));
     el.querySelectorAll("[data-tog]").forEach((b) => b.onclick = () => {
+      if (b.dataset.tog === "relief9") setTimeout(applyQuality, 0);
       const k = b.dataset.tog;
       S[k] = !S[k];
       if (k === "storyMp") storyMpChanged();
