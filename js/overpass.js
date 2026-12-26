@@ -24021,10 +24021,11 @@ var init_lights = __esm({
           rec.meshes.push(m);
           return m;
         };
-        const lamps = [], GL = [];
+        const lamps = [], GL = [], LP9 = rec.lampP = [];
         /* a lamp: the glow at its head and the pool under it */
         const shine = (x, y, z, up2, w3) => {
           const on = 0.15 + hash9(x * 3 + z) * 0.75;
+          LP9.push([x, y + up2, z, 0.5 + on * 0.55]);
           GL.push([x, y + up2, z, 0, 0, 0, 2.1, 0, 0.8, 0.66, 0.42, on], [x, y + 0.09, z, 1, 0, 1, w3, w3, 0.5, 0.42, 0.3, on]);
         };
         const kerbOff = (x, z, preferYaw = null) => {
@@ -24171,7 +24172,7 @@ var init_lights = __esm({
               sigBulbs.push(matrix(px + Math.sin(yaw) * 0.36, py + ly, pz + Math.cos(yaw) * 0.36, yaw).clone());
               sigColors.push(COL.off.r.clone());
             }
-            sig.ap.push({ dx: a.dx, dz: a.dz, axis, base, n: heads.length + 1, st: "" });
+            sig.ap.push({ dx: a.dx, dz: a.dz, axis, base, n: heads.length + 1, st: "", hd: [heads[0][0], armY - 0.78, heads[0][1]] });
           }
           rec.sigs.push(sig);
         }
@@ -64227,6 +64228,65 @@ function relief9(m, key2, o) {
   return m;
 }
 
+/* ---------- wet streets ----------
+   Nothing's drawn twice: a wet road works out which bit of sky, sun or lamp it would show you, from sums. When it's dry the whole lot is one
+   "is it wet?" and out. uWet9: how wet, how hard it's raining, the time, how far off the raindrop rings go */
+var WET9 = { w: { value: new THREE20.Vector4(0, 0, 0, 16) }, p: { value: Array.from({ length: 8 }, () => new THREE20.Vector4()) }, c: { value: Array.from({ length: 8 }, () => new THREE20.Vector3()) }, n: { value: 0 } };
+var WET9_DECL = `
+uniform vec4 uWet9, uWLp[8]; uniform vec3 uWLc[8], uWTop, uWHor, uWSd, uWSc; uniform int uWLn; uniform sampler2D uWMac;
+/* rings from raindrops: each square of the ground has one going at any moment */
+vec2 wtRing(vec2 p, float t) {
+  vec2 i = floor(p); vec3 h = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9)))) * 43758.5453);
+  float a = fract(t + h.x), n = floor(t + h.x); vec2 q = p - i - 0.5 - (fract(h.yz + n * vec2(0.37, 0.61)) - 0.5) * 0.45; float r = length(q), b = r - a * 0.42;
+  return q / (r + 1e-3) * sin(b * 60.0) * (1.0 - smoothstep(0.0, 0.07, abs(b))) * (1.0 - a) * (1.0 - a);
+}`;
+function wet9(m, key2, o) {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, P9 = o.pos;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    Object.assign(sh.uniforms, { uWet9: WET9.w, uWLp: WET9.p, uWLc: WET9.c, uWLn: WET9.n, uWTop: U.uSkyTop, uWHor: U.uSkyHor, uWSd: U.uSunDir, uWSc: U.uSunCol, uWMac: { value: macroTexture() } });
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>" + WET9_DECL).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  float wtK = uWet9.x${o.mask ? ` * (${o.mask})` : ""};
+  if (wtK > 0.004) {
+    vec3 wtV = cameraPosition - ${P9}; float wtD = length(wtV); wtV /= wtD;
+    vec3 wtG = inverseTransformDirection(normalize(vNormal), viewMatrix); if (wtG.y < 0.0) wtG = -wtG;
+    float wtUp = smoothstep(0.8, 0.97, wtG.y); wtK *= wtUp;
+    vec3 wtN = inverseTransformDirection(normal, viewMatrix); if (wtN.y < 0.0) wtN = -wtN;
+    /* puddles: the low spots fill first and dry last */
+    float wtL = texture2D(uWMac, ${P9}.xz / 17.0).g * 0.62 + texture2D(uWMac, ${P9}.zx / 6.1).r * 0.38, wtE = mix(0.74, ${o.dry || "0.57"}, sqrt(wtK));
+    float wtP = smoothstep(wtE, wtE + 0.03, wtL) * smoothstep(0.985, 0.998, wtG.y) * step(0.02, wtK), wtRim = smoothstep(wtE - 0.09, wtE, wtL);
+    /* water fills the pores, so a wet road's smoother than a dry one, and a puddle's flat */
+    wtN = normalize(mix(wtN, wtG, max(0.72 * wtK, wtP)));
+    vec2 wtR = vec2(0.0);
+    if (uWet9.y > 0.04 && wtD < uWet9.w) {
+      wtR = wtRing(${P9}.xz * 2.6, uWet9.z * 1.35) + wtRing(${P9}.zx * 3.7 + 9.1, uWet9.z * 1.6);
+      wtR *= min(1.0, uWet9.y * 1.6) * (1.0 - smoothstep(0.5, 1.0, wtD / uWet9.w));
+      wtN = normalize(wtN + vec3(wtR.x, 0.0, wtR.y) * mix(0.05, 0.24, wtP));
+    }
+    normal = normalize((viewMatrix * vec4(wtN, 0.0)).xyz);
+    diffuseColor.rgb *= mix(1.0, mix(0.74, 0.42, wtP), wtK) * (1.0 - 0.18 * wtRim * wtK);
+    float wtF = 1.0 - max(dot(wtN, wtV), 0.0); wtF *= wtF * sqrt(wtF); wtF = mix(0.035, 0.1, wtP) + 0.9 * wtF * wtF;
+    vec3 wtRf = reflect(-wtV, wtN); wtRf.y = abs(wtRf.y);
+    /* low down there are houses and trees in the way of the sky */
+    vec3 wtS = mix(uWHor, uWTop, smoothstep(0.0, 0.55, wtRf.y)) * mix(0.42, 1.0, smoothstep(0.03, 0.3, wtRf.y + (wtL - 0.5) * 0.12));
+    wtS += uWSc * pow(max(dot(wtRf, uWSd), 0.0), mix(90.0, 700.0, wtP)) * mix(0.74, 5.0, wtP);
+    vec3 wtA = wtS * wtF * mix(0.72, 1.0, wtP) + uWHor * abs(wtR.x + wtR.y) * mix(0.05, 0.16, wtP);
+    /* lamps, traffic lights and cars: a long smear on wet tarmac, a sharper one in a puddle */
+    float wtH = max(length(wtRf.xz), 1e-3); vec2 wtX = wtRf.xz / wtH; float wtT = wtRf.y / wtH;
+    for (int i = 0; i < 8; i++) {
+      if (i >= uWLn) break;
+      vec3 q = uWLp[i].xyz - ${P9}; float al = dot(q.xz, wtX); if (al < 0.2 || q.y < 0.0) continue;
+      float sd = (q.x * wtX.y - q.z * wtX.x) / (uWLp[i].w * mix(1.0, 0.6, wtP) + 0.02 * al), dv = (wtT - q.y / al) / (mix(0.3, 0.1, wtP) * (0.25 + wtT) + 0.35 / (al + 1.0));
+      wtA += uWLc[i] * exp(-sd * sd - dv * dv) * mix(0.35, 1.0, wtP) * (0.12 + 0.88 * wtF) * (1.0 - smoothstep(25.0, 60.0, al));
+    }
+    totalEmissiveRadiance += wtA * wtK;
+  }`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + "|wet9-" + key2;
+  m.needsUpdate = true;
+  return m;
+}
+
 // js/terrainmat.js
 init_season();
 var SEA_T = { value: 0 };
@@ -71774,8 +71834,11 @@ var World = class {
       };
       am.customProgramCacheKey = () => (key2 ? key2.call(am) : "") + "-cut1";
       relief9(am, "area", { area: 1, tex: groundRel9, k: 0.4 });
+      wet9(am, "area", { pos: "vSnW", dry: "0.585", mask: "1.0 - smoothstep(0.03, 0.12, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))" });
       relief9(this.roadMat, "road", { tex: tarRel9, rep: 5, size: 9, k: 0.32 });
+      wet9(this.roadMat, "road", { pos: "vRW" });
       relief9(this.pathMat, "path", { tex: paveRel9, size: 4, k: 0.42 });
+      wet9(this.pathMat, "path", { pos: "vRW", dry: "0.6" });
       relief9(this.shoulderMat, "verge", { ch: "ba", tex: groundRel9, size: 7, k: 0.6 });
       relief9(this.concreteMat, "conc", { tex: concRel9, size: 4, k: 0.35 });
     }
@@ -105556,7 +105619,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25zj";
+var GAME_VER = "2026.12.25zk";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -105576,7 +105639,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, wetRoads: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -118915,7 +118978,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -119662,6 +119725,74 @@ function startMenu() {
 }
 var storyGrass = null;
 /* the blades of grass: how many there's room for, which way you're looking, and what's treading on them */
+/* ---------- what shines in a wet road: the nearest street lamps, traffic lights and cars. Picked five times a second, the cars' followed every frame ---------- */
+var WETL9 = { t: 0, L: [], time: 0 };
+var WETC9 = { r: [1, 0.07, 0.03], y: [1, 0.55, 0.04], g: [0.05, 0.95, 0.45], lamp: [1, 0.74, 0.42], tail: [1, 0.05, 0.03], head: [1, 0.92, 0.78] };
+function wetLights9(max, night) {
+  const L = [], cx = _camW.x, cz = _camW.z, R9 = 70, add2 = (x, y, z, c, k, w2, id, car, s) => {
+    const d = hyp2(x - cx, z - cz);
+    if (d < R9) L.push({ x, y, z, c, k, w: w2, id, car, s, d });
+  };
+  for (const rec of lights2.tiles.values()) {
+    if (rec._far) continue;
+    if (night > 0.05) for (const p of rec.lampP || []) if (Math.abs(p[0] - cx) < R9 && Math.abs(p[2] - cz) < R9) add2(p[0], p[1], p[2], WETC9.lamp, 0.95 * night * p[3], 0.4, p);
+    for (const s of rec.sigs) if (Math.abs(s.x - cx) < R9 && Math.abs(s.z - cz) < R9) for (const a of s.ap) {
+      const c = WETC9[String(a.st || "").toLowerCase()];
+      /* only the side it's facing */
+      if (c && a.hd && (cx - a.hd[0]) * a.dx + (cz - a.hd[2]) * a.dz > 0) add2(a.hd[0], a.hd[1], a.hd[2], c, 0.5 + 0.75 * night, 0.3, a);
+    }
+  }
+  if (night > 0.05) {
+    const one = (c) => {
+      if (!c || c.x == null || Math.abs(c.x - cx) > R9 || Math.abs(c.z - cz) > R9) return;
+      const fx = Math.sin(c.yaw || 0), fz = Math.cos(c.yaw || 0), front = (cx - c.x) * fx + (cz - c.z) * fz > 0 ? 1 : -1;
+      add2(c.x + fx * 2.1 * front, (c.y || 0) + 0.75, c.z + fz * 2.1 * front, front > 0 ? WETC9.head : WETC9.tail, (front > 0 ? 1.1 : 0.8) * night, 0.75, c, c, front);
+    };
+    if (!foot || player) one(player);
+    for (const t2 of W2.traffic || []) one(t2.car);
+    if (W2.remotes) for (const r of W2.remotes.values()) one(r.car || r);
+  }
+  L.sort((a, b) => a.d - b.d);
+  /* they fade out before they drop off the end of the list, so none of them blinks */
+  const end = L.length > max ? L[max].d : R9;
+  L.length = Math.min(L.length, max);
+  for (const l of L) l.k *= Math.max(0, Math.min(1, (end - l.d) / Math.max(3, end * 0.2)));
+  return L;
+}
+function wetStep9(dt) {
+  const w2 = WET9.w.value, lvl = S.gfxLvl, on = mode === "world" && S.wetRoads !== false && lvl < 5 && !(LITE9 > 1) && !W2.dive && !(foot && foot.room);
+  w2.x = on ? Math.max(0, Math.min(1, W2.wetK || 0)) * Math.max(0, 1 - SEASON.uSnow.value * 2.5) : 0;
+  if (w2.x < 4e-3) {
+    WET9.n.value = 0;
+    WETL9.L.length = 0;
+    return;
+  }
+  w2.y = W2.wx && W2.wx.rain || 0;
+  w2.z = WETL9.time = (WETL9.time + dt) % 600;
+  w2.w = lvl >= 4 ? 0 : LOW_END() ? 12 : 22;
+  if ((WETL9.t -= dt) <= 0) {
+    WETL9.t = 0.2;
+    const old = WETL9.L, was = new Map(old.map((l) => [l.id, l.a])), max = lvl >= 4 ? 3 : LOW_END() ? 4 : 6, L = WETL9.L = wetLights9(max, W2.lamp || 0), ids = new Set(L.map((l) => l.id));
+    for (const l of L) l.a = was.get(l.id) || 0;
+    /* two spare places, for the ones that have dropped off the list to finish fading in */
+    for (const l of old.filter((q) => !ids.has(q.id) && q.a > 0.015).sort((a, b) => b.a - a.a)) if (L.length < max + 2) l.k = 0, L.push(l);
+  }
+  let n = 0;
+  for (const l of WETL9.L) {
+    /* eased, so going past at speed they swell and sink instead of stepping */
+    l.a += (l.k - l.a) * Math.min(1, dt * 9);
+    if (l.car) {
+      const c = l.car, y9 = c.yaw || 0;
+      l.x = c.x + Math.sin(y9) * 2.1 * l.s;
+      l.y = (c.y || 0) + 0.75;
+      l.z = c.z + Math.cos(y9) * 2.1 * l.s;
+    }
+    WET9.p.value[n].set(l.x, l.y, l.z, l.w);
+    WET9.c.value[n].set(l.c[0] * l.a, l.c[1] * l.a, l.c[2] * l.a);
+    n++;
+  }
+  WET9.n.value = n;
+}
 var _grDir = null, _grSun = new THREE76.Vector3();
 function grassStep(G4, dt, on) {
   let lv = S.gfxLvl >= 0 ? S.gfxLvl : S.quality === "low" ? 3 : 1;
@@ -159090,6 +159221,12 @@ function frame(now) {
     }
   }
   try {
+    try {
+      wetStep9(paused ? 0 : dt);
+    } catch (e) {
+      WET9.w.value.x = 0;
+      if (!W2.wetFail) W2.wetFail = 1, console.warn("[overpass] wet roads:", e);
+    }
     updateWater(dt, { sun, hemi, skyTop: skyMat.uniforms.top.value, skyBottom: skyMat.uniforms.bottom.value, calm: S.quality !== "high" });
     if (mode === "world" && world.waterLod) world.waterLod(vr.presenting ? camera.getWorldPosition(_wlP) : camera.position, !!W2.dive || !!W2.camWasUnder);
   } catch (e) {
