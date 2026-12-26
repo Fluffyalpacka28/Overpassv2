@@ -9651,12 +9651,45 @@ function hairSpring9(u, dt, wx, wy, wz, yaw, e) {
 }
 var HAIR9_M = [];
 var HAIR9_G = /* @__PURE__ */ new Map();
-var hairMat9 = (one) => HAIR9_M[one | 0] || (HAIR9_M[one | 0] = new THREE12.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, side: (one | 0) === 1 ? THREE12.FrontSide : THREE12.DoubleSide }));
+/* the strands: one small grey picture, shared by every hairstyle there is, laid along the hair so its lines follow every wave and curl. It multiplies whatever
+   colour the hair already has */
+var STRAND9 = null;
+function strandTex9() {
+  if (STRAND9) return STRAND9;
+  const W9 = 256, H9 = 64, c = document.createElement("canvas"), x = (c.width = W9, c.height = H9, c.getContext("2d"));
+  let s = 77;
+  const R5 = () => (s = s * 16807 % 2147483647) / 2147483647;
+  x.fillStyle = "rgb(196,196,196)";
+  x.fillRect(0, 0, W9, H9);
+  /* clumps first, then single hairs over them, each wandering a little and meeting itself top and bottom */
+  for (let i = 0; i < 330; i++) {
+    const big = i < 46, a = R5() * W9, w2 = big ? 5 + R5() * 11 : 0.7 + R5() * 1.7, up = R5() < (big ? 0.5 : 0.46), k = big ? 0.07 + R5() * 0.1 : 0.16 + R5() * 0.34, am = R5() * 3.2, ph = R5() * 6.283;
+    x.strokeStyle = up ? `rgba(255,255,255,${k.toFixed(3)})` : `rgba(38,38,38,${(k * 0.95).toFixed(3)})`;
+    x.lineWidth = w2;
+    for (const o of [-W9, 0, W9]) {
+      if (o + a < -20 || o + a > W9 + 20) continue;
+      x.beginPath();
+      for (let j = -2; j <= 18; j++) {
+        const y = j / 16 * H9, X = o + a + Math.sin(j / 16 * 6.283 + ph) * am;
+        j < -1 ? x.moveTo(X, y) : x.lineTo(X, y);
+      }
+      x.stroke();
+    }
+  }
+  const t2 = STRAND9 = new THREE12.CanvasTexture(c);
+  t2.wrapS = t2.wrapT = THREE12.RepeatWrapping;
+  t2.anisotropy = 4;
+  return t2;
+}
+/* (1: passers-by, melted into one piece from far off, so no strands) */
+var hairMat9 = (one) => HAIR9_M[one | 0] || (HAIR9_M[one | 0] = new THREE12.MeshStandardMaterial({ vertexColors: true, ...(one | 0) === 1 ? {} : { map: strandTex9(), color: new THREE12.Color(1.32, 1.32, 1.32) }, roughness: 0.5, side: (one | 0) === 1 ? THREE12.FrontSide : THREE12.DoubleSide }));
 var H9P = Math.PI;
 function hairKit(S2, o) {
   /* W: how loose each corner is; hang: 1 while we're making something that hangs; top9: where it starts to */
   const W3 = [];
   let hang = 0, top9 = 0.03;
+  const UV9 = [];
+  let uv9 = [1, 1];
   const P = [], N2 = [], C2 = [], I = [], lin = (h) => {
     const c = new THREE12.Color(h);
     return [c.r, c.g, c.b];
@@ -9676,6 +9709,7 @@ function hairKit(S2, o) {
       P.push(q[0], q[1], q[2]);
       W3.push(q[4] !== void 0 ? q[4] : hang ? Math.min(1.5, Math.max(0, (top9 - q[1]) / 0.34) ** 1.35) : 0);
       C2.push(q[3][0], q[3][1], q[3][2]);
+      if (!lo) UV9.push(i / nu * uv9[0], j / nv * uv9[1]);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const k = j * w2 + i, F3 = flip ? [k, k + 1, k + w2, k + 1, k + w2 + 1, k + w2] : [k, k + w2, k + 1, k + 1, k + w2, k + w2 + 1];
@@ -9698,6 +9732,9 @@ function hairKit(S2, o) {
   const EDGE = {
     crop: [[0, 0.78], [0.5, 0.84], [0.85, 1], [1.02, 1.36], [1.22, 1.72], [1.42, 1.62], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [H9P, 2.08]],
     cover: [[0, 0.74], [0.5, 0.86], [0.95, 1.3], [1.25, 1.85], [1.7, 2.1], [2.3, 2.15], [H9P, 2.18]],
+    /* parted in the middle and falling away to the temples; veeb is the same with that side behind the ear */
+    vee: [[0, 0.64], [0.2, 0.76], [0.5, 1.0], [0.8, 1.32], [1.1, 1.75], [1.7, 2.1], [2.3, 2.15], [H9P, 2.18]],
+    veeb: [[0, 0.64], [0.2, 0.76], [0.5, 0.96], [0.8, 1.2], [1.08, 1.4], [1.4, 1.35], [1.85, 1.75], [2.3, 2.05], [H9P, 2.14]],
     back: [[0, 0.72], [0.5, 0.82], [0.9, 1.1], [1.2, 1.5], [1.5, 1.36], [1.85, 1.72], [2.3, 2.02], [H9P, 2.12]],
     peak: [[0, 0.8], [0.22, 0.68], [0.55, 0.74], [0.85, 0.98], [1.02, 1.36], [1.22, 1.62], [1.42, 1.56], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [H9P, 2.08]]
   };
@@ -9732,10 +9769,11 @@ function hairKit(S2, o) {
     cap(q = {}) {
       const nu = lo ? 32 : q.nu || 48, nv = lo ? 8 : q.nv || 12, N9 = q.N || 15, top = hat ? Math.min(q.top ?? 0.014, 5e-3) : q.top ?? 0.014, side = hat ? Math.min(q.side ?? 8e-3, 5e-3) : q.side ?? 8e-3, back = hat ? Math.min(q.back ?? side, 6e-3) : q.back ?? side, rid = q.rid ?? 2e-3, bg = q.bang, sw = q.sw || 0, curl = hat ? Math.min(q.curl || 0, 4e-3) : q.curl || 0, cn = q.cn || 1;
       hang = 0;
+      uv9 = [11, 1];
       K.last = { top, side, back, N: N9, sw, curl };
       grid(nu, nv, (i, j, u, v) => {
         const az = (u * 2 - 1) * H9P, aa = Math.abs(az), cz = Math.cos(az), front = Math.max(0, cz);
-        let E2 = edgeAt(q.e, az) + (q.dn || 0) * fr(1.7, 2.4, aa), loose = 0;
+        let E2 = (q.ear ? edgeAt(q.e, az) + (edgeAt(q.e2 || "back", az) - edgeAt(q.e, az)) * fr(0.35, 1.0, az * q.ear) * fr(2.9, 2.4, aa) : edgeAt(q.e, az)) + (q.dn || 0) * fr(1.7, 2.4, aa), loose = 0;
         const cl2 = Math.sin(az * N9 * 0.5 + sw), jag = q.jag ?? 0.035;
         if (bg) {
           const w2 = bg.w ?? 0.9, a2 = az - (bg.x || 0), m = fr(w2, w2 * 0.72, Math.abs(a2));
@@ -9795,6 +9833,7 @@ function hairKit(S2, o) {
     fall(q = {}) {
       const CP9 = K.last || { back: 0.011 };
       hang = 1;
+      uv9 = [9, 1 + (q.len ?? 0.27) * 3];
       const nu = lo ? 26 : q.nu || 42, nv = ((lo ? 0.7 : 1) * (q.nv || (q.wave ? 16 : 10)) | 0) + (lo ? 1 : 3), zB = Math.max(0.106, -scalp(H9P, 1.45, CP9.back)[2]), a0 = q.a0 ?? 0.95, rx = F4.rx + (q.off ?? 0.013), CP = K.last || { top: 0.013, side: 0.011, back: 0.011, N: 15, sw: 0 }, N9 = q.N || 11, wk = q.wk || 62;
       /* (passers-by get melted into one piece, so theirs has an inside of its own; everybody else's is just drawn from both sides) */
       for (const inside of lo ? [false, true] : [false]) grid(nu, nv, (i, j, u, v) => {
@@ -9827,6 +9866,7 @@ function hairKit(S2, o) {
     /* rings along a curve: [x, y, z, radius]. plait: how many crossings; flat; n sides, m rings */
     tail(pts, q = {}) {
       hang = q.still ? 0 : 1;
+      uv9 = [Math.max(1, Math.round(Math.max(...pts.map((e) => e[3])) * 70)), 1 + pts.length * 0.3];
       const n = lo ? Math.min(6, q.n || 9) : q.n || 9, m = Math.max(3, (lo ? 0.6 : 1) * (q.m || (q.plait ? q.plait * 5 : 14)) | 0), at = (t2) => {
         const f = t2 * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), r = f - i, g = (k, c) => pts[Math.max(0, Math.min(pts.length - 1, k))][c];
         return [0, 1, 2, 3].map((c) => 0.5 * (2 * g(i, c) + (g(i + 1, c) - g(i - 1, c)) * r + (2 * g(i - 1, c) - 5 * g(i, c) + 4 * g(i + 1, c) - g(i + 2, c)) * r * r + (3 * g(i, c) - g(i - 1, c) - 3 * g(i + 1, c) + g(i + 2, c)) * r * r * r));
@@ -9839,6 +9879,13 @@ function hairKit(S2, o) {
         x = x.map((e, k) => e - d[k] * dt);
         l = Math.hypot(...x) || 1;
         x = x.map((e) => e / l);
+        if (q.nrm) {
+          /* lying on something: its broad side turns to face away from it */
+          const m9 = q.nrm(p);
+          x = [m9[1] * d[2] - m9[2] * d[1], m9[2] * d[0] - m9[0] * d[2], m9[0] * d[1] - m9[1] * d[0]];
+          l = Math.hypot(...x) || 1;
+          x = x.map((e) => -e / l);
+        }
         const z = [d[1] * x[2] - d[2] * x[1], d[2] * x[0] - d[0] * x[2], d[0] * x[1] - d[1] * x[0]], an = u * 6.283, sa = Math.sin(an), ca = Math.cos(an);
         const hx = q.helix ? Math.max(0, p[3]) * q.helix[1] * Math.min(1, t2 * 6) : 0, ha = q.helix ? t2 * q.helix[0] * 6.283 + (q.ph || 0) : 0;
         let r = Math.max(0, p[3]) * (q.helix ? 0.78 : 1), sh2 = 0.66 + 0.24 * Math.cos(an * 3 + t2 * 2) + 0.16 * (nz(i, 3) - 0.5) + (q.gl ?? 0.3) * bp(t2, 0.25, 0.1);
@@ -9859,6 +9906,7 @@ function hairKit(S2, o) {
           r *= 0.82 + 0.4 * w2;
           sh2 = 0.5 + 0.65 * w2;
         } else r *= 1 + 0.08 * Math.cos(an * 3 + t2 * 2);
+        if (q.edge) sh2 = (0.72 + 0.3 * ca * ca + 0.1 * (nz(i, 3) - 0.5)) * (0.9 + 0.1 * Math.cos(t2 * 5)) + (q.gl ?? 0.3) * bp(t2, 0.22, 0.09) * (0.4 + 0.6 * Math.abs(ca));
         if (q.helix) sh2 = 0.5 + 0.6 * (0.5 + 0.5 * Math.cos(an - ha));
         let cc = mul(base, sh2);
         if (q.c) cc = q.c(t2, cc, sh2) || cc;
@@ -9888,6 +9936,7 @@ function hairKit(S2, o) {
     /* a bumpy ball of curls (or a smooth one, with lines wound round it: rib) */
     puff(x, y, z, r, q = {}) {
       hang = 0;
+      uv9 = [Math.max(1, Math.round(r * 60)), 1];
       const [sx, sy, sz] = q.s || [1, 1, 1], nu = lo ? 10 : q.nu || 16, nv = lo ? 7 : q.nv || 10, cu = q.curl ?? 0.22;
       grid(nu, nv, (i, j, u, v) => {
         const b = v * H9P, az = u * 6.283, d = [Math.sin(az) * Math.sin(b), Math.cos(b), Math.cos(az) * Math.sin(b)];
@@ -9946,6 +9995,7 @@ function hairKit(S2, o) {
       g.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
       g.setAttribute("normal", new THREE12.Float32BufferAttribute(N2, 3));
       g.setAttribute("color", new THREE12.Float32BufferAttribute(C2, 3));
+      if (!lo) g.setAttribute("uv", new THREE12.Float32BufferAttribute(UV9, 2));
       g.setIndex(I);
       if (o.mv && W3.some((w2) => w2 > 0.02)) {
         const n = W3.length, X = new Float32Array(n * 3), Z = new Float32Array(n * 3), U3 = new Float32Array(n * 3);
@@ -9984,7 +10034,7 @@ var H9T = {
 /* ---- locks on the face. Points are [round from the nose, down from the crown] on the head: 0.75 hairline, 1.2 brows, 1.45 eyes, 1.9 mouth, 2.3 jaw.
    They stand a few millimetres off the skin, and swing with the rest when you move ---- */
 H9T.veil = (K, pts, n, w, q = {}) => {
-  if (K.hat) pts = pts.filter((p) => p[1] > 0.95);
+  if (K.hat) pts = pts.filter((p) => p[1] > 1.1);
   if (pts.length < 2) return;
   K.from(0.075);
   const N9 = K.lo ? Math.max(1, Math.ceil(n * 0.5)) : n;
@@ -10015,6 +10065,38 @@ H9T.frame = (K, q = {}) => [-1, 1].forEach((s) => {
   const n = q.n || 1, a = q.a ?? 0.4, x = q.x && s < 0 ? q.x : 0;
   for (let i = 0; i < n; i++) H9T.veil(K, [[a * 0.55, 0.66], [a + 0.12 - x * 0.4, 0.9], [a + 0.3 - x, 1.25], [a + 0.36 - x, 1.7], [a + 0.28 - x + i * 0.16, q.to - i * 0.2]], 1, (q.r || 8e-3) * (1 - i * 0.2), { s, spread: 0, wave: q.wave || 0.02, helix: q.helix, flat: q.helix ? 1 : 0.55, m: q.helix ? 26 : 12, ph: i + s });
 });
+/* hair that comes forward: past the temple, down beside the neck and over the front of the shoulders, a few broad locks to a side lying over each other. The back is the
+   usual one. ear: 1 or -1 tucks that side behind the ear. fr: how much of it comes forward; ends: how full they are; c: colour, as K.fall has it */
+H9T.mane = (K, q = {}) => {
+  const len = q.len ?? 0.3, wk = q.wk || 40, amp = (q.wave || 0) * 0.9, n = K.lo ? 2 : q.n || 3, w2 = q.w || 0.029, out = (q.off ?? 0.013) - 0.013 + (q.wide || 0) * 0.5, rx = K.rx;
+  K.fall({ ...q, x: 0, a0: q.ear === 1 ? 1.98 : 1.36, a1: H9P * 2 - (q.ear === -1 ? 1.98 : 1.36) });
+  K.from(0.05);
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+    const tk = q.ear === s, r = K.nz(i * 3 + s, 11), f = n > 1 ? i / (n - 1) : 0, L = Math.max(0.1, len * (0.97 + 0.08 * r - 0.1 * f - (q.lay || 0) * 0.55 * (1 - f)) * (1 + (q.x || 0) * s)), P = [];
+    /* off the head: from under the top layer, down past the temple (or round behind the ear) */
+    if (tk) P.push([...K.scalp(s * (0.55 + 0.35 * f), 0.72, 1e-3), w2 * 0.5], [...K.scalp(s * (1.22 + 0.14 * f), 1.0 + 0.08 * f, 5e-3), w2 * 0.75], [...K.scalp(s * (1.86 + 0.1 * f), 1.5, 9e-3), w2 * 0.8], [s * (rx + 2e-3), -0.075, -0.012 - 0.012 * f, w2 * 0.95]);
+    else P.push([...K.scalp(s * (0.4 + 0.45 * f), 0.72, 2e-3), w2 * 0.5], [...K.scalp(s * (0.78 + 0.4 * f), 1.06, 6e-3 + out * 0.8), w2 * 0.85], [...K.scalp(s * (1.06 + 0.4 * f), 1.42, 95e-4 + out), w2 * 0.92], [s * (rx + 4e-3 + out + 6e-3 * f), -0.045, 0.036 - 0.03 * f, w2 * 0.95]);
+    /* under a hat it starts from the brim */
+    if (K.hat) P.splice(0, tk ? 1 : 2), P[0][3] = w2 * 0.6;
+    /* then it hangs: [height, across, forward] over the collarbone and the chest */
+    const X = (y) => rx + out + 4e-3 + 0.018 * f - 0.014 * K.fr(-0.1, -0.24, y) * (1 - f) + (q.wide || 0) * 0.7 * K.fr(-0.08, -0.25, y), Z = (y) => 0.046 - 0.026 * f + (0.078 - 6e-3 * f) * K.fr(-0.09, -0.25, y) + 0.012 * K.fr(-0.25, -0.36, y) - 0.012 * K.fr(-0.42, -0.6, y);
+    const y0 = tk ? -0.115 : -0.085, m = Math.max(3, Math.ceil((L + y0) / (amp ? 0.034 : 0.06)));
+    for (let j = 0; j <= m; j++) {
+      const t2 = j / m, y = y0 + (-L - y0) * t2, e = K.fr(0.7, 1, t2), wv = amp * Math.sin(y * wk + i * 0.8 + s * 0.6) * Math.min(1, 0.4 + t2 * 1.6);
+      P.push([s * (X(y) + wv - (q.tuck || 0) * 0.16 * e + (q.flip || 0) * 0.16 * e * e), y + (q.flip || 0) * 0.07 * e * e, Z(y) + wv * 0.35 - (q.tuck || 0) * 0.1 * e, w2 * (1 - 0.06 * f) * (j === m ? q.ends ?? (q.blunt ? 0.62 : 0.2) : 1 - (q.blunt ? 0.06 : 0.22) * e)]);
+    }
+    K.tail(P, { n: 8, m: Math.min(34, P.length * 2 + (amp ? 6 : 2)), flat: 0.36, gl: q.gl ?? 0.3, still: 0, edge: 1, nrm: (p) => [p[0] * (1 - 0.86 * K.fr(-0.05, -0.23, p[1])), 0.25 * K.fr(0.02, 0.09, p[1]), p[2] + 4e-3], c: q.c && ((t2, cc, sh2) => q.c({ u: r, v: t2, y: 0, s, c: 0.5, lk: 0.5, sh: sh2 }, cc)) });
+  }
+  K.from(0.03);
+};
+/* a soft fringe: a lot of fine locks, close together at the roots and coming apart at the tips, longer towards the temples. gap: how much forehead shows between them */
+H9T.wisps = (K, q = {}) => {
+  const n = K.lo ? 9 : q.n || 26;
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1) * 2 - 1 + (K.nz(i, 21) - 0.5) * 0.05, a = u * (q.w ?? 0.72), au = Math.abs(u), k = K.nz(i, 3), to = (q.to ?? 1.2) - (q.jag ?? 0.1) * k * (1 - au * 0.5) + (q.side ?? 0.26) * au ** 2.6, sway = (K.nz(i, 8) - 0.5) * (q.gap ?? 0.1) + 0.05 * u;
+    H9T.veil(K, [[a * 0.45, 0.42], [a * 0.74, 0.66], [a * 0.95, 0.9], [a * 1.04 + sway * 0.4, (0.95 + to) / 2 + 0.02], [a * 1.06 + sway, to]], 1, (q.r || 56e-4) * (0.7 + 0.6 * K.nz(i, 4)), { spread: 0, flat: 0.4, tip: 0.05, m: 10, n: 5, gl: 0.5, c: (t2, cc) => cc.map((e) => e * 1.18) });
+  }
+};
 H9T.bow = (K, x, y, z, c, k = 1) => {
   for (const s of [-1, 1]) {
     K.tail([[x, y, z, 5e-3 * k], [x + s * 0.024 * k, y + 0.015 * k, z - 4e-3, 0.013 * k], [x + s * 0.046 * k, y + 0.006 * k, z - 2e-3, 0.0145 * k], [x + s * 0.03 * k, y - 0.008 * k, z - 4e-3, 0.01 * k], [x, y, z, 4e-3 * k]], { col: c, still: 1, n: 7, m: 14, flat: 0.55, gl: 0.3 });
@@ -10154,12 +10236,12 @@ function hair9All() {
   ["short", "Short", "c", "short", (K) => K.cap({ top: 0.0165, side: 65e-4, N: 14, rid: 24e-4, sw: 0.5, f: ({ front, v, az }) => [0, 4e-3 * front, 0.011 * front ** 2 * K.fr(0.35, 0.8, v) * K.fr(1, 0.93, v) * (1 + 0.35 * Math.sin(az * 9 + v * 3)), 4e-3 * front * K.fr(0.5, 0.9, v)] })],
   ["buzz", "Buzz cut", "c", "short", (K) => K.cap({ top: 35e-4, side: 22e-4, rid: 2e-4, N: 30, nv: 8, gl: 0.12, jag: 0.015, bk: 0.3, fade: [1.2, 1.9] })],
   ["curly", "Curly", "c", "curly", (K, f) => K.cap({ e: f ? "cover" : "crop", top: 0.021, side: f ? 0.018 : 0.011, curl: 0.016, nv: 16, nu: 52 })],
-  ["long", "Long", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.27 }))],
+  ["long", "Long", "c", "long", (K) => (H9T.drape(K, { e: "vee", e: "vee" }), H9T.mane(K, { len: 0.27 }))],
   ["pony", "Ponytail", "c", "ponytail", (K) => (H9T.sleek(K), H9T.pony(K, 0.05, 0.15))],
   ["bun", "Bun", "c", "ponytail", (K) => (H9T.sleek(K), K.coil(0, K.hat ? 0.0 : 0.078, K.hat ? -0.104 : -0.096, K.hat ? 0.036 : 0.047))],
   ["bob", "Bob", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.12, tuck: 0.12, wide: 6e-3, blunt: 1 }))],
-  ["wavy", "Long wavy", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.31, wave: 65e-4, wide: 8e-3 }))],
-  ["waist", "Waist-length", "c", "long", (K) => (H9T.drape(K), K.fall({ len: 0.46, nv: 13 }))],
+  ["wavy", "Long wavy", "c", "long", (K) => (H9T.drape(K, { e: "vee", e: "vee" }), H9T.mane(K, { len: 0.31, wave: 65e-4, wide: 8e-3 }))],
+  ["waist", "Waist-length", "c", "long", (K) => (H9T.drape(K, { e: "vee", e: "vee" }), H9T.mane(K, { len: 0.46, nv: 13 }))],
   ["longcurls", "Long curls", "c", "long", (K) => (H9T.drape(K, { curl: 7e-3 }), K.fall({ len: 0.29, wave: 0.012, wk: 95, wide: 0.016, nv: 20 }))],
   ["braid", "Braid", "c", "ponytail", (K) => (H9T.sleek(K), K.tail([[0, 0.03, -0.1, 0.02], [0, -0.01, -0.128, 0.027], [0, -0.08, -0.142, 0.026], [0, -0.18, -0.166, 0.024], [0, -0.3, -0.176, 0.02], [0, -0.38, -0.176, 0.013], [0, -0.42, -0.176, 5e-3]], { plait: 9, flat: 1.1 }), K.tie(0, -0.385, -0.176, 0.0145, "#c8455a", [0, -1, 0]))],
   ["pigtails", "Pigtails", "c", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.6] }), [-1, 1].forEach((s) => H9T.side(K, s, 0.1, 0.027)))],
@@ -10277,18 +10359,18 @@ function hair9All() {
     if (!K.hat) for (const s of [-1, 1]) K.tail([[s * 0.022, 0.108, 0.066, 0.012], [s * 0.042, 0.122, 0.05, 0.023], [s * 0.054, 0.12, 0.012, 0.026], [s * 0.062, 0.104, -0.026, 0.02], [s * 0.062, 0.09, -0.045, 6e-3]], { n: 10, m: 14, rope: 1.4 });
     K.fall({ len: 0.16, tuck: 0.3, wide: 0.01, wave: 4e-3, wk: 50 });
   }],
-  ["f_holly", "Old Hollywood waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.8], gl: 0.7, top: 0.016 }), K.fall({ len: 0.22, wave: 9e-3, wk: 44, wide: 0.012, nv: 18, N: 6, gl: 0.5, x: 0.12 }))],
-  ["f_layer", "Long layers", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55] }), K.fall({ len: 0.33, lay: 0.25, N: 13, flip: 0.05 }), K.fall({ len: 0.17, off: 0.019, a0: 1.05, flip: 0.18, N: 8, nu: 28, nv: 7 }))],
-  ["f_curtb", "Long with curtain bangs", "f", "long", (K) => (H9T.drape(K, { bang: { to: 1.02, w: 1.0, k: "curtain" } }), K.fall({ len: 0.3, wave: 3e-3, wk: 30 }), H9T.curtain(K, { n: 4, to: 1.72, out: 0.95, r: 0.0125 }))],
-  ["f_blub", "Long with blunt bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 20, jag: 0.012, gl: 0.65, bang: { to: 1.2, w: 0.95 } }), K.fall({ len: 0.32, N: 15, gl: 0.4 }))],
-  ["f_sleek", "Sleek middle part", "f", "long", (K) => (H9T.drape(K, { N: 24, rid: 7e-4, gl: 0.8, top: 0.01, side: 9e-3 }), K.fall({ len: 0.34, blunt: 1, off: 0.01, N: 20, gl: 0.55 }))],
-  ["f_hime", "Princess cut", "f", "long", (K) => (H9T.drape(K, { part: null, N: 22, jag: 8e-3, gl: 0.75, bang: { to: 1.2, w: 0.82 } }), K.fall({ len: 0.4, a0: 1.2, blunt: 1, N: 18, nv: 12, gl: 0.5 }), [-1, 1].forEach((s) => K.tail([[s * 0.074, 0.075, 0.045, 3e-3], [s * 0.094, 0, 0.055, 0.015], [s * 0.094, -0.06, 0.055, 0.015], [s * 0.093, -0.078, 0.055, 0.014]], { n: 7, m: 6, flat: 1.5 })))],
-  ["f_feath", "Feathered seventies", "f", "long", (K) => (H9T.drape(K, { top: 0.019, side: 0.015, N: 12, rid: 32e-4, bang: { to: 1.05, w: 1.0, k: "curtain" } }), K.fall({ len: 0.24, lay: 0.2, wide: 0.012, flip: 0.16, N: 9 }), K.fall({ len: 0.09, off: 0.02, a0: 0.85, flip: 0.2, N: 7, nu: 28, nv: 7 }))],
-  ["f_crimp", "Crimped", "f", "long", (K) => (H9T.drape(K, { N: 18 }), K.fall({ len: 0.3, wave: 5e-3, wk: 190, wide: 0.02, nv: 34, nu: 30, N: 3 }))],
+  ["f_holly", "Old Hollywood waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.8], gl: 0.7, top: 0.016 }), H9T.mane(K, { len: 0.22, wave: 9e-3, wk: 44, wide: 0.012, nv: 18, N: 6, gl: 0.5, x: 0.12 }))],
+  ["f_layer", "Long layers", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55] }), H9T.mane(K, { len: 0.33, lay: 0.25, N: 13, flip: 0.05 }), K.fall({ len: 0.17, off: 0.019, a0: 1.05, flip: 0.18, N: 8, nu: 28, nv: 7 }))],
+  ["f_curtb", "Long with curtain bangs", "f", "long", (K) => (H9T.drape(K, { bang: { to: 1.02, w: 1.0, k: "curtain" } }), H9T.mane(K, { len: 0.3, wave: 3e-3, wk: 30 }), H9T.curtain(K, { n: 4, to: 1.72, out: 0.95, r: 0.0125 }))],
+  ["f_blub", "Long with blunt bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 20, jag: 0.012, gl: 0.65, bang: { to: 1.2, w: 0.95 } }), H9T.mane(K, { len: 0.32, N: 15, gl: 0.4 }))],
+  ["f_sleek", "Sleek middle part", "f", "long", (K) => (H9T.drape(K, { e: "vee", N: 24, rid: 7e-4, gl: 0.8, top: 0.01, side: 9e-3 }), H9T.mane(K, { len: 0.34, blunt: 1, off: 0.0145, N: 20, gl: 0.55 }))],
+  ["f_hime", "Princess cut", "f", "long", (K) => (H9T.drape(K, { part: null, N: 22, jag: 8e-3, gl: 0.75, bang: { to: 1.2, w: 0.82 } }), H9T.mane(K, { len: 0.4, a0: 1.2, blunt: 1, N: 18, nv: 12, gl: 0.5 }), K.hat || [-1, 1].forEach((s) => K.tail([[s * 0.074, 0.075, 0.045, 3e-3], [s * 0.094, 0, 0.055, 0.015], [s * 0.094, -0.06, 0.055, 0.015], [s * 0.093, -0.078, 0.055, 0.014]], { n: 7, m: 6, flat: 1.5 })))],
+  ["f_feath", "Feathered seventies", "f", "long", (K) => (H9T.drape(K, { top: 0.019, side: 0.015, N: 12, rid: 32e-4, bang: { to: 1.05, w: 1.0, k: "curtain" } }), H9T.mane(K, { len: 0.24, lay: 0.2, wide: 0.012, flip: 0.16, N: 9 }), K.fall({ len: 0.09, off: 0.02, a0: 0.85, flip: 0.2, N: 7, nu: 28, nv: 7 }))],
+  ["f_crimp", "Crimped", "f", "long", (K) => (H9T.drape(K, { e: "vee", N: 18 }), H9T.mane(K, { len: 0.3, wave: 5e-3, wk: 190, wide: 0.02, nv: 34, nu: 30, N: 3 }))],
   ["f_perm", "Big eighties perm", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.036, side: 0.034, curl: 0.02, cn: 1.2, nu: 56, nv: 16, bang: { to: 1.0, w: 0.9 } }), K.fall({ len: 0.2, off: 0.032, wave: 0.018, wk: 100, wide: 0.04, nv: 18 }))],
-  ["f_halfp", "Half-up ponytail", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.29, wave: 4e-3, wk: 45 }), K.hat || H9T.pony(K, 0.092, 0.14, 0.024))],
-  ["f_halfb", "Half-up bun", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.28, wave: 5e-3 }), K.hat || K.coil(0, 0.112, -0.058, 0.032, { ax: [0, 1, -0.7] }))],
-  ["f_halfs", "Half-up space buns", "f", "long", (K) => (H9T.drape(K), K.fall({ len: 0.29 }), K.hat || [-1, 1].forEach((s) => K.coil(s * 0.056, 0.112, -8e-3, 0.03, { ax: [s * 0.7, 1, -0.1] })))],
+  ["f_halfp", "Half-up ponytail", "f", "long", (K) => (H9T.drape(K, { e: "vee", part: null, N: 18 }), H9T.mane(K, { len: 0.29, wave: 4e-3, wk: 45 }), K.hat || H9T.pony(K, 0.092, 0.14, 0.024))],
+  ["f_halfb", "Half-up bun", "f", "long", (K) => (H9T.drape(K, { e: "vee", part: null, N: 18 }), H9T.mane(K, { len: 0.28, wave: 5e-3 }), K.hat || K.coil(0, 0.112, -0.058, 0.032, { ax: [0, 1, -0.7] }))],
+  ["f_halfs", "Half-up space buns", "f", "long", (K) => (H9T.drape(K, { e: "vee", e: "vee" }), H9T.mane(K, { len: 0.29 }), K.hat || [-1, 1].forEach((s) => K.coil(s * 0.056, 0.112, -8e-3, 0.03, { ax: [s * 0.7, 1, -0.1] })))],
   ["f_space", "Space buns", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8], bang: { to: 0.95, w: 0.8, k: "wisp" } }), K.hat || [-1, 1].forEach((s) => K.coil(s * 0.062, 0.108, -0.015, 0.038, { ax: [s * 0.8, 1, -0.2] })))],
   ["f_lowb", "Low chignon", "f", "ponytail", (K) => (H9T.sleek(K, { part: [-0.3, 0.7], gl: 0.7 }), K.coil(0, -0.025, -0.092, 0.042, { ax: [0, -0.1, -1] }))],
   ["f_ballet", "Ballerina bun", "f", "ponytail", (K) => (H9T.sleek(K, { N: 26, rid: 8e-4, gl: 0.85 }), K.hat ? K.coil(0, 0.0, -0.096, 0.03) : (K.puff(0, 0.142, -0.048, 0.036, { rib: 4, rn: 5, s: [1, 0.82, 1] }), K.tie(0, 0.122, -0.04, 0.034, "#22242a", [0, 1, -0.4])))],
@@ -10310,16 +10392,22 @@ function hair9All() {
   ["f_hpuff", "High puff", "f", "ponytail", (K) => (H9T.sleek(K, { N: 26, gl: 0.6 }), K.hat ? K.puff(0, 0.0, -0.115, 0.05) : (K.puff(0, 0.165, -0.05, 0.075, { curl: 0.16, s: [1.1, 0.85, 1], nu: 22, nv: 13 }), K.tie(0, 0.122, -0.035, 0.044, "#ffc531", [0, 1, -0.3])))],
   ["f_natur", "Big natural curls", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.042, side: 0.04, back: 0.042, curl: 0.024, cn: 1, nu: 56, nv: 18, bang: { to: 0.95, w: 0.85 } }), K.fall({ len: 0.13, off: 0.04, wave: 0.022, wk: 85, wide: 0.036, nv: 14 }))],
   ["f_ringl", "Ringlets", "f", "long", (K) => (H9T.drape(K, { N: 18 }), K.fall({ len: 0.05, tuck: 0.1, nv: 6 }), K.ropes({ n: 20, len: 0.25, w: 0.0145, helix: [6, 0.62], m: 30, r1: 0.7, out: 0.015 }))],
-  ["f_merm", "Mermaid waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55], top: 0.016 }), K.fall({ len: 0.48, wave: 0.011, wk: 40, wide: 0.022, nv: 22 }))],
+  ["f_merm", "Mermaid waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55], top: 0.016 }), H9T.mane(K, { len: 0.48, wave: 0.011, wk: 40, wide: 0.022, nv: 22 }))],
   ["f_drill", "Twin drill curls", "f", "ponytail", (K) => (H9T.sleek(K, { part: null, N: 20, jag: 0.01, bang: { to: 1.18, w: 0.9 } }), [-1, 1].forEach((s) => (K.tail([[s * 0.085, 0.05, -0.02, 0.018], [s * 0.125, 0.045, -0.02, 0.034], [s * 0.148, -0.02, -0.01, 0.038], [s * 0.155, -0.11, 4e-3, 0.032], [s * 0.155, -0.2, 0.012, 0.02], [s * 0.155, -0.25, 0.014, 3e-3]], { n: 8, m: 48, helix: [6, 0.42] }), K.tie(s * 0.094, 0.05, -0.02, 0.022, "#e5383b", [s, 0, 0]))))],
   /* ===== 32 more. Plenty of these have locks that really do hang across the face ===== */
-  ["f_peek", "Peekaboo waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.55, 0.8], gl: 0.7, top: 0.017 }), K.fall({ len: 0.25, wave: 9e-3, wk: 40, wide: 0.012, nv: 18, N: 6, gl: 0.5 }), H9T.veil(K, [[-0.42, 0.42], [0.0, 0.66], [0.3, 1.02], [0.5, 1.42], [0.6, 1.85], [0.66, 2.2]], 6, 0.0165, { spread: 0.115, wave: 0.05 }))],
-  ["f_wispy", "Wispy see-through bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.31, wave: 3e-3, wk: 36, gl: 0.4 }), H9T.fringe(K, { n: 11, w: 0.62, to: 1.26, r: 62e-4, jag: 0.1 }), H9T.frame(K, { to: 2.0, r: 8e-3 }))],
-  ["f_bottle", "Bottleneck bangs", "f", "long", (K) => (H9T.drape(K, { N: 16, bang: { to: 1.0, w: 0.4 } }), K.fall({ len: 0.29, wave: 5e-3, wk: 44, wide: 6e-3 }), H9T.fringe(K, { n: 7, w: 0.26, to: 1.22, r: 75e-4 }), H9T.curtain(K, { n: 4, from: 0.3, to: 1.62, out: 0.86, r: 0.0115 }))],
-  ["f_birk", "Birkin bangs", "f", "long", (K) => (H9T.drape(K, { N: 18, bang: { to: 1.05, w: 0.8, k: "wisp" } }), K.fall({ len: 0.3, N: 13 }), H9T.fringe(K, { n: 15, w: 0.74, to: 1.34, r: 74e-4, jag: 0.12 }), H9T.frame(K, { to: 1.95, r: 9e-3 }))],
-  ["f_butt", "Butterfly cut", "f", "long", (K) => (H9T.drape(K, { top: 0.021, side: 0.015, N: 12, rid: 3e-3 }), K.fall({ len: 0.36, lay: 0.2, wave: 5e-3, wk: 34, N: 9 }), K.fall({ len: 0.15, off: 0.024, a0: 0.9, flip: 0.24, N: 7, nu: 30, nv: 8 }), H9T.curtain(K, { n: 4, to: 1.9, out: 1.0, r: 0.0135, flick: 1 }))],
-  ["f_sweep", "Long side-swept bangs", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.75] }), K.fall({ len: 0.32, wave: 3e-3, wk: 30 }), H9T.veil(K, [[-0.4, 0.45], [-0.08, 0.72], [0.3, 1.02], [0.68, 1.36], [0.96, 1.72], [1.08, 2.0]], 6, 0.0135, { spread: 0.13 }))],
-  ["f_framl", "Face-framing layers", "f", "long", (K) => (H9T.drape(K, { N: 16, gl: 0.6 }), K.fall({ len: 0.34, lay: 0.32, N: 13, flip: 0.06 }), H9T.curtain(K, { n: 3, to: 1.75, out: 0.95, r: 0.0125 }), H9T.frame(K, { to: 2.25, r: 0.012, n: 2 }))],
+  ["f_peek", "Peekaboo waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.55, 0.8], gl: 0.7, top: 0.017 }), H9T.mane(K, { len: 0.25, wave: 9e-3, wk: 40, wide: 0.012, nv: 18, N: 6, gl: 0.5 }), H9T.veil(K, [[-0.42, 0.42], [0.0, 0.66], [0.3, 1.02], [0.5, 1.42], [0.6, 1.85], [0.66, 2.2]], 6, 0.0165, { spread: 0.115, wave: 0.05 }))],
+  ["f_wispy", "Soft fringe, long", "f", "long", (K) => (H9T.drape(K, { part: null, N: 22, top: 0.017, side: 0.013, rid: 12e-4, gl: 0.6, bang: { to: 1.0, w: 0.72, k: "wisp" }, soft: 0.7 }), H9T.mane(K, { len: 0.34, tuck: 0.12, w: 0.031, ends: 0.42, gl: 0.45 }), H9T.wisps(K, { n: 34, w: 0.8, to: 1.32, jag: 0.24, side: 0.4, gap: 0.13 }), H9T.frame(K, { to: 2.2, r: 0.0085, a: 0.46 }))],
+  ["f_swept", "Swept-back waves", "f", "long", (K) => {
+    const hi = (cc, k) => K.mix(cc, [Math.min(1, K.hc[0] * 2.7 + 0.17), Math.min(1, K.hc[1] * 2.6 + 0.1), Math.min(1, K.hc[2] * 2.1 + 0.035)], k), sk = ({ u, v }, cc) => hi(cc, (0.35 + 0.65 * K.fr(0.35, 0.75, K.nz(Math.round(u * 37), 5))) * (0.26 + 0.42 * v));
+    H9T.drape(K, { part: [-0.5, 0.35], top: 0.029, side: 0.015, N: 13, rid: 26e-4, sw: 0.9, gl: 0.5, ear: 1, c: ({ az, v }, cc) => hi(cc, K.fr(0.5, 0.8, K.nz(Math.round(az * 13), 6)) * (0.2 + 0.38 * v)) });
+    H9T.mane(K, { len: 0.215, wave: 0.015, wk: 33, wide: 0.012, n: 4, flip: 0.05, ear: 1, w: 0.031, ends: 0.16, N: 9, nv: 18, gl: 0.4, c: sk });
+  }],
+  ["f_xlong", "Sleek and extra long", "f", "long", (K) => (H9T.drape(K, { e: "vee", e2: "veeb", part: [0, 0.85], N: 26, rid: 9e-4, gl: 0.85, top: 0.0125, side: 0.0095, ear: 1 }), H9T.mane(K, { len: 0.47, ear: 1, w: 0.031, ends: 0.3, N: 20, gl: 0.6, off: 0.011 }))],
+  ["f_bottle", "Bottleneck bangs", "f", "long", (K) => (H9T.drape(K, { N: 16, bang: { to: 1.0, w: 0.4 } }), H9T.mane(K, { len: 0.29, wave: 5e-3, wk: 44, wide: 6e-3 }), H9T.fringe(K, { n: 7, w: 0.26, to: 1.22, r: 75e-4 }), H9T.curtain(K, { n: 4, from: 0.3, to: 1.62, out: 0.86, r: 0.0115 }))],
+  ["f_birk", "Birkin bangs", "f", "long", (K) => (H9T.drape(K, { N: 18, bang: { to: 1.05, w: 0.8, k: "wisp" } }), H9T.mane(K, { len: 0.3, N: 13 }), H9T.fringe(K, { n: 15, w: 0.74, to: 1.34, r: 74e-4, jag: 0.12 }), H9T.frame(K, { to: 1.95, r: 9e-3 }))],
+  ["f_butt", "Butterfly cut", "f", "long", (K) => (H9T.drape(K, { e: "vee", top: 0.021, side: 0.015, N: 12, rid: 3e-3 }), H9T.mane(K, { len: 0.36, lay: 0.2, wave: 5e-3, wk: 34, N: 9 }), K.fall({ len: 0.15, off: 0.024, a0: 0.9, flip: 0.24, N: 7, nu: 30, nv: 8 }), H9T.curtain(K, { n: 4, to: 1.9, out: 1.0, r: 0.0135, flick: 1 }))],
+  ["f_sweep", "Long side-swept bangs", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.75] }), H9T.mane(K, { len: 0.32, wave: 3e-3, wk: 30 }), H9T.veil(K, [[-0.4, 0.45], [-0.08, 0.72], [0.3, 1.02], [0.68, 1.36], [0.96, 1.72], [1.08, 2.0]], 6, 0.0135, { spread: 0.13 }))],
+  ["f_framl", "Face-framing layers", "f", "long", (K) => (H9T.drape(K, { e: "vee", N: 16, gl: 0.6 }), H9T.mane(K, { len: 0.34, lay: 0.32, N: 13, flip: 0.06 }), H9T.curtain(K, { n: 3, to: 1.75, out: 0.95, r: 0.0125 }), H9T.frame(K, { to: 2.25, r: 0.012, n: 2 }))],
   ["f_octo", "Octopus cut", "f", "long", (K) => (K.cap({ e: "cover", top: 0.025, side: 0.02, N: 11, rid: 4e-3, bang: { to: 1.0, w: 0.9, k: "wisp" } }), K.fall({ len: 0.09, off: 0.026, a0: 0.9, flip: 0.2, N: 9, nu: 34, nv: 7 }), K.ropes({ n: 18, a0: 1.25, len: 0.36, w: 9e-3, r1: 0.12, m: 9, out: 0.02 }), H9T.fringe(K, { n: 9, w: 0.66, to: 1.24, r: 8e-3, jag: 0.14 }))],
   ["f_jelly", "Jellyfish cut", "f", "long", (K) => (K.cap({ e: "cover", top: 0.017, side: 0.02, N: 22, rid: 1e-3, gl: 0.75, jag: 8e-3, bang: { to: 1.2, w: 0.95 } }), K.fall({ len: 0.05, off: 0.022, blunt: 1, tuck: 0.05, N: 18, nv: 6, gl: 0.5 }), K.fall({ len: 0.38, a0: 1.75, off: 3e-3, blunt: 1, N: 16, nv: 12, nu: 28, gl: 0.45 }))],
   ["f_ital", "Italian bob", "f", "long", (K) => (H9T.drape(K, { part: [-0.35, 0.7], top: 0.021, side: 0.017, N: 12, gl: 0.6 }), K.fall({ len: 0.135, wave: 4e-3, wk: 40, wide: 0.012, tuck: 0.1, blunt: 1, gl: 0.45 }), H9T.veil(K, [[-0.3, 0.45], [0.12, 0.72], [0.55, 1.06], [0.9, 1.5], [1.02, 1.95]], 4, 0.014, { spread: 0.13 }))],
@@ -10328,18 +10416,18 @@ function hair9All() {
   ["f_asym", "Asymmetrical bob", "f", "long", (K) => (H9T.drape(K, { part: [-0.6, 0.8], N: 20, gl: 0.75, rid: 1e-3 }), K.fall({ len: 0.12, x: 0.55, blunt: 1, N: 18, gl: 0.55 }), H9T.veil(K, [[-0.45, 0.45], [0.0, 0.72], [0.5, 1.02], [0.85, 1.42], [0.98, 1.95], [1.02, 2.3]], 5, 0.0145, { spread: 0.115 }))],
   ["f_stack", "Stacked bob", "f", "long", (K) => (K.cap({ e: "cover", top: 0.02, side: 0.013, back: 0.024, N: 16, gl: 0.65, part: [-0.35, 0.5], bang: { to: 1.06, w: 0.95, k: "sweep", s: 1 } }), K.fall({ len: 0.095, lay: -0.55, tuck: 0.24, blunt: 1, N: 15, gl: 0.4 }))],
   ["f_wet", "Wet look", "f", "long", (K) => (K.cap({ e: "back", top: 7e-3, side: 5e-3, back: 8e-3, N: 34, rid: 2e-3, gl: 1.1, shine: 0.55, jag: 0.03 }), K.fall({ len: 0.3, a0: 1.35, N: 24, off: 5e-3, gl: 0.8 }), H9T.frame(K, { to: 1.9, r: 4e-3, n: 1, x: 0.35 }))],
-  ["f_blow", "Nineties blowout", "f", "long", (K) => (K.cap({ e: "cover", top: 0.031, side: 0.021, N: 11, rid: 3e-3, gl: 0.7, part: [-0.25, 0.35] }), K.fall({ len: 0.24, off: 0.024, wide: 0.018, flip: 0.24, lay: 0.15, N: 8, gl: 0.5 }), H9T.curtain(K, { n: 4, to: 1.8, out: 1.05, r: 0.0155, flick: 1.3 }))],
-  ["f_glam", "Glam side part", "f", "long", (K) => (H9T.drape(K, { part: [-0.65, 0.8], top: 0.024, side: 0.017, N: 11, gl: 0.75 }), K.fall({ len: 0.3, off: 0.019, wave: 0.012, wk: 34, wide: 0.02, nv: 20, N: 5, gl: 0.55, x: 0.1 }), H9T.veil(K, [[-0.45, 0.42], [0.0, 0.68], [0.52, 0.98], [0.88, 1.4], [0.94, 1.85], [1.05, 2.25]], 5, 0.017, { spread: 0.12, wave: 0.07 }))],
-  ["f_beach", "Beach waves", "f", "long", (K) => (H9T.drape(K, { part: [0.12, 0.5], rid: 3e-3, N: 12 }), K.fall({ len: 0.28, wave: 9e-3, wk: 58, wide: 0.014, nv: 20, N: 10, c: ({ v, sh: s }, q) => K.mix(q, K.mul(K.tint("#f0d9a4"), s), 0.4 * K.fr(0.4, 0.95, v)) }), H9T.frame(K, { to: 2.15, r: 0.0105, n: 2, wave: 0.05 }))],
-  ["f_vcut", "Long V-cut", "f", "long", (K) => (H9T.drape(K, { N: 20, gl: 0.7 }), K.fall({ len: 0.5, lay: 0.42, N: 16, nv: 14, gl: 0.45 }))],
+  ["f_blow", "Nineties blowout", "f", "long", (K) => (K.cap({ e: "cover", top: 0.031, side: 0.021, N: 11, rid: 3e-3, gl: 0.7, part: [-0.25, 0.35] }), H9T.mane(K, { len: 0.24, off: 0.024, wide: 0.018, flip: 0.24, lay: 0.15, N: 8, gl: 0.5 }), H9T.curtain(K, { n: 4, to: 1.8, out: 1.05, r: 0.0155, flick: 1.3 }))],
+  ["f_glam", "Glam side part", "f", "long", (K) => (H9T.drape(K, { part: [-0.65, 0.8], top: 0.024, side: 0.017, N: 11, gl: 0.75 }), H9T.mane(K, { len: 0.3, off: 0.019, wave: 0.012, wk: 34, wide: 0.02, nv: 20, N: 5, gl: 0.55, x: 0.1 }), H9T.veil(K, [[-0.45, 0.42], [0.0, 0.68], [0.52, 0.98], [0.88, 1.4], [0.94, 1.85], [1.05, 2.25]], 5, 0.017, { spread: 0.12, wave: 0.07 }))],
+  ["f_beach", "Beach waves", "f", "long", (K) => (H9T.drape(K, { e: "vee", part: [0.12, 0.5], rid: 3e-3, N: 12 }), H9T.mane(K, { len: 0.28, wave: 9e-3, wk: 58, wide: 0.014, nv: 20, N: 10, c: ({ v, sh: s }, q) => K.mix(q, K.mul(K.tint("#f0d9a4"), s), 0.4 * K.fr(0.4, 0.95, v)) }), H9T.frame(K, { to: 2.15, r: 0.0105, n: 2, wave: 0.05 }))],
+  ["f_vcut", "Long V-cut", "f", "long", (K) => (H9T.drape(K, { e: "vee", N: 20, gl: 0.7 }), H9T.mane(K, { len: 0.5, lay: 0.42, N: 16, nv: 14, gl: 0.45 }))],
   ["f_claw", "Claw clip twist", "f", "ponytail", (K) => (H9T.sleek(K, { N: 15, rid: 24e-4, bang: { to: 0.95, w: 0.8, k: "wisp" } }), K.hat ? K.coil(0, 0, -0.1, 0.034) : (K.tail([[0, -0.045, -0.098, 0.012], [0, 0.0, -0.124, 0.027], [0, 0.055, -0.122, 0.031], [0, 0.095, -0.108, 0.024], [0, 0.12, -0.118, 0.013], [0.004, 0.118, -0.142, 3e-3]], { rope: 1.6, m: 20, still: 1 }), K.tail([[-0.034, 0.07, -0.135, 6e-3], [-0.02, 0.058, -0.158, 8e-3], [0.02, 0.058, -0.158, 8e-3], [0.034, 0.07, -0.135, 6e-3]], { col: "#b8763c", still: 1, m: 8, gl: 0.5 }), [-1, 0, 1].forEach((i) => K.tail([[i * 0.017, 0.062, -0.157, 5e-3], [i * 0.02, 0.03, -0.158, 4e-3], [i * 0.017, 0.012, -0.142, 2e-3]], { col: "#b8763c", still: 1, n: 5, m: 5 }))), H9T.frame(K, { to: 2.2, r: 85e-4, n: 2 }))],
   ["f_tend", "Nineties pony, two tendrils", "f", "ponytail", (K) => (H9T.sleek(K, { N: 22, gl: 0.7, part: [0, 0.5] }), H9T.pony(K, K.hat ? 0.0 : 0.1, 0.24, 0.031), H9T.frame(K, { to: 2.45, r: 7e-3, n: 1, a: 0.3 }))],
   ["f_bow", "Ponytail with a bow", "f", "ponytail", (K) => (H9T.sleek(K, { N: 18 }), H9T.pony(K, 0.035, 0.24, 0.032, { tie: "#d8283c" }), H9T.bow(K, 0, 0.045, -0.135, "#d8283c", 1), H9T.fringe(K, { n: 9, w: 0.6, to: 1.2, r: 75e-4 }))],
   ["f_lowpig", "Low pigtails", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8], N: 20 }), [-1, 1].forEach((s) => (K.tail([[s * 0.058, -0.045, -0.07, 0.013], [s * 0.088, -0.07, -0.055, 0.022], [s * 0.102, -0.13, -0.01, 0.023], [s * 0.098, -0.21, 0.07, 0.019], [s * 0.092, -0.31, 0.105, 0.011], [s * 0.09, -0.35, 0.108, 2e-3]], { m: 18 }), K.tie(s * 0.074, -0.06, -0.062, 0.0165, "#f3f0e8", [s, -0.7, 0.4]))), H9T.frame(K, { to: 1.9, r: 6e-3, n: 1, a: 0.35 }))],
   ["f_pigbr", "Pigtail braids and bangs", "f", "ponytail", (K) => (H9T.sleek(K, { part: null, N: 20, bang: { to: 1.12, w: 0.9 } }), [-1, 1].forEach((s) => (K.tail([[s * 0.07, -0.02, -0.055, 0.014], [s * 0.1, -0.05, -0.035, 0.021], [s * 0.112, -0.12, 0.01, 0.021], [s * 0.105, -0.21, 0.078, 0.019], [s * 0.096, -0.32, 0.112, 0.013], [s * 0.094, -0.36, 0.114, 5e-3]], { plait: 9 }), K.tie(s * 0.095, -0.33, 0.113, 0.0145, "#4aa3e0", [0, -1, 0.1]))), H9T.fringe(K, { n: 13, w: 0.7, to: 1.28, r: 8e-3 }))],
   ["f_rope", "Rope braid", "f", "ponytail", (K) => (H9T.sleek(K, { N: 22, gl: 0.65 }), H9T.pony(K, K.hat ? 0.01 : 0.095, 0.36, 0.032, { rope: 5, m: 52, tie: "#c9a24a" }), H9T.frame(K, { to: 1.8, r: 5e-3, n: 1 }))],
-  ["f_hbraid", "Half-up braids", "f", "long", (K) => (H9T.drape(K, { part: [0, 0.6] }), K.fall({ len: 0.31, wave: 7e-3, wk: 44, wide: 9e-3, nv: 18 }), K.hat || [-1, 1].forEach((s) => K.lay([[s * 0.5, 0.86, 5e-3, 0.6], [s * 1.0, 0.82, 0.011], [s * 1.7, 0.86, 0.013], [s * 2.4, 0.92, 0.013], [s * 3.1, 0.96, 0.014]], 0.012, { plait: 9, m: 40 })), H9T.frame(K, { to: 2.0, r: 7e-3, n: 1 }))],
-  ["f_wfall", "Waterfall braid", "f", "long", (K) => (H9T.drape(K, { part: [-0.4, 0.6], gl: 0.55 }), K.fall({ len: 0.33, wave: 8e-3, wk: 40, wide: 0.012, nv: 18, N: 9 }), K.hat || (K.lay([[-0.35, 0.62, 5e-3, 0.7], [0.4, 0.7, 0.011], [1.1, 0.86, 0.013], [1.8, 1.0, 0.014], [2.5, 1.08, 0.014], [3.2, 1.1, 0.014]], 0.0135, { plait: 11, m: 48 }), Array.from({ length: 6 }, (_, i) => K.lock(0.95 + i * 0.36, 1.02 + i * 0.02, [[Math.sin(0.95 + i * 0.36) * 0.02, -0.03, Math.cos(0.95 + i * 0.36) * 0.02], [2e-3, -0.05, -4e-3], [0, -0.05, -4e-3]], 0.0105, { m: 7 }))))],
+  ["f_hbraid", "Half-up braids", "f", "long", (K) => (H9T.drape(K, { e: "vee", part: [0, 0.6] }), H9T.mane(K, { len: 0.31, wave: 7e-3, wk: 44, wide: 9e-3, nv: 18 }), K.hat || [-1, 1].forEach((s) => K.lay([[s * 0.5, 0.86, 5e-3, 0.6], [s * 1.0, 0.82, 0.011], [s * 1.7, 0.86, 0.013], [s * 2.4, 0.92, 0.013], [s * 3.1, 0.96, 0.014]], 0.012, { plait: 9, m: 40 })), H9T.frame(K, { to: 2.0, r: 7e-3, n: 1 }))],
+  ["f_wfall", "Waterfall braid", "f", "long", (K) => (H9T.drape(K, { part: [-0.4, 0.6], gl: 0.55 }), H9T.mane(K, { len: 0.33, wave: 8e-3, wk: 40, wide: 0.012, nv: 18, N: 9 }), K.hat || (K.lay([[-0.35, 0.62, 5e-3, 0.7], [0.4, 0.7, 0.011], [1.1, 0.86, 0.013], [1.8, 1.0, 0.014], [2.5, 1.08, 0.014], [3.2, 1.1, 0.014]], 0.0135, { plait: 11, m: 48 }), Array.from({ length: 6 }, (_, i) => K.lock(0.95 + i * 0.36, 1.02 + i * 0.02, [[Math.sin(0.95 + i * 0.36) * 0.02, -0.03, Math.cos(0.95 + i * 0.36) * 0.02], [2e-3, -0.05, -4e-3], [0, -0.05, -4e-3]], 0.0105, { m: 7 }))))],
   ["f_gibson", "Gibson tuck", "f", "ponytail", (K) => (H9T.sleek(K, { N: 15, rid: 24e-4, top: 0.017, side: 0.014, gl: 0.6 }), K.tail([[-0.082, -0.005, -0.058, 0.012], [-0.066, -0.022, -0.094, 0.026], [0, -0.028, -0.114, 0.031], [0.066, -0.022, -0.094, 0.026], [0.082, -0.005, -0.058, 0.012]], { still: 1, m: 22, rope: 1.6 }), K.hat || [[-0.035, 0.004, -0.137], [0.0, 0.01, -0.145], [0.035, 0.004, -0.137]].forEach(([x, y, z]) => K.bead(x, y, z, 6e-3, "#f6f1e4")), H9T.frame(K, { to: 1.95, r: 6e-3, n: 1 }))],
   ["f_updo", "Romantic updo", "f", "ponytail", (K) => (H9T.sleek(K, { N: 13, rid: 28e-4, top: 0.017, bang: { to: 0.98, w: 0.9, k: "sweep", s: 1 } }), K.hat ? K.puff(0, 0, -0.1, 0.03) : [[0, 0.075, -0.1, 0.036], [-0.036, 0.045, -0.1, 0.028], [0.036, 0.045, -0.1, 0.028], [-0.018, 0.105, -0.075, 0.027], [0.02, 0.108, -0.074, 0.026], [0, 0.02, -0.108, 0.027]].forEach(([x, y, z, r], i) => K.coil(x, y, z, r, { ax: [x * 6, 0.25, -1], turns: 1.7, k: 10, ph: i })), H9T.frame(K, { to: 2.35, r: 75e-4, n: 2, helix: [4, 0.5] }))],
   ["f_knotl", "Knotless braids, side part", "f", "long", (K) => (K.cap({ e: "cover", top: 9e-3, side: 9e-3, nu: 64, N: 32, rid: 24e-4, gl: 0.25, part: [-0.5, 0.9] }), K.ropes({ n: 34, len: 0.5, w: 66e-4, plait: 11, m: 14 }), [0, 1, 2].forEach((i) => H9T.veil(K, [[-0.32 + i * 0.05, 0.5], [0.12, 0.72], [0.6 + i * 0.05, 1.0], [0.94 + i * 0.06, 1.42], [1.03 + i * 0.06, 2.0], [1.05 + i * 0.05, 2.35]], 1, 65e-4, { plait: 13, flat: 1, m: 40 })))],
@@ -105924,7 +106012,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25zn";
+var GAME_VER = "2026.12.25zo";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
