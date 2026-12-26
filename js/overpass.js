@@ -85347,9 +85347,10 @@ void main() {
   vec3 s = texture2D(tSrc, vUv + h).rgb + texture2D(tSrc, vUv - h).rgb + texture2D(tSrc, vUv + vec2(h.x, -h.y)).rgb + texture2D(tSrc, vUv + vec2(-h.x, h.y)).rgb;
   gl_FragColor = vec4(s * 0.25 + texture2D(tAdd, vUv).rgb * uMix, 1.0);
 }`;
-var RAYMASK = `uniform sampler2D tSrc; uniform vec2 uSun; uniform float uAspect, uThr; varying vec2 vUv;
+var RAYMASK = `uniform sampler2D tSrc; uniform vec2 uSun; uniform float uAspect, uThr; uniform vec2 uPx; varying vec2 vUv;
+vec3 rd(vec2 o) { return min(texture2D(tSrc, vUv + uPx * o).rgb, vec3(4.0)); }
 void main() {
-  vec3 c = min(texture2D(tSrc, vUv).rgb, vec3(4.0)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 c = (rd(vec2(-2.0, -2.0)) + rd(vec2(2.0, -2.0)) + rd(vec2(-2.0, 2.0)) + rd(vec2(2.0, 2.0))) * 0.25; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec2 d = (vUv - uSun) * vec2(uAspect, 1.0); float near = 1.0 - smoothstep(0.0, 0.55, length(d)); near *= near;
   gl_FragColor = vec4(c * smoothstep(uThr, uThr + 0.35, l) * near, 1.0);
 }`;
@@ -85529,7 +85530,7 @@ var Post = class {
       t2.needsUpdate = true;
       return this.cubes[look] = t2;
     };
-    this.mRayMask = mk(RAYMASK, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() }, uAspect: { value: 1 }, uThr: { value: 0.62 } });
+    this.mRayMask = mk(RAYMASK, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() }, uAspect: { value: 1 }, uThr: { value: 0.62 }, uPx: { value: new THREE35.Vector2() } });
     this.mRayBlur = mk(RAYBLUR, { tSrc: { value: null }, uSun: { value: new THREE35.Vector2() }, uStep: { value: 0.02 } });
     this.sun = { x: 0.5, y: 0.5, k: 0, col: new THREE35.Color(1, 0.86, 0.62) };
     this._v = new THREE35.Vector2();
@@ -85557,7 +85558,7 @@ var Post = class {
     this.src9 = null;
     let cw2 = Math.max(1, w2 >> 2), ch = Math.max(1, h >> 2);
     const levels = low ? 3 : 4;
-    const qw = Math.max(1, w2 >> 2), qh = Math.max(1, h >> 2);
+    const qw = Math.max(1, w2 >> 3), qh = Math.max(1, h >> 3);
     this.rayA = new THREE35.WebGLRenderTarget(qw, qh, hf);
     this.rayB = new THREE35.WebGLRenderTarget(qw, qh, hf);
     for (let i = 0; i < levels; i++) {
@@ -85613,6 +85614,7 @@ var Post = class {
       this.mRayMask.uniforms.tSrc.value = this.rtScene.texture;
       this.mRayMask.uniforms.uSun.value.set(sun2.x, sun2.y);
       this.mRayMask.uniforms.uAspect.value = w2 / h;
+      this.mRayMask.uniforms.uPx.value.set(1 / w2, 1 / h);
       if (this.mRayMask.uniforms.uThr) this.mRayMask.uniforms.uThr.value = sun2.thr ?? 0.62;
       this.pass(this.mRayMask, this.rayA);
       this.mRayBlur.uniforms.uSun.value.set(sun2.x, sun2.y);
@@ -106161,7 +106163,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26c";
+var GAME_VER = "2026.12.26d";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -106687,11 +106689,24 @@ void main() {
   vec3 v = normalize(vP), sd = sunDir; float h = v.y;
   float ca = dot(normalize(v.xz + 1e-5), normalize(sd.xz + 1e-5)) * 0.5 + 0.5, y = h > 0.0 ? 0.1 + 0.9 * sqrt(h) : max(0.0, 0.1 + h * 0.5);
   vec3 c = texture2D(tSky, vec2(ca, y) * vec2(${((SKY_W - 1) / SKY_W).toFixed(6)}, ${((SKY_H - 1) / SKY_H).toFixed(6)}) + vec2(${(0.5 / SKY_W).toFixed(6)}, ${(0.5 / SKY_H).toFixed(6)})).rgb;
-  // the sun: its glow, and the disc itself, a little squashed and dimmer at the rim when it's low
-  float sunUp = smoothstep(-0.22, 0.04, sd.y) * clear * (1.0 - 0.7 * dark), low = 1.0 - smoothstep(0.0, 0.25, sd.y); vec3 d = v - sd; d.y *= 1.0 + 0.22 * low; float r2 = dot(d, d);
+  // the sun. One falloff worked out once and multiplied up for the tighter glows, a disc shaded like a ball, fine uneven rays round it, and low down a wide
+  // band of light along the horizon with a pillar over the sun. Away from the sun none of it's worked out at all
+  float sunUp = smoothstep(-0.22, 0.04, sd.y) * clear * (1.0 - 0.7 * dark); vec3 d = v - sd; float r2 = dot(d, d);
   if (r2 < 0.4 && sunUp > 0.0) {
-    c += sunCol * (exp(-r2 * 26.0) * 0.17 + exp(-r2 * 260.0) * 0.32 + exp(-r2 * 2100.0) * 0.55) * sunUp * smoothstep(-0.05, 0.02, h);
-    float r = sqrt(r2) / 0.0185; c += sunCol * (1.0 - smoothstep(0.88, 1.04, r)) * (0.62 + 0.38 * sqrt(max(0.0, 1.0 - r * r))) * 2.4 * uDisc * smoothstep(0.2, 0.75, clear) * smoothstep(-0.012, 0.004, h);
+    float low = 1.0 - smoothstep(0.0, 0.25, sd.y), g = exp(-r2 * 26.0), g2 = g * g, g4 = g2 * g2, g10 = g4 * g4 * g2, over = smoothstep(-0.05, 0.02, h); vec3 warm = mix(sunCol, sunCol * vec3(1.0, 0.66, 0.36), low * smoothstep(0.02, 0.3, r2));
+    c += warm * (g * 0.17 + g10 * 0.30) * sunUp * over;
+    if (low > 0.0) { vec2 e = vec2(dot(d.xz, d.xz), h * h); c += sunCol * vec3(1.0, 0.62, 0.34) * exp(-e.x * 7.0 - e.y * 420.0) * 0.30 * low * sunUp * over; }
+    if (r2 < 0.05) {
+      float sl = max(length(sd.xz), 1e-3), big = 0.0185 * (1.0 + 0.45 * low), dx = dot(d.xz, vec2(-sd.z, sd.x)) / sl, dy = dot(d, vec3(-sd.x * sd.y / sl, sl, -sd.z * sd.y / sl)) * (1.0 + 0.16 * low), rr = dx * dx + dy * dy, r = sqrt(rr) / big, g80 = g10 * g10; g80 *= g80; g80 *= g80;
+      float a = atan(dy, dx), sp = 0.5 + 0.28 * sin(a * 9.0 + 2.1 * sin(a * 4.0 + 0.7)) + 0.22 * sin(a * 23.0 + 2.0 * sin(a * 7.0)), edge = max(1.0 - rr * 20.0, 0.0);
+      c *= mix(vec3(1.0), vec3(1.0, 0.62, 0.24), low * uDisc * sunUp * edge * exp(-rr * 36.0)); // a setting sun turns the air round it amber
+      c += sunCol * (g80 * 0.55 + sp * sp * 0.34 / (1.0 + r * r * 0.09) * edge * edge * smoothstep(0.7, 2.6, r) * uDisc) * (1.0 - 0.75 * low) * sunUp * over;
+      c += exp(-abs(dx) * 80.0) * vec3(1.0, 0.42, 0.12) * 0.22 * low * smoothstep(0.22, 0.0, dy) * step(0.0, dy) * sunUp * over * uDisc;
+      // the disc: brightest in the middle. Low down it's bigger, gold at the top and ember at the bottom
+      float limb = sqrt(max(0.0, 1.0 - r * r)), on = (1.0 - smoothstep(0.92, 1.02, r)) * uDisc * smoothstep(0.2, 0.75, clear) * smoothstep(-0.012, 0.004, h);
+      c += sunCol * (0.55 + 0.45 * limb) * 2.4 * on * (1.0 - low);
+      c = mix(c, mix(vec3(1.3, 0.55, 0.14), vec3(1.6, 1.02, 0.55), smoothstep(-1.0, 0.4, dy / big)) * (0.80 + 0.3 * limb), on * low);
+    }
   }
   if (dark * clear > 0.02 && h > 0.0) {
     vec3 g = uGal * v; if (abs(g.z) < 0.6) c += texture2D(tGal, vec2(0.5 - atan(g.y, g.x) * 0.15915494, 0.5 + g.z / 1.2)).rgb * vec3(0.115, 0.12, 0.14) * dark * dark * clear * smoothstep(0.0, 0.3, h);
@@ -161125,11 +161140,11 @@ function frame(now) {
       post.blur += ((mode === "menu" ? 0 : W2.blur || 0) - post.blur) * Math.min(1, dt * 5);
       const nk = W2.nightK || 0, dth = daynight && daynight.th, moonOn = mode === "world" && nk > 0.5 && dth && dth.moonDir;
       if (moonOn) _sunP.copy(dth.moonDir);
-      else _sunP.copy(sunOff).normalize();
+      else _sunP.copy(skyMat.uniforms.sunDir.value).normalize();
       const up = _sunP.y;
       _sunP.multiplyScalar(moonOn ? 1700 : 2e3).add(camera.position).project(camera);
       const cloudK = 1 - 0.85 * (weather && mode === "world" ? weather.cur.cloud : 0);
-      const day = moonOn ? smoothK(0.5, 0.9, nk) * 0.8 * (0.08 + 0.92 * moonS.lit) * Math.max(0, Math.min(1, up * 4)) * cloudK : (1 - nk) * Math.max(0, Math.min(1, up * 3)) * (track && track.theme && track.theme.night && mode === "story" ? 0 : 1) * cloudK;
+      const day = moonOn ? smoothK(0.5, 0.9, nk) * 0.8 * (0.08 + 0.92 * moonS.lit) * Math.max(0, Math.min(1, up * 4)) * cloudK : (1 - nk) * smoothK(-0.02, 0.07, up) * (track && track.theme && track.theme.night && mode === "story" ? 0 : 1) * cloudK;
       if (post.sun.col) {
         if (moonOn) post.sun.col.setRGB(0.62, 0.76, 1);
         else post.sun.col.setRGB(1, 0.86, 0.62);
@@ -161137,7 +161152,7 @@ function frame(now) {
       post.sun.thr = moonOn ? 0.42 : 0.62;
       post.sun.mul = moonOn ? 1.9 : 1;
       const edge = _sunP.z < 1 ? Math.max(0, 1 - Math.max(0, Math.max(Math.abs(_sunP.x), Math.abs(_sunP.y)) - 0.85) / 0.6) : 0;
-      const kk = S.quality === "low" ? 0 : day * edge;
+      const kk = S.quality === "low" || foot && foot.room || (W2.tunK || 0) > 0.6 || W2.dive && W2.dive.depth > 1.5 ? 0 : day * edge;
       post.sun.k += (kk - post.sun.k) * Math.min(1, dt * 3);
       post.sun.x = (_sunP.x + 1) / 2;
       post.sun.y = (_sunP.y + 1) / 2;
