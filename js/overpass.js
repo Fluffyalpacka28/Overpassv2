@@ -29704,36 +29704,158 @@ __export(buoys_exports, {
   Buoys: () => Buoys
 });
 import * as THREE69 from "three";
-function buoyGeometries() {
-  const float = new THREE69.CylinderGeometry(0.75, 0.9, 0.7, 16);
-  float.translate(0, 0.15, 0);
-  const can = new THREE69.CylinderGeometry(0.42, 0.55, 1.3, 12);
-  can.translate(0, 1.15, 0);
-  const ball = new THREE69.SphereGeometry(0.85, 16, 12);
-  ball.translate(0, 0.85, 0);
-  const spar = new THREE69.ConeGeometry(0.5, 1.6, 12);
-  spar.translate(0, 1.3, 0);
-  const band = new THREE69.CylinderGeometry(0.47, 0.47, 0.22, 12);
-  band.translate(0, 1.2, 0);
-  const cage = new THREE69.CylinderGeometry(0.05, 0.05, 1.1, 5);
-  cage.translate(0, 2.25, 0);
-  const lamp2 = new THREE69.SphereGeometry(0.15, 8, 6);
-  lamp2.translate(0, 2.85, 0);
-  return { float, can, ball, spar, band, cage, lamp: lamp2 };
+/* each buoy is one shape with its colours painted on, so it's a single draw: a hull with a rubber fender and a slimy waterline, then
+   0 a red cone, 1 a green can, 2 an orange speed marker, 3 a yellow lattice tower with a cross on top. far: a plain one for the distance */
+function buoyGeo9(kind, far) {
+  const P = [], N3 = [], C = [], U3 = [], I3 = [], seg = far ? 8 : 16, col3 = {}, c9 = (h) => {
+    if (!col3[h]) {
+      const c = new THREE69.Color(h);
+      col3[h] = [c.r, c.g, c.b];
+    }
+    return col3[h];
+  };
+  const v = (x, y, z, nx, ny, nz, c, u = 0.06, w2 = 0.5) => (P.push(x, y, z), N3.push(nx, ny, nz), C.push(c[0], c[1], c[2]), U3.push(u, w2), P.length / 3 - 1);
+  /* turned shapes: [radius, height, colour at the bottom, colour at the top] going up; the next point's radius and height end the band */
+  const rev = (L, n = seg, x0 = 0, z0 = 0, mid = null) => {
+    for (let i = 0; i + 1 < L.length; i++) {
+      const [r0, y0, a, b] = L[i], [r1, y1] = L[i + 1], l = Math.hypot(r1 - r0, y1 - y0) || 1, nr = (y1 - y0) / l, ny = (r0 - r1) / l, k = P.length / 3, ca = c9(a), cb = c9(b || a);
+      const nm = (r, y) => mid == null ? [nr, ny] : [r / Math.hypot(r, y - mid), (y - mid) / Math.hypot(r, y - mid)], n0 = nm(r0, y0), n1 = nm(r1, y1);
+      for (let j = 0; j <= n; j++) {
+        const t2 = j / n * 6.28319, s = Math.sin(t2), c = Math.cos(t2);
+        v(x0 + s * r0, y0, z0 + c * r0, s * n0[0], n0[1], c * n0[0], ca);
+        v(x0 + s * r1, y1, z0 + c * r1, s * n1[0], n1[1], c * n1[0], cb);
+      }
+      for (let j = 0; j < n; j++) {
+        const q = k + j * 2;
+        if (r0 > 1e-4) I3.push(q, q + 2, r1 > 1e-4 ? q + 3 : q + 1);
+        if (r1 > 1e-4) I3.push(q, q + 3, q + 1);
+      }
+    }
+  };
+  /* a square bar from a to b */
+  const bar = (a, b, r, h) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), e = d.map((q) => q / l), up = Math.abs(e[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    let s = x(up, e);
+    const sl = Math.hypot(...s);
+    s = s.map((q) => q / sl);
+    const t2 = x(e, s), c = c9(h);
+    for (const [m, o] of [[s, t2], [t2, s.map((q) => -q)], [s.map((q) => -q), t2.map((q) => -q)], [t2.map((q) => -q), s]]) {
+      const k = P.length / 3, at = (p, g) => v(p[0] + (m[0] + o[0] * g) * r, p[1] + (m[1] + o[1] * g) * r, p[2] + (m[2] + o[2] * g) * r, m[0], m[1], m[2], c);
+      at(a, -1), at(a, 1), at(b, 1), at(b, -1);
+      I3.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+  };
+  /* a painted sign wrapped round the body, front and back. cell: which picture on the sheet */
+  const sign = (cell, r0, y0, r1, y1, half) => {
+    const w = [1, 1, 1], nl = Math.hypot(y1 - y0, r0 - r1), nr = (y1 - y0) / nl, ny = (r0 - r1) / nl;
+    for (const a0 of [0, 3.14159]) {
+      const k = P.length / 3, n = far ? 2 : 4;
+      for (let j = 0; j <= n; j++) {
+        const a = a0 + (j / n * 2 - 1) * half, s = Math.sin(a), c = Math.cos(a), u = (cell + 0.02 + j / n * 0.96) / 4;
+        v(s * r0, y0, c * r0, s * nr, ny, c * nr, w, u, 0.02), v(s * r1, y1, c * r1, s * nr, ny, c * nr, w, u, 0.98);
+      }
+      for (let j = 0; j < n; j++) I3.push(k + j * 2, k + j * 2 + 2, k + j * 2 + 3, k + j * 2, k + j * 2 + 3, k + j * 2 + 1);
+    }
+  };
+  const [hi, lo, lens] = [["#d3262a", "#8d1518", "#ff5a50"], ["#1f9447", "#0f5a2a", "#5dff8c"], ["#f77f14", "#b04f08", "#ffe08a"], ["#f7cf1c", "#b48a0a", "#ffe08a"]][kind], SL = "#2c3a22", MUD = "#4a5232", RUB = "#1d1f22", MET = "#8f979e", WH = "#f3f3ec";
+  const lamp = (y) => {
+    rev([[0.17, y, "#2b2f35"], [0.17, y + 0.05, "#15203a", "#24407a"], [0.14, y + 0.23, "#2b2f35"], [0.115, y + 0.25, lens, lens], [0.13, y + 0.4, lens, "#ffffff"], [0.09, y + 0.48, "#2b2f35"], [0, y + 0.5]], far ? 6 : 10);
+    if (!far) bar([0, y + 0.48, 0], [0, y + 0.66, 0], 6e-3, MET);
+  };
+  let ly;
+  if (kind === 2) {
+    const q = (a) => [0.86 * Math.cos(a), 0.55 + 0.86 * Math.sin(a)], L = [];
+    for (const [a, c, d] of far ? [[-1.57, SL], [-0.55, MUD, lo], [-0.2, hi], [0.62, hi], [1.15, hi]] : [[-1.57, SL], [-1.05, SL], [-0.62, SL, MUD], [-0.42, MUD, lo], [-0.24, lo, hi], [0, hi], [0.3, hi], [0.62, hi], [0.92, hi], [1.2, hi]]) L.push([...q(a), c, d]);
+    L.push([0, 1.41]);
+    rev(L, seg, 0, 0, 0.55);
+    const b = (a) => [0.868 * Math.cos(a), 0.55 + 0.868 * Math.sin(a)];
+    rev([[...b(-0.02), WH], [...b(0.24), WH], [...b(0.5)]], seg, 0, 0, 0.55);
+    sign(3, 0.905, 0.55, 0.905 * Math.cos(0.46), 0.55 + 0.905 * Math.sin(0.46), 0.55);
+    rev([[0.3, 1.34, "#4a4f56"], [0.26, 1.46, "#5d646c"], [0.06, 1.47, MET], [0.05, 1.8]], far ? 6 : 10);
+    if (!far) for (const s of [-1, 1]) bar([s * 0.2, 1.42, 0], [s * 0.04, 1.78, 0], 0.016, MET);
+    ly = 1.8;
+  } else {
+    /* the hull */
+    rev(far ? [[0.6, -0.45, SL], [0.95, -0.02, MUD, lo], [0.97, 0.26, lo, hi], [0.5, 0.46, hi], [0, 0.47]] : [[0, -0.55, SL], [0.6, -0.5, SL, MUD], [0.93, -0.12, MUD, lo], [0.94, 0.06, RUB], [1, 0.1, RUB], [1, 0.22, RUB], [0.94, 0.26, lo, hi], [0.88, 0.38, hi], [0.8, 0.44, hi, lo], [0.4, 0.47, lo], [0, 0.47]]);
+    if (!far) for (const a of [0.785, 3.927]) {
+      const s = Math.sin(a), c = Math.cos(a), at = (r, y, k) => [s * r + c * k, y, c * r - s * k];
+      bar(at(0.78, 0.42, -0.07), at(0.78, 0.56, -0.05), 0.018, MET), bar(at(0.78, 0.42, 0.07), at(0.78, 0.56, 0.05), 0.018, MET), bar(at(0.78, 0.56, -0.066), at(0.78, 0.56, 0.066), 0.018, MET);
+    }
+    if (kind === 0) {
+      rev([[0.62, 0.46, lo, hi], [0.574, 0.62, hi], [0.31, 1.52, WH], [0.275, 1.64, hi], [0.19, 1.94, "#4a4f56"], [0, 1.95]]);
+      sign(1, 0.545, 0.74, 0.386, 1.28, 0.62);
+      ly = 1.94;
+    } else if (kind === 1) {
+      rev([[0.56, 0.46, lo, hi], [0.56, 0.62, hi], [0.56, 1.42, WH], [0.56, 1.54, hi], [0.56, 1.72, hi], [0.5, 1.78, hi, lo], [0, 1.8]]);
+      sign(2, 0.568, 0.76, 0.568, 1.3, 0.5);
+      rev([[0.06, 1.78, MET], [0.05, 2]], 6);
+      if (!far) for (let i = 0; i < 3; i++) bar([Math.sin(i * 2.094) * 0.36, 1.79, Math.cos(i * 2.094) * 0.36], [Math.sin(i * 2.094) * 0.07, 2, Math.cos(i * 2.094) * 0.07], 0.018, MET);
+      ly = 1.98;
+    } else {
+      const q = (i, k) => {
+        const r = 0.6 - 0.4 * k, a = i * 1.5708 + 0.7854;
+        return [Math.sin(a) * r, 0.44 + 1.62 * k, Math.cos(a) * r];
+      };
+      for (let i = 0; i < 4; i++) {
+        bar(q(i, 0), q(i, 1), far ? 0.045 : 0.032, hi);
+        if (!far) for (const k of [0.36, 0.7]) bar(q(i, k), q(i + 1, k), 0.018, hi);
+        if (!far) bar(q(i, 0), q(i + 1, 0.36), 0.013, lo), bar(q(i, 0.36), q(i + 1, 0.7), 0.013, lo);
+      }
+      /* the radar reflector, and the battery box under it */
+      rev([[0.24, 0.46, "#5d646c"], [0.24, 0.86, "#7a828a"], [0, 0.88]], far ? 5 : 8);
+      rev([[0, 1.02, "#a9b0b6"], [0.25, 1.24, "#dfe4e8"], [0, 1.5]], 4);
+      rev([[0.24, 2.04, lo], [0.24, 2.08, hi], [0, 2.09]], far ? 5 : 10);
+      bar([0.13, 2.08, 0], [0.13, 2.78, 0], 0.014, MET);
+      for (const s of [-1, 1]) bar([0.13 - s * 0.2, 2.76, 0], [0.13 + s * 0.2, 3.16, 0], 0.045, hi);
+      ly = 2.08;
+    }
+  }
+  lamp(ly);
+  const g = new THREE69.BufferGeometry();
+  g.setAttribute("position", new THREE69.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE69.Float32BufferAttribute(N3, 3));
+  g.setAttribute("color", new THREE69.Float32BufferAttribute(C, 3));
+  g.setAttribute("uv", new THREE69.Float32BufferAttribute(U3, 2));
+  g.setIndex(I3);
+  g.userData.lampY = ly + 0.33;
+  return g;
+}
+/* the signs: plain, 8 on red, 7 on green, and the speed limit */
+function buoyTex9() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 128;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff";
+  x.fillRect(0, 0, 512, 128);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  for (const [i, bg, t2] of [[1, "#d3262a", "8"], [2, "#1f9447", "7"]]) {
+    x.fillStyle = bg;
+    x.fillRect(i * 128, 0, 128, 128);
+    x.fillStyle = "#fff";
+    x.font = "900 122px Arial, sans-serif";
+    x.fillText(t2, i * 128 + 64, 70);
+  }
+  x.fillStyle = "#f3f3ec";
+  x.fillRect(384, 0, 128, 128);
+  x.strokeStyle = "#f77f14";
+  x.lineWidth = 9;
+  x.beginPath();
+  x.ellipse(448, 64, 30, 50, 0, 0, 6.283);
+  x.stroke();
+  x.fillStyle = "#17181a";
+  x.font = "900 62px Arial, sans-serif";
+  x.fillText("5", 448, 68);
+  const t9 = new THREE69.CanvasTexture(c);
+  t9.colorSpace = THREE69.SRGBColorSpace;
+  t9.anisotropy = 4;
+  return t9;
 }
 var KINDS2, R3, PAY, AGAIN, rs2, rnd7, G3, MIN_GAP, Buoys;
 var init_buoys = __esm({
   "js/buoys.js"() {
-    KINDS2 = [
-      { id: "can", body: "#c8262b", top: "#c8262b", light: "#ff3030" },
-      // red channel can
-      { id: "can", body: "#1f8a3a", top: "#1f8a3a", light: "#30ff60" },
-      // green channel can
-      { id: "ball", body: "#f6a21a", top: "#ffffff", light: "#ffd040" },
-      // orange marker ball
-      { id: "spar", body: "#f2d21a", top: "#1a1a1a", light: "#ffe060" }
-      // yellow special mark
-    ];
+    KINDS2 = ["red", "green", "speed", "yellow"];
     R3 = 1.15;
     PAY = 30;
     AGAIN = 25;
@@ -29753,13 +29875,13 @@ var init_buoys = __esm({
         this.combo = 0;
         this.comboT = 0;
         this.onHit = null;
-        G3 = G3 || buoyGeometries();
-        this.mats = KINDS2.map((k) => ({
-          body: new THREE69.MeshStandardMaterial({ color: k.body, roughness: 0.45, metalness: 0.05 }),
-          top: new THREE69.MeshStandardMaterial({ color: k.top, roughness: 0.5 }),
-          lamp: new THREE69.MeshBasicMaterial({ color: k.light, toneMapped: false })
-        }));
-        this.dark = new THREE69.MeshStandardMaterial({ color: "#2b2e33", roughness: 0.6, metalness: 0.4 });
+        G3 = {};
+        this.mat = null;
+      }
+      /* made the first time one's needed */
+      geo(ki, far) {
+        const k = ki * 2 + (far ? 1 : 0);
+        return G3[k] || (G3[k] = buoyGeo9(ki, far));
       }
       setQuality(q) {
         this.max = q === "low" ? 8 : 14;
@@ -29790,17 +29912,11 @@ var init_buoys = __esm({
         }
       }
       add(x, z, ki) {
-        const K4 = KINDS2[ki], M2 = this.mats[ki], g = new THREE69.Group();
-        const parts = [[G3.float, M2.body], [K4.id === "ball" ? G3.ball : K4.id === "spar" ? G3.spar : G3.can, M2.body], [G3.cage, this.dark], [G3.lamp, M2.lamp]];
-        if (K4.id !== "ball") parts.push([G3.band, M2.top]);
-        for (const [geo4, mat5] of parts) {
-          const m = new THREE69.Mesh(geo4, mat5);
-          m.castShadow = mat5 !== M2.lamp;
-          g.add(m);
-        }
-        g.userData.lamp = g.children[3];
+        this.mat = this.mat || new THREE69.MeshStandardMaterial({ vertexColors: true, map: buoyTex9(), roughness: 0.42, metalness: 0.02 });
+        const g = new THREE69.Mesh(this.geo(ki, 1), this.mat);
+        g.name = "buoy";
         this.scene.add(g);
-        this.list.push({ mesh: g, x, z, vx: 0, vz: 0, tx: 0, tz: 0, wx: 0, wz: 0, spin: 0, yaw: rnd7() * 6.28, dip: 0, dv: 0, ph: rnd7() * 6.28, paid: -1e9, ki });
+        this.list.push({ mesh: g, x, z, vx: 0, vz: 0, tx: 0, tz: 0, wx: 0, wz: 0, spin: 0, yaw: rnd7() * 6.28, dip: 0, dv: 0, ph: rnd7() * 6.28, paid: -1e9, ki, lod: 1 });
       }
       // px, pz, py: your car; vx, vz: its velocity; canHit: you're actually on the water
       update(dt, P, on, canHit) {
@@ -29822,9 +29938,22 @@ var init_buoys = __esm({
           this.spawnT = 1.5;
           this.spawn(P.x, P.z, P.yaw);
         }
-        const blink = this.t % 2 < 0.35;
+        const L5 = [[1, 0.16, 0.12], [0.2, 1, 0.4], [1, 0.8, 0.35], [1, 0.8, 0.35]];
         for (const b of this.list) {
-          const wy = this.world.heightAt(b.x, b.z) - 0.25;
+          const ddx = b.x - P.x, ddz = b.z - P.z, far = hyp2(ddx, ddz);
+          /* the water's level where it floats doesn't change much: looked up now and then, not on every frame */
+          if (b.wy == null || (b.wt -= dt) <= 0 || hyp2(b.x - b.lx, b.z - b.lz) > 2) {
+            b.wt = 0.8 + rnd7() * 0.4;
+            b.lx = b.x;
+            b.lz = b.z;
+            b.wy = this.world.heightAt(b.x, b.z) - 0.25;
+            b.dp = 1;
+            try {
+              b.dp = Math.max(0, Math.min(1, (this.world.sinkDepth(b.x, b.z) - 0.12) / 1.3));
+            } catch {
+            }
+          }
+          const wy = b.wy;
           const dx = b.x - P.x, dz = b.z - P.z, d = hyp2(dx, dz), sp2 = hyp2(P.vx || 0, P.vz || 0);
           if (canHit && d < R3 + 1.6 && d > 0.01 && Math.abs((P.y || 0) - wy) < 2.5 && sp2 > 2) {
             const nx = dx / d, nz = dz / d, push3 = R3 + 1.6 - d;
@@ -29864,12 +29993,26 @@ var init_buoys = __esm({
           b.dip += b.dv * dt;
           b.spin *= Math.exp(-dt * 1.2);
           b.yaw += b.spin * dt;
-          const wave = Math.sin(this.t * 1.6 + b.ph) * 0.08, sway = Math.sin(this.t * 1.1 + b.ph) * 0.06;
-          b.mesh.position.set(b.x, wy - 0.15 + b.dip + wave, b.z);
-          b.mesh.rotation.set(b.tx + sway, b.yaw, b.tz + Math.cos(this.t * 0.9 + b.ph) * 0.05, "YXZ");
-          const lamp2 = b.mesh.userData.lamp;
-          lamp2.visible = this.night > 0.3 ? blink : true;
-          lamp2.scale.setScalar(this.night > 0.3 && blink ? 1.6 : 1);
+          /* it rides the same waves you see on the water, and leans with them */
+          const wv = this.wave ? this.wave(b.x, b.z, b.dp) : null, wh = wv ? wv.h : Math.sin(this.t * 1.6 + b.ph) * 0.08, y = wy - 0.15 + b.dip + wh;
+          b.mesh.position.set(b.x, y, b.z);
+          b.mesh.rotation.set(b.tx + Math.sin(this.t * 1.1 + b.ph) * 0.05 - (wv ? wv.gz * 1.5 : 0), b.yaw, b.tz + Math.cos(this.t * 0.9 + b.ph) * 0.045 + (wv ? wv.gx * 1.5 : 0), "XZY");
+          const lod = far > (b.lod ? 120 : 135) ? 1 : 0;
+          if (lod !== b.lod) b.lod = lod, b.mesh.geometry = this.geo(b.ki, lod);
+          b.mesh.castShadow = far < 70;
+          /* the light, its shine on the water and the ring of foam come out of the shooting effects' two draws, not their own */
+          const fx = this.fx && this.fx();
+          if (!fx || !fx.glow) continue;
+          if (far < 110) {
+            const on2 = Math.min(1, (110 - far) / 30), p = 0.5 + 0.5 * Math.sin(this.t * 1.7 + b.ph), rush = Math.min(1, hyp2(b.vx, b.vz) / 4);
+            fx.smoke.once(b.x, wy - 0.09 + wh, b.z, 0, 0, 0, 2.55 + p * 0.3 + rush * 0.8, 0.95, 0.98, 1, (0.34 + p * 0.12 + rush * 0.3) * on2, 6, 99);
+          }
+          const nk = this.night, ph = (this.t + b.ph) % 2.4;
+          if (nk > 0.3 && ph < 0.5) {
+            const k = Math.min(1, ph / 0.06) * Math.min(1, (0.5 - ph) / 0.2) * Math.min(1, nk * 1.4), c = L5[b.ki], q = this.geo(b.ki, 0).userData.lampY, sx = -Math.sin(b.mesh.rotation.z) * q, sz = Math.sin(b.mesh.rotation.x) * q;
+            fx.glow.once(b.x + sx - ddx / (far + 0.01) * 0.2, y + q, b.z + sz - ddz / (far + 0.01) * 0.2, 0, 0, 0, 1.5 + far * 0.012, c[0], c[1], c[2], k, 0, 0);
+            if (far < 160) fx.glow.once(b.x, wy - 0.04 + wh, b.z, 0, 0, 0, 7, c[0], c[1], c[2], k * 0.32, 0, 99);
+          }
         }
       }
     };
@@ -106018,7 +106161,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26b";
+var GAME_VER = "2026.12.26c";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -107408,6 +107551,8 @@ var seaLife = (() => {
   }
 })();
 try {
+  buoys.fx = () => wfx;
+  buoys.wave = (x, z, f) => waveAt(x, z, f * f * (3 - 2 * f));
   buoys.onHit = (b, pts, combo, wy) => {
     hudMsg(combo > 1 ? `BUOY x${combo}` : "BUOY", 900);
     Audio2.chime(3 + Math.min(combo, 5) * 2);
