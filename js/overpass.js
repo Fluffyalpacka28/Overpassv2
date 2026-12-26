@@ -106018,7 +106018,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25zp";
+var GAME_VER = "2026.12.26a";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -174331,7 +174331,7 @@ function sitEnd() {
 function sitRide(dt, mx, my) {
   const P = W2.sitP;
   P.t += dt;
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), back = P.kind === "chair" ? 0.1 : P.kind === "park" ? 0.08 : 0.12;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), back = P.kind === "chair" ? P.house ? -0.035 : 0 : P.kind === "park" ? 0.08 : 0.05;
   P.hx = P.x - fx * back;
   P.hz = P.z - fz * back;
   foot.x = P.hx;
