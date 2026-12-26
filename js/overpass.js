@@ -8762,6 +8762,23 @@ function shoeGeos(kind, tuck = false) {
         band(0.052, 0.074, 0.012, 0.054);
         L.push(shoePart(new THREE12.BoxGeometry(0.04, 3e-3, 0.018), 0, 0.0625, 0.052));
       }
+    } else if (kind === "ice") {
+      /* ice skates: a stiff laced boot on a holder and a steel blade, with toe picks at the front */
+      U3.push(shoePart(sph(), 0, 0.044, 0.055, 0.047, 0.04, 0.094));
+      U3.push(shoePart(sph(), 0, 0.056, 0, 0.048, 0.05, 0.085));
+      U3.push(shoePart(sph(), 0, 0.056, -0.06, 0.047, 0.054, 0.053));
+      U3.push(shoePart(cyl(0.057, 0.049, 0.15, 20), 0, 0.135, -0.045));
+      U3.push(shoePart(new THREE12.TorusGeometry(0.054, 0.012, 6, 20), 0, 0.21, -0.045, 1, 1, 1, Math.PI / 2, 0, 0));
+      A.push(shoePart(shoeSoleBox(0.088, 0.014, 0.268, 0.05), 0, 2e-3, 0.02));
+      A.push(shoePart(new THREE12.BoxGeometry(0.05, 0.026, 0.05), 0, -0.014, -0.075));
+      A.push(shoePart(new THREE12.BoxGeometry(0.044, 0.022, 0.06), 0, -0.012, 0.075));
+      for (const z of [-0.075, 0.075]) S2.push(shoePart(new THREE12.BoxGeometry(0.012, 0.028, 0.032), 0, -0.034, z));
+      S2.push(shoePart(new THREE12.BoxGeometry(5e-3, 0.02, 0.29), 0, -0.05, 0.02));
+      S2.push(shoePart(new THREE12.BoxGeometry(5e-3, 0.026, 0.03), 0, -0.042, 0.166, 1, 1, 1, -0.7, 0, 0));
+      for (let i = 0; i < 7; i++) {
+        const y = 0.092 + i * 0.017, z = 0.03 - i * 6e-3;
+        L.push(shoePart(cyl(3e-3, 3e-3, 0.05, 5), 0, y, z, 1, 1, 1, 0, 0, Math.PI / 2 + (i % 2 ? 0.3 : -0.3)));
+      }
     } else if (kind === "cowboy") {
       /* cowboy boots: a pointed toe, a stacked heel, a tall shaft dipped at the front, stitching, and loops to pull them on by */
       S2.push(shoePart(shoeSoleBox(0.088, 0.014, 0.27, 0.07), 0, 2e-3, 0.028));
@@ -12436,14 +12453,14 @@ function buildDriver(look, opts = {}) {
     if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (maxi) th.visible = false;
-    const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
+    const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain|ice)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbA(sh, knee, ankle, 0.064 * legR);
     if (WR.bottom && WR.bottom.flare && !opts.undress) pantParts.push(add2(geo2("flare9", () => {
       const f9 = new THREE12.LatheGeometry([[0.93, -0.1], [1.12, 0.12], [1.5, 0.34], [1.95, 0.52], [1.9, 0.525], [0.6, 0.5]].map(([r, y]) => new THREE12.Vector2(r, y)), 20);
       f9.computeVertexNormals();
       return f9;
     }), pants, 0, 0, 0, sh));
-    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain)$/.test(shoeKind), ft = opts.barefoot || UW9 && !(un9 && WR.shoes) ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
+    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain|ice)$/.test(shoeKind), ft = opts.barefoot || UW9 && !(un9 && WR.shoes) ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
     if (WR.shoes && WR.shoes.br && !opts.barefoot && !(UW9 && !un9)) brandShoe9(ft, tuck9 && shoeKind === "hitop" ? { ...WR.shoes, kind: "sneaker" } : WR.shoes);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
@@ -13056,6 +13073,7 @@ function buildDriver(look, opts = {}) {
     hipDrop: legRig[0] ? -legRig[0].hip.y * HT : 0,
     crouchLegs,
     standH,
+    shoe9: opts.barefoot ? "" : shoeKind,
     // own view from the driver's seat: hide your own head (the camera is inside it) and, with real VR hands, the arms
     view(ownSeat, vrHands) {
       st.own = !!ownSeat;
@@ -15295,7 +15313,7 @@ function brandWear9(par, c, D, x, y, z) {
 }
 /* on a pair of shoes: the name down both sides */
 function brandShoe9(ft, c) {
-  const g = ft.userData.shoe, k = c.kind, hi = /^(hitop|boot|cowboy|rain)$/.test(k), st = /^(slide|clog|slip)$/.test(k);
+  const g = ft.userData.shoe, k = c.kind, hi = /^(hitop|boot|cowboy|rain|ice)$/.test(k), st = /^(slide|clog|slip)$/.test(k);
   if (!g) return;
   const long = BRANDS9[c.br].n.length > 8;
   if (k === "slide") badge9(g, c, long ? "pic" : "name", long ? 0.038 : 0.056, long ? 0.038 : 0.014, 0, 0.0675, 0.054, -Math.PI / 2, 0, 0);
@@ -17423,6 +17441,10 @@ var init_avatar = __esm({
       { id: "mm_flops", store: "mm", slot: "shoes", type: "shoes", kind: "flop", col: "#1f9ed1", acc: "#ffd23f", name: "Flip-flops", price: 6 },
       { id: "mm_wellies", store: "mm", slot: "shoes", type: "shoes", kind: "rain", col: "#2f8a4a", acc: "#1f6a35", name: "Green wellies", price: 16 },
       { id: "mm_neon", store: "mm", slot: "shoes", type: "shoes", kind: "hitop", col: "#17181b", acc: "#39ff5a", name: "Neon high-tops", price: 24 },
+      { id: "mm_ice_white", store: "mm", slot: "shoes", type: "shoes", kind: "ice", col: "#f4f4f1", acc: "#5a3a22", lace: "#e9e9ee", sole: "#cfd8e2", name: "White figure skates", price: 80 },
+      { id: "mm_ice_black", store: "mm", slot: "shoes", type: "shoes", kind: "ice", col: "#17181c", acc: "#2c2f36", lace: "#f1f1ee", sole: "#cfd8e2", name: "Black hockey skates", price: 80 },
+      { id: "mm_ice_red", store: "mm", slot: "shoes", type: "shoes", kind: "ice", col: "#b3202c", acc: "#1c1d21", lace: "#ffffff", sole: "#cfd8e2", name: "Red speed skates", price: 80 },
+      { id: "mm_ice_pink", store: "mm", slot: "shoes", type: "shoes", kind: "ice", col: "#f3a9cf", acc: "#ffffff", lace: "#ffffff", sole: "#cfd8e2", name: "Pink figure skates", price: 80 },
       { id: "mm_s_run1", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#1f6fd6", acc: "#ff8a2a", name: "Blue running shoes", price: 35 },
       { id: "mm_s_run2", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#d8ff3a", acc: "#17181b", name: "Volt running shoes", price: 38 },
       { id: "mm_s_run3", store: "mm", slot: "shoes", type: "shoes", kind: "runner", col: "#17181b", acc: "#8d95a3", name: "Black running shoes", price: 32, sole: "#2a2c31" },
@@ -106342,7 +106364,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26e";
+var GAME_VER = "2026.12.26f";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -126074,7 +126096,10 @@ function footMove(dt, mx, my, h, top) {
   let sp2 = 0;
   if (foot.swim) top = swimTop(top);
   else if (foot.wade > 0.1) top *= 1 - 0.45 * Math.min(1, foot.wade / 1.2);
-  if (m > 0.02) {
+  const sk9 = skateStep9(dt, mx, my, h, top);
+  if (sk9 >= 0) sp2 = sk9;
+  else if (m > 0.02) {
+    if (skatesOn9() && !foot.swim) top *= 0.6;
     sp2 = m * top;
     const fx = Math.sin(h), fz = Math.cos(h), k = sp2 * dt / hyp2(mx, my);
     const dx = (fx * my - Math.cos(h) * mx) * k, dz = (fz * my + Math.sin(h) * mx) * k;
@@ -126084,7 +126109,7 @@ function footMove(dt, mx, my, h, top) {
     foot.dir = Math.atan2(dx, dz);
   }
   foot.sp += (sp2 - foot.sp) * Math.min(1, dt * 8);
-  foot.ph += foot.sp * dt * gaitRate(foot.sp, foot.crouch || 0);
+  foot.ph += sk9 >= 0 ? dt * (3.3 + foot.sp * 0.16) * (foot.skA || 0) : foot.sp * dt * gaitRate(foot.sp, foot.crouch || 0);
   if (foot.dir != null && foot.sp > 0.3) foot.body = (foot.body ?? foot.yaw) + wrapA2(foot.dir - (foot.body ?? foot.yaw)) * Math.min(1, dt * 10);
   if (foot.room) roomClamp();
   else {
@@ -126092,6 +126117,7 @@ function footMove(dt, mx, my, h, top) {
     if (col3) {
       foot.x += col3.nx * col3.depth;
       foot.z += col3.nz * col3.depth;
+      if (sk9 >= 0) skateHit9(col3);
       vaultCheck(col3, dt);
     } else foot.vPush = Math.max(0, (foot.vPush || 0) - dt);
     const tw = world.tunnels && world.tunnels.length && world.railCollide(foot.x, foot.z, 0.32, foot.y, fpx, fpz, true);
@@ -126163,8 +126189,184 @@ function footMove(dt, mx, my, h, top) {
     }
   }
 }
+/* ---------- ice skating. With skates on your feet and frozen water under them you glide: pushes build up speed, turning carves, pulling back
+   is a hockey stop, and letting go coasts for a long way. Skates are just a pair of shoes, so friends see them too ---------- */
+var ICE_IDS9 = ["mm_ice_white", "mm_ice_black", "mm_ice_red", "mm_ice_pink"], ICE_COST9 = 80;
+function iceAt9(x, z, y) {
+  try {
+    if (!world.frozen || world.mw || !world.water.inside(x, z) || world.under(x, z, y) || dockAt(x, z) != null) return false;
+    if (garage && garage.floorAt && garage.floorAt(x, z, y)) return false;
+    for (const s of world.nearbySegs(x, z)) if (segDist(x, z, s) < s.hw + 0.8) {
+      if (!s.bridge || world.groundY(x, z, y + 0.7) > world.heightAt(x, z) + 0.4) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+var shoesOn9 = () => CLOTH_BY[(myDriver.look.wear || {}).shoes] || null;
+var skatesOn9 = () => (shoesOn9() || {}).kind === "ice";
+var onIce9 = () => !!(foot && !foot.room && !foot.tram && !foot.swim && !foot.jet && !foot.chute && iceAt9(foot.x, foot.z, foot.y));
+/* the button on the ice: lace them up, take them off, or get a pair there and then */
+function skateBtn9() {
+  if (!world.frozen || !onIce9()) return null;
+  if (skatesOn9()) return { ic: "⛸️", label: "Take off skates", go: () => skateSwap9(false) };
+  const own = ICE_IDS9.some((id) => wardrobe.has(id));
+  return { ic: "⛸️", label: own ? "Put on skates" : `Buy skates · $${ICE_COST9}`, go: () => skateSwap9(true) };
+}
+function skateSwap9(on) {
+  const w2 = { ...myDriver.look.wear || {} }, KP = "overpass.skates9";
+  if (on) {
+    let id = null;
+    try {
+      const v = JSON.parse(localStorage.getItem(KP) || "{}");
+      if (ICE_IDS9.includes(v.id) && wardrobe.has(v.id)) id = v.id;
+    } catch {
+    }
+    id = id || ICE_IDS9.find((q) => wardrobe.has(q));
+    if (!id) {
+      if (wallet() < ICE_COST9) return toast(`Skates cost $${ICE_COST9}. You have $${Math.floor(wallet()).toLocaleString()}`, 2400);
+      pay(ICE_COST9);
+      wardrobe.add(id = ICE_IDS9[0]);
+      saveWardrobe();
+      hudMsg(`⛸️ ICE SKATES · −$${ICE_COST9}`, 1600);
+    }
+    try {
+      localStorage.setItem(KP, JSON.stringify({ id, was: w2.shoes || "" }));
+    } catch {
+    }
+    w2.shoes = id;
+    if (!W2.skHint) {
+      W2.skHint = 1;
+      setTimeout(() => foot && hudMsg("⛸️ PUSH TO GLIDE · RUN TO GO FASTER · PULL BACK TO STOP", 3e3), 1700);
+    }
+  } else {
+    let v = {};
+    try {
+      v = JSON.parse(localStorage.getItem(KP) || "{}");
+    } catch {
+    }
+    v = { id: w2.shoes, was: v.was };
+    try {
+      localStorage.setItem(KP, JSON.stringify(v));
+    } catch {
+    }
+    if (v.was && wardrobe.has(v.was) && !ICE_IDS9.includes(v.was)) w2.shoes = v.was;
+    else delete w2.shoes;
+  }
+  wearSet9(w2, myDriver.look.un);
+}
+/* one step of gliding. Gives back how fast you're going, or -1 if this isn't skating */
+function skateStep9(dt, mx, my, h, top) {
+  if (!skatesOn9() || foot.anim || foot.chr9 || !onIce9()) {
+    if (foot.skV) {
+      /* off the edge of the ice: the last of it carries you a step or two */
+      foot.kvx = foot.skV.x * 0.35;
+      foot.kvz = foot.skV.z * 0.35;
+      foot.skV = null;
+    }
+    foot.skA = 0;
+    return -1;
+  }
+  const V3 = foot.skV || (foot.skV = { x: foot.sp > 0.4 && foot.dir != null ? Math.sin(foot.dir) * foot.sp : 0, z: foot.sp > 0.4 && foot.dir != null ? Math.cos(foot.dir) * foot.sp : 0 });
+  let v = hyp2(V3.x, V3.z);
+  const m = Math.min(1, hyp2(mx, my)), down = foot.down > 0, air = foot.jy > 0;
+  let push3 = 0;
+  if (m > 0.08 && !down && !air) {
+    const l = hyp2(mx, my), s = Math.sin(h), c = Math.cos(h), dx = (s * my - c * mx) / l, dz = (c * my + s * mx) / l, dot2 = v > 0.3 ? (V3.x * dx + V3.z * dz) / v : 1;
+    if (v > 1.4 && dot2 < -0.35) {
+      /* blades side on */
+      const nv = Math.max(0, v - 9 * dt);
+      V3.x *= nv / v;
+      V3.z *= nv / v;
+      if ((foot.skS = (foot.skS || 0) - dt) <= 0) {
+        foot.skS = 0.05;
+        iceSpray9(foot.x, foot.y, foot.z, V3.x, V3.z, Math.min(1, v / 7));
+      }
+      v = nv;
+    } else {
+      const lim = (top > 5 ? 11.5 : top > 2.5 ? 7.5 : top > 1.6 ? 5 : 2.6) * m, a = (top > 5 ? 5 : 3.4) * m;
+      if (v > 0.3) {
+        /* carve round towards where you're pointing: tighter when you're slow, and a hard turn costs some speed */
+        const now2 = Math.atan2(V3.x, V3.z), dl = wrapA2(Math.atan2(dx, dz) - now2), r = Math.max(-1, Math.min(1, dl * 2.2)) * (3.4 - Math.min(1.9, v * 0.17)) * dt, t2 = now2 + r, k = 1 - Math.min(0.5, Math.abs(r) * 0.22);
+        v *= k;
+        V3.x = Math.sin(t2) * v;
+        V3.z = Math.cos(t2) * v;
+      }
+      if (v < lim) {
+        const g = a * dt * Math.max(0.15, 1 - v / Math.max(0.1, lim) * 0.8);
+        V3.x += dx * g;
+        V3.z += dz * g;
+        push3 = 1;
+      } else {
+        const k = Math.exp(-0.5 * dt);
+        V3.x *= k;
+        V3.z *= k;
+      }
+    }
+  } else if (!air) {
+    const k = Math.exp(-(down ? 1.6 : 0.24) * dt);
+    V3.x *= k;
+    V3.z *= k;
+    if (hyp2(V3.x, V3.z) < 0.12) V3.x = V3.z = 0;
+  }
+  v = hyp2(V3.x, V3.z);
+  foot.x += V3.x * dt;
+  foot.z += V3.z * dt;
+  if (v > 0.25) foot.dir = Math.atan2(V3.x, V3.z);
+  foot.skA = (foot.skA || 0) + (push3 - (foot.skA || 0)) * Math.min(1, dt * 4);
+  return v;
+}
+/* into something solid: slide along it, and go down if you were really moving */
+function skateHit9(c) {
+  const V3 = foot.skV, n = V3 ? V3.x * c.nx + V3.z * c.nz : 0;
+  if (n >= 0) return;
+  V3.x -= c.nx * n * 1.25;
+  V3.z -= c.nz * n * 1.25;
+  if (-n > 6.5 && !(foot.down > 0)) {
+    foot.down = 1.3;
+    camShake = Math.max(camShake, 0.25);
+    try {
+      Audio2.body && Audio2.body("land", 1);
+    } catch {
+    }
+  }
+}
+function iceSpray9(x, y, z, vx, vz, k) {
+  if (!wfx || !wfx.smoke) return;
+  for (let i = 0; i < 2; i++) wfx.smoke.add({ x: x + (Math.random() - 0.5) * 0.3, y: y + 0.05, z: z + (Math.random() - 0.5) * 0.3, vx: vx * 0.5 + (Math.random() - 0.5) * 1.6, vy: 0.8 + Math.random() * 1.4 * k, vz: vz * 0.5 + (Math.random() - 0.5) * 1.6, life: 0.45 + Math.random() * 0.25, s0: 0.12, s1: 0.5 + 0.4 * k, c0: [0.96, 0.98, 1, 0.75 * k], c1: [0.96, 0.98, 1, 0], tile: 1, grav: 5, drag: 1.5, ease: 1, fadeIn: 0 });
+  try {
+    Audio2.foot("snow", 0.1 + 0.16 * k);
+  } catch {
+  }
+}
+/* the body on skates: down on one bent knee while the other leg pushes out behind and swings back in. v: speed, a: how hard you're pushing */
+var _skA9 = new THREE76.Vector3();
+function skatePose9(d, v, a, bank) {
+  const now2 = performance.now(), dt = Math.min(0.1, (now2 - (d.skT || now2)) / 1e3), S9 = d.standH || 1.64, tau = 6.28319;
+  d.skT = now2;
+  d.skP = ((d.skP || 0) + dt * (3.3 + v * 0.16) * a) % tau;
+  const f = Math.min(1, v / 2.5), amp = a * (0.45 + 0.55 * Math.min(1, v / 4)), e = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), sw = Math.sin(d.skP), lean = 0.1 * f + (0.16 + 0.2 * Math.min(1, v / 9)) * a, drop = 0.05 * f + 0.09 * amp, roll = -(sw * 0.07 * amp) + Math.max(-0.3, Math.min(0.3, (bank || 0) * 1.6));
+  const cl = Math.cos(lean), sl = Math.sin(lean), cr = Math.cos(roll), sr = Math.sin(roll);
+  d.walk(0, 0);
+  for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1, p = ((d.skP + (i ? 0 : Math.PI)) % tau + tau) % tau / Math.PI;
+    /* 0 to 0.7 gliding on it, out it goes to 1.2, then lifted and brought home by 1.95 */
+    const out = e((p - 0.62) / 0.55) * (1 - e((p - 1.2) / 0.7)) * amp, up2 = e((p - 1.15) / 0.2) * (1 - e((p - 1.55) / 0.38)) * amp;
+    /* where that ankle goes, from the eyes, in the world... */
+    const x = s * (0.085 + 0.36 * out) - sw * 0.1 * amp, y = -(S9 - drop) + 0.045 + 0.09 * up2, z = 0.03 - 0.34 * out + (1 - a) * f * s * 0.09 - Math.sin(lean) * S9 * 0.12;
+    /* ...and in the tipped-over body's own frame */
+    const y1 = y * cl + z * sl, z1 = -y * sl + z * cl;
+    d.legTo(i, _skA9.set(x * cr + y1 * sr, -x * sr + y1 * cr, z1), -lean + 0.4 * up2 + 0.22 * out, 0.05 + 0.03 * out);
+    const q = i ? -sw : sw;
+    _wa2[i].set(s * (0.36 + 0.1 * f - 0.08 * Math.max(0, q) * amp), -0.52 + 0.1 * Math.abs(q) * amp, 0.1 + 0.36 * q * amp);
+  }
+  _wa2.tuck = 0;
+  return { bob: -drop, lean, roll };
+}
 /* what you're walking on */
 function footOn9(at = foot, p = foot && foot.room) {
+  if (at === foot && foot && foot.skV) return "snow";
   if (p) {
     if (p.casino || p.cine || p.arcade) return "carpet";
     if (p.bowl || p.bar) return "wood";
@@ -135556,6 +135758,8 @@ function footBody(dt) {
     d.carry = cw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim && !foot.dump && !foot.atm && !foot.mbx && !foot.van && !(foot.cuffK > 0) && !hh && !W2.swingP && !W2.sitP ? cw.id : null;
     d.gunPitch = aimPitch;
   }
+  d.sk9 = !!foot.skV;
+  d.skA9 = foot.skA || 0;
   const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jet && foot.jet.stand ? 0 : foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
   if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
@@ -135613,7 +135817,7 @@ function footBody(dt) {
   foot.armsNet[1].copy(_wa2[1]);
   {
     d.g.position.set(foot.x, foot.y + foot.jy + (d.standH || 1.64) + P.bob - (foot.crouch || 0), foot.z);
-    d.g.rotation.set(P.lean, h, 0, "YXZ");
+    d.g.rotation.set(P.lean, h, P.roll || 0, "YXZ");
     if (foot.chute) {
       /* hands up on the straps, or out wide and belly down on the way */
       const o9 = foot.chute.k > 0.3, x9 = o9 ? 0.26 : 0.6, y9 = o9 ? 0.14 : -0.2;
@@ -136964,6 +137168,8 @@ function actsNow9() {
   if (showerNear()) add("🚿", "Shower", showerToggle);
   if (bedHere()) add("🛏️", "Sleep", () => sleepStart());
   if (closetHere()) add("👕", "Closet", closetOpen);
+  const sk = skateBtn9();
+  if (sk) add(sk.ic, sk.label, sk.go);
   if (smithNear9()) add("🎨", "Weaponsmith", smithOpen9);
   const pf = picHere(), at = atmNear(), mb = mailboxNear(), dp = dumpNear(), vn = vanNear(), pn = !vn && pileNear(), bp = !vn && !pn && barnPileNear();
   if (pf) add("🖼️", "Photo", () => picChoose(pf));
@@ -141050,7 +141256,7 @@ var _wa2 = [new THREE76.Vector3(), new THREE76.Vector3()];
 var _wa22 = [new THREE76.Vector3(), new THREE76.Vector3()];
 function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, bank = 0) {
   const air = jy > 0.05, k0 = Math.min(1, cr / 0.42);
-  let lean = gaitLean(sp2) * (1 - k0) + (0.5 + 0.06 * Math.min(1, sp2)) * k0, bob = 0, kick = kickIn || 0;
+  let roll9 = 0, lean = gaitLean(sp2) * (1 - k0) + (0.5 + 0.06 * Math.min(1, sp2)) * k0, bob = 0, kick = kickIn || 0;
   if (gun && !mel) lean = Math.min(lean, 0.06 + 0.4 * k0);
   if (mel) {
     const ext = Math.sin(Math.PI * Math.min(1, Math.min(1, mel.t / mel.T) * 1.4));
@@ -141067,7 +141273,13 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, ban
     _wa2.tuck = 0;
     _wa2[0].lerp(_fk2.set(-0.4, -0.42, 0.08 + (u ? 0.22 : -0.16) * f), j);
     _wa2[1].lerp(_fk2.set(0.4, -0.42, 0.08 + (u ? -0.16 : 0.22) * f), j);
+  } else if (d.sk9 && !(cr > 0.05)) {
+    const q = skatePose9(d, sp2, d.skA9 ?? (sp2 > 1.5 ? 1 : 0), bank);
+    bob = q.bob;
+    roll9 = q.roll;
+    if (leanSet == null) lean = q.lean;
   } else bob = d.gait(ph, sp2, { lean, cr, bank });
+  if (d.shoe9 === "ice") bob += 0.05;
   if (mel || gun && !d.carry) _wa2.tuck = 0;
   if (mel) {
     const u = Math.min(1, mel.t / mel.T), ext = Math.sin(Math.PI * Math.min(1, u * 1.4));
@@ -141093,7 +141305,7 @@ function standPose(d, ph, sp2, jy, mel, gun, kickIn, cr = 0, leanSet = null, ban
     d.leg(1, -0.08 * kick, 0.15 * kick);
   }
   d.setArms(_wa2);
-  return { lean, bob, kick };
+  return { lean, bob, kick, roll: roll9 };
 }
 function footKey(e) {
   if (W2.crack && !vr.presenting && (e.code === "Space" || e.code === "KeyB" || e.code === "KeyJ" || e.code === "Enter")) {
@@ -141390,6 +141602,8 @@ function walkerStep(r, id, look, vp, fw, dt) {
   }
   const crN = fw[2] <= -10 ? 0 : Math.max(0, Math.min(0.6, (d.standH || 1.64) - eye2 - (vp.length > 10 && vp[10] ? 0.01 : 0.06)));
   W22.cr = crN;
+  if (d.shoe9 !== "ice") d.sk9 = false;
+  else if (!(performance.now() - (W22.skT || 0) < 250)) W22.skT = performance.now(), d.sk9 = !RP && !(fw[2] <= -10) && iceAt9(W22.x, W22.z, W22.y);
   const P = standPose(d, W22.ph, fw[2] <= -10 ? 0 : W22.sp, fw[2] || 0, null, false, vp[11] || 0, crN, vp.length > 10 ? vp[10] : null);
   d.head.rotation.x = (d.gaitS.hx || 0) - vp[2] * 0.85;
   if (T3[0] || T3[1]) d.setArms(T3);
@@ -141427,7 +141641,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     d.setArms(cur);
   }
   d.g.position.y += P.bob;
-  d.g.rotation.set(vp.length > 10 ? vp[10] : P.lean, W22.h, 0, "YXZ");
+  d.g.rotation.set(vp.length > 10 ? vp[10] : P.lean, W22.h, P.roll || 0, "YXZ");
   if (fw[2] <= -10 && !tc) {
     /* swimming: fw[2] = -10 minus how deep they've dived */
     W22.swK = (W22.swK || 0) + (Math.min(1, W22.sp / 1.1) - (W22.swK || 0)) * Math.min(1, dt * 3);
