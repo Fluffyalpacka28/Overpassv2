@@ -26922,7 +26922,9 @@ function loadPack() {
     const own = Array.isArray(v.own) ? v.own.filter(handById) : [];
     const fit = {};
     for (const k in v.fit || {}) if (own.includes(k) && attClean9(k, v.fit[k])) fit[k] = attClean9(k, v.fit[k]);
-    return { own, eq: own.includes(v.eq) ? v.eq : "", bombs: Math.max(0, Math.min(99, v.bombs | 0)), ao: Array.isArray(v.ao) ? Object.keys(ATT9).filter((k) => v.ao.includes(k)) : [], fit };
+    const pt = {};
+    for (const k in v.pt || {}) if (own.includes(k) && paintClean9(v.pt[k])) pt[k] = paintClean9(v.pt[k]);
+    return { own, eq: own.includes(v.eq) ? v.eq : "", bombs: Math.max(0, Math.min(99, v.bombs | 0)), ao: Array.isArray(v.ao) ? Object.keys(ATT9).filter((k) => v.ao.includes(k)) : [], fit, pt };
   } catch {
     return { own: [], eq: "", bombs: 0 };
   }
@@ -27137,6 +27139,9 @@ function gunParts(M2) {
     },
     done(g) {
       const one = [];
+      let zn = 0;
+      for (const m of by.keys()) if (m.userData && m.userData.z9) zn |= 1 << m.userData.z9;
+      g.userData.zn = zn;
       for (const [m, list] of by) if (m.isMeshStandardMaterial) one.push(...list.map((q) => ckDip(q, m))), by.delete(m);
       if (one.length) by.set(ckPaint(), one);
       for (const [m, list] of by) {
@@ -27169,9 +27174,54 @@ function gunMats() {
   });
   return M2;
 }
+/* ---------- weapon paint. A weapon has three things to colour: its metal, its grip and stock, and its trim. What you've picked is one number (three colours
+   and a finish), so a friend's phone can paint the same one. The colour goes on where the parts are baked together, so a painted gun costs nothing more to draw ---------- */
+var PAINT9 = [["Factory", ""], ["Black", "#17181a"], ["Graphite", "#3f444b"], ["Silver", "#b9c0c8"], ["White", "#eceef0"], ["Red", "#c4232b"], ["Crimson", "#7a1420"], ["Orange", "#ee6c1b"], ["Amber", "#f0a81c"], ["Yellow", "#f2d21f"], ["Lime", "#8fd12a"], ["Green", "#2b8f44"], ["Olive", "#5a6138"], ["Teal", "#16918b"], ["Sky", "#58b7ea"], ["Blue", "#2257c9"], ["Navy", "#1c2a55"], ["Purple", "#6a35b8"], ["Lilac", "#b79be8"], ["Pink", "#f27fb6"], ["Hot pink", "#e0218a"], ["Tan", "#b89a6a"], ["Brown", "#5f3d25"], ["Gold", "#d9a52b"], ["Rose gold", "#dc9380"]];
+var FINISH9 = [["Satin", 0.3, 0.42], ["Matte", 0, 0.92], ["Gloss", 0.12, 0.14], ["Metallic", 0.92, 0.24]];
+var ZONE9 = ["Metal", "Grip and stock", "Trim"];
+/* slot 0 to 2: a colour for that part; slot 3: the finish */
+var paintGet9 = (p, s) => Math.floor((p || 0) / 25 ** s) % 25;
+var paintSet9 = (p, s, v) => (p || 0) + (v - paintGet9(p, s)) * 25 ** s;
+var paintClean9 = (p) => (p = Math.floor(+p) || 0, p > 0 && p < 25 ** 3 * FINISH9.length && p % 25 ** 3 ? p : 0);
+var paintOf9 = (p, id) => p && p.pt ? paintClean9(p.pt[id]) : 0;
+/* attachments and paint together: what a gun's model is built from */
+var gunAt9 = (p, id) => attOf9(p, id) + 81 * paintOf9(p, id);
+/* friends get it as three small numbers after the attachments */
+var paintNet9 = (p, id) => {
+  const c = paintOf9(p, id);
+  return c ? [paintGet9(c, 0) + 25 * paintGet9(c, 3), paintGet9(c, 1), paintGet9(c, 2)] : [];
+};
+var paintFrom9 = (a, b, c) => {
+  const q = [a, b, c].map((v) => Math.floor(+v) || 0);
+  return q[0] < 0 || q[0] > 99 || q[1] < 0 || q[1] > 24 || q[2] < 0 || q[2] > 24 ? 0 : paintClean9(q[0] % 25 + q[1] * 25 + q[2] * 625 + Math.floor(q[0] / 25) * 15625);
+};
+var PZ9 = { dark: [1, 0.86], olive: [1, 1], poly: [2, 1], rubber: [2, 0.6], wood: [2, 1], walnut: [2, 0.8], woodD: [2, 0.88], tan: [2, 1.1], tape: [2, 1.2], steel: [3, 1], chrome: [3, 1.1], brass: [3, 0.9], shell: [3, 0.95] };
+var paintMats9 = /* @__PURE__ */ new Map();
+function gunMats9(p) {
+  const M2 = gunMats();
+  if (!M2.z9) {
+    for (const k in PZ9) if (M2[k]) M2[k].userData.z9 = PZ9[k][0];
+    M2.z9 = 1;
+  }
+  if (!p) return M2;
+  let o = paintMats9.get(p);
+  if (o) return o;
+  o = { ...M2 };
+  const f = FINISH9[paintGet9(p, 3)] || FINISH9[0];
+  for (const k in PZ9) {
+    const [z, l] = PZ9[k], c = PAINT9[paintGet9(p, z - 1)];
+    if (!M2[k] || !c || !c[1]) continue;
+    const m = o[k] = new THREE67.MeshStandardMaterial({ color: c[1], metalness: f[1], roughness: f[2] });
+    m.color.multiplyScalar(l);
+    m.userData.z9 = z;
+  }
+  if (paintMats9.size > 40) paintMats9.clear();
+  paintMats9.set(p, o);
+  return o;
+}
 function handGunModel(id, at = 0) {
   const sg = attGet9(at, 0);
-  const M2 = gunMats(), g = new THREE67.Group(), K = gunParts(M2), { B, C, V, X, O, S: S4, K: Co, grip, trig, rail, sights, ribs, bore, scope, bipod, mag } = K, PI = Math.PI;
+  const M2 = gunMats9(Math.floor(at / 81)), g = new THREE67.Group(), K = gunParts(M2), { B, C, V, X, O, S: S4, K: Co, grip, trig, rail, sights, ribs, bore, scope, bipod, mag } = K, PI = Math.PI;
   if (id === "bat") {
     /* maple bat: barrel, taper, taped handle, knob, a burnt-in label ring */
     const L = [[0.0, 0.021, 0.02, M2.wood], [0.02, 0.0135, 0.2, M2.tape], [0.22, 0.0145, 0.1, M2.wood], [0.32, 0.019, 0.12, M2.wood], [0.44, 0.026, 0.12, M2.wood], [0.56, 0.032, 0.25, M2.wood], [0.81, 0.028, 0.025, M2.wood]];
@@ -58218,6 +58268,7 @@ var GARAGE_MAX = 3;
 var FLOOR_COST = 1e3;
 var FLOORS_MAX = 6;
 var MAILBOX_COST = 500;
+var SMITH_COST = 5e3;
 var PW2 = 16;
 var PD = 14;
 var BLD_D = 10;
@@ -58232,7 +58283,7 @@ var DOOR_H = 3.9;
 var GFH9 = 3.6;
 var floorsOf = (r) => Math.max(1, Math.min(FLOORS_MAX, (r && r.f) | 0 || 1));
 var heightOf = (f) => BH + 0.3 + (f - 1) * (GFH9 + 0.3);
-var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && g.cp ? { cp: g.cp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
+var pub = (g) => ({ i: g.i, n: g.n, la: g.la, lo: g.lo, y: g.y, c: g.c, f: floorsOf(g), h: g.h | 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.ws ? { ws: 1 } : {}, ...g.h && g.fs ? { fs: g.fs } : {}, ...g.h && g.fp ? { fp: g.fp } : {}, ...g.h && g.cp ? { cp: g.cp } : {}, ...g.h && plushCode(g.i) ? { pl: plushCode(g.i) } : {} });
 var kx = (rec) => rec && rec.h === 1 ? houseW(rec) : 0;
 var hhOf = (rec) => heightOf(floorsOf(rec)) + (rec && rec.h === 2 ? 0 : 0.6);
 var mailboxAt = (rec) => rec.h && rec.h !== 2 ? [rec.h * (PW2 / 2 + houseW(rec) / 2) + rec.h * (houseW(rec) / 2 - 1.2), PD / 2 - 0.35] : [-PW2 / 2 + 0.7, PD / 2 - 0.35];
@@ -60489,6 +60540,37 @@ function signTexture2(name, owner, color2) {
   tex4.anisotropy = 4;
   return tex4;
 }
+/* the sign over the bench: one picture, shared by every garage that has one */
+var SMSIGN9 = null;
+function smithSign9() {
+  if (SMSIGN9) return SMSIGN9;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 84;
+  const x = c.getContext("2d");
+  x.fillStyle = "#14161b";
+  x.fillRect(0, 0, 512, 84);
+  x.strokeStyle = "#d9a52b";
+  x.lineWidth = 5;
+  x.strokeRect(6, 6, 500, 72);
+  x.fillStyle = "#f6e3b0";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = "900 44px Impact, 'Arial Black', sans-serif";
+  x.fillText("WEAPONSMITH", 256, 45);
+  x.fillStyle = "#d9a52b";
+  for (const s of [-1, 1]) {
+    x.save();
+    x.translate(256 + s * 205, 42);
+    x.rotate(s * 0.7);
+    x.fillRect(-3, -14, 6, 40);
+    x.fillRect(-15, -22, 30, 13);
+    x.restore();
+  }
+  const t2 = new THREE16.CanvasTexture(c);
+  t2.colorSpace = THREE16.SRGBColorSpace;
+  return SMSIGN9 = new THREE16.MeshBasicMaterial({ map: t2 });
+}
 function buildExterior(rec, ownerName, pics = null) {
   const S2 = shared(), g = new THREE16.Group(), F3 = floorsOf(rec), HT = heightOf(F3), own = [], geos3 = [];
   const pic = (a) => {
@@ -60717,7 +60799,7 @@ function buildExterior(rec, ownerName, pics = null) {
   /* lights: long tubes in the ceiling, beams between them */
   for (const sx of [-4.5, -1.5, 1.5, 4.5]) bx5("#f1f1ee", sx - 0.17, sx + 0.17, BH - 0.12, BH, ZBC - 3.6, ZBC + 3.4, "Y"), bx5(TUB, sx - 0.12, sx + 0.12, BH - 0.15, BH - 0.12, ZBC - 3.5, ZBC + 3.3, "Y");
   for (const z of [ZB0 + 2.2, ZBC, ZF - 2.2]) bx5("#4a505a", -ix, ix, BH - 0.32, BH, z - 0.1, z + 0.1, "Y");
-  if (!TI) {
+  if (!TI && !rec.ws) {
     /* a chevron of light on the back wall in the garage's colour */
     for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
       const x = -1.2 + k * 0.62, V3 = (a, y) => [a, y, iz0 + 0.02], y = 3.35;
@@ -60775,6 +60857,69 @@ function buildExterior(rec, ownerName, pics = null) {
       tn5(DK, 5.95, 2.3, iz0 + 0.03, [[0.26, 0], [0.26, 0.06], [0.19, 0.06], [0.19, 0]], 16, 1, 1, "z");
       for (const [i, c] of ["#e0b030", "#c94a3d", "#2e6bd1"].entries()) sf5(c, 6.35, 6.62, 1.62 + i * 0.32, 1.84 + i * 0.32, iz0 + 0.03, iz0 + 0.2, 0.015);
       bx5(TUB, x0 + 0.3, x1 - 0.3, 2.9, 2.93, iz0 + 0.06, iz0 + 0.1);
+    }
+  }
+  /* the weaponsmith's bench, against the middle of the back wall */
+  let smSign9 = null;
+  if (rec.ws) {
+    const z0 = iz0 + 0.02, z1 = iz0 + 0.94, y = 1.02, FR = "#2b2f37", BD = "#1d2026", LT = "#c9cfd6", zf = iz0 + 0.07;
+    sf5("#30343c", -1.9, 1.9, y - 0.06, y, z0, z1, 0.015);
+    for (const s of [-1, 1]) {
+      sf5(FR, s < 0 ? -1.86 : 0.86, s < 0 ? -0.86 : 1.86, 0.1, y - 0.06, z0 + 0.04, z1 - 0.06, 0.015);
+      bx5(DK, s < 0 ? -1.82 : 0.9, s < 0 ? -0.9 : 1.82, 0.03, 0.1, z0 + 0.1, z1 - 0.12);
+      for (let i = 0; i < 4; i++) bx5(acc5, s < 0 ? -1.82 : 0.9, s < 0 ? -0.9 : 1.82, 0.13 + i * 0.205, 0.315 + i * 0.205, z1 - 0.06, z1 - 0.045), bx5(LT, s * 1.36 - 0.16, s * 1.36 + 0.16, 0.265 + i * 0.205, 0.285 + i * 0.205, z1 - 0.045, z1 - 0.02);
+    }
+    bx5(FR, -0.86, 0.86, 0.32, 0.36, z0 + 0.06, z1 - 0.1);
+    for (const [i, c] of ["#5a6138", "#3f444b", "#5a6138"].entries()) sf5(c, -0.78 + i * 0.54, -0.32 + i * 0.54, 0.36, 0.62, z0 + 0.14, z1 - 0.2, 0.015), bx5("#d9a52b", -0.62 + i * 0.54, -0.48 + i * 0.54, 0.46, 0.52, z1 - 0.2, z1 - 0.192);
+    bx5(accG, -1.88, 1.88, y - 0.085, y - 0.065, z1 - 0.02, z1 - 0.005);
+    /* the board: slats, a strip light, and three guns hung up in outline */
+    bx5(BD, -1.9, 1.9, 1.3, 2.62, iz0, iz0 + 0.04);
+    for (let i = 0; i < 6; i++) bx5("#2a2e36", -1.86, 1.86, 1.36 + i * 0.21, 1.52 + i * 0.21, iz0 + 0.04, iz0 + 0.052);
+    for (const [a, b, c, d] of [[-1.94, 1.94, 1.26, 1.3], [-1.94, 1.94, 2.62, 2.66], [-1.94, -1.9, 1.3, 2.62], [1.9, 1.94, 1.3, 2.62]]) bx5(LT, a, b, c, d, iz0, iz0 + 0.06);
+    const gn = (c, a, b, c0, d) => bx5(c, a, b, c0, d, zf, zf + 0.035), long = (x, yy, m, s, t2) => {
+      gn(m, x, x + 0.5, yy, yy + 0.075), gn(t2, x + 0.5, x + 0.86, yy + 0.03, yy + 0.055), gn(s, x + 0.46, x + 0.72, yy + 5e-3, yy + 0.05);
+      gn(s, x - 0.3, x, yy - 0.05, yy + 0.05), gn(s, x - 0.34, x - 0.3, yy - 0.09, yy + 0.055), gn(s, x + 0.03, x + 0.1, yy - 0.13, yy), gn(t2, x + 0.24, x + 0.33, yy - 0.19, yy), gn(t2, x + 0.12, x + 0.32, yy + 0.095, yy + 0.13);
+    }, short = (x, yy, m, s) => (gn(m, x, x + 0.27, yy, yy + 0.06), gn(s, x + 5e-3, x + 0.075, yy - 0.14, yy));
+    long(-1.4, 2.3, "#c4232b", "#17181a", "#d9a52b");
+    long(-1.4, 1.86, "#2257c9", "#eceef0", "#b9c0c8");
+    short(-0.2, 2.32, "#d9a52b", "#5f3d25");
+    short(-0.2, 1.92, "#f27fb6", "#eceef0");
+    /* a sheet of paint chips, and every colour in a can on the shelf */
+    bx5("#f3f3ee", 0.42, 1.72, 1.92, 2.5, iz0 + 0.052, iz0 + 0.06);
+    for (let i = 1; i < 25; i++) bx5(PAINT9[i][1], 0.47 + (i - 1) % 8 * 0.153, 0.6 + (i - 1) % 8 * 0.153, 2.33 - Math.floor((i - 1) / 8) * 0.18, 2.46 - Math.floor((i - 1) / 8) * 0.18, iz0 + 0.06, iz0 + 0.068);
+    bx5(LT, 0.36, 1.78, 1.5, 1.525, iz0 + 0.05, iz0 + 0.24);
+    for (let i = 0; i < 10; i++) {
+      const c = PAINT9[[5, 7, 9, 10, 11, 13, 15, 17, 20, 4][i]][1], x = 0.46 + i * 0.136;
+      cy5(c, x, 1.525, 1.72, iz0 + 0.15, 0.042, 0.042, 10);
+      cy5(LT, x, 1.72, 1.745, iz0 + 0.15, 0.042, 0.022, 10);
+      cy5("#f3f3ee", x, 1.745, 1.775, iz0 + 0.15, 0.014, 0.014, 6);
+    }
+    /* on top: a cutting mat, the cradle, a grinder and an airbrush */
+    bx5("#1f6b5c", -0.72, 0.62, y, y + 8e-3, z0 + 0.24, z1 - 0.06);
+    for (let i = 0; i < 6; i++) bx5("#4f9a8a", -0.7 + i * 0.26, -0.695 + i * 0.26, y + 8e-3, y + 0.01, z0 + 0.26, z1 - 0.08);
+    for (const x of [-0.42, 0.24]) bx5("#17181a", x - 0.03, x + 0.03, y, y + 0.09, z0 + 0.44, z0 + 0.64), bx5(acc5, x - 0.035, x + 0.035, y + 0.09, y + 0.115, z0 + 0.42, z0 + 0.5), bx5(acc5, x - 0.035, x + 0.035, y + 0.09, y + 0.115, z0 + 0.58, z0 + 0.66);
+    sf5("#3f7f5a", -1.58, -1.22, y + 0.06, y + 0.26, z0 + 0.26, z0 + 0.46, 0.03);
+    bx5(DK, -1.52, -1.28, y, y + 0.06, z0 + 0.24, z0 + 0.48);
+    for (const s of [-1, 1]) tn5("#8d949c", -1.4 + s * 0.24 - 0.025, y + 0.16, z0 + 0.36, [[0, 0], [0.13, 0], [0.13, 0.05], [0, 0.05]], 16, 1, 1, "x"), bx5(DK, -1.4 + s * 0.24 - 0.035, -1.4 + s * 0.24 + 0.035, y + 0.2, y + 0.3, z0 + 0.2, z0 + 0.36);
+    cy5(LT, 1.0, y, y + 0.16, z0 + 0.5, 0.05, 0.05, 12);
+    cy5("#c4232b", 1.0, y + 0.16, y + 0.2, z0 + 0.5, 0.03, 0.02, 8);
+    rd5(LT, "z", z0 + 0.55, z0 + 0.74, 1.0, y + 0.13, 0.012, 6);
+    for (const [i, c] of ["#c4232b", "#f2d21f", "#2257c9"].entries()) cy5("#f3f3ee", 1.25 + i * 0.15, y, y + 0.06, z0 + 0.62, 0.05, 0.055, 10), cy5(c, 1.25 + i * 0.15, y + 0.06, y + 0.064, z0 + 0.62, 0.05, 0.05, 10);
+    /* the lamp over it */
+    for (const x of [-1.2, 1.2]) bx5(FR, x - 0.02, x + 0.02, 2.72, 2.75, iz0, iz0 + 0.62);
+    bx5(FR, -1.5, 1.5, 2.71, 2.77, iz0 + 0.5, iz0 + 0.66), bx5(TUB, -1.46, 1.46, 2.7, 2.712, iz0 + 0.53, iz0 + 0.63);
+    try {
+      smSign9 = new THREE16.Group();
+      const s = new THREE16.Mesh(S2.plane, smithSign9()), gun = handGunModel("carbine", 81 * 45655);
+      s.position.set(0, 3.02, iz0 + 0.07);
+      s.scale.set(2.6, 0.42, 1);
+      gun.position.set(-0.32, y + 0.14, z0 + 0.54);
+      gun.rotation.y = Math.PI / 2;
+      gun.scale.setScalar(1.15);
+      smSign9.add(s, gun);
+      gun.traverse((o) => o.isMesh && (o.castShadow = false, geos3.push(o.geometry)));
+    } catch (e) {
+      console.warn("[overpass] smith", e);
     }
   }
   /* tires: rounded treads round a pale rim */
@@ -60884,6 +61029,7 @@ function buildExterior(rec, ownerName, pics = null) {
     (where === "in" ? shop5 : g).add(mesh);
     geos3.push(mesh.geometry);
   }
+  if (smSign9) shop5.add(smSign9);
   g.add(shop5);
   g.userData.shop = shop5;
   g.userData = { ...g.userData, tex: tex4, face: face2, dispose() {
@@ -60986,7 +61132,7 @@ var GarageSystem = class {
     const s = Math.sin(yaw), co = Math.cos(yaw), toW = (lx, lz) => [x + lx * co + lz * s, z - lx * s + lz * co], rect = (x0, z0, x1, z1) => [toW(x0, z0), toW(x1, z0), toW(x1, z1), toW(x0, z1)], px = DOOR_X + DOOR_W / 2, pw = DOOR_X - DOOR_W / 2;
     return {
       walls: [rect(-PW2 / 2, ZB0, PW2 / 2, ZB0 + T), rect(-PW2 / 2, ZB0, -PW2 / 2 + T, ZF), rect(PW2 / 2 - T, ZB0, PW2 / 2, ZF), rect(-PW2 / 2, ZF - T, -px, ZF), rect(px, ZF - T, PW2 / 2, ZF), rect(-pw, ZF - T, pw, ZF)],
-      props: [rect(PW2 / 2 + kx(rec), ATM_Z - 0.45, PW2 / 2 + kx(rec) + 0.62, ATM_Z + 0.45), rect(-5.85, ZB0 + T, -4.55, ZB0 + T + 0.75), rect(2.6, ZB0 + T, 7, ZB0 + T + 1.05), rect(-7.65, ZB0 + T, -5.7, ZB0 + T + 1.9), rect(-7.65, ZBC + 0.7, -6.7, ZBC + 2.7), rect(-7.65, ZBC - 3.5, -7, ZBC - 0.5)],
+      props: [rect(PW2 / 2 + kx(rec), ATM_Z - 0.45, PW2 / 2 + kx(rec) + 0.62, ATM_Z + 0.45), rect(-5.85, ZB0 + T, -4.55, ZB0 + T + 0.75), rect(2.6, ZB0 + T, 7, ZB0 + T + 1.05), rect(-7.65, ZB0 + T, -5.7, ZB0 + T + 1.9), rect(-7.65, ZBC + 0.7, -6.7, ZBC + 2.7), rect(-7.65, ZBC - 3.5, -7, ZBC - 0.5), ...rec && rec.ws ? [rect(-1.95, ZB0 + T, 1.95, ZB0 + T + 0.98)] : []],
       house: (() => {
         const L = houseLayout(rec);
         if (!L) return [];
@@ -61073,11 +61219,11 @@ var GarageSystem = class {
   }
   sigOf(rec, ownerName, own) {
     const t2 = this.texOf(rec, own);
-    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0, rec.fs || "", rec.fp || ""].join("|");
+    return [rec.n, rec.c, ownerName, floorsOf(rec), t2.wo ? t2.wo.h : "", t2.wi ? t2.wi.h : "", rec.h | 0, houseSize(rec), rec.m ? 1 : 0, rec.ws ? 1 : 0, rec.fs || "", rec.fp || ""].join("|");
   }
   // a look change (name, colour, floors, wall pictures): swap the building's model, leave the ground and colliders alone
   rebuildLook(o, rec, ownerName) {
-    if ((o.rec.h | 0) !== (rec.h | 0) || houseSize(o.rec) !== houseSize(rec) || !o.rec.m !== !rec.m || rec.h === 2 && floorsOf(o.rec) !== floorsOf(rec)) {
+    if ((o.rec.h | 0) !== (rec.h | 0) || houseSize(o.rec) !== houseSize(rec) || !o.rec.m !== !rec.m || !o.rec.ws !== !rec.ws || rec.h === 2 && floorsOf(o.rec) !== floorsOf(rec)) {
       const k = o.key, own = o.own;
       this.removeObj(k);
       this.addObj(k, rec, own, ownerName);
@@ -62160,6 +62306,36 @@ var GarageSystem = class {
     c.toast("Things you order online (like guns from Blick's website) are delivered to it", 3200);
     c.renderGarage && c.renderGarage();
   }
+  addSmith(id) {
+    const g = this.mine.find((x) => x.i === id), c = this.c;
+    if (!g || g.ws) return;
+    if (c.mode() !== "world" || c.spawning()) {
+      c.toast("Start a World Drive to put in a weaponsmith's bench");
+      return;
+    }
+    if (c.score() < SMITH_COST) {
+      c.toast(`The weaponsmith's bench costs $${SMITH_COST.toLocaleString()}. You have $${Math.floor(c.score()).toLocaleString()}.`, 3e3);
+      c.audio && c.audio.beep && c.audio.beep(false);
+      return;
+    }
+    c.spend(SMITH_COST);
+    g.ws = 1;
+    this.save();
+    this.syncMine();
+    c.audio && c.audio.chime && c.audio.chime(7);
+    c.hudMsg && c.hudMsg(`WEAPONSMITH BUILT · −$${SMITH_COST.toLocaleString()}`, 2200);
+    c.toast("It's against the back wall. Get out of your car and walk up to it to paint your weapons", 3600);
+    c.renderGarage && c.renderGarage();
+  }
+  /* standing at a weaponsmith's bench, yours or a friend's */
+  smithNear(x, z, y) {
+    for (const o of this.objs.values()) {
+      if (!o.rec.ws || Math.abs(o.x - x) > 14 || Math.abs(o.z - z) > 14 || Math.abs(y - o.y) > 1.5) continue;
+      const [lx, lz] = this.toLocal(o, x, z);
+      if (Math.abs(lx) < 2.2 && lz > ZB0 + T && lz < ZB0 + T + 2.3) return o;
+    }
+    return null;
+  }
   // your mailboxes in the world: { id, name, x, z, y, o }
   mailboxes() {
     const out = [];
@@ -62252,9 +62428,11 @@ var GarageSystem = class {
       ${hz === 2 || above ? "" : `<div class="gx">${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" ${!can || pts < HOUSE_SMALL ? "disabled" : ""}>Small house · ${HOUSE_SMALL.toLocaleString()}</button>`}<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="1" ${!can || pts < HOUSE_BIG ? "disabled" : ""}>${hz ? "Swap for a big house" : "Big house"} · ${HOUSE_BIG.toLocaleString()}</button>${hz ? "" : `<button class="ghost sm" data-gar-house="${esc2(g.i)}" data-big="above" ${!can || pts < HOUSE_ABOVE ? "disabled" : ""}>Above the garage · ${HOUSE_ABOVE.toLocaleString()}</button>`}</div>`}</div></div>`;
     const mbox = `<div class="cl-card gcard"><div class="ic">📬</div><div class="tx"><b>Mailbox</b><small>${g.m ? "At the kerb. Things you order online (guns from Blick's website) are delivered here: the red flag goes up, walk over and open it" : `At the kerb${g.h ? " in front of the house" : ""}. Things you order online get delivered to it · ${MAILBOX_COST.toLocaleString()}`}</small>
       ${g.m ? "" : `<div class="gx"><button class="ghost sm" data-gar-mbox="${esc2(g.i)}" ${!can || pts < MAILBOX_COST ? "disabled" : ""}>Put up a mailbox · ${MAILBOX_COST.toLocaleString()}</button></div>`}</div></div>`;
+    const smith = `<div class="cl-card gcard"><div class="ic">🎨</div><div class="tx"><b>Weaponsmith</b><small>${g.ws ? "Against the back wall. Walk up to it on foot to paint your weapons" : "A bench at the back of the garage where you can paint your weapons: metal, grip and stock, and trim, in 24 colors and 4 finishes. Painting's free once it's yours"}</small>
+      ${g.ws ? "" : `<div class="gx"><button class="ghost sm" data-gar-smith="${esc2(g.i)}" ${!can || pts < SMITH_COST ? "disabled" : ""}>Build it · $${SMITH_COST.toLocaleString()}</button></div>`}</div></div>`;
     const payNote = `<p class="note">You have $${Math.floor(pts).toLocaleString()} to spend: the cash on you plus your CashYou balance. You don't need it in hand: whatever your cash doesn't cover comes straight out of CashYou.</p>`;
     return `<div class="gsec"><h4>Floors <small>${floorsOf(g)} of ${FLOORS_MAX}</small></h4><div class="cl-card gcard"><div class="ic">+</div><div class="tx"><b>${esc2(g.n)}</b>${this.floorsHtml(g)}</div></div>
-      <p class="note">Each floor you add grows the building one storey upwards, and everyone in your session sees it.</p></div><div class="gsec"><h4>House &amp; mailbox</h4>${payNote}${house}${mbox}</div>` + this.wallsHtml();
+      <p class="note">Each floor you add grows the building one storey upwards, and everyone in your session sees it.</p></div><div class="gsec"><h4>House &amp; extras</h4>${payNote}${house}${smith}${mbox}</div>` + this.wallsHtml();
   }
   rename(id, name) {
     const g = this.mine.find((x) => x.i === id);
@@ -62429,6 +62607,7 @@ var GarageSystem = class {
     el.querySelectorAll("[data-gar-build]").forEach((b) => b.onclick = () => this.start());
     el.querySelectorAll("[data-gar-floor]").forEach((b) => b.onclick = () => this.addFloor(b.dataset.garFloor));
     el.querySelectorAll("[data-gar-house]").forEach((b) => b.onclick = () => this.addHouse(b.dataset.garHouse, b.dataset.big === "above" ? "above" : b.dataset.big === "1"));
+    el.querySelectorAll("[data-gar-smith]").forEach((b) => b.onclick = () => this.addSmith(b.dataset.garSmith));
     el.querySelectorAll("[data-gar-mbox]").forEach((b) => b.onclick = () => this.addMailbox(b.dataset.garMbox));
     el.querySelectorAll("[data-gar-wall]").forEach((b) => b.onclick = () => {
       this.wallPick = b.dataset.garWall;
@@ -88995,7 +89174,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.cp === "string" && g.cp.length < 200 && CHAIR_OK9.test(g.cp) ? { cp: g.cp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.cp === "string" && g.cp.length < 200 && CHAIR_OK9.test(g.cp) ? { cp: g.cp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.ws ? { ws: 1 } : {}, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -106163,7 +106342,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26d";
+var GAME_VER = "2026.12.26e";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -116145,7 +116324,7 @@ function bagHtml9() {
       return `<button class="bg9-a ${on ? "on" : ""} ${have ? "" : "buy"}" data-bg-att="${k}" title="${t2.desc}" aria-pressed="${on}">${attIco9(k)}<b>${t2.name}</b><small>${have ? on ? "On · tap to take off" : t2.desc : `$${t2.price.toLocaleString()}${shop ? " · tap to buy" : " at Blick's"}`}</small></button>`;
     }).join("")}</div></div>` : "";
   }).join("");
-  const u = gunShot9(w2.id, at);
+  const u = gunShot9(w2.id, gunAt9(pack, w2.id));
   return `<div class="bg9-top"><div class="bg9-pic">${u ? `<img src="${u}" alt="">` : wIcoHtml(w2.id)}</div><div class="bg9-inf"><b>${w2.name}</b><small>${w2.bomb ? `${pack.bombs | 0} in your pocket` : w2.desc}</small>${w2.bomb ? "" : gunBars9(w2, wepAt9(w2, at))}<button class="${pack.eq === w2.id ? "ghost" : "cta"} sm" data-bg-hold>${pack.eq === w2.id ? "Put it away" : "Hold it"}</button></div></div>${rows || (w2.melee || w2.bomb ? "" : `<p class="note">Nothing bolts onto this one.</p>`)}<div class="bg9-g">${tiles}</div>`;
 }
 function bagShow9() {
@@ -116195,6 +116374,99 @@ function bagOpen9(id) {
   else if (pack.eq) bagGun9 = pack.eq;
   el.hidden = false;
   bagShow9();
+}
+/* ---------- the weaponsmith's bench: one more thing you can put in a garage. Walk up to it and paint what's in your weapon bag ---------- */
+var smithTab9 = 0, smithGun9 = "", smithZn9 = /* @__PURE__ */ new Map();
+function smithNear9() {
+  return foot && !foot.anim && !foot.room && !foot.tram && mode === "world" && garage && garage.smithNear ? garage.smithNear(foot.x, foot.z, foot.y) : null;
+}
+/* which of the three parts this weapon really has */
+function zonesOf9(id) {
+  const at = attOf9(pack, id), k = id + "|" + at;
+  if (!smithZn9.has(k)) {
+    const m = WPN.handGunModel(id, at);
+    smithZn9.set(k, m.userData.zn | 0);
+    m.traverse((o) => o.isMesh && o.geometry.dispose());
+  }
+  return smithZn9.get(k);
+}
+function smithHtml9() {
+  const own = byCat9((WPN.HAND_WEAPONS || []).filter((w2) => pack.own.includes(w2.id) && !w2.bomb));
+  if (!own.length) return `<p class="note">Nothing to paint yet. Buy a weapon at Blick's and bring it here.</p>`;
+  if (!own.some((w2) => w2.id === smithGun9)) smithGun9 = own.some((w2) => w2.id === pack.eq) ? pack.eq : own[0].id;
+  const w2 = WPN.handById(smithGun9), p = paintOf9(pack, w2.id), zn = zonesOf9(w2.id), u = gunShot9(w2.id, gunAt9(pack, w2.id));
+  if (!(zn & 1 << smithTab9 + 1)) smithTab9 = Math.max(0, [0, 1, 2].findIndex((z) => zn & 1 << z + 1));
+  const cur = paintGet9(p, smithTab9), rows = `<div class="sm9-tabs">${ZONE9.map((n, z) => zn & 1 << z + 1 ? `<button class="${z === smithTab9 ? "on" : ""}" data-sm-z="${z}" aria-pressed="${z === smithTab9}"><i style="background:${PAINT9[paintGet9(p, z)][1] || "linear-gradient(135deg,#6b717c 46%,#ff6b6b 47% 53%,#6b717c 54%)"}"></i>${n}</button>` : "").join("")}</div>
+    <div class="sm9-row"><span>Color <i>${PAINT9[cur][0]}</i></span><div>${PAINT9.map((c, i) => `<button class="sm9-c ${i === cur ? "on" : ""} ${i ? "" : "fac"}" data-sm-c="${i}" style="--c:${c[1] || "#3a3e47"}" aria-label="${c[0]}" aria-pressed="${i === cur}"></button>`).join("")}</div></div>`;
+  const fin = paintGet9(p, 3), dots = (id) => {
+    const q = paintOf9(pack, id);
+    return q ? `<em>${[0, 1, 2].map((z) => PAINT9[paintGet9(q, z)][1]).filter(Boolean).map((c) => `<i style="background:${c}"></i>`).join("")}</em>` : "";
+  };
+  return `<div class="sm9-w"><div class="sm9-top"><div class="bg9-pic">${u ? `<img src="${u}" alt="${w2.name}">` : wIcoHtml(w2.id)}</div><b>${w2.name}</b></div><div>${rows}
+    <div class="sm9-row"><span>Finish</span><div class="sm9-f">${FINISH9.map((f, i) => `<button class="${p && i === fin ? "on" : ""}" data-sm-f="${i}" ${p ? "" : "disabled"}>${f[0]}</button>`).join("")}</div></div>
+    <div class="sm9-act"><button class="ghost sm" data-sm-x ${p ? "" : "disabled"}>Factory colors</button><button class="ghost sm" data-sm-all ${p && own.length > 1 ? "" : "disabled"}>Paint them all like this</button></div></div></div>
+    <div class="bg9-g">${own.map((q) => `<button class="bg9-t ${q.id === smithGun9 ? "sel" : ""}" data-sm-g="${q.id}" aria-label="${q.name}">${wIcoHtml(q.id)}<small>${q.name}</small>${dots(q.id)}</button>`).join("")}</div>`;
+}
+function smithShow9(top) {
+  const el = $("#smith9");
+  if (!el || el.hidden) return;
+  const b = el.querySelector(".bg9-body"), y = b.scrollTop;
+  b.innerHTML = smithHtml9();
+  b.scrollTop = top ? 0 : y;
+}
+function smithClose9() {
+  const el = $("#smith9");
+  if (el) el.hidden = true;
+}
+function smithSet9(id, p) {
+  const P = pack.pt = pack.pt || {}, q = paintClean9(p);
+  if (q) P[id] = q;
+  else delete P[id];
+}
+function smithOpen9() {
+  let el = $("#smith9");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "smith9";
+    el.innerHTML = `<div class="bg9-win" role="dialog" aria-label="Weaponsmith"><header><b>Weaponsmith</b><button class="ghost sm" aria-label="Close">✕</button></header><div class="bg9-body"></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector("header button").onclick = smithClose9;
+    for (const k of ["pointerdown", "touchstart", "wheel"]) el.addEventListener(k, (e) => e.stopPropagation(), { passive: true });
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("button"), d = b && b.dataset;
+      if (!b || b.disabled) return;
+      const p = paintOf9(pack, smithGun9);
+      if (d.smG) {
+        smithGun9 = d.smG;
+        smithShow9(true);
+        return;
+      }
+      if (d.smZ) {
+        smithTab9 = +d.smZ;
+        smithShow9();
+        return;
+      }
+      if (d.smC) {
+        smithSet9(smithGun9, paintSet9(p, smithTab9, +d.smC));
+      } else if (d.smF) smithSet9(smithGun9, paintSet9(p, 3, +d.smF));
+      else if ("smX" in d) smithSet9(smithGun9, 0);
+      else if ("smAll" in d) {
+        for (const id of pack.own) if (!(WPN.handById(id) || { bomb: 1 }).bomb) smithSet9(id, p);
+        toast("Every weapon in your bag is painted to match", 2e3);
+      } else return;
+      WPN.savePack(pack);
+      try {
+        Audio2.click();
+      } catch {
+      }
+      smithShow9();
+    });
+  }
+  smithGun9 = pack.eq && pack.own.includes(pack.eq) ? pack.eq : smithGun9;
+  el.hidden = false;
+  smithShow9(true);
+  return true;
 }
 /* tap the weapon box for the next one, hold it for the whole bag */
 function bagHook9(wh) {
@@ -116292,6 +116564,10 @@ function updateBlicks() {
   if (!foot || paused || mode !== "world") {
     const bg = document.getElementById("bag9");
     if (bg && !bg.hidden) bg.hidden = true;
+  }
+  {
+    const sm = document.getElementById("smith9");
+    if (sm && !sm.hidden && (paused || !smithNear9())) sm.hidden = true;
   }
   if (mode !== "world" || W2.spawning || paused) {
     if (blicksAt && !String(blicksAt).startsWith("__closed")) closeBlicks();
@@ -134762,7 +135038,7 @@ var _vgD = new THREE76.Vector3();
 var _vgO = new THREE76.Vector3();
 function vrGunStep(dt, v) {
   const w2 = footWeapon(), show2 = !!(vr.presenting && foot && w2 && !food.held);
-  if (!show2 || vrGun && (vrGun.userData.id !== w2.id || (vrGun.userData.at | 0) !== attOf9(pack, w2.id))) {
+  if (!show2 || vrGun && (vrGun.userData.id !== w2.id || (vrGun.userData.at | 0) !== gunAt9(pack, w2.id))) {
     if (vrGun) {
       scene.remove(vrGun);
       vrGun.traverse((o) => {
@@ -134778,7 +135054,7 @@ function vrGunStep(dt, v) {
   const h = vr.hands.find((x) => x.src && x.src.handedness === "right");
   if (!h) return;
   if (!vrGun) {
-    vrGun = WPN.handGunModel(w2.id, attOf9(pack, w2.id));
+    vrGun = WPN.handGunModel(w2.id, gunAt9(pack, w2.id));
     scene.add(vrGun);
   }
   h.grip.getWorldQuaternion(_vgQ);
@@ -135310,7 +135586,7 @@ function footBody(dt) {
   }
   {
     const hw = footWeapon();
-    d.att9 = hw ? attOf9(pack, hw.id) : 0;
+    d.att9 = hw ? gunAt9(pack, hw.id) : 0;
     holdGun(d, hw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel && (!d.carry || d.gunA > 0.6), d.carry && !foot.mel ? _wa2[1] : null);
   }
   if (foot.atm) {
@@ -136688,6 +136964,7 @@ function actsNow9() {
   if (showerNear()) add("🚿", "Shower", showerToggle);
   if (bedHere()) add("🛏️", "Sleep", () => sleepStart());
   if (closetHere()) add("👕", "Closet", closetOpen);
+  if (smithNear9()) add("🎨", "Weaponsmith", smithOpen9);
   const pf = picHere(), at = atmNear(), mb = mailboxNear(), dp = dumpNear(), vn = vanNear(), pn = !vn && pileNear(), bp = !vn && !pn && barnPileNear();
   if (pf) add("🖼️", "Photo", () => picChoose(pf));
   if (kioskNear()) add("📱", "Phone cases", caseStudioOpen);
@@ -140887,7 +141164,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel;
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx(), foot.tmb ? +(1 + foot.tmb.ang % 6.283185).toFixed(2) : foot.down > 0.5 && !foot.bed9 && !foot.swim ? 20 : foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq)], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
+    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx(), foot.tmb ? +(1 + foot.tmb.ang % 6.283185).toFixed(2) : foot.down > 0.5 && !foot.bed9 && !foot.swim ? 20 : foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq), ...paintNet9(pack, pack.eq)], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -140903,7 +141180,7 @@ function vrNet() {
     const loc2 = (p) => p ? [(p.x - _vpH.x) * c - (p.z - _vpH.z) * sn, p.y - _vpH.y, (p.x - _vpH.x) * sn + (p.z - _vpH.z) * c] : [0, -9, 0];
     const [la, lo] = world.unproj(_vpH.x, _vpH.z);
     const fi = food.held ? ITEMS.findIndex((m) => m.id === food.held) + 1 : 0, gi = handIdx();
-    return { vp: fi || gi || S.jet9 ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), foot.jet ? foot.jet.lean * 0.4 : 0, 0, 0, fi, gi, foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq)] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jet ? foot.jy : 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
+    return { vp: fi || gi || S.jet9 ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), foot.jet ? foot.jet.lean * 0.4 : 0, 0, 0, fi, gi, foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq), ...paintNet9(pack, pack.eq)] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jet ? foot.jy : 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
   }
   const mesh = vr.rig.parent;
   if (!mesh || mesh === scene) return {};
@@ -141121,7 +141398,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
     if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2));
     const gi = vp[14] | 0, hw = gi > 0 && !it && WPN.HAND_WEAPONS ? WPN.HAND_WEAPONS[gi - 1] : null;
-    d.att9 = hw ? attClean9(hw.id, vp[16]) : 0;
+    d.att9 = hw ? attClean9(hw.id, vp[16]) + 81 * paintFrom9(vp[17], vp[18], vp[19]) : 0;
     if (hw || d.gunProp) holdGun(d, hw ? hw.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2), void 0, T3[1]);
   }
   {
