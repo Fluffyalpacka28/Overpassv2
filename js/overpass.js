@@ -96112,6 +96112,14 @@ var PhoneVR = class {
     this.hist = [];
     this.holder = null;
     this.ready = false;
+    this._m3 = new THREE43.Matrix4();
+    this._hip = new THREE43.Matrix4();
+    this._e = new THREE43.Euler();
+    this.fwd = new THREE43.Vector3(0, 0, 1);
+    this.reachP = new THREE43.Vector3();
+    this.rot = new THREE43.Quaternion();
+    this.reach = 0;
+    this.pull = 1;
     this._m = new THREE43.Matrix4();
     this._m2 = new THREE43.Matrix4();
     this._p = new THREE43.Vector3();
@@ -96222,91 +96230,147 @@ var PhoneVR = class {
       c.m.needsUpdate = true;
     }
   }
-  // where the phone rides: on your right hip (car frame: the driver faces +Z, their right is -X)
+  // which way your body faces, on the frame you're in. In a car that's the way the seat does. On foot it's your head's way, but only once you've looked
+  // well round, so the phone doesn't swing off when you glance down at it. It waits for a hand that's reaching for it, too
+  body(headL, dt, foot2, headQ, near) {
+    if (!foot2) return this.fwd.set(0, 0, 1);
+    const f = this._v.set(0, 0, -1).applyQuaternion(headQ);
+    if (hyp2(f.x, f.z) > 0.4) {
+      const want = Math.atan2(f.x, f.z), a = this.yaw ?? want, d = Math.atan2(Math.sin(want - a), Math.cos(want - a)), over = Math.abs(d) - (near ? 0.8 : 0.6);
+      this.yaw = a + (over > 0 ? Math.sign(d) * over : 0) + d * Math.min(1, dt * (near ? 0.35 : 0.8));
+    }
+    return this.fwd.set(Math.sin(this.yaw || 0), 0, Math.cos(this.yaw || 0));
+  }
+  // where the phone rides: on your left hip, clear of the bag and the car key on the right one, screen up and the right way round for you
   hipLocal(headL, out) {
     if (this.hipY == null || Math.abs(headL.y - this.hipY) > 0.6) this.hipY = headL.y;
     else this.hipY += (Math.max(this.hipY, headL.y) - this.hipY) * 0.02;
-    this._p.set(headL.x, this.hipY, headL.z).add(this._v.set(-0.24, -0.55, 0.12));
-    this._q.setFromEuler(new THREE43.Euler(-1.2, 0, 0.25, "YXZ"));
+    const f = this.fwd;
+    this._p.set(headL.x + f.z * 0.22 + f.x * 0.16, this.hipY - 0.52, headL.z - f.x * 0.22 + f.z * 0.16);
+    this._q.setFromEuler(this._e.set(-1.1, Math.atan2(f.x, f.z) + Math.PI, 0, "YXZ"));
     return out.compose(this._p, this._q, this._s.set(1, 1, 1));
   }
+  buzz(vr2, v, ms, h) {
+    try {
+      vr2.pulse(v, ms, h && h.src && h.src.handedness);
+    } catch {
+    }
+  }
+  // turned to face you, top end up, from a point (all in the world)
+  facing(at, headW, headQ, out) {
+    const up = new THREE43.Vector3(0, 0, -1).applyQuaternion(headQ).multiplyScalar(0.7);
+    up.y = Math.max(0, up.y) + 1;
+    return out.setFromRotationMatrix(this._m3.lookAt(headW, at, up));
+  }
   update(dt, ctx) {
-    const { vr: vr2, camera: camera2, car, on } = ctx;
+    const { vr: vr2, camera: camera2, on } = ctx;
     this.root.visible = !!(on && this.ready);
     if (!this.root.visible) {
       this.release();
       this.state = "hip";
+      this.yaw = null;
       return;
     }
-    car.updateMatrixWorld();
-    const carW = car.matrixWorld, carInv = this._m2.copy(carW).invert();
-    const headW = camera2.getWorldPosition(new THREE43.Vector3()), headL = headW.clone().applyMatrix4(carInv), hip = this.hipLocal(headL, new THREE43.Matrix4());
-    const phoneW = this.root.getWorldPosition(new THREE43.Vector3());
-    const gpW = this.gripPt.getWorldPosition(new THREE43.Vector3());
-    let hover = false;
-    if (this.holder && !this.holder.src) this.drop(vr2);
+    /* what it moves with: the car you're in, or on foot the space you're standing in, so it comes along when you walk or turn */
+    const foot2 = !!ctx.foot, F = foot2 ? ctx.rig : ctx.car;
+    F.updateWorldMatrix(true, false);
+    const FW = F.matrixWorld, FI = this._m2.copy(FW).invert();
+    if (F !== this.frame) {
+      if (this.frame && this.state !== "held") this.state = "hip";
+      this.frame = F;
+      this.yaw = null;
+      this.pull = 1;
+      this.hist.length = 0;
+    }
+    const headW = camera2.getWorldPosition(new THREE43.Vector3()), headQ = camera2.getWorldQuaternion(new THREE43.Quaternion()), headL = headW.clone().applyMatrix4(FI);
+    const headLQ = new THREE43.Quaternion().setFromRotationMatrix(FW).invert().multiply(headQ);
+    this.body(headL, dt, foot2, headLQ, (this.reach || 0) > 0.4);
+    const hip = this.hipLocal(headL, this._hip), hipW = new THREE43.Vector3().setFromMatrixPosition(hip).applyMatrix4(FW), gpW = this.gripPt.getWorldPosition(new THREE43.Vector3()), now = performance.now(), palm = new THREE43.Vector3();
+    let hover = false, reach = 0, reachP = null;
+    if (this.holder && !this.holder.src) this.drop(vr2, hipW);
     for (const h of vr2.hands || []) {
       if (!h.src) continue;
-      const g = this.gripVal(h), was = h._phSq || 0;
+      /* in a car the triggers are the pedals, so only the grip picks things up there */
+      const g = this.gripVal(h, foot2), was = h._phSq || 0, start = g > 0.45 && was <= 0.45;
       h._phSq = g;
+      let twice = false;
+      if (start) {
+        twice = now - (h._phAt || -1e9) < 480;
+        h._phAt = now;
+      }
       if (h === this.holder) {
-        if (g > 0.15) this.letGo = 0;
-        else {
-          this.letGo = (this.letGo || 0) + dt;
-          if (this.letGo > 0.12) this.drop(vr2);
+        if (this.stuck) {
+          /* it's staying in your hand by itself: squeeze again to take hold, then let go to put it down */
+          if (start) this.stuck = false, this.letGo = 0, this.tapT = -1e9;
+        } else if (g > 0.15) this.letGo = 0;
+        else if ((this.letGo = (this.letGo || 0) + dt) > (now - this.tapT < 520 ? 0.02 : 0.12)) {
+          if (now - this.tapT < 520) {
+            this.stuck = true;
+            this.buzz(vr2, 0.25, 20, h);
+          } else this.drop(vr2, hipW);
         }
         continue;
       }
-      const d = this.handDist(h, gpW, vr2), inRange = d < GRAB_R;
-      if (inRange && this.holder == null) {
+      vr2.palmPos(h, palm);
+      const free = !h.phone && !h.grabbed && !h.stick && !h.mir && !h.knob;
+      let d;
+      if (this.state === "hip" || this.state === "return") {
+        d = this.handDist(h, gpW, vr2) / 0.2;
+        const r = 1 - Math.min(1, Math.max(0, (palm.distanceTo(hipW) - 0.16) / 0.28));
+        if (!h.phone && !h.grabbed && r > reach) reach = r, reachP = palm.clone();
+      } else d = this.near(palm, 0.085) ? 0.5 : 9; /* by the palm only here: a finger on the screen is typing, not grabbing */
+      const inRange = d < 1 && !h.phone;
+      if (inRange && !this.holder) {
         hover = true;
-        if (!h._phHover) {
-          h._phHover = true;
-          try {
-            vr2.pulse(0.15, 12, h.src.handedness);
-          } catch {
-          }
-        }
+        if (!h._phHover) h._phHover = true, this.buzz(vr2, 0.18, 14, h);
       } else h._phHover = false;
-      const start = g > 0.45 && was <= 0.45;
-      if (g > 0.45 && this.holder == null && inRange && (start || !h.grabbed && !h.stick && !h.mir)) this.grab(h, vr2);
-      else if (g > 0.45 && this.holder == null && this.state === "placed") {
-        const hp = new THREE43.Vector3().setFromMatrixPosition(hip).applyMatrix4(carW);
-        if (this.handDist(h, hp, vr2) < 0.18) {
-          this.summonT = (this.summonT || 0) + dt;
-          if (this.summonT > 0.35) {
-            this.summonT = 0;
-            this.startReturn();
-            try {
-              vr2.pulse(0.3, 25);
-            } catch {
-            }
-          }
-        } else this.summonT = 0;
-      }
+      /* squeezed a touch early on the way there: that counts */
+      if (inRange && g > 0.45 && (start || free && !this.holder && now - (h._phAt || 0) < 500)) {
+        if (!this.holder || !h.tracked && start) this.grab(h, vr2);
+      } else if (twice && free && !this.holder && ctx.call && ctx.call(h)) this.grab(h, vr2);
     }
+    this.reach = this.state === "hip" ? this.reach + (reach - this.reach) * Math.min(1, dt * 12) : 0;
+    if (reachP) this.reachP.copy(reachP).applyMatrix4(FI);
     if (this.ball) {
-      const want = this.holder ? 0 : hover ? 0.32 : 0.07;
       const m = this.ball.material;
-      m.opacity += (want - m.opacity) * Math.min(1, dt * 14);
-      m.color.setHex(hover ? 8257456 : 10475775);
+      m.opacity += ((this.holder ? 0 : hover ? 0.3 : 0) - m.opacity) * Math.min(1, dt * 14);
+      m.color.setHex(8257456);
       this.ball.visible = m.opacity > 0.01;
     }
     if (this.state === "held" && this.holder) {
       const A = this.anchor(this.holder);
+      A.updateWorldMatrix(true, false);
+      const AI = this._m.copy(A.matrixWorld).invert();
+      vr2.palmPos(this.holder, palm);
+      /* on its way up it turns in your hand till it's facing you. Once you've had a look at it, it's set, and moves just as your hand does */
+      const at = new THREE43.Vector3().setFromMatrixPosition(this.root.matrixWorld), AQ = new THREE43.Quaternion().setFromRotationMatrix(A.matrixWorld);
       if (A !== this.anchorObj) {
-        A.updateMatrixWorld(true);
-        this.offset = new THREE43.Matrix4().copy(A.matrixWorld).invert().multiply(this.root.matrixWorld);
         this.anchorObj = A;
+        this.rot.copy(AQ).invert().multiply(this.root.getWorldQuaternion(new THREE43.Quaternion()));
       }
-      A.updateMatrixWorld(true);
-      const w2 = this._m.multiplyMatrices(A.matrixWorld, this.offset);
-      this.local.multiplyMatrices(carInv, w2);
-      const p = new THREE43.Vector3().setFromMatrixPosition(this.local);
-      this.hist.push({ p, t: performance.now() });
-      while (this.hist.length > 8) this.hist.shift();
-    } else if (this.state === "hip") this.local.copy(hip);
-    else if (this.state === "fall") {
+      if (this.setT < 0.3) {
+        const want = this.facing(at, headW, headQ, new THREE43.Quaternion()).premultiply(AQ.invert()), off = this.rot.angleTo(want);
+        this.rot.slerp(want, 1 - Math.exp(-dt * 9));
+        const look = at.clone().sub(headW).normalize().dot(this._v.set(0, 0, -1).applyQuaternion(headQ));
+        this.setT = look > 0.82 && off < 0.14 ? this.setT + dt : 0;
+      }
+      const G4 = this.gripPt.position, o = palm.applyMatrix4(AI).sub(this._v.copy(G4).applyQuaternion(this.rot));
+      this.local.multiplyMatrices(FI, this._m3.multiplyMatrices(A.matrixWorld, this._m.compose(o, this.rot, this._s.set(1, 1, 1))));
+      /* it flies the last bit into your hand */
+      if (this.pull < 1) {
+        this.pull = Math.min(1, this.pull + dt / this.pullT);
+        this.mix(this.from, this.local, 1 - Math.pow(1 - this.pull, 3), this.local);
+      }
+      this.hist.push({ p: new THREE43.Vector3().setFromMatrixPosition(this.local), t: now });
+      while (this.hist.length > 22) this.hist.shift();
+    } else if (this.state === "hip") {
+      this.local.copy(hip);
+      /* a hand coming for it: it leans out to meet it */
+      if (this.reach > 0.01) {
+        const p = this._p.setFromMatrixPosition(hip), v = this._v.copy(this.reachP).sub(p), k = this.reach * Math.min(0.45, 0.11 / Math.max(0.01, v.length()));
+        this.local.setPosition(p.x + v.x * k, p.y + v.y * k + 0.03 * this.reach, p.z + v.z * k);
+      }
+    } else if (this.state === "fall") {
       this.t += dt;
       const p = new THREE43.Vector3(), q = new THREE43.Quaternion(), s = new THREE43.Vector3();
       this.local.decompose(p, q, s);
@@ -96317,26 +96381,33 @@ var PhoneVR = class {
       if (this.t > 0.3) this.startReturn();
     } else if (this.state === "return") {
       this.t += dt;
-      const k = Math.min(1, this.t / 0.45), e = 1 - Math.pow(1 - k, 3);
-      const p0 = new THREE43.Vector3(), q0 = new THREE43.Quaternion(), s0 = new THREE43.Vector3(), p1 = new THREE43.Vector3(), q1 = new THREE43.Quaternion();
-      this.from.decompose(p0, q0, s0);
-      hip.decompose(p1, q1, s0);
-      this.local.compose(p0.lerp(p1, e), q0.slerp(q1, e), s0.set(1, 1, 1));
+      const k = Math.min(1, this.t / 0.4);
+      this.mix(this.from, hip, 1 - Math.pow(1 - k, 3), this.local);
       if (k >= 1) {
         this.state = "hip";
-        try {
-          vr2.pulse(0.25, 20);
-        } catch {
-        }
+        this.buzz(vr2, 0.25, 20);
       }
     } else if (this.state === "placed") {
+      /* left in the air: it turns to face you, then keeps still so it's easy to tap */
       const p = new THREE43.Vector3().setFromMatrixPosition(this.local);
+      if ((this.t += dt) < 0.6) {
+        const at = p.clone().applyMatrix4(FW), want = new THREE43.Quaternion().setFromRotationMatrix(FI).multiply(this.facing(at, headW, headQ, new THREE43.Quaternion()));
+        this.local.compose(p, this._q.setFromRotationMatrix(this.local).slerp(want, 1 - Math.exp(-dt * 9)), this._s.set(1, 1, 1));
+      }
       if (p.distanceTo(headL) > 1.8) this.startReturn();
     }
-    this._m.multiplyMatrices(carW, this.local);
+    this._m.multiplyMatrices(FW, this.local);
     this._m.decompose(this.root.position, this.root.quaternion, this.root.scale);
+    this.root.scale.setScalar(1 + 0.14 * (this.state === "hip" ? this.reach : 0));
     this.root.updateMatrixWorld(true);
-    if (this.screen) this.touch(vr2);
+    /* on your hip a hand brushing the screen doesn't press anything */
+    if (this.screen) this.state === "held" && this.pull >= 1 || this.state === "placed" ? this.touch(vr2) : this.untouch();
+  }
+  mix(a, b, k, out) {
+    const p0 = new THREE43.Vector3(), q0 = new THREE43.Quaternion(), p1 = new THREE43.Vector3(), q1 = new THREE43.Quaternion(), s = new THREE43.Vector3();
+    a.decompose(p0, q0, s);
+    b.decompose(p1, q1, s);
+    return out.compose(p0.lerp(p1, k), q0.slerp(q1, k), s.set(1, 1, 1));
   }
   // closest any part of this hand gets to a world point
   handDist(h, pt, vr2) {
@@ -96352,29 +96423,31 @@ var PhoneVR = class {
     for (const p of pts) d = Math.min(d, p.distanceTo(pt));
     return d;
   }
-  // take the phone: it keeps the angle it had, and its grip point drops into your palm
+  // take the phone. It slides into your palm from wherever it was: your hip, the air, your other hand
   grab(h, vr2) {
+    const was = this.holder;
+    if (was) was.phone = false;
     h.grabbed = false;
     h.stick = false;
     h.mir = null;
     h.phone = true;
     this.holder = h;
     this.letGo = 0;
-    this.summonT = 0;
+    this.stuck = false;
+    this.tapT = performance.now();
+    h._phAt = -1e9;
+    this.setT = 0;
     const A = this.anchor(h);
-    A.updateMatrixWorld(true);
-    this.root.updateMatrixWorld(true);
+    A.updateWorldMatrix(true, false);
     this.anchorObj = A;
-    const inv = new THREE43.Matrix4().copy(A.matrixWorld).invert();
-    this.offset = new THREE43.Matrix4().multiplyMatrices(inv, this.root.matrixWorld);
-    const palm = (vr2.palmPos ? vr2.palmPos(h, new THREE43.Vector3()) : A.getWorldPosition(new THREE43.Vector3())).applyMatrix4(inv), gp = this.gripPt.getWorldPosition(new THREE43.Vector3()).applyMatrix4(inv);
-    this.offset.premultiply(new THREE43.Matrix4().makeTranslation(palm.x - gp.x, palm.y - gp.y, palm.z - gp.z));
+    this.rot.setFromRotationMatrix(A.matrixWorld).invert().multiply(this.root.getWorldQuaternion(new THREE43.Quaternion()));
+    this.from = this.local.clone();
+    this.pull = 0;
+    this.pullT = Math.min(0.28, 0.1 + 0.25 * vr2.palmPos(h, new THREE43.Vector3()).distanceTo(this.root.position));
     this.state = "held";
     this.hist = [];
-    try {
-      vr2.pulse(0.5, 35, h.src.handedness);
-    } catch {
-    }
+    this.buzz(vr2, 0.5, 35, h);
+    this.onGrab && this.onGrab();
   }
   // what the phone rides on: the controller's grip, or with tracked hands the wrist joint (three.js never moves the grip for tracked hands)
   anchor(h) {
@@ -96382,7 +96455,7 @@ var PhoneVR = class {
     return w2 && w2.visible ? w2 : h.grip;
   }
   // how hard a hand is gripping, 0..1 (controller grip button, or a fist / pinch with tracked hands)
-  gripVal(h) {
+  gripVal(h, trig = true) {
     if (h.tracked) return Math.max(h.fist || 0, (h.pinch || 0) * 0.9);
     const gp = h.src && h.src.gamepad;
     if (!gp) return 0;
@@ -96390,7 +96463,7 @@ var PhoneVR = class {
       const b = gp.buttons[i];
       return b ? Math.max(b.value || 0, b.pressed ? 0.6 : 0) : 0;
     };
-    return Math.max(v(1), v(0));
+    return trig ? Math.max(v(1), v(0)) : v(1);
   }
   // is a world point within `pad` metres of the phone's body? (its box, not just its centre)
   near(pw, pad3) {
@@ -96407,23 +96480,32 @@ var PhoneVR = class {
     const l = pw.clone().applyMatrix4(this._inv.copy(this.root.matrixWorld).invert());
     return this._lbox.distanceToPoint(l) < pad3;
   }
-  drop(vr2) {
+  // let go: at your hip it goes away, thrown it falls and comes back, anywhere else it stays where you left it
+  drop(vr2, hipW) {
     const h = this.holder;
     if (!h) return;
     h.phone = false;
     this.holder = null;
+    this.stuck = false;
+    if (hipW && this.root.position.distanceTo(hipW) < 0.24) {
+      this.buzz(vr2, 0.3, 25, h);
+      this.startReturn();
+      return;
+    }
     let v = new THREE43.Vector3();
     const H3 = this.hist.filter((q) => performance.now() - q.t < 260);
-    if (H3.length > 2) {
-      const a = H3[0], b = H3[H3.length - 1], dtt = Math.max(0.016, (b.t - a.t) / 1e3);
-      v.subVectors(b.p, a.p).divideScalar(dtt);
+    /* the fastest it was going just before: a hand has usually stopped by the time it's really open */
+    for (let i = 3; i < H3.length; i++) {
+      const a = H3[i - 3], b = H3[i], q = new THREE43.Vector3().subVectors(b.p, a.p).divideScalar(Math.max(0.016, (b.t - a.t) / 1e3));
+      if (q.length() > v.length()) v = q;
     }
-    if (v.length() > 1.1) {
+    if (v.length() > 1.5) {
       this.state = "fall";
       this.t = 0;
       this.vel.copy(v);
     } else {
       this.state = "placed";
+      this.t = 0;
       try {
         vr2.pulse(0.2, 15, h.src && h.src.handedness);
       } catch {
@@ -96431,10 +96513,16 @@ var PhoneVR = class {
     }
   }
   release() {
+    this.stuck = false;
     if (this.holder) {
       this.holder.phone = false;
       this.holder = null;
     }
+  }
+  untouch() {
+    if (this.os.cursor) this.os.cursor = null, this.os.dirty = true;
+    if (this.down) this.os.up(-1, -1);
+    this.down = false;
   }
   startReturn() {
     this.release();
@@ -106608,7 +106696,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26h";
+var GAME_VER = "2026.12.26i";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -120774,6 +120862,7 @@ function renderControls() {
   </div><p class="note">If the triggers or buttons do the wrong things, go to Settings › Set up controller and press each button when asked. It's saved for that controller.</p>
   <h4 class="vrh">Meta Quest VR</h4><div class="keys">
     <span><kbd>Grip</kbd></span><span>Squeeze with a hand on the wheel (or handlebars) to grab it, then turn it like a real wheel. One or both hands work.</span>
+    <span><kbd>Phone</kbd></span><span>It's on your left hip: reach down and squeeze, or squeeze either grip twice, quickly, to call it to that hand. A quick squeeze keeps it in your hand till you squeeze again. Hold on and let go to leave it floating, take it with your other hand to swap, and drop it at your left hip (or throw it) to put it away</span>
     <span><kbd>R trigger</kbd></span><span>Gas (press harder to go faster)</span>
     <span><kbd>L trigger</kbd></span><span>Brake / reverse</span>
     <span><kbd>L stick</kbd></span><span>Steer when your hands are off the wheel</span>
@@ -165027,6 +165116,21 @@ var pcScrUi = (() => {
     return null;
   }
 })();
+/* squeezing twice brings the phone to that hand, unless the hand's busy or you're in the middle of a game that uses the grips */
+function phCall9(h) {
+  if (paused || POOL.vrOn || BOWL.in || DART.vrOn || golf.on || ARC.on || CAB.on || W2.swingP) return false;
+  return !(foot && h.src.handedness === "right" && (footWeapon() || food.held));
+}
+/* the first few times: how it works */
+function phTip9() {
+  let n = 0;
+  try {
+    n = +localStorage.getItem("osm.vrphone.tip") || 0;
+    if (n < 4) localStorage.setItem("osm.vrphone.tip", n + 1);
+  } catch {
+  }
+  if (n < 4) hudMsg(n % 2 ? "📱 DROP IT AT YOUR LEFT HIP TO PUT IT AWAY · SQUEEZE TWICE TO CALL IT" : "📱 QUICK SQUEEZE: IT STAYS IN YOUR HAND · OR HOLD ON, THEN LET GO TO LEAVE IT IN THE AIR", 3600);
+}
 var phoneVR = (() => {
   try {
     return phoneOS ? new PhoneVR(scene, phoneOS, renderer) : null;
@@ -165041,7 +165145,7 @@ try {
 }
 try {
   phDress9();
-  if (phoneVR) phoneVR.setKind(myPh.on);
+  if (phoneVR) phoneVR.setKind(myPh.on), phoneVR.onGrab = phTip9;
   net.setDriver(driverNet());
 } catch (e) {
   console.warn("[overpass] phone body", e);
@@ -168305,7 +168409,7 @@ function phoneStep(dt) {
   if (phoneScr && phoneScr.open_ && (!playing || vr.presenting)) phoneScr.close();
   const vrOn = vr.presenting && playing && !ride?.riding && !!player.mesh;
   try {
-    if (phoneVR) phoneVR.update(dt, { vr, camera, car: player.mesh, on: vrOn });
+    if (phoneVR) phoneVR.update(dt, { vr, camera, car: player.mesh, on: vrOn, foot: !!foot, rig: vr.rig, call: phCall9 });
   } catch (e) {
     if (!W2.phFail) {
       W2.phFail = 1;
