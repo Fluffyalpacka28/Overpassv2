@@ -8332,7 +8332,7 @@ function defaultDriver(build3 = "m") {
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.un ? { un: 1 } : {}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
 var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
 /* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
@@ -9981,6 +9981,171 @@ var H9T = {
   sleek: (K, q = {}) => K.cap({ e: "back", top: 85e-4, side: 55e-4, N: 21, rid: 12e-4, gl: 0.55, ...q }),
   drape: (K, q = {}) => K.cap({ e: "cover", top: 0.0135, side: 0.0115, part: [0, 0.6], N: 15, rid: 17e-4, ...q })
 };
+/* ---- locks on the face. Points are [round from the nose, down from the crown] on the head: 0.75 hairline, 1.2 brows, 1.45 eyes, 1.9 mouth, 2.3 jaw.
+   They stand a few millimetres off the skin, and swing with the rest when you move ---- */
+H9T.veil = (K, pts, n, w, q = {}) => {
+  if (K.hat) pts = pts.filter((p) => p[1] > 0.95);
+  if (pts.length < 2) return;
+  K.from(0.075);
+  const N9 = K.lo ? Math.max(1, Math.ceil(n * 0.5)) : n;
+  for (let i = 0; i < N9; i++) {
+    const t2 = N9 > 1 ? i / (N9 - 1) : 0.5, sp = q.spread ?? 0.1, L = pts.length - 1, s = q.s || 1;
+    K.tail(pts.map(([a, b], j) => {
+      const f = j / L, end = j === L, wv = (q.wave || 0) * Math.sin(b * 5.2 + i * 0.5) * f;
+      return [...K.scalp(s * (a - (t2 - 0.5) * sp * (1 + f * 0.6) + wv), b - (end ? (1 - t2) * 0.12 + 0.05 * K.nz(i, 6) : 0) - (t2 - 0.5) * 0.12 * (1 - f), 5e-3 + 95e-4 * Math.sin(Math.min(1, f * 1.25) * H9P * 0.62) + 14e-4 * (i % 3)), w * (j === 0 ? 0.5 : end ? q.tip ?? 0.08 : 1 - 0.32 * f)];
+    }), { n: 7, m: q.m || 14, flat: q.flat || 0.42, gl: 0.45, ...q });
+  }
+  K.from(0.03);
+};
+/* thin bangs, each its own lock */
+H9T.fringe = (K, q = {}) => {
+  const n = K.lo ? Math.ceil(q.n * 0.7) : Math.round(q.n * 1.45);
+  for (let i = 0; i < n; i++) {
+    const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, a = u * q.w, to = q.to + 0.05 - (q.jag ?? 0.06) * 1.3 * K.nz(i, 3) + 0.05 * u * u;
+    H9T.veil(K, [[a * 0.62, 0.5], [a * 0.84, 0.78], [a * 0.97, 1.02], [a + (K.nz(i, 8) - 0.5) * 0.09, to]], 1, q.r * (0.85 + 0.35 * K.nz(i, 4)), { spread: 0, flat: q.helix ? 1 : 0.4, tip: 0.3, m: q.helix ? 14 : 8, n: q.n5 || 6, helix: q.helix, ph: i * 1.9 });
+  }
+};
+/* parted down the middle and swept to both sides. flick: the ends kick out */
+H9T.curtain = (K, q = {}) => [-1, 1].forEach((s) => {
+  const o = q.out ?? 0.95, to = q.to ?? 1.75, f = q.flick || 0;
+  H9T.veil(K, [[0.03, 0.5], [(q.from || 0.16), 0.82], [o * 0.62, 1.12], [o * 0.93, (1.12 + to) / 2 + 0.05], [o + 0.12 * f, to]], q.n || 4, q.r || 0.012, { s, spread: 0.15 });
+});
+/* a strand or two left out in front of the ears */
+H9T.frame = (K, q = {}) => [-1, 1].forEach((s) => {
+  const n = q.n || 1, a = q.a ?? 0.4, x = q.x && s < 0 ? q.x : 0;
+  for (let i = 0; i < n; i++) H9T.veil(K, [[a * 0.55, 0.66], [a + 0.12 - x * 0.4, 0.9], [a + 0.3 - x, 1.25], [a + 0.36 - x, 1.7], [a + 0.28 - x + i * 0.16, q.to - i * 0.2]], 1, (q.r || 8e-3) * (1 - i * 0.2), { s, spread: 0, wave: q.wave || 0.02, helix: q.helix, flat: q.helix ? 1 : 0.55, m: q.helix ? 26 : 12, ph: i + s });
+});
+H9T.bow = (K, x, y, z, c, k = 1) => {
+  for (const s of [-1, 1]) {
+    K.tail([[x, y, z, 5e-3 * k], [x + s * 0.024 * k, y + 0.015 * k, z - 4e-3, 0.013 * k], [x + s * 0.046 * k, y + 0.006 * k, z - 2e-3, 0.0145 * k], [x + s * 0.03 * k, y - 0.008 * k, z - 4e-3, 0.01 * k], [x, y, z, 4e-3 * k]], { col: c, still: 1, n: 7, m: 14, flat: 0.55, gl: 0.3 });
+    K.tail([[x, y, z, 4e-3 * k], [x + s * 0.014 * k, y - 0.035 * k, z - 0.012, 8e-3 * k], [x + s * 0.02 * k, y - 0.075 * k, z - 0.02, 85e-4 * k]], { col: c, n: 6, m: 7, flat: 0.3, gl: 0.2 });
+  }
+  K.bead(x, y, z - 3e-3, 8e-3 * k, c);
+};
+/* ---------- hair on an uploaded face. The scan stands proud of the head it's glued to, so bangs shaped to the head end up underneath it. How far out
+   the scan comes in every direction is measured once, and any hair inside that is lifted out to lie on it, keeping its own thickness ---------- */
+function scanMap9(L, dir) {
+  const W9 = 96, H9 = 64, R9 = new Float32Array(W9 * H9), P9 = new Uint8Array(W9 * H9), p = [];
+  const put = (x, y, z) => {
+    const d = dir(x, y, z), k = Math.min(H9 - 1, (Math.asin(Math.max(-1, Math.min(1, d[1]))) / Math.PI + 0.5) * H9 | 0) * W9 + Math.min(W9 - 1, (Math.atan2(d[0], d[2]) / 6.28319 + 0.5) * W9 | 0);
+    if (d[3] > R9[k]) R9[k] = d[3];
+    P9[k] = 1;
+  };
+  for (const e of L) {
+    const H3 = e.H, ix = e.g0.index, c = ix ? ix.count : e.n;
+    for (let i = 0; i + 2 < c; i += 3) {
+      const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, d = ix ? ix.getX(i + 2) : i + 2;
+      if (e.W[a] + e.W[b] + e.W[d] < 0.9) continue;
+      put(H3[a * 3], H3[a * 3 + 1], H3[a * 3 + 2]), put(H3[b * 3], H3[b * 3 + 1], H3[b * 3 + 2]), put(H3[d * 3], H3[d * 3 + 1], H3[d * 3 + 2]);
+      put((H3[a * 3] + H3[b * 3] + H3[d * 3]) / 3, (H3[a * 3 + 1] + H3[b * 3 + 1] + H3[d * 3 + 1]) / 3, (H3[a * 3 + 2] + H3[b * 3 + 2] + H3[d * 3 + 2]) / 3);
+    }
+  }
+  /* fill the eyes and the mouth, then smooth it, so hair lies across the hollows instead of following them in */
+  for (let n = 0; n < 5; n++) {
+    const R5 = R9.slice(), Q5 = P9.slice();
+    for (let j = 1; j < H9 - 1; j++) for (let i = 0; i < W9; i++) {
+      const k = j * W9 + i, l = j * W9 + (i + W9 - 1) % W9, r = j * W9 + (i + 1) % W9;
+      let s = 0, c = 0;
+      for (const q of [l, r, k - W9, k + W9]) if (Q5[q]) s += R5[q], c++;
+      if (!Q5[k]) {
+        if (c > 2) R9[k] = s / c, P9[k] = 1;
+      } else if (c && n > 1) R9[k] = Math.max(R5[k], s / c);
+    }
+  }
+  return (d) => {
+    const u = (Math.atan2(d[0], d[2]) / 6.28319 + 0.5) * W9 - 0.5, v = (Math.asin(Math.max(-1, Math.min(1, d[1]))) / Math.PI + 0.5) * H9 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v);
+    let r = 0, f = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const k = Math.max(0, Math.min(H9 - 1, j0 + j)) * W9 + (i0 + i + W9) % W9, q = (i ? u - i0 : 1 - u + i0) * (j ? v - j0 : 1 - v + j0);
+      if (P9[k]) r += R9[k] * q, f += q;
+    }
+    return f > 0.02 ? [r / f, f] : null;
+  };
+}
+/* at: a point on the bare head in any direction; map: from scanMap9, or null to put the hair back as it was */
+function hairOnScan9(hair, map, at, cy) {
+  const U9 = hair.userData, g0 = U9.g09 || (U9.g09 = hair.geometry), old = U9.g19;
+  U9.g19 = null;
+  hair.geometry = g0;
+  if (old) old.dispose();
+  if (!map) return 0;
+  const P0 = g0.attributes.position, out = new Float32Array(P0.array.length), V = new THREE12.Vector3();
+  let n = 0;
+  for (let i = 0; i < P0.count; i++) {
+    V.fromBufferAttribute(P0, i);
+    const x = V.x, y = V.y - cy, z = V.z, l = Math.hypot(x, y, z) || 1;
+    if (z > -0.05) {
+      const d = [x / l, y / l, z / l], c = map(d);
+      if (c) {
+        const h = at(...d), rb = Math.hypot(h[0], h[1] - cy, h[2]), t2 = Math.max(0, Math.min(0.022, l - rb)), r = c[0] + 15e-4 + t2 * 0.85;
+        if (r > l) {
+          const e = c[1] * c[1] * (3 - 2 * c[1]), k = 1 + (r - l) / l * e;
+          V.set(x * k, y * k + cy, z * k);
+          n++;
+        }
+      }
+    }
+    out[i * 3] = V.x, out[i * 3 + 1] = V.y, out[i * 3 + 2] = V.z;
+  }
+  if (!n) return 0;
+  const g2 = new THREE12.BufferGeometry();
+  for (const k in g0.attributes) g2.setAttribute(k, k === "position" ? new THREE12.BufferAttribute(out, 3) : g0.attributes[k]);
+  if (g0.index) g2.setIndex(g0.index);
+  if (g0.morphAttributes.position) g2.morphAttributes.position = g0.morphAttributes.position, g2.morphTargetsRelative = true;
+  hair.geometry = U9.g19 = g2;
+  return n;
+}
+/* ---------- shoes that go up past the ankle bend with the shin. Three small shapes to add in: tipped forward, how much shorter that makes it, tipped sideways ---------- */
+var FLEX9 = /* @__PURE__ */ new WeakMap(), _fx9 = null;
+function shoeFlex9(ft, shin) {
+  const g = ft.userData.shoe;
+  if (!g) return;
+  for (const o of g.children) {
+    const g0 = o.geometry, P0 = g0 && g0.attributes.position;
+    if (!P0) continue;
+    let e = FLEX9.get(g0);
+    if (e === void 0) {
+      const n = P0.count, y0 = 0.05, y1 = 0.085, z0 = -0.047, A = new Float32Array(n * 3), B2 = new Float32Array(n * 3), C2 = new Float32Array(n * 3);
+      let top = -9;
+      for (let i = 0; i < n; i++) {
+        const y = P0.getY(i), t2 = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))), w2 = t2 * t2 * (3 - 2 * t2), x = P0.getX(i), z = P0.getZ(i) - z0, h = y - 0.045, bk = z > 0.055 ? Math.max(0, 1 - (z - 0.055) / 0.04) : 1;
+        top = Math.max(top, y);
+        A[i * 3 + 1] = -z * w2 * bk, A[i * 3 + 2] = h * w2 * bk;
+        B2[i * 3 + 1] = h * w2 * bk, B2[i * 3 + 2] = z * w2 * bk;
+        C2[i * 3] = h * w2 * bk, C2[i * 3 + 1] = -x * w2 * bk;
+      }
+      if (top < 0.088) e = null;
+      else {
+        e = new THREE12.BufferGeometry();
+        for (const k in g0.attributes) e.setAttribute(k, g0.attributes[k]);
+        if (g0.index) e.setIndex(g0.index);
+        e.morphAttributes.position = [A, B2, C2].map((a) => new THREE12.Float32BufferAttribute(a, 3));
+        e.morphTargetsRelative = true;
+      }
+      FLEX9.set(g0, e);
+    }
+    if (!e) continue;
+    const m = new THREE12.Mesh(e, o.material);
+    m.castShadow = o.castShadow;
+    m.position.copy(o.position), m.quaternion.copy(o.quaternion), m.scale.copy(o.scale);
+    m.userData = { ...o.userData, shin9: shin };
+    m.onBeforeRender = shoeTick9;
+    g.children[g.children.indexOf(o)] = m;
+    m.parent = g;
+    o.parent = null;
+  }
+}
+/* which way the shin leaves the shoe, in the shoe's own terms */
+function shoeTick9() {
+  const I = this.morphTargetInfluences, s = this.userData.shin9;
+  if (!I || !s) return;
+  _fx9 = _fx9 || new THREE12.Vector3();
+  const a = s.matrixWorld.elements, e = this.matrixWorld.elements;
+  /* (a shin runs from the knee down) */
+  _fx9.set(-a[4], -a[5], -a[6]).normalize();
+  const f = (k) => (_fx9.x * e[k] + _fx9.y * e[k + 1] + _fx9.z * e[k + 2]) / (Math.hypot(e[k], e[k + 1], e[k + 2]) || 1), z = Math.max(-0.8, Math.min(0.8, f(8))), x = Math.max(-0.4, Math.min(0.4, f(0)));
+  I[0] = z, I[1] = Math.sqrt(1 - z * z) - 1, I[2] = x;
+}
 var RAINBOW9 = ["#e5383b", "#ff8a1f", "#ffd23f", "#39b05a", "#2f7fe0", "#7a4fc9"];
 /* [id, name, who it's listed under (m, f, n: anyone, c: the classics), what it looks like from far off, how it's made]. Anybody can wear any of them */
 var HAIR9_L = null;
@@ -10114,7 +10279,7 @@ function hair9All() {
   }],
   ["f_holly", "Old Hollywood waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.8], gl: 0.7, top: 0.016 }), K.fall({ len: 0.22, wave: 9e-3, wk: 44, wide: 0.012, nv: 18, N: 6, gl: 0.5, x: 0.12 }))],
   ["f_layer", "Long layers", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55] }), K.fall({ len: 0.33, lay: 0.25, N: 13, flip: 0.05 }), K.fall({ len: 0.17, off: 0.019, a0: 1.05, flip: 0.18, N: 8, nu: 28, nv: 7 }))],
-  ["f_curtb", "Long with curtain bangs", "f", "long", (K) => (H9T.drape(K, { bang: { to: 1.16, w: 1.0, k: "curtain" } }), K.fall({ len: 0.3, wave: 3e-3, wk: 30 }))],
+  ["f_curtb", "Long with curtain bangs", "f", "long", (K) => (H9T.drape(K, { bang: { to: 1.02, w: 1.0, k: "curtain" } }), K.fall({ len: 0.3, wave: 3e-3, wk: 30 }), H9T.curtain(K, { n: 4, to: 1.72, out: 0.95, r: 0.0125 }))],
   ["f_blub", "Long with blunt bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 20, jag: 0.012, gl: 0.65, bang: { to: 1.2, w: 0.95 } }), K.fall({ len: 0.32, N: 15, gl: 0.4 }))],
   ["f_sleek", "Sleek middle part", "f", "long", (K) => (H9T.drape(K, { N: 24, rid: 7e-4, gl: 0.8, top: 0.01, side: 9e-3 }), K.fall({ len: 0.34, blunt: 1, off: 0.01, N: 20, gl: 0.55 }))],
   ["f_hime", "Princess cut", "f", "long", (K) => (H9T.drape(K, { part: null, N: 22, jag: 8e-3, gl: 0.75, bang: { to: 1.2, w: 0.82 } }), K.fall({ len: 0.4, a0: 1.2, blunt: 1, N: 18, nv: 12, gl: 0.5 }), [-1, 1].forEach((s) => K.tail([[s * 0.074, 0.075, 0.045, 3e-3], [s * 0.094, 0, 0.055, 0.015], [s * 0.094, -0.06, 0.055, 0.015], [s * 0.093, -0.078, 0.055, 0.014]], { n: 7, m: 6, flat: 1.5 })))],
@@ -10147,6 +10312,39 @@ function hair9All() {
   ["f_ringl", "Ringlets", "f", "long", (K) => (H9T.drape(K, { N: 18 }), K.fall({ len: 0.05, tuck: 0.1, nv: 6 }), K.ropes({ n: 20, len: 0.25, w: 0.0145, helix: [6, 0.62], m: 30, r1: 0.7, out: 0.015 }))],
   ["f_merm", "Mermaid waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.2, 0.55], top: 0.016 }), K.fall({ len: 0.48, wave: 0.011, wk: 40, wide: 0.022, nv: 22 }))],
   ["f_drill", "Twin drill curls", "f", "ponytail", (K) => (H9T.sleek(K, { part: null, N: 20, jag: 0.01, bang: { to: 1.18, w: 0.9 } }), [-1, 1].forEach((s) => (K.tail([[s * 0.085, 0.05, -0.02, 0.018], [s * 0.125, 0.045, -0.02, 0.034], [s * 0.148, -0.02, -0.01, 0.038], [s * 0.155, -0.11, 4e-3, 0.032], [s * 0.155, -0.2, 0.012, 0.02], [s * 0.155, -0.25, 0.014, 3e-3]], { n: 8, m: 48, helix: [6, 0.42] }), K.tie(s * 0.094, 0.05, -0.02, 0.022, "#e5383b", [s, 0, 0]))))],
+  /* ===== 32 more. Plenty of these have locks that really do hang across the face ===== */
+  ["f_peek", "Peekaboo waves", "f", "long", (K) => (H9T.drape(K, { part: [-0.55, 0.8], gl: 0.7, top: 0.017 }), K.fall({ len: 0.25, wave: 9e-3, wk: 40, wide: 0.012, nv: 18, N: 6, gl: 0.5 }), H9T.veil(K, [[-0.42, 0.42], [0.0, 0.66], [0.3, 1.02], [0.5, 1.42], [0.6, 1.85], [0.66, 2.2]], 6, 0.0165, { spread: 0.115, wave: 0.05 }))],
+  ["f_wispy", "Wispy see-through bangs", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.31, wave: 3e-3, wk: 36, gl: 0.4 }), H9T.fringe(K, { n: 11, w: 0.62, to: 1.26, r: 62e-4, jag: 0.1 }), H9T.frame(K, { to: 2.0, r: 8e-3 }))],
+  ["f_bottle", "Bottleneck bangs", "f", "long", (K) => (H9T.drape(K, { N: 16, bang: { to: 1.0, w: 0.4 } }), K.fall({ len: 0.29, wave: 5e-3, wk: 44, wide: 6e-3 }), H9T.fringe(K, { n: 7, w: 0.26, to: 1.22, r: 75e-4 }), H9T.curtain(K, { n: 4, from: 0.3, to: 1.62, out: 0.86, r: 0.0115 }))],
+  ["f_birk", "Birkin bangs", "f", "long", (K) => (H9T.drape(K, { N: 18, bang: { to: 1.05, w: 0.8, k: "wisp" } }), K.fall({ len: 0.3, N: 13 }), H9T.fringe(K, { n: 15, w: 0.74, to: 1.34, r: 74e-4, jag: 0.12 }), H9T.frame(K, { to: 1.95, r: 9e-3 }))],
+  ["f_butt", "Butterfly cut", "f", "long", (K) => (H9T.drape(K, { top: 0.021, side: 0.015, N: 12, rid: 3e-3 }), K.fall({ len: 0.36, lay: 0.2, wave: 5e-3, wk: 34, N: 9 }), K.fall({ len: 0.15, off: 0.024, a0: 0.9, flip: 0.24, N: 7, nu: 30, nv: 8 }), H9T.curtain(K, { n: 4, to: 1.9, out: 1.0, r: 0.0135, flick: 1 }))],
+  ["f_sweep", "Long side-swept bangs", "f", "long", (K) => (H9T.drape(K, { part: [-0.5, 0.75] }), K.fall({ len: 0.32, wave: 3e-3, wk: 30 }), H9T.veil(K, [[-0.4, 0.45], [-0.08, 0.72], [0.3, 1.02], [0.68, 1.36], [0.96, 1.72], [1.08, 2.0]], 6, 0.0135, { spread: 0.13 }))],
+  ["f_framl", "Face-framing layers", "f", "long", (K) => (H9T.drape(K, { N: 16, gl: 0.6 }), K.fall({ len: 0.34, lay: 0.32, N: 13, flip: 0.06 }), H9T.curtain(K, { n: 3, to: 1.75, out: 0.95, r: 0.0125 }), H9T.frame(K, { to: 2.25, r: 0.012, n: 2 }))],
+  ["f_octo", "Octopus cut", "f", "long", (K) => (K.cap({ e: "cover", top: 0.025, side: 0.02, N: 11, rid: 4e-3, bang: { to: 1.0, w: 0.9, k: "wisp" } }), K.fall({ len: 0.09, off: 0.026, a0: 0.9, flip: 0.2, N: 9, nu: 34, nv: 7 }), K.ropes({ n: 18, a0: 1.25, len: 0.36, w: 9e-3, r1: 0.12, m: 9, out: 0.02 }), H9T.fringe(K, { n: 9, w: 0.66, to: 1.24, r: 8e-3, jag: 0.14 }))],
+  ["f_jelly", "Jellyfish cut", "f", "long", (K) => (K.cap({ e: "cover", top: 0.017, side: 0.02, N: 22, rid: 1e-3, gl: 0.75, jag: 8e-3, bang: { to: 1.2, w: 0.95 } }), K.fall({ len: 0.05, off: 0.022, blunt: 1, tuck: 0.05, N: 18, nv: 6, gl: 0.5 }), K.fall({ len: 0.38, a0: 1.75, off: 3e-3, blunt: 1, N: 16, nv: 12, nu: 28, gl: 0.45 }))],
+  ["f_ital", "Italian bob", "f", "long", (K) => (H9T.drape(K, { part: [-0.35, 0.7], top: 0.021, side: 0.017, N: 12, gl: 0.6 }), K.fall({ len: 0.135, wave: 4e-3, wk: 40, wide: 0.012, tuck: 0.1, blunt: 1, gl: 0.45 }), H9T.veil(K, [[-0.3, 0.45], [0.12, 0.72], [0.55, 1.06], [0.9, 1.5], [1.02, 1.95]], 4, 0.014, { spread: 0.13 }))],
+  ["f_frbob", "French bob", "f", "long", (K) => (K.cap({ e: "cover", top: 0.0145, side: 0.0135, N: 18, rid: 16e-4, gl: 0.55, jag: 0.02, bang: { to: 1.16, w: 0.96 } }), K.fall({ len: 0.062, blunt: 1, tuck: 0.1, wide: 7e-3, wave: 3e-3, wk: 60, N: 15 }), H9T.fringe(K, { n: 13, w: 0.7, to: 1.27, r: 8e-3, jag: 0.05 }))],
+  ["f_bixie", "Bixie", "f", "short", (K) => (K.cap({ e: "cover", top: 0.021, side: 0.012, back: 0.013, N: 12, sw: 1.2, rid: 36e-4, jag: 0.07, bang: { to: 0.98, w: 0.9, k: "sweep", s: 1 } }), K.fall({ len: 0.025, off: 0.013, flip: 0.16, N: 11, nv: 6 }), H9T.veil(K, [[-0.35, 0.5], [0.05, 0.78], [0.45, 1.08], [0.78, 1.36]], 5, 0.0125, { spread: 0.13 }))],
+  ["f_asym", "Asymmetrical bob", "f", "long", (K) => (H9T.drape(K, { part: [-0.6, 0.8], N: 20, gl: 0.75, rid: 1e-3 }), K.fall({ len: 0.12, x: 0.55, blunt: 1, N: 18, gl: 0.55 }), H9T.veil(K, [[-0.45, 0.45], [0.0, 0.72], [0.5, 1.02], [0.85, 1.42], [0.98, 1.95], [1.02, 2.3]], 5, 0.0145, { spread: 0.115 }))],
+  ["f_stack", "Stacked bob", "f", "long", (K) => (K.cap({ e: "cover", top: 0.02, side: 0.013, back: 0.024, N: 16, gl: 0.65, part: [-0.35, 0.5], bang: { to: 1.06, w: 0.95, k: "sweep", s: 1 } }), K.fall({ len: 0.095, lay: -0.55, tuck: 0.24, blunt: 1, N: 15, gl: 0.4 }))],
+  ["f_wet", "Wet look", "f", "long", (K) => (K.cap({ e: "back", top: 7e-3, side: 5e-3, back: 8e-3, N: 34, rid: 2e-3, gl: 1.1, shine: 0.55, jag: 0.03 }), K.fall({ len: 0.3, a0: 1.35, N: 24, off: 5e-3, gl: 0.8 }), H9T.frame(K, { to: 1.9, r: 4e-3, n: 1, x: 0.35 }))],
+  ["f_blow", "Nineties blowout", "f", "long", (K) => (K.cap({ e: "cover", top: 0.031, side: 0.021, N: 11, rid: 3e-3, gl: 0.7, part: [-0.25, 0.35] }), K.fall({ len: 0.24, off: 0.024, wide: 0.018, flip: 0.24, lay: 0.15, N: 8, gl: 0.5 }), H9T.curtain(K, { n: 4, to: 1.8, out: 1.05, r: 0.0155, flick: 1.3 }))],
+  ["f_glam", "Glam side part", "f", "long", (K) => (H9T.drape(K, { part: [-0.65, 0.8], top: 0.024, side: 0.017, N: 11, gl: 0.75 }), K.fall({ len: 0.3, off: 0.019, wave: 0.012, wk: 34, wide: 0.02, nv: 20, N: 5, gl: 0.55, x: 0.1 }), H9T.veil(K, [[-0.45, 0.42], [0.0, 0.68], [0.52, 0.98], [0.88, 1.4], [0.94, 1.85], [1.05, 2.25]], 5, 0.017, { spread: 0.12, wave: 0.07 }))],
+  ["f_beach", "Beach waves", "f", "long", (K) => (H9T.drape(K, { part: [0.12, 0.5], rid: 3e-3, N: 12 }), K.fall({ len: 0.28, wave: 9e-3, wk: 58, wide: 0.014, nv: 20, N: 10, c: ({ v, sh: s }, q) => K.mix(q, K.mul(K.tint("#f0d9a4"), s), 0.4 * K.fr(0.4, 0.95, v)) }), H9T.frame(K, { to: 2.15, r: 0.0105, n: 2, wave: 0.05 }))],
+  ["f_vcut", "Long V-cut", "f", "long", (K) => (H9T.drape(K, { N: 20, gl: 0.7 }), K.fall({ len: 0.5, lay: 0.42, N: 16, nv: 14, gl: 0.45 }))],
+  ["f_claw", "Claw clip twist", "f", "ponytail", (K) => (H9T.sleek(K, { N: 15, rid: 24e-4, bang: { to: 0.95, w: 0.8, k: "wisp" } }), K.hat ? K.coil(0, 0, -0.1, 0.034) : (K.tail([[0, -0.045, -0.098, 0.012], [0, 0.0, -0.124, 0.027], [0, 0.055, -0.122, 0.031], [0, 0.095, -0.108, 0.024], [0, 0.12, -0.118, 0.013], [0.004, 0.118, -0.142, 3e-3]], { rope: 1.6, m: 20, still: 1 }), K.tail([[-0.034, 0.07, -0.135, 6e-3], [-0.02, 0.058, -0.158, 8e-3], [0.02, 0.058, -0.158, 8e-3], [0.034, 0.07, -0.135, 6e-3]], { col: "#b8763c", still: 1, m: 8, gl: 0.5 }), [-1, 0, 1].forEach((i) => K.tail([[i * 0.017, 0.062, -0.157, 5e-3], [i * 0.02, 0.03, -0.158, 4e-3], [i * 0.017, 0.012, -0.142, 2e-3]], { col: "#b8763c", still: 1, n: 5, m: 5 }))), H9T.frame(K, { to: 2.2, r: 85e-4, n: 2 }))],
+  ["f_tend", "Nineties pony, two tendrils", "f", "ponytail", (K) => (H9T.sleek(K, { N: 22, gl: 0.7, part: [0, 0.5] }), H9T.pony(K, K.hat ? 0.0 : 0.1, 0.24, 0.031), H9T.frame(K, { to: 2.45, r: 7e-3, n: 1, a: 0.3 }))],
+  ["f_bow", "Ponytail with a bow", "f", "ponytail", (K) => (H9T.sleek(K, { N: 18 }), H9T.pony(K, 0.035, 0.24, 0.032, { tie: "#d8283c" }), H9T.bow(K, 0, 0.045, -0.135, "#d8283c", 1), H9T.fringe(K, { n: 9, w: 0.6, to: 1.2, r: 75e-4 }))],
+  ["f_lowpig", "Low pigtails", "f", "ponytail", (K) => (H9T.sleek(K, { part: [0, 0.8], N: 20 }), [-1, 1].forEach((s) => (K.tail([[s * 0.058, -0.045, -0.07, 0.013], [s * 0.088, -0.07, -0.055, 0.022], [s * 0.102, -0.13, -0.01, 0.023], [s * 0.098, -0.21, 0.07, 0.019], [s * 0.092, -0.31, 0.105, 0.011], [s * 0.09, -0.35, 0.108, 2e-3]], { m: 18 }), K.tie(s * 0.074, -0.06, -0.062, 0.0165, "#f3f0e8", [s, -0.7, 0.4]))), H9T.frame(K, { to: 1.9, r: 6e-3, n: 1, a: 0.35 }))],
+  ["f_pigbr", "Pigtail braids and bangs", "f", "ponytail", (K) => (H9T.sleek(K, { part: null, N: 20, bang: { to: 1.12, w: 0.9 } }), [-1, 1].forEach((s) => (K.tail([[s * 0.07, -0.02, -0.055, 0.014], [s * 0.1, -0.05, -0.035, 0.021], [s * 0.112, -0.12, 0.01, 0.021], [s * 0.105, -0.21, 0.078, 0.019], [s * 0.096, -0.32, 0.112, 0.013], [s * 0.094, -0.36, 0.114, 5e-3]], { plait: 9 }), K.tie(s * 0.095, -0.33, 0.113, 0.0145, "#4aa3e0", [0, -1, 0.1]))), H9T.fringe(K, { n: 13, w: 0.7, to: 1.28, r: 8e-3 }))],
+  ["f_rope", "Rope braid", "f", "ponytail", (K) => (H9T.sleek(K, { N: 22, gl: 0.65 }), H9T.pony(K, K.hat ? 0.01 : 0.095, 0.36, 0.032, { rope: 5, m: 52, tie: "#c9a24a" }), H9T.frame(K, { to: 1.8, r: 5e-3, n: 1 }))],
+  ["f_hbraid", "Half-up braids", "f", "long", (K) => (H9T.drape(K, { part: [0, 0.6] }), K.fall({ len: 0.31, wave: 7e-3, wk: 44, wide: 9e-3, nv: 18 }), K.hat || [-1, 1].forEach((s) => K.lay([[s * 0.5, 0.86, 5e-3, 0.6], [s * 1.0, 0.82, 0.011], [s * 1.7, 0.86, 0.013], [s * 2.4, 0.92, 0.013], [s * 3.1, 0.96, 0.014]], 0.012, { plait: 9, m: 40 })), H9T.frame(K, { to: 2.0, r: 7e-3, n: 1 }))],
+  ["f_wfall", "Waterfall braid", "f", "long", (K) => (H9T.drape(K, { part: [-0.4, 0.6], gl: 0.55 }), K.fall({ len: 0.33, wave: 8e-3, wk: 40, wide: 0.012, nv: 18, N: 9 }), K.hat || (K.lay([[-0.35, 0.62, 5e-3, 0.7], [0.4, 0.7, 0.011], [1.1, 0.86, 0.013], [1.8, 1.0, 0.014], [2.5, 1.08, 0.014], [3.2, 1.1, 0.014]], 0.0135, { plait: 11, m: 48 }), Array.from({ length: 6 }, (_, i) => K.lock(0.95 + i * 0.36, 1.02 + i * 0.02, [[Math.sin(0.95 + i * 0.36) * 0.02, -0.03, Math.cos(0.95 + i * 0.36) * 0.02], [2e-3, -0.05, -4e-3], [0, -0.05, -4e-3]], 0.0105, { m: 7 }))))],
+  ["f_gibson", "Gibson tuck", "f", "ponytail", (K) => (H9T.sleek(K, { N: 15, rid: 24e-4, top: 0.017, side: 0.014, gl: 0.6 }), K.tail([[-0.082, -0.005, -0.058, 0.012], [-0.066, -0.022, -0.094, 0.026], [0, -0.028, -0.114, 0.031], [0.066, -0.022, -0.094, 0.026], [0.082, -0.005, -0.058, 0.012]], { still: 1, m: 22, rope: 1.6 }), K.hat || [[-0.035, 0.004, -0.137], [0.0, 0.01, -0.145], [0.035, 0.004, -0.137]].forEach(([x, y, z]) => K.bead(x, y, z, 6e-3, "#f6f1e4")), H9T.frame(K, { to: 1.95, r: 6e-3, n: 1 }))],
+  ["f_updo", "Romantic updo", "f", "ponytail", (K) => (H9T.sleek(K, { N: 13, rid: 28e-4, top: 0.017, bang: { to: 0.98, w: 0.9, k: "sweep", s: 1 } }), K.hat ? K.puff(0, 0, -0.1, 0.03) : [[0, 0.075, -0.1, 0.036], [-0.036, 0.045, -0.1, 0.028], [0.036, 0.045, -0.1, 0.028], [-0.018, 0.105, -0.075, 0.027], [0.02, 0.108, -0.074, 0.026], [0, 0.02, -0.108, 0.027]].forEach(([x, y, z, r], i) => K.coil(x, y, z, r, { ax: [x * 6, 0.25, -1], turns: 1.7, k: 10, ph: i })), H9T.frame(K, { to: 2.35, r: 75e-4, n: 2, helix: [4, 0.5] }))],
+  ["f_knotl", "Knotless braids, side part", "f", "long", (K) => (K.cap({ e: "cover", top: 9e-3, side: 9e-3, nu: 64, N: 32, rid: 24e-4, gl: 0.25, part: [-0.5, 0.9] }), K.ropes({ n: 34, len: 0.5, w: 66e-4, plait: 11, m: 14 }), [0, 1, 2].forEach((i) => H9T.veil(K, [[-0.32 + i * 0.05, 0.5], [0.12, 0.72], [0.6 + i * 0.05, 1.0], [0.94 + i * 0.06, 1.42], [1.03 + i * 0.06, 2.0], [1.05 + i * 0.05, 2.35]], 1, 65e-4, { plait: 13, flat: 1, m: 40 })))],
+  ["f_curlb", "Curly shag with bangs", "f", "curly", (K) => (K.cap({ e: "cover", top: 0.03, side: 0.026, curl: 0.017, cn: 1.3, nu: 60, nv: 18, bang: { to: 1.0, w: 0.9 } }), K.fall({ len: 0.18, off: 0.026, wave: 0.016, wk: 105, wide: 0.028, nv: 18 }), H9T.fringe(K, { n: 13, w: 0.78, to: 1.25, r: 95e-4, jag: 0.12, helix: [2.6, 0.6], n5: 6 }))],
+  ["f_rings", "Long ringlets, half up", "f", "long", (K) => (H9T.drape(K, { part: null, N: 18 }), K.fall({ len: 0.06, tuck: 0.1, nv: 6 }), K.ropes({ n: 20, len: 0.34, w: 0.0135, helix: [6, 0.6], m: 26, r1: 0.6, out: 0.015 }), K.hat || H9T.bow(K, 0, 0.1, -0.095, "#f3f0e8", 0.9), H9T.frame(K, { to: 2.5, r: 0.0105, n: 1, helix: [5, 0.6] }))],
   /* ===== 12 for anybody ===== */
   ["n_afro", "Big afro", "n", "curly", (K) => K.cap({ e: "crop", top: 0.068, side: 0.058, back: 0.062, curl: 0.011, cn: 2.4, nu: 64, nv: 20, soft: 0.82, jag: 0.015 })],
   ["n_wolf", "Wolf cut", "n", "long", (K) => (K.cap({ e: "cover", top: 0.024, side: 0.016, N: 11, rid: 4e-3, bang: { to: 1.14, w: 1, k: "curtain" } }), K.fall({ len: 0.19, lay: 0.25, wave: 5e-3, wk: 60, flip: 0.14, N: 8 }), K.fall({ len: 0.075, off: 0.024, a0: 0.9, flip: 0.16, N: 7, nu: 28, nv: 6 }))],
@@ -11051,7 +11249,7 @@ function faceWeld(o) {
     P.needsUpdate = true;
   });
   faceSkin(o.all, scan, skin0, skin);
-  return { weld, tone };
+  return { weld, tone, map: L.length ? scanMap9(L, dir) : null };
 }
 /* everything that's skin on you, in another tone */
 function faceSkin(all, scan, from, to) {
@@ -11099,6 +11297,9 @@ var TOWEL9 = { id: "_towel", slot: "bottom", type: "skirt", col: "#f1ede4", name
 var wetCol9 = (c) => /^#[0-9a-f]{6}$/i.test(c || "") ? "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.58).toString(16).padStart(2, "0")).join("") : c;
 function buildDriver(look, opts = {}) {
   const L = { ...cleanDriver(look) || defaultDriver("m") }, F3 = L.b === "f", hc0 = L.hc;
+  /* everything taken off at the closet: your underwear, with whatever shoes, hat and so on you still have on */
+  const un9 = !!L.un && !opts.undress && !["top", "bottom", "outer"].some((k) => CLOTH_BY[(L.wear || {})[k]]);
+  if (un9) opts = { ...opts, undress: 1 };
   if (opts.wash) for (const k of ["hc", "hc2", "hc3"]) if (L[k]) L[k] = wetCol9(L[k]);
   const WR = {};
   if (!opts.undress) for (const [k, id] of Object.entries(L.wear || {})) WR[k] = CLOTH_BY[id];
@@ -11106,6 +11307,7 @@ function buildDriver(look, opts = {}) {
     /* in the shower: everything off down to plain underwear, barefoot */
     WR.top = { id: "_under", type: "tank", col: "#2f3a4a" };
     WR.bottom = { id: "_under", type: "shorts", col: "#2b3140" };
+    if (un9) for (const [k, id] of Object.entries(L.wear || {})) if (!WR[k] && k !== "under") WR[k] = CLOTH_BY[id];
   }
   /* ...or whatever underwear or swimwear they've picked. A woman always has a top half to hers */
   let UW9 = null;
@@ -11123,7 +11325,7 @@ function buildDriver(look, opts = {}) {
   const topS = WR.top && top !== skin && WR.top.mk ? clothMat({ ...WR.top, id: WR.top.id + "~", mk: "" }) : WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
   const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : WR.outer.mk ? clothMat({ ...WR.outer, id: WR.outer.id + "~", mk: "" }) : outerM;
-  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress || opts.barefoot || WR.shoes && /^(flop|slide|wedge)$/.test(WR.shoes.kind) ? skin : WR.shoes && WR.shoes.metal ? mat3(WR.shoes.col, { roughness: 0.22, metalness: 0.9 }) : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.shine ? 0.18 : WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.sole ? mat3(WR.shoes.sole, { roughness: 0.65 }) : WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = WR.shoes && WR.shoes.kind === "ballet" ? skin : mat3(WR.shoes && WR.shoes.lace ? WR.shoes.lace : WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
+  const hairM = mat3(L.hc, { roughness: 0.7 }), shoe = opts.undress && !(un9 && WR.shoes) || opts.barefoot || WR.shoes && /^(flop|slide|wedge)$/.test(WR.shoes.kind) ? skin : WR.shoes && WR.shoes.metal ? mat3(WR.shoes.col, { roughness: 0.22, metalness: 0.9 }) : mat3(WR.shoes ? WR.shoes.col : "#1a1a1c", { roughness: WR.shoes && WR.shoes.shine ? 0.18 : WR.shoes && WR.shoes.id === "kc_loafers" ? 0.35 : 0.6 }), sole = WR.shoes && WR.shoes.sole ? mat3(WR.shoes.sole, { roughness: 0.65 }) : WR.shoes && (WR.shoes.id === "kc_loafers" || /^(boot|rain)$/.test(WR.shoes.kind || "")) ? mat3("#2a1a10", { roughness: 0.55 }) : mat3("#e9e6df", { roughness: 0.8 }), lace = WR.shoes && WR.shoes.kind === "ballet" ? skin : mat3(WR.shoes && WR.shoes.lace ? WR.shoes.lace : WR.shoes && WR.shoes.id === "mm_sneakers" ? "#e2e2e2" : "#2c2c30", { roughness: 0.7 }), dark = mat3("#141418", { roughness: 0.4 }), white = mat3("#f4f1ea", { roughness: 0.4 });
   const lip = mat3("#" + new THREE12.Color(skinC).lerp(new THREE12.Color(F3 ? "#b8424f" : "#9a5a50"), F3 ? 0.45 : 0.3).getHexString(), { roughness: 0.5 });
   const g = new THREE12.Group();
   g.name = "driver";
@@ -12153,12 +12355,13 @@ function buildDriver(look, opts = {}) {
       f9.computeVertexNormals();
       return f9;
     }), pants, 0, 0, 0, sh));
-    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain)$/.test(shoeKind), ft = opts.barefoot || UW9 ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
-    if (WR.shoes && WR.shoes.br && !opts.barefoot && !UW9) brandShoe9(ft, tuck9 && shoeKind === "hitop" ? { ...WR.shoes, kind: "sneaker" } : WR.shoes);
+    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain)$/.test(shoeKind), ft = opts.barefoot || UW9 && !(un9 && WR.shoes) ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
+    if (WR.shoes && WR.shoes.br && !opts.barefoot && !(UW9 && !un9)) brandShoe9(ft, tuck9 && shoeKind === "hitop" ? { ...WR.shoes, kind: "sneaker" } : WR.shoes);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
     ft.rotation.x = Math.PI / 2 - (B2 ? 0.9 : 0.3);
     ft.scale.setScalar(fK);
+    if (!opts.crowd) shoeFlex9(ft, sh);
     legs.push(th, sh, ft);
   }
   skFit && skFit();
@@ -12626,8 +12829,9 @@ function buildDriver(look, opts = {}) {
   }
   function joinFace(scan, weld, tone) {
     try {
-      const o9 = {};
-      faceWeld({ scan, head, bits: head.children.slice(0, hd0).filter((q) => q !== hairG), at: real ? (dx, dy, dz) => (surf(dx, dy, dz, real.P, o9), [o9.x, o9.y + real.C, o9.z]) : (dx, dy, dz) => HS(dx, dy, dz, true), cy: real ? real.C : 0, skin: skinC, all: outer, weld, tone });
+      const o9 = {}, at9 = real ? (dx, dy, dz) => (surf(dx, dy, dz, real.P, o9), [o9.x, o9.y + real.C, o9.z]) : (dx, dy, dz) => HS(dx, dy, dz, true);
+      const fw9 = faceWeld({ scan, head, bits: head.children.slice(0, hd0).filter((q) => q !== hairG), at: real ? (dx, dy, dz) => (surf(dx, dy, dz, real.P, o9), [o9.x, o9.y + real.C, o9.z]) : (dx, dy, dz) => HS(dx, dy, dz, true), cy: real ? real.C : 0, skin: skinC, all: outer, weld, tone });
+      if (hairOn && hairOn.parent === head) hairOnScan9(hairOn, weld || custom.head && custom.head.on ? fw9.map : null, at9, real ? real.C : 0);
     } catch (e) {
       console.warn("[overpass] joining the face on", e);
     }
@@ -105619,7 +105823,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25zk";
+var GAME_VER = "2026.12.25zm";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -113050,8 +113254,8 @@ function wdDraw9(key) {
     return o && npcShot9(cleanDriver({ ...L, style: "s", wear: { ...o.w } }), 72, 108, [0.3], 1.84, -0.76, wdArms9);
   }
   const c = CLOTH_BY[key], [t2, m, y] = WD_SHOT9[c.slot] || WD_SHOT9.top;
-  if (c.slot === "under") return null;
-  return npcShot9(cleanDriver({ ...me, hair: c.slot === "hat" ? "short" : c.slot === "ears" ? "bun" : me.hair, wear: { [c.slot]: c.id } }), 84, 84, [y], t2, m, wdArms9);
+  if (c.slot === "under") return npcShot9(cleanDriver({ ...me, hair: "bald", un: 1, wear: { under: c.id } }), 100, 100, [y], c.cut || L.b === "f" ? 1.02 : 0.66, c.cut || L.b === "f" ? -0.6 : -0.82, wdArms9);
+  return npcShot9(cleanDriver({ ...me, hair: c.slot === "hat" ? "short" : c.slot === "ears" ? "bun" : me.hair, wear: { [c.slot]: c.id } }), 100, 100, [y], t2, m, wdArms9);
 }
 var wdArms9 = (d) => d.setArms([new THREE76.Vector3(-0.21, -0.74, 0.02), new THREE76.Vector3(0.21, -0.74, 0.02)]);
 var wdKey9 = (o) => "o:" + JSON.stringify(o.w);
@@ -113060,7 +113264,9 @@ function wdNext9() {
   wdT9 = 0;
   const im = wdJobs9.shift();
   if (!im) return;
-  if (im.isConnected && !im.src && im.getClientRects().length) {
+  /* out of sight when its turn came (searched away, or another tab): look out for it again instead of forgetting it */
+  if (im.isConnected && !im.src && !im.getClientRects().length && wdIO9) wdIO9.observe(im);
+  else if (im.isConnected && !im.src) {
     const k = im.dataset.wdpic, was = wdPic9.get(k);
     let u = was;
     if (u === void 0) try {
@@ -113071,13 +113277,17 @@ function wdNext9() {
       u = "";
     }
     if (wdPic9.size > 500) wdPic9.clear();
-    wdPic9.set(k, u);
+    /* one that didn't come out gets two more goes */
+    if (u || (wdBad9[k] = (wdBad9[k] || 0) + 1) > 2) wdPic9.set(k, u);
+    else setTimeout(() => im.isConnected && !im.src && (wdJobs9.push(im), wdT9 || (wdT9 = setTimeout(wdNext9, 60))), 700);
     if (u) im.src = u, im.parentElement.classList.add("got");
   }
   if (wdJobs9.length) wdT9 = setTimeout(wdNext9, wdPic9.get(wdJobs9[0].dataset.wdpic) === void 0 ? 45 : 0);
 }
+var wdIO9 = null, wdBad9 = {};
 function wdPics9(el) {
-  const io = new IntersectionObserver((L) => {
+  if (wdIO9) wdIO9.disconnect();
+  const io = wdIO9 = new IntersectionObserver((L) => {
     for (const e of L) if (e.isIntersecting) io.unobserve(e.target), wdJobs9.push(e.target);
     if (wdJobs9.length && !wdT9) wdT9 = setTimeout(wdNext9, 60);
   }, { rootMargin: "120px" });
@@ -113097,9 +113307,9 @@ function wardHtml9() {
   const same = (o) => JSON.stringify(Object.entries(o.w).sort()) === JSON.stringify(Object.entries(wear).filter((e) => e[1]).sort());
   const outs = `<div class="gsec"><h4>Outfits <small>${outfits9.length ? outfits9.length + " saved" : "save a whole look, put it on in one tap"}</small></h4>
     <div class="wd9-outs"><button class="wd9-new" data-wd-save ${on.length ? "" : "disabled"}><b>+</b>Save what I'm wearing</button>${outfits9.map((o, i) => `<div class="wd9-out ${same(o) ? "on" : ""}"><button data-wd-out="${i}"><span class="wd9-p"><img alt="" data-wdpic="${escapeHtml(wdKey9(o))}"></span>${escapeHtml(o.n)}</button><button class="x" data-wd-outdel="${i}" aria-label="Delete ${escapeHtml(o.n)}">×</button></div>`).join("")}</div></div>`;
-  const now = `<div class="gsec"><h4>Wearing <small>${on.length ? "tap one to take it off" : "just your plain clothes"}</small></h4>
+  const now = `<div class="gsec"><h4>Wearing <small>${on.length ? "tap one to take it off" : myDriver.look.un ? "just your underwear" : "just your plain clothes"}</small></h4>
     <div class="wd9-on">${on.map(([k, n, c]) => `<button data-wear="${k}:" aria-label="Take off ${escapeHtml(c.name)}"><i style="${wdBg9(c)}"></i>${escapeHtml(c.name)}<b>×</b></button>`).join("")}</div>
-    <div class="av-actions"><button class="ghost sm" data-wd-mix ${own.length > 1 ? "" : "disabled"}>Mix me an outfit</button><button class="ghost sm" data-wd-bare ${on.length ? "" : "disabled"}>Take it all off</button></div></div>`;
+    <div class="av-actions"><button class="ghost sm" data-wd-mix ${own.length > 1 ? "" : "disabled"}>Mix me an outfit</button><button class="ghost sm" data-wd-bare ${on.some((q) => q[0] !== "under") || !myDriver.look.un ? "" : "disabled"}>Take it all off</button>${myDriver.look.un && !["top", "bottom", "outer"].some((k) => wear[k]) ? `<button class="ghost sm" data-wd-plain>Plain clothes back on</button>` : ""}</div></div>`;
   if (!own.length) return `<div class="gsec"><h4>Your wardrobe</h4><p class="wd9-none">Nothing in here yet. Buy something at KC Lenny's, Mall Mart or on Bungle, bring it home, and put it away at your closet.</p></div>`;
   const list = own.filter((c) => wardSlot9 === "all" || c.slot === wardSlot9), ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i]));
   list.sort((a, b) => ord[a.slot] - ord[b.slot] || (a.name < b.name ? -1 : 1));
@@ -113112,10 +113322,15 @@ function wardHtml9() {
   }).join("")}</div><p class="wd9-none" data-wd-zero hidden>Nothing you own matches that.</p></div>`;
   return now + outs + tiles;
 }
-function wearSet9(w2) {
+/* what's left when it all comes off: the underwear you've got on, or a pair you own, or (cleanDriver and the figure see to this) the plain set everyone starts with */
+function wdUnder9() {
+  const u = (myDriver.look.wear || {}).under, own = CLOTHES.filter((c) => c.slot === "under" && wardrobe.has(c.id)), c = u && wardrobe.has(u) ? CLOTH_BY[u] : own.find((q) => !q.swim) || own[0];
+  return c ? { under: c.id } : {};
+}
+function wearSet9(w2, un) {
   const q = {};
   for (const [k, id] of Object.entries(w2)) if (id && wardrobe.has(id) && CLOTH_BY[id] && CLOTH_BY[id].slot === k) q[k] = id;
-  myDriver.look = cleanDriver({ ...myDriver.look, wear: q });
+  myDriver.look = cleanDriver({ ...myDriver.look, wear: q, un: un ? 1 : 0 });
   drvEdit = null;
   saveDriver();
   Audio2.click();
@@ -113136,7 +113351,8 @@ function wardBind9(el) {
     Audio2.click();
     renderGarage();
   });
-  on("[data-wd-bare]", () => wearSet9({}));
+  on("[data-wd-bare]", () => wearSet9(wdUnder9(), 1));
+  on("[data-wd-plain]", () => wearSet9(Object.fromEntries(Object.entries(myDriver.look.wear || {})), 0));
   on("[data-wd-mix]", () => {
     const w2 = {}, own = CLOTHES.filter((c) => wardrobe.has(c.id));
     for (const [k] of WEAR_SLOTS) {
@@ -113382,7 +113598,7 @@ function bindDriver(el) {
   });
   el.querySelectorAll("[data-drv]").forEach((b) => b.onclick = () => {
     const i = b.dataset.drv.indexOf(":"), k = b.dataset.drv.slice(0, i), v = b.dataset.drv.slice(i + 1);
-    myDriver.look = cleanDriver({ ...myDriver.look, [k]: k === "glasses" ? +v : v });
+    myDriver.look = cleanDriver({ ...myDriver.look, [k]: k === "glasses" ? +v : v, ...k === "top" || k === "pants" ? { un: 0 } : {} });
     drvEdit = null;
     saveDriver();
     Audio2.click();
@@ -113398,7 +113614,10 @@ function bindDriver(el) {
     const [k, id] = b.dataset.wear.split(":"), w2 = { ...myDriver.look.wear || {} };
     if (id && wardrobe.has(id)) w2[k] = id;
     else delete w2[k];
-    myDriver.look = cleanDriver({ ...myDriver.look, wear: w2 });
+    /* the last of your clothes just came off */
+    const gone = !id && (k === "top" || k === "bottom") && !w2.top && !w2.bottom && !w2.outer;
+    if (gone && !w2.under) Object.assign(w2, wdUnder9());
+    myDriver.look = cleanDriver({ ...myDriver.look, wear: w2, un: gone || myDriver.look.un && !w2.top && !w2.bottom && !w2.outer ? 1 : 0 });
     drvEdit = null;
     saveDriver();
     Audio2.click();
@@ -127568,45 +127787,189 @@ function strapMesh9(d, at) {
   m.castShadow = true;
   return m;
 }
-function duffelMesh() {
-  if (duffel.mesh) return duffel.mesh;
-  /* a holdall: soft barrel, end panels, a pocket on the outside, webbing round it into two carry handles, zip, and the shoulder strap.
-     All one piece once it's made */
-  const g = new THREE76.Group(), M5 = (c, r = 0.85, m = 0) => new THREE76.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), cloth = M5("#26331f"), cloth2 = M5("#1c2618"), web = M5("#0f110f", 0.75), metal = M5("#b9bec4", 0.3, 0.8), add2 = (geo4, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const o = new THREE76.Mesh(geo4, m);
-    o.position.set(x, y, z);
-    o.rotation.set(rx, ry, rz);
-    o.castShadow = true;
-    g.add(o);
-    return o;
-  }, V = (r, y) => new THREE76.Vector2(r, y);
-  const b = add2(new THREE76.LatheGeometry([V(1e-3, -0.29), V(0.125, -0.288), V(0.146, -0.27), V(0.153, -0.2), V(0.15, -0.12), V(0.156, 0), V(0.15, 0.12), V(0.153, 0.2), V(0.146, 0.27), V(0.125, 0.288), V(1e-3, 0.29)], 16), cloth, 0, 0, 0, Math.PI / 2);
-  b.scale.set(1, 1, 0.84);
-  for (const z of [-0.277, 0.277]) add2(new THREE76.TorusGeometry(0.139, 7e-3, 5, 18), cloth2, 0, 0, z).scale.y = 0.84;
-  add2(new THREE76.BoxGeometry(0.03, 0.12, 0.24), cloth2, 0.15, -0.015, 0);
-  add2(new THREE76.BoxGeometry(6e-3, 0.01, 0.2), metal, 0.167, 0.03, 0);
-  for (const z of [-0.13, 0.13]) add2(new THREE76.TorusGeometry(0.157, 0.012, 4, 20), web, 0, 0, z).scale.set(1, 0.85, 1.1);
+/* ---------- the holdall. One shape and one draw, with five ways it can change blended in by the graphics chip: [0] the front half of the mouth open, [1] the back
+   half, [2] the zip pulled along, [3] empty and flat, [4] packs inside. x: across, y: up, z: along it. s: which side of the zip a point's on ---------- */
+var DUF9 = { p: [0.33, -0.66, 0.04], ry: 0, rz: 0.05, o1: 0, o2: 0, sl: 0, flat: 0, fill: 0, on: false }, DUF9_LOAD = [0.12, -0.55, 0.335], DUF9_RY = -1.2;
+function dufGeo9() {
+  const P = [], C2 = [], I3 = [], M5 = [[], [], [], [], []], lin = (h) => {
+    const c = new THREE76.Color(h);
+    return [c.r, c.g, c.b];
+  }, sm = (a, b, x) => {
+    const t2 = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  }, OLIVE = lin("#26331f"), DARK = lin("#1c2618"), WEB = lin("#15180f"), MET = lin("#b9bec4"), INK = lin("#0a0d08");
+  const vert = (x, y, z, c, sh = 1, s = 0, o = {}) => {
+    P.push(x, y, z);
+    C2.push(c[0] * sh, c[1] * sh, c[2] * sh);
+    /* the lips fold back, most in the middle and not at all at the ends */
+    let dx = 0, dy = 0;
+    if (s) {
+      const g = Math.max(0, 1 - Math.atan2(Math.abs(x), y + 0.02) / 1.35) ** 1.15 * Math.max(0, 1 - Math.abs(z / 0.262) ** 3), hi = Math.max(0, (y - 0.135) / 0.07);
+      dx = s * (0.128 * g + 0.05 * hi), dy = -0.05 * g - 0.09 * hi;
+    }
+    const f = sm(-0.09, 0.09, z), fy = o.pack ? 0 : -0.085 + (y + 0.126) * 0.36 - y;
+    M5[0].push(dx * f, dy * f, 0);
+    M5[1].push(dx * (1 - f), dy * (1 - f), 0);
+    M5[2].push(0, 0, o.pull ? -0.42 : 0);
+    M5[3].push(x * 0.12, fy, 0);
+    M5[4].push(...o.pack || [0, 0, 0]);
+    return P.length / 3 - 1;
+  }, grid = (nu, nv, at) => {
+    const b0 = P.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) vert(...at(i / nu, j / nv, i, j));
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const k = b0 + j * (nu + 1) + i;
+      I3.push(k, k + 1, k + nu + 1, k + 1, k + nu + 2, k + nu + 1);
+    }
+  }, box = (w2, h, d, x, y, z, c, s = 0, o = {}) => {
+    for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) {
+      const b0 = P.length / 3, u = (ax + 1) % 3, v = (ax + 2) % 3, H3 = [w2 / 2, h / 2, d / 2];
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const q = [0, 0, 0];
+        q[ax] = sg * H3[ax], q[u] = a * H3[u], q[v] = b * H3[v];
+        const g = [x + q[0], y + q[1], z + q[2]];
+        if (o.from) vert(...o.from, c, ax === 1 && sg > 0 ? 1.1 : 0.8, 0, { pack: g.map((e, i) => e - o.from[i]) });
+        else vert(...g, c, ax === 1 && sg > 0 ? 1.1 : 0.88, s, o);
+      }
+      sg > 0 ? I3.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3) : I3.push(b0, b0 + 2, b0 + 1, b0, b0 + 3, b0 + 2);
+    }
+  };
+  /* how fat it is along its length */
+  const R9 = [[-0.29, 1e-3], [-0.288, 0.125], [-0.27, 0.146], [-0.2, 0.153], [-0.12, 0.15], [-0.06, 0.154], [0, 0.156], [0.06, 0.154], [0.12, 0.15], [0.2, 0.153], [0.27, 0.146], [0.288, 0.125], [0.29, 1e-3]], rad = (z) => {
+    let i = 0;
+    while (i < R9.length - 2 && z > R9[i + 1][0]) i++;
+    return R9[i][1] + (R9[i + 1][1] - R9[i][1]) * (z - R9[i][0]) / (R9[i + 1][0] - R9[i][0]);
+  }, ring = (s, a, z, k = 0) => [s * Math.sin(a) * (rad(z) + k), Math.cos(a) * (rad(z) + k) * 0.84, z];
   for (const s of [-1, 1]) {
-    const h = add2(new THREE76.TorusGeometry(0.13, 9e-3, 5, 14, Math.PI), web, s * 0.055, 0.115, 0, 0, Math.PI / 2, 0);
-    h.scale.y = 0.62;
-    h.rotation.z = 0;
+    /* outside, lining, two straps of webbing, the piping at the ends */
+    grid(9, 12, (u, v, i, j) => [...ring(s, u * Math.PI + (Math.abs(R9[j][0]) < 0.28 ? 0.012 * (1 - u) : 0), R9[j][0]), OLIVE, 0.9 + 0.22 * Math.cos(u * 3) + (j % 2 ? 0.05 : -0.03), s]);
+    grid(6, 8, (u, v) => {
+      const z = -0.25 + v * 0.5;
+      return [...ring(s, 0.02 + u * (Math.PI - 0.02), z, -0.011), INK, 1.5 - u, s];
+    });
+    for (const z of [-0.13, 0.13]) grid(8, 3, (u, v, i, j) => [...ring(s, 0.06 + u * (Math.PI - 0.06), z + [-0.017, -0.015, 0.015, 0.017][j], j % 3 ? 7e-3 : -1e-3), WEB, 1.1, s]);
+    for (const z of [-0.277, 0.277]) grid(7, 2, (u, v, i, j) => [...ring(s, u * Math.PI, z + (j - 1) * 7e-3, j === 1 ? 7e-3 : -2e-3), DARK, 1, s]);
+    /* its half of the zip: tape, then teeth */
+    grid(2, 10, (u, v, i) => {
+      const z = -0.25 + v * 0.5, q = ring(s, [0.024, 0.09, 0.16][i], z, 25e-4);
+      return [...q, i ? DARK : MET, i ? 1 : 0.75 + 0.25 * (v * 10 % 2), s];
+    });
+    grid(1, 10, (u, v) => [...ring(s, u ? 0.036 : 4e-3, -0.25 + v * 0.5, 5e-3), MET, 0.8 + 0.2 * (v * 10 % 2), s]);
+    /* a handle that falls to its own side */
+    grid(4, 9, (u, v) => {
+      const a = v * Math.PI, b = u * 6.2832, r = 0.13 + Math.cos(b) * 9e-3;
+      return [s * 0.055 + Math.sin(b) * 9e-3, 0.112 + Math.sin(a) * r * 0.62, Math.cos(a) * r, WEB, 1.1, s];
+    });
   }
-  add2(new THREE76.BoxGeometry(0.022, 0.012, 0.5), web, 0, 0.131, 0);
-  add2(new THREE76.BoxGeometry(9e-3, 5e-3, 0.49), metal, 0, 0.138, 0);
-  add2(new THREE76.BoxGeometry(0.014, 8e-3, 0.03), metal, 0, 0.143, 0.2);
-  try {
-    fuseStatic(g);
-  } catch {
+  box(0.03, 0.12, 0.24, 0.15, -0.015, 0, DARK, 1);
+  box(6e-3, 0.01, 0.2, 0.167, 0.03, 0, MET, 1);
+  box(0.017, 0.011, 0.034, 0, 0.138, 0.205, MET, 0, { pull: 1 });
+  box(9e-3, 5e-3, 0.044, 0, 0.144, 0.236, MET, 0, { pull: 1 });
+  /* what's in it: nothing at all until there is */
+  const from = [0, -0.1, 0], CR = lin("#e2dccb"), TP = lin("#a88a5c");
+  for (const [x, y, z, w2, d, c] of [[-8e-3, -0.05, -0.12, 0.165, 0.22, CR], [8e-3, -0.05, 0.125, 0.165, 0.22, CR], [0.02, 0.012, -0.1, 0.22, 0.24, CR], [-0.02, 0.012, 0.13, 0.22, 0.2, CR]]) {
+    box(w2, 0.06, d, x, y, z, c, 0, { from });
+    box(w2 + 4e-3, 0.063, 0.035, x, y, z, TP, 0, { from });
   }
-  duffel.mesh = g;
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+  g.setIndex(I3);
+  g.computeVertexNormals();
+  g.morphAttributes.position = M5.map((a) => new THREE76.Float32BufferAttribute(a, 3));
+  g.morphTargetsRelative = true;
   return g;
 }
-var VAN_T = { open: 1, grab: 0.85, zip: 0.55 };
+function duffelMesh() {
+  if (duffel.mesh) return duffel.mesh;
+  const g = new THREE76.Group(), m = new THREE76.Mesh(dufGeo9(), new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }));
+  m.castShadow = true;
+  g.add(m);
+  g.userData.bag = m;
+  return duffel.mesh = g;
+}
+/* where the bag is and what it's doing at this moment of the job: hung at your side, brought out from behind your back, unzipped, filled, shut */
+function dufWant9(V3, o) {
+  const n = bagN(), mix = (a, b, k) => a + (b - a) * k, cl2 = (x) => Math.max(0, Math.min(1, x)), sm = (a, b, x) => _ease(cl2((x - a) / (b - a))), idle = [0.33, -0.66, 0.04], put = (k) => {
+    for (let i = 0; i < 3; i++) o.p[i] = mix(idle[i], DUF9_LOAD[i], k);
+    /* out round your hip, not through it */
+    o.p[0] += Math.sin(k * Math.PI) * 0.09, o.p[1] += Math.sin(k * Math.PI) * 0.05;
+    o.ry = DUF9_RY * k, o.rz = 0.05 * (1 - k);
+  }, zip = (k) => {
+    o.sl = k, o.o1 = sm(0.12, 0.7, k), o.o2 = sm(0.45, 1, k);
+  };
+  put(0), zip(0);
+  o.flat = duffel.c > 0 ? Math.min(0.25, 0.7 * cl2(1 - n / 5)) : 0.7 * cl2(1 - n / 5);
+  o.fill = n ? cl2(0.4 + n / 9) : 0;
+  o.on = n > 0 || duffel.c > 0;
+  if (!V3) return o;
+  const ph = V3.plan[V3.ph], t2 = V3.t;
+  if (ph === "open") o.on = V3.had;
+  else {
+    o.on = true;
+    if (ph === "swing") put(_ease(cl2(t2 / VAN_T.swing)));
+    else if (ph === "out") {
+      /* folded flat, from the small of your back, round your left side, then shaken out */
+      const k = _ease(cl2((t2 - 0.18) / 0.42)), A = [0.02, -0.5, -0.17], B2 = [0.5, -0.56, 0.02], q = 1 - k, sh2 = cl2((t2 - 0.6) / 0.35);
+      for (let i = 0; i < 3; i++) o.p[i] = q * q * A[i] + 2 * q * k * B2[i] + k * k * DUF9_LOAD[i];
+      o.p[1] += Math.sin(sh2 * Math.PI * 3) * 0.055 * (1 - sh2);
+      o.ry = mix(Math.PI / 2, DUF9_RY, k), o.rz = Math.sin(sh2 * Math.PI * 2) * 0.12 * (1 - sh2);
+      o.flat = mix(1.08, 0.7, _ease(sh2));
+      o.on = t2 > 0.16;
+    } else put(1);
+    if (ph === "unzip") zip(_ease(cl2((t2 - 0.14) / 0.5)));
+    else if (ph === "grab") {
+      zip(1);
+      if (V3.bump > 0) o.p[1] -= Math.sin(V3.bump * Math.PI) * 0.03;
+    } else if (ph === "zip") zip(1 - _ease(cl2((t2 - 0.08) / 0.4))), put(1 - _ease(cl2((t2 - 0.55) / 0.4)));
+  }
+  return o;
+}
+var _duV9 = new THREE76.Vector3(), _duW9 = { p: [0, 0, 0] };
+function dufStep9(dt, V3, vrc) {
+  const W3 = dufWant9(V3, _duW9), D3 = DUF9, k = V3 ? 1 : Math.min(1, dt * 9);
+  /* in the headset it hangs open at your side while there's something to put in it */
+  if (vrc) W3.on = true, W3.sl = W3.o1 = W3.o2 = 1;
+  if (W3.on && !D3.on) Object.assign(D3, W3, { p: [...W3.p] });
+  else {
+    for (let i = 0; i < 3; i++) D3.p[i] += (W3.p[i] - D3.p[i]) * k;
+    for (const q of ["ry", "rz", "sl", "o1", "o2"]) D3[q] += (W3[q] - D3[q]) * k;
+    for (const q of ["flat", "fill"]) D3[q] += (W3[q] - D3[q]) * Math.min(1, V3 && V3.plan[V3.ph] === "out" ? 1 : dt * 9);
+    D3.on = W3.on;
+  }
+  return D3;
+}
+/* the strap's cut for a bag hanging at your side. When the bag moves, its two ends go with it and the top stays on your shoulder */
+function dufStrap9() {
+  const S9 = duffel.strap;
+  if (!S9) return;
+  const A = S9.geometry.attributes.position, b = S9.userData.b9 || (S9.userData.b9 = Float32Array.from(A.array)), D3 = DUF9, moved = Math.abs(D3.p[2] - 0.04) + Math.abs(D3.p[0] - 0.33) + Math.abs(D3.p[1] + 0.66) > 4e-3;
+  if (!moved && !S9.userData.off9) return;
+  S9.userData.off9 = moved;
+  const E = [0.262, -0.262].map((z) => {
+    const v = dufPt9(-0.045, 0.118 - 0.13 * Math.max(0, D3.flat - 0.2), z, _duV9), c = Math.cos(0.05), s = Math.sin(0.05);
+    return [v.x - (0.33 - 0.045 * c - 0.118 * s), v.y - (-0.66 - 0.045 * s + 0.118 * c), v.z - (0.04 + z)];
+  }), x0 = 0.28, y0 = -0.54, l = Math.hypot(-0.098 - x0, -0.2 - y0), ux = (-0.098 - x0) / l, uy = (-0.2 - y0) / l;
+  for (let i = 0; i < b.length; i += 3) {
+    const q = Math.max(0, Math.min(1, 1 - ((b[i] - x0) * ux + (b[i + 1] - y0) * uy) / l)), w2 = q * q * (3 - 2 * q), e = E[b[i + 2] > -0.05 ? 0 : 1];
+    A.array[i] = b[i] + e[0] * w2, A.array[i + 1] = b[i + 1] + e[1] * w2, A.array[i + 2] = b[i + 2] + e[2] * w2;
+  }
+  A.needsUpdate = true;
+}
+/* a spot on the bag, in the figure's own terms: where a hand goes */
+function dufPt9(x, y, z, out) {
+  const D3 = DUF9, c = Math.cos(D3.rz), s = Math.sin(D3.rz), C2 = Math.cos(D3.ry), S2 = Math.sin(D3.ry), a = x * c - y * s;
+  return out.set(D3.p[0] + a * C2 + z * S2, D3.p[1] + x * s + y * c, D3.p[2] - a * S2 + z * C2);
+}
+/* the pack in your hand: it goes back where it was if the job's cut short */
+var vanUp9 = null;
+var VAN_T = { open: 1, out: 1, swing: 0.45, unzip: 0.74, grab: 0.92, zip: 1 };
 function vanStart(c) {
   if (!foot || foot.van || c.n <= 0) return false;
   if (c.a) c.a.hold = true;
   const [rx, rz, p] = vanRear(c, 0.8);
-  foot.van = { c, plan: ["open", ...Array(c.n).fill("grab"), "zip"], ph: c.door[0] > 1 && c.door[1] > 1 ? 1 : 0, t: 0, b0: foot.body ?? foot.yaw, from: [foot.x, foot.z], to: [rx, rz], yaw: p.yaw };
+  const had = bagN() > 0 || duffel.c > 0;
+  foot.van = { c, had, bump: 0, plan: ["open", had ? "swing" : "out", "unzip", ...Array(c.n).fill("grab"), "zip"], ph: c.door[0] > 1 && c.door[1] > 1 ? 1 : 0, t: 0, b0: foot.body ?? foot.yaw, from: [foot.x, foot.z], to: [rx, rz], yaw: p.yaw };
   return true;
 }
 function vanCaught(c) {
@@ -127651,8 +128014,9 @@ function vanStep(dt) {
     foot.body = foot.yaw = V3.b0 + wrapA2(V3.yaw - V3.b0) * k;
   }
   if (!footJoy.look) {
-    footCam.yaw += wrapA2(V3.yaw + 0.5 - footCam.yaw) * Math.min(1, dt * 2.5);
-    footCam.pitch += (0.32 - footCam.pitch) * Math.min(1, dt * 2);
+    /* round to the side the bag's on, and down a little, so you can see into it */
+    footCam.yaw += wrapA2(V3.yaw + (fpOn() ? 0.12 : -0.98) - footCam.yaw) * Math.min(1, dt * 2.8);
+    footCam.pitch += (0.5 - footCam.pitch) * Math.min(1, dt * 2.4);
   }
   const ph = V3.plan[V3.ph], T3 = VAN_T[ph], t2 = V3.t;
   if (ph === "open") {
@@ -127669,14 +128033,35 @@ function vanStep(dt) {
     V3.bi = i;
     if (i == null || i < 0) {
       V3.t = T3;
-    } else if (t2 > 0.3 && t2 < 0.62 && myWalker) {
-      const b = c.bricks[i];
-      b.position.copy(c.g.worldToLocal(myWalker.d.g.localToWorld(_vp.copy(_wa2[0]))));
-    } else if (t2 >= 0.62 && !V3.done) {
+    } else if (t2 > 0.28 && t2 < 0.76 && myWalker) {
+      /* it goes with your hand, turning to line up with the bag */
+      const b = c.bricks[i], k = _ease(Math.min(1, (t2 - 0.28) / 0.28));
+      _vp.copy(_wa2[0]);
+      _vp.y -= 0.05;
+      b.position.copy(c.g.worldToLocal(myWalker.d.g.localToWorld(_vp)));
+      vanUp9 = b;
+      b.rotation.set(0, Math.PI + (DUF9_RY + Math.PI / 2) * k, 0);
+    } else if (t2 >= 0.76 && !V3.done) {
       V3.done = true;
+      V3.bump = 1;
       vanBrickIn(c, i);
     }
+  } else if (ph === "unzip" || ph === "zip" && t2 < 0.5) {
+    if ((V3.zt = (V3.zt || 0) - dt) <= 0) {
+      V3.zt = 0.09;
+      try {
+        Audio2.scratch && Audio2.scratch(0.55);
+      } catch {
+      }
+    }
+  } else if (ph === "out" && t2 > 0.62 && !V3.shook) {
+    V3.shook = true;
+    try {
+      Audio2.thud && Audio2.thud(0.05);
+    } catch {
+    }
   }
+  V3.bump = Math.max(0, V3.bump - dt * 4);
   if (t2 >= T3) {
     V3.ph++;
     V3.t = 0;
@@ -127713,21 +128098,33 @@ function vanPose(d) {
     const k = Math.sin(Math.PI * Math.min(1, t2 / T3)), sw = Math.max(0, Math.min(1, (t2 - 0.3) / 0.45));
     _wa2[0].lerp(toL(-0.08 - sw * 0.75, 1.4, -2.72 - sw * 0.35), k);
     _wa2[1].lerp(toL(0.08 + sw * 0.75, 1.4, -2.72 - sw * 0.35), k);
+  } else if (ph === "out") {
+    /* left hand behind your back, round with the folded bag, then both hands to shake it open */
+    const k = _ease(Math.min(1, t2 / 0.18)), e = _ease(Math.max(0, Math.min(1, (t2 - 0.42) / 0.2)));
+    _wa2[1].lerp(t2 < 0.18 ? _vn.set(0.07, -0.5, -0.17) : dufPt9(0.03, 0.02, t2 < 0.45 ? 0 : -0.24 * e, _vn), k);
+    _wa2[0].lerp(dufPt9(0.02, 0.02, 0.25, _vn), e);
+  } else if (ph === "swing") {
+    const k = _ease(Math.min(1, t2 / T3));
+    _wa2[1].lerp(dufPt9(0, 0.12, -0.22, _vn), Math.min(1, k * 1.6));
+    _wa2[0].lerp(dufPt9(0, 0.15, 0.24, _vn), k);
+  } else if (ph === "unzip" || ph === "zip") {
+    /* the zip goes where your hand does */
+    const z = ph === "zip", out = z ? _ease(Math.max(0, Math.min(1, (t2 - 0.55) / 0.4))) : 0, a = _ease(Math.min(1, t2 / 0.12));
+    _wa2[1].lerp(dufPt9(0, 0.12 - 0.08 * DUF9.flat, z ? 0.23 : -0.24, _vn), a * (1 - out));
+    _wa2[0].lerp(dufPt9(0, 0.16 - 0.08 * DUF9.flat, 0.23 - 0.42 * DUF9.sl, _vn), a * (1 - _ease(Math.max(0, Math.min(1, (t2 - 0.5) / 0.18))) * (z ? 1 : 0)));
   } else if (ph === "grab" && V3.bi != null && V3.bi >= 0) {
-    const h = c.bricks[V3.bi].userData.home, bag = _vn.set(0.3, -0.7, 0.1);
-    const a = t2 < 0.3 ? toL(h.x, h.y + 0.08, h.z) : null, k = t2 < 0.3 ? Math.sin(Math.PI * 0.5 * t2 / 0.3) : 1;
-    if (a) _wa2[0].lerp(a, k);
-    else {
-      const q = Math.min(1, (t2 - 0.3) / 0.32), from = toL(h.x, h.y + 0.08, h.z);
-      _wa2[0].copy(from.lerp(bag, _ease(q)));
-      if (t2 > 0.62) _wa2[0].lerp(_vn.set(-0.24, -0.72, 0.05), (t2 - 0.62) / (T3 - 0.62));
-    }
-    _wa2[1].lerp(toL(0.5, 1.2, -2.45), 0.5);
-    foot.crouch = 0.12 * Math.sin(Math.PI * Math.min(1, t2 / T3));
-  } else if (ph === "zip") {
-    const k = Math.sin(Math.PI * Math.min(1, t2 / T3));
-    _wa2[0].lerp(_vn.set(0.05 + Math.sin(t2 * 18) * 0.1, -0.62, 0.18), k);
-    _wa2[1].lerp(_vn.set(0.34, -0.68, 0), k);
+    const h = c.bricks[V3.bi].userData.home, src = toL(h.x, h.y + 0.08, h.z), hand = _wa2[0], q0 = V3.ph > 0 && V3.plan[V3.ph - 1] === "grab" ? 0.16 : 0.24;
+    /* from over the bag to the pack, back over the bag, down into it, and out empty */
+    if (t2 < 0.28) hand.copy(dufPt9(0, q0, 0, _vn)).lerp(src, _ease(t2 / 0.28));
+    else if (t2 < 0.58) {
+      const q = _ease((t2 - 0.28) / 0.3);
+      hand.copy(src).lerp(dufPt9(0, 0.27, 0.03, _vn), q);
+      hand.y += Math.sin(q * Math.PI) * 0.07;
+    } else if (t2 < 0.76) hand.copy(dufPt9(0, 0.27 - 0.23 * _ease((t2 - 0.58) / 0.18), 0.03, _vn));
+    else hand.copy(dufPt9(0, 0.04 + 0.12 * _ease((t2 - 0.76) / 0.16), 0.03, _vn));
+    /* the other one holds the mouth open */
+    _wa2[1].copy(dufPt9(-0.1, 0.09, -0.16, _vn));
+    foot.crouch = 0.12 * Math.sin(Math.PI * Math.min(1, t2 / 0.56));
   }
   d.setArms(_wa2);
   holdGun(d, null, _wa2[0]);
@@ -127856,8 +128253,13 @@ function vanCargoStep(dt) {
       hudMsg(`🚐 A WHITE VAN · ${c.a.disabled ? "GO ROUND THE BACK" + (vr.presenting ? " AND OPEN IT" : COARSE_MQ.matches ? " · 🎒" : " · B") : "RAM IT OR SHOOT IT TILL IT STOPS"}`, 2400);
     }
   }
-  const want = !!(foot && myWalker && (bagN() > 0 || duffel.c > 0 || foot.van || vr.presenting && vrVan[0].c));
-  if (want) {
+  const want = !!(foot && myWalker && (bagN() > 0 || duffel.c > 0 || foot.van || vr.presenting && vrVan[0].c)), D9 = want ? dufStep9(dt, foot.van, vr.presenting && vrVan[0].c) : DUF9;
+  if (!want) DUF9.on = false;
+  if (vanUp9 && !(foot && foot.van)) {
+    if (!vanUp9.userData.gone) vanUp9.position.copy(vanUp9.userData.home), vanUp9.rotation.set(0, Math.PI, 0);
+    vanUp9 = null;
+  }
+  if (want && D9.on) {
     const m = duffelMesh();
     if (m.parent !== myWalker.d.g) {
       myWalker.d.g.add(m);
@@ -127869,8 +128271,11 @@ function vanCargoStep(dt) {
         console.warn("[overpass] strap", e);
       }
     }
-    m.position.set(0.33, -0.66, 0.04);
-    m.rotation.set(0, 0, 0.05);
+    m.position.set(...D9.p);
+    m.rotation.set(0, D9.ry, D9.rz);
+    const I9 = m.userData.bag.morphTargetInfluences;
+    if (I9) I9[0] = D9.o1, I9[1] = D9.o2, I9[2] = D9.sl, I9[3] = D9.flat, I9[4] = D9.fill;
+    dufStrap9();
     m.visible = true;
   } else if (duffel.mesh && duffel.mesh.parent) {
     duffel.mesh.parent.remove(duffel.mesh);
@@ -134006,7 +134411,7 @@ function footCamStep(dt) {
   if (footCam.pitch < -0.35) footCam.pitch = -0.35;
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && (foot.room.kind === "den" || foot.room.kind === "airport" || foot.room.kind === "mall") ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
   const hf = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
-  let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : footCam.dist;
+  let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : foot.van ? Math.min(footCam.dist, 2.3) : footCam.dist;
   if (foot.room && foot.room.kind === "den") dist = Math.max(0.55, Math.min(dist, denReach9(tx2, tz, -Math.sin(footCam.yaw), -Math.cos(footCam.yaw), dist * cp) / Math.max(0.35, cp) - 0.2));
   else if (!foot.tram) {
     const sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, sy = Math.sin(footCam.pitch);
