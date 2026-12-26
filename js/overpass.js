@@ -30096,62 +30096,110 @@ var scrapbook_exports = {};
 __export(scrapbook_exports, {
   Scrapbook: () => Scrapbook
 });
-function placeholder(e) {
-  if (PH3.has(e.key)) return PH3.get(e.key);
-  const c = document.createElement("canvas");
-  c.width = 480;
-  c.height = 360;
+/* a town with no photo gets an old travel poster of its own: sun and rays, then hills, a skyline, or the sea. Painted straight onto the page, small, and only
+   for the ones you're looking at */
+function sbPoster(c, e) {
+  c.width = 320;
+  c.height = 240;
   const x = c.getContext("2d");
+  if (!x) return;
   let s = Math.floor(hash10(e.key || e.name) * 1e9) || 7;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const skies = [["#ffb36b", "#ff7e6b", "#6a4c93"], ["#9fd3ff", "#cfe9ff", "#f7f3e3"], ["#ffd6a5", "#fdffb6", "#caffbf"], ["#2b2d6e", "#5c4b8a", "#f49e72"], ["#a0c4ff", "#bdb2ff", "#ffc6ff"], ["#7bdff2", "#b2f7ef", "#f7d6e0"]];
-  const sk = skies[Math.floor(r() * skies.length)], night = sk[0] === "#2b2d6e";
-  const g = x.createLinearGradient(0, 0, 0, 360);
-  g.addColorStop(0, sk[0]);
-  g.addColorStop(0.6, sk[1]);
-  g.addColorStop(1, sk[2]);
+  r();
+  const P = [["#f6c46b", "#ee8a55", "#c4533f", "#7a3040", "#fff0c9"], ["#bfe3e0", "#7fbcc0", "#3f8791", "#1f4e60", "#fff6df"], ["#f7dfae", "#d9b56b", "#7d9a5c", "#3d5f49", "#fffbe8"], ["#5a4a86", "#a35b86", "#e58a6c", "#2b2350", "#ffe9b0"], ["#f3c9b5", "#d88c85", "#8d5f7d", "#483a5e", "#fff3e2"]][Math.floor(r() * 5)];
+  const g = x.createLinearGradient(0, 0, 0, 190), sx = 70 + r() * 180, sy = 78 + r() * 30, kind = Math.floor(r() * 3);
+  g.addColorStop(0, P[0]);
+  g.addColorStop(1, P[4]);
   x.fillStyle = g;
-  x.fillRect(0, 0, 480, 360);
-  x.fillStyle = night ? "#fff6d8" : "rgba(255,250,220,.9)";
+  x.fillRect(0, 0, 320, 240);
+  x.globalAlpha = 0.28;
+  x.fillStyle = P[4];
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * 6.2832;
+    x.beginPath();
+    x.moveTo(sx, sy);
+    x.lineTo(sx + Math.cos(a) * 420, sy + Math.sin(a) * 420);
+    x.lineTo(sx + Math.cos(a + 0.17) * 420, sy + Math.sin(a + 0.17) * 420);
+    x.fill();
+  }
+  x.globalAlpha = 1;
   x.beginPath();
-  x.arc(r() < 0.5 ? 60 + r() * 100 : 320 + r() * 100, 60 + r() * 50, night ? 22 : 34, 0, 7);
+  x.arc(sx, sy, 26, 0, 7);
   x.fill();
-  const hill = (base, amp, col3) => {
+  const ridge = (y, amp, col3, k) => {
     x.fillStyle = col3;
     x.beginPath();
-    x.moveTo(0, 360);
-    for (let i = 0; i <= 480; i += 12) x.lineTo(i, base - Math.sin(i / 70 + r() * 0.3 + base) * amp - r() * 6);
-    x.lineTo(480, 360);
+    x.moveTo(0, 240);
+    const a = r() * 6, b = r() * 6;
+    for (let i = 0; i <= 320; i += 8) x.lineTo(i, y - (Math.sin(i / 60 * k + a) + Math.sin(i / 23 * k + b) * 0.4) * amp);
+    x.lineTo(320, 240);
     x.fill();
   };
-  hill(250, 26, "rgba(70,90,120,.35)");
-  hill(275, 18, "rgba(60,80,100,.5)");
-  let bx2 = 20;
-  x.fillStyle = night ? "#1d1b3a" : "#3d4a5c";
-  while (bx2 < 460) {
-    const w2 = 18 + r() * 34, h = 40 + r() * 110;
-    x.fillRect(bx2, 300 - h, w2, h + 60);
-    if (night) {
-      x.fillStyle = "#ffe9a8";
-      for (let wy = 300 - h + 8; wy < 296; wy += 14) for (let wx = bx2 + 4; wx < bx2 + w2 - 6; wx += 10) if (r() < 0.45) x.fillRect(wx, wy, 5, 7);
-      x.fillStyle = "#1d1b3a";
+  ridge(150, 16, P[1], 1);
+  if (kind === 0) ridge(172, 12, P[2], 0.8);
+  else if (kind === 1) {
+    x.fillStyle = P[2];
+    for (let bx2 = 6; bx2 < 314; ) {
+      const w2 = 12 + r() * 20, h = 26 + r() * 62;
+      x.fillRect(bx2, 196 - h, w2, h + 20);
+      if (r() < 0.25) x.fillRect(bx2 + w2 / 2 - 1, 180 - h, 2, 18);
+      x.fillStyle = P[4];
+      for (let wy = 203 - h; wy < 186; wy += 9) for (let wx = bx2 + 3; wx < bx2 + w2 - 4; wx += 6) if (r() < 0.4) x.fillRect(wx, wy, 2.5, 4);
+      x.fillStyle = P[2];
+      bx2 += w2 + r() * 5;
     }
-    bx2 += w2 + r() * 8;
+  } else {
+    x.fillStyle = P[2];
+    x.fillRect(0, 162, 320, 80);
+    x.fillStyle = P[4];
+    for (let i = 0; i < 26; i++) x.fillRect(sx - 34 + r() * 60, 165 + r() * 30, 6 + r() * 16, 1.6);
+    x.beginPath();
+    x.moveTo(230, 172);
+    x.lineTo(230, 128);
+    x.lineTo(258, 168);
+    x.fill();
   }
-  x.fillStyle = "rgba(0,0,0,.18)";
-  x.fillRect(0, 300, 480, 60);
-  x.font = "700 120px Caveat, Georgia, serif";
+  x.fillStyle = P[3];
+  x.fillRect(0, 190, 320, 50);
+  /* the name, as big as will fit */
+  const n = String(e.name || "?").trim().toUpperCase();
   x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "rgba(255,255,255,.88)";
-  x.shadowColor = "rgba(0,0,0,.35)";
-  x.shadowBlur = 10;
-  x.fillText(String(e.name || "?").trim().charAt(0).toUpperCase(), 240, 175);
-  const url = c.toDataURL("image/jpeg", 0.85);
-  PH3.set(e.key, url);
-  return url;
+  x.fillStyle = P[4];
+  let f = 34;
+  do x.font = `700 ${f}px Georgia, serif`;
+  while (x.measureText(n).width > 292 && --f > 12);
+  x.fillText(n, 160, 215 + f * 0.33, 300);
+  x.font = "italic 13px Georgia, serif";
+  x.fillStyle = P[3];
+  x.fillText("Greetings from", 160, 22);
 }
-var KEY8, esc5, flag2, hash10, fmtDate2, PH3, Scrapbook, CSS4;
+/* the paper: one small tile, made once */
+var SB_PAPER = "";
+function sbPaper() {
+  if (SB_PAPER) return SB_PAPER;
+  const c = document.createElement("canvas"), N = 160;
+  c.width = c.height = N;
+  const x = c.getContext("2d");
+  x.fillStyle = "#f1e6cd";
+  x.fillRect(0, 0, N, N);
+  let s = 91;
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 1500; i++) {
+    x.fillStyle = r() < 0.5 ? "rgba(120,86,40,.055)" : "rgba(255,252,240,.16)";
+    x.fillRect(r() * N, r() * N, 1 + r() * 1.5, 1 + r());
+  }
+  for (let i = 0; i < 26; i++) {
+    x.strokeStyle = "rgba(120,86,40,.10)";
+    x.lineWidth = 0.6;
+    const a = r() * N, b = r() * N;
+    x.beginPath();
+    x.moveTo(a, b);
+    x.quadraticCurveTo(a + r() * 10 - 5, b + r() * 10 - 5, a + r() * 16 - 8, b + r() * 16 - 8);
+    x.stroke();
+  }
+  return SB_PAPER = c.toDataURL();
+}
+var KEY8, esc5, flag2, hash10, fmtDate2, Scrapbook, CSS4;
 var init_scrapbook = __esm({
   "js/scrapbook.js"() {
     KEY8 = "osm.scrapbook.v1";
@@ -30166,7 +30214,6 @@ var init_scrapbook = __esm({
       return (h >>> 0) / 4294967296;
     };
     fmtDate2 = (t2) => new Date(t2).toLocaleDateString(void 0, { year: "numeric", month: "short", day: "numeric" });
-    PH3 = /* @__PURE__ */ new Map();
     Scrapbook = class {
       constructor(opts = {}) {
         this.o = opts;
@@ -30297,9 +30344,9 @@ var init_scrapbook = __esm({
         try {
           for (const e of this.list.filter((x) => (!x.img || x.bad) && (x.tries || 0) < 3).slice(0, 6)) {
             e.bad = false;
-            await this.picture(e);
+            const got = await this.picture(e);
             this.save();
-            this.render();
+            if (got && this.open_ && [...this.el.querySelectorAll("[data-sb-art]")].some((c) => c.dataset.sbArt === e.key) || this.card === e) this.render();
           }
         } finally {
           this.refilling = false;
@@ -30308,9 +30355,10 @@ var init_scrapbook = __esm({
       remove(key2) {
         this.list = this.list.filter((e) => e.key !== key2);
         this.save();
+        this.card = null;
         this.render();
       }
-      // ---------- the book ----------
+      // ---------- the book: pages that turn. However many towns are in it, only the page or two you're looking at is ever built ----------
       ensure() {
         if (this.el) return;
         const st = document.createElement("style");
@@ -30326,26 +30374,55 @@ var init_scrapbook = __esm({
         const el = document.createElement("div");
         el.className = "sb-wrap";
         el.hidden = true;
+        el.tabIndex = -1;
         el.setAttribute("role", "dialog");
         el.setAttribute("aria-label", "Travel scrapbook");
+        el.style.setProperty("--paper", `url(${sbPaper()})`);
+        el.innerHTML = `<div class="sb-book"><div class="sb-pgs"></div></div>
+    <nav class="sb-nav"><button data-sb-go="-1" aria-label="Page back">‹</button><span></span><button data-sb-go="1" aria-label="Next page">›</button><button class="sb-x" data-sb-close aria-label="Close scrapbook">✕</button></nav><div class="sb-post" hidden></div>`;
+        this.pgs = el.querySelector(".sb-pgs");
+        this.post = el.querySelector(".sb-post");
+        this.page = 0;
         el.addEventListener("click", (ev) => {
           const t2 = ev.target;
-          if (t2.closest("[data-sb-close]") || t2 === el) {
-            this.close();
+          if (this.swiped) {
+            this.swiped = false;
             return;
           }
+          const go = t2.closest("[data-sb-go]");
+          if (go) return this.turn(+go.dataset.sbGo);
           const del = t2.closest("[data-sb-del]");
           if (del) {
-            ev.stopPropagation();
-            if (confirm(`Remove ${del.dataset.sbName} from your scrapbook?`)) this.remove(del.dataset.sbDel);
+            if (del.dataset.sure) this.remove(del.dataset.sbDel);
+            else del.dataset.sure = 1, del.textContent = "Tap again to remove";
             return;
           }
-          const card = t2.closest(".sb-card");
-          if (card && !t2.closest("a")) card.classList.toggle("flip");
+          if (t2.closest("[data-sb-back]") || t2 === this.post) return this.show(null);
+          if (t2.closest("[data-sb-close]") || t2 === el) return this.close();
+          const card = t2.closest("[data-sb-key]");
+          if (card) this.show(this.list.find((e) => e.key === card.dataset.sbKey), card);
         });
         el.addEventListener("keydown", (ev) => {
           ev.stopPropagation();
-          if (ev.key === "Escape") this.close();
+          if (ev.key === "Escape") this.card ? this.show(null) : this.close();
+          else if (!this.card && (ev.key === "ArrowRight" || ev.key === "PageDown")) this.turn(1);
+          else if (!this.card && (ev.key === "ArrowLeft" || ev.key === "PageUp")) this.turn(-1);
+        });
+        el.addEventListener("dragstart", (ev) => ev.preventDefault());
+        let px = null, py = 0;
+        el.addEventListener("pointerdown", (ev) => {
+          this.swiped = false;
+          px = this.card || ev.target.closest(".sb-nav") ? null : ev.clientX;
+          py = ev.clientY;
+        });
+        el.addEventListener("pointerup", (ev) => {
+          const d = px === null ? 0 : ev.clientX - px;
+          px = null;
+          if (Math.abs(d) > 45 && Math.abs(d) > Math.abs(ev.clientY - py) * 1.3) {
+            this.swiped = true;
+            setTimeout(() => this.swiped = false, 60);
+            this.turn(d < 0 ? 1 : -1);
+          }
         });
         el.addEventListener("error", (ev) => {
           const im = ev.target;
@@ -30357,10 +30434,21 @@ var init_scrapbook = __esm({
             clearTimeout(this.rt);
             this.rt = setTimeout(() => this.refill(), 400);
           }
-          im.removeAttribute("data-sb-img");
-          im.classList.add("sb-ph");
-          im.src = placeholder(e || { key: "", name: "?" });
+          const c = document.createElement("canvas");
+          sbPoster(c, e || { key: "", name: "?" });
+          if (e) c.dataset.sbArt = e.key;
+          im.replaceWith(c);
         }, true);
+        window.addEventListener("resize", () => {
+          if (!this.open_) return;
+          clearTimeout(this.rz);
+          this.rz = setTimeout(() => {
+            const at = this.first();
+            this.fit();
+            this.page = at ? this.pageOf(at) : 0;
+            this.render();
+          }, 120);
+        });
         document.body.appendChild(el);
         this.el = el;
       }
@@ -30368,11 +30456,14 @@ var init_scrapbook = __esm({
         this.ensure();
         this.el.hidden = false;
         this.open_ = true;
+        this.page = 0;
+        this.card = null;
+        this.post.hidden = true;
+        this.fit();
         this.render();
         this.refill();
         requestAnimationFrame(() => this.el.classList.add("in"));
-        const b = this.el.querySelector("[data-sb-close]");
-        b && b.focus();
+        this.el.focus({ preventScroll: true });
       }
       close() {
         if (!this.el) return;
@@ -30383,74 +30474,271 @@ var init_scrapbook = __esm({
         } catch {
         }
         setTimeout(() => {
-          if (!this.open_) this.el.hidden = true;
+          if (this.open_) return;
+          this.el.hidden = true;
+          this.pgs.textContent = this.post.textContent = "";
         }, 250);
       }
+      // how big the book is and how many photos a page holds, from the size of the screen
+      fit() {
+        const vw = innerWidth, vh = innerHeight, H = Math.min(980, vh - (vh < 500 ? 62 : 84)), two = vw >= 760 && vw > vh * 0.95, W3 = Math.min(two ? Math.min(1240, H * (vh < 500 ? 2.3 : 1.75)) : Math.min(780, H * 0.8), vw - (vw < 500 ? 16 : 48)), pw = two ? W3 / 2 : W3;
+        const iw = pw - (two ? 52 : 36), ih = H - 34, cols = iw > 230 ? 2 : 1;
+        let rows = Math.max(1, Math.min(3, Math.floor(ih / 190))), cw = 0;
+        for (; ; rows--) {
+          cw = Math.min((iw - (cols - 1) * 16) / cols, (ih / rows - 100) / 0.75 + 16);
+          if (cw >= 118 || rows === 1) break;
+        }
+        this.f = { W: Math.round(W3), H: Math.round(H), two, n: cols * rows, cols, cw: Math.round(Math.max(96, cw)) };
+        const s = this.el.style;
+        s.setProperty("--w", this.f.W + "px");
+        s.setProperty("--h", this.f.H + "px");
+        s.setProperty("--cw", this.f.cw + "px");
+        s.setProperty("--cols", cols);
+        this.el.classList.toggle("two", two);
+        this.el.classList.toggle("short", H < 430);
+      }
+      get pages() {
+        return 1 + Math.max(1, Math.ceil(this.list.length / this.f.n));
+      }
+      get step() {
+        return this.f.two ? 2 : 1;
+      }
+      first() {
+        const p = this.f.two && !this.page ? 1 : this.page;
+        return p ? this.list[(p - 1) * this.f.n] : null;
+      }
+      pageOf(e) {
+        const p = 1 + Math.floor(Math.max(0, this.list.indexOf(e)) / this.f.n);
+        return p - p % this.step;
+      }
+      // one page, as an element. 0 is the title page
+      leaf(i, side) {
+        const d = document.createElement("section");
+        d.className = "sb-pg " + side;
+        if (i === 0) d.innerHTML = this.titlePage();
+        else if (i < this.pages) {
+          const L = this.list.slice((i - 1) * this.f.n, i * this.f.n);
+          d.innerHTML = L.length ? this.trail(L, i) + `<div class="sb-grid">${L.map((e) => this.cardHtml(e)).join("")}</div><b class="sb-no">${i}</b>` : `<div class="sb-empty"><div class="sb-card" style="--r:-3deg;--tape:#f4d35ecc"><div class="sb-photo"><canvas data-sb-art=""></canvas></div><h3>Your first stop</h3><p>Start World Drive</p></div><p>Drive into any town and it gets a place in here, with a photo and the day you arrived.</p></div>`;
+        } else d.innerHTML = `<div class="sb-end">More road ahead…</div>`;
+        for (const c of d.querySelectorAll("[data-sb-art]")) sbPoster(c, this.list.find((e) => e.key === c.dataset.sbArt) || { key: "somewhere", name: "Somewhere" });
+        return d;
+      }
+      pic(e) {
+        return e.img && !e.bad ? `<img src="${esc5(e.img)}" alt="" decoding="async" data-sb-img="${esc5(e.key)}">` : `<canvas data-sb-art="${esc5(e.key)}"></canvas>`;
+      }
+      cardHtml(e) {
+        const k = hash10(e.key), q = hash10(e.key + "b"), tint = ["#f4d35ecc", "#9ad1d4cc", "#f7a6a6cc", "#b8e0a6cc", "#d9c2f0cc"][Math.floor(k * 5)], how = Math.floor(q * 3);
+        return `<button class="sb-card" data-sb-key="${esc5(e.key)}" style="--r:${((k - 0.5) * 7).toFixed(1)}deg;--tape:${tint};--tr:${(q * 14 - 7).toFixed(0)}deg">${how === 2 ? '<i class="sb-pin"></i>' : `<i class="sb-tape${how ? " c" : ""}"></i>`}<span class="sb-photo">${this.pic(e)}${e.visits > 1 ? `<em aria-label="visited ${e.visits} times">${e.visits}×</em>` : ""}</span><h3>${esc5(e.name)}</h3><p>${flag2(e.cc)} ${esc5(e.region || e.country || "")}</p><time>${fmtDate2(e.t)}</time></button>`;
+      }
+      // a dotted line wandering down the page behind the photos, and a doodle or two
+      trail(L, i) {
+        const k = hash10("p" + i), a = 12 + k * 20, ic = ["M2 9h2l2-4h7l2 4h3v4H2zM5 13a1.6 1.6 0 103.2 0M12 13a1.6 1.6 0 103.2 0", "M10 1l2.4 6 6.4.4-5 4 1.7 6.2L10 14l-5.500 3.600 1.700-6.200-5-4L7.600 7z", "M10 1a8 8 0 100 16 8 8 0 000-16zM12.500 6l-1.500 4-4 1.500 1.500-4z"][i % 3];
+        return `<svg class="sb-trail" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><path d="M${a} -2C${95 - a} 25 ${5 + a} 48 ${60 - a / 2} 70S${98 - a} 112 ${40 + a} 142"/></svg><svg class="sb-dood" style="${i % 2 ? "right" : "left"}:14px" viewBox="0 0 20 18" aria-hidden="true"><path d="${ic}"/></svg>`;
+      }
+      // the first page: what the trip adds up to, a sketch of the way you've gone, and a stamp for every country
+      titlePage() {
+        const L = this.list, T4 = [...L].sort((a, b) => a.t - b.t), C2 = /* @__PURE__ */ new Map();
+        let km = 0;
+        for (let i = 0; i < T4.length; i++) {
+          const a = T4[i], b = T4[i - 1];
+          if (a.cc && !C2.has(a.cc)) C2.set(a.cc, a);
+          if (b) {
+            const f = Math.PI / 180, h = Math.sin((a.lat - b.lat) * f / 2) ** 2 + Math.cos(a.lat * f) * Math.cos(b.lat * f) * Math.sin((a.lon - b.lon) * f / 2) ** 2;
+            km += 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+          }
+        }
+        const metric = this.o.km && this.o.km(), far = Math.round(metric ? km : km / 1.609), inks = ["#9b2c2c", "#1f5f7a", "#2f6b45", "#6a3d80", "#8a5a14"];
+        const stat = (n, t2) => `<div><b>${n}</b>${t2}</div>`;
+        return `<div class="sb-title"><h2>My Road Trip</h2><p class="sb-sub">${T4.length ? `since ${fmtDate2(T4[0].t)}` : "the first page is yours"}</p>
+      ${T4.length ? `<div class="sb-stats">${stat(L.length, L.length === 1 ? "town" : "towns")}${stat(C2.size, C2.size === 1 ? "country" : "countries")}${L.length > 1 ? stat(far.toLocaleString(), (metric ? "km" : "miles") + " between stops") : ""}</div>` : ""}
+      ${this.route(T4)}
+      <div class="sb-stamps">${[...C2.values()].slice(-8).map((e) => {
+          const k = hash10(e.cc + "s");
+          return `<span class="s${Math.floor(k * 3)}" style="--ink:${inks[Math.floor(k * 97) % 5]};--r:${(k * 26 - 13).toFixed(0)}deg"><b>${esc5(e.cc.toUpperCase())}</b><small>${esc5((e.country || "").slice(0, 16))}</small><small>${fmtDate2(e.t)}</small></span>`;
+        }).join("")}</div>
+      <p class="sb-foot">Photos and words from Wikipedia, places from OpenStreetMap.</p></div>`;
+      }
+      route(T4) {
+        if (T4.length < 2) return "";
+        const mid = T4.reduce((s, e) => s + e.lat, 0) / T4.length, kx = Math.max(0.2, Math.cos(mid * Math.PI / 180)), X3 = T4.map((e) => e.lon * kx), Y3 = T4.map((e) => -e.lat), x0 = Math.min(...X3), x1 = Math.max(...X3), y0 = Math.min(...Y3), y1 = Math.max(...Y3), k = Math.min(240 / Math.max(x1 - x0, 1e-3), 100 / Math.max(y1 - y0, 1e-3));
+        const at = T4.map((e, i) => [+(150 + (X3[i] - (x0 + x1) / 2) * k).toFixed(1), +(75 + (Y3[i] - (y0 + y1) / 2) * k).toFixed(1)]), n = at.length, from = Math.max(0, n - 60);
+        let d = "", dots = "", names = "";
+        const put = [];
+        for (let i = from; i < n; i++) {
+          const [x, y] = at[i];
+          if (i === from) d = `M${x} ${y}`;
+          else {
+            const [a, b] = at[i - 1], bow = (hash10(T4[i].key) - 0.5) * 0.35;
+            d += `Q${((a + x) / 2 + (y - b) * bow).toFixed(1)} ${((b + y) / 2 - (x - a) * bow).toFixed(1)} ${x} ${y}`;
+          }
+          dots += `M${x - 1.9} ${y}a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0`;
+        }
+        /* names where there's room for them, the newest and the first to begin with */
+        for (const i of [n - 1, 0, ...Array.from({ length: Math.max(0, n - 2) }, (_, j) => n - 2 - j)]) {
+          const t2 = T4[i].name.slice(0, 16), w2 = t2.length * 5.4, [x, y] = at[i], left = x + w2 + 6 > 298, X4 = left ? x - w2 - 6 : x + 6;
+          if (put.length > 6) break;
+          if (X4 < 0 || put.some((q) => Math.abs(q[1] - y) < 11 && X4 < q[0] + q[2] && q[0] < X4 + w2)) continue;
+          put.push([X4, y, w2]);
+          names += `<text x="${(left ? x - 5 : x + 5).toFixed(1)}" y="${y + 3.5}" ${left ? 'text-anchor="end"' : ""}>${esc5(t2)}</text>`;
+        }
+        const [lx, ly] = at[n - 1];
+        return `<svg class="sb-route" viewBox="0 0 300 150" role="img" aria-label="A sketch of the way you've gone"><path class="w" d="${d}"/><path class="d" d="${dots}"/><path class="x" d="M${lx - 4} ${ly - 4}l8 8m0-8l-8 8"/>${names}</svg>`;
+      }
+      // put the open page (or two) on show
       render() {
         if (!this.el || !this.open_) return;
-        const L = this.list, cards = L.map((e) => {
-          const k = hash10(e.key), rot = (k - 0.5) * 7, tape = Math.floor(k * 4), tint = ["#f4d35e", "#9ad1d4", "#f7a6a6", "#b8e0a6"][tape];
-          const pic = e.img && !e.bad ? `<img src="${esc5(e.img)}" alt="${esc5(e.name)}" loading="lazy" data-sb-img="${esc5(e.key)}">` : `<img src="${placeholder(e)}" alt="" class="sb-ph">`;
-          return `<article class="sb-card" style="--r:${rot.toFixed(2)}deg;--tape:${tint}" tabindex="0">
-        <div class="sb-inner">
-          <div class="sb-front"><i class="sb-tape"></i><div class="sb-photo">${pic}${e.visits > 1 ? `<span class="sb-visits" aria-label="visited ${e.visits} times">${e.visits}×</span>` : ""}</div>
-            <h3>${esc5(e.name)}</h3><p class="sb-where">${flag2(e.cc)} ${esc5([e.region, e.country].filter(Boolean).join(", "))}</p>
-            <p class="sb-stamp">${fmtDate2(e.t)}</p></div>
-          <div class="sb-back"><h3>${esc5(e.name)}</h3><p class="sb-desc">${esc5(e.desc || "No Wikipedia page found for this one, but you were here.")}</p>
-            <p class="sb-meta">First visit ${fmtDate2(e.t)}<br>Last visit ${fmtDate2(e.lastT || e.t)}<br>${e.lat}, ${e.lon}</p>
-            <div class="sb-acts">${e.url ? `<a href="${esc5(e.url)}" target="_blank" rel="noopener">Read on Wikipedia</a>` : ""}<button data-sb-del="${esc5(e.key)}" data-sb-name="${esc5(e.name)}">Remove</button></div></div>
-        </div></article>`;
-        }).join("");
-        this.el.innerHTML = `<div class="sb-book">
-      <header><div><h2>My Road Trip</h2><p>${L.length ? `${L.length} ${L.length === 1 ? "city" : "cities"} · ${this.countries} ${this.countries === 1 ? "country" : "countries"}` : "Every city you drive through lands here"}</p></div>
-        <button class="sb-x" data-sb-close aria-label="Close scrapbook">✕</button></header>
-      ${L.length ? `<div class="sb-grid">${cards}</div><p class="sb-foot">Tap a photo to turn it over. Photos and descriptions from Wikipedia; places from OpenStreetMap.</p>` : `<div class="sb-empty"><div class="sb-card sb-ghost" style="--r:-3deg;--tape:#f4d35e"><div class="sb-inner"><div class="sb-front"><i class="sb-tape"></i><div class="sb-photo"><div class="sb-nopic"><span>✈</span></div></div><h3>Your first stop</h3><p class="sb-where">Start World Drive and hit the road</p></div></div></div>
-          <p>Drive into a town or city in World Drive and it gets its own page here, with a photo, the day you arrived and how many times you've been back.</p></div>`}
-    </div>`;
+        if (this.turning) return void (this.stale = true);
+        this.stale = false;
+        this.page = Math.max(0, Math.min(this.page, this.last_()));
+        const f = this.f, A = f.two ? [this.leaf(this.page, "l"), this.leaf(this.page + 1, "r")] : [this.leaf(this.page, "o")];
+        this.pgs.replaceChildren(...A);
+        this.nav();
+        if (this.card) this.show(this.card);
+        else this.post.hidden = true;
+      }
+      last_() {
+        const n = this.pages - 1;
+        return n - n % this.step;
+      }
+      nav() {
+        const [a, b] = this.el.querySelectorAll("[data-sb-go]"), S3 = this.step;
+        a.disabled = this.page <= 0;
+        b.disabled = this.page >= this.last_();
+        this.el.querySelector(".sb-nav span").textContent = `${this.page / S3 + 1} / ${this.last_() / S3 + 1}`;
+        /* have the next page's photos on their way before it's turned to */
+        if (typeof Image !== "undefined") for (const e of this.list.slice((this.page + S3 - 1) * this.f.n, (this.page + 2 * S3 - 1) * this.f.n)) if (e.img && !e.bad) new Image().src = e.img;
+      }
+      // turning over: the sheet that moves is the only thing that does
+      turn(dir) {
+        const to = this.page + dir * this.step;
+        if (this.turning || to < 0 || to > this.last_()) return;
+        const f = this.f, old = [...this.pgs.children];
+        this.page = to;
+        if (!old[0] || !old[0].animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return this.render();
+        this.turning = true;
+        const E = { duration: f.two ? 620 : 420, easing: "cubic-bezier(.45,.05,.3,1)", fill: "both" }, done = (A, gone) => {
+          this.turning = false;
+          gone.remove();
+          if (this.stale || !this.open_) this.render();
+          else this.pgs.replaceChildren(...A);
+        };
+        const sheet = document.createElement("div");
+        let A, an;
+        if (f.two) {
+          A = [this.leaf(to, "l"), this.leaf(to + 1, "r")];
+          /* under it: the page being left on one side, the new one on the other. On it: the old page in front, the new one on its back */
+          const front = dir > 0 ? old[1] : A[1], back = dir > 0 ? A[0] : old[0];
+          sheet.className = "sb-sheet";
+          this.pgs.replaceChildren(dir > 0 ? old[0] : A[0], dir > 0 ? A[1] : old[1], sheet);
+          front.classList.add("f");
+          back.classList.add("b");
+          sheet.append(front, back);
+          an = sheet.animate(dir > 0 ? [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-180deg)" }] : [{ transform: "rotateY(-180deg)" }, { transform: "rotateY(0deg)" }], E);
+        } else {
+          A = [this.leaf(to, "o")];
+          const top2 = dir > 0 ? old[0] : A[0];
+          sheet.className = "sb-sheet one";
+          this.pgs.replaceChildren(dir > 0 ? A[0] : old[0], sheet);
+          sheet.append(top2);
+          const K9 = [{ transform: "rotateY(0deg)", opacity: 1 }, { transform: "rotateY(-70deg)", opacity: 1, offset: 0.75 }, { transform: "rotateY(-95deg)", opacity: 0 }];
+          an = sheet.animate(K9, { ...E, direction: dir > 0 ? "normal" : "reverse" });
+        }
+        this.nav();
+        const end = () => {
+          if (!this.turning) return;
+          for (const p of A) p.classList.remove("f", "b");
+          an.cancel();
+          done(A, sheet);
+        };
+        an.onfinish = end;
+        setTimeout(end, E.duration + 250);
+      }
+      // a photo picked up off the page: a postcard, with the story on it
+      show(e, from) {
+        const P = this.post;
+        this.card = e || null;
+        if (!e) {
+          P.hidden = true;
+          P.textContent = "";
+          const k = this.lastCard && [...this.pgs.querySelectorAll("[data-sb-key]")].find((b) => b.dataset.sbKey === this.lastCard);
+          k && k.focus({ preventScroll: true });
+          return;
+        }
+        this.lastCard = e.key;
+        P.innerHTML = `<article><div class="sb-big">${this.pic(e)}</div><div class="sb-txt"><h3>${esc5(e.name)}</h3><p class="sb-where">${flag2(e.cc)} ${esc5([e.region, e.country].filter(Boolean).join(", "))}</p><p class="sb-desc">${esc5(e.desc || "No Wikipedia page found for this one, but you were here.")}</p>
+      <p class="sb-meta">First visit ${fmtDate2(e.t)}${e.visits > 1 ? `<br>Last visit ${fmtDate2(e.lastT || e.t)}, ${e.visits} in all` : ""}<br>${e.lat}, ${e.lon}</p><div class="sb-acts">${e.url ? `<a href="${esc5(e.url)}" target="_blank" rel="noopener">Read on Wikipedia</a>` : ""}<button data-sb-del="${esc5(e.key)}">Remove</button></div></div>
+      <svg class="sb-mark" viewBox="0 0 90 60" aria-hidden="true"><circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="17"/><text x="30" y="28">${esc5((e.cc || "").toUpperCase())}</text><text x="30" y="37" class="t">${new Date(e.t).getDate()}·${new Date(e.t).getMonth() + 1}·${String(new Date(e.t).getFullYear()).slice(2)}</text><path d="M55 18q5-5 10 0t10 0t10 0M56 27q5-5 10 0t10 0t10 0M56 36q5-5 10 0t10 0t10 0M55 45q5-5 10 0t10 0t10 0"/></svg><button class="sb-x" data-sb-back aria-label="Put it back">✕</button></article>`;
+        for (const c of P.querySelectorAll("[data-sb-art]")) sbPoster(c, e);
+        P.hidden = false;
+        const a = P.firstChild;
+        if (from && a.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const p = from.getBoundingClientRect(), q = a.getBoundingClientRect();
+          a.animate([{ transform: `translate(${p.left + p.width / 2 - q.left - q.width / 2}px,${p.top + p.height / 2 - q.top - q.height / 2}px) scale(${Math.min(0.9, p.width / q.width)}) rotate(-4deg)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
+          P.querySelector("[data-sb-back]").focus({ preventScroll: true });
+        }
       }
     };
     CSS4 = `
-.sb-wrap{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(10,8,20,.62);opacity:0;transition:opacity .25s;padding:16px;touch-action:auto;user-select:text;-webkit-user-select:text}
-.sb-wrap.in{opacity:1}.sb-wrap[hidden]{display:none}
-.sb-book{width:min(1100px,100%);max-height:100%;overflow:auto;border-radius:14px;padding:26px 28px 22px;color:#3b2f22;position:relative;
-  background:radial-gradient(circle at 20% 10%,rgba(255,255,255,.35),transparent 40%),repeating-linear-gradient(0deg,rgba(120,90,50,.035) 0 2px,transparent 2px 5px),linear-gradient(135deg,#efe2c6,#e6d3ad 55%,#dcc59a);
-  box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 1px rgba(90,60,20,.25),inset 18px 0 30px -18px rgba(70,40,10,.45);transform:translateY(12px) scale(.98);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.sb-wrap.in .sb-book{transform:none}
-.sb-book::before{content:"";position:absolute;left:14px;top:30px;bottom:30px;width:10px;background:repeating-linear-gradient(180deg,#7a5c3a 0 4px,transparent 4px 26px);border-radius:4px;opacity:.55}
-.sb-book header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:0 0 18px 18px}
-.sb-book h2{font:700 clamp(2.1rem,5vw,3rem)/1 Caveat,cursive;margin:0;color:#5a3b1c;letter-spacing:.01em}
-.sb-book header p{font:400 .95rem/1.4 'Special Elite',ui-monospace,monospace;margin:6px 0 0;color:#6d5638}
-.sb-x{width:42px;height:42px;border-radius:50%;border:0;background:#5a3b1c;color:#f5ead2;font-size:18px;cursor:pointer;flex:none;box-shadow:0 3px 8px rgba(0,0,0,.3)}
-.sb-x:focus-visible,.sb-card:focus-visible{outline:3px solid #c2410c;outline-offset:3px}
-.sb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:30px 24px;padding:8px 6px 8px 22px}
-.sb-card{perspective:1000px;transform:rotate(var(--r));transition:transform .25s;cursor:pointer;outline:none}
-.sb-card:hover{transform:rotate(0deg) translateY(-4px) scale(1.03);z-index:2}
-.sb-inner{position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.2,1);min-height:300px}
-.sb-card.flip .sb-inner{transform:rotateY(180deg)}
-.sb-front,.sb-back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fdfbf6;padding:12px 12px 14px;border-radius:3px;box-shadow:0 10px 22px rgba(60,35,10,.32),0 2px 4px rgba(60,35,10,.25)}
-.sb-back{transform:rotateY(180deg);display:flex;flex-direction:column;background:#fffaf0 repeating-linear-gradient(0deg,transparent 0 23px,rgba(70,110,160,.18) 23px 24px)}
-.sb-tape{position:absolute;top:-11px;left:50%;width:84px;height:24px;transform:translateX(-50%) rotate(-3deg);background:var(--tape);opacity:.78;box-shadow:0 1px 2px rgba(0,0,0,.12);clip-path:polygon(3% 0,97% 4%,100% 50%,96% 100%,4% 96%,0 50%)}
-.sb-photo{position:relative;aspect-ratio:4/3;overflow:hidden;background:#d9cdb5;border:1px solid rgba(0,0,0,.06)}
-.sb-photo img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05) contrast(1.03) sepia(.08)}
-.sb-photo img.sb-ph{filter:saturate(.9) sepia(.15)}
-.sb-nopic{width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(135deg,#cdb994,#b59d74)}.sb-nopic span{font-size:3rem;opacity:.8}
-.sb-front h3,.sb-back h3{font:700 1.9rem/1.05 Caveat,cursive;margin:10px 2px 2px;color:#2e2418;overflow-wrap:anywhere}
-.sb-where{font:500 1.15rem/1.15 Caveat,cursive;margin:0 2px;color:#5d4a33}
-.sb-stamp{display:inline-block;margin:8px 2px 0;padding:2px 8px;font:400 .72rem/1.5 'Special Elite',ui-monospace,monospace;color:#9b2c2c;border:1.5px solid rgba(155,44,44,.7);border-radius:4px;transform:rotate(-2deg);letter-spacing:.04em}
-.sb-back p{font:400 .82rem/1.45 Georgia,serif;margin:6px 2px;color:#3b3125;overflow:auto}
-.sb-back .sb-desc{flex:1 1 auto;min-height:0}
-.sb-visits{position:absolute;right:8px;bottom:8px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 1.25rem/1 Caveat,cursive;color:#fff;background:rgba(155,44,44,.88);border:2px dashed rgba(255,255,255,.7);transform:rotate(-12deg);box-shadow:0 2px 6px rgba(0,0,0,.3)}
-.sb-stamp{white-space:nowrap}
-.sb-back .sb-meta{font:400 .72rem/1.6 'Special Elite',ui-monospace,monospace;color:#6d5638;margin-top:auto}
-.sb-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.sb-acts a,.sb-acts button{font:600 .8rem/1 system-ui,sans-serif;padding:8px 10px;border-radius:6px;border:1px solid #5a3b1c;background:#5a3b1c;color:#f5ead2;text-decoration:none;cursor:pointer}
-.sb-acts button{background:transparent;color:#5a3b1c}
-.sb-foot{font:400 .75rem/1.4 'Special Elite',ui-monospace,monospace;color:#7a6446;margin:18px 0 0 22px}
-.sb-empty{display:grid;grid-template-columns:230px 1fr;gap:34px;align-items:center;padding:20px 10px 20px 30px}
-.sb-empty>p{font:500 1.5rem/1.3 Caveat,cursive;color:#5d4a33;margin:0}
-.sb-ghost{opacity:.85;cursor:default}
-@media (max-width:640px){.sb-book{padding:18px 14px 16px}.sb-book::before{display:none}.sb-book header{margin-left:0}.sb-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px;padding:6px 2px}.sb-inner{min-height:250px}.sb-empty{grid-template-columns:1fr;padding:10px}.sb-front h3,.sb-back h3{font-size:1.5rem}}
-@media (prefers-reduced-motion:reduce){.sb-inner,.sb-card,.sb-book,.sb-wrap{transition:none}}
+.sb-wrap{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#1a1420;opacity:0;transition:opacity .25s;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.sb-wrap:focus{outline:none}.sb-wrap.in{opacity:1}.sb-wrap[hidden],.sb-post[hidden]{display:none}
+.sb-wrap button{font:inherit;color:inherit}
+.sb-book{position:relative;width:var(--w);height:var(--h);border-radius:12px;background:#5b3520;box-shadow:0 0 0 7px #5b3520,0 0 0 8px #3a2012,0 18px 40px #0009}
+.sb-pgs{position:absolute;inset:0;perspective:2200px}
+.sb-pg{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;color:#3b2f22;background:linear-gradient(90deg,#6b451d47,#6b451d00 26px),var(--paper);border-radius:4px 8px 8px 4px;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:16px 18px 18px;margin:0}
+.two .sb-pg{padding:16px 26px 18px}
+.two .sb-pg.l{right:50%;background:linear-gradient(270deg,#6b451d5c,#6b451d00 34px),var(--paper);border-radius:8px 0 0 8px}
+.two .sb-pg.r{left:50%;background:linear-gradient(90deg,#6b451d5c,#6b451d00 34px),var(--paper);border-radius:0 8px 8px 0}
+.sb-sheet{position:absolute;top:0;bottom:0;left:50%;right:0;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform;z-index:3}
+.sb-sheet.one{left:0}
+.two .sb-sheet .sb-pg{left:0;right:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.sb-sheet .b{transform:rotateY(180deg)}
+.sb-grid{position:relative;display:grid;grid-template-columns:repeat(var(--cols),var(--cw));justify-content:space-evenly;align-content:space-evenly;height:100%}
+.sb-card,.sb-wrap button.sb-card{position:relative;display:block;width:var(--cw);box-sizing:border-box;margin:0;border:0;padding:8px 8px 7px;text-align:left;background:#fdfbf6;color:#2e2418;border-radius:2px;transform:rotate(var(--r));box-shadow:0 2px 5px #3c230a59;cursor:pointer;transition:transform .18s}
+.sb-card:nth-child(odd){top:-4px}.sb-card:nth-child(even){top:5px}
+@media (hover:hover){.sb-card:hover{transform:rotate(0) scale(1.04);z-index:2}}
+.sb-wrap :focus-visible{outline:3px solid #c2410c;outline-offset:2px}
+.sb-photo{position:relative;display:block;aspect-ratio:4/3;background:#d9cdb5}
+.sb-photo img,.sb-photo canvas,.sb-big img,.sb-big canvas{width:100%;height:100%;object-fit:cover;display:block}
+.sb-photo em{position:absolute;right:-9px;bottom:-9px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 1.05rem/1 Caveat,cursive;color:#fff;background:#9b2c2c;border:1.5px dashed #ffffffb3;transform:rotate(-12deg)}
+.sb-tape{position:absolute;z-index:1;top:-9px;left:50%;width:44%;height:19px;margin-left:-22%;transform:rotate(var(--tr));background:linear-gradient(90deg,#fff5,#fff0 12% 88%,#fff5),var(--tape)}
+.sb-tape.c{left:-6%;margin:0;width:34%;transform:rotate(-38deg);top:2px}
+.sb-pin{position:absolute;z-index:1;top:-6px;left:50%;width:15px;height:15px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb9a8,#d63a2a 45%,#8f1c12);box-shadow:2px 4px 3px #0005}
+.sb-card h3{font:700 1.4rem/1.05 Caveat,cursive;margin:7px 1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-card p{font:500 .98rem/1.1 Caveat,cursive;margin:0 1px;color:#5d4a33;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-card time{display:block;font:400 .6rem/1.3 'Special Elite',ui-monospace,monospace;color:#9b2c2c;margin:2px 1px 0}
+.sb-trail{position:absolute;inset:0;width:100%;height:100%}.sb-trail path{fill:none;stroke:#a5813f80;stroke-width:2.500;stroke-dasharray:3 9;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sb-dood{position:absolute;bottom:8px;width:26px}.sb-dood path{fill:none;stroke:#a5813faa;stroke-width:1.200;stroke-linejoin:round}
+.sb-no{position:absolute;bottom:6px;left:0;right:0;text-align:center;font:500 1rem/1 Caveat,cursive;color:#8a7046}
+.sb-title{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;height:100%;min-height:0}
+.sb-title h2{font:700 clamp(2.200rem,calc(var(--h)*.105),3.800rem)/.9 Caveat,cursive;margin:0;color:#5a3b1c;transform:rotate(-2deg)}
+.sb-sub{font:400 .8rem/1.2 'Special Elite',ui-monospace,monospace;margin:0;color:#6d5638}
+.sb-stats{display:flex;gap:22px;justify-content:center;font:500 1.05rem/1 Caveat,cursive;color:#6d5638}.sb-stats b{display:block;font-size:1.900rem;color:#9b2c2c}
+.sb-route{width:100%;max-width:560px;min-height:0;flex:0 1 280px}.sb-route .w{fill:none;stroke:#7a5c3a;stroke-width:1.600;stroke-dasharray:1 4.500;stroke-linecap:round}.sb-route .d{fill:#5a3b1c}.sb-route .x{stroke:#c2281f;stroke-width:2.600;stroke-linecap:round}.sb-route text{font:700 12px Caveat,cursive;fill:#3b2f22;stroke:#f1e6cd;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.short .sb-stamps,.short .sb-foot,.short .sb-sub{display:none}
+.sb-stamps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;max-height:142px;overflow:hidden;padding:6px}
+.sb-stamps span{display:grid;place-content:center;color:var(--ink);border:2px solid;outline:1px solid;outline-offset:-5px;opacity:.78;transform:rotate(var(--r));font:400 .5rem/1.25 'Special Elite',ui-monospace,monospace;text-transform:uppercase}
+.sb-stamps b{font-size:1.05rem;line-height:1}.sb-stamps small{font-size:inherit}
+.sb-stamps .s0{width:76px;height:76px;border-radius:50%}.sb-stamps .s1{width:82px;height:50px;border-radius:6px}.sb-stamps .s2{width:74px;height:54px;border-radius:24px}
+.sb-foot{font:400 .6rem/1.3 'Special Elite',ui-monospace,monospace;color:#8a7046;margin:0}
+.sb-end{text-align:center;font:500 1.600rem/1 Caveat,cursive;color:#a5813f}
+.sb-empty{display:grid;justify-items:center;gap:22px;text-align:center}.sb-empty>p{font:500 1.300rem/1.15 Caveat,cursive;color:#5d4a33;margin:0;max-width:300px}.sb-empty .sb-card{width:min(220px,var(--cw)*1.4);cursor:default}
+.sb-nav{display:flex;align-items:center;gap:14px;color:#f5ead2;font:400 .85rem/1 'Special Elite',ui-monospace,monospace;flex:none}.sb-nav span{min-width:64px;text-align:center}
+.sb-wrap .sb-nav button,.sb-wrap .sb-x{width:44px;height:44px;border-radius:50%;border:0;padding:0;background:#6b4426;color:#f5ead2;font:400 24px/1 system-ui,sans-serif;cursor:pointer}
+.sb-wrap .sb-nav button:disabled{opacity:.3}.sb-wrap .sb-x{font-size:17px}
+.sb-post{position:absolute;inset:0;display:grid;place-items:center;background:#0f0a14b8;padding:12px;z-index:5}
+.sb-post article{position:relative;box-sizing:border-box;width:min(780px,100%);max-height:100%;display:grid;grid-template-columns:1fr 1fr;background:#fffaf0;color:#3b3125;border-radius:4px;padding:12px;gap:14px;box-shadow:0 14px 40px #000a;grid-template-rows:minmax(0,1fr)}
+.sb-big{min-height:0;aspect-ratio:4/3.400;max-height:calc(100vh - 60px);background:#d9cdb5}
+.sb-txt{display:flex;flex-direction:column;min-height:0;padding:0 4px 0 14px;border-left:1.500px solid #c9b48c}
+.sb-txt h3{font:700 2rem/1 Caveat,cursive;margin:4px 88px 0 0;color:#2e2418;overflow-wrap:anywhere}
+.sb-where{font:500 1.200rem/1.15 Caveat,cursive;margin:2px 60px 0 0;color:#5d4a33}
+.sb-desc{flex:1 1 auto;min-height:3.200em;overflow:auto;touch-action:pan-y;font:400 .86rem/24px Georgia,serif;margin:8px 0 6px;background:repeating-linear-gradient(0deg,#0000 0 23px,#466ea02e 23px 24px) local}
+.sb-meta{font:400 .7rem/1.550 'Special Elite',ui-monospace,monospace;color:#6d5638;margin:0}
+.sb-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sb-wrap .sb-acts a,.sb-wrap .sb-acts button{font:600 .8rem/1 system-ui,sans-serif;padding:11px 12px;border-radius:6px;border:1px solid #5a3b1c;background:#5a3b1c;color:#f5ead2;text-decoration:none;cursor:pointer}
+.sb-wrap .sb-acts button{background:none;color:#5a3b1c}
+.sb-mark{position:absolute;right:44px;top:4px;width:92px;opacity:.6;pointer-events:none;fill:none;stroke:#9b2c2c;stroke-width:1.500}.sb-mark text{font:700 13px 'Special Elite',monospace;text-anchor:middle;fill:#9b2c2c;stroke:none}.sb-mark .t{font-size:6.500px}
+.sb-wrap .sb-post .sb-x{position:absolute;right:-6px;top:-6px}
+@media (max-width:640px){.sb-post article{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);width:min(430px,100%)}.sb-big{aspect-ratio:4/2.800;max-height:38vh}.sb-txt{border:0;padding:0 4px}.sb-mark{top:auto;bottom:54px;right:12px;width:80px}.sb-txt h3{margin-right:0}.sb-meta{padding-right:96px}}
 `;
   }
 });
@@ -106320,7 +106608,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26g";
+var GAME_VER = "2026.12.26h";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -107774,7 +108062,7 @@ function seaScan(dt) {
 }
 var scrapbook = (() => {
   try {
-    return SBK.Scrapbook ? new SBK.Scrapbook({ onHere: (h) => {
+    return SBK.Scrapbook ? new SBK.Scrapbook({ km: () => S.units === "kmh", onHere: (h) => {
       try {
         if (mode === "world" && !modelWorld && fed && !S.noFed) fed.setTown(h);
       } catch {
@@ -146095,6 +146383,11 @@ function lsGone() {
   }, 240);
 }
 /* is the world covered up right now? (nothing's covered in VR) */
+/* the scrapbook covers the whole screen too, once it's faded in */
+function sbCover9() {
+  const b = scrapbook && scrapbook.open_ && !vr.presenting;
+  return (W2.sbN = b ? (W2.sbN || 0) + 1 : 0) > 40;
+}
 var lsCover = () => !vr.presenting && !W2.lsOut && !$("#loadScr").hidden && !$("#loadScr").classList.contains("ls-out");
 function lsStep(dt) {
   if ((W2.lsT -= dt) > 0) return;
@@ -161766,7 +162059,7 @@ function frame(now) {
     if (!W2.skyErr) console.warn("[overpass] sky", W2.skyErr = e);
   }
   PF.m("birds/hud/other");
-  if (lsCover()) {
+  if (lsCover() || sbCover9()) {
     /* nothing to see behind the loading sign */
   } else if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
