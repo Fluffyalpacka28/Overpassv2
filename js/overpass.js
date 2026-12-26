@@ -51966,6 +51966,7 @@ function shelfRun(acc, M2, k, L, h, x, y, z, ry = 0) {
 var KIT = null;
 /* finishes: 0 plain, 1 floor tiles, 2 painted wall, 3 facade (its style in KIT.fac), 4 boards, 5 roof, 6 ribs/shutter, 7 louvre, 8 speaker, 9 disc,
    10 stripes, 11 shop glass, 12 brick, 13 stone panels, 14 siding, 15 smooth panels, 16 wood */
+var WALL9 = false;
 function kitUv(g, w2, h, d, x, y, z, ry) {
   const uv = g.attributes.uv;
   if (!uv || uv.count !== 36) return;
@@ -51975,10 +51976,12 @@ function kitUv(g, w2, h, d, x, y, z, ry) {
     let k = 0;
     if (force != null && (f !== 3 || force === 19)) k = f === 2 && ![1, 5, 10, 16, 18, 19].includes(force) ? 0 : force;
     else if (f === 2) k = w2 >= 4 && d >= 4 ? y + h / 2 < 1 ? 1 : 5 : 0;
-    else if (f !== 3 && b >= 2.2 && a >= 1.5 && y - h / 2 < 1.6) k = n[0] * x + n[2] * z > 0 ? fac : 2;
+    else if (WALL9 ? f !== 3 && a > 0.6 : f !== 3 && b >= 2.2 && a >= 1.5 && y - h / 2 < 1.6) k = n[0] * x + n[2] * z > 0 ? fac : 2;
     if (!k) continue;
+    /* pieces of one wall: their bricks carry on from each other */
+    const at9 = WALL9 && f !== 2 ? 60 + [-z - d / 2, z - d / 2, 0, 0, x - w2 / 2, -x - w2 / 2][f] : 1;
     for (let i = f * 6; i < f * 6 + 6; i++) {
-      A[i * 2] = k * 1000 + 1 + A[i * 2] * a;
+      A[i * 2] = k * 1000 + at9 + A[i * 2] * a;
       A[i * 2 + 1] = A[i * 2 + 1] * b + (f === 2 || k === 10 ? 0 : Math.max(0, y - h / 2));
     }
   }
@@ -52638,8 +52641,8 @@ function detailBank(acc, M2, L) {
   }
   bx(acc, M2, 2.5, 1.3, 0.05, -W3 / 4, 3, L.vz + L.vw / 2 + 0.03, wood);
   dec(acc, M2, "rates", 2.3, 1.15, -W3 / 4, 3, L.vz + L.vw / 2 + 0.06, 0, true);
-  K.frame(acc, M2, "loans", 1, 1, W3 / 2 - T3 - 0.03, 2.3, F3 - 3, RY(-1), brass);
-  K.frame(acc, M2, "art", 1.4, 1.4, -W3 / 2 + T3 + 0.03, 2.3, F3 - 3, RY(1), brass);
+  K.frame(acc, M2, "loans", 1, 1, W3 / 4 + 1.9, 2.3, L.vz + L.vw / 2 + 0.03, 0, brass);
+  K.frame(acc, M2, "art", 1.4, 1.4, -W3 / 4 - 2.5, 2.3, L.vz + L.vw / 2 + 0.03, 0, brass);
   K.clock(acc, M2, W3 / 4, 3.2, L.vz + L.vw / 2 + 0.03, 0, 0.35);
   for (const sx of [-1, 1]) {
     const x = sx * (L.vg / 2 + 1.2), z = L.vz + L.vw / 2 + 0.6;
@@ -54224,6 +54227,7 @@ function poiMaterials() {
     price: new THREE15.MeshBasicMaterial({ map: price }),
     mart: new THREE15.MeshBasicMaterial({ map: mart })
   };
+  MATS2.pane9 = paneMat9();
   for (const b of FUEL_BRANDS) MATS2["fs_" + b.id] = new THREE15.MeshBasicMaterial({ map: fuelSign(b) });
   return MATS2;
 }
@@ -54723,6 +54727,75 @@ function addRoomAttrs(g, yb, yt) {
   g.setAttribute("rmT", new THREE15.BufferAttribute(T3, 3));
   g.setAttribute("rmF", new THREE15.BufferAttribute(F3, 3));
 }
+/* ---------- real windows. A hole in the wall with one sheet of glass in it: whatever's inside is simply there to be seen. Every pane in the world shares this one
+   material, a few sums a pixel. The red of its colour says how far off you can still see in (x 80 m); past that it's dark glass, lit up at night ---------- */
+var PANE9 = null;
+function paneMat9() {
+  if (PANE9) return PANE9;
+  const m = PANE9 = new THREE15.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE15.DoubleSide, fog: true });
+  m.name = "pane9";
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlassN = ROOM_NIGHT;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPnP, vPnN;").replace("#include <project_vertex>", "#include <project_vertex>\nvPnP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPnN = (modelMatrix * vec4(normal, 0.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPnP, vPnN;\nuniform float uGlassN;").replace("#include <color_fragment>", `{
+  vec3 V = cameraPosition - vPnP;
+  float D = length(V), c = dot(normalize(vPnN), V / D), f = 1.0 - abs(c), k = diffuseColor.r * vColor.r * 80.0, far = smoothstep(k * 0.72, k, D);
+  f *= f; f *= f;
+  float up = -V.y / D, day = 1.0 - 0.88 * uGlassN, out1 = step(0.0, c);
+  /* the sky in it above, the street below, and a soft slanting shine */
+  vec3 sky = mix(vec3(0.2, 0.21, 0.21), vec3(0.62, 0.74, 0.88), smoothstep(-0.12, 0.3, up)) * day;
+  float sheen = smoothstep(0.55, 0.62, fract((vPnP.x + vPnP.z + vPnP.y * 0.7) * 0.21)) * smoothstep(0.86, 0.79, fract((vPnP.x + vPnP.z + vPnP.y * 0.7) * 0.21));
+  float a = 0.09 + 0.6 * f + 0.05 * sheen * day;
+  /* after dark the light inside catches the glass on its way out */
+  float w = uGlassN * out1 * 0.24;
+  vec3 near1 = (sky * a + vec3(1.0, 0.8, 0.52) * w) / max(a + w, 1e-3);
+  /* a jagged bit left in the frame catches the light */
+  float br = 1.0 - step(0.01, vColor.g);
+  a = max(a, br * 0.55);
+  sky = mix(sky, vec3(0.8, 0.9, 0.95) * (0.35 + 0.65 * day), br * 0.8);
+  near1 = mix(near1, sky, br);
+  far = max(far - br, 0.0);
+  vec3 far1 = mix(vec3(0.1, 0.13, 0.16) + sky * (0.12 + 0.5 * f), vec3(0.95, 0.74, 0.46), 0.8 * uGlassN);
+  diffuseColor = vec4(mix(near1, far1, far), mix(a + w, 0.96, far));
+}`);
+  };
+  m.customProgramCacheKey = () => "pane9";
+  return m;
+}
+/* n sheets side by side, facing ry. see: from how far you can look in */
+function paneRow9(acc, M2, w2, h, x, y, z, ry, n = 1, see = 60) {
+  const s = Math.sin(ry), c = Math.cos(ry), q = w2 / n;
+  for (let i = 0; i < n; i++) {
+    const l = -w2 / 2 + (i + 0.5) * q;
+    push2(acc, "pane9", new THREE15.PlaneGeometry(q, h), "#ffffff", M2, x + l * c, y, z - l * s, 0, ry, 0);
+    const L = acc.pane9;
+    L[L.length - 1].attributes.color.array.fill(see / 80);
+  }
+}
+/* a flat stretch with holes in it, as few rectangles as it takes: [u0, u1, y0, y1] */
+function cut9(u0, u1, y0, y1, holes) {
+  const H3 = (holes || []).filter((h) => h[1] > u0 + 1e-3 && h[0] < u1 - 1e-3 && h[3] > y0 + 1e-3 && h[2] < y1 - 1e-3), X = [u0, u1], out = [];
+  for (const h of H3) for (const u of [h[0], h[1]]) if (u > u0 + 1e-3 && u < u1 - 1e-3) X.push(u);
+  X.sort((a, b) => a - b);
+  for (let i = 0; i < X.length - 1; i++) {
+    const a = X[i], b = X[i + 1];
+    if (b - a < 1e-3) continue;
+    let y = y0;
+    for (const h of H3.filter((q) => q[0] < b - 1e-3 && q[1] > a + 1e-3).sort((p, q) => p[2] - q[2])) {
+      if (h[2] > y + 1e-3) out.push([a, b, y, h[2]]);
+      y = Math.max(y, h[3]);
+    }
+    if (y < y1 - 1e-3) out.push([a, b, y, y1]);
+  }
+  return out;
+}
+/* a wall box with holes: long way along x, or along z */
+function wallCut9(acc, M2, x, z, w2, d, y0, y1, holes, col3) {
+  const ax = w2 >= d, m = ax ? x : z, l = (ax ? w2 : d) / 2;
+  WALL9 = !!(holes && holes.length);
+  for (const [a, b, p, q] of cut9(m - l, m + l, y0, y1, holes)) B(acc, "solid", M2, ax ? b - a : w2, q - p, ax ? d : b - a, ax ? (a + b) / 2 : x, (p + q) / 2, ax ? z : (a + b) / 2, col3);
+  WALL9 = false;
+}
 /* a window with a business's room behind it, laid just outside an existing glass pane (facing +z, turned by ry) */
 function roomPane(acc, M2, theme, w2, h, x, y, z, ry, accent, yb = 0.9, yt = 0.9) {
   push2(acc, "room:" + theme, new THREE15.PlaneGeometry(w2, h), accent, M2, x, y, z, 0, ry, 0);
@@ -55066,12 +55139,13 @@ function restaurantK(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY 
   if (full) {
     const rth = kind === "babka" || kind === "c258" ? "shop" : "food", dc = W3 * 0.32, wl = -W3 * 0.43, wr = dc - 1.25, gw = wr - wl, gx = (wl + wr) / 2, stripe = kind === "pizza" || kind === "babka" || kind === "bq", dark = "#2b2e33";
     /* front and side windows, each with the shop behind it */
-    B(acc, "solid", M2, gw, 2, 0.04, gx, 1.9, F4 + 0.02, b.glass);
-    roomPane(acc, M2, rth, gw, 2, gx, 1.9, F4 + 0.05, 0, b.band, 0.9, 1.3);
-    glazing(acc, M2, gw, 0.9, 2.9, gx, F4, 0, b.base, Math.max(3, Math.round(gw / 1.9)));
+    const nw = Math.max(3, Math.round(gw / 1.9));
+    if (inside) paneRow9(acc, M2, gw, 2, gx, 1.9, F4 + 0.03, 0, nw);
+    else B(acc, "solid", M2, gw, 2, 0.04, gx, 1.9, F4 + 0.02, b.glass), roomPane(acc, M2, rth, gw, 2, gx, 1.9, F4 + 0.05, 0, b.band, 0.9, 1.3);
+    glazing(acc, M2, gw, 0.9, 2.9, gx, F4, 0, b.base, nw);
     for (const s of [-1, 1]) {
-      B(acc, "solid", M2, 0.04, 2, D * 0.6, s * (W3 / 2 + 0.02), 1.9, 0, b.glass);
-      roomPane(acc, M2, rth, D * 0.6, 2, s * (W3 / 2 + 0.05), 1.9, 0, s * Math.PI / 2, b.band, 0.9, 1.3);
+      if (inside) paneRow9(acc, M2, D * 0.6, 2, s * (W3 / 2 + 0.03), 1.9, 0, s * Math.PI / 2, 3);
+      else B(acc, "solid", M2, 0.04, 2, D * 0.6, s * (W3 / 2 + 0.02), 1.9, 0, b.glass), roomPane(acc, M2, rth, D * 0.6, 2, s * (W3 / 2 + 0.05), 1.9, 0, s * Math.PI / 2, b.band, 0.9, 1.3);
       glazing(acc, M2, D * 0.6, 0.9, 2.9, s * W3 / 2, 0, s * Math.PI / 2, b.base, 3);
       awning(acc, M2, D * 0.6 + 0.3, s * W3 / 2, 3.32, 0, s * Math.PI / 2, stripe ? b.trim : b.band, stripe, 0.8);
       for (const z of [-D * 0.4, D * 0.4]) wallLamp(acc, M2, s * W3 / 2, 2.7, z, s * Math.PI / 2);
@@ -55139,29 +55213,20 @@ function restaurantK(acc, M2, kind = "wic", W3 = 16, D = 11, full = true, roofY 
 }
 function wicInterior(acc, M2, b, sq, W3, D, H3, kind = "wic") {
   const T3 = 0.25, fy = 0.3, dc = W3 * 0.32, dw = 1.7, walls2 = [], fz = D / 2, bz = -D / 2;
-  const wall = (w2, d, x, z, col3 = b.wall) => {
-    B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, col3);
+  const wall = (w2, d, x, z, win) => {
+    wallCut9(acc, M2, x, z, w2, d, 0, H3, win, b.wall);
     walls2.push([x, z, w2, d]);
   };
+  /* where the glass goes: along the front as far as the door, and down both sides */
+  const wf = [[-W3 * 0.43, dc - 1.25, 0.9, 2.9]], wsd = [[-D * 0.3, D * 0.3, 0.9, 2.9]];
   wall(W3, T3, 0, bz + T3 / 2);
-  wall(T3, D, -W3 / 2 + T3 / 2, 0);
-  wall(T3, D, W3 / 2 - T3 / 2, 0);
+  wall(T3, D, -W3 / 2 + T3 / 2, 0, wsd);
+  wall(T3, D, W3 / 2 - T3 / 2, 0, wsd);
   const l0 = -W3 / 2, l1 = dc - dw / 2, r0 = dc + dw / 2, r1 = W3 / 2;
-  wall(l1 - l0, T3, (l0 + l1) / 2, fz - T3 / 2);
+  wall(l1 - l0, T3, (l0 + l1) / 2, fz - T3 / 2, wf);
   wall(r1 - r0, T3, (r0 + r1) / 2, fz - T3 / 2);
   B(acc, "solid", M2, dw, H3 - 2.4, T3, dc, 2.4 + (H3 - 2.4) / 2, fz - T3 / 2, b.wall);
   for (const s of [-1, 1]) B(acc, "solid", M2, W3 / 2 + 0.1 - 0.05, 0.3, 0.12, s * (W3 / 4), 0.15, fz + 0.04, b.base);
-  {
-    /* the windows, seen from inside: the street outside the glass at the front and down both sides */
-    const gl2 = dc - 0.85 - 0.4 + W3 * 0.43, gx = -W3 * 0.43 + gl2 / 2;
-    B(acc, "solid", M2, gl2 + 0.16, 2.16, 0.05, gx, 1.9, fz - T3 - 0.02, "#d9d6d0");
-    roomPane(acc, M2, "out", gl2, 2, gx, 1.9, fz - T3 - 0.05, Math.PI, "#ffffff", 0.9, 1);
-    for (let k = 1; k < 4; k++) B(acc, "solid", M2, 0.08, 2, 0.04, gx - gl2 / 2 + k * gl2 / 4, 1.9, fz - T3 - 0.07, "#d9d6d0");
-    for (const sx of [-1, 1]) {
-      B(acc, "solid", M2, 0.05, 2.16, D * 0.6 + 0.16, sx * (W3 / 2 - T3 - 0.02), 1.9, 0, "#d9d6d0");
-      roomPane(acc, M2, "out", D * 0.6, 2, sx * (W3 / 2 - T3 - 0.05), 1.9, 0, -sx * Math.PI / 2, "#ffffff", 0.9, 1);
-    }
-  }
   B(acc, "solid", M2, W3 - 2 * T3, 0.06, D - 2 * T3, 0, fy + 0.03, 0, "#e9e1d2");
   kitQuad(acc, M2, 19, W3 - 0.4, D - 0.4, 0, H3 - 0.06, 0, "#e9e6de");
   if (kind !== "sundollar") kitQuad(acc, M2, 16, W3 - 2 * T3, D * 0.42, 0, fy + 0.064, fz - T3 - D * 0.21, "#b98a5e", "up");
@@ -55831,10 +55896,10 @@ function bankWin(acc, M2, Q, n, u, face, w2, h, y0, arch) {
     const [x, , z] = P(du, y, off);
     B(acc, k, M2, n ? bd : bw, bh, n ? bw : bd, x, y, z, c);
   };
-  bar2(w2, h, 0.06, 0, yc, 0.03, "#2a3a4c", "glow");
   {
-    const [x, , z] = P(0, yc, 0.065);
-    roomPane(acc, M2, "bank", w2, h, x, yc, z, ry, Q.trim, 0.8, 0.8);
+    /* a sheet between each pair of bars */
+    const [x, , z] = P(0, yc, 0.03), nx = w2 > 2.2 ? 2 : 1, yb = y0 + h * 0.72;
+    for (const [a, e] of h > 3 ? [[y0, yb], [yb, y0 + h]] : [[y0, y0 + h]]) paneRow9(acc, M2, w2, e - a, x, (a + e) / 2, z, ry, nx, 70);
   }
   const f = Q.frame, t2 = 0.09;
   for (const s of [-1, 1]) bar2(t2, h + t2, 0.12, s * w2 / 2, yc, 0.07, f);
@@ -55855,31 +55920,31 @@ function bankWin(acc, M2, Q, n, u, face, w2, h, y0, arch) {
     }
   }
 }
-function bankFront(acc, M2, L, b, Q) {
-  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, P = L.porch, key2 = "bank" + b, B0 = BANKS[b], S2 = (w2, h, d, x, y, z, c, k = "solid") => B(acc, k, M2, w2, h, d, x, y, z, c);
-  /* windows: how many depends on the brand, always whole ones between the door and the corner */
-  const w2 = { wide: 2.7, full: 2.9, arch: 1.7, tall: 1.5 }[Q.win], gap = { wide: 0.5, full: 0.12, arch: 1.5, tall: 1.1 }[Q.win], h = { wide: 3, full: 4.3, arch: 2.6, tall: 4 }[Q.win], y0 = { wide: 0.75, full: 0.3, arch: 0.9, tall: 0.6 }[Q.win];
+/* where a bank's windows go: [which wall (0 front, 1 and -1 the sides), middle, width, bottom, height]. The sides start above the panelling */
+function bankWins9(L, Q) {
+  const { W: W3, F: F3, dw } = L, out = [], w2 = { wide: 2.7, full: 2.9, arch: 1.7, tall: 1.5 }[Q.win], gap = { wide: 0.5, full: 0.12, arch: 1.5, tall: 1.1 }[Q.win], h = { wide: 3, full: 4.3, arch: 2.6, tall: 4 }[Q.win], y0 = { wide: 0.75, full: 0.3, arch: 0.9, tall: 0.6 }[Q.win];
   const run = (a, z1, fn) => {
     const len = z1 - a, n = Math.max(1, Math.floor((len + gap) / (w2 + gap))), w9 = Math.min(w2, len - 0.2), pad3 = (len - n * w9 - (n - 1) * gap) / 2;
     for (let k = 0; k < n; k++) fn(a + pad3 + w9 / 2 + k * (w9 + gap), w9);
-  };
-  const near = dw / 2 + (Q.top === "tower" || Q.top === "cube" ? 1 : 0.6), awn = (x, z, w9, n) => {
+  }, near = dw / 2 + (Q.top === "tower" || Q.top === "cube" ? 1 : 0.6), ys = Math.max(y0, 1.36);
+  for (const s of [-1, 1]) run(near, W3 / 2 - 0.5, (u, w9) => out.push([0, s * u, w9, y0, h]));
+  for (const s of [-1, 1]) run(L.cz + 0.4, F3 - 0.6, (u, w9) => out.push([s, u, w9, ys, y0 + h - ys]));
+  return out;
+}
+function bankFront(acc, M2, L, b, Q) {
+  const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, P = L.porch, key2 = "bank" + b, B0 = BANKS[b], S2 = (w2, h, d, x, y, z, c, k = "solid") => B(acc, k, M2, w2, h, d, x, y, z, c), WN = bankWins9(L, Q), hole = (n) => WN.filter((q) => q[0] === n).map((q) => [q[1] - q[2] / 2, q[1] + q[2] / 2, q[3], q[3] + q[4]]);
+  const awn = (x, z, w9, n, top) => {
     const g = new THREE15.BoxGeometry(w9 + 0.3, 0.06, 1.05);
     g.rotateX(0.5);
-    push2(acc, "solid", g, Q.awn, M2, x + (n ? n * 0.45 : 0), y0 + h + 0.32, z + (n ? 0 : 0.45), 0, n * Math.PI / 2, 0);
+    push2(acc, "solid", g, Q.awn, M2, x + (n ? n * 0.45 : 0), top + 0.32, z + (n ? 0 : 0.45), 0, n * Math.PI / 2, 0);
   };
-  for (const s of [-1, 1]) run(near, W3 / 2 - 0.5, (u, w9) => {
-    bankWin(acc, M2, Q, 0, s * u, F3, w9, h, y0, Q.win === "arch");
-    if (Q.awn) awn(s * u, F3, w9, 0);
-    if (Q.glassIn) roomPane(acc, M2, "out", w9, h - 0.3, s * u, y0 + h / 2, F3 - T3 - 0.02, Math.PI, "#ffffff", 0.6, 1);
-  });
-  for (const s of [-1, 1]) run(L.cz + 0.4, F3 - 0.6, (u, w9) => {
-    bankWin(acc, M2, Q, s, u, W3 / 2, w9, h, y0, Q.win === "arch");
-    if (Q.awn) awn(s * W3 / 2, u, w9, s);
-  });
+  for (const [n, u, w9, y9, h9] of WN) {
+    bankWin(acc, M2, Q, n, u, n ? W3 / 2 : F3, w9, h9, y9, Q.win === "arch");
+    if (Q.awn) n ? awn(n * W3 / 2, u, w9, n, y9 + h9) : awn(u, F3, w9, 0, y9 + h9);
+  }
   if (Q.inner) for (const s of [-1, 1]) {
-    S2(0.04, H3 - 0.1, F3 - T3 - L.vz - L.vw / 2, s * (W3 / 2 - T3 - 0.02), H3 / 2, (F3 - T3 + L.vz + L.vw / 2) / 2, Q.inner);
-    S2((W3 - dw) / 2 - T3, H3 - 0.1, 0.04, s * (W3 / 2 - T3 + dw / 2) / 2, H3 / 2, F3 - T3 - 0.02, Q.inner);
+    wallCut9(acc, M2, s * (W3 / 2 - T3 - 0.02), (F3 - T3 + L.vz + L.vw / 2) / 2, 0.04, F3 - T3 - L.vz - L.vw / 2, 0.05, H3 - 0.05, hole(s), Q.inner);
+    wallCut9(acc, M2, s * (W3 / 2 - T3 + dw / 2) / 2, F3 - T3 - 0.02, (W3 - dw) / 2 - T3, 0.04, 0.05, H3 - 0.05, hole(0), Q.inner);
   }
   /* the doors themselves, held open */
   for (const s of [-1, 1]) {
@@ -55977,7 +56042,8 @@ function bankBuildingK(acc, M2, L, b) {
   if (L.casino) return casinoBuilding(acc, M2, L);
   const { W: W3, D, H: H3, F: F3, T: T3, dw } = L, Q = bankLook(b), stone = Q.wall, trim = Q.trim, B0 = BANKS[b];
   L.b = b;
-  for (const [x, z, w2, d] of L.walls) B(acc, "solid", M2, w2, H3, d, x, H3 / 2, z, stone);
+  const WN = bankWins9(L, Q);
+  L.walls.forEach(([x, z, w2, d], i) => wallCut9(acc, M2, x, z, w2, d, 0, H3, i ? WN.filter((q) => q[0] === [0, -1, 1, 0, 0][i]).map((q) => [q[1] - q[2] / 2, q[1] + q[2] / 2, q[3], q[3] + q[4]]) : null, stone));
   B(acc, "solid", M2, dw, H3 - 3.1, 0.5, 0, 3.1 + (H3 - 3.1) / 2, F3 - 0.25, stone);
   B(acc, "solid", M2, W3 + 0.8, 0.45, D + 0.8, 0, H3 + 0.22, 0, trim);
   B(acc, "solid", M2, W3 + 0.2, 0.5, D + 0.2, 0, H3 + 0.68, 0, Q.roof);
@@ -59200,10 +59266,14 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   if (!E) for (const [a, b] of [[x0 - 0.06, L.doorX - 0.6], [L.doorX + 0.6, x1 + 0.06]]) box(stoneC, a, b, -0.02, 0.32, z1 - 0.01, z1 + 0.06);
   else for (const [a, b] of [[x0 - 0.06, L.doorX - 0.6], [L.doorX + 0.6, x1 + 0.06]]) box(stoneC, a, b, E, E + 0.32, z1 - 0.01, z1 + 0.06);
   box("#8d877b", L.doorX - 0.6, L.doorX + 0.6, E, fy - 0.01, z1 - wt, z1 + 0.04);
+  const hole9 = (s) => wins.filter((w2) => w2.s === s && w2.open && !w2.bath).map((w2) => [w2.u - w2.hw, w2.u + w2.hw, w2.y0, w2.y1]);
   for (const w2 of L.walls) if (w2.kind === "ext") {
-    const ax = w2.x1 - w2.x0 > w2.z1 - w2.z0, y0 = w2.y0, y1 = w2.y1, uv = (a, b) => [[a, y0], [b, y0], [b, y1], [a, y1]].map((q) => [q[0] / 1.6, q[1] / 1.6]);
-    if (ax) (w2.z0 + w2.z1) / 2 > czH ? quad(side, [w2.x0, y0, z1], [w2.x1, y0, z1], [w2.x1, y1, z1], [w2.x0, y1, z1], uv(w2.x0, w2.x1)) : quad(side, [w2.x1, y0, z0], [w2.x0, y0, z0], [w2.x0, y1, z0], [w2.x1, y1, z0], uv(w2.x1, w2.x0));
-    else (w2.x0 + w2.x1) / 2 > cxH ? quad(side, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], uv(-z1, -z0)) : quad(side, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], uv(z0, z1));
+    const ax = w2.x1 - w2.x0 > w2.z1 - w2.z0, pos9 = ax ? (w2.z0 + w2.z1) / 2 > czH : (w2.x0 + w2.x1) / 2 > cxH;
+    for (const [a, b, y0, y1] of cut9(ax ? w2.x0 : z0, ax ? w2.x1 : z1, w2.y0, w2.y1, hole9(ax ? pos9 ? "f" : "b" : pos9 ? "r" : "l"))) {
+      const uv = (p, q9) => [[p, y0], [q9, y0], [q9, y1], [p, y1]].map((q) => [q[0] / 1.6, q[1] / 1.6]);
+      if (ax) pos9 ? quad(side, [a, y0, z1], [b, y0, z1], [b, y1, z1], [a, y1, z1], uv(a, b)) : quad(side, [b, y0, z0], [a, y0, z0], [a, y1, z0], [b, y1, z0], uv(b, a));
+      else pos9 ? quad(side, [x1, y0, b], [x1, y0, a], [x1, y1, a], [x1, y1, b], uv(-b, -a)) : quad(side, [x0, y0, a], [x0, y0, b], [x0, y1, b], [x0, y1, a], uv(a, b));
+    }
   }
   for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(P.trim, cx - 0.09 + (cx < cxH ? 0.05 : -0.05), cx + 0.09 + (cx < cxH ? 0.05 : -0.05), E + 0.32, H3, cz - 0.09 + (cz < czH ? 0.05 : -0.05), cz + 0.09 + (cz < czH ? 0.05 : -0.05), "yY");
   if (up) for (const [a0, a1, b0, b1] of [[x0, x1, z1, z1 + 0.05], [x0, x1, z0 - 0.05, z0], [x0 - 0.05, x0, z0, z1], [x1, x1 + 0.05, z0, z1]]) box(P.trim, a0, a1, up - 0.16, up + 0.04, b0, b1);
@@ -59248,7 +59318,21 @@ function buildHouse(g, L, rec, put4, S2, M2) {
     fb(P.trim, -hw, hw, yc - 0.025, yc + 0.025, 0.02, 0.055);
     fb(P.trim, -0.02, 0.02, yc, y1, 0.02, 0.045, "yY");
     const px = alongX ? u : wall + o * 0.02, pz = alongX ? wall + o * 0.02 : u;
-    roomPane(RP, I4, "home", hw * 2, y1 - y0, px, yc, pz, ry, own, y0 - w2.floor, 0.9);
+    if (w2.open && !w2.bath) {
+      /* the opening through the wall, then a sheet in the bottom half and two in the top */
+      const wi = wall + dir * wt;
+      fb(P.trim, -hw, hw, y0 - 0.012, y0, -wt, 0);
+      fb(P.trim, -hw, hw, y1, y1 + 0.012, -wt, 0);
+      fb(P.trim, -hw - 0.012, -hw, y0, y1, -wt, 0);
+      fb(P.trim, hw, hw + 0.012, y0, y1, -wt, 0);
+      paneRow9(RP, I4, hw * 2, yc - y0, px, (y0 + yc) / 2, pz, ry, 1, 20);
+      paneRow9(RP, I4, hw * 2, y1 - yc, px, (yc + y1) / 2, pz, ry, 2, 20);
+    } else {
+      /* frosted, or something stands right behind it and the blind's down */
+      const e9 = 0.012, V9 = (e, y) => alongX ? [u - e * dir * hw, y, wall + o * e9] : [wall + o * e9, y, u + e * dir * hw];
+      quad(w2.bath ? "#c3d5da" : "#d8d0be", V9(-1, y0), V9(1, y0), V9(1, y1), V9(-1, y1));
+      if (!w2.bath) for (let k = 1; k < 9; k++) fb("#b9b09c", -hw, hw, y0 + (y1 - y0) * k / 9, y0 + (y1 - y0) * k / 9 + 0.012, 0.012, 0.016);
+    }
     if (s === "f") for (const e of [-1, 1]) {
       const c = u + e * (hw + 0.32);
       if (Math.abs(c - L.doorX) < 1.3 && y0 < E + 2) continue;
@@ -59269,7 +59353,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
       /* frosted glass */
       const a = [-hw, y0], q = (e, y) => alongX ? [u + e * dir * hw, y, wi + dir * 6e-3] : [wi + dir * 6e-3, y, u - e * dir * hw];
       quad(["#dcecf0", "glow"], q(-1, a[1]), q(1, a[1]), q(1, y1), q(-1, y1));
-    } else roomPane(RI, I4, "out", hw * 2, y1 - y0, alongX ? u : wi + dir * 6e-3, yc, alongX ? wi + dir * 6e-3 : u, ry + Math.PI, "#ffffff", y0 - E, 1);
+    }
     const cloth = w2.floor > fy + 1 ? "#d9cdb8" : big ? "#8fa3a6" : "#c98f6c";
     if (w2.curtains && !w2.bath) {
       const top = y1 + 0.2, bot = w2.floor + 0.06, blk = L.props.some((p) => Math.abs(p.y0 - w2.floor) < 0.5 && !/^(rug|mat|pic|btv)$/.test(p.k) && (alongX ? p.x1 > u - hw - 0.4 && p.x0 < u + hw + 0.4 && (dir < 0 ? p.z1 > wi - 0.2 : p.z0 < wi + 0.2) : p.z1 > u - hw - 0.4 && p.z0 < u + hw + 0.4 && (dir < 0 ? p.x1 > wi - 0.2 : p.x0 < wi + 0.2))), yb = blk ? y0 - 0.12 : bot;
@@ -59305,7 +59389,14 @@ function buildHouse(g, L, rec, put4, S2, M2) {
           const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2;
           if (b - a < 0.02) continue;
           const r = rs.find((q) => ax ? m > q.x0 && m < q.x1 : m > q.z0 && m < q.z1);
-          const bath = r && r.k === "bath", wn = bath && wy0 < F3 + 0.1 ? F3 + 1.12 : wy0, strip = (c, y0, y1, d = 0, uv = 0) => {
+          const bath = r && r.k === "bath", wn = bath && wy0 < F3 + 0.1 ? F3 + 1.12 : wy0, strip = (c, y0, y1, d = 0, uv = 0, a = cuts[i], b = cuts[i + 1]) => {
+            if (ext && d === 0) {
+              const L9 = cut9(a, b, y0, y1, hole9(ax ? mid ? "f" : "b" : mid ? "r" : "l"));
+              if (L9.length !== 1 || L9[0][3] - L9[0][2] < y1 - y0 - 1e-3) {
+                for (const q of L9) strip(c, q[2], q[3], 1e-6, uv, q[0], q[1]);
+                return;
+              }
+            }
             const e = f + s * d, V3 = ax ? s > 0 ? [[a, y0, e], [b, y0, e], [b, y1, e], [a, y1, e]] : [[b, y0, e], [a, y0, e], [a, y1, e], [b, y1, e]] : s > 0 ? [[e, y0, b], [e, y0, a], [e, y1, a], [e, y1, b]] : [[e, y0, a], [e, y0, b], [e, y1, b], [e, y1, a]];
             quad(c, ...V3, uv ? V3.map((q) => [(ax ? q[0] : q[2]) / uv, (q[1] - F3) / uv]) : null);
           };
@@ -60109,7 +60200,7 @@ function buildHouse(g, L, rec, put4, S2, M2) {
   for (const [A, to] of [[RP, g], [RI, inside]]) for (const k in A) {
     const mg = mergeGeometries6(A[k], false);
     A[k].forEach((x) => x.dispose());
-    if (mg) to.add(new THREE16.Mesh(mg, roomMat(k.slice(5)))), geos5.push(mg);
+    if (mg) to.add(new THREE16.Mesh(mg, k === "pane9" ? paneMat9() : roomMat(k.slice(5)))), geos5.push(mg);
   }
   g.add(inside);
   g.userData.inside = inside;
@@ -61225,7 +61316,7 @@ var GarageSystem = class {
         if (!L) continue;
         const [lx, lz] = this.toLocal(o2, cp[12], cp[14]), ex = Math.max(L.x0 - lx, 0, lx - L.x1), ez = Math.max(L.z0 - lz, 0, lz - L.z1), v = o2.g.userData.inside;
         /* through the open front door you can see in from further away */
-        v.visible = hyp2(ex, ez) < (v.visible ? 3 : 0) + (lz > L.z1 ? 24 : 5);
+        v.visible = hyp2(ex, ez) < (v.visible ? 3 : 0) + (lz > L.z1 ? 24 : 21);
         chairShow9(o2);
         const fl = o2.g.userData.floors;
         if (fl && L.up) {
@@ -93364,6 +93455,16 @@ var PhoneOS = class {
     this.rr(SW3 / 2 - 80, SH4 - 26, 160, 10, 5);
     g.fillStyle = "rgba(255,255,255,.85)";
     g.fill();
+    if (this.padHi && !(this.api.vr && this.api.vr())) {
+      const [x, y, w2, h] = this.padHi;
+      this.rr(x + 2, y + 2, w2 - 4, h - 4, Math.min(30, h / 2.2));
+      g.strokeStyle = "rgba(0,0,0,.55)";
+      g.lineWidth = 9;
+      g.stroke();
+      g.strokeStyle = "#ffd34d";
+      g.lineWidth = 5;
+      g.stroke();
+    }
     if (this.cursor) {
       g.beginPath();
       g.arc(this.cursor.x, this.cursor.y, 16, 0, 6.283);
@@ -105823,7 +105924,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.25zm";
+var GAME_VER = "2026.12.25zn";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -117049,6 +117150,9 @@ function padPointer(on) {
   if (PADF9.on === on) return;
   PADF9.on = on;
   PADF9.el.hidden = !on;
+  PH9N.snap = false;
+  PH9N.app = "";
+  if (phoneOS && phoneOS.padHi) phoneOS.padHi = null, phoneOS.dirty = true;
   if (on) {
     padLetGo();
     const r = phoneScr && phoneScr.open_ && document.querySelector(".ph-body"), b = r && r.getBoundingClientRect();
@@ -117061,6 +117165,17 @@ function padPointer(on) {
 }
 function padPointerStep(P, dt) {
   const dz2 = (v2) => Math.abs(v2) < 0.14 ? 0 : (v2 - Math.sign(v2) * 0.14) / 0.86, sx = dz2(P.val("lx")), sy = dz2(P.val("ly")), k = Math.max(innerWidth, innerHeight) * 0.62 * dt * (P.down("rt") ? 1.8 : 1), m = hyp2(sx, sy);
+  if (m && PH9N.snap) {
+    /* the stick takes over: out comes the pointer again */
+    PH9N.snap = false;
+    if (phoneOS && phoneOS.padHi) phoneOS.padHi = null, phoneOS.dirty = true;
+  }
+  try {
+    padPhone9(P, performance.now());
+  } catch (e) {
+    if (!PH9N.err) PH9N.err = 1, console.warn("[overpass] pad on the phone", e);
+  }
+  if (PH9N.hid !== (PH9N.snap && !!(phoneScr && phoneScr.open_))) PH9N.hid = !PH9N.hid, PADF9.el.style.opacity = PH9N.hid ? "0" : "1";
   if (m) {
     PADF9.x = Math.max(2, Math.min(innerWidth - 3, PADF9.x + sx * m * k));
     PADF9.y = Math.max(2, Math.min(innerHeight - 3, PADF9.y + sy * m * k));
@@ -117098,7 +117213,7 @@ function padPointerStep(P, dt) {
     else at.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: PADF9.x, clientY: PADF9.y, deltaY: ry * 700 * dt }));
   }
   if (P.edge("b")) {
-    if (phoneScr && phoneScr.open_) phoneScr.toggle();
+    if (phoneScr && phoneScr.open_) padPhBack9();
     else if (PADF9.auto) {
       /* its own close button if it has one, or Escape */
       let q = document.elementFromPoint(innerWidth / 2, innerHeight * 0.45), x = null;
@@ -117108,6 +117223,110 @@ function padPointerStep(P, dt) {
     PADF9.man = false;
     PADF9.chk = 0;
   }
+}
+/* ---------- the D-pad on anything the pointer's out for. It hops from button to button: the phone keeps a list of where everything you can press is, and any other panel
+   has real buttons. The stick still moves the pointer freely ---------- */
+var PH9N = { snap: false, k: "", t: 0, chk: 0, x: 0, y: 0, app: "", hid: false };
+/* every place to land, in screen pixels: [x, y, w, h, the phone's own rectangle] */
+function padSpots9() {
+  const os = phoneOS;
+  if (phoneScr && phoneScr.open_ && os) {
+    const r = os.c.getBoundingClientRect(), kx = r.width / SW3, ky = r.height / SH4, out = [];
+    for (const q of os.regions || []) {
+      if (!q.fn || q.h < 12 || q.w < 12) continue;
+      out.push([r.left + (q.x + q.w / 2) * kx, r.top + (q.y + q.h / 2) * ky, q.w * kx, q.h * ky, q]);
+    }
+    return out;
+  }
+  return padTargets().map((o) => [o.x, o.y, o.r - o.l, o.b - o.t, o.el]);
+}
+function padLand9(s, quiet) {
+  if (!s) return;
+  PADF9.x = s[0];
+  PADF9.y = s[1];
+  PH9N.snap = true;
+  PH9N.x = s[0], PH9N.y = s[1];
+  const q = s[4];
+  if (phoneScr && phoneScr.open_ && phoneOS) phoneOS.padHi = [q.x, q.y, q.w, q.h], phoneOS.dirty = true;
+  else if (q && q.scrollIntoView) try {
+    q.scrollIntoView({ block: "nearest" });
+    const r = q.getBoundingClientRect();
+    PADF9.x = PH9N.x = r.left + r.width / 2, PADF9.y = PH9N.y = r.top + r.height / 2;
+  } catch {
+  }
+  PADF9.el.style.transform = `translate(${PADF9.x - 17}px,${PADF9.y - 17}px)`;
+  if (!quiet) padClick9();
+}
+/* the nearest one that way: straight ahead beats close by */
+function padHop9(dx, dy, L) {
+  const x = PADF9.x, y = PADF9.y, here = L.filter((s) => Math.abs(s[0] - x) < s[2] / 2 + 1 && Math.abs(s[1] - y) < s[3] / 2 + 1).sort((a, b) => a[2] * a[3] - b[2] * b[3])[0], c = here || [x, y, 0, 0];
+  let best = null, bs = 1e9;
+  for (const s of L) {
+    if (s === here) continue;
+    const go = dx ? (s[0] - c[0]) * dx : (s[1] - c[1]) * dy;
+    if (go < 4) continue;
+    const side = Math.max(0, dx ? Math.abs(s[1] - c[1]) - (s[3] + c[3]) / 2 : Math.abs(s[0] - c[0]) - (s[2] + c[2]) / 2), mid = dx ? Math.abs(s[1] - c[1]) : Math.abs(s[0] - c[0]), gap = Math.max(0, go - (dx ? s[2] + c[2] : s[3] + c[3]) / 2), v = gap + side * 2.4 + mid * 0.25 + (side > 0 && dx ? 400 : 0);
+    if (v < bs) bs = v, best = s;
+  }
+  return best;
+}
+/* where to start on a new page: the top left thing that isn't the way back */
+function padFirst9(L) {
+  const A = L.filter((s) => !(s[4] && s[4].x === 0 && s[4].y === 70));
+  return (A.length ? A : L).slice().sort((a, b) => Math.round((a[1] - b[1]) / 12) || a[0] - b[0])[0];
+}
+function padPhone9(P, now) {
+  const os = phoneOS, on = !!(phoneScr && phoneScr.open_ && os), N9 = PH9N;
+  /* the arrows, repeating while they're held. The press that opened the phone doesn't count */
+  const dx = P.down("right") ? 1 : P.down("left") ? -1 : 0, dy = dx ? 0 : P.down("down") ? 1 : P.down("up") ? -1 : 0, k = dx + "," + dy, page = on ? [os.app, os.view, !!os.thread, !!os.call].join() : "";
+  if (on && page !== N9.app) {
+    /* a new page: go to the first thing on it, once it's been drawn */
+    if (os.dirty) return;
+    const was = N9.app;
+    N9.app = page;
+    N9.k = k;
+    if (was === "" || N9.snap) {
+      const L = padSpots9();
+      if (L.length) padLand9(padFirst9(L), true);
+    }
+  } else if (!on) N9.app = "";
+  if (k === "0,0") N9.k = "";
+  else if (k !== N9.k || now > N9.t) {
+    N9.t = now + (k !== N9.k ? 330 : 105);
+    N9.k = k;
+    const L = padSpots9(), s = padHop9(dx, dy, L);
+    if (s) padLand9(s);
+    else if (!N9.snap && L.length) padLand9(padFirst9(L));
+  }
+  /* what's lit up went away (a button that's done its job): the nearest one to it */
+  if (on && N9.snap && now > N9.chk && !os.dirty) {
+    N9.chk = now + 200;
+    const L = padSpots9();
+    if (L.length && !L.some((s) => Math.abs(s[0] - PADF9.x) < s[2] / 2 && Math.abs(s[1] - PADF9.y) < s[3] / 2)) padLand9(L.reduce((a, b) => hyp2(b[0] - PADF9.x, b[1] - PADF9.y) < hyp2(a[0] - PADF9.x, a[1] - PADF9.y) ? b : a), true);
+  }
+  if (!on) return;
+  /* on the keypad: X rubs one out, Y rings it */
+  if (os.app === "call" && os.view === "keypad" && !os.call) {
+    if (P.edge("x") && os.dialNum) os.dialNum = os.dialNum.slice(0, -1), os.dirty = true, padClick9();
+    if (P.edge("y") && os.dialNum) os.tap(SW3 / 2, 900);
+  }
+  /* pages: the bumpers turn them where there are any */
+  if (os.app === "settings" && !os.view && (P.edge("lb") || P.edge("rb"))) os.tap(P.edge("lb") ? 95 : 445, 920);
+}
+/* B on the phone: back a page, and away with it once you're home */
+function padPhBack9() {
+  const os = phoneOS;
+  PH9N.snap = true;
+  if (os.call) os.call = null;
+  else if (os.app === "home") return phoneScr.toggle();
+  else {
+    const L = (os.regions || []).filter((r) => r.x === 0 && r.y === 70 && r.fn);
+    if (os.view && !os.thread && L.length < 2) os.view = null;
+    else if (L.length) L[L.length - 1].fn();
+    else os.home();
+  }
+  os.dirty = true;
+  padClick9();
 }
 /* the right stick as a look: gentle near the middle, quick at the edge, and as fast as you've asked for in the settings */
 function padLook9(rx, ry) {
@@ -117212,10 +117431,10 @@ function padGuide(show2) {
   const row = (g, t2, dim) => `<div class="pr${dim ? " dim" : ""}">${g}<span>${t2}</span></div>`;
   const own = (k) => !!myStunt[k], fly = flyOn(), wet = !!W2.onWater || !!W2.dive;
   const gm = padGame(), stop9 = !foot && mode === "world" && Math.abs(player.speed || 0) < 1.2;
-  const key2 = [on, PADF9.on, !!(garage && garage.building), !!(garage && garage.sel), !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
+  const key2 = [on, PADF9.on, !!(phoneScr && phoneScr.open_), !!(foot && foot.jet), !!(garage && garage.building), !!(garage && garage.sel), !!foot, !!(foot && foot.swim), gm, stop9, !!gps.active, own("roll"), own("flip"), own("bflip"), own("jump"), own("side"), fly, wet, !!W2.dive, subOn(), onIceNow(), !!world.frozen].join();
   if (on && key2 !== padGuideKey) {
     padGuideKey = key2;
-    padGuideEl.innerHTML = garage && garage.building ? row(glyph("lx"), "Move") + row(glyph("a"), garage.sel ? "Build it here" : "Pick this spot") + row(glyph("x"), "Turn it") + row(glyph("lt") + glyph("rt"), "Zoom") + row(glyph("b"), "Cancel") : PADF9.on ? row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.swim ? "Swim up (hold)" : "Jump") + row(glyph("b"), foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("rx"), "Look around") + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
+    padGuideEl.innerHTML = garage && garage.building ? row(glyph("lx"), "Move") + row(glyph("a"), garage.sel ? "Build it here" : "Pick this spot") + row(glyph("x"), "Turn it") + row(glyph("lt") + glyph("rt"), "Zoom") + row(glyph("b"), "Cancel") : PADF9.on ? row(glyph("dpad"), "Next button") + row(glyph("lx"), "Move the pointer") + row(glyph("a"), "Tap") + row(glyph("ry"), "Scroll") + row(glyph("b"), phoneScr && phoneScr.open_ ? "Back" : "Close") : gm ? row(glyph("lx"), "Aim") + row(glyph("a"), "Go (hold for power)") + row(glyph("x"), "OK") + row(glyph("y"), "View") + row(glyph("b"), "Leave") + row(glyph("l3") + glyph("r3"), "Pointer") : foot ? row(glyph("lx"), "Walk") + row(glyph("rx"), "Look") + row(glyph("lt"), foot.jet ? "Flat out" : "Run") + row(glyph("rt"), "Hit · shoot") + row(glyph("a"), foot.jet ? "Climb (hold)" : foot.swim ? "Swim up (hold)" : S.jet9 ? "Jump · hold: fly" : "Jump") + row(glyph("b"), foot.jet ? "Sink (hold)" : foot.swim ? "Dive (hold)" : "Crouch") + row(glyph("y"), "Get in · use") + row(glyph("x"), "Buy · eat") + row(glyph("lb"), "Pocket") + row(glyph("rb"), "Weapon") + row(glyph("up"), "Phone") + row(glyph("r3"), "First person") + row(glyph("l3") + glyph("r3"), "Pointer") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map") : row(glyph("rt"), "Gas") + row(glyph("lt"), "Brake") + row(glyph("lx"), "Steer") + row(glyph("a"), "Nitro") + row(glyph("b"), "Drift") + row(glyph("x"), "Fire") + row(glyph("y"), stop9 ? "Get out · hold: lights" : "Camera · hold: lights") + row(glyph("lb"), "Barrel roll", !own("roll")) + row(glyph("rb"), "Front flip", !own("flip")) + row(glyph("ly") + glyph("rb"), "Back flip (stick back)", !own("bflip")) + row(glyph("rx"), "Look around") + row(glyph("l3"), "Jump", !own("jump")) + row(glyph("r3"), "Two-wheeler", !own("side")) + (fly || W2.dive ? row(glyph("ry"), W2.dive ? "Rise · sink" : "Nose up · down") : "") + row(glyph("up"), "Horn · hold: phone") + row(glyph("down"), W2.dive ? world.frozen ? "Surface / burn through" : "Surface (near the top)" : onIceNow() ? "Cut the ice" : "Dive", onIceNow() ? !myCutter.own : !wet || !subOn()) + row(glyph("left"), "Reset car") + row(glyph("right"), fly ? "Land" : "Fly") + row(glyph("start"), "Pause") + row(glyph("back"), gps.active ? "Map · hold: cancel route" : "Map · hold: hide guide");
   }
   if (padGuideEl.hidden === on) padGuideEl.hidden = !on;
   let hint = "";
@@ -120916,7 +121135,7 @@ function rsqDrop9() {
   }
 }
 /* are you somewhere an ambulance can't get to, or that you shouldn't be moved from? */
-var rsqStay9 = () => foot ? !!(foot.room || foot.tram || foot.anim || foot.chute || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y)) : !!(player.fly || player.air || W2.sink || garage?.busy || isPed(player.model));
+var rsqStay9 = () => foot ? !!(foot.room || foot.tram || foot.anim || foot.chute || foot.jet || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y)) : !!(player.fly || player.air || W2.sink || garage?.busy || isPed(player.model));
 function rsqStart9() {
   if (RSQ9) rsqDrop9();
   RSQ9 = { t: 0, ph: "down", crew: [], c: null, W9: null };
@@ -121008,7 +121227,7 @@ function rescueStep9(dt) {
     R.ph = "wait";
     R.stay = rsqStay9() || world.mw;
     const me = foot || player, dry = foot && !foot.swim && !footWet(foot.x, foot.z, foot.y);
-    if (R.stay && (!foot || foot.tram || foot.anim || foot.chute)) {
+    if (R.stay && (!foot || foot.tram || foot.anim || foot.chute || foot.jet)) {
       R.ph = "alone";
       return;
     }
@@ -122798,12 +123017,12 @@ addEventListener("blur", () => {
       e.preventDefault();
       e.stopPropagation();
       Audio2.init();
-      if (foot && foot.swim) touchKeys.fDn = true;
+      if (foot && (foot.swim || foot.jet)) touchKeys.fDn = true;
       if (foot) setSneak(!foot.sneak);
     });
     const jb = $("#fJump");
     if (jb) jb.addEventListener("pointerdown", () => {
-      if (foot && foot.swim) touchKeys.fUp = true;
+      if (foot && (foot.swim || S.jet9)) touchKeys.fUp = true;
     });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) {
       if (cb) cb.addEventListener(ev, () => touchKeys.fDn = false);
@@ -123652,6 +123871,11 @@ function yButton(v) {
 function footToggle() {
   if (W2.downT > 0) return;
   if (foot && foot.chute) return chuteOpen();
+  if (foot && foot.jet && !foot.jet.stand) {
+    foot.jet.land = true;
+    hudMsg("🚀 COMING DOWN", 1000);
+    return;
+  }
   if (foot && (foot.tmb || foot.chr9)) return;
   if (foot) return footEnter();
   if (chuteCan()) return bailOut();
@@ -125237,6 +125461,11 @@ function footMove(dt, mx, my, h, top) {
     chuteStep(dt, mx, my, h);
     return;
   }
+  if (foot.jet) {
+    jetStep(dt, mx, my, h, top);
+    return;
+  }
+  if (S.jet9) jetWatch9(dt);
   if (foot.tram) {
     tramWalk(dt, mx, my, h, top);
     return;
@@ -131702,7 +131931,7 @@ function heistStep(dt) {
 }
 var LOOKOUT_BACK = 10 * 6e4;
 function setSneak(on) {
-  if (!foot) return;
+  if (!foot || on && foot.jet) return;
   if (on && foot.swim) return diveTap9(1);
   foot.sneak = !!on;
   const b = $("#fCrouch");
@@ -133893,6 +134122,7 @@ function clerkStep(dt) {
   } else if (!t2) W2.robHintT = 0;
 }
 function footJump() {
+  if (foot && foot.jet) return;
   if (foot && foot.chute) return chuteOpen();
   if (!foot || foot.jy > 0 || foot.anim || foot.vlt || foot.tmb || foot.chr9) return;
   if (foot.swim) {
@@ -134411,7 +134641,7 @@ function footCamStep(dt) {
   if (footCam.pitch < -0.35) footCam.pitch = -0.35;
   const tx2 = foot.x, ty = foot.y + foot.jy + 1.45, tz = foot.z, cp = Math.cos(footCam.pitch), inside = (foot.room && (foot.room.kind === "den" || foot.room.kind === "airport" || foot.room.kind === "mall") ? { p: foot.room, sh: foot.room.shop } : null) || shopAt(foot.x, foot.z, 0.2) || wicAt(foot.x, foot.z, 0.2);
   const hf = !foot.room && garage && garage.floorAt ? garage.floorAt(foot.x, foot.z, foot.y) : null;
-  let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : foot.van ? Math.min(footCam.dist, 2.3) : footCam.dist;
+  let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : foot.van ? Math.min(footCam.dist, 2.3) : foot.jet && !foot.jet.stand ? Math.max(footCam.dist, 4.4 + foot.jet.hs * 0.07) : footCam.dist;
   if (foot.room && foot.room.kind === "den") dist = Math.max(0.55, Math.min(dist, denReach9(tx2, tz, -Math.sin(footCam.yaw), -Math.cos(footCam.yaw), dist * cp) / Math.max(0.35, cp) - 0.2));
   else if (!foot.tram) {
     const sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, sy = Math.sin(footCam.pitch);
@@ -134621,7 +134851,7 @@ function footBody(dt) {
     d.carry = cw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim && !foot.dump && !foot.atm && !foot.mbx && !foot.van && !(foot.cuffK > 0) && !hh && !W2.swingP && !W2.sitP ? cw.id : null;
     d.gunPitch = aimPitch;
   }
-  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
+  const P = standPose(d, foot.ph, foot.swim ? 0 : foot.sp, foot.jet && foot.jet.stand ? 0 : foot.jy, foot.mel, !foot.dump && (footAiming() || fpGun) ? footWeapon().id : false, 0, crOk, foot.dump && foot.dump.m ? foot.dump.m.lean : null, fpv ? 0 : foot.bank);
   if (aimPitch && (footAiming() || fpGun) && !foot.mel) {
     /* tilt both hands up or down about the shoulders */
     const c = Math.cos(aimPitch), sn = Math.sin(aimPitch);
@@ -134688,6 +134918,14 @@ function footBody(dt) {
       d.g.rotation.set(o9 ? -0.08 : Math.min(1.1, foot.chute.t * 1.2), h, o9 ? -foot.chute.sway : 0, "YXZ");
     }
     foot.leanNet = P.lean;
+    const J9 = foot.jet;
+    if (J9 && !J9.stand) {
+      if (!(foot.gunT > 0) && !footAiming()) jetPose9(d, J9, dt), foot.armsNet[0].copy(_wa2[0]), foot.armsNet[1].copy(_wa2[1]);
+      d.g.position.y += Math.sin(performance.now() / 420) * 0.05;
+      d.g.rotation.set(J9.lean, h, J9.bank, "YXZ");
+      foot.leanNet = J9.lean;
+    }
+    jetWear9(d, !!(S.jet9 || J9) && !W2.sleep && !W2.showerP && !foot.swim, J9 ? J9.k : 0);
   }
   if (W2.sleep) foot.bed9 = true;
   else if (!(foot.down > 0)) foot.bed9 = false;
@@ -140220,7 +140458,7 @@ function vrNet() {
   if (foot && !vr.presenting && mode === "world") {
     const h = foot.body ?? foot.yaw, [la, lo] = world.unproj(foot.x, foot.z), A = foot.armsNet || _wa2, m = foot.mel;
     const kick = m && m.k === "kick" ? Math.sin(Math.PI * Math.min(1, m.t / m.T * 1.4)) : 0;
-    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx(), foot.tmb ? +(1 + foot.tmb.ang % 6.283185).toFixed(2) : foot.down > 0.5 && !foot.bed9 && !foot.swim ? 20 : 0, attOf9(pack, pack.eq)], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
+    return { vp: [2, h, 0, +((myWalker && myWalker.d.standH || 1.64) - (foot.anim || foot.swim ? 0 : foot.crouch || 0)).toFixed(2), A[1].x, A[1].y, A[1].z, A[0].x, A[0].y, A[0].z, +(foot.leanNet ?? 0.03).toFixed(2), +kick.toFixed(2), +(foot.phK || 0).toFixed(2), food.held ? ITEMS.findIndex((m2) => m2.id === food.held) + 1 : 0, handIdx(), foot.tmb ? +(1 + foot.tmb.ang % 6.283185).toFixed(2) : foot.down > 0.5 && !foot.bed9 && !foot.swim ? 20 : foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq)], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jy, foot.room ? 1 : 0, ...tramNet(foot.x, foot.z, h)] };
   }
   if (!vr.presenting || mode !== "world" || !vr.rig.parent) return {};
   camera.getWorldPosition(_vpH);
@@ -140232,11 +140470,11 @@ function vrNet() {
   }
   const pitch = Math.asin(Math.max(-1, Math.min(1, _vpD.y)));
   if (foot) {
-    const h = Math.atan2(_vpD.x, _vpD.z), c = Math.cos(h), sn = Math.sin(h), eye2 = _vpH.y - foot.y;
+    const h = Math.atan2(_vpD.x, _vpD.z), c = Math.cos(h), sn = Math.sin(h), eye2 = _vpH.y - foot.y - (foot.jet ? foot.jy : 0);
     const loc2 = (p) => p ? [(p.x - _vpH.x) * c - (p.z - _vpH.z) * sn, p.y - _vpH.y, (p.x - _vpH.x) * sn + (p.z - _vpH.z) * c] : [0, -9, 0];
     const [la, lo] = world.unproj(_vpH.x, _vpH.z);
     const fi = food.held ? ITEMS.findIndex((m) => m.id === food.held) + 1 : 0, gi = handIdx();
-    return { vp: fi || gi ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), 0, 0, 0, fi, gi, 0, attOf9(pack, pack.eq)] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
+    return { vp: fi || gi || S.jet9 ? [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1]), foot.jet ? foot.jet.lean * 0.4 : 0, 0, 0, fi, gi, foot.jet ? +(30 + foot.jet.k).toFixed(2) : S.jet9 && !foot.swim ? 29.5 : 0, attOf9(pack, pack.eq)] : [2, h, pitch, eye2, ...loc2(hands[0]), ...loc2(hands[1])], fw: [la, lo, foot.swim ? -10 - (foot.dv || 0) : foot.jet ? foot.jy : 0, foot.room ? 1 : 0, ...tramNet(_vpH.x, _vpH.z, h)] };
   }
   const mesh = vr.rig.parent;
   if (!mesh || mesh === scene) return {};
@@ -140495,7 +140733,10 @@ function walkerStep(r, id, look, vp, fw, dt) {
     /* rolling out of a car, or knocked flying */
     const fx9 = vp[15] || 0, h9 = Math.max(1e-3, dt), vx9 = (W22.x - (W22.lx9 ?? W22.x)) / h9, vz9 = (W22.z - (W22.lz9 ?? W22.z)) / h9;
     W22.lx9 = W22.x, W22.lz9 = W22.z;
-    W22.dn9 = fx9 >= 20 && !tc && !RP ? 1 : Math.max(0, Math.min(0.6, W22.dn9 || 0) - dt);
+    /* a jetpack: on their back, and lit if they're up */
+    if (fx9 >= 29 || d.jet9) jetWear9(d, fx9 >= 29, Math.max(0, fx9 - 30));
+    if (fx9 >= 30 && (fw[2] || 0) > 0.3 && fx9 > 30.1) jetPose9(d, W22.jp9 || (W22.jp9 = { hs: 0 }), dt), W22.jp9.hs += (Math.min(34, hyp2(vx9, vz9)) - W22.jp9.hs) * Math.min(1, dt * 3);
+    W22.dn9 = fx9 >= 20 && fx9 < 29 && !tc && !RP ? 1 : Math.max(0, Math.min(0.6, W22.dn9 || 0) - dt);
     limpMe9(W22, d, dt, { dn: W22.dn9, x: W22.x, y: W22.y, z: W22.z, vx: Math.max(-14, Math.min(14, vx9)), vy: 1.5, vz: Math.max(-14, Math.min(14, vz9)) });
     const ro9 = fx9 >= 1 && fx9 < 8;
     if (ro9 || W22.rk9 > 0.02) {
@@ -140595,7 +140836,7 @@ function ensureCockpit() {
     if (W2.flight) vr.place(scene, W2.flight.eye[0], W2.flight.eye[1], W2.flight.eye[2], 0);
     else if (W2.swingP && W2.swingP.sy != null) vr.place(scene, W2.swingP.sx, W2.swingP.sy + 0.8, W2.swingP.sz, foot.yaw);
     else if (W2.sitP && W2.sitP.hx != null) vr.place(scene, W2.sitP.hx, W2.sitP.y + 0.8, W2.sitP.hz, foot.yaw);
-    else vr.place(scene, foot.x, foot.y + (foot.chute ? foot.jy : 0) + FOOT_EYE, foot.z, foot.yaw);
+    else vr.place(scene, foot.x, foot.y + (foot.chute || foot.jet ? foot.jy : 0) + FOOT_EYE, foot.z, foot.yaw);
   }
   return want;
 }
@@ -141865,7 +142106,7 @@ function valetDeliver(quiet) {
   }
   hudMsg("🚗 YOUR CAR'S HERE · OUT ON THE ROAD", 2400);
 }
-var CHEAT_NAMES = { "8023242575": ["GitMoneyFast", "802-324-2575"], "435763757": ["GetRidOf911", "435-763-757"], "87235937": ["Uraflyer", "872-359-37"], "8588872482": ["uluvuragua", "858-887-2482"] };
+var CHEAT_NAMES = { "5555387225": ["Jetpack", "555-538-7225"], "8023242575": ["GitMoneyFast", "802-324-2575"], "435763757": ["GetRidOf911", "435-763-757"], "87235937": ["Uraflyer", "872-359-37"], "8588872482": ["uluvuragua", "858-887-2482"] };
 var contacts = [];
 try {
   contacts = JSON.parse(localStorage.getItem("osm.contacts.v1") || "[]").filter((c) => c && CHEAT_NAMES[c.n]);
@@ -142382,7 +142623,7 @@ function chuteFrame(dt) {
     chutePlace(CHUTE.mine, foot.x, C2.alt, foot.z, foot.body ?? foot.yaw, C2.k, -C2.sway);
   } else if (CHUTE.mine && CHUTE.mine.parent) CHUTE.mine.parent.remove(CHUTE.mine);
   for (const [id, r] of W2.remotes) {
-    const pl = net.players.get(id), up9 = r.walker && pl && pl.fw ? pl.fw[2] || 0 : 0;
+    const pl = net.players.get(id), up9 = r.walker && pl && pl.fw && !(pl.vp && pl.vp[15] >= 30) ? pl.fw[2] || 0 : 0;
     let q = CHUTE.others.get(id);
     if (up9 > 5 || q && up9 > 0.5) {
       if (!q) CHUTE.others.set(id, q = { m: chuteMesh(), k: 0, y: up9, v: -40 });
@@ -142435,6 +142676,369 @@ function chuteFrame(dt) {
     }
     player.sync(0);
   }
+}
+/* ---------- the jetpack. Dial 555-538-7225 (that's JET-PACK) and it's on your back until you dial it again. Jump and hold to light it; hold to climb, crouch to
+   sink, let go and it hovers. Run goes flat out. Come down on a roof and you can walk about up there. The whole pack is one shape and one draw, the flames one more,
+   and those only while it's lit ---------- */
+var JET9 = { g: null, m: null, f: null, fm: null, hold: 0, dial: "5555387225" };
+function jetGeo9() {
+  const P = [], C9 = [], I3 = [], lin = (h, k = 1) => {
+    const c = new THREE76.Color(h);
+    return [c.r * k, c.g * k, c.b * k];
+  }, v = (x, y, z, c) => {
+    P.push(x, y, z);
+    C9.push(...c);
+    return P.length / 3 - 1;
+  };
+  /* rings up a pole at (x, z): [radius, height, colour] */
+  const turn = (x, z, rows, n) => {
+    let was = null;
+    rows.forEach(([r, y, c], j) => {
+      const L = [];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        L.push(v(x + Math.sin(a) * r, y, z + Math.cos(a) * r, c));
+      }
+      if (was) L.forEach((q, i) => {
+        const k = (i + 1) % n;
+        I3.push(was[i], L[k], L[i], was[i], was[k], L[k]);
+      });
+      /* a new colour starts on its own ring, so the line between them is sharp */
+      was = rows[j + 1] && rows[j + 1][2] !== c ? L.map((q) => v(P[q * 3], P[q * 3 + 1], P[q * 3 + 2], rows[j + 1][2])) : L;
+    });
+  }, box = (x0, x1, y0, y1, z0, z1, c, top = [0, 0]) => {
+    /* top: how much narrower it gets (across, deep) */
+    const [tx, tz] = top, Q = [[x0, y0, z1], [x1, y0, z1], [x1 - tx, y1, z1 - tz], [x0 + tx, y1, z1 - tz], [x0, y0, z0], [x1, y0, z0], [x1 - tx, y1, z0 + tz], [x0 + tx, y1, z0 + tz]];
+    for (const [f, k] of [[[0, 1, 2, 3], 1], [[5, 4, 7, 6], 0.92], [[1, 5, 6, 2], 0.96], [[4, 0, 3, 7], 0.96], [[3, 2, 6, 7], 1.08], [[4, 5, 1, 0], 0.7]]) {
+      const b = f.map((i) => v(...Q[i], c.map((e) => e * k)));
+      I3.push(b[0], b[1], b[2], b[0], b[2], b[3]);
+    }
+  };
+  const W3 = lin("#eceff2"), R5 = lin("#d8342b"), D3 = lin("#23262c"), M5 = lin("#9aa1aa"), K = lin("#4b5058"), G = lin("#ffb52e"), H3 = lin("#101216"), Z2 = -0.265;
+  for (const s of [-1, 1]) {
+    /* a tank: domed, white, with a red band, on a flared nozzle */
+    turn(s * 0.108, Z2, [[0.012, -0.142, M5], [0.03, -0.15, M5], [0.034, -0.168, M5], [0.06, -0.182, R5], [0.081, -0.212, R5], [0.087, -0.245, R5], [0.087, -0.27, R5], [0.087, -0.27, W3], [0.088, -0.48, W3], [0.088, -0.48, D3], [0.088, -0.505, D3], [0.088, -0.505, W3], [0.083, -0.56, W3], [0.066, -0.59, W3], [0.045, -0.6, M5], [0.038, -0.615, M5], [0.05, -0.65, M5], [0.064, -0.695, K], [0.055, -0.69, H3], [0.012, -0.635, H3]], 12);
+    /* a fin, a hose, and the arm with the stick you hold */
+    box(s * 0.19 - 0.006, s * 0.19 + 0.006, -0.56, -0.42, Z2 - 0.075, Z2 + 0.02, R5, [0, 0.03]);
+    box(s * 0.215 - 0.013, s * 0.215 + 0.013, -0.565, -0.54, Z2, 0.2, D3);
+    box(s * 0.215 - 0.02, s * 0.215 + 0.02, -0.575, -0.53, 0.2, 0.235, K);
+    turn(s * 0.215, 0.217, [[1e-3, -0.448, R5], [0.014, -0.45, R5], [0.014, -0.462, R5], [0.017, -0.464, D3], [0.017, -0.545, D3]], 6);
+    /* a strap over the shoulder: up the back, over, and down the front */
+    let was = null;
+    for (const [y, z] of [[-0.42, -0.15], [-0.26, -0.155], [-0.185, -0.1], [-0.158, -0.02], [-0.18, 0.05], [-0.26, 0.096], [-0.4, 0.114], [-0.5, 0.104]]) {
+      const x = s * (0.115 - 0.02 * Math.max(0, (y + 0.3) * 4)), L = [v(x - 0.021, y, z, D3), v(x + 0.021, y, z, D3)];
+      if (was) I3.push(was[0], was[1], L[1], was[0], L[1], L[0]);
+      was = L;
+    }
+    box(s * 0.115 - 0.024, s * 0.115 + 0.024, -0.36, -0.325, 0.1, 0.12, M5);
+  }
+  /* the frame between them, with a dial and a warning light, and the belt across the front */
+  box(-0.075, 0.075, -0.55, -0.2, Z2 - 0.03, -0.14, D3, [0.012, 0.012]);
+  box(-0.045, 0.045, -0.36, -0.25, Z2 - 0.043, Z2 - 0.028, K);
+  box(-0.03, 0.03, -0.44, -0.4, Z2 - 0.04, Z2 - 0.028, G);
+  box(-0.14, 0.14, -0.475, -0.44, 0.1, 0.112, D3);
+  box(-0.03, 0.03, -0.485, -0.43, 0.104, 0.12, M5);
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE76.Float32BufferAttribute(C9, 3));
+  g.setIndex(I3);
+  g.computeVertexNormals();
+  return g;
+}
+/* two flames, each a hot core in an orange sleeve, hanging from y = 0 so they can be stretched */
+function jetFire9() {
+  const P = [], C9 = [], I3 = [];
+  for (const s of [-1, 1]) for (const [r, l, c0, c1] of [[0.05, 1, [1, 0.42, 0.06], [0.25, 0.02, 0]], [0.028, 0.62, [0.75, 0.85, 1], [0.5, 0.3, 0.1]]]) {
+    const b = P.length / 3, n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r;
+      P.push(s * 0.108 + x, 0, z, s * 0.108 + x * 1.15, -0.22 * l, z * 1.15);
+      C9.push(...c0, ...c0.map((e, k) => e * 0.7 + c1[k] * 0.3));
+    }
+    P.push(s * 0.108, -l, 0);
+    C9.push(...c1.map((e) => e * 0.2));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = b + i * 2, q = b + j * 2;
+      I3.push(p, p + 1, q + 1, p, q + 1, q, p + 1, b + n * 2, q + 1);
+    }
+  }
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE76.Float32BufferAttribute(C9, 3));
+  g.setIndex(I3);
+  return g;
+}
+/* put it on somebody (or take it off). k: how hard it's burning */
+function jetWear9(d, on, k = 0) {
+  let m = d.jet9;
+  if (!on) {
+    if (m && m.parent) m.parent.remove(m);
+    return;
+  }
+  if (!m) {
+    if (!JET9.g) {
+      JET9.g = jetGeo9();
+      JET9.f = jetFire9();
+      JET9.m = new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.25, side: THREE76.DoubleSide });
+      JET9.fm = new THREE76.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE76.AdditiveBlending, depthWrite: false, side: THREE76.DoubleSide, toneMapped: false });
+    }
+    m = d.jet9 = new THREE76.Mesh(JET9.g, JET9.m);
+    m.castShadow = true;
+    m.name = "jetpack";
+    const f = m.userData.f9 = new THREE76.Mesh(JET9.f, JET9.fm);
+    f.position.set(0, -0.68, -0.265);
+    m.add(f);
+  }
+  if (m.parent !== d.g) d.g.add(m);
+  const f = m.userData.f9;
+  f.visible = k > 0.04;
+  if (f.visible) f.scale.set(1, (0.16 + 0.62 * k) * (0.85 + Math.random() * 0.3), 1);
+}
+/* flown: hands on the sticks, legs hanging back, leaning the way you're going */
+function jetPose9(d, J, dt) {
+  const w2 = J.wob = (J.wob || 0) + dt, q = Math.min(1, J.hs / 26);
+  d.walk && d.walk(0, 0);
+  d.leg(0, 0.22 - 0.55 * q + 0.05 * Math.sin(w2 * 2.1), 0.42 + 0.35 * q + 0.06 * Math.sin(w2 * 1.7));
+  d.leg(1, -0.06 - 0.42 * q + 0.05 * Math.sin(w2 * 1.8 + 1), 0.55 + 0.25 * q + 0.06 * Math.sin(w2 * 2.3));
+  _wa2.tuck = 0;
+  _wa2[0].set(-0.215, -0.49, 0.2);
+  _wa2[1].set(0.215, -0.49, 0.2);
+  d.setArms(_wa2);
+}
+function jetToggle9() {
+  const on = !S.jet9;
+  S.jet9 = on;
+  try {
+    saveSettings();
+  } catch {
+  }
+  if (!on && foot && foot.jet) foot.jet.land = true;
+  if (on) setTimeout(() => hudMsg(vr.presenting ? "🚀 JETPACK · RIGHT STICK UP TO FLY, DOWN TO SINK" : !foot ? "🚀 JETPACK · GET OUT, THEN JUMP AND HOLD" : W2.padUsed && document.body.classList.contains("pad") ? "🚀 JETPACK · JUMP AND HOLD A · B TO SINK" : COARSE_MQ.matches ? "🚀 JETPACK · JUMP AND KEEP HOLDING · CROUCH TO SINK" : "🚀 JETPACK · JUMP AND HOLD SPACE · C TO SINK", 4200), 1500);
+  return on ? "Jetpack · it's on your back" : "Jetpack · back in the shed";
+}
+var jetIn9 = () => {
+  const q = diveIn9();
+  return q || (keys.KeyC ? 1 : 0);
+};
+/* waiting to be lit: up in the air and still holding jump */
+function jetWatch9(dt) {
+  const up9 = S.jet9 && jetIn9() < 0 && (foot.jy > 0.05 || foot.swim || vr.presenting);
+  JET9.hold = up9 ? JET9.hold + dt : 0;
+  if (JET9.hold < (foot.swim ? 0.7 : vr.presenting ? 0.3 : 0.16)) return;
+  JET9.hold = 0;
+  if (foot.room || foot.tram || foot.anim || foot.vlt || foot.tmb || foot.chr9 || foot.down > 0 || foot.van || W2.sitP || W2.swingP || W2.escP || W2.showerP || foot.dv > 0.5 || garage && garage.floorAt && garage.floorAt(foot.x, foot.z, foot.y) || world.interiorAt && world.interiorAt(foot.x, foot.z, -0.3) || wicAt(foot.x, foot.z, -0.4)) {
+    hudMsg("🚀 NOT INDOORS!", 1200);
+    return;
+  }
+  const a = foot.dir ?? foot.body ?? foot.yaw, sp2 = foot.sp || 0;
+  setSneak(false);
+  foot.crouch = 0;
+  if (foot.swim) foot.swim = false, foot.dv = 0;
+  foot.jet = { alt: foot.y + (foot.jy || 0), vx: Math.sin(a) * sp2, vz: Math.cos(a) * sp2, vy: Math.max(2.5, foot.jv || 0), t: 0, k: 1, hs: 0, lean: 0, bank: 0, stand: false, land: false, snd: 0, fx: 0 };
+  foot.jv = 0;
+  try {
+    Audio2.whoosh ? Audio2.whoosh(0.5) : Audio2.air && Audio2.air(true);
+    vr.presenting && vr.pulse(0.6, 120);
+  } catch {
+  }
+}
+/* the roof under you, if there's one you could stand on */
+function jetRoof9(x, z, alt) {
+  if (world.mw) return null;
+  const c = world.collide(x, z, 0.05, null);
+  if (!c) return null;
+  const top = c.top ?? world.elev.at(x, z) + 9;
+  return Number.isFinite(top) && top <= alt + 0.7 ? top : null;
+}
+function jetStep(dt, mx, my, h, top) {
+  const J = foot.jet;
+  if (foot.room || foot.down > 0 || foot.tram) {
+    foot.jv = Math.min(0, J.vy);
+    foot.jet = null;
+    return;
+  }
+  const m = Math.min(1, hyp2(mx, my)), l = Math.max(1, hyp2(mx, my)), wx = m > 0.05 ? (Math.sin(h) * my - Math.cos(h) * mx) / l : 0, wz = m > 0.05 ? (Math.cos(h) * my + Math.sin(h) * mx) / l : 0, k9 = jetIn9(), run2 = vr.presenting ? top > 3 : !!(touchKeys.fRun || keys.ShiftLeft || keys.ShiftRight), up9 = k9 < 0;
+  J.t += dt;
+  if (up9) J.land = false;
+  const b = foot.body ?? foot.yaw, face = (sp2) => {
+    if (m > 0.05) foot.body = b + wrapA2(Math.atan2(wx, wz) - b) * Math.min(1, dt * sp2);
+  };
+  let want = 0;
+  if (J.stand) {
+    /* on somebody's roof: just walking */
+    J.vx = wx * top, J.vz = wz * top;
+    J.k += (0 - J.k) * Math.min(1, dt * 8);
+    J.lean += (0 - J.lean) * Math.min(1, dt * 8), J.bank += (0 - J.bank) * Math.min(1, dt * 8);
+    foot.sp += (m * top - foot.sp) * Math.min(1, dt * 8);
+    foot.ph += foot.sp * dt * gaitRate(foot.sp, 0);
+    face(10);
+    if (up9) J.stand = false, J.vy = 4;
+  } else {
+    const sp2 = run2 ? 34 : 15, e = 1 - Math.exp(-dt * (m > 0.05 ? 1.7 : 1.25)), ox = J.vx, oz = J.vz;
+    J.vx += (wx * sp2 - J.vx) * e;
+    J.vz += (wz * sp2 - J.vz) * e;
+    face(4.5);
+    foot.sp = 0;
+    want = up9 ? run2 ? 17 : 11 : k9 > 0 || J.land ? -11 : 0;
+    /* leaning into it, and over into a turn */
+    const fx = Math.sin(foot.body ?? b), fz = Math.cos(foot.body ?? b), ax = (J.vx - ox) / Math.max(dt, 1e-3), az = (J.vz - oz) / Math.max(dt, 1e-3), side = ax * fz - az * fx;
+    J.hs = hyp2(J.vx, J.vz);
+    J.lean += (Math.max(-0.3, Math.min(0.95, (J.vx * fx + J.vz * fz) / 34 * 0.95)) - J.lean) * Math.min(1, dt * 4);
+    J.bank += (Math.max(-0.45, Math.min(0.45, -side * 0.022)) - J.bank) * Math.min(1, dt * 4);
+    const kw = up9 ? 1 : want < 0 ? 0.16 : 0.42 + 0.3 * Math.min(1, J.hs / 20);
+    J.k += (kw - J.k) * Math.min(1, dt * 7);
+  }
+  if (!footJoy.look && m > 0.05 && !fpOn() && !vr.presenting && my > 0.2) footCam.yaw += wrapA2((foot.body ?? b) - footCam.yaw) * Math.min(1, dt * 0.8);
+  foot.x += J.vx * dt;
+  foot.z += J.vz * dt;
+  const c = world.collide(foot.x, foot.z, 0.4, J.alt + 0.3);
+  if (c) {
+    foot.x += c.nx * c.depth;
+    foot.z += c.nz * c.depth;
+    const vn = J.vx * c.nx + J.vz * c.nz;
+    if (vn < 0) {
+      J.vx -= vn * 1.35 * c.nx, J.vz -= vn * 1.35 * c.nz;
+      if (vn < -9) {
+        camShake = Math.max(camShake, 0.2);
+        glassHit9(foot.x - c.nx * 0.5, J.alt + 1, foot.z - c.nz * 0.5, 0.9, -c.nx * 6, -c.nz * 6);
+        try {
+          Audio2.thud(Math.min(1, -vn / 24));
+        } catch {
+        }
+      }
+    }
+  }
+  const gy = world.groundY(foot.x, foot.z, J.alt + 0.7), ground2 = Number.isFinite(gy) ? gy : foot.y, rf = jetRoof9(foot.x, foot.z, J.alt), roof = rf != null && rf > ground2 + 0.5, fl = roof ? rf : ground2, up8 = J.alt - fl;
+  if (J.stand) {
+    /* walked off the edge: it catches you */
+    if (up8 > 0.6) J.stand = false, J.vy = -1.5;
+    else J.alt = fl, J.vy = 0;
+  } else {
+    /* it eases off by itself as the ground comes up, and it won't go to the moon */
+    if (want < 0) want = Math.max(want, -1.6 - Math.max(0, up8) * 0.9);
+    if (want > 0 && J.alt - ground2 > 450) want = 0;
+    J.vy += (want - J.vy) * (1 - Math.exp(-dt * 2.8));
+    J.alt += J.vy * dt;
+    if (J.alt <= fl + 0.02 && J.vy <= 0.05) {
+      J.alt = fl;
+      if (roof) J.stand = true, J.land = false, foot.sp = Math.min(6, J.hs);
+      else {
+        foot.y = ground2;
+        foot.jy = foot.jv = 0;
+        foot.jet = null;
+        foot.sp = Math.min(6, J.hs);
+        foot.leanNet = 0;
+      }
+      J.vy = 0;
+      try {
+        Audio2.body && Audio2.body("land", 0.55);
+      } catch {
+      }
+      if (!foot.jet) return;
+    } else if (J.alt < fl) J.alt = fl;
+  }
+  foot.y = ground2;
+  foot.jy = Math.max(0.02, J.alt - ground2);
+  foot.jv = 0;
+  foot.dir = null;
+  /* the roar is a second at a time, and the smoke is a puff every so often from the same pool the guns use */
+  if (J.k > 0.1 && (J.snd -= dt) <= 0) {
+    J.snd = 0.95;
+    try {
+      Audio2.torch && Audio2.torch(1, 0.3 + 0.5 * J.k);
+    } catch {
+    }
+  }
+  if (J.k > 0.3 && (J.fx -= dt) <= 0 && wfx && wfx.smoke) {
+    J.fx = LITE9 > 0 ? 0.16 : 0.08;
+    const s = Math.random() < 0.5 ? 1 : -1, fx = Math.sin(foot.body ?? b), fz = Math.cos(foot.body ?? b), px = foot.x - fx * 0.27 + fz * 0.11 * s, pz = foot.z - fz * 0.27 - fx * 0.11 * s;
+    wfx.smoke.add({ x: px, y: J.alt + 0.7, z: pz, vx: J.vx * 0.3, vy: J.vy - 5, vz: J.vz * 0.3, drag: 1.6, life: 0.7, s0: 0.12, s1: 0.85, c0: [0.8, 0.8, 0.8, 0.26], c1: [0.8, 0.8, 0.8, 0], tile: 1 });
+    /* dust off the ground when you're low */
+    if (up8 < 4 && !roof) {
+      const a = Math.random() * 6.283;
+      wfx.smoke.add({ x: foot.x + Math.cos(a) * 0.5, y: fl + 0.1, z: foot.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 4, vy: 0.4, vz: Math.sin(a) * 4, drag: 2.5, life: 0.8, s0: 0.2, s1: 1.1, c0: [0.62, 0.57, 0.48, 0.3 * (1 - up8 / 4)], c1: [0.62, 0.57, 0.48, 0], tile: 1 });
+    }
+  }
+}
+/* ---------- breaking windows. Something hits a wall at (x, y, z): every pane within r of it goes, leaving a couple of jagged corners in the frame ---------- */
+var GLASS9 = { list: [], t: -1e9, sndT: 0 }, _glV9 = new THREE76.Vector3(), _glA9 = new THREE76.Vector3(), _glB9 = new THREE76.Vector3(), _glC9 = new THREE76.Vector3();
+function glassHit9(x, y, z, r, vx = 0, vz = 0) {
+  if (!PANE9 || !Number.isFinite(x + y + z)) return 0;
+  const now = performance.now(), G5 = GLASS9;
+  /* which glass there is only changes as places load: look again every second or so, and only when something's being hit */
+  if (now - G5.t > 1200) {
+    G5.t = now;
+    G5.list = [];
+    scene.traverse((o) => {
+      if (o.isMesh && o.material === PANE9) G5.list.push(o);
+    });
+  }
+  let broke = 0;
+  for (const o of G5.list) {
+    const g = o.geometry, A = g && g.attributes.position;
+    if (!A || !o.parent) continue;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const q = o.worldToLocal(_glV9.set(x, y, z));
+    if (q.distanceTo(g.boundingSphere.center) > g.boundingSphere.radius + r) continue;
+    const P = A.array, C2 = g.attributes.color;
+    let hit = false;
+    for (let i = 0; i + 17 < P.length; i += 18) {
+      /* already broken: its two triangles have come apart */
+      if (P[i + 3] !== P[i + 9] || P[i + 4] !== P[i + 10] || P[i + 5] !== P[i + 11]) continue;
+      /* corners as a plane's two triangles have them: a b d, b c d */
+      const ax = P[i], ay = P[i + 1], az = P[i + 2], ex = P[i + 3] - ax, ey = P[i + 4] - ay, ez = P[i + 5] - az, fx = P[i + 6] - ax, fy = P[i + 7] - ay, fz = P[i + 8] - az, el = ex * ex + ey * ey + ez * ez, fl = fx * fx + fy * fy + fz * fz;
+      if (!el || !fl) continue;
+      const dx = q.x - ax, dy = q.y - ay, dz = q.z - az, u = Math.max(0, Math.min(1, (dx * ex + dy * ey + dz * ez) / el)), v = Math.max(0, Math.min(1, (dx * fx + dy * fy + dz * fz) / fl));
+      if (hyp3(dx - ex * u - fx * v, dy - ey * u - fy * v, dz - ez * u - fz * v) > r) continue;
+      hit = true;
+      broke++;
+      _glA9.set(ax, ay, az).applyMatrix4(o.matrixWorld);
+      _glB9.set(ax + ex, ay + ey, az + ez).applyMatrix4(o.matrixWorld).sub(_glA9);
+      _glC9.set(ax + fx, ay + fy, az + fz).applyMatrix4(o.matrixWorld).sub(_glA9);
+      const n = Math.min(LITE9 > 0 ? 10 : 20, 5 + Math.round(Math.sqrt(el * fl) * 5));
+      if (wfx && wfx.smoke && broke < 8) for (let k = 0; k < n; k++) {
+        const a = Math.random(), b = Math.random(), s = 0.03 + Math.random() * 0.06;
+        wfx.smoke.add({ x: _glA9.x + _glB9.x * a + _glC9.x * b, y: _glA9.y + _glB9.y * a + _glC9.y * b, z: _glA9.z + _glB9.z * a + _glC9.z * b, vx: vx * (0.15 + Math.random() * 0.5) + (Math.random() - 0.5) * 3, vy: Math.random() * 2.4, vz: vz * (0.15 + Math.random() * 0.5) + (Math.random() - 0.5) * 3, grav: 14, spin: (Math.random() - 0.5) * 16, floor: y - Math.min(1, y - (_glA9.y + _glB9.y)) - 0.9, life: 0.9 + Math.random() * 0.8, s0: s, s1: s, c0: [0.86, 0.95, 1, 0.95], c1: [0.8, 0.9, 1, 0], tile: 2, fadeIn: 0 });
+      }
+      /* what's left in the frame: a bit in the top corner, a bit in the bottom one */
+      const p = 0.18 + Math.random() * 0.3, w2 = 0.16 + Math.random() * 0.26, cx = ax + ex + fx, cy2 = ay + ey + fy, cz = az + ez + fz;
+      if (C2) for (let k = 0; k < 6; k++) C2.array[i + k * 3 + 1] = 0;
+      P[i + 3] = ax + ex * p, P[i + 4] = ay + ey * p, P[i + 5] = az + ez * p, P[i + 6] = ax + fx * w2, P[i + 7] = ay + fy * w2, P[i + 8] = az + fz * w2;
+      P[i + 9] = cx - fx * p, P[i + 10] = cy2 - fy * p, P[i + 11] = cz - fz * p, P[i + 12] = cx, P[i + 13] = cy2, P[i + 14] = cz, P[i + 15] = cx - ex * w2, P[i + 16] = cy2 - ey * w2, P[i + 17] = cz - ez * w2;
+    }
+    if (hit) A.needsUpdate = true, C2 && (C2.needsUpdate = true);
+  }
+  if (broke && now - G5.sndT > 90) {
+    G5.sndT = now;
+    try {
+      const d = foot ? hyp2(x - foot.x, z - foot.z) : hyp2(x - player.x, z - player.z), v = Math.max(0.12, Math.min(1, 0.5 + broke * 0.12) * (1 - d / 90));
+      Audio2.glass9 ? Audio2.glass9(v) : Audio2.pop && Audio2.pop(0.4);
+    } catch {
+    }
+  }
+  return broke;
+}
+/* bullets and bangs do it too */
+if (wfx && wfx.impact) {
+  const ip9 = wfx.impact.bind(wfx);
+  wfx.impact = (x, y, z, vx, vy, vz, what, ...q) => {
+    if (what === "wall") try {
+      const s = hyp3(vx, vy, vz) || 1;
+      glassHit9(x + vx / s * 0.3, y, z + vz / s * 0.3, 0.65, vx / s * 7, vz / s * 7);
+    } catch {
+    }
+    return ip9(x, y, z, vx, vy, vz, what, ...q);
+  };
+}
+if (wfx && wfx.boom) {
+  const bm9 = wfx.boom.bind(wfx);
+  wfx.boom = (p, s, ...q) => {
+    try {
+      glassHit9(p.x, p.y, p.z, Math.min(9, 1.5 + (s || 1) * 1.1), 0, 0);
+    } catch {
+    }
+    return bm9(p, s, ...q);
+  };
 }
 BS("77 bridge building");
 var BRIDGE_COST = 250;
@@ -158959,6 +159563,10 @@ function frame(now) {
             player.z += col3.nz * col3.depth;
             const hit = player.bump(col3.nx, col3.nz, 0.25);
             if (hit && player.lastBump) player.lastBump.x = col3.x, player.lastBump.z = col3.z;
+            if (hit > 3) try {
+              glassHit9(col3.x ?? player.x - col3.nx * 1.4, (player.y || 0) + 1.1, col3.z ?? player.z - col3.nz * 1.4, 1.1 + Math.min(2.4, hit * 0.11), -col3.nx * hit, -col3.nz * hit);
+            } catch {
+            }
             crashDamage(hit);
             if (hit > 4) {
               if (autoDrive) setAutoDrive(false, true);
@@ -162449,6 +163057,14 @@ var phoneApi = {
       } catch {
       }
       return S.waterDrive ? "uluvuragua · your tyres walk on water now" : "uluvuragua · back to sinking like a stone";
+    }
+    if (n === JET9.dial) {
+      const r = jetToggle9();
+      try {
+        Audio2.chime(S.jet9 ? 9 : 4);
+      } catch {
+      }
+      return r;
     }
     if (n === "87235937") {
       const on = !S.flyCars;
@@ -168132,7 +168748,7 @@ function diveUi9() {
   const on = !!(foot && foot.swim && !vr.presenting);
   if (on === diveOn9) return;
   diveOn9 = on;
-  if (!on) touchKeys.fDn = touchKeys.fUp = false;
+  if (!on && !(foot && foot.jet)) touchKeys.fDn = touchKeys.fUp = false;
   document.body.classList.toggle("swim9", on);
 }
 /* water you're actually in (not under a bridge you're standing on, not a jetty) */
