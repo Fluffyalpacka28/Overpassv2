@@ -58327,8 +58327,8 @@ function houseLayout(rec) {
     wl(px, px + 0.12, z0 + wt, pz, E, T1);
     pr("desk", x0 + 2.8, x0 + 4.3, pz - 0.65, pz, F3, F3 + 0.76, true, { along: "x", face: -1, pc: 1 });
     pr("chair", x0 + 3.35, x0 + 3.75, pz - 1.25, pz - 0.85, F3, F3 + 0.9);
-    pr("bed", x0 + 1.4, x0 + 3.1, z0 + wt, z0 + wt + 2.1, F3, F3 + 0.6, true);
-    pr("stand", x0 + 3.2, x0 + 3.7, z0 + wt, z0 + wt + 0.45, F3, F3 + 0.55);
+    pr("bed", x0 + 1.8, x0 + 3.5, z0 + wt, z0 + wt + 2.1, F3, F3 + 0.6, true);
+    pr("stand", x0 + 3.6, x0 + 4.1, z0 + wt, z0 + wt + 0.45, F3, F3 + 0.55);
     /* a TV on the bedroom wall, facing the bed */
     pr("btv", px - 0.06, px, z0 + 2, z0 + 3.2, F3 + 1, F3 + 1.68, false, { face: -1, axis: "x" });
     pr("closet", x0 + wt, x0 + wt + 0.62, z0 + 0.45, z0 + 1.95, F3, F3 + 2.2, true);
@@ -58347,8 +58347,8 @@ function houseLayout(rec) {
     pr("lamp", x1 - wt - 0.4, x1 - wt - 0.1, pz + 0.3, pz + 0.6, F3, F3 + 1.6);
     pr("shelf", x1 - wt - 0.36, x1 - wt, pz + 1.3, pz + 2.3, F3, F3 + 1.9, true, { face: -1, along: "z" });
     pr("plant", x1 - wt - 0.55, x1 - wt - 0.1, z1 - wt - 0.55, z1 - wt - 0.1, F3, F3 + 1.1);
-    pr("plant", x0 + 3.85, x0 + 4.3, z0 + wt + 0.05, z0 + wt + 0.5, F3, F3 + 0.9);
-    pr("rug", x0 + 1.25, x0 + 3.25, z0 + 2.35, z0 + 3.55, F3, F3 + 0.01, false, { tone: 1 });
+    pr("plant", x0 + 4.25, x0 + 4.7, z0 + wt + 0.05, z0 + wt + 0.5, F3, F3 + 0.9);
+    pr("rug", x0 + 1.65, x0 + 3.65, z0 + 2.35, z0 + 3.55, F3, F3 + 0.01, false, { tone: 1 });
     /* the plushie display: on the living room side of the bedroom wall */
     pr("plush", x0 + 2.95, x0 + 5, pz + 0.12, pz + 0.46, F3, F3 + 1.92, true, { along: "x", face: 1 });
     L.baths.push({ x0: px + 0.12, x1: x1 - wt, z0: z0 + wt, z1: pz, y: F3 });
@@ -106018,7 +106018,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26a";
+var GAME_VER = "2026.12.26b";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
