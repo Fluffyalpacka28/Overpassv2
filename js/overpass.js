@@ -86300,50 +86300,6 @@ var streetGlow = () => STREET_GLOW || (STREET_GLOW = glowMat(420, true));
 
 // js/envprobe.js
 import * as THREE37 from "three";
-/* (ordinary 8-bit colour, on purpose: the finer kind can hold "not a number", and a single pixel of that, blurred into the reflections, turned
-   every car black until the picture was next redone. Half the memory, too) */
-var EnvProbe = class {
-  constructor(renderer2, size = 128) {
-    this.r = renderer2;
-    this.rt = new THREE37.WebGLCubeRenderTarget(size, { type: THREE37.UnsignedByteType, colorSpace: THREE37.SRGBColorSpace, generateMipmaps: false, minFilter: THREE37.LinearFilter });
-    this.cam = new THREE37.CubeCamera(0.5, 200, this.rt);
-    this.face = 0;
-    this.ready = false;
-    this.every = 1;
-    this.tick = 0;
-  }
-  get texture() {
-    return this.rt.texture;
-  }
-  // pos: where to look from; hide: things to leave out (the player's own car)
-  update(scene2, pos, hide = []) {
-    if ((this.tick = (this.tick + 1) % this.every) !== 0) return;
-    const r = this.r, prevRT = r.getRenderTarget(), prevXr = r.xr.enabled, cams = this.cam.children, f = this.face;
-    this.cam.position.copy(pos);
-    this.cam.updateMatrixWorld(true);
-    const vis = hide.map((o) => o && o.visible);
-    hide.forEach((o) => {
-      if (o) o.visible = false;
-    });
-    r.xr.enabled = false;
-    r.setRenderTarget(this.rt, f);
-    r.render(scene2, cams[f]);
-    r.xr.enabled = prevXr;
-    r.setRenderTarget(prevRT);
-    hide.forEach((o, i) => {
-      if (o) o.visible = vis[i];
-    });
-    this.face = (f + 1) % 6;
-    if (this.face === 0) {
-      this.rt.texture.needsPMREMUpdate = true;
-      this.ready = true;
-    }
-  }
-  dispose() {
-    this.rt.dispose();
-  }
-};
-
 // js/sub.js
 import * as THREE38 from "three";
 var SUB_Y = "#f2b705";
@@ -106364,7 +106320,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26f";
+var GAME_VER = "2026.12.26g";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -106779,31 +106735,6 @@ if (GATE9.on) {
     console.warn("[overpass] count", e);
   }
 }
-var staticEnv = null;
-try {
-  const pm2 = new THREE76.PMREMGenerator(renderer), es = new THREE76.Scene();
-  es.add(new THREE76.Mesh(new THREE76.SphereGeometry(50, 32, 16), new THREE76.ShaderMaterial({
-    side: THREE76.BackSide,
-    vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-    fragmentShader: "varying vec3 vP; void main(){ float h = vP.y; vec3 sky = mix(vec3(.60,.74,.92), vec3(.22,.40,.78), smoothstep(0.,1.,h)); vec3 gr = mix(vec3(.26,.27,.27), vec3(.08,.09,.09), smoothstep(0.,-1.,h)); vec3 c = h > 0. ? sky : gr; c += vec3(1.,.85,.6) * pow(max(0.,1.-abs(h)*5.),3.) * .45; gl_FragColor = vec4(c,1.); }"
-  })));
-  const panel = (w2, h, x, y, z, k) => {
-    const m = new THREE76.Mesh(new THREE76.PlaneGeometry(w2, h), new THREE76.MeshBasicMaterial({ color: new THREE76.Color(k, k, k), side: THREE76.DoubleSide }));
-    m.position.set(x, y, z);
-    m.lookAt(0, 0, 0);
-    es.add(m);
-  };
-  panel(30, 14, 0, 40, 0, 5);
-  panel(8, 22, 38, 10, 10, 3);
-  panel(8, 22, -38, 10, -10, 3);
-  if (!(GATE9.on && RCP9 > 0)) {
-    staticEnv = pm2.fromScene(es, 0.03).texture;
-    setCarEnv(staticEnv);
-  }
-  pm2.dispose();
-} catch (e) {
-  console.warn("car env map", e);
-}
 var camera = new THREE76.PerspectiveCamera(62, 1, 0.3, 3e3);
 var vr = new VRRig(renderer, camera);
 vr.scene = scene;
@@ -106973,12 +106904,245 @@ ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.02;
 ground.receiveShadow = true;
 scene.add(ground);
+/* ---------- what shiny things reflect. One small picture laid out the way three.js likes its blurred reflections, made here in a single go instead of
+   its twenty-odd passes: the real sky (the same little picture the sky's drawn from, so sunsets, night and gloom are all in it), the ground, a
+   skyline, and with live reflections on, the buildings, roads, trees and cars really round you. It never gets swapped for another
+   one, only faded over, so nothing has to be set up again when you get in or out ---------- */
+var REF_N = 128, REF_BIG = 5;
+var REFL9 = { rt: null, cube: null, cams: null, mat: null, i: 0, tick: 0, ready: false, at: new THREE76.Vector3(1e9, 0, 0), from: new THREE76.Vector3(), t: 0, left: 0, n: 0, kt: 0, key: "", w: 0, st: [], tiny: /* @__PURE__ */ new Set(), hid: [], go: false };
+var REFL_FS = `uniform samplerCube tCube; uniform sampler2D tSky; uniform vec3 sunDir, sunCol, uGnd, uHaze; uniform float dark, clear, uW, uStudio, uCloud, uMix; varying vec2 vQ;
+vec4 gAvg;
+float h1(float x) { return fract(sin(x * 91.7) * 4373.1); }
+float h2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+vec3 skyAt(vec3 v) {
+  float h = max(v.y, 0.0), ca = dot(normalize(v.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * 0.5 + 0.5;
+  vec3 c = texture2D(tSky, vec2(ca, 0.1 + 0.9 * sqrt(h)) * vec2(0.989583, 0.992188) + vec2(0.005208, 0.003906)).rgb;
+  float up = smoothstep(-0.22, 0.04, sunDir.y) * clear * (1.0 - 0.7 * dark); vec3 d = v - sunDir; float r2 = dot(d, d);
+  return min(c, 4.0) + sunCol * (exp(-r2 * 26.0) * 0.22 + exp(-r2 * 260.0) * 1.6) * up;
+}
+vec3 look(vec3 d, float lod, float soft) {
+  if (uStudio > 0.5) {
+    // indoors: pale walls, a dark floor and two rows of strip lights overhead
+    vec2 p = d.xz / max(d.y, 0.05); float e = 0.06 + soft;
+    float strip = d.y > 0.0 ? (1.0 - smoothstep(0.16 - e * 0.5, 0.16 + e, abs(abs(p.x) - 0.95))) * (1.0 - smoothstep(2.0, 2.3 + e, abs(p.y))) : 0.0;
+    vec3 c = d.y > 0.0 ? mix(vec3(0.50, 0.53, 0.58), vec3(0.26, 0.28, 0.32), smoothstep(0.0, 0.7, d.y)) : mix(vec3(0.24, 0.24, 0.25), vec3(0.10, 0.10, 0.11), smoothstep(0.0, 0.5, -d.y));
+    return (c + vec3(4.6, 4.7, 4.9) * strip) * (1.0 - 0.55 * dark);
+  }
+  float el = d.y / max(max(abs(d.x), abs(d.z)), 1e-3);
+  vec3 c = skyAt(normalize(d + vec3(0.0, 0.004, 0.0)));
+  if (uCloud > 0.02 && d.y > 0.03 && soft < 0.05) {
+    vec2 q = d.xz / (d.y + 0.16) * 1.3; float n = n2(q) * 0.55 + n2(q * 2.3 + 7.1) * 0.3 + n2(q * 5.1 + 3.7) * 0.15;
+    c = mix(c, mix(uHaze, vec3(1.0), 0.45 * clear) * (1.0 - 0.93 * dark), smoothstep(0.78 - 0.5 * uCloud, 1.0 - 0.45 * uCloud, n) * smoothstep(0.03, 0.2, d.y) * 0.75);
+  }
+  // a far skyline and the ground, for wherever the real thing isn't there
+  float az = atan(d.x, d.z) * 9.0, i = floor(az), sl = 0.02 + 0.075 * h1(i + 50.0) * step(0.3, h1(i + 9.0)) + 0.02 * n2(vec2(az * 3.0, 1.0));
+  vec3 gr = mix(uGnd, uHaze * 0.5, exp(d.y * 14.0) * 0.6);
+  c = mix(c, mix(uGnd * 1.1, uHaze, 0.42), (1.0 - smoothstep(sl - 0.006 - soft * 0.4, sl + 0.006 + soft * 0.4, d.y)) * 0.85);
+  c = mix(gr, c, smoothstep(-0.008 - soft * 0.4, 0.008 + soft * 0.4, d.y));
+  if (uW > 0.0) {
+    vec4 w = textureLod(tCube, d, lod) * (1.0 - smoothstep(0.72, 0.97, el)) * uW;
+    w = mix(w, gAvg * uW, smoothstep(0.66, 0.95, -el));
+    float m = max(w.r, max(w.g, w.b)); w.rgb *= 1.0 + 2.5 * dark * smoothstep(0.7, 1.0, m); // lamps and lit windows sparkle after dark
+    c = c * (1.0 - w.a) + w.rgb;
+  }
+  return c;
+}
+void main() {
+  // which blur, which side of the box and whereabouts on it this dot is (three.js's own layout)
+  vec2 p = gl_FragCoord.xy; float r = 512.0 - p.y; if (r <= 32.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, uMix); return; }
+  float S = exp2(ceil(log2(r)) - 2.0), mip = log2(S) , y = p.y - (512.0 - 4.0 * S), x = p.x;
+  if (S < 17.0) { float k = floor(x / 48.0); x -= k * 48.0; mip = 4.0 - k; }
+  float col = floor(x / S), row = floor(y / S), f = col + row * 3.0; vec2 g = (vec2(x - col * S, y - row * S) - 1.0) / (S - 2.0) * 2.0 - 1.0;
+  if (col > 2.0 || mip < -2.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, uMix); return; }
+  vec3 d = f < 0.5 ? vec3(1.0, g.y, g.x) : f < 1.5 ? vec3(-g.x, 1.0, -g.y) : f < 2.5 ? vec3(-g.x, g.y, 1.0) : f < 3.5 ? vec3(-1.0, g.y, -g.x) : f < 4.5 ? vec3(-g.x, -1.0, g.y) : vec3(g.x, g.y, -1.0);
+  d = normalize(d); gAvg = vec4(0.0);
+  if (uW > 0.0) { gAvg = (textureLod(tCube, vec3(1.0, -0.8, 0.0), 5.0) + textureLod(tCube, vec3(-1.0, -0.8, 0.0), 5.0) + textureLod(tCube, vec3(0.0, -0.8, 1.0), 5.0) + textureLod(tCube, vec3(0.0, -0.8, -1.0), 5.0)) * 0.25; if (gAvg.a > 0.05) gAvg /= gAvg.a; }
+  float sg = mip > 6.5 ? 0.0 : mip > 5.5 ? 0.016 : mip > 4.5 ? 0.035 : mip > 3.5 ? 0.07 : mip > 2.5 ? 0.14 : mip > 1.5 ? 0.23 : mip > 0.5 ? 0.38 : mip > -0.5 ? 0.52 : mip > -1.5 ? 0.65 : 0.8;
+  int n = mip > 6.5 ? 1 : mip > 5.5 ? 4 : mip > 4.5 ? 8 : 14; vec3 c = vec3(0.0);
+  vec3 t = normalize(abs(d.y) < 0.9 ? vec3(d.z, 0.0, -d.x) : vec3(0.0, -d.z, d.y)), b = cross(d, t);
+  float gap = sg * 3.4 / sqrt(float(n)), lod = max(0.0, log2(max(gap, 1e-4) / 0.0123));
+  for (int i = 0; i < 14; i++) { if (i >= n) break; float a = float(i) * 2.39996, q = sqrt((float(i) + 0.5) / float(n)) * 1.7 * sg; c += look(normalize(d + (t * cos(a) + b * sin(a)) * q), lod, gap * 0.5); }
+  c /= float(n);
+  // never let through a "not a number": one, blurred, would turn every car black
+  c = vec3(c.r > 0.0 && c.r < 16.0 ? c.r : 0.0, c.g > 0.0 && c.g < 16.0 ? c.g : 0.0, c.b > 0.0 && c.b < 16.0 ? c.b : 0.0);
+  gl_FragColor = vec4(c, uMix);
+}`;
+function reflMake() {
+  const F = REFL9, U3 = skyMat.uniforms;
+  F.rt = new THREE76.WebGLRenderTarget(REF_N * 3, REF_N * 4, { type: THREE76.HalfFloatType, format: THREE76.RGBAFormat, colorSpace: THREE76.LinearSRGBColorSpace, depthBuffer: false, generateMipmaps: false, minFilter: THREE76.LinearFilter, magFilter: THREE76.LinearFilter });
+  F.rt.texture.mapping = THREE76.CubeUVReflectionMapping;
+  F.rt.texture.name = "reflections";
+  F.mat = new THREE76.ShaderMaterial({ vertexShader: CLOUD_QV, fragmentShader: REFL_FS, uniforms: { tCube: { value: null }, tSky: { value: null }, sunDir: { value: new THREE76.Vector3(0, 1, 0) }, sunCol: U3.sunCol, dark: U3.dark, clear: U3.clear, uGnd: { value: new THREE76.Color() }, uHaze: U3.bottom, uW: { value: 0 }, uStudio: { value: 1 }, uCloud: { value: 0 }, uMix: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE76.NormalBlending, fog: false, toneMapped: false });
+  canvas4.addEventListener("webglcontextrestored", () => {
+    F.key = "";
+    F.ready = false;
+    F.i = 0;
+    F.fresh = true;
+  });
+  F.fresh = true;
+}
+/* lights have to count for every camera: with one missing, every material would be built again for that camera alone */
+{
+  const P = THREE76.Object3D.prototype, add0 = P.add;
+  P.add = function(...a) {
+    for (const o of a) if (o && o.isLight) o.layers.mask |= 1 << REF_BIG;
+    return add0.apply(this, a);
+  };
+  scene.traverse((o) => {
+    if (o.isLight) o.layers.mask |= 1 << REF_BIG;
+  });
+}
+/* which things are worth reflecting on a car: big solid ones. Grass and the like (lots of tiny copies of one thing) is noted too, so the car's own
+   mirror can leave it out. A few hundred things are looked at each frame */
+function reflBits(o) {
+  const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;
+  if (!m || !g || o === sky || !o.isMesh || m.transparent || m.isShaderMaterial && m.side === 1) return 0;
+  if (!g.boundingSphere && g.attributes.position) try {
+    g.computeBoundingSphere();
+  } catch {
+  }
+  const e = o.matrixWorld.elements, r = g.boundingSphere ? g.boundingSphere.radius * Math.max(hyp3(e[0], e[1], e[2]), hyp3(e[8], e[9], e[10])) : 0;
+  if (g.isInstancedBufferGeometry || o.isInstancedMesh && r < 1.5) {
+    REFL9.tiny.add(o);
+    return 0;
+  }
+  return r >= 1.5 ? 1 << REF_BIG : 0;
+}
+/* the tiny stuff, out of the way while a mirror's drawn, then back */
+function reflTiny(off) {
+  const F = REFL9;
+  if (off) {
+    for (const o of F.tiny) if (!o.parent) F.tiny.delete(o), o.rfG = null;
+    else if (o.visible) o.visible = false, F.hid.push(o);
+  } else {
+    for (const o of F.hid) o.visible = true;
+    F.hid.length = 0;
+  }
+}
+function reflTag(n) {
+  const st = REFL9.st;
+  if (!st.length) {
+    st.push(scene);
+  }
+  while (n-- > 0 && st.length) {
+    const o = st.pop();
+    if (!o.visible) continue;
+    if (o.material && o.layers.mask) {
+      if (o.rfG !== o.geometry) o.rfG = o.geometry, o.rfB = reflBits(o);
+      if ((o.layers.mask & o.rfB) !== o.rfB) o.layers.mask |= o.rfB;
+    } else if (o.isLight) o.layers.mask |= 1 << REF_BIG;
+    const c = o.children;
+    for (let i = 0; i < c.length; i++) st.push(c[i]);
+  }
+}
+/* one side of what's round you. The sides only: up is the sky, which is painted, and down is the road, which the sides already show */
+function reflFace(f, hide) {
+  const F = REFL9, r = renderer;
+  if (!F.cube) {
+    F.cube = new THREE76.WebGLCubeRenderTarget(REF_N, { type: THREE76.UnsignedByteType, colorSpace: THREE76.SRGBColorSpace, generateMipmaps: true, minFilter: THREE76.LinearMipmapLinearFilter });
+    F.cams = [[1, 0], [-1, 0], null, null, [0, 1], [0, -1]].map((d) => {
+      if (!d) return null;
+      const c = new THREE76.PerspectiveCamera(90, 1, 0.5, 170);
+      /* (a box picture is stored upside down) */
+      c.up.set(0, -1, 0);
+      c.lookAt(d[0], 0, d[1]);
+      c.layers.set(REF_BIG);
+      return c;
+    });
+    F.mat.uniforms.tCube.value = F.cube.texture;
+    F.cc = new THREE76.Color();
+  }
+  const c = F.cams[f], prev = r.getRenderTarget(), xr = r.xr.enabled, ac = r.autoClear, su = r.shadowMap.autoUpdate, sn = r.shadowMap.needsUpdate, al = r.getClearAlpha(), vis = hide.map((o) => o && o.visible);
+  c.position.copy(F.from);
+  c.updateMatrixWorld(true);
+  r.getClearColor(F.cc);
+  for (const o of hide) if (o) o.visible = false;
+  try {
+    r.xr.enabled = false;
+    r.autoClear = true;
+    r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false;
+    r.setClearColor(0, 0);
+    F.cube.texture.generateMipmaps = f === 5;
+    if (F.fresh2 !== F.cube) {
+      F.fresh2 = F.cube;
+      for (const k of [2, 3]) {
+        r.setRenderTarget(F.cube, k);
+        r.clear();
+      }
+    }
+    r.setRenderTarget(F.cube, f);
+    r.render(scene, c);
+  } finally {
+    r.setClearColor(F.cc, al);
+    r.xr.enabled = xr;
+    r.autoClear = ac;
+    r.shadowMap.autoUpdate = su;
+    r.shadowMap.needsUpdate = sn;
+    r.setRenderTarget(prev);
+    hide.forEach((o, i) => {
+      if (o) o.visible = vis[i];
+    });
+  }
+}
+function reflStep(dt, live) {
+  const F = REFL9;
+  if (!F.rt || !SKYB.rt || F.off) return;
+  const U3 = F.mat.uniforms, room = mode === "menu" || !!(foot && foot.room);
+  /* going round again: when you've gone a few metres, or now and then for the traffic. Parked or on foot it hardly costs a thing */
+  F.t += dt;
+  if (live && !foot && !paused) {
+    const d = hyp3(_probeP.x - F.at.x, _probeP.y - F.at.y, _probeP.z - F.at.z);
+    if (!F.go && !F.left && (d > 2.5 && F.t > 0.12 || F.t > 2.5)) F.go = true, F.i = 0, F.from.copy(_probeP);
+    if (F.go && ++F.tick % ((W2.ftAvg || 0) > 1 / 52 ? 4 : 2) === 0) {
+      ROOM_ON.value = 0;
+      try {
+        reflFace([0, 1, 4, 5][F.i], [player.mesh, cockpit && cockpit.group]);
+      } finally {
+        ROOM_ON.value = 1;
+      }
+      if (++F.i > 3) F.go = false, F.ready = true, F.t = 0, F.at.copy(F.from), F.left = 3;
+    }
+  } else if (F.go) F.go = false, F.at.x = 1e9, F.ready = F.i ? false : F.ready;
+  /* on foot near where you got out, what was there still is */
+  const w = live && F.ready && !room && (!foot || hyp2(foot.x - F.at.x, foot.z - F.at.z) < 45) ? 1 : 0;
+  if ((F.kt -= dt) <= 0) {
+    F.kt = 0.5;
+    const v = skyPaint.v, cl = weather && mode === "world" ? weather.cur.cloud : 0.3;
+    let k = (room ? "r" : "o") + w + (cl * 12 | 0);
+    if (v) for (let i = 0; i < 12; i++) k += "," + Math.round(v[i] * 50);
+    if (k !== F.key) F.key = k, F.left = Math.max(F.left, 5);
+    U3.uCloud.value = cl;
+  } else if (w !== F.w) F.left = 5;
+  F.w = w;
+  if (!F.left) return;
+  const s = skyMat.uniforms, day = 1 - s.dark.value;
+  U3.tSky.value = SKYB.rt.texture;
+  U3.sunDir.value.copy(s.sunDir.value).normalize();
+  U3.uGnd.value.copy(s.bottom.value).multiplyScalar(0.07).addScalar(0.055 * day + 6e-3);
+  U3.uW.value = w;
+  U3.uStudio.value = room ? 1 : 0;
+  U3.uMix.value = F.fresh ? 1 : 1 / F.left;
+  F.left--;
+  F.fresh = false;
+  F.n++;
+  cloudPass(renderer, F.mat, F.rt);
+}
+try {
+  if (!(GATE9.on && RCP9 > 0)) {
+    reflMake();
+    setCarEnv(REFL9.rt.texture);
+  }
+} catch (e) {
+  console.warn("[overpass] reflections", e);
+}
 var fogBase = { n: 100, f: 1e3, c: new THREE76.Color() };
 var _cloudFog = new THREE76.Color();
 var _cloudV = new THREE76.Vector3();
 function applyEnv(th, fogNear, fogFar) {
   const tk = 1 - 0.8 * (W2.tunK || 0);
-  setCarEnvLevel((th.dark != null ? 1 - 0.85 * th.dark : th.night ? 0.2 : 1) * (0.35 + 0.65 * tk));
+  /* (the reflections are dark at night by themselves now) */
+  setCarEnvLevel((th.dark != null ? 1 - 0.25 * th.dark : th.night ? 0.75 : 1) * (0.35 + 0.65 * tk));
   skyMat.uniforms.top.value.set(th.sky[0]);
   skyMat.uniforms.bottom.value.set(th.fog);
   {
@@ -161551,35 +161715,13 @@ function frame(now) {
     }
   }
   try {
-    if (probe) probe.every = (W2.ftAvg || 0) > 1 / 52 ? 4 : (W2.ftAvg || 0) > 1 / 58 ? 3 : 2;
-    const live = probe && S.refl !== "static" && S.quality === "high" && !renderer.xr.isPresenting && (mode === "world" || mode === "story") && !W2.spawning;
-    /* on foot the picture isn't kept up, so don't go on using an old one (it might be of the inside of a garage): plain sky until you've driven a bit */
-    if (live && foot) {
-      if ((W2.footEnvT = (W2.footEnvT || 0) + dt) > 1.5) probe.ready = false, probe.face = 0;
-    } else W2.footEnvT = 0;
-    if (live) {
-      _probeP.set(player.x, (player.y || 0) + 1.2, player.z);
-      if (!paused && !foot) {
-        ROOM_ON.value = 0;
-        try {
-          probe.update(scene, _probeP, [player.mesh, cockpit && cockpit.group]);
-        } finally {
-          ROOM_ON.value = 1;
-        }
-      }
-    }
-    const want = live && probe.ready ? probe.texture : staticEnv;
-    if (want && W2.envTex !== want) {
-      W2.envTex = want;
-      setCarEnv(want);
-    }
+    const live = S.refl !== "static" && S.quality === "high" && LITE9 < 2 && !renderer.xr.isPresenting && (mode === "world" || mode === "story") && !W2.spawning;
+    if (live && !foot || S.mirror !== false && !foot) reflTag(live ? 500 : 250);
+    _probeP.set(player.x, (player.y || 0) + 1.2, player.z);
+    reflStep(dt, live);
   } catch (e) {
-    console.warn("[overpass] live reflections off:", e);
-    probe = null;
-    if (staticEnv) {
-      W2.envTex = staticEnv;
-      setCarEnv(staticEnv);
-    }
+    console.warn("[overpass] reflections off:", e);
+    REFL9.off = true;
   }
   try {
     hMirStep(dt);
@@ -161685,14 +161827,8 @@ try {
 } catch (e) {
   console.warn("[overpass] visual filter unavailable:", e);
 }
-var probe = null;
 var _probeP = new THREE76.Vector3();
 var _sunP = new THREE76.Vector3();
-try {
-  probe = new EnvProbe(renderer, 128);
-} catch (e) {
-  console.warn("[overpass] live reflections unavailable:", e);
-}
 /* ---------- the mirror over the bedroom dresser is a real mirror (you see yourself, your friend, the room). It only renders
    while you're on foot near it and facing it. Settings: "Working bedroom mirror" switches it off for speed ---------- */
 var hMir = { list: [], t: 0, cur: null, mesh: null, rt: null, cam: null, tm: new THREE76.Matrix4(), n: 0 };
@@ -161722,12 +161858,20 @@ function hMirSpots() {
   return out;
 }
 function hMirMake() {
-  hMir.rt = new THREE76.WebGLRenderTarget(512, 512, { samples: 0 });
-  hMir.cam = new THREE76.PerspectiveCamera(100, 1, 0.05, 30);
+  /* the picture is exactly what's seen through the glass and nothing else, so every dot of it counts */
+  hMir.rt = new THREE76.WebGLRenderTarget(touchDevice ? 512 : 768, touchDevice ? 384 : 576, { samples: touchDevice ? 0 : 4, colorSpace: THREE76.SRGBColorSpace });
+  hMir.cam = new THREE76.PerspectiveCamera(60, 1, 0.05, 30);
   const mat = new THREE76.ShaderMaterial({
-    uniforms: { tDiffuse: { value: hMir.rt.texture }, textureMatrix: { value: hMir.tm }, tint: { value: new THREE76.Color("#e9f1f5") } },
-    vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv; void main(){ vUv = textureMatrix * vec4(position,1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-    fragmentShader: "uniform sampler2D tDiffuse; uniform vec3 tint; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); gl_FragColor = vec4(b.rgb * tint, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}"
+    uniforms: { tDiffuse: { value: hMir.rt.texture }, uSize: { value: new THREE76.Vector2(1, 1) }, tint: { value: new THREE76.Color("#e9f1f5") } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    /* a polished slant round the edge, two centimetres wide, bends what's behind it a little and catches the light */
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 tint; uniform vec2 uSize; varying vec2 vUv;
+void main(){ vec2 q = (vUv - 0.5) * uSize, e = uSize * 0.5 - abs(q); float m = min(e.x, e.y), b = 1.0 - smoothstep(0.019, 0.021, m); vec2 n = e.x < e.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y));
+  vec2 u = vUv - n * b * 0.05 / uSize; vec3 c = texture2D(tDiffuse, vec2(1.0 - u.x, u.y)).rgb * tint;
+  c *= 1.0 + b * (0.10 + 0.14 * n.y - 0.08 * n.x) - 0.3 * (1.0 - smoothstep(0.0, 0.0025, abs(m - 0.02))); gl_FragColor = vec4(c, 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`
   });
   hMir.mesh = new THREE76.Mesh(new THREE76.PlaneGeometry(1, 1), mat);
   hMir.mesh.name = "bedroom-mirror";
@@ -161765,39 +161909,23 @@ function hMirStep(dt) {
   M5.scale.set(m.w, m.h, 1);
   M5.visible = true;
   M5.updateMatrixWorld(true);
+  M5.material.uniforms.uSize.value.set(m.w, m.h);
+  /* not looking its way: nothing to draw */
+  camera.getWorldDirection(_hmL);
+  _hmV.subVectors(M5.position, _hmC);
+  if (!vr.presenting && best.d > 1.3 && _hmV.dot(_hmL) < _hmV.length() * 0.2) return;
   hMir.n++;
   if (hMir.n % (vr.presenting ? 3 : touchDevice ? 3 : 2)) return;
-  /* the planar reflection (as three.js's Reflector does it): mirror the eye through the glass, clip at the glass */
-  _hmP.setFromMatrixPosition(M5.matrixWorld);
-  _hmR.extractRotation(M5.matrixWorld);
-  _hmN.set(0, 0, 1).applyMatrix4(_hmR);
-  _hmV.subVectors(_hmP, _hmC);
-  if (_hmV.dot(_hmN) > 0) return;
-  _hmV.reflect(_hmN).negate().add(_hmP);
-  _hmR.extractRotation(camera.matrixWorld);
-  _hmL.set(0, 0, -1).applyMatrix4(_hmR).add(_hmC);
-  _hmT.subVectors(_hmP, _hmL).reflect(_hmN).negate().add(_hmP);
-  const vc = hMir.cam;
-  vc.position.copy(_hmV);
-  vc.up.set(0, 1, 0).applyMatrix4(_hmR).reflect(_hmN);
-  vc.lookAt(_hmT);
-  vc.fov = 100;
-  vc.aspect = 1;
-  vc.near = 0.05;
-  vc.far = 30;
-  vc.updateProjectionMatrix();
-  vc.updateMatrixWorld();
-  hMir.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  hMir.tm.multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse).multiply(M5.matrixWorld);
-  _hmPl.setFromNormalAndCoplanarPoint(_hmN, _hmP).applyMatrix4(vc.matrixWorldInverse);
-  _hmCl.set(_hmPl.normal.x, _hmPl.normal.y, _hmPl.normal.z, _hmPl.constant);
-  const pm = vc.projectionMatrix.elements;
-  _hmQ.set((Math.sign(_hmCl.x) + pm[8]) / pm[0], (Math.sign(_hmCl.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]);
-  _hmCl.multiplyScalar(2 / _hmCl.dot(_hmQ));
-  pm[2] = _hmCl.x;
-  pm[6] = _hmCl.y;
-  pm[10] = _hmCl.z + 1 - 3e-3;
-  pm[14] = _hmCl.w;
+  /* the eye's place on the other side of the glass, looking straight out through it like a window. Only what's really seen in it gets drawn, and nothing
+     behind the wall can get in the way */
+  const sy9 = Math.sin(m.yaw), cy9 = Math.cos(m.yaw), qx = _hmC.x - m.x, qz = _hmC.z - m.z, ex = qx * cy9 - qz * sy9, ey = _hmC.y - m.y, ez = Math.max(0.12, qx * sy9 + qz * cy9), vc = hMir.cam;
+  vc.position.set(m.x + ex * cy9 - ez * sy9, _hmC.y, m.z - ex * sy9 - ez * cy9);
+  vc.rotation.set(0, m.yaw + Math.PI, 0);
+  vc.updateMatrixWorld(true);
+  const nr = ez + 4e-3, k9 = nr / ez;
+  vc.near = nr;
+  vc.projectionMatrix.makePerspective((ex - m.w / 2) * k9, (ex + m.w / 2) * k9, (m.h / 2 - ey) * k9, (-m.h / 2 - ey) * k9, nr, 30 + nr);
+  vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
   const R5 = renderer, xr = R5.xr.enabled, su = R5.shadowMap.autoUpdate, prev = R5.getRenderTarget(), own = [];
   M5.visible = false;
   R5.xr.enabled = false;
@@ -163607,7 +163735,7 @@ BS("93 the working rear-view mirror");
 var mirrorRT = null;
 var mirrorCam = null;
 function mirrorInit() {
-  mirrorRT = new THREE76.WebGLRenderTarget(384, 104);
+  mirrorRT = new THREE76.WebGLRenderTarget(512, 140, { samples: touchDevice ? 0 : 4, colorSpace: THREE76.SRGBColorSpace });
   mirrorCam = new THREE76.PerspectiveCamera(26, 0.25 / 0.068, 2.4, 420);
   mirrorRT.texture.wrapS = THREE76.RepeatWrapping;
   mirrorRT.texture.repeat.set(-1, 1);
@@ -163674,8 +163802,13 @@ function mirrorStep(dt) {
     glass.material.toneMapped = true;
     glass.material.needsUpdate = true;
   }
+  /* looking the other way: leave it be */
+  if (!vr.presenting) {
+    glass.getWorldPosition(_mP).project(camera);
+    if (_mP.z > 1 || Math.abs(_mP.x) > 1.25 || Math.abs(_mP.y) > 1.4) return;
+  }
   W2.mirT = (W2.mirT || 0) + 1;
-  if (W2.mirT % (vr.presenting || touchDevice ? 6 : S.quality === "low" ? 3 : 2)) return;
+  if (W2.mirT % (vr.presenting ? 6 : touchDevice ? 5 : S.quality === "low" ? 3 : 2)) return;
   glass.getWorldPosition(_mP);
   glass.getWorldDirection(_mN);
   camera.getWorldPosition(_mE);
@@ -163684,7 +163817,7 @@ function mirrorStep(dt) {
   mirrorCam.position.copy(_mP);
   mirrorCam.up.set(0, 1, 0);
   mirrorCam.lookAt(_mP.x + _mD.x, _mP.y + _mD.y, _mP.z + _mD.z);
-  mirrorCam.far = Math.min(vr.presenting || touchDevice ? 180 : 420, (vdEff || 400) * 0.7);
+  mirrorCam.far = Math.min(vr.presenting || touchDevice ? 180 : 300, (vdEff || 400) * 0.7);
   mirrorCam.updateProjectionMatrix();
   mirrorCam.updateMatrixWorld();
   const xr = renderer.xr.enabled, su = renderer.shadowMap.autoUpdate, prev = renderer.getRenderTarget();
@@ -163692,10 +163825,12 @@ function mirrorStep(dt) {
   renderer.xr.enabled = false;
   renderer.shadowMap.autoUpdate = false;
   try {
+    reflTiny(true);
     renderer.setRenderTarget(mirrorRT);
     renderer.clear();
     renderer.render(scene, mirrorCam);
   } finally {
+    reflTiny(false);
     renderer.setRenderTarget(prev);
     renderer.xr.enabled = xr;
     renderer.shadowMap.autoUpdate = su;
