@@ -90349,7 +90349,7 @@ var VRRig = class {
       if (right) {
         out.throttle = val(0);
         out.boost = down(4);
-        out.hand = down(5);
+        out.hand = out.bDown = down(5);
         if (edge(3)) out.nitro = true;
         const py = gp.axes.length > 3 ? gp.axes[3] : 0;
         if (Math.abs(py) > 0.15) out.pitch = py;
@@ -91649,7 +91649,7 @@ var RealFrame = class {
   }
 };
 var box8 = null;
-function askAddress(start, done) {
+function askAddress(start, done, find) {
   if (!box8) {
     box8 = document.createElement("div");
     box8.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10000;display:flex;gap:6px;width:min(640px,94vw);background:#1c2230;padding:8px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)";
@@ -91662,6 +91662,8 @@ function askAddress(start, done) {
     inp.blur();
   };
   box8.style.display = "flex";
+  inp.placeholder = find || "Search Google or type a web address";
+  inp.inputMode = find ? "search" : "url";
   inp.value = start || "";
   setTimeout(() => {
     inp.focus();
@@ -91670,6 +91672,7 @@ function askAddress(start, done) {
   const go = () => {
     const v = inp.value;
     close();
+    if (find) return done(v);
     const u = toUrl(v);
     if (u) done(u);
   };
@@ -91756,6 +91759,69 @@ function tvPlay(el) {
   }
 }
 var VIDEO_TITLES = ["Blob Feelings", "Square Has A Day", "Circles, Probably", "The Wiggle", "Shapes At Night", "Dots Doing Dots", "Very Important Lines", "Mostly Purple", "Bounce (Extended Cut)", "A Triangle Remembers"];
+/* ---------- Bungle's shelves. Every piece of clothing gets a section and a type, worked out once from what sort of thing it is ---------- */
+var BG_SEC9 = [["top", "Tops", "👕"], ["outer", "Jackets & coats", "🧥"], ["bottom", "Bottoms", "👖"], ["shoes", "Shoes", "👟"], ["hat", "Hats", "🧢"], ["face", "Glasses & masks", "🕶️"], ["jewel", "Jewelry", "💎"], ["bag", "Bags", "🎒"], ["extra", "Gloves, ties, wings", "🧤"], ["under", "Undies & swim", "🩳"]];
+var BG_SUB9 = {
+  top: ["T-shirts", "Hoodies", "Sweaters", "Shirts", "Hawaiian", "Polos", "Long sleeves", "Tanks", "Crops & tube tops", "Jerseys"],
+  outer: ["Jackets", "Leather", "Varsity", "Puffers & vests", "Coats", "Rain", "Blazers"],
+  bottom: ["Jeans", "Pants", "Shorts", "Skirts", "Leggings"],
+  shoes: ["Sneakers", "High-tops", "Running", "Boots", "Dressy", "Sandals & clogs", "Slippers", "Sport & skates"],
+  hat: ["Caps", "Beanies", "Classic hats", "Headbands & ears", "Helmets", "Silly hats"],
+  face: ["Shades", "Goggles", "Silly glasses", "Shiesties & bandanas", "Face masks", "Disguises"],
+  jewel: ["Earrings", "Necklaces", "Bracelets & rings"],
+  bag: ["Backpacks", "Handbags", "Belt bags"],
+  extra: ["Ties & scarves", "Gloves", "Belts", "Headphones", "Wings, capes & tails", "Strapped on your back", "Odds & ends"],
+  under: ["Boxers & briefs", "Sets", "Swim trunks", "Swimsuits"]
+};
+var BG_MAP9 = (() => {
+  const M2 = {}, put2 = (sec, sub, ks) => ks.split(" ").forEach((k) => M2[k] = [sec, sub]);
+  put2("top", "T-shirts", "top/tee"), put2("top", "Hoodies", "top/hoodie"), put2("top", "Sweaters", "top/sweater"), put2("top", "Shirts", "top/dshirt top/flannel"), put2("top", "Hawaiian", "top/hawaii"), put2("top", "Polos", "top/polo");
+  put2("top", "Long sleeves", "top/longtee top/turtle"), put2("top", "Tanks", "top/tank"), put2("top", "Crops & tube tops", "top/crop top/cami top/tube"), put2("top", "Jerseys", "top/jersey top/wetsuit");
+  put2("outer", "Leather", "outer/leather"), put2("outer", "Varsity", "outer/varsity"), put2("outer", "Puffers & vests", "outer/puffer outer/vest"), put2("outer", "Coats", "outer/trench"), put2("outer", "Rain", "outer/rain"), put2("outer", "Blazers", "outer/blazer");
+  put2("bottom", "Shorts", "bottom/shorts"), put2("bottom", "Skirts", "bottom/skirt bottom/maxi"), put2("bottom", "Leggings", "bottom/tights");
+  put2("shoes", "High-tops", "shoes/hitop"), put2("shoes", "Running", "shoes/runner"), put2("shoes", "Boots", "shoes/boot shoes/cowboy shoes/rain"), put2("shoes", "Dressy", "shoes/oxford shoes/loafer shoes/ballet shoes/wedge"), put2("shoes", "Sandals & clogs", "shoes/flop shoes/slide shoes/clog"), put2("shoes", "Slippers", "shoes/bunny shoes/shark"), put2("shoes", "Sport & skates", "shoes/cleat shoes/ice");
+  put2("hat", "Caps", "hat/ballcap hat/visor hat/prop hat/flatcap hat/sailor hat/bucket"), put2("hat", "Beanies", "hat/beanie hat/cuffy hat/durag hat/ushanka hat/nightcap");
+  put2("hat", "Classic hats", "hat/fedora hat/beret hat/cowboy hat/straw hat/tophat hat/boater hat/bowler hat/sombrero hat/fez hat/deer hat/aviatorcap hat/turban hat/pirate hat/chef hat/grad hat/wizard hat/santa");
+  put2("hat", "Headbands & ears", "hat/antlers hat/band hat/scrunch hat/bow hat/bopper hat/bunny hat/cat hat/roundears hat/crown hat/tiara hat/halo hat/horns hat/flower hat/laurel hat/unicorn hat/candles"), put2("hat", "Helmets", "hat/bike hat/hard hat/knight hat/viking hat/spartan hat/soda hat/melon hat/mirror");
+  put2("face", "Shades", "eyes/shades eyes/aviator eyes/round eyes/heart eyes/bigsq eyes/cateye eyes/club eyes/hexa eyes/wrap eyes/tiny eyes/star eyes/bloom eyes/moony eyes/rhine"), put2("face", "Goggles", "eyes/goggles eyes/steam eyes/swimg eyes/labgog eyes/snorkel eyes/cyber eyes/headset");
+  put2("face", "Shiesties & bandanas", "mask/balaclava mask/bandana"), put2("face", "Face masks", "mask/n95 mask/surgical mask/gasmask");
+  put2("jewel", "Necklaces", "acc/chain acc/bchain acc/beads acc/charm acc/charms acc/choker acc/clock acc/glowring acc/lights acc/locket acc/medal acc/pearls acc/spikecol acc/tags acc/lei"), put2("jewel", "Bracelets & rings", "hands/bangles hands/bigcuff hands/charmband hands/friend hands/glowband hands/rings hands/spikes hands/wraps hands/wristband hands/corsage");
+  put2("bag", "Backpacks", "acc/backpack back/bpack back/hiker back/satchel back/animalbag back/duffel back/pizzabag"), put2("bag", "Handbags", "acc/xbody hands/handbag"), put2("bag", "Belt bags", "acc/fanny acc/beltbag");
+  put2("extra", "Ties & scarves", "acc/bowtie acc/tie acc/ktie acc/scarf acc/necktie9 acc/boa acc/towel acc/ruff acc/sash"), put2("extra", "Belts", "acc/bbelt"), put2("extra", "Headphones", "acc/headphones acc/headph"), put2("extra", "Wings, capes & tails", "back/angel back/bat back/beewing back/butterfly back/dragon back/fairy back/cape back/tail");
+  /* anything of a sort that isn't listed goes here, so new things always turn up somewhere sensible */
+  for (const [k, sec, sub] of [["outer", "outer", "Jackets"], ["bottom", "bottom", "Pants"], ["shoes", "shoes", "Sneakers"], ["hat", "hat", "Silly hats"], ["eyes", "face", "Silly glasses"], ["mask", "face", "Disguises"], ["ears", "jewel", "Earrings"], ["hands", "extra", "Gloves"], ["back", "extra", "Strapped on your back"], ["acc", "extra", "Odds & ends"], ["top", "top", "T-shirts"], ["under", "under", "Boxers & briefs"]]) M2[k] = [sec, sub];
+  return M2;
+})();
+function bgShelf9(c) {
+  if (c.slot === "under") return ["under", c.swim ? c.cut ? "Swimsuits" : "Swim trunks" : c.cut ? "Sets" : "Boxers & briefs"];
+  if (c.slot === "bottom" && c.type === "pants") return ["bottom", /jean|denim/i.test(c.name) ? "Jeans" : "Pants"];
+  if (c.slot === "shoes" && !c.kind) return ["shoes", /loafer/i.test(c.name) ? "Dressy" : "Sneakers"];
+  return BG_MAP9[c.slot + "/" + (c.type === "gear" ? c.kit : c.slot === "shoes" ? c.kind : c.type)] || BG_MAP9[c.slot] || ["extra", "Odds & ends"];
+}
+var BG_COL9 = [["Black", "#17181b"], ["White", "#f7f6f2"], ["Gray", "#8a9098"], ["Red", "#d7262b"], ["Orange", "#f2822a"], ["Yellow", "#f5cf2e"], ["Green", "#2f9e5a"], ["Blue", "#2f6fd1"], ["Purple", "#7a4fc9"], ["Pink", "#ff8fc4"], ["Brown", "#7a4f2c"]];
+function bgHue9(hex) {
+  const n = parseInt(String(hex || "").slice(1, 7), 16);
+  if (!isFinite(n)) return "";
+  const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1) + 1e-6) : 0;
+  if (l < 0.17 && d < 0.14) return "Black";
+  if (l > 0.86 && d < 0.16) return "White";
+  if (d < 0.09 || s < 0.13) return l < 0.17 ? "Black" : l > 0.86 ? "White" : "Gray";
+  let h = mx === r ? (g - b) / d % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  if (h < 48 && h >= 14 && (l < 0.42 || s < 0.5 && l < 0.8)) return "Brown";
+  if (h >= 336 || h < 14) return l > 0.62 || h >= 300 && h < 345 ? "Pink" : "Red";
+  return h < 40 ? "Orange" : h < 68 ? "Yellow" : h < 168 ? "Green" : h < 245 ? "Blue" : h < 285 ? "Purple" : l < 0.4 ? "Purple" : "Pink";
+}
+/* everything there is to know about one piece for the shop, kept */
+var BG_INF9 = /* @__PURE__ */ new Map();
+function bgInfo9(c) {
+  let q = BG_INF9.get(c.id);
+  if (!q) {
+    const [sec, sub] = bgShelf9(c), hue = bgHue9(c.col), B2 = c.br && BRANDS9[c.br], br = B2 ? String(B2.name || B2.n || B2[0] || "") : "", brand = br.toLowerCase().replace(/(^|[ -])[a-z]/g, (m) => m.toUpperCase());
+    BG_INF9.set(c.id, q = { sec, sub, hue, col: c.col, col2: c.col2 || c.sleeve || c.acc || "", brand, find: ["", c.name, brand.replace(/'/g, ""), sub, (BG_SEC9.find((s) => s[0] === sec) || [])[1], sec === "bottom" && sub !== "Shorts" && sub !== "Skirts" ? "pants trousers" : sec === "shoes" ? "sneakers" : "", hue, c.type === "gear" ? "" : c.type, c.store === "mm" ? "mall mart" : "kc lenny's"].join(" ").toLowerCase().replace(/[^a-z0-9$]+/g, " ") });
+  }
+  return q;
+}
 var PhoneWeb = class {
   constructor(os) {
     this.os = os;
@@ -91811,6 +91877,7 @@ var PhoneWeb = class {
   }
   // where you are, as a history entry: one of our sites, null for the home page, or 'real:<url>' for a real web page
   cur() {
+    if (this.page === "bungle") return `bungle|${this.bgAt || ""}|${this.scroll | 0}`;
     return this.page === "real" ? "real:" + this.realUrl : this.page;
   }
   open(id, push3 = true) {
@@ -91819,8 +91886,17 @@ var PhoneWeb = class {
       this.realUrl = toUrl(id.slice(5));
       id = "real";
     }
+    let sc9 = 0;
+    if (id && id.startsWith("bungle")) {
+      const [, p = "", y9 = 0] = id.split("|");
+      this.bgAt = p;
+      this.bgF = {};
+      this.bgC = null;
+      sc9 = +y9 || 0;
+      id = "bungle";
+    }
     this.page = id;
-    this.scroll = 0;
+    this.scroll = sc9;
     this.vel = 0;
     if (id === "real") {
       this.os.dirty = true;
@@ -92199,6 +92275,356 @@ var PhoneWeb = class {
     } };
   }
   // ---- the pages ----
+  // ---- Bungle: a front page, departments, and shelves inside them. Each is its own page, so the browser's back button works its way out again ----
+  bgGo(path, keep) {
+    /* a type or a filter picked on the same shelf isn't a new page */
+    if (keep) this.bgAt = path;
+    else {
+      this.hist.push(this.cur());
+      this.bgAt = path;
+      this.bgF = {};
+    }
+    this.scroll = 0;
+    this.vel = 0;
+    this.wConfirm = null;
+    this.os.dirty = true;
+  }
+  bgUp() {
+    const h = this.hist[this.hist.length - 1];
+    if (h && h.startsWith("bungle|")) return this.back();
+    this.bgF = {};
+    this.bgAt = /^c\//.test(this.bgAt) ? "clothes" : "";
+    this.scroll = 0;
+    this.os.dirty = true;
+  }
+  bgFind() {
+    const was = this.bgAt.startsWith("s/") ? this.bgAt.slice(2) : "", go = (v) => {
+      const q = String(v || "").replace(/[|/]/g, " ").trim().slice(0, 40);
+      if (q) this.bgGo("s/" + q, this.bgAt.startsWith("s/"));
+      this.os.dirty = true;
+    };
+    if (this.os.api && this.os.api.vr && this.os.api.vr()) this.kb = { text: was, shift: false, go, hint: "What are you after?" }, this.os.dirty = true;
+    else askAddress(was, go, "Search Bungle: hoodie, red shoes, pizza…");
+  }
+  // words in little buttons that wrap onto as many lines as they need: [words, picked?, fn, a dot of colour]
+  // (most: how many lines before the rest go behind a "More")
+  bChips(items, S2, most = 99, more) {
+    const g = this.os.g, R5 = [];
+    let x = 30, y = 0;
+    for (const [lab, on, fn, dot] of items) {
+      g.font = `700 20px ${FONT}`;
+      const w2 = Math.min(480, g.measureText(lab).width / this.k + (dot ? 62 : 34));
+      if (x + w2 > 511) {
+        if (y / 56 + 1 >= most) {
+          /* no room left: swap the last one or two for the way to see them all */
+          while (R5.length && x > 390) x = R5.pop()[0];
+          R5.push([x, y, 511 - 30 > x ? Math.min(118, 511 - x) : 118, "More ▾", false, more]);
+          break;
+        }
+        x = 30, y += 56;
+      }
+      R5.push([x, y, w2, lab, on, fn, dot]);
+      x += w2 + 9;
+    }
+    return { h: y + 60, hits: R5.map((r) => [r[0], r[1] - 2, r[2], 52, r[5]]), draw: (y0) => {
+      for (const [cx, cy2, w2, lab, on, , dot] of R5) {
+        this.rr(cx, y0 + cy2, w2, 48, 24, on ? S2.ink : "#ffffff");
+        if (dot) this.rr(cx + 13, y0 + cy2 + 13, 22, 22, 11, "rgba(0,0,0,.2)"), this.rr(cx + 14, y0 + cy2 + 14, 20, 20, 10, dot);
+        this.t(lab, cx + (dot ? 44 : 17), y0 + cy2 + 32, 20, on ? "#fff" : S2.ink, w2, "left", 700);
+      }
+    } };
+  }
+  // the bar that stays at the top: back up a page, where you are, your money, search
+  bgBar(S2, title, up, cash) {
+    return { h: 72, stick: true, hits: [...up ? [[0, 0, 330, 64, () => this.bgUp()]] : [], [456, 0, 84, 64, () => this.bgFind()]], draw: (y) => {
+      this.rr(0, y, SW2, 64, 0, S2.ink);
+      if (up) this.t("‹", 22, y + 46, 42, "#fff", 30, "left", 500);
+      this.t(title, up ? 52 : 30, y + 41, 23, "#fff", up ? 262 : 280, "left", 800);
+      this.t(cash, 448, y + 41, 20, "#ffd9a0", 130, "right", 700);
+      this.t("🔎", 494, y + 42, 25, "#fff", 50, "center", 400);
+    } };
+  }
+  // two things side by side, each with its picture. The whole card buys, and it takes two taps
+  bgPair(L, S2, buy) {
+    const w2 = 232, hh = 290, A = this.os.api;
+    return { h: hh + 14, hits: L.map((m, i) => [30 + i * 248, 0, w2, hh, m.own ? () => this.toast("It's yours already: wear it from your closet") : m.way ? () => this.toast("It's on its way") : buy(m)]), draw: (y) => L.forEach((m, i) => {
+      const x = 30 + i * 248, cf = this.wConfirm && this.wConfirm.id === "b:" + m.id && this.os.t < this.wConfirm.until, im = A.clothPic ? A.clothPic(m.id, this.os) : null;
+      this.rr(x, y, w2, hh, 18, S2.card);
+      this.rr(x + 8, y + 8, w2 - 16, 162, 13, "#e6e9ee");
+      if (im) {
+        const pw = 158 / this.k;
+        this.cover(im, x + (w2 - pw) / 2, y + 10, pw, 158, 4);
+      } else {
+        /* until its photo's taken (or in the headset, where they aren't): its own colours */
+        const q = m.inf || {}, d = 104 / this.k;
+        this.rr(x + (w2 - d) / 2, y + 37, d, 104, 28, q.col || "#ccd3dd");
+        if (q.col2) this.rr(x + (w2 - d) / 2 + d * 0.72, y + 37, d * 0.28, 104, 12, q.col2);
+        this.t(m.icon, x + w2 / 2, y + 107, 48, S2.ink, 80, "center", 400);
+      }
+      const NC = this.bgNm || (this.bgNm = /* @__PURE__ */ new Map()), nk = m.id + this.k, N3 = NC.get(nk) || (NC.size > 600 && NC.clear(), NC.set(nk, this.lines(m.name, w2 - 28, 18, 800)), NC.get(nk));
+      this.t(N3[0], x + 14, y + (N3[1] ? 192 : 203), 18, S2.ink, w2 - 24, "left", 800);
+      if (N3[1]) this.t(N3.slice(1).join(" "), x + 14, y + 213, 18, S2.ink, w2 - 24, "left", 800);
+      const lab = m.own ? "Yours ✓" : m.way ? "On its way 🚚" : cf ? "Tap again to buy" : `$${m.price.toLocaleString()}`;
+      this.rr(x + 10, y + 234, w2 - 20, 44, 14, m.own || m.way ? "#efe6dc" : cf ? "#ffb02e" : S2.acc);
+      this.t(lab, x + w2 / 2, y + 263, cf || m.way ? 19 : 22, m.own || m.way ? S2.ink : cf ? "#1a1408" : "#fff", w2 - 30, "center", 800);
+    }) };
+  }
+  bgPairs(B2, L, S2, buy) {
+    for (let i = 0; i < L.length; i += 2) B2.push(this.bgPair(L.slice(i, i + 2), S2, buy));
+  }
+  // sort, colour, and hiding what you've got
+  bgFilter(L, S2, B2, hues) {
+    const F = this.bgF || (this.bgF = {}), SO = [["Newest", 0], ["Cheapest", 1], ["Priciest", 2], ["A to Z", 3]], set = (o) => () => {
+      Object.assign(F, o);
+      this.wConfirm = null;
+      this.os.dirty = true;
+    };
+    if (L.length < 5) return L;
+    B2.push(this.bChips([["↕ " + SO[F.so || 0][0], !!F.so, set({ so: ((F.so || 0) + 1) % 4 })], ...hues ? [[F.hue || "Any color", !!F.hue, set({ open: !F.open }), F.hue ? BG_COL9.find((c) => c[0] === F.hue)[1] : "#c9a0e8"]] : [], ...L.some((m) => m.own) ? [[F.hide ? "Mine hidden" : "Hide mine", !!F.hide, set({ hide: !F.hide })]] : []], S2));
+    if (hues && F.open) {
+      const has = new Set(L.map((m) => m.inf && m.inf.hue));
+      B2.push(this.bChips([["Any", !F.hue, set({ hue: "", open: false })], ...BG_COL9.filter((c) => has.has(c[0])).map((c) => [c[0], F.hue === c[0], set({ hue: c[0], open: false }), c[1]])], S2));
+    }
+    let R5 = L.filter((m) => (!F.hue || m.inf && m.inf.hue === F.hue) && !(F.hide && m.own));
+    if (!F.so) R5 = hues ? R5.slice().reverse() : R5;
+    else R5 = R5.slice().sort(F.so === 1 ? (a, b) => a.price - b.price : F.so === 2 ? (a, b) => b.price - a.price : (a, b) => a.name < b.name ? -1 : 1);
+    if (!R5.length) B2.push(this.bP("Nothing like that on this shelf. Try another color.", S2, 20));
+    return R5;
+  }
+  bgBlocks(S2, B0) {
+    const A = this.os.api, at = this.bgAt || "", B2 = at ? [] : B0, now = this.os.t;
+    /* what's in stock: asked for a couple of times a second at most, however much you scroll */
+    if (!this.bgC || Math.abs(now - this.bgCt) > 0.5) this.bgC = A.bungle ? A.bungle() : { items: [] }, this.bgCt = now;
+    const BG = this.bgC, have = Math.floor(A.score ? A.score() : 0), cash = "$" + have.toLocaleString();
+    const isConf = (k) => this.wConfirm && this.wConfirm.id === k && now < this.wConfirm.until;
+    const buyFn = (k, go) => () => {
+      if (!isConf(k)) {
+        this.wConfirm = { id: k, until: this.os.t + 3 };
+        this.os.dirty = true;
+        return;
+      }
+      this.wConfirm = null;
+      const m = go();
+      this.bgC = null;
+      this.toast(m && m.msg || m || "Done");
+      this.os.dirty = true;
+    };
+    const buy = (m) => buyFn("b:" + m.id, () => A.bungleBuy ? A.bungleBuy(m.id) : "");
+    const card = (icon, bg, name, desc, lab, labCol, labInk, fn) => B2.push({ h: 112, hits: [[30, 0, 480, 100, fn]], draw: (y) => {
+      this.rr(30, y, 480, 100, 18, S2.card);
+      this.rr(46, y + 14, 72, 72, 16, bg);
+      this.t(icon, 82, y + 64, 36, S2.ink, 70, "center", 400);
+      this.t(name, 134, y + 34, 22, S2.ink, 360, "left", 800);
+      this.t(desc, 134, y + 58, 16, S2.sub, 360, "left", 500);
+      this.rr(134, y + 66, 360, 26, 13, labCol);
+      this.t(lab, 314, y + 85, 15, labInk, 340, "center", 800);
+    } });
+    const row = (m, bg) => {
+      const c = isConf("b:" + m.id);
+      card(m.icon, bg || "#fde3d6", m.name, m.desc, m.own ? "You've got this ✓" : c ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, m.own ? "#efe6dc" : c ? "#ffb02e" : S2.acc, m.own ? S2.ink : c ? "#1a1408" : "#fff", m.own ? () => this.toast("You've got this one") : buy(m));
+    };
+    const CL = BG.items.filter((m) => m.slot), CS3 = A.cases ? A.cases() : [], WL = A.watches ? A.watches() : [], HG = A.hangers ? A.hangers() : [], N2 = (f) => BG.items.filter(f).length;
+    const EAT = [["Burgers & meals", (m) => m.cat === "food" && m.kind !== "drink" && !/slice|pizza|calzone|knots|wings|caesar/i.test(m.name)], ["Pizza place", (m) => m.cat === "food" && m.kind !== "drink" && /slice|pizza|calzone|knots|wings|caesar/i.test(m.name)], ["Snacks", (m) => m.cat === "snacks" && m.kind === "food"], ["Soft drinks", (m) => m.kind === "drink" && !m.drunk], ["Booze", (m) => m.kind === "drink" && m.drunk], ["Smokes", (m) => m.kind === "smoke" || m.kind === "vape"]], eats = BG.items.filter((m) => EAT.some((e) => e[1](m)));
+    const few = (n, w2) => `${n} ${w2}${n === 1 ? "" : "s"}`;
+    const DEP = [["eat", "Food & drink", "🍔", "#fde3d6", few(eats.length, "thing")], ["games", "Hbox & games", "🎮", "#dfe4ff", few(N2((m) => m.cat === "games"), "thing")], ["camp", "Camping", "⛺", "#d9efd2", few(N2((m) => m.cat === "camp"), "thing")], ["wheels", "Bikes & scooters", "🚲", "#cfe6f2", "Design your own"], ["cases", "Phone cases", "📱", "#ead9f7", few(CS3.length, "case")], ["watches", "Watches", "⌚", "#e4e7f2", few(WL.length, "watch").replace("watchs", "watches")], ["car", "Mirror hangers", "🎲", "#fbe3b8", "For your car"], ["only", "Only on Bungle", "🍃", "#dcefcf", few(N2((m) => m.cat === "exclusive"), "thing")]].filter((d) => d[0] !== "cases" || CS3.length).filter((d) => d[0] !== "watches" || WL.length).filter((d) => d[0] !== "car" || HG.length);
+    const mail = (cl) => B2.push(this.bP(cl ? BG.mailbox ? "👕 Clothes come to your mailbox in about 40 seconds. Carry the bag to your closet to put them away." : "🛍️ Clothes come straight to your shopping bags in about 40 seconds. Put them away at a closet when you have one." : BG.mailbox ? "📬 Comes to your mailbox in about 40 seconds." : "📦 Comes straight to your pocket 🎒 in about 40 seconds.", S2, 18));
+    /* a wide card with four photos on it: the way into the clothes */
+    const four = (L, name, sub, path) => B2.push({ h: 206, hits: [[30, 0, 480, 192, () => this.bgGo(path)]], draw: (y) => {
+      this.rr(30, y, 480, 192, 20, S2.card);
+      L.slice(0, 4).forEach((m, i) => {
+        const x = 42 + i * 115, im = A.clothPic ? A.clothPic(m.id, this.os) : null, pw = 104 / this.k;
+        this.rr(x, y + 12, 111, 108, 13, "#e6e9ee");
+        if (im) this.cover(im, x + (111 - pw) / 2, y + 14, pw, 104, 4);
+        else this.rr(x + (111 - pw * 0.6) / 2, y + 36, pw * 0.6, 62, 18, m.inf && m.inf.col || "#ccd3dd"), this.t(m.icon, x + 55, y + 78, 30, S2.ink, 60, "center", 400);
+      });
+      this.t(name, 46, y + 152, 26, S2.ink, 380, "left", 800);
+      this.t(sub, 46, y + 178, 17, S2.sub, 390, "left", 600);
+      this.t("›", 490, y + 170, 40, S2.acc, 30, "right", 700);
+    } });
+    /* the same few all day, others tomorrow */
+    const daily = (L, n, salt) => {
+      let s = Math.floor(Date.now() / 864e5) * 7919 + salt;
+      const out = [], pool = L.filter((m) => !m.own);
+      while (out.length < n && pool.length) s = (s * 16807 + 11) % 2147483647, out.push(pool.splice(s % pool.length, 1)[0]);
+      return out;
+    };
+    const tiles = (T4, th) => B2.push(this.bTiles(T4, S2, 2, th));
+    if (!at) {
+      B2.push({ h: 84, hits: [[30, 0, 480, 66, () => this.bgFind()]], draw: (y) => {
+        this.rr(30, y, 480, 66, 33, "#fff");
+        this.t("🔎", 56, y + 43, 24, S2.sub, 40, "left", 400);
+        this.t("Search everything", 98, y + 42, 23, "#8a8f9c", 380, "left", 600);
+      } });
+      B2.push(this.bP(`You have ${cash} (cash + CashYou)${BG.coming ? ` · 🚚 ${few(BG.coming, "order")} on the way` : ""}`, S2, 20, BG.coming ? S2.acc : void 0), this.bGap(4));
+      if (CL.length) four(daily(CL.filter((m) => m.inf && /^(top|outer|shoes|hat)$/.test(m.inf.sec)), 4, 5), "Clothes & accessories", `${CL.length.toLocaleString()} pieces from KC Lenny's and Mall Mart`, "clothes");
+      tiles(DEP.map((d) => ({ icon: d[2], col: d[3], name: d[1], sub: d[4], fn: () => this.bgGo(d[0]) })), 150);
+      const D4 = daily(CL, 4, 77);
+      if (D4.length) B2.push(this.bH("Picked for you today", S2, 28)), this.bgPairs(B2, D4, S2, buy);
+      B2.push(this.bP("Free shipping on maybe-orders • Returns? We'll see.", S2, 20));
+      return B2;
+    }
+    if (at === "clothes") {
+      B2.push(this.bgBar(S2, "Clothes", true, cash), this.bGap(6));
+      tiles(BG_SEC9.map(([k, n, ic]) => {
+        const L = CL.filter((m) => m.inf && m.inf.sec === k);
+        return { icon: ic, col: "#dbe3ee", name: n, sub: `${L.length} · from $${L.length ? Math.min(...L.map((m) => m.price)) : 0}`, fn: () => this.bgGo("c/" + k) };
+      }), 150);
+      const br = CL.filter((m) => m.inf && m.inf.brand);
+      if (br.length) four(daily(br, 4, 31), "Designer labels", `${br.length} pieces, ${new Set(br.map((m) => m.inf.brand)).size} famous-ish names`, "c/brand");
+      tiles([{ icon: "💸", col: "#dcefcf", name: "Under $15", sub: `${CL.filter((m) => m.price < 15).length} bargains`, fn: () => this.bgGo("c/cheap") }, { icon: "✨", col: "#fbe3b8", name: "Everything", sub: `All ${CL.length.toLocaleString()}`, fn: () => this.bgGo("c/all") }], 150);
+      mail(true);
+      return B2;
+    }
+    if (at.startsWith("c/")) {
+      const [, k, sub = ""] = at.split("/"), sec = BG_SEC9.find((s) => s[0] === k), by = sec ? (m) => m.inf.sub : k === "brand" ? (m) => m.inf.brand : (m) => (BG_SEC9.find((s) => s[0] === m.inf.sec) || ["", ""])[1], L = CL.filter((m) => m.inf && (sec ? m.inf.sec === k : k === "brand" ? m.inf.brand : k === "cheap" ? m.price < 15 : true));
+      B2.push(this.bgBar(S2, sec ? sec[1] : { brand: "Designer labels", cheap: "Under $15", all: "All clothes" }[k] || "Clothes", true, cash), this.bGap(4));
+      const n = /* @__PURE__ */ new Map(), F = this.bgF || (this.bgF = {});
+      for (const m of L) n.set(by(m), (n.get(by(m)) || 0) + 1);
+      const order = sec ? BG_SUB9[k].filter((q) => n.has(q)) : k === "brand" ? [...n.keys()].sort() : BG_SEC9.map((s) => s[1]).filter((q) => n.has(q));
+      B2.push(this.bChips([[`All ${L.length}`, !sub, () => this.bgGo("c/" + k, true)], ...(sub && !F.more ? [sub, ...order.filter((q) => q !== sub)] : order).map((q) => [`${q} ${n.get(q)}`, q === sub, () => {
+        F.more = false;
+        this.bgGo(`c/${k}/${q === sub ? "" : q}`, true);
+      }])], S2, F.more ? 99 : sub ? 1 : 3, () => F.more = true), this.bRule());
+      this.bgPairs(B2, this.bgFilter(sub ? L.filter((m) => by(m) === sub) : L, S2, B2, true), S2, buy);
+      return B2;
+    }
+    if (at.startsWith("s/")) {
+      const q = at.slice(2), W5 = q.toLowerCase().replace(/'/g, "").split(/[^a-z0-9$]+/).map((w2) => w2.length > 3 ? w2.replace(/([^s])s$/, "$1") : w2).filter(Boolean), hit = (s0, s = " " + s0.replace(/[^a-z0-9$]+/g, " ")) => W5.every((w2) => s.includes(" " + w2) || w2 === "grey" && s.includes("gray") || w2 === "sunglasse" && s.includes("shades") || w2 === "trainer" && s.includes(" sneaker") || w2 === "short" && s.includes(" shorts"));
+      const go = BG.items.filter((m) => !m.slot && m.cat !== "wheels" && hit(`${m.name} ${m.desc} ${m.cat} ${m.kind || ""}`.toLowerCase())), cl = CL.filter((m) => m.inf && hit(m.inf.find)), dp = DEP.filter((d) => hit(d[1].toLowerCase()));
+      B2.push(this.bgBar(S2, `“${q}”`, true, cash), this.bGap(4));
+      if (!go.length && !cl.length && !dp.length) B2.push(this.bH("No luck.", S2, 30), this.bP("Nothing here matches that. Try one simple word, like hoodie, red or pizza.", S2, 21), this.bBtn("Search again", S2.acc, () => this.bgFind()));
+      if (dp.length) tiles(dp.map((d) => ({ icon: d[2], col: d[3], name: d[1], sub: d[4], fn: () => this.bgGo(d[0]) })), 150);
+      go.slice(0, 30).forEach((m) => row(m));
+      if (cl.length) {
+        const F = this.bgF || (this.bgF = {}), n = /* @__PURE__ */ new Map();
+        for (const m of cl) n.set(m.inf.sec, (n.get(m.inf.sec) || 0) + 1);
+        if (F.sec && !n.has(F.sec)) F.sec = "";
+        B2.push(this.bH(`${cl.length} in clothes`, S2, 26));
+        if (n.size > 1) B2.push(this.bChips([["All", !F.sec, () => F.sec = ""], ...BG_SEC9.filter((s) => n.has(s[0])).map((s) => [`${s[1]} ${n.get(s[0])}`, F.sec === s[0], () => F.sec = F.sec === s[0] ? "" : s[0]])], S2));
+        this.bgPairs(B2, this.bgFilter(F.sec ? cl.filter((m) => m.inf.sec === F.sec) : cl, S2, B2, true), S2, buy);
+      }
+      return B2;
+    }
+    const dep = DEP.find((d) => d[0] === at) || ["", "Bungle"];
+    B2.push(this.bgBar(S2, dep[1], true, cash), this.bGap(4));
+    if (at === "eat") {
+      const F = this.bgF || (this.bgF = {}), T4 = EAT.map((e) => [e[0], eats.filter(e[1])]).filter((e) => e[1].length);
+      B2.push(this.bChips([["All", !F.t, () => F.t = ""], ...T4.map((e) => [`${e[0]} ${e[1].length}`, F.t === e[0], () => F.t = F.t === e[0] ? "" : e[0]])], S2));
+      mail();
+      for (const [n, L] of T4) if (!F.t || F.t === n) {
+        if (!F.t) B2.push(this.bH(n, S2, 26));
+        L.forEach((m) => row(m));
+      }
+    } else if (at === "games" || at === "only" || at === "camp") {
+      if (at === "camp") B2.push(this.bP("Camping gear goes into the Camping app on your phone. Pick your tent and lantern colors there.", S2, 18));
+      else mail();
+      BG.items.filter((m) => m.cat === (at === "only" ? "exclusive" : at)).forEach((m) => row(m, dep[3]));
+    } else if (at === "wheels") {
+      B2.push(this.bP("Pick a look first, then buy: it turns up built the way you drew it, in Garage › Car. You can restyle it any time.", S2, 18));
+      for (const m of BG.items.filter((q) => q.cat === "wheels")) {
+        const kind = m.id === "wh_cycle" ? "cycle" : "scoot", d = pedMine(kind), K4 = pedK(), kb = "b:" + m.id, cf = isConf(kb);
+        const nx = (k) => () => {
+          pedNext(kind, k);
+          this.os.dirty = true;
+        }, ex = (i) => () => {
+          const q = { ...pedMine(kind) };
+          q.x ^= 1 << i;
+          pedSave(kind, q);
+          pedApply(kind);
+          this.os.dirty = true;
+        };
+        const cells = [["Style", K4[kind].style[d.st], null, nx("st")], ["Design", K4[kind].pat[d.p], null, nx("p")], [kind === "cycle" ? "Frame" : "Body", K4.pal[d.a][1], K4.pal[d.a][0], nx("a")], ["Trim", K4.pal[d.b][1], K4.pal[d.b][0], nx("b")], ["Rims", K4.pal[d.r][1], K4.pal[d.r][0], nx("r")]], exs = K4[kind].ex;
+        B2.push({ h: 626, hits: [...cells.map((c, i) => [46 + i % 2 * 228, 330 + (i / 2 | 0) * 58, 220, 50, c[3]]), ...exs.map((e, i) => [46 + i * 90, 508, 84, 40, ex(i)]), [46, 558, 448, 46, buyFn(kb, () => A.bungleBuy ? A.bungleBuy(m.id) : "")]], draw: (y) => {
+          this.rr(30, y, 480, 612, 18, S2.card);
+          this.rr(46, y + 14, 448, 236, 16, "#cfdbe4");
+          pedArt(this.os.g, 60, y + 22, 420, 222, kind, pedMine(kind));
+          this.t(m.icon + " " + m.name, 46, y + 284, 25, S2.ink, 448, "left", 800);
+          this.t(m.desc, 46, y + 312, 16, S2.sub, 448, "left", 500);
+          cells.forEach((c, i) => {
+            const x = 46 + i % 2 * 228, yy = y + 330 + (i / 2 | 0) * 58;
+            this.rr(x, yy, 220, 50, 12, "rgba(0,0,0,.07)");
+            if (c[2]) this.rr(x + 10, yy + 12, 26, 26, 13, c[2]);
+            this.t(c[0], x + (c[2] ? 46 : 14), yy + 20, 14, S2.sub, 120, "left", 600);
+            this.t(c[1] + " ›", x + (c[2] ? 46 : 14), yy + 40, 18, S2.ink, 165, "left", 800);
+          });
+          exs.forEach((e, i) => {
+            const on = d.x >> i & 1;
+            this.rr(46 + i * 90, y + 508, 84, 40, 12, on ? S2.acc : "rgba(0,0,0,.07)");
+            this.t(e, 88 + i * 90, y + 533, 14, on ? "#fff" : S2.ink, 78, "center", 700);
+          });
+          this.rr(46, y + 558, 448, 40, 14, m.own ? "#dfe5ea" : cf ? "#ffb02e" : S2.acc);
+          this.t(m.own ? "Yours ✓ · changes show straight away" : cf ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, 270, y + 584, 18, m.own ? S2.ink : cf ? "#1a1408" : "#fff", 420, "center", 800);
+        } });
+      }
+    } else if (at === "cases") {
+        const cost = A.caseCost ? A.caseCost() : 30;
+        B2.push(this.bP(`$${cost} each · on your phone straight away (screen and VR)`, S2, 18));
+        B2.push(this.bTiles(CS3.map((c) => {
+          const k = "c:" + c.id, cf = isConf(k);
+          return { icon: "📱", col: c.col, name: c.name, sub: c.on ? "On your phone ✓" : c.own ? "Owned · tap to use" : cf ? "Tap again to buy" : `$${cost}`, fn: c.own ? () => {
+            A.caseOp(c.id);
+            this.os.dirty = true;
+          } : buyFn(k, () => {
+            const r = A.caseOp(c.id);
+            return r === "on" ? `${c.name} case on` : "";
+          }) };
+        }), S2, 2, 150));
+    } else if (at === "watches") {
+        B2.push(this.bP("On your wrist the moment you buy. Style it in Garage › Driver.", S2, 18));
+        for (const w2 of WL) {
+          const k = "w:" + w2.id, c = isConf(k);
+          card(
+            "⌚",
+            "#e4e7f2",
+            w2.name,
+            w2.desc,
+            w2.on ? "On your wrist ✓" : w2.own ? "Owned · tap to wear" : c ? "Tap again to buy" : `Buy · $${w2.price.toLocaleString()}`,
+            w2.on || w2.own ? "#efe6dc" : c ? "#ffb02e" : S2.acc,
+            w2.on || w2.own ? S2.ink : c ? "#1a1408" : "#fff",
+            w2.on ? () => this.toast(`You're wearing the ${w2.name}`) : w2.own ? () => {
+              const r = A.buyWatch(w2.id);
+              this.toast(r.msg);
+              this.os.dirty = true;
+            } : buyFn(k, () => A.buyWatch ? A.buyWatch(w2.id) : "")
+          );
+        }
+    } else if (at === "car") {
+        B2.push(this.bP("Tap Buy, then again to confirm: it goes straight onto your rear-view mirror and swings while you drive.", S2, 19));
+        const IC = { dice: "🎲", bigdice: "🎲", tree: "🌲", disco: "🪩" };
+        for (const h of HG) {
+          const conf = this.wConfirm && this.wConfirm.id === "h:" + h.id && this.os.t < this.wConfirm.until;
+          const fn = () => {
+            if (h.on) {
+              this.toast(`${h.name} is on your mirror. Change it in Garage › Interior.`);
+              return;
+            }
+            if (!h.own && !conf) {
+              this.wConfirm = { id: "h:" + h.id, until: this.os.t + 3 };
+              this.os.dirty = true;
+              return;
+            }
+            this.wConfirm = null;
+            const r = A.buyHanger ? A.buyHanger(h.id) : { msg: "" };
+            this.toast(r.msg || "Done");
+            this.os.dirty = true;
+          };
+          B2.push({ h: 128, hits: [[30, 0, 480, 116, fn]], draw: (y) => {
+            this.rr(30, y, 480, 116, 18, S2.card);
+            this.rr(46, y + 18, 80, 80, 18, "#fde3d6");
+            this.t(IC[h.id] || "•", 86, y + 72, h.id === "bigdice" ? 50 : 38, S2.ink, 76, "center", 400);
+            this.t(h.name, 144, y + 42, 23, S2.ink, 350, "left", 800);
+            this.t(h.desc, 144, y + 68, 17, S2.sub, 350, "left", 500);
+            const lab = h.on ? "On your mirror ✓" : h.own ? "Owned · tap to hang" : conf ? "Tap again to buy" : `Buy · $${h.price}`;
+            this.rr(144, y + 80, 350, 28, 14, h.on || h.own ? "#efe6dc" : conf ? "#ffb02e" : S2.acc);
+            this.t(lab, 319, y + 100, 16, h.on || h.own ? S2.ink : "#fff", 330, "center", 800);
+          } });
+        }
+    }
+    return B2;
+  }
+  bRule() {
+    return { h: 14, draw: (y) => this.rr(30, y + 2, 480, 2, 1, "rgba(0,0,0,.1)") };
+  }
   blocks(id) {
     const S2 = site(id), A = this.os.api, B2 = [this.bHero(id), this.bGap(24)];
     const tip = (m) => () => this.toast(m);
@@ -92246,173 +92672,8 @@ var PhoneWeb = class {
       B2.push(this.bBtn("Get Relief Now →", S2.acc, tip("Added to cart · ships in 3–5 business hours"), "#0d2b5e"));
       B2.push(this.bP("*Not real medicine. Not a real website. Ask your mechanic if miarrhea is right for you.", S2, 19));
     } else if (id === "bungle") {
-      const BG = A.bungle ? A.bungle() : { items: [] }, have = Math.floor(A.score ? A.score() : 0);
-      const isConf = (k) => this.wConfirm && this.wConfirm.id === k && this.os.t < this.wConfirm.until;
-      const buyFn = (k, go) => () => {
-        if (!isConf(k)) {
-          this.wConfirm = { id: k, until: this.os.t + 3 };
-          this.os.dirty = true;
-          return;
-        }
-        this.wConfirm = null;
-        const m = go();
-        this.toast(m && m.msg || m || "Done");
-        this.os.dirty = true;
-      };
-      const card = (icon, bg, name, desc, lab, labCol, labInk, fn) => B2.push({ h: 112, hits: [[30, 0, 480, 100, fn]], draw: (y) => {
-        this.rr(30, y, 480, 100, 18, S2.card);
-        this.rr(46, y + 14, 72, 72, 16, bg);
-        this.t(icon, 82, y + 64, 36, S2.ink, 70, "center", 400);
-        this.t(name, 134, y + 34, 22, S2.ink, 360, "left", 800);
-        this.t(desc, 134, y + 58, 16, S2.sub, 360, "left", 500);
-        this.rr(134, y + 66, 360, 26, 13, labCol);
-        this.t(lab, 314, y + 85, 15, labInk, 340, "center", 800);
-      } });
-      B2.push(this.bH("Find Stuff. & Things. Whatever.", S2), this.bP(`we got stuff an things for you to buy maybe. You have $${have.toLocaleString()} (cash + CashYou). Tap Buy, then again to confirm.`, S2, 20));
-      B2.push(this.bP(BG.mailbox ? "📬 Food, smokes and drinks go to your mailbox (about 40 seconds). Collect them and they're in your pocket 🎒 for whenever you want them." : "📦 No mailbox? No problem: food, smokes and drinks show up straight in your pocket 🎒 in about 40 seconds.", S2, 18));
-      if (BG.coming) B2.push(this.bP(`🚚 ${BG.coming} order${BG.coming > 1 ? "s" : ""} on the way`, S2, 19, S2.acc));
-      const sec = (title, cat2, bg) => {
-        const L = BG.items.filter((m) => m.cat === cat2);
-        if (!L.length) return;
-        B2.push(this.bH(title, S2, 28));
-        for (const m of L) {
-          const k = "b:" + m.id, c = isConf(k);
-          card(m.icon, bg, m.name, m.desc, c ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, c ? "#ffb02e" : S2.acc, c ? "#1a1408" : "#fff", buyFn(k, () => A.bungleBuy ? A.bungleBuy(m.id) : ""));
-        }
-      };
-      sec("GAMES & CONSOLES · HBOX", "games", "#dfe4ff");
-      sec("BUNGLE EXCLUSIVE", "exclusive", "#dcefcf");
-      sec("FOOD & DRINK · FROM WICDONALD'S", "food", "#fde3d6");
-      sec("SNACKS & SMOKES", "snacks", "#fde3d6");
-      sec("DRINKS TO GO", "drinks", "#f6e2c4");
-      sec("CAMPING · FROM MALL MART (+5%)", "camp", "#d9efd2");
-      B2.push(this.bP("⛺ Camping gear goes into the Camping app on your phone. Pick your tent and lantern colors there.", S2, 18));
-      /* bikes and scooters, with the design bench right on the page */
-      B2.push(this.bH("BIKES & E-SCOOTERS · FROM MALL MART (+10%)", S2, 28), this.bP("Pick a look first, then buy: it turns up built the way you drew it, in Garage › Car. You can restyle it any time.", S2, 18));
-      for (const m of BG.items.filter((q) => q.cat === "wheels")) {
-        const kind = m.id === "wh_cycle" ? "cycle" : "scoot", d = pedMine(kind), K4 = pedK(), kb = "b:" + m.id, cf = isConf(kb);
-        const nx = (k) => () => {
-          pedNext(kind, k);
-          this.os.dirty = true;
-        }, ex = (i) => () => {
-          const q = { ...pedMine(kind) };
-          q.x ^= 1 << i;
-          pedSave(kind, q);
-          pedApply(kind);
-          this.os.dirty = true;
-        };
-        const cells = [["Style", K4[kind].style[d.st], null, nx("st")], ["Design", K4[kind].pat[d.p], null, nx("p")], [kind === "cycle" ? "Frame" : "Body", K4.pal[d.a][1], K4.pal[d.a][0], nx("a")], ["Trim", K4.pal[d.b][1], K4.pal[d.b][0], nx("b")], ["Rims", K4.pal[d.r][1], K4.pal[d.r][0], nx("r")]], exs = K4[kind].ex;
-        B2.push({ h: 626, hits: [...cells.map((c, i) => [46 + i % 2 * 228, 330 + (i / 2 | 0) * 58, 220, 50, c[3]]), ...exs.map((e, i) => [46 + i * 90, 508, 84, 40, ex(i)]), [46, 558, 448, 46, buyFn(kb, () => A.bungleBuy ? A.bungleBuy(m.id) : "")]], draw: (y) => {
-          this.rr(30, y, 480, 612, 18, S2.card);
-          this.rr(46, y + 14, 448, 236, 16, "#cfdbe4");
-          pedArt(this.os.g, 60, y + 22, 420, 222, kind, pedMine(kind));
-          this.t(m.icon + " " + m.name, 46, y + 284, 25, S2.ink, 448, "left", 800);
-          this.t(m.desc, 46, y + 312, 16, S2.sub, 448, "left", 500);
-          cells.forEach((c, i) => {
-            const x = 46 + i % 2 * 228, yy = y + 330 + (i / 2 | 0) * 58;
-            this.rr(x, yy, 220, 50, 12, "rgba(0,0,0,.07)");
-            if (c[2]) this.rr(x + 10, yy + 12, 26, 26, 13, c[2]);
-            this.t(c[0], x + (c[2] ? 46 : 14), yy + 20, 14, S2.sub, 120, "left", 600);
-            this.t(c[1] + " ›", x + (c[2] ? 46 : 14), yy + 40, 18, S2.ink, 165, "left", 800);
-          });
-          exs.forEach((e, i) => {
-            const on = d.x >> i & 1;
-            this.rr(46 + i * 90, y + 508, 84, 40, 12, on ? S2.acc : "rgba(0,0,0,.07)");
-            this.t(e, 88 + i * 90, y + 533, 14, on ? "#fff" : S2.ink, 78, "center", 700);
-          });
-          this.rr(46, y + 558, 448, 40, 14, m.own ? "#dfe5ea" : cf ? "#ffb02e" : S2.acc);
-          this.t(m.own ? "Yours ✓ · changes show straight away" : cf ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, 270, y + 584, 18, m.own ? S2.ink : cf ? "#1a1408" : "#fff", 420, "center", 800);
-        } });
-      }
-      /* every piece of clothing from both shops: pick a department, or it'd be a very long page */
-      const CL = BG.items.filter((m) => m.slot), dept = this.clDept;
-      B2.push(this.bH("CLOTHES & MASKS (+5%)", S2, 28), this.bP(`Everything KC Lenny's and Mall Mart sell: ${CL.length} pieces, shop price plus 5%. Tap a department.`, S2, 18));
-      const DI = { top: "👕", outer: "🧥", bottom: "👖", hat: "🧢", mask: "🎭", eyes: "🕶️", acc: "🧣", ears: "💎", hands: "🧤", back: "🪽", shoes: "👟", under: "🩳" };
-      B2.push(this.bTiles((BG.slots || []).map(([k, n]) => {
-        const L = CL.filter((m) => m.slot === k);
-        return { icon: DI[k] || "👕", col: dept === k ? S2.acc : "#dbe3ee", name: n, sub: dept === k ? "Tap to close" : `${L.length} · from $${Math.min(...L.map((m) => m.price))}`, fn: () => {
-          this.clDept = dept === k ? "" : k;
-          this.os.dirty = true;
-        } };
-      }), S2, 2, 150));
-      if (dept) {
-        B2.push(this.bH(((BG.slots || []).find((q) => q[0] === dept) || ["", ""])[1].toUpperCase(), S2, 26));
-        for (const m of CL.filter((q) => q.slot === dept)) {
-          const k = "b:" + m.id, c = isConf(k);
-          card(m.icon, m.cat === "cl_mm" ? "#dbe8f7" : "#f3dede", m.name, m.desc, m.own ? "You've got this ✓" : c ? "Tap again to buy" : `Buy · $${m.price.toLocaleString()}`, m.own ? "#efe6dc" : c ? "#ffb02e" : S2.acc, m.own ? S2.ink : c ? "#1a1408" : "#fff", m.own ? () => this.toast("It's yours already: wear it from your closet") : buyFn(k, () => A.bungleBuy ? A.bungleBuy(m.id) : ""));
-        }
-      }
-      B2.push(this.bP(BG.mailbox ? "Clothes come to your mailbox: collect them and carry the bag inside to your closet to put them away." : "No house yet? Clothes come straight to your shopping bags. Put them away at a closet when you have one.", S2, 18));
-      const CS3 = A.cases ? A.cases() : [];
-      if (CS3.length) {
-        const cost = A.caseCost ? A.caseCost() : 30;
-        B2.push(this.bH("PHONE CASES", S2, 28), this.bP(`$${cost} each · on your phone straight away (screen and VR)`, S2, 18));
-        B2.push(this.bTiles(CS3.map((c) => {
-          const k = "c:" + c.id, cf = isConf(k);
-          return { icon: "📱", col: c.col, name: c.name, sub: c.on ? "On your phone ✓" : c.own ? "Owned · tap to use" : cf ? "Tap again to buy" : `$${cost}`, fn: c.own ? () => {
-            A.caseOp(c.id);
-            this.os.dirty = true;
-          } : buyFn(k, () => {
-            const r = A.caseOp(c.id);
-            return r === "on" ? `${c.name} case on` : "";
-          }) };
-        }), S2, 2, 150));
-      }
-      const WL = A.watches ? A.watches() : [];
-      if (WL.length) {
-        B2.push(this.bH("WATCHES", S2, 28), this.bP("On your wrist the moment you buy. Style it in Garage › Driver.", S2, 18));
-        for (const w2 of WL) {
-          const k = "w:" + w2.id, c = isConf(k);
-          card(
-            "⌚",
-            "#e4e7f2",
-            w2.name,
-            w2.desc,
-            w2.on ? "On your wrist ✓" : w2.own ? "Owned · tap to wear" : c ? "Tap again to buy" : `Buy · $${w2.price.toLocaleString()}`,
-            w2.on || w2.own ? "#efe6dc" : c ? "#ffb02e" : S2.acc,
-            w2.on || w2.own ? S2.ink : c ? "#1a1408" : "#fff",
-            w2.on ? () => this.toast(`You're wearing the ${w2.name}`) : w2.own ? () => {
-              const r = A.buyWatch(w2.id);
-              this.toast(r.msg);
-              this.os.dirty = true;
-            } : buyFn(k, () => A.buyWatch ? A.buyWatch(w2.id) : "")
-          );
-        }
-      }
-      const HG = A.hangers ? A.hangers() : [];
-      if (HG.length) {
-        B2.push(this.bH("FOR YOUR CAR · MIRROR HANGERS", S2, 28), this.bP("Tap Buy, then again to confirm: it goes straight onto your rear-view mirror and swings while you drive.", S2, 19));
-        const IC = { dice: "🎲", bigdice: "🎲", tree: "🌲", disco: "🪩" };
-        for (const h of HG) {
-          const conf = this.wConfirm && this.wConfirm.id === "h:" + h.id && this.os.t < this.wConfirm.until;
-          const fn = () => {
-            if (h.on) {
-              this.toast(`${h.name} is on your mirror. Change it in Garage › Interior.`);
-              return;
-            }
-            if (!h.own && !conf) {
-              this.wConfirm = { id: "h:" + h.id, until: this.os.t + 3 };
-              this.os.dirty = true;
-              return;
-            }
-            this.wConfirm = null;
-            const r = A.buyHanger ? A.buyHanger(h.id) : { msg: "" };
-            this.toast(r.msg || "Done");
-            this.os.dirty = true;
-          };
-          B2.push({ h: 128, hits: [[30, 0, 480, 116, fn]], draw: (y) => {
-            this.rr(30, y, 480, 116, 18, S2.card);
-            this.rr(46, y + 18, 80, 80, 18, "#fde3d6");
-            this.t(IC[h.id] || "•", 86, y + 72, h.id === "bigdice" ? 50 : 38, S2.ink, 76, "center", 400);
-            this.t(h.name, 144, y + 42, 23, S2.ink, 350, "left", 800);
-            this.t(h.desc, 144, y + 68, 17, S2.sub, 350, "left", 500);
-            const lab = h.on ? "On your mirror ✓" : h.own ? "Owned · tap to hang" : conf ? "Tap again to buy" : `Buy · $${h.price}`;
-            this.rr(144, y + 80, 350, 28, 14, h.on || h.own ? "#efe6dc" : conf ? "#ffb02e" : S2.acc);
-            this.t(lab, 319, y + 100, 16, h.on || h.own ? S2.ink : "#fff", 330, "center", 800);
-          } });
-        }
-      }
-      B2.push(this.bP("Free shipping on maybe-orders • Returns? We'll see.", S2, 20));
+      const L = this.bgBlocks(S2, B2);
+      if (this.bgAt) return [...L, this.bGap(40)];
     } else if (id === "carvapes") {
       B2.push(this.bH("CAR VAPES — BLOW CLOUDS", S2), this.bP("Exhaust smoke flavors for your ride. Custom builds • Cloud Boosts • Turbo Puff Races • Online multiplayer.", S2), this.bGap(6));
       B2.push({ h: 86, draw: (y) => {
@@ -92904,12 +93165,24 @@ var PhoneWeb = class {
     g.clip();
     let y = TOP2 - this.scroll;
     this.hits = [];
+    let bar9 = null;
     for (const b of B2) {
+      if (b.stick && y < TOP2) {
+        bar9 = b;
+        y += b.h;
+        continue;
+      }
       if (y + b.h > TOP2 - 20 && y < BOT2 + 20) b.draw(y);
       if (b.hits) {
         for (const [hx, hy, hw, hh, fn] of b.hits) if (fn) this.hits.push([hx, y + hy, hw, hh, fn]);
       }
       y += b.h;
+    }
+    if (bar9) {
+      bar9.draw(TOP2);
+      this.hits.push([0, TOP2, SW2, 64, () => {
+      }]);
+      for (const [hx, hy, hw, hh, fn] of bar9.hits) this.hits.push([hx, TOP2 + hy, hw, hh, fn]);
     }
     g.restore();
     if (max > 0) {
@@ -92998,8 +93271,9 @@ var PhoneWeb = class {
     });
   }
   kbGo() {
-    const v = (this.kb && this.kb.text || "").trim();
+    const v = (this.kb && this.kb.text || "").trim(), go9 = this.kb && this.kb.go;
     this.kb = null;
+    if (go9) return go9(v);
     if (!v) return;
     /* one of the in-game sites by its name or address: open it right here (those draw inside the headset) */
     const q = v.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
@@ -93019,7 +93293,7 @@ var PhoneWeb = class {
     /* the typed address */
     this.rr(16, y0 + 14, SW2 - 32, 62, 16, "#ffffff");
     const shown = K.text.length > 30 ? "…" + K.text.slice(-29) : K.text;
-    this.t((shown || "Type a web address or site name") + (Math.floor(os.t * 2) % 2 ? "|" : ""), 34, y0 + 55, 24, K.text ? "#18203a" : "#8a93a6", SW2 - 70, "left", 600);
+    this.t((shown || K.hint || "Type a web address or site name") + (Math.floor(os.t * 2) % 2 ? "|" : ""), 34, y0 + 55, 24, K.text ? "#18203a" : "#8a93a6", SW2 - 70, "left", 600);
     const rows = K.shift ? ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "⇧ZXCVBNM⌫"] : ["1234567890", "qwertyuiop", "asdfghjkl-", "⇧zxcvbnm⌫"];
     let y = y0 + 92;
     const kw = 50, kh = 64, gap = 3;
@@ -96291,7 +96565,7 @@ var PhoneVR = class {
     for (const h of vr2.hands || []) {
       if (!h.src) continue;
       /* in a car the triggers are the pedals, so only the grip picks things up there */
-      const g = this.gripVal(h, foot2), was = h._phSq || 0, start = g > 0.45 && was <= 0.45;
+      const g = this.gripVal(h, foot2 && !ctx.game), was = h._phSq || 0, start = g > 0.45 && was <= 0.45;
       h._phSq = g;
       let twice = false;
       if (start) {
@@ -96319,7 +96593,7 @@ var PhoneVR = class {
         const r = 1 - Math.min(1, Math.max(0, (palm.distanceTo(hipW) - 0.16) / 0.28));
         if (!h.phone && !h.grabbed && r > reach) reach = r, reachP = palm.clone();
       } else d = this.near(palm, 0.085) ? 0.5 : 9; /* by the palm only here: a finger on the screen is typing, not grabbing */
-      const inRange = d < 1 && !h.phone;
+      const inRange = d < 1 && !h.phone && !(ctx.game && this.state === "hip");
       if (inRange && !this.holder) {
         hover = true;
         if (!h._phHover) h._phHover = true, this.buzz(vr2, 0.18, 14, h);
@@ -106696,7 +106970,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.26i";
+var GAME_VER = "2026.12.27a";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -114372,13 +114646,47 @@ function wdNext9() {
       console.warn("[overpass] wardrobe picture", e);
       u = "";
     }
-    if (wdPic9.size > 500) wdPic9.clear();
+    if (wdPic9.size > 1200) wdPic9.clear();
     /* one that didn't come out gets two more goes */
     if (u || (wdBad9[k] = (wdBad9[k] || 0) + 1) > 2) wdPic9.set(k, u);
     else setTimeout(() => im.isConnected && !im.src && (wdJobs9.push(im), wdT9 || (wdT9 = setTimeout(wdNext9, 60))), 700);
     if (u) im.src = u, im.parentElement.classList.add("got");
   }
   if (wdJobs9.length) wdT9 = setTimeout(wdNext9, wdPic9.get(wdJobs9[0].dataset.wdpic) === void 0 ? 45 : 0);
+}
+/* the same photos for the shop on your phone or computer. Only what's on the page gets taken, one at a time, slower while you're driving. In the headset
+   it makes do with the ones it's got: stopping to take a picture would show */
+var bgIm9 = /* @__PURE__ */ new Map(), bgAsk9 = null, bgT9 = 0;
+function bgPic9(id, os) {
+  let im = bgIm9.get(id);
+  if (im) return im.complete && im.naturalWidth ? im : null;
+  const u = wdPic9.get(id);
+  if (u) {
+    im = new Image();
+    im.onload = () => os.dirty = true;
+    im.src = u;
+    if (bgIm9.size > 240) bgIm9.delete(bgIm9.keys().next().value);
+    bgIm9.set(id, im);
+  } else if (u === void 0 && !vr.presenting && !bgT9) {
+    /* the page is drawn again after each one, and asks for the next itself, so scrolling past something forgets it */
+    bgAsk9 = [id, os];
+    bgT9 = setTimeout(bgTake9, !foot && Math.abs(player.speed || 0) > 2 ? 240 : 45);
+  }
+  return null;
+}
+function bgTake9() {
+  bgT9 = 0;
+  const [id, os] = bgAsk9;
+  let u = "";
+  try {
+    const cv = wdDraw9(id);
+    u = cv ? cv.toDataURL("image/webp", 0.86) : "";
+  } catch (e) {
+    console.warn("[overpass] shop picture", e);
+  }
+  if (wdPic9.size > 1200) wdPic9.clear();
+  wdPic9.set(id, u);
+  os.dirty = true;
 }
 var wdIO9 = null, wdBad9 = {};
 function wdPics9(el) {
@@ -120862,6 +121170,7 @@ function renderControls() {
   </div><p class="note">If the triggers or buttons do the wrong things, go to Settings › Set up controller and press each button when asked. It's saved for that controller.</p>
   <h4 class="vrh">Meta Quest VR</h4><div class="keys">
     <span><kbd>Grip</kbd></span><span>Squeeze with a hand on the wheel (or handlebars) to grab it, then turn it like a real wheel. One or both hands work.</span>
+    <span><kbd>B (hold)</kbd></span><span>Leaves whatever game you're playing: arcade cabinets, the claw machine, golf, pool, bowling, darts. At a cabinet or the claw you can also touch or point at the red EXIT sign on your left, or just step back</span>
     <span><kbd>Phone</kbd></span><span>It's on your left hip: reach down and squeeze, or squeeze either grip twice, quickly, to call it to that hand. A quick squeeze keeps it in your hand till you squeeze again. Hold on and let go to leave it floating, take it with your other hand to swap, and drop it at your left hip (or throw it) to put it away</span>
     <span><kbd>R trigger</kbd></span><span>Gas (press harder to go faster)</span>
     <span><kbd>L trigger</kbd></span><span>Brake / reverse</span>
@@ -124972,6 +125281,133 @@ try {
 }
 BS("50 VR");
 var foot = null;
+/* ---------- getting out of a game in a headset. At a cabinet or the claw there's a red EXIT sign floating by your left shoulder the whole time: touch it, or
+   point at it and pull the trigger. Or hold B (or Y) for a moment, step back from the machine, or squeeze both grips. The sign fills up while you hold ---------- */
+var OUT9 = { g: null, t: 0, k: 0, shown: -1, on: null, org: null, touch: 0, over: false, ov: [0, 0], tr: [true, true], b: 0 };
+var _ouA = new THREE76.Vector3(), _ouB = new THREE76.Vector3(), _ouD = new THREE76.Vector3(), _ouQ = new THREE76.Quaternion();
+/* what you're in the middle of, as the way to stop it */
+var vrGame9 = () => CAB.on ? () => cabStop() : ARC.on ? () => clawStop() : golf.on ? () => golfStop() : POOL.in ? () => poolLeave() : BOWL.in ? () => bowlLeave() : DART.in ? () => dartLeave() : null;
+function vrQuit9(stop) {
+  stop();
+  OUT9.b = OUT9.k = 0;
+  OUT9.on = null;
+  if (OUT9.g) OUT9.g.visible = false;
+  /* the same pull or press mustn't start it straight up again */
+  W2.vrOut9 = performance.now() + 700;
+  vrPt.prev = true;
+  try {
+    vr.pulse(0.6, 70);
+    Audio2.click();
+  } catch {
+  }
+}
+/* B: any game you play in the headset. True when it's just stopped one */
+function vrB9(v, dt) {
+  const stop = v.bDown || OUT9.b ? vrGame9() : null;
+  if (!stop || !v.bDown) {
+    OUT9.b = 0;
+    return false;
+  }
+  if ((OUT9.b += dt) < 0.4) return false;
+  vrQuit9(stop);
+  return true;
+}
+function outDraw9(k, over) {
+  const F = OUT9, n = Math.round(k * 20) * 2 + (over ? 1 : 0);
+  if (n === F.shown) return;
+  F.shown = n;
+  const g = F.c.getContext("2d");
+  g.clearRect(0, 0, 384, 224);
+  g.fillStyle = over ? "#ff5a4a" : "#c62828";
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = over ? 12 : 7;
+  g.beginPath();
+  g.roundRect(8, 8, 368, 208, 34);
+  g.fill();
+  if (k > 0) {
+    g.save();
+    g.clip();
+    g.fillStyle = "#2f9e5a";
+    g.fillRect(8, 8, 368 * k, 208);
+    g.restore();
+  }
+  g.stroke();
+  g.fillStyle = "#ffffff";
+  g.textAlign = "center";
+  g.font = "900 84px system-ui, sans-serif";
+  g.fillText("✕ EXIT", 192, 112);
+  g.font = "700 31px system-ui, sans-serif";
+  g.fillText(F.hands ? "TOUCH, OR STEP BACK" : "TOUCH IT, OR HOLD B", 192, 172);
+  F.tex.needsUpdate = true;
+}
+/* each step of a go at a cabinet or the claw. "gone" when you've left, "over" while a hand's on or pointing at the sign (so its trigger isn't a go) */
+function vrOut9(dt, game, stop) {
+  const F = OUT9;
+  if (F.on !== game) {
+    Object.assign(F, { on: game, t: 0, k: 0, org: null, touch: 0, grip: 0, ov: [0, 0], tr: [true, true] });
+    if (F.g) F.g.visible = false;
+  }
+  F.t += dt;
+  F.hands = vr.hands.some((h) => h.src && h.tracked);
+  if (!F.g) {
+    F.c = Object.assign(document.createElement("canvas"), { width: 384, height: 224 });
+    F.tex = new THREE76.CanvasTexture(F.c);
+    F.tex.colorSpace = THREE76.SRGBColorSpace;
+    F.g = new THREE76.Mesh(new THREE76.PlaneGeometry(0.27, 0.1575), new THREE76.MeshBasicMaterial({ map: F.tex, transparent: true, toneMapped: false, side: THREE76.DoubleSide }));
+    F.g.renderOrder = 9;
+    F.g.name = "vr-exit";
+    F.g.visible = false;
+    scene.add(F.g);
+  }
+  camera.getWorldPosition(_ouA);
+  /* once you've been stood at the machine: by your left shoulder, turned to you */
+  if (!F.org) {
+    if (F.t < 0.45) return "";
+    F.org = _ouA.clone();
+    const f = foot.yaw, fx = Math.sin(f), fz = Math.cos(f);
+    F.fx = fx;
+    F.fz = fz;
+    F.g.position.set(_ouA.x + fx * 0.42 + fz * 0.56, _ouA.y - 0.14, _ouA.z + fz * 0.42 - fx * 0.56);
+    F.g.lookAt(_ouA);
+    F.g.updateMatrixWorld(true);
+    F.g.visible = true;
+  }
+  /* a good step back, or right off to one side */
+  const mx = _ouA.x - F.org.x, mz = _ouA.z - F.org.z;
+  if (-(mx * F.fx + mz * F.fz) > 0.55 || hyp2(mx, mz) > 0.85) return vrQuit9(stop), "gone";
+  let near = false, over = false, two = 0;
+  vr.hands.forEach((h, i) => {
+    if (!h.src || i > 1) return;
+    if (vr.squeezing(h)) two++;
+    vr.poke(h, _ouB);
+    F.g.worldToLocal(_ouB);
+    if (Math.abs(_ouB.x) < 0.15 && Math.abs(_ouB.y) < 0.095 && Math.abs(_ouB.z) < 0.05) near = true;
+    h.grip.getWorldPosition(_ouB);
+    h.grip.getWorldQuaternion(_ouQ);
+    _ouD.set(0, 0, -1).applyQuaternion(_ouQ);
+    _ouA.copy(F.g.position).sub(_ouB);
+    const t2 = _ouA.dot(_ouD), at = t2 > 0.1 && _ouA.addScaledVector(_ouD, -t2).length() < 0.13 + t2 * 0.02, gp = h.src.gamepad, pull = h.tracked ? (h.pinch || 0) > 0.85 : !!(gp && gp.buttons[0] && gp.buttons[0].value > 0.5);
+    F.ov[i] = at ? F.ov[i] + dt : 0;
+    if (at) over = true;
+    /* it has to be pointed at first and pulled after, so a hand waved past mid-game doesn't end it */
+    if (pull && !F.tr[i] && F.ov[i] > 0.12) F.hit = true;
+    F.tr[i] = pull;
+  });
+  if (near && !F.touch) try {
+    vr.pulse(0.4, 25);
+  } catch {
+  }
+  F.touch = near ? F.touch + dt : 0;
+  F.grip = two >= 2 ? (F.grip || 0) + dt : 0;
+  if (F.hit || F.touch > 0.15 || F.grip > 0.5) {
+    F.hit = false;
+    vrQuit9(stop);
+    return "gone";
+  }
+  F.over = near || over;
+  outDraw9(Math.min(1, Math.max(OUT9.b / 0.4, F.grip / 0.5, F.touch / 0.15)), F.over);
+  return F.over ? "over" : "";
+}
 var yHold = 0;
 var yWas = false;
 var yDone = false;
@@ -124980,6 +125416,7 @@ var FOOT_LEASH = 300;
 var _vrSeatV = new THREE76.Vector3();
 var _fd = new THREE76.Vector3();
 function yButton(v) {
+  if (foot && vrB9(v, vrDt)) return;
   if (v.yDown) {
     if (!yWas) {
       yHold = 0;
@@ -124993,7 +125430,9 @@ function yButton(v) {
         vr.pulse(0.5, 60);
       } catch {
       }
-      if (ride?.riding) ride.exit();
+      const stop = foot && vrGame9();
+      if (stop) vr.recenterAt = 0, vrQuit9(stop);
+      else if (ride?.riding) ride.exit();
       else footToggle();
     }
   } else if (yWas && !yDone) {
@@ -150567,7 +151006,7 @@ function cabVr(O2) {
   scene.add(m);
   vr.recenterAt = performance.now() + 30;
   O2.trig = 1;
-  hudMsg(`🕹️ STICK MOVES · RIGHT TRIGGER: ${O2.G.ctl.a}${O2.G.ctl.b ? ` · LEFT TRIGGER: ${O2.G.ctl.b}` : ""} · SQUEEZE BOTH GRIPS TO LEAVE`, 4200);
+  hudMsg(`🕹️ STICK MOVES · RIGHT TRIGGER: ${O2.G.ctl.a}${O2.G.ctl.b ? ` · LEFT TRIGGER: ${O2.G.ctl.b}` : ""} · TO LEAVE: THE EXIT SIGN ON YOUR LEFT, HOLD B, OR STEP BACK`, 4800);
 }
 function cabFoot(dt, v) {
   const O2 = CAB.on;
@@ -150578,6 +151017,8 @@ function cabFoot(dt, v) {
   Object.assign(player.input, { throttle: 0, brake: 0, steer: 0, boost: false, handbrake: true });
   foot.sp = 0;
   if (!v || O2.el) return;
+  const out9 = vrOut9(dt, O2, () => cabStop());
+  if (out9 === "gone") return;
   const x = Math.abs(v.lx) > Math.abs(v.rx || 0) ? v.lx : v.rx || 0, y = Math.abs(v.ly) > Math.abs(v.ry || 0) ? v.ly : v.ry || 0;
   const pull = (s) => {
     const h = vr.hands.find((q) => q.src && q.src.handedness === s), gp = h && h.src.gamepad;
@@ -150588,10 +151029,9 @@ function cabFoot(dt, v) {
   O2.press("u", y < -0.55 && Math.abs(y) > Math.abs(x));
   O2.press("d", y > 0.55 && Math.abs(y) > Math.abs(x));
   /* the pull that started it doesn't count as the first go */
-  if (O2.trig) O2.trig = A || B2 ? 1 : 0;
+  if (out9 === "over") O2.trig = 1, O2.press("a", false), O2.press("b", false);
+  else if (O2.trig) O2.trig = A || B2 ? 1 : 0;
   else O2.press("a", A), O2.press("b", B2);
-  O2.quit = vr.hands.filter((q) => q.src && vr.squeezing(q)).length >= 2 ? (O2.quit || 0) + dt : 0;
-  if (O2.quit > 0.8) cabStop();
 }
 function cabStep(dt) {
   const O2 = CAB.on;
@@ -151803,7 +152243,7 @@ function clawStart(m) {
     Audio2.click();
   } catch {
   }
-  hudMsg(vr.presenting ? `🧸 STICK MOVES THE CLAW · TRIGGER DROPS IT ($${CLAW_COST}) · SQUEEZE BOTH GRIPS TO QUIT` : `🧸 MOVE THE CLAW OVER A PLUSHIE, THEN DROP · $${CLAW_COST} A GO`, vr.presenting ? 4200 : 2600);
+  hudMsg(vr.presenting ? `🧸 STICK MOVES THE CLAW · TRIGGER DROPS IT ($${CLAW_COST}) · TO LEAVE: THE EXIT SIGN ON YOUR LEFT, HOLD B, OR STEP BACK` : `🧸 MOVE THE CLAW OVER A PLUSHIE, THEN DROP · $${CLAW_COST} A GO`, vr.presenting ? 4800 : 2600);
   return true;
 }
 function clawStop() {
@@ -151965,10 +152405,13 @@ function clawFoot(dt, v) {
   G4.iz = iz;
   if (v) {
     const hd = vr.hands.find((x) => x.src && x.src.handedness === "right"), gp = hd && hd.src.gamepad, pull = !!hd && (hd.tracked ? (hd.pinch || 0) > 0.8 : !!(gp && gp.buttons[0] && gp.buttons[0].value > 0.5));
-    if (pull && !G4.trig) clawDrop();
-    G4.trig = pull;
-    G4.quitT = vr.hands.filter((x) => x.src && vr.squeezing(x)).length >= 2 ? G4.quitT + dt : 0;
-    if (G4.quitT > 0.8) clawStop();
+    const out9 = vrOut9(dt, G4, () => clawStop());
+    if (out9 === "gone") return;
+    if (out9 === "over") G4.trig = true;
+    else {
+      if (pull && !G4.trig) clawDrop();
+      G4.trig = pull;
+    }
   }
 }
 var _clA = new THREE76.Vector3(), _clB = new THREE76.Vector3();
@@ -163651,7 +164094,7 @@ function golfStart(C2) {
     Audio2.click();
   } catch {
   }
-  hudMsg(`⛳ ${C2.name.toUpperCase()} · ${C2.holes.length} HOLE${C2.holes.length > 1 ? "S" : ""} · FIRST UP: ${C2.holes[0].name.toUpperCase()}, PAR ${C2.holes[0].par}${vr.presenting ? " · POINT TO AIM, HOLD THE TRIGGER, LET GO TO PUTT · SQUEEZE BOTH GRIPS TO QUIT" : ""}`, vr.presenting ? 4200 : 2400);
+  hudMsg(`⛳ ${C2.name.toUpperCase()} · ${C2.holes.length} HOLE${C2.holes.length > 1 ? "S" : ""} · FIRST UP: ${C2.holes[0].name.toUpperCase()}, PAR ${C2.holes[0].par}${vr.presenting ? " · POINT TO AIM, HOLD THE TRIGGER, LET GO TO PUTT · HOLD B TO QUIT" : ""}`, vr.presenting ? 4200 : 2400);
   golfSend(true);
   return true;
 }
@@ -164958,7 +165401,8 @@ var phoneApi = {
   },
   weapons: () => (WPN.WEAPONS || []).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, stats: wStats(w2), own: arsenal.own.includes(w2.id), on: arsenal.cfg.w === w2.id })),
   buyWeapon: (id) => buyWeaponOnline(id),
-  bungle: () => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, slot: m.slot, own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : m.kind === "wheels" ? pedOwn(m.ped) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
+  clothPic: (id, os) => bgPic9(id, os),
+  bungle: (way9 = new Set(bungleOrders.flatMap((o) => o.ids))) => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, kind: m.kind, drunk: m.drunk, slot: m.slot, inf: m.cloth ? bgInfo9(CLOTH_BY[m.id]) : null, way: !!m.cloth && way9.has(m.id), own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : m.kind === "wheels" ? pedOwn(m.ped) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
   bungleBuy: (id) => bungleBuy(id),
   camp: () => campApi(),
   home: (h) => homeApi(h),
@@ -168409,7 +168853,7 @@ function phoneStep(dt) {
   if (phoneScr && phoneScr.open_ && (!playing || vr.presenting)) phoneScr.close();
   const vrOn = vr.presenting && playing && !ride?.riding && !!player.mesh;
   try {
-    if (phoneVR) phoneVR.update(dt, { vr, camera, car: player.mesh, on: vrOn, foot: !!foot, rig: vr.rig, call: phCall9 });
+    if (phoneVR) phoneVR.update(dt, { vr, camera, car: player.mesh, on: vrOn, foot: !!foot, rig: vr.rig, call: phCall9, game: !!(ARC.on || CAB.on) });
   } catch (e) {
     if (!W2.phFail) {
       W2.phFail = 1;
@@ -173721,6 +174165,7 @@ function vrPointTargets() {
   return out;
 }
 function vrPointStep(dt) {
+  if (OUT9.g && OUT9.g.visible && !(vr.presenting && (ARC.on || CAB.on))) OUT9.g.visible = false, OUT9.on = null;
   const on = vr.presenting && foot && mode === "world" && !W2.pcLaser && !golf.on && !ARC.on && !CAB.on && !POOL.vrOn && !BOWL.in && !DART.vrOn && !foot.anim && !foot.tram && !W2.hboxOn && !W2.swingP && !footWeapon() && !food.held && !(typeof phoneScr !== "undefined" && phoneScr && phoneScr.open_);
   const h = on ? vr.hands.find((x) => x.src && x.src.handedness === "right") : null;
   let hit = null;
@@ -173789,7 +174234,7 @@ function vrPointStep(dt) {
     const gp = h.src.gamepad;
     pull = h.tracked ? (h.pinch || 0) > 0.85 : !!(gp && gp.buttons[0] && gp.buttons[0].value > 0.6);
   }
-  if (pull && !vrPt.prev && hit) {
+  if (pull && !vrPt.prev && hit && performance.now() > (W2.vrOut9 || 0)) {
     try {
       vr.pulse(0.5, 40, "right");
       hit.use();
