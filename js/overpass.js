@@ -18366,6 +18366,27 @@ function makeFacades(sub = REGION ? REGION.sub || REGION.id : "us", all = true) 
   });
   return { res, brick, glass, ind, house, shop, flat, tiles, stucco, modern, siding, stone, metal };
 }
+// The normal facade program uses projected rooms, relief and snow.
+ // Use separate, shared Lambert materials in XR. Reuse the atlas and light
+ // mask without changing the regular program's uniforms across a session.
+var xrWalls19=false,wallSet19={};
+function wallMaterial19(k){
+  const base=MATS3[k];
+  if(!xrWalls19)return base;
+  if(!wallSet19[k])wallSet19[k]=new THREE22.MeshLambertMaterial({
+    map:base.map,vertexColors:true,emissive:base.emissive,emissiveMap:base.emissiveMap,
+    emissiveIntensity:base.emissiveIntensity
+  });
+  return wallSet19[k];
+}
+function setXRWalls19(on){
+  xrWalls19=on;
+  if(!MATS3||!world)return;
+  for(const t of world.tiles.values())for(const m of t.bldMeshes||[]){
+    const k=m.userData.wallKey19;
+    if(k)m.material=wallMaterial19(k);
+  }
+}
 function buildingMaterials() {
   if (MATS3) return MATS3;
   const T3 = makeFacades();
@@ -18400,6 +18421,10 @@ function repaintFacades(sub, kinds = ["res", "brick", "house", "stucco", "siding
   m.map = t3;
   if (m.emissiveMap) m.emissiveMap = t3.userData.glow;
   if (m.userData.winU) m.userData.winU.value = t3.userData.win;
+  if(wallSet19[k]){
+    wallSet19[k].map=t3;
+    wallSet19[k].emissiveMap=m.emissiveMap;
+  }
   for (const t2 of [old, old.userData.glow, old.userData.win]) t2 && t2.dispose();
   if (i + 1 < kinds.length) setTimeout(() => {
     try {
@@ -18574,6 +18599,7 @@ ${bays ? WALL_GLSL + "\nvec2 wallQ;\nvec3 wallT;" : ""}`).replace("#include <col
 function setWindowGlow(v) {
   if (MATS3) {
     for (const k in MATS3) if (MATS3[k].emissiveMap) MATS3[k].emissiveIntensity = v;
+    for(const k in wallSet19)wallSet19[k].emissiveIntensity=v;
   }
 }
 function newBuilders() {
@@ -37532,6 +37558,7 @@ function roofPhotoMeshes(meshes, unproj, src) {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(P.m.matrix);
+    mesh.userData.roofSource19=P.m;
     grp.add(mesh);
   }
   const cv = document.createElement("canvas");
@@ -53940,6 +53967,367 @@ function baseSign9(W,p,x,z,airWays=[]){
   g.add(front,back);g.userData.mats=[tex,front.material,mat];return g;
 }
 
+// Keep campus boundaries as land. Adapt real building outlines, including
+// anonymous academic buildings on a campus and worship nodes inside a shell.
+function indexCivic19(w,ways){
+  const sites=[],doors=[],shops=[],business=[];
+  for(const a of ways){
+    const t=a.tags;
+    if(!t||!a.geom||a.geom.length<4)continue;
+    if(t.building){
+      if(t.shop||/^(retail|commercial|supermarket)$/.test(t.building)||/^(restaurant|bank|cafe|fast_food|fuel)$/.test(t.amenity)){
+        const ring=a.geom.map(p=>w.proj(...p));
+        business.push({ring,...bbOf(ring)});
+      }
+      continue;
+    }
+    const k=civicKind(t);
+    if(k!=="church"&&k!=="campus")continue;
+    const ring=a.geom.map(p=>w.proj(...p));
+    sites.push({k,name:t.name,ring,...bbOf(ring)});
+  }
+  for(const a of ways.civic||[])if(a.kind==="campus"||a.kind==="church"){
+    const [x,z]=w.proj(a.la,a.lo);
+    sites.push({k:a.kind,name:a.name,x,z});
+  }
+  for(const [lat,lon,main] of ways.entries19||[])doors.push([...w.proj(lat,lon),main]);
+  for(const p of ways.pois||[])if(!/^(traffic_light|road_sign|bench|bus_stop|atm)$/.test(p.kind)&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))shops.push(w.proj(p.lat,p.lon));
+  return {sites,doors,shops,business};
+}
+function planCivic19(w,tile,wy,outline,index){
+  const t=wy.tags;
+  if(t.shop||t.office||t.tourism&&t.tourism!=="attraction"||t.craft||t.disused==="yes"||t.abandoned==="yes"||t.access==="no"||t.amenity&&!/^(university|college|place_of_worship)$/.test(t.amenity)||/^(commercial|hotel|retail|supermarket|apartments|dormitory|industrial|warehouse|parking|garage|house|residential)$/.test(t.building))return;
+  let k=civicKind(t),name=t.name||t["name:en"];
+  if(k&&k!=="church"&&k!=="campus")return;
+  if(!k&&(!index.sites.length||!/^(yes|public|civic|education|school|academic|lecture_hall)$/.test(t.building)))return;
+  const b=bbOf(outline),cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;
+  const inside=(x,z)=>x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1&&pip3(x,z,outline);
+  if(!k||!name)for(const p of index.sites){
+    if(k&&p.k!==k)continue;
+    if(p.ring ? !(cx>=p.x0&&cx<=p.x1&&cz>=p.z0&&cz<=p.z1&&pip3(cx,cz,p.ring)) : !inside(p.x,p.z))continue;
+    if(!k&&p.k==="church"&&p.ring&&!pip3(cx,cz,outline))continue;
+    k=p.k;name=name||p.name;break;
+  }
+  if(!k||index.shops.some(p=>inside(...p)))return;
+  for(const shop of index.business){
+    if(shop.x1<=b.x0+.15||shop.x0>=b.x1-.15||shop.z1<=b.z0+.15||shop.z0>=b.z1-.15)continue;
+    const sx=(shop.x0+shop.x1)/2,sz=(shop.z0+shop.z1)/2;
+    if(inside(sx,sz)||pip3(cx,cz,shop.ring)||outline.some(([x,z])=>pip3(.98*x+.02*cx,.98*z+.02*cz,shop.ring))||
+      shop.ring.some(([x,z])=>inside(.98*x+.02*sx,.98*z+.02*sz)))return;
+  }
+  const ar=polyArea2(outline),area=Math.abs(ar);
+  if(area<(k==="church"?24:65)||area>48000||outline.length>650)return;
+  // A mapped doorway is often a node splitting a straight wall in two.
+  const straight=outline.filter(([x,z],i)=>{
+    const [a,b]=outline[(i+outline.length-1)%outline.length],[c,d]=outline[(i+1)%outline.length];
+    return Math.abs((x-a)*(d-b)-(z-b)*(c-a))>.025*hyp2(c-a,d-b);
+  });
+  const ring=straight.length>=3?straight:outline;
+  const poly=ar>0?ring.slice().reverse():ring,o=obb(poly);
+  if(!o||o.W<4||o.L>370)return;
+  const X=o.cu*o.dx-o.cv*o.dz,Z=o.cu*o.dz+o.cv*o.dx,ang=-Math.atan2(o.dz,o.dx);
+  const key="civic:"+wy.id;
+  if(w.poiKeys.has(key)||w.claimHit(X,Z,ang,o.L/2,o.W/2,.04))return;
+  const road=w.nearRoad(X,Z,5),edges=[],options=[];
+  // Outward normal for a clockwise outline, independent of OSM winding.
+  for(let i=0;i<poly.length;i++){
+    const [ax,az]=poly[i],[bx,bz]=poly[(i+1)%poly.length],len=hyp2(bx-ax,bz-az);
+    if(len<.2)continue;
+    const u=(bx-ax)/len,v=(bz-az)/len,nx=-v,nz=u,yaw=Math.atan2(nx,nz),e={ax,az,u,v,nx,nz,yaw,len};
+    edges.push(e);
+    if(len<2.85)continue;
+    const add=(at,bias)=>{
+      const x=ax+u*at,z=az+v*at;
+      const walk=w.onWalk(x+nx*1.7,z+nz*1.7,1.5);
+      let score=bias+(walk?30:0)+(road? -hyp2(x-road.px,z-road.pz)*.6:0)+Math.min(12,len)*.4;
+      if(k==="church")score+=Math.abs(nx*o.dx+nz*o.dz)*24-nx*3;
+      options.push({x,z,e,at,score});
+    };
+    add(len/2,1);
+    if(len>12){add(len*.25,-3);add(len*.75,-3)}
+    for(const [x,z,main] of index.doors){
+      const a=(x-ax)*u+(z-az)*v;
+      if(a<-.3||a>len+.3||Math.abs((x-ax)*nx+(z-az)*nz)>1.1)continue;
+      add(Math.max(1.4,Math.min(len-1.4,a)),main?500:200);
+    }
+  }
+  const own=new Set([wy.id]);
+  const door=options.sort((a,b)=>b.score-a.score).find(({x,z,e})=>{
+    const {nx,nz,yaw}=e;
+    if(w.claimHit(x+nx*1.65,z+nz*1.65,yaw,1.45,1.6,.1))return false;
+    for(const d of [1,1.9,3]){
+      const px=x+nx*d,pz=z+nz*d;
+      if(inside(px,pz)||w.water.inside(px,pz)||w.builtAt(px,pz,.62,own)||w.onRoad(px,pz,.18))return false;
+    }
+    return true;
+  });
+  if(!door)return;
+  const {x,z,e}=door,gy=w.elev.at(x+e.nx*1.7,z+e.nz*1.7);
+  const wide=Math.abs(e.nx*o.dx+e.nz*o.dz)<.65;
+  const church=k==="church",chapel=church&&(area<205||t.building==="chapel"),modern=/glass|steel|metal/.test(t["building:material"]||"")||Number.parseInt(t.start_date)>1960;
+  const levels=Math.max(1,Math.min(28,parseFloat(t["building:levels"])||(church?1:area>1300?4:area>450?3:2)));
+  const H=Math.min(115,Math.max(4.5,parseFloat(t.height)||(church?(chapel?6.5:Math.min(22,Math.max(10,o.W*.78))):levels*3.8+.8)));
+  return {key,k,church,chapel,modern,poly,o,edges,door,t,gy,area,X,Z,ang,H,levels,
+    W:wide?o.L:o.W,D:wide?o.W:o.L,name:name||(church?(chapel?"Chapel":"Church"):t.building==="college"?"College":"University")};
+}
+function buildCivic19(bs,p,base){
+  const {poly,church,chapel,modern,door,edges,o,t,H}=p,A=bs.civic19;
+  const col=c=>new THREE33.Color(c),trim=col("#d6c6a3"),dark=col("#394150"),gold=col("#d49d54");
+  const brick=/brick/.test(t["building:material"]||"")||(!modern&&!chapel&&!t["building:material"]);
+  const wall=color(t["building:colour"],brick?"#a55741":modern?"#c2c5c4":"#eadfc9");
+  const roof=color(t["roof:colour"],modern?"#536472":"#464552");
+  const band=(e,at,w,y,h,d,offset,c)=>box5(A,e.ax+e.u*at+e.nx*offset,e.az+e.v*at+e.nz*offset,w/2,d/2,y,h,c,-e.yaw);
+  const panel=(e,at,pts,c,off=.04)=>{
+    const pp=pts.map(([x,y])=>[e.ax+e.u*(at+x)+e.nx*off,y,e.az+e.v*(at+x)+e.nz*off]);
+    face(A,pp,pp.map(()=>[0,0]),c,[e.nx,0,e.nz]);
+  };
+  walls(church?A:modern?bs.modern:brick?bs.brick:bs.stone,poly,0,H,wall,{floor:3.8,bay:3.15});
+  capTris(bs.flat,poly,H,6,roof);
+  const gable19=(church&&!modern||/^(gabled|hipped)$/.test(t["roof:shape"]))&&t["roof:shape"]!=="flat";
+  const rh=Math.min(10,parseFloat(t["roof:height"])||o.W*.35);
+  if(gable19){
+    // Fit a ridge to the nave, leaving side wings and setbacks on the
+    // original perimeter. Keep pitched sections inside irregular outlines.
+    let f=p.area/o.A>.975?.997:.91;
+    const fits=f=>{
+      for(const a of [-1,-.5,0,.5,1])for(const b of [-1,0,1]){
+        if(!pip3(p.X+f*(o.dx*a*o.L-o.dz*b*o.W)*.5,p.Z+f*(o.dz*a*o.L+o.dx*b*o.W)*.5,poly))return false;
+      }return true;
+    };
+    while(f>.36&&!fits(f))f*=.82;
+    if(f>.36)pitchedRoof({...bs,trim:A},bs.tiles,{...o,L:o.L*f,W:o.W*f},t["roof:shape"]==="hipped"?"hipped":"gabled",H,rh*f,0,roof,wall,1);
+  }
+  for(const e of edges){
+    const l=e.len;if(l<1.5)continue;
+    band(e,l/2,l,H-.17,.29,.22,0,trim);
+    if(!church){
+      if(!modern&&H>7)band(e,l/2,l,3.84,.23,.2,.03,trim);
+      if(l>=8){
+        const nc=Math.min(8,Math.max(2,Math.round(l/6.4)));
+        for(let j=1;j<nc;j++){
+          const at=l*j/nc;
+          if(e===door.e&&Math.abs(at-door.at)<5.6)continue;
+          band(e,at,.37,0,H,.33,.06,modern?dark:wall.clone().multiplyScalar(.7));
+          if(!modern)band(e,at,.54,H-.57,.4,.4,.08,trim);
+        }
+      }
+      if(l>12)for(let a of [.32,l-.32])band(e,a,.56,.04,H-.15,.2,.06,trim);
+      continue;
+    }
+    band(e,l/2,l,.03,.69,.18,.048,col("#846c5b"));
+    const n=Math.min(16,Math.max(1,Math.round(l/4.3)));
+    if(l/n<2.7)continue;
+    const lancet=(a,w,y,h,c,offset)=>panel(e,a,[[-w,y],[w,y],[w,y+h*.72],[w*.62,y+h*.89],[0,y+h],[-w*.62,y+h*.89],[-w,y+h*.72]],c,offset);
+    for(let j=0;j<n;j++){
+      const a=l*(j+.5)/n;
+      if(e===door.e&&Math.abs(a-door.at)<2.36)continue;
+      const y=H*.25,h=H*.59;
+      lancet(a,.93,y,h,trim,.038);lancet(a,.76,y+.16,h-.35,col(j%2?"#385273":"#3a4164"),.055);
+      band(e,a,.09,y+.14,h-.48,.07,.08,trim);
+      band(e,a,1.51,y+h*.54,.11,.07,.08,trim);
+      if(!chapel&&!modern&&j&&!(e===door.e&&Math.abs(l*j/n-door.at)<2)){
+        band(e,l*j/n,.53,0,H*.78,.64,.17,wall.clone().multiplyScalar(.83));
+        band(e,l*j/n,.61,H*.78,.2,.7,.17,trim);
+      }
+    }
+  }
+  const {e,at}=door,dy=p.gy-base;
+  const frame=(a,w,y,h,d,z,c)=>band(e,at+a,w,y+dy,h,d,z,c);
+  const ent=church?col("#573526"):col("#264456");
+  frame(0,2.72,-.13,3.43,.24,.08,trim);
+  frame(0,2.26,0,2.95,.16,.19,ent);
+  frame(0,.068,0,2.95,.08,.29,gold);
+  for(const s of [-1,1]){
+    frame(s*.55,.8,1.36,1.34,.06,.29,church?col("#79482d"):col("#83a8b2"));
+    frame(s*.19,.056,.93,.46,.07,.33,gold);
+  }
+  frame(0,2.82,3.26,.2,.68,.21,trim);
+  if(church){
+    panel(e,at,[[-1.32,3.4+dy],[1.32,3.4+dy],[0,4.45+dy]],trim,.14);
+    if(H>7){
+      const R=Math.min(1.34,H*.12),cy=H*.69;
+      for(let j=0;j<12;j++){
+        const pt=a=>[Math.cos(a)*R,cy+Math.sin(a)*R];
+        panel(e,at,[[0,cy],pt(j*Math.PI/6),pt((j+1)*Math.PI/6)],col(["#385578","#b06c55","#bca367"][j%3]),.12);
+      }
+    }
+    const r=Math.min(o.W*.155,2.45,e.len*.2),x=door.x-e.nx*(r+.36),z=door.z-e.nz*(r+.36);
+    const top=H+(gable19?rh:0)+(chapel?1.5:3.5);
+    if(!modern&&r>.65&&[-1,1].every(a=>[-1,1].every(b=>pip3(x+r*(e.u*a+e.nx*b),z+r*(e.v*a+e.nz*b),poly)))){
+      const level=(s,y,h,c)=>box5(A,x,z,r*s,r*s,y,h,c,-e.yaw);
+      level(1,H-.05,top-H+.05,wall);level(1.08,top-.36,.43,trim);
+      level(.79,top,1.9,dark);level(.9,top+1.84,.21,trim);
+      for(const a of [-1,1])for(const b of [-1,1])box5(A,x+r*.76*(a*e.u+b*e.nx),z+r*.76*(a*e.v+b*e.nz),.11,.11,top,2,trim,-e.yaw);
+      const apex=top+2.05+Math.max(3.5,4*r);
+      const pt=i=>[x+r*Math.sin(i*Math.PI/4),top+2.05,z+r*Math.cos(i*Math.PI/4)];
+      for(let i=0;i<8;i++)face(A,[pt(i),pt(i+1),[x,apex,z]],[[0,0],[0,0],[0,0]],roof.clone().multiplyScalar(.65+i*.07),[0,1,0]);
+      box5(A,x,z,.06,.06,apex-.15,1.52,gold);
+      box5(A,x,z,.45,.06,apex+.82,.1,gold,-e.yaw);
+    }
+  }else{
+    const half=Math.min(5.7,at-.12,e.len-at-.12);
+    if(half>2.2){
+      const crest=Math.min(H-.6,7.9);
+      if(H>7.1){
+        frame(0,half*1.65,3.83,crest-3.8,.25,.13,modern?dark:trim);
+        frame(0,half*1.47,4.08,crest-4.34,.2,.27,col("#375462"));
+        for(let j=-2;j<=2;j++)frame(j*half*.25,.105,4.06,crest-4.25,.16,.42,trim);
+        frame(0,half*1.81,crest,.28,.68,.24,trim);
+      }
+      frame(0,half*2,3.65,.38,1.65,.71,modern?dark:trim);
+      if(!modern){
+        panel(e,at,[[-half,3.82+dy],[half,3.82+dy],[0,5.14+dy]],trim,1.54);
+        panel(e,at,[[.5-half,3.94+dy],[half-.5,3.94+dy],[0,4.91+dy]],wall,1.56);
+      }
+      for(const a of [-1,1]){
+        frame(a*(half-.33),.39,0,3.65,.43,1.1,trim);
+        frame(a*(half-.33),.53,3.34,.3,.54,1.1,trim);
+      }
+    }
+    if(!gable19&&p.area>400&&pip3(p.X,p.Z,poly))box5(A,p.X,p.Z,2.4,1.64,H,1.4,dark,-p.ang);
+  }
+}
+function civicRoom19(spec){
+  const {name,church,chapel,modern,W,D,H}=spec;
+  const K=plKit({name}),{B,G,C,wall,spots}=K;
+  if(church){
+    const stone="#c8b996",wood="#724530",aisles=!chapel&&W>=13&&H>8;
+    const a=aisles?Math.min(W*.29,6.3):W/2,bays=Math.max(2,Math.min(7,Math.round((D-6)/5))),bay=(D-6)/bays;
+    K.shell(W,D,H,"#dfd2b7","#a59681",modern?"#f1e4cc":"#e4d3b7");
+    B(2.1,.018,D-5,0,.012,-(D-5)/2,"#803945");
+    if(!modern)K.vault(0,a,0,-D,bays,H*.68,H-.15,"#ebdec1",stone);
+    for(const s of [-1,1]){
+      if(aisles){
+        B(W/2-a,.2,D,s*(a+W/2)/2,H*.57,-D/2,"#d2c7ae");
+        B(.26,H*.43,D,s*a,H*.785,-D/2,stone);
+        for(let i=0;i<=bays;i++){
+          let z=-3-i*bay;
+          C(.37,H*.59,s*a,H*.295,z,stone,8);wall(s*a,z,.84,.84);
+          for(let y of [.18,H*.57-.18])B(.99,.36,.99,s*a,y,z,"#f3e1ba");
+          if(i<bays)K.arch(s*a,z-bay/2,bay-.66,H*.57,.33,"#a99773",Math.PI/2,modern?"round":"point",false);
+        }
+      }
+      for(let i=0;i<bays;i++){
+        const z=-3-(i+.5)*bay;
+        K.win(K.side(s,H*.29,z),Math.min(1.55,bay*.48),H*.29,["#416b94","#c78d44","#954754","#507a75"],"#897858",modern);
+      }
+      for(let z=-4.5;z>-D+6;z-=2.05)K.pew(s*1.26,s*(a-.84),z,wood);
+      spots.push([s*(aisles?(a+W/2)/2:1),-D*.54]);
+    }
+    K.altar(-D+3.2,Math.min(3.65,W*.36),"#f1ead8","#b78c37",W*.72);
+    if(!modern&&!chapel)K.retable(-D+.14,Math.min(W*.48,7),H*.73,wood,"#bc944a");
+    B(.19,2.68,.17,0,H*.58,-D+1.22,"#623b21");
+    B(1.6,.2,.17,0,H*.58+.48,-D+1.22,"#623b21");
+    K.chand(0,H*.67,-D*.51,.76,"#c2964c",6);
+    if(H>11&&W>13)K.organ(4.3,Math.min(7,W*.46),Math.min(5,H*.4));
+    K.candles(-W/2+.9,-D+4.6);
+    spots.push([0,-3],[0,-D+5.9]);
+  }else{
+    const wood=modern?"#90765f":"#684235",accent=modern?"#185959":"#263d60",plaster="#e4e1d7";
+    K.shell(W,D,H,plaster,"#bcb7ae","#eff0e9");
+    const lobby=6.6,cut=D*.58,wide=W>16;
+    const bar=(x,z,w,d,c=plaster)=>{
+      B(w,H,d,x,H/2,z,c);wall(x,z,w,d);
+      B(w+.03,.18,d+.03,x,.09,z,wood);
+    };
+    // Lobby and a central spine. Gaps in partitions are also gaps in collision.
+    const side=W/2-1.92;
+    for(const s of [-1,1]){
+      const x=s*(1.92+side/2);
+      B(.09,.02,D-1,s*1.66,.012,-D/2,accent);
+      K.sofa(s*(W/2-.69),-2.65,-s*Math.PI/2,2.9,accent,wood);
+      bar(x,-lobby,side,.2);
+      bar(x,-cut,side,.22);
+      const az=(cut+lobby)/2,l=(cut-lobby-2.25)/2;
+      for(const q of [-1,1])bar(s*1.92,-az+q*(1.125+l/2),.2,l);
+      B(.22,H-2.55,2.25,s*1.92,(H+2.55)/2,-az,accent);
+      if(s<0){
+        K.books(K.side(s,0,-az),Math.min(4,cut-lobby-.7),2.58,3,wood);
+        K.table(x+.25,-az,1.42,1.65,wood);
+        for(const a of [-1,1])K.chair(x+.25,-az+a*1.33,a>0?Math.PI:0,accent);
+      }else{
+        K.table(x,-cut+1.38,Math.min(3,side-.72),.8,wood);
+        K.chair(x,-cut+2.31,Math.PI,accent);
+        B(2.96,1.34,.08,x,2,-cut+.18,"#2a5451");
+        G(1.68,.84,.06,W/2-.05,1.9,-az,"#cfe8f3",Math.PI/2);
+      }
+      // Notice boards at the inner corners of the lobby, with pinned flyers.
+      const boardX=3.88;
+      B(3.25,1.77,.13,s*boardX,1.76,-lobby+.16,wood);
+      B(3.03,1.57,.06,s*boardX,1.76,-lobby+.25,"#b49061");
+      for(let n=0;n<6;n++){
+        const qx=s*boardX+(n%3-1)*.91,qy=1.42+Math.floor(n/3)*.71;
+        B(.64,.55,.035,qx,qy,-lobby+.31,["#e2e2d8","#e4b457","#689392","#ddd4ae","#a8bdd4","#faf3da"][n]);
+        B(.47,.052,.03,qx,qy+.14,-lobby+.35,accent);
+      }
+      for(const q of [-1,1])B(.12,1.05,l,s*1.84,.52,-az+q*(1.125+l/2),wood);
+      for(const y of [2.75,3.33])B(.14,.075,cut-lobby,s*1.84,y,-az,accent);
+      // Leave both side doorways clear all the way down to floor level.
+      K.signs.push([s<0?"Reading room":"Seminar room","",Math.min(3.5,side-.45),.71,s*boardX,-lobby+.3,3.12,0]);
+      for(let z=-2.4;z>-D+1;z-=4.4){
+        G(1.55,.05,.24,s*(W*.24),H-.07,z,"#fff4df");
+        if(z<-cut-1)G(.08,1.88,2.3,s*(W/2-.04),2.07,z,"#cfe1ea");
+      }
+      // Two banks of writing desks face the projection screen.
+      const n=wide?3:2;
+      for(let j=0;j<Math.min(5,Math.floor((D-cut-4)/2.04));j++){
+        const z=-cut-2.9-j*2.04,dx=(W/2-2.36)/n;
+        K.table(s*(1.35+n*dx/2),z,n*dx,.58,wood);
+        for(let i=0;i<n;i++)K.chair(s*(1.35+(i+.5)*dx),z+.76,Math.PI,accent,"#596066");
+      }
+      spots.push([s*1.09,-cut-1.4],[s*1.2,-4.2]);
+    }
+    for(let z=-2;z>-D+.9;z-=3.35){
+      B(1.66,.14,.55,0,H-.105,z,"#b2afa2");G(1.52,.055,.46,0,H-.19,z,"#fff4d8");
+      B(W,.012,.026,0,.003,z,"#928f85");
+    }
+    for(let x=-Math.floor(W/3.8);x<=Math.floor(W/3.8);x++)B(.016,.012,D,1.82*x,.003,-D/2,"#9e9b91");
+    const deskX=-Math.min(5,W*.26);
+    K.table(deskX,-5.05,Math.min(W*.29,4),.77,wood);
+    B(Math.min(W*.29,4),.72,.12,deskX,.37,-4.75,accent);
+    B(.86,.52,.09,deskX,1.19,-5.14,"#273139");
+    B(.1,.21,.12,deskX,.9,-5.14,"#273139");
+    K.signs.push(["Reception","",2.16,.5,deskX,-4.62,.54,0]);
+    B(W*.66,2.17,.09,0,2.3,-D+.08,"#233b3a");G(W*.39,1.95,.08,0,2.34,-D+.16,"#d4e0e5");
+    // Projector and chalk diagrams on the lecture hall teaching wall.
+    B(.08,.38,.08,0,H-.19,-D+3.65,accent);
+    B(.65,.19,.46,0,H-.45,-D+3.65,"#505664");
+    for(let i=0;i<8;i++)B(W*(.038+.009*(i%4)),.03,.027,-W*.26,3-i*.186,-D+.155,"#e5e3c9");
+    for(let i=0;i<6;i++)B(.16,.18+i*.2,.024,W*.22+i*.18,1.72+i*.1,-D+.155,"#87c8ad");
+    for(let i=0;i<4;i++)B(W*.17,.048,.026,0,2.53-.19*i,-D+.22,"#657d94");
+    B(W*.28,.19,.02,0,2.95,-D+.22,accent);
+    K.table(-2,-D+2.06,1.41,.74,wood);
+    B(.94,.51,.12,-2,1.13,-D+2.05,"#28323c");
+    K.signs.push(["Lecture hall","",2.85,.47,0,-cut+.14,H-.45,0]);
+    spots.push([0,-D+3.05],[0,-cut+2]);
+  }
+  return K.end(name,"EXIT",3.73);
+}
+function registerCivic19(w,tile,p){
+  const {name,key,church,chapel,modern,gy,door,o}=p;
+  const {x,z,e}=door,yaw=e.yaw,fy=gy-58;
+  const W=Math.max(church?8.5:12,Math.min(church?26:28,p.W-1));
+  const D=Math.max(church?14:24,Math.min(church?50:40,p.D-1));
+  const H=church?Math.min(20,Math.max(6.5,p.H)):4.35;
+  const spec={name,church,chapel,modern,W,D,H};
+  const g=new THREE33.Group();
+  g.position.set(x-e.nx*2,fy,z-e.nz*2);g.rotation.y=yaw;g.visible=false;g.userData.lodHide=true;
+  const A={walls:[],spots:[],checkin:[],shops:[],gate:null,y:fy};
+  const entry={key,kind:"mall",lm:key,lmKind:p.k,civic19:true,x,z,yaw,y:gy,tile:tile.key,name,r:9,roomG:g,airport:A,
+    shop:{room:true,x:0,z:-2-D/2,w:W,d:D,h:H,y:fy,walls:A.walls,doorIn:[0,-3.2],doorOut:[0,1.4],doorY:gy+.05,doorDir:0}};
+  // Retain dimensions, not the source tile or footprint, until first entry.
+  entry.lmBuild=()=>{
+    const I=civicRoom19(spec);
+    A.walls.push(...I.L.walls.map(([x,z,w,d])=>[x,z-2,w,d]));
+    A.spots.push(...I.L.spots.map(([x,z])=>[x,z-2]));
+    g.add(I.group);entry.lmI=I;entry.lmBuild=null;
+  };
+  w.group.add(g);tile.meshes.push(g);
+  w.claimAdd(tile.key,p.X,p.Z,p.ang,o.L/2,o.W/2);
+  w.claimAdd(tile.key,x+e.nx*1.62,z+e.nz*1.62,yaw,1.58,1.65);
+  w.pois.push(entry);w.poiKeys.add(key);(tile.poiKeys||(tile.poiKeys=[])).push(key);
+}
+
 function civicKind(t) {
   if(baseLabel9(t))return "milbase";
   if (!t) return null;
@@ -53949,7 +54337,7 @@ function civicKind(t) {
     if(t.religion==="christian" || (!t.religion && /^(church|chapel|cathedral)$/.test(t.building))) return "church";
     return "worship";
   }
-  return t.name && /^(university|college)$/.test(t.building) ? "campus" : null;
+  return /^(university|college)$/.test(t.building) ? "campus" : null;
 }
 function civicList(elements,center) {
   const list=[], ids=new Set();
@@ -71567,6 +71955,15 @@ function mariacki() {
     box7(A, 1.6, 26, 2, i * 5 + 10, 13, sz * 12.6, Bd);
     box7(A, 2.2, 12, 0.2, i * 5 + 12.5, 18, sz * 12.05, "#2d3550");
   }
+  // West porch and a traceried central window between the two towers.
+  box7(A,6.5,10,5.2,-28.2,5,1,Br);
+  box7(A,6.9,.52,5.6,-28.2,9.8,1,"#c9ab8a");
+  box7(A,5.8,1.2,5,-28.35,10.47,1,PLC.copper);
+  for(let i=-1;i<=1;i++) {
+    box7(A,.26,9,1.32,-25.1,17.2,1+i*1.48,"#304667");
+    box7(A,.26,1.45,1.12,-25.1,22.4-Math.abs(i),1+i*1.48,"#304667");
+  }
+  for(let j of [-1,1])box7(A,.6,8.7,.55,-31.56,4.4,1+j*2.07,"#dfc6a8");
   /* the taller north tower: gothic helmet ringed by eight turrets and a golden crown */
   sqTower(A, 11, 60, -26, -7, Br, null);
   box7(A, 10, 6, 10, -26, 63, -7, Bd);
@@ -71585,7 +71982,7 @@ function mariacki() {
   }
   /* the lower south tower with its renaissance cupola (the bell tower) */
   sqTower(A, 10, 50, -26, 9, Br, "helm", PLC.copper, 14);
-  return { group: build2(A, glow), solid: [[10, 0, 70, 24, 42], [-26, -7, 11, 11, 80], [-26, 9, 10, 10, 62]] };
+  return { group: build2(A, glow), front19:[-31.63,1,-1,0], solid: [[10, 0, 70, 24, 42], [20,0,40,36,16],[-28.2,1,6.5,5.2,10], [-26, -7, 11, 11, 80], [-26, 9, 10, 10, 62]] };
 }
 function sukiennice() {
   const A = Acc2(), W3 = "#e4d5ab", W22 = "#cdbb8b", R = PLC.tile;
@@ -73032,6 +73429,7 @@ function gateTag16(t){
   return !!t && (t.historic==="city_gate"||t.building==="city_gate"||t.building==="gatehouse"&&!!t.historic||t["tower:type"]==="gate"||t.historic==="gate");
 }
 function gateNodes16(out,els,nodes){
+  out.entries19=els.filter(e=>e.type==="node"&&/^(main|yes)$/.test(e.tags?.entrance)&&Number.isFinite(e.lat)&&Number.isFinite(e.lon)).map(e=>[e.lat,e.lon,e.tags.entrance==="main"]);
   out.portals16=[];
   for(const e of els){
     if(!gateTag16(e.tags)||e.type==="way")continue;
@@ -73927,6 +74325,10 @@ var World = class {
         if (on && bs && t2._bsS.has(m)) on = meshNear(m, x, z, bReach + (was ? HY : 0));
         if (m.visible !== on) m.visible = on;
       }
+      if(t2.roofPh)for(const g of t2.roofPh)for(const o of g.children){
+        const src=o.userData.roofSource19;
+        if(src)o.visible=src.visible&&!!src.layers.mask&&!src.userData.fading;
+      }
     }
     for (const ch of this.chunks.values()) {
       const v = nearH(ch.i, ch.j, !!(ch.mesh && ch.mesh.visible));
@@ -74387,7 +74789,7 @@ var World = class {
     }
     if (LITE9) {
       const own9 = /* @__PURE__ */ new Set([this.areaMat, this.shoulderMat, this.roadMat, this.pathMat, this.concreteMat, this.railMat, this.trackMat, this.tieMat, this.bldMat, ...Object.values(buildingMaterials())]);
-      for (const m of t2.meshes) if (own9.has(m.material)) slim9(m);
+      for (const m of t2.meshes) if (m.userData.wallKey19||own9.has(m.material)) slim9(m);
       trail9("area " + t2.key + " up");
     }
     this.fadeIn(t2.meshes);
@@ -75240,7 +75642,8 @@ var World = class {
     if (!items.length) return;
     const f = { born: performance.now(), items, restore: () => {
       for (const it of items) {
-        it.m.material = it.orig;
+        const key19=it.m.userData.wallKey19;
+        it.m.material = key19?wallMaterial19(key19):it.orig;
         it.m.userData.fading = false;
         it.clones.forEach((c) => c.dispose());
       }
@@ -75399,7 +75802,7 @@ var World = class {
     const span9=Math.min(.08,.025/Math.max(.25,Math.cos((n+s)*Math.PI/360)));
     const baseBB9="("+[Math.max(-90,s-.025),Math.max(-180,w2-span9),Math.min(90,n+.025),Math.min(180,e+span9)].map(v=>v.toFixed(5)).join(",")+")";
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["amenity"~"^(university|college|place_of_worship)$"](${bbox});node["entrance"~"^(main|yes)$"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -75437,7 +75840,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(gateTag16(t2)||t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(gateTag16(t2)||civicKind(t2)||t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -75465,6 +75868,7 @@ var World = class {
   // on behalf of tile t; put back by unhideDrawn when t goes.
   hideDrawn(wid, t2) {
     const sp2 = this.bldSpans.get(wid);
+    if(sp2?.civic19)return false;
     if (!sp2 || sp2.hiddenBy) return !!(sp2 && sp2.hiddenBy);
     const rec = { wid, sp: sp2, saved: [], cells: [] };
     for (const { m, s, e } of sp2.parts) {
@@ -75701,6 +76105,7 @@ var World = class {
     }
     const boug = partial ? [] : this.bougieZones(ways), bougBld = [];
     const parks = partial ? [] : this.trailerParks(ways), trailerBlds = [];
+    const civicSites19=indexCivic19(this,ways);
     const pois = this.preparePois(t2, ways), poiBld = /* @__PURE__ */ new Map();
     for (const p of pois) if (p.bwId != null && !p.decorOnly) poiBld.set(p.bwId, p);
     if (!partial) try {
@@ -76055,7 +76460,8 @@ var World = class {
             for (const v of fit) poly.push(v);
           }
         }
-        if (!partial && !poiBld.has(wy.id)) {
+        const civil19=poiBld.has(wy.id)?null:planCivic19(this,t2,wy,poly,civicSites19);
+        if (!civil19 && !partial && !poiBld.has(wy.id)) {
           const ar = Math.abs(polyArea2(poly));
           if (ar > 500) bigBlds.push({ id: wy.id, poly: poly.slice(), area: ar, name: tg.name || "", mall: tg.shop === "mall" || ar > 9e3 && /\b(mall|shopping (cent(er|re)|plaza)|galleria|town cent(er|re)|marketplace|outlets?)\b/i.test(tg.name || "") });
         }
@@ -76103,10 +76509,11 @@ var World = class {
            the gap down to the low side becomes a plain concrete foundation (capped, so cliffside buildings don't stand on stilts) */
         const gLow = gU.vis - 2.5;
         base = Math.min(gHi, base + 4.5) - 0.12;
+        if(civil19&&!Bs.civic19)Bs.civic19=new Builder();
         const before = {};
         for (const k in Bs) before[k] = Bs[k].pos.length;
         let tgB = baseBuilding9(tg);
-        if (boug.length) {
+        if (!civil19 && boug.length) {
           const z = this.bougieHit(boug, poly);
           if (z) {
             tgB = { ...tg, building: "retail", "building:colour": "#efe9dc", "roof:colour": "#2d3138", "building:material": "plaster", roof: "flat", "roof:shape": "flat", height: tg.height || String(Math.max(8.6, (+tg["building:levels"] || 1) * 3.4 + 1.6)) };
@@ -76145,7 +76552,10 @@ var World = class {
           }
         }
         try {
-          addBuilding(Bs, poly, tgB, wy.id);
+          if(civil19){
+            buildCivic19(Bs,civil19,base);
+            registerCivic19(this,t2,civil19);
+          }else addBuilding(Bs, poly, tgB, wy.id);
         } catch (e) {
           console.warn("building", wy.id, e);
         }
@@ -76194,10 +76604,10 @@ var World = class {
         {
           const parts = [];
           for (const k in Bs) if (Bs[k].pos.length > before[k]) parts.push([k, before[k], Bs[k].pos.length]);
-          spans.push([wy.id, parts, { x0, x1, z0, z1 }]);
+          spans.push([wy.id, parts, { x0, x1, z0, z1 },!!civil19]);
         }
         if (!partial) try {
-          const d = this.dumpsterSpot(wy, poly, tg);
+          const d = !civil19 && this.dumpsterSpot(wy, poly, tg);
           if (d) dumps.push(d);
         } catch {
         }
@@ -76511,10 +76921,14 @@ var World = class {
     add2(bldGeos, this.bldMat, true);
     const M2 = buildingMaterials();
     const kMesh = {};
-    for (const k in Bs) {
+    // Upload facade batches before roof batches, even in staggered loading mode.
+    const order19=Object.keys(Bs).sort((a,b)=>Number(/^(flat|tiles|metal|trim)$/.test(a))-Number(/^(flat|tiles|metal|trim)$/.test(b)));
+    for (const k of order19) {
       const g = Bs[k].geometry();
       if (!g) continue;
-      const m = new THREE33.Mesh(g, M2[k]);
+      const facade19=/^(res|brick|glass|house|shop|stucco|modern|siding|stone|ind)$/.test(k);
+      const m = new THREE33.Mesh(g, facade19?wallMaterial19(k):k==="civic19"?M2.trim:M2[k]);
+      if(facade19)m.userData.wallKey19=k;
       m.castShadow = k !== "flat" && k !== "trim";
       m.receiveShadow = true;
       if (k === "trim") m.userData.far = 300;
@@ -76525,7 +76939,16 @@ var World = class {
     {
       const ms = Object.values(kMesh);
       if (ms.length) {
+        // Roof and wall materials contain different sets of buildings. Give
+        // all structural batches in this build the same horizontal extents.
+        const bounds19=new THREE33.Box3();
+        for(const o of ms)if(o!==kMesh.trim){
+          o.geometry.computeBoundingBox();
+          bounds19.union(o.geometry.boundingBox);
+        }
+        const bb19=[bounds19.min.x,bounds19.max.x,bounds19.min.z,bounds19.max.z];
         for (const o of ms) {
+          if(o!==kMesh.trim)o.userData.xzBox=bb19;
           o.updateMatrix();
           o.matrixAutoUpdate = false;
         }
@@ -76533,7 +76956,7 @@ var World = class {
         if (this.roofSrc) this.roofPhotosFor(t2, ms);
       }
     }
-    for (const [wid, parts, bb] of spans) this.bldSpans.set(wid, { tile: t2.key, bb, parts: parts.map(([k, s, e]) => ({ m: kMesh[k], s, e })) });
+    for (const [wid, parts, bb,civic19] of spans) this.bldSpans.set(wid, { tile: t2.key, bb,civic19, parts: parts.map(([k, s, e]) => ({ m: kMesh[k], s, e })) });
     if (!partial) this.renderWater(t2);
     if (areaBB) this.refreshChunks(areaBB);
     for (const id of ways.rels || []) if (!this.water.has("r" + id) && !this.water.relPending.has(id)) {
@@ -79336,6 +79759,15 @@ var World = class {
       rot = cands[0];
       if (bear != null) for (const r of cands) if (frontDot(r) > frontDot(rot)) rot = r;
     } else if (!L.round && bear != null) rot = -bear * Math.PI / 180;
+    if(M2.front19 && bear!=null){
+      // Choose the sign of the long axis by the model's actual outward normal.
+      const b=bear*Math.PI/180, target=Math.atan2(Math.sin(b),-Math.cos(b))-Math.atan2(M2.front19[2],M2.front19[3]);
+      if(q.snapA==null)rot=target;
+      else{
+        rot=-q.snapA+(q.snapU>=q.snapV?0:Math.PI/2);
+        if(Math.cos(rot-target)<0)rot+=Math.PI;
+      }
+    }
     q.rot = rot;
     /* sample the ground all over its footprint: stand it low (so it never hangs in the air on a slope) but not so low that a
        castle on a hill sinks into it; a stone foundation fills whatever gap is left down to the lowest point */
@@ -79407,7 +79839,7 @@ var World = class {
     /* walk-in landmarks: a door on the front, the interior underneath, an observation deck on the towers */
     const IN = typeof LM_INSIDE !== "undefined" && LM_INSIDE[L.id], key2 = "lm:" + L.id;
     if (IN && !this.poiKeys.has(key2)) try {
-      let dl = IN.door || null;
+      let dl = M2.front19 || IN.door || null;
       if (!dl && bear != null) {
         /* walk out from the middle toward the real entrance until we're outside the building: that's the door */
         const br = bear * Math.PI / 180, wx = Math.sin(br), wz = -Math.cos(br), lx0 = wx * c - wz * s, lz0 = wx * s + wz * c;
@@ -81428,7 +81860,7 @@ var World = class {
   // a tile's just been built: its buildings against every tunnel about, and its tunnels against the buildings next door
   tubeTile(t2) {
     if (!this._clrM) this._clrM = new Set([...Object.values(buildingMaterials()), this.bldMat, poiMaterials().solid]);
-    for (const o of t2.meshes) if (o.isMesh && this._clrM.has(o.material)) o.userData.clr = true;
+    for (const o of t2.meshes) if (o.isMesh && (o.userData.wallKey19||this._clrM.has(o.material))) o.userData.clr = true;
     if (!this.tunnels.length) return;
     const x0 = t2.i * TILE - 150, z0 = t2.j * TILE - 150, hit = (q) => q.dp.some((p) => p[0] > x0 && p[0] < x0 + TILE + 300 && p[1] > z0 && p[1] < z0 + TILE + 300);
     this.tubeClear([t2], this.tunnels.filter((q) => q.tile === t2.key || hit(q)));
@@ -108000,7 +108432,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28r";
+var GAME_VER = "2026.12.28s";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -108417,6 +108849,8 @@ if (GATE9.on) {
 }
 var camera = new THREE76.PerspectiveCamera(62, 1, 0.3, 3e3);
 var vr = new VRRig(renderer, camera);
+renderer.xr.addEventListener("sessionstart",()=>setXRWalls19(true));
+renderer.xr.addEventListener("sessionend",()=>setXRWalls19(false));
 vr.scene = scene;
 var xrState = "checking";
 vr.supported.then((ok) => {
@@ -134398,7 +134832,8 @@ function roomTo(p, inside) {
   } catch {
   }
   if (inside && (p.kind === "den" || p.nest || p.fac)) {
-  } else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
+  } else if(inside && p.civic19)hudMsg(p.name+" · Exit behind you",3000);
+  else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
   else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
   else if (inside && p.barber) hudMsg(`💈 ${String(p.name || "BARBER").toUpperCase()} · WALK UP TO A CHAIR FOR A HAIRCUT`, 3200);
   else if (inside && p.bakery) hudMsg(`🥐 ${String(p.name || "BAKERY").toUpperCase()} · THE COUNTER'S STRAIGHT AHEAD · THE CAKE BENCHES ARE THROUGH THE ARCH ON THE RIGHT 🎂`, 3600);
