@@ -8269,10 +8269,14 @@ function cleanSeat(v) {
 function defaultDriver(build3 = "m") {
   return build3 === "f" ? { b: "f", skin: "fair", hair: "long", hc: "#3b2619", beard: "none", hat: "none", glasses: 0, top: "#2f6fd1", pants: "#2b3442" } : { b: "m", skin: "medium", hair: "short", hc: "#1c1714", beard: "none", hat: "none", glasses: 0, top: "#c43b2f", pants: "#2b3442" };
 }
+function canRoll13(L){
+  const c=CLOTH_BY[L.wear?.bottom];
+  return !L.un&&!/^(shorts|tights|skirt|maxi)$/.test(c?.type);
+}
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.un ? { un: 1 } : {}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.un ? { un: 1 } : {}, ...v.roll13===1&&canRoll13(v)?{roll13:1}:{}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
 var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
 /* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
@@ -9402,9 +9406,23 @@ var LIMB2 = {
   thighC: (m) => [[0, 0.93, 0.8, 1.42], [0.15, 0.975, 0.99 + 0.04 * m, 1.36], [0.42, 0.91, 1.05 + 0.04 * m, 1.07], [0.7, 0.8, 0.86, 0.84], [0.88, 0.735, 0.785, 0.755], [1, 0.72, 0.775, 0.735]],
   /* shorts hang clear of the leg */
   thighSC: (m) => [[0, 0.98, 0.82, 1.44], [0.15, 1, 1.01 + 0.04 * m, 1.38], [0.5, 0.95, 1.03 + 0.04 * m, 1.08], [0.75, 0.89, 0.92, 0.91], [0.9, 0.87, 0.9, 0.88], [1, 0.86, 0.89, 0.87]],
+  // Folded edge and turned-under inner lip, in knee-to-ankle coordinates.
+  roll13C:()=>[[0,1,1.075,1.02],[.12,.99,1,1.07],[.32,1,.92,1.1],[.51,.97,.91,1.03],[.57,1,.96,1.06],[.62,.93,.9,1],[.625,1.045,1,1.1],[.644,1.065,1.02,1.11],[.7,1.04,1,1.09],[.718,1, .97,1.05],[.72,.8,.76,.85],[.69,.72,.68,.77]],
   shinC: () => [[0, 1, 1.075, 1.02], [0.12, 0.99, 1, 1.07], [0.32, 1, 0.92, 1.1], [0.55, 0.94, 0.87, 1], [0.8, 0.87, 0.85, 0.93], [0.9, 0.96, 1.01, 1.08], [0.96, 1.05, 1.14, 1.2], [1, 1.07, 1.17, 1.23]]
 };
 var LIMB_CAP = { upper: 0.17, fore: 0.15, thigh: 0.2, thighS: 0.2, shin: 0.15 };
+// Only build the exposed calf. The top edge ends inside the folded lip.
+function ankle13(length,f){
+  f=Math.round(f*2)/2;
+  return shapeOf("ankle13|"+length+"|"+f,()=>{
+    const t=.66*length;
+    const rows=[[t,.69,.7,.78],[t+.055,.75,.72,.84],[.75,.61+.08*f,.61,.7],[.93,.55,.54,.62],[1,.56,.52,.62],[1.06,.42,.4,.46],[1.11,0,0,0]];
+    return gridSkin(14,rows.length-1,(i,j)=>{
+      const a=i*Math.PI/7,c=Math.cos(a),[u,x,fr,bk]=rows[j];
+      return [Math.sin(a)*x,u-.5,c*(c>0?fr:bk)];
+    },{flip:true});
+  });
+}
 function limbSkin(kind, m = 0, f = 0) {
   m = Math.round(m * 4) / 4;
   f = Math.round(f * 2) / 2;
@@ -9420,7 +9438,7 @@ function limbSkin(kind, m = 0, f = 0) {
       }
     }
     const E2 = R5[R5.length - 1];
-    if (!open) for (const u of [0.38, 0.7, 0.92, 1]) rows.push([1 + cp * u * (cloth && kind === "shinC" ? 0.05 : kind === "thighSC" ? 0.02 : 0.75), ...E2.slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
+    if (!open && kind!=="roll13C") for (const u of [0.38, 0.7, 0.92, 1]) rows.push([1 + cp * u * (cloth && kind === "shinC" ? 0.05 : kind === "thighSC" ? 0.02 : 0.75), ...E2.slice(1).map((v) => v * Math.sqrt(Math.max(0, 1 - u * u)))]);
     return gridSkin(n, rows.length - 1, (i, j) => {
       const a = i / n * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [t2, w2, fr, bk] = rows[j];
       /* creases where cloth bunches: behind the knee, at the ankle, round the elbow */
@@ -12464,14 +12482,25 @@ function buildDriver(look, opts = {}) {
     if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (maxi) th.visible = false;
-    const sh = add2(limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain|ice)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
+    const rolled13=!!L.roll13&&!opts.undress&&!snug&&!skirt&&bt!=="shorts";
+    const foldLength13=shoeKind==="rain" ? .55 : /^(hitop|ice|boot|cowboy)$/.test(shoeKind) ? .73 : 1;
+    const sh = add2(rolled13 ? ankle13(foldLength13,BD.fat) : limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain|ice)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), rolled13||skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
     limbA(sh, knee, ankle, 0.064 * legR);
-    if (WR.bottom && WR.bottom.flare && !opts.undress) pantParts.push(add2(geo2("flare9", () => {
+    if(rolled13){
+      const fold=add2(limbSkin("roll13C",BD.lMus,BD.fat),pants,0,0,0,sh);
+      fold.name="Rolled hem";
+      if(/^(hitop|ice|boot|cowboy|rain)$/.test(shoeKind)){
+        fold.scale.y=foldLength13;
+        fold.position.y=(fold.scale.y-1)*.5;
+      }
+      pantParts.push(fold);
+    }
+    if (!rolled13 && WR.bottom && WR.bottom.flare && !opts.undress) pantParts.push(add2(geo2("flare9", () => {
       const f9 = new THREE12.LatheGeometry([[0.93, -0.1], [1.12, 0.12], [1.5, 0.34], [1.95, 0.52], [1.9, 0.525], [0.6, 0.5]].map(([r, y]) => new THREE12.Vector2(r, y)), 20);
       f9.computeVertexNormals();
       return f9;
     }), pants, 0, 0, 0, sh));
-    const tuck9 = !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain|ice)$/.test(shoeKind), ft = opts.barefoot || UW9 && !(un9 && WR.shoes) ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
+    const tuck9 = !rolled13 && !snug && !skirt && bt !== "shorts" && !/^(boot|cowboy|rain|ice)$/.test(shoeKind), ft = opts.barefoot || UW9 && !(un9 && WR.shoes) ? shoeGroup(skin, skin, skin, "flop", skin) : shoeGroup(shoe, /^(flop|slide|wedge)$/.test(shoeKind) ? mat3(WR.shoes.col, { roughness: 0.8 }) : sole, lace, shoeKind, shoeAcc, tuck9);
     if (WR.shoes && WR.shoes.br && !opts.barefoot && !(UW9 && !un9)) brandShoe9(ft, tuck9 && shoeKind === "hitop" ? { ...WR.shoes, kind: "sneaker" } : WR.shoes);
     g.add(ft);
     ft.position.set(ankle.x, ankle.y - 0.04, ankle.z + 0.05);
@@ -12704,7 +12733,7 @@ function buildDriver(look, opts = {}) {
     for (let i = 0; i < 2; i++) {
       const th = legs[i * 3], sh = legs[i * 3 + 1];
       const cg3 = WR.bottom && WR.bottom.cargo;
-      if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.86, 1], ...bt === "shorts" ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
+      if (cg3) for (const [par, y3, x3, k3] of [[th, bt === "shorts" ? -0.12 : -0.2, 0.86, 1], ...bt === "shorts" || L.roll13 ? [] : [[sh, 0.2, 0.86, 0.8]]]) {
         /* flap pockets on the outside of the leg */
         const sd3 = i ? -1 : 1, pk3 = new THREE12.Mesh(geo2("cgP", () => new THREE12.BoxGeometry(0.22, 0.32, 0.95)), pants), fl3 = new THREE12.Mesh(geo2("cgF", () => new THREE12.BoxGeometry(0.27, 0.08, 1.02)), pants);
         pk3.position.set(sd3 * x3, y3, 0);
@@ -18361,7 +18390,7 @@ function buildingMaterials() {
   };
   for (const k in MATS3) snowify(MATS3[k], "bld", { up: [0.45, 0.72] });
   for (const k of ["res", "brick", "glass", "house", "shop", "stucco", "modern", "siding", "stone", "ind"]) if (MATS3[k] && MATS3[k].map && MATS3[k].map.userData.win) roomsBehindWindows(MATS3[k], MATS3[k].map.userData.win, k);
-  for (const k of ["res", "brick", "house", "stucco", "siding", "stone", "tiles", "metal", "flat"]) relief9(MATS3[k], "w-" + k, { bays: /^(res|brick|house|stucco|siding|stone)$/.test(k), k: k === "stone" || k === "brick" ? 0.05 : k === "flat" ? 0.02 : k === "tiles" ? 0.06 : 0.035 });
+  for (const k of ["res", "brick", "house", "stucco", "siding", "stone", "tiles", "metal", "flat","ind","modern","shop"]) relief9(MATS3[k], "w-" + k, { fastWall13: LOW_END()||/^(ind|modern|shop)$/.test(k), bays: /^(res|brick|house|stucco|siding|stone)$/.test(k), k: k === "stone" || k === "brick" ? 0.05 : k === "flat" ? 0.02 : k === "tiles" ? 0.06 : 0.035 });
   return MATS3;
 }
 /* same materials, new pictures: one wall type at a time, a few frames apart, so crossing a border never hitches */
@@ -65519,7 +65548,9 @@ var groundRel9 = () => rel9("ground", () => {
   const S9 = 512, g = lum9(grassTexture()), a = tileNoise(S9, 32, 301), b = tileNoise(S9, 64, 302), c = lum9(dirtTexture()), e = tileNoise(S9, 32, 303);
   for (let i = 0; i < g.length; i++) {
     g[i] = g[i] * 0.8 + a[i] * 0.22 + b[i] * 0.3;
-    c[i] = c[i] * 0.8 + e[i] * 0.45;
+    // Preserve the pebbles in the albedo, with broader irregular clods.
+    const lump=e[i]-.5;
+    c[i]=c[i]*1.28+lump*.33+Math.max(0,lump-.08)*.55;
   }
   return slopeTex9(S9, slopes9(S9, g), slopes9(S9, c));
 });
@@ -65561,12 +65592,21 @@ function relief9(m, key2, o) {
     if (o.tex) sh.uniforms.uSlope9 = { value: o.tex() };
     const uv = o.bays ? "wallQ" : "vMapUv", f = (n) => n.toFixed(4);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>" + REL9_GLSL + (o.tex ? "\nuniform sampler2D uSlope9;" : ""));
-    const body = o.area ? `
+    // Estimate the height gradient from the facade sample already in
+    // registers. Derivatives stay outside divergent fragment branches.
+    const body = o.fastWall13 ? `
+  {
+    float wallHeight13 = diffuseColor.g;
+    vec2 slope13=vec2(dFdx(wallHeight13),dFdy(wallHeight13));
+    float weight13=relK9(length(vViewPosition));
+    vec3 perturbed13=relN9(normal,-vViewPosition,clamp(slope13,vec2(-.18),vec2(.18))*${f(o.k*.55)});
+    normal=normalize(mix(normal,perturbed13,weight13*.62));
+  }` : o.area ? `
   { float rlD = length(vViewPosition), rlK = relK9(rlD); vec2 rlU = vSnW.xz / 9.0, rlX = dFdx(rlU), rlY = dFdy(rlU);
     if (rlK > 0.004) {
       vec4 q = texture2DGradEXT(uSlope9, rlU, rlX, rlY) * 2.0 - 1.0;
       float gr = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
-      vec2 s = mix(q.ba * 0.35, q.rg, gr) * rlK * ${f(o.k)};
+      vec2 s = mix(q.ba * 0.86, q.rg, gr) * rlK * ${f(o.k)};
       normal = normalize(normal - (viewMatrix * vec4(s.x, 0.0, s.y, 0.0)).xyz);
     } }` : o.tex ? `
   { float rlD = length(vViewPosition), rlK = relK9(rlD); vec2 rlU = vMapUv * ${f(o.rep || 1)}, rlX = dFdx(rlU), rlY = dFdy(rlU);
@@ -65740,7 +65780,7 @@ var FRAG_COLOR = `{
   // the light catches tussocks, stones and ledges near you
   { float k9 = relK9(gDist) * (1.0 - 0.75 * uSnow) * (1.0 - smoothstep(0.1, 1.2, vDepth));
     if (k9 > 0.004) {
-      if (rk < 0.98) { vec4 q = texture2DGradEXT(uGndN, wp / 9.0, gx / 9.0, gy / 9.0) * 2.0 - 1.0; vec2 s = mix(q.rg * 0.42, q.ba * 0.5, dk) * (1.0 - rk); rlG9 = vec3(s.x, 0.0, s.y) * k9; }
+      if (rk < 0.98) { vec4 q = texture2DGradEXT(uGndN, wp / 9.0, gx / 9.0, gy / 9.0) * 2.0 - 1.0; vec2 s = mix(q.rg * 0.42, q.ba * 0.71, dk) * (1.0 - rk); rlG9 = vec3(s.x, 0.0, s.y) * k9; }
       if (rk > 0.02) {
         vec3 an = abs(n); bool top = an.y > max(an.x, an.z), ax = an.x > an.z; vec2 rp = top ? wp : ax ? vTW.zy : vTW.xy, dy9 = vec2(dFdx(vTW.y), dFdy(vTW.y));
         vec2 s = (texture2DGradEXT(uRockN, rp / 12.0, (top ? gx : vec2(ax ? gx.y : gx.x, dy9.x)) / 12.0, (top ? gy : vec2(ax ? gy.y : gy.x, dy9.y)) / 12.0).rg * 2.0 - 1.0) * rk * k9 * 0.7;
@@ -69109,7 +69149,10 @@ function graveAssets() {
   })())]);
   const plot = new THREE29.BoxGeometry(0.85, 0.12, 1.9);
   plot.translate(0, 0.06, 0.95);
-  const stone = new THREE29.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85, flatShading: true }), soil = new THREE29.MeshStandardMaterial({ color: "#6f6a5c", roughness: 1 });
+  const stone = new THREE29.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85, flatShading: true }), soil = new THREE29.MeshStandardMaterial({ color: "#b0b3ad", map:dirtTexture(), roughness: 1 });
+  const uv13=plot.attributes.uv;
+  for(let i=0;i<uv13.count;i++)uv13.setXY(i,uv13.getX(i)*.12,uv13.getY(i)*.27);
+  relief9(soil,"plot13",{ch:"ba",tex:groundRel9,size:7,k:.5});
   return GR = { round: round2, slab, cross, plot, stone, soil };
 }
 var pip2 = (x, z, P) => {
@@ -73203,7 +73246,7 @@ var World = class {
       wet9(this.roadMat, "road", { pos: "vRW" });
       relief9(this.pathMat, "path", { tex: paveRel9, size: 4, k: 0.42 });
       wet9(this.pathMat, "path", { pos: "vRW", dry: "0.6" });
-      relief9(this.shoulderMat, "verge", { ch: "ba", tex: groundRel9, size: 7, k: 0.6 });
+      relief9(this.shoulderMat, "verge", { ch: "ba", tex: groundRel9, size: 7, k: 0.73 });
       relief9(this.concreteMat, "conc", { tex: concRel9, size: 4, k: 0.35 });
     }
     this.treeMat = [worldMat({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), worldMat({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
@@ -74454,6 +74497,7 @@ var World = class {
       if (runs.length && runs[runs.length - 1].k === k) runs[runs.length - 1].i1 = i;
       else runs.push({ k, i0: runs.length ? runs[runs.length - 1].i1 : i, i1: i });
     }
+    const soil13=soilTint13(wy.tags);
     const raised = (i) => L.off[i] > 0.15 || bridge;
     for (const r of runs) {
       const i0 = r.i0, i1 = Math.max(r.i1, Math.min(n - 1, r.i0 + 1));
@@ -74463,15 +74507,18 @@ var World = class {
         const c0 = L.cum[i0], sc2 = L.cum.slice(i0, i1 + 1).map((q) => q - c0), wT = w2 + 2 * 0.95 + 0.4, LR = this.lv.ways.get(wy.id);
         const under = (LR && LR.under || []).map((u) => ({ s: u.s - c0, half: u.half })).filter((u) => u.s > -u.half && u.s < sc2[sc2.length - 1] + u.half);
         this.buildTunnel(t2, sd, sc2, { kind: "road", w: wT, H: 5.6, depth: LV.DIG, ramp: 1, joinA: false, joinB: false, id: wy.id, name, type, hs: sh, open: true, under });
-        o.roadGeos.push(planarUV(ribbon(sd, w2, y, col3, Hi, false, o.mk, ss), 9));
+        if(soil13)o.shoulderGeos.push(soilRibbon13(sd,w2,y,soil13,Hi,false));
+        else o.roadGeos.push(planarUV(ribbon(sd, w2, y, col3, Hi, false, o.mk, ss), 9));
         o.roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", Hi, false, null, null, false), 9));
       } else if (r.k === "b" || r.k === "k") {
-        (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hi, true, o.mk, ss), soft ? 4 : 9));
+        if(soil13)o.shoulderGeos.push(soilRibbon13(sd,w2,y,soil13,Hi,true));
+        else (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hi, true, o.mk, ss), soft ? 4 : 9));
         o.sideGeos.push(wallUV(bridgeSides(sd, w2, sh, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
       } else {
         const Hg = (x, z) => E(x, z);
         Hg.gnd = 1;
-        (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hg, false, o.mk, ss), soft ? 4 : 9));
+        if(soil13)o.shoulderGeos.push(soilRibbon13(sd,w2,y,soil13,Hg,false));
+        else (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hg, false, o.mk, ss), soft ? 4 : 9));
         if (!soft && MAJOR.has(type)) for (const run of this.clearRuns(sd)) o.shoulderGeos.push(planarUV(ribbon(run, w2 + 2.6, 0.07, "#a39b8e", Hg), 7));
       }
     }
@@ -75765,7 +75812,7 @@ var World = class {
           H3 = (x, z) => this.elev.at(x, z);
           H3.gnd = 1;
         }
-        const soft = WALK.has(type) && !bike || type === "track";
+        const soil13=soilTint13(tg), soft = WALK.has(type) && !bike || type === "track";
         const name = tg.name || tg.ref || "";
         const LR = this.lv ? this.lv.ways.get(wy.id) : null;
         let lvl = null;
@@ -75781,7 +75828,9 @@ var World = class {
         }
         if (!lvl) {
           const mk = soft || bike ? null : mkOf(wy, type, w2), lying = !bridge && (soft || bike) ? this.clearRuns(dp) : null;
-          for (const run of lying || [dp]) (soft ? pathGeos : roadGeos).push(planarUV(ribbon(run, w2, y, roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft), H3, bridge, mk, mk && mkCum(dp)), soft ? 4 : 9));
+          if(soil13){
+            for(const run of lying||[dp])shoulderGeos.push(soilRibbon13(run,w2,y,soil13,H3,bridge));
+          }else for (const run of lying || [dp]) (soft ? pathGeos : roadGeos).push(planarUV(ribbon(run, w2, y, roadTint(bike ? "#4e535c" : ROAD_C[type] || "#55545c", soft), H3, bridge, mk, mk && mkCum(dp)), soft ? 4 : 9));
           /* a thin strip of dirt beside the big roads only; everywhere else the ground's own worn edge does the job */
           if (!soft && !bridge && MAJOR.has(type)) for (const run of this.clearRuns(dp)) shoulderGeos.push(planarUV(ribbon(run, w2 + 2.6, 0.07, "#a39b8e", H3), 7));
           if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
@@ -82749,6 +82798,23 @@ var World = class {
     return null;
   }
 };
+function soilTint13(tags){
+  if(!tags||!looseRoad9(tags)||/^(grass|rock|woodchips)$/i.test(tags.surface))return "";
+  switch((tags.surface||"").toLowerCase()){
+    case "gravel":case "fine_gravel":case "pebblestone":return "#cee1f1";
+    case "mud":return "#92816e";
+    case "clay":return "#edaf89";
+    case "sand":return "#fff1d1";
+    default:return "#e0cbb0";
+  }
+}
+function soilRibbon13(points,width,y,tint,height,deck){
+  const g=ribbon(points,width,y,tint,height,deck,null,null,true,2);
+  // Keep a ragged lip without erasing narrow trails or cutting bridge decks.
+  const a=g.attributes.edgeM.array;
+  if(!deck)for(let i=0;i<a.length;i++)a[i]*=Math.max(9,10/width);
+  return planarUV(g,7);
+}
 function looseRoad9(tags){
   const surface=tags.surface;
   return surface ? /^(dirt|earth|ground|gravel|fine_gravel|pebblestone|unpaved|compacted|mud|sand|grass|woodchips|clay|rock|unsealed)$/i.test(surface) : tags.highway==="track" && tags.tracktype!=="grade1";
@@ -84010,8 +84076,8 @@ function drapeTri(A, H3, out, tol = 0.025) {
     if (Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) > 1e-5) out.push([a, b, c]);
   }
 }
-function ribbon(pts, w2, y, color2, H3 = () => 0, solidEdge = false, mk = null, ss = null, caps = true) {
-  const mA = [], n = pts.length, hw = w2 / 2, m = Math.max(1, Math.ceil(w2 / 4)), C2 = m + 1, pos = [], edge = [], idx = [];
+function ribbon(pts, w2, y, color2, H3 = () => 0, solidEdge = false, mk = null, ss = null, caps = true, minStrips13=1) {
+  const mA = [], n = pts.length, hw = w2 / 2, m = Math.max(minStrips13, Math.ceil(w2 / 4)), C2 = m + 1, pos = [], edge = [], idx = [];
   for (let i = 0; i < n; i++) {
     const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
     let tx2 = b[0] - a[0], tz = b[1] - a[1];
@@ -107534,7 +107600,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28l";
+var GAME_VER = "2026.12.28m";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -115255,14 +115321,14 @@ function wdDraw9(key) {
   const L = myDriver.look, me = { b: L.b, skin: L.skin, hair: L.hair, hc: L.hc, style: "s", top: "#d9d4cc", pants: "#5b6070", beard: "none", hat: "none", glasses: 0 };
   if (key.startsWith("o:")) {
     const o = outfits9.find((q) => wdKey9(q) === key);
-    return o && npcShot9(cleanDriver({ ...L, style: "s", wear: { ...o.w } }), 72, 108, [0.3], 1.84, -0.76, wdArms9);
+    return o && npcShot9(cleanDriver({ ...L, style: "s", roll13:o.roll13, wear: { ...o.w } }), 72, 108, [0.3], 1.84, -0.76, wdArms9);
   }
   const c = CLOTH_BY[key], [t2, m, y] = WD_SHOT9[c.slot] || WD_SHOT9.top;
   if (c.slot === "under") return npcShot9(cleanDriver({ ...me, hair: "bald", un: 1, wear: { under: c.id } }), 100, 100, [y], c.cut || L.b === "f" ? 1.02 : 0.66, c.cut || L.b === "f" ? -0.6 : -0.82, wdArms9);
   return npcShot9(cleanDriver({ ...me, hair: c.slot === "hat" ? "short" : c.slot === "ears" ? "bun" : me.hair, wear: { [c.slot]: c.id } }), 100, 100, [y], t2, m, wdArms9);
 }
 var wdArms9 = (d) => d.setArms([new THREE76.Vector3(-0.21, -0.74, 0.02), new THREE76.Vector3(0.21, -0.74, 0.02)]);
-var wdKey9 = (o) => "o:" + JSON.stringify(o.w);
+var wdKey9 = (o) => "o:" + JSON.stringify(o.w)+(o.roll13?":rolled":"");
 /* one picture at a time, only for what's on the screen, and each is only ever taken once */
 function wdNext9() {
   wdT9 = 0;
@@ -115342,13 +115408,13 @@ function wdBg9(c) {
 function wardHtml9() {
   const own = CLOTHES.filter((c) => wardrobe.has(c.id)), wear = myDriver.look.wear || {}, on = wearOn9(), slots = WEAR_SLOTS.filter(([k]) => own.some((c) => c.slot === k));
   if (wardSlot9 !== "all" && !slots.some((s) => s[0] === wardSlot9)) wardSlot9 = "all";
-  const same = (o) => JSON.stringify(Object.entries(o.w).sort()) === JSON.stringify(Object.entries(wear).filter((e) => e[1]).sort());
+  const same = (o) => !!o.roll13===!!myDriver.look.roll13 && JSON.stringify(Object.entries(o.w).sort()) === JSON.stringify(Object.entries(wear).filter((e) => e[1]).sort());
   const outs = `<div class="gsec"><h4>Outfits <small>${outfits9.length ? outfits9.length + " saved" : "save a whole look, put it on in one tap"}</small></h4>
     <div class="wd9-outs"><button class="wd9-new" data-wd-save ${on.length ? "" : "disabled"}><b>+</b>Save what I'm wearing</button>${outfits9.map((o, i) => `<div class="wd9-out ${same(o) ? "on" : ""}"><button data-wd-out="${i}"><span class="wd9-p"><img alt="" data-wdpic="${escapeHtml(wdKey9(o))}"></span>${escapeHtml(o.n)}</button><button class="x" data-wd-outdel="${i}" aria-label="Delete ${escapeHtml(o.n)}">×</button></div>`).join("")}</div></div>`;
   const now = `<div class="gsec"><h4>Wearing <small>${on.length ? "tap one to take it off" : myDriver.look.un ? "just your underwear" : "just your plain clothes"}</small></h4>
     <div class="wd9-on">${on.map(([k, n, c]) => `<button data-wear="${k}:" aria-label="Take off ${escapeHtml(c.name)}"><i style="${wdBg9(c)}"></i>${escapeHtml(c.name)}<b>×</b></button>`).join("")}</div>
-    <div class="av-actions"><button class="ghost sm" data-wd-mix ${own.length > 1 ? "" : "disabled"}>Mix me an outfit</button><button class="ghost sm" data-wd-bare ${on.some((q) => q[0] !== "under") || !myDriver.look.un ? "" : "disabled"}>Take it all off</button>${myDriver.look.un && !["top", "bottom", "outer"].some((k) => wear[k]) ? `<button class="ghost sm" data-wd-plain>Plain clothes back on</button>` : ""}</div></div>`;
-  if (!own.length) return `<div class="gsec"><h4>Your wardrobe</h4><p class="wd9-none">Nothing in here yet. Buy something at KC Lenny's, Mall Mart or on Bungle, bring it home, and put it away at your closet.</p></div>`;
+    <div class="av-actions">${canRoll13(myDriver.look)?`<button class="ghost sm" data-roll13 aria-pressed="${!!myDriver.look.roll13}">${myDriver.look.roll13?"Roll pants down":"Roll pants up"}</button>`:""}<button class="ghost sm" data-wd-mix ${own.length > 1 ? "" : "disabled"}>Mix me an outfit</button><button class="ghost sm" data-wd-bare ${on.some((q) => q[0] !== "under") || !myDriver.look.un ? "" : "disabled"}>Take it all off</button>${myDriver.look.un && !["top", "bottom", "outer"].some((k) => wear[k]) ? `<button class="ghost sm" data-wd-plain>Plain clothes back on</button>` : ""}</div></div>`;
+  if (!own.length) return now + `<div class="gsec"><h4>Your wardrobe</h4><p class="wd9-none">Nothing in here yet. Buy something at KC Lenny's, Mall Mart or on Bungle, bring it home, and put it away at your closet.</p></div>`;
   const list = own.filter((c) => wardSlot9 === "all" || c.slot === wardSlot9), ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i]));
   list.sort((a, b) => ord[a.slot] - ord[b.slot] || (a.name < b.name ? -1 : 1));
   const tiles = `<div class="gsec wd9-box"><canvas width="1" height="1" hidden></canvas><h4>Your wardrobe <small>${own.length} item${own.length === 1 ? "" : "s"}</small></h4>
@@ -115365,10 +115431,10 @@ function wdUnder9() {
   const u = (myDriver.look.wear || {}).under, own = CLOTHES.filter((c) => c.slot === "under" && wardrobe.has(c.id)), c = u && wardrobe.has(u) ? CLOTH_BY[u] : own.find((q) => !q.swim) || own[0];
   return c ? { under: c.id } : {};
 }
-function wearSet9(w2, un) {
+function wearSet9(w2, un,roll13=0) {
   const q = {};
   for (const [k, id] of Object.entries(w2)) if (id && wardrobe.has(id) && CLOTH_BY[id] && CLOTH_BY[id].slot === k) q[k] = id;
-  myDriver.look = cleanDriver({ ...myDriver.look, wear: q, un: un ? 1 : 0 });
+  myDriver.look = cleanDriver({ ...myDriver.look, wear: q,roll13, un: un ? 1 : 0 });
   drvEdit = null;
   saveDriver();
   Audio2.click();
@@ -115383,6 +115449,10 @@ function wardBind9(el) {
     renderGarage();
     const sc = b.closest(".closet-body");
     if (sc) sc.scrollTop = 0;
+  });
+  on("[data-roll13]",()=>{
+    myDriver.look=cleanDriver({...myDriver.look,roll13:myDriver.look.roll13?0:1});
+    drvEdit=null;saveDriver();Audio2.click();renderGarage();
   });
   on("[data-wd-slot]", (b) => {
     wardSlot9 = b.dataset.wdSlot;
@@ -115408,15 +115478,15 @@ function wardBind9(el) {
     renderGarage();
   };
   on("[data-wd-save]", () => {
-    const w2 = Object.fromEntries(wearOn9().map(([k, , c]) => [k, c.id])), k = wdKey9({ w: w2 });
+    const w2 = Object.fromEntries(wearOn9().map(([k, , c]) => [k, c.id])), roll13=myDriver.look.roll13||0,k = wdKey9({ w: w2,roll13 });
     if (outfits9.some((o) => wdKey9(o) === k)) return toast("You've already saved this one");
     if (outfits9.length >= 12) return toast("That's 12 outfits. Delete one to make room");
     let n = 1;
     while (outfits9.some((o) => o.n === "Outfit " + n)) n++;
-    outfits9.push({ n: "Outfit " + n, w: w2 });
+    outfits9.push({ n: "Outfit " + n, w: w2,roll13 });
     keep();
   });
-  on("[data-wd-out]", (b) => outfits9[b.dataset.wdOut] && wearSet9(outfits9[b.dataset.wdOut].w));
+  on("[data-wd-out]", (b) => outfits9[b.dataset.wdOut] && wearSet9(outfits9[b.dataset.wdOut].w,0,outfits9[b.dataset.wdOut].roll13));
   on("[data-wd-outdel]", (b) => {
     if (!b.dataset.sure) {
       b.dataset.sure = 1;
@@ -121466,7 +121536,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Nearby soil, gravel, pavement and textured walls catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -156456,7 +156526,21 @@ function zooTex() {
   t2.colorSpace = THREE76.SRGBColorSpace;
   t2.wrapS = THREE76.RepeatWrapping;
   t2.anisotropy = 4;
-  return _zooTex = new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, alphaTest: 0.5, side: THREE76.DoubleSide });
+  const mat13=new THREE76.MeshLambertMaterial({ map:t2,vertexColors:true,alphaTest:.5,side:THREE76.DoubleSide });
+  mat13.onBeforeCompile=sh=>{
+    sh.uniforms.uRel9=REL9;
+    sh.uniforms.uSoil13={value:groundRel9()};
+    sh.vertexShader="attribute float soil13; varying vec3 earth13;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nearth13=vec3(position.xz/7.,soil13);");
+    sh.fragmentShader="varying vec3 earth13;uniform sampler2D uSoil13;\n"+sh.fragmentShader.replace("#include <common>","#include <common>\n"+REL9_GLSL).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      vec2 dx13=dFdx(earth13.xy),dy13=dFdy(earth13.xy);
+      float relief13=earth13.z*relK9(length(vViewPosition));
+      if(relief13>.004){
+        vec2 s13=textureGrad(uSoil13,earth13.xy,dx13,dy13).ba*2.-1.;
+        normal=normalize(normal-(viewMatrix*vec4(s13.x,0.,s13.y,0.)).xyz*relief13);
+      }`);
+  };
+  mat13.customProgramCacheKey=()=>"zooSoil13";
+  return _zooTex=mat13;
 }
 /* all the yards' signs on one sheet, six across: [material, which one] */
 var ZOO_KEYS = Object.keys(ZOO_K), _zooSg = null;
@@ -156516,7 +156600,9 @@ function zooGateSign(name) {
 }
 /* everything that stands still in one tile's share of a zoo: two meshes and the signs */
 function zooBuild(W5, t2, Z5) {
+  const soilMask13=[];let amount13=0;
   const P = [], N2 = [], U3 = [], C2 = [], L = [], SP = [], SU = [], g = new THREE76.Group(), h = (x, z) => W5.elev.at(x, z), vert = (p, u, v, c, n = [0, 1, 0]) => {
+    soilMask13.push(amount13);
     P.push(p[0] - Z5.ox, p[1], p[2] - Z5.oz);
     N2.push(...n);
     U3.push(u, v);
@@ -156527,6 +156613,7 @@ function zooBuild(W5, t2, Z5) {
   for (const e of Z5.enc) {
     const q = ZOO_K[e.k], cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), at = (lx, lz) => [e.x + lx * cs + lz * sn, e.z - lx * sn + lz * cs], R5 = mulberry(e.seed), base = new THREE76.Color(ZOO_GROUND[q[3]]), nx = Math.max(4, Math.round(e.hw / 1.4)), nz = Math.max(3, Math.round(e.hd / 1.4)), pool = q[5] ? { x: (R5() - 0.5) * e.hw * 0.7, z: -e.hd * (0.25 + R5() * 0.2), rx: e.hw * (q[5] > 1 ? 0.52 : 0.3), rz: e.hd * (q[5] > 1 ? 0.42 : 0.3) } : null;
     e.pool = pool;
+    amount13=q[3]==="mud"?165:q[3]==="sand"?90:q[3]==="snow"?0:45;
     /* the ground: follows the lie of the land, with worn patches */
     const gp = (i, j) => {
       const lx = -e.hw + 2 * e.hw * i / nx, lz = -e.hd + 2 * e.hd * j / nz, [x, z] = at(lx, lz), k = 0.86 + 0.22 * ((hash4(i * 31 + j * 57 + e.seed) + hash4((i >> 1) * 13 + (j >> 1) * 7 + e.seed)) / 2);
@@ -156535,6 +156622,7 @@ function zooBuild(W5, t2, Z5) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       quad(gp(i, j + 1), gp(i + 1, j + 1), gp(i + 1, j), gp(i, j));
     }
+    amount13=0;
     if (pool) {
       const wat = new THREE76.Color("#4f9fc4"), rim = new THREE76.Color("#8f8a7a"), ring = (f2, y, c) => {
         const [mx, mz] = at(pool.x, pool.z), mid = [[mx, h(mx, mz) + y, mz], 0.1, 0.3, c];
@@ -156622,6 +156710,7 @@ function zooBuild(W5, t2, Z5) {
   if (P.length) {
     const G4 = new THREE76.BufferGeometry();
     for (const [k, a, n] of [["position", P, 3], ["normal", N2, 3], ["uv", U3, 2], ["color", C2, 3]]) G4.setAttribute(k, new THREE76.BufferAttribute(new Float32Array(a), n));
+    G4.setAttribute("soil13",new THREE76.Uint8BufferAttribute(soilMask13,1,true));
     const m = new THREE76.Mesh(G4, zooTex());
     m.receiveShadow = true;
     g.add(m);
