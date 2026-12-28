@@ -8567,21 +8567,65 @@ function shoePart(geom, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0)
   g.applyMatrix4(new THREE12.Matrix4().compose(new THREE12.Vector3(x, y, z), new THREE12.Quaternion().setFromEuler(new THREE12.Euler(rx, ry, rz)), new THREE12.Vector3(sx, sy, sz)));
   return g;
 }
-function shoeSoleBox(w2, h, l, spring) {
-  const b = new THREE12.BoxGeometry(w2, h, l, 2, 1, 16), P = b.attributes.position;
-  for (let i = 0; i < P.count; i++) {
-    /* rows bunched up at both ends, so the toe and the heel come out round */
-    const t2 = Math.sin(P.getZ(i) / (l / 2) * Math.PI / 2);
-    P.setZ(i, t2 * l / 2);
-    /* foot-shaped: narrow heel, wide ball, round toe turned up a little */
-    let wk = t2 > 0.1 ? 1 : 0.86 + Math.max(0, (t2 + 0.5) / 0.6) * 0.14;
-    if (t2 > 0.5) wk *= Math.sqrt(Math.max(0.03, 1 - ((t2 - 0.5) / 0.5) ** 2.4));
-    if (t2 < -0.72) wk *= Math.sqrt(Math.max(0.05, 1 - ((-0.72 - t2) / 0.28) ** 2.4));
-    P.setX(i, P.getX(i) * wk);
-    if (t2 > 0.6) P.setY(i, P.getY(i) + (t2 - 0.6) * (t2 - 0.6) * spring);
+// Five stitched contours replace the segmented box. 196 triangles, separate
+// cap normals, a rolled welt, and a raised arch on the underside.
+function shoeSoleBox(w2,h,l,spring){
+  const row=[[-.998,.16],[-.95,.57],[-.82,.84],[-.58,.87],[-.21,.81],[.16,.96],[.51,1],[.78,.88],[.94,.59],[1,.19]];
+  const xyz=[],uv=[],idx=[],rim=[[0,.91],[.16,.995],[.65,1],[.81,.965],[1,.99]];
+  function vertex(j,t,k){
+    const [z,w]=row[j<10?j:19-j], arch=Math.max(0,1-Math.abs(z+.24)*3);
+    const x=(j<10?1:-1)*w*k, f=z*(1-(1-k)*.22);
+    xyz.push(x*w2*.5,(t-.5)*h+spring*Math.max(0,z-.58)**2+h*.18*arch*(1-t),f*l*.5);
+    uv.push(.5+x*.5,.5+f*.5);
   }
-  b.computeVertexNormals();
-  return b;
+  for(const [t,k] of rim)for(let j=0;j<20;j++)vertex(j,t,k);
+  for(let i=0;i<80;i++){
+    const b=i%20===19?i-19:i+1;
+    idx.push(i,i+20,b,b,i+20,b+20);
+  }
+  for(const top of [0,1]){
+    const start=xyz.length/3;
+    for(let j=0;j<20;j++)vertex(j,...rim[top*4]);
+    for(let j=0;j<9;j++){
+      const a=start+j,b=start+19-j;
+      if(top)idx.push(a,b,a+1,b,b-1,a+1);
+      else idx.push(a,a+1,b,b,a+1,b-1);
+    }
+  }
+  const g=new THREE12.BufferGeometry();
+  g.setAttribute("position",new THREE12.Float32BufferAttribute(xyz,3));
+  g.setAttribute("uv",new THREE12.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();
+  return g;
+}
+// Shape the vamp, curve lace ends down around the instep and flatten
+// the toe box while preserving ankle pivots, sewn-on details and logos.
+function finishShoe12(parts,kind,upper,laces){
+  const closed=!/^(slide|wedge|flop|bunny|shark|clog|ballet)$/.test(kind);
+  for(const g of parts){
+    const p=g.attributes.position,n=g.attributes.normal;
+    const lace=laces&&g.type==="CylinderGeometry"&&g.parameters?.radialSegments===5;
+    if(lace){
+      const a=p.getZ(0), slope=/^(ice|boot)$/.test(kind)?0:.38;
+      const twist=(Math.round(a*50)%2===0?1:-1)*.23;
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i), dz=x*twist;
+        p.setZ(i,p.getZ(i)+dz);
+        p.setY(i,p.getY(i)-slope*dz-4*x*x+.0014);
+      }
+      g.computeVertexNormals();
+    }else if(closed&&upper&&g.type==="SphereGeometry"&&g.parameters?.widthSegments>=14){
+      for(let i=0;i<p.count;i++){
+        const y=p.getY(i),z=p.getZ(i),x=p.getX(i);
+        const toe=step1(.046,.14,z), heel=1-step1(-.096,-.05,z);
+        const f=1+.055*toe-.028*heel;
+        p.setX(i,x*f);
+        p.setY(i,y-toe*.16*Math.max(0,y-.037)+.004*toe*toe);
+        n.setXYZ(i,n.getX(i)/f,n.getY(i)*(1+.16*toe),n.getZ(i));
+      }
+      g.normalizeNormals();
+    }
+  }
 }
 function shoeGeos(kind, tuck = false) {
   return geo2("shoe3:" + kind + (tuck ? ":t" : ""), () => {
@@ -8815,6 +8859,7 @@ function shoeGeos(kind, tuck = false) {
     }
     const m = (arr) => {
       if (!arr.length) return null;
+      finishShoe12(arr,kind,arr===U3,arr===L);
       for (const g of arr) if (g.index == null) g.setIndex([...Array(g.attributes.position.count).keys()]);
       const out = mergeGeometries2(arr.map((g) => {
         for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
@@ -18571,6 +18616,16 @@ function walls(B2, poly, y0, y1, c, opts = {}) {
     const k = 1 - shade6 + hash3((rn ? rn.h : i) * 7 + n) * shade6 * 2, cc = c.clone().multiplyScalar(k);
     const v0 = vOff, v1 = vOff + vt;
     B2.quad([ax, y0, az], [bx2, y0, bz], [bx2, y1, bz], [ax, y1, az], [u0, v0], [u1, v0], [u1, v1], [u0, v1], cc);
+    // Bake contact shade into both triangles of an existing wall. Ease off
+    // for tall facades so the gradient cannot darken the whole tower.
+    if((Math.abs(y0)<.025||opts.foundation12)&&y1>y0){
+      const a=B2.col, j=a.length-18;
+      const occ=opts.foundation12 ? .45:Math.min(.38,.88/Math.sqrt(Math.max(1,y1-y0)));
+      for(let q=0;q<3;q++){
+        const v=a[j+q]*(1-occ);
+        a[j+q]=a[j+3+q]=a[j+9+q]=v;
+      }
+    }
   }
 }
 function box5(B2, cx, cz, sx, sz, y0, h, c, yaw = 0) {
@@ -75929,7 +75984,7 @@ var World = class {
           }
           const fc = new THREE33.Color(tg.building === "house" || tg.building === "detached" ? "#8f8b84" : "#9a968e");
           if (legs) for (const [x, z] of poly.length > 8 ? poly.filter((_, i) => i % Math.ceil(poly.length / 8) === 0) : poly) walls(Bs.flat, [[x - 0.35, z - 0.35], [x - 0.35, z + 0.35], [x + 0.35, z + 0.35], [x + 0.35, z - 0.35]], gLow, base + legs + 0.02, fc, { band: true, shade: 0.05 });
-          else walls(Bs.flat, fp, gLow, base + 0.02, fc, { band: true, shade: 0.05 });
+          else walls(Bs.flat, fp, gLow, base + 0.02, fc, { band: true, shade: 0.05, foundation12:true });
         } catch {
         }
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -107479,7 +107534,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28k";
+var GAME_VER = "2026.12.28l";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -163068,7 +163123,12 @@ function frame(now) {
       if (envT <= 0) {
         envT = 0.15;
         const wf = weather ? weather.fogMul : 1, fk = vdEff / th.fogFar;
-        applyEnv(th, th.fogNear * fk * wf, vdEff * Math.max(0.35, wf));
+        // Use the existing smooth fog blend and sky horizon. Leave the
+        // visibility cutoff intact, including bad weather and low detail.
+        const hazeEnd12=vdEff*Math.max(.35,wf);
+        const hazeStart12=th.fogNear*fk*wf;
+        const haze12=(.69-.33*th.dark)*Math.min(1,Math.max(0,(hazeEnd12-55)/115));
+        applyEnv(th,hazeStart12-haze12*Math.max(0,hazeStart12-15),hazeEnd12);
         setWindowGlow2(th.glow);
         try {
           ROOM_NIGHT.value = th.glow || 0;
