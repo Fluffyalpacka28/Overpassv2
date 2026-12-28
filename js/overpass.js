@@ -7783,7 +7783,7 @@ function patternTex(pat, col3) {
   return t2;
 }
 function drawDial(x, N, style, L, extra, sq) {
-  const d = /* @__PURE__ */ new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds(), cx = N / 2, cy2 = N / 2, R5 = N / 2;
+  const d = sessionDate9(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds(), cx = N / 2, cy2 = N / 2, R5 = N / 2;
   x.clearRect(0, 0, N, N);
   x.save();
   x.beginPath();
@@ -8011,7 +8011,7 @@ function buildWatch(look, opts = {}) {
     look: L,
     // redraws the dial once a second (extra: the smartwatch's two lines)
     tick(extra) {
-      const sNow = Math.floor(Date.now() / 1e3);
+      const sNow = Math.floor(Date.now() / 1e3)+(sessionClock9()?Math.floor(daynight.t*1440)*1e10:0);
       if (sNow === last2 && !extra) return;
       if (sNow === last2 && st !== "smart") return;
       last2 = sNow;
@@ -53780,7 +53780,84 @@ function detailKcl(acc, M2, L) {
 var T0 = (L) => L.T;
 
 // js/pois.js
+// Only installation-level public map tags. Never infer a base from a nearby building.
+function baseLabel9(t){
+  if(!t||t.disused==="yes"||t.abandoned==="yes"||t.demolished==="yes"||t.construction==="yes"||t.military==="no")return "";
+  const name=t.name||t["name:en"]||"";
+  if(/^(former|abandoned|disused|closed)\b/i.test(name))return "";
+  if(t.military==="airfield"||t.aeroway==="aerodrome"&&t["aerodrome:type"]==="military")return "Military airfield";
+  if(t.military==="naval_base")return "Naval base";
+  if(t.military!=="base"){
+    if(t.landuse!=="military"||t.military&&t.military!=="yes"||t.building)return "";
+    if(!/\b(base|garrison|barracks|airbase|kaserne|caserne|baza wojskowa|cuartel)\b|^(fort|camp)\s/i.test(name)||/\b(range|training area|cemetery|museum|recruiting)\b/i.test(name))return "";
+  }
+  const labels={air_force:"Air base",army:"Army base",navy:"Naval base",marines:"Marine base",coast_guard:"Coast Guard base"};
+  return Object.hasOwn(labels,t.military_service)?labels[t.military_service]:"Military base";
+}
+function baseQuery9(bb){
+  return 'nwr["military"~"^(base|airfield|naval_base)$"]'+bb+';nwr["aeroway"="aerodrome"]["aerodrome:type"="military"]'+bb+';nwr["landuse"="military"]["name"]'+bb+';';
+}
+function baseBuilding9(t){
+  if(!(t.building==="military"||t.building==="barracks"||t.building==="yes"&&(t.military==="barracks"||t.military==="base"||t.landuse==="military")))return t;
+  const barracks=t.building==="barracks"||t.military==="barracks";
+  return {...t,building:barracks?"dormitory":"industrial","building:colour":t["building:colour"]||(barracks?"#b8ae96":"#858d79"),"roof:colour":t["roof:colour"]||"#48534a",...(!t.height&&!t["building:levels"]?{"building:levels":barracks?"2":"1"}:{})};
+}
+// A generic two-sided monument. The map pin stays at the dataset's centre.
+function baseSign9(W,p,x,z,airWays=[]){
+  function onAirStrip(X,Z){
+    for(const a of airWays)for(let i=1;i<a.pts.length;i++){
+      const [x0,z0]=a.pts[i-1],[x1,z1]=a.pts[i];
+      if(segDist(X,Z,{x0,z0,x1,z1})<a.w*.5+4)return true;
+    }
+    return false;
+  }
+  const road=W.nearRoad(x,z,7);
+  let sx=x,sz=z,yaw=0;
+  if(road&&road.d<165&&!road.seg.bridge&&!road.seg.tunnel){
+    const a=road.seg,h=Math.atan2(a.x1-a.x0,a.z1-a.z0);
+    const u=Math.cos(h),v=-Math.sin(h),side=(x-road.px)*u+(z-road.pz)*v<0?-1:1;
+    sx=road.px+side*u*(a.hw+3.1);sz=road.pz+side*v*(a.hw+3.1);
+    yaw=Math.atan2(-side*u,-side*v);
+  }
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  let spot=null;
+  for(const off of [0,6,-6,12,-12]){
+    const X=sx+c*off,Z=sz-s*off,Y=W.heightAt(X,Z);
+    if(!Number.isFinite(Y)||W.water.inside(X,Z)||W.collide(X,Z,3,Y+.8)||W.onRoad(X,Z,2.5)||W.onLot?.(X,Z)||W.nearTrack?.(X,Z,3)||onAirStrip(X,Z))continue;
+    if([-2.6,2.6].some(d=>Math.abs(W.heightAt(X+c*d,Z-s*d)-Y)>.45||W.water.inside(X+c*d,Z-s*d)||W.onRoad(X+c*d,Z-s*d,.7)))continue;
+    spot=[X,Y,Z];break;
+  }
+  if(!spot)return null;
+  const g=new THREE33.Group();g.name="Military base marker";g.position.set(...spot);g.rotation.y=yaw;
+  const parts=[],block=(...args)=>parts.push(box6(...args));
+  block(5.6,.79,1,0,.1,0,0x77776a);
+  block(5.22,1.56,.56,0,1.23,0,0x303c34);
+  block(5.52,.16,.81,0,2.06,0,0xc1bba2);
+  for(const side of [-1,1]){
+    block(.32,1.73,.74,side*2.46,1.17,0,0x918c79);
+    block(.36,.1,.8,side*2.46,1.84,0,0xdcb875);
+  }
+  // A folded pennant, static so it needs no animation updates.
+  block(.075,6.7,.075,-2.45,3.4,0,0xb6bdba);
+  block(.91,.95,.04,-2,6.1,.082,0x47583e,-.18);
+  block(.85,.95,.04,-1.15,6.1,.067,0x536744,.23);
+  for(const dy of [-.35,.35])block(.85,.06,.05,-1.15,6.1+dy,.067,0xeace89,.23);
+  const mat=new THREE33.MeshLambertMaterial({vertexColors:true});
+  g.add(new THREE33.Mesh(mergeGeometries11(parts,false),mat));
+  const tex=signTexture((ctx,w,h)=>{
+    ctx.fillStyle="#24372e";ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle="#c8ad73";ctx.lineWidth=3;ctx.strokeRect(5,5,w-10,h-10);
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#edce88";
+    ctx.font="bold 25px sans-serif";ctx.fillText("★   "+p.type.toUpperCase()+"   ★",w/2,p.name?40:h/2,w-30);
+    if(p.name){ctx.font="bold 36px sans-serif";ctx.fillStyle="#fff8df";ctx.fillText(p.name,w/2,93,w-34);}
+  },512,136);
+  const front=sign(tex,4.48,1.21,0,1.23,.289),back=front.clone();
+  back.position.z=-.289;back.rotation.y=Math.PI;
+  g.add(front,back);g.userData.mats=[tex,front.material,mat];return g;
+}
+
 function civicKind(t) {
+  if(baseLabel9(t))return "milbase";
   if (!t) return null;
   if (t.amenity==="university" || t.amenity==="college") return "campus";
   if (t.amenity==="place_of_worship" || /^(synagogue|church|chapel|cathedral|mosque|temple|shrine|religious|monastery|gurudwara)$/.test(t.building)) {
@@ -53800,7 +53877,7 @@ function civicList(elements,center) {
     const pt=center(el);
     if(!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) continue;
     ids.add(key);
-    list.push({key,kind,la:pt[0],lo:pt[1],name:t.name||t["name:en"]||t.operator||"",type:t.amenity==="college"?"College":t.amenity==="university"?"University":t.religion==="muslim"?"Mosque":""});
+    list.push({key,kind,la:pt[0],lo:pt[1],name:t.name||t["name:en"]||(kind==="milbase"?"":t.operator)||"",type:kind==="milbase"?baseLabel9(t):t.amenity==="college"?"College":t.amenity==="university"?"University":t.religion==="muslim"?"Mosque":""});
   }
   return list.sort((a,b)=>Number(!!b.name)-Number(!!a.name));
 }
@@ -75051,7 +75128,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};${baseQuery9(F3)}nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -75063,10 +75140,14 @@ var World = class {
           const t2 = el.tags;
           if (!t2) continue;
           const tp = t2.residential === "trailer_park" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "");
-          const kind = t2.aeroway === "aerodrome" ? "airport" : tp ? "tpark" : t2.amenity === "police" ? "police" : isCasino(t2) ? "casino" : civicKind(t2) || poiKind(t2);
+          const kind = baseLabel9(t2) ? "milbase" : t2.aeroway === "aerodrome" ? "airport" : tp ? "tpark" : t2.amenity === "police" ? "police" : isCasino(t2) ? "casino" : civicKind(t2) || poiKind(t2);
           if (!kind || kind === "bougie") continue;
           const ll = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null;
           if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
+          if(kind==="milbase"){
+            out.push({key:el.type[0]+el.id,kind,la:ll[0],lo:ll[1],name:t2.name||t2["name:en"]||""});
+            continue;
+          }
           const chain = poiChain(t2);
           out.push({ key: el.type[0] + el.id, kind: chain === "iseea" ? "iseea" : kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: isStore32(t2) && kind === "store32" ? "Store 32" : chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : kind === "sundollar" ? "Sundollar" : t2.name || t2.brand || "" });
         }
@@ -75077,8 +75158,11 @@ var World = class {
     return null;
   }
   async fetchOverpass(url, s, w2, n, e, signal) {
+    // Large site outlines may have no vertices in the 320 m tile that owns their centre.
+    const span9=Math.min(.08,.025/Math.max(.25,Math.cos((n+s)*Math.PI/360)));
+    const baseBB9="("+[Math.max(-90,s-.025),Math.max(-180,w2-span9),Math.min(90,n+.025),Math.min(180,e+span9)].map(v=>v.toFixed(5)).join(",")+")";
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -75770,7 +75854,7 @@ var World = class {
         base = Math.min(gHi, base + 4.5) - 0.12;
         const before = {};
         for (const k in Bs) before[k] = Bs[k].pos.length;
-        let tgB = tg;
+        let tgB = baseBuilding9(tg);
         if (boug.length) {
           const z = this.bougieHit(boug, poly);
           if (z) {
@@ -75927,6 +76011,11 @@ var World = class {
         if(Math.floor(x/TILE)!==t2.i || Math.floor(z/TILE)!==t2.j) continue;
         if(this.civic.some(q=>q.key===p.key || q.kind===p.kind && (!q.name || !p.name || q.name===p.name) && hyp2(q.x-x,q.z-z)<28)) continue;
         this.civic.push({...p,x,z,tile:t2.key});
+        if(p.kind==="milbase"){
+          const marker=baseSign9(this,p,x,z,airWays);
+          if(marker){this.group.add(marker);t2.meshes.push(marker);}
+          continue;
+        }
         // Place a two-sided directory on the verge. Preserve real buildings and campus courtyards.
         const road=this.nearRoad(x,z,5);
         if(!road || road.d<road.seg.hw+2 || road.d>135 || road.seg.bridge || road.seg.tunnel) continue;
@@ -89243,7 +89332,7 @@ var Net = class {
       if (!d || typeof d !== "object") return;
       if (d.t === "hello") {
         this.players.set(c.peer, { name: String(d.name || "Driver").slice(0, 16), color: d.color || "#fff", model: String(d.model || "coupe").slice(0, 40), av: typeof d.av === "string" && d.av.length < 2e4 && /^data:image\/(jpeg|png|webp);base64,/.test(d.av) ? d.av : null, lat: null, lon: null, yaw: 0, speed: 0, t: performance.now() });
-        c.send({ t: "welcome", id: c.peer, origin: this.originFn ? this.originFn() : this.origin, mode: this.modeFn ? this.modeFn() : "world", map: this.mapFn ? this.mapFn() : null });
+        c.send({ t: "welcome", ...this.clockFn9?.(), id: c.peer, origin: this.originFn ? this.originFn() : this.origin, mode: this.modeFn ? this.modeFn() : "world", map: this.mapFn ? this.mapFn() : null });
         this.onEvent("join", this.players.get(c.peer).name);
         setTimeout(() => this.sendAvatars(), 300);
       } else if (d.t === "s") {
@@ -89396,6 +89485,11 @@ var Net = class {
       });
     });
   }
+  receiveClock9(d){
+    if(!Number.isFinite(d.tod)||d.tod<0||d.tod>1)return;
+    this.hostTod=d.tod===1?0:d.tod;
+    if(d.tm9===0||d.tm9===1)this.hostTimeMode9=d.tm9?"real":"game";
+  }
   // what a guest does with the line to the host (direct or relayed)
   wireGuest(c, code, onWelcome, res, openAssets) {
     const me = this.me;
@@ -89404,18 +89498,21 @@ var Net = class {
     c.on("open", () => c.send({ t: "hello", name: me.name, color: me.color, model: me.model, av: me.av }));
     c.on("data", (d) => {
       if (!d || typeof d !== "object") return;
+      if(this.host!==c)return;
       if (d.t === "welcome") {
         if (this.role) return;
         onWelcome();
         this.role = "guest";
+        this.beginClock9?.();
+        if(this.hostTod==null)this.receiveClock9(d);
         this.code = code;
         res(d);
         this.onEvent("status", "Connected · " + code);
         openAssets();
       } else if (d.t === "states" && this.newer(this, d.q, "statesQ")) {
-        if (Number.isFinite(d.tod) && d.tod >= 0 && d.tod <= 1) {
-          this.hostTod = d.tod;
-          this.hostTodAt = performance.now();
+        if(this.clockSeq9==null||d.q>this.clockSeq9||!Number.isFinite(d.q)){
+          this.receiveClock9(d);
+          if(Number.isFinite(d.q))this.clockSeq9=d.q;
         }
         const seen = /* @__PURE__ */ new Set();
         if (Array.isArray(d.p) && d.p[0] && typeof d.p[0].id === "string") this.hostId = d.p[0].id;
@@ -89477,7 +89574,7 @@ var Net = class {
       }
     });
     c.on("close", () => {
-      if (this.role) {
+      if (this.host===c && this.role==="guest") {
         this.onEvent("hostleft");
         this.leave();
       }
@@ -89510,7 +89607,7 @@ var Net = class {
       if (this.avT > 6) this.sendAvatars();
       const p = [{ id: this.myId, ts: (mine.ts | 0) & 3, fs: (mine.fs | 0) & 3, n: this.me.name, c: this.me.color, m: this.me.model, la: r(mine.lat), lo: r(mine.lon), y: +mine.yaw.toFixed(3), v: +mine.speed.toFixed(1), h: +(mine.h || 0).toFixed(1), pi: +(mine.pi || 0).toFixed(2), ro: +(mine.ro || 0).toFixed(2), sa: +(mine.sa || 0).toFixed(2), sb: +(mine.sb || 0).toFixed(2), sh: +(mine.sh || 0).toFixed(2), hp: Math.round(mine.hp ?? 100), rd: mine.rd || "", sx: mine.sx | 0, vp: rnd2(mine.vp, 3), fw: rnd2(mine.fw, 7), hh: mine.hh || "", rm: mine.rm || "" }];
       for (const [id, s] of this.players) if (s.lat != null) p.push({ id, ts: s.ts | 0, fs: s.fs | 0, n: s.name, c: s.color, m: s.model, la: s.lat, lo: s.lon, y: s.yaw, v: s.speed, h: s.h || 0, pi: s.pi || 0, ro: s.ro || 0, sa: s.sa || 0, sb: s.sb || 0, sh: s.sh || 0, hp: s.hp ?? 100, rd: s.rd || "", sx: s.sx | 0, vp: s.vp || 0, fw: s.fw || 0, hh: s.hh || "", rm: s.rm || "" });
-      const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0, tod: Number.isFinite(mine.tod) ? Math.round(mine.tod * 1e5) / 1e5 : void 0 };
+      const msg = { t: "states", q: this.sq = (this.sq || 0) + 1, p, ih: this.inv ? 1 : 0, ...this.clockFn9?.() };
       for (const c of this.conns.values()) if (c.open && this.fresh(c)) try {
         c.send(msg);
       } catch {
@@ -89972,7 +90069,8 @@ var Net = class {
     if (this.role === "host") this.broadcast({ t: "bye" });
     this.seenMsgs.clear();
     this.statesQ = null;
-    this.hostTod = null;
+    if(this.role==="guest")this.endClock9?.();
+    this.hostTod = this.hostTimeMode9 = this.clockSeq9 = this.uiMinute9 = null;
     this.sq = 0;
     this.garagesBy.clear();
     this.garagesIn = [];
@@ -94749,7 +94847,7 @@ var PhoneOS = class {
     this.tex.needsUpdate = true;
   }
   drawStatus() {
-    const g = this.g, d = /* @__PURE__ */ new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, "0");
+    const g = this.g, d = sessionDate9(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, "0");
     this.txt(`${hh}:${mm}`, 92, 45, 25, "#fff", 120, "center", 700);
     /* the island, with the camera in it */
     this.rr(SW3 / 2 - 72, 14, 144, 40, 20);
@@ -94779,7 +94877,7 @@ var PhoneOS = class {
   }
   // anything on the home screen that could have changed: while it's the same, the finished picture is used again
   homeKey() {
-    const d = /* @__PURE__ */ new Date(), A = this.api;
+    const d = sessionDate9(), A = this.api;
     let cash = 0, n = 0;
     try {
       cash = Math.floor(A.cash ? A.cash() : 0);
@@ -94818,7 +94916,7 @@ var PhoneOS = class {
     return out;
   }
   homePaint(g) {
-    const d = /* @__PURE__ */ new Date(), [cash, n] = this._hw;
+    const d = sessionDate9(), [cash, n] = this._hw;
     g.drawImage(this.bg(), 0, 0);
     /* a little shade at the top and bottom, so white writing reads on any picture */
     const q = g.createLinearGradient(0, 0, 0, SH4);
@@ -97598,7 +97696,7 @@ var PcOS = class {
     }
     this.clockT = (this.clockT || 0) - dt;
     if (this.clockT <= 0) {
-      this.clockT = 5;
+      this.clockT = sessionClock9() ? .5 : 5;
       this.dirty = true;
     }
     if (this.dirty) {
@@ -97804,7 +97902,7 @@ var PcOS = class {
     if (fn) this.tap(x, y, w2, h, fn);
   }
   clock() {
-    const d = /* @__PURE__ */ new Date(), h = this.api.clock ? String(this.api.clock()) : "", m = String(d.getMinutes()).padStart(2, "0");
+    const d = sessionDate9(), h = this.api.clock ? String(this.api.clock()) : "", m = String(d.getMinutes()).padStart(2, "0");
     return h || (this.D.c24 ? `${d.getHours()}:${m}` : `${d.getHours() % 12 || 12}:${m} ${d.getHours() < 12 ? "AM" : "PM"}`);
   }
   who() {
@@ -107381,7 +107479,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28i";
+var GAME_VER = "2026.12.28k";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -121313,7 +121411,7 @@ function renderSettings() {
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
       graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
-      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + seg("timeMode", `Time of day · ${daynight ? clockText2(daynight.t) : "--:--"}`, [["game", "10 min day/night"], ["real", "Real time"]]) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
+      world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Bumps on the ground, roads and walls near you catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
       mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
     };
@@ -121576,7 +121674,12 @@ function renderSettings() {
     });
     el.querySelectorAll("[data-seg]").forEach((b) => b.onclick = () => {
       const k = b.dataset.seg;
+      if(k==="timeMode"&&net.role==="guest")return;
       S[k] = typeof S[k] === "number" ? +b.dataset.v : b.dataset.v;
+      if(k==="timeMode"&&daynight&&net.role==="host"){
+        daynight.update(0,S.timeMode);
+        net.sendT=1;
+      }
       if ((k === "quality" || k === "fx") && S.gfxAuto) {
         S.gfxAuto = false;
         toast("Auto graphics off: using your settings", 1800);
@@ -141449,7 +141552,7 @@ var bedHere = () => {
 function sleepStart(at) {
   const b = at || bedHere();
   if (!b || W2.sleep || W2.flight || W2.board || W2.arrive) return false;
-  if (S.timeMode === "real") {
+  if (net.role!=="guest" && S.timeMode === "real") {
     hudMsg('THE CLOCK IS ON REAL TIME · SWITCH TIME OF DAY TO "10 MIN DAY/NIGHT" IN SETTINGS TO SLEEP', 3200);
     return true;
   }
@@ -141473,7 +141576,7 @@ function sleepStart(at) {
     ov.style.cssText = "position:fixed;inset:0;z-index:31;background:#05060c;opacity:0;pointer-events:none;transition:opacity 1.1s ease;display:grid;place-items:center;color:#cfd6ff;font:700 22px/1.4 Satoshi,system-ui,sans-serif;text-align:center;letter-spacing:.04em";
     document.body.appendChild(ov);
   }
-  ov.innerHTML = `<div><div style="font-size:54px">💤</div><div id="sleepClock">${clockText2(daynight.t)}</div><small style="opacity:.6;font-size:13px">${night ? "SLEEPING THROUGH THE NIGHT" : "TAKING A NAP"}</small></div>`;
+  ov.innerHTML = `<div><div style="font-size:54px">💤</div><div id="sleepClock">${clockText2(daynight.t)}</div><small style="opacity:.6;font-size:13px">${net.role==="guest"?"RESTING · HOST TIME":night ? "SLEEPING THROUGH THE NIGHT" : "TAKING A NAP"}</small></div>`;
   requestAnimationFrame(() => {
     ov.style.opacity = "1";
   });
@@ -141497,7 +141600,7 @@ function sleepStep(dt) {
   if (Z2.t > 1.2 && Z2.left > 0) {
     const step = Math.min(Z2.left, dt * Z2.gap / 2.6);
     Z2.left -= step;
-    daynight.t = (daynight.t + step) % 1;
+    if(net.role!=="guest")daynight.t = (daynight.t + step) % 1;
     const c = document.getElementById("sleepClock");
     if (c) c.textContent = clockText2(daynight.t);
   }
@@ -141513,7 +141616,7 @@ function sleepEnd(quiet) {
     W2.me = ME_MAX;
   }
   if (!quiet) {
-    hudMsg(Z2.night ? `☀️ GOOD MORNING · ${clockText2(daynight.t)} · FULLY RESTED` : `😴 GOOD NAP · ${clockText2(daynight.t)} · FULLY RESTED`, 3e3);
+    hudMsg(net.role==="guest"?"RESTED · HOST TIME UNCHANGED":Z2.night ? `☀️ GOOD MORNING · ${clockText2(daynight.t)} · FULLY RESTED` : `😴 GOOD NAP · ${clockText2(daynight.t)} · FULLY RESTED`, 3e3);
     try {
       Audio2.chime(9);
     } catch {
@@ -144334,7 +144437,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -146389,6 +146492,72 @@ function curLatLon() {
   }
   return { lat: chosenLoc.lat, lon: chosenLoc.lon };
 }
+// The host runs the simulation. Guests sample its last complete snapshot, even in
+// pause menus and during stalls, so a local time zone can never take over the sky.
+function sessionClock9(){
+  return mode==="world" && net?.active && daynight;
+}
+function sessionDate9(){
+  const d=new Date(), clock=sessionClock9();
+  if(clock){
+    const seconds=Math.floor(clock.t*86400+1e-7)%86400;
+    const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60;
+    d.setHours(h,m,s,0);
+    // A guest's local spring-forward gap need not exist at the host.
+    if(d.getHours()!==h){d.setDate(d.getDate()+1);d.setHours(h,m,s,0);}
+  }
+  return d;
+}
+function updateWorldClock9(dt){
+  if(!daynight)return;
+  if(net.role==="guest"){
+    if(Number.isFinite(net.hostTod)){
+      daynight.t=net.hostTod;
+      daynight.sample();
+    }
+    if(!paused&&W2.sleep) sleepStep(dt);
+  }else if(paused){
+    if(net.active)daynight.sample();
+  }else{
+    daynight.update(dt,S.timeMode);
+    if(W2.sleep){
+      sleepStep(dt);
+      daynight.sample();
+    }
+  }
+  const minute=Math.floor(daynight.t*1440+1e-6);
+  if(net.active && (minute!==net.uiMinute9||net.uiMode9!==net.hostTimeMode9)){
+    net.uiMinute9=minute;net.uiMode9=net.hostTimeMode9;
+    const label=document.getElementById("sessionTime9");
+    if(label)label.textContent=clockText2(daynight.t);
+    const detail=document.getElementById("sessionMode9");
+    if(detail)detail.textContent=clockModeName9();
+    if(phoneOS)phoneOS.dirty=true;
+  }
+}
+function clockModeName9(){
+  return net.hostTimeMode9==="real"?"Real time":net.hostTimeMode9==="game"?"10 min day/night":"Host clock";
+}
+function timeSetting9(seg){
+  const time='<span id="sessionTime9">'+(daynight?clockText2(daynight.t):"--:--")+'</span>';
+  if(net.role==="guest")return '<div class="set"><label>Host time · '+time+'<small class="sub" id="sessionMode9">'+clockModeName9()+'</small></label></div>';
+  return seg("timeMode","Time of day · "+time,[["game","10 min day/night"],["real","Real time"]]);
+}
+net.clockFn9=()=>({tod:daynight?.t,tm9:S.timeMode==="real"?1:0});
+net.beginClock9=()=>{
+  if(W2.sleep)sleepEnd(true);
+  net.soloTod9=daynight?.t;
+  net.uiMinute9=null;
+};
+net.endClock9=()=>{
+  if(W2.sleep)sleepEnd(true);
+  if(daynight&&Number.isFinite(net.soloTod9)){
+    daynight.t=S.timeMode==="real"?realTimeOfDay():net.soloTod9;
+    daynight.sample();
+  }
+  net.soloTod9=null;
+};
+
 net.originFn = curLatLon;
 net.modeFn = () => W2.storyHub ? "story" : "world";
 $("#mpName").addEventListener("input", (e) => {
@@ -147087,6 +147256,7 @@ net.onEvent = (type, data) => {
     }
     return;
   }
+  if(type==="status" && document.getElementById("s-settings"))renderSettings();
   if (type === "join") {
     toast(`${data} joined`);
     Audio2.chime(4);
@@ -148456,6 +148626,7 @@ var PLACE_KINDS = [
   ["subclose", "Subclose", 0],
   ["pizza", "Slice Street", 0],
   ["repair", "Mechanics", 0],
+  ["milbase","Military bases",1],
   ["campus","Universities & colleges",1],
   ["church","Churches",1],
   ["synagogue","Synagogues",1],
@@ -148487,7 +148658,7 @@ try {
     for (const e of j.p) if (Array.isArray(e) && e[1] === "bank" && /emerald heights casino/i.test(String(e[4] || ""))) e[1] = "casino";
     for (const e of j.p) if (Array.isArray(e) && PLACE_OK.has(e[1]) && Number.isFinite(e[2]) && Number.isFinite(e[3])) placeCache.set(String(e[0]), { kind: e[1], la: e[2], lo: e[3], name: String(e[4] || "").slice(0, 40) });
   }
-  if (j && j.c && typeof j.c === "object" && j.v === 8) {
+  if (j && j.c && typeof j.c === "object" && j.v === 9) {
     for (const k in j.c) if (Number.isFinite(j.c[k])) placeCells.set(k, j.c[k]);
   }
 } catch {
@@ -148510,7 +148681,7 @@ function placeSave() {
     const c = {};
     for (const [k, t2] of placeCells) if (Date.now() - t2 < PLACE_STALE) c[k] = t2;
     try {
-      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 8, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
+      localStorage.setItem("osm.placeCache", JSON.stringify({ v: 9, p: [...placeCache].map(([k, p]) => [k, p.kind, Math.round(p.la * 1e5) / 1e5, Math.round(p.lo * 1e5) / 1e5, p.name]), c }));
     } catch {
     }
   }, 800);
@@ -148554,7 +148725,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", barber: "Barber", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { milbase:"Military base", campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", barber: "Barber", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -148565,6 +148736,7 @@ function placeIcon(kind) {
   return ic;
 }
 function placeLabel(kind, name) {
+  if(kind==="milbase")return name&&name!==placeName.milbase?"Military base · "+escapeHtml(name):placeName.milbase;
   if (["campus","church","synagogue","worship"].includes(kind)) return escapeHtml(name || placeName[kind]);
   if (kind === "landmark") return "★ " + escapeHtml(name || "Landmark");
   if (kind === "mallmart" || name === "Mall Mart") return "Mall Mart";
@@ -162053,6 +162225,10 @@ function frame(now) {
     }
     updateHud(dt);
   } else if (mode === "world") {
+    try{updateWorldClock9(dt);}catch(e){
+      if(!W2.clockErr9)console.warn("[overpass] world clock",e),W2.clockErr9=true;
+      if(W2.sleep)sleepEnd(true);
+    }
     world.buildBudget = W2.spawning ? 40 : vr.presenting ? 4 : 7;
     {
       const wc = foot && (foot.tram || hyp2(foot.x - player.x, foot.z - player.z) > 150) ? foot : null;
@@ -162685,7 +162861,7 @@ function frame(now) {
     net.inv = S.infHealth;
     if (net.active && !W2.spawning) {
       const [la, lo] = world.unproj(player.x, player.z);
-      net.tick(dt, { ...ride.netState(), rm: roomNet(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, tod: daynight ? daynight.t % 1 : void 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, ...stuntNet(), hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
+      net.tick(dt, { ...ride.netState(), rm: roomNet(), ts: SIG_TS(W2.sig), fs: player.mesh.userData.burnt ? 2 : player.mesh.userData.fire ? 1 : 0, lat: la, lon: lo, yaw: player.yaw, speed: paused ? 0 : player.speed, h: W2.dive ? (player.y || 0) - world.groundY(player.x, player.z) : player.fly ? (player.y || 0) - world.groundY(player.x, player.z, player.y) : 0, pi: player.fly ? player.pitch : 0, ro: player.fly ? player.roll : 0, ...stuntNet(), hp: player.hp, ...vrNet(), hh: foot ? holdId : "" });
     }
     sendT += dt;
     if (sendT > 1) {
@@ -162802,18 +162978,6 @@ function frame(now) {
   try {
     let lampOn = 0, nightFlash = false;
     if (mode === "world" && daynight) {
-      if (!paused) {
-        daynight.update(dt, S.timeMode);
-        try {
-          sleepStep(dt);
-        } catch (e) {
-          W2.sleep = null;
-        }
-      }
-      if (net.role === "guest" && net.hostTod != null && performance.now() - (net.hostTodAt || 0) < 8e3) {
-        const d = ((net.hostTod - daynight.t) % 1 + 1.5) % 1 - 0.5;
-        daynight.t = Math.abs(d) > 0.05 ? (daynight.t + d * Math.min(1, dt * 1.5) + 1) % 1 : (net.hostTod + 1) % 1;
-      }
       const th = daynight.th;
       envT -= dt;
       if (weather && !paused) {
@@ -169071,12 +169235,12 @@ function hboxOpen() {
   const clk = scr.querySelector(".hx-clock"), bat = scr.querySelector(".hx-bat");
   const tick = () => {
     try {
-      clk.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      clk.textContent = sessionDate9().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     } catch {
     }
   };
   tick();
-  const clkT = setInterval(tick, 15e3);
+  const clkT = setInterval(tick, net.active?500:15e3);
   try {
     navigator.getBattery && navigator.getBattery().then((B2) => {
       bat.textContent = Math.round(B2.level * 100) + "%";
@@ -170671,7 +170835,7 @@ function campOff() {
 function campSleep(o) {
   const [x, z] = campW(o, 0.28, 0);
   if (o.mine) campSnap(o.s, false);
-  if (S.timeMode === "real") {
+  if (net.role==="guest"||S.timeMode === "real") {
     if (police.stars > 0) {
       hudMsg("YOU CAN'T SLEEP WITH THE COPS AFTER YOU", 1800);
       return true;
@@ -170834,7 +170998,7 @@ function campArrive() {
     W2.dist = s.dist || 0;
     if (s.cash > 0) W2.score = Math.max(W2.score || 0, s.cash);
     s.cash = 0;
-    if (S.timeMode !== "real" && Number.isFinite(s.t)) daynight.t = s.t;
+    if (net.role!=="guest" && S.timeMode !== "real" && Number.isFinite(s.t)) daynight.t = s.t;
     if (s.gps && Array.isArray(s.gps.d)) setTimeout(() => {
       if (mode === "world" && !gps.active) setGps(s.gps.d, s.gps.l || "Where you were heading");
     }, 3500);
