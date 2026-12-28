@@ -40103,6 +40103,44 @@ function mallPosters(ads) {
   g.computeBoundingSphere();
   return new THREE5.Mesh(g, mallAds());
 }
+// Lit entrance band and handles remain readable even without projected room windows.
+function mallTrim21(A){
+  for(const s of [-1,1]){
+    box2(A,"glow",.13,2.91,.12,s*2.19,1.47,.26,"#ffd45b");
+    box2(A,"glow",.075,.86,.08,s*.23,1.21,.31,"#edf7ff");
+    box2(A,"glow",2.01,.09,.06,s*1.05,1.48,.24,"#f4b83c");
+  }
+  box2(A,"glow",4.55,.07,.45,0,.07,.37,"#ffcc4d");
+  box2(A,"solid",5.55,.87,.32,0,3.05,.26,"#192233");
+}
+function mallSign21(g){
+  const tex=signTex("mall:entrance21",(c,W,H)=>{
+    c.fillStyle="#ffce52";c.fillRect(0,0,W,H);
+    c.fillStyle="#122239";c.textAlign="center";c.textBaseline="middle";
+    fitText(c,"MALL ENTRANCE",W-228,84,"Arial, sans-serif",900);
+    c.fillText("MALL ENTRANCE",W/2,H*.53);
+    for(const x of [61,W-61]){
+      c.beginPath();c.moveTo(x-34,51);c.lineTo(x,86);c.lineTo(x+34,51);
+      c.lineWidth=16;c.strokeStyle="#122239";c.stroke();
+    }
+  },1024,144);
+  const badge=sign(tex,5.4,.76,0,3.05,.435);
+  badge.name="Mall entrance";g.add(badge);g.userData.mallFront21=true;
+  return g;
+}
+function mallSide21(){
+  const A=Acc();
+  box2(A,"glow",5.7,3.6,.13,0,1.8,.02,"#234565");
+  for(const s of [-1,1]){
+    box2(A,"glow",1.96,2.59,.08,s*1.06,1.37,.14,"#5486a0");
+    box2(A,"solid",.48,3.6,.74,s*2.63,1.8,.25,"#243044");
+  }
+  box2(A,"solid",6.1,.26,1.75,0,3.65,.85,"#243044");
+  box2(A,"glow",5.94,.09,.12,0,3.57,1.74,"#ffce52");
+  mallTrim21(A);
+  return mallSign21(build(A,false));
+}
+
 function mallEntrance(name, id, S9 = null) {
   /* (what leads down to an underground one is always the plain glass front) */
   const A = Acc(), { v: v9, P } = mallLook(name, id), v = S9 && S9.ug ? 0 : v9, nm = (name || "Shopping Mall").toUpperCase();
@@ -40117,7 +40155,7 @@ function mallEntrance(name, id, S9 = null) {
     box2(A, "glow", 10.4, 0.05, 4.6, 0, 4, 2.5, "#fff4dc");
     for (const x of [-5.2, 5.2]) cylY(A, "solid", 0.18, 4.2, x, 2.1, 4.6, P.col);
     box2(A, "solid", 12, 2.2, 0.6, 0, 5.5, 0.3, P.sign);
-    for (let x = -8; x <= 8; x += 4) box2(A, "solid", 0.3, 0.9, 0.3, x, 0.45, 7.5, "#9aa3ad");
+    for (const x of [-8,-4,4,8]) box2(A, "solid", 0.3, 0.9, 0.3, x, 0.45, 7.5, "#9aa3ad");
   } else if (v === 1) {
     /* brick front with a tall arched glass atrium over the doors */
     for (const sx of [-1, 1]) box2(A, "solid", 4, 9, 0.7, sx * 6.6, 4.5, 0.35, P.body);
@@ -40160,6 +40198,7 @@ function mallEntrance(name, id, S9 = null) {
     signY = 4.6;
     signW = 8.6;
   }
+  mallTrim21(A);
   const ads = S9 && S9.W ? mallSkin(A, name, id, S9.W, S9.R) : [];
   const g = build(A);
   {
@@ -40172,7 +40211,7 @@ function mallEntrance(name, id, S9 = null) {
     }
   }
   g.add(sign(textSign("mall:" + nm + ":" + P.sign + (S9 && S9.ug ? ":ug" : ""), nm, mallKnown(name) && mallKnown(name)[2] ? "SHOPS · FOOD COURT · CINEMA" : S9 && S9.ug ? "UNDER THE STREET · THIS WAY DOWN" : "SHOPS · FOOD COURT · OPEN TODAY", P.sign, "#ffffff", P.acc), signW, signW * 0.175, 0, signY, v === 3 ? 4.95 : v === 2 ? 6.3 : 0.72));
-  return g;
+  return mallSign21(g);
 }
 /* ---------- GoodBuy (a Best Buy parody): a human-sized glass door in a blue facade with the yellow price-tag logo; inside, a big
    electronics store with a counter per department, each with a clerk (shop there, or hold them up) ---------- */
@@ -73357,6 +73396,101 @@ function mallOverlap20(P,b,Q,c) {
   return false;
 }
 
+// One source of truth for the storefront, walking trigger, return point and map.
+// Only shopping malls get alternate doors. Other walk-in places use their own front.
+function mallDoors21(w, P, spec) {
+  const area=polyArea2(P), side=area>=0?1:-1, bb=bbOf(P);
+  const options=[], nodes=[], chosen=[];
+  const max=spec.standalone?1:Math.abs(area)>=10500?3:Math.abs(area)>=3000?2:1;
+  if(spec.at){
+    const {x,z,yaw}=spec.at,nx=Math.sin(yaw),nz=Math.cos(yaw);
+    chosen.push({mx:x-.2*nx,mz:z-.2*nz,nx,nz});
+    if(max===1)return chosen;
+  }
+  if(!spec.standalone)for(const t of w.tiles.values())for(const p of t.mallNodes21||[]){
+    if(p[0]>=bb.x0-2&&p[0]<=bb.x1+2&&p[1]>=bb.z0-2&&p[1]<=bb.z1+2)nodes.push(p);
+  }
+  // Merge straight runs so an entrance node splitting a wall isn't treated as a corner.
+  const clean=P.filter(([x,z],i)=>{
+    const [a,b]=P[(i+P.length-1)%P.length],[c,d]=P[(i+1)%P.length];
+    return Math.abs((x-a)*(d-b)-(z-b)*(c-a))>.04*Math.hypot(c-a,d-b);
+  });
+  const ring=clean.length>=3?clean:P;
+  for(let i=0;i<ring.length;i++){
+    const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],l=Math.hypot(bx-ax,bz-az);
+    if(l<.05)continue;
+    const tx=(bx-ax)/l,tz=(bz-az)/l,nx=side*tz,nz=-side*tx;
+    const add=(u,rank)=>{
+      const mx=ax+u*tx,mz=az+u*tz,room=Math.min(u,l-u);
+      const score=rank+(room<3?100:room<6?22:0)+Math.abs(u/l-.5)*14-Math.min(l,90)*.15;
+      options.push({mx,mz,nx,nz,score,room});
+    };
+    for(const [px,pz,main] of nodes){
+      const u=(px-ax)*tx+(pz-az)*tz;
+      if(u>1.35&&u<l-1.35&&Math.abs((px-ax)*nx+(pz-az)*nz)<1.4)add(u,main?-1200:-625);
+    }
+    add(l/2,0);
+    if(l>26&&!spec.standalone){
+      add(l*.25,1);add(l*.75,1);
+      if(l>72){add(10,4);add(l-10,4)}
+    }
+  }
+  options.sort((a,b)=>a.score-b.score);
+  // Limit route searches on highly detailed map outlines. Rank alternatives
+  // along long walls as well as on other sides of the building.
+  const candidates=options.slice(0,96);
+  for(const d of candidates){
+    const {mx,mz,nx,nz}=d;
+    const r=w.nearRoad(mx+nx*14,mz+nz*14,4);
+    d.score+=r?Math.min(130,r.d):145;
+    if(w.onWalk(mx+nx*2,mz+nz*2,.9))d.score-=36;
+    if(!w.entranceClear(mx,mz,nx,nz,Math.min(10,d.room*2)))d.score+=220;
+    if(w.claimHit(mx+nx*1.8,mz+nz*1.8,Math.atan2(nx,nz),Math.min(d.room,6),2.6))d.score+=430;
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  let open=null,checks=0;
+  const clear=(d,span)=>{
+    const {mx,mz,nx,nz}=d;
+    for(const s of [.85,1.8,3,4.6])for(const a of [0,-span,span]){
+      const x=mx+nx*s+nz*a,z=mz+nz*s-nx*a;
+      if(pip3(x,z,P)||w.water.inside(x,z)||w.collide(x,z,.36,w.elev.at(x,z)+1))return false;
+    }
+    return true;
+  };
+  for(const d of candidates){
+    if(chosen.length>=max||checks>=12)break;
+    const {mx,mz,nx,nz}=d;
+    if(chosen.some(e=>Math.hypot(e.mx-mx,e.mz-mz)<45||e.nx*nx+e.nz*nz>.85))continue;
+    if(chosen.length&&d.room<3)continue;
+    if(!clear(d,1.6))continue;
+    open=open||d;
+    checks++;
+    if(!w.doorOpen(mx,mz,Math.atan2(nx,nz),null,1.45))continue;
+    chosen.push(d);
+  }
+  if(!chosen.length){
+    // Some maps have another outline over the entire building. Find its
+    // outer face instead of leaving a portal inside solid collision.
+    let d=open||candidates.find(c=>clear(c,.4));
+    if(!d){
+      for(let offset=1;offset<=40&&!d;offset++){
+        for(const c of candidates.slice(0,12)){
+          const moved={...c,mx:c.mx+c.nx*offset,mz:c.mz+c.nz*offset,compact:true};
+          if(clear(moved,.55)){d=moved;break}
+        }
+      }
+    }
+    if(d||candidates.length)chosen.push(d||candidates[0]);
+  }
+  return chosen;
+}
+function mallDoorPoint21(w,d){
+  const x=d.mx+d.nx*.2,z=d.mz+d.nz*.2;
+  const px=x+1.6*d.nx,pz=z+1.6*d.nz,h=w.elev.at(px,pz);
+  const y=w.groundY(px,pz,h+.3)??h;
+  return {x,z,y,yaw:Math.atan2(d.nx,d.nz),nx:d.nx,nz:d.nz,px,pz};
+}
+
 function mallList(els) {
   const L = [];
   for (const e of els) {
@@ -76151,6 +76285,7 @@ var World = class {
     const parks = partial ? [] : this.trailerParks(ways), trailerBlds = [];
     if(!partial)t2.mallPins20=this.mallPins20(ways);
     const civicSites19=indexCivic19(this,ways);
+    if(!partial)t2.mallNodes21=civicSites19.doors;
     const pois = this.preparePois(t2, ways), poiBld = /* @__PURE__ */ new Map();
     for (const p of pois) if (p.bwId != null && !p.decorOnly) poiBld.set(p.bwId, p);
     if (!partial) try {
@@ -80205,11 +80340,15 @@ var World = class {
       const cs=new Set(eats.flatMap(q=>q.kind==="bank"?[]:(q.own2||q.own).claims));
       this.claims=(this.claims||[]).filter(c=>!cs.has(c));
     }
-    let best = null;
+    let best = null, doors21=null;
     try {
-      if (M2.at) best = { mx: M2.at.x - Math.sin(M2.at.yaw) * 0.2, mz: M2.at.z - Math.cos(M2.at.yaw) * 0.2, nx: Math.sin(M2.at.yaw), nz: Math.cos(M2.at.yaw) };
-      /* a mall always gets its doors: a good long wall if there is one, else a shorter one, else the longest there is */
-      for (let pass = 0; pass < (gb ? 2 : 4) && !best; pass++) for (let i = 0; i < P.length; i++) {
+      if(!gb){
+        doors21=mallDoors21(this,P,M2);
+        best=doors21[0];
+      }
+      if (gb&&M2.at) best = { mx: M2.at.x - Math.sin(M2.at.yaw) * 0.2, mz: M2.at.z - Math.cos(M2.at.yaw) * 0.2, nx: Math.sin(M2.at.yaw), nz: Math.cos(M2.at.yaw) };
+      /* Standalone venues still use their original storefront rules. */
+      for (let pass = 0; gb && pass < 2 && !best; pass++) for (let i = 0; i < P.length; i++) {
         const a = P[i], b = P[(i + 1) % P.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
         if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
@@ -80237,10 +80376,12 @@ var World = class {
       }
     }
     nC = (this.claims || []).length;
-    const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
+    const portals21=doors21?.map(d=>mallDoorPoint21(this,d));
+    const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = portals21?portals21[0].y:this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
+    const compact21=!gb&&(best.compact||best.room<3);
     this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
-    const ent = gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : mallEntrance(M2.name, M2.id);
+    const ent = gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21() : mallEntrance(M2.name, M2.id);
     const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
@@ -80303,8 +80444,17 @@ var World = class {
         console.warn("[overpass] mall body", e);
       }
     }
-    if (!gb) try {
-      this.mallDress(t2, {...M2,shells20:seed20.shells20}, P, ent, best, x, y, z, yaw, under);
+    if(!gb)for(const d of portals21.slice(1)){
+      const side=mallSide21();
+      side.position.set(d.x,d.y,d.z);
+      side.rotation.y=d.yaw;
+      this.group.add(side);
+      t2.meshes.push(side);
+      this.claimAdd(t2.key,d.px,d.pz,d.yaw,3.1,2.3);
+      this.footing(t2,d.x+d.nx*.48,d.z+d.nz*.48,d.yaw,2.83,.48,d.y);
+    }
+    if (!gb&&!compact21) try {
+      this.mallDress(t2, {...M2,shells20:seed20.shells20,portals21}, P, ent, best, x, y, z, yaw, under);
     } catch (e) {
       console.warn("[overpass] mall front", e);
     }
@@ -80364,6 +80514,7 @@ var World = class {
     }
     poi.own = { mesh: t2.meshes.slice(nM), claims: (this.claims || []).slice(nC), cell: cellO, spot };
     if(!gb){
+      poi.mallDoors21=portals21;
       poi.pinLists20=seed20.pinLists20;
       poi.shells20=seed20.shells20;
       this.mallFit(poi,eats);
@@ -80502,21 +80653,18 @@ var World = class {
     }
     return { k: n / of, what };
   }
-  /* a mall that's ready to go up while you're looking straight at the spot waits till you look away (or for a good while) */
-  popWait(o, c) {
-    if (!this.onScreen || !this.onScreen(c[0], c[1])) return false;
-    const now = performance.now();
-    o.pw = o.pw || now;
-    return now - o.pw < 25e3;
-  }
-  /* and if it has to happen in front of you, it comes up softly */
   mallUp(t2, M2, c) {
-    const seen = this.onScreen && this.onScreen(c[0], c[1]);
     const placed=this.placeMall(t2,M2);
-    if (!seen||!placed) return;
-    const L = [];
-    for (const g of placed.own.mesh) g.traverse((o) => o.isMesh && !o.isInstancedMesh && o.material && L.push(o));
-    this.fadeIn(L);
+    if(!placed)return null;
+    if(!placed.fromHost&&!M2.stores?.length&&M2.directory21)placed.directory21=M2.directory21;
+    if(this.onScreen?.(c[0],c[1])){
+      const L=[];
+      for(const g of placed.own.mesh)if(!g.userData.mallFront21&&g!==placed.roomG){
+        g.traverse(o=>o.isMesh&&!o.isInstancedMesh&&o.material&&L.push(o));
+      }
+      if(L.length)this.fadeIn(L);
+    }
+    return placed;
   }
   /* no walls stand on its outline, and either the map says it's underground or streets and tracks run across it */
   mallBuried(P, ug) {
@@ -80578,7 +80726,9 @@ var World = class {
         const u = ((k + 0.5) / N2 - 0.5) * l, px = mx + ex * u + nx * 1.5, pz = mz + ez * u + nz * 1.5;
         gy = Math.min(gy, this.elev.at(px, pz));
         /* not where the next building's hard up against it, nor over somebody else's door */
-        bits.push(!this.builtAt(px, pz, 0.2) && !(!door && this.claimHit(px, pz, q, l / N2 / 2 - 0.6, 0.8)));
+        // A mapped doorway needn't be at the midpoint of a wall.
+        const entry=M2.portals21.some(d=>Math.abs((px-d.x)*nx+(pz-d.z)*nz)<3&&Math.abs((px-d.x)*ex+(pz-d.z)*ez)<l/N2/2+4.5);
+        bits.push(!entry&&!this.builtAt(px, pz, 0.2) && !(!door && this.claimHit(px, pz, q, l / N2 / 2 - 0.6, 0.8)));
       }
       if (!bits.some(Boolean)) continue;
       const [lx, lz] = loc2(mx, mz);
@@ -80644,40 +80794,50 @@ var World = class {
         const q = this.tiles.get(t2.i + a + "," + (t2.j + b));
         if (q && q.state !== "ready") wait2 = true;
       }
-      if (wait2 && now - t0 < 12e3) continue;
+      if (wait2 && now - t0 < 1200 && !M3.sure) continue;
       const bl = this.mallBuilding(M3);
       if (!bl) {
         M3.tries = 9;
         continue;
       }
       const poly = M3.pin || !M3.land && !M3.P[3] ? bl.poly : M3.P, S2 = this.mallShops(M3, poly);
-      if (!S2.list && now - S2.t < 9e3) continue;
-      if (this.popWait(M3, M3.c)) continue;
+
       /* one the map tile had already put here under another number */
       for (const q of this.pois.filter((v) => v.mallN && v.key !== key2 && !v.fromHost && (pip3(v.x, v.z, poly) || hyp2(v.x - M3.c[0], v.z - M3.c[1]) < 60))) {
-        if (this.roomBusy && this.roomBusy(q)) continue;
-        this.roomDrop(q);
+        // A tile can open the same mall before the area directory arrives.
+        // Keep its live doors, rooms and occupants, even if the IDs differ.
+        if(!q.stores?.length)q.directory21=S2;
+        M3.tries=9;
+        break;
       }
+      if(M3.tries>3)continue;
       M3.tries++;
-      this.mallUp(t2, { id: M3.id, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22, levels: M3.lvls || 0, ug: M3.ug }, M3.c);
-      if (this.poiKeys.has(key2)) return;
+      this.mallUp(t2, { id: M3.id, directory21:S2, poly: bl.poly, name: M3.name || "", area: Math.max(bl.area, M3.pin ? 0 : Math.min(M3.area, bl.area * 3)), areaPoly: M3.pin ? null : M3.P, stores: S2.list || [], standalone: bl.own, half: 22, levels: M3.lvls || 0, ug: M3.ug }, M3.c);
+      if (this.poiKeys.has(key2)) break;
     }
     /* what the map tiles found by themselves: only used when the list couldn't be had, or doesn't know about it */
     for (const t2 of this.tiles.values()) {
       if (!t2.mallC || !t2.mallC.length || t2.state !== "ready") continue;
       t2.mallC = t2.mallC.filter((M3) => {
         const c = M3.poly.reduce((a, q) => [a[0] + q[0] / M3.poly.length, a[1] + q[1] / M3.poly.length], [0, 0]);
-        if (all.some((m) => m.P && (m.id === String(M3.id) || pip3(c[0], c[1], m.P) || pip3(m.c[0], m.c[1], M3.areaPoly || M3.poly) || hyp2(m.c[0] - c[0], m.c[1] - c[1]) < 60))) return false;
-        const [la, lo] = this.unproj(...c), C = this.mallDir.get(Math.floor(la / 0.05) + "," + Math.floor(lo / 0.05));
-        if (!C || C.st === "new" || C.st === "busy") return true;
-        const S2 = this.mallShops(M3, M3.areaPoly || M3.poly);
-        if (!S2.list && now - S2.t < 9e3) return true;
-        if (this.popWait(M3, c)) return true;
-        this.mallUp(t2, { ...M3, stores: S2.list || [] }, c);
-        return false;
+        if(this.poiKeys.has("mall:"+M3.id))return false;
+        const known=all.find(m=>m.P&&(m.id===String(M3.id)||pip3(c[0],c[1],m.P)||pip3(m.c[0],m.c[1],M3.areaPoly||M3.poly)||hyp2(m.c[0]-c[0],m.c[1]-c[1])<60));
+        if(known&&this.poiKeys.has("mall:"+known.id))return false;
+        if(known&&known.tries<=3&&this.tileAt(...known.c)?.state==="ready")return true;
+        const S2=this.mallShops(M3,M3.areaPoly||M3.poly);
+        const built=this.mallUp(t2,{...M3,stores:S2.list||[],directory21:S2},c);
+        return !built&&!this.mallSpots.some(q=>!q.gb&&pip3(q.x,q.z,M3.poly))&&(M3.retries21=(M3.retries21||0)+1)<4;
       });
     }
     for (const m of this.pois.filter((q) => q.mallN && q.poly && q.airport && hyp2(q.x - px, q.z - pz) < 1800)) {
+      const list=m.directory21?.list;
+      if(list&&!this.roomBusy?.(m)){
+        if(list.length&&!m.fromHost&&!m.stores?.length){
+          m.stores=list;
+          this.mallRefit(m,mallPlan(m.name,m.area,this.mallWith(m.key,list),m,m.lvls||0));
+        }
+        m.directory21=null;
+      }
       this.mallFit(m);
       this.mallRooms(m);
     }
@@ -80906,6 +81066,8 @@ var World = class {
     }
   }
   mallTake(m, q, nm) {
+    const oldPin=q.bowl||q.golf||q.cine?String(q.mid):q.key;
+    if(placeCache.delete(oldPin))placeSave();
     if(q.own2){
       if(q.kind==="kclennys"||q.kind==="blicks"){
         this.removePaved("poi:"+q.key);
@@ -108564,7 +108726,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28t";
+var GAME_VER = "2026.12.28u";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -134919,7 +135081,7 @@ function innerAct(p) {
   }
   return null;
 }
-function roomTo(p, inside) {
+function roomTo(p, inside, entrance21=null) {
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
     const [x, z] = shopW(p, sh.doorIn[0] - ox * 0.5, sh.doorIn[1] - oz * 0.5);
@@ -134928,13 +135090,25 @@ function roomTo(p, inside) {
     } catch (e) {
       console.warn("[overpass] landmark inside", p.lm, e);
     }
+    if(p.mallN)foot.mallExit21={key:p.key,door:entrance21||p.mallDoors21?.[0]};
     foot.room = p;
     foot.x = x;
     foot.z = z;
     foot.y = sh.y;
     foot.body = foot.yaw = fwd + Math.PI;
   } else if (p.inMall && innerOut(p)) return;
-  else {
+  else if(p.mallDoors21?.length){
+    const prev=foot.mallExit21;
+    const preferred=prev?.key===p.key&&p.mallDoors21.includes(prev.door)?prev.door:p.mallDoors21[0];
+    let door=preferred;
+    const free=d=>!world.collide(d.x+d.nx*2.8,d.z+d.nz*2.8,.36,d.y+1);
+    if(!free(door))door=p.mallDoors21.find(free)||preferred;
+    foot.mallExit21=null;
+    foot.room=null;
+    foot.x=door.x+door.nx*2.8;foot.z=door.z+door.nz*2.8;
+    foot.y=world.groundY(foot.x,foot.z,door.y+.2)+.05;
+    foot.body=foot.yaw=door.yaw;
+  }else {
     const [x, z] = shopW(p, sh.doorOut[0] + ox * 1.2, sh.doorOut[1] + oz * 1.2);
     foot.room = null;
     foot.x = x;
@@ -134956,7 +135130,7 @@ function roomTo(p, inside) {
   }
   foot.dir = foot.body;
   foot.sp = 0;
-  footCam.yaw = inside ? foot.body : fwd + Math.PI / 2;
+  footCam.yaw = inside ? foot.body : foot.body + Math.PI / 2;
   W2.snapCam = true;
   vr.recenterAt = performance.now() + 30;
   try {
@@ -134995,7 +135169,8 @@ function roomStep(dt) {
       return;
     }
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorIn[0], sh.doorIn[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
-    if (moving && hyp2(foot.x - dx, foot.z - dz) < 0.75 && mx * fx + mz * fz > 0.3) {
+    const leaving21=p.mallN?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<2.05&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<1.05:hyp2(foot.x-dx,foot.z-dz)<.75;
+    if (moving && leaving21 && mx * fx + mz * fz > 0.3) {
       portalCd = 1;
       fadeSwap(() => {
         if (foot && foot.room === p) roomTo(p, false);
@@ -135014,6 +135189,19 @@ function roomStep(dt) {
   }
   if (!moving) return;
   for (const p of poisOf("fuel|babka|store32|pizza|sundollar|lfc|den|airport|mall")) {
+    // Test each door before applying the distance limit around the primary one.
+    if(p.mallDoors21){
+      for(const d of p.mallDoors21){
+        const x=foot.x-d.x,z=foot.z-d.z;
+        if(Math.abs(x)>4||Math.abs(z)>4||Math.abs(foot.y-d.y)>2.6)continue;
+        const front=x*d.nx+z*d.nz;
+        if(front<-.1||front>3.1||Math.abs(x*d.nz-z*d.nx)>2.12||mx*d.nx+mz*d.nz>-.22)continue;
+        portalCd=1;
+        fadeSwap(()=>{if(foot&&!foot.room&&world.pois.includes(p))roomTo(p,true,d)});
+        return;
+      }
+      continue;
+    }
     if (!(p.kind === "fuel" && p.shop && p.shop.room) && p.kind !== "babka" && p.kind !== "store32" && p.kind !== "pizza" && p.kind !== "sundollar" && p.kind !== "lfc" && p.kind !== "den" && p.kind !== "airport" && p.kind !== "mall" || !p.shop || !p.shop.room || Math.abs(p.x - foot.x) > 90 || Math.abs(p.z - foot.z) > 90) continue;
     if (p.kind === "den" && (denState[p.key] || {}).boom || p.inMall) continue;
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorOut[0], sh.doorOut[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
@@ -145577,7 +145765,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { mallDoor21:["#ffce52","#122239",'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 13V2h8v11M7 8h2"/></svg>'], milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -149843,10 +150031,11 @@ function placesFromWorld() {
     for (const L of LANDMARKS) ch = placeNote("lm:" + L.id, L.fac ? "uph" : L.nest ? "nest" : "landmark", L.lat, L.lon, L.name) || ch;
   }
   for (const p of world.pois) {
-    if (p.lm) continue;
+    if (p.lm||p.inMall) continue;
     const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
-    const [la, lo] = world.unproj(p.x, p.z);
+    const door=p.mallDoors21?.[0];
+    const [la, lo] = door?world.unproj(door.px,door.pz):world.unproj(p.x, p.z);
     ch = placeNote(p.bowl || p.golf || p.cine ? String(p.mid) : p.key, k, la, lo, k === "casino" ? "Emerald Heights Casino" : p.kind === "bank" ? (BANKS[p.bb] || BANKS[0]).name : p.name) || ch;
   }
   for (const q of world.golf || []) if (!q.room) {
@@ -149895,6 +150084,19 @@ function renderPlaces() {
       if (placeF[kind] && Number.isFinite(la) && b.contains([la, lo])) want.set(key2, { kind, la, lo, name });
     };
     for (const [k, p] of placeCache) add2(k, p.kind, p.la, p.lo, p.name);
+    for(const p of world.pois){
+      if(p.inMall){
+        want.delete(p.bowl||p.golf||p.cine?String(p.mid):p.key);
+        continue;
+      }
+      if(!p.mallDoors21||!placeF.mall)continue;
+      want.delete(p.key);
+      for(const [i,d] of p.mallDoors21.entries()){
+        const [la,lo]=world.unproj(d.px,d.pz);
+        if(b.contains([la,lo]))want.set(p.key+"|door:"+i,{kind:"mall",la,lo,entrance21:true,
+          name:(p.name||"Mall")+(i?" · Side entrance "+i:" · Main entrance")});
+      }
+    }
     if (garage) {
       for (const r of garage.mine || []) add2("g:" + r.i, "garage", r.la, r.lo, r.n || "My Garage");
       for (const o of garage.objs.values()) if (!o.own && o.rec && Number.isFinite(o.rec.la)) add2("g:" + o.key, "garage", o.rec.la, o.rec.lo, (o.rec.n || "Garage") + (o.ownerName ? ` (${o.ownerName})` : ""));
@@ -149905,13 +150107,14 @@ function renderPlaces() {
     want.clear();
     for (const [k, v] of arr.slice(0, 1500)) want.set(k, v);
   }
-  for (const [k, m] of leafPlaceMk) if (!want.has(k) || m._kind !== want.get(k).kind) {
+  for (const [k, m] of leafPlaceMk) if (!want.has(k) || m._kind !== want.get(k).kind || m._la21!==want.get(k).la || m._lo21!==want.get(k).lo) {
     leafPlaces.removeLayer(m);
     leafPlaceMk.delete(k);
   }
   for (const [k, p] of want) if (!leafPlaceMk.has(k)) {
-    const m = L.marker([p.la, p.lo], { icon: placeIcon(p.chain || p.kind), zIndexOffset: p.kind === "garage" ? 600 : 0, keyboard: false }).bindTooltip(p.kind === "garage" ? "🏠 " + escapeHtml(p.name) : placeLabel(p.kind, p.name), { direction: "top", offset: [0, -10] });
+    const m = L.marker([p.la, p.lo], { icon: placeIcon(p.entrance21?"mallDoor21":p.chain || p.kind), zIndexOffset: p.entrance21?500:p.kind === "garage" ? 600 : 0, keyboard: false }).bindTooltip(p.entrance21?escapeHtml(p.name):p.kind === "garage" ? "🏠 " + escapeHtml(p.name) : placeLabel(p.kind, p.name), { direction: "top", offset: [0, -10] });
     m._kind = p.kind;
+    m._la21=p.la;m._lo21=p.lo;
     m.on("click", () => placePopup(p));
     leafPlaces.addLayer(m);
     leafPlaceMk.set(k, m);
@@ -150490,6 +150693,7 @@ function drawMini() {
     c.textBaseline = "middle";
     const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.civic||[]).filter(p=>placeF[p.kind]),(world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })), world.rents || [], foot ? busAll().map((q) => ({ x: q.car.x, z: q.car.z, kind: "bus9" })) : []);
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
+      if(p.inMall||p.mallDoors21)continue;
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
       const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
@@ -150507,6 +150711,16 @@ function drawMini() {
       c.stroke();
       c.fillStyle = ic[1];
       c.fillText(ic[2], a, b + 0.5);
+    }
+    // Draw the doors last so a cluster of shops can't bury the entrance.
+    for(const p of poisOf("mall"))if(p.mallDoors21)for(const d of p.mallDoors21){
+      const [a,b]=P(d.px,d.pz);
+      if(hyp2(a-w2/2,b-h/2)>w2/2)continue;
+      c.beginPath();c.arc(a,b,8.3,0,7);c.fillStyle="#ffce52";c.fill();
+      c.strokeStyle="#122239";c.lineWidth=1.4;c.stroke();
+      c.fillStyle="#122239";c.fillRect(a-4,b-5,8,10);
+      c.fillStyle="#ffce52";c.fillRect(a-2.4,b-3.4,4.8,8.6);
+      c.fillStyle="#122239";c.fillRect(a+.3,b,1.5,1.5);
     }
     if (garage) for (const o of garage.objs.values()) {
       if (Math.abs(o.x - PC.x) > R5 * 1.5 || Math.abs(o.z - PC.z) > R5 * 1.5) continue;
