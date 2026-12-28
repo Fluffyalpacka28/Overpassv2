@@ -24454,7 +24454,7 @@ var init_lights = __esm({
           for (const wy of ways) {
             const tg = wy.tags, ty = tg.highway;
             if (!ty || !wy.geom || wy.geom.length < 2 || tg.area === "yes") continue;
-            const maj = SIG_ROADS[ty] != null && !(tg.bridge && tg.bridge !== "no") && !(tg.tunnel && tg.tunnel !== "no") && tg.oneway !== "yes";
+            const maj = SIG_ROADS[ty] != null && !(tg.bridge && tg.bridge !== "no") && !(tg.tunnel && tg.tunnel !== "no") && !flow14(tg);
             if (!maj && ty !== "residential" && ty !== "unclassified" && ty !== "service" && ty !== "living_street" && !SIG_ROADS[ty]) continue;
             wy.geom.forEach(([la, lo], i) => {
               const k = q(la) + "," + q(lo);
@@ -24614,7 +24614,7 @@ var init_lights = __esm({
           for (const wy of ways) {
             const tg = wy.tags, ty = tg.highway, rk = RANK[ty];
             if (rk == null || !wy.geom || wy.geom.length < 2 || tg.area === "yes" || tg.bridge && tg.bridge !== "no" || tg.tunnel && tg.tunnel !== "no") continue;
-            const P = wy.geom.map(([la, lo]) => w2.proj(la, lo)), ow = tg.oneway === "yes" || tg.oneway === "1" || /_link$/.test(ty) && tg.oneway !== "no", rev = tg.oneway === "-1";
+            const P = wy.geom.map(([la, lo]) => w2.proj(la, lo)), ow = flow14(tg), rev = ow===-1;
             wy.geom.forEach(([la, lo], i) => {
               const k = q(la) + "," + q(lo);
               let J = JN.get(k);
@@ -29249,13 +29249,14 @@ var init_police = __esm({
       // ---------- road driving (one star) ----------
       setSeg(c, seg, dir, d, T3) {
         const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = hyp2(dx, dz) || 1;
+        if(seg.rule14?.dir&&dir!==seg.rule14.dir){dir=seg.rule14.dir;d=len-d;}
         c.seg = seg;
         c.dir = dir;
         c.len = len;
         c.dx = dx / len * dir;
         c.dz = dz / len * dir;
         c.d = d;
-        c.lane = Math.min(1.1, seg.hw * 0.18);
+        c.lane = lane14(seg,dir)*(W2.lht?-1:1);
         c.next = this.pick(c, T3);
       }
       // which road to take at the end of this one: the one whose far end gets closest to the target (with a little memory so they don't loop)
@@ -29266,12 +29267,10 @@ var init_police = __esm({
         if (c.visited.size > 60) c.visited.clear();
         for (const o of w2.nearbySegs(ex, ez)) {
           if (o === s || !this.c.roadOk(o)) continue;
-          let nd;
-          if (hyp2(o.x0 - ex, o.z0 - ez) < 1.5) nd = 1;
-          else if (hyp2(o.x1 - ex, o.z1 - ez) < 1.5) nd = -1;
-          else continue;
-          const dx = (o.x1 - o.x0) * nd, dz = (o.z1 - o.z0) * nd, l = hyp2(dx, dz);
-          if (l < 0.5) continue;
+          const nd=(o.x0-ex)**2+(o.z0-ez)**2 <= (o.x1-ex)**2+(o.z1-ez)**2 ? 1:-1;
+    if(!joined14(s,c.dir,o,nd))continue;
+    const dx = (o.x1 - o.x0) * nd, dz = (o.z1 - o.z0) * nd, l = hyp2(dx, dz);
+          if (l < 0.08) continue;
           const dot = (dx * c.dx + dz * c.dz) / l, fx = nd > 0 ? o.x1 : o.x0, fz = nd > 0 ? o.z1 : o.z0, fk = Math.round(fx) + "," + Math.round(fz);
           let score = hyp2(fx - T3.x, fz - T3.z) + (1 - dot) * 6 + Math.random() * 8;
           if (c.visited.has(fk) && this.t - c.visited.get(fk) < 25) score += 140;
@@ -29286,7 +29285,7 @@ var init_police = __esm({
         const car = c.car, w2 = this.c.world;
         c.flipT -= dt;
         const rx = T3.x - car.x, rz = T3.z - car.z, along = rx * c.dx + rz * c.dz;
-        if (c.flipT <= 0 && along < -15 && hyp2(rx, rz) < 220) {
+        if (!c.seg.rule14?.dir && c.flipT <= 0 && along < -15 && hyp2(rx, rz) < 220) {
           c.flipT = 5;
           this.setSeg(c, c.seg, -c.dir, c.len - c.d, T3);
           c.speed *= 0.3;
@@ -29303,6 +29302,7 @@ var init_police = __esm({
             c.speed *= 0.75 + 0.25 * Math.max(0, nx.dot);
             this.setSeg(c, nx.o, nx.nd, over, T3);
           } else {
+            if(c.seg.rule14?.dir){c.d=c.len-.01;c.speed=0;c.next=this.pick(c,T3);break;}
             this.setSeg(c, c.seg, -c.dir, Math.min(over, c.len - 0.01), T3);
             c.speed *= 0.3;
           }
@@ -74524,7 +74524,7 @@ var World = class {
     }
     for (let i = 0; i < n - 1; i++) {
       const own = raised(i) || raised(i + 1) || dug(i) || dug(i + 1) || L.deck[i] || L.deck[i + 1];
-      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, loose9: looseRoad9(wy.tags), wid: wy.id, bk: o.bike ? 1 : 0, bl: BIKE_LANE(wy.tags) };
+      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: o.bike ? 1 : 0, bl: BIKE_LANE(wy.tags) };
       this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
     }
   }
@@ -75543,7 +75543,7 @@ var World = class {
       if (WALK.has(type)) continue;
       const pts = densify2(wy.geom.map(([la, lo]) => this.proj(la, lo)), 6);
       for (let i = 0; i < pts.length - 1; i++) {
-        const seg = { x0: pts[i][0], z0: pts[i][1], x1: pts[i + 1][0], z1: pts[i + 1][1], hw: w2 / 2, walk: false, name: "", type, tile: t2.key, bridge: false, y0: 0, y1: 0, _pre: true, loose9: looseRoad9(wy.tags), wid: wy.id };
+        const seg = { x0: pts[i][0], z0: pts[i][1], x1: pts[i + 1][0], z1: pts[i + 1][1], hw: w2 / 2, walk: false, name: "", type, tile: t2.key, bridge: false, y0: 0, y1: 0, _pre: true, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id };
         this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
       }
     }
@@ -75836,7 +75836,7 @@ var World = class {
           if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
           for (let i = 0; i < dp.length - 1; i++) {
             if (lying && (this.openAt(dp[i][0], dp[i][1]) || this.openAt(dp[i + 1][0], dp[i + 1][1]))) continue;
-            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, loose9: looseRoad9(wy.tags), wid: wy.id, bk: bike ? 1 : 0, bl: BIKE_LANE(tg) };
+            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: bike ? 1 : 0, bl: BIKE_LANE(tg) };
             this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
           }
         } else try {
@@ -77435,10 +77435,11 @@ var World = class {
     }
     return false;
   }
-  nearRoad(x, z, R5 = 3) {
+  nearRoad(x, z, R5 = 3, driving14=false) {
     let best = null, bd = 1e9;
     const ci = Math.floor(x / CELL2), cj = Math.floor(z / CELL2);
     for (let i = ci - R5; i <= ci + R5; i++) for (let j = cj - R5; j <= cj + R5; j++) for (const s of this.roadCells.get(cellKey(i, j)) || []) {
+      if(driving14&&!trafficRoad(s))continue;
       if (s.walk || s.type === "service" || s.type === "track") continue;
       const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez || 1;
       let k = ((x - s.x0) * ex + (z - s.z0) * ez) / l2;
@@ -82568,7 +82569,7 @@ var World = class {
     const dp = densify2([[plan.x0, plan.z0], [plan.x1, plan.z1]], 3);
     const ha = plan.y0 != null ? plan.y0 - y : this.elev.at(plan.x0, plan.z0), hb = this.elev.at(plan.x1, plan.z1), hump = Math.max(2.5, Math.min(9, L * (plan.water ? 0.06 : 0.075)));
     const hs = dp.map((p) => {
-      const k = hyp2(p[0] - plan.x0, p[1] - plan.z0) / L, a = Math.min(1, Math.sin(Math.PI * k) * 1.35);
+      const k = hyp2(p[0] - plan.x0, p[1] - plan.z0) / L, a = Math.sin(Math.PI*k);
       return ha + (hb - ha) * k + a * hump;
     });
     const H3 = (px, pz, i) => hs[i];
@@ -82584,8 +82585,7 @@ var World = class {
     const ss = [0];
     for (let i = 1; i < dp.length; i++) ss.push(ss[i - 1] + hyp2(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]));
     mk(planarUV(ribbon(dp, W_2, y, roadTint("#4f4d57", false), H3, true, { hw, code: (this.mkY ? 1 : 8) + 4 + 32 + 256 + 2048, at: () => [999, 0] }, ss), 9), this.roadMat, false);
-    mk(wallUV(bridgeSides(dp, W_2, hs, y), 4), this.concreteMat, true);
-    const pg = [];
+    const pg = [wallUV(bridgeSides(dp,W_2,hs,y),4)];
     let acc = 0;
     for (let i = 1; i < dp.length - 1; i++) {
       acc += hyp2(dp[i][0] - dp[i - 1][0], dp[i][1] - dp[i - 1][1]);
@@ -82593,7 +82593,11 @@ var World = class {
       acc = 0;
       const top = hs[i] + y - 1.2, bot = this.elev.at(dp[i][0], dp[i][1]) - 2.5;
       if (top - bot < 2.2) continue;
-      const b = new THREE33.BoxGeometry(1.3, top - bot, 1.3);
+      const b = new THREE33.BoxGeometry(1.2, top - bot, 1.25);
+      const pos14=b.attributes.position;
+      for(let k=0;k<pos14.count;k++)if(pos14.getY(k)>0)pos14.setX(k,pos14.getX(k)*2.65);
+      b.rotateY(Math.atan2(plan.x1-plan.x0,plan.z1-plan.z0));
+      b.computeVertexNormals();
       b.translate(dp[i][0], (top + bot) / 2, dp[i][1]);
       const nb = b.toNonIndexed();
       b.dispose();
@@ -82798,6 +82802,56 @@ var World = class {
     return null;
   }
 };
+// One record per mapped way, shared by its short render/physics segments.
+var wayRules14=new WeakMap();
+function flow14(t){
+  const v=String(t["oneway:motor_vehicle"]??t["oneway:vehicle"]??t.oneway??"").trim().toLowerCase();
+  if(/^(yes|1|true)$/.test(v))return 1;
+  if(v==="-1"||v==="reverse")return -1;
+  if(/^(no|0|false)$/.test(v))return 0;
+  return t.junction==="roundabout"||t.highway==="motorway"||t.highway==="motorway_link"?1:0;
+}
+function rule14(t){
+  let r=wayRules14.get(t);
+  if(r)return r;
+  const dir=flow14(t),lanes=Math.min(9,Math.max(1,parseInt(t.lanes)||(/^(trunk|motorway)$/.test(t.highway)&&dir?2:dir?1:2)));
+  const access=t.motorcar??t.motor_vehicle??t.vehicle??t.access;
+  const backward=Math.min(lanes-1,Math.max(1,parseInt(t["lanes:backward"])||(parseInt(t["lanes:forward"])?lanes-parseInt(t["lanes:forward"]):Math.floor(lanes/2))));
+  r={dir,lanes,backward,closed:/^(no|private|agricultural|forestry|customers|delivery|emergency|destination)$/.test(access)||/^(construction|proposed|raceway|bus_guideway|busway|pedestrian|steps|footway|cycleway|bridleway|path)$/.test(t.highway)||/^(alternating|reversible)$/.test(t.oneway),
+    limit14:0};
+  const speed=String(t.maxspeed||""),v=parseFloat(speed);
+  if(v>0&&v<=200)r.limit14=v*(/mph/i.test(speed)?.44704:1/3.6);
+  wayRules14.set(t,r);return r;
+}
+function joined14(s,dir,o,nd,back=false){
+  if(o._pre||o.rule14?.dir&&o.rule14.dir!==(back?-nd:nd))return false;
+  const gx=(dir>0?s.x1:s.x0)-(nd>0?o.x0:o.x1),gz=(dir>0?s.z1:s.z0)-(nd>0?o.z0:o.z1);
+  if(gx*gx+gz*gz>(s.built||o.built?2.1025:.1444))return false;
+  const a=dir>0?s.y1:s.y0,b=nd>0?o.y0:o.y1;
+  return !Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)<1.15;
+}
+function lane14(s,dir=1){
+  const r=s.rule14,w=s.hw||3;
+  if(r?.dir)return r.lanes===1?0:Math.max(0,Math.min(w-1.15,w/r.lanes*(r.lanes%2?2:1)));
+  if(r&&r.lanes>=3){
+    const sep=(2*r.backward/r.lanes-1)*w;
+    return Math.max(-w+1,Math.min(w-1,dir*sep+w/r.lanes));
+  }
+  return Math.max(0,Math.min(w-1.05,w/2,2.05));
+}
+// Round the lane offset through bends. Both sides of a junction use the
+// same average normal so a car cannot jump sideways when it changes edges.
+function corner14(a,lc){
+  const next=a.routeFor===a.seg&&a.route?.[0];
+  const w=Math.min(4.8,a.len*.5);
+  let t=0,x=a.dx,z=a.dz;
+  if(a.d<w&&a.prev14){t=.5*(1-a.d/w);x=a.prev14.dx;z=a.prev14.dz;}
+  else if(next&&a.d>a.len-w){t=.5*(1-(a.len-a.d)/w);x=next.dx;z=next.dz;}
+  a.offX14=-(a.dz+(z-a.dz)*t)*lc;
+  a.offZ14=(a.dx+(x-a.dx)*t)*lc;
+  return Math.atan2(a.dx+(x-a.dx)*t,a.dz+(z-a.dz)*t);
+}
+
 function soilTint13(tags){
   if(!tags||!looseRoad9(tags)||/^(grass|rock|woodchips)$/i.test(tags.surface))return "";
   switch((tags.surface||"").toLowerCase()){
@@ -83897,37 +83951,57 @@ function xingParts() {
   }
   return XING.parts;
 }
-function bridgeSides(pts, w2, hs, y, skip = null) {
-  const under = [], pos = [], col3 = [], hw = w2 / 2 + 0.25, c = new THREE33.Color("#9a958d"), cd = new THREE33.Color("#77736c");
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
-    let tx2 = b[0] - a[0], tz = b[1] - a[1];
-    const l = hyp2(tx2, tz) || 1;
-    tx2 /= l;
-    tz /= l;
-    const nx = -tz, nz = tx2;
-    for (const sd of [1, -1]) {
-      if (skip && skip((a[0] + b[0]) / 2 + nx * hw * sd, (a[1] + b[1]) / 2 + nz * hw * sd, (hs[i] + hs[i + 1]) / 2)) continue;
-      const ax = a[0] + nx * hw * sd, az = a[1] + nz * hw * sd, bx2 = b[0] + nx * hw * sd, bz = b[1] + nz * hw * sd, ya2 = hs[i] + y, yb2 = hs[i + 1] + y;
-      const quad = (p, q, r2, s2, cc) => {
-        pos.push(...p, ...q, ...r2, ...p, ...r2, ...s2, ...p, ...r2, ...q, ...p, ...s2, ...r2);
-        for (let k = 0; k < 12; k++) col3.push(cc.r, cc.g, cc.b);
-      };
-      quad([ax, ya2, az], [bx2, yb2, bz], [bx2, yb2 + 0.9, bz], [ax, ya2 + 0.9, az], c);
-      quad([ax, ya2 - 1.2, az], [bx2, yb2 - 1.2, bz], [bx2, yb2, bz], [ax, ya2, az], cd);
+function bridgeSides(pts,w2,hs,y,skip=null){
+  // Match the road ribbon's miters and keep junction cutouts per edge.
+  const hw=w2*.5, rows=[],pos=[],col=[], n=pts.length;
+  const stone=new THREE33.Color("#aba89f"),lip=new THREE33.Color("#ddd9ca"),
+        base=new THREE33.Color("#73777a"), shade=new THREE33.Color("#515962");
+  for(let i=0;i<n;i++){
+    const a=pts[Math.max(0,i-1)],p=pts[i],b=pts[Math.min(n-1,i+1)];
+    const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
+    let scale=1;
+    if(i&&i<n-1){
+      const ux=p[0]-a[0],uz=p[1]-a[1];
+      scale=Math.min(2.5,1/Math.max(.3,(ux*dx+uz*dz)/((Math.hypot(ux,uz)||1)*l)));
     }
-    const L1 = [a[0] + nx * hw, a[1] + nz * hw], R1 = [a[0] - nx * hw, a[1] - nz * hw], L2 = [b[0] + nx * hw, b[1] + nz * hw], R22 = [b[0] - nx * hw, b[1] - nz * hw], ya = hs[i] + y - 1.2, yb = hs[i + 1] + y - 1.2;
-    under.push([pos.length, tx2, tz]);
-    pos.push(L1[0], ya, L1[1], R1[0], ya, R1[1], R22[0], yb, R22[1], L1[0], ya, L1[1], R22[0], yb, R22[1], L2[0], yb, L2[1], L1[0], ya, L1[1], R22[0], yb, R22[1], R1[0], ya, R1[1], L1[0], ya, L1[1], L2[0], yb, L2[1], R22[0], yb, R22[1]);
-    for (let k = 0; k < 12; k++) col3.push(cd.r, cd.g, cd.b);
+    const row={x:p[0],z:p[1],h:hs[i]+y,nx:-dz/l*scale,nz:dx/l*scale,mask:3};
+    if(skip&&i<n-1){
+      const u=b[0]-p[0],v=b[1]-p[1],k=(hw+.25)/(Math.hypot(u,v)||1);
+      for(const sign of [1,-1])if(skip((b[0]+p[0])*.5-v*k*sign,(b[1]+p[1])*.5+u*k*sign,(hs[i]+hs[i+1])*.5))row.mask&=sign>0?2:1;
+    }
+    rows.push(row);
   }
-  const g = new THREE33.BufferGeometry();
-  g.setAttribute("position", new THREE33.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE33.Float32BufferAttribute(col3, 3));
+  const point=(p,d,h)=>[p.x+p.nx*d,p.h+h,p.z+p.nz*d];
+  function quad(a,b,c,d,low,high,reverse){
+    if(reverse){pos.push(...a,...c,...b,...a,...d,...c);}
+    else pos.push(...a,...b,...c,...a,...c,...d);
+    for(const m of reverse?[low,high,low,low,high,high]:[low,low,high,low,high,high])col.push(m.r,m.g,m.b);
+  }
+  for(let i=0;i<n-1;){
+    const a=rows[i];let j=i+1;
+    // Collapse straight spans only. Never change the driving surface.
+    while(j<n-1&&j-i<12&&rows[j].mask===a.mask){
+      const b=rows[j],c=rows[j+1],u=b.x-a.x,v=b.z-a.z,x=c.x-b.x,z=c.z-b.z;
+      const p=Math.hypot(u,v),q=Math.hypot(x,z);
+      if(u*x+v*z<=0||Math.abs(u*z-v*x)>.0001*p*q||Math.abs((b.h-a.h)*q-(c.h-b.h)*p)>.001*p*q||Math.hypot(b.nx-a.nx,b.nz-a.nz)>.001)break;
+      j++;
+    }
+    const b=rows[j],w=hw+.19;
+    for(const s of [1,-1]){
+      const guard=a.mask&(s>0?1:2),h=guard?.91:0;
+      const ao=point(a,w*s,h),bo=point(b,w*s,h);
+      quad(point(a,w*s,-1.2),point(b,w*s,-1.2),bo,ao,shade,guard?stone:base,s<0);
+      const ai=point(a,(hw-.055)*s,h),bi=point(b,(hw-.055)*s,h);
+      if(guard)quad(point(a,(hw-.14)*s,0),point(b,(hw-.14)*s,0),bi,ai,base,lip,s>0);
+      quad(ao,bo,bi,ai,stone,lip,s<0);
+    }
+    quad(point(a,w,-1.2),point(b,w,-1.2),point(b,-w,-1.2),point(a,-w,-1.2),base,base,true);
+    i=j;
+  }
+  const g=new THREE33.BufferGeometry();
+  g.setAttribute("position",new THREE33.Float32BufferAttribute(pos,3));
+  g.setAttribute("color",new THREE33.Float32BufferAttribute(col,3));
   g.computeVertexNormals();
-  /* the underside gets light bounced up off the street, like the sides do, instead of being pitch black */
-  const N = g.attributes.normal;
-  if (N) for (const [p, x, z] of under) for (let k = 0; k < 12; k++) N.array[p + k * 3] = x * 0.96, N.array[p + k * 3 + 1] = -0.28, N.array[p + k * 3 + 2] = z * 0.96;
   return g;
 }
 /* ---------- road markings, painted by the road's own shader (no extra shapes to draw) ----------
@@ -83957,7 +84031,7 @@ function mkJunctions(ways, proj) {
 function mkRoad(wy, type, w2, J3, sigs, yellow, proj) {
   const tg = wy.tags, rk = MK_RANK[type] ?? 0, link = /_link$/.test(type), ring = tg.junction === "roundabout" || tg.junction === "circular";
   if (!rk) return null;
-  const one = tg.oneway === "yes" || tg.oneway === "1" || tg.oneway === "true" || ring || type === "motorway" && tg.oneway !== "no" || type === "motorway_link" && tg.oneway !== "no";
+  const one = flow14(tg);
   const lanes = Math.max(1, Math.min(9, parseInt(tg.lanes, 10) || (one ? type === "motorway" || type === "trunk" ? 2 : 1 : rk > 1 ? 2 : 1))), nb = one ? 0 : Math.max(0, Math.min(lanes - 1, parseInt(tg["lanes:backward"], 10) || (parseInt(tg["lanes:forward"], 10) ? lanes - parseInt(tg["lanes:forward"], 10) : Math.floor(lanes / 2))));
   const fast = rk >= 5 || +String(tg.maxspeed || "").replace(/\D.*/, "") >= (yellow ? 45 : 80), edge = rk >= 5 || rk >= 3 && !link && w2 >= 8 && (fast || rk === 4), dash = yellow ? 0 : rk === 6 ? 3 : fast ? 2 : 1;
   const ctr = one || rk < 2 || nb < 1 ? 0 : lanes >= 4 ? 3 : yellow && rk >= 4 ? 3 : 1;
@@ -83975,7 +84049,7 @@ function mkRoad(wy, type, w2, J3, sigs, yellow, proj) {
     if (!lit && !end && top < rk) return;
     if (!lit && end && top < rk && O.length < 2) return;
     const r = Math.max(...O.map((q) => q.hw)) + 0.7, b = lit ? 2 : end && top > rk && !link && type !== "motorway" ? 1 : 0;
-    js.push({ s, r, a: b, d: one ? b === 2 ? 3 : 0 : b });
+    const opposite14=one ? b===2?3:0 : b; js.push({ s, r, a:one<0?opposite14:b, d:one<0?b:opposite14 });
   });
   return { hw: w2 / 2, code, at(q) {
     let e = 999, b = 0;
@@ -100344,7 +100418,7 @@ var FedForces = class {
   }
   // ---- jet cars on the roads ----
   roadOk(s) {
-    return s && !s.walk && s.type !== "track" && !s.rail;
+    return trafficRoad(s);
   }
   spawnCar(c) {
     const W3 = this.world;
@@ -100375,13 +100449,13 @@ var FedForces = class {
   }
   carSeg(u, sg, dir, k = 0) {
     u.seg = sg;
-    u.dir = dir;
+    u.dir = sg.rule14?.dir||dir;
     u.len = hyp2(sg.x1 - sg.x0, sg.z1 - sg.z0) || 1;
     u.d = u.len * k;
   }
   carPos(u) {
     const s = u.seg, k = u.dir > 0 ? u.d / u.len : 1 - u.d / u.len, x = s.x0 + (s.x1 - s.x0) * k, z = s.z0 + (s.z1 - s.z0) * k;
-    const dx = (s.x1 - s.x0) * u.dir, dz = (s.z1 - s.z0) * u.dir, lane = Math.min(1.7, (s.hw || 3) * 0.3);
+    const dx = (s.x1 - s.x0) * u.dir, dz = (s.z1 - s.z0) * u.dir, lane = lane14(s,u.dir)*(W2.lht?1:-1);
     u.x = x + dz / u.len * lane;
     u.z = z - dx / u.len * lane;
     const y = s.bridge && s.y0 != null ? s.y0 + (s.y1 - s.y0) * k : this.ground(u.x, u.z);
@@ -100396,12 +100470,10 @@ var FedForces = class {
     const s = u.seg, ex = u.dir > 0 ? s.x1 : s.x0, ez = u.dir > 0 ? s.z1 : s.z0, hx = (s.x1 - s.x0) * u.dir / u.len, hz = (s.z1 - s.z0) * u.dir / u.len, opts = [];
     for (const o of this.world.nearbySegs(ex, ez)) {
       if (o === s || !this.roadOk(o)) continue;
-      let nd;
-      if (hyp2(o.x0 - ex, o.z0 - ez) < 1.5) nd = 1;
-      else if (hyp2(o.x1 - ex, o.z1 - ez) < 1.5) nd = -1;
-      else continue;
-      const dx = (o.x1 - o.x0) * nd, dz = (o.z1 - o.z0) * nd, l = hyp2(dx, dz);
-      if (l < 0.5) continue;
+      const nd=(o.x0-ex)**2+(o.z0-ez)**2 <= (o.x1-ex)**2+(o.z1-ez)**2 ? 1:-1;
+    if(!joined14(s,u.dir,o,nd))continue;
+    const dx = (o.x1 - o.x0) * nd, dz = (o.z1 - o.z0) * nd, l = hyp2(dx, dz);
+      if (l < 0.08) continue;
       const dot = (dx * hx + dz * hz) / l;
       if (dot < -0.3) continue;
       let w2 = 0.4 + dot;
@@ -100415,6 +100487,7 @@ var FedForces = class {
       opts.push({ o, nd, w: w2 });
     }
     if (!opts.length) {
+      if(s.rule14?.dir)return false;
       this.carSeg(u, s, -u.dir, 0);
       return;
     }
@@ -100502,7 +100575,7 @@ var FedForces = class {
     let n = 0;
     while (u.d > u.len && n++ < 4) {
       const over = u.d - u.len;
-      this.carNext(u, me);
+      if(this.carNext(u, me)===false){u.sp=0;u.d=u.len;break;}
       u.d = Math.min(u.len, over);
     }
     this.carPos(u);
@@ -107600,7 +107673,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28m";
+var GAME_VER = "2026.12.28n";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -109632,7 +109705,7 @@ function trafficRoute(a) {
   let dist = a.len - a.d;
   for (const q of R5) dist += q ? q.len : 0;
   while (dist < 42 && R5.length < 10 && R5[R5.length - 1] !== null) {
-    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz, stay: a.stay, bus: a.bus, rig: a.rig } : a, nx = trafficNext(from);
+    const L = R5[R5.length - 1], from = L ? { seg: L.o, dir: L.nd, dx: L.dx, dz: L.dz, stay: a.stay, bus: a.bus, rig: a.rig,rider:a.rider,good:a.good } : a, nx = trafficNext(from);
     if (!nx) {
       R5.push(null);
       break;
@@ -109740,7 +109813,7 @@ function trafficCruise(seg) {
   return TRAFFIC_FAST.has(seg.type) ? 14 + r * 8 : TRAFFIC_MID.has(seg.type) ? 10 + r * 6 : 6 + r * 5;
 }
 function trafficRoad(s) {
-  return s && !s.walk && s.type !== "track";
+  return s && !s._pre && !s.rule14?.closed && !s.rail && !s.walk && s.type !== "track";
 }
 /* bicycles and e-scooters: a path made for them, when it's one they like */
 var bikeWay = (s) => !!(s && s.bk);
@@ -109771,12 +109844,20 @@ function spawnCyclist(pl, ctr) {
 }
 function setTrafficSeg(a, seg, dir) {
   const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = hyp2(dx, dz) || 1;
+  if(seg.rule14?.dir && dir!==seg.rule14.dir){
+    dir=seg.rule14.dir;
+    a.d=len-a.d;
+  }
+  if(a.seg && a.seg!==seg){
+    a.prev14 ||= {};
+    a.prev14.dx=a.dx;a.prev14.dz=a.dz;
+  }else a.prev14=null;
   a.seg = seg;
   a.dir = dir;
   a.len = len;
   a.dx = dx / len * dir;
   a.dz = dz / len * dir;
-  a.lane = Math.min(1.7, seg.hw * 0.32);
+  a.lane = lane14(seg,dir);
 }
 /* the game follows the PERSON, not the car: on foot, you're the centre that people and traffic gather round (the parked car
    still counts too) */
@@ -111516,7 +111597,7 @@ function busDrive(a, dt, target, reach) {
 /* one's called for a stop: it starts well back up the road and drives to you, along the street the stop's on */
 /* dep: the real departure it's running as, if it is one */
 function busSend(stop, dep) {
-  const r = world.nearRoad(stop.x, stop.z, 2);
+  const r = world.nearRoad(stop.x, stop.z, 2,true);
   if (!r) return false;
   const s0 = r.seg, l0 = hyp2(s0.x1 - s0.x0, s0.z1 - s0.z0) || 1, ux = (s0.x1 - s0.x0) / l0, uz = (s0.z1 - s0.z0) / l0, sd = W2.lht ? -1 : 1;
   const lat = ((stop.z - r.pz) * ux - (stop.x - r.px) * uz) * sd, first = lat >= 0 ? 1 : -1, go = (dir) => {
@@ -111524,7 +111605,7 @@ function busSend(stop, dep) {
     let far = dir > 0 ? hyp2(r.px - s0.x0, r.pz - s0.z0) : hyp2(s0.x1 - r.px, s0.z1 - r.pz), at = { seg: s0, dir: -dir, dx: -ux * dir, dz: -uz * dir, stay: 1, bus: "" };
     const seen = /* @__PURE__ */ new Set([s0]);
     while (far < 170 && L.length < 60) {
-      const n = trafficNext(at);
+      const n = trafficNext(at,true);
       if (!n || seen.has(n.o)) break;
       seen.add(n.o);
       const dx = (n.o.x1 - n.o.x0) * n.nd, dz = (n.o.z1 - n.o.z0) * n.nd, l = hyp2(dx, dz) || 1;
@@ -111536,7 +111617,8 @@ function busSend(stop, dep) {
     return { L, far };
   };
   let P = null;
-  for (const dir of stop.bi ? [first, -first] : [first]) for (let k = 0; k < 4; k++) {
+  if(!trafficRoad(s0))return false;
+  for (const dir of s0.rule14?.dir ? [s0.rule14.dir] : stop.bi ? [first, -first] : [first]) for (let k = 0; k < 4; k++) {
     const q = go(dir);
     if (!P || q.far > P.far) P = q;
     if (P.far >= 150) break;
@@ -111982,18 +112064,18 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
   for (let tries = 0; tries < 24; tries++) {
     const seg = mains.length && tries < 5 ? mains[Math.floor(Math.random() * mains.length)] : pick9(), len = hyp2(seg.x1 - seg.x0, seg.z1 - seg.z0);
     let d0 = len * (0.1 + Math.random() * 0.8);
-    let dir = Math.random() < 0.5 ? 1 : -1;
+    let dir = seg.rule14?.dir || (Math.random() < 0.5 ? 1 : -1);
     const k = dir > 0 ? d0 / len : 1 - d0 / len, x = seg.x0 + (seg.x1 - seg.x0) * k, z = seg.z0 + (seg.z1 - seg.z0) * k;
     const dp = hyp2(x - ctr.x, z - ctr.z);
     if (dp > R9 || !tileReadyAt(x, z)) continue;
     if (!trafficSafeSpot(x, z, pl)) continue;
     if (W2.traffic.some((t2) => hyp2(t2.car.x - x, t2.car.z - z) < 28)) continue;
     /* close by, not straight at you. Further ahead, more than half are coming the other way, as you'd expect */
-    if (dp > 160 && (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.7 && Math.random() < 0.3 && ((seg.x1 - seg.x0) * (ctr.x - x) + (seg.z1 - seg.z0) * (ctr.z - z)) * dir < 0) {
+    if (!seg.rule14?.dir && dp > 160 && (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.7 && Math.random() < 0.3 && ((seg.x1 - seg.x0) * (ctr.x - x) + (seg.z1 - seg.z0) * (ctr.z - z)) * dir < 0) {
       dir = -dir;
       d0 = len - d0;
     }
-    if (dp < 160) {
+    if (!seg.rule14?.dir && dp < 160) {
       const tx2 = (seg.x1 - seg.x0) / len * dir, tz = (seg.z1 - seg.z0) / len * dir;
       if (tx2 * (ctr.x - x) + tz * (ctr.z - z) > 0.7 * dp) {
         dir = -dir;
@@ -112083,19 +112165,17 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     return;
   }
 }
-function trafficNext(a) {
+function trafficNext(a,back14=false) {
   const s = a.seg, ex = a.dir > 0 ? s.x1 : s.x0, ez = a.dir > 0 ? s.z1 : s.z0, opts = [];
   for (const o of world.nearbySegs(ex, ez)) {
     if (o === s || !trafficRoad(o) && !(a.rider && a.rider !== "moto" && a.good && bikeWay(o))) continue;
-    let nd;
-    if (hyp2(o.x0 - ex, o.z0 - ez) < 1.5) nd = 1;
-    else if (hyp2(o.x1 - ex, o.z1 - ez) < 1.5) nd = -1;
-    else continue;
+    const nd=(o.x0-ex)**2+(o.z0-ez)**2 <= (o.x1-ex)**2+(o.z1-ez)**2 ? 1:-1;
+    if(!joined14(s,a.dir,o,nd,back14))continue;
     const dx = (o.x1 - o.x0) * nd, dz = (o.z1 - o.z0) * nd, l = hyp2(dx, dz);
-    if (l < 0.5) continue;
+    if (l < 0.08) continue;
     const dot = (dx * a.dx + dz * a.dz) / l;
-    if (dot < -0.3) continue;
-    opts.push({ o, nd, dot, w: (0.15 + dot + 0.3) * (a.rider && a.rider !== "moto" ? o.bk ? 14 : o.bl ? 5 : /^(motorway|trunk|primary)/.test(o.type || "") ? 0.05 : 1 : 1) * (dot > 0.9 ? a.stay ? 12 : 2.4 : 1) * (o.type === "service" ? 0.15 : 1) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
+    if(dot<-.8)continue;
+    opts.push({ o, nd, dot, w: Math.max(.08,.45+dot) * (a.rider && a.rider !== "moto" ? o.bk ? 14 : o.bl ? 5 : /^(motorway|trunk|primary)/.test(o.type || "") ? 0.05 : 1 : 1) * (dot > 0.9 ? a.stay ? 12 : 2.4 : 1) * (o.type === "service" ? 0.15 : 1) * (a.bus != null && world.busWays && world.busWays.get(o.wid) === a.bus ? 14 : 1) * (a.rig && /^(motorway|trunk|primary|secondary)/.test(o.type || "") ? 6 : 1) });
   }
   if (!opts.length) return null;
   let tot = 0;
@@ -112509,6 +112589,19 @@ function updateTraffic(dt) {
       if (f < -5.5 || P.t > 14) a.pass = null;
       else target = Math.min(target, P.t < 1.1 ? 2.2 : a.scared > 0 ? 13 : 7.5);
     }
+    if(!a.disabled){
+      trafficRoute(a);
+      if(a.seg.rule14?.limit14)target=Math.min(target,a.seg.rule14.limit14);
+      let d14=a.len-a.d;
+      for(const q of a.route){
+        if(!q||d14>32)break;
+        if(q.dot<.96){
+          const v=4+10*Math.max(0,q.dot)**3;
+          target=Math.min(target,Math.sqrt(v*v+8*d14));
+        }
+        d14+=q.len;
+      }
+    }
     if (a.pull) {
       target = 0;
       a.speed += (0 - a.speed) * Math.min(1, dt * 2.2);
@@ -112532,14 +112625,16 @@ function updateTraffic(dt) {
       target = 0;
     }
     a.stuck = a.speed < 0.4 && !a.hold ? a.stuck + dt : 0;
-    if (!a.disabled) trafficRoute(a);
+
     {
       const sd0 = W2.lht ? -1 : 1;
       a.sig = a.pull ? 0 : a.pass && a.pass.t < 3 ? -sd0 : a.yieldT > 0 || a.bsNear && a.speed > 0.5 ? sd0 : a.turnSig ? a.turnSig : a.sigHold > 0 ? a.sigHoldS : 0;
       if (a.sigHold > 0) a.sigHold -= dt;
     }
     a.d += a.speed * dt;
+    let hops14=0;
     while (a.d >= a.len) {
+      if(++hops14>24){a.d=a.len-.01;a.speed=0;break;}
       const planned = a.routeFor === a.seg && a.routeDir === a.dir && a.route && a.route.length, q3 = planned ? a.route.shift() : void 0;
       const over = a.d - a.len, nx = planned ? q3 ? { o: q3.o, nd: q3.nd, dot: q3.dot } : null : trafficNext(a);
       if (a.turnSig && q3 && q3.n >= 2) {
@@ -112549,7 +112644,7 @@ function updateTraffic(dt) {
       if (nx) {
         a.speed *= 0.65 + 0.35 * Math.max(0, nx.dot);
         const rest = planned ? a.route : null;
-        setTrafficSeg(a, nx.o, nx.nd);
+        a.end14=0;setTrafficSeg(a, nx.o, nx.nd);
         a.cruise = a.rider && a.rider !== "moto" ? a.cruise : trafficCruise(nx.o) * (a.rig ? 0.88 : 1);
         a.d = over;
         if (rest) {
@@ -112557,6 +112652,13 @@ function updateTraffic(dt) {
           a.routeFor = a.seg;
           a.routeDir = a.dir;
         }
+      } else if(a.seg.rule14?.dir){
+        // A tile edge can be temporary. Hold the last legal position and
+        // recheck for a newly streamed continuation before fading out.
+        a.d=a.len-.01; a.speed=0; a.route=null;a.routeFor=null;
+        a.end14=(a.end14||0)+dt;
+        if(a.end14>3&&!a.busR){a.doomed=true;a.fade=-1;}
+        break;
       } else if (near > 90) {
         a.doomed = true;
         a.fade = -1;
@@ -112571,11 +112673,14 @@ function updateTraffic(dt) {
     }
     const s = a.seg, sx = a.dir > 0 ? s.x0 : s.x1, sz = a.dir > 0 ? s.z0 : s.z1;
     const laneT = a.rider && a.rider !== "moto" ? a.seg.bk ? Math.min(0.75, a.seg.hw * 0.45) : Math.max(a.lane, (a.seg.hw || 3) - (a.seg.bl ? 0.7 : 0.9)) : a.pass ? a.pass.lane : a.pull || a.yieldT > 0 ? Math.min(a.lane + 6, Math.max(a.lane + 2.2, a.seg.hw + 0.8)) : a.bsNear ? Math.max(a.lane, (a.seg.hw || 3) - 1.5) : a.lane;
-    a.laneCur += (laneT - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
+    const bound14=Math.max(0,s.hw-(a.rider?.5:a.big||a.rig?1.25:1.02));
+    const aim14=a.pull&&!s.bridge?laneT:Math.max(-bound14,Math.min(bound14,laneT));
+    a.laneCur += (aim14 - a.laneCur) * Math.min(1, dt * (a.pull ? 1.2 : a.pass ? 1.6 : 3));
     const sd = W2.lht ? -1 : 1, lc = a.laneCur * sd;
-    const x = sx + a.dx * a.d - a.dz * lc, z = sz + a.dz * a.d + a.dx * lc, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
+    const turn14=corner14(a,lc);
+    const x = sx + a.dx * a.d + a.offX14, z = sz + a.dz * a.d + a.offZ14, q = a.d / a.len, k = a.dir > 0 ? q : 1 - q;
     const y = s.bridge ? s.y0 + (s.y1 - s.y0) * k : world.heightAt(x, z);
-    const ty = Math.atan2(a.dx, a.dz) - sd * (a.pull || a.pass ? Math.max(-0.3, Math.min(0.3, (laneT - a.laneCur) * 0.18)) * Math.min(1, a.speed / 4) : 0);
+    const ty = turn14 - sd * (a.pull || a.pass ? Math.max(-0.3, Math.min(0.3, (laneT - a.laneCur) * 0.18)) * Math.min(1, a.speed / 4) : 0);
     let diff = ty - car.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     car.yaw += diff * Math.min(1, dt * 6);
@@ -123139,7 +123244,7 @@ function rsqSpot9(x, z) {
   return p && tileReadyAt(p.x, p.z) ? { x: p.x, z: p.z } : null;
 }
 /* on along a road from one end of a stretch, always the straightest way, for about `need` metres */
-function rsqTrace9(s, x, z, dx, dz, need) {
+function rsqTrace9(s, x, z, dx, dz, need,back14=false) {
   const out = [], seen = /* @__PURE__ */ new Set([s]);
   let len = 0;
   for (let k = 0; k < 40 && len < need; k++) {
@@ -123157,7 +123262,7 @@ function rsqTrace9(s, x, z, dx, dz, need) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of world.roadCells.get(cellKey(ci + i, cj + j)) || []) {
       if (seen.has(q) || !trafficRoad(q)) continue;
       const a = hyp2(q.x0 - x, q.z0 - z) < 1.3, b = !a && hyp2(q.x1 - x, q.z1 - z) < 1.3;
-      if (!a && !b) continue;
+      if ((!a && !b)||!joined14(s,f?1:-1,q,a?1:-1,back14)) continue;
       const w2 = a ? 1 : -1, ql = hyp2(q.x1 - q.x0, q.z1 - q.z0) || 1, d = ((q.x1 - q.x0) * dx + (q.z1 - q.z0) * dz) * w2 / ql;
       if (d > bd) bd = d, best = q;
     }
@@ -123199,12 +123304,17 @@ function rsqWay9(q) {
     s = r;
   }
   if (!s) return null;
-  const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l = hyp2(ex, ez), k = Math.max(0, Math.min(1, ((q.x - s.x0) * ex + (q.z - s.z0) * ez) / (l * l))), px = s.x0 + ex * k, pz = s.z0 + ez * k, A = rsqTrace9(s, px, pz, ex / l, ez / l, 55), B2 = rsqTrace9(s, px, pz, -ex / l, -ez / l, 55), back = A.len > B2.len ? A : B2, on = back === A ? B2 : A;
+  const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l = hyp2(ex, ez), k = Math.max(0, Math.min(1, ((q.x - s.x0) * ex + (q.z - s.z0) * ez) / (l * l))), px = s.x0 + ex * k, pz = s.z0 + ez * k, dir14=s.rule14?.dir||1;
+  let back=rsqTrace9(s,px,pz,-dir14*ex/l,-dir14*ez/l,55,true),on=rsqTrace9(s,px,pz,dir14*ex/l,dir14*ez/l,55);
+  if(!s.rule14?.dir&&back.len<14){
+    back=rsqTrace9(s,px,pz,ex/l,ez/l,55,true);
+    on=rsqTrace9(s,px,pz,-ex/l,-ez/l,55);
+  }
   if (back.len < 14) return null;
   /* keep to the right, and well over if you, or the car you were in, are out in the road */
   const wide = hyp2(player.x - q.x, player.z - q.z) < 30 && segDist(player.x, player.z, s) < 3 ? 3.7 : bd < 2.6 ? 3 : Math.min(1.7, (s.hw || 3) * 0.45);
   const side = (P) => P.map((p, i) => {
-    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dl = hyp2(b[0] - a[0], b[1] - a[1]) || 1, o = wide;
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dl = hyp2(b[0] - a[0], b[1] - a[1]) || 1, o = Math.min(wide,Math.max(0,s.hw-1))*(W2.lht?-1:1);
     return [p[0] - (b[1] - a[1]) / dl * o, p[1] + (b[0] - a[0]) / dl * o];
   });
   const whole = side([...back.p.slice().reverse(), [px, pz], ...on.p]), at = back.p.length, inn = whole.slice(0, at + 1), out = whole.slice(at);
@@ -127207,7 +127317,7 @@ function backInTraffic(m, o) {
     const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = hyp2(dx, dz);
     if (L < 3) continue;
     const d = Math.max(0, Math.min(L, ((m.x - s.x0) * dx + (m.z - s.z0) * dz) / L)), off = hyp2(m.x - s.x0 - dx / L * d, m.z - s.z0 - dz / L * d);
-    if (!best || off < best.off) best = { s, d, L, off, dir: Math.sin(m.yaw) * dx + Math.cos(m.yaw) * dz >= 0 ? 1 : -1 };
+    if (!best || off < best.off) best = { s, d, L, off, dir: s.rule14?.dir || (Math.sin(m.yaw) * dx + Math.cos(m.yaw) * dz >= 0 ? 1 : -1) };
   }
   if (!best || best.off > 9) return false;
   const car = new Car("#ffffff", m.model), id = m.mesh.userData.npc9 || [0, 0];
