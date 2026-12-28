@@ -73024,6 +73024,138 @@ function hash4(n) {
   n = n ^ n >>> 15;
   return (n >>> 0) / 4294967296;
 }
+// Gate sites share the tile's static building batch. Keep source ways intact for cache reuse.
+function gateTag16(t){
+  return !!t && (t.historic==="city_gate"||t.building==="city_gate"||t.building==="gatehouse"&&!!t.historic||t["tower:type"]==="gate"||t.historic==="gate");
+}
+function gateNodes16(out,els,nodes){
+  out.portals16=[];
+  for(const e of els){
+    if(!gateTag16(e.tags)||e.type==="way")continue;
+    let p=e.type==="node"?e:e.center;
+    if(!p&&nodes&&e.members){
+      const m=e.members.find(m=>m.type==="way"&&m.role==="outer"),w=m&&out.find(w=>w.id===m.ref),a=w&&centroidLL(w.geom);
+      if(a)p={lat:a[0],lon:a[1]};
+    }
+    if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))out.portals16.push({tags:e.tags,geom:[[p.lat,p.lon]]});
+  }
+}
+function gatePlans16(W,tile,ways){
+  const sites=[],omit=new Set(),[kx,kz]=W.proj(50.064889,19.941361);
+  const inside=(x,z)=>Math.floor(x/TILE)===tile.i&&Math.floor(z/TILE)===tile.j;
+  const add=w=>{
+    const t=w.tags,ll=centroidLL(w.geom);if(!ll)return;
+    const [x,z]=W.proj(...ll),kr=Math.hypot(x-kx,z-kz)<24;
+    if(!gateTag16(t)&&!(kr&&/floria[ńn]|florian/i.test(t.name||t["name:pl"]||"")&&t.building))return;
+    const dup=sites.find(p=>Math.hypot(p.x-x,p.z-z)<5||kr&&p.kr);
+    if(dup){dup.tags={...t,...dup.tags};return;}
+    sites.push({x,z,kr,tags:t,source:w});
+  };
+  for(const w of ways)if(gateTag16(w.tags)||w.tags?.building&&/floria/i.test(w.tags.name||w.tags["name:pl"]||""))add(w);
+  for(const w of ways.portals16||[])add(w);
+  if(inside(kx,kz)&&!sites.some(p=>p.kr))sites.push({kr:true,x:kx,z:kz,tags:{}});
+  for(const p of sites){
+    let score=Infinity,fx=p.kr?.29:0,fz=p.kr?-.957:1,footprint,nearest=Infinity;
+    for(const w of ways){
+      const t=w.tags;if(!t||!w.geom?.length)continue;
+      if(t.highway&&t.area!=="yes"){
+        let a=W.proj(...w.geom[0]);
+        for(let i=1;i<w.geom.length;i++){
+          const b=W.proj(...w.geom[i]),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+          if(l>.2){
+            const k=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(l*l)));
+            const d=Math.hypot(a[0]+dx*k-p.x,a[1]+dz*k-p.z);
+            const rank=d-(t.tunnel==="building_passage"?4:0)-(WALK.has(t.highway)?1:0);
+            if(d<6&&rank<score){score=rank;fx=dx/l;fz=dz/l;p.path=t;}
+          }a=b;
+        }
+      }else if((t.building||w===p.source)&&w.geom.length>=4){
+        const poly=w.geom.map(q=>W.proj(...q)),bb=bbOf(poly);
+        const d=Math.hypot((bb.x0+bb.x1)/2-p.x,(bb.z0+bb.z1)/2-p.z);
+        if(bb.x1-bb.x0>42||bb.z1-bb.z0>42||!(w===p.source||pip3(p.x,p.z,poly)||d<2))continue;
+        if(d<nearest){footprint=poly;nearest=d;p.tags={...t,...p.tags};}
+        omit.add(w);
+      }
+    }
+    if(!p.path&&footprint){
+      let best=0;
+      for(let i=1;i<footprint.length;i++){
+        const a=footprint[i-1],b=footprint[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+        if(l>best){best=l;fx=-dz/l;fz=dx/l;}
+      }
+    }
+    if(p.kr&&fz>0){fx=-fx;fz=-fz;}
+    p.yaw=Math.atan2(fx,fz);
+    const extent=(u,v)=>{const a=footprint.map(([x,z])=>x*u+z*v);return Math.max(...a)-Math.min(...a)};
+    p.w=footprint?Math.max(5,Math.min(32,extent(fz,-fx))):p.kr?10:8;
+    p.d=footprint?Math.max(1,Math.min(24,extent(fx,fz))):p.kr?9:4;
+    p.h=p.kr?33:Math.max(5,Math.min(65,parseFloat(p.tags.height)||parseFloat(p.tags["building:levels"])*3.4||p.w*1.45));
+    p.closed=[p.tags,p.path].some(t=>t&&(/^(no|private)$/.test(t.foot??t.access)||t.locked==="yes"));
+  }
+  return {sites:sites.filter(p=>inside(p.x,p.z)),omit};
+}
+function gateBuild16(W,tile,p,batch){
+  const T=THREE33,parts=[],w=p.w,d=p.d,h=p.h,kr=p.kr,base=W.elev.at(p.x,p.z),cs=Math.cos(p.yaw),sn=Math.sin(p.yaw);
+  const stone="#b6aa94",sand="#d8cbb0",dark="#484039",brick="#984e38",copper="#45645e";
+  const r=Math.min(w*.34,h*.25,Math.max(1.15,(parseFloat(p.tags["opening:width"])||parseFloat(p.path?.width)||(kr?4.2:3.5))*.5));
+  const spring=Math.max(2.25,Math.min(h*.31,r*1.65)),top=kr?15.8:Math.max(spring+r+.45,h*.8);
+  function add(g,c,x=0,y=0,z=0){
+    const b=g.index?g.toNonIndexed():g;if(b!==g)g.dispose();
+    b.deleteAttribute("uv");b.clearGroups();b.translate(x,y,z);
+    const a=new Float32Array(b.attributes.position.count*3),color=new T.Color(c);
+    for(let i=0;i<a.length;i+=3)color.toArray(a,i);
+    b.setAttribute("color",new T.BufferAttribute(a,3));parts.push(b);
+  }
+  const box=(x,y,z,u,v,f,c)=>add(new T.BoxGeometry(u,v,f),c,x,y,z);
+  const shape=new T.Shape();shape.moveTo(-w/2,-.75);shape.lineTo(-r,-.75);shape.lineTo(-r,spring);
+  function arc(t,R){return [-R*Math.cos(t),spring+R*Math.sin(t)*(kr?1.18:1)];}
+  for(let i=1;i<=16;i++)shape.lineTo(...arc(i*Math.PI/16,r));
+  shape.lineTo(r,-.75);shape.lineTo(w/2,-.75);shape.lineTo(w/2,top);shape.lineTo(-w/2,top);shape.closePath();
+  add(new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false}),stone,0,0,-d/2);
+  for(const s of [-1,1]){
+    for(let i=0;i<16;i++){
+      const a=Math.PI*i/16,b=a+Math.PI/16,pts=[arc(a,r),arc(b,r),arc(b,r+.35),arc(a,r+.35)];
+      add(new T.ExtrudeGeometry(new T.Shape(pts.map(v=>new T.Vector2(...v))),{depth:.16,bevelEnabled:false}),i%3?sand:"#c4b498",0,0,s*d/2-.08);
+    }
+    for(const side of [-1,1])box(side*(r+.17),spring/2,s*d*.5,.34,spring,.19,sand);
+    for(let i=-2;i<=2;i++)box(i*w*.18,top-.58,s*d/2,.42,1.18,.75,sand);
+    if(kr){
+      box(0,8.6,s*d/2,2.2,2.65,.18,dark);
+      box(0,8.6,s*(d/2+.11),1.85,2.32,.09,sand);
+      if(s>0){
+        for(const side of [-1,1])add(new T.BoxGeometry(.75,.66,.11).rotateZ(side*.55),dark,side*.44,8.8,s*(d/2+.2));
+        box(0,8.52,d/2+.22,.42,1.28,.12,dark);
+      }else{
+        box(0,8.45,-d/2-.23,.66,1.28,.1,brick);
+        add(new T.SphereGeometry(.27,8,6),dark,0,9.22,-d/2-.19);
+      }
+      for(const a of [-1,1])box(a*w*.27,12,s*d*.5,.27,1.48,.09,dark);
+    }
+  }
+  box(0,top,0,w+.97,.48,d+.97,sand);
+  const H=kr?5.1:h-top;
+  box(0,top+H/2,0,w+.75,H,d+.75,kr||p.tags["building:material"]==="brick"?brick:stone);
+  for(const s of [-1,1])for(let i=-2;i<=2;i++){
+    box(i*w*.18,top+H*.54,s*(d/2+.385),.36,H*.39,.08,dark);
+    box(s*(w/2+.385),top+H*.54,i*d*.18,.08,H*.39,.36,dark);
+  }
+  box(0,top+H,0,w+1.12,.36,d+1.12,dark);
+  if(kr){
+    const levels=[[0,1],[.6,.94],[2,.56],[3.3,.38],[4,.47],[4.6,.5],[5.4,.34],[5.7,.23],[7.5,.23],[7.8,.32],[8.6,.36],[9.3,.21],[9.9,.04],[11.8,.014]];
+    const g=new T.LatheGeometry(levels.map(([y,k])=>new T.Vector2(k,y)),4).rotateY(Math.PI/4).scale((w+1.5)*.707,1,(d+1.5)*.707);
+    add(g,copper,0,top+H,0);
+    add(new T.SphereGeometry(.23,8,6),"#d6aa51",0,32.83,0);
+  }
+  if(p.closed)box(0,spring*.5,0,2*r,spring,.23,dark);
+  const mesh=mergeGeometries11(parts,false);for(const g of parts)g.dispose();
+  mesh.rotateY(p.yaw);mesh.translate(p.x,base,p.z);batch.push(mesh);
+  function solid(l,u,bot){
+    const poly=[[l,-d/2],[u,-d/2],[u,d/2],[l,d/2]].map(([x,z])=>[p.x+x*cs+z*sn,p.z-x*sn+z*cs]),bb=bbOf(poly);
+    W.addCell(W.bldCells,bb.x0,bb.z0,bb.x1,bb.z1,{...bb,poly,top:base+h,bot,tile:tile.key,arch16:bot!=null},tile);
+  }
+  solid(-w/2,-r);solid(r,w/2);solid(-r,r,p.closed?undefined:base+spring+r*.85);
+}
+
 function bbOf(poly) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const [x, z] of poly) {
@@ -75264,7 +75396,7 @@ var World = class {
     const span9=Math.min(.08,.025/Math.max(.25,Math.cos((n+s)*Math.PI/360)));
     const baseBB9="("+[Math.max(-90,s-.025),Math.max(-180,w2-span9),Math.min(90,n+.025),Math.min(180,e+span9)].map(v=>v.toFixed(5)).join(",")+")";
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -75282,6 +75414,7 @@ var World = class {
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.billboards = billboardsOf(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.geometry ? centroidLL(el.geometry.map((p) => [p.lat, p.lon])) : null);
     out.stops = stopsOf(j.elements);
+    gateNodes16(out,j.elements);
     out.gates = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.aeroway === "gate").map((el) => [el.lat, el.lon]);
     busesOf(j.elements, out, this);
     out.lamps = j.elements.filter((el) => el.type === "node" && el.tags && (el.tags.highway === "street_lamp" || el.tags.light_source === "lantern")).map((el) => [el.lat, el.lon]);
@@ -75301,7 +75434,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(gateTag16(t2)||t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -75314,6 +75447,7 @@ var World = class {
     out.pois = collectPois(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.billboards = billboardsOf(j.elements, (el) => el.type === "node" ? [el.lat, el.lon] : el.type === "way" ? centroidLL(el.nodes.map((id) => nodes.get(id)).filter(Boolean)) : null);
     out.stops = stopsOf(j.elements);
+    gateNodes16(out,j.elements,nodes);
     out.gates = j.elements.filter((el) => el.type === "node" && el.tags && el.tags.aeroway === "gate").map((el) => [el.lat, el.lon]);
     busesOf(j.elements, out, this);
     out.lamps = j.elements.filter((el) => el.type === "node" && el.tags && (el.tags.highway === "street_lamp" || el.tags.light_source === "lantern")).map((el) => [el.lat, el.lon]);
@@ -75424,6 +75558,16 @@ var World = class {
     }
   }
   buildTile(t2, ways, partial = false) {
+    const gates16=[];
+    try{
+      const plan=gatePlans16(this,t2,ways);
+      if(!partial)for(const p of plan.sites)gateBuild16(this,t2,p,gates16);
+      if(plan.omit.size){
+        const kept=ways.filter(w=>!plan.omit.has(w));
+        for(const k of Object.keys(ways))if(!/^\d+$/.test(k))kept[k]=ways[k];
+        ways=kept;
+      }
+    }catch(e){console.warn("[overpass] historic gates",e);}
     if (!partial) try {
       this.siteMap(t2, ways);
       const w0 = this.openWalks(t2, ways);
@@ -75516,7 +75660,7 @@ var World = class {
     } catch (e) {
     }
     const garPre = partial ? [] : ways.filter((w2) => w2.geom && w2.geom.length >= 4 && isGarage(w2.tags)).map((w2) => w2.geom.map(([la, lo]) => this.proj(la, lo)));
-    const majors = [], lotPolys = [], aisles = [], airWays = [], airStands = [], airBridges = [], terminals = [], mallAreas = [], bigBlds = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = [], areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
+    const majors = [], lotPolys = [], aisles = [], airWays = [], airStands = [], airBridges = [], terminals = [], mallAreas = [], bigBlds = [], railGeos = [], roadGeos = [], shoulderGeos = [], pathGeos = [], sideGeos = [], lineGeos = [], edgeGeos = [], bldGeos = gates16, areaGeos = [], trees = [], treeAreas = [], treeRows = [], spans = [];
     const Bs = newBuilders();
     let areaBB = null;
     const dumps = [];
@@ -82766,7 +82910,7 @@ var World = class {
     for (const list of [this.bldCells.get(ck), this.extraCells.get(ck)]) {
       if (!list) continue;
       for (const b of list) {
-        if (b.noCollide) continue;
+        if (b.noCollide||b.arch16&&y==null) continue;
         if (y != null && y > (b.top ?? this.elev.at(b.x0, b.z0) + 9)) continue;
         if (y != null && b.bot != null && y + 1.2 < b.bot) continue;
         if (x < b.x0 - rad || x > b.x1 + rad || z < b.z0 - rad || z > b.z1 + rad) continue;
@@ -107681,7 +107825,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28o";
+var GAME_VER = "2026.12.28p";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
