@@ -82811,6 +82811,14 @@ function flow14(t){
   if(/^(no|0|false)$/.test(v))return 0;
   return t.junction==="roundabout"||t.highway==="motorway"||t.highway==="motorway_link"?1:0;
 }
+// OSM numeric speed tags default to km/h. Physics uses metres per second.
+function posted15(value){
+  const m=/^\s*(\d+(?:\.\d+)?)\s*(mph|km\/h|kmh|kph|knots?)?\s*$/i.exec(value??"");
+  if(!m)return 0;
+  const unit=(m[2]||"").toLowerCase();
+  const v=Number(m[1])*(unit==="mph"?.44704:unit.startsWith("knot")?1852/3600:1/3.6);
+  return v>0&&v<=90?v:0;
+}
 function rule14(t){
   let r=wayRules14.get(t);
   if(r)return r;
@@ -82818,9 +82826,9 @@ function rule14(t){
   const access=t.motorcar??t.motor_vehicle??t.vehicle??t.access;
   const backward=Math.min(lanes-1,Math.max(1,parseInt(t["lanes:backward"])||(parseInt(t["lanes:forward"])?lanes-parseInt(t["lanes:forward"]):Math.floor(lanes/2))));
   r={dir,lanes,backward,closed:/^(no|private|agricultural|forestry|customers|delivery|emergency|destination)$/.test(access)||/^(construction|proposed|raceway|bus_guideway|busway|pedestrian|steps|footway|cycleway|bridleway|path)$/.test(t.highway)||/^(alternating|reversible)$/.test(t.oneway),
-    limit14:0};
-  const speed=String(t.maxspeed||""),v=parseFloat(speed);
-  if(v>0&&v<=200)r.limit14=v*(/mph/i.test(speed)?.44704:1/3.6);
+    limit14:posted15(t.maxspeed)||30*.44704};
+  if(t["maxspeed:forward"])r.forward15=posted15(t["maxspeed:forward"]);
+  if(t["maxspeed:backward"])r.backward15=posted15(t["maxspeed:backward"]);
   wayRules14.set(t,r);return r;
 }
 function joined14(s,dir,o,nd,back=false){
@@ -107673,7 +107681,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28n";
+var GAME_VER = "2026.12.28o";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -109808,9 +109816,9 @@ var trafficMi = (m) => {
   const i = TRAFFIC_MODELS.indexOf(m);
   return i >= 0 ? i : 300 + catList().findIndex((c) => c.id === m);
 };
-function trafficCruise(seg) {
-  const r = Math.random();
-  return TRAFFIC_FAST.has(seg.type) ? 14 + r * 8 : TRAFFIC_MID.has(seg.type) ? 10 + r * 6 : 6 + r * 5;
+function trafficCruise(seg,dir=1){
+  const r=seg.rule14;
+  return (dir<0?r?.backward15:r?.forward15)||r?.limit14||30*.44704;
 }
 function trafficRoad(s) {
   return s && !s._pre && !s.rule14?.closed && !s.rail && !s.walk && s.type !== "track";
@@ -109858,6 +109866,11 @@ function setTrafficSeg(a, seg, dir) {
   a.dx = dx / len * dir;
   a.dz = dz / len * dir;
   a.lane = lane14(seg,dir);
+  a.posted15=trafficCruise(seg,dir);
+  if(!a.rider||a.rider==="moto"){
+    a.cruise=a.posted15;
+    if(a.speed>a.cruise)a.speed=a.cruise;
+  }
 }
 /* the game follows the PERSON, not the car: on foot, you're the centre that people and traffic gather round (the parked car
    still counts too) */
@@ -111629,7 +111642,7 @@ function busSend(stop, dep) {
   trafficFadePrep(car);
   car.drvDue = false;
   car.lamps = trafficLamps(car);
-  const a = { stay: 1, car, d: 0.5, big: "bus", half: 6, bus: ref, speed: 0, cruise: trafficCruise(start.seg) * 0.8, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: 100, ci: 0 };
+  const a = { stay: 1, car, d: 0.5, big: "bus", half: 6, bus: ref, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: 100, ci: 0 };
   if (dep) a.depT = dep.t, a.depKey = stop.key;
   dressBig(car.mesh, "bus", dep && dep.to ? ref + "\u0001" + dep.to : ref, a.nid);
   busLamps(car, 6);
@@ -112088,7 +112101,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       const mb9 = kind === "moto" ? LITE9 > 1 ? "bike" : motoPick() : null, car = makeRiderCar(kind, col3, mb9 || void 0);
       const a = { car, d: d0, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, good: kind !== "moto" && Math.random() < 0.7 ? 1 : 0, mi: kind === "moto" ? mb9 === "bike" ? 200 : trafficMi(mb9) : kind === "bicycle" ? 201 : 202, ci: TRAFFIC_COLORS.indexOf(col3), rider: kind, half: 0 };
       setTrafficSeg(a, seg, dir);
-      a.cruise = kind === "moto" ? Math.min(trafficCruise(seg), 16) : kind === "bicycle" ? 4.5 + Math.random() * 1.5 : 5.5 + Math.random();
+      a.cruise = kind === "moto" ? a.posted15 : kind === "bicycle" ? 4.5 + Math.random() * 1.5 : 5.5 + Math.random();
       a.speed = a.cruise * 0.8;
       a.laneCur = a.lane;
       car.yaw = Math.atan2(a.dx, a.dz);
@@ -112124,7 +112137,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
     } catch (e) {
       big = null;
     }
-    const stay = (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.85, a = { stay, car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: trafficCruise(seg), laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: trafficMi(model2), half: 0, ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
+    const stay = (x - ctr.x) * Math.sin(ctr.yaw || 0) + (z - ctr.z) * Math.cos(ctr.yaw || 0) > dp * 0.85, a = { stay, car, d: d0, ...big ? { big, half: big === "bus" ? 6 : 10, bus: big === "bus" ? ref : null } : {}, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 0, fade: 1, stuck: 0, nid: ++W2.npcId, mi: trafficMi(model2), half: 0, ci: drug ? -1 : TRAFFIC_COLORS.indexOf(col3) };
     setTrafficSeg(a, seg, dir);
     if (cargo) {
       a.drug = cargo;
@@ -112142,11 +112155,9 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
       a.rig = rig;
       a.half = catShape(rigSpec(rig)).zf - 2.2;
       a.tail = rigTail(car);
-      a.cruise *= 0.88;
       a.mi = 110 + rigIds().indexOf(rig);
     }
     if (a.big) {
-      a.cruise *= a.big === "bus" ? 0.8 : 0.9;
       a.mi = a.big === "bus" ? 100 : 101;
     }
     a.speed = a.cruise * 0.8;
@@ -112591,10 +112602,13 @@ function updateTraffic(dt) {
     }
     if(!a.disabled){
       trafficRoute(a);
-      if(a.seg.rule14?.limit14)target=Math.min(target,a.seg.rule14.limit14);
+      target=Math.min(target,a.posted15);
       let d14=a.len-a.d;
       for(const q of a.route){
-        if(!q||d14>32)break;
+        if(!q||d14>42)break;
+        // Use the existing planned route to brake before a lower limit.
+        const nextLimit15=trafficCruise(q.o,q.nd);
+        if(nextLimit15<target)target=Math.min(target,Math.sqrt(nextLimit15*nextLimit15+7*Math.max(0,d14-a.speed*.25)));
         if(q.dot<.96){
           const v=4+10*Math.max(0,q.dot)**3;
           target=Math.min(target,Math.sqrt(v*v+8*d14));
@@ -112645,7 +112659,6 @@ function updateTraffic(dt) {
         a.speed *= 0.65 + 0.35 * Math.max(0, nx.dot);
         const rest = planned ? a.route : null;
         a.end14=0;setTrafficSeg(a, nx.o, nx.nd);
-        a.cruise = a.rider && a.rider !== "moto" ? a.cruise : trafficCruise(nx.o) * (a.rig ? 0.88 : 1);
         a.d = over;
         if (rest) {
           a.route = rest;
@@ -127322,7 +127335,7 @@ function backInTraffic(m, o) {
   if (!best || best.off > 9) return false;
   const car = new Car("#ffffff", m.model), id = m.mesh.userData.npc9 || [0, 0];
   car.mesh = m.mesh;
-  const a = { car, d: best.dir > 0 ? best.d : best.L - best.d, speed: 0, cruise: trafficCruise(best.s) * 1.15, laneCur: 0, py: null, alpha: 1, fade: 1, stuck: 0, nid: ++W2.npcId, mi: id[0], ci: id[1], half: 0, scared: 5 };
+  const a = { car, d: best.dir > 0 ? best.d : best.L - best.d, speed: 0, cruise: 0, laneCur: 0, py: null, alpha: 1, fade: 1, stuck: 0, nid: ++W2.npcId, mi: id[0], ci: id[1], half: 0, scared: 5 };
   setTrafficSeg(a, best.s, best.dir);
   const sx = best.dir > 0 ? best.s.x0 : best.s.x1, sz = best.dir > 0 ? best.s.z0 : best.s.z1;
   /* start from exactly where it's standing and ease back into the lane */
