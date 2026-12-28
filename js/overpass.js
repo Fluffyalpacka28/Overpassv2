@@ -29176,7 +29176,7 @@ var init_police = __esm({
           for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of w2.roadCells.get(cellKey(i, j)) || []) {
             if (seen.has(s)) continue;
             seen.add(s);
-            if (!this.c.roadOk(s) || hyp2(s.x1 - s.x0, s.z1 - s.z0) < 6) continue;
+            if (!this.c.roadOk(s) || !spawnSpan17(s)) continue;
             const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - R5.x, mz - R5.z);
             if (d < 110 || d > RR) continue;
             if (!this.drivable(mx,mz)) continue;
@@ -107825,7 +107825,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28p";
+var GAME_VER = "2026.12.28q";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -109963,6 +109963,12 @@ var trafficMi = (m) => {
 function trafficCruise(seg,dir=1){
   const r=seg.rule14;
   return (dir<0?r?.backward15:r?.forward15)||r?.limit14||30*.44704;
+}
+// The final road mesh is split every 4 m or less. A segment locates
+// the vehicle along the route, it need not contain the whole vehicle.
+function spawnSpan17(s){
+  const dx=s.x1-s.x0,dz=s.z1-s.z0;
+  return dx*dx+dz*dz>=.25;
 }
 function trafficRoad(s) {
   return s && !s._pre && !s.rule14?.closed && !s.rail && !s.walk && s.type !== "track";
@@ -112208,7 +112214,7 @@ function spawnTraffic(pl, ctr = player, cap2 = 1) {
   for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) for (const s of world.roadCells.get(cellKey(i, j)) || []) {
     if (seen.has(s)) continue;
     seen.add(s);
-    if (!trafficRoad(s) || hyp2(s.x1 - s.x0, s.z1 - s.z0) < 4) continue;
+    if (!trafficRoad(s) || !spawnSpan17(s)) continue;
     const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - ctr.x, mz - ctr.z);
     if (d < TRAFFIC_NEAR - 30 || d > R9 + 30) continue;
     if (!s.bridge && world.water.inside(mx, mz)) continue;
@@ -132003,7 +132009,7 @@ function emsSpawn(q) {
     if (seen.has(s)) continue;
     seen.add(s);
     const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2, d = hyp2(mx - q.x, mz - q.z);
-    if (!trafficRoad(s) || d < 90 || d > 260 || hyp2(s.x1 - s.x0, s.z1 - s.z0) < 6 || !tileReadyAt(mx, mz) || !s.bridge && world.water.inside(mx, mz)) continue;
+    if (!trafficRoad(s) || d < 90 || d > 260 || !spawnSpan17(s) || !tileReadyAt(mx, mz) || !s.bridge && world.water.inside(mx, mz)) continue;
     cand.push(s);
   }
   for (let k = 0; k < 14 && cand.length; k++) {
