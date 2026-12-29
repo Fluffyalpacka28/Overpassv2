@@ -50134,6 +50134,7 @@ function lmInterior(kind, o = {}) {
 }
 /* where each landmark's door is and what's behind it */
 var LM_INSIDE = {
+  krkstary: { k: "museum", shopName: "Museum shop" },
   pkin: { k: "tower", model: "#cbbd9f" }, varso: { k: "tower", model: "#7f95a6" }, zamek: { k: "castle", acc: "#c8202e" }, wilanow: { k: "palace", acc: "#c8202e" }, lazienki: { k: "palace", small: 1 },
   narodowy: { k: "arena", acc: "#c8202e" }, wawel: { k: "castle", acc: "#c8202e" }, wawelkat: { k: "church" }, mariacki: { k: "church", gold: "#e0b03a", ceil: "#2b3c7a" }, sukiennice: { k: "museum", shopName: "Amber & lace stalls" },
   ratusz: { k: "tower", small: 1, model: "#9a4030" }, barbakan: { k: "ruin" }, malbork: { k: "castle", acc: "#1a1a1a", acc2: "#f2ede4" }, moszna: { k: "palace", v: "fire" }, ksiaz: { k: "palace" }, niedzica: { k: "castle", small: 1 },
@@ -71459,6 +71460,1628 @@ function cardTexture(c) {
   return t2;
 }
 
+// js/krakow.js
+/* ---------- Kraków Główny, laid out like the real one. Level 0: five island platforms (1 beside the shopping centre … 5 beside the bus
+   station) fitted between the real tracks off the map, long dark canopies, the old station. Level +1: a car park on a deck right over
+   the tracks. Level -1: the station hall under the platforms. Level -2: the tram stop under that ---------- */
+var KG_LL = [50.0672, 19.9478];
+function kgXZ(w) {
+  try {
+    const c = w && !w.mw && w.proj && w.proj(KG_LL[0], KG_LL[1]);
+    return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? c : null;
+  } catch {
+    return null;
+  }
+}
+function kgNear(w, x, z, r) {
+  const c = kgXZ(w);
+  return !!c && Math.abs(x - c[0]) < r && Math.abs(z - c[1]) < r && hyp2(x - c[0], z - c[1]) < r;
+}
+/* the map's own plain boxes for what's built here by hand (the deck, the canopies, the hall) are left out: anything standing over the tracks */
+function kgFilter(w, t2, ways) {
+  const c = kgXZ(w), cx = (t2.i + 0.5) * TILE, cz = (t2.j + 0.5) * TILE;
+  if (!c || Math.abs(cx - c[0]) > 800 || Math.abs(cz - c[1]) > 800) return ways;
+  const R5 = [], near = (x, z, r) => hyp2(x - c[0], z - c[1]) < r;
+  for (const q of ways) {
+    const tg = q.tags;
+    if (!tg || tg.railway !== "rail" || !q.geom || tg.tunnel && tg.tunnel !== "no") continue;
+    const P = q.geom.map(([a, b]) => w.proj(a, b));
+    for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1], [bx2, bz] = P[i], n = Math.max(1, Math.ceil(hyp2(bx2 - ax, bz - az) / 7));
+      for (let k = 0; k <= n; k++) {
+        const x = ax + (bx2 - ax) * k / n, z = az + (bz - az) * k / n;
+        if (near(x, z, 420)) R5.push([x, z]);
+      }
+    }
+  }
+  if (!R5.length) return ways;
+  const drop = /* @__PURE__ */ new Set(), decks = [];
+  for (const q of ways) {
+    const tg = q.tags;
+    if (!tg || !q.geom || q.geom.length < 4) continue;
+    const roof = tg.building === "roof" || tg.man_made === "canopy" || tg.building === "carport", lot = tg.amenity === "parking";
+    if (!roof && !lot && !tg.building || tg.shop === "mall" || /galeria/i.test(tg.name || "")) continue;
+    const P = q.geom.map(([a, b]) => w.proj(a, b)).slice(0, -1);
+    let x = 0, z = 0;
+    for (const p of P) x += p[0] / P.length, z += p[1] / P.length;
+    if (!near(x, z, 380)) continue;
+    const over = R5.some((p) => pip3(p[0], p[1], P));
+    if (!over && !(roof && R5.some((p) => hyp2(p[0] - x, p[1] - z) < 9))) continue;
+    drop.add(q);
+    if (over && Math.abs(polyArea2(P)) > 1500) decks.push(P);
+  }
+  /* the lanes and footpaths painted on the real deck go with it */
+  if (decks.length) for (const q of ways) {
+    const tg = q.tags;
+    if (!tg || !tg.highway || !q.geom || !/^(service|footway|path|steps|pedestrian|corridor)$/.test(tg.highway) || !(parseFloat(tg.layer) > 0 || tg.bridge && tg.bridge !== "no" || tg.service === "parking_aisle")) continue;
+    const P = q.geom.map(([a, b]) => w.proj(a, b));
+    if (P.filter((p) => decks.some((D) => pip3(p[0], p[1], D))).length > P.length * 0.7) drop.add(q);
+  }
+  if (!drop.size) return ways;
+  const out = ways.filter((q) => !drop.has(q));
+  for (const k of Object.keys(ways)) if (!/^\d+$/.test(k)) out[k] = ways[k];
+  return out;
+}
+/* ---- where things go, worked out from the real tracks. Everything's in the station's own directions: x runs across the tracks (platform 1
+   to platform 5), z along them (toward the old station) ---- */
+function kgSurvey(w) {
+  const C2 = kgXZ(w);
+  if (!C2 || !w.trackLines) return null;
+  const [ax, az] = C2, L0 = [];
+  let a2 = 0, b2 = 0;
+  for (const L of w.trackLines.values()) {
+    if (L.kind !== "rail" || L.tunnel || !L.cum || !L.pts || L.pts.length < 2) continue;
+    let hit = false;
+    for (let i = 1; i < L.pts.length; i++) {
+      const p = L.pts[i - 1], q = L.pts[i], d = hyp2((p[0] + q[0]) / 2 - ax, (p[2] + q[2]) / 2 - az);
+      if (d > 360) continue;
+      hit = true;
+      if (d > 150) continue;
+      const ex = q[0] - p[0], ez = q[2] - p[2], l = hyp2(ex, ez) || 1;
+      a2 += (ex * ex - ez * ez) / l;
+      b2 += 2 * ex * ez / l;
+    }
+    if (hit) L0.push(L);
+  }
+  if (!L0.length || !a2 && !b2) return null;
+  const an = Math.atan2(b2, a2) / 2;
+  let ux = Math.cos(an), uz = Math.sin(an);
+  if (uz < 0) ux = -ux, uz = -uz;
+  const th = Math.atan2(ux, uz), c = Math.cos(th), s = Math.sin(th);
+  const lines = L0.map((L) => ({ id: L.id, svc: !!L.svc, P: L.pts.map((p) => {
+    const dx = p[0] - ax, dz = p[2] - az;
+    return [dx * c - dz * s, p[1], dx * s + dz * c];
+  }), cum: L.cum }));
+  /* which tracks you'd cross walking straight across at z, in order */
+  const cross = (z) => {
+    const O2 = [];
+    for (const L of lines) for (let i = 1; i < L.P.length; i++) {
+      const p = L.P[i - 1], q = L.P[i];
+      if (p[2] > z === q[2] > z) continue;
+      const k = (z - p[2]) / (q[2] - p[2]), x = p[0] + (q[0] - p[0]) * k;
+      if (Math.abs(x) < 120) O2.push({ x, y: p[1] + (q[1] - p[1]) * k, id: L.id, s: L.cum[i - 1] + (L.cum[i] - L.cum[i - 1]) * k, svc: L.svc });
+    }
+    O2.sort((a, b) => a.x - b.x);
+    for (let i = O2.length - 1; i > 0; i--) if (O2[i].x - O2[i - 1].x < 1.7) O2.splice(O2[i].svc ? i : i - 1, 1);
+    return O2;
+  };
+  const gaps = (z) => {
+    const T3 = cross(z), G4 = [];
+    for (let i = 1; i < T3.length; i++) {
+      const g = T3[i].x - T3[i - 1].x;
+      if (g >= 7 && g <= 18.5) G4.push({ a: T3[i - 1], b: T3[i], m: (T3[i].x + T3[i - 1].x) / 2 });
+    }
+    return G4;
+  };
+  let best = null;
+  for (let z = -90; z <= 90; z += 10) {
+    const G4 = gaps(z), n = Math.min(5, G4.length), sc2 = n * 100 - Math.abs(z);
+    if (n && (!best || sc2 > best.sc)) best = { sc: sc2, z, G: G4 };
+  }
+  if (!best) return null;
+  let G3 = best.G;
+  if (G3.length > 5) {
+    let bi = 0, bd = 1e9;
+    for (let i = 0; i + 5 <= G3.length; i++) {
+      const d = Math.abs(G3[i + 2].m) + (G3[i + 4].m - G3[i].m) * 0.3;
+      if (d < bd) bd = d, bi = i;
+    }
+    G3 = G3.slice(bi, bi + 5);
+  }
+  const z0 = best.z, P3 = [];
+  for (const g of G3) {
+    const S2 = [], add = (z, q) => S2.push({ z, l: q.a.x + 1.62, r: q.b.x - 1.62, y: (q.a.y + q.b.y) / 2 + 0.55, a: q.a, b: q.b });
+    add(z0, g);
+    for (const d of [1, -1]) {
+      let m = g.m, miss = 0;
+      for (let k = 1; k <= 26; k++) {
+        const z = z0 + d * k * 8, T3 = cross(z);
+        let hit = null;
+        for (let i = 1; i < T3.length; i++) {
+          const q = { a: T3[i - 1], b: T3[i], m: (T3[i].x + T3[i - 1].x) / 2 }, w3 = T3[i].x - T3[i - 1].x;
+          if (w3 >= 6 && w3 <= 20 && Math.abs(q.m - m) < 2.4) hit = q;
+        }
+        if (!hit) {
+          if (++miss > 1) break;
+          continue;
+        }
+        miss = 0;
+        m = hit.m;
+        add(z, hit);
+      }
+    }
+    S2.sort((a, b) => a.z - b.z);
+    if (S2[S2.length - 1].z - S2[0].z < 50) continue;
+    /* the edge runs smoothly, whatever the ground does under the rails */
+    for (let it = 0; it < 3; it++) for (let i = 1; i < S2.length - 1; i++) S2[i].y = (S2[i - 1].y + S2[i].y * 2 + S2[i + 1].y) / 4;
+    P3.push({ S: S2 });
+  }
+  if (!P3.length) return null;
+  P3.forEach((p, i) => p.n = i + 1);
+  let X0 = 1e9, X1 = -1e9, top = -1e9;
+  const HD = 62;
+  for (const p of P3) for (const q of p.S) if (Math.abs(q.z - z0) <= HD + 8) X0 = Math.min(X0, q.a.x), X1 = Math.max(X1, q.b.x), top = Math.max(top, q.y);
+  return { ax, az, th, c, s, z0, P: P3, X0: X0 - 4.6, X1: X1 + 4.6, HD, top: top + 6.6, cross, W: (lx, lz) => [ax + lx * c + lz * s, az - lx * s + lz * c] };
+}
+/* the platform at z: its edges and height */
+function kgAt(p, z) {
+  const S2 = p.S;
+  if (z <= S2[0].z) return S2[0];
+  for (let i = 1; i < S2.length; i++) if (z <= S2[i].z) {
+    const a = S2[i - 1], b = S2[i], k = (z - a.z) / (b.z - a.z || 1), m = (u, v) => u + (v - u) * k;
+    return { z, l: m(a.l, b.l), r: m(a.r, b.r), y: m(a.y, b.y) };
+  }
+  return S2[S2.length - 1];
+}
+/* a flat panel, corners in order as you look at it */
+function kgQ(A, key2, a, b, c, d, col3) {
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+  g.computeVertexNormals();
+  put2(A, key2, g, col3, 0, 0, 0);
+}
+/* ---- every sign, painted on one sheet ---- */
+var KG_SG = ["name", "hall", "park", "p1", "p2", "p3", "p4", "p5", "exit", "bus", "tix", "psc", "tram", "magda", "main", "gal", "sos", "tot", "s_pie", "s_book", "s_obw", "s_flow", "s_mark", "s_cafe", "s_bq", "s_gift", "stop", "dirs", "P", "plats", "city", "old"];
+var KG_ = {};
+function kgSheet() {
+  if (KG_.m) return KG_;
+  const cv = Object.assign(document.createElement("canvas"), { width: 2048, height: 1024 }), x = cv.getContext("2d"), R5 = {};
+  const T3 = (t2, px, py, s, col3 = "#fff", al = "left", max = 440, wt = 700) => {
+    x.font = `${wt} ${s}px Satoshi, Arial, sans-serif`;
+    x.fillStyle = col3;
+    x.textAlign = al;
+    x.textBaseline = "middle";
+    x.fillText(t2, px, py, max);
+  };
+  const two = (bg, a, b, ic, fg = "#fff", sb = "#b9cdf0") => (X, Y3) => {
+    x.fillStyle = bg;
+    x.fillRect(X, Y3, 508, 124);
+    const o = ic ? 106 : 26;
+    if (ic) x.strokeStyle = fg, x.lineWidth = 5, x.strokeRect(X + 18, Y3 + 26, 70, 70), T3(ic, X + 53, Y3 + 62, 46, fg, "center", 64);
+    T3(a, X + o, Y3 + 42, 40, fg, "left", 484 - o);
+    T3(b, X + o, Y3 + 87, 32, sb, "left", 484 - o, 500);
+  }, shop = (bg, a, fg = "#fff") => (X, Y3) => {
+    x.fillStyle = bg;
+    x.fillRect(X, Y3, 508, 124);
+    x.fillStyle = fg;
+    x.fillRect(X + 24, Y3 + 104, 460, 5);
+    T3(a, X + 254, Y3 + 56, 62, fg, "center", 460, 900);
+  }, B2 = "#14377d", D = {
+    name: (X, Y3) => (x.fillStyle = B2, x.fillRect(X, Y3, 508, 124), T3("Kraków Główny", X + 254, Y3 + 62, 68, "#fff", "center", 480)),
+    hall: two(B2, "hala dworcowa", "station hall", "↓"),
+    park: two(B2, "parking · poziom +1", "car park · level +1", "↑"),
+    exit: two(B2, "WYJŚCIE · EXIT", "Stare Miasto · Old Town · ul. Pawia", "↑"),
+    bus: two(B2, "dworzec autobusowy", "bus station · ul. Bosacka", "🚌"),
+    tix: two(B2, "kasy biletowe", "tickets", "🎫"),
+    psc: two(B2, "Centrum Obsługi Klienta", "Passenger Service Centre", "i"),
+    tram: two(B2, "tramwaj · poziom -2", "trams · level -2", "🚋"),
+    magda: two("#e07a1c", "TUNEL MAGDA", "perony 1–5 · platforms", "🚶", "#fff", "#fff1dc"),
+    main: (X, Y3) => (x.fillStyle = B2, x.fillRect(X, Y3, 508, 124), T3("KRAKÓW GŁÓWNY", X + 254, Y3 + 48, 58, "#fff", "center", 480, 900), T3("dworzec kolejowy · railway station", X + 254, Y3 + 96, 28, "#b9cdf0", "center", 480, 500)),
+    gal: two("#2b2f38", "Galeria Krakowska", "shopping centre · levels -1 to 2", "🛍"),
+    sos: (X, Y3) => (x.fillStyle = "#e2620f", x.fillRect(X, Y3, 508, 124), T3("SOS", X + 254, Y3 + 64, 92, "#fff", "center", 460, 900)),
+    tot: (X, Y3) => (x.fillStyle = "#f7f9fc", x.fillRect(X, Y3, 508, 124), x.fillStyle = B2, x.fillRect(X, Y3, 508, 34), T3("KRAKÓW GŁÓWNY", X + 254, Y3 + 18, 24, "#fff", "center"), T3("0  pociągi · trains", X + 24, Y3 + 54, 24, "#1b2a44"), T3("-1  hala · hall    -2  tramwaje", X + 24, Y3 + 80, 24, "#1b2a44"), T3("+1  parking", X + 24, Y3 + 106, 24, "#1b2a44")),
+    s_pie: shop("#a3231d", "PIEROGI PRĘDKO"), s_book: shop("#1d4a3c", "KSIĄŻKI PO DRODZE"), s_obw: shop("#e8b13a", "OBWARZANKI", "#4a2410"), s_flow: shop("#7a2f74", "KWIATY · FLOWERS"),
+    s_mark: shop("#0f7a43", "SUPER SAM"), s_cafe: shop("#3a251a", "KAWA NA TOR", "#f3dfbd"), s_bq: shop("#c4261d", "ZAPIEKANKA EXPRESS"), s_gift: shop("#d3352b", "PAMIĄTKI · GIFTS"),
+    stop: two("#1d62b7", "Dworzec Główny Tunel", "tramwaj · tram", "T"),
+    dirs: two("#1d62b7", "← Politechnika", "Rondo Mogilskie →", ""),
+    P: (X, Y3) => (x.fillStyle = "#1f5fc4", x.fillRect(X, Y3, 508, 124), T3("P", X + 70, Y3 + 66, 104, "#fff", "center", 100, 900), T3("parking dachowy", X + 136, Y3 + 42, 38, "#fff", "left", 350), T3("rooftop parking · drive on", X + 136, Y3 + 86, 28, "#cfe0ff", "left", 350, 500)),
+    plats: two(B2, "2 – 5 perony", "platforms", "🚆"),
+    city: two(B2, "ul. Pawia · Stare Miasto", "city exit · Old Town", "🏙"),
+    old: two("#5a4a34", "Stary Dworzec 1847", "the old station", "🏛", "#fff", "#eadfc8")
+  };
+  for (let k = 1; k < 6; k++) D["p" + k] = (X, Y3) => {
+    x.fillStyle = B2;
+    x.fillRect(X, Y3, 508, 124);
+    x.fillStyle = "#fff";
+    x.fillRect(X + 16, Y3 + 14, 96, 96);
+    T3(String(k), X + 64, Y3 + 66, 92, B2, "center", 90, 900);
+    T3("peron", X + 132, Y3 + 42, 46);
+    T3("platform", X + 132, Y3 + 88, 36, "#b9cdf0", "left", 340, 500);
+  };
+  KG_SG.forEach((k, i) => {
+    const X = i % 4 * 512, Y3 = (i >> 2) * 128;
+    D[k](X + 2, Y3 + 2);
+    R5[k] = [(X + 4) / 2048, 1 - (Y3 + 124) / 1024, (X + 508) / 2048, 1 - (Y3 + 4) / 1024];
+  });
+  const t2 = new THREE5.CanvasTexture(cv);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  KG_.R = R5;
+  KG_.m = new THREE5.MeshBasicMaterial({ map: t2, toneMapped: false });
+  /* the departure boards and the displays over the platforms: one more sheet, repainted as trains come and go */
+  const lc2 = KG_.cv = Object.assign(document.createElement("canvas"), { width: 1024, height: 1024 });
+  KG_.lx = lc2.getContext("2d");
+  KG_.lt = new THREE5.CanvasTexture(lc2);
+  KG_.lt.colorSpace = THREE5.SRGBColorSpace;
+  KG_.lt.generateMipmaps = false;
+  KG_.lt.minFilter = THREE5.LinearFilter;
+  KG_.lm = new THREE5.MeshBasicMaterial({ map: KG_.lt, toneMapped: false });
+  KG_.L = { dep: [0, 1 - 400 / 1024, 1, 1], arr: [0, 1 - 800 / 1024, 1, 1 - 400 / 1024] };
+  for (let k = 0; k < 10; k++) KG_.L["t" + (k + 1)] = [k % 5 * 0.2 + 2e-3, 1 - (800 + (k / 5 | 0) * 112 + 110) / 1024, k % 5 * 0.2 + 0.198, 1 - (802 + (k / 5 | 0) * 112) / 1024];
+  return KG_;
+}
+/* signs go up as flat panels: g.sg(which, width, height, x, y, z, facing) */
+function kgSigns() {
+  const mk = () => ({ P: [], U: [] }), S2 = mk(), L = mk(), Z3 = kgSheet();
+  const put9 = (o, r, w2, h, x, y, z, ry) => {
+    const cx = Math.cos(ry) * w2 / 2, cz = -Math.sin(ry) * w2 / 2, a = [x - cx, y - h / 2, z - cz], b = [x + cx, y - h / 2, z + cz], c = [x + cx, y + h / 2, z + cz], d = [x - cx, y + h / 2, z - cz];
+    o.P.push(...a, ...b, ...c, ...a, ...c, ...d);
+    o.U.push(r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[1], r[2], r[3], r[0], r[3]);
+  };
+  return {
+    sg: (k, w2, h, x, y, z, ry = 0) => put9(S2, Z3.R[k], w2, h, x, y, z, ry),
+    live: (k, w2, h, x, y, z, ry = 0) => put9(L, Z3.L[k], w2, h, x, y, z, ry),
+    into(g) {
+      for (const [o, m] of [[S2, Z3.m], [L, Z3.lm]]) if (o.P.length) {
+        const q = new THREE5.BufferGeometry();
+        q.setAttribute("position", new THREE5.Float32BufferAttribute(o.P, 3));
+        q.setAttribute("uv", new THREE5.Float32BufferAttribute(o.U, 2));
+        g.add(new THREE5.Mesh(q, m));
+      }
+    }
+  };
+}
+var KG_OR = "#e07a1c", KG_GR = "#8d9299", KG_TAN = "#b98d4a", KG_DK = "#33363c", KG_CAT = "#7d92a6";
+/* ---- one platform: paved top with a tactile line along both edges, orange columns, the long dark canopy, benches, signs ---- */
+function kgPlatform(w, V9, p, A, T3, bn) {
+  const S2 = p.S, B2 = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "solid", w2, h, d, x, y, z, c, ry), G4 = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "glow", w2, h, d, x, y, z, c, ry), zA = S2[0].z, zB = S2[S2.length - 1].z;
+  const band = (k0, k1, a, b, dy, col3) => {
+    /* a strip of paving between two lines (measured in from the left edge, or from the right one) */
+    for (let i = 1; i < S2.length; i++) {
+      const u = S2[i - 1], v = S2[i], X = (q, k, o) => k ? q.r - o : q.l + o;
+      kgQ(A, "solid", [X(v, k0, a), v.y + dy, v.z], [X(v, k1, b), v.y + dy, v.z], [X(u, k1, b), u.y + dy, u.z], [X(u, k0, a), u.y + dy, u.z], typeof col3 === "string" ? col3 : col3[i & 1]);
+    }
+  };
+  band(0, 1, 0, 0, 0, ["#a7a39b", "#9f9b93"]);
+  band(0, 0, 0, 0.32, 6e-3, "#dedad0");
+  band(1, 1, 0.32, 0, 6e-3, "#dedad0");
+  band(0, 0, 0.95, 1.35, 8e-3, "#e9bd2c");
+  band(1, 1, 1.35, 0.95, 8e-3, "#e9bd2c");
+  for (let i = 1; i < S2.length; i++) {
+    const u = S2[i - 1], v = S2[i];
+    kgQ(A, "solid", [u.l, u.y - 1.5, u.z], [v.l, v.y - 1.5, v.z], [v.l, v.y, v.z], [u.l, u.y, u.z], "#bdb8ac");
+    kgQ(A, "solid", [v.r, v.y - 1.5, v.z], [u.r, u.y - 1.5, u.z], [u.r, u.y, u.z], [v.r, v.y, v.z], "#bdb8ac");
+  }
+  /* a ramp down to the track at each end */
+  for (const [q, e] of [[S2[0], -1], [S2[S2.length - 1], 1]]) {
+    const y1 = q.y - 1, z1 = q.z + e * 6, a = [q.l, y1, z1], b = [q.r, y1, z1], c = [q.r, q.y, q.z], d = [q.l, q.y, q.z];
+    e > 0 ? kgQ(A, "solid", a, b, c, d, "#96928a") : kgQ(A, "solid", b, a, d, c, "#96928a");
+    kgQ(A, "solid", e > 0 ? [q.l, y1 - 0.6, q.z] : a, e > 0 ? a : [q.l, y1 - 0.6, q.z], d, d, "#a8a398");
+    kgQ(A, "solid", e > 0 ? b : [q.r, y1 - 0.6, q.z], e > 0 ? [q.r, y1 - 0.6, q.z] : b, c, c, "#a8a398");
+  }
+  /* what you walk on: one piece for every few steps of it, each tilted the way the platform runs */
+  const deck = (x0, y0, z0, x1, y1, z1, w2) => {
+    const l = hyp2(x1 - x0, z1 - z0) || 1, dx = (x1 - x0) / l, dz = (z1 - z0) / l, ux = dx * V9.c + dz * V9.s, uz = -dx * V9.s + dz * V9.c, [x, z] = V9.W((x0 + x1) / 2, (z0 + z1) / 2);
+    w.decks.push({ x, z, c: ux, s: -uz, hw: l / 2 + 0.05, hd: w2 / 2, h: y1 - y0, base: y0, slopeX: true, r: hyp2(l, w2) / 2 + 0.6, tile: V9.t2.key });
+  };
+  for (let i = 0; i < S2.length - 1; i += 3) {
+    const u = S2[i], v = S2[Math.min(S2.length - 1, i + 3)];
+    let w2 = 1e9;
+    for (let k = i; k <= Math.min(S2.length - 1, i + 3); k++) w2 = Math.min(w2, S2[k].r - S2[k].l);
+    deck((u.l + u.r) / 2, u.y, u.z, (v.l + v.r) / 2, v.y, v.z, Math.max(w2, (u.r - u.l + v.r - v.l) / 2));
+  }
+  for (const [q, e] of [[S2[0], -1], [S2[S2.length - 1], 1]]) deck((q.l + q.r) / 2, q.y - 1, q.z + e * 6, (q.l + q.r) / 2, q.y, q.z, q.r - q.l);
+  /* the roof over it: out in the open a low dark hipped canopy, under the car park a ribbed ceiling with golden curved edges */
+  const inD = (z) => Math.abs(z - V9.z0) < V9.HD + 1, prof = (q) => {
+    const m = (q.l + q.r) / 2, h = (q.r - q.l) / 2 + 0.75, y = q.y;
+    return [[m - h, y + 4.1], [m - h, y + 4.42], [m - h * 0.22, y + 5.75], [m + h * 0.22, y + 5.75], [m + h, y + 4.42], [m + h, y + 4.1]];
+  };
+  const cA = zA + 5, cB = zB - 5, step = 8;
+  for (let z = cA; z < cB - 0.5; z += step) {
+    const zz = Math.min(cB, z + step), a = kgAt(p, z), b = kgAt(p, zz), mid = (z + zz) / 2, m = (a.l + a.r + b.l + b.r) / 4, wd = (a.r - a.l + b.r - b.l) / 2, y = (a.y + b.y) / 2;
+    if (inD(mid)) {
+      const U = V9.top - 1.05;
+      for (let k = 0; k < 3; k++) B2(wd + 0.8, 0.16, 0.5, m, U - 0.05, z + (k + 0.5) * (zz - z) / 3, "#2a2c31");
+      for (const e of [-1, 1]) {
+        /* the golden panels curve up from over the platform's edge into the ceiling */
+        const x0 = m + e * (wd / 2 + 0.5), N3 = 4;
+        for (let k = 0; k < N3; k++) {
+          const t0 = k / N3 * Math.PI / 2, t1 = (k + 1) / N3 * Math.PI / 2, P0 = [x0 - e * (1 - Math.cos(t0)) * 1.8, y + 4.5 + Math.sin(t0) * (U - y - 4.5)], P1 = [x0 - e * (1 - Math.cos(t1)) * 1.8, y + 4.5 + Math.sin(t1) * (U - y - 4.5)], q = [[P0[0], P0[1], z], [P0[0], P0[1], zz], [P1[0], P1[1], zz], [P1[0], P1[1], z]], cl = k & 1 ? KG_TAN : "#c79a55";
+          kgQ(A, "solid", ...e > 0 ? q : [q[1], q[0], q[3], q[2]], cl);
+          kgQ(A, "solid", ...e > 0 ? [q[1], q[0], q[3], q[2]] : q, "#7f6438");
+        }
+      }
+      G4(0.22, 0.06, (zz - z) * 0.72, m - wd * 0.24, U - 0.18, mid, "#fff3d6");
+      G4(0.22, 0.06, (zz - z) * 0.72, m + wd * 0.24, U - 0.18, mid, "#fff3d6");
+    } else {
+      const F3 = prof(a), E = prof(b), cl = ["#24262a", "#3c4046", "#4a4e55", "#3c4046", "#24262a"];
+      for (let k = 0; k < 5; k++) kgQ(A, "solid", [F3[k][0], F3[k][1], z], [E[k][0], E[k][1], zz], [E[k + 1][0], E[k + 1][1], zz], [F3[k + 1][0], F3[k + 1][1], z], cl[k]);
+      kgQ(A, "solid", [F3[5][0], F3[5][1], z], [E[5][0], E[5][1], zz], [E[0][0], E[0][1], zz], [F3[0][0], F3[0][1], z], "#6a5d4c");
+      for (let k = 1; k < 4; k++) B2(wd + 1.3, 0.1, 0.14, m, y + 4.04, z + k * (zz - z) / 4, "#4a4036");
+      G4(0.2, 0.05, (zz - z) * 0.6, m, y + 4.02, mid, "#fff3d6");
+      if (z === cA || zz === cB) {
+        const Q2 = z === cA ? F3 : E, zq = z === cA ? z : zz, [q0, q1, q2, q3, q4, q5] = Q2.map((v) => [v[0], v[1], zq]);
+        for (const [i, j, k, l] of [[q0, q5, q4, q1], [q1, q4, q3, q2]]) z === cA ? kgQ(A, "solid", j, i, l, k, "#2b2d31") : kgQ(A, "solid", i, j, k, l, "#2b2d31");
+      }
+    }
+  }
+  /* columns: orange, with grey corners */
+  let ci = 0;
+  for (let z = cA + 4; z < cB - 2; z += 10, ci++) {
+    const q = kgAt(p, z), m = (q.l + q.r) / 2, wd = q.r - q.l, H3 = inD(z) ? V9.top - 1 - q.y : 4.4;
+    if (V9.clear(p, z)) continue;
+    B2(0.62, H3, 0.62, m, q.y + H3 / 2, z, KG_OR);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) B2(0.15, H3, 0.15, m + a * 0.27, q.y + H3 / 2, z + b * 0.27, KG_GR);
+    B2(0.8, 0.22, 0.8, m, q.y + 0.11, z, "#6b6f75");
+    if (inD(z)) B2(wd * 0.8, 0.3, 0.4, m, q.y + H3 - 0.22, z, "#50545a");
+    V9.cell(m, z, 0.66, 0.66, q.y - 0.4, q.y + H3);
+    const y = q.y;
+    if (ci % 3 === 0) for (const e of [-1, 1]) {
+      /* the station's name, facing each track */
+      const x = m + e * 0.36;
+      B2(0.05, 0.62, 2.5, x, y + 2.5, z, "#0d2658");
+      T3.sg("name", 2.4, 0.54, x + e * 0.035, y + 2.5, z, e * Math.PI / 2);
+    }
+    if (ci % 3 === 1) {
+      /* back-to-back benches between the columns */
+      const bz = z + 4.2;
+      if (bz < cB - 3 && !V9.clear(p, bz)) for (const e of [-1, 1]) {
+        B2(0.5, 0.07, 2.4, m + e * 0.36, y + 0.46, bz, "#3f7f4a");
+        B2(0.07, 0.5, 2.4, m + e * 0.06, y + 0.74, bz, "#2b5fa8");
+        for (const o of [-0.95, 0.95]) B2(0.42, 0.44, 0.08, m + e * 0.36, y + 0.22, bz + o, "#4a4e55");
+        for (const o of [-0.6, 0.6]) bn.push([m + e * 0.36, y + 0.48, bz + o, e]);
+      }
+    }
+    if (ci % 3 === 2) {
+      /* the hanging display: which track, what's next */
+      for (const [e, t2] of [[-1, p.n * 2 - 1], [1, p.n * 2]]) {
+        const x = m + e * Math.min(1.9, wd * 0.27);
+        B2(1.5, 0.92, 0.16, x, y + 3.2, z + 1.6, "#0f2f73");
+        for (const o of [-0.6, 0.6]) B2(0.04, 0.9, 0.04, x + o, y + 4.05, z + 1.6, "#9aa1a9");
+        for (const f of [1, -1]) T3.live("t" + t2, 1.4, 0.82, x, y + 3.2, z + 1.6 + f * 0.09, f > 0 ? 0 : Math.PI);
+      }
+    }
+    if (ci % 4 === 1) {
+      const z9 = z - 2.4;
+      if (!V9.clear(p, z9)) C9(0.24, 0.85, m, y + 0.43, z9, "#5a6068"), C9(0.26, 0.06, m, y + 0.88, z9, "#33363c");
+    }
+  }
+  function C9(r, h, x, y, z, c) {
+    cylY(A, "solid", r, h, x, y, z, c, 10);
+  }
+}
+/* ---- the way down to the hall in the middle of a platform, and the lift beside it. Gives back where you stand to use them ---- */
+function kgHood(V9, p, A, T3, zc, e, key2, sign9, tint = "#14377d", L = 6.4) {
+  const q = kgAt(p, zc), m = (q.l + q.r) / 2, y = q.y, W3 = Math.min(3, Math.max(1.9, q.r - q.l - 3.5)), B2 = (w2, h, d, x, y2, z, c) => box2(A, "solid", w2, h, d, x, y2, z, c), zf = zc + e * L / 2;
+  /* a glass box with a sloping lid; the steps drop away into the light inside it */
+  for (const s of [-1, 1]) {
+    B2(0.08, 0.5, L, m + s * W3 / 2, y + 0.25, zc, "#7f868e");
+    box2(A, "glass", 0.05, 2.2, L, m + s * W3 / 2, y + 1.5, zc, "#fff");
+    for (let k = 0; k <= 3; k++) B2(0.09, 2.7, 0.09, m + s * W3 / 2, y + 1.35, zc - L / 2 + k * L / 3, "#5d646c");
+  }
+  B2(W3 + 0.3, 0.14, L + 0.5, m, y + 2.74, zc, "#5d646c");
+  B2(W3, 2.6, 0.1, m, y + 1.3, zc - e * L / 2, "#7f868e");
+  const n = 7;
+  for (let k = 0; k < n; k++) {
+    const z = zf - e * (0.55 + k * 0.42), h = 0.5 * (1 - k / n);
+    B2(W3 - 0.2, 0.03, 0.4, m, y + 0.02 + h * 0.02, z, k & 1 ? "#3b3f45" : "#6c727a");
+    B2(W3 - 0.2, 0.035, 0.07, m, y + 0.03, z + e * 0.19, "#e9bd2c");
+  }
+  box2(A, "glow", W3 - 0.25, 2.2, 0.05, m, y + 1.2, zf - e * 3.6, "#fff0d2");
+  for (const s of [-1, 1]) B2(0.12, 0.9, 3.2, m + s * (W3 / 2 - 0.16), y + 0.5, zf - e * 1.8, "#1d1f23");
+  B2(W3 + 0.3, 0.7, 0.16, m, y + 3.1, zf, tint);
+  T3.sg(sign9, Math.min(2.7, W3 + 0.1), 0.62, m, y + 3.1, zf + e * 0.09, e > 0 ? 0 : Math.PI);
+  T3.sg(sign9, Math.min(2.7, W3 + 0.1), 0.62, m, y + 3.1, zf - e * 0.09, e > 0 ? Math.PI : 0);
+  V9.cell(m, zc - e * 0.25, W3 + 0.1, L - 0.5, y - 0.4, y + 3);
+  return V9.gate(key2, m, y, zf + e * 0.1, 0, e);
+}
+function kgLift(V9, x, y, z, A, T3, e, key2, sign9) {
+  const B2 = (w2, h, d, a, b, c, col3) => box2(A, "solid", w2, h, d, x + a, y + b, z + c, col3);
+  box2(A, "glass", 1.9, 2.6, 1.9, x, y + 1.35, z, "#fff");
+  for (const a of [-1, 1]) for (const b of [-1, 1]) B2(0.12, 2.8, 0.12, a * 0.95, 1.4, b * 0.95, "#5d646c");
+  B2(2.1, 0.18, 2.1, 0, 2.8, 0, "#5d646c");
+  B2(1.5, 2.2, 0.06, 0, 1.12, e * 0.97, "#b9c0c7");
+  B2(0.03, 2.2, 0.08, 0, 1.12, e * 0.98, "#4a4e55");
+  box2(A, "glow", 0.12, 0.3, 0.04, x + 0.88, y + 1.2, z + e * 1.02, "#7dff9a");
+  T3.sg(sign9, 1.9, 0.46, x, y + 3.12, z + e * 0.98, e > 0 ? 0 : Math.PI);
+  T3.sg(sign9, 1.9, 0.46, x, y + 3.12, z + e * 0.96, e > 0 ? Math.PI : 0);
+  V9.cell(x, z, 2.1, 2.1, y - 0.4, y + 2.9);
+  return V9.gate(key2, x, y, z + e * 1.05, 0, e);
+}
+/* ---- level +1: the deck over the tracks, full of parked cars ---- */
+function kgDeck(w, V9, A, T3, g) {
+  const { X0, X1, z0, HD, top } = V9, W3 = X1 - X0, xm = (X0 + X1) / 2, B2 = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "solid", w2, h, d, x, y, z, c, ry), D = HD * 2;
+  B2(W3, 0.9, D, xm, top - 0.46, z0, "#5c6066");
+  B2(W3 - 0.8, 0.02, D - 0.8, xm, top + 0.012, z0, "#7b7f84");
+  /* ribs underneath, so it isn't one flat slab from the platforms */
+  for (let z = z0 - HD + 4; z < z0 + HD; z += 8) B2(W3 - 0.4, 0.35, 0.7, xm, top - 1.05, z, KG_DK);
+  for (const e of [-1, 1]) {
+    B2(0.3, 1.25, D, xm + e * (W3 / 2 - 0.15), top + 0.18, z0, "#c3c7cb");
+    B2(W3, 1.25, 0.3, xm, top + 0.18, z0 + e * (HD - 0.15), "#c3c7cb");
+    B2(0.09, 0.09, D, xm + e * (W3 / 2 - 0.15), top + 1.16, z0, "#8a9097");
+    B2(W3, 0.09, 0.09, xm, top + 1.16, z0 + e * (HD - 0.15), "#8a9097");
+    B2(0.06, 0.7, D, xm + e * (W3 / 2 + 0.03), top - 0.5, z0, "#3f6fb0");
+    V9.cell(xm + e * (W3 / 2 - 0.15), z0, 0.35, D, top - 0.6, top + 1.2);
+    V9.cell(xm, z0 + e * (HD - 0.15), W3, 0.35, top - 0.6, top + 1.2);
+    /* it stands on a row of posts down each side as well as on the platforms' own columns */
+    for (let z = z0 - HD + 3; z <= z0 + HD - 2; z += 11.6) {
+      const x = xm + e * (W3 / 2 - 0.7), [wx, wz] = V9.W(x, z);
+      if (w.onRoad(wx, wz, 0.9)) continue;
+      const gy = V9.gy(x, z), h = top - 0.9 - gy + 1;
+      B2(0.8, h, 0.8, x, top - 0.9 - h / 2, z, "#9aa0a6");
+      V9.cell(x, z, 0.85, 0.85, gy - 1, top - 1);
+    }
+  }
+  const [dx, dz] = V9.W(xm, z0);
+  w.decks.push({ x: dx, z: dz, c: V9.c, s: V9.s, hw: W3 / 2, hd: HD, h: 0, base: top + 0.02, multi: true, r: hyp2(W3, D) / 2 + 1, tile: V9.t2.key });
+  /* the grey metal barrel vaults where each platform's canopy comes out from under it */
+  for (const p of V9.P) for (const e of [-1, 1]) {
+    const z1 = z0 + e * HD, q = kgAt(p, z1 + e * 4);
+    if (z1 + e * 9 < p.S[0].z || z1 + e * 9 > p.S[p.S.length - 1].z) continue;
+    const m = (q.l + q.r) / 2, R5 = Math.min(6.4, (q.r - q.l) / 2 + 1.6), y = q.y + 4.2, H3 = Math.max(3.2, top + 1.6 - y), N3 = 9, L = 9.5, za = Math.min(z1 - e * 0.2, z1 + e * L), zb = Math.max(z1 - e * 0.2, z1 + e * L), at = (k, r = 1) => [m - Math.cos(k / N3 * Math.PI) * R5 * r, y + Math.sin(k / N3 * Math.PI) * H3 * r];
+    for (let k = 0; k < N3; k++) {
+      const a = at(k), b = at(k + 1), c = at(k, 0.95), d = at(k + 1, 0.95);
+      kgQ(A, "solid", [a[0], a[1], za], [a[0], a[1], zb], [b[0], b[1], zb], [b[0], b[1], za], k & 1 ? "#a4abb2" : "#959da5");
+      kgQ(A, "solid", [c[0], c[1], zb], [c[0], c[1], za], [d[0], d[1], za], [d[0], d[1], zb], KG_TAN);
+      for (const [z, f] of [[za, -1], [zb, 1]]) f > 0 ? kgQ(A, "solid", [c[0], c[1], z], [d[0], d[1], z], [b[0], b[1], z], [a[0], a[1], z], "#7f868e") : kgQ(A, "solid", [d[0], d[1], z], [c[0], c[1], z], [a[0], a[1], z], [b[0], b[1], z], "#7f868e");
+    }
+    for (let k = 1; k < 5; k++) {
+      const zz = za + (zb - za) * k / 5;
+      for (let j = 0; j < N3; j++) {
+        const a = at(j, 1.012), b = at(j + 1, 1.012);
+        kgQ(A, "solid", [a[0], a[1], zz - 0.07], [a[0], a[1], zz + 0.07], [b[0], b[1], zz + 0.07], [b[0], b[1], zz - 0.07], "#6d757d");
+      }
+    }
+  }
+  /* bays: pairs of rows nose to nose, a lane each side. Kept clear: the lift houses, and the lane the ramp comes up into */
+  const slot = [], mod = 17, nM = Math.max(1, Math.floor((W3 - 5) / mod)), x0 = xm - nM * mod / 2, hz = V9.lz, line2 = (x, z, w2, d) => B2(w2, 0.012, d, x, top + 0.03, z, "#e6e8ea");
+  const busy = (x, z) => V9.P.some((p) => {
+    const q = kgAt(p, hz);
+    return Math.abs(x - (q.l + q.r) / 2) < 5.6 && Math.abs(z - hz) < 6;
+  }) || x > X1 - 12 && Math.abs(z - (z0 - HD + 12)) < 9;
+  for (let k = 0; k < nM; k++) for (const e of [-1, 1]) {
+    const x = x0 + (k + 0.5) * mod + e * 2.6;
+    for (let z = z0 - HD + 7, i = 0; z < z0 + HD - 6; z += 2.65, i++) {
+      line2(x, z - 1.32, 4.9, 0.1);
+      if (busy(x, z)) continue;
+      const h = Math.abs(Math.sin(k * 91.7 + e * 13.1 + i * 7.77) * 43758.5) % 1;
+      if (h < (V9.lo ? 0.42 : 0.72)) slot.push([x + (h * 7 % 1 - 0.5) * 0.4, z, (h * 13 % 1 > 0.5 ? 1 : -1) * Math.PI / 2 + (h * 29 % 1 - 0.5) * 0.05, h]);
+    }
+  }
+  const cg = kgCarGeo(), im = new THREE5.InstancedMesh(cg, airMats().solid, slot.length), M2 = new THREE5.Matrix4(), col3 = new THREE5.Color(), PAL = ["#f2f3f4", "#1c1e22", "#8d9299", "#c9ccd0", "#a3161c", "#1d3f7a", "#5a6068", "#e9e4d6", "#2f5140", "#c86a1e", "#3a3d42", "#7fa3c4"];
+  slot.forEach(([x, z, ry, h], i) => {
+    M2.makeRotationY(ry).setPosition(x, top + 0.03, z);
+    im.setMatrixAt(i, M2);
+    im.setColorAt(i, col3.set(PAL[Math.floor(h * 97) % PAL.length]));
+    V9.cell(x, z, 4.3, 1.8, top - 0.4, top + 1.35);
+  });
+  im.castShadow = im.receiveShadow = true;
+  im.computeBoundingSphere && im.computeBoundingSphere();
+  g.add(im);
+  /* lamps, and a lift house over each platform */
+  for (let k = 0; k <= nM; k++) for (const z of [z0 - HD * 0.62, z0, z0 + HD * 0.62]) {
+    const x = Math.max(X0 + 1.4, Math.min(X1 - 1.4, x0 + k * mod));
+    cylY(A, "solid", 0.08, 6, x, top + 3, z, "#6b7178", 6);
+    for (const e of [-1, 1]) B2(1.1, 0.1, 0.3, x + e * 0.6, top + 6, z, "#4a4e55"), box2(A, "glow", 0.8, 0.04, 0.22, x + e * 0.65, top + 5.93, z, "#fff3d6");
+  }
+  for (const p of V9.P) {
+    const q = kgAt(p, hz), x = (q.l + q.r) / 2, y = top + 0.03;
+    B2(4.6, 0.24, 6.4, x, y + 3.1, hz, "#4a4e55");
+    B2(4.1, 3, 5.8, x, y + 1.5, hz - 0.01, "#b7bdc3");
+    for (const e of [-1, 1]) {
+      box2(A, "glow", 1.9, 2.2, 0.04, x, y + 1.15, hz + e * 2.92, "#fff0d2");
+      B2(0.06, 2.2, 0.08, x, y + 1.15, hz + e * 2.93, "#4a4e55");
+      T3.sg("p" + p.n, 2.3, 0.56, x, y + 2.66, hz + e * 2.93, e > 0 ? 0 : Math.PI);
+      B2(0.07, 1.6, 3.6, x + e * 2.07, y + 1.7, hz, "#3a5f86");
+    }
+    V9.cell(x, hz, 4.2, 5.9, top - 0.4, y + 3.2);
+    V9.gate("h" + p.n, x, y, hz + 2.95, 0, 1);
+  }
+}
+/* a parked car, small and simple: white where it takes its paint, dark glass, dark wheels */
+function kgCarGeo() {
+  if (KG_.car) return KG_.car.clone();
+  const A = Acc(), X = (pts, w2, c) => {
+    /* a side outline pushed out across the car, narrower toward the top */
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], wa = a[2] || w2, wb = b[2] || w2;
+      kgQ(A, "solid", [wa / 2, a[1], a[0]], [wb / 2, b[1], b[0]], [-wb / 2, b[1], b[0]], [-wa / 2, a[1], a[0]], c);
+    }
+    for (const s of [1, -1]) for (let i = 1; i < n - 1; i++) {
+      const q = [pts[0], pts[i], pts[i + 1]].map((p) => [s * (p[2] || w2) / 2, p[1], p[0]]);
+      s > 0 ? kgQ(A, "solid", q[0], q[2], q[1], q[1], c) : kgQ(A, "solid", q[0], q[1], q[2], q[2], c);
+    }
+  };
+  X([[-2.1, 0.32], [-2.12, 0.86, 1.66], [2, 0.8, 1.6], [2.12, 0.55], [2.06, 0.3]].reverse(), 1.76, "#ffffff");
+  X([[-1.75, 0.84, 1.62], [-1.3, 1.36, 1.3], [0.35, 1.38, 1.3], [1.15, 0.82, 1.6]].reverse(), 1.5, "#12161b");
+  kgQ(A, "solid", [-0.63, 1.395, 0.36], [0.63, 1.395, 0.36], [0.62, 1.375, -1.28], [-0.62, 1.375, -1.28], "#ffffff");
+  for (const s of [-1, 1]) {
+    for (const z of [-1.28, 1.32]) {
+      /* wheels: just the round face you can see */
+      const O2 = [];
+      for (let k = 0; k < 8; k++) O2.push([s * 0.885, 0.31 + Math.cos(k * Math.PI / 4) * 0.31, z + Math.sin(k * Math.PI / 4) * 0.31]);
+      for (let k = 1; k < 7; k += 2) s > 0 ? kgQ(A, "solid", O2[0], O2[k + 1 > 7 ? 7 : k + 1], O2[k], O2[k], "#15171a") : kgQ(A, "solid", O2[0], O2[k], O2[k + 1 > 7 ? 7 : k + 1], O2[k + 1 > 7 ? 7 : k + 1], "#15171a");
+      for (let k = 2; k < 7; k += 2) s > 0 ? kgQ(A, "solid", O2[0], O2[k + 1], O2[k], O2[k], "#15171a") : kgQ(A, "solid", O2[0], O2[k], O2[k + 1], O2[k + 1], "#15171a");
+    }
+    const l = s * 0.58;
+    kgQ(A, "solid", [l - 0.18, 0.58, 2.125], [l + 0.18, 0.58, 2.125], [l + 0.18, 0.72, 2.08], [l - 0.18, 0.72, 2.08], "#f6f4e6");
+    kgQ(A, "solid", [l + 0.17, 0.62, -2.13], [l - 0.17, 0.62, -2.13], [l - 0.17, 0.78, -2.13], [l + 0.17, 0.78, -2.13], "#c01818");
+  }
+  const m = build(A).children[0];
+  KG_.car = m.geometry;
+  return KG_.car.clone();
+}
+/* ---- the street entrance: a glass pavilion with the station's name over the doors ---- */
+function kgPavilion(V9, x, z, nx, A, T3, key2, big, sg, gy) {
+  /* nx: which way it looks (1 = away from platform 5, -1 = away from platform 1) */
+  const w2 = big ? 15 : 5, d = big ? 8 : 6.4, h = big ? 5.6 : 3.2, y = gy, B2 = (a, b, c, lx, ly, lz, col3) => box2(A, "solid", c, b, a, x + lx, y + ly, z + lz, col3), f = nx > 0 ? Math.PI / 2 : -Math.PI / 2;
+  B2(w2 + 1, 0.3, d + 1, 0, h + 0.15, 0, "#4d545c");
+  B2(w2 + 0.4, 0.16, d + 0.4, 0, 0.02, 0, "#b9b5aa");
+  for (const e of [-1, 1]) {
+    box2(A, "glass", d - 0.2, h, 0.06, x, y + h / 2, z + e * w2 / 2, "#fff");
+    for (let k = 0; k <= 3; k++) B2(0.12, h, 0.12, -d / 2 + k * d / 3, h / 2, e * w2 / 2, "#5d646c");
+  }
+  B2(w2, h, 0.2, -nx * d / 2, h / 2, 0, "#8a9097");
+  const n = big ? 6 : 2;
+  for (let k = 0; k <= n; k++) B2(0.14, h, 0.14, nx * d / 2, h / 2, -w2 / 2 + k * w2 / n, "#5d646c");
+  B2(w2 + 0.2, big ? 1.5 : 0.8, 0.24, nx * d / 2, h - (big ? 0.75 : 0.4), 0, "#14377d");
+  T3.sg(sg, big ? 6 : 3, big ? 1.46 : 0.74, x + nx * (d / 2 + 0.14), y + h - (big ? 0.75 : 0.4), z, f);
+  if (big) {
+    T3.live("dep", 3.6, 1.41, x + nx * (d / 2 + 0.16), y + h - 2.35, z - 5, f);
+    T3.sg(V9.big9 || "tix", 3.6, 0.88, x + nx * (d / 2 + 0.14), y + h - 0.75, z + 5.2, f);
+  }
+  box2(A, "glow", 0.05, h - (big ? 1.7 : 1), w2 - 0.4, x - nx * (d / 2 - 0.16), y + (h - (big ? 1.7 : 1)) / 2 + 0.1, z, "#ffeecb");
+  for (let k = 0; k < 9; k++) B2(w2 - 0.6, 0.04, 0.36, nx * (d / 2 - 1 - k * 0.5), 0.13, 0, k & 1 ? "#5b6067" : "#83898f"), B2(w2 - 0.6, 0.045, 0.06, nx * (d / 2 - 0.84 - k * 0.5), 0.135, 0, "#e9bd2c");
+  for (const e of big ? [-2.6, 0, 2.6] : [0]) box2(A, "glass", 3.6, 0.95, 0.04, x + nx * (d / 2 - 2.8), y + 0.6, z + e, "#fff");
+  V9.cell(x - nx * 0.6, z, d - 1.2, w2, y - 1, y + h);
+  return V9.gate(key2, x + nx * d / 2, y + 0.05, z, nx, 0);
+}
+/* ---- the blue-grey portals that carry the wires across all the tracks ---- */
+function kgWires(w, V9, A) {
+  const B2 = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "solid", w2, h, d, x, y, z, c, ry);
+  for (const k of [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]) {
+    const z = V9.z0 + Math.sign(k) * (V9.HD + 14) + (k - Math.sign(k)) * 42, T3 = V9.cross(z);
+    if (T3.length < 3) continue;
+    let i0 = 0, i1 = T3.length - 1;
+    while (i1 > i0 && T3[i1].x - T3[i1 - 1].x > 22) i1--;
+    while (i0 < i1 && T3[i0 + 1].x - T3[i0].x > 22) i0++;
+    const xa = T3[i0].x - 3.4, xb = T3[i1].x + 3.4, y = T3[i0].y, L = xb - xa;
+    if (L < 12) continue;
+    const ok = [xa, xb].every((x) => {
+      const [a, b] = V9.W(x, z);
+      return !w.onRoad(a, b, 0.6) && !w.collide(a, b, 0.6);
+    });
+    if (!ok) continue;
+    for (const x of [xa, xb]) {
+      for (const a of [-0.24, 0.24]) B2(0.1, 8.7, 0.1, x + a, y + 3.7, z, KG_CAT);
+      for (let q = 0; q < 8; q++) B2(0.48, 0.06, 0.06, x, y + 0.6 + q, z, KG_CAT);
+      V9.cell(x, z, 0.7, 0.4, y - 1, y + 8);
+    }
+    for (const a of [7.1, 7.95]) B2(L, 0.1, 0.1, (xa + xb) / 2, y + a, z, KG_CAT);
+    const n = Math.round(L / 1.7);
+    for (let q = 0; q < n; q++) {
+      const g = new THREE5.BoxGeometry(L / n * 1.12, 0.06, 0.06);
+      put2(A, "solid", g, KG_CAT, xa + (q + 0.5) * L / n, y + 7.52, z, 0, 0, q & 1 ? 0.45 : -0.45);
+    }
+    for (let i = i0; i <= i1; i++) {
+      B2(0.06, 1.1, 0.06, T3[i].x, y + 6.55, z, KG_CAT);
+      B2(0.12, 0.22, 0.12, T3[i].x, y + 6, z, "#6a3f2a");
+    }
+  }
+}
+/* ---------- level -1: the hall lies under the platforms, with its doors at the bus station end. Walking in: ticket windows and the big blue boards
+   on the left, on the right the escalators up to platforms 5, 4, 3 and 2, then the supermarket and the stairs to platform 1, and the
+   shopping centre at the far end. Further along the same stretch of underground: the tram stop (level -2) and the old Magda tunnel ---------- */
+var KG_Z = { 5: -15, 4: -34, 3: -53, 2: -72, 1: -112 }, KG_END = -94, KG_GAL = -132, KG_T0 = -146, KG_T1 = -222, KG_M0 = -236, KG_M1 = -316, KG_W = 34;
+/* where each way through is inside: [x, z, the way you face coming out of it] */
+function kgInside() {
+  const R5 = { main: [0, -1.2, Math.PI], gal: [-3.4, KG_GAL + 1, 0], west: [4.4, KG_GAL + 1, 0], tdown: [-13.6, -87, Math.PI / 2], tup: [0, KG_T0 - 3.4, Math.PI], me: [0, KG_M0 - 1.2, Math.PI], mw: [0, KG_M1 + 1.2, 0] };
+  for (let k = 1; k < 6; k++) {
+    R5["p" + k] = [k === 1 ? 7.2 : 12, KG_Z[k], -Math.PI / 2];
+    R5["m" + k] = [2.1, KG_M0 - 12 - (5 - k) * 14, -Math.PI / 2];
+  }
+  return R5;
+}
+function kgRoom() {
+  const hall = kgHall(), tram = kgTramStop(), mag = kgMagda(), group = new THREE5.Group();
+  hall.g.userData.kg = [2, KG_GAL - 8];
+  tram.g.userData.kg = [KG_T0 + 8, KG_T1 - 8];
+  mag.g.userData.kg = [KG_M0 + 8, KG_M1 - 8];
+  for (const q of [hall, tram, mag]) group.add(q.g);
+  const W3 = [...hall.K.walls, ...tram.K.walls, ...mag.K.walls];
+  /* the solid ground between the three */
+  for (const [a, b] of [[KG_GAL, KG_T0], [KG_T1, KG_M0]]) W3.push([0, (a + b) / 2, KG_W + 2, Math.abs(b - a)]);
+  return { group, tram: tram.car, L: { W: KG_W, D: -KG_M1 + 1, H: 9, walls: W3, spots: hall.K.spots, shops: hall.K.shops, seats: [...hall.K.seats, ...tram.K.seats], acts: [], checkin: [], gate: null, doorIn: [0, -1.2] } };
+}
+/* escalators and a staircase up through the wall: s = which side, steps rising away from you */
+function kgEsc(K, T3, x0, z, s, wx, wide = 5.6, H3 = 8.4) {
+  const { B, G: G4, glass } = K, run = 13.5, rise = 7.6, X = (u) => x0 + s * u, N3 = 18, lane = [[-wide / 2 + 0.85, 1], [wide / 2 - 0.85, 1], [0, wide > 5 ? 1.9 : 0]];
+  for (const [o, w2] of lane) {
+    if (!w2) continue;
+    const st = w2 > 1;
+    for (let k = 0; k < N3; k++) {
+      const u = (k + 0.5) * run / N3, y = (k + 0.6) * rise / N3;
+      B(run / N3 + 0.02, 0.42, w2, X(u), y - 0.2, z + o, st ? "#c9c5bb" : k & 1 ? "#4d525a" : "#5c626b");
+      B(0.05, 0.03, w2, X(u - run / N3 / 2 + 0.03), y + 0.02, z + o, st ? "#8a8578" : "#e9bd2c");
+    }
+    for (const e of [-1, 1]) {
+      const zz = z + o + e * (w2 / 2 + 0.07), L = Math.hypot(run, rise);
+      K.P([X(-0.5), 0.95, zz], [X(run), rise + 1, zz], 0.09, st ? "#a9afb5" : "#17191d");
+      if (st) continue;
+      const q = new THREE5.BoxGeometry(L, 0.75, 0.04);
+      q.rotateZ(s * Math.atan2(rise, run));
+      put2(K.A, "glass", q, "#fff", X(run / 2 - 0.2), rise / 2 + 0.52, zz);
+      /* the dotted green lights along the glass */
+      for (let k = 0; k < 12; k++) G4(0.07, 0.07, 0.05, X((k + 0.5) * run / 12), (k + 0.5) * rise / 12 + 0.62, zz, "#4fe08a");
+      K.P([X(-0.3), 0.12, zz], [X(run), rise + 0.12, zz], 0.16, "#8a9097", "solid", 0.3);
+    }
+  }
+  /* the shaft it climbs through */
+  /* (it starts at the hall's wall, not out on the floor) */
+  const wl = X(run + 1.2), wm = (wx + wl) / 2;
+  for (const e of [-1, 1]) B(Math.abs(wl - wx), H3 + 4.6, 0.3, wm, (H3 + 4.6) / 2 - 0.6, z + e * (wide / 2 + 0.16), "#e9ebee");
+  K.P([X(5), 5.4, z], [X(run + 1), rise + 4.4, z], wide, "#dfe2e6", "solid", 0.2);
+  for (let k = 0; k < 4; k++) G4(1.1, 0.06, 0.24, X(5.8 + k * 2.2), 5.65 + k * 1.02, z, "#fff7e6");
+  G4(0.1, 4.6, wide - 0.2, X(run + 0.9), rise + 1.9, z, "#cfe3f2");
+  B(0.2, 1, wide, X(run + 0.7), rise + 0.2, z, "#a7a39b");
+  /* you can stand at the foot of it, not climb the scenery */
+  K.wall(X(1.4), z, 1.2, wide);
+}
+function kgHall() {
+  const K = plKit({}), T3 = kgSigns(), { B, G: G4, glass, C: C2, wall } = K, PI = Math.PI, X = KG_W / 2, H3 = 9, D = -KG_END;
+  /* floor: wide light and dark stripes across, then finer ones down the middle */
+  B(KG_W, 0.2, D, 0, -0.1, -D / 2, "#d3d0c8");
+  for (let z = -2; z > KG_END + 1; z -= 6) B(KG_W, 0.012, 1.5, 0, 6e-3, z - 0.75, "#8d9096"), B(KG_W, 0.012, 0.5, 0, 6e-3, z - 2.6, "#b1b1b0");
+  for (const x of [-5.6, 5.6]) B(0.42, 0.014, D - 4, x, 9e-3, -D / 2, "#e9d9a4");
+  /* ceiling: white panels, a grid of small square lights */
+  B(KG_W, 0.3, D, 0, H3 + 0.2, -D / 2, "#f1f2f3");
+  G4(KG_W, 0.02, D, 0, H3 + 0.03, -D / 2, "#dadde0");
+  for (let z = -3; z > KG_END + 1; z -= 4.5) for (let x = -13.5; x <= 13.6; x += 4.5) G4(0.5, 0.05, 0.5, x, H3 - 0.02, z, "#fffaf0");
+  for (let z = -5.2; z > KG_END + 1; z -= 4.5) B(KG_W, 0.06, 0.09, 0, H3 - 0.03, z, "#c9cccf");
+  /* the front doors */
+  for (const s of [-1, 1]) B(X - 3.2, H3, 0.4, s * (X + 3.2) / 2, H3 / 2, 0.2, "#dfe2e5");
+  B(6.4, H3 - 3.2, 0.4, 0, 3.2 + (H3 - 3.2) / 2, 0.2, "#dfe2e5");
+  G4(6.4, 3.2, 0.05, 0, 1.6, 0.05, "#e8f2fb");
+  for (const x of [-3.2, -1.6, 1.6, 3.2]) B(0.12, 3.2, 0.2, x, 1.6, -0.06, "#4d545c");
+  T3.sg("bus", 4.6, 1.12, 0, 4.2, -0.05, PI);
+  T3.sg("exit", 4.6, 1.12, -6, 4.2, -0.05, PI);
+  /* right-hand wall: escalator bays with shops between them */
+  const bays = [5, 4, 3, 2].map((k) => KG_Z[k]), cut = [];
+  let zp = 0;
+  for (const z of bays) cut.push([zp, z + 2.95]), zp = z - 2.95;
+  cut.push([zp, KG_END]);
+  const shp = [null, ["sundollar", "s_cafe", "Kawa na Tor", "#3a251a"], ["mgeneral", "s_book", "Książki po Drodze", "#1d4a3c"], ["bakery", "s_obw", "Obwarzanki", "#e8b13a"], ["lmgift", "s_gift", "Pamiątki", "#d3352b"]];
+  cut.forEach(([a, b], i) => {
+    const L = a - b, zm = (a + b) / 2;
+    B(0.4, H3, L, X + 0.2, H3 / 2, zm, "#e4e6e9");
+    const s9 = shp[i];
+    if (s9 && L > 6) {
+      /* a red shop front, lit inside, with a counter you can walk up to */
+      const w2 = Math.min(L - 0.8, 11);
+      B(0.3, 0.7, w2, X - 0.1, 3.75, zm, "#b3211f");
+      G4(0.06, 3.1, w2 - 0.4, X - 0.02, 1.65, zm, "#ffe9c4");
+      T3.sg(s9[1], Math.min(w2 - 1, 5.2), 0.98, X - 0.28, 3.95, zm, -PI / 2);
+      for (const e of [-1, 1]) B(0.3, 3.5, 0.25, X - 0.1, 1.75, zm + e * w2 / 2, "#b3211f");
+      for (const y of [1.1, 1.8, 2.5]) for (let k = 0; k < 8; k++) B(0.2, 0.3, 0.4, X - 0.16, y, zm - w2 / 2 + 1 + k * (w2 - 2) / 7, ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4"][(k + i) % 5]);
+      B(0.8, 1.05, w2 - 2.6, X - 2, 0.52, zm, s9[3]);
+      B(0.95, 0.06, w2 - 2.4, X - 2, 1.08, zm, "#efe9dd");
+      wall(X - 2, zm, 0.8, w2 - 2.6);
+      K.shops.push({ id: s9[0], name: s9[2], side: 1, z: zm, bg: s9[3], fg: "#fff", acc: "#f2c14e", stand: [X - 3.5, zm], clerk: [X - 1.1, zm], face: -PI / 2 });
+    }
+  });
+  for (const k of [5, 4, 3, 2]) {
+    const z = KG_Z[k];
+    B(0.4, H3 - 5.4, 5.9, X + 0.2, 5.4 + (H3 - 5.4) / 2, z, "#e4e6e9");
+    kgEsc(K, T3, 13.4, z, 1, X + 0.1);
+    B(0.16, 1.02, 4.4, 11.6, 4.7, z, "#0d2658");
+    for (const s of [-1, 1]) T3.sg("p" + k, 4, 0.98, 11.6 + s * 0.09, 4.7, z, s * PI / 2), B(0.05, H3 - 5.2, 0.05, 11.6, 5.2 + (H3 - 5.2) / 2, z + s * 1.7, "#8a9097");
+    for (const s of [-1, 1]) B(0.12, 1.05, 0.12, 12.7, 0.52, z + s * 2.75, KG_OR);
+  }
+  /* left-hand wall: ticket windows under the boards, then the service centre, with the glass-fronted gallery over them */
+  B(0.4, H3, D, -X - 0.2, H3 / 2, -D / 2, "#e4e6e9");
+  B(0.5, 4, 34, -X + 0.25, 2, -24, "#2d3440");
+  for (let k = 0; k < 9; k++) {
+    const z = -9.2 - k * 3.7;
+    G4(0.06, 1.35, 2.5, -X + 0.54, 1.75, z, "#e8f1fa");
+    B(0.5, 0.08, 2.8, -X + 0.72, 1.04, z, "#c9ccd0");
+    B(0.12, 1, 2.8, -X + 0.6, 0.5, z, "#14377d");
+    G4(0.05, 0.36, 0.9, -X + 0.56, 2.8, z, k % 4 === 3 ? "#d64a3a" : "#53d27c");
+    B(0.4, 0.1, 0.06, -X + 0.9, 1.12, z + 1.4, "#8a9097");
+  }
+  wall(-X + 0.5, -24, 1, 34);
+  T3.sg("tix", 5.4, 1.3, -X + 0.56, 3.62, -15, PI / 2);
+  T3.sg("tix", 5.4, 1.3, -X + 0.56, 3.62, -33, PI / 2);
+  for (const [k, z] of [["dep", -14], ["arr", -34]]) {
+    B(0.4, 4.4, 10.8, -X + 0.35, 6.5, z, "#0b2558");
+    T3.live(k, 10.4, 4.06, -X + 0.58, 6.5, z, PI / 2);
+  }
+  /* the clock between them */
+  put2(K.A, "solid", new THREE5.CylinderGeometry(1.05, 1.05, 0.3, 24), "#14377d", -X + 0.35, 6.8, -24, 0, 0, PI / 2);
+  put2(K.A, "glow", new THREE5.CylinderGeometry(0.92, 0.92, 0.06, 24), "#f8fafc", -X + 0.54, 6.8, -24, 0, 0, PI / 2);
+  for (let k = 0; k < 12; k++) B(0.05, 0.16, 0.05, -X + 0.6, 6.8 + Math.cos(k * PI / 6) * 0.78, -24 + Math.sin(k * PI / 6) * 0.78, "#14171c");
+  B(5.4, 0.35, 43, -X + 2.7, 4.35, -64.5, "#d9dce0");
+  B(5.2, 0.05, 42.6, -X + 2.7, 4.15, -64.5, "#f7f8f9");
+  glass(0.06, 1.1, 43, -X + 5.35, 5.1, -64.5);
+  B(0.1, 0.08, 43, -X + 5.35, 5.7, -64.5, "#8a9097");
+  for (let k = 0; k <= 8; k++) {
+    const z = -43.6 - k * 5.2;
+    B(0.08, 1.2, 0.08, -X + 5.35, 5.1, z, "#8a9097");
+    if (k % 2 === 0) C2(0.28, 4.2, -X + 5, 2.1, z, "#c9ccd0", 14), wall(-X + 5, z, 0.6, 0.6);
+    if (k < 8) G4(0.4, 0.05, 2, -X + 2.7, 4.12, z - 2.6, "#fff6e2"), G4(0.05, 2.1, 3.4, -X + 0.05, 6.1, z - 2.6, ["#ffe2b0", "#cfe6ff", "#ffd3d3", "#dff5d8"][k & 3]);
+  }
+  /* under the gallery: the service centre, luggage lockers, ticket machines */
+  G4(0.06, 2.6, 9, -X + 0.04, 1.6, -50, "#eaf3fc");
+  B(1, 1.05, 7.4, -X + 2.2, 0.52, -50, "#14377d");
+  B(1.1, 0.06, 7.6, -X + 2.2, 1.08, -50, "#eef0f2");
+  wall(-X + 2.2, -50, 1, 7.4);
+  T3.sg("psc", 5.4, 1.3, -X + 0.1, 3.4, -50, PI / 2);
+  for (let k = 0; k < 10; k++) for (let j = 0; j < 3; j++) B(0.7, 0.62, 0.9, -X + 0.36, 0.42 + j * 0.68, -57.6 - k * 0.95, (k + j) % 4 ? "#f2a71c" : "#e07a1c"), B(0.04, 0.1, 0.05, -X + 0.73, 0.42 + j * 0.68, -57.35 - k * 0.95, "#3a3d42");
+  wall(-X + 0.4, -61.9, 0.9, 10);
+  for (let k = 0; k < 4; k++) {
+    const z = -70 - k * 2;
+    B(0.7, 1.9, 0.95, -X + 0.5, 0.95, z, "#d9b21c");
+    G4(0.04, 0.5, 0.6, -X + 0.87, 1.4, z, "#cfe6ff");
+    B(0.05, 0.3, 0.5, -X + 0.87, 0.8, z, "#23262b");
+  }
+  wall(-X + 0.5, -73, 0.9, 7.6);
+  /* the escalator down to the trams */
+  B(0.3, 3.8, 6, -X + 0.1, 1.9, -87, "#10131a");
+  G4(0.05, 3, 5, -X + 0.28, 1.6, -87, "#22344f");
+  for (let k = 0; k < 7; k++) for (const e of [-1.5, 1.5]) B(0.42, 0.03, 1.2, -X + 2.9 - k * 0.38, 0.03, -87 + e, k & 1 ? "#4d525a" : "#666c75"), B(0.05, 0.035, 1.2, -X + 3.08 - k * 0.38, 0.035, -87 + e, "#e9bd2c");
+  for (const e of [-2.3, -0.7, 0.7, 2.3]) glass(3, 0.95, 0.05, -X + 1.8, 0.5, -87 + e), B(3, 0.08, 0.08, -X + 1.8, 1, -87 + e, "#17191d");
+  T3.sg("tram", 5.4, 1.3, -X + 0.4, 3.5, -87, PI / 2);
+  T3.sg("tram", 3.6, 0.88, -11.6, 3.55, -82.4, 0);
+  B(3.7, 0.95, 0.12, -11.6, 3.55, -82.5, "#0d2658");
+  /* down the middle: angular green and blue benches round planters, white lit signposts, the orange SOS point */
+  for (const [z, x] of [[-13, -4], [-28, 3.6], [-43, -4], [-58, 3.6], [-73, -4]]) {
+    const gr = "#4c9a3d", bl = "#2467b8";
+    B(1.5, 0.5, 1.5, x, 0.25, z, "#cfd2d5");
+    B(1.3, 0.06, 1.3, x, 0.5, z, "#4a3524");
+    for (let k = 0; k < 9; k++) {
+      const a = k * 2.4, r2 = k ? 0.42 : 0, h = 0.72 + k % 3 * 0.26;
+      K.S(0.3 + k % 2 * 0.07, x + Math.sin(a) * r2, h, z + Math.cos(a) * r2, ["#3f8a3a", "#5aa348", "#4a9440"][k % 3], "solid", 7, 5);
+    }
+    wall(x, z, 1.5, 1.5);
+    for (const e of [-1, 1]) {
+      B(0.75, 0.46, 3.4, x + e * 1.15, 0.23, z + e * 0.7, e > 0 ? gr : bl);
+      B(2.4, 0.46, 0.75, x - e * 0.2, 0.23, z + e * 2.1, e > 0 ? bl : gr);
+      B(0.14, 0.5, 3.2, x + e * 0.84, 0.68, z + e * 0.7, e > 0 ? "#63b552" : "#3a80d2");
+      wall(x + e * 1.15, z + e * 0.7, 0.75, 3.4);
+      wall(x - e * 0.2, z + e * 2.1, 2.4, 0.75);
+      for (const o of [-0.9, 0.3]) K.seats.push([x + e * 1.2, z + e * 0.7 + o, e * PI / 2, 0.46, x + e * 2, z + e * 0.7 + o, "sofa"]);
+      K.spots.push([x + e * 3.2, z + e]);
+    }
+  }
+  for (const [x, z] of [[-1.2, -21], [1.2, -50.5], [-1.2, -80]]) {
+    G4(0.5, 2.5, 1.5, x, 1.35, z, "#f4f7fb");
+    B(0.6, 0.12, 1.6, x, 0.06, z, "#4d545c");
+    for (const s of [-1, 1]) T3.sg("tot", 1.44, 0.36, x + s * 0.26, 2.2, z, s * PI / 2);
+    wall(x, z, 0.6, 1.6);
+  }
+  B(0.42, 2.3, 0.42, 5.2, 1.15, -20, "#e2620f");
+  T3.sg("sos", 0.4, 0.24, 5.2, 2, -19.78, 0);
+  T3.sg("sos", 0.4, 0.24, 5.2, 2, -20.22, PI);
+  G4(0.12, 0.12, 0.03, 5.2, 1.4, -19.78, "#58ff8c");
+  wall(5.2, -20, 0.5, 0.5);
+  /* signs over the middle of the hall */
+  for (const [z, a, b] of [[-7.4, "plats", "tix"], [-62, "plats", "tram"]]) for (const [x, k] of [[-3.2, b], [3.2, a]]) {
+    B(5.2, 1.3, 0.14, x, 5.4, z, "#0d2658");
+    T3.sg(k, 5, 1.2, x, 5.4, z + 0.08, 0);
+    T3.sg(k === a ? "bus" : k, 5, 1.2, x, 5.4, z - 0.08, PI);
+    for (const o of [-1.9, 1.9]) B(0.05, 3, 0.05, x + o, 7.5, z, "#8a9097");
+  }
+  for (const q of [[0, -10], [-6, -20], [6.6, -24], [-11, -14], [-11, -26], [-11.5, -34], [7.8, -35], [7.4, -54], [7.6, -73], [0, -36], [-8.6, -48], [-8, -58], [0, -66], [-9.4, -72], [6.8, -88], [-8, -88], [0, -90]]) K.spots.push(q);
+  /* ---- on to the shopping centre: lower and narrower, shops either side, the stairs to platform 1 ---- */
+  const X2 = 9, H4 = 4.4, L4 = KG_END - KG_GAL, zm = (KG_END + KG_GAL) / 2;
+  for (const s of [-1, 1]) B(X - X2, H3, 0.4, s * (X + X2) / 2, H3 / 2, KG_END - 0.2, "#dfe2e5"), wall(s * ((X + X2) / 2 + 0.2), zm, X - X2 - 0.4, L4);
+  B(X2 * 2, H3 - H4, 0.4, 0, H4 + (H3 - H4) / 2, KG_END - 0.2, "#dfe2e5");
+  T3.sg("p1", 4.4, 1.08, 3.6, 5.6, KG_END + 0.05, 0);
+  T3.sg("gal", 4.4, 1.08, -3.6, 5.6, KG_END + 0.05, 0);
+  B(X2 * 2, 0.2, L4, 0, -0.1, zm, "#cfccc4");
+  G4(X2 * 2, 0.02, L4, 0, H4 + 0.01, zm, "#d6d9dc");
+  for (let z = KG_END - 2; z > KG_GAL; z -= 3.4) B(X2 * 2, 0.012, 1, 0, 6e-3, z, "#9a9ca0"), G4(3.4, 0.05, 0.28, -3.4, H4 - 0.03, z, "#fff7e8"), G4(3.4, 0.05, 0.28, 3.4, H4 - 0.03, z, "#fff7e8");
+  B(0.4, H4, L4, -X2 - 0.2, H4 / 2, zm, "#e4e6e9");
+  const zq = KG_Z[1];
+  B(0.4, H4, KG_END - zq - 2.4, X2 + 0.2, H4 / 2, (KG_END + zq + 2.4) / 2, "#e4e6e9");
+  B(0.4, H4, zq - 2.4 - KG_GAL, X2 + 0.2, H4 / 2, (zq - 2.4 + KG_GAL) / 2, "#e4e6e9");
+  kgEsc(K, T3, 8.6, zq, 1, X2 + 0.1, 4.5, 4.6);
+  B(0.16, 0.9, 3.6, 6.9, 3.5, zq, "#0d2658");
+  for (const s of [-1, 1]) T3.sg("p1", 3.4, 0.83, 6.9 + s * 0.09, 3.5, zq, s * PI / 2);
+  for (const [s, za, zb, id, sg, nm, c] of [[1, KG_END - 1.5, zq + 3.4, "ms32", "s_mark", "Super Sam", "#0f7a43"], [-1, KG_END - 1.5, -107, "mfood", "s_pie", "Pierogi Prędko", "#a3231d"], [-1, -108.5, -119, "wicx", "s_bq", "Zapiekanka Express", "#c4261d"], [-1, -120.5, KG_GAL + 1.5, "lmgift", "s_flow", "Kwiaty", "#7a2f74"], [1, zq - 3.6, KG_GAL + 2, "hudsun", "s_book", "Kiosk", "#1d4a3c"]]) {
+    const w2 = Math.abs(za - zb), z = (za + zb) / 2, x = s * X2;
+    G4(0.06, 2.7, w2 - 0.5, x - s * 0.02, 1.5, z, "#ffeccb");
+    B(0.2, 0.75, w2, x - s * 0.1, 3.3, z, c);
+    T3.sg(sg, Math.min(w2 - 0.6, 4.4), 0.86, x - s * 0.24, 3.42, z, -s * PI / 2);
+    for (const y of [0.9, 1.5, 2.1]) for (let k = 0; k < 9; k++) B(0.2, 0.34, 0.5, x - s * 0.14, y, z - w2 / 2 + 0.9 + k * (w2 - 1.8) / 8, ["#d2232a", "#2f5d8c", "#e8b04a", "#3c6b3a", "#f2ede4", "#c86a1e"][(k * 5 + (y * 10 | 0)) % 6]);
+    B(0.75, 1.05, w2 - 3, x - s * 1.7, 0.52, z, c);
+    B(0.9, 0.06, w2 - 2.8, x - s * 1.7, 1.08, z, "#efe9dd");
+    wall(x - s * 1.7, z, 0.75, w2 - 3);
+    K.shops.push({ id, name: nm, side: s, z, bg: c, fg: "#fff", acc: "#f2c14e", stand: [x - s * 3.1, z], clerk: [x - s * 0.9, z], face: -s * PI / 2 });
+    K.spots.push([s * 2.8, z]);
+  }
+  /* the far end: glass doors into the shopping centre, and the way out to the street beside them */
+  B(X2 * 2, H4, 0.4, 0, H4 / 2, KG_GAL - 0.2, "#d5d8db");
+  for (const [x, w2, c, sg] of [[-3.4, 7, "#fff0cf", "gal"], [4.4, 4.4, "#dcefff", "city"]]) {
+    G4(w2, 2.7, 0.06, x, 1.35, KG_GAL + 0.05, c);
+    for (let k = 0; k <= 4; k++) B(0.1, 2.75, 0.14, x - w2 / 2 + k * w2 / 4, 1.37, KG_GAL + 0.1, "#4d545c");
+    T3.sg(sg, Math.min(w2, 4.6), 1.12, x, 3.42, KG_GAL + 0.08, 0);
+  }
+  const g = build(K.A, false);
+  T3.into(g);
+  return { K, g };
+}
+/* level -2: a platform each side, the tracks between, real trams calling */
+function kgTramStop() {
+  const K = plKit({}), T3 = kgSigns(), { B, G: G4, wall, C: C2 } = K, PI = Math.PI, X = KG_W / 2, D = KG_T0 - KG_T1, zm = (KG_T0 + KG_T1) / 2, H3 = 6.2;
+  /* across the near end there's a landing over to the far platform */
+  B(KG_W, 0.2, 7, 0, -0.1, KG_T0 - 3.5, "#bdbab2");
+  for (const s of [-1, 1]) {
+    const w2 = X - 4.2, x = s * (4.2 + w2 / 2);
+    B(w2, 0.2, D - 7, x, -0.1, zm - 3.5, "#bdbab2");
+    B(0.4, 0.014, D - 7, s * 5.1, 8e-3, zm - 3.5, "#e9bd2c");
+    B(0.3, 0.6, D - 7, s * 4.32, -0.32, zm - 3.5, "#d9d5c9");
+    B(0.4, H3, D, s * (X + 0.2), H3 / 2, zm, "#3d5f8f");
+    B(0.1, 1.1, D, s * (X - 0.05), 1.4, zm, "#d9dde2");
+    for (let z = KG_T0 - 9; z > KG_T1 + 3; z -= 9) {
+      C2(0.42, H3, s * 9.2, H3 / 2, z, "#c3c8ce", 16);
+      wall(s * 9.2, z, 0.8, 0.8);
+      G4(0.3, 0.06, 5.6, s * 7, H3 - 0.1, z - 4, "#fff7e8");
+      G4(0.3, 0.06, 5.6, s * 12.4, H3 - 0.1, z - 4, "#fff7e8");
+      T3.sg("stop", 3.4, 0.83, s * (X - 0.08), 2.7, z - 4.4, -s * PI / 2);
+      if ((z | 0) % 2) continue;
+      B(0.5, 0.08, 2.4, s * 14.6, 0.46, z - 4.4, "#2467b8");
+      B(0.08, 0.5, 2.4, s * 14.9, 0.76, z - 4.4, "#4c9a3d");
+      wall(s * 14.7, z - 4.4, 0.7, 2.4);
+      for (const o of [-0.6, 0.6]) K.seats.push([s * 14.6, z - 4.4 + o, -s * PI / 2, 0.48, s * 13.6, z - 4.4 + o]);
+    }
+  }
+  B(KG_W, 0.3, D, 0, H3 + 0.15, zm, "#5a6068");
+  for (let z = KG_T0 - 4; z > KG_T1; z -= 4.5) B(KG_W, 0.3, 0.4, 0, H3 - 0.1, z, "#474c54");
+  B(8.4, 0.2, D - 7, 0, -0.72, zm - 3.5, "#4a4744");
+  for (const t2 of [-2.1, 2.1]) for (const r of [-0.72, 0.72]) B(0.08, 0.14, D - 7, t2 + r, -0.55, zm - 3.5, "#a3a6aa");
+  for (let z = KG_T0 - 7.6; z > KG_T1; z -= 0.9) B(7.6, 0.08, 0.26, 0, -0.6, z, "#6b655c");
+  B(8.4, 0.75, 0.3, 0, -0.35, KG_T0 - 7, "#d9d5c9");
+  B(KG_W, H3 + 1, 0.4, 0, H3 / 2 - 0.4, KG_T0 + 0.2, "#d9dde2");
+  for (const s of [-1, 1]) B(X - 4.2, H3, 0.4, s * (X + 4.2) / 2, H3 / 2, KG_T1 - 0.2, "#3d5f8f");
+  B(8.4, H3 - 4.4, 0.4, 0, 4.4 + (H3 - 4.4) / 2, KG_T1 - 0.2, "#3d5f8f");
+  /* the tunnel mouth */
+  for (const s of [-1, 1]) B(0.3, 5.2, 14, s * 4.35, 1.8, KG_T1 - 7, "#2a2d32");
+  B(8.8, 0.3, 14, 0, 4.5, KG_T1 - 7, "#24272b");
+  B(8.8, 5.6, 0.3, 0, 1.8, KG_T1 - 14, "#07080a");
+  B(8.6, 0.2, 14, 0, -0.74, KG_T1 - 7, "#2a2826");
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) G4(0.08, 0.2, 0.5, s * 4.15, 2.6, KG_T1 - 2.5 - k * 4, "#ffd98a");
+  wall(0, (KG_T0 - 7 + KG_T1) / 2, 8.5, D - 7);
+  G4(4.4, 2.9, 0.06, 0, 1.45, KG_T0 - 0.02, "#fff0d2");
+  for (const x of [-2.2, 0, 2.2]) B(0.14, 2.95, 0.3, x, 1.48, KG_T0 - 0.1, "#4d545c");
+  T3.sg("hall", 4.6, 1.12, 0, 3.75, KG_T0 - 0.04, PI);
+  for (const s of [-1, 1]) T3.sg("dirs", 4.4, 1.08, s * 7.4, 4.4, KG_T0 - 9.2, 0), T3.sg("dirs", 4.4, 1.08, s * 7.4, 4.4, KG_T0 - 9.36, PI), B(4.6, 1.2, 0.12, s * 7.4, 4.4, KG_T0 - 9.28, "#0d2658");
+  const g = build(K.A, false), car = new THREE5.Group();
+  T3.into(g);
+  car.visible = false;
+  g.add(car);
+  return { K, g, car };
+}
+/* the old underpass: low, tiled, orange signs, stairs up to every platform on one side */
+function kgMagda() {
+  const K = plKit({}), T3 = kgSigns(), { B, G: G4, wall } = K, PI = Math.PI, X = 3, D = KG_M0 - KG_M1, zm = (KG_M0 + KG_M1) / 2, H3 = 3;
+  B(X * 2, 0.2, D, 0, -0.1, zm, "#a8a49a");
+  for (let z = KG_M0 - 1; z > KG_M1; z -= 2) B(X * 2, 0.01, 1, 0, 6e-3, z, "#98948a");
+  B(X * 2, 0.2, D, 0, H3 + 0.1, zm, "#dcd9d0");
+  wall(-(X + KG_W / 2) / 2 - 0.1, zm, KG_W / 2 - X, D);
+  B(0.3, H3, D, -X - 0.15, H3 / 2, zm, "#d9d2bd");
+  B(0.05, 0.5, D, -X + 0.02, 1.1, zm, KG_OR);
+  let z0 = KG_M0;
+  for (let k = 5; k >= 1; k--) {
+    const z = kgInside()["m" + k][1];
+    B(0.3, H3, z0 - z - 1.7, X + 0.15, H3 / 2, (z0 + z + 1.7) / 2, "#d9d2bd");
+    B(0.05, 0.5, z0 - z - 1.7, X - 0.02, 1.1, (z0 + z + 1.7) / 2, KG_OR);
+    for (let j = 0; j < 12; j++) B(0.36, 0.2, 3.2, X + 0.5 + j * 0.34, 0.1 + j * 0.19, z, j & 1 ? "#b9b4a8" : "#a9a498");
+    for (const e of [-1, 1]) B(4.6, 5.6, 0.2, X + 2.3, 2.6, z + e * 1.7, "#cdc6b1");
+    G4(0.1, 3.6, 3.2, X + 4.5, 3.7, z, "#d6e8f5");
+    K.P([X, 3.1, z], [X + 4.6, 5.4, z], 3.4, "#cdc6b1", "solid", 0.16);
+    T3.sg("p" + k, 2.3, 0.56, X - 0.05, 2.5, z, -PI / 2);
+    B(0.1, 0.6, 3.4, X + 0.03, 2.5, z, "#0d2658");
+    z0 = z - 1.7;
+  }
+  B(0.3, H3, z0 - KG_M1, X + 0.15, H3 / 2, (z0 + KG_M1) / 2, "#d9d2bd");
+  wall((X + KG_W / 2) / 2 + 0.1, zm, KG_W / 2 - X, D);
+  for (let z = KG_M0 - 3; z > KG_M1; z -= 5) G4(0.26, 0.08, 1.7, 0, H3 - 0.05, z, "#fff2cf");
+  for (const [z, e, sg] of [[KG_M0, 1, "bus"], [KG_M1, -1, "old"]]) {
+    B(X * 2, H3, 0.3, 0, H3 / 2, z + e * 0.15, "#cdc6b1");
+    G4(3.4, 2.3, 0.05, 0, 1.15, z - e * 0.03, "#dcefff");
+    T3.sg(sg, 2.6, 0.63, 0, 2.62, z - e * 0.05, e > 0 ? PI : 0);
+  }
+  T3.sg("magda", 2.8, 0.68, 0, 2.6, KG_M0 - 5, 0);
+  T3.sg("magda", 2.8, 0.68, 0, 2.6, KG_M1 + 5, PI);
+  const g = build(K.A, false);
+  T3.into(g);
+  return { K, g };
+}
+/* ---------- putting it up once the tracks round it are on the map, a piece at a time so nothing stutters ---------- */
+var KG_S = { t: 0, near: 0 };
+function kgTile(w) {
+  const c = kgXZ(w);
+  return c ? w.tiles.get(Math.floor(c[0] / TILE) + "," + Math.floor(c[1] / TILE)) : null;
+}
+function kgStart(w) {
+  const t2 = kgTile(w);
+  if (!t2 || t2.state !== "ready") return null;
+  /* wait for the squares of map around it too (or a while): the tracks run on into them */
+  let wait = false;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const q = w.tiles.get(t2.i + i + "," + (t2.j + j));
+    if (q && q.state !== "ready" && q.state !== "error" && q.state !== "failed") wait = true;
+  }
+  t2.kgT = (t2.kgT || 0) + 1;
+  if (wait && t2.kgT < 30) return null;
+  const V9 = kgSurvey(w);
+  if (!V9) return t2.kgT > 40 ? { none: true, t2 } : null;
+  V9.t2 = t2;
+  V9.lo = LITE9 > 1 || S.quality === "low";
+  V9.gates = {};
+  V9.lz = V9.z0 + 6;
+  V9.gy = (x, z) => {
+    const [a, b] = V9.W(x, z);
+    return w.elev.at(a, b);
+  };
+  V9.cell = (x, z, w2, d, bot, top) => {
+    const P = [[-w2 / 2, -d / 2], [w2 / 2, -d / 2], [w2 / 2, d / 2], [-w2 / 2, d / 2]].map(([a, b]) => V9.W(x + a, z + b)), bb = bbOf(P);
+    w.addCell(w.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: P, ...bb, top, bot, tile: t2.key }, t2);
+  };
+  V9.gate = (id, x, y, z, nx, nz) => {
+    const [wx, wz] = V9.W(x, z), fx = nx * V9.c + nz * V9.s, fz = -nx * V9.s + nz * V9.c;
+    return V9.gates[id] = { id, x: wx, y, z: wz, fx, fz, yaw: Math.atan2(fx, fz) };
+  };
+  /* what stands in the middle of each platform, so nothing else is put there */
+  V9.clear = (p, z) => Math.abs(z - V9.lz) < 3.4 || Math.abs(z - (V9.z0 + 24)) < 6 || Math.abs(z - (V9.z0 - 24)) < 6 || p.mz != null && Math.abs(z - p.mz) < 5.4;
+  V9.grp = [];
+  V9.group = (far) => {
+    const g = new THREE33.Group();
+    g.userData.far = far;
+    g.userData.bbXZ = [V9.ax - 90, V9.ax + 90, V9.az - 130, V9.az + 130];
+    w.group.add(g);
+    t2.meshes.push(g);
+    V9.grp.push(g);
+    return g;
+  };
+  V9.close = (A, T3, g) => {
+    const m = build(A);
+    T3 && T3.into(m);
+    m.position.set(V9.ax, 0, V9.az);
+    m.rotation.y = V9.th;
+    g.add(m);
+    return m;
+  };
+  V9.steps = kgSteps(w, V9);
+  return V9;
+}
+function kgSteps(w, V9) {
+  const t2 = V9.t2, L = [], bn = [];
+  for (const p of V9.P) L.push(() => {
+    const A = Acc(), T3 = kgSigns(), end = p.S[p.S.length - 1].z;
+    p.mz = end > V9.z0 + V9.HD + 34 ? Math.min(end - 14, V9.z0 + V9.HD + 44) : null;
+    bn.length = 0;
+    kgPlatform(w, V9, p, A, T3, bn);
+    kgHood(V9, p, A, T3, V9.z0 + 24, 1, "p" + p.n, "hall");
+    kgHood(V9, p, A, T3, V9.z0 - 24, -1, "q" + p.n, "hall");
+    if (p.mz != null) kgHood(V9, p, A, T3, p.mz, -1, "m" + p.n, "magda", "#e07a1c", 5.4);
+    const q = kgAt(p, V9.lz);
+    kgLift(V9, (q.l + q.r) / 2, q.y, V9.lz, A, T3, -1, "l" + p.n, "park");
+    V9.close(A, T3, V9.group(620));
+    for (const [x, y, z, e] of bn) {
+      const [wx, wz] = V9.W(x, z);
+      (w.benches = w.benches || []).push({ x: wx, z: wz, y, ry: V9.th + e * Math.PI / 2, tile: t2.key, bus: true });
+    }
+    /* trains call at both sides of it */
+    const zc = Math.max(p.S[0].z + 30, Math.min(end - 30, V9.z0)), T4 = V9.cross(zc), len = Math.min(150, (end - p.S[0].z) - 8);
+    for (const [e, x] of [[0, kgAt(p, zc).l - 1.62], [1, kgAt(p, zc).r + 1.62]]) {
+      const tk = T4.slice().sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+      if (!tk || Math.abs(tk.x - x) > 1.5) continue;
+      const [sx, sz] = V9.W(tk.x, zc), [cx, cz] = V9.W(tk.x + (e ? -3.4 : 3.4), zc);
+      w.stops.push({ key: "kg:" + (p.n * 2 - 1 + e), kind: "train", name: "Kraków Główny", x: sx, z: sz, cx, cz, y: kgAt(p, zc).y, lineId: tk.id, s: tk.s, len, tile: t2.key, board: null, kg: p.n * 2 - 1 + e });
+    }
+  });
+  L.push(() => {
+    const A = Acc(), T3 = kgSigns(), g = V9.group(900), g2 = new THREE33.Group();
+    g2.position.set(V9.ax, 0, V9.az);
+    g2.rotation.y = V9.th;
+    g.add(g2);
+    kgDeck(w, V9, A, T3, g2);
+    V9.close(A, T3, g);
+  });
+  L.push(() => {
+    const A = Acc();
+    kgWires(w, V9, A);
+    A.solid.length && V9.close(A, null, V9.group(520));
+  });
+  L.push(() => kgStreet(w, V9));
+  L.push(() => kgOldStation(w, V9));
+  L.push(() => kgPoi(w, V9));
+  return L;
+}
+/* a clear patch of ground (no road, rail, water or building) for something w2 across the tracks and d along them */
+function kgFree(w, V9, w2, d, side, offs, zs, near = 0) {
+  for (const o of offs) for (const z of zs) {
+    const x = side > 0 ? V9.X1 + o : V9.X0 - o;
+    let ok = true, rd = !near;
+    for (let i = 0; i <= 4 && ok; i++) for (let j = 0; j <= 4 && ok; j++) {
+      const [a, b] = V9.W(x + (i / 4 - 0.5) * w2, z + (j / 4 - 0.5) * d);
+      if (w.onRoad(a, b, 0.5) || w.collide(a, b, 0.9) || w.water.inside(a, b) || w.nearTrack && w.nearTrack(a, b, 2.4)) ok = false;
+      if (!rd && w.onRoad(a, b, near)) rd = true;
+    }
+    if (ok && rd) return [x, z];
+  }
+  return null;
+}
+/* at street level: the way in from the bus station side, the one from the old town side, both ends of the Magda tunnel, the car park's ramp */
+function kgStreet(w, V9) {
+  const A = Acc(), T3 = kgSigns(), z0 = V9.z0, rg = (a, b, s) => Array.from({ length: Math.floor((b - a) / s) + 1 }, (_, i) => a + i * s), mid = (z, r, s = 6) => rg(0, r, s).flatMap((k) => k ? [z + k, z - k] : [z]), t2 = V9.t2;
+  const put9 = (key2, side, big, zz, sg) => {
+    const at = big && kgFree(w, V9, 10, 17, side, rg(9, 66, 3), zz) || kgFree(w, V9, 7.4, 6.4, side, rg(5, 74, 3), zz) || [side > 0 ? V9.X1 + 5 : V9.X0 - 5, zz[0]], bg = big && !!kgFree(w, V9, 10, 17, side, [Math.abs(at[0] - (side > 0 ? V9.X1 : V9.X0))], [at[1]]);
+    V9.big9 = side > 0 ? "bus" : "tix";
+    kgPavilion(V9, at[0], at[1], side, A, T3, key2, bg, sg, V9.gy(at[0], at[1]));
+  };
+  put9("main", 1, true, mid(z0, 66), "main");
+  put9("west", -1, true, mid(z0, 66), "main");
+  const zm = z0 + V9.HD + 44;
+  put9("me", 1, false, mid(zm, 48), "magda");
+  put9("mw", -1, false, mid(zm, 48), "magda");
+  /* drive onto the blue pad and you're up on the roof */
+  const up2 = kgFree(w, V9, 9, 6, 1, rg(6, 90, 3), mid(z0, 96), 7) || kgFree(w, V9, 9, 6, -1, rg(6, 90, 3), mid(z0, 96), 7), B2 = (w2, h, d, x, y, z, c) => box2(A, "solid", w2, h, d, x, y, z, c), pad3 = (x, z, y, sg, f) => {
+    B2(6, 0.05, 5.4, x, y + 0.035, z, "#1f5fc4");
+    for (const e of [-1, 1]) B2(0.3, 0.06, 5.4, x + e * 2.6, y + 0.04, z, "#fff");
+    for (let k = 0; k < 3; k++) for (const e of [-1, 1]) {
+      const g = new THREE5.BoxGeometry(0.34, 0.02, 1.5);
+      put2(A, "solid", g, "#ffffff", x + e * 0.5, y + 0.072, z - 1.6 + k * 1.4, 0, e * 0.8, 0);
+    }
+    for (const e of [-1, 1]) cylY(A, "solid", 0.1, 3.4, x + e * 3.2, y + 1.7, z - 2.8, "#6b7178", 8);
+    B2(6.6, 1.5, 0.16, x, y + 3.9, z - 2.8, "#1f5fc4");
+    for (const e of [-1, 1]) T3.sg("P", 5.8, 1.42, x, y + 3.9, z - 2.8 + e * 0.1, e > 0 ? 0 : Math.PI);
+  };
+  if (up2) {
+    const y = V9.gy(...up2), [x, z] = V9.W(...up2);
+    pad3(up2[0], up2[1], y);
+    V9.padUp = { x, z, y };
+  }
+  {
+    const x = V9.X1 - 6, z = z0 - V9.HD + 11, [a, b] = V9.W(x, z);
+    pad3(x, z, V9.top + 0.02);
+    V9.padDn = { x: a, z: b, y: V9.top + 0.05 };
+  }
+  /* coaches waiting by the bus station */
+  for (const zz of [z0 - 54, z0 - 36, z0 + 40, z0 + 56]) {
+    const at = kgFree(w, V9, 3.4, 13, 1, rg(5, 70, 4), mid(zz, 8, 4));
+    if (!at) continue;
+    const y = V9.gy(...at), [x, z] = at, c = ["#e8edf2", "#c8202e", "#2f7d4a", "#1d4f91"][Math.abs(Math.round(zz)) % 4];
+    B2(2.5, 2.6, 11.6, x, y + 1.95, z, c);
+    B2(2.54, 1.1, 10.8, x, y + 2.35, z, "#12161b");
+    B2(2.3, 1.7, 11.66, x, y + 2.2, z, "#12161b");
+    B2(2.3, 0.2, 10.6, x, y + 3.3, z, "#d9dde2");
+    for (const e of [-3.9, 3.6]) for (const s of [-1, 1]) put2(A, "solid", new THREE5.CylinderGeometry(0.5, 0.5, 0.3, 12), "#15171a", x + s * 1.12, y + 0.5, z + e, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) B2(0.4, 0.18, 0.05, x + s * 0.8, y + 0.95, z + 5.83, "#f6f4e6"), B2(0.3, 0.3, 0.05, x + s * 0.95, y + 1.1, z - 5.83, "#c01818");
+    V9.cell(x, z, 2.6, 11.7, y - 0.5, y + 3.3);
+  }
+  V9.close(A, T3, V9.group(560));
+}
+/* the old station, if the map didn't have it under its name: beside platform 1, further down the tracks */
+function kgOldStation(w, V9) {
+  if (w.poiKeys.has("lm:krkstary")) return;
+  const L = LANDMARKS.find((q) => q.id === "krkstary");
+  if (!L) return;
+  const zz = Array.from({ length: 9 }, (_, i) => V9.z0 + V9.HD + 40 + i * 8), at = kgFree(w, V9, 19, 74, -1, [15, 19, 24, 30, 38, 48, 60], zz);
+  if (!at) return;
+  const [x, z] = V9.W(at[0], at[1]), q = w.tiles.get(Math.floor(x / TILE) + "," + Math.floor(z / TILE));
+  if (!q || q.state !== "ready") return;
+  w.placeLandmark(q, { L, x, z, snapA: Math.PI / 2 - V9.th, snapU: 74, snapV: 17 });
+}
+/* the hall as a place on the map: built the first time anybody walks in */
+function kgPoi(w, V9) {
+  const t2 = V9.t2, key2 = "kg:hall";
+  if (w.poiKeys.has(key2)) return;
+  const gy = w.elev.at(V9.ax, V9.az), fy = gy - 66, Z0 = -2, yaw = Math.PI / 2 + 0.25, AL = { walls: [], spots: [], checkin: [], gate: null, shops: [], y: fy }, g = new THREE33.Group(), D = -KG_M1 + 1;
+  const p = {
+    key: key2, kind: "mall", lm: "krkhall", kg: true, lmKind: "museum", x: V9.ax, z: V9.az, yaw, y: gy, r: 14, tile: t2.key, name: "Kraków Główny", airport: AL, lmI: null, lmTop: null, lmFact: "", roomG: g,
+    shop: { room: true, x: 0, z: Z0 - D / 2, w: KG_W, d: D, h: 9, y: fy, walls: AL.walls, doorIn: [0, Z0 - 1.2], doorOut: [0, 1e5], doorY: gy, doorDir: 0 }
+  };
+  const [rx, rz] = shopW(p, 0, Z0), at = shopW(p, 0, p.shop.z);
+  g.position.set(rx, fy, rz);
+  g.rotation.y = yaw;
+  g.visible = false;
+  g.userData.roomAt = at;
+  g.userData.lodHide = true;
+  w.group.add(g);
+  t2.meshes.push(g);
+  p.lmBuild = () => {
+    p.lmBuild = null;
+    const I = kgRoom(), LL = I.L, shf = (q) => [q[0], q[1] + Z0];
+    AL.walls.push(...LL.walls.map((q) => [q[0], q[1] + Z0, q[2], q[3]]));
+    AL.spots.push(...LL.spots.map(shf));
+    AL.shops.push(...LL.shops.map((q) => ({ ...q, stand: shf(q.stand), clerk: shf(q.clerk) })));
+    g.add(I.group);
+    p.lmI = I;
+    p.lmPL = true;
+    W2.roomN = -1;
+  };
+  w.pois.push(p);
+  w.poiKeys.add(key2);
+  (t2.poiKeys = t2.poiKeys || []).push(key2);
+  (w.landmarksHere = w.landmarksHere || []).push({ id: "krkhall", name: "Kraków Główny", fact: "🚉 Trains up here · hall and tickets below (-1) · trams below that (-2) · car park on the roof (+1)", x: V9.ax, z: V9.az, tile: t2.key });
+  V9.poi = p;
+}
+/* ---- going through a way in or out ---- */
+function kgOut(id) {
+  const V9 = world.kg, g = V9 && V9.gates && V9.gates[id];
+  if (!g || !foot) return false;
+  foot.room = null;
+  foot.x = g.x + g.fx * 1.5;
+  foot.z = g.z + g.fz * 1.5;
+  foot.y = world.groundY(foot.x, foot.z, g.y + 0.6) ?? g.y;
+  foot.body = foot.yaw = g.yaw;
+  kgLand();
+  const k = +id[1];
+  hudMsg(/^[pqm]\d/.test(id) ? `🚉 PERON ${k} · TOR ${k * 2 - 1} / ${k * 2}` : id[0] === "h" && k ? "🅿️ CAR PARK · LEVEL +1" : id[0] === "l" ? `🚉 PERON ${k}` : id === "main" ? "🚌 BUS STATION SIDE · UL. BOSACKA" : id === "mw" ? "🏛️ OLD STATION · UL. LUBICZ" : id === "me" ? "🚌 UL. BOSACKA" : "🏙️ OLD TOWN SIDE · UL. PAWIA", 1900);
+  return true;
+}
+function kgLand() {
+  foot.dir = foot.body;
+  foot.sp = 0;
+  foot.jy = foot.jv = 0;
+  footCam.yaw = foot.body;
+  W2.snapCam = true;
+  portalCd = 0.9;
+  vr.recenterAt = performance.now() + 30;
+  try {
+    Audio2.chime(foot.room ? 9 : 5);
+  } catch {
+  }
+}
+function kgIn(id) {
+  const V9 = world.kg, p = V9 && V9.poi, q = kgInside()[id];
+  if (!p || !q || !foot || !world.pois.includes(p)) return false;
+  if (p.lmBuild) try {
+    p.lmBuild();
+  } catch (e) {
+    console.warn("[overpass] station hall", e);
+  }
+  const [x, z] = shopW(p, q[0] + Math.sin(q[2]) * 1.5, q[1] - 2 + Math.cos(q[2]) * 1.5);
+  foot.room = p;
+  foot.x = x;
+  foot.z = z;
+  foot.y = p.shop.y;
+  foot.body = foot.yaw = p.yaw + q[2];
+  kgLand();
+  kgBoards(true);
+  hudMsg(id === "tup" ? "🚋 DWORZEC GŁÓWNY TUNEL · LEVEL -2 · STAND BY THE DOORS TO RIDE" : id[0] === "m" && id !== "main" ? "🚶 TUNEL MAGDA · STAIRS TO EVERY PLATFORM" : "🚉 KRAKÓW GŁÓWNY · LEVEL -1 · PLATFORMS ON THE RIGHT, TICKETS ON THE LEFT", 2600);
+  return true;
+}
+/* the shopping centre next door, if it's there */
+var kgMall = () => world.pois.find((q) => q.mallN && q.shop && /galeria\s+krak/i.test(q.name || "") && kgNear(world, q.x, q.z, 700));
+/* where each way through leads: [icon, what the button says, what it does] */
+function kgLead(id, inside) {
+  const k = +id[1], V9 = world.kg;
+  if (inside) {
+    if (id === "gal") {
+      const m = kgMall();
+      return m ? ["🛍️", "Galeria Krakowska", () => roomTo(m, true)] : ["🏙️", "Out to ul. Pawia", () => kgOut("west")];
+    }
+    if (id === "tdown") return ["🚋", "Down to the trams (-2)", () => kgIn("tup")];
+    if (id === "tup") return ["🚉", "Up to the station hall (-1)", () => kgIn("tdown")];
+    if (id === "main") return ["🚌", "Out to the bus station", () => kgOut("main")];
+    if (id === "west") return ["🏙️", "Out to the Old Town", () => kgOut("west")];
+    if (id === "me") return ["🚌", "Up to ul. Bosacka", () => kgOut("me")];
+    if (id === "mw") return ["🏛️", "Up to the old station", () => kgOut("mw")];
+    const to = id[0] === "m" && V9.gates[id] ? id : "p" + k;
+    return V9.gates[to] ? ["🚆", "Up to platform " + k, () => kgOut(to)] : ["🚧", "Platform " + k + " is closed", null];
+  }
+  if (id[0] === "l" && k) return ["🛗", "Lift up to the car park", () => kgOut("h" + k)];
+  if (id[0] === "h" && k) return ["🛗", "Lift down to platform " + k, () => kgOut("l" + k)];
+  if (id[0] === "m" && id !== "main") return ["🚶", "Tunel Magda", () => kgIn(id)];
+  return ["🚉", "Down to the station hall", () => kgIn(k ? "p" + k : id)];
+}
+/* the way through you're standing at */
+function kgHere(r = 2.3) {
+  const V9 = world.kg;
+  if (!foot || !V9 || !V9.poi || foot.tram || foot.anim || W2.board || W2.flight) return null;
+  let best = null, bd = r;
+  if (foot.room === V9.poi) {
+    const I = KG_S.R || (KG_S.R = kgInside()), p = V9.poi;
+    for (const id in I) {
+      const [x, z] = shopW(p, I[id][0], I[id][1] - 2), d = hyp2(foot.x - x, foot.z - z);
+      if (d < bd) bd = d, best = { id, inside: true, d, fx: Math.sin(p.yaw + I[id][2]), fz: Math.cos(p.yaw + I[id][2]) };
+    }
+  } else if (!foot.room) for (const id in V9.gates) {
+    const g = V9.gates[id], d = Math.abs(g.x - foot.x) < r ? hyp2(foot.x - g.x, foot.z - g.z) : 9;
+    if (d < bd && Math.abs(foot.y - g.y) < 1.8) bd = d, best = { id, inside: false, d, fx: g.fx, fz: g.fz };
+  }
+  return best;
+}
+function kgAct() {
+  const V9 = world.kg;
+  if (!V9 || !foot) return null;
+  if (V9.poi && foot.room === V9.poi && KG_S.tram && KG_S.tram.open) {
+    /* on level -2 with a tram in: get on */
+    const [lx, lz] = kgLocal(V9.poi);
+    if (Math.abs(lx) > 3.9 && Math.abs(lx) < 7.4 && Math.sign(lx) === KG_S.tram.sd && Math.abs(lz - KG_S.tram.z) < 16) {
+      const to = kgRideTo(KG_S.tram.sd);
+      return { ic: "🚋", label: "Ride to " + to.name, go: () => (fadeSwap(() => kgRide(to)), true) };
+    }
+  }
+  const h = kgHere();
+  if (!h) return V9.poi && foot.room && foot.room.mallN ? kgFromMall() : null;
+  const L = kgLead(h.id, h.inside);
+  return { ic: L[0], label: L[1], go: () => {
+    if (!L[2]) return hudMsg("THAT PLATFORM ISN'T ON THE MAP HERE", 1600), true;
+    portalCd = 1;
+    fadeSwap(L[2]);
+    return true;
+  } };
+}
+/* from inside Galeria Krakowska: by its doors, the passage back to the station */
+function kgFromMall() {
+  const m = foot.room, d = m.shop.doorIn;
+  if (!d || m !== kgMall()) return null;
+  const [x, z] = shopW(m, d[0] + 3.4, d[1] - 2.6);
+  return hyp2(foot.x - x, foot.z - z) < 2.2 ? { ic: "🚉", label: "Passage to Kraków Główny", go: () => (fadeSwap(() => kgIn("gal")), true) } : null;
+}
+/* a lit signpost there, so you can find it */
+function kgMallSign(m) {
+  m.kgSg = true;
+  const t2 = world.tiles.get(m.tile), d = m.shop.doorIn;
+  if (m !== kgMall() || !t2 || !d) return;
+  const A = Acc(), T3 = kgSigns();
+  box2(A, "solid", 0.3, 2.6, 0.3, 0, 1.3, 0, "#4d545c");
+  box2(A, "solid", 2.3, 0.66, 0.2, 0, 2.5, 0, "#0d2658");
+  box2(A, "solid", 0.9, 0.08, 0.9, 0, 0.04, 0, "#4d545c");
+  for (const e of [0, Math.PI]) T3.sg("name", 2.2, 0.54, 0, 2.5, e ? -0.11 : 0.11, e);
+  const g = build(A, false), [x, z] = shopW(m, d[0] + 4.6, d[1] - 2.6);
+  T3.into(g);
+  g.position.set(x, m.shop.y, z);
+  g.rotation.y = m.yaw;
+  g.userData.roomAt = shopW(m, m.shop.x, m.shop.z);
+  world.group.add(g);
+  t2.meshes.push(g);
+  W2.roomN = -1;
+}
+var kgLocal = (p) => {
+  const dx = foot.x - p.x, dz = foot.z - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  return [dx * c - dz * s, dx * s + dz * c + 2];
+};
+/* the tram you caught comes up at a stop further along the line that way, or at the street upstairs if nothing's loaded yet */
+function kgRideTo(sd) {
+  const V9 = world.kg;
+  let best = null;
+  for (const q of world.stops || []) {
+    if (q.kind !== "tram" || q.cx == null) continue;
+    const dx = q.x - V9.ax, dz = q.z - V9.az, d = hyp2(dx, dz), z = dx * V9.s + dz * V9.c;
+    if (d < 160 || d > 1400 || Math.sign(z) !== sd) continue;
+    const sc2 = Math.abs(d - 650);
+    if (!best || sc2 < best.sc) best = { sc: sc2, q, name: q.name || "the next stop" };
+  }
+  return best || { name: sd > 0 ? "ul. Bosacka" : "ul. Pawia", gate: sd > 0 ? "main" : "west" };
+}
+function kgRide(to) {
+  if (!foot) return;
+  if (to.gate) return kgOut(to.gate);
+  const q = to.q;
+  foot.room = null;
+  foot.x = q.cx;
+  foot.z = q.cz;
+  foot.y = world.groundY(q.cx, q.cz, q.y + 0.6) ?? q.y;
+  foot.body = foot.yaw = Math.atan2(q.cx - q.x, q.cz - q.z);
+  kgLand();
+  hudMsg("🚋 " + String(to.name).toUpperCase(), 2200);
+  if (hyp2(foot.x - player.x, foot.z - player.z) > FOOT_LEASH - 50 && !ride?.riding) {
+    const rp = world.nearestRoadPoint(foot.x, foot.z, 260);
+    if (rp) placeW(rp.x + Math.cos(rp.yaw) * 2.6, rp.z - Math.sin(rp.yaw) * 2.6, rp.yaw), player.vx = player.vz = 0, setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 2300);
+  }
+}
+/* ---- the boards: a timetable off the clock (the same on every phone), with the trains that are really standing here marked ---- */
+var KG_DEST = [["Warszawa Wschodnia", "EX"], ["Zakopane", "R"], ["Wieliczka Rynek", "S1"], ["Lotnisko / Airport", "S1"], ["Tarnów", "S3"], ["Wrocław Główny", "IC"], ["Oświęcim", "R"], ["Gdynia Główna", "EX"], ["Sędziszów", "S2"], ["Rzeszów Główny", "IC"], ["Skawina", "S2"], ["Katowice", "R"], ["Przemyśl Główny", "IC"], ["Nowy Sącz", "R"], ["Poznań Główny", "IC"], ["Praha hl.n.", "EC"]];
+function kgTimes(n, arr) {
+  const h = daynight && daynight.hour != null ? daynight.hour : 12, t0 = Math.floor(h * 60 / 4), O2 = [], P9 = world.kg && world.kg.P ? world.kg.P.length : 5;
+  for (let i = 1; O2.length < n && i < 90; i++) {
+    const k = (t0 + i) % 360, r = (q) => Math.abs(Math.sin((k + (arr ? 500 : 0)) * 12.9898 + q * 78.233) * 43758.5453) % 1, m = k * 4 + (r(1) * 4 | 0);
+    if (m > 20 && m < 270) continue;
+    const d = KG_DEST[r(2) * KG_DEST.length | 0], p = 1 + (r(3) * P9 | 0);
+    O2.push({ m, t: String(m / 60 | 0).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"), to: d[0], ty: d[1], no: d[1][0] === "S" || d[1] === "R" ? "" : 1300 + (r(5) * 5300 | 0), p, k: p * 2 - (r(4) < 0.5 ? 1 : 0), late: r(6) < 0.14 ? 5 + (r(7) * 5 | 0) * 5 : 0 });
+  }
+  return O2;
+}
+function kgBoards(now) {
+  const Z3 = KG_.lx ? KG_ : null, V9 = world.kg;
+  if (!Z3 || !V9) return;
+  const t2 = performance.now();
+  if (!now && t2 < (KG_S.bt || 0)) return;
+  KG_S.bt = t2 + 5e3;
+  const x = Z3.lx, T3 = (s, X, Y3, px, col3, al = "left", max = 400, wt = 700) => {
+    x.font = `${wt} ${px}px Satoshi, Arial, sans-serif`;
+    x.fillStyle = col3;
+    x.textAlign = al;
+    x.textBaseline = "middle";
+    x.fillText(s, X, Y3, max);
+  }, here = {}, D = kgTimes(40, false), h = daynight && daynight.hour != null ? daynight.hour : 12;
+  for (const tr of trains.list) if (tr.kg && tr.v < 0.5) for (const q of world.stops) if (q.kg && tr.cars.some((c) => c.x != null && hyp2(c.x - q.x, c.z - q.z) < 14)) here[q.kg] = tr;
+  const sig = JSON.stringify([Math.floor(h * 60 / 2), Object.keys(here)]);
+  if (sig === KG_S.sig) return;
+  KG_S.sig = sig;
+  for (const [y0, ttl, en, arr] of [[0, "Odjazdy", "Departures", false], [400, "Przyjazdy", "Arrivals", true]]) {
+    x.fillStyle = "#0a2a6e";
+    x.fillRect(0, y0, 1024, 400);
+    T3(ttl, 24, y0 + 32, 42, "#fff");
+    T3(en, 250, y0 + 34, 32, "#a9c2f2", "left", 300, 500);
+    T3(String(h | 0).padStart(2, "0") + ":" + String((h % 1 * 60) | 0).padStart(2, "0"), 1000, y0 + 32, 42, "#ffd84a", "right");
+    x.fillStyle = "#1a45a0";
+    x.fillRect(0, y0 + 60, 1024, 28);
+    for (const [s, X] of [["godz. time", 24], [arr ? "z / from" : "do / to", 300], ["peron", 730], ["tor", 838], ["uwagi", 905]]) T3(s, X, y0 + 75, 19, "#dce7ff", "left", 200, 500);
+    (arr ? kgTimes(8, true) : D.slice(0, 8)).forEach((r, i) => {
+      const Y3 = y0 + 108 + i * 37.5;
+      if (i & 1) x.fillStyle = "#0e3484", x.fillRect(0, Y3 - 18, 1024, 37);
+      const on = !arr && here[r.k] && i < 5;
+      T3(r.t, 24, Y3 + 1, 30, "#ffd84a", "left", 96);
+      T3(r.ty + (r.no ? " " + r.no : ""), 128, Y3 + 1, 25, r.ty[0] === "S" ? "#8ce0a5" : r.ty === "R" ? "#ffb27a" : "#bcd2ff", "left", 160);
+      T3(r.to, 300, Y3 + 1, 30, "#fff", "left", 410);
+      T3(String(r.p), 752, Y3 + 1, 30, "#fff", "center");
+      T3(String(r.k), 850, Y3 + 1, 30, "#fff", "center");
+      on ? T3("STOI · NOW", 905, Y3 + 1, 22, "#7dff9a", "left", 112) : r.late && T3("+" + r.late + " min", 905, Y3 + 1, 22, "#ff8a7a", "left", 112);
+    });
+  }
+  for (let k = 1; k <= 10; k++) {
+    const X = (k - 1) % 5 * 204.8 + 2, Y3 = 802 + ((k - 1) / 5 | 0) * 112, n = D.find((r) => r.k === k), on = here[k];
+    x.fillStyle = "#0b2f7a";
+    x.fillRect(X, Y3, 202, 109);
+    x.fillStyle = "#fff";
+    x.fillRect(X + 5, Y3 + 5, 40, 40);
+    T3(String(k), X + 25, Y3 + 27, 34, "#0b2f7a", "center", 38, 900);
+    T3(on ? "STOI · BOARDING" : n ? n.t + "  " + n.ty : "—", X + 54, Y3 + 26, on ? 19 : 28, on ? "#7dff9a" : "#ffd84a", "left", 142);
+    T3(n ? n.to : "Kraków Główny", X + 8, Y3 + 66, 26, "#fff", "left", 186);
+    T3("peron " + Math.ceil(k / 2) + " · tor " + k, X + 8, Y3 + 94, 16, "#a9c2f2", "left", 186, 500);
+  }
+  Z3.lt.needsUpdate = true;
+}
+/* ---- trams on level -2: one rolls in on one side, opens up, goes; then the other side's turn ---- */
+function kgTrams(dt) {
+  const V9 = world.kg, p = V9 && V9.poi, G4 = p && p.lmI && p.lmI.tram;
+  if (!G4) return;
+  const [, lz] = kgLocal(p);
+  for (const g of p.lmI.group.children) g.visible = lz < g.userData.kg[0] && lz > g.userData.kg[1];
+  const here = foot.room === p && lz < KG_T0 + 8 && lz > KG_T1 - 8;
+  let T4 = KG_S.tram;
+  if (!here) {
+    if (T4) T4.open = false;
+    return;
+  }
+  if (!T4 || T4.p !== p) {
+    G4.clear();
+    const s = SCHEME_TRAM[1], mats = [trainMat(), trainMat()], cs = [["tram", s, false], ["tramMid", s, false], ["tram", s, true]].map(([a, b, f]) => trains.mkCar(a, b, f, mats));
+    let o = 0;
+    for (const c of cs) {
+      c.obj.position.z = -(o + c.len / 2);
+      c.obj.rotation.y = c.flip ? Math.PI : 0;
+      c.obj.castShadow = false;
+      if (c.board) c.board.visible = false;
+      o += c.len + 0.3;
+      G4.add(c.obj);
+    }
+    T4 = KG_S.tram = { p, mats, cs, L: o, sd: 1, t: 0, ph: "in", door: 0, spin: 0, z: 0, open: false };
+  }
+  /* it comes out of the tunnel at the far end and stops short of the landing, then backs away the way it came */
+  const stop = KG_T0 - 9, far = KG_T1 - 60;
+  T4.t += dt;
+  let front = far, v = 0;
+  if (T4.ph === "in") {
+    const k = Math.min(1, T4.t / 9), e = 1 - (1 - k) * (1 - k);
+    front = far + (stop - far) * e;
+    v = (1 - k) * 12;
+    if (k >= 1) T4.ph = "stay", T4.t = 0;
+  } else if (T4.ph === "stay") {
+    front = stop;
+    if (T4.t > 16) T4.ph = "out", T4.t = 0;
+  } else {
+    const k = Math.min(1, T4.t / 9);
+    front = stop + (far - stop) * k * k;
+    v = -k * 12;
+    if (k >= 1) T4.ph = "in", T4.t = -3, T4.sd = -T4.sd;
+  }
+  const on = T4.ph === "stay" && T4.t > 0.8 && T4.t < 14;
+  T4.door = Math.max(0, Math.min(1, T4.door + (on ? dt : -dt)));
+  T4.open = T4.door > 0.8 && on;
+  T4.z = front - T4.L / 2;
+  T4.spin = (T4.spin + v * dt) % 5e3;
+  T4.mats.forEach((m, i) => m.userData.u.uTr.value.set(T4.door, i ? -T4.spin : T4.spin, 1, 0));
+  G4.visible = T4.t >= 0;
+  G4.position.set(T4.sd * 2.1, -0.48, front);
+}
+/* ---- people waiting on the platforms, only while you're near ---- */
+function kgCrowd(V9, near) {
+  const L = V9.ppl || (V9.ppl = []);
+  if (!near) {
+    for (const n of L) casNpcGone(n);
+    L.length = 0;
+    return;
+  }
+  const max = V9.lo ? 7 : 16;
+  for (let i = L.length - 1; i >= 0; i--) if (hyp2(L[i].x - foot.x, L[i].z - foot.z) > 95) casNpcGone(L[i]), L.splice(i, 1);
+  if (L.length >= max) return;
+  const p = V9.P[Math.random() * V9.P.length | 0], dx = foot.x - V9.ax, dz = foot.z - V9.az, lz = dx * V9.s + dz * V9.c, z = Math.max(p.S[0].z + 8, Math.min(p.S[p.S.length - 1].z - 8, lz + (Math.random() - 0.5) * 120)), q = kgAt(p, z), e = Math.random() < 0.5 ? 1 : -1, x = e > 0 ? q.r - 1.7 - Math.random() * 0.5 : q.l + 1.7 + Math.random() * 0.5;
+  const [wx, wz] = V9.W(x, z);
+  if (hyp2(wx - foot.x, wz - foot.z) < 9 || world.collide(wx, wz, 0.4, q.y + 0.4) || L.some((n) => hyp2(n.x - wx, n.z - wz) < 1.3)) return;
+  const sd = Math.random() * 1e9 | 0, o = ownerSprite(sd);
+  if (!o) return;
+  const f = V9.th + e * Math.PI / 2 + (Math.random() - 0.5) * 1.2;
+  o.sp.position.set(wx, q.y, wz);
+  if (o.sp.userData.pu) Object.assign(o.sp.userData.pu, { face: f, yaw: f, first: true });
+  L.push({ sp: o.sp, x: wx, z: wz });
+}
+/* ---- every frame ---- */
+function kgStep(dt) {
+  if (mode !== "world" || !world || world.mw || W2.spawning) return;
+  let V9 = world.kg;
+  const me = foot || player;
+  if ((KG_S.t -= dt) <= 0) {
+    KG_S.t = 0.35;
+    KG_S.near = kgNear(world, me.x, me.z, 900);
+    if (V9 && (world.tiles.get(V9.t2.key) !== V9.t2 || V9.t2.state !== "ready" || V9.grp && V9.grp.length && !V9.t2.meshes.includes(V9.grp[0]))) {
+      if (V9.ppl) kgCrowd(V9, false);
+      if (foot && V9.poi && foot.room === V9.poi) foot.room = null;
+      V9 = world.kg = null;
+      KG_S.tram = null;
+    }
+    if (!V9 && KG_S.near) try {
+      V9 = world.kg = kgStart(world);
+      if (V9 && V9.none) {
+        /* no tracks to build round: leave the ordinary station alone */
+        for (const q of world.kgQ || []) world.stopQ.push(q);
+        world.kgQ = null;
+      }
+    } catch (e) {
+      console.warn("[overpass] Kraków Główny", e);
+      V9 = world.kg = { none: true, t2: kgTile(world) };
+    }
+  }
+  if (!V9 || V9.none || !V9.t2) return;
+  if (V9.steps.length) {
+    if ((V9.wt = (V9.wt || 0) - dt) > 0) return;
+    V9.wt = 0.12;
+    const f = V9.steps.shift();
+    try {
+      f();
+    } catch (e) {
+      console.warn("[overpass] Kraków Główny", e);
+    }
+    return;
+  }
+  if (!KG_S.near) return;
+  const dc = hyp2(me.x - V9.ax, me.z - V9.az);
+  if (dc < 420) kgBoards(false);
+  if (foot && foot.room === V9.poi) kgTrams(dt);
+  if (foot && foot.room && foot.room.mallN && !foot.room.kgSg) kgMallSign(foot.room);
+  if ((V9.pt = (V9.pt || 0) - dt) <= 0) {
+    V9.pt = 0.4;
+    kgCrowd(V9, !!foot && !foot.room && dc < 260);
+  }
+  /* walk into a way through and you're through it */
+  if (foot && portalCd <= 0 && foot.dir != null && foot.sp > 0.3 && !foot.anim) {
+    const h = kgHere(1.15);
+    if (h && !(h.inside && h.id === "main") && Math.sin(foot.dir) * h.fx + Math.cos(foot.dir) * h.fz < -0.45) {
+      const L = kgLead(h.id, h.inside);
+      if (L[2]) portalCd = 1.2, fadeSwap(L[2]);
+    }
+  }
+  /* the car park: roll onto the blue pad to go up, onto the one on the roof to come down */
+  if (!foot && !ride?.riding && !player.fly) {
+    KG_S.cd = Math.max(0, (KG_S.cd || 0) - dt);
+    const on = (q) => q && Math.abs((player.y || 0) - q.y) < 2 && hyp2(player.x - q.x, player.z - q.z) < 2.6, a = on(V9.padUp) ? V9.padDn : on(V9.padDn) ? V9.padUp : null;
+    if (!a) KG_S.off = true;
+    else if (KG_S.off && !KG_S.cd && hyp2(player.vx || 0, player.vz || 0) < 9) {
+      KG_S.off = false;
+      KG_S.cd = 2;
+      const up2 = a === V9.padDn;
+      if (!up2 && !V9.padUp) return;
+      fadeSwap(() => {
+        if (foot) return;
+        const yaw = up2 ? V9.th : player.yaw;
+        player.place(a.x, a.z, yaw, a.y);
+        player.y = a.y;
+        player.vx = player.vz = 0;
+        player.pitch = player.roll = 0;
+        player.sync(0);
+        W2.snapCam = true;
+        hudMsg(up2 ? "🅿️ ROOFTOP CAR PARK · LEVEL +1 · LIFTS DOWN TO THE PLATFORMS" : "🅿️ BACK DOWN ON THE STREET", 2600);
+      });
+    }
+    /* the edge of the roof holds */
+    if (Math.abs((player.y || 0) - V9.top) < 1.6) {
+      const dx = player.x - V9.ax, dz = player.z - V9.az, lx = dx * V9.c - dz * V9.s, lz = dx * V9.s + dz * V9.c, qx = Math.max(V9.X0 + 1.7, Math.min(V9.X1 - 1.7, lx)), qz = Math.max(V9.z0 - V9.HD + 1.9, Math.min(V9.z0 + V9.HD - 1.9, lz));
+      if ((qx !== lx || qz !== lz) && Math.abs(qx - lx) < 5 && Math.abs(qz - lz) < 5) {
+        [player.x, player.z] = V9.W(qx, qz);
+        player.vx *= 0.4;
+        player.vz *= 0.4;
+      }
+    }
+  }
+}
+/* the trains you see here: yellow and white local units you can ride, blue and graphite expresses. Decided from the train's own number,
+   so everybody playing sees the same one */
+function kgConsist(w, kind, seed2, P) {
+  if (kind !== "rail" || !P || !kgNear(w, P.x, P.z, 2600)) return null;
+  const r = (k) => hash5(seed2, k), a = r(31);
+  if (a < 0.72) {
+    const s = a < 0.3 ? ["#f2f2ee", "#f0b51d"] : a < 0.52 ? ["#f0b51d", "#2b2f36"] : ["#eef0f2", "#1d4f91"], n = r(32) < 0.45 ? 4 : 3;
+    return { cruise: 22, acc: 0.95, brk: 1.2, kg: true, cars: Array.from({ length: n }, (_, i) => ["lrv", s, i === n - 1]) };
+  }
+  const c = a < 0.88 ? "#1d3f7a" : "#3a3f47", n = 3 + Math.floor(r(33) * 3);
+  return { cruise: 24, acc: 0.6, brk: 0.95, kg: true, cars: [["loco", [c, "#e9edf1"]], ...Array.from({ length: n }, () => ["coach", [c, c]]), ["cabcar", [c, c], true]] };
+}
+/* ---- the old station (1847, now a museum): long, cream, round-arched windows, red roofs ---- */
+function krkStary() {
+  const A = Acc2(), W3 = "#efe4c9", R5 = "#a5432f", tr = "#fbf6e8", gl = [];
+  wing(A, 60, 13, 9.4, 0, 0, 0, W3, R5, 3.4, 2, { arch: true, trim: tr });
+  for (const s of [-1, 1]) {
+    wing(A, 12, 16.4, 12.4, s * 31, 0, 0, W3, null, 0, 2, { arch: true, trim: tr });
+    pyr(A, 13, 4.2, 17.4, s * 31, 12.4, 0, R5);
+    box7(A, 12.9, 0.7, 17.3, s * 31, 12.5, 0, tr);
+  }
+  wing(A, 19, 17.6, 13, 0, 0, 0, W3, null, 0, 2, { arch: true, trim: tr });
+  box7(A, 19.8, 0.8, 18.4, 0, 13.2, 0, tr);
+  gable(A, 18.6, 19.4, 3.6, 0, 13.5, 0, R5, Math.PI / 2);
+  for (const f of [-1, 1]) {
+    /* the portico: five arches, a balustrade, the parapet, the name in blue letters up on the roof */
+    box7(A, 17, 0.6, 3.2, 0, 5.4, f * 10.2, tr);
+    for (let k = 0; k < 6; k++) box7(A, 0.8, 5.2, 0.8, -8 + k * 3.2, 2.6, f * 11.4, W3), box7(A, 1, 0.4, 1, -8 + k * 3.2, 5, f * 11.4, tr);
+    for (let k = 0; k < 24; k++) box7(A, 0.2, 0.7, 0.2, -8.2 + k * 0.713, 6.05, f * 11.5, tr);
+    box7(A, 17, 0.16, 0.36, 0, 6.45, f * 11.5, tr);
+    for (const s of [-1, 1]) ball(A, 0.5, s * 9.2, 14.2, f * 8.8, tr), box7(A, 0.7, 0.8, 0.7, s * 9.2, 13.7, f * 8.8, tr);
+    gable(A, 0.4, 19, 3.5, 0, 13.55, f * 9.45, tr, Math.PI / 2);
+  }
+  for (let k = 0; k < 8; k++) box7(A, 2, 0.3, 2, -26 + k * 7.4, 0.14, 0, "#b9b2a2");
+  const g = build2(A, gl);
+  if (typeof document !== "undefined" && document.createElement) try {
+    const t2 = signTex("krkstary", (x, w2, h) => {
+      x.clearRect(0, 0, w2, h);
+      x.fillStyle = "#1c57b8";
+      x.font = "900 78px Satoshi, Arial, sans-serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText("KRAKÓW GŁÓWNY", w2 / 2, h / 2, w2 - 10);
+    }, 768, 96), m = new THREE5.MeshBasicMaterial({ map: t2, transparent: true, alphaTest: 0.4, side: THREE5.DoubleSide });
+    for (const f of [-1, 1]) {
+      const q = new THREE5.Mesh(new THREE5.PlaneGeometry(11.5, 1.44), m);
+      q.position.set(0, 14.5, f * 9.72);
+      q.rotation.y = f > 0 ? 0 : Math.PI;
+      g.add(q);
+    }
+  } catch {
+  }
+  return { group: g, solid: [[0, 0, 74, 13, 9.4], [0, 0, 19, 17.6, 13], [31, 0, 12, 16.4, 12.4], [-31, 0, 12, 16.4, 12.4]] };
+}
+/* the round water tower across the tracks */
+function krkWieza() {
+  const A = Acc2();
+  cyl2(A, 6.4, 7, 15, 0, 7.5, 0, "#a4553c", 20);
+  for (const y of [0.6, 7, 14.6]) cyl2(A, 7.2, 7.2, 0.5, 0, y, 0, "#d9c9a8", 20);
+  cyl2(A, 7.6, 7.2, 5.4, 0, 17.6, 0, "#b8664a", 20);
+  cyl2(A, 7.9, 7.9, 0.4, 0, 20.4, 0, "#d9c9a8", 20);
+  plCone(A, 8.4, 4.4, 0, 20.6, 0, "#5a4a42", 20);
+  cyl2(A, 1.1, 1.1, 1.6, 0, 24.8, 0, "#8a7a6a", 10);
+  for (let k = 0; k < 10; k++) {
+    const a = k * Math.PI / 5;
+    for (const y of [4, 10.6]) box7(A, 1, 2.4, 0.3, Math.sin(a) * 6.75, y, Math.cos(a) * 6.75, "#26292e", a);
+    box7(A, 0.9, 1.3, 0.3, Math.sin(a) * 7.35, 17.8, Math.cos(a) * 7.35, "#26292e", a);
+  }
+  return { group: build2(A), solid: [[0, 0, 11.6, 11.6, 21]] };
+}
+
 // js/landmarks.js
 import * as THREE32 from "three";
 import { mergeGeometries as mergeGeometries10 } from "three/addons/utils/BufferGeometryUtils.js";
@@ -72730,6 +74353,8 @@ function skyTower() {
   return { group: build2(A, glow), solid: [[0, 0, 40, 30, 200], [-20, 60, 120, 70, 20]] };
 }
 var PL_FACT = {
+  krkstary: "Trains called here from 1847 until 2014 · the working station is under the tracks behind it now",
+  krkwieza: "It filled the steam engines' tanks",
   pkin: "Stalin's 'gift' · 237 m · locals say the best view of Warsaw is from the top, because you can't see the Palace",
   varso: "310 m with the spire · the tallest building in the European Union",
   zamek: "Blown up in 1944, rebuilt brick by brick from paintings and rubble",
@@ -72773,6 +74398,8 @@ var PL_FACT = {
   skytower: "212 m · the tallest building in Wrocław"
 };
 var PL_LANDMARKS = [
+  { id: "krkstary", name: "Kraków Główny (old station)", lat: 50.06556, lon: 19.94722, r: 38, rot: 0, only: 1, match: /(stary|dawny) dworzec|dworzec (kolejowy|g[łl][óo]wny)(?!.*(autobus|tunel))|Muzeum.*(dworz|tranzyt)/i, build: krkStary },
+  { id: "krkwieza", name: "Station water tower", lat: 50.0668, lon: 19.9492, r: 9, rot: 0, only: 1, round: true, match: /wieża (ciśnień|wodna)/i, build: krkWieza },
   // Reserve both theatre wings before the landmark mesh arrives, matching placeLandmark.
   { id: "pkin", _ext: hyp2(58,4)+hyp2(44,60)/2+4, name: "Palace of Culture and Science", lat: 52.23180, lon: 21.00622, r: 60, rot: 0, match: /Pałac Kultury i Nauki/i, build: pkin },
   { id: "varso", name: "Varso Tower", lat: 52.22855, lon: 20.99866, r: 24, rot: 0, match: /^Varso( Tower)?$/i, build: varso },
@@ -76692,6 +78319,11 @@ var World = class {
         ways=kept;
       }
     }catch(e){console.warn("[overpass] historic gates",e);}
+    try {
+      ways = kgFilter(this, t2, ways);
+    } catch (e) {
+      console.warn("[overpass] station map", e);
+    }
     if (!partial) try {
       this.siteMap(t2, ways);
       const w0 = this.openWalks(t2, ways);
@@ -77143,7 +78775,7 @@ var World = class {
           }
           gx /= poly.length;
           gz /= poly.length;
-          if (lmNear.some((q) => hyp2(gx - q.x, gz - q.z) < q.L.r)) continue;
+          if (lmNear.some((q) => !(q.L.only && q.snapA == null) && hyp2(gx - q.x, gz - q.z) < q.L.r)) continue;
         }
         if (garPre.length && /^(parking|garage|garages|yes|carport)$/.test(tg.building)) {
           let gx = 0, gz = 0;
@@ -77762,6 +79394,8 @@ var World = class {
       console.warn("[overpass] scooter bays", e);
     }
     if (!partial) for (const q of lmNear) {
+      /* (only goes up where the map really has it, never on a guess) */
+      if (q.L.only && q.snapA == null) continue;
       if (q.x < t2.i * TILE || q.x >= (t2.i + 1) * TILE || q.z < t2.j * TILE || q.z >= (t2.j + 1) * TILE) continue;
       try {
         this.placeLandmark(t2, q);
@@ -77877,6 +79511,11 @@ var World = class {
       const x0 = t2.i * TILE, z0 = t2.j * TILE;
       for (const s0 of ways.stops) {
         const [x, z] = this.proj(s0.lat, s0.lon);
+        /* Kraków Główny has real platforms of its own */
+        if (s0.kind === "train" && !(this.kg && this.kg.none) && kgNear(this, x, z, 380)) {
+          if (x >= x0 && x < x0 + TILE && z >= z0 && z < z0 + TILE && !(this.kgQ = this.kgQ || []).some((q) => q.key === s0.key)) this.kgQ.push({ ...s0, x, z, tile: t2.key });
+          continue;
+        }
         if (x >= x0 && x < x0 + TILE && z >= z0 && z < z0 + TILE && !this.stops.some((q) => q.key === s0.key) && !this.stopQ.some((q) => q.key === s0.key)) this.stopQ.push({ ...s0, x, z, tile: t2.key });
       }
     }
@@ -86630,6 +88269,8 @@ var Trains = class {
   }
   // ---- making a train ----
   consist(kind, seed2) {
+    const k9 = kgConsist(this.world, kind, seed2, this.P);
+    if (k9) return k9;
     const r = (k) => hash5(seed2, k), pick6 = (a, k) => a[Math.floor(r(k) * a.length) % a.length];
     if (kind === "tram") {
       const s = pick6(SCHEME_TRAM, 1);
@@ -86697,24 +88338,25 @@ var Trains = class {
       cand.push(L);
     }
     if (!cand.length) return false;
-    const trams = this.list.filter((t2) => t2.tram).length, trains2 = this.list.length - trams;
+    const trams = this.list.filter((t2) => t2.tram).length, kg9 = W3.kg && !W3.kg.none && kgNear(W3, px, pz, 900), trains2 = kg9 ? this.list.filter((t2) => !t2.tram && hyp2(t2.head.x - W3.kg.ax, t2.head.z - W3.kg.az) < 700).length : this.list.length - trams;
     for (let tries = 0; tries < 12; tries++) {
       const L = cand[Math.floor(Math.random() * cand.length)], isTram = /^(tram|light_rail|subway|monorail)$/.test(L.kind);
-      if (isTram ? trams >= 3 : trains2 >= 2) continue;
+      if (isTram ? trams >= 3 : trains2 >= (kg9 ? LITE9 > 1 ? 3 : 4 : 2)) continue;
       const sch = this.h.schedule ? this.h.schedule(L) : null;
       if (sch) {
         if (!sch.open) continue;
-        if (this.t - (this.lastDep.get(sch.key) ?? -1e9) < sch.gap) continue;
+        if (this.t - (this.lastDep.get(sch.key) ?? -1e9) < (kg9 && !isTram ? 12 : sch.gap)) continue;
       }
       const s = Math.random() * L.L;
       this.at(L, s, tmp3);
       const d = hyp2(tmp3.x - px, tmp3.z - pz);
       if (d < 220 || d > 800) continue;
-      if (this.list.some((t2) => hyp2(t2.head.x - tmp3.x, t2.head.z - tmp3.z) < (!!t2.tram === isTram ? 450 : 60))) continue;
+      if (this.list.some((t2) => hyp2(t2.head.x - tmp3.x, t2.head.z - tmp3.z) < (!!t2.tram === isTram ? kg9 && !isTram ? 170 : 450 : 60))) continue;
       const seed2 = this.seed++ * 7919 + (Math.random() * 1e6 | 0) | 0, C2 = this.consist(L.kind, seed2);
       const mats = [trainMat(), trainMat()], cars = C2.cars.map(([type, sch2, flip]) => this.mkCar(type, sch2, flip, mats));
       const total = cars.reduce((a, c) => a + c.len + 0.9, 0);
-      const dir = Math.random() < 0.5 ? 1 : -1, back = { id: L.id, s, dir: -dir }, trail = [];
+      this.at(L, s, tmp3);
+      const dir = kg9 && !isTram && Math.random() < 0.85 ? (W3.kg.ax - tmp3.x) * tmp3.tx + (W3.kg.az - tmp3.z) * tmp3.tz >= 0 ? 1 : -1 : Math.random() < 0.5 ? 1 : -1, back = { id: L.id, s, dir: -dir }, trail = [];
       let ok = true;
       for (let q = 0; q <= total + 12; q += 1) {
         const Lq = this.line(back.id);
@@ -86773,6 +88415,11 @@ var Trains = class {
         bd = d;
         best = q;
       }
+    }
+    /* turned round at the end of the line: it calls at the station again on its way back */
+    if (tr.kg && !tr.atStop) {
+      const S9 = (this.world.stops || []).find((q) => q.key === tr.lastStop);
+      if (!S9 || hyp2(S9.x - tr.head.x, S9.z - tr.head.z) > S9.len / 2 + 30) tr.lastStop = null;
     }
     const cut = tr.trail.indexOf(best), keep = tr.trail.slice(cut);
     keep.push({ x: tr.head.x, y: tr.head.y, z: tr.head.z, id: tr.head.id, s: tr.head.s, dir: tr.head.dir });
@@ -86858,7 +88505,7 @@ var Trains = class {
         tr.xing = xing;
         if (stopAt < 1e8 && stopAt > 400) tr.target = tr.cruise;
       }
-      if (tr.tram && Math.abs(tr.head.x - P.x) < 300 && Math.abs(tr.head.z - P.z) < 300 && (tr.mapT = (tr.mapT || 0) - dt) <= 0) {
+      if ((tr.tram || tr.kg) && Math.abs(tr.head.x - P.x) < 300 && Math.abs(tr.head.z - P.z) < 300 && (tr.mapT = (tr.mapT || 0) - dt) <= 0) {
         tr.mapT = 8;
         try {
           this.drawMap(tr);
@@ -86929,7 +88576,7 @@ var Trains = class {
           }
         }
         if ((tr.tram || tr.nextKey) && tr.v < 0.05 && tr.nextStop - tr.odo < 8) {
-          tr.wait = tr.tram ? 9 + Math.random() * 8 : 16 + Math.random() * 10;
+          tr.wait = tr.tram ? 9 + Math.random() * 8 : tr.kg ? 26 + Math.random() * 14 : 16 + Math.random() * 10;
           tr.nextStop = 1e12;
           tr.atStop = tr.nextKey || null;
           tr.nextKey = null;
@@ -86999,7 +88646,7 @@ var Trains = class {
         c.vis = o.visible;
         off += c.len + 0.9;
       }
-      tr.open = tr.tram && tr.v < 0.3 && tr.wait > 1.2;
+      tr.open = (tr.tram || tr.kg && tr.atStop) && tr.v < 0.3 && tr.wait > 1.2;
       this.doors(tr, dt);
       try {
         this.paxStep(tr, dt, P, true);
@@ -87037,7 +88684,7 @@ var Trains = class {
   /* ---- people riding the trams: you see them standing inside through the windows; at every stop a few get off and walk away
      along the pavement, and people waiting nearby walk over to the doors and get on ---- */
   paxStep(tr, dt, P, host) {
-    if (!tr.tram) return;
+    if (!tr.tram && !tr.kg) return;
     const near = Math.abs(tr.head.x - P.x) < 220 && Math.abs(tr.head.z - P.z) < 220;
     for (const c of tr.cars) {
       if (c.riders == null) c.riders = c.m.doors && c.m.doors.length ? Math.floor(Math.random() * 5) : 0;
@@ -109459,7 +111106,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.29b";
+var GAME_VER = "2026.12.29c";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -113662,11 +115309,11 @@ function tramHints() {
   }
   if ((W2.tramHintT = (W2.tramHintT || 0) - 1 / 60) > 0) return;
   for (const k of trains.cars) {
-    if (!k.tr.tram || Math.abs(k.x - foot.x) > 14 || Math.abs(k.z - foot.z) > 14) continue;
+    if (!k.tr.tram && !(k.tr.kg && k.car.m.inner) || Math.abs(k.x - foot.x) > 14 || Math.abs(k.z - foot.z) > 14) continue;
     if (trains.isOpen(k.tr)) {
       W2.tramHintT = 20;
       const rt = k.tr.route, lbl = rt ? `${rt.ref ? (rt.mode === "subway" ? "LINE " : "ROUTE ") + rt.ref : ""}${rt.ref && rt.name ? " · " : ""}${!rt.ref && rt.name ? rt.name : ""}`.toUpperCase().slice(0, 48) : "";
-      hudMsg(`🚋 ${lbl ? lbl + " · " : ""}WALK IN THROUGH THE OPEN DOORS TO RIDE`, 2400);
+      hudMsg(`${k.tr.kg ? "🚆" : "🚋"} ${lbl ? lbl + " · " : ""}WALK IN THROUGH THE OPEN DOORS TO RIDE`, 2400);
       return;
     }
   }
@@ -113691,7 +115338,7 @@ function tramBoard() {
     foot.kvx = foot.kvz = 0;
     foot.jy = foot.jv = 0;
     W2.snapCam = true;
-    hudMsg(k.tr.tram ? "🚋 ON THE TRAM · WALK OUT AT A STOP" : "ON BOARD", 1800);
+    hudMsg(k.tr.tram ? "🚋 ON THE TRAM · WALK OUT AT A STOP" : "🚆 ON BOARD · WALK OUT WHEN THE DOORS OPEN", 1800);
     try {
       Audio2.click();
     } catch {
@@ -113823,7 +115470,7 @@ function tramOff(lost, sx) {
       setTimeout(() => hudMsg("🚗 YOUR CAR'S PARKED NEARBY", 2200), 900);
     }
   }
-  if (!lost) hudMsg(R5.tr.bus ? "OFF THE BUS" : "OFF THE TRAM", 1e3);
+  if (!lost) hudMsg(R5.tr.bus ? "OFF THE BUS" : R5.tr.kg ? "OFF THE TRAIN" : "OFF THE TRAM", 1e3);
 }
 function tramCam(dt, want, tx2, ty, tz) {
   const R5 = foot.tram, M2 = R5.c.m, I = M2.inner, o = R5.c.obj;
@@ -135929,6 +137576,7 @@ function innerAct(p) {
   return null;
 }
 function roomTo(p, inside, entrance21=null) {
+  if (p.kg) return inside ? kgIn("main") : kgOut("main");
   const sh = p.shop, dd = sh.doorDir || 0, fwd = p.yaw + dd, ox = Math.sin(dd), oz = Math.cos(dd);
   if (inside) {
     const [x, z] = shopW(p, sh.doorIn[0] - ox * 0.5, sh.doorIn[1] - oz * 0.5);
@@ -136016,7 +137664,7 @@ function roomStep(dt) {
       return;
     }
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorIn[0], sh.doorIn[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
-    const leaving21=p.mallN?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<2.05&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<1.05:hyp2(foot.x-dx,foot.z-dz)<.75;
+    const leaving21=p.mallN?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<2.05&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<1.05:p.kg?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<3&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<.75:hyp2(foot.x-dx,foot.z-dz)<.75;
     if (moving && leaving21 && mx * fx + mz * fz > 0.3) {
       portalCd = 1;
       fadeSwap(() => {
@@ -164513,6 +166161,7 @@ function frame(now) {
     } catch {
     }
     try {
+      kgStep(dt);
       trainStep(dt);
       stopBoardStep(dt);
     } catch (e) {
@@ -174821,6 +176470,10 @@ var airMenu = (id) => (AIR_MENU[id] || []).map((x) => typeof x === "string" ? wi
 function airAct() {
   if (W2.flight) return { ic: "😴", label: W2.flight.mv ? "Skip the walk" : "Sleep till you land", go: flightSleep };
   const p = airOf();
+  {
+    const k9 = world.kg && !world.kg.none && kgAct();
+    if (k9) return k9;
+  }
   if (hoodNear()) return hoodAct();
   if (!p && !W2.board && foot && !foot.room) return rentAct() || campAct();
   if (!p || W2.board) return null;
@@ -175444,7 +177097,7 @@ function airLife(dt) {
         }
         A.life.ppl.push({ nid: -si, seed: sd, sp: o.sp, T: o.T, staff: true, face: face2, x, z, path: [] });
       }
-      for (let i = 0, nn = Math.min(12, A.spots.length * 2); i < nn; i++) airNpc(p, A, y, true);
+      for (let i = 0, nn = Math.min(p.kg ? LITE9 > 1 ? 14 : 26 : 12, A.spots.length * 2); i < nn; i++) airNpc(p, A, y, true);
     }
     const Lf = A.life;
     Lf.t -= dt;
@@ -175472,7 +177125,7 @@ function airLife(dt) {
     }
     if (Lf.t <= 0) {
       Lf.t = 4 + Math.random() * 6;
-      if (Lf.ppl.filter((n) => !n.staff).length < Math.min(16, A.spots.length * 2 + 2)) airNpc(p, A, y, false);
+      if (Lf.ppl.filter((n) => !n.staff).length < Math.min(p.kg ? LITE9 > 1 ? 16 : 30 : 16, A.spots.length * 2 + 2)) airNpc(p, A, y, false);
     }
     for (let i = Lf.ppl.length - 1; i >= 0; i--) {
       const n = Lf.ppl[i];
