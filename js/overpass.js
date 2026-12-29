@@ -40043,31 +40043,240 @@ function mallAds() {
 }
 /* W: the walls, already seen from the front door: { x, z (its middle), nx, nz (outwards), l, y (ground there), top, door, bits: [which 8 m pieces are free] }.
    R: the roof: { x, z, a (which way it runs), l, w, y } */
+// Distances along a line that are inside the footprint. The two edges of
+// a driveway need not enter the building at the same point.
+function mallRuns22(P,x,z,dx,dz,end){
+  const cuts=[0,end];
+  for(let i=0;i<P.length;i++){
+    const a=P[i],b=P[(i+1)%P.length],ax=a[0]-x,az=a[1]-z,bx=b[0]-x,bz=b[1]-z;
+    const u=ax*dz-az*dx,v=bx*dz-bz*dx;
+    if((u>0)===(v>0))continue;
+    const s=(ax+(bx-ax)*u/(u-v))*dx+(az+(bz-az)*u/(u-v))*dz;
+    if(s>0&&s<end)cuts.push(s);
+  }
+  cuts.sort((a,b)=>a-b);
+  const runs=[];
+  for(let i=1;i<cuts.length;i++){
+    const l=cuts[i-1],r=cuts[i],m=(l+r)/2;
+    if(r-l>.005&&pip3(x+dx*m,z+dz*m,P))runs.push([l,r]);
+  }
+  return runs;
+}
+// Finish open ramps and short building passages with reveals, a soffit and
+// recessed strip lights. These quads join the mall's existing colour batch.
+function mallLining22(A,lining){
+  const {P,cuts,local,y}=lining;
+  if(!cuts.length)return;
+  const pos=[],col=[],color=new THREE5.Color();
+  const quad=(a,b,c,d,tint)=>{
+    color.set(tint);
+    for(const v of [a,b,c,a,c,d]){
+      const [x,z]=local(v[0],v[2]);
+      pos.push(x,v[1]-y,z);col.push(color.r,color.g,color.b);
+    }
+  };
+  for(const p of cuts){
+    if(p.lined||p.high<y-3)continue;
+    const {x,z,l,tx,tz,hw,H}=p,w=hw-.015;
+    const at=(s,u,h)=>[x+tx*s-tz*u,p.y+s*p.slope+h,z+tz*s+tx*u];
+    const runs=u=>mallRuns22(P,x-tz*u,z+tx*u,tx,tz,l);
+    const left=runs(-w),right=runs(w);
+    for(const side of [-1,1]){
+      const u=side*w;
+      for(const [s,e] of side<0?left:right){
+        // Leave a side branch clear where two driveways meet.
+        const gaps=[];
+        for(const o of cuts)if(o!==p&&o.id!==p.id&&boxHit22(p.b,o.b)){
+          const q=at((s+e)/2,u,0),span=passSpan22(o,q[0],q[2],tx,tz,(e-s)/2);
+          if(span&&span[2]>q[1])gaps.push([span[0]+(s+e)/2,span[1]+(s+e)/2,0,H]);
+        }
+        for(const [lo,hi] of cut9(s,e,0,H,gaps)){
+          const a=side>0?hi:lo,b=side>0?lo:hi;
+          for(const [h,k,c] of [[-.3,.42,"#30353d"],[.42,1.2,"#767779"],[1.2,1.32,"#ffc349"],[1.32,H-.42,"#93979b"],[H-.42,H,"#484d58"]])
+            quad(at(a,u,h),at(b,u,h),at(b,u,k),at(a,u,k),c);
+        }
+      }
+    }
+    const roof=(a,b,c,d)=>{
+      const band=(u,v,h,tint)=>{
+        const start=k=>a+(c-a)*k,end=k=>b+(d-b)*k;
+        quad(at(start(u),w*(2*u-1),h),at(end(u),w*(2*u-1),h),at(end(v),w*(2*v-1),h),at(start(v),w*(2*v-1),h),tint);
+      };
+      band(0,1,H,"#3d424b");
+      for(const u of [.18,.82])band(u-.062/w,u+.062/w,H-.04,"#fff1ca");
+    };
+    if(left.length===1&&right.length===1)roof(...left[0],...right[0]);
+    else for(const [a,b] of runs(0))roof(a,b,a,b);
+  }
+  if(pos.length){
+    const g=new THREE5.BufferGeometry();
+    g.setAttribute("position",new THREE5.Float32BufferAttribute(pos,3));
+    g.setAttribute("color",new THREE5.Float32BufferAttribute(col,3));
+    g.computeVertexNormals();
+    A.glow.push(g);
+  }
+}
+// A wall split by mapped doors, corners or a ramp still has shop windows
+// right up to the opening. Work in wall coordinates and merge adjacent gaps.
+function mallWall22(w,o,doors,cuts,local,c,s,y,compact){
+  // Some real facades have an outline node at every window or storefront.
+  // Join straight runs before allocating bays. Keep recesses and corners.
+  const raw=o.poly,points=raw.filter(([x,z],i)=>{
+    const [a,b]=raw[(i+raw.length-1)%raw.length],[c,d]=raw[(i+1)%raw.length];
+    return Math.abs((x-a)*(d-b)-(z-b)*(c-a))>.012*Math.hypot(c-a,d-b);
+  });
+  const walls=[],ring=points.length>=3?points:raw,sign=polyArea2(ring)>=0?1:-1;
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length],l=hyp2(b[0]-a[0],b[1]-a[1]);
+    if(l<2.2)continue;
+    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,nx=sign*(b[1]-a[1])/l,nz=-sign*(b[0]-a[0])/l;
+    const ex=nz,ez=-nx,gy=w.elev.at(mx+nx*1.1,mz+nz*1.1);
+    const [x,z]=local(mx,mz);
+    const wall={x,z,nx:nx*c-nz*s,nz:nx*s+nz*c,l,y:gy-y,top:o.top-y,gaps:[],ports:[],small:[],mx,mz,nx0:nx,nz0:nz};
+    for(const [k,d] of doors.entries()){
+      const dx=d.x-mx,dz=d.z-mz,along=dx*ex+dz*ez;
+      if(Math.abs(dx*nx+dz*nz)>1.25||d.nx*nx+d.nz*nz<.8||Math.abs(along)>l/2+7)continue;
+      const r=k||compact?3.03:4.4;
+      wall.gaps.push([along-r,along+r,0,1]);
+      if(k||compact)wall.small.push([Math.max(-l/2,along-r),Math.min(l/2,along+r)]);
+      if(!k&&Math.abs(along)<l/2+.1){wall.door=true;wall.doorU=along}
+    }
+    for(const p of cuts){
+      if(p.high<gy-.05)continue;
+      const span=passSpan22(p,mx,mz,ex,ez,l/2,.05);
+      if(!span||span[2]<gy-.05)continue;
+      // Include the depth of projecting trim on an oblique crossing.
+      const outside=passSpan22(p,mx+nx*.48,mz+nz*.48,ex,ez,l/2,.05);
+      if(outside){
+        span[0]=Math.min(span[0],outside[0]);span[1]=Math.max(span[1],outside[1]);
+        span[2]=Math.max(span[2],outside[2]);
+      }
+      span[2]-=gy;
+      wall.ports.push(span);
+    }
+    wall.ports.sort((a,b)=>a[0]-b[0]);
+    const merged=[];
+    for(const a of wall.ports){
+      const q=merged[merged.length-1];
+      if(q&&a[0]<q[1]+.18){q[1]=Math.max(q[1],a[1]);q[2]=Math.max(q[2],a[2])}
+      else merged.push(a);
+    }
+    wall.ports=merged;
+    for(const [u,v] of merged)wall.gaps.push([u-.48,v+.48,0,1]);
+    const spans=cut9(-l/2,l/2,0,1,wall.gaps);
+    wall.runs=spans.filter(r=>r[1]-r[0]>1.9);
+    wall.ends=spans.filter(r=>r[1]-r[0]<=1.9);
+    if(wall.runs.length||merged.length||wall.door||wall.small.length)walls.push(wall);
+  }
+  return walls;
+}
+function mallBays22(w,walls,ignore){
+  // Allocate the window budget across the whole perimeter, including
+  // long, segmented buildings. Prefer public faces over internal courtyards.
+  const runs=[];
+  for(const wall of walls){
+    wall.bays=[];
+    for(const [a,b] of wall.runs)runs.push({wall,a,b,length:b-a,n:1});
+  }
+  runs.sort((a,b)=>b.length-a.length);
+  let left=110;
+  for(const r of runs){
+    if(left<=0)break;
+    const {wall,a,b}=r,nx=wall.nx0,nz=wall.nz0;
+    const width=Math.min(8.5,r.length),u=(a+b)*.5;
+    const free=(u,width)=>{
+      const x=wall.mx+nz*u+nx*.85,z=wall.mz-nx*u+nz*.85;
+      return !w.builtAt(x,z,.14,ignore,true)&&!w.claimHit(x,z,Math.atan2(nx,nz),width/2-.35,.45,.04);
+    };
+    r.free=free;
+    if(!free(u,width)&&r.length<8)continue;
+    r.keep=true;left--;
+  }
+  while(left>0){
+    let best=null,size=10.8;
+    for(const r of runs)if(r.keep&&r.length/r.n>size){best=r;size=r.length/r.n}
+    if(!best)break;
+    best.n++;left--;
+  }
+  for(const r of runs)if(r.keep){
+    const size=r.length/r.n;
+    for(let i=0;i<r.n;i++){
+      const u=r.a+(i+.5)*size;
+      if(r.free(u,size))r.wall.bays.push([u,size]);
+    }
+  }
+}
+
 function mallSkin(A, name, id, W3, R5) {
   const { P } = mallLook(name, id), ads = [];
   let n = 0, ai = mallHash(name || id) % 16;
   for (const w2 of W3) {
-    const ry = Math.atan2(w2.nx, w2.nz), tx = Math.cos(ry), tz = -Math.sin(ry), H0 = w2.top - w2.y, H3 = H0 < 21 ? H0 : 14, y = w2.y, N2 = w2.bits.length, s = w2.l / N2;
-    const put9 = (k, w9, h, d, u, yy, o, c) => box2(A, k, w9, h, d, w2.x + tx * u + w2.nx * o, yy, w2.z + tz * u + w2.nz * o, c, ry);
-    if (H3 < 4.4) continue;
-    /* the band round the top */
-    put9("solid", w2.l + 0.5, 1.35, 0.5, 0, y + H3 - 0.5, 0.2, P.sign);
-    put9("glow", w2.l + 0.5, 0.16, 0.54, 0, y + H3 - 1.24, 0.2, P.acc);
-    for (let i = 0; i < N2 && n < 110; i++) {
-      if (!w2.bits[i]) continue;
-      n++;
-      const u = (i + 0.5) * s - w2.l / 2, near = w2.door && Math.abs(u) < 6.6 + s / 2, w9 = s;
-      if (!near) {
-        /* the shop window, its posts, the strip over it */
-        roomPane2(A, "mall", w9 - 0.5, 3, w2.x + tx * u + w2.nx * 0.13, y + 1.9, w2.z + tz * u + w2.nz * 0.13, ry, i % 2 ? P.acc : "#fff1d6", 0.05, 0.9);
-        put9("solid", w9, 0.5, 0.24, u, y + 0.2, 0.06, "#4a4d54");
-        for (const q of [-0.5, 0]) put9("solid", q ? 0.5 : 0.1, 3.4, q ? 0.3 : 0.18, u + q * w9, y + 1.9, 0.1, P.col);
-        put9("solid", w9, 0.5, 0.9, u, y + 3.75, 0.4, i % 2 ? P.sign : P.acc);
+    const ry=Math.atan2(w2.nx,w2.nz),tx=Math.cos(ry),tz=-Math.sin(ry);
+    const y=w2.y,h0=w2.top-y,H=h0<21?h0:14;
+    const put9=(k,w,h,d,u,yy,off,col)=>box2(A,k,w,h,d,w2.x+tx*u+w2.nx*off,y+yy,w2.z+tz*u+w2.nz*off,col,ry);
+    const pane=(width,height,u,base,tint)=>roomPane2(A,"mall",width,height,w2.x+tx*u+w2.nx*(base>4?.33:.245),
+      y+base+height/2,w2.z+tz*u+w2.nz*(base>4?.33:.245),ry,tint,.12,.95);
+    if(H<3.3||!w2.bays.length&&!w2.door&&!w2.ports.length&&!w2.small.length)continue;
+    const crown=H>5.7?1.28:.28;
+    if(!w2.ports.some(p=>p[2]>H-crown-.3)){
+      put9("solid",w2.l+.12,crown,.52,0,H-crown/2+.04,.23,P.sign);
+      put9("glow",w2.l+.12,.12,.54,0,H-crown,.23,P.acc);
+    }
+    for(const [l,r] of w2.ends){
+      put9("solid",r-l,H-crown,.3,(r+l)/2,(H-crown)/2,.17,P.col);
+    }
+    for(const [l,r] of w2.small){
+      const height=H-crown-3.7,width=r-l,u=(l+r)*.5;
+      if(height<=.04||width<=.04)continue;
+      put9("solid",width,height,.12,u,3.7+height/2,.09,P.body);
+      if(height>4.3&&width>2.8){
+        pane(width-.85,2.5,u,5.1,P.acc);
+        put9("solid",width-.55,.15,.42,u,5.04,.19,P.col);
+        put9("solid",.11,2.5,.19,u,6.35,.33,P.col);
       }
-      const h = H3 - 1.3 - 4;
-      if (h > 1.2) {
-        put9("solid", w9 - 0.12, h, 0.12, u, y + 4 + h / 2, 0.05, i % 2 ? P.wall : P.body);
-        if (h > 3.4 && i % 2 && !(w2.door && Math.abs(u) < 9)) ads.push([w2.x + tx * u + w2.nx * 0.16, y + 4 + h / 2, w2.z + tz * u + w2.nz * 0.16, ry, Math.min(5.4, h - 0.7, w9 - 1), ai++ % 16]);
+    }
+    for(const [l,r,h] of w2.ports){
+      const u=(l+r)*.5,width=r-l;
+      if(width<.2||h<=0)continue;
+      const top=Math.max(h+.08,.15);
+      if(top+.55<H){
+        put9("solid",width+.84,.5,.52,u,top+.25,.21,P.sign);
+        put9("glow",width+.26,.085,.1,u,top+.14,.48,"#fff0c2");
+      }
+      const panel=H-crown-top-.49;
+      if(panel>.12){
+        put9("solid",width+.93,panel,.21,u,top+.5+panel/2,.08,P.body);
+        if(panel>2.4){
+          put9("solid",width*.8,1.4,.23,u,top+1.69,.1,P.sign);
+          for(const dh of [-.42,-.14,.14,.42])put9("solid",width*.77,.1,.25,u,top+1.69+dh,.13,P.col);
+        }
+      }
+      for(const x of [l-.2,r+.2]){
+        put9("solid",.38,top+.4,.5,x,top/2-.2,.21,P.col);
+        if(top>1.7){
+          put9("glow",.27,1.44,.045,x,.74,.48,"#313743");
+          for(const k of [.25,.72,1.19])put9("glow",.28,.17,.05,x,k,.49,"#ffbf45");
+        }
+      }
+    }
+    for(const [u,w9] of w2.bays){
+      const i=n++,tint=i%2?P.acc:"#fff1d6",sill=.33,head=Math.min(H-crown-.28,3.48);
+      if(head<sill+1.4)continue;
+      pane(w9-.42,head-sill,u,sill,tint);
+      put9("solid",w9,.48,.36,u,.11,.12,"#484d56");
+      for(const q of [-.5,0,.5])put9("solid",q?.24:.085,head,.24,u+q*(w9-.18),head*.5,.26,P.col);
+      put9("solid",w9,.36,.82,u,head+.18,.38,i%2?P.sign:P.acc);
+      const h=H-crown-4;
+      if(h<1.2)continue;
+      put9("solid",w9-.1,h,.18,u,4+h*.5,.188,i%2?P.wall:P.body);
+      if(h>=3.3&&w9>3.5&&!(w2.door&&Math.abs(u-w2.doorU)<8)){
+        if(i%2)ads.push([w2.x+tx*u+w2.nx*.32,y+4+h/2,w2.z+tz*u+w2.nz*.32,ry,Math.min(5.4,h-.7,w9-1),ai++%16]);
+        else{
+          const hh=Math.min(2.55,h-1.1);
+          pane(w9-.86,hh,u,4.5,tint);
+          put9("solid",w9-.58,.13,.38,u,4.46,.23,P.col);
+          put9("solid",.105,hh,.17,u,4.5+hh*.5,.335,P.col);
+        }
       }
     }
   }
@@ -40128,17 +40337,23 @@ function mallSign21(g){
   badge.name="Mall entrance";g.add(badge);g.userData.mallFront21=true;
   return g;
 }
-function mallSide21(){
+function mallSide21(name,id,S9=null){
   const A=Acc();
   box2(A,"glow",5.7,3.6,.13,0,1.8,.02,"#234565");
   for(const s of [-1,1]){
-    box2(A,"glow",1.96,2.59,.08,s*1.06,1.37,.14,"#5486a0");
+    box2(A,"solid",.09,2.59,.105,s*1.06,1.37,.21,"#42617a");
     box2(A,"solid",.48,3.6,.74,s*2.63,1.8,.25,"#243044");
   }
+  roomPane2(A,"mall",4.15,2.58,0,1.36,.165,0,"#ffce52",.05,2);
+  box2(A,"solid",.08,2.6,.1,0,1.37,.205,"#243044");
   box2(A,"solid",6.1,.26,1.75,0,3.65,.85,"#243044");
   box2(A,"glow",5.94,.09,.12,0,3.57,1.74,"#ffce52");
   mallTrim21(A);
-  return mallSign21(build(A,false));
+  if(S9?.lining)mallLining22(A,S9.lining);
+  const ads=S9?.W?mallSkin(A,name,id,S9.W,S9.R):[],g=build(A,false),posters=mallPosters(ads);
+  if(posters)g.add(posters);
+  if(name)g.add(sign(textSign("mall:small:"+name,name.toUpperCase(),null,"#122239","#ffffff","#ffce52",1024,160),5.5,.86,0,4.2,.28));
+  return mallSign21(g);
 }
 
 function mallEntrance(name, id, S9 = null) {
@@ -40146,7 +40361,7 @@ function mallEntrance(name, id, S9 = null) {
   const A = Acc(), { v: v9, P } = mallLook(name, id), v = S9 && S9.ug ? 0 : v9, nm = (name || "Shopping Mall").toUpperCase();
   /* glass doors and the shop-lit lobby behind them, the same on every front */
   box2(A, "glow", 8.4, 3.4, 0.08, 0, 1.7, 0.06, "#1a2836");
-  roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.104, 0, P.acc, 0.02, 5);
+  roomPane2(A, "mall", 8.4, 3.4, 0, 1.7, 0.14, 0, P.acc, 0.02, 5);
   for (const x of [-4.2, -2.1, 0, 2.1, 4.2]) box2(A, "solid", 0.12, 3.4, 0.14, x, 1.7, 0.1, P.col);
   box2(A, "solid", 8.6, 0.2, 0.16, 0, 3.45, 0.1, P.col);
   let signY = 5.5, signW = 11.4;
@@ -40199,6 +40414,7 @@ function mallEntrance(name, id, S9 = null) {
     signW = 8.6;
   }
   mallTrim21(A);
+  if(S9?.lining)mallLining22(A,S9.lining);
   const ads = S9 && S9.W ? mallSkin(A, name, id, S9.W, S9.R) : [];
   const g = build(A);
   {
@@ -73396,6 +73612,222 @@ function mallOverlap20(P,b,Q,c) {
   return false;
 }
 
+// Mall underpasses. Record the road as built, including both ramps. A road
+// tagged building_passage is drawn at grade and has no separate tunnel mesh.
+function coveredRoad22(g){
+  return !!g.highway && !WALK.has(g.highway) && !(g.bridge&&g.bridge!=="no") &&
+    (g.tunnel && !/^(no|culvert|flooded)$/.test(g.tunnel) || g.covered && g.covered!=="no" ||
+     g.location==="underground" || +g.layer<0 || g.parking==="underground");
+}
+function recordPass22(t,dp,hs,hw,H,id,tube){
+  // Merge straight runs and very small changes in grade. Preserve bends,
+  // changes in slope and transitions into the existing tunnel lining.
+  const parts=t.passages22||(t.passages22=[]);
+  for(let i=0;i<dp.length-1;){
+    const [x,z]=dp[i],y=hs[i];
+    let j=i+1;
+    const d=Math.hypot(dp[j][0]-x,dp[j][1]-z);
+    if(d<.001){i++;continue}
+    const ux=(dp[j][0]-x)/d,uz=(dp[j][1]-z)/d,grade=(hs[j]-y)/d;
+    const lined=k=>tube && tube.cum[k]>=tube.sA-.01 && tube.cum[k+1]<=tube.sB+.01;
+    for(;j+1<dp.length && lined(j)===lined(i);j++){
+      const dx=dp[j+1][0]-x,dz=dp[j+1][1]-z,s=ux*dx+uz*dz;
+      if(s<=d || Math.abs(ux*dz-uz*dx)>.035 || Math.abs(hs[j+1]-y-s*grade)>.07)break;
+    }
+    const [bx,bz]=dp[j],l=Math.hypot(bx-x,bz-z),tx=(bx-x)/l,tz=(bz-z)/l;
+    const slope=(hs[j]-y)/l,top=y+H,pad=hw+1;
+    const b={x0:Math.min(x,bx)-pad,x1:Math.max(x,bx)+pad,z0:Math.min(z,bz)-pad,z1:Math.max(z,bz)+pad};
+    // Inward half-spaces for a sloping rectangular opening. The two ends
+    // overlap a little so a bend can't leave a sliver of foundation.
+    const a=tx*x+tz*z,n=tx*z-tz*x;
+    const planes=[[tx,0,tz,.42-a],[-tx,0,-tz,l+.42+a],[-tz,0,tx,hw-n],[tz,0,-tx,hw+n],
+      [tx*slope,-1,tz*slope,top-a*slope]];
+    parts.push({id,x,z,tx,tz,l,hw,H,slope,y,top,high:Math.max(top,hs[j]+H),lined:!!lined(i),b,planes});
+    i=j;
+  }
+}
+function boxHit22(a,b){
+  return a.x0<=b.x1&&a.x1>=b.x0&&a.z0<=b.z1&&a.z1>=b.z0;
+}
+function passList22(w,b,t){
+  const list=[];
+  function add(q){
+    for(const p of q.passages22)if(!b||boxHit22(b,p.b))list.push(p);
+  }
+  for(const q of w.tiles.values())if(q.passages22?.length)add(q);
+  if(t?.passages22?.length&&w.tiles.get(t.key)!==t)add(t);
+  return list;
+}
+// Reach of a passage on a particular wall, in metres from its midpoint.
+function passSpan22(p,x,z,ux,uz,half,margin=0){
+  let l=-half,r=half;
+  for(let j=0;j<4;j++){
+    const [a,,b,c]=p.planes[j],v=a*x+b*z+c+margin,k=a*ux+b*uz;
+    if(Math.abs(k)<1e-8){if(v<0)return null}
+    else if(k>0)l=Math.max(l,-v/k);
+    else r=Math.min(r,-v/k);
+    if(l>=r-.001)return null;
+  }
+  const h=u=>p.top+p.slope*((x+ux*u-p.x)*p.tx+(z+uz*u-p.z)*p.tz);
+  return [l,r,Math.max(h(l),h(r))];
+}
+// New vertices carry the original colour and UVs. All subdivision happens
+// before the geometry's first upload. Never resize a live GPU attribute.
+function subtractPass22(poly,p,out){
+  // Don't subdivide triangles wholly outside any one face.
+  for(const [a,b,c,d] of p.planes)if(poly.every(v=>a*v[0]+b*v[1]+c*v[2]+d<.00001)){
+    out.push(poly);return;
+  }
+  for(const [a,b,c,d] of p.planes){
+    let min=Infinity,max=-Infinity;
+    const val=v=>a*v[0]+b*v[1]+c*v[2]+d;
+    for(const v of poly){const k=val(v);min=Math.min(min,k);max=Math.max(max,k)}
+    if(max<=.00001){out.push(poly);return}
+    if(min>=-.00001)continue;
+    const inside=[],outside=[];
+    let q=poly[poly.length-1],k=val(q);
+    for(const v of poly){
+      const s=val(v);
+      if((k<0)!==(s<0)){
+        const u=k/(k-s),mid=q.map((n,i)=>n+(v[i]-n)*u);
+        inside.push(mid);outside.push(mid);
+      }
+      (s<0?outside:inside).push(v);
+      q=v;k=s;
+    }
+    if(outside.length>=3)out.push(outside);
+    if(inside.length<3)return;
+    poly=inside;
+  }
+}
+function cutTriangles22(src,s,e,cuts,dst){
+  const P=src.pos,U=src.uv,C=src.col;
+  function vertex(i){
+    return U?[P[i],P[i+1],P[i+2],U[i/3*2],U[i/3*2+1],C[i],C[i+1],C[i+2]]:[P[i],P[i+1],P[i+2]];
+  }
+  function emit(v){
+    dst.pos.push(v[0],v[1],v[2]);
+    if(U){dst.uv.push(v[3],v[4]);dst.col.push(v[5],v[6],v[7])}
+  }
+  for(let i=s;i<e;i+=9){
+    const y=Math.min(P[i+1],P[i+4],P[i+7]);
+    const b={x0:Math.min(P[i],P[i+3],P[i+6]),x1:Math.max(P[i],P[i+3],P[i+6]),
+             z0:Math.min(P[i+2],P[i+5],P[i+8]),z1:Math.max(P[i+2],P[i+5],P[i+8])};
+    let pieces=null;
+    for(const p of cuts){
+      if(y>=p.high+.1||!boxHit22(b,p.b))continue;
+      if(!pieces)pieces=[[vertex(i),vertex(i+3),vertex(i+6)]];
+      const rest=[];
+      for(const face of pieces)subtractPass22(face,p,rest);
+      pieces=rest;
+      if(!pieces.length)break;
+    }
+    if(!pieces){emit(vertex(i));emit(vertex(i+3));emit(vertex(i+6));continue}
+    for(const face of pieces)for(let j=2;j<face.length;j++){
+      emit(face[0]);emit(face[j-1]);emit(face[j]);
+    }
+  }
+}
+function cutMallBody22(g,cuts){
+  if(!cuts.length)return g;
+  const src=g.index?g.toNonIndexed():g,pos=src.attributes.position.array,dst={pos:[]};
+  cutTriangles22({pos},0,pos.length,cuts,dst);
+  const result=new THREE33.BufferGeometry();
+  result.setAttribute("position",new THREE33.Float32BufferAttribute(dst.pos,3));
+  result.computeVertexNormals();
+  if(src!==g)src.dispose();
+  g.dispose();
+  return result;
+}
+// Apply only to the building's own range in each material batch. Move the
+// remaining span offsets together so hiding/restoring a tenant stays exact.
+function cutMallBatches22(w,t,Bs,spans){
+  let bb=null;
+  for(const [,,,civic,o] of spans)if(o&&!civic){
+    (t.walls22||(t.walls22=[])).push(o);
+    if(!bb)bb={x0:o.x0,x1:o.x1,z0:o.z0,z1:o.z1};
+    else{
+      bb.x0=Math.min(bb.x0,o.x0);bb.x1=Math.max(bb.x1,o.x1);
+      bb.z0=Math.min(bb.z0,o.z0);bb.z1=Math.max(bb.z1,o.z1);
+    }
+  }
+  if(!bb)return;
+  const all=passList22(w,bb,t);
+  if(!all.length)return;
+  const byMat=new Map();
+  for(const [id,parts,bb,civic,cell] of spans){
+    if(!cell||civic)continue;
+    const cuts=all.filter(p=>p.high>cell.base22-.1&&boxHit22(bb,p.b));
+    if(!cuts.length)continue;
+    cell.cuts22=cuts;
+    for(const part of parts){
+      if(!byMat.has(part[0]))byMat.set(part[0],new Map());
+      byMat.get(part[0]).set(part,cuts);
+    }
+  }
+  for(const [key,changed] of byMat){
+    const src=Bs[key],dst=new Builder();
+    let cur=0;
+    const copy=end=>{
+      for(let i=cur;i<end;i++){dst.pos.push(src.pos[i]);dst.col.push(src.col[i])}
+      for(let i=cur/3*2;i<end/3*2;i++)dst.uv.push(src.uv[i]);
+      cur=end;
+    };
+    for(const [,parts] of spans)for(const part of parts){
+      if(part[0]!==key)continue;
+      const [,s,e]=part;
+      copy(s);part[1]=dst.pos.length;
+      if(changed.has(part)){cutTriangles22(src,s,e,changed.get(part),dst);cur=e}
+      else copy(e);
+      part[2]=dst.pos.length;
+    }
+    copy(src.pos.length);
+    Bs[key]=dst;
+  }
+}
+// A road from an adjacent tile can arrive after the mall's geometry was
+// uploaded. Use the regular tile rebuild queue once, only for a new crossing.
+function passRecheck22(w,source){
+  const fresh=source.passages22;
+  if(!fresh?.length)return;
+  const check=(t,P,seen,min)=>{
+    if(!t||t===source||t.passPending22||!t.ways||t.state!=="ready")return;
+    const b=bbOf(P);
+    for(const p of fresh){
+      if(p.high<min||!boxHit22(p.b,b)||seen?.some(q=>q.id===p.id&&
+         Math.abs(p.x-q.x)<.1&&Math.abs(p.z-q.z)<.1&&Math.abs(p.top-q.top)<.2&&Math.abs(p.l-q.l)<.15&&Math.abs(p.hw-q.hw)<.05))continue;
+      for(let i=0;i<P.length;i++){
+        const [x,z]=P[i],[a,b]=P[(i+1)%P.length],l=Math.hypot(a-x,b-z);
+        if(l<.01)continue;
+        const s=passSpan22(p,(x+a)/2,(z+b)/2,(a-x)/l,(b-z)/l,l/2);
+        if(s&&s[2]>=min){
+          t.passPending22=true;
+          (w._lvQ||(w._lvQ=new Set())).add(t.key);
+          return;
+        }
+      }
+    }
+  };
+  for(const t of w.tiles.values())if(t!==source&&t.walls22)for(const o of t.walls22)check(t,o.poly,o.cuts22,o.base22);
+  for(const m of w.pois)if(m.mallDoors21)check(w.tiles.get(m.tile),m.poly,m.cuts22,m.y-2);
+}
+// A grazing collision deep inside a mall should push the car a few
+// centimetres toward the lane, never eject it to the exterior wall.
+function passContact22(list,x,z,y,rad){
+  let best=null;
+  for(const p of list){
+    const dx=x-p.x,dz=z-p.z,s=dx*p.tx+dz*p.tz,fl=p.y+s*p.slope;
+    if(s<-.42-rad||s>p.l+.42+rad||y!=null&&(y<fl-1.25||y>fl+p.H-.08))continue;
+    const side=dz*p.tx-dx*p.tz,d=Math.abs(side),depth=d+rad-p.hw;
+    if(depth<=0)return {depth:0};
+    if(d<p.hw+rad+.6&&(!best||depth<best.depth)){
+      const sign=side<0?-1:1;
+      best={nx:p.tz*sign,nz:-p.tx*sign,depth};
+    }
+  }
+  return best;
+}
+
 // One source of truth for the storefront, walking trigger, return point and map.
 // Only shopping malls get alternate doors. Other walk-in places use their own front.
 function mallDoors21(w, P, spec) {
@@ -73451,6 +73883,18 @@ function mallDoors21(w, P, spec) {
   let open=null,checks=0;
   const clear=(d,span)=>{
     const {mx,mz,nx,nz}=d;
+    if(spec.cuts22?.length){
+      // Reserve not only the door, but its canopy, sign and approach.
+      const h=w.elev.at(mx,mz);
+      for(const p of spec.cuts22)if(p.high>h-.12){
+        for(const off of [0,2,4,6,8]){
+          const q=passSpan22(p,mx+nx*off,mz+nz*off,nz,-nx,9.6,.65);
+          if(!q||q[2]<h-.12)continue;
+          if(off<5&&q[1]>-3.2&&q[0]<3.2)return false;
+          d.compact=true;
+        }
+      }
+    }
     for(const s of [.85,1.8,3,4.6])for(const a of [0,-span,span]){
       const x=mx+nx*s+nz*a,z=mz+nz*s-nx*a;
       if(pip3(x,z,P)||w.water.inside(x,z)||w.collide(x,z,.36,w.elev.at(x,z)+1))return false;
@@ -74564,6 +75008,7 @@ var World = class {
       t2.roofPh = null;
     }
     t2.bldMeshes = null;
+    t2.passages22=null;t2.walls22=null;t2.passPending22=false;
     if (this._forced && t2.poiKeys) for (const k of t2.poiKeys) this._forced.delete(k);
     if (t2.hidden) {
       const back = /* @__PURE__ */ new Set();
@@ -74792,7 +75237,9 @@ var World = class {
         const k = this._lvQ.values().next().value;
         this._lvQ.delete(k);
         const t2 = this.tiles.get(k);
-        if (t2 && t2.state === "ready" && t2.ways) {
+        if(t2?.passPending22&&this.pois.some(p=>p.tile===k&&(this.roomBusy?.(p)||this.poiBusy?.(p)))){
+          this._lvQ.add(k);
+        }else if (t2 && t2.state === "ready" && t2.ways) {
           try {
             this.rebuildTile(t2);
           } catch (e) {
@@ -75218,6 +75665,7 @@ var World = class {
       const i0 = r.i0, i1 = Math.max(r.i1, Math.min(n - 1, r.i0 + 1));
       if (i1 <= i0) continue;
       const sd = dp.slice(i0, i1 + 1), sh = hs.slice(i0, i1 + 1), ss = L.cum.slice(i0, i1 + 1), Hi = (x, z, k) => sh[k];
+      if(r.k==="n"&&coveredRoad22(wy.tags))recordPass22(t2,sd,sh,w2/2+.76,4.85,wy.id);
       if (r.k === "d") {
         const c0 = L.cum[i0], sc2 = L.cum.slice(i0, i1 + 1).map((q) => q - c0), wT = w2 + 2 * 0.95 + 0.4, LR = this.lv.ways.get(wy.id);
         const under = (LR && LR.under || []).map((u) => ({ s: u.s - c0, half: u.half })).filter((u) => u.s > -u.half && u.s < sc2[sc2.length - 1] + u.half);
@@ -75239,7 +75687,7 @@ var World = class {
     }
     for (let i = 0; i < n - 1; i++) {
       const own = raised(i) || raised(i + 1) || dug(i) || dug(i + 1) || L.deck[i] || L.deck[i + 1];
-      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: o.bike ? 1 : 0, bl: BIKE_LANE(wy.tags) };
+      const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge: own, dug: dug(i) && dug(i + 1), y0: hs[i] + y, y1: hs[i + 1] + y, pass22:coveredRoad22(wy.tags), rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: o.bike ? 1 : 0, bl: BIKE_LANE(wy.tags) };
       this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
     }
   }
@@ -76272,7 +76720,7 @@ var World = class {
       if (WALK.has(type)) continue;
       const pts = densify2(wy.geom.map(([la, lo]) => this.proj(la, lo)), 6);
       for (let i = 0; i < pts.length - 1; i++) {
-        const seg = { x0: pts[i][0], z0: pts[i][1], x1: pts[i + 1][0], z1: pts[i + 1][1], hw: w2 / 2, walk: false, name: "", type, tile: t2.key, bridge: false, y0: 0, y1: 0, _pre: true, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id };
+        const seg = { x0: pts[i][0], z0: pts[i][1], x1: pts[i + 1][0], z1: pts[i + 1][1], hw: w2 / 2, walk: false, name: "", type, tile: t2.key, bridge: false, y0: 0, y1: 0, _pre: true, pass22: coveredRoad22(tg), rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id };
         this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
       }
     }
@@ -76559,6 +77007,7 @@ var World = class {
           }
         }
         if (!lvl) {
+          if(coveredRoad22(tg))recordPass22(t2,dp,hs,w2/2+.76,4.85,wy.id);
           const mk = soft || bike ? null : mkOf(wy, type, w2), lying = !bridge && (soft || bike) ? this.clearRuns(dp) : null;
           if(soil13){
             for(const run of lying||[dp])shoulderGeos.push(soilRibbon13(run,w2,y,soil13,H3,bridge));
@@ -76568,7 +77017,7 @@ var World = class {
           if (bridge) sideGeos.push(wallUV(bridgeSides(dp, w2, hs, y, (a, b, h) => this.levelRoad(a, b, h, wy.id, false, -0.1)), 4));
           for (let i = 0; i < dp.length - 1; i++) {
             if (lying && (this.openAt(dp[i][0], dp[i][1]) || this.openAt(dp[i + 1][0], dp[i + 1][1]))) continue;
-            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: bike ? 1 : 0, bl: BIKE_LANE(tg) };
+            const seg = { x0: dp[i][0], z0: dp[i][1], x1: dp[i + 1][0], z1: dp[i + 1][1], hw: w2 / 2, walk: WALK.has(type), name, type, tile: t2.key, bridge, y0: hs[i] + y, y1: hs[i + 1] + y, pass22:coveredRoad22(wy.tags), rule14: rule14(wy.tags), loose9: looseRoad9(wy.tags), wid: wy.id, bk: bike ? 1 : 0, bl: BIKE_LANE(tg) };
             this.addCell(this.roadCells, Math.min(seg.x0, seg.x1) - seg.hw, Math.min(seg.z0, seg.z1) - seg.hw, Math.max(seg.x0, seg.x1) + seg.hw, Math.max(seg.z0, seg.z1) + seg.hw, seg, t2);
           }
         } else try {
@@ -76620,16 +77069,17 @@ var World = class {
           }
           cx /= poly.length;
           cz /= poly.length;
-          const onC = this.onRoad(cx, cz, 0.6);
+          const keep22=tg.shop==="mall"||tg.building==="mall"||Math.abs(polyArea2(poly))>500;
+          const onC = this.onRoad(cx, cz, 0.6,keep22);
           let onN = 0;
-          for (const [x, z] of poly) if (this.onRoad(x, z, 0.35)) onN++;
+          for (const [x, z] of poly) if (this.onRoad(x, z, 0.35,keep22)) onN++;
           /* (and the outline shops look at has to be the one that's really built) */
           const so = t2.site && t2.site.ids.get(wy.id), gone = () => so && Object.assign(so, { poly: [], x0: 1e9, x1: -1e9 });
           if (onC || onN >= Math.max(2, poly.length * 0.45 | 0)) {
             gone();
             continue;
           }
-          const fit = this.fitOffRoad(poly);
+          const fit = this.fitOffRoad(poly,.6,keep22);
           if (!fit) {
             gone();
             continue;
@@ -76780,11 +77230,14 @@ var World = class {
           z0 = Math.min(z0, z);
           z1 = Math.max(z1, z);
         }
-        this.addCell(this.bldCells, x0, z0, x1, z1, { poly, x0, x1, z0, z1, top, tile: t2.key, wid: wy.id }, t2);
+        const shell22={poly,x0,x1,z0,z1,top,tile:t2.key,wid:wy.id};
+        const commercial22=!civil19&&(tg.shop==="mall"||tg.building==="mall"||Math.abs(polyArea2(poly))>500);
+        if(commercial22)shell22.base22=gLow;
+        this.addCell(this.bldCells,x0,z0,x1,z1,shell22,t2);
         {
           const parts = [];
           for (const k in Bs) if (Bs[k].pos.length > before[k]) parts.push([k, before[k], Bs[k].pos.length]);
-          spans.push([wy.id, parts, { x0, x1, z0, z1 },!!civil19]);
+          spans.push([wy.id, parts, { x0, x1, z0, z1 },!!civil19,commercial22?shell22:null]);
         }
         if (!partial) try {
           const d = !civil19 && this.dumpsterSpot(wy, poly, tg);
@@ -77101,6 +77554,8 @@ var World = class {
     add2(bldGeos, this.bldMat, true);
     const M2 = buildingMaterials();
     const kMesh = {};
+    cutMallBatches22(this,t2,Bs,spans);
+    passRecheck22(this,t2);
     // Upload facade batches before roof batches, even in staggered loading mode.
     const order19=Object.keys(Bs).sort((a,b)=>Number(/^(flat|tiles|metal|trim)$/.test(a))-Number(/^(flat|tiles|metal|trim)$/.test(b)));
     for (const k of order19) {
@@ -77137,6 +77592,12 @@ var World = class {
       }
     }
     for (const [wid, parts, bb,civic19] of spans) this.bldSpans.set(wid, { tile: t2.key, bb,civic19, parts: parts.map(([k, s, e]) => ({ m: kMesh[k], s, e })) });
+    for(const [id,parts,bb,civic,cell] of spans)if(cell?.cuts22){
+      for(const [k,start,end] of parts){
+        const mesh=kMesh[k];
+        if(mesh)(mesh.cutSpans22||(mesh.cutSpans22=[])).push([start,end]);
+      }
+    }
     if (!partial) this.renderWater(t2);
     if (areaBB) this.refreshChunks(areaBB);
     for (const id of ways.rels || []) if (!this.water.has("r" + id) && !this.water.relPending.has(id)) {
@@ -78651,8 +79112,8 @@ var World = class {
     return t2 && t2.site || this._site || null;
   }
   // is there a building within rad of this spot? own = outlines that don't count (the shop's own, or ones making way for it)
-  builtAt(x, z, rad = 0.35, own = null) {
-    const S2 = this.siteAt(x, z), hit = (o) => {
+  builtAt(x, z, rad = 0.35, own = null, liveOnly=false) {
+    const S2 = liveOnly?null:this.siteAt(x, z), hit = (o) => {
       if (x < o.x0 - rad || x > o.x1 + rad || z < o.z0 - rad || z > o.z1 + rad) return false;
       const P = o.poly;
       if (pip3(x, z, P)) return true;
@@ -80340,10 +80801,11 @@ var World = class {
       const cs=new Set(eats.flatMap(q=>q.kind==="bank"?[]:(q.own2||q.own).claims));
       this.claims=(this.claims||[]).filter(c=>!cs.has(c));
     }
+    const cuts22=gb?[]:passList22(this,bbOf(P),t2);
     let best = null, doors21=null;
     try {
       if(!gb){
-        doors21=mallDoors21(this,P,M2);
+        doors21=mallDoors21(this,P,{...M2,cuts22});
         best=doors21[0];
       }
       if (gb&&M2.at) best = { mx: M2.at.x - Math.sin(M2.at.yaw) * 0.2, mz: M2.at.z - Math.cos(M2.at.yaw) * 0.2, nx: Math.sin(M2.at.yaw), nz: Math.cos(M2.at.yaw) };
@@ -80381,7 +80843,7 @@ var World = class {
     const compact21=!gb&&(best.compact||best.room<3);
     this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
-    const ent = gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21() : mallEntrance(M2.name, M2.id);
+    const ent = gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21(M2.name,M2.id) : mallEntrance(M2.name, M2.id);
     const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
@@ -80394,8 +80856,14 @@ var World = class {
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
       const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
-      body.position.set(cx, y + H3 / 2 - 0.2, cz);
-      body.rotation.y = yaw;
+      if(cuts22.length){
+        body.geometry.rotateY(yaw);
+        body.geometry.translate(cx,y+H3/2-.2,cz);
+        body.geometry=cutMallBody22(body.geometry,cuts22);
+      }else{
+        body.position.set(cx, y + H3 / 2 - 0.2, cz);
+        body.rotation.y = yaw;
+      }
       this.footing(t2, cx, cz, yaw, W3 / 2 - 0.02, D / 2 - 0.02, y - 0.18);
       body.castShadow = body.receiveShadow = true;
       this.group.add(body);
@@ -80407,7 +80875,7 @@ var World = class {
         z0 = Math.min(z0, b);
         z1 = Math.max(z1, b);
       }
-      this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+      this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key, cuts22:cuts22.length?cuts22:null }, t2);
     }
     else {
       /* the entrance must always be on a building. If nothing solid stands behind it (the mapped outline had no walls drawn,
@@ -80428,7 +80896,7 @@ var World = class {
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - dig, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(geo4, new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+        const body = new THREE33.Mesh(cutMallBody22(geo4,cuts22), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -80439,7 +80907,7 @@ var World = class {
           z0 = Math.min(z0, b);
           z1 = Math.max(z1, b);
         }
-        this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key }, t2);
+        this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key, cuts22:cuts22.length?cuts22:null }, t2);
       } catch (e) {
         console.warn("[overpass] mall body", e);
       }
@@ -80452,11 +80920,6 @@ var World = class {
       t2.meshes.push(side);
       this.claimAdd(t2.key,d.px,d.pz,d.yaw,3.1,2.3);
       this.footing(t2,d.x+d.nx*.48,d.z+d.nz*.48,d.yaw,2.83,.48,d.y);
-    }
-    if (!gb&&!compact21) try {
-      this.mallDress(t2, {...M2,shells20:seed20.shells20,portals21}, P, ent, best, x, y, z, yaw, under);
-    } catch (e) {
-      console.warn("[overpass] mall front", e);
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => hyp2(a - q.x, b - q.z) < 60)) || null;
     const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "barber" ? barbInterior(M2.name) : gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
@@ -80517,8 +80980,20 @@ var World = class {
       poi.mallDoors21=portals21;
       poi.pinLists20=seed20.pinLists20;
       poi.shells20=seed20.shells20;
+      poi.cuts22=cuts22;
+      const retired22=new Set(seed20.shells20?.keys());
+      for(const q of eats)if(q.own2?.p.bwId!=null)retired22.add(q.own2.p.bwId);
       this.mallFit(poi,eats);
       this.mallRooms(poi);
+      // Claims and exterior shells belonging to the indoor shops have now
+      // been removed. Fit the glass to what is actually left outside.
+      const all=this.claims;
+      try{
+        const own=new Set(poi.own.claims);
+        this.claims=(all||[]).filter(c=>!own.has(c));
+        this.mallDress(t2,{...M2,shells20:poi.shells20,retired22,portals21,cuts22,owner22:poi,compact22:compact21},P,ent,best,x,y,z,yaw,under);
+      }catch(e){console.warn("[overpass] mall front",e)}
+      finally{this.claims=all}
     }
     return poi;
   }
@@ -80675,7 +81150,7 @@ var World = class {
       if (!pip3(x, z, P)) continue;
       n++;
       if (this.collide(x, z, 0.2, this.elev.at(x, z) + 3)) built++;
-      else if (this.onRoad(x, z, 0) || this.nearTrack(x, z, 0.5)) road++;
+      else if (this.onRoad(x, z, 0,true) || this.nearTrack(x, z, 0.5)) road++;
     }
     if (!n) return !!ug;
     return built / n < 0.25 && (!!ug || road / n > 0.06);
@@ -80692,7 +81167,9 @@ var World = class {
   /* dress the building the doors are on: every outside wall of it that's free */
   mallDress(t2, M2, P, ent, best, x, y, z, yaw, under) {
     const c = Math.cos(yaw), sn = Math.sin(yaw), loc2 = (a, b) => [(a - x) * c - (b - z) * sn, (a - x) * sn + (b - z) * c], put3 = (S9) => {
-      const g = mallEntrance(M2.name, M2.id, S9), i = t2.meshes.indexOf(ent);
+      const g=M2.compact22?mallSide21(M2.name,M2.id,S9):mallEntrance(M2.name,M2.id,S9),i=t2.meshes.indexOf(ent);
+      const owned=M2.owner22.own.mesh,index=owned.indexOf(ent);
+      if(index>=0)owned[index]=g;
       g.position.copy(ent.position);
       g.rotation.copy(ent.rotation);
       this.group.remove(ent);
@@ -80700,41 +81177,28 @@ var World = class {
       this.group.add(g);
       i < 0 ? t2.meshes.push(g) : t2.meshes[i] = g;
     };
-    if (under) return put3({ ug: 1 });
+    if(under&&!M2.cuts22.length)return put3({ug:1});
     /* what's standing there */
     const seen = /* @__PURE__ */ new Set(), B2 = [], ix = best.mx - best.nx * 3, iz = best.mz - best.nz * 3;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const [a, b] of P) x0 = Math.min(x0, a), x1 = Math.max(x1, a), z0 = Math.min(z0, b), z1 = Math.max(z1, b);
     for (let i = Math.floor(x0 / CELL2); i <= Math.floor(x1 / CELL2); i++) for (let j = Math.floor(z0 / CELL2); j <= Math.floor(z1 / CELL2); j++) for (const o of this.bldCells.get(i + "," + j) || []) {
-      if (seen.has(o) || !o.poly || o.poly.length < 3 || !(o.top - y > 4)) continue;
+      if (seen.has(o) || !o.poly || o.poly.length < 3 || !(o.top - y > 3.3)) continue;
       seen.add(o);
       const m = o.poly.reduce((a, q) => [a[0] + q[0] / o.poly.length, a[1] + q[1] / o.poly.length], [0, 0]), ar = Math.abs(polyArea2(o.poly));
       if (o.wid!=null&&M2.shells20?.has(o.wid))continue;
       if (ar > 150 && (pip3(m[0], m[1], P) || pip3(ix, iz, o.poly))) B2.push({ o, ar, m });
     }
     B2.sort((a, b) => b.ar - a.ar);
-    const W3 = [];
-    for (const { o } of B2.slice(0, 5)) for (let i = 0; i < o.poly.length && W3.length < 60; i++) {
-      const a = o.poly[i], b = o.poly[(i + 1) % o.poly.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
-      if (l < 4) continue;
-      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
-      let nx = tz, nz = -tx;
-      if (pip3(mx + nx * 0.6, mz + nz * 0.6, o.poly)) nx = -nx, nz = -nz;
-      const door = hyp2(mx - best.mx, mz - best.mz) < 1.5, N2 = Math.max(1, Math.round(l / 8)), bits = [], q = Math.atan2(nx, nz), ex = Math.cos(q), ez = -Math.sin(q);
-      let gy = 1e9;
-      for (let k = 0; k < N2; k++) {
-        const u = ((k + 0.5) / N2 - 0.5) * l, px = mx + ex * u + nx * 1.5, pz = mz + ez * u + nz * 1.5;
-        gy = Math.min(gy, this.elev.at(px, pz));
-        /* not where the next building's hard up against it, nor over somebody else's door */
-        // A mapped doorway needn't be at the midpoint of a wall.
-        const entry=M2.portals21.some(d=>Math.abs((px-d.x)*nx+(pz-d.z)*nz)<3&&Math.abs((px-d.x)*ex+(pz-d.z)*ez)<l/N2/2+4.5);
-        bits.push(!entry&&!this.builtAt(px, pz, 0.2) && !(!door && this.claimHit(px, pz, q, l / N2 / 2 - 0.6, 0.8)));
-      }
-      if (!bits.some(Boolean)) continue;
-      const [lx, lz] = loc2(mx, mz);
-      W3.push({ x: lx, z: lz, nx: nx * c - nz * sn, nz: nx * sn + nz * c, l, y: door ? 0 : gy - y, top: o.top - y, door, bits });
+    const W3=[],ignore=new Set(M2.retired22||[]);
+    for(const {o} of B2.slice(0,5))if(o.wid!=null)ignore.add(o.wid);
+    for(const {o} of B2.slice(0,5)){
+      W3.push(...mallWall22(this,o,M2.portals21,M2.cuts22,loc2,c,sn,y,M2.compact22));
     }
-    if (!W3.length) return;
+    if(!W3.length&&!M2.cuts22.length)return;
+    mallBays22(this,W3,ignore);
+    const lining={P,cuts:M2.cuts22,local:loc2,y};
+    if(!B2.length)return put3({W:W3,lining});
     /* the glass roof runs the way the building's longest wall does, if there's room for one and it isn't up on a tower */
     let R5 = null;
     const b0 = B2[0], up0 = b0.o.top - y;
@@ -80751,7 +81215,7 @@ var World = class {
       }
     }
     const dw = W3.find((w2) => w2.door), at = B2.find((b) => pip3(ix, iz, b.o.poly));
-    put3({ W: W3, R: R5, up: at && dw && at.o.top - y < 26 ? { y: at.o.top - y, w: Math.max(9, Math.min(24, dw.l * 0.55)), z: -0.4 } : null });
+    put3({ W: W3, R: R5, lining, ug:under, up: at && dw && at.o.top - y < 26 ? { y: at.o.top - y, w: Math.max(9, Math.min(24, dw.l * 0.55)), z: -0.4 } : null });
   }
   mallTick(px, pz) {
     const now = performance.now(), cells = this.mallCells(px, pz);
@@ -82128,8 +82592,13 @@ var World = class {
       }
       if (!o.isMesh || o.isInstancedMesh || !o.userData.clr || o.geometry.slim9) continue;
       const A = o.geometry.attributes.position, P = A && A.array, I3 = o.geometry.index ? o.geometry.index.array : null, N = I3 ? I3.length : A ? A.count : 0;
-      let ch = false;
+      let ch = false,span22=0;
+      const protected22=o.cutSpans22;
       for (let i = 0; i + 2 < N; i += 3) {
+        if(protected22){
+          while(span22<protected22.length&&i*3>=protected22[span22][1])span22++;
+          if(span22<protected22.length&&i*3>=protected22[span22][0]){i=protected22[span22][1]/3-3;continue}
+        }
         const a = (I3 ? I3[i] : i) * 3, b = (I3 ? I3[i + 1] : i + 1) * 3, c = (I3 ? I3[i + 2] : i + 2) * 3, lo = Math.min(P[a + 1], P[b + 1], P[c + 1]);
         if (lo >= Y1) continue;
         const x0 = Math.min(P[a], P[b], P[c]), x1 = Math.max(P[a], P[b], P[c]);
@@ -82248,6 +82717,7 @@ var World = class {
     for (const k of (this.tunWays.get(o.id) || {}).mk || []) this.capOff(k);
     const tun = { id: o.id, kind: o.kind, tile: t2.key, dp, cum, hs, L, w: w2, H: H3, sA, sB, name: o.name || "", lo: Math.min(...hs) };
     this.tunnels.push(tun);
+    recordPass22(t2,dp,hs,w2/2+.27,H3+.24,o.id,tun);
     for (const p of [dp[0], dp[n - 1]]) {
       const k = trackKey(p[0], p[1]);
       this.tunEnds.set(k, (this.tunEnds.get(k) || 0) + 1);
@@ -83269,11 +83739,11 @@ var World = class {
   // Keep a building footprint off every carriageway: walls stay at least `gap` metres from the road edge. Corners that stick
   // into a road are pushed straight out of it; if a road still runs through the footprint (between corners), or the
   // footprint had to be squashed too much, returns null (leave the building out). Returns the same array when nothing moved.
-  fitOffRoad(poly, gap = 0.6) {
+  fitOffRoad(poly, gap = 0.6, allowPass=false) {
     const segsNear = (x, z) => {
       const out = [];
       const ci = Math.floor(x / CELL2), cj = Math.floor(z / CELL2);
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const sg of this.roadCells.get(cellKey(ci + di, (cj + dj))) || []) if (!sg.walk && !sg.bridge && sg.type !== "track" && sg.type !== "service") out.push(sg);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const sg of this.roadCells.get(cellKey(ci + di, (cj + dj))) || []) if (!(allowPass&&sg.pass22)&&!sg.walk && !sg.bridge && sg.type !== "track" && sg.type !== "service") out.push(sg);
       return out;
     };
     let moved = false;
@@ -83334,14 +83804,14 @@ var World = class {
     for (const a of this.lots) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && pip3(x, z, a.poly)) return true;
     return false;
   }
-  onRoad(x, z, pad3 = 0.6) {
-    for (const c of this.cuts) {
+  onRoad(x, z, pad3 = 0.6, allowPass=false) {
+    if(!allowPass)for (const c of this.cuts) {
       const dx = x - c.x, dz = z - c.z;
       if (Math.abs(dx) > c.r + 2 || Math.abs(dz) > c.r + 2) continue;
       const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
       if (Math.abs(lx) < c.hw + Math.max(0, pad3) && Math.abs(lz) < c.hd) return true;
     }
-    for (const s of this.nearbySegs(x, z)) if (!s.walk && segDist(x, z, s) < s.hw + pad3) return true;
+    for (const s of this.nearbySegs(x, z)) if (!(allowPass&&(s.pass22||s.dug))&&!s.walk && segDist(x, z, s) < s.hw + pad3) return true;
     for (const p of this.pavedPads) {
       const dx = x - p.x, dz = z - p.z;
       if (Math.abs(dx) > p.r) continue;
@@ -83643,6 +84113,8 @@ var World = class {
         if (y != null && y > (b.top ?? this.elev.at(b.x0, b.z0) + 9)) continue;
         if (y != null && b.bot != null && y + 1.2 < b.bot) continue;
         if (x < b.x0 - rad || x > b.x1 + rad || z < b.z0 - rad || z > b.z1 + rad) continue;
+        const contact22=b.cuts22&&passContact22(b.cuts22,x,z,y??this.elev.at(x,z),rad);
+        if(contact22&&contact22.depth===0)continue;
         const inside = pip3(x, z, b.poly);
         let bd = 1e9, bnx = 0, bnz = 0, bpx = 0, bpz = 0;
         const P = b.poly;
@@ -83668,6 +84140,7 @@ var World = class {
             nz = -nz;
           }
           const depth = inside ? bd + rad : rad - bd;
+          if(contact22&&contact22.depth<depth)return {...contact22,top:b.top??null};
           return { nx, nz, depth, top: b.top ?? null };
         }
       }
@@ -108726,7 +109199,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28u";
+var GAME_VER = "2026.12.28v";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
