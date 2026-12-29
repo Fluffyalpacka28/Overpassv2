@@ -28506,7 +28506,7 @@ var init_weapons = __esm({
               }
             }
             len = best;
-            if (hit) this.c.onHit(hit.id, w2.dmg, w2.id, hit);
+            if (hit) this.c.onHit(hit.id, w2.dmg, w2.id, hit, true);
           } else {
             const me = this.c.me();
             if (me) {
@@ -28692,7 +28692,11 @@ var init_weapons = __esm({
         for (const t2 of this.c.targets()) {
           if (t2.weak && t2 !== direct) continue;
           const d = hyp3(t2.x - x, t2.y + 0.6 - y, t2.z - z);
-          if (t2 === direct || d < (w2.splash || 0)) this.c.onHit(t2.id, t2 === direct ? w2.dmg : w2.dmg * Math.max(0.25, 1 - d / w2.splash), w2.id, t2);
+          if (t2 === direct || d < (w2.splash || 0)) {
+            // targets() builds fresh wrappers. Match the direct rocket victim by identity.
+            const shot = !!direct && w2.id !== "mine" && (t2.ref ? t2.ref === direct.ref : !!t2.id && t2.id === direct.id);
+            this.c.onHit(t2.id, t2 === direct ? w2.dmg : w2.dmg * Math.max(0.25, 1 - d / w2.splash), w2.id, t2, shot);
+          }
         }
       }
       update(dt) {
@@ -28732,7 +28736,7 @@ var init_weapons = __esm({
             if (hit || ground2 || wall || dead) {
               if (p.kind === "rocket") this.splash(p.x, p.y, p.z, p.w, p.own, hit && (hit.id !== "__me" || p.cop) ? hit : null, p.cop);
               else {
-                if (hit && p.own && hit.id !== "__me") this.c.onHit(hit.id, p.w.dmg, p.w.id, hit);
+                if (hit && p.own && hit.id !== "__me") this.c.onHit(hit.id, p.w.dmg, p.w.id, hit, true);
                 if (hit && p.cop && hit.id === "__me" && this.c.onCopHit) this.c.onCopHit(p.w.dmg * p.cop, p.w.id);
                 if (hit || ground2 || wall) this.impact(p.x, p.y, p.z, p.vx, p.vy, p.vz, hit ? "car" : wall ? "wall" : this.c.water && this.c.water(p.x, p.z) ? "water" : "ground");
               }
@@ -109443,7 +109447,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28w";
+var GAME_VER = "2026.12.29a";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -120081,6 +120085,98 @@ function roomShotWall(p, x, y, z) {
   for (const w2 of p.tallWalls || []) if (Math.abs(lx - w2[0]) < w2[2] / 2 && Math.abs(lz - w2[1]) < w2[3] / 2) return true;
   return false;
 }
+// Brief, camera-facing × over the victim. Reuse the texture and at most eight
+// sprites across bursts. No DOM projections or per-eye updates are needed in XR.
+const shotMarks24 = [], shotReceipts24 = new Map();
+let shotTexture24, shotSeq24 = 0;
+function makeShotMark24() {
+  if (!shotTexture24) {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext("2d");
+    ctx.lineCap = "round";
+    ctx.moveTo(14, 14); ctx.lineTo(50, 50);
+    ctx.moveTo(50, 14); ctx.lineTo(14, 50);
+    ctx.strokeStyle = "rgba(19,21,26,.88)";
+    ctx.lineWidth = 16;
+    ctx.stroke();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    shotTexture24 = new THREE76.CanvasTexture(cv);
+  }
+  const sp = new THREE76.Sprite(new THREE76.SpriteMaterial({
+    map: shotTexture24, sizeAttenuation: false, depthTest: false, depthWrite: false,
+    transparent: true, fog: false, toneMapped: false
+  }));
+  sp.name = "Hit confirmation";
+  sp.renderOrder = 10020;
+  sp.frustumCulled = false;
+  sp.center.set(.5, .02);
+  sp.visible = false;
+  scene.add(sp);
+  const m = { sp, remaining: 0 };
+  shotMarks24.push(m);
+  return m;
+}
+function placeShotMark24(m, size) {
+  const sp = m.sp, at = m.at;
+  if (at) sp.position.set(at.x, (at.y || 0) + m.height, at.z);
+  const pop = Math.max(0, 1 - (m.duration - m.remaining) / .09);
+  const s = size * (m.kill ? 28 : 25) * (1 + .17 * pop);
+  sp.scale.set(s, s, 1);
+  sp.material.opacity = Math.min(1, m.remaining / (m.kill ? .2 : .14));
+}
+function shotSize24() {
+  return vr.presenting ? .00124 : 2 / (camera.projectionMatrix.elements[5] * Math.max(1, canRect().h));
+}
+function showShot24(key, at, kill, height = 2.0) {
+  if (mode !== "world" || !at || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return;
+  let m = shotMarks24.find(q => q.key === key);
+  if (m && m.kill) return;
+  if (!m) m = shotMarks24.find(q => !q.remaining);
+  if (!m) m = shotMarks24.length < 8 ? makeShotMark24() :
+    shotMarks24.reduce((a,b) => a.remaining < b.remaining ? a : b);
+  m.key = key;
+  m.at = at;
+  m.kill = kill;
+  m.height = kill ? .61 : height;
+  m.remaining = m.duration = kill ? .52 : .34;
+  m.sp.material.color.setHex(kill ? 0xff3038 : 0xb9bcc1);
+  placeShotMark24(m, shotSize24());
+  // Hold the last known location if the target disappears or returns to a pool.
+  if (kill) m.at = null;
+  m.sp.visible = true;
+}
+function stepShots24(dt) {
+  let size = 0;
+  for (const m of shotMarks24) {
+    if (!m.remaining) continue;
+    m.remaining = Math.max(0, m.remaining - dt);
+    if (!m.remaining) {
+      m.sp.visible = false;
+      m.at = m.key = null;
+    } else placeShotMark24(m, size || (size = shotSize24()));
+  }
+}
+// Several pellets can share the same cached target. Only a real HP change
+// counts, and only the transition to down can turn its marker red.
+function personShot24(t, dmg, apply, shot) {
+  const p = t.ref, hp = p.hp ?? 30;
+  apply(p, dmg);
+  if (shot && hp > 0 && p.hp < hp) {
+    showShot24(p, t.npc === "teller" ? p.sp.position : p, p.hp <= 0, p.lie ? .64 : 2.0);
+  }
+}
+// Multiplayer uses the victim's actual damage result, including invincibility
+// and the damage cooldown. Receipts never apply damage or award points.
+function confirmShot24(id, msg) {
+  const q = shotReceipts24.get(msg.n);
+  if (!q || q.id !== id) return;
+  shotReceipts24.delete(msg.n);
+  if (performance.now() <= q.until && W2.remotes.get(id)?.walker === q.walker)
+    showShot24(q.walker, q.walker, msg.down === true);
+}
 var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
   scene,
   audio: Audio2,
@@ -120172,7 +120268,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
     return out;
   },
   me: () => mode === "world" && !W2.spawning && !ride?.riding ? { x: player.x, y: player.y || 0, z: player.z } : null,
-  onHit: (id, dmg, w2, t2) => {
+  onHit: (id, dmg, w2, t2, shot = false) => {
     if (t2 && t2.npc === "fed") {
       W2.hitMark = 0.18;
       try {
@@ -120267,25 +120363,30 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       return;
     }
     if (t2 && t2.npc === "guard") {
-      guardHit(t2.ref, dmg);
+      personShot24(t2, dmg, guardHit, shot);
       return;
     }
     if (t2 && t2.npc === "offc") {
-      offHit(t2.ref, dmg);
+      personShot24(t2, dmg, offHit, shot);
       return;
     }
     if (t2 && t2.npc === "teller") {
-      tellerHit(t2.ref, dmg);
+      personShot24(t2, dmg, tellerHit, shot);
       return;
     }
     if (t2 && t2.npc === "denp") {
-      denOccHit(t2.ref, dmg);
+      personShot24(t2, dmg, denOccHit, shot);
       return;
     }
-    if (t2 && t2.npc === "car") return shootNpc(t2.ref, dmg);
+    if (t2 && t2.npc === "car") {
+      const a = t2.ref, rider = shot && a?.rider && !a.fallen;
+      shootNpc(a, dmg);
+      if (rider && a.fallen) showShot24(a, t2, true);
+      return;
+    }
     if (t2 && t2.npc === "ped") {
       try {
-        pedestrians.shoot && pedestrians.shoot(t2.ref);
+        if (pedestrians.shoot?.(t2.ref) && shot) showShot24(t2.ref, t2, true);
       } catch {
       }
       return;
@@ -120302,7 +120403,10 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       return;
     }
     if (!id) return;
-    W2.hitPend.set(id, (W2.hitPend.get(id) || 0) + dmg);
+    const batch = W2.hitPend.get(id) || { d: 0 };
+    batch.d += dmg;
+    if (shot) batch.walker = W2.remotes.get(id)?.walker;
+    W2.hitPend.set(id, batch);
     W2.hitMark = 0.18;
   },
   ear: () => camera.getWorldPosition(_earP),
@@ -121739,6 +121843,7 @@ function switchStep(dt) {
 }
 function weaponStep(dt, live) {
   if (!wfx) return;
+  if (shotMarks24.length) stepShots24(dt);
   wfx.update(live ? dt : 0);
   try {
     if(W2.lock?.autoCar9&&(foot||!(keys.KeyE||touchKeys.fire||W2.padFire||W2.paxFireT>0)))dropLock(false);
@@ -121756,8 +121861,15 @@ function weaponStep(dt, live) {
   }
   if ((W2.hitT -= dt) <= 0) {
     W2.hitT = 0.2;
-    for (const [id, d] of W2.hitPend) {
-      if (d >= 0.5) net.sendTo(id, { k: "hit", d: Math.round(d), w: myWeapon()?.id || "" });
+    for (const [n, q] of shotReceipts24) if (performance.now() > q.until) shotReceipts24.delete(n);
+    for (const [id, batch] of W2.hitPend) {
+      if (!(batch.d >= .5)) continue;
+      const msg = { k: "hit", d: Math.round(batch.d), w: myWeapon()?.id || "" };
+      if (batch.walker) {
+        msg.n = ++shotSeq24;
+        shotReceipts24.set(msg.n, { id, walker: batch.walker, until: performance.now() + 1500 });
+      }
+      net.sendTo(id, msg);
     }
     W2.hitPend.clear();
   }
@@ -122196,7 +122308,7 @@ function lockHud() {
   const txt = `${W2.lock.name} · ${S.units === "kmh" ? dist + " m" : Math.round(dist * 1.094) + " yd"}`, sp2 = el.lastChild;
   if (sp2.textContent !== txt) sp2.textContent = txt;
 }
-function weaponHit(from, d) {
+function weaponHit(from, d, n) {
   if (mode !== "world" || W2.spawning || W2.wreck > 0 || ride?.riding || !(d > 0)) return;
   const who = net.players.get(from)?.name || "Someone";
   if (invincible()) {
@@ -122204,7 +122316,9 @@ function weaponHit(from, d) {
     return;
   }
   if (foot) {
+    const before = W2.me;
     meHurt(d);
+    if (W2.me < before && Number.isSafeInteger(n)) net.sendTo(from, { k: "hit24", n, down: W2.me <= 0 });
     camShake = Math.max(camShake, Math.min(0.5, d / 60));
     if (W2.me <= 0) {
       hudMsg(`KNOCKED OUT BY ${who.toUpperCase()}`, 2600);
@@ -124081,6 +124195,9 @@ function tyreStep(dt) {
   }
 }
 function clearMode() {
+  stepShots24(Infinity);
+  shotReceipts24.clear();
+  W2.hitPend.clear();
   W2.storyHub = false;
   W2.hubBrief = false;
   for (const id of [...raceMarks.keys()]) dropGate(id);
@@ -149172,7 +149289,11 @@ net.onEvent = (type, data) => {
     return;
   }
   if (type === "ride" && data && data.m && data.m.k === "hit") {
-    weaponHit(data.from, data.m.d);
+    weaponHit(data.from, data.m.d, data.m.n);
+    return;
+  }
+  if (type === "ride" && data?.m?.k === "hit24") {
+    confirmShot24(data.from, data.m);
     return;
   }
   if (type === "ride" && data && data.m && data.m.k === "psw") {
