@@ -62998,6 +62998,7 @@ var GarageSystem = class {
       let near = null, inside = null, best = 1e9;
       const p = c.player();
       this.nearO = null;
+      this.visitingGarage = false;
       if (c.mode() === "world" && !c.spawning()) {
         for (const o2 of this.objs.values()) if (o2.own) {
           const d = hyp2(o2.x - p.x, o2.z - p.z);
@@ -63008,6 +63009,17 @@ var GarageSystem = class {
           }
           if (this.insideOf(o2, p.x, p.z)) inside = o2.key;
           else if (d < 26) near = near || o2.key;
+        } else if (Math.abs(o2.x - p.x) < 12 && Math.abs(o2.z - p.z) < 12 && this.insideOf(o2, p.x, p.z)) {
+          this.visitingGarage = true;
+        }
+        // Ignition also works in a friend's bay and on public parking decks.
+        // Only insideId grants access to a personal garage's services.
+        if (!inside && !this.visitingGarage && w2.garages) for (const g of w2.garages) {
+          const dx = p.x - g.x, dz = p.z - g.z, dy = (p.y || 0) - g.y;
+          if (dy >= -1 && dy < g.n * g.fh && Math.abs(dx * g.ux + dz * g.uz) <= g.hl && Math.abs(dz * g.ux - dx * g.uz) <= g.hw) {
+            this.visitingGarage = true;
+            break;
+          }
         }
       }
       if (w2.atms) {
@@ -109447,7 +109459,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.29a";
+var GAME_VER = "2026.12.29b";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -126972,12 +126984,13 @@ function panelDodge(el) {
 /* typing on a keyboard (a real one, not a text box): hide the on-screen touch controls until the screen is touched again */
 (() => {
   const st = document.createElement("style");
-  st.textContent = `body.kbd #touch,body.kbd #footUi,body.kbd #hornBtn,body.kbd #keyBtn,body.kbd #actBtn,body.kbd .act-btn{display:none!important}
+  st.textContent = `body.kbd #touch,body.kbd #footUi,body.kbd #hornBtn,body.kbd #keyBtn:not(.garage-ign),body.kbd #actBtn,body.kbd .act-btn{display:none!important}
 #uiEdit{z-index:2147483000!important}
 body.uiedit #hornBtn,body.uiedit #keyBtn,body.uiedit #tvRemote,body.uiedit #garageBtn,body.uiedit #hubBtn,body.uiedit #carFood,body.uiedit #bridgeBtn,body.uiedit #touch button,body.uiedit #footUi button,body.uiedit #fJoy{pointer-events:none!important}
 body.uiedit #garageBtn{display:flex!important}body.uiedit.ue-car #carFood,body.uiedit.ue-car #carFood>button{display:flex!important}body.uiedit #boomBtn{display:flex!important;pointer-events:none!important}body.uiedit.ue-foot #tramStop{display:block!important}body.uiedit.ue-car #tramStop{display:none!important}body.uiedit #tramStop,body.uiedit #rTuner,body.uiedit .twheel{pointer-events:none!important}body:not(.uiedit).uistack #touch .tr button[hidden]{display:inline-block!important;visibility:hidden!important;pointer-events:none!important}body:not(.uiedit).uifood #carFood>button[hidden]{display:flex!important;visibility:hidden!important;pointer-events:none!important}body.uifood #carFood{pointer-events:none}body.uifood #carFood>button{pointer-events:auto}.touch .fbtns .fb-kiss{position:absolute;right:68px;bottom:calc(100% + 10px);width:58px;height:58px}body.uiedit.ue-foot #fCrouch,body.uiedit.ue-foot #fKiss{display:flex!important}
-body.nodrive #hornBtn,body.nodrive #keyBtn,body.nodrive #touch,body.nodrive #footUi,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn{visibility:hidden!important;pointer-events:none!important}
+body.nodrive #hornBtn,body.nodrive #keyBtn:not(.garage-ign),body.nodrive #touch,body.nodrive #footUi,body.inmenu #tvRemote,body.inmenu #carFood,body.inmenu #garageBtn,body.inmenu #hubBtn,body.inmenu #bridgeBtn{visibility:hidden!important;pointer-events:none!important}
 body.inmenu #hornBtn,body.inmenu #keyBtn{z-index:6!important}
+body.in-workshop #keyBtn.garage-ign{top:max(12px,env(safe-area-inset-top))!important;translate:none!important;scale:1!important;z-index:81!important}
 body.uiedit #hornBtn,body.uiedit.ue-car #keyBtn{display:flex!important}body.uiedit.ue-foot #tvRemote{display:flex!important}body.uiedit.ue-foot #hornBtn,body.uiedit.ue-foot #keyBtn,body.uiedit.ue-car #tvRemote{display:none!important}`;
   document.head.appendChild(st);
   /* any menu or full-screen panel open: hide the extra on-screen buttons until it's closed. The DRIVING controls never go
@@ -178637,7 +178650,8 @@ function engineSet(on) {
   }
 }
 function keyBtnStep(dt) {
-  const show2 = (mode === "world" || mode === "story") && !foot && !isPed(player.model) && !vr.presenting && !W2.hboxOn && !(garage && (garage.shop || garage.insideId));
+  const show2 = (mode === "world" || mode === "story") && !foot && !isPed(player.model) && !vr.presenting && !W2.hboxOn;
+  const inGarage = show2 && mode === "world" && !!(garage && (garage.shop || garage.insideId || garage.visitingGarage));
   if (!carKey.el) {
     const b = carKey.el = document.createElement("button");
     b.id = "keyBtn";
@@ -178654,15 +178668,19 @@ function keyBtnStep(dt) {
     } catch {
     }
   }
-  carKey.el.hidden = !show2;
+  // Keep the same ignition and input handler in the bay and the workshop.
+  // Its saved HUD position is only overridden while the workshop is open.
+  if (carKey.el.hidden === show2) carKey.el.hidden = !show2;
+  carKey.el.classList.toggle("garage-ign", inGarage);
   if (show2) {
     /* drawn, not typed: plenty of phones have no ⏻ in their fonts and showed an empty box */
-    const t2 = W2.engineOff ? "START" : "";
+    const t2 = W2.engineOff ? "START" : inGarage ? "STOP" : "";
     if (carKey.el.dataset.t !== "k" + t2) {
       carKey.el.dataset.t = "k" + t2;
+      carKey.el.setAttribute("aria-label", W2.engineOff ? "Start engine" : "Stop engine");
       carKey.el.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/></svg>' + t2;
     }
-    carKey.el.style.borderColor = W2.engineOff ? "rgba(255,110,80,.95)" : "rgba(255,255,255,.35)";
+    carKey.el.style.borderColor = W2.engineOff ? "rgba(255,110,80,.95)" : inGarage ? "#3ddc84" : "rgba(255,255,255,.35)";
   }
 }
 function keyGrip(h) {
