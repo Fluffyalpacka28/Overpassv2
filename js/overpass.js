@@ -72757,7 +72757,8 @@ var PL_FACT = {
   skytower: "212 m · the tallest building in Wrocław"
 };
 var PL_LANDMARKS = [
-  { id: "pkin", name: "Palace of Culture and Science", lat: 52.23180, lon: 21.00622, r: 60, rot: 0, match: /Pałac Kultury i Nauki/i, build: pkin },
+  // Reserve both theatre wings before the landmark mesh arrives, matching placeLandmark.
+  { id: "pkin", _ext: hyp2(58,4)+hyp2(44,60)/2+4, name: "Palace of Culture and Science", lat: 52.23180, lon: 21.00622, r: 60, rot: 0, match: /Pałac Kultury i Nauki/i, build: pkin },
   { id: "varso", name: "Varso Tower", lat: 52.22855, lon: 20.99866, r: 24, rot: 0, match: /^Varso( Tower)?$/i, build: varso },
   { id: "zamek", name: "Royal Castle, Warsaw", lat: 52.24797, lon: 21.01522, r: 55, rot: 0, match: /^Zamek Królewski( w Warszawie)?$/i, build: zamekWaw },
   { id: "zygmunt", name: "Sigismund's Column", lat: 52.24713, lon: 21.01361, r: 3, rot: 0, build: zygmunt },
@@ -74285,6 +74286,75 @@ function collectPois(els, center) {
   }
   return out;
 }
+// A vaulted pedestrian arcade between two real bank buildings. Geometry is
+// static, merged by finish. No new per-frame work, lights or door triggers.
+function bankArcade23(gap,left,right) {
+  const g=new THREE33.Group(),acc={},M=new THREE33.Matrix4(),h=gap/2;
+  const iron="#20323b",bronze="#ad8050",rim="#e6bf77",stone="#c2b9a4";
+  const bar=(w,y,d,x,b,z,col=iron,ang=0,k="solid")=>B(acc,k,M,w,y,d,x,b,z,col,0,ang);
+  const strip=(x1,y1,x2,y2,thick,d,z,col,k="solid")=>{
+    bar(Math.hypot(x2-x1,y2-y1)+.015,thick,d,(x1+x2)/2,(y1+y2)/2,z,col,Math.atan2(y2-y1,x2-x1),k);
+  };
+  // Open paving runs into the steps on each side. The beams are cantilevered
+  // over the paving so the full walking width, including the turn, stays clear.
+  bar(gap+.04,.24,12.5,0,-.052,-2.35,"#837e74");
+  for(let i=0;i<10;i++)bar(gap-.2,.035,1.226,0,.08,3.275-i*1.25,i%2?"#c8c0b2":"#d5ccbb");
+  for(const [side,p] of [[-1,left],[1,right]]){
+    const reach=(p.L.W-p.L.porch)/2;
+    bar(reach+.08,.22,3.35,side*(h+reach*.5),-.014,1.695,stone);
+    bar(.13,.018,12.48,side*(h-.52),.102,-2.35,iron);
+    bar(.047,.02,12.48,side*(h-.38),.104,-2.35,bronze);
+    // Wall plates, cornice and short returns into the neighbouring porticos.
+    bar(.38,.56,12.28,side*(h-.13),5.62,-2.32);
+    bar(.42,.08,12.31,side*(h-.13),5.37,-2.32,bronze);
+    bar(.086,.045,12.18,side*(h-.26),5.31,-2.32,"#ffe1a5",0,"glow");
+    const x=side*(h+reach/2-.18);
+    bar(reach+.39,.43,3.56,x,5.28,1.8);
+    bar(reach+.42,.085,3.59,x,5.51,1.8,rim);
+    bar(reach+.42,.046,.075,x,5.118,3.59,"#ffe6af",0,"glow");
+    for(let j=0;j<5;j++)bar(.067,.11,3.42,side*(h+.07+(j+.5)*(reach-.26)/5),5.043,1.75,bronze);
+    // Bronze fluted jambs fixed against the outside corners.
+    bar(.31,5.3,.4,side*(h-.14),2.72,.26);
+    for(let j=-1;j<=1;j++)bar(.038,4.64,.045,side*(h-.14)+j*.088,2.85,.474,rim);
+    bar(.46,.58,.56,side*(h-.14),.36,.23,iron);
+    bar(.46,.06,.56,side*(h-.14),.67,.23,rim);
+  }
+  // Faceted, blue-green roof with ribs, a fanlight and a brass leading edge.
+  const arc=i=>{const a=Math.PI*i/12;return [-h*Math.cos(a),5.62+h*.76*Math.sin(a)]};
+  for(let i=0;i<12;i++){
+    const p=arc(i),q=arc(i+1);
+    strip(...p,...q,.08,12.04,-2.32,["#437485","#51899b","#659aab","#78acb9","#91bec9","#abd1d4"][Math.min(i,11-i)]);
+    for(const z of [-8.35,-5.4,-2.4,.6,3.7])strip(...p,...q,.22,.18,z,iron);
+    strip(...p,...q,.13,.045,3.815,rim);
+    if(i)strip(0,5.58,...p,.069,.087,3.601,bronze);
+  }
+  bar(gap+.12,.82,.25,0,5.51,3.62);
+  for(const y of [5.09,5.93])bar(gap+.19,.065,.32,0,y,3.62,rim);
+  bar(gap+.08,.046,.065,0,5.035,3.67,"#fff1ce",0,"glow");
+  const mat=poiMaterials();
+  for(const k in acc){
+    const geo=mergeGeometries11(acc[k],false);
+    for(const part of acc[k])part.dispose();
+    const m=new THREE33.Mesh(geo,mat[k]);
+    m.castShadow=m.receiveShadow=k==="solid";g.add(m);
+  }
+  const tex=signTex("bankArcade23",(ctx,w,h)=>{
+    ctx.fillStyle="#152530";ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#ffedc6";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="bold 61px Georgia,serif";ctx.fillText("B A N K   P L A Z A",w/2,h*.54,w*.76);
+    for(const x of [50,w-50]){
+      ctx.save();ctx.translate(x,h/2);ctx.rotate(Math.PI/4);
+      ctx.strokeStyle="#deb675";ctx.lineWidth=5;ctx.strokeRect(-14,-14,28,28);
+      ctx.fillStyle="#ffe5a8";ctx.fillRect(-6,-6,12,12);ctx.restore();
+    }
+  },768,110);
+  const plaque=sign(tex,gap-.22,.735,0,5.51,3.758);
+  g.add(plaque);
+  g.userData.mats=[plaque.material];
+  g.name="Bank Plaza";
+  return g;
+}
+
 var World = class {
   constructor(scene2, renderer2) {
     this.scene = scene2;
@@ -75003,6 +75073,11 @@ var World = class {
     }
   }
   _disposeTile(t2) {
+    this.bankUnlink23(t2.key);
+    t2.bankWays23=null;
+    if(t2.poiKeys)for(const q of this.pois)if(q.tile===t2.key&&q.kind==="bank"&&!q.casino){
+      this.bankRetire23(q,true);
+    }
     if (t2.roofPh) {
       t2.roofPh.forEach(disposeRoofPhotos);
       t2.roofPh = null;
@@ -76735,7 +76810,10 @@ var World = class {
     const civicSites19=indexCivic19(this,ways);
     if(!partial)t2.mallNodes21=civicSites19.doors;
     const pois = this.preparePois(t2, ways), poiBld = /* @__PURE__ */ new Map();
-    for (const p of pois) if (p.bwId != null && !p.decorOnly) poiBld.set(p.bwId, p);
+    for (const p of pois) if (p.bwId != null && !p.decorOnly) {
+      poiBld.set(p.bwId,p);
+      if(p.kind==="bank"&&p.bb!==CASINO)(t2.bankWays23??=new Set()).add(p.bwId);
+    }
     if (!partial) try {
       this.fuelPlans(t2, ways, pois);
       for (const p of pois) if (p.plan && p.plan.lot) lotPolys.push(Object.assign(p.plan.lot, { pre: 1 }));
@@ -77606,7 +77684,14 @@ var World = class {
     }
     this.pumpRelations();
     /* and this square's own trees, which aren't standing yet */
-    for (let i = trees.length - 1; i >= 0; i--) if (this.interiorAt(trees[i].x, trees[i].z, -1.8)) trees.splice(i, 1);
+    const bankLots23=this.claims.filter(q=>q.bank23&&Math.abs(q.x-(t2.i+.5)*TILE)<TILE/2+32&&Math.abs(q.z-(t2.j+.5)*TILE)<TILE/2+32);
+    for(let i=trees.length-1;i>=0;i--){
+      const {x,z}=trees[i];
+      if(this.interiorAt(x,z,-1.8)||bankLots23.some(q=>{
+        const u=x-q.x,v=z-q.z;
+        return Math.abs(u*q.c23-v*q.s23)<q.hw&&Math.abs(u*q.s23+v*q.c23-2.5)<q.hd+2.5;
+      }))trees.splice(i,1);
+    }
     if (trees.length) {
       for (const tr of trees) tr.y = this.elev.at(tr.x, tr.z);
       t2.treeSets = t2.treeSets || [];
@@ -78177,7 +78262,7 @@ var World = class {
     if (!n1) return { ready: false, nodes, h: 0, min: 0, max: 0 };
     return { ready, nodes, h: Math.round(sum / n1 * 100) / 100, min, max };
   }
-  flattenPad(id, cx, cz, yaw, w2, d, force = false) {
+  flattenPad(id, cx, cz, yaw, w2, d, force = false, bankLevel23 = null) {
     if (!this.elev.enabled) return this.elev.state === "off" ? { ok: true, y: 0 } : null;
     const z = this.flatZone(cx, cz, yaw, w2, d);
     if (!z.ready) {
@@ -78188,6 +78273,7 @@ var World = class {
       }
       if (!force || !z.nodes.some((n) => n.w >= 1)) return null;
     }
+    if(Number.isFinite(bankLevel23)&&Math.abs(z.h-bankLevel23)<=1.25)z.h=bankLevel23;
     if (this.flats.has(id)) this.unflattenPad(id, true);
     const rec = { nodes: [], bb: { x0: 1e18, x1: -1e18, z0: 1e18, z1: -1e18 } };
     for (const n of z.nodes) {
@@ -79726,11 +79812,15 @@ var World = class {
       if (p.kind === "bank") {
         /* a bank's never smaller than a bank: on a small building it's bigger than what was there, and used to end up in the street.
            Back it away from the road, or shuffle it along; if there's no room at all, find it a spot nearby */
-        const L9 = bankLayout(Wd, D, p.bb === CASINO), sx9 = Math.cos(yaw), sz9 = -Math.sin(yaw), bad = (x, z) => this.boxOnRoad(x, z, yaw, L9.W / 2, L9.D / 2 + 1) || this.water.inside(x, z);
+        const casino=p.bb===CASINO,L9=bankLayout(Wd,D,casino),sx9=Math.cos(yaw),sz9=-Math.sin(yaw);
+        if(!casino&&this.bankJoin23(t2,p,acc,cx,cz,yaw,L9.W,L9.D,rectCell))return;
+        const bad=(x,z)=>casino?
+          this.boxOnRoad(x,z,yaw,L9.W/2,L9.D/2+1)||this.water.inside(x,z)||this.claimHit(x,z,yaw,L9.W/2,L9.D/2):
+          !this.bankSite23(t2,p,x,z,yaw,L9.W,L9.D,x===cx&&z===cz);
         let at = bad(cx, cz) ? null : [cx, cz];
         for (let k = 1; k <= 8 && !at; k++) for (const [a, b] of [[0, 1], [1, 0.5], [-1, 0.5], [1, 0], [-1, 0], [1, 1], [-1, 1]]) {
           const x = cx - fn[0] * b * k * 1.5 + sx9 * a * k * 1.5, z = cz - fn[1] * b * k * 1.5 + sz9 * a * k * 1.5;
-          if (!bad(x, z) && !this.claimHit(x, z, yaw, L9.W / 2, L9.D / 2)) {
+          if (!bad(x,z)) {
             at = [x, z];
             break;
           }
@@ -79881,8 +79971,10 @@ var World = class {
       }
       if (p.kind === "bank") {
         const cas = p.bb === CASINO;
+        if(!cas&&(!p.again||p.moved)&&this.bankJoin23(t2,p,acc,cx,cz,yaw,22,20,rectCell))return;
         let SZ = [32, 26];
         const x09 = t2.i * TILE, z09 = t2.j * TILE, fits = (x, z, yw) => {
+          if(!cas)return this.bankSite23(t2,p,x,z,yw,SZ[0],SZ[1]);
           const c = Math.cos(yw), s2 = Math.sin(yw), a2 = SZ[0] / 2, b2 = SZ[1] / 2;
           /* near the edge of this square of map the next one's streets might not be known yet, and would then be laid right through it */
           if ([[-a2, -b2], [a2, -b2], [a2, b2 + 3], [-a2, b2 + 3]].some(([a, b]) => {
@@ -79895,10 +79987,10 @@ var World = class {
             });
           })) return false;
           if (this.boxOnRoad(x, z, yw, a2, b2 + 1)) return false;
-          return !(cas ? [[0, 0], [-a2, -b2], [a2, -b2], [a2, b2], [-a2, b2], [0, -b2], [0, b2 + 4], [-a2, 0], [a2, 0], [-a2 / 2, b2 / 2], [a2 / 2, -b2 / 2], [a2 / 2, b2], [-a2 / 2, b2], [a2 / 2, -b2], [-a2 / 2, -b2], [-a2, b2 / 2], [a2, b2 / 2], [-a2, -b2 / 2], [a2, -b2 / 2], [-a2 / 2, -b2 / 2], [a2 / 2, b2 / 2]] : [[0, 0], [-11, -10], [11, -10], [11, 10], [-11, 10], [0, -10], [0, 13], [-11, 0], [11, 0]]).some(([a, b]) => {
+          return ![[0, 0], [-a2, -b2], [a2, -b2], [a2, b2], [-a2, b2], [0, -b2], [0, b2 + 4], [-a2, 0], [a2, 0], [-a2 / 2, b2 / 2], [a2 / 2, -b2 / 2], [a2 / 2, b2], [-a2 / 2, b2], [a2 / 2, -b2], [-a2 / 2, -b2], [-a2, b2 / 2], [a2, b2 / 2], [-a2, -b2 / 2], [a2, -b2 / 2], [-a2 / 2, -b2 / 2], [a2 / 2, b2 / 2]].some(([a, b]) => {
             const X = x + a * c + b * s2, Z2 = z - a * s2 + b * c;
             return this.collide(X, Z2, 1) || this.onRoad(X, Z2, 1) || this.water.inside(X, Z2);
-          }) && !this.claimHit(x, z, yw, cas ? SZ[0] / 2 + 1 : 12, cas ? SZ[1] / 2 + 3 : 12) && this.siteOk(x, z, yw, SZ[0] / 2, SZ[1] / 2);
+          }) && !this.claimHit(x,z,yw,a2+1,b2+3) && this.siteOk(x, z, yw, SZ[0] / 2, SZ[1] / 2);
         };
         /* a casino takes the biggest of three sizes the ground has room for */
         const look = (rMax) => {
@@ -79913,14 +80005,13 @@ var World = class {
         };
         {
           let found = null;
-          for (const [w0, d0, rm] of cas ? [[52, 44, 160], [40, 34, 200], [32, 26, 420]] : [[22, 20, 160]]) {
+          for (const [w0, d0, rm] of cas ? [[52, 44, 160], [40, 34, 200], [32, 26, 420]] : [[22, 20, 160],[18,17,240]]) {
             SZ = [w0, d0];
             if (found = look(rm)) break;
           }
           if (!found) return;
           [cx, cz, yaw] = found;
         }
-        this.claimAdd(t2.key, cx, cz, yaw, cas ? SZ[0] / 2 + 1 : 12, cas ? SZ[1] / 2 + 3 : 12);
         return this.placeBank(t2, p, acc, cx, cz, yaw, SZ[0], SZ[1], rectCell);
       }
       if (p.kind === "blicks") {
@@ -81360,6 +81451,11 @@ var World = class {
     for (const q of this.pois.slice(T3.p0)) {
       q.own2 = T3;
       q.at0 = [T3.p.x, T3.p.z];
+      if(q.join23){
+        const plan=q.join23;
+        delete q.join23;
+        this.bankLink23(t2,q,plan);
+      }
     }
     (acc.trks || Object.defineProperty(acc, "trks", { value: [], enumerable: false }).trks).push(T3);
   }
@@ -81380,6 +81476,10 @@ var World = class {
   poiDrop(q) {
     const T3 = q.own2, t2 = this.tiles.get(q.tile);
     if (!T3) return;
+    if(q.kind==="bank"){
+      this.bankUnlink23(null,q);
+      this.bankRetire23(q);
+    }
     for (const [m, s, e] of T3.parts) {
       m.geometry.attributes.position.array.fill(0, s, e);
       m.geometry.attributes.position.needsUpdate = true;
@@ -83440,17 +83540,160 @@ var World = class {
     }
     return false;
   }
-  placeBank(t2, p, acc, cx, cz, yaw, W0, D0, rectCell) {
+  // Include the side awnings, back trim and the full steps and portico out front.
+  bankLot23(x,z,yaw,W,D) {
+    return this.claimLocal(x,z,yaw,0,1.5,W+2,D+5);
+  }
+  // Check the swept rectangle, including narrow roads or walls between the sample points.
+  // A neighbouring tile with no street data yet is not a vacant lot.
+  bankSpace23(t,x,z,yaw,a,b) {
+    if(this.boxOnRoad(x,z,yaw,a,b))return false;
+    const c=Math.cos(yaw),s=Math.sin(yaw),P=[[-a,-b],[a,-b],[a,b],[-a,b]].map(([u,v])=>[x+u*c+v*s,z-u*s+v*c]),bb=bbOf(P);
+    for(let i=Math.floor((bb.x0-6)/TILE);i<=Math.floor((bb.x1+6)/TILE);i++)for(let j=Math.floor((bb.z0-6)/TILE);j<=Math.floor((bb.z1+6)/TILE);j++){
+      const tile=this.tiles.get(cellKey(i,j));
+      if((i!==t.i||j!==t.j)&&tile?.state!=="ready")return false;
+    }
+    const seen=new Set();
+    for(let i=Math.floor(bb.x0/CELL2);i<=Math.floor(bb.x1/CELL2);i++)for(let j=Math.floor(bb.z0/CELL2);j<=Math.floor(bb.z1/CELL2);j++){
+      const key=cellKey(i,j);
+      for(const map of [this.bldCells,this.extraCells])for(const q of map.get(key)||[]){
+        if(seen.has(q)||q.noCollide||!q.poly)continue;
+        seen.add(q);
+        if(mallOverlap20(P,bb,q.poly,q))return false;
+      }
+    }
+    for(const u of [-a,0,a])for(const v of [-b,0,b])if(this.water.inside(x+u*c+v*s,z-u*s+v*c))return false;
+    return true;
+  }
+  bankSite23(t,p,x,z,yaw,W,D,original=false,anchor=null) {
+    const lot=this.bankLot23(x,z,yaw,W,D);
+    if(this.claimHit(...lot)||!this.bankSpace23(t,...lot))return false;
+    // Ignore only footprints retired for these branches. Their actual walls and claims still count.
+    const own=new Set(t.bankWays23);
+    if(p.bwId!=null&&!p.decorOnly)own.add(p.bwId);
+    const id=anchor?.own2?.p.bwId;
+    if(id!=null&&!anchor.own2.p.decorOnly)own.add(id);
+    if(!original&&!this.siteOk(x,z,yaw,W/2,D/2,own,false))return false;
+    return this.doorOpen(x+Math.sin(yaw)*D/2,z+Math.cos(yaw)*D/2,yaw,own,1.4);
+  }
+  // Keep a standing branch fixed. Try the end nearest the second pin, then the
+  // other end, then a narrower bay. A third bank can extend either end of a row.
+  bankJoin23(t,p,acc,cx,cz,yaw,W,D,rectCell) {
+    const near=[],normalGap=6,reach=normalGap+.1;
+    for(const a of this.pois){
+      if(a.kind!=="bank"||a.casino||!a.L||a.key===p.key)continue;
+      const d=Math.hypot(cx-a.x,cz-a.z);
+      if(d>52)continue;
+      if(!obbOverlap(cx,cz,yaw,W/2+reach,D/2+reach,a.x,a.z,a.yaw,a.L.W/2,a.L.F)&&
+          !(a.at0&&Math.hypot(p.x-a.at0[0],p.z-a.at0[1])<18))continue;
+      // Opposite kerbs are separate sites, even if the bank pins are close.
+      if(d>1&&this.boxOnRoad((cx+a.x)/2,(cz+a.z)/2,Math.atan2(cx-a.x,cz-a.z),.1,d/2,.05))continue;
+      near.push({a,d});
+    }
+    if(!near.length)return false;
+    near.sort((u,v)=>u.d-v.d);
+    const sizes=[[W,D,normalGap],[18,17,4.6]];
+    for(const [w,d,gap] of sizes)for(const {a} of near){
+      const {x,z,yaw:r,L}=a,c=Math.cos(r),s=Math.sin(r);
+      const first=(p.x-x)*c-(p.z-z)*s<0?-1:1;
+      for(const side of [first,-first]){
+        const dx=side*(L.W/2+gap+w/2),dz=L.F-d/2;
+        const X=x+dx*c+dz*s,Z=z-dx*s+dz*c;
+        if(Math.hypot(X-p.x,Z-p.z)>60)continue;
+        const u=side*(L.W+gap)/2,fx=x+u*c+L.F*s,fz=z-u*s+L.F*c;
+        const walk=this.claimLocal(fx,fz,r,0,-2.5,gap,13);
+        if(this.claimHit(walk[0],walk[1],r,gap/2-1.15,6.5,.05)||
+           !this.bankSpace23(t,...walk)||!this.bankSite23(t,p,X,Z,r,w,d,false,a))continue;
+        // Tie the slabs to the same height on gentle grades only.
+        if(this.elev.enabled){
+          const zone=this.flatZone(X,Z,r,w+2,d+8);
+          if(Math.abs((zone.ready?zone.h:this.elev.at(X,Z))-a.y)>1.25)continue;
+        }
+        this.placeBank(t,p,acc,X,Z,r,w,d,rectCell,{a,side,fx,fz,gap,walk});
+        return true;
+      }
+    }
+    return false;
+  }
+  bankLink23(t,b,plan) {
+    const {a,fx,fz,walk,gap,side}=plan;
+    if(Math.abs(a.y-b.y)>.45)return;
+    const group=bankArcade23(gap,side<0?b:a,side<0?a:b);
+    group.position.set(fx,Math.max(a.y,b.y),fz);
+    group.rotation.y=a.yaw;
+    // Match the visibility range of the facade batches on flat screens and in VR.
+    const bounds=new THREE33.Box3().setFromObject(group);
+    group.userData.far=480;
+    group.userData.bbXZ=group.userData.xzBox=[bounds.min.x,bounds.max.x,bounds.min.z,bounds.max.z];
+    this.group.add(group);
+    t.meshes.push(group);
+    this.claimAdd(t.key,...walk);
+    const claim=this.claims[this.claims.length-1];
+    claim.bank23=true;
+    const id="bankplaza:"+a.key+"|"+b.key,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
+    this.addPaved(id,claim.x,claim.z,a.yaw,gap,12.5);
+    for(const side of [-1,1]){
+      const poly=[[-.23,-.28],[.23,-.28],[.23,.28],[-.23,.28]].map(([u,v])=>{
+        const x=side*(gap/2-.14)+u,z=.23+v;
+        return [fx+c*x+s*z,fz-s*x+c*z];
+      });
+      this.addExtra({id:id+":"+side,poly,top:group.position.y+5.3});
+    }
+    (this.bankLinks23??=new Set()).add({a,b,t,group,claim,id});
+    this.bankClearTrees23(claim);
+  }
+  // A link belongs to both branches, not to either one's shop mesh. Removing
+  // one side (tile streaming or a mall move) must not take the other side down.
+  bankUnlink23(tile,poi) {
+    if(!this.bankLinks23?.size)return;
+    for(const link of this.bankLinks23){
+      const {a,b,t,group,claim}=link;
+      if(poi?a!==poi&&b!==poi:a.tile!==tile&&b.tile!==tile)continue;
+      this.bankLinks23.delete(link);
+      this.removePaved(link.id);
+      for(const side of [-1,1])this.removeExtra(link.id+":"+side);
+      group.removeFromParent();
+      group.traverse(o=>o.geometry?.dispose());
+      for(const m of group.userData.mats)m.dispose();
+      const i=t.meshes.indexOf(group);
+      if(i>=0)t.meshes.splice(i,1);
+      const j=this.claims.indexOf(claim);
+      if(j>=0)this.claims.splice(j,1);
+    }
+  }
+  bankRetire23(q,quiet=false) {
+    this.removePaved("poi:"+q.key);
+    this.unflattenPad("poi:"+q.key,quiet);
+    if(q._cart){
+      // Cash state is stored per branch. Only the old scene object is retired.
+      q._cart.g.removeFromParent();
+      q._cart.g.traverse(o=>o.geometry?.dispose());
+      q._cart=null;
+    }
+  }
+  bankClearTrees23(lot) {
+    const {hw,hd,yaw,x,z}=lot,c=Math.cos(yaw),s=Math.sin(yaw);
+    lot.c23=c;lot.s23=s;
+    this.pruneTreesIn([[-hw,-hd],[hw,-hd],[hw,hd+5],[-hw,hd+5]].map(([u,v])=>[x+u*c+v*s,z-u*s+v*c]));
+  }
+  placeBank(t2, p, acc, cx, cz, yaw, W0, D0, rectCell, join23 = null) {
     const b = p.bb ?? 0, L = bankLayout(W0, D0, b === CASINO), M2 = new THREE33.Matrix4(), key2 = "poi:" + p.key, c = Math.cos(yaw), s = Math.sin(yaw);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, q]) => [cx + a * L.W / 2 * c + q * L.D / 2 * s, cz - a * L.W / 2 * s + q * L.D / 2 * c]);
     let base = 1e9;
     for (const [x, z] of corners) base = Math.min(base, this.elev.at(x, z));
     let fl = null;
     try {
-      fl = this.flattenPad(key2, cx, cz, yaw, L.W + 2, L.D + 8);
+      fl = this.flattenPad(key2, cx, cz, yaw, L.W + 2, L.D + 8, false, join23?.a.y);
     } catch (e) {
     }
     if (fl) base = fl.y;
+    if(L.casino)this.claimAdd(t2.key,cx,cz,yaw,L.W/2+1,L.D/2+3);
+    else {
+      this.claimAdd(t2.key,...this.bankLot23(cx,cz,yaw,L.W,L.D));
+      const lot=this.claims[this.claims.length-1];
+      lot.bank23=true;
+      this.bankClearTrees23(lot);
+    }
     M2.makeRotationY(yaw).setPosition(cx, base, cz);
     bankBuilding(acc, M2, L, b);
     for (const [x, z, w2, d] of [...L.walls, L.counter, ...L.vaultWalls, ...L.extra || []]) rectCell(cx, cz, yaw, x, z, w2, d);
@@ -83474,6 +83717,7 @@ var World = class {
     this.pois.push({
       key: p.key,
       kind: "bank",
+      ...(join23?{join23}:{}),
       bb: b,
       ...cas ? { casino: cas } : {},
       x: cx,
@@ -109199,7 +109443,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.28v";
+var GAME_VER = "2026.12.28w";
 window.__gameVer = GAME_VER;
 try {
   const sm = document.getElementById("s-menu");
@@ -138558,7 +138802,11 @@ function clerkStep(dt) {
   } else if (!dn) W2.denHint = "";
   if (t2 && !dn && !W2.robHintT) {
     W2.robHintT = 1;
-    hudMsg(tch ? "AT THE TILL · 💰 TO ROB IT" : "AT THE TILL · J TO ROB IT", 2e3);
+    if(t2.p?.kind==="bank"&&(t2.kind==="vault"||t2.kind==="loot")){
+      const name=(BANKS[t2.p.bb]||BANKS[0]).name.toUpperCase();
+      const action=t2.kind==="vault"?"CRACK THE VAULT":"TAKE CASH";
+      hudMsg(name+" · "+(vr.presenting?"":tch?"💰 TO ":"J TO ")+action,2e3);
+    }else hudMsg(tch ? "AT THE TILL · 💰 TO ROB IT" : "AT THE TILL · J TO ROB IT", 2e3);
   } else if (!t2) W2.robHintT = 0;
 }
 function footJump() {
