@@ -37973,6 +37973,35 @@ var Audio2 = (() => {
       if (play(push3 ? "ui_toggle" : "ui_switch", 0.6, 0.9 + Math.random() * 0.2, 0.05)) return;
       pluck(ctx.currentTime + 5e-3, 88, 0.035, sfxBus, 0.25);
     },
+    hornBuf(data, rate, v, who) {
+      if (!ctx || v < 5e-3) return false;
+      let b = data.buf39;
+      if (!b) {
+        b = data.buf39 = ctx.createBuffer(1, data.length, rate);
+        b.copyToChannel(data, 0);
+      }
+      const L = this.hornNow39 || (this.hornNow39 = {}), was = who && L[who], t2 = ctx.currentTime;
+      if (was) try {
+        was[1].gain.setTargetAtTime(0, t2, 0.012);
+        was[0].stop(t2 + 0.08);
+      } catch {
+      }
+      const s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = b;
+      g.gain.value = v;
+      s.connect(g);
+      send(g, 1, 0.12, sfxBus);
+      s.start(t2 + 3e-3);
+      if (who) L[who] = [s, g];
+      return true;
+    },
+    decode39(a) {
+      const c = ctx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+      return new Promise((res, rej) => {
+        const p = c.decodeAudioData(a, res, rej);
+        p && p.catch && p.catch(rej);
+      });
+    },
     // the horn (three different horns, so cars don't all sound the same)
     horn(k = 0, v = 1) {
       if (!ctx) return;
@@ -62058,6 +62087,10 @@ var CSS2 = `#garageUI{position:fixed;left:0;right:0;bottom:0;z-index:65;display:
 .w9t{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .w9t button{min-width:0;height:74px;border:0;border-radius:13px;background:#22262d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 3px}
 .w9t button:active,.w9cars button:active{background:#3a2a20}
+.hn-now{display:flex;align-items:center;gap:12px;margin-bottom:4px}.hn-now b{display:block;font-size:16px;font-weight:800;color:#fff}.hn-now small{color:#a3abb8;font-size:13px}
+.hn-play{flex:0 0 auto;width:52px;height:52px;border:0;border-radius:50%;background:#ff7a2f;color:#1b1008;font-size:19px;padding:0 0 0 3px}
+.hn-tabs{display:flex;gap:7px;overflow-x:auto;margin:0 -13px 10px;padding:0 13px 2px;scrollbar-width:none}.hn-tabs button{flex:0 0 auto;min-height:40px;padding:0 14px;border:0;border-radius:20px;background:#2b303a;color:#d5dae2;font:700 13.5px system-ui,sans-serif}.hn-tabs .on{background:#ff7a2f;color:#1b1008}
+.hn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:7px}.hn-grid button{display:flex;align-items:center;gap:9px;min-height:48px;padding:6px 11px;border:1.5px solid transparent;border-radius:12px;background:#262a32;color:#fff;text-align:left}.hn-grid i{font-style:normal;color:#ff9a5c;font-size:12px}.hn-grid b{font:700 13.5px/1.2 system-ui,sans-serif}.hn-fit{position:sticky;bottom:6px;z-index:2}.hn-grid .on{border-color:#ff7a2f;background:#3a2a20}
 .w9t svg{width:26px;height:26px;color:#ff9a5c;margin-bottom:2px}.w9t b{font-size:12.5px;font-weight:700;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w9t small{font-size:11px;font-weight:500;color:#98a0ad;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #workshop .gsec{margin:0 0 10px;padding:13px;border-radius:14px;background:#1d2026;content-visibility:auto;contain-intrinsic-size:auto 220px}
@@ -69240,8 +69273,15 @@ function props() {
     return mergeGeometries7([NI3(a), NI3(b), NI3(c)]);
   };
   const leafy = () => {
-    const t2 = new THREE25.CylinderGeometry(0.25, 0.4, 3, 6);
-    t2.translate(0, 1.5, 0);
+    const t0 = new THREE25.CylinderGeometry(0.25, 0.4, 3, 6);
+    t0.translate(0, 1.5, 0);
+    const t2 = mergeGeometries7([NI3(t0), ...[[1.5, 1.7, 0.6, 1.9], [-1.4, 1.8, -0.7, 2], [0.4, 1.9, -1.3, 2.2], [-0.5, 1.7, 1.4, 2.1], [0.1, 1.8, 0, 2.8]].map(([x, h, z, y]) => {
+      const l = Math.hypot(x, h, z), c = new THREE25.CylinderGeometry(0.06, 0.14, l, 4);
+      c.translate(0, l / 2, 0);
+      c.applyMatrix4(new THREE25.Matrix4().makeRotationFromQuaternion(new THREE25.Quaternion().setFromUnitVectors(new THREE25.Vector3(0, 1, 0), new THREE25.Vector3(x / l, h / l, z / l))));
+      c.translate(0, y, 0);
+      return NI3(c);
+    })]);
     const parts = [[0, 4.4, 0, 2.2], [1.1, 3.9, 0.4, 1.5], [-0.9, 4, -0.5, 1.6], [0.2, 5.4, -0.2, 1.4]].map(([x, y, z, r]) => {
       const s = new THREE25.IcosahedronGeometry(r, 1);
       s.translate(x, y, z);
@@ -72395,7 +72435,7 @@ init_season();
    of every species, is on one picture, so a kind of tree in a tile is one draw. Further off: one flat card that always faces you, with
    a picture taken of that same tree. ---- */
 var TRL = 256, TRW = 1024, TRH = 768;
-var TR_CELL = { oak: [0, 0], maple: [1, 0], birch: [2, 0], skirt: [3, 0], willow: [0, 1], palm: [1, 1], twig: [0, 2], twig2: [1, 2] };
+var TR_CELL = { oak: [0, 0], maple: [1, 0], birch: [2, 0], skirt: [3, 0], willow: [0, 1], palm: [1, 1], twig: [0, 2], twig2: [1, 2], twig3: [2, 2], whip: [3, 2] };
 var TR_BARK = { brown: 0, grey: 1, white: 2, palmBark: 3 };
 var TR_ART = null;
 function treeRnd(s) {
@@ -72542,23 +72582,45 @@ function treeArt() {
     x.stroke();
   });
   /* bare twigs for the winter: a branch forking and forking again, from the middle of the bottom edge up. One stiff, one fine and drooping */
-  for (const [k, col3, sp9, wd] of [["twig", [104, 86, 68], 0.62, 7.5], ["twig2", [112, 98, 84], 0.44, 5.5]]) cell(k, () => {
+  for (const [k, col3, sp9, wd, sd9] of [["twig", [104, 86, 68], 0.86, 9, 11], ["twig2", [112, 98, 84], 0.66, 7, 23], ["twig3", [98, 82, 66], 0.95, 9, 37]]) cell(k, () => {
+    const r = treeRnd(sd9);
     x.lineCap = "round";
+    /* thick lines first, thin ones after, every one starting on the line it grows out of */
     const go = (px, py, a, l, w2, n) => {
-      const q = a + (r() - 0.5) * 0.3, ex = px + Math.sin(q) * l, ey = py - Math.cos(q) * l, v = 0.72 + r() * 0.5;
+      const q = a + (r() - 0.5) * 0.24, bx = (r() - 0.5) * l * 0.22, ex = px + Math.sin(q) * l, ey = py - Math.cos(q) * l, cx = (px + ex) / 2 + bx, cy2 = (py + ey) / 2, v = 0.74 + r() * 0.46, at = (t2) => [(1 - t2) * (1 - t2) * px + 2 * t2 * (1 - t2) * cx + t2 * t2 * ex, (1 - t2) * (1 - t2) * py + 2 * t2 * (1 - t2) * cy2 + t2 * t2 * ey];
       x.strokeStyle = `rgb(${col3.map((c9) => Math.min(255, c9 * v | 0)).join(",")})`;
-      x.lineWidth = Math.max(1.5, w2);
+      x.lineWidth = Math.max(2.1, w2);
       x.beginPath();
       x.moveTo(px, py);
-      x.quadraticCurveTo((px + ex) / 2 + (r() - 0.5) * l * 0.2, (py + ey) / 2 + (r() - 0.5) * l * 0.2, ex, ey);
+      x.quadraticCurveTo(cx, cy2, ex, ey);
       x.stroke();
       if (n <= 0) return;
-      const kids = n > 3 ? 3 : 2 + (r() < 0.55 ? 1 : 0);
-      for (let i = 0; i < kids; i++) go(px + (ex - px) * (0.45 + 0.55 * (i + 1) / kids), py + (ey - py) * (0.45 + 0.55 * (i + 1) / kids), q + (i % 2 ? 1 : -1) * sp9 * (0.55 + r() * 0.6), l * (0.66 + r() * 0.16), w2 * 0.6, n - 1);
+      const kids = n > 3 ? 4 : 3, s0 = r() < 0.5 ? 1 : -1;
+      for (let i = 0; i < kids; i++) {
+        const last = i === kids - 1, [kx, ky] = at(last ? 1 : 0.24 + 0.72 * i / (kids - 1));
+        go(kx, ky, q + (last ? (r() - 0.5) * 0.3 : (i % 2 ? s0 : -s0) * sp9 * (0.8 + r() * 0.5)), l * (last ? 0.7 : 0.66 + r() * 0.14), w2 * (last ? 0.72 : 0.58), n - 1);
+      }
     };
-    go(128, 252, -0.05, 62, wd, 5);
-    go(128, 252, 0.42, 48, wd * 0.7, 4);
-    go(128, 252, -0.46, 48, wd * 0.7, 4);
+    go(128, 252, 0, 74, wd, 4);
+  });
+  /* a willow with its leaves off: the same long curtain, just the whips */
+  cell("whip", () => {
+    const r = treeRnd(71);
+    x.lineCap = "round";
+    for (let i = 0; i < 26; i++) {
+      const px = 12 + i / 26 * 232 + (r() - 0.5) * 8, len = 130 + r() * 116, sway = (r() - 0.5) * 26, v = 0.78 + r() * 0.42;
+      x.strokeStyle = `rgb(${[132, 112, 66].map((c9) => c9 * v | 0).join(",")})`;
+      x.lineWidth = 2.1;
+      x.beginPath();
+      x.moveTo(px, 0);
+      x.quadraticCurveTo(px + sway, len / 2, px + sway * 0.6, len);
+      for (const q of [0.3, 0.52, 0.72]) {
+        const sx = px + sway * (2 * q * (1 - q) + 0.6 * q * q), sy = len * q, e = r() < 0.5 ? -1 : 1;
+        x.moveTo(sx, sy);
+        x.quadraticCurveTo(sx + e * 7, sy + 12, sx + e * 8, sy + 26 + r() * 26);
+      }
+      x.stroke();
+    }
   });
   /* four barks, side by side */
   const bark = (i, base, dark, light, f) => {
@@ -72607,48 +72669,60 @@ function treeArt() {
       x.fillRect(0, k + 4, 128, 2);
     }
   });
-  TR_ART = { canvas: c, tex: treeTex(c, 6) };
+  const Z9 = [];
+  for (const k in TR_CELL) Z9.push([TR_CELL[k][0] * TRL, TR_CELL[k][1] * TRL, TRL, TRL, /^tw|whip/.test(k) ? 1.13 : 0]);
+  TR_ART = { canvas: c, tex: treeTex(c, 6, Z9) };
   return TR_ART;
 }
 /* a cut-out picture as a texture whose small versions keep their leaves: colour averaged by what's really there (so no dark halo),
    and the edges held where they were, so trees don't thin out with distance */
-function treeTex(c, levels) {
-  const W3 = c.width, H3 = c.height, src = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W3, H3).data, M2 = [{ data: new Uint8Array(src.buffer.slice(0)), width: W3, height: H3 }];
-  const cover = (d, k) => {
+function treeTex(c, levels, zones) {
+  const W3 = c.width, H3 = c.height, src = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W3, H3).data, M2 = [{ data: new Uint8Array(src.buffer.slice(0)), width: W3, height: H3 }], Z9 = zones || [[0, 0, W3, H3, 0]];
+  /* which spots are branches: 1 = thin wood, whose lines mustn't break up */
+  const any = Z9.some((z) => z[4]), gw = W3 >> 6, gm = new Uint8Array(gw * (H3 >> 6));
+  for (const z of Z9) if (z[4]) for (let b = z[1] >> 6; b < z[1] + z[3] >> 6; b++) gm.fill(1, b * gw + (z[0] >> 6), b * gw + (z[0] + z[2] >> 6));
+  const thin = (i, j, l) => gm[(j << l >> 6) * gw + (i << l >> 6)];
+  const cover = (m, z, l, k) => {
+    const x0 = z[0] >> l, y0 = z[1] >> l, x1 = z[0] + z[2] >> l, y1 = z[1] + z[3] >> l, d = m.data;
     let n = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] * k > 107) n++;
-    return n / (d.length / 4);
-  }, c0 = cover(M2[0].data, 1);
+    for (let j = y0; j < y1; j++) for (let i = (j * m.width + x0) * 4 + 3, e = (j * m.width + x1) * 4; i < e; i += 4) if (d[i] * k > 107) n++;
+    return n / Math.max(1, (x1 - x0) * (y1 - y0));
+  }, c0 = Z9.map((z) => cover(M2[0], z, 0, 1));
   for (let l = 1; l < levels; l++) {
     const A = M2[l - 1], w2 = A.width >> 1, h = A.height >> 1, d = new Uint8Array(w2 * h * 4), s = A.data;
     for (let j = 0; j < h; j++) for (let i = 0; i < w2; i++) {
-      let R5 = 0, G4 = 0, B2 = 0, a = 0;
-      for (const o of [(j * 2 * A.width + i * 2) * 4, (j * 2 * A.width + i * 2 + 1) * 4, ((j * 2 + 1) * A.width + i * 2) * 4, ((j * 2 + 1) * A.width + i * 2 + 1) * 4]) {
-        const q = s[o + 3];
+      let R5 = 0, G4 = 0, B2 = 0, a = 0, top = 0;
+      const o0 = (j * 2 * A.width + i * 2) * 4, o2 = o0 + A.width * 4;
+      for (let k = 0; k < 4; k++) {
+        const o = k < 2 ? o0 + k * 4 : o2 + (k - 2) * 4, q = s[o + 3];
         R5 += s[o] * q;
         G4 += s[o + 1] * q;
         B2 += s[o + 2] * q;
         a += q;
+        if (q > top) top = q;
       }
       const o = (j * w2 + i) * 4;
       if (a) {
         d[o] = R5 / a;
         d[o + 1] = G4 / a;
         d[o + 2] = B2 / a;
-        d[o + 3] = a / 4;
+        d[o + 3] = any && thin(i, j, l) ? a * 0.1 + top * 0.6 : a / 4;
       }
     }
     M2.push({ data: d, width: w2, height: h });
   }
-  for (let l = 1; l < levels; l++) {
+  for (let l = 1; l < levels; l++) Z9.forEach((z, zi) => {
+    const m = M2[l], want = z[4] ? Math.min(0.62, c0[zi] * Math.pow(z[4], l)) : c0[zi];
     let lo = 0.5, hi = 4;
-    const d = M2[l].data;
     for (let k = 0; k < 9; k++) {
-      const m = (lo + hi) / 2;
-      cover(d, m) < c0 ? lo = m : hi = m;
+      const q = (lo + hi) / 2;
+      cover(m, z, l, q) < want ? lo = q : hi = q;
     }
-    for (let i = 3; i < d.length; i += 4) d[i] = Math.min(255, d[i] * lo);
-  }
+    for (let j = z[1] >> l; j < z[1] + z[3] >> l; j++) for (let i = z[0] >> l; i < z[0] + z[2] >> l; i++) {
+      const o = (j * m.width + i) * 4 + 3;
+      m.data[o] = Math.min(255, m.data[o] * lo);
+    }
+  });
   /* empty spots take the colour next to them */
   for (let l = levels - 2; l >= 0; l--) {
     const A = M2[l], B2 = M2[l + 1];
@@ -72713,17 +72787,56 @@ function treeMaker(seed2, barkK) {
         this.tube([[mid[0], mid[1], mid[2], r0 * 0.4], [mid[0] + Math.cos(b) * l2 * 0.75, mid[1] + l2 * 0.62, mid[2] + Math.sin(b) * l2 * 0.75, r0 * 0.1]], 3);
       }
     },
-    /* winter twigs on the ends of the boughs: only there when the leaves aren't. Two crossed pictures each, base on the bough, reaching out and up */
-    twigs(k, n, y0, y1, R5, size, tilt = 0.8) {
-      const [i, j] = TR_CELL[k], r = treeRnd(seed2 + 400);
-      for (let q = 0; q < n; q++) {
-        const g = (q + 0.5) / n, a = q * 2.39996 + r() * 0.5, e = tilt * (1 - g * 0.75) * (0.8 + r() * 0.4), y = y0 + (y1 - y0) * g, rr3 = R5 * (0.35 + 0.65 * Math.sin(Math.min(1, 0.25 + (1 - g) * 0.9) * 1.5708)) * (0.55 + r() * 0.5), s = size * (0.82 + r() * 0.36) * (1 - g * 0.25);
-        const d = [Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)], b = [Math.cos(a) * rr3 * 0.62, y - s * 0.12, Math.sin(a) * rr3 * 0.62], s0 = nrm(cross(d, [Math.sin(a) + 0.01, 0.2, -Math.cos(a)])), s1 = cross(d, s0);
+    /* the branches of a tree that drops its leaves. Each bough leaves the trunk and goes to its own spot, spread evenly over the crown (centre c,
+       size R), so no side is left empty. Winter twigs (only there when the leaves aren't) start on the wood: one at every tip, more along the way.
+       tr: the trunk's points. o: { c, R, n, lo and hi (how far down and up the crown it goes), y0, y1 (where they leave the trunk), r0, up (0 = out first,
+       1 = up first), tw (pictures), size, side, droop } */
+    crown(tr, o) {
+      const { c, R: R5, n, lo = -0.45, hi = 0.9, y0, y1, r0, up = 0.35, tw, size, side = 2, droop = 0, reach = 0.62 } = o, r = treeRnd(seed2 + 400);
+      const trunk = (y) => {
+        let i = 0;
+        while (i < tr.length - 2 && y > tr[i + 1][1]) i++;
+        const a = tr[i], b = tr[i + 1], q = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1] || 1)));
+        return [0, 1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * q);
+      };
+      const twig = (b, d, s, k) => {
+        const [i, j] = TR_CELL[tw[k % tw.length]], e = nrm(d), s0 = nrm(cross(e, Math.abs(e[1]) > 0.93 ? [1, 0, 0.2] : [0, 1, 0])), s1 = cross(e, s0), g = Math.max(0, Math.min(1, (b[1] - c[1]) / R5[1] * 0.5 + 0.5)), m = k % 2 ? 1 : -1;
         for (const w9 of [s0, s1]) {
-          const f = (u, v) => [[0, 1, 2].map((m) => b[m] + d[m] * v * s + w9[m] * (u - 0.5) * s), nrm([d[0], 0.6, d[2]]), i * TRL + 5 + 246 * u, j * TRL + 5 + 246 * (1 - v), 2, 0.86 + 0.14 * g, v];
+          const f = (u, v) => [[0, 1, 2].map((q) => b[q] + e[q] * (v * 1.02 - 0.03) * s + w9[q] * (u - 0.5) * m * s), nrm([e[0], 0.6, e[2]]), i * TRL + 9 + 238 * u, j * TRL + 18 + 229 * (1 - v), 2, 0.86 + 0.14 * g, v];
           quad(f(0, 0), f(1, 0), f(1, 1), f(0, 1));
         }
+      };
+      let K9 = 0;
+      for (let k = 0; k < n; k++) {
+        const g = 1 - (k + 0.5) / n, v = lo + (hi - lo) * g, a = k * 2.39996 + (r() - 0.5) * 0.3, e = Math.sqrt(1 - v * v), d = [Math.cos(a) * e, v, Math.sin(a) * e];
+        const T6 = [0, 1, 2].map((q) => c[q] + d[q] * R5[q] * reach * (0.94 + r() * 0.12)), B2 = trunk(Math.min(y0 + (y1 - y0) * Math.pow(g, 0.85), T6[1] + 0.6)), rb = Math.min(B2[3] * 0.72, r0 * (1.15 - 0.5 * g));
+        const C5 = [B2[0] + (T6[0] - B2[0]) * (0.66 - up * 0.46), B2[1] + (T6[1] - B2[1]) * (0.26 + up * 0.5), B2[2] + (T6[2] - B2[2]) * (0.66 - up * 0.46)];
+        const at = (q) => [0, 1, 2].map((m) => (1 - q) * (1 - q) * B2[m] + 2 * q * (1 - q) * C5[m] + q * q * T6[m]), tan = (q) => nrm([0, 1, 2].map((m) => 2 * (1 - q) * (C5[m] - B2[m]) + 2 * q * (T6[m] - C5[m])));
+        const re = Math.max(0.02, Math.min(size * 0.018, rb * 0.42));
+        this.tube([[...B2.slice(0, 3), rb], [...at(0.42), rb * 0.66], [...at(0.76), Math.max(re, rb * 0.46)], [...T6, re]], 3);
+        const t1 = tan(1);
+        twig(T6, [t1[0] * 0.5 + d[0] * 0.5, t1[1] * 0.5 + d[1] * 0.4 + 0.3 - droop, t1[2] * 0.5 + d[2] * 0.5], size * (0.92 + r() * 0.16), K9++);
+        if (o.whip) {
+          /* a willow's whips hang from the bough itself: one curtain along it, one across its end */
+          const [i, j] = TR_CELL.whip, w2 = nrm([-d[2], 0, d[0]]), out = nrm([d[0], 0, d[2]]), h = o.whip * (0.85 + r() * 0.3), en = [0, 1, 2].map((m) => T6[m] + out[m] * 0.95 - (m === 1 ? 0.12 : 0));
+          const hang = (p, q2, nn) => {
+            const f = (u, dn) => [[p[0] + (q2[0] - p[0]) * u, p[1] + (q2[1] - p[1]) * u - (dn ? h : 0), p[2] + (q2[2] - p[2]) * u], nn, i * TRL + 9 + 238 * u, j * TRL + 18 + 229 * (dn ? 1 : 0), 2, 0.94, dn ? 1 : 0.3];
+            quad(f(0, 1), f(1, 1), f(1, 0), f(0, 0));
+          };
+          hang(at(0.62), en, nrm([w2[0], 0.5, w2[2]]));
+          hang([0, 1, 2].map((m) => T6[m] + out[m] * 0.45 - w2[m] * 0.95), [0, 1, 2].map((m) => T6[m] + out[m] * 0.45 + w2[m] * 0.95), nrm([out[0], 0.5, out[2]]));
+        }
+        for (let s = 0; s < side; s++) {
+          const q = 0.36 + 0.4 * (s + r() * 0.35) / Math.max(1, side - 0.4), b = at(q), t2 = tan(q), sg = (s + k) % 2 ? 1 : -1, w2 = nrm(cross(t2, [0, 1, 0.01])), l2 = 0.62 + r() * 0.3;
+          twig(b, [t2[0] * 0.75 + w2[0] * sg * l2, t2[1] * 0.6 + 0.42 - droop + (s % 2 ? -0.2 : 0.15), t2[2] * 0.75 + w2[2] * sg * l2], size * (0.8 + r() * 0.16), K9++);
+        }
       }
+      /* the very top of the trunk carries on as twigs too */
+      const p = tr[tr.length - 1], y5 = Math.min(p[1], c[1] + R5[1] * 0.6), b5 = trunk(y5);
+      twig(b5, [0.08, 1, -0.05], size, K9++);
+      twig(trunk(y5 - size * 0.2), [0.25, 1, 0.55], size * 0.95, K9++);
+      twig(trunk(y5 - size * 0.42), [-0.6, 1, 0.35], size * 0.85, K9++);
+      twig(trunk(y5 - size * 0.42), [0.5, 1, -0.5], size * 0.85, K9++);
     },
     /* one sprig: a flat clump at c looking along d. Lit from the middle of the crown (o) outwards */
     sprig(k, c, d, w2, h, o, sh, roll = r() * 6.283) {
@@ -72737,6 +72850,9 @@ function treeMaker(seed2, barkK) {
     /* a round mass of leaves: sprigs over its outside, tipped every which way */
     mass(k, cx, cy2, cz, rx, ry, rz, n, size, o, y0, y1) {
       const sp2 = r() * 6;
+      /* a middle, so the outer sprigs never hang there with nothing behind them */
+      const g9 = (Math.max(y0, Math.min(y1, cy2)) - y0) / (y1 - y0);
+      for (const q of [[0.25, 1, 0.1], [Math.cos(sp2), 0.15, Math.sin(sp2)], [-Math.sin(sp2), 0.1, Math.cos(sp2)]]) this.sprig(k, [cx, cy2, cz], q, Math.min(2.3 * rx, size * 1.15), Math.min(2.1 * (q[1] > 0.5 ? rz : ry), size * 1.15), o, 0.52 + 0.4 * g9);
       for (let q = 0; q < n; q++) {
         const v = 1 - 2 * (q + 0.5) / n, e = Math.sqrt(1 - v * v), a = q * 2.39996 + sp2, d = [Math.cos(a) * e, v, Math.sin(a) * e];
         if (v < -0.72) continue;
@@ -72786,7 +72902,7 @@ var SPECIES = {
   pine: { geo: () => {
     const T5 = treeMaker(3, "brown");
     T5.tube([[0, 0, 0, 0.36], [0.06, 2.6, 0.04, 0.25], [-0.04, 5.6, 0, 0.14], [0, 8, 0, 0.04]], 6);
-    T5.boughs(2.2, 3, 3, 1, 1.3, 0.06);
+    T5.boughs(1.7, 5.6, 9, 1.35, 1.28, 0.055);
     for (const [y, h, a, b, s] of [[2.5, 1.9, 0.5, 2.3, 7], [3.8, 1.9, 0.4, 1.95, 7], [5.1, 1.8, 0.3, 1.5, 6], [6.3, 1.9, 0.02, 1.05, 6]]) T5.skirt(y, h, a, b, s, 0.74 + y * 0.042);
     return T5.done();
   }, bark: "brown", leaf: ["#3a7a48", "#4d8a50"] },
@@ -72798,9 +72914,9 @@ var SPECIES = {
   }, bark: "brown", leaf: ["#2c5c40", "#38704c"] },
   oak: { geo: () => {
     const T5 = treeMaker(7, "brown"), o = [0, 4.1, 0];
-    T5.tube([[0, 0, 0, 0.56], [0.03, 0.5, 0, 0.42], [-0.05, 2.6, 0.05, 0.34], [0.05, 4.6, 0, 0.16]], 7);
-    T5.boughs(2.3, 4.2, 6, 2.6, 0.95, 0.17);
-    T5.twigs("twig", 15, 3.1, 5.9, 2.5, 2.9, 1);
+    const tr = [[0, 0, 0, 0.56], [0.03, 0.5, 0, 0.42], [-0.05, 2.6, 0.05, 0.32], [0.05, 5.7, 0, 0.06]];
+    T5.tube(tr, 7);
+    T5.crown(tr, { c: [0, 4.35, 0], R: [3.5, 2.6, 3.5], n: 11, lo: -0.25, hi: 0.86, y0: 2.2, y1: 4.4, r0: 0.18, up: 0.3, tw: ["twig", "twig3"], size: 2.5, reach: 0.56 });
     T5.mass("oak", 0, 4.9, 0, 2.6, 2, 2.5, 13, 2.75, o, 2.8, 6.6);
     T5.mass("oak", 1.75, 4.2, 0.7, 1.5, 1.15, 1.5, 6, 2.15, o, 2.8, 6.6);
     T5.mass("oak", -1.6, 4.3, -0.8, 1.55, 1.2, 1.5, 6, 2.15, o, 2.8, 6.6);
@@ -72809,9 +72925,10 @@ var SPECIES = {
   }, bark: "brown", leaf: ["#5d8f3c", "#739e46", "#54883e"] },
   maple: { geo: () => {
     const T5 = treeMaker(11, "grey"), o = [0, 4.3, 0];
-    T5.tube([[0, 0, 0, 0.44], [0, 0.5, 0, 0.33], [0.05, 2.8, 0, 0.25], [0, 5.4, 0.05, 0.09]], 6);
-    T5.boughs(2.3, 4.8, 6, 2.2, 0.75, 0.13);
-    T5.twigs("twig", 14, 3, 6.4, 2.1, 2.6, 0.8);
+    const tr = [[0, 0, 0, 0.44], [0, 0.5, 0, 0.33], [0.05, 2.8, 0, 0.24], [0, 6.5, 0.05, 0.05]];
+    T5.tube(tr, 6);
+    T5.crown(tr, { c: [0, 4.75, 0], R: [2.8, 3, 2.8], n: 10, lo: -0.5, y0: 2.2, y1: 5, r0: 0.14, up: 0.5, tw: ["twig3", "twig"], size: 2.2, reach: 0.56 });
+    T5.mass("maple", 0, 6.7, 0, 0.9, 0.8, 0.9, 5, 1.7, o, 2.6, 7.3);
     T5.mass("maple", 0, 4.6, 0, 2.3, 2, 2.3, 13, 2.45, o, 2.6, 7.3);
     T5.mass("maple", 0.1, 6.1, 0, 1.5, 1.3, 1.5, 7, 2, o, 2.6, 7.3);
     T5.mass("maple", 1.2, 4.1, -0.9, 1.3, 1.1, 1.3, 5, 1.9, o, 2.6, 7.3);
@@ -72820,19 +72937,21 @@ var SPECIES = {
   }, bark: "grey", leaf: ["#6fa040", "#83ae4a", "#5f9540"] },
   birch: { geo: () => {
     const T5 = treeMaker(13, "white"), o = [0, 4.6, 0];
-    T5.tube([[0, 0, 0, 0.22], [0.08, 2.4, 0, 0.17], [-0.06, 4.9, 0.05, 0.1], [0, 7, 0, 0.03]], 6);
-    T5.boughs(2.7, 5.8, 6, 1.5, 0.6, 0.06);
-    T5.twigs("twig2", 12, 3, 6.4, 1.3, 2.1, 0.85);
+    const tr = [[0, 0, 0, 0.22], [0.08, 2.4, 0, 0.17], [-0.06, 4.9, 0.05, 0.1], [0, 6.8, 0, 0.03]];
+    T5.tube(tr, 6);
+    T5.crown(tr, { c: [0, 4.85, 0], R: [1.75, 2.75, 1.75], n: 10, lo: -0.75, y0: 2.3, y1: 5.7, r0: 0.07, up: 0.45, tw: ["twig2"], size: 1.75, droop: 0.12, reach: 0.56 });
     T5.mass("birch", 0, 4.5, 0, 1.35, 2.1, 1.35, 11, 1.85, o, 2.4, 7.4);
     T5.mass("birch", 0, 6.1, 0, 0.9, 1.4, 0.9, 7, 1.5, o, 2.4, 7.4);
-    T5.mass("birch", 0.5, 3.6, 0.3, 0.9, 1, 0.9, 4, 1.5, o, 2.4, 7.4);
+    T5.mass("birch", 0.55, 3.6, 0.3, 0.9, 1, 0.9, 4, 1.5, o, 2.4, 7.4);
+    T5.mass("birch", -0.5, 4, -0.35, 0.9, 1, 0.9, 5, 1.5, o, 2.4, 7.4);
+    T5.mass("birch", 0, 5.3, 0, 0.7, 1.5, 0.7, 5, 1.5, o, 2.4, 7.4);
     return T5.done();
   }, bark: "white", leaf: ["#8dbb52", "#a0c65c"] },
   poplar: { geo: () => {
     const T5 = treeMaker(17, "grey"), o = [0, 5.4, 0];
-    T5.tube([[0, 0, 0, 0.32], [0, 3, 0, 0.2], [0, 8.4, 0, 0.03]], 6);
-    T5.boughs(1.6, 7, 7, 1.6, 0.3, 0.07);
-    T5.twigs("twig2", 12, 2, 7.6, 0.9, 2.2, 0.4);
+    const tr = [[0, 0, 0, 0.32], [0, 3, 0, 0.2], [0, 8.2, 0, 0.03]];
+    T5.tube(tr, 6);
+    T5.crown(tr, { c: [0, 5.1, 0], R: [1.3, 4.1, 1.3], n: 12, lo: -0.8, y0: 1.5, y1: 6.9, r0: 0.075, up: 0.75, tw: ["twig2"], size: 1.75, droop: -0.4, reach: 0.62 });
     for (let k = 0; k < 5; k++) T5.mass("oak", 0, 2.5 + k * 1.55, 0, 1.05 - Math.abs(k - 1.4) * 0.13, 1.4, 1.05 - Math.abs(k - 1.4) * 0.13, 7, 2 - k * 0.1, o, -5, 9.4);
     return T5.done();
   }, bark: "grey", leaf: ["#5e9a44", "#70a748"] },
@@ -72841,16 +72960,18 @@ var SPECIES = {
     T5.tube([[0, 0, 0, 0.2], [0, 1.4, 0, 0.14], [0, 6, 0, 0.03]], 5);
     for (let k = 0; k < 7; k++) {
       const w2 = Math.sin(Math.min(1, 0.32 + k * 0.17) * Math.PI * 0.62 + (k > 3 ? (k - 3) * 0.24 : 0)) * 0.98;
-      T5.skirt(0.45 + k * 1.03, 1.75, w2 * (k > 5 ? 0.05 : 0.6), w2, 6, 0.76 + k * 0.035);
+      T5.skirt(0.45 + k * 1.03, k > 5 ? 1.5 : 1.75, w2 * [0.6, 0.6, 0.6, 0.55, 0.34, 0.2, 0.02][k], w2, 6, 0.76 + k * 0.035);
     }
     return T5.done();
   }, bark: "brown", leaf: ["#386b3f", "#467a46"] },
   willow: { geo: () => {
     const T5 = treeMaker(23, "brown"), o = [0, 3.6, 0];
-    T5.tube([[0, 0, 0, 0.6], [0.05, 0.6, 0, 0.44], [-0.06, 2.4, 0.06, 0.36], [0, 4, 0, 0.16]], 7);
-    T5.boughs(2.3, 3.6, 6, 2.3, 1, 0.15);
-    T5.twigs("twig2", 15, 2.9, 4.6, 2.5, 2.6, 1.35);
+    const tr = [[0, 0, 0, 0.6], [0.05, 0.6, 0, 0.44], [-0.06, 2.4, 0.06, 0.36], [0, 4.7, 0, 0.08]];
+    T5.tube(tr, 7);
+    T5.crown(tr, { c: [0, 3.7, 0], R: [3.5, 1.9, 3.5], n: 10, lo: 0.02, y0: 2.2, y1: 3.9, r0: 0.16, up: 0.45, tw: ["twig2"], size: 1.7, droop: 0.3, reach: 0.74, whip: 2.3 });
     T5.mass("oak", 0, 4.25, 0, 3.1, 1.5, 3.1, 15, 2.5, o, 2.6, 5.7);
+    T5.mass("oak", 0, 4.9, 0, 1.5, 0.8, 1.5, 6, 2.1, o, 2.6, 5.7);
+
     for (const [n, R5, y, h] of [[9, 2.7, 2.2, 3.1], [6, 1.8, 2.4, 2.8]]) for (let k = 0; k < n; k++) {
       const a = (k + T5.r() * 0.4) / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       T5.sprig("willow", [c * R5, y + (T5.r() - 0.5) * 0.7, s * R5], [c + (T5.r() - 0.5) * 0.7, 0, s + (T5.r() - 0.5) * 0.7], 2.1, h, o, R5 > 2 ? 0.96 : 0.72, 0);
@@ -72871,16 +72992,19 @@ var SPECIES = {
   }, bark: "palmBark", leaf: ["#5fae4e", "#8cc055"] },
   fruit: { geo: () => {
     const T5 = treeMaker(31, "grey"), o = [0, 2.1, 0];
-    T5.tube([[0, 0, 0, 0.27], [0.06, 1.2, 0, 0.2], [0, 2.5, 0, 0.08]], 6);
-    T5.boughs(1, 2.1, 5, 1.5, 0.85, 0.1);
-    T5.twigs("twig", 11, 1.6, 3, 1.5, 1.7, 1);
+    const tr = [[0, 0, 0, 0.27], [0.06, 1.2, 0, 0.2], [0, 3.35, 0, 0.035]];
+    T5.tube(tr, 6);
+    T5.crown(tr, { c: [0, 2.6, 0], R: [2.1, 1.55, 2.1], n: 9, lo: -0.35, y0: 0.95, y1: 2.3, r0: 0.1, up: 0.35, tw: ["twig3", "twig"], size: 1.55, reach: 0.54 });
     T5.mass("oak", 0, 2.75, 0, 1.75, 1.3, 1.75, 13, 1.85, o, 1.5, 4.1);
     T5.mass("oak", 0.85, 2.35, 0.4, 1, 0.8, 1, 5, 1.45, o, 1.5, 4.1);
     return T5.done();
   }, bark: "grey", leaf: ["#6eab46", "#86b850"] },
   bush: { geo: () => {
     const T5 = treeMaker(37, "brown"), o = [0, 0.2, 0];
-    T5.tube([[0, 0, 0, 0.1], [0, 0.6, 0, 0.05]], 3);
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05 + T5.r() * 0.5, c = Math.cos(a), s = Math.sin(a), q = 0.45 + T5.r() * 0.45;
+      T5.tube([[c * 0.08, 0, s * 0.08, 0.045], [c * q * 0.5, 0.5, s * q * 0.5, 0.032], [c * q, 0.95 + T5.r() * 0.3, s * q, 0.012]], 3);
+    }
     T5.mass("oak", 0, 0.72, 0, 1.2, 0.85, 1.1, 9, 1.35, o, 0.1, 1.6);
     T5.mass("oak", 0.75, 0.5, 0.3, 0.7, 0.6, 0.7, 4, 1.05, o, 0.1, 1.6);
     T5.mass("oak", -0.7, 0.5, -0.3, 0.7, 0.6, 0.7, 4, 1.05, o, 0.1, 1.6);
@@ -72993,7 +73117,11 @@ function dims() {
   const G4 = treeGeometries();
   for (const k in G4) {
     G4[k].computeBoundingBox();
-    const b = G4[k].boundingBox;
+    const b = new THREE30.Box3(), P9 = G4[k].attributes.position, A9 = G4[k].attributes.aTree, v9 = new THREE30.Vector3();
+    for (let i = 0; i < P9.count; i++) {
+      const q = A9.getX(i) < 1.5 ? 1 : 0.92;
+      b.expandByPoint(v9.set(P9.getX(i) * q, P9.getY(i) * Math.min(1, q + 0.03), P9.getZ(i) * q));
+    }
     DIMS[k] = [Math.max(1, b.max.y), Math.max(1, b.max.x - b.min.x, b.max.z - b.min.z)];
   }
   return DIMS;
@@ -73045,7 +73173,10 @@ function treeCards() {
   if (TREE_CARDS) return TREE_CARDS;
   const art2 = treeArt(), G4 = treeGeometries(), c = document.createElement("canvas"), cells = {}, LV = 7;
   c.width = c.height = TC_N;
-  const x = c.getContext("2d", { willReadFrequently: true });
+  const x9 = c.getContext("2d", { willReadFrequently: true }), TC_W9 = TC_W, TC_H9 = TC_H, bc9 = document.createElement("canvas");
+  bc9.width = TC_W * 2;
+  bc9.height = TC_H * 2;
+  const big9 = bc9.getContext("2d", { willReadFrequently: true }), half9 = [];
   /* the leaf picture at seven brightnesses, to shade the sprigs with */
   const shades = [];
   for (let i = 0; i < LV; i++) {
@@ -73059,10 +73190,27 @@ function treeCards() {
     y.fillRect(0, 0, TRW, TRH);
     shades.push(q);
   }
+  {
+    const m9 = art2.tex.mipmaps[1], h0 = document.createElement("canvas");
+    h0.width = m9.width;
+    h0.height = m9.height;
+    h0.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(m9.data), m9.width, m9.height), 0, 0);
+    for (let i = 0; i < LV; i++) {
+      const q = document.createElement("canvas"), y = (q.width = m9.width, q.height = m9.height, q.getContext("2d"));
+      y.drawImage(h0, 0, 0);
+      y.globalCompositeOperation = "source-atop";
+      y.fillStyle = `rgba(0,0,0,${(0.56 * (1 - i / (LV - 1))).toFixed(3)})`;
+      y.fillRect(0, 0, q.width, q.height);
+      half9.push(q);
+    }
+  }
   let n = 0;
   const shoot = (g, dim, a, bare) => {
     const i = n % 8, j = Math.floor(n / 8), P = g.attributes.position, U3 = g.attributes.uv, A = g.attributes.aTree, N2 = g.attributes.normal, ca = Math.cos(a), sa = Math.sin(a), T5 = [];
     n++;
+    const x = bare ? big9 : x9, LV9 = bare ? 2 : 1, TC_W = LV9 * TC_W9, TC_H = LV9 * TC_H9;
+    if (bare) x.clearRect(0, 0, TC_W, TC_H);
+    const TRW = bare ? 512 : 1024, TRH = bare ? 384 : 768, SH9 = bare ? half9 : shades;
     const px = (k) => (P.getX(k) * ca - P.getZ(k) * sa) / dim[0] * (TC_W - 6) + TC_W / 2, py = (k) => (1 - P.getY(k) / dim[1]) * (TC_H - 6) + 3, pz = (k) => P.getX(k) * sa + P.getZ(k) * ca;
     for (let k = 0; k < P.count; k += 3) {
       if (bare ? A.getX(k) > 0.5 && A.getX(k) < 1.5 : A.getX(k) > 1.5) continue;
@@ -73070,7 +73218,7 @@ function treeCards() {
     }
     T5.sort((p, q) => p[0] - q[0]);
     x.save();
-    x.translate(i * TC_W, j * TC_H);
+    if (!bare) x.translate(i * TC_W, j * TC_H);
     x.beginPath();
     x.rect(1, 1, TC_W - 2, TC_H - 2);
     x.clip();
@@ -73093,18 +73241,47 @@ function treeCards() {
       x.clip();
       x.transform(a1, b1, c1, d1, e1, f1);
       const u0 = Math.max(0, Math.min(...S2) - 3), v0 = Math.max(0, Math.min(...V3) - 3), uw = Math.min(TRW, Math.max(...S2) + 3) - u0, vh = Math.min(TRH, Math.max(...V3) + 3) - v0;
-      x.drawImage(shades[lv], u0, v0, uw, vh, u0, v0, uw, vh);
+      x.drawImage(SH9[lv], u0, v0, uw, vh, u0, v0, uw, vh);
       x.restore();
     }
     x.restore();
-    return [i * TC_W / TC_N, j * TC_H / TC_N];
+    if (bare) {
+      /* down to size, keeping hold of the thin lines */
+      let D9 = x.getImageData(0, 0, TC_W, TC_H).data, w9 = TC_W, h9 = TC_H;
+      for (let q = 0; q < 1; q++) {
+        const w2 = w9 >> 1, h2 = h9 >> 1, o9 = new Uint8ClampedArray(w2 * h2 * 4);
+        for (let b = 0; b < h2; b++) for (let a5 = 0; a5 < w2; a5++) {
+          let R5 = 0, G5 = 0, B5 = 0, s = 0, top = 0;
+          for (let m = 0; m < 4; m++) {
+            const o = ((b * 2 + (m >> 1)) * w9 + a5 * 2 + (m & 1)) * 4, al = D9[o + 3];
+            R5 += D9[o] * al;
+            G5 += D9[o + 1] * al;
+            B5 += D9[o + 2] * al;
+            s += al;
+            if (al > top) top = al;
+          }
+          if (!s) continue;
+          const o = (b * w2 + a5) * 4;
+          o9[o] = R5 / s;
+          o9[o + 1] = G5 / s;
+          o9[o + 2] = B5 / s;
+          o9[o + 3] = s * 0.23 + top * 0.08;
+        }
+        D9 = o9;
+        w9 = w2;
+        h9 = h2;
+      }
+      x9.putImageData(new ImageData(D9, w9, h9), i * w9, j * h9);
+    }
+    return [i * TC_W9 / TC_N, j * TC_H9 / TC_N];
   };
   for (const k in G4) {
     const P = G4[k].attributes.position;
     let R5 = 0.5, H3 = 0.5;
     for (let i = 0; i < P.count; i++) {
-      R5 = Math.max(R5, hyp2(P.getX(i), P.getZ(i)));
-      H3 = Math.max(H3, P.getY(i));
+      const lf = G4[k].attributes.aTree.getX(i) > 0.5 && treeKind(k) !== "ever";
+      R5 = Math.max(R5, hyp2(P.getX(i), P.getZ(i)) * (lf ? 0.86 : 1));
+      H3 = Math.max(H3, P.getY(i) * (lf ? 0.96 : 1));
     }
     const dim = [R5 * 2, H3];
     if (n % 8 === 7) n++;
@@ -73112,7 +73289,10 @@ function treeCards() {
     cells[k] = { dim, a, b };
   }
   for (const k in G4) if (treeKind(k) === "decid") cells[k].bare = shoot(G4[k], cells[k].dim, 0.3, true);
-  return TREE_CARDS = { canvas: c, tex: treeTex(c, 6), cells };
+  const Z9 = [];
+  for (let k = 0; k < n; k++) Z9.push([k % 8 * TC_W, Math.floor(k / 8) * TC_H, TC_W, TC_H, 0]);
+  for (const k in cells) if (cells[k].bare) Z9.find((z) => z[0] === cells[k].bare[0] * TC_N && z[1] === cells[k].bare[1] * TC_N)[4] = 1.03;
+  return TREE_CARDS = { canvas: c, tex: treeTex(c, 6, Z9), cells };
 }
 var BBGEO = /* @__PURE__ */ new Map(), BBMAT = {};
 function treeBillboard(m, sp2) {
@@ -97932,7 +98112,7 @@ var OPEN_RELAY = [
   { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
 ];
 var PREFIX = "osmracer-";
-var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "ds", "dmk", "pm", "mm", "wh", ...Array.from({ length: 16 }, (_, i) => "pf" + i)];
+var ASSET_KEYS = ["glb", "skin", "wo", "wi", "o0", "o1", "o2", "dh", "dt", "dp", "ds", "dmk", "pm", "mm", "wh", "hn", ...Array.from({ length: 16 }, (_, i) => "pf" + i)];
 var ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var cleanNums = (a, max, lim) => Array.isArray(a) && a.length >= 2 && a.length <= max && a.every((v) => typeof v === "number" && isFinite(v) && Math.abs(v) <= lim) ? a : null;
 var cleanVp = (a) => cleanNums(a, 20, 400);
@@ -115778,7 +115958,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31k";
+var GAME_VER = "2026.12.31l";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -121105,7 +121285,8 @@ function updateTraffic(dt) {
       if (a.waitT > 2.6 + a.impD && !a.honked && hyp2(car.x - player.x, car.z - player.z) < 70) {
         a.honked = true;
         try {
-          Audio2.horn(a.nid || 0, 0.7);
+          const m39 = a.mesh || a.car && a.car.mesh, k39 = String(m39 && m39.userData.model || a.model || "").split("+")[0], v39 = Math.max(0.15, 0.7 * (1 - hyp2(car.x - player.x, car.z - player.z) / 95));
+          k39 && hornPlay39("c:" + k39, v39, "t" + (a.nid || 0)) || Audio2.horn(a.nid || 0, 0.7);
         } catch {
         }
       }
@@ -129744,6 +129925,7 @@ var WS9_ICON = {
   paint: "M4 4.500h13v5H4zM17 7h3v5h-8.500v3M9.500 15h4v5.500h-4z",
   lights: "M11 5c-5 0-8 3-8 7s3 7 8 7zM14.500 7l6-2M14.500 12H21M14.500 17l6 2",
   interior: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M12 14.500V21M9.700 11.200 3.500 9.500M14.300 11.200l6.200-1.700",
+  horn: "M3 9.500v5h3.500L13 19V5L6.500 9.500zM16.500 8.500a5 5 0 0 1 0 7M19 5.500a9 9 0 0 1 0 13",
   orn: "M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z",
   custom: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",
   frame: "M14 6.600a4.600 4.600 0 0 1 6-1.300l-3 3 .5 2 2 .5 1.200-1.200a4.600 4.600 0 0 1-6.200 5L9 20.200a2.200 2.200 0 0 1-3.200-3.200l6.700-6a4.600 4.600 0 0 1 1.500-4.400z",
@@ -129765,6 +129947,7 @@ var WS9 = [
     ["paint", "Paint", () => myLivery && liveryNow() ? "Livery on" : looks.skin ? "Picture" : PAINTS[S.paint].name, [1, 0.24, 6]],
     ["lights", "Lights", () => ["h", "t", "u"].filter((k) => myLights[k].on).length + " of 3 on", [0.45, 0.14, 5]],
     ["interior", "Cockpit", () => interior.seatModel ? "Own seats" : "Trim, colors"],
+    ["horn", "Horn", () => hornName39(hornIdOf39(S.model)), [0.45, 0.14, 5]],
     ["orn", "Ornaments", () => myOrn.filter(Boolean).length + " of " + ORN_SLOTS, [0.9, 0.5, 6]],
     ["custom", "My models", () => lib.length ? lib.length + " saved" : "Upload", [0.75, 0.2, 5.6]],
     ["frame", "Frame", () => S.model === "custom" ? "In use" : "Build one", [1.3, 0.16, 6]]
@@ -129928,7 +130111,7 @@ function renderGarage9() {
     if (!garShown9(el)) return garWait9(el);
     el._stale = false;
     const variant = el.dataset.variant || (el.closest("#pause") ? "pause" : "menu"), tab2 = garage && garage.shop && garage.shop.tab || "home";
-    const html9 = variant === "closet" ? driverHtml() : variant === "workshop" ? !ws9Of(tab2) ? ws9Home() : tab2 === "car" ? ws9Cars() : tab2 === "paint" ? sPaint() : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
+    const html9 = variant === "closet" ? driverHtml() : variant === "workshop" ? !ws9Of(tab2) ? ws9Home() : tab2 === "car" ? ws9Cars() : tab2 === "paint" ? sPaint() : tab2 === "frame" ? frameHtml() : tab2 === "custom" ? customHtml() : tab2 === "orn" ? ornHtml() : tab2 === "horn" ? hornHtml39() : tab2 === "build" ? garage.buildHtml() : tab2 === "nitro" ? nitroHtml() : tab2 === "wings" ? wingsHtml() : tab2 === "float" ? floatHtml() : tab2 === "sub" ? subHtml() + cutterHtml() : tab2 === "tickets" ? ticketsHtml() : tab2 === "stunt" ? stuntHtml() : tab2 === "interior" ? interiorHtml() : tab2 === "driver" ? driverHtml() : tab2 === "weapon" ? weaponHtml(false) : lightsHtml() : variant === "pause" ? sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + (myTickets.length ? ticketsHtml() : "") + workshopNote() + (garage ? garage.panelHtml() : "") : sDriver() + sCar() + (S.model === "custom" ? frameHtml() : "") + sPaint() + customHtml() + ornHtml() + lightsHtml() + interiorHtml() + (garage ? garage.panelHtml() : "");
     if (variant === "workshop") ws9Head();
     garFill9(el, html9, variant === "workshop", bindAll9);
     if (variant === "workshop") ws9Pics(el);
@@ -130009,6 +130192,7 @@ function bindAll9(el) {
     }
     bindLights(el);
     bindNitro(el);
+    bindHorn39(el);
     bindWings(el);
     bindOrn(el);
     bindFloat(el);
@@ -152475,7 +152659,7 @@ function garCarsStep() {
 function garAlarm(o, n = 8) {
   for (let i = 0; i < n; i++) setTimeout(() => {
     try {
-      Audio2.horn(i % 2, 0.55);
+      hornPlay39(hornIdOf39(S.model), 0.55) || Audio2.horn(i % 2, 0.55);
     } catch {
     }
     try {
@@ -153561,18 +153745,615 @@ function vrHold(inp, dt) {
   W2.vrSetAt = performance.now();
   inp.brake = W2.vrBrk;
 }
+/* ================= HORNS (31l): every one is worked out here from notes and shapes, there are no recordings ================= */
+var HSR39 = 24000;
+/* the tone of each kind of horn: [how fast the overtones fade, [[where it rings, how wide, how much], ...], only the odd overtones] */
+var HW39 = {
+  disc: [0.95, [[2300, 800, 2.4], [3700, 700, 1.3]]],
+  snail: [1, [[850, 420, 1.8], [1900, 650, 1.5], [3000, 600, 0.5]]],
+  rich: [1.15, [[520, 260, 1.2], [1250, 520, 1.4]]],
+  air: [0.75, [[620, 420, 1.2], [1500, 800, 1.3], [2800, 700, 0.4]]],
+  trump: [0.85, [[1150, 520, 1.8], [2500, 700, 0.8]]],
+  reed: [0.65, [[1050, 260, 4], [2500, 420, 1.6]]],
+  beep: [0.8, [[2900, 800, 2.6]], 1],
+  cheap: [0.5, [[1700, 420, 2.4], [3300, 500, 1]]],
+  klax: [0.45, [[1350, 420, 2.6], [2700, 600, 1.8]]],
+  soft: [2, []],
+  sine: [6, []],
+  sq: [1, [], 1],
+  saw: [1, []],
+  flute: [3, [[1800, 600, 0.1]]],
+  kazoo: [0.4, [[900, 220, 3], [2700, 500, 2]]],
+  moo: [1.1, [[330, 130, 3], [820, 200, 1.6], [2300, 400, 0.15]]],
+  bray: [0.7, [[750, 230, 3], [1500, 330, 2], [2700, 420, 0.7]]],
+  quack: [0.35, [[1150, 230, 3.5], [2350, 380, 2]]],
+  meow: [0.9, [[950, 320, 2.6], [2100, 420, 1.2]]],
+  low: [0.9, [[190, 130, 1.5], [420, 200, 0.7]]]
+};
+var HTAB39 = /* @__PURE__ */ new Map();
+/* one turn of the wave */
+function hornTab39(f, w, fs) {
+  const k = w + "|" + Math.round(Math.log2(f) * 12) + "|" + fs.toFixed(2);
+  let T5 = HTAB39.get(k);
+  if (T5) return T5;
+  const [roll, F, odd] = HW39[w] || HW39.disc, N = 1024;
+  T5 = new Float32Array(N + 1);
+  let e = 0;
+  for (let h = 1; h <= 40 && h * f < 9500; h += odd ? 2 : 1) {
+    const hz = h * f;
+    let a = Math.pow(h, -roll), g = 0.35;
+    if (!F.length) g = 1;
+    for (const [c, bw, q] of F) g += q * Math.exp(-Math.pow((hz - c * fs) / bw, 2));
+    a *= g;
+    if (a < 4e-3) continue;
+    e += a * a;
+    const p = h * h * 0.7;
+    for (let i = 0; i < N; i++) T5[i] += a * Math.sin(h * i / N * 6.283185307 + p);
+  }
+  const s = 1 / Math.sqrt(e / 2 || 1);
+  for (let i = 0; i < N; i++) T5[i] *= s;
+  T5[N] = T5[0];
+  if (HTAB39.size > 160) HTAB39.clear();
+  HTAB39.set(k, T5);
+  return T5;
+}
+/* a line through [time, value] points */
+var hornCurve39 = (P) => {
+  let j = 0;
+  return (t2) => {
+    while (j < P.length - 2 && t2 > P[j + 1][0]) j++;
+    const a = P[j], b = P[j + 1] || a;
+    if (b === a || t2 <= a[0]) return a[1];
+    return t2 >= b[0] ? b[1] : a[1] + (b[1] - a[1]) * (t2 - a[0]) / (b[0] - a[0]);
+  };
+};
+/* a voice: { t start, d length, f hz or [[t, hz]...], w tone, v loudness, a attack, r release, sc slides up into the note (semitones), en drops at the end,
+   vb [times a second, semitones], tr [times a second, depth], nz breath, fs brighter or darker, gr gargle, bell [[ratio, loudness, seconds]...] } */
+function hornPCM39(V) {
+  let len = 0;
+  for (const q of V) len = Math.max(len, (q.t || 0) + q.d + (q.r || 0.05));
+  len = Math.min(4.2, len + 0.02);
+  const n = Math.ceil(len * HSR39), o = new Float32Array(n);
+  let rnd = 12345;
+  const rand = () => (rnd = rnd * 1103515245 + 12345 & 2147483647) / 1073741824 - 1;
+  for (const q of V) {
+    const t0 = q.t || 0, A = q.a ?? 0.012, R5 = q.r ?? 0.05, D = q.d, i0 = Math.floor(t0 * HSR39), m = Math.min(n - i0, Math.ceil((D + R5) * HSR39)), v = q.v ?? 1, dt = 1 / HSR39;
+    if (q.bell) {
+      const f0 = +q.f;
+      for (const [ra, am, dec] of q.bell) {
+        const w2 = f0 * ra * 6.283185307 * dt;
+        if (f0 * ra > 10500) continue;
+        for (let i = 0; i < m; i++) {
+          const t2 = i * dt;
+          o[i0 + i] += v * am * Math.sin(w2 * i) * Math.exp(-t2 / dec) * Math.min(1, t2 / 1e-3) * Math.min(1, (D + R5 - t2) / 0.02);
+        }
+      }
+      continue;
+    }
+    const P = Array.isArray(q.f) ? q.f : [[0, q.f], [D, q.f]], fc = hornCurve39(P), mid = P.reduce((s, p) => s + p[1], 0) / P.length, T5 = hornTab39(Math.max(30, mid), q.w || "disc", q.fs || 1);
+    let ph = 0.13 * (V.indexOf(q) + 1), f = 0, g = 0, nz = 0, nz2 = 0, wob = 0, wobT = 0, amp = 0, gT = 1, gA = 1;
+    for (let i = 0; i < m; i++) {
+      const t2 = i * dt;
+      if ((i & 31) === 0) {
+        f = fc(t2);
+        let st = 0;
+        if (q.sc && t2 < 0.09) st -= q.sc * (1 - t2 / 0.09) * (1 - t2 / 0.09);
+        if (q.en && t2 > D - 0.02) st -= q.en * Math.min(1.4, (t2 - D + 0.02) / (R5 + 0.02));
+        if (q.vb) st += q.vb[1] * Math.sin(t2 * q.vb[0] * 6.2832);
+        if (q.gr) {
+          if (i % 768 === 0) wobT = rand() * q.gr;
+          wob += (wobT - wob) * 0.12;
+          st += wob * 1.6;
+          if (i % 480 === 0) gT = 1 - Math.max(0, rand()) * q.gr * 0.85;
+          gA += (gT - gA) * 0.3;
+        }
+        f *= Math.pow(2, st / 12);
+        g = t2 < A ? t2 / A : t2 > D ? Math.max(0, 1 - (t2 - D) / R5) : 1;
+        g *= g * (3 - 2 * g);
+        if (q.e) g *= Math.exp(-t2 / q.e);
+      }
+      let am = g * gA;
+      if (q.tr) am *= 1 - q.tr[1] * (0.5 + 0.5 * Math.sin(t2 * q.tr[0] * 6.2832));
+      amp += (am - amp) * 0.06;
+      ph += f * dt;
+      ph -= Math.floor(ph);
+      const x = ph * 1024, j = x | 0;
+      let y = T5[j] + (T5[j + 1] - T5[j]) * (x - j);
+      if (q.nz) {
+        nz += (rand() - nz) * 0.35;
+        nz2 += (nz - nz2) * 0.08;
+        y = y * (1 - q.nz * 0.6) + (nz - nz2) * 3.2 * q.nz * (0.6 + 0.4 * y);
+      }
+      o[i0 + i] += v * y * amp;
+    }
+  }
+  return hornLevel39(o);
+}
+/* everything comes out about as loud as everything else, and nothing crackles */
+function hornLevel39(o) {
+  const W5 = 2400;
+  let best = 1e-9, mean = 0;
+  for (let i = 0; i < o.length; i++) mean += o[i];
+  mean /= o.length || 1;
+  for (let i = 0; i < o.length; i += W5 / 2) {
+    let s = 0;
+    const e = Math.min(o.length, i + W5);
+    for (let k = i; k < e; k++) s += (o[k] - mean) * (o[k] - mean);
+    best = Math.max(best, s / W5);
+  }
+  const g = 0.3 / Math.sqrt(best);
+  for (let i = 0; i < o.length; i++) {
+    const y = (o[i] - mean) * g;
+    o[i] = Math.abs(y) < 0.6 ? y : Math.sign(y) * (0.6 + 0.38 * Math.tanh((Math.abs(y) - 0.6) / 0.38));
+  }
+  const F = Math.min(120, o.length >> 1);
+  for (let i = 0; i < F; i++) o[i] *= i / F, o[o.length - 1 - i] *= i / F;
+  return o;
+}
+/* ---------- ways of putting voices together ---------- */
+var hz39 = (m) => 440 * Math.pow(2, (m - 69) / 12);
+/* notes together, played in a rhythm of [start, length] */
+var hc39 = (N, R5, o) => R5.flatMap(([t2, d]) => N.map((m, i) => ({ t: t2, d, f: hz39(m) * (1 + i * 1.3e-3), v: 1 / N.length, ...o })));
+/* a tune: [note, beats, note, beats...] with 0 for a gap */
+var ht39 = (L, b, o, gap = 0.82) => {
+  const V = [];
+  let t2 = 0;
+  for (let i = 0; i < L.length; i += 2) {
+    if (L[i]) V.push({ t: t2, d: Math.max(0.03, L[i + 1] * b * gap - 0.03), r: 0.05, a: 8e-3, f: hz39(L[i]), w: "trump", ...o });
+    t2 += L[i + 1] * b;
+  }
+  return V;
+};
+var BELL39 = [[1, 1, 0.5], [2.01, 0.7, 0.35], [2.76, 0.5, 0.22], [4.07, 0.35, 0.14], [5.43, 0.25, 0.09]];
+var CHIME39 = [[1, 1, 0.9], [2, 0.35, 0.5], [3.01, 0.2, 0.25]];
+var CHURCH39 = [[0.5, 0.7, 2.4], [1, 1, 1.6], [1.19, 0.7, 1.2], [1.5, 0.45, 0.9], [2, 0.7, 0.8], [2.66, 0.35, 0.4], [4.1, 0.2, 0.2]];
+var MBOX39 = [[1, 1, 0.45], [3.02, 0.25, 0.16], [5.9, 0.12, 0.06]];
+var AH39 = (lo, hi, d) => [{ f: [[0, lo], [d * 0.28, hi], [d * 0.42, hi * 0.98], [d * 0.62, lo * 1.15], [d, lo * 0.8]], d, w: "klax", a: 0.03, r: 0.08, tr: [34, 0.35] }, { f: [[0, lo * 1.01], [d * 0.28, hi * 1.012], [d * 0.62, lo * 1.16], [d, lo * 0.8]], d, w: "klax", v: 0.5, a: 0.03, r: 0.08 }];
+var BULB39 = (m, t2 = 0, d = 0.24) => [{ t: t2, f: [[0, hz39(m) * 0.86], [0.05, hz39(m)], [d, hz39(m) * 0.93]], d, w: "reed", a: 0.02, r: 0.06, nz: 0.12, en: 2 }];
+var AIR39 = (N, d, o) => hc39(N, [[0, d]], { w: "air", a: 0.07, r: 0.16, sc: 1.6, en: 2.2, nz: 0.07, ...o });
+/* ---------- the shop: [id, name, group, voices] ---------- */
+var HSHOP39 = [
+  ["two", "Classic two-tone", "Everyday", () => hc39([65, 69], [[0, 0.55]], { w: "disc", sc: 0.5 })],
+  ["meep", "Meep meep", "Everyday", () => hc39([77], [[0, 0.11], [0.19, 0.13]], { w: "beep" })],
+  ["polite", "Polite toot", "Everyday", () => hc39([67, 71], [[0, 0.13]], { w: "snail", v: 0.4 })],
+  ["angry", "Leaning on it", "Everyday", () => hc39([63, 66, 70], [[0, 1.9]], { w: "disc", gr: 0.05 })],
+  ["posh", "Drawing room", "Everyday", () => hc39([57, 61, 64, 69], [[0, 0.8]], { w: "rich", a: 0.03, r: 0.12 })],
+  ["exotic", "Exotic pair", "Everyday", () => hc39([72, 76], [[0, 0.16], [0.24, 0.5]], { w: "snail", fs: 1.25 })],
+  ["rally", "Rally snails", "Everyday", () => hc39([66, 70], [[0, 0.09], [0.14, 0.09], [0.28, 0.09], [0.42, 0.45]], { w: "snail", fs: 1.1 })],
+  ["alt", "High low high low", "Everyday", () => [0, 1, 2, 3].map((i) => ({ t: i * 0.27, d: 0.24, f: hz39(i % 2 ? 65 : 70), w: "trump" }))],
+  ["hum", "Electric hello", "Everyday", () => [{ f: [[0, 392], [0.18, 523], [0.6, 523]], d: 0.6, w: "soft", a: 0.05, r: 0.2 }, { f: [[0, 588], [0.18, 784], [0.6, 784]], d: 0.6, w: "soft", v: 0.6, a: 0.05, r: 0.2 }]],
+  ["truck", "18-wheeler", "Big and loud", () => AIR39([51, 55, 58], 1.1)],
+  ["double", "Double blast", "Big and loud", () => [...AIR39([53, 57, 60, 63], 0.28), ...AIR39([53, 57, 60, 63], 0.8).map((q) => ({ ...q, t: 0.48 }))]],
+  ["train", "Freight train", "Big and loud", () => hc39([63, 66, 68, 71, 75], [[0, 1.9]], { w: "air", a: 0.14, r: 0.35, sc: 1, en: 1.6, nz: 0.09, fs: 0.95 })],
+  ["express", "Express train", "Big and loud", () => [...hc39([66, 70], [[0, 0.55]], { w: "air", a: 0.05, r: 0.1 }), ...hc39([61, 65], [[0.6, 0.8]], { w: "air", a: 0.05, r: 0.25, en: 2 })]],
+  ["steam", "Steam whistle", "Big and loud", () => hc39([74, 77, 81], [[0, 0.3], [0.42, 1.2]], { w: "flute", a: 0.06, r: 0.3, nz: 0.4, sc: 3, en: 4 })],
+  ["ship", "Ocean liner", "Big and loud", () => hc39([33, 40, 45], [[0, 2.2]], { w: "low", a: 0.2, r: 0.5, nz: 0.05, fs: 1.2 })],
+  ["fog", "Foghorn", "Big and loud", () => [{ f: [[0, 150], [1, 148], [1.15, 95], [2, 92]], d: 2, w: "air", fs: 0.6, a: 0.12, r: 0.3 }]],
+  ["bus", "Impatient bus", "Big and loud", () => hc39([56, 60], [[0, 0.3], [0.4, 0.3], [0.8, 0.7]], { w: "air", fs: 1.1 })],
+  ["raid", "Hand-cranked siren", "Big and loud", () => [{ f: [[0, 180], [1.1, 620], [1.7, 640], [2.6, 260]], d: 2.6, w: "sq", a: 0.3, r: 0.3 }, { f: [[0, 216], [1.1, 744], [1.7, 768], [2.6, 312]], d: 2.6, w: "sq", v: 0.7, a: 0.3, r: 0.3 }]],
+  ["ahooga", "Ahooga!", "Old-timers", () => AH39(210, 560, 1.05)],
+  ["ratchet", "Cranky klaxon", "Old-timers", () => [{ f: [[0, 160], [0.25, 420], [0.8, 440], [1.1, 180]], d: 1.1, w: "klax", tr: [26, 0.7], gr: 0.08 }]],
+  ["bulb", "Squeeze bulb", "Old-timers", () => BULB39(62)],
+  ["clown", "Clown car", "Old-timers", () => [...BULB39(66, 0, 0.13), ...BULB39(59, 0.22, 0.2)]],
+  ["twenties", "Rooftop taxi", "Old-timers", () => [...BULB39(69, 0, 0.12), ...BULB39(68, 0.18, 0.12), ...BULB39(62, 0.36, 0.3)]],
+  ["bikebell", "Bicycle bell", "Old-timers", () => [0, 0.07, 0.14, 0.4, 0.47, 0.54].map((t2) => ({ t: t2, d: 0.7, f: 2050, v: 0.6, bell: BELL39 }))],
+  ["tram", "Tram bell", "Old-timers", () => [0, 0.28].map((t2) => ({ t: t2, d: 1.1, f: 930, bell: BELL39 }))],
+  ["church", "Church bell", "Old-timers", () => [0, 1.1].map((t2) => ({ t: t2, d: 1.9, f: 440, bell: CHURCH39 }))],
+  ["cuckoo", "Cuckoo clock", "Old-timers", () => [0, 0.75].flatMap((t2) => [{ t: t2, d: 0.2, f: 740, w: "flute", nz: 0.12, a: 0.02, r: 0.06 }, { t: t2 + 0.27, d: 0.28, f: 587, w: "flute", nz: 0.12, a: 0.02, r: 0.1 }])],
+  ["cuca", "La Cucaracha", "Tunes", () => ht39([67, 0.5, 67, 0.5, 67, 0.5, 72, 1.5, 76, 1, 67, 0.5, 67, 0.5, 67, 0.5, 72, 1.5, 76, 2], 0.21)],
+  ["shave", "Shave and a haircut", "Tunes", () => ht39([72, 1, 67, 0.5, 67, 0.5, 69, 1, 67, 1, 0, 1, 71, 1, 72, 1.4], 0.27)],
+  ["fifth", "Beethoven's Fifth", "Tunes", () => ht39([67, 0.5, 67, 0.5, 67, 0.5, 63, 2.4, 65, 0.5, 65, 0.5, 65, 0.5, 62, 2.6], 0.33, { w: "air", fs: 1.2 })],
+  ["tell", "Hi-ho gallop", "Tunes", () => ht39([71, 0.5, 71, 0.5, 71, 1, 71, 0.5, 71, 0.5, 71, 1, 71, 0.5, 71, 0.5, 76, 1, 78, 1, 80, 1.6], 0.17, {}, 0.7)],
+  ["cancan", "Can-can", "Tunes", () => ht39([67, 2, 69, 0.5, 72, 0.5, 71, 0.5, 69, 0.5, 74, 1, 74, 1, 74, 0.5, 76, 0.5, 71, 0.5, 72, 0.5, 69, 1, 69, 1], 0.27, {}, 0.75)],
+  ["toreador", "Bullfighter", "Tunes", () => ht39([72, 1, 74, 0.75, 72, 0.25, 69, 1, 69, 1, 69, 0.75, 67, 0.25, 69, 0.75, 70, 0.25, 69, 1.8], 0.32)],
+  ["ode", "Ode to Joy", "Tunes", () => ht39([76, 1, 76, 1, 77, 1, 79, 1, 79, 1, 77, 1, 76, 1, 74, 1, 72, 1, 72, 1, 74, 1, 76, 1, 76, 1.5, 74, 0.5, 74, 1.6], 0.2)],
+  ["saints", "Saints marching", "Tunes", () => ht39([65, 1, 69, 1, 70, 1, 72, 4, 0, 1, 65, 1, 69, 1, 70, 1, 72, 4], 0.19)],
+  ["yankee", "Yankee Doodle", "Tunes", () => ht39([72, 1, 72, 1, 74, 1, 76, 1, 72, 1, 76, 1, 74, 2, 72, 1, 72, 1, 74, 1, 76, 1, 72, 2, 71, 2], 0.17)],
+  ["mary", "Little lamb", "Tunes", () => ht39([76, 1, 74, 1, 72, 1, 74, 1, 76, 1, 76, 1, 76, 2], 0.24)],
+  ["jingle", "Jingle Bells", "Tunes", () => ht39([76, 1, 76, 1, 76, 2, 76, 1, 76, 1, 76, 2, 76, 1, 79, 1, 72, 1.5, 74, 0.5, 76, 3], 0.18)],
+  ["valkyrie", "Valkyries", "Tunes", () => ht39([62, 0.75, 57, 0.25, 62, 0.5, 65, 1.5, 62, 1.5, 65, 0.75, 62, 0.25, 65, 0.5, 69, 1.5, 65, 1.6], 0.36, { w: "air", fs: 1.3 }, 0.9)],
+  ["troll", "Mountain troll", "Tunes", () => ht39([59, 1, 61, 1, 62, 1, 64, 1, 66, 1, 62, 1, 66, 2, 65, 1, 61, 1, 65, 2, 64, 1, 60, 1, 64, 2], 0.15, { w: "reed" })],
+  ["races", "Off to the races", "Tunes", () => ht39([67, 0.5, 72, 0.5, 76, 0.5, 79, 0.5, 79, 0.25, 79, 0.25, 76, 0.5, 76, 0.25, 76, 0.25, 72, 0.5, 76, 0.5, 72, 0.5, 67, 1.6], 0.36, {}, 0.75)],
+  ["rag", "Ragtime", "Tunes", () => ht39([62, 0.5, 63, 0.5, 64, 0.5, 72, 1, 64, 0.5, 72, 1, 64, 0.5, 72, 2.5], 0.3, { w: "sq" })],
+  ["bride", "Here comes the bride", "Tunes", () => ht39([65, 1, 70, 0.75, 70, 0.25, 70, 2, 65, 1, 72, 0.75, 69, 0.25, 70, 2], 0.33)],
+  ["funeral", "Funeral march", "Tunes", () => ht39([58, 1, 58, 0.75, 58, 0.25, 58, 1, 61, 0.75, 60, 0.25, 60, 0.75, 58, 0.25, 58, 0.75, 57, 0.25, 58, 1.4], 0.4, { w: "air", fs: 0.8 }, 0.92)],
+  ["elise", "Music box", "Tunes", () => ht39([76, 1, 75, 1, 76, 1, 75, 1, 76, 1, 71, 1, 74, 1, 72, 1, 69, 3], 0.19, { bell: MBOX39, d: 0.9 })],
+  ["duck", "Duck", "Animals", () => [0, 0.24, 0.48].map((t2, i) => ({ t: t2, d: 0.13, f: [[0, 300 - i * 14], [0.04, 340 - i * 14], [0.13, 250 - i * 14]], w: "quack", tr: [70, 0.5], nz: 0.18, a: 0.01, r: 0.04 }))],
+  ["cow", "Cow", "Animals", () => [{ d: 1.5, f: [[0, 112], [0.35, 168], [0.9, 160], [1.5, 104]], w: "moo", a: 0.16, r: 0.25, vb: [5, 0.12], nz: 0.06 }]],
+  ["goat", "Goat", "Animals", () => [{ d: 0.95, f: [[0, 380], [0.2, 410], [0.95, 330]], w: "bray", vb: [9, 0.7], tr: [9, 0.6], a: 0.03, r: 0.1, nz: 0.08 }]],
+  ["sheep", "Sheep", "Animals", () => [{ d: 0.85, f: [[0, 235], [0.15, 262], [0.85, 215]], w: "bray", fs: 0.85, vb: [7, 0.5], tr: [7, 0.5], a: 0.04, r: 0.12, nz: 0.1 }]],
+  ["rooster", "Rooster", "Animals", () => [[0, 0.13, 560, 620], [0.2, 0.11, 640, 680], [0.36, 0.16, 760, 800]].map(([t2, d, a, b]) => ({ t: t2, d, f: [[0, a], [d, b]], w: "bray", nz: 0.12 })).concat({ t: 0.58, d: 0.75, f: [[0, 820], [0.2, 960], [0.45, 860], [0.75, 480]], w: "bray", nz: 0.15, vb: [11, 0.25], r: 0.12 })],
+  ["elephant", "Elephant", "Animals", () => [{ d: 1.05, f: [[0, 330], [0.18, 640], [0.4, 900], [0.75, 820], [1.05, 520]], w: "klax", nz: 0.3, gr: 0.18, a: 0.04, r: 0.14 }, { d: 1.05, f: [[0, 248], [0.18, 480], [0.4, 675], [0.75, 615], [1.05, 390]], w: "klax", v: 0.5, nz: 0.3 }]],
+  ["donkey", "Donkey", "Animals", () => [0, 0.72].flatMap((t2) => [{ t: t2, d: 0.26, f: [[0, 620], [0.26, 760]], w: "bray", nz: 0.4, r: 0.04 }, { t: t2 + 0.33, d: 0.3, f: [[0, 250], [0.3, 200]], w: "bray", tr: [38, 0.6], nz: 0.15 }])],
+  ["dog", "Big dog", "Animals", () => [0, 0.3].map((t2) => ({ t: t2, d: 0.11, f: [[0, 260], [0.03, 420], [0.11, 200]], w: "moo", fs: 1.5, nz: 0.35, a: 6e-3, r: 0.07 }))],
+  ["cat", "Cat", "Animals", () => [{ d: 0.85, f: [[0, 520], [0.25, 760], [0.5, 700], [0.85, 430]], w: "meow", a: 0.08, r: 0.15, vb: [6, 0.15] }]],
+  ["wolf", "Howl", "Animals", () => [{ d: 2.1, f: [[0, 260], [0.35, 520], [0.6, 610], [1.4, 590], [2.1, 370]], w: "soft", a: 0.12, r: 0.4, vb: [5, 0.12], nz: 0.05 }]],
+  ["chimp", "Monkey", "Animals", () => [[0, 380, 460], [0.17, 400, 490], [0.34, 420, 520], [0.55, 700, 980], [0.76, 720, 1040], [0.97, 700, 960]].map(([t2, a, b]) => ({ t: t2, d: 0.1, f: [[0, a], [0.1, b]], w: "meow", nz: 0.14, r: 0.04 }))],
+  ["squeak", "Squeaky toy", "Silly", () => [0, 0.3].map((t2) => ({ t: t2, d: 0.16, f: [[0, 1250], [0.05, 1750], [0.16, 1150]], w: "sq", nz: 0.1, r: 0.05 }))],
+  ["whoopee", "Whoopee cushion", "Silly", () => [{ d: 0.95, f: [[0, 118], [0.2, 92], [0.6, 74], [0.95, 128]], w: "kazoo", fs: 0.45, tr: [23, 0.75], gr: 0.6, nz: 0.12, a: 0.01, r: 0.05 }]],
+  ["trombone", "Oh dear", "Silly", () => [[0, 0.28, 62], [0.36, 0.28, 61], [0.72, 0.28, 60], [1.08, 1, 59]].map(([t2, d, m], i) => ({ t: t2, d, f: [[0, hz39(m)], [d * 0.6, hz39(m)], [d, hz39(m - (i === 3 ? 1 : 0.3))]], w: "trump", fs: 0.8, vb: i === 3 ? [6, 0.5] : null, a: 0.03, r: 0.08 }))],
+  ["boing", "Boing", "Silly", () => [{ d: 0.9, f: [[0, 170], [0.05, 330], [0.9, 240]], w: "saw", vb: [14, 3], e: 0.35, a: 4e-3, r: 0.1 }]],
+  ["slide", "Slide whistle", "Silly", () => [{ d: 1.15, f: [[0, 600], [0.5, 1900], [0.6, 1900], [1.15, 520]], w: "flute", nz: 0.1, a: 0.03, r: 0.08 }]],
+  ["kazoo", "Kazoo", "Silly", () => ht39([67, 1, 72, 1, 76, 1, 79, 2.4], 0.17, { w: "kazoo", nz: 0.08, sc: 1 })],
+  ["vuvu", "Stadium horn", "Silly", () => [{ d: 1.5, f: 233, w: "kazoo", fs: 0.8, a: 0.05, r: 0.1, gr: 0.05 }]],
+  ["party", "Party blower", "Silly", () => [{ d: 0.7, f: [[0, 420], [0.12, 560], [0.55, 580], [0.7, 380]], w: "kazoo", tr: [40, 0.6], r: 0.05 }]],
+  ["ref", "Referee", "Silly", () => [[0, 0.14], [0.22, 0.75]].map(([t2, d]) => ({ t: t2, d, f: 2550, w: "sine", tr: [32, 0.75], vb: [32, 0.35], nz: 0.1 }))],
+  ["ufo", "Flying saucer", "Silly", () => [{ d: 1.8, f: 640, w: "soft", vb: [6.5, 4], a: 0.15, r: 0.35 }]],
+  ["zap", "Ray gun", "Silly", () => [0, 0.2, 0.4].map((t2) => ({ t: t2, d: 0.15, f: [[0, 2400], [0.05, 1100], [0.15, 220]], w: "saw", r: 0.03, a: 2e-3 }))],
+  ["arcade", "Extra life", "Silly", () => ht39([76, 1, 79, 1, 83, 1, 81, 1, 88, 3], 0.085, { w: "sq" }, 0.95)],
+  ["robot", "Robot says hi", "Silly", () => [180, 260, 140, 320, 210, 420].map((f, i) => ({ t: i * 0.13, d: 0.1, f: f * 2, w: "sq", tr: [55, 0.7], fs: 1 }))],
+  ["ding", "Doorbell", "Silly", () => [[0, 659], [0.5, 523]].map(([t2, f]) => ({ t: t2, d: 1.4, f, bell: CHIME39 }))],
+  ["dive", "Dive! Dive!", "Silly", () => [0, 0.62].flatMap((t2) => AH39(230, 470, 0.5).map((q) => ({ ...q, t: t2 })))],
+  ["ghost", "Haunted", "Silly", () => [{ d: 2, f: [[0, 300], [0.8, 520], [2, 250]], w: "soft", vb: [4, 0.8], a: 0.4, r: 0.5, nz: 0.12 }, { d: 2, f: [[0, 318], [0.8, 556], [2, 262]], w: "soft", v: 0.6, vb: [5, 0.8], a: 0.5, r: 0.5 }]],
+  ["tada", "Ta-da!", "Silly", () => [...hc39([67, 71, 74], [[0, 0.12]], { w: "trump" }), ...hc39([72, 76, 79, 84], [[0.2, 1]], { w: "trump", vb: [5, 0.12], r: 0.2 })]]
+];
+var HSHOPBY39 = Object.fromEntries(HSHOP39.map((q) => [q[0], q]));
+/* ---------- the horn each car comes with ---------- */
+/* one-offs: the cars that really ought to have something of their own */
+var HOWN39 = {
+  cycle: () => [0, 0.075, 0.15].map((t2) => ({ t: t2, d: 0.8, f: 2240, v: 0.7, bell: BELL39 })),
+  scoot: () => [[0, 1568], [0.12, 2093]].map(([t2, f]) => ({ t: t2, d: 0.6, f, bell: CHIME39 })),
+  monster: () => AIR39([44, 48, 51, 56], 1.2, { nz: 0.12 }),
+  formula: () => hc39([81], [[0, 0.07], [0.11, 0.07], [0.22, 0.07]], { w: "beep" }),
+  sh_hearse: () => [{ d: 2.2, f: 262, bell: CHURCH39 }],
+  sh_taxi: () => hc39([64, 67], [[0, 0.12], [0.18, 0.12], [0.36, 0.5]], { w: "disc", gr: 0.12 }),
+  sh_wheezer: () => [{ d: 0.9, f: [[0, 330], [0.3, 290], [0.9, 170]], w: "reed", nz: 0.55, gr: 0.4, r: 0.2 }],
+  sh_flood: () => [{ d: 0.9, f: [[0, 260], [0.9, 215]], w: "low", fs: 2, tr: [13, 0.85], vb: [13, 1.2], gr: 0.35 }],
+  sh_checkengine: () => hc39([81], [[0, 0.08], [0.2, 0.08], [0.4, 0.08]], { w: "sq" }).concat(hc39([57, 60], [[0.62, 0.35]], { w: "disc", gr: 0.3 })),
+  sh_learner: () => hc39([69, 73], [[0, 0.05], [0.32, 0.06], [0.75, 0.22]], { w: "disc" }),
+  sh_grannys: () => hc39([70, 74], [[0, 0.07]], { w: "soft" }),
+  sh_boyracer: () => ht39([67, 1, 71, 1, 74, 1, 79, 1, 74, 1, 79, 2.5], 0.085, { w: "trump", fs: 1.2 }),
+  sh_weird1: () => [...BULB39(71, 0, 0.1), ...BULB39(64, 0.17, 0.1), ...BULB39(74, 0.34, 0.1), ...BULB39(57, 0.52, 0.28)],
+  sh_weird4: () => hc39([53, 57, 60], [[0, 1]], { w: "rich", gr: 0.3, en: 5, r: 0.3 }),
+  sh_weird6: () => [[0, 65, "disc"], [0.2, 72, "beep"], [0.4, 56, "air"], [0.62, 68, "reed"]].map(([t2, m, w]) => ({ t: t2, d: 0.17, f: hz39(m), w })),
+  sh_garagesale: () => [{ d: 0.4, f: 392, w: "reed" }, { t: 0.3, d: 0.9, f: 1180, v: 0.5, bell: BELL39 }, ...BULB39(55, 0.55, 0.2)],
+  ia_icecream: () => ht39([72, 1, 72, 0.5, 74, 1, 74, 0.5, 76, 0.5, 79, 0.5, 76, 0.5, 72, 1.5], 0.24, { bell: MBOX39, d: 0.7 }),
+  ia_ambulance: () => [[0, 0.4, 700, 960], [0.4, 0.4, 960, 700]].map(([t2, d, a, b]) => ({ t: t2, d, f: [[0, a], [d, b]], w: "sq", r: 0.02, a: 0.01 })),
+  ia_firetruck: () => AIR39([50, 54, 57], 0.9, { fs: 0.7, tr: [28, 0.3], nz: 0.14 }),
+  ia_foodtruck: () => ht39([79, 1, 84, 1, 83, 1, 79, 2], 0.14, { bell: CHIME39, d: 0.6 }),
+  ia_armored: () => hc39([48, 49], [[0, 0.9]], { w: "disc", fs: 0.7 }),
+  ia_partybus: () => ht39([67, 1, 67, 1, 70, 1, 72, 1.5, 70, 1, 74, 2], 0.13, { w: "trump" }),
+  sh_hippiebus: () => ht39([72, 1, 76, 1, 79, 2.4], 0.2, { w: "flute", vb: [5, 0.4], nz: 0.12 }),
+  ia_schoolbus: () => hc39([60, 64], [[0, 0.25], [0.36, 0.45]], { w: "air", fs: 1.25 }),
+  sh_truck_haunted: () => AIR39([46, 47, 52, 58], 2, { vb: [3.2, 0.6], a: 0.35, r: 0.6, fs: 0.7 }),
+  sh_truck_trash: () => AIR39([49, 50], 0.9, { gr: 0.35, nz: 0.2, en: 6 }),
+  sh_kv_sofa: () => BULB39(48, 0, 0.35),
+  sh_kv_tub: () => [0, 0.26].map((t2) => ({ t: t2, d: 0.14, f: [[0, 900], [0.05, 1320], [0.14, 860]], w: "sq", nz: 0.12, r: 0.05 })),
+  sh_kv_hottub: () => [0, 0.09, 0.2, 0.28, 0.41, 0.5, 0.62].map((t2, i) => ({ t: t2, d: 0.07, f: [[0, 260 + i % 3 * 90], [0.07, 620 + i % 4 * 110]], w: "sine", r: 0.03 })),
+  sh_kv_trolley: () => [0, 0.05, 0.12, 0.2, 0.33].map((t2, i) => ({ t: t2, d: 0.5, f: 1500 + i * 217, v: 0.5, bell: BELL39 })),
+  sh_kv_hotdog: () => ht39([64, 1, 67, 1, 72, 1, 67, 1, 72, 2], 0.12, { w: "reed", fs: 1.1 }),
+  sh_kv_banana: () => [{ d: 0.7, f: [[0, 420], [0.25, 900], [0.35, 900], [0.7, 260]], w: "flute", nz: 0.1 }],
+  sh_kv_shoe: () => [0, 0.33].map((t2) => ({ t: t2, d: 0.12, f: [[0, 1900], [0.12, 2350]], w: "flute", nz: 0.3, r: 0.03 })),
+  sh_kv_bed: () => [0, 0.2, 0.4].map((t2, i) => ({ t: t2, d: 0.35, f: [[0, 210 + i * 50], [0.35, 150 + i * 40]], w: "saw", vb: [17, 2.4], e: 0.12 })),
+  sh_kv_toilet: () => [{ d: 1.3, f: [[0, 210], [0.3, 330], [1.3, 72]], w: "low", nz: 0.85, tr: [11, 0.5], a: 0.05, r: 0.2 }, { d: 1.1, t: 0.2, f: [[0, 160], [1.1, 90]], w: "kazoo", fs: 0.5, v: 0.4, tr: [17, 0.8] }],
+  ia_kv_piano: () => ht39([60, 0.5, 64, 0.5, 67, 0.5, 72, 0.5, 76, 0.5, 79, 0.5, 84, 2], 0.14, { bell: [[1, 1, 0.8], [2, 0.6, 0.5], [3, 0.3, 0.3], [4.02, 0.2, 0.2], [5.05, 0.1, 0.12]], d: 1.1 }),
+  sh_kv_cheese: () => [0, 0.14, 0.28].map((t2, i) => ({ t: t2, d: 0.07, f: [[0, 2100 + i * 160], [0.07, 2700 + i * 160]], w: "sine", r: 0.03 })),
+  sh_kv_log: () => [0, 0.16, 0.24, 0.42].map((t2, i) => ({ t: t2, d: 0.25, f: i % 2 ? 320 : 262, bell: [[1, 1, 0.07], [2.4, 0.4, 0.04]] })),
+  ia_kv_tank: () => AIR39([38, 41, 45], 1.1, { fs: 0.7, nz: 0.18, tr: [19, 0.3] }),
+  ia_mb_rocket: () => [{ d: 0.9, f: [[0, 160], [0.9, 1500]], w: "saw", nz: 0.35, a: 0.03, r: 0.1 }],
+  ia_mb_sidekick: () => [...hc39([68], [[0, 0.16]], { w: "disc" }), ...BULB39(75, 0.24, 0.14)],
+  ia_orrery: () => ht39([69, 1, 76, 1, 81, 1, 88, 3], 0.1, { bell: CHIME39, d: 0.9 }),
+  ia_moonunit_trail: () => [[0, 1320, 0.09], [0.16, 1760, 0.3]].map(([t2, f, d]) => ({ t: t2, d, f, w: "sine", nz: 0.05 })),
+  sh_weird2: () => hc39([84], [[0, 0.05], [0.09, 0.05], [0.18, 0.05], [0.27, 0.05]], { w: "cheap" }),
+  ia_pl_shark: () => [{ d: 1.6, f: [[0, 240], [1.1, 900], [1.6, 1020]], w: "klax", fs: 0.8, a: 0.15, r: 0.2 }],
+  sh_pl_lawn: () => BULB39(76, 0, 0.12)
+};
+/* the families everything else belongs to: lowest and highest note, tone, the chords and rhythms it can have */
+var HB39 = [[0, 0.5]], HD39 = [[0, 0.13], [0.2, 0.3]], HL39 = [[0, 0.8]], HT39 = [[0, 0.2]], HQ39 = [[0, 0.1], [0.15, 0.1], [0.3, 0.38]], HM39 = [[0, 0.32]];
+var HFAM39 = {
+  exotic: [66, 77, ["snail", "trump"], [[0, 4], [0, 3], [0, 5], [0, 4, 7]], [HD39, HB39, HM39, HQ39], { a: 0.01 }],
+  sport: [63, 73, ["snail", "disc"], [[0, 4], [0, 3], [0, 6], [0, 5]], [HB39, HD39, HM39, HT39], {}],
+  car: [61, 71, ["disc", "snail"], [[0, 4], [0, 3], [0, 5], [0, 2]], [HB39, HM39, HD39, HL39], { sc: 0.4 }],
+  posh: [53, 60, ["rich", "snail"], [[0, 4, 7, 12], [0, 3, 7], [0, 5, 9], [0, 4, 9]], [HL39, [[0, 1.1]], HB39], { a: 0.03, r: 0.12 }],
+  muscle: [55, 64, ["snail", "disc"], [[0, 4, 7], [0, 3], [0, 4], [0, 3, 6]], [HL39, HB39, HD39], { sc: 0.6 }],
+  fifties: [57, 65, ["trump", "rich"], [[0, 4, 9], [0, 4, 7], [0, 5, 9]], [HL39, HD39, [[0, 1]]], { a: 0.02 }],
+  small: [70, 81, ["beep", "cheap", "disc"], [[0], [0, 3], [0], [0, 1]], [HT39, HD39, HM39, [[0, 0.09], [0.14, 0.09]]], {}],
+  truckette: [56, 66, ["disc", "snail", "air"], [[0, 4], [0, 3], [0, 7], [0, 4, 7]], [HB39, HL39, HD39], { sc: 0.6 }],
+  van: [59, 69, ["disc", "snail"], [[0, 3], [0, 2], [0, 4], [0, 6]], [HM39, HD39, HB39, HQ39], {}],
+  air: [45, 57, ["air"], [[0, 4, 7], [0, 3, 7], [0, 5, 9], [0, 4, 7, 10], [0, 3, 6, 9], [0, 7]], [[[0, 1]], [[0, 0.25], [0.42, 0.75]], [[0, 1.4]], [[0, 0.7]]], { a: 0.07, r: 0.16, sc: 1.6, en: 2.2, nz: 0.07 }],
+  mbike: [68, 78, ["disc", "beep"], [[0], [0, 1], [0, 4], [0, 3]], [HM39, HT39, HD39, HB39], {}],
+  mbig: [60, 69, ["disc", "snail"], [[0, 4], [0], [0, 3], [0, 5]], [HB39, HD39, HL39], {}],
+  putput: [71, 83, ["cheap"], [[0]], [HT39, HM39, HD39, HQ39], { tr: [46, 0.6] }],
+  plane: [62, 76, ["klax", "trump"], [[0], [0, 7], [0, 5], [0, 4]], [[[0, 0.18], [0.3, 0.18], [0.6, 0.18]], HL39, HD39], { tr: [15, 0.5] }],
+  farm: [50, 61, ["klax", "air", "reed"], [[0], [0, 3], [0, 7]], [HB39, HD39, HL39], { gr: 0.06 }],
+  toy: [66, 82, ["reed", "beep"], [[0], [0, 12]], [HT39, HD39, HQ39, HM39], { sc: 1.2 }],
+  volt: [67, 79, ["soft"], [[0, 7], [0, 4], [0, 5], [0, 4, 11]], [HB39, HD39, HM39], { a: 0.04, r: 0.18 }],
+  old: [0, 0]
+};
+function hornFam39(id, c, m) {
+  const st = c.st || "", s = c.s || [], e = s[5] || "";
+  if (m && m.electric && st !== "tiny") return "volt";
+  if (id.includes("_pl_")) return "plane";
+  if (/tractor|mower|forklift|roller/.test(id)) return "farm";
+  if (/kv_/.test(id)) return "toy";
+  if (st === "moto" || id === "bike" || id === "apex") return /vespula|pizza|moped|monkey|pit|courier|trikecargo/.test(id) ? "putput" : e === "big" ? "mbig" : "mbike";
+  if (id === "ia_petit" || id === "ia_gatsby" || st === "rod") return "old";
+  if (st === "rig" || st === "bus" || id === "ia_towtruck_pickup") return "air";
+  if (st === "super" || /^(hyper|veneno|vortex)$/.test(id)) return "exotic";
+  if (st === "limo" || e === "big" && /sedan|gt|open/.test(st)) return "posh";
+  if (st === "muscle" || id === "muscle") return "muscle";
+  if (st === "fifty" || id === "ia_tailfeather" || id === "sh_pickup5" || id === "sh_woody") return "fifties";
+  if (/tiny|bubble/.test(st) || e === "small" || id === "hatch" || id === "buggy") return "small";
+  if (/pickup|box4/.test(st) || /^(pickup|trail)$/.test(id)) return "truckette";
+  if (/van|mini/.test(st) || id === "van") return "van";
+  if (/gt|coupe|open/.test(st) || e === "race" || /^(coupe|roadster|rally)$/.test(id)) return "sport";
+  return "car";
+}
+/* where each car is in its family: worked out once, from the list of cars, so it's the same on everyone's phone */
+var hornSeat39 = () => {
+  if (hornSeat39.M) return hornSeat39.M;
+  const M5 = hornSeat39.M = /* @__PURE__ */ new Map(), n = {}, by = catList() && catList.by || {}, ids = MODELS.map((m) => m.id);
+  for (const k of Object.keys(by)) if (!ids.includes(k)) ids.push(k);
+  for (const id of ids) {
+    const fam = hornFam39(id, by[id] || {}, MODELS.find((m) => m.id === id));
+    M5.set(id, [fam, n[fam] = (n[fam] ?? -1) + 1]);
+  }
+  hornSeat39.n = n;
+  return M5;
+};
+var hornFr39 = (x) => x - Math.floor(x);
+function hornOwn39(id) {
+  id = String(id || "coupe").split("+")[0];
+  if (HOWN39[id]) return HOWN39[id]();
+  const M5 = hornSeat39(), S5 = M5.get(id) || ["car", 60 + [...id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7) % 997], [fam, i] = S5, fo = Object.keys(HFAM39).indexOf(fam), u = hornFr39(0.5 + i * 0.6180339887 + fo * 0.2360679), fs = 0.8 + 0.45 * hornFr39(0.2 + i * 0.7548776662 + fo * 0.4142);
+  if (fam === "old") return i % 3 === 2 ? [...BULB39(56 + i, 0, 0.16), ...BULB39(56 + i, 0.24, 0.3)] : AH39(180 + i * 23, 470 + i * 41, 0.85 + i % 3 * 0.18);
+  const [lo, hi, W5, C5, R5, o] = HFAM39[fam], root = lo + (hi - lo) * u, V = hc39(C5[(i + fo) % C5.length].map((k) => root + k), R5[Math.floor(i / 2 + i / 7 + fo / 3) % R5.length], { w: W5[Math.floor(i / 3 + fo / 2) % W5.length], fs, ...o });
+  if (id.startsWith("sh_")) {
+    /* the cheap ones have seen better days, each in its own way */
+    const bad = i % 5, k = 0.12 + 0.3 * hornFr39(i * 0.37);
+    for (const q of V) {
+      if (bad === 0) q.gr = k * 1.3;
+      else if (bad === 1) q.en = 4 + k * 8, q.r = 0.2;
+      else if (bad === 2) q.f = [[0, q.f * 0.8], [q.d * 0.6, q.f], [q.d, q.f * 0.97]], q.nz = 0.18;
+      else if (bad === 3) q.tr = [17 + k * 30, 0.75];
+      else q.f *= 1 + (V.indexOf(q) % 2 ? 0.035 : -0.01), q.gr = 0.08;
+    }
+  }
+  return V;
+}
+/* ---------- which horn is on ---------- */
+var HORN_KEY39 = "overpass-horns", HORN_COST39 = 500;
+var myHorns39 = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HORN_KEY39) || "null");
+    if (v && typeof v === "object") return { on: v.on && typeof v.on === "object" ? v.on : {} };
+  } catch {
+  }
+  return { on: {} };
+})();
+var saveHorns39 = () => {
+  try {
+    localStorage.setItem(HORN_KEY39, JSON.stringify(myHorns39));
+  } catch {
+  }
+};
+var hornCar39 = (m) => String(m || "coupe").split("+")[0];
+/* "c:<car>" = the one that car came with, "u" = my own sound, anything else is out of the shop */
+var hornIdOf39 = (model2) => {
+  const c = hornCar39(model2), h = myHorns39.on[c];
+  return h === "u" && myHornUp39.pcm || HSHOPBY39[h] ? h : "c:" + c;
+};
+var hornName39 = (h) => h === "u" ? myHornUp39.name || "Your sound" : HSHOPBY39[h] ? HSHOPBY39[h][1] : "Its own horn";
+var HBUF39 = /* @__PURE__ */ new Map();
+function hornData39(h) {
+  let a = HBUF39.get(h);
+  if (a) return a;
+  a = hornPCM39(HSHOPBY39[h] ? HSHOPBY39[h][3]() : hornOwn39(h.startsWith("c:") ? h.slice(2) : h));
+  if (HBUF39.size > 40) HBUF39.delete(HBUF39.keys().next().value);
+  HBUF39.set(h, a);
+  return a;
+}
+/* sound one. from: whose own sound it is, when it's a friend's */
+function hornPlay39(h, v = 1, from) {
+  let a = null;
+  if (h === "u") {
+    if (!from) a = myHornUp39.pcm;
+    else {
+      const q = net.assets && net.assets.get(from + "|hn");
+      if (q) {
+        if (!q.pcm39 && typeof q.data === "string" && q.data.length < 42e4) q.pcm39 = hornB64in39(q.data);
+        a = q.pcm39;
+      }
+    }
+    if (!a || !a.length) return false;
+  } else if (typeof h === "string" && h.length < 48 && (HSHOPBY39[h] || /^c:[\w]+$/.test(h))) a = hornData39(h);
+  if (!a) return false;
+  return Audio2.hornBuf(a, h === "u" ? 22050 : HSR39, 0.55 * v, from || (v >= 1 ? "me" : ""));
+}
+/* ---------- your own sound: kept on this device, cut to a few seconds, and sent to friends so they hear it too ---------- */
+var HORN_MAX39 = 4;
+var myHornUp39 = { name: "", pcm: null, full: null, len: 0, st: 0, d: 2, busy: false };
+function hornB64out39(f) {
+  const n = f.length, b = new Uint8Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-1, Math.min(1, f[i])) * 32767 | 0;
+    b[i * 2] = v & 255;
+    b[i * 2 + 1] = v >> 8 & 255;
+  }
+  let s = "";
+  for (let i = 0; i < b.length; i += 8190) s += btoa(String.fromCharCode.apply(null, b.subarray(i, i + 8190)));
+  return s;
+}
+function hornB64in39(s) {
+  try {
+    const b = atob(s), n = b.length >> 1, f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = ((b.charCodeAt(i * 2) | b.charCodeAt(i * 2 + 1) << 8) << 16 >> 16) / 32768;
+    return f;
+  } catch {
+    return new Float32Array(0);
+  }
+}
+/* cut the piece that's been picked out of the whole sound */
+function hornCut39() {
+  const u = myHornUp39, F = u.full;
+  if (!F) return;
+  const a = Math.max(0, Math.min(F.length - 1100, Math.round(u.st * 22050))), n = Math.max(1100, Math.min(F.length - a, Math.round(u.d * 22050)));
+  u.pcm = hornLevel39(Float32Array.from(F.subarray(a, a + n)));
+}
+function hornKeep39() {
+  const u = myHornUp39;
+  if (!u.pcm) {
+    idbSet("horn", null);
+    net.setAsset("hn", null);
+    return;
+  }
+  const data = hornB64out39(u.pcm);
+  idbSet("horn", { name: u.name, st: u.st, d: u.d, full: u.full, data });
+  net.setAsset("hn", { h: hashStr(data), m: {}, data });
+}
+idbGet("horn").then((r) => {
+  if (!r || !r.data || myHornUp39.pcm) return;
+  const u = myHornUp39;
+  u.name = String(r.name || "Your sound");
+  u.st = +r.st || 0;
+  u.d = +r.d || 2;
+  u.full = r.full && r.full.length ? r.full : null;
+  u.pcm = hornB64in39(r.data);
+  u.len = u.full ? u.full.length / 22050 : u.pcm.length / 22050;
+  net.setAsset("hn", { h: hashStr(r.data), m: {}, data: r.data });
+}).catch(() => {
+});
+async function hornTake39(file) {
+  const u = myHornUp39;
+  if (!file || u.busy) return false;
+  if (file.size > 40e6) {
+    toast("That file is too big: pick a sound under 40 MB", 3e3);
+    return false;
+  }
+  u.busy = true;
+  renderGarage();
+  try {
+    const b = await Audio2.decode39(await file.arrayBuffer()), C5 = [];
+    for (let c = 0; c < Math.min(2, b.numberOfChannels); c++) C5.push(b.getChannelData(c));
+    /* down to one channel and 22 kHz; a long song keeps its first minute to choose from */
+    const k = b.sampleRate / 22050, n = Math.min(Math.floor(b.length / k), 22050 * 60), F = new Float32Array(n);
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * k), e = Math.max(a + 1, Math.min(b.length, Math.floor((i + 1) * k)));
+      let s = 0;
+      for (const D of C5) for (let j = a; j < e; j++) s += D[j];
+      F[i] = s / ((e - a) * C5.length);
+      top = Math.max(top, Math.abs(F[i]));
+    }
+    if (n < 1100 || top < 2e-3) {
+      toast(n < 1100 ? "That sound is too short to use" : "That file is silent", 3e3);
+      return false;
+    }
+    let i0 = 0;
+    while (i0 < n && Math.abs(F[i0]) < top * 0.04) i0++;
+    u.full = F;
+    u.len = n / 22050;
+    u.st = Math.max(0, Math.min(u.len - 0.1, Math.round((i0 / 22050 - 0.02) * 20) / 20));
+    u.d = Math.max(0.1, Math.min(HORN_MAX39, u.len - u.st, 2.5));
+    u.name = String(file.name || "Your sound").replace(/\.[a-z0-9]+$/i, "").replace(/_+/g, " ").trim().slice(0, 32) || "Your sound";
+    hornCut39();
+    hornKeep39();
+    myHorns39.on[hornCar39(S.model)] = "u";
+    saveHorns39();
+    hornPlay39("u");
+    hudMsg("YOUR OWN HORN IS ON · FREE", 1800);
+    return true;
+  } catch (e) {
+    console.warn("[overpass] horn sound", e);
+    toast("That file couldn't be read as a sound. MP3, WAV, M4A and OGG work best.", 3400);
+    return false;
+  } finally {
+    u.busy = false;
+    renderGarage();
+  }
+}
+function hornPick39() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.webm";
+  inp.onchange = () => hornTake39(inp.files[0]);
+  inp.click();
+}
+/* ---------- the garage page ---------- */
+var hornTab39g = "Everyday", hornSel39 = "";
+function hornHtml39() {
+  const car = modelById(S.model), h = hornIdOf39(S.model), own = h.startsWith("c:"), u = myHornUp39, G = [...new Set(HSHOP39.map((q) => q[2]))], cash = wallet() | 0, sel = HSHOPBY39[hornSel39];
+  const up = u.pcm ? `<div class="hn-now"><button class="hn-play" data-hn-play="u" aria-label="Hear it">▶</button><div><b>${escapeHtml(u.name)}</b><small>${h === "u" ? "On this car" : "Ready to fit"}</small></div></div>
+    ${u.full ? `<div class="lt-row"><span>Start</span><input type="range" min="0" max="${Math.max(0.05, u.len - 0.1).toFixed(2)}" step="0.05" value="${u.st}" data-hn-st aria-label="Where it starts" style="flex:2"><b data-hn-stv>${u.st.toFixed(1)}s</b></div>
+    <div class="lt-row"><span>Length</span><input type="range" min="0.1" max="${Math.min(HORN_MAX39, u.len).toFixed(2)}" step="0.05" value="${u.d}" data-hn-d aria-label="How long it is" style="flex:2"><b data-hn-dv>${u.d.toFixed(1)}s</b></div>` : ""}
+    <div class="av-actions">${h === "u" ? "" : `<button class="ghost" data-hn-fit="u">Fit it · free</button>`}<button class="ghost" data-hn-up>Upload another</button><button class="ghost" data-hn-del>Remove</button></div>` : `<div class="av-actions"><button class="ghost" data-hn-up ${u.busy ? "disabled" : ""}>${u.busy ? "Reading it..." : "Upload a sound · free"}</button></div>`;
+  return `<div class="gsec"><h4>On your ${escapeHtml(car.name)}</h4><div class="hn-now"><button class="hn-play" data-hn-play="${h}" aria-label="Hear it">▶</button><div><b>${escapeHtml(hornName39(h))}</b><small>${own ? "Every car comes with a different one" : "Fitted to this car"}</small></div></div>
+    ${own ? "" : `<div class="av-actions"><button class="ghost" data-hn-fit="">Put its own horn back · free</button></div>`}</div>
+    <div class="gsec"><h4>Your own sound <small>Free</small></h4>${up}<p class="note">Any sound on your device, up to ${HORN_MAX39} seconds of it. Friends hear it too.</p></div>
+    <div class="gsec"><h4>Horn shop <small>$${HORN_COST39} each</small></h4><div class="hn-tabs">${G.map((g) => `<button data-hn-tab="${g}" class="${g === hornTab39g ? "on" : ""}">${g}</button>`).join("")}</div>
+    <div class="hn-grid">${HSHOP39.filter((q) => q[2] === hornTab39g).map((q) => `<button data-hn-sel="${q[0]}" class="${q[0] === hornSel39 ? "on" : ""}"><i>${q[0] === h ? "✓" : "▶"}</i><b>${escapeHtml(q[1])}</b></button>`).join("")}</div>
+    ${sel && sel[2] === hornTab39g ? `<div class="av-actions hn-fit"><button class="ghost" data-hn-fit="${sel[0]}" ${h === sel[0] ? "disabled" : ""}>${h === sel[0] ? `${escapeHtml(sel[1])} is fitted` : `Fit ${escapeHtml(sel[1])} · $${HORN_COST39}`}</button></div>` : `<p class="note">Tap one to hear it. Listening is free.</p>`}
+    <p class="note">You have $${cash.toLocaleString()}. The horn goes on this car only.</p></div>`;
+}
+function bindHorn39(el) {
+  const t9 = el.querySelector(".hn-tabs"), n9 = t9 && t9.querySelector(".on");
+  if (n9) requestAnimationFrame(() => t9.scrollLeft = Math.max(0, n9.offsetLeft - t9.offsetLeft - (t9.clientWidth - n9.clientWidth) / 2));
+  const U3 = myHornUp39, on = (s, f) => el.querySelectorAll(s).forEach((b) => b.onclick = () => f(b));
+  on("[data-hn-play]", (b) => hornPlay39(b.dataset.hnPlay));
+  on("[data-hn-tab]", (b) => {
+    hornTab39g = b.dataset.hnTab;
+    hornSel39 = "";
+    Audio2.click();
+    renderGarage();
+  });
+  on("[data-hn-sel]", (b) => {
+    hornSel39 = b.dataset.hnSel;
+    hornPlay39(hornSel39);
+    renderGarage();
+  });
+  on("[data-hn-up]", hornPick39);
+  on("[data-hn-del]", () => {
+    U3.pcm = U3.full = null;
+    U3.name = "";
+    hornKeep39();
+    for (const k in myHorns39.on) if (myHorns39.on[k] === "u") delete myHorns39.on[k];
+    saveHorns39();
+    Audio2.click();
+    renderGarage();
+  });
+  on("[data-hn-fit]", (b) => hornFit39(b.dataset.hnFit));
+  const sl = (s, k, lab) => el.querySelectorAll(s).forEach((r) => {
+    r.oninput = () => {
+      U3[k] = +r.value;
+      const e = el.querySelector(lab);
+      if (e) e.textContent = (+r.value).toFixed(1) + "s";
+    };
+    r.onchange = () => {
+      hornCut39();
+      hornKeep39();
+      hornPlay39("u");
+    };
+  });
+  sl("[data-hn-st]", "st", "[data-hn-stv]");
+  sl("[data-hn-d]", "d", "[data-hn-dv]");
+}
+function hornFit39(h) {
+  if (!(garage && garage.shop)) {
+    toast("Horns are fitted inside your garage");
+    return false;
+  }
+  const c = hornCar39(S.model), was = hornIdOf39(S.model);
+  if (h && h === was) return false;
+  if (h && h !== "u") {
+    if (!HSHOPBY39[h]) return false;
+    if (wallet() < HORN_COST39) {
+      toast(`A new horn costs $${HORN_COST39}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
+      return false;
+    }
+    pay(HORN_COST39);
+  } else if (h === "u" && !hornUpOk39()) return false;
+  if (h) myHorns39.on[c] = h;
+  else delete myHorns39.on[c];
+  saveHorns39();
+  hornPlay39(hornIdOf39(S.model));
+  hudMsg(h && h !== "u" ? `${hornName39(h).toUpperCase()} FITTED · −$${HORN_COST39}` : h ? "YOUR OWN SOUND IS ON" : "ITS OWN HORN IS BACK", 1800);
+  renderGarage();
+  return true;
+}
+var hornUpOk39 = () => !!myHornUp39.pcm;
 var hornKind = () => S.model === "pickup" || S.model === "van" || S.model === "monster" || S.model === "semi" || engineKind(S.model) === "big" ? 2 : isBike(S.model) ? 1 : 0;
 var honkT = 0;
 function honk() {
-  if (!foot && isPed(player.model) && (mode === "world" || mode === "story")) {
-    if (performance.now() - honkT < 350) return false;
-    honkT = performance.now();
-    try {
-      Audio2.pedFx("bell", 1);
-    } catch {
-    }
-    return true;
-  }
   const now = performance.now();
   if (now - honkT < 350 || foot || mode !== "world" && mode !== "story") return false;
   honkT = now;
@@ -153582,12 +154363,13 @@ function honk() {
     hudMsg(sv9.on ? "🚨 LIGHTS AND SIREN ON" : "LIGHTS AND SIREN OFF", 1200);
     return true;
   }
+  const c39 = hornCar39(player.model), h39 = hornIdOf39(c39);
   try {
-    Audio2.horn(hornKind());
+    hornPlay39(h39) || Audio2.horn(hornKind());
   } catch {
   }
   try {
-    if (net.active && net.sendTo) for (const id of W2.remotes.keys()) net.sendTo(id, { k: "honk", n: String(hornKind()) });
+    if (net.active && net.sendTo) for (const id of W2.remotes.keys()) net.sendTo(id, { k: "honk", n: String(hornKind()), h: h39, c: c39 });
   } catch {
   }
   /* people on the pavement nearby jump out of the way */
@@ -156821,7 +157603,8 @@ net.onEvent = (type, data) => {
     /* a friend honking: louder the closer their car is */
     try {
       const r = W2.remotes.get(data.from), me = foot || player, d = r ? hyp2((r.car && r.car.x != null ? r.car.x : r.x) - me.x, (r.car && r.car.z != null ? r.car.z : r.z) - me.z) : 50;
-      if (d < 220) Audio2.horn(Math.max(0, Math.min(2, data.m.n | 0)), Math.max(0.12, 1 - d / 220));
+      const v39 = Math.max(0.1, Math.min(0.95, 1 - d / 220)), c39 = "c:" + String(data.m.c || "").slice(0, 40);
+      if (d < 220) typeof data.m.h === "string" && hornPlay39(data.m.h, v39, String(data.from)) || data.m.c && hornPlay39(c39, v39, String(data.from)) || Audio2.horn(Math.max(0, Math.min(2, data.m.n | 0)), Math.max(0.12, 1 - d / 220));
     } catch {
     }
     return;
